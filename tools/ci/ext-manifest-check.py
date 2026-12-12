@@ -71,7 +71,10 @@ class Problem(Exception):
 
 # ---------- 1) 파일 ----------
 def load(path, limit=MAX_MANIFEST, depth=MAX_DEPTH):
-    raw = Path(path).read_bytes()
+    return parse(Path(path).read_bytes(), limit, depth)
+
+
+def parse(raw, limit=MAX_MANIFEST, depth=MAX_DEPTH):
     if len(raw) > limit:
         raise Problem(f"{len(raw)} 바이트: {limit} 바이트까지")
     if raw.startswith(b"\xef\xbb\xbf"):

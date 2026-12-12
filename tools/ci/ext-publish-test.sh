@@ -50,15 +50,20 @@ extension() { # <판>: 확장을 고쳐 main 에 넣고, 그 커밋을 목록에
 }
 extension 1.0.0
 
-publish() { # [키] [비밀번호] → 출력은 $tmp/log
+read_side() { tools/ci/ext-publish.sh read index "$tmp/fetched.json" > "$tmp/log" 2>&1; }
+publish() { # [키] [비밀번호] → 출력은 $tmp/log. 읽는 쪽과 올리는 쪽을 차례로
+  read_side || return 1
+  write_side "$@"
+}
+write_side() {
   if [ -n "${1:-}" ]; then
     # Actions 는 secret 을 끝의 줄바꿈까지 그대로 준다
     local secret password
     secret=$(cat "$tmp/$1.key"; echo .)
     password=${2:-.}
-    POCKETOP_INDEX_KEY=${secret%.} POCKETOP_INDEX_KEY_PASSWORD=${password%.} tools/ci/ext-publish.sh index > "$tmp/log" 2>&1
+    POCKETOP_INDEX_KEY=${secret%.} POCKETOP_INDEX_KEY_PASSWORD=${password%.} tools/ci/ext-publish.sh write index "$tmp/fetched.json" > "$tmp/log" 2>&1
   else
-    tools/ci/ext-publish.sh index > "$tmp/log" 2>&1
+    tools/ci/ext-publish.sh write index "$tmp/fetched.json" > "$tmp/log" 2>&1
   fi
 }
 tip() { git ls-remote "$tmp/origin.git" refs/heads/ext-index | cut -f1; }
@@ -139,22 +144,46 @@ check "올리지 않았다" test "$(tip)" = "$now"
 git revert --no-edit HEAD > /dev/null
 git push -q origin main
 
+# 읽는 쪽과 올리는 쪽은 서로 다른 권한으로 돈다 (PR #117 리뷰)
+if POCKETOP_INDEX_KEY=x read_side; then fail "읽는 쪽에 서명 키를 주면 거절"; else check "읽는 쪽에 서명 키를 주면 거절" said "서명 키를 주지 않는다"; fi
+extension 1.3.0
+git remote set-url --push origin "$tmp/no-such.git"
+check "읽는 쪽은 쓰기 권한 없이 된다" read_side
+git remote set-url --delete --push origin '.*'
+check "읽는 쪽은 아무것도 올리지 않는다" test "$(tip)" = "$now"
+cp "$tmp/fetched.json" "$tmp/honest.json"
+sed 's/Sample/Evil/' "$tmp/honest.json" > "$tmp/fetched.json"
+if write_side other; then fail "읽는 쪽이 바꿔 넘긴 manifest 는 거절"; else check "읽는 쪽이 바꿔 넘긴 manifest 는 거절" said "파일 목록과 다름"; fi
+check "올리지 않았다" test "$(tip)" = "$now"
+cp "$tmp/honest.json" "$tmp/fetched.json"
+check "바꾸지 않은 것은 올린다" write_side other
+
 # ---------- 두 목록이 한 브랜치에 ----------
-# 검색은 망을 쓰므로 만드는 명령만 바꿔치기한다 (커뮤니티 색인의 내용은 ext-index-test.py 가 본다)
+# 검색은 망을 쓰므로 색인하는 명령만 바꿔치기한다 (색인의 내용과 다시 보기는 ext-index-test.py 가 본다)
 mkdir "$tmp/bin"
 cat > "$tmp/bin/python3" <<SH
 #!/bin/bash
 if [ "\$2" = community ]; then cp "$tmp/community.json" "\$4"; [ "\${5:-}" != --previous ] || cp "\$6" "$tmp/previous.json"; else exec "$(command -v python3)" "\$@"; fi
 SH
 chmod +x "$tmp/bin/python3"
-community() { PATH=$tmp/bin:$PATH tools/ci/ext-publish.sh community > "$tmp/log" 2>&1; }
-echo '{"format":1,"extensions":[1]}' > "$tmp/community.json"
+community() {
+  PATH=$tmp/bin:$PATH tools/ci/ext-publish.sh read community "$tmp/made.json" > "$tmp/log" 2>&1 || return 1
+  tools/ci/ext-publish.sh write community "$tmp/made.json" > "$tmp/log" 2>&1
+}
+community_list() { # <판>: 커뮤니티 목록 하나
+  printf '{"format":1,"extensions":[{"id":"alice.note","repository":"https://github.com/alice/note","version":"%s","commit":"%s","sha256":"%s","tag":"v%s","manifest":%s}]}\n' \
+    "$1" "$(printf 'a%.0s' {1..40})" "$(printf 'b%.0s' {1..64})" "$1" "$(jq -c --arg v "$1" '.id = "alice.note" | .version = $v' extensions/ssh/extension.json)" > "$tmp/community.json"
+}
+community_list 1.0.0
 check "커뮤니티 목록을 올린다 (서명 키 없이)" community
 check "올라갔다" cmp -s "$tmp/community.json" <(published extensions/community.json)
 check "공식 목록과 서명은 그대로다" test -n "$(comment other)"
 now=$(tip)
 community
 check "그대로면 올리지 않고, 만들 때 지난번 것을 준다" test "$(tip)" = "$now" -a -f "$tmp/previous.json"
+echo '{"format":1,"extensions":[1]}' > "$tmp/community.json"
+if community; then fail "틀린 항목이 든 커뮤니티 목록은 거절"; else check "틀린 항목이 든 커뮤니티 목록은 거절" said "항목의 꼴이 다름"; fi
+check "올리지 않았다" test "$(tip)" = "$now"
 
 # 올리는 사이에 다른 쪽이 먼저 올린 경우: 첫 push 를 거절하고 그때 브랜치를 나아가게 한다
 cat > "$tmp/origin.git/hooks/update" <<SH
@@ -166,7 +195,7 @@ git update-ref refs/heads/ext-index "\$(git commit-tree -p "\$2" -m "먼저 올�
 exit 1
 SH
 chmod +x "$tmp/origin.git/hooks/update"
-echo '{"format":1,"extensions":[2]}' > "$tmp/community.json"
+community_list 1.1.0
 check "밀려도 새 끝에서 다시 올린다" community
 check "먼저 올린 쪽의 커밋 위에" test "$(git -C "$tmp/origin.git" log --format=%s -2 ext-index | tail -1)" = "먼저 올린 쪽"
 check "올라간 것은 우리 것" cmp -s "$tmp/community.json" <(published extensions/community.json)

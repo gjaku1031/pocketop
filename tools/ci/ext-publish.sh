@@ -1,11 +1,15 @@
 #!/bin/bash
 # 확장 목록을 ext-index 브랜치에 올린다 (#37, docs/adr/0042). 앱은 이 브랜치에서 받는다. 워크플로 ext-index.yml 이 부른다.
 #
-# usage: tools/ci/ext-publish.sh index       공식 목록: main 의 extensions/index.json 에 manifest 를 끼우고 서명해 올린다.
+# 읽기와 올리기는 다른 job 이다. 읽는 쪽은 남의 저장소를 만지므로 쓰기 권한도 서명 키도 갖지 않고 파일 하나만 낸다.
+# 올리는 쪽은 남의 저장소에 닿지 않고, 받은 파일을 다시 보아 맞는 것만 올린다.
+#
+# usage: tools/ci/ext-publish.sh read index <낼 파일>       공식 목록의 항목이 가리키는 묶음에서 manifest 를 꺼낸다 (ext-index.py fetch)
+#        tools/ci/ext-publish.sh read community <낼 파일>   커뮤니티 색인을 새로 만든다. GH_TOKEN 을 검색에 쓴다
+#        tools/ci/ext-publish.sh write index <받은 파일>       main 의 extensions/index.json 에 manifest 를 끼우고 서명해 올린다.
 #                                            내용이 그대로면 올리지 않는다. RESIGN=1 이면 그대로여도 다시 서명한다 (키를 바꾼 뒤)
-#        tools/ci/ext-publish.sh community   커뮤니티 색인을 새로 만들어 올린다 (서명하지 않는다)
-# env:   POCKETOP_INDEX_KEY(minisign 비밀키 파일의 내용), POCKETOP_INDEX_KEY_PASSWORD. 키가 없으면 만들어 보기만 하고 올리지 않는다.
-#        GH_TOKEN 은 커뮤니티 색인의 검색에 쓴다
+#        tools/ci/ext-publish.sh write community <받은 파일>   커뮤니티 목록을 올린다 (서명하지 않는다)
+# env:   POCKETOP_INDEX_KEY(minisign 비밀키 파일의 내용), POCKETOP_INDEX_KEY_PASSWORD 는 write index 에만. 키가 없으면 만들어 보기만 하고 올리지 않는다
 #
 # 올리기는 작업 폴더를 건드리지 않고 커밋을 지어 push 한다. force 로 밀지 않는다: 두 목록이 같은 브랜치에 있어
 # 그 사이에 다른 쪽이 올렸으면 새 끝에서 처음부터 다시 한다.
@@ -20,8 +24,13 @@ KEYS=android/app/src/main/java/io/github/gjaku1031/pocketop/catalog/IndexKeys.ja
 TRIES=3
 AGAIN=75
 
+case "${1:-} ${2:-}" in
+  "read index" | "read community" | "write index" | "write community") ;;
+  *) sed -n '2,/^set /{/^#/p}' "$0" >&2; exit 2 ;;
+esac
+file=$(realpath -- "${3:?파일}")
 cd "$(dirname "$0")/../.."
-# 남의 저장소를 읽는 git 과 도구들의 환경에 비밀값이 따라가지 않게 먼저 걷는다
+# git 과 도구들의 환경에 비밀값이 따라가지 않게 먼저 걷는다
 key=${POCKETOP_INDEX_KEY:-}
 password=${POCKETOP_INDEX_KEY_PASSWORD:-}
 unset POCKETOP_INDEX_KEY POCKETOP_INDEX_KEY_PASSWORD
@@ -75,14 +84,32 @@ push() { # <커밋 제목> <브랜치 안의 자리>…
   git push -q origin "$commit:refs/heads/$BRANCH" || exit "$AGAIN"
 }
 
-index() {
-  local previous=() signed='' before=0 stamp
+# 올라가 있는 공식 목록을 previous 로. 서명이 확인된 것만. signed 는 서명된 글
+signed_index() {
+  previous=() signed=
   fetch_published
   if [ -f "$work/old/$INDEX" ] && [ -f "$work/old/$SIGNATURE" ] && signed=$(verify "$work/old/$INDEX" "$work/old/$SIGNATURE"); then
     previous=(--previous "$work/old/$INDEX")
-    [[ $signed =~ ^timestamp:([0-9]+) ]] && before=${BASH_REMATCH[1]}
   fi
-  python3 tools/ci/ext-index.py build --out "$work/new/$INDEX" "${previous[@]}"
+}
+
+read_index() {
+  signed_index
+  python3 tools/ci/ext-index.py fetch --out "$file" "${previous[@]}"
+}
+
+read_community() {
+  local previous=()
+  fetch_published
+  if [ -f "$work/old/$COMMUNITY" ]; then previous=(--previous "$work/old/$COMMUNITY"); fi
+  python3 tools/ci/ext-index.py community --out "$file" "${previous[@]}"
+}
+
+write_index() {
+  local before=0 stamp
+  signed_index
+  [[ $signed =~ ^timestamp:([0-9]+) ]] && before=${BASH_REMATCH[1]}
+  python3 tools/ci/ext-index.py build --fetched "$file" --out "$work/new/$INDEX" "${previous[@]}"
   if [ -z "$key" ]; then
     echo "::notice::서명 키 없음: 공식 목록을 올리지 않았다 (secret POCKETOP_INDEX_KEY)"
     return 0
@@ -102,11 +129,9 @@ index() {
   echo "공식 목록을 올렸다 (서명한 때 $stamp)"
 }
 
-community() {
-  local previous=()
+write_community() {
   fetch_published
-  if [ -f "$work/old/$COMMUNITY" ]; then previous=(--previous "$work/old/$COMMUNITY"); fi
-  python3 tools/ci/ext-index.py community --out "$work/new/$COMMUNITY" "${previous[@]}"
+  python3 tools/ci/ext-index.py recheck --made "$file" --out "$work/new/$COMMUNITY"
   if cmp -s "$work/old/$COMMUNITY" "$work/new/$COMMUNITY"; then
     echo "커뮤니티 목록이 그대로라 올리지 않는다"
     return 0
@@ -115,19 +140,20 @@ community() {
   echo "커뮤니티 목록을 올렸다"
 }
 
-case ${1:-} in
-  index | community) ;;
-  *) sed -n '2,/^set /{/^#/p}' "$0" >&2; exit 2 ;;
-esac
 minisign=
-if [ "$1" = index ]; then minisign=$(tools/ci/minisign.sh); fi
+if [ "$2" = index ]; then minisign=$(tools/ci/minisign.sh); fi
+if [ "$1" = read ]; then
+  [ -z "$key$password" ] || die "읽는 쪽에는 서명 키를 주지 않는다"
+  if [ "$2" = index ]; then read_index; else read_community; fi
+  exit
+fi
 
 for try in $(seq "$TRIES"); do
   rm -rf "$work/new"
   mkdir -p "$work/new/extensions"
   # '||' 뒤에 두면 안쪽에서 set -e 가 꺼져, 실패한 만들기를 지나 올리기까지 간다
   set +e
-  (set -e; if [ "$1" = index ]; then index; else community; fi)
+  (set -e; if [ "$2" = index ]; then write_index; else write_community; fi)
   status=$?
   set -e
   [ "$status" = "$AGAIN" ] || exit "$status"
