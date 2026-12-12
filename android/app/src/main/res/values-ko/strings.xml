@@ -939,6 +939,16 @@
     <string name="fetch_http">서버가 파일을 주지 않았어요 (HTTP %1$d). 잠시 뒤 다시 해 주세요</string>
     <string name="fetch_too_big">받는 파일이 예상보다 커요 (다른 파일일 수 있어요)</string>
     <string name="fetch_dropped">받는 중에 연결이 끊겼어요</string>
+    <string name="catalog_token">GitHub 토큰이 없거나 맞지 않아 확장 목록을 읽지 못해요. 업데이트 토큰을 확인해 주세요</string>
+    <string name="catalog_rate_limited">GitHub 이 요청을 잠시 막았어요. 조금 뒤에 다시 해 주세요</string>
+    <string name="catalog_server">GitHub 이 오류를 돌려줬어요. 잠시 뒤 다시 해 주세요</string>
+    <string name="catalog_not_published">아직 올라온 확장 목록이 없어요</string>
+    <string name="catalog_signature">새 확장 목록이 Pocketop 이 서명한 것이 아니라 쓰지 않았어요</string>
+    <string name="catalog_rolled_back">받은 확장 목록이 마지막 것보다 옛것이라 쓰지 않았어요</string>
+    <string name="catalog_format">이 판의 Pocketop 은 확장 목록을 읽지 못해요. Pocketop 을 업데이트해 주세요</string>
+    <string name="catalog_gone">이 확장을 저장소에서 더는 받을 수 없어요</string>
+    <string name="catalog_digest">받은 확장이 목록의 것과 달라서 버렸어요</string>
+    <string name="catalog_bundle">받은 확장이 Pocketop 이 깔 수 있는 꼴이 아니라서 버렸어요</string>
 
     <!-- 백업 (guest/Backup*): 진행 줄과 실패 -->
     <string name="backup_busy">다른 백업이 아직 돌고 있어요. 끝난 뒤에 다시 불러 주세요</string>
