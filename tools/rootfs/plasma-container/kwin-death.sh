@@ -3,6 +3,7 @@
 # 결과는 '열쇠=값' 줄로 표준 출력에. 묶어 넣는 자리: /guest(guest/assets/linux), /deck(이 폴더)
 set -u
 export HOME=/root XDG_RUNTIME_DIR=/run/deck LANG=C.UTF-8
+export KCRASH_JIT_DRKONQI=1   # 폰처럼 죽은 프로그램이 drkonqi 를 바로 띄우게 (이 기계의 커널이 코어 덤프를 받으면 KCrash 는 그쪽에 맡긴다)
 mkdir -p "$XDG_RUNTIME_DIR" ~/.config/deck /usr/local/share/applications; chmod 700 "$XDG_RUNTIME_DIR"
 : > ~/.config/deck/desktop-software; : > ~/.config/deck/desktop-no-gpu   # 컨테이너에는 GPU 가 없다
 for s in deck-desktop deck-kwin; do install -m 755 "/guest/$s.sh" "/usr/local/bin/$s"; done

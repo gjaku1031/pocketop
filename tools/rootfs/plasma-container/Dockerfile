@@ -5,3 +5,5 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends plasma-workspace plasma-desktop xvfb dbus-x11 dbus-bin libnotify-bin x11-apps imagemagick python3 \
  && rm -rf /var/lib/apt/lists/*
 RUN apt-get update && apt-get install -y --no-install-recommends xclip && rm -rf /var/lib/apt/lists/*
+# 게스트에 깔린 충돌 보고 도구: KWin 이 죽을 때의 꼴이 이것이 있느냐에 달렸다 (kwin-death-test.sh, #114)
+RUN apt-get update && apt-get install -y --no-install-recommends drkonqi && rm -rf /var/lib/apt/lists/*
