@@ -33,6 +33,8 @@ public interface TerminalBackend {
     void start();
     void restart();
     void finish();
+    /** 셸이 우분투 안에서 돌고 있다 (우분투가 없으면 안드로이드 셸이 대신 뜬다) */
+    default boolean inGuest() { return false; }
 
     // ---- 화면 ----
     /** 표시할 디스플레이의 Context로 View 생성(세션은 유지되고 다시 붙는다) */

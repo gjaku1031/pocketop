@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.usage.UsageSnapshot.Charge;
+import io.github.gjaku1031.pocketop.usage.Battery.Charge;
 
 import org.junit.jupiter.api.Test;
 
@@ -45,17 +45,17 @@ class BatteryBadgeTest {
     // ================= BatteryManager 값 → 충전 상태 =================
     @Test void 꽂혔는데_멈췄으면_보호가_켜져_있고_한도_근처일_때만_보호() {
         // 12-09 실측: protect_battery=1, threshold=90, NOT_CHARGING, level 89 → 보호
-        assertEquals(Charge.PROTECTED, UsageSnapshot.charge(false, false, true, true, false, 1, 90, 89));
-        assertEquals(Charge.PROTECTED, UsageSnapshot.charge(false, false, true, true, false, 1, 90, 88), "한도 − 2 까지");
-        assertEquals(Charge.PLUGGED_IDLE, UsageSnapshot.charge(false, false, true, true, false, 1, 90, 87), "그보다 낮으면 충전 안 됨");
-        assertEquals(Charge.PLUGGED_IDLE, UsageSnapshot.charge(false, false, true, false, false, 1, 90, 89), "NOT_CHARGING 이 아니면 (방전)");
-        assertEquals(Charge.PLUGGED_IDLE, UsageSnapshot.charge(false, false, true, true, false, 0, 90, 89), "보호가 꺼져 있으면");
-        assertEquals(Charge.PLUGGED_IDLE, UsageSnapshot.charge(false, false, true, true, false, -1, 90, 89), "설정을 모르면 (빨강)");
-        assertEquals(Charge.PROTECTED, UsageSnapshot.charge(false, false, true, true, false, 1, -1, 79), "한도 키가 없으면 80");
-        assertEquals(Charge.PLUGGED_IDLE, UsageSnapshot.charge(false, false, true, true, false, 1, -1, 77));
-        assertEquals(Charge.CHARGING, UsageSnapshot.charge(true, false, true, false, false, 1, 90, 50));
-        assertEquals(Charge.FULL, UsageSnapshot.charge(false, true, true, false, false, 1, 90, 100));
-        assertEquals(Charge.BATTERY, UsageSnapshot.charge(false, false, false, false, false, 1, 90, 85));
-        assertEquals(Charge.UNKNOWN, UsageSnapshot.charge(false, false, false, false, true, -1, -1, -1));
+        assertEquals(Charge.PROTECTED, Battery.charge(false, false, true, true, false, 1, 90, 89));
+        assertEquals(Charge.PROTECTED, Battery.charge(false, false, true, true, false, 1, 90, 88), "한도 − 2 까지");
+        assertEquals(Charge.PLUGGED_IDLE, Battery.charge(false, false, true, true, false, 1, 90, 87), "그보다 낮으면 충전 안 됨");
+        assertEquals(Charge.PLUGGED_IDLE, Battery.charge(false, false, true, false, false, 1, 90, 89), "NOT_CHARGING 이 아니면 (방전)");
+        assertEquals(Charge.PLUGGED_IDLE, Battery.charge(false, false, true, true, false, 0, 90, 89), "보호가 꺼져 있으면");
+        assertEquals(Charge.PLUGGED_IDLE, Battery.charge(false, false, true, true, false, -1, 90, 89), "설정을 모르면 (빨강)");
+        assertEquals(Charge.PROTECTED, Battery.charge(false, false, true, true, false, 1, -1, 79), "한도 키가 없으면 80");
+        assertEquals(Charge.PLUGGED_IDLE, Battery.charge(false, false, true, true, false, 1, -1, 77));
+        assertEquals(Charge.CHARGING, Battery.charge(true, false, true, false, false, 1, 90, 50));
+        assertEquals(Charge.FULL, Battery.charge(false, true, true, false, false, 1, 90, 100));
+        assertEquals(Charge.BATTERY, Battery.charge(false, false, false, false, false, 1, 90, 85));
+        assertEquals(Charge.UNKNOWN, Battery.charge(false, false, false, false, true, -1, -1, -1));
     }
 }

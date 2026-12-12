@@ -1,9 +1,6 @@
 package io.github.gjaku1031.pocketop.usage;
 
 import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.os.BatteryManager;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -29,7 +26,7 @@ import java.util.Map;
  * 폰 사용량 패널(#283)의 폰 쪽 수를 {@link #PERIOD_MS} 마다 모은다. 루트 없이:
  * <ul>
  * <li>앱이 바로 읽는 것: Deck uid 의 프로세스(/proc/&lt;pid&gt;/stat·statm — hidepid 라 제 uid 것만 보인다), /proc/meminfo,
- *   KGSL gpubusy, 삼성 AP 서미스터, BatteryManager, 삼성 배터리 보호 설정, PowerManager 열 상태.
+ *   KGSL gpubusy, 삼성 AP 서미스터, PowerManager 열 상태.
  *   (데스크탑 컴포지터의 fps·끊김은 #464 에서 뺐다: 데스크탑이 화면이 바뀔 때만 그리는 것까지 끊김으로 세어 부정확했다)</li>
  * <li>셸 권한으로만 읽히는 것 (/proc/stat, dumpsys gpu --gpuwork, dumpsys thermalservice): {@link PhoneShell} 이 폰에서 셸 고리
  *   ({@link ShellUsage#script})를 돌려 같은 주기로 받는다. 페어링이 없거나 무선 디버깅이 꺼져 있으면 그 칸은 '—'.</li>
@@ -142,7 +139,6 @@ public final class UsageSampler {
             long[] mem = UsageMath.memInfo(read("/proc/meminfo"));
             if (mem != null) { s.memTotalKb = mem[0]; s.memUsedKb = mem[0] - mem[1]; }
             s.phoneGpu = UsageMath.gpuBusyPct(read("/sys/class/kgsl/kgsl-3d0/gpubusy"));
-            readBattery(s);
             PowerManager pm = app.getSystemService(PowerManager.class);
             if (pm != null) s.thermalStatus = pm.getCurrentThermalStatus();
             synchronized (this) {
@@ -201,28 +197,6 @@ public final class UsageSampler {
         lastSampleNs = nowNs;
         if (!first && dtNs > 0) s.deckCpu = UsageMath.clampPct(ticks * 1e9f / clkTck / dtNs / cpus * 100);
         s.ubuntuKb = rssPages * pageKb;
-    }
-
-    private void readBattery(UsageSnapshot s) {
-        Intent b = app.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        if (b != null) {
-            int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
-            if (level >= 0 && scale > 0) s.batteryPct = Math.round(level * 100f / scale);
-            int status = b.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN);
-            boolean plugged = b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
-            android.content.ContentResolver cr = app.getContentResolver();
-            s.protectBattery = android.provider.Settings.Global.getInt(cr, UsageSnapshot.PROTECT_BATTERY_KEY, -1);
-            s.protectThreshold = android.provider.Settings.Global.getInt(cr, UsageSnapshot.PROTECT_THRESHOLD_KEY, -1);
-            s.charge = UsageSnapshot.charge(status == BatteryManager.BATTERY_STATUS_CHARGING, status == BatteryManager.BATTERY_STATUS_FULL,
-                    plugged, status == BatteryManager.BATTERY_STATUS_NOT_CHARGING, status == BatteryManager.BATTERY_STATUS_UNKNOWN,
-                    s.protectBattery, s.protectThreshold, s.batteryPct);
-        }
-        BatteryManager bm = app.getSystemService(BatteryManager.class);
-        if (bm != null) {
-            int ua = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
-            // 모르면 Integer.MIN_VALUE (또는 0). 단위는 µA (+ 충전)
-            if (ua != Integer.MIN_VALUE && ua != 0) s.currentMa = Math.round(ua / 1000f);
-        }
     }
 
     // ================= 파일 =================

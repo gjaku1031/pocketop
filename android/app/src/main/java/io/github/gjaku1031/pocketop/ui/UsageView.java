@@ -7,17 +7,17 @@ import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.View;
 
-import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.text.Texts;
-import io.github.gjaku1031.pocketop.usage.UsageRows;
+import io.github.gjaku1031.pocketop.widget.WidgetValue.Bar;
+import io.github.gjaku1031.pocketop.widget.WidgetValue.Line;
+import io.github.gjaku1031.pocketop.widget.WidgetValue.Tone;
 
 import java.util.Collections;
 import java.util.List;
 
 /**
- * 폰 덱 오른쪽 칸의 폰 사용량 패널 (#283): 맨 위 한 줄에 CPU·GPU·메모리 막대 셋, 그 아래 {@link UsageRows.Row} 줄들 (#464).
- * 막대 안에 색과 숫자를 넣는다 (사용자 12-08): 바탕 홈 위에 폰 전체(파랑), 그 위 왼쪽부터 Deck(+우분투) 몫(연보라)을 겹치고,
- * 왼쪽에 이름, 오른쪽에 숫자(전체 %, #474). 색은 반쯤 비쳐 그 위 글이 읽히게.
+ * 폰 덱 위젯의 막대와 줄 (#283, #42): 맨 위 한 줄에 막대들, 그 아래 {@link Line} 줄들 (#464). 위젯 하나는 둘 가운데 하나만 쓴다.
+ * 막대 안에 색과 숫자를 넣는다 (사용자 12-08): 바탕 홈 위에 전체(파랑), 그 위 왼쪽부터 그 안의 몫(연보라)을 겹치고,
+ * 왼쪽에 이름, 오른쪽에 숫자. 색은 반쯤 비쳐 그 위 글이 읽히게.
  * 뷰 하나가 Canvas 로 다 그린다: 2초마다 글이 바뀌어도 레이아웃을 다시 하지 않고 이 뷰만 다시 그린다
  * (폰 화면 그리기가 모니터 박자를 다투지 않게, #283 정한 것). 높이는 줄 수로만 정해진다.
  */
@@ -30,8 +30,8 @@ public final class UsageView extends View {
             note = new Paint(Paint.ANTI_ALIAS_FLAG), bar = new Paint(Paint.ANTI_ALIAS_FLAG),
             meterLabel = new Paint(Paint.ANTI_ALIAS_FLAG), meterText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float rowH, meterH, gap, pad;
-    private List<UsageRows.Meter> meters = Collections.emptyList();
-    private List<UsageRows.Row> rows = Collections.emptyList();
+    private List<Bar> meters = Collections.emptyList();
+    private List<Line> rows = Collections.emptyList();
 
     public UsageView(Context c) {
         super(c);
@@ -58,7 +58,7 @@ public final class UsageView extends View {
     }
 
     /** 새 막대·줄 (메인 스레드). 줄 수가 바뀔 때만 레이아웃을 다시 한다 */
-    public void set(List<UsageRows.Meter> meters, List<UsageRows.Row> rows) {
+    public void set(List<Bar> meters, List<Line> rows) {
         boolean resize = rows.size() != this.rows.size() || meters.isEmpty() != this.meters.isEmpty();
         this.meters = meters;
         this.rows = rows;
@@ -80,8 +80,8 @@ public final class UsageView extends View {
             for (int i = 0; i < n; i++) drawMeter(c, meters.get(i), left + i * (w + gap), y, w);
             y += meterH + gap;
         }
-        float labelW = label.measureText(Texts.get(R.string.usage_temperature)) + gap * 2;   // 스트림도 이 안에 든다 (두 언어 다)
-        for (UsageRows.Row r : rows) {
+        float labelW = labels();
+        for (Line r : rows) {
             float base = y + rowH / 2 - (value.ascent() + value.descent()) / 2;
             c.drawText(r.label(), left, base, label);
             boolean hint = r.label().isEmpty();   // 이름 없는 안내 줄은 작게
@@ -97,8 +97,15 @@ public final class UsageView extends View {
         }
     }
 
-    /** 막대 하나: 바탕 홈, 폰 전체(파랑), 그 위 Deck 몫(연보라). 안에 이름(왼쪽)과 숫자(오른쪽) */
-    private void drawMeter(Canvas c, UsageRows.Meter m, float l, float top, float w) {
+    /** 이름 칸의 너비: 첫 줄에 맞춘다. 나중에 생겼다 없어지는 줄(스트림)이 있어도 값이 옆으로 움직이지 않게. 더 긴 이름이 있으면 그것이 들어갈 만큼 */
+    private float labels() {
+        float w = rows.isEmpty() ? 0 : label.measureText(rows.get(0).label()) + gap * 2;
+        for (Line r : rows) w = Math.max(w, label.measureText(r.label()) + gap / 4);
+        return w;
+    }
+
+    /** 막대 하나: 바탕 홈, 전체(파랑), 그 위 몫(연보라). 안에 이름(왼쪽)과 숫자(오른쪽) */
+    private void drawMeter(Canvas c, Bar m, float l, float top, float w) {
         float r = l + w, bottom = top + meterH, rad = meterH * 0.28f;
         bar.setColor(TRACK);
         c.drawRoundRect(l, top, r, bottom, rad, rad, bar);
@@ -115,7 +122,7 @@ public final class UsageView extends View {
             c.drawRoundRect(l, top, l + Math.max(rad * 2, w * p), bottom, rad, rad, bar);
         }
         float cy = top + meterH / 2;
-        meterText.setColor(m.tone() == UsageRows.Tone.TEXT ? TileGrid.TEXT : color(m.tone()));
+        meterText.setColor(m.tone() == Tone.NORMAL ? TileGrid.TEXT : color(m.tone()));
         c.drawText(m.text(), r - pad, cy - (meterText.ascent() + meterText.descent()) / 2, meterText);
         // 이름은 숫자가 남긴 자리에만: 막대가 좁으면 이름을 빼서 숫자와 겹치지 않게
         if (meterLabel.measureText(m.label()) <= w - 2 * pad - meterText.measureText(m.text()) - gap)
@@ -123,11 +130,13 @@ public final class UsageView extends View {
         c.restore();
     }
 
-    private static int color(UsageRows.Tone t) {
+    /** 뜻 → 색. 위젯은 모두 이것을 쓴다 */
+    public static int color(Tone t) {
         switch (t) {
+            case OK: return TileGrid.ON;
             case WARN: return Theme.YELLOW;
             case BAD: return Theme.RED;
-            case DIM: return TileGrid.SUB;
+            case MUTED: return TileGrid.SUB;
             default: return TileGrid.TEXT;
         }
     }

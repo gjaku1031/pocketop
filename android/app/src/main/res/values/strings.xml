@@ -61,6 +61,8 @@
     <string name="usage_thermal_severe">severe throttling</string>
     <string name="usage_thermal_critical">critical heat</string>
     <string name="usage_shell">Shell access: %1$s</string>
+    <!-- 명령이 거듭 실패해 멈춘 위젯 (#42) -->
+    <string name="widget_stopped">stopped · tap to retry</string>
 
     <!-- 셸 권한이 없는 까닭 (PhoneShell): usage_shell 뒤에 붙는다 -->
     <string name="shell_connecting">connecting</string>

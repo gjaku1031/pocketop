@@ -17,6 +17,7 @@ import io.github.gjaku1031.pocketop.ui.TileGrid;
 import io.github.gjaku1031.pocketop.usage.ClaudeUsage;
 import io.github.gjaku1031.pocketop.usage.UsageRows;
 import io.github.gjaku1031.pocketop.usage.UsageSnapshot;
+import io.github.gjaku1031.pocketop.widget.WidgetValue;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -89,8 +90,8 @@ class HomeEnglishTest {
         List<String> out = new ArrayList<>();
         for (int thermal = 0; thermal <= 6; thermal++) {
             s.thermalStatus = thermal;
-            for (UsageRows.Meter m : UsageRows.meters(s)) { out.add(m.label()); out.add(m.text()); }
-            for (UsageRows.Row r : UsageRows.of(s, new StreamUsage(60, 1, 4, 3, 18))) { out.add(r.label()); out.add(r.value()); out.add(r.note()); }
+            for (WidgetValue.Bar m : UsageRows.meters(s)) { out.add(m.label()); out.add(m.text()); }
+            for (WidgetValue.Line r : UsageRows.of(s, new StreamUsage(60, 1, 4, 3, 18))) { out.add(r.label()); out.add(r.value()); out.add(r.note()); }
         }
         noHangul(out);
         assertEquals("11.28 05:49 (Sat)", SideClock.format(1795812540000L));

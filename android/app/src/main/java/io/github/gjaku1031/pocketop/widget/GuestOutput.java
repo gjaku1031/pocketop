@@ -54,7 +54,7 @@ public final class GuestOutput {
             float value = value(o);
             return new WidgetValue(shown(text(o, "text"), value), value, icon(o), tone(o), bars, lines, null);
         } catch (JSONException e) {
-            throw new Unreadable("JSON 이 아님: " + e.getMessage());
+            throw new Unreadable("JSON 이 아님");
         }
     }
 

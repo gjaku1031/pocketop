@@ -11,7 +11,7 @@ import android.view.View;
 import io.github.gjaku1031.pocketop.usage.BatteryBadge;
 
 /**
- * 폰 덱 시계 줄 끝의 배터리 (#464): 맥 배터리처럼 배터리 모양 안에 퍼센트 숫자, 그 왼쪽에 충전 아이콘(번개·빗금 콘센트·콘센트).
+ * 폰 덱의 배터리 위젯 (#464): 맥 배터리처럼 배터리 모양 안에 퍼센트 숫자, 그 왼쪽에 충전 아이콘(번개·빗금 콘센트·콘센트).
  * 배터리 모양은 숫자를 안에 넣어야 해 Canvas 로 그리고, 충전 아이콘은 내장 Nerd 글리프 ({@link Fonts#icons}).
  * 값과 규칙은 {@link BatteryBadge}. 값을 모르면 자리를 차지하지 않는다.
  */

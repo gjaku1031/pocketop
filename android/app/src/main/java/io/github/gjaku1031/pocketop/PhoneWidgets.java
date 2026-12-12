@@ -1,0 +1,289 @@
+package io.github.gjaku1031.pocketop;
+
+import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.TypefaceSpan;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import io.github.gjaku1031.pocketop.guest.GuestWork;
+import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.SettingEffects;
+import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
+import io.github.gjaku1031.pocketop.text.GuestLanguage;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.ui.BatteryView;
+import io.github.gjaku1031.pocketop.ui.GraphView;
+import io.github.gjaku1031.pocketop.ui.TileGrid;
+import io.github.gjaku1031.pocketop.ui.UsageView;
+import io.github.gjaku1031.pocketop.usage.BatteryBadge;
+import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
+import io.github.gjaku1031.pocketop.widget.CommandRunner;
+import io.github.gjaku1031.pocketop.widget.Widget;
+import io.github.gjaku1031.pocketop.widget.WidgetEngine;
+import io.github.gjaku1031.pocketop.widget.WidgetLayout;
+import io.github.gjaku1031.pocketop.widget.WidgetRows;
+import io.github.gjaku1031.pocketop.widget.WidgetValue;
+
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+
+/**
+ * 폰 덱의 위젯 (#42, ADR-0045): 배치({@link DeckSettings#WIDGETS})대로 오른쪽 칸과 머리줄 끝에 뷰를 놓고, 엔진이 낸 값을 그린다.
+ * 값을 언제 읽는지는 {@link WidgetEngine}, 앱에 든 원천은 {@link WidgetSources}. {@link PhoneDeck} 마다 하나, 메인 스레드 전용
+ */
+final class PhoneWidgets {
+    /** 폰 덱 오른쪽 칸. 위젯이 많으면 넘친다: 스크롤로 */
+    final ScrollView side;
+    /** 머리줄의 오른쪽 끝. 위젯이 없으면 자리를 차지하지 않는다 */
+    final LinearLayout top;
+    final WidgetSources sources;
+
+    private final DeckActivity act;
+    private final Session session;
+    private final Typeface icons;
+    private final LinearLayout column;
+    private final WidgetEngine engine;
+    /** 놓인 위젯의 id → 그리기 */
+    private final Map<String, Consumer<WidgetEngine.Shown>> views = new HashMap<>();
+    /** 확장이 선언한 위젯 */
+    private List<Widget> declared = List.of();
+    /** 디버그 {@code gui "widget try …"} 로 끼운 것. 없으면 null */
+    private Widget trial;
+    private List<Widget> placed = List.of();
+    private final Consumer<String> changed = key -> { if (key.equals(DeckSettings.WIDGETS)) arrange(); };
+
+    PhoneWidgets(DeckActivity act, Session session, Typeface icons) {
+        this.act = act;
+        this.session = session;
+        this.icons = icons;
+        Handler h = new Handler(Looper.getMainLooper());
+        column = new LinearLayout(act);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setPadding(0, 18, 28, 20);
+        side = new ScrollView(act);
+        side.setFocusable(false);
+        side.setVerticalScrollBarEnabled(false);
+        side.addView(column);
+        top = new LinearLayout(act);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        sources = new WidgetSources(act, session, h);
+        CommandRunner runner = new CommandRunner(PhoneWidgets::launch, r -> h.post(r), Paths.get("/proc"), pid -> android.os.Process.sendSignal(pid, 9));
+        engine = new WidgetEngine(sources.all(), new WidgetEngine.Guest() {
+            @Override public boolean up() { return guestUp(); }
+            @Override public Runnable run(Widget.Command c, Consumer<WidgetValue> done) { return runner.run(c, done); }
+        }, (ms, r) -> {
+            Runnable once = r::run;
+            h.postDelayed(once, ms);
+            return () -> h.removeCallbacks(once);
+        }, SystemClock::elapsedRealtime, s -> { Consumer<WidgetEngine.Shown> v = views.get(s.widget().id()); if (v != null) v.accept(s); });
+        arrange();
+    }
+
+    /** 폰 덱이 보인다. 안 보이는 동안 바뀐 배치도 여기서 따라간다 */
+    void start() {
+        SettingEffects.of(act).addObserver(changed);
+        arrange();
+        engine.start();
+    }
+
+    void stop() {
+        SettingEffects.of(act).removeObserver(changed);
+        engine.stop();
+    }
+
+    /** 확장이 선언한 위젯이 바뀌었다 (#34: 깔거나 지운 뒤) */
+    void declare(List<Widget> widgets) {
+        declared = List.copyOf(widgets);
+        arrange();
+    }
+
+    /** 언어가 바뀌었다 */
+    void relabel() {
+        sources.tick();
+        for (WidgetEngine.Shown s : engine.shown()) views.get(s.widget().id()).accept(s);
+    }
+
+    // ================= 게스트 =================
+    /**
+     * 우분투가 켜져 있나: 데스크탑이 떠 있거나 폰 터미널의 셸이 우분투에서 돈다. 우분투를 통째로 만지는 중(설치·복원·백업)이면 꺼진 것으로 친다:
+     * 그 일은 우분투의 프로세스가 다 끝나기를 기다린다
+     */
+    private boolean guestUp() {
+        if (GuestWork.PROCESS.now() != null || !LinuxRuntime.available()) return false;
+        TerminalBackend terminal = session.local();
+        return act.desktopOpen() || terminal != null && terminal.inGuest();
+    }
+
+    /** env 를 거쳐 띄운다: PATH 에서 이름을 찾고, 스크립트의 첫 줄(#!)을 읽는 것은 우분투 안에서 해야 한다 */
+    private static ProcessBuilder launch(Widget.Command c) {
+        ProcessBuilder pb = LinuxRuntime.process("/usr/bin/env", c.argv().toArray(new String[0]));
+        pb.environment().put("LANG", GuestLanguage.lang());   // 위젯의 글은 사람이 본다
+        pb.environment().putAll(c.env());
+        return pb;
+    }
+
+    // ================= 놓기 =================
+    private void arrange() {
+        WidgetLayout layout = act.settings.widgets();
+        List<Widget> all = new ArrayList<>(BuiltinWidgets.ALL);
+        all.addAll(declared);
+        if (trial != null) all.add(trial);
+        List<Widget> right = layout.shown(Widget.Slot.DECK_SIDE, all), head = layout.shown(Widget.Slot.DECK_TOP, all);
+        head.removeIf(w -> WidgetRows.wide(w.shape()));   // 머리줄은 한 줄이다 (규격 3.6: 막대·그래프·목록은 오른쪽 칸에만)
+        List<Widget> now = new ArrayList<>(right);
+        now.addAll(head);
+        if (now.equals(placed)) return;
+        placed = now;
+        views.clear();
+        column.removeAllViews();
+        top.removeAllViews();
+        boolean wide = false;
+        for (List<Widget> row : WidgetRows.of(right)) {
+            boolean first = column.getChildCount() == 0, was = wide;
+            wide = WidgetRows.wide(row.get(0).shape());
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            // 막대와 줄은 제 아래에 틈을 그린다: 잇따르면 붙이고, 글 줄과 만나는 곳만 띄운다
+            lp.setMargins(0, first || wide && was ? 0 : 14, 0, 0);
+            column.addView(wide ? panel(row.get(0)) : line(row), lp);
+        }
+        for (Widget w : head) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(24, 0, 0, 0);
+            top.addView(small(w, 13), lp);
+        }
+        engine.set(now);
+    }
+
+    /** 글 하나와 그 끝의 작은 것들. 글이 없으면 작은 것들을 오른쪽 끝에 */
+    private View line(List<Widget> row) {
+        LinearLayout l = new LinearLayout(act);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        boolean text = row.get(0).shape() == Widget.Shape.TEXT;
+        if (!text) l.addView(new View(act), new LinearLayout.LayoutParams(0, 0, 1f));
+        for (int i = 0; i < row.size(); i++) {
+            boolean lead = text && i == 0;
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(lead ? 0 : LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, lead ? 1f : 0);
+            lp.setMargins(i == 0 || text && i == 1 ? 0 : 18, 0, 0, 0);
+            l.addView(lead ? text(row.get(i), 24) : small(row.get(i), 15), lp);
+        }
+        return l;
+    }
+
+    private View panel(Widget w) {
+        View v;
+        if (w.shape() == Widget.Shape.GRAPH) {
+            GraphView g = new GraphView(act, WidgetEngine.HISTORY);
+            views.put(w.id(), s -> g.set(w.label() == null ? "" : w.label(), s.stopped() ? stopped() : s.value().text(),
+                    UsageView.color(s.stopped() ? WidgetValue.Tone.WARN : s.value().tone()), s.history()));
+            v = g;
+        } else {
+            UsageView u = new UsageView(act);
+            views.put(w.id(), s -> u.set(WidgetRows.bars(s), WidgetRows.lines(s, stopped())));
+            v = u;
+        }
+        v.setPadding(4, 0, 0, 0);
+        return pressable(w, v);
+    }
+
+    private View small(Widget w, float sp) {
+        if (w.shape() != Widget.Shape.BATTERY) return text(w, sp);
+        BatteryView b = new BatteryView(act);
+        views.put(w.id(), s -> b.set(s.value().badge() == null ? BatteryBadge.HIDDEN : s.value().badge()));
+        return b;
+    }
+
+    private View text(Widget w, float sp) {
+        TextView t = PhoneDeck.label(act, "", sp, TileGrid.TEXT, true);
+        views.put(w.id(), s -> t.setText(styled(s)));
+        return pressable(w, t);
+    }
+
+    /** 글·아이콘·칩 한 줄: 이름(작고 흐리게) · 아이콘 · 글. 멈췄으면 값 대신 경고 */
+    private CharSequence styled(WidgetEngine.Shown s) {
+        Widget.Shape shape = s.widget().shape();
+        WidgetValue v = s.value();
+        SpannableStringBuilder b = new SpannableStringBuilder();
+        if (s.widget().label() != null) add(b, s.widget().label() + "  ", new ForegroundColorSpan(TileGrid.SUB), new RelativeSizeSpan(shape == Widget.Shape.TEXT ? 0.6f : 1f));
+        ForegroundColorSpan color = new ForegroundColorSpan(UsageView.color(s.stopped() ? WidgetValue.Tone.WARN : v.tone()));
+        if (s.stopped()) return shape == Widget.Shape.TEXT ? add(b, stopped(), color, new RelativeSizeSpan(0.6f)) : add(b, "!", color);
+        boolean icon = shape != Widget.Shape.TEXT && v.icon() != null;
+        if (icon) add(b, v.icon(), color, new TypefaceSpan(icons));
+        if (shape != Widget.Shape.ICON || !icon) add(b, (icon ? " " : "") + v.text(), new ForegroundColorSpan(UsageView.color(v.tone())));
+        return b;
+    }
+
+    private static SpannableStringBuilder add(SpannableStringBuilder b, String text, Object... spans) {
+        int at = b.length();
+        b.append(text);
+        for (Object s : spans) b.setSpan(s, at, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return b;
+    }
+
+    private static String stopped() { return Texts.get(R.string.widget_stopped); }
+
+    /** 누르면 멈춘 명령을 한 번 더 돌린다. 앱에 든 원천은 멈추지 않아 누를 것이 없다 */
+    private View pressable(Widget w, View v) {
+        if (!(w.source() instanceof Widget.Command)) return v;
+        v.setOnClickListener(x -> { engine.retry(w.id()); act.recapture(); });
+        v.setFocusable(false);
+        return v;
+    }
+
+    // ================= 디버그 =================
+    @NotShown("디버그 인텐트의 답")
+    private static final String USAGE = "widget | widget first|before | widget on|off <id> | widget try [top] <모양> <초> <명령…> | widget try off";
+
+    /** 디버그 {@code gui "widget …"}: 놓인 위젯과 값, 배치 바꾸기, 게스트 명령 하나를 위젯으로 끼워 보기 (확장 없이 실기에서) */
+    @NotShown("디버그 인텐트의 답")
+    String debug(String command) {
+        List<String> a = Arrays.asList(command.trim().split("\\s+"));
+        switch (a.get(0)) {
+            case "": break;
+            case "first": place(WidgetLayout.FIRST); break;
+            case "before": place(WidgetLayout.BEFORE_WIDGETS); break;
+            case "on": case "off":
+                if (a.size() != 2 || !WidgetLayout.valid(a.get(1))) return "쓰는 법: " + USAGE;
+                place(act.settings.widgets().turn(a.get(1), a.get(0).equals("on")));
+                break;
+            case "try":
+                try { trial = a.size() == 2 && a.get(1).equals("off") ? null : trial(a.subList(1, a.size())); }
+                catch (IllegalArgumentException | IndexOutOfBoundsException e) { return "쓰는 법: " + USAGE; }
+                arrange();
+                break;
+            default: return "쓰는 법: " + USAGE;
+        }
+        return "우분투 " + (guestUp() ? "켜짐" : "꺼짐") + " — " + engine.shown().stream()
+                .map(s -> s.widget().id() + " " + s.widget().shape() + " '" + s.value().text() + "'" + (s.stopped() ? " 멈춤" : "")).collect(Collectors.joining(" | "));
+    }
+
+    private void place(WidgetLayout layout) {
+        act.settings.setWidgets(layout);
+        SettingEffects.of(act).changed(DeckSettings.WIDGETS);
+    }
+
+    private static Widget trial(List<String> a) {
+        boolean top = a.get(0).equals("top");
+        List<String> b = top ? a.subList(1, a.size()) : a;
+        return new Widget("debug/try", top ? Widget.Slot.DECK_TOP : Widget.Slot.DECK_SIDE, Widget.Shape.valueOf(b.get(0).toUpperCase(Locale.ROOT)), "try",
+                new Widget.Command(b.subList(2, b.size()), Integer.parseInt(b.get(1)), Map.of()));
+    }
+}

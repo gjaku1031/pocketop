@@ -89,7 +89,8 @@ public final class SettingEffects {
         row(DeckSettings.HOME_TILES,          null,                  null);
         row(DeckSettings.EXTENSION_ASKS,      null,                  null);   // 확장이 부탁할 때 읽는다
         row(DeckSettings.EXTENSIONS_BLOCKED,  null,                  null);
-        // 폰 덱(타일 자리·부제·모니터 정보의 글자 크기)은 표가 아니라 듣는 쪽({@link #addObserver}, 폰 덱 상태 모으기 #485)이 다시 그린다
+        row(DeckSettings.WIDGETS,             null,                  null);
+        // 폰 덱(타일 자리·위젯·부제·모니터 정보의 글자 크기)은 표가 아니라 듣는 쪽({@link #addObserver}, 폰 덱 상태 모으기 #485)이 다시 그린다
     }
 
     /** 표에 줄이 있는 키 */

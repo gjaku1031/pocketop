@@ -33,7 +33,7 @@ public final class WidgetEngine {
     /** 우분투가 켜졌는지 보는 간격. 켜고 꺼짐을 한 번에 알려 주는 곳이 없다: 데스크탑과 폰 터미널이 따로 산다 */
     static final long GUEST_WATCH_MS = MIN_EVERY_MS;
     /** 그래프가 이어 그리는 지난 값의 수 */
-    static final int HISTORY = 60;
+    public static final int HISTORY = 60;
 
     /** 앱에 든 원천. 열면 지금 값부터 낸다. 돌려준 것을 부르면 그만 낸다 */
     public interface Source { Runnable open(Consumer<WidgetValue> out); }

@@ -1,8 +1,8 @@
 package io.github.gjaku1031.pocketop.usage;
 
 /**
- * 폰 덱 시계 줄 끝의 배터리 (#464, 사용자 12-08·12-09): 맥 배터리처럼 배터리 모양 안에 퍼센트 숫자, 그 옆에 충전 아이콘 하나.
- * 사용량 패널의 배터리 줄은 없앴다. 그리기({@code ui.BatteryView})는 이 값을 그대로 그린다. 안드로이드 클래스를 쓰지 않는다 (JVM 시험).
+ * 폰 덱 배터리 위젯의 그림 (#464, 사용자 12-08·12-09): 맥 배터리처럼 배터리 모양 안에 퍼센트 숫자, 그 옆에 충전 아이콘 하나.
+ * 그리기({@code ui.BatteryView})는 이 값을 그대로 그린다. 안드로이드 클래스를 쓰지 않는다 (JVM 시험).
  * <ul>
  * <li>안 꽂힘 → 아이콘 옆에 아무것도 없음. 꽂혀서 충전됨 → 회색 번개. 꽂혔는데 충전 안 됨 → 빨간 빗금 콘센트.</li>
  * <li>삼성 배터리 보호 한도에서 멈춤 → 회색 콘센트 (빗금 없음: 일부러 멈춘 것). 꽉 참 → 아이콘만.</li>
@@ -39,13 +39,13 @@ public record BatteryBadge(boolean visible, String number, float level, boolean 
     public static final BatteryBadge HIDDEN = new BatteryBadge(false, "", 0, false, Glyph.NONE);
 
     /** 배터리 % (모르면 음수)와 충전 상태로 */
-    public static BatteryBadge of(int pct, UsageSnapshot.Charge charge) {
+    public static BatteryBadge of(int pct, Battery.Charge charge) {
         if (pct < 0) return HIDDEN;
         int p = Math.min(100, pct);
         return new BatteryBadge(true, String.valueOf(p), p / 100f, p <= LOW_PCT, glyph(charge));
     }
 
-    static Glyph glyph(UsageSnapshot.Charge c) {
+    static Glyph glyph(Battery.Charge c) {
         switch (c) {
             case CHARGING: return Glyph.BOLT;
             case PLUGGED_IDLE: return Glyph.PLUG_OFF;

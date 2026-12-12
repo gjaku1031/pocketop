@@ -27,7 +27,7 @@ import java.util.List;
  * 앱 타일을 누르면 그 앱이 모니터에 뜨고, 폰은 그 앱 전용 타일로 바뀐다. 페이지별 타일과 누름 → 할 일은 {@link PhoneDeckTiles}, 이 클래스는 뷰와 할 일 하기. 설정·관리는 설정 페이지와 MCP 가 같은 명령으로 하고(ADR-0035),
  * 사람이 알아야 하는 상태는 머리줄 오른쪽 글({@link PhoneHeadline})로 알리고, 알릴 것이 없으면 머리줄은 비어 있다 (#464).
  * 모니터 정보는 홈의 ⓘ 모니터 타일 → 모니터 정보 페이지, 모니터 상태 글('외부 모니터 없음' 등)은 모니터 상태 창 (#464).
- * 모든 페이지에서 왼쪽 2/3 만 바뀌고, 오른쪽 1/3 은 시계·배터리 + 폰 사용량 + 에이전트 알림 목록 칸으로 고정
+ * 모든 페이지에서 왼쪽 2/3 만 바뀌고, 오른쪽 1/3 은 위젯 칸({@link PhoneWidgets}, #42)으로 고정
  * (#32, #72, #283, ADR-0002. #464 에서 절반으로 넓혔다가 빈 곳이 많아 #477 에서 1/3 로 되돌림, 타일은 한 줄에 셋).
  */
 class PhoneDeck implements TileGrid.Listener {
@@ -71,13 +71,8 @@ class PhoneDeck implements TileGrid.Listener {
     private final MonitorStatusPopup popupRule = new MonitorStatusPopup();
     /** 문라이트 페이지 (#229) */
     final MoonlightPage moonPage;
-    // 오른쪽 1/3 고정 칸: 시계·배터리(#464), 폰 사용량(#283)
-    /** 폰 사용량 패널 (#283): 보이는 동안만 2초마다 */
-    final UsagePanel usage;
-    private final TextView clock;
-    /** 시계 줄 끝의 배터리 (#464) */
-    private final io.github.gjaku1031.pocketop.ui.BatteryView battery;
-    private final Runnable tick = this::tick;
+    /** 오른쪽 칸과 머리줄 끝의 위젯 (#42) */
+    final PhoneWidgets widgets;
     /** 지금 페이지·페이지별 타일·누름 → 할 일 (#484) */
     private final PhoneDeckTiles tiles = new PhoneDeckTiles();
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -107,7 +102,7 @@ class PhoneDeck implements TileGrid.Listener {
         if (PhoneDeckTiles.moonLogo == null) PhoneDeckTiles.moonLogo = android.graphics.BitmapFactory.decodeResource(act.getResources(), R.drawable.moonlight_logo);
         this.act = act;
         this.session = session;
-        // root = [왼쪽 2/3: 머리줄 + 페이지] [오른쪽 1/3: 시계·사용량 칸] (#477 사용자 12-09: #464 의 절반은 빈 곳이 많아 되돌림, 모든 페이지).
+        // root = [왼쪽 2/3: 머리줄 + 페이지] [오른쪽 1/3: 위젯 칸] (#477 사용자 12-09: #464 의 절반은 빈 곳이 많아 되돌림, 모든 페이지).
         // 페이지가 바뀌어도 그 칸은 그대로 (#72). 그 위에 모니터 상태 창
         root = new FrameLayout(act);
         LinearLayout row = new LinearLayout(act);
@@ -137,29 +132,14 @@ class PhoneDeck implements TileGrid.Listener {
         status.setSelected(true);
         status.setPadding(24, 0, 0, 0);
         head.addView(status, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        widgets = new PhoneWidgets(act, session, iconFace);
+        head.addView(widgets.top);
         main.addView(head);
 
         pages = new FrameLayout(act);
         main.addView(pages, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        // 오른쪽 칸: 시계 줄(끝에 배터리, #464), 그 아래 폰 사용량
-        LinearLayout side = new LinearLayout(act);
-        side.setOrientation(LinearLayout.VERTICAL);
-        side.setPadding(0, 18, 28, 20);
-        LinearLayout clockRow = new LinearLayout(act);
-        clockRow.setGravity(Gravity.CENTER_VERTICAL);
-        clock = label("", 24, TileGrid.TEXT, true);
-        clockRow.addView(clock, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        battery = new io.github.gjaku1031.pocketop.ui.BatteryView(act);
-        clockRow.addView(battery, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        side.addView(clockRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        // 시계 바로 아래 폰 사용량 (#283): 모든 페이지·모든 모니터 앱에서 늘 보인다
-        usage = new UsagePanel(act, session, battery);
-        usage.view.setPadding(4, 0, 0, 0);
-        LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        ul.setMargins(0, 14, 0, 6);
-        side.addView(usage.view, ul);
-        row.addView(side, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        row.addView(widgets.side, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
         home = grid(iconFace);
         home.setColumns(HomeSlots.COLUMNS);
@@ -401,17 +381,18 @@ class PhoneDeck implements TileGrid.Listener {
 
     // ================= 디버그 명령 (#483) =================
     /** 폰 덱이 디버그 등록표에 붙이는 낱말: 떨어져 있으면 등록표가 '폰 덱 없음' 으로 답한다 */
-    private static final String[] DEBUG_WORDS = {"usage", "headline", "toast", "page", "monitor", "notice"};
+    private static final String[] DEBUG_WORDS = {"usage", "headline", "toast", "page", "monitor", "notice", "widget"};
     /** 디버그 진행 글의 열쇠 ({@code gui "toast progress …"}·{@code gui "toast end"}, #461) */
     private static final String DEBUG_PROGRESS = "debug";
 
     /**
-     * 폰 사용량 패널(#283)·머리줄 경우(#303)·머리줄 잠깐 알림(#461)·페이지(#303 스크린샷)·모니터 상태 창(#464)과
+     * 폰 사용량(#283)·위젯(#42)·머리줄 경우(#303)·머리줄 잠깐 알림(#461)·페이지(#303 스크린샷)·모니터 상태 창(#464)과
      * 주사율 목록 창(#474) 디버그 명령을 붙인다. gui monitor 의 모니터 화면 한 줄(#337)도 여기: 답에 폰 덱 창을 함께 쓰는 낱말이다
      */
     @NotShown("디버그 인텐트의 답")
     void attachDebug(DebugCommands d) {
-        d.attach("usage", usage::debug);
+        d.attach("usage", widgets.sources::debug);
+        d.attach("widget", widgets::debug);
         d.attach("headline", DebugWords.headline(this::fakeHeadline));
         d.attach("toast", DebugWords.toast((kind, text) -> {
             act.toast(kind, text);
@@ -655,6 +636,7 @@ class PhoneDeck implements TileGrid.Listener {
     void relabel() {
         title.setText(PhoneDeckTiles.title(tiles.page()));
         popupTitle.setText(MonitorSummary.title());
+        widgets.relabel();
         drawn.renewAudio();
         if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT) show(tiles.page());
     }
@@ -890,32 +872,17 @@ class PhoneDeck implements TileGrid.Listener {
         }
     }
 
-    // ================= 오른쪽 1/3 칸 =================
-    /** 분이 바뀔 때마다 (오른쪽 칸은 늘 보이므로 페이지와 무관): 시계 */
-    private void tick() {
-        h.removeCallbacks(tick);
-        long now = System.currentTimeMillis();
-        clock.setText(SideClock.format(now));
-        h.postDelayed(tick, 60_000 - now % 60_000 + 50);
-    }
-
-    /** 시간대 듣기를 그만두는 것 (보이는 동안만, 아니면 null) */
-    private Runnable zoneOff;
-
-    /** Activity 가 보이기 시작할 때: 시계를 바로 맞추고 분마다 갱신, 폰 사용량을 모으기 시작 (#283), 폰 덱 상태 구독 (멈춘 동안 바뀐 것을 바로 그린다) */
+    // ================= 보임 =================
+    /** Activity 가 보이기 시작할 때: 위젯을 돌리기 시작, 폰 덱 상태 구독 (멈춘 동안 바뀐 것을 바로 그린다) */
     void start() {
-        tick();
-        zoneOff = TimeZoneWatch.on(act, this::tick);
-        usage.start();
+        widgets.start();
         gather.start(this::redraw);
         if (tiles.page() == Page.MOONLIGHT) moonPage.shown();
     }
 
-    /** Activity 가 안 보일 때: 듣기와 시계·사용량 갱신을 멈춘다 (뒤에서 다시 그리지 않게, 옛 Activity 가 붙잡히지 않게, 셸 권한을 닫게) */
+    /** Activity 가 안 보일 때: 듣기와 위젯을 멈춘다 (뒤에서 다시 그리지 않게, 옛 Activity 가 붙잡히지 않게, 셸 권한을 닫게) */
     void stop() {
-        h.removeCallbacks(tick);
-        if (zoneOff != null) { zoneOff.run(); zoneOff = null; }
-        usage.stop();
+        widgets.stop();
         gather.stop();
     }
 }

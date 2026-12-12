@@ -61,6 +61,8 @@
     <string name="usage_thermal_severe">발열 심함</string>
     <string name="usage_thermal_critical">발열 위험</string>
     <string name="usage_shell">셸 권한: %1$s</string>
+    <!-- 명령이 거듭 실패해 멈춘 위젯 (#42) -->
+    <string name="widget_stopped">멈춤 · 누르면 다시</string>
 
     <!-- 셸 권한이 없는 까닭 (PhoneShell): usage_shell 뒤에 붙는다 -->
     <string name="shell_connecting">붙는 중</string>

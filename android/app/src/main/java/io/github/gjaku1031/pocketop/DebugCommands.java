@@ -34,7 +34,7 @@ final class DebugCommands {
     static final String CLOSED = "실패: 디버그 인텐트는 설정의 개발자 옵션을 켜야 받음 (무시)";
     /** {@link #EXT} 의 답: 개발자 옵션을 켜도 밖에 내는 종류에서는 받지 않는다. 파일에서 확장을 까는 길은 debug 종류에만 있다 (#34) */
     static final String NOT_DEBUGGABLE = "실패: 이 디버그 명령은 debug 종류에서만 받음 (무시)";
-    /** 주인 없음 답: 폰 덱의 낱말 (usage·headline·toast·page·monitor, 폰 덱이 떨어진 뒤) */
+    /** 주인 없음 답: 폰 덱의 낱말 (usage·headline·toast·page·monitor·notice·widget, 폰 덱이 떨어진 뒤) */
     static final String NO_DECK = "폰 덱 없음";
     /**
      * 주인 없음 답: DeckActivity 가 붙이는 키·낱말의 기본값. 운영에서는 닿지 않는다 (onCreate 가 명령을 꺼내기 전에 붙이고 떼지 않는다):
@@ -60,6 +60,7 @@ final class DebugCommands {
         GUI_WORDS.put("keyboard", NO_SCREEN);
         GUI_WORDS.put("files", NO_SCREEN);
         GUI_WORDS.put("shellinput", NO_SCREEN);
+        GUI_WORDS.put("widget", NO_DECK);
     }
 
     /** 처리기 하나: 받은 글을 해석해 일을 하고 답 한 줄. gui 낱말은 낱말 뒤 글, 키는 명령 전체 (앞뒤 공백 없음) */

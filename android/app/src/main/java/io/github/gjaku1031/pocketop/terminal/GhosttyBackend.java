@@ -58,6 +58,7 @@ public class GhosttyBackend implements TerminalBackend {
     int cols = 80, rows = 24, cellW = 10, cellH = 20;
 
     private int fd = -1, pid;
+    private boolean inGuest;
     private ParcelFileDescriptor pfd;
     private FileOutputStream out;
     private int generation;
@@ -85,7 +86,8 @@ public class GhosttyBackend implements TerminalBackend {
         if (vt == null) vt = TermLook.newVt(cols, rows);
         final int gen = ++generation;
         int[] pidOut = new int[1];
-        if (io.github.gjaku1031.pocketop.guest.LinuxRuntime.available()) {
+        inGuest = io.github.gjaku1031.pocketop.guest.LinuxRuntime.available();
+        if (inGuest) {
             // 내장 우분투의 bash (로그인 셸)
             String[] argv = io.github.gjaku1031.pocketop.guest.LinuxRuntime.argv("/usr/bin/bash", "-bash");
             fd = Pty.create(argv[0], io.github.gjaku1031.pocketop.guest.LinuxRuntime.hostHome(), argv,
@@ -115,7 +117,7 @@ public class GhosttyBackend implements TerminalBackend {
         Thread waiter = new Thread(() -> {
             int code = Pty.waitFor(myPid);
             Log.i(TAG, "shell exit " + code);
-            main.post(() -> { if (gen == generation) listener.onSessionEnded(); });
+            main.post(() -> { if (gen == generation) { inGuest = false; listener.onSessionEnded(); } });
         }, "deck-pty-wait");
         waiter.setDaemon(true);
         waiter.start();
@@ -128,8 +130,11 @@ public class GhosttyBackend implements TerminalBackend {
         if (view != null) { view.vt = vt; view.requestRender(true); }
     }
 
+    @Override public boolean inGuest() { return inGuest; }
+
     @Override public void finish() {
         generation++;
+        inGuest = false;
         if (pid > 0) { try { android.os.Process.sendSignal(pid, 1); } catch (Exception ignored) { } }
         try { if (pfd != null) pfd.close(); } catch (IOException ignored) { }
         pfd = null; out = null; pid = 0; fd = -1;

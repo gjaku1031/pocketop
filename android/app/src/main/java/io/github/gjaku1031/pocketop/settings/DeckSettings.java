@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.widget.WidgetLayout;
 
 
 import java.util.Arrays;
@@ -120,6 +121,8 @@ public final class DeckSettings {
     public static final String EXTENSIONS_BLOCKED = "extensionsBlocked";
     /** 홈 타일의 자리 ({@link HomeSlots}, #27). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
     public static final String HOME_TILES = "homeTiles";
+    /** 폰 덱 위젯의 배치 ({@link WidgetLayout}, #42). ITEMS 에 없다. 없으면 생성자가 한 번 정해 적는다 */
+    public static final String WIDGETS = "widgets";
 
     public abstract static class Item {
         public final String key;
@@ -276,7 +279,7 @@ public final class DeckSettings {
                 return String.class;
             }
             switch (key) {
-                case TERM_THEME: case TERM_THEMES: case HOME_TILES: case EXTENSIONS_BLOCKED:
+                case TERM_THEME: case TERM_THEMES: case HOME_TILES: case EXTENSIONS_BLOCKED: case WIDGETS:
                 case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
                     return String.class;
                 default: return null;
@@ -294,6 +297,7 @@ public final class DeckSettings {
             }
             if (key.equals(EXTENSIONS_BLOCKED)) return ((String) v).matches("[a-z0-9. -]{0,4000}");
             if (key.equals(HOME_TILES)) return HomeSlots.valid((String) v);
+            if (key.equals(WIDGETS)) return WidgetLayout.valid((String) v);
             for (Item i : ITEMS) {
                 if (!i.key.equals(key)) continue;
                 if (i instanceof Slider) {
@@ -314,9 +318,30 @@ public final class DeckSettings {
 
     public DeckSettings(Context c) {
         p = c.getSharedPreferences("deck", Context.MODE_PRIVATE);
+        firstWidgets(p, () -> updated(c));
         migrateTextSize(p);
         // 없앤 키가 저장소에 남아 내보내기에 실려 다니지 않게
         for (String key : RETIRED) if (p.contains(key)) p.edit().remove(key).apply();
+    }
+
+    /**
+     * 위젯 배치를 처음 정한다 (#42). 이미 쓰던 사람은 위젯이 생기기 전의 오른쪽 칸 그대로, 처음 깐 사람은 시계·배터리만 (결정 23).
+     * 설정이 하나라도 저장돼 있거나 앱이 업데이트된 적이 있으면 쓰던 사람이다. 한 번 정해 적어야 한다: 나중에 보면 누구나 쓰던 사람이다.
+     * 그래서 다른 설정보다 먼저, 이 저장소를 여는 생성자에서 한다. 위젯이 없던 때의 백업을 복원해도 이리로 와서 그때의 모습이 된다
+     */
+    static void firstWidgets(SharedPreferences p, java.util.function.BooleanSupplier updated) {
+        if (p.contains(WIDGETS)) return;
+        boolean used = !p.getAll().isEmpty() || updated.getAsBoolean();
+        p.edit().putString(WIDGETS, (used ? WidgetLayout.BEFORE_WIDGETS : WidgetLayout.FIRST).save()).apply();
+    }
+
+    private static boolean updated(Context c) {
+        try {
+            android.content.pm.PackageInfo i = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            return i.firstInstallTime != i.lastUpdateTime;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            throw new IllegalStateException(e);   // 제 패키지다
+        }
     }
 
     public static Item item(String key) {
@@ -363,6 +388,9 @@ public final class DeckSettings {
 
     public String homeTiles() { return p.getString(HOME_TILES, ""); }
     public void setHomeTiles(String v) { p.edit().putString(HOME_TILES, v).apply(); }
+
+    public WidgetLayout widgets() { return WidgetLayout.of(p.getString(WIDGETS, null)); }
+    public void setWidgets(WidgetLayout v) { p.edit().putString(WIDGETS, v.save()).apply(); }
 
     public boolean developer() { return p.getBoolean(DEVELOPER, false); }
 

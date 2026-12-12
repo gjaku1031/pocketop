@@ -283,9 +283,9 @@ class DebugCommandsTest {
         assertTrue(line.contains("pace"));
         // tools/debug 와 docs/DEBUGGING.md 가 읽는 목록: 낱말과 순서를 글자 그대로 (#483 등록표 전후 같음)
         assertEquals("gui hello → 모르는 명령: hello (app·quit·deckquit·wireless·pace·export·restoretest·guest·guide·move·click·rclick·key·combo"
-                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice·keyboard·files·shellinput)", line);
+                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice·keyboard·files·shellinput·widget)", line);
         assertEquals("gui  → 모르는 명령:  (app·quit·deckquit·wireless·pace·export·restoretest·guest·guide·move·click·rclick·key·combo"
-                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice·keyboard·files·shellinput)", debug.run("gui", " "));
+                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice·keyboard·files·shellinput·widget)", debug.run("gui", " "));
         assertEquals("mouse click → 모르는 명령: click (move X Y)", debug.run("mouse", "click 1 2"));
     }
 
