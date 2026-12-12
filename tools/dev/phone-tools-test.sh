@@ -284,11 +284,11 @@ esac
 K
 chmod +x "$T/keys"
 kphone() {
-  fresh; mkdir -p "$F/app/files/.wayland-rt"; echo "${1:-latin}" > "$F/lang"; cp "$T/keys" "$F/keys"
+  fresh; rm -rf "$T/kc"; mkdir -p "$F/app/files/.wayland-rt"; echo "${1:-latin}" > "$F/lang"; cp "$T/keys" "$F/keys"
   printf '  mCurrentFocus=null\n  mCurrentFocus=Window{1 u0 io.github.gjaku1031.pocketop/io.github.gjaku1031.pocketop.DeckActivity}\n' > "$F/window"
 }
 kc=$dbg/key-count.sh; export KEY_COUNT_NO_WAIT=1 POCKETOP_KEY_COUNT_DIR=$T/kc
-kept() { find "$T/kc" -name "$1" -newer "$F/window" | tail -1; }   # 방금 잰 것이 남긴 파일
+kept() { find "$T/kc" -name "$1"; }   # 방금 잰 것이 남긴 파일: 앞의 것은 kphone 이 지웠다 (시각으로 고르면 CI 기계의 시계가 뒤로 맞춰질 때 못 찾는다)
 kphone; run "$kc" latin 30; is "넣은 대로 받으면 통과" 0 "missing 0 extra 0 moved 0 통과"
 yes_ "넣은 누름과 앱이 받은 누름을 같이 낸다" bash -c '[[ $1 =~ 넣은\ 누름\ ([0-9]+)\ →\ 앱이\ 데스크탑\ 갈래로\ 받은\ 누름\ ([0-9]+) ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ]' _ "$out"
 yes_ "기록 창을 데스크탑 안에 띄운다" grep -q "guicmd 'WAYLAND_DISPLAY=wayland-1 ghostty .*pocketop-key-count.sh" "$F/sent"
