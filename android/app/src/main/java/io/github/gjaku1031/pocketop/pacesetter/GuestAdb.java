@@ -36,6 +36,7 @@ final class GuestAdb implements PacesetterFlow.Adb {
     private final File home, socket;
     private final AdbCommands cmd;
     private Process server;
+    private ByteArrayOutputStream serverLog = new ByteArrayOutputStream();
 
     GuestAdb(File home) { this(home, "adb.sock"); }
 
@@ -68,7 +69,7 @@ final class GuestAdb implements PacesetterFlow.Adb {
             Log.w(MonitorPacesetter.TAG, "adb 서버 실행 실패", e);
             throw new ShownFailure(Texts.get(R.string.pacer_adb_run), e);
         }
-        ByteArrayOutputStream log = new ByteArrayOutputStream();
+        ByteArrayOutputStream log = serverLog = new ByteArrayOutputStream();
         Thread drain = drain(server.getInputStream(), log, "deck-adb-server");
         long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SERVER_UP_MS);
         while (!socket.exists()) {
@@ -108,6 +109,8 @@ final class GuestAdb implements PacesetterFlow.Adb {
         server = null;
         if (socket.exists() && !socket.delete()) Log.w(MonitorPacesetter.TAG, "소켓을 지우지 못함: " + socket);
     }
+
+    @Override public String serverLog() { return text(serverLog); }
 
     @Override public void pause(long ms) {
         try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }

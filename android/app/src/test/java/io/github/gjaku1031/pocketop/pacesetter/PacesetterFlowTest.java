@@ -48,12 +48,17 @@ class PacesetterFlowTest {
         }
         @Override public void stopServer() { stops++; serverUp = false; }
         @Override public void pause(long ms) { pauses.add(ms); }
+        final StringBuilder log = new StringBuilder();
+        @Override public String serverLog() { return log.toString(); }
     }
 
     static final class FakePorts implements PacesetterFlow.Ports {
         int last;
         List<Integer> found = List.of();
         int discovers, remembered;
+        /** 마지막 포트에서 adbd 가 답하는가 */
+        boolean answers = true;
+        @Override public boolean answers(int port) { return answers; }
         @Override public int last() { return last; }
         @Override public List<Integer> discover() { discovers++; return found; }
         @Override public void remember(int port) { remembered = port; }
@@ -170,7 +175,8 @@ class PacesetterFlowTest {
     void 적어_둔_옛_포트만_실패하면_포트가_없다고_한다() {
         ports.last = 37123;
         adb.respond = c -> c.startsWith("connect") ? PacesetterFlow.Run.ok("failed to connect to '127.0.0.1:37123': Connection refused\n") : PacesetterFlow.Run.ok("");
-        assertEquals("열린 무선 디버깅 포트가 없어요", flow.apply().detail());
+        assertEquals("이 폰의 무선 디버깅 포트를 찾지 못했어요", flow.apply().detail());
+        assertFalse(flow.sawPort());
     }
 
     @Test
@@ -185,6 +191,103 @@ class PacesetterFlowTest {
         assertEquals(-1, PacesetterFlow.retryDelay(o.status(), true, 0), "키를 모르는 동안은 다시 걸어도 같다");
         assertEquals(2, adb.calls.stream().filter(c -> c.equals("connect 127.0.0.1:44577")).count(), "1초 뒤 한 번 더 보고 확정");
         assertTrue(adb.pauses.contains(PacesetterFlow.RECONNECT_PAUSE_MS), adb.pauses.toString());
+    }
+
+    /** adb 서버가 남기는 줄 (12-12, Debian adb 34.0.5 와 가짜 adbd) */
+    private static final String RACE = "tls_connection.cpp:282 [client]: Handshake failed in SSL_accept/SSL_connect [invalid library (0)]\n",
+            REJECTED = "tls_connection.cpp:294 [client]: Post-handshake SSL_peek failed [invalid library (0)]\n";
+
+    /** 37123 의 connect 를 logs 만큼 끊고(그때마다 서버가 그 줄을 남긴다) 그 뒤로는 붙는다 */
+    private void dropFirst(String... logs) {
+        int[] n = {0};
+        adb.respond = c -> {
+            if (!c.equals("connect 127.0.0.1:37123") || n[0] == logs.length) return phone(c);
+            adb.log.append(logs[n[0]++]);
+            return PacesetterFlow.Run.ok("failed to connect to 127.0.0.1:37123\n");
+        };
+    }
+
+    private long connects() { return adb.calls.stream().filter(c -> c.startsWith("connect")).count(); }
+
+    @Test
+    void 악수_전에_거듭_끊겨도_페어링이_풀렸다고_하지_않고_붙을_때까지_해_본다() {
+        // #72: adb 가 STLS 답보다 악수를 먼저 보내는 경합. 바쁜 기계에서 네 번에 세 번 났다
+        ports.last = 37123;
+        dropFirst(RACE, RACE, RACE, RACE);
+        assertEquals(PacesetterStatus.APPLIED, flow.apply().status());
+        assertFalse(flow.sawNotPaired());
+        assertEquals(5, connects());
+        assertFalse(adb.pauses.contains(PacesetterFlow.RECONNECT_PAUSE_MS), "경합은 짧게만 쉰다");
+    }
+
+    @Test
+    void 끝내_악수_전에_끊기면_페어링은_두고_나중에_다시_건다() {
+        ports.last = 37123;
+        adb.respond = c -> { adb.log.append(RACE); return PacesetterFlow.Run.ok("failed to connect to 127.0.0.1:37123\n"); };
+        PacesetterFlow.Outcome o = flow.apply();
+        assertEquals(PacesetterStatus.NO_PORT, o.status());
+        assertFalse(flow.sawNotPaired());
+        assertTrue(flow.sawPort(), "포트를 못 찾은 것이 아니다");
+        assertEquals("포트 [37123] 는 찾았지만 붙지 못했어요", o.detail());
+        assertEquals(PacesetterFlow.CONNECT_TRIES, connects());
+        assertEquals(0, ports.discovers, "adbd 는 하나라 찾아도 같은 포트다");
+        assertEquals(5_000, PacesetterFlow.retryDelay(o.status(), true, 0));
+    }
+
+    @Test
+    void 악수_뒤에_끊기면_키_거절이고_한_번_더_보고_정한다() {
+        ports.last = 37123;
+        dropFirst(REJECTED, REJECTED);
+        assertEquals(PacesetterStatus.NOT_PAIRED, flow.apply().status());
+        assertEquals(2, connects());
+    }
+
+    @Test
+    void 경합이_섞여도_키_거절은_거절이고_지난_기록을_다시_읽지_않는다() {
+        ports.last = 37123;
+        dropFirst(RACE, REJECTED, RACE, REJECTED);
+        assertEquals(PacesetterStatus.NOT_PAIRED, flow.apply().status());
+        assertEquals(4, connects(), "세 번째 끊김을 두 번째의 거절 줄로 세지 않는다");
+        adb.calls.clear();
+        dropFirst(REJECTED);
+        assertEquals(PacesetterStatus.APPLIED, flow.apply().status(), "거절이 한 번뿐이면 adbd 가 다시 뜬 순간이다");
+    }
+
+    @Test
+    void 붙은_뒤_기기가_안_올라와도_악수_전에_끊긴_것이면_페어링을_지우지_않는다() {
+        ports.last = 37123;
+        adb.respond = c -> {
+            if (c.startsWith("connect")) return PacesetterFlow.Run.ok("connected to 127.0.0.1:37123\n");
+            adb.log.append(RACE);
+            return new PacesetterFlow.Run(-1, "", true);
+        };
+        assertEquals(PacesetterStatus.NO_PORT, flow.apply().status());
+        assertFalse(flow.sawNotPaired());
+    }
+
+    @Test
+    void 지난_포트를_다른_프로그램이_쓰고_있으면_두드리지_않고_다시_찾는다() {
+        // #101: 무선 디버깅을 켜 둔 채로도 포트가 바뀐다. adb 로 두드리면 남의 서버가 끊은 것이 키 거절로 보인다
+        ports.last = 41001;
+        ports.answers = false;
+        ports.found = List.of(37123);
+        adb.respond = this::phone;
+        assertEquals(PacesetterStatus.APPLIED, flow.apply().status());
+        assertFalse(adb.calls.contains("connect 127.0.0.1:41001"), adb.calls.toString());
+        assertEquals(37123, ports.remembered);
+    }
+
+    @Test
+    void sfdo_가_없는_안드로이드면_모니터_없음이나_실패가_아니라_안_됨() {
+        // #101: 안드로이드 13 실기에서 모니터가 꽂혀 있는데 '모니터 없음' 이었다
+        ports.last = 37123;
+        adb.respond = c -> c.endsWith("--displays") ? PacesetterFlow.Run.ok(SfDumpTest.DISPLAYS_13)
+                : c.contains("sfdo") ? new PacesetterFlow.Run(127, "/system/bin/sh: sfdo: inaccessible or not found\n", false) : phone(c);
+        PacesetterFlow.Outcome o = flow.apply();
+        assertEquals(PacesetterStatus.UNSUPPORTED, o.status());
+        assertEquals("이 폰에서 안 됨", o.status().sub());
+        assertEquals(-1, PacesetterFlow.retryDelay(o.status(), true, 0));
+        assertFalse(o.status().missesMonitor(true), "사람이 할 일이 없다");
     }
 
     @Test
@@ -268,12 +371,12 @@ class PacesetterFlowTest {
     }
 
     @Test
-    void sfdo_가_없으면_실패이고_service_call_은_하지_않는다() {
+    void sfdo_가_없으면_안_됨이고_service_call_은_하지_않는다() {
         // service call SurfaceFlingerAIDL 81 은 삼성이 메서드를 끼워 넣었으면 다른 메서드를 부른다
         ports.last = 37123;
         adb.respond = c -> c.contains("sfdo") ? new PacesetterFlow.Run(127, "/system/bin/sh: sfdo: inaccessible or not found\n", false) : phone(c);
         PacesetterFlow.Outcome o = flow.apply();
-        assertEquals(PacesetterStatus.FAILED, o.status());
+        assertEquals(PacesetterStatus.UNSUPPORTED, o.status());
         assertTrue(o.detail().contains("sfdo"), o.detail());
         assertFalse(adb.calls.stream().anyMatch(c -> c.contains("service call")));
     }

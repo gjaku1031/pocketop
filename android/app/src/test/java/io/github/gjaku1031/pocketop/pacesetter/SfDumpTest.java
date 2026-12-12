@@ -68,6 +68,31 @@ class SfDumpTest {
         assertEquals("DELL S2725DC", d.name());
     }
 
+    /** 안드로이드 13 의 --displays: 머리 줄에 종류와 이름이 같이 있다 (AOSP android13-release 의 DisplayDevice::dump) */
+    static final String DISPLAYS_13 = String.join("\n",
+            "Display " + PHONE + " (internal, primary, \"Built-in Screen\")",
+            "   deviceProductInfo={}",
+            "   powerMode=ON",
+            "   activeModeId=0",
+            "",
+            "Display " + MONITOR + " (external, \"DELL S2725DC\")",
+            "   deviceProductInfo={name=\"DELL S2725DC\", manufacturerPnpId=DEL, productId=61815, manufactureWeek=43, manufactureYear=2025, relativeAddress=[]}",
+            "   powerMode=ON",
+            "   activeModeId=0",
+            "",
+            "Display 11529215046312967684 (virtual, \"record\")",
+            "   powerMode=ON",
+            "");
+
+    @Test
+    void 안드로이드_13_의_외부_화면() {
+        SfDump.Display d = SfDump.externalDisplay(DISPLAYS_13);
+        assertEquals(MONITOR, d.idText());
+        assertEquals("DELL S2725DC", d.name());
+        assertNull(SfDump.externalDisplay(DISPLAYS_13.substring(0, DISPLAYS_13.indexOf("Display " + MONITOR))), "폰 화면만");
+        assertNull(SfDump.externalDisplay(DISPLAYS_13.replace("(external", "(virtual")), "가상 화면은 모니터가 아니다");
+    }
+
     @Test
     void 외부_화면이_없으면_null() {
         String phoneOnly = DISPLAYS.substring(0, DISPLAYS.indexOf("Display " + MONITOR));

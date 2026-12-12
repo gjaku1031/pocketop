@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.pacesetter;
 import android.content.SharedPreferences;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
+import android.os.SystemClock;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -12,21 +13,24 @@ import java.net.NetworkInterface;
 import java.net.SocketException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 이 폰의 무선 디버깅 포트 찾기 (#242). 포트는 재부팅·무선 디버깅을 껐다 켜기마다 바뀐다.
+ * 이 폰의 무선 디버깅 포트 찾기 (#242). 포트는 재부팅·무선 디버깅을 껐다 켜기마다 바뀌고, 켜진 채로도 바뀐 적이 있다 (#101).
  * 게스트 adb(Debian 빌드)는 mDNS 를 빼고 빌드돼 스스로 찾지 못한다. 그래서 앱이 NsdManager 로 adbd 가 알리는 서비스
  * ({@code _adb-tls-connect._tcp}, 페어링 창이 열린 동안만 {@code _adb-tls-pairing._tcp})를 찾는다 (Shizuku 와 같은 길).
- * 같은 와이파이의 다른 폰도 같은 서비스를 알리므로, 풀어 낸 주소가 이 폰의 주소인 것만 쓴다. 접속은 127.0.0.1 로 한다.
+ * 같은 와이파이의 다른 폰도 같은 서비스를 알리므로, 풀어 낸 주소가 이 폰의 주소인 것만 쓴다 ({@link ServiceSearch}). 접속은 127.0.0.1 로 한다.
+ * 무선 디버깅이 켜져 있어도 이 폰의 알림만 들리지 않을 때가 있다 (#101, 안드로이드 13 실기). 그때는 127.0.0.1 을 직접 훑는다 ({@link LocalAdbd}).
  * 뒷 스레드에서만 부른다 (몇 초 막힌다).
  */
 final class AdbPorts implements PacesetterFlow.Ports {
     static final String CONNECT = "_adb-tls-connect._tcp", PAIRING = "_adb-tls-pairing._tcp";
-    /** 찾기는 첫 서비스가 보인 뒤 이만큼 더 듣고, 아무것도 없으면 DISCOVER_MS 에 끝낸다 */
-    private static final long DISCOVER_MS = 4_000, SETTLE_MS = 500, RESOLVE_MS = 2_000;
+    /** 이 폰의 것이 들릴 때까지 DISCOVER_MS 를 듣는다 */
+    private static final long DISCOVER_MS = 4_000, RESOLVE_MS = 2_000;
     private static final String PORT = "port";
 
     private final NsdManager nsd;
@@ -41,7 +45,18 @@ final class AdbPorts implements PacesetterFlow.Ports {
 
     @Override public void remember(int port) { prefs.edit().putInt(PORT, port).apply(); }
 
-    @Override public List<Integer> discover() { return find(CONNECT); }
+    @Override public boolean answers(int port) { return LocalAdbd.answers(port); }
+
+    @Override public List<Integer> discover() {
+        synchronized (SEARCH) {
+            int known = last();
+            if (known > 0 && answers(known)) return List.of(known);   // 차례를 기다리는 사이 다른 쪽(폰 셸·걸기)이 찾았다
+            List<Integer> found = find(CONNECT);
+            if (found.isEmpty()) found = scan();
+            if (!found.isEmpty()) remember(found.get(0));
+            return found;
+        }
+    }
 
     /** 찾은 결과는 바뀔 때만 남긴다 (#456): 걸기·폰 셸·한 번 셸이 각자 AdbPorts 를 만들어도 한 곳에서 견준다 */
     private static final DiscoveryLog LOG = new DiscoveryLog();
@@ -49,60 +64,84 @@ final class AdbPorts implements PacesetterFlow.Ports {
     /** 찾기는 프로세스에 하나씩: 안드로이드 14 전의 resolveService 는 앱에서 둘이 같이 부르면 하나가 실패한다 (FAILURE_ALREADY_ACTIVE) */
     private static final Object SEARCH = new Object();
 
-    /** 이 폰이 알리는 type 서비스의 포트들 */
-    List<Integer> find(String type) {
-        synchronized (SEARCH) { return search(type); }
+    private static final LocalAdbd.Rest REST = new LocalAdbd.Rest();
+
+    /** 127.0.0.1 훑기. 얼마 전에 훑어 없었으면 쉰다 */
+    private List<Integer> scan() {
+        if (!REST.over(SystemClock.elapsedRealtime())) return List.of();
+        long start = SystemClock.elapsedRealtime();
+        LocalAdbd.Range range = LocalAdbd.range();
+        List<Integer> found = LocalAdbd.scan(range);
+        long end = SystemClock.elapsedRealtime();
+        REST.scanned(!found.isEmpty(), end);
+        Log.i(MonitorPacesetter.TAG, "127.0.0.1 훑기 " + range.first() + "~" + range.last() + " → " + found + " (" + (end - start) + "ms)");
+        return found;
     }
 
+    /** 이 폰이 알리는 type 서비스의 포트 (하나, 없으면 빈 목록). 연결 서비스는 adbd 가 정말 답하는 것만: 알림이 옛 포트일 수 있다 */
     @NotShown("찾은 것의 로그 줄")
-    private List<Integer> search(String type) {
-        List<Integer> ports = new ArrayList<>();
-        if (nsd == null) return ports;
-        List<String> seen = new ArrayList<>();
-        for (NsdServiceInfo s : browse(type)) {
-            NsdServiceInfo r = resolve(s);
-            if (r == null) continue;
-            @SuppressWarnings("deprecation") InetAddress host = r.getHost();   // getHostAddresses 는 34 부터 (minSdk 30)
-            boolean own = isOwn(host);
-            seen.add(s.getServiceName() + " → " + host + ":" + r.getPort() + (own ? " (이 폰)" : " (다른 기기, 건너뜀)"));
-            if (own && !ports.contains(r.getPort())) ports.add(r.getPort());
+    List<Integer> find(String type) {
+        if (nsd == null) return List.of();
+        synchronized (SEARCH) {
+            List<String> seen = new ArrayList<>();
+            ServiceSearch.Result r;
+            try (Browser browser = new Browser(type)) {
+                r = ServiceSearch.search(browser, DISCOVER_MS, SystemClock::elapsedRealtime, s -> {
+                    boolean own = isOwn(s.host()), live = own && (!type.equals(CONNECT) || answers(s.port()));
+                    seen.add(s.name() + " → " + s.host() + ":" + s.port() + (live ? " (이 폰)" : own ? " (이 폰, 답이 없음)" : s.host() == null ? " (주소를 못 풂)" : " (다른 기기, 건너뜀)"));
+                    return live;
+                });
+            }
+            String line = LOG.report(type, seen);
+            if (line != null) Log.i(MonitorPacesetter.TAG, line);
+            return r.mine() == null ? List.of() : List.of(r.mine().port());
         }
-        String line = LOG.report(type, seen);
-        if (line != null) Log.i(MonitorPacesetter.TAG, line);
-        return ports;
     }
 
-    private List<NsdServiceInfo> browse(String type) {
-        List<NsdServiceInfo> found = new ArrayList<>();
-        CountDownLatch first = new CountDownLatch(1), stopped = new CountDownLatch(1);
-        NsdManager.DiscoveryListener l = new NsdManager.DiscoveryListener() {
+    /** mDNS 듣기 하나. 들린 것을 차례로 풀어 준다 */
+    private final class Browser implements ServiceSearch.Source, AutoCloseable {
+        /** 듣기를 시작하지 못했다는 표시: 기다리지 않고 끝낸다 */
+        private final NsdServiceInfo failed = new NsdServiceInfo();
+        private final BlockingQueue<NsdServiceInfo> found = new LinkedBlockingQueue<>();
+        private final CountDownLatch stopped = new CountDownLatch(1);
+        private final NsdManager.DiscoveryListener listener = new NsdManager.DiscoveryListener() {
             @Override public void onStartDiscoveryFailed(String t, int code) {
                 Log.w(MonitorPacesetter.TAG, "mDNS 찾기 시작 실패 " + t + " " + code);
-                first.countDown();
+                found.add(failed);
                 stopped.countDown();
             }
             @Override public void onStopDiscoveryFailed(String t, int code) { stopped.countDown(); }
             @Override public void onDiscoveryStarted(String t) { }
             @Override public void onDiscoveryStopped(String t) { stopped.countDown(); }
-            @Override public void onServiceFound(NsdServiceInfo s) {
-                synchronized (found) { found.add(s); }
-                first.countDown();
-            }
+            @Override public void onServiceFound(NsdServiceInfo s) { found.add(s); }
             @Override public void onServiceLost(NsdServiceInfo s) { }
         };
-        nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, l);
-        try {
-            if (first.await(DISCOVER_MS, TimeUnit.MILLISECONDS)) Thread.sleep(SETTLE_MS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+
+        Browser(String type) { nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener); }
+
+        @Override public ServiceSearch.Service next(long waitMs) {
+            try {
+                NsdServiceInfo s = found.poll(waitMs, TimeUnit.MILLISECONDS);
+                if (s == null || s == failed) return null;
+                NsdServiceInfo r = resolve(s);
+                @SuppressWarnings("deprecation") InetAddress host = r == null ? null : r.getHost();   // getHostAddresses 는 34 부터 (minSdk 30)
+                return new ServiceSearch.Service(s.getServiceName(), host, r == null ? 0 : r.getPort());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
         }
-        try {
-            nsd.stopServiceDiscovery(l);
-            stopped.await(RESOLVE_MS, TimeUnit.MILLISECONDS);
-        } catch (IllegalArgumentException | InterruptedException e) {
-            // 시작에 실패한 리스너는 등록돼 있지 않다
+
+        @Override public void close() {
+            try {
+                nsd.stopServiceDiscovery(listener);
+                stopped.await(RESOLVE_MS, TimeUnit.MILLISECONDS);
+            } catch (IllegalArgumentException e) {
+                // 시작에 실패한 리스너는 등록돼 있지 않다
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
-        synchronized (found) { return new ArrayList<>(found); }
     }
 
     /** 한 번에 하나씩 푼다 (34 전의 resolveService 는 동시에 하나만 받는다) */

@@ -22,7 +22,9 @@ public enum PacesetterStatus {
     WORKING(R.string.pacer_working, R.string.pacer_working_text),
     APPLIED(R.string.pacer_applied, R.string.pacer_applied_text),
     IGNORED(R.string.pacer_ignored, R.string.pacer_ignored_text),
-    FAILED(R.string.pacer_failed, R.string.pacer_failed_text);
+    FAILED(R.string.pacer_failed, R.string.pacer_failed_text),
+    /** 이 폰의 안드로이드에 기준 화면을 바꾸는 길(sfdo)이 없다 (#101) */
+    UNSUPPORTED(R.string.pacer_unsupported, R.string.pacer_unsupported_text);
 
     private final int sub, message;
 
@@ -33,8 +35,9 @@ public enum PacesetterStatus {
      * 모니터가 꽂혀 있는데 기준 화면이 모니터가 아님 (#276, 폰 머리줄이 알린다). 꺼 둔 것(OFF)·거는 중도 든다 —
      * 그동안은 정말 폰 박자라 문라이트 페이서(#217)·모니터 쪽 지연이 기준 화면=모니터를 전제로 한 값과 어긋난다.
      * 모니터가 없으면 기준 화면은 늘 폰이라 경고할 것이 없다. 무선 디버깅을 쓰지 않기로 한 사람(NOT_USED)에게도 조르지 않는다 (결정 50).
+     * 이 폰에서 안 되는 것(UNSUPPORTED)도 사람이 할 일이 없다.
      */
-    public boolean missesMonitor(boolean monitor) { return monitor && this != APPLIED && this != NOT_USED; }
+    public boolean missesMonitor(boolean monitor) { return monitor && this != APPLIED && this != NOT_USED && this != UNSUPPORTED; }
 
     /**
      * 위와 같되 이 폰에서 안 되는 일은 알리지 않는다 (#20). 무선 디버깅이 꺼진 것은 꽂는 순간 고주사율에도 걸리므로 둘 다 안 될 때만 조용하다

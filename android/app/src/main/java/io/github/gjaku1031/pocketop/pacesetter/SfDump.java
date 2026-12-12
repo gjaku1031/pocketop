@@ -23,17 +23,19 @@ public final class SfDump {
 
     /** "Display <id>" 만 있는 줄이 화면 칸의 머리다. 다른 칸의 "Display <id> (HWC display 0) …" 같은 줄과 구별한다 */
     private static final Pattern HEAD = Pattern.compile("^Display (\\d+)\\s*$");
+    /** 안드로이드 13 의 머리 줄: {@code Display <id> (external, "이름")}, 첫 화면은 {@code (internal, primary, "이름")} (DisplayDevice::getDebugName) */
+    private static final Pattern HEAD_13 = Pattern.compile("^Display (\\d+) \\((internal|external)(?:, primary)?, \"(.*)\"\\)\\s*$");
     private static final Pattern NAME = Pattern.compile("^\\s+name=\"(.*)\"\\s*$");
 
     /**
      * {@code dumpsys SurfaceFlinger --displays} (이 옵션을 모르는 SF 는 전체 덤프를 내는데, 같은 칸이 들어 있다)에서
-     * {@code connectionType=External} 인 첫 화면. 없으면 null.
+     * {@code connectionType=External} 인 첫 화면 (안드로이드 13 은 머리 줄의 {@code external}). 없으면 null.
      * "HWC display 0 이 아닌 것" 대신 연결 종류를 본다: 그쪽이 덤프에 적힌 뜻 그대로다.
      */
     static Display externalDisplay(String dump) {
         Block b = externalBlock(dump);
         if (b == null) return null;
-        String name = "";
+        String name = b.name();
         for (String line : b.lines()) {
             Matcher n = NAME.matcher(line);
             if (n.matches()) name = n.group(1);
@@ -62,34 +64,37 @@ public final class SfDump {
         return null;
     }
 
-    /** 화면 칸 하나: 머리 줄의 id 와 그 아래 들여 쓴 줄들 */
-    private record Block(long id, List<String> lines) { }
+    /** 화면 칸 하나: 머리 줄의 id 와 이름(안드로이드 13 만, 아니면 빈 글), 그 아래 들여 쓴 줄들 */
+    private record Block(long id, String name, List<String> lines) { }
 
     /** {@code connectionType=External} 인 첫 화면 칸. 없으면 null */
     private static Block externalBlock(String dump) {
         Long id = null;
+        String name = "";
         List<String> lines = new ArrayList<>();
         boolean external = false;
         for (String line : dump.split("\n")) {
-            Matcher h = HEAD.matcher(line);
-            if (h.matches()) {
-                if (external) return new Block(id, lines);
-                id = Long.parseUnsignedLong(h.group(1));
+            Matcher h = HEAD.matcher(line), h13 = HEAD_13.matcher(line);
+            boolean old = h13.matches();
+            if (old || h.matches()) {
+                if (external) return new Block(id, name, lines);
+                id = Long.parseUnsignedLong((old ? h13 : h).group(1));
+                name = old ? h13.group(3) : "";
                 lines = new ArrayList<>();
-                external = false;
+                external = old && h13.group(2).equals("external");
                 continue;
             }
             if (id == null) continue;
             // 칸 안의 줄은 들여 쓴다. 들여 쓰지 않은 줄이 오면 칸이 끝났다
             if (!line.isEmpty() && !Character.isWhitespace(line.charAt(0))) {
-                if (external) return new Block(id, lines);
+                if (external) return new Block(id, name, lines);
                 id = null;
                 continue;
             }
             if (line.trim().equals("connectionType=External")) external = true;
             lines.add(line);
         }
-        return external ? new Block(id, lines) : null;
+        return external ? new Block(id, name, lines) : null;
     }
 
     /** {@code dumpsys SurfaceFlinger --scheduler} 의 Policy 칸: 지금 기준 화면과 강제로 정한 기준 화면 (모르거나 없으면 null) */

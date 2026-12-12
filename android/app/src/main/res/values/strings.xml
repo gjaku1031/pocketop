@@ -39,7 +39,7 @@
     <string name="headline_pairing_lost">Reference display pairing was lost — please pair again</string>
     <string name="headline_pacer">The monitor isn’t the reference display — %1$s</string>
     <string name="pacer_todo_wireless">turn on wireless debugging</string>
-    <string name="pacer_todo_port">check Wi-Fi and wireless debugging</string>
+    <string name="pacer_todo_port">turn wireless debugging off and on</string>
     <string name="pacer_todo_code">enter the pairing code in the notification</string>
     <string name="pacer_todo_pair">tell Claude “pair the reference display”</string>
     <string name="pacer_todo_on">tell Claude “turn on the reference display”</string>
@@ -67,7 +67,8 @@
     <string name="shell_not_used">“Use wireless debugging” is off in Settings</string>
     <string name="shell_not_paired">none — the reference display needs pairing (“Pair” in Notifications, or tell Claude “pair the reference display”)</string>
     <string name="shell_wireless_off">wireless debugging is off</string>
-    <string name="shell_no_port">wireless debugging port not found</string>
+    <string name="shell_no_port">wireless debugging port not found — turn wireless debugging off and on</string>
+    <string name="shell_port_dropped">wireless debugging dropped the connection — if this keeps happening, turn it off and on</string>
     <string name="shell_pairing_lost">pairing was lost (“Pair” in Notifications, or tell Claude “pair the reference display”)</string>
     <string name="shell_stopped">stopped</string>
     <string name="shell_ended">shell ended (reconnecting)</string>
@@ -540,8 +541,8 @@
     <string name="pacer_paired_text">Paired. If a monitor is connected, it is set right away.</string>
     <string name="pacer_wireless_off">wireless debugging off</string>
     <string name="pacer_wireless_off_text">Turn on Developer options > Wireless debugging (it turns off when the phone restarts). Once it’s on, the reference display is set again right away.</string>
-    <string name="pacer_no_port">port not found</string>
-    <string name="pacer_no_port_text">Couldn’t find the wireless debugging port. Check that Wi-Fi is connected and wireless debugging is on.</string>
+    <string name="pacer_no_port">can’t reach wireless debugging</string>
+    <string name="pacer_no_port_text">Wireless debugging is on, but Pocketop couldn’t connect to it. Turn wireless debugging off and on.</string>
     <string name="pacer_no_monitor">no monitor</string>
     <string name="pacer_no_monitor_text">When a monitor is plugged in, it becomes the reference display.</string>
     <string name="pacer_working">switching</string>
@@ -552,6 +553,8 @@
     <string name="pacer_ignored_text">The command was accepted, but SurfaceFlinger still follows the phone.</string>
     <string name="pacer_failed">failed</string>
     <string name="pacer_failed_text">Couldn’t change the reference display.</string>
+    <string name="pacer_unsupported">not available on this phone</string>
+    <string name="pacer_unsupported_text">This phone’s Android has no way to change the reference display.</string>
 
     <!-- 업데이트의 상태와 실패 (update/UpdateState, UpdateFailure): update_status 와 deck_status 에 -->
     <string name="upd_name">Update</string>
@@ -1047,7 +1050,7 @@
     <string name="pacer_released">Released · %1$s</string>
     <string name="pacer_key_unknown">Wireless debugging doesn’t know Pocketop’s key (not paired, or the pairing was lost)</string>
     <string name="pacer_port_refused">Found port %1$s but couldn’t connect</string>
-    <string name="pacer_no_open_port">There’s no open wireless debugging port</string>
+    <string name="pacer_no_open_port">Couldn’t find this phone’s wireless debugging port</string>
     <string name="pacer_timeout">timed out</string>
     <string name="pacer_exit">exit %1$d</string>
     <string name="pacer_adb_home">Couldn’t create the adb key folder (%1$s)</string>
@@ -1058,7 +1061,6 @@
     <string name="shell_no_server">Couldn’t start the adb server</string>
     <string name="shell_no_start">Couldn’t start the shell</string>
     <string name="shell_unpaired">The pairing was lost</string>
-    <string name="shell_port_missing">Couldn’t find the wireless debugging port</string>
     <string name="shell_timeout">The shell didn’t finish within %1$d s</string>
     <!-- What this phone can do (capability/) -->
     <string name="capability_device">Device</string>

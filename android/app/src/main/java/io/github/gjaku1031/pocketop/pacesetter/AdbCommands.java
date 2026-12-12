@@ -62,7 +62,7 @@ final class AdbCommands {
      *   <li>{@code failed to connect to 127.0.0.1:44577} — 따옴표·까닭 없음: TCP 는 붙었는데 그 뒤 TLS 에서 adbd 가 끊었다.
      *       무선 디버깅의 adbd 가 이 키를 더는 믿지 않을 때 이 꼴이다 (#456, F-47: 12-07 실기, 페어링 7일 뒤 키가 keystore 에서 빠짐.
      *       VM 에서 받기만 하고 끊는 TCP 서버에 붙여도 같은 글). DROPPED: 무선 디버깅이 꺼지는 순간·adbd 재시작도 이 꼴일 수 있어
-     *       {@link PacesetterFlow} 가 1초 뒤 한 번 더 보고 또 이 꼴일 때만 NOT_PAIRED 로 정한다.</li>
+     *       adb 의 경합(#72)도 이 꼴이라, {@link PacesetterFlow} 가 서버의 기록({@link #drop})과 다시 보기로 가른다.</li>
      * </ul>
      * adb 는 붙은 뒤 {@link #ADB_WAIT_FOR_CONNECTION_MS} 기다리다 지쳐도 따옴표 없는 꼴을 낸다. 그 전에 우리가 끊으므로
      * ({@link PacesetterFlow#CONNECT_MS} 가 더 짧다) 그 경우는 시간 초과로 오고 이 글은 오지 않는다.
@@ -76,6 +76,20 @@ final class AdbCommands {
 
     /** {@code failed to connect to <주소>:<포트>} 로 줄이 끝난다 (따옴표·": 까닭" 없음) */
     private static final Pattern HANDSHAKE_DROPPED = Pattern.compile("(?m)^failed to connect to [^':\\s]+:\\d+\\s*$");
+
+    /** 붙은 뒤 끊긴 때 ({@link Connect#DROPPED} 의 까닭). IN_HANDSHAKE = TLS 악수가 끝나기 전, AFTER_HANDSHAKE = 끝난 뒤 (키 거절), UNKNOWN = 기록에 없음 */
+    enum Drop { IN_HANDSHAKE, AFTER_HANDSHAKE, UNKNOWN }
+
+    /**
+     * adb 서버의 기록에서 끊긴 때를 읽는다 (adb 소스 tls/tls_connection.cpp 의 DoHandshake). 클라이언트의 글은 둘이 같다.
+     * adbd 는 TLS 1.3 이라 이쪽 악수가 끝난 뒤에 키를 본다: 모르는 키면 서버가 {@code Post-handshake SSL_peek failed} 를 남긴다.
+     * adb 가 STLS 답보다 악수를 먼저 보내는 경합(#72)이면 adbd 가 바로 끊어 {@code Handshake failed in SSL_…} 다.
+     * 둘 다 Debian 34.0.5 와 가짜 adbd 로 봤다 (12-12)
+     */
+    static Drop drop(String serverLog) {
+        if (serverLog.contains("Post-handshake SSL_peek failed")) return Drop.AFTER_HANDSHAKE;
+        return serverLog.contains("Handshake failed in SSL_") ? Drop.IN_HANDSHAKE : Drop.UNKNOWN;
+    }
 
     enum Pair { PAIRED, WRONG_CODE, FAILED }
 

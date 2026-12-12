@@ -174,7 +174,7 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 | 끝 줄 | 할 일 |
 |---|---|
 | `NOT_PAIRED` | 페어링이 풀렸다. 다시 페어링한다 ([F-47](FINDINGS.md#f-47)) |
-| 포트를 못 찾음, `Connection refused` | 무선 디버깅이 꺼졌거나 포트가 바뀌었다. 껐다 켠다 |
+| 포트를 못 찾음, `Connection refused` | 무선 디버깅이 꺼졌거나 포트가 바뀌었다. 껐다 켠다. 앱은 mDNS 로 듣고, 안 들리면 127.0.0.1 을 훑는다 (로그 `DeckPacesetter` 의 `127.0.0.1 훑기`) |
 | `sfdo` 없음 | 이 폰은 안 된다 (Android 17 계열에만 있다) |
 
 손으로 풀기: `adb shell sfdo reset-forced-pacesetter`.

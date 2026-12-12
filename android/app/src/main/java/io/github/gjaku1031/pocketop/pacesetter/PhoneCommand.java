@@ -51,7 +51,8 @@ public final class PhoneCommand {
             Integer port = flow.connect(trace);
             // 거절을 봐도 기준 화면 일꾼(MonitorPacesetter.recheckPairing)에 알리지 않는다: 부르는 쪽(연결 순간 경주·메모리 몰아주기)이
             // 메인 프로세스가 아닐 수 있어 MonitorPacesetter.of 가 그 프로세스의 빈 객체다 (#342). 폰 셸·걸기·풀기가 같은 거절을 보고 가른다
-            if (port == null) return new Result("", flow.sawNotPaired() ? Texts.get(R.string.shell_unpaired) : Texts.get(R.string.shell_port_missing));
+            if (port == null) return new Result("", Texts.get(flow.sawNotPaired() ? R.string.shell_unpaired
+                    : flow.sawPort() ? R.string.shell_port_dropped : R.string.shell_no_port));
             PacesetterFlow.Run r = adb.run(adb.commands().shell(port, command), timeoutMs);
             if (r.timedOut()) return new Result(r.out(), Texts.get(R.string.shell_timeout, timeoutMs / 1000));
             return new Result(r.out(), null);

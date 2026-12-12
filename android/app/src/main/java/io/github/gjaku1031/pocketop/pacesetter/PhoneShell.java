@@ -163,7 +163,7 @@ public final class PhoneShell {
             List<String> trace = new ArrayList<>();
             Integer port = flow.connect(trace);
             if (port == null) {
-                if (!flow.sawNotPaired()) return Texts.get(R.string.shell_no_port);
+                if (!flow.sawNotPaired()) return Texts.get(flow.sawPort() ? R.string.shell_port_dropped : R.string.shell_no_port);
                 // 페어링함을 지우고 알리는 것은 기준 화면 일꾼이 직접 붙어 본 뒤에 (#456). 지워지면 다음부터 blocked 가 막아 붙어 보지 않는다
                 MonitorPacesetter.of(app).recheckPairing();
                 return Texts.get(R.string.shell_pairing_lost);
