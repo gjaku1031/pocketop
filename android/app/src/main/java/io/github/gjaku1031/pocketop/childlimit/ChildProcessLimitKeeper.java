@@ -85,6 +85,7 @@ public final class ChildProcessLimitKeeper {
     }
 
     /** 숨은 SystemProperties.get: 공개 API 에 속성 읽기가 없다. 못 읽으면 null */
+    @android.annotation.SuppressLint("PrivateApi")   // 속성을 읽는 공개 API 가 없다 (위)
     private static String property(String name) {
         try {
             return (String) Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, name);
