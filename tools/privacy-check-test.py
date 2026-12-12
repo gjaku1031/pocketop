@@ -128,7 +128,7 @@ class Folder(Case):
         """압축된 JS·base64 같은 한 줄. 정규식이 제곱으로 돌면 몇 분이 걸린다."""
         self.put("min.js", "a" * 300_000 + " " + "a.b-" * 100_000 + " " + "ab:" * 100_000 + " " + IP)
         r = subprocess.run([sys.executable, str(TOOL), "--allow", str(self.allow)], cwd=self.dir, env=self.env,
-                           capture_output=True, text=True, timeout=10)
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
         self.assertEqual(r.returncode, 1, r.stderr)
 
     def test_show_prints_the_value(self):
