@@ -1,0 +1,170 @@
+package io.github.gjaku1031.pocketop.extension;
+
+import static io.github.gjaku1031.pocketop.extension.Manifest.map;
+import static io.github.gjaku1031.pocketop.extension.Manifest.maps;
+import static io.github.gjaku1031.pocketop.extension.Manifest.strings;
+
+import io.github.gjaku1031.pocketop.text.NotShown;
+
+import java.io.DataInputStream;
+import java.io.EOFException;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.PosixFilePermission;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Pattern;
+
+/**
+ * 풀어 놓은 묶음 폴더 하나 (규격 2장): 무엇이 들었는지, manifest 가 가리키는 파일이 있는지, 묶음 해시.
+ * 검사 도구(tools/ci/ext-manifest-check.py)의 check_bundle 과 같은 답을 낸다. jpg·webp 의 크기는 앱만 본다.
+ */
+@NotShown("틀린 곳을 적는 로그")
+final class Bundle {
+    static final String MANIFEST = "extension.json";
+    static final long MAX_BYTES = 8 * 1024 * 1024;
+    static final int MAX_FILES = 2000;
+    /** 그림의 가로세로 상한 (px, 규격 3.0). 작게 압축된 큰 그림 하나로 홈이 죽으면 지울 화면에도 못 간다 */
+    static final int MAX_ICON = 512, MAX_IMAGE = 8192;
+    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_.-]+");
+
+    /** 그림의 머리만 읽어 크기를 아는 길 (진짜는 안드로이드의 BitmapFactory) */
+    interface Images {
+        /** {가로, 세로}. 그림이 아니면 null */
+        int[] size(File f);
+    }
+
+    final File dir;
+    /** 묶음 기준 경로 → 실행 파일인가. 이름이 모두 ASCII 라 이 차례가 UTF-8 바이트 차례다 */
+    private final TreeMap<String, Boolean> files;
+
+    private Bundle(File dir, TreeMap<String, Boolean> files) { this.dir = dir; this.files = files; }
+
+    /** 폴더를 훑는다. 링크·장치, 못 쓰는 이름, 상한을 넘은 것이 있으면 거절한다 */
+    static Bundle open(File dir) throws IOException {
+        Path root = dir.toPath();
+        TreeMap<String, Boolean> files = new TreeMap<>();
+        long[] total = {0};
+        Files.walkFileTree(root, new SimpleFileVisitor<>() {
+            @Override public FileVisitResult preVisitDirectory(Path d, BasicFileAttributes a) throws IOException {
+                if (!d.equals(root)) name(d);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override public FileVisitResult visitFile(Path f, BasicFileAttributes a) throws IOException {
+                String rel = name(f);
+                if (!a.isRegularFile()) throw bad(rel + ": 보통 파일이 아님 (링크·장치는 넣을 수 없다)");
+                total[0] += a.size();
+                files.put(rel, Files.getPosixFilePermissions(f).contains(PosixFilePermission.OWNER_EXECUTE));
+                if (files.size() > MAX_FILES) throw bad("파일은 " + MAX_FILES + " 개까지");
+                if (total[0] > MAX_BYTES) throw bad("묶음은 " + MAX_BYTES + " 바이트까지 (큰 파일은 assets 로)");
+                return FileVisitResult.CONTINUE;
+            }
+
+            private String name(Path p) throws BadManifestException {
+                String rel = root.relativize(p).toString(), last = p.getFileName().toString();
+                if (!NAME.matcher(last).matches()) throw bad(rel + ": 이름에 쓸 수 있는 글자는 영문·숫자·_ . -");
+                if (rel.equals(ManifestRules.ASSETS)) throw bad("assets/ 는 받은 자산이 놓이는 자리라 묶음에 둘 수 없음");
+                return rel;
+            }
+        });
+        if (!files.containsKey(MANIFEST)) throw bad(MANIFEST + " 이 없음");
+        return new Bundle(dir, files);
+    }
+
+    private static BadManifestException bad(String text) { return new BadManifestException("bundle", text); }
+
+    byte[] manifest() throws IOException { return Files.readAllBytes(new File(dir, MANIFEST).toPath()); }
+
+    /** 묶음 해시: 파일마다 {@code <sha256> <x|-> <경로>\n} 을 경로의 바이트 차례로 이은 글의 sha256 */
+    String digest() throws IOException {
+        StringBuilder all = new StringBuilder();
+        for (Map.Entry<String, Boolean> f : files.entrySet())
+            all.append(sha256(Files.readAllBytes(new File(dir, f.getKey()).toPath()))).append(f.getValue() ? " x " : " - ").append(f.getKey()).append('\n');
+        return sha256(all.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String sha256(byte[] b) {
+        try {
+            StringBuilder hex = new StringBuilder();
+            for (byte x : MessageDigest.getInstance("SHA-256").digest(b)) hex.append(Character.forDigit(x >> 4 & 15, 16)).append(Character.forDigit(x & 15, 16));
+            return hex.toString();
+        } catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
+
+    // ================= manifest 가 가리키는 파일 =================
+    /** 비어 있으면 맞다 */
+    List<Problem> check(Manifest m, Images images) throws IOException {
+        List<Problem> out = new ArrayList<>();
+        Set<String> assets = new HashSet<>();
+        for (Map<String, Object> a : m.items("assets")) assets.add((String) a.get("name"));
+        for (String k : List.of("install", "uninstall", "reload")) script(out, "/" + k, m.json().get(k));
+        List<String> commands = strings(m.json(), "commands");
+        for (int i = 0; i < commands.size(); i++) script(out, "/commands/" + i, "bin/" + commands.get(i));
+        icon(out, "/icon", m.json().get("icon"), images);
+        List<Map<String, Object>> tiles = m.items("tiles"), themes = m.items("themes"), settings = m.items("settings");
+        for (int i = 0; i < tiles.size(); i++) icon(out, "/tiles/" + i + "/icon", tiles.get(i).get("icon"), images);
+        for (int t = 0; t < themes.size(); t++) {
+            for (String k : List.of("apply", "revert")) script(out, "/themes/" + t + "/desktop/" + k, map(themes.get(t).get("desktop")).get(k));
+            image(out, "/themes/" + t + "/deck/wallpaper", map(themes.get(t).get("deck")).get("wallpaper"), assets, MAX_IMAGE, images);
+        }
+        for (int s = 0; s < settings.size(); s++) {
+            List<Map<String, Object>> choices = maps(settings.get(s), "choices");
+            for (int i = 0; i < choices.size(); i++) image(out, "/settings/" + s + "/choices/" + i + "/image", choices.get(i).get("image"), assets, MAX_IMAGE, images);
+        }
+        return out;
+    }
+
+    private boolean has(List<Problem> out, String at, String rel) {
+        if (files.containsKey(rel)) return true;
+        out.add(new Problem(at, "bundle", rel + ": 묶음에 없음"));
+        return false;
+    }
+
+    private void script(List<Problem> out, String at, Object path) {
+        if (path != null && has(out, at, (String) path) && !files.get((String) path)) out.add(new Problem(at, "bundle", path + ": 실행 권한이 없음"));
+    }
+
+    private void icon(List<Problem> out, String at, Object icon, Images images) throws IOException {
+        if (icon != null && !((String) icon).startsWith("nf:")) image(out, at, icon, Set.of(), MAX_ICON, images);
+    }
+
+    private void image(List<Problem> out, String at, Object path, Set<String> assets, int limit, Images images) throws IOException {
+        if (path == null) return;
+        String rel = (String) path;
+        if (ManifestRules.isAsset(rel)) {   // 받은 자산: 받은 뒤에 본다
+            if (!assets.contains(rel.substring(ManifestRules.ASSETS.length() + 1)))
+                out.add(new Problem(at, "bundle", rel + ": assets 에 그 이름이 없음"));
+            return;
+        }
+        if (!has(out, at, rel)) return;
+        File f = new File(dir, rel);
+        int[] size = rel.endsWith(".png") ? pngSize(f) : images.size(f);
+        if (size == null) out.add(new Problem(at, "bundle", rel + ": 그림이 아님"));
+        else if (size[0] <= 0 || size[1] <= 0 || size[0] > limit || size[1] > limit)
+            out.add(new Problem(at, "bundle", rel + ": " + size[0] + "x" + size[1] + " px, " + limit + " px 까지"));
+    }
+
+    /** PNG 머리의 {가로, 세로}. PNG 가 아니면 null */
+    private static int[] pngSize(File f) throws IOException {
+        try (InputStream raw = Files.newInputStream(f.toPath()); DataInputStream in = new DataInputStream(raw)) {
+            if (in.readLong() != 0x89504E470D0A1A0AL) return null;
+            in.readInt();   // 첫 토막의 길이
+            if (in.readInt() != 0x49484452) return null;   // "IHDR"
+            return new int[] {in.readInt(), in.readInt()};
+        } catch (EOFException e) { return null; }
+    }
+}

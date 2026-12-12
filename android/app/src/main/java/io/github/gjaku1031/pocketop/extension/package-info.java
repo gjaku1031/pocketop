@@ -5,6 +5,7 @@
  * <li>{@link io.github.gjaku1031.pocketop.extension.StrictJson} → {@link io.github.gjaku1031.pocketop.extension.ManifestSchema}
  *     → {@link io.github.gjaku1031.pocketop.extension.ManifestRules}: manifest 의 세 겹 검사.
  *     {@code tools/ci/ext-manifest-check.py} 와 같은 답을 낸다 (같은 예제로 시험한다).</li>
+ * <li>{@link io.github.gjaku1031.pocketop.extension.BundleArchive} → {@link io.github.gjaku1031.pocketop.extension.Bundle}: 묶음을 풀고 검사하고 해시를 낸다.</li>
  * </ul>
  * 규칙의 뜻은 docs/extension-spec.md.
  */
