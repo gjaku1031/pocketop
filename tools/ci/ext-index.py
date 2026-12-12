@@ -97,11 +97,12 @@ def isolated():
     return env
 
 
-def git(where, *args, seconds=60, limit=MAX_OUTPUT, config=()):
+def git(where, *args, seconds=60, limit=None, config=()):
     """git 의 표준 출력. limit 은 git 이 쓰는 파일 하나(받는 저장소, 표준 출력)의 상한이다.
 
     출력도 파일로 받아 같은 상한에 건다: 같은 폴더를 겹겹이 가리켜 몇 KB 로 수십억 줄의 목록을 내는 저장소를 만들 수 있다
     """
+    limit = limit or MAX_OUTPUT
     command = ["git", "-C", str(where)]
     for c in ("core.hooksPath=" + os.devnull, "core.attributesFile=" + os.devnull, *config):
         command += ["-c", c]
