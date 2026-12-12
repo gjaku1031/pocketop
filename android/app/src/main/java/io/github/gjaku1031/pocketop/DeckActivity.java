@@ -15,6 +15,7 @@ import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.input.HangulInput;
 import io.github.gjaku1031.pocketop.input.HangulKeys;
+import io.github.gjaku1031.pocketop.input.KeyStroke;
 import io.github.gjaku1031.pocketop.input.MouseController;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
 import io.github.gjaku1031.pocketop.terminal.GhosttyBackend;
@@ -669,12 +670,12 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     /** 한/영이 바뀌었다 (바꾸는 길은 hangul.setHangul 하나): 폰 터미널 키를 갱신 */
     private void onHangulChanged(boolean on) { phoneTerminal.onHangulChanged(); }
 
-    /** KeyEvent 의 수식키 상태 → 스트림 PC 에 함께 보내는 비트 */
-    private static int streamModifiers(KeyEvent e) {
-        return (e.isShiftPressed() ? io.github.gjaku1031.pocketop.moonlight.StreamInput.MOD_SHIFT : 0)
-                | (e.isCtrlPressed() ? io.github.gjaku1031.pocketop.moonlight.StreamInput.MOD_CTRL : 0)
-                | (e.isAltPressed() ? io.github.gjaku1031.pocketop.moonlight.StreamInput.MOD_ALT : 0)
-                | (e.isMetaPressed() ? io.github.gjaku1031.pocketop.moonlight.StreamInput.MOD_META : 0);
+    /** 키의 수식키 상태 → 스트림 PC 에 함께 보내는 비트 */
+    private static int streamModifiers(KeyStroke s) {
+        return (s.shift() ? io.github.gjaku1031.pocketop.moonlight.StreamInput.MOD_SHIFT : 0)
+                | (s.ctrl() ? io.github.gjaku1031.pocketop.moonlight.StreamInput.MOD_CTRL : 0)
+                | (s.alt() ? io.github.gjaku1031.pocketop.moonlight.StreamInput.MOD_ALT : 0)
+                | (s.meta() ? io.github.gjaku1031.pocketop.moonlight.StreamInput.MOD_META : 0);
     }
 
     /** 오른쪽 칸 시계·패널 목록은 보일 때만 갱신한다 (#72, #91) */
@@ -815,23 +816,33 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     }
 
     // ================= 키 입력 =================
-    /** 어디로 보낼지는 입력 잡기 module 이 {@link KeyRoute} 로 정하고(순서 = 규칙, 잡기 토글·문라이트 Q·K 도 거기서), 여기는 보내기만 한다 (이슈 #78·#352) */
+    /** 안드로이드가 준 키: 값으로 옮겨 {@link #keyIn} 에 넣고, KeyEvent 가 있어야 보낼 수 있는 두 갈래만 여기서 보낸다 */
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        int k = e.getKeyCode();
+        KeyRoute.Kind left = keyIn(KeyStroke.of(e));
+        if (left == null) return true;
+        return left == KeyRoute.Kind.SYSTEM ? super.dispatchKeyEvent(e) : phoneTerminal.key(e);
+    }
+
+    /**
+     * 키 하나 (값으로). 어디로 보낼지는 입력 잡기 module 이 {@link KeyRoute} 로 정하고(순서 = 규칙, 잡기 토글·문라이트 Q·K 도 거기서),
+     * 여기는 보내기만 한다 (이슈 #78·#352). KeyEvent 를 모른다: 어느 길로 읽은 키든 같은 값이면 같은 결과다.
+     * @return 다 보냈으면 null. KeyEvent 가 있어야 보낼 수 있는 갈래({@code SYSTEM}·{@code PHONE_TERMINAL})면 그 갈래: 부른 쪽이 보낸다
+     */
+    KeyRoute.Kind keyIn(KeyStroke s) {
+        int k = s.code();
+        boolean down = s.down();
         // 맨 앞: Cmd 조합이 이 Activity 까지 왔는지 (폰 관문 #26 이 읽음. 아래 라우팅 결과 줄과 짝)
-        if (e.isMetaPressed() && e.getAction() == KeyEvent.ACTION_DOWN && !KeyEvent.isModifierKey(k))
-            Log.i(KEY_TAG, "키 받음 " + KeyEvent.keyCodeToString(k));
-        boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
-        HangulInput.Key hk = HangulKeys.of(e, false, false);
+        if (s.meta() && down && !s.modifier()) Log.i(KEY_TAG, "키 받음 " + KeyEvent.keyCodeToString(k));
+        HangulInput.Key hk = HangulKeys.of(s, false, false);
         KeyRoute.Input in = new KeyRoute.Input();
         in.key = k;
-        in.action = e.getAction();
-        in.repeat = e.getRepeatCount();
-        in.ctrl = e.isCtrlPressed(); in.alt = e.isAltPressed(); in.shift = e.isShiftPressed(); in.meta = e.isMetaPressed();
-        in.virtualKeyboard = e.getDeviceId() == android.view.KeyCharacterMap.VIRTUAL_KEYBOARD;
-        in.modifierKey = KeyEvent.isModifierKey(k);
-        in.mouseSource = e.isFromSource(android.view.InputDevice.SOURCE_MOUSE) || e.isFromSource(android.view.InputDevice.SOURCE_MOUSE_RELATIVE);
+        in.action = s.action();
+        in.repeat = s.repeat();
+        in.ctrl = s.ctrl(); in.alt = s.alt(); in.shift = s.shift(); in.meta = s.meta();
+        in.virtualKeyboard = s.virtualKeyboard();
+        in.modifierKey = s.modifier();
+        in.mouseSource = s.mouseSource();
         in.hangulToggle = hk.isToggle();
         KeyRoute.Route r = capture.route(in);
         // Cmd 조합·F2 는 어디로 갔는지 info 로 남긴다: 폰 관문(tools/phone-gate, #26)이 ⌘ 조합이 데스크탑(GUI)·PC(STREAM)까지
@@ -839,29 +850,25 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         if (down && (in.meta || k == KeyEvent.KEYCODE_F2)) Log.i(KEY_TAG, "키 " + KeyEvent.keyCodeToString(k) + " meta=" + in.meta + " shift=" + in.shift + " → " + r);
         else if (down && in.ctrl) Log.d(TAG, "key " + KeyEvent.keyCodeToString(k) + " ctrl=" + in.ctrl + " meta=" + in.meta + " → " + r);
         switch (r.kind) {
-            case SYSTEM: return super.dispatchKeyEvent(e);
-            case CONSUME: return true;
-            case PHONE_TERMINAL: return phoneTerminal.key(e);
-            case PHONE_BACK: if (deck != null) deck.onBackKey(); return true;
-            // 잡기 토글·문라이트 K·Q 는 입력 잡기 module 이 이미 했다
-            case TOGGLE_KEYBOARD:
-            case TOGGLE_MOUSE:
-            case STREAM_GRAB:
-            case STREAM_DISCONNECT:
-                return true;
+            case SYSTEM:
+            case PHONE_TERMINAL:
+                return r.kind;
+            case PHONE_BACK: if (deck != null) deck.onBackKey(); return null;
             // 앱 몫의 갈래는 그 앱의 adapter 가 보낸다 (#163: 데스크탑 = 컴포지터, 문라이트 = 스트림 PC)
             case GUI:
             case STREAM:
             case STREAM_HANGUL:
-                return session.apps().key(r.kind, new MonitorApps.Key(k, e.getScanCode(), e.getDeviceId(), down,
-                        e.getAction() == KeyEvent.ACTION_UP, e.getRepeatCount(), streamModifiers(e), e.getEventTime(), System.nanoTime(), hk));
-            case TEXT_SIZE: phoneTerminal.resizeText(r.textDelta); return true;   // 폰 터미널이 열려 있을 때만 온다 (#101)
+                session.apps().key(r.kind, new MonitorApps.Key(k, s.scan(), s.device(), down, s.up(), s.repeat(), streamModifiers(s),
+                        s.eventTime(), System.nanoTime(), hk));
+                return null;
+            case TEXT_SIZE: phoneTerminal.resizeText(r.textDelta); return null;   // 폰 터미널이 열려 있을 때만 온다 (#101)
             // 모니터 모달 (#19): 답인지는 모달이 정하고, 아닌 키도 여기서 먹는다 (게스트와 스트림 PC 로 가지 않는다)
             case MONITOR_MODAL:
                 if (down && presentation != null)
-                    presentation.modal.key(k, !(in.ctrl || in.alt || in.shift || in.meta), e.getRepeatCount() == 0, e.getEventTime());
-                return true;
-            default: return true;
+                    presentation.modal.key(k, !(in.ctrl || in.alt || in.shift || in.meta), s.repeat() == 0, s.eventTime());
+                return null;
+            // 먹기만 한다. 잡기 토글·문라이트 K·Q 는 입력 잡기 module 이 이미 했다
+            default: return null;
         }
     }
 
