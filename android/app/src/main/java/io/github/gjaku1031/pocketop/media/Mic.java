@@ -5,8 +5,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.ShownText;
 
 import java.io.IOException;
 import java.util.List;
@@ -49,7 +52,7 @@ public final class Mic {
      * 머리줄의 장치 없음 글: 게스트 pulse 에 'Deck 마이크' 소스가 없다 (module-pipe-source 가 실패. 지난 pulse 의 fifo 가 남았던 일, #420 실기 12-06).
      * 데스크탑을 다시 켜면 새 pulse 가 다시 만든다
      */
-    static final String NO_SOURCE = "마이크 장치 없음 — 데스크탑을 다시 켜 주세요";
+    static final ShownText NO_SOURCE = ShownText.of(R.string.block_mic_source);
     /** 장치 없음을 머리줄에 걸어 두었나 (메인 스레드) */
     private boolean sourceMissing;
 
@@ -67,7 +70,7 @@ public final class Mic {
                     MediaInUse.unblock(BlockReasons.Source.MIC_PERMISSION);
                 }
             }
-            @Override public void onBlocked(String why) {
+            @Override public void onBlocked(ShownText why) {
                 if (why == null) MediaInUse.unblock(BlockReasons.Source.MIC_RECORD);
                 else MediaInUse.block(BlockReasons.Source.MIC_RECORD, BlockReasons.Grade.BUSY, why);
             }
@@ -145,6 +148,7 @@ public final class Mic {
      * (설정 {@code micDevice}, 쓰는 중이면 바로). 소리를 꺼내는 명령은 두지 않는다 (사용자 12-06).
      * headline = 머리줄 module 의 카메라·마이크 글 (폰 관문이 읽는 '머리줄 [...]' 안, #461)
      */
+    @NotShown("디버그 gui 'mic' 의 답")
     public String debug(String arg, String headline) {
         String a = arg == null ? "" : arg.trim();
         List<MicChoice.Entry> list = in.entries();
@@ -157,10 +161,10 @@ public final class Mic {
             return "마이크 고름: " + MicChoice.label(key) + (in.state() == MicIn.State.OFF ? " (다음에 켤 때부터)" : " (바로)");
         }
         if (!a.isEmpty()) return "쓰는 법: mic | mic use <번호|mute>";
-        String b = in.blocked();
+        ShownText b = in.blocked();
         StringBuilder sb = new StringBuilder("마이크 " + in.state() + (user != null && in.state() != MicIn.State.OFF ? " · " + user : "")
                 + ", 감시 " + (watch != null ? "켬" : "끔") + ", 장치 " + in.device()
-                + (b != null ? ", 막힘: " + b : "") + (in.fallback() ? ", " + MicChoice.FALLBACK_NOTE : "")
+                + (b != null ? ", 막힘: " + b : "") + (in.fallback() ? ", " + MicChoice.FALLBACK_NOTE.get() : "")
                 + ", 머리줄 [" + headline + "]");
         sb.append("\n고름: ").append(MicChoice.label(in.choice())).append(" [").append(in.choice()).append("]");
         for (int i = 0; i < list.size(); i++) {
@@ -172,6 +176,7 @@ public final class Mic {
     }
 
     /** "3" 이면 목록의 3번 열쇠, "mute" 면 무음. 아니면 null */
+    @NotShown("디버그 인자")
     static String pickArg(String v, List<MicChoice.Entry> list) {
         if (v.equalsIgnoreCase(MicChoice.MUTE) || v.equals("무음")) return MicChoice.MUTE;
         if (!v.matches("\\d{1,3}")) return null;

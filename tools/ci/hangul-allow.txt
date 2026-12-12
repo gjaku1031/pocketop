@@ -12,59 +12,6 @@ io/github/gjaku1031/pocketop/DeckService.java	Pocketop 터미널 실행 중
 io/github/gjaku1031/pocketop/DeckService.java	세션이 유지되고 있어요
 io/github/gjaku1031/pocketop/PhoneHeadline.java	경고
 io/github/gjaku1031/pocketop/PhoneHeadline.java	안내
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	 (다음에 켤 때부터)
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	 (바로)
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	, 마지막 거절 
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	, 머리줄 [
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	, 설정 
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	, 설정 
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	가로
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	권한 없음
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	권한 있음
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	끄기
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	세로
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	쓰는 법: camera use <번호|off> (번호는 gui \"camera status\" 목록)
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	여는 중
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	카메라 고름: 
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	카메라: 꺼짐, 
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	카메라: 소켓이 열리지 않음 (DeckService 가 뜨기 전)
-io/github/gjaku1031/pocketop/camera/CameraFeed.java	카메라: 켜짐 · 
-io/github/gjaku1031/pocketop/camera/CameraList.java	 망원 
-io/github/gjaku1031/pocketop/camera/CameraList.java	 초광각
-io/github/gjaku1031/pocketop/camera/CameraList.java	USB 카메라
-io/github/gjaku1031/pocketop/camera/CameraList.java	USB 카메라
-io/github/gjaku1031/pocketop/camera/CameraList.java	USB 카메라 
-io/github/gjaku1031/pocketop/camera/CameraList.java	고른 카메라 없음 — 전면 카메라
-io/github/gjaku1031/pocketop/camera/CameraList.java	끄기
-io/github/gjaku1031/pocketop/camera/CameraList.java	끄기
-io/github/gjaku1031/pocketop/camera/CameraList.java	배
-io/github/gjaku1031/pocketop/camera/CameraList.java	전면
-io/github/gjaku1031/pocketop/camera/CameraList.java	전면
-io/github/gjaku1031/pocketop/camera/CameraList.java	후면
-io/github/gjaku1031/pocketop/camera/CameraList.java	후면
-io/github/gjaku1031/pocketop/camera/CameraList.java	후면 망원
-io/github/gjaku1031/pocketop/camera/CameraList.java	후면 초광각
-io/github/gjaku1031/pocketop/camera/CameraSession.java	 (영상 
-io/github/gjaku1031/pocketop/camera/CameraSession.java	 가운데)
-io/github/gjaku1031/pocketop/camera/CameraSession.java	 돌림 
-io/github/gjaku1031/pocketop/camera/CameraSession.java	(검은 
-io/github/gjaku1031/pocketop/camera/CameraSession.java	, 첫 프레임 기다리는 중
-io/github/gjaku1031/pocketop/camera/CameraSession.java	, 프레임 
-io/github/gjaku1031/pocketop/camera/CameraSession.java	YUV 크기가 없음
-io/github/gjaku1031/pocketop/camera/CameraSession.java	끄기(검은 프레임)
-io/github/gjaku1031/pocketop/camera/CameraSession.java	다른 앱이 카메라를 쓰는 중
-io/github/gjaku1031/pocketop/camera/CameraSession.java	도
-io/github/gjaku1031/pocketop/camera/CameraSession.java	막힘(
-io/github/gjaku1031/pocketop/camera/CameraSession.java	여는 중
-io/github/gjaku1031/pocketop/camera/CameraSession.java	찍기 세션을 만들지 못함
-io/github/gjaku1031/pocketop/camera/CameraSession.java	찍기 세션을 만들지 못함
-io/github/gjaku1031/pocketop/camera/CameraSession.java	찍기 요청 실패
-io/github/gjaku1031/pocketop/camera/CameraSession.java	찍는 중
-io/github/gjaku1031/pocketop/camera/CameraSession.java	카메라 오류 
-io/github/gjaku1031/pocketop/camera/CameraSession.java	카메라가 정책으로 꺼짐
-io/github/gjaku1031/pocketop/camera/CameraSession.java	카메라를 다른 앱이 가져감
-io/github/gjaku1031/pocketop/camera/CameraSession.java	카메라를 열지 못함
-io/github/gjaku1031/pocketop/camera/CameraSession.java	카메라를 찾지 못함
 io/github/gjaku1031/pocketop/clip/ClipboardHub.java	 (결과는 logcat 
 io/github/gjaku1031/pocketop/clip/ClipboardHub.java	Pocketop 클립 시험 
 io/github/gjaku1031/pocketop/clip/ClipboardHub.java	넣기
@@ -266,14 +213,6 @@ io/github/gjaku1031/pocketop/guest/LinuxRuntime.java	# Pocketop: im-config profi
 io/github/gjaku1031/pocketop/guest/TarExtract.java	, 건너뜀 
 io/github/gjaku1031/pocketop/guest/TarExtract.java	, 둔 것 
 io/github/gjaku1031/pocketop/guest/TarExtract.java	쓴 것 
-io/github/gjaku1031/pocketop/gui/AudioOut.java	USB 오디오
-io/github/gjaku1031/pocketop/gui/AudioOut.java	도크
-io/github/gjaku1031/pocketop/gui/AudioOut.java	블루투스
-io/github/gjaku1031/pocketop/gui/AudioOut.java	블루투스 LE
-io/github/gjaku1031/pocketop/gui/AudioOut.java	외장 모니터 (HDMI)
-io/github/gjaku1031/pocketop/gui/AudioOut.java	유선 이어폰
-io/github/gjaku1031/pocketop/gui/AudioOut.java	출력 
-io/github/gjaku1031/pocketop/gui/AudioOut.java	폰 스피커
 io/github/gjaku1031/pocketop/gui/GuiService.java	 source_properties='device.description=\"Pocketop 마이크\"' format=s16le rate=
 io/github/gjaku1031/pocketop/gui/GuiService.java	# Pocketop: 게스트 소리 → 파이프 → 앱(AudioTrack) → 고른 스피커\n
 io/github/gjaku1031/pocketop/gui/OutputRefresh.java	Hz, 게스트에 알린 
@@ -299,51 +238,9 @@ io/github/gjaku1031/pocketop/herdr/HerdrGuestText.java	# >>> Deck 터미널 머�
 io/github/gjaku1031/pocketop/herdr/HerdrGuestText.java	# >>> Deck: herdr alias (Deck 이 고쳐 씀) >>>
 io/github/gjaku1031/pocketop/herdr/HerdrGuestText.java	# >>> Deck: herdr 대상
 io/github/gjaku1031/pocketop/herdr/HerdrGuestText.java	# ~/.ssh/config 의 Host 이름마다 alias <이름>='deck-herdr <이름>' (같은 이름의 명령이 있으면 건너뜀)\n
-io/github/gjaku1031/pocketop/media/BlockReasons.java	 권한 없음 — 설정에서 허용
-io/github/gjaku1031/pocketop/media/BlockReasons.java	마이크
-io/github/gjaku1031/pocketop/media/BlockReasons.java	카메라
-io/github/gjaku1031/pocketop/media/MediaInUse.java	마이크 무음
-io/github/gjaku1031/pocketop/media/MediaInUse.java	마이크 사용 중
-io/github/gjaku1031/pocketop/media/MediaInUse.java	카메라 꺼짐
-io/github/gjaku1031/pocketop/media/MediaInUse.java	카메라 꺼짐·마이크 무음
-io/github/gjaku1031/pocketop/media/MediaInUse.java	카메라 사용 중
-io/github/gjaku1031/pocketop/media/MediaInUse.java	카메라·마이크 사용 중
 io/github/gjaku1031/pocketop/media/MediaPermission.java	Pocketop: 카메라·마이크 권한이 필요해요
 io/github/gjaku1031/pocketop/media/MediaPermission.java	우분투 앱이 폰 카메라·마이크를 쓰려고 해요. 눌러서 허용해 주세요
 io/github/gjaku1031/pocketop/media/MediaPermission.java	카메라·마이크
-io/github/gjaku1031/pocketop/media/Mic.java	 (다음에 켤 때부터)
-io/github/gjaku1031/pocketop/media/Mic.java	 (바로)
-io/github/gjaku1031/pocketop/media/Mic.java	, 감시 
-io/github/gjaku1031/pocketop/media/Mic.java	, 막힘: 
-io/github/gjaku1031/pocketop/media/Mic.java	, 머리줄 [
-io/github/gjaku1031/pocketop/media/Mic.java	, 장치 
-io/github/gjaku1031/pocketop/media/Mic.java	\n고름: 
-io/github/gjaku1031/pocketop/media/Mic.java	끔
-io/github/gjaku1031/pocketop/media/Mic.java	마이크 
-io/github/gjaku1031/pocketop/media/Mic.java	마이크 고름: 
-io/github/gjaku1031/pocketop/media/Mic.java	마이크 장치 없음 — 데스크탑을 다시 켜 주세요
-io/github/gjaku1031/pocketop/media/Mic.java	무음
-io/github/gjaku1031/pocketop/media/Mic.java	쓰는 법: mic use <번호|mute> (번호는 gui \"mic\" 목록)
-io/github/gjaku1031/pocketop/media/Mic.java	쓰는 법: mic | mic use <번호|mute>
-io/github/gjaku1031/pocketop/media/Mic.java	켬
-io/github/gjaku1031/pocketop/media/MicChoice.java	(요청)
-io/github/gjaku1031/pocketop/media/MicChoice.java	USB 마이크
-io/github/gjaku1031/pocketop/media/MicChoice.java	고른 마이크 없음 — 폰 마이크
-io/github/gjaku1031/pocketop/media/MicChoice.java	기본
-io/github/gjaku1031/pocketop/media/MicChoice.java	도크 마이크
-io/github/gjaku1031/pocketop/media/MicChoice.java	라인 입력
-io/github/gjaku1031/pocketop/media/MicChoice.java	무음
-io/github/gjaku1031/pocketop/media/MicChoice.java	블루투스
-io/github/gjaku1031/pocketop/media/MicChoice.java	블루투스 LE
-io/github/gjaku1031/pocketop/media/MicChoice.java	유선 이어폰 마이크
-io/github/gjaku1031/pocketop/media/MicChoice.java	입력 
-io/github/gjaku1031/pocketop/media/MicChoice.java	폰 마이크
-io/github/gjaku1031/pocketop/media/MicChoice.java	폰 마이크
-io/github/gjaku1031/pocketop/media/MicIn.java	다른 앱이 마이크를 씀 — 마이크 꺼짐
-io/github/gjaku1031/pocketop/media/MicIn.java	다른 앱이 마이크를 씀 — 마이크 꺼짐
-io/github/gjaku1031/pocketop/media/MicIn.java	무음
-io/github/gjaku1031/pocketop/media/MicIn.java	무음
-io/github/gjaku1031/pocketop/media/MicIn.java	통화 중 — 마이크 꺼짐
 io/github/gjaku1031/pocketop/memory/MemoryKeeper.java	모니터 붙음
 io/github/gjaku1031/pocketop/memory/MemoryKeeper.java	분 주기
 io/github/gjaku1031/pocketop/moonlight/StreamUsage.java	PC처리=[\\d.]+/[\\d.]+/([\\d.]+)ms

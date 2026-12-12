@@ -21,9 +21,12 @@ import android.util.Range;
 import android.util.Size;
 import android.view.OrientationEventListener;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.BlockReasons;
 import io.github.gjaku1031.pocketop.media.MediaPermission;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.ShownText;
 
 import java.nio.ByteBuffer;
 import java.util.Collections;
@@ -89,7 +92,7 @@ final class CameraSession {
     private ByteBuffer out, black;
     private boolean closed, gone, availabilityOn;
     /** 막힌 까닭. null 이면 카메라가 찍는 중이거나 여는 중 */
-    private volatile String blocked;
+    private volatile ShownText blocked;
     // 측정 (#420 완료 조건: 첫 프레임 2초 안, 30fps 유지, 변환 CPU)
     private long openedAt, firstAt, lastAt, convertNanos, maxGapMs;
     private volatile int frames, blackFrames;
@@ -154,7 +157,7 @@ final class CameraSession {
         closeCamera();
         off = false;
         clearBlocked();
-        if (want == null) { id = null; block(BlockReasons.Grade.DEVICE, "카메라를 찾지 못함"); return; }
+        if (want == null) { id = null; block(BlockReasons.Grade.DEVICE, ShownText.of(R.string.block_camera_missing)); return; }
         cur = p.entry;
         id = want;
         front = cur.front();
@@ -232,27 +235,27 @@ final class CameraSession {
                     d.close();
                     if (d != device) return;
                     device = null;
-                    lostCamera(BlockReasons.Grade.DEVICE, "카메라를 다른 앱이 가져감");   // 끊김: 열지 못함 등급 (#460)
+                    lostCamera(BlockReasons.Grade.DEVICE, ShownText.of(R.string.block_camera_taken));   // 끊김: 열지 못함 등급 (#460)
                 }
                 @Override public void onError(CameraDevice d, int error) {
                     d.close();
                     if (off || !d.getId().equals(id)) return;   // 그새 바꾼 앞 카메라의 오류
                     device = null;
                     boolean busy = error == ERROR_CAMERA_IN_USE || error == ERROR_MAX_CAMERAS_IN_USE;
-                    lostCamera(busy ? BlockReasons.Grade.BUSY : BlockReasons.Grade.DEVICE, busy ? "다른 앱이 카메라를 쓰는 중"
-                            : error == ERROR_CAMERA_DISABLED ? "카메라가 정책으로 꺼짐" : "카메라 오류 " + error);
+                    lostCamera(busy ? BlockReasons.Grade.BUSY : BlockReasons.Grade.DEVICE, busy ? ShownText.of(R.string.block_camera_busy)
+                            : error == ERROR_CAMERA_DISABLED ? ShownText.of(R.string.block_camera_policy) : ShownText.of(R.string.block_camera_error, error));
                 }
             }, handler);
         } catch (CameraAccessException | SecurityException | IllegalArgumentException e) {
             Log.w(TAG, "카메라를 열지 못함", e);
-            block(BlockReasons.Grade.DEVICE, "카메라를 열지 못함");
+            block(BlockReasons.Grade.DEVICE, ShownText.of(R.string.block_camera_open));
         }
     }
 
     /**
      * 카메라를 잃었다 (빠짐·다른 앱·오류): 고른 카메라가 빠진 것이면 다시 셈해 전면으로, 아니면 막힘 (그 카메라가 비면 다시 연다)
      */
-    private void lostCamera(BlockReasons.Grade grade, String why) {
+    private void lostCamera(BlockReasons.Grade grade, ShownText why) {
         String before = id;
         closeCamera();
         select();
@@ -267,7 +270,7 @@ final class CameraSession {
         int rot = rotation();
         StreamConfigurationMap map = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
         Size[] sizes = map == null ? null : map.getOutputSizes(ImageFormat.YUV_420_888);
-        if (sizes == null || sizes.length == 0) { block(BlockReasons.Grade.DEVICE, "YUV 크기가 없음"); return false; }
+        if (sizes == null || sizes.length == 0) { block(BlockReasons.Grade.DEVICE, ShownText.of(R.string.block_camera_size)); return false; }
         int[][] s = new int[sizes.length][];
         for (int i = 0; i < sizes.length; i++) s[i] = new int[] {sizes[i].getWidth(), sizes[i].getHeight()};
         int[] bx = box;
@@ -310,16 +313,16 @@ final class CameraSession {
                             s.setRepeatingRequest(b.build(), null, handler);
                         } catch (CameraAccessException | IllegalStateException e) {
                             Log.w(TAG, "찍기 요청 실패", e);
-                            block(BlockReasons.Grade.DEVICE, "찍기 요청 실패");
+                            block(BlockReasons.Grade.DEVICE, ShownText.of(R.string.block_camera_request));
                         }
                     }
-                    @Override public void onConfigureFailed(CameraCaptureSession s) { block(BlockReasons.Grade.DEVICE, "찍기 세션을 만들지 못함"); }
+                    @Override public void onConfigureFailed(CameraCaptureSession s) { block(BlockReasons.Grade.DEVICE, ShownText.of(R.string.block_camera_session)); }
                 });
         try {
             device.createCaptureSession(config);
         } catch (CameraAccessException | IllegalStateException e) {
             Log.w(TAG, "찍기 세션을 만들지 못함", e);
-            block(BlockReasons.Grade.DEVICE, "찍기 세션을 만들지 못함");
+            block(BlockReasons.Grade.DEVICE, ShownText.of(R.string.block_camera_session));
         }
     }
 
@@ -366,7 +369,7 @@ final class CameraSession {
      * 카메라가 막혔다: 카메라를 닫고 검은 프레임을 이어 보내며, 카메라가 비면 다시 연다 (카메라 스레드에서).
      * 머리줄에는 세션 자리의 막힘 까닭으로 ({@link BlockReasons}, 등급: 권한 → 찾지 못함·열지 못함 → 다른 앱)
      */
-    private void block(BlockReasons.Grade grade, String why) {
+    private void block(BlockReasons.Grade grade, ShownText why) {
         if (closed) return;
         closeCamera();
         boolean first = blocked == null;
@@ -424,8 +427,9 @@ final class CameraSession {
     }
 
     /** 상태 한 줄 (디버그 gui "camera status") */
+    @NotShown("디버그 답")
     String status() {
-        String b = blocked;
+        ShownText b = blocked;
         CameraList.Entry c = cur;
         int[] bx = box;
         return (off ? "끄기(검은 프레임)" : b != null ? "막힘(" + b + ")" : frames == 0 ? "여는 중" : "찍는 중") + " " + outW + "x" + outH

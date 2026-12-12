@@ -715,4 +715,54 @@
     <string name="export_no_file">다운로드 폴더에 파일을 만들 수 없어요</string>
     <string name="export_no_open">파일을 열 수 없어요</string>
     <string name="export_where">다운로드/Pocketop/%1$s</string>
+
+    <!-- 막힌 까닭과 대신 쓰는 장치 (media/BlockReasons, MediaInUse, camera/CameraSession). 폰 덱 머리줄의 아이콘 뒤에 나온다 -->
+    <string name="block_mic_permission">마이크 권한 없음 — 설정에서 허용</string>
+    <string name="block_camera_permission">카메라 권한 없음 — 설정에서 허용</string>
+    <string name="block_mic_source">마이크 장치 없음 — 데스크탑을 다시 켜 주세요</string>
+    <string name="block_mic_call">통화 중 — 마이크 꺼짐</string>
+    <string name="block_mic_taken">다른 앱이 마이크를 씀 — 마이크 꺼짐</string>
+    <string name="block_camera_missing">카메라를 찾지 못함</string>
+    <string name="block_camera_taken">카메라를 다른 앱이 가져감</string>
+    <string name="block_camera_busy">다른 앱이 카메라를 쓰는 중</string>
+    <string name="block_camera_policy">카메라가 정책으로 꺼짐</string>
+    <string name="block_camera_error">카메라 오류 %1$d</string>
+    <string name="block_camera_open">카메라를 열지 못함</string>
+    <string name="block_camera_size">YUV 크기가 없음</string>
+    <string name="block_camera_request">찍기 요청 실패</string>
+    <string name="block_camera_session">찍기 세션을 만들지 못함</string>
+    <string name="note_mic">고른 마이크 없음 — 폰 마이크</string>
+    <string name="note_camera">고른 카메라 없음 — 전면 카메라</string>
+
+    <!-- 카메라 이름 (camera/CameraList). 폰 덱 카메라 타일과 목록 -->
+    <string name="camera_front">전면</string>
+    <string name="camera_back">후면</string>
+    <string name="camera_front_wide">전면 초광각</string>
+    <string name="camera_back_wide">후면 초광각</string>
+    <string name="camera_front_tele">전면 망원 %1$d배</string>
+    <string name="camera_back_tele">후면 망원 %1$d배</string>
+    <string name="camera_back_tele_any">후면 망원</string>
+    <string name="camera_usb">USB 카메라</string>
+    <string name="camera_off">끄기</string>
+
+    <!-- 마이크 이름 (media/MicChoice). 폰 덱 마이크 타일과 목록. 블루투스·USB 뒤에는 기기 이름이 붙는다 -->
+    <string name="mic_phone">폰 마이크</string>
+    <string name="mic_mute">무음</string>
+    <string name="mic_bluetooth">블루투스</string>
+    <string name="mic_bluetooth_le">블루투스 LE</string>
+    <string name="mic_wired">유선 이어폰 마이크</string>
+    <string name="mic_usb">USB 마이크</string>
+    <string name="mic_line">라인 입력</string>
+    <string name="mic_dock">도크 마이크</string>
+    <string name="mic_other">입력 %1$d</string>
+
+    <!-- 소리 출력 장치 이름 (gui/AudioOut). 폰 덱 소리 타일과 목록 -->
+    <string name="out_monitor">외장 모니터 (HDMI)</string>
+    <string name="out_dock">도크</string>
+    <string name="out_speaker">폰 스피커</string>
+    <string name="out_wired">유선 이어폰</string>
+    <string name="out_bluetooth">블루투스</string>
+    <string name="out_bluetooth_le">블루투스 LE</string>
+    <string name="out_usb">USB 오디오</string>
+    <string name="out_other">출력 %1$d</string>
 </resources>

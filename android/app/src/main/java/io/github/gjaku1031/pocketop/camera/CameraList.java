@@ -1,5 +1,9 @@
 package io.github.gjaku1031.pocketop.camera;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.ShownText;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -24,7 +28,7 @@ public final class CameraList {
     private CameraList() { }
 
     public static final String FRONT = "front", BACK = "back", USB = "usb", OFF = "off";
-    public static final String FALLBACK_NOTE = "고른 카메라 없음 — 전면 카메라";
+    public static final ShownText FALLBACK_NOTE = ShownText.of(R.string.note_camera);
     /** CameraCharacteristics.LENS_FACING_* 와 같은 값 */
     static final int FACING_FRONT = 0, FACING_BACK = 1, FACING_EXTERNAL = 2;
     static final double WIDE_RATIO = 0.75, TELE_RATIO = 1.5;
@@ -57,18 +61,20 @@ public final class CameraList {
     /** 고를 목록: 전면들, 후면들, USB 들, 맨 끝 '끄기' */
     public static List<Entry> list(List<Cam> cams) {
         List<Entry> out = new ArrayList<>();
-        side(out, cams, FACING_FRONT, FRONT, "전면");
-        side(out, cams, FACING_BACK, BACK, "후면");
+        side(out, cams, FACING_FRONT, FRONT);
+        side(out, cams, FACING_BACK, BACK);
         int n = 0;
         for (Cam c : sorted(cams, FACING_EXTERNAL)) {
             n++;
-            out.add(new Entry(n == 1 ? USB : USB + ":" + n, n == 1 ? "USB 카메라" : "USB 카메라 " + n, c));
+            out.add(new Entry(n == 1 ? USB : USB + ":" + n, Texts.get(R.string.camera_usb) + (n == 1 ? "" : " " + n), c));
         }
-        out.add(new Entry(OFF, "끄기", null));
+        out.add(new Entry(OFF, Texts.get(R.string.camera_off), null));
         return out;
     }
 
-    private static void side(List<Entry> out, List<Cam> cams, int facing, String key, String label) {
+    private static void side(List<Entry> out, List<Cam> cams, int facing, String key) {
+        boolean front = facing == FACING_FRONT;
+        String label = Texts.get(front ? R.string.camera_front : R.string.camera_back);
         List<Cam> cs = sorted(cams, facing);
         if (cs.isEmpty()) return;
         Cam main = cs.get(0);
@@ -79,10 +85,10 @@ public final class CameraList {
         for (Cam c : cs.subList(1, cs.size())) {
             double r = main.focal35 > 0 && c.focal35 > 0 ? c.focal35 / main.focal35 : 1;
             String k, l;
-            if (r < WIDE_RATIO) { k = key + ":ultrawide"; l = label + " 초광각"; }
+            if (r < WIDE_RATIO) { k = key + ":ultrawide"; l = Texts.get(front ? R.string.camera_front_wide : R.string.camera_back_wide); }
             else if (r > TELE_RATIO) {
                 long x = Math.round(r);
-                k = key + ":tele" + x; l = label + " 망원 " + x + "배";
+                k = key + ":tele" + x; l = Texts.get(front ? R.string.camera_front_tele : R.string.camera_back_tele, x);
             } else { other++; k = key + ":" + other; l = label + " " + other; }
             // 같은 이름이 둘이면(초광각 둘 등) 뒤의 것에 번호
             String k0 = k, l0 = l;
@@ -115,12 +121,12 @@ public final class CameraList {
     public static String label(String key, List<Entry> list) {
         Entry e = find(list, key);
         if (e != null) return e.label;
-        if (key == null || key.isEmpty() || key.equals(FRONT)) return "전면";
-        if (key.equals(OFF)) return "끄기";
-        if (key.equals(BACK)) return "후면";
-        if (key.startsWith(USB)) return "USB 카메라";
-        if (key.startsWith(BACK + ":ultrawide")) return "후면 초광각";
-        if (key.startsWith(BACK + ":tele")) return "후면 망원";
+        if (key == null || key.isEmpty() || key.equals(FRONT)) return Texts.get(R.string.camera_front);
+        if (key.equals(OFF)) return Texts.get(R.string.camera_off);
+        if (key.equals(BACK)) return Texts.get(R.string.camera_back);
+        if (key.startsWith(USB)) return Texts.get(R.string.camera_usb);
+        if (key.startsWith(BACK + ":ultrawide")) return Texts.get(R.string.camera_back_wide);
+        if (key.startsWith(BACK + ":tele")) return Texts.get(R.string.camera_back_tele_any);
         return key;
     }
 

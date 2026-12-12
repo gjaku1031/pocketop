@@ -14,6 +14,7 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.BlockReasons;
 import io.github.gjaku1031.pocketop.media.MediaPermission;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.File;
 import java.io.IOException;
@@ -145,6 +146,7 @@ public final class CameraFeed {
      * 상태 한 줄 (디버그 gui "camera status", #420 T12). 프레임을 꺼내는 길은 두지 않는다 (사용자 결정).
      * headline = 머리줄 module 의 카메라·마이크 글 (폰 관문이 읽는 '머리줄 [...]' 안, #461)
      */
+    @NotShown("디버그 답")
     public static String status(String headline) {
         CameraFeed f;
         synchronized (CameraFeed.class) { f = instance; }
@@ -176,6 +178,7 @@ public final class CameraFeed {
      * 디버그 {@code gui "camera use <번호|off>"}: 카메라 고르기 (설정 cameraFacing, 찍는 중이면 바로). 번호는 {@code gui "camera status"} 목록.
      * 메인 프로세스에서 부른다. 답
      */
+    @NotShown("디버그 답")
     public static String use(Context c, String arg) {
         List<CameraList.Entry> list = CameraChoice.entries(c);
         String v = arg == null ? "" : arg.trim();

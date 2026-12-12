@@ -1,0 +1,18 @@
+package io.github.gjaku1031.pocketop.text;
+
+import androidx.annotation.StringRes;
+
+import java.util.List;
+
+/**
+ * 보일 글을 글이 아니라 번호로 쥔 것 (#11): 막힌 까닭처럼 한 번 정해져 오래 남는 글에 쓴다. 글로 쥐면 켜진 채 언어를 바꿨을 때 옛 언어로 남는다.
+ * 보일 때마다 {@link #get} 으로 꺼낸다. 번호와 끼울 값이 같으면 같은 글이다.
+ */
+public record ShownText(@StringRes int id, List<Object> args) {
+    public static ShownText of(@StringRes int id, Object... args) { return new ShownText(id, List.of(args)); }
+
+    public String get() { return Texts.get(id, args.toArray()); }
+
+    /** 로그용: 지금 언어의 글 */
+    @Override public String toString() { return get(); }
+}

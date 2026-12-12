@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.media;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.ShownText;
+
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -7,7 +10,7 @@ import java.util.Map;
  * 막힘 까닭 (#460, 용어집): 장치(마이크·카메라) 하나가 막힌 까닭들의 주인. 까닭은 그것을 아는 자리({@link Source})마다 따로 켜고 끈다:
  * 한 자리가 풀려도 다른 자리의 까닭은 남는다 (예전엔 글 한 칸에 마지막으로 쓴 것이 이겨, 권한 없음 + 통화 중에서 하나가 풀리면 남은 것도 사라졌다).
  * 머리줄에 보일 것은 하나: 사용자가 고쳐야 하는 것부터 ({@link Grade}), 같은 등급이면 먼저 켜진 것.
- * {@link MediaInUse} 가 장치마다 하나씩 쥐고 결과(보일 글)만 Snapshot 에 낸다. 안드로이드 클래스를 쓰지 않는다 (단위 시험). 잠금은 부르는 쪽(MediaInUse).
+ * {@link MediaInUse} 가 장치마다 하나씩 쥐고 결과(보일 글의 번호)만 Snapshot 에 낸다. 안드로이드 클래스를 쓰지 않는다 (단위 시험). 잠금은 부르는 쪽(MediaInUse).
  */
 public final class BlockReasons {
     /** 까닭의 등급: 앞일수록 사용자가 고칠 것 */
@@ -38,23 +41,23 @@ public final class BlockReasons {
     }
 
     /** 권한 없음 글: 할 일까지 ('마이크 권한 없음 — 설정에서 허용'). 따로 뜨던 권한 잠깐 알림은 없앴다 (#460) */
-    public static String permission(MediaInUse.Kind k) {
-        return (k == MediaInUse.Kind.CAMERA ? "카메라" : "마이크") + " 권한 없음 — 설정에서 허용";
+    public static ShownText permission(MediaInUse.Kind k) {
+        return ShownText.of(k == MediaInUse.Kind.CAMERA ? R.string.block_camera_permission : R.string.block_mic_permission);
     }
 
     private static final class On {
         final Grade grade;
-        final String text;
+        final ShownText text;
         /** 켜진 차례 (같은 등급이면 먼저 켜진 것) */
         final long order;
-        On(Grade grade, String text, long order) { this.grade = grade; this.text = text; this.order = order; }
+        On(Grade grade, ShownText text, long order) { this.grade = grade; this.text = text; this.order = order; }
     }
 
     private final Map<Source, On> on = new EnumMap<>(Source.class);
     private long turnedOn;
 
     /** 그 자리의 까닭을 켠다 (이미 켜져 있으면 글·등급만 바꾸고 차례는 그대로) */
-    public void set(Source s, Grade g, String text) {
+    public void set(Source s, Grade g, ShownText text) {
         On was = on.get(s);
         on.put(s, new On(g, text, was != null ? was.order : ++turnedOn));
     }
@@ -63,7 +66,7 @@ public final class BlockReasons {
     public void clear(Source s) { on.remove(s); }
 
     /** 머리줄에 보일 까닭 하나 (없으면 null) */
-    public String shown() {
+    public ShownText shown() {
         On best = null;
         for (On o : on.values()) {
             if (best == null || o.grade.ordinal() < best.grade.ordinal()

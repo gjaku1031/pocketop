@@ -3,6 +3,10 @@ package io.github.gjaku1031.pocketop;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import io.github.gjaku1031.pocketop.camera.CameraList;
+import io.github.gjaku1031.pocketop.media.BlockReasons;
+import io.github.gjaku1031.pocketop.media.MediaInUse;
+import io.github.gjaku1031.pocketop.media.MicChoice;
 import io.github.gjaku1031.pocketop.moonlight.StreamUsage;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.text.TestTexts;
@@ -46,6 +50,22 @@ class HomeEnglishTest {
             noHangul(List.of(head.text(new PhoneHeadline.State(true, g, p, true).keyboardOff(true).wifiNap(true).pairingLost(lost))));
         assertEquals("The monitor isn’t the reference display — switching now",
                 head.text(new PhoneHeadline.State(false, PhoneHeadline.Guest.OK, PacesetterStatus.WORKING, true)));
+    }
+
+    @Test void 마이크와_카메라_이름() {
+        List<String> out = new ArrayList<>();
+        List<MicChoice.Dev> mics = new ArrayList<>();
+        for (int type = 1; type <= 26; type++) mics.add(new MicChoice.Dev(type, type, type % 2 == 0 ? "Buds" : ""));
+        for (MicChoice.Entry e : MicChoice.list(mics)) out.add(e.label);
+        for (String key : new String[]{"builtin", "mute", "7:Buds", "99:1"}) out.add(MicChoice.label(key));
+        List<CameraList.Cam> cams = List.of(new CameraList.Cam("0", 1, 24), new CameraList.Cam("1", 0, 24), new CameraList.Cam("2", 1, 13), new CameraList.Cam("3", 0, 13),
+                new CameraList.Cam("4", 1, 72), new CameraList.Cam("5", 0, 72), new CameraList.Cam("6", 1, 25), new CameraList.Cam("7", 2, 0), new CameraList.Cam("8", 2, 0));
+        for (CameraList.Entry e : CameraList.list(cams)) out.add(e.label);
+        for (String key : new String[]{"front", "back", "usb", "off", "back:ultrawide", "back:tele3"}) out.add(CameraList.label(key, List.of()));
+        for (MediaInUse.Kind k : MediaInUse.Kind.values()) out.add(BlockReasons.permission(k).get());
+        noHangul(out);
+        assertEquals(List.of("Front", "Front ultra-wide", "Front telephoto 3×", "Back", "Back ultra-wide", "Back telephoto 3×", "Back 2", "USB camera", "USB camera 2", "Off"),
+                CameraList.list(cams).stream().map(e -> e.label).toList());
     }
 
     @Test void 사용량과_시계() {

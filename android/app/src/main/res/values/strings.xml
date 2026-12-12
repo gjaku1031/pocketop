@@ -715,4 +715,54 @@
     <string name="export_no_file">Couldn’t create a file in the Download folder</string>
     <string name="export_no_open">Couldn’t open the file</string>
     <string name="export_where">Download/Pocketop/%1$s</string>
+
+    <!-- 막힌 까닭과 대신 쓰는 장치 (media/BlockReasons, MediaInUse, camera/CameraSession). 폰 덱 머리줄의 아이콘 뒤에 나온다 -->
+    <string name="block_mic_permission">No microphone permission — allow it in Settings</string>
+    <string name="block_camera_permission">No camera permission — allow it in Settings</string>
+    <string name="block_mic_source">No microphone device — restart the desktop</string>
+    <string name="block_mic_call">On a call — microphone off</string>
+    <string name="block_mic_taken">Another app is using the microphone — microphone off</string>
+    <string name="block_camera_missing">Camera not found</string>
+    <string name="block_camera_taken">Another app took the camera</string>
+    <string name="block_camera_busy">Another app is using the camera</string>
+    <string name="block_camera_policy">Camera disabled by policy</string>
+    <string name="block_camera_error">Camera error %1$d</string>
+    <string name="block_camera_open">Couldn’t open the camera</string>
+    <string name="block_camera_size">Camera has no YUV size</string>
+    <string name="block_camera_request">Capture request failed</string>
+    <string name="block_camera_session">Couldn’t create a capture session</string>
+    <string name="note_mic">Chosen microphone missing — phone microphone</string>
+    <string name="note_camera">Chosen camera missing — front camera</string>
+
+    <!-- 카메라 이름 (camera/CameraList). 폰 덱 카메라 타일과 목록 -->
+    <string name="camera_front">Front</string>
+    <string name="camera_back">Back</string>
+    <string name="camera_front_wide">Front ultra-wide</string>
+    <string name="camera_back_wide">Back ultra-wide</string>
+    <string name="camera_front_tele">Front telephoto %1$d×</string>
+    <string name="camera_back_tele">Back telephoto %1$d×</string>
+    <string name="camera_back_tele_any">Back telephoto</string>
+    <string name="camera_usb">USB camera</string>
+    <string name="camera_off">Off</string>
+
+    <!-- 마이크 이름 (media/MicChoice). 폰 덱 마이크 타일과 목록. 블루투스·USB 뒤에는 기기 이름이 붙는다 -->
+    <string name="mic_phone">Phone microphone</string>
+    <string name="mic_mute">Mute</string>
+    <string name="mic_bluetooth">Bluetooth</string>
+    <string name="mic_bluetooth_le">Bluetooth LE</string>
+    <string name="mic_wired">Wired headset microphone</string>
+    <string name="mic_usb">USB microphone</string>
+    <string name="mic_line">Line in</string>
+    <string name="mic_dock">Dock microphone</string>
+    <string name="mic_other">Input %1$d</string>
+
+    <!-- 소리 출력 장치 이름 (gui/AudioOut). 폰 덱 소리 타일과 목록 -->
+    <string name="out_monitor">External monitor (HDMI)</string>
+    <string name="out_dock">Dock</string>
+    <string name="out_speaker">Phone speaker</string>
+    <string name="out_wired">Wired headphones</string>
+    <string name="out_bluetooth">Bluetooth</string>
+    <string name="out_bluetooth_le">Bluetooth LE</string>
+    <string name="out_usb">USB audio</string>
+    <string name="out_other">Output %1$d</string>
 </resources>

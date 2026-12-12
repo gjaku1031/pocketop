@@ -82,7 +82,7 @@ class CameraListTest {
         Pick p = CameraList.resolve("usb", CameraList.list(List.of(MAIN, SELFIE)));
         assertTrue(p.fallback);
         assertEquals("1", p.id());
-        assertEquals("고른 카메라 없음 — 전면 카메라", CameraList.FALLBACK_NOTE);
+        assertEquals("고른 카메라 없음 — 전면 카메라", CameraList.FALLBACK_NOTE.get());
     }
 
     @Test void 전면도_없으면_첫_카메라_아무것도_없으면_null() {

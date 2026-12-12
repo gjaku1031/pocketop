@@ -18,6 +18,10 @@ import android.system.Os;
 import android.system.OsConstants;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.ShownText;
+
 import java.io.File;
 import java.io.FileDescriptor;
 import java.util.List;
@@ -59,7 +63,7 @@ final class MicIn {
     interface Listener {
         void onState(State s);
         /** 막힌 까닭 (null = 풀림). 막힌 동안에도 상태는 ON 이다 (무음을 보낸다) */
-        void onBlocked(String why);
+        void onBlocked(ShownText why);
         /** 고른 장치가 없어 폰 내장으로 쓰는 중(true)·고른 것을 씀(false) */
         void onFallback(boolean fallback);
     }
@@ -75,9 +79,12 @@ final class MicIn {
     private int pokes;
     private boolean started;
     private volatile State state = State.OFF;
-    private volatile String blocked;
+    private volatile ShownText blocked;
     /** 지금 쓰는 장치 글 ({@link MicChoice#routed}, '무음', 안 쓰면 "-"). 녹음 중의 값은 {@link #sessionLock} 안에서 바꾼다 (경로 변경 알림과 한 줄로) */
     private volatile String device = "-";
+    /** 무음을 골랐을 때의 장치 글 */
+    @NotShown("로그와 디버그 답")
+    private static final String MUTED = "무음";
     /** 지금 AudioRecord 의 세션 (막힘 알림이 우리 것인지 가린다). 없으면 0. 바꾸기와 막힘 판정은 {@link #sessionLock} 안에서 */
     private volatile int session;
     /**
@@ -149,7 +156,7 @@ final class MicIn {
 
     State state() { return state; }
     String device() { return device; }
-    String blocked() { return blocked; }
+    ShownText blocked() { return blocked; }
 
     void start() {
         synchronized (lock) {
@@ -180,7 +187,7 @@ final class MicIn {
         listener.onState(s);
     }
 
-    private void block(String why) {
+    private void block(ShownText why) {
         if (java.util.Objects.equals(blocked, why)) return;
         blocked = why;
         Log.i(TAG, why == null ? "마이크 막힘 풀림" : "마이크 막힘: " + why);
@@ -251,7 +258,7 @@ final class MicIn {
         boolean needPermission = false;
         fallback(pick.fallback);
         report(pick.mute ? State.MUTED : State.ON);
-        if (pick.mute) device = "무음";
+        if (pick.mute) device = MUTED;
         try {
             while (wanted()) {
                 if (gen != routeGen) {
@@ -269,7 +276,7 @@ final class MicIn {
                         want = preferred(pick);
                         sco = pick.bluetooth() && Sco.acquire(am, want);
                         nextOpen = 0;
-                        device = pick.mute ? "무음" : "-";
+                        device = pick.mute ? MUTED : "-";
                         report(pick.mute ? State.MUTED : State.ON);
                     }
                 }
@@ -278,7 +285,7 @@ final class MicIn {
                     rec = Recorder.open(asked, router -> routed((AudioRecord) router, asked), main);
                     if (rec == null) {
                         nextOpen = SystemClock.uptimeMillis() + REOPEN_MS;
-                        block("다른 앱이 마이크를 씀 — 마이크 꺼짐");
+                        block(ShownText.of(R.string.block_mic_taken));
                     } else {
                         synchronized (sessionLock) {
                             session = rec.r.getAudioSessionId();
@@ -347,8 +354,8 @@ final class MicIn {
                 if (c.getClientAudioSessionId() != s) continue;
                 if (!c.isClientSilenced()) { block(null); return; }
                 int mode = am.getMode();
-                block(mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_CALL_SCREENING
-                        ? "통화 중 — 마이크 꺼짐" : "다른 앱이 마이크를 씀 — 마이크 꺼짐");
+                block(ShownText.of(mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_CALL_SCREENING
+                        ? R.string.block_mic_call : R.string.block_mic_taken));
                 return;
             }
         }

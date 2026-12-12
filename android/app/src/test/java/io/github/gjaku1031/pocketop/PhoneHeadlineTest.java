@@ -10,6 +10,7 @@ import io.github.gjaku1031.pocketop.PhoneHeadline.Guest;
 import io.github.gjaku1031.pocketop.PhoneHeadline.State;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.text.ShownText;
 
 import org.junit.jupiter.api.Test;
 
@@ -112,7 +113,7 @@ class PhoneHeadlineTest {
                 "다른 값을 나중에 바꿔도 사용 중은 남는다");
         assertNull(head.text(quiet().media(MediaInUse.Snapshot.NONE)), "둘 다 끄면 사라진다");
         assertEquals(List.of("마이크 사용 중 · chrome", "통화 중 — 마이크 꺼짐"),
-                lines(quiet().media(new MediaInUse.Snapshot(false, true, null, "chrome", null, "통화 중 — 마이크 꺼짐"))));
+                lines(quiet().media(new MediaInUse.Snapshot(false, true, null, "chrome", null, ShownText.of(R.string.block_mic_call)))));
     }
 
     @Test void 터미널_머신_연결은_머리줄에_없다() {

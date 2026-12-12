@@ -1,5 +1,10 @@
 package io.github.gjaku1031.pocketop.media;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.ShownText;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -12,7 +17,7 @@ import java.util.Set;
  *     맨 끝에 '무음'.</li>
  * <li>기억: 장치 종류와 이름의 열쇠 {@code "<종류>:<이름>"} (안드로이드 장치 id 는 다시 붙을 때마다 바뀐다). 내장은 {@value #BUILTIN},
  *     무음은 {@value #MUTE}. 설정 {@code DeckSettings.MIC_DEVICE}.</li>
- * <li>고른 장치가 빠져 있으면 폰 내장으로 쓰고 {@link Pick#fallback} (머리줄 {@value #FALLBACK_NOTE}). 다시 붙으면 같은 열쇠로 다시 맞는다.</li>
+ * <li>고른 장치가 빠져 있으면 폰 내장으로 쓰고 {@link Pick#fallback} (머리줄 {@link #FALLBACK_NOTE}). 다시 붙으면 같은 열쇠로 다시 맞는다.</li>
  * </ul>
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험): 장치는 {@link Dev} 로 받는다. 종류 값은 {@code AudioDeviceInfo.TYPE_*} 와 같다.
  */
@@ -24,7 +29,7 @@ public final class MicChoice {
     /** 열쇠: 무음 (폰 마이크를 열지 않고 0 을 보낸다) */
     public static final String MUTE = "mute";
     /** 고른 장치가 빠져 폰 내장으로 쓸 때 머리줄 글 */
-    public static final String FALLBACK_NOTE = "고른 마이크 없음 — 폰 마이크";
+    public static final ShownText FALLBACK_NOTE = ShownText.of(R.string.note_mic);
 
     // AudioDeviceInfo.TYPE_* 와 같은 값 (상수를 옮겨 적어 안드로이드 없이 시험한다)
     public static final int WIRED_HEADSET = 3, LINE_ANALOG = 5, LINE_DIGITAL = 6, BLUETOOTH_SCO = 7, USB_DEVICE = 11, USB_ACCESSORY = 12,
@@ -71,8 +76,8 @@ public final class MicChoice {
 
     /** 열쇠의 보일 이름 (장치가 없어도: 고른 것이 빠졌을 때 부제) */
     public static String label(String key) {
-        if (key == null || key.isEmpty() || key.equals(BUILTIN)) return "폰 마이크";
-        if (key.equals(MUTE)) return "무음";
+        if (key == null || key.isEmpty() || key.equals(BUILTIN)) return Texts.get(R.string.mic_phone);
+        if (key.equals(MUTE)) return Texts.get(R.string.mic_mute);
         int c = key.indexOf(':');
         int type;
         try { type = Integer.parseInt(c < 0 ? key : key.substring(0, c)); } catch (NumberFormatException e) { return key; }
@@ -83,14 +88,14 @@ public final class MicChoice {
         boolean opaque = name.isEmpty() || name.matches("[0-9]+");
         String tail = opaque ? "" : " · " + name;
         switch (type) {
-            case BUILTIN_MIC: return "폰 마이크";
-            case BLUETOOTH_SCO: return "블루투스" + tail;
-            case BLE_HEADSET: return "블루투스 LE" + tail;
-            case WIRED_HEADSET: return "유선 이어폰 마이크";
-            case USB_DEVICE: case USB_HEADSET: case USB_ACCESSORY: return "USB 마이크" + tail;
-            case LINE_ANALOG: case LINE_DIGITAL: return "라인 입력" + tail;
-            case DOCK: return "도크 마이크";
-            default: return opaque ? "입력 " + type : name;
+            case BUILTIN_MIC: return Texts.get(R.string.mic_phone);
+            case BLUETOOTH_SCO: return Texts.get(R.string.mic_bluetooth) + tail;
+            case BLE_HEADSET: return Texts.get(R.string.mic_bluetooth_le) + tail;
+            case WIRED_HEADSET: return Texts.get(R.string.mic_wired);
+            case USB_DEVICE: case USB_HEADSET: case USB_ACCESSORY: return Texts.get(R.string.mic_usb) + tail;
+            case LINE_ANALOG: case LINE_DIGITAL: return Texts.get(R.string.mic_line) + tail;
+            case DOCK: return Texts.get(R.string.mic_dock);
+            default: return opaque ? Texts.get(R.string.mic_other, type) : name;
         }
     }
 
@@ -121,6 +126,7 @@ public final class MicChoice {
      * 로그·{@code gui "mic"} 의 장치 글 (#423): AudioRecord 가 실제로 붙은 장치({@code getRoutedDevice}), 아직 모르면 요청한 장치에 "(요청)",
      * 둘 다 없으면 "기본". 종류 숫자는 {@code AudioDeviceInfo.TYPE_*}
      */
+    @NotShown("로그와 디버그 답")
     public static String routed(Dev routed, Dev requested) {
         if (routed != null) return routed.type + ":" + routed.name;
         if (requested != null) return requested.type + ":" + requested.name + "(요청)";

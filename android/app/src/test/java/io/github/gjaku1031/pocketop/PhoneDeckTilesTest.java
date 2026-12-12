@@ -150,7 +150,7 @@ class PhoneDeckTilesTest {
         // 데스크탑 페이지에서는 카메라 목록을 읽지 않는다: 키에서 이름을 푼다
         assertEquals("후면 · 세로", tiles(new PhoneDeckState.Builder().camera("back", "portrait", null)).desktop().get(5).sub);
         io.github.gjaku1031.pocketop.media.MediaInUse.Snapshot missing = new io.github.gjaku1031.pocketop.media.MediaInUse.Snapshot(false, false, false, false,
-                null, null, null, null, "고른 카메라 없음 — 전면 카메라", "고른 마이크 없음 — 폰 마이크");
+                null, null, null, null, CameraList.FALLBACK_NOTE, MicChoice.FALLBACK_NOTE);
         PhoneDeckState.Builder fallback = new PhoneDeckState.Builder().camera("usb", "landscape", null).mic("7:Buds", null)
                 .headline(new PhoneHeadline.State(false, PhoneHeadline.Guest.OK, io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false).media(missing));
         List<TileGrid.Tile> bs = tiles(fallback).desktop();

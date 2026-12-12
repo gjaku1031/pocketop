@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.media;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.ShownText;
+
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -58,6 +61,7 @@ public final class MediaInUse {
          * 글로 쓴 이 토막 (로그·디버그 답·폰 관문): 켜짐 '카메라·마이크 사용 중 · chrome', 골라서 끔 '카메라 꺼짐·마이크 무음 · chrome',
          * 막힘·대신 씀은 글 그대로. 화면의 아이콘 꼴({@link #icons})과 같은 토막에서 낸다
          */
+        @NotShown("로그·디버그 답·폰 관문")
         public String line() {
             if (kinds.isEmpty() || tone == Tone.BLOCKED) return text;
             boolean cam = kinds.contains(Kind.CAMERA), mic = kinds.contains(Kind.MIC);
@@ -110,7 +114,7 @@ public final class MediaInUse {
     }
 
     /** 그 자리의 막힘 까닭을 켠다 ({@link BlockReasons#set}). 보일 까닭이 그대로면 아무 일 없다 */
-    public static void block(BlockReasons.Source src, BlockReasons.Grade g, String text) {
+    public static void block(BlockReasons.Source src, BlockReasons.Grade g, ShownText text) {
         update(s -> {
             reasons(src.kind).set(src, g, text);
             return withShown(s, src.kind);
@@ -132,7 +136,7 @@ public final class MediaInUse {
     }
 
     /** 고른 장치 대신 쓰는 중이라는 알림 한 줄 (null = 고른 장치를 씀). 같은 값이면 아무 일 없다 */
-    public static void note(Kind k, String text) {
+    public static void note(Kind k, ShownText text) {
         update(s -> s.with(k, s.live(k), s.off(k), s.app(k), s.blocked(k), text));
     }
 
@@ -159,16 +163,16 @@ public final class MediaInUse {
         public final boolean cameraOff, micOff;
         public final String cameraApp, micApp;
         /** 보일 막힘 까닭 하나 ({@link BlockReasons#shown}), 없으면 null */
-        public final String cameraBlocked, micBlocked;
+        public final ShownText cameraBlocked, micBlocked;
         /** 고른 장치가 빠져 대신 쓰는 중 */
-        public final String cameraNote, micNote;
+        public final ShownText cameraNote, micNote;
 
-        public Snapshot(boolean camera, boolean mic, String cameraApp, String micApp, String cameraBlocked, String micBlocked) {
+        public Snapshot(boolean camera, boolean mic, String cameraApp, String micApp, ShownText cameraBlocked, ShownText micBlocked) {
             this(camera, mic, false, false, cameraApp, micApp, cameraBlocked, micBlocked, null, null);
         }
 
         public Snapshot(boolean camera, boolean mic, boolean cameraOff, boolean micOff, String cameraApp, String micApp,
-                        String cameraBlocked, String micBlocked, String cameraNote, String micNote) {
+                        ShownText cameraBlocked, ShownText micBlocked, ShownText cameraNote, ShownText micNote) {
             this.camera = camera; this.mic = mic;
             this.cameraOff = cameraOff; this.micOff = micOff;
             this.cameraApp = cameraApp; this.micApp = micApp;
@@ -179,11 +183,11 @@ public final class MediaInUse {
         boolean live(Kind k) { return k == Kind.CAMERA ? camera : mic; }
         boolean off(Kind k) { return k == Kind.CAMERA ? cameraOff : micOff; }
         String app(Kind k) { return k == Kind.CAMERA ? cameraApp : micApp; }
-        String blocked(Kind k) { return k == Kind.CAMERA ? cameraBlocked : micBlocked; }
-        String note(Kind k) { return k == Kind.CAMERA ? cameraNote : micNote; }
+        ShownText blocked(Kind k) { return k == Kind.CAMERA ? cameraBlocked : micBlocked; }
+        ShownText note(Kind k) { return k == Kind.CAMERA ? cameraNote : micNote; }
 
         /** k 쪽만 바꾼 값 */
-        Snapshot with(Kind k, boolean live, boolean off, String app, String blocked, String note) {
+        Snapshot with(Kind k, boolean live, boolean off, String app, ShownText blocked, ShownText note) {
             return k == Kind.CAMERA ? new Snapshot(live, mic, off, micOff, app, micApp, blocked, micBlocked, note, micNote)
                     : new Snapshot(camera, live, cameraOff, off, cameraApp, app, cameraBlocked, blocked, cameraNote, note);
         }
@@ -208,13 +212,13 @@ public final class MediaInUse {
             item(out, Tone.LIVE, camera, mic, camera ? cameraApp : null, mic ? micApp : null);
             item(out, Tone.OFF, cameraOff, micOff, cameraOff ? cameraApp : null, micOff ? micApp : null);
             if (cameraBlocked != null && cameraBlocked.equals(micBlocked)) {
-                out.add(new Item(List.of(Kind.CAMERA, Kind.MIC), Tone.BLOCKED, cameraBlocked));
+                out.add(new Item(List.of(Kind.CAMERA, Kind.MIC), Tone.BLOCKED, cameraBlocked.get()));
             } else {
-                if (cameraBlocked != null) out.add(new Item(List.of(Kind.CAMERA), Tone.BLOCKED, cameraBlocked));
-                if (micBlocked != null) out.add(new Item(List.of(Kind.MIC), Tone.BLOCKED, micBlocked));
+                if (cameraBlocked != null) out.add(new Item(List.of(Kind.CAMERA), Tone.BLOCKED, cameraBlocked.get()));
+                if (micBlocked != null) out.add(new Item(List.of(Kind.MIC), Tone.BLOCKED, micBlocked.get()));
             }
-            if (cameraNote != null) out.add(new Item(List.of(), Tone.LIVE, cameraNote));
-            if (micNote != null) out.add(new Item(List.of(), Tone.LIVE, micNote));
+            if (cameraNote != null) out.add(new Item(List.of(), Tone.LIVE, cameraNote.get()));
+            if (micNote != null) out.add(new Item(List.of(), Tone.LIVE, micNote.get()));
             return out;
         }
 

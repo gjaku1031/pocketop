@@ -11,6 +11,7 @@ import io.github.gjaku1031.pocketop.PhoneHeadline.State;
 import io.github.gjaku1031.pocketop.PhoneHeadline.Toast;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.text.ShownText;
 
 import org.junit.jupiter.api.Test;
 
@@ -135,7 +136,7 @@ class HeadlineToastTest {
     }
 
     @Test void 관문_글은_같은_목록의_카메라_마이크만() {
-        State s = quiet().media(new MediaInUse.Snapshot(true, true, false, false, "chrome", "chrome", null, "통화 중 — 마이크 꺼짐", null, null));
+        State s = quiet().media(new MediaInUse.Snapshot(true, true, false, false, "chrome", "chrome", null, ShownText.of(R.string.block_mic_call), null, null));
         head.toast(Toast.WARN, "⚠ herdr");
         assertEquals("카메라·마이크 사용 중 · chrome / 통화 중 — 마이크 꺼짐", head.media(s));
         assertEquals("없음", head.media(quiet()));

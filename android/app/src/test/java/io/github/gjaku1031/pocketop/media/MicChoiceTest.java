@@ -69,7 +69,7 @@ class MicChoiceTest {
         Pick p = MicChoice.resolve("7:Galaxy Buds2 Pro", MicChoice.list(List.of(BOTTOM)));
         assertTrue(p.fallback);
         assertEquals(10, p.dev().id);
-        assertEquals("고른 마이크 없음 — 폰 마이크", MicChoice.FALLBACK_NOTE);
+        assertEquals("고른 마이크 없음 — 폰 마이크", MicChoice.FALLBACK_NOTE.get());
     }
 
     @Test void 다시_붙으면_id_가_바뀌어도_고른_것으로() {

@@ -12,6 +12,9 @@ import android.os.Looper;
 import android.system.Os;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -70,15 +73,15 @@ public class AudioOut {
         boolean opaque = name.isEmpty() || name.matches("[0-9]+");
         switch (d.getType()) {
             case AudioDeviceInfo.TYPE_HDMI: case AudioDeviceInfo.TYPE_HDMI_ARC: case AudioDeviceInfo.TYPE_HDMI_EARC:
-                return "외장 모니터 (HDMI)";
-            case AudioDeviceInfo.TYPE_DOCK: return "도크";
-            case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER: return "폰 스피커";
-            case AudioDeviceInfo.TYPE_WIRED_HEADPHONES: case AudioDeviceInfo.TYPE_WIRED_HEADSET: return "유선 이어폰";
-            case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP: return "블루투스" + (opaque ? "" : " · " + name);
-            case AudioDeviceInfo.TYPE_BLE_HEADSET: case AudioDeviceInfo.TYPE_BLE_SPEAKER: return "블루투스 LE" + (opaque ? "" : " · " + name);
+                return Texts.get(R.string.out_monitor);
+            case AudioDeviceInfo.TYPE_DOCK: return Texts.get(R.string.out_dock);
+            case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER: return Texts.get(R.string.out_speaker);
+            case AudioDeviceInfo.TYPE_WIRED_HEADPHONES: case AudioDeviceInfo.TYPE_WIRED_HEADSET: return Texts.get(R.string.out_wired);
+            case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP: return Texts.get(R.string.out_bluetooth) + (opaque ? "" : " · " + name);
+            case AudioDeviceInfo.TYPE_BLE_HEADSET: case AudioDeviceInfo.TYPE_BLE_SPEAKER: return Texts.get(R.string.out_bluetooth_le) + (opaque ? "" : " · " + name);
             case AudioDeviceInfo.TYPE_USB_DEVICE: case AudioDeviceInfo.TYPE_USB_HEADSET: case AudioDeviceInfo.TYPE_USB_ACCESSORY:
-                return "USB 오디오" + (opaque ? "" : " · " + name);
-            default: return opaque ? "출력 " + d.getType() : name;
+                return Texts.get(R.string.out_usb) + (opaque ? "" : " · " + name);
+            default: return opaque ? Texts.get(R.string.out_other, d.getType()) : name;
         }
     }
 

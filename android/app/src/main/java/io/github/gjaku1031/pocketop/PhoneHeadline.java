@@ -4,6 +4,7 @@ import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.ShownText;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
@@ -207,7 +208,7 @@ final class PhoneHeadline {
             boolean all = what.equals("all");
             boolean cam = all || what.equals("camera") || what.equals("media"), mic = all || what.equals("mic") || what.equals("media") || what.equals("blocked");
             return new MediaInUse.Snapshot(cam, mic, cam ? "chrome" : null, mic ? "chrome" : null, null,
-                    all || what.equals("blocked") ? "통화 중 — 마이크 꺼짐" : null);
+                    all || what.equals("blocked") ? ShownText.of(R.string.block_mic_call) : null);
         }
     }
 

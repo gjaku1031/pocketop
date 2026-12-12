@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.media.MediaInUse.Kind;
 import io.github.gjaku1031.pocketop.media.MediaInUse.Snapshot;
+import io.github.gjaku1031.pocketop.text.ShownText;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +17,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** 카메라·마이크 사용 중 (#420): 머리줄 글과 바뀜 알림 */
 class MediaInUseTest {
+    private static final ShownText CALL = ShownText.of(R.string.block_mic_call);
+
     @AfterEach void 끔() {
         MediaInUse.set(Kind.CAMERA, false); MediaInUse.set(Kind.MIC, false);
         for (BlockReasons.Source s : BlockReasons.Source.values()) MediaInUse.unblock(s);
@@ -30,9 +34,9 @@ class MediaInUseTest {
     }
 
     @Test void 막힌_까닭은_사용_중_뒤에() {
-        Snapshot s = new Snapshot(false, true, null, "chrome", null, "통화 중 — 마이크 꺼짐");
+        Snapshot s = new Snapshot(false, true, null, "chrome", null, CALL);
         assertEquals(List.of("마이크 사용 중 · chrome", "통화 중 — 마이크 꺼짐"), s.lines());
-        assertEquals(List.of("카메라 권한 없음"), new Snapshot(false, false, null, null, "카메라 권한 없음", null).lines(), "쓰지 않아도 막힘은 알린다");
+        assertEquals(List.of("카메라 권한 없음 — 설정에서 허용"), new Snapshot(false, false, null, null, BlockReasons.permission(Kind.CAMERA), null).lines(), "쓰지 않아도 막힘은 알린다");
     }
 
     @Test void 값이_바뀔_때만_알린다() {
@@ -47,7 +51,7 @@ class MediaInUseTest {
             assertFalse(MediaInUse.now().camera, "종류마다 따로");
             MediaInUse.set(Kind.MIC, true, "firefox");
             assertEquals(2, n.get(), "연 프로그램이 바뀌면 알린다");
-            MediaInUse.block(BlockReasons.Source.MIC_RECORD, BlockReasons.Grade.BUSY, "통화 중 — 마이크 꺼짐");
+            MediaInUse.block(BlockReasons.Source.MIC_RECORD, BlockReasons.Grade.BUSY, CALL);
             MediaInUse.set(Kind.MIC, false, "무시");
             assertEquals(4, n.get());
             assertEquals(null, MediaInUse.now().micApp, "그만이면 이름도 지운다");
@@ -72,15 +76,15 @@ class MediaInUseTest {
 
     @Test void 대신_쓰는_알림은_막힘과_따로() {
         MediaInUse.set(Kind.MIC, true, "chrome");
-        MediaInUse.note(Kind.MIC, "고른 마이크 없음 — 폰 마이크");
-        MediaInUse.block(BlockReasons.Source.MIC_RECORD, BlockReasons.Grade.BUSY, "통화 중 — 마이크 꺼짐");
+        MediaInUse.note(Kind.MIC, MicChoice.FALLBACK_NOTE);
+        MediaInUse.block(BlockReasons.Source.MIC_RECORD, BlockReasons.Grade.BUSY, CALL);
         assertEquals(List.of("마이크 사용 중 · chrome", "통화 중 — 마이크 꺼짐", "고른 마이크 없음 — 폰 마이크"), MediaInUse.now().lines());
         MediaInUse.unblock(BlockReasons.Source.MIC_RECORD);
-        assertEquals("고른 마이크 없음 — 폰 마이크", MediaInUse.now().micNote, "막힘이 풀려도 대신 쓰는 것은 그대로");
+        assertEquals(MicChoice.FALLBACK_NOTE, MediaInUse.now().micNote, "막힘이 풀려도 대신 쓰는 것은 그대로");
     }
 
     @Test void 화면_토막은_아이콘과_상태() {
-        MediaInUse.Snapshot both = new MediaInUse.Snapshot(true, true, false, false, "chrome", "chrome", "통화 중", "통화 중", null, "고른 마이크 없음 — 폰 마이크");
+        MediaInUse.Snapshot both = new MediaInUse.Snapshot(true, true, false, false, "chrome", "chrome", CALL, CALL, null, MicChoice.FALLBACK_NOTE);
         List<MediaInUse.Item> items = both.items();
         assertEquals(3, items.size(), items.toString());
         assertEquals(List.of(Kind.CAMERA, Kind.MIC), items.get(0).kinds);
