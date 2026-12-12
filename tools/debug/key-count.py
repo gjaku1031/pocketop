@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """데스크탑으로 친 키가 빠지거나 더 들어가는지 잴 때의 몸 (#98). 폰 없이 돈다. 폰에서 재는 쪽은 key-count.sh.
 
-usage: key-count.py gen <latin|hangul|mixed|stuck|probe|toggle|flush> <몇 번> --events <파일> --expect <파일>
-                    [--seed N] [--gap 40-130] [--hold 40-140] [--toggle ctrl-space|lang] [--plain]
+usage: key-count.py gen <latin|hangul|mixed|stuck|probe|toggle> <몇 번> --events <파일> --expect <파일>
+                    [--seed N] [--gap 40-130] [--hold 40-140] [--toggle ctrl-space|lang] [--chords <글자들>] [--plain]
        key-count.py judge <기대 파일> <기록 파일>
 
 gen    사람이 치는 순서를 만든다: 앞 키를 떼기 전에 다음 키를 누르고, Ctrl 조합 열에 셋은 Ctrl 을 먼저 뗀다.
@@ -10,9 +10,9 @@ gen    사람이 치는 순서를 만든다: 앞 키를 떼기 전에 다음 키
        --expect  터미널이 받아야 할 글 (raw 로 받은 바이트 그대로: 백스페이스 0x7f, Enter \\r, Ctrl+글자는 제어 문자)
        latin 은 영문 상태에서, hangul 은 한글 상태에서 시작해야 한다. mixed 는 영문에서 시작해 한/영을 바꿔 가며 친다.
        stuck 은 뗌이 게스트에 안 가던 두 순서만 친다 (한글 상태에서): 백스페이스를 떼기 전에 자모, Ctrl+글자에서 Ctrl 먼저 뗌.
+       --chords 는 Ctrl 과 같이 누를 글자다 (기본 adefgklnoprtuwxy. 브라우저에서는 페이지가 막을 수 있는 것만 준다).
        --plain 은 겹쳐 누름과 Ctrl 먼저 뗌을 뺀다 (--gap 을 --hold 보다 크게 준다): 재는 길 자체가 맞는지 볼 때.
-       probe 는 r 과 스페이스만 친다 (기록에 r 이 오면 영문, ㄱ 이 오면 한글 상태), toggle 은 한/영 바꾸기만,
-       flush 는 Shift 만 한 번 누른다 (글은 안 나간다: 앱이 10초마다 적는 `키 갈래` 줄을 내게 한다).
+       probe 는 r 과 스페이스만 친다 (기록에 r 이 오면 영문, ㄱ 이 오면 한글 상태), toggle 은 한/영 바꾸기만 한다.
        같은 --seed 면 같은 순서다. 길게 누르기는 없다: 게스트가 스스로 되풀이하는 수는 기대 글에 적을 수 없다.
        ESC, Ctrl+C, ⌘·Alt 조합, Ctrl+Shift 조합은 넣지 않는다 (모니터의 다른 창·KDE·터미널의 단축키).
 judge  기대와 기록을 견줘 빠진 글자, 더 들어간 글자, 자리가 바뀐 글자를 센다. 모두 0 이면 종료 0, 아니면 1.
@@ -231,7 +231,7 @@ def toggle(ty, how):
         ty.chord(CTRL, SPACE, mod_first=False)
 
 
-def make(mode, strokes, seed, gap=(40, 130), hold=(40, 140), how="ctrl-space", plain=False):
+def make(mode, strokes, seed, gap=(40, 130), hold=(40, 140), how="ctrl-space", plain=False, chords=CHORD_LETTERS):
     """→ (누름·뗌 [(시각 ms, 스캔코드, 1|0)], 기대 글)"""
     r = random.Random(seed)
     ty = Typist(r, gap, hold, plain)
@@ -243,8 +243,6 @@ def make(mode, strokes, seed, gap=(40, 130), hold=(40, 140), how="ctrl-space", p
         ty.tap(SPACE, gap=200)
     elif mode == "toggle":
         toggle(ty, how)
-    elif mode == "flush":
-        ty.tap(SHIFT)
     else:
         hangul = mode == "hangul"
         queue = []          # 치던 음절의 남은 키
@@ -263,7 +261,7 @@ def make(mode, strokes, seed, gap=(40, 130), hold=(40, 140), how="ctrl-space", p
                     continue
             kind = r.randrange(100)
             if kind < 5:
-                ty.chord(CTRL, SCAN[r.choice(CHORD_LETTERS)])
+                ty.chord(CTRL, SCAN[r.choice(chords)])
             elif kind < 17:
                 ty.tap(SPACE)
             elif kind < 24:
@@ -278,7 +276,7 @@ def make(mode, strokes, seed, gap=(40, 130), hold=(40, 140), how="ctrl-space", p
                 ty.rest(r.randint(700, 1500))   # 치다 쉰다: 게스트에 눌린 채 남은 키가 있으면 이 사이에 혼자 되풀이한다
         for key, shift in queue:
             ty.tap(SCAN[key], shift)
-    if mode not in ("probe", "toggle", "flush"):
+    if mode not in ("probe", "toggle"):
         ty.rest(300)
         ty.tap(ENTER, gap=0)   # 조합 중이던 글자를 확정한다
     events = ty.events()
@@ -408,7 +406,7 @@ def main():
     p = argparse.ArgumentParser(usage=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
     g = sub.add_parser("gen")
-    g.add_argument("mode", choices=["latin", "hangul", "mixed", "stuck", "probe", "toggle", "flush"])
+    g.add_argument("mode", choices=["latin", "hangul", "mixed", "stuck", "probe", "toggle"])
     g.add_argument("strokes", type=int)
     g.add_argument("--events", required=True)
     g.add_argument("--expect", required=True)
@@ -416,13 +414,16 @@ def main():
     g.add_argument("--gap", type=span, default=(40, 130))
     g.add_argument("--hold", type=span, default=(40, 140))
     g.add_argument("--toggle", choices=["ctrl-space", "lang"], default="ctrl-space")
+    g.add_argument("--chords", default=CHORD_LETTERS)
     g.add_argument("--plain", action="store_true")
     j = sub.add_parser("judge")
     j.add_argument("expect")
     j.add_argument("record")
     a = p.parse_args()
     if a.cmd == "gen":
-        events, want = make(a.mode, a.strokes, a.seed, a.gap, a.hold, a.toggle, a.plain)
+        if not a.chords or any(c not in LETTERS or c in "bc" for c in a.chords):
+            p.error("--chords 는 영문 소문자만, b 와 c 는 뺀다")
+        events, want = make(a.mode, a.strokes, a.seed, a.gap, a.hold, a.toggle, a.plain, a.chords)
         with open(a.events, "w", encoding="utf-8") as f:
             for line in uinput_lines(events):
                 f.write(json.dumps(line) + "\n")
