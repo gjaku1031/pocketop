@@ -4,6 +4,9 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -85,15 +88,17 @@ public final class DeckSettings {
     public static final String TERM_THEME = "termTheme", TERM_THEMES = "termThemes";
 
     public abstract static class Item {
-        public final String key, label;
-        Item(String key, String label) { this.key = key; this.label = label; }
+        public final String key;
+        private final int label;
+        Item(String key, int label) { this.key = key; this.label = label; }
+        public String label() { return Texts.get(label); }
     }
 
     public static final class Slider extends Item {
         public final float min, max, step, def;
         public final boolean integer;
         public final String unit;
-        Slider(String key, String label, float min, float max, float step, float def, boolean integer, String unit) {
+        Slider(String key, int label, float min, float max, float step, float def, boolean integer, String unit) {
             super(key, label);
             this.min = min; this.max = max; this.step = step; this.def = def; this.integer = integer; this.unit = unit;
         }
@@ -101,17 +106,22 @@ public final class DeckSettings {
     }
 
     public static final class Choice extends Item {
-        public final String[] values, labels;
+        public final String[] values;
+        /** 보일 이름: 글의 번호(Integer), 어느 언어에서나 같은 이름은 글 그대로 */
+        private final Object[] labels;
         public final String def;
         /** 고를 값 밖에 넣을 수 있는 정수의 범위 (커스텀, #389). 없으면 둘 다 0 */
         public final int customMin, customMax;
-        Choice(String key, String label, String[] values, String[] labels, String def) {
+        Choice(String key, int label, String[] values, Object[] labels, String def) {
             this(key, label, values, labels, def, 0, 0);
         }
-        Choice(String key, String label, String[] values, String[] labels, String def, int customMin, int customMax) {
+        Choice(String key, int label, String[] values, Object[] labels, String def, int customMin, int customMax) {
             super(key, label);
             this.values = values; this.labels = labels; this.def = def; this.customMin = customMin; this.customMax = customMax;
         }
+
+        /** values[n] 의 보일 이름 */
+        public String label(int n) { return labels[n] instanceof Integer ? Texts.get((Integer) labels[n]) : (String) labels[n]; }
 
         /** 커스텀 정수를 받는다 */
         public boolean custom() { return customMax > 0; }
@@ -122,7 +132,7 @@ public final class DeckSettings {
          */
         public String pick(String text) {
             String t = text.trim();
-            for (int n = 0; n < values.length; n++) if (values[n].equalsIgnoreCase(t) || labels[n].equals(t)) return values[n];
+            for (int n = 0; n < values.length; n++) if (values[n].equalsIgnoreCase(t) || label(n).equals(t)) return values[n];
             if (!custom()) return null;
             String num = t.regionMatches(true, Math.max(0, t.length() - 2), "Hz", 0, 2) ? t.substring(0, t.length() - 2).trim() : t;
             if (!num.matches("\\d{1,4}")) return null;
@@ -132,29 +142,29 @@ public final class DeckSettings {
     }
 
     public static final List<Item> ITEMS = Arrays.asList(
-            new Slider(PHONE_TEXT_SIZE, "폰 터미널 글자 크기", 12, 96, 1, 30, true, "px"),
-            new Slider(LINE_HEIGHT, "줄 간격", 0.8f, 2.0f, 0.05f, 1.0f, false, "×"),
-            new Slider(CELL_WIDTH, "글자 폭", 0.8f, 1.5f, 0.05f, 1.0f, false, "×"),
-            new Slider(CURSOR_SCALE, "마우스 커서 크기", 0.5f, 2.5f, 0.1f, 1.0f, false, "×"),
-            new Slider(MOUSE_SPEED, "마우스 속도", 0.3f, 4.0f, 0.1f, 1.6f, false, "×"),
-            new Choice(TERM_FONT, "터미널 글꼴", new String[]{"openmono", "d2coding", "mono", "file"},
-                    new String[]{"OpenMono Nerd", "D2Coding", "시스템 고정폭", "고른 파일"}, "openmono"),
-            new Choice(HANGUL_FONT, "터미널 한글 글꼴", new String[]{"pretendard", "d2coding", "system"},
-                    new String[]{"Pretendard", "D2Coding", "폰 시스템"}, "pretendard"),
-            new Choice(CURSOR_SHAPE, "터미널 커서 모양", new String[]{"block", "bar", "underline"}, new String[]{"블록", "막대", "밑줄"}, "block"),
-            new Choice(CURSOR_BLINK, "터미널 커서 깜박임", new String[]{"off", "on"}, new String[]{"안 함", "깜박임"}, "off"),
-            new Choice(HANGUL_TOGGLE, "한/영 바꾸기 키", new String[]{"auto", "ctrl-space", "shift-space", "lang-key", "off"},
-                    new String[]{"폰 언어로", "Ctrl+Space", "Shift+Space", "한/영 키만", "끔"}, "auto"),
-            new Choice(KEEP_AWAKE, "화면 꺼져도 세션 유지", new String[]{"on", "off"}, new String[]{"켬", "끔"}, "on"),
-            new Choice(PACESETTER, "모니터를 기준 화면으로 (무선 디버깅)", new String[]{"on", "off"}, new String[]{"켬", "끔"}, "on"),
-            new Choice(MONITOR_HZ, "모니터 주사율 (60 이 아니면 꽂는 순간 걸기, 무선 디버깅, 다음 꽂기부터)", new String[]{"60", "120", "144"},
-                    new String[]{"60Hz (경주 끔)", "120Hz", "144Hz"}, "120", MONITOR_HZ_MIN, MONITOR_HZ_MAX),
-            new Choice(CAMERA_FACING, "웹캠 카메라 (쓰는 중에도 바로, 다른 렌즈·USB 는 폰 타일에서)", new String[]{"front", "back", "off"},
-                    new String[]{"전면", "후면", "끄기"}, "front"),
-            new Choice(CAMERA_ORIENTATION, "웹캠 방향 (쓰는 중이면 가운데에 넣고, 다음에 열 때부터 그 크기)", new String[]{"landscape", "portrait"},
-                    new String[]{"가로 1280×720", "세로 720×1280"}, "landscape"),
-            new Choice(MIC_DEVICE, "게스트 마이크 (쓰는 중에도 바로, 블루투스·USB 는 폰 타일에서)", new String[]{"builtin", "mute"},
-                    new String[]{"폰 마이크", "무음"}, "builtin")
+            new Slider(PHONE_TEXT_SIZE, R.string.setting_phone_text, 12, 96, 1, 30, true, "px"),
+            new Slider(LINE_HEIGHT, R.string.setting_line_height, 0.8f, 2.0f, 0.05f, 1.0f, false, "×"),
+            new Slider(CELL_WIDTH, R.string.setting_cell_width, 0.8f, 1.5f, 0.05f, 1.0f, false, "×"),
+            new Slider(CURSOR_SCALE, R.string.setting_cursor_scale, 0.5f, 2.5f, 0.1f, 1.0f, false, "×"),
+            new Slider(MOUSE_SPEED, R.string.setting_mouse_speed, 0.3f, 4.0f, 0.1f, 1.6f, false, "×"),
+            new Choice(TERM_FONT, R.string.setting_term_font, new String[]{"openmono", "d2coding", "mono", "file"},
+                    new Object[]{"OpenMono Nerd", "D2Coding", R.string.setting_font_mono, R.string.setting_font_file}, "openmono"),
+            new Choice(HANGUL_FONT, R.string.setting_hangul_font, new String[]{"pretendard", "d2coding", "system"},
+                    new Object[]{"Pretendard", "D2Coding", R.string.setting_font_system}, "pretendard"),
+            new Choice(CURSOR_SHAPE, R.string.setting_cursor_shape, new String[]{"block", "bar", "underline"}, new Object[]{R.string.setting_cursor_block, R.string.setting_cursor_bar, R.string.setting_cursor_underline}, "block"),
+            new Choice(CURSOR_BLINK, R.string.setting_cursor_blink, new String[]{"off", "on"}, new Object[]{R.string.setting_blink_off, R.string.setting_blink_on}, "off"),
+            new Choice(HANGUL_TOGGLE, R.string.setting_hangul_toggle, new String[]{"auto", "ctrl-space", "shift-space", "lang-key", "off"},
+                    new Object[]{R.string.setting_toggle_auto, "Ctrl+Space", "Shift+Space", R.string.setting_toggle_lang_key, R.string.setting_off}, "auto"),
+            new Choice(KEEP_AWAKE, R.string.setting_keep_awake, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
+            new Choice(PACESETTER, R.string.setting_pacesetter, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
+            new Choice(MONITOR_HZ, R.string.setting_monitor_hz, new String[]{"60", "120", "144"},
+                    new Object[]{R.string.setting_hz_60, "120Hz", "144Hz"}, "120", MONITOR_HZ_MIN, MONITOR_HZ_MAX),
+            new Choice(CAMERA_FACING, R.string.setting_camera, new String[]{"front", "back", "off"},
+                    new Object[]{R.string.setting_camera_front, R.string.setting_camera_back, R.string.setting_camera_off}, "front"),
+            new Choice(CAMERA_ORIENTATION, R.string.setting_camera_orientation, new String[]{"landscape", "portrait"},
+                    new Object[]{R.string.setting_landscape, R.string.setting_portrait}, "landscape"),
+            new Choice(MIC_DEVICE, R.string.setting_mic, new String[]{"builtin", "mute"},
+                    new Object[]{R.string.setting_mic_phone, R.string.setting_mic_mute}, "builtin")
     );
 
     /** {@link #CAMERA_FACING} 에 둘 수 있는 열쇠 꼴: front·back·off, 그 뒤 ":" 와 영문·숫자 (렌즈), usb·usb:숫자 */

@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.json.JSONArray;
@@ -59,7 +60,7 @@ public final class McpServer {
     public interface Sink { void send(String json); }
 
     /** 로그 한 줄 (운영은 logcat 태그 DeckMcp) */
-    public interface Logger { void line(String s, Throwable t); }
+    public interface Logger { void line(@NotShown("로그") String s, Throwable t); }
 
     private final Commands commands;
     private final Phone phone;
@@ -114,7 +115,7 @@ public final class McpServer {
         public void receive(String line) {
             JSONObject m;
             try { m = new JSONObject(line); }
-            catch (JSONException e) { sendError(null, PARSE_ERROR, "JSON 을 읽지 못함", null); return; }
+            catch (JSONException e) { sendError(null, PARSE_ERROR, "Parse error", null); return; }
             String method = m.optString("method", null);
             if (method == null) return;   // 응답: 서버는 요청을 보내지 않으므로 올 것이 없다
             JSONObject params = m.optJSONObject("params");
@@ -147,7 +148,7 @@ public final class McpServer {
                 sendError(id, e.code, e.text, e.data);
             } catch (Exception e) {
                 log.line("요청 실패 " + method, e);
-                sendError(id, INTERNAL, "서버 안의 오류", null);
+                sendError(id, INTERNAL, "Internal error", null);
             }
         }
 
@@ -235,8 +236,8 @@ public final class McpServer {
             if (state != null) {
                 // 확인의 답을 실어 다시 부른 것: 멈춰 기다리던 그 부름을 잇는다
                 run = runs.get(state);
-                if (run == null || run.task || run.command != c)
-                    return callResult(Reply.fail(c.title + ": 확인을 기다리던 부름이 이미 끝났어요 (시간이 넘었거나 Pocketop 이 다시 떴어요). 처음부터 다시 불러 주세요"));
+                if (run == null || run.task || !run.command.name.equals(c.name))
+                    return callResult(Reply.fail(Texts.get(R.string.mcp_expired, c.title)));
                 run.answer(params.optJSONObject("inputResponses"));
             } else {
                 purge();
@@ -300,7 +301,7 @@ public final class McpServer {
         for (Command c : commands.all()) {
             String d = c.description();
             if (c.isDangerous()) d += Texts.get(R.string.ask_danger_mark);
-            if (c.run() == Command.Run.SCHEDULED) d += " [예약: 바로 답하고 조금 뒤에 실행돼요. 이 세션이 끊길 수 있어요. 결과는 deck_status 의 '마지막 예약한 일'.]";
+            if (c.run() == Command.Run.SCHEDULED) d += " " + Texts.get(R.string.mcp_tag_scheduled);
             a.put(new JSONObject().put("name", c.name).put("title", c.title).put("description", d).put("inputSchema", c.inputSchema())
                     .put("annotations", new JSONObject().put("title", c.title).put("readOnlyHint", c.isReadOnly())
                             .put("destructiveHint", c.isDangerous()).put("openWorldHint", false)));
@@ -375,10 +376,10 @@ public final class McpServer {
         void work(java.util.function.Supplier<Reply> body) {
             synchronized (this) { thread = Thread.currentThread(); }
             Reply r;
-            try { r = cancelledNow() ? Reply.fail(command.title + ": 그만뒀어요") : body.get(); }
+            try { r = cancelledNow() ? Reply.fail(Texts.get(R.string.cmd_stopped, command.title)) : body.get(); }
             catch (RuntimeException e) {
                 log.line("명령 " + command.name + " 이 예외로 끝남", e);
-                r = Reply.fail(command.title + " 을(를) 하지 못했어요: Pocketop 안의 오류예요 (앱 로그를 봐 주세요)");
+                r = Reply.fail(Texts.get(R.string.mcp_internal, command.title));
             }
             synchronized (this) {
                 reply = r; done = true; thread = null; asks.clear();
@@ -437,7 +438,7 @@ public final class McpServer {
         /** 클라이언트에 요청 하나를 묻고 답을 기다린다. 시간이 넘거나 그만두면 null */
         private JSONObject ask(String what, JSONObject request) throws InterruptedException {
             String key;
-            Object waiting = McpStatus.beginWait(what + " (Claude Code 창에서 확인)");
+            Object waiting = McpStatus.beginWait(Texts.get(R.string.wait_in_claude, what));
             try {
                 synchronized (this) {
                     key = "q" + (++askSeq);

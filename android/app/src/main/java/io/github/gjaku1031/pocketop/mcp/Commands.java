@@ -1,9 +1,9 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.text.Texts;
-
 import io.github.gjaku1031.pocketop.failure.FailureText;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * 명령 코어 (#301·#302, ADR-0027): Deck 의 설정·관리 명령을 한 곳에 모은다. 입구는 둘이고 같은 명령을 돈다 —
@@ -24,7 +25,31 @@ import java.util.Map;
 public final class Commands {
     static final String TAG = "DeckMcp";
 
-    private final Map<String, Command> byName = new LinkedHashMap<>();
+    private Map<String, Command> byName = new LinkedHashMap<>();
+    private final Consumer<Commands> fill;
+    /** {@link #byName} 을 채운 언어 */
+    private String language;
+
+    /** 빈 목록: {@link #add} 로 채운다 */
+    public Commands() { this(null); }
+
+    /** @param fill 명령을 넣는 일. 제목·설명은 넣을 때의 언어로 굳으므로, 켜진 채 앱의 언어가 바뀌면 다시 불러 새로 만든다 */
+    public Commands(Consumer<Commands> fill) {
+        this.fill = fill;
+        table();   // 명령을 잘못 적었으면 처음 부를 때가 아니라 바로 안다
+    }
+
+    private synchronized Map<String, Command> table() {
+        if (fill == null) return byName;
+        String now = Texts.get(R.string.language_tag);
+        if (!now.equals(language)) {
+            Commands next = new Commands();
+            fill.accept(next);
+            byName = next.byName;
+            language = now;
+        }
+        return byName;
+    }
 
     public Commands add(Command c) {
         if (c.body() == null) throw new IllegalArgumentException(c.name + ": 몸통 없음");
@@ -32,8 +57,8 @@ public final class Commands {
         return this;
     }
 
-    public Command find(String name) { return byName.get(name); }
-    public Collection<Command> all() { return Collections.unmodifiableCollection(byName.values()); }
+    public Command find(String name) { return table().get(name); }
+    public Collection<Command> all() { return Collections.unmodifiableCollection(table().values()); }
 
     /**
      * 명령을 돈다: 인자 확인 → 위험하면 폰 허용 → 몸통. 예외는 사용자 글 한 줄로 바꾼다 (원문은 로그, #288).
@@ -43,7 +68,7 @@ public final class Commands {
         Command c = call.command;
         try {
             String missing = missing(c, call.args);
-            if (missing != null) return Reply.fail("쓰는 법: " + c.usage() + " — " + missing + " 이 없어요");
+            if (missing != null) return Reply.fail(Texts.get(R.string.cmd_missing, c.usage(), missing));
             if (c.isDangerous()) {
                 call.progress(Texts.get(R.string.ask_waiting, c.title));
                 if (!call.io().approveOnPhone(c.title, approvalText(c, call.args)))
@@ -54,9 +79,9 @@ public final class Commands {
             return Reply.fail(e.text);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return Reply.fail(c.title + ": 그만뒀어요");
+            return Reply.fail(Texts.get(R.string.cmd_stopped, c.title));
         } catch (Exception e) {
-            return Reply.fail(FailureText.of(TAG, c.title + " 을(를) 하지 못했어요", e));
+            return Reply.fail(FailureText.of(TAG, Texts.get(R.string.cmd_failed, c.title), e));
         }
     }
 
@@ -93,13 +118,15 @@ public final class Commands {
      * 인자는 {@code 이름=값} 이거나, 이름 없이 주면 명령이 적은 차례대로. 마지막 인자는 남은 글 전부를 받는다 (빈칸이 든 값).
      * 따옴표("…"·'…')로 묶으면 한 낱말이다. 값은 글 그대로 넘기고 숫자·참거짓은 몸통이 {@link Call#integer}·{@link Call#bool} 로 읽는다.
      */
+    @NotShown("디버그 인텐트의 답")
     public Parsed parse(String line) {
         List<String> words = words(line == null ? "" : line.trim());
         if (words.isEmpty()) return new Parsed(null, null, "쓰는 법: deck \"<명령> <인자…>\" — 명령 목록은 deck \"help\"");
+        Map<String, Command> all = table();
         Command c = null;
         int used = 0;
         for (int n = Math.min(4, words.size()); n >= 1; n--) {
-            c = byName.get(String.join("_", words.subList(0, n)));
+            c = all.get(String.join("_", words.subList(0, n)));
             if (c != null) { used = n; break; }
         }
         if (c == null) return new Parsed(null, null, "모르는 명령: " + words.get(0) + " (명령 목록은 deck \"help\")");
@@ -153,7 +180,7 @@ public final class Commands {
      * MCP 를 거치지 않는 부름(디버그 인텐트)의 길: 사람에게 묻는 것은 모두 폰 모달로, 진행은 progress 로.
      * 그만두라는 신호는 없다 (끝까지 돈다)
      */
-    public static Call.Io phoneIo(Phone phone, java.util.function.Consumer<String> progress) {
+    public static Call.Io phoneIo(Phone phone, Consumer<String> progress) {
         return new Call.Io() {
             @Override public void progress(String text) { progress.accept(text); }
             @Override public boolean cancelled() { return false; }
@@ -172,9 +199,10 @@ public final class Commands {
     }
 
     /** 명령 목록 한 줄씩 (디버그 인텐트 {@code deck "help"}) */
+    @NotShown("디버그 인텐트의 답")
     public String help() {
         StringBuilder sb = new StringBuilder();
-        for (Command c : byName.values()) {
+        for (Command c : table().values()) {
             sb.append(c.usage()).append(c.isDangerous() ? "  [폰 허용]" : "").append(c.run() == Command.Run.TASK ? "  [오래 걸림]" : c.run() == Command.Run.SCHEDULED ? "  [예약]" : "")
                     .append(" — ").append(c.title).append('\n');
         }

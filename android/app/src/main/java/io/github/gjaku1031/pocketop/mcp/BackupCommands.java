@@ -1,11 +1,10 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.text.Texts;
-
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.BackupRunner;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.Arrays;
 
@@ -24,7 +23,7 @@ public final class BackupCommands {
 
     /** @param restartDeck 가져온 설정·우분투로 Deck 을 다시 띄운다 (돌아오지 않는다) */
     public static void add(Commands cs, BackupRunner backups, Runnable restartDeck, Jobs jobs) {
-        cs.add(Command.of("backup_export", "Pocketop 백업 내보내기")
+        cs.add(Command.of("backup_export", Texts.get(R.string.backup_export_title))
                 .desc(Texts.get(R.string.backup_export_desc))
                 .dangerous()
                 .task()
@@ -34,24 +33,24 @@ public final class BackupCommands {
                     catch (ShownFailure e) { return Reply.fail(FailureText.text(e)); }
                     try (BackupRunner.Run held = run) {
                         call.progress(Texts.get(R.string.backup_waiting));
-                        char[] pw = call.secret("백업 비밀번호 정하기", "새 비밀번호 (" + MIN_PASSWORD + "자 이상, 잊으면 못 풀어요)");
-                        if (pw == null) return Reply.fail("비밀번호를 받지 못해 내보내지 않았어요");
+                        char[] pw = call.secret(Texts.get(R.string.backup_password_new), Texts.get(R.string.backup_password_new_hint, MIN_PASSWORD));
+                        if (pw == null) return Reply.fail(Texts.get(R.string.backup_password_none));
                         char[] again = null;
                         try {
-                            if (pw.length < MIN_PASSWORD) return Reply.fail("비밀번호는 " + MIN_PASSWORD + "자 이상이어야 해요. 다시 불러 주세요");
-                            again = call.secret("백업 비밀번호 한 번 더", "같은 비밀번호를 한 번 더");
-                            if (again == null || !Arrays.equals(pw, again)) return Reply.fail("두 번 넣은 비밀번호가 달라 내보내지 않았어요. 다시 불러 주세요");
+                            if (pw.length < MIN_PASSWORD) return Reply.fail(Texts.get(R.string.backup_password_short, MIN_PASSWORD));
+                            again = call.secret(Texts.get(R.string.backup_password_again), Texts.get(R.string.backup_password_again_hint));
+                            if (again == null || !Arrays.equals(pw, again)) return Reply.fail(Texts.get(R.string.backup_password_differs));
                             String where = held.export(pw, call::progress);   // pw 는 export 가 지운다
-                            return Reply.ok("백업을 저장했어요: " + where + " (게스트에서는 /sdcard/Download/Pocketop/). 비밀번호를 잊으면 풀 수 없어요");
+                            return Reply.ok(Texts.get(R.string.backup_saved, where));
                         } finally {
                             Arrays.fill(pw, '\0');
                             if (again != null) Arrays.fill(again, '\0');
                         }
                     }
                 }));
-        cs.add(Command.of("backup_import", "Pocketop 백업 가져오기")
+        cs.add(Command.of("backup_import", Texts.get(R.string.backup_import_title))
                 .desc(Texts.get(R.string.backup_import_desc))
-                .optStr("path", "백업 파일의 게스트 경로 (비우면 다운로드/Pocketop 의 가장 최근 백업)")
+                .optStr("path", Texts.get(R.string.backup_import_arg))
                 .dangerous()
                 .scheduled()
                 .body(call -> {
@@ -64,16 +63,16 @@ public final class BackupCommands {
                     try {
                         String name = run.find(call.str("path"));
                         if (run.encrypted()) {
-                            pw = call.secret("백업 비밀번호", name + " 의 비밀번호");
-                            if (pw == null) return Reply.fail("비밀번호를 받지 못해 가져오지 않았어요");
+                            pw = call.secret(Texts.get(R.string.backup_password), Texts.get(R.string.backup_password_of, name));
+                            if (pw == null) return Reply.fail(Texts.get(R.string.backup_import_no_password));
                         }
                         char[] password = pw;
-                        Reply r = jobs.schedule("백업 가져오기", job -> {
+                        Reply r = jobs.schedule(Texts.get(R.string.backup_import_job), job -> {
                             try (BackupRunner.Run held = run) {
                                 held.restore(password, job::note);   // password 는 restore 가 지운다
                             }
                             // 다시 뜬 Deck 이 머리줄에 한 번 알린다 (#480 U3, Jobs.load)
-                            job.done(name + " 에서 가져왔어요. Pocketop 을 다시 띄웠어요", "백업을 가져왔어요");
+                            job.done(Texts.get(R.string.backup_imported, name), Texts.get(R.string.backup_imported_notice));
                             restartDeck.run();
                             return null;
                         });

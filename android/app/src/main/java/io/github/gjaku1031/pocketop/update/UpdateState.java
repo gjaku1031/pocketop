@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.update;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 /** 업데이트 타일이 보여 줄 상태 한 장 (바꾸지 않는 값, 바뀌면 새로 만든다) */
 public final class UpdateState {
     public enum Phase {
@@ -78,11 +81,8 @@ public final class UpdateState {
         Tile(String label, String sub, int badge, boolean warn) { this.label = label; this.sub = sub; this.badge = badge; this.warn = warn; }
     }
 
-    static final String LABEL = "업데이트";
     /** 타일 아랫줄에 들어가는 글자 수 (넘으면 … 로 줄인다) */
     private static final int SUB_MAX = 20;
-
-    static final String DEV_LABEL = "개발 빌드";
 
     /**
      * @param tokenDaysLeft 토큰 만료까지 남은 날 (모르면 null)
@@ -91,30 +91,30 @@ public final class UpdateState {
     public Tile tile(Long tokenDaysLeft, boolean devBuild) {
         switch (phase) {
             // 잠깐 지나가는 단계는 진행 상황을 보인다
-            case CHECKING: return new Tile(LABEL, "확인 중…", 0, false);
-            case DOWNLOADING: return new Tile(newVersion(), "받는 중 " + percent + "%", 0, false);
-            case INSTALLING: return new Tile(newVersion(), "설치 중…", 0, false);
-            case FAILED: return new Tile(LABEL, failure.reason.tile, 0, true);
+            case CHECKING: return new Tile(Texts.get(R.string.upd_name), Texts.get(R.string.upd_checking), 0, false);
+            case DOWNLOADING: return new Tile(newVersion(), Texts.get(R.string.upd_downloading, percent), 0, false);
+            case INSTALLING: return new Tile(newVersion(), Texts.get(R.string.upd_installing), 0, false);
+            case FAILED: return new Tile(Texts.get(R.string.upd_name), failure.reason.tile(), 0, true);
             default: break;
         }
         // 머무는 단계 (확인 전·최신·새 버전·설치 대기): 확인 실패 > 토큰 만료 임박 > 평소 글자
         boolean has = phase == Phase.AVAILABLE || phase == Phase.READY;
-        String label = devBuild ? DEV_LABEL : has ? newVersion() : LABEL;
+        String label = devBuild ? Texts.get(R.string.upd_dev_build) : has ? newVersion() : Texts.get(R.string.upd_name);
         int badge = has && !devBuild ? 1 : 0;
-        if (checkFailure != null) return new Tile(label, checkFailure.reason.tile, badge, true);
+        if (checkFailure != null) return new Tile(label, checkFailure.reason.tile(), badge, true);
         if (tokenDaysLeft != null && tokenDaysLeft <= TokenExpiry.WARN_DAYS)
-            return new Tile(label, tokenDaysLeft < 0 ? "토큰 만료" : "토큰 D-" + tokenDaysLeft, badge, true);
+            return new Tile(label, tokenDaysLeft < 0 ? Texts.get(R.string.upd_token_expired) : Texts.get(R.string.upd_token_days, tokenDaysLeft), badge, true);
         switch (phase) {
             case AVAILABLE:
-                if (devBuild) return new Tile(label, "최신 " + release.versionCode, badge, false);
-                return new Tile(label, release.commits.isEmpty() ? "눌러서 받기" : shorten(release.commits.get(0)), badge, false);
-            case READY: return new Tile(label, "눌러서 설치", badge, false);
-            case LATEST: return new Tile(label, "최신 " + release.versionCode, badge, false);
-            default: return new Tile(label, "확인 전", badge, false);
+                if (devBuild) return new Tile(label, Texts.get(R.string.upd_latest, release.versionCode), badge, false);
+                return new Tile(label, release.commits.isEmpty() ? Texts.get(R.string.upd_tap_download) : shorten(release.commits.get(0)), badge, false);
+            case READY: return new Tile(label, Texts.get(R.string.upd_tap_install), badge, false);
+            case LATEST: return new Tile(label, Texts.get(R.string.upd_latest, release.versionCode), badge, false);
+            default: return new Tile(label, Texts.get(R.string.upd_not_checked), badge, false);
         }
     }
 
-    private String newVersion() { return "새 버전 " + release.versionCode; }
+    private String newVersion() { return Texts.get(R.string.upd_new, release.versionCode); }
 
     private static String shorten(String s) {
         return s.length() <= SUB_MAX ? s : s.substring(0, SUB_MAX - 1).trim() + "…";

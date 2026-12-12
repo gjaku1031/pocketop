@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -26,54 +29,59 @@ public final class LogCommands {
 
     static final int DEFAULT_LINES = 200, MAX_LINES = 2000, MAX_LINE = 400;
 
-    /** 로그 종류: 이름 → {설명, logcat 태그 정규식 또는 "file:<경로>"} */
-    static final Map<String, String[]> SOURCES = new LinkedHashMap<>();
+    /** @param label 설명 글의 번호. @param where logcat 태그 정규식(null 이면 전부) 또는 "file:<경로>" */
+    record Source(int label, String where) {
+        String text() { return Texts.get(label); }
+    }
+
+    /** 로그 종류: 이름 → 어디 것인지 */
+    static final Map<String, Source> SOURCES = new LinkedHashMap<>();
     static {
-        SOURCES.put("app", new String[]{"Pocketop 앱 전체 (logcat)", null});
-        SOURCES.put("terminal", new String[]{"폰 터미널·herdr 준비·키 갈래", "Deck(Herdr|Keys|Ghostty|Session)"});
-        SOURCES.put("desktop", new String[]{"우분투 데스크탑·컴포지터·소리 (logcat)", "DeckGui|DeckAudio|DroidDeckWayland"});
-        SOURCES.put("moonlight", new String[]{"문라이트 스트림 (logcat, 최근 것만)", "DeckMoonlight"});
-        SOURCES.put("moonlight_file", new String[]{"문라이트 기록 파일 (연결·10초 통계·끊김, 지금 파일의 끝 — 앞 파일은 stream.log.1)", "file:moonlight/stream.log"});
-        SOURCES.put("update", new String[]{"Pocketop 업데이트", "DeckUpdate"});
-        SOURCES.put("pacesetter", new String[]{"기준 화면", "DeckPacesetter"});
-        SOURCES.put("mcp", new String[]{"MCP 서버·명령", "DeckMcp|Deck"});
-        SOURCES.put("ubuntu_install", new String[]{"우분투 설치·갱신 로그 파일", "file:guest-install.log"});
-        SOURCES.put("desktop_apps", new String[]{"데스크탑 앱 출력 파일 (KWin·plasmashell·Chrome)", "file:gui/app.log"});
-        SOURCES.put("compositor", new String[]{"컴포지터 통계 파일 (10초마다 stats·pace)", "file:gui/wayland.log"});
+        SOURCES.put("app", new Source(R.string.log_app, null));
+        SOURCES.put("terminal", new Source(R.string.log_terminal, "Deck(Herdr|Keys|Ghostty|Session)"));
+        SOURCES.put("desktop", new Source(R.string.log_desktop, "DeckGui|DeckAudio|DroidDeckWayland"));
+        SOURCES.put("moonlight", new Source(R.string.log_moonlight, "DeckMoonlight"));
+        SOURCES.put("moonlight_file", new Source(R.string.log_moonlight_file, "file:moonlight/stream.log"));
+        SOURCES.put("update", new Source(R.string.log_update, "DeckUpdate"));
+        SOURCES.put("pacesetter", new Source(R.string.log_pacesetter, "DeckPacesetter"));
+        SOURCES.put("mcp", new Source(R.string.log_mcp, "DeckMcp|Deck"));
+        SOURCES.put("ubuntu_install", new Source(R.string.log_ubuntu_install, "file:guest-install.log"));
+        SOURCES.put("desktop_apps", new Source(R.string.log_desktop_apps, "file:gui/app.log"));
+        SOURCES.put("compositor", new Source(R.string.log_compositor, "file:gui/wayland.log"));
     }
 
     private LogCommands() { }
 
     public static void add(Commands cs, Port port) {
         StringBuilder kinds = new StringBuilder();
-        for (Map.Entry<String, String[]> e : SOURCES.entrySet()) kinds.append(kinds.length() > 0 ? ", " : "").append(e.getKey()).append(" = ").append(e.getValue()[0]);
-        cs.add(Command.of("log_read", "로그 읽기")
-                .desc("Pocketop 의 로그 끝부분을 읽는다. source: " + kinds + ". 비밀 값은 가려져 나온다.")
-                .choice("source", "로그 종류", true, SOURCES.keySet().toArray(new String[0]))
-                .optInt("lines", "끝에서 몇 줄 (기본 " + DEFAULT_LINES + ", 최대 " + MAX_LINES + ")")
-                .optStr("grep", "이 정규식이 든 줄만")
+        for (Map.Entry<String, Source> e : SOURCES.entrySet()) kinds.append(kinds.length() > 0 ? ", " : "").append(e.getKey()).append(" = ").append(e.getValue().text());
+        cs.add(Command.of("log_read", Texts.get(R.string.log_read_title))
+                .desc(Texts.get(R.string.log_read_desc, kinds))
+                .choice("source", Texts.get(R.string.log_read_source), true, SOURCES.keySet().toArray(new String[0]))
+                .optInt("lines", Texts.get(R.string.log_read_lines, DEFAULT_LINES, MAX_LINES))
+                .optStr("grep", Texts.get(R.string.log_read_grep))
                 .readOnly()
                 .body(call -> {
-                    String[] src = SOURCES.get(call.str("source"));
-                    if (src == null) throw new Call.BadArgs("모르는 로그 종류: " + call.str("source") + " — " + String.join(" | ", SOURCES.keySet()));
+                    Source src = SOURCES.get(call.str("source"));
+                    if (src == null) throw new Call.BadArgs(Texts.get(R.string.log_unknown, call.str("source"), String.join(" | ", SOURCES.keySet())));
                     int n = Math.max(1, Math.min(MAX_LINES, call.integer("lines", DEFAULT_LINES)));
                     Pattern grep = null;
                     if (!call.str("grep").isEmpty()) {
                         try { grep = Pattern.compile(call.str("grep")); }
-                        catch (PatternSyntaxException e) { throw new Call.BadArgs("grep 정규식을 읽지 못했어요: " + call.str("grep")); }
+                        catch (PatternSyntaxException e) { throw new Call.BadArgs(Texts.get(R.string.log_bad_grep, call.str("grep"))); }
                     }
-                    List<String> all = src[1] != null && src[1].startsWith("file:") ? port.file(src[1].substring(5)) : port.logcat(src[1]);
-                    if (all == null) return Reply.ok("기록이 없어요 (" + src[0] + ": 파일이 아직 없음)");
+                    List<String> all = src.where != null && src.where.startsWith("file:") ? port.file(src.where.substring(5)) : port.logcat(src.where);
+                    if (all == null) return Reply.ok(Texts.get(R.string.log_no_file, src.text()));
                     List<String> kept = new ArrayList<>();
                     for (String l : all) if (grep == null || grep.matcher(l).find()) kept.add(l.length() > MAX_LINE ? l.substring(0, MAX_LINE) + "…" : l);
                     int from = Math.max(0, kept.size() - n);
-                    if (kept.isEmpty()) return Reply.ok("기록이 없어요 (" + src[0] + (grep != null ? ", grep " + grep.pattern() : "") + ")");
+                    if (kept.isEmpty()) return Reply.ok(Texts.get(R.string.log_empty, src.text() + (grep != null ? ", grep " + grep.pattern() : "")));
                     // 잘린 만큼을 알린다: 앞의 줄이 소리 없이 사라지지 않게
-                    String head = from > 0 ? "(앞의 " + from + "줄은 생략 — lines 를 늘리거나 grep 으로 좁히세요)\n" : "";
+                    String head = from > 0 ? Texts.get(R.string.log_cut, from) + "\n" : "";
                     return Reply.ok(head + String.join("\n", kept.subList(from, kept.size())));
                 }));
-        cs.add(Command.of("log_export", "로그 내보내기")
-                .desc("진단용 로그 파일 하나(Pocketop 판·기기, logcat, 데스크탑 로그 끝)를 폰의 다운로드/Pocketop 폴더에 만든다. 게스트에서는 /sdcard/Download/Pocketop/ 에 보인다.")
-                .body(call -> Reply.ok("로그를 저장했어요: " + port.export() + " (남에게 보내기 전에 열어 보고 지울 것은 지워 주세요)")));
+        cs.add(Command.of("log_export", Texts.get(R.string.log_export_title))
+                .desc(Texts.get(R.string.log_export_desc))
+                .body(call -> Reply.ok(Texts.get(R.string.log_exported, port.export()))));
     }
 }

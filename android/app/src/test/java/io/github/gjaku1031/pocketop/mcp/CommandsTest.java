@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.TestTexts;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 
@@ -55,7 +59,7 @@ class CommandsTest {
     @Test void 꼭_줘야_하는_인자가_없으면_쓰는_법() {
         Reply r = run("settings set phoneTextSize");
         assertTrue(r.error);
-        assertEquals("쓰는 법: settings set <key> <value> — value 이 없어요", r.line());
+        assertEquals("실패: 쓰는 법: settings set <key> <value> — value 이 없어요", r.line());
         assertTrue(ran.isEmpty());
     }
 
@@ -102,5 +106,20 @@ class CommandsTest {
         assertEquals("[\"name\"]", s.getJSONArray("required").toString());
         assertEquals("integer", s.getJSONObject("properties").getJSONObject("port").getString("type"));
         assertEquals("machine add <name> [host] [port]", cs.find("machine_add").usage());
+    }
+
+    @Test void 언어를_바꾸면_제목과_설명도_따라온다() {
+        Commands live = new Commands(c -> c.add(Command.of("log", Texts.get(R.string.log_read_title)).desc(Texts.get(R.string.log_export_desc)).body(x -> Reply.ok(""))));
+        assertEquals("로그 읽기", live.find("log").title);
+        TestTexts.use("en");
+        assertEquals("Read logs", live.find("log").title);
+        assertEquals("Read logs", live.all().iterator().next().title);
+        assertEquals("Read logs", live.parse("log").command.title);
+    }
+
+    @Test void 영어에서도_디버그_답은_못_한_것을_같은_말로_시작한다() {
+        TestTexts.use("en");
+        // tools/debug/gui.sh 가 이 말로 성공과 실패를 가른다
+        assertEquals("실패: Usage: settings set <key> <value> — value is missing", run("settings set a").line());
     }
 }

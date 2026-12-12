@@ -27,33 +27,33 @@ class FailureTextTest {
     @Test void 시스템_예외는_원문_대신_원인별_한국어() {
         // 12-01 사용자가 본 꼴: 상류 okhttp 의 IllegalArgumentException (모르는 예외 → 앱 로그 안내)
         String s = FailureText.of("t", "PC 와 페어링하지 못했어요", new IllegalArgumentException("unexpected host: zㅋ? ?"));
-        assertEquals("PC 와 페어링하지 못했어요: " + FailureText.Reason.OTHER.text, s);
+        assertEquals("PC 와 페어링하지 못했어요: " + FailureText.Reason.OTHER.text(), s);
         assertFalse(s.contains("Exception") || s.contains("unexpected"), s);
     }
 
     @Test void errno_이름으로_고른다() {
-        assertEquals(FailureText.Reason.SPACE.text, FailureText.text(new IOException("write failed: ENOSPC (No space left on device)")));
-        assertEquals(FailureText.Reason.PERMISSION.text, FailureText.text(new FileNotFoundException("/x: open failed: EACCES (Permission denied)")));
-        assertEquals(FailureText.Reason.NOT_FOUND.text, FailureText.text(new FileNotFoundException("/x: open failed: ENOENT (No such file or directory)")));
-        assertEquals(FailureText.Reason.PERMISSION.text, FailureText.text(new SecurityException("Permission Denial: opening provider")));
+        assertEquals(FailureText.Reason.SPACE.text(), FailureText.text(new IOException("write failed: ENOSPC (No space left on device)")));
+        assertEquals(FailureText.Reason.PERMISSION.text(), FailureText.text(new FileNotFoundException("/x: open failed: EACCES (Permission denied)")));
+        assertEquals(FailureText.Reason.NOT_FOUND.text(), FailureText.text(new FileNotFoundException("/x: open failed: ENOENT (No such file or directory)")));
+        assertEquals(FailureText.Reason.PERMISSION.text(), FailureText.text(new SecurityException("Permission Denial: opening provider")));
     }
 
     @Test void 망_예외() {
-        assertEquals(FailureText.Reason.NO_HOST.text, FailureText.text(new UnknownHostException("github.com")));
-        assertEquals(FailureText.Reason.NO_RESPONSE.text, FailureText.text(new ConnectException("Connection refused")));
-        assertEquals(FailureText.Reason.TIMEOUT.text, FailureText.text(new SocketTimeoutException("Read timed out")));
-        assertEquals(FailureText.Reason.TIMEOUT.text, FailureText.text(new InterruptedIOException("timeout")));
-        assertEquals(FailureText.Reason.SECURE.text, FailureText.text(new SSLHandshakeException("Chain validation failed")));
-        assertEquals(FailureText.Reason.DROPPED.text, FailureText.text(new SocketException("Connection reset")));
-        assertEquals(FailureText.Reason.TRUNCATED.text, FailureText.text(new EOFException()));
-        assertEquals(FailureText.Reason.STOPPED.text, FailureText.text(new InterruptedException()));
+        assertEquals(FailureText.Reason.NO_HOST.text(), FailureText.text(new UnknownHostException("github.com")));
+        assertEquals(FailureText.Reason.NO_RESPONSE.text(), FailureText.text(new ConnectException("Connection refused")));
+        assertEquals(FailureText.Reason.TIMEOUT.text(), FailureText.text(new SocketTimeoutException("Read timed out")));
+        assertEquals(FailureText.Reason.TIMEOUT.text(), FailureText.text(new InterruptedIOException("timeout")));
+        assertEquals(FailureText.Reason.SECURE.text(), FailureText.text(new SSLHandshakeException("Chain validation failed")));
+        assertEquals(FailureText.Reason.DROPPED.text(), FailureText.text(new SocketException("Connection reset")));
+        assertEquals(FailureText.Reason.TRUNCATED.text(), FailureText.text(new EOFException()));
+        assertEquals(FailureText.Reason.STOPPED.text(), FailureText.text(new InterruptedException()));
     }
 
     @Test void 감싼_예외는_안쪽까지_내려간다() {
         // new IOException(e) 처럼 겉은 모르는 예외여도 안쪽의 원인을 쓴다
-        assertEquals(FailureText.Reason.NO_HOST.text, FailureText.text(new IllegalStateException("wrap", new UnknownHostException("x"))));
-        assertEquals(FailureText.Reason.OTHER.text, FailureText.text(new IllegalStateException("x")));
-        assertEquals(FailureText.Reason.OTHER.text, FailureText.text(null));
+        assertEquals(FailureText.Reason.NO_HOST.text(), FailureText.text(new IllegalStateException("wrap", new UnknownHostException("x"))));
+        assertEquals(FailureText.Reason.OTHER.text(), FailureText.text(new IllegalStateException("x")));
+        assertEquals(FailureText.Reason.OTHER.text(), FailureText.text(null));
         assertEquals(FailureText.Reason.NO_HOST, FailureText.reason(new java.io.IOException(new UnknownHostException("x"))));
         assertEquals(FailureText.Reason.OTHER, FailureText.reason(new ShownFailure("사용자 글")));
     }
@@ -72,6 +72,6 @@ class FailureTextTest {
     }
 
     @Test void 빈_사용자_글은_건너뛴다() {
-        assertEquals(FailureText.Reason.NO_HOST.text, FailureText.text(new ShownFailure("", new UnknownHostException("x"))));
+        assertEquals(FailureText.Reason.NO_HOST.text(), FailureText.text(new ShownFailure("", new UnknownHostException("x"))));
     }
 }

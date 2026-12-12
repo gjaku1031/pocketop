@@ -1,6 +1,8 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -73,10 +75,10 @@ public final class Jobs {
             if (state.equals("doing") || state.equals("scheduled")) {
                 if (o.has("expectVersion")) {
                     boolean ok = o.optInt("expectVersion") == versionCode;
-                    write(title, ok ? "done" : "failed", ok ? "설치했어요 (판 " + versionCode + ")" : "설치되지 않았어요 (지금 판 " + versionCode + "). update_status 로 봐 주세요", null, null);
+                    write(title, ok ? "done" : "failed", Texts.get(ok ? R.string.job_installed : R.string.job_not_installed, versionCode), null, null);
                     return null;
                 }
-                write(title, "failed", "끝나기 전에 Pocketop 이 다시 떴어요 (마지막 진행: " + text + ")", null, null);
+                write(title, "failed", Texts.get(R.string.job_interrupted, text), null, null);
                 return null;
             }
             String announce = o.optString("announce", null);
@@ -94,30 +96,31 @@ public final class Jobs {
 
     /** 일을 예약한다. 돌려주는 값: 예약했다는 답. 이미 도는 일이 있으면 그 사실 (예약하지 않는다) */
     public synchronized Reply schedule(String title, Work work) {
-        if (running) return Reply.fail(title + ": 앞서 예약한 일이 아직 돌고 있어요 (" + McpStatus.lastJob() + ")");
+        if (running) return Reply.fail(Texts.get(R.string.job_busy, title, McpStatus.lastJob()));
         running = true;
         runningTitle = title;
         Job job = new Job(title);
-        write(title, "scheduled", "곧 시작해요", null, null);
+        write(title, "scheduled", Texts.get(R.string.job_soon), null, null);
         later.accept(() -> {
             try {
-                job.note("하는 중");
+                job.note(Texts.get(R.string.job_doing));
                 String result = work.run(job);
                 if (result != null) job.done(result);
             } catch (Exception e) {
-                write(title, "failed", FailureText.of(Commands.TAG, title + " 을(를) 하지 못했어요", e), null, null);
+                write(title, "failed", FailureText.of(Commands.TAG, Texts.get(R.string.cmd_failed, title), e), null, null);
             } finally {
                 synchronized (Jobs.this) { running = false; runningTitle = null; }
             }
         });
-        return Reply.ok(title + " 을(를) 예약했어요. 곧 시작해요 — 이 세션이 끊길 수 있어요. 결과는 deck_status 의 '마지막 예약한 일' 로 봐요");
+        return Reply.ok(Texts.get(R.string.job_accepted, title));
     }
 
     /** 예약했거나 도는 일의 제목 (백업 가져오기·우분투 교체·업데이트 설치 …). 없으면 null. 종료 타일이 그동안 끄지 않는다 (#496) */
     public synchronized String running() { return runningTitle; }
 
     private static String line(String title, String state, String text) {
-        String s = state.equals("done") ? "끝" : state.equals("failed") ? "실패" : state.equals("scheduled") ? "예약됨" : "하는 중";
+        String s = Texts.get(state.equals("done") ? R.string.job_done : state.equals("failed") ? R.string.job_failed
+                : state.equals("scheduled") ? R.string.job_scheduled : R.string.job_doing);
         return title + " — " + s + (text == null || text.isEmpty() ? "" : ": " + text);
     }
 

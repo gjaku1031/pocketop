@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 /**
  * 기준 화면 명령 (#301 기능 표 "기준 화면 상태·다시 걸기·켜기/끄기 → MCP / 페어링 코드는 폰 알림 답장").
  * 켜기·끄기는 설정 키 {@code pacesetter} 다 ({@code settings_set pacesetter on|off}). 페어링 코드는 지금처럼 Deck 알림의 '코드 입력'
@@ -23,37 +26,36 @@ public final class PacesetterCommands {
     private PacesetterCommands() { }
 
     public static void add(Commands cs, Port port) {
-        cs.add(Command.of("pacesetter_status", "기준 화면 상태")
-                .desc("기준 화면(안드로이드가 박자를 맞추는 화면)이 모니터인지, 아니면 왜 아닌지와 할 일. 켜기·끄기는 settings_set pacesetter on|off.")
+        cs.add(Command.of("pacesetter_status", Texts.get(R.string.pace_status_title))
+                .desc(Texts.get(R.string.pace_status_desc))
                 .readOnly()
                 .body(call -> Reply.ok(port.status())));
-        cs.add(Command.of("pacesetter_apply", "기준 화면 다시 걸기")
-                .desc("기준 화면을 모니터로 지금 다시 건다 (모니터를 꽂을 때마다 저절로 걸지만 실패했을 때). 결과 상태를 돌려준다.")
+        cs.add(Command.of("pacesetter_apply", Texts.get(R.string.pace_apply_title))
+                .desc(Texts.get(R.string.pace_apply_desc))
                 .body(call -> {
                     port.apply();
                     for (int i = 0; i < 80 && port.busy(); i++) Thread.sleep(500);
                     return Reply.ok(port.status());
                 }));
-        cs.add(Command.of("pacesetter_pair", "무선 디버깅 페어링")
-                .desc("Pocketop 을 이 폰의 무선 디버깅에 페어링한다 (기준 화면을 걸려면 한 번 필요). 폰에 '코드 입력' 알림이 뜨고 개발자 옵션이 열린다: "
-                        + "사용자가 무선 디버깅 > '페어링 코드로 기기 페어링' 을 연 채로 그 알림의 답장 칸에 6자리 코드를 넣는다. 코드는 여기 인자로 받지 않는다.")
+        cs.add(Command.of("pacesetter_pair", Texts.get(R.string.pace_pair_title))
+                .desc(Texts.get(R.string.pace_pair_desc))
                 .task()
                 .body(call -> {
                     String refused = port.startPairing();
                     if (refused != null) return Reply.fail(refused);
-                    call.progress("폰 알림 '코드 입력' 에 페어링 코드 6자리를 기다려요");
+                    call.progress(Texts.get(R.string.pace_pair_waiting));
                     // 코드 입력·adb 설치·페어링 뒤의 걸기까지 (알림은 다시 넣을 수 있어 상한을 넉넉히)
                     for (int i = 0; i < 720 && port.busy(); i++) {
-                        if (call.cancelled()) return Reply.fail("기다리기를 그만뒀어요. 알림에 코드를 넣으면 페어링은 이어져요");
+                        if (call.cancelled()) return Reply.fail(Texts.get(R.string.pace_pair_stopped));
                         Thread.sleep(500);
                     }
                     return Reply.ok(port.status());
                 }));
-        cs.add(Command.of("pacesetter_wireless_remind", "무선 디버깅 켜기 알림")
-                .desc("폰에 '무선 디버깅을 켜 주세요' 알림을 띄운다 (폰을 다시 켜면 무선 디버깅이 꺼진다). 사용자가 알림을 눌러 개발자 옵션에서 켜면 바로 다시 건다.")
+        cs.add(Command.of("pacesetter_wireless_remind", Texts.get(R.string.pace_remind_title))
+                .desc(Texts.get(R.string.pace_remind_desc))
                 .body(call -> {
                     port.remindWireless();
-                    return Reply.ok("폰에 알림을 띄웠어요. 사용자가 눌러 무선 디버깅을 켜면 기준 화면을 바로 다시 걸어요");
+                    return Reply.ok(Texts.get(R.string.pace_reminded));
                 }));
     }
 }

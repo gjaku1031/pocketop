@@ -1,29 +1,34 @@
 package io.github.gjaku1031.pocketop.update;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 /** 업데이트가 멈춘 이유. 타일에 {@link Reason#tile} 을 보여 준다. 글(getMessage)과 원래 예외(getCause)는 로그에만 (#288) */
 public final class UpdateFailure extends Exception {
     public enum Reason {
-        NETWORK("네트워크 안 됨", false),
-        NO_TOKEN("토큰 필요", true),
-        TOKEN_REJECTED("토큰 만료·틀림", true),
-        TOKEN_FORBIDDEN("토큰 권한 없음", true),
+        NETWORK(R.string.upd_network, false),
+        NO_TOKEN(R.string.upd_no_token, true),
+        TOKEN_REJECTED(R.string.upd_token_rejected, true),
+        TOKEN_FORBIDDEN(R.string.upd_token_forbidden, true),
         /** 토큰이 이 비공개 저장소를 못 봄 (GitHub 은 403 대신 404 를 준다). 토큰 없이 안 보이면 NO_TOKEN */
-        TOKEN_NO_ACCESS("토큰이 저장소 못 봄", true),
-        RATE_LIMITED("잠시 뒤 다시", false),
-        NO_RELEASE("릴리스 없음", false),
-        SERVER("GitHub 오류", false),
+        TOKEN_NO_ACCESS(R.string.upd_token_no_access, true),
+        RATE_LIMITED(R.string.upd_rate_limited, false),
+        NO_RELEASE(R.string.upd_no_release, false),
+        SERVER(R.string.upd_server, false),
         /** 자산 API 가 넘겨준 서명된 저장소 주소에서 실패 (토큰을 보내지 않는 곳) */
-        DOWNLOAD_FAILED("받기 실패", false),
-        SIGNATURE_MISMATCH("서명 불일치", false),
-        STORAGE("저장 공간 부족", false),
-        CANCELLED("설치 취소됨", false),
-        INSTALL_FAILED("설치 실패", false);
+        DOWNLOAD_FAILED(R.string.upd_download_failed, false),
+        SIGNATURE_MISMATCH(R.string.upd_signature_mismatch, false),
+        STORAGE(R.string.upd_storage, false),
+        CANCELLED(R.string.upd_cancelled, false),
+        INSTALL_FAILED(R.string.upd_install_failed, false);
 
         /** 타일 아랫줄에 들어가는 짧은 말 */
-        public final String tile;
+        private final int tile;
         /** 타일을 누르면 토큰 창을 띄울 이유 */
         public final boolean tokenProblem;
-        Reason(String tile, boolean tokenProblem) { this.tile = tile; this.tokenProblem = tokenProblem; }
+        Reason(int tile, boolean tokenProblem) { this.tile = tile; this.tokenProblem = tokenProblem; }
+
+        public String tile() { return Texts.get(tile); }
     }
 
     public final Reason reason;

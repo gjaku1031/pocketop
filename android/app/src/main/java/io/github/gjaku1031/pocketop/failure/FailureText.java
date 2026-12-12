@@ -2,6 +2,9 @@ package io.github.gjaku1031.pocketop.failure;
 
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.io.EOFException;
 import java.io.FileNotFoundException;
 import java.io.InterruptedIOException;
@@ -19,7 +22,7 @@ import java.util.function.Function;
 import javax.net.ssl.SSLException;
 
 /**
- * 예외 → 사용자에게 보일 실패 한 줄 (#288). 화면에는 "무엇이 안 됐는지: 까닭과 할 일" 을 한국어로, 예외 원문은 앱 로그(MCP log_read)에만.
+ * 예외 → 사용자에게 보일 실패 한 줄 (#288). 화면에는 "무엇이 안 됐는지: 까닭과 할 일" 을 앱의 언어로, 예외 원문은 앱 로그(MCP log_read)에만.
  * 까닭은 감싼 예외까지 안쪽으로 내려가며 처음 알아본 것이다: {@link ShownFailure} 면 그 글, 아니면 예외 종류·errno 이름으로 고른 {@link Reason}.
  * 앱에서 예외 글(getMessage·toString)을 읽는 곳은 여기 하나다 (CI tools/ci/error-text-check.py 가 다른 곳을 막는다).
  * 안드로이드 API 는 Log 만 쓴다 (FailureTextTest).
@@ -27,22 +30,24 @@ import javax.net.ssl.SSLException;
 public final class FailureText {
     /** 예외 종류로 고른 까닭. 글은 "무엇이 안 됐는지" 뒤에 붙어 할 일까지 말한다 */
     public enum Reason {
-        SPACE("폰 저장 공간이 모자라요. 공간을 비우고 다시 해 주세요"),
-        PERMISSION("접근 권한이 없어요. 파일이면 다시 골라 주세요"),
-        NOT_FOUND("파일을 찾지 못했어요. 그 자리에 있는지 확인해 주세요"),
-        NO_HOST("주소를 찾지 못했어요. 인터넷·VPN 연결과 주소를 확인해 주세요"),
-        NO_RESPONSE("상대가 응답하지 않아요. 켜져 있는지, 같은 망(VPN)에 있는지 확인해 주세요"),
-        TIMEOUT("제때 답이 오지 않았어요. 연결을 확인하고 다시 해 주세요"),
-        SECURE("보안 연결을 맺지 못했어요. 폰 시각이 맞는지 확인하고 다시 해 주세요"),
-        DROPPED("연결이 끊겼어요. 다시 해 주세요"),
-        TRUNCATED("읽던 것이 중간에 끊겼어요. 파일이 온전한지 확인해 주세요"),
-        STOPPED("중간에 멈췄어요. 다시 해 주세요"),
-        MEMORY("메모리가 모자라요. 다른 앱을 닫고 다시 해 주세요"),
-        OTHER("까닭을 알 수 없어요. 자세한 것은 Claude 에게 '앱 로그 봐 줘' 라고 하세요");
+        SPACE(R.string.fail_space),
+        PERMISSION(R.string.fail_permission),
+        NOT_FOUND(R.string.fail_not_found),
+        NO_HOST(R.string.fail_no_host),
+        NO_RESPONSE(R.string.fail_no_response),
+        TIMEOUT(R.string.fail_timeout),
+        SECURE(R.string.fail_secure),
+        DROPPED(R.string.fail_dropped),
+        TRUNCATED(R.string.fail_truncated),
+        STOPPED(R.string.fail_stopped),
+        MEMORY(R.string.fail_memory),
+        OTHER(R.string.fail_other);
 
-        public final String text;
+        private final int text;
 
-        Reason(String text) { this.text = text; }
+        Reason(int text) { this.text = text; }
+
+        public String text() { return Texts.get(text); }
     }
 
     /** 감싼 예외를 이만큼까지만 내려간다 (스스로를 감싼 사슬 막이) */
@@ -62,8 +67,8 @@ public final class FailureText {
     /** 까닭과 할 일 한 마디: 사슬에서 처음 만난 {@link ShownFailure} 의 글, 없으면 {@link #reason} 의 글. 로그는 남기지 않는다 (부르는 쪽이 이미 남겼을 때) */
     public static String text(Throwable e) {
         String s = walk(e, t -> t instanceof ShownFailure && t.getMessage() != null && !t.getMessage().isEmpty() ? t.getMessage() : null,
-                r -> r.text);
-        return s != null ? s : Reason.OTHER.text;
+                Reason::text);
+        return s != null ? s : Reason.OTHER.text();
     }
 
     /** 감싼 예외까지 내려가며 처음 알아본 까닭. 모르면 OTHER (ShownFailure 의 글은 보지 않는다: 글은 {@link #text}) */

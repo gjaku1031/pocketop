@@ -43,6 +43,7 @@ import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
+import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.update.UpdateState;
 import io.github.gjaku1031.pocketop.update.Updater;
@@ -101,7 +102,7 @@ final class DeckMcp {
         t.setDaemon(true);
         return t;
     });
-    private final Commands commands = new Commands();
+    private final Commands commands;
     /** 예약한 일 (부른 쪽을 끝내는 명령): 답이 닿을 틈을 두고 뒷 스레드에서 */
     private final Jobs jobs;
     private final McpSocket socket;
@@ -119,8 +120,15 @@ final class DeckMcp {
             try { Thread.sleep(Jobs.DELAY_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
             work.run();
         }));
-        commands.add(Command.of("deck_status", "Pocketop 상태")
-                .desc("Pocketop 전체 상태 한눈에: 판, 모니터 앱, 우분투, 업데이트, 기준 화면, 문라이트, 사람의 답을 기다리는 일, 마지막으로 예약한 일의 결과. 무엇이든 하기 전에 먼저 부르면 좋다.")
+        commands = new Commands(this::fill);
+        McpServer server = new McpServer(commands, phone, skills(), BuildConfig.VERSION_NAME, text("mcp/instructions.md"),
+                pool, (s, t) -> Log.w(TAG, s, t));
+        socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"));
+    }
+
+    private void fill(Commands commands) {
+        commands.add(Command.of("deck_status", Texts.get(R.string.deck_status_title))
+                .desc(Texts.get(R.string.deck_status_desc))
                 .readOnly()
                 .body(call -> Reply.ok(status())));
         SettingsCommands.add(commands, new SettingsPort());
@@ -132,9 +140,6 @@ final class DeckMcp {
         MoonlightCommands.add(commands, new MoonlightPort());
         PacesetterCommands.add(commands, new PacesetterPort());
         AlertCommands.add(commands, new AlertPort());
-        McpServer server = new McpServer(commands, phone, skills(), BuildConfig.VERSION_NAME, text("mcp/instructions.md"),
-                pool, (s, t) -> Log.w(TAG, s, t));
-        socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"));
     }
 
     /** 소켓을 연다. 여러 번 불러도 된다. 게스트의 MCP 클라이언트에는 사용자가 /usr/local/bin/deck-mcp 를 stdio 서버로 넣는다 */
@@ -176,6 +181,7 @@ final class DeckMcp {
      * 디버그 인텐트 {@code deck "<명령> <인자…>"} (docs/DEBUGGING.md): MCP 도구와 같은 명령을 adb 로. 뒷 스레드에서 돌고 끝나면 답 한 줄.
      * 위험한 명령은 여기서도 폰 모달의 '허용' 을 거친다 (DeckActivity 는 exported 라 폰의 다른 앱도 이 인텐트를 보낼 수 있다)
      */
+    @NotShown("디버그 인텐트의 답")
     void debug(String line, Consumer<String> answer) {
         if (line.trim().equals("help") || line.trim().isEmpty()) { answer.accept(commands.help().replace("\n", " ‖ ")); return; }
         Commands.Parsed p = commands.parse(line);
@@ -186,7 +192,7 @@ final class DeckMcp {
             // 여러 줄 답은 줄마다 남긴다 (logcat 한 줄은 4KB 에서 잘린다). 답 줄(→)은 첫 줄
             String[] lines = r.text.split("\n");
             for (int i = 1; i < lines.length; i++) Log.i(DeckActivity.TAG, "deck " + p.command.name + " | " + lines[i]);
-            String first = (r.error && !lines[0].startsWith("실패:") && !lines[0].startsWith("쓰는 법:") && !lines[0].startsWith("모르는") ? "실패: " : "") + lines[0];
+            String first = (r.error ? "실패: " : "") + lines[0];
             answer.accept(first + (lines.length > 1 ? " (이어지는 " + (lines.length - 1) + "줄은 'deck " + p.command.name + " |' 줄)" : ""));
         });
     }
@@ -277,6 +283,9 @@ final class DeckMcp {
         }
     }
 
+    /** 업데이트 상태 한 줄 */
+    private static String line(UpdateState.Tile t) { return t.label + (t.sub == null || t.sub.isEmpty() ? "" : " · " + t.sub); }
+
     /** deck_status 의 글 */
     private String status() {
         String ubuntu = GuestInstall.get(app).debug("status");
@@ -284,16 +293,16 @@ final class DeckMcp {
             StringBuilder sb = new StringBuilder();
             sb.append("Pocketop ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE).append(", ").append(BuildConfig.BUILD_TYPE).append(")\n");
             Session s = session();
-            sb.append("모니터 앱: ").append(s.monitorApp().id == null ? "없음" : s.monitorApp().id).append(activity == null ? " (폰 화면은 닫혀 있음)" : "").append('\n');
-            sb.append("우분투: ").append(ubuntu).append('\n');
+            sb.append(Texts.get(R.string.deck_monitor_app, s.monitorApp().id == null ? Texts.get(R.string.deck_none) : s.monitorApp().id)).append(activity == null ? " " + Texts.get(R.string.deck_screen_closed) : "").append('\n');
+            sb.append(Texts.get(R.string.deck_ubuntu, ubuntu)).append('\n');
             UpdateState.Tile t = Updater.get(app).tile();
-            sb.append("업데이트: ").append(t.label).append(t.sub == null || t.sub.isEmpty() ? "" : " · " + t.sub).append('\n');
+            sb.append(Texts.get(R.string.deck_update, line(t))).append('\n');
             MonitorPacesetter p = MonitorPacesetter.of(app);
-            sb.append("기준 화면: ").append(p.status().sub).append(p.detail().isEmpty() ? "" : " — " + p.detail()).append('\n');
-            sb.append("문라이트: ").append(s.moonlight().status()).append('\n');
+            sb.append(Texts.get(R.string.pace_line, p.status().sub())).append(p.detail().isEmpty() ? "" : " — " + p.detail()).append('\n');
+            sb.append(Texts.get(R.string.deck_moonlight, s.moonlight().status())).append('\n');
             String w = McpStatus.waiting(), j = McpStatus.lastJob();
-            sb.append("사람의 답을 기다리는 일: ").append(w == null ? "없음" : w).append('\n');
-            sb.append("마지막 예약한 일: ").append(j == null ? "없음" : j);
+            sb.append(Texts.get(R.string.deck_waiting, w == null ? Texts.get(R.string.deck_none) : w)).append('\n');
+            sb.append(Texts.get(R.string.deck_last_job, j == null ? Texts.get(R.string.deck_none) : j));
             return sb.toString();
         });
     }
@@ -327,15 +336,15 @@ final class DeckMcp {
     private final class FilePort implements FileCommands.Port {
         @Override public byte[] read(String guestPath, int max) throws IOException {
             File f = guestFile(guestPath);
-            if (!f.isFile()) throw new ShownFailure("파일이 없어요: " + guestPath + " (게스트 경로로 적어 주세요. 폰 저장소는 /sdcard/…)");
-            if (f.length() > max) throw new ShownFailure("파일이 너무 커요: " + guestPath + " (" + f.length() / 1024 + "KB, 상한 " + max / 1024 + "KB)");
+            if (!f.isFile()) throw new ShownFailure(Texts.get(R.string.deck_file_missing, guestPath));
+            if (f.length() > max) throw new ShownFailure(Texts.get(R.string.deck_file_big, guestPath, f.length() / 1024, max / 1024));
             return java.nio.file.Files.readAllBytes(f.toPath());
         }
 
         @Override public void write(String guestPath, byte[] data) throws IOException {
             File f = guestFile(guestPath);
             File dir = f.getParentFile();
-            if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new ShownFailure("폴더를 만들지 못했어요: " + guestPath);
+            if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new ShownFailure(Texts.get(R.string.deck_folder_failed, guestPath));
             java.nio.file.Files.write(f.toPath(), data);
         }
 
@@ -346,8 +355,8 @@ final class DeckMcp {
             io.github.gjaku1031.pocketop.settings.SettingsTransfer.apply(app, p);
             List<String> bad = p.checked.rejected;
             Log.i(TAG, "설정 가져옴: " + p.checked.accepted.keySet() + ", 버림 " + bad);
-            return "설정(" + String.join("·", p.checked.accepted.keySet()) + ")을 파일의 것으로 바꿨어요."
-                    + (bad.isEmpty() ? "" : " 읽을 수 없어 버린 값 " + bad.size() + "개: " + String.join(", ", bad.subList(0, Math.min(8, bad.size()))) + (bad.size() > 8 ? " …" : "") + ".");
+            return Texts.get(R.string.deck_settings_imported, String.join("·", p.checked.accepted.keySet()))
+                    + (bad.isEmpty() ? "" : " " + Texts.get(R.string.deck_settings_skipped, bad.size(), String.join(", ", bad.subList(0, Math.min(8, bad.size()))) + (bad.size() > 8 ? " …" : "")));
         }
 
         @Override public void restartDeck() { DeckMcp.this.restartDeck(); }
@@ -357,9 +366,9 @@ final class DeckMcp {
             java.nio.file.Files.write(tmp.toPath(), font);
             if (io.github.gjaku1031.pocketop.ui.Fonts.userTerminal(tmp) == null) {
                 tmp.delete();
-                throw new ShownFailure("글꼴로 읽을 수 없는 파일이에요 (ttf·otf 를 주세요)");
+                throw new ShownFailure(Texts.get(R.string.deck_font_unreadable));
             }
-            if (!tmp.renameTo(to)) throw new ShownFailure("글꼴 파일을 저장하지 못했어요");
+            if (!tmp.renameTo(to)) throw new ShownFailure(Texts.get(R.string.deck_font_not_saved));
             SettingsPort sp = new SettingsPort();
             sp.store(DeckSettings.TERM_FONT, "file");
             sp.applied(DeckSettings.TERM_FONT);
@@ -368,10 +377,10 @@ final class DeckMcp {
         @Override public String addTheme(String name, String text) throws IOException {
             DeckSettings st = settings();
             List<TermTheme> ts = new ArrayList<>(st.importedThemes());
-            String n = name.isEmpty() ? TermTheme.freeName("가져온 테마", ts) : name;
-            for (TermTheme b : TermTheme.BUILT_IN) if (b.name.equals(n)) throw new ShownFailure("내장 테마와 같은 이름이에요: " + n + ". 다른 이름을 주세요");
+            String n = name.isEmpty() ? TermTheme.freeName(Texts.get(R.string.deck_theme_name), ts) : name;
+            for (TermTheme b : TermTheme.BUILT_IN) if (b.name.equals(n) || b.label().equals(n)) throw new ShownFailure(Texts.get(R.string.deck_theme_taken, n));
             TermTheme t = TermTheme.parse(n, text);
-            if (t == null) throw new ShownFailure("테마를 읽지 못했어요 (ghostty·kitty 테마 파일: background·foreground 가 있어야 해요)");
+            if (t == null) throw new ShownFailure(Texts.get(R.string.deck_theme_unreadable));
             ts.removeIf(x -> x.name.equals(n));   // 같은 이름으로 다시 가져오면 바꾼다
             ts.add(t);
             st.setImportedThemes(ts);
@@ -428,9 +437,9 @@ final class DeckMcp {
                 Updater u = up();
                 UpdateState.Tile t = u.tile();
                 Long days = u.tokenDaysLeft();
-                return "깔린 판: " + u.installedCode() + " (" + BuildConfig.VERSION_NAME + ")\n"
-                        + "상태: " + t.label + (t.sub == null || t.sub.isEmpty() ? "" : " · " + t.sub) + "\n"
-                        + "토큰: " + (u.hasToken() ? "있음" + (days == null ? "" : ", 만료까지 " + days + "일") : "없음 (update_token_set)");
+                return Texts.get(R.string.deck_update_installed, u.installedCode(), BuildConfig.VERSION_NAME) + "\n"
+                        + Texts.get(R.string.deck_update_state, line(t)) + "\n"
+                        + Texts.get(R.string.deck_update_token, !u.hasToken() ? Texts.get(R.string.deck_token_no) : days == null ? Texts.get(R.string.deck_token_yes) : Texts.get(R.string.deck_token_days, days));
             });
         }
 
@@ -447,7 +456,7 @@ final class DeckMcp {
             });
             boolean finished = done.await(60, TimeUnit.SECONDS);
             onMainRun(() -> up().removeObserver(obs[0]));
-            return (finished ? "" : "확인이 60초 안에 끝나지 않았어요. 지금까지: ") + status();
+            return finished ? status() : Texts.get(R.string.deck_check_slow, status());
         }
 
         @Override public String phase() { return onMain(() -> up().state().phase.name().toLowerCase(Locale.ROOT)); }
@@ -473,7 +482,7 @@ final class DeckMcp {
             // Updater 가 글자열로 받는다: 여기서만 잠깐 글자열이 되고 로그·답에는 쓰지 않는다
             String t = new String(token);
             onMainRun(() -> up().setToken(t, () -> { ok[0] = true; done.countDown(); }, done::countDown));
-            if (!done.await(30, TimeUnit.SECONDS) || !ok[0]) throw new ShownFailure("토큰을 저장하지 못했어요 (폰의 Keystore 오류). 다시 해 주세요");
+            if (!done.await(30, TimeUnit.SECONDS) || !ok[0]) throw new ShownFailure(Texts.get(R.string.deck_token_not_saved));
         }
 
         @Override public void clearToken() { onMainRun(() -> up().clearToken()); }
@@ -505,7 +514,7 @@ final class DeckMcp {
         @Override public String startReplace(boolean keepHome) {
             // 쓰던 rootfs 를 갈아 끼우기 전에 게스트 프로그램(데스크탑·로컬 셸·herdr ssh)을 멈추는 것은 화면이 단 GuestUsers 다
             if (onMain(() -> activity == null)) return io.github.gjaku1031.pocketop.guest.BackupRunner.NEEDS_SCREEN;   // 우분투 교체도 데스크탑을 끄는 길이 화면에 있다 (백업과 같은 글)
-            return gi().start(GuestInstall.Job.BASE, keepHome) ? null : "이미 다른 설치 일이 돌고 있어요 (" + status() + ")";
+            return gi().start(GuestInstall.Job.BASE, keepHome) ? null : Texts.get(R.string.ubuntu_busy, status());
         }
 
         @Override public String logTail(int lines) {
@@ -529,12 +538,13 @@ final class DeckMcp {
             return onMain(() -> {
                 MonitorPacesetter p = pace();
                 PacesetterStatus s = p.status();
-                return "기준 화면: " + s.sub + (p.on() ? "" : " (설정 pacesetter = off)") + "\n" + s.message
+                return Texts.get(R.string.pace_line, s.sub()) + (p.on() ? "" : " " + Texts.get(R.string.pace_setting_off)) + "\n" + s.message()
                         + (p.detail().isEmpty() ? "" : "\n" + p.detail())
-                        + (p.missesMonitor() ? "\n모니터가 꽂혀 있는데 기준 화면이 모니터가 아니에요" : "");
+                        + (p.missesMonitor() ? "\n" + Texts.get(R.string.pace_not_monitor) : "");
             });
         }
 
+        @NotShown("로그에 남는 까닭")
         @Override public void apply() { onMainRun(() -> pace().apply("MCP 다시 걸기")); }
 
         @Override public boolean busy() {
@@ -551,7 +561,7 @@ final class DeckMcp {
                 PacesetterStatus s = p.status();
                 // 시작됐으면 코드 기다림(또는 adb 설치 중)이다. 아니면 그 상태의 안내가 까닭이다 (우분투 없음, 앞의 일이 안 끝남)
                 return s == PacesetterStatus.PAIRING || s == PacesetterStatus.INSTALLING ? null
-                        : "페어링을 시작하지 못했어요: " + s.sub + " — " + (p.detail().isEmpty() ? s.message : p.detail());
+                        : Texts.get(R.string.pace_pair_not_started, s.sub(), p.detail().isEmpty() ? s.message() : p.detail());
             });
         }
 
@@ -571,15 +581,15 @@ final class DeckMcp {
                 MoonlightStream s = moon();
                 Map<String, String[]> out = new LinkedHashMap<>();
                 String[][] keys = {
-                        {StreamSettings.KEY_RES, "해상도 가로x세로 (예: 2560x1440). 기본은 모니터 해상도"},
-                        {StreamSettings.KEY_FPS, "초당 프레임 (예: 60, 59.94). 기본은 모니터에서 잰 주사율"},
-                        {StreamSettings.KEY_BITRATE, "비트레이트 kbps (0~500000, 0 = 해상도·fps 에 맞춰 자동)"},
-                        {StreamSettings.KEY_CODEC, "코덱 auto | h264 | hevc | av1"},
-                        {StreamSettings.KEY_ULL, "저지연 디코드 on | off (기본 on)"},
-                        {StreamSettings.KEY_APP, "PC 에서 띄울 앱 이름 (기본 " + StreamSettings.DEFAULT_APP + ")"},
-                        {StreamSettings.KEY_PACING, "프레임 페이싱 deck | balanced | latency (기본 deck = 자체 페이서)"},
-                        {StreamSettings.KEY_MARGIN, "표시 여유 ms (0~16)"},
-                        {StreamSettings.KEY_SLACK, "늦음 받이 ms (0~60, 기본 16)"},
+                        {StreamSettings.KEY_RES, Texts.get(R.string.moon_set_res)},
+                        {StreamSettings.KEY_FPS, Texts.get(R.string.moon_set_fps)},
+                        {StreamSettings.KEY_BITRATE, Texts.get(R.string.moon_set_bitrate)},
+                        {StreamSettings.KEY_CODEC, Texts.get(R.string.moon_set_codec)},
+                        {StreamSettings.KEY_ULL, Texts.get(R.string.moon_set_ull)},
+                        {StreamSettings.KEY_APP, Texts.get(R.string.moon_set_app, StreamSettings.DEFAULT_APP)},
+                        {StreamSettings.KEY_PACING, Texts.get(R.string.moon_set_pacing)},
+                        {StreamSettings.KEY_MARGIN, Texts.get(R.string.moon_set_margin)},
+                        {StreamSettings.KEY_SLACK, Texts.get(R.string.moon_set_slack)},
                 };
                 for (String[] k : keys) {
                     String v = s.setting(k[0]);
@@ -601,7 +611,7 @@ final class DeckMcp {
                 for (StreamPc p : s.pcs())
                     sb.append(sel != null && sel.uuid.equals(p.uuid) ? "* " : "  ").append(p.name).append(" — ").append(p.address).append(':').append(p.httpPort)
                             .append(p.alt.isEmpty() ? "" : " (+" + String.join(", ", p.alt) + ")").append(" · ").append(p.uuid).append('\n');
-                return sb.length() == 0 ? "(페어링한 PC 없음 — moonlight_pair)" : sb.toString().trim();
+                return sb.length() == 0 ? Texts.get(R.string.moon_cmd_no_pcs) : sb.toString().trim();
             });
         }
 
@@ -611,7 +621,7 @@ final class DeckMcp {
                 for (StreamPc p : s.pcs()) {
                     if (!p.name.equalsIgnoreCase(pc) && !p.uuid.equalsIgnoreCase(pc) && !p.matches(pc)) continue;
                     s.forget(p);
-                    return "지웠어요: " + p;
+                    return Texts.get(R.string.moon_cmd_removed, p);
                 }
                 return null;
             });
@@ -624,7 +634,7 @@ final class DeckMcp {
                 String r = s.pair(address, pin);
                 return s.state() == MoonlightStream.State.PAIRING ? null : r;
             });
-            if (answer != null) throw new ShownFailure("페어링을 시작하지 못했어요: " + answer);
+            if (answer != null) throw new ShownFailure(Texts.get(R.string.moon_cmd_pair_not_started, answer));
             notices.post(DeckRequest.show(SHOW_PIN, Texts.get(R.string.notice_pin_title), Texts.get(R.string.notice_pin_text, address), pin),
                     a -> { if (a.outcome() == Outcome.DENIED) main.post(() -> moon().debug("disconnect")); });
             return pin;

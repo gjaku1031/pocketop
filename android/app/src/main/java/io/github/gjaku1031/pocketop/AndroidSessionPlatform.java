@@ -17,6 +17,7 @@ import io.github.gjaku1031.pocketop.connect.MachineWatch;
 import io.github.gjaku1031.pocketop.herdr.GuestHerdr;
 import io.github.gjaku1031.pocketop.moonlight.AndroidStreamEngine;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
  * 세션이 기기에 시키는 일의 운영 adapter (#48). 앱 Context 만 쓴다: Activity 가 없어도(최근 앱에서 지운 뒤)
@@ -70,7 +71,7 @@ final class AndroidSessionPlatform implements Session.Platform {
         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter pacesetter = io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app);
         io.github.gjaku1031.pocketop.pacesetter.Monitor monitor = io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor();
         io.github.gjaku1031.pocketop.pacesetter.ActualRefresh rate = io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(app);
-        AndroidStreamEngine engine = new AndroidStreamEngine(app, () -> monitor.onPacesetter() ? null : "기준 화면: " + pacesetter.status().sub, rate);
+        AndroidStreamEngine engine = new AndroidStreamEngine(app, () -> monitor.onPacesetter() ? null : Texts.get(R.string.pace_line, pacesetter.status().sub()), rate);
         return new MoonlightStream(engine, new AndroidStreamEngine.PrefsStore(app), rate);
     }
 

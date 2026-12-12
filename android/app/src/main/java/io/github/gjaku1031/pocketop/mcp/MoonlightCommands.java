@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.util.Map;
 
 /**
@@ -34,77 +37,75 @@ public final class MoonlightCommands {
     private MoonlightCommands() { }
 
     public static void add(Commands cs, Port port) {
-        cs.add(Command.of("moonlight_status", "문라이트 상태")
-                .desc("문라이트 스트림의 상태(붙음·끊김), 페어링한 스트림 PC 목록과 고른 PC, 화질 설정의 지금 값.")
+        cs.add(Command.of("moonlight_status", Texts.get(R.string.moon_cmd_status_title))
+                .desc(Texts.get(R.string.moon_cmd_status_desc))
                 .readOnly()
                 .body(call -> {
-                    StringBuilder sb = new StringBuilder(port.status()).append("\n\n스트림 PC:\n").append(port.pcs()).append("\n\n화질 설정 (moonlight_set):\n");
+                    StringBuilder sb = new StringBuilder();
                     for (Map.Entry<String, String[]> e : port.settings().entrySet()) {
                         String v = e.getValue()[0];
-                        sb.append(e.getKey()).append(" = ").append(v.isEmpty() ? "(기본)" : v).append(" — ").append(e.getValue()[1]).append('\n');
+                        sb.append(e.getKey()).append(" = ").append(v.isEmpty() ? Texts.get(R.string.moon_cmd_default) : v).append(" — ").append(e.getValue()[1]).append('\n');
                     }
-                    return Reply.ok(sb.toString().trim());
+                    return Reply.ok(Texts.get(R.string.moon_cmd_status, port.status(), port.pcs(), sb.toString().trim()));
                 }));
-        cs.add(Command.of("moonlight_set", "문라이트 화질 바꾸기")
-                .desc("문라이트 화질 설정 하나를 바꾼다 (해상도 res, fps, 비트레이트 bitrate, 코덱 codec 등 — 키와 넣을 수 있는 값은 moonlight_status). "
-                        + "value 를 비우면 기본값으로. 다음 연결부터 적용된다.")
-                .str("key", "설정 키 (moonlight_status 의 화질 설정)")
-                .optStr("value", "새 값 (비우면 기본값)")
+        cs.add(Command.of("moonlight_set", Texts.get(R.string.moon_cmd_set_title))
+                .desc(Texts.get(R.string.moon_cmd_set_desc))
+                .str("key", Texts.get(R.string.moon_cmd_set_key))
+                .optStr("value", Texts.get(R.string.moon_cmd_set_value))
                 .body(call -> {
                     String key = call.str("key"), value = call.str("value");
                     Map<String, String[]> all = port.settings();
-                    if (!all.containsKey(key)) throw new Call.BadArgs("모르는 화질 설정: " + key + " — 있는 키: " + String.join(", ", all.keySet()));
+                    if (!all.containsKey(key)) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_unknown_key, key, String.join(", ", all.keySet())));
                     String before = all.get(key)[0];
-                    if (!port.set(key, value)) throw new Call.BadArgs(key + " 에 넣을 수 없는 값: " + value + " — " + all.get(key)[1]);
-                    return Reply.ok("문라이트 " + key + ": " + (before.isEmpty() ? "(기본)" : before) + " → " + (value.isEmpty() ? "(기본)" : value) + " (다음 연결부터)");
+                    if (!port.set(key, value)) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_bad_value, key, value, all.get(key)[1]));
+                    return Reply.ok(Texts.get(R.string.moon_cmd_changed, key,
+                            before.isEmpty() ? Texts.get(R.string.moon_cmd_default) : before, value.isEmpty() ? Texts.get(R.string.moon_cmd_default) : value));
                 }));
-        cs.add(Command.of("moonlight_address", "스트림 PC 주소")
-                .desc("고른 스트림 PC 의 주소들을 보거나 바꾼다. action: list(지금 주소들) · add(다른 주소 더하기: 같은 PC 의 tailnet 주소 등) · "
-                        + "remove(더한 주소 빼기) · set(처음 주소 바꾸기, 끊은 뒤에).")
-                .choice("action", "할 일", true, "list", "add", "remove", "set")
-                .optStr("address", "주소[:포트] (list 는 필요 없음)")
+        cs.add(Command.of("moonlight_address", Texts.get(R.string.moon_cmd_address_title))
+                .desc(Texts.get(R.string.moon_cmd_address_desc))
+                .choice("action", Texts.get(R.string.moon_cmd_address_action), true, "list", "add", "remove", "set")
+                .optStr("address", Texts.get(R.string.moon_cmd_address_arg))
                 .body(call -> {
                     String a = call.str("action"), addr = call.str("address");
-                    if (!a.equals("list") && addr.isEmpty()) throw new Call.BadArgs("address 가 필요해요");
-                    if (addr.contains(" ")) throw new Call.BadArgs("주소에 빈칸을 넣을 수 없어요");
+                    if (!a.equals("list") && addr.isEmpty()) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_address_needed));
+                    if (addr.contains(" ")) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_address_space));
                     switch (a) {
                         case "list": return Reply.ok(port.command("address"));
                         case "add": return Reply.ok(port.command("address add " + addr));
                         case "remove": return Reply.ok(port.command("address rm " + addr));
                         case "set": return Reply.ok(port.command("address " + addr));
-                        default: throw new Call.BadArgs("모르는 action: " + a + " — list | add | remove | set");
+                        default: throw new Call.BadArgs(Texts.get(R.string.moon_cmd_unknown_action, a));
                     }
                 }));
-        cs.add(Command.of("moonlight_pc_remove", "스트림 PC 지우기")
-                .desc("페어링한 스트림 PC 를 Pocketop 의 목록에서 지운다 (PC 쪽 기기 목록은 PC 의 Apollo·Sunshine 웹 화면에서 지운다). 붙어 있던 PC 면 끊는다.")
-                .str("pc", "PC 이름·주소·UUID (moonlight_status 의 목록)")
+        cs.add(Command.of("moonlight_pc_remove", Texts.get(R.string.moon_cmd_remove_title))
+                .desc(Texts.get(R.string.moon_cmd_remove_desc))
+                .str("pc", Texts.get(R.string.moon_cmd_remove_arg))
                 .body(call -> {
                     String r = port.forget(call.str("pc"));
-                    if (r == null) throw new Call.BadArgs("모르는 스트림 PC: " + call.str("pc") + "\n" + port.pcs());
+                    if (r == null) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_unknown_pc, call.str("pc"), port.pcs()));
                     return Reply.ok(r);
                 }));
-        cs.add(Command.of("moonlight_session_quit", "PC 세션 끝내기")
-                .desc("고른 스트림 PC 에서 돌고 있는 스트림 세션(PC 의 앱)을 끝낸다. 스트림에 붙어 있으면 먼저 끊긴다.")
+        cs.add(Command.of("moonlight_session_quit", Texts.get(R.string.moon_cmd_quit_title))
+                .desc(Texts.get(R.string.moon_cmd_quit_desc))
                 .body(call -> Reply.ok(port.command("quit"))));
-        cs.add(Command.of("moonlight_pair", "스트림 PC 페어링")
-                .desc("스트림 PC(Apollo·Sunshine)와 페어링한다. Pocketop 이 PIN 을 만들어 이 도구의 진행 글과 폰 문라이트 페이지에 보인다: "
-                        + "사용자가 PC 의 웹 화면(https://<PC>:47990 → PIN)에 그 PIN 을 넣을 때까지 5분 기다린다. 사용자에게 PIN 을 알려 준다.")
-                .str("address", "스트림 PC 주소[:포트] (IP·이름)")
+        cs.add(Command.of("moonlight_pair", Texts.get(R.string.moon_cmd_pair_title))
+                .desc(Texts.get(R.string.moon_cmd_pair_desc))
+                .str("address", Texts.get(R.string.moon_cmd_pair_arg))
                 .task()
                 .body(call -> {
                     String addr = call.str("address");
-                    if (addr.contains(" ")) throw new Call.BadArgs("주소에 빈칸을 넣을 수 없어요");
+                    if (addr.contains(" ")) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_address_space));
                     String pin = port.startPairing(addr);
-                    String say = "PC 의 Apollo·Sunshine 웹 화면(https://" + addr.replaceAll(":\\d+$", "") + ":47990 → PIN)에 PIN " + pin + " 을 넣으세요. 5분 기다려요";
+                    String say = Texts.get(R.string.moon_cmd_pair_enter, addr.replaceAll(":\\d+$", ""), pin);
                     call.progress(say);
                     try {
                         while (port.pairing()) {
-                            if (call.cancelled()) { port.command("disconnect"); return Reply.fail("페어링을 그만뒀어요"); }
+                            if (call.cancelled()) { port.command("disconnect"); return Reply.fail(Texts.get(R.string.moon_cmd_pair_stopped)); }
                             Thread.sleep(500);
                         }
                     } finally { port.pairingOver(); }
                     String status = port.status();
-                    return port.paired() ? Reply.ok(status) : Reply.fail("PIN 은 " + pin + " 이었어요. 결과: " + status);
+                    return port.paired() ? Reply.ok(status) : Reply.fail(Texts.get(R.string.moon_cmd_pair_failed, pin, status));
                 }));
     }
 }

@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,7 +30,7 @@ public final class McpStatus {
         synchronized (waits) {
             if (waits.isEmpty()) return null;
             String first = waits.values().iterator().next();
-            return "Claude 가 입력을 기다려요: " + first + (waits.size() > 1 ? " 외 " + (waits.size() - 1) + "건" : "");
+            return waits.size() > 1 ? Texts.get(R.string.wait_more, first, waits.size() - 1) : Texts.get(R.string.wait_one, first);
         }
     }
 

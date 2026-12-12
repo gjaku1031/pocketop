@@ -75,7 +75,7 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
             out.add(new Row(RATE_LABEL, hz > 0 ? hzText(hz) : "—", Row.Kind.RATES));
         }
         out.add(new Row("폰 터미널 글자 크기", phoneTextSize + "px"));
-        out.add(new Row("기준 화면", pacer.sub));
+        out.add(new Row("기준 화면", pacer.sub()));
         return out;
     }
 

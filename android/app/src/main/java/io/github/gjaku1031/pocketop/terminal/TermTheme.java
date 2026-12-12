@@ -1,5 +1,9 @@
 package io.github.gjaku1031.pocketop.terminal;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -31,6 +35,9 @@ public final class TermTheme {
         this.palette = palette == null ? null : Arrays.copyOf(palette, 16);
     }
 
+    /** 보일 이름. 내장 기본만 앱의 언어로 바뀐다: name 은 설정에 저장되는 열쇠라 언어와 상관없이 같다 */
+    public String label() { return name.equals(DEFAULT) ? Texts.get(R.string.theme_default) : name; }
+
     public int[] palette16() { return palette == null ? null : palette.clone(); }
 
     /** 네이티브에 넘길 배열 {글자, 바탕, 커서, 팔레트 256칸} (팔레트가 없으면 앞의 셋만) */
@@ -58,8 +65,10 @@ public final class TermTheme {
     }
 
     /** 처음 것이 기본 (예전 Deck 과 같은 검정 바탕·밝은 회색 글자, 내장 팔레트) */
+    @NotShown("설정에 저장되는 열쇠, 보일 때는 label()")
+    private static final String DEFAULT = "Pocketop 기본";
     public static final List<TermTheme> BUILT_IN = Collections.unmodifiableList(Arrays.asList(
-            new TermTheme("Pocketop 기본", 0xE6E6E6, 0x000000, -1, null),
+            new TermTheme(DEFAULT, 0xE6E6E6, 0x000000, -1, null),
             new TermTheme("Catppuccin Mocha", 0xCDD6F4, 0x1E1E2E, 0xF5E0DC, hex(
                     "45475A", "F38BA8", "A6E3A1", "F9E2AF", "89B4FA", "F5C2E7", "94E2D5", "BAC2DE",
                     "585B70", "F38BA8", "A6E3A1", "F9E2AF", "89B4FA", "F5C2E7", "94E2D5", "A6ADC8")),

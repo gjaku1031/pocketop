@@ -1,11 +1,16 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 설정 명령 (#301 기능 표 "전체 설정 값 → MCP settings.* (+reset)"): {@code settings_list·get·set·reset}.
@@ -35,25 +40,25 @@ public final class SettingsCommands {
     private SettingsCommands() { }
 
     public static void add(Commands cs, Port port) {
-        cs.add(Command.of("settings_list", "설정 목록")
-                .desc("Pocketop 설정의 모든 키와 지금 값·기본값·넣을 수 있는 값을 보여 준다. 설정을 바꾸기 전에 먼저 부른다.")
+        cs.add(Command.of("settings_list", Texts.get(R.string.set_list_title))
+                .desc(Texts.get(R.string.set_list_desc))
                 .readOnly()
                 .body(call -> {
                     StringBuilder sb = new StringBuilder();
                     for (String k : keys()) sb.append(line(port, k)).append('\n');
                     return Reply.ok(sb.toString().trim());
                 }));
-        cs.add(Command.of("settings_get", "설정 보기")
-                .desc("Pocketop 설정 하나의 지금 값·기본값·넣을 수 있는 값.")
-                .str("key", "설정 키 (settings_list 의 키)")
+        cs.add(Command.of("settings_get", Texts.get(R.string.set_get_title))
+                .desc(Texts.get(R.string.set_get_desc))
+                .str("key", Texts.get(R.string.set_get_key))
                 .readOnly()
                 .body(call -> {
                     return Reply.ok(line(port, known(call.str("key"))));
                 }));
-        cs.add(Command.of("settings_set", "설정 바꾸기")
-                .desc("Pocketop 설정 하나를 바꾼다. 바로 화면에 반영된다. 넣을 수 있는 값은 settings_get 으로 본다. 되돌리려면 settings_reset.")
-                .str("key", "설정 키")
-                .str("value", "새 값 (숫자는 숫자 그대로, 선택 항목은 값 이름)")
+        cs.add(Command.of("settings_set", Texts.get(R.string.set_set_title))
+                .desc(Texts.get(R.string.set_set_desc))
+                .str("key", Texts.get(R.string.set_set_key))
+                .str("value", Texts.get(R.string.set_set_value))
                 .body(call -> {
                     String k = known(call.str("key"));
                     Object before = port.stored(k);
@@ -62,16 +67,16 @@ public final class SettingsCommands {
                     port.applied(k);
                     return Reply.ok(label(k) + " (" + k + "): " + show(k, before) + " → " + show(k, v));
                 }));
-        cs.add(Command.of("settings_reset", "설정 기본값으로")
-                .desc("Pocketop 설정을 기본값으로 되돌린다. key 를 주면 그 설정만, 안 주면 모든 설정을 (문라이트 PC 는 그대로).")
-                .optStr("key", "설정 키 (비우면 전부)")
+        cs.add(Command.of("settings_reset", Texts.get(R.string.set_reset_title))
+                .desc(Texts.get(R.string.set_reset_desc))
+                .optStr("key", Texts.get(R.string.set_reset_key))
                 .body(call -> {
                     if (call.has("key") && !call.str("key").isEmpty()) {
                         String k = known(call.str("key"));
                         Object before = port.stored(k);
                         port.store(k, null);
                         port.applied(k);
-                        return Reply.ok(label(k) + " (" + k + "): " + show(k, before) + " → 기본값 " + show(k, null));
+                        return Reply.ok(Texts.get(R.string.set_reset_one, label(k), k, show(k, before), show(k, null)));
                     }
                     List<String> changed = new ArrayList<>();
                     for (String k : keys()) {
@@ -80,7 +85,7 @@ public final class SettingsCommands {
                         port.applied(k);
                         changed.add(k);
                     }
-                    return Reply.ok(changed.isEmpty() ? "모든 설정이 이미 기본값이에요" : "기본값으로 되돌린 설정 " + changed.size() + "개: " + String.join(", ", changed));
+                    return Reply.ok(changed.isEmpty() ? Texts.get(R.string.set_reset_nothing) : Texts.get(R.string.set_reset_done, changed.size(), String.join(", ", changed)));
                 }));
     }
 
@@ -100,15 +105,15 @@ public final class SettingsCommands {
         if (keys().contains(key)) return key;
         // 대소문자만 다른 키는 받아 준다
         for (String k : keys()) if (k.equalsIgnoreCase(key)) return k;
-        throw new Call.BadArgs("모르는 설정 키: " + key + " — 있는 키: " + String.join(", ", keys()));
+        throw new Call.BadArgs(Texts.get(R.string.set_unknown, key, String.join(", ", keys())));
     }
 
     static String label(String key) {
         DeckSettings.Item i = item(key);
-        if (i != null) return i.label;
+        if (i != null) return i.label();
         switch (key) {
-            case DeckSettings.TERM_THEME: return "터미널 색 테마";
-            default: return "폰 터미널 글자 크기";
+            case DeckSettings.TERM_THEME: return Texts.get(R.string.set_theme);
+            default: return Texts.get(R.string.set_phone_font);
         }
     }
 
@@ -117,24 +122,27 @@ public final class SettingsCommands {
         DeckSettings.Item i = item(key);
         if (i instanceof DeckSettings.Slider) {
             DeckSettings.Slider s = (DeckSettings.Slider) i;
-            return num(s, s.min) + "~" + num(s, s.max) + s.unit + (s.integer ? " (정수)" : "");
+            return num(s, s.min) + "~" + num(s, s.max) + s.unit + (s.integer ? " " + Texts.get(R.string.set_integer) : "");
         }
         if (i instanceof DeckSettings.Choice) {
             DeckSettings.Choice c = (DeckSettings.Choice) i;
             StringBuilder sb = new StringBuilder();
-            for (int n = 0; n < c.values.length; n++) sb.append(n > 0 ? " | " : "").append(c.values[n]).append("(").append(c.labels[n]).append(")");
-            if (c.custom()) sb.append(" | 커스텀: ").append(c.customMin).append("~").append(c.customMax).append(" 정수");
+            for (int n = 0; n < c.values.length; n++) sb.append(n > 0 ? " | " : "").append(c.values[n]).append("(").append(c.label(n)).append(")");
+            if (c.custom()) sb.append(" | ").append(Texts.get(R.string.set_custom, String.valueOf(c.customMin), String.valueOf(c.customMax)));
             return sb.toString();
         }
-        return String.join(" | ", themeNames(port));   // TERM_THEME (EXTRA 는 이것 하나)
+        return themeNames(port);   // TERM_THEME (EXTRA 는 이것 하나)
     }
 
-    private static List<String> themeNames(Port port) {
-        List<String> names = new ArrayList<>();
-        for (TermTheme t : port.importedThemes()) names.add(t.name);
-        for (TermTheme t : TermTheme.BUILT_IN) if (!names.contains(t.name)) names.add(t.name);
-        return names;
+    /** 이름 → 테마 (가져온 것이 먼저) */
+    private static Map<String, TermTheme> themes(Port port) {
+        Map<String, TermTheme> all = new LinkedHashMap<>();
+        for (TermTheme t : port.importedThemes()) all.put(t.name, t);
+        for (TermTheme t : TermTheme.BUILT_IN) all.putIfAbsent(t.name, t);
+        return all;
     }
+
+    private static String themeNames(Port port) { return themes(port).values().stream().map(TermTheme::label).collect(Collectors.joining(" | ")); }
 
     private static String num(DeckSettings.Slider s, float v) { return s.integer ? String.valueOf((int) v) : trim(v); }
 
@@ -149,8 +157,8 @@ public final class SettingsCommands {
         if (i instanceof DeckSettings.Slider) return num((DeckSettings.Slider) i, ((DeckSettings.Slider) i).def);
         if (i instanceof DeckSettings.Choice) return ((DeckSettings.Choice) i).def;
         switch (key) {
-            case DeckSettings.TERM_THEME: return TermTheme.BUILT_IN.get(0).name;
-            default: return "(모니터 글자 크기)";
+            case DeckSettings.TERM_THEME: return TermTheme.BUILT_IN.get(0).label();
+            default: return Texts.get(R.string.set_phone_font_default);
         }
     }
 
@@ -159,12 +167,13 @@ public final class SettingsCommands {
         if (stored == null) return def(key);
         if (stored instanceof Float) return trim((Float) stored);
         String s = String.valueOf(stored);
+        if (key.equals(DeckSettings.TERM_THEME) && s.equals(TermTheme.BUILT_IN.get(0).name)) return def(key);
         return s.isEmpty() ? def(key) : s;
     }
 
     private static String line(Port port, String key) {
         Object v = port.stored(key);
-        return key + " = " + show(key, v) + (v == null ? " (기본값)" : " (기본값 " + def(key) + ")") + " — " + label(key) + " [" + allowed(port, key) + "]";
+        return key + " = " + show(key, v) + " " + (v == null ? Texts.get(R.string.set_line_is_default) : Texts.get(R.string.set_line_default, def(key))) + " — " + label(key) + " [" + allowed(port, key) + "]";
     }
 
     /** 글로 받은 값을 저장할 꼴로. 맞지 않으면 {@link Call.BadArgs} (범위·고를 값을 알린다) */
@@ -174,7 +183,7 @@ public final class SettingsCommands {
         if (i instanceof DeckSettings.Slider) {
             DeckSettings.Slider s = (DeckSettings.Slider) i;
             float f = number(key, t, s.unit);
-            if (f < s.min - 1e-4f || f > s.max + 1e-4f) throw new Call.BadArgs(label(key) + " (" + key + ") 은 " + allowed(port, key) + " 이에요: " + t);
+            if (f < s.min - 1e-4f || f > s.max + 1e-4f) throw new Call.BadArgs(Texts.get(R.string.set_out_of_range, label(key), key, allowed(port, key), t));
             if (s.integer) return Math.round(f);
             return f;
         }
@@ -183,14 +192,14 @@ public final class SettingsCommands {
             String v = c.pick(t);
             if (v != null) {
                 if (key.equals(DeckSettings.TERM_FONT) && v.equals("file") && !port.hasUserFont())
-                    throw new Call.BadArgs("고른 글꼴 파일이 아직 없어요. 먼저 font_import 로 ttf·otf 파일을 가져오세요");
+                    throw new Call.BadArgs(Texts.get(R.string.set_no_font));
                 return v;
             }
-            throw new Call.BadArgs(label(key) + " (" + key + ") 에 넣을 수 있는 값: " + allowed(port, key) + " — 받은 값: " + t);
+            throw new Call.BadArgs(Texts.get(R.string.set_not_a_choice, label(key), key, allowed(port, key), t));
         }
         // TERM_THEME (EXTRA 는 이것 하나)
-        for (String n : themeNames(port)) if (n.equalsIgnoreCase(t)) return n;
-        throw new Call.BadArgs("모르는 색 테마: " + t + " — 있는 테마: " + String.join(" | ", themeNames(port)));
+        for (TermTheme n : themes(port).values()) if (n.label().equalsIgnoreCase(t) || n.name.equalsIgnoreCase(t)) return n.name;
+        throw new Call.BadArgs(Texts.get(R.string.set_unknown_theme, t, themeNames(port)));
     }
 
     private static float number(String key, String t, String unit) {
@@ -199,6 +208,6 @@ public final class SettingsCommands {
             float f = Float.parseFloat(n);
             if (!Float.isNaN(f) && !Float.isInfinite(f)) return f;
         } catch (NumberFormatException ignored) { }
-        throw new Call.BadArgs(label(key) + " (" + key + ") 은 숫자여야 해요: " + t);
+        throw new Call.BadArgs(Texts.get(R.string.set_number, label(key), key, t));
     }
 }

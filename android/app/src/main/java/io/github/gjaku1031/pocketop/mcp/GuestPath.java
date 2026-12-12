@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.io.File;
 import java.nio.file.Paths;
 
@@ -19,7 +22,7 @@ public final class GuestPath {
     @android.annotation.SuppressLint("SdCardPath")   // 게스트 안의 이름이다: LinuxRuntime.binds 가 폰 저장소를 게스트의 /sdcard 로 묶는다
     public static File host(File root, String home, File shared, String guestPath) {
         String p = guestPath == null ? "" : guestPath.trim();
-        if (p.isEmpty()) throw new Call.BadArgs("경로가 비어 있어요");
+        if (p.isEmpty()) throw new Call.BadArgs(Texts.get(R.string.cmd_path_empty));
         if (p.equals("~")) p = home;
         else if (p.startsWith("~/")) p = home + p.substring(1);
         else if (!p.startsWith("/")) p = home + "/" + p;

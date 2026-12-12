@@ -125,7 +125,7 @@ final class GuestTar {
     static ShownFailure failed(String what, int code, File log) {
         String t = tail(log);
         Log.w(TAG, what + " — tar 종료 " + code + ": " + t);
-        String why = t.contains("No space left") ? FailureText.Reason.SPACE.text
+        String why = t.contains("No space left") ? FailureText.Reason.SPACE.text()
                 : "tar 가 " + code + " 로 끝났어요. 자세한 것은 Claude 에게 '앱 로그 봐 줘' 라고 하세요";
         return new ShownFailure(what + ": " + why);
     }

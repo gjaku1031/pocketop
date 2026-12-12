@@ -232,4 +232,369 @@
     <string name="backup_export_desc">Export settings, app files (Moonlight pairing keys and so on) and all of Ubuntu as one password-encrypted file in Download/Pocketop on the phone (/sdcard/Download/Pocketop/ in the guest). Takes a few minutes and closes the Ubuntu desktop. Never pass the password as an argument: the user enters it twice in a window in Pocketop on the phone.</string>
     <string name="backup_import_desc">Import settings, app files and Ubuntu from a Pocketop backup file (.deckbak): the current Ubuntu and settings are replaced and Pocketop restarts. Nothing is replaced until the whole file has been unpacked and checked, so a failure leaves everything as it was. The user enters the password in a window in Pocketop on the phone.</string>
     <string name="update_install_desc">Install the downloaded Pocketop version. The Android install prompt opens on the phone (if it does not, open Pocketop on the phone and tap Install) and the user must tap Update. Installing restarts Pocketop and ends terminal and desktop sessions: tell the user first.</string>
+
+    <!-- 예외 종류로 고른 실패의 까닭 (failure/FailureText). "무엇이 안 됐는지: " 뒤에 붙는다 -->
+    <string name="fail_space">The phone is out of storage. Free up some space and try again</string>
+    <string name="fail_permission">Permission denied. If it’s a file, choose it again</string>
+    <string name="fail_not_found">File not found. Check that it’s still there</string>
+    <string name="fail_no_host">Couldn’t find that address. Check the address and your internet or VPN connection</string>
+    <string name="fail_no_response">The other side isn’t responding. Check that it’s on and on the same network or VPN</string>
+    <string name="fail_timeout">No answer in time. Check the connection and try again</string>
+    <string name="fail_secure">Couldn’t make a secure connection. Check that the phone’s clock is right and try again</string>
+    <string name="fail_dropped">The connection was lost. Try again</string>
+    <string name="fail_truncated">The data ended too early. Check that the file is complete</string>
+    <string name="fail_stopped">It was interrupted. Try again</string>
+    <string name="fail_memory">Not enough memory. Close other apps and try again</string>
+    <string name="fail_other">Unknown reason. For details, tell Claude “check the app log”</string>
+
+    <!-- 명령 코어의 답과 진행 (mcp/Commands, Call, GuestPath). 폰 알림에도 나온다 -->
+    <string name="cmd_missing">Usage: %1$s — %2$s is missing</string>
+    <string name="cmd_stopped">%1$s: cancelled</string>
+    <string name="cmd_failed">%1$s failed</string>
+    <string name="cmd_integer">%1$s must be a whole number: %2$s</string>
+    <string name="cmd_bool">%1$s must be true or false: %2$s</string>
+    <string name="cmd_path_empty">The path is empty</string>
+
+    <!-- 사람의 답을 기다리는 일 (mcp/McpStatus): 폰 머리줄과 deck_status 에 -->
+    <string name="wait_in_claude">%1$s (confirm it in Claude Code)</string>
+    <string name="wait_one">Claude is waiting for input: %1$s</string>
+    <string name="wait_more">Claude is waiting for input: %1$s and %2$d more</string>
+
+    <!-- 예약한 일의 상태와 결과 (mcp/Jobs): 폰 머리줄과 deck_status 에 -->
+    <string name="job_installed">Installed (version %1$d)</string>
+    <string name="job_not_installed">Not installed (still version %1$d). Check update_status</string>
+    <string name="job_interrupted">Pocketop restarted before it finished (last progress: %1$s)</string>
+    <string name="job_busy">%1$s: an earlier scheduled job is still running (%2$s)</string>
+    <string name="job_soon">starting soon</string>
+    <string name="job_accepted">%1$s is scheduled and starts soon — this session may be cut off. See “Last scheduled job” in deck_status for the result</string>
+    <string name="job_done">done</string>
+    <string name="job_failed">failed</string>
+    <string name="job_scheduled">scheduled</string>
+    <string name="job_doing">in progress</string>
+
+    <!-- MCP 도구 목록과 서버의 답 (mcp/McpServer) -->
+    <string name="mcp_expired">%1$s: the call that was waiting for confirmation is already over (it timed out or Pocketop restarted). Call it again from the start</string>
+    <string name="mcp_tag_scheduled">[Scheduled: answers right away and runs shortly after. This session may be cut off. The result is “Last scheduled job” in deck_status.]</string>
+    <string name="mcp_internal">%1$s failed: an error inside Pocketop (check the app log)</string>
+
+    <!-- 우분투 명령의 설명과 답 (mcp/GuestCommands) -->
+    <string name="ubuntu_status_title">Ubuntu status</string>
+    <string name="ubuntu_status_desc">Install state of the guest Ubuntu: base version, guest revision (applied/wanted by Pocketop — an update is needed if they differ), desktop, and any install job running now.</string>
+    <string name="ubuntu_refresh_title">Update Ubuntu</string>
+    <string name="ubuntu_refresh_desc">Bring the guest Ubuntu to the revision Pocketop wants (reruns deck-guest-setup: required packages and locales). Takes a few minutes. Files and home are kept. Use it when the guest revision is lower than the wanted one (ubuntu_status).</string>
+    <string name="ubuntu_desktop_title">Install Ubuntu desktop</string>
+    <string name="ubuntu_desktop_desc">Download and install the Ubuntu desktop (KDE Plasma, stage 2). Downloads about 4.6 GB and takes tens of minutes. An interrupted install resumes.</string>
+    <string name="ubuntu_replace_title">Replace Ubuntu</string>
+    <string name="ubuntu_replace_desc">Install the guest Ubuntu again from the official base (stage 1 again, downloads 0.7 GB). With keep_home=true, /home/ubuntu (files, ssh keys, Claude settings) moves to the new Ubuntu, and installed packages and the desktop are lost. keep_home=false is a reset: everything is erased, home included. All guest programs stop, so this session ends too. Install the desktop again afterwards with ubuntu_desktop_install.</string>
+    <string name="ubuntu_replace_arg">true = keep home (reinstall), false = erase everything (reset)</string>
+    <string name="ubuntu_reinstall">Reinstall Ubuntu (keep home)</string>
+    <string name="ubuntu_reset">Reset Ubuntu (erase home)</string>
+    <string name="ubuntu_busy">Another install job is already running (%1$s)</string>
+    <string name="ubuntu_wait_stopped">%1$s: stopped waiting. The job keeps running (see ubuntu_status)</string>
+    <string name="ubuntu_failed">%1$s failed: %2$s\nEnd of the log:\n%3$s</string>
+    <string name="ubuntu_done">%1$s: done. %2$s</string>
+
+    <!-- 업데이트 명령의 설명과 답 (mcp/UpdateCommands) -->
+    <string name="update_status_title">Update status</string>
+    <string name="update_status_desc">Installed Pocketop version, whether a new version is available, download and install state, and whether there is a token and how many days until it expires.</string>
+    <string name="update_check_title">Check for updates</string>
+    <string name="update_check_desc">Check the latest Pocketop release now (normally checked automatically every hour).</string>
+    <string name="update_download_title">Download update</string>
+    <string name="update_download_desc">Download the APK of the new Pocketop version (install it with update_install). Only when a new version is available (update_status).</string>
+    <string name="update_already">Already downloaded (version %1$d). Install it with update_install</string>
+    <string name="update_none">There is no new version to download. %1$s</string>
+    <string name="update_downloading">Downloading %1$d%%</string>
+    <string name="update_downloaded">Downloaded (version %1$d). Install it with update_install — Pocketop restarts and the session is cut off</string>
+    <string name="update_not_downloaded">Couldn’t download. %1$s</string>
+    <string name="update_install_title">Install update</string>
+    <string name="update_not_ready">No downloaded version (run update_download first). %1$s</string>
+    <string name="update_waiting">Waiting for the install to be confirmed on the phone (version %1$d)</string>
+    <string name="update_not_installed">Not installed (cancelled or failed). %1$s</string>
+    <string name="update_no_answer">The install was never confirmed. %1$s</string>
+    <string name="update_token_set_title">Set update token</string>
+    <string name="update_token_hint">GitHub token (github_pat_…)</string>
+    <string name="update_token_saved">Token saved. %1$s</string>
+    <string name="update_token_clear_title">Delete update token</string>
+    <string name="update_token_clear_desc">Delete the saved GitHub token. If the repository is private, update checks then fail because a token is needed.</string>
+    <string name="update_token_none">There is no saved token</string>
+    <string name="update_token_cleared">Token deleted</string>
+
+    <!-- 백업 명령의 설명과 답 (mcp/BackupCommands) -->
+    <string name="backup_export_title">Export Pocketop backup</string>
+    <string name="backup_password_new">Choose a backup password</string>
+    <string name="backup_password_new_hint">New password (at least %1$d characters; there’s no way to recover it)</string>
+    <string name="backup_password_none">Not exported because no password was entered</string>
+    <string name="backup_password_short">The password must be at least %1$d characters. Call this again</string>
+    <string name="backup_password_again">Backup password again</string>
+    <string name="backup_password_again_hint">The same password again</string>
+    <string name="backup_password_differs">Not exported because the two passwords didn’t match. Call this again</string>
+    <string name="backup_saved">Backup saved: %1$s (/sdcard/Download/Pocketop/ in the guest). It can’t be opened without the password</string>
+    <string name="backup_import_title">Import Pocketop backup</string>
+    <string name="backup_import_arg">Guest path of the backup file (leave empty for the newest backup in Download/Pocketop)</string>
+    <string name="backup_password">Backup password</string>
+    <string name="backup_password_of">Password for %1$s</string>
+    <string name="backup_import_no_password">Not imported because no password was entered</string>
+    <string name="backup_import_job">Import backup</string>
+    <string name="backup_imported">Imported from %1$s. Pocketop was restarted</string>
+    <string name="backup_imported_notice">Backup imported</string>
+
+    <!-- 파일로 주고받는 명령의 설명과 답 (mcp/FileCommands) -->
+    <string name="file_settings_export_title">Export settings</string>
+    <string name="file_settings_export_desc">Write Pocketop settings and Moonlight settings (quality and paired PCs) to one JSON file (tokens and ssh keys are not included). path is a guest path (phone storage is /sdcard/…).</string>
+    <string name="file_settings_export_arg">Guest path of the file to write (for example ~/deck-settings.json)</string>
+    <string name="file_settings_exported">Settings exported: %1$s (size in bytes: %2$d)</string>
+    <string name="file_settings_import_title">Import settings</string>
+    <string name="file_settings_import_desc">Import settings from a file made by settings_export: replaces the current settings and restarts Pocketop (terminal and ssh connections are cut off). Values this Pocketop can’t read are skipped and reported.</string>
+    <string name="file_settings_import_arg">Guest path of the file to read</string>
+    <string name="file_restarted">%1$s Pocketop was restarted</string>
+    <string name="file_font_title">Import terminal font</string>
+    <string name="file_font_desc">Import a font file (ttf or otf) as the terminal font and switch to it right away (setting termFont = file). It has to be a monospace font for the text to line up.</string>
+    <string name="file_font_arg">Guest path of the font file</string>
+    <string name="file_font_done">Terminal font changed to %1$s (to undo: settings_reset termFont)</string>
+    <string name="file_theme_title">Import terminal color theme</string>
+    <string name="file_theme_desc">Import a ghostty or kitty color theme file (text with background and foreground) and switch to it right away. Choose a theme with settings_set termTheme &lt;name>.</string>
+    <string name="file_theme_arg">Guest path of the theme file</string>
+    <string name="file_theme_arg_name">Theme name (“Imported theme N” if empty)</string>
+    <string name="file_theme_done">Color theme imported and applied: %1$s</string>
+
+    <!-- 문라이트 명령의 설명과 답 (mcp/MoonlightCommands, DeckMcp) -->
+    <string name="moon_cmd_status_title">Moonlight status</string>
+    <string name="moon_cmd_status_desc">State of the Moonlight stream (connected or not), the paired streaming PCs and the selected one, and the current quality settings.</string>
+    <string name="moon_cmd_status">%1$s\n\nStreaming PCs:\n%2$s\n\nQuality settings (moonlight_set):\n%3$s</string>
+    <string name="moon_cmd_default">(default)</string>
+    <string name="moon_cmd_set_title">Change Moonlight quality</string>
+    <string name="moon_cmd_set_desc">Change one Moonlight quality setting (res, fps, bitrate, codec and so on — see moonlight_status for keys and allowed values). Leave value empty for the default. Applies from the next connection.</string>
+    <string name="moon_cmd_set_key">Setting key (quality settings in moonlight_status)</string>
+    <string name="moon_cmd_set_value">New value (default if empty)</string>
+    <string name="moon_cmd_unknown_key">Unknown quality setting: %1$s — available keys: %2$s</string>
+    <string name="moon_cmd_bad_value">Value not allowed for %1$s: %2$s — %3$s</string>
+    <string name="moon_cmd_changed">Moonlight %1$s: %2$s → %3$s (from the next connection)</string>
+    <string name="moon_cmd_address_title">Streaming PC addresses</string>
+    <string name="moon_cmd_address_desc">Show or change the addresses of the selected streaming PC. action: list (current addresses) · add (another address, such as the same PC’s tailnet address) · remove (an added address) · set (change the first address, after disconnecting).</string>
+    <string name="moon_cmd_address_action">What to do</string>
+    <string name="moon_cmd_address_arg">address[:port] (not needed for list)</string>
+    <string name="moon_cmd_address_needed">address is required</string>
+    <string name="moon_cmd_address_space">The address can’t contain spaces</string>
+    <string name="moon_cmd_unknown_action">Unknown action: %1$s — list | add | remove | set</string>
+    <string name="moon_cmd_remove_title">Remove streaming PC</string>
+    <string name="moon_cmd_remove_desc">Remove a paired streaming PC from Pocketop’s list (remove this device on the PC in Apollo’s or Sunshine’s web page). Disconnects it if it is connected.</string>
+    <string name="moon_cmd_remove_arg">PC name, address or UUID (listed in moonlight_status)</string>
+    <string name="moon_cmd_unknown_pc">Unknown streaming PC: %1$s\n%2$s</string>
+    <string name="moon_cmd_removed">Removed: %1$s</string>
+    <string name="moon_cmd_quit_title">End PC session</string>
+    <string name="moon_cmd_quit_desc">End the stream session (the app on the PC) running on the selected streaming PC. If the stream is connected, it is disconnected first.</string>
+    <string name="moon_cmd_pair_title">Pair streaming PC</string>
+    <string name="moon_cmd_pair_desc">Pair with a streaming PC (Apollo or Sunshine). Pocketop makes a PIN and shows it in this tool’s progress and on the phone’s Moonlight page, then waits 5 minutes for the user to enter it in the PC’s web page (https://&lt;PC>:47990 → PIN). Tell the user the PIN.</string>
+    <string name="moon_cmd_pair_arg">Streaming PC address[:port] (IP or name)</string>
+    <string name="moon_cmd_pair_enter">Enter PIN %2$s in Apollo’s or Sunshine’s web page on the PC (https://%1$s:47990 → PIN). Waiting 5 minutes</string>
+    <string name="moon_cmd_pair_stopped">Pairing cancelled</string>
+    <string name="moon_cmd_pair_failed">The PIN was %1$s. Result: %2$s</string>
+    <string name="moon_cmd_pair_not_started">Couldn’t start pairing: %1$s</string>
+    <string name="moon_cmd_no_pcs">(no paired PC — moonlight_pair)</string>
+    <string name="moon_set_res">Resolution, width x height (for example 2560x1440). Default: the monitor’s resolution</string>
+    <string name="moon_set_fps">Frames per second (for example 60 or 59.94). Default: the refresh rate measured on the monitor</string>
+    <string name="moon_set_bitrate">Bitrate in kbps (0–500000, 0 = automatic from resolution and fps)</string>
+    <string name="moon_set_codec">Codec: auto | h264 | hevc | av1</string>
+    <string name="moon_set_ull">Low-latency decoding: on | off (default on)</string>
+    <string name="moon_set_app">Name of the app to launch on the PC (default %1$s)</string>
+    <string name="moon_set_pacing">Frame pacing: deck | balanced | latency (default deck = built-in pacer)</string>
+    <string name="moon_set_margin">Display margin in ms (0–16)</string>
+    <string name="moon_set_slack">Slack for late frames in ms (0–60, default 16)</string>
+
+    <!-- 로그 명령의 설명과 답 (mcp/LogCommands) -->
+    <string name="log_app">the whole Pocketop app (logcat)</string>
+    <string name="log_terminal">phone terminal, herdr setup and key routing</string>
+    <string name="log_desktop">Ubuntu desktop, compositor and sound (logcat)</string>
+    <string name="log_moonlight">Moonlight stream (logcat, recent only)</string>
+    <string name="log_moonlight_file">Moonlight log file (connections, 10-second stats, stutter; end of the current file — the previous one is stream.log.1)</string>
+    <string name="log_update">Pocketop updates</string>
+    <string name="log_pacesetter">reference display</string>
+    <string name="log_mcp">MCP server and commands</string>
+    <string name="log_ubuntu_install">Ubuntu install and update log file</string>
+    <string name="log_desktop_apps">desktop app output file (KWin, plasmashell, Chrome)</string>
+    <string name="log_compositor">compositor stats file (stats and pace every 10 seconds)</string>
+    <string name="log_read_title">Read logs</string>
+    <string name="log_read_desc">Read the end of Pocketop’s logs. source: %1$s. Secrets are masked.</string>
+    <string name="log_read_source">Which log</string>
+    <string name="log_read_lines">Lines from the end (default %1$d, at most %2$d)</string>
+    <string name="log_read_grep">Only lines matching this regular expression</string>
+    <string name="log_unknown">Unknown log: %1$s — %2$s</string>
+    <string name="log_bad_grep">Couldn’t read the grep regular expression: %1$s</string>
+    <string name="log_no_file">Nothing logged (%1$s: no file yet)</string>
+    <string name="log_empty">Nothing logged (%1$s)</string>
+    <string name="log_cut">(earlier lines left out: %1$d — raise lines or narrow it down with grep)</string>
+    <string name="log_export_title">Export logs</string>
+    <string name="log_export_desc">Make one diagnostic log file (Pocketop version and device, logcat, end of the desktop logs) in the phone’s Download/Pocketop folder. The guest sees it in /sdcard/Download/Pocketop/.</string>
+    <string name="log_exported">Logs saved: %1$s (open the file and remove anything private before sharing it)</string>
+
+    <!-- 기준 화면 명령의 설명과 답 (mcp/PacesetterCommands, DeckMcp) -->
+    <string name="pace_status_title">Reference display status</string>
+    <string name="pace_status_desc">Whether the reference display (the display Android times its frames to) is the monitor, and if not, why and what to do. Turn it on or off with settings_set pacesetter on|off.</string>
+    <string name="pace_apply_title">Set reference display again</string>
+    <string name="pace_apply_desc">Make the monitor the reference display again now (this happens automatically whenever a monitor is plugged in; use it when that failed). Returns the resulting status.</string>
+    <string name="pace_pair_title">Pair wireless debugging</string>
+    <string name="pace_pair_desc">Pair Pocketop with this phone’s wireless debugging (needed once to set the reference display). The phone shows a notification asking for the code and opens Developer options: the user keeps Wireless debugging > “Pair device with pairing code” open and enters the 6-digit code in the notification’s reply field. The code is not an argument here.</string>
+    <string name="pace_pair_waiting">Waiting for the 6-digit pairing code in the phone notification</string>
+    <string name="pace_pair_stopped">Stopped waiting. Pairing still continues if the code is entered in the notification</string>
+    <string name="pace_pair_not_started">Couldn’t start pairing: %1$s — %2$s</string>
+    <string name="pace_remind_title">Wireless debugging reminder</string>
+    <string name="pace_remind_desc">Show a phone notification asking to turn on wireless debugging (it turns off when the phone restarts). When the user taps it and turns it on in Developer options, the reference display is set again right away.</string>
+    <string name="pace_reminded">The notification is on the phone. Once the user taps it and turns on wireless debugging, the reference display is set again right away</string>
+    <string name="pace_line">Reference display: %1$s</string>
+    <string name="pace_setting_off">(setting pacesetter = off)</string>
+    <string name="pace_not_monitor">A monitor is connected but isn’t the reference display</string>
+
+    <!-- 설정 명령의 설명과 답 (mcp/SettingsCommands) -->
+    <string name="set_list_title">List settings</string>
+    <string name="set_list_desc">Show every Pocketop setting with its current value, default and allowed values. Call this before changing a setting.</string>
+    <string name="set_get_title">Show setting</string>
+    <string name="set_get_desc">Current value, default and allowed values of one Pocketop setting.</string>
+    <string name="set_get_key">Setting key (from settings_list)</string>
+    <string name="set_set_title">Change setting</string>
+    <string name="set_set_desc">Change one Pocketop setting. It takes effect on screen right away. See allowed values with settings_get. Undo with settings_reset.</string>
+    <string name="set_set_key">Setting key</string>
+    <string name="set_set_value">New value (numbers as they are, choices by value name)</string>
+    <string name="set_reset_title">Reset settings</string>
+    <string name="set_reset_desc">Put Pocketop settings back to their defaults: only the given key, or every setting if no key is given (Moonlight PCs are kept).</string>
+    <string name="set_reset_key">Setting key (all settings if empty)</string>
+    <string name="set_reset_one">%1$s (%2$s): %3$s → default %4$s</string>
+    <string name="set_reset_nothing">Every setting is already at its default</string>
+    <string name="set_reset_done">Settings reset (%1$d): %2$s</string>
+    <string name="set_unknown">Unknown setting key: %1$s — available keys: %2$s</string>
+    <string name="set_theme">Terminal color theme</string>
+    <string name="set_phone_font">Phone terminal text size</string>
+    <string name="set_phone_font_default">(monitor text size)</string>
+    <string name="set_integer">(whole number)</string>
+    <string name="set_custom">custom: whole number %1$s–%2$s</string>
+    <string name="set_line_is_default">(default)</string>
+    <string name="set_line_default">(default %1$s)</string>
+    <string name="set_out_of_range">%1$s (%2$s) must be %3$s: %4$s</string>
+    <string name="set_no_font">There is no font file yet. Import a ttf or otf file with font_import first</string>
+    <string name="set_not_a_choice">Allowed values for %1$s (%2$s): %3$s — got: %4$s</string>
+    <string name="set_unknown_theme">Unknown color theme: %1$s — available themes: %2$s</string>
+    <string name="set_number">%1$s (%2$s) must be a number: %3$s</string>
+
+    <!-- 설정의 이름과 고를 값 (settings/DeckSettings) -->
+    <string name="setting_phone_text">Phone terminal text size</string>
+    <string name="setting_line_height">Line height</string>
+    <string name="setting_cell_width">Character width</string>
+    <string name="setting_cursor_scale">Mouse cursor size</string>
+    <string name="setting_mouse_speed">Mouse speed</string>
+    <string name="setting_term_font">Terminal font</string>
+    <string name="setting_font_mono">System monospace</string>
+    <string name="setting_font_file">Imported file</string>
+    <string name="setting_hangul_font">Terminal Korean font</string>
+    <string name="setting_font_system">Phone system</string>
+    <string name="setting_cursor_shape">Terminal cursor shape</string>
+    <string name="setting_cursor_block">Block</string>
+    <string name="setting_cursor_bar">Bar</string>
+    <string name="setting_cursor_underline">Underline</string>
+    <string name="setting_cursor_blink">Terminal cursor blinking</string>
+    <string name="setting_blink_off">Steady</string>
+    <string name="setting_blink_on">Blinking</string>
+    <string name="setting_hangul_toggle">Korean/English switch key</string>
+    <string name="setting_toggle_auto">Follow the phone’s keyboard language</string>
+    <string name="setting_toggle_lang_key">Korean/English key only</string>
+    <string name="setting_on">On</string>
+    <string name="setting_off">Off</string>
+    <string name="setting_keep_awake">Keep the session when the screen is off</string>
+    <string name="setting_pacesetter">Make the monitor the reference display (wireless debugging)</string>
+    <string name="setting_monitor_hz">Monitor refresh rate (other than 60: set at the moment of plugging in, needs wireless debugging, from the next connection)</string>
+    <string name="setting_hz_60">60Hz (race off)</string>
+    <string name="setting_camera">Webcam camera (changes even while in use; other lenses and USB cameras are on the phone tile)</string>
+    <string name="setting_camera_front">Front</string>
+    <string name="setting_camera_back">Back</string>
+    <string name="setting_camera_off">Off</string>
+    <string name="setting_camera_orientation">Webcam orientation (centered while in use; full size the next time it opens)</string>
+    <string name="setting_landscape">Landscape 1280×720</string>
+    <string name="setting_portrait">Portrait 720×1280</string>
+    <string name="setting_mic">Guest microphone (changes even while in use; Bluetooth and USB are on the phone tile)</string>
+    <string name="setting_mic_phone">Phone microphone</string>
+    <string name="setting_mic_mute">Mute</string>
+    <string name="theme_default">Pocketop default</string>
+
+    <!-- 기준 화면의 상태와 안내 (pacesetter/PacesetterStatus). 이름은 "기준 화면: " 뒤에 붙는다 -->
+    <string name="pacer_off">off</string>
+    <string name="pacer_off_text">The reference display stays as it is when a monitor is plugged in. When on, the display Android times its frames to (the reference display) switches from the phone to the monitor, which reduces lag and stutter on the monitor.</string>
+    <string name="pacer_no_guest">no Ubuntu</string>
+    <string name="pacer_no_guest_text">Available after Ubuntu (the guest) is installed. It uses the guest’s adb over this phone’s wireless debugging.</string>
+    <string name="pacer_not_paired">pairing needed</string>
+    <string name="pacer_not_paired_text">Pocketop needs to be paired once with this phone’s wireless debugging. After that the monitor becomes the reference display every time it is plugged in.</string>
+    <string name="pacer_installing">installing adb</string>
+    <string name="pacer_installing_text">Installing adb in Ubuntu (only once).</string>
+    <string name="pacer_pairing">waiting for the code</string>
+    <string name="pacer_pairing_text">Keep Developer options > Wireless debugging > “Pair device with pairing code” open, pull down the notifications and enter the 6-digit code in the Pocketop notification.</string>
+    <string name="pacer_paired">paired</string>
+    <string name="pacer_paired_text">Paired. If a monitor is connected, it is set right away.</string>
+    <string name="pacer_wireless_off">wireless debugging off</string>
+    <string name="pacer_wireless_off_text">Turn on Developer options > Wireless debugging (it turns off when the phone restarts). Once it’s on, the reference display is set again right away.</string>
+    <string name="pacer_no_port">port not found</string>
+    <string name="pacer_no_port_text">Couldn’t find the wireless debugging port. Check that Wi-Fi is connected and wireless debugging is on.</string>
+    <string name="pacer_no_monitor">no monitor</string>
+    <string name="pacer_no_monitor_text">When a monitor is plugged in, it becomes the reference display.</string>
+    <string name="pacer_working">switching</string>
+    <string name="pacer_working_text">Making the monitor the reference display.</string>
+    <string name="pacer_applied">monitor</string>
+    <string name="pacer_applied_text">The monitor is the reference display. It goes back to the phone by itself when the monitor is unplugged.</string>
+    <string name="pacer_ignored">phone (ignored)</string>
+    <string name="pacer_ignored_text">The command was accepted, but SurfaceFlinger still follows the phone.</string>
+    <string name="pacer_failed">failed</string>
+    <string name="pacer_failed_text">Couldn’t change the reference display.</string>
+
+    <!-- 업데이트의 상태와 실패 (update/UpdateState, UpdateFailure): update_status 와 deck_status 에 -->
+    <string name="upd_name">Update</string>
+    <string name="upd_dev_build">Development build</string>
+    <string name="upd_checking">Checking…</string>
+    <string name="upd_downloading">Downloading %1$d%%</string>
+    <string name="upd_installing">Installing…</string>
+    <string name="upd_token_expired">Token expired</string>
+    <string name="upd_token_days">Token: %1$d d left</string>
+    <string name="upd_latest">Latest %1$d</string>
+    <string name="upd_tap_download">Ready to download</string>
+    <string name="upd_tap_install">Ready to install</string>
+    <string name="upd_not_checked">Not checked yet</string>
+    <string name="upd_new">New version %1$d</string>
+    <string name="upd_network">No network</string>
+    <string name="upd_no_token">Token needed</string>
+    <string name="upd_token_rejected">Token invalid</string>
+    <string name="upd_token_forbidden">Token not allowed</string>
+    <string name="upd_token_no_access">Token has no access</string>
+    <string name="upd_rate_limited">Try again later</string>
+    <string name="upd_no_release">No release</string>
+    <string name="upd_server">GitHub error</string>
+    <string name="upd_download_failed">Download failed</string>
+    <string name="upd_signature_mismatch">Wrong signature</string>
+    <string name="upd_storage">Not enough storage</string>
+    <string name="upd_cancelled">Install cancelled</string>
+    <string name="upd_install_failed">Install failed</string>
+
+    <!-- deck_status 와 MCP 명령의 답 (DeckMcp) -->
+    <string name="deck_status_title">Pocketop status</string>
+    <string name="deck_status_desc">Everything about Pocketop at a glance: version, monitor app, Ubuntu, updates, reference display, Moonlight, anything waiting for the user, and the result of the last scheduled job. Good to call before doing anything else.</string>
+    <string name="deck_none">none</string>
+    <string name="deck_monitor_app">Monitor app: %1$s</string>
+    <string name="deck_screen_closed">(the phone screen is closed)</string>
+    <string name="deck_ubuntu">Ubuntu: %1$s</string>
+    <string name="deck_update">Update: %1$s</string>
+    <string name="deck_moonlight">Moonlight: %1$s</string>
+    <string name="deck_waiting">Waiting for the user: %1$s</string>
+    <string name="deck_last_job">Last scheduled job: %1$s</string>
+    <string name="deck_file_missing">File not found: %1$s (use a guest path; phone storage is /sdcard/…)</string>
+    <string name="deck_file_big">The file is too big: %1$s (%2$d KB, limit %3$d KB)</string>
+    <string name="deck_folder_failed">Couldn’t create the folder: %1$s</string>
+    <string name="deck_settings_imported">Settings replaced from the file (%1$s).</string>
+    <string name="deck_settings_skipped">Skipped because they can’t be read (%1$d): %2$s.</string>
+    <string name="deck_font_unreadable">That file can’t be read as a font (use ttf or otf)</string>
+    <string name="deck_font_not_saved">Couldn’t save the font file</string>
+    <string name="deck_theme_name">Imported theme</string>
+    <string name="deck_theme_taken">A built-in theme already has that name: %1$s. Use another name</string>
+    <string name="deck_theme_unreadable">Couldn’t read the theme (a ghostty or kitty theme file needs background and foreground)</string>
+    <string name="deck_update_installed">Installed version: %1$d (%2$s)</string>
+    <string name="deck_update_state">State: %1$s</string>
+    <string name="deck_update_token">Token: %1$s</string>
+    <string name="deck_token_yes">saved</string>
+    <string name="deck_token_days">saved, days until it expires: %1$d</string>
+    <string name="deck_token_no">none (update_token_set)</string>
+    <string name="deck_check_slow">The check didn’t finish within 60 seconds. So far: %1$s</string>
+    <string name="deck_token_not_saved">Couldn’t save the token (a Keystore error on the phone). Try again</string>
 </resources>

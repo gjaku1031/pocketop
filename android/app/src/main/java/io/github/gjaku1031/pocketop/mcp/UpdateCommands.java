@@ -40,73 +40,73 @@ public final class UpdateCommands {
     private UpdateCommands() { }
 
     public static void add(Commands cs, Port port, Jobs jobs) {
-        cs.add(Command.of("update_status", "업데이트 상태")
-                .desc("깔린 Pocketop 판, 새 버전이 있는지, 받기·설치 상태, 토큰이 있는지와 만료까지 남은 날.")
+        cs.add(Command.of("update_status", Texts.get(R.string.update_status_title))
+                .desc(Texts.get(R.string.update_status_desc))
                 .readOnly()
                 .body(call -> Reply.ok(port.status())));
-        cs.add(Command.of("update_check", "업데이트 확인")
-                .desc("최신 Pocketop 릴리스를 지금 확인한다 (평소에는 한 시간마다 저절로 확인한다).")
+        cs.add(Command.of("update_check", Texts.get(R.string.update_check_title))
+                .desc(Texts.get(R.string.update_check_desc))
                 .body(call -> Reply.ok(port.check())));
-        cs.add(Command.of("update_download", "업데이트 받기")
-                .desc("새 Pocketop 판의 APK 를 받아 둔다 (설치는 update_install). 새 버전이 있을 때만 (update_status).")
+        cs.add(Command.of("update_download", Texts.get(R.string.update_download_title))
+                .desc(Texts.get(R.string.update_download_desc))
                 .task()
                 .body(call -> {
                     String ph = port.phase();
-                    if (ph.equals("ready")) return Reply.ok("이미 받아 뒀어요 (판 " + port.newVersion() + "). 설치는 update_install");
-                    if (!ph.equals("available")) return Reply.fail("받을 새 버전이 없어요. " + port.status());
+                    if (ph.equals("ready")) return Reply.ok(Texts.get(R.string.update_already, port.newVersion()));
+                    if (!ph.equals("available")) return Reply.fail(Texts.get(R.string.update_none, port.status()));
                     port.download();
                     int last = -1;
                     for (int i = 0; i < 3600; i++) {
                         ph = port.phase();
                         if (!ph.equals("downloading")) break;
                         int pc = port.percent();
-                        if (pc != last) { call.progress("받는 중 " + pc + "%"); last = pc; }
+                        if (pc != last) { call.progress(Texts.get(R.string.update_downloading, pc)); last = pc; }
                         Thread.sleep(500);
                     }
-                    return ph.equals("ready") ? Reply.ok("받았어요 (판 " + port.newVersion() + "). 설치는 update_install — Pocketop 이 다시 떠 세션이 끊겨요")
-                            : Reply.fail("받지 못했어요. " + port.status());
+                    return ph.equals("ready") ? Reply.ok(Texts.get(R.string.update_downloaded, port.newVersion()))
+                            : Reply.fail(Texts.get(R.string.update_not_downloaded, port.status()));
                 }));
-        cs.add(Command.of("update_install", "업데이트 설치")
+        cs.add(Command.of("update_install", Texts.get(R.string.update_install_title))
                 .desc(Texts.get(R.string.update_install_desc))
                 .scheduled()
                 .body(call -> {
-                    if (!port.phase().equals("ready")) return Reply.fail("받아 둔 새 버전이 없어요 (먼저 update_download). " + port.status());
+                    if (!port.phase().equals("ready")) return Reply.fail(Texts.get(R.string.update_not_ready, port.status()));
                     int version = port.newVersion();
-                    return jobs.schedule("업데이트 설치", job -> {
+                    return jobs.schedule(Texts.get(R.string.update_install_title), job -> {
                         // 설치되면 프로세스가 내려가 결과를 적을 수 없다: 다시 뜬 Deck 이 제 판을 보고 적는다
-                        job.expectVersion(version, "폰에서 설치 확인을 기다려요 (판 " + version + ")");
+                        job.expectVersion(version, Texts.get(R.string.update_waiting, version));
                         port.install();
                         port.askInstall(version);
                         try {
                             for (int i = 0; i < 1300; i++) {   // Updater 가 10분 뒤 세션을 버린다
                                 Thread.sleep(500);
                                 String ph = port.phase();
-                                if (i > 4 && !ph.equals("installing")) return "설치하지 않았어요 (취소했거나 실패). " + port.status();
+                                if (i > 4 && !ph.equals("installing")) return Texts.get(R.string.update_not_installed, port.status());
                             }
                         } finally { port.installOver(); }
-                        return "설치 확인이 오지 않았어요. " + port.status();
+                        return Texts.get(R.string.update_no_answer, port.status());
                     });
                 }));
-        cs.add(Command.of("update_token_set", "업데이트 토큰 넣기")
+        cs.add(Command.of("update_token_set", Texts.get(R.string.update_token_set_title))
                 .desc(Texts.get(R.string.token_set_desc))
                 .body(call -> {
                     call.progress(Texts.get(R.string.token_waiting));
-                    char[] token = call.secret("업데이트 토큰 넣기", "GitHub 토큰 (github_pat_…)");
+                    char[] token = call.secret(Texts.get(R.string.update_token_set_title), Texts.get(R.string.update_token_hint));
                     if (token == null) return Reply.fail(Texts.get(R.string.token_missing, Phone.WAIT_MINUTES));
                     try {
                         port.saveToken(token);
                     } finally {
                         java.util.Arrays.fill(token, '\0');
                     }
-                    return Reply.ok("토큰을 저장했어요. " + port.check());
+                    return Reply.ok(Texts.get(R.string.update_token_saved, port.check()));
                 }));
-        cs.add(Command.of("update_token_clear", "업데이트 토큰 지우기")
-                .desc("저장된 GitHub 토큰을 지운다. 비공개 저장소면 그 뒤로 업데이트 확인이 '토큰 필요' 로 실패한다.")
+        cs.add(Command.of("update_token_clear", Texts.get(R.string.update_token_clear_title))
+                .desc(Texts.get(R.string.update_token_clear_desc))
                 .dangerous()
                 .body(call -> {
-                    if (!port.hasToken()) return Reply.ok("저장된 토큰이 없어요");
+                    if (!port.hasToken()) return Reply.ok(Texts.get(R.string.update_token_none));
                     port.clearToken();
-                    return Reply.ok("토큰을 지웠어요");
+                    return Reply.ok(Texts.get(R.string.update_token_cleared));
                 }));
     }
 }

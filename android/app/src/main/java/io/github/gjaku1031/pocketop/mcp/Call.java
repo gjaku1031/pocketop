@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import org.json.JSONObject;
 
 /**
@@ -39,7 +42,7 @@ public final class Call {
         Object v = args.opt(name);
         if (v instanceof Number) return ((Number) v).intValue();
         try { return Integer.parseInt(String.valueOf(v).trim()); }
-        catch (NumberFormatException e) { throw new BadArgs(name + " 은 정수여야 해요: " + v); }
+        catch (NumberFormatException e) { throw new BadArgs(Texts.get(R.string.cmd_integer, name, v)); }
     }
     /** 참·거짓 인자 (true/false, on/off, 1/0). 없으면 def */
     public boolean bool(String name, boolean def) {
@@ -49,7 +52,7 @@ public final class Call {
         String s = String.valueOf(v).trim().toLowerCase(java.util.Locale.ROOT);
         if (s.equals("true") || s.equals("on") || s.equals("1") || s.equals("yes")) return true;
         if (s.equals("false") || s.equals("off") || s.equals("0") || s.equals("no")) return false;
-        throw new BadArgs(name + " 은 true 또는 false 여야 해요: " + v);
+        throw new BadArgs(Texts.get(R.string.cmd_bool, name, v));
     }
 
     public void progress(String text) { io.progress(text); }
@@ -60,7 +63,7 @@ public final class Call {
 
     /** 인자가 맞지 않는다. 글은 부른 쪽에 그대로 보인다 */
     public static final class BadArgs extends RuntimeException {
-        /** 사용자에게 보일 글 (우리가 쓴 한국어 한 줄) */
+        /** 사용자에게 보일 글 (우리가 쓴 한 줄) */
         public final String text;
         public BadArgs(String userText) { super(userText); text = userText; }
     }
