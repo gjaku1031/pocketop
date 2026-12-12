@@ -140,8 +140,8 @@ def snapshot():
 
 
 def like_the_phone():
-    """앱이 띄운 프로세스는 SIGTERM 이 막힌 채 뜨고 자식도 그것을 물려받는다 (#114). 막힌 신호는 처리기를 달아도 오지 않는다"""
-    signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+    """앱이 띄운 프로세스는 이 넷이 막힌 채 뜨고 자식도 그것을 물려받는다 (#114, 폰에서 잰 SigBlk 5204). 막힌 신호는 처리기를 달아도 오지 않는다"""
+    signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGPIPE, signal.SIGUSR1, signal.SIGQUIT})
 
 
 def start_install(b, phone=True):
@@ -194,11 +194,13 @@ def codes(out):
     return sorted(n["code"] + (":" + n["why"] if "why" in n else "") for n in (out.get("result") or out).get("notes", []))
 
 
-class EngineTest(unittest.TestCase):
+class EngineBase(unittest.TestCase):
     maxDiff = None
 
     @classmethod
     def setUpClass(cls):
+        if os.geteuid() != 0 or not os.path.exists(ENGINE):   # apt 저장소와 홈을 갈아엎는다: 사람의 기계에서 돌면 안 된다
+            sys.exit("버리는 컨테이너 안에서 root 로만 돈다. tools/rootfs/ext-engine-test.sh 로 부른다")
         make_repo()
         os.makedirs(HOME + "/.config", exist_ok=True)
         sh("apt-get install -y pkt-user pkt-up=9999:1.0 pkt-conf")
@@ -226,6 +228,28 @@ class EngineTest(unittest.TestCase):
         """'ii 9999:1.0' 꼴. 모르는 패키지면 빈 글"""
         return sh(["dpkg-query", "-W", "-f", "${db:Status-Abbrev}${Version}", name], check=False).strip() if name else ""
 
+    def appears(self, marker):
+        for _ in range(600):
+            if os.path.exists(marker):
+                return
+            time.sleep(0.1)
+        self.fail(marker + " 이 생기지 않음")
+
+    def cancelled(self, p):
+        """그만둔 설치가 되돌리고 답하기를 기다린다 → 그 답"""
+        try:
+            out = p.communicate(timeout=60)[0]
+        except subprocess.TimeoutExpired:
+            sh("pkill -KILL -f '[s]leep 120' || true")
+            p.kill()
+            p.communicate()
+            self.fail("그만두기가 듣지 않음")
+        out = json.loads(out.strip().split("\n")[-1])
+        self.assertEqual((1, "cancelled"), (p.returncode, (out.get("error") or {}).get("code")))
+        return out
+
+
+class EngineTest(EngineBase):
     # ----- 완료 조건: 예제 확장을 깔고 지우면 깔기 전과 같다 -----
     def test_examples(self):
         for path in sorted(glob.glob(EXAMPLES + "/*/extension.json")):
@@ -550,26 +574,6 @@ class EngineTest(unittest.TestCase):
         engine("uninstall", "t-service", "--purge", check=0)
         self.same()
 
-    def appears(self, marker):
-        for _ in range(600):
-            if os.path.exists(marker):
-                return
-            time.sleep(0.1)
-        self.fail(marker + " 이 생기지 않음")
-
-    def cancelled(self, p):
-        """그만둔 설치가 되돌리고 답하기를 기다린다 → 그 답"""
-        try:
-            out = p.communicate(timeout=60)[0]
-        except subprocess.TimeoutExpired:
-            sh("pkill -KILL -f '[s]leep 120' || true")
-            p.kill()
-            p.communicate()
-            self.fail("그만두기가 듣지 않음")
-        out = json.loads(out.strip().split("\n")[-1])
-        self.assertEqual((1, "cancelled"), (p.returncode, (out.get("error") or {}).get("code")))
-        return out
-
     def test_interrupted_uninstall_keeps_its_report(self):
         asked = HOME + "/.config/pkt-asked2"
         with open(asked, "w") as f:
@@ -648,6 +652,7 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(["/home/ubuntu/pkt-home-file", "/usr/local/share/pkt-dir/f", "/usr/local/share/pkt-sneaky"], res["undeclaredFiles"])
         self.assertEqual(["/home/ubuntu/.bashrc"], res["touched"])
         self.assertEqual(["pkt-solo"], res["undeclaredPackages"])
+        self.assertEqual([{"code": "undeclared-package", "name": "pkt-solo"}], res["notes"])
         res = engine("uninstall", "t-sneaky", "--purge", check=0)[1]["result"]
         self.assertEqual([{"path": "/home/ubuntu/pkt-home-file", "mode": "undeclared", "why": "home"}], res["kept"])   # 홈의 것은 지우지 않는다
         self.assertEqual(["/home/ubuntu/.bashrc"], res["touched"])   # 사본이 없어 되돌리지 못한다: 다시 알린다
@@ -1166,9 +1171,3 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(big, read(kept[0]["original"]))
         os.unlink(rc_file)
         self.same()
-
-
-if __name__ == "__main__":
-    if os.geteuid() != 0 or not os.path.exists(ENGINE):
-        sys.exit("ext_engine_test.py: 컨테이너 안에서 root 로 돈다. tools/rootfs/ext-engine-test.sh 로 부른다")
-    unittest.main(verbosity=2)

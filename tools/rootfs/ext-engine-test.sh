@@ -6,7 +6,7 @@
 # usage: tools/rootfs/ext-engine-test.sh [unittest 인자…]   예: tools/rootfs/ext-engine-test.sh -k examples
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
-run=(python3 /repo/tools/rootfs/ext_engine_test.py "$@")
+run=(env PYTHONPATH=/repo/tools/rootfs PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v "$@" ext_engine_test ext_engine_update_test)
 if ! unshare --user --map-root-user true 2> /dev/null; then
   command -v docker > /dev/null || { echo "ext-engine-test.sh: 사용자 네임스페이스도 docker 도 쓸 수 없음" >&2; exit 1; }
   # shellcheck disable=SC2016  # 컨테이너 안의 셸에서 풀린다
