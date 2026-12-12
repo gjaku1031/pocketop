@@ -11,6 +11,7 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.connectrace.ConnectRace;
 import io.github.gjaku1031.pocketop.gui.GuiClient;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -110,6 +111,7 @@ public final class ClipboardHub {
      * 디버그 {@code gui "clip [put]"} (#407): put 이면 시험 글 하나를 같은 길로 넣는다 (데스크탑 복사 없이 팝업이 뜨는지 센다.
      * 바뀜 알림으로 데스크탑·PC 에도 간다). 결과는 태그 DeckClip 줄. 답 한 줄
      */
+    @NotShown("디버그 답")
     public String debug(String command) {
         if (!command.trim().equals("put")) return "쓰는 법: clip put (결과는 logcat " + TAG + ")";
         String t = "Pocketop 클립 시험 " + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date());
@@ -122,7 +124,7 @@ public final class ClipboardHub {
      * {@link ClipRelay#phonePut} 로 알린다. 넣었으면 {@link #SETTLE_MS} 뒤에 알린다: 그 글의 바뀜 알림이 넣기 끝보다 늦게 와도
      * 그동안은 ClipRelay 가 옛 글로 거른다 (데스크탑에서 연달아 복사했을 때 앞 글의 늦은 알림). what 은 로그 머리
      */
-    private void put(String text, String what) {
+    private void put(String text, @NotShown("로그") String what) {
         try {
             putter.execute(() -> {
                 String why = shellClip.put(text);

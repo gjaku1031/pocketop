@@ -2,8 +2,8 @@ package io.github.gjaku1031.pocketop.herdr;
 
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -24,7 +24,7 @@ import java.nio.file.Files;
  * <li>~/.ssh/config 에 예전 Deck 이 쓰던 머신 블록이 있으면 그 블록만 지운다. ssh 는 사용자의 설정 그대로다.</li>
  * <li>~/.bashrc 끝의 Deck 블록: 셸이 뜰 때마다 ~/.ssh/config 의 Host 이름마다 alias 를 만든다 ({@link HerdrGuestText#withAliasBlock}).</li>
  * </ol>
- * 막히는 일이라 메인 스레드 밖에서 부른다. 실패는 {@link ShownFailure} 등으로 던진다 (부른 쪽은 로그로만).
+ * 막히는 일이라 메인 스레드 밖에서 부른다. 실패는 예외로 던진다 (부른 쪽은 로그로만).
  */
 public final class GuestHerdr {
     public static final String TAG = "DeckHerdr";
@@ -34,7 +34,7 @@ public final class GuestHerdr {
 
     public static void prepare() throws IOException {
         if (LinuxRuntime.context() == null || !LinuxRuntime.available())
-            throw new ShownFailure("우분투가 아직 설치되지 않았어요. 개발 VM 에서 adb 로 설치해 주세요 (docs/DEBUGGING.md '우분투 설치')");
+            throw new IOException("우분투가 아직 설치되지 않았어요. 개발 VM 에서 adb 로 설치해 주세요 (docs/DEBUGGING.md '우분투 설치')");
         File home = new File(LinuxRuntime.hostHome());
         rewrite(new File(home, ".config/herdr/config.toml"), HerdrGuestText::withTerminalToast, false, "herdr 설정에 터미널 알림 줄을 넣음");
         File ssh = new File(home, ".ssh/config");
@@ -45,19 +45,19 @@ public final class GuestHerdr {
     }
 
     /** 글 파일을 고친다 (없으면 빈 글로 본다). 같으면 쓰지 않는다. 옆 이름에 쓴 뒤 바꿔 넣는다 (반쯤 쓴 파일을 남기지 않게) */
-    private static void rewrite(File f, java.util.function.UnaryOperator<String> edit, boolean ownerOnly, String log) throws IOException {
+    private static void rewrite(File f, java.util.function.UnaryOperator<String> edit, boolean ownerOnly, @NotShown("로그") String log) throws IOException {
         String old = f.isFile() ? new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8) : "";
         String now = edit.apply(old);
         if (now.equals(old)) return;
         File dir = f.getParentFile();
-        if (!dir.isDirectory() && !dir.mkdirs()) throw new ShownFailure("우분투의 " + dir.getName() + " 폴더를 만들지 못했어요");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("우분투의 " + dir.getName() + " 폴더를 만들지 못했어요");
         File tmp = new File(dir, "." + f.getName() + ".deck");
         Files.write(tmp.toPath(), now.getBytes(StandardCharsets.UTF_8));
         if (ownerOnly) {   // ssh 는 남이 쓸 수 있는 설정 파일을 거부한다: 0600
             tmp.setReadable(false, false); tmp.setReadable(true, true);
             tmp.setWritable(false, false); tmp.setWritable(true, true);
         }
-        if (!tmp.renameTo(f)) throw new ShownFailure("우분투의 " + f.getName() + " 를 고치지 못했어요");
+        if (!tmp.renameTo(f)) throw new IOException("우분투의 " + f.getName() + " 를 고치지 못했어요");
         Log.i(TAG, log);
     }
 
@@ -65,12 +65,12 @@ public final class GuestHerdr {
     private static void ensureBinary(File dest) throws IOException {
         if (dest.isFile() && dest.canExecute()) return;
         File dir = dest.getParentFile(), tmp = new File(dir, ".herdr.deck");
-        if (!dir.isDirectory() && !dir.mkdirs()) throw new ShownFailure("우분투의 ~/.local/bin 폴더를 만들지 못했어요");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("우분투의 ~/.local/bin 폴더를 만들지 못했어요");
         Log.i(TAG, "게스트에 herdr 가 없어 받음: " + HerdrGuestText.RELEASE_URL);
         try {
             download(HerdrGuestText.RELEASE_URL, tmp);
-            if (!tmp.setExecutable(true, false)) throw new ShownFailure("받은 herdr 에 실행 권한을 주지 못했어요");
-            if (!tmp.renameTo(dest)) throw new ShownFailure("우분투의 ~/.local/bin/herdr 를 넣지 못했어요");
+            if (!tmp.setExecutable(true, false)) throw new IOException("받은 herdr 에 실행 권한을 주지 못했어요");
+            if (!tmp.renameTo(dest)) throw new IOException("우분투의 ~/.local/bin/herdr 를 넣지 못했어요");
             Log.i(TAG, "게스트 herdr 넣음 (" + dest.length() + "바이트)");
         } finally {
             if (tmp.exists() && !tmp.delete()) Log.w(TAG, "임시 파일을 지우지 못함: " + tmp);
@@ -85,7 +85,7 @@ public final class GuestHerdr {
         h.setInstanceFollowRedirects(true);
         try {
             int code = h.getResponseCode();
-            if (code != 200) throw new ShownFailure("herdr 를 받지 못했어요 (GitHub 응답 " + code + ")");
+            if (code != 200) throw new IOException("herdr 를 받지 못했어요 (GitHub 응답 " + code + ")");
             try (InputStream in = h.getInputStream(); OutputStream out = new FileOutputStream(to)) {
                 byte[] b = new byte[65536];
                 int n;

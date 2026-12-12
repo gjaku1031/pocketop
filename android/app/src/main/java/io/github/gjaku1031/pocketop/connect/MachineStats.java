@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.connect;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -14,9 +17,10 @@ import java.util.Map;
 public final class MachineStats {
     /** 폰과 머신 사이 Tailscale 길 (머신의 {@code tailscale status} 에서 폰 줄) */
     public enum Path {
-        UNKNOWN(""), DIRECT("직결"), RELAY("릴레이");
-        public final String text;
-        Path(String text) { this.text = text; }
+        UNKNOWN(0), DIRECT(R.string.path_direct), RELAY(R.string.path_relay);
+        private final int text;
+        Path(int text) { this.text = text; }
+        public String text() { return text == 0 ? "" : Texts.get(text); }
     }
 
     /** 전체 CPU 사용률 0..1 (모르면 NaN) */

@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.usage;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -145,13 +148,13 @@ public final class ClaudeUsage {
     }
 
     /** 동기화 줄의 앞 (실패면 "실패 · ")·뒤 (스크립트 쪽 조회 실패면 " · 429" 등): {@link #syncedAt} 의 'n분 전' 둘레 */
-    public String syncedBefore() { return failed ? "실패 · " : ""; }
+    public String syncedBefore() { return failed ? Texts.get(R.string.synced_failed) + " · " : ""; }
     public String syncedAfter() { return failed ? "" : statusNote(status); }
 
     /** nowMs 기준 동기화 줄: "3분 전" · 실패면 "실패 · 3분 전" (보이는 값이 얼마나 묵었는지) */
     public String syncedAt(long nowMs) {
         long ago = syncedAgoSec < 0 ? -1 : syncedAgoSec + elapsedSec(nowMs);
-        if (failed) return ago < 0 ? "실패" : "실패 · " + ago(ago);
+        if (failed) return Texts.get(R.string.synced_failed) + (ago < 0 ? "" : " · " + ago(ago));
         return synced(ago, status);
     }
 
@@ -173,15 +176,15 @@ public final class ClaudeUsage {
 
     /** 지난 시간: 방금 · 3분 전 · 2시간 전 · 1일 전 */
     public static String ago(long sec) {
-        if (sec < 60) return "방금";
-        if (sec < 3600) return (sec / 60) + "분 전";
-        if (sec < 86400) return (sec / 3600) + "시간 전";
-        return (sec / 86400) + "일 전";
+        if (sec < 60) return Texts.get(R.string.synced_now);
+        if (sec < 3600) return Texts.get(R.string.synced_minutes, sec / 60);
+        if (sec < 86400) return Texts.get(R.string.synced_hours, sec / 3600);
+        return Texts.get(R.string.synced_days, sec / 86400);
     }
 
     /** 마지막 동기화 글자: "방금" · "3분 전", 스크립트 쪽 조회 실패면 뒤에 " · 429" 등 (사용자 12-05: 설명 없이 짧게) */
     public static String synced(long agoSec, String status) {
-        return (agoSec < 0 ? "기록 없음" : ago(agoSec)) + statusNote(status);
+        return (agoSec < 0 ? Texts.get(R.string.synced_never) : ago(agoSec)) + statusNote(status);
     }
 
     private static String statusNote(String status) {

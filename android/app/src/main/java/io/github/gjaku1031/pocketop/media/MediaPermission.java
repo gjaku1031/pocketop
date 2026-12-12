@@ -10,6 +10,9 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -64,12 +67,12 @@ public final class MediaPermission {
         }
         // Deck 이 뒤에 있으면 안드로이드가 위 startActivity 를 말없이 막는다 (뒤에서 Activity 열기 제한): 눌러서 열 알림을 둔다
         NotificationManager nm = app.getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "카메라·마이크", NotificationManager.IMPORTANCE_HIGH));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.media_channel), NotificationManager.IMPORTANCE_HIGH));
         PendingIntent pi = PendingIntent.getActivity(app, NOTICE, intent(app), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         nm.notify(NOTICE, new Notification.Builder(app, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle("Pocketop: 카메라·마이크 권한이 필요해요")
-                .setContentText("우분투 앱이 폰 카메라·마이크를 쓰려고 해요. 눌러서 허용해 주세요")
+                .setContentTitle(Texts.get(R.string.media_title))
+                .setContentText(Texts.get(R.string.media_text))
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .setCategory(Notification.CATEGORY_STATUS)

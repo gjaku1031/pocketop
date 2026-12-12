@@ -6,6 +6,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -74,21 +78,21 @@ public final class GuestOpen {
         OutputStream out = s.getOutputStream();
         if (uid != android.os.Process.myUid()) {
             Log.w(TAG, "@" + SOCKET + " 다른 앱(uid " + uid + ")의 요청을 거절");
-            answer(out, "거절");
+            answer(out, Texts.get(R.string.web_denied));
             return;
         }
         s.setSoTimeout(3000);
         String url = readLine(s.getInputStream());
         if (url == null) {
             Log.w(TAG, "@" + SOCKET + " 요청이 " + MAX + " 바이트를 넘어 거절");
-            answer(out, "너무 김 (" + MAX + " 바이트 넘음)");
+            answer(out, Texts.get(R.string.web_too_long, MAX));
             return;
         }
-        if (url.isEmpty()) { answer(out, "주소가 없음"); return; }
+        if (url.isEmpty()) { answer(out, Texts.get(R.string.web_no_address)); return; }
         // 열 수 없는 주소(file:// 등)는 답에서 바로 실패로: deck-open 이 0 이 아닌 값으로 끝나 부른 프로그램이 안다
         if (!WebUrls.allowed(url)) {
             Log.i(TAG, "게스트가 연 주소를 거절 (Chrome 에 열 수 없음): " + WebUrls.forLog(url));
-            answer(out, "Chrome 에 열 수 없는 주소 (http·https 만)");
+            answer(out, Texts.get(R.string.web_only_http));
             return;
         }
         Log.i(TAG, "게스트가 연 주소 " + WebUrls.forLog(url));
@@ -97,6 +101,7 @@ public final class GuestOpen {
     }
 
     /** 성공 답 (deck-open 이 이 글과 같을 때만 0 으로 끝난다) */
+    @NotShown("게스트의 deck-open 이 견주는 값")
     static final String OK = "Pocketop 에 보냄";
 
     private static void answer(OutputStream out, String line) throws IOException {

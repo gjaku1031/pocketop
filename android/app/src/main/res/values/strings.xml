@@ -765,4 +765,60 @@
     <string name="out_bluetooth_le">Bluetooth LE</string>
     <string name="out_usb">USB audio</string>
     <string name="out_other">Output %1$d</string>
+
+    <!-- 시스템 알림 (DeckService, AndroidSessionPlatform, media/MediaPermission). *_channel 은 안드로이드 설정의 알림 종류 이름 -->
+    <string name="session_channel">Pocketop session</string>
+    <string name="session_title">Pocketop terminal is running</string>
+    <string name="session_text">Your sessions are being kept alive</string>
+    <string name="agent_channel">Agent alerts</string>
+    <string name="media_channel">Camera and microphone</string>
+    <string name="media_title">Pocketop needs camera and microphone permission</string>
+    <string name="media_text">An Ubuntu app wants to use the phone’s camera or microphone. Tap to allow it</string>
+
+    <!-- 권한 화면 (setup/SetupActivity) -->
+    <string name="setup_title">Permissions</string>
+    <string name="setup_close">Close</string>
+    <string name="setup_intro">You can change all of these later in the phone’s settings. This screen opens each time Pocketop starts while something is missing (if you deny camera and microphone once, it won’t open for them again; Pocketop asks when an Ubuntu app uses them).</string>
+    <string name="setup_notices">Notifications</string>
+    <string name="setup_notices_why">Used for the ongoing session notification, when an agent waits for input, and when Claude asks for approval or a password.</string>
+    <string name="setup_battery">Ignore battery optimization</string>
+    <string name="setup_battery_why">Keeps terminal and ssh connections alive while the screen is off. Without it, the phone may put Pocketop to sleep.</string>
+    <string name="setup_install">Install apps</string>
+    <string name="setup_install_why">Used to download and install new versions of Pocketop.</string>
+    <string name="setup_media">Camera and microphone</string>
+    <string name="setup_media_why">Lets video calls on the Ubuntu desktop (Chrome and others) use the phone’s camera and microphone as a webcam. They turn on only while a guest app uses them.</string>
+    <string name="setup_granted">"%1$s  ✓ Allowed"</string>
+    <string name="setup_allow">Allow: %1$s</string>
+
+    <!-- 머신 연결 상태 (connect/SshCheck, MachineStats)와 herdr 알림의 본문 (connect/HerdrAlert: 뒤에 스페이스 이름이 붙는다) -->
+    <string name="ssh_checking">Checking</string>
+    <string name="ssh_ok">OK</string>
+    <string name="ssh_auth">Sign-in failed</string>
+    <string name="ssh_unreachable">Unreachable</string>
+    <string name="ssh_host_key">Host key problem</string>
+    <string name="path_direct">direct</string>
+    <string name="path_relay">relay</string>
+    <string name="agent_blocked">Needs you</string>
+    <string name="agent_done">Done</string>
+
+    <!-- Claude 사용량을 마지막으로 받은 때 (usage/ClaudeUsage). 막대의 펼친 창 -->
+    <string name="synced_failed">Failed</string>
+    <string name="synced_never">No record</string>
+    <string name="synced_now">Just now</string>
+    <string name="synced_minutes">%1$dm ago</string>
+    <string name="synced_hours">%1$dh ago</string>
+    <string name="synced_days">%1$dd ago</string>
+
+    <!-- 게스트가 연 주소 (web/ChromeOpen 은 폰 덱 머리줄, web/GuestOpen 은 게스트 터미널의 deck-open 이 보인다) -->
+    <string name="web_refused">Chrome can’t open this address: %1$s</string>
+    <string name="web_opened_behind">Opened in Chrome: %1$s (shown when Moonlight is disconnected)</string>
+    <string name="web_denied">Denied</string>
+    <string name="web_too_long">Too long (over %1$d bytes)</string>
+    <string name="web_no_address">No address</string>
+    <string name="web_only_http">Chrome can’t open this address (http and https only)</string>
+
+    <!-- 설정 파일을 가져오지 못한 까닭 (settings/SettingsFile)과 게스트에 보이는 마이크 이름 (gui/GuiService) -->
+    <string name="settings_file_wrong">This isn’t a Pocketop settings file (choose deck-settings.json)</string>
+    <string name="settings_file_newer">This file was made by a newer Pocketop (version %1$d). Update Pocketop first</string>
+    <string name="guest_mic_name">Pocketop microphone</string>
 </resources>

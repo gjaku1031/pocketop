@@ -6,6 +6,7 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.BufferedReader;
@@ -223,7 +224,7 @@ public final class MachineLink {
         try {
             // 붙어 있던 연결이 죽었으면 여기서 드러나 다시 붙는다: 보낸 뒤에 답을 못 받으면 바뀌었는지 알 수 없다
             Opened o = l.open(MachineCheck.DEADLINE_MS);
-            if (o.check.state != SshCheck.State.OK) throw new ShownFailure(Texts.get(R.string.alerts_unreachable, host, o.check.state.text) + untouched);
+            if (o.check.state != SshCheck.State.OK) throw new ShownFailure(Texts.get(R.string.alerts_unreachable, host, o.check.state.text()) + untouched);
             if (o.windows) throw new ShownFailure(Texts.get(R.string.alerts_windows, host) + untouched);
             if (!l.send(command)) throw new ShownFailure(Texts.get(R.string.alerts_dropped, host) + untouched);
             List<String> got = l.readUntil(END, MachineCheck.INFO_DEADLINE_MS);
@@ -239,7 +240,7 @@ public final class MachineLink {
     }
 
     /** 리눅스 머신에서 probe 함수 하나를 부르고 @end 까지의 줄 (Windows·못 붙음·답 없음이면 null) */
-    private List<String> call(String line, long deadlineMs, String what) {
+    private List<String> call(String line, long deadlineMs, @NotShown("로그") String what) {
         lastUsed = SystemClock.elapsedRealtime();
         if (isWindows(host)) return null;
         if (!alive() && open(deadlineMs).check.state != SshCheck.State.OK) return null;
@@ -349,7 +350,7 @@ public final class MachineLink {
         }
     }
 
-    private void note(String s) {
+    private void note(@NotShown("로그") String s) {
         if (s.equals(logged)) return;
         logged = s;
         Log.i(TAG, host + ": 머신 연결 " + s);

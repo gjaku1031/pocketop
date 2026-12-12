@@ -34,6 +34,7 @@ final class PhoneHeadline {
         WARN;
 
         /** 디버그 {@code gui "toast <종류> <글>"} 의 종류 이름: info·warn (안내·경고). 모르면 null */
+        @NotShown("디버그 인텐트의 종류 이름")
         static Toast of(String name) {
             switch (name) {
                 case "info": case "안내": return INFO;

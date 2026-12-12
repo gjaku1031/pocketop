@@ -16,7 +16,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.media.MediaPermission;
+import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
 
 /**
@@ -56,7 +58,7 @@ public class SetupActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Theme.CRUST);
         root.setPadding(56, 36, 56, 28);
-        root.addView(text("권한", 24, Theme.TEXT, true));
+        root.addView(text(Texts.get(R.string.setup_title), 24, Theme.TEXT, true));
         ScrollView scroll = new ScrollView(this);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -65,7 +67,7 @@ public class SetupActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         LinearLayout buttons = new LinearLayout(this);
         buttons.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        TextView close = pill("닫기", Theme.BLUE, Theme.CRUST);
+        TextView close = pill(Texts.get(R.string.setup_close), Theme.BLUE, Theme.CRUST);
         close.setOnClickListener(v -> finish());
         buttons.addView(close);
         root.addView(buttons);
@@ -80,17 +82,17 @@ public class SetupActivity extends Activity {
     @SuppressLint("BatteryLife")   // Play 에 올리지 않는 앱이다 (targetSdk 28, 배포는 GitHub Release 만)
     private void permissions() {
         body.removeAllViews();
-        para("모두 나중에 폰 설정에서 바꿀 수 있어요. 빠진 것이 있으면 Pocketop 을 켤 때마다 이 화면이 떠요 (카메라·마이크는 한 번 거절하면 다시 띄우지 않고, 우분투 앱이 쓸 때 물어요).");
+        para(Texts.get(R.string.setup_intro));
         String pkg = getPackageName();
-        permission("알림", "세션이 돌고 있다는 상시 알림, 에이전트가 입력을 기다릴 때, Claude 가 허락·비밀번호를 물을 때 써요.", notificationsOn(this),
+        permission(Texts.get(R.string.setup_notices), Texts.get(R.string.setup_notices_why), notificationsOn(this),
                 new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg));
-        permission("배터리 최적화 제외", "화면이 꺼져도 터미널·ssh 연결이 끊기지 않게 해요. 제외하지 않으면 폰이 Pocketop 을 재울 수 있어요.", batteryExempt(this),
+        permission(Texts.get(R.string.setup_battery), Texts.get(R.string.setup_battery_why), batteryExempt(this),
                 new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + pkg)));
-        permission("앱 설치", "새 Pocketop 을 받아 설치할 때 써요.", getPackageManager().canRequestPackageInstalls(),
+        permission(Texts.get(R.string.setup_install), Texts.get(R.string.setup_install_why), getPackageManager().canRequestPackageInstalls(),
                 new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + pkg)));
         // 카메라·마이크 (#420, ADR-0026 결정 5 개정): 런타임 권한이라 안드로이드 권한 창으로 묻는다. 한 번 거절해 창이 더 뜨지 않으면 앱 정보 화면으로
         boolean media = mediaGranted(this);
-        permission("카메라·마이크", "우분투 데스크탑의 화상회의(Chrome 등)가 폰 카메라·마이크를 웹캠처럼 쓸 때 써요. 게스트 앱이 열 때만 켜요.", media,
+        permission(Texts.get(R.string.setup_media), Texts.get(R.string.setup_media_why), media,
                 () -> {
                     String[] miss = MediaPermission.missing(this);
                     boolean ask = false;
@@ -154,10 +156,10 @@ public class SetupActivity extends Activity {
     }
 
     private void permission(String name, String why, boolean granted, Runnable grant) {
-        heading(name + (granted ? "  ✓ 허용됨" : ""));
+        heading(granted ? Texts.get(R.string.setup_granted, name) : name);
         para(why);
         if (granted) return;
-        TextView t = pill(name + " 허용", Theme.SURFACE0, Theme.TEXT);
+        TextView t = pill(Texts.get(R.string.setup_allow, name), Theme.SURFACE0, Theme.TEXT);
         t.setOnClickListener(v -> grant.run());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, 10, 0, 4);

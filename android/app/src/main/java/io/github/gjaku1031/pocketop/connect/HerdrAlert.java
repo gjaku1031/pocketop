@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.connect;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -77,7 +80,7 @@ public final class HerdrAlert {
         }
         if (!sure) return muted ? new HerdrAlert("", "", null, null, true) : null;
         return new HerdrAlert(best.name.isEmpty() ? best.paneId : best.name,
-                (blocked ? "확인 필요" : "끝남") + SEP + best.workspace, best.paneId, event(best), muted);
+                Texts.get(blocked ? R.string.agent_blocked : R.string.agent_done) + SEP + best.workspace, best.paneId, event(best), muted);
     }
 
     /** 고른 패인 best 말고 a 가 낸 알림일 수도 있나 */

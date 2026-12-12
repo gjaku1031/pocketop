@@ -13,7 +13,10 @@ import android.view.Choreographer;
 import android.view.Surface;
 
 import com.droiddeck.launcher.wayland.WaylandCompositor;
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -553,6 +556,9 @@ public class GuiService extends Service {
     static final String STALE_MIC_FIFO = "live=; for f in /tmp/pulse-*/pid \"$HOME\"/.config/pulse/*-runtime/pid; do [ -f \"$f\" ] && live=1; done;"
             + " [ -n \"$live\" ] || { [ -p /run/deck/mic.fifo ] && rm -f /run/deck/mic.fifo; };";
 
+    @NotShown("게스트 설정 파일의 주석")
+    private static final String PULSE_HEAD = "# Pocketop: 게스트 소리 → 파이프 → 앱(AudioTrack) → 고른 스피커\n";
+
     /** 게스트 PulseAudio: 소리를 /run/deck/audio.fifo 로 → AudioOut 이 재생, 폰 마이크는 메인 프로세스의 media.Mic → /run/deck/mic.fifo → 소스 deck_mic (#420) */
     private void startPulse() {
         Process old = pulse;
@@ -560,7 +566,7 @@ public class GuiService extends Service {
         try {
             File conf = new File(LinuxRuntime.root(), "etc/deck/pulse.pa");
             conf.getParentFile().mkdirs();
-            java.nio.file.Files.write(conf.toPath(), ("# Pocketop: 게스트 소리 → 파이프 → 앱(AudioTrack) → 고른 스피커\n"
+            java.nio.file.Files.write(conf.toPath(), (PULSE_HEAD
                     + "load-module module-native-protocol-unix auth-anonymous=1 socket=/run/deck/pulse-native\n"
                     + "load-module module-pipe-sink file=/run/deck/audio.fifo sink_name=deck sink_properties=device.description=Pocketop format=s16le rate=48000 channels=2\n"
                     + "set-default-sink deck\n"
@@ -568,7 +574,7 @@ public class GuiService extends Service {
                     // .nofail: 이 아래가 실패해도 pulseaudio 가 끝나지 않게 (-n 이라 load-module 하나만 실패해도 데몬째 내려가 소리 내보내기까지 잃는다)
                     + ".nofail\n"
                     + "load-module module-pipe-source file=/run/deck/mic.fifo source_name=" + io.github.gjaku1031.pocketop.media.MicDemand.SOURCE
-                    + " source_properties='device.description=\"Pocketop 마이크\"' format=s16le rate=" + io.github.gjaku1031.pocketop.media.MicDemand.RATE + " channels=1\n"
+                    + " source_properties='device.description=\"" + Texts.get(R.string.guest_mic_name) + "\"' format=s16le rate=" + io.github.gjaku1031.pocketop.media.MicDemand.RATE + " channels=1\n"
                     + "set-default-source " + io.github.gjaku1031.pocketop.media.MicDemand.SOURCE + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
             // bash 를 거쳐 실행: 훅이 RUNPATH(/usr/lib/pulseaudio 등)를 라이브러리 경로에 넣어 준다.
             // 먼저 지난 pulseaudio 의 pid 파일을 지운다 (#299): 게스트 /tmp 는 폰 저장소라 재설치 뒤에도 남고, 그 번호를

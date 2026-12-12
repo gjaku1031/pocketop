@@ -89,7 +89,7 @@ final class AndroidSessionPlatform implements Session.Platform {
     @Override public void notify(String title, String body, String key) {
         try {
             NotificationManager nm = app.getSystemService(NotificationManager.class);
-            nm.createNotificationChannel(new NotificationChannel(ALERT_CHANNEL, "에이전트 알림", NotificationManager.IMPORTANCE_HIGH));
+            nm.createNotificationChannel(new NotificationChannel(ALERT_CHANNEL, Texts.get(R.string.agent_channel), NotificationManager.IMPORTANCE_HIGH));
             String t = title.isEmpty() ? "herdr" : title;
             Notification n = new Notification.Builder(app, ALERT_CHANNEL)
                     .setSmallIcon(android.R.drawable.ic_dialog_alert)

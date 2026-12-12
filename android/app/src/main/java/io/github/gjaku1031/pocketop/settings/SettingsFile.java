@@ -1,6 +1,8 @@
 package io.github.gjaku1031.pocketop.settings;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -73,10 +75,10 @@ public final class SettingsFile {
     /** 파일 글을 읽는다. Deck 설정 파일이 아니거나 더 새 판이면 ShownFailure (사용자에게 보일 글, #288) */
     public static Map<String, Map<String, Object>> decode(String text) throws ShownFailure {
         JSONObject root;
-        try { root = new JSONObject(text); } catch (JSONException e) { throw new ShownFailure("Pocketop 설정 파일이 아니에요 (deck-settings.json 을 골라 주세요)", e); }
-        if (!FORMAT.equals(root.optString("format"))) throw new ShownFailure("Pocketop 설정 파일이 아니에요 (deck-settings.json 을 골라 주세요)");
+        try { root = new JSONObject(text); } catch (JSONException e) { throw new ShownFailure(Texts.get(R.string.settings_file_wrong), e); }
+        if (!FORMAT.equals(root.optString("format"))) throw new ShownFailure(Texts.get(R.string.settings_file_wrong));
         if (root.optInt("version") > VERSION)
-            throw new ShownFailure("더 새 Pocketop 이 만든 파일이에요 (판 " + root.optInt("version") + "). Pocketop 을 먼저 업데이트해 주세요");
+            throw new ShownFailure(Texts.get(R.string.settings_file_newer, root.optInt("version")));
         Map<String, Map<String, Object>> out = new LinkedHashMap<>();
         JSONObject all = root.optJSONObject("stores");
         if (all == null) return out;

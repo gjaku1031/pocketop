@@ -11,6 +11,8 @@ import android.os.IBinder;
 import android.os.PowerManager;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.text.Texts;
+
 /**
  * 세션 유지용 포그라운드 서비스. 프로세스를 붙잡아 두어, 화면이 닫히거나 최근 앱에서 지워도
  * 세션({@link Session}: 셸·ssh·herdr 연결)이 이어진다. (앱 재설치·강제 종료 시엔 끊김)
@@ -83,13 +85,13 @@ public class DeckService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Pocketop 세션", NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.session_channel), NotificationManager.IMPORTANCE_LOW));
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, DeckActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_menu_manage)
-                .setContentTitle("Pocketop 터미널 실행 중")
-                .setContentText("세션이 유지되고 있어요")
+                .setContentTitle(Texts.get(R.string.session_title))
+                .setContentText(Texts.get(R.string.session_text))
                 .setContentIntent(open)
                 .setOngoing(true)
                 .build();

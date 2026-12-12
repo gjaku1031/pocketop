@@ -6,6 +6,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -85,6 +87,7 @@ public final class GuestAlerts {
         return Math.min(RETRY_FIRST_MS << doublings, RETRY_MAX_MS);
     }
 
+    @NotShown("게스트의 deck-herdr-pty 는 답의 글을 보지 않는다")
     private void handle(LocalSocket s) throws IOException {
         int uid = s.getPeerCredentials().getUid();
         OutputStream out = s.getOutputStream();

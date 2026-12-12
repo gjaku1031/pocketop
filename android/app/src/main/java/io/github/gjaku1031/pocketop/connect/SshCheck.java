@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.connect;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.util.Locale;
 
 /**
@@ -9,14 +12,15 @@ import java.util.Locale;
 public final class SshCheck {
     /** 머신 하나의 상태 */
     public enum State {
-        CHECKING("확인 중"),
-        OK("됨"),
-        AUTH("인증 실패"),
-        UNREACHABLE("닿지 않음"),
-        HOST_KEY("호스트 키 문제");
+        CHECKING(R.string.ssh_checking),
+        OK(R.string.ssh_ok),
+        AUTH(R.string.ssh_auth),
+        UNREACHABLE(R.string.ssh_unreachable),
+        HOST_KEY(R.string.ssh_host_key);
 
-        public final String text;
-        State(String text) { this.text = text; }
+        private final int text;
+        State(int text) { this.text = text; }
+        public String text() { return Texts.get(text); }
     }
 
     public final State state;
@@ -28,7 +32,7 @@ public final class SshCheck {
     public static final SshCheck CHECKING = new SshCheck(State.CHECKING, -1);
 
     /** 화면 오른쪽 글: "됨 · 42ms" / "인증 실패" … */
-    public String text() { return state == State.OK ? String.format(Locale.US, "%s · %dms", state.text, ms) : state.text; }
+    public String text() { return state == State.OK ? String.format(Locale.US, "%s · %dms", state.text(), ms) : state.text(); }
 
     /**
      * ssh 의 끝을 상태로. 끝 코드 255 가 ssh 자신의 실패이고, 그 밖은 머신에서 {@code true} 가 돌았다는 뜻이라 됨이다

@@ -5,6 +5,7 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.pacesetter.Monitor;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -73,12 +74,15 @@ public final class MemoryKeeper {
         }
     }
 
+    @NotShown("로그")
+    private static String reason(int run) { return run == 0 ? "모니터 붙음" : PERIOD_MIN + "분 주기"; }
+
     /** 뒷 스레드 */
     private void trim() {
         String why;
         synchronized (this) {
             if (timer == null) return;
-            why = runs++ == 0 ? "모니터 붙음" : PERIOD_MIN + "분 주기";
+            why = reason(runs++);
         }
         try {
             PhoneCommand.Result r = PhoneCommand.run(app, MemoryTrim.COMMAND, SHELL_MS);

@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.gui;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 /**
  * 모니터 주사율 둘을 가른다 (#181, F-26). 안드로이드 클래스를 쓰지 않는다 (단위 테스트).
  * <ul>
@@ -31,5 +33,6 @@ public final class OutputRefresh {
 
     private static float known(float hz) { return hz > 1f ? hz : UNKNOWN_HZ; }
 
+    @NotShown("로그")
     @Override public String toString() { return "바라는 " + wantedHz + "Hz, 게스트에 알린 " + guestHz + "Hz"; }
 }

@@ -6,6 +6,7 @@ import android.os.SystemClock;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -65,6 +66,7 @@ public final class GuestClaudeUsage {
         }
     };
 
+    @NotShown("까닭은 로그에만")
     private void poll() {
         String out = null, why = null;
         if (LinuxRuntime.context() == null || !LinuxRuntime.available()) why = "우분투 없음";

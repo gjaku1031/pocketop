@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
 import io.github.gjaku1031.pocketop.pacesetter.SfDump;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.List;
 
@@ -35,6 +36,7 @@ final class Rehearsal {
     }
 
     /** rounds 번 꽂았다 뽑는다. 이긴 횟수 (다 이겨야 맞다) */
+    @NotShown("경주의 로그와 상태 줄")
     static int run(int hz, int rounds) {
         Table hal = new Table(hz);
         try {

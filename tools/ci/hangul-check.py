@@ -75,7 +75,7 @@ def declaration(text, i):
         elif depth == 0:
             if c == ";":
                 return j, False
-            if c == ",":
+            if c == "," and not value:   # 값을 넣은 뒤의 쉼표는 같은 선언의 다음 변수다
                 return j, True
             value = value or c == "="
     return len(text), False
@@ -216,6 +216,7 @@ CASES = [
     ("NotShown 메서드", 'class A { @NotShown("디버그") String a(int x) { if (x > 0) { return "가"; } return "나"; } String b() { return "화면"; } }', ["화면"]),
     ("NotShown 클래스", '@NotShown("디버그") final class A { String a() { return "가"; } } class B { String s = "화면"; }', ["화면"]),
     ("NotShown 필드·지역 변수", 'class A { @NotShown("표") static final String[] T = {"가", "나"}; void a() { @NotShown("로그") String s = b ? "다" : "라"; say("화면"); } }', ["화면"]),
+    ("NotShown 필드 여럿", 'class A { @NotShown("표") static final String A = "가", B = "나"; String s = "화면"; }', ["화면"]),
     ("NotShown 람다", 'class A { @NotShown("로그") Runnable r = () -> { f("가"); g("나"); }; String s = "화면"; }', ["화면"]),
     ("NotShown 매개변수", 'class A { void a(int n, @NotShown("로그") String why, String shown) { } void b() { a(f(1, 2), "까닭 " + x, "화면"); } }', ["화면"]),
     ("한글 아닌 것", 'class A { String s = "None — 120Hz · “x”"; }', []),
