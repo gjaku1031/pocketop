@@ -10,14 +10,19 @@ for s in deck-desktop deck-kwin; do install -m 755 "/repo/guest/assets/linux/$s.
 dbus-run-session -- kwin_wayland --virtual --width 1280 --height 720 --socket wayland-0 --no-lockscreen > /tmp/outer.log 2>&1 &
 for _ in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/wayland-0" ] && break; sleep 0.1; done
 
-start() { WAYLAND_DISPLAY=wayland-0 deck-desktop 1280 720 > "/tmp/$1.log" 2>&1 & top=$!; }
+# 폰에서는 SIGTERM 이 막힌 채 데스크탑이 뜬다 (F-61). 여기서도 막고 띄운다: 그래야 TERM 으로 끝내려는 코드가 걸린다
+blocked='import os, signal, sys; signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGTERM]); os.execvp(sys.argv[1], sys.argv[1:])'
+start() { WAYLAND_DISPLAY=wayland-0 python3 -c "$blocked" deck-desktop 1280 720 > "/tmp/$1.log" 2>&1 & top=$!; }
 inner() { pgrep -f '^/usr/bin/kwin_wayland --wayland-fd'; }
 # until_ <초> <명령…>
 until_() { local end=$((SECONDS + $1)); shift; until "$@" > /dev/null 2>&1; do (( SECONDS < end )) || return 1; sleep 0.1; done; }
 answers() { python3 /repo/tools/rootfs/plasma-container/wl-answers.py "$XDG_RUNTIME_DIR/wayland-1"; }
 gone() { ! kill -0 "$top"; }
-# ended <열쇠> <초>: 맨 위가 그 안에 끝나면 그 종료 값, 아니면 stuck
-ended() { if until_ "$2" gone; then wait "$top"; echo "$1=$?"; else echo "$1=stuck"; fi; }
+# ended <열쇠> <초>: 맨 위가 그 안에 끝나면 그 종료 값, 아니면 stuck. 부른 때부터 걸린 시간은 '<열쇠>_ms=' 로
+ended() {
+  local t0 ms; t0=$(date +%s%N)
+  if until_ "$2" gone; then ms=$((($(date +%s%N) - t0) / 1000000)); wait "$top"; echo "$1=$?"; echo "$1_ms=$ms"; else echo "$1=stuck"; fi
+}
 # 앱의 DesktopLeftovers 자리: 남은 데스크탑 프로그램을 치운다
 sweep() { pkill -KILL -f 'startplasma-wayland|plasma_session|kwin_wayland_wrapper|kwin_wayland --wayland-fd|plasmashell|ksmserver|kded6'; sleep 0.5; }
 
@@ -48,4 +53,8 @@ start third; until_ 20 inner; kill -KILL "$(inner)"; ended early_end 10; sweep
 start fourth; until_ 60 answers; until_ 30 pgrep -x plasmashell; sleep 5
 DBUS_SESSION_BUS_ADDRESS=$(cat "$XDG_RUNTIME_DIR/deck-session-bus") qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout > /dev/null 2>&1
 ended logout_end 30; echo "logout_log=$(grep -c 'KWin 이 끝나' /tmp/fourth.log)"
+sweep
+# 끄기: 앱은 맨 위에 SIGTERM 을 보내고(GuiService.quit) 남은 것을 치운다
+start fifth; until_ 60 answers; until_ 30 pgrep -x plasmashell; sleep 3
+kill "$top"; ended quit_end 10; sleep 1; echo "quit_log=$(grep -c 'KWin 이 끝나' /tmp/fifth.log)"; sweep
 [ -z "${SHOW:-}" ] || tail -n 25 /tmp/first.log /tmp/app.log /tmp/fourth.log

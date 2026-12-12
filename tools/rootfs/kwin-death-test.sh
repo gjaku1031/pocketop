@@ -3,7 +3,8 @@
 #  - 쓰는 중에 죽든 뜨는 도중에 죽든 데스크탑의 맨 위 프로세스가 끝난다: 앱(gui/DesktopOwner)은 그것으로 죽은 줄 안다
 #  - 치우고 다시 띄우면 뜬다. 열려 있던 프로그램은 닫힌다 (모니터 안내가 그렇게 말한다)
 #  - 멈춘 KWin 은 소켓이 열려 있어도 답하지 않는다: 앱이 '떴다' 로 보지 않는다 (GuiService.answers)
-#  - 로그아웃은 죽은 것으로 보지 않는다
+#  - 죽은 지 1초 안에 끝난다: 그래야 모니터가 안내 없이 검게 남지 않는다. 폰처럼 SIGTERM 이 막힌 채 띄워서 잰다
+#  - 로그아웃과 끄기는 죽은 것으로 보지 않는다
 # 컨테이너는 게스트와 같은 우분투 26.04 이고, ext-engine-test.sh 처럼 사용자 네임스페이스 + chroot 다 (CI runner 에는 docker 가 없다).
 # 처음 한 번은 우분투 base 와 Plasma 를 받아 ~/.cache/pocketop-kwin-test/<이 파일의 해시>/ 에 둔다 (몇 분). 시험은 1분쯤.
 # 사용자 네임스페이스를 막아 둔 기계에서는 docker 로, plasma-container-test.sh 와 같은 이미지에서 돈다.
@@ -70,15 +71,26 @@ eq() { # eq <이름> <열쇠> <기대>
   local got; got=$(sed -n "s/^$2=//p" <<< "$out")
   if [[ $got == "$3" ]]; then printf 'ok   %s\n' "$1"; else printf 'FAIL %s\n  기대: %q\n  실제: %q\n' "$1" "$3" "$got"; fail=1; fi
 }
+within() { # within <이름> <열쇠> <ms>: 걸린 시간이 그 안인지
+  local got; got=$(sed -n "s/^$2=//p" <<< "$out")
+  if [[ $got =~ ^[0-9]+$ ]] && (( got <= $3 )); then printf 'ok   %s (%sms)\n' "$1" "$got"; else printf 'FAIL %s\n  기대: %sms 안\n  실제: %q\n' "$1" "$3" "$got"; fail=1; fi
+}
 eq "데스크탑이 떠서 답한다" up yes
 eq "프로그램 하나를 연다" app_before yes
 eq "쓰는 중에 KWin 이 SEGV: 데스크탑이 끝난다 (143 = deck-kwin 이 끝냄)" crash_end 143
+within "죽은 지 1초 안에 끝난다: 앱은 그때 안내를 띄운다" crash_end_ms 1000
 eq "열려 있던 프로그램은 닫힌다" app_after no
 eq "치우고 다시 띄우면 뜬다" again yes
 eq "멈춘 KWin 은 답하지 않는다" stopped no
 eq "KWin 이 KILL: 데스크탑이 끝난다" kill_end 143
+within "그것도 1초 안에" kill_end_ms 1000
 eq "뜨는 도중에 KWin 이 KILL: 데스크탑이 끝난다" early_end 143
+within "그것도 1초 안에" early_end_ms 1000
 eq "로그아웃: 데스크탑이 스스로 끝난다" logout_end 0
+within "로그아웃이 세션의 5초 기다림에 걸리지 않는다" logout_end_ms 4000
 eq "로그아웃을 KWin 의 죽음으로 보지 않는다" logout_log 0
+eq "끄기(SIGTERM): 맨 위가 바로 끝난다" quit_end 143
+within "앱의 끄기가 3초 기다림에 걸리지 않는다" quit_end_ms 1000
+eq "끄기를 KWin 의 죽음으로 보지 않는다" quit_log 0
 (( ! fail )) || printf '%s\n' "$out" | tail -30
 exit $fail
