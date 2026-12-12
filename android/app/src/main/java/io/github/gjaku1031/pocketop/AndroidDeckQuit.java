@@ -117,7 +117,7 @@ final class AndroidDeckQuit implements DeckQuit.Device {
     private String wirelessOff() {
         io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure why = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.set(app, false);
         if (why == null) return "끔";
-        return why == io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure.NO_PERMISSION ? "건너뜀 (권한 없음: WRITE_SECURE_SETTINGS)" : "실패 (" + why + ": 설정에 쓰지 못함)";
+        return why == io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure.NO_PERMISSION ? "건너뜀 (권한 없음: WRITE_SECURE_SETTINGS)" : "실패 (설정에 쓰지 못함)";
     }
 
     @Override public void awaitGuestExit(long ms) throws InterruptedException {
