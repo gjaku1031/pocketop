@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.notice;
 
+import java.util.List;
+
 /**
  * 사람의 답을 기다리는 요청 하나.
  *
@@ -9,8 +11,9 @@ package io.github.gjaku1031.pocketop.notice;
  * @param body  모달에만 보이는 글
  * @param big   크게 보일 코드 ({@link Kind#SHOW}), 입력칸의 안내 ({@link Kind#SECRET}). 없으면 null
  * @param yes   답하는 버튼의 글. null 이면 종류의 기본 글
+ * @param list  다 보고 답해야 하는 목록 ({@link Kind#APPROVE}, 폰 모달에만). 없으면 null
  */
-public record DeckRequest(Kind kind, String key, String title, String body, String big, String yes) {
+public record DeckRequest(Kind kind, String key, String title, String body, String big, String yes, Checklist list) {
     /** 새 종류의 일은 이 가운데 하나로 묻는다. 확장 설치도 {@link #APPROVE} 다 */
     public enum Kind {
         /** 위험한 일의 허용 / 거절. 허용에는 생체 확인이나 화면 잠금이 있어야 한다 (결정 68) */
@@ -23,8 +26,20 @@ public record DeckRequest(Kind kind, String key, String title, String body, Stri
         ACT
     }
 
-    public static DeckRequest approve(String title, String body) { return new DeckRequest(Kind.APPROVE, null, title, body, null, null); }
-    public static DeckRequest secret(String title, String body, String hint) { return new DeckRequest(Kind.SECRET, null, title, body, hint, null); }
-    public static DeckRequest show(String key, String title, String body, String code) { return new DeckRequest(Kind.SHOW, key, title, body, code, null); }
-    public static DeckRequest act(String key, String title, String body, String yes) { return new DeckRequest(Kind.ACT, key, title, body, null, yes); }
+    /**
+     * 허용하기 전에 끝까지 보아야 하는 긴 목록 (확장의 권한과 명령, 규격 3.3). 끝이 보이기 전에는 허용이 눌리지 않는다.
+     *
+     * @param warning 빨갛게 보일 경고 (확인 안 된 확장). 없으면 null
+     * @param always  목록을 넘기는 동안에도 늘 보일 글
+     */
+    public record Checklist(String warning, String always, List<Group> groups) { }
+
+    /** @param loud 눈에 띄게 (로그인할 때 도는 것처럼, 깔고 난 뒤에도 계속 힘을 쓰는 것) */
+    public record Group(String title, List<String> lines, boolean loud) { }
+
+    public static DeckRequest approve(String title, String body) { return approve(title, body, null); }
+    public static DeckRequest approve(String title, String body, Checklist list) { return new DeckRequest(Kind.APPROVE, null, title, body, null, null, list); }
+    public static DeckRequest secret(String title, String body, String hint) { return new DeckRequest(Kind.SECRET, null, title, body, hint, null, null); }
+    public static DeckRequest show(String key, String title, String body, String code) { return new DeckRequest(Kind.SHOW, key, title, body, code, null, null); }
+    public static DeckRequest act(String key, String title, String body, String yes) { return new DeckRequest(Kind.ACT, key, title, body, null, yes, null); }
 }
