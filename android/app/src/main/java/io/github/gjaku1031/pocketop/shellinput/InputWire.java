@@ -14,6 +14,7 @@ import java.io.IOException;
  * <li>{@link #RELEASE}: 모두 놓아라. 장치를 닫는다 (단축키도 지켜보지 않는다)</li>
  * <li>{@link #ALIVE}: 살아 있다. 장치를 쥔 동안 이 말(이나 다른 명령)이 {@link InputRelay#SILENCE_NS} 동안 없으면 상주가 놓고 끊는다</li>
  * <li>{@link #QUIT}: 끝나라. 무선 디버깅이 꺼진 동안에는 앱이 셸로 상주를 내릴 수 없어서 문으로 받는다</li>
+ * <li>{@link #TALLY}: 지금까지의 누적 수를 답하라 ({@link #COUNTS})</li>
  * </ul>
  * <b>입력 상주 → 앱</b>: 머리 한 바이트와 정해진 길이.
  * <ul>
@@ -29,12 +30,23 @@ import java.io.IOException;
  *     독점했을 때 붙음, 독점한 장치를 놓거나 그 장치가 사라지거나 사건을 잃었을 때 빠짐. 빠진 장치의 눌린 키는 앱이 뗀다.
  *     descriptor 는 안드로이드가 그 장치에 붙인 이름표다 ({@code InputDevice.getDescriptor} 와 같은 값): 앱이 같은 장치의
  *     키보드 배열을 찾는 데 쓴다</li>
+ * <li>{@link #COUNTS} 누적 수 (33바이트): 32비트 여덟 개, 상주가 뜬 뒤로 센 것. 차례는 {@link #SENT_KEY_DOWN} 부터.
+ *     키가 빠지는지·늦는지를 단계마다 견주려는 것이다 (#98·#99): 앱은 이 답을 받을 때까지 받은 사건을 같은 갈래로 세어 견준다
+ *     (답은 그 전에 보낸 사건 뒤에 온다). 어느 키인지는 세지 않는다</li>
  * </ul>
  */
 public final class InputWire {
-    public static final byte HOLD = 'G', RELEASE = 'R', ALIVE = 'A', QUIT = 'Q';
-    public static final byte EVENT = 'E', STATE = 'S', DEVICE = 'D';
+    public static final byte HOLD = 'G', RELEASE = 'R', ALIVE = 'A', QUIT = 'Q', TALLY = 'T';
+    public static final byte EVENT = 'E', STATE = 'S', DEVICE = 'D', COUNTS = 'C';
     public static final int EVENT_BYTES = 18, STATE_BYTES = 4, DEVICE_HEAD_BYTES = 5, MAX_DESCRIPTOR = 80;
+    /**
+     * 누적 수의 차례 ({@link #COUNTS}). 앞의 넷은 앱에 보낸 사건이다: 키·버튼의 누름(커널 반복 포함), 뗌, 이동·휠(EV_REL), 묶음 끝.
+     * 그 뒤: 담았지만 보내지 못한 사건(단축키를 본 묶음의 나머지, 앱이 받지 않음), 커널이 사건을 버린 횟수(SYN_DROPPED),
+     * 독점하지 않은 장치에서 본 키 사건(안드로이드로 갔다: 독점을 미룬 동안과 지켜보는 동안), 놓고 잡는 단축키를 본 횟수
+     */
+    public static final int SENT_KEY_DOWN = 0, SENT_KEY_UP = 1, SENT_REL = 2, SENT_SYN = 3, UNSENT = 4, KERNEL_DROPPED = 5,
+            UNGRABBED_KEYS = 6, CHORDS = 7, COUNT_FIELDS = 8;
+    public static final int COUNTS_BYTES = 1 + 4 * COUNT_FIELDS;
     /** 상태: 장치를 열지 않음 · 독점하려 함(눌린 키가 없는 장치부터 독점) · 단축키로 키보드를 놓고 그 단축키만 지켜봄 */
     public static final int IDLE = 0, HOLDING = 1, WATCHING = 2;
     public static final int KEYBOARD = 1, MOUSE = 2;
@@ -84,6 +96,12 @@ public final class InputWire {
             for (int i = 0; i < d.length(); i++) b[n++] = (byte) d.charAt(i);
         }
 
+        public void counts(int[] counts) {
+            room(COUNTS_BYTES);
+            b[n++] = COUNTS;
+            for (int i = 0; i < COUNT_FIELDS; i++) put32(counts[i]);
+        }
+
         private void room(int more) { if (n + more > b.length) b = java.util.Arrays.copyOf(b, Math.max(b.length * 2, n + more)); }
         private void put16(int v) { b[n++] = (byte) (v >>> 8); b[n++] = (byte) v; }
         private void put32(int v) { b[n++] = (byte) (v >>> 24); b[n++] = (byte) (v >>> 16); b[n++] = (byte) (v >>> 8); b[n++] = (byte) v; }
@@ -95,6 +113,8 @@ public final class InputWire {
         void state(int state, int open, int grabbed);
         /** descriptor 는 모르면 빈 글 */
         void device(int index, int kind, boolean present, String descriptor);
+        /** 상주의 누적 수 ({@link #COUNT_FIELDS} 개, 차례는 {@link #SENT_KEY_DOWN} 부터) */
+        void counts(int[] counts);
     }
 
     /** 앱 쪽: 받은 바이트를 메시지로 푼다. 메시지가 읽기 사이에 걸쳐 와도 된다 */
@@ -113,6 +133,12 @@ public final class InputWire {
                 switch (part[0]) {
                     case EVENT: sink.event(part[1] & 0xff, get16(2), get16(4), get32(6), ((long) get32(10) << 32) | (get32(14) & 0xffffffffL)); break;
                     case STATE: sink.state(part[1] & 0xff, part[2] & 0xff, part[3] & 0xff); break;
+                    case COUNTS: {
+                        int[] counts = new int[COUNT_FIELDS];
+                        for (int c = 0; c < COUNT_FIELDS; c++) counts[c] = get32(1 + 4 * c);
+                        sink.counts(counts);
+                        break;
+                    }
                     default:
                         sink.device(part[1] & 0xff, part[2] & 0xff, part[3] != 0,
                                 new String(part, DEVICE_HEAD_BYTES, need - DEVICE_HEAD_BYTES, java.nio.charset.StandardCharsets.US_ASCII));
@@ -126,6 +152,7 @@ public final class InputWire {
             switch (part[0]) {
                 case EVENT: return EVENT_BYTES;
                 case STATE: return STATE_BYTES;
+                case COUNTS: return COUNTS_BYTES;
                 case DEVICE: {
                     if (have < DEVICE_HEAD_BYTES) return DEVICE_HEAD_BYTES;
                     int text = part[DEVICE_HEAD_BYTES - 1] & 0xff;

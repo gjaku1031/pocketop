@@ -107,6 +107,10 @@ final class InputRelay {
     private int sentMode = -1, sentOpen = -1, sentGrabbed = -1;
     private boolean listUnreadable;
     private boolean quit;
+    /** 누적 수 ({@link InputWire#COUNTS}). 어느 키인지는 세지 않는다 */
+    private final int[] counts = new int[InputWire.COUNT_FIELDS];
+    /** 보내려고 담은 사건의 수 (앞의 네 갈래): 보내면 누적 수로 가고, 버리면 보내지 못한 것으로 간다 */
+    private final int[] queued = new int[4];
 
     InputRelay(Devices devices, int recordBytes) {
         this.devices = devices;
@@ -147,6 +151,7 @@ final class InputRelay {
             }
             switch (b[i]) {
                 case InputWire.ALIVE: break;
+                case InputWire.TALLY: out.counts(counts); break;
                 case InputWire.HOLD: holdPending = true; break;
                 case InputWire.RELEASE: release("앱이 놓으라고 함"); break;
                 case InputWire.QUIT:
@@ -201,6 +206,7 @@ final class InputRelay {
         for (int at = 0; at + record <= n; at += record) {
             int type = u16(at + record - 8), code = u16(at + record - 6), value = i32(at + record - 4);
             if (type == InputWire.EV_SYN && code == InputWire.SYN_DROPPED) {
+                counts[InputWire.KERNEL_DROPPED]++;
                 // 커널이 밀린 사건을 버렸다: 눌린 키를 더는 모른다. 닫았다 열어 새로 읽는다 (앱에는 빠졌다 붙은 장치로 보인다)
                 reopen(s, "커널이 사건을 버림", true);
                 return;
@@ -211,9 +217,13 @@ final class InputRelay {
                     toggle();
                     return;
                 }
+                if (!s.grabbed) counts[InputWire.UNGRABBED_KEYS]++;
             }
             boolean sent = type == InputWire.EV_KEY || type == InputWire.EV_REL || (type == InputWire.EV_SYN && code == InputWire.SYN_REPORT);
-            if (s.grabbed && sent) out.event(s.index, type, code, value, now);
+            if (!s.grabbed || !sent) continue;
+            out.event(s.index, type, code, value, now);
+            queued[type == InputWire.EV_KEY ? (value != 0 ? InputWire.SENT_KEY_DOWN : InputWire.SENT_KEY_UP)
+                    : type == InputWire.EV_REL ? InputWire.SENT_REL : InputWire.SENT_SYN]++;
         }
         if (!s.grabbed && grabs(s.id) && s.down.isEmpty()) tryGrab(s);
     }
@@ -234,7 +244,8 @@ final class InputRelay {
      * 독점한 키보드는 {@link #rescan} 이 닫았다 독점 없이 다시 연다. 마우스는 그대로다
      */
     private void toggle() {
-        out.clear();
+        counts[InputWire.CHORDS]++;
+        discard();
         if (mode == InputWire.HOLDING) {
             Log.i(TAG, "단축키: 키보드를 놓음. 독점 없이 열어 같은 단축키를 지켜봄");
             mode = InputWire.WATCHING;
@@ -390,7 +401,7 @@ final class InputRelay {
         Log.i(TAG, "연결을 끊음 (" + why + ")");
         release(why);
         holdPending = false;
-        out.clear();
+        discard();
         client.close();
         client = null;
     }
@@ -398,7 +409,7 @@ final class InputRelay {
     /** 모아 둔 것과, 바뀌었으면 상태를 보낸다. 밖에서 부르는 메서드는 모두 이것으로 끝난다 */
     private void announce() {
         if (client == null) {
-            out.clear();
+            discard();
             return;
         }
         int grabbed = 0;
@@ -411,9 +422,20 @@ final class InputRelay {
             Log.i(TAG, "상태 " + (mode == InputWire.IDLE ? "쉼" : mode == InputWire.HOLDING ? "쥠" : "지켜봄") + ", 열린 장치 " + sentOpen + ", 독점 " + grabbed);
         }
         if (out.length() == 0) return;
-        boolean ok = client.send(out.bytes(), out.length());
+        if (!client.send(out.bytes(), out.length())) {
+            dropClient("앱이 받지 않음");
+            return;
+        }
+        for (int i = 0; i < queued.length; i++) counts[i] += queued[i];
+        java.util.Arrays.fill(queued, 0);
         out.clear();
-        if (!ok) dropClient("앱이 받지 않음");
+    }
+
+    /** 담아 둔 것을 보내지 않고 버린다. 그 안의 사건은 보내지 못한 것으로 센다 */
+    private void discard() {
+        for (int q : queued) counts[InputWire.UNSENT] += q;
+        java.util.Arrays.fill(queued, 0);
+        out.clear();
     }
 
     private static String label(ExternalDevices.Identity id) {

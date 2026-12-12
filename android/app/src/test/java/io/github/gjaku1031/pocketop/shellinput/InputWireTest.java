@@ -16,6 +16,7 @@ class InputWireTest {
         @Override public void event(int device, int type, int code, int value, long timeNs) { got.add("E " + device + " " + type + " " + code + " " + value + " " + timeNs); }
         @Override public void state(int state, int open, int grabbed) { got.add("S " + state + " " + open + " " + grabbed); }
         @Override public void device(int index, int kind, boolean present, String descriptor) { got.add("D " + index + " " + kind + " " + present + " '" + descriptor + "'"); }
+        @Override public void counts(int[] counts) { got.add("C " + java.util.Arrays.toString(counts)); }
     };
 
     private static InputWire.Out sample() {
@@ -53,6 +54,16 @@ class InputWireTest {
         assertEquals("E 1 2 0 999 999", got.get(999));
         out.clear();
         assertEquals(0, out.length());
+    }
+
+    @Test void 누적_수는_여덟_개가_차례대로_온다() throws IOException {
+        InputWire.Out out = new InputWire.Out();
+        out.counts(new int[]{1, 2, 3, 4, 5, 6, 7, 0x7fffffff});
+        out.state(InputWire.IDLE, 0, 0);
+        assertEquals(InputWire.COUNTS_BYTES + InputWire.STATE_BYTES, out.length());
+        InputWire.Decoder d = new InputWire.Decoder();
+        for (int i = 0; i < out.length(); i++) d.feed(out.bytes(), i, 1, sink);
+        assertEquals(List.of("C [1, 2, 3, 4, 5, 6, 7, 2147483647]", "S 0 0 0"), got);
     }
 
     @Test void 장치의_이름표가_ASCII_가_아니거나_너무_길면_모르는_것으로_보낸다() throws IOException {
