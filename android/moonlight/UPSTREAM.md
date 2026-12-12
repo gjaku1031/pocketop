@@ -17,13 +17,20 @@ Deck 쪽 코드(`io.github.gjaku1031.pocketop.moonlight`)는 `android/app/` 에 
 가져온 날: moonlight-android 2026-11-27, moonlight-common-c·enet·nanors 2026-12-05 (#363). 서브모듈은 쓰지 않고 파일을 복사했다 (CI 의 checkout·캐시가 단순해진다).
 
 moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본가보다 108 커밋 뒤였다 (#363). 그래서 **본가 master 를 바탕으로** 갈래에만 있는 6 커밋(실제 변경은 둘: `84af637` 서버 명령 `LiSendExecServerCmd`·제어 채널 `CTRL_CHANNEL_SERVERCTL`·Apollo 제어 메시지 번호, `c999436` `LiSendEmptyPayload`. 나머지 넷은 본가를 합친 merge)을 손으로 합쳤다 (`git merge` 와 같은 결과, 충돌 둘을 풂: 본가가 없앤 `CTRL_CHANNEL_UTF8` 은 빼고 `CTRL_CHANNEL_SERVERCTL` 은 남김, 본가가 더한 `IDX_DS_ADAPTIVE_TRIGGERS` 자리 표시 앞에 갈래의 세 자리 표시를 둠).
+본가의 `f007641b` 뒤 커밋 가운데 둘만 먼저 옮겼다 (#9, 2026-12-12). 사이의 다른 커밋은 들이지 않아 손으로 얹었다. 바탕을 이 둘이 든 판으로 올리면 이 표를 지운다.
+
+| 본가 커밋 | 파일 | 무엇 |
+|---|---|---|
+| [`6071963be`](https://github.com/moonlight-stream/moonlight-common-c/commit/6071963bea9db86dd66e9bb7dfad69ba0430914a) | `src/ControlStream.c` | `stopping`·`disconnectPending` 을 `atomic_bool` 로 (제어 스레드끼리의 경쟁) |
+| [`268247a01`](https://github.com/moonlight-stream/moonlight-common-c/commit/268247a0165e806bfd842b4adb2442b269213e04) | `src/Connection.c` | 종료 콜백과 오류 코드를 전역 변수 대신 스레드에 넘김 (끊기자마자 다시 붙을 때의 경쟁) |
+
 본가 common-c 의 시각 API 가 바뀌어(`receiveTimeMs`·`enqueueTimeMs`·`presentationTimeMs` → `…Us`, 시계도 `CLOCK_MONOTONIC` → 라이브러리가 처음 잰 때부터의 `CLOCK_MONOTONIC_RAW`) JNI 다리와 Java 쪽을 함께 맞췄다 (아래 표의 `callbacks.c`·`MoonBridge.java`·`VideoDecoderRenderer.java`·`MediaCodecDecoderRenderer.java`). 본가 moonlight-android 의 같은 일(`0dc4c4fe` "Update moonlight-common-c")을 따랐고, 시계를 옮기는 곳만 다르다.
 
 상류 감시(`tools/upstream`, ADR-0015)는 [`upstream/sources.toml`](../../upstream/sources.toml) 의 `Artemis`·`moonlight-common-c`(Artemis 갈래, 두 커밋의 출처)·`moonlight-common-c-upstream`(본가, 바탕)·`enet` 네 항목으로 위 표의 저장소를 본다. nanors 는 따로 항목을 두지 않고 본가 항목의 `nanors` 매핑(서브모듈 commit 이 바뀌면 걸림)으로 본다. 그 항목의 `imported`·`local_mods`·경로 매핑은 이 문서의 표와 같아야 한다 — 한쪽을 고치면 다른 쪽도 고친다.
 
 ## 파일 대응
 
-상류 경로는 moonlight-android 저장소 기준, 여기 경로는 `android/moonlight/` 기준. **고침**인 파일과 Artemis 갈래의 변경을 합친 common-c 파일 넷은 첫 두 줄에 "Pocketop 이 고친 파일" 이라는 머리 주석이 있다 (GPL-3.0 5조). "상태"의 **그대로**는 상류와 바이트가 같다는 뜻이다 (줄 끝 CRLF 도 상류 그대로 — 고칠 때 줄 끝을 바꾸지 않는다).
+상류 경로는 moonlight-android 저장소 기준, 여기 경로는 `android/moonlight/` 기준. **고침**인 파일과 Artemis 갈래의 변경을 합치거나 본가의 뒤 커밋을 옮긴 common-c 파일 다섯은 첫 두 줄에 "Pocketop 이 고친 파일" 이라는 머리 주석이 있다 (GPL-3.0 5조). "상태"의 **그대로**는 상류와 바이트가 같다는 뜻이다 (줄 끝 CRLF 도 상류 그대로 — 고칠 때 줄 끝을 바꾸지 않는다).
 고치기 전 원본은 가져온 커밋(`git log --diff-filter=A -- android/moonlight/LICENSE.txt`)에 있어, `git diff <그 커밋> -- android/moonlight/src` 로 Deck 이 고친 것만 볼 수 있다. common-c 를 본가로 바꾼 뒤(#363)에는 그 커밋과의 차에 상류 변경도 섞인다: Deck 이 고친 곳은 `Deck:` 주석으로 찾는다.
 
 ### Java (`app/src/main/java/com/limelight/` → `src/main/java/com/limelight/`)
@@ -84,7 +91,7 @@ moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본
 | `simplejni.c`, `minisdl.c`, `minisdl.h`, `controller_type.h`, `controller_list.h`, `usb_ids.h`, `Build.txt` | 같음 | 그대로 |
 | `callbacks.c` | 같음 | **고침**: 스트림 PC 가 프레임에 찍은 시각(`decodeUnit->presentationTimeUs` 를 ms 로)을 `DeckPcFrameTimeMs` 에 두고 `MediaCodecDecoderRenderer.deckPcFrameTimeMs()` 로 읽게 한다 (#135 프레임 흐름 기록. 상류는 이 값을 Java 로 넘기지 않는다). common-c 의 `receiveTimeUs`·`enqueueTimeUs` 를 `CLOCK_MONOTONIC`(System.nanoTime 의 시계) µs 로 옮겨 넘긴다 (`DeckMonotonicUs`, #363: 자체 페이서·프레임 흐름 기록이 System.nanoTime 과 견준다. 본가 moonlight-android 는 Java 에서 uptime 과의 차를 한 번만 잡는다) |
 | (없음) | `deck_stats.c` | Deck 이 씀 (#65): 키프레임 요청 수와 되살린 패킷 수를 Java 로 넘긴다 |
-| `moonlight-common-c/src/*.c`, `*.h` (`RecorderCallbacks.c` 제외: `LC_DEBUG_RECORD_MODE` 전용, 상류 빌드 목록에도 없음) | 같음 | 본가 그대로. `ControlStream.c`·`Input.h`·`Limelight-internal.h`·`Limelight.h` 만 본가 + Artemis 갈래 변경. `ControlStream.c` 에는 Deck 이 키프레임 요청을 세는 `DeckIdrFrameRequests` 세 줄을 더했다 (#65) (위 "어디서 왔나") |
+| `moonlight-common-c/src/*.c`, `*.h` (`RecorderCallbacks.c` 제외: `LC_DEBUG_RECORD_MODE` 전용, 상류 빌드 목록에도 없음) | 같음 | 본가 그대로. `ControlStream.c`·`Input.h`·`Limelight-internal.h`·`Limelight.h` 는 본가 + Artemis 갈래 변경, `ControlStream.c`·`Connection.c` 는 본가의 뒤 커밋 둘도. `ControlStream.c` 에는 Deck 이 키프레임 요청을 세는 `DeckIdrFrameRequests` 세 줄을 더했다 (#65) (위 "어디서 왔나") |
 | `moonlight-common-c/nanors/rs.c`, `rs.h`, `LICENSE`, `nanors/deps/obl/oblas_common.*`, `oblas_lite.*`, `gf2_8_tables.h`, `gf2_8_affine_mat.h` | 같음 (본가 common-c 의 `nanors` 서브모듈 기준) | 그대로 (빌드하는 것만: 시험·벤치·16비트 변형은 뺐다). 본가가 지운 `reedsolomon/` 자리 |
 | `moonlight-common-c/enet/*.c`, `enet/include/enet/*.h`, `enet/LICENSE` | 같음 | 그대로 |
 | `moonlight-common-c/LICENSE.txt` | 같음 | 그대로 (본가) |
