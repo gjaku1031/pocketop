@@ -44,7 +44,6 @@ case $1 in
       drop) echo new > "$F/time"; cp "$F/newver" "$F/ver"; echo "adb: failed to install: closed" >&2; exit 1 ;;
       *) cat "$F/install" >&2; exit 1 ;;
     esac; exit ;;
-  forward) if [ "$2" = --remove ]; then echo "$*" >> "$F/sent"; else cat "$F/port"; fi; exit ;;
   push) echo push >> "$F/sent"; exit ;;
   logcat) if [[ $* == *crash* ]]; then cat "$F/crash" 2>/dev/null; else cat "$F/log"; fi; exit ;;
 esac
@@ -54,7 +53,9 @@ case $c in
   'getprop ro.serialno') cat "$F/hw" ;;
   'getprop ro.build.version.sdk') cat "$F/sdk" ;;
   'dumpsys audio') cat "$F/audio" ;;
-  CLASSPATH=*|pkill*) echo "$c" >> "$F/sent" ;;
+  'mkdir -p'*|pkill*) echo "$c" >> "$F/sent" ;;
+  CLASSPATH=*) echo "$c" >> "$F/sent"; cat "$F/rec" ;;
+  'pm list packages -U'*) echo "package:io.github.gjaku1031.pocketop uid:10123" ;;
   'input keyevent'*) echo "$c" >> "$F/sent" ;;
   *lastUpdateTime*) if [ -e "$F/time" ]; then echo "lastUpdateTime=$(cat "$F/time")"; else echo none; fi ;;
   *versionName*) echo "versionName=$(cat "$F/ver")" ;;
@@ -215,44 +216,38 @@ run "$dbg/moon-frames.sh" 61; is "앱이 간직하는 것보다 길게는 못 �
 
 echo "== 소리"
 run python3 "$dbg/sound-judge-test.py"; is "판정의 시험" 0 OK
-# 가짜 폰: 정해 둔 녹음을 scrcpy 서버의 모양으로 한 번 보낸다. 받는 프로그램의 해시는 가짜 것으로 바꾼다
+# 가짜 폰: 정해 둔 녹음($F/rec)을 SoundCapture 의 모양으로 준다. 받기·빌드는 가짜 curl·javac·java 로
 cat > "$T/rec.py" <<'P'
-import array, pathlib, socket, struct, sys, wave
-d = pathlib.Path(sys.argv[1])
-with wave.open(sys.argv[2]) as w:
-    x = array.array("h", w.readframes(w.getnframes()))
-s = socket.create_server(("127.0.0.1", 0))
-(d / "port.new").write_text(f"{s.getsockname()[1]}\n"); (d / "port.new").rename(d / "port")
-c, _ = s.accept()
-try:
-    c.sendall(b"\0\0raw")
-    for i in range(0, len(x), 960):
-        b = array.array("h", [v for v in x[i:i + 960] for _ in (0, 1)]).tobytes()
-        c.sendall(struct.pack(">QI", i * 1000 // 48, len(b)) + b)
-except OSError:
-    pass
+import sys, wave
+with wave.open(sys.argv[1]) as w:
+    x = memoryview(w.readframes(w.getnframes())).cast("h")[::3]   # 48kHz → 16kHz
+sys.stdout.buffer.write(b"snd1\0\0\0\0" + x.tobytes())
 P
 vol() { printf -- '- STREAM_MUSIC:\n   Muted: %s\n   Max: 15\n   streamVolume:7\n   Devices: hdmi(400)\n- STREAM_ALARM:\n' "$1" > "$F/audio"; }
-phone() { fresh; mkdir -p "$F/app/files/.wayland-rt"; vol false; echo 33 > "$F/sdk"; python3 "$T/rec.py" "$F" "$1" & while [ ! -e "$F/port" ]; do sleep 0.05; done; }
-snd=$dbg/sound-test.sh cache=$HOME/.cache/pocketop/scrcpy-server-v5.1
-printf '#!/bin/bash\nwhile [ "$1" != -o ]; do shift; done; echo fake > "$2"\n' > "$T/bin/curl"; chmod +x "$T/bin/curl"
+phone() { fresh; mkdir -p "$F/app/files/.wayland-rt"; vol false; echo 33 > "$F/sdk"; python3 "$T/rec.py" "$1" > "$F/rec"; }
+snd=$dbg/sound-test.sh cache=$HOME/.cache/pocketop/sound
+printf '#!/bin/bash\nwhile [ "$1" != -o ]; do shift; done; echo fake > "$2"\n' > "$T/bin/curl"
+printf '#!/bin/bash\nwhile [ "$1" != -d ]; do shift; done; : > "$2/A.class"\n' > "$T/bin/javac"
+printf '#!/bin/bash\nwhile [ "$1" != --output ]; do shift; done; echo dex > "$2"\n' > "$T/bin/java"
+chmod +x "$T/bin/"*
 run "$snd" tone "$T/good.wav" 6; is "시험음을 만든다" 0
 run "$snd" tone "$T/gap.wav" 6 --gap 2.5:0.2; is "끊긴 시험음" 0
 run "$snd" tone "$T/x.wav" 6 --gap x; is "틀린 --gap" 2 usage
 phone "$T/good.wav"; run "$snd" app 3 --wait 1; is "해시가 다른 것은 폰에 넣지 않는다" 3 "해시가 다름" "잴 수 없음"
-yes_ "보낸 것도 남긴 것도 없다" bash -c '[ ! -e "$F/sent" ] && [ ! -e "$1" ]' _ "$cache"
-sed -i "s/ SHA=.*/ SHA=$(echo fake | sha256sum | cut -d' ' -f1)/" "$snd"
+yes_ "보낸 것도 남긴 것도 없다" bash -c '[ ! -e "$F/sent" ] && [ -z "$(ls "$1")" ]' _ "$cache"
+sed -i -E "s/ [0-9a-f]{64} / $(echo fake | sha256sum | cut -d' ' -f1) /" "$snd"
 phone "$T/good.wav"; run "$snd" app 3 --wait 1; is "우분투에서 틀고 통과" 0 "나가는 곳 hdmi(400)" "끊긴 곳 없음" "sound-test: 통과"
 yes_ "시험음을 우분투에서 틀었다" grep -qx 'timeout 14 paplay /run/deck/pocketop-sound.wav' "$F/value"
-yes_ "듣는 쪽을 끊지 않는 녹음" grep -q 'audio_source=playback audio_dup=true' "$F/sent"
-yes_ "시험음과 녹음 프로그램을 치운다" bash -c '[ -z "$(ls "$F/app/files/.wayland-rt")" ] && grep -q "pkill.*rm -f /data/local/tmp/pocketop-sound.jar" "$F/sent" && grep -q "forward --remove" "$F/sent"'
-phone "$T/gap.wav"; run "$snd" app 4 --no-play; is "끊김을 시각과 길이로 찾는다" 1 "2.00초: 무음 200ms" "sound-test: 소리 문제"
+yes_ "Pocketop 의 소리만 녹음한다" grep -q 'SoundCapture app 10123 3 1000' "$F/sent"
+yes_ "시험음과 녹음 프로그램을 치운다" bash -c '[ -z "$(ls "$F/app/files/.wayland-rt")" ] && tail -1 "$F/sent" | grep -q "pkill.*rm -rf /data/local/tmp/pocketop-sound"'
+phone "$T/gap.wav"; run "$snd" app 4 --no-play; is "끊김을 시각과 길이로 찾는다" 1 "2.50초: 무음 " "sound-test: 소리 문제"
 yes_ "우분투에는 보내지 않았다" [ ! -e "$F/value" ]
 phone "$T/good.wav"; vol true; run "$snd" mic 3 --no-play; is "음소거면 마이크를 켜지 않고 1" 1 "꺼져 있음" "소리 문제"; yes_ "보내지 않았다" silent
 phone "$T/good.wav"; : > "$F/audio"; run "$snd" app 3; is "음량을 모르면 통과가 아니다" 3 "읽지 못함"
 phone "$T/good.wav"; echo 30 > "$F/sdk"; run "$snd" app 3; is "안드로이드 13 전의 폰" 3 "API 30"
-phone "$T/good.wav"; echo 30 > "$F/sdk"; run "$snd" mic 3 --no-play; is "마이크는 그 폰에서도 된다" 0 "마이크를 3초 켠다" "통과"
+phone "$T/good.wav"; echo 30 > "$F/sdk"; run "$snd" mic 3 --no-play; is "마이크는 그 폰에서도 된다" 0 "마이크를 4초 켠다" "통과"
 phone "$T/good.wav"; run "$snd" app 3 --any; is "시험음이 아닌 소리" 0 "소리가 나오는지만"
+phone "$T/good.wav"; echo "SecurityException: no" > "$F/rec"; run "$snd" app 3 --no-play; is "폰이 녹음을 막으면 까닭과 함께 3" 3 "SecurityException" "잴 수 없음"
 run "$snd" mic 10; is "마이크는 9초까지" 2 usage
 run "$snd" mic --any; is "--any 는 폰 안 녹음만" 2 usage
 run env POCKETOP_ADB_SERIAL=USB2 "$snd" app; is "폰에 못 붙은 것은 소리 문제가 아니다" 3 "잴 수 없음"

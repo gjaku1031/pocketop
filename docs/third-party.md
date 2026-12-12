@@ -82,7 +82,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | Bouncy Castle 1.81 | Maven | MIT 계열 (`licenses/bouncycastle.txt`) | 그대로 |
 | JCodec 0.2.5 | Maven | BSD-2-Clause (`licenses/jcodec.txt`) | 그대로 |
 | `android/gradle/wrapper/`, `gradlew*` | Gradle. 빌드 도구라 앱에 들어가지 않는다 | Apache-2.0 | 그대로 |
-| `tools/debug/sound-test.sh` 가 받는 scrcpy 서버 | [Genymobile/scrcpy](https://github.com/Genymobile/scrcpy) `v5.1` 의 `scrcpy-server-v5.1` (sha256 고정). 시험 도구라 앱과 저장소에 들어가지 않고, 쓰는 컴퓨터가 받는다 | Apache-2.0 | 그대로 |
+| `tools/debug/sound-test.sh` 가 받는 scrcpy 서버와 R8 | [Genymobile/scrcpy](https://github.com/Genymobile/scrcpy) `v5.1` 의 `scrcpy-server-v5.1`, Google Maven 의 `com.android.tools:r8:8.13.25` (sha256 고정). 시험 도구라 앱과 저장소에 들어가지 않고, 쓰는 컴퓨터가 받는다 | Apache-2.0, BSD-3-Clause | 그대로 |
 
 ### 앱이 우분투에 넣는 것
 

@@ -2,7 +2,7 @@
 """시험음을 만들고, 녹음한 것이 그 시험음인지·언제 얼마나 끊겼는지 판정한다 (#96). 폰에 붙는 일은 sound-test.sh 가 한다.
 
 usage: sound-judge.py tone <파일.wav> [초=60] [--gap <시각>:<길이 초>]…
-       sound-judge.py record <포트> <초> app|mic|any     scrcpy 서버(adb forward 된 포트)에서 받아 판정
+       sound-judge.py record app|mic|any <초>            표준 입력의 녹음(SoundCapture.java 의 모양)을 판정
        sound-judge.py volume                             표준 입력의 `dumpsys audio` 에서 미디어 음량
 종료: 0 통과, 1 소리 문제, 2 쓰는 법, 3 잴 수 없음
 
@@ -14,20 +14,18 @@ usage: sound-judge.py tone <파일.wav> [초=60] [--gap <시각>:<길이 초>]�
 import array
 import math
 import operator
-import socket
 import struct
 import sys
-import time
 import wave
 from statistics import median
 
-RATE = 48000
+RATE = 16000       # 녹음 (안드로이드가 녹음을 막은 앱의 소리를 주는 가장 높은 값)
+PLAY = 48000       # 시험음
 # 50Hz 의 배수라 20ms 창에서 서로 새지 않는다. 폰 스피커와 마이크가 잘 다루는 자리
 TONES = (900, 1150, 1400, 1650, 1950, 2250, 2550, 2900)
 STEP = 10          # 한 높이의 길이 (칸)
 HOP_MS = 10        # 판정의 한 칸
 LEVEL = 0.25       # 시험음의 크기 (-12 dBFS)
-WARMUP = 0.5       # 녹음을 켤 때 안드로이드가 소리 길을 다시 잇는다. 그동안은 버린다
 OK, BAD, USAGE, UNSURE = 0, 1, 2, 3
 WORD = {OK: "통과", BAD: "소리 문제", UNSURE: "잴 수 없음"}
 # (앞, 뒤) 짝 56개가 한 번씩만 나오고, 같은 높이는 다섯 자리 안에 되풀이되지 않는다 (한 높이로 이어지는 소리와 방의 울림에 덜 헷갈리게)
@@ -36,24 +34,24 @@ CYCLE = len(ORDER) * STEP
 AT = [ORDER[i // STEP] for i in range(CYCLE)]   # 시험음의 칸 → 높이
 
 
-def tone(seconds, gaps=()):
-    """시험음 (48kHz 모노 s16). gaps: (시각, 길이) 마다 소리를 멈췄다 이어서 낸다"""
-    out, phase, per = array.array("h"), 0.0, RATE * STEP * HOP_MS // 1000
-    for i in range(math.ceil(seconds * RATE / per)):
-        w = 2 * math.pi * TONES[ORDER[i % len(ORDER)]] / RATE
+def tone(seconds, gaps=(), rate=PLAY):
+    """시험음 (모노 s16). gaps: (시각, 길이) 마다 소리를 멈췄다 이어서 낸다"""
+    out, phase, per = array.array("h"), 0.0, rate * STEP * HOP_MS // 1000
+    for i in range(math.ceil(seconds * rate / per)):
+        w = 2 * math.pi * TONES[ORDER[i % len(ORDER)]] / rate
         out.extend(round(32767 * LEVEL * math.sin(phase + w * n)) for n in range(per))
         phase = (phase + w * per) % (2 * math.pi)
     for at, length in sorted(gaps):
-        p = round(at * RATE)
-        out[p:p] = array.array("h", bytes(2 * round(length * RATE)))
-    return out[:round(seconds * RATE)]
+        p = round(at * rate)
+        out[p:p] = array.array("h", bytes(2 * round(length * rate)))
+    return out[:round(seconds * rate)]
 
 
 def write_wav(path, samples):
     with wave.open(path, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
-        w.setframerate(RATE)
+        w.setframerate(PLAY)
         w.writeframes(samples.tobytes())
 
 
@@ -68,13 +66,12 @@ def db(level):
 
 
 def powers(x):
-    """칸마다 (여덟 높이의 세기, 창 전체의 세기). 16kHz 로 줄이고, 방의 낮은 소음을 덜려고 앞 표본을 뺀다"""
-    y = [a + b + c for a, b, c in zip(x[0::3], x[1::3], x[2::3])]
-    y = list(map(operator.sub, y[1:], y))
-    hop = 16 * HOP_MS
+    """칸마다 (여덟 높이의 세기, 창 전체의 세기). 방의 낮은 소음을 덜려고 앞 표본을 뺀다"""
+    y = list(map(operator.sub, x[1:], x))
+    hop = RATE * HOP_MS // 1000
     win = 2 * hop
-    table = [([math.cos(2 * math.pi * f * n / 16000) for n in range(win)],
-              [math.sin(2 * math.pi * f * n / 16000) for n in range(win)]) for f in TONES]
+    table = [([math.cos(2 * math.pi * f * n / RATE) for n in range(win)],
+              [math.sin(2 * math.pi * f * n / RATE) for n in range(win)]) for f in TONES]
     out = []
     for i in range(0, len(y) - win + 1, hop):
         s = y[i:i + win]
@@ -122,15 +119,17 @@ def moved(a, b):
 
 def lost_note(path, hit, a, b):
     """칸 a~b 의 무음 앞뒤로 시험음이 이어졌는지, 그동안 지나갔는지"""
-    before = next((i for i in range(min(a, len(hit)) - 1, -1, -1) if hit[i]), None)
-    after = next((i for i in range(max(b, 0), len(hit)) if hit[i]), None)
+    # 한 높이가 나는 동안은 자리가 조금 어긋나도 모른다: 무음에서 한 높이 넘게 떨어진 곳끼리 견준다
+    far = STEP + 2
+    before = next((i for i in range(min(a - far, len(hit) - 1), -1, -1) if hit[i]), None)
+    after = next((i for i in range(b + far, len(hit)) if hit[i]), None)
     if before is None or after is None:
         return ""
     gone = (b - a) + moved(path[before], path[after])
     return " · 멈췄다 이어서 남" if abs(gone) <= 2 else f" · 그사이 소리 {gone * HOP_MS}ms 가 빠짐"
 
 
-def jumps(path, hit, gaps, least, near=3):
+def jumps(path, hit, gaps, least, near=STEP):
     """무음 없이 자리가 바뀐 곳 [(칸, ms)]. 무음에서 near 칸 안의 것은 그 무음의 일로 본다"""
     out, last = [], None
     for i, h in enumerate(hit):
@@ -144,19 +143,19 @@ def jumps(path, hit, gaps, least, near=3):
     return out
 
 
-def judge_app(x, sides=None):
-    """폰 안 녹음. x 는 48kHz 모노"""
+def judge_app(x):
+    """폰 안 녹음"""
     block = RATE // 500   # 2ms
     env = [rms(x[i:i + block]) for i in range(0, len(x) - block + 1, block)]
     if not env:
         return UNSURE, ["녹음이 비어 있음"]
     loud = sorted(env)[len(env) * 9 // 10]
     if db(loud) < -70:
-        return BAD, ["소리가 없음 (녹음이 모두 무음)"]
+        return BAD, ["소리가 없음 (녹음이 모두 무음. 들리는데도 이러면 폰이 녹음을 막은 것이다: mic 으로 견준다)"]
     lines = [f"크기 {db(loud):.0f} dBFS"]
     silent = runs([e < loud / 10 for e in env], 3)
     ps = powers(x)
-    quiet = (loud / 10) ** 2 * 320 * 9 / 8   # powers 는 표본 셋을 더하고 차이를 낸 값이라 어림이다
+    quiet = (loud / 10) ** 2 * 320 / 8   # 앞 표본을 뺀 창(320개)의 세기. 900Hz 는 1/8 로 준다
     heard = []
     for p, total in ps:
         k = max(range(len(p)), key=p.__getitem__)
@@ -176,11 +175,7 @@ def judge_app(x, sides=None):
     covered = [any(a - 2 <= t <= b + 1 for a, b in cells) for t in range(len(hit))]
     for a, b in runs([not h and not c for h, c in zip(hit, covered)], 4):
         faults.append((a * HOP_MS, f"{(b - a) * HOP_MS}ms 동안 시험음이 뭉개지거나 다른 소리에 덮임"))
-    if sides:
-        left, right = map(rms, sides)
-        if min(left, right) < max(left, right) / 10:
-            faults.append((0, ("오른쪽" if right < left else "왼쪽") + " 소리가 없음"))
-    return verdict(lines, faults, share, 0.85)
+    return verdict(lines, faults, share, 0.7)   # 높이가 바뀌는 칸은 세지 않아 멀쩡해도 90% 쯤이다
 
 
 def judge_mic(x):
@@ -253,69 +248,15 @@ def verdict(lines, faults, share, need):
     return OK, [*lines, "끊긴 곳 없음"]
 
 
-# ---------------------------------------------------------------- 녹음 받기 (scrcpy 서버 v5.1 의 소켓: 1바이트, 코덱 4바이트, 덩이마다 시각 8 + 크기 4)
-
-class Blocked(Exception):
-    pass
-
-
-def take(sock, n):
-    out = bytearray()
-    while len(out) < n:
-        got = sock.recv(n - len(out))
-        if not got:
-            raise EOFError
-        out += got
-    return bytes(out)
-
-
-def receive(port, seconds, wait=10):
-    """→ (표본 s16 스테레오, 녹음이 놓친 ms). 앞 WARMUP 은 버린다"""
-    end = time.monotonic() + wait
-    while True:   # 서버가 듣기 전에도 adb 가 받아 주고 바로 끊는다
-        sock = socket.create_connection(("127.0.0.1", port), 5)
-        try:
-            take(sock, 1)
-            break
-        except (EOFError, OSError):
-            sock.close()
-            if time.monotonic() > end:
-                raise Blocked("폰의 녹음 프로그램이 뜨지 않음") from None
-            time.sleep(0.2)
-    with sock:
-        sock.settimeout(8)
-        try:
-            codec = take(sock, 4)
-            if codec != b"\0raw":
-                raise Blocked("안드로이드가 녹음을 막음")
-            data, skip, want = bytearray(), round(WARMUP * RATE) * 4, round((WARMUP + seconds) * RATE) * 4
-            first, worst = None, 0
-            while len(data) < want:
-                pts, size = struct.unpack(">QI", take(sock, 12))
-                pts &= (1 << 61) - 1
-                if len(data) >= skip:
-                    late = pts / 1000 - len(data) / 4 / RATE * 1000
-                    first = late if first is None else first
-                    worst = max(worst, late - first)
-                data += take(sock, size)
-        except (EOFError, OSError) as e:
-            raise Blocked(f"녹음이 중간에 끝남 ({type(e).__name__})") from None
-    out = array.array("h", bytes(data[skip:want]))
-    return out, worst
-
-
-def record(port, seconds, kind):
-    try:
-        x, late = receive(port, seconds)
-    except (Blocked, OSError) as e:
-        return UNSURE, [str(e)]
+def record(data, kind, seconds):
+    if data[:4] != b"snd1":
+        return UNSURE, ["폰에서 녹음하지 못함", *data.decode("utf-8", "replace").splitlines()[:6]]
+    late, x = struct.unpack(">I", data[4:8])[0], array.array("h", data[8:8 + (len(data) - 8) // 2 * 2])
+    if len(x) < seconds * RATE:
+        return UNSURE, [f"녹음이 중간에 끝남 ({len(x) / RATE:.1f}초)"]
     if late > 50:   # 폰이 바빠 녹음이 놓친 것을 소리가 끊긴 것으로 세지 않는다
-        return UNSURE, [f"녹음 쪽이 {late:.0f}ms 를 놓침"]
-    left, right = x[0::2], x[1::2]
-    mono = [(a + b) / 2 for a, b in zip(left, right)]
-    if kind == "mic":
-        return judge_mic(mono)
-    return judge_any(mono) if kind == "any" else judge_app(mono, (left, right))
+        return UNSURE, [f"녹음 쪽이 {late}ms 를 놓침"]
+    return {"app": judge_app, "mic": judge_mic, "any": judge_any}[kind](x)
 
 
 # ---------------------------------------------------------------- 폰 음량
@@ -357,10 +298,10 @@ def main(argv):
             write_wav(path, tone(seconds, gaps))
             return OK
         if cmd == "record":
-            port, seconds, kind = int(rest[0]), float(rest[1]), rest[2]
-            if kind not in ("app", "mic", "any") or len(rest) != 3:
+            kind, seconds = rest
+            if kind not in ("app", "mic", "any"):
                 raise ValueError
-            code, lines = record(port, seconds, kind)
+            code, lines = record(sys.stdin.buffer.read(), kind, int(seconds))
         elif cmd == "volume" and not rest:
             code, lines = volume(sys.stdin.read())
             print(f"   {lines[0]}")
