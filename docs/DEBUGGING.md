@@ -84,6 +84,7 @@ adb logcat -d -s Deck | grep -F ' → ' | tail -1
 | `deck` | MCP 와 같은 명령. 목록은 `deck "help"` | `mcp.Commands` |
 | `race` | 연결 순간 경주: `status`, `on [Hz] [폴링us]`, `off` | `connectrace/RaceShell` |
 | `web`, `font`, `mouse` | 주소 열기, 폰 터미널 글꼴, 커서 옮기기 | `DeckDebugWords` |
+| `ext` | 확장: `install <게스트 경로의 tar.gz>`, `cancel`, `list`, `recover`. 끝나야 답한다 | `Extensions.debug` |
 
 자주 쓰는 것:
 
@@ -97,6 +98,20 @@ adb logcat -d -s Deck | grep -F ' → ' | tail -1
 | `gui "capture"` | 키보드·마우스 잡기 상태 |
 | `gui "notice"` | Deck 알림: 기다리는 요청 수, 떠 있는 폰 모달(`modal=`)과 모니터 모달(`monitor=`), 지난 알림. `notice open` 은 알림 타일을 누른 것과 같다. `notice skip on` 은 앱이 다시 뜰 때까지 생체 확인을 건너뛴다 (개발판만, 폰에 화면 잠금은 있어야 한다). 모달은 뜨고 0.7초 동안 누름을 받지 않으니 `input tap` 은 그 뒤에 보낸다 |
 | `gui "notice ask <종류>"` | 아무 일도 하지 않는 시험 요청을 줄에 세운다. 종류는 `act`(모니터에서 ⏎ 로 끝난다), `approve`·`secret`(모니터에는 "폰에서 …" 만), `show`(모니터에 안 뜬다). 끝은 `Deck` 의 `디버그 요청의 끝:` |
+
+**확장 깔아 보기** ([ADR-0041](adr/0041-extension-model-one-consent-gate.md)). 예제는 `extensions/examples/hello` 다.
+
+```bash
+tar -C extensions/examples -czf hello.tar.gz hello
+adb push hello.tar.gz /sdcard/Download/
+tools/debug/gui.sh gui 'notice skip on'        # 생체 확인 없이 허용하려면 (개발판만)
+tools/debug/gui.sh ext 'install /sdcard/Download/hello.tar.gz' --wait 600   # 확인창에서 답하고 다 깔릴 때까지 답이 없다
+```
+
+- 확인창에서 하는 일: 목록을 끝까지 내리면 '더 보기' 가 '허용' 이 된다. 5분 안에 답하지 않으면 거둔다.
+- 앱 쪽의 차례는 `DeckExtension` 태그에 남는다 (`확인을 기다림`, `엔진 install → 0 DONE`). 설치 스크립트의 출력은 게스트의 `~/.local/state/pocketop/ext/<id>/log/` 에 있다.
+- 깐 것 보기: `ext 'list'`. 지우는 화면은 아직 없다. 폰 터미널에서 `python3 /usr/local/lib/deck/ext_engine.py uninstall example.hello`.
+- 명령은 `/opt/pocketop/bin/hello-example` 로 부른다.
 
 **한계**
 - `gui "click"`·`key`·`combo` 는 컴포지터로 바로 간다. 한글 조합과 키 갈래는 거치지 않는다.

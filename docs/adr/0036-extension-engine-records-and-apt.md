@@ -4,6 +4,8 @@
 
 확장을 깔고 지우는 일 가운데 우분투 안에서 하는 것은 게스트의 파이썬 프로그램 하나가 한다 (`guest/rootfs/usr/local/lib/deck/ext_engine.py`, [확장 규격](../extension-spec.md) 5장). 앱은 그것을 부르고 JSON 한 줄의 답을 받는다. 답에는 사람에게 보일 글이 없고 이름(code)만 있다. 글은 앱이 두 언어로 낸다.
 
+앱은 사람에게 묻기 전에 `check` 로 겹침만 보고, 허용받은 뒤에 `install --digest <묶음 해시>` 를 부른다. 엔진은 설치 폴더에 복사된 것이 그 해시일 때만 이어 간다. 누가 언제 부르는지는 [ADR-0041](0041-extension-model-one-consent-gate.md).
+
 ## 기록
 
 - 자리는 홈의 `~/.local/state/pocketop/engine/` 이다: 확장마다 `records/<id>.json`, 설치 전 사본 `backup/<id>/`, 치워 둔 판 `replaced/`, 엔진이 깐 패키지 `packages.json`.

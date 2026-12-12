@@ -33,5 +33,6 @@
 | [0036](0036-extension-engine-records-and-apt.md) | 확장 엔진의 기록과 apt 패키지 가르기 | 채택 |
 | [0037](0037-input-read-in-shell.md) | 입력을 셸에서 읽기 | 채택 |
 | [0038](0038-monitor-modal-same-queue.md) | 모니터 모달: 같은 요청의 줄, 모니터에서는 하기와 거절만 | 채택 |
+| [0041](0041-extension-model-one-consent-gate.md) | 확장 모델: 가두지 않고, 사람의 허용 하나를 지나야 깔린다 | 채택 |
 
 새 ADR 은 0039 부터 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.

@@ -50,8 +50,14 @@ final class Bundle {
     final File dir;
     /** 묶음 기준 경로 → 실행 파일인가. 이름이 모두 ASCII 라 이 차례가 UTF-8 바이트 차례다 */
     private final TreeMap<String, Boolean> files;
+    /** 한 번만 읽는다: 사람에게 보이는 manifest 와 해시에 든 manifest 가 같은 바이트여야, 해시로 허용한 것이 곧 보인 것이다 */
+    private final byte[] manifest;
 
-    private Bundle(File dir, TreeMap<String, Boolean> files) { this.dir = dir; this.files = files; }
+    private Bundle(File dir, TreeMap<String, Boolean> files) throws IOException {
+        this.dir = dir;
+        this.files = files;
+        this.manifest = Files.readAllBytes(new File(dir, MANIFEST).toPath());
+    }
 
     /** 폴더를 훑는다. 링크·장치, 못 쓰는 이름, 상한을 넘은 것이 있으면 거절한다 */
     static Bundle open(File dir) throws IOException {
@@ -87,13 +93,15 @@ final class Bundle {
 
     private static BadManifestException bad(String text) { return new BadManifestException("bundle", text); }
 
-    byte[] manifest() throws IOException { return Files.readAllBytes(new File(dir, MANIFEST).toPath()); }
+    byte[] manifest() { return manifest; }
 
     /** 묶음 해시: 파일마다 {@code <sha256> <x|-> <경로>\n} 을 경로의 바이트 차례로 이은 글의 sha256 */
     String digest() throws IOException {
         StringBuilder all = new StringBuilder();
-        for (Map.Entry<String, Boolean> f : files.entrySet())
-            all.append(sha256(Files.readAllBytes(new File(dir, f.getKey()).toPath()))).append(f.getValue() ? " x " : " - ").append(f.getKey()).append('\n');
+        for (Map.Entry<String, Boolean> f : files.entrySet()) {
+            byte[] content = f.getKey().equals(MANIFEST) ? manifest : Files.readAllBytes(new File(dir, f.getKey()).toPath());
+            all.append(sha256(content)).append(f.getValue() ? " x " : " - ").append(f.getKey()).append('\n');
+        }
         return sha256(all.toString().getBytes(StandardCharsets.UTF_8));
     }
 
