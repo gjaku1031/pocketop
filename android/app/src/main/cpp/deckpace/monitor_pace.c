@@ -72,13 +72,15 @@ struct fence_queue {
     int kind; /* 원시 기록에 적을 종류 (enum pace_record_kind) */
     int fds[FENCE_MAX];
     uint32_t seqs[FENCE_MAX]; /* 몇 번째 트랜잭션의 fence 인가 (원시 기록에서 release·present 를 짝짓는다) */
+    int64_t latches[FENCE_MAX]; /* 그 트랜잭션을 SurfaceFlinger 가 집은 시각 (0 = 모름) */
+    int64_t sents[FENCE_MAX];   /* 우리가 보낸 시각 (0 = 모름) */
     int n;
     unsigned received, absent, unreadable, dropped;
 };
 
 /* 줄에서 꺼낸 신호된 fence 하나 */
 struct taken {
-    int64_t t_ns;
+    int64_t t_ns, latch_ns, sent_ns;
     struct fence_stamp stamp;
 };
 
@@ -133,6 +135,13 @@ static int g_mode, g_refresh_mhz, g_thread_started;
 /* 기준 화면이 모니터로 걸려 있나 (ADR-0025, 앱의 MonitorPacesetter 가 알린다, #342). 그러면 폰 박자가 곧 모니터 vsync 다 */
 static atomic_int g_pacesetter_monitor;
 static int g_waiting; /* 박자 스레드가 새 표본을 기다리는 중 (g_lock) */
+/* 한두 박자 늦은 채 굳은 화면 (Pocketop #99, F-80) 의 10초 수. g_lock */
+static struct stuck {
+    unsigned calm, stuffed; /* 집음→표시가 한 박자 · 두 박자 넘게 (밀림) */
+    unsigned queued;        /* 보냄→집음이 한 박자를 넘음 (줄). 위 둘과 따로 센다 */
+} g_stuck;
+/* 보냄→집음이 한 박자보다 이만큼 넘게 길면 줄을 선 것이다 (집는 때의 흔들림). tools/debug/stuffing.py 의 QUEUE_NS 와 같은 값 */
+#define QUEUED_NS 600000LL
 static int64_t g_offset_ns;
 static int64_t g_phone_tick_ns;
 static atomic_int g_mode_now;
@@ -323,7 +332,7 @@ static void record_lost(const struct fence_queue *q, uint32_t seq, int dropped) 
 }
 
 /* g_fence_lock 을 쥐고 부른다 */
-static void queue_push(struct fence_queue *q, int fd, uint32_t seq) {
+static void queue_push(struct fence_queue *q, int fd, uint32_t seq, int64_t latch_ns, int64_t sent_ns) {
     q->received++;
     if (fd < 0) {
         q->absent++;
@@ -335,10 +344,14 @@ static void queue_push(struct fence_queue *q, int fd, uint32_t seq) {
         close(q->fds[0]);
         memmove(&q->fds[0], &q->fds[1], sizeof(q->fds[0]) * (FENCE_MAX - 1));
         memmove(&q->seqs[0], &q->seqs[1], sizeof(q->seqs[0]) * (FENCE_MAX - 1));
+        memmove(&q->latches[0], &q->latches[1], sizeof(q->latches[0]) * (FENCE_MAX - 1));
+        memmove(&q->sents[0], &q->sents[1], sizeof(q->sents[0]) * (FENCE_MAX - 1));
         q->n--;
         q->dropped++;
     }
     q->fds[q->n] = fd;
+    q->latches[q->n] = latch_ns;
+    q->sents[q->n] = sent_ns;
     q->seqs[q->n++] = seq;
 }
 
@@ -351,10 +364,14 @@ static int queue_take(struct fence_queue *q, struct taken out[FENCE_MAX]) {
         const int64_t t = fence_read(q->fds[i], stamp, why);
         if (t == 0) {
             q->fds[keep] = q->fds[i];
+            q->latches[keep] = q->latches[i];
+            q->sents[keep] = q->sents[i];
             q->seqs[keep++] = q->seqs[i];
             continue;
         }
         if (t > 0) {
+            out[taken].latch_ns = q->latches[i];
+            out[taken].sent_ns = q->sents[i];
             out[taken++].t_ns = t;
             if (pace_record_on()) {
                 const int64_t read_ns = now_ns();
@@ -375,6 +392,19 @@ static int queue_take(struct fence_queue *q, struct taken out[FENCE_MAX]) {
     return taken;
 }
 
+/* 표시된 장 하나가 밀렸는지, 줄을 섰는지 센다 (Pocketop #99, F-80). g_lock 을 쥐고 부른다.
+ * 한 박자의 길이는 폰 박자의 것을 쓴다: 기준 화면이 모니터면 그것이 모니터 vsync 이고(#342), 화면 레이어의 장이 드문드문해도 박자마다 온다.
+ * 기준 화면이 폰이면 집는 때도 표시 시각도 폰 것이라(F-24) 이 수도 폰 화면의 것이다 */
+static void stuck_sample(const struct taken *t) {
+    const int64_t period = monitor_clock_locked(&g_phone.clock) ? (int64_t)g_phone.clock.period_ns : 0;
+    const int64_t took = t->t_ns - t->latch_ns;
+    /* 짝이 아닌 시각(집은 때를 모름, 화면이 꺼졌다 켜짐)은 보지 않는다 */
+    if (period <= 0 || t->latch_ns <= 0 || took <= 0 || took > 6 * period) return;
+    if (took * 2 > period * 3) g_stuck.stuffed++;
+    else g_stuck.calm++;
+    g_stuck.queued += t->sent_ns > 0 && t->latch_ns - t->sent_ns > period + QUEUED_NS;
+}
+
 /* 신호된 fence 를 표본으로 넣는다. g_fence_lock 을 쥐고 부른다. g_lock 은 표본을 넣는 동안만 잡는다 */
 static void drain(void) {
     struct taken monitor[FENCE_MAX], present[FENCE_MAX];
@@ -386,7 +416,10 @@ static void drain(void) {
         instant_add(&g_monitor.inst, monitor[i].t_ns);
         source_fence(&g_monitor, &monitor[i].stamp, monitor[i].t_ns);
     }
-    for (int i = 0; i < p; i++) source_sample(&g_present, present[i].t_ns);
+    for (int i = 0; i < p; i++) {
+        source_sample(&g_present, present[i].t_ns);
+        stuck_sample(&present[i]);
+    }
     if (g_waiting) pthread_cond_signal(&g_cond);
     pthread_mutex_unlock(&g_lock);
 }
@@ -467,6 +500,7 @@ void monitor_pace_set(int mode, int offset_us, int refresh_mhz) {
         source_reset(&g_monitor, 1000000000000LL / refresh_mhz);
         source_reset(&g_present, 0);
         source_reset(&g_phone, 0);
+        memset(&g_stuck, 0, sizeof(g_stuck));
         g_phone_tick_ns = 0;
         g_refresh_mhz = refresh_mhz;
     }
@@ -511,7 +545,7 @@ void monitor_pace_phone_tick(int64_t frame_time_ns, int forwarded) {
     pthread_mutex_unlock(&g_lock);
 }
 
-void monitor_pace_fences(int release_fd, int present_fd, int64_t latch_ns) {
+void monitor_pace_fences(int release_fd, int present_fd, int64_t latch_ns, int64_t sent_ns) {
     pthread_mutex_lock(&g_fence_lock);
     if (!g_refresh_mhz) {
         /* 설정 전(컴포지터가 막 뜸): 잴 기준이 없다 */
@@ -519,11 +553,14 @@ void monitor_pace_fences(int release_fd, int present_fd, int64_t latch_ns) {
         if (present_fd >= 0) close(present_fd);
     } else {
         const uint32_t seq = ++g_seq;
-        if (pace_record_on())
+        if (pace_record_on()) {
+            char sent[32];
+            snprintf(sent, sizeof(sent), "sent:%lld", (long long)sent_ns);
             pace_record_add(PACE_RECORD_COMPLETE, seq, now_ns(), latch_ns, (release_fd >= 0 ? 1 : 0) + (present_fd >= 0 ? 2 : 0),
-                            NULL, 1);
-        queue_push(&g_monitor_fences, release_fd, seq);
-        queue_push(&g_present_fences, present_fd, seq);
+                            sent_ns ? sent : NULL, 1);
+        }
+        queue_push(&g_monitor_fences, release_fd, seq, latch_ns, sent_ns);
+        queue_push(&g_present_fences, present_fd, seq, latch_ns, sent_ns);
         drain();
     }
     pthread_mutex_unlock(&g_fence_lock);
@@ -618,6 +655,8 @@ void monitor_pace_log(void) {
     const int64_t phase = g_phone_tick_ns ? monitor_clock_phase(&g_monitor.clock, g_phone_tick_ns) : -1;
     const unsigned ticks = g_stat.ticks, takeovers = g_stat.takeovers;
     const int64_t late = g_stat.late_ns, late_max = g_stat.late_max_ns;
+    const struct stuck stuck = g_stuck;
+    memset(&g_stuck, 0, sizeof(g_stuck));
     memset(&g_stat, 0, sizeof(g_stat));
     source_stats_clear(&g_monitor);
     source_stats_clear(&g_present);
@@ -657,6 +696,9 @@ void monitor_pace_log(void) {
                   shown.received, shown.absent, shown.unreadable, shown.dropped,
                   present.spans.one, present.spans.two, present.spans.more, present.spans.pause, present.overlapped,
                   present.missed, present.restarted);
+    /* 잰 것이 없는 10초(복사 경로, 화면이 쉼)에는 줄이 없다 */
+    if (stuck.calm || stuck.stuffed)
+        droiddeck_log("pace", "최근 10초: 집음→표시 한 박자 %u장 · 두 박자 넘게 %u장 (밀림) · 줄에 선 장 %u", stuck.calm, stuck.stuffed, stuck.queued);
     char beat_text[48] = "모름", phase_text[48] = "모름";
     if (beat > 0) snprintf(beat_text, sizeof(beat_text), "%.1f s", (double)beat / 1e9);
     if (phase >= 0) snprintf(phase_text, sizeof(phase_text), "%.2f ms", ms((double)phase));

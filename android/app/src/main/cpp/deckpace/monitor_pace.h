@@ -29,11 +29,12 @@ int monitor_pace_driving(void);
 void monitor_pace_phone_tick(int64_t frame_time_ns, int forwarded);
 /* 화면 레이어의 트랜잭션이 끝날 때. fd 는 넘겨받아 닫는다 (-1 가능):
  * release_fd = 이전 버퍼의 release fence, present_fd = SurfaceFlinger 가 말하는 present fence.
- * latch_ns = SurfaceFlinger 가 이 트랜잭션의 버퍼를 집은 시각 (모르면 0). 원시 기록(pace_record.h)에만 쓴다 */
-void monitor_pace_fences(int release_fd, int present_fd, int64_t latch_ns);
+ * latch_ns = SurfaceFlinger 가 이 트랜잭션의 버퍼를 집은 시각 (모르면 0). 원시 기록(pace_record.h)과 화면이 밀렸는지 세는 데(F-80) 쓴다.
+ * sent_ns = 우리가 그 트랜잭션을 보낸 시각 (모르면 0) */
+void monitor_pace_fences(int release_fd, int present_fd, int64_t latch_ns, int64_t sent_ns);
 /* 지금 "박자에만 올린다"인가 (MONITOR_PACE_ON 이고 모니터 박자가 돌고 있음) */
 int monitor_pace_tick_only(void);
-/* 10초 통계 여섯 줄을 wayland.log 에 (컴포지터의 stats 타이머가 부른다) */
+/* 10초 통계 여섯 줄(밀린 장을 쟀으면 일곱)을 wayland.log 에 (컴포지터의 stats 타이머가 부른다) */
 void monitor_pace_log(void);
 
 #endif

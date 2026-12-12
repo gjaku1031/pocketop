@@ -163,7 +163,7 @@ static void 설정_전에는_재지_않고_fence_만_닫는다(void) {
     g_test = __func__;
     char line[LOG_MSG_MAX];
     const int a = fence(now_ns()), b = fence(0);
-    monitor_pace_fences(a, b, 0);
+    monitor_pace_fences(a, b, 0, 0);
     CHECK(closed(a) && closed(b), "넘겨받은 fence 를 안 닫음");
     CHECK(!monitor_pace_driving() && !monitor_pace_tick_only(), "설정 전에 모니터 박자가 돈다");
     CHECK(log_lines(NULL, line) == 0, "설정 전에 pace 줄이 나옴");
@@ -181,7 +181,7 @@ static void 폰_박자만_있어도_줄을_내고_이어지면_쉰다(void) {
     for (int k = 100; k < 200; k++) monitor_pace_phone_tick(t0 + k * 8333333LL, 1);
     CHECK(log_lines(NULL, line) == 0, "fence 없는 10초가 이어지는데 또 나옴");
     /* fence 가 하나라도 오면(-1 이어도) 다시 낸다: 왜 표본이 없는지가 그 수에 있다 */
-    monitor_pace_fences(-1, -1, 0);
+    monitor_pace_fences(-1, -1, 0, 0);
     CHECK(log_lines("release fence 받음", line) == 6, "fence 가 온 뒤 pace 줄 수");
     CHECK(strstr(line, "release fence 받음 1 (없음 1, 시각 못 읽음 0, 넘쳐 버림 0)") && strstr(line, "표본 0"), "%s", line);
     /* fence 없는 10초가 다시 시작되면 한 번은 낸다 */
@@ -195,22 +195,22 @@ static void 받은_fence_가_어떻게_됐는지_센다(void) {
     g_test = __func__;
     char line[LOG_MSG_MAX];
     take_lines(NULL, line);
-    monitor_pace_fences(-1, -1, 0);
-    monitor_pace_fences(-1, -1, 0);
+    monitor_pace_fences(-1, -1, 0, 0);
+    monitor_pace_fences(-1, -1, 0, 0);
     const int bad = fence(-1);
-    monitor_pace_fences(bad, -1, 0);
+    monitor_pace_fences(bad, -1, 0, 0);
     CHECK(closed(bad), "못 읽은 fence 를 안 닫음");
     /* 끝내 신호되지 않는 fence 10개: 8개까지 들고 오래된 2개는 버린다 */
     int pending[10];
     for (int i = 0; i < 10; i++) pending[i] = fence(0); /* 먼저 다 만든다: 닫힌 fd 번호가 다음 fence 에 다시 쓰이지 않게 */
-    for (int i = 0; i < 10; i++) monitor_pace_fences(pending[i], -1, 0);
+    for (int i = 0; i < 10; i++) monitor_pace_fences(pending[i], -1, 0, 0);
     CHECK(closed(pending[0]) && closed(pending[1]) && !closed(pending[2]) && !closed(pending[9]), "넘친 fence 처리");
     take_lines("fence 의 시각을 못 읽음", line);
     CHECK(strstr(line, "release") && strstr(line, "가짜 fence"), "못 읽은 이유 줄: %s", line);
     log_lines("release fence 받음", line);
     CHECK(strstr(line, "release fence 받음 13 (없음 2, 시각 못 읽음 1, 넘쳐 버림 2)") && strstr(line, "표본 0"), "%s", line);
     log_lines(NULL, line);
-    monitor_pace_fences(-1, -1, 0);
+    monitor_pace_fences(-1, -1, 0, 0);
     log_lines("present fence", line);
     CHECK(strstr(line, "받음 1 (없음 1, 시각 못 읽음 0, 넘쳐 버림 0)"), "수는 10초마다 0 에서: %s", line);
     /* 모니터 모드가 바뀌면 들고 있던 fence 는 닫는다 */
@@ -226,7 +226,7 @@ static void 모니터_시계가_맞으면_켰을_때_박자를_넘겨받고_끄�
     const int64_t base = now_ns() - 2500 * MS;
     for (int k = 0; k < 120; k++) {
         const int release = fence(base + llround(k * REAL)), present = fence(base + 3 * MS + k * 16666666LL);
-        monitor_pace_fences(release, present, 0);
+        monitor_pace_fences(release, present, 0, 0);
         if (k == 119) CHECK(closed(release) && closed(present), "신호된 fence 를 안 닫음");
     }
     log_lines("release fence 받음", line);
@@ -270,7 +270,7 @@ static void 모드가_120Hz_라도_모니터가_60Hz_로_돌면_박자는_60Hz_�
     /* 11-28 실측: 앱은 모드 목록의 120Hz 를 넘기는데 모니터는 59.951Hz 로 돈다 (F-01) */
     monitor_pace_set(MONITOR_PACE_OFF, 0, 120000);
     const int64_t base = now_ns() - 2500 * MS;
-    for (int k = 0; k < 120; k++) monitor_pace_fences(fence(base + llround(k * REAL)), -1, 0);
+    for (int k = 0; k < 120; k++) monitor_pace_fences(fence(base + llround(k * REAL)), -1, 0, 0);
     log_lines("release fence 받음", line);
     CHECK(strstr(line, "모니터 표시 16.68") && strstr(line, "맞음, 모드 120 Hz 의 1/2 — 실제는 앞의 값, F-01)"), "%s", line);
     /* 올리기 전 33개는 2x 로, 그 뒤는 1x 로 세진다 */
@@ -318,7 +318,7 @@ static void 폰_60Hz_모양이면_모니터_기준_끊김을_세고_믿는다(vo
         monitor_pace_phone_tick(base + llround(i * PHONE60), 1);
         /* 100번째·200번째는 한 vsync, 300번째는 두 vsync 를 건너뛴다 (같은 장이 2·2·3 vsync 보임) */
         k += i == 100 || i == 200 ? 2 : i == 300 ? 3 : 1;
-        monitor_pace_fences(fence(base + llround(k * REAL)), -1, 0);
+        monitor_pace_fences(fence(base + llround(k * REAL)), -1, 0, 0);
     }
     log_lines("모니터 기준 끊김", line);
     CHECK(strstr(line, "모니터 기준 끊김 4 |"), "%s", line);
@@ -334,8 +334,8 @@ static void 폰_60Hz_모양이면_모니터_기준_끊김을_세고_믿는다(vo
     for (int i = 400; i < 500; i++) {
         monitor_pace_phone_tick(base + llround(i * PHONE60), 1);
         k++;
-        monitor_pace_fences(fence(base + llround(k * REAL)), -1, 0);
-        if (i == 450) monitor_pace_fences(fence(base + llround(k * REAL)), -1, 0);
+        monitor_pace_fences(fence(base + llround(k * REAL)), -1, 0, 0);
+        if (i == 450) monitor_pace_fences(fence(base + llround(k * REAL)), -1, 0, 0);
     }
     log_lines("모니터 기준 끊김", line);
     CHECK(strstr(line, "모니터 기준 끊김 1 |") && strstr(line, "0장 0 · 1장 99 · 2장 1") &&
@@ -363,7 +363,7 @@ static void 폰_120Hz_실측_모양이면_끊김_수를_내지_않는다(void) {
         if (vsync != last_vsync) shake = jitter(0.6 * MS);
         last_vsync = vsync;
         const double signal = ceil((double)vsync * REAL / PHONE120) * PHONE120 + 5.3 * MS + shake;
-        monitor_pace_fences(fence(base + llround(signal)), -1, 0);
+        monitor_pace_fences(fence(base + llround(signal)), -1, 0, 0);
     }
     log_lines("모니터 기준 끊김", line);
     CHECK(strstr(line, "모니터 기준 끊김 모름") && strstr(line, "근거 release fence: 못 믿음 — "), "%s", line);
@@ -396,7 +396,7 @@ static void 폰_박자와_같은_격자에_놓인_fence_는_깨끗해도_못_믿
     for (int i = 0; i < 400; i++) {
         monitor_pace_phone_tick(base + llround(i * PHONE60), 1);
         /* present fence 도 기준 화면(폰)의 박자에 신호된다 (F-24): 주기만으로는 기준 화면이 모니터인 경우와 가를 수 없다 */
-        monitor_pace_fences(fence(base + 4 * MS + llround(i * PHONE60)), fence(base + 2 * MS + llround(i * PHONE60)), 0);
+        monitor_pace_fences(fence(base + 4 * MS + llround(i * PHONE60)), fence(base + 2 * MS + llround(i * PHONE60)), 0, 0);
     }
     log_lines("모니터 기준 끊김", line);
     CHECK(strstr(line, "끊김 모름") && strstr(line, "못 믿음 — 폰 박자와 같은 격자 (주기 차 0."), "%s", line);
@@ -416,7 +416,7 @@ static void 기준_화면이_모니터면_같은_격자여도_믿는다(void) {
         const int64_t v = base + llround(i * REAL);
         monitor_pace_phone_tick(v - 12 * MS, 1);
         if (i == 200) continue; /* 한 vsync 는 새 장 없이 지나간다: 끊김 하나 */
-        monitor_pace_fences(fence(v + REAL), fence(v), 0);
+        monitor_pace_fences(fence(v + REAL), fence(v), 0, 0);
     }
     log_lines("모니터 기준 끊김", line);
     monitor_pace_pacesetter(0);
@@ -438,22 +438,22 @@ static void feed_60hz(void (*shape)(int i, int64_t vsync_ns)) {
 
 static void shape_jitter(int i, int64_t vsync_ns) {
     (void)i;
-    monitor_pace_fences(fence(vsync_ns + llround(jitter(0.3 * MS))), -1, 0);
+    monitor_pace_fences(fence(vsync_ns + llround(jitter(0.3 * MS))), -1, 0, 0);
 }
 
 static void shape_jump(int i, int64_t vsync_ns) {
     /* 200번째부터 격자가 반 주기 옮겨 간다 (신호 시각이 다른 박자로 넘어감) */
-    monitor_pace_fences(fence(vsync_ns + (i >= 200 ? llround(REAL / 2) : 0)), -1, 0);
+    monitor_pace_fences(fence(vsync_ns + (i >= 200 ? llround(REAL / 2) : 0)), -1, 0, 0);
 }
 
 static void shape_stray(int i, int64_t vsync_ns) {
-    monitor_pace_fences(fence(vsync_ns), -1, 0);
+    monitor_pace_fences(fence(vsync_ns), -1, 0, 0);
     /* 열 장에 하나는 vsync 6 ms 뒤에 하나 더 신호된다 */
-    if (i % 10 == 5) monitor_pace_fences(fence(vsync_ns + 6 * MS), -1, 0);
+    if (i % 10 == 5) monitor_pace_fences(fence(vsync_ns + 6 * MS), -1, 0, 0);
 }
 
 static void shape_every_other(int i, int64_t vsync_ns) {
-    if (i % 2 == 0) monitor_pace_fences(fence(vsync_ns), -1, 0);
+    if (i % 2 == 0) monitor_pace_fences(fence(vsync_ns), -1, 0, 0);
 }
 
 static void 못_믿는_이유는_하나씩으로도_걸린다(void) {
@@ -494,7 +494,7 @@ static void 폰이_120Hz_여도_fence_가_모니터_격자면_보통_2장으로_
         }
         in_vsync++;
         last_vsync = vsync;
-        monitor_pace_fences(fence(base + llround((double)vsync * REAL)), -1, 0);
+        monitor_pace_fences(fence(base + llround((double)vsync * REAL)), -1, 0, 0);
     }
     CHECK(three >= 2 && three <= 3, "시험 자료: 3장이 풀린 vsync %d", three);
     log_lines("모니터 기준 끊김", line);
@@ -512,7 +512,7 @@ static void 합쳐진_fence_는_낱개_수와_시각_차를_적는다(void) {
     const int64_t base = now_ns() - 3000 * MS;
     for (int i = 0; i < 60; i++) {
         const int64_t t = base + llround(i * REAL);
-        monitor_pace_fences(i % 2 ? merged_fence(t - 5 * MS, t) : fence(t), -1, 0);
+        monitor_pace_fences(i % 2 ? merged_fence(t - 5 * MS, t) : fence(t), -1, 0, 0);
     }
     log_lines("격자 없이 센", line);
     CHECK(strstr(line, "신호한 곳 fake 60, 합쳐진 fence 30 (낱개 사이 최대 5.00 ms)"), "%s", line);
@@ -547,16 +547,17 @@ static void 원시_기록은_박자와_fence_낱개를_파일로_쓴다(void) {
 
     const int64_t base = now_ns() - 1000 * MS;
     monitor_pace_phone_tick(base, 1);
-    monitor_pace_fences(fence(base + 2 * MS), fence(base + 1 * MS), base - 3 * MS);  /* 트랜잭션 a */
-    monitor_pace_fences(merged_fence(base + 10 * MS, base + 18 * MS), -1, 0);        /* b: 합쳐진 release, present 없음 */
-    monitor_pace_fences(fence(-1), -1, 0);                                           /* c: 못 읽는 release */
+    monitor_pace_fences(fence(base + 2 * MS), fence(base + 1 * MS), base - 3 * MS, 0);  /* 트랜잭션 a */
+    monitor_pace_fences(merged_fence(base + 10 * MS, base + 18 * MS), -1, 0, 0);        /* b: 합쳐진 release, present 없음 */
+    monitor_pace_fences(fence(-1), -1, 0, 0);                                           /* c: 못 읽는 release */
     monitor_pace_phone_tick(base + 8 * MS, 0);
     const int count = pace_record_stop();
     /* 폰 박자 2 + 트랜잭션 3 + release 낱개 3 (a 하나, b 둘) + present 1 + 못 읽은 것 1 */
     CHECK(count == 10, "쓴 사건 %d", count);
     CHECK(!pace_record_on(), "끝냈는데 기록 중");
     const int lines = read_file(path, text, sizeof(text));
-    CHECK(lines == count + 9, "줄 수 %d (머리말 9 + 사건 %d)", lines, count);
+    CHECK(lines == count + 12, "줄 수 %d (머리말 12 + 사건 %d)", lines, count);
+    CHECK(strstr(text, "\n# I 포인터 이동") && strstr(text, "\n# G 게스트의") && strstr(text, "\n# S 화면을"), "내용 길의 열 설명이 없음: %.900s", text);
     CHECK(strstr(text, "# pocketop pace raw v1") && strstr(text, " events 10 overflow 0 skipped 0\n"), "머리말: %.200s", text);
     char want[160];
     snprintf(want, sizeof(want), "T\t0\t%lld\t", (long long)base);
@@ -591,11 +592,60 @@ static void 못_맞춘_동안에는_새_표본이_박자_스레드를_깨운다(
     const int before = tick_count();
     CHECK(!monitor_pace_driving(), "시계를 못 맞췄는데 돌고 있다고 함");
     const int64_t base = now_ns() - 400 * MS;
-    for (int k = 0; k < 16; k++) monitor_pace_fences(fence(base + k * 20 * MS), -1, 0);
+    for (int k = 0; k < 16; k++) monitor_pace_fences(fence(base + k * 20 * MS), -1, 0, 0);
     /* 깨우지 않으면 1초 뒤에야 본다 (IDLE_WAIT_NS) */
     const int waited = wait_ticks(before + 1, 3000);
     CHECK(waited >= 0 && waited < 500, "표본이 들어온 뒤 첫 박자까지 %d ms", waited);
     monitor_pace_set(MONITOR_PACE_OFF, 0, 50000);
+}
+
+/* #99, F-80: 집은 때와 표시된 때로 밀린 장을, 보낸 때와 집은 때로 줄에 선 장을 센다 */
+static void 밀린_장과_줄에_선_장을_따로_센다(void) {
+    g_test = __func__;
+    char line[LOG_MSG_MAX];
+    const int64_t period = (int64_t)PHONE120;
+    /* 장마다 표시까지 몇 박자, 보냄→집음 (짝수 장, 홀수 장) */
+    static const struct { int beats; int64_t even, odd; const char *what; } rounds[] = {
+        {1, 4 * MS, 4 * MS, "안 밀림, 줄 없음"},
+        {2, 4 * MS, 4 * MS, "밀림만"},
+        {1, 4 * MS, 4 * MS + (int64_t)PHONE120, "줄만, 절반"},
+        {2, 4 * MS, 4 * MS + (int64_t)PHONE120, "둘 다"},
+        {1, 0, 0, "보낸 때를 모름"},
+    };
+    for (int r = 0; r < (int)(sizeof(rounds) / sizeof(rounds[0])); r++) {
+        monitor_pace_set(MONITOR_PACE_COMMIT, 0, 120000 + r); /* 주사율이 바뀌면 처음부터 잰다 */
+        const int64_t base = now_ns() - 110 * period;
+        /* 폰에서처럼 표시 소식은 뒤의 두 장을 보낸 다음에야 온다: 기다리는 fence 가 앞으로 당겨져도 제 시각을 지녀야 한다 */
+        int waiting[2] = {-1, -1};
+        int64_t shown[2] = {0, 0};
+        for (int i = 0; i < 100; i++) {
+            const int64_t latch = base + i * period + 480000, wait = i % 2 ? rounds[r].odd : rounds[r].even;
+            monitor_pace_phone_tick(base + i * period, 1);
+            if (waiting[0] >= 0) {
+                pthread_mutex_lock(&g_fake_lock);
+                g_fence_time[waiting[0]] = shown[0];
+                pthread_mutex_unlock(&g_fake_lock);
+            }
+            waiting[0] = waiting[1];
+            shown[0] = shown[1];
+            waiting[1] = fence(0);
+            shown[1] = latch + rounds[r].beats * period - 480000;
+            monitor_pace_fences(-1, waiting[1], latch, wait ? latch - wait : 0);
+        }
+        const int lines = log_lines("집음→표시 한 박자", line);
+        unsigned one = 0, two = 0, queued = 0;
+        const char *at = strstr(line, "한 박자 ");
+        CHECK(lines == 7 && at && sscanf(at, "한 박자 %u장 · 두 박자 넘게 %u장 (밀림) · 줄에 선 장 %u", &one, &two, &queued) == 3, "%s: %d줄, %s",
+              rounds[r].what, lines, line);
+        /* 폰 박자의 시계가 맞은 뒤의 장만 센다 */
+        const unsigned seen = one + two, want_queued = rounds[r].odd > period ? seen / 2 : 0;
+        CHECK(seen >= 50 && seen <= 100 && (rounds[r].beats == 1 ? two : one) == 0, "%s: %s", rounds[r].what, line);
+        CHECK(queued >= want_queued && queued <= want_queued + (want_queued ? 1 : 0), "%s: 줄에 선 장 %u, 바란 것 %u", rounds[r].what, queued, want_queued);
+    }
+    /* 집은 때를 모르면 잰 것이 없다: 줄이 없다 */
+    const int64_t base = now_ns() - 20 * period;
+    for (int i = 0; i < 10; i++) monitor_pace_fences(-1, fence(base + i * period), 0, base);
+    CHECK(log_lines(NULL, line) == 6, "잰 것이 없는데 줄이 나옴");
 }
 
 int main(void) {
@@ -613,6 +663,7 @@ int main(void) {
     합쳐진_fence_는_낱개_수와_시각_차를_적는다();
     원시_기록은_박자와_fence_낱개를_파일로_쓴다();
     못_맞춘_동안에는_새_표본이_박자_스레드를_깨운다();
+    밀린_장과_줄에_선_장을_따로_센다();
     g_test = "줄 길이";
     /* 수가 커져도(%u 스무 개쯤이 몇 자리씩 늘어도) droiddeck_log 에서 잘리지 않을 여유 */
     CHECK(g_longest > 0 && g_longest < LOG_MSG_MAX - 130, "가장 긴 줄 %d 바이트", g_longest);

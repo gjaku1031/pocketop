@@ -24,6 +24,7 @@
 #include "xdg-shell-server-protocol.h"
 #include "linux-dmabuf-v1-server-protocol.h"
 #include "monitor_pace.h" /* Deck: 모니터 박자 (#13, ADR-0019) */
+#include "pace_record.h" /* Deck: 박자 원시 기록에 내용 길의 시각을 더한다 (Pocketop #99) */
 #include "sc_layer.h"
 #include "ahb_swapchain.h"
 #include "display_buffers.h"
@@ -1155,6 +1156,8 @@ static void take_dmabuf(struct surface *s, struct dmabuf_buffer *b, struct wl_re
     if (s == g_hud_surface && !is_steam_client_surface(s)) {
         g_hud_alive_ns = now_ns();
         if (!repeat) { g_hud_last_ns = g_hud_alive_ns; g_hud_fresh = 1; g_hud_new = 1; g_game_frames++; note_game_frame_gap(); droiddeck_on_game_frame(); }
+        /* Deck: (Pocketop #99) 박자 원시 기록: 게스트의 새 장이 온 시각. 기록 중이 아니면 원자 값 하나 읽기뿐이다 */
+        if (!repeat && pace_record_on()) pace_record_add(PACE_RECORD_GUEST, 0, g_hud_alive_ns, 0, 0, NULL, 1);
     } else if (is_steam_client_surface(s) && !repeat &&
                (!g_hud_surface || now_ns() - g_hud_alive_ns > 1000000000LL)) {
         droiddeck_on_compositor_frame();
@@ -3268,6 +3271,8 @@ static void render_scene(void) {
     const int64_t scene_ns = now_ns() - t_scene;
     g_perf.scene_ns += scene_ns;
     if (scene_ns > g_perf.scene_max_ns) g_perf.scene_max_ns = scene_ns;
+    /* Deck: (Pocketop #99) 박자 원시 기록: 이 화면을 그리기 시작한 시각과 SurfaceFlinger 로 보낸 뒤의 시각 */
+    if (pace_record_on()) pace_record_add(PACE_RECORD_SCENE, 0, t_scene, t_scene + scene_ns, rendered ? (copy ? 2 : 1) : 0, NULL, 1);
 }
 
 static int on_fallback_timer(void *data) {
@@ -4159,6 +4164,8 @@ static void pointer_input(double x, double y, int relative, uint32_t button, int
     wl_fixed_t fx = wl_fixed_from_double(g_ptr_x - tx), fy = wl_fixed_from_double(g_ptr_y - ty);
     uint32_t t = now_ms();
 
+    /* Deck: (Pocketop #99) 박자 원시 기록: 포인터 이동을 게스트에 보내는 시각 (버튼만 바뀐 것은 뺀다) */
+    if (!button && pace_record_on()) pace_record_add(PACE_RECORD_POINTER, 0, now_ns(), 0, relative ? 1 : 0, NULL, 1);
     pointer_focus(hit->resource, fx, fy);
     int rel_consumed = send_relative_motion(client, dx, dy);
     if (!(k && k->is_lock) && !(relative && rel_consumed) && (!relative || dx != 0 || dy != 0))

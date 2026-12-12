@@ -97,10 +97,13 @@ static int write_file(const char *path, const struct event *events, unsigned cou
     fputs("# 시각은 CLOCK_MONOTONIC ns. 열: kind seq t_ns u_ns aux name\n"
           "# T 폰 박자 (t 프레임 시각, u 잰 시각, aux 1 = 컴포지터에 넘김)\n"
           "# M 모니터 박자 (t 목표 시각, u 깨운 뒤 시각)\n"
-          "# C 화면 레이어의 트랜잭션 끝 (t 콜백 시각, u SurfaceFlinger 가 집은 시각, aux 1 = release fence 있음 + 2 = present fence 있음)\n"
+          "# C 화면 레이어의 트랜잭션 끝 (t 콜백 시각, u SurfaceFlinger 가 집은 시각, aux 1 = release fence 있음 + 2 = present fence 있음, name sent:보낸 시각)\n"
           "# R release fence 낱개 (t 신호 시각, u 읽은 시각, aux 낱개 번호*16 + 낱개 수, name 드라이버/객체)\n"
           "# P present fence 낱개 (R 과 같음)\n"
-          "# X 시각을 못 얻은 fence (aux 1 release 못 읽음, 2 release 넘쳐 버림, 3 present 못 읽음, 4 present 넘쳐 버림)\n",
+          "# X 시각을 못 얻은 fence (aux 1 release 못 읽음, 2 release 넘쳐 버림, 3 present 못 읽음, 4 present 넘쳐 버림)\n"
+          "# I 포인터 이동을 게스트에 보냄 (t 보낸 시각, aux 1 = 상대 이동)\n"
+          "# G 게스트의 화면 창이 새 장을 commit 함 (t 받은 시각)\n"
+          "# S 화면을 SurfaceFlinger 로 보냄 (t 그리기 시작, u 보낸 뒤, aux 0 내보낸 것 없음 · 1 내보냄 · 2 복사 경로)\n",
           f);
     for (unsigned i = 0; i < count; i++) {
         const struct event *e = &events[i];

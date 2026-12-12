@@ -232,6 +232,7 @@ struct complete_ctx {
     int prev_slot;
     void *prev_token;
     int retire;
+    int64_t sent_ns; /* Deck: (Pocketop #99) 줄에 선 시간을 안다 */
 };
 
 static int64_t now_ns(void) {
@@ -316,7 +317,8 @@ static void on_complete(void *context, ASurfaceTransactionStats *stats) {
      * 이전 버퍼가 없으면(첫 프레임, 같은 버퍼를 다시 올림) release fence 가 없으니 뺀다. 이전 버퍼가 있었는데 fence 를
      * 못 받았으면 -1 로 넘겨 pace 줄의 `없음` 에 세게 한다. paced_fd 는 이 조건 안에서만 생기므로 여기서 다 넘어간다 */
     if (stats && ctx->layer == SC_LAYER_GAME && (ctx->prev_token || ctx->prev_slot >= 0))
-        monitor_pace_fences(paced_fd, api.presentFence ? api.presentFence(stats) : -1, api.latchTime ? api.latchTime(stats) : 0);
+        monitor_pace_fences(paced_fd, api.presentFence ? api.presentFence(stats) : -1, api.latchTime ? api.latchTime(stats) : 0,
+                            ctx->sent_ns);
     if (ctx->retire && ctx->sc) api.release(ctx->sc);
     free(ctx);
 }
@@ -327,6 +329,7 @@ static int add_complete_on(ASurfaceTransaction *tx, struct layer *l, ASurfaceCon
     if (!ctx) return -1;
     ctx->sc = sc; ctx->layer = (int)(l - g_layers); ctx->prev_slot = prev_slot;
     ctx->prev_token = prev_token; ctx->retire = retire;
+    ctx->sent_ns = now_ns(); /* Deck: (Pocketop #99) 부르는 쪽이 곧 보낸다 */
     pthread_mutex_lock(&g_lock);
     g_pending_cb++;
     pthread_mutex_unlock(&g_lock);
