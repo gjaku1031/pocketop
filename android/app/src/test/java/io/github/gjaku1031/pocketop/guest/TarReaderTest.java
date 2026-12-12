@@ -59,8 +59,19 @@ class TarReaderTest {
         }
     }
 
-    @Test void 음수_크기를_거절한다() {
-        TarReader tar = new TarReader(new TarBuilder().pax("size", "-512").file("b", 0644, "").stream());
-        assertThrows(IOException.class, tar::next);
+    /** NumberFormatException 은 부르는 쪽이 잡지 않아 앱이 죽는다 */
+    @Test void 수가_아닌_크기와_때를_거절한다() {
+        for (String key : new String[]{"size", "mtime"})
+            for (String value : new String[]{"", "x", "1e", "0x10", "99999999999999999999x"}) {
+                TarReader tar = new TarReader(new TarBuilder().pax(key, value).file("b", 0644, "").stream());
+                assertThrows(IOException.class, tar::next, key + "=" + value);
+            }
+    }
+
+    @Test void 음수이거나_넘치는_크기를_거절한다() {
+        for (String size : new String[]{"-512", String.valueOf(Long.MAX_VALUE)}) {
+            TarReader tar = new TarReader(new TarBuilder().pax("size", size).file("b", 0644, "").stream());
+            assertThrows(IOException.class, tar::next, size);
+        }
     }
 }

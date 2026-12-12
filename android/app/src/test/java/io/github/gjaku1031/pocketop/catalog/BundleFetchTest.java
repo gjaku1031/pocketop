@@ -116,7 +116,7 @@ class BundleFetchTest {
     }
 
     @Test void 폴더_밖으로_나가는_이름과_assets_를_거부한다() throws Exception {
-        for (String name : new String[]{"../../evil", "a/../../../evil", "./x", "a//b", "빈 칸", "assets/x"}) {
+        for (String name : new String[]{"../../evil", "a/../../../evil", "./x", "a//b", "빈 칸", "assets/x", "assets"}) {
             archive = gz(repo("ext/note/").file(TOP + "ext/note/" + name, 0644, "x").bytes());
             refused(CatalogFailure.Reason.BUNDLE, "ext/note", DIGEST);
         }
