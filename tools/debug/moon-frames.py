@@ -2,13 +2,15 @@
 """문라이트 프레임 흐름 분석 (#135): 끊김이 스트림 PC·망·디코더(와 박자를 기다리는 줄) 가운데 어디서 생겼는지 가른다.
 
 입력: 앱이 `--es moon frames` 로 남기는 files/moonlight/frames.csv (프레임마다 한 줄, 시각은 CLOCK_MONOTONIC):
-  frame,pc_ms,received_ms,queued_ns,released_ns,latch_ns,present_ns
+  frame,pc_ms,received_ms,queued_ns,released_ns,latch_ns,present_ns,host_us,assembled_ns
   pc_ms        스트림 PC 가 그 프레임에 찍은 시각 (PC 시계). 간격이 벌어지면 PC 가 프레임을 건너뛴 것
   received_ms  첫 패킷을 받은 시각. PC 간격은 고른데 이것만 벌어졌다 몰리면 망
   queued_ns    디코더에 넣은 시각
   released_ns  디코더가 내놓아 화면으로 보낸 시각 (0 = 보내지 않음)
   latch_ns     자체 페이서가 정한 박자: SurfaceFlinger 가 그 프레임을 집는 시각 (0 = 시각표 없이 보냄)
   present_ns   그 박자의 표시 시각. 기준 화면이 모니터면(ADR-0025) 모니터에 나오는 시각이다 (#217)
+  host_us      스트림 PC 가 찍고 나서 보내기까지 쓴 시간 (0 = 모름)
+  assembled_ns 패킷을 다 모은 시각. queued_ns 까지가 디코더의 자리를 기다린 시간
 옛 기록도 읽는다: #173~#217 사이의 `…,latch_ns,monitor_ns,shown_ns` (shown_ns = 시계 레이어가 알려 준 실제 모니터 표시 시각,
 monitor_ns = 내다본 모니터 vsync)와 그 앞의 다섯 칸짜리.
 

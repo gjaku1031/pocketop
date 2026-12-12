@@ -179,6 +179,13 @@ final class FrameTrace {
         return r;
     }
 
+    /** sinceNs 뒤에 디코더에 넣은 프레임만 복사한다: 10초 요약이 68초 칸을 다 복사하는 동안 프레임을 적는 쪽이 기다리지 않게 (#65) */
+    private synchronized Rows snapshotSince(long sinceNs) {
+        int kept = (int) Math.min(count, capacity), last = 0;
+        while (last < kept && queuedNs[(int) ((count - 1 - last) % capacity)] >= sinceNs) last++;
+        return snapshot(last);
+    }
+
     /** 어느 한 순간의 프레임들 (오래된 것부터) */
     private static final class Rows {
         final int[] frame, hostTenthMs;
@@ -201,27 +208,24 @@ final class FrameTrace {
      * 단계마다의 수. windowNs 가 0 보다 크면 nowNs 에서 그만큼 앞까지 디코더에 넣은 프레임만, 아니면 간직한 것 모두.
      */
     Summary summary(long nowNs, long windowNs) {
-        Rows r = snapshot();
-        int kept = r.frame.length, from = 0;
-        if (windowNs > 0) {
-            while (from < kept && r.queuedNs[from] < nowNs - windowNs) from++;
-        }
+        Rows r = windowNs > 0 ? snapshotSince(nowNs - windowNs) : snapshot();
+        int kept = r.frame.length;
         Summary s = new Summary();
-        s.frames = kept - from;
+        s.frames = kept;
         if (s.frames == 0) return s;
-        s.seconds = (r.queuedNs[kept - 1] - r.queuedNs[from]) / 1e9;
+        s.seconds = (r.queuedNs[kept - 1] - r.queuedNs[0]) / 1e9;
 
         // 뒤에 온 프레임이 화면으로 나간 뒤에야 "안 보냈다"고 센다: 끝쪽은 아직 디코더나 줄 안에 있다
         int lastReleased = -1;
-        for (int n = from; n < kept; n++) {
+        for (int n = 0; n < kept; n++) {
             if (r.releasedNs[n] != 0) lastReleased = n;
         }
 
         long heldSum = 0, heldMax = 0, stallSum = 0, stallMax = 0;
         BadSpell.Cause after = BadSpell.Cause.NET;
         int released = 0, prevReleased = -1;
-        for (int n = from; n < kept; n++) {
-            if (n > from) {
+        for (int n = 0; n < kept; n++) {
+            if (n > 0) {
                 if (isLong((r.pcMs[n] - r.pcMs[n - 1]) * 1_000_000L)) s.pcLong++;
                 long got = (r.receivedMs[n] - r.receivedMs[n - 1]) * 1_000_000L;
                 if (isLong(got)) s.receivedLong++;
