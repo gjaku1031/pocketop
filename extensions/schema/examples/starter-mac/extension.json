@@ -2,48 +2,103 @@
   "$schema": "../../extension-v1.schema.json",
   "apiVersion": 1,
   "id": "starter-mac",
-  "name": { "en": "Mac-style starter", "ko": "맥 스타일 스타터" },
-  "summary": { "en": "Top bar, left dock and the Pocketop panel theme", "ko": "위 상단바 · 왼쪽 독 · Pocketop 패널 테마" },
-  "author": { "name": "Pocketop maintainers" },
+  "name": {
+    "en": "Mac-style starter",
+    "ko": "맥 스타일 스타터"
+  },
+  "summary": {
+    "en": "Top bar, left dock and the Pocketop panel theme",
+    "ko": "위 상단바 · 왼쪽 독 · Pocketop 패널 테마"
+  },
+  "icon": "icons/starter-mac.png",
+  "author": {
+    "name": "Pocketop maintainers"
+  },
   "version": "1.0.0",
   "license": "GPL-3.0-only",
   "min_app_version": "1.0.0",
-  "platforms": ["arm64-v8a"],
-  "needs": { "ubuntu": "desktop" },
+  "platforms": [
+    "arm64-v8a"
+  ],
+  "needs": {
+    "ubuntu": "desktop"
+  },
   "permissions": {
     "files": [
-      { "path": "~/.config/plasma-org.kde.plasma.desktop-appletsrc", "mode": "restore", "ifChanged": "restore" },
-      { "path": "~/.config/plasmashellrc", "mode": "restore", "ifChanged": "restore" },
-      { "path": "~/.config/plasmarc", "mode": "restore", "ifChanged": "restore" },
-      { "path": "/usr/share/plasma/desktoptheme/pocketop/" }
+      {
+        "path": "~/.config/plasma-org.kde.plasma.desktop-appletsrc",
+        "mode": "restore",
+        "ifChanged": "restore"
+      },
+      {
+        "path": "~/.config/plasmashellrc",
+        "mode": "restore",
+        "ifChanged": "restore"
+      },
+      {
+        "path": "~/.config/plasmarc",
+        "mode": "restore",
+        "ifChanged": "restore"
+      },
+      {
+        "path": "/usr/share/plasma/desktoptheme/pocketop/"
+      }
     ]
   },
   "depends": [
-    { "id": "topbar-chips", "version": "^1.0.0" },
-    { "id": "launcher", "version": ">=1.0.0 <3.0.0", "optional": true }
+    {
+      "id": "topbar-chips",
+      "version": "^1.0.0"
+    },
+    {
+      "id": "launcher",
+      "version": ">=1.0.0 <3.0.0",
+      "optional": true
+    }
   ],
-  "conflicts": ["starter-windows"],
+  "conflicts": [
+    "starter-windows"
+  ],
   "settings": [
     {
       "id": "dock-autohide",
       "type": "toggle",
-      "label": { "en": "Hide the dock", "ko": "독 자동 숨김" },
+      "label": {
+        "en": "Hide the dock",
+        "ko": "독 자동 숨김"
+      },
       "default": false,
-      "apply": ["starter-mac-apply", "dock"]
+      "apply": [
+        "starter-mac-apply",
+        "dock"
+      ]
     },
     {
       "id": "bar-height",
       "type": "number",
-      "label": { "en": "Top bar height", "ko": "상단바 높이" },
+      "label": {
+        "en": "Top bar height",
+        "ko": "상단바 높이"
+      },
       "min": 24,
       "max": 48,
       "step": 2,
       "default": 34,
-      "apply": ["starter-mac-apply", "bar"]
+      "apply": [
+        "starter-mac-apply",
+        "bar"
+      ]
     }
   ],
   "startup": [
-    { "id": "layout", "cmd": ["starter-mac-apply", "check"], "when": "desktop" }
+    {
+      "id": "layout",
+      "cmd": [
+        "starter-mac-apply",
+        "check"
+      ],
+      "when": "desktop"
+    }
   ],
   "install": "install.sh",
   "uninstall": "uninstall.sh"

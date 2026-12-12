@@ -97,6 +97,22 @@
       }
     }
   ],
+  "settings": [
+    {
+      "id": "prefix",
+      "type": "text",
+      "label": {
+        "en": "Note prefix",
+        "ko": "메모 머리말"
+      },
+      "sub": {
+        "en": "Put in front of every note",
+        "ko": "메모마다 앞에 붙는 글"
+      },
+      "default": "",
+      "maxLength": 40
+    }
+  ],
   "install": "install.sh",
   "commands": [
     "hello-note"

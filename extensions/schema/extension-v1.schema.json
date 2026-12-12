@@ -14,6 +14,7 @@
     "name": { "$ref": "#/$defs/text40" },
     "summary": { "$ref": "#/$defs/text80" },
     "description": { "$ref": "#/$defs/text2000" },
+    "icon": { "$ref": "#/$defs/icon" },
     "author": {
       "type": "object",
       "required": ["name"],

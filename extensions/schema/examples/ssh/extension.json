@@ -14,6 +14,7 @@
     "en": "Manage the machines you ssh into from the phone and connect to them by name anywhere in Ubuntu. Only the Pocketop block of ~/.ssh/config is managed; your own lines are left alone.",
     "ko": "ssh 로 붙는 머신을 폰에서 관리하고, 우분투 어디서든 이름으로 붙습니다. ~/.ssh/config 에서는 Pocketop 블록만 다루고 직접 쓴 줄은 그대로 둡니다."
   },
+  "icon": "nf:f233",
   "author": {
     "name": "Pocketop maintainers"
   },

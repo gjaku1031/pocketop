@@ -50,12 +50,12 @@ RULES = {
     "widget-every": "앱 내장 원천(builtin)의 위젯에는 every 를 쓸 수 없음",
     "layout-reference": "테마의 위젯 배치가 없는 위젯이나 의존하지 않는 확장을 가리킴",
     "single-wallpaper": "폰 덱 배경에 묶인 설정 항목은 하나만",
-    "script-in-bundle": "스크립트와 타일 아이콘은 받은 자산(assets/)이 아니라 묶음 안의 파일이어야 함",
+    "script-in-bundle": "스크립트와 아이콘은 받은 자산(assets/)이 아니라 묶음 안의 파일이어야 함",
     "bundle": "묶음 폴더가 규격에 맞지 않음",
 }
 
 # 엔진과 앱의 자리, 게스트에 없는 것처럼 다뤄야 하는 자리. 홈은 '~' 로만 쓴다 (/home·/root 로 쓰면 같은 파일이 두 이름을 가진다)
-RESERVED = ["/opt/pocketop", "/var/lib/pocketop", "~/.config/pocketop", "~/.local/state/pocketop",
+RESERVED = ["/opt/pocketop", "~/.config/pocketop", "~/.local/state/pocketop",
             "/proc", "/sys", "/dev", "/run", "/tmp", "/sdcard", "/storage", "/data", "/mnt", "/home", "/root"]
 
 
@@ -384,7 +384,7 @@ def cross(m):
                 elif owner != "pocketop" and owner not in depends:
                     add(at, "layout-reference", f"{owner} 에 의존하지 않음 (depends 에 넣는다. optional 이어도 된다)")
 
-    scripts = [("/install", m.get("install")), ("/uninstall", m.get("uninstall"))]
+    scripts = [("/install", m.get("install")), ("/uninstall", m.get("uninstall")), ("/icon", m.get("icon"))]
     scripts += [(f"/tiles/{i}/icon", t["icon"]) for i, t in enumerate(m.get("tiles", []))]
     for t, theme in enumerate(m.get("themes", [])):
         scripts += [(f"/themes/{t}/desktop/{k}", theme.get("desktop", {}).get(k)) for k in ("apply", "revert")]
@@ -476,7 +476,9 @@ def check_bundle(schema, folder):
     if m:
         need = [(f"/{k}", m[k], True) for k in ("install", "uninstall") if k in m]
         need += [(f"/commands/{i}", f"bin/{c}", True) for i, c in enumerate(m.get("commands", []))]
-        need += [(f"/tiles/{i}/icon", t["icon"], False) for i, t in enumerate(m.get("tiles", [])) if not t["icon"].startswith("nf:")]
+        icons = [("/icon", m["icon"])] if "icon" in m else []
+        icons += [(f"/tiles/{i}/icon", t["icon"]) for i, t in enumerate(m.get("tiles", []))]
+        need += [(at, icon, False) for at, icon in icons if not icon.startswith("nf:")]
         for t, theme in enumerate(m.get("themes", [])):
             need += [(f"/themes/{t}/desktop/{k}", theme["desktop"][k], True) for k in ("apply", "revert") if k in theme.get("desktop", {})]
             if "wallpaper" in theme.get("deck", {}):
@@ -576,11 +578,11 @@ def selftest():
         examples[path.parent.name] = m
         if reference and not reference.is_valid(m):
             fail(f"예제 {path.parent.name}: jsonschema 는 틀리다고 함 ({[e.message for e in reference.iter_errors(m)][:3]})")
-    wanted = {"tiles", "widgets", "ssh", "starter-mac", "theme-mac", "game-streaming", "wallpaper"}
+    wanted = {"tiles", "widgets", "ssh", "starter-mac", "theme-mac", "game-streaming", "wallpaper", "tailscale"}
     if set(examples) != wanted:
         fail(f"예제가 다름: {sorted(set(examples) ^ wanted)}")
 
-    # 예제가 규격의 갈래를 다 지나가는지: 동작 넷, 위젯 모양 다섯, 파일 방식 셋, 설정 종류 일곱 가운데 text 만 빼고 (text 는 아래 틀린 예제가 쓴다)
+    # 예제가 규격의 갈래를 다 지나가는지: 동작 넷, 위젯 모양 다섯, 파일 방식 셋, 설정 종류 일곱, 우분투 단계 셋
     seen = {"action": set(), "shape": set(), "mode": set(), "setting": set(), "source": set(), "ubuntu": set()}
     for m in examples.values():
         seen["ubuntu"].add(m["needs"]["ubuntu"])
@@ -591,7 +593,7 @@ def selftest():
         seen["mode"] |= {f.get("mode", "own") for f in m["permissions"].get("files", [])}
         seen["setting"] |= {s["type"] for s in m.get("settings", [])}
     want = {"action": {"guest", "terminal", "monitor", "builtin"}, "shape": {"text", "bar", "icon", "graph", "chip"},
-            "mode": {"own", "block", "restore"}, "setting": {"toggle", "choice", "number", "image", "action"},
+            "mode": {"own", "block", "restore"}, "setting": {"toggle", "choice", "number", "text", "image", "action", "builtin"},
             "source": {"cmd", "builtin"}, "ubuntu": {"none", "base", "desktop"}}
     for k in want:
         if not want[k] <= seen[k]:
@@ -665,6 +667,18 @@ def selftest():
         (b / "install.sh").chmod(0o755)
         if check_bundle(schema, b)[0] != first:
             fail("묶음 해시가 같은 내용에서 달라짐")
+        # git 이 아는 폴더에서는 git 의 파일 목록과 권한으로: 같은 내용이면 같은 해시, 추적하지 않는 파일은 세지 않는다
+        git = ["git", "-C", str(b), "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.fileMode=true"]
+        try:
+            for args in (["init", "-q"], ["add", "-A"]):
+                subprocess.run(git + args, check=True, capture_output=True)
+            (b / "untracked.txt").write_text("x")
+            if check_bundle(schema, b)[0] != first:
+                fail("묶음 해시: git 이 아는 폴더에서 값이 다름")
+            (b / "untracked.txt").unlink()
+            subprocess.run(["rm", "-rf", str(b / ".git")], check=True)
+        except (OSError, subprocess.CalledProcessError) as e:
+            fail(f"묶음 해시의 git 시험을 못 함: {e}")
         (b / "icons/term.png").unlink()
         if [e[0] for e in check_bundle(schema, b)[1]] != ["/tiles/2/icon"]:
             fail("묶음: 없는 아이콘이 걸려야 함")
