@@ -160,6 +160,8 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 **클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다.
 
+**확장 엔진** (`/usr/local/lib/deck/ext_engine.py`, [규격](extension-spec.md) 5장, [ADR-0036](adr/0036-extension-engine-records-and-apt.md)): 확장을 깔고 지우는 일 가운데 우분투 안에서 하는 것. 하기 전에 기록부터 써서(`~/.local/state/pocketop/engine/`) 어디서 끊겨도 `recover` 가 되돌리거나 끝낸다. 답은 JSON 한 줄이고 사람에게 보일 글은 없다. 앱 쪽에서 부르는 코드는 아직 없다. 시험은 `tools/rootfs/ext-engine-test.sh` (버리는 우분투 컨테이너에서 진짜 apt 로).
+
 ## 확장으로 나갈 것
 
 아래는 지금 앱에 들어 있지만 확장이 된다 (기획서 7·8장). 새 코드가 여기에 기대지 않게 한다.

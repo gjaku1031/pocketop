@@ -172,6 +172,19 @@ jobs:
       - name: 바탕 터미널 시험
         run: bash tools/rootfs/desktop-term-test.sh
 
+  # 확장 엔진(#33, guest/rootfs/usr/local/lib/deck/ext_engine.py): 버리는 우분투 26.04 컨테이너에서 진짜 apt·dpkg 로 깔고 지워 본다.
+  # 예제 확장을 깔고 지운 뒤 패키지 집합과 파일이 전과 같은지, 사용자가 고친 파일, apt·스크립트 실패, 그만두기, 단계마다 죽이기, 같이 쓰는 패키지.
+  # 컨테이너는 사용자 네임스페이스 + chroot (guest-bin 과 같은 길), 그것이 막힌 runner 에서는 docker. 처음 한 번은 우분투 base 를 받아
+  # runner 사용자의 ~/.cache/pocketop-ext-test 에 둔다 (1분). 시험은 4분쯤이고 runner 가 바쁘면 10분까지 걸려 따로 된 job 으로 둔다
+  ext-engine:
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 확장 엔진 시험 (tools/rootfs/ext-engine-test.sh)
+        run: bash tools/rootfs/ext-engine-test.sh
+
   # 게스트(glibc aarch64)에 넣을 바이너리: 훅 libddnatv-hook.so(DroidDeck 고정 commit)·libdeckgpu.so (#230, ADR-0024).
   # x64 runner 에서 우분투 26.04 의 교차 컴파일러로 만들고, 시험은 진짜 arm64 커널을 띄운 qemu 가상 머신에서 한다 (tools/guest-bin/cross-setup.sh).
   # 환경은 처음 한 번(또는 cross-setup.sh 를 고쳤을 때) 2분쯤 걸려 runner 사용자의 ~/.cache/deck-guest-cross 에 만든다.

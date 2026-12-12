@@ -5,6 +5,7 @@
 네트워크는 쓰지 않는다. 시험용 패키지를 dpkg-deb 로 지어 file: 저장소에 두고 apt 가 그것만 보게 한다:
   pkt-app → pkt-lib ← pkt-other   같이 쓰는 의존
   pkt-bad                          설치 스크립트가 실패하는 패키지 (apt 실패)
+  pkt-slow                         설치 스크립트가 5초 걸리는 패키지 (apt 도중에 그만두기)
   pkt-solo, pkt-user               혼자인 패키지, 사람이 먼저 깔아 둔 패키지
   그리고 extensions/schema/examples 의 manifest 가 적은 이름마다 빈 패키지 하나
 
@@ -85,6 +86,7 @@ def make_repo():
     deb("pkt-app", depends="pkt-lib")
     deb("pkt-other", depends="pkt-lib")
     deb("pkt-bad", postinst="exit 1")
+    deb("pkt-slow", postinst="touch /tmp/pkt-slow-started; sleep 5")
     with open(DEBS + "/Packages", "w") as idx:
         for f in sorted(glob.glob(DEBS + "/*.deb")):
             idx.write(sh(["dpkg-deb", "-f", f]).strip() + "\n")
@@ -295,6 +297,58 @@ class EngineTest(unittest.TestCase):
         engine("uninstall", "t-left", "--purge", check=0)
         self.same()
 
+    def test_failed_reinstall_keeps_leftover(self):
+        conf = "/etc/pkt-left2.conf"
+        good = bundle("t-left2", files=[{"path": conf}], scripts={"install": "echo v1 > " + conf})
+        bad = bundle("t-left2", files=[{"path": conf}], scripts={"install": "echo v2 > %s; echo boom; exit 3" % conf})
+        engine("install", good, check=0)
+        with open(conf, "a") as f:
+            f.write("mine\n")
+        engine("uninstall", "t-left2", "--purge", check=0)
+        out = engine("install", bad, check=1)[1]
+        self.assertEqual("script-failed", out["error"]["code"])
+        self.assertIn("boom", out["error"]["log"])
+        self.assertEqual("v1\nmine\n", read(conf))   # 사람이 고쳐 남겨 둔 파일은 실패한 설치가 덮어써도 돌아온다
+        engine("install", good, check=0)
+        engine("uninstall", "t-left2", "--purge", check=0)
+        self.same()
+
+    def test_existing_empty_folder_is_not_ours(self):
+        os.makedirs("/usr/share/pkt-pre/sub")
+        body = "echo f > /usr/share/pkt-pre/sub/f; mkdir /usr/share/pkt-pre/new; echo g > /usr/share/pkt-pre/new/g"
+        for tail, rc in (("", 0), ("; exit 1", 1)):
+            with self.subTest(install_exit=rc):
+                engine("install", bundle("t-predir", files=[{"path": "/usr/share/pkt-pre/"}], scripts={"install": body + tail}), check=rc)
+                if rc == 0:
+                    engine("uninstall", "t-predir", "--purge", check=0)
+                self.assertEqual(["sub"], os.listdir("/usr/share/pkt-pre"))
+                self.assertEqual([], os.listdir("/usr/share/pkt-pre/sub"))
+        shutil.rmtree("/usr/share/pkt-pre")
+        self.same()
+
+    def test_user_deleted_restore_file(self):
+        kept, asked = HOME + "/.config/plasmarc", HOME + "/.config/pkt-asked3"
+        with open(asked, "w") as f:
+            f.write("original\n")
+        b = bundle("t-gone", files=[{"path": "~/.config/plasmarc", "mode": "restore"},
+                                    {"path": "~/.config/pkt-asked3", "mode": "restore", "ifChanged": "restore"}],
+                   scripts={"install": "echo ext > %s; echo ext > %s" % (kept, asked)})
+        engine("install", b, check=0)
+        os.unlink(kept)
+        os.unlink(asked)
+        self.assertEqual(["~/.config/pkt-asked3"], engine("plan-uninstall", "t-gone", check=0)[1]["result"]["changed"])
+        res = engine("uninstall", "t-gone", "--purge", "--changed", "restore", check=0)[1]["result"]
+        # 묻지 않는 파일(keep)은 지운 채로 두고 설치 전 사본을 치워 둔다. 물어서 되돌리기로 한 파일은 되살린다
+        self.assertEqual([("~/.config/plasmarc", "deleted")], [(k["path"], k["why"]) for k in res["kept"]])
+        self.assertEqual("[Theme]\nname=default\n", read(res["kept"][0]["original"]))
+        self.assertEqual([{"path": "~/.config/pkt-asked3"}], res["restored"])
+        self.assertFalse(os.path.exists(kept))
+        self.assertEqual("original\n", read(asked))
+        with open(kept, "w") as f:
+            f.write("[Theme]\nname=default\n")
+        os.unlink(asked)
+        self.same()
+
     # ----- 실패하면 깐 만큼 되돌린다 -----
     def test_apt_failure(self):
         b = bundle("t-aptfail", files=[{"path": "~/.bashrc", "mode": "block"}], permissions={"apt": ["pkt-app", "pkt-bad"]},
@@ -336,14 +390,14 @@ class EngineTest(unittest.TestCase):
             with self.subTest(install=point):
                 engine("install", b, env={"POCKETOP_ENGINE_DIE_AT": point}, check=137)
                 res = engine("recover", check=0)[1]["result"]
-                self.assertEqual([{"id": "t-die", "was": "installing", "now": "rolled-back"}], res["recovered"])
+                self.assertEqual([("t-die", "installing", "rolled-back")], [(r["id"], r["was"], r["now"]) for r in res["recovered"]])
                 self.same(point)
         for point in ("un-script", "un-files", "un-packages", "un-reload", "un-tidy"):
             with self.subTest(uninstall=point):
                 engine("install", b, check=0)
                 engine("uninstall", "t-die", "--purge", env={"POCKETOP_ENGINE_DIE_AT": point}, check=137)
                 res = engine("recover", check=0)[1]["result"]
-                self.assertEqual([{"id": "t-die", "was": "removing", "now": "removed"}], res["recovered"])
+                self.assertEqual([("t-die", "removing", "removed")], [(r["id"], r["was"], r["now"]) for r in res["recovered"]])
                 self.same(point)
 
     def test_killed_for_real_during_script(self):
@@ -365,17 +419,41 @@ class EngineTest(unittest.TestCase):
         self.same()
 
     def test_cancel_rolls_back(self):
-        b = bundle("t-cancel", files=[{"path": "/etc/pkt-cancel.conf"}], permissions={"apt": ["pkt-app"]},
-                   scripts={"install": "echo x > /etc/pkt-cancel.conf; touch /tmp/pkt-cancel-started; sleep 120"})
-        p = subprocess.Popen([sys.executable, ENGINE, "install", b], env=dict(os.environ, HOME=HOME), stdout=subprocess.PIPE, text=True)
-        for _ in range(600):
-            if os.path.exists("/tmp/pkt-cancel-started"):
-                break
-            time.sleep(0.1)
-        p.send_signal(signal.SIGTERM)
-        out = json.loads(p.communicate(timeout=120)[0].strip().split("\n")[-1])
-        os.unlink("/tmp/pkt-cancel-started")
-        self.assertEqual((1, "cancelled"), (p.returncode, out["error"]["code"]))
+        script = bundle("t-cancel", files=[{"path": "/etc/pkt-cancel.conf"}], permissions={"apt": ["pkt-app"]},
+                        scripts={"install": "echo x > /etc/pkt-cancel.conf; echo s > /usr/local/share/pkt-cancel-sneaky\n"
+                                            "touch /tmp/pkt-cancel-started; sleep 120"})
+        slow_apt = bundle("t-cancel", permissions={"apt": ["pkt-app", "pkt-slow"]})   # dpkg 가 패키지를 설정하는 도중에
+        for name, b, marker in (("script", script, "/tmp/pkt-cancel-started"), ("apt", slow_apt, "/tmp/pkt-slow-started")):
+            with self.subTest(during=name):
+                p = subprocess.Popen([sys.executable, ENGINE, "install", b], env=dict(os.environ, HOME=HOME), stdout=subprocess.PIPE, text=True)
+                for _ in range(600):
+                    if os.path.exists(marker):
+                        break
+                    time.sleep(0.1)
+                self.assertTrue(os.path.exists(marker))
+                p.send_signal(signal.SIGTERM)
+                p.send_signal(signal.SIGTERM)   # 거듭 눌러도 되돌리기는 끊기지 않는다
+                out = json.loads(p.communicate(timeout=120)[0].strip().split("\n")[-1])
+                os.unlink(marker)
+                self.assertEqual((1, "cancelled"), (p.returncode, out["error"]["code"]))
+                self.same(name)
+
+    def test_interrupted_uninstall_keeps_its_report(self):
+        asked = HOME + "/.config/pkt-asked2"
+        with open(asked, "w") as f:
+            f.write("original\n")
+        b = bundle("t-resume", files=[{"path": "~/.config/pkt-asked2", "mode": "restore", "ifChanged": "restore"}],
+                   scripts={"install": "echo ext > " + asked})
+        engine("install", b, check=0)
+        with open(asked, "a") as f:
+            f.write("user edit\n")
+        engine("uninstall", "t-resume", "--purge", env={"POCKETOP_ENGINE_DIE_AT": "un-packages"}, check=137)
+        # 다시 청하면 마저 지우고, 처음 청한 쪽이 받지 못한 결과(치워 둔 판의 자리)를 준다
+        res = engine("uninstall", "t-resume", check=0)[1]["result"]
+        self.assertEqual(("removing", "removed"), (res["was"], res["now"]))
+        self.assertEqual("ext\nuser edit\n", read(res["restored"][0]["replaced"]))
+        self.assertEqual("original\n", read(asked))
+        os.unlink(asked)
         self.same()
 
     # ----- 패키지: 같이 쓰는 것, 사람이 따로 깐 것 -----
@@ -412,6 +490,15 @@ class EngineTest(unittest.TestCase):
         self.assertTrue(self.installed("pkt-app") and self.installed("pkt-lib"))
         sh("apt-get purge -y pkt-app pkt-lib")
         engine("recover", check=0)   # 사람이 손으로 지운 것을 엔진의 장부에서도 뺀다
+        self.same()
+
+    def test_script_asks_for_another_extensions_package(self):
+        engine("install", bundle("t-first", permissions={"apt": ["pkt-app"]}), check=0)
+        engine("install", bundle("t-asker", scripts={"install": "apt-get install -y pkt-app >/dev/null"}), check=0)   # apt 가 manual 로 바꾼다
+        self.assertIn("pkt-app", sh("apt-mark showauto"))   # 사람이 깐 것이 아니다
+        engine("uninstall", "t-first", "--purge", check=0)
+        self.assertTrue(self.installed("pkt-app"))   # 나중 확장도 쓴다
+        engine("uninstall", "t-asker", "--purge", check=0)
         self.same()
 
     def test_preinstalled_package_is_not_ours(self):
@@ -480,6 +567,22 @@ class EngineTest(unittest.TestCase):
                 engine("install", b, check=0)
                 engine("uninstall", first, "--purge", check=0)
                 self.assertEqual("s1\n" if first == "t-s2" else "s2\n", read(HOME + "/.config/plasmarc"))
+                engine("uninstall", second, "--purge", check=0)
+                self.same(first)
+
+
+    # ----- 없던 파일에 두 확장이 줄 묶음을 넣음: 어느 차례로 지워도 파일과 폴더가 사라진다 -----
+    def test_stacked_block(self):
+        rc_file = HOME + "/.config/pkt-blk/rc"
+        decl = [{"path": "~/.config/pkt-blk/rc", "mode": "block"}]
+        a = bundle("t-b1", files=decl, scripts={"install": "mkdir -p ~/.config/pkt-blk; printf '%%s' '%s' >> %s" % (block("t-b1"), rc_file)})
+        b = bundle("t-b2", files=decl, scripts={"install": "mkdir -p ~/.config/pkt-blk; printf '%%s' '%s' >> %s" % (block("t-b2"), rc_file)})
+        for first, second in (("t-b2", "t-b1"), ("t-b1", "t-b2")):
+            with self.subTest(first=first):
+                engine("install", a, check=0)
+                engine("install", b, check=0)
+                engine("uninstall", first, "--purge", check=0)
+                self.assertEqual(block(second), read(rc_file))
                 engine("uninstall", second, "--purge", check=0)
                 self.same(first)
 
