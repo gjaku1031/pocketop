@@ -379,6 +379,14 @@ class PacesetterFlowTest {
     }
 
     @Test
+    void 우분투가_깔리면_없어서_못_걸던_때만_다시_본다() {
+        assertTrue(PacesetterFlow.guestArrived(PacesetterStatus.NO_GUEST, true));
+        assertFalse(PacesetterFlow.guestArrived(PacesetterStatus.NO_GUEST, false), "아직 까는 중");
+        for (PacesetterStatus s : PacesetterStatus.values())
+            if (s != PacesetterStatus.NO_GUEST) assertFalse(PacesetterFlow.guestArrived(s, true), s + ": 다시 깔아도 걸린 것을 건드리지 않는다");
+    }
+
+    @Test
     void 풀기는_모니터가_있고_붙을_수_있을_때만() {
         assertTrue(PacesetterFlow.canReset(new PacesetterFlow.Conditions(true, true, true, true, true)));
         // 모니터가 없으면 끌 때 풀 일이 없다: 뺄 때 풀었다 (canRelease)

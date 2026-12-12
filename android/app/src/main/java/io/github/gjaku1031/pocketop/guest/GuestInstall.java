@@ -51,6 +51,20 @@ public final class GuestInstall {
     public interface Listener { void onChanged(); }
 
     /**
+     * 우분투가 있는지·온전한지가 바뀌었을 수 있을 때만 부르는 Listener (#71): rootfs 가 새로 들어갔을 때와 일이 시작되고 끝날 때.
+     * {@link Listener#onChanged} 는 받는 바이트와 로그 줄마다 오므로, 파일로 상태를 읽는 쪽은 이것으로 거른다
+     */
+    public Listener onGuestChanged(Runnable r) {
+        java.util.concurrent.atomic.AtomicLong seen = new java.util.concurrent.atomic.AtomicLong(guestMark());
+        return () -> {
+            long now = guestMark();
+            if (seen.getAndSet(now) != now) r.run();
+        };
+    }
+
+    private long guestMark() { return LinuxRuntime.generation() * 2L + (active ? 1 : 0); }
+
+    /**
      * 게스트 프로그램을 띄워 쓰는 쪽 (데스크탑·로컬 셸·herdr ssh). 1단계가 쓰던 rootfs 를 갈아 끼우기 직전에 멈추고, 끝나면(실패해도) 다시 띄운다.
      * 모두 메인 스레드에서 불린다. DeckActivity 가 단다
      */

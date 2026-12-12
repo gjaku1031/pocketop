@@ -41,6 +41,7 @@
     <string name="pacer_todo_pair">tell Claude “pair the reference display”</string>
     <string name="pacer_todo_on">tell Claude “turn on the reference display”</string>
     <string name="pacer_todo_guest">Ubuntu is required</string>
+    <string name="pacer_why_guest">Ubuntu installed</string>
     <string name="pacer_todo_working">switching now</string>
     <string name="pacer_todo_retry">tell Claude “set the reference display again”</string>
 

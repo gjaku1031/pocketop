@@ -46,4 +46,19 @@ class GuestInstallKeepAliveTest {
         assertFalse(gi.start(GuestInstall.Job.DESKTOP, false));
         assertEquals(1, kept);
     }
+
+    @Test void 우분투가_바뀌었을_때만_알린다() {
+        int[] told = {0};
+        GuestInstall.Listener l = gi.onGuestChanged(() -> told[0]++);
+        l.onChanged();
+        assertEquals(0, told[0], "로그 줄·진행률은 거른다 (#71)");
+        gi.start(GuestInstall.Job.BASE, false);
+        l.onChanged();
+        l.onChanged();
+        assertEquals(1, told[0], "일이 시작됨");
+        LinuxRuntime.rootReplaced();
+        l.onChanged();
+        l.onChanged();
+        assertEquals(2, told[0], "rootfs 가 들어감");
+    }
 }

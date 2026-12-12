@@ -173,6 +173,11 @@ public final class MonitorPacesetter {
         plugged = monitor();
         monitor.monitor().listen(this::monitorChanged);
         WirelessDebugging.watch(app, wirelessWatch);
+        // 우분투가 깔리면 (#71): 듣지 않으면 모니터를 다시 꽂을 때까지 '우분투가 있어야 해요' 가 남는다
+        io.github.gjaku1031.pocketop.guest.GuestInstall install = io.github.gjaku1031.pocketop.guest.GuestInstall.get(app);
+        install.addListener(install.onGuestChanged(() -> main.post(() -> {
+            if (PacesetterFlow.guestArrived(status, GuestAdb.guest())) apply(Texts.get(R.string.pacer_why_guest));
+        })));
         schedule("Pocketop 시작", SETTLE_MS);
         // 앞 프로세스가 건 강제 지정이 모니터를 뺀 뒤에도 남았을 수 있다 (#383): 모니터가 없으면 SF 를 보고 푼다
         if (on() && !monitor()) release("Pocketop 시작 (모니터 없음)");

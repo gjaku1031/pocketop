@@ -41,6 +41,7 @@
     <string name="pacer_todo_pair">Claude 에게 \'기준 화면 페어링해 줘\'</string>
     <string name="pacer_todo_on">Claude 에게 \'기준 화면 켜 줘\'</string>
     <string name="pacer_todo_guest">우분투가 있어야 해요</string>
+    <string name="pacer_why_guest">우분투가 깔림</string>
     <string name="pacer_todo_working">바꾸는 중</string>
     <string name="pacer_todo_retry">Claude 에게 \'기준 화면 다시 걸어 줘\'</string>
 

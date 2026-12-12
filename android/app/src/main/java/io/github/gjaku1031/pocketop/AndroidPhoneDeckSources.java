@@ -48,10 +48,15 @@ final class AndroidPhoneDeckSources {
                     io.github.gjaku1031.pocketop.mcp.McpStatus.addObserver(c);
                     return () -> io.github.gjaku1031.pocketop.mcp.McpStatus.removeObserver(c);
                 }),
-                // 우분투 상태는 파일을 읽는다: 바뀜을 알릴 길이 없어 다른 계기·화면 돌아옴에 같이 읽는다 (#230)
-                PhoneDeckGather.readOnly(() -> {
+                // 우분투 상태는 파일을 읽는다 (#230). 설치 일이 시작되고 끝날 때, rootfs 가 들어갈 때 알린다 (#71)
+                source(() -> {
                     io.github.gjaku1031.pocketop.guest.GuestState g = io.github.gjaku1031.pocketop.guest.GuestState.read();
                     return new PhoneDeckGather.Guest(PhoneHeadline.Guest.of(g), g.desktopUsable());
+                }, c -> {
+                    io.github.gjaku1031.pocketop.guest.GuestInstall install = io.github.gjaku1031.pocketop.guest.GuestInstall.get(act);
+                    io.github.gjaku1031.pocketop.guest.GuestInstall.Listener l = install.onGuestChanged(c);
+                    install.addListener(l);
+                    return () -> install.removeListener(l);
                 }),
                 // 기준 화면. '모니터를 놓침' 은 모니터를 꽂고 빼는 것으로도 바뀐다: 그 바뀜은 모니터 원천이 알린다 (같은 바뀜을 두 번 알리지 않게)
                 source(() -> new PhoneDeckGather.Pacer(pacer.status(), pacer.missesMonitor(), pacer.pairingLost()), c -> {

@@ -86,6 +86,12 @@ final class PacesetterFlow {
         return null;
     }
 
+    /**
+     * 우분투가 없어 걸지 못하던 것을 다시 볼 때인지 (#71). 다른 상태에서는 보지 않는다: 걸려 있는데 우분투를 다시 깔면 adb 가 잠깐 없어,
+     * 다시 걸기가 걸려 있는 것을 '페어링 안 됨' 으로 바꿔 버린다
+     */
+    static boolean guestArrived(PacesetterStatus status, boolean guest) { return status == PacesetterStatus.NO_GUEST && guest; }
+
     /** 일이 도는 사이 기준 화면을 껐을 때 끝에서 할 일 ({@link #offWhileBusy}) */
     enum OffWhileBusy { NONE, RESET, MARK_OFF }
 
