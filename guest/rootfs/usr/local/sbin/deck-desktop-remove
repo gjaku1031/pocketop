@@ -15,6 +15,7 @@ LIST=$DIR/desktop-packages
 KEEP=$DIR/desktop-remove.keep
 # deck-desktop-install 이 팩 밖에서 깐 것
 OURS=(pulseaudio pulseaudio-utils dbus-x11 xdg-utils fonts-noto-color-emoji ghostty firefox firefox-l10n-ko
+      language-pack-ko language-pack-ko-base language-pack-gnome-ko language-pack-gnome-ko-base
       libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
 HOLD=(kwin-common kwin-data kwin-wayland libkwin6 libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
 # 이것이 남으면 데스크탑이 뜨거나(앞의 둘) 데스크탑 없이는 쓸 수 없다(Chrome). 기대는 것까지 함께 지운다
@@ -47,5 +48,5 @@ mapfile -t gone < <(comm -23 <(orphans) "$KEEP")
 [ ${#gone[@]} -eq 0 ] || apt-get purge -y "${gone[@]}"
 apt-get clean
 [ ! -e "${DECK_DESKTOP_BIN:-/usr/bin/startplasma-wayland}" ] || { t "데스크탑이 아직 남아 있어요" "The desktop is still there" >&2; exit 1; }
-rm -f "$LIST" "$KEEP" "$DIR/status.before-desktop" "$DIR/mesa-debs"
+rm -f "$LIST" "$KEEP" "$DIR/status.before-desktop" "$DIR/mesa-debs" "${DECK_LANG_RULE:-/etc/dpkg/dpkg.cfg.d/pocketop-lang}"
 say "끝: 데스크탑을 지웠어요" "Done: the desktop is removed"

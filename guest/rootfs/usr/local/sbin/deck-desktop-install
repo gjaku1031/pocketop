@@ -37,6 +37,47 @@ tweaks_wanted() {
     { [ -s /var/lib/deck/desktop-installed ] && ! grep -q '^look=ubuntu$' /var/lib/deck/desktop-installed; }
 }
 if tweaks_wanted; then LOOK=tweaks; else LOOK=ubuntu; fi
+# 번역 (#121): 새로 깔 때 앱의 언어가 한국어면 넣는다. 영어면 아무것도 더 받지 않고, 이미 깔린 데스크탑은 바꾸지 않는다
+# (한국어로 깔던 것을 다시 돌리면 빠진 것만 채운다). 공식 base 의 dpkg.cfg.d/excludes 가 .mo 를 빼고 팩도 그렇게 만든 것이라
+# KDE 글이 영어로 나왔다. 아래 파일은 excludes 보다 뒤에 읽혀, 앞으로 apt 가 올리는 패키지의 한국어도 남긴다
+LANG_RULE=/etc/dpkg/dpkg.cfg.d/pocketop-lang
+if [ -n "$ko" ] && { [ -e "$LANG_RULE" ] || [ ! -s /var/lib/deck/desktop-installed ]; }; then TRANSLATE=1; else TRANSLATE=''; fi
+# 깔린 패키지 가운데 한국어 .mo 가 빠진 것. dpkg 는 뺀 파일도 파일 목록(.list)에 적어 둔다
+untranslated() {
+  local list mo pkg
+  { grep -H '^/usr/share/locale/ko/LC_MESSAGES/.*\.mo$' /var/lib/dpkg/info/*.list || true; } | while IFS=: read -r list mo; do
+    # '이름:아키텍처.list' 는 첫 콜론에서 갈린다: 이름만 쓴다 (apt-cache madison 도 이름만 답한다)
+    case $mo in *.list:*) mo=${mo#*.list:} ;; esac
+    [ -e "$mo" ] || { pkg=${list##*/}; printf '%s\n' "${pkg%.list}"; }
+  done | sort -u
+}
+# 그 패키지의 deb 를 받아 한국어 .mo 만 꺼낸다 (약 135 MB). 다시 깔면(--reinstall) 팩이 고친 파일과 우리 설정을 덮는다.
+# 저장소에 있는 판을 이름으로 고른다: 묶어 둔 +droiddeck 판은 저장소에 없어 apt-get download 가 받지 못한다
+translations() {
+  local dir=$DEBS/lang deb pkgs vers left
+  apt-get install -y --no-install-recommends language-pack-ko language-pack-gnome-ko || return 1
+  mapfile -t pkgs < <(untranslated)
+  [ ${#pkgs[@]} -gt 0 ] || return 0
+  mapfile -t vers < <(apt-cache madison "${pkgs[@]}" | awk -F' *[|] *' '/ Packages$/ { sub(/^ +/, "", $1); if (!seen[$1]++) print $1 "=" $2 }')
+  [ ${#vers[@]} -gt 0 ] || return 1
+  rm -rf "$dir"; mkdir -p "$dir"
+  (cd "$dir" && apt-get download -o APT::Sandbox::User=root "${vers[@]}") || true
+  for deb in "$dir"/*.deb; do
+    [ -e "$deb" ] || continue
+    # 게스트의 GNU tar 는 openat2 로 멈춘 적이 있어 쓰지 않는다 (F-11). 실패하면 그 패키지만 영어로 남고 아래에서 알린다
+    dpkg-deb --fsys-tarfile "$deb" | python3 -c '
+import re, sys, tarfile
+with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as t:
+    for m in t:
+        if re.fullmatch(r"\./usr/share/locale/ko/LC_MESSAGES/[^/]+\.mo", m.name):
+            t.extract(m, "/", filter="data")
+' || true
+    rm -f "$deb"
+  done
+  mapfile -t left < <(untranslated)
+  [ ${#left[@]} -eq 0 ] || t "   번역을 넣지 못한 패키지: ${left[*]}" "   Packages left without translations: ${left[*]}"
+  [ ${#left[@]} -lt ${#pkgs[@]} ]
+}
 # 사용자가 더한 저장소나 Mozilla·Google 저장소가 고장 나도 우분투 목록은 받는다
 update() { apt-get update || apt-get update -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0; }
 
@@ -75,6 +116,8 @@ dpkg --configure -a || true
 # SIGKILL(앱·프로세스가 죽음)이면 trap 이 돌지 못하지만, 다음 실행이 이 단계를 다시 지나며 끝에 hold 를 건다
 trap 'apt-mark hold "${HOLD[@]}" >/dev/null 2>&1 || true' EXIT
 update
+# apt 가 이제부터 까는 패키지의 한국어는 이 규칙으로 바로 남는다
+[ -z "$TRANSLATE" ] || printf '%s\n' 'path-include=/usr/share/locale/ko/LC_MESSAGES/*.mo' > "$LANG_RULE"
 # 먼저 깨진 의존성만 고친다 (apt 는 고칠 것이 남아 있으면 다른 패키지를 함께 받지 않는다). 그다음 Mesa 와 나머지.
 # 팩의 상태에는 런타임 패키지인 Mesa 가 없어, 여기서 우분투 저장소의 Mesa 가 먼저 깔린다. 우분투 판(resolute-updates 26.2.4)이
 # 우리 판(26.0.8+droiddeck1)보다 높으면 다음 줄은 내리기가 된다: --allow-downgrades 로 받은 deb 를 깐다.
@@ -111,6 +154,12 @@ if [ $LOOK = tweaks ]; then
   else
     t "   ghostty 설치 실패: 나중에 apt-get install ghostty" "   Couldn’t install ghostty: run apt-get install ghostty later"
   fi
+fi
+
+if [ -n "$TRANSLATE" ]; then
+  say "   한국어 번역 받기 (약 135 MB)" "   Downloading Korean translations (about 135 MB)"
+  # 번역을 못 받아도 데스크탑은 쓸 수 있다. 다시 설치하면 빠진 것만 받는다
+  translations || t "   번역을 다 받지 못했어요: '데스크탑 설치'를 다시 누르면 이어서 받아요" "   Couldn’t get all translations: run Install Ubuntu desktop again to get the rest"
 fi
 
 say "6/6 라이브러리 경로·캐시" "6/6 Library paths and caches"

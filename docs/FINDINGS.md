@@ -275,6 +275,14 @@
 - 원인: im-config 의 로그인 스크립트가 `systemd-cat` 을 부르는데 게스트에는 journald 가 없다.
 - 대처: 그 스크립트가 알던 내용일 때만 빈 파일로 가린다 (`LinuxRuntime`).
 
+<a id="f-115"></a>
+### F-115. 한국어 폰인데 새로 깐 데스크탑의 글이 영어로 나온다
+- 원인: 공식 Ubuntu base 의 `/etc/dpkg/dpkg.cfg.d/excludes` 가 `/usr/share/locale/*/LC_MESSAGES/*.mo` 를 뺀다. 데스크탑 팩에도 KDE 의 `.mo` 가 없다. `LANG`·`LANGUAGE` 와 로캘은 맞다.
+  KDE 의 번역은 language-pack 이 아니라 각 패키지의 deb 안에 있다. language-pack 만 깔아서는 KDE 글이 바뀌지 않는다.
+- 대처: `deck-desktop-install` 이 한국어로 새로 깔 때 `path-include` 를 더하고(`dpkg.cfg.d/pocketop-lang`, 뒤의 `apt upgrade` 에도 남는다), 깔린 패키지의 deb 를 다시 받아 한국어 `.mo` 만 꺼낸다. 빠진 파일은 dpkg 의 파일 목록(`info/*.list`)으로 안다: 뺀 파일도 거기 적힌다.
+- 수치 (컨테이너, rc7 팩): 138 MB 를 더 받는다. 영어면 0.
+- 이미 깔린 데스크탑은 바꾸지 않는다.
+
 <a id="f-30"></a>
 ### F-30. 우분투 파일을 Java 로 훑으면 앱이 통째로 죽는다
 - 원인: 이름이 UTF-8 이 아닌 파일이 있으면 `File.list()` 가 debuggable 빌드에서 abort 한다. release 빌드에서는 이름이 깨진다.

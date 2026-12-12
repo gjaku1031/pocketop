@@ -35,6 +35,7 @@ import io.github.gjaku1031.pocketop.setup.GuideViews;
 import io.github.gjaku1031.pocketop.setup.PermissionRows;
 import io.github.gjaku1031.pocketop.setup.UbuntuStep;
 import io.github.gjaku1031.pocketop.setup.WirelessStep;
+import io.github.gjaku1031.pocketop.text.GuestLanguage;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
 
@@ -452,9 +453,9 @@ public class GuideActivity extends Activity {
 
     private void installDesktop(DesktopStep look) {
         if (installer.error() != null && installer.job() == GuestInstall.Job.DESKTOP) warn(Texts.get(R.string.guide_ubuntu_failed, installer.error()));
-        if (askingMetered && look != DesktopStep.SHORT) { askMetered(GuestManifest.STAGE2_DOWNLOAD, GuestInstall.Job.DESKTOP); return; }
+        if (askingMetered && look != DesktopStep.SHORT) { askMetered(GuestManifest.desktopDownload(GuestLanguage.code()), GuestInstall.Job.DESKTOP); return; }
         long need = installer.desktopFree(), free = installer.freeBytes();
-        para(Texts.get(R.string.guide_ubuntu_space, size(need), size(free), size(GuestManifest.STAGE2_DOWNLOAD)));
+        para(Texts.get(R.string.guide_ubuntu_space, size(need), size(free), size(GuestManifest.desktopDownload(GuestLanguage.code()))));
         if (look == DesktopStep.SHORT) warn(Texts.get(R.string.guide_ubuntu_short, size(need - free)));
         pill(look == DesktopStep.CONTINUE ? R.string.guide_ubuntu_continue : R.string.ubuntu_desktop_title, true,
                 look == DesktopStep.SHORT ? null : () -> start(GuestInstall.Job.DESKTOP));

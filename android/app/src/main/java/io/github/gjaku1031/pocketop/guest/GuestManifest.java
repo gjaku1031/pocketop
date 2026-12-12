@@ -40,8 +40,15 @@ public final class GuestManifest {
     public static final long STAGE1_DOWNLOAD = 100L << 20;
     /** 1단계에 필요한 빈 공간 (받는 것 약 90 MB + 설치 뒤 약 350 MB, 여유 포함) */
     public static final long STAGE1_FREE = 700L << 20;
-    /** 2단계가 받는 양 (팩 0.9 GB + apt 로 채우는 것) */
-    public static final long STAGE2_DOWNLOAD = 1100L << 20;
+    /** 2단계가 받는 양 (팩 0.9 GB + apt 로 채우는 것). 한국어면 번역이 더 있다: {@link #desktopDownload} */
+    static final long STAGE2_DOWNLOAD = 1100L << 20;
+    /** 한국어 번역 (#121): deck-desktop-install 이 깔린 패키지의 deb 를 다시 받아 번역만 꺼낸다. 영어면 받지 않는다 */
+    static final long TRANSLATIONS_DOWNLOAD = 140L << 20;
     /** 2단계에 필요한 빈 공간 (팩 0.9 GB 를 받아 둔 채로 푼다: 푼 것 약 3.3 GB + apt 로 채우는 것) */
     public static final long STAGE2_FREE = 5500L << 20;
+
+    /** 2단계가 받는 양. language = 게스트 스크립트에 넘기는 언어 (GuestLanguage.code) */
+    public static long desktopDownload(String language) {
+        return STAGE2_DOWNLOAD + (language.equals("ko") ? TRANSLATIONS_DOWNLOAD : 0);
+    }
 }

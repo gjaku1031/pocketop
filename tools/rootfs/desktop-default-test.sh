@@ -94,6 +94,24 @@ eq "기본 모양은 Breeze Dark" "ColorScheme=BreezeDark" "$(grep '^ColorScheme
 eq "기본 브라우저는 Firefox deb" 2 "$(grep -c '^x-scheme-handler/https\{0,1\}=firefox.desktop$' "$over/mimeapps.list")"
 eq "Welcome Center 를 띄우지 않는다" "autoload=false" "$(sed -n '/^\[Module-kded_plasma_welcome\]$/{n;p}' "$over/kded5rc")"
 
+# 번역 (#121): 새로 까는 한국어에서만 켜지고, 한국어 .mo 가 빠진 패키지만 고른다. 진짜 deb 를 받는 것은 여기서 보지 않는다
+I=$R/usr/local/sbin/deck-desktop-install
+{ grep -E '^(LANG_RULE=|if \[ -n "\$ko" \])' "$I"; sed -n '/^untranslated() {$/,/^}$/p' "$I"; } > "$t/lang-part"
+moved "$t/lang-part" > "$t/lang"
+wanted() { env ko="$1" bash -c '. "$1"; echo "${TRANSLATE:-0}"' _ "$t/lang"; }
+fresh; mkdir -p "$G/etc/dpkg/dpkg.cfg.d" "$G/var/lib/dpkg/info" "$G/usr/share/locale/ko/LC_MESSAGES"
+eq "번역: 새로 까는 한국어는 넣고 영어는 받지 않는다" "1 0" "$(wanted 1) $(wanted '')"
+echo pack=x > "$G/var/lib/deck/desktop-installed"
+eq "번역: 이미 깔린 데스크탑은 바꾸지 않는다" 0 "$(wanted 1)"
+: > "$G/etc/dpkg/dpkg.cfg.d/pocketop-lang"
+eq "번역: 한국어로 깔던 것은 다시 돌리면 이어서" 1 "$(wanted 1)"
+mo=/usr/share/locale/ko/LC_MESSAGES
+printf '%s\n' "$G$mo/a.mo" "$G$mo/b.mo" > "$G/var/lib/dpkg/info/half.list"; : > "$G$mo/a.mo"
+echo "$G$mo/a.mo" > "$G/var/lib/dpkg/info/full.list"
+echo "$G$mo/c.mo" > "$G/var/lib/dpkg/info/libx:arm64.list"
+echo "$G/usr/share/locale/de/LC_MESSAGES/d.mo" > "$G/var/lib/dpkg/info/german.list"
+eq "번역: 빠진 것이 있는 패키지만" "half libx" "$(env ko=1 bash -c '. "$1"; untranslated' _ "$t/lang" | tr '\n' ' ' | sed 's/ $//')"
+
 # 3. Firefox
 if command -v gpg > /dev/null; then
   eq "저장소 키의 지문 = Mozilla 가 알리는 것" 35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3 \
