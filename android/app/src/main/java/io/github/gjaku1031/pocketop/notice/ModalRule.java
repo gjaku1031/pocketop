@@ -28,6 +28,8 @@ final class ModalRule {
     private boolean guiding;
     /** 지금 창으로 바뀐 때 */
     private long since;
+    /** 끝까지 보아야 하는 목록({@link DeckRequest#list})의 끝이 아직 보이지 않았다 */
+    private boolean unread;
 
     /** 지금 보이는 요청. 없으면 null */
     Shown shown() { return shown; }
@@ -42,6 +44,7 @@ final class ModalRule {
         shown = next;
         if (same) return Act.COUNT;
         since = now;
+        unread = next != null && next.waiting().request().list() != null;
         return Act.SWAP;
     }
 
@@ -55,6 +58,25 @@ final class ModalRule {
      * 창이 뜬 줄 모르고 이어 친 글의 Enter 가 답이 되지 않게
      */
     void typed(long at) { since = Math.max(since, at); }
+
+    /** 목록을 더 보아야 한다: 허용을 받지 않는다 */
+    boolean unread() { return unread; }
+
+    /**
+     * 목록을 넘겼거나 처음 그렸다. 끝이 보이면 읽은 것이고, 그때부터 다시 {@link #GUARD_MS} 동안 누름을 받지 않는다:
+     * '더 보기' 를 이어 누르던 손가락이 같은 자리에 나타난 '허용' 을 누르지 않게
+     *
+     * @param end   지금 보이는 맨 아래 (px, 목록의 처음부터)
+     * @param total 목록의 높이
+     * @param room  보이는 자리의 높이. 0 이면 아무것도 보이지 않는다
+     * @return 지금 막 끝을 보았다
+     */
+    boolean saw(int end, int total, int room, long now) {
+        if (!unread || room <= 0 || total <= 0 || end < total) return false;
+        unread = false;
+        since = Math.max(since, now);
+        return true;
+    }
 
     private Shown pick(List<Notices.Waiting> waiting) {
         Set<Long> alive = new HashSet<>();

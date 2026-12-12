@@ -115,10 +115,12 @@ public final class PhoneModal {
         long id = rule.shown().waiting().id();
         LinearLayout card = card();
         LinearLayout head = new LinearLayout(act);
-        head.addView(text(r.title(), 20, Theme.TEXT, true), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        boolean listed = r.list() != null;
+        head.addView(text(r.title(), listed ? 18 : 20, Theme.TEXT, true), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(countView = text(count(), 13, Theme.SUBTEXT0, false));
         card.addView(head);
-        card.addView(scroll(text(r.body(), 15, Theme.SUBTEXT0, false)));
+        if (listed) list(card, r.list());
+        else card.addView(scroll(text(r.body(), 15, Theme.SUBTEXT0, false)));
         if (r.kind() == DeckRequest.Kind.SHOW) {
             TextView code = text(r.big(), 56, Theme.TEXT, true);
             code.setGravity(Gravity.CENTER);
@@ -135,7 +137,8 @@ public final class PhoneModal {
         switch (r.kind()) {
             case APPROVE:
                 button(buttons, Texts.get(R.string.notice_button_deny), false, () -> notices.deny(id));
-                button(buttons, Texts.get(R.string.notice_button_allow), true, () -> allow(id));
+                allowButton = button(buttons, Texts.get(R.string.notice_button_allow), true, () -> { if (rule.unread()) page(); else allow(id); });
+                showUnread();
                 break;
             case SECRET:
                 button(buttons, Texts.get(R.string.notice_button_stop), false, () -> notices.deny(id));
@@ -149,7 +152,7 @@ public final class PhoneModal {
                 button(buttons, r.yes(), true, () -> allow(id));
                 break;
         }
-        open(card, secret, () -> {
+        open(card, secret, listed, () -> {
             rule.later(notices.waiting());
             close();
         });
@@ -168,7 +171,56 @@ public final class PhoneModal {
         Runnable done = () -> { rule.guided(); close(); refresh(); };
         button(buttons, Texts.get(R.string.notice_button_close), false, done);
         button(buttons, Texts.get(R.string.notice_button_settings), true, () -> { done.run(); unlock.openLockSettings(); });
-        open(card, false, done);
+        open(card, false, false, done);
+    }
+
+    // ================= 끝까지 보아야 하는 목록 =================
+    private ScrollView listView;
+    private TextView allowButton;
+
+    /** 경고와 늘 보일 글은 목록 밖에, 남는 높이는 모두 목록에. 화면이 낮으면 목록만 줄어든다 (weight) */
+    private void list(LinearLayout card, DeckRequest.Checklist l) {
+        if (l.warning() != null) card.addView(text(l.warning(), 15, Theme.RED, true));
+        card.addView(text(l.always(), 13, Theme.TEXT, false));
+        LinearLayout all = new LinearLayout(act);
+        all.setOrientation(LinearLayout.VERTICAL);
+        for (DeckRequest.Group g : l.groups()) {
+            TextView title = text(g.title(), 14, g.loud() ? Theme.YELLOW : Theme.TEXT, true);
+            title.setPadding(0, dp(10), 0, 0);
+            all.addView(title);
+            StringBuilder b = new StringBuilder();
+            for (String line : g.lines()) b.append(b.length() == 0 ? "• " : "\n• ").append(line);
+            TextView lines = text(b.toString(), 13, Theme.SUBTEXT0, false);
+            lines.setTextDirection(View.TEXT_DIRECTION_LTR);
+            lines.setPadding(dp(8), dp(2), 0, 0);
+            all.addView(lines);
+        }
+        if (l.groups().isEmpty()) all.addView(text(Texts.get(R.string.notice_list_empty), 14, Theme.SUBTEXT0, false));
+        listView = new ScrollView(act);
+        listView.setScrollbarFadingEnabled(false);   // 아래에 더 있다는 것이 보이게
+        listView.addView(all);
+        Runnable look = this::look;
+        listView.setOnScrollChangeListener((v, x, y, ox, oy) -> look.run());
+        // 크기가 정해진 뒤와 화면이 돌아 바뀐 뒤
+        listView.addOnLayoutChangeListener((v, a, b, c, d, e, f, g, h) -> look.run());
+        card.addView(listView, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+    }
+
+    private void look() {
+        if (listView == null) return;
+        int room = listView.getHeight();
+        if (rule.saw(listView.getScrollY() + room, listView.getChildAt(0).getHeight(), room, SystemClock.uptimeMillis())) main.post(this::showUnread);
+    }
+
+    /** 한 화면씩. 앞에서 보던 줄이 하나 남게 조금 덜 넘긴다 */
+    private void page() { if (listView != null) listView.smoothScrollBy(0, Math.max(dp(24), listView.getHeight() - dp(28))); }
+
+    private void showUnread() {
+        if (allowButton == null) return;
+        boolean more = rule.unread();
+        allowButton.setText(Texts.get(more ? R.string.notice_button_more : R.string.notice_button_allow));
+        allowButton.setTextColor(more ? Theme.TEXT : Theme.CRUST);
+        allowButton.setBackground(round(more ? Theme.SURFACE1 : Theme.BLUE));
     }
 
     // ================= 비밀값 칸 =================
@@ -208,7 +260,7 @@ public final class PhoneModal {
     }
 
     // ================= 창 =================
-    private void open(LinearLayout card, boolean secret, Runnable onOutside) {
+    private void open(LinearLayout card, boolean secret, boolean wide, Runnable onOutside) {
         dialog = new Dialog(act);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         // 창은 화면 전체고 카드는 그 가운데다. 포커스를 받지 않는 창은 제 바깥 누름을 뒤의 창에 넘겨, 카드만 한 창이면 뒤의 타일이 같이 눌린다
@@ -223,7 +275,8 @@ public final class PhoneModal {
         all.setBackgroundColor(0x99000000);
         all.setOnClickListener(v -> onOutside.run());
         card.setClickable(true);
-        int width = Math.min(dp(520), act.getResources().getDisplayMetrics().widthPixels - dp(32));
+        // 목록은 넓게: 가로로 쥔 폰은 높이가 360dp 남짓이라, 줄이 덜 접혀야 목록 자리가 남는다
+        int width = Math.min(dp(wide ? 760 : 520), act.getResources().getDisplayMetrics().widthPixels - dp(32));
         all.addView(card, new FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         dialog.setContentView(all);
         dialog.setOnCancelListener(d -> onOutside.run());   // 비밀값 창의 뒤로 키
@@ -243,6 +296,8 @@ public final class PhoneModal {
         wipeInput();
         input = null;
         skipView = null;
+        listView = null;
+        allowButton = null;
         if (dialog != null) dialog.dismiss();
         dialog = null;
     }
@@ -283,7 +338,7 @@ public final class PhoneModal {
         return row;
     }
 
-    private void button(LinearLayout row, String label, boolean main, Runnable r) {
+    private TextView button(LinearLayout row, String label, boolean main, Runnable r) {
         TextView b = text(label, 17, main ? Theme.CRUST : Theme.TEXT, true);
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(12), dp(13), dp(12), dp(13));
@@ -293,6 +348,7 @@ public final class PhoneModal {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMargins(dp(4), 0, dp(4), 0);
         row.addView(b, lp);
+        return b;
     }
 
     private static GradientDrawable round(int color) {

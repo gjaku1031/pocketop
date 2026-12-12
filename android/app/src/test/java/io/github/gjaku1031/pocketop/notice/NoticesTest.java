@@ -314,6 +314,48 @@ class NoticesTest {
         assertTrue(rule.takes(5_000), "요청을 잇달아 보내 거절을 막지 못한다");
     }
 
+    private static DeckRequest listed(String title) {
+        return DeckRequest.approve(title, "", new DeckRequest.Checklist(null, "늘", List.of(new DeckRequest.Group("명령", List.of("a", "b"), true))));
+    }
+
+    @Test void 긴_목록은_끝을_본_뒤에만_허용을_받는다() {
+        notices.post(listed("확장"), x -> { });
+        update(0);
+        assertTrue(rule.unread());
+        assertFalse(rule.saw(300, 301, 300, 1_000), "한 줄이라도 가려졌으면 아직이다");
+        assertFalse(rule.saw(0, 0, 0, 1_000), "아직 그리지 않았다");
+        assertFalse(rule.saw(400, 400, 0, 1_000), "목록의 자리가 없으면 본 것이 아니다");
+        assertTrue(rule.unread());
+        assertTrue(rule.saw(400, 400, 300, 5_000));
+        assertFalse(rule.unread());
+        assertFalse(rule.takes(5_000 + ModalRule.GUARD_MS - 1), "'더 보기' 를 이어 누르던 손가락이 '허용' 에 닿지 않는다");
+        assertTrue(rule.takes(5_000 + ModalRule.GUARD_MS));
+        assertFalse(rule.saw(400, 400, 300, 9_000), "다시 넘겨도 누름을 또 막지 않는다");
+        assertTrue(rule.takes(9_000));
+    }
+
+    @Test void 목록을_본_것은_그_창에만_친다() {
+        long a = notices.post(listed("a"), x -> { });
+        notices.post(listed("b"), x -> { });
+        update(0);
+        assertTrue(rule.saw(10, 10, 10, 1_000));
+        notices.deny(a);
+        assertEquals(ModalRule.Act.SWAP, update(5_000));
+        assertTrue(rule.unread(), "다음 확장의 목록은 다시 보아야 한다");
+        assertTrue(rule.saw(10, 10, 10, 6_000));
+        rule.later(notices.waiting());
+        rule.again();
+        assertEquals(ModalRule.Act.SWAP, update(8_000));
+        assertTrue(rule.unread(), "닫았다 다시 연 것도");
+    }
+
+    @Test void 목록이_없는_요청은_바로_허용할_수_있다() {
+        notices.post(DeckRequest.approve("a", ""), x -> { });
+        update(0);
+        assertFalse(rule.unread());
+        assertFalse(rule.saw(1, 1, 1, 1_000));
+    }
+
     @Test void 화면_잠금_안내는_닫을_때까지_다음_요청에_밀리지_않는다() {
         notices.post(DeckRequest.approve("a", ""), x -> { });
         update(0);

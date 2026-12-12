@@ -201,6 +201,8 @@
     <string name="notice_withdrawn">Request cancelled</string>
     <string name="notice_lost">Denied: the app closed</string>
     <string name="notice_button_allow">Allow</string>
+    <string name="notice_button_more">More</string>
+    <string name="notice_list_empty">The author declared no permissions</string>
     <string name="notice_button_deny">Deny</string>
     <string name="notice_button_enter">Enter</string>
     <string name="notice_button_stop">Cancel</string>
@@ -1140,7 +1142,6 @@
     <string name="ext_setting_run">When the setting %1$s is tapped: %2$s</string>
     <string name="ext_builtin">App features turned on</string>
     <string name="ext_commands">Commands added to the terminal</string>
-</resources>
     <!-- 확장을 깔 수 없는 까닭 (extension/Fit) -->
     <string name="ext_fit_update_to">Update Pocketop first (%1$s or later)</string>
     <string name="ext_fit_update">Update Pocketop first</string>
@@ -1153,3 +1154,4 @@
     <string name="ext_fit_wireless">Needs wireless debugging. Turn it on in developer options and pair it with Pocketop</string>
     <string name="ext_fit_depends">Needs another extension first: %1$s (%2$s)</string>
     <string name="ext_fit_assets">Extensions with separate downloads can not be installed yet</string>
+</resources>
