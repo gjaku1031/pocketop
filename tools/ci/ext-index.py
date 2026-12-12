@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
 """확장 목록 도구 (#37, docs/adr/0042, 규격은 docs/extension-spec.md 2장 "목록").
 
+남의 저장소를 읽는 명령. 쓰기 권한도 비밀값도 없는 자리에서 돌린다:
   check      사람이 고친 extensions/index.json 을 본다 (PR). 꼴, 목록 안의 모순, 바탕(--base)에서 달라진 것이 규칙에 맞는지,
              그리고 달라진 항목마다 그 커밋을 받아 묶음 해시·manifest·라이선스가 맞는지. 바탕이 없으면 모든 항목을 본다.
-  build      앱이 받을 공식 목록을 만든다: 항목마다 그 커밋의 manifest 를 끼운다. 서명은 ext-publish.sh 가 한다.
-             이미 올라가 있는 목록(--previous, 서명을 확인한 것만 준다)에 같은 고정값이 있으면 그 manifest 를 다시 쓴다.
+  fetch      공식 목록을 만들 재료를 적는다: 항목마다 그 커밋에서 묶음의 파일 목록과 extension.json 의 글.
+             이미 올라가 있는 목록(--previous, 서명을 확인한 것만 준다)에 같은 고정값이 있으면 받지 않는다.
   community  GitHub 토픽 pocketop-extension 의 공개 저장소를 색인해 커뮤니티 목록을 만든다 (결정 85).
+그 결과만 받아 다시 보는 명령. 올리는 자리에서 돌리고, 망에도 남의 저장소에도 닿지 않는다:
+  build      앱이 받을 공식 목록을 만든다. fetch 가 적은 것 가운데 사람이 고정한 묶음 해시로 확인되는 manifest 만 끼운다.
+             서명은 ext-publish.sh 가 한다.
+  recheck    community 가 만든 목록의 항목을 규칙대로 다시 본다. 하나라도 틀리면 만들지 않는다.
 
-남의 저장소는 git 으로 내용만 읽고 아무것도 실행하지 않는다. 묶음은 git 이 커밋에 담은 바이트로 보고, GitHub 이 주는 압축 파일이
+남의 저장소는 git 으로 내용만 읽고 아무것도 실행하지 않는다. 풀어 놓은 묶음 폴더에서는 git 도 다른 도구도 부르지 않는다:
+남의 파일을 설정으로 읽을 수 있다. 묶음은 git 이 커밋에 담은 바이트로 보고, GitHub 이 주는 압축 파일이
 그것과 달라질 속성(.gitattributes)이 걸려 있으면 거절한다: 앱은 압축 파일로 받으므로 해시가 어긋난다.
 
 usage: tools/ci/ext-index.py check [--base <git ref>]                 틀린 것이 있으면 1
-       tools/ci/ext-index.py build --out <파일> [--previous <파일>]
-       tools/ci/ext-index.py community --out <파일> [--previous <파일>]   env GH_TOKEN 이 있으면 검색에 쓴다
+       tools/ci/ext-index.py fetch --out <재료> [--previous <목록>]
+       tools/ci/ext-index.py build --fetched <재료> --out <목록> [--previous <목록>]
+       tools/ci/ext-index.py community --out <목록> [--previous <목록>]   env GH_TOKEN 이 있으면 검색에 쓴다
+       tools/ci/ext-index.py recheck --made <목록> --out <목록>
 시험: tools/ci/ext-index-test.py
 """
 import argparse
@@ -59,9 +67,11 @@ TOPIC = "pocketop-extension"
 REPOSITORY = re.compile(r"https://github\.com/([A-Za-z0-9][A-Za-z0-9-]{0,38})/(?!\.\.?\Z)([A-Za-z0-9._-]{1,100})\Z")   # 앱의 catalog/Repository 와 같다
 VERSION_TAG = re.compile(r"refs/tags/v?((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\Z")
 PINS = ("id", "repository", "path", "version", "commit", "sha256")
+COMMUNITY_KEYS = {*PINS, "tag", "manifest"}
 
 MAX_SOURCE = 4 << 20
 MAX_LIST = 8 << 20          # 올리는 목록 하나. 앱은 16 MiB 까지 받는다 (catalog/GitHubCatalog)
+MAX_FETCHED = 64 << 20      # fetch 가 적은 재료
 MAX_ARCHIVE = 1 << 30       # 저장소 하나를 푼 크기. 앱이 여기서 멈춘다 (catalog/BundleFetch)
 MAX_PACK = 512 << 20        # 받는 저장소 하나
 MAX_OUTPUT = 32 << 20       # git 이 답하는 글 (파일 목록, 태그 목록)
@@ -200,14 +210,19 @@ class Commit:
             raise Wrong("\n".join(bad))
 
 
+def sha256(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
 def inspect(commit, path, schema):
-    """(manifest, 묶음 해시). 묶음이 규격에 맞지 않으면 Wrong"""
+    """(묶음의 파일 목록, extension.json 의 글). 파일 목록의 sha256 이 묶음 해시다. 묶음이 규격에 맞지 않으면 Wrong"""
     with tempfile.TemporaryDirectory() as tmp:
         commit.unpack(path, tmp)
-        digest, errors = manifest_check.check_bundle(schema, tmp)
+        _, errors = manifest_check.check_bundle(schema, tmp)
         if errors:
             raise Wrong("\n".join(f"{at}: {msg} [{rule}]" for at, rule, msg in errors))
-        return manifest_check.load(Path(tmp) / manifest_check.MANIFEST), digest
+        files, _ = manifest_check.bundle_files(tmp)
+        return manifest_check.listing(tmp, files), (Path(tmp) / manifest_check.MANIFEST).read_bytes().decode()
 
 
 class Forge:
@@ -444,14 +459,28 @@ class Checker:
     def __init__(self, forge):
         self.forge = forge
         self.schema = manifest_check.Schema(manifest_check.load(manifest_check.SCHEMA))
+        self.index_schema = manifest_check.Schema(manifest_check.load(SCHEMA))
         self.licenses = Licenses(LICENSES.read_text(encoding="utf-8"))
 
-    def manifest(self, entry):
-        """공식 항목이 가리키는 묶음의 manifest. 항목과 다른 것이 있으면 Wrong"""
+    def fetch(self, entry):
+        """공식 항목이 가리키는 묶음에서 읽은 것. proven 이 받는 꼴"""
         with self.forge.official(entry) as commit:
-            manifest, digest = inspect(commit, entry.get("path", ""), self.schema)
-        errors = [f"묶음의 {what} 은(는) {have}, 목록은 {want}" for what, have, want in
-                  (("id", manifest["id"], entry["id"]), ("version", manifest["version"], entry["version"]), ("해시", digest, entry["sha256"])) if have != want]
+            files, manifest = inspect(commit, entry.get("path", ""), self.schema)
+        return {"files": files, "manifest": manifest}
+
+    def proven(self, entry, fetched):
+        """읽어 온 것에서 manifest 를 꺼낸다. 읽은 쪽을 믿지 않는다: 사람이 고정한 묶음 해시가 파일 목록을,
+        파일 목록이 extension.json 의 글을 정하므로 그 둘로 확인한다. 항목과 다른 것이 있으면 Wrong"""
+        if not isinstance(fetched, dict) or not all(isinstance(fetched.get(k), str) for k in ("files", "manifest")):
+            raise Wrong("받아 둔 묶음이 없음. 그 사이에 목록이 바뀌었으면 그 커밋의 실행이 올린다")
+        errors = [] if sha256(fetched["files"]) == entry["sha256"] else [f"묶음의 해시 은(는) {sha256(fetched['files'])}, 목록은 {entry['sha256']}"]
+        if not any(f"{sha256(fetched['manifest'])} {x} {manifest_check.MANIFEST}" in fetched["files"].split("\n") for x in "x-"):
+            raise Wrong(f"{manifest_check.MANIFEST} 의 글이 묶음의 파일 목록과 다름")
+        manifest = manifest_check.parse(fetched["manifest"].encode())
+        wrong = manifest_check.check_value(self.schema, manifest)
+        if wrong:
+            raise Wrong("\n".join(f"{at}: {msg} [{rule}]" for at, rule, msg in wrong))
+        errors += [f"묶음의 {what} 은(는) {manifest[what]}, 목록은 {entry[what]}" for what in ("id", "version") if manifest[what] != entry[what]]
         try:
             self.licenses.check(manifest["license"], running(manifest))
         except Wrong as e:
@@ -460,11 +489,33 @@ class Checker:
             raise Wrong("\n".join(errors))
         return manifest
 
+    def manifest(self, entry):
+        return self.proven(entry, self.fetch(entry))
+
+    def community_errors(self, e):
+        """커뮤니티 목록의 항목이 틀린 까닭들. 색인하는 쪽과 올리는 쪽이 같이 쓴다"""
+        if not isinstance(e, dict) or set(e) | {"path"} != COMMUNITY_KEYS:
+            return ["항목의 꼴이 다름"]
+        errors = [f"{at}: {msg}" for at, msg in self.index_schema.check(
+            {"format": 1, "extensions": [{k: v for k, v in e.items() if k in PINS}], "removed": []})]
+        errors += [f"manifest{at}: {msg} [{rule}]" for at, rule, msg in manifest_check.check_value(self.schema, e["manifest"])]
+        if errors:
+            return errors
+        owner = name_and_owner(e["repository"])
+        if not owner or e["repository"].lower() == HOME.lower():
+            return [f"목록 밖 확장의 저장소가 아님: {e['repository']}"]
+        owner = owner[0].lower()
+        if "." not in e["id"] or e["id"].split(".")[0] != owner:
+            errors.append(f"id 가 {e['id']}: 목록 밖 확장은 {owner}.<이름> 이어야 함")
+        errors += [f"manifest 의 {k} 이(가) 항목과 다름" for k in ("id", "version") if e["manifest"][k] != e[k]]
+        if not isinstance(e["tag"], str) or len(e["tag"]) > 33 or not VERSION_TAG.match("refs/tags/" + e["tag"]):
+            errors.append("판 번호 꼴의 태그가 아님")
+        return errors
+
 
 def check(root, base_ref, checker):
     """틀린 것의 수"""
-    schema = manifest_check.Schema(manifest_check.load(SCHEMA))
-    index = read(root / SOURCE, schema)
+    index = read(root / SOURCE, checker.index_schema)
     empty = {"extensions": [], "removed": []}
     base = empty
     if base_ref:
@@ -487,10 +538,11 @@ def check(root, base_ref, checker):
     return len(errors)
 
 
-def write(path, lists):
-    data = json.dumps(lists, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
-    if len(data) > MAX_LIST:
-        raise Wrong(f"만든 목록이 {len(data)} 바이트: {MAX_LIST} 바이트까지")
+def write(path, value, limit=None):
+    limit = limit or MAX_LIST
+    data = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
+    if len(data) > limit:
+        raise Wrong(f"만든 것이 {len(data)} 바이트: {limit} 바이트까지")
     Path(path).write_bytes(data)
 
 
@@ -498,17 +550,37 @@ def previous_entries(path):
     return json.loads(Path(path).read_bytes())["extensions"] if path else []
 
 
-def build(root, out, previous, checker):
-    index = read(root / SOURCE, manifest_check.Schema(manifest_check.load(SCHEMA)))
+def official(root, previous, checker):
+    """(main 의 공식 목록, {이미 올라가 있는 고정값: manifest})"""
+    index = read(root / SOURCE, checker.index_schema)
     errors = contradictions(index)
     if errors:
         raise Wrong("\n".join(errors))
-    have = {pins(e): e["manifest"] for e in previous_entries(previous)}
-    entries = []
+    return index, {pins(e): e["manifest"] for e in previous_entries(previous)}
+
+
+def fetch(root, out, previous, checker):
+    index, have = official(root, previous, checker)
+    fetched = {}
     for e in index["extensions"]:
         if pins(e) not in have:
             say(f"받음: {e['id']} {e['version']}")
-        entries.append({**e, "manifest": have.get(pins(e)) or checker.manifest(e)})
+            fetched[e["sha256"]] = checker.fetch(e)
+            checker.proven(e, fetched[e["sha256"]])   # 틀린 것은 여기서 멈춘다. 올리는 쪽이 또 본다
+    write(out, fetched, MAX_FETCHED)
+
+
+def build(root, out, previous, source, checker):
+    index, have = official(root, previous, checker)
+    fetched = manifest_check.load(source, MAX_FETCHED)
+    if not isinstance(fetched, dict):
+        raise Wrong("fetch 가 적은 것이 아님")
+    entries = []
+    for e in index["extensions"]:
+        try:
+            entries.append({**e, "manifest": have.get(pins(e)) or checker.proven(e, fetched.get(e["sha256"]))})
+        except (Wrong, manifest_check.Problem) as problem:
+            raise Wrong("\n".join(f"{e['id']}: {line}" for line in str(problem).split("\n"))) from None
     write(out, {"format": index["format"], "extensions": entries, "removed": index["removed"]})
     say(f"공식 목록: 확장 {len(entries)}, 내린 것 {len(index['removed'])}")
 
@@ -523,10 +595,10 @@ def newest(refs):
     return ref[len("refs/tags/"):], commit
 
 
-def index_repository(repository, tag, commit, forge, schema):
+def index_repository(repository, tag, commit, checker):
     """저장소 하나의 항목들. 규격에 맞지 않는 묶음은 까닭을 적고 뺀다"""
-    owner, out = name_and_owner(repository)[0].lower(), []
-    with forge.fetched(repository, commit, COMMUNITY_FETCH_SECONDS) as c:
+    out = []
+    with checker.forge.fetched(repository, commit, COMMUNITY_FETCH_SECONDS) as c:
         folders = c.bundles()
         if not folders:
             raise Wrong("세 단계 안에 extension.json 이 없음")
@@ -534,16 +606,18 @@ def index_repository(repository, tag, commit, forge, schema):
             say(f"{repository}: 묶음 {len(folders)} 개 가운데 앞의 {MAX_BUNDLES} 개만 본다")
         for path in folders[:MAX_BUNDLES]:
             try:
-                manifest, digest = inspect(c, path, schema)
-                if manifest["id"].split(".")[0] != owner or "." not in manifest["id"]:
-                    raise Wrong(f"id 가 {manifest['id']}: 목록 밖 확장은 {owner}.<이름> 이어야 함")
+                files, text = inspect(c, path, checker.schema)
+                manifest = manifest_check.parse(text.encode())
+                entry = {"id": manifest["id"], "repository": repository, "path": path, "version": manifest["version"],
+                         "commit": commit, "sha256": sha256(files), "tag": tag, "manifest": manifest}
+                if not path:
+                    del entry["path"]
+                errors = checker.community_errors(entry)
+                if errors:
+                    raise Wrong("\n".join(errors))
             except Wrong as e:
                 say(f"뺌 {repository} {path or '/'}: " + " / ".join(str(e).split("\n")[:5]))
                 continue
-            entry = {"id": manifest["id"], "repository": repository, "path": path, "version": manifest["version"],
-                     "commit": commit, "sha256": digest, "tag": tag, "manifest": manifest}
-            if not path:
-                del entry["path"]
             out.append(entry)
     return out
 
@@ -552,7 +626,8 @@ def community(out, previous, checker, clock=time.monotonic):
     forge, end = checker.forge, clock() + COMMUNITY_SECONDS
     known = {}
     for e in previous_entries(previous):
-        known.setdefault(e["repository"].lower(), []).append(e)
+        if not checker.community_errors(e):   # 그 뒤에 규칙이 바뀌어 이제는 맞지 않는 것은 새로 본다
+            known.setdefault(e["repository"].lower(), []).append(e)
     repositories = [r for r in forge.topic() if name_and_owner(r) and r.lower() != HOME.lower()]
     # 한 사람이 두 저장소에 같은 id 를 달면 먼저 오른 쪽을 지킨다
     present = {r.lower() for r in repositories}
@@ -566,7 +641,7 @@ def community(out, previous, checker, clock=time.monotonic):
             try:
                 tag, commit = newest(forge.refs(repository))
                 if not entries or (entries[0]["tag"], entries[0]["commit"]) != (tag, commit):
-                    entries = index_repository(repository, tag, commit, forge, checker.schema)
+                    entries = index_repository(repository, tag, commit, checker)
             except Wrong as e:
                 entries = []
                 say(f"뺌 {repository}: {e}")
@@ -593,22 +668,48 @@ def community(out, previous, checker, clock=time.monotonic):
     say(f"커뮤니티 목록: 저장소 {len(repositories)}, 확장 {len(chosen)}")
 
 
+def recheck(made, out, checker):
+    """다른 자리에서 만든 커뮤니티 목록. 만든 쪽이 이미 본 규칙이라, 틀린 것이 있으면 고치지 않고 모두 거절한다"""
+    # 목록의 겹 셋(목록, 항목들, 항목) 안에 manifest 가 있다
+    index = manifest_check.load(made, MAX_LIST, manifest_check.MAX_DEPTH + 3)
+    if not isinstance(index, dict) or set(index) != {"format", "extensions"} or index["format"] != 1 or not isinstance(index["extensions"], list):
+        raise Wrong("커뮤니티 목록의 꼴이 다름")
+    errors, seen = [], set()
+    for i, e in enumerate(index["extensions"]):
+        wrong = checker.community_errors(e)
+        if not wrong and e["id"] in seen:
+            wrong = [f"{e['id']} 이(가) 두 번"]
+        if not wrong:
+            seen.add(e["id"])
+        errors += [f"/extensions/{i}: {line}" for line in wrong[:5]]
+    if errors:
+        raise Wrong("\n".join(errors[:50]))
+    write(out, index)
+    say(f"커뮤니티 목록을 다시 봄: 확장 {len(seen)}")
+
+
 def main(argv):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("check").add_argument("--base")
-    for name in ("build", "community"):
+    for name, needs in (("fetch", ()), ("build", ("--fetched",)), ("community", ()), ("recheck", ("--made",))):
         s = sub.add_parser(name)
-        s.add_argument("--out", required=True)
-        s.add_argument("--previous")
+        for option in (*needs, "--out"):
+            s.add_argument(option, required=True)
+        if name != "recheck":
+            s.add_argument("--previous")
     a = p.parse_args(argv)
     checker = Checker(Forge())
     if a.command == "check":
         return 1 if check(ROOT, a.base, checker) else 0
-    if a.command == "build":
-        build(ROOT, a.out, a.previous, checker)
-    else:
+    if a.command == "fetch":
+        fetch(ROOT, a.out, a.previous, checker)
+    elif a.command == "build":
+        build(ROOT, a.out, a.previous, a.fetched, checker)
+    elif a.command == "community":
         community(a.out, a.previous, checker)
+    else:
+        recheck(a.made, a.out, checker)
     return 0
 
 

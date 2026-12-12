@@ -246,7 +246,7 @@ class 남의_파일을_설정으로_읽지_않는다(Case):
         self.repo(ALICE).commit({"extension.json": manifest("alice.note"), **self.trap}, "v1.0.0")
         tag, commit = tool.newest(self.forge.refs(ALICE))
         with self.said():
-            self.assertEqual(["alice.note"], [e["id"] for e in tool.index_repository(ALICE, tag, commit, self.forge, self.checker.schema)])
+            self.assertEqual(["alice.note"], [e["id"] for e in tool.index_repository(ALICE, tag, commit, self.checker)])
         self.assertFalse(self.ran.exists())
 
     def test_공식_목록과_PR_검사(self):
@@ -416,25 +416,65 @@ class 목록(Case):
             with self.assertRaises(tool.Unreachable):   # 바탕 이름이 틀린 것을 "목록이 없음" 으로 넘기지 않는다
                 tool.check(root, "no-such-ref", self.checker)
 
+    def build(self, root, previous=None, change=None):
+        """읽는 쪽과 올리는 쪽을 차례로. change 는 그 사이에 넘어가는 것을 바꾼다. 올리는 쪽은 남의 저장소에 닿지 않는다"""
+        out, between = self.tmp / "out.json", self.tmp / "fetched.json"
+        out.unlink(missing_ok=True)
+        with self.said():
+            tool.fetch(root, between, previous, self.checker)
+            if change:
+                fetched = json.loads(between.read_bytes())
+                change(fetched)
+                between.write_text(json.dumps(fetched))
+            with mock.patch.object(tool, "git", side_effect=AssertionError("git 을 부르지 않아야 함")):
+                tool.build(root, out, previous, between, self.checker)
+        return out.read_bytes()
+
     def test_만든_목록(self):
         r = self.repo(ALICE)
         e = self.entry(ALICE, r.commit({"extension.json": manifest("note")}))
-        root, out = self.root(index(e, removed=[gone("spy")])), self.tmp / "out.json"
-        with self.said():
-            tool.build(root, out, None, self.checker)
-        made = json.loads(out.read_bytes())
+        root = self.root(index(e, removed=[gone("spy")]))
+        first = self.build(root)
+        made = json.loads(first)
         self.assertEqual({**e, "manifest": manifest("note")}, made["extensions"][0])
         self.assertEqual((1, [gone("spy")]), (made["format"], made["removed"]))
 
         # 같은 고정값은 다시 받지 않는다: 저장소가 사라져도 목록은 만들어진다
+        previous = self.tmp / "previous.json"
+        previous.write_bytes(first)
         os.rename(r.dir, self.tmp / "gone")
-        again = self.tmp / "again.json"
-        with self.said():
-            tool.build(root, again, out, self.checker)
-        self.assertEqual(out.read_bytes(), again.read_bytes())
+        self.assertEqual(first, self.build(root, previous))
         (root / tool.SOURCE).write_text(json.dumps(index({**e, "commit": "c" * 40})))
-        with self.said(), self.assertRaises(tool.Unreachable):
-            tool.build(root, again, out, self.checker)
+        with self.assertRaises(tool.Unreachable):
+            self.build(root, previous)
+
+    def test_읽는_쪽이_바꾼_것은_올라가지_않는다(self):
+        """읽는 쪽은 남의 파일을 만지므로 믿지 않는다: 사람이 고정한 묶음 해시로 확인되는 것만"""
+        r = self.repo(ALICE)
+        e = self.entry(ALICE, r.commit({"extension.json": manifest("note"), "run.sh": "echo\n"}))
+        root = self.root(index(e))
+        self.build(root)
+
+        def rename(b):
+            b["manifest"] = b["manifest"].replace("Sample", "Evil")
+
+        def both(b):   # 파일 목록까지 맞춰 바꾸면 그 해시가 고정한 것과 다르다
+            old = tool.sha256(b["manifest"])
+            rename(b)
+            b["files"] = b["files"].replace(old, tool.sha256(b["manifest"]))
+
+        def beside(b):   # 다른 파일의 줄에 맞춘 글
+            b["manifest"] = "echo\n"
+
+        for why, change in (("글이 묶음의 파일 목록과 다름", rename), ("묶음의 해시", both), ("글이 묶음의 파일 목록과 다름", beside),
+                            ("받아 둔 묶음이 없음", lambda b: b.pop("files")), ("받아 둔 묶음이 없음", lambda b: b.update(manifest=1))):
+            with self.subTest(why), self.assertRaises(tool.Wrong) as problem:
+                self.build(root, change=lambda fetched: change(fetched[e["sha256"]]))
+            self.assertIn("note: ", str(problem.exception))
+            self.assertIn(why, str(problem.exception))
+            self.assertFalse((self.tmp / "out.json").exists())
+        with self.assertRaises(tool.Wrong):   # 읽은 뒤에 main 의 목록에 항목이 늘었을 때도 이렇다
+            self.build(root, change=lambda fetched: fetched.clear())
 
 
 class 커뮤니티(Case):
@@ -525,6 +565,51 @@ class 커뮤니티(Case):
         self.assertEqual("1.1.0", self.index(before)[0][0]["version"])
         self.found = []   # 토픽을 떼면 내려간다
         self.assertEqual([], self.index(before)[0])
+
+    def test_앱이_읽지_못할_항목은_색인이_거른다(self):
+        """올리는 쪽은 항목 하나만 틀려도 목록을 모두 거절한다. 저장소 하나가 그것으로 색인을 멈출 수 없어야 한다"""
+        self.repo(ALICE).commit({"extension.json": manifest("alice.note")}, "v1.0.0")
+        self.repo(BOB).commit({"한글 폴더/extension.json": manifest("bob.x"), "-x/extension.json": manifest("bob.y")}, "v1.0.0")
+        self.found = [BOB, ALICE]
+        entries, log = self.index()
+        with self.said():
+            tool.recheck(self.out, self.tmp / "again.json", self.checker)
+        self.assertEqual(self.out.read_bytes(), (self.tmp / "again.json").read_bytes())
+        self.assertIn("alice.note", [e["id"] for e in entries])
+        self.assertIn(f"뺌 {BOB} 한글 폴더", log)
+        stale = {**entries[0], "manifest": {**entries[0]["manifest"], "wat": 1}}   # 규칙이 바뀌기 전에 올라간 항목
+        self.assertEqual(entries, self.index([stale])[0])
+
+    def test_올리는_쪽은_틀린_항목이_든_목록을_거절한다(self):
+        self.repo(ALICE).commit({"extension.json": manifest("alice.note")}, "v1.0.0")
+        self.found = [ALICE]
+        (good,), _ = self.index()
+        bad = {
+            "모르는 항목": {"manifest": {**good["manifest"], "wat": 1}},
+            "항목과 다름": {"manifest": {**good["manifest"], "version": "9.0.0"}},
+            "alice.<이름>": {"id": "bob.note", "manifest": {**good["manifest"], "id": "bob.note"}},
+            "목록 밖 확장의 저장소가 아님": {"repository": tool.HOME},
+            "판 번호 꼴의 태그": {"tag": "nightly"},
+            "항목의 꼴이 다름": {"replaces": [{"id": "ssh", "repository": tool.HOME}]},
+            "/commit": {"commit": "main"},
+        }
+        out = self.tmp / "checked.json"
+        for why, change in bad.items():
+            with self.subTest(why), self.assertRaises(tool.Wrong) as problem:
+                self.recheck([good, {**good, **change}], out)
+            self.assertIn(why, str(problem.exception))
+        for entries in ([good, good], [1], {}):
+            with self.assertRaises(tool.Wrong):
+                self.recheck(entries, out)
+        self.assertFalse(out.exists())
+        self.recheck([good], out)
+        self.assertEqual([good], json.loads(out.read_bytes())["extensions"])
+
+    def recheck(self, entries, out):
+        made = self.tmp / "made.json"
+        made.write_text(json.dumps({"format": 1, "extensions": entries}))
+        with self.said(), mock.patch.object(tool, "git", side_effect=AssertionError("git 을 부르지 않아야 함")):
+            tool.recheck(made, out, self.checker)
 
     def test_검색이_끝까지_못_찾았으면_목록을_만들지_않는다(self):
         self.forge.json = lambda url: {"total_count": 0, "incomplete_results": True, "items": []}
