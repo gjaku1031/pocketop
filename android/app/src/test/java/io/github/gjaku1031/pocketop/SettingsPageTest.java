@@ -75,6 +75,15 @@ class SettingsPageTest {
         assertEquals(SettingsPage.set(DeckSettings.AUTO_START, "on"), SettingsPage.press(auto).args());
     }
 
+    @Test void 모니터에서도_알림_받기는_기본이_켬이고_같은_명령으로_끈다() {
+        Row on = row(DeckSettings.MONITOR_NOTICES, values(Map.of(), false, false));
+        assertTrue(on.on(), "기본은 켬");
+        assertEquals(new SettingsPage.Press(SettingsPage.Press.What.COMMAND, SettingsPage.SET, SettingsPage.set(DeckSettings.MONITOR_NOTICES, "off")), SettingsPage.press(on));
+        Row off = row(DeckSettings.MONITOR_NOTICES, values(Map.of(DeckSettings.MONITOR_NOTICES, "off"), false, false));
+        assertFalse(off.on());
+        assertEquals(SettingsPage.set(DeckSettings.MONITOR_NOTICES, "on"), SettingsPage.press(off).args());
+    }
+
     @Test void 쓰지_않으면_페어링_줄이_없고_빠른_타일은_남는다() {
         // 타일은 폰의 무선 디버깅이다: Pocketop 이 쓰지 않아도 폰에서는 켜져 있을 수 있다
         Values off = values(Map.of(DeckSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, false, List.of()));

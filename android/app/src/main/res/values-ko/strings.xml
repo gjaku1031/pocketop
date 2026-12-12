@@ -871,6 +871,7 @@
     <string name="settings_tailscale_sub">밖에서도 이 폰과 내 컴퓨터를 이어 줘요. 집 밖에서 ssh 나 게임 스트리밍을 할 때 좋아요. 없어도 돼요.</string>
     <string name="settings_no_browser">받는 곳을 열 앱이 없어요</string>
     <string name="settings_auto_start_sub">폰을 다시 켜거나 Pocketop 을 업데이트하면 스스로 떠요. 끄면 앱을 열 때만 돌아요.</string>
+    <string name="settings_monitor_notices_sub">요청은 모니터 가운데에, 잠깐 알림은 구석에 떠요. 허용은 폰에서만 해요. 끄면 폰에만 떠요.</string>
     <string name="settings_permissions">권한 다시 확인</string>
     <string name="settings_permissions_ok">모두 허용했어요</string>
     <string name="settings_permissions_missing">허용하지 않은 것: %1$s</string>

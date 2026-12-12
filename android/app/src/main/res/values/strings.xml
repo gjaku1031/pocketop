@@ -871,6 +871,7 @@
     <string name="settings_tailscale_sub">Connects this phone to your own computers from anywhere. Useful for ssh and game streaming away from home. Optional.</string>
     <string name="settings_no_browser">No app can open the download page</string>
     <string name="settings_auto_start_sub">Starts Pocketop when the phone restarts or Pocketop is updated. When off, it runs only after you open it.</string>
+    <string name="settings_monitor_notices_sub">Requests appear in the middle of the monitor and brief notices in its corner. Allowing still happens on the phone. When off, they appear only on the phone.</string>
     <string name="settings_permissions">Check permissions</string>
     <string name="settings_permissions_ok">All allowed</string>
     <string name="settings_permissions_missing">Not allowed: %1$s</string>

@@ -108,6 +108,8 @@ final class SettingsPage {
                 Texts.get(R.string.settings_tailscale_sub), false));
         Row auto = toggle(DeckSettings.AUTO_START, v);
         out.add(new Row(auto.id, auto.kind, auto.label, null, Texts.get(R.string.settings_auto_start_sub), auto.on));
+        Row notices = toggle(DeckSettings.MONITOR_NOTICES, v);
+        out.add(new Row(notices.id, notices.kind, notices.label, null, Texts.get(R.string.settings_monitor_notices_sub), notices.on));
         out.add(new Row(PERMISSIONS, Kind.OPEN, Texts.get(R.string.settings_permissions),
                 c.missing.isEmpty() ? Texts.get(R.string.settings_permissions_ok) : Texts.get(R.string.settings_permissions_missing, String.join(", ", c.missing)), null, false));
     }
@@ -170,7 +172,7 @@ final class SettingsPage {
             case DeckSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
             case LICENSES: return Press.of(Press.What.LICENSES);
             case SKIP: return Press.of(Press.What.SKIP);
-            case DeckSettings.WIRELESS_USE: case DeckSettings.AUTO_START: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
+            case DeckSettings.WIRELESS_USE: case DeckSettings.AUTO_START: case DeckSettings.MONITOR_NOTICES: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());
             case WIRELESS: return Press.of(Press.What.WIRELESS);
             case TAILSCALE: return Press.of(Press.What.TAILSCALE);
