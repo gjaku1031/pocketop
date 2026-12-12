@@ -3,6 +3,8 @@
 
   tools/privacy-check [폴더|파일 ...]     작업 폴더 (기본: 지금 폴더). git 폴더면 무시 파일은 빼고 인덱스까지
   tools/privacy-check --history [저장소]  모든 ref 의 전체 이력: 내용·파일 이름·커밋 글·지은이·태그·ref 이름
+                      --tip 커밋          그 커밋에서 닿는 이력만 (다른 브랜치와 태그는 보지 않는다)
+  ... | tools/privacy-check --push <주소> pre-push 훅이 받는 줄: 올릴 커밋 가운데 그 원격에 아직 없는 것, 태그, ref 이름
   ... | tools/privacy-check --stdin       이슈·PR 본문 같은 글
 
 두 가지로 찾는다.
@@ -306,21 +308,11 @@ def check_index(report, folder, shown):
         report.content(shown + path, data, prefix="(인덱스)")
 
 
-def check_history(report, repo):
-    if git(repo, "rev-parse", "--is-shallow-repository").strip() == b"true":
-        raise CannotCheck("얕은 clone 이라 전체 이력이 없다 (git fetch --unshallow)")
-    log = ["log", "--all", "--topo-order", "--reverse", "-z"]
-    meta = fields(git(repo, *log, "--format=%H%x00%an <%ae>%x00%cn <%ce>%x00%B"))
-    commits = []
-    for i in range(0, len(meta) - 3, 4):
-        commit, author, committer, message = meta[i:i + 4]
-        commits.append(commit)
-        short = commit[:10] + ":"
-        report.text("(지은이)", author, lines=False, once="(지은이)", prefix=short)
-        report.text("(커밋한 이)", committer, lines=False, once="(지은이)", prefix=short)
-        report.text("(커밋 글)", message, prefix=short)
-
-    if not commits:
+def check_history(report, repo, tips):
+    if tips:
+        tips = [git(repo, "rev-parse", "--verify", "--end-of-options", t + "^{commit}").decode().strip() for t in tips]
+        return check_commits(report, repo, *tips)
+    if not check_commits(report, repo, "--all"):
         raise CannotCheck("커밋이 하나도 없다")
 
     refs = git(repo, "for-each-ref", "--format=%(refname)%00%(objecttype)%00%(taggername) %(taggeremail)%00%(contents)%00")
@@ -334,8 +326,61 @@ def check_history(report, repo):
             report.text("(태그 지은이)", tagger, lines=False, prefix=where)
             report.text("(태그 글)", message, prefix=where)
 
-    # 모든 커밋이 새로 들인 blob. 머지는 부모마다 견줘(-m) 머지에서만 생긴 것도 본다.
-    out = git(repo, "diff-tree", "--stdin", "-r", "-m", "--root", "--raw", "--no-renames", "-z",
+
+def check_push(report, repo, url):
+    """이번에 올라가는 것만. 원격에 무엇이 있는지는 원격에 묻는다: 여기 적힌 origin/* 는 옛것일 수 있다."""
+    if not url:
+        raise CannotCheck("올릴 원격의 주소를 모른다")
+    sends = []
+    for line in sys.stdin.read().splitlines():
+        parts = line.rsplit(" ", 3)  # <여기 ref> <여기 sha> <원격 ref> <원격 sha>. 여기 ref 는 사람이 적은 식이라 빈칸이 들 수 있다
+        if len(parts) != 4 or not re.fullmatch(r"[0-9a-f]{40,64}", parts[1]):
+            raise CannotCheck("pre-push 훅이 받는 꼴의 줄이 아니다")
+        if parts[1].strip("0"):  # 0 뿐이면 지우기
+            sends.append((parts[1], parts[2]))
+    if not sends:
+        raise CannotCheck("올릴 것이 없다")
+
+    def types(ids):
+        out = git(repo, "cat-file", "--batch-check", input="".join(i + "\n" for i in ids).encode()).decode()
+        return [line.split()[1] for line in out.splitlines()]
+
+    # refs/pull/* 는 빼고 본다: 지운 브랜치의 커밋이 거기 남아 있어도 다시 올리면 안 된다.
+    there = [line.split("\t")[0] for line in git(repo, "ls-remote", "--", url).decode("utf-8", "replace").splitlines()
+             if line.split("\t")[1].startswith(("refs/heads/", "refs/tags/"))]
+    known = [i for i, kind in zip(there, types(there)) if kind in ("commit", "tag")]  # 여기 없는 것(missing)은 뺀다
+
+    tips = []
+    for sha, ref in sends:
+        report.text("(ref 이름)", ref, lines=False)
+        while (kind := types([sha])[0]) == "tag":  # 태그를 가리키는 태그도 있다
+            tag = git(repo, "cat-file", "tag", sha).decode("utf-8", "replace")
+            report.text("(태그)", tag, prefix=report.masked(ref) + ":")
+            sha = tag.split("\n", 1)[0].removeprefix("object ")
+        if kind != "commit":
+            raise CannotCheck("커밋이 아닌 것을 바로 가리키는 ref 는 보지 못한다")
+        tips.append(sha)
+    check_commits(report, repo, *tips, *("^" + i for i in known))
+
+
+def check_commits(report, repo, *revs):
+    """revs(git rev-list 의 인자)에 드는 커밋의 글·지은이와 새로 들인 파일. 본 커밋 수를 돌려준다."""
+    if git(repo, "rev-parse", "--is-shallow-repository").strip() == b"true":
+        raise CannotCheck("얕은 clone 이라 전체 이력이 없다 (git fetch --unshallow)")
+    args, asked = (revs, None) if revs == ("--all",) else (("--stdin",), "".join(r + "\n" for r in revs).encode())
+    meta = fields(git(repo, "log", "--topo-order", "--reverse", "-z", "--format=%H%x00%an <%ae>%x00%cn <%ce>%x00%B", *args,
+                      input=asked))
+    commits = []
+    for i in range(0, len(meta) - 3, 4):
+        commit, author, committer, message = meta[i:i + 4]
+        commits.append(commit)
+        short = commit[:10] + ":"
+        report.text("(지은이)", author, lines=False, once="(지은이)", prefix=short)
+        report.text("(커밋한 이)", committer, lines=False, once="(지은이)", prefix=short)
+        report.text("(커밋 글)", message, prefix=short)
+
+    # 커밋이 새로 들인 blob. 머지는 어느 부모와도 다른 것만(-c): 한 부모에서 온 것은 그 부모를 볼 때 보거나 이미 원격에 있다.
+    out = git(repo, "diff-tree", "--stdin", "-r", "-c", "--root", "--raw", "--no-renames", "-z",
               input="".join(c + "\n" for c in commits).encode())
     blobs, commit, tokens = {}, "", iter(out.split(b"\0"))
     for token in tokens:
@@ -343,8 +388,10 @@ def check_history(report, repo):
             commit = token.strip().decode()[:10] or commit
             continue
         path = os.fsdecode(next(tokens))
-        _, mode, _, blob, status = token.split()
-        if status == b"D":
+        parents = len(token) - len(token.lstrip(b":"))  # ':' 뒤에 부모들의 mode, 이 커밋의 mode, 부모들의 blob, 이 커밋의 blob
+        entry = token.split()
+        mode, blob = entry[parents], entry[2 * parents + 1]
+        if not blob.strip(b"0"):  # 지움
             continue
         report.name(path, prefix=commit + ":")
         if mode == b"160000":
@@ -353,6 +400,7 @@ def check_history(report, repo):
             blobs.setdefault(blob, (commit, path))
     for (commit, path), data in zip(blobs.values(), git_blobs(repo, list(blobs))):
         report.content(path, data, once=path, prefix=commit + ":")
+    return len(commits)
 
 
 def load_values(path, given, required, notes):
@@ -384,10 +432,10 @@ def check_stdin(report):
     report.content("(표준 입력)", data)
 
 
-def check_path(report, path, history, many):
+def check_path(report, path, args, many):
     before = report.checked
-    if history:
-        return check_history(report, path)
+    if args.history:
+        return check_history(report, path, args.tip)
     if path.is_dir():
         check_folder(report, path, f"{path}/" if many else "")
     else:
@@ -407,6 +455,8 @@ def main():
     what = ap.add_mutually_exclusive_group()
     what.add_argument("--history", action="store_true", help="작업 폴더 대신 저장소의 전체 이력")
     what.add_argument("--stdin", action="store_true", help="작업 폴더 대신 표준 입력")
+    what.add_argument("--push", metavar="주소", help="표준 입력의 pre-push 줄이 그 원격에 새로 올리는 것")
+    ap.add_argument("--tip", action="append", metavar="커밋", help="--history 에서 이 커밋에서 닿는 것만 (여러 번 줄 수 있다)")
     ap.add_argument("--require-values", action="store_true", help="개인 값 목록이 없거나 비면 실패 (첫 커밋·공개 직전)")
     ap.add_argument("--values", type=Path, help="개인 값 목록 파일")
     ap.add_argument("--allow", type=Path, default=ALLOW, help="허용 목록 파일")
@@ -414,7 +464,11 @@ def main():
     args = ap.parse_args()
     if args.stdin and args.paths:
         ap.error("--stdin 과 경로는 같이 줄 수 없다")
-    if not (args.stdin or args.history or args.paths) and input_is_waiting():
+    if args.tip and not args.history:
+        ap.error("--tip 은 --history 와 같이 쓴다")
+    if args.push is not None and args.paths:
+        ap.error("--push 와 경로는 같이 줄 수 없다")
+    if not (args.stdin or args.history or args.push is not None or args.paths) and input_is_waiting():
         ap.error("표준 입력이 이어져 있다: 그것을 보려면 --stdin, 지금 폴더를 보려면 . 을 적는다")
     sys.stdout.reconfigure(errors="backslashreplace")
 
@@ -424,10 +478,12 @@ def main():
         report = Report(Finder(args.allow, values), args.show)
         if args.stdin:
             check_stdin(report)
+        elif args.push is not None:
+            check_push(report, Path("."), args.push)
         else:
             paths = args.paths or [Path(".")]
             for path in paths:
-                check_path(report, path, args.history, many=len(paths) > 1)
+                check_path(report, path, args, many=len(paths) > 1)
     except (CannotCheck, OSError) as e:
         for note in notes:
             print(f"알림: {note}", file=sys.stderr)

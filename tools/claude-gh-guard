@@ -2,18 +2,256 @@
 """Claude Code 의 PreToolUse 훅(.claude/settings.json): GitHub 에 글을 올리는 맨 gh 를 막고 tools/gh 로 보낸다 (#5).
 
 표준 입력으로 도구 호출 JSON 을 받는다. 끝 코드 2 면 명령이 돌지 않고 표준 오류의 글이 에이전트에게 간다.
+글자가 아니라 실제로 도는 명령을 본다: 셸 글을 낱말로 나눠 $(…)·bash -c·셸에 먹이는 heredoc 속까지 보고,
+따옴표 속 글·주석·파일로 쓰는 heredoc 은 지나간다. 나누지 못하면 글자만 보고 막는 쪽으로 정한다.
+깜빡한 것을 잡는 장치다. 변수에 담은 이름($G issue create), 파일로 쓴 스크립트, 다른 언어 속의 gh 는 보지 못한다.
 """
 import json
+import os
 import re
 import sys
 
-START = r"(?:^|[;&|(`]|\b(?:then|do|else|xargs|sudo|env|exec|command)\s)\s*(?:\w+=\S*\s+)*(?:/\S*/)?gh\s+"
-POST = re.compile(START + r"(?:(?:-R|--repo)[ =]\S+\s+)?(?:"
-                  r"(?:issue|pr)\s+(?:create|edit|comment|close|reopen|review|merge)"
-                  r"|release\s+(?:create|edit)|label\s+(?:create|edit)|repo\s+edit|gist\s+(?:create|edit)"
-                  r"|api\b[^\n;|&]*\s(?:-X|--method|-f|-F|--field|--raw-field|--input))", re.M)
+POSTS = {
+    "issue": "create new edit comment close reopen", "pr": "create new edit comment close reopen review merge revert",
+    "release": "create new edit upload", "label": "create edit", "repo": "create new edit rename", "gist": "create new edit rename",
+    "project": "create edit copy field-create item-create item-edit", "workflow": "run", "variable": "set",
+}
+API_POST = re.compile(r"-i*[XfF]|--(?:method|field|raw-field|input)(?:=|$)")
+# 나누지 못한 글에서: gh 뒤에 올리는 명령의 이름이 있으면 막는다
+LOOSE = re.compile(r"\bgh\b.*\b(?:api|" + "|".join(sorted({v for verbs in POSTS.values() for v in verbs.split()})) + r")\b", re.S)
 
-command = json.load(sys.stdin).get("tool_input", {}).get("command", "")
-if POST.search(command):
-    print("GitHub 에 글을 올릴 때는 gh 대신 tools/gh 를 쓴다 (인자는 같다). 올리기 전에 개인 정보를 검사한다.", file=sys.stderr)
-    sys.exit(2)
+RESERVED = {"if", "then", "elif", "else", "while", "until", "do", "!", "{", "coproc"}
+WRAPPERS = {"time", "timeout", "nice", "ionice", "nohup", "setsid", "stdbuf", "env", "sudo", "doas", "exec", "command", "builtin", "xargs",
+            "find", "flock", "strace", "chronic", "unbuffer", "caffeinate"}  # 뒤에 온 낱말을 명령으로 돌린다
+SHELLS = {"bash", "sh", "dash", "zsh", "ksh", "eval", "su", "ssh", "watch", "script", "parallel"}  # 낱말 속의 글도 셸로 돌린다
+
+
+class Shell:
+    """셸 글에서 도는 명령들: self.commands 의 (낱말들, 표준 입력으로 받는 글들)."""
+
+    def __init__(self, text):
+        self.s, self.commands, self.heredocs = text, [], []
+        self.run(0, None)
+
+    def run(self, i, end):
+        """i 부터 end(')' 또는 None) 까지. 끝난 다음 자리를 돌려준다."""
+        s = self.s
+        words, word, fed, take = [], None, [], None  # take: 다음 낱말이 가는 곳 (리다이렉션의 대상)
+
+        def end_word():
+            nonlocal word, take
+            if word is None:
+                return
+            if take is None:
+                words.append(word)
+            else:
+                take(word)
+            word = take = None
+
+        def end_command(piped=False):
+            nonlocal words, fed
+            end_word()
+            if words:
+                self.commands.append((words, fed))
+            # 파이프로 넘어가는 글: 받은 것 그대로(cat)이거나 echo 의 인자
+            fed = (fed + [[" ".join(words[1:])]] if words[:1] in (["echo"], ["printf"]) else fed) if piped else []
+            words = []
+
+        while i < len(s):
+            c = s[i]
+            if c == "\\":
+                if s[i + 1:i + 2] != "\n":
+                    word = (word or "") + s[i + 1:i + 2]
+                i += 2
+            elif c == "'":
+                close = s.index("'", i + 1)
+                word = (word or "") + s[i + 1:close]
+                i = close + 1
+            elif s.startswith("$'", i):
+                m = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.S).match(s, i)
+                word = (word or "") + re.sub(r"\\(.)", lambda e: {"n": "\n", "t": "\t"}.get(e[1], e[1]), m[1], flags=re.S)
+                i = m.end()
+            elif c == '"' or s.startswith('$"', i):
+                i, text = self.quoted(i + (1 if c == '"' else 2), '"')
+                word = (word or "") + text
+            elif c in "$`":
+                i, text = self.expansion(i)
+                word = (word or "") + text
+            elif c in "<>" and s[i + 1:i + 2] == "(":
+                word = (word or "") + "<()"
+                i = self.run(i + 2, ")")
+            elif c in "<>":
+                if word is not None and re.fullmatch(r"\d+|\{\w+\}", word):  # 2> 의 2
+                    word = None
+                end_word()
+                op = re.compile(r"<<<|<<-?|[<>][<>&|]?").match(s, i)[0]
+                i += len(op)
+                if op == "<<<":
+                    take = lambda w, fed=fed: fed.append([w])
+                elif op.startswith("<<"):
+                    i = self.heredoc(i, op == "<<-", fed)
+                else:
+                    take = lambda w: None
+            elif c == "#" and word is None:
+                newline = s.find("\n", i)
+                i = len(s) if newline < 0 else newline
+            elif c == "(" and not words and word is None and s.startswith("((", i):
+                i = self.arithmetic(i + 2)
+            elif c in " \t\r":
+                end_word()
+                i += 1
+            elif c in "\n;&|()":
+                end_command(piped=c == "|" and s[i + 1:i + 2] != "|")
+                i += 1
+                if c == "|" and s[i:i + 1] in ("|", "&"):
+                    i += 1
+                if c == "\n":
+                    i = self.heredoc_bodies(i)
+                elif c == ")" and end == ")":
+                    return i
+                elif c == "(" and end == ")":  # 안쪽 괄호의 짝이 바깥을 닫지 않게
+                    i = self.run(i, ")")
+            else:
+                word = (word or "") + c
+                i += 1
+        end_command()
+        if end:
+            raise ValueError("닫히지 않은 괄호")
+        return i
+
+    def quoted(self, i, end):
+        """큰따옴표 속 (end 가 None 이면 heredoc 의 글 전체). (다음 자리, 글)"""
+        s, text = self.s, ""
+        while i < len(s):
+            if s[i] == end:
+                return i + 1, text
+            if s[i] == "\\" and s[i + 1:i + 2] in tuple('\\"$`\n'):
+                text += s[i + 1].strip("\n")
+                i += 2
+            elif s[i] == "`" or s[i] == "$" and s[i + 1:i + 2] in ("(", "{"):
+                i, more = self.expansion(i)
+                text += more
+            else:
+                text += s[i]
+                i += 1
+        if end:
+            raise ValueError("닫히지 않은 따옴표")
+        return i, text
+
+    def expansion(self, i):
+        """$(…) `…` ${…} $((…)) $이름. 속의 명령은 모으고, 낱말에는 자리 표시만 남긴다."""
+        s = self.s
+        if s[i] == "`":
+            m = re.compile(r"`((?:[^`\\]|\\.)*)`", re.S).match(s, i)
+            if not m:
+                raise ValueError("닫히지 않은 `")
+            self.commands += Shell(re.sub(r"\\([\\`$])", r"\1", m[1])).commands
+            return m.end(), "$()"
+        if s.startswith("$((", i):
+            return self.arithmetic(i + 3), "$()"
+        if s.startswith("$(", i):
+            return self.run(i + 2, ")"), "$()"
+        if s.startswith("${", i):
+            i += 2
+            while i < len(s) and s[i] != "}":
+                if s[i] == '"':
+                    i, _ = self.quoted(i + 1, '"')
+                elif s[i] == "\\":
+                    i += 2
+                elif s[i] in "$`":
+                    i, _ = self.expansion(i)
+                else:
+                    i += 1
+            if i >= len(s):
+                raise ValueError("닫히지 않은 ${")
+            return i + 1, "${}"
+        return i + 1, "$"
+
+    def arithmetic(self, i):
+        s, depth = self.s, 2
+        while i < len(s):
+            if s[i] in "$`":
+                i, _ = self.expansion(i)
+                continue
+            depth += {"(": 1, ")": -1}.get(s[i], 0)
+            i += 1
+            if not depth:
+                return i
+        raise ValueError("닫히지 않은 ((")
+
+    def heredoc(self, i, dash, fed):
+        m = re.compile(r"[ \t]*((?:'[^']*'|\"[^\"]*\"|\\.|[^\s;&|<>()'\"\\])+)").match(self.s, i)
+        if not m:
+            raise ValueError("heredoc 의 끝 낱말이 없다")
+        body = []  # 글은 줄이 끝난 뒤에 온다
+        fed.append(body)
+        self.heredocs.append((re.sub(r"['\"\\]", "", m[1]), dash, bool(re.search(r"['\"\\]", m[1])), body))
+        return m.end()
+
+    def heredoc_bodies(self, i):
+        waiting, self.heredocs = self.heredocs, []
+        for name, dash, literal, body in waiting:
+            lines = []
+            while i < len(self.s):
+                newline = self.s.find("\n", i)
+                stop = len(self.s) if newline < 0 else newline
+                line = self.s[i:stop]
+                i = stop + 1
+                if (line.lstrip("\t") if dash else line) == name:
+                    break
+                lines.append(line)
+            text = "\n".join(lines)
+            body.append(text)
+            if not literal:  # 따옴표 없는 heredoc 속의 $(…) 는 돈다
+                inner = Shell("")
+                inner.s = text
+                inner.quoted(0, None)
+                self.commands += inner.commands
+        return min(i, len(self.s))
+
+
+def gh_posts(args):
+    """gh 뒤의 낱말들이 글을 올리는 명령인가. 앞에 온 깃발과 그 값은 gh 처럼 건너뛴다."""
+    words, rest = [], iter(args)
+    for arg in rest:
+        if not arg.startswith("-"):
+            words.append(arg)
+        elif "=" not in arg and (arg.startswith("--") or len(arg) == 2):
+            next(rest, None)
+    if words[:1] == ["api"]:
+        return any(API_POST.match(a) for a in args)
+    return len(words) > 1 and words[1] in POSTS.get(words[0], "").split()
+
+
+def posts(words, fed):
+    while words and (words[0] in RESERVED or re.match(r"\w+(?:\[[^]]*\])?\+?=", words[0])):
+        words = words[1:]
+    if not words:
+        return False
+    name, rest = os.path.basename(words[0]), words[1:]
+    if name == "gh":
+        ours = words[0] == "./gh" or words[0].endswith("tools/gh")
+        return not ours and gh_posts(rest)
+    if name in SHELLS:
+        # 셸의 깃발이 아닌 낱말 하나하나와, ssh·eval 처럼 이어 붙여 돌리는 꼴
+        texts = rest + [" ".join(rest)] + ["\n".join(body) for body in fed]
+        if any(text_posts(t) for t in texts if re.search(r"\bgh\b", t)):
+            return True
+    if name in SHELLS | WRAPPERS:
+        for i, w in enumerate(rest):
+            if os.path.basename(w) in SHELLS | WRAPPERS | {"gh"}:
+                return posts(rest[i:], fed)
+    return False
+
+
+def text_posts(text):
+    try:
+        return any(posts(words, fed) for words, fed in Shell(text).commands)
+    except Exception:  # 어떤 까닭으로든 나누지 못하면. 그냥 죽으면 끝 코드 1 이라 명령이 돈다
+        return bool(LOOSE.search(text))
+
+
+if __name__ == "__main__":
+    if text_posts(json.load(sys.stdin).get("tool_input", {}).get("command", "")):
+        print("GitHub 에 글을 올릴 때는 gh 대신 tools/gh 를 쓴다 (인자는 같다). 올리기 전에 개인 정보를 검사한다.", file=sys.stderr)
+        sys.exit(2)

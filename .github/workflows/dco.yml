@@ -34,7 +34,10 @@ jobs:
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
+      # 훅은 새로 올리는 커밋만 본다. main 과 이 PR 의 이력 전체는 여기서 보고, 다른 브랜치는 보지 않는다(--tip)
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: 개인 정보 검사 (모양)와 그 시험
-        run: python3 tools/privacy-check-test.py && python3 tools/guards-test.py && tools/privacy-check .
+        run: python3 tools/privacy-check-test.py && python3 tools/guards-test.py && tools/privacy-check . && tools/privacy-check --history --tip HEAD .

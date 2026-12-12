@@ -3,22 +3,37 @@
 
   tools/gh issue comment 5 -R <저장소> --body-file 글.md
 
-인자의 글(제목·본문·라벨·브랜치 이름)과 본문 파일을 tools/privacy-check --require-values 로 본다.
-저장소 이름(-R)·담당자(-a)·api 의 주소는 올리는 글이 아니라 보지 않는다.
-글을 미리 볼 수 없는 길(편집기, 브라우저, 커밋에서 채우기)은 거부한다.
+인자의 글(제목·본문·라벨·브랜치 이름)과 인자가 가리키는 파일(본문, gist, 릴리스에 붙이는 것)의 내용을
+tools/privacy-check --require-values 로 본다. 압축된 파일(APK 등)은 속을 보지 못한다고 알리기만 한다.
+저장소 이름(-R)·--owner·담당자(-a)·api 주소의 저장소 자리는 올리는 글이 아니라 보지 않는다. 그 꼴의 이름일 때만이다.
+글을 미리 볼 수 없는 길(편집기, 브라우저, 커밋에서 채우기, 파이프 파일)은 거부한다.
 """
+import glob
 import os
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
 
 CHECK = Path(__file__).resolve().with_name("privacy-check")
-FILE_FLAGS = {"--body-file", "--notes-file", "--input"}
-NOT_TEXT = {"-R", "--repo", "-a", "--assignee", "--add-assignee", "--remove-assignee"}
+FILE_FLAGS = {"--body-file", "--notes-file", "--input", "-F"}  # api·workflow 의 -F 는 key=값 이다
 UNSEEN = {"-e", "--editor", "-w", "--web", "-f", "--fill", "--fill-first", "--fill-verbose", "--recover", "-T", "--template",
           "--generate-notes", "--notes-from-tag"}
 READS = {"view", "list", "status", "checks", "diff", "checkout", "download", "watch"}  # 올리는 글이 없다
+
+# 글로 보지 않는 자리와 거기 들 수 있는 꼴. 꼴이 다르면 글로 본다.
+ACCOUNT = r"@?[A-Za-z0-9][\w-]*"
+REPO = rf"(?:https://)?(?:[\w.-]+/)?{ACCOUNT}/[\w.-]+"
+ADDRESS = {"-R": REPO, "--repo": REPO, "--owner": ACCOUNT}
+ASSIGNEE = dict.fromkeys(("-a", "--assignee", "--add-assignee", "--remove-assignee"), rf"{ACCOUNT}(?:,{ACCOUNT})*")
+API_ADDRESS = r"/?(?:repos/[\w.{}-]+/[\w.{}-]+|(?:users|orgs)/[\w-]+)(?=[/?]|$)"
+
+# 값을 받지 않는 짧은 깃발. -cF 파일 처럼 묶어 쓸 수 있어 풀어야 한다. 여기 없는 글자는 값을 받는 것으로 본다.
+SWITCHES = {
+    "issue create": "ew", "issue comment": "ew", "pr create": "defw", "pr comment": "ew", "pr review": "acr", "pr merge": "dmrs",
+    "pr close": "d", "pr revert": "d", "release create": "dp", "gist create": "pw", "label create": "f", "repo create": "c",
+}
 
 
 def refuse(why):
@@ -26,62 +41,115 @@ def refuse(why):
     sys.exit(1)
 
 
-def texts(args):
-    """(올릴 글들, 표준 입력에서 읽은 것 또는 None)"""
-    api = args[:1] == ["api"]
-    found, stdin = [], None
-    rest = iter(args[1:] if api else args[2:])
-    endpoint_seen = not api
-
-    def read(path):
-        nonlocal stdin
-        if path == "-":
-            stdin = sys.stdin.buffer.read() if stdin is None else stdin
-            return stdin.decode("utf-8", "replace")
-        try:
-            return Path(path).read_text(encoding="utf-8", errors="replace")
-        except OSError as e:
-            refuse(f"본문 파일을 읽지 못했다: {type(e).__name__}")
-
+def command_of(args):
+    """'pr create' 같은 두 낱말. gh 처럼 앞에 온 깃발과 그 값은 건너뛴다."""
+    words, rest = [], iter(args)
     for arg in rest:
-        flag, eq, value = arg.partition("=") if arg.startswith("--") else (arg, "", "")
-        if not arg.startswith("--") and re.match(r"-[A-Za-z].", arg):  # -F글.md 처럼 붙여 쓴 짧은 깃발
-            flag, eq, value = arg[:2], "=", arg[2:].removeprefix("=")
-        if not api and flag in UNSEEN:
-            refuse(f"{flag} 는 올릴 글을 미리 볼 수 없다. --title 과 --body-file 로 준다")
-        if flag in NOT_TEXT:
-            if not eq:
-                next(rest, None)
-        elif flag in FILE_FLAGS or flag == "-F" and not api:
-            found.append(read(value if eq else next(rest, "")))
-        elif api and flag in ("-F", "--field"):
-            value = value if eq else next(rest, "")
-            found.append(value)
-            if "=@" in value:
-                found.append(read(value.partition("=@")[2]))
-        elif not arg.startswith("-") and not endpoint_seen:
-            endpoint_seen = True
-        else:
-            found.append(value if eq else arg)
-    return found, stdin
+        if not arg.startswith("-"):
+            words.append(arg)
+        elif "=" not in arg and (arg.startswith("--") or len(arg) == 2):
+            next(rest, None)
+    verb = {"new": "create"}.get(words[1], words[1]) if len(words) > 1 else ""
+    return (words or [""])[0], verb
+
+
+def unbundle(args, switches):
+    """-sdF 파일 → -s -d -F 파일, -F글.md → -F=글.md"""
+    out = []
+    for arg in args:
+        while re.match(r"-[A-Za-z].", arg):
+            if arg[1] not in switches or arg[2] == "=":
+                arg = f"{arg[:2]}={arg[2:].removeprefix('=')}"
+                break
+            out.append(arg[:2])
+            arg = "-" + arg[2:]
+        out.append(arg)
+    return out
+
+
+class Upload:
+    """명령 하나가 올리는 글과 파일."""
+
+    def __init__(self, args):
+        self.group, self.verb = command_of(args)
+        self.api = self.group == "api"
+        self.attaches = self.group in ("gist", "release")  # 이름만 적은 파일을 올리는 명령
+        self.args = unbundle(args, "i" if self.api else SWITCHES.get(f"{self.group} {self.verb}", ""))
+        self.words, self.files, self.stdin = [], {}, None
+
+    def read(self, path):
+        if path in self.files:
+            return
+        if path == "-":
+            self.stdin = self.files[path] = sys.stdin.buffer.read()
+            return
+        try:
+            if not stat.S_ISREG(os.stat(path).st_mode):
+                refuse("보통 파일만 올릴 수 있다 (<(명령) 은 먼저 파일로 쓴다)")
+            self.files[path] = Path(path).read_bytes()
+        except OSError as e:
+            refuse(f"올릴 파일을 읽지 못했다: {type(e).__name__}")
+
+    def look(self, text):
+        """어떤 깃발의 값이든 파일을 가리키면 내용까지 본다: 모르는 깃발이 파일을 받아도 새지 않게."""
+        if self.attaches:
+            path, _, label = text.partition("#")  # 릴리스 파일은 '파일#보일 이름'
+            for found in ([path] if os.path.exists(path) else glob.glob(path, include_hidden=True)):  # gh 도 * 를 푼다
+                if not os.path.isdir(found):
+                    self.read(found)
+                    self.words.append(f"{os.path.basename(found)} {label}")  # 폴더 이름은 올라가지 않는다
+                    text = ""
+        if text == "-" or "\0" not in text and os.path.exists(text) and not os.path.isdir(text):
+            self.read(text)
+        field = re.fullmatch(r"[^=\s]+=@([^\0]+)", text)  # api -F body=@글.md. -f 는 글자 그대로라 파일이 없을 수 있다
+        if field and (field[1] == "-" or os.path.exists(field[1])):
+            self.read(field[1])
+        self.words.append(text)
+
+    def collect(self):
+        not_text = ADDRESS | (ASSIGNEE if self.group in ("issue", "pr") and self.verb in ("create", "edit") else {})  # pr review 의 -a 는 승인이다
+        endpoint_seen = not self.api
+        rest = iter(self.args)
+        for arg in rest:
+            flag, eq, value = arg.partition("=") if arg.startswith("-") else (arg, "", "")
+            if not self.api and flag in UNSEEN:
+                refuse(f"{flag} 는 올릴 글을 미리 볼 수 없다. --title 과 --body-file 로 준다")
+            if flag in not_text:
+                value = value if eq else next(rest, "")
+                if not re.fullmatch(not_text[flag], value):
+                    self.look(value)
+            elif flag in FILE_FLAGS and not (flag == "-F" and self.group in ("api", "workflow")):
+                self.read(value if eq else next(rest, ""))
+            elif self.api and not endpoint_seen and not arg.startswith("-") and arg != "api":
+                if re.match(API_ADDRESS, arg) or arg == "graphql":
+                    endpoint_seen = True
+                self.look(re.sub("^" + API_ADDRESS, "", arg))
+            else:
+                self.look(value if eq else arg)
+
+
+def check(text, what):
+    if text.strip() and subprocess.run([sys.executable, str(CHECK), "--require-values", "--stdin"], input=text).returncode:
+        refuse(f"위 줄을 고친다 ({what})")
 
 
 def main():
     args = sys.argv[1:]
-    stdin = None
-    if len(args) > 1 and not (args[0] != "api" and args[1] in READS):
-        if args[0] in ("issue", "pr") and args[1] in ("create", "comment"):
-            if not any(re.match(r"(--body|--body-file)(=|$)|-[bF]", a) for a in args):
+    upload = Upload(args)
+    if len(args) > 1 and (upload.api or upload.verb not in READS):
+        flags = {a.partition("=")[0] for a in upload.args}
+        if upload.group in ("issue", "pr") and upload.verb in ("create", "comment"):
+            if not flags & {"--body", "--body-file", "-b", "-F"}:
                 refuse("본문이 없으면 gh 가 편집기를 연다. --body-file 로 준다")
-        found, stdin = texts(args)
-        text = "\n".join(found)
-        if text.strip():
-            r = subprocess.run([sys.executable, str(CHECK), "--require-values", "--stdin"], input=text.encode())
-            if r.returncode:
-                refuse("위 줄을 고친다 (줄 번호는 인자의 글과 본문 파일을 차례로 이은 것)")
-    if stdin is None:
+        upload.collect()
+        if upload.group == "gist" and upload.verb in ("create", "edit") and not upload.files and not (upload.verb == "edit" and flags & {"--desc", "--remove", "-d", "-r"}):
+            refuse("올릴 파일을 적는다 (표준 입력이면 -)")
+        check("\n".join(upload.words).encode("utf-8", "surrogateescape"), "줄 번호는 인자의 글을 차례로 이은 것")
+        for n, data in enumerate(upload.files.values(), 1):
+            check(data, f"인자에 적은 {n}번째 파일의 줄")
+    if upload.stdin is None:
         os.execvp("gh", ["gh", *args])
-    sys.exit(subprocess.run(["gh", *args], input=stdin).returncode)
+    sys.exit(subprocess.run(["gh", *args], input=upload.stdin).returncode)
 
 
 if __name__ == "__main__":

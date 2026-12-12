@@ -392,6 +392,20 @@ class Git(Case):
         self.assertIn("b.bin: home", out)
         self.assertIn("(파일 이름)***.txt: ipv4", out)
 
+    def test_tip_looks_only_at_what_it_reaches(self):
+        self.commit()
+        self.git("checkout", "-q", "-b", "side")
+        self.put("a.txt", IP)
+        self.commit()
+        self.put("a.txt", "지움\n")
+        self.commit()
+        self.git("checkout", "-q", "main")
+        self.assertEqual(self.run_tool("--history", "--tip", "HEAD")[0], 0)
+        self.assertIn("a.txt:1: ipv4", self.run_tool("--history", "--tip", "side")[1])
+        self.assertIn("a.txt:1: ipv4", self.run_tool("--history", "--tip", "main", "--tip", "side")[1])
+        self.assertEqual(self.run_tool("--history", "--tip", "none")[0], 2)
+        self.assertEqual(self.run_tool("--tip", "HEAD")[0], 2)
+
     def test_value_made_only_in_a_merge_is_found(self):
         self.put("a.txt", "1\n")
         self.commit()
