@@ -30,6 +30,10 @@ for s in deck-guest-setup deck-desktop-install; do
   both "$s" "== 1/6 가" "== 1/6 a" bash "$t/$s"
 done
 both "deck-firefox-install" "데스크탑을 설치하세요" "Install the Ubuntu desktop" bash "$S/deck-firefox-install"
+# Chrome 은 언어를 인자로 받는다: 실행하는 줄을 글로 바꿔 본다
+sed 's#^exec /opt/google/chrome/google-chrome#echo#' "$A/deck-chrome.sh" > "$t/deck-chrome"
+has "deck-chrome: 앱이 한국어" "--lang=ko " "$(run DECK_LANG=ko LANG=en_US.UTF-8 HOME="$t" -- bash "$t/deck-chrome")"
+has "deck-chrome: 앱이 영어" "--lang=en-US " "$(run DECK_LANG=en LANG=ko_KR.UTF-8 HOME="$t" -- bash "$t/deck-chrome")"
 both "deck-herdr (sh)" "사용법: deck-herdr" "usage: deck-herdr" sh "$A/deck-herdr" ""
 both "deck-open" "사용법: deck-open" "usage: deck-open" python3 "$A/deck-open"
 both "deck-herdr-pty" "사용법: deck-herdr-pty" "usage: deck-herdr-pty" python3 "$A/deck-herdr-pty"

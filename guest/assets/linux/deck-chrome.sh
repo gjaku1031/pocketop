@@ -13,8 +13,10 @@ export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink LIBGL_KOPPER_DRI2=tr
 # 메모리 절약 정책 (#312): Chrome 을 쓰는 게스트에만 둔다 (#25)
 POLICY=/etc/opt/chrome/policies/managed
 cmp -s /usr/local/share/deck/chrome-policy.json $POLICY/deck-memory.json || { mkdir -p $POLICY && cp /usr/local/share/deck/chrome-policy.json $POLICY/deck-memory.json; } 2>/dev/null
+# 화면 글은 앱의 언어로 (#12): 앱이 DECK_LANG 을 넘기고, 없으면 LANG
+case ${DECK_LANG:-${LANG:-}} in ko*) L=ko ;; *) L=en-US ;; esac
 FLAGS=(--ozone-platform=wayland --no-sandbox --test-type --no-first-run --no-default-browser-check
-       --password-store=basic --start-maximized --lang=ko --enable-wayland-ime --wayland-text-input-version=3)
+       --password-store=basic --start-maximized --lang="$L" --enable-wayland-ime --wayland-text-input-version=3)
 GPU=(--ignore-gpu-blocklist --enable-gpu-rasterization --use-gl=angle --use-angle=gl)
 [ -e ~/.config/deck/no-gpu ] && GPU=(--disable-gpu)
 # 데스크탑 안전 모드(desktop-software)면 GPU 를 끈다
