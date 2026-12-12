@@ -85,23 +85,7 @@ public final class LinuxRuntime {
             Log.w(TAG, "hostname", e);
         }
         syncTimeZone();
-        installScript(r, "deck-timezone", "usr/local/lib/deck/timezone.sh");
-        installScript(r, "deck-open");
-        installScript(r, "deck-mcp");
-        // 모니터의 herdr TUI (#334): 껍데기와, 정적 herdr 가 훅 없이 부르는 ssh
-        installScript(r, "deck-herdr");
-        installScript(r, "deck-herdr-ssh", "usr/local/lib/deck/herdr-bin/ssh");
-        // herdr 알림(OSC 9·99)을 빼내 Deck(@deck-alert)으로 보내는 pty 거르개: deck-herdr 가 herdr TUI 를 감싼다 (#412)
-        installScript(r, "deck-herdr-pty", "usr/local/lib/deck/herdr-pty");
-        // 폰 우분투에서 `herdr` 를 그대로 쳐도 되게: 같은 껍데기를 herdr 이름으로 (인자를 그대로 넘긴다), 로컬 세션의 패널 셸 (12-05 실기)
-        installScript(r, "deck-herdr", "usr/local/bin/herdr");
-        installScript(r, "deck-herdr-shell", "usr/local/lib/deck/herdr-bin/bash");
-        // herdr 패널 링크 Ctrl+클릭 → 게스트 deck-open → 모니터의 게스트 Chrome 새 탭 (#332, #355)
-        installScript(r, "deck-herdr-open", "usr/local/lib/deck/herdr-bin/xdg-open");
-        // 셸이 뜰 때마다 ~/.ssh/config 의 Host 이름마다 alias (~/.bashrc 의 Deck 블록이 읽는다, herdr/HerdrGuestText.ALIASES)
-        installScript(r, "deck-herdr-aliases", "usr/local/lib/deck/herdr-aliases.sh");
-        // 상단 바 Claude 사용량 (원본 tools/usage/claude-usage-store.py, usage/GuestClaudeUsage)
-        installScript(r, "deck-claude-usage", "usr/local/lib/deck/claude-usage-store.py");
+        for (GuestScripts.Script g : GuestScripts.BASE) installScript(r, g);
         prepared = true;
     }
 
@@ -200,17 +184,16 @@ public final class LinuxRuntime {
         }
     }
 
+    /** 앱의 파일의 목록을 게스트에 쓴다 ({@link GuestFiles#writeOwned}). 확장을 깔기 전에 부른다 */
+    public static void writeOwnedFiles() throws IOException { GuestFiles.writeOwned(path -> app.getAssets().open(path), root()); }
+
     /**
-     * 앱이 켤 때마다 최신으로 쓰는 게스트 프로그램: 게스트의 BROWSER 인 deck-open (#139), MCP 다리 deck-mcp (#302),
-     * 모니터 herdr 껍데기 deck-herdr·deck-herdr-ssh (#334), 상단 바 사용량 스크립트 (#332).
-     * 원본은 저장소 guest/assets/linux/<이름> (assets 로 묶임).
+     * 앱이 켤 때마다 최신으로 쓰는 게스트 프로그램 하나 ({@link GuestScripts#BASE}).
      * 두 프로세스(메인·:wayland)가 함께 쓸 수 있어 다른 이름으로 쓴 뒤 바꿔 넣는다 (도는 스크립트가 반쯤 쓰인 파일을 읽지 않게)
      */
-    private static void installScript(File r, String name) { installScript(r, name, "usr/local/bin/" + name); }
-
-    /** at = rootfs 안 자리 */
-    private static void installScript(File r, String name, String at) {
-        File f = new File(r, at);
+    private static void installScript(File r, GuestScripts.Script g) {
+        String name = g.asset();
+        File f = new File(r, g.at());
         try (java.io.InputStream in = app.getAssets().open("linux/" + name)) {
             byte[] want = readAll(in);
             if (f.isFile() && java.util.Arrays.equals(Files.readAllBytes(f.toPath()), want)) return;
@@ -224,9 +207,6 @@ public final class LinuxRuntime {
         }
     }
 
-    /** 데스크탑 위 막대 위젯이 FontLoader 로 읽는 화면 틀 글꼴 자리 (#421, 위젯 main.qml 과 같아야 한다) */
-    public static final String UI_FONTS = "usr/local/share/deck/fonts";
-
     /**
      * 화면 틀 글꼴 Pretendard 세 굵기를 게스트에 (#421): 데스크탑 위 막대가 모니터 상단 바와 같은 글꼴로 그린다.
      * APK 의 assets/fonts 것을 그대로 옮긴다 (rootfs 에 따로 묶으면 APK 에 4.7MB 가 두 번 든다). 크기가 같으면 건너뛴다.
@@ -234,9 +214,8 @@ public final class LinuxRuntime {
      */
     private static boolean installFonts(File r) {
         boolean ok = true;
-        for (String w : new String[]{"Regular", "Medium", "Bold"}) {
-            String name = "Pretendard-" + w + ".otf";
-            File f = new File(r, UI_FONTS + "/" + name);
+        for (String name : GuestScripts.FONT_FILES) {
+            File f = new File(r, GuestScripts.FONTS + "/" + name);
             try (java.io.InputStream in = app.getAssets().open("fonts/" + name)) {
                 byte[] want = readAll(in);
                 if (f.isFile() && f.length() == want.length) continue;

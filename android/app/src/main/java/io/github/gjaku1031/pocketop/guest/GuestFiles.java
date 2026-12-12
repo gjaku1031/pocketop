@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.TreeSet;
 
 /**
  * Deck 게스트 파일을 rootfs 에 맞춘다 (#230, ADR-0024): APK 에 든 것(저장소 guest/rootfs/** 와 CI 가 빌드한 훅·libdeckgpu)과
@@ -89,6 +90,25 @@ public final class GuestFiles {
             changed.add(e.path);
         }
         return changed;
+    }
+
+    /** 앱의 파일의 목록. 확장 엔진(guest/rootfs/usr/local/lib/deck/ext_engine.py 의 GUEST_FILES)이 읽는다 */
+    static final String OWNED = "usr/local/share/deck/guest-files.list";
+
+    /** 앱의 파일 전부를 게스트 경로로, 한 줄에 하나. 확장이 이 경로를 선언하면 엔진이 거절한다 (규격 6장) */
+    static void writeOwned(Source src, File root) throws IOException {
+        TreeSet<String> all = new TreeSet<>(GuestScripts.WRITTEN);
+        all.add(OWNED);
+        for (Entry e : index(src)) all.add(e.path);
+        for (GuestScripts.Script g : GuestScripts.BASE) all.add(g.at());
+        for (GuestScripts.Script g : GuestScripts.DESKTOP) all.add(g.at());
+        for (String name : GuestScripts.FONT_FILES) all.add(GuestScripts.FONTS + "/" + name);
+        StringBuilder text = new StringBuilder();
+        for (String path : all) text.append('/').append(path).append('\n');
+        File f = new File(root, OWNED), tmp = new File(root, OWNED + ".new");
+        Files.createDirectories(f.getParentFile().toPath());
+        Files.write(tmp.toPath(), text.toString().getBytes(StandardCharsets.UTF_8));
+        if (!tmp.renameTo(f)) throw new IOException("바꿔 넣지 못함: " + OWNED);
     }
 
     static byte[] readAll(InputStream in) throws IOException {

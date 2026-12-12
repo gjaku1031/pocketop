@@ -568,12 +568,90 @@ class EngineTest(unittest.TestCase):
                 with self.subTest(code=code, kw=kw):
                     b = bundle(kw.pop("ext_id", "t-reject"), scripts={"install": "true"}, **kw)
                     self.assertEqual(code, engine("install", b, check=2)[1]["error"]["code"])
+                    self.assertEqual(code, engine("check", b, check=2)[1]["error"]["code"])   # 앱은 사람에게 묻기 전에 이것으로 본다
         finally:
             os.unlink("/usr/share/pkt-link")
+        fine = bundle("t-fine", files=[{"path": "/usr/share/pkt-fine/"}], scripts={"install": "exit 1"}, cmds=["pkt-fine"])
+        self.assertEqual({"id": "t-fine", "version": "1.0.0"}, engine("check", fine, check=0)[1]["result"])
         self.assertEqual(mid, snapshot())
         engine("install", bundle("t-block", files=[{"path": "~/.bashrc", "mode": "block"}]), check=0)   # block 끼리는 된다
         engine("uninstall", "t-block", "--purge", check=0)
         engine("uninstall", "t-owner", "--purge", check=0)
+        self.same()
+
+    # 앱의 파일은 선언하지 못한다 (규격 6장). 목록은 앱이 설치 전에 쓴다 (guest/GuestFiles.java)
+    def test_guest_files_belong_to_the_app(self):
+        names = "/usr/local/share/deck/guest-files.list"
+        made = [d for d in ("/usr/local/share/deck",) if not os.path.isdir(d)]
+        os.makedirs(os.path.dirname(names), exist_ok=True)
+        with open(names, "w") as f:
+            f.write("/usr/local/bin/deck-open\n/usr/local/lib/deck/ext_engine.py\n")
+        os.symlink("/usr/local/bin/deck-open", "/etc/pkt-to-app")   # 링크를 지나 앱의 파일에 쓰는 선언
+        try:
+            for path in ("/usr/local/bin/deck-open", "/usr/local/lib/deck/ext_engine.py", "/etc/pkt-to-app"):
+                for mode in ("own", "restore") if path != "/etc/pkt-to-app" else ("restore",):
+                    with self.subTest(path=path, mode=mode):
+                        b = bundle("t-app", files=[{"path": path, "mode": mode}], scripts={"install": "true"})
+                        self.assertEqual("path-is-guest-file", engine("install", b, check=2)[1]["error"]["code"])
+        finally:
+            os.unlink("/etc/pkt-to-app")
+            os.unlink(names)
+            for d in made:
+                os.rmdir(d)
+        self.same()
+
+    # UTF-8 이 아닌 파일 이름 (F-30): 기록도 답도 되고, 지우면 처음과 같다
+    def test_file_names_that_are_not_utf8(self):
+        b = bundle("t-bytes", files=[{"path": "/usr/share/pkt-bytes/"}],
+                   scripts={"install": "mkdir -p /usr/share/pkt-bytes; echo x > /usr/share/pkt-bytes/$'a\\xff'; echo y > /usr/local/share/$'pkt-\\xfe'"})
+        out = engine("install", b, check=0)[1]["result"]
+        self.assertEqual([os.fsdecode(b"/usr/local/share/pkt-\xfe")], out["undeclaredFiles"])
+        self.assertTrue(os.path.exists(b"/usr/share/pkt-bytes/a\xff"))
+        engine("uninstall", "t-bytes", "--purge", check=0)
+        self.same()
+
+    # ----- 사람이 허용한 묶음만 깐다: 해시는 규격의 것(검사 도구)이고, 복사한 뒤에 본다 -----
+    def test_digest_of_what_was_allowed(self):
+        marker = "/tmp/pkt-digest-ran"
+        b = bundle("t-digest", files=[{"path": "/usr/share/pkt-digest"}], cmds=["pkt-digest"],
+                   scripts={"install": "touch %s; echo x > /usr/share/pkt-digest" % marker})
+        os.makedirs(b + "/icons/a-b")
+        for name in ("icons/a-b/x", "icons/a.txt", "icons/a"):   # 경로의 바이트 차례: 폴더를 따라간 차례와 다르다
+            with open("%s/%s" % (b, name), "w") as f:
+                f.write(name)
+        want = sh([sys.executable, os.path.join(REPO, "tools/ci/ext-manifest-check.py"), "--digest", b]).strip()
+        self.assertRegex(want, "^[0-9a-f]{64}$")
+        engine("install", b, "--digest", want, check=0)
+        self.assertTrue(os.path.exists(marker))
+        os.unlink(marker)
+        engine("uninstall", "t-digest", "--purge", check=0)
+
+        def refused(why):
+            with self.subTest(changed=why):
+                self.assertEqual("bundle-changed", engine("install", b, "--digest", want, check=1)[1]["error"]["code"])
+                self.assertFalse(os.path.exists(marker), "바뀐 묶음의 스크립트가 돌았다")
+                self.same(why)
+        with open(b + "/icons/a", "w") as f:
+            f.write("other")
+        refused("내용")
+        with open(b + "/icons/a", "w") as f:
+            f.write("icons/a")
+        os.chmod(b + "/icons/a", 0o755)
+        refused("권한")
+        os.chmod(b + "/icons/a", 0o644)
+        with open(b + "/more", "w") as f:
+            f.write("x")
+        refused("더한 파일")
+        os.unlink(b + "/more")
+        os.symlink("/etc/passwd", b + "/link")
+        refused("링크")
+        os.unlink(b + "/link")
+        os.makedirs(b + "/empty")   # 빈 폴더는 해시에 들지 않는다 (git 이 담지 않는다)
+        engine("install", b, "--digest", want, check=0)
+        os.unlink(marker)
+        engine("uninstall", "t-digest", "--purge", check=0)
+        for bad in (["--digest"], ["--sha", want], ["--digest", want, "x"]):
+            self.assertEqual("usage", engine("install", b, *bad, check=2)[1]["error"]["code"])
         self.same()
 
     # ----- 같은 파일을 두 확장이 통째로 바꿈: 어느 차례로 지워도 처음으로 -----
