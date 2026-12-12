@@ -111,7 +111,8 @@ public final class GuestFiles {
         if (!tmp.renameTo(f)) throw new IOException("바꿔 넣지 못함: " + OWNED);
     }
 
-    static byte[] readAll(InputStream in) throws IOException {
+    /** {@code InputStream.readAllBytes} 는 안드로이드 13 부터다 */
+    public static byte[] readAll(InputStream in) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];
         int n;
