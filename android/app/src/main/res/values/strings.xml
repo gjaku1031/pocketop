@@ -212,6 +212,9 @@
     <string name="notice_no_lock_text">Set up a screen lock to allow this. Add a PIN or fingerprint on the phone, then try again</string>
     <string name="notice_skip_on">Dev build: the fingerprint check is off. Allow runs this right away</string>
     <string name="notice_secret_text">The value stays inside Pocketop and is never sent to Claude.</string>
+    <string name="notice_monitor_ok">OK</string>
+    <string name="notice_monitor_confirm">Confirm on the phone</string>
+    <string name="notice_monitor_enter">Enter it on the phone</string>
     <string name="notice_install_title">Install Pocketop %1$d</string>
     <string name="notice_install_text">Opens the Android install prompt. Installing restarts Pocketop and ends terminal and desktop sessions.</string>
     <string name="notice_install_yes">Install</string>
@@ -505,6 +508,7 @@
     <string name="setting_auto_start">Start automatically</string>
     <string name="setting_keep_awake">Keep the session when the screen is off</string>
     <string name="setting_pacesetter">Make the monitor the reference display (wireless debugging)</string>
+    <string name="setting_monitor_notices">Show notifications on the monitor too</string>
     <string name="setting_monitor_hz">Monitor refresh rate (other than 60: set at the moment of plugging in, needs wireless debugging, from the next connection)</string>
     <string name="setting_hz_60">60Hz (race off)</string>
     <string name="setting_camera">Webcam camera (changes even while in use; other lenses and USB cameras are on the phone tile)</string>

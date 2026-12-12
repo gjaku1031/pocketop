@@ -430,9 +430,19 @@ class PhoneDeck implements TileGrid.Listener {
             io.github.gjaku1031.pocketop.notice.AndroidNotices n = io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act);
             if (sub.equals("skip on") || sub.equals("skip off")) n.skip.set(sub.endsWith("on"));
             else if (sub.equals("open")) openNotices();
+            else if (sub.startsWith("ask ")) {
+                io.github.gjaku1031.pocketop.notice.DeckRequest r = debugRequest(sub.substring(4).trim());
+                if (r == null) return "쓰는 법: notice | notice open | notice skip on|off | notice ask act|approve|secret|show";
+                // 답은 로그에만 남긴다. 받은 비밀값은 바로 지운다
+                n.notices.post(r, a -> {
+                    if (a.secret() != null) java.util.Arrays.fill(a.secret(), '\0');
+                    android.util.Log.i(DeckActivity.TAG, "디버그 요청의 끝: " + a.outcome());
+                });
+            }
             // 폰 관문이 읽는 한 줄이라 화면 글이 아니다
             return "skip=" + n.skip.on() + " waiting=" + n.notices.waiting().size() + " unread=" + n.notices.unread()
-                    + " modal=" + act.modal.state() + " past=" + gather.state().notices.rows();
+                    + " modal=" + act.modal.state() + " monitor=" + (act.presentation == null ? "없음" : act.presentation.modal.state())
+                    + " past=" + gather.state().notices.rows();
         });
         d.attach("monitor", DebugWords.monitor(() -> act.presentation == null ? "모니터 화면 없음" : act.presentation.state(),
                 this::showMonitorNotice, this::showRates));
@@ -738,6 +748,21 @@ class PhoneDeck implements TileGrid.Listener {
             android.util.Log.w(DeckActivity.TAG, "라이선스를 읽지 못함: " + license.path(), e);
         }
         licenseScroll.scrollTo(0, 0);
+    }
+
+    /**
+     * 디버그 {@code gui "notice ask <종류>"} (#19): 그 종류의 요청 하나를 줄에 세운다. 폰 모달과 모니터 모달이 같은 요청을 띄우고
+     * 한쪽의 답으로 둘 다 닫히는지, 종류마다 모니터에서 무엇이 되는지를 실기에서 본다. 아무 일도 하지 않는 요청이다. 모르는 종류면 null
+     */
+    @NotShown("디버그 요청의 글")
+    private static io.github.gjaku1031.pocketop.notice.DeckRequest debugRequest(String kind) {
+        switch (kind) {
+            case "act": return io.github.gjaku1031.pocketop.notice.DeckRequest.act("debug-act", "디버그: 하기 요청", "아무 일도 하지 않는 시험 요청이에요.", "하기");
+            case "approve": return io.github.gjaku1031.pocketop.notice.DeckRequest.approve("디버그: 허용 요청", "아무 일도 하지 않는 시험 요청이에요.");
+            case "secret": return io.github.gjaku1031.pocketop.notice.DeckRequest.secret("디버그: 비밀값 요청", "넣은 값은 바로 지워요.", "아무 글");
+            case "show": return io.github.gjaku1031.pocketop.notice.DeckRequest.show("debug-show", "디버그: 코드 보이기", "모니터에는 뜨지 않아요.", "1234");
+            default: return null;
+        }
     }
 
     /** 디버그 {@code gui "monitor notice [글]"}: 그 글로 모니터 상태 창을 띄운다 (같은 글이어도). 답 */

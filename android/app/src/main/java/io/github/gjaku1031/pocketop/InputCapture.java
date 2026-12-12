@@ -40,12 +40,16 @@ final class InputCapture {
         void flushText();
         /** Deck 커서 보임을 규칙({@link #deckCursor})대로 다시 정한다 (마우스 잡기를 바꿈) */
         void updateCursor();
+        /** 마우스가 갈 곳이 곧 바뀐다 (모니터 모달, #19): 누르고 있던 버튼을 지금 갈 곳에서 뗀다 ({@code MouseController.retarget}) */
+        void liftMouse();
     }
 
     /** 모니터 앱 쪽 ({@link MonitorApps}) */
     interface Apps {
         /** 진짜 뗌이 오지 않을 때 앱에 눌러 둔 것을 뗀다 ({@link MonitorApps#releaseInput}) */
         void releaseInput();
+        /** 모니터 모달이 떴다 (#19): 데스크탑과 스트림 PC 에 눌러 둔 키를 뗀다 ({@link MonitorApps#liftInput}) */
+        void liftInput();
         /** 키 갈래 판단에 지금 모니터 앱을 적는다 ({@link MonitorApps#fillRoute}) */
         void fillRoute(KeyRoute.Input in);
         /** 문라이트 Ctrl+Alt+Shift+Q: 연결만 끊고 데스크탑으로 ({@link MonitorApps#streamDisconnect}) */
@@ -67,6 +71,10 @@ final class InputCapture {
     private boolean phoneTerminal;
     /** 문라이트를 끊고 나온 단축키의 글자 키(Q)가 아직 눌려 있으면 그 키 번호, 아니면 KEYCODE_UNKNOWN (#85) */
     private int streamExitKey = KeyEvent.KEYCODE_UNKNOWN;
+    /** 모니터 모달이 떠 있다 (#19): 모니터 앱으로 가던 키와 마우스가 모달로 간다 */
+    private boolean monitorModal;
+    /** 모니터 모달이 삼킨 키 가운데 아직 눌려 있는 것: 모달이 닫힌 뒤의 반복과 뗌도 먹는다 */
+    private final java.util.Set<Integer> modalKeys = new java.util.HashSet<>();
     /** 키 갈래를 종류만 센다 (#391): 10초마다·잡기를 바꾸기 직전에 한 줄 */
     private final RouteTally routeTally = new RouteTally();
 
@@ -91,8 +99,13 @@ final class InputCapture {
     boolean mouse() { return mouse; }
     boolean keyboard() { return keyboard; }
 
-    /** Deck 커서를 보일 수 있다: 마우스 잡기 && 문라이트 PC 커서가 아님 (#281·#400). 보임은 이 규칙으로만 정한다 */
-    boolean deckCursor() { return mouse && !apps.pcCursor(); }
+    /**
+     * Deck 커서를 보일 수 있다: 마우스 잡기 && 문라이트 PC 커서가 아님 (#281·#400). 보임은 이 규칙으로만 정한다.
+     * 모니터 모달이 떠 있으면 문라이트에서도 보인다 (#19): 마우스가 PC 로 가지 않아 PC 커서는 서 있고, 모달의 버튼을 가리킬 것이 있어야 한다
+     */
+    boolean deckCursor() { return mouse && (monitorModal || !apps.pcCursor()); }
+
+    boolean monitorModal() { return monitorModal; }
 
     /** 디버그 답·로그용 */
     @NotShown("디버그 인텐트의 답")
@@ -183,6 +196,21 @@ final class InputCapture {
         apps.releaseInput();
     }
 
+    /**
+     * 모니터 모달이 뜨거나 닫혔다 (#19, 결정 41): 떠 있는 동안 모니터 앱으로 가던 키와 마우스는 모달의 것이다.
+     * 뜰 때 앱에 눌러 둔 키와 버튼을 뗀다: 그 뗌은 모달이 받아 앱에 가지 않고, 게스트는 뗌이 올 때까지 그 키를 되풀이한다.
+     * 마우스 버튼은 뜰 때도 닫힐 때도, 갈 곳이 바뀌기 전에 뗀다
+     */
+    void monitorModal(boolean up) {
+        if (up == monitorModal) return;
+        host.liftMouse();
+        if (up) apps.liftInput();
+        monitorModal = up;
+        Log.i(TAG, "모니터 모달 " + (up ? "뜸: 키와 마우스는 모달로" : "닫힘: 키와 마우스는 모니터 앱으로"));
+        host.updateCursor();
+        changed();
+    }
+
     // ================= 키 =================
     /**
      * 키 하나: KeyEvent 에서 옮겨 담은 요약값(in, 잡기·앱 칸은 여기서 채운다) → 어디로 보낼지.
@@ -195,11 +223,17 @@ final class InputCapture {
         if (k == streamExitKey && first) streamExitKey = KeyEvent.KEYCODE_UNKNOWN;
         in.heldSinceStreamExit = streamExitKey != KeyEvent.KEYCODE_UNKNOWN && k == streamExitKey;
         if (in.heldSinceStreamExit && in.action == KeyEvent.ACTION_UP) streamExitKey = KeyEvent.KEYCODE_UNKNOWN;
+        // 모니터 모달이 삼킨 키 (#19): 모달이 닫힌 뒤에도 눌려 있으면 뗄 때까지 KeyRoute 가 먹는다. 새로 누르면(뗌을 놓쳤다) 잊는다
+        if (first) modalKeys.remove(k);
+        in.monitorModal = monitorModal;
+        in.heldSinceModal = !monitorModal && modalKeys.contains(k);
+        if (in.action == KeyEvent.ACTION_UP) modalKeys.remove(k);
         in.mouseCapture = mouse;
         in.keyboardCapture = keyboard;
         in.phoneTerminal = phoneTerminal;
         apps.fillRoute(in);
         KeyRoute.Route r = KeyRoute.route(in);
+        if (r.kind == KeyRoute.Kind.MONITOR_MODAL && first) modalKeys.add(k);
         if (first) logRoutes(routeTally.count(r.kind, clock.getAsLong()));
         switch (r.kind) {
             case TOGGLE_KEYBOARD: toggleKeyboard(Cause.SHORTCUT); break;

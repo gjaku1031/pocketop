@@ -123,6 +123,16 @@ public final class Notices {
 
     private Allow done(long id) { return finish(id, Outcome.ALLOWED, null) ? Allow.DONE : Allow.GONE; }
 
+    /**
+     * 모니터 모달의 '하기' (#19, ADR-0038): {@link DeckRequest.Kind#ACT} 만 끝낸다. 생체 확인을 지나야 하는 허용과 비밀값은
+     * 이 길로 끝나지 않는다: 모니터의 키와 마우스는 앱과 같은 uid 의 게스트나 {@code adb input} 이 흉내 낼 수 있다 (결정 68).
+     * 끝냈으면 true
+     */
+    public boolean act(long id) {
+        DeckRequest r = request(id);
+        return r != null && r.kind() == DeckRequest.Kind.ACT && finish(id, Outcome.ALLOWED, null);
+    }
+
     /** 거절·나중에·그만 */
     public void deny(long id) { finish(id, Outcome.DENIED, null); }
 

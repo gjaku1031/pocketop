@@ -30,5 +30,6 @@
 | [0033](0033-guest-binaries-same-ubuntu.md) | 게스트 바이너리를 빌드하는 우분투 판 | 채택 |
 | [0034](0034-deck-notices-phone-modal.md) | Deck 알림: 사람의 답은 폰 모달에서만 | 채택 |
 | [0035](0035-settings-screen-same-commands.md) | 설정 화면은 MCP 와 같은 명령을 부른다 | 채택 |
+| [0038](0038-monitor-modal-same-queue.md) | 모니터 모달: 같은 요청의 줄, 모니터에서는 하기와 거절만 | 채택 |
 
 새 ADR 은 0036 부터 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.

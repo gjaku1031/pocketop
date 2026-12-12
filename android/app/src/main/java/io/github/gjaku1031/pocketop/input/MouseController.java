@@ -7,7 +7,8 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
  * 포인터 캡처된 상대 이동 마우스 → 모니터 위 커서. 데스크탑은 컴포지터로, 문라이트는 스트림 PC 로.
- * 모니터 안내 화면(데스크탑이 아직 없음, ADR-0031 결정 3)에서는 Deck 커서만 움직인다: 누를 것이 없다
+ * 모니터 안내 화면(데스크탑이 아직 없음, ADR-0031 결정 3)에서는 Deck 커서만 움직인다: 누를 것이 없다.
+ * 모니터 모달이 떠 있는 동안은 어느 앱으로도 가지 않고 Deck 커서와 모달의 버튼만 움직인다 ({@link Host#modal}, #19)
  */
 public class MouseController {
     public interface Host {
@@ -31,6 +32,16 @@ public class MouseController {
          * 기본은 잡은 채로 본다 (시험의 가짜 화면)
          */
         default boolean deckCursor() { StreamInput s = stream(); return s == null || s.deckCursor(); }
+        /**
+         * 모니터 모달이 떠 있으면 그 마우스 쪽, 아니면 null (#19, 결정 41). 떠 있는 동안 이동·버튼·휠은 데스크탑과 스트림 PC 로
+         * 가지 않는다
+         */
+        default Modal modal() { return null; }
+    }
+
+    /** 모니터 모달의 마우스 쪽: 왼쪽 버튼의 누름과 뗌. (x, y) = 그때의 Deck 커서 자리 (모니터 px) */
+    public interface Modal {
+        void button(float x, float y, boolean down);
     }
 
     final Host host;
@@ -54,6 +65,26 @@ public class MouseController {
     }
 
     int lastButtons;
+    /** 갈 곳이 바뀔 때 누르고 있던 버튼 ({@link #retarget}): 손을 뗄 때까지 없는 것으로 친다 */
+    private int stale;
+
+    /**
+     * 마우스가 갈 곳이 곧 바뀐다 (모니터 모달이 뜨거나 닫힌다, #19). 바뀌기 전에 부른다: 누르고 있던 버튼을 지금 갈 곳에서 떼고,
+     * 손을 뗄 때까지 새 곳에는 누른 것으로 치지 않는다. 그러지 않으면 끌던 버튼이 게스트에 눌린 채 남고, 모달이 뜨기 전에 누른
+     * 버튼이 모달의 버튼을 누른다
+     */
+    public void retarget() {
+        int held = lastButtons;
+        if (held == 0) return;
+        if (host.modal() == null) {
+            StreamInput s = host.stream();
+            io.github.gjaku1031.pocketop.gui.GuiClient g = s == null ? host.gui() : null;
+            if (s != null) streamMove(s, 0, 0, 0);
+            else if (g != null) guiMove(g, 0, 0, 0);
+        }
+        lastButtons = 0;
+        stale = held;
+    }
 
     /**
      * 마우스 지연 재기 (#233, {@link MouseLag}): 이동 하나가 들어온 때와 그 처리가 끝난 때를 받는 곳. 그 사이에 나간 커서 갱신이
@@ -120,11 +151,13 @@ public class MouseController {
         float k = gain();
         // 이미 그 자리면 이동 0 (감도로 나눴다 곱한 소수 오차로 호버만 한 번 더 가지 않게)
         float dx = Math.abs(tx - x) < 0.01f ? 0 : (tx - x) / k, dy = Math.abs(ty - y) < 0.01f ? 0 : (ty - y) / k;
-        captured(false, dx, dy, lastButtons, 0, 0);
+        captured(false, dx, dy, lastButtons | stale, 0, 0);   // 손이 누르고 있는 버튼 그대로 (없는 것으로 치는 것도 그대로 둔다)
     }
 
     /** 진짜 마우스 (MotionEvent 를 푼 것, 단위 테스트는 여기로). 원을 그리는 중에 사람이 움직이거나 누르면 원을 멈춘다: 사람 입력이 이긴다 */
     void captured(boolean scroll, float dx, float dy, int buttons, float v, float h) {
+        // 갈 곳이 바뀔 때 누르고 있던 버튼은 뗄 때까지 없는 것이다 ({@link #retarget}). 휠 사건에는 버튼의 지금 상태가 없다
+        if (!scroll) { stale &= buttons; buttons &= ~stale; }
         if (circle != null && (scroll || dx != 0 || dy != 0 || buttons != lastButtons)) stopCircle("진짜 마우스");
         if (scroll) wheel(v, h);
         else relative(dx, dy, buttons);
@@ -138,6 +171,8 @@ public class MouseController {
 
     /** real = 진짜 마우스. 원 그리기(false)는 커서의 보임을 그대로 둔다 (숨긴 커서를 되살리지 않는다) */
     private void relative(float dx, float dy, int buttons, boolean real) {
+        Modal m = host.modal();
+        if (m != null) { modalMove(m, dx, dy, buttons); if (real) updateCursor(); host.cursorMoved(); return; }
         StreamInput s = host.stream();
         if (s != null) { streamMove(s, dx, dy, buttons); if (real) updateCursor(); host.cursorMoved(); return; }
         io.github.gjaku1031.pocketop.gui.GuiClient g = host.gui();
@@ -148,8 +183,20 @@ public class MouseController {
         host.cursorMoved();
     }
 
-    /** 휠 (v 는 AXIS_VSCROLL 위로 양수, h 는 AXIS_HSCROLL). 모니터 안내에서는 갈 곳이 없다 */
+    /**
+     * 모니터 모달이 떠 있다 (#19): Deck 커서만 움직이고, 왼쪽 버튼의 누름과 뗌을 그 자리와 함께 모달에 알린다. 다른 버튼은 삼킨다.
+     * 모달이 그 답으로 닫히며 {@link #retarget} 을 부를 수 있어 버튼 상태를 먼저 적는다
+     */
+    private void modalMove(Modal m, float dx, float dy, int buttons) {
+        if (dx != 0 || dy != 0) moveBy(dx, dy);
+        int changed = buttons ^ lastButtons;
+        lastButtons = buttons;
+        if ((changed & MotionEvent.BUTTON_PRIMARY) != 0) m.button(x, y, (buttons & MotionEvent.BUTTON_PRIMARY) != 0);
+    }
+
+    /** 휠 (v 는 AXIS_VSCROLL 위로 양수, h 는 AXIS_HSCROLL). 모니터 안내와 모니터 모달에서는 갈 곳이 없다 */
     void wheel(float v, float h) {
+        if (host.modal() != null) { updateCursor(); host.cursorMoved(); return; }
         StreamInput s = host.stream();
         if (s != null) { s.wheel(v, h); updateCursor(); host.cursorMoved(); return; }
         io.github.gjaku1031.pocketop.gui.GuiClient g = host.gui();

@@ -212,6 +212,9 @@
     <string name="notice_no_lock_text">화면 잠금을 설정해야 허용할 수 있어요. 폰에 PIN 이나 지문을 설정한 뒤 다시 해 주세요</string>
     <string name="notice_skip_on">개발판: 생체 확인을 건너뛰는 중이에요. \'허용\' 을 누르면 바로 실행돼요</string>
     <string name="notice_secret_text">값은 Pocketop 안에서만 쓰고 Claude 에게 가지 않아요.</string>
+    <string name="notice_monitor_ok">확인</string>
+    <string name="notice_monitor_confirm">폰에서 확인하세요</string>
+    <string name="notice_monitor_enter">폰에서 입력하세요</string>
     <string name="notice_install_title">Pocketop %1$d 설치</string>
     <string name="notice_install_text">안드로이드의 설치 확인 창을 열어요. 설치하면 Pocketop 이 다시 떠 터미널·데스크탑 세션이 끊겨요.</string>
     <string name="notice_install_yes">설치</string>
@@ -505,6 +508,7 @@
     <string name="setting_auto_start">자동 시작</string>
     <string name="setting_keep_awake">화면 꺼져도 세션 유지</string>
     <string name="setting_pacesetter">모니터를 기준 화면으로 (무선 디버깅)</string>
+    <string name="setting_monitor_notices">모니터에서도 알림 받기</string>
     <string name="setting_monitor_hz">모니터 주사율 (60 이 아니면 꽂는 순간 걸기, 무선 디버깅, 다음 꽂기부터)</string>
     <string name="setting_hz_60">60Hz (경주 끔)</string>
     <string name="setting_camera">웹캠 카메라 (쓰는 중에도 바로, 다른 렌즈·USB 는 폰 타일에서)</string>

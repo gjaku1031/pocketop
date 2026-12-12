@@ -195,6 +195,23 @@ class NoticesTest {
         assertEquals(2, notices.waiting().size());
     }
 
+    @Test void 모니터의_하기_길은_하기_요청만_끝낸다() {
+        // 모니터의 키와 마우스는 게스트나 adb input 이 흉내 낼 수 있다: 생체 확인이 있어야 하는 허용이 이 길로 끝나면 안 된다 (#19, ADR-0038)
+        List<Notices.Answer> got = new ArrayList<>();
+        long approve = notices.post(DeckRequest.approve("위험", ""), got::add);
+        long secret = notices.post(DeckRequest.secret("비밀번호", "", "칸"), got::add);
+        long show = notices.post(DeckRequest.show("pin", "번호", "", "1234"), got::add);
+        assertFalse(notices.act(approve));
+        assertFalse(notices.act(secret));
+        assertFalse(notices.act(show));
+        assertTrue(got.isEmpty());
+        assertEquals(3, notices.waiting().size());
+        long act = notices.post(DeckRequest.act("install", "새 판", "", "설치"), got::add);
+        assertTrue(notices.act(act));
+        assertEquals(Outcome.ALLOWED, got.get(0).outcome());
+        assertFalse(notices.act(act), "끝난 요청");
+    }
+
     // ================= 비밀값 =================
     @Test void 비밀값은_묻는_쪽에만_가고_저장한_것에_없다() throws Exception {
         CompletableFuture<char[]> got = CompletableFuture.supplyAsync(() -> {

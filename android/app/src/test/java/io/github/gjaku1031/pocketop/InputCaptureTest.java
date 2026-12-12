@@ -27,9 +27,11 @@ class InputCaptureTest {
         @Override public void stopCircle(String why) { log.add("circle stop"); }
         @Override public void flushText() { log.add("flush"); }
         @Override public void updateCursor() { mouse.updateCursor(); }
+        @Override public void liftMouse() { log.add("lift mouse"); }
     };
     private final InputCapture.Apps apps = new InputCapture.Apps() {
         @Override public void releaseInput() { log.add("release"); }
+        @Override public void liftInput() { log.add("lift keys"); }
         @Override public void fillRoute(KeyRoute.Input in) { in.moonlightApp = moonlight; in.guiApp = !moonlight; }
         @Override public void streamDisconnect() { log.add("disconnect"); moonlight = false; pcCursor = false; }
         @Override public boolean pcCursor() { return pcCursor; }
@@ -232,5 +234,76 @@ class InputCaptureTest {
         samsung.fail = false;
         grab.set(true);
         assertEquals(List.of("삼성 on"), log);
+    }
+
+    // ================= 모니터 모달 (#19) =================
+    private static KeyRoute.Input up(int code) {
+        KeyRoute.Input in = down(code);
+        in.action = KeyEvent.ACTION_UP;
+        return in;
+    }
+
+    private static KeyRoute.Input repeat(int code) {
+        KeyRoute.Input in = down(code);
+        in.repeat = 1;
+        return in;
+    }
+
+    @Test void 모니터_모달이_뜨면_앱에_눌러_둔_것을_떼고_키는_모달로_간다() {
+        capture.monitorModal(true);
+        assertEquals(List.of("lift mouse", "lift keys", "changed"), log, "마우스 버튼은 갈 곳이 바뀌기 전에, 키는 게스트가 되풀이하지 않게");
+        assertEquals(KeyRoute.Kind.MONITOR_MODAL, capture.route(down(KeyEvent.KEYCODE_A)).kind);
+        assertEquals(KeyRoute.Kind.MONITOR_MODAL, capture.route(up(KeyEvent.KEYCODE_A)).kind);
+        log.clear();
+        capture.monitorModal(true);
+        assertEquals(List.of(), log, "이미 떠 있으면 아무 일 없다");
+        capture.monitorModal(false);
+        assertEquals(List.of("lift mouse", "changed"), log, "닫힐 때는 모달에서 누른 버튼만 없던 일로");
+        assertEquals(KeyRoute.Kind.GUI, capture.route(down(KeyEvent.KEYCODE_A)).kind);
+    }
+
+    @Test void 모달에_답한_키를_누르고_있으면_닫힌_뒤에도_뗄_때까지_먹는다() {
+        capture.monitorModal(true);
+        assertEquals(KeyRoute.Kind.MONITOR_MODAL, capture.route(down(KeyEvent.KEYCODE_ENTER)).kind);
+        capture.monitorModal(false);   // 그 Enter 로 답해 닫혔다
+        assertEquals(KeyRoute.Kind.CONSUME, capture.route(repeat(KeyEvent.KEYCODE_ENTER)).kind, "반복이 데스크탑에 Enter 로 가지 않는다");
+        assertEquals(KeyRoute.Kind.GUI, capture.route(down(KeyEvent.KEYCODE_A)).kind, "다른 키는 전처럼");
+        assertEquals(KeyRoute.Kind.CONSUME, capture.route(up(KeyEvent.KEYCODE_ENTER)).kind);
+        assertEquals(KeyRoute.Kind.GUI, capture.route(down(KeyEvent.KEYCODE_ENTER)).kind, "뗀 뒤 다시 누른 Enter 는 데스크탑으로");
+    }
+
+    @Test void 모달에서_누르고_뗀_키는_닫힌_뒤에_남지_않는다() {
+        capture.monitorModal(true);
+        capture.route(down(KeyEvent.KEYCODE_J));
+        capture.route(up(KeyEvent.KEYCODE_J));
+        capture.monitorModal(false);
+        assertEquals(KeyRoute.Kind.GUI, capture.route(repeat(KeyEvent.KEYCODE_J)).kind);
+    }
+
+    @Test void 뗌을_놓친_키는_새로_누르면_잊는다() {
+        capture.monitorModal(true);
+        capture.route(down(KeyEvent.KEYCODE_ENTER));
+        capture.monitorModal(false);   // 뗌이 오지 않았다 (키보드가 그새 떨어졌다)
+        assertEquals(KeyRoute.Kind.GUI, capture.route(down(KeyEvent.KEYCODE_ENTER)).kind);
+        assertEquals(KeyRoute.Kind.GUI, capture.route(up(KeyEvent.KEYCODE_ENTER)).kind);
+    }
+
+    @Test void 모달이_떠_있어도_잡기_단축키는_듣고_키보드를_놓으면_키는_폰으로() {
+        capture.monitorModal(true);
+        assertEquals(KeyRoute.Kind.TOGGLE_KEYBOARD, capture.route(ctrlAltShift(down(KeyEvent.KEYCODE_K))).kind);
+        assertFalse(capture.keyboard());
+        assertEquals(KeyRoute.Kind.SYSTEM, capture.route(down(KeyEvent.KEYCODE_ENTER)).kind, "키보드를 놓았으면 모달도 받지 않는다");
+    }
+
+    @Test void 문라이트에서도_모달이_떠_있으면_Deck_커서가_보이고_키는_PC_로_가지_않는다() {
+        moonlight = true;
+        pcCursor = true;
+        mouse.updateCursor();
+        assertFalse(mouse.visible());
+        capture.monitorModal(true);
+        assertTrue(mouse.visible(), "모달의 버튼을 가리킬 커서");
+        assertEquals(KeyRoute.Kind.MONITOR_MODAL, capture.route(down(KeyEvent.KEYCODE_W)).kind);
+        capture.monitorModal(false);
+        assertFalse(mouse.visible(), "닫히면 다시 PC 커서 하나");
     }
 }

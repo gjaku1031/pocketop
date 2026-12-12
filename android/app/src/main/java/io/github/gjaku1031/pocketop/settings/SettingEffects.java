@@ -38,6 +38,8 @@ public final class SettingEffects {
         void hangulToggle();
         void deckColor();
         void language();
+        /** 모니터에서도 알림 받기 (#19): 끄면 떠 있는 모니터 모달과 구석 알림을 닫고, 켜면 기다리는 요청을 띄운다 */
+        void monitorNotices();
     }
 
     /**
@@ -70,6 +72,7 @@ public final class SettingEffects {
         row(DeckSettings.KEEP_AWAKE,          Apps::keepAwake,       null);
         row(DeckSettings.PACESETTER,          Apps::pacesetter,      null);
         row(DeckSettings.MONITOR_HZ,          Apps::monitorHz,       null);
+        row(DeckSettings.MONITOR_NOTICES,     null,                  Screen::monitorNotices);
         row(DeckSettings.MIC_DEVICE,          Apps::mic,             null);
         row(DeckSettings.CAMERA_FACING,       Apps::camera,          null);
         row(DeckSettings.CAMERA_ORIENTATION,  Apps::camera,          null);

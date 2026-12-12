@@ -50,6 +50,12 @@ final class ModalRule {
      */
     boolean takes(long startedAt) { return startedAt - since >= GUARD_MS; }
 
+    /**
+     * 그때 답이 아닌 키를 쳤다 (모니터 모달, #19): 글을 치는 중이다. 그 키부터 다시 {@link #GUARD_MS} 동안 답을 받지 않는다.
+     * 창이 뜬 줄 모르고 이어 친 글의 Enter 가 답이 되지 않게
+     */
+    void typed(long at) { since = Math.max(since, at); }
+
     private Shown pick(List<Notices.Waiting> waiting) {
         Set<Long> alive = new HashSet<>();
         for (Notices.Waiting w : waiting) alive.add(w.id());

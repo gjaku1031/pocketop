@@ -107,8 +107,10 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         @Override public void stopCircle(@NotShown("로그") String why) { mouse.stopCircle(why); }
         @Override public void flushText() { guiText.flush(); }
         @Override public void updateCursor() { mouse.updateCursor(); }
+        @Override public void liftMouse() { mouse.retarget(); }
     }, new InputCapture.Apps() {
         @Override public void releaseInput() { session.apps().releaseInput(); }
+        @Override public void liftInput() { session.apps().liftInput(); }
         @Override public void fillRoute(KeyRoute.Input in) { session.apps().fillRoute(in); }
         @Override public void streamDisconnect() { session.apps().streamDisconnect(); }
         @Override public boolean pcCursor() {
@@ -531,6 +533,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         @Override public void look() { applyLook(true); }
         @Override public void hangulToggle() { applyHangulToggle(); }
         @Override public void deckColor() { deck.paint(); }
+        @Override public void monitorNotices() { if (presentation != null) presentation.modal.settingChanged(); }
         @Override public void language() {
             deck.relabel();
             session.apps().refreshNotice();   // 모니터 안내 글
@@ -847,6 +850,11 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
                 return session.apps().key(r.kind, new MonitorApps.Key(k, e.getScanCode(), e.getDeviceId(), down,
                         e.getAction() == KeyEvent.ACTION_UP, e.getRepeatCount(), streamModifiers(e), e.getEventTime(), System.nanoTime(), hk));
             case TEXT_SIZE: phoneTerminal.resizeText(r.textDelta); return true;   // 폰 터미널이 열려 있을 때만 온다 (#101)
+            // 모니터 모달 (#19): 답인지는 모달이 정하고, 아닌 키도 여기서 먹는다 (게스트와 스트림 PC 로 가지 않는다)
+            case MONITOR_MODAL:
+                if (down && presentation != null)
+                    presentation.modal.key(k, !(in.ctrl || in.alt || in.shift || in.meta), e.getRepeatCount() == 0, e.getEventTime());
+                return true;
             default: return true;
         }
     }
@@ -863,6 +871,9 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     @Override public android.graphics.Rect streamRect() {
         return presentation == null || presentation.moonView == null ? new android.graphics.Rect() : presentation.moonRect();
     }
+    /** 모니터 모달의 마우스 쪽 (#19): 떠 있는 동안 왼쪽 버튼이 모달의 버튼을 누른다 */
+    private final MouseController.Modal modalPointer = (x, y, down) -> { if (presentation != null) presentation.modal.pointer(x, y, down); };
+    @Override public MouseController.Modal modal() { return capture.monitorModal() ? modalPointer : null; }
     /** 폰 터미널의 복사 (OSC 52) */
     void copy(String text) {
         // 폰 클립보드에 넣는 길은 ClipboardHub 하나 ('복사했어요' 팝업을 숨기는 표시, #407)

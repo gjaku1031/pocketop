@@ -26,6 +26,7 @@
 - 게스트 GPU 는 zink → DD-Turnip → KGSL 이다. 컴포지터는 따로 adrenotools 로 올린 Turnip 을 쓴다 ([ADR-0006](adr/0006-guest-gpu-path.md)).
 - 컴포지터를 켤 때 `nativeSetFpsLimit(-1)`·`nativeSetZeroCopy(true)`·`nativeSetDisplayBufferDriver(true)` 를 빠뜨리면 안 된다.
 - 레이어는 위에서부터 모니터 창(평소 비어 합성에서 빠진다), 커서 레이어, 화면 레이어다. 셋이 다 보이면 GPU 합성으로 떨어져 느려진다 ([F-23](FINDINGS.md#f-23)).
+- 모니터 창에 그리는 것은 모니터 안내, 모니터 모달, 구석 알림뿐이고 모두 떠 있는 동안만 뷰가 있다. 늘 보이는 것을 모니터 창에 더하지 않는다.
 - 게스트의 `/run/deck` 은 앱의 `files/.wayland-rt` 다. 소켓과 파이프가 여기 있다.
 
 **모니터 앱**(`MonitorApps`)은 데스크탑과 문라이트 중 무엇이 앞인지 정한다. 앱마다 다른 일은 `DesktopApp`·`MoonlightApp` 이 한다. 데스크탑을 보일 수 없으면 `MonitorNotice` 가 까닭을 정해 안내 화면을 띄운다. 백업이나 우분투 다시 깔기는 `MonitorApps.hold(까닭)` 으로 데스크탑을 내린다.
@@ -47,8 +48,8 @@ DisplayManager ─┐
 ## 입력
 
 ```
-DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터미널 · 데스크탑 · 스트림 PC · 폰
-포인터 캡처 ─▶ MouseController ─▶ 데스크탑(절대 좌표) · 스트림 PC(이동량)
+DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터미널 · 모니터 모달 · 데스크탑 · 스트림 PC · 폰
+포인터 캡처 ─▶ MouseController ─▶ 모니터 모달(왼쪽 버튼) · 데스크탑(절대 좌표) · 스트림 PC(이동량)
 ```
 
 - `KeyRoute` 는 키를 어디로 보낼지만 정하는 순수 함수다. **규칙의 순서가 곧 뜻이다.** 폰 터미널이 열려 있으면 가장 먼저 받는다.
@@ -58,6 +59,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 - 마우스 이동은 박자에 모으지 않고 오는 대로 받는다 (`requestUnbufferedDispatch`). 커서는 작은 레이어의 자리만 옮긴다 (`DeckCursor`, `CursorLayer`). 모니터 창에 그리면 움직일 때마다 창 전체가 다시 올라간다.
 - **보이는 커서의 자리는 늘 누르는 자리다.** 앞당겨 그리지 않는다 ([F-31](FINDINGS.md#f-31)).
 - 잡기를 놓거나 화면이 꺼지면 눌러 둔 키와 버튼을 모두 뗀다.
+- 모니터 모달이 떠 있는 동안 모니터 앱으로 가던 키와 마우스는 모두 모달로 간다 (`KeyRoute` 의 `MONITOR_MODAL` 칸, `MouseController.Host.modal`). 뜰 때 앱에 눌러 둔 것을 떼고, 모달이 삼킨 것은 닫힌 뒤에도 손을 뗄 때까지 앱에 가지 않는다. 모니터 앱으로 가는 새 입력 길을 만들면 이 둘을 지나게 한다.
 
 ## 게임 스트리밍 (`moonlight/`)
 
@@ -106,11 +108,14 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 ```
 명령 ─ NoticePhone ─┐                    ┌▶ 폰 모달 (PhoneModal) ─▶ 생체 확인 (AndroidUnlock)
-앱   ─ post ────────┴▶ Notices(요청의 줄) ─┼▶ 시스템 알림 (SystemNotice, 앱이 안 보일 때)
+앱   ─ post ────────┴▶ Notices(요청의 줄) ─┼▶ 모니터 모달 (MonitorModal, 모니터 화면이 있는 동안)
+                                         ├▶ 시스템 알림 (SystemNotice, 앱이 안 보일 때)
                                          └▶ 알림 타일 · 지난 알림 페이지 (NoticeBoard)
 ```
 
 - 사람의 답이 필요한 새 일은 `DeckRequest` 의 종류 가운데 하나로 묻는다. 따로 시스템 알림에 버튼을 달지 않는다.
+- 모니터 모달이 끝낼 수 있는 것은 하기(`ACT`)와 거절뿐이다. 허용과 비밀값은 폰 모달에서만 끝난다: 모니터의 키와 마우스는 게스트가 흉내 낼 수 있다. 무엇이 답이 되는지는 `MonitorModalRule` 하나가 정하고, 거기에 허용을 더하지 않는다 ([ADR-0038](adr/0038-monitor-modal-same-queue.md)).
+- 답이 필요 없는 알림은 머리줄의 잠깐 알림(`PhoneHeadline.toast`)으로 낸다. 모니터 구석에도 같은 것이 뜬다.
 - 무선 디버깅 페어링 코드만 알림의 답장 칸으로 받는다. 까닭은 [ADR-0034](adr/0034-deck-notices-phone-modal.md).
 
 ## 게스트 우분투

@@ -17,6 +17,7 @@ import io.github.gjaku1031.pocketop.ui.IdleView;
  * 외부 모니터 전체화면 (ADR-0031 결정 1). 모니터 앱 module({@link MonitorApps})이 정한 앞에 따라:
  *  - 데스크탑: 컴포지터가 그리는 SurfaceView (게스트 Chrome 도 그 안). 보일 수 없는 동안은 그 위에 모니터 안내 ({@link MonitorNotice}, IdleView)
  *  - 문라이트: 디코더가 그리는 SurfaceView, 영상이 오기 전에는 그 위에 IdleView 로 상태 글
+ * 그 위에 모니터 모달과 구석 알림 ({@link io.github.gjaku1031.pocketop.notice.MonitorModal}, #19): 평소에는 없는 것과 같다.
  * 그 위에 Deck 커서 (커서 레이어, 안 될 때 오버레이). 커서를 어디에 어떻게 그릴지는 Deck 커서 module({@link DeckCursor})이 정하고,
  * 이 화면은 상태(Surface 가 생기고 사라짐, 앞 화면과 덮임, 배치)만 알린다 (#443).
  * 이 화면이 있는 동안 위 막대 값의 들여다보기가 돈다 ({@link DesktopBarFeed}).
@@ -32,6 +33,8 @@ public class MonitorPresentation extends Presentation {
     android.view.SurfaceView guiView;
     /** 문라이트 영상 (스트림의 디코더가 여기에 그린다). Surface 만 빌려주고 연결은 세션의 {@code MoonlightStream} 이 갖는다 */
     android.view.SurfaceView moonView;
+    /** 모니터 모달과 구석 알림 (#19, ADR-0038): 기다리는 요청의 줄은 폰 모달과 같은 것이다 */
+    io.github.gjaku1031.pocketop.notice.MonitorModal modal;
     private FrameLayout root;
     /** Deck 커서 module (Activity 의 것): 이 화면은 상태만 알린다 */
     private final DeckCursor<android.view.SurfaceView> cursor;
@@ -103,6 +106,18 @@ public class MonitorPresentation extends Presentation {
         act.gui.onServiceRestarted = onServiceRestarted;
         act.gui.onDesktopState = onDesktopState;
         act.gui.onChromeShown = onChromeShown;
+        // 모니터 모달: 모니터 앱의 화면과 안내 위, 커서 아래. 떠 있지 않으면 그리는 것이 없어 창의 투명 영역을 막지 않는다 (F-23)
+        modal = new io.github.gjaku1031.pocketop.notice.MonitorModal(getContext(), io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act),
+                new io.github.gjaku1031.pocketop.notice.MonitorModal.Host() {
+                    @Override public boolean enabled() {
+                        return "on".equals(act.settings.getString(io.github.gjaku1031.pocketop.settings.DeckSettings.MONITOR_NOTICES));
+                    }
+                    @Override public void shown(boolean up) {
+                        act.capture.monitorModal(up);
+                        sendScreen();   // 커서를 맡는 쪽이 바뀐다: 커서 레이어는 모니터 창 아래라 모달에 가린다
+                    }
+                });
+        root.addView(modal.layer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         overlay = new OverlayView(getContext(), cursor);
         root.addView(overlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         // 오버레이의 크기·자리가 바뀌면 커서 module 에 (해상도가 바뀜: 커서를 새 크기 안으로)
@@ -110,6 +125,29 @@ public class MonitorPresentation extends Presentation {
         setContentView(root);
         cursor.bind(overlay);
         applyApp();
+    }
+
+    /**
+     * 모니터 모달은 창이 붙은 뒤에 켠다. 창을 붙이지 못하면(모니터가 그새 빠졌다) {@code super.show} 가 던지고 onStop 도 오지 않는다:
+     * onCreate 에서 켰다면 보이지 않는 모달이 키를 쥔 채 남는다
+     */
+    @Override
+    public void show() {
+        super.show();
+        modal.start();
+        session.headline().removeObserver(onHeadline);
+        session.headline().addObserver(onHeadline);
+        applyCorner();
+    }
+
+    /** 머리줄의 잠깐 알림이 오거나 사라졌다 (아무 스레드에서나 온다) */
+    private final Runnable onHeadline = () -> root.post(this::applyCorner);
+
+    /** 답이 필요 없는 알림은 모니터 구석에도 잠깐 (#19, 결정 41): 폰 머리줄의 잠깐 알림과 같은 것, 같은 수명 */
+    private void applyCorner() {
+        if (closed) return;
+        PhoneHeadline.Brief b = session.headline().brief();
+        modal.corner(b == null ? null : b.text(), b != null && b.warn());
     }
 
     private final Runnable onServiceRestarted = () -> root.post(this::replaceGuiView);
@@ -268,7 +306,8 @@ public class MonitorPresentation extends Presentation {
     /** 커서 module 에 앞 화면과 덮임을 알린다 (#443). 모니터 앱·상태 글 화면이 바뀔 때 */
     private void sendScreen() {
         if (closed) return;
-        cursor.screen(shownScreen(), idle.getVisibility() == View.VISIBLE, session.monitorApp() == MonitorApp.DESKTOP);
+        // 모니터 모달이 떠 있으면 상태 글 화면이 덮은 것과 같다: 화살표를 모달 위(오버레이)에 그린다
+        cursor.screen(shownScreen(), idle.getVisibility() == View.VISIBLE || modal.up(), session.monitorApp() == MonitorApp.DESKTOP);
         sendLayout();
     }
 
@@ -319,6 +358,8 @@ public class MonitorPresentation extends Presentation {
     protected void onStop() {
         DesktopBarFeed.of(session).stop();
         root.removeCallbacks(recheckNotice);
+        session.headline().removeObserver(onHeadline);
+        modal.stop();   // 떠 있었으면 키와 마우스를 모니터 앱으로 돌려준다
         closed = true;
         cursor.unbind();
         // 이 화면이 건 컴포지터 알림을 푼다 (그새 다음 화면이 걸었으면 그대로)

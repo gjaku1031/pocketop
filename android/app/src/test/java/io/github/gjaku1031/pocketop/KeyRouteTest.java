@@ -294,4 +294,61 @@ class KeyRouteTest {
         noCtrl.phoneTerminal = true;
         assertEquals("PHONE_TERMINAL", route(noCtrl), "Ctrl 없는 '-' 는 셸로");
     }
+
+    // ================= 모니터 모달 (#19) =================
+    private static KeyRoute.Input modal(KeyRoute.Input in) { in.monitorModal = true; return in; }
+
+    private static KeyRoute.Input moon(KeyRoute.Input in) { in.guiApp = false; in.moonlightApp = true; return in; }
+
+    @Test void 모니터_모달이_떠_있으면_데스크탑으로_갈_키는_모두_모달로() {
+        for (int k : new int[]{KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_F2, KeyEvent.KEYCODE_SHIFT_LEFT,
+                KeyEvent.KEYCODE_MOVE_HOME}) {
+            assertEquals("MONITOR_MODAL", route(modal(key(k))), KeyEvent.keyCodeToString(k));
+            assertEquals("MONITOR_MODAL", route(up(modal(key(k)))), "뗌도");
+        }
+        assertEquals("MONITOR_MODAL", route(modal(meta(key(KeyEvent.KEYCODE_E)))), "⌘ 조합도 게스트로 가지 않는다");
+        KeyRoute.Input space = modal(ctrl(key(KeyEvent.KEYCODE_SPACE)));
+        space.hangulToggle = true;
+        assertEquals("MONITOR_MODAL", route(space), "한/영도");
+    }
+
+    @Test void 모니터_모달이_떠_있으면_문라이트의_키도_PC_로_가지_않는다() {
+        assertEquals("MONITOR_MODAL", route(modal(moon(key(KeyEvent.KEYCODE_W)))));
+        assertEquals("MONITOR_MODAL", route(up(modal(moon(key(KeyEvent.KEYCODE_W))))));
+        KeyRoute.Input space = modal(moon(ctrl(key(KeyEvent.KEYCODE_SPACE))));
+        space.hangulToggle = true;
+        assertEquals("MONITOR_MODAL", route(space), "PC 의 한/영 키도 보내지 않는다");
+    }
+
+    @Test void 모니터_모달이_떠_있어도_볼륨_전원과_Deck_단축키는_그대로() {
+        assertEquals("SYSTEM", route(modal(key(KeyEvent.KEYCODE_VOLUME_UP))));
+        assertEquals("SYSTEM", route(modal(key(KeyEvent.KEYCODE_POWER))));
+        assertEquals("SYSTEM", route(modal(key(KeyEvent.KEYCODE_HOME))), "안드로이드의 홈 키는 문라이트에서처럼 폰으로");
+        KeyRoute.Input k = modal(shift(ctrl(key(KeyEvent.KEYCODE_K))));
+        k.alt = true;
+        assertEquals("TOGGLE_KEYBOARD", route(k));
+        KeyRoute.Input q = modal(moon(shift(ctrl(key(KeyEvent.KEYCODE_Q)))));
+        q.alt = true;
+        assertEquals("STREAM_DISCONNECT", route(q));
+    }
+
+    @Test void 키보드를_놓았으면_모니터_모달이_떠_있어도_키는_안드로이드로() {
+        KeyRoute.Input in = modal(key(KeyEvent.KEYCODE_ENTER));
+        in.keyboardCapture = false;
+        assertEquals("SYSTEM", route(in));
+    }
+
+    @Test void 폰_터미널이_열려_있으면_모니터_모달보다_폰_터미널이_먼저다() {
+        KeyRoute.Input in = modal(key(KeyEvent.KEYCODE_ENTER));
+        in.phoneTerminal = true;
+        assertEquals("PHONE_TERMINAL", route(in));
+    }
+
+    @Test void 모달이_삼킨_키는_닫힌_뒤_뗄_때까지_먹는다() {
+        KeyRoute.Input in = key(KeyEvent.KEYCODE_ENTER);
+        in.heldSinceModal = true;
+        in.repeat = 3;
+        assertEquals("CONSUME", route(in));
+        assertEquals("CONSUME", route(up(in)));
+    }
 }

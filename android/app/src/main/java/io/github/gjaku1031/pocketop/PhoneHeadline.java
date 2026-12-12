@@ -115,11 +115,29 @@ final class PhoneHeadline {
     /** 지금 맨 앞에 보일 것: 살아 있는 주황 알림, 회색 알림, 마지막 진행 글 차례 (없으면 null) */
     private synchronized Shown toastNow() {
         long now = clock.nowMs();
-        if (orange != null && orange.alive(now)) return orange;
-        if (gray != null && gray.alive(now)) return gray;
+        Shown t = alive(now);
+        if (t != null) return t;
         String last = null;
-        for (String t : progress.values()) last = t;
+        for (String p : progress.values()) last = p;
         return last == null ? null : new Shown(Toast.INFO, last, now);
+    }
+
+    /** 살아 있는 잠깐 알림: 주황이 회색보다 앞. this 잠금 */
+    private Shown alive(long now) {
+        if (orange != null && orange.alive(now)) return orange;
+        return gray != null && gray.alive(now) ? gray : null;
+    }
+
+    /** 잠깐 알림 하나 (모니터 구석에도 같은 것을 보인다, #19) */
+    record Brief(String text, boolean warn) { }
+
+    /**
+     * 지금 살아 있는 잠깐 알림 (없으면 null). 머리줄과 달리 진행 글은 넣지 않는다: 끝날 때까지 남는 글이라 잠깐 뜨는 알림이 아니다.
+     * 알림이 오고 사라질 때 듣는 쪽({@link #addObserver})이 불린다
+     */
+    synchronized Brief brief() {
+        Shown t = alive(clock.nowMs());
+        return t == null ? null : new Brief(t.text, t.kind == Toast.WARN);
     }
 
     /** 우분투(게스트)가 어디까지 됐는지, 머리줄과 타일에 필요한 만큼만 */

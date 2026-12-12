@@ -37,6 +37,11 @@ public final class DeckSettings {
      */
     public static final String PACESETTER = "pacesetter";
     /**
+     * 모니터에서도 알림 받기 "on"/"off" (#19, 기본 켬, 결정 41): 켜면 기다리는 요청이 모니터 모달로, 잠깐 알림이 모니터 구석에도 뜬다.
+     * 끄면 폰에만 뜬다. ITEMS 의 선택 항목
+     */
+    public static final String MONITOR_NOTICES = "monitorNotices";
+    /**
      * 모니터 주사율: 정수 Hz 글 "60"·"120"·"144" 또는 커스텀({@value #MONITOR_HZ_MIN}~{@value #MONITOR_HZ_MAX} 정수) (#270·#389, 기본 120,
      * ADR-0030 개정). 60 이 아니면 모니터를 꽂는 순간 연결 순간 경주로 그 주사율의 모드를 건다 (셸 uid 의 상주, 무선 디버깅이 켜져 있어야
      * 한다). 모니터가 그 주사율(±1Hz)의 모드를 내놓지 않으면 걸지 않고 선호 모드로 붙는다 (상주 로그·{@code race status} 한 줄).
@@ -175,6 +180,7 @@ public final class DeckSettings {
                     new Object[]{R.string.setting_toggle_auto, "Ctrl+Space", "Shift+Space", R.string.setting_toggle_lang_key, R.string.setting_off}, "auto"),
             new Choice(KEEP_AWAKE, R.string.setting_keep_awake, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(PACESETTER, R.string.setting_pacesetter, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
+            new Choice(MONITOR_NOTICES, R.string.setting_monitor_notices, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(MONITOR_HZ, R.string.setting_monitor_hz, new String[]{"60", "120", "144"},
                     new Object[]{R.string.setting_hz_60, "120Hz", "144Hz"}, "120", MONITOR_HZ_MIN, MONITOR_HZ_MAX),
             new Choice(CAMERA_FACING, R.string.setting_camera, new String[]{"front", "back", "off"},

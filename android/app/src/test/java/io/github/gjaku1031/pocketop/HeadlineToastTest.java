@@ -164,6 +164,18 @@ class HeadlineToastTest {
         assertEquals(2, n[0], "같은 글·없는 열쇠의 끝은 다시 알리지 않는다");
     }
 
+    @Test void 모니터_구석에_보일_잠깐_알림은_살아_있는_것만이고_진행_글은_아니다() {
+        assertNull(head.brief());
+        head.progress("backup", "백업 중");
+        assertNull(head.brief(), "진행 글은 끝날 때까지 남는 글이라 잠깐 알림이 아니다 (#19)");
+        head.toast(Toast.INFO, "백업을 내보냈어요");
+        assertEquals(new PhoneHeadline.Brief("백업을 내보냈어요", false), head.brief());
+        head.toast(Toast.WARN, "Chrome 을 열지 못했어요");
+        assertEquals(new PhoneHeadline.Brief("Chrome 을 열지 못했어요", true), head.brief(), "경고가 앞");
+        now += PhoneHeadline.TOAST_MS;
+        assertNull(head.brief(), "수명이 끝나면 걷는다");
+    }
+
     @Test void 종류는_디버그_이름으로도() {
         assertNull(Toast.of("progress"), "진행 글은 열쇠가 있는 다른 길");
         assertEquals(Toast.INFO, Toast.of("info"));

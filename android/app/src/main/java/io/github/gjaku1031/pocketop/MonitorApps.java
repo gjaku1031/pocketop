@@ -173,6 +173,15 @@ final class MonitorApps {
      */
     void releaseInput() { moonlight.releasePcKeys(); }
 
+    /**
+     * 모니터 모달이 떴다 (#19): 그동안의 키는 모달이 받아 뗌이 앱에 가지 않는다. 데스크탑에 눌러 둔 키도 뗀다 (조합 중 글자는 확정한다):
+     * 게스트는 뗌이 올 때까지 그 키를 되풀이한다. 스트림 PC 의 키·버튼은 {@link #releaseInput} 과 같다
+     */
+    void liftInput() {
+        if (desktop != null) desktop.releaseKeys();
+        moonlight.releasePcKeys();
+    }
+
     /** 마우스가 갈 컴포지터: 데스크탑이 앞일 때만 */
     io.github.gjaku1031.pocketop.gui.GuiClient gui() { Adapter a = adapter(app); return a == null ? null : a.gui(); }
 
