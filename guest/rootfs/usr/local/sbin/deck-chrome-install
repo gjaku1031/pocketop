@@ -1,5 +1,7 @@
 #!/bin/bash
-# Deck: Google Chrome 을 사용자가 직접 설치한다 (#230). 앱은 Chrome 을 받아 주지 않는다 — Chrome 은 Google 의 약관에 동의한 사람이
+# Deck: Google Chrome 을 사용자가 직접 설치한다 (#230). usage: deck-chrome-install [--agreed]
+# --agreed: 앱이 폰 모달에서 약관을 보이고 동의를 받은 뒤 부른다 (설정 › 우분투, #17). 터미널에서는 여기서 묻는다.
+# 앱은 Chrome 을 받아 주지 않는다 — Chrome 은 Google 의 약관에 동의한 사람이
 # Google 에서 직접 받는 프로그램이라, 약관을 보여 주고 사용자가 '예' 를 친 뒤에만 Google 서버에서 받는다.
 # 설치하면 Chrome 의 패키지가 Google 의 apt 저장소(/etc/apt/sources.list.d/google-chrome.sources)를 스스로 더해, 그 뒤로는 apt upgrade 로 올라간다.
 # 데스크탑에서는 Deck 설정이 들어간 /usr/local/bin/deck-chrome 으로 뜬다 (앱이 켤 때마다 넣는다).
@@ -7,10 +9,12 @@ set -euo pipefail
 # 글은 앱의 언어로 (#12): 앱이 DECK_LANG 을 넘기고, 없으면 LANG. t·say 는 (한국어, 영어)
 case ${DECK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
 t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+say() { printf '== '; t "$@"; }
 URL=https://dl.google.com/linux/direct/google-chrome-stable_current_arm64.deb
 DEB=/var/cache/deck/google-chrome-stable_current_arm64.deb
 
-[ -e /usr/bin/startplasma-wayland ] || { t "먼저 Pocketop 의 '우분투 설치·관리'에서 데스크탑을 설치하세요 (Chrome 은 데스크탑 안에서 떠요)." "Install the Ubuntu desktop in Pocketop first (Chrome runs inside the desktop)." >&2; exit 1; }
+[ -e /usr/bin/startplasma-wayland ] || { t "먼저 Pocketop 의 설정 › 우분투에서 데스크탑을 설치하세요 (Chrome 은 데스크탑 안에서 떠요)." "Install the desktop in Pocketop under Settings › Ubuntu first (Chrome runs inside the desktop)." >&2; exit 1; }
+if [ "${1:-}" != --agreed ]; then
 t "Google Chrome 을 Google 서버(dl.google.com)에서 받아 설치합니다 (약 140 MB).
 
 Chrome 은 오픈소스가 아니며 Pocketop 의 일부가 아닙니다. 쓰려면 Google 의 약관에 동의해야 합니다:
@@ -28,10 +32,14 @@ case $answer in
   예|yes|YES|Yes|y|Y) ;;
   *) t "설치하지 않았어요." "Not installed."; exit 1 ;;
 esac
+fi
 
+say "Chrome 받는 중" "Downloading Chrome"
 mkdir -p "${DEB%/*}"
-curl -fL --retry 5 --proto '=https' --proto-redir '=https' -C - -o "$DEB.part" "$URL"
+curl -fsSL --retry 5 --proto '=https' --proto-redir '=https' -C - -o "$DEB.part" "$URL"
 mv "$DEB.part" "$DEB"
+say "Chrome 설치 중" "Installing Chrome"
+apt-get update
 # Google 의 서명을 apt 가 확인하는 것은 저장소가 더해진 다음 판부터다. 이 첫 파일은 HTTPS 로 dl.google.com 에서 받은 것만 믿는다
 DEBIAN_FRONTEND=noninteractive apt-get install -y "$DEB"
 rm -f "$DEB"

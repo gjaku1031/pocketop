@@ -1,0 +1,51 @@
+#!/bin/bash
+# deck-desktop-remove 가 무엇을 지우고 남기는지 (#17). 가짜 apt·dpkg 로 본다: 우분투·폰 없이, 1초.
+#  - 데스크탑 전부터 있던 것(status.before-desktop)과 전부터 autoremove 후보이던 것은 건드리지 않는다
+#  - 데스크탑과 Chrome 은 지우고, 끊겼다 다시 돌아도 처음에 적은 후보를 쓴다
+# usage: tools/rootfs/desktop-remove-test.sh   하나라도 틀리면 1
+set -uo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+fail=0
+mkdir -p "$t/bin" "$t/state"
+# 깔린 것은 $t/installed 한 줄에 하나, 한 일은 $t/did
+cat > "$t/bin/dpkg-query" <<'S'
+#!/bin/bash
+shift 2; for p in "$@"; do grep -qx "$p" "$T/installed" && echo "installed $p"; done; exit 0
+S
+cat > "$t/bin/apt-get" <<'S'
+#!/bin/bash
+case "$*" in
+  "-s autoremove") while read -r p; do grep -qx "$p" "$T/installed" && echo "Remv $p [1]"; done < "$T/orphans"; exit 0 ;;
+  "purge -y "*) shift 2; echo "purge $*" >> "$T/did"; [ ! -e "$T/break" ] || { rm "$T/break"; exit 100; }
+     for p in "$@"; do sed -i "/^$p\$/d" "$T/installed"; done; grep -qx plasma-workspace "$T/installed" || rm -f "$T/startplasma" ;;
+esac
+S
+cat > "$t/bin/apt-mark" <<'S'
+#!/bin/bash
+[ "$1" != auto ] || { shift; echo "auto $*" >> "$T/did"; printf '%s\n' "$@" >> "$T/orphans"; sed -i '/^libused$/d' "$T/orphans"; }
+S
+printf '#!/bin/sh\n' > "$t/bin/dpkg"
+chmod +x "$t/bin"/*
+setup() {
+  printf '%s\n' bash jq kwin-wayland plasma-workspace google-chrome-stable dolphin libused oldorphan > "$t/installed"
+  echo oldorphan > "$t/orphans"; : > "$t/did"; touch "$t/startplasma" "$t/state/desktop-installed"
+  printf '%s\n' bash dolphin kwin-wayland libused plasma-workspace > "$t/state/desktop-packages"
+  printf 'Package: bash\nStatus: install ok installed\n' > "$t/state/status.before-desktop"
+}
+run() { T=$t PATH=$t/bin:$PATH DECK_STATE=$t/state DECK_DESKTOP_BIN=$t/startplasma bash "$root/guest/rootfs/usr/local/sbin/deck-desktop-remove" > "$t/log" 2>&1; }
+same() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: '$3' (바란 것 '$2')"; cat "$t/log"; fail=1; fi; }
+left="bash jq libused oldorphan"
+
+setup; run; same "끝까지 돈다" 0 $?
+same "남는 것: 전부터 있던 것·직접 깐 것·그것이 쓰는 것" "$left" "$(tr '\n' ' ' < "$t/installed" | sed 's/ $//')"
+same "전부터 있던 것은 저절로 깔린 것으로 표시하지 않는다" 0 "$(grep -c 'auto.*bash' "$t/did")"
+same "표시와 목록을 지운다" "" "$(ls "$t/state")"
+run; same "목록이 없으면 아무것도 하지 않고 1" 1 $?
+
+setup; sed -i '/^kwin-wayland$\|^plasma-workspace$\|^google-chrome-stable$/d' "$t/installed"; rm "$t/startplasma"; touch "$t/break"
+run; same "마지막 단계가 끊기면 실패" 100 $?
+same "끊기면 목록을 남긴다" 1 "$(grep -c '^bash$' "$t/state/desktop-packages")"
+run; same "다시 돌면 끝난다" 0 $?
+same "다시 돌아도 남는 것이 같다" "$left" "$(tr '\n' ' ' < "$t/installed" | sed 's/ $//')"
+exit $fail

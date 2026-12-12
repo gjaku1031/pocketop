@@ -11,6 +11,8 @@
   triggers-File  (경로, 패키지 이름)이 없는 줄만 더한다 (더한 패키지의 파일 트리거가 살아 있게. 아키텍처 표기만 다른 줄은 같은 것).
   passwd, group  없는 이름만 더한다 (패키지가 만든 시스템 계정).
 
+팩이 들여온 패키지의 이름은 /var/lib/deck/desktop-packages 에 적는다: deck-desktop-remove 가 이것을 보고 지운다 (#17).
+
 사용법: desktop_pack.py merge [rootfs 폴더, 기본 /]
 """
 import os
@@ -64,6 +66,14 @@ def merge_status(cur, pack, orig):
         merged[key] = (ver, block)
         added.append(name)
     return merged, added, runtime
+
+
+def desktop_names(pack, orig, before):
+    """팩이 이 rootfs 에 들여온 패키지 이름. 이미 합친 게스트에 다시 깔 때도 같은 답이 나오게, 지금 상태가 아니라
+    데스크탑을 처음 깔기 전의 상태(before)와 견준다"""
+    had = {name for name, _ in before}
+    return sorted({key[0] for key, (ver, _) in pack.items()
+                   if not key[0].startswith(DROP_PREFIX) and key[0] not in had and not (key in orig and orig[key][0] == ver)})
 
 
 def parse_diversions(text):
@@ -134,11 +144,14 @@ def merge(root):
             return 1
 
     cur = parse_status(os.path.join(dpkg, "status"))
-    merged, added, runtime = merge_status(cur, parse_status(os.path.join(aside, "status")), parse_status(orig_status))
+    pack, orig = parse_status(os.path.join(aside, "status")), parse_status(orig_status)
+    merged, added, runtime = merge_status(cur, pack, orig)
     backup = os.path.join(root, "var/lib/deck/status.before-desktop")
     if not os.path.exists(backup):
         with open(os.path.join(dpkg, "status"), encoding="utf-8", errors="replace") as f:
             write_atomic(backup, f.read())
+    write_atomic(os.path.join(root, "var/lib/deck/desktop-packages"),
+                 "".join(n + "\n" for n in desktop_names(pack, orig, parse_status(backup))))
     write_atomic(os.path.join(dpkg, "status"), "".join(block + "\n\n" for _, block in merged.values()))
     print(t("   패키지 %d개 더함 (전체 %d), 런타임 패키지 %d개는 apt 가 필요한 것만 깜",
             "   %d packages added (%d in all); of %d runtime packages, apt installs only what is needed") % (len(added), len(merged), len(runtime)))

@@ -166,6 +166,17 @@ class MergeTest(unittest.TestCase):
             sys.stderr = err
         self.assertNotIn("kwin", self.get("var/lib/dpkg/status"))
 
+    def test_names_for_removal(self):
+        """지울 때 쓰는 목록 (#17): 전부터 있던 것과 런타임 것은 없고, 다시 깔아도 같다"""
+        def names():
+            with open(os.path.join(self.root, "var/lib/deck/desktop-packages"), encoding="utf-8") as f:
+                return f.read().split()
+        self.assertEqual(dp.merge(self.root), 0)
+        self.assertEqual(names(), ["kwin-wayland", "vim-runtime"])
+        os.remove(os.path.join(self.root, "var/lib/deck/desktop-packages"))
+        self.assertEqual(dp.merge(self.root), 0)
+        self.assertEqual(names(), ["kwin-wayland", "vim-runtime"])
+
 
 if __name__ == "__main__":
     unittest.main()
