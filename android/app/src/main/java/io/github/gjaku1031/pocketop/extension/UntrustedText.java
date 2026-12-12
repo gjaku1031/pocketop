@@ -72,7 +72,7 @@ final class UntrustedText {
             b.appendCodePoint(Character.isSpaceChar(c) ? ' ' : c);
         }
         String shown = b.toString().strip();
-        return shown.isEmpty() ? fallback : '⁨' + shown + '⁩';   // FSI … PDI
+        return shown.isEmpty() ? fallback : '\u2068' + shown + '\u2069';   // FSI … PDI
     }
 
     /** 사람 눈에 앱의 이름으로 시작하는가 (규격 3.1). 보이지 않는 글자와 앞의 빈칸은 없는 것으로 친다 */
