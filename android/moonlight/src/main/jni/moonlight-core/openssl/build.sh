@@ -47,12 +47,21 @@ export SOURCE_DATE_EPOCH=0 LC_ALL=C
 unset CC CFLAGS CPPFLAGS LDFLAGS CROSS_COMPILE CROSS_SYSROOT
 # make 안에서 불려도 바깥 make 의 깃발을 물려받지 않는다
 unset MAKEFLAGS MFLAGS MAKELEVEL
-{
-  perl ./Configure ${target[@]+"${target[@]}"} --prefix=/usr/local --openssldir=/usr/local/ssl --libdir=lib \
-    no-shared no-module no-dso no-engine no-autoload-config no-tests no-apps no-docs -fPIC
-  make -j"$(getconf _NPROCESSORS_ONLN)" build_generated
-  make -j"$(getconf _NPROCESSORS_ONLN)" libcrypto.a
-} > "$work/log" 2>&1 || { tail -40 "$work/log" >&2; die "빌드 실패"; }
+# 단계마다 따로 본다: 여러 명령을 { …; } || die 로 묶으면 set -e 가 꺼져, 앞 단계가 실패해도 다음으로 넘어간다
+step() {   # <이름> <명령…>
+  local name=$1 rc=0; shift
+  "$@" > "$work/log" 2>&1 || rc=$?
+  [ "$rc" = 0 ] && return
+  # 병렬이라 첫 오류가 끝에 있지 않다: 오류 줄을 먼저, 그다음 끝부분
+  { echo "--- $name: 오류 줄"; grep -nE 'rror|\*\*\*|annot|No such|denied|illed' "$work/log" | head -20
+    echo "--- $name: 끝 60줄"; tail -60 "$work/log"; } >&2
+  die "$name 실패 (끝 코드 $rc)"
+}
+jobs=$(getconf _NPROCESSORS_ONLN)
+step Configure perl ./Configure ${target[@]+"${target[@]}"} --prefix=/usr/local --openssldir=/usr/local/ssl --libdir=lib \
+  no-shared no-module no-dso no-engine no-autoload-config no-tests no-apps no-docs -fPIC
+step "make build_generated" make -j"$jobs" build_generated
+step "make libcrypto.a" make -j"$jobs" libcrypto.a
 for leak in "$work" ${ndk:+"$ndk"}; do
   ! grep -qaF -- "$leak" libcrypto.a || die "libcrypto.a 에 빌드한 컴퓨터의 경로가 남음"
 done
