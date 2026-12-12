@@ -1,0 +1,144 @@
+# 제3자 코드와 자산
+
+Pocketop 에 들어 있거나 설치할 때 폰이 받는 남의 것의 목록이다. 짧은 고지는 [NOTICE](../NOTICE), 라이선스 원문은 파일 옆이나 [licenses/](../licenses/) 에 있다.
+조사한 날: 2026-12-12, main `e36baba`. 남의 것을 새로 들이거나 판을 바꾸면 이 표와 NOTICE 를 같이 고친다.
+
+판정은 셋이다.
+
+- **그대로**: 출처와 라이선스를 확인했고, 조건(고지·원문 넣기)을 지키면 실어도 된다.
+- **뺄 후보**: 조건이 맞지 않거나 바꾸기로 한 것. 빼는 것은 메인테이너가 정한다. 아직 아무것도 빼지 않았다.
+- **확인 필요**: 확인하지 못한 것이 남아 있다. 무엇이 남았는지 같이 적는다.
+
+"확인" 은 파일 속 글을 읽었거나 상류 저장소·공식 릴리스와 해시를 견준 것만 말한다.
+
+## 정할 것
+
+### 뺄 후보
+
+| 무엇 | 까닭 | 할 수 있는 일 |
+|---|---|---|
+| OpenSSL 1.1.1q (`android/moonlight/.../openssl/`) | OpenSSL·SSLeay 라이선스에는 광고 조항이 있다. FSF 는 이 라이선스가 GPL 과 맞지 않는다고 본다. 문라이트의 `LICENSE.txt` 에서 OpenSSL 예외 글을 찾지 못했다 | 3.x(Apache-2.0)로 바꾼다. 기획서 17장에 이미 정해져 있다 |
+| 문라이트 로고 (`android/app/src/main/res/drawable-nodpi/moonlight_logo.png`) | 파일은 GPL-3.0 이지만 남의 앱을 나타내는 그림이다 | 새 아이콘으로 바꾼다 (결정 74) |
+| 데스크탑 팩의 DroidDeck 배경과 글자 그림 (`usr/share/wallpapers/DroidDeck/`, `usr/share/droiddeck/fastfetch/logo.txt`) | GPL-3.0 이지만 DroidDeck 로고가 들어 있다. "DroidDeck 과 관계없음" 과 어긋나 보인다 | 팩을 풀 때 빼는 목록(`DesktopPack.EXCLUDED`)에 더한다 |
+
+### 확인 필요
+
+| 무엇 | 확인하지 못한 것 | 할 수 있는 일 |
+|---|---|---|
+| 컴파일된 셰이더 15개 (`android/app/src/main/cpp/shaders/*_frag.h`, `upscale_vert.h`) | 우리 사본과 같은 시점의 상류에는 컴파일 전 원본이 없다(`smaa.frag` 만 있다). 원본은 뒤에 상류 `e0296a117` 에 올라왔는데, 그것을 컴파일하면 우리 것과 같은지 보지 않았다. GPL-3.0 은 고칠 수 있는 꼴의 소스를 함께 주라고 한다 | 원본이 있는 상류 판으로 올린다 |
+| 그 가운데 `color`·`crt`·`deband`·`fxaa`·`hdr`·`ntsc`·`toon` | 상류 원본의 주석은 대부분 "OpenGL `…Effect.java` 에서 옮김" 이라고만 적는다. 그 Java 파일을 처음 쓴 사람과 라이선스는 적혀 있지 않다. 같은 이름의 파일이 Winlator 갈래 여러 저장소에 있다 | 상류에 묻거나, 쓰지 않는 효과면 뺀다 |
+| `libwayland-server.so` (두 곳, 같은 파일), `libffi.so` | 누가 어떤 소스·옵션으로 빌드했는지, libffi 의 판. 상류 커밋에도 적혀 있지 않다 | 소스에서 직접 빌드한다 |
+| Turnip `vulkan.ad07xx.so` | 빌드한 사람과 더한 패치. 폴더 이름은 25.1.0 인데 파일 안의 판은 `Mesa 25.0.0-devel (git-365cd04375)` 다 | 빌드 기록이 있는 DD-Turnip 의 안드로이드판으로 바꾼다 |
+| `libghostty-vt.a` 안의 작은 라이브러리 | Wuffs 말고 Zig 쪽 의존성(uucode 등) 가운데 무엇이 실제로 들어갔는지 | 다음에 빌드할 때 목록을 남긴다 |
+| 데스크탑 팩의 Firefox | Mozilla 가 만든 패키지이고 패키지 안에 저작권 글이 없다. 우리 설치 스크립트가 지운다 | 지우는 것이 맞는지만 폰에서 본다 |
+
+## 앱(APK)에 들어가는 것
+
+### 글꼴
+
+`android/app/src/main/assets/fonts/`. 열 개 모두 공식 릴리스의 파일과 sha256 이 같다 (고치지 않았다). 라이선스 원문은 같은 폴더에 있다.
+
+| 파일 | 출처 | 라이선스 | 판정 |
+|---|---|---|---|
+| `OpenMonoNerd-*.ttf` (4) | [anomalyco/openmono](https://github.com/anomalyco/openmono) `v1.001`, `OpenMonoNerd-1.001.zip` | OFL-1.1 (`OFL-OpenMono.txt`). 덧붙은 아이콘 16묶음은 묶음마다 다르다: MIT·OFL-1.1·Apache-2.0·CC-BY-4.0·Unlicense·Bitstream Vera (`LICENSE-OpenMonoNerd-icons.txt` 에 표와 원문) | 그대로 |
+| `D2Coding-Regular.ttf` | [naver/d2codingfont](https://github.com/naver/d2codingfont) `VER1.4.0` | OFL-1.1 (`OFL-D2Coding.txt`) | 그대로 |
+| `Pretendard-*.otf` (3) | [orioncactus/pretendard](https://github.com/orioncactus/pretendard) `v1.3.9` | OFL-1.1 (`OFL-Pretendard.txt`) | 그대로 |
+| `NotoSansSymbols-Regular.ttf` | [notofonts/symbols](https://github.com/notofonts/symbols) `NotoSansSymbols-v2.003` | OFL-1.1 (`OFL-NotoSansSymbols.txt`) | 그대로 |
+| `NotoSansSymbols2-Regular.ttf` | 같은 저장소 `NotoSansSymbols2-v2.008` | 위와 같음 | 그대로 |
+
+D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font Name). 글꼴을 고치거나 글자를 덜어 내면 이름을 바꿔야 한다.
+
+### 아이콘·그림·색·소리
+
+| 경로 | 출처 | 라이선스 | 판정 |
+|---|---|---|---|
+| `android/app/src/main/res/drawable/ic_launcher_*.xml` | 이 앱을 위해 만든 벡터 그림 | GPL-3.0 (우리 것) | 그대로. 공개 직전에 아이콘을 다시 정한다 |
+| `android/app/src/main/res/drawable-nodpi/moonlight_logo.png` | Artemis `c5cf27f4` 의 `mipmap-xxxhdpi/ic_launcher_foreground.png` (바이트 같음) | GPL-3.0 | **뺄 후보** |
+| 타일·머리줄 아이콘 | 위 OpenMono Nerd 의 글리프 | 위와 같음 | 그대로 |
+| `.../ui/Palette.java`, `.../terminal/TermTheme.java` 의 색 값 | Catppuccin, Dracula, Solarized, Gruvbox | 넷 다 상류 저장소가 MIT (Gruvbox 는 README 에 MIT/X11) | 그대로 |
+
+앱 안에 소리 파일과 배경 사진은 없다.
+
+### 코드와 미리 빌드한 라이브러리
+
+| 경로 | 출처 | 라이선스 | 판정 |
+|---|---|---|---|
+| `android/app/src/main/cpp/waylandcomp/` | DroidDeck. 117개 가운데 108개는 상류 판과 바이트가 같고 7개를 고쳤다. `src/gpuload_busy.h`·`gpuload_ring.h` 는 상류의 `tools/gpuload/src/` 것 | GPL-3.0. `protocols/` 와 `generated/` 는 파일 머리의 MIT 계열 | 그대로 |
+| `android/app/src/main/java/com/droiddeck/` | DroidDeck, 고침 | GPL-3.0 | 그대로 |
+| `android/app/src/main/cpp/shaders/` | DroidDeck (상류 `d40c962b3` 과 같음). FSR·CAS 는 AMD, NIS 는 NVIDIA, SGSR 은 Qualcomm 의 코드를 옮긴 것 | GPL-3.0. AMD·NVIDIA 는 MIT, Qualcomm 은 BSD-3-Clause | **확인 필요** (위 표) |
+| `android/app/src/main/cpp/shaders/THIRD_PARTY_NOTICES.txt` | DroidDeck `e3ba2bc68` 의 것 그대로. 이 판부터 AMD CAS 고지가 있다. 글에 나오는 `cas_ffx.frag`·`nis3.frag`·`nis_luma.frag` 는 우리에게 없다 | — | 그대로 |
+| `android/app/src/main/cpp/adrenotools/` | libadrenotools 와 linkernsbypass, DroidDeck 을 거쳐 옴 (53개 모두 상류와 같음) | BSD-2-Clause. `src/hook/kgsl.h` 는 GPL-2.0 WITH Linux-syscall-note, `tools/qtimapper-shim/ext/` 는 BSD-3-Clause·Apache-2.0 (앱에 빌드하지 않음) | 그대로 |
+| `android/app/src/main/jniLibs/arm64-v8a/libwayland-server.so`, `.../waylandcomp/prebuilt/` | Wayland (헤더의 판 1.26.0), DroidDeck 을 거쳐 옴 | MIT (`licenses/wayland.txt`) | **확인 필요** |
+| `android/app/src/main/jniLibs/arm64-v8a/libffi.so` | libffi, DroidDeck 을 거쳐 옴 | MIT (`licenses/libffi.txt`) | **확인 필요** |
+| `android/app/src/main/assets/graphics_driver/turnip25.1.0/` | Mesa Turnip. DroidDeck `4022351e2` 의 `adrenotools-turnip25.1.0.tzst` 안의 파일과 같음 | MIT (`licenses/mesa-MIT.txt`) | **확인 필요** |
+| `android/app/src/main/cpp/deckvt.cpp` | 화면 스냅샷 형식과 키 매핑을 [expo-libghostty](https://github.com/arcboxlabs/expo-libghostty) 를 참고해 다시 씀 | MIT (`licenses/expo-libghostty.txt`) | 그대로 |
+| `android/third_party/ghostty-vt/` | [Ghostty](https://github.com/ghostty-org/ghostty) `vt-1.0.2` 와 상류 수정 넷 ([UPSTREAM.md](../android/third_party/ghostty-vt/UPSTREAM.md)) | MIT (`LICENSE`). 안의 Wuffs 는 Apache-2.0 또는 MIT (`licenses/wuffs.txt`) | **확인 필요** (의존성 목록) |
+| `android/moonlight/` | Artemis `c5cf27f4`, moonlight-common-c `f007641b` ([UPSTREAM.md](../android/moonlight/UPSTREAM.md)). 가져온 커밋과 파일마다 견줘 고친 것이 그 문서의 표와 같다 | GPL-3.0 | 그대로 |
+| `.../moonlight-common-c/enet/`, `nanors/` | cgutman/enet `dc2b340a`, sleepybishop/nanors `5438d0e7` (바이트 같음) | MIT, MIT | 그대로 |
+| `.../moonlight-core/libopus/` | Opus 1.5.2, Artemis 를 거쳐 옴 | BSD-3-Clause (`COPYING`) | 그대로 |
+| `.../moonlight-core/openssl/` | OpenSSL 1.1.1q, Artemis 를 거쳐 옴 | OpenSSL·SSLeay (`LICENSE`) | **뺄 후보** |
+| OkHttp 4.12.0, Okio 3.6.0, Kotlin 표준 라이브러리, AndroidX Annotation 1.9.1 | Maven | Apache-2.0 | 그대로 |
+| Bouncy Castle 1.81 | Maven | MIT 계열 (`licenses/bouncycastle.txt`) | 그대로 |
+| JCodec 0.2.5 | Maven | BSD-2-Clause (`licenses/jcodec.txt`) | 그대로 |
+| `android/gradle/wrapper/`, `gradlew*` | Gradle. 빌드 도구라 앱에 들어가지 않는다 | Apache-2.0 | 그대로 |
+
+### 앱이 우분투에 넣는 것
+
+| 경로 | 출처 | 라이선스 | 판정 |
+|---|---|---|---|
+| 훅 `libddnatv-hook.so` (`tools/hook-build/`) | 빌드할 때 DroidDeck `c0abf31a` 의 `tools/nativeguest` 를 받아 `patches/` 와 `deck/camera.c` 를 얹는다 | Apache-2.0 | 그대로 |
+| `guest/libdeckgpu/drm.c` | DroidDeck `tools/linuxfs/preload/drm.c` (바이트 같음). `deckgpu.c` 는 우리 것 | GPL-3.0 | 그대로 |
+| `guest/rootfs/etc/droiddeck/` | DroidDeck `tools/ubuntu/proc/` (8개 모두 같음) | GPL-3.0 | 그대로 |
+| `guest/rootfs/usr/local/bin/sudo`, `pkexec` | DroidDeck `tools/ubuntu/overlay-runtime/`, 고침 | GPL-3.0 | 그대로 |
+| `guest/assets/linux/deck-desktop.sh` | DroidDeck 의 데스크탑 스크립트를 바탕으로 씀 | GPL-3.0 | 그대로 |
+| `guest/rootfs/usr/share/plasma/desktoptheme/deck/` | 패널 바탕(`panel-background.svg`)과 `colors` 는 KDE Breeze 것을 고침 | LGPL (파일 머리와 `metadata.json`) | 그대로 |
+| `guest/rootfs/usr/local/share/deck/desktop-overlay/` | DroidDeck 팩의 설정 두 개에서 모양을 Breeze Dark 로 바꿈 | GPL-3.0 | 그대로 |
+| 위젯·KWin 스크립트·그 밖의 `guest/` | 우리 것 | `metadata.json` 에 GPL-2.0-or-later, 나머지는 GPL-3.0 | 그대로 |
+
+## 폰이 설치할 때 받는 것
+
+저장소와 APK 에는 없다. 폰이 만든 곳에서 바로 받으므로 우리가 나눠 주는 것은 아니지만, 사용자 화면에 나오는 것이라 같이 적는다. 주소와 해시는 `GuestManifest.java` 와 `deck-desktop-install` 에 있다.
+
+| 무엇 | 출처 | 라이선스 | 판정 |
+|---|---|---|---|
+| Ubuntu base 26.04.1 과 apt 로 받는 패키지 | Canonical | 패키지마다 (`/usr/share/doc/*/copyright`) | 그대로 |
+| 데스크탑 팩 `ubuntu-r1-rc7` | Droid-Deck/DroidDeck-Components | 묶음은 GPL-3.0, 안의 패키지는 저마다 (아래) | 아래 표 |
+| 고친 KWin 과 Mesa (`+droiddeck1`) | 같은 릴리스. 소스는 우분투 소스 패키지와 DroidDeck `tools/ubuntu/patches/` | GPL-2.0-or-later, MIT 등 | 그대로 |
+| DD-Turnip v1.4.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
+| herdr | herdrdev/herdr 의 최신 릴리스 | Apache-2.0 | 그대로 |
+| Google Chrome | Google. 사용자가 약관에 동의해야 받는다 | 오픈소스 아님 | 그대로 (우리가 싣지 않음) |
+
+### 데스크탑 팩의 자산
+
+팩을 받아 sha256 을 확인하고, 파일마다 주인 패키지를 찾아 그 패키지의 저작권 글을 읽었다. 패키지 1,982개 가운데 팩이 더한 것은 1,532개다. 저작권 글이 패키지 폴더에 없는 것은 열 개인데, 여덟은 다른 패키지의 글을 가리키는 링크이고 남은 둘은 `droiddeck-desktop`(글은 `/usr/share/licenses/droiddeck-desktop/NOTICE`)과 `firefox` 다.
+라이선스가 여럿인 패키지는 저작권 글에 나온 것을 간추렸다.
+
+| 종류 | 경로 | 패키지 | 라이선스 | 판정 |
+|---|---|---|---|---|
+| 글꼴 | `usr/share/fonts/` | `fonts-noto-ui-core`, `fonts-noto-cjk`, `fonts-liberation`, `fonts-katex`, `fonts-ibm-plex` | OFL-1.1 (일부 파일 Apache-2.0·MIT) | 그대로 |
+| | | `fonts-hack` | MIT 와 Bitstream Vera | 그대로 |
+| | | `fonts-urw-base35` | AGPL-3 (글꼴 예외) | 그대로 |
+| | | `fonts-liberation-sans-narrow` | GPL-2 (글꼴 예외) | 그대로 |
+| | | `fonts-droid-fallback` | Apache-2.0 | 그대로 |
+| | | `fonts-ubuntu` | Ubuntu Font Licence 1.0. 고친 글꼴은 이름을 바꿔야 한다. 데비안은 자유 라이선스로 보지 않는다 | 그대로 (고치지 않고 씀) |
+| | | `xfonts-encodings`, `xfonts-utils` | 퍼블릭 도메인, X.Org 계열(허용) | 그대로 |
+| 아이콘 | `usr/share/icons/` | `kf6-breeze-icon-theme`, `kde-style-oxygen-qt6`, `breeze-cursor-theme` | LGPL·GPL·CC0 | 그대로 |
+| | `usr/share/icons/hicolor/`, `pixmaps/` | KDE 프로그램들 | 그 프로그램과 같음 | 그대로 |
+| | `steam.svg`, `steamdeck-gaming-return.svg`, `distributor-logo-steamdeck.svg` | `droiddeck-desktop` (Papirus, Valve) | GPL-3.0, GPL-2.0-or-later. 남의 상표 그림이다 | 이미 풀지 않음 |
+| 테마 | `usr/share/plasma/`, `themes/`, `color-schemes/` | `plasma-desktoptheme`, `plasma-workspace-data`, `breeze-gtk-theme`, `plasma-theme-oxygen`, `gnome-themes-extra-data`, `kubuntu-settings-desktop` | LGPL·GPL·CC0 등 | 그대로 |
+| | Vapor 색·테마·모양 묶음·Konsole 프로필 | `droiddeck-desktop` (Valve steamdeck-kde-presets) | GPL-2.0-or-later, GPL-3.0 | 이미 풀지 않음 |
+| 배경 | `usr/share/wallpapers/` | `breeze-wallpaper` | LGPL-3+ | 그대로 |
+| | | `kubuntu-wallpapers` | CC-BY-SA-4.0 등 | 그대로. 기본 배경은 우리 스크립트가 단색으로 바꾼다 |
+| | `wallpapers/DroidDeck/` | `droiddeck-desktop` | GPL-3.0-or-later | **뺄 후보**. DroidDeck 로고가 든 그림이라 "관계없음" 과 어긋나 보인다 |
+| | `usr/share/droiddeck/fastfetch/logo.txt` | `droiddeck-desktop` | GPL-3.0 | **뺄 후보**. 같은 로고의 글자 그림 |
+| 소리 | `usr/share/sounds/` | `ocean-sound-theme` | CC-BY-SA-4.0 | 그대로 |
+| | | `oxygen-sounds` | LGPL-3.0-or-later | 그대로 |
+| | | `sound-theme-freedesktop` | CC-BY-3.0·CC-BY-SA-3.0·GPL-2 | 그대로 |
+| | | `sound-icons`, `alsa-utils`, `timgm6mb-soundfont` | GPL-2 계열 | 그대로 |
+| 프로그램 | `firefox` | Mozilla 가 만든 패키지 | 패키지 안에 글이 없다 | **확인 필요**. 설치 스크립트가 지운다 |
+
+풀지 않는 파일의 목록은 `DesktopPack.java` 의 `EXCLUDED` 다. 팩의 판을 올리면 이 표를 다시 확인한다.
+
+## 고친 상류 파일
+
+고친 상류 파일은 첫머리에 "Pocketop 이 고친 파일" 이라고 적는다 (GPL-3.0 5조). 줄마다 무엇을 고쳤는지는 문라이트는 [UPSTREAM.md](../android/moonlight/UPSTREAM.md), 나머지는 파일 안 `Deck:` 주석에 있다.

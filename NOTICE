@@ -1,0 +1,76 @@
+Pocketop
+Copyright (C) 2026 Pocketop contributors
+
+Pocketop is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License, version 3, as published by the Free
+Software Foundation. See LICENSE. It comes with ABSOLUTELY NO WARRANTY.
+
+Pocketop is not affiliated with, endorsed by or supported by DroidDeck,
+Artemis, Moonlight, Canonical (Ubuntu), KDE or any other project or company
+named below. All trademarks belong to their owners.
+
+Pocketop contains code and files from the projects below. Files that Pocketop
+changed say so at the top of the file. The full list, with paths, versions and
+open questions, is in docs/third-party.md. License texts are next to the files
+or in licenses/.
+
+DroidDeck (https://github.com/Droid-Deck/DroidDeck) - GPL-3.0, modified
+  The Wayland compositor, its Java bridge, the GPU helper for the guest and
+  some guest files. The guest hook built from DroidDeck's tools/nativeguest is
+  under the Apache License 2.0 (licenses/Apache-2.0.txt).
+  Screen effect shaders adapted by DroidDeck from AMD FidelityFX, NVIDIA Image
+  Scaling and Qualcomm Snapdragon GSR: see
+  android/app/src/main/cpp/shaders/THIRD_PARTY_NOTICES.txt.
+
+Artemis (https://github.com/ClassicOldSong/moonlight-android) and
+moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c)
+  - GPL-3.0, modified. Both come from the Moonlight project
+  (https://moonlight-stream.org). With:
+    enet, nanors                  MIT
+    OpenSSL 1.1.1q                OpenSSL License and SSLeay License
+    Opus 1.5.2                    BSD-3-Clause
+  License files are in the folders under android/moonlight/.
+  This product includes software developed by the OpenSSL Project for use in
+  the OpenSSL Toolkit (http://www.openssl.org/). This product includes
+  cryptographic software written by Eric Young (eay@cryptsoft.com).
+
+libadrenotools and linkernsbypass - BSD-2-Clause
+  Copyright (c) 2021, Billy Laws
+
+libwayland-server and Wayland protocols - MIT (licenses/wayland.txt; the
+  protocol files carry their own notices)
+libffi - MIT (licenses/libffi.txt)
+Mesa Turnip Vulkan driver - MIT (licenses/mesa-MIT.txt)
+
+libghostty-vt from Ghostty (https://github.com/ghostty-org/ghostty) - MIT
+  Copyright (c) 2024 Mitchell Hashimoto, Ghostty contributors
+  It contains Wuffs (Apache-2.0 or MIT, licenses/wuffs.txt).
+expo-libghostty (https://github.com/arcboxlabs/expo-libghostty) - MIT
+  Copyright (c) 2026 ArcBox, Inc. (licenses/expo-libghostty.txt)
+  The terminal bridge (deckvt.cpp) follows its snapshot format and key mapping.
+
+Fonts, all under the SIL Open Font License 1.1 (texts in
+android/app/src/main/assets/fonts/)
+  OpenMono Nerd       Copyright 2015-2026 Renzhi Li, 2025 Ahmed Hatem,
+                      2026 Anomaly. Its icons come from the Nerd Fonts icon
+                      sets: see LICENSE-OpenMonoNerd-icons.txt.
+  D2Coding            Copyright (c) 2015 NAVER Corporation
+  Pretendard          Copyright (c) 2021 Kil Hyung-jin
+  Noto Sans Symbols, Noto Sans Symbols 2
+                      Copyright 2022 The Noto Project Authors
+
+Breeze Plasma theme (KDE) - LGPL, modified
+  The panel background and colors of the desktop theme in
+  guest/rootfs/usr/share/plasma/desktoptheme/deck/.
+
+Java libraries packed in the app
+  OkHttp, Okio, Kotlin standard library, AndroidX Annotation
+                      Apache-2.0 (licenses/Apache-2.0.txt)
+  Bouncy Castle       MIT-style (licenses/bouncycastle.txt)
+  JCodec              BSD-2-Clause (licenses/jcodec.txt)
+
+Downloaded by the phone during setup, not part of this repository or the app
+  Ubuntu base (Canonical), Ubuntu packages, the DroidDeck desktop pack (KDE
+  Plasma, Kubuntu) with its Mesa and KWin builds, and DD-Turnip. Each package
+  keeps its own license under /usr/share/doc/*/copyright in the guest.
+  Google Chrome is installed only if the user accepts Google's terms.
