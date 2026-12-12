@@ -1,0 +1,163 @@
+# 진단
+
+폰에서 무엇이 일어나는지 보는 법이다. 증상과 원인은 [FINDINGS](FINDINGS.md), 구조는 [ARCHITECTURE](ARCHITECTURE.md) 에 있다.
+재고 분석하는 스크립트(`tools/debug`)는 아직 옮기지 않았다 (#14). 여기 적은 것은 앱과 adb 만으로 되는 것이다.
+
+## 로그
+
+앱의 파일은 `adb shell run-as io.github.gjaku1031.pocketop cat files/<경로>` 로 읽는다 (debuggable 빌드만).
+
+| 파일 (`files/` 아래) | 내용 |
+|---|---|
+| `gui/wayland.log` | 컴포지터. 10초마다 `stats`(프레임 수), `perf`(버퍼 반납 지연), `pace`(모니터 박자와 끊김) |
+| `gui/app.log` | 데스크탑과 게스트 앱의 출력 (KWin, plasmashell, deck-ime) |
+| `gui/chrome.log` | 주소를 열 때의 출력 |
+| `gui/cmd.log` | `guicmd` 의 결과 |
+| `guest-install.log` | 우분투 설치 |
+| `moonlight/stream.log`, `.1` | 스트리밍: 연결, 10초 통계, 끊긴 까닭. logcat 보다 오래 남는다 |
+
+logcat 태그는 대부분 `Deck` 으로 시작한다.
+
+| 태그 | 무엇 |
+|---|---|
+| `Deck` | 디버그 명령의 답, 앱 전반 |
+| `DeckGui`, `DroidDeckWayland` | 데스크탑과 컴포지터 |
+| `DeckMonitor`, `DeckPresentation`, `DeckRefresh` | 모니터 연결, 모니터 화면, 도는 주사율 |
+| `DeckPacesetter`, `DeckConnectRace` | 기준 화면, 연결 순간 경주 (경주는 셸 uid 라 `--pid` 로 거르면 안 보인다) |
+| `DeckMoonlight`, `com.limelight.LimeLog`, `moonlight-common-c` | 스트리밍: 우리 쪽, 상류 Java, 상류 네이티브 |
+| `DeckKeys`, `DeckKeyGrab` | 키가 간 곳, 키 잡기 |
+| `DeckMcp`, `DeckGuestInstall`, `DeckBackup`, `DeckUpdate` | MCP, 우분투 설치, 백업, 업데이트 |
+| `DeckMic`, `DeckCamera`, `DeckAudio`, `DeckClip`, `DeckWeb` | 마이크, 카메라, 소리, 클립보드, 주소 열기 |
+
+폰만 있을 때는 MCP 의 `log_read` 가 같은 것을 준다.
+
+## 앱 디버그 인텐트
+
+debuggable 빌드는 adb 로 명령을 받는다. 런처 화면은 다른 앱도 부를 수 있어서, 그 밖의 빌드는 거절한다.
+
+```bash
+adb shell "am start -n io.github.gjaku1031.pocketop/.DeckActivity --es gui 'app ubuntu'"
+adb logcat -d -s Deck | grep -F ' → ' | tail -1
+```
+
+- 명령에 빈칸이 있으면 위처럼 따옴표를 두 겹으로 쓴다. 한 겹이면 adb 가 벗겨 첫 낱말만 간다.
+- 명령마다 답이 한 줄 남는다: `<키> <첫 낱말> → <답>`. 못 한 일은 `모르는 명령:`, `쓰는 법:`, `모르는 값:`, `실패:` 로 시작한다.
+- 컴포지터로 가는 명령의 답은 "보냈다" 까지다. 실제로 한 일은 `DeckGui` 에 남는다.
+- 인텐트는 앱을 앞으로 가져온다. 설정의 페어링 창을 열어 둔 동안 보내면 그 창이 닫힌다.
+
+| 키 | 무엇 | 낱말이 있는 곳 |
+|---|---|---|
+| `gui` | 모니터 앱 바꾸기, 누르기, 박자, 설치, 백업, 폰 화면 상태 | `DebugCommands.GUI_WORDS`, 해석은 `DebugWords` |
+| `guicmd` | 게스트 명령을 `:wayland` 에서 실행 (GPU 와 Wayland 가 되는 환경) | |
+| `moon` | 스트리밍 | `MoonlightStream.debug` |
+| `deck` | MCP 와 같은 명령. 목록은 `deck "help"` | `mcp.Commands` |
+| `race` | 연결 순간 경주: `status`, `on [Hz] [폴링us]`, `off` | `connectrace/RaceShell` |
+| `web`, `font`, `mouse` | 주소 열기, 폰 터미널 글꼴, 커서 옮기기 | `DeckDebugWords` |
+
+자주 쓰는 것:
+
+| 명령 | 하는 일 |
+|---|---|
+| `gui "monitor"` | 모니터에 무엇이 떠 있는지 한 줄 |
+| `gui "guest status"` | 우분투가 어디까지 깔렸는지. `guest reinstall` 은 홈을 두고 다시 깐다. **`reinstall wipe` 는 홈까지 지운다** |
+| `deck "settings reset"` | 게스트가 망가져 MCP 가 안 될 때 설정 되돌리기 |
+| `moon "stats"`, `moon "monitor"` | 스트리밍 통계, 잰 모니터 주사율 |
+| `gui "capture"` | 키보드·마우스 잡기 상태 |
+
+**한계**
+- `gui "click"`·`key`·`combo` 는 컴포지터로 바로 간다. 한글 조합과 키 갈래는 거치지 않는다.
+- `adb shell input` 은 가상 장치라 외부 키보드 길(`InputCapture`, 키 잡기)을 타지 않는다. 그 길은 `adb shell uinput` 으로 만든 가상 키보드로 시험한다.
+- `guicmd` 에는 KDE 세션의 D-Bus 가 없다. 기본 `WAYLAND_DISPLAY` 도 컴포지터(`wayland-0`)다. 데스크탑 안에 창을 띄우려면 `wayland-1` 을 준다. 안 주면 창이 데스크탑 밖에 뜬다.
+
+## 끊김과 지연 재기
+
+**재기 전에 세 가지를 확인한다.** 하나라도 다르면 수를 믿지 않는다 ([F-02](FINDINGS.md#f-02)).
+
+```bash
+adb shell dumpsys SurfaceFlinger --scheduler | grep -i pacesetter      # 기준 화면이 모니터인가
+adb shell dumpsys SurfaceFlinger --displays | grep -A16 connectionType=External | grep activeMode   # 진짜 주사율
+adb shell dumpsys SurfaceFlinger --hwclayers                           # 모니터의 레이어가 모두 DEVICE 인가
+```
+
+- `dumpsys SurfaceFlinger --latency` 는 기준 화면의 시각이다. 기준이 폰이면 모니터의 끊김이 0 으로 나온다.
+- `CLIENT` 레이어가 있으면 GPU 합성이다. 모니터 창이 빠지지 않았는지 본다 ([F-23](FINDINGS.md#f-23)).
+- 조건을 바꾼 뒤 20초는 버리고 30초 넘게 잰다. 재는 동안 마우스를 건드리지 않는다. 마우스가 조건이면 `gui "mouse circle <초>"` 로 일정하게 움직인다.
+
+### 데스크탑
+
+`wayland.log` 의 `pace` 줄에서 읽는다.
+
+| 줄 | 읽는 법 |
+|---|---|
+| `모니터 기준 끊김 N` | 새 장이 오지 않은 모니터 vsync 의 수. `근거 release fence: 믿을 수 있음` 일 때만 쓴다 |
+| `모니터 표시 … ms` | 잰 모니터 주기. `못 맞춤` 이면 같은 줄의 `release fence 받음` 이 0 인지 본다 (멈춘 화면이거나 복사 경로) |
+| `격자 없이 센 release fence` | 위 줄을 못 믿을 때도 맞는 수 |
+| `게스트가 보낸 장`, `게스트에 알린 주기` | 주기가 모니터의 절반이면 게스트가 두 배로 그린다 ([F-26](FINDINGS.md#f-26)). 버려진 장은 `모니터 기준 끊김` 에 안 나온다 |
+
+`gui "pace off|on|commit [오프셋us]"` 로 박자 방식을 바꿔 견준다. 기본은 `commit` 이고 값은 다시 띄워도 남으니 끝나면 되돌린다.
+`gui "pace raw [초]"` 는 fence 하나하나를 `gui/pace-raw.tsv` 에 적는다. 열의 뜻은 `cpp/deckpace/pace_record.h` 에 있다.
+
+### 게임 스트리밍
+
+프레임은 `스트림 PC → 망 → 디코더 → SurfaceFlinger → 모니터` 로 간다. 어디서 끊겼는지부터 가른다.
+
+1. PC 에 계속 움직이는 화면을 띄운다.
+2. `adb shell dumpsys SurfaceFlinger --timestats -enable -clear`, 60초 안으로 기다린 뒤 `-dump`.
+3. 바로 `moon "frames"`. 최근 68초의 프레임마다 시각을 `moonlight/frames.csv` 에 남긴다.
+
+| 보이는 것 | 뜻 |
+|---|---|
+| PC 가 찍은 간격이 길다 | PC 가 건너뛰었다. 폰에서는 고칠 수 없다 |
+| PC 간격은 고른데 받은 간격이 길거나 몰린다 | 망. `stream.log` 에 `와이파이 쉼` 이 있으면 [F-36](FINDINGS.md#f-36) |
+| 받은 것은 고른데 내보낸 간격이 길다 | 디코더나 페이서 |
+| timestats 의 `droppedFrames` | 한 박자에 두 장이 들어갔다 ([F-22](FINDINGS.md#f-22)) |
+| timestats 의 `present2present` 에 두 박자 칸 | 같은 장이 두 박자 보였다 |
+
+- 영상은 fps 가 모니터와 달라 두 박자가 정상일 수 있다. PC 간격과 견준다 ([F-34](FINDINGS.md#f-34)).
+- 앱은 실제로 표시된 시각을 모른다. 디코더의 표시 알림은 요청한 시각을 되돌려 줄 뿐이다.
+- 화질은 `moon "set <키> [값]"` 으로 바꾸고, 값을 비우면 기본으로 돌아간다. 다음 연결부터 듣는다. 주사율은 PC 세션을 끝내야(`quit`) 바뀐다.
+
+### 마우스
+
+`gui "mouse lag [초] [기다림초]"` 는 이동마다 사건 → 받음 → 내보냄 → 모니터 표시의 시각을 `mouse-lag.tsv` 에 적는다.
+
+- 사건→받음이 길면 메인 스레드가 바쁘다. 내보냄→표시가 길면 기준 화면과 레이어를 본다.
+- `mouse circle` 은 입력 줄을 거치지 않아 사건→받음은 뜻이 없다.
+- `adb shell uinput` 의 가상 마우스는 폰이 바쁘면 사건을 늦게 낸다. 그 둘레의 흔들림은 앱 탓이 아니다.
+- 스트리밍 중의 커서는 PC 가 그린 영상이라 여기서 재지 못한다.
+
+## 기준 화면
+
+`DeckPacesetter` 의 끝 줄이 `APPLIED` 면 걸렸다.
+
+| 끝 줄 | 할 일 |
+|---|---|
+| `NOT_PAIRED` | 페어링이 풀렸다. 다시 페어링한다 ([F-47](FINDINGS.md#f-47)) |
+| 포트를 못 찾음, `Connection refused` | 무선 디버깅이 꺼졌거나 포트가 바뀌었다. 껐다 켠다 |
+| `sfdo` 없음 | 이 폰은 안 된다 (Android 17 계열에만 있다) |
+
+손으로 풀기: `adb shell sfdo reset-forced-pacesetter`.
+
+## 연결 순간 경주
+
+모니터가 60Hz 로 붙으면 `race "status"` 와 `DeckConnectRace` 를 본다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md)).
+
+| 로그 | 뜻 |
+|---|---|
+| `상주 없음` | 무선 디버깅이나 페어링이 없어 못 띄웠다 |
+| `이미 연결돼 있음` | 꽂은 뒤에 떴다. 뽑았다 다시 꽂는다 |
+| `이김` | SurfaceFlinger 가 목표 주사율로 읽었다 |
+| `짐` | 늦게 걸었다. `setActiveConfig 끝 +N ms` 와 `직전 폴링` 을 본다. `race "on 120 0"` 은 쉬지 않고 물어 더 빠르다 |
+| `목표 없음` | 그 모니터에 같은 해상도의 그 주사율이 없다 |
+| HAL 모드와 SF 모드가 다름 | 패널만 바뀌었다. 다시 꽂는다 |
+
+- `DisplayManager` 와 앱의 `Display` 는 이겨도 60Hz 라고 한다 ([F-39](FINDINGS.md#f-39)).
+- 화면이 검으면 `race "off"` 뒤 다시 꽂는다. 앱이 안 뜨면 `adb shell "pkill -f 'ConnectRaceMai[n] run'"`.
+
+## 그 밖의 확인
+
+- 실시간 스케줄링 한도: `run-as … cat /proc/<pid>/limits | grep realtime` ([F-04](FINDINGS.md#f-04)).
+- KWin 이 쓰는 GPU 드라이버: `/proc/<kwin pid>/maps` 에 `dd-turnip` 이 있는지.
+- 게스트에서 MCP 가 닿는지: `deck-mcp --check`.
+- Chrome 이 주소를 안 열면: `gui/chrome.log`, 게스트의 `/run/deck/deck-session-bus` 가 있는지.
+- 네이티브로 죽은 기록: `adb shell dumpsys dropbox --print SYSTEM_TOMBSTONE`.
