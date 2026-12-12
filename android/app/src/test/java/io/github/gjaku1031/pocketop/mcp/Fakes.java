@@ -13,6 +13,12 @@ import java.util.concurrent.TimeUnit;
 final class Fakes {
     private Fakes() { }
 
+    static final UbuntuFacts FACTS = new UbuntuFacts() {
+        @Override public String lastBackup() { return "3일 전"; }
+        @Override public boolean desktopOpen() { return true; }
+        @Override public String fileName(String picked) { return "고른.deckbak"; }
+    };
+
     /** 폰 알림: 미리 정한 답을 준다. 무엇을 물었는지 적는다 */
     static final class FakePhone implements Phone {
         volatile boolean allow;

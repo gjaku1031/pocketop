@@ -64,7 +64,7 @@ public final class Commands {
     public Collection<Command> all() { return Collections.unmodifiableCollection(table().values()); }
 
     /**
-     * 명령을 돈다: 인자 확인 → 위험하면 폰 허용 → 몸통. 예외는 사용자 글 한 줄로 바꾼다 (원문은 로그, #288).
+     * 명령을 돈다: 인자 확인 → 할 수 있는지 → 위험하면 폰 허용 → 몸통. 예외는 사용자 글 한 줄로 바꾼다 (원문은 로그, #288).
      * 부른 스레드에서 끝까지 돈다 (오래 걸리는 명령을 다른 스레드로 돌릴지는 입구가 정한다)
      */
     public Reply run(Call call) {
@@ -72,9 +72,11 @@ public final class Commands {
         try {
             String missing = missing(c, call.args);
             if (missing != null) return Reply.fail(Texts.get(R.string.cmd_missing, c.usage(), missing));
+            String why = c.check() == null ? null : c.check().text(call);
+            if (why != null) return Reply.fail(why);
             if (c.isDangerous()) {
                 call.progress(Texts.get(R.string.ask_waiting, c.title));
-                if (!call.io().approveOnPhone(c.title, approvalText(c, call.args, call.io().byHand())))
+                if (!call.io().approveOnPhone(c.title, approvalText(call)))
                     return Reply.fail(Texts.get(R.string.ask_denied, c.title, Phone.WAIT_MINUTES));
             }
             if (!c.isInTurn()) return c.body().run(call);
@@ -93,6 +95,12 @@ public final class Commands {
     private static String missing(Command c, JSONObject args) {
         for (Command.Param p : c.params()) if (p.required && (!args.has(p.name) || args.isNull(p.name))) return p.name;
         return null;
+    }
+
+    private static String approvalText(Call call) throws Exception {
+        Command c = call.command;
+        if (c.warning() == null) return approvalText(c, call.args, call.byHand());
+        return Texts.get(call.byHand() ? R.string.ask_text_hand : R.string.ask_text, c.title) + "\n\n" + c.warning().text(call);
     }
 
     /** 폰 모달에 보일 글: 무엇을 어떤 값으로 하려는지 (인자는 비밀이 아니다 — 비밀값은 인자로 받지 않는다) */

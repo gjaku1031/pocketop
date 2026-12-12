@@ -19,6 +19,7 @@ import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -66,10 +67,56 @@ public final class Backup {
     /** 마지막으로 내보낸 파일 (시험용) */
     public static volatile Uri lastExport;
 
+    /** 새 백업 파일의 이름 */
+    public static String newName() { return "deck-backup-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.KOREA).format(new Date()) + ".deckbak"; }
+
+    /** 사람이 시스템 파일 창에서 고른 파일로 (#17). 쓰다 실패하면 그 파일을 지운다: 반쯤 쓴 것이 백업으로 보이지 않게 */
+    public static String exportTo(Context c, Uri to, char[] password, Progress p) throws IOException {
+        boolean ok = false;
+        try (OutputStream raw = c.getContentResolver().openOutputStream(to, "wt")) {
+            if (raw == null) throw new ShownFailure(Texts.get(R.string.backup_no_open));
+            write(c, raw, password, p);
+            ok = true;
+        } finally {
+            java.util.Arrays.fill(password, '\0');
+            if (!ok) delete(c, to);
+        }
+        LastBackup.done(c, to);
+        return displayName(c, to);
+    }
+
+    private static void delete(Context c, Uri u) {
+        try {
+            android.provider.DocumentsContract.deleteDocument(c.getContentResolver(), u);
+        } catch (FileNotFoundException | RuntimeException e) {
+            Log.w(TAG, "고른 파일을 지우지 못함", e);
+        }
+    }
+
+    /** 파일 창이 만들어 둔 빈 파일을 치운다 (백업을 시작하지 못했을 때). 내용이 있으면 사람이 덮어쓰려던 예전 백업일 수 있어 둔다 */
+    public static void deleteIfEmpty(Context c, Uri u) {
+        try (android.os.ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(u, "r")) {
+            if (f == null || f.getStatSize() != 0) return;
+        } catch (IOException | RuntimeException e) {
+            return;   // 이미 없다
+        }
+        delete(c, u);
+    }
+
+    /** 파일의 보일 이름 */
+    public static String displayName(Context c, Uri u) {
+        try (android.database.Cursor cur = c.getContentResolver().query(u, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cur != null && cur.moveToFirst() && cur.getString(0) != null) return cur.getString(0);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "파일 이름을 읽지 못함", e);
+        }
+        return Texts.get(R.string.backup_picked);
+    }
+
     /** 다운로드/Deck/deck-backup-날짜.deckbak 로. 돌려주는 값: 저장한 이름. password 는 다 쓰면 지운다 */
     public static String export(Context c, char[] password, Progress p) throws IOException {
         deleteStalePending(c.getContentResolver());
-        String name = "deck-backup-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.KOREA).format(new Date()) + ".deckbak";
+        String name = newName();
         ContentResolver cr = c.getContentResolver();
         ContentValues v = new ContentValues();
         v.put(MediaStore.Downloads.DISPLAY_NAME, name);
@@ -81,40 +128,10 @@ public final class Backup {
         boolean ok = false;
         try (OutputStream raw = cr.openOutputStream(u)) {
             if (raw == null) throw new ShownFailure(Texts.get(R.string.backup_no_open));
-            p.on(Texts.get(R.string.backup_making_key));
-            long t0 = System.currentTimeMillis();
-            Writer w = open(raw, password, p, OS);
-            long now = System.currentTimeMillis() / 1000;
-            p.on(Texts.get(R.string.backup_key_made, System.currentTimeMillis() - t0));
-            // 진행 줄은 쓰는 길과 따로 도는 타이머가 낸다: 읽기·쓰기 한 번이 막혀도 어디서 얼마나 멈췄는지 보이게 (#231 실기)
-            java.util.concurrent.ScheduledExecutorService beat = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
-                    r -> { Thread t = new Thread(r, "deck-export-beat"); t.setDaemon(true); return t; });
-            beat.scheduleWithFixedDelay(() -> {
-                // 예외가 나면 ScheduledExecutor 는 다음 차례를 소리 없이 버린다: 무엇이든 잡아 로그로
-                try {
-                    String line = w.heartbeat(System.currentTimeMillis());
-                    Log.i(TAG, line);
-                    p.on(line);
-                } catch (Throwable t) {
-                    Log.w(TAG, "진행 줄 실패", t);
-                }
-            }, Writer.REPORT_MS, Writer.REPORT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
-            try {
-                w.bytes(BackupEntries.MANIFEST, manifest(c).getBytes(StandardCharsets.UTF_8), now);
-                w.bytes(BackupEntries.PREFS, BackupPrefs.toJson(readPrefs(c)).getBytes(StandardCharsets.UTF_8), now);
-                File files = c.getFilesDir();
-                addAppFiles(w, files);
-                File f = new File(files, BackupEntries.GUEST_DIR);
-                // 우분투는 게스트 tar 로 (이름을 바이트 그대로, GuestTar)
-                if (f.exists()) { p.on(Texts.get(R.string.backup_adding_ubuntu)); GuestTar.create(w, files, GuestTar.GUEST, new File(c.getCacheDir(), "backup-tar-c.log")); }
-                w.close();   // 마지막 암호 조각까지 쓰고 raw 도 닫는다
-            } finally {
-                beat.shutdownNow();
-            }
-            p.on(Texts.get(R.string.backup_exported, w.count, mb(w.bytes), mb(w.disk.written),
-                    w.skipped > 0 ? Texts.get(R.string.backup_exported_skipped, w.skipped) : ""));
+            write(c, raw, password, p);
             ok = true;
             lastExport = u;
+            LastBackup.done(c, u);
             Log.i(TAG, "내보낸 파일: " + u + " (restoretest 가 쓴다)");
         } finally {
             java.util.Arrays.fill(password, '\0');
@@ -132,6 +149,42 @@ public final class Backup {
             }
         }
         return Texts.get(R.string.backup_where, name);
+    }
+
+    /** 암호화한 백업을 raw 에 쓴다. 다 쓰면 raw 도 닫는다 */
+    private static void write(Context c, OutputStream raw, char[] password, Progress p) throws IOException {
+        p.on(Texts.get(R.string.backup_making_key));
+        long t0 = System.currentTimeMillis();
+        Writer w = open(raw, password, p, OS);
+        long now = System.currentTimeMillis() / 1000;
+        p.on(Texts.get(R.string.backup_key_made, System.currentTimeMillis() - t0));
+        // 진행 줄은 쓰는 길과 따로 도는 타이머가 낸다: 읽기·쓰기 한 번이 막혀도 어디서 얼마나 멈췄는지 보이게 (#231 실기)
+        java.util.concurrent.ScheduledExecutorService beat = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
+                r -> { Thread t = new Thread(r, "deck-export-beat"); t.setDaemon(true); return t; });
+        beat.scheduleWithFixedDelay(() -> {
+            // 예외가 나면 ScheduledExecutor 는 다음 차례를 소리 없이 버린다: 무엇이든 잡아 로그로
+            try {
+                String line = w.heartbeat(System.currentTimeMillis());
+                Log.i(TAG, line);
+                p.on(line);
+            } catch (Throwable t) {
+                Log.w(TAG, "진행 줄 실패", t);
+            }
+        }, Writer.REPORT_MS, Writer.REPORT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+        try {
+            w.bytes(BackupEntries.MANIFEST, manifest(c).getBytes(StandardCharsets.UTF_8), now);
+            w.bytes(BackupEntries.PREFS, BackupPrefs.toJson(readPrefs(c)).getBytes(StandardCharsets.UTF_8), now);
+            File files = c.getFilesDir();
+            addAppFiles(w, files);
+            File f = new File(files, BackupEntries.GUEST_DIR);
+            // 우분투는 게스트 tar 로 (이름을 바이트 그대로, GuestTar)
+            if (f.exists()) { p.on(Texts.get(R.string.backup_adding_ubuntu)); GuestTar.create(w, files, GuestTar.GUEST, new File(c.getCacheDir(), "backup-tar-c.log")); }
+            w.close();   // 마지막 암호 조각까지 쓰고 raw 도 닫는다
+        } finally {
+            beat.shutdownNow();
+        }
+        p.on(Texts.get(R.string.backup_exported, w.count, mb(w.bytes), mb(w.disk.written),
+                w.skipped > 0 ? Texts.get(R.string.backup_exported_skipped, w.skipped) : ""));
     }
 
     /** MediaStore 에서 찾은 파일 하나 */
@@ -159,6 +212,17 @@ public final class Backup {
      * 못 쓸 때 (프로세스가 다시 떴을 때 등). 없으면 null
      */
     public static Uri latestExport(Context c) {
+        Found f = latest(c);
+        return f == null ? null : android.content.ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, f.id);
+    }
+
+    /** 그 백업을 만든 때 (ms). 없으면 0 */
+    static long latestExportMs(Context c) {
+        Found f = latest(c);
+        return f == null ? 0 : f.dateAdded * 1000;
+    }
+
+    private static Found latest(Context c) {
         List<Found> all = new ArrayList<>();
         String[] cols = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_ADDED};
         try (android.database.Cursor cur = c.getContentResolver().query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cols,
@@ -170,7 +234,7 @@ public final class Backup {
         }
         Found f = newestBackup(all);
         Log.i(TAG, "다운로드의 Pocketop 백업 " + all.size() + "개 중 최근: " + (f == null ? "없음" : f.name));
-        return f == null ? null : android.content.ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, f.id);
+        return f;
     }
 
     /** 지난 내보내기가 프로세스째 끝나 남긴 .pending 백업 파일을 지운다 (이 앱이 만든 것만 보인다) */

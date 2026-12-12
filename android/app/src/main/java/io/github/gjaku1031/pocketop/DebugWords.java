@@ -380,7 +380,7 @@ final class DebugWords {
         catch (ShownFailure e) { java.util.Arrays.fill(password, '\0'); return FailureText.text(e); }
         boolean handed = false;
         try {
-            inBackground(run, "deck-backup", r -> r.export(password, t -> { }), spawn);
+            inBackground(run, "deck-backup", r -> r.export(password, null, t -> { }), spawn);
             handed = true;
             return null;
         } finally {

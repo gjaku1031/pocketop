@@ -27,6 +27,9 @@ public final class Command {
     /** 명령의 몸통. 아무 스레드에서나 불린다 (MCP 연결 스레드·Task 스레드·디버그 인텐트의 뒷 스레드) */
     public interface Body { Reply run(Call call) throws Exception; }
 
+    /** 명령의 부름을 보고 글 하나를 낸다 ({@link #check}·{@link #warn}) */
+    public interface Say { String text(Call call) throws Exception; }
+
     /** 인자 하나 */
     public static final class Param {
         public final String name, type, description;
@@ -48,6 +51,7 @@ public final class Command {
     private boolean dangerous, readOnly, inTurn;
     private Run run = Run.NOW;
     private Body body;
+    private Say check, warning;
 
     private Command(String name, String title) { this.name = name; this.title = title; }
 
@@ -77,6 +81,10 @@ public final class Command {
     public Command inTurn() { inTurn = true; return this; }
     public Command task() { run = Run.TASK; return this; }
     public Command scheduled() { run = Run.SCHEDULED; return this; }
+    /** 할 수 없으면 그 까닭을 내는 검사 (할 수 있으면 null). 위험한 명령이면 사람에게 묻기 전에 본다: 허용받고서 못 한다고 하지 않게 */
+    public Command check(Say why) { check = why; return this; }
+    /** 허용 모달에 인자 대신 보일 글: 무엇이 지워지고 무엇이 남는지 */
+    public Command warn(Say text) { warning = text; return this; }
     public Command body(Body b) { body = b; return this; }
 
     public String description() { return description; }
@@ -86,6 +94,8 @@ public final class Command {
     public boolean isReadOnly() { return readOnly; }
     public Run run() { return run; }
     Body body() { return body; }
+    Say check() { return check; }
+    Say warning() { return warning; }
 
     /** MCP inputSchema (JSON Schema object) */
     public JSONObject inputSchema() {

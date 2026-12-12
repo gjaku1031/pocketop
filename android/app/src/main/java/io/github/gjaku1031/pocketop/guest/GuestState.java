@@ -34,6 +34,9 @@ public final class GuestState {
     public final String desktop;
     /** 데스크탑 팩이 풀려 있다 (마무리가 끝났는지는 {@link #desktop}) */
     public final boolean desktopUnpacked;
+    /** 데스크탑을 지울 수 있다: 깔 때 적은 패키지 목록이 있다 (deck-desktop-remove). 이 목록을 적기 전에 깐 데스크탑에는 없다 */
+    public final boolean desktopRemovable;
+    public final boolean chrome;
 
     private GuestState(File root, boolean installed) {
         this.installed = installed;
@@ -42,6 +45,8 @@ public final class GuestState {
         wantedRev = number(read(new File(root, "usr/local/share/deck/guest-rev")));
         desktop = desktopLine(read(new File(root, "var/lib/deck/desktop-installed")));
         desktopUnpacked = new File(root, "usr/bin/startplasma-wayland").isFile();
+        desktopRemovable = new File(root, "var/lib/deck/desktop-packages").isFile();
+        chrome = new File(root, "opt/google/chrome/chrome").isFile();
     }
 
     public static GuestState read() {

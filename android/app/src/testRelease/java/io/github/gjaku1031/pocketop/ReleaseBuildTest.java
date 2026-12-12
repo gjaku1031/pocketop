@@ -15,7 +15,7 @@ class ReleaseBuildTest {
     @Test void 정식판에서는_건너뛰기가_없다() {
         UnlockSkip skip = UnlockSkip.ofThisBuild();
         assertFalse(skip.set(true));
-        SettingsPage.Values v = new SettingsPage.Values(Map.of(DeckSettings.DEVELOPER, true), List.of(), skip.devBuild(), skip.on(), "", SettingsPage.Connection.NONE);
+        SettingsPage.Values v = new SettingsPage.Values(Map.of(DeckSettings.DEVELOPER, true), List.of(), skip.devBuild(), skip.on(), "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE);
         assertFalse(SettingsPage.rows(SettingsPage.Group.ABOUT, v).stream().anyMatch(r -> r.id().equals("skip")));
     }
 }

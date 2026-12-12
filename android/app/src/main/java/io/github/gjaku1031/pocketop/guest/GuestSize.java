@@ -1,0 +1,39 @@
+package io.github.gjaku1031.pocketop.guest;
+
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+
+/** 우분투가 쓰는 용량. 폰의 {@code du} 로 잰다 (Java 로 나열하면 안 된다, F-30). 파일이 많아 몇 초 걸린다: 뒷 스레드에서 */
+public final class GuestSize {
+    private GuestSize() { }
+
+    /** "우분투 12.3GB (홈 2.1GB) · 폰에 남은 공간 40.0GB" */
+    public static String text(File root, long free) {
+        return Texts.get(R.string.ubuntu_size, gb(bytes(root)), gb(bytes(new File(root, "home/" + LinuxRuntime.USER))), gb(free));
+    }
+
+    static long bytes(File dir) {
+        if (!dir.isDirectory()) return 0;
+        try {
+            Process p = new ProcessBuilder(Trees.sh(), "-c", "du -sk \"$1\" 2>/dev/null", "deck-du", dir.getPath()).start();
+            p.getOutputStream().close();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+                String line = r.readLine();   // 읽지 못한 폴더가 있어도 합계는 나온다
+                return line == null ? 0 : Long.parseLong(line.trim().split("\\s+")[0]) * 1024;
+            }
+        } catch (IOException | NumberFormatException e) {
+            Log.w("DeckGuestInstall", "용량을 재지 못함: " + dir, e);
+            return 0;
+        }
+    }
+
+    private static String gb(long b) { return String.format(java.util.Locale.ROOT, "%.1fGB", b / (double) (1 << 30)); }
+}

@@ -67,13 +67,22 @@ final class AndroidBackupPort implements BackupRunner.Port {
     /** 수 분짜리 일: 화면이 꺼지거나 Deck 이 배경이어도 CPU 가 잠들지 않게 (#231 실기) */
     @Override public Runnable awake(String what) {
         android.os.PowerManager.WakeLock w = Backup.awake(app, what);
-        return w::release;
+        io.github.gjaku1031.pocketop.guest.LastBackup.running(app, true);
+        return () -> {
+            io.github.gjaku1031.pocketop.guest.LastBackup.running(app, false);
+            w.release();
+        };
     }
 
     @Override public void settle() throws InterruptedException { Thread.sleep(SETTLE_MS); }
 
-    @Override public String export(char[] password, Consumer<String> progress) throws IOException {
-        return Backup.export(app, password, progress::accept);
+    @Override public String export(char[] password, String picked, Consumer<String> progress) throws IOException {
+        return picked == null ? Backup.export(app, password, progress::accept) : Backup.exportTo(app, Uri.parse(picked), password, progress::accept);
+    }
+
+    @Override public BackupRunner.Source picked(String uri) {
+        Uri u = Uri.parse(uri);
+        return source(u, Backup.displayName(app, u));
     }
 
     @Override public BackupRunner.Source find(String guestPath) throws IOException {

@@ -14,9 +14,10 @@ import java.util.List;
  * 부르는 쪽(디버그 처리기·MCP)이 따로 keepAlive 를 덧대지 않아도 된다.
  */
 class GuestInstallKeepAliveTest {
+    private final GuestWork work = new GuestWork();
     private int kept;
     private final List<Runnable> started = new ArrayList<>();
-    private final GuestInstall gi = new GuestInstall(null, () -> kept++, started::add);
+    private final GuestInstall gi = new GuestInstall(null, () -> kept++, started::add, work);
 
     @Test void 긴_일을_시작하면_한_번_살려_둔다() {
         assertTrue(gi.start(GuestInstall.Job.REFRESH, false));

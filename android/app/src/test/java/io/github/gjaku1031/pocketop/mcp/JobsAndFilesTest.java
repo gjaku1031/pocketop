@@ -163,13 +163,13 @@ class JobsAndFilesTest {
 
     // ---- 백업 ----
     final io.github.gjaku1031.pocketop.guest.FakeBackupPort backupPort = new io.github.gjaku1031.pocketop.guest.FakeBackupPort();
-    final io.github.gjaku1031.pocketop.guest.BackupRunner backups = new io.github.gjaku1031.pocketop.guest.BackupRunner(backupPort);
+    final io.github.gjaku1031.pocketop.guest.BackupRunner backups = new io.github.gjaku1031.pocketop.guest.BackupRunner(backupPort, new io.github.gjaku1031.pocketop.guest.GuestWork());
 
     Commands backup() { return backup(jobs()); }
 
     Commands backup(Jobs jobs) {
         Commands cs = new Commands();
-        BackupCommands.add(cs, backups, () -> did.add("restart"), jobs);
+        BackupCommands.add(cs, backups, () -> did.add("restart"), jobs, Fakes.FACTS);
         return cs;
     }
 

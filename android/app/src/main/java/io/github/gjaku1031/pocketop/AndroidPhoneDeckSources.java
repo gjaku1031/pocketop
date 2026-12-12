@@ -131,15 +131,31 @@ final class AndroidPhoneDeckSources {
                     AndroidNotices.of(act).notices.addObserver(c);
                     return () -> AndroidNotices.of(act).notices.removeObserver(c);
                 }),
-                // 설정 페이지 (#15). 저장된 값의 바뀜은 위 설정 원천이 알린다: 여기는 저장하지 않는 건너뛰기만
+                // 설정 페이지 (#15). 저장된 값의 바뀜은 위 설정 원천이 알린다: 여기는 저장하지 않는 건너뛰기와 우분투 일 (#17)
                 source(() -> settingsPage(act), c -> {
                     AndroidNotices.of(act).skip.addObserver(c);
-                    return () -> AndroidNotices.of(act).skip.removeObserver(c);
+                    UbuntuInfo.of(act).addObserver(c);
+                    io.github.gjaku1031.pocketop.guest.GuestInstall install = io.github.gjaku1031.pocketop.guest.GuestInstall.get(act);
+                    io.github.gjaku1031.pocketop.guest.GuestInstall.Listener l = slow(h, c);
+                    install.addListener(l);
+                    return () -> {
+                        AndroidNotices.of(act).skip.removeObserver(c);
+                        UbuntuInfo.of(act).removeObserver(c);
+                        install.removeListener(l);
+                    };
                 }));
     }
 
     /** Tailscale 앱을 여는 인텐트, 깔려 있지 않으면 null */
     static android.content.Intent tailscale(android.content.Context c) { return c.getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn"); }
+
+    /** 설치의 진행은 받는 바이트와 로그 줄마다 온다: 반 초에 한 번만 */
+    private static io.github.gjaku1031.pocketop.guest.GuestInstall.Listener slow(Handler h, Runnable c) {
+        java.util.concurrent.atomic.AtomicBoolean waiting = new java.util.concurrent.atomic.AtomicBoolean();
+        return () -> {
+            if (waiting.compareAndSet(false, true)) h.postDelayed(() -> { waiting.set(false); c.run(); }, 500);
+        };
+    }
 
     /** 설정 페이지가 읽는 값. 아무 스레드에서나 */
     static SettingsPage.Values settingsPage(DeckActivity act) {
@@ -149,7 +165,8 @@ final class AndroidPhoneDeckSources {
         return new SettingsPage.Values(act.getSharedPreferences("deck", android.content.Context.MODE_PRIVATE).getAll(), themes,
                 skip.devBuild(), skip.on(), BuildConfig.VERSION_NAME,
                 new SettingsPage.Connection(WirelessDebugging.on(act), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).pairing(),
-                        tailscale(act) != null, io.github.gjaku1031.pocketop.setup.SetupActivity.missingNames(act)));
+                        tailscale(act) != null, io.github.gjaku1031.pocketop.setup.SetupActivity.missingNames(act)),
+                UbuntuInfo.of(act).read());
     }
 
     /** 소리 출력: 고른 것, 지금 실제로 나가는 곳 ({@link AudioOut#resolve}), 고를 출력 장치 (같은 열쇠는 하나만) */

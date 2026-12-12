@@ -17,9 +17,10 @@ import java.util.function.Consumer;
 
 /** 백업 진행 module (#480): 한 번에 백업 하나, 데스크탑 내리기·wake lock·머리줄 진행 글을 한 순서로 */
 class BackupRunnerTest {
+    final GuestWork work = new GuestWork();
     final FakeBackupPort port = new FakeBackupPort();
     final List<String> did = port.did;
-    final BackupRunner backups = new BackupRunner(port);
+    final BackupRunner backups = new BackupRunner(port, work);
 
     BackupRunner.Source source(String name) { return port.source(name); }
 
@@ -56,7 +57,7 @@ class BackupRunnerTest {
         List<String> told = new ArrayList<>();
         String where;
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
-            where = run.export("pw-12345".toCharArray(), told::add);
+            where = run.export("pw-12345".toCharArray(), null, told::add);
         }
         assertEquals("다운로드/Pocketop/b.deckbak", where);
         assertEquals(List.of(
@@ -78,7 +79,7 @@ class BackupRunnerTest {
     @Test void 내보내기가_실패해도_데스크탑과_wake_lock_을_풀고_실패를_주황으로_알린다() throws Exception {
         port.exportWork = p -> { throw new ShownFailure("폰 저장 공간이 모자라요"); };
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
-            assertThrows(ShownFailure.class, () -> run.export("pw-12345".toCharArray(), t -> { }));
+            assertThrows(ShownFailure.class, () -> run.export("pw-12345".toCharArray(), null, t -> { }));
         }
         assertEquals(List.of(
                 "hold 백업 내보내는 중",
@@ -99,7 +100,7 @@ class BackupRunnerTest {
         TestTexts.use("en");
         port.exportWork = p -> { throw new ShownFailure("No space"); };
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
-            assertThrows(ShownFailure.class, () -> run.export("pw-12345".toCharArray(), t -> { }));
+            assertThrows(ShownFailure.class, () -> run.export("pw-12345".toCharArray(), null, t -> { }));
         }
         assertTrue(did.contains("진행 Backup: Preparing…"), did.toString());
         assertTrue(did.contains("경고 Backup: Couldn’t export the backup: No space"), did.toString());
@@ -119,7 +120,7 @@ class BackupRunnerTest {
     @Test void 취소는_데스크탑이_내려가기를_기다리는_동안만_받는다() throws Exception {
         port.settleInterrupted = true;   // MCP 취소가 1.5초 기다림에 닿음
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
-            assertThrows(InterruptedException.class, () -> run.export("pw-12345".toCharArray(), t -> { }));
+            assertThrows(InterruptedException.class, () -> run.export("pw-12345".toCharArray(), null, t -> { }));
         }
         assertFalse(did.stream().anyMatch(d -> d.startsWith("export ")), "담기 전에 그만뒀다");
         assertTrue(did.containsAll(List.of("asleep export", "release 백업 내보내는 중", "진행 끝")), did.toString());
@@ -134,7 +135,7 @@ class BackupRunnerTest {
             return "다운로드/Pocketop/b.deckbak";
         };
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
-            assertEquals("다운로드/Pocketop/b.deckbak", run.export("pw-12345".toCharArray(), t -> { }));
+            assertEquals("다운로드/Pocketop/b.deckbak", run.export("pw-12345".toCharArray(), null, t -> { }));
         }
         assertFalse(Thread.interrupted(), "끝까지 돈 뒤 interrupt 표시는 지운다");
         assertTrue(did.contains("안내 백업: 저장했어요: 다운로드/Pocketop/b.deckbak"), did.toString());
@@ -145,7 +146,7 @@ class BackupRunnerTest {
         port.exportWork = p -> { beat.add(p); return "다운로드/Pocketop/b.deckbak"; };   // Backup 의 진행 타이머가 쥔 길
         List<String> told = new ArrayList<>();
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
-            run.export("pw-12345".toCharArray(), told::add);
+            run.export("pw-12345".toCharArray(), null, told::add);
         }
         int before = did.size();
         beat.get(0).accept("늦은 줄");
@@ -156,7 +157,7 @@ class BackupRunnerTest {
     @Test void 백업_중에_화면이_떨어져도_데스크탑은_푼다() throws Exception {
         port.exportWork = p -> { port.screen = false; return "다운로드/Pocketop/b.deckbak"; };
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
-            run.export("pw-12345".toCharArray(), t -> { });
+            run.export("pw-12345".toCharArray(), null, t -> { });
         }
         assertTrue(did.contains("release 백업 내보내는 중"), did.toString());
     }
@@ -212,7 +213,7 @@ class BackupRunnerTest {
         port.releaseFails = true;
         port.exportWork = p -> { throw new ShownFailure("폰 저장 공간이 모자라요"); };
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
-            ShownFailure f = assertThrows(ShownFailure.class, () -> run.export("pw-12345".toCharArray(), t -> { }));
+            ShownFailure f = assertThrows(ShownFailure.class, () -> run.export("pw-12345".toCharArray(), null, t -> { }));
             assertEquals("폰 저장 공간이 모자라요", f.getMessage(), "풀기 실패가 원래 실패를 가리지 않는다");
         }
         assertTrue(did.contains("진행 끝"), did.toString());
@@ -224,7 +225,7 @@ class BackupRunnerTest {
     @Test void 데스크탑_풀기만_실패하면_저장은_그대로_알리고_풀기_실패는_로그로() throws Exception {
         port.releaseFails = true;
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
-            assertEquals("다운로드/Pocketop/b.deckbak", run.export("pw-12345".toCharArray(), t -> { }));
+            assertEquals("다운로드/Pocketop/b.deckbak", run.export("pw-12345".toCharArray(), null, t -> { }));
         }
         assertTrue(did.contains("진행 끝"), did.toString());
         assertTrue(did.contains("안내 백업: 저장했어요: 다운로드/Pocketop/b.deckbak"), did.toString());

@@ -21,8 +21,14 @@ public final class BackupCommands {
 
     private BackupCommands() { }
 
+    private static String lost(Call call, UbuntuFacts facts) {
+        String picked = call.picked(), path = call.str("path");
+        String name = picked != null ? facts.fileName(picked) : path.isEmpty() ? Texts.get(R.string.backup_newest) : path;
+        return Texts.get(R.string.backup_import_warn, name, facts.lastBackup()) + (facts.desktopOpen() ? "\n" + Texts.get(R.string.ubuntu_closes) : "");
+    }
+
     /** @param restartDeck 가져온 설정·우분투로 Deck 을 다시 띄운다 (돌아오지 않는다) */
-    public static void add(Commands cs, BackupRunner backups, Runnable restartDeck, Jobs jobs) {
+    public static void add(Commands cs, BackupRunner backups, Runnable restartDeck, Jobs jobs, UbuntuFacts facts) {
         cs.add(Command.of("backup_export", Texts.get(R.string.backup_export_title))
                 .desc(Texts.get(R.string.backup_export_desc))
                 .dangerous()
@@ -40,8 +46,8 @@ public final class BackupCommands {
                             if (pw.length < MIN_PASSWORD) return Reply.fail(Texts.get(R.string.backup_password_short, MIN_PASSWORD));
                             again = call.secret(Texts.get(R.string.backup_password_again), Texts.get(R.string.backup_password_again_hint));
                             if (again == null || !Arrays.equals(pw, again)) return Reply.fail(Texts.get(R.string.backup_password_differs));
-                            String where = held.export(pw, call::progress);   // pw 는 export 가 지운다
-                            return Reply.ok(Texts.get(R.string.backup_saved, where));
+                            String where = held.export(pw, call.picked(), call::progress);   // pw 는 export 가 지운다
+                            return Reply.ok(Texts.get(call.picked() == null ? R.string.backup_saved : R.string.backup_saved_to, where));
                         } finally {
                             Arrays.fill(pw, '\0');
                             if (again != null) Arrays.fill(again, '\0');
@@ -53,6 +59,7 @@ public final class BackupCommands {
                 .optStr("path", Texts.get(R.string.backup_import_arg))
                 .dangerous()
                 .scheduled()
+                .warn(call -> lost(call, facts))
                 .body(call -> {
                     BackupRunner.Run run;
                     try { run = backups.tryStart(BackupRunner.Kind.IMPORT); }
@@ -61,7 +68,7 @@ public final class BackupCommands {
                     boolean handed = false;
                     char[] pw = null;
                     try {
-                        String name = run.find(call.str("path"));
+                        String name = call.picked() != null ? run.findPicked(call.picked()) : run.find(call.str("path"));
                         if (run.encrypted()) {
                             pw = call.secret(Texts.get(R.string.backup_password), Texts.get(R.string.backup_password_of, name));
                             if (pw == null) return Reply.fail(Texts.get(R.string.backup_import_no_password));

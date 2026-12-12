@@ -21,7 +21,7 @@ import java.util.Map;
 class SettingsPageTest {
     private static Values values(Map<String, ?> stored, boolean dev, boolean skip) { return values(stored, dev, skip, SettingsPage.Connection.NONE); }
 
-    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", c); }
+    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", c, SettingsUbuntu.Ubuntu.NONE); }
 
     private static Row row(String id, Values v) {
         for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) if (r.id().equals(id)) return r;
@@ -29,7 +29,7 @@ class SettingsPageTest {
     }
 
     @Test void 줄이_있는_묶음만_보인다() {
-        assertEquals(List.of(Group.LOOK, Group.CONNECTION, Group.ABOUT), SettingsPage.groups(values(Map.of(), false, false)));
+        assertEquals(List.of(Group.LOOK, Group.UBUNTU, Group.CONNECTION, Group.ABOUT), SettingsPage.groups(values(Map.of(), false, false)));
     }
 
     @Test void 저장된_값을_보이고_없으면_기본값() {

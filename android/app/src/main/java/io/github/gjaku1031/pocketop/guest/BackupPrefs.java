@@ -26,9 +26,9 @@ import java.util.regex.Pattern;
 public final class BackupPrefs {
     /**
      * 담지 않는 설정 파일. deck-update: 업데이트 토큰이 이 폰 Keystore 열쇠로 암호화돼 있어 다른 폰·패키지에선 못 푼다 (ADR-0013).
-     * 남은 값(만료일)도 그 폰의 것이라 새로 정한다.
+     * 남은 값(만료일)도 그 폰의 것이라 새로 정한다. {@link LastBackup}·종료 때 하기로 한 일도 이 폰의 것이다.
      */
-    static final String[] EXCLUDED = {"deck-update"};
+    static final String[] EXCLUDED = {"deck-update", LastBackup.PREFS, "deck-later"};
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9._-]{1,100}");
 
     private BackupPrefs() { }

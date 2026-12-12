@@ -18,7 +18,7 @@ import java.util.Map;
 final class SettingsPage {
     private SettingsPage() { }
 
-    /** 왼쪽의 묶음 (기획서 3.2). 우분투는 #17 이 채운다 */
+    /** 왼쪽의 묶음 (기획서 3.2). 우분투의 줄은 {@link SettingsUbuntu} */
     enum Group {
         LOOK(R.string.settings_group_look), UBUNTU(R.string.settings_group_ubuntu),
         CONNECTION(R.string.settings_group_connection), ABOUT(R.string.settings_group_about);
@@ -36,9 +36,11 @@ final class SettingsPage {
      * @param skip     '생체 확인 건너뛰기' 가 켜져 있다
      * @param version  앱의 판
      * @param connection 저장된 설정이 아니라 폰에서 읽는 것
+     * @param ubuntu   우분투 묶음의 값
      */
-    record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, Connection connection) {
-        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", Connection.NONE);
+    record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, Connection connection,
+            SettingsUbuntu.Ubuntu ubuntu) {
+        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE);
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(DeckSettings.DEVELOPER)); }
     }
@@ -80,6 +82,7 @@ final class SettingsPage {
                 out.add(new Row(DeckSettings.TERM_THEME, Kind.PICK, Texts.get(R.string.settings_term_theme), theme(v).label(), null, false));
                 out.add(pick(DeckSettings.LANGUAGE, Texts.get(R.string.settings_language_sub), v));
                 break;
+            case UBUNTU: return SettingsUbuntu.rows(v.ubuntu);
             case CONNECTION: connection(out, v); break;
             case ABOUT:
                 out.add(new Row(VERSION, Kind.INFO, Texts.get(R.string.settings_version), v.version, null, false));
@@ -147,6 +150,7 @@ final class SettingsPage {
 
     /** {@link Kind#PICK} 줄의 고를 것 */
     static List<Option> options(String id, Values v) {
+        if (SettingsUbuntu.replace(id)) return SettingsUbuntu.options();
         List<Option> out = new ArrayList<>();
         if (id.equals(DeckSettings.TERM_THEME)) {
             for (TermTheme t : v.themes) out.add(new Option(t.name, t.label(), t.name.equals(theme(v).name)));
@@ -160,13 +164,15 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, SKIP, WIRELESS, TAILSCALE, PERMISSIONS }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, SKIP, WIRELESS, TAILSCALE, PERMISSIONS, REFRESH, BACKUP, RESTORE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
     }
 
     static Press press(Row r) {
+        Press ubuntu = SettingsUbuntu.press(r);
+        if (ubuntu != null) return ubuntu;
         switch (r.id) {
             case EXPORT: return Press.command("log_export", Map.of());
             case DeckSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
@@ -188,7 +194,10 @@ final class SettingsPage {
     private static final String PAIR_COMMAND = "pacesetter_pair";
 
     /** 잘 된 답을 머리줄에 알리지 않는 명령: 바뀐 것이 줄에 보인다 */
-    static boolean quiet(String command) { return command.equals(SET) || command.equals(PAIR_COMMAND); }
+    static boolean quiet(String command) { return command.equals(SET) || command.equals(PAIR_COMMAND) || SettingsUbuntu.quiet(command); }
+
+    /** 고른 것 ({@link #options}) 으로 부를 명령 */
+    static Press choose(String id, String value) { return SettingsUbuntu.replace(id) ? SettingsUbuntu.choose(value) : Press.command(SET, set(id, value)); }
 
     /** － 나 ＋ 한 칸 (dir -1·1). 끝이면 그 자리다 */
     static Map<String, String> step(String key, int dir, Values v) {

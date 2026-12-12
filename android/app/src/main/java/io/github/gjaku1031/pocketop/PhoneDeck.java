@@ -484,7 +484,10 @@ class PhoneDeck implements TileGrid.Listener {
             case PAGE: show(a.page()); break;
             case NOTICES: openNotices(); break;
             case QUIT_DESKTOP: act.quitDesktop(); break;
-            case QUIT_DECK: act.quitDeck(true); return;   // 확인 없이 바로 (#496). 화면이 곧 닫힌다: 다시 그리지 않는다
+            case QUIT_DECK:
+                if (QuitLater.of(act).run(act)) break;   // '나중에' 로 미룬 우분투 일부터 (#17)
+                act.quitDeck(true);
+                return;   // 확인 없이 바로 (#496). 화면이 곧 닫힌다: 다시 그리지 않는다
             case MOUSE: act.capture.toggleMouse(InputCapture.Cause.TILE); break;
             case KEYBOARD: act.capture.toggleKeyboard(InputCapture.Cause.TILE); break;
             case PICK:
@@ -669,6 +672,11 @@ class PhoneDeck implements TileGrid.Listener {
             case WIRELESS: act.toggleWireless(); break;
             case TAILSCALE: openTailscale(); break;
             case PERMISSIONS: act.startActivity(io.github.gjaku1031.pocketop.setup.SetupActivity.intent(act)); break;
+            case REFRESH: nowOrLater(r, SettingsUbuntu.REFRESH, null); break;
+            case BACKUP: if (free()) act.pickBackup(false); break;
+            case RESTORE:
+                if (QuitLater.of(act).command() != null) nowOrLater(r, null, null); else if (free()) act.pickBackup(true);
+                break;
             case SKIP: io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).skip.set(!r.on()); break;
             default: break;
         }
@@ -688,15 +696,76 @@ class PhoneDeck implements TileGrid.Listener {
     }
 
     /** 설정 화면의 누름을 명령 코어로. 값이 바뀐 것은 줄에 보이니 답은 알릴 것이 있을 때만 머리줄에 */
-    private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args) {
-        DeckMcp.get(act).screen.run(name, args, reply -> h.post(() -> {
-            if (reply.error) act.toast(PhoneHeadline.Toast.WARN, reply.text);
-            else if (!SettingsPage.quiet(name)) act.toast(PhoneHeadline.Toast.INFO, reply.text);
-        }));
+    private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args) { command(name, args, null); }
+
+    /** @param picked 시스템 파일 창에서 고른 파일, 없으면 null */
+    private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args, android.net.Uri picked) {
+        android.content.Context app = act.getApplicationContext();
+        DeckMcp mcp = DeckMcp.get(act);
+        mcp.screen.run(name, args, picked == null ? null : picked.toString(), reply -> {
+            if (reply.error && picked != null && name.equals("backup_export")) io.github.gjaku1031.pocketop.guest.Backup.deleteIfEmpty(app, picked);
+            // 몇 분 걸리는 일은 그새 화면이 새로 만들어졌을 수 있다: 지금 화면에 알린다. 로그 꼬리 같은 뒷줄은 머리줄에 맞지 않아 첫 줄만
+            if (reply.error) mcp.tell(PhoneHeadline.Toast.WARN, reply.text.split("\n")[0]);
+            else if (!SettingsPage.quiet(name)) mcp.tell(PhoneHeadline.Toast.INFO, reply.text);
+        });
         act.recapture();
     }
 
+    /** 우분투를 만지는 일이 없나. 있으면 알린다: 파일을 다 고른 뒤에 안 된다고 하지 않게 */
+    private boolean free() {
+        String busy = io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.now();
+        if (busy != null) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.ubuntu_work_busy, busy));
+        return busy == null;
+    }
+
+    /** 시스템 파일 창에서 골랐다 */
+    void picked(boolean restore, android.net.Uri file) {
+        if (!restore) { command("backup_export", java.util.Map::of, file); return; }
+        nowOrLater(null, SettingsUbuntu.RESTORE, file);
+    }
+
+    /**
+     * 데스크탑이 닫히는 일: 데스크탑이 떠 있으면 지금 할지 종료할 때 할지 묻는다 (결정 71). 이미 미룬 일이 있으면 그것을 그만둘 수도 있다
+     * @param command 할 일. null 이면 미룬 것을 어떻게 할지만 묻는다
+     */
+    private void nowOrLater(SettingsPage.Row r, String command, android.net.Uri picked) {
+        QuitLater later = QuitLater.of(act);
+        boolean open = act.desktopOpen(), waiting = later.command() != null;
+        if (command != null && !free()) return;
+        Runnable now = command == null ? () -> act.pickBackup(true)
+                : () -> command(command, () -> command.equals(SettingsUbuntu.REFRESH) ? SettingsUbuntu.refresh(act.desktopOpen()) : java.util.Map.of(), picked);
+        if (!open && !waiting) { now.run(); return; }
+        java.util.Map<String, Runnable> what = new java.util.LinkedHashMap<>();
+        what.put(Texts.get(R.string.later_now), () -> { later.clear(); now.run(); });
+        if (command != null && open) what.put(Texts.get(R.string.later_quit), () -> later.set(command, picked == null ? null : picked.toString()));
+        if (waiting) what.put(Texts.get(R.string.later_cancel), later::clear);
+        ask(r == null ? Texts.get(R.string.settings_ubuntu_restore) : r.label(), open ? Texts.get(R.string.ubuntu_closes) : null, what);
+    }
+
+    /** 고를 것을 띄운다. 이름 → 할 일 */
+    private void ask(String title, String text, java.util.Map<String, Runnable> what) {
+        pickTitle.setText(title);
+        pickRows.removeAllViews();
+        if (text != null) pickRows.addView(SettingsView.text(act, text, 15, TileGrid.SUB, false), SettingsView.gap(act));
+        what.forEach((name, r) -> {
+            TextView t = SettingsView.text(act, name, 17, TileGrid.TEXT, true);
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            SettingsView.press(act, t, TileGrid.TILE, () -> { closePick(); r.run(); });
+            pickRows.addView(t, SettingsView.gap(act));
+        });
+        pickPopup.setVisibility(View.VISIBLE);
+    }
+
     private void showPick(SettingsPage.Row r) {
+        if (SettingsUbuntu.replace(r.id())) {
+            java.util.Map<String, Runnable> what = new java.util.LinkedHashMap<>();
+            for (SettingsPage.Option o : SettingsUbuntu.options()) {
+                SettingsPage.Press p = SettingsUbuntu.choose(o.value());
+                what.put(o.label(), () -> command(p.command(), p::args));
+            }
+            ask(r.label(), null, what);
+            return;
+        }
         pickTitle.setText(r.label());
         pickRows.removeAllViews();
         for (SettingsPage.Option o : SettingsPage.options(r.id(), AndroidPhoneDeckSources.settingsPage(act))) {

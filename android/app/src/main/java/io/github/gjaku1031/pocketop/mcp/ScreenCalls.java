@@ -30,15 +30,21 @@ public final class ScreenCalls {
      * @param args 돌 차례가 왔을 때 읽는다: ＋ 를 잇달아 눌러도 앞의 누름이 바꾼 값에서 한 칸씩 간다
      * @param answer 답. 뒷 스레드에서 불린다
      */
-    public void run(String name, Supplier<Map<String, String>> args, Consumer<Reply> answer) {
+    public void run(String name, Supplier<Map<String, String>> args, Consumer<Reply> answer) { run(name, args, null, answer); }
+
+    /** @param picked 사람이 시스템 파일 창에서 고른 파일 ({@link Call#picked}). 없으면 null */
+    public void run(String name, Supplier<Map<String, String>> args, String picked, Consumer<Reply> answer) {
         Command c = commands.find(name);
         if (c == null) throw new IllegalArgumentException(name);
         (c.isInTurn() && !c.isDangerous() ? taps : pool).execute(() ->
-                answer.accept(commands.run(new Call(c, new JSONObject(args.get()), new HandIo()))));
+                answer.accept(commands.run(new Call(c, new JSONObject(args.get()), new HandIo(picked)))));
     }
 
     /** 사람이 폰 앞에 있다: 머리줄의 'Claude 가 입력을 기다려요' 를 띄우지 않는다 */
     private final class HandIo implements Call.Io {
+        private final String picked;
+        HandIo(String picked) { this.picked = picked; }
+        @Override public String picked() { return picked; }
         @Override public void progress(String text) { }
         @Override public boolean cancelled() { return false; }
         @Override public boolean confirm(String title, String message) throws InterruptedException, IOException { return approveOnPhone(title, message); }

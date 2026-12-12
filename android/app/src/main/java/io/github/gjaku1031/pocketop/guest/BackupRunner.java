@@ -23,11 +23,11 @@ public final class BackupRunner {
     /** 백업 일의 종류 */
     public enum Kind {
         /** 다운로드/Deck 으로 내보내기 (MCP backup_export, 디버그 gui export) */
-        EXPORT(R.string.notice_exporting, "export", R.string.backup_export_failed),
+        EXPORT(R.string.backup_export_title, R.string.notice_exporting, "export", R.string.backup_export_failed),
         /** 백업에서 가져오기 (MCP backup_import): 끝나면 Deck 을 다시 띄운다 */
-        IMPORT(R.string.notice_importing, "import", R.string.backup_import_failed),
+        IMPORT(R.string.backup_import_title, R.string.notice_importing, "import", R.string.backup_import_failed),
         /** 시험 풀기 (디버그 gui restoretest): files/import 에 풀기만, 데스크탑을 내리지 않고 머리줄 없이 로그만 (#480 T15) */
-        RESTORE_TEST(null, "restoretest", R.string.backup_test_failed);
+        RESTORE_TEST(R.string.backup_import_title, null, "restoretest", R.string.backup_test_failed);
 
         /** Deck 이 데스크탑을 내린 까닭 (모니터 안내 제목의 글 번호, {@code MonitorNotice}). 내리지 않으면 null */
         public final Integer hold;
@@ -36,7 +36,10 @@ public final class BackupRunner {
         /** 실패 한 줄의 앞 글 번호 (FailureText) */
         final int failed;
 
-        Kind(Integer hold, String log, int failed) { this.hold = hold; this.log = log; this.failed = failed; }
+        /** 지금 하는 일의 이름 (글 번호) */
+        final int title;
+
+        Kind(int title, Integer hold, String log, int failed) { this.title = title; this.hold = hold; this.log = log; this.failed = failed; }
     }
 
     /** 가져올 백업 파일 하나 (찾은 것) */
@@ -60,10 +63,12 @@ public final class BackupRunner {
         Runnable awake(String what);
         /** 데스크탑 프로그램이 내려갈 시간을 기다린다 (취소면 InterruptedException) */
         void settle() throws InterruptedException;
-        /** 다운로드/Deck 에 암호화한 백업을 쓴다. 돌려주는 값: 저장한 자리. password 는 다 쓰면 지운다 */
-        String export(char[] password, Consumer<String> progress) throws IOException;
+        /** picked(사람이 고른 파일의 주소)에, null 이면 다운로드/Deck 에 암호화한 백업을 쓴다. 돌려주는 값: 저장한 자리. password 는 다 쓰면 지운다 */
+        String export(char[] password, String picked, Consumer<String> progress) throws IOException;
         /** 게스트 경로의 백업 파일, 비었으면 다운로드/Deck 의 가장 최근 백업. 없으면 ShownFailure */
         Source find(String guestPath) throws IOException;
+        /** 사람이 시스템 파일 창에서 고른 파일 */
+        Source picked(String uri);
         /** 방금 내보낸 파일, 없으면 다운로드/Deck 의 최근 백업. 없으면 null */
         Source lastExport();
         /** 머리줄 진행 글 (끝낼 때까지 회색) */
@@ -79,18 +84,38 @@ public final class BackupRunner {
     private final Port port;
     /** 지금 도는 백업 (없으면 null). 검사와 잡기는 compareAndSet 한 번 */
     private final AtomicReference<Run> current = new AtomicReference<>();
+    private final GuestWork work;
 
-    public BackupRunner(Port port) { this.port = port; }
+    public BackupRunner(Port port, GuestWork work) { this.port = port; this.work = work; }
 
     /**
-     * 백업 하나를 잡는다 (#480 U2: 비밀번호를 기다리기 전부터 '백업 중'). 다른 백업이 돌고 있으면 backup_busy.
+     * 백업 하나를 잡는다 (#480 U2: 비밀번호를 기다리기 전부터 '백업 중'). 다른 백업이 돌고 있으면 backup_busy, 우분투를 까는 중이면 ubuntu_work_busy.
      * 내보내기·가져오기는 데스크탑을 내려야 해서 화면이 없으면 backup_needs_screen (데스크탑을 내리는 길이 화면에 있다)
      */
     public Run tryStart(Kind kind) throws ShownFailure {
         if (kind.hold != null && !port.screen()) throw new ShownFailure(Texts.get(R.string.backup_needs_screen));
         Run r = new Run(kind);
         if (!current.compareAndSet(null, r)) throw new ShownFailure(Texts.get(R.string.backup_busy));
+        if (!work.take(kind.title)) {
+            current.set(null);
+            throw new ShownFailure(Texts.get(R.string.ubuntu_work_busy, work.now()));
+        }
+        failed = null;
         return r;
+    }
+
+    /** 마지막 백업·복원이 안 된 까닭 (설정 화면). 됐거나 한 적이 없으면 null */
+    public String failed() { return failed; }
+
+    /** 앞 프로세스가 백업하다 죽었다: 비밀번호를 남겨 두지 않아 이어서 할 수 없다. 다시 하라고 알린다 */
+    public void interrupted() { failed = Texts.get(R.string.backup_interrupted); }
+
+    private volatile String failed;
+
+    /** 지금 도는 백업의 이름과 진행 한 줄 (설정 화면). 없으면 null */
+    public String now() {
+        Run r = current.get();
+        return r == null ? null : Texts.get(r.kind.title) + (r.last.isEmpty() ? "" : " · " + r.last);
     }
 
     /** 백업 하나가 잡혀 있다 (비밀번호를 기다리는 때부터 손잡이를 닫을 때까지). 종료 타일이 그동안 Deck 을 끄지 않는다 (#496) */
@@ -102,6 +127,7 @@ public final class BackupRunner {
         final Kind kind;
         /** 부른 쪽의 진행 줄 (MCP Task 의 statusMessage) */
         private volatile Consumer<String> caller = t -> { };
+        private volatile String last = "";
         /** 일이 끝났거나 손잡이를 닫았다: 늦게 온 진행 줄(Backup 의 진행 타이머)이 머리줄에 다시 뜨지 않게. this 잠금 */
         private boolean ended;
         /** 가져오기·시험 풀기가 찾은 파일 */
@@ -110,12 +136,12 @@ public final class BackupRunner {
         Run(Kind kind) { this.kind = kind; }
 
         /**
-         * 데스크탑을 내리고 그 비밀번호로 다운로드/Deck 에 암호화한 백업을 쓴다. 돌려주는 값: 저장한 자리.
+         * 데스크탑을 내리고 그 비밀번호로 picked(null 이면 다운로드/Deck)에 암호화한 백업을 쓴다. 돌려주는 값: 저장한 자리.
          * 끝나면(실패해도) 데스크탑을 다시 띄우고 머리줄에 결과를 잠깐 알린다. password 는 다 쓰면 지운다
          */
-        public String export(char[] password, Consumer<String> progress) throws IOException, InterruptedException {
+        public String export(char[] password, String picked, Consumer<String> progress) throws IOException, InterruptedException {
             need(Kind.EXPORT);
-            String where = run(password, progress, () -> port.export(password, this::line));
+            String where = run(password, progress, () -> port.export(password, picked, this::line));
             port.info(Texts.get(R.string.backup_stored, where));
             return where;
         }
@@ -127,6 +153,13 @@ public final class BackupRunner {
         public String find(String guestPath) throws IOException {
             need(Kind.IMPORT);
             found = port.find(guestPath);
+            return found.name();
+        }
+
+        /** 사람이 고른 파일을 쥔다. 돌려주는 값: 보일 이름 */
+        public String findPicked(String uri) {
+            need(Kind.IMPORT);
+            found = port.picked(uri);
             return found.name();
         }
 
@@ -184,7 +217,10 @@ public final class BackupRunner {
             } catch (IOException | InterruptedException | RuntimeException | Error e) {
                 String text = FailureText.of(TAG, Texts.get(kind.failed), e);
                 port.log(kind.log + " 실패: " + text);
-                if (kind.hold != null) port.warn(Texts.get(R.string.backup_line, text));
+                if (kind.hold != null) {
+                    failed = text;
+                    port.warn(Texts.get(R.string.backup_line, text));
+                }
                 throw e;
             } finally {
                 if (password != null) java.util.Arrays.fill(password, '\0');
@@ -227,6 +263,7 @@ public final class BackupRunner {
         /** 진행 한 줄: 머리줄('백업: …')·로그('<종류> …')·부른 쪽. 시험 풀기는 로그만. 끝난 뒤 온 줄은 버린다 (T17) */
         private synchronized void line(String text) {
             if (ended) return;
+            last = text;
             if (kind.hold != null) port.progress(Texts.get(R.string.backup_line, text));
             port.log(kind.log + " " + text);
             caller.accept(text);
@@ -236,7 +273,9 @@ public final class BackupRunner {
 
         @Override public void close() {
             end();
-            current.compareAndSet(this, null);
+            if (current.get() != this) return;   // 두 번 닫아도 다음 일의 자리를 풀지 않게
+            current.set(null);
+            work.free();
         }
     }
 

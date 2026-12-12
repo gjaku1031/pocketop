@@ -55,8 +55,8 @@ class McpEnglishTest {
         LogCommands.add(cs, null);
         FileCommands.add(cs, null, jobs);
         UpdateCommands.add(cs, null, jobs);
-        GuestCommands.add(cs, null, jobs);
-        BackupCommands.add(cs, null, null, jobs);
+        GuestCommands.add(cs, null, jobs, null);
+        BackupCommands.add(cs, null, null, jobs, null);
         MoonlightCommands.add(cs, null);
         PacesetterCommands.add(cs, null);
         AlertCommands.add(cs, null);
