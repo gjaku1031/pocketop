@@ -177,6 +177,22 @@ class DesktopOwnerTest {
         assertEquals(List.of("치움", "띄움"), port.order);
     }
 
+    /** 종료 타일(#114)이 끝내는 사이에 메인이 다시 붙으면 같은 주인을 받는다(#103): 내려갈 프로세스에 새로 띄우지 않는다 */
+    @Test void 끝내는_사이에_화면이_다시_와도_띄우지_않는다() throws Exception {
+        thread.start();
+        owner.surface(true);
+        FakeProcess p = port.next();
+        assertEquals(p, owner.quit());
+        owner.surface(false);
+        owner.surface(true);
+        port.kill(p);
+        owner.surface(true);
+        port.none();
+        thread.join(5_000);
+        assertFalse(thread.isAlive());
+        assertEquals(1, port.starts.get());
+    }
+
     @Test void 못_띄운_것도_센다() throws Exception {
         port.broken = true;
         thread.start();
