@@ -1016,6 +1016,16 @@
     <string name="fetch_http">The server didn’t provide the file (HTTP %1$d). Try again in a moment</string>
     <string name="fetch_too_big">The file is larger than expected (it may be a different file)</string>
     <string name="fetch_dropped">The connection was lost during the download</string>
+    <string name="catalog_token">The GitHub token is missing or doesn’t work, so the extension list can’t be read. Check the update token</string>
+    <string name="catalog_rate_limited">GitHub is limiting requests. Try again in a while</string>
+    <string name="catalog_server">GitHub returned an error. Try again in a moment</string>
+    <string name="catalog_not_published">No extension list has been published yet</string>
+    <string name="catalog_signature">The new extension list isn’t signed by Pocketop, so it wasn’t used</string>
+    <string name="catalog_rolled_back">The extension list received is older than the last one, so it wasn’t used</string>
+    <string name="catalog_format">This version of Pocketop can’t read the extension list. Update Pocketop</string>
+    <string name="catalog_gone">This extension can no longer be downloaded from its repository</string>
+    <string name="catalog_digest">The downloaded extension differs from the one in the list, so it was discarded</string>
+    <string name="catalog_bundle">The downloaded extension isn’t in a form Pocketop can install, so it was discarded</string>
 
     <!-- 백업 (guest/Backup*): 진행 줄과 실패 -->
     <string name="backup_busy">Another backup is still running. Call this again when it’s done</string>
