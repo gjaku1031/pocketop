@@ -45,6 +45,7 @@ import java.util.zip.ZipInputStream;
  * 그 밖에 {@link Job#DESKTOP_REMOVE}·{@link Job#CHROME} 은 게스트 스크립트 하나다 (#17).
  * 프로세스에 하나이고 한 번에 한 가지만 돈다. 백업과도 겹치지 않는다 ({@link GuestWork}). 부르는 쪽(디버그 인텐트·MCP)은 붙었다 떨어질 수 있어, 상태는 여기에 두고 그쪽은 읽기만 한다.
  * 앱이 죽으면 다음에 뜬 앱이 {@link #resume} 으로 이어서 한다 ({@link JobRecord}): 받던 파일은 이어받고, 스크립트는 다시 돌려도 된다.
+ * 쓰던 우분투를 아직 바꾸지 않은 다시 설치만은 이어서 하지 않는다: 지우는 일을 옛 허락으로 다시 시작하지 않는다.
  */
 public final class GuestInstall {
     private static final String TAG = "DeckGuestInstall";
@@ -114,8 +115,8 @@ public final class GuestInstall {
     private volatile boolean stop;
     /** 일이 돌고 있다. 끝을 알리기 직전에 내린다 (스레드가 아직 살아 있는 동안 화면이 '도는 중'으로 읽지 않게) */
     private volatile boolean active;
-    /** 게스트 스크립트(apt·dpkg)가 도는 중: 멈출 수 없다 */
-    private volatile boolean inScript;
+    /** 바꿔 넣기나 게스트 스크립트(apt·dpkg)를 시작했다: 그 일이 끝날 때까지 멈출 수 없다 ({@link #noReturn}) */
+    private volatile boolean committed;
     private volatile Process guestProcess;
     private volatile Job job;
     /** 지금 단계의 글을 꺼내는 길: 긴 일이 도는 동안 남으므로 글로 쥐지 않는다 (#11). 게스트 스크립트의 단계 이름은 온 글 그대로 */
@@ -151,7 +152,9 @@ public final class GuestInstall {
      * 지금 멈출 수 있는가. 받기·풀기는 멈췄다 이어서 할 수 있지만, 게스트 스크립트는 멈추면 bash 만 죽고 그 밑의 apt·dpkg 가
      * 남아 돌면서 다음 실행과 잠금을 다툰다 — 끝까지 두게 한다
      */
-    public boolean cancellable() { return active && !inScript; }
+    public boolean cancellable() { return active && !committed; }
+    /** 우분투를 (다시) 까는 중이고 아직 쓰던 것을 바꾸지 않아 멈출 수 있다 */
+    public boolean replaceStoppable() { return job == Job.BASE && cancellable(); }
     /** 돌고 있거나 마지막으로 돈 일. 한 번도 안 돌았으면 null */
     public Job job() { return job; }
     /** 지금 하는 단계 (사람이 읽는 글) */
@@ -186,21 +189,39 @@ public final class GuestInstall {
      */
     public boolean start(Job j, boolean keepHome) { return start(new JobRecord(j, keepHome, 1)); }
 
-    /** 일하다 프로세스가 죽어 남은 일이 있으면 이어서 한다. 앱이 뜰 때 한 번 */
-    public void resume() {
-        JobRecord left = JobRecord.read(app.getFilesDir());
-        if (left == null || active) return;
-        if (left.tries() >= JobRecord.MAX_TRIES) {
-            JobRecord.clear(app.getFilesDir());
-            job = left.job();
-            error = Texts.get(R.string.install_gave_up);
-            Log.w(TAG, left + ": 더 이어서 하지 않음");
-            changed();
-            return;
-        }
-        Log.i(TAG, "끊긴 일을 이어서: " + left);
-        start(new JobRecord(left.job(), left.keepHome(), left.tries() + 1));
+    /**
+     * 일하다 프로세스가 죽어 남은 일이 있으면 이어서 한다. 앱이 뜰 때 한 번.
+     * 쓰던 우분투가 있는 다시 설치는 바꿔 넣기가 시작된 뒤에만 이어서 한다 (남은 것은 옛것 치우기와 패키지뿐이다). 그 전이면 쓰던 우분투가
+     * 그대로이니, 다시 하려면 사람이 다시 골라야 한다
+     * @return 이어서 하지 않은 까닭 (사람에게 알릴 글). 이어서 하거나 남은 일이 없으면 null
+     */
+    public String resume() {
+        File files = app.getFilesDir();
+        JobRecord left = JobRecord.read(files);
+        if (left == null || active) return null;
+        // 되돌려진 바꿔 넣기는 표시가 이미 지워졌다 (get 의 recoverInterruptedSwap)
+        boolean swapping = new File(files, SWAP_MARK).exists();
+        if (left.job() == Job.BASE && !swapping && hasRootfs(files)) return giveUp(left, R.string.install_cut_before_swap);
+        if (left.tries() >= JobRecord.MAX_TRIES) return giveUp(left, R.string.install_gave_up);
+        Log.i(TAG, "끊긴 일을 이어서: " + left + (swapping ? " (바꿔 넣는 중이었음)" : ""));
+        start(new JobRecord(left.job() == Job.BASE && swapping ? Job.REFRESH : left.job(), left.keepHome(), left.tries() + 1));
+        return null;
     }
+
+    private String giveUp(JobRecord left, int why) {
+        JobRecord.clear(app.getFilesDir());
+        job = left.job();
+        error = Texts.get(why);
+        Log.w(TAG, left + ": 이어서 하지 않음 (" + error + ")");
+        changed();
+        return job.title() + ": " + error;
+    }
+
+    /** 다시 설치가 치울 rootfs 가 있다. 망가져 띄울 수 없는 것({@link LinuxRuntime#available})도 홈이 들어 있으니 있는 것이다 */
+    static boolean hasRootfs(File files) { return new File(files, "linuxfs").exists(); }
+
+    /** 다시 설치하면 지워지는 우분투가 있다 (허용 모달의 글). 지우는 쪽과 같은 기준이다 */
+    public boolean replaces() { return hasRootfs(app.getFilesDir()); }
 
     private synchronized boolean start(JobRecord rec) {
         Job j = rec.job();
@@ -209,7 +230,7 @@ public final class GuestInstall {
         if (!work.take(j.title)) return false;
         active = true;
         job = j;
-        stop = false;
+        stop = committed = false;
         error = null;
         finishedOk = false;
         step = NO_STEP;
@@ -232,7 +253,7 @@ public final class GuestInstall {
         switch (sub) {
             case "status": return status();
             case "base":
-                if (LinuxRuntime.available()) return "실패: 우분투가 이미 있음 (다시 설치는 guest reinstall [wipe])";
+                if (replaces()) return "실패: 우분투가 이미 있음 (다시 설치는 guest reinstall [wipe])";
                 return start(Job.BASE, false) ? "1단계 시작" : "실패: 이미 도는 중 (" + status() + ")";
             case "refresh": return start(Job.REFRESH, false) ? "deck-guest-setup 시작" : "실패: 이미 도는 중 (" + status() + ")";
             case "desktop": return start(Job.DESKTOP, false) ? "2단계 시작" : "실패: 이미 도는 중 (" + status() + ")";
@@ -268,12 +289,22 @@ public final class GuestInstall {
         return sb.toString();
     }
 
-    /** 멈춘다. 받던 파일은 남아 다음에 이어받는다 */
-    public void cancel() {
-        if (!cancellable()) return;
+    /** 멈춘다. 받던 파일은 남아 다음에 이어받는다. 멈출 수 없으면 false */
+    public synchronized boolean cancel() {
+        if (!cancellable()) return false;
         stop = true;
         Process p = guestProcess;
         if (p != null) p.destroy();
+        return true;
+    }
+
+    /** 다시 설치를 멈춘다: 쓰던 우분투는 그대로다. 이미 바꿔 넣기 시작했거나 다른 일이 돌면 false */
+    public synchronized boolean cancelReplace() { return replaceStoppable() && cancel(); }
+
+    /** 여기부터는 멈추지 않는다. 멈추라는 말이 먼저 왔으면 던진다: 받아들인 멈춤 뒤에 바꿔 넣는 일이 없게 한 잠금 안에서 */
+    synchronized void noReturn() throws IOException {
+        checkStop();
+        committed = true;
     }
 
     private void run(JobRecord rec) {
@@ -292,10 +323,7 @@ public final class GuestInstall {
                 throw new ShownFailure(Texts.get(R.string.install_restored));
             }
             switch (j) {
-                case BASE:
-                    // 새 rootfs 가 이미 들어간 뒤에 끊겼다: 처음부터 다시 하지 않고 그 뒤만
-                    if (rec.tries() > 1 && r != Recovered.NONE && LinuxRuntime.available()) guestSetup(); else base(rec);
-                    break;
+                case BASE: base(rec); break;
                 case REFRESH: guestSetup(); break;
                 case DESKTOP: desktop(); break;
                 case DESKTOP_REMOVE:
@@ -319,6 +347,7 @@ public final class GuestInstall {
             Log.e(TAG, j + " 실패", e);
             line("!! " + error);   // 이 로그 칸·guest-install.log 도 화면에 보인다: 사용자 글로, 원문은 위 Log.e 에 (#288)
         } finally {
+            if (j == Job.BASE && !finishedOk) dropFresh();
             JobRecord.clear(app.getFilesDir());
             logFile = null;
             guestProcess = null;
@@ -330,11 +359,20 @@ public final class GuestInstall {
         }
     }
 
+    /** 넣지 못한 새 rootfs 를 치운다 (수백 MB): 멈춘 사람이 다시 하지 않으면 남기 때문이다 */
+    private void dropFresh() {
+        try {
+            deleteTree(new File(app.getFilesDir(), NEW));
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "만들던 rootfs 를 지우지 못함 (다음 설치가 지운다)", e);
+        }
+    }
+
     // ================= 1단계 =================
     private void base(JobRecord rec) throws IOException {
         boolean keepHome = rec.keepHome();
         File files = app.getFilesDir();
-        File root = LinuxRuntime.root(), fresh = new File(files, "linuxfs.new"), old = new File(files, OLD);
+        File root = LinuxRuntime.root(), fresh = new File(files, NEW), old = new File(files, OLD);
         needFree(GuestManifest.STAGE1_FREE);
         File tar = Fetch.file(downloads(), GuestManifest.BASE, ".tar.gz");
         fetch(GuestManifest.BASE, tar, ShownText.of(R.string.install_get_base));
@@ -372,15 +410,13 @@ public final class GuestInstall {
         Files.deleteIfExists(resolv.toPath());
         Files.write(resolv.toPath(), "nameserver 1.1.1.1\nnameserver 8.8.8.8\n".getBytes(StandardCharsets.UTF_8));
         Files.write(new File(fresh, "var/lib/deck/base").toPath(), (GuestManifest.BASE.name + "\n").getBytes(StandardCharsets.UTF_8));
-        checkStop();
 
+        noReturn();
         step(ShownText.of(R.string.install_swapping));
-        // 여기부터는 멈추지 않는다. 옛 rootfs 를 linuxfs.install-old 로 치우고 새것을 넣는 사이에 앱이 죽거나 홈 옮기기가 실패해도
+        // 옛 rootfs 를 linuxfs.install-old 로 치우고 새것을 넣는 사이에 앱이 죽거나 홈 옮기기가 실패해도
         // 옛 rootfs(홈)를 잃지 않게, 무엇을 하던 중인지 표시(SWAP_MARK)를 먼저 남긴다 → 다음에 recoverSwap 이 되돌리거나 마무리한다
-        boolean hadOld = root.exists();
+        boolean hadOld = hasRootfs(files);
         File mark = new File(files, SWAP_MARK);
-        // 쓰던 rootfs 의 프로그램이 도는 채로 갈아 끼우면, 지워진 파일을 쥐고 있다가 새 rootfs 의 다른 라이브러리를 띄워 죽는다
-        if (hadOld) onMain(GuestUsers::stop, Texts.get(R.string.install_users_stopped));
         try {
             if (hadOld) {
                 stopGuest(root);
@@ -397,21 +433,27 @@ public final class GuestInstall {
             if (hadOld) {
                 if (keepHome && moveHome(old, root)) line("   " + Texts.get(R.string.install_home_moved));
                 deleteTree(old);
-                Files.delete(mark.toPath());
             }
             LinuxRuntime.rootReplaced();
-            new JobRecord(Job.REFRESH, true, rec.tries()).write(files);   // 이 뒤에 끊기면 남은 것은 이것뿐이다
+            // 이 뒤에 끊기면 남은 것은 이것뿐이다. 표시를 지우기 전에 적는다: 둘 다 없는 틈에 끊기면 바꾸기 전으로 읽힌다
+            new JobRecord(Job.REFRESH, true, rec.tries()).write(files);
+            if (hadOld) Files.delete(mark.toPath());
         } finally {
             // 새 rootfs 에서 다시 띄운다 (로컬 셸은 bash 로 바로, herdr 는 deck-guest-setup 이 ssh 를 깔 때까지 3초마다 다시 붙는다)
-            if (hadOld) onMain(GuestUsers::resume, null);
+            if (hadOld) resumeGuest();
         }
         tar.delete();
 
         guestSetup();
     }
 
-    /** 쓰던 rootfs 의 프로그램이 모두 끝난 것을 확인한다. 끝나지 않는 것이 있으면 갈아 끼우지 않는다 */
-    private void stopGuest(File root) throws IOException {
+    /**
+     * rootfs 를 갈아 끼우기 직전에 (다시 설치, 백업의 복원): 쓰는 쪽을 멈추고 그 안의 프로그램이 모두 끝난 것을 확인한다. 도는 채로 갈아 끼우면
+     * 지워진 파일을 쥐고 있다가 새 rootfs 의 다른 라이브러리를 띄워 죽거나 새 홈에 옛 설정을 쓴다. 끝나지 않는 것이 있으면 던진다.
+     * 짝은 {@link #resumeGuest} (던졌을 때도 부른다)
+     */
+    void stopGuest(File root) throws IOException {
+        onMain(GuestUsers::stop, Texts.get(R.string.install_users_stopped));
         try {
             java.util.Set<Integer> left = new GuestStop(java.nio.file.Paths.get("/proc"), root, android.os.Process::sendSignal, Thread::sleep).await();
             if (left.isEmpty()) return;
@@ -423,6 +465,11 @@ public final class GuestInstall {
         }
     }
 
+    /** {@link #stopGuest} 로 멈춘 쪽을 지금의 rootfs 에서 다시 띄운다 */
+    void resumeGuest() { onMain(GuestUsers::resume, null); }
+
+    /** 새 rootfs 를 만드는 곳 (files/ 기준) */
+    private static final String NEW = "linuxfs.new";
     /** 1단계가 옛 rootfs 를 바꿔 넣는 중이라는 표시 (files/ 기준). 내용은 {@link #KEEP_HOME} 또는 {@link #WIPE} */
     static final String SWAP_MARK = "linuxfs.swap";
     /** 바꿔 넣는 동안 옛 rootfs 를 두는 곳 (files/ 기준). Backup 의 가져오기가 쓰는 linuxfs.old 와 겹치지 않게 따로 */
@@ -620,7 +667,7 @@ public final class GuestInstall {
         ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", argv);
         pb.redirectErrorStream(true);
         pb.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
-        inScript = true;
+        noReturn();
         changed();
         Process p = pb.start();
         guestProcess = p;
@@ -636,7 +683,6 @@ public final class GuestInstall {
             code = waitFor(p);
         } finally {
             guestProcess = null;
-            inScript = false;
         }
         if (code != 0)
             throw new ShownFailure(Texts.get(R.string.install_script_failed, script.substring(script.lastIndexOf('/') + 1), code));
@@ -698,12 +744,13 @@ public final class GuestInstall {
 
     private void changed() { for (Listener l : listeners) l.onChanged(); }
 
-    /** 압축 파일에서 읽은 바이트 수 (푸는 진행률) */
-    private static final class CountingStream extends FilterInputStream {
+    /** 압축 파일에서 읽은 바이트 수 (푸는 진행률). 푸는 동안에도 멈출 수 있게 읽을 때마다 본다 */
+    private final class CountingStream extends FilterInputStream {
         volatile long count;
         CountingStream(InputStream in) { super(in); }
         @Override public int read() throws IOException { int b = super.read(); if (b >= 0) count++; return b; }
         @Override public int read(byte[] b, int off, int len) throws IOException {
+            checkStop();
             int n = super.read(b, off, len);
             if (n > 0) count += n;
             return n;

@@ -1108,6 +1108,7 @@
     <string name="install_chrome">Installing Chrome</string>
     <string name="install_removing_desktop">Removing the desktop</string>
     <string name="install_gave_up">This job was cut off several times, so it stopped. Please start it again</string>
+    <string name="install_cut_before_swap">This was cut off before Ubuntu was replaced, so nothing was erased. Please start it again</string>
     <string name="install_guest_alive">%1$d Ubuntu programs did not close, so nothing was replaced. Your Ubuntu is unchanged. Restart the phone and try again</string>
     <string name="job_name_base">Install Ubuntu</string>
     <string name="notice_changing_ubuntu">Changing Ubuntu</string>
@@ -1124,6 +1125,10 @@
     <string name="ubuntu_replace_warn_none">Downloads about 100 MB and installs Ubuntu. There is nothing to erase.</string>
     <string name="ubuntu_replace_warn_keep">Erased: installed packages, the desktop, Chrome, and system settings.\nKept: your home (files, ssh keys, Claude settings) and the app settings.\nLast backup: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">Erased: everything in Ubuntu, including your home (files, ssh keys, Claude settings). It cannot be undone.\nKept: the app settings only.\nLast backup: %1$s</string>
+    <string name="ubuntu_replace_stop_title">Stop replacing Ubuntu</string>
+    <string name="ubuntu_replace_stop_desc">Stop a running Ubuntu replacement (ubuntu_replace). Works only while the new Ubuntu is being downloaded and unpacked; the current Ubuntu is kept. Once swapping has started it cannot be stopped.</string>
+    <string name="ubuntu_replace_stopping">Stopped. Nothing was erased</string>
+    <string name="ubuntu_replace_no_stop">It can’t be stopped now. Ubuntu isn’t being reinstalled, or swapping has already started</string>
     <string name="chrome_install_title">Install Chrome</string>
     <string name="chrome_install_desc">Install Google Chrome in the guest from Google\'s official package. The user reads and accepts the Chrome terms on the phone. Needs the desktop (ubuntu_desktop_install).</string>
     <string name="chrome_install_warn">Chrome is made by Google. Pocketop downloads it from Google and installs it. Allowing this means you accept the terms:\n\nhttps://policies.google.com/terms\nhttps://www.google.com/chrome/terms/</string>
@@ -1134,6 +1139,8 @@
     <string name="later_first">Doing the Ubuntu job you set for later first. Pocketop quits when it is done</string>
     <string name="settings_ubuntu_doing">Working</string>
     <string name="settings_ubuntu_doing_sub">It continues if you leave this screen</string>
+    <string name="settings_ubuntu_stop">Stop</string>
+    <string name="settings_ubuntu_stop_sub">Nothing is replaced yet. Your current Ubuntu stays</string>
     <string name="settings_ubuntu_failed">Last job failed</string>
     <string name="settings_ubuntu_rev">Guest revision %1$d</string>
     <string name="settings_ubuntu_old">Update needed</string>

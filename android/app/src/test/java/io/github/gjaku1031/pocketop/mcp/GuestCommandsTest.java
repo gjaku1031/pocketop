@@ -20,7 +20,7 @@ class GuestCommandsTest {
     private final List<Runnable> later = new ArrayList<>();
     private final Fakes.FakePhone phone = new Fakes.FakePhone();
     private final Commands cs = new Commands();
-    private boolean installed = true, desktop = true, removable = true;
+    private boolean installed = true, replaces = true, stoppable, desktop = true, removable = true;
     private String busy, error;
     {
         GuestCommands.add(cs, new GuestCommands.Port() {
@@ -35,6 +35,8 @@ class GuestCommandsTest {
             @Override public void reopenDesktop() { did.add("reopen"); }
             @Override public String busy() { return busy; }
             @Override public boolean installed() { return installed; }
+            @Override public boolean replaces() { return replaces; }
+            @Override public boolean stopReplace() { return stoppable; }
             @Override public boolean hasDesktop() { return desktop; }
             @Override public boolean desktopRemovable() { return removable; }
             @Override public String size() { return "용량"; }
@@ -108,8 +110,21 @@ class GuestCommandsTest {
         assertEquals(List.of("close", "refresh", "reopen"), did);
     }
 
-    @Test void 우분투가_없으면_설치는_지우는_것이_없다고_보인다() {
+    @Test void 망가진_우분투도_지워지는_것을_보인다() {
         installed = false;
+        run("ubuntu_replace", Map.of("keep_home", false));
+        assertTrue(phone.asked.get(0).contains("홈(파일·ssh 키·Claude 설정)도 지워지고"), phone.asked.get(0));
+    }
+
+    @Test void 멈추기는_묻지_않고_멈출_수_없으면_까닭을_알린다() {
+        assertTrue(run("ubuntu_replace_stop", Map.of()).error);
+        stoppable = true;
+        assertFalse(run("ubuntu_replace_stop", Map.of()).error);
+        assertEquals(List.of(), phone.asked);
+    }
+
+    @Test void 우분투가_없으면_설치는_지우는_것이_없다고_보인다() {
+        installed = replaces = false;
         run("ubuntu_replace", Map.of("keep_home", true));
         assertTrue(phone.asked.get(0).contains("지워지는 것은 없어요"), phone.asked.get(0));
         assertTrue(run("ubuntu_refresh", Map.of()).error);
