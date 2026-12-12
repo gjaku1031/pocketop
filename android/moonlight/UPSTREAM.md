@@ -95,11 +95,11 @@ moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본
 | `moonlight-common-c/nanors/rs.c`, `rs.h`, `LICENSE`, `nanors/deps/obl/oblas_common.*`, `oblas_lite.*`, `gf2_8_tables.h`, `gf2_8_affine_mat.h` | 같음 (본가 common-c 의 `nanors` 서브모듈 기준) | 그대로 (빌드하는 것만: 시험·벤치·16비트 변형은 뺐다). 본가가 지운 `reedsolomon/` 자리 |
 | `moonlight-common-c/enet/*.c`, `enet/include/enet/*.h`, `enet/LICENSE` | 같음 | 그대로 |
 | `moonlight-common-c/LICENSE.txt` | 같음 | 그대로 (본가) |
-| `openssl/include/openssl/*.h`, `openssl/arm64-v8a/libssl.a`, `libcrypto.a` | 같음 | 그대로 (미리 빌드된 OpenSSL 1.1.1q, arm64-v8a 만) |
+| `openssl/include/openssl/*.h`, `openssl/<ABI>/libssl.a`, `libcrypto.a` | `openssl/build.sh` | 가져오지 않음 (#9). 상류는 지원이 끝난 1.1.1q 를 미리 빌드해 두었다. Deck 은 3.5.10(LTS, 2030-04-08 까지)의 공식 소스를 받아 libcrypto 만 짓는다. common-c 는 AES-GCM·AES-CBC·난수만 쓰고 libssl 은 쓰지 않는다 |
 | `libopus/include/*.h`, `libopus/arm64-v8a/libopus.a` | 같음 | 그대로 (미리 빌드된 opus 1.5.2, arm64-v8a 만) |
-| `Android.mk`, `Application.mk`, `openssl/Android.mk`, `libopus/Android.mk` | `CMakeLists.txt` | Deck 이 CMake 로 다시 씀 (소스 목록·플래그는 상류 `Android.mk` 와 같게. common-c 의 nanors 는 본가 moonlight-android 의 `Android.mk`(`0dc4c4fe`) 대로, `VideoFormats.c` 는 그 Android.mk(common-c `874ac95` 기준)에 없어 common-c `b4ee1ce` 에서 생긴 것을 Deck 이 더함, #363) |
+| `Android.mk`, `Application.mk`, `openssl/Android.mk`, `libopus/Android.mk` | `CMakeLists.txt` | Deck 이 CMake 로 다시 씀 (소스 목록·플래그는 상류 `Android.mk` 와 같게, OpenSSL 만 다르다. common-c 의 nanors 는 본가 moonlight-android 의 `Android.mk`(`0dc4c4fe`) 대로, `VideoFormats.c` 는 그 Android.mk(common-c `874ac95` 기준)에 없어 common-c `b4ee1ce` 에서 생긴 것을 Deck 이 더함, #363) |
 
-상류의 미리 빌드된 정적 라이브러리는 [cgutman/moonlight-mobile-deps](https://github.com/cgutman/moonlight-mobile-deps) 에서 만든 것이다 (`Build.txt`).
+상류의 미리 빌드된 정적 라이브러리(여기서는 opus 만 쓴다)는 [cgutman/moonlight-mobile-deps](https://github.com/cgutman/moonlight-mobile-deps) 에서 만든 것이다 (`Build.txt`).
 
 ### 라이선스 파일
 
@@ -109,10 +109,10 @@ moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본
 | `src/main/jni/moonlight-core/moonlight-common-c/LICENSE.txt` | moonlight-common-c (GPL-3.0) |
 | `src/main/jni/moonlight-core/moonlight-common-c/enet/LICENSE` | enet (MIT) |
 | `src/main/jni/moonlight-core/moonlight-common-c/nanors/LICENSE` | nanors (MIT) |
-| `src/main/jni/moonlight-core/openssl/LICENSE` | [openssl/openssl `OpenSSL_1_1_1q` 의 `LICENSE`](https://github.com/openssl/openssl/blob/OpenSSL_1_1_1q/LICENSE) (OpenSSL·SSLeay 이중 라이선스). 상류 저장소에는 없어 따로 받았다 |
+| `src/main/jni/moonlight-core/openssl/LICENSE.txt` | [openssl/openssl `openssl-3.5.10` 의 `LICENSE.txt`](https://github.com/openssl/openssl/blob/openssl-3.5.10/LICENSE.txt) (Apache-2.0) |
 | `src/main/jni/moonlight-core/libopus/COPYING` | [xiph/opus `v1.5.2` 의 `COPYING`](https://github.com/xiph/opus/blob/v1.5.2/COPYING) (BSD 3-조항). 상류 저장소에는 없어 따로 받았다 |
 
-앱 전체의 라이선스는 GPL-3.0 (저장소 맨 위 `LICENSE`·`NOTICE`). 남은 문제(OpenSSL 1.1.1q, 문라이트 로고)는 [docs/third-party.md](../../docs/third-party.md) 에 있다.
+앱 전체의 라이선스는 GPL-3.0 (저장소 맨 위 `LICENSE`·`NOTICE`). 남은 문제(문라이트 로고)는 [docs/third-party.md](../../docs/third-party.md) 에 있다.
 
 ## 상류를 따라잡을 때
 

@@ -45,7 +45,7 @@ file 개인값 d39e50e4bb52b4993b6a4eeb821a171254745bd824446af01e1f616b89fface0 
 file 개인값 f3d174479fba3d85b72555200e9e6ab4af959e1fdae4479a1453df7f0901b0b9 .github/CODEOWNERS
 
 # 상류 파일에 든 것. 저작권 표시는 남겨야 하고 나머지는 만든 사람이 넣은 글이라 글자 그대로만 적는다.
-# 저작자와 배포 키의 이메일: 글꼴(Nerd Fonts 아이콘, Iosevka), SDL, OpenSSL, 우분투 이미지 서명 키
+# 저작자와 배포 키의 이메일: 글꼴(Nerd Fonts 아이콘, Iosevka), SDL, OpenSSL 1.1.1(이력에만 남음), 우분투 이미지 서명 키
 email \bgabriele\.lana@gmail\.com\b
 email \bbelleve@typeof\.net\b
 email \bslouken@libsdl\.org\b

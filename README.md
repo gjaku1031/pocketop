@@ -69,7 +69,7 @@ Third-party code in this repository. Every file and asset, with versions and ope
 | `android/app/src/main/jniLibs/`, `android/app/src/main/assets/graphics_driver/` | prebuilt libwayland-server, libffi and Turnip (Mesa), via DroidDeck | MIT (texts in [licenses/](licenses/)) |
 | `guest/libdeckgpu/drm.c`, `guest/rootfs/etc/droiddeck/`, `guest/rootfs/usr/local/bin/sudo` and `pkexec`; `guest/assets/linux/deck-desktop.sh` is based on its desktop scripts | DroidDeck | GPL-3.0 |
 | `tools/hook-build/patches/` (applied to DroidDeck `tools/nativeguest`, which is fetched at build time and shipped in the APK) | DroidDeck | Apache-2.0 |
-| `android/moonlight/` | Artemis and moonlight-common-c, with enet, nanors, OpenSSL 1.1.1 and opus | GPL-3.0; MIT, MIT, OpenSSL/SSLeay, BSD. See [UPSTREAM.md](android/moonlight/UPSTREAM.md) |
+| `android/moonlight/` | Artemis and moonlight-common-c, with enet, nanors, OpenSSL 3.5 (built from source) and opus | GPL-3.0; MIT, MIT, Apache-2.0, BSD. See [UPSTREAM.md](android/moonlight/UPSTREAM.md) |
 | `android/third_party/ghostty-vt/` | [Ghostty](https://github.com/ghostty-org/ghostty) libghostty-vt | MIT. See [UPSTREAM.md](android/third_party/ghostty-vt/UPSTREAM.md) |
 | `android/app/src/main/cpp/deckvt.cpp` (snapshot format and key mapping) | [expo-libghostty](https://github.com/arcboxlabs/expo-libghostty) | MIT |
 | `guest/rootfs/usr/share/plasma/desktoptheme/deck/` | KDE Breeze, modified | LGPL |

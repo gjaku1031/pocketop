@@ -27,12 +27,9 @@ moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c)
   - GPL-3.0, modified. Both come from the Moonlight project
   (https://moonlight-stream.org). With:
     enet, nanors                  MIT
-    OpenSSL 1.1.1q                OpenSSL License and SSLeay License
+    OpenSSL 3.5.10                Apache-2.0
     Opus 1.5.2                    BSD-3-Clause
   License files are in the folders under android/moonlight/.
-  This product includes software developed by the OpenSSL Project for use in
-  the OpenSSL Toolkit (http://www.openssl.org/). This product includes
-  cryptographic software written by Eric Young (eay@cryptsoft.com).
 
 libadrenotools and linkernsbypass - BSD-2-Clause
   Copyright (c) 2021, Billy Laws

@@ -1,0 +1,20 @@
+# Release 의 소스 묶음에 같이 넣는 남의 소스 (tools/ci/source-bundle.sh, #9). 저장소에 미리 빌드한 것만 있거나 빌드할 때 받는 것들이다.
+# 앱에 묶는 것의 판을 바꾸면 여기도 고친다. build.gradle 의 의존성이 여기 없으면 CI 가 실패한다.
+# file <sha256> <url>                        공식 배포물 (Maven 은 소스 jar)
+# git  <이름> <저장소> <commit> [commit…]     첫 commit 의 파일에 나머지를 cherry-pick 으로 얹은 것. '이름:폴더' 면 그 폴더만
+# OpenSSL 과 DroidDeck 훅의 commit 은 여기 적지 않는다: 빌드 스크립트의 값을 그대로 읽는다.
+
+file 65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1 https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz
+
+# android/third_party/ghostty-vt/UPSTREAM.md 의 표와 같은 순서
+git ghostty https://github.com/ghostty-org/ghostty.git 573c4a21e02311ae87844af26b6a7a179f82858e 7e87c995ddfc67c57adbb91c9a8ac77696c9dafc dd63f6986ebfa7e4c9fc9de0673f0df7fdd79b5f 9f5ca91112c9775dd7e6f288ee23b77c8b5ecaff dadd9bd857a4c75e795b4fc2d4b10d56c4ab38b9
+
+# build.gradle 의 의존성과 그것이 끌고 오는 것
+file d91a769a4140e542cddbac4e67fcf279299614e8bfd53bd23b85e60c2861341c https://repo1.maven.org/maven2/com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0-sources.jar
+file 870a42a7b468af8fd24d67b7b62e5861aab398c56f15a80b10642e7001564e2f https://repo1.maven.org/maven2/com/squareup/okio/okio-jvm/3.6.0/okio-jvm-3.6.0-sources.jar
+file 4dad0d6fe62c142313e09e3b693c9dccc6bf9dc7a56a37c91be9edb7de0cf45b https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/1.9.10/kotlin-stdlib-1.9.10-sources.jar
+file 3dcbf0b33ec135e1217d31eb182614e5c03b73f15dc4327573e1b7b1826ac720 https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk18on/1.81/bcprov-jdk18on-1.81-sources.jar
+file 5c202e64971912e363d241b3c4f8ab7d56519d30553e4e0ab0ee6ceaead5eeb0 https://repo1.maven.org/maven2/org/bouncycastle/bcpkix-jdk18on/1.81/bcpkix-jdk18on-1.81-sources.jar
+file a964bb2b5c8a1ecae31832b82e748f139178747c1dbfbadc3e0aef6f92eb58d4 https://repo1.maven.org/maven2/org/bouncycastle/bcutil-jdk18on/1.81/bcutil-jdk18on-1.81-sources.jar
+file 9945efa92e16b3fbe8eb8bf37f00be53fa0adb52d09ac978a0744ca2ef3697db https://repo1.maven.org/maven2/org/jcodec/jcodec/0.2.5/jcodec-0.2.5-sources.jar
+file c6ae897fbfb73ca09d4ae31a24bfff85c652097ad10644cdbb738488728cb39b https://dl.google.com/dl/android/maven2/androidx/annotation/annotation-jvm/1.9.1/annotation-jvm-1.9.1-sources.jar

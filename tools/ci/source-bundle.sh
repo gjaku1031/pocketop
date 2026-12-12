@@ -1,0 +1,100 @@
+#!/bin/bash
+# GPL-3.0 이 요구하는 대응 소스를 한 파일로 묶는다 (#9). Release 의 APK 옆에 붙는다 (build.yml 의 publish 잡).
+# usage: tools/ci/source-bundle.sh <commit> <출력.tar.gz>   그 커밋의 저장소와 source-bundle.txt 의 남의 소스
+#        tools/ci/source-bundle.sh --check                   받지 않고 되는 것만 (PR 마다): 목록이 build.gradle 과 맞는지, 지금 커밋이 검사를 지나가는지
+#
+# 저장소는 git archive 로만 꺼낸다: 커밋에 든 파일뿐이라, 작업 폴더에 있는 서명 키·local.properties·빌드 산출물은 들어갈 길이 없다.
+# 꺼낸 것은 tools/privacy-check 를 지나가야 한다. 남의 소스는 해시나 commit 으로 고정해 공개된 그대로 넣는다.
+set -euo pipefail
+die() { echo "source-bundle.sh: $*" >&2; exit 1; }
+root=$(cd "$(dirname "$0")/../.." && pwd)
+ssl=android/moonlight/src/main/jni/moonlight-core/openssl
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+
+# 저장소를 꺼내 검사한다. 목록과 고정값도 작업 폴더가 아니라 꺼낸 것(= 그 커밋)에서 읽는다
+take_repo() {   # <commit> → $sha $name $top
+  sha=$(git -C "$root" rev-parse --verify --quiet "$1^{commit}") || die "그런 커밋이 없음: $1"
+  name=pocketop-${sha:0:7}; top=$work/$name
+  mkdir "$top"
+  git -C "$root" archive "$sha" | tar -xf - -C "$top"
+  (cd "$top" && tools/privacy-check .) || die "개인 정보 검사를 지나가지 못함 ($sha)"
+  list=$top/tools/ci/source-bundle.txt
+}
+
+# build.gradle 에 바로 적힌 의존성(시험용 빼고)은 모두 목록에 있어야 한다
+check_list() {
+  local dep artifact version missing=0
+  while read -r dep; do
+    version=${dep##*:}; artifact=${dep%:*}; artifact=${artifact##*:}
+    grep -qE "^file [0-9a-f]{64} https://[^ ]*/$artifact(-jvm)?-$version-sources\.jar\$" "$list" \
+      || { echo "source-bundle.txt 에 없음: $dep" >&2; missing=1; }
+  done < <(sed -nE "s/^[[:space:]]*(implementation|api|runtimeOnly)[[:space:]]*\(?['\"]([^'\"]+:[^'\"]+:[^'\"]+)['\"].*/\2/p" \
+             "$top/android/app/build.gradle" "$top/android/moonlight/build.gradle" | sort -u)
+  [ "$missing" = 0 ] || die "앱에 묶는 라이브러리의 소스를 목록에 더한다"
+}
+
+get_file() {   # <sha256> <url> <놓을 폴더>
+  local f=$3/${2##*/}
+  curl -fsSL --retry 3 --connect-timeout 20 -o "$f" "$2" || die "받지 못함: $2"
+  [ "$(sha256sum "$f" | cut -d' ' -f1)" = "$1" ] || die "sha256 이 다름: $2"
+}
+
+get_git() {   # <이름[:폴더]> <저장소> <commit> [얹을 commit…]
+  local dir=${1%%:*} sub='' url=$2 base=$3 c g=$work/git
+  case $1 in *:*) sub=${1#*:} ;; esac
+  shift 3
+  rm -rf "$g"; git init -q "$g"
+  git -C "$g" fetch -q --depth 1 "$url" "$base"
+  git -C "$g" checkout -q FETCH_HEAD
+  for c in "$@"; do
+    git -C "$g" fetch -q --depth 2 "$url" "$c"   # 부모까지 있어야 얹는다
+    git -C "$g" -c user.name=bundle -c user.email=bundle@example.com cherry-pick --allow-empty "$c" > /dev/null || die "$dir 에 $c 를 얹지 못함"
+  done
+  mkdir "$third/$dir"
+  git -C "$g" archive HEAD ${sub:+"$sub"} | tar -xf - -C "$third/$dir"
+}
+
+bundle() {   # <commit> <출력>
+  local sha name top list third kind pin out=$2 a b rest
+  case $out in /*) ;; *) out=$PWD/$out ;; esac
+  take_repo "$1"; check_list
+  third=$top/third_party_sources; mkdir "$third"
+  # OpenSSL 은 build.sh 가 찾는 자리에 둔다: 묶음만으로 (받지 않고) 지을 수 있다
+  pin=$(bash "$top/$ssl/build.sh" --pin)
+  get_file "${pin%% *}" "${pin#* }" "$top/$ssl"
+  while read -r kind a b rest; do
+    # shellcheck disable=SC2086  # rest 는 commit 여럿
+    case $kind in
+      ''|'#'*) ;;
+      file) get_file "$a" "$b" "$third" ;;
+      git) get_git "$a" "$b" $rest ;;
+      *) die "source-bundle.txt 의 모르는 줄: $kind $a" ;;
+    esac
+  done < "$list"
+  get_git DroidDeck:tools/nativeguest https://github.com/Droid-Deck/DroidDeck.git "$(cat "$top/tools/guest-bin/droiddeck-commit")"
+  cat > "$top/SOURCES.md" <<EOF
+# Pocketop 소스 묶음
+
+같은 Release 에 있는 APK 를 만든 소스다. 커밋 $sha
+
+This archive is the corresponding source for the APK in the same release.
+
+- 빌드하는 법: CONTRIBUTING.md
+- OpenSSL: $ssl/ 의 tar.gz 와 build.sh (있으면 다시 받지 않는다)
+- 게스트 훅: \`tools/hook-build/build-hook.sh third_party_sources/DroidDeck <출력.so>\`
+- 터미널(libghostty-vt): third_party_sources/ghostty, 만드는 법은 android/third_party/ghostty-vt/UPSTREAM.md (cherry-pick 은 이미 얹혀 있다)
+- Opus 와 Java 라이브러리: third_party_sources/
+- 출처를 아직 다 확인하지 못한 것: docs/third-party.md 의 "확인 필요"
+EOF
+  # 같은 커밋이면 같은 파일이 나오게
+  tar -C "$work" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$(git -C "$root" show -s --format=%ct "$sha")" -cf - "$name" \
+    | gzip -9n > "$out.tmp"
+  mv "$out.tmp" "$out"
+  echo "소스 묶음: $name, $(stat -c %s "$out") 바이트, sha256 $(sha256sum "$out" | cut -d' ' -f1)"
+}
+
+case "${1:-}" in
+  --check) take_repo HEAD; check_list; echo "source-bundle.sh: 목록과 저장소 검사 통과" ;;
+  -*|'') die "usage: source-bundle.sh <commit> <출력.tar.gz> | --check" ;;
+  *) [ $# -eq 2 ] || die "usage: source-bundle.sh <commit> <출력.tar.gz>"; bundle "$1" "$2" ;;
+esac
