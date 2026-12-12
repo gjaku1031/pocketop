@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * {@link ReleaseSource} 의 운영 adapter: 토큰은 {@link UpdateToken}(Keystore), 릴리스는 {@link GitHubReleases},
@@ -18,15 +19,15 @@ import java.util.Set;
  * 토큰이 없거나 풀리지 않으면 토큰 없이 묻는다 (공개 저장소, #231). 비공개 저장소면 그때 NO_TOKEN 으로 실패한다.
  */
 final class GitHubSource implements ReleaseSource {
-    /** 예전 채널 값 (안정판 채널은 #303 에서 없앴다). 남아 있으면 지운다 */
-    private static final String OLD_CHANNEL = "channel";
+    private final Supplier<Channel> channel;
     private final UpdateToken token;
     private final PackageManager pm;
     private final String pkg;
     private final ApkCache apks;
 
-    GitHubSource(SharedPreferences prefs, PackageManager pm, String pkg, ApkCache apks) {
-        if (prefs.contains(OLD_CHANNEL)) prefs.edit().remove(OLD_CHANNEL).apply();
+    /** @param channel 지금 고른 채널 (뒷 스레드에서 읽는다) */
+    GitHubSource(SharedPreferences prefs, Supplier<Channel> channel, PackageManager pm, String pkg, ApkCache apks) {
+        this.channel = channel;
         this.token = new UpdateToken(prefs);
         this.pm = pm;
         this.pkg = pkg;
@@ -41,7 +42,7 @@ final class GitHubSource implements ReleaseSource {
     @Override public Release latest() throws Exception {
         String t = tokenOrNull();
         GitHubReleases gh = new GitHubReleases(t);
-        Release r = gh.latest();
+        Release r = gh.latest(channel.get());
         if (t != null) token.setExpiry(TokenExpiry.parse(gh.tokenExpiration));
         return r;
     }

@@ -39,12 +39,7 @@ final class SystemInstaller implements ApkInstaller {
         int code;
         try { code = (int) pm.getPackageInfo(pkg, 0).getLongVersionCode(); }
         catch (PackageManager.NameNotFoundException e) { code = 0; }
-        // getInstallSourceInfo 는 API 30 (minSdk 30). targetSdk 28 이어도 런타임 API 로 부를 수 있다.
-        // 못 읽으면 개발 빌드로 본다: 배지가 빠질 뿐이고, 시험 빌드를 덮어쓰는 쪽보다 안전하다 (#109)
-        String installing;
-        try { installing = pm.getInstallSourceInfo(pkg).getInstallingPackageName(); }
-        catch (PackageManager.NameNotFoundException e) { installing = null; }
-        return Installed.of(code, installing, pkg);
+        return new Installed(code, io.github.gjaku1031.pocketop.BuildConfig.DEBUG);
     }
 
     @Override public void install(Release r, IntConsumer committing) throws Exception {

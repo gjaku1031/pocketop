@@ -33,6 +33,8 @@ final class AndroidDeckQuit implements DeckQuit.Device {
     private static final long PACESETTER_MS = 5_000;
     /** 스트림 PC 가 PC 세션 끝내기에 답하기를 기다리는 시간 (ms). PC 가 꺼져 있으면 엔진의 시간 제한(10초)보다 먼저 넘어간다 */
     private static final long MOONLIGHT_MS = 3_000;
+    /** 미룬 업데이트의 설치 확인 창에 답할 시간 */
+    private static final long UPDATE_MS = 120_000;
     /** 메인 스레드 일 하나를 기다리는 시간 (ms) */
     private static final long MAIN_MS = 2_000;
     private final DeckActivity act;
@@ -82,6 +84,7 @@ final class AndroidDeckQuit implements DeckQuit.Device {
                     return "세션 서비스 멈춤, 알림 지움";
                 });
             case WATCHDOG: WatchdogJob.cancel(app); return "취소함";
+            case UPDATE: return update();
             case TASK: return onMain(() -> { act.finishAndRemoveTask(); return "닫음"; });
             case PROCESS: {
                 // 그 사이 다시 뜬 게스트 프로그램(사용량 읽기 등)이 남지 않게 한 번 더
@@ -94,6 +97,19 @@ final class AndroidDeckQuit implements DeckQuit.Device {
             }
             default: return "모르는 단계";
         }
+    }
+
+    /**
+     * 미룬 업데이트 (#28): 시스템 설치 확인 창을 띄우고 사람의 답을 기다린다. 깔리면 안드로이드가 이 프로세스를 내리고,
+     * 꺼둠 표시가 있어 새 판은 스스로 뜨지 않는다. 취소하거나 {@value #UPDATE_MS}ms 안에 답이 없으면 그냥 끈다
+     */
+    @NotShown("종료 단계의 로그")
+    private String update() throws Exception {
+        io.github.gjaku1031.pocketop.update.Updater u = io.github.gjaku1031.pocketop.update.Updater.get(app);
+        if (!onMain(() -> { boolean ready = DeckMcp.get(app).updateAtQuit(); if (ready) u.install(); return ready; })) return "없음";
+        long until = System.currentTimeMillis() + UPDATE_MS;
+        while (System.currentTimeMillis() < until && u.state().phase == io.github.gjaku1031.pocketop.update.UpdateState.Phase.INSTALLING) Thread.sleep(200);
+        return "설치하지 않음 (" + u.state().phase + ")";
     }
 
     /** 문라이트: 이 프로세스에 스트림이 있을 때만 (폰 덱을 그리면 생긴다). PC 의 답을 길어야 {@value #MOONLIGHT_MS}ms 기다린다 */
@@ -142,8 +158,20 @@ final class AndroidDeckQuit implements DeckQuit.Device {
         return name + " " + pids.size() + "개" + (pids.isEmpty() ? "" : " " + pids);
     }
 
+    /**
+     * 앱 프로세스(메인·:wayland)는 안드로이드에도 묻는다: release 종류에서는 앱 프로세스가 dumpable 이 아니라,
+     * 남의 프로세스를 감추는 /proc(hidepid)에서 같은 uid 끼리도 보이지 않을 수 있다 (#28). 게스트 프로그램은 exec 를 거쳐 보인다
+     */
+    private List<DeckQuit.Proc> procs() {
+        List<DeckQuit.Proc> out = scan();
+        List<android.app.ActivityManager.RunningAppProcessInfo> apps = app.getSystemService(android.app.ActivityManager.class).getRunningAppProcesses();
+        if (apps != null) for (android.app.ActivityManager.RunningAppProcessInfo p : apps)
+            if (p.uid == uid && out.stream().noneMatch(x -> x.pid() == p.pid)) out.add(new DeckQuit.Proc(p.pid, p.uid, p.processName));
+        return out;
+    }
+
     /** {@code /proc} 의 프로세스들 (Deck 은 같은 uid 의 것만 읽힌다). 사이에 끝난 것은 건너뛴다. 폴더 이름은 숫자(pid)뿐이다 */
-    private static List<DeckQuit.Proc> procs() {
+    private static List<DeckQuit.Proc> scan() {
         List<DeckQuit.Proc> out = new ArrayList<>();
         String[] names = new File("/proc").list();
         if (names == null) return out;

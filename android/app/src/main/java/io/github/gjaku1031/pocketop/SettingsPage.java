@@ -34,17 +34,18 @@ final class SettingsPage {
      * 화면이 읽는 값.
      * @param stored   저장된 설정 (키 → 값). 저장된 적이 없는 키는 없다
      * @param themes   고를 수 있는 터미널 색 테마
-     * @param devBuild 개발판인가
+     * @param devBuild 폰에서 시험하는 debug 종류인가
      * @param skip     '생체 확인 건너뛰기' 가 켜져 있다
      * @param version  앱의 판
+     * @param update   업데이트 상태 한 줄
      * @param connection 저장된 설정이 아니라 폰에서 읽는 것
      * @param ubuntu   우분투 묶음의 값
      * @param keyboard 바깥 키보드에서 읽은 것
      * @param token    업데이트 토큰
      */
-    record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, Connection connection,
+    record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
             SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token) {
-        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE, Keyboard.NONE, Token.NONE);
+        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE, Keyboard.NONE, Token.NONE);
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(DeckSettings.DEVELOPER)); }
     }
@@ -85,7 +86,7 @@ final class SettingsPage {
     /** 고를 것 하나 */
     record Option(String value, String label, boolean on) { }
 
-    private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", SKIP = "skip",
+    private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", UPDATE = "update", SKIP = "skip",
             WIRELESS = "wireless", PAIR = "pair", TAILSCALE = "tailscale", PERMISSIONS = "permissions", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
             /** 파일을 골라 부르는 줄: 줄의 이름이 곧 명령이다 */
             FONT_FILE = "font_import", THEME_FILE = "theme_import";
@@ -120,6 +121,8 @@ final class SettingsPage {
             case CONNECTION: connection(out, v); break;
             case ABOUT:
                 out.add(new Row(VERSION, Kind.INFO, Texts.get(R.string.settings_version), v.version, null, false));
+                out.add(new Row(UPDATE, Kind.RUN, Texts.get(R.string.settings_update), v.update, Texts.get(R.string.settings_update_sub), false));
+                out.add(pick(DeckSettings.UPDATE_CHANNEL, Texts.get(R.string.settings_channel_sub), v));
                 out.add(new Row(TOKEN, v.token.stored ? Kind.PICK : Kind.RUN, Texts.get(R.string.settings_token), token(v.token), Texts.get(R.string.settings_token_sub), false));
                 out.add(new Row(EXPORT, Kind.RUN, Texts.get(R.string.settings_export), null, Texts.get(R.string.settings_export_sub), false));
                 out.add(new Row(LICENSES, Kind.OPEN, Texts.get(R.string.settings_licenses), null, null, false));
@@ -238,6 +241,7 @@ final class SettingsPage {
         Press ubuntu = SettingsUbuntu.press(r);
         if (ubuntu != null) return ubuntu;
         switch (r.id) {
+            case UPDATE: return Press.command(UPDATE_COMMAND, Map.of());
             case EXPORT: return Press.command("log_export", Map.of());
             case DeckSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
             case LICENSES: return Press.of(Press.What.LICENSES);
@@ -258,8 +262,8 @@ final class SettingsPage {
     static Map<String, String> set(String key, String value) { return Map.of("key", key, "value", value); }
 
     static final String SET = "settings_set";
-    private static final String PAIR_COMMAND = "pacesetter_pair", PACER_COMMAND = "pacesetter_apply", TOKEN_SET = "update_token_set", TOKEN_CLEAR = "update_token_clear";
-    private static final java.util.Set<String> QUIET = java.util.Set.of(SET, PAIR_COMMAND, PACER_COMMAND, TOKEN_SET, TOKEN_CLEAR, FONT_FILE, THEME_FILE);
+    private static final String PAIR_COMMAND = "pacesetter_pair", PACER_COMMAND = "pacesetter_apply", TOKEN_SET = "update_token_set", TOKEN_CLEAR = "update_token_clear", UPDATE_COMMAND = "update_check";
+    private static final java.util.Set<String> QUIET = java.util.Set.of(SET, PAIR_COMMAND, PACER_COMMAND, TOKEN_SET, TOKEN_CLEAR, UPDATE_COMMAND, FONT_FILE, THEME_FILE);
 
     /** 잘 된 답을 머리줄에 알리지 않는 명령: 바뀐 것이 줄에 보인다 */
     static boolean quiet(String command) { return QUIET.contains(command) || SettingsUbuntu.quiet(command); }

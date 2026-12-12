@@ -61,7 +61,7 @@ public class DeckService extends Service {
         running = true;
         Context app = getApplicationContext();
         WatchdogJob.schedule(app);
-        // 업데이트 확인: 지금 한 번, 그 뒤 한 시간마다 (#6). 새 버전은 업데이트 타일이 보여 준다
+        // 업데이트 확인: 지금 한 번, 그 뒤 한 시간마다 (#6). 새 버전은 Deck 알림이 묻는다 (update/UpdateOffer)
         io.github.gjaku1031.pocketop.update.Updater.get(app).startPeriodic();
         // 기준 화면을 모니터로 (#242): 지금 모니터가 있으면 걸고, 그 뒤 꽂을 때마다. Activity 가 없어도 듣는다
         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app).start();

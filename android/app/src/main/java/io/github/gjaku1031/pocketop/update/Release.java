@@ -12,9 +12,8 @@ import java.util.regex.Pattern;
 
 /**
  * GitHub Release 하나. tools/ci/release.sh 가 만드는 모양을 읽는다:
- * 태그 build-N (main 빌드 = 개발판), 자산 deck-N.apk,
- * 본문 첫 줄 "versionCode: N", 둘째 줄 "versionName: 해시", 이어서 "- 커밋 제목 (해시)" 목록.
- * N 은 versionCode (CI 빌드 시각, tools/ci/version-code.sh). 안정판(v&lt;판&gt;) 채널은 #303 에서 없앴다: 다른 태그는 읽지 않는다.
+ * 개발판은 태그 build-N 과 자산 deck-N.apk, 안정판은 태그 vX.Y.Z 와 자산 pocketop-X.Y.Z.apk ({@link Channel}).
+ * 본문 첫 줄 "versionCode: N", 둘째 줄 "versionName: 이름", 이어서 "- 커밋 제목 (해시)" 목록.
  */
 public final class Release {
     public final int versionCode;
@@ -32,22 +31,27 @@ public final class Release {
         this.commits = Collections.unmodifiableList(commits);
     }
 
-    private static final Pattern TAG = Pattern.compile("build-(\\d+)");
+    private static final Pattern CODE_LINE = Pattern.compile("(?m)^versionCode:\\s*(\\d+)\\s*$");
     private static final Pattern NAME_LINE = Pattern.compile("(?m)^versionName:\\s*(\\S+)\\s*$");
     private static final Pattern COMMIT_LINE = Pattern.compile("(?m)^- (.+) \\([0-9a-f]{7,40}\\)\\s*$");
 
-    /** 릴리스 하나의 응답 JSON 을 읽는다. 모양이 다르면 {@link UpdateFailure.Reason#NO_RELEASE}. */
-    public static Release parse(String json) throws UpdateFailure {
+    /** 사람에게 보일 판: 이름에서 커밋을 뗀 것 (0.1.0, 0.1.0-dev.481234). 옛 개발판은 이름이 커밋뿐이라 번호 */
+    public String label() {
+        return versionName.matches("\\d+\\.\\d+\\.\\d+(-.*)?") ? versionName.replaceFirst("\\+.*", "") : String.valueOf(versionCode);
+    }
+
+    /** 릴리스 하나의 응답 JSON 을 읽는다. 그 채널의 것이 아니거나 모양이 다르면 {@link UpdateFailure.Reason#NO_RELEASE}. */
+    public static Release parse(String json, Channel channel) throws UpdateFailure {
         try {
-            return parse(new JSONObject(json));
+            return parse(new JSONObject(json), channel);
         } catch (JSONException e) {
             throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, "릴리스 응답을 읽지 못함", e);
         }
     }
 
     /**
-     * releases 목록 응답에서 build-* 의 가장 큰 번호 (#231, {@link GitHubReleases#latest}). 초안·시험 릴리스(test-*)·옛 안정판(v*)·
-     * 모양이 다른 릴리스는 건너뛴다. 안정판(release 빌드)을 받지 않는 까닭: 개발 빌드만 쓴다 (#303, 디버그 인텐트가 있어야 VM 이 고친다).
+     * releases 목록 응답에서 개발판의 가장 큰 번호 (#231, {@link GitHubReleases#latest}). 초안·시험 릴리스(test-*)·안정판·
+     * 모양이 다른 릴리스는 건너뛴다.
      */
     public static Release pick(String listJson) throws UpdateFailure {
         JSONArray list;
@@ -62,7 +66,7 @@ public final class Release {
             JSONObject o = list.optJSONObject(i);
             if (o == null || o.optBoolean("draft")) continue;
             Release r;
-            try { r = parse(o); } catch (UpdateFailure f) { skipped++; continue; }
+            try { r = parse(o, Channel.DEV); } catch (UpdateFailure f) { skipped++; continue; }
             if (best == null || r.versionCode > best.versionCode) best = r;
         }
         if (best == null) throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE,
@@ -70,20 +74,25 @@ public final class Release {
         return best;
     }
 
-    private static Release parse(JSONObject o) throws UpdateFailure {
+    private static Release parse(JSONObject o, Channel channel) throws UpdateFailure {
         try {
             String tagName = o.getString("tag_name");
             String body = o.optString("body", "");
-            Matcher tag = TAG.matcher(tagName);
-            if (!tag.matches()) throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, "태그가 build-N 이 아님: " + tagName);
-            int code = Integer.parseInt(tag.group(1));
+            if (!channel.tag.matcher(tagName).matches()) throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, channel + " 의 태그가 아님: " + tagName);
+            boolean stable = channel == Channel.STABLE;
+            int code;
+            if (stable) {
+                Matcher line = CODE_LINE.matcher(body);
+                if (!line.find()) throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, tagName + " 의 본문에 versionCode 가 없음");
+                code = Integer.parseInt(line.group(1));
+            } else code = Integer.parseInt(tagName.substring("build-".length()));
             Matcher name = NAME_LINE.matcher(body);
-            String versionName = name.find() ? name.group(1) : "";
+            String versionName = stable ? tagName.substring(1) : name.find() ? name.group(1) : "";
             List<String> commits = new ArrayList<>();
             Matcher c = COMMIT_LINE.matcher(body);
             while (c.find()) commits.add(c.group(1));
             JSONArray assets = o.getJSONArray("assets");
-            String want = "deck-" + code + ".apk";
+            String want = stable ? "pocketop-" + versionName + ".apk" : "deck-" + code + ".apk";
             for (int i = 0; i < assets.length(); i++) {
                 JSONObject a = assets.getJSONObject(i);
                 if (!want.equals(a.optString("name"))) continue;

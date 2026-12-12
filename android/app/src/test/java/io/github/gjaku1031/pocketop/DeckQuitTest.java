@@ -54,7 +54,7 @@ class DeckQuitTest {
         assertNull(quit.press(true));
         // 문라이트는 경주·기준 화면과 함께 돌기 시작하고(여기선 바로 돈다), 데스크탑을 끄기 전에 합친다
         assertEquals(List.of("markOff", "MOONLIGHT", "RACE", "PACESETTER", "DESKTOP", "GUEST_TERM", "wait 3000", "GUEST_KILL",
-                "WIRELESS_OFF", "NOTIFICATIONS", "WATCHDOG", "TASK", "PROCESS"), device.did);
+                "WIRELESS_OFF", "NOTIFICATIONS", "WATCHDOG", "UPDATE", "TASK", "PROCESS"), device.did);
     }
 
     @Test
@@ -86,7 +86,7 @@ class DeckQuitTest {
         // VM 의 adb 가 끊기지 않게 (#496 기술 결정)
         assertNull(quit.press(false));
         assertEquals(List.of("markOff", "MOONLIGHT", "RACE", "PACESETTER", "DESKTOP", "GUEST_TERM", "wait 3000", "GUEST_KILL",
-                "NOTIFICATIONS", "WATCHDOG", "TASK", "PROCESS"), device.did);
+                "NOTIFICATIONS", "WATCHDOG", "UPDATE", "TASK", "PROCESS"), device.did);
     }
 
     @Test

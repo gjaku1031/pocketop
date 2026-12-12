@@ -34,7 +34,7 @@ class ReleaseTest {
 
     @Test
     void CI_가_올린_릴리스에서_버전_자산_커밋_제목을_읽는다() throws UpdateFailure {
-        Release r = Release.parse(latest("build-42", BODY, "[" + apk("deck-42.apk", ASSET_URL, 31_457_280) + "]"));
+        Release r = Release.parse(latest("build-42", BODY, "[" + apk("deck-42.apk", ASSET_URL, 31_457_280) + "]"), Channel.DEV);
 
         assertEquals(42, r.versionCode);
         assertEquals("abc1234", r.versionName);
@@ -48,7 +48,7 @@ class ReleaseTest {
     @Test
     void 다른_자산이_앞에_있어도_deck_N_apk_를_고른다() throws UpdateFailure {
         String other = "{\"url\":\"https://api.github.com/repos/someone/pocketop/releases/assets/1\",\"id\":1,\"name\":\"notes.txt\",\"size\":10}";
-        Release r = Release.parse(latest("build-42", BODY, "[" + other + "," + apk("deck-42.apk", ASSET_URL, 5) + "]"));
+        Release r = Release.parse(latest("build-42", BODY, "[" + other + "," + apk("deck-42.apk", ASSET_URL, 5) + "]"), Channel.DEV);
 
         assertEquals(ASSET_URL, r.apkUrl);
     }
@@ -57,7 +57,7 @@ class ReleaseTest {
     void 자산_주소가_GitHub_API_가_아니면_받지_않는다() {
         // 자산 주소에는 토큰을 실어 보낸다 (ADR-0013: 토큰은 GitHub 밖으로 나가지 않는다)
         String evil = apk("deck-42.apk", "https://example.com/repos/someone/pocketop/releases/assets/9001", 5);
-        UpdateFailure f = assertThrows(UpdateFailure.class, () -> Release.parse(latest("build-42", BODY, "[" + evil + "]")));
+        UpdateFailure f = assertThrows(UpdateFailure.class, () -> Release.parse(latest("build-42", BODY, "[" + evil + "]"), Channel.DEV));
 
         assertEquals(UpdateFailure.Reason.NO_RELEASE, f.reason);
     }
@@ -65,7 +65,7 @@ class ReleaseTest {
     @Test
     void APK_자산이_없는_릴리스는_릴리스_없음() {
         // release.sh 가 자산 업로드 전에 끊긴 릴리스
-        UpdateFailure f = assertThrows(UpdateFailure.class, () -> Release.parse(latest("build-42", BODY, "[]")));
+        UpdateFailure f = assertThrows(UpdateFailure.class, () -> Release.parse(latest("build-42", BODY, "[]"), Channel.DEV));
 
         assertEquals(UpdateFailure.Reason.NO_RELEASE, f.reason);
     }
@@ -93,12 +93,12 @@ class ReleaseTest {
     void 개발판은_build_에서만_가장_큰_번호() throws UpdateFailure {
         Release r = Release.pick(LIST);
 
-        assertEquals(482300, r.versionCode, "초안·시험(test-*)·옛 안정판(v*) 은 고르지 않는다");
+        assertEquals(482300, r.versionCode, "초안·시험(test-*)·안정판(v*) 은 고르지 않는다");
     }
 
     @Test
-    void 번호가_더_큰_옛_안정판도_받지_않는다() throws UpdateFailure {
-        // 안정판 채널은 없앴다 (#303): v* 는 release 빌드라 디버그 인텐트가 없다
+    void 개발판_채널은_번호가_더_큰_안정판도_받지_않는다() throws UpdateFailure {
+        // release/X.Y 에서 급히 고친 안정판은 개발판보다 옛 코드다
         String list = "[" + item("v0.2.0", 482500, false, false, true) + "," + item("build-482300", 482300, false, true, true) + "]";
 
         assertEquals(482300, Release.pick(list).versionCode);
@@ -118,5 +118,39 @@ class ReleaseTest {
 
         assertEquals(UpdateFailure.Reason.NO_RELEASE, f.reason);
         assertTrue(f.getMessage().contains("개발판"), f.getMessage());
+    }
+
+    // ---- 안정판 (#28) ----
+
+    @Test
+    void 안정판은_태그의_번호와_본문의_versionCode_를_읽는다() throws UpdateFailure {
+        String body = "versionCode: 482100\nversionName: 0.1.0\n\n## 커밋 (최근 20개)\n- 첫 커밋 (abc1234)\n";
+        Release r = Release.parse(latest("v0.1.0", body, "[" + apk("pocketop-0.1.0.apk", ASSET_URL, 5) + "]"), Channel.STABLE);
+
+        assertEquals(482100, r.versionCode);
+        assertEquals("0.1.0", r.versionName);
+        assertEquals("0.1.0", r.label());
+    }
+
+    @Test
+    void 안정판_채널은_latest_로_남은_옛_개발판을_받지_않는다() {
+        String old = latest("build-42", BODY, "[" + apk("deck-42.apk", ASSET_URL, 5) + "]");
+        UpdateFailure f = assertThrows(UpdateFailure.class, () -> Release.parse(old, Channel.STABLE));
+
+        assertEquals(UpdateFailure.Reason.NO_STABLE, f.on(Channel.STABLE).reason);
+        assertEquals(UpdateFailure.Reason.NO_RELEASE, f.on(Channel.DEV).reason);
+    }
+
+    @Test
+    void 개발판의_보일_이름에서_커밋은_뗀다() throws UpdateFailure {
+        String body = "versionCode: 42\nversionName: 0.2.0-dev.42+abc1234\n";
+        assertEquals("0.2.0-dev.42", Release.parse(latest("build-42", body, "[" + apk("deck-42.apk", ASSET_URL, 5) + "]"), Channel.DEV).label());
+    }
+
+    @Test
+    void 저장된_채널이_없거나_모르는_값이면_안정판() {
+        assertEquals(Channel.DEV, Channel.of("dev"));
+        assertEquals(Channel.STABLE, Channel.of("stable"));
+        assertEquals(Channel.STABLE, Channel.of(null));
     }
 }

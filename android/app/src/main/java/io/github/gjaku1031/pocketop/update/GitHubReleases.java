@@ -22,6 +22,8 @@ public final class GitHubReleases {
     static final String REPO = API + "repos/" + HOME.substring("https://github.com/".length());
     /** 개발판: 최근 릴리스 목록에서 가장 큰 번호 (초안은 쓰기 권한 토큰에만 보인다) */
     static final String LIST = REPO + "/releases?per_page=30";
+    /** 안정판: GitHub 의 latest. 개발판은 prerelease 라 여기 오지 않는다 (tools/ci/release.sh) */
+    static final String LATEST = REPO + "/releases/latest";
     private static final int TIMEOUT_MS = 20_000;
 
     public interface Progress { void percent(int p); }
@@ -34,17 +36,19 @@ public final class GitHubReleases {
 
     public GitHubReleases(String token) { this.token = token; }
 
-    /** 최신 개발판: 목록에서 ({@link Release#pick}) */
-    public Release latest() throws UpdateFailure {
+    /** 그 채널의 최신 */
+    public Release latest(Channel channel) throws UpdateFailure {
         HttpURLConnection c = null;
         try {
-            c = open(LIST, "application/vnd.github+json", true);
+            c = open(channel == Channel.STABLE ? LATEST : LIST, "application/vnd.github+json", true);
             int code = c.getResponseCode();
             tokenExpiration = c.getHeaderField("github-authentication-token-expiration");
-            if (code == 404) throw UpdateFailure.notFound(repoVisible(), token != null);
+            if (code == 404) throw UpdateFailure.notFound(repoVisible(), token != null).on(channel);
             if (code != 200) throw UpdateFailure.fromHttp(code, c.getHeaderField("x-ratelimit-remaining"));
             String body = readAll(c.getInputStream());
-            return Release.pick(body);
+            if (channel == Channel.DEV) return Release.pick(body);
+            // 안정판이 아직 없던 때의 개발판이 latest 로 남아 있을 수 있다
+            try { return Release.parse(body, channel); } catch (UpdateFailure f) { throw f.on(channel); }
         } catch (IOException e) {
             throw UpdateFailure.fromIo(e);
         } finally {

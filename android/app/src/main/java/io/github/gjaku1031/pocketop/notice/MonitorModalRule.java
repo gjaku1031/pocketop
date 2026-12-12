@@ -86,7 +86,7 @@ final class MonitorModalRule {
         switch (r.kind()) {
             case ACT:
                 return new Card(s.waiting().id(), count, r.title(), r.body(), 0,
-                        new Button(R.string.notice_button_later, null, Reply.DENY), new Button(R.string.notice_monitor_ok, r.yes(), Reply.ACT));
+                        new Button(R.string.notice_button_later, r.no(), Reply.DENY), new Button(R.string.notice_monitor_ok, r.yes(), Reply.ACT));
             case APPROVE:
                 return new Card(s.waiting().id(), count, r.title(), r.body(), R.string.notice_monitor_confirm,
                         new Button(R.string.notice_button_deny, null, Reply.DENY), ok);

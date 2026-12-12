@@ -38,8 +38,8 @@ ago=$(python3 -c "import sys, time; print(f'{max(0.0, time.time() - float(sys.ar
 sleep 1
 a logcat -d -s Deck:I DeckMoonlight:I DeckPresentation:I com.limelight.LimeLog:I > "$out/logcat.txt" 2>/dev/null
 grep -a "moon frames" "$out/logcat.txt" | tail -1 | cut -c1-400
-a exec-out run-as "$PKG" cat files/moonlight/frames.csv > "$out/frames.csv" 2>/dev/null
-if head -1 "$out/frames.csv" | grep -q '^frame,'; then
+app_files_ready && app_cat moonlight/frames.csv > "$out/frames.csv" 2>/dev/null
+if head -1 "$out/frames.csv" 2>/dev/null | grep -q '^frame,'; then
   # 1) 의 SurfaceFlinger 통계와 같은 구간: 기록의 끝(= moon frames 를 보낸 때)에서 그사이 지난 시간을 빼고 그 앞 <초>
   # 스트림 주사율은 연결 설정에서 읽어 넘긴다 (`… 2560x1440@59.947(…`): 스트림 PC 에서 30·24fps 영상이 돌면 프레임이 두세 칸마다 와서,
   # 기록의 간격만으로는 한 프레임의 길이를 알 수 없다 (#285)

@@ -19,7 +19,7 @@ import java.util.function.Consumer;
  * 예전에는 onCreate 가 moon 만 받아 gui 가 버려졌다 (#158). 실행은 메인 스레드에 미룬다: onCreate 가 세션에 붙고
  * 모니터 화면을 띄우고 Activity 가 앞에 나온 뒤에 돈다. 컴포지터가 있어야 하는 명령(guicmd, pace)은 GuiClient 가 연결될 때까지 쥔다.
  * <p>
- * 낱말 → 처리기 등록표 (#483): 여기는 꺼내기·{@code ;} 나누기·debuggable 관문·답 줄만 하고, 명령의 해석과 실행은 각 주인이 붙인 처리기
+ * 낱말 → 처리기 등록표 (#483): 여기는 꺼내기·{@code ;} 나누기·관문·답 줄만 하고, 명령의 해석과 실행은 각 주인이 붙인 처리기
  * ({@link DebugWords} 의 해석 + 주인의 일)가 한다. 붙이는 곳은 DeckActivity({@code DeckDebugWords})와 폰 덱({@code PhoneDeck#attachDebug}).
  * gui 낱말은 {@link #GUI_WORDS} 에 늘 있다: 주인이 떨어져 있으면 '모르는 명령' 이 아니라 '폰 덱 없음' 같은 주인 없음 답이다.
  */
@@ -30,8 +30,8 @@ final class DebugCommands {
     private static final String[] KEYS = {GUICMD, MOON, GUI, WEB, FONT, MOUSE, DECK, RACE};
     /** 끝나야 답하는 키 (명령 코어·연결 순간 경주: 뒷 스레드에서 돌고 끝나면 답) */
     private static final String[] LATER_KEYS = {DECK, RACE};
-    /** debuggable 빌드가 아닐 때의 답 (모든 키, #231) */
-    static final String NOT_DEBUGGABLE = "실패: 디버그 인텐트는 debuggable 빌드에서만 받음 (무시)";
+    /** 닫혀 있을 때의 답 (모든 키, #231, #28) */
+    static final String CLOSED = "실패: 디버그 인텐트는 설정의 개발자 옵션을 켜야 받음 (무시)";
     /** 주인 없음 답: 폰 덱의 낱말 (usage·headline·toast·page·monitor, 폰 덱이 떨어진 뒤) */
     static final String NO_DECK = "폰 덱 없음";
     /**
@@ -56,6 +56,7 @@ final class DebugCommands {
         for (String w : new String[]{"desktop-bar", "clip", "camera"}) GUI_WORDS.put(w, NO_SCREEN);
         GUI_WORDS.put("notice", NO_DECK);
         GUI_WORDS.put("keyboard", NO_SCREEN);
+        GUI_WORDS.put("files", NO_SCREEN);
     }
 
     /** 처리기 하나: 받은 글을 해석해 일을 하고 답 한 줄. gui 낱말은 낱말 뒤 글, 키는 명령 전체 (앞뒤 공백 없음) */
@@ -69,20 +70,20 @@ final class DebugCommands {
 
     private final Executor main;
     private final Consumer<String> reply;
-    private final BooleanSupplier debuggable;
+    private final BooleanSupplier open;
     private final Map<String, Word> words = new HashMap<>(), keys = new HashMap<>();
     private final Map<String, Later> laters = new HashMap<>();
 
     /**
      * @param main 메인 스레드에서 다음 차례에 돌리기
      * @param reply 답 한 줄 남기기 (운영: logcat 태그 Deck)
-     * @param debuggable debuggable 빌드인가. DeckActivity 는 exported(런처)라 폰의 다른 앱도 이 인텐트를 보낼 수 있다:
-     *                   디버그 명령은 칸을 열고 누르고 글자를 치고 백업을 내보내므로 debuggable 빌드에서만 받는다 (web #137, 모든 키 #231)
+     * @param open 개발자 옵션이 켜졌거나 debug 종류인가 (ADR-0039). DeckActivity 는 exported(런처)라 폰의 다른 앱도 이 인텐트를 보낼 수 있다:
+     *                   디버그 명령은 칸을 열고 누르고 글자를 치고 백업을 내보내므로 아무 때나 받지 않는다 (web #137, 모든 키 #231)
      */
-    DebugCommands(Executor main, Consumer<String> reply, BooleanSupplier debuggable) {
+    DebugCommands(Executor main, Consumer<String> reply, BooleanSupplier open) {
         this.main = main;
         this.reply = reply;
-        this.debuggable = debuggable;
+        this.open = open;
     }
 
     // ================= 등록표 =================
@@ -166,14 +167,14 @@ final class DebugCommands {
     String run(String key, String command) {
         String c = command.trim();
         String word = c.isEmpty() ? "" : c.split("\\s+")[0];
-        // release 빌드(안정판)에서는 어떤 명령도 돌리지 않는다
-        if (debuggable.getAsBoolean() && laters.containsKey(key)) {
+        boolean opened = open.getAsBoolean();
+        if (opened && laters.containsKey(key)) {
             laters.get(key).run(c, a -> reply.accept(line(key, word, a)));
             return null;
         }
         String answer;
         try {
-            if (!debuggable.getAsBoolean()) answer = NOT_DEBUGGABLE;
+            if (!opened) answer = CLOSED;
             else if (key.equals(GUI)) answer = gui(c, word);
             else if (keys.containsKey(key)) answer = keys.get(key).run(c);
             else answer = java.util.Arrays.asList(KEYS).contains(key) ? NO_SCREEN : "모르는 키: " + key;

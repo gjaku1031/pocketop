@@ -23,7 +23,7 @@ import java.util.Map;
 class SettingsPageTest {
     private static Values values(Map<String, ?> stored, boolean dev, boolean skip) { return values(stored, dev, skip, SettingsPage.Connection.NONE); }
 
-    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", c, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Keyboard.NONE, SettingsPage.Token.NONE); }
+    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", "", c, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Keyboard.NONE, SettingsPage.Token.NONE); }
 
     private static Row row(String id, Values v) {
         for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) if (r.id().equals(id)) return r;
@@ -130,7 +130,7 @@ class SettingsPageTest {
     }
 
     private static Values keyboard(Map<String, ?> stored, SettingsPage.Keyboard k) {
-        return new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, k, SettingsPage.Token.NONE);
+        return new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, k, SettingsPage.Token.NONE);
     }
 
     @Test void 쓰지_않으면_페어링_줄이_없고_빠른_타일은_남는다() {
@@ -151,7 +151,7 @@ class SettingsPageTest {
     }
 
     private static Values token(SettingsPage.Token t) {
-        return new Values(Map.of(), TermTheme.BUILT_IN, false, false, "0.1", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Keyboard.NONE, t);
+        return new Values(Map.of(), TermTheme.BUILT_IN, false, false, "0.1", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Keyboard.NONE, t);
     }
 
     @Test void 토큰이_없으면_바로_넣고_있으면_다시_넣기와_지우기를_고른다() {

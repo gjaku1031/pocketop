@@ -12,7 +12,7 @@ class UpdateStateTest {
         for (String c : commits) body.append("- ").append(c).append(" (abc1234)\n");
         return Release.parse("{\"tag_name\":\"build-" + code + "\",\"body\":" + org.json.JSONObject.quote(body.toString())
                 + ",\"assets\":[{\"name\":\"deck-" + code + ".apk\",\"size\":1,"
-                + "\"url\":\"https://api.github.com/repos/someone/pocketop/releases/assets/1\"}]}");
+                + "\"url\":\"https://api.github.com/repos/someone/pocketop/releases/assets/1\"}]}", Channel.DEV);
     }
 
     @Test

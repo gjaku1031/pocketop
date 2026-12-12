@@ -148,7 +148,7 @@ public final class PhoneModal {
                 button(buttons, Texts.get(R.string.notice_button_stop), false, () -> notices.deny(id));
                 break;
             case ACT:
-                button(buttons, Texts.get(R.string.notice_button_later), false, () -> notices.deny(id));
+                button(buttons, r.no() != null ? r.no() : Texts.get(R.string.notice_button_later), false, () -> notices.deny(id));
                 button(buttons, r.yes(), true, () -> allow(id));
                 break;
         }

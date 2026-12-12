@@ -59,8 +59,13 @@ public class DeckApp extends Application {
             @Override public void camera() { io.github.gjaku1031.pocketop.camera.CameraFeed.get(DeckApp.this).choiceChanged(); }
             // 우분투에는 다음에 켤 때 넘어간다 (text/GuestLanguage)
             @Override public void language() { io.github.gjaku1031.pocketop.text.Texts.init(DeckApp.this, io.github.gjaku1031.pocketop.settings.DeckSettings.language(DeckApp.this)); }
-            // 개발자 옵션을 끄면 그 안의 '생체 확인 건너뛰기' 도 끈다
-            @Override public void developer() { if (!settings().developer()) io.github.gjaku1031.pocketop.notice.AndroidNotices.of(DeckApp.this).skip.set(false); }
+            // 개발자 옵션을 끄면 그 안의 '생체 확인 건너뛰기' 도 끄고, 진단 도구에 내준 로그도 지운다
+            @Override public void developer() {
+                if (settings().developer()) return;
+                io.github.gjaku1031.pocketop.notice.AndroidNotices.of(DeckApp.this).skip.set(false);
+                DebugFiles.clear(DeckApp.this);
+            }
+            @Override public void updateChannel() { io.github.gjaku1031.pocketop.update.Updater.get(DeckApp.this).channelChanged(); }
             // 무선 디버깅 쓰기 (#18): 붙은 것을 치우거나 다시 붙는다. 되풀이로 붙는 다른 일(메모리 정리 등)은 붙을 때마다 값을 읽는다
             @Override public void wirelessUse() {
                 DeckApp.this.pacesetter().useChanged();

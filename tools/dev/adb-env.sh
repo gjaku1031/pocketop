@@ -39,7 +39,19 @@ pick_device() {
 }
 
 a() { adb -s "$serial" "$@"; }
-as() { a shell run-as "$PKG" "$@"; }   # 앱의 uid 로 (debuggable 빌드만)
+# 앱의 로그 읽기. debug 종류는 run-as 로 바로, 밖에 내는 release 종류(안정판·개발판)는 앱이 복사해 준 것을 읽는다 (#28, ADR-0039).
+# 복사는 앱이 개발자 옵션이 켜져 있을 때만 한다 (디버그 명령 gui files). 그 명령은 앱을 앞으로 가져온다.
+COPY=/sdcard/Android/data/$PKG/files/debug
+has_run_as() { a shell run-as "$PKG" true < /dev/null > /dev/null 2>&1; }
+app_files_ready() { # 읽을 길을 정한다. 실패하면 까닭을 찍고 1
+  if has_run_as; then app_via=run-as; return 0; fi
+  app_via=copy
+  POCKETOP_ADB_SERIAL=$serial "$dev_here/../debug/gui.sh" gui files < /dev/null >&2 || {
+    echo "${0##*/}: 앱의 파일을 읽지 못함. release 종류면 폰에서 설정 > 업데이트와 정보 > 개발자 옵션 을 켠다" >&2; return 1; }
+}
+# 앱의 files/ 에서 셸 한 줄, 파일 하나 (app_files_ready 뒤에)
+app_sh() { if [ "$app_via" = run-as ]; then a shell run-as "$PKG" sh -c "'cd files && $1'" < /dev/null; else a shell "cd $COPY && $1" < /dev/null; fi; }
+app_cat() { if [ "$app_via" = run-as ]; then a exec-out run-as "$PKG" cat "files/$1" < /dev/null; else a exec-out cat "$COPY/$1" < /dev/null; fi; }
 # 폰의 sh 가 다시 쪼개지 않게 작은따옴표 한 겹으로
 quote() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
 

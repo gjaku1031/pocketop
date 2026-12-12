@@ -268,6 +268,46 @@ class UpdaterTest {
         assertEquals(UpdateState.Phase.INSTALLING, updater.state().phase);
     }
 
+    // ---- 채널 (#28) ----
+
+    @Test
+    void 채널을_바꾸면_받아_둔_것을_버리고_새_채널을_확인한다() throws UpdateFailure {
+        toReady();
+        source.latest = release(40);   // 깔린 41 보다 낮은 안정판: 내려가지 않는다
+
+        updater.channelChanged();
+        runner.settle();
+
+        assertEquals(UpdateState.Phase.LATEST, updater.state().phase);
+        assertEquals(Set.of(), source.apks);
+    }
+
+    @Test
+    void 확인하는_도중에_채널을_바꾸면_앞의_결과는_버린다() throws UpdateFailure {
+        updater.check();
+        updater.channelChanged();
+        runner.background.remove(0).run();   // 옛 채널의 확인이 새 버전을 찾았다
+        source.latest = release(40);
+        runner.settle();
+
+        assertEquals(2, source.latestCalls);
+        assertEquals(UpdateState.Phase.LATEST, updater.state().phase);
+    }
+
+    @Test
+    void 받는_도중에_채널을_바꾸면_설치_대기로_가지_않는다() throws UpdateFailure {
+        updater.check();
+        runner.settle();
+        int[] ready = {0};
+        updater.download(() -> ready[0]++);
+        source.latest = release(40);
+        updater.channelChanged();
+        runner.settle();
+
+        assertEquals(0, ready[0]);
+        assertEquals(UpdateState.Phase.LATEST, updater.state().phase);
+    }
+
     // ---- 도우미 ----
 
     /** 새 버전을 확인하고 받아서 설치 대기까지 */
@@ -279,13 +319,13 @@ class UpdaterTest {
         assertEquals(UpdateState.Phase.READY, updater.state().phase);
     }
 
-    private static Release release(int code) throws UpdateFailure {
+    static Release release(int code) throws UpdateFailure {
         return Release.parse("{\"tag_name\":\"build-" + code + "\",\"body\":\"versionCode: " + code + "\","
                 + "\"assets\":[{\"name\":\"deck-" + code + ".apk\",\"size\":1,"
-                + "\"url\":\"https://api.github.com/repos/someone/pocketop/releases/assets/1\"}]}");
+                + "\"url\":\"https://api.github.com/repos/someone/pocketop/releases/assets/1\"}]}", Channel.DEV);
     }
 
-    private static final class FakeSource implements ReleaseSource {
+    static final class FakeSource implements ReleaseSource {
         Release latest;
         Exception fail;
         int latestCalls;
@@ -306,7 +346,7 @@ class UpdaterTest {
         @Override public void clearApks() { apks.clear(); }
     }
 
-    private static final class FakeInstaller implements ApkInstaller {
+    static final class FakeInstaller implements ApkInstaller {
         Installed installed;
         Exception fail;
         final List<Integer> sessions = new ArrayList<>();
@@ -325,7 +365,7 @@ class UpdaterTest {
     }
 
     /** 뒷 스레드·메인·타이머를 줄에 쌓아 두고 테스트가 돌린다. 시계는 advance 로만 간다 */
-    private static final class FakeRunner implements Runner {
+    static final class FakeRunner implements Runner {
         private final List<Runnable> background = new ArrayList<>();
         private final List<Runnable> main = new ArrayList<>();
         private final List<Timer> timers = new ArrayList<>();

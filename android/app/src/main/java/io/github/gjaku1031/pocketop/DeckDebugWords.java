@@ -46,6 +46,8 @@ final class DeckDebugWords {
         }));
         // 컴포지터 박자: pace off | on [오프셋us] | commit [오프셋us] | raw [초] [기다림초] (#13, docs/DEBUGGING.md)
         d.attach("pace", a.gui::pace);
+        // 진단 도구가 읽을 로그 복사 (#28): run-as 가 안 되는 release 종류에서
+        d.attach("files", rest -> DebugFiles.copy(a));
         d.attach("export", DebugWords.export(pw -> DebugWords.startExport(backups(a), pw, DebugWords.THREAD)));
         d.attach("restoretest", DebugWords.restoreTest(pw -> DebugWords.startRestoreTest(backups(a), pw, DebugWords.THREAD)));
         d.attach("guest", DebugWords.guest(sub -> io.github.gjaku1031.pocketop.guest.GuestInstall.get(a).debug(sub)));

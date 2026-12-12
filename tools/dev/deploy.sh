@@ -1,11 +1,11 @@
 #!/bin/bash
-# CI 가 만든 시험판을 받아 폰에 덮어 깐다. 앱 데이터는 남는다.
+# CI 가 만든 시험판(debug 종류)을 받아 폰에 덮어 깐다. 앱 데이터는 남는다.
 # usage: tools/dev/deploy.sh install [브랜치]        받아서 깔기 (기본: 지금 브랜치)
 #        tools/dev/deploy.sh download [브랜치]       받기만 (~/.cache/pocketop/app-debug.apk)
 #        tools/dev/deploy.sh install --apk <파일>    받아 둔 것이나 직접 빌드한 것 깔기
 #   예: POCKETOP_ADB_SERIAL=192.0.2.10 tools/dev/deploy.sh install main
 # 기기를 정하는 법은 tools/dev/adb-env.sh. 받으려면 저장소를 볼 수 있는 계정으로 `gh auth login` 을 해 둔다.
-# 받는 곳: 그 브랜치에서 성공한 가장 새 build 실행의 아티팩트(3일 보관), 없으면 같은 커밋의 Release build-*(main 만).
+# 받는 곳: 그 브랜치에서 성공한 가장 새 build 실행의 아티팩트(3일 보관), 없으면 같은 커밋의 개발판 Release build-*(main 만, release 종류라 run-as 가 안 된다).
 # 깔린 것과 서명이 다르면 안드로이드가 거절한다. 그때는 무엇을 할지 알리고 멈춘다. 이 도구는 앱을 지우지 않는다.
 set -euo pipefail
 # shellcheck source=tools/dev/adb-env.sh
@@ -91,6 +91,8 @@ deploy.sh: 깔지 않음. 폰의 앱과 이 APK 의 서명이 다르다. 폰은 
     그 뒤 다시: tools/dev/deploy.sh install --apk $apk
 M
     exit 1 ;;
+  *INSTALL_FAILED_VERSION_DOWNGRADE*)
+    die "깔린 판의 번호가 더 높다. 깔린 것이 release 종류면 안드로이드가 낮은 번호를 덮지 않는다. 그 브랜치를 다시 빌드하면 번호가 올라간다 (gh workflow run build --ref <브랜치>). 폰은 그대로다" ;;
   *INSTALL_*|*'Failure ['*) die "설치 실패: $out" ;;
 esac
 # 무선 연결은 설치 중에 끊겨 실패처럼 보일 때가 있다: 종료 코드 대신 깔린 시각이 바뀌었는지로 정한다
@@ -103,5 +105,6 @@ done
 [ -n "$after" ] || die "설치 뒤 폰에 다시 붙지 못함. 깔렸는지 모른다: $out"
 if [ "$after" = none ] || [ "$after" = "$before" ]; then die "깔리지 않음 (깔린 시각 그대로): $out"; fi
 name=$(field versionName)
-if [ -n "$sha" ] && [ "$name" != "versionName=${sha:0:7}" ]; then die "깔린 판이 받은 것과 다름: $name, 받은 커밋 ${sha:0:7}"; fi
+# 판 이름은 X.Y.Z-dev.<번호>+<커밋> (tools/ci/version-name.sh)
+if [ -n "$sha" ] && [[ $name != *"+${sha:0:7}" ]]; then die "깔린 판이 받은 것과 다름: $name, 받은 커밋 ${sha:0:7}"; fi
 echo "깔림: $name, $(field versionCode), $after ($serial)"

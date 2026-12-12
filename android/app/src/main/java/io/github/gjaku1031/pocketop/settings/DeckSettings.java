@@ -112,6 +112,8 @@ public final class DeckSettings {
      * 명령 {@code developer_on} 만 바꾼다
      */
     public static final String DEVELOPER = "developer";
+    /** 업데이트 채널 "stable"/"dev" (#28, ADR-0039). 처음은 안정판. 읽는 쪽은 {@code update.Channel#of} */
+    public static final String UPDATE_CHANNEL = "updateChannel";
     /** 홈 타일의 자리 ({@link HomeSlots}, #27). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
     public static final String HOME_TILES = "homeTiles";
 
@@ -201,7 +203,9 @@ public final class DeckSettings {
                     new Object[]{R.string.settings_language_auto, Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH), Locale.KOREAN.getDisplayLanguage(Locale.KOREAN)}, "auto"),
             keyboardLayouts(),
             new Choice(WIRELESS_USE, R.string.setting_wireless_use, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
-            new Choice(AUTO_START, R.string.setting_auto_start, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on")
+            new Choice(AUTO_START, R.string.setting_auto_start, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
+            new Choice(UPDATE_CHANNEL, R.string.settings_channel, new String[]{"stable", "dev"},
+                    new Object[]{R.string.settings_channel_stable, R.string.settings_channel_dev}, "stable")
     );
 
     /** {@link #KEYBOARD_LAYOUT} 의 고를 값: 따름 + 배열 표의 차례 그대로 */
@@ -217,6 +221,9 @@ public final class DeckSettings {
 
     /** 저장된 언어. 우분투 프로세스에서도 부르므로 저장소를 고치는 생성자를 거치지 않는다 */
     public static String language(Context c) { return c.getSharedPreferences("deck", Context.MODE_PRIVATE).getString(LANGUAGE, "auto"); }
+
+    /** {@link #UPDATE_CHANNEL}. 아무 스레드에서 */
+    public static String updateChannel(Context c) { return c.getSharedPreferences("deck", Context.MODE_PRIVATE).getString(UPDATE_CHANNEL, "stable"); }
 
     /** {@link #WIRELESS_USE}. 아무 스레드에서 */
     public static boolean wirelessUse(Context c) { return switchedOn(c, WIRELESS_USE); }

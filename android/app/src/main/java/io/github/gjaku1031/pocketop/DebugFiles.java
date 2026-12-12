@@ -1,0 +1,76 @@
+package io.github.gjaku1031.pocketop;
+
+import android.content.Context;
+
+import io.github.gjaku1031.pocketop.text.NotShown;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 진단 도구가 읽는 로그를 adb 셸이 읽을 수 있는 자리에 복사한다 (#28, 디버그 {@code gui files}). 밖에 내는 release 종류에서는 run-as 가 안 된다.
+ * 자리는 앱 전용 바깥 저장소({@code Android/data/<패키지>/files/debug})다: adb 셸은 읽고, 안드로이드 11 부터 다른 앱은 읽지 못한다.
+ * 정해 둔 로그만 옮긴다. 키·설정·백업·우분투 파일은 옮기지 않는다. 개발자 옵션을 끄면 지운다.
+ */
+final class DebugFiles {
+    /** {files 아래의 폴더, 이름의 끝}. tools/dev/adb-env.sh 의 도구들이 읽는 것과 같다 */
+    private static final String[][] LOGS = {{"gui", ".log"}, {"", "guest-install.log"}, {"moonlight", "frames.csv"}, {"moonlight/log", ".log"}, {"moonlight/log/bad", ".csv"}};
+
+    private DebugFiles() { }
+
+    private static File dir(Context c) {
+        File out = c.getExternalFilesDir(null);
+        return out == null ? null : new File(out, "debug");
+    }
+
+    @NotShown("디버그 인텐트의 답")
+    static String copy(Context c) {
+        File to = dir(c);
+        if (to == null) return "실패: 바깥 저장소가 없음";
+        try {
+            clear(to);
+            return "복사함 " + copy(c.getFilesDir(), to) + "개";
+        } catch (IOException e) {
+            android.util.Log.w(DeckActivity.TAG, "로그를 복사하지 못함", e);
+            return "실패: 복사하지 못함 (까닭은 로그에)";
+        }
+    }
+
+    /** 돌려주는 값: 옮긴 파일 수 */
+    static int copy(File from, File to) throws IOException {
+        int n = 0;
+        for (String[] l : LOGS) {
+            File[] found = new File(from, l[0]).listFiles((d, name) -> name.endsWith(l[1]));
+            if (found == null) continue;
+            for (File f : found) {
+                // 앱 폴더에는 같은 uid 의 게스트가 쓸 수 있다: 다른 파일을 가리키는 링크는 따라가지 않는다
+                if (!Files.isRegularFile(f.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) continue;
+                File out = new File(new File(to, l[0]), f.getName());
+                Files.createDirectories(out.getParentFile().toPath());
+                Files.copy(f.toPath(), out.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    static void clear(Context c) {
+        File d = dir(c);
+        try {
+            if (d != null) clear(d);
+        } catch (IOException e) {
+            android.util.Log.w(DeckActivity.TAG, "복사해 둔 로그를 지우지 못함", e);
+        }
+    }
+
+    private static void clear(File dir) throws IOException {
+        if (!dir.isDirectory()) return;
+        List<java.nio.file.Path> all = new ArrayList<>();
+        try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(dir.toPath())) { s.forEach(all::add); }
+        for (int i = all.size() - 1; i >= 0; i--) Files.delete(all.get(i));
+    }
+}

@@ -135,10 +135,10 @@ final class AndroidPhoneDeckSources {
                     AndroidNotices.of(act).notices.addObserver(c);
                     return () -> AndroidNotices.of(act).notices.removeObserver(c);
                 }),
-                // 설정 페이지 (#15). 저장된 값의 바뀜은 위 설정 원천이, 기준 화면은 위 기준 화면 원천이 알린다: 여기는 저장하지 않는 건너뛰기와 우분투 일 (#17), 업데이트 토큰 (#31)
+                // 설정 페이지 (#15). 저장된 값의 바뀜은 위 설정 원천이, 기준 화면은 위 기준 화면 원천이 알린다: 여기는 저장하지 않는 건너뛰기와 우분투 일 (#17), 업데이트 상태와 토큰 (#28, #31)
                 source(() -> settingsPage(act), c -> {
-                    AndroidNotices.of(act).skip.addObserver(c);
                     io.github.gjaku1031.pocketop.update.Updater updates = io.github.gjaku1031.pocketop.update.Updater.get(act);
+                    AndroidNotices.of(act).skip.addObserver(c);
                     updates.addObserver(c);
                     UbuntuInfo.of(act).addObserver(c);
                     io.github.gjaku1031.pocketop.guest.GuestInstall install = io.github.gjaku1031.pocketop.guest.GuestInstall.get(act);
@@ -170,7 +170,7 @@ final class AndroidPhoneDeckSources {
         for (TermTheme t : TermTheme.BUILT_IN) if (themes.stream().noneMatch(x -> x.name.equals(t.name))) themes.add(t);
         io.github.gjaku1031.pocketop.notice.UnlockSkip skip = AndroidNotices.of(act).skip;
         return new SettingsPage.Values(act.getSharedPreferences("deck", android.content.Context.MODE_PRIVATE).getAll(), themes,
-                skip.devBuild(), skip.on(), BuildConfig.VERSION_NAME,
+                skip.devBuild(), skip.on(), BuildConfig.VERSION_NAME, io.github.gjaku1031.pocketop.update.Updater.get(act).line(),
                 new SettingsPage.Connection(WirelessDebugging.on(act), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).pairing(),
                         tailscale(act) != null, io.github.gjaku1031.pocketop.setup.SetupActivity.missingNames(act),
                         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).status()),

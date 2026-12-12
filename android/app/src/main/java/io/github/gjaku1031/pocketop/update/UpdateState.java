@@ -106,15 +106,15 @@ public final class UpdateState {
             return new Tile(label, tokenDaysLeft < 0 ? Texts.get(R.string.upd_token_expired) : Texts.get(R.string.upd_token_days, tokenDaysLeft), badge, true);
         switch (phase) {
             case AVAILABLE:
-                if (devBuild) return new Tile(label, Texts.get(R.string.upd_latest, release.versionCode), badge, false);
+                if (devBuild) return new Tile(label, Texts.get(R.string.upd_latest, release.label()), badge, false);
                 return new Tile(label, release.commits.isEmpty() ? Texts.get(R.string.upd_tap_download) : shorten(release.commits.get(0)), badge, false);
             case READY: return new Tile(label, Texts.get(R.string.upd_tap_install), badge, false);
-            case LATEST: return new Tile(label, Texts.get(R.string.upd_latest, release.versionCode), badge, false);
+            case LATEST: return new Tile(label, Texts.get(R.string.upd_latest, release.label()), badge, false);
             default: return new Tile(label, Texts.get(R.string.upd_not_checked), badge, false);
         }
     }
 
-    private String newVersion() { return Texts.get(R.string.upd_new, release.versionCode); }
+    private String newVersion() { return Texts.get(R.string.upd_new, release.label()); }
 
     private static String shorten(String s) {
         return s.length() <= SUB_MAX ? s : s.substring(0, SUB_MAX - 1).trim() + "…";
