@@ -16,6 +16,7 @@ import java.util.Map;
  */
 final class QuitLater {
     private static final long POLL_MS = 300;
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 앱 Context 만 쥔다
     private static QuitLater instance;
 
     static synchronized QuitLater of(Context c) {

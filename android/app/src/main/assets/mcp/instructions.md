@@ -5,7 +5,7 @@ Pocketop 은 폰(S24U) 한 대로 외부 모니터를 작업용 컴퓨터처럼 
 - 설정: settings_list 로 키·넣을 수 있는 값을 보고 settings_set, 되돌리기는 settings_reset.
 - 터미널 머신은 Pocketop 이 기록하지 않는다: 게스트 ~/.ssh/config 의 Host 를 적으면 게스트 셸에서 그 이름으로 herdr --remote 가 뜬다.
 - 로그: log_read (source = app · terminal · desktop · moonlight · update · pacesetter · mcp · ubuntu_install · desktop_apps · compositor).
-- 우분투: ubuntu_status · ubuntu_refresh · ubuntu_desktop_install · ubuntu_replace. 업데이트: update_status · update_check · update_download · update_install.
+- 우분투: ubuntu_status · ubuntu_refresh · ubuntu_desktop_install · ubuntu_desktop_remove · chrome_install · ubuntu_replace. 업데이트: update_status · update_check · update_download · update_install.
 - 문라이트: moonlight_status · moonlight_set · moonlight_pair. 기준 화면: pacesetter_status · pacesetter_apply · pacesetter_pair.
 - 패인 알림: alerts_list (머신마다 패인과 꺼진 것) · alerts_mute · alerts_unmute (machine, pane; worker-* 처럼 묶기).
 - 파일로: settings_export · settings_import · font_import · theme_import · backup_export · backup_import (path 는 게스트 경로, 폰 저장소는 /sdcard/…).
