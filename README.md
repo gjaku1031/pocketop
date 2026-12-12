@@ -1,13 +1,52 @@
 # Pocketop
 
-Phone + external monitor = a working computer (Android). Work in progress, private.
+[한국어](README.ko.md)
 
-- Product requirements (Korean): [docs/PRD.md](docs/PRD.md)
-- For contributors and agents: [AGENTS.md](AGENTS.md)
+Plug a monitor into your Android phone and work on it like a computer: an Ubuntu desktop (KDE Plasma) on the monitor, and the phone becomes the control deck.
+
+**Work in progress.** There is no public release yet. Screenshots and the list of tested phones will be added before the first one.
+
+## What it does
+
+- **Desktop on the monitor.** Ubuntu runs inside the app, without root and without proot, with GPU acceleration on Adreno phones.
+- **The phone is the control deck.** Tiles, a phone terminal, camera, microphone and sound controls.
+- **High refresh rate.** Some phones lock external monitors to 60 Hz. Pocketop can get 120 Hz or more on the ones where a way is known.
+- **Game streaming** from a Windows PC running Apollo (Moonlight compatible).
+- **MCP server in the app**, so an assistant in the Ubuntu guest can change settings and read logs. Risky actions need your approval on the phone.
+
+Planned: an in-app setup guide, a settings screen, and extensions with a marketplace. See the [product requirements](docs/PRD.md) (Korean).
+
+## What you need
+
+- Android 11 or later, arm64
+- USB-C display output on the phone, and a monitor
+- A few GB of free storage for Ubuntu and the desktop
+- Wireless debugging for the 120 Hz and frame pacing features
+
+Text input supports **English and Korean only**. Other CJK input methods are not supported.
+
+## Privacy
+
+Pocketop sends no usage statistics. Automatic crash reports are planned; they will be sent only if you agree.
+
+## Building and contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) (Korean). Report security problems as described in [SECURITY.md](SECURITY.md).
+
+| Document (Korean) | What is in it |
+|---|---|
+| [docs/PRD.md](docs/PRD.md) | What we are building and why |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the code is split and how frames, input and sound flow |
+| [docs/adr/](docs/adr/README.md) | Design decisions |
+| [docs/FINDINGS.md](docs/FINDINGS.md) | Device problems we hit, and their causes |
+| [docs/DEBUGGING.md](docs/DEBUGGING.md) | Logs, debug commands, measuring stutter and latency |
+| [GLOSSARY.md](GLOSSARY.md) | Terms |
+
+`#123` in code comments refers to an issue in the previous private repository, not here. `ADR-…` and `F-…` are in `docs/adr/` and `docs/FINDINGS.md`; missing numbers were not carried over.
+
+## License
 
 Pocketop is licensed under the [GNU General Public License v3.0](LICENSE). Contributions need a sign-off (`git commit -s`, [DCO](https://developercertificate.org/)).
-
-`#123`, `ADR-…` and `F-…` in code comments refer to the previous private repository, not to issues here.
 
 ## Where the code comes from
 

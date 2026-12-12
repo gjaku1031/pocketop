@@ -1,0 +1,52 @@
+name: Device report / 기기 보고
+description: Tell us what works on your phone / 내 폰에서 무엇이 되는지 알려 주세요
+title: "[Device] "
+labels: [needs-triage]
+body:
+  - type: input
+    id: phone
+    attributes:
+      label: Phone model / 기기
+      placeholder: Galaxy S24 Ultra (SM-S928N)
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version / 안드로이드 판
+      placeholder: Android 17, One UI 9
+    validations:
+      required: true
+  - type: input
+    id: soc
+    attributes:
+      label: Chip / 칩
+      placeholder: Snapdragon 8 Gen 3
+  - type: input
+    id: app
+    attributes:
+      label: Pocketop version / 앱 판
+    validations:
+      required: true
+  - type: input
+    id: monitor
+    attributes:
+      label: Monitor and connection / 모니터와 연결
+      placeholder: 2560x1440 144 Hz, USB-C to DisplayPort
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works / 되는 것
+      description: Check only what you tried. / 해 본 것만 골라 주세요.
+      options:
+        - label: Ubuntu installs / 우분투가 설치된다
+        - label: The desktop shows on the monitor / 모니터에 데스크탑이 뜬다
+        - label: The desktop is smooth (GPU works) / 데스크탑이 매끄럽다 (GPU 가 된다)
+        - label: The monitor runs above 60 Hz / 모니터가 60Hz 보다 빠르게 돈다
+        - label: Keyboard and mouse / 키보드와 마우스
+        - label: Sound on the monitor / 모니터로 소리
+        - label: Game streaming / 게임 스트리밍
+  - type: textarea
+    id: notes
+    attributes:
+      label: What does not work, and anything else / 안 되는 것과 그 밖의 것

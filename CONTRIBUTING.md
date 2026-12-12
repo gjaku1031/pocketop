@@ -1,0 +1,50 @@
+# 기여하기
+
+*This guide is in Korean. Issues in English are welcome.*
+
+코드를 어떻게 쓰는지는 [CODING_STANDARDS.md](CODING_STANDARDS.md), 무엇을 만드는지는 [기획서](docs/PRD.md) 에 있다.
+
+## 빌드
+
+필요한 것: JDK 21, Android SDK (platform 37, build-tools 37.0.0, NDK 27.1.12297006, CMake 3.31.6). `ANDROID_HOME` 을 정하거나 `android/local.properties` 에 적는다. 안드로이드의 공식 빌드 도구는 x64 에서만 돈다.
+
+```bash
+tools/guest-bin/build.sh                      # 게스트 훅 (리눅스)
+cd android && ./gradlew assembleDebug         # app/build/outputs/apk/debug/app-debug.apk
+```
+
+- 게스트 훅을 먼저 만들지 않아도 APK 는 나온다. 다만 그 APK 로는 우분투를 설치할 수 없다.
+- 직접 빌드한 APK 는 그 기계의 debug 키로 서명된다. 공식 빌드 위에 덮어 깔리지 않으니 먼저 지워야 하고, 지우면 우분투 데이터도 사라진다.
+
+## 시험
+
+```bash
+tools/dev/unit-test.sh                        # 단위 시험 전체
+tools/dev/unit-test.sh --tests '*KeyRoute*'   # 일부만
+cd android && ./gradlew lint                  # lint-baseline.xml 밖의 경고가 있으면 실패
+```
+
+셸·파이썬·네이티브 검사의 명령은 [build.yml](.github/workflows/build.yml) 에 있는 그대로 돌리면 된다.
+
+## 커밋과 PR
+
+1. 이슈를 먼저 만든다. 브랜치는 main 에서 `<이슈 번호>-<짧은-영문-설명>` 으로 딴다. 긴 브랜치(dev, hotfix)는 두지 않는다.
+2. 커밋 제목은 한국어 한 줄로 무엇을 바꿨는지 쓰고, 끝에 이슈 번호를 단다. 본문에는 까닭을 쓴다.
+3. **모든 커밋에 서명한다**: `git commit -s`. [DCO](https://developercertificate.org/) 에 동의한다는 뜻이다. 빠뜨렸으면 `git rebase --signoff origin/main`.
+4. `Co-Authored-By` 같은 도구 꼬리말은 붙이지 않는다.
+5. PR 은 [양식](.github/pull_request_template.md) 을 채운다.
+
+**개인 정보를 올리지 않는다.** 로그와 스크린샷의 주소, 계정, 기계 이름을 먼저 지운다. 예시에는 `192.0.2.x` 와 `example.com` 을 쓴다.
+`git config core.hooksPath tools/git-hooks` 를 하면 커밋과 push 때 검사한다. 이 훅은 `~/.config/pocketop/privacy-values.txt`(권한 600, 한 줄에 하나)에 적어 둔 내 이름과 기계 이름도 찾고, 목록이 없으면 커밋을 막는다.
+
+남의 코드나 글꼴, 아이콘, 소리를 들이면 [docs/third-party.md](docs/third-party.md) 와 [NOTICE](NOTICE) 를 같이 고친다. GPL-3.0 과 맞지 않는 것은 넣을 수 없다.
+
+## 머지 조건
+
+- CI 가 통과한다. 문서만 바꾼 PR 은 DCO 와 개인 정보 검사만 돈다.
+- 화면·GPU·입력·소리를 바꾸면 **폰에서 확인한 것**을 PR 에 적는다: 기기, 안드로이드 판, 잰 값이나 본 것. 확인하지 못했으면 못 했다고 적는다.
+- 되돌리기 어려운 것은 메인테이너가 먼저 동의해야 한다.
+  - 서명 키, `applicationId`, `targetSdk` (28 이어야 게스트 프로그램을 실행할 수 있다)
+  - 게스트 데이터(`files/linuxfs`)의 구조, 백업 형식
+- 되돌리기 비싼 결정을 새로 하면 [ADR](docs/adr/README.md) 을 더한다. 기기 때문에 생긴 문제를 풀었으면 [FINDINGS](docs/FINDINGS.md) 에 적는다.
+- squash 로 머지한다.

@@ -1,0 +1,39 @@
+name: Bug / 버그
+description: Something does not work / 안 되는 것이 있어요
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Korean is fine. Remove IP addresses, account names and host names from logs and screenshots.
+        영어와 한국어 모두 괜찮아요. 로그와 스크린샷에서 IP 주소, 계정, 기계 이름을 지워 주세요.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / 무슨 일이 있었나요
+      description: What you did, what you expected, what you saw. / 무엇을 했고, 무엇을 기대했고, 무엇이 보였는지.
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone model and Android version / 기기와 안드로이드 판
+      placeholder: Galaxy S24 Ultra, Android 17, One UI 9
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Pocketop version / 앱 판
+    validations:
+      required: true
+  - type: input
+    id: monitor
+    attributes:
+      label: Monitor and connection / 모니터와 연결
+      placeholder: 2560x1440 144 Hz, USB-C to DisplayPort
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (personal data removed) / 로그 (개인 정보를 지운 것)
+      render: text

@@ -1,0 +1,67 @@
+# 코딩 기준
+
+사람이 판단해야 하는 규칙만 적는다. 기계로 잡을 수 있는 것은 검사로 만든다 (`tools/ci/`, lint).
+아래의 Java 이름은 `io.github.gjaku1031.pocketop` 아래의 것이다.
+
+## 이름과 말
+
+- 이름은 [용어집](GLOSSARY.md) 의 낱말을 쓴다. 주석·로그·문서는 한국어, 식별자와 명령은 원문이다.
+- 주석에는 **왜**를 쓴다. 기기나 안드로이드의 제약 때문에 이상해 보이는 코드에는 까닭과 `F-번호`([FINDINGS](docs/FINDINGS.md)) 또는 `ADR-번호`([ADR](docs/adr/README.md))를 단다.
+
+## 경계
+
+**이름을 바꾸지 않는 것**
+- 진입점 `DeckActivity`, `DeckApp`, `DeckService`, `AutoStartReceiver`, `WatchdogJob`, `gui.GuiService`. 매니페스트와 예약된 작업, 바로가기가 이름으로 찾는다.
+- `vt` 패키지와 `com.limelight`, `com.droiddeck`. JNI 함수 이름에 묶여 있다.
+
+**상류 코드**
+- 가져온 파일은 바꾼 줄만 바꾼다. 경고 정리, 줄 끝, 이름 바꾸기를 하지 않는다. 고친 자리에는 `Deck:` 주석을 단다.
+- 처음 고치는 파일은 첫머리에 "Pocketop 이 고친 파일" 을 적는다. 스트리밍 모듈은 [UPSTREAM.md](android/moonlight/UPSTREAM.md) 의 목록도 고친다.
+- 우리 동작은 상류 파일이 아니라 우리 패키지에 쓴다.
+- DroidDeck 부품은 DroidDeck 이 초기화하는 순서와 값을 따른다. 다르게 하면 까닭을 적는다 ([F-03](docs/FINDINGS.md#f-03)).
+
+**프로세스**
+- `:wayland` 에서 `Session.get` 처럼 프로세스마다 하나인 객체를 부르지 않는다. 빈 객체가 새로 생긴다. 메인의 상태는 Binder 로 넘긴다.
+
+**게스트**
+- 게스트에 까는 스크립트는 저장소의 파일이 원본이다. Java 문자열이나 heredoc 으로 넣지 않는다. shellcheck 가 보지 못한다.
+- `guest/rootfs/` 를 고치면 이미 쓰고 있는 우분투도 앱 업데이트 때 바뀐다. 그 영향을 먼저 본다.
+- 우분투 트리를 Java 로 나열하거나 지우지 않는다. `guest/Trees` 와 `guest/GuestTar` 를 쓴다. UTF-8 이 아닌 파일 이름에서 프로세스가 죽는다 ([F-30](docs/FINDINGS.md#f-30)).
+
+**스트리밍**
+- 언제 붙고 끊는지는 `MoonlightStream`, 기기와 상류 코드를 부르는 일은 `AndroidStreamEngine` 에 둔다. 앞의 것은 안드로이드 클래스를 쓰지 않아 단위 시험이 돈다.
+
+**사용자에게 보이는 글**
+- 예외 원문이나 도구의 stderr 를 화면에 내지 않는다. `FailureText.of` 로 무엇이 안 됐고 무엇을 하면 되는지 쓴다. 원문은 로그에 남긴다.
+
+**바깥에서 온 것**
+- 상한 때문에 입력을 잘랐으면 처리한 데까지만 기준점을 옮기고, 남은 수를 로그에 적는다.
+- `/tmp` 처럼 여럿이 쓰는 곳의 폴더는 링크가 아니고 내 것인지 확인한 뒤 0700 으로 쓴다.
+
+## 임시방편
+
+증상만 막는 덧댐은 쌓일수록 고치기 어렵다. 리뷰에서 아래를 찾는다.
+
+1. 증상만 가리는 조건문, 플래그, 상태 기억
+2. 같은 일을 하는 길이 둘로 갈라진 분기
+3. 까닭 없는 숫자, 기다림이나 재시도로 때우기
+4. 일반 규칙에 덧댄 예외, 있는 추상을 돌아간 길
+5. 제품 경로에 남은 실험 스위치와 디버그 로그
+6. 시험이 지키지 않는 특수 처리
+
+찾은 것은 셋으로 나눈다.
+
+| 분류 | 할 일 |
+|---|---|
+| 근본 해법이 있다 | 이 PR 에서 고친다. 못 하면 까닭과 `TODO(#이슈)` 를 달고 이슈를 연다 |
+| 기기·플랫폼·상류의 제약이다 | 까닭을 주석으로 남긴다 |
+| 아직 모른다 | 무엇을 알면 가를 수 있는지 이슈에 적는다 |
+
+번호 없는 `TODO`·`FIXME`·`HACK`·`XXX` 는 CI 가 막는다. `python3 tools/ci/stopgap-check.py --diff origin/main` 이 더한 줄에서 후보를 찾아 준다.
+
+## 리뷰에서 꼭 짚을 것
+
+- 서명 키, `applicationId`, `targetSdk`, 게스트 데이터 구조, 백업 형식 ([머지 조건](CONTRIBUTING.md#머지-조건))
+- 컴포지터 설정값(`nativeSetFpsLimit`, `nativeSetZeroCopy` 등): 앞뒤로 잰 값이 있어야 한다 ([재는 법](docs/DEBUGGING.md#끊김과-지연-재기))
+- 토큰, 키, 비밀번호가 코드·로그·assets 에 들어갔는지
+- `filesDir` 에 새로 둔 데이터를 옮겨야 하면 `guest/BackupEntries` 의 목록에 넣었는지 ([ADR-0023](docs/adr/0023-deck-backup-encrypted.md))

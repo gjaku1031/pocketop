@@ -10,4 +10,5 @@
 - 커밋: 이슈마다 브랜치, 한국어 제목, `git commit -s` (DCO), 도구 꼬리말 없음.
 - 남의 코드·글꼴·아이콘·소리를 들이거나 판을 바꾸면 `docs/third-party.md` 와 `NOTICE` 를 같이 고친다. 상류 파일을 처음 고칠 때는 첫머리에 "Pocketop 이 고친 파일" 을 적는다.
 - 단위 시험: `tools/dev/unit-test.sh`. 저장소 밖 설정에 빌드 PC 를 적어 두면 그리로 보내고, 없으면 이 기계에서 돈다 (그 파일 머리 설명). 그 밖의 시험과 검사는 `.github/workflows/` 에 있는 명령 그대로.
-- 주석의 `#번호`·`ADR-번호`·`F-번호` 와 여기 없는 `docs/`·`tools/` 파일은 이전 비공개 저장소의 것이다. 이 저장소의 이슈가 아니다.
+- 주석의 `#번호` 와 여기 없는 `docs/`·`tools/` 파일은 이전 비공개 저장소의 것이다. 이 저장소의 이슈가 아니다. `ADR-번호` 는 [docs/adr](docs/adr/README.md), `F-번호` 는 [docs/FINDINGS.md](docs/FINDINGS.md) 에 있고, 거기 없는 번호는 옮기지 않은 것이다.
+- 코드를 고치기 전에 볼 것: 구조 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), 낱말 [GLOSSARY.md](GLOSSARY.md), 쓰는 법과 리뷰 기준 [CODING_STANDARDS.md](CODING_STANDARDS.md). 폰에서 확인하는 법은 [docs/DEBUGGING.md](docs/DEBUGGING.md), PR 은 [CONTRIBUTING.md](CONTRIBUTING.md).
