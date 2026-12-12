@@ -51,6 +51,14 @@ class PhoneDeckTilesTest {
         assertEquals(PhoneDeckTiles.Action.Kind.QUIT_DECK, press(again, "deckquit").kind());
     }
 
+    @Test void 멈춘_데스크탑은_타일이_알리고_누르면_다시_띄운다() {
+        TileGrid.Tile t = tile(tiles(new PhoneDeckState.Builder().desktopFailed(true)).home(), "ubuntu");
+        assertEquals("멈춤 — 눌러서 다시 띄우기", t.sub);
+        assertTrue(t.alert);
+        assertFalse(t.dim);
+        assertFalse(tile(tiles(new PhoneDeckState.Builder()).home(), "ubuntu").alert);
+    }
+
     @Test void 종료_타일은_빨간_전원() {
         // #496 사용자 12-09: 데스크탑 페이지의 '데스크탑 끄기'(같은 전원 아이콘)와 색으로 가른다
         PhoneDeckTiles.Tiles ts = tiles(new PhoneDeckState.Builder());

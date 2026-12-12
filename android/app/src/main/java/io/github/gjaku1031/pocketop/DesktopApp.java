@@ -11,6 +11,8 @@ final class DesktopApp implements MonitorApps.Adapter {
         void key(int scan, boolean down);
         /** 컴포지터 프로세스째 내린다 */
         void quit();
+        /** 컴포지터 프로세스째 새로 띄운다 (#114) */
+        void restart();
         /** 마우스가 갈 곳 (시험에서는 null) */
         io.github.gjaku1031.pocketop.gui.GuiClient client();
         /** 모니터 안내를 정할 데스크탑 상태: 우분투·데스크탑 설치, 데스크탑이 떴는지·포기했는지·띄운 지 얼마, Chrome 여는 중 */
@@ -67,6 +69,9 @@ final class DesktopApp implements MonitorApps.Adapter {
 
     /** 컴포지터를 내린다 */
     void quit() { compositor.quit(); }
+
+    /** 뜨지 않는 데스크탑을 컴포지터째 다시 띄운다 */
+    void restart() { compositor.restart(); }
 
     /** 모니터 안내용 데스크탑 상태 */
     void readNotice(MonitorNotice.State st) { compositor.readNotice(st); }

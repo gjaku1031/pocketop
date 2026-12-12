@@ -92,8 +92,8 @@ public class GuiClient implements GuiCommands {
             link.disconnected();
             Log.w(TAG, "서비스 끊김");
             micGone();
-            setCursor(null);
-            chromeUp = false;   // 데스크탑째 내려갔다: 다음 Chrome 열기는 다시 띄우는 동안 안내한다. 죽은 컴포지터의 그림을 쥐고 있지 않는다: 다시 뜬 데스크탑이 정할 때까지 Deck 화살표
+            setCursor(null);   // 죽은 컴포지터의 그림을 쥐고 있지 않는다: 다시 뜬 데스크탑이 정할 때까지 Deck 화살표
+            chromeUp = false;
             starting();   // 컴포지터가 다시 붙으면 Surface 를 다시 받아 데스크탑을 띄운다
         }
     };
@@ -129,53 +129,72 @@ public class GuiClient implements GuiCommands {
      * @param activeHz 모니터가 지금 도는 주사율 (게스트에 알림, F-26)
      */
     public void setSurface(Surface s, int w, int h, float wantedHz, float activeHz) {
-        if (!desktopUp && startingSince == 0) starting();   // 모니터 Surface 를 받으면 컴포지터가 데스크탑을 띄운다
+        if (desktop.surface(now())) desktopChanged();   // 모니터 Surface 를 받으면 컴포지터가 데스크탑을 띄운다
         link.setSurface(s, w, h, wantedHz, activeHz);
     }
 
     // ================= 데스크탑 상태 (#412 ②, 모니터 안내) =================
-    /** 데스크탑이 떠서 받고 있다 (컴포지터가 알림). 메인 스레드 */
-    private boolean desktopUp;
-    /** 컴포지터가 다시 띄우기를 그만뒀다 (1분 안에 3번 끝남, gui.DesktopRestarts) */
-    private boolean desktopGaveUp;
-    /** 띄우기를 시작한 때 (elapsedRealtime ms, 떴거나 시작 전이면 0) */
-    private long startingSince;
+    /** 메인 스레드 */
+    private final DesktopLife desktop = new DesktopLife();
     /** 데스크탑 상태가 바뀜 (메인 스레드): 모니터 안내를 다시 정한다 */
     public Runnable onDesktopState;
 
-    public boolean desktopUp() { return desktopUp; }
+    /** 데스크탑이 떠서 받고 있다 (컴포지터가 알림) */
+    public boolean desktopUp() { return desktop.up(); }
 
-    public boolean desktopGaveUp() { return desktopGaveUp; }
+    /** 잇달아 끝나 컴포지터가 다시 띄우기를 그만뒀다 */
+    public boolean desktopGaveUp() { return desktop.gaveUp(); }
+
+    /** 떠 있던 데스크탑이 스스로 끝났고 아직 다시 뜨지 않았다 (#114) */
+    public boolean desktopLost() { return desktop.lost(); }
 
     /** 띄우기 시작한 뒤 흐른 시간 (ms). 떴거나 시작 전이면 0 */
-    public long desktopStartingMs() {
-        return desktopUp || startingSince == 0 ? 0 : android.os.SystemClock.elapsedRealtime() - startingSince;
+    public long desktopStartingMs() { return desktop.startingMs(now()); }
+
+    private static long now() { return android.os.SystemClock.elapsedRealtime(); }
+
+    private void desktopChanged() { if (onDesktopState != null) onDesktopState.run(); }
+
+    /**
+     * 뜨지 않는 데스크탑을 사용자가 다시 띄운다 (#114): 컴포지터 프로세스째 새로. 데스크탑이 죽은 까닭이 컴포지터에 쌓인 것(열린 파일 등)이면
+     * 같은 프로세스에서는 다시 띄워도 또 죽는다. 내려가면 안드로이드가 다시 띄우고 모니터 화면이 새 Surface 를 넘긴다
+     */
+    public void restartDesktop() {
+        Log.i(TAG, "데스크탑을 컴포지터째 다시 띄움");
+        desktop.quit();
+        if (!link.restart()) {   // 붙어 있지 않다: 안드로이드가 다시 띄우기를 미뤘거나 그만뒀을 수 있어 새로 청한다
+            unbind();
+            bind();
+        }
+        starting();
     }
+
+    private void unbind() { try { app().unbindService(conn); } catch (Exception ignored) { } }
 
     /** 우분투·데스크탑 설치 일이 끝났다: 깔리기 전에 붙은 컴포지터가 이제 데스크탑을 띄운다 (pocketop #48) */
     public void desktopInstalled() { link.desktopInstalled(); }
 
     private void starting() {
-        desktopUp = false;
-        desktopGaveUp = false;
-        startingSince = android.os.SystemClock.elapsedRealtime();
-        if (onDesktopState != null) onDesktopState.run();
+        desktop.starting(now());
+        if (desktop.lost()) chromeUp = false;   // 데스크탑째 내려갔다: 다음 Chrome 열기는 다시 띄우는 동안 안내한다
+        desktopChanged();
     }
 
     private void desktopState(int st) {
-        Log.i(TAG, "데스크탑 상태 " + (st == GuiService.DESKTOP_UP ? "뜸" : st == GuiService.DESKTOP_GAVE_UP ? "그만 띄움 (1분 안에 3번 끝남)" : "띄우는 중"));
+        Log.i(TAG, "데스크탑 상태 " + (st == GuiService.DESKTOP_UP ? "뜸" : st == GuiService.DESKTOP_GAVE_UP ? "그만 띄움 (잇달아 끝남)" : "띄우는 중"));
         if (st == GuiService.DESKTOP_STARTING) { starting(); return; }
-        desktopUp = st == GuiService.DESKTOP_UP;
-        desktopGaveUp = st == GuiService.DESKTOP_GAVE_UP;
-        startingSince = 0;
-        if (onDesktopState != null) onDesktopState.run();
+        if (st == GuiService.DESKTOP_UP) desktop.cameUp(); else desktop.stopped();
+        desktopChanged();
     }
 
     /** 모니터가 도는 주사율이 바뀌었으면 게스트에 알린 주사율을 따라가게 한다. Surface 를 넘긴 뒤에만 뜻이 있다 (F-26) */
     public void monitorRefresh(float activeHz) { link.monitorRefresh(activeHz); }
 
     /** Surface 가 없어지기 전에 (동기: 컴포지터가 손을 뗄 때까지 기다린다) */
-    public void clearSurface() { link.clearSurface(); }
+    public void clearSurface() {
+        desktop.surfaceGone();
+        link.clearSurface();
+    }
 
     /** 키·마우스는 연결이 없으면 버린다. 보냈으면 true (디버그 명령의 답) */
     @Override public boolean move(int x, int y) { return link.input(GuiService.T_MOVE, x, y); }
@@ -236,11 +255,9 @@ public class GuiClient implements GuiCommands {
         setCursor(null);
         chromeUp = false;
         chromeStarting = false;   // 데스크탑을 끈다: 띄우던 것도 그만
-        desktopUp = false;
-        desktopGaveUp = false;
-        startingSince = 0;   // 다음 Surface 에서 다시 '띄우는 중'
-        if (onDesktopState != null) onDesktopState.run();
-        try { app().unbindService(conn); } catch (Exception ignored) { }
+        desktop.quit();   // 다음 Surface 에서 다시 '띄우는 중'
+        desktopChanged();
+        unbind();
     }
 
     /** 진짜 길: GuiService 의 Binder 에 transact (Surface·모니터 주사율은 동기, 나머지는 oneway) */

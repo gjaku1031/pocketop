@@ -199,6 +199,12 @@ final class GuiLink<S> {
         return "연결되면 보냄: " + pace;
     }
 
+    /**
+     * 컴포지터 프로세스를 새로 띄우려고 끝낸다 (#114). 길은 그대로 둔다: 프로세스가 내려가면 {@link #disconnected}, 안드로이드가 다시 띄우면
+     * {@link #connected} 가 원하는 상태를 다시 보낸다. 보냈으면 true (연결이 없거나 이미 죽었으면 false)
+     */
+    boolean restart() { return wire != null && wire.ints(GuiService.T_QUIT, 0, 0, true); }
+
     /** 데스크탑과 컴포지터 프로세스를 끝낸다. 줄 선 일회성 명령은 버린다 (끝낸 프로세스를 다시 띄우지 않게) */
     void quit() {
         if (wire != null) wire.ints(GuiService.T_QUIT, 0, 0, true);

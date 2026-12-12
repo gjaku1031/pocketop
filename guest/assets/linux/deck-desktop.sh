@@ -34,7 +34,9 @@ mkdir -p /var/lib/dbus && ln -sf /etc/machine-id /var/lib/dbus/machine-id
 # startplasma-wayland 이 부르는 kwin_wayland_wrapper 를 가로채 중첩 옵션을 붙인다
 B=/usr/local/lib/deck/bin; mkdir -p $B
 printf '#!/bin/sh\nexec /usr/bin/kwin_wayland_wrapper --wayland-display wayland-0 --socket wayland-1 --width %s --height %s --no-lockscreen "$@"\n' "$W" "$H" > $B/kwin_wayland_wrapper
-printf '#!/bin/sh\n%s\nGALLIUM_THREAD=0 exec /usr/bin/kwin_wayland "$@"\n' "$KWIN_GPU" > $B/kwin_wayland
+# KWin 이 죽으면 데스크탑째 끝낸다 (deck-kwin, #114). $$ 는 아래 exec 로 dbus-run-session 이 되는, 앱이 지켜보는 pid 다
+rm -f "$XDG_RUNTIME_DIR/deck-kwin-started"
+printf '#!/bin/sh\n%s\nGALLIUM_THREAD=0 exec /usr/local/bin/deck-kwin %s "$@"\n' "$KWIN_GPU" $$ > $B/kwin_wayland
 chmod 755 $B/*; export PATH=$B:$PATH
 # 기본 브라우저: Chrome (Deck 설정이 들어간 deck-chrome 으로)
 A=~/.local/share/applications; mkdir -p $A

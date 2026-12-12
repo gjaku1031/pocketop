@@ -42,6 +42,7 @@ class PhoneDeckGatherTest {
     private final Fake<io.github.gjaku1031.pocketop.media.MediaInUse.Snapshot> media = new Fake<>(io.github.gjaku1031.pocketop.media.MediaInUse.Snapshot.NONE);
     private final Fake<Object> toasts = new Fake<>(null);
     private final Fake<MonitorApp> app = new Fake<>(MonitorApp.DESKTOP);
+    private final Fake<Boolean> desktopFailed = new Fake<>(false);
     private final Fake<PhoneDeckGather.Settings> settings = new Fake<>(new PhoneDeckGather.Settings("builtin", "front", "landscape", 16, ""));
     private final Fake<PhoneDeckGather.Audio> audio = new Fake<>(new PhoneDeckGather.Audio("auto", null, List.of()));
     private final Fake<List<io.github.gjaku1031.pocketop.media.MicChoice.Entry>> mics = new Fake<>(List.of());
@@ -51,7 +52,7 @@ class PhoneDeckGatherTest {
     private final Fake<Boolean> wireless = new Fake<>(true);
     private final Fake<NoticeBoard> notices = new Fake<>(NoticeBoard.NONE);
     private final Fake<SettingsPage.Values> settingsPage = new Fake<>(SettingsPage.Values.NONE);
-    private final List<Fake<?>> all = List.of(mcp, guest, pacer, capture, moonlight, media, toasts, app, settings, audio, mics, cams, display, hz, wireless, notices, settingsPage);
+    private final List<Fake<?>> all = List.of(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, hz, wireless, notices, settingsPage);
 
     private PhoneDeckTiles.Page page = PhoneDeckTiles.Page.HOME;
     /** 메인 스레드로 넘긴 일 (시험이 돌린다) */
@@ -59,7 +60,7 @@ class PhoneDeckGatherTest {
     private int changes;
 
     private PhoneDeckGather gather() {
-        PhoneDeckGather.Sources s = new PhoneDeckGather.Sources(mcp, guest, pacer, capture, moonlight, media, toasts, app, settings,
+        PhoneDeckGather.Sources s = new PhoneDeckGather.Sources(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings,
                 audio, mics, cams, display, hz, wireless, notices, settingsPage);
         return new PhoneDeckGather(s, () -> page, posted::add);
     }
