@@ -300,6 +300,21 @@ class Forge:
 
 
 # ---------- 라이선스 ----------
+# 실행되지 않는 것으로 확인한 항목. 여기 없는 것은 실행되는 것으로 친다: 규격에 항목이 늘어도 말없이 지나가지 않는다
+INERT = {"$schema", "apiVersion", "id", "name", "summary", "description", "icon", "author", "homepage", "version", "license", "minAppVersion",
+         "platforms", "needs", "capabilities", "permissions", "depends", "conflicts", "themes", "settings", "assets", "data"}
+INERT_IN = {"themes": {"id", "name", "deck"},
+            "settings": {"id", "type", "label", "sub", "group", "choices", "default", "min", "max", "step", "maxLength", "deck"}}
+
+
+def running(manifest):
+    """실행되는 것(스크립트·명령·앱 기능)을 선언한 자리들. 비어 있으면 그림만 든 확장이다. 규격에 맞는 manifest 만 준다"""
+    at = [f"/{k}" for k, v in manifest.items() if v and k not in INERT and not k.startswith("x-")]
+    # 권한은 실행되는 것이 있어야 쓸 데가 있고, 패키지는 그 자체가 실행되는 것이다
+    at += [f"/permissions/{k}" for k, v in manifest["permissions"].items() if v]
+    return at + [f"/{group}/{i}/{k}" for group, inert in INERT_IN.items() for i, part in enumerate(manifest.get(group, [])) for k in part if k not in inert]
+
+
 class Licenses:
     """SPDX 식을 읽어 오픈소스인지 정한다. 셋 가운데 하나다: osi, content (그림·글), 못 씀(Wrong)"""
 
@@ -313,13 +328,15 @@ class Licenses:
                 else:
                     self.kinds[name] = kind
 
-    def check(self, expression):
+    def check(self, expression, running):
+        """running: 실행되는 것을 선언한 자리들. 없으면 그림·글의 라이선스만으로도 된다"""
         tokens = re.findall(r"[()]|[^\s()]+", expression)
         kind = self._or(tokens)
         if tokens:
             raise Wrong(f"라이선스 {expression}: 식이 아님 ({tokens[0]} 앞까지만 읽힌다)")
-        if kind != "osi":
-            raise Wrong(f"라이선스 {expression}: 그림·글의 라이선스뿐이다. 공식 목록에는 OSI 가 승인한 라이선스가 함께 있어야 한다")
+        if kind != "osi" and running:
+            raise Wrong(f"라이선스 {expression}: 그림·글의 라이선스뿐인데 실행되는 것이 있다 ({', '.join(running[:5])}). "
+                        "OSI 가 승인한 라이선스를 함께 적는다 (예: MIT AND CC0-1.0)")
 
     def _or(self, tokens):
         kinds = [self._and(tokens)]
@@ -436,7 +453,7 @@ class Checker:
         errors = [f"묶음의 {what} 은(는) {have}, 목록은 {want}" for what, have, want in
                   (("id", manifest["id"], entry["id"]), ("version", manifest["version"], entry["version"]), ("해시", digest, entry["sha256"])) if have != want]
         try:
-            self.licenses.check(manifest["license"])
+            self.licenses.check(manifest["license"], running(manifest))
         except Wrong as e:
             errors.append(str(e))
         if errors:

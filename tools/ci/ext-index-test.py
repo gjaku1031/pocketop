@@ -130,6 +130,19 @@ class 고정한_커밋(Case):
         c = self.repo(ALICE).commit({"extension.json": manifest("note", license="CC-BY-NC-4.0")})
         self.refuses("CC-BY-NC-4.0", self.entry(ALICE, c))
 
+    def test_그림만_든_확장은_그림의_라이선스만으로_된다(self):
+        r = self.repo(ALICE)
+        deck = {"id": "light", "name": {"en": "Light"}, "deck": {"wallpaper": "deck.jpg"}}
+        files = {"deck.jpg": b"jpg", "apply.sh": "#!/bin/sh\n"}
+        c = r.commit({**files, "extension.json": manifest("note", license="CC-BY-SA-4.0", themes=[deck])})
+        self.assertEqual("CC-BY-SA-4.0", self.checker.manifest(self.entry(ALICE, c))["license"])
+        desktop = {**deck, "id": "full", "desktop": {"apply": "apply.sh"}}
+        (r.dir / "apply.sh").chmod(0o755)
+        c = r.commit({"extension.json": manifest("note", license="CC-BY-SA-4.0", themes=[deck, desktop])})
+        self.refuses("실행되는 것이 있다 (/themes/1/desktop)", self.entry(ALICE, c))
+        c = r.commit({"extension.json": manifest("note", license="MIT AND CC-BY-SA-4.0", themes=[deck, desktop])})
+        self.checker.manifest(self.entry(ALICE, c))
+
     def test_링크와_하위_모듈은_거절(self):
         r = self.repo(ALICE)
         e = self.entry(ALICE, r.commit({"extension.json": manifest("note")}))
@@ -217,12 +230,58 @@ class 라이선스(unittest.TestCase):
         for good in ("MIT", "GPL-3.0-only", "GPL-3.0-or-later AND CC0-1.0", "MIT OR Apache-2.0", "Apache-2.0 WITH LLVM-exception", "(MIT OR CC0-1.0) AND CC-BY-4.0",
                      "EUPL-1.2", "Apache-2.0+", "OFL-1.1"):
             with self.subTest(good):
-                licenses.check(good)
-        for bad, why in (("GPL-3.0", "GPL-3.0-only"), ("Proprietary", "SPDX"), ("CC0-1.0", "그림·글"), ("CC-BY-SA-4.0 AND CC0-1.0", "그림·글"), ("CC-BY-NC-4.0 AND MIT", "SPDX"),
+                licenses.check(good, ["/install"])
+                licenses.check(good, [])
+        for bad, why in (("GPL-3.0", "GPL-3.0-only"), ("Proprietary", "SPDX"), ("CC-BY-NC-4.0 AND MIT", "SPDX"), ("CC-BY-NC-4.0", "SPDX"), ("CC0-1.0 AND Proprietary", "SPDX"),
                          ("MIT OR LicenseRef-mine", "SPDX"), ("MIT AND", "도중에"), ("(MIT", "괄호"), ("MIT)", "식이 아님"), ("MIT Apache-2.0", "식이 아님"),
                          ("MIT WITH nothing", "예외"), ("MIT WITH", "예외"), ("mit", "SPDX"), ("AND", "SPDX")):
             with self.subTest(bad), self.assertRaisesRegex(tool.Wrong, why):
-                licenses.check(bad)
+                licenses.check(bad, [])
+        for pictures in ("CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0 AND CC0-1.0", "CC0-1.0 OR CC-BY-4.0"):
+            with self.subTest(pictures):
+                licenses.check(pictures, [])
+                with self.assertRaisesRegex(tool.Wrong, "/install"):
+                    licenses.check(pictures, ["/install"])
+
+    def test_실행되는_것을_선언한_자리(self):
+        argv, say = ["true"], {"en": "Sample"}
+        setting = {"id": "a", "type": "toggle", "label": say, "default": True}
+        theme = {"id": "a", "name": say, "deck": {"colors": {"text": "#000000"}, "font": "mono", "wallpaper": "a.png", "widgets": {"deck-top": ["pocketop/clock"]}}}
+        for at, value in {
+            "/tiles": [{"id": "a", "icon": "nf:f000", "label": say, "action": {"builtin": "x"}}],
+            "/widgets": [{"id": "a", "slot": "deck-top", "shape": "text", "source": {"builtin": "x"}}],
+            "/services": [{"id": "a", "cmd": argv, "when": "base"}], "/startup": [{"id": "a", "cmd": argv, "when": "base"}],
+            "/install": "a.sh", "/uninstall": "a.sh", "/reload": "a.sh", "/commands": ["a"],
+            "/themes/1/desktop": [theme, {**theme, "desktop": {"apply": "a.sh"}}],
+            "/settings/0/apply": [{**setting, "apply": argv}], "/settings/0/run": [{"id": "a", "type": "action", "label": say, "run": argv}],
+            "/settings/1/builtin": [setting, {"id": "b", "type": "builtin", "builtin": "x"}],
+            "/permissions/apt": {"apt": ["jq"], "network": False}, "/permissions/adb": {"adb": True},
+            "/later": {"규격에": "새로 생긴 항목"},
+        }.items():
+            with self.subTest(at):
+                self.assertEqual([at], tool.running(manifest("note", **{at.split("/")[1]: value})))
+        self.assertEqual([], tool.running(manifest(
+            "note", **{"$schema": "x", "x-memo": argv}, description=say, icon="a.png", homepage="https://example.com", capabilities=["gpu-accel"], conflicts=["b"],
+            permissions={"network": False, "apt": []}, tiles=[], depends=[{"id": "b", "version": "^1.0.0"}], themes=[theme], data=["~/a"],
+            settings=[setting, {"id": "b", "type": "image", "label": say, "group": "look", "choices": [{"image": "a.png"}], "deck": "wallpaper"}],
+            assets=[{"name": "a.jpg", "url": "https://example.com/a.jpg", "sha256": "a" * 64, "size": 1}])))
+
+    def test_규격의_모든_항목이_둘_가운데_하나다(self):
+        """규격에 항목을 더한 사람이 실행되는 것인지 정하게 한다"""
+        d = tool.manifest_check.load(tool.manifest_check.SCHEMA)
+        kinds = {"": (d["properties"], tool.INERT, {"tiles", "widgets", "services", "startup", "install", "uninstall", "reload", "commands"}),
+                 "themes": (d["properties"]["themes"]["items"]["properties"], tool.INERT_IN["themes"], {"desktop"}),
+                 "settings": ({k: 1 for kind in d["$defs"]["setting"]["oneOf"] for k in kind["properties"]}, tool.INERT_IN["settings"], {"apply", "run", "builtin"})}
+        for where, (have, inert, runs) in kinds.items():
+            with self.subTest(where):
+                self.assertEqual(sorted(inert | runs), sorted(have))
+
+    def test_규격의_예제는_공식_목록에_오를_수_있다(self):
+        licenses = tool.Licenses(tool.LICENSES.read_text(encoding="utf-8"))
+        for p in sorted((tool.ROOT / "extensions/schema/examples").glob("*/extension.json")):
+            with self.subTest(p.parent.name):
+                m = tool.manifest_check.load(p)
+                licenses.check(m["license"], tool.running(m))
 
 
 def listed(id_, url=ALICE, version="1.0.0", sha="b", **more):
