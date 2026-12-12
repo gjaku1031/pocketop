@@ -39,7 +39,7 @@ public class GuiService extends Service {
     static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_CHROME_SHOWN = 3, T_DESKTOP_STATE = 4;
     /**
      * {@link #T_DESKTOP_STATE} 의 값: 데스크탑이 떴다(중첩 KWin 이 wayland-1 에서 받는다), 띄우는 중(처음이든 끝나서 다시든),
-     * 1분 안에 3번 끝나 그만 띄움 ({@link DesktopRestarts}). 모니터 안내(MonitorNotice)가 읽는다
+     * 잇달아 끝나 그만 띄움 ({@link DesktopRestarts}). 모니터 안내(MonitorNotice)가 읽는다
      */
     static final int DESKTOP_UP = 1, DESKTOP_STARTING = 0, DESKTOP_GAVE_UP = 2;
     /** nativeSendSceneInput 종류 */
@@ -315,7 +315,7 @@ public class GuiService extends Service {
         copyAsset("linux/deck-desktop.sh", f);
         f.setExecutable(true, false);
         // deck-desktop.sh 가 부르는 도우미: heredoc 으로 넣지 않고 따로 두어 shellcheck·리뷰가 본다 (#211)
-        for (String name : new String[] {"deck-browser", "deck-toggle", "deck-plasmashell-keeper", "deck-desktop-tweaks", "deck-keyboard-layout"}) {
+        for (String name : new String[] {"deck-browser", "deck-toggle", "deck-plasmashell-keeper", "deck-desktop-tweaks", "deck-keyboard-layout", "deck-kwin"}) {
             File h = new File(LinuxRuntime.root(), "usr/local/bin/" + name);
             copyAsset("linux/" + name + ".sh", h);
             h.setExecutable(true, false);
@@ -381,8 +381,8 @@ public class GuiService extends Service {
         boolean logged = false;
         while (true) {
             // 파일만 보면 안 된다: 앞 KWin 이 남긴 소켓 파일이 있어도 새 KWin 이 아직 받지 않으면 브라우저가
-            // "Failed to connect to Wayland display: Connection refused" 로 바로 끝난다 (#139 폰 확인 11-30). 실제로 붙어 본다
-            if (desktop.running() && sock.exists() && listening(sock)) break;
+            // "Failed to connect to Wayland display: Connection refused" 로 바로 끝난다 (#139 폰 확인 11-30).
+            if (desktop.running() && sock.exists() && answers(sock)) break;
             if (!logged) { Log.i(TAG, "브라우저: 데스크탑이 뜨면 연다"); logged = true; }
             if (android.os.SystemClock.elapsedRealtime() > until) {
                 synchronized (lock) { Log.w(TAG, "데스크탑이 뜨지 않아 브라우저 주소 " + chromeUrls.size() + "개를 버림"); chromeUrls.clear(); chromeWaiting = false; }
@@ -442,12 +442,21 @@ public class GuiService extends Service {
         } finally { d.recycle(); }
     }
 
-    /** 그 Wayland 소켓에 컴포지터가 붙어 받고 있는지 (연결만 해 보고 닫는다) */
-    private static boolean listening(File sock) {
+    /** {@code wl_display.sync}: 물체 1, opcode 0 과 길이 12, 새 콜백 2 (리틀 엔디언). 컴포지터가 처리하면 콜백의 답이 온다 */
+    private static final byte[] WL_SYNC = {1, 0, 0, 0, 0, 0, 12, 0, 2, 0, 0, 0};
+    private static final int WL_ANSWER_MS = 2_000;
+
+    /**
+     * 그 Wayland 소켓의 컴포지터가 답하는지. 연결만 해 보면 안 된다 (#114): wayland-1 을 여는 것은 kwin_wayland_wrapper 라
+     * KWin 이 뜨기 전이나 멈춘 뒤에도 연결은 된다
+     */
+    private static boolean answers(File sock) {
         android.net.LocalSocket s = new android.net.LocalSocket();
         try {
             s.connect(new android.net.LocalSocketAddress(sock.getPath(), android.net.LocalSocketAddress.Namespace.FILESYSTEM));
-            return true;
+            s.setSoTimeout(WL_ANSWER_MS);
+            s.getOutputStream().write(WL_SYNC);
+            return s.getInputStream().read() >= 0;
         } catch (java.io.IOException e) {
             return false;
         } finally {
@@ -685,14 +694,14 @@ public class GuiService extends Service {
 
     /**
      * 데스크탑(중첩 KWin)이 wayland-1 에서 받기 시작하면 메인 프로세스에 알린다 (#412 ②): 모니터의 '띄우는 중' 안내를 걷는다.
-     * 소켓 파일만 보면 앞 KWin 이 남긴 것일 수 있어 실제로 붙어 본다 (flushChrome 과 같은 까닭)
+     * 소켓 파일만 보면 앞 KWin 이 남긴 것일 수 있어 답을 받아 본다 ({@link #answers})
      */
     private void watchDesktopUp(Process p) {
         new Thread(() -> {
             File sock = new File(runtimeDir(), "wayland-1");
             long until = android.os.SystemClock.elapsedRealtime() + DESKTOP_UP_WAIT_MS;
             while (p.isAlive() && android.os.SystemClock.elapsedRealtime() < until) {
-                if (sock.exists() && listening(sock)) {
+                if (sock.exists() && answers(sock)) {
                     if (!desktop.cameUp(p)) return;
                     Log.i(TAG, "데스크탑 뜸 (wayland-1 받음)");
                     sendDesktopState(DESKTOP_UP);

@@ -51,7 +51,7 @@ class DesktopOwnerTest {
         }
         @Override public void started(Process p) { started.add((FakeProcess) p); }
         @Override public void state(int state) { states.add(state); }
-        @Override public long now() { return 0; }   // 모두 같은 때: 세 번 끝나면 그만둔다
+        @Override public long now() { return 0; }   // 모두 같은 때: 두 번 끝나면 그만둔다
         FakeProcess next() throws InterruptedException {
             FakeProcess p = started.poll(5, TimeUnit.SECONDS);
             assertTrue(p != null, "데스크탑이 뜨지 않음");
@@ -116,10 +116,10 @@ class DesktopOwnerTest {
         assertEquals(List.of("치움", "띄움", "치움", "띄움"), port.order);
     }
 
-    @Test void 세_번_끝나면_그만두고_새_화면이면_다시() throws Exception {
+    @Test void 한_번은_저절로_다시_띄우고_잇달아_끝나면_그만두고_새_화면이면_다시() throws Exception {
         thread.start();
         owner.surface(true);
-        for (int i = 0; i < 3; i++) port.kill(port.next());
+        for (int i = 0; i < 2; i++) port.kill(port.next());
         port.await(GuiService.DESKTOP_GAVE_UP);
         port.none();
         owner.surface(true);
@@ -166,7 +166,7 @@ class DesktopOwnerTest {
         thread.start();
         owner.surface(true);
         port.await(GuiService.DESKTOP_GAVE_UP);
-        assertEquals(3, port.starts.get());
+        assertEquals(2, port.starts.get());
     }
 
     @Test void 띄우는_사이에_끝내면_그_데스크탑도_끝낸다() throws Exception {

@@ -33,6 +33,7 @@ class DesktopKeyCountTest {
     private final DesktopApp desktop = new DesktopApp(new DesktopApp.Compositor() {
         @Override public void key(int scan, boolean down) { guest.key(scan, down); }
         @Override public void quit() { }
+        @Override public void restart() { }
         @Override public io.github.gjaku1031.pocketop.gui.GuiClient client() { return null; }
         @Override public void readNotice(MonitorNotice.State st) { }
     }, text);

@@ -5,35 +5,39 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** 데스크탑이 끝나면 다시 띄우되, 1분 안에 3번 끝나면 그만 (#412 ② 기술 결정 3c) */
+/** 데스크탑이 끝나면 한 번 다시 띄우고, 잇달아 끝나면 그만 (#114) */
 class DesktopRestartsTest {
+    private static final long MIN = 60_000;
 
     @Test
-    void 일분_안에_세_번_끝나면_그만_띄운다() {
+    void 잇달아_끝나면_그만_띄운다() {
         DesktopRestarts r = new DesktopRestarts();
         assertTrue(r.ended(1_000));
-        assertTrue(r.ended(20_000));
-        assertFalse(r.ended(40_000));
+        assertFalse(r.ended(20_000));
     }
 
     @Test
-    void 세_번째가_일분_뒤면_다시_띄운다() {
+    void 뜬_뒤_4분_반마다_죽어도_잇달아_죽은_것이다() {
         DesktopRestarts r = new DesktopRestarts();
         assertTrue(r.ended(0));
-        assertTrue(r.ended(30_000));
-        assertTrue(r.ended(61_000));
-        // 최근 셋 (30s·61s·70s) 이 1분 안: 그만
-        assertFalse(r.ended(70_000));
+        assertFalse(r.ended(MIN * 9 / 2));
+    }
+
+    @Test
+    void 오래_쓰다_끝난_것은_다시_띄운다() {
+        DesktopRestarts r = new DesktopRestarts();
+        assertTrue(r.ended(0));
+        assertTrue(r.ended(11 * MIN));
+        assertTrue(r.ended(22 * MIN));
+        assertFalse(r.ended(23 * MIN));
     }
 
     @Test
     void 다시_세면_처음부터() {
         DesktopRestarts r = new DesktopRestarts();
         r.ended(0);
-        r.ended(1);
-        assertFalse(r.ended(2));
+        assertFalse(r.ended(1));
         r.reset();
-        assertTrue(r.ended(3));
-        assertTrue(r.ended(4));
+        assertTrue(r.ended(2));
     }
 }

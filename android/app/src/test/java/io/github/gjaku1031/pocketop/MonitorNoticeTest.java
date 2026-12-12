@@ -32,6 +32,7 @@ class MonitorNoticeTest {
         MonitorNotice n = MonitorNotice.of(s);
         assertEquals(MonitorNotice.Kind.STARTING, n.kind);
         assertEquals("데스크탑 띄우는 중", n.title);
+        assertEquals(null, n.phone);
         assertTrue(n.progress());
     }
 
@@ -57,7 +58,7 @@ class MonitorNoticeTest {
     }
 
     @Test
-    void 구십초를_넘거나_세_번_죽으면_뜨지_않음() {
+    void 구십초를_넘거나_잇달아_죽으면_뜨지_않음() {
         MonitorNotice.State s = installed();
         s.startingMs = MonitorNotice.STARTING_LIMIT_MS;
         assertEquals(MonitorNotice.Kind.STARTING, MonitorNotice.of(s).kind);
@@ -67,7 +68,27 @@ class MonitorNoticeTest {
         s.gaveUp = true;
         MonitorNotice n = MonitorNotice.of(s);
         assertEquals(MonitorNotice.Kind.FAILED, n.kind);
-        assertTrue(n.message.contains("세 번"), n.message);
+        assertEquals("데스크탑이 잇달아 꺼져서 멈췄어요", n.title);
+        assertTrue(n.message.contains("타일을 누르면"), n.message);
+        assertTrue(n.phone != null, "폰 덱에도 알린다");
+        assertFalse(n.message.contains("닫혔어요"), "한 번도 뜨지 않았으면 닫힌 프로그램이 없다");
+    }
+
+    @Test
+    void 스스로_죽어_다시_띄우는_중이면_닫힌_프로그램을_알린다() {
+        MonitorNotice.State s = installed();
+        s.lost = true;
+        MonitorNotice n = MonitorNotice.of(s);
+        assertEquals(MonitorNotice.Kind.STARTING, n.kind);
+        assertEquals("데스크탑이 꺼져서 다시 띄우는 중", n.title);
+        assertTrue(n.message.contains("열려 있던 프로그램은 닫혔어요"), n.message);
+        assertTrue(n.phone.contains("닫혔어요"), n.phone);
+        s.gaveUp = true;
+        n = MonitorNotice.of(s);
+        assertEquals(MonitorNotice.Kind.FAILED, n.kind);
+        assertTrue(n.message.contains("열려 있던 프로그램은 닫혔어요"), n.message);
+        s.held = MonitorNotice.QUIT;
+        assertEquals(null, MonitorNotice.of(s).phone, "사용자가 끈 것은 알리지 않는다");
     }
 
     @Test

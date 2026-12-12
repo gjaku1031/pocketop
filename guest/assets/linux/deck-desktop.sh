@@ -34,7 +34,9 @@ mkdir -p /var/lib/dbus && ln -sf /etc/machine-id /var/lib/dbus/machine-id
 # startplasma-wayland 이 부르는 kwin_wayland_wrapper 를 가로채 중첩 옵션을 붙인다
 B=/usr/local/lib/deck/bin; mkdir -p $B
 printf '#!/bin/sh\nexec /usr/bin/kwin_wayland_wrapper --wayland-display wayland-0 --socket wayland-1 --width %s --height %s --no-lockscreen "$@"\n' "$W" "$H" > $B/kwin_wayland_wrapper
-printf '#!/bin/sh\n%s\nGALLIUM_THREAD=0 exec /usr/bin/kwin_wayland "$@"\n' "$KWIN_GPU" > $B/kwin_wayland
+# KWin 이 죽으면 데스크탑째 끝낸다 (deck-kwin, #114). $$ 는 아래 exec 로 dbus-run-session 이 되는, 앱이 지켜보는 pid 다
+rm -f "$XDG_RUNTIME_DIR/deck-kwin-started"
+printf '#!/bin/sh\n%s\nGALLIUM_THREAD=0 exec /usr/local/bin/deck-kwin %s "$@"\n' "$KWIN_GPU" $$ > $B/kwin_wayland
 chmod 755 $B/*; export PATH=$B:$PATH
 # 손질(맥 배치·상단바·ghostty·바탕 터미널·앱 토글 단축키)은 예전 데스크탑을 쓰던 홈에만 (#25, 결정 60). 새로 깐 데스크탑은 KDE 기본 그대로다.
 # 켜짐: 켜 둔 표시가 있다 · 예전 deck-desktop 이 만든 토글 항목이 있다 · 손질 시절에 깐 데스크탑이다 (표시에 look=ubuntu 가 없다).

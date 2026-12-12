@@ -40,6 +40,7 @@ class MonitorAppsTest {
         long startingMs;
         @Override public void key(int scan, boolean down) { log.add("gui key " + scan + (down ? " ↓" : " ↑")); }
         @Override public void quit() { log.add("gui quit"); }
+        @Override public void restart() { log.add("gui restart"); }
         @Override public io.github.gjaku1031.pocketop.gui.GuiClient client() { return null; }
         @Override public void readNotice(MonitorNotice.State st) {
             st.noUbuntu = !installed;
@@ -237,11 +238,11 @@ class MonitorAppsTest {
         compositor.interrupted = false;
         compositor.desktopInstalled = false;
         assertNotice(MonitorNotice.Kind.NO_DESKTOP, "데스크탑이 깔리지 않았어요", Texts.get(MonitorNotice.DESKTOP_HINT));
-        // (c) 깔렸는데 안 뜸: 1분에 3번 죽음 / 90초 넘김
+        // (c) 깔렸는데 안 뜸: 잇달아 죽음 / 90초 넘김
         compositor.desktopInstalled = true;
         compositor.up = false;
         compositor.gaveUp = true;
-        assertNotice(MonitorNotice.Kind.FAILED, "데스크탑이 뜨지 않아요", Texts.get(MonitorNotice.FAILED_CRASH_HINT));
+        assertNotice(MonitorNotice.Kind.FAILED, "데스크탑이 잇달아 꺼져서 멈췄어요", Texts.get(MonitorNotice.FAILED_CRASH_HINT));
         compositor.gaveUp = false;
         compositor.startingMs = MonitorNotice.STARTING_LIMIT_MS + 1;
         assertNotice(MonitorNotice.Kind.FAILED, "데스크탑이 뜨지 않아요", Texts.get(MonitorNotice.FAILED_SLOW_HINT));
@@ -310,6 +311,33 @@ class MonitorAppsTest {
         apps.hold(DeckActivity.REINSTALL_HOLD, null);
         apps.open(MonitorApp.DESKTOP);
         assertEquals(DeckActivity.REINSTALL_HOLD, apps.hold(), "다시 설치가 끝나면 그쪽이 다시 띄운다");
+    }
+
+    @Test
+    void 멈춘_데스크탑을_고르면_컴포지터째_다시_띄우고_떠_있으면_그대로() {
+        apps.open(MonitorApp.DESKTOP);
+        assertFalse(log.contains("gui restart"), "떠 있다");
+
+        compositor.up = false;
+        apps.open(MonitorApp.DESKTOP);
+        assertFalse(log.contains("gui restart"), "띄우는 중이다");
+
+        compositor.gaveUp = true;
+        assertTrue(apps.desktopFailed());
+        log.clear();
+        apps.open(MonitorApp.DESKTOP);
+        assertEquals(List.of("before", "gui restart", "apply NOTICE", "tiles", "after"), log);
+
+        log.clear();
+        apps.quitDesktop();
+        apps.open(MonitorApp.DESKTOP);
+        assertFalse(log.contains("gui restart"), "끈 것은 이미 컴포지터가 내려갔다");
+    }
+
+    @Test
+    void 안내가_바뀌면_폰_덱이_듣는다() {
+        apps.noticeChanged();
+        assertEquals(List.of("tiles"), log);
     }
 
     @Test

@@ -92,7 +92,7 @@ final class MonitorApps {
     // ================= 바꾸기 =================
     /**
      * 이 앱으로 바꾼다. 떠나는 앱의 adapter 가 거두고(데스크탑: 눌린 키 떼기, 문라이트: 연결만 끊기), 오는 앱이 켠다.
-     * 데스크탑을 끈 뒤('데스크탑 꺼짐' 안내)에 데스크탑을 고르면 다시 띄운다. 백업·다시 설치 동안은 그대로 둔다 (끝나면 그쪽이 다시 띄운다)
+     * 데스크탑을 끈 뒤('데스크탑 꺼짐' 안내)에 데스크탑을 고르면 다시 띄운다. 뜨지 않거나 잇달아 죽어 멈춘 데스크탑도 그렇다 (#114). 백업·다시 설치 동안은 그대로 둔다 (끝나면 그쪽이 다시 띄운다)
      */
     void open(MonitorApp to) {
         if (screen != null) screen.beforeSwitch();
@@ -104,6 +104,7 @@ final class MonitorApps {
         Adapter now = adapter(to);
         if (now != null) now.enter();
         if (to == MonitorApp.DESKTOP && hold != null && hold == MonitorNotice.QUIT) setHold(null, null);
+        else if (to == MonitorApp.DESKTOP && desktop != null && desktopFailed()) desktop.restart();
         if (screen != null) screen.applyFront();
         changed();
         if (screen != null) screen.afterSwitch();
@@ -149,6 +150,9 @@ final class MonitorApps {
         hold = why;
         holdHint = why == null ? null : hint;
     }
+
+    /** 모니터 화면이 보이는 안내가 바뀌었다 (#114): 폰 덱이 데스크탑 타일을 다시 그린다 */
+    void noticeChanged() { changed(); }
 
     /** 안내가 읽는 게스트 상태가 바뀌었다 (설치가 끝남): 모니터 화면이 안내를 다시 정하게 한다 */
     void refreshNotice() { if (screen != null) screen.applyFront(); }
@@ -201,6 +205,9 @@ final class MonitorApps {
         st.heldHint = holdHint;
         return MonitorNotice.of(st);
     }
+
+    /** 데스크탑이 뜨지 않는다 (잇달아 죽어 멈췄거나 너무 오래 걸림): 우분투 데스크탑 타일이 다시 띄운다 (#114) */
+    boolean desktopFailed() { return notice().kind == MonitorNotice.Kind.FAILED; }
 
     /** 모니터 화면이 데스크탑 SurfaceView 를 보인다: 데스크탑이고 Deck 이 내리지 않았다 (Surface 가 있어야 컴포지터가 데스크탑을 띄운다) */
     boolean desktopSurface() { return app == MonitorApp.DESKTOP && hold == null; }

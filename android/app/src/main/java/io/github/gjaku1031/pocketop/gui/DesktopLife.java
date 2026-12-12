@@ -1,0 +1,64 @@
+package io.github.gjaku1031.pocketop.gui;
+
+/**
+ * 메인 프로세스가 아는 데스크탑의 지금 (#412 ②, #114): 떴는지, 띄운 지 얼마인지, 그만뒀는지, 스스로 끝났는지.
+ * 컴포지터가 알리는 상태({@code GuiService.DESKTOP_*})와 이쪽에서 한 일(끄기, Surface 넘기기)을 받아 {@link GuiClient} 가 모니터 안내에 준다.
+ * <p>
+ * 스스로 끝났는지는 여기서만 안다: 떠 있던 데스크탑이 끄기({@link #quit}) 없이 '띄우는 중' 이나 '그만둠' 이 되면 죽은 것이다.
+ * 컴포지터 프로세스째 죽어도 같다 (그쪽의 기억은 함께 사라진다). 시각은 부르는 쪽이 준다 (단위 시험)
+ */
+final class DesktopLife {
+    private boolean up, gaveUp, lost;
+    /** 띄우기 시작한 때 (ms). 띄우는 중이 아니면 -1 */
+    private long since = -1;
+
+    boolean up() { return up; }
+
+    /** 잇달아 끝나 컴포지터가 그만 띄웠다 ({@link DesktopRestarts}) */
+    boolean gaveUp() { return gaveUp; }
+
+    /** 떠 있던 데스크탑이 스스로 끝났고 아직 다시 뜨지 않았다: 열려 있던 프로그램이 닫혔다 */
+    boolean lost() { return lost; }
+
+    /** 띄우기 시작한 뒤 흐른 시간 (ms). 띄우는 중이 아니면 0 */
+    long startingMs(long now) { return since < 0 ? 0 : now - since; }
+
+    /** 모니터 Surface 를 넘긴다: 떠 있지 않으면 컴포지터가 띄우기 시작한다. 이미 띄우는 중이면 false */
+    boolean surface(long now) {
+        if (up || since >= 0) return false;
+        starting(now);
+        return true;
+    }
+
+    /** Surface 를 거뒀다: 보일 곳이 없는 동안은 컴포지터도 다시 띄우지 않으니 '오래 걸림' 으로 세지 않는다 */
+    void surfaceGone() { since = -1; }
+
+    void starting(long now) {
+        ended();
+        gaveUp = false;
+        since = now;
+    }
+
+    void cameUp() {
+        up = true;
+        gaveUp = lost = false;
+        since = -1;
+    }
+
+    void stopped() {
+        ended();
+        gaveUp = true;
+        since = -1;
+    }
+
+    /** 사용자나 Deck 이 껐다: 죽은 것이 아니다 */
+    void quit() {
+        up = gaveUp = lost = false;
+        since = -1;
+    }
+
+    private void ended() {
+        lost |= up;
+        up = false;
+    }
+}

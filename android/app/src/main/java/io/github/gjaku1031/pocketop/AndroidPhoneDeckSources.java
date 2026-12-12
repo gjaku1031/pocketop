@@ -88,6 +88,8 @@ final class AndroidPhoneDeckSources {
                     session.apps().addObserver(c);
                     return () -> session.apps().removeObserver(c);
                 }),
+                // 바뀜은 위의 모니터 앱 원천이 같이 알린다 (MonitorApps.noticeChanged)
+                PhoneDeckGather.readOnly(() -> session.apps().desktopFailed()),
                 // 설정 반영 표를 거친 바뀜 (MCP·폰 타일·디버그·폰 터미널의 Ctrl +/− 글자 크기, #459). 키와 상관없이 다시 그린다
                 source(() -> new PhoneDeckGather.Settings(act.settings.micDevice(), act.settings.camera(),
                         act.settings.getString(DeckSettings.CAMERA_ORIENTATION), act.settings.phoneTextSize(), act.settings.homeTiles()), c -> {

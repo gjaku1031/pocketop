@@ -71,6 +71,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     private final DesktopApp desktopApp = new DesktopApp(new DesktopApp.Compositor() {
         @Override public void key(int scan, boolean down) { gui.key(scan, down); }
         @Override public void quit() { gui.quit(); }
+        @Override public void restart() { gui.restartDesktop(); }
         @Override public io.github.gjaku1031.pocketop.gui.GuiClient client() { return gui; }
         @Override public void readNotice(MonitorNotice.State st) {
             io.github.gjaku1031.pocketop.guest.GuestState g = io.github.gjaku1031.pocketop.guest.GuestState.read();
@@ -79,6 +80,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
             st.desktopInstalled = g.desktopUsable();
             st.desktopUp = gui.desktopUp();
             st.gaveUp = gui.desktopGaveUp();
+            st.lost = gui.desktopLost();
             st.startingMs = gui.desktopStartingMs();
             st.chromeStarting = gui.chromeStarting();
         }

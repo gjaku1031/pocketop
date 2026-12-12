@@ -60,6 +60,8 @@ final class PhoneDeckState {
     final boolean mouse, keyboard;
     /** 우분투에 데스크탑이 깔려 있음 ({@code GuestState.desktopUsable}) */
     final boolean desktopInstalled;
+    /** 데스크탑이 뜨지 않는다: 타일을 누르면 다시 띄운다 ({@link MonitorApps#desktopFailed}, #114) */
+    final boolean desktopFailed;
     /** 고른 소리 출력 ("auto" 또는 장치 열쇠) */
     final String audioTarget;
     /** 지금 실제로 나가는 출력의 이름 (null = 시스템 기본) */
@@ -90,6 +92,7 @@ final class PhoneDeckState {
         mouse = b.mouse;
         keyboard = b.keyboard;
         desktopInstalled = b.desktopInstalled;
+        desktopFailed = b.desktopFailed;
         audioTarget = b.audioTarget;
         audioNow = b.audioNow;
         outputs = List.copyOf(b.outputs);
@@ -131,7 +134,7 @@ final class PhoneDeckState {
     Builder toBuilder() {
         Builder b = new Builder();
         b.page = page; b.headline = headline; b.app = app; b.moonLabel = moonLabel; b.mouse = mouse; b.keyboard = keyboard;
-        b.desktopInstalled = desktopInstalled; b.audioTarget = audioTarget; b.audioNow = audioNow; b.outputs = new ArrayList<>(outputs);
+        b.desktopInstalled = desktopInstalled; b.desktopFailed = desktopFailed; b.audioTarget = audioTarget; b.audioNow = audioNow; b.outputs = new ArrayList<>(outputs);
         b.micKey = micKey; b.cameraKey = cameraKey; b.orientation = orientation; b.mics = mics; b.cams = cams; b.monitor = monitor;
         b.wireless = wireless;
         b.homeTiles = homeTiles;
@@ -147,7 +150,7 @@ final class PhoneDeckState {
                 io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false);
         MonitorApp app = MonitorApp.DESKTOP;
         String moonLabel;
-        boolean mouse = true, keyboard = true, desktopInstalled = true;
+        boolean mouse = true, keyboard = true, desktopInstalled = true, desktopFailed;
         String audioTarget = AUTO, audioNow;
         List<Output> outputs = new ArrayList<>();
         String micKey = MicChoice.BUILTIN, cameraKey = CameraList.FRONT, orientation = "landscape";
@@ -164,6 +167,7 @@ final class PhoneDeckState {
         Builder app(MonitorApp a, String moon) { app = a; moonLabel = moon; return this; }
         Builder capture(boolean m, boolean k) { mouse = m; keyboard = k; return this; }
         Builder desktopInstalled(boolean d) { desktopInstalled = d; return this; }
+        Builder desktopFailed(boolean f) { desktopFailed = f; return this; }
         Builder audio(String target, String now) { audioTarget = target == null ? AUTO : target; audioNow = now; return this; }
         Builder output(String key, String label) { outputs.add(new Output(key, label)); return this; }
         Builder mic(String key, List<MicChoice.Entry> list) { micKey = key; mics = list; return this; }

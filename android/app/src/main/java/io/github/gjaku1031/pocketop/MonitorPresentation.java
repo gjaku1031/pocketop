@@ -278,7 +278,12 @@ public class MonitorPresentation extends Presentation {
         } else {
             // 모니터 안내 (#412 ②, ADR-0031 결정 3): 데스크탑을 보일 수 없으면 까닭과 할 일. 뜨면 바로 데스크탑
             MonitorNotice n = session.apps().notice();
-            if (n.kind != lastNotice) { android.util.Log.i("DeckPresentation", "모니터 안내: " + n); lastNotice = n.kind; }
+            if (n.kind != lastNotice) {
+                android.util.Log.i("DeckPresentation", "모니터 안내: " + n);
+                lastNotice = n.kind;
+                if (n.phone != null) act.toast(PhoneHeadline.Toast.WARN, n.phone);
+                session.apps().noticeChanged();
+            }
             idle.setVisibility(n.kind == MonitorNotice.Kind.NONE ? View.GONE : View.VISIBLE);
             idle.icon = n.kind == MonitorNotice.Kind.CHROME ? io.github.gjaku1031.pocketop.ui.Theme.I_GLOBE : PhoneDeckTiles.I_UBUNTU;
             idle.title = n.title; idle.message = n.message; idle.progress = n.progress();

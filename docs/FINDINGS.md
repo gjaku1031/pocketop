@@ -140,6 +140,12 @@
 - 대처: 커서 dmabuf 를 다음 버퍼가 붙을 때까지 쥔다 (`compositor.c` 의 `cursor_hold_buffer`). KWin 은 버퍼 둘을 번갈아 쓴다. 한도를 올리는 것은 죽는 때만 미룬다.
 - 확인하는 법: KWin 의 `showfps` 효과를 켜고 컴포지터(`:wayland`)와 `kwin_wayland` 의 `/proc/<pid>/fd` 수를 센다.
 
+<a id="f-61"></a>
+### F-61. KWin 이 죽었는데 앱이 모른다
+- 증상: 모니터가 안내 없이 검고, 폰의 우분투 데스크탑 타일을 눌러도 뜨지 않는다. 데스크탑을 끄고 켜야 뜬다.
+- 원인: `startplasma-wayland` 가 띄운 `kwin_wayland_wrapper` 는 KWin 이 죽으면 열 번까지 혼자 다시 띄우고, 세션의 맨 위 프로세스는 그대로 산다. 앱은 맨 위만 지켜본다. 뜨는 도중에 거듭 죽으면 래퍼가 끝난 뒤에도 세션이 멈춘 채 남는다. `wayland-1` 소켓은 래퍼가 열어 쥐고 있어 KWin 이 없어도 연결된다 (Plasma 6.6.7, 컨테이너에서 잼).
+- 대처: 래퍼가 KWin 을 두 번째로 부르면 `deck-kwin` 이 맨 위 프로세스를 끝낸다. 떴는지는 연결이 아니라 `wl_display.sync` 의 답으로 본다 (`GuiService.answers`).
+
 <a id="f-04"></a>
 ### F-04. plasmashell·Chrome 이 아무 말 없이 죽는다
 - 원인: PipeWire 클라이언트가 실시간 예산 0 을 `RLIMIT_RTTIME` 으로 걸고 자식이 물려받는다. 실시간 스레드가 생기면 커널이 SIGKILL 한다. `/proc/<pid>/limits` 의 `Max realtime timeout 0` 으로 안다.

@@ -89,6 +89,25 @@ class GuiLinkTest {
     }
 
     @Test
+    void 컴포지터째_다시_띄우면_새_연결에서_새_Surface_를_기다린다() {
+        assertFalse(link.restart(), "연결이 없으면 부르는 쪽이 새로 청한다");
+        FakeWire w = new FakeWire();
+        link.connected(w);
+        link.setSurface("S1", 10, 20, 60, 60);
+        int[] restarted = {0};
+        link.onRestarted = () -> restarted[0]++;
+        assertTrue(link.restart());
+        assertEquals("quit 0 0", w.sent.get(w.sent.size() - 1));
+        link.disconnected();
+        FakeWire w2 = new FakeWire();
+        link.connected(w2);
+        assertEquals(1, restarted[0]);
+        assertEquals(List.of("audio auto"), w2.sent, "죽은 컴포지터에 묶인 Surface 는 다시 쓰지 않는다");
+        w2.dead = true;
+        assertFalse(link.restart());
+    }
+
+    @Test
     void 클립보드는_연결을_청하지_않고_다시_연결될_때_마지막_글을_넣는다() {
         assertFalse(link.clipboard("폰 글"), "연결이 없으면 보내지 못했다 (#371)");
         assertEquals(0, binds, "클립보드 때문에 컴포지터 프로세스를 띄우지 않는다");

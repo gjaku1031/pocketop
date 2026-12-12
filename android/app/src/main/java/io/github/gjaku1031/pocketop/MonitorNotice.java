@@ -25,7 +25,7 @@ final class MonitorNotice {
         NO_UBUNTU,
         /** (b) 우분투는 있는데 데스크탑이 깔리지 않음: 설정 › 우분투로 */
         NO_DESKTOP,
-        /** (c) 깔렸는데 뜨지 않음: 90초를 넘거나 1분 안에 3번 죽음 */
+        /** (c) 깔렸는데 뜨지 않음: 90초를 넘거나 잇달아 끝남. 우분투 데스크탑 타일을 누르면 컴포지터째 다시 띄운다 (#114) */
         FAILED,
         /** 데스크탑은 떴고 게스트 Chrome 을 앞으로 가져오는 중 (#355) */
         CHROME
@@ -41,8 +41,10 @@ final class MonitorNotice {
         Integer held, heldHint;
         /** 게스트 데스크탑이 떴다 (중첩 KWin 이 받는다) */
         boolean desktopUp;
-        /** 컴포지터가 다시 띄우기를 그만뒀다 (1분 안에 3번 죽음) */
+        /** 컴포지터가 다시 띄우기를 그만뒀다 (잇달아 끝남) */
         boolean gaveUp;
+        /** 떠 있던 데스크탑이 스스로 끝났다 (#114): 열려 있던 프로그램이 닫혔다 */
+        boolean lost;
         /** 띄우기 시작한 뒤 흐른 시간 (ms) */
         long startingMs;
         /** 게스트 Chrome 을 앞으로 가져오는 중 */
@@ -52,11 +54,16 @@ final class MonitorNotice {
     final Kind kind;
     /** 가운데 제목 한 줄과 그 아래 글 (줄바꿈으로 여러 줄) */
     final String title, message;
+    /** 이 안내가 뜰 때 폰 덱에도 잠깐 알릴 한 줄 (#114). 없으면 null */
+    final String phone;
 
-    private MonitorNotice(Kind kind, String title, String message) {
+    private MonitorNotice(Kind kind, String title, String message) { this(kind, title, message, null); }
+
+    private MonitorNotice(Kind kind, String title, String message, String phone) {
         this.kind = kind;
         this.title = title;
         this.message = message;
+        this.phone = phone;
     }
 
     static final MonitorNotice NONE = new MonitorNotice(Kind.NONE, "", "");
@@ -70,7 +77,11 @@ final class MonitorNotice {
         if (s.ubuntuInterrupted) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_interrupted), Texts.get(UBUNTU_HINT));
         if (!s.desktopInstalled) return new MonitorNotice(Kind.NO_DESKTOP, Texts.get(R.string.notice_no_desktop), Texts.get(DESKTOP_HINT));
         if (!s.desktopUp && (s.gaveUp || s.startingMs > STARTING_LIMIT_MS))
-            return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_failed), Texts.get(s.gaveUp ? FAILED_CRASH_HINT : FAILED_SLOW_HINT));
+            return new MonitorNotice(Kind.FAILED, Texts.get(s.gaveUp ? R.string.notice_stopped : R.string.notice_failed),
+                    (s.lost ? Texts.get(LOST_HINT) + "\n" : "") + Texts.get(s.gaveUp ? FAILED_CRASH_HINT : FAILED_SLOW_HINT),
+                    Texts.get(R.string.notice_stopped_phone));
+        if (!s.desktopUp && s.lost)
+            return new MonitorNotice(Kind.STARTING, Texts.get(R.string.notice_restarting), Texts.get(LOST_HINT), Texts.get(R.string.notice_restarting_phone));
         if (!s.desktopUp) return new MonitorNotice(Kind.STARTING, Texts.get(R.string.notice_starting), "");
         if (s.chromeStarting) return new MonitorNotice(Kind.CHROME, Texts.get(R.string.notice_chrome), "");
         return NONE;
@@ -83,6 +94,7 @@ final class MonitorNotice {
     static final int QUIT_HINT = R.string.notice_quit_hint;
     static final int UBUNTU_HINT = R.string.notice_ubuntu_hint;
     static final int DESKTOP_HINT = R.string.notice_desktop_hint;
+    static final int LOST_HINT = R.string.notice_lost_hint;
     static final int FAILED_CRASH_HINT = R.string.notice_crash_hint;
     static final int FAILED_SLOW_HINT = R.string.notice_slow_hint;
 

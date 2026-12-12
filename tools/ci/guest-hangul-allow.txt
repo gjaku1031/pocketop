@@ -28,6 +28,7 @@ guest/assets/linux/deck-herdr-pty	알림이 %d 바이트라 %d 에서 자름: %s
 guest/assets/linux/deck-ime	KWin 연결 끊김
 guest/assets/linux/deck-ime	시작
 guest/assets/linux/deck-plasmashell-keeper.sh	[deck] plasmashell 다시 띄움
+guest/assets/linux/deck-kwin.sh	[deck] KWin 이 끝나 데스크탑을 끝냄
 guest/rootfs/usr/local/lib/deck/ext_engine.py	실행하지 못함: %s\n
 # --- 기본에서 빠져 확장으로 나갈 것 (#25: 맥 배치·상단바·패널 테마·ghostty 와 바탕 터미널·앱 토글). 확장으로 옮길 때 두 언어로
 guest/assets/linux/deck-desktop-tweaks.sh	[Desktop Entry]\nType=Application\nName=Pocketop 바탕 터미널\nExec=%s\nNoDisplay=true\n

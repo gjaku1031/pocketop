@@ -1,0 +1,47 @@
+#!/bin/bash
+# 컨테이너 안 (kwin-death-test.sh 가 부른다): 바깥 가상 KWin(wayland-0, Pocketop 컴포지터 자리) 안에 저장소의 deck-desktop 을 띄우고 KWin 을 죽인다.
+# 결과는 '열쇠=값' 줄로 표준 출력에. 묶어 넣는 자리: /guest(guest/assets/linux), /deck(이 폴더)
+set -u
+export HOME=/root XDG_RUNTIME_DIR=/run/deck LANG=C.UTF-8
+mkdir -p "$XDG_RUNTIME_DIR" ~/.config/deck /usr/local/share/applications; chmod 700 "$XDG_RUNTIME_DIR"
+: > ~/.config/deck/desktop-software; : > ~/.config/deck/desktop-no-gpu   # 컨테이너에는 GPU 가 없다
+for s in deck-desktop deck-kwin; do install -m 755 "/guest/$s.sh" "/usr/local/bin/$s"; done
+dbus-run-session -- kwin_wayland --virtual --width 1280 --height 720 --socket wayland-0 --no-lockscreen > /tmp/outer.log 2>&1 &
+for _ in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/wayland-0" ] && break; sleep 0.1; done
+
+start() { WAYLAND_DISPLAY=wayland-0 deck-desktop 1280 720 > "/tmp/$1.log" 2>&1 & top=$!; }
+inner() { pgrep -f '^/usr/bin/kwin_wayland --wayland-fd'; }
+# until_ <초> <명령…>
+until_() { local end=$((SECONDS + $1)); shift; until "$@" > /dev/null 2>&1; do (( SECONDS < end )) || return 1; sleep 0.1; done; }
+answers() { python3 /deck/wl-answers.py "$XDG_RUNTIME_DIR/wayland-1"; }
+gone() { ! kill -0 "$top"; }
+# ended <열쇠> <초>: 맨 위가 그 안에 끝나면 그 종료 값, 아니면 stuck
+ended() { if until_ "$2" gone; then wait "$top"; echo "$1=$?"; else echo "$1=stuck"; fi; }
+# 앱의 DesktopLeftovers 자리: 남은 데스크탑 프로그램을 치운다
+sweep() { pkill -KILL -f 'startplasma-wayland|plasma_session|kwin_wayland_wrapper|kwin_wayland --wayland-fd|plasmashell|ksmserver|kded6'; sleep 0.5; }
+
+start first
+echo "up=$(until_ 60 answers && echo yes || echo no)"
+until_ 30 pgrep -x plasmashell; sleep 3
+# 사용자가 연 Qt 프로그램 자리. 데스크탑 안의 것처럼 plasma_session 의 환경(QT_WAYLAND_RECONNECT 등)을 물려준다
+mapfile -d '' -t session < "/proc/$(pgrep -x plasmashell | head -1)/environ"
+env -i "${session[@]}" QT_QPA_PLATFORM=wayland plasma-emojier > /tmp/app.log 2>&1 & app=$!
+sleep 3; echo "app_before=$(kill -0 $app 2>/dev/null && echo yes || echo no)"
+kill -SEGV "$(inner)"
+ended crash_end 10
+echo "crash_log=$(grep -c 'KWin 이 끝나' /tmp/first.log)"
+sweep
+echo "app_after=$(kill -0 $app 2>/dev/null && echo yes || echo no)"
+start second
+echo "again=$(until_ 60 answers && echo yes || echo no)"
+# 래퍼가 소켓을 쥐고 있어 KWin 이 멈춰도 연결은 된다: 답으로 가려야 한다
+k=$(inner); kill -STOP "$k"; echo "stopped=$(answers && echo yes || echo no)"; kill -CONT "$k"
+until_ 30 pgrep -x plasmashell; sleep 3
+kill -KILL "$k"; ended kill_end 10; sweep
+# 뜨는 도중에 죽음: 래퍼에 맡기면 세션이 끝나지 않고 멈춘다
+start third; until_ 20 inner; kill -KILL "$(inner)"; ended early_end 10; sweep
+# 로그아웃은 KWin 이 죽은 것이 아니다
+start fourth; until_ 60 answers; until_ 30 pgrep -x plasmashell; sleep 5
+DBUS_SESSION_BUS_ADDRESS=$(cat "$XDG_RUNTIME_DIR/deck-session-bus") qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout > /dev/null 2>&1
+ended logout_end 30; echo "logout_log=$(grep -c 'KWin 이 끝나' /tmp/fourth.log)"
+[ -z "${SHOW:-}" ] || tail -n 25 /tmp/first.log /tmp/app.log /tmp/fourth.log
