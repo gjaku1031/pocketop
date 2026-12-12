@@ -45,6 +45,9 @@ export BROWSER=/usr/local/bin/deck-chrome
 kwriteconfig6 --file plasma-localerc --group Formats --key LANG "${LANG:-C.UTF-8}"
 # LANG·LANGUAGE 는 앱이 기기 언어로 넘긴다 (GuiService.guestEnv)
 kwriteconfig6 --file plasma-localerc --group Translations --key LANGUAGE "${LANGUAGE:-en_US}"
+# 키보드 배열 (#30): 앱이 고른 XKB 배열을 KWin 설정에 옮긴다 (중첩 KWin 은 바깥 컴포지터의 키맵을 쓰지 않는다).
+# 고른 것이 그대로면 건드리지 않는다: /usr/local/bin/deck-keyboard-layout (assets/linux/deck-keyboard-layout.sh)
+[ -n "${DECK_KEYBOARD_LAYOUT:-}" ] && /usr/local/bin/deck-keyboard-layout "$DECK_KEYBOARD_LAYOUT"
 # 기본 터미널: ghostty (Konsole 은 지움, #209). 패널·시작 메뉴에 고정된 Konsole 아이콘도 ghostty 로
 GT=com.mitchellh.ghostty.desktop
 if [ -f /usr/share/applications/$GT ]; then

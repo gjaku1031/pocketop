@@ -31,7 +31,7 @@ import java.io.OutputStream;
  */
 public class GuiService extends Service {
     static final String TAG = "DeckGui";
-    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기, #153)
+    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기, #153)
     /**
      * 메인 프로세스의 받는 쪽 Binder({@link GuiClient}) 에 보내는 것: 게스트 커서 그림 (#314),
      * 데스크탑에서 복사한 글 (#87, UTF-8 바이트), Chrome 앞으로 끝남 (#355), 데스크탑 상태 (#412 ②, {@link #DESKTOP_UP} 등)
@@ -56,6 +56,11 @@ public class GuiService extends Service {
     private volatile Process pulse;
     private volatile AudioOut audio;
     private volatile String audioTarget = AudioOut.AUTO;
+    /**
+     * 데스크탑(KWin)이 키를 풀 XKB 배열 (#30, "de"·"ch:fr"). 메인 프로세스가 연결될 때마다, 그리고 바뀔 때 알린다
+     * ({@code input.KeyboardLayout#xkb}). 아직 모르면 null: 게스트의 배열을 건드리지 않는다
+     */
+    private volatile String keyboardLayout;
     /** 컴포지터 박자를 어디서 받을지 (#13, ADR-0019). 디버그 명령으로 바꾸고 이 프로세스의 설정 파일에 남는다 */
     private PaceSetting pace;
     private float outHz;
@@ -103,6 +108,7 @@ public class GuiService extends Service {
                     case T_PACESETTER: WaylandCompositor.nativeSetPacesetterMonitor(data.readInt() != 0); return true;
                     case T_INSTALLED: desktop.installed(); return true;
                     case T_CLIPBOARD: setClipboard(data.readString()); return true;
+                    case T_KEYBOARD_LAYOUT: setKeyboardLayout(data.readString()); return true;
                     case T_AUDIO: { String t = data.readString(); audioTarget = t; AudioOut a = audio; if (a != null) a.setTarget(t); return true; }
                     case T_COMMIT: {
                         // 한글은 데스크탑 안 deck-ime 로 (ADR-0008). 컴포지터 text-input 으로 넣던 것은 없앤 브라우저 타일 길 (#153)
@@ -309,7 +315,7 @@ public class GuiService extends Service {
         copyAsset("linux/deck-desktop.sh", f);
         f.setExecutable(true, false);
         // deck-desktop.sh 가 부르는 도우미: heredoc 으로 넣지 않고 따로 두어 shellcheck·리뷰가 본다 (#211)
-        for (String name : new String[] {"deck-toggle", "deck-plasmashell-keeper"}) {
+        for (String name : new String[] {"deck-toggle", "deck-plasmashell-keeper", "deck-keyboard-layout"}) {
             File h = new File(LinuxRuntime.root(), "usr/local/bin/" + name);
             copyAsset("linux/" + name + ".sh", h);
             h.setExecutable(true, false);
@@ -460,6 +466,33 @@ public class GuiService extends Service {
         e.put("LANG", io.github.gjaku1031.pocketop.text.GuestLanguage.lang());
         e.put("LANGUAGE", io.github.gjaku1031.pocketop.text.GuestLanguage.language());
         e.put("PULSE_SERVER", "unix:/run/deck/pulse-native");
+        // 키보드 배열 (#30): deck-desktop.sh 가 KWin 이 뜨기 전에 KWin 설정에 옮겨 쓴다
+        String layout = keyboardLayout;
+        if (layout != null) e.put("DECK_KEYBOARD_LAYOUT", layout);
+    }
+
+    /**
+     * 키보드 배열이 정해졌거나 바뀌었다 (#30). 데스크탑이 떠 있으면 바로 바꾼다: 게스트 도우미가 KWin 설정에 쓰고 알린다.
+     * 떠 있지 않으면 쥐고만 있다가 다음에 띄울 때 넘긴다 ({@link #guestEnv}): 배열 때문에 게스트 프로세스를 띄우지 않는다.
+     */
+    private void setKeyboardLayout(String layout) {
+        if (layout == null || layout.equals(keyboardLayout)) return;
+        boolean first = keyboardLayout == null;
+        keyboardLayout = layout;
+        Log.i(TAG, "키보드 배열 " + layout + (desktop.up() ? " → 떠 있는 데스크탑에 적용" : first ? "" : " (다음에 데스크탑을 띄울 때)"));
+        if (!desktop.up()) return;
+        new Thread(() -> {
+            try {
+                ProcessBuilder pb = LinuxRuntime.process("/usr/local/bin/deck-keyboard-layout", "--live", layout);
+                guestEnv(pb);
+                pb.redirectErrorStream(true);
+                pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(new File(getFilesDir(), "gui"), "cmd.log")));
+                int code = pb.start().waitFor();
+                if (code != 0) Log.w(TAG, "키보드 배열을 데스크탑에 넣지 못함: " + layout + " (종료 값 " + code + ", gui/cmd.log)");
+            } catch (Exception e) {
+                Log.w(TAG, "키보드 배열을 데스크탑에 넣지 못함: " + layout, e);
+            }
+        }, "deck-keyboard-layout").start();
     }
 
     private void detach() {

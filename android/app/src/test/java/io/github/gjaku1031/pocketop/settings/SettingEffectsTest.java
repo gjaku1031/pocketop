@@ -35,6 +35,7 @@ class SettingEffectsTest {
         @Override public void deckColor() { did.add("화면:deckColor"); }
         @Override public void language() { did.add("화면:language"); }
         @Override public void monitorNotices() { did.add("화면:monitorNotices"); }
+        @Override public void keyboardLayout() { did.add("화면:keyboardLayout"); }
     };
 
     @Test void 화면이_없어도_카메라_방향을_바꾸면_찍는_쪽에_반영한다() {
@@ -81,7 +82,7 @@ class SettingEffectsTest {
             @Override public void phoneTextSize() { } @Override public void spacing() { } @Override public void cursorScale() { }
             @Override public void mouseSpeed() { } @Override public void termFont() { } @Override public void hangulFont() { }
             @Override public void look() { } @Override public void hangulToggle() { }
-            @Override public void deckColor() { } @Override public void language() { } @Override public void monitorNotices() { }
+            @Override public void deckColor() { } @Override public void language() { } @Override public void monitorNotices() { } @Override public void keyboardLayout() { }
         });
         e.changed(DeckSettings.MOUSE_SPEED);
         assertEquals(List.of("화면:mouseSpeed"), did);

@@ -72,6 +72,8 @@ final class DeckDebugWords {
         // 데스크탑 위 막대 (#421): Deck 이 위젯에 넘기는 값 (deck-bar.json)
         d.attach("desktop-bar", c -> DesktopBarFeed.of(a.session).debug(c));
         d.attach("clip", c -> clip(a, c));
+        // 키보드 배열 (#30): 고른 값, 바깥 키보드에서 읽은 것, 게스트에 넘긴 것
+        d.attach("keyboard", c -> a.keyboardLayouts.describe());
         d.attach("camera", DebugWords.camera(n -> io.github.gjaku1031.pocketop.camera.CameraFeed.use(a, n),
                 () -> io.github.gjaku1031.pocketop.camera.CameraFeed.status(mediaHeadline(a))));
     }

@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 /** 기기 능력표 (#20) */
 class CapabilityTableTest {
     /** 노트20 울트라 (안드로이드 13) 에서 앱이 읽는 것: PRD 13장의 실측 */
-    private static final Readings NOTE20 = new Readings(Found.NO, Found.UNKNOWN, Found.YES, true, true, true, false);
+    private static final Readings NOTE20 = new Readings(Found.NO, Found.UNKNOWN, Found.YES, true, true, true, true);
 
     private static State state(Readings r, Capability c) { return CapabilityTable.of(r).get(c).state(); }
 
@@ -25,7 +25,7 @@ class CapabilityTableTest {
         assertEquals(State.YES, t.get(Capability.KEY_GRAB).state());
         assertEquals(State.YES, t.get(Capability.GPU).state());
         assertEquals(State.YES, t.get(Capability.WIRELESS_DEBUGGING).state());
-        assertEquals(State.NO, t.get(Capability.KEYBOARD_LAYOUT).state());
+        assertEquals(State.YES, t.get(Capability.KEYBOARD_LAYOUT).state(), "배열 읽기는 안드로이드 13 부터다 (#30)");
     }
 
     @Test void 셸이_답하기_전의_HAL_은_모름이고_숨기지_않는다() {

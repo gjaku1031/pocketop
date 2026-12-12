@@ -45,6 +45,21 @@ public final class KeyboardLayoutMatch {
         return mostAltGr - firstAltGr >= ALTGR_MARGIN ? byAltGr : first;
     }
 
+    /**
+     * 바깥 키보드가 여럿일 때: 미국 배열이 아닌 것이 있으면 그것(여럿이면 먼저 붙은 것)이다. 사용자가 안드로이드 설정에서 일부러 고른
+     * 배열이고, 마우스 수신기처럼 글자판으로 잡히는 장치는 기본 배열(미국)로 남아 있다.
+     * @param each 키보드마다 {@link #nearest} 의 답 (모르면 null)
+     * @return 하나도 알아내지 못했으면 null
+     */
+    public static KeyboardLayout among(java.util.List<KeyboardLayout> each) {
+        KeyboardLayout any = null;
+        for (KeyboardLayout l : each) {
+            if (l != null && l != KeyboardLayout.US) return l;
+            if (l != null) any = l;
+        }
+        return any;
+    }
+
     /** 안드로이드가 글자를 준 자리의 수 */
     private static int known(String read) {
         int n = 0;

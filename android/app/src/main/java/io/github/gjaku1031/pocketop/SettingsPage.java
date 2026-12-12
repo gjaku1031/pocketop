@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop;
 
+import io.github.gjaku1031.pocketop.input.KeyboardLayout;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
@@ -36,9 +37,10 @@ final class SettingsPage {
      * @param skip     '생체 확인 건너뛰기' 가 켜져 있다
      * @param version  앱의 판
      * @param connection 저장된 설정이 아니라 폰에서 읽는 것
+     * @param keyboard 바깥 키보드에서 읽은 것
      */
-    record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, Connection connection) {
-        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", Connection.NONE);
+    record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, Connection connection, Keyboard keyboard) {
+        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", Connection.NONE, Keyboard.NONE);
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(DeckSettings.DEVELOPER)); }
     }
@@ -51,6 +53,15 @@ final class SettingsPage {
      */
     record Connection(boolean wireless, Pairing pairing, boolean tailscale, List<String> missing) {
         static final Connection NONE = new Connection(false, Pairing.NONE, false, List.of());
+    }
+
+    /**
+     * 키보드 배열 줄이 읽는 것 (#30).
+     * @param readable 이 폰이 안드로이드의 물리 키보드 배열을 읽을 수 있다 (능력표의 키보드 배열 칸)
+     * @param detected 읽어서 알아낸 배열. 바깥 키보드가 없거나 알아내지 못했으면 null
+     */
+    record Keyboard(boolean readable, KeyboardLayout detected) {
+        static final Keyboard NONE = new Keyboard(false, null);
     }
 
     enum Kind { /** 홈과 같은 타일: 누르면 바로 뒤집는다 (결정 66) */ TILE, /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO }
@@ -79,6 +90,7 @@ final class SettingsPage {
                         slider(DeckSettings.PHONE_TEXT_SIZE).format(number(DeckSettings.PHONE_TEXT_SIZE, v)), Texts.get(R.string.settings_text_size_sub), false));
                 out.add(new Row(DeckSettings.TERM_THEME, Kind.PICK, Texts.get(R.string.settings_term_theme), theme(v).label(), null, false));
                 out.add(pick(DeckSettings.LANGUAGE, Texts.get(R.string.settings_language_sub), v));
+                out.add(keyboardLayout(v));
                 break;
             case CONNECTION: connection(out, v); break;
             case ABOUT:
@@ -112,6 +124,17 @@ final class SettingsPage {
         out.add(new Row(notices.id, notices.kind, notices.label, null, Texts.get(R.string.settings_monitor_notices_sub), notices.on));
         out.add(new Row(PERMISSIONS, Kind.OPEN, Texts.get(R.string.settings_permissions),
                 c.missing.isEmpty() ? Texts.get(R.string.settings_permissions_ok) : Texts.get(R.string.settings_permissions_missing, String.join(", ", c.missing)), null, false));
+    }
+
+    /** 따름이면 지금 무엇으로 정해졌는지까지 보인다: 고르지 않아도 맞는지 알 수 있게 */
+    private static Row keyboardLayout(Values v) {
+        Row r = pick(DeckSettings.KEYBOARD_LAYOUT, null, v);
+        Object stored = v.stored.get(DeckSettings.KEYBOARD_LAYOUT);
+        boolean follows = KeyboardLayout.of(stored == null ? null : String.valueOf(stored)) == null;
+        String now = Texts.get(KeyboardLayout.effective(KeyboardLayout.AUTO, v.keyboard.detected).label);
+        String value = !follows ? r.value : v.keyboard.readable ? Texts.get(R.string.settings_keyboard_layout_following, now) : now;
+        return new Row(r.id, r.kind, r.label, value,
+                Texts.get(v.keyboard.readable ? R.string.settings_keyboard_layout_sub : R.string.settings_keyboard_layout_sub_manual), false);
     }
 
     /** "on"/"off" 설정의 스위치 줄 */

@@ -112,4 +112,12 @@ class KeyboardLayoutMatchTest {
         assertEquals("ch:fr", KeyboardLayout.CH_FR.xkb());
         assertEquals("de", KeyboardLayout.DE.xkb());
     }
+
+    @Test void 키보드가_여럿이면_미국_배열이_아닌_것을_고른_키보드를_따른다() {
+        // 마우스 수신기처럼 글자판으로 잡히는 장치는 기본 배열(미국)로 남아 있다
+        assertEquals(KeyboardLayout.DE, KeyboardLayoutMatch.among(java.util.Arrays.asList(KeyboardLayout.US, null, KeyboardLayout.DE, KeyboardLayout.FR)));
+        assertEquals(KeyboardLayout.US, KeyboardLayoutMatch.among(java.util.Arrays.asList(null, KeyboardLayout.US)));
+        assertNull(KeyboardLayoutMatch.among(java.util.Arrays.asList((KeyboardLayout) null)));
+        assertNull(KeyboardLayoutMatch.among(java.util.List.of()), "바깥 키보드가 없다");
+    }
 }

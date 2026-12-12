@@ -1090,12 +1090,15 @@
     <string name="capability_why_no_adreno">Adreno GPU 가 아니라 폰의 드라이버를 써요</string>
     <string name="capability_why_wireless">Android 11 이상이고 와이파이가 있어요</string>
     <string name="capability_why_no_wifi">와이파이가 없어요</string>
-    <string name="capability_why_layouts">Android 14 이상이에요</string>
-    <string name="capability_why_no_layouts">Android 14 부터 돼요</string>
+    <string name="capability_why_layouts">Android 13 이상이에요</string>
+    <string name="capability_why_no_layouts">Android 13 부터 돼요</string>
     <string name="notice_dex_title">DeX 가 모니터를 가져갔어요</string>
     <string name="notice_dex_text">DeX 가 모니터를 쓰는 동안에는 Pocketop 이 데스크탑을 띄울 수 없어요. DeX 를 끄고, 설정 › 연결된 기기 › 삼성 DeX 에서 자동 시작도 꺼 주세요.</string>
     <!-- 키보드 배열 (input/KeyboardLayout, #30) -->
     <string name="setting_keyboard_layout">키보드 배열</string>
+    <string name="settings_keyboard_layout_following">안드로이드 설정 따름 · %1$s</string>
+    <string name="settings_keyboard_layout_sub">우분투 데스크탑에서 찍히는 글자예요. 안드로이드 설정의 물리 키보드 배열을 따르고, 여기서 고르면 그 값이 먼저예요.</string>
+    <string name="settings_keyboard_layout_sub_manual">우분투 데스크탑에서 찍히는 글자예요. 이 폰은 안드로이드의 배열을 읽을 수 없어요(안드로이드 13 부터). 미국·한국 배열이 아니면 여기서 골라 주세요.</string>
     <string name="keyboard_layout_auto">안드로이드 설정 따름</string>
     <string name="keyboard_layout_us">영어 (미국) · 한국어</string>
     <string name="keyboard_layout_us_intl">영어 (미국, 국제)</string>

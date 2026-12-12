@@ -18,11 +18,11 @@ public final class Api {
     @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
     public static boolean android12() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S; }
 
-    /** 33: 레이어에 버퍼 올리기, 박자 소식(프레임 타임라인), 경로의 종류 */
+    /** 33: 레이어에 버퍼 올리기, 박자 소식(프레임 타임라인), 경로의 종류, 키의 자리로 키보드 배열 묻기 */
     @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.TIRAMISU)
     public static boolean android13() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU; }
 
-    /** 34: 입력 사건의 ns 시각, 키보드 배열 */
+    /** 34: 입력 사건의 ns 시각 */
     @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public static boolean android14() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE; }
 
