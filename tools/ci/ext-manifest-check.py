@@ -23,6 +23,7 @@ import shutil
 import stat
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,6 +34,7 @@ MANIFEST = "extension.json"
 
 MAX_MANIFEST = 256 * 1024
 MAX_DEPTH = 32     # 값이 겹친 깊이. 앱의 JSON 파서는 재귀라 깊으면 앱이 죽는다
+MAX_NUMBER = 64    # 수 하나의 글자 수
 MAX_BUNDLE = 8 * 1024 * 1024
 MAX_FILES = 2000
 MAX_ICON = 512     # 아이콘 PNG 의 가로세로 (px)
@@ -95,8 +97,15 @@ def parse(raw, limit=MAX_MANIFEST, depth=MAX_DEPTH):
     def no_constant(name):
         raise Problem(f"JSON 에 없는 값: {name}")
 
+    def number(kind):
+        def read(digits):
+            if len(digits) > MAX_NUMBER:
+                raise Problem(f"너무 긴 수: {MAX_NUMBER} 글자까지")
+            return kind(digits)
+        return read
+
     try:
-        value = json.loads(text, object_pairs_hook=pairs, parse_constant=no_constant)
+        value = json.loads(text, object_pairs_hook=pairs, parse_constant=no_constant, parse_int=number(int), parse_float=number(float))
         if deeper(value, depth):
             raise Problem(f"너무 깊게 겹친 값: {depth} 겹까지")
         # 목록이 이 값을 다시 싣는다. 짝이 없는 surrogate("\ud800")와 무한대가 되는 수(1e999)는 읽히지만 쓰면 JSON 이 아니다
@@ -314,6 +323,18 @@ def reserved(path):
     return None
 
 
+def invisible(c):
+    """화면에 보이지 않는 글자. 앱의 UntrustedText.invisible 과 같은 모음"""
+    n = ord(c)
+    return (unicodedata.category(c) in ("Cc", "Cf") or n in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFFA0)
+            or 0x180B <= n <= 0x180D or 0xFE00 <= n <= 0xFE0F or 0xE0000 <= n <= 0xE0FFF)
+
+
+def starts_with_app_name(text):
+    """사람 눈에 앱의 이름으로 시작하는가: 보이지 않는 글자와 앞의 빈칸은 없는 것으로 친다"""
+    return "".join(c for c in text if not invisible(c)).lstrip().casefold().startswith("pocketop")
+
+
 def cross(m):
     """[(자리, 규칙, 글)]. 스키마를 통과한 manifest 에만 부른다"""
     out = []
@@ -331,7 +352,7 @@ def cross(m):
     if me == "pocketop" or me.startswith("pocketop."):
         add("/id", "reserved-id", RULES["reserved-id"])
     for lang, text in m["name"].items():
-        if text.strip().casefold().startswith("pocketop"):
+        if starts_with_app_name(text):
             add(f"/name/{lang}", "reserved-name", RULES["reserved-name"])
     depends = [d["id"] for d in m.get("depends", [])]
     for i, d in enumerate(depends):
@@ -676,8 +697,8 @@ def selftest():
         good = json.dumps(examples.get("widgets", {}), ensure_ascii=False).encode()
         for name, raw in (("bom", b"\xef\xbb\xbf" + good), ("duplicate-key", b'{"id": "a", "id": "b"}'),
                           ("latin1", good.replace(b"Hello", b"H\xe9llo")), ("nan", b'{"size": NaN}'),
-                          ("surrogate", good.replace(b"Hello", b"\\ud800")), ("infinite", good[:-1] + b', "x-a": 1e999}'),
-                          ("long-number", good[:-1] + b', "x-a": ' + b"9" * 5000 + b"}"),
+                          ("surrogate", good.replace(b"Hello", b"\\ud800")), ("surrogate-key", good[:-1] + b', "x-\\udc80": 1}'), ("infinite", good[:-1] + b', "x-a": 1e999}'),
+                          ("long-number", good[:-1] + b', "x-a": ' + b"9" * (MAX_NUMBER + 1) + b"}"),
                           ("deep", good[:-1] + b', "x-a": ' + b"[" * MAX_DEPTH + b"]" * MAX_DEPTH + b"}"),
                           ("very-deep", good[:-1] + b', "x-a": ' + b"[" * 100000 + b"]" * 100000 + b"}"),
                           ("not-json", b"id: ssh\n"), ("too-big", b'{"x-pad": "' + b"a" * MAX_MANIFEST + b'"}')):

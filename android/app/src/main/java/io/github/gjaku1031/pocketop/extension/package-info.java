@@ -1,0 +1,11 @@
+/**
+ * 확장을 깔기 전에 앱이 하는 일 (#34, ADR-0041): 묶음을 읽고 검사하고, 사람에게 확인받고, 게스트의 엔진을 부른다.
+ * 우분투 안에서 까는 일은 엔진({@code /usr/local/lib/deck/ext_engine.py})이 한다.
+ * <ul>
+ * <li>{@link io.github.gjaku1031.pocketop.extension.StrictJson} → {@link io.github.gjaku1031.pocketop.extension.ManifestSchema}
+ *     → {@link io.github.gjaku1031.pocketop.extension.ManifestRules}: manifest 의 세 겹 검사.
+ *     {@code tools/ci/ext-manifest-check.py} 와 같은 답을 낸다 (같은 예제로 시험한다).</li>
+ * </ul>
+ * 규칙의 뜻은 docs/extension-spec.md.
+ */
+package io.github.gjaku1031.pocketop.extension;
