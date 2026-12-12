@@ -114,9 +114,10 @@ public final class PhoneModal {
         DeckRequest r = rule.shown().waiting().request();
         long id = rule.shown().waiting().id();
         LinearLayout card = card();
-        countView = text(count(), 13, Theme.SUBTEXT0, false);
-        card.addView(countView);
-        card.addView(text(r.title(), 20, Theme.TEXT, true));
+        LinearLayout head = new LinearLayout(act);
+        head.addView(text(r.title(), 20, Theme.TEXT, true), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(countView = text(count(), 13, Theme.SUBTEXT0, false));
+        card.addView(head);
         card.addView(scroll(text(r.body(), 15, Theme.SUBTEXT0, false)));
         if (r.kind() == DeckRequest.Kind.SHOW) {
             TextView code = text(r.big(), 56, Theme.TEXT, true);
@@ -124,12 +125,13 @@ public final class PhoneModal {
             card.addView(code);
         }
         boolean secret = r.kind() == DeckRequest.Kind.SECRET;
-        if (secret) card.addView(input = input(r.big(), id));
         if (r.kind() == DeckRequest.Kind.APPROVE) {
             card.addView(skipView = text(Texts.get(R.string.notice_skip_on), 15, Theme.YELLOW, true));
             showSkip();
         }
         LinearLayout buttons = buttons(card);
+        // 비밀값 칸은 버튼과 한 줄에: 가로로 쥔 폰에서 키보드가 뜨면 남는 높이가 170dp 남짓이라, 따로 두면 버튼이 눌려 안 보인다 (노트20)
+        if (secret) buttons.addView(input = input(r.big(), id), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2f));
         switch (r.kind()) {
             case APPROVE:
                 button(buttons, Texts.get(R.string.notice_button_deny), false, () -> notices.deny(id));
