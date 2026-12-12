@@ -23,8 +23,8 @@ import java.util.Map;
 final class StrictJson {
     /** manifest 의 상한 (규격 3장) */
     static final int MAX_BYTES = 256 * 1024;
-    /** 겹침의 상한. 규격의 manifest 는 열 겹이 안 된다 */
-    static final int MAX_DEPTH = 64;
+    /** 객체와 배열이 겹치는 깊이의 상한. 규격의 manifest 는 열 겹이 안 된다 */
+    static final int MAX_DEPTH = 32;
     /** 수 하나의 글자 수 상한. 아주 긴 정수는 읽는 데만 오래 걸린다 */
     static final int MAX_NUMBER = 64;
 
@@ -73,9 +73,10 @@ final class StrictJson {
     }
 
     private Object value(int depth) throws BadManifestException {
-        if (depth > MAX_DEPTH) throw bad("너무 깊게 겹친 값: " + MAX_DEPTH + " 겹까지");
         if (i >= s.length()) throw wrong("값이 없음");
-        switch (s.charAt(i)) {
+        char c = s.charAt(i);
+        if ((c == '{' || c == '[') && depth > MAX_DEPTH) throw bad("너무 깊게 겹친 값: " + MAX_DEPTH + " 겹까지");
+        switch (c) {
             case '{': return object(depth);
             case '[': return array(depth);
             case '"': return string();
@@ -182,7 +183,11 @@ final class StrictJson {
         }
         if (i - from > MAX_NUMBER) throw bad("너무 긴 수: " + MAX_NUMBER + " 글자까지");
         String n = s.substring(from, i);
-        if (!whole) return Double.valueOf(n);
+        if (!whole) {
+            double d = Double.parseDouble(n);
+            if (Double.isInfinite(d)) throw bad("너무 큰 수: " + n);   // 목록(#37)이 다시 적을 수 없는 값
+            return d;
+        }
         BigInteger v = new BigInteger(n);
         return v.bitLength() < Long.SIZE ? (Object) v.longValue() : v;
     }

@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.extension;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -137,6 +138,23 @@ class BundleTest {
         Files.delete(dir.resolve("many/4"));
         write("big", new byte[(int) Bundle.MAX_BYTES], false);
         refused();
+    }
+
+    /** extensions/examples 의 확장은 우분투만 깔린 폰에 그대로 깔린다 (규격 9장). 판은 처음 공개하는 판 */
+    @Test void 깔_수_있는_예제_확장은_모두_통과한다() throws Exception {
+        File[] examples = new File("../../extensions/examples").listFiles(File::isDirectory);
+        assertTrue(examples != null && examples.length > 0);
+        FitTest.Phone phone = new FitTest.Phone();
+        phone.version = "0.1.0";
+        phone.ubuntu = Fit.Ubuntu.BASE;
+        for (File example : examples) {
+            Bundle b = Bundle.open(example);
+            Object json = StrictJson.parse(b.manifest());
+            assertNull(Fit.head(Examples.reader().head(json), phone), example.getName());
+            Manifest m = Examples.reader().full(json);
+            assertEquals(List.of(), b.check(m, NO_IMAGES), example.getName());
+            assertNull(Fit.rest(m, Origin.FILE, phone), example.getName());
+        }
     }
 
     // ================= 압축 =================

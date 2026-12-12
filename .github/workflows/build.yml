@@ -46,10 +46,10 @@ jobs:
       - uses: actions/checkout@v4
 
       # 게스트 셸 스크립트와 tools/ 의 모든 셸 스크립트(CI 릴리스 등) 정적 검사 (ADR-0012 관문 2, #24·#5). 따로 된 job 이라 실패해도 빌드·테스트·lint 는 돈다.
-      # guest/·tools/ 아래 *.sh 와 sh·bash shebang 이 있는 파일을 모두 본다 (shebang 없는 profile.d 는 파일 안 `# shellcheck shell=sh`)
-      - name: shellcheck (guest/, tools/)
+      # guest/·tools/·extensions/ 아래 *.sh 와 sh·bash shebang 이 있는 파일을 모두 본다 (shebang 없는 profile.d 는 파일 안 `# shellcheck shell=sh`)
+      - name: shellcheck (guest/, tools/, extensions/)
         run: |
-          mapfile -t files < <(git ls-files guest tools | while read -r f; do
+          mapfile -t files < <(git ls-files guest tools extensions | while read -r f; do
             case $f in
               *.sh) echo "$f" ;;
               *) if head -1 "$f" | grep -qE '^#!.*/(env )?(ba|da)?sh\b'; then echo "$f"; fi ;;

@@ -17,6 +17,7 @@ usage: tools/ci/ext-manifest-check.py <extension.json | 묶음 폴더> ...   틀
 """
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -29,6 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "extensions/schema/extension-v1.schema.json"
 EXAMPLES = ROOT / "extensions/schema/examples"
+INSTALLABLE = ROOT / "extensions/examples"   # 깔 수 있는 예제 확장
 SPEC = ROOT / "docs/extension-spec.md"
 MANIFEST = "extension.json"
 
@@ -101,7 +103,10 @@ def parse(raw, limit=MAX_MANIFEST, depth=MAX_DEPTH):
         def read(digits):
             if len(digits) > MAX_NUMBER:
                 raise Problem(f"너무 긴 수: {MAX_NUMBER} 글자까지")
-            return kind(digits)
+            value = kind(digits)
+            if math.isinf(value):
+                raise Problem(f"너무 큰 수: {digits}")
+            return value
         return read
 
     try:
@@ -770,6 +775,14 @@ def selftest():
         (b / ASSETS / "big.bin").write_bytes(b"0")
         if not any(ASSETS in e[2] for e in check_bundle(schema, b)[1]):
             fail("묶음: assets/ 폴더가 걸려야 함")
+
+    # 깔 수 있는 예제 확장은 묶음째 통과해야 한다
+    bundles = sorted(p.parent for p in INSTALLABLE.glob(f"*/{MANIFEST}"))
+    if not bundles:
+        fail(f"{INSTALLABLE.relative_to(ROOT)} 에 확장이 없음")
+    for b in bundles:
+        for at, rule, text in check_bundle(schema, b)[1]:
+            fail(f"예제 확장 {b.name}: {at} [{rule}] {text}")
 
     ranges = load(EXAMPLES / "ranges.json")
     for row in ranges:
