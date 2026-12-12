@@ -42,10 +42,8 @@ final class StreamAudio implements AudioRenderer {
     private final Object lock = new Object();
     /** 재생 중인 트랙. setup 이 채우고 cleanup 이 비운다 (lock) */
     private AudioTrack track;
-    /** 지금 보내는 장치의 이름 (로그·통계) */
-    private volatile String device = "아직 없음";
-    /** 그 장치의 종류. 10초 기록에는 이것만 적는다: 이어폰의 이름에는 사람 이름이 든다 (#65) */
-    private volatile String kind = device;
+    /** 지금 보내는 장치의 종류. 10초 기록에는 이것만 적는다: 이어폰의 이름에는 사람 이름이 든다 (#65) */
+    private volatile String kind = "아직 없음";
     /** 받은 묶음, 밀려서 버린 묶음 (네이티브 소리 스레드만 쓴다) */
     private volatile long played, dropped;
     /** cleanup 직전의 underrun 수 (트랙이 없어진 뒤의 통계) */
@@ -120,7 +118,7 @@ final class StreamAudio implements AudioRenderer {
             if (track == null) return;
             ok = track.setPreferredDevice(want);
         }
-        device = want == null ? "시스템 기본" : AudioOut.label(want);
+        String device = want == null ? "시스템 기본" : AudioOut.label(want);
         Log.i(TAG, "소리 출력: " + io.github.gjaku1031.pocketop.report.Masked.of(device + (want == null ? "" : " [" + AudioOut.key(want) + "]"))
                 + " (선택 " + io.github.gjaku1031.pocketop.report.Masked.of(target) + ", " + why + (ok ? "" : ", 바꾸지 못함") + ")");
     }

@@ -3,6 +3,8 @@ package io.github.gjaku1031.pocketop.moonlight;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import io.github.gjaku1031.pocketop.report.LogPick;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -90,6 +92,19 @@ class StreamLogTest {
         queue.forEach(Runnable::run);
         assertEquals(1, made[0]);
         assertEquals(List.of("2025-12-05.log", "bad"), names(dir()));
+    }
+
+    @Test
+    void 문제_보고는_어제와_오늘의_파일에서_나빠진_때만_읽는다() throws IOException {
+        StreamLog log = log(1 << 20);
+        for (int d = 0; d < 3; d++) {
+            log.add('W', "나빠짐: 망 " + d);
+            log.add('I', "stats " + d);
+            if (d < 2) now += DAY;
+        }
+        List<String> picked = new ArrayList<>();
+        for (File f : StreamLog.lastTwoDays(dir(), now)) for (String l : lines(f)) if (LogPick.stream(l)) picked.add(l);
+        assertEquals(List.of("12-06 02:00:00.123 W 나빠짐: 망 1", "12-07 02:00:00.123 W 나빠짐: 망 2"), picked);
     }
 
     @Test

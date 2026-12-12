@@ -7,7 +7,9 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
+import java.util.Calendar;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.function.LongSupplier;
@@ -71,6 +73,16 @@ final class StreamLog {
             keepNewest(f.getParentFile(), "\\d{8}-\\d{6}-.*\\.csv", KEEP_BAD);
         }));
         return name;
+    }
+
+    /** nowMs 의 날과 그 앞날의 파일, 오래된 것부터 (없을 수도 있다). 문제 보고가 읽는다 (#29) */
+    static List<File> lastTwoDays(File dir, long nowMs) {
+        SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(nowMs);
+        File today = new File(dir, day.format(c.getTime()) + ".log");
+        c.add(Calendar.DATE, -1);
+        return List.of(new File(dir, day.format(c.getTime()) + ".log"), today);
     }
 
     private interface Job { void run() throws IOException; }

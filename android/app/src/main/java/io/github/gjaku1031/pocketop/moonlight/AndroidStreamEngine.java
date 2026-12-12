@@ -109,6 +109,9 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     private static final String FRAMES_FILE = "moonlight/frames.csv", KEYTIME_FILE = "moonlight/keytime.csv";
     /** 문라이트 기록 폴더 (#340·#65, files/ 아래, {@link StreamLog}). MCP {@code log_read moonlight_file} 이 읽는다 */
     static final String STREAM_LOG = "moonlight/log";
+
+    /** 어제와 오늘의 문라이트 기록 파일. 문제 보고는 여기서 {@code LogPick.stream} 이 아는 줄만 담는다 (#29) */
+    public static List<File> recentLogs(File files) { return StreamLog.lastTwoDays(new File(files, STREAM_LOG), System.currentTimeMillis()); }
     /**
      * 기다림의 상한. 상류의 pair·launch·resume·cancel 요청은 읽기 시간 제한이 없어, PC 가 답하지 않으면 끝나지 않는다.
      * 페어링은 사용자가 PC 까지 가서 PIN 을 넣을 시간, 연결은 Apollo 가 가상 디스플레이를 만들고 앱을 띄울 시간을 준다

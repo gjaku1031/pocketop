@@ -1390,6 +1390,7 @@
     <string name="report_settings">Changed settings</string>
     <string name="report_extensions">Extensions</string>
     <string name="report_app_log">App log (last 30 minutes)</string>
+    <string name="report_stream_log">Game streaming: when it got worse (last 2 days)</string>
     <string name="report_install_log">Ubuntu install log</string>
     <string name="report_desktop_log">Desktop log</string>
     <string name="report_compositor_log">Monitor display log</string>

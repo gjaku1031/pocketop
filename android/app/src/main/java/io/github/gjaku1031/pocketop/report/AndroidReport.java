@@ -18,6 +18,7 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.moonlight.AndroidStreamEngine;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
@@ -43,6 +44,8 @@ import java.util.regex.Pattern;
 public final class AndroidReport {
     static final String TAG = "DeckReport";
     private static final long RECENT_MS = 30 * 60_000;
+    /** 문라이트의 하루치는 다섯 시간에 3MB 쯤이다. 열 시간 치를 본다 */
+    private static final int STREAM_TAIL_BYTES = 6 << 20;
 
     private AndroidReport() { }
 
@@ -62,6 +65,9 @@ public final class AndroidReport {
         s.add(new Report.Section(Texts.get(R.string.report_settings), Report.settings(app.getSharedPreferences("deck", Context.MODE_PRIVATE).getAll())));
         s.add(new Report.Section(Texts.get(R.string.report_extensions), extensions));
         s.add(new Report.Section(Texts.get(R.string.report_app_log), logcat(LogPick::app, "-T", stamp(System.currentTimeMillis() - RECENT_MS))));
+        List<String> stream = new ArrayList<>();
+        for (File f : AndroidStreamEngine.recentLogs(files)) stream.addAll(GuestLogs.tail(f, STREAM_TAIL_BYTES, LogPick::stream));
+        s.add(new Report.Section(Texts.get(R.string.report_stream_log), stream));
         s.add(new Report.Section(Texts.get(R.string.report_install_log), GuestLogs.install(files)));
         s.add(new Report.Section(Texts.get(R.string.report_desktop_log), GuestLogs.desktop(files)));
         s.add(new Report.Section(Texts.get(R.string.report_compositor_log), GuestLogs.compositor(files)));

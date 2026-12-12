@@ -1390,6 +1390,7 @@
     <string name="report_settings">바꾼 설정</string>
     <string name="report_extensions">확장</string>
     <string name="report_app_log">앱 로그 (최근 30분)</string>
+    <string name="report_stream_log">게임 스트리밍이 나빠진 때 (최근 이틀)</string>
     <string name="report_install_log">우분투 설치 로그</string>
     <string name="report_desktop_log">데스크탑 로그</string>
     <string name="report_compositor_log">모니터 화면 로그</string>

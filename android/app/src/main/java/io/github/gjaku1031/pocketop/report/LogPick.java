@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.report;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -91,6 +93,15 @@ public final class LogPick {
 
     private static final Pattern DESKTOP = Pattern.compile("^(?:\\[[\\d., :]+\\]\\s*)?(?:kwin\\w*|plasmashell|deck-[\\w-]+|startplasma[\\w-]*|kscreen\\w*|ksplash\\w*|kded6|qt\\.qpa\\.\\S+|"
             + "org\\.kde\\.(?:kwin|plasma)\\S*|MESA(?:-\\w+)?|TU|libEGL|dbus-daemon|file:///usr/share/(?:plasma|kwin)\\S*)\\b");
+
+    /**
+     * 문라이트의 날짜별 기록({@code moonlight/log/})에서 스트림이 나빠진 까닭과 연결의 길만 (#65). logcat 과 꼴이 다르다: 태그가 없고 수준 한 글자뿐이다.
+     * 나머지(10초마다의 수)는 앱 로그의 최근 30분에 있다
+     */
+    public static boolean stream(String line) { return STREAM.matcher(line).find(); }
+
+    @NotShown("기록의 줄머리")
+    private static final Pattern STREAM = Pattern.compile("^\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3} [IWE] (?:나빠짐|스트림 길): ");
 
     /** 컴포지터 로그 */
     static boolean compositor(String line) { return !PERSONAL.matcher(line).find(); }

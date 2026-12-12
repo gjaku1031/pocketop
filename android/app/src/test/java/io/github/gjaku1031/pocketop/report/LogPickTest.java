@@ -47,6 +47,21 @@ class LogPickTest {
         assertEquals("displayName=<name> refresh-rate 119.88", LogPick.surfaceFlinger("displayName=\"지어낸 TV\" refresh-rate 119.88"));
     }
 
+    /** 줄은 StreamLog 가 쓰는 꼴이다 (StreamLogTest). 가려도 까닭은 남아야 한다 */
+    @Test
+    void 스트리밍은_나빠진_때와_연결의_길만_담고_까닭은_가려지지_않는다() {
+        String bad = "12-12 18:30:12.123 W 나빠짐: 망 (손실 2번 6장, 늦게 온 것 17, 몰려 온 것 41, 0.15초 넘게 빈 자리 0) · PC (PC 가 건너뛴 것 28, 늦게 보낸 것 3, 한 장에 많게는 35ms)"
+                + " | 와이파이 -52dBm, 보냄 866·받음 780Mbps, 5745MHz(채널 149) | VPN 을 지남 | 열 상태 0 | 프레임 기록 bad/20261212-183012-net.csv";
+        String way = "12-12 18:20:00.001 I 스트림 길: 와이파이에 묶음 | VPN 꺼짐 | 와이파이 -52dBm, 보냄 866·받음 780Mbps, 5745MHz(채널 149)";
+        for (String l : new String[]{bad, way}) {
+            assertTrue(LogPick.stream(l), l);
+            assertEquals(l, new Redactor(java.util.List.of()).clean(l));
+        }
+        for (String text : new String[]{"stats 2560x1440 119.9fps", "연결 시작: 지어낸 PC", "상류 알림: 나빠짐: 지어낸 글", "나빠짐 지어낸 글"})
+            assertFalse(LogPick.stream("12-12 18:30:12.123 I " + text), text);
+        assertFalse(LogPick.stream("나빠짐: 시각 없는 줄"));
+    }
+
     @Test
     void 데스크탑_로그는_데스크탑을_이루는_프로그램만() {
         assertTrue(LogPick.desktop("kwin_core: Failed to initialize compositing"));
