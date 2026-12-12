@@ -14,7 +14,7 @@ DIR=${DECK_STATE:-/var/lib/deck}
 LIST=$DIR/desktop-packages
 KEEP=$DIR/desktop-remove.keep
 # deck-desktop-install 이 팩 밖에서 깐 것
-OURS=(pulseaudio pulseaudio-utils dbus-x11 xdg-utils fonts-noto-color-emoji ghostty
+OURS=(pulseaudio pulseaudio-utils dbus-x11 xdg-utils fonts-noto-color-emoji ghostty firefox firefox-l10n-ko
       libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
 HOLD=(kwin-common kwin-data kwin-wayland libkwin6 libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
 # 이것이 남으면 데스크탑이 뜨거나(앞의 둘) 데스크탑 없이는 쓸 수 없다(Chrome). 기대는 것까지 함께 지운다

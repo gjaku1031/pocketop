@@ -30,6 +30,8 @@ public final class GuestCommands {
         /** 우분투를 만지는 일이 돌고 있으면 그 이름 (백업 포함), 아니면 null */
         String busy();
         boolean installed();
+        /** 다시 설치하면 지워지는 우분투가 있다. 망가져서 installed 가 아닌 것도 (지우는 쪽과 같은 기준) */
+        boolean replaces();
         boolean hasDesktop();
         /** 데스크탑을 깔 때 적은 패키지 목록이 있어 지울 수 있다 */
         boolean desktopRemovable();
@@ -47,6 +49,8 @@ public final class GuestCommands {
          * 시작하지 못하면 그 까닭, 됐으면 null. 게스트 프로그램(이 명령을 부른 Claude 포함)은 모두 멈춘다
          */
         String startReplace(boolean keepHome);
+        /** 다시 설치를 멈춘다. 쓰던 우분투를 바꾸기 시작했거나 다시 설치하는 중이 아니면 false */
+        boolean stopReplace();
     }
 
     private GuestCommands() { }
@@ -105,7 +109,7 @@ public final class GuestCommands {
                 .dangerous()
                 .scheduled()
                 .check(call -> cannot(port, false))
-                .warn(call -> !port.installed() ? Texts.get(R.string.ubuntu_replace_warn_none)
+                .warn(call -> !port.replaces() ? Texts.get(R.string.ubuntu_replace_warn_none)
                         : Texts.get(call.bool("keep_home", true) ? R.string.ubuntu_replace_warn_keep : R.string.ubuntu_replace_warn_wipe, facts.lastBackup()) + closes(facts))
                 .body(call -> {
                     boolean keep = call.bool("keep_home", true);
@@ -114,6 +118,9 @@ public final class GuestCommands {
                         return finish(port, job, port.startReplace(keep));
                     });
                 }));
+        cs.add(Command.of("ubuntu_replace_stop", Texts.get(R.string.ubuntu_replace_stop_title))
+                .desc(Texts.get(R.string.ubuntu_replace_stop_desc))
+                .body(call -> port.stopReplace() ? Reply.ok(Texts.get(R.string.ubuntu_replace_stopping)) : Reply.fail(Texts.get(R.string.ubuntu_replace_no_stop))));
     }
 
     /** 지금 할 수 없는 까닭. 할 수 있으면 null */

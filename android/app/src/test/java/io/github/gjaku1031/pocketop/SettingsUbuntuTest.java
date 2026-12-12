@@ -19,7 +19,7 @@ import java.util.Map;
 /** 설정의 우분투 묶음 (#17) */
 class SettingsUbuntuTest {
     private static Ubuntu full(boolean desktop, boolean chrome, String doing, String failed, String later) {
-        return new Ubuntu(true, "26.04.1", 12, true, desktop, desktop, desktop, chrome, doing, failed, "우분투 9.0GB", "3일 전", later);
+        return new Ubuntu(true, "26.04.1", 12, true, desktop, desktop, desktop, chrome, doing, false, failed, "우분투 9.0GB", "3일 전", later);
     }
 
     private static Row row(String id, Ubuntu u) {
@@ -58,6 +58,14 @@ class SettingsUbuntuTest {
         assertEquals("ubuntu_state", SettingsUbuntu.rows(full(true, false, null, null, null)).get(0).id());
     }
 
+    @Test void 다시_설치는_멈출_수_있는_동안만_멈추기를_보인다() {
+        Row stop = row("ubuntu_replace_stop", new Ubuntu(true, "26.04", 1, false, true, true, true, false, "우분투 설치 · 받는 중", true, null, "1GB", "오늘", null));
+        assertEquals(Press.command("ubuntu_replace_stop", Map.of()), SettingsPage.press(stop));
+        assertTrue(stop.sub().contains("쓰던 우분투는 그대로"), stop.sub());
+        assertNull(row("ubuntu_replace_stop", full(true, false, "우분투 설치 · 제자리에 넣는 중", null, null)));
+        assertNull(row("ubuntu_replace_stop", full(true, false, null, null, null)));
+    }
+
     @Test void 다시_설치는_홈만_남기기와_전부_지우기를_고른다() {
         assertEquals(Press.What.OPTIONS, SettingsPage.press(row("ubuntu_replace", full(true, false, null, null, null))).what());
         assertEquals(List.of("홈만 남기기", "전부 지우기"), SettingsUbuntu.options().stream().map(SettingsPage.Option::label).toList());
@@ -71,8 +79,8 @@ class SettingsUbuntuTest {
 
     @Test void 영어면_한글이_없다() {
         TestTexts.use("en");
-        for (Ubuntu u : List.of(Ubuntu.NONE, new Ubuntu(true, "26.04", 1, false, true, false, true, false, null, null, null, "none yet", null),
-                new Ubuntu(true, "26.04", 1, true, true, true, true, true, "x", null, "1GB", "today", "ubuntu_refresh")))
+        for (Ubuntu u : List.of(Ubuntu.NONE, new Ubuntu(true, "26.04", 1, false, true, false, true, false, null, false, null, null, "none yet", null),
+                new Ubuntu(true, "26.04", 1, true, true, true, true, true, "x", true, null, "1GB", "today", "ubuntu_refresh")))
             for (Row r : SettingsUbuntu.rows(u))
                 for (String s : new String[]{r.label(), r.sub(), r.value()}) assertFalse(s != null && s.matches("(?s).*[가-힣].*"), s);
         for (SettingsPage.Option o : SettingsUbuntu.options()) assertFalse(o.label().matches(".*[가-힣].*"), o.label());

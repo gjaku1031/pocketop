@@ -73,6 +73,7 @@ public final class Backup {
     /** 사람이 시스템 파일 창에서 고른 파일로 (#17). 쓰다 실패하면 그 파일을 지운다: 반쯤 쓴 것이 백업으로 보이지 않게 */
     public static String exportTo(Context c, Uri to, char[] password, Progress p) throws IOException {
         boolean ok = false;
+        LastBackup.forget(c);   // 예전 백업을 골라 덮어쓰는 것일 수 있다: 열면 비워진다
         try (OutputStream raw = c.getContentResolver().openOutputStream(to, "wt")) {
             if (raw == null) throw new ShownFailure(Texts.get(R.string.backup_no_open));
             write(c, raw, password, p);
@@ -549,6 +550,7 @@ public final class Backup {
     /**
      * 백업 파일을 filesDir/import 에 다 풀고 끝까지 확인한 뒤에야 바꾼다 (실패하면 기존 그대로):
      * 우분투는 linuxfs 바꿔치기, 앱 파일은 하나씩 덮기, 설정은 Editor 로 다시 넣기. 끝나면 앱을 다시 띄워야 한다.
+     * 바꾸기 전에 터미널·데스크탑을 멈추고 게스트 프로그램이 끝난 것을 확인한다. 됐으면 멈춘 채로 둔다: 다시 뜬 앱이 복원한 우분투에서 띄운다.
      * @param password 암호화된 백업이면 필요 (없으면 {@link NeedsPassword}). 다 쓰면 지운다. 예전 tar.gz 면 null 이어도 된다
      * @param swap false: 시험용 — filesDir/import 에 풀기만 하고 바꾸지 않는다
      */
@@ -616,18 +618,36 @@ public final class Backup {
             p.on(end);
             return;
         }
-        if (guest) {
-            // 바꿔치기: 기존은 *.old 로 옮겼다가 지운다
-            File now = new File(files, "linuxfs"), in = new File(stage, "linuxfs"), old = new File(files, "linuxfs.old");
-            deleteTree(old);
-            if (now.exists() && !now.renameTo(old)) throw new ShownFailure(Texts.get(R.string.backup_no_move_ubuntu));
-            if (!in.renameTo(now)) { old.renameTo(now); throw new ShownFailure(Texts.get(R.string.backup_no_swap_ubuntu)); }
+        GuestInstall install = guest ? GuestInstall.get(c) : null;
+        boolean done = false;
+        try {
+            if (guest) {
+                swapGuest(files, stage, install::stopGuest);
+                LinuxRuntime.rootReplaced();
+            }
+            if (appFiles) moveInto(new File(stage, BackupEntries.APP_FILES), files);
+            if (prefs != null) applyPrefs(c, prefs);
+            deleteTree(stage);
+            p.on(Texts.get(R.string.backup_imported_line, what, count, mb(bytes)));
+            deleteTree(new File(files, "linuxfs.old"));
+            done = true;
+        } finally {
+            if (guest && !done) install.resumeGuest();
         }
-        if (appFiles) moveInto(new File(stage, BackupEntries.APP_FILES), files);
-        if (prefs != null) applyPrefs(c, prefs);
-        deleteTree(stage);
-        p.on(Texts.get(R.string.backup_imported_line, what, count, mb(bytes)));
-        deleteTree(new File(files, "linuxfs.old"));
+    }
+
+    /** 그 rootfs 의 프로그램을 끝낸다. 끝나지 않는 것이 있으면 던진다 */
+    interface Stop { void guest(File root) throws IOException; }
+
+    /** 우분투 바꿔치기: 기존은 linuxfs.old 로 옮긴다. 게스트 프로그램이 다 끝나지 않았으면 아무것도 바꾸지 않는다 */
+    static void swapGuest(File files, File stage, Stop stop) throws IOException {
+        File now = new File(files, "linuxfs"), in = new File(stage, "linuxfs"), old = new File(files, "linuxfs.old");
+        deleteTree(old);
+        if (now.exists()) {
+            stop.guest(now);
+            if (!now.renameTo(old)) throw new ShownFailure(Texts.get(R.string.backup_no_move_ubuntu));
+        }
+        if (!in.renameTo(now)) { old.renameTo(now); throw new ShownFailure(Texts.get(R.string.backup_no_swap_ubuntu)); }
     }
 
     /** 풀어 본 결과 */

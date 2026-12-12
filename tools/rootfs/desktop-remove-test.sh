@@ -28,7 +28,7 @@ S
 printf '#!/bin/sh\n' > "$t/bin/dpkg"
 chmod +x "$t/bin"/*
 setup() {
-  printf '%s\n' bash jq kwin-wayland plasma-workspace google-chrome-stable dolphin libused oldorphan > "$t/installed"
+  printf '%s\n' bash jq kwin-wayland plasma-workspace google-chrome-stable dolphin libused oldorphan firefox-l10n-ko > "$t/installed"
   echo oldorphan > "$t/orphans"; : > "$t/did"; touch "$t/startplasma" "$t/state/desktop-installed"
   printf '%s\n' bash dolphin kwin-wayland libused plasma-workspace > "$t/state/desktop-packages"
   printf 'Package: bash\nStatus: install ok installed\n' > "$t/state/status.before-desktop"

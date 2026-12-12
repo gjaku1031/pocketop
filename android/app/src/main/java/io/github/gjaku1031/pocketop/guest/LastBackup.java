@@ -29,6 +29,10 @@ public final class LastBackup {
         prefs(c).edit().putLong("at", System.currentTimeMillis()).putString("uri", file.toString()).apply();
     }
 
+    /** 고른 파일에 쓰기 시작한다. 끝까지 되면 {@link #done} 이 다시 적는다: 쓰다 죽은 반쪽 파일을 예전 날짜의 백업이라고 하지 않게 */
+    @android.annotation.SuppressLint("ApplySharedPref")   // 쓰다가 프로세스가 죽어도 지워져 있어야 한다
+    static void forget(Context c) { prefs(c).edit().remove("at").remove("uri").commit(); }
+
     /** 백업이나 복원이 도는 동안 남는 표시. 끝나면 지운다 */
     @android.annotation.SuppressLint("ApplySharedPref")   // 바로 뒤에 프로세스가 죽어도 남아야 한다
     public static void running(Context c, boolean on) { prefs(c).edit().putBoolean("running", on).commit(); }

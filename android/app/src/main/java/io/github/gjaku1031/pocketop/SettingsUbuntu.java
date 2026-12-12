@@ -20,25 +20,28 @@ final class SettingsUbuntu {
      * @param old         적용된 게스트 판이 이 앱이 바라는 것보다 낮다 (1단계가 끊긴 것 포함)
      * @param desktop     데스크탑 파일이 있다, desktopDone 끝까지 깔렸다
      * @param doing       지금 도는 일과 진행 한 줄 (없으면 null)
+     * @param stoppable   지금 도는 일이 다시 설치이고 아직 멈출 수 있다 (쓰던 우분투를 바꾸기 전)
      * @param failed      마지막 일이 실패한 까닭 (없으면 null)
      * @param size        용량 한 줄 (아직 재는 중이면 null)
      * @param lastBackup  "3일 전"
      * @param later       종료할 때 하기로 한 명령 (없으면 null)
      */
     record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable, boolean chrome,
-                  String doing, String failed, String size, String lastBackup, String later) {
-        static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, false, null, null, null, "", null);
+                  String doing, boolean stoppable, String failed, String size, String lastBackup, String later) {
+        static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, false, null, false, null, null, "", null);
     }
 
     static final String REFRESH = "ubuntu_refresh", RESTORE = "backup_import";
     private static final String DOING = "ubuntu_doing", FAILED = "ubuntu_failed", STATE = "ubuntu_state", DESKTOP = "ubuntu_desktop_install",
             DESKTOP_REMOVE = "ubuntu_desktop_remove", CHROME = "chrome_install", BACKUP = "backup_export", REPLACE = "ubuntu_replace",
-            INSTALL = "ubuntu_install", SIZE = "ubuntu_size";
+            STOP = "ubuntu_replace_stop", INSTALL = "ubuntu_install", SIZE = "ubuntu_size";
 
     static List<Row> rows(Ubuntu u) {
         List<Row> out = new ArrayList<>();
         if (u.doing != null) out.add(new Row(DOING, Kind.INFO, Texts.get(R.string.settings_ubuntu_doing), u.doing, Texts.get(R.string.settings_ubuntu_doing_sub), false));
-        else if (u.failed != null) out.add(new Row(FAILED, Kind.INFO, Texts.get(R.string.settings_ubuntu_failed), u.failed, null, false));
+        if (u.doing != null && u.stoppable)
+            out.add(new Row(STOP, Kind.RUN, Texts.get(R.string.settings_ubuntu_stop), null, u.installed ? Texts.get(R.string.settings_ubuntu_stop_sub) : null, false));
+        if (u.doing == null && u.failed != null) out.add(new Row(FAILED, Kind.INFO, Texts.get(R.string.settings_ubuntu_failed), u.failed, null, false));
         out.add(new Row(STATE, Kind.INFO, Texts.get(R.string.settings_group_ubuntu), u.installed ? ("Ubuntu " + u.version).trim() : Texts.get(R.string.install_missing),
                 u.installed ? Texts.get(R.string.settings_ubuntu_rev, u.rev) : null, false));
         if (u.installed) {
@@ -69,7 +72,7 @@ final class SettingsUbuntu {
             case REFRESH: return Press.of(Press.What.REFRESH);
             case BACKUP: return Press.of(Press.What.BACKUP);
             case RESTORE: return Press.of(Press.What.RESTORE);
-            case DESKTOP: case DESKTOP_REMOVE: return Press.command(r.id(), Map.of());
+            case DESKTOP: case DESKTOP_REMOVE: case STOP: return Press.command(r.id(), Map.of());
             case CHROME: return r.kind() == Kind.RUN ? Press.command(CHROME, Map.of()) : Press.of(Press.What.NONE);
             case INSTALL: return choose("true");
             default: return null;

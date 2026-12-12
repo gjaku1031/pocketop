@@ -158,10 +158,11 @@ final class DeckMcp {
         pool.execute(() -> {
             // 지난 프로세스가 예약한 일의 끝 (업데이트 설치·가져오기는 Deck 을 다시 띄운다): 폰 머리줄과 deck_status 에
             String done = jobs.load(BuildConfig.VERSION_CODE);
-            if (done != null) main.post(() -> { announce = done; announce(); });
-            // 앞 프로세스가 하다 죽은 우분투 일 (#17): 설치는 이어서 하고, 백업은 안 됐다고 알린다
+            if (done != null) announceLater(done);
+            // 앞 프로세스가 하다 죽은 우분투 일 (#17): 설치는 이어서 하고, 백업과 아직 바꾸기 전이던 다시 설치는 안 됐다고 알린다
             if (io.github.gjaku1031.pocketop.guest.LastBackup.interrupted(app)) ((DeckApp) app).backups().interrupted();
-            GuestInstall.get(app).resume();
+            String cut = GuestInstall.get(app).resume();
+            if (cut != null) announceLater(cut);
         });
     }
 
@@ -183,10 +184,12 @@ final class DeckMcp {
     void detach(DeckActivity a) { if (activity == a) activity = null; }
 
     /**
-     * 지난 프로세스가 끝낸 일이 다시 뜬 Deck 에 남긴 알림 ({@link Jobs#load}, #480 U3: '백업을 가져왔어요'). 화면이 붙으면 머리줄에 한 번.
+     * 지난 프로세스가 끝냈거나 하다 만 일이 다시 뜬 Deck 에 남긴 알림 ({@link Jobs#load}, #480 U3: '백업을 가져왔어요'). 화면이 붙으면 머리줄에 한 번.
      * 메인 스레드에서만
      */
     private String announce;
+
+    private void announceLater(String text) { main.post(() -> { announce = text; announce(); }); }
 
     private void announce() {
         if (announce == null || activity == null) return;
@@ -555,6 +558,8 @@ final class DeckMcp {
         @Override public void reopenDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().release(R.string.notice_changing_ubuntu); }); }
         @Override public String busy() { return io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.now(); }
         @Override public boolean installed() { return LinuxRuntime.available(); }
+        @Override public boolean replaces() { return gi().replaces(); }
+        @Override public boolean stopReplace() { return gi().cancelReplace(); }
         @Override public boolean hasDesktop() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopUsable(); }
         @Override public boolean desktopRemovable() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopRemovable; }
         @Override public String size() { return io.github.gjaku1031.pocketop.guest.GuestSize.text(LinuxRuntime.root(), gi().freeBytes()); }
