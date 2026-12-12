@@ -366,4 +366,22 @@ class NoticesTest {
         rule.guided();
         assertEquals(ModalRule.Act.SWAP, update(7_000));
     }
+
+    @Test void 막는_버튼이_없는_요청은_막지_못한다() {
+        List<Outcome> got = new ArrayList<>();
+        long plain = notices.post(DeckRequest.act(null, "앞", "", "하기"), a -> got.add(a.outcome()));
+        notices.block(plain);
+        assertEquals(List.of(), got);
+        long theirs = notices.post(DeckRequest.act(null, "확장", "", "예").from("아니오", "받지 않기"), a -> got.add(a.outcome()));
+        notices.block(theirs);
+        assertEquals(List.of(Outcome.BLOCKED), got);
+    }
+
+    @Test void 거듭_알려도_다른_지난_알림을_밀어내지_않는다() {
+        notices.deny(notices.post(DeckRequest.act(null, "남을 것", "", "하기"), a -> { }));
+        for (int i = 0; i < PastNotices.MAX * 2; i++) notices.tell("확장의 알림");
+        assertEquals(List.of("확장의 알림", "남을 것"), notices.past().stream().map(Notices.Past::title).toList());
+        assertEquals(1, notices.unread());
+        assertEquals(2, new Notices(() -> now, disk).past().size(), "다시 떠도 읽힌다");
+    }
 }

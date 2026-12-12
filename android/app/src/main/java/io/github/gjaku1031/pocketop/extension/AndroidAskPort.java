@@ -1,0 +1,46 @@
+package io.github.gjaku1031.pocketop.extension;
+
+import android.content.Context;
+import android.content.Intent;
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+import java.io.File;
+import java.util.function.Consumer;
+
+/** {@link Asks} 의 폰 쪽 */
+public final class AndroidAskPort implements Asks.Port {
+    private final Context app;
+    private final Consumer<String> toast, blocked;
+
+    /**
+     * @param toast   폰 머리줄의 잠깐 알림
+     * @param blocked 이 확장의 요청을 받지 않기로 저장한다
+     */
+    public AndroidAskPort(Context app, Consumer<String> toast, Consumer<String> blocked) {
+        this.app = app.getApplicationContext();
+        this.toast = toast;
+        this.blocked = blocked;
+    }
+
+    @Override public String name(String id) { return Installed.name(LinuxRuntime.root(), new File(LinuxRuntime.hostHome()), id, Texts.locale().getLanguage()); }
+    @Override public boolean on() { return DeckSettings.extensionAsks(app); }
+    @Override public boolean blocked(String id) { return DeckSettings.extensionsBlocked(app).contains(id); }
+    @Override public void block(String id) { blocked.accept(id); }
+    @Override public void toast(String text) { toast.accept(text); }
+
+    @Override public boolean share(String title, String text) {
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        if (!title.isEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, title);
+        try {
+            app.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        } catch (RuntimeException e) {   // 받을 앱이 없거나 시스템이 막았다. 어떤 예외인지는 안드로이드의 판마다 다르고, 부탁 하나 때문에 앱이 죽으면 안 된다
+            Log.w("DeckExtension", "공유 시트를 열지 못함", e);
+            return false;
+        }
+    }
+}

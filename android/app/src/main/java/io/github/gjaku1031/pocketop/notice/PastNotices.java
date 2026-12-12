@@ -68,6 +68,11 @@ final class PastNotices {
         save();
     }
 
+    void tell(long id, long at, String title) {
+        rows.removeIf(r -> r.outcome == Outcome.TOLD && r.title.equals(title));
+        add(id, at, title, Outcome.TOLD);
+    }
+
     /** 그 요청의 결과. 목록에 없으면 (처음부터 적지 않았거나 밀려났으면) 새로 적는다 */
     void set(long id, long at, String title, Outcome outcome) {
         for (Row r : rows) {

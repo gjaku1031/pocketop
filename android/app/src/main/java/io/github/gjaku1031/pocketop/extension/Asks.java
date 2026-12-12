@@ -1,0 +1,171 @@
+package io.github.gjaku1031.pocketop.extension;
+
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.Notices;
+import io.github.gjaku1031.pocketop.notice.Outcome;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.LongSupplier;
+
+/**
+ * 확장의 부탁 (게스트 명령 {@code pocketop-ext}, 규격 4.3, ADR-0048): 예·아니오, 비밀값, 공유 시트, 알림.
+ * <ul>
+ * <li>누가 부르는지는 부르는 쪽의 말이 아니라 프로세스의 조상에서 온다 ({@link io.github.gjaku1031.pocketop.guest.GuestCaller}).
+ *     깔린 확장이 아니면 받지 않는다.</li>
+ * <li>요청의 제목은 앱이 쓴다. 지난 알림·시스템 알림·로그에는 제목만 남으므로 확장이 쓴 글과 비밀값은 어디에도 남지 않는다.</li>
+ * <li>확장이 쓴 글은 본문에서 앱의 글 뒤에 온다: 앱의 글인 척하거나 앱의 글을 화면 밖으로 밀어내지 못한다.</li>
+ * <li>생체 확인이 드는 허용({@link DeckRequest.Kind#APPROVE})은 만들지 않는다: 이 길로 확인 창을 띄울 수 없다.</li>
+ * </ul>
+ * 안드로이드 API 를 쓰지 않는다 (단위 시험).
+ */
+public final class Asks {
+    /** 폰의 것 (운영은 {@link AndroidAskPort}) */
+    public interface Port {
+        /** 깔린 확장의 이름 (다듬기 전의 것). 깔려 있지 않으면 null */
+        String name(String id);
+        /** 확장의 요청을 받는다 (설정) */
+        boolean on();
+        boolean blocked(String id);
+        void block(String id);
+        /** 잠깐 알림 (폰 머리줄, 모니터 구석) */
+        void toast(String text);
+        /** 폰의 공유 시트. 열지 못했으면 false */
+        boolean share(String title, String text);
+    }
+
+    /** 끝 코드 (규격 4.3 의 표). 5(앱에 닿지 못함)는 게스트의 명령이 낸다 */
+    static final int DONE = 0, NO = 1, EXPIRED = 2, REFUSED = 3, UNKNOWN = 4, FAILED = 5, BAD = 6;
+
+    /** secret 은 값을 받았을 때만. 받은 쪽이 쓰고 지운다 */
+    record Reply(int code, char[] secret) {
+        Reply(int code) { this(code, null); }
+        @Override public String toString() { return "Reply[" + code + "]"; }
+    }
+
+    /** 글의 상한 (글자): 폰 모달의 본문 자리에 들어와 읽을 만한 길이. 공유하는 글은 규격의 값이다 */
+    static final int TITLE = 80, TEXT = 500, SHARED = 4096;
+    private static final int WAIT = 60, WAIT_MIN = 5, WAIT_MAX = 600;
+
+    private static final class BadRequest extends Exception {
+        BadRequest(String why) { super(why); }
+    }
+
+    private final Port port;
+    private final Notices notices;
+    private final AskLimit limit;
+
+    public Asks(Port port, Notices notices, LongSupplier clock) {
+        this.port = port;
+        this.notices = notices;
+        this.limit = new AskLimit(clock);
+    }
+
+    /**
+     * 부탁 하나. 사람의 답을 기다린다. 부른 쪽이 먼저 끝나면 이 스레드를 멈춘다: 모달도 내려간다.
+     *
+     * @param callers 부른 프로그램을 띄운 확장들, 가까운 것부터
+     */
+    Reply answer(List<String> callers, String request) throws InterruptedException {
+        if (callers.isEmpty() || !port.on()) return new Reply(REFUSED);
+        String id = callers.get(0), given = port.name(id);
+        if (given == null) return new Reply(REFUSED);
+        for (String c : callers) if (port.blocked(c)) return new Reply(REFUSED);
+        String name = shown(id, given);
+        try {
+            JSONObject o = new JSONObject(request);
+            switch (o.optString("do")) {
+                case "notify": {
+                    String title = line(o, "title", false), text = text(o, "text", TEXT, true);
+                    if (!limit.tell(callers)) return new Reply(REFUSED);
+                    notices.tell(Texts.get(R.string.ask_told, name));
+                    port.toast(name + ": " + (title.isEmpty() ? "" : title + " — ") + text.replace('\n', ' '));
+                    return new Reply(DONE);
+                }
+                case "confirm": {
+                    String title = line(o, "title", true), text = text(o, "body", TEXT, false);
+                    return ask(callers, o, DeckRequest.act(null, Texts.get(R.string.ask_confirm, name),
+                            body(callers, null, text.isEmpty() ? title : title + "\n\n" + text), Texts.get(R.string.ask_yes)), Texts.get(R.string.ask_no));
+                }
+                case "secret": {
+                    String title = line(o, "title", true);
+                    return ask(callers, o, DeckRequest.secret(Texts.get(R.string.ask_secret, name),
+                            body(callers, Texts.get(R.string.ask_secret_goes, name), title), Texts.get(R.string.ask_secret_hint)), null);
+                }
+                case "share": {
+                    String title = line(o, "title", false), text = text(o, "text", SHARED, true);
+                    Reply r = ask(callers, o, DeckRequest.act(null, Texts.get(R.string.ask_share, name),
+                            body(callers, Texts.get(R.string.ask_share_goes), title.isEmpty() ? text : title + "\n\n" + text), Texts.get(R.string.ask_share_yes)), null);
+                    if (r.code != DONE) return r;
+                    return new Reply(port.share(o.optString("title"), o.getString("text")) ? DONE : FAILED);
+                }
+                default: return new Reply(UNKNOWN);
+            }
+        } catch (JSONException | BadRequest e) {
+            return new Reply(BAD);   // 까닭에 확장의 글이 들 수 있어 로그에 적지 않는다
+        }
+    }
+
+    private Reply ask(List<String> callers, JSONObject o, DeckRequest r, String no) throws InterruptedException, BadRequest {
+        int wait = o.optInt("timeout", WAIT);
+        if (wait < WAIT_MIN || wait > WAIT_MAX) throw new BadRequest("timeout");
+        if (!limit.ask(callers)) return new Reply(REFUSED);
+        Boolean refused = null;
+        try {
+            Notices.Answer a = notices.ask(r.from(no, Texts.get(R.string.ask_block)), wait * 1000L);
+            Outcome out = a.outcome();
+            refused = out != Outcome.ALLOWED && out != Outcome.ENTERED;
+            // 부른 확장 모두: 남의 명령을 거쳐 물은 쪽도 사람이 막은 것이다
+            if (out == Outcome.BLOCKED) for (String c : callers) port.block(c);
+            return switch (out) {
+                case ALLOWED -> new Reply(DONE);
+                case ENTERED -> new Reply(DONE, a.secret());
+                case EXPIRED -> new Reply(EXPIRED);
+                case BLOCKED -> new Reply(REFUSED);
+                default -> new Reply(NO);
+            };
+        } finally {
+            limit.answered(callers, refused);
+        }
+    }
+
+    // ================= 글 =================
+    /** 깔린 뒤에 제 manifest 를 고쳐 앱의 이름을 댈 수 있다: 설치 때와 같은 규칙으로 다시 본다 */
+    private static String shown(String id, String given) { return UntrustedText.startsWithAppName(given) ? id : UntrustedText.name(given, id); }
+
+    /** 앱의 글 (어느 확장인지, 무엇이 되는지) 다음에 확장의 글 */
+    private String body(List<String> callers, String goes, String theirs) {
+        List<String> lines = new ArrayList<>();
+        if (goes != null) lines.add(goes);
+        lines.add(Texts.get(R.string.ask_id, callers.get(0)));
+        for (String c : callers.subList(1, callers.size())) {
+            String given = port.name(c);
+            lines.add(Texts.get(R.string.ask_via, given == null ? UntrustedText.name(c, "?") : shown(c, given)));
+        }
+        lines.add(Texts.get(R.string.ask_theirs));
+        return String.join("\n", lines) + "\n\n" + theirs;
+    }
+
+    private static String line(JSONObject o, String key, boolean must) throws BadRequest {
+        String s = text(o, key, TITLE, must);
+        if (s.indexOf('\n') >= 0) throw new BadRequest(key);
+        return s;
+    }
+
+    /** 확장이 쓴 글을 보일 꼴로: 줄마다 안 보이는 글자를 빼고 글 방향을 가둔다 */
+    private static String text(JSONObject o, String key, int max, boolean must) throws BadRequest {
+        Object v = o.opt(key);
+        if (v == null && !must) return "";
+        if (!(v instanceof String s) || s.codePointCount(0, s.length()) > max) throw new BadRequest(key);
+        List<String> lines = new ArrayList<>();
+        for (String l : s.split("\n", -1)) lines.add(UntrustedText.name(l, ""));
+        String clean = String.join("\n", lines).strip();
+        if (must && clean.isEmpty()) throw new BadRequest(key);
+        return clean;
+    }
+}

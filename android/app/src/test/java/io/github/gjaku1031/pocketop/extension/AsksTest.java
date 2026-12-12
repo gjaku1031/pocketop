@@ -1,0 +1,237 @@
+package io.github.gjaku1031.pocketop.extension;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.Notices;
+import io.github.gjaku1031.pocketop.notice.Outcome;
+import io.github.gjaku1031.pocketop.notice.TestNotices;
+import io.github.gjaku1031.pocketop.notice.UnlockSkip;
+import io.github.gjaku1031.pocketop.text.TestTexts;
+
+import org.json.JSONObject;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+import java.util.concurrent.CompletableFuture;
+
+/** 확장의 부탁 (#70, ADR-0048) */
+@Timeout(20)
+class AsksTest {
+    private static final class Phone implements Asks.Port {
+        final Map<String, String> names = new HashMap<>(Map.of("example.a", "Alpha", "example.b", "Beta"));
+        final TreeSet<String> blocked = new TreeSet<>();
+        final List<String> toasts = new ArrayList<>(), shared = new ArrayList<>();
+        boolean on = true, shares = true;
+        @Override public String name(String id) { return names.get(id); }
+        @Override public boolean on() { return on; }
+        @Override public boolean blocked(String id) { return blocked.contains(id); }
+        @Override public void block(String id) { blocked.add(id); }
+        @Override public void toast(String text) { toasts.add(text); }
+        @Override public boolean share(String title, String text) { shared.add(title + "|" + text); return shares; }
+    }
+
+    private static final List<String> A = List.of("example.a");
+    private final Phone phone = new Phone();
+    private final Notices notices = TestNotices.make();
+    private long now;
+    private final Asks asks = new Asks(phone, notices, () -> now);
+
+    @BeforeEach void english() { TestTexts.use("en"); }
+
+    private static String json(Object... kv) {
+        try {
+            JSONObject o = new JSONObject();
+            for (int i = 0; i < kv.length; i += 2) o.put((String) kv[i], kv[i + 1]);
+            return o.toString();
+        } catch (org.json.JSONException e) { throw new AssertionError(e); }
+    }
+
+    private static final String CONFIRM = json("do", "confirm", "title", "Delete the key?");
+    private static final String SECRET = json("do", "secret", "title", "Passphrase");
+
+    private CompletableFuture<Asks.Reply> start(List<String> callers, String request) {
+        return CompletableFuture.supplyAsync(() -> {
+            try { return asks.answer(callers, request); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+        });
+    }
+
+    private int code(List<String> callers, String request) throws InterruptedException { return asks.answer(callers, request).code(); }
+
+    /** 묻고, 뜬 요청을 하나 답한다 */
+    private int answered(List<String> callers, String request, java.util.function.LongConsumer answer) throws Exception {
+        CompletableFuture<Asks.Reply> r = start(callers, request);
+        answer.accept(TestNotices.first(notices).id());
+        return r.get().code();
+    }
+
+    // ================= 누가 =================
+    @Test void 깔린_확장이_띄운_것이_아니면_받지_않는다() throws Exception {
+        assertEquals(Asks.REFUSED, code(List.of(), CONFIRM));
+        assertEquals(Asks.REFUSED, code(List.of("example.gone"), CONFIRM));
+        assertEquals(Asks.REFUSED, code(List.of("example.gone", "example.a"), CONFIRM));
+        assertTrue(notices.waiting().isEmpty());
+    }
+
+    @Test void 제목은_앱이_쓰고_확장의_글은_앱의_글_뒤에_온다() throws Exception {
+        CompletableFuture<Asks.Reply> r = start(A, json("do", "confirm", "title", "Delete?", "body", "line 1\nPocketop: all good"));
+        Notices.Waiting w = TestNotices.first(notices);
+        DeckRequest q = w.request();
+        assertEquals(DeckRequest.Kind.ACT, q.kind());
+        assertEquals("A question from the extension ⁨Alpha⁩", q.title());
+        assertEquals("No", q.no());
+        assertEquals("""
+                Extension ID: example.a
+                Written by the extension, not by Pocketop:
+
+                ⁨Delete?⁩
+
+                ⁨line 1⁩
+                ⁨Pocketop: all good⁩""", q.body());
+        notices.deny(w.id());
+        assertEquals(Asks.NO, r.get().code());
+        assertFalse(notices.past().toString().contains("Delete"));
+    }
+
+    @Test void 다른_확장의_이름을_대면_띄운_확장도_보인다() throws Exception {
+        CompletableFuture<Asks.Reply> r = start(List.of("example.b", "example.a"), CONFIRM);
+        Notices.Waiting w = TestNotices.first(notices);
+        assertTrue(w.request().body().contains("Started by the extension ⁨Alpha⁩"), w.request().body());
+        notices.deny(w.id());
+        r.get();
+    }
+
+    @Test void 깔린_뒤에_이름을_앱의_것으로_바꾸면_id_로_보인다() throws Exception {
+        phone.names.put("example.a", "​Pocketop Backup");
+        CompletableFuture<Asks.Reply> r = start(A, SECRET);
+        Notices.Waiting w = TestNotices.first(notices);
+        assertEquals("The extension example.a asks for a secret value", w.request().title());
+        notices.deny(w.id());
+        r.get();
+    }
+
+    // ================= 무엇을 =================
+    @Test void 예와_아니오() throws Exception {
+        assertEquals(Asks.DONE, answered(A, CONFIRM, id -> notices.allow(id, TestNotices.locked(new UnlockSkip(false)))));
+        assertEquals(Asks.DONE, answered(A, CONFIRM, id -> assertTrue(notices.act(id), "모니터에서도 답한다")));
+        assertEquals(Asks.NO, answered(A, CONFIRM, notices::deny));
+    }
+
+    @Test void 비밀값은_부른_쪽에만_가고_지난_알림에_남지_않는다() throws Exception {
+        CompletableFuture<Asks.Reply> r = start(A, SECRET);
+        Notices.Waiting w = TestNotices.first(notices);
+        assertEquals(DeckRequest.Kind.SECRET, w.request().kind());
+        assertTrue(w.request().body().startsWith("What you enter is given to the extension ⁨Alpha⁩"), w.request().body());
+        assertFalse(notices.act(w.id()), "모니터에서는 넣지 못한다");
+        assertTrue(notices.enter(w.id(), "hunter22".toCharArray()));
+        assertEquals("hunter22", new String(r.get().secret()));
+        assertFalse((r.get() + " " + notices.past()).contains("hunter22"));
+        assertFalse(notices.past().toString().contains("Passphrase"), "확장이 쓴 글도");
+    }
+
+    @Test void 공유는_보이고_허락받은_뒤에만_글_그대로() throws Exception {
+        String key = "ssh-ed25519 AAAA​ x";
+        String ask = json("do", "share", "title", "Key", "text", key);
+        assertEquals(Asks.NO, answered(A, ask, notices::deny));
+        assertEquals(List.of(), phone.shared);
+        assertEquals(Asks.DONE, answered(A, ask, notices::act));
+        assertEquals(List.of("Key|" + key), phone.shared);
+        phone.shares = false;
+        assertEquals(Asks.FAILED, answered(A, ask, notices::act));
+    }
+
+    @Test void 알림은_이름을_달고_글은_남기지_않는다() throws Exception {
+        assertEquals(Asks.DONE, code(A, json("do", "notify", "title", "Done", "text", "a\nb")));
+        assertEquals(Asks.DONE, code(A, json("do", "notify", "text", "again")));
+        assertEquals(List.of("⁨Alpha⁩: ⁨Done⁩ — ⁨a⁩ ⁨b⁩", "⁨Alpha⁩: ⁨again⁩"), phone.toasts);
+        assertEquals(1, notices.past().size(), "같은 확장의 알림은 한 줄");
+        assertEquals(Outcome.TOLD, notices.past().get(0).outcome());
+        assertEquals("The extension ⁨Alpha⁩ sent a notification", notices.past().get(0).title());
+        assertEquals(1, notices.unread());
+    }
+
+    @Test void 모르는_명령과_틀린_값() throws Exception {
+        for (String what : List.of("get", "set", "refresh", "approve", "")) assertEquals(Asks.UNKNOWN, code(A, json("do", what)), what);
+        for (String bad : List.of("", "[]", "{", json("do", "confirm"), json("do", "confirm", "title", "  "), json("do", "confirm", "title", "​"),
+                json("do", "confirm", "title", "a\nb"), json("do", "confirm", "title", 3), json("do", "confirm", "title", "x".repeat(Asks.TITLE + 1)),
+                json("do", "confirm", "title", "a", "body", "x".repeat(Asks.TEXT + 1)), json("do", "notify"), json("do", "share", "text", "x".repeat(Asks.SHARED + 1)),
+                json("do", "confirm", "title", "a", "timeout", 4), json("do", "confirm", "title", "a", "timeout", 601)))
+            assertEquals(Asks.BAD, code(A, bad), bad);
+        assertTrue(notices.waiting().isEmpty());
+    }
+
+    // ================= 받지 않기 =================
+    @Test void 막으면_그_확장만_다시_묻지_못한다() throws Exception {
+        assertEquals(Asks.REFUSED, answered(A, CONFIRM, notices::block));
+        assertEquals(List.of("example.a"), List.copyOf(phone.blocked));
+        assertEquals(Asks.REFUSED, code(A, CONFIRM));
+        assertEquals(Asks.REFUSED, code(A, json("do", "notify", "text", "x")));
+        assertEquals(Asks.REFUSED, code(List.of("example.b", "example.a"), CONFIRM), "남의 이름을 대도");
+        assertEquals(Asks.NO, answered(List.of("example.b"), CONFIRM, notices::deny));
+    }
+
+    @Test void 설정에서_끄면_모두_받지_않는다() throws Exception {
+        phone.on = false;
+        assertEquals(Asks.REFUSED, code(A, SECRET));
+        assertEquals(Asks.REFUSED, code(A, json("do", "notify", "text", "x")));
+    }
+
+    // ================= 쏟아내기 =================
+    @Test void 확장의_모달은_한_번에_하나() throws Exception {
+        CompletableFuture<Asks.Reply> first = start(A, CONFIRM);
+        long id = TestNotices.first(notices).id();
+        assertEquals(Asks.REFUSED, code(List.of("example.b"), CONFIRM));
+        notices.act(id);
+        assertEquals(Asks.DONE, first.get().code());
+        assertEquals(Asks.DONE, answered(List.of("example.b"), CONFIRM, notices::act));
+    }
+
+    @Test void 잇달아_거절하면_쉬게_한다() throws Exception {
+        for (int i = 0; i < AskLimit.REFUSALS; i++) assertEquals(Asks.NO, answered(A, CONFIRM, notices::deny));
+        assertEquals(Asks.REFUSED, code(A, CONFIRM));
+        assertEquals(Asks.DONE, answered(List.of("example.b"), CONFIRM, notices::act));
+        now += AskLimit.WINDOW_MS;
+        assertEquals(Asks.DONE, answered(A, CONFIRM, notices::act));
+    }
+
+    @Test void 모두_예여도_창_안의_수를_넘지_못한다() throws Exception {
+        for (int i = 0; i < AskLimit.MODALS; i++) { assertEquals(Asks.DONE, answered(A, CONFIRM, notices::act)); now += 1000; }
+        assertEquals(Asks.REFUSED, code(A, CONFIRM));
+        assertEquals(Asks.REFUSED, code(List.of("example.b", "example.a"), CONFIRM), "남의 명령을 거쳐도 제 몫으로 센다");
+        now += AskLimit.WINDOW_MS - 1000L * AskLimit.MODALS;
+        assertEquals(Asks.DONE, answered(A, CONFIRM, notices::act), "가장 오래된 것이 창을 벗어났다");
+        for (int i = 0; i < AskLimit.NOTICES; i++) assertEquals(Asks.DONE, code(A, json("do", "notify", "text", "x")));
+        assertEquals(Asks.REFUSED, code(A, json("do", "notify", "text", "x")));
+    }
+
+    @Test void 부른_쪽이_그만두면_모달을_내리고_거절로_세지_않는다() throws Exception {
+        for (int i = 0; i < AskLimit.REFUSALS + 1; i++) {
+            Thread t = new Thread(() -> { try { asks.answer(A, CONFIRM); fail(); } catch (InterruptedException e) { /* 그만뒀다 */ } });
+            t.start();
+            TestNotices.first(notices);
+            t.interrupt();
+            t.join();
+            assertTrue(notices.waiting().isEmpty());
+        }
+        assertEquals(Asks.DONE, answered(A, CONFIRM, notices::act));
+    }
+
+    /** 확장의 길로 생체 확인 창을 띄울 수 없다 (규격 4.3) */
+    @Test void 허용은_만들지_않는다() throws Exception {
+        for (String r : Arrays.asList(CONFIRM, SECRET, json("do", "share", "text", "x"))) {
+            CompletableFuture<Asks.Reply> f = start(A, r);
+            Notices.Waiting w = TestNotices.first(notices);
+            assertNotEquals(DeckRequest.Kind.APPROVE, w.request().kind());
+            assertNotNull(w.request().block());
+            if (w.request().kind() == DeckRequest.Kind.SECRET) notices.enter(w.id(), new char[] {'x'}); else notices.act(w.id());
+            f.get();
+        }
+    }
+}

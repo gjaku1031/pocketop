@@ -94,6 +94,25 @@ public class DeckApp extends Application {
         return extensions;
     }
 
+    private io.github.gjaku1031.pocketop.extension.AskSocket asks;
+
+    /** 확장의 부탁을 받는 소켓 (#70, ADR-0048). 여러 번 불러도 하나다 */
+    synchronized void listenExtensions() {
+        if (asks != null) return;
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        asks = new io.github.gjaku1031.pocketop.extension.AskSocket(new io.github.gjaku1031.pocketop.extension.Asks(
+                new io.github.gjaku1031.pocketop.extension.AndroidAskPort(this,
+                        // 로그에 적지 않는다: 확장이 쓴 글이다. 머리줄은 세션이 있을 때만, 메인 스레드에서
+                        text -> main.post(() -> { Session s = Session.ifMade(); if (s != null) s.headline().toast(PhoneHeadline.Toast.INFO, text); }),
+                        id -> {
+                            io.github.gjaku1031.pocketop.settings.DeckSettings.blockExtension(this, id);
+                            main.post(() -> settingEffects().changed(io.github.gjaku1031.pocketop.settings.DeckSettings.EXTENSIONS_BLOCKED));
+                        }),
+                io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this).notices, android.os.SystemClock::elapsedRealtime),
+                io.github.gjaku1031.pocketop.guest.LinuxRuntime.guestRun("ext.sock"));
+        asks.start();
+    }
+
     /** 우분투를 통째로 다루는 일(우분투 설치, 백업)이 돌고 있으면 그 이름. 그동안 확장을 깔지 않는다: 우분투를 갈아 끼우거나 홈을 옮긴다 */
     String guestWork() {
         if (io.github.gjaku1031.pocketop.guest.GuestInstall.get(this).running()) return io.github.gjaku1031.pocketop.text.Texts.get(R.string.deck_quit_ubuntu);

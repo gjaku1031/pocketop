@@ -1,0 +1,96 @@
+#!/usr/bin/python3
+"""Pocketop: 확장이 앱에 부탁하는 명령 (#70, docs/extension-spec.md 4.3, ADR-0048). 원본: 저장소 guest/assets/linux/pocketop-ext — 앱이 켤 때마다 덮어쓴다.
+
+누가 부르는지는 보내지 않는다: 앱이 이 프로그램의 조상 프로세스에서 확장을 찾는다. 확장이 띄운 것이 아니면 3 으로 끝난다.
+끝 코드: 0 됨 · 1 사람이 거절 · 2 답이 없음 · 3 앱이 받지 않음 · 4 이 앱에 없는 명령 · 5 앱에 닿지 못함 · 6 잘못 부름.
+기다리는 동안 이 프로그램이 끝나면 앱이 모달을 내린다.
+"""
+import argparse
+import json
+import os
+import socket
+import sys
+
+SOCKET = os.environ.get("POCKETOP_EXT_SOCKET", "/run/deck/ext.sock")
+LOST, BAD = 5, 6
+
+# 글은 앱의 언어로 (#12): 앱이 DECK_LANG 을 넘기고, 없으면 LANG
+KO = next((v for v in map(os.environ.get, ("DECK_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
+
+
+def t(ko, en):
+    return ko if KO else en
+
+
+def say(text):
+    print("pocketop-ext: " + text, file=sys.stderr)
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        say(message)
+        sys.exit(BAD)
+
+
+def parse(argv):
+    p = Parser(prog="pocketop-ext")
+    sub = p.add_subparsers(dest="do", required=True)
+    for name in ("notify", "confirm", "secret", "share"):
+        c = sub.add_parser(name)
+        c.add_argument("--title", required=name in ("confirm", "secret"))
+        if name == "confirm":
+            c.add_argument("--body")
+        if name != "notify":
+            c.add_argument("--timeout", type=int)
+        if name in ("notify", "share"):
+            c.add_argument("text")
+    for name, what in (("get", "setting"), ("set", "setting"), ("refresh", "widget")):
+        c = sub.add_parser(name)
+        c.add_argument(what)
+        if name == "set":
+            c.add_argument("value")
+    return {k: v for k, v in vars(p.parse_args(argv)).items() if v is not None}
+
+
+def ask(request):
+    """(끝 코드, 뒤따라온 바이트)"""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.connect(SOCKET)
+        s.sendall((json.dumps(request) + "\n").encode())
+        data = bytearray()
+        while True:
+            part = s.recv(65536)
+            if not part:
+                break
+            data += part
+    code, mark, rest = bytes(data).partition(b"\n")
+    if not mark:
+        raise OSError("EOF")
+    return int(code), rest
+
+
+def main():
+    request = parse(sys.argv[1:])
+    try:
+        code, value = ask(request)
+    except (OSError, ValueError) as e:
+        say(t("Pocketop 에 닿지 못함 (%s)", "can’t reach Pocketop (%s)") % e)
+        return LOST
+    if code == 0 and request["do"] == "secret":
+        sys.stdout.buffer.write(value + b"\n")
+        sys.stdout.buffer.flush()
+    elif code == 3:
+        say(t("Pocketop 이 받지 않음: 확장이 띄운 프로그램이 아니거나, 요청을 막아 두었거나, 너무 잦거나, 다른 모달이 기다리는 중",
+              "Pocketop refused: not started by an installed extension, blocked by the user, too many requests, or another request is waiting"))
+    elif code == 4:
+        say(t("이 판의 Pocketop 에 없는 명령", "this version of Pocketop doesn’t have this command"))
+    elif code == BAD:
+        say(t("잘못된 값: 글이 비었거나 너무 길거나, --timeout 이 5~600 밖", "bad value: empty or too long text, or --timeout outside 5–600"))
+    return code
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)

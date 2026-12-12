@@ -1510,4 +1510,25 @@
     <string name="ext_recovered_install">The install was cut off and has been undone: %1$s %2$s</string>
     <string name="ext_recovered_removal">Finished a removal that was cut off: %1$s %2$s</string>
     <string name="ext_recovered_unknown">Left alone because a newer Pocketop was working on it: %1$s %2$s</string>
+    <!-- 확장의 부탁 (#70) -->
+    <string name="notice_blocked">Denied, and requests blocked</string>
+    <string name="notice_told">Notification</string>
+    <string name="ask_confirm">A question from the extension %1$s</string>
+    <string name="ask_secret">The extension %1$s asks for a secret value</string>
+    <string name="ask_share">The extension %1$s wants to share text</string>
+    <string name="ask_told">The extension %1$s sent a notification</string>
+    <string name="ask_yes">Yes</string>
+    <string name="ask_no">No</string>
+    <string name="ask_share_yes">Share…</string>
+    <string name="ask_secret_hint">Secret value</string>
+    <string name="ask_secret_goes">What you enter is given to the extension %1$s. Don’t enter your Pocketop backup password or token here.</string>
+    <string name="ask_share_goes">The text below goes to the app you choose next.</string>
+    <string name="ask_id">Extension ID: %1$s</string>
+    <string name="ask_via">Started by the extension %1$s</string>
+    <string name="ask_theirs">Written by the extension, not by Pocketop:</string>
+    <string name="ask_block">Block requests from this extension</string>
+    <string name="setting_extension_asks">Let extensions ask you</string>
+    <string name="settings_extension_asks_sub">Questions, secret values, sharing and notifications from extensions. When off, Pocketop refuses them all.</string>
+    <string name="settings_extensions_blocked">Blocked extensions</string>
+    <string name="settings_extensions_blocked_sub">Tap to accept requests from them again</string>
 </resources>

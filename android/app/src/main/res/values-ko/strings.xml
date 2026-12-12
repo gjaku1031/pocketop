@@ -1510,4 +1510,25 @@
     <string name="ext_recovered_install">설치가 끊겨 설치 전으로 되돌렸어요: %1$s %2$s</string>
     <string name="ext_recovered_removal">끊긴 제거를 마저 끝냈어요: %1$s %2$s</string>
     <string name="ext_recovered_unknown">더 새 Pocketop 이 하다 만 확장이라 그대로 두었어요: %1$s %2$s</string>
+    <!-- 확장의 부탁 (#70) -->
+    <string name="notice_blocked">거절하고 요청을 막음</string>
+    <string name="notice_told">알림</string>
+    <string name="ask_confirm">확장 %1$s 의 질문</string>
+    <string name="ask_secret">확장 %1$s 의 비밀값 요청</string>
+    <string name="ask_share">확장 %1$s 의 글 내보내기</string>
+    <string name="ask_told">확장 %1$s 의 알림</string>
+    <string name="ask_yes">예</string>
+    <string name="ask_no">아니오</string>
+    <string name="ask_share_yes">내보내기</string>
+    <string name="ask_secret_hint">비밀값</string>
+    <string name="ask_secret_goes">이 값은 확장 %1$s 에 전해져요. Pocketop 의 백업 비밀번호나 토큰은 여기에 넣지 마세요.</string>
+    <string name="ask_share_goes">아래 글이 다음에 고르는 앱으로 가요.</string>
+    <string name="ask_id">확장 id: %1$s</string>
+    <string name="ask_via">이것을 띄운 확장: %1$s</string>
+    <string name="ask_theirs">아래는 Pocketop 이 아니라 확장이 쓴 글이에요.</string>
+    <string name="ask_block">이 확장의 요청 받지 않기</string>
+    <string name="setting_extension_asks">확장의 요청 받기</string>
+    <string name="settings_extension_asks_sub">확장이 보내는 질문·비밀값·내보내기·알림이에요. 끄면 모두 받지 않아요.</string>
+    <string name="settings_extensions_blocked">요청을 막은 확장</string>
+    <string name="settings_extensions_blocked_sub">누르면 다시 요청을 받아요</string>
 </resources>

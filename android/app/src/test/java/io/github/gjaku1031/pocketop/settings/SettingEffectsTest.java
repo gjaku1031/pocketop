@@ -96,7 +96,7 @@ class SettingEffectsTest {
         if (!SettingEffects.keys().contains(DeckSettings.TERM_THEME)) missing.add(DeckSettings.TERM_THEME);
         assertEquals(List.of(), missing);
         for (String k : SettingEffects.keys()) {
-            if (k.equals(DeckSettings.AUTO_START) || k.equals(DeckSettings.HOME_TILES)) continue;   // 바꿀 때 할 일이 없다: 폰을 켤 때, 홈을 다시 그릴 때 읽는다
+            if (List.of(DeckSettings.AUTO_START, DeckSettings.HOME_TILES, DeckSettings.EXTENSION_ASKS, DeckSettings.EXTENSIONS_BLOCKED).contains(k)) continue;   // 바꿀 때 할 일이 없다: 폰을 켤 때, 홈을 다시 그릴 때 읽는다
             did.clear();
             SettingEffects e = new SettingEffects(apps);
             e.attach(screen);

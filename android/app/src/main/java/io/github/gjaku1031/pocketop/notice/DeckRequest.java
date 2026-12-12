@@ -11,10 +11,11 @@ import java.util.List;
  * @param body  모달에만 보이는 글
  * @param big   크게 보일 코드 ({@link Kind#SHOW}), 입력칸의 안내 ({@link Kind#SECRET}). 없으면 null
  * @param yes   답하는 버튼의 글. null 이면 종류의 기본 글
- * @param no    답하지 않는 버튼의 글. null 이면 종류의 기본 글
+ * @param no    거절하는 버튼의 글. null 이면 종류의 기본 글
+ * @param block 거절하고 앞으로도 받지 않는 버튼의 글 (폰 모달에만, {@link Notices#block}). 없으면 null
  * @param list  다 보고 답해야 하는 목록 ({@link Kind#APPROVE}, 폰 모달에만). 없으면 null
  */
-public record DeckRequest(Kind kind, String key, String title, String body, String big, String yes, String no, Checklist list) {
+public record DeckRequest(Kind kind, String key, String title, String body, String big, String yes, String no, String block, Checklist list) {
     /** 새 종류의 일은 이 가운데 하나로 묻는다. 확장 설치도 {@link #APPROVE} 다 */
     public enum Kind {
         /** 위험한 일의 허용 / 거절. 허용에는 생체 확인이나 화면 잠금이 있어야 한다 (결정 68) */
@@ -40,9 +41,12 @@ public record DeckRequest(Kind kind, String key, String title, String body, Stri
     public record Group(String title, List<String> lines, boolean loud) { }
 
     public static DeckRequest approve(String title, String body) { return approve(title, body, null); }
-    public static DeckRequest approve(String title, String body, Checklist list) { return new DeckRequest(Kind.APPROVE, null, title, body, null, null, null, list); }
-    public static DeckRequest secret(String title, String body, String hint) { return new DeckRequest(Kind.SECRET, null, title, body, hint, null, null, null); }
-    public static DeckRequest show(String key, String title, String body, String code) { return new DeckRequest(Kind.SHOW, key, title, body, code, null, null, null); }
+    public static DeckRequest approve(String title, String body, Checklist list) { return new DeckRequest(Kind.APPROVE, null, title, body, null, null, null, null, list); }
+    public static DeckRequest secret(String title, String body, String hint) { return new DeckRequest(Kind.SECRET, null, title, body, hint, null, null, null, null); }
+    public static DeckRequest show(String key, String title, String body, String code) { return new DeckRequest(Kind.SHOW, key, title, body, code, null, null, null, null); }
     public static DeckRequest act(String key, String title, String body, String yes) { return act(key, title, body, yes, null); }
-    public static DeckRequest act(String key, String title, String body, String yes, String no) { return new DeckRequest(Kind.ACT, key, title, body, null, yes, no, null); }
+    public static DeckRequest act(String key, String title, String body, String yes, String no) { return new DeckRequest(Kind.ACT, key, title, body, null, yes, no, null, null); }
+
+    /** 묻는 쪽이 앱이 아닐 때 (확장, ADR-0048): 거절하는 글을 바꾸고, 그쪽의 요청을 앞으로 받지 않는 버튼을 단다 */
+    public DeckRequest from(String no, String block) { return new DeckRequest(kind, key, title, body, big, yes, no, block, list); }
 }

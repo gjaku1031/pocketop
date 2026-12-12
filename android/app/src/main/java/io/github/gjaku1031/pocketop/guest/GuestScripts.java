@@ -18,6 +18,7 @@ public final class GuestScripts {
             new Script("deck-timezone", "usr/local/lib/deck/timezone.sh"),
             new Script("deck-open", "usr/local/bin/deck-open"),
             new Script("deck-mcp", "usr/local/bin/deck-mcp"),
+            new Script("pocketop-ext", "usr/local/bin/pocketop-ext"),
             // 모니터의 herdr TUI (#334): 껍데기와, 정적 herdr 가 훅 없이 부르는 ssh
             new Script("deck-herdr", "usr/local/bin/deck-herdr"),
             new Script("deck-herdr-ssh", "usr/local/lib/deck/herdr-bin/ssh"),

@@ -114,6 +114,10 @@ public final class DeckSettings {
     public static final String DEVELOPER = "developer";
     /** 업데이트 채널 "stable"/"dev" (#28, ADR-0039). 처음은 안정판. 읽는 쪽은 {@code update.Channel#of} */
     public static final String UPDATE_CHANNEL = "updateChannel";
+    /** 확장의 요청 받기 "on"/"off" (#70, ADR-0048, 기본 켬): 끄면 확장이 폰 모달·알림·공유 시트를 부탁해도 받지 않는다 */
+    public static final String EXTENSION_ASKS = "extensionAsks";
+    /** 요청을 받지 않기로 한 확장의 id 들, 빈칸으로 이어서. ITEMS 에 없다: 확장의 모달에서 막고 설정 화면에서 푼다 */
+    public static final String EXTENSIONS_BLOCKED = "extensionsBlocked";
     /** 홈 타일의 자리 ({@link HomeSlots}, #27). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
     public static final String HOME_TILES = "homeTiles";
 
@@ -205,7 +209,8 @@ public final class DeckSettings {
             new Choice(WIRELESS_USE, R.string.setting_wireless_use, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(AUTO_START, R.string.setting_auto_start, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(UPDATE_CHANNEL, R.string.settings_channel, new String[]{"stable", "dev"},
-                    new Object[]{R.string.settings_channel_stable, R.string.settings_channel_dev}, "stable")
+                    new Object[]{R.string.settings_channel_stable, R.string.settings_channel_dev}, "stable"),
+            new Choice(EXTENSION_ASKS, R.string.setting_extension_asks, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on")
     );
 
     /** {@link #KEYBOARD_LAYOUT} 의 고를 값: 따름 + 배열 표의 차례 그대로 */
@@ -231,6 +236,25 @@ public final class DeckSettings {
     /** {@link #AUTO_START} */
     public static boolean autoStart(Context c) { return switchedOn(c, AUTO_START); }
 
+    /** {@link #EXTENSION_ASKS}. 아무 스레드에서 */
+    public static boolean extensionAsks(Context c) { return switchedOn(c, EXTENSION_ASKS); }
+
+    /** {@link #EXTENSIONS_BLOCKED}. 아무 스레드에서 */
+    public static Set<String> extensionsBlocked(Context c) { return blockedIds(c.getSharedPreferences("deck", Context.MODE_PRIVATE).getString(EXTENSIONS_BLOCKED, "")); }
+
+    public static Set<String> blockedIds(String stored) {
+        Set<String> out = new java.util.TreeSet<>(Arrays.asList(stored.split(" ")));
+        out.remove("");
+        return out;
+    }
+
+    /** 막거나 (id) 모두 푼다 (null). 저장한 뒤 {@link SettingEffects#changed} 를 부르는 것은 부른 쪽의 몫이다 */
+    public static synchronized void blockExtension(Context c, String id) {
+        Set<String> ids = id == null ? Set.of() : extensionsBlocked(c);
+        if (id != null) ids.add(id);
+        c.getSharedPreferences("deck", Context.MODE_PRIVATE).edit().putString(EXTENSIONS_BLOCKED, String.join(" ", ids)).apply();
+    }
+
     private static boolean switchedOn(Context c, String key) { return "on".equals(c.getSharedPreferences("deck", Context.MODE_PRIVATE).getString(key, ((Choice) item(key)).def)); }
 
     /** {@link #CAMERA_FACING} 에 둘 수 있는 열쇠 꼴: front·back·off, 그 뒤 ":" 와 영문·숫자 (렌즈), usb·usb:숫자 */
@@ -252,7 +276,7 @@ public final class DeckSettings {
                 return String.class;
             }
             switch (key) {
-                case TERM_THEME: case TERM_THEMES: case HOME_TILES:
+                case TERM_THEME: case TERM_THEMES: case HOME_TILES: case EXTENSIONS_BLOCKED:
                 case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
                     return String.class;
                 default: return null;
@@ -268,6 +292,7 @@ public final class DeckSettings {
                 if (key.equals("pcs")) return !io.github.gjaku1031.pocketop.moonlight.StreamPc.decodeList(s).isEmpty() || s.equals("[]");
                 return io.github.gjaku1031.pocketop.moonlight.StreamSettings.valid(key.substring(4), s);
             }
+            if (key.equals(EXTENSIONS_BLOCKED)) return ((String) v).matches("[a-z0-9. -]{0,4000}");
             if (key.equals(HOME_TILES)) return HomeSlots.valid((String) v);
             for (Item i : ITEMS) {
                 if (!i.key.equals(key)) continue;

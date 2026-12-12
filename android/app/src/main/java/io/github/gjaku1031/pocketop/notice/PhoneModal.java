@@ -157,6 +157,14 @@ public final class PhoneModal {
                 button(buttons, r.yes(), true, () -> allow(id));
                 break;
         }
+        if (r.block() != null) {
+            TextView block = text(r.block(), 13, Theme.SUBTEXT0, false);
+            block.setGravity(Gravity.CENTER);
+            block.setPadding(dp(8), dp(12), dp(8), dp(4));
+            block.setFilterTouchesWhenObscured(true);
+            block.setOnClickListener(v -> notices.block(id));
+            card.addView(block);
+        }
         open(card, secret, listed, () -> {
             rule.later(notices.waiting());
             close();

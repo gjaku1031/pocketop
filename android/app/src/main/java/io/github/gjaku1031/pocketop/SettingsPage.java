@@ -159,6 +159,12 @@ final class SettingsPage {
         out.add(new Row(awake.id, awake.kind, awake.label, null, Texts.get(R.string.settings_keep_awake_sub), awake.on));
         Row notices = toggle(DeckSettings.MONITOR_NOTICES, v);
         out.add(new Row(notices.id, notices.kind, notices.label, null, Texts.get(R.string.settings_monitor_notices_sub), notices.on));
+        Row asks = toggle(DeckSettings.EXTENSION_ASKS, v);
+        out.add(new Row(asks.id, asks.kind, asks.label, null, Texts.get(R.string.settings_extension_asks_sub), asks.on));
+        Object blocked = v.stored.get(DeckSettings.EXTENSIONS_BLOCKED);
+        java.util.Set<String> ids = DeckSettings.blockedIds(blocked == null ? "" : String.valueOf(blocked));
+        if (!ids.isEmpty())
+            out.add(new Row(DeckSettings.EXTENSIONS_BLOCKED, Kind.RUN, Texts.get(R.string.settings_extensions_blocked), String.join(", ", ids), Texts.get(R.string.settings_extensions_blocked_sub), false));
         out.add(new Row(PERMISSIONS, Kind.OPEN, Texts.get(R.string.settings_permissions),
                 c.missing.isEmpty() ? Texts.get(R.string.settings_permissions_ok) : Texts.get(R.string.settings_permissions_missing, String.join(", ", c.missing)), null, false));
         out.add(new Row(GUIDE, Kind.OPEN, Texts.get(R.string.settings_guide), null, null, false));
@@ -233,7 +239,7 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, WIRELESS, TAILSCALE, PERMISSIONS, GUIDE, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, WIRELESS, TAILSCALE, PERMISSIONS, GUIDE, UNBLOCK, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -252,7 +258,8 @@ final class SettingsPage {
             case FONT_FILE: case THEME_FILE: return new Press(Press.What.FILE, r.id, Map.of());
             case TOKEN: return r.kind == Kind.PICK ? Press.of(Press.What.OPTIONS) : Press.command(TOKEN_SET, Map.of());
             case PACER_AGAIN: return Press.command(PACER_COMMAND, Map.of());
-            case DeckSettings.WIRELESS_USE: case DeckSettings.AUTO_START: case DeckSettings.MONITOR_NOTICES: case DeckSettings.PACESETTER: case DeckSettings.KEEP_AWAKE: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
+            case DeckSettings.WIRELESS_USE: case DeckSettings.AUTO_START: case DeckSettings.MONITOR_NOTICES: case DeckSettings.PACESETTER: case DeckSettings.KEEP_AWAKE: case DeckSettings.EXTENSION_ASKS: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
+            case DeckSettings.EXTENSIONS_BLOCKED: return Press.of(Press.What.UNBLOCK);
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());
             case WIRELESS: return Press.of(Press.What.WIRELESS);
             case TAILSCALE: return Press.of(Press.What.TAILSCALE);

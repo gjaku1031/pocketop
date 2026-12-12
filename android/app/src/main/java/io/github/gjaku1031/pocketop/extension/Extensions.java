@@ -42,7 +42,7 @@ import java.util.function.Supplier;
 public final class Extensions {
     static final String TAG = "DeckExtension";
     /** 게스트 홈에서 엔진의 기록이 있는 자리 (ext_engine.py 의 ENG) */
-    private static final String RECORDS = ".local/state/pocketop/engine/records";
+    static final String RECORDS = ".local/state/pocketop/engine/records";
     /** 확인창을 열어 두는 시간. 기다리는 동안 다른 확장 일과 종료 타일이 막히므로 끝이 있어야 한다. 명령의 허용과 같은 값이다 */
     private static final long WAIT_MS = TimeUnit.MINUTES.toMillis(Phone.WAIT_MINUTES);
 

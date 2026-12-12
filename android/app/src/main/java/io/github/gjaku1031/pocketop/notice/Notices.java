@@ -136,6 +136,12 @@ public final class Notices {
     /** 거절·나중에·그만 */
     public void deny(long id) { finish(id, Outcome.DENIED, null); }
 
+    /** 거절하고 앞으로도 받지 않는다. 기억하는 것은 묻는 쪽의 일이다. 그 버튼이 없는 요청이면 아무 일 없다 */
+    public void block(long id) {
+        DeckRequest r = request(id);
+        if (r != null && r.block() != null) finish(id, Outcome.BLOCKED, null);
+    }
+
     /** 비밀값을 넣었다. 배열은 여기서부터 묻는 쪽의 것이다. 이미 끝난 요청이면 지우고 false */
     public boolean enter(long id, char[] secret) {
         DeckRequest r = request(id);
@@ -160,6 +166,15 @@ public final class Notices {
         e.onAnswer.accept(new Answer(out, secret));
         changed();
         return true;
+    }
+
+    /**
+     * 답이 필요 없는 알림을 지난 알림에 남긴다. 제목이 같은 앞의 것은 갈아 끼운다: 거듭 알리는 쪽이 다른 줄을 목록 밖으로 밀어내지 않게.
+     * 글은 저장하지 않는다 ({@link Past})
+     */
+    public void tell(String title) {
+        synchronized (this) { past.tell(++ids, clock.getAsLong(), title); }
+        changed();
     }
 
     private static void wipe(char[] c) { if (c != null) Arrays.fill(c, '\0'); }

@@ -2,6 +2,7 @@
 """앱의 소켓에 붙는 게스트 명령의 시험 (#70, ADR-0048). 앱 대신 가짜 소켓을 열고 진짜 스크립트를 돌린다. 우분투·폰 없이, 몇 초.
 usage: tools/rootfs/ext-ask-test.py
 """
+import json
 import os
 import pathlib
 import socket
@@ -122,6 +123,109 @@ class Bridge(Case):
         r = self.run_bridge("--check")
         self.assertEqual(1, r.returncode)
         self.assertIn(b"refused", r.stderr)
+
+
+class AskCase(Case):
+    """확장의 부탁을 받는 가짜 앱"""
+
+    def app(self, *answers):
+        """answers 를 차례로 답하는 가짜 앱"""
+        self.got, left = [], list(answers)
+
+        def handle(c):
+            self.got.append(json.loads(line(c)))
+            c.sendall(left.pop(0))
+        self.serve("ext.sock", handle)
+
+    def env(self, **more):
+        return {"PATH": os.environ["PATH"], "DECK_LANG": "en", "HOME": str(self.dir), "POCKETOP_EXT_SOCKET": str(self.dir / "ext.sock"), **more}
+
+
+class Ask(AskCase):
+    """확장의 명령 pocketop-ext"""
+
+    def ext(self, *args):
+        r = subprocess.run([sys.executable, LINUX / "pocketop-ext", *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, env=self.env())
+        return r.returncode, r.stdout
+
+    def test_부탁의_꼴과_끝_코드(self):
+        self.app(b"0\n", b"1\n", b"0\np\xc3\xa4ss \n x", b"2\n", b"0\n", b"3\n", b"4\n")
+        self.assertEqual((0, b""), self.ext("notify", "--title", "a", "b"))
+        self.assertEqual((1, b""), self.ext("confirm", "--title", "a", "--body", "b", "--timeout", "5"))
+        self.assertEqual((0, b"p\xc3\xa4ss \n x\n"), self.ext("secret", "--title", "a"))
+        self.assertEqual((2, b""), self.ext("secret", "--title", "a"))
+        self.assertEqual((0, b""), self.ext("share", "ssh-ed25519 AAAA"))
+        self.assertEqual((3, b""), self.ext("notify", "b"))
+        self.assertEqual((4, b""), self.ext("get", "session"))
+        self.assertEqual([{"do": "notify", "title": "a", "text": "b"}, {"do": "confirm", "title": "a", "body": "b", "timeout": 5},
+                          {"do": "secret", "title": "a"}, {"do": "secret", "title": "a"}, {"do": "share", "text": "ssh-ed25519 AAAA"},
+                          {"do": "notify", "text": "b"}, {"do": "get", "setting": "session"}], self.got)
+
+    def test_잘못_부르면_앱에_닿지_않고_6(self):
+        for args in ((), ("nope",), ("confirm",), ("secret",), ("notify",), ("confirm", "--title", "a", "--timeout", "x")):
+            self.assertEqual((6, b""), self.ext(*args), args)
+
+    def test_앱이_없거나_답_없이_끊기면_5(self):
+        self.assertEqual((5, b""), self.ext("notify", "x"))
+        self.app(b"")
+        self.assertEqual((5, b""), self.ext("secret", "--title", "x"))
+
+    def test_기다리다_죽으면_소켓이_닫힌다(self):
+        gone, asked = threading.Event(), threading.Event()
+
+        def handle(c):
+            line(c)
+            asked.set()
+            if c.recv(1) == b"":
+                gone.set()
+        self.serve("ext.sock", handle)
+        p = subprocess.Popen([sys.executable, LINUX / "pocketop-ext", "confirm", "--title", "a"], env=self.env(), stderr=subprocess.DEVNULL)
+        self.assertTrue(asked.wait(20))
+        self.assertFalse(gone.is_set())
+        p.terminate()
+        p.wait(10)
+        self.assertTrue(gone.wait(10))
+
+
+class SshExample(AskCase):
+    """예제 ssh 확장: 진짜 ssh-keygen 과"""
+    KEY = ".ssh/pocketop_example_ed25519"
+
+    def example(self):
+        bin_ = self.dir / "bin"
+        bin_.mkdir(exist_ok=True)
+        cmd = bin_ / "pocketop-ext"
+        if not cmd.exists():
+            cmd.symlink_to(LINUX / "pocketop-ext")
+        return subprocess.run([ROOT / "extensions/examples/ssh/bin/ssh-example"], stdin=subprocess.DEVNULL, capture_output=True, timeout=60,
+                              env=self.env(PATH="%s:%s" % (bin_, os.environ["PATH"])))
+
+    def opens(self, passphrase):
+        return subprocess.run(["ssh-keygen", "-y", "-P", passphrase, "-f", self.dir / self.KEY], capture_output=True).returncode == 0
+
+    def test_암호를_받아_만들고_공개키를_내보낸다(self):
+        word = "two  words \\ '\" 암호"
+        self.app(b"0\n" + word.encode(), b"0\n" + word.encode(), b"0\n", b"0\n", b"0\n")
+        r = self.example()
+        self.assertEqual((0, b""), (r.returncode, r.stdout), r.stderr)
+        self.assertEqual(["secret", "secret", "notify", "share"], [g["do"] for g in self.got])
+        self.assertTrue(self.opens(word))
+        self.assertFalse(self.opens(""))
+        self.assertEqual((self.dir / (self.KEY + ".pub")).read_text().strip(), self.got[-1]["text"])
+        self.assertNotIn("암호", json.dumps(self.got[2:], ensure_ascii=False))
+        # 있는 키는 다시 만들지 않는다
+        self.assertEqual(0, self.example().returncode)
+        self.assertEqual("share", self.got[-1]["do"])
+        self.assertEqual(5, len(self.got))
+
+    def test_거절하거나_다르면_키를_만들지_않는다(self):
+        for answers, code in (((b"1\n",), 1), ((b"2\n",), 2), ((b"3\n",), 3), ((b"0\nabcdef", b"0\nabcdeg", b"0\n"), 1),
+                              ((b"0\nabcdef", b"1\n"), 1), ((b"0\nabc", b"0\n"), 1)):
+            with self.subTest(answers):
+                (self.dir / "ext.sock").unlink(missing_ok=True)
+                self.app(*answers)
+                self.assertEqual(code, self.example().returncode)
+                self.assertFalse((self.dir / self.KEY).exists())
 
 
 if __name__ == "__main__":
