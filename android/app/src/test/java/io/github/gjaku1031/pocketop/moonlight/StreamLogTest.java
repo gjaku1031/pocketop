@@ -1,11 +1,13 @@
 package io.github.gjaku1031.pocketop.moonlight;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.TimeZone;
@@ -72,6 +74,22 @@ class StreamLogTest {
         now += DAY;
         log.add('I', "새날");
         assertEquals(1, lines(new File(dir(), "2025-12-06.log")).size());
+    }
+
+    /** 프레임을 받고 보내는 스레드가 부를 수 있다: 부른 자리에서는 파일도 만들지 않고 프레임 기록도 글로 바꾸지 않는다 */
+    @Test
+    void 부른_스레드는_줄만_세우고_쓰는_것은_기록_스레드가_한다() throws IOException {
+        List<Runnable> queue = new ArrayList<>();
+        StreamLog log = new StreamLog(dir(), 1 << 20, () -> now, queue::add);
+        int[] made = {0};
+        log.add('I', "한 줄");
+        log.bad("net", () -> { made[0]++; return "frame\n"; });
+        assertEquals(2, queue.size());
+        assertEquals(0, made[0]);
+        assertFalse(dir().exists());
+        queue.forEach(Runnable::run);
+        assertEquals(1, made[0]);
+        assertEquals(List.of("2025-12-05.log", "bad"), names(dir()));
     }
 
     @Test

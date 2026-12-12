@@ -22,7 +22,7 @@ class FrameTraceTest {
     private void arrive(int k) { arrive(k, k * FRAME_NS / MS, k * FRAME_NS); }
 
     private void arrive(int k, long pcMs, long receivedNs) {
-        trace.queued(pts(k), k, pcMs, receivedNs / MS, receivedNs + MS);
+        trace.queued(pts(k), k, pcMs, 0, receivedNs / MS, receivedNs + MS);
         lastNs = Math.max(lastNs, receivedNs + MS);
     }
 
@@ -144,7 +144,7 @@ class FrameTraceTest {
         trace.released(999_999, 5 * MS);
 
         assertEquals(1, summary().frames);
-        assertEquals("0,0,0,1000000,0,0,0", trace.csv().split("\n")[1]);
+        assertEquals("0,0,0,1000000,0,0,0,0,1000000", trace.csv().split("\n")[1]);
     }
 
     @Test
@@ -168,9 +168,9 @@ class FrameTraceTest {
 
         String[] lines = trace.csv().split("\n");
 
-        assertEquals("frame,pc_ms,received_ms,queued_ns,released_ns,latch_ns,present_ns", lines[0]);
-        assertEquals("0,0,0,1000000,11000000,0,0", lines[1]);
-        assertEquals("1,16,16,17666666,0,0,0", lines[2]);
+        assertEquals("frame,pc_ms,received_ms,queued_ns,released_ns,latch_ns,present_ns,host_us,assembled_ns", lines[0]);
+        assertEquals("0,0,0,1000000,11000000,0,0,0,1000000", lines[1]);
+        assertEquals("1,16,16,17666666,0,0,0,0,2000000", lines[2]);
     }
 
     @Test
@@ -187,9 +187,9 @@ class FrameTraceTest {
         trace.planned(999_999, 1 * MS, 2 * MS);    // 모르는 프레임: 버린다
 
         String[] lines = trace.csv().split("\n");
-        assertTrue(lines[1].endsWith(",20000000,37000000"), lines[1]);
-        assertTrue(lines[2].endsWith(",36000000,53000000"), lines[2]);
-        assertTrue(lines[3].endsWith(",0,0"), lines[3]);
+        assertTrue(lines[1].contains(",20000000,37000000,"), lines[1]);
+        assertTrue(lines[2].contains(",36000000,53000000,"), lines[2]);
+        assertTrue(lines[3].endsWith(",0,0,0,3000000"), lines[3]);
     }
 
     @Test
@@ -212,7 +212,7 @@ class FrameTraceTest {
         assertEquals(16384, FrameTrace.capacityFor(240));
 
         FrameTrace at120 = new FrameTrace(120);
-        for (int k = 0; k < 8192 + 10; k++) at120.queued(pts(k), k, k * 25L / 3, k * 25L / 3, k * FRAME_NS / 2);
+        for (int k = 0; k < 8192 + 10; k++) at120.queued(pts(k), k, k * 25L / 3, 0, k * 25L / 3, k * FRAME_NS / 2);
         assertEquals(8192, at120.summary(0, 0).frames);
         assertEquals(68.3, at120.summary(0, 0).seconds, 0.1);
     }
@@ -235,7 +235,7 @@ class FrameTraceTest {
         FrameTrace t = new FrameTrace(fps);
         for (int k = 0; k < n; k++) {
             long ns = Math.round(k * 1e9 / sessionHz);
-            t.queued(pts(k), k, ns / MS, ns / MS, ns);
+            t.queued(pts(k), k, ns / MS, 0, ns / MS, ns);
         }
         return t;
     }
@@ -352,10 +352,10 @@ class FrameTraceTest {
     void 최근_프레임의_PC_박자로_이어_붙은_60Hz_세션을_알아본다() {
         // 120fps 를 요청했는데 60Hz 세션에 이어 붙었다 (#270): 모든 간격이 요청의 두 배라 20초 검사는 답하지 못한다
         FrameTrace asked120 = new FrameTrace(120);
-        for (int k = 0; k < 60; k++) asked120.queued(pts(k), k, k * 1000L / 60, k * 17L, k * FRAME_NS);
+        for (int k = 0; k < 60; k++) asked120.queued(pts(k), k, k * 1000L / 60, 0, k * 17L, k * FRAME_NS);
         assertFalse(asked120.recentCadence().steady(), "이어진 짝이 60개보다 적으면 모른다");
         assertEquals("번호가 이어진 PC 프레임 간격 59개 (모자람)", asked120.recentCadence().toString());
-        for (int k = 60; k < 400; k++) asked120.queued(pts(k), k, k * 1000L / 60, k * 17L, k * FRAME_NS);
+        for (int k = 60; k < 400; k++) asked120.queued(pts(k), k, k * 1000L / 60, 0, k * 17L, k * FRAME_NS);
         FrameTrace.Cadence c = asked120.recentCadence();
         assertEquals(240, c.pairs, "최근 240장만 본다");
         assertTrue(c.farFrom(ASKED_120_NS, RelaunchDecision.FAR_PERCENT), c.toString());
@@ -366,28 +366,126 @@ class FrameTraceTest {
         long pc = 0;
         for (int k = 0; k < 400; k++) {
             pc += (k % 4 == 0 ? 8 : k % 4 == 1 ? 17 : k % 4 == 2 ? 25 : 8);
-            sparse.queued(pts(k), k, pc, pc, pc * MS);
+            sparse.queued(pts(k), k, pc, 0, pc, pc * MS);
         }
         assertFalse(sparse.recentCadence().farFrom(ASKED_120_NS, RelaunchDecision.FAR_PERCENT), sparse.recentCadence().toString());
 
         // 번호가 건너뛴 자리(잃은 프레임)는 짝으로 세지 않는다
         FrameTrace lossy = new FrameTrace(120);
-        for (int k = 0; k < 400; k++) lossy.queued(pts(k), k * 2, k * 25L / 3, 0, k * MS);
+        for (int k = 0; k < 400; k++) lossy.queued(pts(k), k * 2, k * 25L / 3, 0, 0, k * MS);
         assertFalse(lossy.recentCadence().steady());
     }
 
     @Test
     void 요약_한_줄에_단계마다의_수가_있다() {
-        for (int k = 0; k < 120; k++) { arrive(k); show(k); }
+        Flow f = new Flow(60);
+        for (int k = 0; k < 120; k++) { f.hostMs = k == 50 ? 5.1 : 5; f.add(); f.t.released(f.pts, f.queuedNs + 10 * MS); }
 
         assertEquals("프레임 흐름 2.0초 120장 | PC 간격 긴 것 0 | 받음 긴 것 0 · 몰림 0"
-                + " | 넣음→내보냄 10.0/10.0 ms(평균/최대), 화면으로 안 보냄 0, 내보냄 긴 것 0 · 몰림 0", summary().toString());
+                + " | 넣음→내보냄 10.0/10.0 ms(평균/최대), 화면으로 안 보냄 0, 내보냄 긴 것 0 · 몰림 0"
+                + " | 탓: PC 건너뜀 0 · PC 늦음 0 (최대 5.1 ms) · 디코더에 막힘 0 (기다림 합 0 · 최대 0.0 ms) · 망 늦음 0 · 망 몰림 0", f.summary().toString());
+    }
+
+    /** 프레임이 PC → 망 → 디코더 자리로 흐르는 모형. 한 스레드가 받고 넣으므로, 넣지 못하고 기다리는 동안 다음 장을 받지 못한다 */
+    private static final class Flow {
+        final FrameTrace t;
+        final double frameMs;
+        double hostMs = 5, netMs = 3, waitMs;
+        double pcMs = 1_000;
+        int number;
+        long pts, queuedNs;
+
+        Flow(int fps) { t = new FrameTrace(fps); frameMs = 1000.0 / fps; }
+
+        void add() {
+            double received = Math.max(pcMs + hostMs + netMs, queuedNs / 1e6);
+            pts = Math.max(pts + 1, (long) ((received + 0.5) * 1000));
+            queuedNs = pts * 1000 + (long) (waitMs * MS);
+            t.queued(pts, number++, (long) pcMs, (int) Math.round(hostMs * 10), (long) received, queuedNs);
+            pcMs += frameMs;
+        }
+
+        void add(int n) { for (int i = 0; i < n; i++) add(); }
+
+        FrameTrace.Summary summary() { return t.summary(queuedNs, 0); }
+    }
+
+    private static void blamed(FrameTrace.Summary s, int skipped, int late, int decoder, int net) {
+        assertEquals(java.util.List.of(skipped, late, decoder, net), java.util.List.of(s.pcSkipped, s.pcLate, s.decoderLate, s.netLate), s.toString());
+    }
+
+    @Test
+    void 망이_묶어_건네면_망_탓이다() {
+        Flow f = new Flow(120);
+        f.add(100);
+        // 30ms 막혔다가 밀린 것이 한꺼번에 온다
+        for (double held : new double[]{30, 22, 14, 6}) { f.netMs = 3 + held; f.add(); }
+        f.netMs = 3;
+        f.add(100);
+
+        blamed(f.summary(), 0, 0, 0, 1);
+        assertTrue(f.summary().netBunched >= 3, f.summary().toString());
+    }
+
+    @Test
+    void PC_가_한_장을_오래_만들면_늦게_받았어도_PC_탓이다() {
+        Flow f = new Flow(120);
+        f.add(100);
+        for (double held : new double[]{30, 22, 14, 6}) { f.hostMs = 5 + held; f.add(); }
+        f.hostMs = 5;
+        f.add(100);
+
+        blamed(f.summary(), 0, 1, 0, 0);
+        assertEquals(0, f.summary().netBunched, "밀렸던 것이 몰려 온 것도 PC 의 것이다");
+        assertEquals(35, f.summary().hostMaxMs, 0.01);
+    }
+
+    @Test
+    void 디코더가_자리를_안_줘_못_받은_것은_디코더_탓이다() {
+        Flow f = new Flow(120);
+        f.add(100);
+        f.waitMs = 30;
+        f.add();
+        f.waitMs = 0;
+        f.add(100);
+
+        blamed(f.summary(), 0, 0, 1, 0);
+        assertEquals(0, f.summary().netBunched);
+        assertEquals(30, f.summary().stallMaxMs, 0.01);
+        assertEquals(30, f.summary().stallSumMs, 0.01);
+    }
+
+    @Test
+    void PC_가_건너뛴_것과_망이_잃은_것을_번호로_가른다() {
+        Flow skipped = new Flow(120), lost = new Flow(120);
+        for (Flow f : new Flow[]{skipped, lost}) {
+            f.add(100);
+            f.pcMs += 2 * f.frameMs;
+        }
+        lost.number += 2;
+        skipped.add(100);
+        lost.add(100);
+
+        blamed(skipped.summary(), 1, 0, 0, 0);
+        blamed(lost.summary(), 0, 0, 0, 1);
+    }
+
+    @Test
+    void PC_가_쓴_시간을_모르면_망_탓으로_둔다() {
+        FrameTrace t = new FrameTrace(60);
+        for (int k = 0; k < 60; k++) {
+            long ns = (k * 16L + (k >= 30 ? 200 : 0)) * MS;
+            t.queued(ns / 1000, k, k * 16L, 0, ns / MS, ns);
+        }
+        FrameTrace.Summary s = t.summary(2_000 * MS, 0);
+        blamed(s, 0, 0, 0, 1);
+        assertEquals(1, s.netHoles);
     }
 
     @Test
     void 프레임이_없으면_빈_요약이다() {
         assertEquals(0, summary().frames);
-        assertEquals("frame,pc_ms,received_ms,queued_ns,released_ns,latch_ns,present_ns\n", trace.csv());
+        assertEquals("frame,pc_ms,received_ms,queued_ns,released_ns,latch_ns,present_ns,host_us,assembled_ns\n", trace.csv());
     }
 
     @Test
@@ -412,7 +510,7 @@ class FrameTraceTest {
     void 받음_구멍은_간직한_프레임의_PC_시각과_받은_시각으로_찾는다() {
         // #305: PC 는 16ms 마다, 폰은 100번째 앞에서 0.22초 못 받았다
         FrameTrace t = new FrameTrace(60);
-        for (int k = 0; k < 200; k++) t.queued(pts(k), k, 1_000 + k * 16L, 5_000 + k * 16L + (k >= 100 ? 220 : 0), k * FRAME_NS);
+        for (int k = 0; k < 200; k++) t.queued(pts(k), k, 1_000 + k * 16L, 0, 5_000 + k * 16L + (k >= 100 ? 220 : 0), k * FRAME_NS);
         java.util.List<WifiNap.Hole> h = t.netHoles();
         assertEquals(1, h.size());
         assertEquals(5_000 + 99 * 16L, h.get(0).atMs);

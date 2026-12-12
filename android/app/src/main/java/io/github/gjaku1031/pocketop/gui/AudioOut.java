@@ -70,18 +70,32 @@ public class AudioOut {
     /** 사람이 읽을 이름 */
     public static String label(AudioDeviceInfo d) {
         String name = String.valueOf(d.getProductName());
-        boolean opaque = name.isEmpty() || name.matches("[0-9]+");
+        if (name.isEmpty() || name.matches("[0-9]+")) return kind(d);
+        switch (d.getType()) {
+            case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP: case AudioDeviceInfo.TYPE_BLE_HEADSET: case AudioDeviceInfo.TYPE_BLE_SPEAKER:
+            case AudioDeviceInfo.TYPE_USB_DEVICE: case AudioDeviceInfo.TYPE_USB_HEADSET: case AudioDeviceInfo.TYPE_USB_ACCESSORY:
+                return kind(d) + " · " + name;
+            case AudioDeviceInfo.TYPE_HDMI: case AudioDeviceInfo.TYPE_HDMI_ARC: case AudioDeviceInfo.TYPE_HDMI_EARC:
+            case AudioDeviceInfo.TYPE_DOCK: case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER:
+            case AudioDeviceInfo.TYPE_WIRED_HEADPHONES: case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+                return kind(d);
+            default: return name;
+        }
+    }
+
+    /** 장치의 종류. 이름(사람 이름이 들 수 있다)은 넣지 않는다 */
+    public static String kind(AudioDeviceInfo d) {
         switch (d.getType()) {
             case AudioDeviceInfo.TYPE_HDMI: case AudioDeviceInfo.TYPE_HDMI_ARC: case AudioDeviceInfo.TYPE_HDMI_EARC:
                 return Texts.get(R.string.out_monitor);
             case AudioDeviceInfo.TYPE_DOCK: return Texts.get(R.string.out_dock);
             case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER: return Texts.get(R.string.out_speaker);
             case AudioDeviceInfo.TYPE_WIRED_HEADPHONES: case AudioDeviceInfo.TYPE_WIRED_HEADSET: return Texts.get(R.string.out_wired);
-            case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP: return Texts.get(R.string.out_bluetooth) + (opaque ? "" : " · " + name);
-            case AudioDeviceInfo.TYPE_BLE_HEADSET: case AudioDeviceInfo.TYPE_BLE_SPEAKER: return Texts.get(R.string.out_bluetooth_le) + (opaque ? "" : " · " + name);
+            case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP: return Texts.get(R.string.out_bluetooth);
+            case AudioDeviceInfo.TYPE_BLE_HEADSET: case AudioDeviceInfo.TYPE_BLE_SPEAKER: return Texts.get(R.string.out_bluetooth_le);
             case AudioDeviceInfo.TYPE_USB_DEVICE: case AudioDeviceInfo.TYPE_USB_HEADSET: case AudioDeviceInfo.TYPE_USB_ACCESSORY:
-                return Texts.get(R.string.out_usb) + (opaque ? "" : " · " + name);
-            default: return opaque ? Texts.get(R.string.out_other, d.getType()) : name;
+                return Texts.get(R.string.out_usb);
+            default: return Texts.get(R.string.out_other, d.getType());
         }
     }
 

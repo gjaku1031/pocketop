@@ -504,8 +504,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
      * 실제로 표시된 시각은 넘기지 않는다: 코덱의 표시 소식(OnFrameRenderedListener)은 S24U 에서 요청한 시각을 되돌려 줄 뿐이다 (F-22)
      */
     public interface DeckFrameTrace {
-        /** 프레임을 디코더에 넣는다 (수신 스레드). pcMs 는 스트림 PC 가 그 프레임에 찍은 시각, receiveMs 는 첫 패킷을 받은 시각 */
-        void queued(long ptsUs, int frameNumber, long pcMs, long receiveMs, long nowNs);
+        /** 프레임을 디코더에 넣는다 (수신 스레드). pcMs 는 스트림 PC 가 그 프레임에 찍은 시각, hostTenthMs 는 찍고 나서 보내기까지 쓴 시간(0.1ms, 모르면 0), receiveMs 는 첫 패킷을 받은 시각 */
+        void queued(long ptsUs, int frameNumber, long pcMs, int hostTenthMs, long receiveMs, long nowNs);
         /** 디코더가 내놓은 그 프레임을 화면으로 보냈다 (균형 페이싱은 Choreographer 스레드, 최저 지연은 렌더 스레드) */
         void released(long ptsUs, long nowNs);
     }
@@ -2575,7 +2575,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         // Deck: 프레임 흐름 기록 (#135). 넣기 전에 적는다: 넣은 뒤에 적으면 화면으로 보냈다는 소식이 먼저 올 수 있다
         DeckFrameTrace deckTrace = deckFrameTrace;
         if (deckTrace != null) {
-            deckTrace.queued(timestampUs, frameNumber, deckPcFrameTimeMs(), receiveTimeUs / 1000, System.nanoTime());
+            deckTrace.queued(timestampUs, frameNumber, deckPcFrameTimeMs(), frameHostProcessingLatency, receiveTimeUs / 1000, System.nanoTime());
         }
 
         if (!queueNextInputBuffer(timestampUs, codecFlags)) {

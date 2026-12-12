@@ -34,6 +34,12 @@ class StreamNamesTest {
     }
 
     @Test
+    void PC_의_앱_이름을_가린다() {
+        for (String app : new String[]{"Desktop", "Steam Big Picture", "지어낸 게임", "X"}) names.learnApp(app);
+        assertEquals("앱=<PC 앱> 없음: Desktop, Steam Big Picture, <PC 앱>, X", names.clean("앱=지어낸 게임 없음: Desktop, Steam Big Picture, 지어낸 게임, X"));
+    }
+
+    @Test
     void 모르는_주소도_모양으로_가린다() {
         assertEquals("failed to connect to /<주소> (port 47989) from /<주소>",
                 names.clean("failed to connect to /" + TUNNEL + " (port 47989) from /" + HOME));

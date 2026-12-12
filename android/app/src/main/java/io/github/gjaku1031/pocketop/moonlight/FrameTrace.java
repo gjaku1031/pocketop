@@ -8,9 +8,10 @@ import java.util.Locale;
  * 프레임 흐름 기록 (#135): 스트림 프레임 하나가 스트림 PC 에서 화면으로 나가기까지의 시각을 프레임마다 적어 둔다.
  * 끊김이 어느 단계에서 생겼는지 가르는 데 쓴다:
  * <ul>
- * <li>스트림 PC — PC 가 프레임에 찍은 시각의 간격이 벌어졌다 (캡처·인코더가 한 장을 건너뜀)
- * <li>망 — PC 간격은 고른데 받은 간격이 벌어졌다가 몰린다
- * <li>디코더·줄 — 디코더에 넣었는데 화면으로 보내지 않았거나 늦게 보냈다 (균형 페이싱은 박자를 기다리는 줄이 여기 든다)
+ * <li>스트림 PC — PC 가 프레임에 찍은 시각의 간격이 벌어졌다 (캡처·인코더가 한 장을 건너뜀). 또는 찍고 나서 보내기까지가 늘었다
+ * <li>망 — PC 는 고르게 보냈는데 받은 간격이 벌어졌다가 몰린다
+ * <li>디코더·줄 — 디코더에 넣었는데 화면으로 보내지 않았거나 늦게 보냈다 (균형 페이싱은 박자를 기다리는 줄이 여기 든다).
+ *     디코더가 자리를 내주지 않아 넣지 못하고 기다린 것도 여기다: 그동안 패킷을 받지 못해 다음 장이 늦게 받은 것으로 보인다 (F-105)
  * </ul>
  * 화면으로 보낸 뒤의 일(SurfaceFlinger 가 한 박자에 두 장을 받아 앞의 것을 버림, 한 박자 늦게 표시)은 여기서 보이지 않는다.
  * 코덱의 표시 소식(MediaCodec.OnFrameRenderedListener)은 S24U 에서 실제 표시 시각이 아니라 요청한 시각을 되돌려 주어
@@ -27,7 +28,7 @@ final class FrameTrace {
 
     /**
      * 요청한 fps 로 68초를 간직하는 칸 수 (#270: 60fps 기준 4096장이면 120fps 에서 34초뿐이라 moon-frames.sh 60 이 34초만 봤다).
-     * 60fps 이하는 4096. 한 장에 60바이트(long 7개 + int 1개): 60fps 240KiB, 120fps 480KiB, 240fps 960KiB
+     * 60fps 이하는 4096. 한 장에 64바이트(long 7개 + int 2개): 60fps 256KiB, 120fps 512KiB, 240fps 1MiB
      */
     static int capacityFor(int fps) {
         return (int) Math.max(CAPACITY_AT_60, ((long) CAPACITY_AT_60 * fps + 59) / 60);
@@ -43,6 +44,8 @@ final class FrameTrace {
     private final int netRun;
     private final long[] pts;
     private final int[] frame;
+    /** PC 가 찍고 나서 보내기까지 쓴 시간 (0.1ms). PC 가 알려 주지 않으면 0 */
+    private final int[] hostTenthMs;
     private final long[] pcMs;
     private final long[] receivedMs;
     private final long[] queuedNs;
@@ -59,6 +62,7 @@ final class FrameTrace {
         capacity = capacityFor(fps);
         pts = new long[capacity];
         frame = new int[capacity];
+        hostTenthMs = new int[capacity];
         pcMs = new long[capacity];
         receivedMs = new long[capacity];
         queuedNs = new long[capacity];
@@ -68,14 +72,16 @@ final class FrameTrace {
     }
 
     /**
-     * 프레임을 디코더에 넣는다. ptsUs 는 디코더에 준 타임스탬프(화면으로 보낼 때 이것으로 프레임을 찾는다, 늘 커진다),
-     * pcMs 는 스트림 PC 가 그 프레임에 찍은 시각(PC 시계), receivedMs 는 첫 패킷을 받은 시각
+     * 프레임을 디코더에 넣는다. ptsUs 는 디코더에 준 타임스탬프(화면으로 보낼 때 이것으로 프레임을 찾는다, 늘 커진다)이자 패킷을 다 모은
+     * 시각이다 (nowNs 와 같은 시계). pcMs 는 스트림 PC 가 그 프레임에 찍은 시각(PC 시계), hostTenthMs 는 PC 가 찍고 나서 보내기까지
+     * 쓴 시간(0.1ms, 모르면 0), receivedMs 는 첫 패킷을 받은 시각
      */
-    synchronized void queued(long ptsUs, int frameNumber, long pcMs, long receivedMs, long nowNs) {
+    synchronized void queued(long ptsUs, int frameNumber, long pcMs, int hostTenthMs, long receivedMs, long nowNs) {
         int i = (int) (count++ % capacity);
         pts[i] = ptsUs;
         frame[i] = frameNumber;
         this.pcMs[i] = pcMs;
+        this.hostTenthMs[i] = hostTenthMs;
         this.receivedMs[i] = receivedMs;
         queuedNs[i] = nowNs;
         releasedNs[i] = 0;
@@ -161,6 +167,8 @@ final class FrameTrace {
         for (int n = 0; n < kept; n++) {
             int i = (int) ((count - kept + n) % capacity);
             r.frame[n] = frame[i];
+            r.hostTenthMs[n] = hostTenthMs[i];
+            r.assembledNs[n] = pts[i] * 1_000;
             r.pcMs[n] = pcMs[i];
             r.receivedMs[n] = receivedMs[i];
             r.queuedNs[n] = queuedNs[i];
@@ -173,11 +181,13 @@ final class FrameTrace {
 
     /** 어느 한 순간의 프레임들 (오래된 것부터) */
     private static final class Rows {
-        final int[] frame;
-        final long[] pcMs, receivedMs, queuedNs, releasedNs, latchNs, presentNs;
+        final int[] frame, hostTenthMs;
+        final long[] assembledNs, pcMs, receivedMs, queuedNs, releasedNs, latchNs, presentNs;
 
         Rows(int n) {
             frame = new int[n];
+            hostTenthMs = new int[n];
+            assembledNs = new long[n];
             pcMs = new long[n];
             receivedMs = new long[n];
             queuedNs = new long[n];
@@ -207,7 +217,8 @@ final class FrameTrace {
             if (r.releasedNs[n] != 0) lastReleased = n;
         }
 
-        long heldSum = 0, heldMax = 0;
+        long heldSum = 0, heldMax = 0, stallSum = 0, stallMax = 0;
+        BadSpell.Cause after = BadSpell.Cause.NET;
         int released = 0, prevReleased = -1;
         for (int n = from; n < kept; n++) {
             if (n > from) {
@@ -215,7 +226,12 @@ final class FrameTrace {
                 long got = (r.receivedMs[n] - r.receivedMs[n - 1]) * 1_000_000L;
                 if (isLong(got)) s.receivedLong++;
                 else if (isBunched(got)) s.receivedBunched++;
+                after = blame(r, n, after, s);
             }
+            long stall = Math.max(0, r.queuedNs[n] - r.assembledNs[n]);
+            stallSum += stall;
+            stallMax = Math.max(stallMax, stall);
+            s.hostMaxMs = Math.max(s.hostMaxMs, r.hostTenthMs[n] / 10.0);
             if (r.releasedNs[n] == 0) {
                 if (n < lastReleased) s.notReleased++;
                 continue;
@@ -235,7 +251,41 @@ final class FrameTrace {
             s.heldAvgMs = heldSum / 1e6 / released;
             s.heldMaxMs = heldMax / 1e6;
         }
+        s.stallSumMs = stallSum / 1e6;
+        s.stallMaxMs = stallMax / 1e6;
         return s;
+    }
+
+    /**
+     * n 째 프레임을 받은 간격이 벌어졌거나 몰렸으면 누구 탓인지 센다 (#65, F-105). 벌어진 뒤의 몰림은 벌어지게 한 쪽의 것이다.
+     * @param after 앞에서 벌어진 간격의 탓. 고르게 받으면 망으로 돌아간다 (앞선 것 없이 몰린 것은 망이다)
+     */
+    private BadSpell.Cause blame(Rows r, int n, BadSpell.Cause after, Summary s) {
+        long pcGap = (r.pcMs[n] - r.pcMs[n - 1]) * 1_000_000L, got = (r.receivedMs[n] - r.receivedMs[n - 1]) * 1_000_000L;
+        boolean lost = r.frame[n] != r.frame[n - 1] + 1;   // 잃은 프레임만큼 벌어진 PC 간격은 PC 가 건너뛴 것이 아니다
+        if (isLong(pcGap) && !lost) {
+            s.pcSkipped++;
+            return BadSpell.Cause.PC;
+        }
+        if (isLong(got)) {
+            // 앞의 것보다 PC 가 더 쓴 시간, 앞의 것을 디코더에 넣느라 받지 못한 시간
+            long slower = r.hostTenthMs[n] == 0 || r.hostTenthMs[n - 1] == 0 ? 0 : (r.hostTenthMs[n] - r.hostTenthMs[n - 1]) * 100_000L;
+            long blocked = r.queuedNs[n - 1] - r.assembledNs[n - 1];
+            if (!lost && !isLong(got - slower)) {
+                s.pcLate++;
+                return BadSpell.Cause.PC;
+            }
+            if (!lost && !isLong(got - blocked)) {
+                s.decoderLate++;
+                return BadSpell.Cause.DECODER;
+            }
+            s.netLate++;
+            if (got >= WifiNap.HOLE_MIN_MS * 1_000_000L && got <= WifiNap.HOLE_MAX_MS * 1_000_000L) s.netHoles++;
+            return BadSpell.Cause.NET;
+        }
+        if (!isBunched(got)) return BadSpell.Cause.NET;
+        if (after == BadSpell.Cause.NET && !isBunched(pcGap)) s.netBunched++;
+        return after;
     }
 
     /**
@@ -433,16 +483,18 @@ final class FrameTrace {
      * 간직한 프레임을 오래된 것부터 한 줄씩 (tools/debug/moon-frames.py 가 읽는다).
      * 시각은 CLOCK_MONOTONIC (received 만 ms, pc 는 스트림 PC 의 시계 ms). 없는 시각은 0.
      * latch·present 는 자체 페이서가 정한 박자의 것 (집는 시각, 표시 시각: 기준 화면이 모니터면 모니터에 나오는 시각, #217).
-     * 실제로 그 박자에 표시됐는지는 SurfaceFlinger 통계가 말한다 (moon-frames.sh 의 `시각표→표시`)
+     * 실제로 그 박자에 표시됐는지는 SurfaceFlinger 통계가 말한다 (moon-frames.sh 의 `시각표→표시`).
+     * host 는 PC 가 찍고 나서 보내기까지 쓴 시간, assembled 는 패킷을 다 모은 시각 (queued 까지가 디코더의 자리를 기다린 시간)
      */
     String csv() {
         Rows r = snapshot();
-        StringBuilder sb = new StringBuilder(r.frame.length * 110 + 96);
-        sb.append("frame,pc_ms,received_ms,queued_ns,released_ns,latch_ns,present_ns\n");
+        StringBuilder sb = new StringBuilder(r.frame.length * 132 + 128);
+        sb.append("frame,pc_ms,received_ms,queued_ns,released_ns,latch_ns,present_ns,host_us,assembled_ns\n");
         for (int n = 0; n < r.frame.length; n++) {
             sb.append(r.frame[n]).append(',').append(r.pcMs[n]).append(',').append(r.receivedMs[n]).append(',')
                     .append(r.queuedNs[n]).append(',').append(r.releasedNs[n]).append(',')
-                    .append(r.latchNs[n]).append(',').append(r.presentNs[n]).append('\n');
+                    .append(r.latchNs[n]).append(',').append(r.presentNs[n]).append(',')
+                    .append(r.hostTenthMs[n] * 100).append(',').append(r.assembledNs[n]).append('\n');
         }
         return sb.toString();
     }
@@ -462,12 +514,20 @@ final class FrameTrace {
         int notReleased;
         /** 화면으로 보낸 시각의 간격이 긴 것·몰린 것 */
         int releasedLong, releasedBunched;
+        /** 벌어지거나 몰린 것을 누구 탓인지 가른 수 ({@link #blame}): PC 가 건너뜀, PC 가 늦게 보냄, 디코더에 막혀 늦게 받음, 망이 늦음·몰아 줌 */
+        int pcSkipped, pcLate, decoderLate, netLate, netBunched;
+        /** 망이 늦은 것 가운데 0.15~0.6초 빈 자리 (와이파이 쉼의 꼴, {@link WifiNap}) */
+        int netHoles;
+        /** 디코더가 자리를 내주기를 기다린 시간의 합과 가장 긴 것, PC 가 한 장에 쓴 가장 긴 시간 */
+        double stallSumMs, stallMaxMs, hostMaxMs;
 
         @Override public String toString() {
             return String.format(Locale.US, "프레임 흐름 %.1f초 %d장 | PC 간격 긴 것 %d | 받음 긴 것 %d · 몰림 %d"
-                            + " | 넣음→내보냄 %.1f/%.1f ms(평균/최대), 화면으로 안 보냄 %d, 내보냄 긴 것 %d · 몰림 %d",
+                            + " | 넣음→내보냄 %.1f/%.1f ms(평균/최대), 화면으로 안 보냄 %d, 내보냄 긴 것 %d · 몰림 %d"
+                            + " | 탓: PC 건너뜀 %d · PC 늦음 %d (최대 %.1f ms) · 디코더에 막힘 %d (기다림 합 %.0f · 최대 %.1f ms) · 망 늦음 %d · 망 몰림 %d",
                     seconds, frames, pcLong, receivedLong, receivedBunched,
-                    heldAvgMs, heldMaxMs, notReleased, releasedLong, releasedBunched);
+                    heldAvgMs, heldMaxMs, notReleased, releasedLong, releasedBunched,
+                    pcSkipped, pcLate, hostMaxMs, decoderLate, stallSumMs, stallMaxMs, netLate, netBunched);
         }
     }
 }

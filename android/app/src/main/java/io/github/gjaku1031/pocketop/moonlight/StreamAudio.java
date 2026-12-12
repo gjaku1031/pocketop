@@ -44,6 +44,8 @@ final class StreamAudio implements AudioRenderer {
     private AudioTrack track;
     /** 지금 보내는 장치의 이름 (로그·통계) */
     private volatile String device = "아직 없음";
+    /** 그 장치의 종류. 10초 기록에는 이것만 적는다: 이어폰의 이름에는 사람 이름이 든다 (#65) */
+    private volatile String kind = device;
     /** 받은 묶음, 밀려서 버린 묶음 (네이티브 소리 스레드만 쓴다) */
     private volatile long played, dropped;
     /** cleanup 직전의 underrun 수 (트랙이 없어진 뒤의 통계) */
@@ -112,6 +114,7 @@ final class StreamAudio implements AudioRenderer {
     private void route(String why) {
         String target = prefs.getString(AudioOut.PREF_TARGET, AudioOut.AUTO);
         AudioDeviceInfo want = AudioOut.resolve(am, target);
+        kind = want == null ? "시스템 기본" : AudioOut.kind(want);
         boolean ok;
         synchronized (lock) {
             if (track == null) return;
@@ -126,7 +129,7 @@ final class StreamAudio implements AudioRenderer {
     String summary() {
         int u;
         synchronized (lock) { u = track == null ? lastUnderruns : underruns(track); }
-        return String.format(Locale.US, "소리 %s, 묶음 %d 버림 %d underrun %d", device, played, dropped, u);
+        return String.format(Locale.US, "소리 %s, 묶음 %d 버림 %d underrun %d", kind, played, dropped, u);
     }
 
     private static int underruns(AudioTrack t) {

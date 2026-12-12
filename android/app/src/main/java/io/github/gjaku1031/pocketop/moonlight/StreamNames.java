@@ -13,7 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 문라이트 기록에서 PC 이름과 주소를 가린다 (#65). 기록은 문제 보고(#29)로 나갈 수 있다.
+ * 문라이트 기록에서 PC 이름·주소와 PC 에 깔린 앱(게임)의 이름을 가린다 (#65). 기록은 문제 보고(#29)로 나갈 수 있다.
  * 아는 PC 의 이름은 {@code PC-1a2b}(UUID 에서 만든 꼬리표: 같은 PC 인지는 알 수 있다)로, 아는 주소는 종류로 바꾼다.
  * 그 밖의 IP 주소(예외나 상류의 글에 든 것)는 모양으로 찾아 가린다. 엔진의 로그 줄은 모두 여기를 지나므로 줄마다 따로 챙기지 않아도 된다.
  */
@@ -36,6 +36,12 @@ final class StreamNames {
 
     /** 아직 모르는 PC 의 주소 (페어링할 때) */
     synchronized void learn(StreamPc.Endpoint e) { put(e.address, e.near() ? "<집 주소>" : "<다른 주소>"); }
+
+    /** PC 의 앱 이름. 어떤 게임을 하는지는 남의 일이다. Apollo 가 처음부터 넣어 두는 둘은 누구의 것도 아니라 그대로 둔다 */
+    synchronized void learnApp(String name) {
+        if (name == null || name.trim().length() < 3 || name.equalsIgnoreCase("Desktop") || name.equalsIgnoreCase("Steam Big Picture")) return;
+        put(name.trim(), "<PC 앱>");
+    }
 
     private void put(String word, String as) {
         if (as.equals(known.put(word.toLowerCase(Locale.ROOT), as))) return;

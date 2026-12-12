@@ -213,6 +213,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     @Override public void connect(StreamPc pc, StreamSettings settings, MoonlightStream.Events events) {
         disconnect();
         names.learn(pc);
+        names.learnApp(settings.app);
         // 모니터가 실제로 도는 주사율 (#270, F-39: Display 의 60.000004 가 아니다). 스트림이 연결을 시작할 때 읽은 값
         Link l = new Link(pc, settings, events, settings.monitorHz > 0 ? settings.monitorHz : (float) rate.hz());
         link = l;
@@ -838,7 +839,9 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             // 이름만 든 NvApp 을 넘기면 상류 NvConnection 이 목록에서 찾기는 하는데, launch 는 찾은 것이 아니라 처음의 빈 NvApp 으로
             // 보낸다 (launchNotRunningApp 이 streamConfig.getApp() 을 쓴다): appid=0, appuuid= 로 나가 Apollo 가 세션을 곧바로 끝낸다
             X509Certificate cert = certOf(pc);
-            NvApp pcApp = pickApp(open(cert), settings.app);
+            List<NvApp> apps = open(cert);
+            for (NvApp a : apps) names.learnApp(a.getAppName());   // 없는 앱이면 목록이 통째로 로그에 간다
+            NvApp pcApp = pickApp(apps, settings.app);
 
             // 같은 망인지 먼 길인지는 PC 주소로 정한다 (StreamRoute). 상류의 자동 판단은 활성 망이 VPN 이면 늘 원격이다
             // 같은 망으로 보이는 주소인데 와이파이로는 PC 가 없었으면(카페 와이파이와 회사 망의 대역이 같은 때) VPN 너머다
@@ -903,8 +906,8 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
 
             d.deckSetOnFirstFrame(this::onFirstFrame);
             d.deckSetFrameTrace(new MediaCodecDecoderRenderer.DeckFrameTrace() {
-                @Override public void queued(long ptsUs, int frameNumber, long pcMs, long receiveMs, long nowNs) {
-                    frames.queued(ptsUs, frameNumber, pcMs, receiveMs, nowNs);
+                @Override public void queued(long ptsUs, int frameNumber, long pcMs, int hostTenthMs, long receiveMs, long nowNs) {
+                    frames.queued(ptsUs, frameNumber, pcMs, hostTenthMs, receiveMs, nowNs);
                 }
                 @Override public void released(long ptsUs, long nowNs) { frames.released(ptsUs, nowNs); }
             });
@@ -1154,7 +1157,6 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             t.paced = paced;
             t.lost = n[2] - lostBefore;
             t.losses = n[3] - lossesBefore;
-            t.holes = frames.netHoles().size();
             lostBefore = n[2];
             lossesBefore = n[3];
             Map<BadSpell.Cause, String> causes = BadSpell.causes(t);
