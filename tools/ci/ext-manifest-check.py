@@ -704,6 +704,23 @@ def selftest():
             if satisfies(v, row["range"]):
                 fail(f"{v} 은(는) {row['range']} 에 맞지 않아야 함")
 
+    # 항목 이름은 낙타 표기 하나로. 자리 이름이 그대로 항목 이름이 되는 테마의 위젯 배치만 다르다
+    slots = set(schema_json["properties"]["widgets"]["items"]["properties"]["slot"]["enum"])
+
+    def names(node):
+        if isinstance(node, dict):
+            if isinstance(node.get("properties"), dict):
+                yield from node["properties"]
+            for child in node.values():
+                yield from names(child)
+        elif isinstance(node, list):
+            for child in node:
+                yield from names(child)
+
+    odd = sorted({n for n in names(schema_json) if n != "$schema" and n not in slots and not re.fullmatch(r"[a-z][A-Za-z0-9]*", n)})
+    if odd:
+        fail(f"스키마의 항목 이름이 낙타 표기가 아님: {odd}")
+
     fields = spec_fields()
     in_schema = set(schema_json["properties"]) - {"$schema"}
     if fields is not None and fields != in_schema:

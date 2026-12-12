@@ -4,7 +4,7 @@
   "title": "Pocketop 확장 manifest (apiVersion 1)",
   "description": "뜻과 규칙은 docs/extension-spec.md. 이 스키마가 못 잡는 규칙(id 가 겹침, 경로가 겹침, 우분투 없이 깔리는 확장의 제한 등)은 tools/ci/ext-manifest-check.py 가 본다. 쓰는 키워드는 일부러 적게 둔다: 앱 쪽 검사기를 손으로 짜도 되게.",
   "type": "object",
-  "required": ["apiVersion", "id", "name", "summary", "author", "version", "license", "min_app_version", "platforms", "needs", "permissions"],
+  "required": ["apiVersion", "id", "name", "summary", "author", "version", "license", "minAppVersion", "platforms", "needs", "permissions"],
   "additionalProperties": false,
   "patternProperties": { "^x-": {} },
   "properties": {
@@ -27,7 +27,7 @@
     "homepage": { "$ref": "#/$defs/httpsUrl" },
     "version": { "$ref": "#/$defs/version" },
     "license": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9.+()-]+( [A-Za-z0-9.+()-]+)*$" },
-    "min_app_version": { "$ref": "#/$defs/version" },
+    "minAppVersion": { "$ref": "#/$defs/version" },
     "platforms": {
       "type": "array",
       "minItems": 1,

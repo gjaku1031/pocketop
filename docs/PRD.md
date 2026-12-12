@@ -357,7 +357,7 @@ author: (메인테이너)
 version: 1.2.0
 license: GPL-3.0
 apiVersion: 1
-min_app_version: 1.0.0
+minAppVersion: 1.0.0
 platforms: [arm64-v8a]
 needs: { ubuntu: base }        # base | desktop
 capabilities: []               # 필요 능력 (예: reference-display)
@@ -380,7 +380,7 @@ uninstall: uninstall.sh
 data: [~/.local/share/deck-ssh]  # 제거 때 '같이 지우기'
 ```
 
-- 아티팩트 판 예시에 `apiVersion`·`min_app_version`·`platforms`·`capabilities`·`conflicts`·`settings`·`action` 을 더했다. 모두 기술 결정(17장)에서 정한 항목이다.
+- 아티팩트 판 예시에 `apiVersion`·`minAppVersion`·`platforms`·`capabilities`·`conflicts`·`settings`·`action` 을 더했다. 모두 기술 결정(17장)에서 정한 항목이다.
 - 명령은 셸 문자열이 아니라 argv 배열로 쓴다.
 - 타일 동작은 4종: 게스트 명령 · 폰 터미널 명령 · 모니터 앱 · 내장 기능 켜고 끄기.
 - 확장 이름·설명은 여러 언어로 쓴다.

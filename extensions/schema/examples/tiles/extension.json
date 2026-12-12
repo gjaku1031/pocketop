@@ -16,7 +16,7 @@
   },
   "version": "1.0.0",
   "license": "MIT",
-  "min_app_version": "1.0.0",
+  "minAppVersion": "1.0.0",
   "platforms": [
     "arm64-v8a"
   ],
