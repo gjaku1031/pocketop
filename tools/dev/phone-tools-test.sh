@@ -122,8 +122,18 @@ yes_ "그때는 새로 붙지 않는다" bash -c '! grep -q ^connect "$F/calls"'
 # 진짜 adb-probe.py 를 이 컴퓨터의 가짜 adbd 에: 인사에 답하는 포트만 낸다
 run python3 - "$dev/adb-probe.py" <<'P'
 import socket, subprocess, sys, threading
-def serve(answer):
-    s = socket.create_server(("127.0.0.1", 0))
+def pair():   # 나란한 두 포트: 사이에 남의 포트(같이 도는 다른 시험)가 끼지 않는다
+    for p in range(20000, 32000, 2):
+        try:
+            a = socket.create_server(("127.0.0.1", p))
+        except OSError:
+            continue
+        try:
+            return a, socket.create_server(("127.0.0.1", p + 1))
+        except OSError:
+            a.close()
+    sys.exit("나란히 빈 포트가 없음")
+def serve(s, answer):
     def loop():
         while True:
             c, _ = s.accept()
@@ -132,8 +142,9 @@ def serve(answer):
             c.close()
     threading.Thread(target=loop, daemon=True).start()
     return s.getsockname()[1]
-adbd, web = serve(b"STLS" + b"\0" * 20), serve(b"HTTP/1.1 400 Bad Request\r\n\r\n")
-got = subprocess.run([sys.argv[1], "127.0.0.1", str(min(adbd, web)), str(max(adbd, web))], capture_output=True, text=True).stdout.split()
+one, two = pair()
+adbd, web = serve(one, b"STLS" + b"\0" * 20), serve(two, b"HTTP/1.1 400 Bad Request\r\n\r\n")
+got = subprocess.run([sys.argv[1], "127.0.0.1", str(adbd), str(web)], capture_output=True, text=True).stdout.split()
 print("맞음" if got == [str(adbd)] else f"틀림 {got} adbd={adbd} web={web}")
 P
 is "포트 찾기: adbd 만 고른다" 0 맞음
@@ -253,6 +264,8 @@ phone "$T/good.wav"; vol true; run "$snd" mic 3 --no-play; is "음소거면 마�
 phone "$T/good.wav"; : > "$F/audio"; run "$snd" app 3; is "음량을 모르면 통과가 아니다" 3 "읽지 못함"
 phone "$T/good.wav"; echo 30 > "$F/sdk"; run "$snd" app 3; is "안드로이드 13 전의 폰" 3 "API 30"
 phone "$T/good.wav"; echo 30 > "$F/sdk"; run "$snd" mic 3 --no-play; is "마이크는 그 폰에서도 된다" 0 "마이크를 4초 켠다" "통과"
+phone "$T/good.wav"; touch "$F/release"; run "$snd" app 3 --wait 1; is "release 종류에는 시험음을 못 넣는다고 알린다" 3 "release 종류" "--no-play"; yes_ "폰에 보낸 것이 없다" [ ! -e "$F/sent" ]
+run "$snd" app 3 --no-play; is "release 종류에서도 다른 데서 튼 시험음은 잰다" 0 "sound-test: 통과"
 phone "$T/good.wav"; run "$snd" app 3 --any; is "시험음이 아닌 소리" 0 "소리가 나오는지만"
 phone "$T/good.wav"; echo "SecurityException: no" > "$F/rec"; run "$snd" app 3 --no-play; is "폰이 녹음을 막으면 까닭과 함께 3" 3 "SecurityException" "잴 수 없음"
 run "$snd" mic 10; is "마이크는 9초까지" 2 usage
