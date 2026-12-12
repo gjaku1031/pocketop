@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream.State;
 
+import io.github.gjaku1031.pocketop.text.TestTexts;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -1148,5 +1150,27 @@ class MoonlightStreamTest {
         assertTrue(stream.debug("wifinap seen").contains("떠 있음"));
         assertTrue(stream.wifiNapping());
         assertTrue(stream.debug("wifinap 모름").startsWith("쓰는 법"));
+    }
+
+    @Test
+    void 페어링이_됐는지는_보이는_글이_아니라_값으로_안다() {
+        stream.pair("192.0.2.10", "4821");
+        assertFalse(stream.pairedOk(), "아직 기다리는 중");
+        engine.pairResult.paired(FakeStreamEngine.pc("집PC", "192.0.2.10"));
+        assertTrue(stream.pairedOk());
+        stream.pair("192.0.2.10", "4822");
+        engine.pairResult.failed("PIN 이 달라요");
+        assertFalse(stream.pairedOk(), "앞의 성공이 남지 않는다");
+    }
+
+    @Test
+    void 켜진_채_언어를_바꾸면_떠_있던_상태_글도_바뀐다() {
+        stream.pair("192.0.2.10", "4821");
+        assertEquals("PC 의 Apollo·Sunshine 웹 화면(https://192.0.2.10:47990 의 PIN)에 PIN 4821 을 넣으세요", stream.message());
+        TestTexts.use("en");
+        assertEquals("Enter PIN 4821 in Apollo’s or Sunshine’s web page on the PC (PIN at https://192.0.2.10:47990)", stream.message());
+        stream.pair("192.0.2.10", "12a4");
+        for (StreamFailure.Reason r : StreamFailure.Reason.values()) assertFalse(r.text().matches("(?s).*[가-힣].*"), r.text());
+        assertFalse(StreamFailure.http(503).matches("(?s).*[가-힣].*"));
     }
 }

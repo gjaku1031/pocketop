@@ -25,6 +25,8 @@ public final class MoonlightCommands {
         String startPairing(String address) throws java.io.IOException;
         /** 페어링이 아직 도는 중인지 */
         boolean pairing();
+        /** 마지막으로 시작한 페어링이 됐는지 (상태 글은 언어마다 다르고 바로 연결 글로 바뀐다) */
+        boolean paired();
     }
 
     private MoonlightCommands() { }
@@ -98,7 +100,7 @@ public final class MoonlightCommands {
                         Thread.sleep(500);
                     }
                     String status = port.status();
-                    return status.contains("페어링했어요") ? Reply.ok(status) : Reply.fail("PIN 은 " + pin + " 이었어요. 결과: " + status);
+                    return port.paired() ? Reply.ok(status) : Reply.fail("PIN 은 " + pin + " 이었어요. 결과: " + status);
                 }));
     }
 }

@@ -771,7 +771,6 @@ io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	주소에 빈칸을 넣�
 io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	주소에 빈칸을 넣을 수 없어요
 io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	페어링을 그만뒀어요
 io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	페어링한 스트림 PC 를 Pocketop 의 목록에서 지운다 (PC 쪽 기기 목록은 PC 의 Apollo·Sunshine 웹 화면에서 지운다). 붙어 있던 PC 면 끊는다.
-io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	페어링했어요
 io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	할 일
 io/github/gjaku1031/pocketop/mcp/PacesetterCommands.java	Pocketop 을 이 폰의 무선 디버깅에 페어링한다 (기준 화면을 걸려면 한 번 필요). 폰에 '코드 입력' 알림이 뜨고 개발자 옵션이 열린다: 
 io/github/gjaku1031/pocketop/mcp/PacesetterCommands.java	기다리기를 그만뒀어요. 알림에 코드를 넣으면 페어링은 이어져요

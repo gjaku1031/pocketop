@@ -617,5 +617,6 @@ final class DeckMcp {
         }
 
         @Override public boolean pairing() { return onMain(() -> moon().state() == MoonlightStream.State.PAIRING); }
+        @Override public boolean paired() { return onMain(() -> moon().pairedOk()); }
     }
 }
