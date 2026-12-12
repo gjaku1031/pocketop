@@ -111,7 +111,6 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         @Override public void liftMouse() { mouse.retarget(); }
     }, new InputCapture.Apps() {
         @Override public void releaseInput() { session.apps().releaseInput(); }
-        @Override public void liftInput() { session.apps().liftInput(); }
         @Override public void fillRoute(KeyRoute.Input in) { session.apps().fillRoute(in); }
         @Override public void streamDisconnect() { session.apps().streamDisconnect(); }
         @Override public boolean pcCursor() {

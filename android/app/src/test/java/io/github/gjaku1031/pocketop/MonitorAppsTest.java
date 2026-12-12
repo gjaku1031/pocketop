@@ -14,6 +14,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,7 +53,8 @@ class MonitorAppsTest {
 
     private final FakeCompositor compositor = new FakeCompositor();
     private final List<String> committed = new ArrayList<>();
-    private final HangulInput.Composition text = new HangulInput(on -> { }).open(new HangulInput.Output() {
+    private final HangulInput hangul = new HangulInput(on -> { });
+    private final HangulInput.Composition text = hangul.open(new HangulInput.Output() {
         @Override public void commit(String t) { committed.add(t); }
         @Override public void preedit(String composing) { }
     });
@@ -163,6 +165,33 @@ class MonitorAppsTest {
 
         apps.key(KeyRoute.Kind.GUI, guiKey(16, false));   // 이미 뗐다
         assertEquals(List.of(), log);
+    }
+
+    @Test
+    void 잡기를_놓으면_데스크탑에_눌러_둔_키도_떼고_그_뒤에_온_뗌은_보내지_않는다() {
+        // Ctrl+Alt+Shift+K 로 키보드 잡기를 끌 때: 수식키 셋은 게스트에 눌려 있고, 그 뗌은 안드로이드로 가서 데스크탑에 오지 않는다 (#98)
+        apps.key(KeyRoute.Kind.GUI, guiKey(29, true));    // Ctrl
+        apps.key(KeyRoute.Kind.GUI, guiKey(56, true));    // Alt
+        apps.key(KeyRoute.Kind.GUI, guiKey(42, true));    // Shift
+        log.clear();
+
+        apps.releaseInput();
+        assertEquals(Set.of("gui key 29 ↑", "gui key 56 ↑", "gui key 42 ↑"), Set.copyOf(log));
+        assertEquals(3, log.size(), log.toString());
+
+        log.clear();
+        apps.key(KeyRoute.Kind.GUI, guiKey(29, false));   // 같은 단축키로 다시 잡은 뒤에 온 진짜 뗌
+        assertEquals(List.of(), log, "이미 뗐다");
+    }
+
+    @Test
+    void 잡기를_놓으면_데스크탑으로_조합_중이던_글자를_확정한다() {
+        hangul.setHangul(true);
+        apps.key(KeyRoute.Kind.GUI, new MonitorApps.Key(0, 19, 1, true, false, 0, 0, 0, 0, HangulInput.Key.letter('r')));
+        assertEquals(List.of(), committed, "조합 중");
+
+        apps.releaseInput();
+        assertEquals(List.of("ㄱ"), committed);
     }
 
     @Test
