@@ -33,6 +33,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -273,7 +274,7 @@ public final class Extensions {
             } catch (Misfit e) {
                 throw new ShownFailure(Texts.get(R.string.ext_dep_misfit, other, e.why.get()), e);
             }
-        }).stream().map(c -> ready.get(c.id())).toList();
+        }).stream().map(c -> ready.get(c.id())).collect(Collectors.toList());
         port.writeOwnedFiles();
         GuestEngine.Answer free = engine(Stream.concat(Stream.of("check"), all.stream().map(r -> r.bundle.dir.getPath())).toArray(String[]::new));
         checkCancelled();   // 그만두기가 엔진을 껐으면 답이 없다: 안드로이드가 끈 것과 가린다
@@ -284,7 +285,7 @@ public final class Extensions {
             return allowed(root, all);
         }
         Log.i(TAG, "확인을 기다림: " + id + " " + root.candidate.version() + " " + root.digest + (all.size() > 1 ? " 외 " + (all.size() - 1) : ""));
-        Outcome answer = ask(Consent.request(item(root, installed), all.stream().filter(r -> r != root).map(r -> item(r, installed)).toList()));
+        Outcome answer = ask(Consent.request(item(root, installed), all.stream().filter(r -> r != root).map(r -> item(r, installed)).collect(Collectors.toList())));
         Log.i(TAG, id + " 확인 → " + answer);
         return answer == Outcome.ALLOWED ? allowed(root, all) : refused(switch (answer) {
             case NO_LOCK -> Texts.get(R.string.notice_no_lock_text);
@@ -348,7 +349,7 @@ public final class Extensions {
             if (r != root) args.add("--auto");   // 이미 깔린 것을 올릴 때는 엔진이 전의 표시를 지킨다
         }
         Runnable release = port.awake();
-        Runnable up = port.hold(all.stream().map(r -> r.candidate.id()).toList());
+        Runnable up = port.hold(all.stream().map(r -> r.candidate.id()).collect(Collectors.toList()));
         try {
             GuestEngine.Answer a = engine(args.toArray(new String[0]));
             if (a.end() != GuestEngine.End.DONE) {
@@ -359,7 +360,7 @@ public final class Extensions {
                 return new Result(true, Texts.get(work.done, Consent.name(root.candidate.manifest())), r.lines);
             }
             List<String> lines = new ArrayList<>(before);
-            if (all.size() > 1) lines.add(Texts.get(R.string.ext_with_installed, String.join(", ", all.stream().filter(r -> r != root).map(r -> r.candidate.id()).toList())));
+            if (all.size() > 1) lines.add(Texts.get(R.string.ext_with_installed, String.join(", ", all.stream().filter(r -> r != root).map(r -> r.candidate.id()).collect(Collectors.toList()))));
             lines.addAll(EngineText.lines(a.json()));
             return new Result(true, Texts.get(work.done, Consent.name(root.candidate.manifest())), lines);
         } finally {

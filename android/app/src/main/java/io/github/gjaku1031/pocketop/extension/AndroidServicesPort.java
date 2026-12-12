@@ -11,7 +11,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
@@ -74,7 +74,7 @@ public final class AndroidServicesPort implements Services.Port {
         }, "deck-ext-" + key.name()).start();
     }
 
-    @Override public List<Integer> marked(Predicate<String> mark) { return MarkedProcesses.find(Path.of("/proc"), mark); }
+    @Override public List<Integer> marked(Predicate<String> mark) { return MarkedProcesses.find(Paths.get("/proc"), mark); }
     @Override public void signal(int pid, boolean kill) { android.os.Process.sendSignal(pid, kill ? android.os.Process.SIGNAL_KILL : 15); }
     @Override public long now() { return SystemClock.elapsedRealtime(); }
     @Override public void pause(long ms) { SystemClock.sleep(ms); }

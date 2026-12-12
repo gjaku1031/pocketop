@@ -176,7 +176,7 @@ public final class Services {
     private void settle() {
         Map<String, Records.Entry> installed = port.installed();
         Map<Key, Records.Program> want = wanted(installed);
-        stop(runs.values().stream().filter(r -> !r.program.equals(want.get(r.key))).toList());
+        stop(runs.values().stream().filter(r -> !r.program.equals(want.get(r.key))).collect(Collectors.toList()));
         boolean ubuntuOff = !on || allHeld > 0;
         started.entrySet().removeIf(s -> ubuntuOff || s.getValue() && !desktop || !installed.containsKey(s.getKey().ext()));
         want.forEach((key, p) -> {

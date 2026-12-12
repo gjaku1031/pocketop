@@ -13,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 확장 하나를 깔거나 올릴 때 함께 깔거나 올려야 하는 것을 고른다 (규격 3.4, 5.2, 결정 21). 고를 수 없으면 까닭을 {@link ShownFailure} 로 던진다.
@@ -82,15 +83,15 @@ final class Dependencies {
     private Node node(String id) {
         Candidate c = picked.get(id);
         Records.Entry e = installed.get(id);
-        if (c != null) return new Node(id, c.version(), c.origin(), Depend.of(c.manifest()).stream().filter(d -> !d.optional() || optional.contains(d.id())).toList(),
+        if (c != null) return new Node(id, c.version(), c.origin(), Depend.of(c.manifest()).stream().filter(d -> !d.optional() || optional.contains(d.id())).collect(Collectors.toList()),
                 Manifest.strings(c.manifest().json(), "conflicts"));
-        return e == null ? null : new Node(id, e.version(), root.origin(), e.depends().stream().filter(d -> !d.optional()).toList(), e.conflicts());
+        return e == null ? null : new Node(id, e.version(), root.origin(), e.depends().stream().filter(d -> !d.optional()).collect(Collectors.toList()), e.conflicts());
     }
 
     private List<Node> nodes() {
         Set<String> ids = new LinkedHashSet<>(picked.keySet());
         ids.addAll(installed.keySet());
-        return ids.stream().map(this::node).toList();
+        return ids.stream().map(this::node).collect(Collectors.toList());
     }
 
     /** 어긋난 의존 하나를 하나 더 골라 맞춘다. 어긋난 것이 없으면 false */
