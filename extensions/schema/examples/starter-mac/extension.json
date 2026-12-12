@@ -101,5 +101,6 @@
     }
   ],
   "install": "install.sh",
-  "uninstall": "uninstall.sh"
+  "uninstall": "uninstall.sh",
+  "reload": "reload.sh"
 }

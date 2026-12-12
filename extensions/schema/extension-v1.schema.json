@@ -59,6 +59,12 @@
           "uniqueItems": true,
           "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9+.-]{1,99}$" }
         },
+        "scriptPackages": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9+.-]{1,99}$" }
+        },
         "network": { "type": "boolean" },
         "camera": { "type": "boolean" },
         "microphone": { "type": "boolean" },
@@ -242,6 +248,7 @@
     },
     "install": { "$ref": "#/$defs/bundlePath" },
     "uninstall": { "$ref": "#/$defs/bundlePath" },
+    "reload": { "$ref": "#/$defs/bundlePath" },
     "commands": {
       "type": "array",
       "maxItems": 16,
@@ -278,7 +285,7 @@
       "maxLength": 40
     },
     "extensionId": {
-      "description": "점 없는 이름은 공식 목록 전용, 그 밖은 <저장소 소유자>.<이름>",
+      "description": "점 없는 이름은 공식 목록 전용. 목록 밖 확장은 <저장소 소유자>.<이름>, 공식 목록은 둘 다 쓴다",
       "type": "string",
       "pattern": "^([a-z0-9]+(-[a-z0-9]+)*\\.)?[a-z][a-z0-9]*(-[a-z0-9]+)*$",
       "minLength": 2,
@@ -343,9 +350,9 @@
       "maxLength": 200
     },
     "icon": {
-      "description": "nf:<16진 코드> (앱에 든 Nerd Font 글리프) 또는 묶음 안 PNG",
+      "description": "nf:<16진 코드 4~5자리> (앱에 든 Nerd Font 글리프) 또는 묶음 안 PNG (512 px 까지)",
       "type": "string",
-      "pattern": "^(nf:[0-9a-f]{4,6}|(?!.*(^|/)\\.\\.?(/|$))[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\\.png)$",
+      "pattern": "^(nf:[0-9a-f]{4,5}|(?!.*(^|/)\\.\\.?(/|$))[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\\.png)$",
       "maxLength": 200
     },
     "guestPath": {

@@ -33,6 +33,8 @@ MANIFEST = "extension.json"
 MAX_MANIFEST = 256 * 1024
 MAX_BUNDLE = 8 * 1024 * 1024
 MAX_FILES = 2000
+MAX_ICON = 512     # 아이콘 PNG 의 가로세로 (px)
+MAX_IMAGE = 8192   # 그 밖의 그림
 BUNDLE_NAME = re.compile(r"[A-Za-z0-9_.-]+\Z")
 ASSETS = "assets"
 
@@ -43,7 +45,9 @@ RULES = {
     "unique-id": "한 목록 안에서 id(자산은 name)가 겹침",
     "self-reference": "depends·conflicts 에 자기 id, 또는 같은 확장이 둘에 다 있음",
     "reserved-id": "pocketop 은 앱의 이름이라 확장 id 로 쓸 수 없음",
-    "no-ubuntu": "needs.ubuntu 가 none 이면 install·uninstall·permissions.apt·permissions.files 를 쓸 수 없음",
+    "reserved-name": "확장의 이름은 앱의 이름 Pocketop 으로 시작할 수 없음",
+    "no-ubuntu": "needs.ubuntu 가 none 이면 install·uninstall·reload·permissions.apt·permissions.scriptPackages·permissions.files 를 쓸 수 없음",
+    "script-packages": "permissions.scriptPackages 는 install 이 있어야 하고 permissions.apt 와 겹칠 수 없음",
     "path-overlap": "선언한 경로가 서로 겹침",
     "reserved-path": "확장이 선언할 수 없는 경로",
     "setting-default": "설정 항목의 기본값·범위가 맞지 않음",
@@ -305,6 +309,9 @@ def cross(m):
 
     if me == "pocketop" or me.startswith("pocketop."):
         add("/id", "reserved-id", RULES["reserved-id"])
+    for lang, text in m["name"].items():
+        if text.strip().casefold().startswith("pocketop"):
+            add(f"/name/{lang}", "reserved-name", RULES["reserved-name"])
     depends = [d["id"] for d in m.get("depends", [])]
     for i, d in enumerate(depends):
         if d == me:
@@ -319,10 +326,17 @@ def cross(m):
 
     perms = m["permissions"]
     if m["needs"]["ubuntu"] == "none":
-        for at, present in (("/install", "install" in m), ("/uninstall", "uninstall" in m),
-                            ("/permissions/apt", bool(perms.get("apt"))), ("/permissions/files", bool(perms.get("files")))):
+        for at, present in (("/install", "install" in m), ("/uninstall", "uninstall" in m), ("/reload", "reload" in m),
+                            ("/permissions/apt", bool(perms.get("apt"))), ("/permissions/scriptPackages", bool(perms.get("scriptPackages"))),
+                            ("/permissions/files", bool(perms.get("files")))):
             if present:
                 add(at, "no-ubuntu", RULES["no-ubuntu"])
+
+    elif perms.get("scriptPackages") and "install" not in m:
+        add("/permissions/scriptPackages", "script-packages", "install 스크립트가 없음")
+    for i, name in enumerate(perms.get("scriptPackages", [])):
+        if name in perms.get("apt", []):
+            add(f"/permissions/scriptPackages/{i}", "script-packages", f"{name} 이(가) apt 에도 있음")
 
     declared = [(f"/permissions/files/{i}/path", f["path"]) for i, f in enumerate(perms.get("files", []))]
     declared += [(f"/data/{i}", p) for i, p in enumerate(m.get("data", []))]
@@ -384,7 +398,7 @@ def cross(m):
                 elif owner != "pocketop" and owner not in depends:
                     add(at, "layout-reference", f"{owner} 에 의존하지 않음 (depends 에 넣는다. optional 이어도 된다)")
 
-    scripts = [("/install", m.get("install")), ("/uninstall", m.get("uninstall")), ("/icon", m.get("icon"))]
+    scripts = [("/install", m.get("install")), ("/uninstall", m.get("uninstall")), ("/reload", m.get("reload")), ("/icon", m.get("icon"))]
     scripts += [(f"/tiles/{i}/icon", t["icon"]) for i, t in enumerate(m.get("tiles", []))]
     for t, theme in enumerate(m.get("themes", [])):
         scripts += [(f"/themes/{t}/desktop/{k}", theme.get("desktop", {}).get(k)) for k in ("apply", "revert")]
@@ -408,7 +422,11 @@ def check_manifest(schema, path):
 
 # ---------- 묶음 ----------
 def bundle_files(folder):
-    """[(상대 경로, 실행 파일인가)] 와 문제들. git 이 아는 폴더면 git 이 아는 파일과 권한으로 (커밋에서 받은 것과 같게)"""
+    """[(상대 경로, 실행 파일인가)] 와 문제들. git 이 아는 폴더면 git 이 아는 파일과 권한으로 (커밋에서 받은 것과 같게).
+
+    내용은 어느 길이든 작업 폴더에서 읽는다: 커밋하지 않은 수정이 있으면 커밋의 해시와 다르다.
+    묶음의 파일에 .gitattributes 로 export-ignore·export-subst·줄 끝 바꾸기를 걸 수 없는 까닭도 같다 (규격 2장)
+    """
     folder = Path(folder)
     problems, files = [], []
     try:
@@ -457,6 +475,14 @@ def digest(folder, files):
     return h.hexdigest()
 
 
+def png_size(path):
+    """PNG 머리에서 (가로, 세로). PNG 가 아니면 None. jpg·webp 의 크기는 여기서 보지 않는다 (엔진이 본다)"""
+    head = Path(path).read_bytes()[:24]
+    if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        return None
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
 def check_bundle(schema, folder):
     """(묶음 해시 또는 None, [(자리, 규칙, 글)])"""
     folder = Path(folder)
@@ -474,7 +500,7 @@ def check_bundle(schema, folder):
     if len(have) > MAX_FILES:
         errors.append(("/", "bundle", f"파일 {len(have)} 개: {MAX_FILES} 개까지"))
     if m:
-        need = [(f"/{k}", m[k], True) for k in ("install", "uninstall") if k in m]
+        need = [(f"/{k}", m[k], True) for k in ("install", "uninstall", "reload") if k in m]
         need += [(f"/commands/{i}", f"bin/{c}", True) for i, c in enumerate(m.get("commands", []))]
         icons = [("/icon", m["icon"])] if "icon" in m else []
         icons += [(f"/tiles/{i}/icon", t["icon"]) for i, t in enumerate(m.get("tiles", []))]
@@ -494,6 +520,13 @@ def check_bundle(schema, folder):
                 errors.append((at, "bundle", f"{rel}: 묶음에 없음"))
             elif executable and not have[rel]:
                 errors.append((at, "bundle", f"{rel}: 실행 권한이 없음"))
+            elif rel.endswith(".png"):
+                limit = MAX_ICON if at.endswith("/icon") else MAX_IMAGE
+                size = png_size(folder / rel)
+                if size is None:
+                    errors.append((at, "bundle", f"{rel}: PNG 가 아님"))
+                elif max(size) > limit:
+                    errors.append((at, "bundle", f"{rel}: {size[0]}x{size[1]} px, {limit} px 까지"))
     return (None if errors else digest(folder, files)), errors
 
 
@@ -649,7 +682,8 @@ def selftest():
         (b / MANIFEST).write_text(json.dumps(m), encoding="utf-8")
         (b / "install.sh").write_text("#!/bin/sh\n")
         (b / "bin/hello-note").write_text("#!/bin/sh\n")
-        (b / "icons/term.png").write_bytes(b"\x89PNG")
+        png = lambda w, h: b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + w.to_bytes(4, "big") + h.to_bytes(4, "big")
+        (b / "icons/term.png").write_bytes(png(64, 64))
         _, errors = check_bundle(schema, b)
         if sorted(e[0] for e in errors) != ["/commands/0", "/install"] or any("실행 권한" not in e[2] for e in errors):
             fail(f"묶음: 실행 권한 없는 두 파일이 걸려야 하는데 {errors}")
@@ -687,6 +721,14 @@ def selftest():
             fail("묶음: 링크가 걸려야 함")
         (b / "icons/term.png").unlink()
         (b / "icons/term.png").write_bytes(b"\x89PNG")
+        if not any("PNG 가 아님" in e[2] for e in check_bundle(schema, b)[1]):
+            fail("묶음: 머리가 잘린 PNG 가 걸려야 함")
+        (b / "icons/term.png").write_bytes(png(MAX_ICON, MAX_ICON + 1))
+        if not any(f"{MAX_ICON} px 까지" in e[2] for e in check_bundle(schema, b)[1]):
+            fail("묶음: 큰 아이콘이 걸려야 함")
+        (b / "icons/term.png").write_bytes(png(MAX_ICON, MAX_ICON))
+        if check_bundle(schema, b)[1]:
+            fail("묶음: 상한에 딱 맞는 아이콘은 통과해야 함")
         (b / ASSETS).mkdir()
         (b / ASSETS / "big.bin").write_bytes(b"0")
         if not any(ASSETS in e[2] for e in check_bundle(schema, b)[1]):

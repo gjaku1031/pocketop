@@ -28,6 +28,9 @@
       "htop",
       "foot"
     ],
+    "scriptPackages": [
+      "ghostty"
+    ],
     "files": [
       {
         "path": "/etc/profile.d/hello-tiles.sh"

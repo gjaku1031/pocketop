@@ -69,5 +69,13 @@
   {"name": "two-wallpaper-settings", "base": "wallpaper", "set": {"/settings/-": {"id": "second", "type": "image", "label": {"en": "Second"}, "deck": "wallpaper"}}, "rule": "single-wallpaper", "at": "/settings/2/deck"},
   {"name": "install-script-from-assets", "base": "tiles", "set": {"/install": "assets/install.sh"}, "rule": "script-in-bundle", "at": "/install"},
   {"name": "icon-from-assets", "base": "ssh", "set": {"/icon": "assets/icon.png"}, "rule": "script-in-bundle", "at": "/icon"},
-  {"name": "snake-case-field", "base": "ssh", "set": {"/min_app_version": "1.0.0"}, "remove": ["/minAppVersion"], "rule": "schema", "at": "/min_app_version"}
+  {"name": "snake-case-field", "base": "ssh", "set": {"/min_app_version": "1.0.0"}, "remove": ["/minAppVersion"], "rule": "schema", "at": "/min_app_version"},
+  {"name": "icon-code-too-long", "base": "tiles", "set": {"/tiles/0/icon": "nf:ffffff"}, "rule": "schema", "at": "/tiles/0/icon"},
+  {"name": "name-is-app-name", "base": "widgets", "set": {"/name/en": "Pocketop"}, "rule": "reserved-name", "at": "/name/en"},
+  {"name": "name-starts-with-app-name", "base": "widgets", "set": {"/name/ko": " pocketop 설정"}, "rule": "reserved-name", "at": "/name/ko"},
+  {"name": "no-ubuntu-reload-script", "base": "game-streaming", "set": {"/reload": "reload.sh"}, "rule": "no-ubuntu", "at": "/reload"},
+  {"name": "no-ubuntu-script-packages", "base": "theme-mac", "set": {"/permissions": {"scriptPackages": ["ghostty"]}}, "rule": "no-ubuntu", "at": "/permissions/scriptPackages"},
+  {"name": "reload-from-assets", "base": "starter-mac", "set": {"/reload": "assets/reload.sh"}, "rule": "script-in-bundle", "at": "/reload"},
+  {"name": "script-packages-without-install", "base": "ssh", "set": {"/permissions/scriptPackages": ["ghostty"]}, "rule": "script-packages", "at": "/permissions/scriptPackages"},
+  {"name": "script-packages-also-in-apt", "base": "tiles", "set": {"/permissions/scriptPackages": ["ghostty", "htop"]}, "rule": "script-packages", "at": "/permissions/scriptPackages/1"}
 ]
