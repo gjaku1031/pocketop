@@ -438,7 +438,13 @@ def report_timestats(text, out=sys.stdout):
               " 먼저 표시되면 시각표가 듣지 않은 것. 다른 페이싱의 시각표는 보낸 시각이나 디코더에 넣은 시각이다)")
         l2p = x["hist"].get("latch2present", {})
         if l2p:
-            p(f"  집힌 뒤 표시까지: 한 박자 {count(l2p, 0, 24)} · 두 박자 넘게 {count(l2p, 25)}"
+            # 문턱은 1.5 박자 (60Hz 25ms, 120Hz 12.5ms). 칸은 내림한 ms 라 60Hz 의 24ms 까지가 한 박자다
+            try:
+                edge = int(1500 / float(x.get("displayRefreshRate", "60").split()[0]))
+            except (ValueError, ZeroDivisionError, IndexError):
+                edge = 25
+            late, all_ = count(l2p, edge), sum(l2p.values())
+            p(f"  집힌 뒤 표시까지: 한 박자 {all_ - late} · 두 박자 넘게 {late} ({100 * late / max(1, all_):.1f}%, 문턱 {edge}ms)"
               " (두 박자는 SurfaceFlinger·HWC 가 그 프레임을 한 박자 늦게 내보낸 것 — 같은 화면의 다른 레이어를 본다)")
     # 같은 앱의 다른 레이어: 영상과 같은 화면에 함께 올라가 표시를 늦출 수 있다 (모니터 창을 다시 그리는 커서, F-23)
     uids = {x.get("uid") for x in video}

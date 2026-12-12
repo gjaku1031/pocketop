@@ -139,6 +139,21 @@ adb shell dumpsys SurfaceFlinger --hwclayers                           # 모니�
 
 `gui "pace off|on|commit [오프셋us]"` 로 박자 방식을 바꿔 견준다. 기본은 `commit` 이고 값은 다시 띄워도 남으니 끝나면 되돌린다.
 `gui "pace raw [초]"` 는 fence 하나하나를 `gui/pace-raw.tsv` 에 적는다. 열의 뜻은 `cpp/deckpace/pace_record.h` 에 있다.
+같은 기록에 포인터 이동·게스트의 새 장·SurfaceFlinger 로 보낸 때도 들어간다. `tools/debug/content-lag.py <pace-raw.tsv>` 가 창 끌기·호버 같은 게스트 화면이 표시되기까지를 단계로 나눈다 (게스트 장 도착 → 보냄 → 집음 → 표시). 커서 화살표는 아래 `mouse lag` 로 따로 잰다.
+
+#### 한 장 밀림 ([F-80](FINDINGS.md#f-80))
+
+`집음→표시 한 박자 N장 · 두 박자 넘게 M장 (밀림) · 줄에 선 장 K` 줄이 데스크탑의 밀린 장과, 보낸 뒤 한 박자 넘게 못 집힌 장을 10초마다 센다. 기준 화면이 폰이면 이 수도 폰 화면의 것이다 ([F-24](FINDINGS.md#f-24)).
+
+| 볼 것 | 재는 법 |
+|---|---|
+| 데스크탑 | `gui "pace raw 40 12"` → `tools/debug/stuffing.py <pace-raw.tsv>` |
+| 커서 레이어 | `gui "mouse lag 40 12"` → `tools/debug/stuffing.py <mouse-lag.tsv>` (안드로이드 15 부터) |
+| 문라이트 영상 | `tools/debug/moon-frames.sh` 의 `집힌 뒤 표시까지` 줄 |
+
+따로 확인하려면 SF 통계(`dumpsys SurfaceFlinger --timestats`)의 `droiddeck_wayland_game` 레이어를 본다. `latch2present` 가 밀림, `post2present` 에서 그것을 뺀 것이 줄이다.
+
+밀림은 아무것도 안 바꿔도 있다 없다 한다. 두 가지를 견줄 때는 번갈아 여러 번 재고, `stuffed_time_pct` 만이 아니라 `holes`(멈춤)와 `lost`(건너뛴 장)까지 본다.
 
 ### 게임 스트리밍
 

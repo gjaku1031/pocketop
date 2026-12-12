@@ -1,5 +1,5 @@
 #!/bin/bash
-# 폰 없이 도는 분석 스크립트(pace-jank.py, moon-frames.py)의 시험. usage: tools/debug/test.sh
+# 폰 없이 도는 분석 스크립트(pace-jank.py, moon-frames.py, content-lag.py, stuffing.py)의 시험. usage: tools/debug/test.sh
 # testdata/pace-old.log 는 `모니터 기준 끊김` 줄이 없던 때의 실측, pace-new.log 는 새 줄 모양(믿는 10초 둘, 못 믿는 10초 둘),
 # pace-guest-*.log 는 게스트가 보낸 장 수.
 set -euo pipefail
@@ -70,6 +70,16 @@ if grep -qF "분당 0.0" <<<"$out"; then bad "믿는 줄 0 인데 분당 0.0 을
 echo "== moon-frames.py: 만든 기록으로"
 rc=0; out=$(python3 "$here/moon-frames.py" --selftest 2>&1) || rc=$?
 has "자체 시험" "moon-frames.py 자체 시험 통과"
+code "자체 시험의 종료 코드" 0
+
+echo "== stuffing.py: 만든 기록으로"
+rc=0; out=$(python3 "$here/stuffing.py" --selftest 2>&1) || rc=$?
+has "자체 시험" "stuffing selftest 통과"
+code "자체 시험의 종료 코드" 0
+
+echo "== content-lag.py: 만든 기록으로"
+rc=0; out=$(python3 "$here/content-lag.py" --selftest 2>&1) || rc=$?
+has "자체 시험" "content-lag selftest 통과"
 code "자체 시험의 종료 코드" 0
 
 if [ "$fail" = 0 ]; then echo "모두 통과"; else echo "실패 있음"; exit 1; fi
