@@ -78,6 +78,6 @@ target_link_options(moonlight-core PRIVATE "-Wl,--exclude-libs,ALL" "-Wl,-z,max-
 
 # Deck (#64): 스트림 소켓을 와이파이에 묶는다. common-c 와 enet 이 부르는 socket() 을 모두 deck_network.c 로 돌린다:
 # 상류 파일을 고치지 않고, 상류가 소켓을 더해도 빠지지 않는다
-target_sources(moonlight-core PRIVATE deck_network.c)
+target_sources(moonlight-core PRIVATE deck_network.c deck_stats.c)
 target_link_libraries(moonlight-core PRIVATE android)
 target_link_options(moonlight-core PRIVATE "-Wl,--wrap=socket")

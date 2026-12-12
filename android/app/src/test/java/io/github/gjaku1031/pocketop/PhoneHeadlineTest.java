@@ -97,16 +97,17 @@ class PhoneHeadlineTest {
 
     @Test void 와이파이_쉼은_키보드_잡기_다음() {
         // #305: 사용자 12-06 의 글을 한 줄에 들게 줄인 것. 지금 보는 영상이 끊기는 까닭이라 우분투·기준 화면보다 앞
-        assertEquals("LTE 때문에 와이파이가 쉬어요 — 모바일 데이터 끄기", head.text(quiet().wifiNap(true)));
-        assertNull(head.text(quiet().wifiNap(false)));
-        List<String> ls = lines(new State(true, Guest.MISSING, PacesetterStatus.APPLIED, false).wifiNap(true).keyboardOff(true));
+        assertEquals("LTE 때문에 와이파이가 쉬어요 — 모바일 데이터 끄기", head.text(quiet().wifiNap(true, true)));
+        assertEquals("LTE 때문에 와이파이가 쉬어요 — 공유기 5GHz 채널 바꾸기", head.text(quiet().wifiNap(true, false)), "이미 꺼 둔 모바일 데이터를 끄라고 하지 않는다 (#65)");
+        assertNull(head.text(quiet().wifiNap(false, true)));
+        List<String> ls = lines(new State(true, Guest.MISSING, PacesetterStatus.APPLIED, false).wifiNap(true, true).keyboardOff(true));
         assertEquals(List.of(CLAUDE_WAITING, KEYBOARD_OFF, WIFI_NAP, "우분투 없음 — adb 로 설치"), ls,
                 "키보드 잡기를 바꿔도 와이파이 쉼은 남는다");
     }
 
     @Test void VPN_탓_손실은_와이파이_쉼_다음() {
         // #64: 앱을 VPN 에서 통째로 빼라고 하지 않는다 (VPN 으로 ssh 하는 길이 끊긴다)
-        assertEquals(List.of(KEYBOARD_OFF, WIFI_NAP, VPN_LOSS), lines(quiet().vpnLoss(true).wifiNap(true).keyboardOff(true)));
+        assertEquals(List.of(KEYBOARD_OFF, WIFI_NAP, VPN_LOSS), lines(quiet().vpnLoss(true).wifiNap(true, true).keyboardOff(true)));
         assertNull(head.text(quiet().vpnLoss(false)));
     }
 

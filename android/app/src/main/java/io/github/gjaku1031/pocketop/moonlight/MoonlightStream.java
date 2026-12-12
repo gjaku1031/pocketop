@@ -300,6 +300,9 @@ public final class MoonlightStream {
      */
     public boolean wifiNapping() { return nap.showing(engine.elapsedMs()); }
 
+    /** 와이파이 쉼 글의 할 일: 모바일 데이터가 켜져 있었으면 true (끄기), 아니면 false (공유기 채널 바꾸기) */
+    public boolean napMobileData() { return nap.mobileData(); }
+
     /** 폰 머리줄에 VPN 탓 손실 글을 띄운다 (#64): 알린 지 {@value WifiNap#SHOW_MS}ms 안. 나머지는 {@link #wifiNapping} 과 같다 */
     public boolean vpnLosing() { return vpn.showing(engine.elapsedMs()); }
 
@@ -699,7 +702,7 @@ public final class MoonlightStream {
                 return "PC 커서 확인 시작 (결과는 로그 'PC 커서 확인:' 줄)";
             }
             // 와이파이 쉼 (#305): 빈 값 = 머리줄 글이 떠 있는지와 모바일 데이터, seen = 본 것으로 친다 (머리줄 확인용:
-            // 통계 스레드의 판정은 건너뛰고, 모바일 데이터 조건은 본다)
+            // 통계 스레드의 판정은 건너뛴다. 글은 지금 모바일 데이터가 켜졌는지에 따른다)
             case "wifinap": {
                 if (a.length > 1 && a[1].equals("seen")) napSeen();
                 else if (a.length > 1) return "쓰는 법: wifinap [seen]";
@@ -843,20 +846,15 @@ public final class MoonlightStream {
     }
 
     /**
-     * 와이파이 쉼을 봤다 (#305): 모바일 데이터가 켜져 있으면 머리줄 글을 켜고(이미 켜져 있으면 그대로), 마지막으로 본 지
-     * {@value WifiNap#SHOW_MS}ms 뒤에 끄도록 다시 본다 (그 사이 또 봤으면 그때 건 것이 끈다. 깊은 잠으로 늦게 돌아도 글은
-     * {@link #wifiNapping} 이 깨어 있는 시계로 가린다).
-     * 모바일 데이터가 꺼져 있거나 모르면 알리지 않는다: 글의 할 일(모바일 데이터 끄기)이 틀린다. 꺼진 채 셀룰러가 붙는 때(통화·문자의 IMS)는
-     * 공개 API 로 가를 수 없어 따로 알리지 않는다
+     * 와이파이 쉼을 봤다 (#305): 머리줄 글을 켜고(이미 켜져 있으면 그대로), 마지막으로 본 지 {@value WifiNap#SHOW_MS}ms 뒤에 끄도록
+     * 다시 본다 (그 사이 또 봤으면 그때 건 것이 끈다. 깊은 잠으로 늦게 돌아도 글은 {@link #wifiNapping} 이 깨어 있는 시계로 가린다).
+     * 모바일 데이터가 꺼져 있어도 통화·문자(IMS)로 LTE 가 붙을 때 쉰다: 그때는 할 일이 달라 글이 다르다 (#65, {@link #napMobileData}).
+     * 켜졌는지 모르면 꺼진 때의 글을 쓴다: 공유기 채널 바꾸기는 어느 쪽이든 맞다
      */
     private void napSeen() {
-        Boolean data = engine.mobileDataOn();
-        if (data == null || !data) {
-            engine.log("와이파이 쉼: 모바일 데이터가 " + (data == null ? "켜졌는지 몰라" : "꺼져 있어") + " 머리줄에 알리지 않는다");
-            return;
-        }
-        boolean was = wifiNapping();
-        nap.seen(engine.elapsedMs());
+        boolean data = Boolean.TRUE.equals(engine.mobileDataOn());
+        boolean was = wifiNapping() && nap.mobileData() == data;
+        nap.seen(engine.elapsedMs(), data);
         engine.later(WifiNap.SHOW_MS, () -> { if (!wifiNapping()) changed(); });
         if (!was) changed();
     }

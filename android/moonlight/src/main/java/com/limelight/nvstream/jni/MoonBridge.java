@@ -359,6 +359,9 @@ public class MoonBridge {
      */
     public static native void deckSetNetwork(long networkHandle);
 
+    /** Deck: 이 연결의 {키프레임 요청 수, 되살린 영상 패킷 수} (#65, deck_stats.c) */
+    public static native long[] deckVideoCounters();
+
     public static native void stopConnection();
 
     public static native void interruptConnection();

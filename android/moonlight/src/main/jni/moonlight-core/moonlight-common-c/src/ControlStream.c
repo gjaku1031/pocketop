@@ -130,6 +130,8 @@ static uint64_t firstFrameTimeMs;
 
 static atomic_uint lastEnetRtt;
 static atomic_uint lastEnetRttVariance;
+// Deck: 이 연결에서 PC 에 키프레임을 청한 수 (#65, deck_stats.c 가 읽는다)
+atomic_uint DeckIdrFrameRequests;
 
 static LINKED_BLOCKING_QUEUE referenceFrameControlQueue;
 static LINKED_BLOCKING_QUEUE frameFecStatusQueue;
@@ -383,6 +385,7 @@ int initializeControlStream(void) {
 
     atomic_store_explicit(&lastEnetRtt, 0, memory_order_relaxed);
     atomic_store_explicit(&lastEnetRttVariance, 0, memory_order_relaxed);
+    atomic_store_explicit(&DeckIdrFrameRequests, 0, memory_order_relaxed);   // Deck
 
     lastGoodFrame = 0;
     lastSeenFrame = 0;
@@ -1876,6 +1879,7 @@ static void requestIdrFrameFunc(void* context) {
 
         // Request the IDR frame
         requestIdrFrame();
+        atomic_fetch_add_explicit(&DeckIdrFrameRequests, 1, memory_order_relaxed);   // Deck
     }
 }
 

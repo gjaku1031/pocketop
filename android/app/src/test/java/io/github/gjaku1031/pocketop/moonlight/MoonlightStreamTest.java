@@ -1121,18 +1121,22 @@ class MoonlightStreamTest {
     }
 
     @Test
-    void 모바일_데이터가_꺼져_있거나_모르면_알리지_않는다() {
+    void 모바일_데이터가_꺼져_있어도_알리고_할_일만_바꾼다() {
+        int[] changes = {0};
         streaming();
+        stream.setListener(() -> changes[0]++);
         engine.mobileData = false;
         engine.events.wifiNap();
-        assertFalse(stream.wifiNapping(), "글의 할 일(모바일 데이터 끄기)이 틀린다");
-        assertTrue(engine.notes.get(engine.notes.size() - 1).contains("꺼져 있어"), engine.notes.toString());
+        assertTrue(stream.wifiNapping());
+        assertFalse(stream.napMobileData());
         engine.mobileData = null;
         engine.events.wifiNap();
-        assertFalse(stream.wifiNapping());
+        assertFalse(stream.napMobileData(), "모르면 꺼진 때의 글: 공유기 채널 바꾸기는 어느 쪽이든 맞다");
+        assertEquals(1, changes[0]);
         engine.mobileData = true;
         engine.events.wifiNap();
-        assertTrue(stream.wifiNapping());
+        assertTrue(stream.napMobileData());
+        assertEquals(2, changes[0], "떠 있는 글이 달라지면 다시 그린다");
     }
 
     @Test

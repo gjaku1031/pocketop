@@ -1,12 +1,12 @@
 package io.github.gjaku1031.pocketop.moonlight;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.List;
 import java.util.TimeZone;
 
@@ -15,38 +15,76 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** 문라이트 기록 파일 (#340): 줄마다 시각·수준, 한도를 넘으면 .1 로 한 번 돌린다 */
+/** 문라이트 기록 폴더 (#340·#65): 날짜별 14일, 나빠진 때의 프레임 기록 20개 */
 class StreamLogTest {
-    @TempDir File dir;
+    private static final long DAY = 86_400_000L, START = 1_764_900_000_123L;   // 2025-12-05 02:00:00.123 UTC
+    @TempDir File root;
     private TimeZone saved;
+    private long now = START;
 
     @BeforeEach void utc() { saved = TimeZone.getDefault(); TimeZone.setDefault(TimeZone.getTimeZone("UTC")); }
     @AfterEach void back() { TimeZone.setDefault(saved); }
+
+    private File dir() { return new File(root, "moonlight/log"); }   // 폴더가 없어도 만든다
+    private StreamLog log(long maxDayBytes) { return new StreamLog(dir(), maxDayBytes, () -> now, Runnable::run); }
 
     private static List<String> lines(File f) throws IOException {
         return Files.readAllLines(f.toPath(), StandardCharsets.UTF_8);
     }
 
-    @Test
-    void 줄마다_시각과_수준을_붙인다() throws IOException {
-        File f = new File(dir, "moonlight/stream.log");   // 폴더가 없어도 만든다
-        StreamLog log = new StreamLog(f, 1 << 20, () -> 1_764_900_000_123L, Runnable::run);
-        log.add('I', "연결 시작: win-pc");
-        log.add('W', "스트림 끝: 망 끊김");
-        assertEquals(List.of("12-05 02:00:00.123 I 연결 시작: win-pc", "12-05 02:00:00.123 W 스트림 끝: 망 끊김"), lines(f));
+    private static List<String> names(File dir) {
+        String[] n = dir.list();
+        Arrays.sort(n);
+        return List.of(n);
     }
 
     @Test
-    void 한도를_넘으면_앞_파일을_돌리고_새로_쓴다() throws IOException {
-        File f = new File(dir, "stream.log");
-        StreamLog log = new StreamLog(f, 60, () -> 0L, Runnable::run);   // 줄 하나 35바이트: 파일마다 한 줄씩만 든다
-        log.add('I', "하나 aaaaaa");
-        log.add('I', "둘 bbbbbbbb");
-        log.add('I', "셋 cccccccc");
-        log.add('I', "넷 dddddddd");
-        // 가장 새 줄은 stream.log, 그 앞은 .1, 더 앞의 줄은 버려져 둘 합쳐 한도의 두 배를 넘지 않는다
-        assertEquals(List.of("01-01 00:00:00.000 I 넷 dddddddd"), lines(f));
-        assertEquals(List.of("01-01 00:00:00.000 I 셋 cccccccc"), lines(new File(dir, "stream.log.1")));
-        assertFalse(new File(dir, "stream.log.2").exists());
+    void 줄마다_시각과_수준을_붙여_그날의_파일에_쓴다() throws IOException {
+        StreamLog log = log(1 << 20);
+        log.add('I', "연결 시작");
+        log.add('W', "스트림 끝: 망 끊김");
+        now += DAY;
+        log.add('I', "다음 날");
+        assertEquals(List.of("12-05 02:00:00.123 I 연결 시작", "12-05 02:00:00.123 W 스트림 끝: 망 끊김"), lines(new File(dir(), "2025-12-05.log")));
+        assertEquals(List.of("12-06 02:00:00.123 I 다음 날"), lines(new File(dir(), "2025-12-06.log")));
+    }
+
+    @Test
+    void 열나흘치만_두고_남의_파일은_건드리지_않는다() throws IOException {
+        StreamLog log = log(1 << 20);
+        log.add('I', "첫날");
+        Files.writeString(new File(dir(), "메모.txt").toPath(), "x");
+        for (int i = 1; i < 20; i++) {
+            now += DAY;
+            log.add('I', i + "일 뒤");
+        }
+        List<String> left = names(dir());
+        assertEquals(StreamLog.KEEP_DAYS + 1, left.size(), left.toString());
+        assertEquals("2025-12-11.log", left.get(0));
+        assertEquals("2025-12-24.log", left.get(StreamLog.KEEP_DAYS - 1));
+    }
+
+    @Test
+    void 하루_한도를_넘으면_그날은_더_쓰지_않고_다음_날_다시_쓴다() throws IOException {
+        StreamLog log = log(40);
+        for (int i = 0; i < 9; i++) log.add('I', "같은 줄");
+        assertEquals(2, lines(new File(dir(), "2025-12-05.log")).size());
+        now += DAY;
+        log.add('I', "새날");
+        assertEquals(1, lines(new File(dir(), "2025-12-06.log")).size());
+    }
+
+    @Test
+    void 나빠진_때의_프레임_기록은_최근_스무_개만_둔다() throws IOException {
+        StreamLog log = log(1 << 20);
+        assertEquals("bad/20251205-020000-net.csv", log.bad("net", () -> "frame\n1\n"));
+        assertEquals(List.of("frame", "1"), lines(new File(dir(), "bad/20251205-020000-net.csv")));
+        for (int i = 0; i < 24; i++) {
+            now += 60_000;
+            log.bad("pc", () -> "frame\n");
+        }
+        List<String> left = names(new File(dir(), "bad"));
+        assertEquals(StreamLog.KEEP_BAD, left.size());
+        assertEquals("20251205-020500-pc.csv", left.get(0));
     }
 }

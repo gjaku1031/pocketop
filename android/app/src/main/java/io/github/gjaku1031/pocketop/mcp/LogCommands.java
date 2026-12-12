@@ -21,7 +21,7 @@ public final class LogCommands {
     public interface Port {
         /** logcat 의 Deck(이 앱 uid) 줄들, 오래된 것부터. tag 는 태그 정규식 (null 이면 전부) */
         List<String> logcat(String tag) throws IOException;
-        /** 앱 files/ 아래 로그 파일의 끝부분 줄들. 파일이 없으면 null */
+        /** 앱 files/ 아래 로그 파일의 끝부분 줄들. 파일이 없으면 null. 경로가 / 로 끝나면 그 폴더의 날짜별 .log 가운데 새것 둘 (자정 뒤에도 앞이 보이게) */
         List<String> file(String path) throws IOException;
         /** 진단용 로그 파일을 다운로드/Deck 에 만든다. 돌려주는 값: 저장한 자리 */
         String export() throws IOException;
@@ -41,7 +41,7 @@ public final class LogCommands {
         SOURCES.put("terminal", new Source(R.string.log_terminal, "Deck(Herdr|Keys|Ghostty|Session)"));
         SOURCES.put("desktop", new Source(R.string.log_desktop, "DeckGui|DeckAudio|DroidDeckWayland"));
         SOURCES.put("moonlight", new Source(R.string.log_moonlight, "DeckMoonlight"));
-        SOURCES.put("moonlight_file", new Source(R.string.log_moonlight_file, "file:moonlight/stream.log"));
+        SOURCES.put("moonlight_file", new Source(R.string.log_moonlight_file, "file:moonlight/log/"));
         SOURCES.put("update", new Source(R.string.log_update, "DeckUpdate"));
         SOURCES.put("pacesetter", new Source(R.string.log_pacesetter, "DeckPacesetter"));
         SOURCES.put("mcp", new Source(R.string.log_mcp, "DeckMcp|Deck"));

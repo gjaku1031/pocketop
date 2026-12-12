@@ -16,6 +16,7 @@ import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.RouteInfo;
+import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.opengl.EGL14;
 import android.opengl.EGLConfig;
@@ -26,6 +27,7 @@ import android.opengl.GLES20;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.system.ErrnoException;
 import android.system.OsConstants;
@@ -70,6 +72,7 @@ import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -104,12 +107,8 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     private static final int EARLY_RATE_SECONDS = 30;
     /** 프레임마다의 기록을 남기는 파일 (files/ 아래). 디버그 인텐트 frames 가 덮어쓴다 (#135) */
     private static final String FRAMES_FILE = "moonlight/frames.csv", KEYTIME_FILE = "moonlight/keytime.csv";
-    /**
-     * 문라이트 기록 파일 (#340, files/ 아래)과 한도. 10초마다 세 줄(≈1.3KB)이라 4MB 면 한 파일에 하루쯤, .1 까지 이틀쯤 남는다.
-     * MCP {@code log_read moonlight_file} 이 읽는다
-     */
-    static final String STREAM_LOG = "moonlight/stream.log";
-    private static final long STREAM_LOG_MAX = 4L << 20;
+    /** 문라이트 기록 폴더 (#340·#65, files/ 아래, {@link StreamLog}). MCP {@code log_read moonlight_file} 이 읽는다 */
+    static final String STREAM_LOG = "moonlight/log";
     /**
      * 기다림의 상한. 상류의 pair·launch·resume·cancel 요청은 읽기 시간 제한이 없어, PC 가 답하지 않으면 끝나지 않는다.
      * 페어링은 사용자가 PC 까지 가서 PIN 을 넣을 시간, 연결은 Apollo 가 가상 디스플레이를 만들고 앱을 띄울 시간을 준다
@@ -142,6 +141,8 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         return t;
     });
     private final StreamLog file;
+    /** 기록에서 PC 이름과 주소를 가린다 (#65) */
+    private final StreamNames names = new StreamNames();
 
     /**
      * 스트림 PC 클립보드로 보내는 스레드 (#87). 연결 일꾼(worker)과 따로: 연결 준비(최대 30초)에 막혀 늦지 않고,
@@ -198,12 +199,20 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         this.prefs = this.app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         this.offMonitor = offMonitor;
         this.rate = rate;
-        this.file = new StreamLog(new File(this.app.getFilesDir(), STREAM_LOG), STREAM_LOG_MAX, System::currentTimeMillis, fileLog);
+        this.file = new StreamLog(new File(this.app.getFilesDir(), STREAM_LOG), StreamLog.MAX_DAY_BYTES, System::currentTimeMillis, fileLog);
+        // 예전 판의 기록에는 PC 이름과 주소가 그대로 있다
+        fileLog.execute(() -> {
+            for (String old : new String[]{"stream.log", "stream.log.1"}) {
+                File f = new File(this.app.getFilesDir(), "moonlight/" + old);
+                if (f.exists() && !f.delete()) Log.w(TAG, "예전 기록 파일을 지우지 못함: " + old);
+            }
+        });
     }
 
     // ================= MoonlightStream.Engine =================
     @Override public void connect(StreamPc pc, StreamSettings settings, MoonlightStream.Events events) {
         disconnect();
+        names.learn(pc);
         // 모니터가 실제로 도는 주사율 (#270, F-39: Display 의 60.000004 가 아니다). 스트림이 연결을 시작할 때 읽은 값
         Link l = new Link(pc, settings, events, settings.monitorHz > 0 ? settings.monitorHz : (float) rate.hz());
         link = l;
@@ -273,6 +282,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
 
     @Override public void pair(StreamPc.Endpoint e, String pin, MoonlightStream.PairResult result) {
         cancelPair();
+        names.learn(e);
         PairJob job = new PairJob(result);
         pairing = job;
         main.postDelayed(job.timeout, PAIR_TIMEOUT_MS);
@@ -285,7 +295,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                 if (job.cancelled) return;
                 String info = http.getServerInfo(true);
                 ComputerDetails d = http.getComputerDetails(info);
-                info("페어링 시작: " + d.name + " (" + e.address + ") — PC 에서 PIN 입력을 기다림");
+                info("페어링 시작: " + e.address + " — PC 에서 PIN 입력을 기다림");
                 PairingManager pm = http.getPairingManager();
                 PairingManager.PairState st = pm.pair(info, pin, null);
                 if (st != PairingManager.PairState.PAIRED) {
@@ -322,6 +332,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         main.removeCallbacks(job.timeout);
         if (pairing == job) pairing = null;
         if (pc != null) {
+            names.learn(pc);
             info("페어링됨: " + pc);
             job.result.paired(pc);
             return;
@@ -363,6 +374,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         // 일꾼 스레드 뒤에 선다: 앞에서 끊은 연결이 다 멈춘 뒤에 PC 세션을 끝낸다.
         // 요청 자체는 따로 스레드에서 시간 제한을 두고 한다: cancel 요청은 읽기 시간 제한이 없어, PC 가 답하지 않으면
         // 일꾼 스레드(다음 연결의 준비·멈추기)까지 함께 막힌다
+        names.learn(pc);
         onWorker("PC 세션 끝내기", () -> {
             AtomicBoolean done = new AtomicBoolean();
             AtomicReference<NvHTTP> pending = new AtomicReference<>();
@@ -495,9 +507,9 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     @NotShown("디버그 인텐트의 답과 로그")
     @Override public String stats() {
         Link l = link;
-        if (l == null) return "연결 없음" + (lastEnd.isEmpty() ? "" : " | 마지막 연결: " + lastEnd);
+        if (l == null) return "연결 없음" + (lastEnd.isEmpty() ? "" : " | 마지막 연결: " + names.clean(lastEnd));
         MediaCodecDecoderRenderer d = l.decoder;
-        return l.summary("진행 중") + " | 최근 1초: " + l.lastPerf
+        return names.clean(l.summary("진행 중")) + " | 최근 1초: " + l.lastPerf
                 + " | 저지연 키: " + (d == null ? "" : d.deckLowLatencySummary());
     }
 
@@ -676,11 +688,12 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     }
 
     // 로그 줄은 logcat 과 문라이트 기록 파일에 같이 간다 (#340). 입력 줄(Deck 이 만든 키)은 logcat 에만
-    private void info(String line) { Log.i(TAG, line); file.add('I', line); }
-    private void warn(String line) { Log.w(TAG, line); file.add('W', line); }
-    private void warn(String line, Throwable e) { Log.w(TAG, line, e); file.add('W', line + " — " + e); }
-    private void error(String line) { Log.e(TAG, line); file.add('E', line); }
-    private void error(String line, Throwable e) { Log.e(TAG, line, e); file.add('E', line + " — " + e); }
+    // 둘 다 문제 보고(#29)로 나갈 수 있어 PC 이름과 주소를 가리고 쓴다 (#65). 예외의 글과 스택에도 주소가 든다
+    private void info(String line) { Log.i(TAG, names.clean(line)); file.add('I', names.clean(line)); }
+    private void warn(String line) { Log.w(TAG, names.clean(line)); file.add('W', names.clean(line)); }
+    private void warn(String line, Throwable e) { Log.w(TAG, names.clean(line + "\n" + Log.getStackTraceString(e))); file.add('W', names.clean(line + " — " + e)); }
+    private void error(String line) { Log.e(TAG, names.clean(line)); file.add('E', names.clean(line)); }
+    private void error(String line, Throwable e) { Log.e(TAG, names.clean(line + "\n" + Log.getStackTraceString(e))); file.add('E', names.clean(line + " — " + e)); }
 
     // ================= 연결 끝 =================
     /** 연결이 스스로 끝났다 (실패·망 끊김·PC 가 끝냄·디코더 오류). 이미 끊은 연결의 늦은 소식은 버린다 */
@@ -768,6 +781,11 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         /** VPN 앱이 우회를 허락하지 않아 사설 주소인데도 VPN 을 지난다 (#64, {@link #open} 이 정한다) */
         private volatile boolean stuckInVpn;
         private final VpnLoss.Watch vpnWatch = new VpnLoss.Watch();
+        /** 이 스트림이 VPN 을 지나는지 한마디 (#65, {@link #open} 이 정한다) */
+        private volatile String vpn = "";
+        private final BadSpell.Watch badWatch = new BadSpell.Watch();
+        /** 앞 10초까지의 누적 (통계 스레드): 잃은 프레임, 손실 횟수, 키프레임 요청, 되살린 패킷 */
+        private long lostBefore, lossesBefore, idrBefore, savedBefore;
 
         Link(StreamPc pc, StreamSettings settings, MoonlightStream.Events events, float monitorHz) {
             this.pc = pc;
@@ -827,7 +845,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             // 같은 망으로 보이는 주소인데 와이파이로는 PC 가 없었으면(카페 와이파이와 회사 망의 대역이 같은 때) VPN 너머다
             StreamRoute route = StreamRoute.decide(resolve(pc.address), wifiMissed ? new ArrayList<>() : onLinkPrefixes());
             info("연결 시작: " + pc + " " + settings + " | 앱 " + pcApp.getAppName() + " (ID " + pcApp.getAppId() + ", UUID " + pcApp.getAppUUID() + ")"
-                    + " | 경로 " + route + ", " + (network != null ? "와이파이에 묶음" : "원래 길"));
+                    + " | 경로 " + route + ", " + (network != null ? "와이파이에 묶음" : "원래 길") + " | " + vpn);
 
             MediaCodecDecoderRenderer d = new MediaCodecDecoderRenderer(app, p, this, 0, false, false, false, gl, this);
             // 균형은 상류의 "지연 우선" 값(preferLowerDelays)을 켜고 돌린다. 꺼 두면 상류 렌더 루프가 디코더 출력을 줄에 세우기 전에
@@ -943,7 +961,10 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                     network = bound;
                     if (!e.near()) wifiMissed = false;   // 앞의 사설 주소에서 본 것이다
                     // 집 대역을 비켜 가게 둔 VPN 이면 묶지 못해도 와이파이로 바로 간다: 지나는지 실제로 본다
-                    stuckInVpn = denied && e.near() && throughVpn(e);
+                    boolean through = bound == null && throughVpn(e);
+                    stuckInVpn = denied && e.near() && through;
+                    vpn = vpnLine(through);
+                    info("스트림 길: " + (bound != null ? "와이파이에 묶음" : "원래 길") + " | " + vpn + " | " + wifiLine());
                     if (denied && e.near()) warn("VPN 앱이 우회를 허락하지 않아 와이파이에 묶지 못함: 원래 길로 (그 길은 VPN 을 " + (stuckInVpn ? "지난다)" : "지나지 않는다)"));
                     return apps;
                 } catch (HostHttpResponseException ex) {
@@ -1014,6 +1035,8 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
 
         @Override public void connectionTerminated(int errorCode) {
             info("연결 끝남 코드 " + errorCode);
+            if (errorCode != MoonBridge.ML_ERROR_GRACEFUL_TERMINATION)
+                bad(Map.of(BadSpell.Cause.DROPPED, "코드 " + errorCode), BadSpell.Cause.DROPPED);
             main.post(() -> end(this, terminationText(errorCode)));
         }
 
@@ -1060,15 +1083,21 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
 
         /** 10초마다의 로그 줄들 (통계 스레드) */
         private void logStats(String text) {
-            info("stats " + text + " || " + summary("진행 중"));
+            // 화면이 뭉개진 것은 손실 뒤의 키프레임 요청과, 잃었다가 되살린 패킷으로 가른다 (#65)
+            long[] video = MoonBridge.deckVideoCounters();
+            info("stats " + text + " 키프레임요청=" + (video[0] - idrBefore) + " 되살린묶음=" + (video[1] - savedBefore) + " || " + summary("진행 중"));
+            idrBefore = video[0];
+            savedBefore = video[1];
             // stats 줄과 같은 10초의 프레임 흐름: 끊김이 PC·망·디코더·SurfaceFlinger 가운데 어디서 생겼는지 (#135)
-            info(frames.summary(System.nanoTime(), STATS_EVERY * 1_000_000_000L).toString());
+            FrameTrace.Summary flow = frames.summary(System.nanoTime(), STATS_EVERY * 1_000_000_000L);
+            info(flow.toString());
             checkStreamRate();
             checkWifiNap();
             checkVpnLoss();
             // 같은 10초에 자체 페이서가 프레임을 어느 박자로 보냈는지 (#151·#217)
-            if (pacer == null) return;
-            FramePacer.Stats paced = pacer.stats();
+            FramePacer.Stats paced = pacer == null ? null : pacer.stats();
+            checkBadSpell(flow, paced);
+            if (paced == null) return;
             info(paced.toString());
             // 박자가 스트림보다 느려 시각표 없이 보낸 것은 조용히 넘기지 않는다 (#173, PR #172 리뷰)
             String warning = paced.warning();
@@ -1111,8 +1140,32 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         private void checkWifiNap() {
             WifiNap.Run run = napWatch.see(frames.netHoles());
             if (run == null) return;
-            warn("와이파이 쉼: " + run + " — LTE 가 붙어 있는 동안 와이파이 라디오가 쉬는 꼴 (F-36). 모바일 데이터를 끄면 없어진다");
+            warn("와이파이 쉼: " + run + " — LTE 가 붙어 있는 동안 와이파이 라디오가 쉬는 꼴 (F-36). 모바일 데이터가 켜져 있으면 끄고, 꺼져 있으면 공유기 채널을 옮긴다");
             main.post(() -> { if (link == this) events.wifiNap(); });
+        }
+
+        /** 이 10초가 나빴으면 무엇이 나빴는지와 그때의 망·열을 남긴다 (#65, {@link BadSpell}) */
+        private void checkBadSpell(FrameTrace.Summary flow, FramePacer.Stats paced) {
+            MediaCodecDecoderRenderer d = decoder;
+            if (d == null) return;
+            long[] n = d.deckTotals();
+            BadSpell.Ten t = new BadSpell.Ten();
+            t.fps = settings.fps;
+            t.flow = flow;
+            t.paced = paced;
+            t.lost = n[2] - lostBefore;
+            t.losses = n[3] - lossesBefore;
+            t.holes = frames.netHoles().size();
+            lostBefore = n[2];
+            lossesBefore = n[3];
+            Map<BadSpell.Cause, String> causes = BadSpell.causes(t);
+            if (!causes.isEmpty()) bad(causes, badWatch.fresh(SystemClock.elapsedRealtime(), causes));
+        }
+
+        /** 나빠진 때 한 줄. keep 이 있으면 최근 68초의 프레임 기록도 파일로 */
+        private void bad(@NotShown("로그") Map<BadSpell.Cause, String> causes, BadSpell.Cause keep) {
+            warn("나빠짐: " + BadSpell.text(causes) + " | " + wifiLine() + " | " + vpn + " | 열 상태 " + thermal()
+                    + (keep == null ? "" : " | 프레임 기록 " + file.bad(keep.file, frames::csv)));
         }
 
         /** VPN 을 지날 수밖에 없는 스트림이 프레임을 자주 잃는지 (#64, {@link VpnLoss.Watch}). 봤으면 스트림에 넘긴다 (폰 머리줄 글) */
@@ -1219,7 +1272,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     private static final int KNOCK_TIMEOUT_MS = 400;
 
     /** 주소가 여럿인 PC 에서 두드려 답하는 첫 주소의 것 (가까운 것부터, 마지막 주소는 두드리지 않고 고른다). 하나뿐이면 그대로 */
-    private static StreamPc nearest(StreamPc pc) {
+    private StreamPc nearest(StreamPc pc) {
         List<StreamPc.Endpoint> routes = pc.routes();
         for (int i = 0; i < routes.size() - 1; i++) {
             StreamPc.Endpoint e = routes.get(i);
@@ -1236,7 +1289,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     }
 
     /** 그 주소의 HTTP 포트가 TCP 로 답하는가 (일꾼 스레드). bound 가 있으면 그 망에 묶은 소켓으로 */
-    private static Knock knock(StreamPc.Endpoint e, Network bound) {
+    private Knock knock(StreamPc.Endpoint e, Network bound) {
         long t0 = SystemClock.uptimeMillis();
         try (Socket s = new Socket()) {
             if (bound != null) bound.bindSocket(s);
@@ -1244,18 +1297,18 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             return Knock.ANSWERED;
         } catch (IOException | RuntimeException ex) {
             if (bound != null && ex.getCause() instanceof ErrnoException errno && errno.errno == OsConstants.EPERM) return Knock.DENIED;
-            Log.i(TAG, "PC 주소 " + e.spec() + (bound != null ? " (와이파이에 묶음)" : "") + " 는 답이 없다 ("
+            info("PC 주소 " + e.spec() + (bound != null ? " (와이파이에 묶음)" : "") + " 는 답이 없다 ("
                     + (SystemClock.uptimeMillis() - t0) + "ms): 다음 길로");
             return Knock.SILENT;
         }
     }
 
     /** PC 주소(숫자 주소나 이름)를 풀어 낸다. 못 풀면 빈 목록 (일꾼 스레드) */
-    private static List<InetAddress> resolve(String address) {
+    private List<InetAddress> resolve(String address) {
         try {
             return Arrays.asList(InetAddress.getAllByName(address));
         } catch (UnknownHostException e) {
-            Log.w(TAG, "PC 주소를 풀지 못함: " + address);
+            warn("PC 주소를 풀지 못함: " + address);
             return new ArrayList<>();
         }
     }
@@ -1311,6 +1364,39 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         if (!out.isEmpty()) out.remove(app.getSystemService(ConnectivityManager.class).getActiveNetwork());
         return out;
     }
+
+    @NotShown("로그")
+    private String vpnLine(boolean through) {
+        return !vpnOn() ? "VPN 꺼짐" : through ? "VPN 을 지남" : "VPN 은 켜져 있고 이 스트림은 지나지 않음";
+    }
+
+    /** 이 앱이 VPN 을 쓰고 있는지 (VPN 앱이 이 앱을 빼 두었으면 아니다) */
+    private boolean vpnOn() {
+        try {
+            ConnectivityManager cm = app.getSystemService(ConnectivityManager.class);
+            NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            return caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
+        } catch (RuntimeException e) {
+            warn("VPN 이 켜졌는지 보지 못함", e);
+            return false;
+        }
+    }
+
+    // 안드로이드 12 부터는 NetworkCapabilities 로도 주지만 11 에서는 이것뿐이다. 세기·속도·채널은 위치 권한 없이 나온다
+    @NotShown("로그")
+    @SuppressWarnings("deprecation")
+    private String wifiLine() {
+        try {
+            WifiInfo w = app.getSystemService(WifiManager.class).getConnectionInfo();
+            return BadSpell.wifi(w.getRssi(), w.getTxLinkSpeedMbps(), w.getRxLinkSpeedMbps(), w.getFrequency());
+        } catch (RuntimeException e) {
+            warn("와이파이 세기를 읽지 못함", e);
+            return "와이파이 모름";
+        }
+    }
+
+    /** 폰의 열 상태: 0 보통 ~ 6 곧 꺼짐 (PowerManager.THERMAL_STATUS_*). 3 부터는 폰이 느려진다 */
+    private int thermal() { return app.getSystemService(PowerManager.class).getCurrentThermalStatus(); }
 
     /**
      * 묶지 않은 소켓이 그 주소로 갈 때 VPN 을 지나는지: UDP 소켓을 연결해(패킷은 나가지 않는다) 안드로이드가 고른 내 주소가 VPN 망의 것인지 본다.

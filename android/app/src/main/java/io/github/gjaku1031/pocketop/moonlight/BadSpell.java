@@ -1,0 +1,108 @@
+package io.github.gjaku1031.pocketop.moonlight;
+
+import io.github.gjaku1031.pocketop.text.NotShown;
+
+import java.util.EnumMap;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * 스트림이 나빠진 10초를 알아보고 망·PC·디코더·표시 가운데 무엇이 나빴는지 가른다 (#65). 기록에만 쓴다.
+ * <p>
+ * 문턱은 120Hz·60Hz 스트림 26시간의 10초 줄 9천여 개에서 정했다 (12-06 ~ 12-12). 120Hz 에서 프레임이 다 온 10초의 99% 는
+ * PC 간격 긴 것 27, 버림 9, 빈 박자 14, 한 장이 디코더에 머문 시간 19ms 아래다.
+ * <ul>
+ * <li>화면이 멈춰 있으면 PC 가 드물게 보내 간격과 버림이 늘 많다. 프레임이 {@value #FULL_PERCENT}% 넘게 온 10초만 본다 (손실과 디코더는 늘 본다).
+ * <li>받음 간격은 좋을 때도 흔들린다. 화면에 탈이 난 때(버림·빈 박자)에만 까닭으로 본다.
+ * </ul>
+ * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
+ */
+@NotShown("로그에만 나가는 글")
+final class BadSpell {
+    private BadSpell() { }
+
+    enum Cause {
+        NET("망", "net"), PC("PC", "pc"), DECODER("디코더", "decoder"), DISPLAY("표시", "display"),
+        /** 스트림이 저절로 끊겼다 (10초 줄이 아니라 끊긴 때에) */
+        DROPPED("끊김", "dropped");
+
+        final String label, file;
+        Cause(String label, String file) { this.label = label; this.file = file; }
+    }
+
+    static final int FULL_PERCENT = 80;
+    /** 한 장이 디코더에 이만큼 머물면 디코더 탓이다 (ms). 99.9% 가 40 아래다 */
+    static final int DECODER_MS = 40;
+
+    /** 10초의 수들 */
+    static final class Ten {
+        /** 스트림에 요청한 fps */
+        int fps;
+        FrameTrace.Summary flow;
+        /** 자체 페이서를 쓰지 않으면 null */
+        FramePacer.Stats paced;
+        /** 잃은 프레임 수와, 이어서 잃은 것을 하나로 친 횟수 */
+        long lost, losses;
+        /** PC 는 고르게 보냈는데 받음이 0.15~0.6초 빈 자리 ({@link WifiNap#holes}, 최근 15초) */
+        int holes;
+    }
+
+    /** 나빴던 것과 그 근거. 괜찮은 10초면 빈 것 */
+    static Map<Cause, String> causes(Ten t) {
+        Map<Cause, String> out = new EnumMap<>(Cause.class);
+        boolean full = t.flow.frames * 100L >= t.fps * 10L * FULL_PERCENT;
+        int tenth = Math.max(1, t.fps / 10);   // 0.1초 치의 장 수: 120fps 에서 12
+        int dropped = t.paced == null ? 0 : t.paced.dropped;
+        long empty = t.paced == null ? 0 : t.paced.emptyBeats;
+        boolean seen = full && (dropped >= tenth || empty >= tenth);
+        int lateReceived = t.flow.receivedLong - t.flow.pcLong;
+
+        if (t.losses >= 2 || t.lost >= Math.max(1, t.fps / 15) || t.holes >= 2 || seen && (t.losses > 0 || lateReceived >= tenth))
+            out.put(Cause.NET, String.format(Locale.US, "손실 %d번 %d장, PC 보다 늦게 받은 것 %d, 0.15초 넘게 빈 자리 %d", t.losses, t.lost, Math.max(0, lateReceived), t.holes));
+        if (full && t.flow.pcLong >= Math.max(1, t.fps / 6))
+            out.put(Cause.PC, String.format(Locale.US, "PC 가 건너뛴 것 %d", t.flow.pcLong));
+        if (t.flow.heldMaxMs >= DECODER_MS)
+            out.put(Cause.DECODER, String.format(Locale.US, "한 장이 %.0fms 머묾", t.flow.heldMaxMs));
+        boolean slow = t.paced != null && t.paced.slow >= tenth;
+        // 앞의 셋은 괜찮은데 화면에만 탈이 났다
+        if (slow || seen && out.isEmpty())
+            out.put(Cause.DISPLAY, String.format(Locale.US, "버림 %d, 빈 박자 %d, 박자 느림 %d", dropped, empty, t.paced.slow));
+        return out;
+    }
+
+    static String text(Map<Cause, String> causes) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<Cause, String> e : causes.entrySet())
+            sb.append(sb.length() == 0 ? "" : " · ").append(e.getKey().label).append(" (").append(e.getValue()).append(")");
+        return sb.toString();
+    }
+
+    /** 나빠진 때마다 프레임 기록을 한 번만 남긴다: 40분 내내 나쁘면 10초마다의 파일이 앞의 다른 때를 밀어낸다. 연결마다 하나 (통계 스레드) */
+    static final class Watch {
+        /** 같은 까닭이 이만큼 쉬었다 다시 오면 새로 나빠진 것으로 본다 */
+        static final long APART_MS = 5 * 60_000;
+        private final Map<Cause, Long> last = new EnumMap<>(Cause.class);
+
+        /** 프레임 기록을 남길 까닭 (파일 이름에 쓴다). 이어지는 것이면 null */
+        Cause fresh(long nowMs, Map<Cause, String> causes) {
+            Cause found = null;
+            for (Cause c : causes.keySet()) {
+                Long was = last.put(c, nowMs);
+                if (found == null && (was == null || nowMs - was > APART_MS)) found = c;
+            }
+            return found;
+        }
+    }
+
+    // ================= 그때의 와이파이 =================
+    /** 와이파이의 세기·속도·채널 한 토막. 이름(SSID)과 공유기 주소(BSSID)는 넣지 않는다 */
+    static String wifi(int rssi, int txMbps, int rxMbps, int mhz) {
+        return mhz <= 0 ? "와이파이 없음" : "와이파이 " + rssi + "dBm, 보냄 " + txMbps + "·받음 " + rxMbps + "Mbps, " + mhz + "MHz(채널 " + channel(mhz) + ")";
+    }
+
+    static int channel(int mhz) {
+        if (mhz == 2484) return 14;
+        if (mhz < 2484) return (mhz - 2407) / 5;
+        return mhz < 5950 ? (mhz - 5000) / 5 : (mhz - 5950) / 5;
+    }
+}

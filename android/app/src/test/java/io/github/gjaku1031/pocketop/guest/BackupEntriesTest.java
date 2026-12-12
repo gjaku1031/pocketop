@@ -39,7 +39,8 @@ class BackupEntriesTest {
         assertTrue(BackupEntries.appFile("font.ttf"), "사용자 터미널 글꼴");
         for (String skip : new String[] {"linuxfs/etc/x", "linuxfs.old/x", "linuxfs.backup-1130/usr/x", "linuxfs.test.1796023984/x",
                 "guest-dl/ubuntu-base.tar.gz", "guest-install.log", "mouse-lag.tsv", "모르는것/x", "import/linuxfs/x", "live/shm/a", ".wayland-rt/deck-ime.sock",
-                "gui/app.log", "graphics_driver/turnip25.1.0/libvulkan.so", "moonlight/frames.csv"}) {
+                "gui/app.log", "graphics_driver/turnip25.1.0/libvulkan.so", "moonlight/frames.csv",
+                "moonlight/log", "moonlight/log/", "moonlight/log/2026-12-12.log", "moonlight/log/bad/20261212-183012-net.csv"}) {
             assertFalse(BackupEntries.appFile(skip), skip);
             assertNull(BackupEntries.of("files/" + skip), "가져올 때도 같은 규칙: " + skip);
         }

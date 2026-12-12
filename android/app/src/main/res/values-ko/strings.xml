@@ -29,6 +29,7 @@
     <string name="headline_claude_waiting">Claude 가 입력을 기다려요</string>
     <string name="headline_keyboard_off">키보드 잡기 꺼짐</string>
     <string name="headline_wifi_nap">LTE 때문에 와이파이가 쉬어요 — 모바일 데이터 끄기</string>
+    <string name="headline_wifi_nap_data_off">LTE 때문에 와이파이가 쉬어요 — 공유기 5GHz 채널 바꾸기</string>
     <string name="headline_vpn_loss">VPN 을 지나 영상이 끊겨요 — VPN 앱에서 집 주소 빼기·우회 허용</string>
     <string name="headline_wireless_off">무선 디버깅 꺼짐 — 켜고 다시 꽂으면 120Hz</string>
     <string name="headline_guest_missing">우분투 없음 — adb 로 설치</string>
@@ -407,7 +408,7 @@
     <string name="log_terminal">폰 터미널·herdr 준비·키 갈래</string>
     <string name="log_desktop">우분투 데스크탑·컴포지터·소리 (logcat)</string>
     <string name="log_moonlight">문라이트 스트림 (logcat, 최근 것만)</string>
-    <string name="log_moonlight_file">문라이트 기록 파일 (연결·10초 통계·끊김, 지금 파일의 끝 — 앞 파일은 stream.log.1)</string>
+    <string name="log_moonlight_file">문라이트 기록 파일 (연결·10초 통계·나빠진 때, 최근 이틀. 폰에는 14일치가 있다)</string>
     <string name="log_update">Pocketop 업데이트</string>
     <string name="log_pacesetter">기준 화면</string>
     <string name="log_mcp">MCP 서버·명령</string>

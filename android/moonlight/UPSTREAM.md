@@ -70,6 +70,7 @@ moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본
 | `deckSetOnFirstFrame()` | 디코더를 설정한 뒤 첫 장을 그린 시각을 로그로 남긴다 (연결·Surface 교체 지연 확인) |
 | `doFrame` 을 감싸고 본문은 `deckDoFrame` 으로, `deckQueuedPts` | 균형 페이싱(#135, 지금은 견줘 볼 스위치)에서 코덱 복구 실패가 Choreographer 스레드의 잡히지 않은 예외로 프로세스를 죽이지 않게 하고, 줄에서 꺼내 보낸 프레임을 프레임 흐름 기록·첫 장 알림에 알린다 |
 | `DeckPacer`·`deckSetPacer()`, `deckPacedRelease()`, `DeckVsync`, `deckBeatPeriodNs()`(박자 길이 읽기, 앱의 도는 주사율 재기도 쓴다 #275), 렌더 루프의 `deckRenderPacer` 갈래 둘, `startChoreographerThread()` 의 앞머리 | 자체 페이서 (Deck 의 기본, #151): 디코더가 내놓은 프레임을 상류의 페이싱 갈래(가장 새 것만 바로 / 줄에서 박자마다) 대신 Deck 이 정한 표시 시각표로 바로 보내고, 폰 박자(프레임 타임라인의 deadline·표시 시각)를 Deck 쪽 `FramePacer` 에 넘긴다. 박자 소식은 상류 doFrame 처럼 박자마다 코덱 복구에 참여하고(`doCodecRecoveryIfRequired(CR_FLAG_CHOREOGRAPHER)` — 이 스레드가 있으면 복구가 이 스레드를 기다린다), 복구 실패 예외는 `deckDecoderFailed` 로 받으며, `prepareForStop` 이 `removeVsyncCallback` 으로 뗀다. 페이서를 붙이지 않으면 상류 동작 그대로다 |
+| 렌더 스레드 끝의 `WATCHDOG_C2_SLEEP` 블록을 지움 (#65) | 상류(갈래)는 "1.2초 동안 나온 것이 없으면 flush" 를 넣었는데, 루프 밖이라 스레드가 끝날 때만 돈다. 한 일이 없고 로그만 헷갈리게 했다 |
 | `setup()` 이 1000 넘는 주사율을 fps 로 반올림 | 소수 주사율(59.951Hz)은 상류가 1000배 한 정수로 넘기는데, 상류 디코더는 그 수를 그대로 fps 로 쓴다 (Surface 에 59951Hz 를 바란다고 알림). 소수 주사율은 Apollo 에 적용은 되나 폰 박자 기준으로는 효과가 보이지 않아 모니터 시계 단계까지 둔다 (`TODO(#173)`). 효과가 없으면 이 고침도 뺀다 |
 | `DeckFrameTrace`·`deckSetFrameTrace()`, `deckFrameRendered(ptsUs)`, `deckPcFrameTimeMs()` | 프레임마다 디코더에 넣은 시각·화면으로 보낸 시각과 스트림 PC 가 찍은 시각을 Deck 쪽 프레임 흐름 기록에 넘긴다 (#135: 끊김이 PC·망·디코더 가운데 어디서 생기는지). 디코딩·표시 동작은 바꾸지 않는다 |
 | 통계 글을 리소스 없이 한 줄로, `deckTotals()`, `deckLowLatencySummary()` | `R.string`·`Stereo3DRenderer` 를 가져오지 않았고, 저지연 키 적용 여부와 누적 손실을 로그로 봐야 한다 |
@@ -82,7 +83,8 @@ moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본
 | (없음) | `deck_network.c` | Deck 이 씀 (#64): 스트림 소켓을 한 망에 묶는다. common-c·enet 의 `socket()` 을 링커의 `--wrap=socket` 으로 여기로 돌린다. 상류 파일은 고치지 않는다. 시험은 `src/test/native/deck_network_test.c` |
 | `simplejni.c`, `minisdl.c`, `minisdl.h`, `controller_type.h`, `controller_list.h`, `usb_ids.h`, `Build.txt` | 같음 | 그대로 |
 | `callbacks.c` | 같음 | **고침**: 스트림 PC 가 프레임에 찍은 시각(`decodeUnit->presentationTimeUs` 를 ms 로)을 `DeckPcFrameTimeMs` 에 두고 `MediaCodecDecoderRenderer.deckPcFrameTimeMs()` 로 읽게 한다 (#135 프레임 흐름 기록. 상류는 이 값을 Java 로 넘기지 않는다). common-c 의 `receiveTimeUs`·`enqueueTimeUs` 를 `CLOCK_MONOTONIC`(System.nanoTime 의 시계) µs 로 옮겨 넘긴다 (`DeckMonotonicUs`, #363: 자체 페이서·프레임 흐름 기록이 System.nanoTime 과 견준다. 본가 moonlight-android 는 Java 에서 uptime 과의 차를 한 번만 잡는다) |
-| `moonlight-common-c/src/*.c`, `*.h` (`RecorderCallbacks.c` 제외: `LC_DEBUG_RECORD_MODE` 전용, 상류 빌드 목록에도 없음) | 같음 | 본가 그대로. `ControlStream.c`·`Input.h`·`Limelight-internal.h`·`Limelight.h` 만 본가 + Artemis 갈래 변경 (위 "어디서 왔나") |
+| (없음) | `deck_stats.c` | Deck 이 씀 (#65): 키프레임 요청 수와 되살린 패킷 수를 Java 로 넘긴다 |
+| `moonlight-common-c/src/*.c`, `*.h` (`RecorderCallbacks.c` 제외: `LC_DEBUG_RECORD_MODE` 전용, 상류 빌드 목록에도 없음) | 같음 | 본가 그대로. `ControlStream.c`·`Input.h`·`Limelight-internal.h`·`Limelight.h` 만 본가 + Artemis 갈래 변경. `ControlStream.c` 에는 Deck 이 키프레임 요청을 세는 `DeckIdrFrameRequests` 세 줄을 더했다 (#65) (위 "어디서 왔나") |
 | `moonlight-common-c/nanors/rs.c`, `rs.h`, `LICENSE`, `nanors/deps/obl/oblas_common.*`, `oblas_lite.*`, `gf2_8_tables.h`, `gf2_8_affine_mat.h` | 같음 (본가 common-c 의 `nanors` 서브모듈 기준) | 그대로 (빌드하는 것만: 시험·벤치·16비트 변형은 뺐다). 본가가 지운 `reedsolomon/` 자리 |
 | `moonlight-common-c/enet/*.c`, `enet/include/enet/*.h`, `enet/LICENSE` | 같음 | 그대로 |
 | `moonlight-common-c/LICENSE.txt` | 같음 | 그대로 (본가) |

@@ -187,7 +187,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     /** 문라이트 스트림의 상태가 바뀜: 모니터의 상태 글을 고친다 (폰 타일은 폰 덱 상태 모으기가 따로 듣는다, #485) */
     private final Runnable streamListener = () -> {
         if (presentation != null) presentation.applyIdle();
-        Log.i(TAG, "문라이트: " + session.moonlight().status());
+        Log.i(TAG, "문라이트: " + session.moonlight().state());   // 글에는 PC 이름과 주소가 들어 있다 (#65)
         applyStreamInput();
     };
 

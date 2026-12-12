@@ -14,7 +14,7 @@ import java.util.Locale;
  * 꼴: 스트림 PC 는 고르게 보냈는데(PC 간격이 짧다) 폰이 받은 간격만 {@value #HOLE_MIN_MS}~{@value #HOLE_MAX_MS}ms 비는 자리
  * ({@link #holes}, 받음 구멍)가 {@value #BEAT_MIN_MS}~{@value #BEAT_MAX_MS}ms 간격으로 {@value #RUN}번 이상 잇달아 온다
  * ({@link #napRun}). 펌웨어의 2000TU(2.048초) 타이머로 보이는 박자다 (F-36: 12-02 ping 실측 간격 2.05~2.29초, 멈춤 0.22~0.31초).
- * 모바일 데이터가 켜져 있을 때만 알린다 ({@link MoonlightStream.Engine#mobileDataOn}): 글이 "모바일 데이터 끄기" 를 권한다.
+ * 글의 할 일은 모바일 데이터가 켜져 있으면 그것을 끄기, 꺼져 있으면 공유기 채널 바꾸기다 (#65: 꺼 두어도 통화·문자로 LTE 가 붙을 때 쉰다).
  * <ul>
  * <li>PC 도 쉰 자리(멈춘 화면·드문 갱신: PC 간격이 받음 간격의 절반을 넘음)는 구멍이 아니다.
  * <li>한 번뿐인 멈춤(남의 앱의 훑기 1.6초, 망 혼잡)은 박자가 없어 알리지 않는다.
@@ -149,6 +149,8 @@ final class WifiNap {
     static final class Notice {
         private long seenMs;
         private boolean seen;
+        /** 마지막으로 봤을 때 모바일 데이터가 켜져 있었다 */
+        private boolean mobileData;
 
         /**
          * 와이파이 쉼을 봤다. nowMs 는 깊은 잠에도 흐르는 시계 ({@link MoonlightStream.Engine#elapsedMs}, 운영 SystemClock.elapsedRealtime):
@@ -158,6 +160,13 @@ final class WifiNap {
             seen = true;
             seenMs = nowMs;
         }
+
+        void seen(long nowMs, boolean mobileData) {
+            seen(nowMs);
+            this.mobileData = mobileData;
+        }
+
+        boolean mobileData() { return mobileData; }
 
         /** 머리줄에 글을 둔다: 마지막으로 본 지 {@link #SHOW_MS} 안 */
         boolean showing(long nowMs) { return seen && nowMs - seenMs < SHOW_MS; }

@@ -51,7 +51,7 @@ class HomeEnglishTest {
     @Test void 머리줄의_알릴_것() {
         PhoneHeadline head = new PhoneHeadline(() -> 0, (ms, r) -> { });
         for (PhoneHeadline.Guest g : PhoneHeadline.Guest.values()) for (PacesetterStatus p : PacesetterStatus.values()) for (boolean lost : new boolean[]{false, true})
-            noHangul(List.of(head.text(new PhoneHeadline.State(true, g, p, true).keyboardOff(true).wifiNap(true).vpnLoss(true).pairingLost(lost))));
+            noHangul(List.of(head.text(new PhoneHeadline.State(true, g, p, true).keyboardOff(true).wifiNap(true, lost).vpnLoss(true).pairingLost(lost))));
         assertEquals("The monitor isn’t the reference display — switching now",
                 head.text(new PhoneHeadline.State(false, PhoneHeadline.Guest.OK, PacesetterStatus.WORKING, true)));
     }

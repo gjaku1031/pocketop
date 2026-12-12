@@ -154,6 +154,8 @@ final class PhoneHeadline {
         final boolean keyboardOff;
         /** 문라이트가 와이파이 쉼을 봤다 ({@code MoonlightStream.wifiNapping}, #305, F-36) */
         final boolean wifiNap;
+        /** 그때 모바일 데이터가 켜져 있었다: 글의 할 일이 다르다 ({@code MoonlightStream.napMobileData}, #65) */
+        final boolean napMobileData;
         /** VPN 앱을 지나는 스트림이 프레임을 자주 잃는다 ({@code MoonlightStream.vpnLosing}, #64) */
         final boolean vpnLoss;
         /** 게스트가 폰 카메라·마이크를 쓰는 중·막힘 ({@code media.MediaInUse}, #420) */
@@ -162,10 +164,10 @@ final class PhoneHeadline {
         final boolean pairingLost;
 
         State(boolean claudeWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses) {
-            this(claudeWaiting, guest, pacer, pacerMisses, false, false, false, MediaInUse.Snapshot.NONE, false);
+            this(claudeWaiting, guest, pacer, pacerMisses, false, false, false, false, MediaInUse.Snapshot.NONE, false);
         }
 
-        private State(boolean claudeWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses, boolean keyboardOff, boolean wifiNap, boolean vpnLoss,
+        private State(boolean claudeWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses, boolean keyboardOff, boolean wifiNap, boolean napMobileData, boolean vpnLoss,
                       MediaInUse.Snapshot media, boolean pairingLost) {
             this.pairingLost = pairingLost;
             this.claudeWaiting = claudeWaiting;
@@ -174,39 +176,40 @@ final class PhoneHeadline {
             this.pacerMisses = pacerMisses;
             this.keyboardOff = keyboardOff;
             this.wifiNap = wifiNap;
+            this.napMobileData = napMobileData;
             this.vpnLoss = vpnLoss;
             this.media = media;
         }
 
         /** 키보드 잡기만 바꾼 값 */
-        State keyboardOff(boolean off) { return new State(claudeWaiting, guest, pacer, pacerMisses, off, wifiNap, vpnLoss, media, pairingLost); }
+        State keyboardOff(boolean off) { return new State(claudeWaiting, guest, pacer, pacerMisses, off, wifiNap, napMobileData, vpnLoss, media, pairingLost); }
 
         /** 와이파이 쉼만 바꾼 값 */
-        State wifiNap(boolean nap) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, nap, vpnLoss, media, pairingLost); }
+        State wifiNap(boolean nap, boolean mobileData) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, nap, mobileData, vpnLoss, media, pairingLost); }
 
         /** VPN 탓 손실만 바꾼 값 */
-        State vpnLoss(boolean loss) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, loss, media, pairingLost); }
+        State vpnLoss(boolean loss) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, loss, media, pairingLost); }
 
         /** 카메라·마이크 사용 중만 바꾼 값 */
-        State media(MediaInUse.Snapshot m) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, vpnLoss, m, pairingLost); }
+        State media(MediaInUse.Snapshot m) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, m, pairingLost); }
 
         /** 페어링 풀림만 바꾼 값 */
-        State pairingLost(boolean lost) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, vpnLoss, media, lost); }
+        State pairingLost(boolean lost) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, media, lost); }
 
         /**
          * 디버그로 한 경우만 켠 값 (#303 완료 조건: 머리줄 글 각 경우의 스크린샷). 모르는 이름이면 null.
-         * claude · keyboard · wifi · vpn · camera · mic · media(둘 다) · blocked(통화 중) · pacer · ubuntu · refresh · all.
+         * claude · keyboard · wifi · wifi2(모바일 데이터가 꺼진 채) · vpn · camera · mic · media(둘 다) · blocked(통화 중) · pacer · ubuntu · refresh · all.
          * camera·mic 의 연 프로그램은 'chrome' 으로 둔다
          */
         static State fake(String what) {
             boolean all = what.equals("all");
             switch (what) {
-                case "claude": case "keyboard": case "wifi": case "vpn": case "camera": case "mic": case "media": case "blocked": case "pacer": case "ubuntu": case "refresh": case "all": break;
+                case "claude": case "keyboard": case "wifi": case "wifi2": case "vpn": case "camera": case "mic": case "media": case "blocked": case "pacer": case "ubuntu": case "refresh": case "all": break;
                 default: return null;
             }
             return new State(all || what.equals("claude"),
                     what.equals("ubuntu") || all ? Guest.MISSING : what.equals("refresh") ? Guest.REFRESH : Guest.OK,
-                    PacesetterStatus.WIRELESS_OFF, all || what.equals("pacer"), all || what.equals("keyboard"), all || what.equals("wifi"), all || what.equals("vpn"),
+                    PacesetterStatus.WIRELESS_OFF, all || what.equals("pacer"), all || what.equals("keyboard"), all || what.equals("wifi") || what.equals("wifi2"), !what.equals("wifi2"), all || what.equals("vpn"),
                     fakeMedia(what), false);
         }
 
@@ -320,7 +323,7 @@ final class PhoneHeadline {
         List<String> out = new ArrayList<>();
         if (s.claudeWaiting) out.add(Texts.get(R.string.headline_claude_waiting));
         if (s.keyboardOff) out.add(Texts.get(R.string.headline_keyboard_off));
-        if (s.wifiNap) out.add(Texts.get(R.string.headline_wifi_nap));
+        if (s.wifiNap) out.add(Texts.get(s.napMobileData ? R.string.headline_wifi_nap : R.string.headline_wifi_nap_data_off));
         if (s.vpnLoss) out.add(Texts.get(R.string.headline_vpn_loss));
         if (s.guest == Guest.MISSING) out.add(Texts.get(R.string.headline_guest_missing));
         else if (s.guest == Guest.INTERRUPTED) out.add(Texts.get(R.string.headline_guest_interrupted));

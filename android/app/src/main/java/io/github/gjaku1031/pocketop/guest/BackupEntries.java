@@ -17,8 +17,8 @@ public final class BackupEntries {
 
     /** filesDir 바로 아래에서 앱 파일로 담는 것 (폴더면 그 아래 전부) */
     static final String[] APP_KEEP = {"moonlight", "font.ttf"};
-    /** 그 안에서도 담지 않는 파일 (filesDir 기준): 문라이트 프레임 기록(디버그) */
-    static final String[] RUNTIME_FILES = {"moonlight/frames.csv"};
+    /** 그 안에서도 담지 않는 것 (filesDir 기준, / 로 끝나면 폴더째): 문라이트 프레임 기록(디버그)과 날짜별 기록 (#65) */
+    static final String[] RUNTIME_FILES = {"moonlight/frames.csv", "moonlight/log/"};
 
     public enum Kind { GUEST, APP_FILE, PREFS, MANIFEST }
 
@@ -50,7 +50,7 @@ public final class BackupEntries {
         boolean keep = false;
         for (String k : APP_KEEP) if (top.equals(k)) keep = true;
         if (!keep) return false;
-        for (String r : RUNTIME_FILES) if (rel.equals(r)) return false;
+        for (String r : RUNTIME_FILES) if (rel.equals(r) || r.endsWith("/") && (rel + "/").startsWith(r)) return false;
         return safe(rel);
     }
 

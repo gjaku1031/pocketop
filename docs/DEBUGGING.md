@@ -41,7 +41,8 @@ tools/debug/gui.sh gui monitor
 | `gui/chrome.log` | 주소를 열 때의 출력 |
 | `gui/cmd.log` | `guicmd` 의 결과 |
 | `guest-install.log` | 우분투 설치 |
-| `moonlight/stream.log`, `.1` | 스트리밍: 연결, 10초 통계, 끊긴 까닭. logcat 보다 오래 남는다 |
+| `moonlight/log/<날짜>.log` | 스트리밍: 연결, 10초 통계, 나빠진 까닭. 14일치. PC 이름과 주소는 가려져 있다 (`StreamNames`) |
+| `moonlight/log/bad/<시각>-<까닭>.csv` | 나빠진 때의 프레임마다 시각 (앞 68초). 최근 20개. 까닭은 `net`·`pc`·`decoder`·`display`·`dropped` |
 
 logcat 태그는 대부분 `Deck` 으로 시작한다.
 
@@ -131,13 +132,20 @@ adb shell dumpsys SurfaceFlinger --hwclayers                           # 모니�
 
 프레임은 `스트림 PC → 망 → 디코더 → SurfaceFlinger → 모니터` 로 간다. 어디서 끊겼는지부터 가른다.
 
+지난 일은 날짜별 기록에서 `나빠짐:` 줄을 찾는다. 앱이 10초마다 망·PC·디코더·표시로 가르고, 그때의 와이파이 세기·속도·채널, VPN, 열 상태(0 보통, 3 부터 느려진다)와 프레임 기록 파일 이름을 함께 적는다.
+문턱과 그 근거는 `BadSpell` 에 있다. 화면이 멈춰 있으면 PC 가 드물게 보내므로 프레임이 80% 넘게 온 10초만 본다 (손실과 디코더는 늘 본다).
+`stats` 줄의 `키프레임요청` 은 손실 뒤 화면을 새로 받으려 청한 수, `되살린묶음` 은 잃었다가 오류 정정으로 되살린 영상 패킷 수다. 되살린 묶음만 많으면 망이 나쁘지만 화면은 멀쩡했다. 화면이 뭉개졌으면 같은 10초에 손실과 키프레임 요청이 있다.
+VPN 을 지났는지는 연결을 시작할 때의 `스트림 길:` 줄에도 있다.
+
+지금 일어나는 것은 이렇게 잰다.
+
 PC 에 계속 움직이는 화면을 띄우고 `tools/debug/moon-frames.sh 30` 을 돌린다 (60초까지).
 SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 프레임마다 시각, `moonlight/frames.csv`)을 같은 구간으로 맞춰 분석한다.
 
 | 보이는 것 | 뜻 |
 |---|---|
 | PC 가 찍은 간격이 길다 | PC 가 건너뛰었다. 폰에서는 고칠 수 없다 |
-| PC 간격은 고른데 받은 간격이 길거나 몰린다 | 망. `stream.log` 에 `와이파이 쉼` 이 있으면 [F-36](FINDINGS.md#f-36), `VPN 을 지난다` 가 있으면 [F-52](FINDINGS.md#f-52) |
+| PC 간격은 고른데 받은 간격이 길거나 몰린다 | 망. 날짜별 기록에 `와이파이 쉼` 이 있으면 [F-36](FINDINGS.md#f-36), `VPN 을 지난다` 가 있으면 [F-52](FINDINGS.md#f-52) |
 | 받은 것은 고른데 내보낸 간격이 길다 | 디코더나 페이서 |
 | timestats 의 `droppedFrames` | 한 박자에 두 장이 들어갔다 ([F-22](FINDINGS.md#f-22)) |
 | timestats 의 `present2present` 에 두 박자 칸 | 같은 장이 두 박자 보였다 |

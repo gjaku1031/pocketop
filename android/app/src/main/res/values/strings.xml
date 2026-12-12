@@ -29,6 +29,7 @@
     <string name="headline_claude_waiting">Claude is waiting for input</string>
     <string name="headline_keyboard_off">Keyboard capture off</string>
     <string name="headline_wifi_nap">LTE is making Wi-Fi nap — turn off mobile data</string>
+    <string name="headline_wifi_nap_data_off">LTE is making Wi-Fi nap — change the router’s 5 GHz channel</string>
     <string name="headline_vpn_loss">The VPN is making the stream stutter — exclude home addresses or allow bypass in the VPN app</string>
     <string name="headline_wireless_off">Wireless debugging off — turn it on and replug for 120Hz</string>
     <string name="headline_guest_missing">No Ubuntu — install via adb</string>
@@ -407,7 +408,7 @@
     <string name="log_terminal">phone terminal, herdr setup and key routing</string>
     <string name="log_desktop">Ubuntu desktop, compositor and sound (logcat)</string>
     <string name="log_moonlight">Moonlight stream (logcat, recent only)</string>
-    <string name="log_moonlight_file">Moonlight log file (connections, 10-second stats, stutter; end of the current file — the previous one is stream.log.1)</string>
+    <string name="log_moonlight_file">Moonlight log files (connections, 10-second stats, bad spells; last two days, the phone keeps 14)</string>
     <string name="log_update">Pocketop updates</string>
     <string name="log_pacesetter">reference display</string>
     <string name="log_mcp">MCP server and commands</string>

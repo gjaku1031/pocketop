@@ -427,6 +427,19 @@ final class DeckMcp {
 
         @Override public List<String> file(String path) throws IOException {
             File f = new File(app.getFilesDir(), path);
+            if (!path.endsWith("/")) return tail(f);
+            File[] days = f.listFiles((d, n) -> n.endsWith(".log"));
+            if (days == null || days.length == 0) return null;
+            java.util.Arrays.sort(days);
+            List<String> out = new ArrayList<>();
+            for (int i = Math.max(0, days.length - 2); i < days.length; i++) {
+                List<String> lines = tail(days[i]);
+                if (lines != null) out.addAll(lines);
+            }
+            return out;
+        }
+
+        private List<String> tail(File f) throws IOException {
             if (!f.isFile()) return null;
             try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
                 long start = Math.max(0, r.length() - TAIL);

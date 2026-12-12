@@ -38,7 +38,7 @@ class PhoneDeckGatherTest {
     private final Fake<PhoneDeckGather.Guest> guest = new Fake<>(new PhoneDeckGather.Guest(PhoneHeadline.Guest.OK, true));
     private final Fake<PhoneDeckGather.Pacer> pacer = new Fake<>(new PhoneDeckGather.Pacer(PacesetterStatus.APPLIED, false, false));
     private final Fake<PhoneDeckGather.Capture> capture = new Fake<>(new PhoneDeckGather.Capture(true, true));
-    private final Fake<PhoneDeckGather.Moonlight> moonlight = new Fake<>(new PhoneDeckGather.Moonlight("PC 없음", false, false));
+    private final Fake<PhoneDeckGather.Moonlight> moonlight = new Fake<>(new PhoneDeckGather.Moonlight("PC 없음", false, false, false));
     private final Fake<io.github.gjaku1031.pocketop.media.MediaInUse.Snapshot> media = new Fake<>(io.github.gjaku1031.pocketop.media.MediaInUse.Snapshot.NONE);
     private final Fake<Object> toasts = new Fake<>(null);
     private final Fake<MonitorApp> app = new Fake<>(MonitorApp.DESKTOP);
