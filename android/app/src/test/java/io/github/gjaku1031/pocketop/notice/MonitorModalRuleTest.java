@@ -85,6 +85,19 @@ class MonitorModalRuleTest {
         }
     }
 
+    @Test void 비밀값을_폰에서_받는_동안에는_버튼을_그리지_않는다() {
+        assertFalse(rule.buttons(true), "창이 없다");
+        long id = post(DeckRequest.secret("백업 비밀번호", "값은 밖으로 안 나갑니다", "비밀번호"));
+        assertFalse(rule.buttons(false), "키는 폰의 입력칸으로 간다");
+        assertTrue(rule.buttons(true), "폰의 창만 닫았다: 모니터에서 닫을 길이 보여야 한다");
+        notices.deny(id);
+        for (DeckRequest r : List.of(act(), DeckRequest.approve("다 지우기", "홈까지"))) {
+            id = post(r);
+            assertTrue(rule.buttons(false) && rule.buttons(true), r.kind().name());
+            notices.deny(id);
+        }
+    }
+
     @Test void 답에는_허용도_넣기도_없다() {
         // 모니터의 키와 마우스가 낼 수 있는 답의 전부. 여기에 허용이 생기면 생체 확인을 돌아가는 길이 된다 (ADR-0038)
         assertArrayEquals(new Reply[]{Reply.NONE, Reply.ACT, Reply.DENY, Reply.SEEN}, Reply.values());

@@ -42,6 +42,8 @@ public final class MonitorModal {
         boolean enabled();
         /** 창이 뜨거나 닫혔다 (바뀔 때만): 떠 있는 동안 모니터 앱으로 가던 키와 마우스를 이쪽으로 돌린다 */
         void shown(boolean up);
+        /** 앱의 화면이 포커스를 쥐고 있다: 키와 마우스가 {@link #key}·{@link #pointer} 로 올 수 있다. 바뀌면 {@link #focusChanged} */
+        boolean focused();
     }
 
     /** 모니터 화면에 넣을 층: 화면 전체를 덮지만 저는 그리지 않는다. 가운데의 창과 구석 알림이 그 자식이다 */
@@ -60,6 +62,7 @@ public final class MonitorModal {
     private boolean up;
     private LinearLayout card;
     private TextView countView, noView, yesView;
+    private LinearLayout buttons;
     /** 지금 창이 떠 있는 동안 받은 키 누름의 수 (닫힐 때 로그로: 그만큼이 모니터 앱으로 가지 않았다) */
     private int keys;
     /** 구석에 보일 잠깐 알림 (설정이 꺼져 있어도 기억한다: 켜면 남은 시간 동안 보인다) */
@@ -108,6 +111,11 @@ public final class MonitorModal {
     public void settingChanged() {
         refresh();
         showCorner();
+    }
+
+    /** 앱의 화면이 포커스를 얻거나 잃었다 (폰의 비밀값 창이 가져간다) */
+    public void focusChanged() {
+        if (buttons != null) buttons.setVisibility(rule.buttons(host.focused()) ? View.VISIBLE : View.GONE);
     }
 
     /** 지금 보이는 것 한 줄 (디버그): 요청의 종류와 차례, 구석 알림이 떠 있으면 corner */
@@ -159,7 +167,7 @@ public final class MonitorModal {
     }
 
     private boolean inside(View v, float x, float y) {
-        if (v == null || !v.isLaidOut()) return false;
+        if (v == null || !v.isLaidOut() || !v.isShown()) return false;
         v.getLocationInWindow(spot);
         layer.getLocationInWindow(origin);
         float left = spot[0] - origin[0], top = spot[1] - origin[1];
@@ -208,11 +216,12 @@ public final class MonitorModal {
         body.setEllipsize(TextUtils.TruncateAt.END);
         card.addView(body);
         if (c.phone() != 0) card.addView(text(Texts.get(c.phone()), 24, Theme.YELLOW, true));
-        LinearLayout row = new LinearLayout(ctx);
-        row.setPadding(0, px(18), 0, 0);
-        card.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        noView = button(row, label(c.no()) + "   " + KEY_NO, false);
-        yesView = button(row, label(c.yes()) + "   " + KEY_YES, true);
+        buttons = new LinearLayout(ctx);
+        buttons.setPadding(0, px(18), 0, 0);
+        card.addView(buttons, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        noView = button(buttons, label(c.no()) + "   " + KEY_NO, false);
+        yesView = button(buttons, label(c.yes()) + "   " + KEY_YES, true);
+        focusChanged();
         layer.addView(card, new FrameLayout.LayoutParams(px(760), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         Log.i(TAG, "모니터 모달: " + c.title());
     }
@@ -232,6 +241,7 @@ public final class MonitorModal {
         keys = 0;
         card = null;
         countView = noView = yesView = null;
+        buttons = null;
     }
 
     // ================= 구석 알림 =================

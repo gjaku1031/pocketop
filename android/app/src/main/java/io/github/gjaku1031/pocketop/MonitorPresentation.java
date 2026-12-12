@@ -116,6 +116,7 @@ public class MonitorPresentation extends Presentation {
                         act.capture.monitorModal(up);
                         sendScreen();   // 커서를 맡는 쪽이 바뀐다: 커서 레이어는 모니터 창 아래라 모달에 가린다
                     }
+                    @Override public boolean focused() { return act.hasWindowFocus(); }
                 });
         root.addView(modal.layer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         overlay = new OverlayView(getContext(), cursor);

@@ -812,6 +812,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         capture.focus(hasFocus);
+        if (presentation != null) presentation.modal.focusChanged();
         if (hasFocus) { immersive(); clips.focused(); }   // 안드로이드 10+: 뒤에 있는 동안 바뀐 클립보드는 포커스를 얻어야 읽힌다 (#87)
     }
 
