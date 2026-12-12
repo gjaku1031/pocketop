@@ -60,7 +60,7 @@ final class Session {
         MoonlightStream newMoonlight();
         /** 메인 스레드에서 ms 뒤에 */
         void later(long ms, Runnable r);
-        /** herdr 의 터미널 알림의 진동 (받는 즉시) */
+        /** herdr 의 터미널 알림의 진동 */
         void vibrate();
         /** herdr 의 터미널 알림의 시스템 알림 (진동 없이). 같은 key 의 알림은 하나로 묶는다 (새 것이 덮는다) */
         void notify(String title, String body, String key);
@@ -180,10 +180,11 @@ final class Session {
     /**
      * herdr 의 터미널 알림 (ADR-0031 결정 6): {@code [ui.toast] delivery = "terminal"} 이면 herdr 가 바깥 터미널에 OSC 9 를 낸다.
      * 게스트 deck-herdr 의 거르개가 빼내 소켓으로 보낸 것(#412, 바깥이 바탕 터미널·폰 터미널이어도)과 폰 터미널에 바로 온 에이전트 알림이 여기로 온다.
-     * 세션이 받는다: Activity 가 없어도(최근 앱에서 지운 뒤) 진동·알림이 온다. 붙은 쪽의 상태 글에도. 진동은 받는 즉시.
+     * 세션이 받는다: Activity 가 없어도(최근 앱에서 지운 뒤) 진동·알림이 온다. 붙은 쪽의 상태 글에도.
      * 에이전트 알림({@link HerdrAlert#isAgent})이면 그 머신에서 어느 패인인지 찾아 시스템 알림 제목을 패인 이름으로,
      * 알림 id 를 (머신, 패인)마다 따로 (#388). 찾기는 {@link Platform#herdrAgents} 라 메인 스레드를 막지 않는다.
-     * 못 찾거나 로컬 herdr 이거나 {@link #FIND_PANE_MS} 안에 답이 없으면 herdr 글 그대로
+     * 못 찾거나 로컬 herdr 이거나 {@link #FIND_PANE_MS} 안에 답이 없으면 herdr 글 그대로.
+     * 머신에서 폰 알림을 끈 패인({@link HerdrAlert#muted})이면 진동도 알림도 내지 않고 로그만: 그래서 진동도 찾은 뒤에 낸다
      * @param machine 그 herdr 가 붙은 머신 (거르개가 실어 보냄, #412 리뷰: 마지막으로 붙은 머신이 아닐 수 있다).
      *                로컬 세션이면 "", 모르면 null (마지막으로 붙은 머신)
      */
@@ -191,7 +192,6 @@ final class Session {
         String[] tb = splitTitle(title, body);
         title = tb[0];
         body = tb[1];
-        platform.vibrate();
         if (!HerdrAlert.isAgent(title, body)) { deliver(title, body, title, "에이전트 알림 아님"); return; }
         if ("".equals(machine)) { deliver(title, body, title, "로컬 herdr"); return; }   // 머신이 없어 찾을 목록이 없다
         String herdrTitle = title, herdrBody = body;
@@ -201,17 +201,23 @@ final class Session {
             done[0] = true;
             HerdrAlert a = found == null ? null : HerdrAlert.find(herdrTitle, herdrBody, agents, told);
             if (a == null) { deliver(herdrTitle, herdrBody, herdrTitle, agents == null ? "머신 목록 없음" : "패인 못 찾음"); return; }
-            told.add(a.event);
+            if (a.event != null) told.add(a.event);
             if (told.size() > TOLD_MAX) told.remove(told.iterator().next());
+            if (a.muted) {
+                Log.i(TAG, "herdr 알림 끔: " + (a.paneId == null ? herdrTitle + " — " + herdrBody + " (" + found + " 끈 패인 중 하나)"
+                        : a.title + " — " + a.body + " (" + found + " 패인 " + a.paneId + ")"));
+                return;
+            }
             deliver(a.title, a.body, found + " " + a.paneId, found + " 패인 " + a.paneId);
         };
         platform.herdrAgents(machine, finish);
         platform.later(FIND_PANE_MS, () -> finish.accept(null, null));
     }
 
-    /** 시스템 알림과 붙은 쪽 상태 글. why = 로그에 남길 어떻게 정했나 */
+    /** 진동·시스템 알림과 붙은 쪽 상태 글. why = 로그에 남길 어떻게 정했나 */
     private void deliver(String title, String body, String key, String why) {
         Log.i(TAG, "herdr 알림: " + title + (body.isEmpty() ? "" : " — " + body) + " (" + why + ")");
+        platform.vibrate();
         platform.notify(title, body, key);
         if (attached != null) attached.onHerdrNotification(title, body);
     }

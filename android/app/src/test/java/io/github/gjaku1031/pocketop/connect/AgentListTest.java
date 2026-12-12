@@ -107,4 +107,36 @@ class AgentListTest {
         assertFalse(AgentList.safePane(""));
         assertFalse(AgentList.safePane(null));
     }
+
+    /** agent list 의 첫 패인 (이름 ui, 탭 wT:t1) + 탭 목록 + 머신의 끄기 목록 파일 */
+    static AgentList.Agent withMute(String mute) {
+        return AgentList.parse(out(AGENTS, WORKSPACES)
+                + "@tabs\n{\"result\":{\"tabs\":[{\"label\":\"작업\",\"tab_id\":\"wT:t1\"}]}}\n@mute\n" + mute).get(0);
+    }
+
+    @Test
+    void 탭_이름과_폰_알림을_끈_패인() {
+        assertEquals("작업", withMute("").tab);
+        assertEquals("", AgentList.parse(out(AGENTS, WORKSPACES)).get(0).tab, "탭 목록이 없으면 빈 글");
+        assertTrue(withMute("ui\n").muted, "이름이 맞음");
+        assertFalse(withMute("arch\nui-2\nu\n").muted, "안 맞음: 이름 전체가 맞아야 한다");
+        assertTrue(withMute("# 메모\n\narch\n  u*  \n").muted, "묶음 이름");
+        assertFalse(withMute("").muted, "빈 목록");
+        assertFalse(AgentList.parse(out(AGENTS, WORKSPACES)).get(0).muted, "목록 없음");
+        assertFalse(withMute("[a-z]+\n.*x\n").muted, "* 말고는 글자 그대로");
+    }
+
+    @Test
+    void 묶음_이름은_어디에나() {
+        AlertMute m = new AlertMute();
+        m.add("helper-*");
+        m.add("*-시험-*");
+        assertTrue(m.has("helper-3"));
+        assertFalse(m.has("lead"));
+        assertFalse(m.has("my-helper-3"));
+        assertTrue(m.has("a-시험-b"));
+        m.add("*");
+        assertTrue(m.has("lead"));
+        assertFalse(m.has(""), "이름을 모르면 끄지 않는다");
+    }
 }

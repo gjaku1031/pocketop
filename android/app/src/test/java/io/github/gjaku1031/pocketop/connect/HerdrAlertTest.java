@@ -17,7 +17,12 @@ import java.util.Set;
  */
 class HerdrAlertTest {
     static AgentList.Agent pane(String id, String status, String space, String name, long seq) {
-        return new AgentList.Agent(id, "claude", status, "w", space, 1, name, "터미널 제목", false, seq);
+        return new AgentList.Agent(id, "claude", status, "w", space, 1, name, "터미널 제목", false, seq, "", false);
+    }
+
+    /** Pocketop 스페이스의 탭 tab 에 있는 패인. 이름이 helper- 로 시작하면 폰 알림을 끈 패인 */
+    static AgentList.Agent inTab(String tab, String name, String status, long seq) {
+        return new AgentList.Agent("wT:" + name, "claude", status, "w", "Pocketop", 1, name, "", false, seq, tab, name.startsWith("helper-"));
     }
 
     /** dev 의 같은 탭 두 패인 (ui·arch) + 다른 스페이스의 한 패인 */
@@ -79,7 +84,7 @@ class HerdrAlertTest {
     @Test
     void 스페이스_번호가_다르면_다른_스페이스() {
         assertNull(find("claude needs attention", "Pocketop · 2", PANES), "본문 둘째 칸 = 스페이스 번호 (workspace list 의 number)");
-        AgentList.Agent unknown = new AgentList.Agent("wT:p5", "claude", "blocked", "w", "Pocketop", 0, "번호 모름", "", false, 1);
+        AgentList.Agent unknown = new AgentList.Agent("wT:p5", "claude", "blocked", "w", "Pocketop", 0, "번호 모름", "", false, 1, "", false);
         assertEquals("번호 모름", find("claude needs attention", "Pocketop · 2", List.of(unknown)).title, "번호를 모르면 이름만 본다");
     }
 
@@ -93,5 +98,50 @@ class HerdrAlertTest {
         assertEquals("ui", HerdrAlert.find("claude finished", "Pocketop · 1", both, told).title, "연달아 끝난 두 패인: 둘째 알림은 다른 패인");
         told.add("wT:p2#250");
         assertNull(HerdrAlert.find("claude finished", "Pocketop · 1", both, told), "다 알렸으면 못 찾음 (herdr 글 그대로)");
+    }
+
+    @Test
+    void 끈_패인의_끝남과_확인_필요는_끈_알림_안_끈_패인은_그대로() {
+        List<AgentList.Agent> agents = List.of(inTab("Main", "lead", "idle", 300), inTab("Workers", "helper-1", "done", 310));
+        HerdrAlert helper = find("claude finished", "Pocketop · 1 · Workers", agents);
+        assertTrue(helper.muted);
+        assertEquals("helper-1", helper.title);
+        HerdrAlert lead = find("claude finished", "Pocketop · 1 · Main", agents);
+        assertFalse(lead.muted);
+        assertEquals("lead", lead.title, "탭 이름으로 가른다: seq 는 끈 패인이 크다");
+        assertTrue(find("claude needs attention", "Pocketop · 1 · Workers", List.of(inTab("Workers", "helper-1", "blocked", 5))).muted);
+    }
+
+    @Test
+    void 끝난_직후_다시_일하는_끈_패인도_끈_알림() {
+        List<AgentList.Agent> agents = List.of(inTab("Main", "lead", "idle", 300), inTab("Workers", "helper-1", "working", 312),
+                inTab("Workers", "helper-2", "working", 200));
+        HerdrAlert a = find("claude finished", "Pocketop · 1 · Workers", agents);
+        assertTrue(a.muted, "어느 것인지는 몰라도 그 탭의 패인은 모두 껐다");
+        assertNull(a.event);
+    }
+
+    @Test
+    void 어느_패인인지_확실하지_않으면_끄지도_이름을_붙이지도_않는다() {
+        // 탭이 하나라 본문에 탭 이름이 없다
+        assertNull(find("claude finished", "Pocketop · 1", List.of(inTab("1", "lead", "idle", 300), inTab("1", "helper-1", "working", 312))),
+                "끈 패인이 끝나고 다시 시작한 것일 수 있다: lead 가 끝났다고 하지 않는다");
+        assertNull(find("claude finished", "Pocketop · 1", List.of(inTab("1", "lead", "working", 312), inTab("1", "helper-1", "idle", 300))),
+                "lead 가 끝나고 다시 시작한 것일 수 있다: 끄지 않는다");
+        assertNull(find("claude finished", "Pocketop · 1", List.of(inTab("1", "lead", "working", 312), inTab("1", "helper-1", "working", 300))));
+        assertTrue(find("claude finished", "Pocketop · 1", List.of(inTab("1", "lead", "working", 300), inTab("1", "helper-1", "idle", 312))).muted,
+                "lead 는 끈 패인이 끝나기 전부터 일하고 있었다");
+        assertNull(find("claude finished", "Pocketop · 1 · 없는 탭", List.of(inTab("Workers", "helper-1", "idle", 1))), "패인 못 찾음: 끄지 않는다");
+    }
+
+    @Test
+    void 한_탭에_아직_안_알린_안_끈_패인이_같은_상태면_끄지_않는다() {
+        for (String[] k : new String[][]{{"claude finished", "idle"}, {"claude needs attention", "blocked"}}) {
+            List<AgentList.Agent> agents = List.of(inTab("1", "lead", k[1], 300), inTab("1", "helper-1", k[1], 312));
+            assertNull(find(k[0], "Pocketop · 1", agents), k[0] + ": lead 의 알림일 수 있다");
+            HerdrAlert a = HerdrAlert.find(k[0], "Pocketop · 1", agents, Set.of("wT:lead#300"));
+            assertTrue(a.muted, k[0] + ": lead 는 이미 알렸으니 끈 패인의 것");
+            assertEquals("helper-1", a.title);
+        }
     }
 }

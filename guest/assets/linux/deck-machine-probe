@@ -12,7 +12,8 @@
 # 어느 칸이 실패해도 다음 칸은 나온다 (2>/dev/null): 리눅스가 아닌 머신이면 Java 쪽에서 빈 값이 된다.
 #
 # herdr 알림의 패인 찾기 (#388): 같은 연결로 `deck_agents` 한 줄.
-#  deck_agents: @agents 아래 `herdr agent list`, @workspaces 아래 `herdr workspace list`, @panes 아래 `herdr pane list` (각 JSON 한 줄), @end.
+#  deck_agents: @agents 아래 `herdr agent list`, @workspaces 아래 `herdr workspace list`, @panes 아래 `herdr pane list`,
+#   @tabs 아래 `herdr tab list` (각 JSON 한 줄), @mute 아래 폰 알림을 끈 패인 이름들(~/.config/deck/alert-mute, 한 줄에 하나), @end.
 #   Java 는 connect/AgentList. 사용자가 붙인 패인 이름(`herdr pane rename`)은 pane list 의 label 에만 있다 (#388).
 
 # shellcheck disable=SC2317,SC2329  # 앱이 표준 입력으로 부른다 (shellcheck 판에 따라 번호가 다르다)
@@ -76,5 +77,10 @@ deck_agents() {
   if [ -x "$deck_h" ]; then "$deck_h" workspace list 2>/dev/null | tr -d '\n'; echo; fi
   echo "@panes"
   if [ -x "$deck_h" ]; then "$deck_h" pane list 2>/dev/null | tr -d '\n'; echo; fi
+  echo "@tabs"
+  if [ -x "$deck_h" ]; then "$deck_h" tab list 2>/dev/null | tr -d '\n'; echo; fi
+  echo "@mute"
+  # @ 로 시작하는 줄은 칸 이름과 섞이니 뺀다. grep 이 마지막 줄바꿈을 채운다
+  grep -v '^[[:space:]]*@' "$HOME/.config/deck/alert-mute" 2>/dev/null | head -n 200
   echo "@end"
 }

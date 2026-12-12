@@ -13,7 +13,8 @@ import java.util.regex.Pattern;
 /**
  * 머신 herdr 의 에이전트들 (#375): probe 함수 {@code deck_agents}(guest/assets/linux/deck-machine-probe)의 출력
  * ({@code @agents} 아래 {@code herdr agent list}, {@code @workspaces} 아래 {@code herdr workspace list},
- * {@code @panes} 아래 {@code herdr pane list}, 각 JSON 한 줄)을 값으로. 사용자가 붙인 패인 이름은 pane list 의 label 에만 있다 (#388).
+ * {@code @panes} 아래 {@code herdr pane list}, {@code @tabs} 아래 {@code herdr tab list}, 각 JSON 한 줄,
+ * {@code @mute} 아래 {@link AlertMute} 의 줄들)을 값으로. 사용자가 붙인 패인 이름은 pane list 의 label 에만 있다 (#388).
  * 안드로이드 API 를 쓰지 않는다 (AgentListTest, org.json 은 시험에서 진짜 구현).
  */
 public final class AgentList {
@@ -31,9 +32,13 @@ public final class AgentList {
         public final int spaceNumber;
         /** herdr 의 state_change_seq (없으면 -1). 상태가 그대로여도 이 값이 바뀌면 다시 알린 것으로 본다 ({@link HerdrAlert}) */
         public final long seq;
+        /** 탭 이름 (herdr 알림 본문의 셋째 칸). 모르면 빈 글 */
+        public final String tab;
+        /** 머신에서 이 패인의 폰 알림을 껐다 ({@link AlertMute}) */
+        public final boolean muted;
 
         public Agent(String paneId, String agent, String status, String workspaceId, String workspace, int spaceNumber,
-                     String name, String title, boolean focused, long seq) {
+                     String name, String title, boolean focused, long seq, String tab, boolean muted) {
             this.paneId = paneId;
             this.agent = agent;
             this.status = status;
@@ -44,6 +49,8 @@ public final class AgentList {
             this.title = title;
             this.focused = focused;
             this.seq = seq;
+            this.tab = tab;
+            this.muted = muted;
         }
 
         @Override public String toString() { return paneId + " " + agent + " " + status + (focused ? " focused" : "") + " seq " + seq; }
@@ -58,7 +65,8 @@ public final class AgentList {
      */
     public static List<Agent> parse(String text) {
         if (text == null) return null;
-        String agents = null, workspaces = null, panes = null, sec = "";
+        String agents = null, workspaces = null, panes = null, tabs = null, sec = "";
+        AlertMute mute = new AlertMute();
         for (String l : text.split("\n")) {
             String t = l.trim();
             if (t.startsWith("@")) { sec = t; continue; }
@@ -66,6 +74,8 @@ public final class AgentList {
             if (sec.equals("@agents") && agents == null) agents = t;
             else if (sec.equals("@workspaces") && workspaces == null) workspaces = t;
             else if (sec.equals("@panes") && panes == null) panes = t;
+            else if (sec.equals("@tabs") && tabs == null) tabs = t;
+            else if (sec.equals("@mute")) mute.add(t);
         }
         if (agents == null) return null;
         Map<String, String> labels = new HashMap<>(), numbers = new HashMap<>();
@@ -73,6 +83,8 @@ public final class AgentList {
         read(workspaces, "workspaces", "workspace_id", "number", numbers);
         Map<String, String> paneLabels = new HashMap<>();
         read(panes, "panes", "pane_id", "label", paneLabels);
+        Map<String, String> tabLabels = new HashMap<>();
+        read(tabs, "tabs", "tab_id", "label", tabLabels);
         try {
             JSONObject result = new JSONObject(agents).optJSONObject("result");
             JSONArray a = result == null ? null : result.optJSONArray("agents");
@@ -87,10 +99,12 @@ public final class AgentList {
                 // 이름: herdr pane rename(pane list 의 label) → herdr agent rename(agent list 의 name) → 폴더
                 String label = paneLabels.containsKey(pane) ? paneLabels.get(pane) : "";
                 if (label.trim().isEmpty()) label = text(o, "name");
+                String name = name(label, text(o, "cwd"));
+                String tab = tabLabels.get(text(o, "tab_id"));
                 out.add(new Agent(pane, o.optString("agent", ""), o.optString("agent_status", "unknown"), ws,
-                        labels.containsKey(ws) ? labels.get(ws) : "", number(numbers.get(ws)), name(label, text(o, "cwd")),
+                        labels.containsKey(ws) ? labels.get(ws) : "", number(numbers.get(ws)), name,
                         o.optString("terminal_title_stripped", "").trim(), o.optBoolean("focused", false),
-                        o.optLong("state_change_seq", -1)));
+                        o.optLong("state_change_seq", -1), tab == null ? "" : tab, mute.has(name)));
             }
             return out;
         } catch (JSONException e) {

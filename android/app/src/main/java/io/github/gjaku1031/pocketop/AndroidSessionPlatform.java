@@ -76,7 +76,7 @@ final class AndroidSessionPlatform implements Session.Platform {
 
     @Override public void later(long ms, Runnable r) { main.postDelayed(r, ms); }
 
-    /** herdr 의 터미널 알림의 두 번 진동 (ADR-0029 결정 5, 받는 즉시) */
+    /** herdr 의 터미널 알림의 두 번 진동 (ADR-0029 결정 5) */
     @Override public void vibrate() {
         try {
             Vibrator v = app.getSystemService(Vibrator.class);

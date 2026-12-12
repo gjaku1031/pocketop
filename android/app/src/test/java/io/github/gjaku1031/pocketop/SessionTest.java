@@ -272,8 +272,32 @@ class SessionTest {
     }
 
     /** dev 의 같은 탭 두 패인 ui·arch (#388) */
-    static AgentList.Agent pane(String id, String status, String name, long seq) {
-        return new AgentList.Agent(id, "claude", status, "wT", "Pocketop", 1, name, "터미널 제목", false, seq);
+    static AgentList.Agent pane(String id, String status, String name, long seq) { return pane(id, status, name, seq, false); }
+
+    static AgentList.Agent pane(String id, String status, String name, long seq, boolean muted) {
+        return new AgentList.Agent(id, "claude", status, "wT", "Pocketop", 1, name, "터미널 제목", false, seq, "", muted);
+    }
+
+    @Test
+    void 폰_알림을_끈_패인은_진동도_알림도_상태_글도_없다() {
+        session.attach(first);
+        session.herdrNotification("dev", "", "claude finished: Pocketop · 1");
+        platform.answer(0, List.of(pane("wT:p1", "working", "lead", 250), pane("wT:p2", "done", "helper-1", 260, true)));
+        platform.runTimers();
+        assertEquals(0, platform.vibrations);
+        assertEquals(List.of(), platform.alerts);
+        assertEquals(List.of(), first.blocked);
+    }
+
+    /** 한 탭에서 안 끈 패인이 끝나고, 목록을 읽기 전에 끈 패인도 끝났다가 곧 다시 일해 herdr 가 둘째 알림을 버렸다: 온 알림은 하나뿐이다 */
+    @Test
+    void 끈_패인이_바로_뒤에_끝나도_안_끈_패인의_알림을_잃지_않는다() {
+        session.attach(first);
+        session.herdrNotification("dev", "", "claude finished: Pocketop · 1");
+        platform.answer(0, List.of(pane("wT:p1", "idle", "lead", 250), pane("wT:p2", "done", "helper-1", 260, true)));
+        platform.runTimers();
+        assertEquals(1, platform.vibrations);
+        assertEquals(List.of("claude finished | Pocketop · 1"), platform.alerts, "누구 것인지 모르니 herdr 글 그대로");
     }
 
     @Test
@@ -281,7 +305,7 @@ class SessionTest {
         session.attach(first);
         session.herdrNotification(null, "", "claude needs attention: Pocketop · 1");
         assertEquals(List.of(), platform.alerts, "알림 글은 패인을 찾을 때까지 기다린다");
-        assertEquals(1, platform.vibrations, "진동은 받는 즉시");
+        assertEquals(0, platform.vibrations, "진동도: 끈 패인인지 찾아야 안다");
         assertEquals(1, platform.agentReads.size(), "머신 목록은 뒷 스레드에서 (Platform)");
         platform.answer(0, List.of(pane("wT:p2", "idle", "ui", 250), pane("wT:p1", "blocked", "arch", 244)));
         session.herdrNotification(null, "", "claude finished: Pocketop · 1");
