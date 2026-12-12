@@ -1,0 +1,117 @@
+{
+  "$schema": "../../extension-v1.schema.json",
+  "apiVersion": 1,
+  "id": "wallpaper",
+  "name": {
+    "en": "Wallpapers",
+    "ko": "배경화면"
+  },
+  "summary": {
+    "en": "Backgrounds for the desktop and the phone deck",
+    "ko": "데스크탑과 폰 덱 배경 모음"
+  },
+  "author": {
+    "name": "Pocketop maintainers"
+  },
+  "version": "1.0.0",
+  "license": "GPL-3.0-only AND CC0-1.0",
+  "min_app_version": "1.0.0",
+  "platforms": [
+    "arm64-v8a"
+  ],
+  "needs": {
+    "ubuntu": "none"
+  },
+  "permissions": {},
+  "settings": [
+    {
+      "id": "picture",
+      "type": "image",
+      "group": "look",
+      "label": {
+        "en": "Wallpaper",
+        "ko": "배경화면"
+      },
+      "choices": [
+        {
+          "image": "assets/dunes.jpg",
+          "label": {
+            "en": "Dunes",
+            "ko": "모래 언덕"
+          }
+        },
+        {
+          "image": "assets/harbour.jpg",
+          "label": {
+            "en": "Harbour",
+            "ko": "항구"
+          }
+        },
+        {
+          "image": "pictures/plain.png"
+        }
+      ],
+      "deck": "wallpaper",
+      "apply": [
+        "wallpaper-apply"
+      ]
+    },
+    {
+      "id": "rotate",
+      "type": "choice",
+      "group": "look",
+      "label": {
+        "en": "Change every",
+        "ko": "돌리기"
+      },
+      "choices": [
+        {
+          "value": "never",
+          "label": {
+            "en": "Never",
+            "ko": "안 함"
+          }
+        },
+        {
+          "value": "hourly",
+          "label": {
+            "en": "Hour",
+            "ko": "1시간"
+          }
+        },
+        {
+          "value": "daily",
+          "label": {
+            "en": "Day",
+            "ko": "하루"
+          }
+        }
+      ],
+      "default": "never"
+    }
+  ],
+  "services": [
+    {
+      "id": "rotate",
+      "cmd": [
+        "wallpaper-rotate"
+      ],
+      "when": "base",
+      "restart": "on-failure"
+    }
+  ],
+  "assets": [
+    {
+      "name": "dunes.jpg",
+      "url": "https://example.com/pocketop-wallpapers/releases/download/v1.0.0/dunes.jpg",
+      "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "size": 2481152
+    },
+    {
+      "name": "harbour.jpg",
+      "url": "https://example.com/pocketop-wallpapers/releases/download/v1.0.0/harbour.jpg",
+      "sha256": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+      "size": 3012004
+    }
+  ]
+}

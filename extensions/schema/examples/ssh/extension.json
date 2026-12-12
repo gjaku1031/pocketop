@@ -1,0 +1,161 @@
+{
+  "$schema": "../../extension-v1.schema.json",
+  "apiVersion": 1,
+  "id": "ssh",
+  "name": {
+    "en": "SSH machines",
+    "ko": "ssh 머신"
+  },
+  "summary": {
+    "en": "Machines, keys and a connection chip",
+    "ko": "머신·키·연결 칩"
+  },
+  "description": {
+    "en": "Manage the machines you ssh into from the phone and connect to them by name anywhere in Ubuntu. Only the Pocketop block of ~/.ssh/config is managed; your own lines are left alone.",
+    "ko": "ssh 로 붙는 머신을 폰에서 관리하고, 우분투 어디서든 이름으로 붙습니다. ~/.ssh/config 에서는 Pocketop 블록만 다루고 직접 쓴 줄은 그대로 둡니다."
+  },
+  "author": {
+    "name": "Pocketop maintainers"
+  },
+  "version": "1.2.0",
+  "license": "GPL-3.0-only",
+  "min_app_version": "1.0.0",
+  "platforms": [
+    "arm64-v8a"
+  ],
+  "needs": {
+    "ubuntu": "base"
+  },
+  "permissions": {
+    "apt": [
+      "openssh-client"
+    ],
+    "network": true,
+    "files": [
+      {
+        "path": "~/.ssh/config",
+        "mode": "block"
+      },
+      {
+        "path": "~/.bashrc",
+        "mode": "block"
+      }
+    ]
+  },
+  "tiles": [
+    {
+      "id": "machines",
+      "icon": "nf:f233",
+      "label": {
+        "en": "Machines",
+        "ko": "머신"
+      },
+      "action": {
+        "terminal": [
+          "pocketop-ssh",
+          "machines"
+        ]
+      }
+    }
+  ],
+  "widgets": [
+    {
+      "id": "link",
+      "slot": "desktop-bar-start",
+      "shape": "chip",
+      "source": {
+        "cmd": [
+          "pocketop-ssh",
+          "status"
+        ]
+      },
+      "every": 10,
+      "tap": {
+        "terminal": [
+          "pocketop-ssh",
+          "machines"
+        ]
+      }
+    },
+    {
+      "id": "machine-load",
+      "slot": "desktop-bar-end",
+      "shape": "chip",
+      "source": {
+        "cmd": [
+          "pocketop-ssh",
+          "probe"
+        ]
+      },
+      "every": 30,
+      "tap": {
+        "guest": [
+          "pocketop-ssh",
+          "open-window"
+        ]
+      }
+    }
+  ],
+  "settings": [
+    {
+      "id": "session",
+      "type": "choice",
+      "label": {
+        "en": "Session",
+        "ko": "이어지는 세션"
+      },
+      "sub": {
+        "en": "What keeps running on the machine after you disconnect",
+        "ko": "끊겨도 머신에서 계속 도는 것"
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "label": {
+            "en": "Best available",
+            "ko": "머신에 있는 것"
+          }
+        },
+        {
+          "value": "herdr",
+          "label": {
+            "en": "herdr"
+          }
+        },
+        {
+          "value": "tmux",
+          "label": {
+            "en": "tmux"
+          }
+        },
+        {
+          "value": "plain",
+          "label": {
+            "en": "Plain ssh",
+            "ko": "그냥 ssh"
+          }
+        }
+      ],
+      "default": "auto"
+    },
+    {
+      "id": "test",
+      "type": "action",
+      "label": {
+        "en": "Test connections",
+        "ko": "연결 시험"
+      },
+      "run": [
+        "pocketop-ssh",
+        "test-all"
+      ]
+    }
+  ],
+  "commands": [
+    "pocketop-ssh"
+  ],
+  "data": [
+    "~/.ssh/pocketop_ed25519",
+    "~/.ssh/pocketop_ed25519.pub"
+  ]
+}

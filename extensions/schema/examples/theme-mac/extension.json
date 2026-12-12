@@ -1,0 +1,91 @@
+{
+  "$schema": "../../extension-v1.schema.json",
+  "apiVersion": 1,
+  "id": "theme-mac",
+  "name": {
+    "en": "Mac theme",
+    "ko": "mac 테마"
+  },
+  "summary": {
+    "en": "Light colours for the phone deck and the desktop",
+    "ko": "폰 덱과 데스크탑을 밝은 색으로"
+  },
+  "author": {
+    "name": "Pocketop maintainers"
+  },
+  "version": "1.0.0",
+  "license": "CC-BY-SA-4.0",
+  "min_app_version": "1.0.0",
+  "platforms": [
+    "arm64-v8a"
+  ],
+  "needs": {
+    "ubuntu": "none"
+  },
+  "permissions": {},
+  "depends": [
+    {
+      "id": "widget-pack",
+      "version": "^1.0.0",
+      "optional": true
+    }
+  ],
+  "themes": [
+    {
+      "id": "light",
+      "name": {
+        "en": "Mac light",
+        "ko": "mac 밝게"
+      },
+      "deck": {
+        "colors": {
+          "background": "#ececec",
+          "bar": "#f6f6f6",
+          "card": "#ffffff",
+          "selected": "#d0e3ff",
+          "border": "#c8c8c8",
+          "subtext": "#6e6e73",
+          "text": "#1d1d1f",
+          "accent": "#0a84ff",
+          "ok": "#30d158",
+          "warn": "#ff9f0a",
+          "bad": "#ff453a"
+        },
+        "font": "system",
+        "wallpaper": "theme/deck.jpg",
+        "widgets": {
+          "deck-side": [
+            "pocketop/clock",
+            "pocketop/battery",
+            "widget-pack/usage"
+          ],
+          "deck-top": [
+            "widget-pack/agents"
+          ]
+        }
+      },
+      "desktop": {
+        "apply": "theme/apply.sh",
+        "revert": "theme/reload.sh",
+        "files": [
+          "~/.config/kdeglobals",
+          "~/.config/plasmarc",
+          "~/.config/kwinrc"
+        ]
+      }
+    },
+    {
+      "id": "deck-only",
+      "name": {
+        "en": "Mac light (phone only)",
+        "ko": "mac 밝게 (폰만)"
+      },
+      "deck": {
+        "colors": {
+          "background": "#ececec",
+          "text": "#1d1d1f"
+        }
+      }
+    }
+  ]
+}

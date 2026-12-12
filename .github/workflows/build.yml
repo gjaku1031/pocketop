@@ -106,6 +106,11 @@ jobs:
       - name: 글리프 검사 (아이콘 글리프는 이스케이프로)
         run: python3 tools/ci/glyph-check.py --selftest && python3 tools/ci/glyph-check.py
 
+      # 확장 규격(docs/extension-spec.md): 예제 manifest 가 스키마와 규칙을 통과하는지, 일부러 틀린 예제가 제 규칙에서 걸리는지,
+      # 묶음 해시와 판 범위가 규격의 정의대로인지, 규격 글의 필드 표가 스키마와 같은지. jsonschema 가 깔려 있으면 그것과도 견준다. 1초
+      - name: 확장 manifest 검사 (스키마·예제)
+        run: python3 tools/ci/ext-manifest-check.py --selftest
+
       # 임시방편: Deck 코드의 주석 TODO·FIXME·HACK·XXX 에 이슈 번호가 없으면 실패 — 임시방편을 남기려면 까닭과 이슈를 (#156).
       # 상류 코드(android/moonlight, cpp/adrenotools)는 안 본다. 더한 줄의 후보 경고(--diff)는 리뷰어 몫. 1초
       - name: 임시방편 검사 (할 일 표시에 이슈 번호)

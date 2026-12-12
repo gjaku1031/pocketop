@@ -1,0 +1,53 @@
+{
+  "$schema": "../../extension-v1.schema.json",
+  "apiVersion": 1,
+  "id": "example.hello-widgets",
+  "name": { "en": "Hello widgets", "ko": "위젯 예제" },
+  "summary": { "en": "One widget for each of the five shapes", "ko": "위젯 모양 다섯 가지를 하나씩" },
+  "author": { "name": "Example Author" },
+  "version": "1.0.0",
+  "license": "MIT",
+  "min_app_version": "1.0.0",
+  "platforms": ["arm64-v8a"],
+  "needs": { "ubuntu": "base" },
+  "permissions": {},
+  "widgets": [
+    {
+      "id": "uptime",
+      "slot": "deck-side",
+      "shape": "text",
+      "label": { "en": "Uptime", "ko": "켜진 시간" },
+      "source": { "cmd": ["hello-value", "uptime"] },
+      "every": 60
+    },
+    {
+      "id": "disk",
+      "slot": "deck-side",
+      "shape": "bar",
+      "label": { "en": "Disk", "ko": "저장 공간" },
+      "source": { "cmd": ["hello-value", "disk"] },
+      "every": 300,
+      "tap": { "terminal": ["df", "-h", "/"] }
+    },
+    {
+      "id": "load",
+      "slot": "deck-side",
+      "shape": "graph",
+      "label": { "en": "Load", "ko": "부하" },
+      "source": { "cmd": ["hello-value", "load"] },
+      "every": 5
+    },
+    {
+      "id": "net",
+      "slot": "deck-top",
+      "shape": "icon",
+      "source": { "cmd": ["hello-value", "net"] }
+    },
+    {
+      "id": "power",
+      "slot": "deck-top",
+      "shape": "chip",
+      "source": { "builtin": "battery" }
+    }
+  ]
+}
