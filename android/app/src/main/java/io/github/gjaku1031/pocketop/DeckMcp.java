@@ -43,6 +43,7 @@ import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.Outcome;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.report.AndroidReport;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -459,7 +460,7 @@ final class DeckMcp {
             try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 for (String line; (line = r.readLine()) != null; ) {
                     if (pat != null ? !pat.matcher(line).find() : line.contains("ViewPostIme")) continue;
-                    out.add(LogExport.redact(line));
+                    out.add(LogRedact.redact(line));
                 }
             }
             return out;
@@ -489,12 +490,15 @@ final class DeckMcp {
                 List<String> out = new ArrayList<>();
                 String[] lines = new String(b, StandardCharsets.UTF_8).split("\n", -1);
                 // 중간부터 읽었으면 첫 줄은 잘린 줄이다
-                for (int i = start > 0 ? 1 : 0; i < lines.length; i++) if (!lines[i].isEmpty()) out.add(LogExport.redact(lines[i]));
+                for (int i = start > 0 ? 1 : 0; i < lines.length; i++) if (!lines[i].isEmpty()) out.add(LogRedact.redact(lines[i]));
                 return out;
             }
         }
 
-        @Override public String export() throws IOException { return LogExport.export(app); }
+        @Override public String export() throws IOException {
+            List<String> monitor = onMain(() -> AndroidReport.monitor(app));
+            return Texts.get(R.string.export_where, AndroidReport.save(app, AndroidReport.collect(app, monitor)).name());
+        }
     }
 
     // ================= 업데이트 =================

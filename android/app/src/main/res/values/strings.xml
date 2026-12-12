@@ -437,7 +437,7 @@
     <string name="log_empty">Nothing logged (%1$s)</string>
     <string name="log_cut">(earlier lines left out: %1$d — raise lines or narrow it down with grep)</string>
     <string name="log_export_title">Export logs</string>
-    <string name="log_export_desc">Make one diagnostic log file (Pocketop version and device, logcat, end of the desktop logs) in the phone’s Download/Pocketop folder. The guest sees it in /sdcard/Download/Pocketop/.</string>
+    <string name="log_export_desc">Save the same content as “Report a problem” (device, monitor, changed settings, the last 30 minutes of the app log, Ubuntu logs) as one file in the phone’s Download/Pocketop folder. Passwords, addresses and names are hidden. The guest sees it in /sdcard/Download/Pocketop/.</string>
     <string name="log_exported">Logs saved: %1$s (open the file and remove anything private before sharing it)</string>
 
     <!-- 기준 화면 명령의 설명과 답 (mcp/PacesetterCommands, DeckMcp) -->
@@ -772,7 +772,7 @@
     <string name="bar_more">%1$d more</string>
     <string name="bar_checking">checking</string>
 
-    <!-- 진단용 로그 파일 (LogExport) -->
+    <!-- 저장하는 로그 파일 (report/AndroidReport) -->
     <string name="export_no_file">Couldn’t create a file in the Download folder</string>
     <string name="export_no_open">Couldn’t open the file</string>
     <string name="export_where">Download/Pocketop/%1$s</string>
@@ -927,7 +927,7 @@
     <string name="settings_token_again">Enter again</string>
     <string name="settings_token_clear">Remove</string>
     <string name="settings_export">Export logs</string>
-    <string name="settings_export_sub">Saves a log file to Download/Pocketop, with secrets hidden</string>
+    <string name="settings_export_sub">Saves the same content as “Report a problem” to Download/Pocketop</string>
     <string name="settings_licenses">Licenses and notices</string>
     <string name="settings_developer">Developer options</string>
     <string name="settings_developer_sub">Opens features for fixing and testing. While this is on, a computer connected with adb and other apps on this phone can control Pocketop. Turning it on asks you to confirm it is you</string>

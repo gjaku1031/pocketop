@@ -437,7 +437,7 @@
     <string name="log_empty">기록이 없어요 (%1$s)</string>
     <string name="log_cut">(앞의 %1$d줄은 생략 — lines 를 늘리거나 grep 으로 좁히세요)</string>
     <string name="log_export_title">로그 내보내기</string>
-    <string name="log_export_desc">진단용 로그 파일 하나(Pocketop 판·기기, logcat, 데스크탑 로그 끝)를 폰의 다운로드/Pocketop 폴더에 만든다. 게스트에서는 /sdcard/Download/Pocketop/ 에 보인다.</string>
+    <string name="log_export_desc">문제 보고 와 같은 내용(기기, 모니터, 바꾼 설정, 앱 로그 30분, 우분투 로그)을 파일 하나로 폰의 다운로드/Pocketop 폴더에 만든다. 비밀번호·주소·이름은 가린다. 게스트에서는 /sdcard/Download/Pocketop/ 에 보인다.</string>
     <string name="log_exported">로그를 저장했어요: %1$s (남에게 보내기 전에 열어 보고 지울 것은 지워 주세요)</string>
 
     <!-- 기준 화면 명령의 설명과 답 (mcp/PacesetterCommands, DeckMcp) -->
@@ -772,7 +772,7 @@
     <string name="bar_more">외 %1$d개</string>
     <string name="bar_checking">확인 중</string>
 
-    <!-- 진단용 로그 파일 (LogExport) -->
+    <!-- 저장하는 로그 파일 (report/AndroidReport) -->
     <string name="export_no_file">다운로드 폴더에 파일을 만들 수 없어요</string>
     <string name="export_no_open">파일을 열 수 없어요</string>
     <string name="export_where">다운로드/Pocketop/%1$s</string>
@@ -927,7 +927,7 @@
     <string name="settings_token_again">다시 넣기</string>
     <string name="settings_token_clear">지우기</string>
     <string name="settings_export">로그 내보내기</string>
-    <string name="settings_export_sub">비밀 값을 가린 로그 파일을 다운로드/Pocketop 에 만들어요</string>
+    <string name="settings_export_sub">문제 보고와 같은 내용을 다운로드/Pocketop 에 바로 저장해요</string>
     <string name="settings_licenses">라이선스와 고지</string>
     <string name="settings_developer">개발자 옵션</string>
     <string name="settings_developer_sub">고치고 시험할 때 쓰는 기능을 열어요. 켜 둔 동안 adb 로 붙은 컴퓨터와 이 폰의 다른 앱이 Pocketop 을 움직일 수 있어요. 켤 때 본인 확인을 해요</string>

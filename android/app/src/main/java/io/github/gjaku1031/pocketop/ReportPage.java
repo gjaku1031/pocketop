@@ -13,8 +13,6 @@ import android.widget.ListView;
 import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.failure.FailureText;
-import io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed;
-import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
 import io.github.gjaku1031.pocketop.report.AndroidReport;
 import io.github.gjaku1031.pocketop.report.DeepDiagnosis;
 import io.github.gjaku1031.pocketop.report.Report;
@@ -76,7 +74,7 @@ final class ReportPage {
         report = null;
         lines.set(List.of());
         draw();
-        List<String> monitor = List.of(MonitorFeed.of(act).monitor().describe(), ActualRefreshFeed.of(act).describe());
+        List<String> monitor = AndroidReport.monitor(act);
         new Thread(() -> {
             Report made = AndroidReport.collect(act, monitor);
             act.runOnUiThread(() -> {
@@ -119,7 +117,7 @@ final class ReportPage {
         if (r == null) return;
         new Thread(() -> {
             try {
-                Uri u = AndroidReport.save(act, r);
+                Uri u = AndroidReport.save(act, r).uri();
                 act.runOnUiThread(() -> { if (share) share(u); else act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.report_saved)); });
             } catch (IOException | RuntimeException e) {
                 String why = FailureText.of(DeckActivity.TAG, Texts.get(R.string.report_not_saved), e);

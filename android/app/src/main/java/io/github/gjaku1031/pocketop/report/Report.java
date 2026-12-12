@@ -12,11 +12,20 @@ import java.util.Map;
  * 문제 보고 한 장 (#29). 미리보기, 파일, 공유가 모두 이 글 하나를 쓴다: 사람이 본 것과 나가는 것이 같다.
  * 만드는 길은 {@link #of} 하나이고 모든 줄이 {@link Redactor} 를 지난다.
  * 안드로이드 API 를 쓰지 않는다 (단위 시험).
- *
- * @param summary 앱 판과 기기·능력표
- * @param lines   보고의 모든 줄
  */
-public record Report(String summary, List<String> lines) {
+public final class Report {
+    private final String summary;
+    private final List<String> lines;
+
+    /** 가리지 않은 글로는 만들 수 없게 감춘다 */
+    private Report(String summary, List<String> lines) { this.summary = summary; this.lines = lines; }
+
+    /** 앱 판과 기기·능력표 */
+    public String summary() { return summary; }
+
+    /** 보고의 모든 줄 */
+    public List<String> lines() { return lines; }
+
     /** 묶음 하나에 담는 글의 상한. 넘으면 오래된 앞쪽을 자르고 자른 줄 수를 적는다 */
     static final int SECTION_CHARS = 200 << 10;
     /** 한 줄의 상한 */

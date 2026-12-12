@@ -19,6 +19,8 @@ import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
+import io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed;
+import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.BufferedReader;
@@ -69,6 +71,9 @@ public final class AndroidReport {
         String head = "Pocketop " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ", " + BuildConfig.BUILD_TYPE + ")\n" + Capabilities.of(app).report();
         return Report.of(head, s, redactor(app));
     }
+
+    /** {@link #collect} 에 넘길 지금 모니터의 글. 메인 스레드에서 */
+    public static List<String> monitor(Context c) { return List.of(MonitorFeed.of(c).monitor().describe(), ActualRefreshFeed.of(c).describe()); }
 
     static File home() { return new File(LinuxRuntime.root(), "home/" + LinuxRuntime.USER); }
 
@@ -137,11 +142,15 @@ public final class AndroidReport {
     }
 
     // ================= 파일로 =================
-    /** 다운로드/Pocketop 에 저장한다. 공유도 이 파일의 주소를 준다 */
-    public static Uri save(Context c, Report report) throws IOException {
+    /** 저장한 파일 */
+    public record Saved(Uri uri, String name) { }
+
+    /** 다운로드/Pocketop 에 저장한다. 공유도 이 파일의 주소를 준다. 로그가 파일로 나가는 길은 여기 하나다 (LogOutletTest) */
+    public static Saved save(Context c, Report report) throws IOException {
         ContentResolver cr = c.getContentResolver();
+        String name = "pocketop-report-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt";
         ContentValues v = new ContentValues();
-        v.put(MediaStore.Downloads.DISPLAY_NAME, "pocketop-report-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt");
+        v.put(MediaStore.Downloads.DISPLAY_NAME, name);
         v.put(MediaStore.Downloads.MIME_TYPE, "text/plain");
         v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Pocketop");
         Uri u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
@@ -154,6 +163,6 @@ public final class AndroidReport {
         } finally {
             if (!ok) cr.delete(u, null, null);
         }
-        return u;
+        return new Saved(u, name);
     }
 }

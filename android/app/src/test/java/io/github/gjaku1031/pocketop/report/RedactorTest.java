@@ -27,6 +27,8 @@ class RedactorTest {
             "페어링 코드 048213 | 048213",
             "페어링 코드는 048213 | 048213",
             "adb pair 127.0.0.1:37123 048213 | 048213",
+            "adb pair 127.0.0.1:37123 FAKE-CODE | FAKE-CODE",
+            "pair phone.invalid:37123 one two | two",
             "넣은 값 048213 을 보냄 | 048213",
             "PIN 4821 | 4821",
             "pin: 4821 | 4821",

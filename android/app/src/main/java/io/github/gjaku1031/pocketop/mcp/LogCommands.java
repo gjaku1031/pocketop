@@ -23,7 +23,7 @@ public final class LogCommands {
         List<String> logcat(String tag) throws IOException;
         /** 앱 files/ 아래 로그 파일의 끝부분 줄들. 파일이 없으면 null. 경로가 / 로 끝나면 그 폴더의 날짜별 .log 가운데 새것 둘 (자정 뒤에도 앞이 보이게) */
         List<String> file(String path) throws IOException;
-        /** 진단용 로그 파일을 다운로드/Deck 에 만든다. 돌려주는 값: 저장한 자리 */
+        /** 문제 보고와 같은 글(ADR-0047)을 다운로드/Pocketop 에 파일로 만든다. 돌려주는 값: 저장한 자리 */
         String export() throws IOException;
     }
 
