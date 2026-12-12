@@ -179,8 +179,7 @@ class BackupRunnerTest {
                 "진행 백업: 푸는 중",
                 "로그 import 푸는 중",
                 "asleep import",
-                "진행 끝",
-                "release 백업 가져오는 중"), did, "성공 알림은 다시 뜬 Pocketop 이 (Jobs.load)");
+                "진행 끝"), did, "성공 알림은 다시 뜬 Pocketop 이 (Jobs.load). 데스크탑은 내린 채다 (F-62)");
         assertEquals(List.of("준비 중…", "푸는 중"), told);
     }
 

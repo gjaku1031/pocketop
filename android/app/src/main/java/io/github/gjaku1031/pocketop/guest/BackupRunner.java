@@ -175,7 +175,8 @@ public final class BackupRunner {
         public boolean encrypted() throws IOException { return found().encrypted(); }
 
         /**
-         * 찾은 파일에서 가져온다: 가져오기는 데스크탑을 내린 채 바꾸고(끝나면 Deck 을 다시 띄워야 한다), 시험 풀기는 files/import 에 풀기만.
+         * 찾은 파일에서 가져온다: 가져오기는 데스크탑을 내린 채 바꾸고, 시험 풀기는 files/import 에 풀기만.
+         * 가져오기가 됐으면 데스크탑은 내린 채다: 앱을 다시 띄우거나 {@link #showDesktop} 을 부른다 (F-62). 안 됐으면 여기서 다시 띄운다.
          * password 는 다 쓰면 지운다 (예전 tar.gz 면 null). 돌려주는 값: 사용자가 볼 남은 일 (옮기지 못한 것), 없으면 null
          */
         public String restore(char[] password, Consumer<String> progress) throws IOException, InterruptedException {
@@ -192,7 +193,7 @@ public final class BackupRunner {
 
         /**
          * 일 하나를 이 종류의 순서로 (#480 T2): 데스크탑 내리기 → 머리줄 진행 글 → wake lock → 데스크탑 프로그램이 내려갈 기다림 →
-         * 일(취소가 닿지 않는 스레드, T18) → wake lock 풀기 → 진행 글 끝 → 데스크탑 풀기. 실패는 로그와 머리줄 주황 알림 뒤 그대로 던진다.
+         * 일(취소가 닿지 않는 스레드, T18) → wake lock 풀기 → 진행 글 끝 → 데스크탑 풀기 (가져오기는 안 됐을 때만). 실패는 로그와 머리줄 주황 알림 뒤 그대로 던진다.
          * 시험 풀기는 데스크탑을 내리지 않고 로그만 (T15)
          */
         private <T> T run(char[] password, Consumer<String> progress, Work<T> work) throws IOException, InterruptedException {
@@ -200,19 +201,22 @@ public final class BackupRunner {
             try {
                 if (kind.hold == null) return work.run();
                 if (!port.holdDesktop(kind.hold)) throw new ShownFailure(Texts.get(R.string.backup_needs_screen));
+                boolean restarting = false;
                 try {
                     line(Texts.get(R.string.backup_preparing));
                     Runnable asleep = port.awake(kind.log);
                     try {
                         port.settle();   // 여기까지는 취소를 받는다 (InterruptedException)
-                        return toEnd(work);
+                        T result = toEnd(work);
+                        restarting = kind == Kind.IMPORT;
+                        return result;
                     } finally {
                         asleep.run();
                     }
                 } finally {
                     end();
                     port.progressEnd();
-                    releaseDesktop();
+                    if (!restarting) showDesktop();
                 }
             } catch (IOException | InterruptedException | RuntimeException | Error e) {
                 String text = FailureText.of(TAG, Texts.get(kind.failed), e);
@@ -230,7 +234,7 @@ public final class BackupRunner {
         /**
          * 내린 데스크탑을 다시 띄운다. 여기서 난 실패(메인 스레드 시간 넘김 등)는 로그에만: 던지면 finally 에서 원래 결과(저장·실패)를 가린다
          */
-        private void releaseDesktop() {
+        public void showDesktop() {
             try {
                 port.releaseDesktop(kind.hold);
             } catch (RuntimeException e) {

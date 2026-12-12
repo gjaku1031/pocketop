@@ -27,7 +27,7 @@ public final class BackupCommands {
         return Texts.get(R.string.backup_import_warn, name, facts.lastBackup()) + (facts.desktopOpen() ? "\n" + Texts.get(R.string.ubuntu_closes) : "");
     }
 
-    /** @param restartDeck 가져온 설정·우분투로 Deck 을 다시 띄운다 (돌아오지 않는다) */
+    /** @param restartDeck 가져온 설정·우분투로 Deck 을 다시 띄운다. 돌아왔으면 다시 띄우지 않은 것이다 (종료하면서 한 복원) */
     public static void add(Commands cs, BackupRunner backups, Runnable restartDeck, Jobs jobs, UbuntuFacts facts) {
         cs.add(Command.of("backup_export", Texts.get(R.string.backup_export_title))
                 .desc(Texts.get(R.string.backup_export_desc))
@@ -82,7 +82,9 @@ public final class BackupCommands {
                             // 다시 뜬 Deck 이 머리줄에 한 번 알린다 (#480 U3, Jobs.load)
                             String more = left == null ? "" : ". " + left;
                             job.done(Texts.get(R.string.backup_imported, name) + more, Texts.get(R.string.backup_imported_notice) + more);
-                            restartDeck.run();
+                            // 다시 띄우기 전에 풀면 곧 죽을 이 프로세스가 데스크탑을 하나 띄우고, 새로 뜬 Deck 이 또 띄운다 (F-62)
+                            try { restartDeck.run(); }
+                            finally { run.showDesktop(); }
                             return null;
                         });
                         handed = !r.error;

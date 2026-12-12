@@ -17,6 +17,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -242,6 +243,8 @@ public final class PhoneModal {
     }
 
     private void close() {
+        // 비밀값 창이 띄운 키보드는 창이 닫혀도 남아 폰 화면 아래를 가리고, 뒤로 키로도 내려가지 않는다 (노트20)
+        if (input != null) act.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(input.getWindowToken(), 0);
         wipeInput();
         input = null;
         skipView = null;

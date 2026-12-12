@@ -169,7 +169,7 @@ class JobsAndFilesTest {
 
     Commands backup(Jobs jobs) {
         Commands cs = new Commands();
-        BackupCommands.add(cs, backups, () -> did.add("restart"), jobs, Fakes.FACTS);
+        BackupCommands.add(cs, backups, () -> { did.add("restart"); backupPort.did.add("restart"); }, jobs, Fakes.FACTS);
         return cs;
     }
 
@@ -228,6 +228,16 @@ class JobsAndFilesTest {
         assertTrue(backupPort.did.contains("restore /sdcard/Download/Pocketop/b.deckbak pw-12345"), backupPort.did.toString());
         assertEquals(List.of("restart"), did);
         free();
+    }
+
+    @Test void 가져온_뒤_데스크탑은_앱을_다시_띄우지_않았을_때만_푼다() {
+        phone.allow = true;
+        phone.secret = "pw-12345".toCharArray();
+        run(backup(), "backup import /sdcard/b.deckbak");
+        later.get(0).run();
+        // 다시 띄우면 restart 에서 프로세스가 끝난다. 그 앞에 풀면 죽을 프로세스가 데스크탑을 띄운다 (F-62)
+        int restart = backupPort.did.indexOf("restart"), release = backupPort.did.indexOf("release 백업 가져오는 중");
+        assertTrue(restart >= 0 && release > restart, backupPort.did.toString());
     }
 
     @Test void 찾지_못했거나_예약하지_못한_가져오기는_곧_푼다() throws IOException {

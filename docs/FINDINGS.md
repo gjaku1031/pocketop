@@ -150,6 +150,13 @@
 - 대처: `deck-kwin` 이 KWin 에만 `KDE_DEBUG=1` 을 주어 KCrash 를 끈다. 래퍼가 KWin 을 두 번째로 부르면 `deck-kwin` 이 맨 위 프로세스를 끝낸다. 떴는지는 연결이 아니라 `wl_display.sync` 의 답으로 본다 (`GuiService.answers`).
 - 열려 있던 프로그램: Qt 프로그램은 KWin 에 다시 이으려다 스스로 죽는다 (보통 1초, CPU 를 줄인 컨테이너에서 3초). 새 KWin 이 뜰 때까지 멈춰 있던 것만 새 데스크탑에 이어져 살아남고, 그때도 데스크탑은 떴다 (3번 가운데 3번).
 
+<a id="f-62"></a>
+### F-62. 복원한 뒤 데스크탑이 두 벌 뜬다
+- 증상: 백업을 가져와 앱이 다시 열리면 모니터에 위 막대만 있거나 "데스크탑이 꺼져서 다시 띄우는 중" 이 되풀이된다. `tools/debug/desktop-count.sh` 가 "두 벌" 이라고 한다.
+- 원인: 복원이 끝나자마자 내렸던 데스크탑을 풀어, 곧 끝날 메인 프로세스가 컴포지터(`:wayland`)를 새로 띄우고 Surface 를 넘겼다. 메인이 죽어도 `:wayland` 는 남아 첫 데스크탑을 띄우고, 새로 뜬 메인이 같은 프로세스에 붙어 또 하나를 띄운다.
+- 대처: 복원이 됐으면 데스크탑을 내린 채 앱을 다시 띄운다. 안 됐거나 다시 띄우지 않을 때만 푼다 (`BackupRunner.Run.showDesktop`).
+- 확인하는 법: 로그의 `데스크탑 시작` 이 한 번이고 `desktop-count.sh` 가 "한 벌".
+
 <a id="f-04"></a>
 ### F-04. plasmashell·Chrome 이 아무 말 없이 죽는다
 - 원인: PipeWire 클라이언트가 실시간 예산 0 을 `RLIMIT_RTTIME` 으로 걸고 자식이 물려받는다. 실시간 스레드가 생기면 커널이 SIGKILL 한다. `/proc/<pid>/limits` 의 `Max realtime timeout 0` 으로 안다.
