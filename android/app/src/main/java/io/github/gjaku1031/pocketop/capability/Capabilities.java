@@ -28,26 +28,39 @@ public final class Capabilities {
     }
 
     private final SharedPreferences prefs;
-    private final Readings readings;
+    private final Context app;
+    /** 앱이 읽은 것에 셸이 답한 것을 더한 것 */
+    private Readings readings;
     private final List<Runnable> observers = new CopyOnWriteArrayList<>();
-    private volatile CapabilityTable table;
+    private CapabilityTable table;
     private volatile boolean shellDone;
 
     private Capabilities(Context app) {
         prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        readings = AndroidReadings.read(app);
+        this.app = app;
         String saved = Build.FINGERPRINT.equals(prefs.getString(BUILD, null)) ? prefs.getString(SHELL, null) : null;
         shellDone = saved != null;
-        table = CapabilityTable.of(saved == null ? readings : readings.with(ShellAnswer.parse(saved)));
+        Readings read = AndroidReadings.read(app);
+        readings = saved == null ? read : read.with(ShellAnswer.parse(saved));
+        table = CapabilityTable.of(readings);
         Log.i(TAG, "능력표: " + table + "\n" + report());
     }
 
-    public CapabilityTable table() { return table; }
+    public synchronized CapabilityTable table() {
+        boolean local = LocalNetwork.allowed(app);
+        if (local != readings.localNetwork()) read(readings.localNetwork(local));
+        return table;
+    }
+
+    private synchronized void read(Readings r) {
+        readings = r;
+        table = CapabilityTable.of(r);
+    }
 
     /** 이 폰에서 안 되면 그 까닭, 되거나 모르면 null */
     public String unsupported(String setting) {
         Capability c = Capability.ofSetting(setting);
-        Verdict v = c == null ? null : table.get(c);
+        Verdict v = c == null ? null : table().get(c);
         return v != null && v.no() ? v.why() : null;
     }
 
@@ -67,8 +80,8 @@ public final class Capabilities {
             prefs.edit().putString(BUILD, Build.FINGERPRINT).putString(SHELL, a.save()).apply();
             shellDone = true;
         }
-        table = CapabilityTable.of(readings.with(a));
-        Log.i(TAG, "셸이 본 능력 " + a + " → " + table);
+        synchronized (this) { read(readings.with(a)); }
+        Log.i(TAG, "셸이 본 능력 " + a + " → " + table());
         for (Runnable r : observers) r.run();
     }
 
@@ -82,7 +95,7 @@ public final class Capabilities {
         if (ui != null) sb.append(" · One UI ").append(ui);
         if (Api.android12()) sb.append(" · SoC ").append(Build.SOC_MANUFACTURER).append(' ').append(Build.SOC_MODEL);
         sb.append(" · ").append(Texts.get(CapabilityTable.confirmed(Build.MODEL) ? R.string.capability_confirmed : R.string.capability_unconfirmed));
-        return sb.append('\n').append(table.text()).toString();
+        return sb.append('\n').append(table().text()).toString();
     }
 
     /** 삼성이 {@code Build.VERSION} 에 더한 값: 140100 = 5.1 */

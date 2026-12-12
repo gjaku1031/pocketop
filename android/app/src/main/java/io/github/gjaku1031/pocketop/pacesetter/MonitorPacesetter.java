@@ -23,6 +23,7 @@ import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.capability.Capability;
 import io.github.gjaku1031.pocketop.capability.CapabilityTable;
+import io.github.gjaku1031.pocketop.capability.LocalNetwork;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;
 import io.github.gjaku1031.pocketop.notice.DeckRequest;
 import io.github.gjaku1031.pocketop.notice.Notices;
@@ -83,7 +84,7 @@ public final class MonitorPacesetter {
     private final PacesetterFlow flow;
     /** '페어링함'·페어링된 적·'풀렸어요' 알림을 띄울지 (#481). 페어링하는 중인지도 여기 */
     private final PairingRecord record;
-    private final List<Runnable> observers = new ArrayList<>();
+    private final List<Runnable> observers = new ArrayList<>(), onPaired = new ArrayList<>();
 
     private PacesetterStatus status;
     /** 상태의 설명 (없으면 null). 오래 남으므로 글로 쥐지 않는다 (#11) */
@@ -138,6 +139,9 @@ public final class MonitorPacesetter {
     }
     public void addObserver(Runnable r) { observers.add(r); }
     public void removeObserver(Runnable r) { observers.remove(r); }
+
+    /** 페어링이 막 됐다: 이제 폰 셸을 쓸 수 있다 (메인 스레드에서 달고 부른다) */
+    public void onPaired(Runnable r) { onPaired.add(r); }
 
     /**
      * 기준 화면이 아직 모니터가 아니지만 곧 걸릴 수 있다 (#270, 메인 스레드): 켜져 있고 모니터가 꽂혔고, 거는 중이거나 걸기가 예약됐다
@@ -514,7 +518,7 @@ public final class MonitorPacesetter {
     private void askCode() {
         if (!use()) return;   // adb 를 까는 사이에 껐다
         set(PacesetterStatus.PAIRING, null);
-        notifyPairing(Texts.get(R.string.pacer_note_ask), true);
+        notifyPairing(Texts.get(LocalNetwork.allowed(app) ? R.string.pacer_note_ask : R.string.pacer_local_network), true);
         openWirelessDebugging();
     }
 
@@ -536,7 +540,7 @@ public final class MonitorPacesetter {
             }
             PacesetterFlow.Outcome o = port == 0
                     ? new PacesetterFlow.Outcome(PacesetterStatus.NOT_PAIRED,
-                            ShownText.of(R.string.pacer_no_pair_port), List.of())
+                            ShownText.of(LocalNetwork.allowed(app) ? R.string.pacer_no_pair_port : R.string.pacer_local_network), List.of())
                     : flow.pair(port, in.code());
             main.post(() -> paired(o));
         });
@@ -550,12 +554,13 @@ public final class MonitorPacesetter {
         record.pairingEnded(ok);
         afterWork();   // 페어링하는 사이 모니터를 뺐으면 (#383). 아래 걸기는 풀기가 끝난 뒤로 줄을 선다(again)
         if (!ok) {
-            notifyPairing(Texts.get(R.string.pacer_note_again, o.detail()), true);
+            notifyPairing(o.detail(), true);
             set(PacesetterStatus.NOT_PAIRED, o.text());
             return;
         }
         notifyPairing(Texts.get(R.string.pacer_note_paired), false);
         set(PacesetterStatus.PAIRED, null);
+        for (Runnable r : new ArrayList<>(onPaired)) r.run();
         // 연결 포트는 페어링 포트와 다르다: 걸기가 마지막 포트 → mDNS 순으로 찾는다
         apply(ShownText.of(R.string.pacer_why_paired));
     }

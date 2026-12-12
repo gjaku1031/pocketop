@@ -15,7 +15,7 @@ final class AndroidReadings {
 
     static Readings read(Context c) {
         return new Readings(file("/system/bin/sfdo"), Found.UNKNOWN, kgsl(), metaKey(), SamsungDex.present(c),
-                c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI), Api.android14());
+                c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI), Api.android14(), LocalNetwork.allowed(c));
     }
 
     static Found kgsl() { return file("/dev/kgsl-3d0"); }

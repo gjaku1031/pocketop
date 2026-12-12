@@ -128,7 +128,7 @@ final class PhoneDeckTiles {
         // 모니터 없이 폰 화면에서 쓰는 로컬 셸 (#101, 데스크탑이 깨졌을 때 고치는 곳)
         TileGrid.Tile t = new TileGrid.Tile("phoneterm", io.github.gjaku1031.pocketop.ui.Theme.I_PHONE, Texts.get(R.string.home_phone_terminal)); hs.add(t);
         t = new TileGrid.Tile("ubuntu", I_UBUNTU, Texts.get(R.string.home_desktop)); t.sub = "KDE Plasma"; t.on = s.app == MonitorApp.DESKTOP;
-        if (s.headline.guest.unusable()) { t.sub = Texts.get(R.string.home_desktop_no_guest); t.dim = true; }   // 눌러도 아무 일 없다
+        if (s.headline.guest.unusable()) { t.sub = Texts.get(R.string.home_desktop_no_guest); t.dim = true; }   // 누르면 설정 › 우분투
         else if (!s.desktopUsable()) { t.sub = Texts.get(R.string.home_desktop_not_installed); t.dim = true; }
         else if (!s.wireless) t.sub = Texts.get(R.string.home_desktop_wireless);   // 알리기만 한다: 이미 깐 데스크탑은 그대로 열린다 (결정 69)
         hs.add(t);
@@ -238,9 +238,9 @@ final class PhoneDeckTiles {
      * 고르기({@link Kind#PICK})는 설정 {@code key} 에 {@code value} 를 저장하고 설정 반영 표를 부른다
      */
     record Action(Kind kind, Page page, MonitorApp app, String key, String value) {
-        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, NOTICES, QUIT_DESKTOP, QUIT_DECK }
+        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, NOTICES, UBUNTU_SETTINGS, QUIT_DESKTOP, QUIT_DECK }
 
-        /** 아무 일 없음 (흐린 데스크탑 타일, 모르는 타일) */
+        /** 아무 일 없음 (모르는 타일) */
         static final Action NONE = of(Kind.NONE);
 
         static Action of(Kind k) { return new Action(k, null, null, null, null); }
@@ -253,8 +253,8 @@ final class PhoneDeckTiles {
     Action press(TileGrid.Tile t) {
         switch (t.id) {
             case "phoneterm": return Action.of(Action.Kind.PHONE_TERMINAL);
-            // 우분투·데스크탑 없음: 부제가 알린다, 눌러도 아무 일 없음 (#303)
-            case "ubuntu": return t.dim ? Action.NONE : Action.open(MonitorApp.DESKTOP, Page.DESKTOP);
+            // 우분투·데스크탑 없음: 설치하는 곳으로 (#110)
+            case "ubuntu": return t.dim ? Action.of(Action.Kind.UBUNTU_SETTINGS) : Action.open(MonitorApp.DESKTOP, Page.DESKTOP);
             case "moonlight": return Action.open(MonitorApp.MOONLIGHT, Page.MOONLIGHT);   // 모니터에 띄우고 폰은 문라이트 페이지 (#229)
             case "desktopquit": return Action.of(Action.Kind.QUIT_DESKTOP);
             case "deckquit": return Action.of(Action.Kind.QUIT_DECK);   // 확인 없이 바로 (#496)

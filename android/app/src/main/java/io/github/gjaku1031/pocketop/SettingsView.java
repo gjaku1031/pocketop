@@ -62,6 +62,13 @@ final class SettingsView {
         view.addView(listScroll, lp);
     }
 
+    /** 그 묶음을 편다. 줄이 없는 묶음이면 {@link #show} 가 첫 묶음으로 바꾼다 */
+    void open(Group g) {
+        group = g;
+        show(values);
+        listScroll.scrollTo(0, 0);
+    }
+
     /** 이 값으로 그린다 */
     void show(SettingsPage.Values v) {
         values = v;
@@ -71,7 +78,7 @@ final class SettingsView {
         for (Group g : groups) {
             TextView t = text(g.title(), 16, g == group ? TileGrid.ON : TileGrid.TEXT, true);
             t.setGravity(Gravity.CENTER_VERTICAL);
-            press(t, g == group ? TileGrid.PRESSED : TileGrid.TILE, () -> { if (g != group) { group = g; show(values); listScroll.scrollTo(0, 0); } });
+            press(t, g == group ? TileGrid.PRESSED : TileGrid.TILE, () -> { if (g != group) open(g); });
             tabs.addView(t, gap());
         }
         List<Row> rows = SettingsPage.rows(group, v);

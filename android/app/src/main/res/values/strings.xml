@@ -7,8 +7,8 @@
     <!-- 폰 덱 홈 타일 (PhoneDeckTiles) -->
     <string name="home_phone_terminal">Phone terminal</string>
     <string name="home_desktop">Ubuntu desktop</string>
-    <string name="home_desktop_no_guest">Install Ubuntu via adb</string>
-    <string name="home_desktop_not_installed">Install desktop via adb</string>
+    <string name="home_desktop_no_guest">No Ubuntu — tap to install</string>
+    <string name="home_desktop_not_installed">No desktop — tap to install</string>
     <string name="home_desktop_wireless">Needs wireless debugging</string>
     <string name="home_moonlight">Moonlight</string>
     <string name="home_wireless">Wireless debugging</string>
@@ -33,15 +33,15 @@
     <string name="headline_wifi_nap_data_off">LTE is making Wi-Fi nap — change the router’s 5 GHz channel</string>
     <string name="headline_vpn_loss">The VPN is making the stream stutter — exclude home addresses or allow bypass in the VPN app</string>
     <string name="headline_wireless_off">Wireless debugging off — turn it on and replug for 120Hz</string>
-    <string name="headline_guest_missing">No Ubuntu — install via adb</string>
-    <string name="headline_guest_interrupted">Ubuntu setup was interrupted — resume via adb</string>
-    <string name="headline_guest_refresh">Ubuntu update needed — tell Claude “update Ubuntu”</string>
-    <string name="headline_pairing_lost">Reference display pairing was lost — please pair again</string>
+    <string name="headline_guest_missing">No Ubuntu — install it in Settings > Ubuntu</string>
+    <string name="headline_guest_interrupted">Ubuntu setup was interrupted — resume in Settings > Ubuntu</string>
+    <string name="headline_guest_refresh">Ubuntu update needed — update it in Settings > Ubuntu</string>
+    <string name="headline_pairing_lost">Reference display pairing was lost — pair again in Settings > Connections and permissions</string>
     <string name="headline_pacer">The monitor isn’t the reference display — %1$s</string>
     <string name="pacer_todo_wireless">turn on wireless debugging</string>
     <string name="pacer_todo_port">turn wireless debugging off and on</string>
     <string name="pacer_todo_code">enter the pairing code in the notification</string>
-    <string name="pacer_todo_pair">tell Claude “pair the reference display”</string>
+    <string name="pacer_todo_pair">pair in Settings > Connections and permissions</string>
     <string name="pacer_todo_on">tell Claude “turn on the reference display”</string>
     <string name="pacer_todo_guest">Ubuntu is required</string>
     <string name="pacer_why_guest">Ubuntu installed</string>
@@ -65,11 +65,11 @@
     <string name="shell_connecting">connecting</string>
     <string name="shell_no_guest">Ubuntu isn’t installed</string>
     <string name="shell_not_used">“Use wireless debugging” is off in Settings</string>
-    <string name="shell_not_paired">none — the reference display needs pairing (“Pair” in Notifications, or tell Claude “pair the reference display”)</string>
+    <string name="shell_not_paired">none — tap “Pairing” in Settings > Connections and permissions</string>
     <string name="shell_wireless_off">wireless debugging is off</string>
     <string name="shell_no_port">wireless debugging port not found — turn wireless debugging off and on</string>
     <string name="shell_port_dropped">wireless debugging dropped the connection — if this keeps happening, turn it off and on</string>
-    <string name="shell_pairing_lost">pairing was lost (“Pair” in Notifications, or tell Claude “pair the reference display”)</string>
+    <string name="shell_pairing_lost">pairing was lost — tap “Pairing” in Settings > Connections and permissions</string>
     <string name="shell_stopped">stopped</string>
     <string name="shell_ended">shell ended (reconnecting)</string>
     <!-- 패인 알림 명령 alerts_list·alerts_mute·alerts_unmute 의 설명과 답 (mcp/AlertCommands, connect/AlertMute·MachineLink).
@@ -291,7 +291,7 @@
     <string name="ubuntu_refresh_title">Update Ubuntu</string>
     <string name="ubuntu_refresh_desc">Bring the guest Ubuntu to the revision Pocketop wants (reruns deck-guest-setup: required packages and locales). Takes a few minutes. Files and home are kept. Use it when the guest revision is lower than the wanted one (ubuntu_status).</string>
     <string name="ubuntu_desktop_title">Install Ubuntu desktop</string>
-    <string name="ubuntu_desktop_desc">Download and install the Ubuntu desktop (KDE Plasma, stage 2). Downloads about 1.1 GB, uses about 3.6 GB more, and takes tens of minutes. An interrupted install resumes.</string>
+    <string name="ubuntu_desktop_desc">Download and install the Ubuntu desktop (KDE Plasma, stage 2). Downloads about 1.1 GB, uses about 3.6 GB more, and takes about 3 minutes on a fast network. An interrupted install resumes.</string>
     <string name="ubuntu_replace_title">Replace Ubuntu</string>
     <string name="ubuntu_replace_desc">Install the guest Ubuntu again from the official base (stage 1 again, downloads about 100 MB). With keep_home=true, /home/ubuntu (files, ssh keys, Claude settings) moves to the new Ubuntu, and installed packages and the desktop are lost. keep_home=false is a reset: everything is erased, home included. All guest programs stop, so this session ends too. Install the desktop again afterwards with ubuntu_desktop_install.</string>
     <string name="ubuntu_replace_arg">true = keep home (reinstall), false = erase everything (reset)</string>
@@ -674,8 +674,8 @@
     <string name="notice_held_hint">The desktop comes back when it’s done</string>
     <string name="notice_quit">Desktop closed</string>
     <string name="notice_quit_hint">Open it again with the Ubuntu desktop tile on the phone</string>
-    <string name="notice_adb_hint">Install it from a development PC over adb — gui \"guest base\", then gui \"guest desktop\"\nUse the phone terminal in the meantime</string>
-    <string name="notice_install_hint">In the phone terminal, tell Claude “install the desktop”</string>
+    <string name="notice_ubuntu_hint">In Pocketop on the phone, open Settings > Ubuntu and install it</string>
+    <string name="notice_desktop_hint">In Pocketop on the phone, open Settings > Ubuntu and install the desktop</string>
     <string name="notice_crash_hint">It crashed three times within a minute. In the phone terminal, tell Claude “check the desktop log and fix it”</string>
     <string name="notice_slow_hint">It has been 90 seconds. In the phone terminal, tell Claude “check the desktop log and fix it”</string>
     <string name="notice_reinstalling">Reinstalling Ubuntu</string>
@@ -802,6 +802,8 @@
     <string name="setup_install_why">Used to download and install new versions of Pocketop.</string>
     <string name="setup_media">Camera and microphone</string>
     <string name="setup_media_why">Lets video calls on the Ubuntu desktop (in the browser and other apps) use the phone’s camera and microphone as a webcam. They turn on only while a guest app uses them.</string>
+    <string name="setup_local_network">Local network (Nearby devices)</string>
+    <string name="setup_local_network_why">Used for wireless debugging pairing and for game streaming from a PC at home. It is on by default; if you turned it off, turn it back on in the phone’s app info > Permissions > Nearby devices.</string>
     <string name="setup_granted">"%1$s  ✓ Allowed"</string>
     <string name="setup_allow">Allow: %1$s</string>
 
@@ -1023,8 +1025,8 @@
     <string name="pacer_note_busy">The last job isn’t done yet. Enter it again in a moment.</string>
     <string name="pacer_pairing_now">Pairing</string>
     <string name="pacer_note_pairing">Pairing…</string>
-    <string name="pacer_no_pair_port">Couldn’t find the pairing port. Check that the pairing window is open and enter its port before the code (for example 41235 123456)</string>
-    <string name="pacer_note_again">%1$s. Enter it again to retry.</string>
+    <string name="pacer_no_pair_port">Couldn’t find the pairing port. Check that the pairing window is open and enter the code again. If that doesn’t help, enter the window’s port before the code (for example 41235 123456)</string>
+    <string name="pacer_local_network">Local network access is blocked, so the pairing port can’t be found. Allow “Nearby devices” in the phone’s Settings > Apps > Pocketop > Permissions, then enter the code. To pair without allowing it, enter the pairing window’s port before the code (for example 41235 123456)</string>
     <string name="pacer_note_paired">Paired. From now on the monitor becomes the reference display whenever you plug it in.</string>
     <string name="pacer_channel">Reference display</string>
     <string name="pacer_note_title">Pocketop wireless debugging pairing</string>
@@ -1036,8 +1038,8 @@
     <string name="pacer_nothing_forced">Nothing to release · %1$s</string>
     <string name="pacer_key_ok">Wireless debugging accepts Pocketop’s key · port %1$s</string>
     <string name="pacer_pair_ok">Paired</string>
-    <string name="pacer_pair_wrong">The code was wrong or the pairing window was closed</string>
-    <string name="pacer_pair_failed">Couldn’t pair (%1$s)</string>
+    <string name="pacer_pair_wrong">The code was wrong or the pairing window was closed. Open the pairing window again and enter the new code</string>
+    <string name="pacer_pair_failed">Couldn’t pair. Close the pairing window, open it again and enter the new code</string>
     <string name="pacer_server_failed">Couldn’t start the adb server: %1$s</string>
     <string name="pacer_no_displays">Couldn’t read the list of displays (%1$s)</string>
     <string name="pacer_no_external">SurfaceFlinger has no external display</string>
@@ -1077,6 +1079,7 @@
     <string name="capability_no_dex">Monitor free of DeX</string>
     <string name="capability_gpu">GPU acceleration (Turnip)</string>
     <string name="capability_wireless">Wireless debugging</string>
+    <string name="capability_local_network">Local network</string>
     <string name="capability_keyboard_layout">Keyboard layout detection</string>
     <string name="capability_why_unknown">checked once wireless debugging is connected</string>
     <string name="capability_why_sfdo">sfdo is available</string>
@@ -1091,6 +1094,8 @@
     <string name="capability_why_adreno">Adreno GPU</string>
     <string name="capability_why_no_adreno">not an Adreno GPU; using the phone\'s own driver</string>
     <string name="capability_why_wireless">Android 11 or later with Wi-Fi</string>
+    <string name="capability_why_local_network">It can find and reach devices on the same network</string>
+    <string name="capability_why_no_local_network">“Nearby devices” must be allowed in the phone’s app permissions</string>
     <string name="capability_why_no_wifi">no Wi-Fi</string>
     <string name="capability_why_layouts">Android 14 or later</string>
     <string name="capability_why_no_layouts">needs Android 14</string>

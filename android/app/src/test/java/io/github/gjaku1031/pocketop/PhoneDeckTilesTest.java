@@ -72,7 +72,7 @@ class PhoneDeckTilesTest {
         assertEquals("KDE Plasma", tiles(new PhoneDeckState.Builder()).home().get(1).sub);
         // 더 급한 까닭이 먼저
         PhoneHeadline.State missing = new PhoneHeadline.State(false, PhoneHeadline.Guest.MISSING, io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false);
-        assertEquals("우분투 없음 — adb 로 설치", tiles(new PhoneDeckState.Builder().headline(missing).wireless(false)).home().get(1).sub);
+        assertEquals("우분투 없음 — 누르면 설치로", tiles(new PhoneDeckState.Builder().headline(missing).wireless(false)).home().get(1).sub);
     }
 
     // ================= 우분투 없음 (#303) =================
@@ -85,8 +85,9 @@ class PhoneDeckTilesTest {
     @Test void 우분투가_없으면_데스크탑_타일은_부제로_알리고_흐림() {
         for (PhoneHeadline.Guest g : new PhoneHeadline.Guest[]{PhoneHeadline.Guest.MISSING, PhoneHeadline.Guest.INTERRUPTED}) {
             List<TileGrid.Tile> hs = tiles(noGuest(g)).home();
-            assertEquals("우분투 없음 — adb 로 설치", hs.get(1).sub);
-            assertTrue(hs.get(1).dim, "흐린 타일은 눌러도 아무 일 없다");
+            assertEquals("우분투 없음 — 누르면 설치로", hs.get(1).sub);
+            assertTrue(hs.get(1).dim, "아직 쓸 수 없다");
+            assertEquals(PhoneDeckTiles.Action.Kind.UBUNTU_SETTINGS, press(hs, "ubuntu").kind(), "설치하는 곳으로 (#110)");
             assertFalse(hs.get(0).dim, "폰 터미널은 우분투 없이도 (로컬 셸)");
         }
     }
@@ -95,9 +96,9 @@ class PhoneDeckTilesTest {
         List<TileGrid.Tile> hs = tiles(noGuest(PhoneHeadline.Guest.REFRESH)).home();
         assertEquals(null, hs.get(0).sub);
         assertFalse(hs.get(0).dim);
-        assertEquals("데스크탑 없음 — adb 로 설치", hs.get(1).sub);
+        assertEquals("데스크탑 없음 — 누르면 설치로", hs.get(1).sub);
         assertTrue(hs.get(1).dim);
-        assertEquals(PhoneDeckTiles.Action.NONE, press(hs, "ubuntu"));
+        assertEquals(PhoneDeckTiles.Action.Kind.UBUNTU_SETTINGS, press(hs, "ubuntu").kind());
         List<TileGrid.Tile> ok = tiles(new PhoneDeckState.Builder()).home();
         assertEquals("KDE Plasma", ok.get(1).sub);
         assertFalse(ok.get(1).dim);
@@ -293,10 +294,9 @@ class PhoneDeckTilesTest {
         assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.QUIT_DECK), press(home, "deckquit"));
     }
 
-    @Test void 우분투가_없어_흐린_데스크탑_타일은_눌러도_아무_일_없다() {
-        // 부제가 알린다 (#303).
+    @Test void 우분투가_없어_흐린_데스크탑_타일은_설치하는_곳으로() {
         List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().headline(new PhoneHeadline.State(false, PhoneHeadline.Guest.MISSING,
                 io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false)).wireless(false)).home();
-        assertEquals(PhoneDeckTiles.Action.NONE, press(home, "ubuntu"));
+        assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.UBUNTU_SETTINGS), press(home, "ubuntu"));
     }
 }

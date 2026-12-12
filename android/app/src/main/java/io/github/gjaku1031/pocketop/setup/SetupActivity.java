@@ -17,6 +17,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.capability.LocalNetwork;
 import io.github.gjaku1031.pocketop.media.MediaPermission;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
@@ -48,6 +49,7 @@ public class SetupActivity extends Activity {
         if (!batteryExempt(c)) out.add(Texts.get(R.string.setup_battery));
         if (!c.getPackageManager().canRequestPackageInstalls()) out.add(Texts.get(R.string.setup_install));
         if (!mediaGranted(c)) out.add(Texts.get(R.string.setup_media));
+        if (!LocalNetwork.allowed(c)) out.add(Texts.get(R.string.setup_local_network));
         return out;
     }
 
@@ -113,6 +115,10 @@ public class SetupActivity extends Activity {
                     if (ask) { for (String m : miss) markAsked(m); requestPermissions(miss, MediaPermission.REQUEST); }
                     else openSettings(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)));
                 });
+        // 저절로 받는 권한이라 권한 창으로 묻지 않는다 (F-57). 끈 사람에게 이 화면을 스스로 띄우지도 않는다
+        if (LocalNetwork.canTurnOff())
+            permission(Texts.get(R.string.setup_local_network), Texts.get(R.string.setup_local_network_why), LocalNetwork.allowed(this),
+                    new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)));
     }
 
     /** 이 권한을 권한 창으로 물은 적 있나: 거절 뒤 '다시 묻지 않음'이면 창이 뜨지 않아 설정 화면으로 보낸다 */

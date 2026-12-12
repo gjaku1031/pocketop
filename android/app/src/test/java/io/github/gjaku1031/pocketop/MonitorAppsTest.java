@@ -200,14 +200,14 @@ class MonitorAppsTest {
     void 깨짐_세_갈래가_각자의_안내_글로_간다() {
         // (a) 우분투 없음·1단계 끊김 → adb
         compositor.installed = false;
-        assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투가 없어요", Texts.get(MonitorNotice.ADB_HINT));
+        assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투가 없어요", Texts.get(MonitorNotice.UBUNTU_HINT));
         compositor.installed = true;
         compositor.interrupted = true;
-        assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투 설치가 끊겼어요", Texts.get(MonitorNotice.ADB_HINT));
+        assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투 설치가 끊겼어요", Texts.get(MonitorNotice.UBUNTU_HINT));
         // (b) 데스크탑 안 깔림 → Claude 에게 설치
         compositor.interrupted = false;
         compositor.desktopInstalled = false;
-        assertNotice(MonitorNotice.Kind.NO_DESKTOP, "데스크탑이 깔리지 않았어요", Texts.get(MonitorNotice.CLAUDE_INSTALL_HINT));
+        assertNotice(MonitorNotice.Kind.NO_DESKTOP, "데스크탑이 깔리지 않았어요", Texts.get(MonitorNotice.DESKTOP_HINT));
         // (c) 깔렸는데 안 뜸: 1분에 3번 죽음 / 90초 넘김
         compositor.desktopInstalled = true;
         compositor.up = false;

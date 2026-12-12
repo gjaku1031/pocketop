@@ -30,6 +30,9 @@ public final class CapabilityTable {
         t.put(Capability.GPU, r.kgsl(), R.string.capability_why_adreno, R.string.capability_why_no_adreno);
         t.put(Capability.WIRELESS_DEBUGGING, r.wifi() ? Found.YES : Found.NO, R.string.capability_why_wireless, R.string.capability_why_no_wifi);
         t.put(Capability.KEYBOARD_LAYOUT, r.layouts() ? Found.YES : Found.NO, R.string.capability_why_layouts, R.string.capability_why_no_layouts);
+        // 사람이 폰 설정에서 다시 켤 수 있으니 '안 됨' 이 아니다
+        t.rows.put(Capability.LOCAL_NETWORK, r.localNetwork() ? new Verdict(State.YES, R.string.capability_why_local_network)
+                : new Verdict(State.MAYBE, R.string.capability_why_no_local_network));
         return t;
     }
 

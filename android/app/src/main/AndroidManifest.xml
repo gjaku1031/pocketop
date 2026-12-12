@@ -4,7 +4,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- ACCESS_LOCAL_NETWORK 는 적지 않는다 (F-57): targetSdk 36 이하인 앱은 INTERNET 으로 저절로 받는데, 적으면 물어야 받는 권한이 된다 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- 게스트 웹캠·마이크 (#420): 폰 카메라·마이크를 우분투 데스크탑 화상회의에. 게스트 앱이 열 때 처음 폰 화면에 권한 창.
          FOREGROUND_SERVICE_CAMERA·MICROPHONE 은 안드로이드 14+ 의 서비스 형식 권한 (targetSdk 28 이라 아직 강제되지 않지만 형식과 짝으로 둔다) -->

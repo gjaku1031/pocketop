@@ -36,12 +36,12 @@ class MonitorNoticeTest {
     }
 
     @Test
-    void 우분투가_없거나_끊기면_adb_안내() {
+    void 우분투가_없거나_끊기면_설정의_우분투로() {
         MonitorNotice.State s = new MonitorNotice.State();
         s.noUbuntu = true;
         MonitorNotice n = MonitorNotice.of(s);
         assertEquals(MonitorNotice.Kind.NO_UBUNTU, n.kind);
-        assertTrue(n.message.contains("adb"), n.message);
+        assertTrue(n.message.contains("설정 > 우분투"), n.message);
         s = new MonitorNotice.State();
         s.ubuntuInterrupted = true;
         assertEquals(MonitorNotice.Kind.NO_UBUNTU, MonitorNotice.of(s).kind);
@@ -49,10 +49,10 @@ class MonitorNoticeTest {
     }
 
     @Test
-    void 데스크탑이_깔리지_않으면_Claude_에게_맡기라는_안내() {
+    void 데스크탑이_깔리지_않으면_설정의_우분투로() {
         MonitorNotice n = MonitorNotice.of(new MonitorNotice.State());
         assertEquals(MonitorNotice.Kind.NO_DESKTOP, n.kind);
-        assertTrue(n.message.contains("Claude"), n.message);
+        assertTrue(n.message.contains("설정 > 우분투"), n.message);
         assertFalse(n.progress());
     }
 

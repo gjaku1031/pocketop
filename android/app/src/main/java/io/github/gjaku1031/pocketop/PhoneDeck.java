@@ -483,6 +483,7 @@ class PhoneDeck implements TileGrid.Listener {
             case OPEN_APP: act.openApp(a.app()); show(a.page()); break;
             case PAGE: show(a.page()); break;
             case NOTICES: openNotices(); break;
+            case UBUNTU_SETTINGS: settingsView.open(SettingsPage.Group.UBUNTU); show(Page.SETTINGS); break;
             case QUIT_DESKTOP: act.quitDesktop(); break;
             case QUIT_DECK:
                 if (QuitLater.of(act).run(act)) break;   // '나중에' 로 미룬 우분투 일부터 (#17)

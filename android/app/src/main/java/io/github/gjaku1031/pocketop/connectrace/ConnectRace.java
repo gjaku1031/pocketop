@@ -30,7 +30,7 @@ import java.util.function.Consumer;
  * 설정이 바뀌면 지운다 ({@link RaceTrial}). 모니터가 목표(±1Hz, {@link ModePick})의 모드를 내놓지 않으면 상주는 걸지 않고, 모니터는
  * 선호 모드로 붙는다 (상주 로그와 {@code race status} 의 한 줄).
  * <p>
- * 켜 둔 동안 상주가 떠 있게 한다 ({@link #ensure}): Deck 시작, 무선 디버깅이 켜질 때(재부팅 뒤·adbd 가 다시 떠 상주가 죽은 뒤),
+ * 켜 둔 동안 상주가 떠 있게 한다 ({@link #ensure}): Deck 시작, 무선 디버깅이 켜질 때(재부팅 뒤·adbd 가 다시 떠 상주가 죽은 뒤), 페어링이 막 됐을 때,
  * 모니터가 붙은 뒤(죽어 있었으면 다음 연결을 위해). 이미 떠 있으면 새로 뜬 쪽이 물러나므로 되풀이해도 하나다 ({@link Residents}).
  * 꺼 둔(60) 채 Deck 이 시작하면 남아 있는 상주를 한 번 내린다: 상주는 Deck 보다 오래 살아서, 끄는 명령이 셸에 닿지 못했거나
  * (무선 디버깅이 꺼져 있었다) 설정이 지워진 뒤에도 돌고 있을 수 있다.
@@ -112,11 +112,11 @@ public final class ConnectRace {
         started = true;
         dm.registerDisplayListener(displays, main);
         io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.watch(app, wirelessWatch);
+        // 페어링 전의 시작과 무선 디버깅 켜짐은 셸에 닿지 못한다: 듣지 않으면 모니터를 다시 꽂을 때까지 상주가 없다 (#110)
+        io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app).onPaired(() -> shellReady("페어링함"));
         main.postDelayed(() -> {
-            grantSecureSettings("Pocketop 시작");
-            askCapabilities();
-            if (on()) ensure("Pocketop 시작");
-            else worker.execute(() -> Log.i(TAG, "Pocketop 시작, 경주는 꺼져 있음: 남은 상주 내리기 → " + shell(RaceShell.stop(apk()))));
+            shellReady("Pocketop 시작");
+            if (!on()) worker.execute(() -> Log.i(TAG, "Pocketop 시작, 경주는 꺼져 있음: 남은 상주 내리기 → " + shell(RaceShell.stop(apk()))));
         }, START_MS);
     }
 
@@ -144,13 +144,16 @@ public final class ConnectRace {
 
     private final ContentObserver wirelessWatch = new ContentObserver(main) {
         @Override public void onChange(boolean self) {
-            if (wireless()) main.postDelayed(() -> {
-                grantSecureSettings("무선 디버깅 켜짐");
-                askCapabilities();
-                ensure("무선 디버깅 켜짐");
-            }, WIRELESS_MS);
+            if (wireless()) main.postDelayed(() -> shellReady("무선 디버깅 켜짐"), WIRELESS_MS);
         }
     };
+
+    /** 셸에 붙을 수 있게 됐을 때 할 일 모두 (메인 스레드) */
+    private void shellReady(String why) {
+        grantSecureSettings(why);
+        askCapabilities();
+        ensure(why);
+    }
 
     private static String alternatives(Display.Mode m) {
         if (!io.github.gjaku1031.pocketop.capability.Api.android12()) return "";
@@ -234,10 +237,8 @@ public final class ConnectRace {
      * 켜면 다시 띄운다. 꺼진 동안의 {@link #ensure} 는 {@link PhoneCommand} 가 막는다
      */
     public void useChanged() {
-        if (DeckSettings.wirelessUse(app)) {
-            grantSecureSettings("무선 디버깅 쓰기");
-            ensure("무선 디버깅 쓰기");
-        } else worker.execute(() -> Log.i(TAG, "무선 디버깅 쓰지 않음: 상주 내리기 → " + statusLine(PhoneCommand.cleanUp(app, RaceShell.stop(apk()), SHELL_MS))));
+        if (DeckSettings.wirelessUse(app)) shellReady("무선 디버깅 쓰기");
+        else worker.execute(() -> Log.i(TAG, "무선 디버깅 쓰지 않음: 상주 내리기 → " + statusLine(PhoneCommand.cleanUp(app, RaceShell.stop(apk()), SHELL_MS))));
     }
 
     // ================= 디버그 명령 =================

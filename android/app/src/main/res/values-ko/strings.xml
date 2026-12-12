@@ -7,8 +7,8 @@
     <!-- 폰 덱 홈 타일 (PhoneDeckTiles) -->
     <string name="home_phone_terminal">폰 터미널</string>
     <string name="home_desktop">우분투 데스크탑</string>
-    <string name="home_desktop_no_guest">우분투 없음 — adb 로 설치</string>
-    <string name="home_desktop_not_installed">데스크탑 없음 — adb 로 설치</string>
+    <string name="home_desktop_no_guest">우분투 없음 — 누르면 설치로</string>
+    <string name="home_desktop_not_installed">데스크탑 없음 — 누르면 설치로</string>
     <string name="home_desktop_wireless">무선 디버깅 필요</string>
     <string name="home_moonlight">문라이트</string>
     <string name="home_wireless">무선 디버깅</string>
@@ -33,15 +33,15 @@
     <string name="headline_wifi_nap_data_off">LTE 때문에 와이파이가 쉬어요 — 공유기 5GHz 채널 바꾸기</string>
     <string name="headline_vpn_loss">VPN 을 지나 영상이 끊겨요 — VPN 앱에서 집 주소 빼기·우회 허용</string>
     <string name="headline_wireless_off">무선 디버깅 꺼짐 — 켜고 다시 꽂으면 120Hz</string>
-    <string name="headline_guest_missing">우분투 없음 — adb 로 설치</string>
-    <string name="headline_guest_interrupted">우분투 설치가 끊겼어요 — adb 로 이어서</string>
-    <string name="headline_guest_refresh">우분투 갱신 필요 — Claude 에게 \'우분투 갱신해 줘\'</string>
-    <string name="headline_pairing_lost">기준 화면 페어링이 풀렸어요 — 다시 페어링해 주세요</string>
+    <string name="headline_guest_missing">우분투 없음 — 설정 > 우분투에서 설치</string>
+    <string name="headline_guest_interrupted">우분투 설치가 끊겼어요 — 설정 > 우분투에서 이어서</string>
+    <string name="headline_guest_refresh">우분투 갱신 필요 — 설정 > 우분투에서 갱신</string>
+    <string name="headline_pairing_lost">기준 화면 페어링이 풀렸어요 — 설정 > 연결과 권한에서 다시 페어링</string>
     <string name="headline_pacer">기준 화면이 모니터가 아니에요 — %1$s</string>
     <string name="pacer_todo_wireless">무선 디버깅을 켜 주세요</string>
     <string name="pacer_todo_port">무선 디버깅을 껐다 켜 주세요</string>
     <string name="pacer_todo_code">알림에 페어링 코드를 넣어 주세요</string>
-    <string name="pacer_todo_pair">Claude 에게 \'기준 화면 페어링해 줘\'</string>
+    <string name="pacer_todo_pair">설정 > 연결과 권한에서 페어링</string>
     <string name="pacer_todo_on">Claude 에게 \'기준 화면 켜 줘\'</string>
     <string name="pacer_todo_guest">우분투가 있어야 해요</string>
     <string name="pacer_why_guest">우분투가 깔림</string>
@@ -65,11 +65,11 @@
     <string name="shell_connecting">붙는 중</string>
     <string name="shell_no_guest">우분투가 없어요</string>
     <string name="shell_not_used">설정에서 \'무선 디버깅 쓰기\' 를 껐어요</string>
-    <string name="shell_not_paired">셸 권한 없음 — 기준 화면 페어링이 필요해요 (알림 타일의 \'페어링\', 또는 Claude 에게 \'기준 화면 페어링해 줘\')</string>
+    <string name="shell_not_paired">셸 권한 없음 — 설정 > 연결과 권한에서 \'페어링\' 을 눌러 주세요</string>
     <string name="shell_wireless_off">무선 디버깅이 꺼져 있어요</string>
     <string name="shell_no_port">무선 디버깅 포트를 못 찾음 — 무선 디버깅을 껐다 켜 주세요</string>
     <string name="shell_port_dropped">무선 디버깅에 붙다가 끊김 — 잠시 뒤에도 같으면 무선 디버깅을 껐다 켜 주세요</string>
-    <string name="shell_pairing_lost">페어링이 풀렸어요 (알림 타일의 \'페어링\', 또는 Claude 에게 \'기준 화면 페어링해 줘\')</string>
+    <string name="shell_pairing_lost">페어링이 풀렸어요 — 설정 > 연결과 권한에서 \'페어링\' 을 눌러 주세요</string>
     <string name="shell_stopped">멈춤</string>
     <string name="shell_ended">셸이 끝남 (다시 붙는 중)</string>
     <!-- 패인 알림 명령 alerts_list·alerts_mute·alerts_unmute 의 설명과 답 (mcp/AlertCommands, connect/AlertMute·MachineLink).
@@ -291,7 +291,7 @@
     <string name="ubuntu_refresh_title">우분투 갱신</string>
     <string name="ubuntu_refresh_desc">게스트 우분투를 Pocketop 이 바라는 판으로 맞춘다 (deck-guest-setup 을 다시 돌린다: 필수 패키지·로캘). 몇 분 걸린다. 쓰던 파일·홈은 그대로다. 게스트 판이 Pocketop 이 바라는 판보다 낮을 때(ubuntu_status) 쓴다.</string>
     <string name="ubuntu_desktop_title">우분투 데스크탑 설치</string>
-    <string name="ubuntu_desktop_desc">우분투 데스크탑(KDE Plasma, 2단계)을 받아 깐다. 약 1.1 GB 를 받고(깔면 약 3.6 GB 더 쓴다) 수십 분 걸린다. 끊긴 설치는 이어서 한다.</string>
+    <string name="ubuntu_desktop_desc">우분투 데스크탑(KDE Plasma, 2단계)을 받아 깐다. 약 1.1 GB 를 받고(깔면 약 3.6 GB 더 쓴다) 빠른 망에서 3분쯤 걸린다. 끊긴 설치는 이어서 한다.</string>
     <string name="ubuntu_replace_title">우분투 교체</string>
     <string name="ubuntu_replace_desc">게스트 우분투를 공식 base 에서 새로 깐다 (1단계 다시, 약 100 MB 받음). keep_home=true 면 /home/ubuntu(파일·ssh 키·Claude 설정)는 새 우분투로 옮기고 깔아 둔 패키지·데스크탑은 사라진다. keep_home=false 는 초기화: 홈까지 전부 지운다. 게스트 프로그램이 모두 멈추므로 이 세션도 끝난다. 데스크탑은 그 뒤 ubuntu_desktop_install 로 다시 깐다.</string>
     <string name="ubuntu_replace_arg">true = 홈을 지킨다 (다시 설치), false = 전부 지운다 (초기화)</string>
@@ -674,8 +674,8 @@
     <string name="notice_held_hint">끝나면 데스크탑을 다시 띄워요</string>
     <string name="notice_quit">데스크탑 꺼짐</string>
     <string name="notice_quit_hint">폰의 우분투 데스크탑 타일로 다시 띄워요</string>
-    <string name="notice_adb_hint">개발 PC 에서 adb 로 설치하세요 — gui \"guest base\" 뒤 gui \"guest desktop\"\n그동안은 폰 터미널을 쓰세요</string>
-    <string name="notice_install_hint">폰 터미널에서 Claude 에게 \'데스크탑 설치해 줘\' 라고 하세요</string>
+    <string name="notice_ubuntu_hint">폰의 Pocketop 에서 설정 > 우분투를 열고 설치하세요</string>
+    <string name="notice_desktop_hint">폰의 Pocketop 에서 설정 > 우분투를 열고 데스크탑을 설치하세요</string>
     <string name="notice_crash_hint">1분 안에 세 번 꺼졌어요. 폰 터미널에서 Claude 에게 \'데스크탑 로그 보고 고쳐 줘\' 라고 하세요</string>
     <string name="notice_slow_hint">90초가 지났어요. 폰 터미널에서 Claude 에게 \'데스크탑 로그 보고 고쳐 줘\' 라고 하세요</string>
     <string name="notice_reinstalling">우분투 다시 까는 중</string>
@@ -802,6 +802,8 @@
     <string name="setup_install_why">새 Pocketop 을 받아 설치할 때 써요.</string>
     <string name="setup_media">카메라·마이크</string>
     <string name="setup_media_why">우분투 데스크탑의 화상회의(브라우저 등)가 폰 카메라·마이크를 웹캠처럼 쓸 때 써요. 게스트 앱이 열 때만 켜요.</string>
+    <string name="setup_local_network">로컬 네트워크 (근처 기기)</string>
+    <string name="setup_local_network_why">무선 디버깅 페어링과 집 안 PC 로 가는 게임 스트리밍에 써요. 저절로 켜져 있고, 껐으면 폰 설정의 앱 정보 > 권한 > 근처 기기에서 다시 켤 수 있어요.</string>
     <string name="setup_granted">"%1$s  ✓ 허용됨"</string>
     <string name="setup_allow">%1$s 허용</string>
 
@@ -1023,8 +1025,8 @@
     <string name="pacer_note_busy">앞의 일이 끝나지 않았어요. 잠시 뒤 다시 넣어 주세요.</string>
     <string name="pacer_pairing_now">페어링 중</string>
     <string name="pacer_note_pairing">페어링 중…</string>
-    <string name="pacer_no_pair_port">페어링 포트를 찾지 못했어요. 페어링 창이 열려 있는지 보고, 창의 포트를 코드 앞에 같이 넣어 주세요 (예: 41235 123456)</string>
-    <string name="pacer_note_again">%1$s 다시 넣으면 다시 해요.</string>
+    <string name="pacer_no_pair_port">페어링 포트를 찾지 못했어요. 페어링 창이 열려 있는지 보고 코드를 다시 넣어 주세요. 그래도 안 되면 창의 포트를 코드 앞에 같이 넣어 주세요 (예: 41235 123456)</string>
+    <string name="pacer_local_network">로컬 네트워크가 막혀 있어 페어링 포트를 찾지 못해요. 폰 설정 > 앱 > Pocketop > 권한에서 \'근처 기기\' 를 허용하고 코드를 넣어 주세요. 허용하지 않으려면 페어링 창의 포트를 코드 앞에 같이 넣어 주세요 (예: 41235 123456)</string>
     <string name="pacer_note_paired">페어링했어요. 이제 모니터를 꽂을 때마다 기준 화면을 모니터로 바꿔요.</string>
     <string name="pacer_channel">기준 화면</string>
     <string name="pacer_note_title">Pocketop 무선 디버깅 페어링</string>
@@ -1036,8 +1038,8 @@
     <string name="pacer_nothing_forced">풀 강제 지정이 없어요 · %1$s</string>
     <string name="pacer_key_ok">무선 디버깅이 Pocketop 의 키를 받아요 · 포트 %1$s</string>
     <string name="pacer_pair_ok">페어링했어요</string>
-    <string name="pacer_pair_wrong">코드가 틀렸거나 페어링 창이 닫혔어요</string>
-    <string name="pacer_pair_failed">페어링하지 못했어요 (%1$s)</string>
+    <string name="pacer_pair_wrong">코드가 틀렸거나 페어링 창이 닫혔어요. 페어링 창을 새로 열고 새 코드를 넣어 주세요</string>
+    <string name="pacer_pair_failed">페어링하지 못했어요. 페어링 창을 닫았다가 새로 열고 새 코드를 넣어 주세요</string>
     <string name="pacer_server_failed">adb 서버를 띄우지 못했어요: %1$s</string>
     <string name="pacer_no_displays">화면 목록을 읽지 못했어요 (%1$s)</string>
     <string name="pacer_no_external">SurfaceFlinger 에 외부 화면이 없어요</string>
@@ -1077,6 +1079,7 @@
     <string name="capability_no_dex">DeX 간섭 없음</string>
     <string name="capability_gpu">GPU 가속 (Turnip)</string>
     <string name="capability_wireless">무선 디버깅</string>
+    <string name="capability_local_network">로컬 네트워크</string>
     <string name="capability_keyboard_layout">키보드 배열 알아내기</string>
     <string name="capability_why_unknown">무선 디버깅에 붙으면 확인해요</string>
     <string name="capability_why_sfdo">sfdo 가 있어요</string>
@@ -1091,6 +1094,8 @@
     <string name="capability_why_adreno">Adreno GPU 예요</string>
     <string name="capability_why_no_adreno">Adreno GPU 가 아니라 폰의 드라이버를 써요</string>
     <string name="capability_why_wireless">Android 11 이상이고 와이파이가 있어요</string>
+    <string name="capability_why_local_network">같은 망의 기기를 찾고 붙을 수 있어요</string>
+    <string name="capability_why_no_local_network">폰 설정의 앱 권한에서 \'근처 기기\' 를 허용해야 해요</string>
     <string name="capability_why_no_wifi">와이파이가 없어요</string>
     <string name="capability_why_layouts">Android 14 이상이에요</string>
     <string name="capability_why_no_layouts">Android 14 부터 돼요</string>

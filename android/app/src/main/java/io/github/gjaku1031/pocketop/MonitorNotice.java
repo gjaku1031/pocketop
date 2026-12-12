@@ -21,9 +21,9 @@ final class MonitorNotice {
         STARTING,
         /** Deck 이 일부러 내린 동안: 백업·다시 설치, 데스크탑 끄기 */
         HELD,
-        /** (a) 우분투가 없거나 1단계가 끊김: adb 로 */
+        /** (a) 우분투가 없거나 1단계가 끊김: 설정 › 우분투로 */
         NO_UBUNTU,
-        /** (b) 우분투는 있는데 데스크탑이 깔리지 않음: Claude 에게 */
+        /** (b) 우분투는 있는데 데스크탑이 깔리지 않음: 설정 › 우분투로 */
         NO_DESKTOP,
         /** (c) 깔렸는데 뜨지 않음: 90초를 넘거나 1분 안에 3번 죽음 */
         FAILED,
@@ -66,9 +66,9 @@ final class MonitorNotice {
 
     static MonitorNotice of(State s) {
         if (s.held != null) return new MonitorNotice(Kind.HELD, Texts.get(s.held), Texts.get(s.heldHint != null ? s.heldHint : HELD_HINT));
-        if (s.noUbuntu) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_no_ubuntu), Texts.get(ADB_HINT));
-        if (s.ubuntuInterrupted) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_interrupted), Texts.get(ADB_HINT));
-        if (!s.desktopInstalled) return new MonitorNotice(Kind.NO_DESKTOP, Texts.get(R.string.notice_no_desktop), Texts.get(CLAUDE_INSTALL_HINT));
+        if (s.noUbuntu) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_no_ubuntu), Texts.get(UBUNTU_HINT));
+        if (s.ubuntuInterrupted) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_interrupted), Texts.get(UBUNTU_HINT));
+        if (!s.desktopInstalled) return new MonitorNotice(Kind.NO_DESKTOP, Texts.get(R.string.notice_no_desktop), Texts.get(DESKTOP_HINT));
         if (!s.desktopUp && (s.gaveUp || s.startingMs > STARTING_LIMIT_MS))
             return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_failed), Texts.get(s.gaveUp ? FAILED_CRASH_HINT : FAILED_SLOW_HINT));
         if (!s.desktopUp) return new MonitorNotice(Kind.STARTING, Texts.get(R.string.notice_starting), "");
@@ -81,8 +81,8 @@ final class MonitorNotice {
     /** 데스크탑 끄기 뒤의 까닭 (폰 데스크탑 페이지 타일·디버그 gui quit) */
     static final int QUIT = R.string.notice_quit;
     static final int QUIT_HINT = R.string.notice_quit_hint;
-    static final int ADB_HINT = R.string.notice_adb_hint;
-    static final int CLAUDE_INSTALL_HINT = R.string.notice_install_hint;
+    static final int UBUNTU_HINT = R.string.notice_ubuntu_hint;
+    static final int DESKTOP_HINT = R.string.notice_desktop_hint;
     static final int FAILED_CRASH_HINT = R.string.notice_crash_hint;
     static final int FAILED_SLOW_HINT = R.string.notice_slow_hint;
 

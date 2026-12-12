@@ -481,6 +481,17 @@ class PacesetterFlowTest {
     }
 
     @Test
+    void 페어링이_끊기면_adb_의_글_대신_할_일을_보이고_원문은_기록에() {
+        // 12-13 S24U: 닫힌 페어링 창의 포트에 붙었을 때
+        adb.respond = c -> new PacesetterFlow.Run(1, "error: protocol fault (couldn't read status message): Success\n", false);
+        PacesetterFlow.Outcome o = flow.pair(41235, "123456");
+        assertEquals(PacesetterStatus.NOT_PAIRED, o.status());
+        assertFalse(o.detail().contains("protocol"), o.detail());
+        assertTrue(o.detail().contains("페어링 창을 닫았다가 새로 열고 새 코드"), o.detail());
+        assertTrue(String.join("\n", o.trace()).contains("protocol fault"), o.trace().toString());
+    }
+
+    @Test
     void 걸기_전에_막는_것의_순서() {
         PacesetterFlow.Conditions all = new PacesetterFlow.Conditions(true, true, true, true, true);
         assertNull(PacesetterFlow.applyBlocker(null, all));

@@ -29,4 +29,8 @@ public final class Api {
     /** 35: 트랜잭션 완료 소식 */
     @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     public static boolean android15() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM; }
+
+    /** 37: 로컬 네트워크 권한 */
+    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.CINNAMON_BUN)
+    public static boolean android17() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN; }
 }

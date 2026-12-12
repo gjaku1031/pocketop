@@ -44,14 +44,14 @@ class PhoneHeadlineTest {
         assertEquals(3, ls.size());
         assertTrue(ls.get(1).startsWith("우분투 없음"));
         assertEquals(WIRELESS_OFF, ls.get(2), "기준 화면 줄 (무선 디버깅 꺼짐, #499)");
-        assertEquals(List.of(CLAUDE_WAITING, "우분투 갱신 필요 — Claude 에게 '우분투 갱신해 줘'"),
+        assertEquals(List.of(CLAUDE_WAITING, "우분투 갱신 필요 — 설정 > 우분투에서 갱신"),
                 lines(new State(true, Guest.REFRESH, PacesetterStatus.APPLIED, false)), "갱신은 맨 뒤");
     }
 
     @Test void 우분투_없음_끊김_갱신() {
-        assertEquals("우분투 없음 — adb 로 설치", head.text(new State(false, Guest.MISSING, PacesetterStatus.APPLIED, false)));
-        assertTrue(head.text(new State(false, Guest.INTERRUPTED, PacesetterStatus.APPLIED, false)).contains("adb"));
-        assertTrue(head.text(new State(false, Guest.REFRESH, PacesetterStatus.APPLIED, false)).contains("Claude 에게"));
+        assertEquals("우분투 없음 — 설정 > 우분투에서 설치", head.text(new State(false, Guest.MISSING, PacesetterStatus.APPLIED, false)));
+        assertTrue(head.text(new State(false, Guest.INTERRUPTED, PacesetterStatus.APPLIED, false)).contains("설정 > 우분투에서 이어서"));
+        assertTrue(head.text(new State(false, Guest.REFRESH, PacesetterStatus.APPLIED, false)).contains("설정 > 우분투에서 갱신"));
     }
 
     @Test void 기준_화면은_할_일_한_마디와_함께() {
@@ -75,14 +75,14 @@ class PhoneHeadlineTest {
 
     @Test void 페어링이_풀렸으면_포트가_아니라_다시_페어링을_말한다() {
         // #456: Deck 키를 무선 디버깅이 더는 믿지 않는데 '와이파이·무선 디버깅을 봐 주세요'(NO_PORT)로 알렸다
-        assertEquals("기준 화면 페어링이 풀렸어요 — 다시 페어링해 주세요",
+        assertEquals("기준 화면 페어링이 풀렸어요 — 설정 > 연결과 권한에서 다시 페어링",
                 head.text(new State(false, Guest.OK, PacesetterStatus.NOT_PAIRED, true).pairingLost(true)));
         assertNull(head.text(new State(false, Guest.OK, PacesetterStatus.NOT_PAIRED, false).pairingLost(true)), "모니터가 없으면 조용");
     }
 
     @Test void 한_번도_페어링하지_않았으면_처음_페어링_안내() {
         // 메인 12-08: '풀렸어요' 는 페어링된 적이 있을 때만. 처음이면 main 의 NOT_PAIRED 글 그대로
-        assertEquals("기준 화면이 모니터가 아니에요 — Claude 에게 '기준 화면 페어링해 줘'",
+        assertEquals("기준 화면이 모니터가 아니에요 — 설정 > 연결과 권한에서 페어링",
                 head.text(new State(false, Guest.OK, PacesetterStatus.NOT_PAIRED, true)));
     }
 
@@ -91,7 +91,7 @@ class PhoneHeadlineTest {
         assertNull(head.text(quiet()), "잡기가 켜져 있으면 조용");
         assertEquals(KEYBOARD_OFF, head.text(quiet().keyboardOff(true)));
         List<String> ls = lines(new State(true, Guest.MISSING, PacesetterStatus.APPLIED, false).keyboardOff(true));
-        assertEquals(List.of(CLAUDE_WAITING, KEYBOARD_OFF, "우분투 없음 — adb 로 설치"), ls,
+        assertEquals(List.of(CLAUDE_WAITING, KEYBOARD_OFF, "우분투 없음 — 설정 > 우분투에서 설치"), ls,
                 "Claude 대기 다음: 지금 친 키가 어디로 가는지가 우분투·기준 화면보다 급하다");
     }
 
@@ -101,7 +101,7 @@ class PhoneHeadlineTest {
         assertEquals("LTE 때문에 와이파이가 쉬어요 — 공유기 5GHz 채널 바꾸기", head.text(quiet().wifiNap(true, false)), "이미 꺼 둔 모바일 데이터를 끄라고 하지 않는다 (#65)");
         assertNull(head.text(quiet().wifiNap(false, true)));
         List<String> ls = lines(new State(true, Guest.MISSING, PacesetterStatus.APPLIED, false).wifiNap(true, true).keyboardOff(true));
-        assertEquals(List.of(CLAUDE_WAITING, KEYBOARD_OFF, WIFI_NAP, "우분투 없음 — adb 로 설치"), ls,
+        assertEquals(List.of(CLAUDE_WAITING, KEYBOARD_OFF, WIFI_NAP, "우분투 없음 — 설정 > 우분투에서 설치"), ls,
                 "키보드 잡기를 바꿔도 와이파이 쉼은 남는다");
     }
 

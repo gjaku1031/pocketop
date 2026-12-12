@@ -19,7 +19,9 @@ public enum Capability {
     GPU(R.string.capability_gpu, null),
     WIRELESS_DEBUGGING(R.string.capability_wireless, null),
     /** 안드로이드가 물리 키보드의 배열을 알려 준다 (결정 73) */
-    KEYBOARD_LAYOUT(R.string.capability_keyboard_layout, null);
+    KEYBOARD_LAYOUT(R.string.capability_keyboard_layout, null),
+    /** 같은 망의 기기 찾기와 붙기: 페어링 포트, 집 안의 스트림 PC (#110) */
+    LOCAL_NETWORK(R.string.capability_local_network, null);
 
     @StringRes public final int label;
     /** 이것이 안 되면 뜻이 없는 설정 키. 없으면 null */

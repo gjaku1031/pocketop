@@ -193,7 +193,8 @@ final class PacesetterFlow {
             switch (AdbCommands.pair(r.out())) {
                 case PAIRED: return done(t, PacesetterStatus.PAIRED, ShownText.of(R.string.pacer_pair_ok));
                 case WRONG_CODE: return done(t, PacesetterStatus.NOT_PAIRED, ShownText.of(R.string.pacer_pair_wrong));
-                default: return done(t, PacesetterStatus.NOT_PAIRED, ShownText.of(R.string.pacer_pair_failed, why(r)));
+                // adb 의 글은 위의 기록(로그)에만: 창이 닫혀 코드가 낡은 것이 거의 다다 (#110)
+                default: return done(t, PacesetterStatus.NOT_PAIRED, ShownText.of(R.string.pacer_pair_failed));
             }
         });
     }

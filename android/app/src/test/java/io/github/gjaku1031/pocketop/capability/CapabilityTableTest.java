@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 /** 기기 능력표 (#20) */
 class CapabilityTableTest {
     /** 노트20 울트라 (안드로이드 13) 에서 앱이 읽는 것: PRD 13장의 실측 */
-    private static final Readings NOTE20 = new Readings(Found.NO, Found.UNKNOWN, Found.YES, true, true, true, false);
+    private static final Readings NOTE20 = new Readings(Found.NO, Found.UNKNOWN, Found.YES, true, true, true, false, true);
 
     private static State state(Readings r, Capability c) { return CapabilityTable.of(r).get(c).state(); }
 
@@ -35,7 +35,7 @@ class CapabilityTableTest {
     }
 
     @Test void 퀄컴이_아니면_셸에_묻지_않아도_고주사율은_안_된다() {
-        Readings other = new Readings(Found.NO, Found.UNKNOWN, Found.NO, false, false, true, true);
+        Readings other = new Readings(Found.NO, Found.UNKNOWN, Found.NO, false, false, true, true, true);
         assertEquals(State.NO, state(other, Capability.PLUG_HZ));
         assertEquals(State.NO, state(other, Capability.GPU));
         assertEquals(State.YES, state(other, Capability.NO_DEX));
@@ -43,6 +43,13 @@ class CapabilityTableTest {
     }
 
     @Test void DeX_가_있는_폰은_자동_시작에_달렸다() { assertEquals(State.MAYBE, state(NOTE20, Capability.NO_DEX)); }
+
+    @Test void 로컬_네트워크가_꺼져_있으면_켜는_길을_알리고_셸의_답은_남는다() {
+        Readings off = NOTE20.with(ShellAnswer.parse("deck-capability sfdo=yes")).localNetwork(false);
+        assertEquals(State.YES, state(NOTE20, Capability.LOCAL_NETWORK));
+        assertEquals(State.MAYBE, state(off, Capability.LOCAL_NETWORK), "사람이 다시 켤 수 있다");
+        assertEquals(State.YES, state(off, Capability.MONITOR_PACING));
+    }
 
     @Test void 능력마다_판정과_까닭이_한_줄씩_있다() {
         CapabilityTable t = CapabilityTable.of(NOTE20);

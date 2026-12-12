@@ -10,12 +10,15 @@ package io.github.gjaku1031.pocketop.capability;
  * @param dex     삼성 DeX 가 있는 폰
  * @param wifi    무선 디버깅은 와이파이로만 붙는다
  * @param layouts 안드로이드 14 부터의 키보드 배열 API
+ * @param localNetwork 로컬 네트워크를 쓸 수 있다 ({@link LocalNetwork}). 도는 중에 바뀐다
  */
-record Readings(Found sfdo, Found hal, Found kgsl, boolean metaKey, boolean dex, boolean wifi, boolean layouts) {
+record Readings(Found sfdo, Found hal, Found kgsl, boolean metaKey, boolean dex, boolean wifi, boolean layouts, boolean localNetwork) {
     enum Found { YES, NO, UNKNOWN }
 
     /** 셸이 본 것으로 바꾼다. 셸도 모른 것은 그대로 */
     Readings with(ShellAnswer a) {
-        return new Readings(a.sfdo() == Found.UNKNOWN ? sfdo : a.sfdo(), a.hal() == Found.UNKNOWN ? hal : a.hal(), kgsl, metaKey, dex, wifi, layouts);
+        return new Readings(a.sfdo() == Found.UNKNOWN ? sfdo : a.sfdo(), a.hal() == Found.UNKNOWN ? hal : a.hal(), kgsl, metaKey, dex, wifi, layouts, localNetwork);
     }
+
+    Readings localNetwork(boolean allowed) { return new Readings(sfdo, hal, kgsl, metaKey, dex, wifi, layouts, allowed); }
 }
