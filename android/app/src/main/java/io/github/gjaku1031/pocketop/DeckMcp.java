@@ -256,14 +256,7 @@ final class DeckMcp {
     /** Deck 을 내렸다 다시 띄운다 (가져온 설정·우분투로 새로 시작). 종료하면서 한 복원이 아니면 돌아오지 않는다 */
     private void restartDeck() {
         if (QuitLater.of(app).instead()) return;
-        android.content.Intent i = app.getPackageManager().getLaunchIntentForPackage(app.getPackageName());
-        if (i != null) {
-            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(app, 0, i,
-                    android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_CANCEL_CURRENT);
-            app.getSystemService(android.app.AlarmManager.class).set(android.app.AlarmManager.RTC, System.currentTimeMillis() + 800, pi);
-        }
-        android.os.Process.killProcess(android.os.Process.myPid());
+        RestartActivity.restart(app);
     }
 
 
