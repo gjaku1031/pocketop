@@ -79,7 +79,7 @@ def legalAssets = tasks.register('legalAssets', LegalAssets) {
 }
 
 androidComponents {
-    // 정식판에서 달라지는 것(개발판에만 보이는 설정)을 시험한다 (src/testRelease). AGP 는 debug 의 단위 시험만 켜 둔다
+    // 밖에 내는 release 도 단위 시험을 돌린다. 종류에 따라 다른 것은 src/testDebug·src/testRelease (#28). AGP 는 debug 의 단위 시험만 켜 둔다
     beforeVariants(selector().withBuildType('release')) { it.hostTests['UnitTest'].enable = true }
     onVariants(selector().all()) { variant ->
         variant.sources.assets.addGeneratedSourceDirectory(guestAssets, { it.outputDir })
@@ -98,11 +98,11 @@ android {
         // targetSdk 28: 앱 데이터 디렉터리의 실행 파일(우분투 ld.so)을 직접 exec 하려면 29 미만이어야 함 (W^X)
         //noinspection ExpiredTargetSdkVersion
         targetSdk 28
-        // CI 가 -PdeckVersionCode=<빌드 시각(분), tools/ci/version-code.sh> -PdeckVersionName=<짧은 커밋 해시 | 안정판 태그> 로 넘긴다 (#5, #231).
-        // 시각이라 PR·main·안정판 빌드가 한 줄로 커진다 → 어느 CI APK 위에 깔아도 내려가지 않는다. 로컬 빌드는 1/dev.
+        // CI 가 -PdeckVersionCode=<빌드 시각(분), tools/ci/version-code.sh> -PdeckVersionName=<tools/ci/version-name.sh> 로 넘긴다 (#5, #231, #28).
+        // 시각이라 PR·main 빌드가 한 줄로 커진다 → 어느 CI APK 위에 깔아도 내려가지 않는다. 로컬 빌드는 1 / X.Y.Z-dev.
         // (예전엔 Actions run number: 워크플로·저장소가 바뀌면 1 부터 다시 세서 뗐다)
         versionCode Integer.parseInt((project.findProperty('deckVersionCode') ?: '1').toString())
-        versionName((project.findProperty('deckVersionName') ?: 'dev').toString())
+        versionName((project.findProperty('deckVersionName') ?: "${rootProject.file('../VERSION').text.trim()}-dev").toString())
         // 업데이트 확인창이 "개발 빌드(브랜치 X)를 덮어씁니다" 에 쓴다 (#109). CI 가 -PdeckBranch=<브랜치> 로 넘기고, 로컬 빌드는 빈 문자열
         buildConfigField 'String', 'DECK_BRANCH', '"' + (project.findProperty('deckBranch') ?: '').toString().replaceAll('[^A-Za-z0-9._/-]', '') + '"'
         ndk { abiFilters 'arm64-v8a' }
@@ -114,7 +114,7 @@ android {
     }
     signingConfigs {
         // 릴리스 키 (ADR-0022, #231): 저장소 밖. CI 는 시크릿 DECK_RELEASE_KEYSTORE_B64 를 runner 임시 파일로 풀어 이 env 로 넘긴다.
-        // 이 env 가 생기는 순간 debug·release 모두 새 키로 서명된다 = 서명 키 교체. 없으면(로컬 빌드, fork PR, 시크릿을 넣기 전의 CI)
+        // 이 env 가 생기는 순간 release 가 새 키로 서명된다 = 서명 키 교체. debug 는 DECK_RELEASE_SIGN_DEBUG=true 일 때만 (ADR-0039). 없으면(로컬 빌드, fork PR, 시크릿을 넣기 전의 CI)
         // 안드로이드 기본 debug 키(~/.android/debug.keystore, 빌드하는 PC 마다 다르다)로 서명된다: 다른 PC 의 빌드 위에는 덮어 깔리지 않는다.
         if (System.getenv('DECK_RELEASE_KEYSTORE')) {
             deckRelease {
@@ -125,11 +125,12 @@ android {
             }
         }
     }
-    // 개발판(debug)과 안정판(release)을 같은 키로: 채널을 오가도 재설치 없이 덮어 깔린다
+    // 안정판과 개발판은 둘 다 release 종류이고 같은 키다: 채널을 오가도 덮어 깔린다 (ADR-0039)
     def deckSigning = signingConfigs.findByName('deckRelease') ?: signingConfigs.debug
     buildTypes {
-        debug { signingConfig deckSigning }
-        // 안정판: debuggable 아님 → 디버그 인텐트 거부 (DebugCommands), vt.VtTestActivity 없음 (src/debug)
+        // 폰에서 시험할 때만 쓰는 종류. 밖에 내지 않는다: run-as 로 앱 데이터가 읽힌다
+        debug { signingConfig System.getenv('DECK_RELEASE_SIGN_DEBUG') == 'true' ? deckSigning : signingConfigs.debug }
+        // 코드 줄이기(R8)는 켜지 않는다: 네이티브가 이름으로 찾는 클래스와 리플렉션이 조용히 깨진다 (ADR-0039)
         release { signingConfig deckSigning; minifyEnabled false }
     }
     buildFeatures { buildConfig = true }

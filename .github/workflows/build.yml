@@ -1,8 +1,8 @@
-# android/ 를 빌드해 app-debug.apk 를 아티팩트로 올린다 (#3).
+# android/ 를 debug·release 두 종류로 빌드한다 (#3, #28). 밖에 내는 것은 release 뿐이고, debug 는 폰에서 시험할 아티팩트다 (ADR-0039).
 # PR 에서 통과해야 머지.
-# main push 에서는 이어서 GitHub Release(개발판 build-<versionCode>)로 올린다 (#5). PR 빌드는 아티팩트만.
-# 안정판(v<판>) 발행은 #303 에서 없앴다: 폰은 개발 빌드만 받는다 (ADR-0026).
-# versionCode 는 빌드 시각(분, tools/ci/version-code.sh)이라 워크플로·저장소 이름이 바뀌어도 이어진다 (예전 run number 는 #231 에서 뗌).
+# main push 에서는 이어서 개발판 Release build-<versionCode> 로, 태그 vX.Y.Z 를 올리면 안정판 Release 로 올린다. PR 빌드는 아티팩트만.
+# 안정판 내는 법: main 의 VERSION 과 같은 번호로 태그 vX.Y.Z 를 올린다. 그 뒤 main 의 VERSION 을 다음 번호로 올린다 (안 올리면 개발판 발행이 멈춘다).
+# versionCode 는 빌드 시각(분, tools/ci/version-code.sh. 안정판은 커밋 시각)이라 워크플로·저장소 이름이 바뀌어도 이어진다 (예전 run number 는 #231 에서 뗌).
 # 서명: 시크릿 DECK_RELEASE_KEYSTORE_B64 가 있으면 그 키, 없으면 안드로이드 기본 debug 키 (build.gradle signingConfigs).
 #   시크릿을 넣는 순간이 서명 키 교체다. fork PR 에는 시크릿이 오지 않아 debug 키로 서명된다.
 # runner: 비공개 저장소인 동안은 self-hosted x64 (꺼져 있으면 기다리다 24시간 뒤 취소). 공개 저장소가 되면 모두 GitHub-hosted(ubuntu-latest, 공개 저장소는 무료):
@@ -18,6 +18,8 @@ on:
     paths-ignore: ['**.md', 'docs/**']
   push:
     branches: [main]
+    # 안정판. 태그만 올린 push 에는 paths-ignore 가 걸리지 않는다
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
     inputs:
@@ -26,11 +28,6 @@ on:
         description: '이 태그로 시험 릴리스를 만든다: test-* (비우면 릴리스 없음)'
         required: false
         default: ''
-      variant:
-        # release 빌드를 브랜치에서 시험할 때 (아티팩트 app-release)
-        description: '빌드 종류 (debug | release)'
-        required: false
-        default: 'debug'
 
 # 분 한도(비공개 월 2,000분) 아끼기: 같은 PR 의 이전 실행은 취소.
 # main push 는 취소하지 않고 줄 세운다 (GitHub 은 그룹당 대기 실행을 하나만 두므로, 연달아 3번 넘게 머지하면 중간 것은 건너뛴다).
@@ -76,6 +73,14 @@ jobs:
       # versionCode 계산(#231): 날짜 → 분, 같은 분은 같은 번호, 이상한 시계는 거절
       - name: tools/ci/version-code.sh 자체 시험
         run: tools/ci/version-code.sh --selftest
+
+      # 판 이름(#28): 개발판도 다음 안정판의 번호를 단다, 태그와 VERSION 이 다르면 거절
+      - name: tools/ci/version-name.sh 자체 시험
+        run: tools/ci/version-name.sh --selftest
+
+      # debug 와 release 의 APK 를 견주는 검사(#28): 일부러 틀린 작은 APK 로, 1초
+      - name: tools/ci/release-apk-check.py 자체 시험
+        run: python3 tools/ci/release-apk-check.py --selftest
 
       # 릴리스 목록 jq 식(#261): jq 가 거절하는 escape("\.")로 publish 가 늘 실패한 적이 있다. 가짜 목록으로, 1초
       - name: tools/ci/release.sh 자체 시험
@@ -213,7 +218,7 @@ jobs:
     outputs:
       # publish 잡이 같은 번호로 릴리스를 만든다
       version_code: ${{ steps.version.outputs.code }}
-      variant: ${{ steps.version.outputs.variant }}
+      version_name: ${{ steps.version.outputs.name }}
       # 릴리스 키로 서명했는지 (true | false)
       release_key: ${{ steps.key.outputs.release }}
     env:
@@ -233,24 +238,29 @@ jobs:
           ls -l guest/build/rootfs/usr/lib/libddnatv-hook.so guest/build/rootfs/usr/local/lib/libdeckgpu.so
 
       # Gradle 이 ORG_GRADLE_PROJECT_* 를 프로젝트 속성으로 읽는다 (app/build.gradle 의 versionCode·versionName, #5).
-      # versionCode = 빌드 시각(분, #231), versionName = 짧은 커밋 해시
-      - name: versionCode·versionName·빌드 종류
+      # 개발판·PR: versionCode = 빌드 시각(분, #231), versionName = 다음 안정판 번호에 꼬리 (#28).
+      # 안정판: versionCode = 그 커밋의 시각. 같은 커밋이나 더 새 커밋의 개발판보다 늘 작아, 개발판에서 안정판으로 바꾼 폰이
+      #   옛 코드로 내려가지 않고 다음 안정판부터 받는다 (ADR-0039)
+      - name: versionCode·versionName
         id: version
         env:
           # PR 은 GITHUB_SHA 가 머지 커밋이라 head 커밋을 쓴다
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          VARIANT: ${{ inputs.variant }}
+          STABLE_TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
-          code=$(tools/ci/version-code.sh)
-          name=${SHA:0:7}
-          variant=${VARIANT:-debug}
-          case $variant in debug|release) ;; *) echo "::error::variant 는 debug|release (받은 값 $variant)"; exit 1 ;; esac
-          echo "versionCode $code, versionName $name, $variant"
+          if [ -n "$STABLE_TAG" ]; then
+            code=$(tools/ci/version-code.sh "$(git show -s --format=%ct HEAD)")
+            name=$(tools/ci/version-name.sh stable "$STABLE_TAG")
+          else
+            code=$(tools/ci/version-code.sh)
+            name=$(tools/ci/version-name.sh dev "$code" "$SHA")
+          fi
+          echo "versionCode $code, versionName $name"
           {
             echo "ORG_GRADLE_PROJECT_deckVersionCode=$code"
             echo "ORG_GRADLE_PROJECT_deckVersionName=$name"
           } >> "$GITHUB_ENV"
-          { echo "code=$code"; echo "variant=$variant"; } >> "$GITHUB_OUTPUT"
+          { echo "code=$code"; echo "name=$name"; } >> "$GITHUB_OUTPUT"
 
       # checkout 은 모든 파일 mtime 을 "지금"으로 만들어, 캐시한 .cxx 의 목적 파일이 전부 낡아 보인다.
       # .cxx 캐시는 네이티브 입력의 해시가 정확히 같을 때만 복원하므로(restore-keys 없음),
@@ -312,14 +322,17 @@ jobs:
           echo "release=true" >> "$GITHUB_OUTPUT"
           echo "릴리스 키로 서명 ($(wc -c < "$f") 바이트)"
 
-      - name: assemble (${{ steps.version.outputs.variant }})
+      # 밖에 내는 것은 release 다. debug 는 폰에서 시험할 때 쓴다 (run-as, 자체 시험 화면)
+      - name: assemble (debug · release)
         working-directory: android
         env:
           DECK_RELEASE_STORE_PASSWORD: ${{ secrets.DECK_RELEASE_STORE_PASSWORD }}
           DECK_RELEASE_KEY_ALIAS: ${{ secrets.DECK_RELEASE_KEY_ALIAS }}
           DECK_RELEASE_KEY_PASSWORD: ${{ secrets.DECK_RELEASE_KEY_PASSWORD }}
-          VARIANT: ${{ steps.version.outputs.variant }}
-        run: ./gradlew "assemble${VARIANT^}" --no-daemon
+          # 저장소가 비공개인 동안만 debug 도 릴리스 키로 서명한다 (시험 폰에 덮어 깔게). 공개 저장소의 아티팩트는 누구나 받는다:
+          # 릴리스 키로 서명한 debug APK 가 나가면 남의 폰의 정식판 위에 덮어 깔고 run-as 로 데이터를 꺼낼 수 있다 (ADR-0039)
+          DECK_RELEASE_SIGN_DEBUG: ${{ github.event.repository.private }}
+        run: ./gradlew :app:assembleDebug :app:assembleRelease --no-daemon
 
       - name: 릴리스 키 지우기
         if: always()
@@ -327,23 +340,25 @@ jobs:
 
       # 앱 안의 '라이선스와 고지' 에 빠진 것이 없는지 (#15)
       - name: 라이선스 검사
-        env:
-          VARIANT: ${{ steps.version.outputs.variant }}
-        run: python3 tools/ci/legal-check.py --selftest && python3 tools/ci/legal-check.py "android/app/build/outputs/apk/$VARIANT/app-$VARIANT.apk"
+        run: python3 tools/ci/legal-check.py --selftest && python3 tools/ci/legal-check.py android/app/build/outputs/apk/release/app-release.apk
+
+      # release 에서만 빠지거나 열리는 것 (#28): debuggable·시험 화면이 없는지, 클래스·네이티브 함수·assets 가 debug 와 같은지
+      - name: release APK 검사
+        run: python3 tools/ci/release-apk-check.py android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/release/app-release.apk
 
       # 단위 테스트 (ADR-0012 관문 3, #25). 실패하면 보고서를 아티팩트로 남긴다
-      - name: testDebugUnitTest
+      - name: 단위 시험 (debug · release)
         id: unit-test
         working-directory: android
-        # 정식판은 판에 따라 달라지는 것만 (src/testRelease)
-        run: ./gradlew testDebugUnitTest :app:testReleaseUnitTest --tests '*ReleaseBuildTest' --no-daemon
+        # 밖에 내는 release 도 시험 전체를 돌린다 (#28). 한쪽이 실패해도 다른 쪽까지 본다
+        run: ./gradlew testDebugUnitTest :app:testReleaseUnitTest --continue --no-daemon
 
       - name: 단위 테스트 보고서 (테스트 단계가 실패할 때만)
         if: failure() && steps.unit-test.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-report
-          path: android/app/build/reports/tests/testDebugUnitTest
+          path: android/app/build/reports/tests
           retention-days: 7
 
       # Android Lint (ADR-0012 관문 2, #24): lint-baseline.xml 밖의 새 경고·에러면 실패
@@ -363,9 +378,7 @@ jobs:
           retention-days: 7
 
       - name: 서명 인증서 (폰에 깔린 Deck 과 SHA-256 비교용)
-        env:
-          VARIANT: ${{ steps.version.outputs.variant }}
-        run: '"$ANDROID_HOME"/build-tools/37.0.0/apksigner verify --print-certs "android/app/build/outputs/apk/$VARIANT/app-$VARIANT.apk"'
+        run: '"$ANDROID_HOME"/build-tools/37.0.0/apksigner verify --print-certs android/app/build/outputs/apk/release/app-release.apk'
 
       # publish 잡에 APK 를 넘긴다: 아티팩트가 아니라 actions/cache 로 (#261). 아티팩트는 계정 저장 한도(다른 저장소 포함)가 차면
       # 올리기가 실패하는데 아래 단계는 그래도 초록이라, publish 가 'Artifact not found' 로 깨졌다 (11-30 main 3번 연달아, build-559 뒤 Release 없음).
@@ -373,28 +386,35 @@ jobs:
       # 압축 방식(zstd·gzip)이 캐시 판에 들어가 같은 종류 runner 끼리만 주고받는다: apk·publish 둘 다 x64
       #   (self-hosted 는 둘 다 gzip, 공개 저장소면 둘 다 ubuntu-latest). 조건은 publish 잡의 if 와 같다
       - name: publish 잡에 APK 넘기기 (actions/cache)
-        if: (github.event_name == 'push' && steps.key.outputs.release == 'true' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        if: (github.event_name == 'push' && steps.key.outputs.release == 'true') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
         uses: actions/cache/save@v4
         with:
-          path: android/app/build/outputs/apk/${{ steps.version.outputs.variant }}/app-${{ steps.version.outputs.variant }}.apk
-          key: apk-${{ github.run_id }}-${{ steps.version.outputs.code }}-${{ steps.version.outputs.variant }}
+          path: android/app/build/outputs/apk/release/app-release.apk
+          key: apk-${{ github.run_id }}-${{ steps.version.outputs.code }}
 
-      # 폰에 깔아 볼 아티팩트. 계정 전체 아티팩트 저장 한도(무료 500MB, 다른 저장소 포함)가 차도 빌드·시험·lint 결과는 살린다 (11-30).
+      # 폰에 깔아 볼 아티팩트 (tools/dev/deploy.sh 가 app-debug 를 받는다). 계정 전체 아티팩트 저장 한도(무료 500MB, 다른 저장소 포함)가 차도 빌드·시험·lint 결과는 살린다 (11-30).
       # 그때는 이 실행의 아티팩트가 없다 (#261)
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: app-${{ steps.version.outputs.variant }}
-          path: android/app/build/outputs/apk/${{ steps.version.outputs.variant }}/app-${{ steps.version.outputs.variant }}.apk
+          name: app-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: app-release
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 3
 
-  # main push(또는 release_tag 를 준 수동 실행)에서 APK 를 GitHub Release 로 올린다 (#5). 실제 일은 tools/ci/release.sh.
-  # Deck 은 릴리스 목록에서 build-* 중 가장 큰 번호를 고른다 (update/Release.pick, 안정판 채널은 #303 에서 없앰).
+  # main push(개발판), 태그 vX.Y.Z(안정판), release_tag 를 준 수동 실행(시험)에서 release APK 를 GitHub Release 로 올린다 (#5, #28).
+  # 실제 일은 tools/ci/release.sh, 앱이 고르는 법은 update/Release.
   publish:
     needs: [apk, shellcheck] # 릴리스 스크립트(tools/ci/release.sh)도 shellcheck 를 통과해야 올린다
     # 릴리스 키가 없으면 개발판을 올리지 않는다: debug 키로 서명한 판 위에는 다음 판이 덮어 깔리지 않는다
-    if: (github.event_name == 'push' && needs.apk.outputs.release_key == 'true' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    if: (github.event_name == 'push' && needs.apk.outputs.release_key == 'true') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     # 비공개: self-hosted x64 (#204), 공개: GitHub-hosted. 받는 APK 는 위 apk job 이 x64 에서 만든 것 (#206), 캐시로 받는다 (#261)
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
@@ -412,18 +432,28 @@ jobs:
       - name: apk 잡의 APK 받기 (actions/cache)
         uses: actions/cache/restore@v4
         with:
-          path: android/app/build/outputs/apk/${{ needs.apk.outputs.variant }}/app-${{ needs.apk.outputs.variant }}.apk
-          key: apk-${{ github.run_id }}-${{ needs.apk.outputs.version_code }}-${{ needs.apk.outputs.variant }}
+          path: android/app/build/outputs/apk/release/app-release.apk
+          key: apk-${{ github.run_id }}-${{ needs.apk.outputs.version_code }}
           fail-on-cache-miss: true
+
+      # 안정판은 main 이나 release/X.Y 에 있는 커밋에만 (결정 54)
+      - name: 안정판 태그의 자리
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: |
+          for b in $(git branch -r --format='%(refname:short)' --list origin/main 'origin/release/*'); do
+            if git merge-base --is-ancestor HEAD "$b"; then echo "$b 에 있음"; exit 0; fi
+          done
+          echo "::error::이 태그의 커밋이 main 이나 release/X.Y 에 없다"; exit 1
 
       - name: Release 만들기
         env:
           # test-* 는 시험 (스크립트가 모양을 확인, 다른 태그는 거부)
           TEST_TAG: ${{ inputs.release_tag }}
           CODE: ${{ needs.apk.outputs.version_code }}
-          VARIANT: ${{ needs.apk.outputs.variant }}
-        run: tools/ci/release.sh publish "android/app/build/outputs/apk/$VARIANT/app-$VARIANT.apk"
+          NAME: ${{ needs.apk.outputs.version_name }}
+          STABLE_TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || '' }}
+        run: tools/ci/release.sh publish android/app/build/outputs/apk/release/app-release.apk
 
       - name: 오래된 build-* 릴리스 정리
-        if: inputs.release_tag == ''
+        if: inputs.release_tag == '' && github.ref_type != 'tag'
         run: tools/ci/release.sh prune
