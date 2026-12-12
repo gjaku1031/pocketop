@@ -460,6 +460,12 @@ jobs:
       - name: 서명 인증서 (폰에 깔린 Deck 과 SHA-256 비교용)
         run: '"$ANDROID_HOME"/build-tools/37.0.0/apksigner verify --print-certs android/app/build/outputs/apk/release/app-release.apk'
 
+      # 16KB 쪽 기기 (#9): OpenSSL 처럼 우리가 짓는 정적 라이브러리를 바꿔도 .so 의 정렬이 그대로인지
+      - name: .so 의 16KB 정렬 검사
+        env:
+          VARIANT: ${{ steps.version.outputs.variant }}
+        run: python3 tools/ci/apk-align-check.py --selftest && python3 tools/ci/apk-align-check.py "android/app/build/outputs/apk/$VARIANT/app-$VARIANT.apk"
+
       # publish 잡에 APK 를 넘긴다: 아티팩트가 아니라 actions/cache 로 (#261). 아티팩트는 계정 저장 한도(다른 저장소 포함)가 차면
       # 올리기가 실패하는데 아래 단계는 그래도 초록이라, publish 가 'Artifact not found' 로 깨졌다 (11-30 main 3번 연달아, build-559 뒤 Release 없음).
       # 캐시는 저장소마다 따로 세고(10GB) 7일 안 쓰이면 저절로 지워진다. 키에 run·versionCode 를 넣어 다른 빌드의 APK 를 받지 않는다.
