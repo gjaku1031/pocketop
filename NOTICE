@@ -15,8 +15,8 @@ open questions, is in docs/third-party.md. License texts are next to the files
 or in licenses/.
 
 DroidDeck (https://github.com/Droid-Deck/DroidDeck) - GPL-3.0, modified
-  The Wayland compositor, its Java bridge, the GPU helper for the guest and
-  some guest files. The guest hook built from DroidDeck's tools/nativeguest is
+  The Wayland compositor, its Java bridge, the GPU helper for the guest, the
+  child-process limit commands and some guest files. The guest hook built from DroidDeck's tools/nativeguest is
   under the Apache License 2.0 (licenses/Apache-2.0.txt).
   Screen effect shaders adapted by DroidDeck from AMD FidelityFX, NVIDIA Image
   Scaling and Qualcomm Snapdragon GSR: see

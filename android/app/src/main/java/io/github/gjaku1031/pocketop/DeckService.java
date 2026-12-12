@@ -66,6 +66,9 @@ public class DeckService extends Service {
         io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(app);   // 도는 주사율을 듣기 시작한다 (#408): 문라이트·데스크탑보다 먼저 재 둔다
         // 메모리 몰아주기 (#312): 모니터가 꽂혀 있는 동안. Activity 가 없어도 (#353)
         io.github.gjaku1031.pocketop.memory.MemoryKeeper.of(app).follow(io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor());
+        // 자식 프로세스 한도 풀기 (#21): 모니터가 꽂힐 때와 셸 길이 막 됐을 때. 안 풀면 안드로이드가 데스크탑의 프로그램을 죽인다
+        io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper.of(app).follow(
+                io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor(), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app));
         // 연결 순간 경주 (#271·#270, 설정 monitorHz 기본 120): 켜 두었으면 셸 uid 의 상주가 모니터를 꽂기 전부터 떠 있게 한다 (release 빌드도)
         io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).start();
         // MCP 서버 (#302): 게스트의 Claude Code 가 /run/deck/mcp.sock 으로 붙는다. 화면이 없어도 세션이 사는 동안 듣는다

@@ -183,6 +183,21 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 - `DisplayManager` 와 앱의 `Display` 는 이겨도 60Hz 라고 한다 ([F-39](FINDINGS.md#f-39)).
 - 화면이 검으면 `race "off"` 뒤 다시 꽂는다. 앱이 안 뜨면 `adb shell "pkill -f 'ConnectRaceMai[n] run'"`.
 
+## 데스크탑이 갑자기 꺼질 때: 자식 프로세스 한도
+
+안드로이드 12 부터 시스템은 앱의 자식 프로세스를 기기 전체에서 32개까지만 두고, 넘으면 오래된 것부터 죽인다. 앱은 `DeckChildLimit` 로그대로 모니터가 꽂힐 때 이 감시를 끈다.
+
+| 볼 것 | 명령 | 뜻 |
+|---|---|---|
+| 풀렸나 | `adb shell settings get global settings_enable_monitor_phantom_procs` | `false` 면 죽이지 않는다. 안드로이드 12 는 `adb shell device_config get activity_manager max_phantom_processes` |
+| 앱이 한 일 | logcat `DeckChildLimit` | `풀었음`, `꺼져 있음`, 또는 `풀지 못함` 과 까닭(페어링 없음, 무선 디버깅 꺼짐). `계기` 는 `MONITOR`(모니터 꽂힘)·`PAIRED`·`APPLIED`(위 기준 화면 표) |
+| 시스템이 죽였나 | logcat `ActivityManager` 의 `Trimming phantom processes` | 이 줄이 있으면 한도에 걸린 것이다 |
+| 지금 세는 수 | `adb shell dumpsys activity processes` 의 `All Active App Child Processes` | 시스템이 자식으로 세는 프로세스 |
+
+- 설정은 폰에 남는다. 한 번 풀리면 무선 디버깅이 꺼져 있어도 그대로다.
+- 손으로 되돌리기: `adb shell settings put global settings_enable_monitor_phantom_procs true`.
+- 안드로이드 14 부터는 개발자 옵션의 "하위 프로세스 제한 사용 중지" 가 같은 값이다.
+
 ## 그 밖의 확인
 
 - 실시간 스케줄링 한도: `run-as … cat /proc/<pid>/limits | grep realtime` ([F-04](FINDINGS.md#f-04)).
