@@ -1,0 +1,32 @@
+# 설계 결정 기록 (ADR)
+
+- 번호는 이전 비공개 저장소의 것을 그대로 쓴다. 코드 주석과 기획서가 그 번호를 가리킨다. 빠진 번호는 옮기지 않은 것이다.
+- 제품 결정은 [기획서](../PRD.md)가 앞선다. "결정 N" 은 그 안의 번호다.
+- 본문의 "문라이트" 는 게임 스트리밍(Moonlight 호환) 기능의 코드 이름이다.
+
+| 번호 | 무엇 | 상태 |
+|---|---|---|
+| [0001](0001-presentation-not-dex.md) | 모니터 출력은 DeX 가 아니라 Presentation | 채택 |
+| [0002](0002-phone-as-stream-deck.md) | 폰 화면은 스트림덱 타일 | 채택 |
+| [0003](0003-proot-free-guest.md) | 우분투를 proot 없이 앱 안에서 | 채택 |
+| [0004](0004-glibc-patch-on-apt.md) | apt 뒤 glibc 다시 패치 | 채택 |
+| [0005](0005-droiddeck-compositor.md) | DroidDeck 컴포지터를 별도 프로세스에서 | 채택 |
+| [0006](0006-guest-gpu-path.md) | 게스트 GPU: zink → Turnip | 채택 |
+| [0007](0007-audio-pipe.md) | 소리와 마이크 파이프 | 채택 |
+| [0008](0008-desktop-hangul-deck-ime.md) | 데스크탑 한글 | 채택 |
+| [0009](0009-frames-to-monitor.md) | 모니터로 프레임 내기 (0009·0010·0019) | 채택 |
+| [0012](0012-quality-gates.md) | 품질 관문 | 채택 |
+| [0013](0013-update-token-pasted-on-phone.md) | 비공개 동안의 업데이트 토큰 | 채택 |
+| [0016](0016-moonlight-embedded-artemis-apollo.md) | 게임 스트리밍과 자체 페이서 | 채택 |
+| [0022](0022-public-release-signing-updates-ci.md) | 배포·서명·CI | 일부 대체 |
+| [0023](0023-deck-backup-encrypted.md) | 암호화한 백업 하나 | 채택 |
+| [0024](0024-official-base-patched-on-phone.md) | 공식 Ubuntu base 를 폰에서 패치 | 일부 대체 |
+| [0025](0025-monitor-pacesetter-guest-adb.md) | 기준 화면을 모니터로 | 일부 대체 |
+| [0026](0026-settings-via-mcp-phone-hands-only.md) | 설정은 MCP 로 | 대체됨 |
+| [0027](0027-deck-mcp-server-in-app.md) | 앱 안의 MCP 서버 | 일부 대체 |
+| [0029](0029-monitor-is-herdr-tui.md) | 모니터 터미널 | 대체됨 |
+| [0030](0030-connect-race-resident-shell-process.md) | 꽂는 순간 120Hz | 채택 |
+| [0031](0031-monitor-is-desktop-and-moonlight.md) | 모니터 앱 둘 | 채택 |
+| [0033](0033-guest-binaries-same-ubuntu.md) | 게스트 바이너리를 빌드하는 우분투 판 | 채택 |
+
+새 ADR 은 0034 부터 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.
