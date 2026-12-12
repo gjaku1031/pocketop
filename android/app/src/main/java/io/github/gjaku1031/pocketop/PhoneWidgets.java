@@ -191,7 +191,7 @@ final class PhoneWidgets {
     private View panel(Widget w) {
         View v;
         if (w.shape() == Widget.Shape.GRAPH) {
-            GraphView g = new GraphView(act, WidgetEngine.HISTORY);
+            GraphView g = new GraphView(act);
             views.put(w.id(), s -> g.set(w.label() == null ? "" : w.label(), s.stopped() ? stopped() : s.value().text(),
                     UsageView.color(s.stopped() ? WidgetValue.Tone.WARN : s.value().tone()), s.history()));
             v = g;

@@ -8,6 +8,8 @@ import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.View;
 
+import io.github.gjaku1031.pocketop.widget.WidgetEngine;
+
 import java.util.List;
 
 /** 폰 덱 위젯의 그래프 (#42): 사용량 막대와 같은 홈 안에 지난 값을 왼쪽(오래된 것)부터 이은 선, 왼쪽 위에 이름, 오른쪽 위에 지금 글 */
@@ -15,15 +17,12 @@ public final class GraphView extends View {
     private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG),
             label = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float boxH, gap, pad;
-    private final int slots;
     private final Path path = new Path();
     private String name = "", now = "";
     private List<Float> values = List.of();
 
-    /** @param slots 가로를 나누는 칸 수: 값이 적을 때 선이 늘어나 보이지 않게 */
-    public GraphView(Context c, int slots) {
+    public GraphView(Context c) {
         super(c);
-        this.slots = slots;
         float sp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1, getResources().getDisplayMetrics());
         track.setColor(TileGrid.TILE);
         line.setStyle(Paint.Style.STROKE);
@@ -62,7 +61,8 @@ public final class GraphView extends View {
         float base = top + pad - text.ascent();
         c.drawText(now, r - pad, base, text);
         if (label.measureText(name) <= r - l - 3 * pad - text.measureText(now)) c.drawText(name, l + pad, base, label);
-        float step = (r - l - 2 * pad) / (slots - 1), low = bottom - pad, high = base + pad / 2;
+        // 가로는 늘 다 찼을 때의 칸 수로 나눈다: 값이 적을 때 선이 늘어나 보이지 않게
+        float step = (r - l - 2 * pad) / (WidgetEngine.HISTORY - 1), low = bottom - pad, high = base + pad / 2;
         path.rewind();
         for (int i = 0; i < values.size(); i++) {
             float x = r - pad - step * (values.size() - 1 - i), y = low - (low - high) * values.get(i);

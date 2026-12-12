@@ -153,7 +153,11 @@ public final class WidgetEngine {
     }
 
     /** 지금 보이는 것 (디버그) */
-    public List<Shown> shown() { return cells.values().stream().map(WidgetEngine::shown).toList(); }
+    public List<Shown> shown() {
+        List<Shown> out = new ArrayList<>();
+        for (Cell c : cells.values()) out.add(shown(c));
+        return out;
+    }
 
     // ================= 앱에 든 원천 =================
     private void open(String name) {
