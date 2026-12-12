@@ -57,8 +57,8 @@ class ConsentTest {
     @Test void 테마가_고치는_파일과_스크립트는_테마의_이름과_함께() {
         Map<String, Object> json = Examples.set(Examples.one("theme-mac"), "/themes/0/desktop/files/-", "~/.config/autostart/x.desktop");
         Map<String, List<String>> got = lines(json);
-        assertEquals("홈 폴더: ~/.config/kdeglobals", got.get("테마 ⁨mac 밝게⁩ 을(를) 입힐 때 바꾸는 파일").get(0));
-        assertEquals(List.of("입힐 때: theme/apply.sh", "풀고 나서: theme/reload.sh"), got.get("테마 ⁨mac 밝게⁩ 을(를) 입히고 풀 때 스크립트 실행"));
+        assertEquals("홈 폴더: ~/.config/kdeglobals", got.get("테마 \u2068mac 밝게\u2069 을(를) 입힐 때 바꾸는 파일").get(0));
+        assertEquals(List.of("입힐 때: theme/apply.sh", "풀고 나서: theme/reload.sh"), got.get("테마 \u2068mac 밝게\u2069 을(를) 입히고 풀 때 스크립트 실행"));
         assertEquals(List.of("~/.config/autostart/x.desktop"), got.get("로그인할 때 자동으로 실행"));
     }
 
@@ -127,7 +127,7 @@ class ConsentTest {
         Manifest m = Examples.manifest(Examples.one("widgets"));
         DeckRequest official = Consent.request(m, Origin.OFFICIAL), community = Consent.request(m, Origin.repository("example")), file = Consent.request(m, Origin.FILE);
         assertEquals(DeckRequest.Kind.APPROVE, official.kind());
-        assertEquals("확장 ⁨위젯 예제⁩ 을(를) 설치할까요?", official.title());
+        assertEquals("확장 \u2068위젯 예제\u2069 을(를) 설치할까요?", official.title());
         assertEquals("example.hello-widgets · 1.0.0", official.body());
         assertNull(official.list().warning());
         assertTrue(community.list().warning().startsWith("확인 안 됨") && community.list().warning().endsWith("저장소 소유자: example"));
