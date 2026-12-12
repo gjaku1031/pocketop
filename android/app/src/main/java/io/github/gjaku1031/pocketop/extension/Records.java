@@ -1,0 +1,104 @@
+package io.github.gjaku1031.pocketop.extension;
+
+import android.util.Log;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+/**
+ * 엔진의 기록(ext_engine.py 의 ENG)에서 앱이 보는 것: 무엇이 깔렸고, 무엇에 기대고, 무엇을 띄워야 하나. 쓰는 것은 엔진뿐이다.
+ * 파일을 바로 읽는다: 엔진을 부르면 1초쯤 걸리고, 다른 일이 도는 동안은 답하지 않는다. 안드로이드 화면을 쓰지 않는다 (단위 시험).
+ */
+final class Records {
+    /** 게스트 홈에서의 자리 */
+    private static final String ENGINE = ".local/state/pocketop/engine";
+    /** 하다 만 일의 state. 엔진이 모르는 것은 세지 않는다: 엔진도 건드리지 않아 부를 때마다 그대로다 */
+    private static final Set<String> HALF = Set.of("installing", "updating", "switching", "removing");
+
+    /** 저절로 도는 프로그램 하나 (규격 3.9). 명령은 엔진이 기록에서 읽어 돌린다 */
+    record Program(Kind kind, String id, boolean desktop, Restart restart) {
+        /** 이름은 엔진의 {@code run} 에 주는 것과 같다 */
+        enum Kind {
+            SERVICE, STARTUP;
+            final String word = name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        enum Restart {
+            ON_FAILURE, ALWAYS, NEVER;
+            static Restart of(String word) { return word.equals("always") ? ALWAYS : word.equals("never") ? NEVER : ON_FAILURE; }
+        }
+    }
+
+    /**
+     * 깔린 확장 하나.
+     *
+     * @param origin {@link Origin#text}
+     * @param dir    설치 폴더 (게스트 경로)
+     * @param ubuntu 있어야 하는 우분투 단계: none·base·desktop
+     */
+    record Entry(String id, String version, String state, String origin, String dir, String ubuntu, List<Depend> depends, List<String> conflicts, List<Program> programs) {
+        boolean installed() { return state.equals("installed"); }
+    }
+
+    private Records() { }
+
+    /** 기록이 있는 폴더 */
+    static File folder(File guestHome) { return new File(guestHome, ENGINE + "/records"); }
+
+    /** id → 기록. 하다 만 것도 든다. 읽지 못한 기록은 뺀다 */
+    static Map<String, Entry> read(File guestHome) {
+        Map<String, Entry> out = new TreeMap<>();
+        File[] files = folder(guestHome).listFiles((d, name) -> name.endsWith(".json"));
+        if (files != null) for (File f : files) {
+            try {
+                Entry e = entry(new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)));
+                out.put(e.id, e);
+            } catch (IOException | JSONException e) {
+                Log.w(Extensions.TAG, "확장의 기록을 읽지 못함: " + f.getName(), e);
+            }
+        }
+        return out;
+    }
+
+    /** 하다 만 설치·업데이트·제거가 있다: 엔진의 recover 가 되돌리거나 끝낼 것이다 */
+    static boolean unfinished(File guestHome) {
+        // 여럿을 다루는 일의 장부. 기록은 모두 온전한데 이것만 남은 때가 있다 (제거를 시작하기 바로 전, 설치를 다 마친 바로 뒤)
+        for (String ledger : List.of("commit.json", "removal.json")) if (new File(guestHome, ENGINE + "/" + ledger).exists()) return true;
+        return read(guestHome).values().stream().anyMatch(e -> HALF.contains(e.state));
+    }
+
+    private static Entry entry(JSONObject r) throws JSONException {
+        List<Depend> depends = new ArrayList<>();
+        for (JSONObject d : objects(r, "depends")) depends.add(new Depend(d.getString("id"), d.getString("version"), d.optBoolean("optional")));
+        List<String> conflicts = new ArrayList<>();
+        JSONArray c = r.optJSONArray("conflicts");
+        for (int i = 0; c != null && i < c.length(); i++) conflicts.add(c.getString(i));
+        List<Program> programs = new ArrayList<>();
+        for (JSONObject s : objects(r, "startup")) programs.add(program(Program.Kind.STARTUP, s));   // 한 번 도는 것이 먼저다: 띄워 둘 것이 쓸 것을 마련해 둘 수 있다
+        for (JSONObject s : objects(r, "services")) programs.add(program(Program.Kind.SERVICE, s));
+        return new Entry(r.getString("id"), r.getString("version"), r.getString("state"), r.isNull("origin") ? Origin.FILE.text() : r.getString("origin"),
+                r.getString("dir"), r.optString("ubuntu", "base"), List.copyOf(depends), List.copyOf(conflicts), List.copyOf(programs));
+    }
+
+    private static Program program(Program.Kind kind, JSONObject s) throws JSONException {
+        return new Program(kind, s.getString("id"), s.getString("when").equals("desktop"), Program.Restart.of(s.optString("restart")));
+    }
+
+    private static List<JSONObject> objects(JSONObject r, String key) throws JSONException {
+        List<JSONObject> out = new ArrayList<>();
+        JSONArray a = r.optJSONArray(key);
+        for (int i = 0; a != null && i < a.length(); i++) out.add(a.getJSONObject(i));
+        return out;
+    }
+}

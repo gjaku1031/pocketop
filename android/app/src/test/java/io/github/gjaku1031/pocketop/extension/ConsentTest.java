@@ -20,6 +20,10 @@ import java.util.TreeSet;
 
 /** 확인창은 manifest 에 적힌 권한과 명령을 빠짐없이 보인다 (규격 3.3) */
 class ConsentTest {
+    private static final Origin COMMUNITY = Origin.repository("example", "https://github.com/example/tiles");
+
+    private static DeckRequest request(Manifest m, Origin from) { return Consent.request(new Consent.Item(m, from, null), List.of()); }
+
     private static Map<String, List<String>> lines(Map<String, Object> json) {
         Map<String, List<String>> out = new LinkedHashMap<>();
         for (DeckRequest.Group g : Consent.groups(Examples.manifest(json))) assertNull(out.put(g.title(), g.lines()), "같은 제목이 둘: " + g.title());
@@ -136,7 +140,7 @@ class ConsentTest {
 
     @Test void 제작자가_쓴_설명은_넣지_않는다() {
         for (Map<String, Object> json : Examples.all().values()) {
-            DeckRequest r = Consent.request(Examples.manifest(json), Origin.OFFICIAL);
+            DeckRequest r = request(Examples.manifest(json), Origin.OFFICIAL);
             String all = r.body() + r.list();
             List<String> written = new ArrayList<>();
             for (String field : List.of("summary", "description")) for (Object t : Manifest.map(json.get(field)).values()) written.add((String) t);
@@ -147,7 +151,7 @@ class ConsentTest {
 
     @Test void 확인_안_된_확장은_경고와_소유자를_보인다() {
         Manifest m = Examples.manifest(Examples.one("widgets"));
-        DeckRequest official = Consent.request(m, Origin.OFFICIAL), community = Consent.request(m, Origin.repository("example")), file = Consent.request(m, Origin.FILE);
+        DeckRequest official = request(m, Origin.OFFICIAL), community = request(m, COMMUNITY), file = request(m, Origin.FILE);
         assertEquals(DeckRequest.Kind.APPROVE, official.kind());
         assertEquals("확장 \u2068위젯 예제\u2069 을(를) 설치할까요?", official.title());
         assertEquals("example.hello-widgets · 1.0.0", official.body());
@@ -162,8 +166,71 @@ class ConsentTest {
     @Test void 기기_언어가_영어면_한글이_없다() {
         TestTexts.use("en");
         for (Map<String, Object> json : Examples.all().values()) {
-            String all = Consent.request(Examples.manifest(json), Origin.repository("example")).toString();
+            String all = request(Examples.manifest(json), COMMUNITY).toString();
             assertFalse(all.matches("(?s).*[ㄱ-ㅎㅏ-ㅣ가-힣].*"), all);
         }
+    }
+
+    // ================= 업데이트와 여럿 =================
+    @Test void 여럿이면_확장마다_머리를_두고_확인_안_된_것을_가린다() {
+        Manifest a = Examples.manifest(Examples.one("ssh")), b = Examples.manifest(Examples.one("widgets"));
+        DeckRequest r = Consent.request(new Consent.Item(a, Origin.OFFICIAL, "0.9.0"), List.of(new Consent.Item(b, COMMUNITY, null)));
+        assertTrue(r.title().endsWith("을(를) 업데이트할까요?"), r.title());
+        assertEquals("ssh · 0.9.0 → " + a.version(), r.list().about());
+        List<DeckRequest.Group> groups = r.list().groups();
+        int second = 1 + Consent.groups(a).size();
+        assertEquals(List.of(r.list().about()), groups.get(0).lines());
+        assertEquals(Consent.groups(a), groups.subList(1, second));
+        assertEquals("example.hello-widgets · 1.0.0", groups.get(second).lines().get(0));
+        assertTrue(groups.get(second).loud() && groups.get(second).lines().get(1).startsWith("확인 안 됨"));
+        assertEquals(Consent.groups(b), groups.subList(second + 1, groups.size()));
+    }
+
+    private static boolean grown(String example, String pointer, Object value) {
+        return Consent.grown(Examples.manifest(Examples.one(example)), Examples.manifest(Examples.set(Examples.one(example), pointer, value)));
+    }
+
+    @Test void 같거나_줄어든_권한은_늘지_않은_것이다() {
+        for (Map.Entry<String, Map<String, Object>> e : Examples.all().entrySet())
+            assertFalse(Consent.grown(Examples.manifest(e.getValue()), Examples.manifest(Examples.set(Examples.one(e.getKey()), "/version", "99.0.0"))), e.getKey());
+        assertFalse(Consent.grown(Examples.manifest(Examples.one("ssh")), Examples.manifest(Examples.remove(Examples.one("ssh"), "/permissions/apt"))));
+        assertFalse(grown("ssh", "/summary/en", "Other words"));
+    }
+
+    @Test void 확인창에_없던_것이_생기면_늘어난_것이다() {
+        assertTrue(grown("ssh", "/permissions/apt/-", "curl"), "패키지");
+        assertTrue(grown("ssh", "/permissions/microphone", true), "쓰는 것");
+        assertTrue(grown("widgets", "/widgets/0/source", Examples.object("cmd", Examples.array("other"))), "저절로 도는 명령");
+        assertTrue(grown("starter-mac", "/startup/0/cmd/0", "starter-mac-apply2"), "명령은 한 글자만 달라도");
+        assertTrue(grown("starter-mac", "/services", Examples.array(Examples.object("id", "x", "cmd", Examples.array("x"), "when", "base"))), "서비스");
+        assertTrue(grown("theme-mac", "/themes/0/desktop/files/-", "~/.config/other"), "테마가 고치는 파일");
+    }
+
+    private static boolean files(String before, String now) {
+        Map<String, Object> a = Examples.remove(Examples.one("widgets"), "/widgets"), b = Examples.remove(Examples.one("widgets"), "/widgets");
+        return Consent.grown(Examples.manifest(Examples.set(a, "/permissions/files", decls(before))), Examples.manifest(Examples.set(b, "/permissions/files", decls(now))));
+    }
+
+    /** "/경로 방식" 을 쉼표로 */
+    private static List<Object> decls(String text) {
+        List<Object> out = new ArrayList<>();
+        for (String one : text.split(", ")) {
+            Map<String, Object> f = Examples.object("path", one.split(" ")[0]);
+            if (one.contains(" ")) f.put("mode", one.split(" ")[1]);
+            if (one.endsWith("block")) f.put("comment", "#");
+            out.add(f);
+        }
+        return out;
+    }
+
+    @Test void 파일은_옛_선언이_품지_않거나_방식이_달라지면_늘어난_것이다() {
+        assertFalse(files("/usr/share/a/, /etc/b", "/etc/b"));
+        assertFalse(files("/usr/share/a/", "/usr/share/a/one, /usr/share/a/two/"), "허용한 폴더의 안");
+        assertFalse(files("/etc/profile.d/a/", "/etc/profile.d/a/x.sh"), "로그인 자리도 이미 보였다");
+        assertTrue(files("/usr/share/a/one", "/usr/share/a/"), "폴더로 넓어짐");
+        assertTrue(files("/usr/share/a", "/usr/share/ab"));
+        assertTrue(files("/etc/b", "/etc/b, /etc/c"));
+        assertTrue(files("~/.x block", "~/.x restore"), "방식이 달라짐");
+        assertTrue(files("/usr/share/a/", "/usr/share/a/one restore"), "폴더 안이라도 방식이 다름");
     }
 }

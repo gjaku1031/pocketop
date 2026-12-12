@@ -2,8 +2,11 @@ package io.github.gjaku1031.pocketop.extension;
 
 import android.util.Log;
 
+import androidx.annotation.StringRes;
+
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.Trees;
 import io.github.gjaku1031.pocketop.mcp.Phone;
 import io.github.gjaku1031.pocketop.notice.DeckRequest;
@@ -13,36 +16,40 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.ShownText;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
- * 확장을 까는 차례 (규격 5.1, ADR-0041). 프로세스에 하나이고 일도 한 번에 하나다.
+ * 확장을 깔고, 올리고, 지우는 차례 (규격 5장, ADR-0041·0046). 프로세스에 하나이고 일도 한 번에 하나다.
  * <ol>
  * <li>묶음을 앱의 폴더에 풀고 검사한다. 아직 게스트에 풀지 않는다.</li>
- * <li>이 폰에 맞는지({@link Fit}), 깔린 것과 겹치지 않는지(엔진의 {@code check}) 본다. 여기까지는 바꾼 것이 없다.</li>
+ * <li>이 폰에 맞는지({@link Fit}), 함께 깔거나 올릴 것이 무엇인지({@link Dependencies}), 깔린 것과 겹치지 않는지(엔진의 {@code check}) 본다.
+ *     여기까지는 바꾼 것이 없다.</li>
  * <li>폰 모달로 묻는다({@link Consent}). 허용은 {@link Notices#allow} 하나라 생체 확인을 지난다.</li>
- * <li>허용받은 묶음의 해시를 주며 엔진의 {@code install} 을 부른다. 엔진은 설치 폴더에 복사된 것이 그 묶음일 때만 깐다.</li>
+ * <li>올릴 확장의 프로그램을 내리고, 허용받은 묶음의 해시를 주며 엔진의 {@code install} 을 부른다. 엔진은 설치 폴더에 복사된 것이 그 묶음일 때만 깐다.
+ *     끝나면, 됐든 안 됐든, 그때 깔려 있는 판의 프로그램을 다시 띄운다.</li>
  * </ol>
- * 엔진의 {@code install} 을 부르는 자리는 {@link #allowed} 하나다. 묻지 않고 닿는 길을 만들지 않는다.
+ * 엔진의 {@code install} 을 부르는 자리는 {@link #allowed} 하나다. 묻지 않고 거기 닿는 길도 하나뿐이다: 공식 확장의, 권한이 늘지 않은 업데이트 (결정 19).
  * 폰의 것은 {@link Port} 뒤에 있어 안드로이드 없이 돈다 (단위 시험).
  */
 public final class Extensions {
     static final String TAG = "DeckExtension";
-    /** 게스트 홈에서 엔진의 기록이 있는 자리 (ext_engine.py 의 ENG) */
-    static final String RECORDS = ".local/state/pocketop/engine/records";
     /** 확인창을 열어 두는 시간. 기다리는 동안 다른 확장 일과 종료 타일이 막히므로 끝이 있어야 한다. 명령의 허용과 같은 값이다 */
     private static final long WAIT_MS = TimeUnit.MINUTES.toMillis(Phone.WAIT_MINUTES);
 
@@ -54,6 +61,8 @@ public final class Extensions {
         Bundle.Images images();
         /** 풀고 검사하는 동안 쓰는 앱의 폴더. 게스트에서도 같은 경로로 보여야 한다 */
         File work();
+        /** 게스트 최상단의 폰 쪽 자리 */
+        File guestRoot();
         /** 게스트 홈의 폰 쪽 자리 */
         File guestHome();
         /** 우분투를 통째로 다루는 다른 일(우분투 설치, 백업)이 돌고 있으면 그 이름, 아니면 null */
@@ -62,18 +71,53 @@ public final class Extensions {
         void writeOwnedFiles() throws IOException;
         /** 화면이 꺼져도 하던 일을 마치게 한다. 돌려준 것을 부르면 놓는다 */
         Runnable awake();
+        /** 그 확장들의 저절로 도는 프로그램을 내린다. 다 내려가면 돌아온다. 돌려준 것을 부르면 그때 깔려 있는 대로 다시 띄운다 ({@link Services#hold}) */
+        Runnable hold(Collection<String> ids);
     }
 
     /** 묶음이 든 tar.gz. 연 쪽이 닫는다 */
     public interface Archive { InputStream open() throws IOException; }
 
+    /** 받을 수 있는 묶음 하나 */
+    public record Offer(Archive archive, Origin from) { }
+
+    /** 의존을 찾는 길. 목록(#37)을 잇는 것은 마켓(#38)이다 */
+    public interface Source {
+        /** {@link Dependencies.Finder#find} 와 같은 약속. 없으면 null */
+        Offer find(String id, Origin from) throws IOException;
+    }
+
     /**
-     * 설치의 끝.
+     * 제거하기 전에 사람에게 물을 것 (규격 5.3 의 1).
      *
-     * @param title 한 줄: 됐는지, 안 됐으면 까닭
-     * @param lines 더 알릴 것 (선언 밖에 쓴 파일, 남긴 파일, 되돌렸다는 말)
+     * @param dependents 이것이 꼭 있어야 해서 함께 지워야 하는 확장
+     * @param orphans    의존으로 따라왔고 이제 아무도 기대지 않아 함께 지워질 확장
+     * @param changed    설치 뒤에 바뀐, 되돌릴지 물어야 하는 파일
+     * @param data       '같이 지우기' 를 고르면 지워질 자리
      */
-    public record Result(boolean installed, String title, List<String> lines) { }
+    public record Removal(String id, List<String> dependents, List<String> orphans, List<String> changed, List<String> data) {
+        /** 제거로 함께 지워질 것 모두 */
+        List<String> all() {
+            List<String> out = new ArrayList<>(List.of(id));
+            out.addAll(dependents);
+            out.addAll(orphans);
+            return out;
+        }
+    }
+
+    /** 일의 끝. title 은 한 줄(됐는지, 안 됐으면 까닭), lines 는 더 알릴 것(선언 밖에 쓴 파일, 남긴 파일, 되돌렸다는 말) */
+    public record Result(boolean done, String title, List<String> lines) { }
+
+    /** 지금 하는 일의 글 */
+    private enum Work {
+        INSTALL(R.string.ext_done, R.string.ext_failed), UPDATE(R.string.ext_updated, R.string.ext_update_failed), REMOVE(R.string.ext_removed, R.string.ext_remove_failed);
+
+        @StringRes final int done, failed;
+        Work(@StringRes int done, @StringRes int failed) { this.done = done; this.failed = failed; }
+    }
+
+    /** 풀고 검사를 마친 묶음 하나. 이 뒤에 바뀐 파일은 엔진이 digest 와 견주어 알아챈다. manifest 는 그 해시에 든 바이트에서 읽은 것이다 */
+    private record Ready(Dependencies.Candidate candidate, Bundle bundle, String digest) { }
 
     private final Port port;
     private final Notices notices;
@@ -84,6 +128,10 @@ public final class Extensions {
     private Thread asking;
     /** 그만두기가 멈출 수 있는 엔진 */
     private Process process;
+    /** 아래 둘은 일하는 스레드만 */
+    private Work work;
+    /** 이번 일을 시작하며 정리한, 전에 끊긴 일의 알림 */
+    private List<String> before = List.of();
 
     public Extensions(Port port, Notices notices) {
         this.port = port;
@@ -108,12 +156,12 @@ public final class Extensions {
         try { Trees.removeTree(port.work()); } catch (IOException e) { Log.w(TAG, "풀어 둔 묶음을 지우지 못함", e); }
     }
 
-    /** 확장을 깔거나 되돌리고 있다 (확인창을 열어 둔 때도). 종료 타일과 우분투 설치가 기다린다 */
+    /** 확장을 깔거나 지우거나 되돌리고 있다 (확인창을 열어 둔 때도). 종료 타일과 우분투 설치가 기다린다 */
     public synchronized boolean busy() { return busy; }
 
     /**
-     * 하던 설치를 그만둔다. 확인창이 떠 있으면 거두고, 엔진이 돌고 있으면 깔기 전으로 되돌리게 한다.
-     * 다 깔린 뒤에 온 것은 늦은 것이라 설치는 된 것으로 끝나고, 되돌리기는 그만둘 수 없다 (규격 5.1). 도는 것이 없으면 false
+     * 하던 설치나 업데이트를 그만둔다. 확인창이 떠 있으면 거두고, 엔진이 돌고 있으면 깔기 전으로 되돌리게 한다.
+     * 다 깔린 뒤에 온 것은 늦은 것이라 설치는 된 것으로 끝나고, 되돌리기와 제거는 그만둘 수 없다 (규격 5.1). 도는 것이 없으면 false
      */
     public synchronized boolean cancel() {
         if (!busy) return false;
@@ -156,63 +204,89 @@ public final class Extensions {
         }
     }
 
-    /** 끊긴 일 되돌리기. 그만둘 수 없다 */
-    private GuestEngine.Answer undo() throws IOException, InterruptedException { return engine.run(out(), p -> { }, "recover"); }
+    /** 그만둘 수 없는 엔진 일: 되돌리기와 제거 */
+    private GuestEngine.Answer steady(String... args) throws IOException, InterruptedException { return engine.run(out(), p -> { }, args); }
 
     private File out() { return new File(port.work(), "engine.out"); }
 
-    // ================= 설치 =================
-    /** 묻고 깐다. 다 끝날 때까지 돌아오지 않는다: 메인 스레드에서 부르지 않는다 */
-    public Result install(Archive archive, Origin from) {
-        if (!begin()) return refused(Texts.get(R.string.ext_why_busy));
+    private interface Task { Result run() throws IOException, InterruptedException; }
+
+    /** 일 하나의 처음과 끝. 여기서 새는 예외는 모두 글이 된다 */
+    private Result one(Work what, Task task) {
+        if (!begin()) return new Result(false, Texts.get(what.failed, Texts.get(R.string.ext_why_busy)), List.of());
+        work = what;
+        before = List.of();
         try {
-            return run(archive, from);
+            String other = port.otherWork();
+            if (other != null) return refused(Texts.get(R.string.ext_why_other_work, other));
+            clean();   // 지난번에 앱이 꺼지며 남은 것
+            Files.createDirectories(port.work().toPath());
+            before = settle();   // 깔린 것이 확실해야 무엇을 함께 깔고 지울지 정한다
+            return task.run();
         } catch (BadManifestException e) {
             Log.w(TAG, "묶음이 규격에 맞지 않음", e);
             return refused(Fit.BROKEN.get());
         } catch (InterruptedException e) {
             return refused(Texts.get(R.string.ext_why_cancelled));
         } catch (IOException e) {
-            Log.w(TAG, "확장 설치 실패", e);
+            Log.w(TAG, "확장 일 실패", e);
             return refused(FailureText.text(e));
         } finally {
             end();
         }
     }
 
-    private Result run(Archive archive, Origin from) throws IOException, InterruptedException {
-        String other = port.otherWork();
-        if (other != null) return refused(Texts.get(R.string.ext_why_other_work, other));
-        // 1 풀고 검사
-        clean();   // 지난번에 앱이 꺼지며 남은 것
-        File into = new File(port.work(), "bundle");
-        Files.createDirectories(into.toPath());
-        Bundle bundle;
-        try (InputStream in = archive.open()) { bundle = Bundle.open(BundleArchive.unpack(in, into)); }
-        String digest = bundle.digest();   // 이 뒤에 바뀐 파일은 엔진이 이 값과 견주어 알아챈다. 아래에서 읽는 manifest 는 이 해시에 든 그 바이트다
-        ManifestReader reader = new ManifestReader(port.schema());
-        Object json = StrictJson.parse(bundle.manifest());
-        // 2 맞는지
-        ManifestReader.Head head = reader.head(json);
-        Fit.Device device = port.device();
-        if (!Fit.readable(device.appVersion())) Log.w(TAG, "앱의 판 " + device.appVersion() + " 을 읽을 수 없어 minAppVersion " + head.minAppVersion() + " 을 보지 않음");
-        ShownText misfit = Fit.head(head, device);
-        if (misfit != null) return refused(misfit.get());
-        Manifest m = reader.full(json);
-        List<Problem> problems = bundle.check(m, port.images());
-        if (!problems.isEmpty()) throw new BadManifestException(problems);
-        misfit = Fit.rest(m, from, device);
-        if (misfit != null) return refused(misfit.get());
+    private Result refused(String why) { return new Result(false, Texts.get(work.failed, why), before); }
+
+    // ================= 설치와 업데이트 =================
+    /**
+     * 묻고 깐다. 같은 id 의 낮은 판이 깔려 있으면 올린다. 다 끝날 때까지 돌아오지 않는다: 메인 스레드에서 부르지 않는다
+     *
+     * @param optional 권하는 의존 가운데 사람이 함께 고른 것의 id
+     * @param source   의존을 찾는 길
+     */
+    public Result install(Offer offer, Set<String> optional, Source source) { return one(Work.INSTALL, () -> run(offer, optional, source)); }
+
+    private Result run(Offer offer, Set<String> optional, Source source) throws IOException, InterruptedException {
+        Map<String, Records.Entry> installed = Records.read(port.guestHome());
+        Map<String, Ready> ready = new HashMap<>();
+        Ready root = ready(offer, 0);
+        String id = root.candidate.id();
+        ready.put(id, root);
+        Records.Entry old = installed.get(id);
+        if (old != null) {
+            work = Work.UPDATE;
+            int c = Versions.compare(root.candidate.version(), old.version());
+            if (c <= 0) return refused(Texts.get(c == 0 ? R.string.ext_why_installed : R.string.ext_why_older, old.version()));
+        }
+        List<Ready> all = Dependencies.resolve(root.candidate, optional, installed, (other, from) -> {
+            checkCancelled();
+            Offer found = source.find(other, from);
+            if (found == null) return null;
+            try {
+                Ready r = ready(found, ready.size());
+                ready.put(r.candidate.id(), r);
+                return r.candidate;
+            } catch (BadManifestException e) {
+                Log.w(TAG, other + " 의 묶음이 규격에 맞지 않음", e);
+                throw new ShownFailure(Texts.get(R.string.ext_dep_misfit, other, Fit.BROKEN.get()), e);
+            } catch (Misfit e) {
+                throw new ShownFailure(Texts.get(R.string.ext_dep_misfit, other, e.getMessage()), e);
+            }
+        }).stream().map(c -> ready.get(c.id())).toList();
         port.writeOwnedFiles();
-        GuestEngine.Answer free = engine("check", bundle.dir.getPath());
+        GuestEngine.Answer free = engine(Stream.concat(Stream.of("check"), all.stream().map(r -> r.bundle.dir.getPath())).toArray(String[]::new));
         checkCancelled();   // 그만두기가 엔진을 껐으면 답이 없다: 안드로이드가 끈 것과 가린다
         if (free.end() == GuestEngine.End.LOST) return refused(Texts.get(R.string.ext_why_lost));   // 아직 바꾼 것이 없다
-        if (free.end() != GuestEngine.End.DONE) return failed(free);
-        // 3 묻기
-        Log.i(TAG, "확인을 기다림: " + m.id() + " " + m.version() + " " + digest);
-        Outcome answer = ask(Consent.request(m, from));
-        Log.i(TAG, m.id() + " 확인 → " + answer);
-        return answer == Outcome.ALLOWED ? allowed(m, bundle, digest) : refused(switch (answer) {
+        if (free.end() != GuestEngine.End.DONE) return failed(free, id);
+        if (all.stream().noneMatch(r -> mustAsk(r, installed.get(r.candidate.id())))) {
+            Log.i(TAG, "권한이 늘지 않은 공식 업데이트라 묻지 않음: " + id + " " + root.candidate.version());
+            return allowed(root, all);
+        }
+        Log.i(TAG, "확인을 기다림: " + id + " " + root.candidate.version() + " " + root.digest + (all.size() > 1 ? " 외 " + (all.size() - 1) : ""));
+        Outcome answer = ask(Consent.request(item(root, installed), all.stream().filter(r -> r != root).map(r -> item(r, installed)).toList()));
+        Log.i(TAG, id + " 확인 → " + answer);
+        return answer == Outcome.ALLOWED ? allowed(root, all) : refused(switch (answer) {
             case NO_LOCK -> Texts.get(R.string.notice_no_lock_text);
             case EXPIRED -> Texts.get(R.string.ext_why_expired);
             case DENIED -> Texts.get(R.string.ext_why_denied);
@@ -220,38 +294,176 @@ public final class Extensions {
         });
     }
 
-    /** 4 사람이 허용했다: 여기서만 게스트를 바꾼다 */
-    private Result allowed(Manifest m, Bundle bundle, String digest) throws IOException, InterruptedException {
-        Runnable release = port.awake();
+    /** 묶음은 멀쩡하지만 이 폰에 안 맞음 */
+    private static final class Misfit extends ShownFailure {
+        Misfit(ShownText why) { super(why.get()); }
+    }
+
+    /** 묶음 하나를 풀고 검사한다 */
+    private Ready ready(Offer offer, int n) throws IOException, InterruptedException {
+        File into = new File(port.work(), "bundle-" + n);
+        Files.createDirectories(into.toPath());
+        Bundle bundle;
+        try (InputStream in = offer.archive.open()) { bundle = Bundle.open(BundleArchive.unpack(in, into)); }
+        checkCancelled();
+        String digest = bundle.digest();
+        ManifestReader reader = new ManifestReader(port.schema());
+        Object json = StrictJson.parse(bundle.manifest());
+        ManifestReader.Head head = reader.head(json);
+        Fit.Device device = port.device();
+        if (!Fit.readable(device.appVersion())) Log.w(TAG, "앱의 판 " + device.appVersion() + " 을 읽을 수 없어 minAppVersion " + head.minAppVersion() + " 을 보지 않음");
+        ShownText misfit = Fit.head(head, device);
+        if (misfit != null) throw new Misfit(misfit);
+        Manifest m = reader.full(json);
+        List<Problem> problems = bundle.check(m, port.images());
+        if (!problems.isEmpty()) throw new BadManifestException(problems);
+        misfit = Fit.rest(m, offer.from, device);
+        if (misfit != null) throw new Misfit(misfit);
+        return new Ready(new Dependencies.Candidate(m, offer.from), bundle, digest);
+    }
+
+    private static Consent.Item item(Ready r, Map<String, Records.Entry> installed) {
+        Records.Entry old = installed.get(r.candidate.id());
+        return new Consent.Item(r.candidate.manifest(), r.candidate.origin(), old == null ? null : old.version());
+    }
+
+    /** 새로 까는 것, 확인 안 된 것(결정 72), 권한이 늘어난 것은 묻는다. 옛 판의 권한을 알 수 없으면 늘어난 것이다 */
+    private boolean mustAsk(Ready r, Records.Entry old) {
+        if (old == null || r.candidate.origin().kind() != Origin.Kind.OFFICIAL) return true;
         try {
-            GuestEngine.Answer a = engine("install", bundle.dir.getPath(), "--digest", digest);
-            if (a.end() != GuestEngine.End.DONE) return failed(a);
-            String name = UntrustedText.name(Manifest.localized(m.json().get("name"), Texts.locale().getLanguage()), m.id());
-            return new Result(true, Texts.get(R.string.ext_done, name), EngineText.lines(a.json()));
+            return Consent.grown(manifest(old), r.candidate.manifest());
+        } catch (IOException e) {
+            Log.w(TAG, "깔린 " + old.id() + " 의 manifest 를 읽지 못해 다시 물음", e);
+            return true;
+        }
+    }
+
+    /** 사람이 허용했다: 여기서만 게스트를 바꾼다. all 은 의존이 먼저다 */
+    private Result allowed(Ready root, List<Ready> all) throws IOException, InterruptedException {
+        String id = root.candidate.id();
+        List<String> args = new ArrayList<>(List.of("install"));
+        for (Ready r : all) {
+            args.addAll(List.of(r.bundle.dir.getPath(), "--digest", r.digest, "--origin", r.candidate.origin().text()));
+            if (r != root) args.add("--auto");   // 이미 깔린 것을 올릴 때는 엔진이 전의 표시를 지킨다
+        }
+        Runnable release = port.awake();
+        Runnable up = port.hold(all.stream().map(r -> r.candidate.id()).toList());
+        try {
+            GuestEngine.Answer a = engine(args.toArray(new String[0]));
+            if (a.end() != GuestEngine.End.DONE) {
+                Result r = failed(a, id);
+                Records.Entry now = Records.read(port.guestHome()).get(id);
+                // 다 놓인 뒤에 꺼진 것은 recover 가 앞으로 끝냈다: 된 일을 안 됐다고 하지 않는다
+                if (a.end() != GuestEngine.End.LOST || now == null || !now.installed() || !now.version().equals(root.candidate.version())) return r;
+                return new Result(true, Texts.get(work.done, Consent.name(root.candidate.manifest())), r.lines);
+            }
+            List<String> lines = new ArrayList<>(before);
+            if (all.size() > 1) lines.add(Texts.get(R.string.ext_with_installed, String.join(", ", all.stream().filter(r -> r != root).map(r -> r.candidate.id()).toList())));
+            lines.addAll(EngineText.lines(a.json()));
+            return new Result(true, Texts.get(work.done, Consent.name(root.candidate.manifest())), lines);
         } finally {
+            up.run();
             release.run();
         }
     }
 
-    private static Result refused(String why) { return new Result(false, Texts.get(R.string.ext_failed, why), List.of()); }
-
-    /** 엔진이 안 된다고 했다. 답 없이 꺼졌으면 하다 만 것을 바로 되돌린다 */
-    private Result failed(GuestEngine.Answer a) throws IOException, InterruptedException {
-        List<String> lines = new ArrayList<>();
+    /** 엔진이 안 된다고 했다. 답 없이 꺼졌으면 하다 만 것을 바로 되돌리거나 끝낸다 */
+    private Result failed(GuestEngine.Answer a, String id) throws IOException, InterruptedException {
+        List<String> lines = new ArrayList<>(before);
         String why;
         switch (a.end()) {
             case BUSY -> why = Texts.get(R.string.ext_why_busy);
             case LOST -> {
-                synchronized (this) { why = Texts.get(cancelled ? R.string.ext_why_cancelled : R.string.ext_why_lost); }
-                GuestEngine.Answer undone = undo();
+                synchronized (this) { why = Texts.get(cancelled && work != Work.REMOVE ? R.string.ext_why_cancelled : R.string.ext_why_lost); }
+                GuestEngine.Answer undone = steady("recover");
                 if (undone.end() == GuestEngine.End.DONE) lines.addAll(EngineText.lines(undone.json()));
                 else lines.add(Texts.get(R.string.ext_undo_later));
             }
-            default -> why = EngineText.reason(a.error());
+            default -> {
+                why = EngineText.reason(a.error());
+                String ext = a.error().optString("ext", id);
+                if (!ext.equals(id)) why = Texts.get(R.string.ext_dep_misfit, ext, why);
+            }
         }
-        if (a.end() == GuestEngine.End.FAILED) lines.add(Texts.get(R.string.ext_undone));
+        // 제거는 되돌리지 않는다. 하다가 그만둔 것은 다음에 끝낸다 (규격 5.3)
+        if (a.end() == GuestEngine.End.FAILED) lines.add(Texts.get(work == Work.REMOVE ? R.string.ext_undo_later : work == Work.UPDATE ? R.string.ext_update_undone : R.string.ext_undone));
         lines.addAll(EngineText.lines(a.json()));
-        return new Result(false, Texts.get(R.string.ext_failed, why), lines);
+        return new Result(false, Texts.get(work.failed, why), lines);
+    }
+
+    // ================= 제거 =================
+    /** 제거하기 전에 사람에게 물을 것. 알 수 없으면 까닭을 {@link ShownFailure} 로 던진다 */
+    public Removal planRemoval(String id) throws IOException, InterruptedException {
+        if (!begin()) throw new ShownFailure(Texts.get(R.string.ext_why_busy));
+        try {
+            String other = port.otherWork();   // 잡은 뒤에 본다 (recover 와 같은 까닭)
+            if (other != null) throw new ShownFailure(Texts.get(R.string.ext_why_other_work, other));
+            tell(settle());
+            Files.createDirectories(port.work().toPath());
+            return plan(id);
+        } finally {
+            end();
+        }
+    }
+
+    private Removal plan(String id) throws IOException, InterruptedException {
+        GuestEngine.Answer a = steady("plan-uninstall", id);
+        if (a.end() != GuestEngine.End.DONE) throw new ShownFailure(a.end() == GuestEngine.End.LOST ? Texts.get(R.string.ext_why_lost)
+                : a.end() == GuestEngine.End.BUSY ? Texts.get(R.string.ext_why_busy) : EngineText.reason(a.error()));
+        JSONObject r = a.result();
+        return new Removal(id, EngineText.strings(r, "dependents"), EngineText.strings(r, "orphans"), EngineText.strings(r, "changed"), EngineText.strings(r, "data"));
+    }
+
+    /**
+     * 지운다 (규격 5.3). 물을 것은 부르는 쪽이 {@link #planRemoval} 로 이미 물었다. 메인 스레드에서 부르지 않는다
+     *
+     * @param dependents  이것이 꼭 있어야 하는 확장도 함께. false 인데 그런 확장이 있으면 거절한다
+     * @param purge       설정·상태·데이터도 지운다 ('같이 지우기')
+     * @param keepChanged 설치 뒤에 바뀐 파일을 되돌리지 않고 지금 그대로 둔다
+     */
+    public Result remove(String id, boolean dependents, boolean purge, boolean keepChanged) {
+        return one(Work.REMOVE, () -> {
+            Records.Entry old = Records.read(port.guestHome()).get(id);
+            Removal plan = plan(id);
+            if (!dependents && !plan.dependents.isEmpty()) return refused(Texts.get(R.string.ext_why_needed, String.join(", ", plan.dependents)));
+            String name = name(old, id);   // 지우면 읽을 곳이 없다
+            List<String> args = new ArrayList<>(List.of("uninstall", id, "--changed", keepChanged ? "keep" : "restore"));
+            if (purge) args.add("--purge");
+            if (dependents) args.add("--with-dependents");
+            Runnable release = port.awake();
+            Runnable up = port.hold(plan.all());
+            try {
+                GuestEngine.Answer a = steady(args.toArray(new String[0]));
+                if (a.end() != GuestEngine.End.DONE) {
+                    Result r = failed(a, id);
+                    // 엔진이 도중에 꺼졌으면 recover 가 마저 지웠다
+                    return a.end() == GuestEngine.End.LOST && !Records.read(port.guestHome()).containsKey(id) ? new Result(true, Texts.get(work.done, name), r.lines) : r;
+                }
+                List<String> lines = new ArrayList<>(before);
+                String with = EngineText.with(a.result());
+                if (!with.isEmpty()) lines.add(Texts.get(R.string.ext_with_removed, with));
+                lines.addAll(EngineText.lines(a.json()));
+                return new Result(true, Texts.get(work.done, name), lines);
+            } finally {
+                up.run();
+                release.run();
+            }
+        });
+    }
+
+    /** 깔린 확장의 이름. 읽지 못하면 id */
+    private String name(Records.Entry e, String id) {
+        if (e == null) return id;
+        try {
+            return Consent.name(manifest(e));
+        } catch (IOException failed) {
+            return id;
+        }
+    }
+
+    /** 깔린 확장의 manifest */
+    private Manifest manifest(Records.Entry e) throws IOException {
+        return new ManifestReader(port.schema()).full(StrictJson.parse(Files.readAllBytes(new File(port.guestRoot(), e.dir() + "/" + Bundle.MANIFEST).toPath())));
     }
 
     // ================= 끊긴 뒤 =================
@@ -260,42 +472,39 @@ public final class Extensions {
      * 돌려주는 값: 사람에게 알릴 줄. 한 일이 없으면 비어 있다
      */
     public List<String> recover() {
-        if (!unfinished(port.guestHome()) || !begin()) return List.of();
-        Runnable release = port.awake();
+        if (!Records.unfinished(port.guestHome()) || !begin()) return List.of();
         try {
             if (port.otherWork() != null) return List.of();   // 잡은 뒤에 본다 (GuestInstall.start 와 같은 까닭): 앱이 뜰 때 끊긴 우분투 설치도 이어서 돈다
-            Files.createDirectories(port.work().toPath());
-            GuestEngine.Answer a = undo();
-            return a.end() == GuestEngine.End.DONE ? EngineText.lines(a.json()) : List.of();   // 안 됐으면 다음에 다시 해 본다
+            return settle();
         } catch (IOException e) {
             Log.w(TAG, "끊긴 확장 일을 되돌리지 못함", e);
             return List.of();
         } catch (InterruptedException e) {
             return List.of();
         } finally {
-            release.run();
             end();
         }
     }
 
-    /** 하다 만 설치나 제거의 기록이 있다. 엔진이 모르는 상태는 세지 않는다: 엔진도 건드리지 않아 부를 때마다 그대로다 */
-    static boolean unfinished(File guestHome) {
-        File[] records = new File(guestHome, RECORDS).listFiles((d, name) -> name.endsWith(".json"));
-        if (records == null) return false;
-        for (File f : records) {
-            try {
-                String state = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)).optString("state");
-                if (state.equals("installing") || state.equals("removing")) return true;
-            } catch (IOException | JSONException e) {
-                Log.w(TAG, "확장의 기록을 읽지 못함: " + f.getName(), e);
-            }
+    /** {@link #recover} 의 속. 안 됐으면 빈 것을 주고 다음에 다시 해 본다 */
+    private List<String> settle() throws IOException, InterruptedException {
+        if (!Records.unfinished(port.guestHome())) return List.of();
+        Runnable release = port.awake();
+        Runnable up = port.hold(List.of());   // 내릴 것은 없다: 하다 만 확장의 프로그램은 떠 있지 않다. 끝나면 되살아난 것을 띄운다
+        try {
+            Files.createDirectories(port.work().toPath());
+            GuestEngine.Answer a = steady("recover");
+            return a.end() == GuestEngine.End.DONE ? EngineText.lines(a.json()) : List.of();
+        } finally {
+            up.run();
+            release.run();
         }
-        return false;
     }
 
     /** 끊긴 일을 되돌렸다고 알린다 */
-    public void recoverAndTell() {
-        List<String> lines = recover();
+    public void recoverAndTell() { tell(recover()); }
+
+    private void tell(List<String> lines) {
         if (lines.isEmpty()) return;
         Log.i(TAG, "끊긴 일: " + lines);
         notices.post(DeckRequest.act("ext-recovered", Texts.get(R.string.ext_recovered_title), String.join("\n", lines), Texts.get(R.string.page_ok)), a -> { });
@@ -303,40 +512,48 @@ public final class Extensions {
 
     // ================= 디버그 =================
     /**
-     * 디버그 인텐트 {@code ext} (docs/DEBUGGING.md): {@code install <게스트 경로의 tar.gz>} | {@code cancel} | {@code list} | {@code recover}.
-     * 마켓(#38)이 생기기 전에 실기로 시험하는 길이다. 설치는 여기서도 확인창을 지난다.
+     * 디버그 인텐트 {@code ext} (docs/DEBUGGING.md). 마켓(#38)이 생기기 전에 실기로 시험하는 길이다. 설치는 여기서도 확인창을 지난다.
      * 명령 코어에 두지 않는 까닭: 거기 두면 저절로 MCP 도구가 된다
      *
      * @param file 게스트 경로 → 폰의 파일
      */
     @NotShown("디버그 인텐트의 답")
     public void debug(String command, Function<String, File> file, Consumer<String> answer) {
-        String[] w = command.split("\\s+", 2);
-        switch (w[0]) {
+        String[] w = command.trim().split("\\s+");
+        Set<String> rest = new HashSet<>(List.of(w).subList(Math.min(2, w.length), w.length));
+        switch (w.length < 2 && !w[0].matches("cancel|list|recover") ? "" : w[0]) {
             case "cancel" -> answer.accept(cancel() ? "그만두기를 보냄" : "도는 것이 없음");
             case "list", "recover" -> later(() -> raw(w[0]), answer);
+            case "plan" -> later(() -> raw("plan-uninstall", w[1]), answer);
             case "install" -> {
-                if (w.length < 2) { answer.accept("쓰는 법: install <게스트 경로의 tar.gz>"); return; }
-                later(() -> {
-                    Result r = install(() -> Files.newInputStream(file.apply(w[1]).toPath()), Origin.FILE);
-                    return (r.installed() ? "" : "실패: ") + r.title() + (r.lines().isEmpty() ? "" : " | " + String.join(" | ", r.lines()));
-                }, answer);
+                File tar = file.apply(w[1]);
+                later(() -> text(install(offer(tar), rest, (id, from) -> {
+                    File other = new File(tar.getParentFile(), id + ".tar.gz");
+                    return other.exists() ? offer(other) : null;
+                })), answer);
             }
-            default -> answer.accept("모르는 값: " + w[0] + " (install <tar.gz>·cancel·list·recover)");
+            case "remove" -> later(() -> text(remove(w[1], rest.contains("with-dependents"), rest.contains("purge"), rest.contains("keep"))), answer);
+            default -> answer.accept("쓰는 법: install <게스트 경로의 tar.gz> [함께 깔 권하는 의존의 id…] (의존은 같은 폴더의 <id>.tar.gz)"
+                    + " · plan <id> · remove <id> [with-dependents] [purge] [keep] · cancel · list · recover");
         }
     }
+
+    private static Offer offer(File tar) { return new Offer(() -> Files.newInputStream(tar.toPath()), Origin.FILE); }
+
+    @NotShown("디버그 인텐트의 답")
+    private static String text(Result r) { return (r.done ? "" : "실패: ") + r.title + (r.lines.isEmpty() ? "" : " | " + String.join(" | ", r.lines)); }
 
     private static void later(Supplier<String> work, Consumer<String> answer) { new Thread(() -> answer.accept(work.get()), "deck-extension").start(); }
 
     /** 엔진의 답 그대로 */
-    private String raw(String command) {
+    private String raw(String... command) {
         if (!begin()) return Texts.get(R.string.ext_why_busy);
         try {
             Files.createDirectories(port.work().toPath());
-            GuestEngine.Answer a = engine.run(out(), p -> { }, command);
+            GuestEngine.Answer a = steady(command);
             return a.end() + " " + a.json();
         } catch (IOException | InterruptedException e) {
-            return FailureText.of(TAG, command, e);
+            return FailureText.of(TAG, command[0], e);
         } finally {
             end();
         }

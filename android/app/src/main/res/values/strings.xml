@@ -1406,6 +1406,8 @@
     <!-- 확장 설치 확인창 (#34, extension/Consent) -->
     <string name="ext_install_title">Install the extension %1$s?</string>
     <string name="ext_install_body">%1$s · %2$s</string>
+    <string name="ext_update_title">Update the extension %1$s?</string>
+    <string name="ext_update_body">%1$s · %2$s → %3$s</string>
     <string name="ext_unchecked">Not reviewed: Pocketop has not checked this extension. Repository owner: %1$s</string>
     <string name="ext_unchecked_file">Not reviewed: this extension was loaded from a file. Pocketop has not checked it</string>
     <string name="ext_full_access">An extension gets everything Pocketop can do, including the phone shell if wireless debugging is paired. The list below is what its author declared. Pocketop can not enforce it.</string>
@@ -1462,14 +1464,26 @@
     <string name="ext_fit_desktop">Needs the desktop</string>
     <string name="ext_fit_capability">Does not work on this device: %1$s</string>
     <string name="ext_fit_wireless">Needs wireless debugging. Turn it on in developer options and pair it with Pocketop</string>
-    <string name="ext_fit_depends">Needs another extension first: %1$s (%2$s)</string>
     <string name="ext_fit_assets">Extensions with separate downloads can not be installed yet</string>
+    <string name="ext_dep_missing">Could not find an extension that %1$s needs: %2$s (%3$s)</string>
+    <string name="ext_dep_range">%1$s needs %2$s in version %3$s, but the version here would be %4$s</string>
+    <string name="ext_dep_cycle">These extensions need each other in a circle: %1$s</string>
+    <string name="ext_dep_conflict">%1$s and %2$s can not be used together</string>
+    <string name="ext_dep_origin">%1$s is already installed from another source. Remove that one first</string>
+    <string name="ext_dep_misfit">%1$s, which goes with it: %2$s</string>
 
     <!-- 확장을 까는 일의 끝과 알림 (extension/Extensions, EngineText) -->
     <string name="ext_done">Installed the extension %1$s</string>
+    <string name="ext_updated">Updated the extension %1$s</string>
+    <string name="ext_removed">Removed the extension %1$s</string>
+    <string name="ext_with_installed">Also installed or updated: %1$s</string>
+    <string name="ext_with_removed">Also removed: %1$s</string>
     <string name="ext_failed">Could not install the extension: %1$s</string>
+    <string name="ext_update_failed">Could not update the extension: %1$s</string>
+    <string name="ext_remove_failed">Could not remove the extension: %1$s</string>
     <string name="ext_undone">Ubuntu is back to how it was before</string>
-    <string name="ext_undo_later">A half-done install is left. Pocketop will undo it the next time it starts</string>
+    <string name="ext_update_undone">The version from before is back</string>
+    <string name="ext_undo_later">Something was left half done. Pocketop will clean it up the next time it starts</string>
     <string name="ext_and_more">%1$s and %2$d more</string>
     <string name="ext_why_busy">Another extension task is still running. Try again when it is done</string>
     <string name="ext_why_other_work">%1$s is running. Try again when it is done</string>
@@ -1478,7 +1492,9 @@
     <string name="ext_why_cancelled">Cancelled</string>
     <string name="ext_why_lost">Android stopped the installer in Ubuntu. Try again</string>
     <string name="ext_why_installed">It is already installed (%1$s)</string>
+    <string name="ext_why_older">A newer version is already installed (%1$s)</string>
     <string name="ext_why_not_installed">It is not installed</string>
+    <string name="ext_why_needed">Other extensions need it: %1$s</string>
     <string name="ext_why_command">The terminal already has a command with that name: %1$s</string>
     <string name="ext_why_exists">A file the extension wants to create is already there: %1$s</string>
     <string name="ext_why_forbidden">Extensions can not write there: %1$s</string>
@@ -1500,6 +1516,7 @@
     <string name="ext_note_file_failed">File that could not be put back: %1$s</string>
     <string name="ext_note_original">(as it was before: %1$s)</string>
     <string name="ext_note_aside">The changed version of %1$s was moved to %2$s</string>
+    <string name="ext_note_aside_days">The moved files are deleted after %1$d days</string>
     <string name="ext_note_backup">The copies from before the install are kept here: %1$s</string>
     <string name="ext_note_package_left">Packages left in place: %1$s</string>
     <string name="ext_note_package_back">Packages installed again: %1$s</string>
@@ -1510,6 +1527,9 @@
     <string name="ext_note_step">Part of the removal could not be finished</string>
     <string name="ext_recovered_title">Cleaned up an interrupted extension task</string>
     <string name="ext_recovered_install">The install was cut off and has been undone: %1$s %2$s</string>
+    <string name="ext_recovered_update">The update was cut off and the version from before is back: %1$s %2$s</string>
+    <string name="ext_recovered_installed">Finished an install that was cut off: %1$s %2$s</string>
+    <string name="ext_recovered_updated">Finished an update that was cut off: %1$s %2$s</string>
     <string name="ext_recovered_removal">Finished a removal that was cut off: %1$s %2$s</string>
     <string name="ext_recovered_unknown">Left alone because a newer Pocketop was working on it: %1$s %2$s</string>
     <!-- 확장의 부탁 (#70) -->

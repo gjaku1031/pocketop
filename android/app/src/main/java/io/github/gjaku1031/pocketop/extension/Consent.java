@@ -13,16 +13,37 @@ import io.github.gjaku1031.pocketop.notice.DeckRequest;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
  * 설치 확인창의 글 (규격 3.3 의 표, 결정 18·33·68). manifest 에 적힌 권한과 명령을 빠짐없이 늘어놓는다.
  * 문구는 모두 앱의 것이다: 제작자가 쓴 설명은 넣지 않고, 테마의 이름만 따옴표 안에 보인다. 경로와 명령은 {@link UntrustedText} 를 거친다.
+ * 업데이트가 다시 물어야 하는지({@link #grown})도 이 줄들로 정한다: 보인 적 없는 것이 생기면 다시 묻는다.
  * 안드로이드 화면을 쓰지 않는다 (단위 시험).
  */
 final class Consent {
+    /**
+     * 확인창 하나에 보일 확장 하나.
+     *
+     * @param before 깔려 있는 판. 새로 깔면 null
+     */
+    record Item(Manifest manifest, Origin from, String before) {
+        private String name() { return UntrustedText.name(Manifest.localized(manifest.json().get("name"), Texts.locale().getLanguage()), manifest.id()); }
+        private String about() {
+            return before == null ? Texts.get(R.string.ext_install_body, manifest.id(), manifest.version()) : Texts.get(R.string.ext_update_body, manifest.id(), before, manifest.version());
+        }
+        /** 확인 안 된 확장의 경고. 공식이면 null */
+        private String warning() {
+            return from.kind() == Origin.Kind.OFFICIAL ? null
+                    : from.kind() == Origin.Kind.FILE ? Texts.get(R.string.ext_unchecked_file) : Texts.get(R.string.ext_unchecked, word(from.owner()));
+        }
+    }
+
     /**
      * 파일 하나를 두는 것만으로 명령이 저절로 돌거나 우분투의 믿는 것이 바뀌는 자리. 닿으면 파일 목록과 따로 빨갛게 보인다.
      *
@@ -52,31 +73,72 @@ final class Consent {
 
     private final Manifest m;
     private final List<DeckRequest.Group> groups = new ArrayList<>();
+    /** groups 가운데 줄끼리 견주어 "늘었다" 를 아는 것. 파일은 경로와 방식으로 따로 견주고, 받을 파일은 권한이 아니다 (규격 3.3) */
+    private final List<DeckRequest.Group> compared = new ArrayList<>();
 
     private Consent(Manifest m) { this.m = m; }
 
-    /** 폰 모달에 띄울 요청 */
-    static DeckRequest request(Manifest m, Origin from) {
-        String warning = from.kind() == Origin.Kind.OFFICIAL ? null
-                : from.kind() == Origin.Kind.FILE ? Texts.get(R.string.ext_unchecked_file) : Texts.get(R.string.ext_unchecked, word(from.owner()));
-        String name = UntrustedText.name(Manifest.localized(m.json().get("name"), Texts.locale().getLanguage()), m.id());
-        String about = Texts.get(R.string.ext_install_body, m.id(), m.version());
-        return DeckRequest.approve(Texts.get(R.string.ext_install_title, name), warning == null ? about : about + "\n" + warning,
-                new DeckRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups(m)));
+    /** 사람이 고른 확장의 이름 (화면에 보일 글) */
+    static String name(Manifest m) { return new Item(m, Origin.OFFICIAL, null).name(); }
+
+    /**
+     * 폰 모달에 띄울 요청.
+     *
+     * @param root 사람이 고른 확장
+     * @param with 함께 깔거나 올릴 것. 있으면 확장마다 머리 묶음을 하나 두어 어느 줄이 누구 것인지 가른다
+     */
+    static DeckRequest request(Item root, List<Item> with) {
+        List<DeckRequest.Group> groups = new ArrayList<>(groups(root.manifest));
+        if (!with.isEmpty()) {
+            groups.add(0, head(root));
+            for (Item i : with) {
+                groups.add(head(i));
+                groups.addAll(groups(i.manifest));
+            }
+        }
+        String about = root.about(), warning = root.warning();
+        return DeckRequest.approve(Texts.get(root.before == null ? R.string.ext_install_title : R.string.ext_update_title, root.name()),
+                warning == null ? about : about + "\n" + warning, new DeckRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups));
+    }
+
+    private static DeckRequest.Group head(Item i) {
+        return new DeckRequest.Group(i.name(), i.warning() == null ? List.of(i.about()) : List.of(i.about(), i.warning()), i.warning() != null);
+    }
+
+    /** 권한이 늘었다 (규격 3.3): 새 판의 확인창에 옛 판에 없던 줄이 생겼다. 줄어든 것은 아니다. 명령은 한 글자만 달라도 늘어난 것이다 */
+    static boolean grown(Manifest before, Manifest now) {
+        Map<String, Set<String>> seen = new HashMap<>();
+        for (DeckRequest.Group g : of(before).compared) seen.computeIfAbsent(g.title(), t -> new HashSet<>()).addAll(g.lines());
+        for (DeckRequest.Group g : of(now).compared) if (!seen.getOrDefault(g.title(), Set.of()).containsAll(g.lines())) return true;
+        List<Map<String, Object>> old = maps(before.permissions(), "files");
+        return maps(now.permissions(), "files").stream().anyMatch(f -> old.stream().noneMatch(o -> holds(o, f)));
+    }
+
+    /** 옛 선언 o 를 허용했으면 새 선언 f 도 허용한 것인가: 같은 경로에 같은 방식, 또는 통째로 선언한 폴더의 안 */
+    private static boolean holds(Map<String, Object> o, Map<String, Object> f) {
+        String was = (String) o.get("path"), path = (String) f.get("path");
+        return o.getOrDefault("mode", "own").equals(f.getOrDefault("mode", "own")) && (was.equals(path) || was.endsWith("/") && ManifestRules.covers(was, path));
     }
 
     /** 확인창의 줄들, 규격의 표 차례. 빈 묶음은 없다 */
-    static List<DeckRequest.Group> groups(Manifest m) {
+    static List<DeckRequest.Group> groups(Manifest m) { return of(m).groups; }
+
+    private static Consent of(Manifest m) {
         Consent c = new Consent(m);
         c.packages();
         c.files();
         c.scripts();
         c.themes();
         c.commands();
-        return c.groups;
+        return c;
     }
 
-    private void add(String title, List<String> lines, boolean loud) { if (!lines.isEmpty()) groups.add(new DeckRequest.Group(title, List.copyOf(lines), loud)); }
+    private void show(String title, List<String> lines, boolean loud) { if (!lines.isEmpty()) groups.add(new DeckRequest.Group(title, List.copyOf(lines), loud)); }
+    private void show(@StringRes int title, List<String> lines, boolean loud) { show(Texts.get(title), lines, loud); }
+    private void add(String title, List<String> lines, boolean loud) {
+        show(title, lines, loud);
+        compared.add(new DeckRequest.Group(title, List.copyOf(lines), loud));
+    }
     private void add(@StringRes int title, List<String> lines, boolean loud) { add(Texts.get(title), lines, loud); }
 
     // ================= 깔고 쓰는 것 =================
@@ -90,7 +152,7 @@ final class Consent {
             total += (Long) a.get("size");
             assets.add(a.get("name") + " (" + size((Long) a.get("size")) + ") " + a.get("url"));
         }
-        add(Texts.get(R.string.ext_assets, size(total)), assets, false);
+        show(Texts.get(R.string.ext_assets, size(total)), assets, false);
         if (Boolean.TRUE.equals(p.get("network"))) uses.add(Texts.get(R.string.ext_network));
         if (Boolean.TRUE.equals(p.get("camera"))) uses.add(Texts.get(R.string.ext_camera));
         if (Boolean.TRUE.equals(p.get("microphone"))) uses.add(Texts.get(R.string.ext_microphone));
@@ -112,9 +174,9 @@ final class Consent {
             paths.add(path);
         }
         for (Map<String, Object> t : m.items("themes")) for (String path : strings(map(t.get("desktop")), "files")) paths.add(path);
-        add(R.string.ext_home_files, home, false);
-        add(R.string.ext_system_files, system, false);
-        for (Spot s : SPOTS) add(s.title, paths.stream().filter(s::touched).map(UntrustedText::word).collect(Collectors.toList()), true);
+        show(R.string.ext_home_files, home, false);
+        show(R.string.ext_system_files, system, false);
+        for (Spot s : SPOTS) show(s.title, paths.stream().filter(s::touched).map(UntrustedText::word).collect(Collectors.toList()), true);
     }
 
     // ================= 스크립트 =================

@@ -90,6 +90,7 @@ public final class AndroidExtensionPort implements Extensions.Port {
 
     /** files 는 게스트에서도 같은 경로다 ({@link LinuxRuntime} 의 binds) */
     @Override public File work() { return new File(app.getFilesDir(), "ext-install"); }
+    @Override public File guestRoot() { return LinuxRuntime.root(); }
     @Override public File guestHome() { return new File(LinuxRuntime.hostHome()); }
     @Override public String otherWork() { return otherWork.get(); }
     @Override public void writeOwnedFiles() throws IOException { LinuxRuntime.writeOwnedFiles(); }
@@ -98,4 +99,6 @@ public final class AndroidExtensionPort implements Extensions.Port {
         PowerManager.WakeLock w = Backup.awake(app, "extension");
         return w::release;
     }
+
+    @Override public Runnable hold(java.util.Collection<String> ids) { return () -> { }; }
 }

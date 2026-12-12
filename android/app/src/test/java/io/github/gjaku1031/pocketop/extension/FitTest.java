@@ -27,6 +27,8 @@ class FitTest {
 
     private final Phone phone = new Phone();
 
+    private static Origin community(String owner) { return Origin.repository(owner, "https://github.com/" + owner + "/tiles"); }
+
     private String head(Map<String, Object> json) throws BadManifestException {
         var why = Fit.head(Examples.reader().head(json), phone);
         return why == null ? null : why.get();
@@ -51,14 +53,14 @@ class FitTest {
 
     @Test void 공식_예제는_맞는_폰에_깔린다() {
         assertNull(rest(Examples.one("ssh"), Origin.OFFICIAL));
-        assertNull(rest(Examples.one("widgets"), Origin.repository("Example")), "소유자는 소문자로 견준다");
-        assertNull(rest(Examples.one("theme-mac"), Origin.OFFICIAL), "optional 의존은 없어도 된다");
+        assertNull(rest(Examples.one("widgets"), community("Example")), "소유자는 소문자로 견준다");
+        assertNull(rest(Examples.one("theme-mac"), Origin.OFFICIAL));
     }
 
     @Test void 목록_밖의_저장소는_소유자의_이름표만_쓴다() {
-        for (String owner : List.of("other", "exampl", "example-x")) assertEquals("확장에 오류가 있어요", rest(Examples.one("widgets"), Origin.repository(owner)), owner);
-        assertEquals("확장에 오류가 있어요", rest(Examples.one("ssh"), Origin.repository("ssh")));
-        assertEquals("확장에 오류가 있어요", rest(Examples.set(Examples.one("ssh"), "/id", "other.ssh"), Origin.repository("example")));
+        for (String owner : List.of("other", "exampl", "example-x")) assertEquals("확장에 오류가 있어요", rest(Examples.one("widgets"), community(owner)), owner);
+        assertEquals("확장에 오류가 있어요", rest(Examples.one("ssh"), community("ssh")));
+        assertEquals("확장에 오류가 있어요", rest(Examples.set(Examples.one("ssh"), "/id", "other.ssh"), community("example")));
         assertNull(rest(Examples.one("ssh"), Origin.FILE));
     }
 
@@ -85,8 +87,7 @@ class FitTest {
         phone.capabilities = Set.of("key-grab");
         assertEquals("무선 디버깅이 필요해요. 개발자 옵션에서 켜고 Pocketop 과 페어링해 주세요", rest(json, Origin.OFFICIAL));
         phone.capabilities = Set.of("key-grab", "wireless-debugging");
-        assertEquals("다른 확장이 먼저 필요해요: topbar-chips (^1.0.0)", rest(json, Origin.OFFICIAL));
-        assertNull(rest(Examples.remove(json, "/depends/0"), Origin.OFFICIAL));
+        assertNull(rest(json, Origin.OFFICIAL), "의존은 Dependencies 가 푼다");
     }
 
     @Test void 우분투가_없으면_우분투_없이_깔리는_확장도_아직_받지_않는다() {

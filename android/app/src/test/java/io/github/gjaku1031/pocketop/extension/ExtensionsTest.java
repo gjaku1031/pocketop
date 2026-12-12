@@ -18,7 +18,11 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -35,7 +39,26 @@ class ExtensionsTest {
         extensions = new Extensions(port, notices);
     }
 
-    private CompletableFuture<Extensions.Result> start() { return CompletableFuture.supplyAsync(() -> extensions.install(FakeExtensionPort.example(), Origin.FILE)); }
+    private CompletableFuture<Extensions.Result> start() { return start(FakeExtensionPort.offer()); }
+
+    /** 의존은 list 에서 찾는다 */
+    private CompletableFuture<Extensions.Result> start(Extensions.Offer offer) {
+        return CompletableFuture.supplyAsync(() -> extensions.install(offer, optional, (id, from) -> list.get(id)));
+    }
+
+    private final Map<String, Extensions.Offer> list = new HashMap<>();
+    private Set<String> optional = Set.of();
+
+    /** 의존을 적은 manifest: "b ^1.0.0" */
+    private static Map<String, Object> manifest(String id, String version, String... depends) {
+        Map<String, Object> m = FakeExtensionPort.manifest(id, version);
+        List<Object> all = new ArrayList<>();
+        for (String d : depends) all.add(Examples.object("id", d.split(" ")[0], "version", d.split(" ", 2)[1]));
+        if (!all.isEmpty()) m.put("depends", all);
+        return m;
+    }
+
+    private static Extensions.Offer official(Map<String, Object> json) { return FakeExtensionPort.offer(json, Origin.OFFICIAL); }
 
     private static Extensions.Result get(CompletableFuture<Extensions.Result> f) throws Exception { return f.get(20, TimeUnit.SECONDS); }
 
@@ -61,10 +84,10 @@ class ExtensionsTest {
         assertFalse(asked.list().groups().isEmpty());
         assertEquals(List.of("check"), port.commands(), "묻는 동안 게스트는 그대로");
         assertTrue(extensions.busy());
-        String digest = Bundle.open(new File(port.work(), "bundle")).digest();
+        String digest = Bundle.open(new File(port.work(), "bundle-0")).digest();
         allow();
         Extensions.Result r = get(f);
-        assertTrue(r.installed(), r.title());
+        assertTrue(r.done(), r.title());
         assertEquals(List.of("check", "install"), port.commands());
         assertEquals(List.of("--digest", digest), port.calls.get(1).subList(2, 4));
         nothingLeft();
@@ -99,7 +122,7 @@ class ExtensionsTest {
         assertEquals("확장을 설치하지 못했어요: 백업 중이에요. 끝난 뒤에 다시 해 주세요", get(start()).title());
         port.other = null;
         assertEquals("확장을 설치하지 못했어요: 확장에 오류가 있어요",
-                extensions.install(FakeExtensionPort.archive(new TarBuilder().file("extension.json", 0644, "{}")), Origin.FILE).title());
+                get(start(new Extensions.Offer(FakeExtensionPort.archive(new TarBuilder().file("extension.json", 0644, "{}")), Origin.FILE))).title());
         assertEquals(List.of(), port.commands(), "엔진에 닿지 않는다");
         port.engine.put("check", "echo '{\"ok\": false, \"error\": {\"code\": \"already-installed\", \"version\": \"0.9.0\"}, \"notes\": []}'; exit 2");
         assertEquals("확장을 설치하지 못했어요: 이미 설치돼 있어요 (0.9.0)", get(start()).title());
@@ -128,7 +151,7 @@ class ExtensionsTest {
         nothingLeft();
         CompletableFuture<Extensions.Result> again = start();   // 그만둔 것이 다음 설치에 남지 않는다
         allow();
-        assertTrue(get(again).installed());
+        assertTrue(get(again).done());
     }
 
     @Test void 겹침을_보는_동안_그만두면_묻지_않고_그만뒀다고_한다() throws Exception {
@@ -164,28 +187,189 @@ class ExtensionsTest {
         CompletableFuture<Extensions.Result> f = start();
         allow();
         Extensions.Result r = get(f);
-        assertFalse(r.installed());
+        assertFalse(r.done());
         assertEquals(List.of("check", "install", "recover"), port.commands());
         assertEquals(List.of("설치가 끊겨 설치 전으로 되돌렸어요: a.b 1.0.0"), r.lines());
         port.engine.put("recover", "kill -9 $$");
         f = start();
         allow();
-        assertEquals(List.of("하다 만 설치가 남아 있어요. 다음에 Pocketop 을 켤 때 되돌려요"), get(f).lines());
+        assertEquals(List.of("하다 만 일이 남아 있어요. 다음에 Pocketop 을 켤 때 정리해요"), get(f).lines());
     }
 
     @Test void 켤_때_하다_만_것이_있을_때만_엔진을_부른다() throws Exception {
         Path records = dir.resolve("home/.local/state/pocketop/engine/records");
         assertTrue(extensions.recover().isEmpty());
-        Files.createDirectories(records);
-        Files.writeString(records.resolve("a.b.json"), "{\"state\": \"installed\"}");
-        Files.writeString(records.resolve("a.c.json"), "{\"state\": \"half-updated\"}");   // 더 새 엔진의 것
+        port.installed(manifest("a.b", "1.0.0"), "file");
+        port.record(manifest("a.c", "1.0.0"), "file", "half-updated");   // 더 새 엔진의 것
         Files.writeString(records.resolve("a.d.json"), "{");
         assertTrue(extensions.recover().isEmpty());
         assertEquals(List.of(), port.commands());
-        Files.writeString(records.resolve("a.e.json"), "{\"state\": \"installing\"}");
+        port.record(manifest("a.e", "1.0.0"), "file", "installing");
         port.engine.put("recover", "echo '{\"ok\": true, \"result\": {\"recovered\": [{\"id\": \"a.e\", \"version\": \"1.0.0\", \"was\": \"installing\", \"now\": \"rolled-back\", \"notes\": []}]}}'");
         extensions.recoverAndTell();
         assertEquals(List.of("recover"), port.commands());
         assertEquals("설치가 끊겨 설치 전으로 되돌렸어요: a.e 1.0.0", TestNotices.first(notices).request().body());
+    }
+
+    @Test void 여럿을_다루던_장부만_남아도_끝낸다() throws Exception {
+        port.installed(manifest("a.b", "1.0.0"), "file");
+        Path engine = dir.resolve("home/.local/state/pocketop/engine");
+        for (String ledger : List.of("commit.json", "removal.json")) {
+            Files.writeString(engine.resolve(ledger), "{}");
+            port.calls.clear();
+            extensions.recover();
+            assertEquals(List.of("recover"), port.commands(), ledger);
+            Files.delete(engine.resolve(ledger));
+        }
+        extensions.recover();
+        assertEquals(List.of("recover"), port.commands());
+    }
+
+    // ================= 의존 =================
+    @Test void 의존을_함께_보이고_먼저_깐다() throws Exception {
+        list.put("bb", official(manifest("bb", "1.2.0")));
+        CompletableFuture<Extensions.Result> f = start(official(manifest("aa", "1.0.0", "bb ^1.0.0")));
+        DeckRequest asked = TestNotices.first(notices).request();
+        assertEquals("확장 \u2068aa\u2069 을(를) 설치할까요?", asked.title());
+        assertEquals(List.of("\u2068aa\u2069 [aa · 1.0.0]", "\u2068bb\u2069 [bb · 1.2.0]"), asked.list().groups().stream().map(g -> g.title() + " " + g.lines()).toList());
+        allow();
+        Extensions.Result r = get(f);
+        assertTrue(r.done(), r.title());
+        assertEquals(List.of("함께 설치하거나 업데이트한 확장: bb"), r.lines());
+        List<String> args = port.calls.get(1);
+        assertEquals(List.of("install", "--digest", "--origin", "official", "--auto", "--digest", "--origin", "official"),
+                args.stream().filter(a -> !a.startsWith("/") && a.length() != 64).toList());
+        assertTrue(args.get(1).endsWith("bundle-1") && args.get(7).endsWith("bundle-0"), args.toString());
+        assertEquals(args.get(1), port.calls.get(0).get(1), "겹침도 같은 차례로 본다");
+        nothingLeft();
+    }
+
+    @Test void 의존을_풀_수_없으면_묻지_않고_까닭을_알린다() throws Exception {
+        list.put("bb", official(manifest("bb", "1.2.0", "aa *")));
+        assertEquals("확장을 설치하지 못했어요: 확장들이 돌아가며 서로를 필요로 해요: aa → bb → aa", get(start(official(manifest("aa", "1.0.0", "bb *")))).title());
+        assertEquals("확장을 설치하지 못했어요: aa 에 필요한 확장을 찾지 못했어요: cc (*)", get(start(official(manifest("aa", "1.0.0", "cc *")))).title());
+        Map<String, Object> desktop = manifest("bb", "1.2.0");
+        Examples.set(desktop, "/needs/ubuntu", "desktop");
+        port.phone.ubuntu = Fit.Ubuntu.BASE;
+        list.put("bb", official(desktop));
+        assertEquals("확장을 설치하지 못했어요: 함께 설치할 bb: 데스크탑이 필요해요", get(start(official(manifest("aa", "1.0.0", "bb *")))).title());
+        list.put("bb", new Extensions.Offer(FakeExtensionPort.archive(new TarBuilder().file("extension.json", 0644, "{}")), Origin.OFFICIAL));
+        assertEquals("확장을 설치하지 못했어요: 함께 설치할 bb: 확장에 오류가 있어요", get(start(official(manifest("aa", "1.0.0", "bb *")))).title());
+        assertEquals(List.of(), port.commands(), "엔진에 닿지 않는다");
+        nothingLeft();
+    }
+
+    @Test void 엔진이_의존_때문에_안_된다면_어느_확장인지_알린다() throws Exception {
+        list.put("bb", official(manifest("bb", "1.2.0")));
+        port.engine.put("check", "echo '{\"ok\": false, \"error\": {\"code\": \"command-exists\", \"name\": \"x\", \"ext\": \"bb\"}, \"notes\": []}'; exit 2");
+        assertEquals("확장을 설치하지 못했어요: 함께 설치할 bb: 터미널에 같은 이름의 명령이 이미 있어요: x", get(start(official(manifest("aa", "1.0.0", "bb *")))).title());
+    }
+
+    // ================= 업데이트 =================
+    @Test void 권한이_늘지_않은_공식_업데이트는_묻지_않는다() throws Exception {
+        port.installed(manifest("aa", "1.0.0"), "official");
+        Extensions.Result r = get(start(official(manifest("aa", "1.1.0"))));
+        assertTrue(r.done(), r.title());
+        assertEquals("확장 \u2068aa\u2069 을(를) 업데이트했어요", r.title());
+        assertEquals(List.of("check", "hold aa", "install", "up"), port.events, "프로그램을 내리고 올린 뒤 다시 띄운다");
+        nothingLeft();
+    }
+
+    @Test void 권한이_늘거나_확인_안_된_업데이트는_다시_묻는다() throws Exception {
+        port.installed(manifest("aa", "1.0.0"), "official");
+        CompletableFuture<Extensions.Result> f = start(official(Examples.set(manifest("aa", "1.1.0"), "/permissions/network", true)));
+        DeckRequest asked = TestNotices.first(notices).request();
+        assertEquals("확장 \u2068aa\u2069 을(를) 업데이트할까요?", asked.title());
+        assertEquals("aa · 1.0.0 → 1.1.0", asked.list().about());
+        notices.deny(TestNotices.first(notices).id());
+        assertEquals("확장을 업데이트하지 못했어요: 허용하지 않았어요", get(f).title());
+
+        port.installed(manifest("bb", "1.0.0"), "file");
+        f = start(FakeExtensionPort.offer(manifest("bb", "1.1.0"), Origin.FILE));
+        notices.deny(TestNotices.first(notices).id());
+        assertFalse(get(f).done(), "목록 밖은 올릴 때마다 (결정 72)");
+
+        Files.writeString(port.guestRoot().toPath().resolve("opt/pocketop/ext/aa/1.0.0/extension.json"), "{");
+        f = start(official(manifest("aa", "1.1.0")));
+        notices.deny(TestNotices.first(notices).id());
+        assertFalse(get(f).done(), "옛 권한을 모르면 는 것으로 친다");
+
+        port.installed(manifest("aa", "1.0.0"), "official");
+        list.put("cc", official(manifest("cc", "1.0.0")));
+        f = start(official(manifest("aa", "1.1.0", "cc *")));
+        notices.deny(TestNotices.first(notices).id());
+        assertFalse(get(f).done(), "새로 따라오는 확장이 있으면 묻는다");
+        assertEquals(List.of("check", "check", "check", "check"), port.events);
+        nothingLeft();
+    }
+
+    @Test void 같은_판과_낮은_판과_다른_출처는_거절한다() throws Exception {
+        port.installed(manifest("aa", "1.1.0"), "official");
+        assertEquals("확장을 업데이트하지 못했어요: 이미 설치돼 있어요 (1.1.0)", get(start(official(manifest("aa", "1.1.0")))).title());
+        assertEquals("확장을 업데이트하지 못했어요: 더 높은 판이 이미 설치돼 있어요 (1.1.0)", get(start(official(manifest("aa", "1.0.9")))).title());
+        assertTrue(get(start(FakeExtensionPort.offer(manifest("aa", "1.2.0"), Origin.FILE))).title().contains("이미 다른 곳에서 받아"));
+        assertEquals(List.of(), port.events);
+    }
+
+    @Test void 업데이트가_실패하면_옛_판이라고_알리고_프로그램을_다시_띄운다() throws Exception {
+        port.installed(manifest("aa", "1.0.0"), "official");
+        port.engine.put("install", "echo '{\"ok\": false, \"error\": {\"code\": \"script-failed\", \"exit\": 3, \"ext\": \"aa\"}, \"notes\": []}'; exit 1");
+        Extensions.Result r = get(start(official(manifest("aa", "1.1.0"))));
+        assertEquals("확장을 업데이트하지 못했어요: 확장의 설치 스크립트가 실패했어요 (코드 3)", r.title());
+        assertEquals(List.of("전에 쓰던 판으로 되돌렸어요"), r.lines());
+        assertEquals(List.of("check", "hold aa", "install", "up"), port.events);
+    }
+
+    /** 다 놓인 뒤에 안드로이드가 엔진을 껐으면 recover 가 앞으로 끝낸다 (ADR-0046) */
+    @Test void 엔진이_다_놓고_꺼졌으면_된_것이다() throws Exception {
+        port.installed(manifest("aa", "1.0.0"), "official");
+        Path rec = port.guestHome().toPath().resolve(".local/state/pocketop/engine/records/aa.json");
+        port.engine.put("install", "sed -i s/1.0.0/1.1.0/g '" + rec + "'; kill -9 $$");
+        port.engine.put("recover", "echo '{\"ok\": true, \"result\": {\"recovered\": [{\"id\": \"aa\", \"version\": \"1.1.0\", \"was\": \"updating\", \"now\": \"updated\", \"prev\": \"1.0.0\", \"notes\": []}]}}'");
+        Extensions.Result r = get(start(official(manifest("aa", "1.1.0"))));
+        assertTrue(r.done(), r.title());
+        assertEquals(List.of("끊긴 업데이트를 마저 끝냈어요: aa 1.1.0"), r.lines());
+        assertEquals(List.of("check", "hold aa", "install", "recover", "up"), port.events);
+    }
+
+    @Test void 끊긴_일이_있으면_그것부터_정리하고_의존을_푼다() throws Exception {
+        port.record(manifest("aa", "1.0.0"), "official", "installing");
+        Path rec = port.guestHome().toPath().resolve(".local/state/pocketop/engine/records/aa.json");
+        port.engine.put("recover", "rm '" + rec + "'; echo '{\"ok\": true, \"result\": {\"recovered\": [{\"id\": \"aa\", \"version\": \"1.0.0\", \"was\": \"installing\", \"now\": \"rolled-back\", \"notes\": []}]}}'");
+        CompletableFuture<Extensions.Result> f = start(official(manifest("aa", "1.0.0")));
+        allow();
+        Extensions.Result r = get(f);
+        assertEquals("확장 \u2068aa\u2069 을(를) 설치했어요", r.title());
+        assertEquals(List.of("설치가 끊겨 설치 전으로 되돌렸어요: aa 1.0.0"), r.lines());
+        assertEquals(List.of("hold ", "recover", "up", "check", "hold aa", "install", "up"), port.events);
+    }
+
+    // ================= 제거 =================
+    private Extensions.Result remove(boolean dependents) { return extensions.remove("aa", dependents, true, false); }
+
+    @Test void 기대는_확장이_있으면_함께_지운다고_해야_지운다() {
+        port.installed(manifest("aa", "1.0.0"), "official");
+        port.engine.put("plan-uninstall", "echo '{\"ok\": true, \"result\": {\"dependents\": [\"top\"], \"orphans\": [\"low\"], \"changed\": [], \"data\": []}}'");
+        assertEquals("확장을 제거하지 못했어요: 이 확장이 있어야 하는 확장이 있어요: top", remove(false).title());
+        assertEquals(List.of("plan-uninstall"), port.events);
+        port.engine.put("uninstall", "echo '{\"ok\": true, \"result\": {\"id\": \"aa\", \"with\": [{\"id\": \"top\", \"kept\": [{\"path\": \"~/.x\"}]}, {\"id\": \"low\"}]}}'");
+        Extensions.Result r = remove(true);
+        assertEquals("확장 \u2068aa\u2069 을(를) 제거했어요", r.title());
+        assertEquals(List.of("함께 제거한 확장: top, low", "남긴 파일: ~/.x"), r.lines());
+        assertEquals(List.of("plan-uninstall", "plan-uninstall", "hold aa top low", "uninstall", "up"), port.events);
+        assertEquals(List.of("uninstall", "aa", "--changed", "restore", "--purge", "--with-dependents"), port.calls.get(2));
+        nothingLeft();
+    }
+
+    @Test void 제거가_끊기면_마저_지우고_된_것으로_알린다() throws Exception {
+        port.installed(manifest("aa", "1.0.0"), "official");
+        Path rec = port.guestHome().toPath().resolve(".local/state/pocketop/engine/records/aa.json");
+        port.engine.put("uninstall", "kill -9 $$");
+        port.engine.put("recover", "rm '" + rec + "'; echo '{\"ok\": true, \"result\": {\"recovered\": [{\"id\": \"aa\", \"version\": \"1.0.0\", \"was\": \"removing\", \"now\": \"removed\"}]}}'");
+        Extensions.Result r = remove(false);
+        assertTrue(r.done(), r.title());
+        assertEquals(List.of("끊긴 제거를 마저 끝냈어요: aa 1.0.0"), r.lines());
+        port.engine.put("plan-uninstall", "echo '{\"ok\": false, \"error\": {\"code\": \"not-installed\"}, \"notes\": []}'; exit 2");
+        assertEquals("확장을 제거하지 못했어요: 설치돼 있지 않아요", remove(false).title());
     }
 }

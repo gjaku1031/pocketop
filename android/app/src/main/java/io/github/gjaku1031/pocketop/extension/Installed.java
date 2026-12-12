@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.regex.Pattern;
 
-/** 깔린 확장의 이름을 엔진의 기록({@link Extensions#RECORDS})에서. 안드로이드 API 를 쓰지 않는다 (단위 시험) */
+/** 깔린 확장의 이름을 엔진의 기록({@link Records#folder})에서. 안드로이드 API 를 쓰지 않는다 (단위 시험) */
 final class Installed {
     /** 스키마의 extensionId 보다 넓지만 다른 폴더를 가리킬 수는 없는 꼴 */
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9.-]{0,99}");
@@ -30,7 +30,7 @@ final class Installed {
         if (!ID.matcher(id).matches()) return null;
         JSONObject rec;
         try {
-            rec = read(new File(guestHome, Extensions.RECORDS + "/" + id + ".json"));
+            rec = read(new File(Records.folder(guestHome), id + ".json"));
             if (!id.equals(rec.optString("id"))) return null;
         } catch (IOException | JSONException e) {
             return null;

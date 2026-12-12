@@ -53,7 +53,7 @@ final class Fit {
         return h.apiVersion().compareTo(BigInteger.valueOf(ManifestReader.API)) < 0 ? ShownText.of(R.string.ext_fit_old) : null;
     }
 
-    /** 표의 3~7. 3 의 "규격에 맞지 않음" 은 읽는 쪽이 {@link #BROKEN} 으로 답한다 */
+    /** 표의 3~6. 3 의 "규격에 맞지 않음" 은 읽는 쪽이 {@link #BROKEN} 으로 답하고, 7(의존과 출처)은 {@link Dependencies} 가 본다 */
     static ShownText rest(Manifest m, Origin from, Device d) {
         if (!owned(m.id(), from) || !d.builtins().containsAll(builtins(m))) return BROKEN;
         if (strings(m.json(), "platforms").stream().noneMatch(d.abis()::contains)) return ShownText.of(R.string.ext_fit_device);
@@ -62,8 +62,6 @@ final class Fit {
         if (m.ubuntu().equals("desktop") && d.ubuntu() != Ubuntu.DESKTOP) return ShownText.of(R.string.ext_fit_desktop);
         for (String c : strings(m.json(), "capabilities"))
             if (!d.has(c)) return c.equals("wireless-debugging") ? ShownText.of(R.string.ext_fit_wireless) : ShownText.of(R.string.ext_fit_capability, c);
-        for (Map<String, Object> other : m.items("depends"))
-            if (!Boolean.TRUE.equals(other.get("optional"))) return ShownText.of(R.string.ext_fit_depends, other.get("id"), other.get("version"));   // 같이 깔기는 #36
         return m.items("assets").isEmpty() ? null : ShownText.of(R.string.ext_fit_assets);
     }
 

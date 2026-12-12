@@ -33,6 +33,9 @@ final class EngineText {
         String path = word(error.optString("path"));
         return switch (error.optString("code")) {
             case "already-installed" -> Texts.get(R.string.ext_why_installed, error.optString("version"));
+            case "older-version" -> Texts.get(R.string.ext_why_older, error.optString("version"));
+            case "needed-by" -> Texts.get(R.string.ext_why_needed, names(error.optJSONArray("ids")));
+            case "no-space" -> FailureText.Reason.SPACE.text();
             case "command-exists" -> Texts.get(R.string.ext_why_command, word(error.optString("name")));
             case "own-exists" -> Texts.get(R.string.ext_why_exists, path);
             case "path-forbidden" -> Texts.get(R.string.ext_why_forbidden, path);
@@ -67,6 +70,9 @@ final class EngineText {
     private static void recovered(Set<String> out, JSONObject r) {
         int text = switch (r.optString("now")) {
             case "rolled-back" -> R.string.ext_recovered_install;
+            case "kept" -> R.string.ext_recovered_update;
+            case "installed" -> R.string.ext_recovered_installed;
+            case "updated" -> R.string.ext_recovered_updated;
             case "removed" -> R.string.ext_recovered_removal;
             default -> R.string.ext_recovered_unknown;
         };
@@ -74,9 +80,10 @@ final class EngineText {
         result(out, r);
     }
 
-    /** 설치나 제거의 결과 */
+    /** 설치나 제거의 결과. with 는 한 요청으로 함께 다룬 다른 확장들의 것이다 */
     private static void result(Set<String> out, JSONObject r) {
         for (JSONObject one : objects(r.optJSONArray("recovered"))) recovered(out, one);
+        for (JSONObject one : objects(r.optJSONArray("with"))) result(out, one);
         group(out, R.string.ext_note_undeclared_package, r.optJSONArray("undeclaredPackages"));
         group(out, R.string.ext_note_undeclared_file, r.optJSONArray("undeclaredFiles"));
         group(out, R.string.ext_note_touched, r.optJSONArray("touched"));
@@ -84,6 +91,17 @@ final class EngineText {
         for (JSONObject b : objects(r.optJSONArray("restored")))
             if (b.has("replaced")) out.add(Texts.get(R.string.ext_note_aside, word(b.optString("path")), word(b.optString("replaced"))));
         notes(out, r.optJSONArray("notes"));
+        boolean moved = any(r, "kept", "original") || any(r, "restored", "replaced") || any(r, "notes", "replaced");
+        if (moved && r.has("replacedDays")) out.add(Texts.get(R.string.ext_note_aside_days, r.optInt("replacedDays")));
+    }
+
+    private static boolean any(JSONObject r, String list, String key) { return objects(r.optJSONArray(list)).stream().anyMatch(o -> o.has(key)); }
+
+    /** 함께 다룬 다른 확장의 id 들 (엔진의 with) */
+    static String with(JSONObject result) {
+        List<String> ids = new ArrayList<>();
+        for (JSONObject one : objects(result.optJSONArray("with"))) ids.add(one.optString("id"));
+        return String.join(", ", ids);
     }
 
     private static void notes(Set<String> out, JSONArray notes) {
@@ -120,6 +138,14 @@ final class EngineText {
 
     private static void group(Set<String> out, @StringRes int text, JSONArray names) {
         if (names != null && names.length() > 0) out.add(Texts.get(text, names(names)));
+    }
+
+    /** 답 안의 이름 목록 그대로 */
+    static List<String> strings(JSONObject r, String key) {
+        List<String> out = new ArrayList<>();
+        JSONArray a = r.optJSONArray(key);
+        for (int i = 0; a != null && i < a.length(); i++) out.add(a.optString(i));
+        return out;
     }
 
     private static String names(JSONArray a) {
