@@ -173,12 +173,13 @@ jobs:
         run: bash tools/rootfs/desktop-term-test.sh
 
   # 확장 엔진(#33, guest/rootfs/usr/local/lib/deck/ext_engine.py): 버리는 우분투 26.04 컨테이너에서 진짜 apt·dpkg 로 깔고 지워 본다.
-  # 예제 확장을 깔고 지운 뒤 패키지 집합과 파일이 전과 같은지, 사용자가 고친 파일, apt·스크립트 실패, 그만두기, 단계마다 죽이기, 같이 쓰는 패키지.
+  # 예제 확장을 깔고 지운 뒤 패키지 집합과 파일이 전과 같은지, 사용자가 고친 파일, apt·스크립트 실패, 그만두기, 단계마다 죽이기, 같이 쓰는 패키지,
+  # 그리고 리뷰(PR #92)의 재현: 판이 올라간 패키지의 파일, 링크 너머, 한 선언의 실패, 잘린 패키지 목록.
   # 컨테이너는 사용자 네임스페이스 + chroot (guest-bin 과 같은 길), 그것이 막힌 runner 에서는 docker. 처음 한 번은 우분투 base 를 받아
-  # runner 사용자의 ~/.cache/pocketop-ext-test 에 둔다 (1분). 시험은 4분쯤이고 runner 가 바쁘면 10분까지 걸려 따로 된 job 으로 둔다
+  # runner 사용자의 ~/.cache/pocketop-ext-test 에 둔다 (1분). 시험은 6분쯤이고 runner 가 바쁘면 15분까지 걸려 따로 된 job 으로 둔다
   ext-engine:
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 

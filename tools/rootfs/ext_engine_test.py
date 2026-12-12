@@ -7,6 +7,8 @@
   pkt-bad                          설치 스크립트가 실패하는 패키지 (apt 실패)
   pkt-slow                         설치 스크립트가 5초 걸리는 패키지 (apt 도중에 그만두기)
   pkt-solo, pkt-user               혼자인 패키지, 사람이 먼저 깔아 둔 패키지
+  pkt-up 1.0 → 2.0 ← pkt-need      깔려 있던 패키지(1.0)를 올리게 만드는 패키지. 판마다 파일 이름이 다르다
+  pkt-conf                         설정 파일이 든 패키지. 시험 전부터 설정만 남은 상태(rc)다
   그리고 extensions/schema/examples 의 manifest 가 적은 이름마다 빈 패키지 하나
 
 모든 시험의 끝은 같다: 패키지 집합과 파일(경로·내용)이 시험 전과 같은가.
@@ -55,21 +57,26 @@ def sh(cmd, check=True, **kw):
     return r.stdout
 
 
-def deb(name, depends="", postinst=None, version="9999:1.0"):   # 진짜 패키지의 Breaks(< 판)에 걸리지 않게 높은 판
+def deb(name, depends="", postinst=None, version="9999:1.0", files=None, conffiles=(), fname=None):
+    """시험용 패키지를 짓는다. 판이 높은 까닭: 진짜 패키지의 Breaks(< 판)에 걸리지 않게. files: {경로: 내용} (없으면 marker 하나)"""
     d = tempfile.mkdtemp()
     os.makedirs(d + "/DEBIAN")
-    os.makedirs(d + "/usr/share/" + name)
-    with open(d + "/usr/share/%s/marker" % name, "w") as f:
-        f.write(name + "\n")
+    for path, text in (files or {"/usr/share/%s/marker" % name: name + "\n"}).items():
+        os.makedirs(os.path.dirname(d + path), exist_ok=True)
+        with open(d + path, "w") as f:
+            f.write(text)
     with open(d + "/DEBIAN/control", "w") as f:
         f.write("Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: Test <test@example.com>\nDescription: test package\n" % (name, version))
         if depends:
             f.write("Depends: %s\n" % depends)
+    if conffiles:
+        with open(d + "/DEBIAN/conffiles", "w") as f:
+            f.write("".join(c + "\n" for c in conffiles))
     if postinst:
         with open(d + "/DEBIAN/postinst", "w") as f:
             f.write("#!/bin/sh\n" + postinst + "\n")
         os.chmod(d + "/DEBIAN/postinst", 0o755)
-    out = "%s/%s.deb" % (DEBS, name)
+    out = "%s/%s.deb" % (DEBS, fname or name)
     sh(["dpkg-deb", "--root-owner-group", "--build", d, out])
     shutil.rmtree(d)
 
@@ -87,6 +94,11 @@ def make_repo():
     deb("pkt-other", depends="pkt-lib")
     deb("pkt-bad", postinst="exit 1")
     deb("pkt-slow", postinst="touch /tmp/pkt-slow-started; sleep 5")
+    for v in ("1", "2"):   # 판이 든 이름의 파일(libfoo.so.1.2 처럼)과, 판마다 내용만 다른 파일
+        deb("pkt-up", version="9999:%s.0" % v, fname="pkt-up_" + v,
+            files={"/usr/lib/pkt-up/libpktup.so.%s.0" % v: "v%s\n" % v, "/usr/share/pkt-up/data": "data %s\n" % v})
+    deb("pkt-need", depends="pkt-up (>= 9999:2.0)")
+    deb("pkt-conf", files={"/etc/pkt-conf.conf": "default\n"}, conffiles=["/etc/pkt-conf.conf"])
     with open(DEBS + "/Packages", "w") as idx:
         for f in sorted(glob.glob(DEBS + "/*.deb")):
             idx.write(sh(["dpkg-deb", "-f", f]).strip() + "\n")
@@ -176,7 +188,10 @@ class EngineTest(unittest.TestCase):
     def setUpClass(cls):
         make_repo()
         os.makedirs(HOME + "/.config", exist_ok=True)
-        sh("apt-get install -y pkt-user")
+        sh("apt-get install -y pkt-user pkt-up=9999:1.0 pkt-conf")
+        with open("/etc/pkt-conf.conf", "w") as f:
+            f.write("mine\n")
+        sh("apt-get remove -y pkt-conf")   # 설정만 남긴다 (rc)
         for path, text in ((HOME + "/.bashrc", "# bashrc\nalias ll='ls -l'\n"), (HOME + "/.config/plasmarc", "[Theme]\nname=default\n")):
             with open(path, "w") as f:
                 f.write(text)
@@ -191,7 +206,12 @@ class EngineTest(unittest.TestCase):
         self.assertEqual([], engine("list", check=0)[1]["result"]["extensions"])
 
     def installed(self, name):
-        return sh(["dpkg-query", "-W", "-f", "${db:Status-Abbrev}", name], check=False).startswith("ii")
+        return self.status(name).startswith("ii")
+
+    @staticmethod
+    def status(name):
+        """'ii 9999:1.0' 꼴. 모르는 패키지면 빈 글"""
+        return sh(["dpkg-query", "-W", "-f", "${db:Status-Abbrev}${Version}", name], check=False).strip() if name else ""
 
     # ----- 완료 조건: 예제 확장을 깔고 지우면 깔기 전과 같다 -----
     def test_examples(self):
@@ -585,6 +605,348 @@ class EngineTest(unittest.TestCase):
                 self.assertEqual(block(second), read(rc_file))
                 engine("uninstall", second, "--purge", check=0)
                 self.same(first)
+
+    # ===== 리뷰(PR #92)에서 나온 것: 누구 것인지 확실하지 않으면 지우지 않고 알린다 =====
+
+    # ----- 막는 지적 1: 스크립트의 apt 가 깔려 있던 패키지를 올린다. 그 패키지의 파일은 dpkg 의 것이다 -----
+    def test_script_apt_upgrades_an_installed_package(self):
+        for tail, rc in (("", 0), ("; exit 1", 1)):
+            with self.subTest(install_exit=rc):
+                b = bundle("t-up", permissions={"scriptPackages": ["pkt-need"]}, scripts={"install": "apt-get install -y pkt-need >/dev/null" + tail})
+                out = engine("install", b, check=rc)[1]
+                self.assertEqual("ii 9999:2.0", self.status("pkt-up"))
+                if rc == 0:
+                    self.assertEqual(([], []), (out["result"]["undeclaredFiles"], out["result"]["touched"]))   # 판만 올라간 패키지의 파일은 세지 않는다
+                    engine("uninstall", "t-up", "--purge", check=0)
+                self.assertFalse(self.installed("pkt-need"))
+                self.assertEqual(["libpktup.so.2.0"], os.listdir("/usr/lib/pkt-up"))
+                self.assertEqual("", sh("dpkg --verify pkt-up"))
+                sh("apt-get install -y --allow-downgrades pkt-up=9999:1.0")
+                self.same()
+
+    # 패키지의 파일을 스크립트가 고친 것은 선언 밖에 쓴 것으로 센다 (규격 5.1). 스크립트가 방금 깐 패키지의 것이든, 전부터 있던 패키지의 것이든
+    def test_script_changes_a_package_file(self):
+        b = bundle("t-pkgedit", permissions={"scriptPackages": ["pkt-solo"]},
+                   scripts={"install": "apt-get install -y pkt-solo >/dev/null; echo changed > /usr/share/pkt-solo/marker; echo changed >> /usr/share/pkt-user/marker"})
+        res = engine("install", b, check=0)[1]["result"]
+        self.assertEqual((["/usr/share/pkt-solo/marker", "/usr/share/pkt-user/marker"], []), (res["touched"], res["undeclaredFiles"]))
+        engine("uninstall", "t-pkgedit", "--purge", check=0)
+        with open("/usr/share/pkt-user/marker", "w") as f:
+            f.write("pkt-user\n")
+        self.same()
+
+    # 같은 뿌리: 확장이 제 폴더라고 선언한 곳에 패키지가 파일을 둔다. 그 패키지를 사람이 제 것으로 하면 파일도 남아야 한다
+    def test_package_file_in_a_declared_folder(self):
+        b = bundle("t-pkgdir", files=[{"path": "/usr/share/pkt-solo/"}], permissions={"scriptPackages": ["pkt-solo"]},
+                   scripts={"install": "apt-get install -y pkt-solo >/dev/null; echo mine > /usr/share/pkt-solo/extra"})
+        engine("install", b, check=0)
+        sh("apt-get install -y pkt-solo")   # 사람이 스스로 깐다
+        engine("uninstall", "t-pkgdir", "--purge", check=0)
+        self.assertEqual(["marker"], os.listdir("/usr/share/pkt-solo"))
+        self.assertEqual("", sh("dpkg --verify pkt-solo"))
+        sh("apt-get purge -y pkt-solo")
+        engine("recover", check=0)
+        self.same()
+
+    # 같은 뿌리의 둘째 길: 되돌릴 때 다른 프로세스가 dpkg 잠금을 쥐고 있어 패키지를 못 지운다. 그 패키지의 파일은 건드리지 않는다
+    def test_rollback_while_dpkg_is_locked(self):
+        with open("/tmp/pkt-hold.py", "w") as f:
+            f.write("import fcntl, os, time\nfs = [open(p, 'w') for p in ('/var/lib/dpkg/lock-frontend', '/var/lib/dpkg/lock')]\n"
+                    "[fcntl.lockf(x, fcntl.LOCK_EX) for x in fs]\nopen('/tmp/pkt-hold.pid', 'w').write(str(os.getpid()))\ntime.sleep(600)\n")
+        b = bundle("t-lock", permissions={"scriptPackages": ["pkt-solo"]},
+                   scripts={"install": "apt-get install -y pkt-solo >/dev/null; setsid python3 /tmp/pkt-hold.py >/dev/null 2>&1 &\n"
+                                       "while [ ! -s /tmp/pkt-hold.pid ]; do sleep 0.1; done; exit 1"})
+        try:
+            out = engine("install", b, env={"POCKETOP_ENGINE_TIMEOUTS": "lock=3"}, check=1)[1]
+        finally:
+            os.kill(int(read("/tmp/pkt-hold.pid")), signal.SIGKILL)
+            os.unlink("/tmp/pkt-hold.pid")
+        self.assertEqual("script-failed", out["error"]["code"])
+        self.assertIn("package-left:apt-failed", codes(out))
+        self.assertTrue(self.installed("pkt-solo"))
+        self.assertEqual("", sh("dpkg --verify pkt-solo"))   # 못 지운 패키지는 온전하다
+        # 그 뒤 다른 확장이 그 패키지를 청하면 그 확장의 것이 되고, 그 확장을 지울 때 지워진다
+        engine("install", bundle("t-lock2", permissions={"apt": ["pkt-solo"]}), check=0)
+        self.assertTrue(os.path.exists("/usr/share/pkt-solo/marker"))
+        engine("uninstall", "t-lock2", "--purge", check=0)
+        self.same()
+
+    # ----- 막는 지적 2: 한 선언을 되돌리지 못해도 나머지는 되돌리고, 되돌리지 못한 것의 설치 전 사본은 버리지 않는다 -----
+    def test_one_failing_declaration_does_not_stop_the_rest(self):
+        first, lost, rc_file = HOME + "/.config/pkt-first", HOME + "/.config/pkt-lost", HOME + "/.config/plasmarc"
+        for p in (first, lost):
+            with open(p, "w") as f:
+                f.write("original\n")
+        b = bundle("t-step", files=[{"path": "~/.config/pkt-first", "mode": "restore", "ifChanged": "restore"},
+                                    {"path": "~/.config/pkt-lost", "mode": "restore", "ifChanged": "restore"},
+                                    {"path": "~/.config/plasmarc", "mode": "restore"}, {"path": "/etc/pkt-step.conf"}],
+                   scripts={"install": "echo ext > %s; echo ext > %s; echo ext > %s; echo own > /etc/pkt-step.conf" % (first, lost, rc_file)})
+        engine("install", b, check=0)
+        os.unlink(first)
+        os.makedirs(first + "/sub")   # 사람이 그 이름을 폴더로 바꿨다
+        with open(first + "/sub/mine", "w") as f:
+            f.write("mine\n")
+        os.unlink(STATE + "/engine/backup/t-step/1")   # 장부가 깨졌다: 둘째 선언의 사본이 없고 파일은 바뀌었다
+        with open(lost, "a") as f:
+            f.write("user edit\n")
+        out = engine("uninstall", "t-step", "--purge", check=0)[1]
+        kept = {k["path"]: k for k in out["result"]["kept"]}
+        self.assertEqual("[Theme]\nname=default\n", read(rc_file))   # 나머지 선언은 되돌려진다
+        self.assertFalse(os.path.exists("/etc/pkt-step.conf"))
+        self.assertEqual("mine\n", read(first + "/sub/mine"))   # 폴더가 된 자리는 건드리지 않고, 설치 전 사본의 자리를 알린다
+        self.assertEqual("original\n", read(kept["~/.config/pkt-first"]["original"]))
+        self.assertEqual("ext\nuser edit\n", read(lost))   # 사본이 없어 되돌리지 못한 파일도 그대로 두고 알린다
+        self.assertEqual("failed", kept["~/.config/pkt-lost"]["why"])
+        self.assertIn("file-failed", codes(out))
+        shutil.rmtree(first)
+        os.unlink(lost)
+        self.same()
+
+    # ----- 막는 지적 3: '같이 지우기' 는 링크를 따라가지 않는다 -----
+    def test_purge_does_not_follow_links(self):
+        os.makedirs("/mnt/pkt-phone/DCIM")
+        with open("/mnt/pkt-phone/DCIM/photo.jpg", "w") as f:
+            f.write("photo\n")
+        try:
+            # 데이터 폴더가 링크로 바뀌었다: 링크만 지운다
+            engine("install", bundle("t-data", data=["~/pkt-data/"], scripts={"install": "mkdir -p ~/pkt-data; echo save > ~/pkt-data/save"}), check=0)
+            shutil.rmtree(HOME + "/pkt-data")
+            os.symlink("/mnt/pkt-phone/DCIM", HOME + "/pkt-data")
+            out = engine("uninstall", "t-data", "--purge", check=0)[1]
+            self.assertEqual(["photo.jpg"], os.listdir("/mnt/pkt-phone/DCIM"))
+            self.assertFalse(os.path.lexists(HOME + "/pkt-data"))
+            self.assertEqual([], codes(out))
+            # 데이터의 윗폴더가 링크로 바뀌었다: 선언한 그 자리가 아니다. 지우지 않고 알린다
+            engine("install", bundle("t-data", data=["~/pkt-top/inner/"],
+                                     scripts={"install": "mkdir -p ~/pkt-top/inner; echo save > ~/pkt-top/inner/save"}), check=0)
+            shutil.move(HOME + "/pkt-top", "/mnt/pkt-phone/top")
+            os.symlink("/mnt/pkt-phone/top", HOME + "/pkt-top")
+            out = engine("uninstall", "t-data", "--purge", check=0)[1]
+            self.assertEqual("save\n", read("/mnt/pkt-phone/top/inner/save"))
+            self.assertEqual(["data-left:moved"], codes(out))
+            os.unlink(HOME + "/pkt-top")
+        finally:
+            shutil.rmtree("/mnt/pkt-phone")
+        self.same()
+
+    # ----- 막는 지적 4: 사람이 고쳐서 남겨 둔 파일은 다시 깔았다 지워도 사람의 것이다 -----
+    def test_leftover_stays_the_users_after_reinstall(self):
+        conf = "/etc/pkt-left3.conf"
+        b = bundle("t-left3", files=[{"path": conf}], scripts={"install": "[ -e %s ] || echo default > %s" % (conf, conf)})   # 규격 3.10: 여러 번 돌아도 되게
+        engine("install", b, check=0)
+        with open(conf, "a") as f:
+            f.write("mine\n")
+        engine("uninstall", "t-left3", check=0)
+        for _ in range(2):   # 몇 번을 다시 깔았다 지워도
+            engine("install", b, check=0)
+            res = engine("uninstall", "t-left3", check=0)[1]["result"]
+            self.assertEqual([(conf, "changed")], [(k["path"], k["why"]) for k in res["kept"]])
+            self.assertEqual("default\nmine\n", read(conf))
+        # 새 설치가 그 파일을 덮어쓰면 사람이 고친 판을 치워 두고 알린다. 덮어쓴 파일은 다시 확장의 것이다
+        out = engine("install", bundle("t-left3", files=[{"path": conf}], scripts={"install": "echo v2 > " + conf}), check=0)[1]
+        aside = [n for n in out["result"]["notes"] if n["code"] == "leftover-replaced"]
+        self.assertEqual([conf], [n["path"] for n in aside])
+        self.assertEqual("default\nmine\n", read(aside[0]["replaced"]))
+        engine("uninstall", "t-left3", "--purge", check=0)
+        self.same()
+
+    # ----- 막는 지적 5: restore·block 으로 선언한 파일이 링크면 링크 너머의 내용까지 사본을 뜨고 되돌린다 -----
+    def test_restore_and_block_through_a_link(self):
+        dot, conf = HOME + "/dotfiles", HOME + "/.config"
+        os.makedirs(dot)
+        for name, text in (("pkt-rc", "original\n"), ("pkt-blockrc", "# mine\n")):
+            with open("%s/%s" % (dot, name), "w") as f:
+                f.write(text)
+            os.symlink("%s/%s" % (dot, name), "%s/%s" % (conf, name))   # dotfile 을 링크로 관리한다
+        os.symlink(dot + "/pkt-none", conf + "/pkt-dangling")   # 끝이 없는 링크
+        decl = [{"path": "~/.config/pkt-rc", "mode": "restore"}, {"path": "~/.config/pkt-blockrc", "mode": "block"},
+                {"path": "~/.config/pkt-dangling", "mode": "restore"}]
+        body = "echo ext > ~/.config/pkt-rc; printf '%%s' '%s' >> ~/.config/pkt-blockrc; echo ext > ~/.config/pkt-dangling" % block("t-link")
+
+        def original():
+            self.assertEqual(("original\n", "# mine\n"), (read(dot + "/pkt-rc"), read(dot + "/pkt-blockrc")))
+            self.assertEqual(["pkt-blockrc", "pkt-rc"], sorted(os.listdir(dot)))   # 링크를 지나 생긴 pkt-none 도 사라진다
+            self.assertEqual([dot + "/pkt-rc", dot + "/pkt-blockrc", dot + "/pkt-none"],
+                             [os.readlink("%s/%s" % (conf, n)) for n in ("pkt-rc", "pkt-blockrc", "pkt-dangling")])
+
+        for tail, rc in (("", 0), ("; exit 1", 1)):
+            with self.subTest(install_exit=rc):
+                engine("install", bundle("t-link", files=decl, scripts={"install": body + tail}), check=rc)
+                if rc == 0:
+                    self.assertEqual("ext\n", read(dot + "/pkt-rc"))
+                    engine("uninstall", "t-link", "--purge", check=0)
+                original()
+        # 설치 뒤에 사람이 링크 너머의 내용을 고쳤으면 바뀐 것이다: 남기고, 설치 전 내용의 자리를 알린다
+        engine("install", bundle("t-link", files=decl, scripts={"install": body}), check=0)
+        with open(dot + "/pkt-rc", "a") as f:
+            f.write("user edit\n")
+        res = engine("uninstall", "t-link", "--purge", check=0)[1]["result"]
+        self.assertEqual([("~/.config/pkt-rc", "changed")], [(k["path"], k["why"]) for k in res["kept"]])
+        self.assertEqual("ext\nuser edit\n", read(dot + "/pkt-rc"))
+        self.assertEqual("original\n", read(res["kept"][0]["original"]))
+        with open(dot + "/pkt-rc", "w") as f:
+            f.write("original\n")
+        original()
+        # 링크 너머가 선언할 수 없는 자리면 설치를 거절한다
+        os.symlink("/mnt/pkt-out", conf + "/pkt-far")
+        out = engine("install", bundle("t-link", files=[{"path": "~/.config/pkt-far", "mode": "restore"}], scripts={"install": "true"}), check=2)[1]
+        self.assertEqual("path-forbidden", out["error"]["code"])
+        for n in ("pkt-rc", "pkt-blockrc", "pkt-dangling", "pkt-far"):
+            os.unlink("%s/%s" % (conf, n))
+        shutil.rmtree(dot)
+        self.same()
+
+    # ----- 막는 지적 6: 폴더로 선언한 자리에 사람의 파일이나 링크가 있으면 거절한다 -----
+    def test_folder_declared_where_something_else_is(self):
+        spot = HOME + "/.config/pkt-appdir"
+        b = bundle("t-overfile", files=[{"path": "~/.config/pkt-appdir/"}],
+                   scripts={"install": "mkdir -p ~/.config/pkt-appdir && echo x > ~/.config/pkt-appdir/conf && exit 1"})
+        os.makedirs("/usr/share/pkt-empty")
+
+        def a_file():
+            with open(spot, "w") as f:
+                f.write("old-style config\n")
+
+        for name, make in (("file", a_file), ("dangling-link", lambda: os.symlink("/usr/share/pkt-nowhere", spot)),
+                           ("link-to-empty-folder", lambda: os.symlink("/usr/share/pkt-empty", spot))):
+            with self.subTest(there=name):
+                make()
+                try:
+                    self.assertEqual("own-exists", engine("install", b, check=2)[1]["error"]["code"])
+                    self.assertTrue(os.path.lexists(spot))
+                    self.assertEqual([], os.listdir("/usr/share/pkt-empty"))
+                finally:
+                    if os.path.lexists(spot):
+                        os.unlink(spot)
+        os.rmdir("/usr/share/pkt-empty")
+        self.same()
+
+    # ----- 권고 1: 패키지 목록을 묻는 명령이 중간에 죽으면(출력이 잘린다) 그 목록을 믿지 않고 멈춘다 -----
+    def test_broken_package_query_stops_the_engine(self):
+        shim = "/tmp/pkt-shim"
+        os.makedirs(shim, exist_ok=True)
+        with open(shim + "/dpkg-query", "w") as f:   # PKT_FAIL_AT 번째로 불릴 때 40줄만 내고 죽는다
+            f.write("#!/bin/sh\nn=$(($(cat %s/count 2>/dev/null || echo 0) + 1)); echo $n > %s/count\n"
+                    "if [ \"$n\" = \"$PKT_FAIL_AT\" ]; then /usr/bin/dpkg-query \"$@\" | head -40; kill -9 $$; fi\nexec /usr/bin/dpkg-query \"$@\"\n" % (shim, shim))
+        os.chmod(shim + "/dpkg-query", 0o755)
+        hand = sh("apt-mark showmanual")
+        for name, tail in (("failing", "; exit 1"), ("working", "")):
+            b = bundle("t-trunc", permissions={"apt": ["pkt-app"], "scriptPackages": ["pkt-solo"]},
+                       scripts={"install": "apt-get install -y pkt-solo >/dev/null" + tail})
+            for n in range(1, 40):   # 엔진이 목록을 묻는 자리마다 한 번씩
+                with self.subTest(install=name, fail_at=n):
+                    if os.path.exists(shim + "/count"):
+                        os.unlink(shim + "/count")
+                    rc, out = engine("install", b, env={"PATH": shim + ":" + os.environ["PATH"], "PKT_FAIL_AT": str(n)})
+                    reached = int(read(shim + "/count")) >= n
+                    if rc == 0:
+                        engine("uninstall", "t-trunc", "--purge", check=0)
+                    else:
+                        self.assertEqual(1, rc, out)
+                        engine("recover", check=0)   # 되돌리다 멈췄으면 여기서 마저 되돌린다
+                    self.assertEqual(hand, sh("apt-mark showmanual"), "사람이 깐 패키지의 표시가 바뀜")
+                    if os.path.exists(STATE + "/engine/packages.json"):
+                        self.assertEqual({}, load(STATE + "/engine/packages.json")["packages"])
+                    self.same("%s %d" % (name, n))
+                if not reached:
+                    break
+            self.assertFalse(reached, "묻는 자리가 40번을 넘는다: 범위를 늘릴 것")
+        shutil.rmtree(shim)
+
+    # ----- 권고 2: 모르는 state 의 기록은 건드리지 않는다 (새 엔진이 쓴 기록을 옛 엔진이 만났을 때) -----
+    def test_unknown_state_is_left_alone(self):
+        engine("install", bundle("t-state", files=[{"path": "/etc/pkt-state.conf"}], scripts={"install": "echo own > /etc/pkt-state.conf"}), check=0)
+        path = STATE + "/engine/records/t-state.json"
+        rec = load(path)
+        with open(path, "w") as f:
+            json.dump(dict(rec, state="updating"), f)
+        res = engine("recover", check=0)[1]["result"]
+        self.assertEqual([("t-state", "updating", "unknown")], [(r["id"], r["was"], r["now"]) for r in res["recovered"]])
+        self.assertEqual("unknown-state", engine("uninstall", "t-state", check=2)[1]["error"]["code"])
+        self.assertTrue(os.path.exists("/etc/pkt-state.conf"))
+        self.assertEqual(["updating"], [e["state"] for e in engine("list", check=0)[1]["result"]["extensions"]])
+        with open(path, "w") as f:
+            json.dump(rec, f)
+        engine("uninstall", "t-state", "--purge", check=0)
+        self.same()
+
+    # ----- 권고 3: 스크립트가 패키지를 지우고 실패해도 그 패키지를 되돌려 놓는다 -----
+    def test_failed_script_still_gets_removed_packages_back(self):
+        b = bundle("t-remover2", scripts={"install": "apt-get purge -y pkt-user >/dev/null; exit 1"})
+        out = engine("install", b, check=1)[1]
+        self.assertEqual("script-failed", out["error"]["code"])
+        self.assertIn("package-restored", codes(out))
+        self.assertTrue(self.installed("pkt-user"))
+        sh("apt-mark manual pkt-user")
+        self.same()
+
+    # ----- 리뷰가 확인하지 않고 넘긴 넷 -----
+    # 쌓인 사본: A 와 B 사이에 사람이 고친 판이 B 의 사본에만 있다. A 를 먼저 지워 그 사본을 갈아 끼울 때 버리지 않는다
+    def test_stacked_restore_keeps_what_the_user_edited_in_between(self):
+        rc_file = HOME + "/.config/plasmarc"
+        decl = [{"path": "~/.config/plasmarc", "mode": "restore"}]
+        engine("install", bundle("t-m1", files=decl, scripts={"install": "echo m1 > " + rc_file}), check=0)
+        with open(rc_file, "a") as f:
+            f.write("user edit\n")
+        engine("install", bundle("t-m2", files=decl, scripts={"install": "echo m2 > " + rc_file}), check=0)
+        out = engine("uninstall", "t-m1", "--purge", check=0)[1]
+        aside = [n for n in out["result"]["notes"] if n["code"] == "edited-copy-aside"]
+        self.assertEqual(["~/.config/plasmarc"], [n["path"] for n in aside])
+        self.assertEqual("m1\nuser edit\n", read(aside[0]["replaced"]))
+        engine("uninstall", "t-m2", "--purge", check=0)
+        self.same()
+
+    # 설정만 남아 있던 패키지(rc)를 확장이 깔았다 지우면 다시 설정만 남은 상태다: 사람이 남겨 둔 설정을 지우지 않는다
+    def test_config_only_package_goes_back_to_config_only(self):
+        for tail, rc in (("", 0), ("; exit 1", 1)):
+            with self.subTest(install_exit=rc):
+                engine("install", bundle("t-conf", permissions={"apt": ["pkt-conf"]}, scripts={"install": "true" + tail}), check=rc)
+                if rc == 0:
+                    self.assertTrue(self.installed("pkt-conf"))
+                    engine("uninstall", "t-conf", "--purge", check=0)
+                self.assertEqual("rc 9999:1.0", self.status("pkt-conf"))
+                self.assertEqual("mine\n", read("/etc/pkt-conf.conf"))
+                self.same()
+
+    # 한 확장의 데이터 폴더와 다른 확장의 선언: 겹치면 거절하고, 데이터 폴더를 같이 쓰는 확장이 남아 있으면 지우지 않는다
+    def test_data_shared_with_another_extension(self):
+        engine("install", bundle("t-d1", data=["~/pkt-shared/"], scripts={"install": "mkdir -p ~/pkt-shared; echo a > ~/pkt-shared/a"}), check=0)
+        engine("install", bundle("t-d2", files=[{"path": "/usr/share/pkt-d/"}],
+                                 scripts={"install": "mkdir -p /usr/share/pkt-d; echo x > /usr/share/pkt-d/x"}), check=0)
+        for kw in (dict(files=[{"path": "~/pkt-shared/x"}]), dict(data=["/usr/share/pkt-d/sub/"]),
+                   dict(files=[{"path": "/etc/pkt-d3/"}], data=["/etc/pkt-d3/state"])):
+            with self.subTest(kw=kw):
+                self.assertEqual("path-overlap", engine("install", bundle("t-d3", scripts={"install": "true"}, **kw), check=2)[1]["error"]["code"])
+        engine("install", bundle("t-d4", data=["~/pkt-shared/"]), check=0)
+        out = engine("uninstall", "t-d1", "--purge", check=0)[1]
+        self.assertEqual(["data-left:shared"], codes(out))
+        self.assertEqual("a\n", read(HOME + "/pkt-shared/a"))
+        engine("uninstall", "t-d4", "--purge", check=0)   # 마지막으로 쓰는 확장과 함께 지워진다
+        self.assertFalse(os.path.exists(HOME + "/pkt-shared"))
+        engine("uninstall", "t-d2", "--purge", check=0)
+        self.same()
+
+    # 줄 묶음을 빼다 쓰기가 실패해도(용량, 끊김) 파일이 비거나 잘리지 않는다
+    def test_block_removal_never_cuts_the_file(self):
+        rc_file = HOME + "/.config/pkt-bigrc"
+        big = ("# " + "x" * 97 + "\n") * 3000   # 300 KB
+        with open(rc_file, "w") as f:
+            f.write(big)
+        b = bundle("t-big", files=[{"path": "~/.config/pkt-bigrc", "mode": "block"}],
+                   scripts={"install": "printf '%%s' '%s' >> %s" % (block("t-big"), rc_file)})
+        engine("install", b, check=0)
+        with open(rc_file, "a") as f:
+            f.write("user line\n")
+        # 32 KB 넘는 파일은 쓰지 못하는 채로 지운다 (sh 의 ulimit -f 는 512 바이트 단위)
+        out = sh("ulimit -f 64; exec %s %s uninstall t-big --purge 2>/dev/null" % (sys.executable, ENGINE), check=False)
+        text = read(rc_file)
+        self.assertTrue(text.startswith(big) and text.endswith("user line\n"), "파일이 잘림: %d 바이트 남음" % len(text))
+        # 줄 묶음을 빼지 못한 파일은 '남긴 파일' 이고, 설치 전 사본은 (치워 둘 자리도 없었지만) 버려지지 않는다
+        kept = json.loads(out.strip().split("\n")[-1])["result"]["kept"]
+        self.assertEqual([("~/.config/pkt-bigrc", "failed")], [(k["path"], k["why"]) for k in kept])
+        self.assertEqual(big, read(kept[0]["original"]))
+        os.unlink(rc_file)
+        self.same()
 
 
 if __name__ == "__main__":
