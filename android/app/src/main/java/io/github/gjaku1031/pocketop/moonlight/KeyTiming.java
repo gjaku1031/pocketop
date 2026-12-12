@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.moonlight;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
@@ -12,6 +14,7 @@ import java.util.Locale;
  * 키 값은 적지 않는다 (친 글이 남으면 안 된다). 켠 동안 최근 {@value #MAX} 번. 시각은 모두 CLOCK_MONOTONIC (ms 단위의 사건 시각만 1ms 해상도).
  * 내보낸 때의 벽시계(ms)도 적어 tools/debug/key-lag.py 가 PC 에 키가 닿은 시각과 맞춘다.
  */
+@NotShown("디버그 인텐트의 답과 로그")
 public final class KeyTiming {
     static final int MAX = 512;
     private boolean on;

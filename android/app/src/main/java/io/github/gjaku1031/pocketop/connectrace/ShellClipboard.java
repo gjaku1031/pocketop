@@ -5,6 +5,8 @@ import android.content.ClipData;
 import android.os.IBinder;
 import android.os.PersistableBundle;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
@@ -21,6 +23,7 @@ import java.lang.reflect.Method;
  * </ul>
  * app_process 로 바로 띄운 프로세스라 숨은 API 제한이 없다 (ADR-0030 결정 3).
  */
+@NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 final class ShellClipboard implements ClipDoor.Setter {
     static final String PACKAGE = "com.android.shell";
     /** SystemUI 의 ClipboardListener.EXTRA_SUPPRESS_OVERLAY */

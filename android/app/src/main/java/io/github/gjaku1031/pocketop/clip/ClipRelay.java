@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.clip;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.ArrayDeque;
 import java.util.EnumMap;
 
@@ -23,6 +25,7 @@ import java.util.EnumMap;
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험이 가짜 {@link Out} 로 돌린다). 메인 스레드에서만 부른다.
  * 로그에는 글 내용을 쓰지 않는다: 길이만 (클립보드에는 비밀번호도 지나간다).
  */
+@NotShown("디버그 인텐트의 답과 로그")
 public final class ClipRelay {
     /** 이보다 큰 글(UTF-8 바이트)은 보내지 않는다. 데스크탑 컴포지터의 상한(wl_clipboard.c CLIP_MAX_BYTES)과 같다 */
     public static final int MAX_BYTES = 1024 * 1024;

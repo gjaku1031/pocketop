@@ -8,6 +8,7 @@ import android.view.SurfaceControl;
 import androidx.annotation.RequiresApi;
 
 import io.github.gjaku1031.pocketop.input.MouseLag;
+import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.ui.BufferLayer;
 
 import java.io.File;
@@ -35,6 +36,7 @@ import java.util.function.Consumer;
  * 안드로이드 13 부터다 (release fence 를 받는 공개 API).
  */
 @RequiresApi(33)
+@NotShown("디버그 인텐트의 답과 로그")
 final class MouseLagProbe {
     private static final String TAG = DeckActivity.TAG;
     /** 기록 파일 (앱 files 폴더 아래). tools/debug/mouse-lag.sh 가 받아 간다 */

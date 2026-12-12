@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +21,7 @@ import java.nio.file.Files;
  * DRM connector 의 {@code status} 는 읽지 않는다: 읽으면 드라이버가 detect 를 돌린다.
  * 한 번 못 읽은 파일은 다시 읽지 않는다 (권한 거부가 50ms 마다 로그에 쌓이지 않게).
  */
+@NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 final class SamsungPlugHint implements RaceLoop.Hint {
     static final String OTG_SPEED = "/sys/class/usb_notify/usb_control/otg_speed", MONITOR_INFO = "/sys/class/dp_sec/monitor_info";
     /** otg_speed 가 "붙은 것 없음" 일 때의 값 */

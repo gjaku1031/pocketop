@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.moonlight.StreamUsage;
+import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.ui.BatteryView;
 import io.github.gjaku1031.pocketop.ui.UsageView;
 import io.github.gjaku1031.pocketop.usage.BatteryBadge;
@@ -16,6 +17,7 @@ import java.util.Locale;
  * 모니터 줄(fps·끊김)은 #464 에서 뺐다. 폰 덱 상태 묶음 밖에서 따로 그린다 (2초마다: 묶음을 다시 모으지 않게, #464 메인 결정).
  * Activity 마다 하나 ({@link PhoneDeck} 가 쥔다), 메인 스레드 전용.
  */
+@NotShown("디버그 인텐트의 답과 로그")
 final class UsagePanel implements UsageSampler.Listener {
     final UsageView view;
 

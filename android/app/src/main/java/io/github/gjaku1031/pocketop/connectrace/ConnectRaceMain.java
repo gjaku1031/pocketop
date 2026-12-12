@@ -6,6 +6,7 @@ import android.system.OsConstants;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.pacesetter.SfDump;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -39,6 +40,7 @@ import java.util.concurrent.locks.LockSupport;
  * </ul>
  * 로그 태그 {@value #TAG} (셸 uid 의 로그라 Deck 의 앱 로그에는 없다: {@code adb logcat -s DeckConnectRace}).
  */
+@NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 public final class ConnectRaceMain {
     public static final String TAG = "DeckConnectRace";
     static final String RUN = "run", STOP = "stop", STATUS = "status";

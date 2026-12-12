@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.moonlight;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.net.InetAddress;
 import java.util.List;
 
@@ -9,6 +11,7 @@ import java.util.List;
  * 집 와이파이의 PC 도 늘 원격(작은 패킷)으로 붙었다. 그래서 활성 망이 아니라 PC 주소를 보고 정한다.
  * 어느 VPN 인지는 가리지 않는다 (#229): 와이파이에서 바로 닿지 않으면 모두 원격이다. 안드로이드 없이 판단만 한다 (망 정보는 {@link AndroidStreamEngine} 이 모아 준다).
  */
+@NotShown("로그에만 나가는 글")
 final class StreamRoute {
     /** 같은 망: 이더넷 MTU 에 맞춘 상류의 큰 패킷 (Game.java 의 setMaxPacketSize) */
     static final int LOCAL_PACKET = 1392;

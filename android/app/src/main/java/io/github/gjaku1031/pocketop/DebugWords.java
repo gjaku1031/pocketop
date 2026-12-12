@@ -10,6 +10,7 @@ import io.github.gjaku1031.pocketop.gui.GuiClient;
 import io.github.gjaku1031.pocketop.gui.GuiCommands;
 import io.github.gjaku1031.pocketop.input.MouseCircle;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -22,6 +23,7 @@ import java.util.function.Supplier;
  * 명령 이름·답 글은 tools/debug 스크립트와 docs/DEBUGGING.md 가 쓰니 바꾸지 않는다. 주인의 일은 함수로 받아 안드로이드 없이 시험한다
  * (DebugCommandsTest). 붙이기는 주인이 한다 (DeckDebugWords·PhoneDeck).
  */
+@NotShown("디버그 인텐트의 답과 로그")
 final class DebugWords {
     private DebugWords() { }
 

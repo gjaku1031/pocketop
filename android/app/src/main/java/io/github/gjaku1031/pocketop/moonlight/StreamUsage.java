@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.moonlight;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -27,6 +29,7 @@ public record StreamUsage(float fps, float lossPct, float rttMs, float hostMs, f
     /** 디코더 성능 줄에서 읽은 수 (못 읽은 것은 NaN) */
     record Perf(float fps, float lossPct, float rttMs, float hostMs) { }
 
+    @NotShown("성능 줄을 읽는 값")
     private static final Pattern RENDERED = Pattern.compile("그림=([\\d.]+)"), LOSS = Pattern.compile("손실=([\\d.]+)%"),
             RTT = Pattern.compile("rtt=(\\d+)ms"), HOST = Pattern.compile("PC처리=[\\d.]+/[\\d.]+/([\\d.]+)ms");
 

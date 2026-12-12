@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.moonlight;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.Locale;
 
 /**
@@ -410,6 +412,7 @@ final class FramePacer {
         private long heldSumNs, leadSumNs, leadMaxNs, lateMaxNs;
 
         /** 박자가 스트림보다 느려 시각표 없이 보낸 것이 있으면 경고 한 줄, 없으면 null */
+        @NotShown("로그에만 나가는 글")
         String warning() {
             if (slow == 0) return null;
             return String.format(Locale.US, "자체 페이서: 박자(%.2f Hz)가 스트림(%.2f fps)보다 느려 %d장을 시각표 없이 보냈다 — 박자마다 가장 새 것만"
@@ -417,6 +420,7 @@ final class FramePacer {
                     1e9 / periodNs, 1e9 / frameNs, slow);
         }
 
+        @NotShown("로그에만 나가는 글")
         @Override public String toString() {
             return String.format(Locale.US, "자체 페이서 %d장 (박자 %.4f ms, 닿는 여유 %.1f ms, 늦음 받이 %.0f ms 부터): 보냄 %d · 새로 시작 %d"
                             + " · 건너 이음 %d (당겨 놓음 %d) · 늦어서 밀림 %d (빈 박자 %d) · 버림 %d (넘침 %d · 당김 %d) · 박자 모름 %d · 박자 느림 %d"

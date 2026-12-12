@@ -111,4 +111,71 @@
     <string name="alerts_no_answer">%1$s 의 답을 받지 못했어요</string>
     <string name="alerts_no_answer_edit">%1$s 의 답을 받지 못했어요. 바뀌었는지 알 수 없으니 alerts_list 로 확인하세요</string>
     <string name="alerts_untouched">. 바꾸지 않았어요</string>
+
+    <!-- 문라이트가 PC 와 이야기하지 못한 까닭 (StreamFailure) -->
+    <string name="stream_address">PC 주소 형식이 올바르지 않아요 (예: %1$s, pc.local, pc.local:47989)</string>
+    <string name="stream_not_found">그 이름의 PC 를 찾지 못했어요 (주소·이름을 확인하세요)</string>
+    <string name="stream_no_response">PC 가 응답하지 않아요 (PC 가 켜져 있고 Apollo·Sunshine 이 도는지, 같은 망·VPN 에 있는지 보세요)</string>
+    <string name="stream_timeout">PC 가 제때 답하지 않았어요 (시간 초과)</string>
+    <string name="stream_certificate">PC 의 인증서가 페어링 때와 달라요 (PC 의 Apollo·Sunshine 을 다시 깔았으면 다시 페어링하세요)</string>
+    <string name="stream_unpaired">PC 가 이 기기를 모른다고 해요 (PC 쪽에서 지워졌으면 다시 페어링하세요)</string>
+    <string name="stream_forbidden">PC 의 Apollo 웹 화면 > Clients 에서 이 기기 권한(실행·입력)을 켜세요 (권한 없음)</string>
+    <string name="stream_refused">PC 가 요청을 거절했어요</string>
+    <string name="stream_refused_code">PC 가 요청을 거절했어요 (코드 %1$d)</string>
+    <string name="stream_bad_reply">PC 의 답을 읽지 못했어요 (그 주소에 Apollo·Sunshine 이 도는지 보세요)</string>
+    <string name="stream_other">PC 와 주고받지 못했어요. 자세한 것은 Claude 에게 \'앱 로그 봐 줘\' 라고 하세요</string>
+
+    <!-- 문라이트 연결이 실패하거나 끝난 까닭, PC 세션 끝내기와 페어링의 결과 (AndroidStreamEngine) -->
+    <string name="stream_connect_failed">연결하지 못했어요: %1$s</string>
+    <string name="stream_decoder_failed">새 화면에 디코더를 만들지 못했어요</string>
+    <string name="stream_pair_timeout">시간 초과 (%1$d분 안에 PC 에서 PIN 을 넣지 않았어요)</string>
+    <string name="stream_session_ended">%1$s 의 PC 세션을 끝냈어요</string>
+    <string name="stream_session_not_ended">%1$s 의 PC 세션을 끝내지 못했어요</string>
+    <string name="stream_session_not_ours">다른 기기가 시작한 PC 세션이라 끝낼 수 없어요</string>
+    <string name="stream_session_failed">PC 세션을 끝내지 못했어요: %1$s</string>
+    <string name="stream_session_timeout">%1$s 가 답하지 않아요: PC 세션 끝내기 시간 초과 (%2$d초)</string>
+    <string name="stream_connect_timeout">연결 시간 초과 (%1$d초 안에 붙지 못했어요)</string>
+    <string name="stream_not_established">PC 와 연결을 맺지 못했어요</string>
+    <string name="stream_not_established_ports">PC 와 연결을 맺지 못했어요 (막혔을 수 있는 포트: %1$s)</string>
+    <string name="stream_decoder_error">디코더 오류로 영상을 멈췄어요</string>
+    <string name="stream_ended_by_pc">PC 가 스트림을 끝냈어요</string>
+    <string name="stream_no_video">영상이 오지 않아요 (UDP 47998~48000 이 막혔는지 확인)</string>
+    <string name="stream_no_frame">영상 프레임을 받지 못했어요</string>
+    <string name="stream_ended_at_start">PC 가 스트림을 시작하자마자 끝냈어요 (PC 화면·인코더 확인)</string>
+    <string name="stream_conversion">PC 가 화면을 변환하지 못했어요</string>
+    <string name="stream_dropped">연결이 끊겼어요 (망이 끊겼거나 PC 가 끊었어요)</string>
+    <string name="stream_app_no_id">PC 가 알려 준 \'%1$s\' 앱에 ID 가 없어 띄울 수 없어요</string>
+    <string name="stream_app_missing">PC 의 Apollo 에 \'%1$s\' 앱이 없어요 (있는 앱: %2$s). 폰 덱 문라이트 페이지의 \'띄울 앱\' 에서 고르세요</string>
+    <string name="stream_apps_none">없음</string>
+    <string name="pair_wrong_pin">PIN 이 달라요</string>
+    <string name="pair_busy">다른 기기가 페어링하는 중이에요</string>
+    <string name="pair_refused">PC 가 거절했어요</string>
+
+    <!-- 문라이트 페이지와 모니터에 보이는 스트림의 상태 글, MCP 문라이트 명령의 답 (MoonlightStream, RelaunchDecision) -->
+    <string name="moon_bad_pin">PIN 은 숫자 4자리여야 해요</string>
+    <string name="moon_enter_pin">PC 의 Apollo·Sunshine 웹 화면(https://%1$s:47990 의 PIN)에 PIN %2$s 을 넣으세요</string>
+    <string name="moon_paired">%1$s 와 페어링했어요</string>
+    <string name="moon_pair_failed">페어링 실패: %1$s</string>
+    <string name="moon_pair_cancelled">페어링을 그만뒀어요</string>
+    <string name="moon_no_pc">스트림 PC 가 없어요</string>
+    <string name="moon_no_pc_pair">스트림 PC 가 없어요. 먼저 페어링하세요</string>
+    <string name="moon_other_pc">페어링한 PC 가 아니에요: %1$s (지금 PC: %2$s)</string>
+    <string name="moon_already">이미 %1$s</string>
+    <string name="moon_not_in_front">모니터 앱이 문라이트가 아니에요</string>
+    <string name="moon_waiting_monitor">모니터를 기다리는 중</string>
+    <string name="moon_measuring">모니터 주사율을 재는 중</string>
+    <string name="moon_connecting_to">%1$s 에 연결 중</string>
+    <string name="moon_connecting_stage">%1$s 에 연결 중: %2$s</string>
+    <string name="moon_disconnected">연결을 끊었어요 (PC 세션은 남아 있어요)</string>
+    <string name="moon_ending_session">%1$s 의 PC 세션을 끝내는 중</string>
+    <string name="moon_addresses_of">%1$s 의 주소 (붙을 때 이 차례로 두드린다): %2$s</string>
+    <string name="moon_addresses">주소 (다음 연결부터, 이 차례로 두드린다): %1$s</string>
+    <string name="moon_address_near">%1$s (가까운 주소)</string>
+    <string name="moon_address_unreadable">주소를 읽지 못했어요: %1$s</string>
+    <string name="moon_address_exists">이미 있는 주소예요: %1$s</string>
+    <string name="moon_address_not_added">더한 주소가 아니에요: %1$s (지금: %2$s)</string>
+    <string name="moon_address_busy">끊은 뒤에 바꾸세요 (지금 %1$s)</string>
+    <string name="moon_relaunch_hz">스트림 PC 의 화면이 %1$sHz 로 남아 있어 PC 세션을 끝내고 %2$sfps 로 다시 띄워요</string>
+    <string name="moon_relaunch_fps">스트림 PC 의 화면이 %1$sfps 로 남아 있어 PC 세션을 끝내고 %2$sfps 로 다시 띄워요</string>
+    <string name="moon_relaunch_monitor">모니터 주사율이 바뀌어 PC 세션을 끝내고 %1$sfps 로 다시 띄워요</string>
 </resources>

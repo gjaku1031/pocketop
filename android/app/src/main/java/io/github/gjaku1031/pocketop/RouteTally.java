@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -11,6 +13,7 @@ import java.util.Map;
  * PC(STREAM)로 갔는지를 로그로 본다 — 잡기가 꺼진 것을 찾는 데 오래 걸렸다. 키 글자·코드는 남기지 않는다 (친 글이 로그에 남으면 안 된다).
  * 10초마다 한 줄 (그 뒤 첫 키에서), 잡기를 바꿀 때는 바로 ({@link #flush}). 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
+@NotShown("디버그 인텐트의 답과 로그")
 final class RouteTally {
     static final long WINDOW_MS = 10_000;
 

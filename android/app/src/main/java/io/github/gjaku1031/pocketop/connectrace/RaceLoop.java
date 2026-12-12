@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
 import io.github.gjaku1031.pocketop.pacesetter.SfDump;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.Locale;
 
@@ -32,6 +33,7 @@ import java.util.Locale;
  * <li>신호를 읽지 못하면 늘 빠르게 묻는다. 신호가 가만있는데 화면이 붙어도 그 뒤로는 믿지 않고 늘 빠르게.</li>
  * </ul>
  */
+@NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 final class RaceLoop {
     /** SurfaceFlinger 가 외부 화면을 지금 어느 모드로 아는가. 외부 화면이 아직 없거나 못 읽으면 null */
     interface Sf { SfDump.ActiveMode externalActiveMode(); }

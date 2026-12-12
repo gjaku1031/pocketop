@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.moonlight;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.Locale;
 
 /**
@@ -18,6 +20,7 @@ import java.util.Locale;
  * 잠그되, 잠금 안에서는 배열만 건드린다 (세고 글로 만드는 일은 복사본으로 밖에서 한다: 프레임을 적는 쪽이 기다리지 않게).
  * 시각은 인자로만 받고 안드로이드 클래스를 쓰지 않는다 (단위 테스트). 진짜 시각을 넣는 곳은 {@link AndroidStreamEngine}.
  */
+@NotShown("디버그 인텐트의 답과 로그")
 final class FrameTrace {
     /** 60fps 에서 간직하는 프레임 수 (68초). 더 빠른 스트림은 fps 에 비례해 늘린다 ({@link #capacityFor}) */
     static final int CAPACITY_AT_60 = 4096;

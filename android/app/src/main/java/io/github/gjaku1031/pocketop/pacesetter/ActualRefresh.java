@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.pacesetter;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -24,6 +26,7 @@ import java.util.function.BooleanSupplier;
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험). 운영 adapter 는 {@link ActualRefreshFeed}.
  * 들어오는 것과 소식은 메인 스레드다. 박자만 아무 스레드에서 온다 (디코더의 박자 스레드). 상태는 잠그고 바꾼다.
  */
+@NotShown("디버그 인텐트의 답과 로그")
 public final class ActualRefresh {
     /** 박자 재기. 운영은 메인 스레드 Choreographer 의 박자 소식 몇십 번 (안드로이드 13 부터) */
     public interface Beats {

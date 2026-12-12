@@ -11,6 +11,7 @@ import android.os.Looper;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.gui.AudioOut;
+import io.github.gjaku1031.pocketop.text.NotShown;
 import com.limelight.binding.audio.AndroidAudioRenderer;
 import com.limelight.nvstream.av.audio.AudioRenderer;
 import com.limelight.nvstream.jni.MoonBridge;
@@ -28,6 +29,7 @@ import java.util.Locale;
  * 스레드: setup·start·stop·cleanup·playDecodedAudio 는 상류 네이티브 스레드, 장치 바꾸기·통계는 메인 스레드.
  * 트랙을 만지는 일은 {@link #lock} 으로 cleanup(트랙을 놓음)과 겹치지 않게 한다.
  */
+@NotShown("로그에만 나가는 글")
 final class StreamAudio implements AudioRenderer {
     private static final String TAG = AndroidStreamEngine.TAG;
     /** 상류 playDecodedAudio 가 밀린 소리를 버리는 문턱 (ms). 버린 수를 세려고 같은 값으로 본다 */

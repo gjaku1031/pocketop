@@ -1,8 +1,13 @@
 package io.github.gjaku1031.pocketop.moonlight;
 
+import androidx.annotation.StringRes;
+
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.pacesetter.ActualRefresh;
+import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
+
+import java.util.function.Supplier;
 
 /**
  * 문라이트 스트림: 스트림 PC 와의 페어링·연결·끊기와, 모니터 Surface 를 빌려 쓰는 순서를 정한다 (#84).
@@ -37,7 +42,7 @@ public final class MoonlightStream {
         /** PC 클립보드의 글 (빌 수 있다) */
         void got(String text);
         /** 가져오지 않았거나 못 가져왔다. why 는 로그 한 줄 (글 내용 없음) */
-        void skipped(String why);
+        void skipped(@NotShown("로그: 가져오지 않은 까닭") String why);
     }
 
     /** 스트림이 기기와 상류 코드에 시키는 일. 운영은 {@link AndroidStreamEngine}. 결과 콜백은 모두 메인 스레드로, 부른 뒤에 온다 */
@@ -68,6 +73,7 @@ public final class MoonlightStream {
          */
         String frames();
         /** 키 시각 기록(#325)을 파일로 남기고 그 자리를 한 마디로 */
+        @NotShown("디버그 인텐트의 답")
         default String writeKeyTimes(KeyTiming t) { return "파일로 남기지 않음"; }
         /**
          * 스트림 PC 의 클립보드에 글을 넣는다 (#87, Apollo {@code actions/clipboard}). 네트워크는 메인 스레드 밖에서 하고,
@@ -110,7 +116,7 @@ public final class MoonlightStream {
         /** 지금 시각 (ns). {@link Peek#shownNs} 와 같은 시계 */
         long nowNs();
         /** 로그 한 줄 (운영: logcat 태그 DeckMoonlight) */
-        void log(String line);
+        void log(@NotShown("로그") String line);
         /** 깊은 잠에도 흐르는 시각 (ms, 운영 SystemClock.elapsedRealtime). 와이파이 쉼 글을 5분 두는 시계 (#305) */
         long elapsedMs();
         /**
@@ -207,10 +213,16 @@ public final class MoonlightStream {
     private State state = State.IDLE;
     /** 마지막 {@link #pair} 의 PIN ({@link #pairingPin} 이 PAIRING 동안만 내보인다) */
     private String pairingPin;
+    /** 보일 글이 없음 */
+    private static final Supplier<String> NO_MESSAGE = () -> "";
     /** 모니터와 폰에 보일 한 줄. 없으면 빈 글. {@link #say} 로만 바꾼다 */
-    private String message = "";
+    private Supplier<String> message = NO_MESSAGE;
     /** message 에 PIN 이 들어 있을 때, 로그에 남길 가린 글. 없으면 null (message 그대로 남겨도 된다) */
-    private String loggedMessage;
+    private Supplier<String> loggedMessage;
+    /** 지금 글이 '모니터 주사율을 재는 중' 이다 */
+    private boolean measuring;
+    /** 마지막 페어링이 됐다 */
+    private boolean pairedOk;
     /** 모니터 앱이 문라이트다 */
     private boolean active;
     /** 연결되어 있기를 바란다: Surface 가 오면 붙는다. 사용자가 끊었거나 연결이 실패하면 false */
@@ -253,10 +265,13 @@ public final class MoonlightStream {
     // ================= 보기 =================
     public State state() { return state; }
 
+    /** 마지막으로 시작한 페어링이 됐는지 */
+    public boolean pairedOk() { return pairedOk; }
+
     /** 지금 페어링에서 PC 에 넣을 PIN (페어링 중이 아니면 null). 폰 문라이트 페이지가 크게 보인다 (#303). 누가 {@link #pair} 를 불렀든 (MCP #302·디버그) */
     public String pairingPin() { return state == State.PAIRING ? pairingPin : null; }
 
-    public String message() { return message; }
+    public String message() { return message.get(); }
 
     /** 영상이 모니터에 보이는 중: 영상이 오고 그릴 Surface 가 있다. 스트림 중에 모니터가 빠지면 연결은 이어져도 false */
     public boolean onMonitor() { return state == State.STREAMING && surface != null; }
@@ -271,7 +286,7 @@ public final class MoonlightStream {
 
     /** 로그·디버그 답에 쓰는 한 줄. PIN 은 가려져 있다 (화면에 보일 글은 {@link #message}) */
     public String status() {
-        String m = loggedMessage != null ? loggedMessage : message;
+        String m = (loggedMessage != null ? loggedMessage : message).get();
         return state + (m.isEmpty() ? "" : " — " + m);
     }
 
@@ -361,7 +376,7 @@ public final class MoonlightStream {
     public void leave() {
         active = false;
         wanted = false;
-        dropAfterClipboard("");
+        dropAfterClipboard(NO_MESSAGE);
         changed();
     }
 
@@ -420,17 +435,18 @@ public final class MoonlightStream {
     /** 스트림 PC 와 페어링한다. spec 은 "주소" 나 "주소:포트", pin 은 PC 의 Apollo 웹 화면에 넣을 숫자 4자리. 답(로그에 남는다)에는 PIN 이 가려져 있다 */
     public String pair(String spec, String pin) {
         StreamPc.Endpoint e = StreamPc.Endpoint.parse(spec);
-        if (e == null) return StreamFailure.Reason.ADDRESS.text + ": " + spec;
-        if (pin == null || !pin.matches("\\d{4}")) return "PIN 은 숫자 4자리여야 해요";
-        dropConnection("");
+        if (e == null) return StreamFailure.Reason.ADDRESS.text() + ": " + spec;
+        if (pin == null || !pin.matches("\\d{4}")) return Texts.get(R.string.moon_bad_pin);
+        dropConnection(NO_MESSAGE);
         if (state == State.PAIRING) engine.cancelPair();   // 앞의 페어링은 새 것으로 바꾼다
         int mine = ++generation;
         state = State.PAIRING;
         pairingPin = pin;
+        pairedOk = false;
         // PIN 은 화면(모니터·폰)에만 보이고 로그·디버그 답에는 가려서 남긴다
         // 페어링 전에는 서버를 모른다: Apollo·Sunshine 둘 다 웹 화면의 PIN 칸에 넣는다
-        String where = "PC 의 Apollo·Sunshine 웹 화면(https://" + e.address + ":47990 의 PIN)에 PIN ";
-        say(where + pin + " 을 넣으세요", where + "**** 을 넣으세요");
+        message = () -> Texts.get(R.string.moon_enter_pin, e.address, pin);
+        loggedMessage = () -> Texts.get(R.string.moon_enter_pin, e.address, "****");
         engine.pair(e, pin, new PairResult() {
             @Override public void paired(StreamPc paired) {
                 // 늦게 온 결과라도 PC 에서는 페어링이 끝났다: 인증서는 버리지 않는다.
@@ -444,7 +460,8 @@ public final class MoonlightStream {
                 store.savePc(keep);
                 if (mine != generation) return;
                 state = State.IDLE;
-                say(paired.name + " 와 페어링했어요");
+                pairedOk = true;
+                say(R.string.moon_paired, paired.name);
                 wanted = true;
                 tryConnect();
                 changed();
@@ -452,7 +469,7 @@ public final class MoonlightStream {
             @Override public void failed(String why) {
                 if (mine != generation) return;
                 state = State.IDLE;
-                say("페어링 실패: " + why);
+                say(R.string.moon_pair_failed, why);
                 changed();
             }
         });
@@ -470,7 +487,7 @@ public final class MoonlightStream {
     public String select(StreamPc target) {
         StreamPc cur = store.lastPc();
         if (cur != null && cur.uuid.equals(target.uuid) && state != State.IDLE) return status();
-        dropConnection("");
+        dropConnection(NO_MESSAGE);
         store.selectPc(target);
         if (active) { wanted = true; tryConnect(); }
         changed();
@@ -479,7 +496,7 @@ public final class MoonlightStream {
 
     /** 목록에서 지운다 (페어링 기록만: PC 쪽 기기 목록은 PC 웹 화면에서 지운다). 붙어 있던 PC 면 끊는다 */
     public void forget(StreamPc target) {
-        if (pc != null && pc.uuid.equals(target.uuid)) dropConnection("");
+        if (pc != null && pc.uuid.equals(target.uuid)) dropConnection(NO_MESSAGE);
         store.removePc(target.uuid);
         StreamInput.forgetOld(store, target.uuid);   // #400 전의 마우스 모드·커서 기억
         changed();
@@ -503,10 +520,10 @@ public final class MoonlightStream {
     /** 고른 스트림 PC 에 붙는다. spec 을 주면 그 PC 가 맞는지 확인한다 */
     public String connect(String spec) {
         StreamPc target = store.lastPc();
-        if (target == null) return "스트림 PC 가 없어요. 먼저 페어링하세요";
-        if (spec != null && !target.matches(spec)) return "페어링한 PC 가 아니에요: " + spec + " (지금 PC: " + target + ")";
-        if (state != State.IDLE) return "이미 " + status();
-        if (!active) return "모니터 앱이 문라이트가 아니에요";
+        if (target == null) return Texts.get(R.string.moon_no_pc_pair);
+        if (spec != null && !target.matches(spec)) return Texts.get(R.string.moon_other_pc, spec, target);
+        if (state != State.IDLE) return Texts.get(R.string.moon_already, status());
+        if (!active) return Texts.get(R.string.moon_not_in_front);
         wanted = true;
         decision.userAsked();
         say("");
@@ -528,34 +545,34 @@ public final class MoonlightStream {
      */
     private String address(String[] a) {
         StreamPc target = store.lastPc();
-        if (target == null) return "스트림 PC 가 없어요. 먼저 페어링하세요";
-        String usage = "쓰는 법: address | address add <주소[:포트]> | address rm <주소[:포트]> | address <주소[:포트]> (처음 주소 바꾸기, 끊은 뒤에)";
+        if (target == null) return Texts.get(R.string.moon_no_pc_pair);
+        @NotShown("디버그 인텐트의 답: MCP 는 인자를 먼저 확인한다") String usage = "쓰는 법: address | address add <주소[:포트]> | address rm <주소[:포트]> | address <주소[:포트]> (처음 주소 바꾸기, 끊은 뒤에)";
         StreamPc next;
         if (a.length == 1) {
-            return target.name + " 의 주소 (붙을 때 이 차례로 두드린다): " + routesText(target);
+            return Texts.get(R.string.moon_addresses_of, target.name, routesText(target));
         } else if (a.length == 3 && a[1].equals("add")) {
-            if (StreamPc.Endpoint.parse(a[2]) == null) return "주소를 읽지 못했어요: " + a[2];
+            if (StreamPc.Endpoint.parse(a[2]) == null) return Texts.get(R.string.moon_address_unreadable, a[2]);
             next = target.withAlt(a[2]);
-            if (next == null) return "이미 있는 주소예요: " + routesText(target);
+            if (next == null) return Texts.get(R.string.moon_address_exists, routesText(target));
         } else if (a.length == 3 && a[1].equals("rm")) {
             next = target.withoutAlt(a[2]);
-            if (next == null) return "더한 주소가 아니에요: " + a[2] + " (지금: " + routesText(target) + ")";
+            if (next == null) return Texts.get(R.string.moon_address_not_added, a[2], routesText(target));
         } else if (a.length == 2 && !a[1].equals("add") && !a[1].equals("rm")) {
-            if (state != State.IDLE) return "끊은 뒤에 바꾸세요 (지금 " + status() + ")";
+            if (state != State.IDLE) return Texts.get(R.string.moon_address_busy, status());
             StreamPc.Endpoint e = StreamPc.Endpoint.parse(a[1]);
-            if (e == null) return "주소를 읽지 못했어요: " + a[1];
+            if (e == null) return Texts.get(R.string.moon_address_unreadable, a[1]);
             next = target.at(e.address, e.port);
         } else {
             return usage;
         }
         store.savePc(next);
         changed();
-        return "주소 (다음 연결부터, 이 차례로 두드린다): " + routesText(next);
+        return Texts.get(R.string.moon_addresses, routesText(next));
     }
 
     private static String routesText(StreamPc pc) {
         StringBuilder b = new StringBuilder();
-        for (StreamPc.Endpoint e : pc.routes()) b.append(b.length() == 0 ? "" : " → ").append(e.spec()).append(e.near() ? " (가까운 주소)" : "");
+        for (StreamPc.Endpoint e : pc.routes()) b.append(b.length() == 0 ? "" : " → ").append(e.near() ? Texts.get(R.string.moon_address_near, e.spec()) : e.spec());
         return b.toString();
     }
 
@@ -566,9 +583,9 @@ public final class MoonlightStream {
             generation++;
             engine.cancelPair();
             state = State.IDLE;
-            say("페어링을 그만뒀어요");
+            say(R.string.moon_pair_cancelled);
         } else if (state != State.IDLE) {
-            dropAfterClipboard("연결을 끊었어요 (PC 세션은 남아 있어요)");
+            dropAfterClipboard(() -> Texts.get(R.string.moon_disconnected));
         }
         changed();
         return status();
@@ -601,9 +618,9 @@ public final class MoonlightStream {
     /** 끊고 PC 세션을 끝낸다. PC 의 답이 오면 done (null 이면 없음). 끝낼 스트림 PC 가 없으면 그 글 (아무것도 하지 않는다), 시작했으면 null */
     private String quit(boolean pullClipboard, java.util.function.Consumer<String> done) {
         StreamPc target = pc != null ? pc : store.lastPc();
-        if (target == null) return "스트림 PC 가 없어요";
+        if (target == null) return Texts.get(R.string.moon_no_pc);
         decision.userQuit(target.uuid);
-        endPcSession(target, target.name + " 의 PC 세션을 끝내는 중", pullClipboard, (result, endedSession) -> {
+        endPcSession(target, () -> Texts.get(R.string.moon_ending_session, target.name), pullClipboard, (result, endedSession) -> {
             if (done != null) done.accept(result);
             if (state != State.IDLE) return;
             say(result);
@@ -616,7 +633,7 @@ public final class MoonlightStream {
      * 연결을 끊고 PC 세션을 끝낸다 ({@link #quit(boolean)} 과 주사율을 맞추려 다시 띄우기({@link #relaunch})가 함께 쓴다).
      * pullClipboard 가 false 면 끊기 전에 PC 클립보드를 가져오지 않는다 (#394). 끝나면 then (메인 스레드)
      */
-    private void endPcSession(StreamPc target, String msg, boolean pullClipboard, QuitResult then) {
+    private void endPcSession(StreamPc target, Supplier<String> msg, boolean pullClipboard, QuitResult then) {
         wanted = false;
         if (pullClipboard) dropAfterClipboard(msg);
         else dropConnection(msg);
@@ -632,6 +649,7 @@ public final class MoonlightStream {
      * 디버그 인텐트 {@code --es moon "<명령>"} 한 줄을 처리하고 답 한 줄을 준다 (docs/DEBUGGING.md).
      * 폰 덱의 문라이트 화면(#88)이 생기기 전의 임시 진입이다.
      */
+    @NotShown("디버그 인텐트의 답과 로그")
     public String debug(String command) {
         String[] a = command.trim().split("\\s+");
         switch (a[0]) {
@@ -709,7 +727,6 @@ public final class MoonlightStream {
      * (12-02 실기: 프로세스 시작 → APPLIED, 걸기는 시작 1.5초 뒤), 걸린 뒤 박자 재기 0.25~0.5초가 든다. 1초로는 모자라다
      */
     static final long BEAT_WAIT_MS = 5_000, BEAT_POLL_MS = 200;
-    static final String BEAT_WAIT_TEXT = "모니터 주사율을 재는 중";
     /** 이번 연결 시도에서 박자를 기다리며 다시 본 수 (연결을 시작하면 0) */
     private int beatPolls;
     private boolean beatPollQueued;
@@ -739,23 +756,24 @@ public final class MoonlightStream {
         StreamPc target = store.lastPc();
         if (target == null) {
             wanted = false;
-            say("스트림 PC 가 없어요. 먼저 페어링하세요");
+            say(R.string.moon_no_pc_pair);
             return true;
         }
         if (surface == null) {
-            say("모니터를 기다리는 중");
+            say(R.string.moon_waiting_monitor);
             return true;
         }
         if (monitorBeatComing()) {
-            boolean shown = BEAT_WAIT_TEXT.equals(message);
-            say(BEAT_WAIT_TEXT);
+            boolean shown = measuring;
+            say(R.string.moon_measuring);
+            measuring = true;
             queueBeatPoll();
             return !shown;
         }
         pc = target;
         int mine = ++generation;
         state = State.CONNECTING;
-        say(target.name + " 에 연결 중");
+        say(R.string.moon_connecting_to, target.name);
         rememberMonitorFps();
         StreamSettings settings = StreamSettings.from(store, width, height, monitorId(), monitorHz());
         if (beatPolls > 0) {
@@ -771,7 +789,7 @@ public final class MoonlightStream {
         engine.connect(target, settings, new Events() {
             @Override public void stage(String name) {
                 if (mine != generation) return;
-                say(target.name + " 에 연결 중: " + name);
+                say(R.string.moon_connecting_stage, target.name, name);
                 changed();
             }
             @Override public void noPcSession() {
@@ -856,7 +874,7 @@ public final class MoonlightStream {
         // 끝내는 동안 Surface 가 바뀌어도 이어 붙지 않게 wanted 를 내린다 (그러면 다시 예전 세션이다)
         // 끝내는 동안 사용자가 붙거나 끊으면 번호가 바뀐다: 그때는 다시 붙지 않는다 (번호는 끊은 뒤에 매긴다, 결과는 그 뒤에 온다)
         int[] mine = {0};
-        endPcSession(target, why, false, (result, endedSession) -> {
+        endPcSession(target, () -> why, false, (result, endedSession) -> {
             if (mine[0] != generation || !active || state != State.IDLE) return;
             engine.log("주사율을 맞추려 끝낸 PC 세션: " + result + " — 다시 붙는다");
             wanted = true;
@@ -884,7 +902,7 @@ public final class MoonlightStream {
      * 사용자가 문라이트를 떠난다 (모니터 앱 바뀜·끊음·PC 세션 끝냄): PC 클립보드를 가져오기 시작한 뒤 연결을 끊는다 (#394).
      * Apollo 는 스트림이 붙어 있는 기기에만 클립보드를 주므로 끊기 전에 청하고, 엔진이 연결 멈추기를 그 요청 뒤에 세운다
      */
-    private void dropAfterClipboard(String newMessage) {
+    private void dropAfterClipboard(Supplier<String> newMessage) {
         pullClipboard();
         dropConnection(newMessage);
     }
@@ -893,7 +911,7 @@ public final class MoonlightStream {
      * 연결을 끊는다. PC 클립보드는 가져오지 않는다: 사용자가 떠나는 것이 아닌 끊기(곧 다시 붙음·끊긴 뒤 정리)가 쓴다.
      * 떠날 때는 {@link #dropAfterClipboard}
      */
-    private void dropConnection(String newMessage) {
+    private void dropConnection(Supplier<String> newMessage) {
         if (state == State.CONNECTING || state == State.STREAMING) {
             generation++;
             input.stopping();
@@ -903,12 +921,15 @@ public final class MoonlightStream {
         if (state == State.IDLE) say(newMessage);
     }
 
-    private void say(String shown) { say(shown, null); }
+    private void say(@StringRes int text, Object... args) { say(() -> Texts.get(text, args)); }
 
-    /** 보일 글을 바꾼다. shown 에 PIN 이 있으면 logged 에 가린 글을 준다 */
-    private void say(String shown, String logged) {
-        message = shown;
-        loggedMessage = logged;
+    /** 이미 글로 온 것 (엔진이 준 까닭·결과) */
+    private void say(String text) { say(() -> text); }
+
+    private void say(Supplier<String> text) {
+        message = text;
+        loggedMessage = null;
+        measuring = false;
     }
 
     private void changed() {

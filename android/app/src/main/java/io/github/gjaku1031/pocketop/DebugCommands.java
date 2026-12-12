@@ -2,6 +2,8 @@ package io.github.gjaku1031.pocketop;
 
 import android.content.Intent;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -21,6 +23,7 @@ import java.util.function.Consumer;
  * ({@link DebugWords} 의 해석 + 주인의 일)가 한다. 붙이는 곳은 DeckActivity({@code DeckDebugWords})와 폰 덱({@code PhoneDeck#attachDebug}).
  * gui 낱말은 {@link #GUI_WORDS} 에 늘 있다: 주인이 떨어져 있으면 '모르는 명령' 이 아니라 '폰 덱 없음' 같은 주인 없음 답이다.
  */
+@NotShown("디버그 인텐트의 답과 로그")
 final class DebugCommands {
     static final String GUICMD = "guicmd", MOON = "moon", GUI = "gui", WEB = "web", FONT = "font", MOUSE = "mouse", DECK = "deck", RACE = "race";
     /** 한 인텐트에 여럿이 오면 이 순서로 */

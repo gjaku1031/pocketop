@@ -111,4 +111,71 @@
     <string name="alerts_no_answer">No answer from %1$s</string>
     <string name="alerts_no_answer_edit">No answer from %1$s. It may or may not have changed, so check with alerts_list</string>
     <string name="alerts_untouched">. Nothing was changed</string>
+
+    <!-- 문라이트가 PC 와 이야기하지 못한 까닭 (StreamFailure) -->
+    <string name="stream_address">That isn’t a valid PC address (for example %1$s, pc.local, pc.local:47989)</string>
+    <string name="stream_not_found">Couldn’t find a PC with that name (check the address or name)</string>
+    <string name="stream_no_response">The PC isn’t responding (check that it’s on, Apollo or Sunshine is running, and both are on the same network or VPN)</string>
+    <string name="stream_timeout">The PC didn’t answer in time</string>
+    <string name="stream_certificate">The PC’s certificate has changed since pairing (if you reinstalled Apollo or Sunshine, pair again)</string>
+    <string name="stream_unpaired">The PC doesn’t recognize this device (if it was removed on the PC, pair again)</string>
+    <string name="stream_forbidden">No permission — in Apollo’s web page on the PC, open Clients and allow launch and input for this device</string>
+    <string name="stream_refused">The PC refused the request</string>
+    <string name="stream_refused_code">The PC refused the request (code %1$d)</string>
+    <string name="stream_bad_reply">Couldn’t read the PC’s reply (check that Apollo or Sunshine is running at that address)</string>
+    <string name="stream_other">Couldn’t talk to the PC. For details, tell Claude “check the app log”</string>
+
+    <!-- 문라이트 연결이 실패하거나 끝난 까닭, PC 세션 끝내기와 페어링의 결과 (AndroidStreamEngine) -->
+    <string name="stream_connect_failed">Couldn’t connect: %1$s</string>
+    <string name="stream_decoder_failed">Couldn’t create a decoder for the new display</string>
+    <string name="stream_pair_timeout">Timed out (the PIN wasn’t entered on the PC within %1$d minutes)</string>
+    <string name="stream_session_ended">Ended the PC session on %1$s</string>
+    <string name="stream_session_not_ended">Couldn’t end the PC session on %1$s</string>
+    <string name="stream_session_not_ours">Another device started this PC session, so it can’t be ended from here</string>
+    <string name="stream_session_failed">Couldn’t end the PC session: %1$s</string>
+    <string name="stream_session_timeout">%1$s isn’t answering: ending the PC session timed out (%2$d s)</string>
+    <string name="stream_connect_timeout">Connection timed out (%1$d s)</string>
+    <string name="stream_not_established">Couldn’t establish a connection to the PC</string>
+    <string name="stream_not_established_ports">Couldn’t establish a connection to the PC (ports that may be blocked: %1$s)</string>
+    <string name="stream_decoder_error">Video stopped because of a decoder error</string>
+    <string name="stream_ended_by_pc">The PC ended the stream</string>
+    <string name="stream_no_video">No video is arriving (check whether UDP 47998–48000 is blocked)</string>
+    <string name="stream_no_frame">No video frames were received</string>
+    <string name="stream_ended_at_start">The PC ended the stream right after it started (check the PC’s display and encoder)</string>
+    <string name="stream_conversion">The PC couldn’t convert its screen</string>
+    <string name="stream_dropped">The connection was lost (the network dropped or the PC disconnected)</string>
+    <string name="stream_app_no_id">The PC listed “%1$s” without an ID, so it can’t be launched</string>
+    <string name="stream_app_missing">Apollo on the PC has no app “%1$s” (available: %2$s). Choose one under “App to launch” on the Moonlight page</string>
+    <string name="stream_apps_none">none</string>
+    <string name="pair_wrong_pin">Wrong PIN</string>
+    <string name="pair_busy">Another device is pairing</string>
+    <string name="pair_refused">The PC refused</string>
+
+    <!-- 문라이트 페이지와 모니터에 보이는 스트림의 상태 글, MCP 문라이트 명령의 답 (MoonlightStream, RelaunchDecision) -->
+    <string name="moon_bad_pin">The PIN must be 4 digits</string>
+    <string name="moon_enter_pin">Enter PIN %2$s in Apollo’s or Sunshine’s web page on the PC (PIN at https://%1$s:47990)</string>
+    <string name="moon_paired">Paired with %1$s</string>
+    <string name="moon_pair_failed">Pairing failed: %1$s</string>
+    <string name="moon_pair_cancelled">Pairing cancelled</string>
+    <string name="moon_no_pc">No streaming PC</string>
+    <string name="moon_no_pc_pair">No streaming PC. Pair one first</string>
+    <string name="moon_other_pc">Not the paired PC: %1$s (current PC: %2$s)</string>
+    <string name="moon_already">Already %1$s</string>
+    <string name="moon_not_in_front">Moonlight isn’t the app on the monitor</string>
+    <string name="moon_waiting_monitor">Waiting for the monitor</string>
+    <string name="moon_measuring">Measuring the monitor’s refresh rate</string>
+    <string name="moon_connecting_to">Connecting to %1$s</string>
+    <string name="moon_connecting_stage">Connecting to %1$s: %2$s</string>
+    <string name="moon_disconnected">Disconnected (the PC session is still running)</string>
+    <string name="moon_ending_session">Ending the PC session on %1$s</string>
+    <string name="moon_addresses_of">Addresses of %1$s (tried in this order): %2$s</string>
+    <string name="moon_addresses">Addresses (from the next connection, tried in this order): %1$s</string>
+    <string name="moon_address_near">%1$s (nearby)</string>
+    <string name="moon_address_unreadable">Couldn’t read the address: %1$s</string>
+    <string name="moon_address_exists">Already listed: %1$s</string>
+    <string name="moon_address_not_added">Not an added address: %1$s (now: %2$s)</string>
+    <string name="moon_address_busy">Disconnect before changing it (now %1$s)</string>
+    <string name="moon_relaunch_hz">The streaming PC’s display is still at %1$s Hz — ending the PC session and relaunching at %2$s fps</string>
+    <string name="moon_relaunch_fps">The streaming PC’s display is still at %1$s fps — ending the PC session and relaunching at %2$s fps</string>
+    <string name="moon_relaunch_monitor">The monitor’s refresh rate changed — ending the PC session and relaunching at %1$s fps</string>
 </resources>

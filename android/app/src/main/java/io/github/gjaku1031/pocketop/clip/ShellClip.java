@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.clip;
 
 import io.github.gjaku1031.pocketop.connectrace.ClipDoor;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -16,6 +17,7 @@ import java.util.function.Supplier;
  * {@code com.android.shell} 이라 삼성 '복사했어요' 팝업이 뜨지 않는다. 상주가 없으면(경주를 끔·무선 디버깅이 꺼져 상주를 못 띄움)
  * 까닭을 돌려주고, 부른 쪽이 앱 이름으로 넣는다 (팝업이 뜬다). 막히며 돈다: 뒷 스레드에서만.
  */
+@NotShown("디버그 인텐트의 답과 로그")
 final class ShellClip {
     private static final int CONNECT_MS = 500, READ_MS = 3_000;
 

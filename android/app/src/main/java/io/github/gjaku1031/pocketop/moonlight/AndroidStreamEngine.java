@@ -1,6 +1,9 @@
 package io.github.gjaku1031.pocketop.moonlight;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.pacesetter.ActualRefresh;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -216,10 +219,10 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                 failure = StreamFailure.http(e.getErrorCode());
             } catch (Exception e) {
                 error("연결 준비 실패", e);
-                failure = "연결하지 못했어요: " + StreamFailure.text(e);   // 예외 글은 로그에만 (#282)
+                failure = Texts.get(R.string.stream_connect_failed, StreamFailure.text(e));   // 예외 글은 로그에만 (#282)
             } catch (LinkageError e) {
                 error("연결 준비 실패", e);
-                failure = "연결하지 못했어요: " + StreamFailure.Reason.OTHER.text;
+                failure = Texts.get(R.string.stream_connect_failed, StreamFailure.Reason.OTHER.text());
             }
             String why = failure;
             main.post(() -> end(l, why));
@@ -261,7 +264,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         // 걸린 시간 = 메인 스레드가 멈춰 있던 시간 (옛 디코더 놓기 + 새 디코더 만들기). 새 화면에 첫 장이 뜨는 시각은 onFirstFrame 이 남긴다
         long ms = SystemClock.uptimeMillis() - t0;
         info(s == null ? "Surface 사라짐: 디코더만 내림 (" + ms + "ms)" : "Surface 생김: 디코더를 다시 붙임 (" + hz + "Hz, " + ms + "ms)");
-        if (!ok) end(l, "새 화면에 디코더를 만들지 못했어요");
+        if (!ok) end(l, Texts.get(R.string.stream_decoder_failed));
     }
 
     @Override public void pair(StreamPc.Endpoint e, String pin, MoonlightStream.PairResult result) {
@@ -334,7 +337,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         /** 결과를 이미 냈거나 그만뒀다 (메인 스레드) */
         boolean done;
         final Runnable timeout = () -> finishPair(this, null,
-                "시간 초과 (" + PAIR_TIMEOUT_MS / 60_000 + "분 안에 PC 에서 PIN 을 넣지 않았어요)");
+                Texts.get(R.string.stream_pair_timeout, PAIR_TIMEOUT_MS / 60_000));
 
         PairJob(MoonlightStream.PairResult result) { this.result = result; }
 
@@ -381,15 +384,15 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                     boolean running = http.getCurrentGame(info) != 0 || (runningUuid != null && !runningUuid.isEmpty());
                     boolean ok = http.quitApp();
                     ended = running && ok;
-                    msg = ok ? pc.name + " 의 PC 세션을 끝냈어요" : pc.name + " 의 PC 세션을 끝내지 못했어요";
+                    msg = ok ? Texts.get(R.string.stream_session_ended, pc.name) : Texts.get(R.string.stream_session_not_ended, pc.name);
                 } catch (HostHttpResponseException ex) {
                     // 599: 상류가 "다른 기기가 시작한 세션" 을 알리려고 만드는 코드 (NvHTTP.quitApp)
                     if (ex.getErrorCode() != 599) warn("PC 세션 끝내기: PC 가 거절함 — " + text(ex));
-                    msg = ex.getErrorCode() == 599 ? "다른 기기가 시작한 PC 세션이라 끝낼 수 없어요"
-                            : "PC 세션을 끝내지 못했어요: " + StreamFailure.http(ex.getErrorCode());
+                    msg = ex.getErrorCode() == 599 ? Texts.get(R.string.stream_session_not_ours)
+                            : Texts.get(R.string.stream_session_failed, StreamFailure.http(ex.getErrorCode()));
                 } catch (Exception ex) {
                     warn("PC 세션 끝내기 실패", ex);
-                    msg = "PC 세션을 끝내지 못했어요: " + StreamFailure.text(ex);
+                    msg = Texts.get(R.string.stream_session_failed, StreamFailure.text(ex));
                 }
                 finish.accept(msg, ended);
             }, "deck-moonlight-quit");
@@ -397,14 +400,14 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             t.start();
             main.postDelayed(() -> {
                 if (done.get()) return;
-                finish.accept(pc.name + " 가 답하지 않아요: PC 세션 끝내기 시간 초과 (" + QUIT_TIMEOUT_MS / 1000 + "초)", false);
+                finish.accept(Texts.get(R.string.stream_session_timeout, pc.name, QUIT_TIMEOUT_MS / 1000), false);
                 cancelRequests(pending.get());
             }, QUIT_TIMEOUT_MS);
         });
     }
 
     /** 일꾼 스레드에 일을 준다. 예외는 밖으로 내보내지 않는다: 잡히지 않으면 프로세스가 죽고 세션이 같이 끊긴다 */
-    private void onWorker(String what, Runnable r) {
+    private void onWorker(@NotShown("로그의 일 이름") String what, Runnable r) {
         worker.execute(() -> {
             try {
                 r.run();
@@ -433,6 +436,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         });
     }
 
+    @NotShown("로그에만 나가는 글")
     @Override public void pullClipboard(MoonlightStream.PcClipboard to) {
         Link l = link;
         if (l == null || l.connectedAt == 0) { to.skipped("PC 클립보드: 붙어 있지 않아 가져오지 않음"); return; }
@@ -484,6 +488,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         }
     }
 
+    @NotShown("디버그 인텐트의 답과 로그")
     @Override public String stats() {
         Link l = link;
         if (l == null) return "연결 없음" + (lastEnd.isEmpty() ? "" : " | 마지막 연결: " + lastEnd);
@@ -504,6 +509,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     /** 사용량 패널의 '폰 안' 지연을 재는 창 */
     private static final long USAGE_WINDOW_NS = 2_000_000_000L;
 
+    @NotShown("디버그 인텐트의 답과 로그")
     @Override public String frames() {
         Link l = link;
         if (l == null) return "연결 없음 (프레임 흐름은 붙어 있는 동안만 적는다)";
@@ -520,6 +526,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         return line + " | 프레임마다의 기록: files/" + FRAMES_FILE;
     }
 
+    @NotShown("디버그 인텐트의 답과 로그")
     @Override public String writeKeyTimes(KeyTiming t) {
         File out = new File(app.getFilesDir(), KEYTIME_FILE);
         File dir = out.getParentFile();
@@ -681,7 +688,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         l.events.ended(why);
     }
 
-    private void teardown(Link l, String why) {
+    private void teardown(Link l, @NotShown("로그의 연결 요약") String why) {
         lastEnd = l.summary(why);
         info("연결 요약: " + lastEnd);
         main.removeCallbacks(l.timeout);
@@ -734,7 +741,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         volatile long swapAt;
         private volatile boolean firstFrameSeen;
         /** 연결 시작 뒤 CONNECT_TIMEOUT_MS 안에 붙지 못하면 끝낸다. 붙거나 끝나면 지운다 */
-        final Runnable timeout = () -> end(this, "연결 시간 초과 (" + CONNECT_TIMEOUT_MS / 1000 + "초 안에 붙지 못했어요)");
+        final Runnable timeout = () -> end(this, Texts.get(R.string.stream_connect_timeout, CONNECT_TIMEOUT_MS / 1000));
         private volatile int poorCount;
         /** 프레임마다 받음·디코더·표시 시각을 적는다 (#135: 끊김이 어느 단계에서 생기는지) */
         final FrameTrace frames;
@@ -929,6 +936,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         }
 
         /** 로그·stats 용 한 줄: 얼마나 붙어 있었고 프레임을 얼마나 잃었는지 */
+        @NotShown("로그와 디버그 답에만 나가는 연결 요약")
         String summary(String why) {
             MediaCodecDecoderRenderer d = decoder;
             long[] n = d == null ? new long[4] : d.deckTotals();
@@ -954,7 +962,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             warn("연결 단계 실패: " + stage + ", 코드 " + errorCode + (lastMessage.isEmpty() ? "" : ", 상류 글: " + lastMessage)
                     + (ports.isEmpty() ? "" : ", 포트: " + ports));
             String why = errorCode == 403 ? StreamFailure.http(403)
-                    : "PC 와 연결을 맺지 못했어요" + (ports.isEmpty() ? "" : " (막혔을 수 있는 포트: " + ports + ")");
+                    : ports.isEmpty() ? Texts.get(R.string.stream_not_established) : Texts.get(R.string.stream_not_established_ports, ports);
             main.post(() -> end(this, why));
             return false;   // 상류의 재시도(2초 간격 5번)는 쓰지 않는다. 다시 붙기는 #88 이 정한다
         }
@@ -1075,7 +1083,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
          * 다른 주사율로 오는 것을 알리고 스트림에 넘긴다 (통계 스레드, 연결마다 한 번: {@link RelaunchDecision.Watch#told}). 두 검사가
          * 같은 꼴로 근거를 적는다: 번호가 이어진 PC 간격이 몇 % 모였고 박자가 얼마인지, 요청한 한 프레임은 얼마인지
          */
-        private void rateDiffers(FrameTrace.Cadence actual, String detail) {
+        private void rateDiffers(FrameTrace.Cadence actual, @NotShown("로그에만 나가는 글") String detail) {
             double asked = settings.refreshMilliHz / 1000.0, got = actual.hz();
             warn(String.format(Locale.US, "스트림 PC 가 요청한 %.3f fps 가 아니라 %.3f fps 로 보낸다 (%s, 요청은 %.3fms%s) — PC 세션에 이어 붙으면"
                     + " 가상 디스플레이가 예전 주사율 그대로다", asked, got, actual, 1000 / asked, detail == null ? "" : "; " + detail));
@@ -1086,20 +1094,20 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         // ----- CrashListener: 디코더가 더는 못 한다 (디코더는 이미 멈췄다) -----
         @Override public void notifyCrash(Exception e) {
             error("디코더 오류: " + e);
-            main.post(() -> end(this, "디코더 오류로 영상을 멈췄어요"));
+            main.post(() -> end(this, Texts.get(R.string.stream_decoder_error)));
         }
     }
 
     // ================= 글 =================
     private static String terminationText(int errorCode) {
         switch (errorCode) {
-            case MoonBridge.ML_ERROR_GRACEFUL_TERMINATION: return "PC 가 스트림을 끝냈어요";
-            case MoonBridge.ML_ERROR_NO_VIDEO_TRAFFIC: return "영상이 오지 않아요 (UDP 47998~48000 이 막혔는지 확인)";
-            case MoonBridge.ML_ERROR_NO_VIDEO_FRAME: return "영상 프레임을 받지 못했어요";
+            case MoonBridge.ML_ERROR_GRACEFUL_TERMINATION: return Texts.get(R.string.stream_ended_by_pc);
+            case MoonBridge.ML_ERROR_NO_VIDEO_TRAFFIC: return Texts.get(R.string.stream_no_video);
+            case MoonBridge.ML_ERROR_NO_VIDEO_FRAME: return Texts.get(R.string.stream_no_frame);
             case MoonBridge.ML_ERROR_UNEXPECTED_EARLY_TERMINATION:
-            case MoonBridge.ML_ERROR_PROTECTED_CONTENT: return "PC 가 스트림을 시작하자마자 끝냈어요 (PC 화면·인코더 확인)";
-            case MoonBridge.ML_ERROR_FRAME_CONVERSION: return "PC 가 화면을 변환하지 못했어요";
-            default: return "연결이 끊겼어요 (망이 끊겼거나 PC 가 끊었어요)";   // 코드는 connectionTerminated 가 로그에
+            case MoonBridge.ML_ERROR_PROTECTED_CONTENT: return Texts.get(R.string.stream_ended_at_start);
+            case MoonBridge.ML_ERROR_FRAME_CONVERSION: return Texts.get(R.string.stream_conversion);
+            default: return Texts.get(R.string.stream_dropped);   // 코드는 connectionTerminated 가 로그에
         }
     }
 
@@ -1121,17 +1129,17 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             }
             String uuid = a.getAppUUID();
             if (a.getAppId() == 0 && (uuid == null || uuid.isEmpty()))
-                throw new Refused("PC 가 알려 준 '" + name + "' 앱에 ID 가 없어 띄울 수 없어요");
+                throw new Refused(Texts.get(R.string.stream_app_no_id, name));
             return a;
         }
-        throw new Refused("PC 의 Apollo 에 '" + name + "' 앱이 없어요 (있는 앱: " + (have.length() == 0 ? "없음" : have) + "). 폰 덱 문라이트 페이지의 '띄울 앱' 에서 고르세요");
+        throw new Refused(Texts.get(R.string.stream_app_missing, name, have.length() == 0 ? Texts.get(R.string.stream_apps_none) : have));
     }
 
     private static String pairText(PairingManager.PairState st) {
         switch (st) {
-            case PIN_WRONG: return "PIN 이 달라요";
-            case ALREADY_IN_PROGRESS: return "다른 기기가 페어링하는 중이에요";
-            default: return "PC 가 거절했어요";
+            case PIN_WRONG: return Texts.get(R.string.pair_wrong_pin);
+            case ALREADY_IN_PROGRESS: return Texts.get(R.string.pair_busy);
+            default: return Texts.get(R.string.pair_refused);
         }
     }
 

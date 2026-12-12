@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.moonlight;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -22,6 +24,7 @@ import java.util.Locale;
  * {@link Notice} 로 넘기고 ({@link MoonlightStream.Events#wifiNap}), 머리줄은 Notice 가 보이는 동안 글을 띄운다.
  * 안드로이드 클래스를 쓰지 않는다 (단위 테스트).
  */
+@NotShown("디버그 인텐트의 답과 로그")
 final class WifiNap {
     private WifiNap() { }
 

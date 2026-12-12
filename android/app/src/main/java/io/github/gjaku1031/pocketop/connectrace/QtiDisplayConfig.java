@@ -6,6 +6,8 @@ import android.os.Parcel;
 import android.os.RemoteException;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 /**
  * 퀄컴 디스플레이 HAL 의 AIDL 서비스 {@value #SERVICE} 를 바인더로 바로 부른다 (#271, 조사 3.5·4.2).
  * <b>셸 uid 에서만 된다</b>: 일반 앱은 이 서비스를 찾지 못한다 (sepolicy). 그래서 이 클래스는 상주 프로세스에서만 쓴다.
@@ -14,6 +16,7 @@ import android.util.Log;
  * 12-05 폰 실측 (SM-S928N, 안드로이드 17): 셸의 {@code service call} 로 1·4·5·6·7 이 된다.
  * 답은 상태(0 = 정상) 뒤에 값이 온다. AIDL 로 만든 stub 대신 손으로 쓴다: 벤더 AIDL 을 빌드에 들이지 않고 다섯 메서드만 쓴다.
  */
+@NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 final class QtiDisplayConfig implements Hal {
     static final String SERVICE = "vendor.qti.hardware.display.config.IDisplayConfig/default";
     static final String DESCRIPTOR = "vendor.qti.hardware.display.config.IDisplayConfig";

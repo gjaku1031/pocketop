@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.input;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +28,7 @@ import java.util.function.LongSupplier;
  * <p>
  * 안드로이드 클래스를 쓰지 않는다 (단위 테스트). 이동은 메인 스레드에서, 표시 시각은 fence 를 기다리는 스레드에서 온다.
  */
+@NotShown("디버그 인텐트의 답과 로그")
 public final class MouseLag implements MouseController.Trace {
     /**
      * 커서 갱신이 나간 길: 커서 레이어 (재는 길은 이것 하나다). 모니터 창(오버레이)에 그리던 길의 'O' 는 #443 에서 지웠고,

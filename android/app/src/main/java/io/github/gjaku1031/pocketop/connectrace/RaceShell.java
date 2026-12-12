@@ -1,11 +1,14 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 /**
  * Deck 이 제 셸 권한(adb shell, ADR-0025)으로 폰에서 돌릴 명령 줄과, 디버그 명령·답 읽기 (#271). 안드로이드 API 를 쓰지 않는다.
  * <p>
  * 셋 다 {@code CLASSPATH=<Deck APK> app_process /system/bin <ConnectRaceMain> …} 이다: APK 는 셸 uid 가 읽을 수 있고
  * (scrcpy·Shizuku 와 같은 길), 따로 깔아 둘 파일이 없다.
  */
+@NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 final class RaceShell {
     static final int DEFAULT_POLL_US = 1_000;
     /** 목표 주사율과 폴링 간격의 범위 (0us = 쉬지 않고 묻는다: 시험용). 목표의 범위는 Deck 설정 monitorHz 의 커스텀 범위이기도 하다 */

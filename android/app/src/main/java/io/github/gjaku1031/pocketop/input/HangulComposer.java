@@ -1,9 +1,12 @@
 package io.github.gjaku1031.pocketop.input;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.ArrayList;
 import java.util.List;
 
 /** 두벌식 한글 조합기. input()/backspace()/commit() 은 확정된 문자열을 돌려준다. */
+@NotShown("한글을 조합하는 표")
 public class HangulComposer {
     static final String CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
     static final String JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ";

@@ -11,6 +11,7 @@ import android.view.Display;
 
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -35,6 +36,7 @@ import java.util.function.Consumer;
  * (무선 디버깅이 꺼져 있었다) 설정이 지워진 뒤에도 돌고 있을 수 있다.
  * 프로세스에 하나 ({@link #of}), 셸 일은 뒷 스레드 하나에서 줄 서서.
  */
+@NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 public final class ConnectRace {
     public static final String TAG = ConnectRaceMain.TAG;
     /** 목표 주사율의 범위 (Hz): 상주가 받는 값이자 Deck 설정 monitorHz 의 커스텀 범위 */

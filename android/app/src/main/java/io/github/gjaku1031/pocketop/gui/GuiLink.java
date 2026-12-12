@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.gui;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.ArrayDeque;
 
 /**
@@ -12,6 +14,7 @@ import java.util.ArrayDeque;
  * 안드로이드 클래스를 쓰지 않는다 (단위 테스트가 가짜 {@link Wire} 로 돌린다). {@code S} 는 진짜로는 Surface.
  * 메인 스레드에서만 부른다 (ServiceConnection 콜백도 메인 스레드).
  */
+@NotShown("디버그 인텐트의 답과 로그")
 final class GuiLink<S> {
     /** 컴포지터로 가는 길 하나. 진짜는 Binder transact ({@link GuiClient}), 시험은 가짜. 모두 transact 가 됐으면 true (죽은 프로세스면 false) */
     interface Wire<S> {

@@ -1,5 +1,9 @@
 package io.github.gjaku1031.pocketop.moonlight;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 /**
  * 다시 띄우기 판정 (#406, GLOSSARY "다시 띄우기"): 스트림 PC 의 PC 세션을 끝내고(quit) 새로 띄울지(launch) 정하는 순수 module.
  * PC 세션에 이어 붙으면(resume) Apollo 는 가상 디스플레이를 다시 만들지 않아 예전 주사율 그대로다 (#270, F-41). 그 기억과 문턱이
@@ -85,9 +89,9 @@ final class RelaunchDecision {
         }
 
         static final Answer KEEP_SILENT = new Answer(Act.KEEP, null, null);
-        static Answer keep(String log) { return new Answer(Act.KEEP, log, null); }
-        static Answer note(String log) { return new Answer(Act.NOTE, log, null); }
-        static Answer relaunch(String log, String why) { return new Answer(Act.RELAUNCH, log, why); }
+        static Answer keep(@NotShown("로그") String log) { return new Answer(Act.KEEP, log, null); }
+        static Answer note(@NotShown("로그") String log) { return new Answer(Act.NOTE, log, null); }
+        static Answer relaunch(@NotShown("로그") String log, String why) { return new Answer(Act.RELAUNCH, log, why); }
     }
 
     // ================= 기억 =================
@@ -159,6 +163,7 @@ final class RelaunchDecision {
             if (launched) return Answer.KEEP_SILENT;
             int launch = StreamSettings.milliHzOr(store.setting(launchFpsKey(pcUuid)), 0);
             String asked = hzText(askedMilliHz);
+            @NotShown("로그에만 나가는 글")
             String limit = " (Pocketop 이 띄운 세션만 안다: 다른 기기나 PC 쪽에서 다시 띄웠으면 모른다)";
             if (launch == 0) {
                 return Answer.keep("이어 붙은 PC 세션: 띄울 때 요청한 fps 를 Pocketop 이 모른다(앱을 다시 깔았거나 다른 기기·PC 쪽에서 띄움) — "
@@ -168,6 +173,7 @@ final class RelaunchDecision {
             if (sameRate(askedMilliHz, launch)) {
                 return Answer.keep("이어 붙은 PC 세션: Pocketop 이 " + was + "fps 로 띄운 세션이라 이번 요청 " + asked + "fps 와 같은 갈래" + limit);
             }
+            @NotShown("로그에만 나가는 글")
             String head = "이어 붙은 PC 세션을 Pocketop 이 " + was + "fps 로 띄웠다: 이번 요청 " + asked + "fps 와 달라 가상 디스플레이가 " + was
                     + "Hz 그대로다 (Apollo 는 이어 붙을 때 모드를 다시 걸지 않는다)";
             int cant = StreamSettings.milliHzOr(store.setting(rateCantKey(pcUuid)), 0);
@@ -177,7 +183,7 @@ final class RelaunchDecision {
             if (relaunched) return Answer.note(head + " — 한 번 다시 띄운 뒤라 되풀이하지 않는다");
             relaunched = true;
             return Answer.relaunch(head + " — PC 세션을 끝내고 다시 띄운다" + limit,
-                    "스트림 PC 의 화면이 " + was + "Hz 로 남아 있어 PC 세션을 끝내고 " + asked + "fps 로 다시 띄워요");
+                    Texts.get(R.string.moon_relaunch_hz, was, asked));
         }
 
         /**
@@ -189,6 +195,7 @@ final class RelaunchDecision {
          */
         Answer rateSeen(int watchedMilliHz, int gotMilliHz) {
             String asked = hzText(watchedMilliHz), got = hzText(gotMilliHz);
+            @NotShown("로그에만 나가는 글")
             String saw = "스트림 PC 가 요청한 " + asked + "fps 가 아니라 " + got + "fps 쯤으로 보낸다 — ";
             if (sameRate(gotMilliHz, watchedMilliHz)) {
                 return Answer.note(saw + RELAUNCH_PERCENT + "% 안의 차이(같은 주사율의 mHz 차이, F-33)라 다시 띄우지 않는다. 맞추려면 moon \"quit\" 뒤 다시 붙는다");
@@ -204,7 +211,7 @@ final class RelaunchDecision {
             }
             if (relaunched) return Answer.note(saw + "한 번 다시 띄운 뒤라 되풀이하지 않는다");
             relaunched = true;
-            String why = "스트림 PC 의 화면이 " + got + "fps 로 남아 있어 PC 세션을 끝내고 " + asked + "fps 로 다시 띄워요";
+            String why = Texts.get(R.string.moon_relaunch_fps, got, asked);
             return Answer.relaunch(why + " (이어 붙은 PC 세션의 가상 디스플레이는 예전 주사율 그대로다)", why);
         }
     }
@@ -235,7 +242,7 @@ final class RelaunchDecision {
                     + hzText(cant) + "fps 를 못 낸 PC 라 다시 띄우지 않는다 (moon \"quit\" 하면 잊는다)");
         }
         relaunched = true;
-        String why = "모니터 주사율이 바뀌어 PC 세션을 끝내고 " + next + "fps 로 다시 띄워요";
+        String why = Texts.get(R.string.moon_relaunch_monitor, next);
         return Answer.relaunch(why + " (붙어 있던 스트림은 " + asked + "fps 로 요청한 것)", why);
     }
 

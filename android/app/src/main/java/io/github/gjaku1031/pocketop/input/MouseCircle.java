@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.input;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 /**
  * 디버그 명령 {@code gui "mouse circle"} 의 원 궤적 (#187): 박자마다 원 위의 다음 자리까지의 상대 이동(모니터 px)을 낸다.
  * 사람이 원을 그리던 "마우스를 움직일 때" 측정 조건을 사람 없이 만든다. 지금 커서 자리에서 시작해 원을 돌고,
@@ -8,6 +10,7 @@ package io.github.gjaku1031.pocketop.input;
  * <p>
  * 안드로이드 클래스를 쓰지 않는다 (단위 테스트). 박자를 받아 넣는 것은 {@link MouseController#circle}.
  */
+@NotShown("디버그 인텐트의 답과 로그")
 public final class MouseCircle {
     public static final double DEFAULT_SECONDS = 30, DEFAULT_RADIUS = 300, DEFAULT_TURNS = 1;
     public static final double MAX_SECONDS = 600, MAX_RADIUS = 2000, MAX_TURNS = 10;

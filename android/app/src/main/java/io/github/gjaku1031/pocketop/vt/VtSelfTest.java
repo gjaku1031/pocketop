@@ -3,10 +3,13 @@ package io.github.gjaku1031.pocketop.vt;
 import android.util.Log;
 import android.view.KeyEvent;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
 /** G1 검증: 바이트 넣기 → 스냅샷 읽기 → 키/붙여넣기 인코딩 */
+@NotShown("디버그 인텐트의 답과 로그")
 public final class VtSelfTest {
     public static void run() {
         String T = "DeckVtTest";

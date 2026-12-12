@@ -2,6 +2,8 @@ package io.github.gjaku1031.pocketop.moonlight;
 
 import android.view.KeyEvent;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -26,6 +28,7 @@ import java.util.Set;
  * 그래서 영상을 보고 확인한다 ({@link #checkPcCursor}): PC 커서를 몇 px 옮겼다 되돌리며 그 둘레를 읽어, 커서가 따라 움직이면 켜진 것이다.
  * 붙은 뒤 사용자가 마우스를 움직이기 전에 저절로 한 번 (이 Deck 프로세스에서 그 PC 의 PC 커서를 본 적이 없을 때만).
  */
+@NotShown("디버그 인텐트의 답과 로그")
 public final class StreamInput {
     /** 예전(#400 전) 저장 키: PC 커서를 꺼 둔 PC 의 UUID, Deck 이 PC 세션을 끝낸 PC 의 UUID. 더는 쓰지 않고 붙을 때 지운다 */
     static final String KEY_PC_CURSOR_HIDDEN = "pcCursorHidden", KEY_PC_SESSION_QUIT = "pcSessionQuit";

@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -35,6 +37,7 @@ import javax.crypto.spec.SecretKeySpec;
  * <p>
  * 받는 일은 이것 하나다: 글을 클립보드에 넣는 것 말고는 아무것도 하지 않는다. 안드로이드 클래스를 쓰지 않는다 (단위 시험이 스트림으로 돌린다).
  */
+@NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 public final class ClipDoor {
     /** 상주가 문의 포트를 적는 파일 (셸만 쓰는 폴더, 앱이 읽을 수 있게 0644) */
     public static final String PORT_FILE = "/data/local/tmp/deck-clip.port";

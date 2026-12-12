@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.moonlight;
 
 import io.github.gjaku1031.pocketop.pacesetter.ActualRefresh;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
  * 스트림 한 번의 화질 설정. 해상도는 저장값이 없으면 모니터에서, 나머지는 저장된 값({@link MoonlightStream.Store})에서 온다.
@@ -49,6 +50,7 @@ public final class StreamSettings {
      * SurfaceFlinger 는 기준 화면의 박자(Deck 이 모니터로 건다, ADR-0025)에만 버퍼를 집어, 한 박자에 두 장이 가면 앞의 것이
      * 버려지고 다음 박자가 빈다 (F-22)
      */
+    @NotShown("로그에만 나가는 글")
     public enum Pacing {
         /**
          * 최저 지연: 나오는 대로 바로 보낸다. 넣음→표시가 25ms 쯤 짧지만 프레임이 박자 경계를 넘나들 때마다 끊긴다.
@@ -266,6 +268,7 @@ public final class StreamSettings {
         return Math.round(monitorHz > 0 ? monitorHz : fps) * 100;
     }
 
+    @NotShown("로그와 디버그 답의 한 줄")
     @Override public String toString() {
         String hz = refreshMilliHz % 1000 == 0 ? String.valueOf(fps) : String.format(java.util.Locale.US, "%.3f", refreshMilliHz / 1000.0);
         String scaled = pacingSlackChosen ? "" : ", 받이 60Hz 기준이고 박자에 비례";
