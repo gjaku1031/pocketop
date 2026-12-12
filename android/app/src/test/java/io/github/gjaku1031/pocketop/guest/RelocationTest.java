@@ -119,5 +119,19 @@ class RelocationTest {
         assertFalse(r.renameWidget(root), "두 번째는 바꿀 것이 없다");
     }
 
+    @Test void 백업이_담지_않는_잠금_폴더를_만든다() throws Exception {
+        File root = dir.resolve("linuxfs").toFile();
+        GuestTarTest.sh(dir.toFile(), "mkdir -p linuxfs/run linuxfs/var && ln -s ../run/lock linuxfs/var/lock");
+        Backup.lockDir(root);
+        Backup.lockDir(root);
+        assertTrue(new File(root, "var/lock").isDirectory());
+    }
+
+    @Test void 잠금_폴더의_자리가_링크면_밖에_만들지_않는다() throws Exception {
+        GuestTarTest.sh(dir.toFile(), "mkdir -p linuxfs outside && ln -s ../outside linuxfs/run");
+        Backup.lockDir(dir.resolve("linuxfs").toFile());
+        assertFalse(Files.exists(dir.resolve("outside/lock")));
+    }
+
     private static String target(File root, String rel) throws IOException { return Files.readSymbolicLink(root.toPath().resolve(rel)).toString(); }
 }
