@@ -36,96 +36,43 @@ B=/usr/local/lib/deck/bin; mkdir -p $B
 printf '#!/bin/sh\nexec /usr/bin/kwin_wayland_wrapper --wayland-display wayland-0 --socket wayland-1 --width %s --height %s --no-lockscreen "$@"\n' "$W" "$H" > $B/kwin_wayland_wrapper
 printf '#!/bin/sh\n%s\nGALLIUM_THREAD=0 exec /usr/bin/kwin_wayland "$@"\n' "$KWIN_GPU" > $B/kwin_wayland
 chmod 755 $B/*; export PATH=$B:$PATH
-# 기본 브라우저: Chrome (Deck 설정이 들어간 deck-chrome 으로)
+# 손질(맥 배치·상단바·ghostty·바탕 터미널·앱 토글 단축키)은 예전 데스크탑을 쓰던 홈에만 (#25, 결정 60). 새로 깐 데스크탑은 KDE 기본 그대로다.
+# 켜짐: 켜 둔 표시가 있다 · 예전 deck-desktop 이 만든 토글 항목이 있다 · 손질 시절에 깐 데스크탑이다 (표시에 look=ubuntu 가 없다).
+# 같은 함수가 deck-desktop-install 에도 있다: 앱이 파일을 맞추는 중이면 나눠 둔 파일이 아직 없을 수 있다. 같은지는 desktop-default-test 가 본다
+tweaks_wanted() {
+  [ -e ~/.config/deck/desktop-tweaks ] || [ -e ~/.local/share/applications/deck-toggle-browser.desktop ] ||
+    { [ -s /var/lib/deck/desktop-installed ] && ! grep -q '^look=ubuntu$' /var/lib/deck/desktop-installed; }
+}
 A=~/.local/share/applications; mkdir -p $A
-sed 's#^Exec=/usr/bin/google-chrome-stable#Exec=/usr/local/bin/deck-chrome#' /usr/share/applications/google-chrome.desktop > $A/google-chrome.desktop 2>/dev/null
-xdg-settings set default-web-browser google-chrome.desktop 2>/dev/null
-# 데스크탑 안 프로그램이 BROWSER 로 여는 주소는 바로 Chrome 으로 (데스크탑 밖 게스트 BROWSER 는 deck-open: Deck 이 받아 모니터를 Chrome 으로 바꾼다, #355)
-export BROWSER=/usr/local/bin/deck-chrome
+# Chrome 을 깐 사람에게만: 실행 항목을 Deck 설정이 들어간 deck-chrome 으로 바꾼다 (깔지 않았으면 예전 앱이 남긴 빈 항목과 정책 파일을 치운다)
+if [ -x /opt/google/chrome/google-chrome ]; then
+  sed 's#^Exec=/usr/bin/google-chrome-stable#Exec=/usr/local/bin/deck-chrome#' /usr/share/applications/google-chrome.desktop > $A/google-chrome.desktop 2>/dev/null
+else
+  rm -f $A/google-chrome.desktop /etc/opt/chrome/policies/managed/deck-memory.json
+fi
+# 데스크탑 안 프로그램이 BROWSER 로 여는 주소는 바로 기본 브라우저로 (데스크탑 밖 게스트의 BROWSER 는 deck-open: 앱이 받아 모니터를 데스크탑으로 바꾼다, #355)
+export BROWSER=/usr/local/bin/deck-browser
 kwriteconfig6 --file plasma-localerc --group Formats --key LANG "${LANG:-C.UTF-8}"
 # LANG·LANGUAGE 는 앱이 기기 언어로 넘긴다 (GuiService.guestEnv)
 kwriteconfig6 --file plasma-localerc --group Translations --key LANGUAGE "${LANGUAGE:-en_US}"
-# 기본 터미널: ghostty (Konsole 은 지움, #209). 패널·시작 메뉴에 고정된 Konsole 아이콘도 ghostty 로
-GT=com.mitchellh.ghostty.desktop
-if [ -f /usr/share/applications/$GT ]; then
-  kwriteconfig6 --file kdeglobals --group General --key TerminalApplication ghostty
-  kwriteconfig6 --file kdeglobals --group General --key TerminalService $GT
-  sed -i "s#applications:org\.kde\.konsole\.desktop#applications:$GT#g" ~/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null
-fi
 # 데스크탑 안 셸의 표시 (#412): deck-herdr 가 붙은 herdr 표시(/run/deck/herdr-target)에 desktop 으로 적는다.
 # Deck 의 머신 값·알림 패인 찾기가 데스크탑 ghostty 에서 붙은 머신도 본다 (마지막으로 붙은 것이 이긴다)
 export DECK_TERM=desktop
-# ghostty 기본값 (#412, /usr/local/share/deck/ghostty.conf: 알림은 폰으로만, ⌘C·⌘V): 사용자 설정 파일은 다시 쓰지 않고 그 파일을 읽는
-# `config-file` 한 줄만 더한다. ghostty 는 config-file 로 읽는 파일을 그 설정을 다 읽은 뒤 적용하므로 기본값이 사용자 설정의 같은 키를 이긴다:
-# 바꾸려면 그 줄을 지우고 직접 쓴다. 설정 파일이 없으면 만들고, 있으면 한 번만 덧붙인다
-# (사용자가 그 줄을 지우면 다시 넣지 않는다: ~/.config/deck/ghostty-included)
-GD=/usr/local/share/deck/ghostty.conf GC=~/.config/ghostty
-if [ -f $GD ] && [ ! -e ~/.config/deck/ghostty-included ]; then
-  mkdir -p $GC ~/.config/deck
-  grep -qsF "$GD" $GC/config $GC/config.ghostty || printf '\n# Pocketop 기본값 (#412): 알림은 폰으로만, ⌘C·⌘V. 이 줄이 읽는 값이 이 파일의 같은 키를 이깁니다: 빼거나 바꾸려면 이 줄을 지우세요\nconfig-file = ?%s\n' "$GD" >> $GC/config
-  : > ~/.config/deck/ghostty-included
-fi
-# ⌘V(Meta+V)는 KDE 클립보드 창(Klipper show-on-mouse-pos)이 쥔다: ghostty·다른 프로그램의 붙여넣기로 가게 끈다 (#412).
-# 사용자 결정 (12-06, #412 '① 리뷰 뒤 결정'): 늘 끈다. 데스크탑을 띄울 때마다 다시 끄므로 시스템 설정에서 다시 정해도 다음 시작 때 꺼진다
-kwriteconfig6 --file kglobalshortcutsrc --group plasmashell --key show-on-mouse-pos "none,Meta+V,Show Clipboard Items at Mouse Position"
-# Super(⌘) 하나만 눌렀다 떼면 여는 시작 메뉴 끄기 (#355): 모니터 ⌘E 로 Chrome 을 떠나면 ⌘ 의 누름은 게스트에 가고 E 는 Deck 이 먹어
-# 게스트에는 ⌘ 만 눌렸다 떼진 것으로 보인다. 다른 Super 조합 단축키는 그대로
-kwriteconfig6 --file kwinrc --group ModifierOnlyShortcuts --key Meta ""
-# 마우스 흔들면 커서가 커지는 효과, 핫코너(모서리·가장자리에 대면 개요 화면 등) 끄기 (#209).
-# 창을 끌어 가장자리에 놓으면 붙는 창 타일링은 남긴다
-kwriteconfig6 --file kwinrc --group Plugins --key shakecursorEnabled false
-for e in Top TopRight Right BottomRight Bottom BottomLeft Left TopLeft; do kwriteconfig6 --file kwinrc --group ElectricBorders --key $e None; done
-for g in Effect-overview Effect-windowview; do for k in BorderActivate BorderActivateAll BorderActivateClass; do
-  kwriteconfig6 --file kwinrc --group $g --key $k 9   # 9 = ElectricNone
-done; done
-# 앱 토글 단축키 (Raycast 식, #209): Alt+1 브라우저, Alt+T 터미널, Alt+F 파일 관리자, Alt+, 설정. ⌘⌥D 독 자동 숨김 켜기·끄기 (맥처럼, #427).
-# 없으면 띄우고, 뒤에 있으면 앞으로, 앞에 있으면 최소화: /usr/local/bin/deck-toggle (assets/linux/deck-toggle.sh)
-for t in browser:Alt+1 terminal:Alt+T files:Alt+F 'settings:Alt+,' dock:Meta+Alt+D; do
-  n=${t%%:*}
-  printf '[Desktop Entry]\nType=Application\nName=Pocketop 토글: %s\nExec=/usr/local/bin/deck-toggle %s\nNoDisplay=true\n' "$n" "$n" > "$A/deck-toggle-$n.desktop"
-  kwriteconfig6 --file kglobalshortcutsrc --group services --group "deck-toggle-$n.desktop" --key _launch "${t#*:}"
-done
-# 바탕 터미널 (#422, 사용자 12-07: ghostty 는 바탕의 창 하나, 탭·분할만): 지킴이 /usr/local/lib/deck/deck-desktop-term 이 띄우고 다시 띄운다.
-# 창 모양은 KWin 창 규칙(KWin 이 뜨기 전에 쓴다), 보이기·되돌리기는 KWin 에 늘 떠 있는 스크립트 deck-desktop-term (guest/rootfs/usr/share/kwin/scripts).
-# 끄려면 ~/.config/deck/desktop-term-off
-DT=/usr/local/lib/deck/deck-desktop-term
-if [ -x $DT ]; then
-  $DT rules
-  kwriteconfig6 --file kwinrc --group Plugins --key deck-desktop-termEnabled true
-  mkdir -p ~/.config/autostart
-  printf '[Desktop Entry]\nType=Application\nName=Pocketop 바탕 터미널\nExec=%s\nNoDisplay=true\n' $DT > ~/.config/autostart/deck-desktop-term.desktop
-  # 독의 터미널 아이콘: ghostty 를 새로 띄우지 않고(새 창이 생긴다) 바탕 터미널을 보인다 = Alt+T 와 같은 deck-toggle terminal.
-  # 위 항목을 이름·아이콘이 있는 것으로 다시 쓰고, 독(작업 표시줄)에 고정된 ghostty 를 이 항목으로 바꾼다
-  printf '[Desktop Entry]\nType=Application\nName=터미널\nIcon=com.mitchellh.ghostty\nExec=/usr/local/bin/deck-toggle terminal\nNoDisplay=true\n' > "$A/deck-toggle-terminal.desktop"
-  sed -i "s#applications:$GT#applications:deck-toggle-terminal.desktop#g" ~/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null
-fi
 # 한글: Deck 이 조합하고(Ctrl+Space, 터미널과 같음) KWin 입력기 자리의 deck-ime 가 입력란에 넣는다.
 # (중첩 KWin 은 입력기에 키를 넘기지 않아 fcitx5 로는 Chrome 등 Wayland 입력란에 한글이 안 들어갔다)
 printf '[Desktop Entry]\nType=Application\nName=Pocketop input method\nName[ko]=Pocketop 입력기\nExec=/usr/local/bin/deck-ime\nNoDisplay=true\nX-KDE-Wayland-VirtualKeyboard=true\n' > /usr/local/share/applications/deck-ime.desktop
 kwriteconfig6 --file kwinrc --group Wayland --key InputMethod /usr/local/share/applications/deck-ime.desktop
 unset QT_IM_MODULE GTK_IM_MODULE XMODIFIERS
-# 맥 배치(#418): 위 메뉴 막대·왼쪽 독은 Plasma 갱신 스크립트 deck-mac-layout.js 가 사용자마다 한 번 만든다 (guest/rootfs, APK 가 맞춤).
-# 그 막대의 Deck 상태 위젯(io.github.gjaku1031.pocketop.bar)은 Deck 이 쓴 /run/deck/deck-bar.json 을 QML XMLHttpRequest 로 읽는다: Qt 6 은 이 값이 있어야 file:// 를 읽는다
-export QML_XHR_ALLOW_FILE_READ=1
-# 막대 바탕은 모니터 상단 바 색 (#421): Plasma 테마 deck (guest/rootfs/usr/share/plasma/desktoptheme/deck) — 위 막대 바탕만 바꾸고
-# 독·팝업은 기본(Breeze) 모양, 색은 테마에 둔 Breeze Dark (시스템 색 구성이 밝아도 어둡게).
-# 한 번만 바꾼다: 기본(breeze-dark)일 때만, 사용자가 나중에 다른 테마를 고르면 그대로 둔다 (~/.config/deck/panel-theme)
-if [ -d /usr/share/plasma/desktoptheme/deck ] && [ ! -e ~/.config/deck/panel-theme ]; then
-  case $(kreadconfig6 --file plasmarc --group Theme --key name) in ''|breeze-dark) kwriteconfig6 --file plasmarc --group Theme --key name deck ;; esac
-  mkdir -p ~/.config/deck && : > ~/.config/deck/panel-theme
+# Plasma 갱신 스크립트 (배치·트레이·바탕화면): 여기 있는 것은 plasmashell 이 사용자마다 한 번씩 돌린다. 손질을 켠 데스크탑에만 둔다
+UPD=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates
+if tweaks_wanted; then
+  mkdir -p $UPD ~/.config/deck && : > ~/.config/deck/desktop-tweaks
+  cp /usr/local/share/deck/desktop-tweaks/updates/deck-*.js $UPD/ 2>/dev/null
+  # shellcheck source=guest/assets/linux/deck-desktop-tweaks.sh
+  . /usr/local/bin/deck-desktop-tweaks
+else
+  rm -f $UPD/deck-*.js
 fi
-# 배치 스크립트는 패널을 지우고 새로 만든다 (그 패널에 사용자가 넣은 위젯 설정이 다 옮겨지지 않을 수 있다):
-# 스크립트마다 아직 돌지 않았으면 지금 패널 설정을 한 번 남겨 둔다 (있으면 덮지 않음). deck-mac-layout.js(#418) → .before-mac-layout,
-# deck-mac-layout-2.js(#421) → .before-mac-layout-2, deck-tray-notify.js(#486, 트레이 항목을 알림만으로 덮어씀) → .before-tray-notify
-AP=~/.config/plasma-org.kde.plasma.desktop-appletsrc
-if [ -f "$AP" ]; then
-  done_=$(kreadconfig6 --file plasmashellrc --group Updates --key performed 2>/dev/null)
-  case ",$done_," in *'/deck-mac-layout.js,'*) ;; *) cp -n "$AP" "$AP.before-mac-layout" ;; esac
-  case ",$done_," in *'/deck-mac-layout-2.js,'*) ;; *) cp -n "$AP" "$AP.before-mac-layout-2" ;; esac
-  case ",$done_," in *'/deck-tray-notify.js,'*) ;; *) cp -n "$AP" "$AP.before-tray-notify" ;; esac
-fi
-# 예전에 데스크탑이 둘 떠서 두 벌로 저장된 독·상단바 칩을 하나로 (pocketop #47). 기기마다 한 번, plasmashell 이 뜨기 전에
-/usr/local/bin/deck-layout-dedupe || true
 # plasmashell 지킴이(/usr/local/bin/deck-plasmashell-keeper): 세션이 처음 띄운 것이 사라지는 경우가 있어, 없으면 다시 띄운다
 mkdir -p ~/.config/autostart
 printf '[Desktop Entry]\nType=Application\nName=Pocketop plasmashell keeper\nExec=/usr/local/bin/deck-plasmashell-keeper\nNoDisplay=true\n' > ~/.config/autostart/deck-plasmashell-keeper.desktop
@@ -134,7 +81,8 @@ printf '[Desktop Entry]\nType=Application\nName=Pocketop plasmashell keeper\nExe
 printf '[Desktop Entry]\nType=Application\nName=Pocketop clipboard bridge\nName[ko]=Pocketop 클립보드 다리\nExec=/usr/local/bin/deck-clip-bridge\nNoDisplay=true\n' > ~/.config/autostart/deck-clip-bridge.desktop
 # 쓰지 않는 KDE 상주 프로그램 자동 시작·화면 효과 끄기 (#312, 폰 메모리를 Deck 에): guest/rootfs 의 deck-desktop-light
 [ -x /usr/local/sbin/deck-desktop-light ] && /usr/local/sbin/deck-desktop-light
-# 세션 D-Bus 주소를 $XDG_RUNTIME_DIR/deck-session-bus 에 남긴다: 세션 밖에서 부르는 deck-toggle(⌘E 의 Chrome 앞으로, #355)이
-# 이것으로 KWin 에 닿는다. dbus-run-session 이 만든 주소라 그 안에서만 알 수 있다
+# 세션 D-Bus 주소를 $XDG_RUNTIME_DIR/deck-session-bus 에 남긴다: 앱이 세션 밖에서 부르는 deck-toggle 이 이것으로 KWin 에 닿는다 (#355).
+# dbus-run-session 이 만든 주소라 그 안에서만 알 수 있다. 세션의 환경 전체(deck-session-env)는 지킴이가 세션 안에서 남긴다 (#25): 앞 세션의 것을 치워 둔다
+rm -f "$XDG_RUNTIME_DIR/deck-session-env"
 # shellcheck disable=SC2016  # 안쪽 bash 가 펼친다
 exec dbus-run-session -- bash -c 'printf "%s\n" "$DBUS_SESSION_BUS_ADDRESS" > "$XDG_RUNTIME_DIR/deck-session-bus"; exec startplasma-wayland'

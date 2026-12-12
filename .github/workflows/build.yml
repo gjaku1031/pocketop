@@ -151,6 +151,10 @@ jobs:
       - name: 데스크탑 맥 배치·위젯 QML 시험
         run: bash tools/rootfs/mac-desktop-test.sh
 
+      # 기본 데스크탑(#25): 새로 깔면 KDE 기본, 손질을 쓰던 데스크탑은 그대로, Firefox 저장소와 키, 주소 열기. 가짜 KDE 명령으로, 몇 초
+      - name: 기본 데스크탑 시험
+        run: bash tools/rootfs/desktop-default-test.sh
+
       # 폰의 시간대를 따르는 시계(#61): 위젯 시계(여름 시간 포함)를 node 로, 켜 둔 셸은 bash 5.3 이 있는 기계에서만. 1초
       - name: 시간대 시험
         run: bash tools/rootfs/timezone-test.sh

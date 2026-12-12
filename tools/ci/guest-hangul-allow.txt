@@ -27,14 +27,14 @@ guest/assets/linux/deck-ime	시작
 guest/assets/linux/deck-plasmashell-keeper.sh	[deck] plasmashell 다시 띄움
 guest/rootfs/usr/local/lib/deck/ext_engine.py	실행하지 못함: %s\n
 # --- 기본에서 빠져 확장으로 나갈 것 (#25: 맥 배치·상단바·패널 테마·ghostty 와 바탕 터미널·앱 토글). 확장으로 옮길 때 두 언어로
-guest/assets/linux/deck-desktop.sh	[Desktop Entry]\nType=Application\nName=Pocketop 바탕 터미널\nExec=%s\nNoDisplay=true\n
-guest/assets/linux/deck-desktop.sh	[Desktop Entry]\nType=Application\nName=Pocketop 토글: %s\nExec=/usr/local/bin/deck-toggle %s\nNoDisplay=true\n
-guest/assets/linux/deck-desktop.sh	[Desktop Entry]\nType=Application\nName=터미널\nIcon=com.mitchellh.ghostty\nExec=/usr/local/bin/deck-toggle terminal\nNoDisplay=true\n
-guest/assets/linux/deck-desktop.sh	\n# Pocketop 기본값 (#412): 알림은 폰으로만, ⌘C·⌘V. 이 줄이 읽는 값이 이 파일의 같은 키를 이깁니다: 빼거나 바꾸려면 이 줄을 지우세요\nconfig-file = ?%s\n
+guest/assets/linux/deck-desktop-tweaks.sh	[Desktop Entry]\nType=Application\nName=Pocketop 바탕 터미널\nExec=%s\nNoDisplay=true\n
+guest/assets/linux/deck-desktop-tweaks.sh	[Desktop Entry]\nType=Application\nName=Pocketop 토글: %s\nExec=/usr/local/bin/deck-toggle %s\nNoDisplay=true\n
+guest/assets/linux/deck-desktop-tweaks.sh	[Desktop Entry]\nType=Application\nName=터미널\nIcon=com.mitchellh.ghostty\nExec=/usr/local/bin/deck-toggle terminal\nNoDisplay=true\n
+guest/assets/linux/deck-desktop-tweaks.sh	\n# Pocketop 기본값 (#412): 알림은 폰으로만, ⌘C·⌘V. 이 줄이 읽는 값이 이 파일의 같은 키를 이깁니다: 빼거나 바꾸려면 이 줄을 지우세요\nconfig-file = ?%s\n
 guest/assets/linux/deck-layout-dedupe.py	[deck] 두 벌로 저장된 배치를 하나로: 
 guest/assets/linux/deck-layout-dedupe.py	위젯 
 guest/assets/linux/deck-layout-dedupe.py	패널 
-guest/assets/linux/deck-toggle.sh	// 모니터 ⌘E: 보통 창(탭바·주소줄)을 화면 전체로 (전체화면 F11 은 아니다)
+guest/assets/linux/deck-toggle.sh	// front: 보통 창(탭바·주소줄)을 화면 전체로 (전체화면 F11 은 아니다)
 guest/assets/linux/deck-toggle.sh	deck-toggle: $1 창이 뜨지 않음
 guest/rootfs/usr/local/lib/deck/deck-bar-say	deck-bar-say: Pocketop 에 닿지 못함 (
 guest/rootfs/usr/local/lib/deck/deck-bar-say	deck-bar-say: Pocketop 에 닿지 못함 (

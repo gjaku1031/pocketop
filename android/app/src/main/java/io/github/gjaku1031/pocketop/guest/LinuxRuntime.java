@@ -449,8 +449,8 @@ public final class LinuxRuntime {
         // 셸은 TZ 가 이것과 같을 때만 바뀐 시간대로 고친다 (guest/assets/linux/deck-timezone, #61)
         e.put("TZ", java.util.TimeZone.getDefault().getID());
         e.put("DECK_TZ", e.get("TZ"));
-        // 게스트가 여는 주소는 Deck 을 거쳐 모니터의 게스트 Chrome 새 탭으로 (#139, #355): xdg-open 은 화면(DISPLAY·WAYLAND_DISPLAY)이
-        // 없으면 BROWSER 를 쓴다. 데스크탑 안은 deck-desktop.sh 가 Chrome(deck-chrome)으로 바로 바꾼다
+        // 게스트가 여는 주소는 Deck 을 거쳐 모니터의 게스트 브라우저 새 탭으로 (#139, #355): xdg-open 은 화면(DISPLAY·WAYLAND_DISPLAY)이
+        // 없으면 BROWSER 를 쓴다. 데스크탑 안은 deck-desktop.sh 가 기본 브라우저(deck-browser)로 바로 바꾼다
         e.put("BROWSER", "/usr/local/bin/deck-open");
         for (String kv : extra) { int i = kv.indexOf('='); if (i > 0) e.put(kv.substring(0, i), kv.substring(i + 1)); }
         return e;

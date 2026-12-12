@@ -2,7 +2,7 @@
 # Deck: 우분투 데스크탑을 가볍게 (#312). 폰 메모리를 Deck 에 몰아주려고 쓰지 않는 KDE 상주 프로그램의 자동 시작과 화면 효과를 끈다.
 # deck-desktop 이 데스크탑을 띄울 때마다 부른다: 우분투를 다시 설치해도, 사용자가 손으로 켜 두어도 다음 시작에 다시 꺼진다.
 # 여러 번 돌려도 된다. usage: deck-desktop-light [홈 폴더]  (없으면 $HOME)
-# Chrome 메모리 절약은 정책 파일 /etc/opt/chrome/policies/managed/deck-memory.json (같은 guest/rootfs 에서 앱이 맞춘다).
+# Chrome 메모리 절약은 정책 파일 /etc/opt/chrome/policies/managed/deck-memory.json (deck-chrome 이 Chrome 을 띄울 때 넣는다).
 # 소리(pulseaudio)·권한 창(polkit)·kwallet·전원(powerdevil)·단축키(kglobalacceld) 는 데스크탑이 쓰므로 건드리지 않는다.
 set -u
 home=${1:-$HOME}

@@ -21,7 +21,7 @@ if ! docker image inspect "$image" > /dev/null 2>&1; then
   docker build -q -t "$image" - < "$here/Dockerfile" > /dev/null || { echo "FAIL docker 이미지 만들기"; exit 1; }
 fi
 out=$(mktemp -d "${TMPDIR:-/tmp}/deck-plasma-test.XXXXXX")
-docker run --rm -v "$plasma/shells/org.kde.plasma.desktop/contents/updates:/deck-updates:ro" -v "$here:/deck:ro" \
+docker run --rm -v "$root/guest/rootfs/usr/local/share/deck/desktop-tweaks/updates:/deck-updates:ro" -v "$here:/deck:ro" \
   -v "$plasma/plasmoids/io.github.gjaku1031.pocketop.bar:/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar:ro" \
   -v "$plasma/desktoptheme/deck:/usr/share/plasma/desktoptheme/deck:ro" -v "$out:/out" "$image" bash /deck/start.sh > /dev/null 2>&1 || true
 gap=$(grep -o 'CHIP_GAP = [0-9]*' "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/ui/TopBarLayout.java" | grep -o '[0-9]*$')

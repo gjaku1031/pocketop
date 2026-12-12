@@ -35,4 +35,7 @@ mv "$DEB.part" "$DEB"
 # Google 의 서명을 apt 가 확인하는 것은 저장소가 더해진 다음 판부터다. 이 첫 파일은 HTTPS 로 dl.google.com 에서 받은 것만 믿는다
 DEBIAN_FRONTEND=noninteractive apt-get install -y "$DEB"
 rm -f "$DEB"
-t "끝: 데스크탑의 Chrome 아이콘으로 여세요 (Alt+1)." "Done: open it with the Chrome icon on the desktop (Alt+1)."
+# 떠 있는 데스크탑에서도 바로 Deck 설정으로 뜨게 (deck-desktop 이 켤 때마다 하는 것과 같다)
+apps=~/.local/share/applications; mkdir -p $apps
+sed 's#^Exec=/usr/bin/google-chrome-stable#Exec=/usr/local/bin/deck-chrome#' /usr/share/applications/google-chrome.desktop > $apps/google-chrome.desktop
+t "끝: 데스크탑의 시작 메뉴에서 Chrome 을 여세요." "Done: open Chrome from the start menu on the desktop."

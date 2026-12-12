@@ -73,4 +73,6 @@ Downloaded by the phone during setup, not part of this repository or the app
   Ubuntu base (Canonical), Ubuntu packages, the DroidDeck desktop pack (KDE
   Plasma, Kubuntu) with its Mesa and KWin builds, and DD-Turnip. Each package
   keeps its own license under /usr/share/doc/*/copyright in the guest.
+  Mozilla Firefox comes unmodified from Mozilla's apt repository (MPL-2.0).
+  Firefox is a trademark of the Mozilla Foundation.
   Google Chrome is installed only if the user accepts Google's terms.

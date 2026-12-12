@@ -7,7 +7,7 @@
             }
         ],
         "Description": "Pocketop 바탕 터미널: 다른 창을 내리고 바탕 터미널을 보이고, 한 번 더 누르면 내린 창을 되돌린다",
-        "EnabledByDefault": true,
+        "EnabledByDefault": false,
         "Id": "deck-desktop-term",
         "License": "GPL-2.0-or-later",
         "Name": "Pocketop 바탕 터미널",

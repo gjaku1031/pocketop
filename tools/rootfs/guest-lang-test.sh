@@ -29,6 +29,7 @@ for s in deck-guest-setup deck-desktop-install; do
   sed '/^say() /q' "$S/$s" > "$t/$s"; echo 'say "1/6 가" "1/6 a"' >> "$t/$s"
   both "$s" "== 1/6 가" "== 1/6 a" bash "$t/$s"
 done
+both "deck-firefox-install" "데스크탑을 설치하세요" "Install the Ubuntu desktop" bash "$S/deck-firefox-install"
 both "deck-herdr (sh)" "사용법: deck-herdr" "usage: deck-herdr" sh "$A/deck-herdr" ""
 both "deck-open" "사용법: deck-open" "usage: deck-open" python3 "$A/deck-open"
 both "deck-herdr-pty" "사용법: deck-herdr-pty" "usage: deck-herdr-pty" python3 "$A/deck-herdr-pty"

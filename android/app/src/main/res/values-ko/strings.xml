@@ -419,7 +419,7 @@
     <string name="log_pacesetter">기준 화면</string>
     <string name="log_mcp">MCP 서버·명령</string>
     <string name="log_ubuntu_install">우분투 설치·갱신 로그 파일</string>
-    <string name="log_desktop_apps">데스크탑 앱 출력 파일 (KWin·plasmashell·Chrome)</string>
+    <string name="log_desktop_apps">데스크탑 앱 출력 파일 (KWin·plasmashell·브라우저)</string>
     <string name="log_compositor">컴포지터 통계 파일 (10초마다 stats·pace)</string>
     <string name="log_read_title">로그 읽기</string>
     <string name="log_read_desc">Pocketop 의 로그 끝부분을 읽는다. source: %1$s. 비밀 값은 가려져 나온다.</string>
@@ -670,7 +670,7 @@
     <string name="notice_no_desktop">데스크탑이 깔리지 않았어요</string>
     <string name="notice_failed">데스크탑이 뜨지 않아요</string>
     <string name="notice_starting">데스크탑 띄우는 중</string>
-    <string name="notice_chrome">Chrome 여는 중</string>
+    <string name="notice_chrome">브라우저 여는 중</string>
     <string name="notice_held_hint">끝나면 데스크탑을 다시 띄워요</string>
     <string name="notice_quit">데스크탑 꺼짐</string>
     <string name="notice_quit_hint">폰의 우분투 데스크탑 타일로 다시 띄워요</string>
@@ -681,7 +681,7 @@
     <string name="notice_reinstalling">우분투 다시 까는 중</string>
     <string name="notice_exporting">백업 내보내는 중</string>
     <string name="notice_importing">백업 가져오는 중</string>
-    <string name="notice_chrome_failed">Chrome 실패</string>
+    <string name="notice_chrome_failed">브라우저 실패</string>
 
     <!-- 문라이트 페이지 (MoonlightPage) -->
     <string name="page_pcs">스트림 PC</string>
@@ -801,7 +801,7 @@
     <string name="setup_install">앱 설치</string>
     <string name="setup_install_why">새 Pocketop 을 받아 설치할 때 써요.</string>
     <string name="setup_media">카메라·마이크</string>
-    <string name="setup_media_why">우분투 데스크탑의 화상회의(Chrome 등)가 폰 카메라·마이크를 웹캠처럼 쓸 때 써요. 게스트 앱이 열 때만 켜요.</string>
+    <string name="setup_media_why">우분투 데스크탑의 화상회의(브라우저 등)가 폰 카메라·마이크를 웹캠처럼 쓸 때 써요. 게스트 앱이 열 때만 켜요.</string>
     <string name="setup_granted">"%1$s  ✓ 허용됨"</string>
     <string name="setup_allow">%1$s 허용</string>
 
@@ -825,12 +825,12 @@
     <string name="synced_days">%1$d일 전</string>
 
     <!-- 게스트가 연 주소 (web/ChromeOpen 은 폰 덱 머리줄, web/GuestOpen 은 게스트 터미널의 deck-open 이 보인다) -->
-    <string name="web_refused">Chrome 에 열 수 없는 주소: %1$s</string>
-    <string name="web_opened_behind">Chrome 에 엶: %1$s (문라이트를 끊으면 보임)</string>
+    <string name="web_refused">브라우저에 열 수 없는 주소: %1$s</string>
+    <string name="web_opened_behind">브라우저에 엶: %1$s (문라이트를 끊으면 보임)</string>
     <string name="web_denied">거절</string>
     <string name="web_too_long">너무 김 (%1$d 바이트 넘음)</string>
     <string name="web_no_address">주소가 없음</string>
-    <string name="web_only_http">Chrome 에 열 수 없는 주소 (http·https 만)</string>
+    <string name="web_only_http">브라우저에 열 수 없는 주소 (http·https 만)</string>
 
     <!-- 설정 파일을 가져오지 못한 까닭 (settings/SettingsFile)과 게스트에 보이는 마이크 이름 (gui/GuiService) -->
     <string name="settings_file_wrong">Pocketop 설정 파일이 아니에요 (deck-settings.json 을 골라 주세요)</string>

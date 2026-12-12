@@ -1,0 +1,110 @@
+#!/bin/bash
+# 기본 데스크탑 시험 (#25, 결정 60·93): 우분투·폰 없이, 몇 초. 새로 깔면 KDE 기본이고, 손질을 쓰던 데스크탑은 그대로인지.
+#  1. deck-desktop 을 가짜 KDE 명령으로 끝까지 돌린다: 새 홈, 예전 홈, 예전에 깐 데스크탑, 다시 켠 새 홈
+#  2. deck-desktop-install 의 같은 판정, Firefox 설치가 실패해도 설치가 이어지는지 (규칙 글)
+#  3. deck-firefox-install: 저장소·키·우분투의 snap 껍데기 막기, 실패하면 1
+#  4. deck-browser: 앱이 데스크탑 밖에서 불러도 세션 환경으로 열고, BROWSER 로 되돌아오지 않는다
+# 진짜 데스크탑에서의 확인은 docs/DEBUGGING.md "기본 데스크탑".
+# usage: tools/rootfs/desktop-default-test.sh   하나라도 틀리면 1
+# shellcheck disable=SC2016  # 작은따옴표 안의 $ 는 가짜 명령이 펼친다
+set -uo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+A=$root/guest/assets/linux R=$root/guest/rootfs
+fail=0
+eq() { if [ "$2" = "$3" ]; then echo "ok   $1"; else printf 'FAIL %s\n  기대: %q\n  실제: %q\n' "$1" "$2" "$3"; fail=1; fi; }
+has() { case $3 in *"$2"*) echo "ok   $1" ;; *) echo "FAIL $1: '$2' 가 없음: $3"; fail=1 ;; esac; }
+
+# 게스트의 절대 경로를 임시 폴더로 옮긴 사본. 나머지 명령은 이름만 적는 가짜
+G=$t/guest; mkdir -p "$G/bin"
+moved() { # moved <스크립트>
+  sed -E "s#(^|[^A-Za-z0-9_.}\"])/(usr/(local|share|bin)|etc|var|opt|tmp|run)/#\1$G/\2/#g" "$1"
+}
+for c in kwriteconfig6 kreadconfig6 xdg-settings dbus-run-session xdg-open kstart apt-get dpkg-query; do
+  printf '#!/bin/bash\necho "%s $*" >> "%s/calls"\n' "$c" "$t" > "$G/bin/$c"
+done
+printf '#!/bin/bash\nexit 0\n' > "$G/bin/ghostty"
+chmod +x "$G/bin/"*
+UPD=$G/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates
+fresh() { # 깨끗한 게스트: 예전 앱이 남긴 갱신 스크립트 하나와 남의 스크립트 하나
+  rm -rf "${G:?}"/{usr,etc,var} "${t:?}/home"
+  mkdir -p "$UPD" "$G/usr/local/bin" "$G/usr/local/share/applications" "$G/usr/local/share/deck" "$G/usr/share/plasma/desktoptheme/deck" "$G/etc" "$G/tmp" "$G/run" "$G/var/lib/deck" "$t/home"
+  cp -r "$R/usr/local/share/deck/desktop-tweaks" "$G/usr/local/share/deck/"
+  : > "$UPD/deck-old.js"; : > "$UPD/kde.js"
+  moved "$A/deck-desktop-tweaks.sh" > "$G/usr/local/bin/deck-desktop-tweaks"
+  moved "$A/deck-desktop.sh" > "$t/deck-desktop"
+}
+start() { # start: deck-desktop 한 번. 부른 것은 $t/calls
+  : > "$t/calls"
+  env -i HOME="$t/home" PATH="$G/bin:$PATH" XDG_RUNTIME_DIR="$G/run" LANG=ko_KR.UTF-8 LANGUAGE=ko bash "$t/deck-desktop" 1920 1080 > "$t/out" 2>&1
+  eq "$1: 데스크탑을 띄우는 데까지 간다" 1 "$(grep -c '^dbus-run-session ' "$t/calls")"
+}
+deck_updates() { find "$UPD" -name 'deck-*.js' | wc -l | tr -d ' '; }
+tweaked() { grep -cE 'TerminalApplication|deck-toggle|key name deck|deck-desktop-term|ModifierOnlyShortcuts|ElectricBorders|show-on-mouse-pos' "$t/calls"; }
+want=$(find "$R/usr/local/share/deck/desktop-tweaks/updates" -name 'deck-*.js' | wc -l | tr -d ' ')
+
+# 1. deck-desktop
+fresh; start "새 홈"
+eq "새 홈: 손질을 하나도 쓰지 않는다" 0 "$(tweaked)"
+eq "새 홈: Plasma 갱신 스크립트는 KDE 것만" "0 yes" "$(deck_updates) $([ -e "$UPD/kde.js" ] && echo yes)"
+eq "새 홈: 기본 브라우저를 건드리지 않는다" 0 "$(grep -c '^xdg-settings' "$t/calls")"
+has "새 홈: 한글 입력기는 남는다" "InputMethod" "$(cat "$t/calls")"
+eq "새 홈: 지킴이·클립보드 다리가 뜬다 (바탕 터미널은 아니다)" "deck-clip-bridge.desktop deck-plasmashell-keeper.desktop" "$(cd "$t/home/.config/autostart" && echo deck-*.desktop)"
+printf 'pack=x\nlook=ubuntu\n' > "$G/var/lib/deck/desktop-installed"
+start "새 홈 두 번째"
+eq "새로 깐 표시가 있으면 다음에도 기본 그대로" 0 "$(tweaked)"
+
+fresh; mkdir -p "$t/home/.local/share/applications"; : > "$t/home/.local/share/applications/deck-toggle-browser.desktop"
+printf 'pack=x\nlook=ubuntu\n' > "$G/var/lib/deck/desktop-installed"
+start "예전 홈"
+eq "예전 홈(우분투를 새로 깔아도): 손질이 그대로" yes "$([ "$(tweaked)" -gt 10 ] && echo yes)"
+eq "예전 홈: 갱신 스크립트를 넣는다" "$((want + 1))" "$(deck_updates)"
+eq "예전 홈: 켜 둔 표시를 남긴다" yes "$([ -e "$t/home/.config/deck/desktop-tweaks" ] && echo yes)"
+
+fresh; printf 'pack=x\nkde=x\n' > "$G/var/lib/deck/desktop-installed"
+start "예전에 깐 데스크탑"
+eq "예전에 깔고 아직 켜지 않은 데스크탑(Konsole 이 없다)도 손질 그대로" yes "$([ "$(tweaked)" -gt 10 ] && echo yes)"
+
+# Chrome: 깔았을 때만 실행 항목을 바꾸고, 없으면 정책 파일을 치운다
+fresh; mkdir -p "$G/etc/opt/chrome/policies/managed"; : > "$G/etc/opt/chrome/policies/managed/deck-memory.json"
+start "Chrome 없음"
+eq "Chrome 이 없으면 정책 파일도 빈 실행 항목도 없다" "" "$(find "$G/etc/opt/chrome" "$t/home/.local/share/applications" -type f)"
+eq "앱이 맞추는 파일에 /etc/opt/chrome 이 없다" "" "$(cd "$root" && git ls-files guest/rootfs/etc/opt)"
+
+# 2. 설치 스크립트
+fn() { sed -n '/^tweaks_wanted() {$/,/^}$/p' "$1"; }
+eq "판정 함수가 deck-desktop 과 deck-desktop-install 에서 같다" "$(fn "$A/deck-desktop.sh")" "$(fn "$R/usr/local/sbin/deck-desktop-install")"
+eq "판정 함수가 있다" 4 "$(fn "$A/deck-desktop.sh" | wc -l | tr -d ' ')"
+eq "Firefox 를 못 받아도 설치는 이어진다" 1 "$(grep -c '^/usr/local/sbin/deck-firefox-install || true$' "$R/usr/local/sbin/deck-desktop-install")"
+over=$R/usr/local/share/deck/desktop-overlay/etc/xdg
+eq "기본 모양은 Breeze Dark" "ColorScheme=BreezeDark" "$(grep '^ColorScheme=' "$over/kdeglobals")"
+eq "기본 브라우저는 Firefox deb" 2 "$(grep -c '^x-scheme-handler/https\{0,1\}=firefox.desktop$' "$over/mimeapps.list")"
+eq "Welcome Center 를 띄우지 않는다" "autoload=false" "$(sed -n '/^\[Module-kded_plasma_welcome\]$/{n;p}' "$over/kded5rc")"
+
+# 3. Firefox
+if command -v gpg > /dev/null; then
+  eq "저장소 키의 지문 = Mozilla 가 알리는 것" 35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3 \
+    "$(GNUPGHOME=$t gpg --show-keys --with-colons "$R/etc/apt/keyrings/packages.mozilla.org.asc" 2>/dev/null | sed -n 's/^fpr:*\([0-9A-F]*\):$/\1/p' | head -1)"
+else
+  eq "저장소 키의 sha256" 3ecc63922b7795eb23fdc449ff9396f9114cb3cf186d6f5b53ad4cc3ebfbb11f "$(sha256sum "$R/etc/apt/keyrings/packages.mozilla.org.asc" | cut -d' ' -f1)"
+fi
+fresh; mkdir -p "$G/etc/apt/sources.list.d" "$G/etc/apt/preferences.d" "$G/usr/bin"; : > "$G/usr/bin/startplasma-wayland"
+moved "$R/usr/local/sbin/deck-firefox-install" > "$t/ff"
+ff() { : > "$t/calls"; env -i PATH="$G/bin:$PATH" DECK_LANG="$1" bash "$t/ff" > "$t/out" 2>&1; echo $?; }
+eq "Firefox: 깔리면 0" 0 "$(ff en)"
+eq "Firefox: 영어면 언어팩 없이" "apt-get install -y --no-install-recommends firefox" "$(grep install "$t/calls")"
+ff ko > /dev/null; has "Firefox: 한국어면 언어팩도" "firefox firefox-l10n-ko" "$(cat "$t/calls")"
+has "Firefox: 키를 정해 둔다" "Signed-By: $G/etc/apt/keyrings/packages.mozilla.org.asc" "$(cat "$G/etc/apt/sources.list.d/mozilla.sources")"
+has "Firefox: 우분투의 snap 껍데기를 막는다" $'Pin: release o=Ubuntu\nPin-Priority: -1' "$(cat "$G/etc/apt/preferences.d/mozilla")"
+printf '#!/bin/bash\nexit 100\n' > "$G/bin/apt-get"
+eq "Firefox: 저장소를 못 받으면 1" 1 "$(ff en)"
+has "Firefox: 어떻게 다시 하는지 말한다" "Run deck-firefox-install later" "$(cat "$t/out")"
+
+# 4. deck-browser
+printf '#!/bin/bash\necho "$* BROWSER=${BROWSER-없음} DIRS=$XDG_CONFIG_DIRS W=$WAYLAND_DISPLAY"\n' > "$G/bin/xdg-open"
+printf 'declare -x DBUS_SESSION_BUS_ADDRESS="x"\ndeclare -x XDG_CONFIG_DIRS="/세션"\ndeclare -x WAYLAND_DISPLAY="wayland-1"\n' > "$G/run/deck-session-env"
+eq "deck-browser: 세션 환경으로 열고 BROWSER 는 비운다" "https://example.com/?a=1&b=2 BROWSER=없음 DIRS=/세션 W=wayland-1" \
+  "$(env -i PATH="$G/bin:$PATH" XDG_RUNTIME_DIR="$G/run" BROWSER=/usr/local/bin/deck-open WAYLAND_DISPLAY=wayland-0 bash "$A/deck-browser.sh" 'https://example.com/?a=1&b=2' 2>&1)"
+eq "deck-browser 가 기다리는 파일을 지킴이가 남긴다" 1 "$(grep -c '^E=${XDG_RUNTIME_DIR:-/run/deck}/deck-session-env$' "$A/deck-plasmashell-keeper.sh")"
+eq "앱이 넣는 스크립트에 deck-browser·deck-desktop-tweaks 가 있다" 1 "$(grep -c '"deck-browser", "deck-toggle", "deck-plasmashell-keeper", "deck-desktop-tweaks"' "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/gui/GuiService.java")"
+exit $fail

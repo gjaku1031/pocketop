@@ -31,6 +31,15 @@ EXTRA=(pulseaudio pulseaudio-utils dbus-x11 xdg-utils fonts-noto-color-emoji)
 # +droiddeck 판으로 묶어 둘 패키지: 우분투가 새 판을 내도 apt upgrade 가 패치 없는 것으로 바꾸지 않게
 HOLD=(kwin-common kwin-data kwin-wayland libkwin6 libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
 
+# 새로 깔면 우분투(KDE) 기본이고, 손질(ghostty 기본·맥 배치…)을 쓰던 데스크탑은 그대로 둔다 (#25). deck-desktop 의 것과 같은 함수
+tweaks_wanted() {
+  [ -e ~/.config/deck/desktop-tweaks ] || [ -e ~/.local/share/applications/deck-toggle-browser.desktop ] ||
+    { [ -s /var/lib/deck/desktop-installed ] && ! grep -q '^look=ubuntu$' /var/lib/deck/desktop-installed; }
+}
+if tweaks_wanted; then LOOK=tweaks; else LOOK=ubuntu; fi
+# 사용자가 더한 저장소나 Mozilla·Google 저장소가 고장 나도 우분투 목록은 받는다
+update() { apt-get update || apt-get update -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0; }
+
 if [ -s "$ASIDE/status" ]; then
   say "1/6 패키지 목록 합치기" "1/6 Merging package lists"
   python3 /usr/local/lib/deck/desktop_pack.py merge
@@ -65,7 +74,7 @@ dpkg --configure -a || true
 # 아래 apt·dpkg 가 도중에 실패해도 hold 가 풀린 채 남지 않게 끝날 때 다시 건다 (dpkg -i 는 hold 를 지운다).
 # SIGKILL(앱·프로세스가 죽음)이면 trap 이 돌지 못하지만, 다음 실행이 이 단계를 다시 지나며 끝에 hold 를 건다
 trap 'apt-mark hold "${HOLD[@]}" >/dev/null 2>&1 || true' EXIT
-apt-get update
+update
 # 먼저 깨진 의존성만 고친다 (apt 는 고칠 것이 남아 있으면 다른 패키지를 함께 받지 않는다). 그다음 Mesa 와 나머지.
 # 팩의 상태에는 런타임 패키지인 Mesa 가 없어, 여기서 우분투 저장소의 Mesa 가 먼저 깔린다. 우분투 판(resolute-updates 26.2.4)이
 # 우리 판(26.0.8+droiddeck1)보다 높으면 다음 줄은 내리기가 된다: --allow-downgrades 로 받은 deb 를 깐다.
@@ -89,16 +98,19 @@ if [ "$(cat "$MESA_STAMP" 2>/dev/null)" != "$mesa_now" ]; then
 fi
 apt-mark hold "${HOLD[@]}" >/dev/null
 
-say "5/6 Firefox 빼기, 기본 터미널 ghostty" "5/6 Removing Firefox, ghostty as the default terminal"
-apt-get purge -y firefox >/dev/null 2>&1 || true
-rm -f /etc/apt/sources.list.d/mozilla.sources /etc/apt/preferences.d/mozilla /etc/apt/apt.conf.d/20auto-upgrades /etc/apt/apt.conf.d/50unattended-upgrades
-# 터미널은 ghostty 하나: Konsole(#209, konsole-kpart 는 Dolphin·Kate 터미널 패널용으로 남김)과
-# 처음 rootfs 에 있던 foot(#277) 을 지운다
-if apt-get install -y --no-install-recommends ghostty >/dev/null; then
-  for p in konsole foot; do apt-get purge -y "$p" >/dev/null 2>&1 || true; done
-  update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/ghostty 60 >/dev/null
-else
-  t "   ghostty 설치 실패: 나중에 apt-get install ghostty" "   Couldn’t install ghostty: run apt-get install ghostty later"
+say "5/6 Firefox (Mozilla 저장소)" "5/6 Firefox (from the Mozilla repository)"
+rm -f /etc/apt/apt.conf.d/20auto-upgrades /etc/apt/apt.conf.d/50unattended-upgrades
+# 저장소를 못 받아도 데스크탑 설치는 끝까지 간다: 팩에 든 Firefox 가 이미 있다
+/usr/local/sbin/deck-firefox-install || true
+# 새로 깐 데스크탑의 터미널은 팩에 든 Konsole 이다. 손질을 쓰던 데스크탑만 ghostty 하나로 (#25): Konsole(#209, konsole-kpart 는
+# Dolphin·Kate 터미널 패널용으로 남김)과 처음 rootfs 에 있던 foot(#277) 을 지운다
+if [ $LOOK = tweaks ]; then
+  if apt-get install -y --no-install-recommends ghostty >/dev/null; then
+    for p in konsole foot; do apt-get purge -y "$p" >/dev/null 2>&1 || true; done
+    update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/ghostty 60 >/dev/null
+  else
+    t "   ghostty 설치 실패: 나중에 apt-get install ghostty" "   Couldn’t install ghostty: run apt-get install ghostty later"
+  fi
 fi
 
 say "6/6 라이브러리 경로·캐시" "6/6 Library paths and caches"
@@ -111,7 +123,8 @@ apt-get clean
 rm -rf "$DEBS"
 # 표시 (앱의 GuestState·guest status 가 읽는다). 팩을 풀 때 이미 있는 파일은 덮지 않아, 이미 깐 게스트에 새 판 팩으로
 # 다시 설치하면 KDE·KWin 은 처음 깐 팩의 것 그대로이고 Mesa 와 새 패키지만 바뀐다 (ADR-0024): 그래서 둘을 따로 적는다.
-#   pack = 이번에 돌린 팩, kde = KDE 파일을 깐 팩 (처음 설치), kwin = 깔린 kwin-wayland 판, mesa = Mesa deb 를 받은 릴리스
+#   pack = 이번에 돌린 팩, kde = KDE 파일을 깐 팩 (처음 설치), kwin = 깔린 kwin-wayland 판, mesa = Mesa deb 를 받은 릴리스,
+#   look = ubuntu(기본 그대로) · tweaks(손질을 쓰던 데스크탑, #25)
 # 예전 표시는 팩 이름(또는 날짜) 한 줄이었다
 mkdir -p /var/lib/deck
 MARK=/var/lib/deck/desktop-installed
@@ -119,6 +132,6 @@ kde=$PACK_ID
 if [ -s "$MARK" ]; then
   if grep -q '^kde=' "$MARK"; then kde=$(sed -n 's/^kde=//p' "$MARK" | head -1); else kde=$(head -1 "$MARK"); fi
 fi
-printf 'pack=%s\nkde=%s\nkwin=%s\nmesa=%s\n' "$PACK_ID" "$kde" "$(dpkg-query -W -f='${Version}' kwin-wayland 2>/dev/null)" "${MESA_URL##*/}" > "$MARK.new"
+printf 'pack=%s\nlook=%s\nkde=%s\nkwin=%s\nmesa=%s\n' "$PACK_ID" "$LOOK" "$kde" "$(dpkg-query -W -f='${Version}' kwin-wayland 2>/dev/null)" "${MESA_URL##*/}" > "$MARK.new"
 mv "$MARK.new" "$MARK"
 say "끝: 데스크탑 $PACK_ID (KDE $kde, Mesa ${MESA_URL##*/})" "Done: desktop $PACK_ID (KDE $kde, Mesa ${MESA_URL##*/})"

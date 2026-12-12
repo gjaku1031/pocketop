@@ -46,6 +46,11 @@ public final class DesktopPack {
             "etc/xdg/plasmarc",       // Theme name=Vapor
             "etc/xdg/konsolerc",      // DefaultProfile=Vapor.profile
             "etc/xdg/kwinrulesrc",    // Steam 키보드 창 규칙
+            // DroidDeck 로고가 든 배경과 글자 그림 (#25, docs/third-party.md)
+            "usr/share/wallpapers/DroidDeck/",
+            "usr/share/droiddeck/fastfetch/logo.txt",
+            // 작업 표시줄의 고정 아이콘을 Kate 하나로 바꾸는 Plasma 갱신 스크립트: 우분투 기본 그대로 둔다 (#25)
+            "usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/droiddeck-text-editor.js",
     };
 
     /**

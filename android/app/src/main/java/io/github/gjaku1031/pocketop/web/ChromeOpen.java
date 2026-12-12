@@ -7,7 +7,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
- * 주소를 게스트 Chrome 새 탭에 연다 (#139, #355, ADR-0031 결정 7): 폰 게스트의 xdg-open·BROWSER({@code @pocketop-open}, herdr 패널 링크 Ctrl+클릭 포함).
+ * 주소를 게스트 데스크탑의 기본 브라우저(새로 깔면 Firefox, #25) 새 탭에 연다 (#139, #355, ADR-0031 결정 4): 폰 게스트의 xdg-open·BROWSER({@code @pocketop-open}, herdr 패널 링크 Ctrl+클릭 포함).
  * 모니터를 데스크탑으로 바꾼다. 문라이트를 보는 중이면 그 화면은 두고(키가 PC 로 가서 돌아올 길이 다르다) 탭만 열고 폰에 알린다.
  * <p>
  * 화면 쪽 일은 좁은 {@link Port} 하나로 한다: 화면(Activity)이 붙은 동안만 port 가 있다 ({@link #attach}·{@link #detach}).
@@ -20,7 +20,7 @@ public final class ChromeOpen {
     public interface Port {
         /** 모니터에 문라이트가 앞인가 */
         boolean moonlightShown();
-        /** 게스트 Chrome 새 탭에 연다 (데스크탑·Chrome 이 아직이면 뜬 뒤에, GuiClient) */
+        /** 기본 브라우저 새 탭에 연다 (데스크탑·브라우저가 아직이면 뜬 뒤에, GuiClient) */
         void showChrome(String url);
         /** 모니터 앱을 데스크탑으로 */
         void showDesktop();
@@ -33,7 +33,7 @@ public final class ChromeOpen {
 
     /** {@link #open} 의 답 */
     @NotShown("디버그 web open 과 로그")
-    private static final String OPENED = "Chrome 에 엶", OPENED_BEHIND = "Chrome 에 엶 (문라이트 중: 탭만)", REFUSED = "열 수 없는 주소",
+    private static final String OPENED = "브라우저에 엶", OPENED_BEHIND = "브라우저에 엶 (문라이트 중: 탭만)", REFUSED = "열 수 없는 주소",
             NO_SCREEN = "Pocketop 화면이 없어 열지 못함";
 
     private Port port;
@@ -48,15 +48,15 @@ public final class ChromeOpen {
     public String open(String url) {
         Port p = port;
         if (!WebUrls.allowed(url)) {
-            Log.i(TAG, "Chrome 에 열 수 없는 주소: " + WebUrls.forLog(url));
+            Log.i(TAG, "브라우저에 열 수 없는 주소: " + WebUrls.forLog(url));
             if (p != null) p.notice(Notice.FAILED, Texts.get(R.string.web_refused, WebUrls.forLog(url)));
             return REFUSED;
         }
         if (p == null) {
-            Log.i(TAG, "Chrome 에 열지 못함 (Pocketop 화면이 없음): " + WebUrls.forLog(url));
+            Log.i(TAG, "브라우저에 열지 못함 (Pocketop 화면이 없음): " + WebUrls.forLog(url));
             return NO_SCREEN;
         }
-        Log.i(TAG, "Chrome 에 엶: " + WebUrls.forLog(url));
+        Log.i(TAG, "브라우저에 엶: " + WebUrls.forLog(url));
         if (p.moonlightShown()) {
             p.showChrome(url);
             p.notice(Notice.OPENED, Texts.get(R.string.web_opened_behind, WebUrls.host(url)));
