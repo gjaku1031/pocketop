@@ -1,0 +1,86 @@
+package io.github.gjaku1031.pocketop.input;
+
+import androidx.annotation.StringRes;
+
+import io.github.gjaku1031.pocketop.R;
+
+/**
+ * 고를 수 있는 키보드 배열 (#30, 결정 73·91). 게스트 KWin 이 키를 푸는 XKB 배열의 이름이다: 앱은 데스크탑에 키의 자리(스캔코드)만 보낸다.
+ * <p>
+ * 라틴 글자 배열만 둔다. 다른 글자(키릴·그리스 …)의 배열은 영문 배열과 바꿔 가며 써야 해서 배열 하나만 넘겨서는 영문을 칠 수 없다.
+ * 차례에 뜻이 있다: 글자가 똑같이 맞으면 앞의 것을 고른다 ({@link KeyboardLayoutMatch}).
+ * 줄을 더하거나 XKB 이름을 바꾸면 {@code tools/dev/keyboard-glyphs.py} 로 글자 표({@link KeyboardGlyphs})를 다시 만든다.
+ */
+public enum KeyboardLayout {
+    /** 한국어 키보드도 이것이다: 글자 자리가 같고 한글은 Pocketop 이 조합한다 */
+    US("us", "us", "", R.string.keyboard_layout_us),
+    US_INTL("us-intl", "us", "intl", R.string.keyboard_layout_us_intl),
+    GB("gb", "gb", "", R.string.keyboard_layout_gb),
+    DE("de", "de", "", R.string.keyboard_layout_de),
+    FR("fr", "fr", "", R.string.keyboard_layout_fr),
+    ES("es", "es", "", R.string.keyboard_layout_es),
+    IT("it", "it", "", R.string.keyboard_layout_it),
+    PT("pt", "pt", "", R.string.keyboard_layout_pt),
+    BR("br", "br", "", R.string.keyboard_layout_br),
+    LATAM("latam", "latam", "", R.string.keyboard_layout_latam),
+    CH("ch", "ch", "", R.string.keyboard_layout_ch),
+    CH_FR("ch-fr", "ch", "fr", R.string.keyboard_layout_ch_fr),
+    BE("be", "be", "", R.string.keyboard_layout_be),
+    NL("nl", "nl", "", R.string.keyboard_layout_nl),
+    DK("dk", "dk", "", R.string.keyboard_layout_dk),
+    NO("no", "no", "", R.string.keyboard_layout_no),
+    SE("se", "se", "", R.string.keyboard_layout_se),
+    FI("fi", "fi", "", R.string.keyboard_layout_fi),
+    IS("is", "is", "", R.string.keyboard_layout_is),
+    PL("pl", "pl", "", R.string.keyboard_layout_pl),
+    CZ("cz", "cz", "", R.string.keyboard_layout_cz),
+    SK("sk", "sk", "", R.string.keyboard_layout_sk),
+    HU("hu", "hu", "", R.string.keyboard_layout_hu),
+    RO("ro", "ro", "", R.string.keyboard_layout_ro),
+    HR("hr", "hr", "", R.string.keyboard_layout_hr),
+    SI("si", "si", "", R.string.keyboard_layout_si),
+    EE("ee", "ee", "", R.string.keyboard_layout_ee),
+    LV("lv", "lv", "", R.string.keyboard_layout_lv),
+    LT("lt", "lt", "", R.string.keyboard_layout_lt),
+    TR("tr", "tr", "", R.string.keyboard_layout_tr),
+    CA("ca", "ca", "", R.string.keyboard_layout_ca),
+    JP("jp", "jp", "", R.string.keyboard_layout_jp),
+    DVORAK("dvorak", "us", "dvorak", R.string.keyboard_layout_dvorak),
+    COLEMAK("colemak", "us", "colemak", R.string.keyboard_layout_colemak);
+
+    /** 설정에 저장하는 값. 바꾸지 않는다 */
+    public final String id;
+    /** XKB 배열과 변형 (변형이 없으면 "") */
+    public final String xkbLayout, xkbVariant;
+    @StringRes public final int label;
+
+    KeyboardLayout(String id, String xkbLayout, String xkbVariant, int label) {
+        this.id = id; this.xkbLayout = xkbLayout; this.xkbVariant = xkbVariant; this.label = label;
+    }
+
+    /** 설정 값의 배열. 모르는 값이면 null */
+    public static KeyboardLayout of(String id) {
+        for (KeyboardLayout l : values()) if (l.id.equals(id)) return l;
+        return null;
+    }
+
+    /**
+     * 게스트에 넘길 배열: 사용자가 고른 값이 늘 먼저다 (결정 91). 고르지 않았으면({@link #AUTO}) 안드로이드에서 읽은 것,
+     * 읽지 못했으면 미국 배열.
+     * @param setting  설정 값 ({@link #AUTO} 나 {@link #id})
+     * @param detected 안드로이드의 배열에서 알아낸 것 ({@link KeyboardLayoutMatch}), 모르면 null
+     */
+    public static KeyboardLayout effective(String setting, KeyboardLayout detected) {
+        KeyboardLayout chosen = of(setting);
+        return chosen != null ? chosen : detected != null ? detected : US;
+    }
+
+    /** 설정 값: 안드로이드의 물리 키보드 배열을 따른다 */
+    public static final String AUTO = "auto";
+
+    /** 게스트 도우미({@code deck-keyboard-layout})와 컴포지터 프로세스에 넘기는 꼴: "de", "ch:fr" */
+    public String xkb() { return xkbVariant.isEmpty() ? xkbLayout : xkbLayout + ":" + xkbVariant; }
+
+    /** 자리마다 찍히는 글자: 기본·Shift·AltGr ({@link KeyboardGlyphs}) */
+    String[] glyphs() { return KeyboardGlyphs.of(id); }
+}

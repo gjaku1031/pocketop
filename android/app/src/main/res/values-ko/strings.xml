@@ -1175,4 +1175,42 @@
     <string name="settings_ubuntu_size">용량</string>
     <string name="settings_ubuntu_measuring">재는 중…</string>
     <string name="settings_ubuntu_later">종료할 때 해요</string>
+
+    <!-- 키보드 배열 (input/KeyboardLayout, #30) -->
+    <string name="setting_keyboard_layout">키보드 배열</string>
+    <string name="keyboard_layout_auto">안드로이드 설정 따름</string>
+    <string name="keyboard_layout_us">영어 (미국) · 한국어</string>
+    <string name="keyboard_layout_us_intl">영어 (미국, 국제)</string>
+    <string name="keyboard_layout_gb">영어 (영국)</string>
+    <string name="keyboard_layout_de">독일어</string>
+    <string name="keyboard_layout_fr">프랑스어</string>
+    <string name="keyboard_layout_es">스페인어</string>
+    <string name="keyboard_layout_it">이탈리아어</string>
+    <string name="keyboard_layout_pt">포르투갈어</string>
+    <string name="keyboard_layout_br">포르투갈어 (브라질)</string>
+    <string name="keyboard_layout_latam">스페인어 (라틴 아메리카)</string>
+    <string name="keyboard_layout_ch">독일어 (스위스)</string>
+    <string name="keyboard_layout_ch_fr">프랑스어 (스위스)</string>
+    <string name="keyboard_layout_be">벨기에</string>
+    <string name="keyboard_layout_nl">네덜란드어</string>
+    <string name="keyboard_layout_dk">덴마크어</string>
+    <string name="keyboard_layout_no">노르웨이어</string>
+    <string name="keyboard_layout_se">스웨덴어</string>
+    <string name="keyboard_layout_fi">핀란드어</string>
+    <string name="keyboard_layout_is">아이슬란드어</string>
+    <string name="keyboard_layout_pl">폴란드어</string>
+    <string name="keyboard_layout_cz">체코어</string>
+    <string name="keyboard_layout_sk">슬로바키아어</string>
+    <string name="keyboard_layout_hu">헝가리어</string>
+    <string name="keyboard_layout_ro">루마니아어</string>
+    <string name="keyboard_layout_hr">크로아티아어</string>
+    <string name="keyboard_layout_si">슬로베니아어</string>
+    <string name="keyboard_layout_ee">에스토니아어</string>
+    <string name="keyboard_layout_lv">라트비아어</string>
+    <string name="keyboard_layout_lt">리투아니아어</string>
+    <string name="keyboard_layout_tr">터키어</string>
+    <string name="keyboard_layout_ca">프랑스어 (캐나다)</string>
+    <string name="keyboard_layout_jp">일본어</string>
+    <string name="keyboard_layout_dvorak">드보락</string>
+    <string name="keyboard_layout_colemak">콜맥</string>
 </resources>
