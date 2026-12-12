@@ -10,6 +10,8 @@ import io.github.gjaku1031.pocketop.text.TestTexts;
 
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,6 +44,20 @@ class ConsentTest {
         assertEquals(want, got);
         assertEquals(List.copyOf(want.keySet()), List.copyOf(got.keySet()));
         assertEquals(List.of("로그인할 때 자동으로 실행", "자동으로 실행되는 명령"), loud(Examples.one("ssh")));
+    }
+
+    /** 폰에서 견줄 것: 예제 확장 hello 의 확인창은 이 줄들이다 (extensions/examples/hello) */
+    @Test void 예제_확장_hello_의_확인창() throws Exception {
+        Map<String, List<String>> want = new LinkedHashMap<>();
+        want.put("apt 로 설치하는 패키지", List.of("figlet"));
+        want.put("홈 폴더의 파일", List.of("~/.local/share/applications/hello-example.desktop — 새로 만들어요"));
+        want.put("시스템 파일", List.of("/etc/profile.d/hello-example.sh — 새로 만들어요"));
+        want.put("로그인할 때 자동으로 실행", List.of("/etc/profile.d/hello-example.sh"));
+        want.put("스크립트 실행", List.of("설치할 때: install.sh"));
+        want.put("자동으로 실행되는 명령", List.of("우분투가 켜질 때마다: hello-example started", "위젯 since, 보이는 동안 60초마다: hello-example since"));
+        want.put("누르거나 설정을 바꾸면 실행되는 명령", List.of("타일 hello: hello-example show", "위젯 since: hello-example show"));
+        want.put("터미널에 더하는 명령", List.of("hello-example"));
+        assertEquals(want, lines(Manifest.map(StrictJson.parse(Files.readAllBytes(Path.of("../../extensions/examples/hello/extension.json"))))));
     }
 
     @Test void 파일과_스크립트와_시작할_때_도는_명령() {

@@ -19,6 +19,8 @@ import java.util.Map;
 class StrictJsonTest {
     private static Object parse(String s) throws BadManifestException { return StrictJson.parse(s.getBytes(StandardCharsets.UTF_8)); }
 
+    private static void rejected(String s) { rejected(s.getBytes(StandardCharsets.UTF_8)); }
+
     private static void rejected(byte[] raw) {
         assertEquals("file", assertThrows(BadManifestException.class, () -> StrictJson.parse(raw)).problems.get(0).rule());
     }
@@ -42,7 +44,7 @@ class StrictJsonTest {
     @ValueSource(strings = {"", " ", "{", "[1", "{\"a\":1,}", "[1,]", "{a:1}", "{'a':1}", "{\"a\"=1}", "{\"a\":1;\"b\":2}", "// 주석\n{}", "{} #", "/* */{}",
             "{\"a\":b}", "TRUE", "nul", "NaN", "Infinity", "-", "01", "+1", "1.", ".5", "1e", "0x10", "\"열림", "\"줄\n바꿈\"", "\"\\x41\"", "\"\\u00g0\"",
             "\"\\u００４１\"", "\"\\u12\"", "{}{}", "[1 2]", "{\"a\":1 \"b\":2}", "\u00a0{}", "{\"id\":\"a\",\"id\":\"b\"}", "[{\"a\":1,\"\\u0061\":1}]"})
-    void JSON_이_아니면_거절한다(String s) { rejected(s.getBytes(StandardCharsets.UTF_8)); }
+    void JSON_이_아니면_거절한다(String s) { rejected(s); }
 
     @Test void 글자_꼴이_어긋나면_거절한다() {
         rejected(new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF, '{', '}'});
@@ -56,10 +58,12 @@ class StrictJsonTest {
         byte[] full = ("\"" + "a".repeat(StrictJson.MAX_BYTES - 2) + "\"").getBytes(StandardCharsets.UTF_8);
         assertEquals(StrictJson.MAX_BYTES - 2, ((String) StrictJson.parse(full)).length());
         rejected(("\"" + "a".repeat(StrictJson.MAX_BYTES - 1) + "\"").getBytes(StandardCharsets.UTF_8));
-        assertTrue(parse("[".repeat(StrictJson.MAX_DEPTH - 1) + "1" + "]".repeat(StrictJson.MAX_DEPTH - 1)) instanceof List);
-        rejected(("[".repeat(StrictJson.MAX_DEPTH) + "1" + "]".repeat(StrictJson.MAX_DEPTH)).getBytes(StandardCharsets.UTF_8));
-        rejected("[".repeat(200_000).getBytes(StandardCharsets.UTF_8));
+        assertTrue(parse("[".repeat(StrictJson.MAX_DEPTH) + "1" + "]".repeat(StrictJson.MAX_DEPTH)) instanceof List);
+        rejected("[".repeat(StrictJson.MAX_DEPTH + 1) + "]".repeat(StrictJson.MAX_DEPTH + 1));
+        rejected("[".repeat(200_000));
         assertEquals(new BigInteger("9".repeat(StrictJson.MAX_NUMBER)), parse("9".repeat(StrictJson.MAX_NUMBER)));
-        rejected("9".repeat(StrictJson.MAX_NUMBER + 1).getBytes(StandardCharsets.UTF_8));
+        rejected("9".repeat(StrictJson.MAX_NUMBER + 1));
+        assertEquals(1e308, parse("1e308"));
+        for (String huge : List.of("1e309", "-1e999", "{\"x-a\": 1.5E+400}")) rejected(huge);
     }
 }

@@ -16,6 +16,7 @@ usage: tools/ci/ext-manifest-check.py <extension.json | 묶음 폴더> ...   틀
 """
 import hashlib
 import json
+import math
 import os
 import re
 import stat
@@ -28,11 +29,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "extensions/schema/extension-v1.schema.json"
 EXAMPLES = ROOT / "extensions/schema/examples"
+INSTALLABLE = ROOT / "extensions/examples"   # 깔 수 있는 예제 확장
 SPEC = ROOT / "docs/extension-spec.md"
 MANIFEST = "extension.json"
 
 MAX_MANIFEST = 256 * 1024
-MAX_DEPTH = 64     # 값이 겹치는 깊이
+MAX_DEPTH = 32     # 객체와 배열이 겹치는 깊이
 MAX_NUMBER = 64    # 수 하나의 글자 수
 MAX_BUNDLE = 8 * 1024 * 1024
 MAX_FILES = 2000
@@ -97,12 +99,15 @@ def load(path):
         def read(digits):
             if len(digits) > MAX_NUMBER:
                 raise Problem(f"너무 긴 수: {MAX_NUMBER} 글자까지")
-            return kind(digits)
+            value = kind(digits)
+            if math.isinf(value):
+                raise Problem(f"너무 큰 수: {digits}")
+            return value
         return read
 
     def walk(value, depth=1):
         """앱의 읽기(StrictJson)와 같은 상한. 짝 없는 대리 글자는 UTF-8 로 적을 수 없는데 파이썬은 받아들인다"""
-        if depth > MAX_DEPTH:
+        if depth > MAX_DEPTH and isinstance(value, (dict, list)):
             raise Problem(f"너무 깊게 겹친 값: {MAX_DEPTH} 겹까지")
         if isinstance(value, str) and any("\ud800" <= c <= "\udfff" for c in value):
             raise Problem("글에 짝 없는 대리 글자")
@@ -465,15 +470,14 @@ def bundle_files(folder):
     try:
         listed = subprocess.run(["git", "-C", str(folder), "ls-files", "-s", "-z", "--", "."],
                                 capture_output=True, check=True).stdout.decode("utf-8")
-        top = subprocess.run(["git", "-C", str(folder), "rev-parse", "--show-prefix"], capture_output=True, check=True).stdout.decode().strip()
     except (subprocess.CalledProcessError, OSError, UnicodeDecodeError):
         listed = None
     if listed:
         for entry in listed.split("\0"):
             if not entry:
                 continue
-            meta, name = entry.split("\t", 1)
-            mode, rel = meta.split()[0], name[len(top):]
+            meta, rel = entry.split("\t", 1)   # 이름은 folder 기준으로 나온다
+            mode = meta.split()[0]
             if mode not in ("100644", "100755"):
                 problems.append(f"{rel}: 보통 파일이 아님 (git 권한 {mode}: 링크·하위 모듈은 넣을 수 없다)")
                 continue
@@ -700,7 +704,8 @@ def selftest():
         for name, raw in (("bom", b"\xef\xbb\xbf" + good), ("duplicate-key", b'{"id": "a", "id": "b"}'),
                           ("latin1", good.replace(b"Hello", b"H\xe9llo")), ("nan", b'{"size": NaN}'),
                           ("not-json", b"id: ssh\n"), ("lone-surrogate", b'{"id": "\\udc80"}'),
-                          ("too-deep", b"[" * MAX_DEPTH + b"1" + b"]" * MAX_DEPTH), ("long-number", b"9" * (MAX_NUMBER + 1)),
+                          ("too-deep", b"[" * (MAX_DEPTH + 1) + b"]" * (MAX_DEPTH + 1)), ("very-deep", b"[" * 100000),
+                          ("long-number", b"9" * (MAX_NUMBER + 1)), ("infinite", b'{"x-a": 1e999}'),
                           ("too-big", b'{"x-pad": "' + b"a" * MAX_MANIFEST + b'"}')):
             path = Path(tmp) / f"{name}.json"
             path.write_bytes(raw)
@@ -768,6 +773,14 @@ def selftest():
         (b / ASSETS / "big.bin").write_bytes(b"0")
         if not any(ASSETS in e[2] for e in check_bundle(schema, b)[1]):
             fail("묶음: assets/ 폴더가 걸려야 함")
+
+    # 깔 수 있는 예제 확장은 묶음째 통과해야 한다
+    bundles = sorted(p.parent for p in INSTALLABLE.glob(f"*/{MANIFEST}"))
+    if not bundles:
+        fail(f"{INSTALLABLE.relative_to(ROOT)} 에 확장이 없음")
+    for b in bundles:
+        for at, rule, text in check_bundle(schema, b)[1]:
+            fail(f"예제 확장 {b.name}: {at} [{rule}] {text}")
 
     ranges = load(EXAMPLES / "ranges.json")
     for row in ranges:

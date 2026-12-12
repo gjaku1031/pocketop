@@ -9,7 +9,7 @@
   pkt-solo, pkt-user               혼자인 패키지, 사람이 먼저 깔아 둔 패키지
   pkt-up 1.0 → 2.0 ← pkt-need      깔려 있던 패키지(1.0)를 올리게 만드는 패키지. 판마다 파일 이름이 다르다
   pkt-conf                         설정 파일이 든 패키지. 시험 전부터 설정만 남은 상태(rc)다
-  그리고 extensions/schema/examples 의 manifest 가 적은 이름마다 빈 패키지 하나
+  그리고 extensions/schema/examples 와 extensions/examples 의 manifest 가 적은 이름마다 빈 패키지 하나
 
 모든 시험의 끝은 같다: 패키지 집합과 파일(경로·내용)이 시험 전과 같은가.
 """
@@ -29,6 +29,7 @@ sys.dont_write_bytecode = True
 REPO = os.environ.get("POCKETOP_REPO", "/repo")
 ENGINE = os.path.join(REPO, "guest/rootfs/usr/local/lib/deck/ext_engine.py")
 EXAMPLES = os.path.join(REPO, "extensions/schema/examples")
+INSTALLABLE = os.path.join(REPO, "extensions/examples")
 HOME = "/home/ubuntu"
 DEBS = "/srv/pkt-repo"
 STATE = HOME + "/.local/state/pocketop"
@@ -84,7 +85,7 @@ def deb(name, depends="", postinst=None, version="9999:1.0", files=None, conffil
 def make_repo():
     os.makedirs(DEBS, exist_ok=True)
     names = {"pkt-solo", "pkt-user"}
-    for f in glob.glob(EXAMPLES + "/*/extension.json"):
+    for f in glob.glob(EXAMPLES + "/*/extension.json") + glob.glob(INSTALLABLE + "/*/extension.json"):
         p = load(f).get("permissions", {})
         names.update(p.get("apt", []) + p.get("scriptPackages", []))
     for n in sorted(names):
@@ -258,6 +259,36 @@ class EngineTest(unittest.TestCase):
                     shutil.rmtree(STATE + "/ext/" + m["id"], ignore_errors=True)
                     shutil.rmtree(CONFIG + "/ext/" + m["id"], ignore_errors=True)
                 self.same(m["id"])
+
+    def test_installable_examples(self):
+        """깔 수 있는 예제 확장: 제 스크립트 그대로 깔고, 내놓은 명령을 사람의 셸에서 부르고, 지운다"""
+        paths = sorted(glob.glob(INSTALLABLE + "/*/extension.json"))
+        self.assertTrue(paths)
+        for path in paths:
+            m, b = load(path), os.path.dirname(path)
+            with self.subTest(example=m["id"]):
+                want = sh([sys.executable, os.path.join(REPO, "tools/ci/ext-manifest-check.py"), "--digest", b]).strip()
+                engine("check", b, check=0)
+                res = engine("install", b, "--digest", want, check=0)[1]["result"]
+                self.assertEqual([[], [], []], [res[k] for k in ("undeclaredFiles", "undeclaredPackages", "touched")], res)
+                for f in m["permissions"].get("files", []):
+                    self.assertTrue(os.path.lexists(f["path"].replace("~", HOME, 1)), f)
+                for c in m.get("commands", []):
+                    self.assertTrue(os.access("/opt/pocketop/bin/" + c, os.X_OK), c)
+                if m["id"] == "example.hello":
+                    self.check_hello()
+                engine("uninstall", m["id"], "--purge", check=0)
+                self.same(m["id"])
+
+    def check_hello(self):
+        """위젯의 값은 켜질 때 도는 명령이 적은 때이고, 인사말은 기기의 언어를 따른다"""
+        hello = "/opt/pocketop/bin/hello-example"
+        self.assertEqual("—", sh([hello, "since"]).strip())
+        sh([hello, "started"])
+        self.assertRegex(sh([hello, "since"]).strip(), r"^\d\d:\d\d$")
+        self.assertEqual("Hello from Pocketop", sh("LANG=en_US.UTF-8 %s line" % hello).strip())
+        self.assertEqual("Pocketop 에서 인사드려요", sh("LANG=ko_KR.UTF-8 %s line" % hello).strip())
+        self.assertEqual("", sh("sh -c '. /etc/profile.d/hello-example.sh; echo -n' || true"), "터미널이 아니면 로그인이 조용하다")
 
     # ----- 사용자가 고친 파일 -----
     def test_user_changed_files(self):
