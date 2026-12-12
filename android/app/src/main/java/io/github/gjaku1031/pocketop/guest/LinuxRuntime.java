@@ -83,6 +83,8 @@ public final class LinuxRuntime {
         } catch (IOException e) {
             Log.w(TAG, "hostname", e);
         }
+        syncTimeZone();
+        installScript(r, "deck-timezone", "usr/local/lib/deck/timezone.sh");
         installScript(r, "deck-open");
         installScript(r, "deck-mcp");
         // 모니터의 herdr TUI (#334): 껍데기와, 정적 herdr 가 훅 없이 부르는 ssh
@@ -100,6 +102,17 @@ public final class LinuxRuntime {
         // 상단 바 Claude 사용량 (원본 tools/usage/claude-usage-store.py, usage/GuestClaudeUsage)
         installScript(r, "deck-claude-usage", "usr/local/lib/deck/claude-usage-store.py");
         prepared = true;
+    }
+
+    /** 우분투의 시간대 파일을 폰의 시간대로 ({@link GuestTimeZone}, #61). 우분투가 없으면 아무것도 하지 않는다 */
+    public static synchronized void syncTimeZone() {
+        if (!available()) return;
+        String id = java.util.TimeZone.getDefault().getID();
+        try {
+            if (GuestTimeZone.sync(root(), id)) Log.i(TAG, "우분투 시간대 " + id);
+        } catch (IOException e) {
+            Log.w(TAG, "우분투 시간대", e);
+        }
     }
 
     /** 게스트를 쓸 수 있고 준비({@link #prepare}: 계정·게스트 파일·deck-open·deck-mcp)가 됐는지. 안 됐으면 지금 준비한다 */
@@ -429,8 +442,10 @@ public final class LinuxRuntime {
         e.put("TERM", "xterm-256color");
         e.put("COLORTERM", "truecolor");
         e.put("TMPDIR", "/tmp");
-        // 시간대: 폰 설정을 따라간다 (게스트 시계가 UTC 로 나오던 것)
+        // 시간대: 폰 설정을 따라간다 (게스트 시계가 UTC 로 나오던 것). DECK_TZ = 앱이 준 값이라는 표시:
+        // 셸은 TZ 가 이것과 같을 때만 바뀐 시간대로 고친다 (guest/assets/linux/deck-timezone, #61)
         e.put("TZ", java.util.TimeZone.getDefault().getID());
+        e.put("DECK_TZ", e.get("TZ"));
         // 게스트가 여는 주소는 Deck 을 거쳐 모니터의 게스트 Chrome 새 탭으로 (#139, #355): xdg-open 은 화면(DISPLAY·WAYLAND_DISPLAY)이
         // 없으면 BROWSER 를 쓴다. 데스크탑 안은 deck-desktop.sh 가 Chrome(deck-chrome)으로 바로 바꾼다
         e.put("BROWSER", "/usr/local/bin/deck-open");

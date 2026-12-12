@@ -7,6 +7,9 @@ export VK_ICD_FILENAMES=$ICD
 export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink LIBGL_KOPPER_DRI2=true MESA_DISK_CACHE_DATABASE=1
 # KGSL 가짜 렌더 노드용 보조 (drmGetVersion·dmabuf 핸들)
 [ -e /usr/local/lib/libdeckgpu.so ] && export LD_PRELOAD="$LD_PRELOAD:/usr/local/lib/libdeckgpu.so"
+# 데스크탑이 뜬 뒤 폰의 시간대가 바뀌었을 수 있다 (#61)
+# shellcheck source=/dev/null
+[ -r /usr/local/lib/deck/timezone.sh ] && . /usr/local/lib/deck/timezone.sh
 FLAGS=(--ozone-platform=wayland --no-sandbox --test-type --no-first-run --no-default-browser-check
        --password-store=basic --start-maximized --lang=ko --enable-wayland-ime --wayland-text-input-version=3)
 GPU=(--ignore-gpu-blocklist --enable-gpu-rasterization --use-gl=angle --use-angle=gl)

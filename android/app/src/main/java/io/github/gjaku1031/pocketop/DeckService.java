@@ -74,6 +74,8 @@ public class DeckService extends Service {
         io.github.gjaku1031.pocketop.camera.CameraFeed.get(app).start();
         // 게스트 herdr 알림 소켓 (#412): 데스크탑 ghostty·폰 터미널 안 herdr 의 알림. Activity 가 없어도 받는다
         Session.get(app).listenAlerts();
+        // 켜 둔 우분투 셸도 폰의 시간대를 따르게 (#61)
+        zoneOff = TimeZoneWatch.on(app, () -> new Thread(io.github.gjaku1031.pocketop.guest.LinuxRuntime::syncTimeZone, "deck-timezone").start());
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -125,8 +127,12 @@ public class DeckService extends Service {
         }
     }
 
+    /** 시간대 듣기를 그만두는 것 */
+    private Runnable zoneOff;
+
     @Override public void onDestroy() {
         running = false;
+        if (zoneOff != null) { zoneOff.run(); zoneOff = null; }
         io.github.gjaku1031.pocketop.update.Updater.get(this).stopPeriodic();
         if (wake != null) { wake.release(); wake = null; }
         super.onDestroy();

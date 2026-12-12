@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.Locale;
@@ -12,25 +13,27 @@ class SideClockTest {
     // 2026-11-27T20:49:00Z = 서울 2026-11-28 05:49 토요일
     private static final long SAT_0549 = 1795812540000L;
 
-    @Test void 서울_시각과_한글_요일_상단_바와_같다() {
-        assertEquals("11.28 05:49 (토)", SideClock.format(SAT_0549));
+    private final TimeZone zone = TimeZone.getDefault();
+    private final Locale locale = Locale.getDefault();
+
+    @AfterEach void back() {
+        TimeZone.setDefault(zone);
+        Locale.setDefault(locale);
+    }
+
+    private static String at(String id, long ms) {
+        TimeZone.setDefault(TimeZone.getTimeZone(id));
+        return SideClock.format(ms);
+    }
+
+    @Test void 기기의_시간대로_한글_요일_상단_바와_같다() {
+        assertEquals("11.28 05:49 (토)", at("Asia/Seoul", SAT_0549));
+        assertEquals("11.27 12:49 (금)", at("America/Los_Angeles", SAT_0549), "켜 둔 채 시간대가 바뀌면 다음에 그릴 때 따라간다 (#61)");
+        assertEquals("11.28 05:49 (토)", at("Asia/Seoul", SAT_0549), "되돌리면 다시 한국 시간");
     }
 
     @Test void 오후는_24시간제_한자리_달은_0을_채움() {
         // 2026-03-02T14:05:00Z = 서울 2026-03-02 23:05 월요일
-        assertEquals("03.02 23:05 (월)", SideClock.format(1772460300000L));
-    }
-
-    @Test void 폰_시간대와_언어가_달라도_같다() {
-        TimeZone tz = TimeZone.getDefault();
-        Locale loc = Locale.getDefault();
-        try {
-            TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles"));
-            Locale.setDefault(Locale.KOREA);
-            assertEquals("11.28 05:49 (토)", SideClock.format(SAT_0549));
-        } finally {
-            TimeZone.setDefault(tz);
-            Locale.setDefault(loc);
-        }
+        assertEquals("03.02 23:05 (월)", at("Asia/Seoul", 1772460300000L));
     }
 }

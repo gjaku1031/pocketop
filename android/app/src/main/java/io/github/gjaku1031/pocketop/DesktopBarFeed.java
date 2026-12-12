@@ -49,6 +49,8 @@ final class DesktopBarFeed {
     /** 글을 재는 붓 (그리지 않음) */
     private final CanvasPaint measure = new CanvasPaint();
     private boolean started;
+    /** 시간대 듣기를 그만두는 것 (started 인 동안) */
+    private Runnable zoneOff;
     /** 위젯에 열린 창 (connect·machine·usage, 없으면 null) */
     private String open;
     /** 연결 창이 열린 동안의 줄 차례 (열 때 정한다, 닫혔으면 null) */
@@ -69,12 +71,21 @@ final class DesktopBarFeed {
     }
 
     /** 모니터 화면이 생김: 들여다보기를 시작하고 위젯의 창 소식을 듣는다 */
-    void start() {
+    void start(android.content.Context app) {
         if (started) return;
         started = true;
         watch.start();
         directory.start();
         link.start();
+        zoneOff = TimeZoneWatch.on(app, this::zoneChanged);
+        changed();
+    }
+
+    /** 폰의 시간대가 바뀜 (#61): 창의 '확인 20:10:05' 같은 시각도 다시 그린다 */
+    private void zoneChanged() {
+        connectKey = null;
+        machineKey = null;
+        panels[2] = null;
         changed();
     }
 
@@ -86,6 +97,7 @@ final class DesktopBarFeed {
         watch.setFast(false);
         directory.stop();
         directory.setFast(false);
+        zoneOff.run();
     }
 
     /** 위젯의 창이 열림·닫힘 ({@link DesktopBarLink}, 바뀔 때와 열린 동안 박자마다). which = connect·machine·usage, 닫히면 null */
@@ -130,7 +142,7 @@ final class DesktopBarFeed {
             panels[2] = DesktopBar.panel(measure, UsageDetail.W, p -> UsageDetail.render(p, 0, 0, u, el), usageAt(u, now, el));
         }
         file.write(DesktopBar.body(measure, target, failing, TopBarLine.machine(target, stats, failing), TopBarLine.usage(u),
-                TopBarLine.clock(now), panels, anim(stats, failing)), now);
+                TopBarLine.clock(now), TopBarLine.zone(now), panels, anim(stats, failing)), now);
     }
 
     /**

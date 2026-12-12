@@ -68,9 +68,14 @@ PlasmoidItem {
     FontLoader { source: "file:///usr/local/share/deck/fonts/Pretendard-Bold.otf" }
     readonly property string family: fontRegular.status === FontLoader.Ready ? fontRegular.font.family : Kirigami.Theme.defaultFont.family
 
-    /** "12.06 17:13 (일)": 한국 시간 (android TopBarLine.clock 과 같은 꼴, 서울은 서머타임이 없다) */
+    /**
+     * "12.06 17:13 (일)": 폰의 시간대 (android TopBarLine.clock 과 같은 꼴, #61). 차이는 앱이 준다 (bar.zone = [지금, 다음에 바뀌는 때, 그 뒤],
+     * TopBarLine.zone): 떠 있는 plasmashell 의 시간대는 뜰 때 굳는다. 값이 아직 없으면 그 굳은 것으로
+     */
     function clock(ms) {
-        const d = new Date(ms + 9 * 3600 * 1000), p = n => (n < 10 ? "0" : "") + n;
+        const z = bar && bar.zone;
+        const offset = !z ? -new Date(ms).getTimezoneOffset() * 60000 : z[1] && ms >= z[1] ? z[2] : z[0];
+        const d = new Date(ms + offset), p = n => (n < 10 ? "0" : "") + n;
         return p(d.getUTCMonth() + 1) + "." + p(d.getUTCDate()) + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes())
                 + " (" + "일월화수목금토"[d.getUTCDay()] + ")";
     }
@@ -82,7 +87,7 @@ PlasmoidItem {
             let b = null;
             try { b = JSON.parse(x.responseText); } catch (e) { b = null; }
             // 같은 글이면 넣지 않는다 (#421 B11: 다시 그리지 않게)
-            if (b && b.v === 2 && (!root.bar || b.at !== root.bar.at)) root.bar = b;
+            if (b && b.v === 2 && (!root.bar || b.at !== root.bar.at)) { root.bar = b; root.clockText = root.clock(Date.now()); }
         };
         x.open("GET", root.source);
         x.send();

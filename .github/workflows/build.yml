@@ -142,6 +142,10 @@ jobs:
       - name: 데스크탑 맥 배치·위젯 QML 시험
         run: bash tools/rootfs/mac-desktop-test.sh
 
+      # 폰의 시간대를 따르는 시계(#61): 위젯 시계(여름 시간 포함)를 node 로, 켜 둔 셸은 bash 5.3 이 있는 기계에서만. 1초
+      - name: 시간대 시험
+        run: bash tools/rootfs/timezone-test.sh
+
       # 두 벌로 저장된 상단바 칩·독을 하나로(#47): 똑같은 것만 지우고 사용자가 바꾼 배치는 그대로인지, 1초
       - name: 데스크탑 배치 정리 시험
         run: python3 tools/rootfs/layout-dedupe-test.py

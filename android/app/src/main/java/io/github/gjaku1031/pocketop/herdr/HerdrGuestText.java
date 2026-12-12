@@ -76,9 +76,12 @@ public final class HerdrGuestText {
     static final String OLD_BASH_START = "# >>> Deck: herdr 대상", OLD_BASH_END = "# <<< Deck: herdr 대상";
     /** 셸이 뜰 때마다 읽는 alias 만들기 (원본 guest/assets/linux/deck-herdr-aliases, 앱이 켤 때마다 쓴다) */
     public static final String ALIASES = "/usr/local/lib/deck/herdr-aliases.sh";
+    /** 켜 둔 셸이 폰의 시간대를 따르게 (원본 guest/assets/linux/deck-timezone, #61) */
+    static final String TIMEZONE = "/usr/local/lib/deck/timezone.sh";
     static final String BASH_BLOCK = BASH_START + "\n"
             + "# ~/.ssh/config 의 Host 이름마다 alias <이름>='deck-herdr <이름>' (같은 이름의 명령이 있으면 건너뜀)\n"
             + "[ -r " + ALIASES + " ] && . " + ALIASES + "\n"
+            + "[ -r " + TIMEZONE + " ] && . " + TIMEZONE + "\n"
             + BASH_END + "\n";
 
     /**

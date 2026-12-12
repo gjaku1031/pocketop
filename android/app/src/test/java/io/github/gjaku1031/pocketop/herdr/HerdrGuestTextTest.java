@@ -62,6 +62,7 @@ class HerdrGuestTextTest {
         String now = HerdrGuestText.withAliasBlock("export A=1");
         assertEquals("export A=1\n" + HerdrGuestText.BASH_BLOCK, now);
         assertTrue(HerdrGuestText.BASH_BLOCK.contains(". " + HerdrGuestText.ALIASES), "셸이 뜰 때마다 alias 스크립트를 읽는다");
+        assertTrue(HerdrGuestText.BASH_BLOCK.contains(". " + HerdrGuestText.TIMEZONE), "켜 둔 셸이 폰의 시간대를 따른다 (#61)");
         assertSame(now, HerdrGuestText.withAliasBlock(now), "같으면 그대로");
         assertEquals(HerdrGuestText.BASH_BLOCK, HerdrGuestText.withAliasBlock(""));
     }

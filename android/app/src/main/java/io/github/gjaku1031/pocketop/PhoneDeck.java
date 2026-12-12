@@ -637,9 +637,13 @@ class PhoneDeck implements TileGrid.Listener {
         h.postDelayed(tick, 60_000 - now % 60_000 + 50);
     }
 
+    /** 시간대 듣기를 그만두는 것 (보이는 동안만, 아니면 null) */
+    private Runnable zoneOff;
+
     /** Activity 가 보이기 시작할 때: 시계를 바로 맞추고 분마다 갱신, 폰 사용량을 모으기 시작 (#283), 폰 덱 상태 구독 (멈춘 동안 바뀐 것을 바로 그린다) */
     void start() {
         tick();
+        zoneOff = TimeZoneWatch.on(act, this::tick);
         usage.start();
         gather.start(this::redraw);
         if (tiles.page() == Page.MOONLIGHT) moonPage.shown();
@@ -648,6 +652,7 @@ class PhoneDeck implements TileGrid.Listener {
     /** Activity 가 안 보일 때: 듣기와 시계·사용량 갱신을 멈춘다 (뒤에서 다시 그리지 않게, 옛 Activity 가 붙잡히지 않게, 셸 권한을 닫게) */
     void stop() {
         h.removeCallbacks(tick);
+        if (zoneOff != null) { zoneOff.run(); zoneOff = null; }
         usage.stop();
         gather.stop();
     }

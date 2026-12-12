@@ -14,9 +14,6 @@ import java.util.TimeZone;
  * 사용량은 Claude 의 5h·7d 두 막대 (모델별 주간 한도는 누르면 뜨는 창에). 안드로이드 API 를 쓰지 않는다 (TopBarLineTest).
  */
 public final class TopBarLine {
-    /** 시계는 한국 시간 (사용자 11-27, #32: 폰 시간대와 무관) */
-    private static final TimeZone SEOUL = TimeZone.getTimeZone("Asia/Seoul");
-
     private TopBarLine() { }
 
     /** 게스트 Claude Code 의 로그인이 풀렸을 때 (게스트 셸에서 claude 를 켜 /login) */
@@ -58,17 +55,29 @@ public final class TopBarLine {
     /** 모니터 상단 바 시계 "12.05 20:10 (토)". 글은 게스트의 위젯이 같은 꼴로 채우므로 그쪽 글을 옮길 때까지 한국어다 (#12) */
     public static String clock(long ms) { return clock(ms, Locale.KOREAN); }
 
-    /** "12.05 20:10 (토)": 월.일 24시간, 그 언어의 짧은 요일 */
+    /** "12.05 20:10 (토)": 폰의 시간대로 월.일 24시간, 그 언어의 짧은 요일 (#61) */
     public static String clock(long ms, Locale language) {
-        Calendar c = Calendar.getInstance(SEOUL, Locale.US);
+        Calendar c = Calendar.getInstance(Locale.US);
         c.setTimeInMillis(ms);
         return String.format(Locale.US, "%02d.%02d %02d:%02d (%s)", c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH),
                 c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), c.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.SHORT, language));
     }
 
+    /**
+     * 폰 시간대의 UTC 와의 차이 [지금(ms), 다음에 바뀌는 때(벽시계 ms, 없으면 0), 그 뒤의 차이(ms)] (#61). 데스크탑의 시계가 이것으로
+     * 셈한다: 떠 있는 plasmashell 은 시간대가 바뀐 것을 모른다. 다음 것까지 주어 여름 시간이 바뀌는 분에도 맞는다
+     */
+    public static long[] zone(long ms) {
+        TimeZone z = TimeZone.getDefault();
+        java.time.zone.ZoneOffsetTransition next = z.toZoneId().getRules().nextTransition(java.time.Instant.ofEpochMilli(ms));
+        long now = z.getOffset(ms);
+        return next == null ? new long[]{now, 0, now}
+                : new long[]{now, next.toEpochSecond() * 1000, next.getOffsetAfter().getTotalSeconds() * 1000L};
+    }
+
     /** "20:10:05" (확인·갱신 시각) */
     public static String time(long ms) {
-        Calendar c = Calendar.getInstance(SEOUL, Locale.US);
+        Calendar c = Calendar.getInstance(Locale.US);
         c.setTimeInMillis(ms);
         return String.format(Locale.US, "%02d:%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), c.get(Calendar.SECOND));
     }
