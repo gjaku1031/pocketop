@@ -283,7 +283,7 @@ public class GuiService extends Service {
     }
 
     /**
-     * 게스트의 Chrome 실행 스크립트: 데스크탑의 기본 브라우저(deck-desktop.sh 가 google-chrome.desktop 을 이것으로 바꿈).
+     * 게스트의 Chrome 실행 스크립트 (Chrome 을 깐 사람에게만: deck-desktop.sh 가 google-chrome.desktop 을 이것으로 바꿈).
      * Chrome 플래그·GPU 환경을 한곳에: 앱이 켤 때마다 최신으로 쓴다.
      * 사용자 조정: ~/.config/deck/chrome-flags (추가 플래그), ~/.config/deck/no-gpu (있으면 GPU 끔)
      */
@@ -309,7 +309,7 @@ public class GuiService extends Service {
         copyAsset("linux/deck-desktop.sh", f);
         f.setExecutable(true, false);
         // deck-desktop.sh 가 부르는 도우미: heredoc 으로 넣지 않고 따로 두어 shellcheck·리뷰가 본다 (#211)
-        for (String name : new String[] {"deck-toggle", "deck-plasmashell-keeper"}) {
+        for (String name : new String[] {"deck-browser", "deck-toggle", "deck-plasmashell-keeper", "deck-desktop-tweaks"}) {
             File h = new File(LinuxRuntime.root(), "usr/local/bin/" + name);
             copyAsset("linux/" + name + ".sh", h);
             h.setExecutable(true, false);
@@ -318,7 +318,7 @@ public class GuiService extends Service {
         File clip = new File(LinuxRuntime.root(), "usr/local/bin/deck-clip-bridge");
         copyAsset("linux/deck-clip-bridge.py", clip);
         clip.setExecutable(true, false);
-        // 두 벌로 저장된 배치 고치기 (pocketop #47): deck-desktop.sh 가 plasmashell 전에 한 번 부른다
+        // 두 벌로 저장된 배치 고치기 (pocketop #47): deck-desktop-tweaks.sh 가 plasmashell 전에 한 번 부른다
         File dedupe = new File(LinuxRuntime.root(), "usr/local/bin/deck-layout-dedupe");
         copyAsset("linux/deck-layout-dedupe.py", dedupe);
         dedupe.setExecutable(true, false);
@@ -340,7 +340,7 @@ public class GuiService extends Service {
         }, "deck-gui-cmd").start();
     }
 
-    // ================= 게스트 Chrome 을 앞으로 (#139, #355) =================
+    // ================= 게스트 브라우저를 앞으로 (#139, #355). 무엇이 기본 브라우저인지는 KDE 설정을 따른다 (#25, 이름의 chrome 은 예전 것) =================
     /** 데스크탑이 뜨기를 기다리는 주소 */
     private final java.util.ArrayDeque<String> chromeUrls = new java.util.ArrayDeque<>();
     private boolean chromeWaiting;
@@ -352,14 +352,14 @@ public class GuiService extends Service {
     private static final long CHROME_FRONT_MS = 20_000;
 
     /**
-     * 게스트 Chrome 을 데스크탑 맨 앞에 최대화해 둔다 (#355). url 이 있으면 먼저 그 주소를 새 탭으로 (게스트가 연 주소, ADR-0031 결정 7).
-     * Chrome 은 데스크탑(중첩 KWin 의 wayland-1) 안에서만 뜬다 (#153): 데스크탑이 아직 없으면 뜰 때까지 쥐었다가 연다.
+     * 게스트의 기본 브라우저를 데스크탑 맨 앞에 최대화해 둔다 (#355). url 이 있으면 먼저 그 주소를 새 탭으로 (게스트가 연 주소, ADR-0031 결정 7).
+     * 브라우저는 데스크탑(중첩 KWin 의 wayland-1) 안에서만 뜬다 (#153): 데스크탑이 아직 없으면 뜰 때까지 쥐었다가 연다.
      * 데스크탑은 모니터 앱을 데스크탑으로 바꿀 때 뜬다 (attach). 주소는 셸을 거치지 않고 인자로 넘긴다.
      * 끝나면(실패도) 메인 프로세스에 알린다 ({@link #T_CHROME_SHOWN}): 모니터의 "띄우는 중" 안내를 걷는다
      */
     private void openChrome(String url) {
         boolean front = url == null || url.isEmpty();
-        if (!front && !io.github.gjaku1031.pocketop.web.WebUrls.allowed(url)) { Log.w(TAG, "Chrome 에 열지 않는 주소"); url = null; }
+        if (!front && !io.github.gjaku1031.pocketop.web.WebUrls.allowed(url)) { Log.w(TAG, "브라우저에 열지 않는 주소"); url = null; }
         synchronized (lock) {
             if (url != null && !url.isEmpty()) chromeUrls.add(url);
             chromeRequests++;
@@ -374,12 +374,12 @@ public class GuiService extends Service {
         long until = android.os.SystemClock.elapsedRealtime() + CHROME_WAIT_MS;
         boolean logged = false;
         while (true) {
-            // 파일만 보면 안 된다: 앞 KWin 이 남긴 소켓 파일이 있어도 새 KWin 이 아직 받지 않으면 Chrome 이
+            // 파일만 보면 안 된다: 앞 KWin 이 남긴 소켓 파일이 있어도 새 KWin 이 아직 받지 않으면 브라우저가
             // "Failed to connect to Wayland display: Connection refused" 로 바로 끝난다 (#139 폰 확인 11-30). 실제로 붙어 본다
             if (desktop.running() && sock.exists() && listening(sock)) break;
-            if (!logged) { Log.i(TAG, "Chrome: 데스크탑이 뜨면 연다"); logged = true; }
+            if (!logged) { Log.i(TAG, "브라우저: 데스크탑이 뜨면 연다"); logged = true; }
             if (android.os.SystemClock.elapsedRealtime() > until) {
-                synchronized (lock) { Log.w(TAG, "데스크탑이 뜨지 않아 Chrome 주소 " + chromeUrls.size() + "개를 버림"); chromeUrls.clear(); chromeWaiting = false; }
+                synchronized (lock) { Log.w(TAG, "데스크탑이 뜨지 않아 브라우저 주소 " + chromeUrls.size() + "개를 버림"); chromeUrls.clear(); chromeWaiting = false; }
                 sendChromeShown(false);
                 return;
             }
@@ -390,17 +390,17 @@ public class GuiService extends Service {
             java.util.List<String> urls = new java.util.ArrayList<>();
             synchronized (lock) { seen = chromeRequests; urls.addAll(chromeUrls); chromeUrls.clear(); }
             for (String url : urls) {
-                // Chrome 이 이미 떠 있으면 새 프로세스는 주소를 그쪽에 새 탭으로 넘기고 바로 끝난다. 없으면 이 프로세스가 데스크탑 안에 창을 연다
-                if (guestChrome("/usr/local/bin/deck-chrome", url) != null) Log.i(TAG, "Chrome 에 엶: " + io.github.gjaku1031.pocketop.web.WebUrls.forLog(url));
+                // 브라우저가 이미 떠 있으면 새 프로세스는 주소를 그쪽에 새 탭으로 넘기고 바로 끝난다. 없으면 이 프로세스가 데스크탑 안에 창을 연다
+                if (guestChrome("/usr/local/bin/deck-browser", url) != null) Log.i(TAG, "브라우저에 엶: " + io.github.gjaku1031.pocketop.web.WebUrls.forLog(url));
             }
-            // 창이 없으면 띄우고(막 띄운 Chrome 이면 창을 기다린다), 있으면 맨 앞에 최대화 (guest/assets/linux/deck-toggle.sh front)
+            // 창이 없으면 띄우고(막 띄운 브라우저면 창을 기다린다), 있으면 맨 앞에 최대화 (guest/assets/linux/deck-toggle.sh front)
             boolean ok = false;
             Process p = guestChrome("/usr/local/bin/deck-toggle", "browser", "front");
             try {
                 if (p != null) ok = p.waitFor(CHROME_FRONT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) && p.exitValue() == 0;
             } catch (InterruptedException e) { return; }
             if (p != null && p.isAlive()) p.destroy();
-            Log.i(TAG, "Chrome 앞으로: " + (ok ? "됨" : "못 함 (files/gui/chrome.log)"));
+            Log.i(TAG, "브라우저 앞으로: " + (ok ? "됨" : "못 함 (files/gui/chrome.log)"));
             sendChromeShown(ok);
             synchronized (lock) {
                 if (chromeRequests == seen && chromeUrls.isEmpty()) { chromeWaiting = false; return; }
@@ -418,12 +418,12 @@ public class GuiService extends Service {
             pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(new File(getFilesDir(), "gui"), "chrome.log")));
             return pb.start();
         } catch (Exception e) {
-            Log.w(TAG, "게스트 Chrome 명령 실패: " + cmd[0], e);
+            Log.w(TAG, "게스트 브라우저 명령 실패: " + cmd[0], e);
             return null;
         }
     }
 
-    /** 메인 프로세스에 Chrome 앞으로가 끝났음을 (#355). 받는 쪽이 없으면(연결 전) 그만 */
+    /** 메인 프로세스에 브라우저 앞으로가 끝났음을 (#355). 받는 쪽이 없으면(연결 전) 그만 */
     private void sendChromeShown(boolean ok) {
         IBinder to = cursorWatcher;
         if (to == null) return;
@@ -432,7 +432,7 @@ public class GuiService extends Service {
             d.writeInt(ok ? 1 : 0);
             to.transact(T_CHROME_SHOWN, d, null, IBinder.FLAG_ONEWAY);
         } catch (Exception e) {
-            Log.w(TAG, "Chrome 앞으로 알림 실패", e);
+            Log.w(TAG, "브라우저 앞으로 알림 실패", e);
         } finally { d.recycle(); }
     }
 

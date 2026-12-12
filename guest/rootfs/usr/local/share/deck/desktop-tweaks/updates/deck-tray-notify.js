@@ -6,7 +6,7 @@
 // - 덮어쓰기 전 패널 설정은 deck-desktop 이 ~/.config/plasma-org.kde.plasma.desktop-appletsrc.before-tray-notify 로 남긴다.
 // - 트레이를 새로 다는 스크립트(deck-mac-layout.js, -2.js, deck-tray.js)도 단 트레이에 같은 일을 한다:
 //   Plasma 는 갱신 스크립트를 이름 차례로 돌리지 않아 빈 홈에서는 이 스크립트가 그것들보다 먼저 돌 수 있다.
-// Plasma 갱신 스크립트라 사용자마다 한 번만 돈다 (plasmashellrc [Updates] performed). 원본: 저장소 guest/rootfs/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/
+// Plasma 갱신 스크립트라 사용자마다 한 번만 돈다 (plasmashellrc [Updates] performed). 원본: 저장소 guest/rootfs/usr/local/share/deck/desktop-tweaks/updates/
 var DECK = "io.github.gjaku1031.pocketop.bar";
 var TRAY = "org.kde.plasma.systemtray";
 

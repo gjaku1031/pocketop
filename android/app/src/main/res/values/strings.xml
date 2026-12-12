@@ -418,7 +418,7 @@
     <string name="log_pacesetter">reference display</string>
     <string name="log_mcp">MCP server and commands</string>
     <string name="log_ubuntu_install">Ubuntu install and update log file</string>
-    <string name="log_desktop_apps">desktop app output file (KWin, plasmashell, Chrome)</string>
+    <string name="log_desktop_apps">desktop app output file (KWin, plasmashell, browser)</string>
     <string name="log_compositor">compositor stats file (stats and pace every 10 seconds)</string>
     <string name="log_read_title">Read logs</string>
     <string name="log_read_desc">Read the end of Pocketop’s logs. source: %1$s. Secrets are masked.</string>
@@ -667,7 +667,7 @@
     <string name="notice_no_desktop">The desktop isn’t installed</string>
     <string name="notice_failed">The desktop doesn’t start</string>
     <string name="notice_starting">Starting the desktop</string>
-    <string name="notice_chrome">Opening Chrome</string>
+    <string name="notice_chrome">Opening the browser</string>
     <string name="notice_held_hint">The desktop comes back when it’s done</string>
     <string name="notice_quit">Desktop closed</string>
     <string name="notice_quit_hint">Open it again with the Ubuntu desktop tile on the phone</string>
@@ -678,7 +678,7 @@
     <string name="notice_reinstalling">Reinstalling Ubuntu</string>
     <string name="notice_exporting">Exporting a backup</string>
     <string name="notice_importing">Importing a backup</string>
-    <string name="notice_chrome_failed">Chrome failed</string>
+    <string name="notice_chrome_failed">Browser failed</string>
 
     <!-- 문라이트 페이지 (MoonlightPage) -->
     <string name="page_pcs">Streaming PCs</string>
@@ -798,7 +798,7 @@
     <string name="setup_install">Install apps</string>
     <string name="setup_install_why">Used to download and install new versions of Pocketop.</string>
     <string name="setup_media">Camera and microphone</string>
-    <string name="setup_media_why">Lets video calls on the Ubuntu desktop (Chrome and others) use the phone’s camera and microphone as a webcam. They turn on only while a guest app uses them.</string>
+    <string name="setup_media_why">Lets video calls on the Ubuntu desktop (in the browser and other apps) use the phone’s camera and microphone as a webcam. They turn on only while a guest app uses them.</string>
     <string name="setup_granted">"%1$s  ✓ Allowed"</string>
     <string name="setup_allow">Allow: %1$s</string>
 
@@ -822,12 +822,12 @@
     <string name="synced_days">%1$dd ago</string>
 
     <!-- 게스트가 연 주소 (web/ChromeOpen 은 폰 덱 머리줄, web/GuestOpen 은 게스트 터미널의 deck-open 이 보인다) -->
-    <string name="web_refused">Chrome can’t open this address: %1$s</string>
-    <string name="web_opened_behind">Opened in Chrome: %1$s (shown when Moonlight is disconnected)</string>
+    <string name="web_refused">The browser can’t open this address: %1$s</string>
+    <string name="web_opened_behind">Opened in the browser: %1$s (shown when Moonlight is disconnected)</string>
     <string name="web_denied">Denied</string>
     <string name="web_too_long">Too long (over %1$d bytes)</string>
     <string name="web_no_address">No address</string>
-    <string name="web_only_http">Chrome can’t open this address (http and https only)</string>
+    <string name="web_only_http">The browser can’t open this address (http and https only)</string>
 
     <!-- 설정 파일을 가져오지 못한 까닭 (settings/SettingsFile)과 게스트에 보이는 마이크 이름 (gui/GuiService) -->
     <string name="settings_file_wrong">This isn’t a Pocketop settings file (choose deck-settings.json)</string>

@@ -25,7 +25,8 @@ done
 dpkg --configure -a || true
 
 say "2/6 패키지 목록 받기" "2/6 Getting package lists"
-apt-get update
+# 사용자가 더한 저장소나 Mozilla·Google 저장소가 고장 나도 우분투 목록은 받는다 (#25)
+apt-get update || apt-get update -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
 
 say "3/6 GNU coreutils" "3/6 GNU coreutils"
 if ! ls --version >/dev/null 2>&1; then

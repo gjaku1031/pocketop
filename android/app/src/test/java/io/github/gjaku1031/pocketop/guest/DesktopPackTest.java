@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.guest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -35,5 +36,15 @@ class DesktopPackTest {
         assertTrue(keep.isFile(), "다른 표시 파일은 건드리지 않는다");
         DesktopPack.clearAside(root);   // 없으면 그대로
         assertEquals("pack=ubuntu-r1-rc5-desktop\n", new String(Files.readAllBytes(keep.toPath()), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void DroidDeck_로고와_Kate_만_고정하는_스크립트는_풀지_않는다() {
+        for (String path : new String[] {"usr/share/wallpapers/DroidDeck", "usr/share/wallpapers/DroidDeck/contents/images/1920x1080.svg",
+                "usr/share/droiddeck/fastfetch/logo.txt",
+                "usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/droiddeck-text-editor.js"})
+            assertNull(DesktopPack.RULE.map(path, false), path);
+        for (String path : new String[] {"usr/share/wallpapers/Next/metadata.json", "usr/bin/konsole", "usr/bin/firefox"})
+            assertEquals(path, DesktopPack.RULE.map(path, false));
     }
 }

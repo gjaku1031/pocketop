@@ -6,7 +6,7 @@
 // - 없으면 Deck 위젯이 있는 위 막대 하나에 트레이를 Deck 상태 칩(part=status) 바로 앞에 단다 (#421 배치와 같은 자리).
 //   addWidget 은 끝에 달므로 패널의 AppletOrder 로 자리를 정한다 (plasmashell 이 다음에 패널을 그릴 때 이 차례를 따른다).
 // - Deck 위젯을 지운 위 막대(사용자가 바꾼 홈)는 손대지 않는다.
-// Plasma 갱신 스크립트라 사용자마다 한 번만 돈다 (plasmashellrc [Updates] performed). 원본: 저장소 guest/rootfs/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/
+// Plasma 갱신 스크립트라 사용자마다 한 번만 돈다 (plasmashellrc [Updates] performed). 원본: 저장소 guest/rootfs/usr/local/share/deck/desktop-tweaks/updates/
 var DECK = "io.github.gjaku1031.pocketop.bar";
 var TRAY = "org.kde.plasma.systemtray";
 

@@ -14,6 +14,9 @@ APK 만으로 설치돼야 하고, 무엇을 어디서 받는지 분명해야 �
    - DroidDeck 의 데스크탑 팩을 판과 sha256 을 고정해 받는다. 이미 있는 파일은 덮지 않는다. dpkg 상태와 계정 파일은 `desktop_pack.py` 가 합친다.
    - 팩의 KWin·Mesa 는 `apt-mark hold` 로 묶는다.
    - Valve 의 테마·아이콘과 그것을 가리키는 설정은 풀지 않는다. 기본은 Breeze Dark 다.
+   - DroidDeck 로고가 든 배경·글자 그림과 작업 표시줄을 바꾸는 스크립트도 풀지 않는다. 터미널은 팩의 Konsole 이다.
+   - Firefox 는 Mozilla 의 apt 저장소에서 올린다 (`deck-firefox-install`). 서명 키는 APK 에 담고, 우분투의 snap 껍데기는 apt 규칙으로 막는다. 저장소를 못 받으면 팩에 든 판으로 두고 설치를 이어 간다.
+   - 예전 손질을 쓰던 데스크탑은 다시 설치해도 모양을 바꾸지 않는다 (`tweaks_wanted`).
    - Chrome 은 앱이 받지 않는다. 사용자가 약관을 보고 `deck-chrome-install` 로 받는다.
 3. **게스트 파일은 APK 가 맞춘다** (`GuestFiles`). APK 가 바뀐 뒤 처음 게스트를 띄울 때, 내용이 다른 파일만 바꾼다. 훅은 새 것으로 프로그램을 돌려 보고 될 때만 바꾼다.
 

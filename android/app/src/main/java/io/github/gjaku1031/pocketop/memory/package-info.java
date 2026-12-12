@@ -5,6 +5,6 @@
  * <li>{@link io.github.gjaku1031.pocketop.memory.MemoryTrim}: 셸 명령({@code am kill-all} 과 전후 MemAvailable)과 출력 읽기 (JVM 시험).</li>
  * </ul>
  * 셸 권한은 {@code pacesetter.PhoneCommand} (무선 디버깅 adb, ADR-0025). 게스트 쪽 가볍게 하기는 {@code guest/rootfs} 의
- * Chrome 정책 {@code /etc/opt/chrome/policies/managed/deck-memory.json} 과 {@code deck-desktop-light}.
+ * Chrome 정책 {@code /usr/local/share/deck/chrome-policy.json} (Chrome 을 깐 사람에게만 deck-chrome 이 넣는다) 과 {@code deck-desktop-light}.
  */
 package io.github.gjaku1031.pocketop.memory;

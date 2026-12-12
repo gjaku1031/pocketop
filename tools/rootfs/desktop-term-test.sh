@@ -4,7 +4,7 @@
 #     끔 파일, 하나만 돎, 이미 떠 있는 바탕 터미널을 기다림.
 #  2. 'rules' 가 쓰는 KWin 창 규칙을 가짜 kwriteconfig6·kreadconfig6 으로: 값, 있던 규칙 목록에 한 번만 더함.
 #  3. KWin 스크립트(guest/rootfs/usr/share/kwin/scripts/deck-desktop-term)를 가짜 workspace 로 node 에서: 내리기·되돌리기·보이기, 처음 포커스.
-#  4. 이어진 이름이 서로 맞는지: class, 단축키 이름(deck-toggle), 플러그인 id(deck-desktop).
+#  4. 이어진 이름이 서로 맞는지: class, 단축키 이름(deck-toggle), 플러그인 id(deck-desktop-tweaks).
 # 진짜 데스크탑에서의 확인은 docs/DEBUGGING.md "바탕 터미널".
 # usage: tools/rootfs/desktop-term-test.sh
 # check 의 식은 나중에 eval 로 펼친다 (작은따옴표가 맞다), rc 는 run 이 남기고 check 가 읽는다
@@ -14,7 +14,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 KEEPER=$ROOT/guest/rootfs/usr/local/lib/deck/deck-desktop-term
 KWS=$ROOT/guest/rootfs/usr/share/kwin/scripts/deck-desktop-term
 TOGGLE=$ROOT/guest/assets/linux/deck-toggle.sh
-DESKTOP=$ROOT/guest/assets/linux/deck-desktop.sh
+DESKTOP=$ROOT/guest/assets/linux/deck-desktop-tweaks.sh
 T=$(mktemp -d)
 # 시험이 띄운 것만 끝낸다 (지킴이 pid, 가짜 ghostty 가 적은 pid): 이 VM 의 다른 sleep 을 건드리지 않게
 kill_fake() { local p; [ -f "$T/ghostty.pids" ] || return 0; while read -r p; do kill "$p" 2>/dev/null; done < "$T/ghostty.pids"; }

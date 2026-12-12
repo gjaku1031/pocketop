@@ -3,14 +3,14 @@ package io.github.gjaku1031.pocketop.web;
 import java.util.Locale;
 
 /**
- * 게스트 Chrome 에 넘기는 주소 규칙 (#137, #355). 안드로이드 타입을 쓰지 않아 JVM 시험으로 본다.
+ * 게스트 브라우저에 넘기는 주소 규칙 (#137, #355). 안드로이드 타입을 쓰지 않아 JVM 시험으로 본다.
  * 주소는 믿지 않는 곳에서도 온다: 게스트 프로그램(@deck-open, herdr 패널 링크 포함). 그래서 열기 전에 {@link #allowed} 를 거친다.
  */
 public final class WebUrls {
     private WebUrls() {}
 
     /**
-     * Chrome 에 넘길 수 있는 주소: http·https 뿐.
+     * 브라우저에 넘길 수 있는 주소: http·https 뿐.
      * file://·chrome://·javascript: 는 넘기지 않는다 (게스트 파일·Chrome 내부 페이지를 남이 연 주소로 열게 두지 않는다).
      * 주소는 셸을 거치지 않고 인자 하나로 넘기지만, '-' 로 시작하는 글은 http(s) 가 아니라 여기서 걸린다 (Chrome 플래그로 읽히지 않게)
      */

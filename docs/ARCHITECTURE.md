@@ -152,9 +152,11 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 사용자가 고칠 수 있는 자리는 `~/.config/deck/` 이다: `chrome-flags`, `desktop-env`(환경 변수), `desktop-software`(KDE 를 소프트웨어로), `desktop-no-gpu`.
 
-**데스크탑** (`deck-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이 죽으면 `deck-plasmashell-keeper.sh` 가 다시 띄운다. 패널 배치 스크립트(`org.kde.plasma.desktop/contents/updates/*.js`)는 Plasma 가 사용자마다 한 번만 돌린다. 배치를 또 바꾸려면 새 이름의 스크립트를 더한다.
+**데스크탑** (`deck-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이 죽으면 `deck-plasmashell-keeper.sh` 가 다시 띄운다. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Firefox, Konsole 이다 (결정 60·93).
 
-**웹**: 게스트가 연 주소는 `deck-open` → `@deck-open` 소켓 → `web/GuestOpen` → `web/ChromeOpen` 을 거쳐 데스크탑 Chrome 의 새 탭이 된다.
+**손질** (`deck-desktop-tweaks.sh`): 맥 배치, 상단바, 패널 테마, ghostty 와 바탕 터미널, 앱 토글 단축키. 예전 데스크탑을 쓰던 홈에서만 `deck-desktop` 이 읽는다. 가르는 것은 두 스크립트에 같은 글로 있는 `tweaks_wanted` 이고, 켜 둔 표시는 `~/.config/deck/desktop-tweaks` 다. 깐 쪽의 표시는 `var/lib/deck/desktop-installed` 의 `look=` 이다. 패널 배치 스크립트(`usr/local/share/deck/desktop-tweaks/updates/*.js`)는 손질을 켰을 때만 Plasma 의 갱신 폴더에 넣고, Plasma 가 사용자마다 한 번만 돌린다. 배치를 또 바꾸려면 새 이름의 스크립트를 더한다.
+
+**웹**: 게스트가 연 주소는 `deck-open` → `@deck-open` 소켓 → `web/GuestOpen` → `web/ChromeOpen` 을 거쳐 데스크탑 기본 브라우저의 새 탭이 된다 (`deck-browser` → `xdg-open`). 앱은 데스크탑 세션 밖에 있어서, 지킴이가 세션 안에서 남긴 `/run/deck/deck-session-env` 를 읽고 연다.
 
 **클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다.
 
@@ -162,7 +164,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 아래는 지금 앱에 들어 있지만 확장이 된다 (기획서 7·8장). 새 코드가 여기에 기대지 않게 한다.
 
-- 바탕 터미널(`deck-desktop-term`), 데스크탑 위 막대(`ui/DesktopBar`, `DesktopBarFeed`), 맥 배치
+- 데스크탑 손질 `deck-desktop-tweaks.sh` 전부: 바탕 터미널(`deck-desktop-term`), 데스크탑 위 막대(`ui/DesktopBar`, `DesktopBarFeed`), 맥 배치, 앱 토글 단축키
 - 터미널 머신과 herdr (`connect/`, `herdr/`, `guest/assets/linux/deck-herdr*`)
 - Claude 사용량 (`usage/GuestClaudeUsage`, `tools/usage`)
 - 폰 사용량 패널(`UsagePanel`, `usage/UsageSampler`)은 위젯이 된다. 폰 전체 CPU·GPU·표면 온도는 앱이 읽을 수 없어 셸 권한으로 읽는다

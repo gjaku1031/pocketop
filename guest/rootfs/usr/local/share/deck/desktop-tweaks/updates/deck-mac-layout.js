@@ -2,7 +2,7 @@
 // Plasma 의 갱신 스크립트다: plasmashell 이 뜰 때 아직 돌지 않은 것만 한 번 돌리고 그 경로를 사용자 plasmashellrc [Updates] performed 에 적는다.
 // 그래서 사용자가 손으로 바꾼 패널은 다음 시작에 덮지 않는다. 처음 설정(빈 홈)에서도 기본 배치를 만든 뒤 돈다.
 // 배치를 다시 바꿔야 하면 이 파일을 고치지 말고 새 이름(deck-mac-layout-2.js …)으로 더한다 (고친 내용은 이미 돈 사람에게 가지 않는다).
-// 원본: 저장소 guest/rootfs/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/ (APK 가 게스트에 맞춘다, ADR-0024).
+// 원본: 저장소 guest/rootfs/usr/local/share/deck/desktop-tweaks/updates/ (APK 가 게스트에 맞춘다, ADR-0024).
 
 // 있던 작업 표시줄의 고정 아이콘은 독으로 옮긴다 (팩 기본값 + droiddeck-text-editor.js 의 Kate + 사용자가 고정한 것)
 var launchers = [];

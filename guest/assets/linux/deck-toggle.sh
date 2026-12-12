@@ -1,8 +1,9 @@
 #!/bin/bash
-# Deck 앱 토글 (#209). 원본: 저장소 guest/assets/linux/deck-toggle.sh (앱이 켤 때마다 덮어씀). Alt+1/T/F/, 단축키가 부른다
+# Deck 앱 토글 (#209). 원본: 저장소 guest/assets/linux/deck-toggle.sh (앱이 켤 때마다 덮어씀). 손질을 켠 데스크탑의 Alt+1/T/F/, 단축키와 앱(browser front)이 부른다
 # usage: deck-toggle browser|terminal|files|settings [front] | dock
 #   dock: 왼쪽 독의 자동 숨김을 켜고 끈다 (⌘⌥D, 맥처럼, #427)
-#   front: 토글하지 않고 늘 앞으로 + 최대화 (모니터 ⌘E 가 Chrome 을 보일 때 Deck 이 데스크탑 밖에서 부른다, #355)
+#   front: 토글하지 않고 늘 앞으로 + 최대화 (게스트가 연 주소를 보일 때 앱이 데스크탑 밖에서 부른다, #355)
+#   browser: KDE 의 기본 브라우저 (#25). 띄우는 것은 deck-browser
 #   terminal: 바탕 터미널 (#422, Alt+T·독의 터미널 아이콘). 다른 창을 내리고 바탕 터미널을 보인다, 한 번 더면 내린 창을 되돌린다.
 #     terminal front = 늘 보이기만
 # 데스크탑 밖(Deck)에서 부르면 세션 D-Bus 주소가 없다: deck-desktop 이 남긴 것을 쓴다
@@ -15,7 +16,7 @@ if [ "$1" = dock ]; then
     'panels().forEach(function (p) { if (p.location == "left") p.hiding = (p.hiding == "autohide") ? "none" : "autohide" })' >/dev/null
   exit
 fi
-if [ "$1" = terminal ]; then
+if [ "$1" = terminal ] && command -v ghostty >/dev/null; then
   # 창은 늘 하나라 띄우지 않는다: 지킴이가 띄운다. 멈춘 지킴이(1분 안에 3번 끝남)는 여기서 다시 깨운다 (하나만 돌고, 끔 파일이 있으면 곧 끝남)
   setsid /usr/local/lib/deck/deck-desktop-term >/dev/null 2>&1 < /dev/null &
   # 내린 창 목록은 KWin 에 늘 떠 있는 스크립트 deck-desktop-term 이 쥔다: 그 단축키(키 없음)를 부른다
@@ -24,7 +25,11 @@ if [ "$1" = terminal ]; then
     --method org.kde.kglobalaccel.Component.invokeShortcut "$name" default >/dev/null
 fi
 case $1 in
-  browser)  APP=google-chrome          Q=chrome          CMD=(/usr/local/bin/deck-chrome) ;;
+  browser)
+    # xdg-mime 은 KDE 의 설정 파일까지 봐야 답이 맞다: 앱이 부를 때는 이 표시가 없다
+    APP=$(XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 xdg-mime query default x-scheme-handler/https 2>/dev/null); APP=${APP%.desktop}; APP=${APP:-firefox}
+    Q=${APP##*.}; Q=${Q#google-}; CMD=(/usr/local/bin/deck-browser) ;;
+  terminal) APP=org.kde.konsole        Q=konsole         CMD=(konsole) ;;
   files)    APP=org.kde.dolphin        Q=dolphin         CMD=(dolphin) ;;
   settings) APP=systemsettings         Q=systemsettings  CMD=(systemsettings) ;;
   *) echo "usage: $0 browser|terminal|files|settings [front] | dock" >&2; exit 2 ;;
@@ -41,9 +46,9 @@ has_window() {
   return 1
 }
 if ! has_window; then
-  # front: 막 연 Chrome(주소를 넘긴 deck-chrome)의 창이 아직 안 떴을 수 있다. 프로세스가 있으면 또 띄우지 않고(새 창이 하나 더 열린다) 창을 기다린다
+  # front: 막 연 브라우저(주소를 넘긴 deck-browser)의 창이 아직 안 떴을 수 있다. 프로세스가 있으면 또 띄우지 않고(새 창이 하나 더 열린다) 창을 기다린다
   # 2초 안에 안 뜨면 창을 다 닫고 프로세스만 남은 것이니 띄운다 (12-05 리뷰)
-  if [ -n "$FRONT" ] && pgrep -x "$Q" >/dev/null; then
+  if [ -n "$FRONT" ] && pgrep "$Q" >/dev/null; then
     for _ in $(seq 8); do sleep 0.25; has_window && break; done
   fi
   if [ -z "$FRONT" ] || ! has_window; then setsid "${CMD[@]}" >/dev/null 2>&1 < /dev/null & fi
@@ -54,7 +59,7 @@ fi
 JS=$(mktemp /tmp/deck-toggle.XXXXXX.js); N=deck-toggle-$$
 cat > "$JS" <<J
 (function () {
-  const app = "$APP", front = "$FRONT" === "1";
+  const app = "$APP".toLowerCase(), front = "$FRONT" === "1";
   const ws = workspace.stackingOrder.filter(w => w.normalWindow && !w.skipTaskbar &&
     ((w.desktopFileName || "").toLowerCase() === app || (w.resourceClass || "").toLowerCase() === app));
   if (!ws.length) return;
@@ -62,7 +67,7 @@ cat > "$JS" <<J
   if (!front && act && ws.indexOf(act) >= 0 && !act.minimized) { ws.forEach(w => { w.minimized = true; }); return; }
   ws.forEach(w => { w.minimized = false; });
   workspace.activeWindow = top;
-  // 모니터 ⌘E: 보통 창(탭바·주소줄)을 화면 전체로 (전체화면 F11 은 아니다)
+  // front: 보통 창(탭바·주소줄)을 화면 전체로 (전체화면 F11 은 아니다)
   if (front && top.maximizable) top.setMaximize(true, true);
 })();
 J

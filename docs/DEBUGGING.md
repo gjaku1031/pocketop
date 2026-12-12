@@ -194,6 +194,15 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 - `DisplayManager` 와 앱의 `Display` 는 이겨도 60Hz 라고 한다 ([F-39](FINDINGS.md#f-39)).
 - 화면이 검으면 `race "off"` 뒤 다시 꽂는다. 앱이 안 뜨면 `adb shell "pkill -f 'ConnectRaceMai[n] run'"`.
 
+## 기본 데스크탑과 손질
+
+새로 깐 데스크탑은 KDE 기본이어야 한다: 아래 패널 하나, Breeze Dark, 작업 표시줄에 Firefox, 터미널은 Konsole, Welcome Center 없음.
+
+- 어느 쪽인지: 게스트의 `/var/lib/deck/desktop-installed` 에 `look=ubuntu`(기본) 또는 `look=tweaks`(예전 손질). `~/.config/deck/desktop-tweaks` 가 있으면 손질이 켜진 홈이다. 새로 깐 데스크탑에서 손질을 시험하려면 그 파일을 만들고 데스크탑을 다시 띄운다.
+- 주소 열기: 폰 터미널에서 `deck-open https://example.com`. 안 열리면 `gui/chrome.log` 와 게스트의 `/run/deck/deck-session-env` 가 있는지 본다. KDE 가 '앱 고르기' 창을 띄우면 그 파일에 `XDG_CONFIG_DIRS` 가 빠진 것이다.
+- Firefox 를 못 받았으면 폰 터미널에서 `deck-firefox-install` 을 다시 돌린다.
+- 폰 없이: `tools/rootfs/desktop-default-test.sh`.
+
 ## 데스크탑이 갑자기 꺼질 때: 자식 프로세스 한도
 
 안드로이드 12 부터 시스템은 앱의 자식 프로세스를 기기 전체에서 32개까지만 두고, 넘으면 오래된 것부터 죽인다. 앱은 `DeckChildLimit` 로그대로 모니터가 꽂힐 때 이 감시를 끈다.

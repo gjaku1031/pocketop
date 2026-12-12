@@ -16,6 +16,7 @@ cat > "$T/bin/setsid" <<G
 #!/bin/bash
 echo "\$*" >> "$T/setsid.log"
 G
+printf '#!/bin/bash\n' > "$T/bin/ghostty"   # deck-toggle terminal 은 ghostty 가 있을 때만 바탕 터미널이다 (#25)
 chmod +x "$T/bin/"*
 fail=0
 check() { if eval "$1"; then echo "ok   $2"; else echo "FAIL $2"; fail=1; fi; }

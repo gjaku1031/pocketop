@@ -8,7 +8,7 @@
 //   위젯을 하나씩 떼면(remove) 처음 뜰 때 그 패널이 화면에 나오지 않고(Plasma 6.6.7 컨테이너에서 확인), 줄 세우는 API 도 없어(addWidget 은 끝에 단다) 패널을 새로 만든다.
 // - 돌기 전 설정은 deck-desktop 이 ~/.config/plasma-org.kde.plasma.desktop-appletsrc.before-mac-layout-2 로 남긴다.
 // 처음 설정(빈 홈)에서는 deck-mac-layout.js 가 이미 새 배치를 만든다: Deck 위젯에 part 가 적혀 있으면 할 일이 없다.
-// Plasma 갱신 스크립트라 사용자마다 한 번만 돈다. 원본: 저장소 guest/rootfs/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/
+// Plasma 갱신 스크립트라 사용자마다 한 번만 돈다. 원본: 저장소 guest/rootfs/usr/local/share/deck/desktop-tweaks/updates/
 var DECK = "io.github.gjaku1031.pocketop.bar";
 var KICKOFF = "org.kde.plasma.kickoff";
 var CLOCK = "org.kde.plasma.digitalclock";

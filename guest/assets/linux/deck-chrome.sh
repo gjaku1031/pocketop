@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deck 의 Chrome 실행 (데스크탑의 기본 브라우저). 원본: 저장소 guest/assets/linux/deck-chrome.sh — 앱이 켤 때마다 덮어쓰니 여기서 고치지 말고 ~/.config/deck/ 를 쓰세요
+# Deck 의 Chrome 실행 (Chrome 을 깐 사람에게만). 원본: 저장소 guest/assets/linux/deck-chrome.sh — 앱이 켤 때마다 덮어쓰니 여기서 고치지 말고 ~/.config/deck/ 를 쓰세요
 # GPU: 우분투 Mesa zink(OpenGL) → DD-Turnip(Vulkan, KGSL) → dmabuf → 중첩 KWin(wayland-1) → Deck 컴포지터(Turnip)
 # 드라이버: 2단계가 넣은 DD-Turnip 의 ICD 가 있으면 그것 (/usr/local/lib/dd-turnip, 판은 GuestManifest.TURNIP), 없으면 패키지 것
 ICD=/usr/local/share/vulkan/icd.d/ddturnip1_icd.json; [ -f $ICD ] || ICD=/usr/share/vulkan/icd.d/freedreno_icd.json
@@ -10,6 +10,9 @@ export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink LIBGL_KOPPER_DRI2=tr
 # 데스크탑이 뜬 뒤 폰의 시간대가 바뀌었을 수 있다 (#61)
 # shellcheck source=/dev/null
 [ -r /usr/local/lib/deck/timezone.sh ] && . /usr/local/lib/deck/timezone.sh
+# 메모리 절약 정책 (#312): Chrome 을 쓰는 게스트에만 둔다 (#25)
+POLICY=/etc/opt/chrome/policies/managed
+cmp -s /usr/local/share/deck/chrome-policy.json $POLICY/deck-memory.json || { mkdir -p $POLICY && cp /usr/local/share/deck/chrome-policy.json $POLICY/deck-memory.json; } 2>/dev/null
 FLAGS=(--ozone-platform=wayland --no-sandbox --test-type --no-first-run --no-default-browser-check
        --password-store=basic --start-maximized --lang=ko --enable-wayland-ime --wayland-text-input-version=3)
 GPU=(--ignore-gpu-blocklist --enable-gpu-rasterization --use-gl=angle --use-angle=gl)

@@ -19,7 +19,6 @@ Pocketop 에 들어 있거나 설치할 때 폰이 받는 남의 것의 목록�
 |---|---|---|
 | OpenSSL 1.1.1q (`android/moonlight/.../openssl/`) | OpenSSL·SSLeay 라이선스에는 광고 조항이 있다. FSF 는 이 라이선스가 GPL 과 맞지 않는다고 본다. 문라이트의 `LICENSE.txt` 에서 OpenSSL 예외 글을 찾지 못했다 | 3.x(Apache-2.0)로 바꾼다. 기획서 17장에 이미 정해져 있다 |
 | 문라이트 로고 (`android/app/src/main/res/drawable-nodpi/moonlight_logo.png`) | 파일은 GPL-3.0 이지만 남의 앱을 나타내는 그림이다 | 새 아이콘으로 바꾼다 (결정 74) |
-| 데스크탑 팩의 DroidDeck 배경과 글자 그림 (`usr/share/wallpapers/DroidDeck/`, `usr/share/droiddeck/fastfetch/logo.txt`) | GPL-3.0 이지만 DroidDeck 로고가 들어 있다. "DroidDeck 과 관계없음" 과 어긋나 보인다 | 팩을 풀 때 빼는 목록(`DesktopPack.EXCLUDED`)에 더한다 |
 
 ### 확인 필요
 
@@ -30,7 +29,7 @@ Pocketop 에 들어 있거나 설치할 때 폰이 받는 남의 것의 목록�
 | `libwayland-server.so` (두 곳, 같은 파일), `libffi.so` | 누가 어떤 소스·옵션으로 빌드했는지, libffi 의 판. 상류 커밋에도 적혀 있지 않다 | 소스에서 직접 빌드한다 |
 | Turnip `vulkan.ad07xx.so` | 빌드한 사람과 더한 패치. 폴더 이름은 25.1.0 인데 파일 안의 판은 `Mesa 25.0.0-devel (git-365cd04375)` 다 | 빌드 기록이 있는 DD-Turnip 의 안드로이드판으로 바꾼다 |
 | `libghostty-vt.a` 안의 작은 라이브러리 | Wuffs 말고 Zig 쪽 의존성(uucode 등) 가운데 무엇이 실제로 들어갔는지 | 다음에 빌드할 때 목록을 남긴다 |
-| 데스크탑 팩의 Firefox | Mozilla 가 만든 패키지이고 패키지 안에 저작권 글이 없다. 우리 설치 스크립트가 지운다 | 지우는 것이 맞는지만 폰에서 본다 |
+| 데스크탑 팩의 Firefox | Mozilla 가 만든 패키지이고 패키지 안에 저작권 글이 없다. 설치 스크립트가 Mozilla 의 공식 저장소 판으로 올린다 | 앱 안 고지에 Firefox(MPL-2.0, Mozilla 상표)를 적을지 정한다 |
 
 ## 앱(APK)에 들어가는 것
 
@@ -94,6 +93,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | `guest/assets/linux/deck-desktop.sh` | DroidDeck 의 데스크탑 스크립트를 바탕으로 씀 | GPL-3.0 | 그대로 |
 | `guest/rootfs/usr/share/plasma/desktoptheme/deck/` | 패널 바탕(`panel-background.svg`)과 `colors` 는 KDE Breeze 것을 고침 | LGPL (파일 머리와 `metadata.json`) | 그대로 |
 | `guest/rootfs/usr/local/share/deck/desktop-overlay/` | DroidDeck 팩의 설정 두 개에서 모양을 Breeze Dark 로 바꿈 | GPL-3.0 | 그대로 |
+| `guest/rootfs/etc/apt/keyrings/packages.mozilla.org.asc` | Mozilla apt 저장소의 서명 공개키, `https://packages.mozilla.org/apt/repo-signing-key.gpg` (바이트 같음, 지문 `35BA A0B3 3E9E B396 F59C A838 C0BA 5CE6 DC63 15A3`) | 공개키라 따로 없음 | 그대로 |
 | 위젯·KWin 스크립트·그 밖의 `guest/` | 우리 것 | `metadata.json` 에 GPL-2.0-or-later, 나머지는 GPL-3.0 | 그대로 |
 
 ## 폰이 설치할 때 받는 것
@@ -107,6 +107,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | 고친 KWin 과 Mesa (`+droiddeck1`) | 같은 릴리스. 소스는 우분투 소스 패키지와 DroidDeck `tools/ubuntu/patches/` | GPL-2.0-or-later, MIT 등 | 그대로 |
 | DD-Turnip v1.4.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
 | herdr | herdrdev/herdr 의 최신 릴리스 | Apache-2.0 | 그대로 |
+| Firefox 와 한국어 언어팩 | Mozilla 의 apt 저장소 (`deck-firefox-install`). 고치지 않은 공식 판 | MPL-2.0. 이름과 로고는 Mozilla 의 상표 | 그대로 |
 | Google Chrome | Google. 사용자가 약관에 동의해야 받는다 | 오픈소스 아님 | 그대로 (우리가 싣지 않음) |
 
 ### 데스크탑 팩의 자산
@@ -129,14 +130,14 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | 테마 | `usr/share/plasma/`, `themes/`, `color-schemes/` | `plasma-desktoptheme`, `plasma-workspace-data`, `breeze-gtk-theme`, `plasma-theme-oxygen`, `gnome-themes-extra-data`, `kubuntu-settings-desktop` | LGPL·GPL·CC0 등 | 그대로 |
 | | Vapor 색·테마·모양 묶음·Konsole 프로필 | `droiddeck-desktop` (Valve steamdeck-kde-presets) | GPL-2.0-or-later, GPL-3.0 | 이미 풀지 않음 |
 | 배경 | `usr/share/wallpapers/` | `breeze-wallpaper` | LGPL-3+ | 그대로 |
-| | | `kubuntu-wallpapers` | CC-BY-SA-4.0 등 | 그대로. 기본 배경은 우리 스크립트가 단색으로 바꾼다 |
-| | `wallpapers/DroidDeck/` | `droiddeck-desktop` | GPL-3.0-or-later | **뺄 후보**. DroidDeck 로고가 든 그림이라 "관계없음" 과 어긋나 보인다 |
-| | `usr/share/droiddeck/fastfetch/logo.txt` | `droiddeck-desktop` | GPL-3.0 | **뺄 후보**. 같은 로고의 글자 그림 |
+| | | `kubuntu-wallpapers` | CC-BY-SA-4.0 등 | 그대로. 손질을 켠 데스크탑에서만 우리 스크립트가 단색으로 바꾼다 |
+| | `wallpapers/DroidDeck/` | `droiddeck-desktop` | GPL-3.0-or-later | 풀지 않음. DroidDeck 로고가 든 그림이라 "관계없음" 과 어긋나 보인다 |
+| | `usr/share/droiddeck/fastfetch/logo.txt` | `droiddeck-desktop` | GPL-3.0 | 풀지 않음. 같은 로고의 글자 그림 |
 | 소리 | `usr/share/sounds/` | `ocean-sound-theme` | CC-BY-SA-4.0 | 그대로 |
 | | | `oxygen-sounds` | LGPL-3.0-or-later | 그대로 |
 | | | `sound-theme-freedesktop` | CC-BY-3.0·CC-BY-SA-3.0·GPL-2 | 그대로 |
 | | | `sound-icons`, `alsa-utils`, `timgm6mb-soundfont` | GPL-2 계열 | 그대로 |
-| 프로그램 | `firefox` | Mozilla 가 만든 패키지 | 패키지 안에 글이 없다 | **확인 필요**. 설치 스크립트가 지운다 |
+| 프로그램 | `firefox` | Mozilla 가 만든 패키지 | 패키지 안에 글이 없다 | **확인 필요**. 그대로 두고 Mozilla 저장소 판으로 올린다 |
 
 풀지 않는 파일의 목록은 `DesktopPack.java` 의 `EXCLUDED` 다. 팩의 판을 올리면 이 표를 다시 확인한다.
 
