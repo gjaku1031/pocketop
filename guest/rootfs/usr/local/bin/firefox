@@ -1,0 +1,9 @@
+#!/bin/bash
+# Pocketop: Firefox 를 공유 메모리 봉인 없이 띄운다 (F-58). 이것이 없으면 탭이 모두 바로 죽는다.
+# 안드로이드의 SELinux 가 memfd 를 /proc/self/fd 로 다시 여는 것을 막는데, Firefox 는 봉인을 쓸 수 있으면 그 길로 읽기 전용 fd 를 만든다.
+# 이 변수가 있으면 예전 길(shm_open)을 쓴다. 탭의 샌드박스는 켜진 그대로다: 샌드박스를 끄는 변수를 여기에 넣지 않는다.
+# 데스크탑 전체가 아니라 여기서만 준다: 다른 프로그램의 환경은 그대로다.
+# Mozilla 패키지의 실행 항목은 모두 `Exec=firefox …` 라 PATH 에서 앞인 이 파일이 불린다. 앱이 켤 때마다 맞추는 파일이라 이미 깐 우분투에도 들어간다.
+[ -x /usr/bin/firefox ] || { echo "firefox: not installed" >&2; exit 127; }
+export MOZ_SHM_NO_SEALS=1
+exec /usr/bin/firefox "$@"
