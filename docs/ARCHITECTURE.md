@@ -8,7 +8,7 @@
 | 프로세스 | 하는 일 |
 |---|---|
 | 메인 | 폰 덱, 모니터 화면(`MonitorPresentation`), 입력, 세션(`Session`), 게임 스트리밍, 카메라·마이크, MCP 서버, 우분투 설치·백업, 업데이트 |
-| `:wayland` | `gui/GuiService`: 컴포지터, 데스크탑 실행, pulseaudio, 소리 내기. 컴포지터를 멈출 수 없어 끝낼 때 프로세스째 내린다 |
+| `:wayland` | `gui/GuiService`: 컴포지터, 데스크탑 실행, pulseaudio, 소리 내기. 컴포지터를 멈출 수 없어 끝낼 때 프로세스째 내린다. 메인이 죽어도 남아 다시 뜬 메인이 이어 쓴다 ([F-62](FINDINGS.md#f-62)) |
 | 셸 uid 상주 | `connectrace/ConnectRaceMain`: 모니터를 꽂는 순간 고주사율을 건다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md)) |
 | 셸 uid 입력 상주 | `shellinput/ShellInputMain`: 바깥 키보드·마우스를 직접 읽고 독점해 메인에 넘긴다 ([ADR-0037](adr/0037-input-read-in-shell.md)). 메인이 띄우는 자리는 아직 없다 |
 | 게스트 | `files/linuxfs` 의 우분투 프로그램들. 앱과 같은 uid 로 돈다 |

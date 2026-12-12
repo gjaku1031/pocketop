@@ -128,7 +128,25 @@ public class GuiService extends Service {
         }
     };
 
-    @Override public IBinder onBind(Intent intent) { return binder; }
+    /**
+     * 컴포지터와 데스크탑을 쥔 인스턴스. 프로세스에 하나다: 메인 프로세스가 죽으면 안드로이드가 이 서비스를 없애고, 다시 뜬 메인이 묶으면
+     * 같은 프로세스에 새 인스턴스를 만든다. 컴포지터와 데스크탑은 그동안에도 돌고 있으므로 새 인스턴스는 처음 것을 내준다.
+     * 저마다 쥐면 주인이 둘이 되어 서로의 데스크탑을 죽인다 (F-62). 메인 스레드
+     */
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 일부러: 이 프로세스가 끝날 때까지 산다
+    private static GuiService holder;
+
+    @Override public IBinder onBind(Intent intent) {
+        if (holder == null) holder = this;
+        else if (holder != this) Log.i(TAG, "메인 프로세스가 다시 붙음: 돌던 컴포지터와 데스크탑을 잇는다");
+        return holder.binder;
+    }
+
+    /** 묶은 쪽이 없어졌다. 메인이 죽었으면 Surface 도 죽었는데 거두라는 말이 오지 않는다: 여기서 놓고, 데스크탑은 둔다 */
+    @Override public void onDestroy() {
+        if (holder != null) holder.detach();
+        super.onDestroy();
+    }
 
     File runtimeDir() { return new File(getFilesDir(), ".wayland-rt"); }
 

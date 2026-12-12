@@ -161,6 +161,22 @@ class DesktopOwnerTest {
         port.next();
     }
 
+    /** 메인 프로세스가 죽었다 살아나면 화면을 놓았다 새로 받는다 ({@code GuiService.holder}, F-62) */
+    @Test void 화면을_놓았다_다시_받아도_떠_있던_데스크탑_그대로다() throws Exception {
+        thread.start();
+        owner.surface(true);
+        FakeProcess p = port.next();
+        assertTrue(owner.cameUp(p));
+        for (int i = 0; i < 5; i++) {
+            owner.surface(false);
+            owner.surface(true);
+        }
+        port.none();
+        assertTrue(p.isAlive());
+        assertTrue(owner.up());
+        assertEquals(List.of("치움", "띄움"), port.order);
+    }
+
     @Test void 못_띄운_것도_센다() throws Exception {
         port.broken = true;
         thread.start();
