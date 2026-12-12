@@ -12,4 +12,7 @@ if [ -e "$mark" ]; then
   exit 0   # 0 이면 래퍼도 다시 띄우지 않고 끝난다
 fi
 : > "$mark"
+# KWin 이 죽으면 KCrash 가 충돌 보고 창(drkonqi)을 띄우고 그 창이 닫힐 때까지 KWin 을 붙잡는다. 창을 그릴 데스크탑은 이미 없어 영영 끝나지 않고,
+# 래퍼는 죽은 줄도 모른다. 이 값이 있으면 KCrash 가 끼어들지 않는다
+export KDE_DEBUG=1
 exec /usr/bin/kwin_wayland "$@"

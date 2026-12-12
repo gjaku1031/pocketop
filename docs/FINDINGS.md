@@ -117,11 +117,12 @@
 - 대처: `GuiService` 가 붙을 때 -1 을 준다. 버퍼 27장.
 - 교훈: DroidDeck 부품을 가져올 때는 **DroidDeck 이 그것을 어떻게 초기화하는지**부터 견준다.
 
-<a id="f-60"></a>
-### F-60. KWin 이 죽었는데 앱이 모른다
+<a id="f-61"></a>
+### F-61. KWin 이 죽었는데 앱이 모른다
 - 증상: 모니터가 안내 없이 검고, 폰의 우분투 데스크탑 타일을 눌러도 뜨지 않는다. 데스크탑을 끄고 켜야 뜬다.
-- 원인: `startplasma-wayland` 가 띄운 `kwin_wayland_wrapper` 는 KWin 이 죽으면 열 번까지 혼자 다시 띄우고, 세션의 맨 위 프로세스는 그대로 산다. 앱은 맨 위만 지켜본다. 뜨는 도중에 거듭 죽으면 래퍼가 끝난 뒤에도 세션이 멈춘 채 남는다. `wayland-1` 소켓은 래퍼가 열어 쥐고 있어 KWin 이 없어도 연결된다 (Plasma 6.6.7, 컨테이너에서 잼).
-- 대처: 래퍼가 KWin 을 두 번째로 부르면 `deck-kwin` 이 맨 위 프로세스를 끝낸다. 떴는지는 연결이 아니라 `wl_display.sync` 의 답으로 본다 (`GuiService.answers`).
+- 원인 (폰에서 본 것): 죽은 KWin 이 끝나지 않는다. KCrash 가 충돌 보고 도구 `drkonqi` 를 띄우고 그것이 끝나기를 기다리는데, 창을 그릴 데스크탑이 없다. `ps` 에 `kwin_wayland` 아래 `drkonqi` 가 보인다.
+- 원인 (끝나더라도): `startplasma-wayland` 가 띄운 `kwin_wayland_wrapper` 는 KWin 이 죽으면 열 번까지 혼자 다시 띄우고, 세션의 맨 위 프로세스는 그대로 산다. 앱은 맨 위만 지켜본다. 뜨는 도중에 거듭 죽으면 래퍼가 끝난 뒤에도 세션이 멈춘 채 남는다. `wayland-1` 소켓은 래퍼가 열어 쥐고 있어 KWin 이 없어도 연결된다 (Plasma 6.6.7, 컨테이너에서 잼).
+- 대처: `deck-kwin` 이 KWin 에만 `KDE_DEBUG=1` 을 주어 KCrash 를 끈다. 래퍼가 KWin 을 두 번째로 부르면 `deck-kwin` 이 맨 위 프로세스를 끝낸다. 떴는지는 연결이 아니라 `wl_display.sync` 의 답으로 본다 (`GuiService.answers`).
 
 <a id="f-04"></a>
 ### F-04. plasmashell·Chrome 이 아무 말 없이 죽는다
