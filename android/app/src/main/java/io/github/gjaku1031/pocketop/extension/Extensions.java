@@ -205,6 +205,7 @@ public final class Extensions {
         if (misfit != null) return refused(misfit.get());
         port.writeOwnedFiles();
         GuestEngine.Answer free = engine("check", bundle.dir.getPath());
+        checkCancelled();   // 그만두기가 엔진을 껐으면 답이 없다: 안드로이드가 끈 것과 가린다
         if (free.end() == GuestEngine.End.LOST) return refused(Texts.get(R.string.ext_why_lost));   // 아직 바꾼 것이 없다
         if (free.end() != GuestEngine.End.DONE) return failed(free);
         // 3 묻기

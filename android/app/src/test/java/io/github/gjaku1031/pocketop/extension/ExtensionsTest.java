@@ -131,6 +131,17 @@ class ExtensionsTest {
         assertTrue(get(again).installed());
     }
 
+    @Test void 겹침을_보는_동안_그만두면_묻지_않고_그만뒀다고_한다() throws Exception {
+        File started = dir.resolve("started").toFile();
+        port.engine.put("check", "touch '" + started + "'; while :; do sleep 0.05; done");
+        CompletableFuture<Extensions.Result> f = start();
+        until(started::exists);
+        assertTrue(extensions.cancel());
+        assertEquals("확장을 설치하지 못했어요: 그만뒀어요", get(f).title());
+        assertEquals(List.of("check"), port.commands());
+        nothingLeft();
+    }
+
     /** 그만두기는 SIGTERM 이고, 엔진이 되돌린 뒤에 한 답을 잃지 않는다 */
     @Test void 까는_동안_그만두면_엔진의_답을_기다린다() throws Exception {
         File started = dir.resolve("started").toFile();

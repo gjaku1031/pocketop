@@ -78,7 +78,10 @@ final class UntrustedText {
     /** 사람 눈에 앱의 이름으로 시작하는가 (규격 3.1). 보이지 않는 글자와 앞의 빈칸은 없는 것으로 친다 */
     static boolean startsWithAppName(String name) {
         StringBuilder b = new StringBuilder();
-        name.codePoints().filter(c -> !invisible(c)).dropWhile(Character::isSpaceChar).forEach(b::appendCodePoint);
+        for (int i = 0, c; i < name.length(); i += Character.charCount(c)) {
+            c = name.codePointAt(i);
+            if (!invisible(c) && (b.length() > 0 || !Character.isSpaceChar(c))) b.appendCodePoint(c);
+        }
         return b.toString().toLowerCase(Locale.ROOT).startsWith("pocketop");
     }
 }

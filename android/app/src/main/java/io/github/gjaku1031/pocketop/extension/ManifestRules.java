@@ -20,6 +20,7 @@ import java.util.Set;
 @NotShown("틀린 곳을 적는 로그")
 final class ManifestRules {
     /** 엔진과 앱의 자리, 게스트에 없는 것처럼 다뤄야 하는 자리. 홈은 '~' 로만 쓴다 */
+    @android.annotation.SuppressLint("SdCardPath")   // 게스트 안의 이름이다
     private static final List<String> RESERVED = List.of("/opt/pocketop", "~/.config/pocketop", "~/.local/state/pocketop",
             "/proc", "/sys", "/dev", "/run", "/tmp", "/sdcard", "/storage", "/data", "/mnt", "/home", "/root");
     static final String ASSETS = "assets";

@@ -10,6 +10,7 @@ import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.capability.Capability;
 import io.github.gjaku1031.pocketop.capability.Verdict;
 import io.github.gjaku1031.pocketop.guest.Backup;
+import io.github.gjaku1031.pocketop.guest.GuestFiles;
 import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.gui.GuiService;
@@ -60,7 +61,7 @@ public final class AndroidExtensionPort implements Extensions.Port {
     }
 
     @Override public byte[] schema() throws IOException {
-        try (InputStream in = app.getAssets().open("extensions/extension-v1.schema.json")) { return in.readAllBytes(); }
+        try (InputStream in = app.getAssets().open("extensions/extension-v1.schema.json")) { return GuestFiles.readAll(in); }
     }
 
     @Override public Fit.Device device() {
