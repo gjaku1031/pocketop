@@ -71,6 +71,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | `android/app/src/main/jniLibs/arm64-v8a/libwayland-server.so`, `.../waylandcomp/prebuilt/` | Wayland (헤더의 판 1.26.0), DroidDeck 을 거쳐 옴 | MIT (`licenses/wayland.txt`) | **확인 필요** |
 | `android/app/src/main/jniLibs/arm64-v8a/libffi.so` | libffi, DroidDeck 을 거쳐 옴 | MIT (`licenses/libffi.txt`) | **확인 필요** |
 | `android/app/src/main/assets/graphics_driver/turnip25.1.0/` | Mesa Turnip. DroidDeck `4022351e2` 의 `adrenotools-turnip25.1.0.tzst` 안의 파일과 같음 | MIT (`licenses/mesa-MIT.txt`) | **확인 필요** |
+| `.../pocketop/shellinput/EvdevKeys.java` | AOSP `frameworks/base` 의 `data/keyboards/Generic.kl` (`android-13.0.0_r1`)에서 키 번호와 키 이름의 짝 183개를 표로 옮김. 입력 상주가 읽은 키를 안드로이드와 같은 키코드로 푼다 ([ADR-0037](adr/0037-input-read-in-shell.md)) | Apache-2.0 (`licenses/Apache-2.0.txt`) | 그대로 |
 | `android/app/src/main/cpp/deckvt.cpp` | 화면 스냅샷 형식과 키 매핑을 [expo-libghostty](https://github.com/arcboxlabs/expo-libghostty) 를 참고해 다시 씀 | MIT (`licenses/expo-libghostty.txt`) | 그대로 |
 | `android/third_party/ghostty-vt/` | [Ghostty](https://github.com/ghostty-org/ghostty) `vt-1.0.2` 와 상류 수정 넷 ([UPSTREAM.md](../android/third_party/ghostty-vt/UPSTREAM.md)) | MIT (`LICENSE`). 안의 Wuffs 는 Apache-2.0 또는 MIT (`licenses/wuffs.txt`) | **확인 필요** (의존성 목록) |
 | `android/moonlight/` | Artemis `c5cf27f4`, moonlight-common-c `f007641b` ([UPSTREAM.md](../android/moonlight/UPSTREAM.md)). 가져온 커밋과 파일마다 견줘 고친 것이 그 문서의 표와 같다 | GPL-3.0 | 그대로 |
