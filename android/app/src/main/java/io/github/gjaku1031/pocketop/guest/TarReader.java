@@ -77,9 +77,15 @@ public final class TarReader {
             String name = longName != null ? longName : pax.containsKey("path") ? pax.get("path")
                     : global.containsKey("path") ? global.get("path") : headerName();
             String link = longLink != null ? longLink : pax.containsKey("linkpath") ? pax.get("linkpath") : cstring(block, 157, 100);
-            if (pax.containsKey("size")) size = Long.parseLong(pax.get("size"));
-            long mtime = pax.containsKey("mtime") ? (long) Double.parseDouble(pax.get("mtime")) : number(136, 12);
-            if (size < 0) throw new IOException("tar 항목의 크기가 음수: " + name);
+            long mtime = number(136, 12);
+            try {
+                if (pax.containsKey("size")) size = Long.parseLong(pax.get("size"));
+                if (pax.containsKey("mtime")) mtime = (long) Double.parseDouble(pax.get("mtime"));
+            } catch (NumberFormatException e) {
+                throw new IOException("pax 헤더의 크기나 때가 수가 아님: " + name, e);
+            }
+            // 512 배수로 올리면 넘치는 크기도: 넘쳐서 음수가 되면 내용을 건너뛰지 않고 지나간다
+            if (size < 0 || padded(size) < 0) throw new IOException("tar 항목의 크기가 맞지 않음: " + name);
             // 내용 블록이 따라오는 종류만 (링크·폴더·장치는 size 칸이 있어도 내용이 없다)
             left = type == '0' || type == '7' ? size : 0;
             pad = padded(left) - left;

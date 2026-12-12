@@ -31,6 +31,7 @@ import java.util.zip.GZIPInputStream;
  * 목록이 고정한 커밋에서 묶음을 받아 폴더로 푼다 (규격 5.1 의 1 "받기"). 게스트에는 아무것도 하지 않는다.
  * 묶음 해시(규격 2장)가 목록과 다르면 거절하고 받은 것을 지운다. 그래서 {@link Bundle} 이 있으면 확인된 것이다.
  * GitHub 은 저장소를 통째로 묶어 주므로 흘려보내며 묶음 폴더의 파일만 쓴다.
+ * TODO(#38): 풀기와 해시, extension.json 읽기가 설치 쪽(extension/Bundle, #34)에도 있다. 마켓이 둘을 잇기 전에 하나로 모은다.
  */
 public final class BundleFetch {
     /** 묶음의 상한 (규격 2장). tools/ci/ext-manifest-check.py 와 같은 값이다 */
@@ -93,7 +94,7 @@ public final class BundleFetch {
         long size = 0;
         byte[] buf = new byte[1 << 16];
         for (TarReader.Entry e; (e = tar.next()) != null; ) {
-            if (tar.bytes() + e.size > MAX_ARCHIVE) throw bad("저장소가 " + MAX_ARCHIVE + " 바이트보다 큼");
+            if (e.size > MAX_ARCHIVE - tar.bytes()) throw bad("저장소가 " + MAX_ARCHIVE + " 바이트보다 큼");
             // 맨 위의 <소유자>-<이름>-<커밋>/ 은 GitHub 이 붙인 것이다
             int top = e.name.indexOf('/');
             String name = top < 0 ? "" : e.name.substring(top + 1);
@@ -102,7 +103,7 @@ public final class BundleFetch {
             if (!e.isFile()) throw bad(rel + ": 보통 파일이 아님 (링크는 넣을 수 없다)");
             for (String part : rel.split("/", -1))
                 if (!NAME.matcher(part).matches() || part.equals(".") || part.equals("..")) throw bad("쓸 수 없는 이름: " + rel);
-            if (rel.startsWith("assets/")) throw bad("assets/ 는 받은 자산의 자리라 묶음에 둘 수 없음");
+            if (rel.equals("assets") || rel.startsWith("assets/")) throw bad("assets 는 받은 자산의 자리라 묶음에 둘 수 없음");
             size += e.size;
             if (size > MAX_BUNDLE) throw bad("묶음이 " + MAX_BUNDLE + " 바이트보다 큼");
             if (lines.size() >= MAX_FILES) throw bad("파일이 " + MAX_FILES + " 개보다 많음");
