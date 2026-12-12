@@ -26,7 +26,10 @@ import java.util.Map;
  * ({@link #release} 로 이미 뗀 키의 진짜 뗌). 어느 키인지는 로그에 남기지 않는다.
  */
 public final class ShellKeyboard {
-    /** 키보드 배열: 미국 배열 자리의 키코드 → 그 장치의 배열에서 그 자리가 내는 키코드 ({@code input.KeyLocations.keyAt}) */
+    /**
+     * 키보드 배열: 미국 배열 자리의 키코드 → 그 장치의 배열에서 그 자리가 내는 키코드 ({@code input.KeyLocations.keyAt}).
+     * 물을 때마다 시스템 서버를 다녀오므로 장치마다 자리별로 한 번만 묻고 기억한다. 배열이 바뀌면 {@link #layoutChanged}
+     */
     public interface Layout {
         int keyAt(int deviceId, int locationKeyCode);
     }
@@ -50,6 +53,8 @@ public final class ShellKeyboard {
         final int id;
         /** 눌린 키: 키 번호 → 누를 때 낸 키코드. 누른 순서대로 */
         final Map<Integer, Integer> down = new LinkedHashMap<>();
+        /** 물어 둔 배열: 자리의 키코드 → 이 장치가 내는 키코드 */
+        final Map<Integer, Integer> layout = new HashMap<>();
 
         Device(int id) { this.id = id; }
     }
@@ -92,7 +97,8 @@ public final class ShellKeyboard {
         long ms = timeNs / 1_000_000L;
         if (value != 0) {
             int location = EvdevKeys.keyCode(scan);
-            int code = location == KeyEvent.KEYCODE_UNKNOWN || d.id < 0 ? location : layout.keyAt(d.id, location);
+            int code = location == KeyEvent.KEYCODE_UNKNOWN || d.id < 0 ? location
+                    : d.layout.computeIfAbsent(location, l -> layout.keyAt(d.id, l));
             d.down.remove(scan);   // 뗌을 놓친 키를 다시 눌렀으면 새로 누른 것으로 (순서도 끝으로)
             d.down.put(scan, code);
             tally.keyDown++;
@@ -118,6 +124,9 @@ public final class ShellKeyboard {
         tally.keyUp++;
         emit(d, scan, code, KeyEvent.ACTION_UP, 0, ms);
     }
+
+    /** 키보드 배열이 바뀌었을 수 있다 (안드로이드 설정에서 배열을 고름): 다음 누름부터 다시 묻는다 */
+    public void layoutChanged() { for (Device d : devices.values()) d.layout.clear(); }
 
     /** 반복의 시계가 울렸다. nowMs = 지금 (uptime ms): 반복 사건의 시각이 된다 */
     public void repeat(long nowMs) {
