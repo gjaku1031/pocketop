@@ -337,7 +337,7 @@ public final class Backup {
 
         /** tar 끝 표시를 쓰고 아래 층(gzip·암호화·파일)까지 닫는다 */
         void close() throws IOException {
-            at("(마무리)");
+            at(Texts.get(R.string.backup_finishing));
             finish();
             out.close();
             at("");
@@ -576,7 +576,7 @@ public final class Backup {
         volatile long count, bytes;
         @NotShown("진행 타이머의 로그 줄") volatile String current = "(시작)";
 
-        void at(@NotShown("진행 타이머의 로그 줄") String what) { current = what; }
+        void now(@NotShown("진행 타이머의 로그 줄") String what) { current = what; }
     }
 
     /** 우분투 항목(linuxfs/…)을 받아 푸는 쪽: 열면 tar 프로세스에 그대로 흘리고, 끝내면 그 tar 가 끝나기를 기다린다 */
@@ -631,7 +631,7 @@ public final class Backup {
             byte[] nameRaw = longNameRaw != null ? longNameRaw : cbytes(h, 0, 100);
             byte[] linkRaw = longLinkRaw != null ? longLinkRaw : cbytes(h, 157, 100);
             longName = null; longLink = null; longNameRaw = null; longLinkRaw = null;
-            u.at(name);
+            u.now(name);
             if (guestName(name) && type == '1') {
                 pendingLong.reset();
                 if (guestName(link)) hardLinks.add(new byte[][] {nameRaw, linkRaw});
@@ -704,11 +704,11 @@ public final class Backup {
             }
         }
         if (guestOut != null) {
-            u.at("(tar 가 끝나기를 기다림)");
+            u.now("(tar 가 끝나기를 기다림)");
             guestOut.write(new byte[1024]);   // tar 끝 표시
             sink.end();
         }
-        u.at("(하드 링크 " + hardLinks.size() + "개 채우는 중)");
+        u.now("(하드 링크 " + hardLinks.size() + "개 채우는 중)");
         for (byte[][] l : hardLinks) copyHardLink(stage, dirs, l[0], l[1], u);
         if (!hardLinks.isEmpty()) Log.i(TAG, "하드 링크 " + u.linksCopied + "개를 복사로 채움, 못 채움 " + u.linksSkipped);
         return u;
