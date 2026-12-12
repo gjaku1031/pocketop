@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.guest;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -88,7 +91,7 @@ public final class GuestState {
         }
         if (pack == null) return mark;
         StringBuilder sb = new StringBuilder(pack).append(" (");
-        if (kde != null && !kde.equals(pack)) sb.append("KDE ").append(kde).append(" 그대로, ");
+        if (kde != null && !kde.equals(pack)) sb.append(Texts.get(R.string.install_kde_kept, kde));
         if (kwin != null) sb.append("KWin ").append(kwin.replaceFirst("^\\d+:", "").replaceFirst("-.*$", "")).append(", ");
         sb.append("Mesa ").append(mesa == null ? "?" : mesa).append(')');
         return sb.toString();

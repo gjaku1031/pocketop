@@ -32,6 +32,12 @@ class TextsTest {
         assertEquals("en_US", GuestLanguage.language());
     }
 
+    @Test void 따옴표_안의_빈칸은_남는다() {
+        assertEquals(" · a  b, ", TestTexts.unescape("\" · a  b, \""));
+        assertEquals("a b", TestTexts.unescape("  a \n  b "));
+        assertEquals("“a” \"b\" c's", TestTexts.unescape("“a” \\\"b\\\" c\\'s"));
+    }
+
     /** 이름이 빠진 것은 lint(MissingTranslation)도 잡지만, 차례와 끼울 자리는 여기서 본다 */
     @Test void 두_언어의_이름과_차례와_끼울_자리가_같다() {
         Map<String, String> en = TestTexts.all("en"), ko = TestTexts.all("ko");
@@ -45,7 +51,7 @@ class TextsTest {
 
     private static List<String> slots(String s) {
         List<String> out = new ArrayList<>();
-        Matcher m = Pattern.compile("%\\d+\\$[a-z]").matcher(s);
+        Matcher m = Pattern.compile("%\\d+\\$[,.\\d]*[a-z]").matcher(s);
         while (m.find()) out.add(m.group());
         Collections.sort(out);
         return out;

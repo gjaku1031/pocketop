@@ -1,6 +1,8 @@
 package io.github.gjaku1031.pocketop.guest;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -79,7 +81,7 @@ public final class BackupPrefs {
             Map<String, Map<String, Object>> out = new LinkedHashMap<>();
             for (Iterator<String> it = root.keys(); it.hasNext(); ) {
                 String name = it.next();
-                if (!NAME.matcher(name).matches()) throw new ShownFailure("백업의 설정 부분이 깨져 있어요 (이름: " + name + ")");
+                if (!NAME.matcher(name).matches()) throw new ShownFailure(Texts.get(R.string.backup_prefs_name, name));
                 JSONObject o = root.getJSONObject(name);
                 Map<String, Object> values = new LinkedHashMap<>();
                 for (Iterator<String> ks = o.keys(); ks.hasNext(); ) {
@@ -90,7 +92,7 @@ public final class BackupPrefs {
             }
             return out;
         } catch (JSONException e) {
-            throw new ShownFailure("백업의 설정 부분을 읽지 못했어요 (파일이 손상됐을 수 있어요)", e);
+            throw new ShownFailure(Texts.get(R.string.backup_prefs_unread), e);
         }
     }
 
@@ -106,6 +108,6 @@ public final class BackupPrefs {
             for (int i = 0; i < a.length(); i++) s.add(a.getString(i));
             return s;
         }
-        throw new ShownFailure("백업의 설정에 이 Pocketop 이 모르는 값이 있어요 (" + key + "). Pocketop 을 먼저 업데이트해 주세요");
+        throw new ShownFailure(Texts.get(R.string.backup_prefs_unknown, key));
     }
 }

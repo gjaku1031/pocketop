@@ -58,15 +58,19 @@ public final class TestTexts implements BeforeAllCallback, BeforeEachCallback {
         }
     }
 
-    /** aapt 가 하는 만큼만: 빈칸을 하나로 줄이고 역슬래시를 푼다 */
-    private static String unescape(String s) {
-        String t = s.trim().replaceAll("\\s+", " ");
+    /** aapt 가 하는 만큼만: 따옴표 밖의 빈칸을 하나로 줄이고(양끝은 지운다) 역슬래시를 푼다. 따옴표 안은 그대로 */
+    static String unescape(String s) {
         StringBuilder b = new StringBuilder();
-        for (int i = 0; i < t.length(); i++) {
-            char c = t.charAt(i);
+        boolean quoted = false, space = false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (!quoted && Character.isWhitespace(c)) { space = true; continue; }
+            if (space && b.length() > 0) b.append(' ');
+            space = false;
+            if (c == '"') { quoted = !quoted; continue; }
             if (c != '\\') { b.append(c); continue; }
-            char n = t.charAt(++i);
-            if (n == 'u') { b.append((char) Integer.parseInt(t.substring(i + 1, i + 5), 16)); i += 4; }
+            char n = s.charAt(++i);
+            if (n == 'u') { b.append((char) Integer.parseInt(s.substring(i + 1, i + 5), 16)); i += 4; }
             else b.append(n == 'n' ? '\n' : n == 't' ? '\t' : n);
         }
         return b.toString();

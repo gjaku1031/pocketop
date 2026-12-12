@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.text.TestTexts;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -83,5 +85,7 @@ class GuestStateTest {
         put("var/lib/deck/desktop-installed", "pack=ubuntu-r1-rc7-desktop\nkde=ubuntu-r1-rc5-desktop\n"
                 + "kwin=4:6.6.6-0ubuntu0.1+droiddeck1\nmesa=ubuntu-r1-rc7\n");
         assertEquals("ubuntu-r1-rc7-desktop (KDE ubuntu-r1-rc5-desktop 그대로, KWin 6.6.6, Mesa ubuntu-r1-rc7)", state(true).desktop);
+        TestTexts.use("en");
+        assertEquals("ubuntu-r1-rc7-desktop (KDE ubuntu-r1-rc5-desktop kept, KWin 6.6.6, Mesa ubuntu-r1-rc7)", state(true).desktop);
     }
 }

@@ -2,8 +2,11 @@ package io.github.gjaku1031.pocketop.guest;
 
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -38,6 +41,7 @@ public final class Fetch {
 
     /** 사용자가 멈춤 */
     public static final class Cancelled extends IOException {
+        @NotShown("부르는 쪽이 잡아 제 글로 바꾼다")
         Cancelled() { super("받기를 멈춤"); }
     }
 
@@ -92,7 +96,7 @@ public final class Fetch {
                 throw e;
             } catch (IOException e) {
                 if (part.length() > before) failures = 0;
-                if (++failures > RETRIES) throw new ShownFailure("파일을 받지 못했어요 (" + pin.name + "): " + FailureText.text(e), e);
+                if (++failures > RETRIES) throw new ShownFailure(Texts.get(R.string.fetch_failed, pin.name, FailureText.text(e)), e);
                 sleep(retryWaitMs * failures);
             }
         }
@@ -100,7 +104,7 @@ public final class Fetch {
         if (!got.equals(pin.sha256)) {
             delete(part);
             Log.w(TAG, "받은 파일이 고정값과 다름 (" + pin.name + "): sha256 " + got + ", 고정값 " + pin.sha256);
-            throw new Mismatch("받은 파일이 깨졌어요 (" + pin.name + " 의 확인값이 달라요). 다시 누르면 새로 받아요");
+            throw new Mismatch(Texts.get(R.string.fetch_mismatch, pin.name));
         }
         if (!part.renameTo(dest)) throw new IOException("이름을 바꾸지 못함: " + dest);
         if (progress != null) progress.at(pin.size, pin.size);
@@ -120,9 +124,9 @@ public final class Fetch {
             int code = c.getResponseCode();
             if (code == 416) {   // 범위가 맞지 않음: .part 가 서버 파일과 다르다
                 delete(part);
-                throw new ShownFailure("이어받기 범위가 맞지 않아 처음부터 다시 받아요");
+                throw new ShownFailure(Texts.get(R.string.fetch_range));
             }
-            if (code != 200 && code != 206) throw new ShownFailure("서버가 파일을 주지 않았어요 (HTTP " + code + "). 잠시 뒤 다시 해 주세요");
+            if (code != 200 && code != 206) throw new ShownFailure(Texts.get(R.string.fetch_http, code));
             boolean append = code == 206;
             if (!append) have = 0;
             byte[] buf = new byte[1 << 16];
@@ -130,7 +134,7 @@ public final class Fetch {
             try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(part, append)) {
                 int n;
                 while ((n = in.read(buf)) > 0) {
-                    if (have + n > pin.size) throw new ShownFailure("받는 파일이 예상보다 커요 (다른 파일일 수 있어요)");
+                    if (have + n > pin.size) throw new ShownFailure(Texts.get(R.string.fetch_too_big));
                     out.write(buf, 0, n);
                     have += n;
                     long now = System.nanoTime();
@@ -138,7 +142,7 @@ public final class Fetch {
                     if (stop != null && stop.stopped()) throw new Cancelled();
                 }
             }
-            if (have < pin.size) throw new ShownFailure("받는 중에 연결이 끊겼어요");
+            if (have < pin.size) throw new ShownFailure(Texts.get(R.string.fetch_dropped));
         } finally {
             c.disconnect();
         }

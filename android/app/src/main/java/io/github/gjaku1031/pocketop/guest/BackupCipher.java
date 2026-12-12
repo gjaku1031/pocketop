@@ -1,6 +1,8 @@
 package io.github.gjaku1031.pocketop.guest;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.FilterOutputStream;
 import java.io.IOException;
@@ -39,8 +41,8 @@ public final class BackupCipher {
     /** 파일 머리는 남이 만든 값일 수 있다: 시간·메모리를 터무니없이 쓰게 하는 값은 거절 */
     private static final int MIN_ITERATIONS = 1000, MAX_ITERATIONS = 10_000_000, MIN_CHUNK = 16, MAX_CHUNK = 16 << 20;
 
-    static final String WRONG_PASSWORD = "비밀번호가 틀렸거나 Pocketop 백업 파일이 아니에요";
-    static final String DAMAGED = "백업 파일이 손상됐거나 잘렸어요";
+    /** 실패 글의 번호 */
+    static final int WRONG_PASSWORD = R.string.backup_wrong_password, DAMAGED = R.string.backup_damaged;
 
     private BackupCipher() { }
 
@@ -66,18 +68,18 @@ public final class BackupCipher {
     /** 머리를 읽고 열쇠를 만든다. 비밀번호가 틀리면 첫 read 에서 {@link #WRONG_PASSWORD} */
     public static InputStream decrypt(InputStream in, char[] password) throws IOException {
         byte[] header = new byte[HEADER];
-        if (readUpTo(in, header, 0, HEADER) != HEADER) throw new ShownFailure(DAMAGED);
+        if (readUpTo(in, header, 0, HEADER) != HEADER) throw new ShownFailure(Texts.get(DAMAGED));
         ByteBuffer h = ByteBuffer.wrap(header);
         byte[] magic = new byte[MAGIC.length];
         h.get(magic);
-        if (!Arrays.equals(magic, MAGIC)) throw new ShownFailure(WRONG_PASSWORD);
+        if (!Arrays.equals(magic, MAGIC)) throw new ShownFailure(Texts.get(WRONG_PASSWORD));
         byte kdf = h.get();
         int iterations = h.getInt();
         byte[] salt = new byte[16];
         h.get(salt);
         int chunk = h.getInt();
         if (kdf != KDF_PBKDF2_SHA256 || iterations < MIN_ITERATIONS || iterations > MAX_ITERATIONS || chunk < MIN_CHUNK || chunk > MAX_CHUNK)
-            throw new ShownFailure(DAMAGED);
+            throw new ShownFailure(Texts.get(DAMAGED));
         return new Opener(in, derive(password, salt, iterations), header, chunk);
     }
 
@@ -97,7 +99,7 @@ public final class BackupCipher {
         java.nio.ByteBuffer pw = StandardCharsets.UTF_8.encode(java.nio.CharBuffer.wrap(password));
         byte[] p = new byte[pw.remaining()];
         pw.get(p);
-        if (p.length == 0) throw new ShownFailure("비밀번호가 비었어요");
+        if (p.length == 0) throw new ShownFailure(Texts.get(R.string.backup_empty_password));
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(p, "HmacSHA256"));
@@ -208,17 +210,17 @@ public final class BackupCipher {
             int got = readUpTo(in, sealed, 0, sealed.length);
             // 꽉 찬 조각만 중간 조각이다. 그보다 짧으면 마지막 (태그도 안 되는 길이면 잘린 것)
             boolean last = got < sealed.length;
-            if (got < TAG) throw new ShownFailure(DAMAGED);
+            if (got < TAG) throw new ShownFailure(Texts.get(DAMAGED));
             try {
                 plain = cipher(Cipher.DECRYPT_MODE, key, header, index, last).doFinal(sealed, 0, got);
             } catch (GeneralSecurityException e) {
-                throw new ShownFailure(index == 0 ? WRONG_PASSWORD : DAMAGED, e);
+                throw new ShownFailure(Texts.get(index == 0 ? WRONG_PASSWORD : DAMAGED), e);
             }
             index++;
             pos = 0;
             if (last) {
                 done = true;
-                if (in.read() >= 0) throw new ShownFailure(DAMAGED);   // 마지막 조각 뒤에 덧붙은 것
+                if (in.read() >= 0) throw new ShownFailure(Texts.get(DAMAGED));   // 마지막 조각 뒤에 덧붙은 것
             }
             return true;
         }

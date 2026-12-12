@@ -2,8 +2,10 @@ package io.github.gjaku1031.pocketop.pacesetter;
 
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -57,14 +59,14 @@ final class GuestAdb implements PacesetterFlow.Adb {
 
     // ================= PacesetterFlow.Adb =================
     @Override public void startServer() throws IOException {
-        if (!home.isDirectory() && !home.mkdirs()) throw new ShownFailure("adb 키 폴더를 만들지 못했어요 (" + home + ")");
+        if (!home.isDirectory() && !home.mkdirs()) throw new ShownFailure(Texts.get(R.string.pacer_adb_home, home));
         // 지난번에 죽은 서버의 소켓 파일이 남아 있으면 지운다 (adb 가 bind 하기 전에)
         if (socket.exists() && !socket.delete()) Log.w(MonitorPacesetter.TAG, "옛 소켓을 지우지 못함: " + socket);
         try {
             server = process(ADB, cmd.server()).start();
         } catch (IOException e) {
             Log.w(MonitorPacesetter.TAG, "adb 서버 실행 실패", e);
-            throw new ShownFailure("게스트의 adb 를 실행하지 못했어요. Claude 에게 '우분투 갱신해 줘' 라고 하세요", e);
+            throw new ShownFailure(Texts.get(R.string.pacer_adb_run), e);
         }
         ByteArrayOutputStream log = new ByteArrayOutputStream();
         Thread drain = drain(server.getInputStream(), log, "deck-adb-server");
@@ -75,11 +77,11 @@ final class GuestAdb implements PacesetterFlow.Adb {
                 String out = AdbCommands.tail(text(log), 3);
                 server = null;
                 Log.w(MonitorPacesetter.TAG, "adb 서버가 끝남: " + (out.isEmpty() ? "출력 없음" : out));
-                throw new ShownFailure("adb 서버가 바로 끝났어요. 자세한 것은 Claude 에게 '앱 로그 봐 줘' 라고 하세요");
+                throw new ShownFailure(Texts.get(R.string.pacer_adb_ended));
             }
             if (System.nanoTime() > until) {
                 stopServer();
-                throw new ShownFailure("adb 서버가 " + SERVER_UP_MS / 1000 + "초 안에 뜨지 않았어요. 다시 해 주세요");
+                throw new ShownFailure(Texts.get(R.string.pacer_adb_slow, SERVER_UP_MS / 1000));
             }
             pause(50);
         }
@@ -154,7 +156,7 @@ final class GuestAdb implements PacesetterFlow.Adb {
             p = pb.start();
         } catch (IOException e) {
             Log.w(MonitorPacesetter.TAG, "게스트 " + program + " 실행 실패", e);
-            return new PacesetterFlow.Run(-1, "게스트의 " + program.substring(program.lastIndexOf('/') + 1) + " 를 실행하지 못했어요", false);
+            return new PacesetterFlow.Run(-1, Texts.get(R.string.pacer_guest_run, program.substring(program.lastIndexOf('/') + 1)), false);
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Thread drain = drain(p.getInputStream(), out, "deck-adb-out");

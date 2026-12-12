@@ -77,3 +77,25 @@
 - **출처**: 깔린 확장이 어디서 왔는지 (공식 목록인지, 어느 저장소인지). 같은 id 라도 출처가 다르면 다른 확장이다.
 - **`pocketop-ext`**: 확장이 앱에 부탁하는 게스트 명령 (폰 모달, 알림, 공유 시트, 설정값). MCP 와 다른 길이다.
 - **터미널 머신**: ssh 로 붙는 다른 컴퓨터. ssh config 확장이 다룰 것이다.
+
+## 화면에 쓰는 영어 이름
+
+영어 글(`res/values/strings.xml`)에서 같은 것은 늘 같은 낱말로 적는다.
+
+| 한국어 | 영어 |
+|---|---|
+| 폰 터미널 | phone terminal |
+| 우분투 데스크탑 | Ubuntu desktop |
+| 모니터 | monitor |
+| 기준 화면 | reference display |
+| 무선 디버깅 | wireless debugging |
+| 페어링 | pairing, pair |
+| 잡기 | capture |
+| 스트림 PC | streaming PC |
+| PC 세션 | PC session |
+| 게스트 | guest |
+| 게스트 판 | guest revision |
+| 1단계 / 2단계 | stage 1 / stage 2 |
+| 다시 설치 / 초기화 | reinstall / reset |
+| Pocketop 백업 | Pocketop backup |
+| 내보내기 / 가져오기 | export / import |

@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.guest;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
@@ -59,7 +62,7 @@ public final class TarExtract {
         public long skipped;
         /** 읽은 tar 바이트 */
         public long tarBytes;
-        @Override public String toString() { return "쓴 것 " + written + ", 둔 것 " + kept + ", 건너뜀 " + skipped; }
+        @Override public String toString() { return Texts.get(R.string.install_extracted, written, kept, skipped); }
     }
 
     private final InputStream in;

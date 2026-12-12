@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.pacesetter;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -17,6 +19,7 @@ final class DiscoveryLog {
     private final Map<String, Integer> repeats = new HashMap<>();
 
     /** 이번 찾기 결과(서비스마다 한 줄). 지난번과 같으면 null, 다르면 남길 한 줄 */
+    @NotShown("로그 한 줄")
     synchronized String report(String type, List<String> found) {
         List<String> sorted = new ArrayList<>(found);
         Collections.sort(sorted);

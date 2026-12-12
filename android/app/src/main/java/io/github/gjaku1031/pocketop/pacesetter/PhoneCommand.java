@@ -4,7 +4,9 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.nsd.NsdManager;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
 import java.io.IOException;
@@ -36,16 +38,16 @@ public final class PhoneCommand {
         try {
             adb.startServer();
         } catch (IOException e) {
-            return new Result("", FailureText.of(MonitorPacesetter.TAG, "adb 서버를 띄우지 못함", e));
+            return new Result("", FailureText.of(MonitorPacesetter.TAG, Texts.get(R.string.shell_no_server), e));
         }
         try {
             List<String> trace = new ArrayList<>();
             Integer port = flow.connect(trace);
             // 거절을 봐도 기준 화면 일꾼(MonitorPacesetter.recheckPairing)에 알리지 않는다: 부르는 쪽(연결 순간 경주·메모리 몰아주기)이
             // 메인 프로세스가 아닐 수 있어 MonitorPacesetter.of 가 그 프로세스의 빈 객체다 (#342). 폰 셸·걸기·풀기가 같은 거절을 보고 가른다
-            if (port == null) return new Result("", flow.sawNotPaired() ? "페어링이 풀렸어요" : "무선 디버깅 포트를 못 찾음");
+            if (port == null) return new Result("", flow.sawNotPaired() ? Texts.get(R.string.shell_unpaired) : Texts.get(R.string.shell_port_missing));
             PacesetterFlow.Run r = adb.run(adb.commands().shell(port, command), timeoutMs);
-            if (r.timedOut()) return new Result(r.out(), "셸이 " + timeoutMs / 1000 + "초 안에 끝나지 않음");
+            if (r.timedOut()) return new Result(r.out(), Texts.get(R.string.shell_timeout, timeoutMs / 1000));
             return new Result(r.out(), null);
         } finally {
             adb.stopServer();

@@ -10,7 +10,10 @@ import android.system.Os;
 import android.system.StructStat;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -53,7 +56,7 @@ public final class Backup {
 
     /** 가져오기가 비밀번호를 물어야 할 때 (암호화된 백업인데 비밀번호를 안 줌) */
     public static final class NeedsPassword extends IOException {
-        NeedsPassword() { super("비밀번호가 필요해요"); }
+        NeedsPassword() { super(Texts.get(R.string.backup_needs_password)); }
     }
 
     private Backup() { }
@@ -74,15 +77,15 @@ public final class Backup {
         v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Pocketop");
         v.put(MediaStore.Downloads.IS_PENDING, 1);
         Uri u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-        if (u == null) throw new ShownFailure("다운로드 폴더에 파일을 만들 수 없어요");
+        if (u == null) throw new ShownFailure(Texts.get(R.string.backup_no_create));
         boolean ok = false;
         try (OutputStream raw = cr.openOutputStream(u)) {
-            if (raw == null) throw new ShownFailure("파일을 열 수 없어요");
-            p.on("비밀번호로 열쇠를 만드는 중…");
+            if (raw == null) throw new ShownFailure(Texts.get(R.string.backup_no_open));
+            p.on(Texts.get(R.string.backup_making_key));
             long t0 = System.currentTimeMillis();
             Writer w = open(raw, password, p, OS);
             long now = System.currentTimeMillis() / 1000;
-            p.on("열쇠 만듦 (" + (System.currentTimeMillis() - t0) + "ms) · 설정·앱 파일 담는 중…");
+            p.on(Texts.get(R.string.backup_key_made, System.currentTimeMillis() - t0));
             // 진행 줄은 쓰는 길과 따로 도는 타이머가 낸다: 읽기·쓰기 한 번이 막혀도 어디서 얼마나 멈췄는지 보이게 (#231 실기)
             java.util.concurrent.ScheduledExecutorService beat = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
                     r -> { Thread t = new Thread(r, "deck-export-beat"); t.setDaemon(true); return t; });
@@ -103,13 +106,13 @@ public final class Backup {
                 addAppFiles(w, files);
                 File f = new File(files, BackupEntries.GUEST_DIR);
                 // 우분투는 게스트 tar 로 (이름을 바이트 그대로, GuestTar)
-                if (f.exists()) { p.on("우분투 담는 중… (게스트 tar)"); GuestTar.create(w, files, GuestTar.GUEST, new File(c.getCacheDir(), "backup-tar-c.log")); }
+                if (f.exists()) { p.on(Texts.get(R.string.backup_adding_ubuntu)); GuestTar.create(w, files, GuestTar.GUEST, new File(c.getCacheDir(), "backup-tar-c.log")); }
                 w.close();   // 마지막 암호 조각까지 쓰고 raw 도 닫는다
             } finally {
                 beat.shutdownNow();
             }
-            p.on(String.format(Locale.KOREA, "끝: 파일 %,d개 · %s → 파일 %s%s", w.count, mb(w.bytes), mb(w.disk.written),
-                    w.skipped > 0 ? String.format(Locale.KOREA, " (소켓·파이프·장치 %,d개 건너뜀)", w.skipped) : ""));
+            p.on(Texts.get(R.string.backup_exported, w.count, mb(w.bytes), mb(w.disk.written),
+                    w.skipped > 0 ? Texts.get(R.string.backup_exported_skipped, w.skipped) : ""));
             ok = true;
             lastExport = u;
             Log.i(TAG, "내보낸 파일: " + u + " (restoretest 가 쓴다)");
@@ -128,7 +131,7 @@ public final class Backup {
                 Log.w(TAG, "내보낸 파일 마무리 실패 (ok=" + ok + ")", t);
             }
         }
-        return "다운로드/Pocketop/" + name;
+        return Texts.get(R.string.backup_where, name);
     }
 
     /** MediaStore 에서 찾은 파일 하나 */
@@ -313,17 +316,17 @@ public final class Backup {
 
         /** 진행 줄 한 줄 (타이머가 부른다). 쓰는 스레드가 막혀 있어도 값만 읽으므로 늘 나온다 */
         String heartbeat(long now) {
-            StringBuilder b = new StringBuilder(String.format(Locale.KOREA, "내보내는 중: 파일 %,d개 · 읽음 %s", count, mb(bytes)));
+            StringBuilder b = new StringBuilder(Texts.get(R.string.backup_beat, count, mb(bytes)));
             if (disk != null) {
-                b.append(" · 파일에 씀 ").append(mb(disk.written));
+                b.append(Texts.get(R.string.backup_beat_written, mb(disk.written)));
                 long since = disk.writingSinceMs;
-                if (since > 0 && now - since >= STUCK_MS) b.append(String.format(Locale.KOREA, " · 파일 쓰기 한 번이 %d초째 안 끝남 (막힘)", (now - since) / 1000));
-                else if (disk.lastWriteMs > 0) b.append(String.format(Locale.KOREA, " · 마지막 쓰기 %d초 전", (now - disk.lastWriteMs) / 1000));
-                else b.append(" · 아직 파일에 안 씀");
+                if (since > 0 && now - since >= STUCK_MS) b.append(Texts.get(R.string.backup_beat_stuck, (now - since) / 1000));
+                else if (disk.lastWriteMs > 0) b.append(Texts.get(R.string.backup_beat_last, (now - disk.lastWriteMs) / 1000));
+                else b.append(Texts.get(R.string.backup_beat_unwritten));
             }
             String cur = current;
-            if (!cur.isEmpty()) b.append(String.format(Locale.KOREA, " · 지금 %s (%d초째)", cur, (now - currentSinceMs) / 1000));
-            if (skipped > 0) b.append(String.format(Locale.KOREA, " · 건너뜀 %,d", skipped));
+            if (!cur.isEmpty()) b.append(Texts.get(R.string.backup_beat_now, cur, (now - currentSinceMs) / 1000));
+            if (skipped > 0) b.append(Texts.get(R.string.backup_beat_skipped, skipped));
             return b.toString();
         }
 
@@ -471,7 +474,7 @@ public final class Backup {
     /** 파일이 암호화된 Deck 백업인지 (가져오기 전에 비밀번호를 물을지 정한다) */
     public static boolean encrypted(Context c, Uri src) throws IOException {
         try (InputStream raw = c.getContentResolver().openInputStream(src)) {
-            if (raw == null) throw new ShownFailure("파일을 열 수 없어요");
+            if (raw == null) throw new ShownFailure(Texts.get(R.string.backup_no_open));
             byte[] head = new byte[BackupCipher.MAGIC.length];
             int got = 0;
             for (int n; got < head.length && (n = raw.read(head, got, head.length - got)) > 0; ) got += n;
@@ -490,7 +493,7 @@ public final class Backup {
         File stage = new File(files, "import");
         // 앞 시험이 풀어 둔 우분투가 남아 있을 수 있다: 셸로 지운다 (Java 로 돌면 UTF-8 아닌 이름에서 abort, F-30)
         Trees.removeTree(stage);
-        if (!stage.mkdirs()) throw new ShownFailure("import 폴더를 만들지 못했어요");
+        if (!stage.mkdirs()) throw new ShownFailure(Texts.get(R.string.backup_no_stage));
         Unpacked u = new Unpacked();
         java.util.concurrent.ScheduledExecutorService beat = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
                 r -> { Thread t = new Thread(r, "deck-import-beat"); t.setDaemon(true); return t; });
@@ -502,7 +505,7 @@ public final class Backup {
             } catch (Throwable t) { Log.w(TAG, "진행 줄 실패", t); }
         }, Writer.REPORT_MS, Writer.REPORT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
         try (InputStream raw = c.getContentResolver().openInputStream(src)) {
-            if (raw == null) throw new ShownFailure("파일을 열 수 없어요");
+            if (raw == null) throw new ShownFailure(Texts.get(R.string.backup_no_open));
             BufferedInputStream peek = new BufferedInputStream(raw, 1 << 20);
             peek.mark(16);
             byte[] head = new byte[BackupCipher.MAGIC.length];
@@ -511,7 +514,7 @@ public final class Backup {
             InputStream plain;
             if (BackupCipher.isEncrypted(java.util.Arrays.copyOf(head, got))) {
                 if (password == null) throw new NeedsPassword();
-                p.on("비밀번호를 확인하는 중…");
+                p.on(Texts.get(R.string.backup_checking_password));
                 plain = BackupCipher.decrypt(peek, password);
             } else {
                 plain = peek;   // 예전 우분투 백업 (암호화 없는 tar.gz)
@@ -521,7 +524,7 @@ public final class Backup {
                 in = new GZIPInputStream(plain, 1 << 16);
             } catch (java.util.zip.ZipException | java.io.EOFException e) {
                 // 암호화도 gzip 도 아닌 파일 (12-01 실기: 글 파일을 고르면 'Not in GZIP format' 이 화면에 나갔다, #288)
-                throw new ShownFailure("Pocketop 백업 파일이 아니에요 (다운로드/Pocketop 의 .deckbak 파일을 골라 주세요)", e);
+                throw new ShownFailure(Texts.get(R.string.backup_not_deckbak), e);
             }
             unpack(in, stage, GuestTar.extractor(stage, new File(c.getCacheDir(), "backup-tar-x.log")), p, u);
             // tar 끝 뒤의 gzip 꼬리(CRC)와 마지막 암호 조각까지 읽어야 파일 전체가 확인된다 (잘린 파일을 여기서 거른다)
@@ -533,28 +536,33 @@ public final class Backup {
             if (password != null) java.util.Arrays.fill(password, '\0');
         }
         if (u.linksCopied + u.linksSkipped > 0)
-            p.on(String.format(Locale.KOREA, "하드 링크 %,d개를 복사로 채움%s", u.linksCopied,
-                    u.linksSkipped > 0 ? String.format(Locale.KOREA, " · 못 채움 %,d개 (로그 DeckBackup)", u.linksSkipped) : ""));
+            p.on(Texts.get(R.string.backup_links, u.linksCopied,
+                    u.linksSkipped > 0 ? Texts.get(R.string.backup_links_left, u.linksSkipped) : ""));
         boolean guest = u.guest, appFiles = u.appFiles;
         String prefsJson = u.prefsJson;
         long count = u.count, bytes = u.bytes;
-        if (guest && !new File(stage, "linuxfs/usr/bin/bash").isFile()) throw new ShownFailure("우분투가 온전히 들어 있지 않은 백업이에요");
-        if (!guest && !appFiles && prefsJson == null) throw new ShownFailure("Pocketop 백업 파일이 아니에요");
+        if (guest && !new File(stage, "linuxfs/usr/bin/bash").isFile()) throw new ShownFailure(Texts.get(R.string.backup_ubuntu_incomplete));
+        if (!guest && !appFiles && prefsJson == null) throw new ShownFailure(Texts.get(R.string.backup_not_backup));
         Map<String, Map<String, Object>> prefs = prefsJson == null ? null : BackupPrefs.fromJson(prefsJson);
-        String what = (guest ? "우분투 " : "") + (prefs != null ? "설정 " + prefs.size() + "개 " : "") + (appFiles ? "앱 파일 " : "");
+        String what = (guest ? Texts.get(R.string.backup_part_ubuntu) : "") + (prefs != null ? Texts.get(R.string.backup_part_prefs, prefs.size()) : "")
+                + (appFiles ? Texts.get(R.string.backup_part_files) : "");
         // '끝: …' 으로 시작: 로그 줄이 'restoretest 끝: …' 이 되어 tools/debug/gui-wait.sh 의 끝 패턴 'restoretest (끝|실패)' 와 맞는다 (#480)
-        if (!swap) { p.on(String.format(Locale.KOREA, "끝: 시험 풀기 %s· 파일 %,d개 · %s (import/)", what, count, mb(bytes))); return; }
+        if (!swap) {
+            @NotShown("시험 풀기의 진행은 로그로만 간다") String end = String.format(Locale.KOREA, "끝: 시험 풀기 %s· 파일 %,d개 · %s (import/)", what, count, mb(bytes));
+            p.on(end);
+            return;
+        }
         if (guest) {
             // 바꿔치기: 기존은 *.old 로 옮겼다가 지운다
             File now = new File(files, "linuxfs"), in = new File(stage, "linuxfs"), old = new File(files, "linuxfs.old");
             deleteTree(old);
-            if (now.exists() && !now.renameTo(old)) throw new ShownFailure("linuxfs 를 옮길 수 없어요");
-            if (!in.renameTo(now)) { old.renameTo(now); throw new ShownFailure("linuxfs 를 바꿀 수 없어요"); }
+            if (now.exists() && !now.renameTo(old)) throw new ShownFailure(Texts.get(R.string.backup_no_move_ubuntu));
+            if (!in.renameTo(now)) { old.renameTo(now); throw new ShownFailure(Texts.get(R.string.backup_no_swap_ubuntu)); }
         }
         if (appFiles) moveInto(new File(stage, BackupEntries.APP_FILES), files);
         if (prefs != null) applyPrefs(c, prefs);
         deleteTree(stage);
-        p.on(String.format(Locale.KOREA, "가져오기 끝: %s· 파일 %,d개 · %s — 예전 것 정리 중", what, count, mb(bytes)));
+        p.on(Texts.get(R.string.backup_imported_line, what, count, mb(bytes)));
         deleteTree(new File(files, "linuxfs.old"));
     }
 
@@ -566,7 +574,9 @@ public final class Backup {
         String prefsJson;
         /** 진행 타이머가 읽는다 */
         volatile long count, bytes;
-        volatile String current = "(시작)";
+        @NotShown("진행 타이머의 로그 줄") volatile String current = "(시작)";
+
+        void at(@NotShown("진행 타이머의 로그 줄") String what) { current = what; }
     }
 
     /** 우분투 항목(linuxfs/…)을 받아 푸는 쪽: 열면 tar 프로세스에 그대로 흘리고, 끝내면 그 tar 가 끝나기를 기다린다 */
@@ -606,11 +616,11 @@ public final class Backup {
             String link = longLink != null ? longLink : cstr(h, 157, 100);
             // 이 형식을 만드는 쪽(Java Writer, 게스트 GNU tar --format=gnu)이 내지 않는 종류(pax x·g, GNU 희소 S·이어진 볼륨 M 등)는 거절:
             // 넘기면 그 머리가 뒤 항목의 이름·크기를 바꿔, 이름 규칙을 거친 것과 다른 자리에 풀릴 수 있다
-            if (!KNOWN_TYPES.contains(type)) throw new ShownFailure("백업 파일에 모르는 항목 종류가 있어요 ('" + type + "', " + name + ")");
+            if (!KNOWN_TYPES.contains(type)) throw new ShownFailure(Texts.get(R.string.backup_unknown_entry, type, name));
             if (type == 'L' || type == 'K') {
-                if (size > 1 << 16) throw new ShownFailure("백업 파일이 손상됐어요 (긴 이름)");
+                if (size > 1 << 16) throw new ShownFailure(Texts.get(R.string.backup_damaged_name));
                 byte[] data = new byte[(int) (size + pad(size))];
-                if (!readFully(in, data)) throw new ShownFailure("백업 파일이 잘렸어요");
+                if (!readFully(in, data)) throw new ShownFailure(Texts.get(R.string.backup_cut));
                 pendingLong.write(h);
                 pendingLong.write(data);
                 byte[] raw = cbytes(data, 0, (int) size);
@@ -621,7 +631,7 @@ public final class Backup {
             byte[] nameRaw = longNameRaw != null ? longNameRaw : cbytes(h, 0, 100);
             byte[] linkRaw = longLinkRaw != null ? longLinkRaw : cbytes(h, 157, 100);
             longName = null; longLink = null; longNameRaw = null; longLinkRaw = null;
-            u.current = name;
+            u.at(name);
             if (guestName(name) && type == '1') {
                 pendingLong.reset();
                 if (guestName(link)) hardLinks.add(new byte[][] {nameRaw, linkRaw});
@@ -640,7 +650,7 @@ public final class Backup {
                 long left = size + pad(size);
                 while (left > 0) {
                     int n = in.read(buf, 0, (int) Math.min(buf.length, left));
-                    if (n < 0) throw new ShownFailure("백업 파일이 잘렸어요");
+                    if (n < 0) throw new ShownFailure(Texts.get(R.string.backup_cut));
                     guestOut.write(buf, 0, n);
                     left -= n;
                 }
@@ -673,7 +683,7 @@ public final class Backup {
                         long left = size;
                         while (left > 0) {
                             int n = in.read(buf, 0, (int) Math.min(buf.length, left));
-                            if (n < 0) throw new ShownFailure("백업 파일이 잘렸어요");
+                            if (n < 0) throw new ShownFailure(Texts.get(R.string.backup_cut));
                             out.write(buf, 0, n);
                             left -= n;
                         }
@@ -690,15 +700,15 @@ public final class Backup {
             }
             if (System.currentTimeMillis() - lastReport >= Writer.REPORT_MS) {
                 lastReport = System.currentTimeMillis();
-                p.on(String.format(Locale.KOREA, "가져오는 중: 항목 %,d개 · %s", u.count, mb(u.bytes)));
+                p.on(Texts.get(R.string.backup_importing, u.count, mb(u.bytes)));
             }
         }
         if (guestOut != null) {
-            u.current = "(tar 가 끝나기를 기다림)";
+            u.at("(tar 가 끝나기를 기다림)");
             guestOut.write(new byte[1024]);   // tar 끝 표시
             sink.end();
         }
-        u.current = "(하드 링크 " + hardLinks.size() + "개 채우는 중)";
+        u.at("(하드 링크 " + hardLinks.size() + "개 채우는 중)");
         for (byte[][] l : hardLinks) copyHardLink(stage, dirs, l[0], l[1], u);
         if (!hardLinks.isEmpty()) Log.i(TAG, "하드 링크 " + u.linksCopied + "개를 복사로 채움, 못 채움 " + u.linksSkipped);
         return u;
@@ -757,9 +767,9 @@ public final class Backup {
     private static void checkManifest(String text) throws IOException {
         try {
             int format = new org.json.JSONObject(text).getInt("format");
-            if (format > FORMAT) throw new ShownFailure("더 새 Pocketop 이 만든 백업이에요 (형식 " + format + "). Pocketop 을 먼저 업데이트해 주세요");
+            if (format > FORMAT) throw new ShownFailure(Texts.get(R.string.backup_too_new, format));
         } catch (org.json.JSONException e) {
-            throw new ShownFailure("백업의 머리표를 읽지 못했어요", e);
+            throw new ShownFailure(Texts.get(R.string.backup_bad_manifest), e);
         }
     }
 
@@ -772,11 +782,11 @@ public final class Backup {
             if (Files.isSymbolicLink(src.toPath())) continue;
             if (src.isDirectory()) {
                 if (Files.isSymbolicLink(dst.toPath()) || dst.isFile()) deleteTree(dst);
-                if (!dst.isDirectory() && !dst.mkdirs()) throw new ShownFailure("폴더를 만들 수 없어요: " + k);
+                if (!dst.isDirectory() && !dst.mkdirs()) throw new ShownFailure(Texts.get(R.string.backup_no_folder, k));
                 moveInto(src, dst);
             } else {
                 deleteTree(dst);
-                if (!src.renameTo(dst)) throw new ShownFailure("앱 파일을 옮길 수 없어요: " + k);
+                if (!src.renameTo(dst)) throw new ShownFailure(Texts.get(R.string.backup_no_move_file, k));
             }
         }
     }
@@ -799,7 +809,7 @@ public final class Backup {
                     ed.putStringSet(k, set);
                 }
             }
-            if (!ed.commit()) throw new ShownFailure("설정을 쓰지 못했어요: " + f.getKey());
+            if (!ed.commit()) throw new ShownFailure(Texts.get(R.string.backup_no_write_prefs, f.getKey()));
         }
     }
 
@@ -828,9 +838,9 @@ public final class Backup {
 
     /** size 바이트를 메모리로 (상한을 넘으면 손상으로 본다) */
     private static byte[] small(InputStream in, long size, int max) throws IOException {
-        if (size < 0 || size > max) throw new ShownFailure("백업 파일이 손상됐어요 (크기)");
+        if (size < 0 || size > max) throw new ShownFailure(Texts.get(R.string.backup_damaged_size));
         byte[] data = new byte[(int) size];
-        if (!readFully(in, data)) throw new ShownFailure("백업 파일이 잘렸어요");
+        if (!readFully(in, data)) throw new ShownFailure(Texts.get(R.string.backup_cut));
         return data;
     }
 
@@ -850,7 +860,7 @@ public final class Backup {
         int off = 0;
         while (off < b.length) {
             int n = in.read(b, off, b.length - off);
-            if (n < 0) { if (off == 0) return false; throw new ShownFailure("백업 파일이 잘렸어요"); }
+            if (n < 0) { if (off == 0) return false; throw new ShownFailure(Texts.get(R.string.backup_cut)); }
             off += n;
         }
         return true;
@@ -858,7 +868,7 @@ public final class Backup {
 
     static void skip(InputStream in, long n) throws IOException {
         byte[] b = new byte[8192];
-        while (n > 0) { int r = in.read(b, 0, (int) Math.min(b.length, n)); if (r < 0) throw new ShownFailure("백업 파일이 잘렸어요"); n -= r; }
+        while (n > 0) { int r = in.read(b, 0, (int) Math.min(b.length, n)); if (r < 0) throw new ShownFailure(Texts.get(R.string.backup_cut)); n -= r; }
     }
 
     static long parseOctal(byte[] h, int off, int len) {

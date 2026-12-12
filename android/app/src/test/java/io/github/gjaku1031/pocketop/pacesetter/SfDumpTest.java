@@ -112,7 +112,7 @@ class SfDumpTest {
         SfDump.Scheduler s = SfDump.scheduler(scheduler(PHONE, "nullopt"));
         assertEquals(Long.parseUnsignedLong(PHONE), s.pacesetter());
         assertNull(s.forced());
-        assertEquals("기준 " + PHONE + ", 강제 없음", s.describe());
+        assertEquals("기준 " + PHONE + ", 강제 없음", s.describe().get());
     }
 
     @Test
@@ -121,7 +121,7 @@ class SfDumpTest {
         SfDump.Scheduler s = SfDump.scheduler(scheduler(MONITOR, MONITOR));
         assertEquals(Long.parseUnsignedLong(MONITOR), s.pacesetter());
         assertEquals(Long.parseUnsignedLong(MONITOR), s.forced());
-        assertEquals("기준 " + MONITOR + ", 강제 " + MONITOR, s.describe());
+        assertEquals("기준 " + MONITOR + ", 강제 " + MONITOR, s.describe().get());
     }
 
     @Test
@@ -129,6 +129,6 @@ class SfDumpTest {
         SfDump.Scheduler s = SfDump.scheduler("Can't find command --scheduler");
         assertNull(s.pacesetter());
         assertNull(s.forced());
-        assertEquals("기준 모름, 강제 없음", s.describe());
+        assertEquals("기준 모름, 강제 없음", s.describe().get());
     }
 }

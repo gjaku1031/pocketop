@@ -140,7 +140,7 @@ public final class PhoneShell {
         try {
             adb.startServer();
         } catch (IOException e) {
-            return io.github.gjaku1031.pocketop.failure.FailureText.of("DeckUsage", "adb 서버를 띄우지 못함", e);
+            return io.github.gjaku1031.pocketop.failure.FailureText.of("DeckUsage", Texts.get(R.string.shell_no_server), e);
         }
         try {
             List<String> trace = new ArrayList<>();
@@ -148,7 +148,7 @@ public final class PhoneShell {
             if (port == null) {
                 if (!flow.sawNotPaired()) return Texts.get(R.string.shell_no_port);
                 // 페어링함을 지우고 알리는 것은 기준 화면 일꾼이 직접 붙어 본 뒤에 (#456). 지워지면 다음부터 blocked 가 막아 붙어 보지 않는다
-                MonitorPacesetter.of(app).recheckPairing("폰 셸");
+                MonitorPacesetter.of(app).recheckPairing();
                 return Texts.get(R.string.shell_pairing_lost);
             }
             Process p;
@@ -167,7 +167,7 @@ public final class PhoneShell {
             p.destroy();
             return Texts.get(R.string.shell_ended);
         } catch (IOException e) {
-            return io.github.gjaku1031.pocketop.failure.FailureText.of("DeckUsage", "셸을 띄우지 못함", e);
+            return io.github.gjaku1031.pocketop.failure.FailureText.of("DeckUsage", Texts.get(R.string.shell_no_start), e);
         } finally {
             synchronized (lock) { shell = null; }
             adb.stopServer();

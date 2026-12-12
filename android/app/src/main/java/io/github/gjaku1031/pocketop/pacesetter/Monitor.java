@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.pacesetter;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -77,6 +79,7 @@ public final class Monitor {
     public void listen(Runnable r) { listeners.add(r); }
     public void unlisten(Runnable r) { listeners.remove(r); }
 
+    @NotShown("로그와 디버그 답")
     public String describe() {
         if (seen == null) return "모니터 없음";
         return "모니터 " + seen.name() + " (" + seen.id() + (seen.awake() ? "" : ", 꺼짐") + ") · 기준 화면 "

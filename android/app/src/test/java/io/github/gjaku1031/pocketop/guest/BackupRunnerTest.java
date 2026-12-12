@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.TestTexts;
 
 import org.junit.jupiter.api.Test;
 
@@ -92,6 +93,17 @@ class BackupRunnerTest {
                 "로그 export 실패: 백업을 내보내지 못했어요: 폰 저장 공간이 모자라요",
                 "경고 백업: 백업을 내보내지 못했어요: 폰 저장 공간이 모자라요"), did);
         backups.tryStart(BackupRunner.Kind.EXPORT).close();   // 손잡이를 닫았으니 다시 할 수 있다
+    }
+
+    @Test void 영어에서는_진행과_결과가_영어다() throws Exception {
+        TestTexts.use("en");
+        port.exportWork = p -> { throw new ShownFailure("No space"); };
+        try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
+            assertThrows(ShownFailure.class, () -> run.export("pw-12345".toCharArray(), t -> { }));
+        }
+        assertTrue(did.contains("진행 Backup: Preparing…"), did.toString());
+        assertTrue(did.contains("경고 Backup: Couldn’t export the backup: No space"), did.toString());
+        assertTrue(did.contains("로그 export 실패: Couldn’t export the backup: No space"), "로그의 앞말은 언어와 상관없다: " + did);
     }
 
     @Test void 화면이_없으면_데스크탑을_내릴_수_없어_잡지_않는다() throws IOException {

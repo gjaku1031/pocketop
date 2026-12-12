@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.TestTexts;
 
 import java.io.IOException;
 import java.util.ArrayDeque;
@@ -152,6 +153,17 @@ class PacesetterFlowTest {
         PacesetterFlow.Outcome o = flow.apply();
         assertEquals(PacesetterStatus.NO_PORT, o.status());
         assertEquals("포트 [34491] 는 찾았지만 붙지 못했어요", o.detail());
+    }
+
+    @Test
+    void 결과_한_줄은_켜진_채_언어를_바꾸면_따라온다() {
+        // #11: 상태의 설명은 모니터를 뽑을 때까지 남는다
+        ports.last = 37123;
+        adb.respond = this::phone;
+        PacesetterFlow.Outcome o = flow.apply();
+        assertEquals("DELL S2725DC (" + MONITOR + ") · 기준 " + MONITOR + ", 강제 " + MONITOR + " · 포트 37123", o.detail());
+        TestTexts.use("en");
+        assertEquals("DELL S2725DC (" + MONITOR + ") · reference " + MONITOR + ", forced " + MONITOR + " · port 37123", o.detail());
     }
 
     @Test

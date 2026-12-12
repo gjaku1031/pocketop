@@ -4,6 +4,7 @@ import android.content.Context;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.text.GuestLanguage;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.File;
 import java.io.IOException;
@@ -345,6 +346,7 @@ public final class LinuxRuntime {
                 if (!IM_CONFIG_PROFILE_LINES.contains(t)) return;
             }
             File empty = new File(r, "etc/droiddeck/im-config_wayland.sh");
+            @NotShown("게스트 파일에 적는 표식")
             byte[] want = "# Pocketop: im-config profile 훅 대신 (LinuxRuntime.quietImConfigProfile, F-21)\n".getBytes(StandardCharsets.UTF_8);
             if (!empty.isFile() || !java.util.Arrays.equals(Files.readAllBytes(empty.toPath()), want)) Files.write(empty.toPath(), want);
             b.add(empty.getPath() + ":/etc/profile.d/im-config_wayland.sh");

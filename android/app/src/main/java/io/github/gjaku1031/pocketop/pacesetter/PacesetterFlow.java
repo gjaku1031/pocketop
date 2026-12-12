@@ -1,6 +1,9 @@
 package io.github.gjaku1031.pocketop.pacesetter;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.ShownText;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -53,11 +56,13 @@ final class PacesetterFlow {
     }
 
     /**
-     * 결과: 상태, 사람이 읽을 한 줄, 단계마다의 기록 (로그용, 페어링 코드는 넣지 않는다), 걸 때 SurfaceFlinger 에서 읽은 모니터의
+     * 결과: 상태, 사람이 읽을 한 줄(오래 남으므로 번호로, #11), 단계마다의 기록 (로그용, 페어링 코드는 넣지 않는다), 걸 때 SurfaceFlinger 에서 읽은 모니터의
      * 지금 모드 주사율 (Hz, {@link SfDump#externalActiveMode}. 연결 순간 경주로 120 에 붙었으면 120, #270). 못 읽었으면 0
      */
-    record Outcome(PacesetterStatus status, String detail, List<String> trace, double sfHz) {
-        Outcome(PacesetterStatus status, String detail, List<String> trace) { this(status, detail, trace, 0); }
+    record Outcome(PacesetterStatus status, ShownText text, List<String> trace, double sfHz) {
+        Outcome(PacesetterStatus status, ShownText text, List<String> trace) { this(status, text, trace, 0); }
+
+        String detail() { return text.get(); }
     }
 
     /** 걸 수 있는지 보는 것들 (운영은 MonitorPacesetter 가 기기에서 읽는다) */
@@ -146,8 +151,8 @@ final class PacesetterFlow {
             Integer port = connect(t);
             if (port == null) return notConnected(t);
             SfDump.Scheduler s = SfDump.scheduler(shell(t, port, SCHEDULER).out());
-            t.add("→ " + s.describe());
-            if (s.forced() == null) return done(t, PacesetterStatus.OFF, "풀 강제 지정이 없어요 · " + s.describe());
+            note(t, "→ " + s.describe());
+            if (s.forced() == null) return done(t, PacesetterStatus.OFF, ShownText.of(R.string.pacer_nothing_forced, s.describe()));
             return resetOn(t, port);
         });
     }
@@ -160,20 +165,20 @@ final class PacesetterFlow {
         return withServer(t -> {
             Integer port = connect(t);
             if (port == null) return notConnected(t);
-            return done(t, PacesetterStatus.PAIRED, "무선 디버깅이 Pocketop 의 키를 받아요 · 포트 " + port);
+            return done(t, PacesetterStatus.PAIRED, ShownText.of(R.string.pacer_key_ok, String.valueOf(port)));
         });
     }
 
     Outcome pair(int port, String code) {
         return withServer(t -> {
             // 코드는 기록에 남기지 않는다 (logcat 은 adb 를 가진 쪽이면 읽는다)
-            t.add("pair " + AdbCommands.serial(port) + " (코드 숨김)");
+            note(t, "pair " + AdbCommands.serial(port) + " (코드 숨김)");
             Run r = adb.run(cmd.pair(port, code), PAIR_MS);
-            t.add("→ " + AdbCommands.tail(r.out(), 2));
+            note(t, "→ " + AdbCommands.tail(r.out(), 2));
             switch (AdbCommands.pair(r.out())) {
-                case PAIRED: return done(t, PacesetterStatus.PAIRED, "페어링했어요");
-                case WRONG_CODE: return done(t, PacesetterStatus.NOT_PAIRED, "코드가 틀렸거나 페어링 창이 닫혔어요");
-                default: return done(t, PacesetterStatus.NOT_PAIRED, "페어링하지 못했어요 (" + why(r) + ")");
+                case PAIRED: return done(t, PacesetterStatus.PAIRED, ShownText.of(R.string.pacer_pair_ok));
+                case WRONG_CODE: return done(t, PacesetterStatus.NOT_PAIRED, ShownText.of(R.string.pacer_pair_wrong));
+                default: return done(t, PacesetterStatus.NOT_PAIRED, ShownText.of(R.string.pacer_pair_failed, why(r)));
             }
         });
     }
@@ -185,7 +190,7 @@ final class PacesetterFlow {
         try {
             adb.startServer();
         } catch (IOException e) {
-            return done(t, PacesetterStatus.FAILED, "adb 서버를 띄우지 못했어요: " + FailureText.text(e));   // 원문은 GuestAdb 가 로그에 (#288)
+            return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_server_failed, FailureText.text(e)));   // 원문은 GuestAdb 가 로그에 (#288)
         }
         try {
             return job.run(t);
@@ -198,31 +203,32 @@ final class PacesetterFlow {
         Integer port = connect(t);
         if (port == null) return notConnected(t);
         Run d = shell(t, port, DISPLAYS);
-        if (failed(d)) return done(t, PacesetterStatus.FAILED, "화면 목록을 읽지 못했어요 (" + why(d) + ")");
+        if (failed(d)) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_no_displays, why(d)));
         SfDump.Display ext = SfDump.externalDisplay(d.out());
-        if (ext == null) return done(t, PacesetterStatus.NO_MONITOR, "SurfaceFlinger 에 외부 화면이 없어요");
-        String target = (ext.name().isEmpty() ? "모니터" : ext.name()) + " (" + ext.idText() + ")";
+        if (ext == null) return done(t, PacesetterStatus.NO_MONITOR, ShownText.of(R.string.pacer_no_external));
+        Object name = ext.name().isEmpty() ? ShownText.of(R.string.pacer_monitor_name) : ext.name();
+        ShownText target = ShownText.of(R.string.pacer_target, name, ext.idText());
         // 같은 덤프의 지금 모드: DisplayManager 는 경주로 120 에 붙은 모니터도 60 모드로 말한다 (F-39). 문라이트가 잰 박자를 믿는 근거
         SfDump.ActiveMode mode = SfDump.externalActiveMode(d.out());
         double sfHz = mode == null ? 0 : mode.hz();
-        t.add("외부 화면: " + target + (mode == null ? " · 지금 모드를 못 읽음" : " · 지금 모드 " + mode.resolution() + "@" + mode.hz() + "Hz"));
+        note(t, "외부 화면: " + target + (mode == null ? " · 지금 모드를 못 읽음" : " · 지금 모드 " + mode.resolution() + "@" + mode.hz() + "Hz"));
         Run f = shell(t, port, FORCE + ext.idText());
-        if (AdbCommands.noSfdo(f.exit(), f.out())) return done(t, PacesetterStatus.FAILED, "이 폰에 sfdo 가 없어요");
-        if (failed(f) || !AdbCommands.sfdoOk(f.out())) return done(t, PacesetterStatus.FAILED, "sfdo: " + why(f));
+        if (AdbCommands.noSfdo(f.exit(), f.out())) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_no_sfdo));
+        if (failed(f) || !AdbCommands.sfdoOk(f.out())) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_sfdo, why(f)));
         SfDump.Scheduler s = verify(t, port, ext.id());
         if (s.pacesetter() != null && s.pacesetter() == ext.id())
-            return new Outcome(PacesetterStatus.APPLIED, target + " · " + s.describe() + " · 포트 " + port, t, sfHz);
-        return done(t, PacesetterStatus.IGNORED, target + " 에 걸었지만 " + s.describe());
+            return new Outcome(PacesetterStatus.APPLIED, ShownText.of(R.string.pacer_applied_line, target, s.describe(), String.valueOf(port)), t, sfHz);
+        return done(t, PacesetterStatus.IGNORED, ShownText.of(R.string.pacer_ignored_line, target, s.describe()));
     }
 
     /** 걸고 바로 본 기준 화면이 아직 바라는 것이 아니면 한 번 더 본다 (SF 가 다음 합성에서 바꿀 수 있다) */
     private SfDump.Scheduler verify(List<String> t, int port, long want) {
         SfDump.Scheduler s = SfDump.scheduler(shell(t, port, SCHEDULER).out());
-        t.add("→ " + s.describe());
+        note(t, "→ " + s.describe());
         if (s.pacesetter() != null && s.pacesetter() == want) return s;
         adb.pause(VERIFY_PAUSE_MS);
         s = SfDump.scheduler(shell(t, port, SCHEDULER).out());
-        t.add("→ " + s.describe());
+        note(t, "→ " + s.describe());
         return s;
     }
 
@@ -234,10 +240,10 @@ final class PacesetterFlow {
 
     private Outcome resetOn(List<String> t, int port) {
         Run r = shell(t, port, RESET);
-        if (AdbCommands.noSfdo(r.exit(), r.out())) return done(t, PacesetterStatus.FAILED, "이 폰에 sfdo 가 없어요");
-        if (failed(r) || !AdbCommands.sfdoOk(r.out())) return done(t, PacesetterStatus.FAILED, "sfdo: " + why(r));
+        if (AdbCommands.noSfdo(r.exit(), r.out())) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_no_sfdo));
+        if (failed(r) || !AdbCommands.sfdoOk(r.out())) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_sfdo, why(r)));
         SfDump.Scheduler s = SfDump.scheduler(shell(t, port, SCHEDULER).out());
-        return done(t, PacesetterStatus.OFF, "강제를 풀었어요 · " + s.describe());
+        return done(t, PacesetterStatus.OFF, ShownText.of(R.string.pacer_released, s.describe()));
     }
 
     // ================= 붙기 =================
@@ -259,7 +265,7 @@ final class PacesetterFlow {
         }
         List<Integer> found = ports.discover();
         foundPorts = found;
-        t.add("찾은 포트: " + found);
+        note(t, "찾은 포트: " + found);
         for (int p : found) {
             if (!tried.add(p)) continue;
             if (ready(t, p)) return remember(p);
@@ -288,14 +294,14 @@ final class PacesetterFlow {
         // TCP 는 붙었다. TLS 인증을 지나 기기가 올라와야 셸을 쓸 수 있다. 끝내 안 올라오면 이 키를 모르는 것이다
         Run w = adb.run(cmd.waitForDevice(port), READY_MS);
         if (!w.timedOut() && w.exit() == 0) return true;
-        t.add("wait-for-device " + port + " → " + (w.timedOut() ? "시간 초과" : AdbCommands.tail(w.out(), 1)));
+        note(t, "wait-for-device " + port + " → " + (w.timedOut() ? "시간 초과" : AdbCommands.tail(w.out(), 1)));
         sawNotPaired = true;
         return false;
     }
 
     private AdbCommands.Connect connectOnce(List<String> t, int port) {
         Run c = adb.run(cmd.connect(port), CONNECT_MS);
-        t.add("connect " + port + " → " + AdbCommands.tail(c.out(), 3));
+        note(t, "connect " + port + " → " + AdbCommands.tail(c.out(), 3));
         return AdbCommands.connect(c.out());
     }
 
@@ -303,9 +309,9 @@ final class PacesetterFlow {
     boolean sawNotPaired() { return sawNotPaired; }
 
     private Outcome notConnected(List<String> t) {
-        if (sawNotPaired) return done(t, PacesetterStatus.NOT_PAIRED, "무선 디버깅이 Pocketop 의 키를 몰라요 (페어링이 풀렸거나 안 했어요)");
-        if (!foundPorts.isEmpty()) return done(t, PacesetterStatus.NO_PORT, "포트 " + foundPorts + " 는 찾았지만 붙지 못했어요");
-        return done(t, PacesetterStatus.NO_PORT, "열린 무선 디버깅 포트가 없어요");
+        if (sawNotPaired) return done(t, PacesetterStatus.NOT_PAIRED, ShownText.of(R.string.pacer_key_unknown));
+        if (!foundPorts.isEmpty()) return done(t, PacesetterStatus.NO_PORT, ShownText.of(R.string.pacer_port_refused, foundPorts));
+        return done(t, PacesetterStatus.NO_PORT, ShownText.of(R.string.pacer_no_open_port));
     }
 
     /**
@@ -321,20 +327,23 @@ final class PacesetterFlow {
     private Run shell(List<String> t, int port, String command) {
         Run r = adb.run(cmd.shell(port, command), SHELL_MS);
         // 덤프는 길어 첫 낱말만, 나머지는 끝 줄
-        t.add(command + " → " + (command.startsWith("dumpsys") ? "종료 " + r.exit() + ", " + r.out().length() + "자" : AdbCommands.tail(r.out(), 2)));
+        note(t, command + " → " + (command.startsWith("dumpsys") ? "종료 " + r.exit() + ", " + r.out().length() + "자" : AdbCommands.tail(r.out(), 2)));
         return r;
     }
 
     /** adb 나 셸이 실패했다 (adb 의 "error: device offline" 등은 종료 1) */
     private static boolean failed(Run r) { return r.timedOut() || r.exit() != 0; }
 
-    private static String why(Run r) {
-        if (r.timedOut()) return "시간 초과";
+    /** 실패한 까닭: 도구가 낸 글 그대로이거나 우리 글 (끼울 값) */
+    private static Object why(Run r) {
+        if (r.timedOut()) return ShownText.of(R.string.pacer_timeout);
         String tail = AdbCommands.tail(r.out(), 2);
-        return tail.isEmpty() ? "종료 " + r.exit() : tail;
+        return tail.isEmpty() ? ShownText.of(R.string.pacer_exit, r.exit()) : tail;
     }
 
-    private static Outcome done(List<String> t, PacesetterStatus s, String detail) {
-        return new Outcome(s, detail, t);
+    private static Outcome done(List<String> t, PacesetterStatus s, ShownText text) {
+        return new Outcome(s, text, t);
     }
+
+    private static void note(List<String> t, @NotShown("단계마다의 기록: 로그로만") String line) { t.add(line); }
 }

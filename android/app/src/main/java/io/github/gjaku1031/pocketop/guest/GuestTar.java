@@ -2,8 +2,11 @@ package io.github.gjaku1031.pocketop.guest;
 
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
 import java.io.IOException;
@@ -83,7 +86,7 @@ final class GuestTar {
         int code = waitFor(pr);
         Log.i(TAG, "우분투 tar 끝: 종료 " + code + " · " + w.bytes + "B");
         // GNU tar: 1 = 묶는 사이 바뀐 파일이 있음 (경고), 2 = 실패
-        if (code > 1) throw failed("우분투를 묶지 못했어요", code, log);
+        if (code > 1) throw failed(Texts.get(R.string.backup_tar_pack_failed), code, log);
     }
 
     /** stage 에 푸는 tar 를 받는 쪽 (시스템 tar) */
@@ -106,7 +109,7 @@ final class GuestTar {
                 pr.getOutputStream().close();
                 int code = waitFor(pr);
                 Log.i(TAG, "우분투 tar 풀기 끝: 종료 " + code);
-                if (code != 0) throw failed("우분투를 풀지 못했어요", code, log);
+                if (code != 0) throw failed(Texts.get(R.string.backup_tar_unpack_failed), code, log);
             }
         };
     }
@@ -126,11 +129,12 @@ final class GuestTar {
         String t = tail(log);
         Log.w(TAG, what + " — tar 종료 " + code + ": " + t);
         String why = t.contains("No space left") ? FailureText.Reason.SPACE.text()
-                : "tar 가 " + code + " 로 끝났어요. 자세한 것은 Claude 에게 '앱 로그 봐 줘' 라고 하세요";
+                : Texts.get(R.string.backup_tar_code, code);
         return new ShownFailure(what + ": " + why);
     }
 
     /** 로그 끝 몇 줄 (실패 때 로그에 남긴다) */
+    @NotShown("앱 로그")
     static String tail(File log) {
         try (RandomAccessFile r = new RandomAccessFile(log, "r")) {
             long start = Math.max(0, r.length() - 600);

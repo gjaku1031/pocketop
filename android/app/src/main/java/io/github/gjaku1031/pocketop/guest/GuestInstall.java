@@ -4,8 +4,12 @@ import android.content.Context;
 import android.os.StatFs;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.ShownText;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -25,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
+import java.util.function.Supplier;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -90,6 +95,8 @@ public final class GuestInstall {
         return instance;
     }
 
+    private static final Supplier<String> NO_STEP = () -> "";
+
     private final Context app;
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private final ArrayDeque<String> log = new ArrayDeque<>();
@@ -102,7 +109,8 @@ public final class GuestInstall {
     private volatile boolean inScript;
     private volatile Process guestProcess;
     private volatile Job job;
-    private volatile String step = "";
+    /** 지금 단계의 글을 꺼내는 길: 긴 일이 도는 동안 남으므로 글로 쥐지 않는다 (#11). 게스트 스크립트의 단계 이름은 온 글 그대로 */
+    private volatile Supplier<String> step = NO_STEP;
     private volatile long done, total;
     private volatile String error;
     private volatile boolean finishedOk;
@@ -137,7 +145,7 @@ public final class GuestInstall {
     /** 돌고 있거나 마지막으로 돈 일. 한 번도 안 돌았으면 null */
     public Job job() { return job; }
     /** 지금 하는 단계 (사람이 읽는 글) */
-    public String step() { return step; }
+    public String step() { return step.get(); }
     /** 진행률을 아는 단계면 done/total, 모르면 total 이 0 */
     public long done() { return done; }
     public long total() { return total; }
@@ -174,7 +182,7 @@ public final class GuestInstall {
         stop = false;
         error = null;
         finishedOk = false;
-        step = "";
+        step = NO_STEP;
         done = total = 0;
         log.clear();
         worker.execute(() -> run(j, keepHome));
@@ -187,6 +195,7 @@ public final class GuestInstall {
      * reinstall 은 이미 깔린 우분투를 공식 base 부터 다시 (예전 설치 화면의 '다시 설치' = 홈 유지, wipe 면 '초기화' = 전부 지움).
      * 게스트가 망가져 Claude·MCP 가 없을 때 VM 이 고치는 길이다 (#303). 폰은 늘 개발(debuggable) 빌드라 늘 돈다
      */
+    @NotShown("디버그 인텐트 gui guest 의 답. status 의 글은 따로 옮긴다")
     public String debug(String command) {
         String[] w = command.trim().split("\\s+");
         String sub = w[0];
@@ -216,14 +225,15 @@ public final class GuestInstall {
     private String status() {
         GuestState g = GuestState.read();
         StringBuilder sb = new StringBuilder();
-        sb.append("우분투=").append(!g.installed ? "없음" : g.stage1Interrupted() ? "끊김" : g.base == null ? "예전방식" : g.base)
-                .append(" 판=").append(g.rev).append('/').append(g.wantedRev)
-                .append(" 데스크탑=").append(g.desktopDone() ? g.desktop : g.desktopInterrupted() ? "끊김" : g.desktopUnpacked ? "예전방식" : "없음");
+        String missing = Texts.get(R.string.install_missing), cut = Texts.get(R.string.install_interrupted), oldWay = Texts.get(R.string.install_old_way);
+        sb.append(Texts.get(R.string.install_status, !g.installed ? missing : g.stage1Interrupted() ? cut : g.base == null ? oldWay : g.base,
+                g.rev, g.wantedRev, g.desktopDone() ? g.desktop : g.desktopInterrupted() ? cut : g.desktopUnpacked ? oldWay : missing));
         if (active) {
-            sb.append(" 도는중=").append(job).append(" [").append(step).append(']');
+            sb.append(Texts.get(R.string.install_status_running, job, step()));
             if (total > 0) sb.append(' ').append(done * 100 / total).append('%');
         } else if (job != null) {
-            sb.append(" 마지막=").append(job).append(error != null ? " 실패(" + error + ")" : finishedOk ? " 성공" : "");
+            sb.append(Texts.get(R.string.install_status_last, job))
+                    .append(error != null ? Texts.get(R.string.install_status_failed, error) : finishedOk ? Texts.get(R.string.install_status_ok) : "");
         }
         return sb.toString();
     }
@@ -239,15 +249,15 @@ public final class GuestInstall {
     private void run(Job j, boolean keepHome) {
         try (PrintWriter w = new PrintWriter(new FileOutputStream(logFile(), false), true)) {
             logFile = w;
-            line("== " + j + " 시작 (Pocketop " + io.github.gjaku1031.pocketop.BuildConfig.VERSION_NAME + ")");
+            line("== " + Texts.get(R.string.install_begin, j, io.github.gjaku1031.pocketop.BuildConfig.VERSION_NAME));
             Recovered r = recoverSwap(app.getFilesDir(), true);
-            if (r != Recovered.NONE) line("   지난번에 끊긴 바꿔 넣기를 마무리: " + r);
+            if (r != Recovered.NONE) line("   " + Texts.get(R.string.install_recovered, r));
             List<String> stale = Fetch.prune(downloads(), GuestManifest.BASE, GuestManifest.DESKTOP, GuestManifest.TURNIP);
-            if (!stale.isEmpty()) line("   예전 판의 받은 파일을 지움: " + stale);
+            if (!stale.isEmpty()) line("   " + Texts.get(R.string.install_pruned, stale));
             if (r == Recovered.RESTORED) {
                 LinuxRuntime.rootReplaced();
                 // 화면은 rootfs 가 없는 것을 보고 이 일을 골랐다: 되돌린 rootfs 위에 그대로 하면 그것을 지울 수 있다 ('우분투 설치'는 홈을 남기지 않는다)
-                throw new ShownFailure("지난번 다시 설치가 끝나지 않아 옛 우분투를 되돌렸어요. 상태를 확인하고 다시 고르세요");
+                throw new ShownFailure(Texts.get(R.string.install_restored));
             }
             switch (j) {
                 case BASE: base(keepHome); break;
@@ -255,20 +265,20 @@ public final class GuestInstall {
                 case DESKTOP: desktop(); break;
             }
             finishedOk = true;
-            line("== 끝");
+            line("== " + Texts.get(R.string.install_end));
             onMain(GuestUsers::installed, null);
         } catch (Fetch.Cancelled e) {
-            error = "멈춤";
-            line("== 멈춤");
+            error = Texts.get(R.string.install_stopped);
+            line("== " + error);
         } catch (Exception e) {
             // 화면 글은 사용자 말로, 예외 원문은 로그와 아래 설치 로그 줄에만 (#288)
-            error = stop ? "멈춤" : FailureText.text(e);
+            error = stop ? Texts.get(R.string.install_stopped) : FailureText.text(e);
             Log.e(TAG, j + " 실패", e);
             line("!! " + error);   // 이 로그 칸·guest-install.log 도 화면에 보인다: 사용자 글로, 원문은 위 Log.e 에 (#288)
         } finally {
             logFile = null;
             guestProcess = null;
-            step = "";
+            step = NO_STEP;
             total = 0;
             active = false;
             changed();
@@ -281,9 +291,9 @@ public final class GuestInstall {
         File root = LinuxRuntime.root(), fresh = new File(files, "linuxfs.new"), old = new File(files, OLD);
         needFree(GuestManifest.STAGE1_FREE);
         File tar = Fetch.file(downloads(), GuestManifest.BASE, ".tar.gz");
-        fetch(GuestManifest.BASE, tar, "우분투 받는 중");
+        fetch(GuestManifest.BASE, tar, ShownText.of(R.string.install_get_base));
 
-        step("우분투 푸는 중");
+        step(ShownText.of(R.string.install_unpack_base));
         deleteTree(fresh);
         // run() 의 recoverSwap 이 끊긴 바꿔 넣기를 마무리했으니 남은 linuxfs.install-old 는 표시 없는 찌꺼기다. 표시가 남았으면 지우지 않는다
         if (!new File(files, SWAP_MARK).exists()) deleteTree(old);
@@ -295,7 +305,7 @@ public final class GuestInstall {
         }
         checkStop();
 
-        step("안드로이드에 맞게 고치는 중");
+        step(ShownText.of(R.string.install_patching));
         // ADR-0004 의 divert 와 같은 모양으로: 원본은 *.distrib, 패치본은 제자리. deck-glibc-patch 가 다음부터 이 원본을 본다
         for (String rel : GlibcPatch.FILES) {
             File f = new File(fresh, rel);
@@ -303,11 +313,11 @@ public final class GuestInstall {
         }
         int patched = GlibcPatch.ensure(fresh);
         // 한 군데도 못 고쳤으면 패치 규칙이 이 glibc 와 맞지 않는 것: 그대로 띄우면 seccomp 에 죽는다
-        if (patched == 0) throw new ShownFailure("우분투를 안드로이드에 맞게 고치지 못했어요 (이 판의 glibc 와 패치 규칙이 맞지 않음). Pocketop 을 업데이트해 주세요");
-        line("   glibc 패치 " + patched + "곳");
+        if (patched == 0) throw new ShownFailure(Texts.get(R.string.install_patch_failed));
+        line("   " + Texts.get(R.string.install_patched, patched));
         List<String> put = GuestFiles.sync(assets(), fresh, null);
-        line("   Pocketop 게스트 파일 " + put.size() + "개");
-        if (!new File(fresh, LinuxRuntime.HOOK).isFile()) throw new ShownFailure("이 Pocketop 에 게스트 훅이 들어 있지 않아요 (CI 가 만든 APK 가 아님). 릴리스의 APK 로 다시 깔아 주세요");
+        line("   " + Texts.get(R.string.install_files_put, put.size()));
+        if (!new File(fresh, LinuxRuntime.HOOK).isFile()) throw new ShownFailure(Texts.get(R.string.install_no_hook));
         mkdirs(new File(fresh, "etc/droiddeck/empty"));
         mkdirs(new File(fresh, "var/lib/deck"));
         mkdirs(new File(fresh, "home/" + LinuxRuntime.USER));
@@ -318,27 +328,27 @@ public final class GuestInstall {
         Files.write(new File(fresh, "var/lib/deck/base").toPath(), (GuestManifest.BASE.name + "\n").getBytes(StandardCharsets.UTF_8));
         checkStop();
 
-        step("제자리에 넣는 중");
+        step(ShownText.of(R.string.install_swapping));
         // 여기부터는 멈추지 않는다. 옛 rootfs 를 linuxfs.install-old 로 치우고 새것을 넣는 사이에 앱이 죽거나 홈 옮기기가 실패해도
         // 옛 rootfs(홈)를 잃지 않게, 무엇을 하던 중인지 표시(SWAP_MARK)를 먼저 남긴다 → 다음에 recoverSwap 이 되돌리거나 마무리한다
         boolean hadOld = root.exists();
         File mark = new File(files, SWAP_MARK);
         // 쓰던 rootfs 의 프로그램이 도는 채로 갈아 끼우면, 지워진 파일을 쥐고 있다가 새 rootfs 의 다른 라이브러리를 띄워 죽는다
-        if (hadOld) onMain(GuestUsers::stop, "데스크탑·로컬 셸·herdr 멈춤");
+        if (hadOld) onMain(GuestUsers::stop, Texts.get(R.string.install_users_stopped));
         try {
             if (hadOld) {
                 Files.write(mark.toPath(), (keepHome ? KEEP_HOME : WIPE).getBytes(StandardCharsets.UTF_8));
                 if (!root.renameTo(old)) {
                     Files.delete(mark.toPath());
-                    throw new ShownFailure("쓰던 우분투를 옮기지 못했어요 (쓰던 것은 그대로예요)");
+                    throw new ShownFailure(Texts.get(R.string.install_move_old_failed));
                 }
             }
             if (!fresh.renameTo(root)) {
                 if (hadOld) recoverSwap(files, false);   // 옛 rootfs 를 바로 되돌린다
-                throw new ShownFailure("새 우분투를 제자리에 넣지 못했어요 (쓰던 것은 되돌렸어요)");
+                throw new ShownFailure(Texts.get(R.string.install_put_failed));
             }
             if (hadOld) {
-                if (keepHome && moveHome(old, root)) line("   홈 폴더를 옮김");
+                if (keepHome && moveHome(old, root)) line("   " + Texts.get(R.string.install_home_moved));
                 deleteTree(old);
                 Files.delete(mark.toPath());
             }
@@ -375,7 +385,7 @@ public final class GuestInstall {
         boolean keepHome = KEEP_HOME.equals(new String(Files.readAllBytes(mark.toPath()), StandardCharsets.UTF_8).trim());
         boolean hasOld = Files.exists(old.toPath(), LinkOption.NOFOLLOW_LINKS);
         if (!Files.exists(root.toPath(), LinkOption.NOFOLLOW_LINKS)) {
-            if (hasOld && !old.renameTo(root)) throw new ShownFailure("쓰던 우분투를 되돌리지 못했어요 (files/linuxfs.install-old 에 남아 있어요)");
+            if (hasOld && !old.renameTo(root)) throw new ShownFailure(Texts.get(R.string.install_put_back_failed));
             Files.delete(mark.toPath());
             return hasOld ? Recovered.RESTORED : Recovered.FINISHED;
         }
@@ -392,30 +402,30 @@ public final class GuestInstall {
         if (!oldHome.isDirectory()) return false;
         deleteTree(home);
         mkdirs(home.getParentFile());
-        if (!oldHome.renameTo(home)) throw new ShownFailure("홈 폴더를 옮기지 못했어요 (쓰던 우분투는 files/linuxfs.install-old 에 남아 있어요)");
+        if (!oldHome.renameTo(home)) throw new ShownFailure(Texts.get(R.string.install_move_home_failed));
         return true;
     }
 
     /** 게스트 안에서 deck-guest-setup (패키지·로캘). 여러 번 돌려도 된다 */
     private void guestSetup() throws IOException {
-        if (!LinuxRuntime.available()) throw new ShownFailure("우분투가 아직 설치되지 않았어요. 먼저 1단계를 설치해 주세요");
-        step("우분투 패키지 설치 중");
+        if (!LinuxRuntime.available()) throw new ShownFailure(Texts.get(R.string.install_need_ubuntu));
+        step(ShownText.of(R.string.install_packages));
         guest("/usr/local/sbin/deck-guest-setup");
         LinuxRuntime.reset();
     }
 
     // ================= 2단계 =================
     private void desktop() throws IOException {
-        if (!GuestState.read().stage1Done()) throw new ShownFailure("먼저 우분투(1단계)를 설치해 주세요");
+        if (!GuestState.read().stage1Done()) throw new ShownFailure(Texts.get(R.string.install_need_stage1));
         File root = LinuxRuntime.root();
         File pack = Fetch.file(downloads(), GuestManifest.DESKTOP, ".tar.zst"), turnip = Fetch.file(downloads(), GuestManifest.TURNIP, ".zip");
         // 이미 받아 둔 만큼은 빼고 본다 (끊겼다 다시 할 때)
         long have = pack.isFile() ? pack.length() : new File(pack.getPath() + ".part").length();
         needFree(Math.max(GuestManifest.STAGE2_FREE - have, 1L << 30));
-        fetch(GuestManifest.TURNIP, turnip, "GPU 드라이버 받는 중");
-        fetch(GuestManifest.DESKTOP, pack, "데스크탑 받는 중");
+        fetch(GuestManifest.TURNIP, turnip, ShownText.of(R.string.install_get_gpu));
+        fetch(GuestManifest.DESKTOP, pack, ShownText.of(R.string.install_get_desktop));
 
-        step("데스크탑 푸는 중");
+        step(ShownText.of(R.string.install_unpack_desktop));
         DesktopPack.clearAside(root);
         // zstd 는 Java 에 없다: 1단계가 깐 게스트 zstd 가 풀어 주는 tar 를 앱이 읽는다 (게스트는 files/ 를 같은 경로로 본다)
         ProcessBuilder pb = LinuxRuntime.process("/usr/bin/zstd", "-dc", pack.getPath());
@@ -425,7 +435,7 @@ public final class GuestInstall {
         try (InputStream in = p.getInputStream()) {
             total = 0;
             TarExtract.Result r = TarExtract.extract(in, root, true, DesktopPack.RULE, (bytes, entries) -> {
-                step = "데스크탑 푸는 중 (" + entries + "개)";
+                step = ShownText.of(R.string.install_unpack_desktop_n, entries)::get;
                 changed();
             });
             line("   " + r);
@@ -438,12 +448,12 @@ public final class GuestInstall {
         if (code != 0) throw new IOException("zstd 가 실패함 (" + code + ")");
         checkStop();
 
-        step("GPU 드라이버 넣는 중");
+        step(ShownText.of(R.string.install_put_gpu));
         try (InputStream icd = app.getAssets().open(TURNIP_ICD_ASSET)) {
-            for (String left : installTurnip(turnip, root, icd)) line("   옛 GPU 드라이버 폴더를 지우지 못함 (쓰지 않으니 그대로 둠): /" + left);
+            for (String left : installTurnip(turnip, root, icd)) line("   " + Texts.get(R.string.install_old_gpu_left, left));
         }
 
-        step("데스크탑 마무리 중");
+        step(ShownText.of(R.string.install_finish_desktop));
         guest("/usr/local/sbin/deck-desktop-install", GuestManifest.DESKTOP.name);
         pack.delete();
         turnip.delete();
@@ -489,7 +499,7 @@ public final class GuestInstall {
                 if (!tmp.renameTo(to)) throw new IOException("넣지 못함: " + to);
             }
         }
-        if (!found) throw new ShownFailure("받은 GPU 드라이버(DD-Turnip) 묶음에 드라이버 파일이 없어요. Pocketop 을 업데이트해 주세요");
+        if (!found) throw new ShownFailure(Texts.get(R.string.install_gpu_empty));
         File icd = new File(root, TURNIP_ICD);
         mkdirs(icd.getParentFile());
         File tmp = new File(icd.getParentFile(), "." + icd.getName() + ".deck-new");
@@ -528,7 +538,7 @@ public final class GuestInstall {
         try {
             boolean ok = done.await(5, java.util.concurrent.TimeUnit.SECONDS);
             if (what == null) return;
-            line("   " + what + (ok ? "" : " (응답 없음: 그대로 진행)"));
+            line("   " + (ok ? what : Texts.get(R.string.install_users_no_answer, what)));
             // 컴포지터 프로세스(:wayland)와 그 밑의 데스크탑 프로그램이 내려갈 시간
             Thread.sleep(2000);
         } catch (InterruptedException e) {
@@ -536,11 +546,11 @@ public final class GuestInstall {
         }
     }
 
-    private void fetch(GuestManifest.Pin pin, File dest, String what) throws IOException {
+    private void fetch(GuestManifest.Pin pin, File dest, ShownText what) throws IOException {
         step(what);
         total = pin.size;
         Fetch.download(pin, dest, this::progress, () -> stop, 3000);
-        line("   받음: " + pin.name + " (" + pin.size + " B, sha256 확인)");
+        line("   " + Texts.get(R.string.install_got, pin.name, pin.size));
     }
 
     /** 게스트 스크립트를 돌리고 나오는 글을 로그로. "== " 로 시작하는 줄은 단계 이름이 된다 */
@@ -558,7 +568,7 @@ public final class GuestInstall {
         total = 0;
         try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
             for (String l; (l = r.readLine()) != null; ) {
-                if (l.startsWith("== ")) step(l.substring(3));
+                if (l.startsWith("== ")) stepLine(l.substring(3));
                 else line(l);
             }
         }
@@ -570,7 +580,7 @@ public final class GuestInstall {
             inScript = false;
         }
         if (code != 0)
-            throw new ShownFailure(script.substring(script.lastIndexOf('/') + 1) + " 가 " + code + " 로 끝났어요. 망을 확인하고 다시 해 주세요 (자세한 것은 설치 로그, 또는 Claude 에게 '앱 로그 봐 줘' 라고 하세요)");
+            throw new ShownFailure(Texts.get(R.string.install_script_failed, script.substring(script.lastIndexOf('/') + 1), code));
     }
 
     private int waitFor(Process p) throws IOException {
@@ -585,7 +595,7 @@ public final class GuestInstall {
 
     private void needFree(long need) throws IOException {
         long free = freeBytes();
-        if (free < need) throw new ShownFailure("폰 저장 공간이 모자라요: " + (need >> 20) + " MB 가 필요한데 " + (free >> 20) + " MB 남았어요. 공간을 비우고 다시 해 주세요");
+        if (free < need) throw new ShownFailure(Texts.get(R.string.install_no_space, need >> 20, free >> 20));
     }
 
     private void checkStop() throws IOException { if (stop) throw new Fetch.Cancelled(); }
@@ -602,11 +612,15 @@ public final class GuestInstall {
      */
     static void deleteTree(File f) throws IOException { Trees.removeTree(f); }
 
-    private void step(String s) {
+    private void step(ShownText s) { step(s::get); }
+
+    private void stepLine(String s) { step(() -> s); }
+
+    private void step(Supplier<String> s) {
         step = s;
         done = total = 0;
-        Log.i(TAG, s);
-        line("== " + s);
+        Log.i(TAG, s.get());
+        line("== " + s.get());
     }
 
     private void progress(long d, long t) {

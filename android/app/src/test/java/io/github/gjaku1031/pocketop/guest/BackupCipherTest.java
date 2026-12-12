@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -86,7 +88,7 @@ class BackupCipherTest {
         IOException e = assertThrows(IOException.class, () -> {
             try (InputStream in = BackupCipher.decrypt(new ByteArrayInputStream(file), "wrong".toCharArray())) { in.read(); }
         });
-        assertEquals(BackupCipher.WRONG_PASSWORD, e.getMessage());
+        assertEquals(Texts.get(BackupCipher.WRONG_PASSWORD), e.getMessage());
     }
 
     @Test
@@ -97,7 +99,7 @@ class BackupCipherTest {
         // 마지막(빈) 조각을 통째로 떼면 앞 조각들은 모두 정상이라 끝에서만 알 수 있다
         byte[] cut = Arrays.copyOf(file, header + chunk * 3);
         IOException e = assertThrows(IOException.class, () -> decrypt(cut, "pw"));
-        assertEquals(BackupCipher.DAMAGED, e.getMessage());
+        assertEquals(Texts.get(BackupCipher.DAMAGED), e.getMessage());
         // 조각 중간에서 잘려도
         assertThrows(IOException.class, () -> decrypt(Arrays.copyOf(file, file.length - 5), "pw"));
     }
@@ -129,7 +131,7 @@ class BackupCipherTest {
         System.arraycopy(BackupCipher.MAGIC, 0, bad, 0, BackupCipher.MAGIC.length);
         bad[8] = 1;
         IOException e = assertThrows(IOException.class, () -> decrypt(bad, "pw"));
-        assertEquals(BackupCipher.DAMAGED, e.getMessage());
+        assertEquals(Texts.get(BackupCipher.DAMAGED), e.getMessage());
     }
 
     @Test

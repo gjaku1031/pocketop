@@ -5,6 +5,8 @@ import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
@@ -45,6 +47,7 @@ final class AdbPorts implements PacesetterFlow.Ports {
     private static final DiscoveryLog LOG = new DiscoveryLog();
 
     /** 이 폰이 알리는 type 서비스의 포트들 */
+    @NotShown("찾은 것의 로그 줄")
     List<Integer> find(String type) {
         List<Integer> ports = new ArrayList<>();
         if (nsd == null) return ports;

@@ -9,6 +9,8 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.Backup;
 import io.github.gjaku1031.pocketop.guest.BackupRunner;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
 import java.io.IOException;
@@ -77,15 +79,16 @@ final class AndroidBackupPort implements BackupRunner.Port {
     @Override public BackupRunner.Source find(String guestPath) throws IOException {
         if (guestPath.isEmpty()) {
             Uri u = Backup.latestExport(app);
-            if (u == null) throw new ShownFailure("다운로드/Pocketop 에 Pocketop 백업이 없어요. path 로 백업 파일의 게스트 경로를 주세요");
-            return source(u, "다운로드/Pocketop 의 가장 최근 백업");
+            if (u == null) throw new ShownFailure(Texts.get(R.string.backup_none_found));
+            return source(u, Texts.get(R.string.backup_newest));
         }
         File f = DeckMcp.guestFile(guestPath);
-        if (!f.isFile()) throw new ShownFailure("파일이 없어요: " + guestPath + " (게스트 경로로 적어 주세요. 폰 저장소는 /sdcard/…)");
+        if (!f.isFile()) throw new ShownFailure(Texts.get(R.string.backup_no_file, guestPath));
         return source(Uri.fromFile(f), guestPath);
     }
 
     /** 메모리에 없으면(프로세스가 다시 떴거나 다른 길로 내보냄) 다운로드/Deck 의 가장 최근 Deck 백업 */
+    @NotShown("디버그 gui restoretest 의 답")
     @Override public BackupRunner.Source lastExport() {
         Uri u = Backup.lastExport;
         String from = "방금 내보낸 파일";

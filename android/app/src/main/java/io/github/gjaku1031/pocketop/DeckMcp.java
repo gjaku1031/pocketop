@@ -542,7 +542,7 @@ final class DeckMcp {
 
         @Override public String startReplace(boolean keepHome) {
             // 쓰던 rootfs 를 갈아 끼우기 전에 게스트 프로그램(데스크탑·로컬 셸·herdr ssh)을 멈추는 것은 화면이 단 GuestUsers 다
-            if (onMain(() -> activity == null)) return io.github.gjaku1031.pocketop.guest.BackupRunner.NEEDS_SCREEN;   // 우분투 교체도 데스크탑을 끄는 길이 화면에 있다 (백업과 같은 글)
+            if (onMain(() -> activity == null)) return Texts.get(R.string.backup_needs_screen);   // 우분투 교체도 데스크탑을 끄는 길이 화면에 있다 (백업과 같은 글)
             return gi().start(GuestInstall.Job.BASE, keepHome) ? null : Texts.get(R.string.ubuntu_busy, status());
         }
 
@@ -573,8 +573,7 @@ final class DeckMcp {
             });
         }
 
-        @NotShown("로그에 남는 까닭")
-        @Override public void apply() { onMainRun(() -> pace().apply("MCP 다시 걸기")); }
+        @Override public void apply() { onMainRun(() -> pace().apply(io.github.gjaku1031.pocketop.text.ShownText.of(R.string.pacer_why_mcp))); }
 
         @Override public boolean busy() {
             return onMain(() -> {

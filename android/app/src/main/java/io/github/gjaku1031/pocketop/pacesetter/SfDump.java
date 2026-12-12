@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.pacesetter;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.ShownText;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -91,9 +94,10 @@ public final class SfDump {
 
     /** {@code dumpsys SurfaceFlinger --scheduler} 의 Policy 칸: 지금 기준 화면과 강제로 정한 기준 화면 (모르거나 없으면 null) */
     record Scheduler(Long pacesetter, Long forced) {
-        String describe() {
-            return "기준 " + (pacesetter == null ? "모름" : Long.toUnsignedString(pacesetter))
-                    + ", 강제 " + (forced == null ? "없음" : Long.toUnsignedString(forced));
+        /** 보일 한 줄. 상태 설명에 끼워 오래 남으므로 번호로 쥔다 (#11) */
+        ShownText describe() {
+            return ShownText.of(R.string.pacer_sf, pacesetter == null ? ShownText.of(R.string.pacer_sf_unknown) : Long.toUnsignedString(pacesetter),
+                    forced == null ? ShownText.of(R.string.pacer_sf_none) : Long.toUnsignedString(forced));
         }
     }
 

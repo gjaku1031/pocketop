@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.text.TestTexts;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -84,6 +86,10 @@ class BackupWriterTest {
         assertTrue(line.contains("파일 쓰기 한 번이 15초째 안 끝남 (막힘)"), line);
         assertTrue(line.contains("지금 files/moonlight (15초째)"), "지금 다루던 tar 이름과 그때부터: " + line);
         assertTrue(line.startsWith("내보내는 중: 파일 "), line);
+
+        TestTexts.use("en");
+        w.count = 1234;
+        assertEquals("Exporting: 1,234 files · read 0MB · written 0MB · last write 3 s ago", w.heartbeat(disk.lastWriteMs + 3_000).replaceFirst(" · now .*", ""));
     }
 
     @Test
