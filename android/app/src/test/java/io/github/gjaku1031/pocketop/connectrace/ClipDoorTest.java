@@ -146,9 +146,29 @@ class ClipDoorTest {
                 + "   0: 0000000000000000FFFF00000100007F:9C40 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000  2000        0 1 1\n"
                 + "   1: 0000000000000000FFFF00000100007F:9C40 0000000000000000FFFF00000100007F:D431 01 00000000:00000000 00:00000000 00000000  2000        0 2 1\n"
                 + "   2: 0000000000000000FFFF00000100007F:D431 0000000000000000FFFF00000100007F:9C40 01 00000000:00000000 00:00000000 00000000 10051        0 3 1\n";
-        assertEquals(10051, DoorAuth.peerUid(t, 54321, 40000));
-        assertEquals(-1, DoorAuth.peerUid(t, 11111, 40000));
-        assertEquals(-1, DoorAuth.peerUid("", 54321, 40000));
+        byte[] lo = {127, 0, 0, 1};
+        assertEquals(10051, DoorAuth.peerUid(t, lo, 54321, lo, 40000));
+        assertEquals(-1, DoorAuth.peerUid(t, lo, 11111, lo, 40000));
+        assertEquals(-1, DoorAuth.peerUid("", lo, 54321, lo, 40000));
+    }
+
+    @Test void 포트_번호만_같은_다른_주소의_연결을_앱의_것으로_보지_않는다() {
+        // 앱(10051)이 127.0.0.1:54321 로 붙어 있는 동안 다른 앱(10099)이 127.0.0.2 의 같은 포트 번호에서 붙었다.
+        // 앱의 줄은 tcp6 표에, 다른 앱의 줄(AF_INET 소켓)은 tcp 표에 있다: 문은 tcp6 표를 먼저 본다
+        String tcp6 = "   2: 0000000000000000FFFF00000100007F:D431 0000000000000000FFFF00000100007F:9C40 01 00000000:00000000 00:00000000 00000000 10051        0 3 1\n";
+        String tcp = "   0: 0200007F:D431 0100007F:9C40 01 00000000:00000000 00:00000000 00000000 10099        0 4 1\n";
+        byte[] lo = {127, 0, 0, 1}, other = {127, 0, 0, 2};
+        assertEquals(-1, DoorAuth.peerUid(tcp6, other, 54321, lo, 40000), "앱의 줄을 고르지 않는다");
+        assertEquals(10099, DoorAuth.peerUid(tcp, other, 54321, lo, 40000), "제 줄에서 제 uid 가 나온다: 앱이 아니라 거절된다");
+        assertEquals(10051, DoorAuth.peerUid(tcp6 + tcp, lo, 54321, lo, 40000));
+    }
+
+    @Test void IPv6_루프백으로_붙은_연결도_찾는다() {
+        String t = "   0: 00000000000000000000000001000000:D431 00000000000000000000000001000000:9C40 01 00000000:00000000 00:00000000 00000000 10051        0 3 1\n";
+        byte[] lo6 = new byte[16];
+        lo6[15] = 1;
+        assertEquals(10051, DoorAuth.peerUid(t, lo6, 54321, lo6, 40000));
+        assertEquals(-1, DoorAuth.peerUid(t, new byte[]{127, 0, 0, 1}, 54321, lo6, 40000));
     }
 
     @Test void 너무_큰_글은_문을_쓰지_않는다() throws IOException {

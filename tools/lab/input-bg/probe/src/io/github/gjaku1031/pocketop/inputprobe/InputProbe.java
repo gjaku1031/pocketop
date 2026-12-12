@@ -18,6 +18,7 @@ import java.util.List;
  * <pre>
  * CLASSPATH=/data/local/tmp/inputprobe.jar app_process /system/bin io.github.gjaku1031.pocketop.inputprobe.InputProbe 토큰 초 [낱말…]
  *   show       받은 사건을 하나씩 찍는다 (가상 장치로 시험할 때만: 친 키가 화면에 남는다)
+ *   keys·mice  키보드만·마우스만 쥐라고 한다 (없으면 둘 다)
  *   mute       "살아 있다" 를 보내지 않는다 (상주가 3초 뒤에 놓고 끊는지)
  *   norelease  끝에 놓으라고 하지 않고 그냥 끊는다 (끊김을 보고 놓는지)
  *   quit       끝에 상주를 끝낸다
@@ -30,7 +31,7 @@ public final class InputProbe {
 
     public static void main(String[] args) throws Exception {
         if (args.length < 2) {
-            System.out.println("쓰는 법: InputProbe <토큰> <초> [show] [mute] [norelease] [quit]");
+            System.out.println("쓰는 법: InputProbe <토큰> <초> [show] [keys|mice] [mute] [norelease] [quit]");
             System.exit(2);
         }
         String token = args[0];
@@ -59,7 +60,8 @@ public final class InputProbe {
             Thread reader = new Thread(() -> read(in, counter), "probe-read");
             reader.setDaemon(true);
             reader.start();
-            out.write(InputWire.HOLD);
+            int kinds = flags.contains("keys") ? InputWire.KEYBOARD : flags.contains("mice") ? InputWire.MOUSE : InputWire.KEYBOARD | InputWire.MOUSE;
+            out.write(new byte[]{InputWire.HOLD, (byte) kinds});
             out.flush();
             for (int i = 0; i < seconds && reader.isAlive(); i++) {
                 Thread.sleep(1000);
@@ -117,9 +119,9 @@ public final class InputProbe {
             System.out.println("상태: " + name + ", 열린 장치 " + open + ", 독점 " + grabbed);
         }
 
-        @Override public void device(int index, int kind, boolean present) {
+        @Override public void device(int index, int kind, boolean present, String descriptor) {
             String what = ((kind & InputWire.KEYBOARD) != 0 ? "키보드" : "") + ((kind & InputWire.MOUSE) != 0 ? "마우스" : "");
-            System.out.println("장치" + index + " " + what + (present ? " 붙음(독점)" : " 빠짐"));
+            System.out.println("장치" + index + " " + what + (present ? " 붙음(독점), 이름표 " + (descriptor.isEmpty() ? "모름" : descriptor) : " 빠짐"));
         }
 
         synchronized String second() {
