@@ -3,6 +3,8 @@ package io.github.gjaku1031.pocketop;
 import android.util.Log;
 import android.view.KeyEvent;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 /**
  * 입력 잡기 module (#352): 키보드·마우스 잡기, 문라이트를 끊고 나온 키, 키 갈래({@link KeyRoute}), 키 잡기({@link KeyGrab}),
  * Deck 커서 보임 규칙을 쥔다. 바깥은 사건만 알린다: 잡아라·놓아라({@link #grab}·{@link #toggleMouse}·{@link #toggleKeyboard}),
@@ -17,6 +19,7 @@ final class InputCapture {
     private static final String TAG = DeckActivity.TAG;
 
     /** 잡기를 바꾼 것 (#391, F-40: 잡기가 왜 꺼졌는지 몰라 원인 찾기가 늦었다 → 바꿀 때마다 무엇이 바꿨는지 로그 한 줄) */
+    @NotShown("로그")
     enum Cause {
         TILE("타일"), SHORTCUT("단축키"), DEBUG("디버그 인텐트"), AUTO("자동");
         final String label;
@@ -32,7 +35,7 @@ final class InputCapture {
         /** 포인터 캡처를 푼다 (폰 화면의 마우스로) */
         void releasePointer();
         /** 디버그 원 그리기(#187)를 멈춘다 */
-        void stopCircle(String why);
+        void stopCircle(@NotShown("로그") String why);
         /** 데스크탑으로 조합 중이던 한글을 확정한다 (키보드를 놓으면 그 뒤 키가 안드로이드로 간다) */
         void flushText();
         /** Deck 커서 보임을 규칙({@link #deckCursor})대로 다시 정한다 (마우스 잡기를 바꿈) */
@@ -92,6 +95,7 @@ final class InputCapture {
     boolean deckCursor() { return mouse && !apps.pcCursor(); }
 
     /** 디버그 답·로그용 */
+    @NotShown("디버그 인텐트의 답")
     String describe() { return "키보드 잡기 " + (keyboard ? "on" : "off") + " · 마우스 잡기 " + (mouse ? "on" : "off"); }
 
     // ================= 잡아라 · 놓아라 =================

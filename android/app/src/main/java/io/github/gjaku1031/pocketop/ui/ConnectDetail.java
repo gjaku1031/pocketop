@@ -1,8 +1,10 @@
 package io.github.gjaku1031.pocketop.ui;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.connect.MachineCheck;
 import io.github.gjaku1031.pocketop.connect.MachineLines;
 import io.github.gjaku1031.pocketop.connect.SshCheck;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +28,7 @@ public final class ConnectDetail {
     /** 보이는 머신 수 상한 ({@code MachineDirectory.MAX_HOSTS} 와 같다) */
     public static final int MAX_ROWS = 8;
     private static final String DOT = "●";
-    private static final DeckPaint.Weight R = DeckPaint.Weight.REGULAR, M = DeckPaint.Weight.MEDIUM;
+    private static final DeckPaint.Weight REG = DeckPaint.Weight.REGULAR, M = DeckPaint.Weight.MEDIUM;
 
     /** 머신 한 줄 */
     public static final class Row {
@@ -98,15 +100,15 @@ public final class ConnectDetail {
     public static float render(PaintOps p, float l, float top, List<Row> rows, int hidden, long checkedAt) {
         float r = l + W, y = top + PAD, textL = l + 34, textR = r - 14;
         if (rows.isEmpty()) {
-            p.text("머신 없음 (~/.ssh/config)", textL, y + 26, 14, M, Palette.OVERLAY0, false);
+            p.text(Texts.get(R.string.bar_no_hosts), textL, y + 26, 14, M, Palette.OVERLAY0, false);
             y += 42;
         }
         for (Row row : rows) {
             if (row.here) p.fillRound(l + 5, y + 1, r - 5, y + ROW_H - 1, 8, Palette.SURFACE0);
             float base1 = y + 19;
-            p.text(DOT, l + 14, base1 - 1, 10, R, row.dot, false);
+            p.text(DOT, l + 14, base1 - 1, 10, REG, row.dot, false);
             p.text(row.host, textL, base1, 14, M, row.dim ? Palette.OVERLAY0 : Palette.TEXT, false);
-            if (row.here) p.text("붙어 있음", textL + p.measure(row.host, 14, M) + 8, base1, 11, R, Palette.GREEN, false);
+            if (row.here) p.text(Texts.get(R.string.bar_here), textL + p.measure(row.host, 14, M) + 8, base1, 11, REG, Palette.GREEN, false);
             if (!row.right.isEmpty())
                 p.text(row.right, textR, base1, 13, M, row.dim ? Palette.OVERLAY0 : row.rightColor != 0 ? row.rightColor : Palette.SUBTEXT0, true);
             int color = row.dim ? Palette.SURFACE1 : Palette.SUBTEXT0;
@@ -119,15 +121,15 @@ public final class ConnectDetail {
                 for (int j = k + 1; j < row.cols.length && j < COL_X.length; j++)
                     if (row.cols[j] != null && !row.cols[j].isEmpty()) { limit = textL + COL_X[j] - 8; break; }
                 float x = textL + COL_X[k];
-                p.text(p.fit(s, limit - x, 12, R), x, base2, 12, R, color, false);
+                p.text(p.fit(s, limit - x, 12, REG), x, base2, 12, REG, color, false);
             }
             y += ROW_H;
         }
         if (hidden > 0) {
-            p.text("외 " + hidden + "개", textL, y + FOOT_H / 2f + 5, 12, R, Palette.OVERLAY0, false);
+            p.text(Texts.get(R.string.bar_more, hidden), textL, y + FOOT_H / 2f + 5, 12, REG, Palette.OVERLAY0, false);
             y += FOOT_H;
         }
-        p.text(checkedAt == 0 ? "확인 중" : TopBarLine.time(checkedAt), textL, y + FOOT_H / 2f + 5, 12, R, Palette.OVERLAY0, false);
+        p.text(checkedAt == 0 ? Texts.get(R.string.bar_checking) : TopBarLine.time(checkedAt), textL, y + FOOT_H / 2f + 5, 12, REG, Palette.OVERLAY0, false);
         y += FOOT_H;
         return y + PAD - top;
     }

@@ -9,6 +9,8 @@ import android.graphics.Typeface;
 import android.view.MotionEvent;
 import android.view.View;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -75,6 +77,7 @@ public class TileGrid extends View {
     public String describe() { return describe(tiles); }
 
     /** 타일마다 'id|아이콘 코드포인트(U+XXXX)|이름|부제|켜짐·흐림' 을 ' ; ' 로 잇는다. 없는 칸은 '-'. 아이콘은 글리프가 빠지면 글로 잡히게 코드포인트로 */
+    @NotShown("디버그 인텐트의 답")
     static String describe(List<Tile> ts) {
         if (ts.isEmpty()) return "(타일 없음)";
         StringBuilder b = new StringBuilder();

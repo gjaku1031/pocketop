@@ -7,6 +7,7 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.guest.BackupRunner;
 import io.github.gjaku1031.pocketop.input.MouseCircle;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
  * DeckActivity 가 디버그 명령 등록표({@link DebugCommands}, #483)에 붙이는 키·낱말: 해석은 {@link DebugWords}, 여기는 그것을 이 Activity 의
@@ -39,7 +40,7 @@ final class DeckDebugWords {
             // 디버그만: 끄면 VM 의 adb 도 끊기니 그만큼 지나 다시 켠다
             Context app = a.getApplicationContext();
             main.postDelayed(() -> {
-                String why = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.set(app, true);
+                io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure why = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.set(app, true);
                 Log.i(DeckActivity.TAG, "무선 디버깅 다시 켬 (디버그 " + backSeconds + "초) → " + (why == null ? "켜짐" : why));
             }, backSeconds * 1000L);
         }));
@@ -70,7 +71,7 @@ final class DeckDebugWords {
                 () -> a.capture.toggleMouse(InputCapture.Cause.DEBUG), a.capture::describe));
         // 데스크탑 위 막대 (#421): Deck 이 위젯에 넘기는 값 (deck-bar.json)
         d.attach("desktop-bar", c -> DesktopBarFeed.of(a.session).debug(c));
-        d.attach("clip", c -> a.clips == null ? "클립보드 없음" : a.clips.debug(c));
+        d.attach("clip", c -> clip(a, c));
         d.attach("camera", DebugWords.camera(n -> io.github.gjaku1031.pocketop.camera.CameraFeed.use(a, n),
                 () -> io.github.gjaku1031.pocketop.camera.CameraFeed.status(mediaHeadline(a))));
     }
@@ -79,4 +80,7 @@ final class DeckDebugWords {
 
     /** 관문이 읽는 '머리줄 [...]' 안: 폰 덱 머리줄과 같은 module 의 카메라·마이크 부분 (#461) */
     private static String mediaHeadline(DeckActivity a) { return a.session.headline().media(io.github.gjaku1031.pocketop.media.MediaInUse.now()); }
+
+    @NotShown("디버그 인텐트의 답")
+    private static String clip(DeckActivity a, String c) { return a.clips == null ? "클립보드 없음" : a.clips.debug(c); }
 }

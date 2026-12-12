@@ -20,6 +20,7 @@ import android.widget.TextView;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.moonlight.StreamInput;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
+import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
 
 import java.util.ArrayList;
@@ -90,17 +91,16 @@ final class MoonlightPage {
         if (pin != null) list.addView(pinCard(pin, s.message()), wide(dp(14)));
 
         // ----- 스트림 PC: 공식 Moonlight 의 PC 목록처럼 큰 카드 격자. 페어링한 PC 만 (찾기·추가는 MCP) -----
-        list.addView(section("스트림 PC", null), wide(dp(18)));
+        list.addView(section(Texts.get(R.string.page_pcs), null), wide(dp(18)));
         List<View> cards = new ArrayList<>();
         for (StreamPc p : s.pcs()) cards.add(pairedCard(s, p, sel != null && sel.uuid.equals(p.uuid)));
         grid(cards);
         if (s.pcs().isEmpty())
-            list.addView(note(NO_PC), wide(dp(10)));
+            list.addView(note(noPc()), wide(dp(10)));
     }
 
     /** 페어링한 PC 가 없을 때 (#303: 페어링은 Claude 가 MCP 로, PIN 은 이 페이지에 뜬다) */
-    static final String NO_PC = "페어링한 PC 가 없어요. Claude 에게 'PC 페어링해 줘' 라고 하세요 — PC 에 넣을 PIN 이 여기 크게 떠요. "
-            + "PC 에는 Apollo(권장) 나 Sunshine 이 있어야 해요.";
+    static String noPc() { return Texts.get(R.string.page_no_pc); }
 
     /** 페어링 중: PC 에 넣을 PIN 을 크게, 그 아래 어디에 넣는지 (스트림의 글) */
     private View pinCard(String pin, String where) {
@@ -109,7 +109,7 @@ final class MoonlightPage {
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         c.setPadding(dp(18), dp(14), dp(18), dp(16));
         c.setBackground(round(Theme.BASE, Theme.YELLOW));
-        c.addView(text("PC 에서 이 PIN 을 넣으세요", T_NAME, Theme.TEXT, true));
+        c.addView(text(Texts.get(R.string.page_pin), T_NAME, Theme.TEXT, true));
         TextView big = text(pin, T_PIN, Theme.GREEN, true);
         big.setGravity(Gravity.CENTER);
         big.setLetterSpacing(0.2f);
@@ -143,9 +143,9 @@ final class MoonlightPage {
         row.setGravity(Gravity.CENTER_VERTICAL);
         for (Action a : actions(st, session.monitorApp(), sel != null)) {
             switch (a) {
-                case SHOW_ON_MONITOR: row.addView(button("모니터에 띄우기", Style.PRIMARY, this::showOnMonitor)); break;
-                case CONNECT: row.addView(button("연결", Style.PRIMARY, this::showOnMonitor)); break;
-                case DISCONNECT: row.addView(button("끊기", Style.NORMAL, s::disconnect)); break;
+                case SHOW_ON_MONITOR: row.addView(button(Texts.get(R.string.page_show), Style.PRIMARY, this::showOnMonitor)); break;
+                case CONNECT: row.addView(button(Texts.get(R.string.page_connect), Style.PRIMARY, this::showOnMonitor)); break;
+                case DISCONNECT: row.addView(button(Texts.get(R.string.page_disconnect), Style.NORMAL, s::disconnect)); break;
             }
         }
         if (row.getChildCount() > 0) {
@@ -159,10 +159,10 @@ final class MoonlightPage {
     /** 상태 이름 (영문 enum 대신, #282) */
     static String stateTitle(MoonlightStream.State st, boolean hasPc) {
         switch (st) {
-            case PAIRING: return "페어링 중";
-            case CONNECTING: return "연결 중";
-            case STREAMING: return "연결됨";
-            default: return hasPc ? "연결 안 됨" : "PC 없음";
+            case PAIRING: return Texts.get(R.string.page_pairing);
+            case CONNECTING: return Texts.get(R.string.page_connecting);
+            case STREAMING: return Texts.get(R.string.page_connected);
+            default: return hasPc ? Texts.get(R.string.page_not_connected) : Texts.get(R.string.page_none);
         }
     }
 
@@ -177,8 +177,8 @@ final class MoonlightPage {
     /** 스트림이 아무 글도 없을 때 무엇을 누르면 되는지 (없으면 null) */
     static String idleHint(MoonlightStream.State st, boolean hasPc, MonitorApp app) {
         if (st != MoonlightStream.State.IDLE) return null;
-        if (!hasPc) return "Claude 에게 'PC 페어링해 줘' 라고 하세요.";
-        return app == MonitorApp.MOONLIGHT ? "'연결' 을 누르면 고른 PC 에 붙어요." : "'모니터에 띄우기' 를 누르면 모니터가 문라이트로 바뀌고 고른 PC 에 붙어요.";
+        if (!hasPc) return Texts.get(R.string.page_hint_pair);
+        return app == MonitorApp.MOONLIGHT ? Texts.get(R.string.page_hint_connect) : Texts.get(R.string.page_hint_show);
     }
 
     /**
@@ -201,10 +201,10 @@ final class MoonlightPage {
         String hint;
         int hintColor;
         String badge = null;
-        if (on && st == MoonlightStream.State.STREAMING) { hint = "연결됨"; hintColor = Theme.GREEN; badge = "●"; }
-        else if (on && st == MoonlightStream.State.CONNECTING) { hint = "연결 중…"; hintColor = Theme.YELLOW; }
-        else if (on) { hint = st == MoonlightStream.State.IDLE ? "눌러서 연결" : "고른 PC"; hintColor = Theme.GREEN; }
-        else { hint = "눌러서 고르기"; hintColor = Theme.SUBTEXT0; }
+        if (on && st == MoonlightStream.State.STREAMING) { hint = Texts.get(R.string.page_connected); hintColor = Theme.GREEN; badge = "●"; }
+        else if (on && st == MoonlightStream.State.CONNECTING) { hint = Texts.get(R.string.page_card_connecting); hintColor = Theme.YELLOW; }
+        else if (on) { hint = st == MoonlightStream.State.IDLE ? Texts.get(R.string.page_card_connect) : Texts.get(R.string.page_card_selected); hintColor = Theme.GREEN; }
+        else { hint = Texts.get(R.string.page_card_select); hintColor = Theme.SUBTEXT0; }
         // 고른 PC 를 누르면 연결 (공식 앱의 PC 누르기 = 시작). 이미 붙었거나 붙는 중이면 아무 일 없음 (끊기는 위 단추)
         Runnable tap = !on ? () -> s.select(p) : st == MoonlightStream.State.IDLE ? this::showOnMonitor : () -> { };
         return card(I_PC, on ? Theme.GREEN : Theme.BLUE, badge, p.name, hint, hintColor, endpoint(p), on, tap);
@@ -360,7 +360,7 @@ final class MoonlightPage {
         return d;
     }
 
-    private void say(String title, String msg) { show(box(title).setView(body(msg)).setPositiveButton("확인", null)); }
+    private void say(String title, String msg) { show(box(title).setView(body(msg)).setPositiveButton(Texts.get(R.string.page_ok), null)); }
 
     private static LinearLayout.LayoutParams wide(int top) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);

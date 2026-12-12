@@ -70,9 +70,9 @@ final class PhoneDeckTiles {
     static String title(Page p) {
         switch (p) {
             case DESKTOP: return Texts.get(R.string.home_desktop);
-            case AUDIO: return "소리";
-            case MIC: return "마이크";
-            case CAMERA: return "카메라";
+            case AUDIO: return Texts.get(R.string.deck_audio);
+            case MIC: return Texts.get(R.string.deck_mic);
+            case CAMERA: return Texts.get(R.string.deck_camera);
             case MOONLIGHT: return Texts.get(R.string.home_moonlight);
             case MONITOR: return MonitorSummary.title();
             case NOTICES: return Texts.get(R.string.home_notices);
@@ -126,8 +126,8 @@ final class PhoneDeckTiles {
      */
     private static List<TileGrid.Tile> captureTiles(boolean mouseCapture, boolean keyboardCapture) {
         List<TileGrid.Tile> ts = new ArrayList<>();
-        TileGrid.Tile t = new TileGrid.Tile("mouse", I_MOUSE, "마우스"); t.on = mouseCapture; t.sub = mouseCapture ? "잡음" : "놓음"; ts.add(t);
-        t = new TileGrid.Tile("keyboard", I_KEYBOARD, "키보드"); t.on = keyboardCapture; t.sub = keyboardCapture ? "잡음" : "놓음"; ts.add(t);
+        TileGrid.Tile t = new TileGrid.Tile("mouse", I_MOUSE, Texts.get(R.string.deck_mouse)); t.on = mouseCapture; t.sub = mouseCapture ? Texts.get(R.string.deck_captured) : Texts.get(R.string.deck_released); ts.add(t);
+        t = new TileGrid.Tile("keyboard", I_KEYBOARD, Texts.get(R.string.deck_keyboard)); t.on = keyboardCapture; t.sub = keyboardCapture ? Texts.get(R.string.deck_captured) : Texts.get(R.string.deck_released); ts.add(t);
         return ts;
     }
 
@@ -141,19 +141,19 @@ final class PhoneDeckTiles {
     private static List<TileGrid.Tile> desktopTiles(PhoneDeckState s) {
         boolean micOff = MicChoice.MUTE.equals(s.micKey), cameraOff = CameraList.OFF.equals(s.cameraKey);
         List<TileGrid.Tile> bs = new ArrayList<>();
-        bs.add(new TileGrid.Tile("home", I_HOME, "홈"));
+        bs.add(new TileGrid.Tile("home", I_HOME, Texts.get(R.string.deck_home)));
         bs.addAll(captureTiles(s.mouse, s.keyboard));
-        TileGrid.Tile t = new TileGrid.Tile("audio", I_SOUND, "소리"); t.sub = s.audioNow == null ? "시스템 기본" : s.audioNow; bs.add(t);
-        t = new TileGrid.Tile("mic", micOff ? I_MIC_OFF : I_MIC, "마이크"); t.sub = micSub(s.micKey, s.headline.media.micNote != null); bs.add(t);
-        t = new TileGrid.Tile("camera", cameraOff ? I_CAMERA_OFF : I_CAMERA, "카메라");
+        TileGrid.Tile t = new TileGrid.Tile("audio", I_SOUND, Texts.get(R.string.deck_audio)); t.sub = s.audioNow == null ? Texts.get(R.string.deck_audio_default) : s.audioNow; bs.add(t);
+        t = new TileGrid.Tile("mic", micOff ? I_MIC_OFF : I_MIC, Texts.get(R.string.deck_mic)); t.sub = micSub(s.micKey, s.headline.media.micNote != null); bs.add(t);
+        t = new TileGrid.Tile("camera", cameraOff ? I_CAMERA_OFF : I_CAMERA, Texts.get(R.string.deck_camera));
         t.sub = cameraSub(s.cameraKey, s.orientation, s.headline.media.cameraNote != null); bs.add(t);
-        bs.add(new TileGrid.Tile("desktopquit", I_POWER, "데스크탑 끄기"));
+        bs.add(new TileGrid.Tile("desktopquit", I_POWER, Texts.get(R.string.deck_desktop_quit)));
         return bs;
     }
 
     /** 데스크탑 페이지 마이크 타일의 부제: 고른 것 ('폰 마이크', '무음', '블루투스 · Buds'). 빠져서 대신 쓰는 중이면 '… 없음 — 폰 마이크' */
     private static String micSub(String key, boolean fallback) {
-        return fallback ? MicChoice.label(key) + " 없음 — 폰 마이크" : MicChoice.label(key);
+        return fallback ? Texts.get(R.string.deck_mic_fallback, MicChoice.label(key)) : MicChoice.label(key);
     }
 
     /**
@@ -161,8 +161,9 @@ final class PhoneDeckTiles {
      * 이름은 카메라 열쇠에서 푼다 ({@link CameraList#label}): 이 페이지는 카메라 목록(Camera2)을 읽지 않는다
      */
     private static String cameraSub(String key, String orientation, boolean fallback) {
-        if (CameraList.OFF.equals(key)) return "끔";
-        return CameraList.label(key, java.util.Collections.emptyList()) + (fallback ? " 없음 — 전면" : "") + " · " + ("portrait".equals(orientation) ? "세로" : "가로");
+        if (CameraList.OFF.equals(key)) return Texts.get(R.string.deck_camera_off);
+        String name = CameraList.label(key, java.util.Collections.emptyList());
+        return (fallback ? Texts.get(R.string.deck_camera_fallback, name) : name) + " · " + ("portrait".equals(orientation) ? Texts.get(R.string.deck_portrait) : Texts.get(R.string.deck_landscape));
     }
 
     /**
@@ -174,11 +175,11 @@ final class PhoneDeckTiles {
         boolean found = false;
         for (MicChoice.Entry e : list) {
             boolean mute = e.key.equals(MicChoice.MUTE);
-            if (mute && !found && !choice.equals(MicChoice.MUTE)) ts.add(missing(MIC_USE + choice, I_MIC, MicChoice.label(choice), "없음 — 폰 마이크로"));
+            if (mute && !found && !choice.equals(MicChoice.MUTE)) ts.add(missing(MIC_USE + choice, I_MIC, MicChoice.label(choice), Texts.get(R.string.deck_mic_missing)));
             TileGrid.Tile t = new TileGrid.Tile(MIC_USE + e.key, mute ? I_MIC_OFF : I_MIC, e.label);
             t.on = e.key.equals(choice);
             found |= t.on;
-            if (mute) t.sub = "마이크를 열지 않음";
+            if (mute) t.sub = Texts.get(R.string.deck_mic_mute_note);
             ts.add(t);
         }
         return ts;
@@ -194,16 +195,16 @@ final class PhoneDeckTiles {
         boolean found = false;
         for (CameraList.Entry e : list) {
             boolean off = e.key.equals(CameraList.OFF);
-            if (off && !found && !key.equals(CameraList.OFF)) ts.add(missing(CAMERA_USE + key, I_CAMERA, CameraList.label(key, list), "없음 — 전면으로"));
+            if (off && !found && !key.equals(CameraList.OFF)) ts.add(missing(CAMERA_USE + key, I_CAMERA, CameraList.label(key, list), Texts.get(R.string.deck_camera_missing)));
             TileGrid.Tile t = new TileGrid.Tile(CAMERA_USE + e.key, off ? I_CAMERA_OFF : I_CAMERA, e.label);
             t.on = e.key.equals(key);
             found |= t.on;
-            if (off) t.sub = "검은 화면";
+            if (off) t.sub = Texts.get(R.string.deck_camera_off_note);
             ts.add(t);
         }
         boolean portrait = "portrait".equals(orientation);
-        TileGrid.Tile t = new TileGrid.Tile("camera:landscape", I_CAMERA, "가로"); t.on = !portrait; t.sub = CameraChoice.size(false); ts.add(t);
-        t = new TileGrid.Tile("camera:portrait", I_CAMERA, "세로"); t.on = portrait; t.sub = CameraChoice.size(true); ts.add(t);
+        TileGrid.Tile t = new TileGrid.Tile("camera:landscape", I_CAMERA, Texts.get(R.string.deck_landscape)); t.on = !portrait; t.sub = CameraChoice.size(false); ts.add(t);
+        t = new TileGrid.Tile("camera:portrait", I_CAMERA, Texts.get(R.string.deck_portrait)); t.on = portrait; t.sub = CameraChoice.size(true); ts.add(t);
         return ts;
     }
 

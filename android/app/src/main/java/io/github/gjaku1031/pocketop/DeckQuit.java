@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -24,6 +27,7 @@ final class DeckQuit {
     static final long GUEST_GRACE_MS = 3_000;
 
     /** 끄는 단계. 차례는 {@link #steps} */
+    @NotShown("로그")
     enum Step {
         RACE("연결 순간 경주 상주 내리기"),
         PACESETTER("기준 화면 풀기"),
@@ -51,9 +55,9 @@ final class DeckQuit {
         String run(Step s) throws Exception;
         /** 게스트 프로세스가 다 끝나기를 기다린다, 길어야 ms */
         void awaitGuestExit(long ms) throws InterruptedException;
-        void log(String line);
+        void log(@NotShown("로그") String line);
         /** 한 단계의 실패 (예외는 로그에만) */
-        void failed(String line, Exception e);
+        void failed(@NotShown("로그") String line, Exception e);
     }
 
     private final Device device;
@@ -75,7 +79,7 @@ final class DeckQuit {
     }
 
     /** 긴 일이 돌 때 머리줄에 띄울 글 */
-    static String blocked(String work) { return work + " 중이에요 — 끝나면 다시 눌러 주세요"; }
+    static String blocked(String work) { return Texts.get(R.string.deck_quit_blocked, work); }
 
     /**
      * 종료 타일을 누름 (메인 스레드). 긴 일이 돌면 아무것도 끄지 않고 머리줄 글을 돌려준다. 아니면 끄기를 뒷 스레드에서 시작하고 null.
@@ -164,6 +168,7 @@ final class DeckQuit {
         }
     }
 
+    @NotShown("로그")
     private static String took(long start, long pressed) {
         long now = System.nanoTime();
         return " (" + (now - start) / 1_000_000 + "ms, 누른 뒤 " + (now - pressed) / 1_000_000 + "ms)";

@@ -14,6 +14,8 @@ import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.PhoneDeckTiles.Page;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 import java.util.List;
@@ -186,7 +188,7 @@ class PhoneDeck implements TileGrid.Listener {
         pages.addView(moonBox, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         // 주사율 목록 창 (#474): 같은 모양, 줄은 띄울 때마다 지금 모니터 요약으로 채운다. 모니터 상태 창보다 먼저 달아 상태 창이 위에 뜨게
-        LinearLayout rateCard = overlayCard(MonitorSummary.RATE_LABEL);
+        LinearLayout rateCard = overlayCard(MonitorSummary.rateLabel());
         rateRows = new LinearLayout(act);
         rateRows.setOrientation(LinearLayout.VERTICAL);
         rateRows.setPadding(0, 8, 0, 0);
@@ -350,6 +352,7 @@ class PhoneDeck implements TileGrid.Listener {
     }
 
     /** 디버그 답: 머리줄 전체 글과 관문이 읽는 카메라·마이크 부분 (같은 목록, #461) */
+    @NotShown("디버그 인텐트의 답")
     String headlineText() {
         PhoneHeadline.State s = gather.headline();
         String t = session.headline().text(s);
@@ -366,6 +369,7 @@ class PhoneDeck implements TileGrid.Listener {
      * 폰 사용량 패널(#283)·머리줄 경우(#303)·머리줄 잠깐 알림(#461)·페이지(#303 스크린샷)·모니터 상태 창(#464)과
      * 주사율 목록 창(#474) 디버그 명령을 붙인다. gui monitor 의 모니터 화면 한 줄(#337)도 여기: 답에 폰 덱 창을 함께 쓰는 낱말이다
      */
+    @NotShown("디버그 인텐트의 답")
     void attachDebug(DebugCommands d) {
         d.attach("usage", usage::debug);
         d.attach("headline", DebugWords.headline(this::fakeHeadline));
@@ -396,6 +400,7 @@ class PhoneDeck implements TileGrid.Listener {
     }
 
     /** 디버그 {@code gui "headline claude|keyboard|wifi|camera|mic|media|blocked|pacer|ubuntu|refresh|all|off"}: 머리줄·타일을 그 경우로. 답 */
+    @NotShown("디버그 인텐트의 답")
     String fakeHeadline(String what) {
         boolean off = what.equals("off");
         PhoneHeadline.State f = off ? null : PhoneHeadline.State.fake(what);
@@ -458,7 +463,7 @@ class PhoneDeck implements TileGrid.Listener {
         // 왼쪽 절반: 출력 장치 목록
         LinearLayout list = new LinearLayout(act);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.addView(label("출력 장치", 15, TileGrid.SUB, true));
+        list.addView(label(Texts.get(R.string.deck_audio_outputs), 15, TileGrid.SUB, true));
         for (PhoneDeckState.AudioRow r : rows) {
             boolean on = r.on;
             LinearLayout row = new LinearLayout(act);
@@ -487,7 +492,7 @@ class PhoneDeck implements TileGrid.Listener {
         vol.setBackground(round(TileGrid.TILE));
         vol.setGravity(Gravity.CENTER_HORIZONTAL);
         int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
-        TextView title = label("음량", 15, TileGrid.SUB, true);
+        TextView title = label(Texts.get(R.string.deck_volume), 15, TileGrid.SUB, true);
         TextView pct = label("", 44, TileGrid.TEXT, true);
         pct.setGravity(Gravity.CENTER);
         android.widget.SeekBar bar = new android.widget.SeekBar(act);
@@ -582,6 +587,7 @@ class PhoneDeck implements TileGrid.Listener {
     }
 
     /** 디버그 {@code gui "monitor notice [글]"}: 그 글로 모니터 상태 창을 띄운다 (같은 글이어도). 답 */
+    @NotShown("디버그 인텐트의 답")
     String showMonitorNotice(String text) {
         popupRule.force(text);
         apply(MonitorStatusPopup.Act.SHOW);
@@ -597,7 +603,7 @@ class PhoneDeck implements TileGrid.Listener {
         rateRows.removeAllViews();
         StringBuilder b = new StringBuilder();
         for (MonitorSummary.Rate r : rates) {
-            TextView t = label(r.current() ? r.text() + " · 지금" : r.text(), 20, r.current() ? TileGrid.ON : TileGrid.TEXT, r.current());
+            TextView t = label(r.current() ? Texts.get(R.string.deck_rate_now, r.text()) : r.text(), 20, r.current() ? TileGrid.ON : TileGrid.TEXT, r.current());
             t.setPadding(0, 8, 0, 8);
             rateRows.addView(t);
             b.append(b.length() > 0 ? " " : "").append(r.current() ? "[" + r.text() + "]" : r.text());
@@ -607,7 +613,7 @@ class PhoneDeck implements TileGrid.Listener {
             b.append("—");
         }
         ratePopup.setVisibility(View.VISIBLE);
-        String shown = "주사율 목록: " + b;
+        @NotShown("디버그 인텐트의 답") String shown = "주사율 목록: " + b;
         android.util.Log.i(DeckActivity.TAG, shown);
         return shown;
     }

@@ -5,6 +5,9 @@ import android.content.pm.PackageManager;
 import android.database.ContentObserver;
 import android.provider.Settings;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 /**
  * 이 폰의 무선 디버깅 켜짐 ({@code Settings.Global adb_wifi_enabled}, 숨은 이름). 읽기·관찰·쓰기를 모두 여기서 한다:
  * 기준 화면({@code MonitorPacesetter}·{@code PhoneShell})·연결 순간 경주({@code ConnectRace})는 읽고 지켜보고,
@@ -14,10 +17,19 @@ import android.provider.Settings;
  */
 public final class WirelessDebugging {
     public static final String SETTING = "adb_wifi_enabled";
-    /** {@link #set} 의 까닭: 권한(WRITE_SECURE_SETTINGS)이 없음 */
-    public static final String NO_PERMISSION = "권한 없음";
-    /** {@link #set} 의 까닭: 권한은 있는데 설정에 쓰지 못함 */
-    public static final String WRITE_FAILED = "쓰지 못함";
+    /** {@link #set} 이 못 바꾼 까닭 */
+    public enum Failure {
+        /** 권한(WRITE_SECURE_SETTINGS)이 없음 */
+        NO_PERMISSION(R.string.wireless_no_permission),
+        /** 권한은 있는데 설정에 쓰지 못함 */
+        WRITE_FAILED(R.string.wireless_write_failed);
+
+        private final int text;
+
+        Failure(int text) { this.text = text; }
+
+        public String text() { return Texts.get(text); }
+    }
 
     private WirelessDebugging() { }
 
@@ -30,13 +42,13 @@ public final class WirelessDebugging {
         }
     }
 
-    /** 켜거나 끈다. 바꿨으면 null, 아니면 까닭 ({@link #NO_PERMISSION} · {@link #WRITE_FAILED}). 못 바꿨으면 그대로다 */
-    public static String set(Context c, boolean on) {
-        if (c.checkSelfPermission(SecureSettingsGrant.PERMISSION) != PackageManager.PERMISSION_GRANTED) return NO_PERMISSION;
+    /** 켜거나 끈다. 바꿨으면 null, 아니면 까닭. 못 바꿨으면 그대로다 */
+    public static Failure set(Context c, boolean on) {
+        if (c.checkSelfPermission(SecureSettingsGrant.PERMISSION) != PackageManager.PERMISSION_GRANTED) return Failure.NO_PERMISSION;
         try {
-            return Settings.Global.putInt(c.getContentResolver(), SETTING, on ? 1 : 0) ? null : WRITE_FAILED;
+            return Settings.Global.putInt(c.getContentResolver(), SETTING, on ? 1 : 0) ? null : Failure.WRITE_FAILED;
         } catch (SecurityException e) {
-            return WRITE_FAILED;
+            return Failure.WRITE_FAILED;
         }
     }
 

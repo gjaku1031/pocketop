@@ -44,7 +44,7 @@ final class AndroidBackupPort implements BackupRunner.Port {
         });
     }
 
-    @Override public boolean holdDesktop(String why) {
+    @Override public boolean holdDesktop(int why) {
         return onMain(() -> {
             Session s = Session.ifMade();
             if (s == null || !s.hasUi()) return false;
@@ -54,7 +54,7 @@ final class AndroidBackupPort implements BackupRunner.Port {
     }
 
     /** 백업 중 화면이 떨어졌어도 푼다 (T16): 모니터 앱 module 은 Activity 가 아니라 세션의 것이다 */
-    @Override public void releaseDesktop(String why) {
+    @Override public void releaseDesktop(int why) {
         onMain(() -> {
             Session s = Session.ifMade();
             if (s != null) s.apps().release(why);

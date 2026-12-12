@@ -2,6 +2,8 @@ package io.github.gjaku1031.pocketop;
 
 import android.app.Activity;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 /**
  * 키 잡기 port({@link KeyGrab})의 안드로이드 adapter (#352).
  * 안드로이드 16.1+ 공식 키 잡기({@code setKeyboardCaptureEnabled}, 권한 {@code CAPTURE_KEYBOARD})는 쓰지 않는다 (F-50, #479):
@@ -20,6 +22,7 @@ final class AndroidKeyGrab {
 
         Samsung(Activity act) { this.act = act; }
 
+        @NotShown("로그")
         @Override public String name() { return "삼성 requestMetaKeyEvent"; }
 
         @Override public void set(boolean on) throws Exception {

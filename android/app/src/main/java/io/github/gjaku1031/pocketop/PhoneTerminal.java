@@ -31,6 +31,7 @@ import android.widget.TextView;
 import io.github.gjaku1031.pocketop.input.HangulInput;
 import io.github.gjaku1031.pocketop.input.HangulKeys;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
+import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 /**
@@ -242,7 +243,7 @@ final class PhoneTerminal {
         // 폰 키보드에 없는 키 한 줄 (키보드 바로 위에 붙는다)
         LinearLayout keys = new LinearLayout(act);
         keys.setBackgroundColor(TileGrid.BG);
-        keys.addView(keyButton("‹ 홈", this::close));
+        keys.addView(keyButton(Texts.get(R.string.deck_terminal_home), this::close));
         hangulKey = keyButton("", () -> act.hangul.toggle());
         keys.addView(hangulKey);
         keys.addView(keyButton("Esc", () -> toolbarKey(KeyEvent.KEYCODE_ESCAPE)));
@@ -282,7 +283,7 @@ final class PhoneTerminal {
     private void refreshKeys() {
         if (hangulKey == null) return;
         boolean on = act.hangul.isHangul();
-        hangulKey.setText(on ? "한" : "영");
+        hangulKey.setText(on ? Texts.get(R.string.deck_input_hangul) : Texts.get(R.string.deck_input_latin));
         hangulKey.setTextColor(on ? TileGrid.ON : TileGrid.TEXT);
         ctrlKey.setTextColor(ctrlLatched ? TileGrid.ON : TileGrid.TEXT);
     }

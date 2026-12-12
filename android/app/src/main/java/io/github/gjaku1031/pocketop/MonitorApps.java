@@ -64,7 +64,7 @@ final class MonitorApps {
     /** 처음엔 데스크탑: 모니터를 꽂으면 데스크탑이 뜬다 (ADR-0031 결정 1·2) */
     private MonitorApp app = MonitorApp.DESKTOP;
     /** Deck 이 일부러 데스크탑을 내린 까닭과 그 아래 글 (백업·다시 설치·데스크탑 끄기). 없으면 null */
-    private String hold, holdHint;
+    private Integer hold, holdHint;
 
     MonitorApps(MoonlightApp moonlight) { this.moonlight = moonlight; }
 
@@ -103,7 +103,7 @@ final class MonitorApps {
         app = to;
         Adapter now = adapter(to);
         if (now != null) now.enter();
-        if (to == MonitorApp.DESKTOP && MonitorNotice.QUIT.equals(hold)) setHold(null, null);
+        if (to == MonitorApp.DESKTOP && hold != null && hold == MonitorNotice.QUIT) setHold(null, null);
         if (screen != null) screen.applyFront();
         changed();
         if (screen != null) screen.afterSwitch();
@@ -126,7 +126,7 @@ final class MonitorApps {
      * 데스크탑을 내린다 (백업·다시 설치·데스크탑 끄기): 데스크탑에 눌린 키를 떼고, 모니터 화면이 Surface 를 거두고(다시 띄우지 않게),
      * 컴포지터를 내린다. 모니터는 그 까닭의 안내. hint 가 null 이면 '끝나면 다시 띄운다'. 짝은 {@link #release}
      */
-    void hold(String why, String hint) {
+    void hold(int why, Integer hint) {
         setHold(why, hint);
         if (desktop != null) desktop.down();
         if (screen != null) screen.applyFront();
@@ -138,14 +138,14 @@ final class MonitorApps {
     void quitDesktop() { hold(MonitorNotice.QUIT, MonitorNotice.QUIT_HINT); }
 
     /** {@link #hold} 이 끝남: 그 까닭으로 내린 채면 풀고 데스크탑을 다시 띄운다 (모니터가 있으면 Surface 를 넘긴다) */
-    void release(String why) {
-        if (!why.equals(hold)) return;   // 그새 다른 까닭(데스크탑 끄기 등)으로 바뀌었다
+    void release(int why) {
+        if (hold == null || hold != why) return;   // 그새 다른 까닭(데스크탑 끄기 등)으로 바뀌었다
         setHold(null, null);
         if (screen != null) screen.applyFront();
         changed();
     }
 
-    private void setHold(String why, String hint) {
+    private void setHold(Integer why, Integer hint) {
         hold = why;
         holdHint = why == null ? null : hint;
     }
@@ -204,7 +204,7 @@ final class MonitorApps {
     boolean streamSurface() { return app == MonitorApp.MOONLIGHT; }
 
     /** Deck 이 일부러 데스크탑을 내린 까닭 (없으면 null) */
-    String hold() { return hold; }
+    Integer hold() { return hold; }
 
     private Adapter adapter(MonitorApp a) { return a == MonitorApp.MOONLIGHT ? moonlight : desktop; }
 }

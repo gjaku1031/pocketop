@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop;
 import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
@@ -201,6 +202,7 @@ final class PhoneHeadline {
                     fakeMedia(what), false);
         }
 
+        @NotShown("디버그로 꾸민 머리줄")
         private static MediaInUse.Snapshot fakeMedia(String what) {
             boolean all = what.equals("all");
             boolean cam = all || what.equals("camera") || what.equals("media"), mic = all || what.equals("mic") || what.equals("media") || what.equals("blocked");
@@ -290,6 +292,7 @@ final class PhoneHeadline {
      * 같은 목록에서 카메라·마이크 부분만 글로: ' / ' 로 잇고, 없으면 "없음".
      * 디버그 {@code gui mic}·{@code gui camera} 의 '머리줄 [...]' 을 폰 관문이 읽는다 (#420 T12)
      */
+    @NotShown("폰 관문이 읽는 디버그 답")
     String media(State s) {
         List<String> ts = new ArrayList<>();
         for (Entry e : entries(s)) if (e.item != null) ts.add(e.text);

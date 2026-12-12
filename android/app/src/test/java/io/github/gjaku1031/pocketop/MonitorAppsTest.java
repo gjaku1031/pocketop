@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.gjaku1031.pocketop.input.HangulInput;
 import io.github.gjaku1031.pocketop.moonlight.FakeStreamEngine;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
+import io.github.gjaku1031.pocketop.text.TestTexts;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -198,22 +200,22 @@ class MonitorAppsTest {
     void 깨짐_세_갈래가_각자의_안내_글로_간다() {
         // (a) 우분투 없음·1단계 끊김 → adb
         compositor.installed = false;
-        assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투가 없어요", MonitorNotice.ADB_HINT);
+        assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투가 없어요", Texts.get(MonitorNotice.ADB_HINT));
         compositor.installed = true;
         compositor.interrupted = true;
-        assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투 설치가 끊겼어요", MonitorNotice.ADB_HINT);
+        assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투 설치가 끊겼어요", Texts.get(MonitorNotice.ADB_HINT));
         // (b) 데스크탑 안 깔림 → Claude 에게 설치
         compositor.interrupted = false;
         compositor.desktopInstalled = false;
-        assertNotice(MonitorNotice.Kind.NO_DESKTOP, "데스크탑이 깔리지 않았어요", MonitorNotice.CLAUDE_INSTALL_HINT);
+        assertNotice(MonitorNotice.Kind.NO_DESKTOP, "데스크탑이 깔리지 않았어요", Texts.get(MonitorNotice.CLAUDE_INSTALL_HINT));
         // (c) 깔렸는데 안 뜸: 1분에 3번 죽음 / 90초 넘김
         compositor.desktopInstalled = true;
         compositor.up = false;
         compositor.gaveUp = true;
-        assertNotice(MonitorNotice.Kind.FAILED, "데스크탑이 뜨지 않아요", MonitorNotice.FAILED_CRASH_HINT);
+        assertNotice(MonitorNotice.Kind.FAILED, "데스크탑이 뜨지 않아요", Texts.get(MonitorNotice.FAILED_CRASH_HINT));
         compositor.gaveUp = false;
         compositor.startingMs = MonitorNotice.STARTING_LIMIT_MS + 1;
-        assertNotice(MonitorNotice.Kind.FAILED, "데스크탑이 뜨지 않아요", MonitorNotice.FAILED_SLOW_HINT);
+        assertNotice(MonitorNotice.Kind.FAILED, "데스크탑이 뜨지 않아요", Texts.get(MonitorNotice.FAILED_SLOW_HINT));
     }
 
     private void assertNotice(MonitorNotice.Kind kind, String title, String message) {
@@ -245,7 +247,7 @@ class MonitorAppsTest {
         assertEquals(List.of("gui key 29 ↑", "apply NOTICE", "gui quit", "tiles"), log, "키 떼기 → Surface 거두기 → 컴포지터 내리기");
         assertFalse(apps.desktopSurface());
         assertEquals(MonitorNotice.Kind.HELD, apps.notice().kind);
-        assertEquals(MonitorNotice.HELD_HINT, apps.notice().message);
+        assertEquals(Texts.get(MonitorNotice.HELD_HINT), apps.notice().message);
 
         apps.release(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.IMPORT.hold);   // 다른 까닭이면 풀지 않는다
         assertFalse(apps.desktopSurface());
@@ -256,10 +258,21 @@ class MonitorAppsTest {
     }
 
     @Test
+    void 데스크탑을_끈_채_언어를_바꾸면_안내도_그_언어이고_고르면_다시_띄운다() {
+        apps.quitDesktop();
+        assertEquals("데스크탑 꺼짐", apps.notice().title);
+        TestTexts.use("en");
+        assertEquals("Desktop closed", apps.notice().title);
+
+        apps.open(MonitorApp.DESKTOP);
+        assertNull(apps.hold());
+    }
+
+    @Test
     void 데스크탑을_끈_뒤_데스크탑을_고르면_다시_띄우고_백업_중이면_그대로() {
         apps.quitDesktop();
-        assertEquals(MonitorNotice.QUIT, apps.notice().title);
-        assertEquals(MonitorNotice.QUIT_HINT, apps.notice().message);
+        assertEquals(Texts.get(MonitorNotice.QUIT), apps.notice().title);
+        assertEquals(Texts.get(MonitorNotice.QUIT_HINT), apps.notice().message);
 
         apps.open(MonitorApp.DESKTOP);
         assertNull(apps.hold());

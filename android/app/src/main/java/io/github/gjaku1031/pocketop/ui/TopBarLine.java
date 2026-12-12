@@ -1,6 +1,8 @@
 package io.github.gjaku1031.pocketop.ui;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.connect.MachineStats;
+import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.usage.ClaudeUsage;
 
 import java.util.ArrayList;
@@ -16,12 +18,9 @@ import java.util.TimeZone;
 public final class TopBarLine {
     private TopBarLine() { }
 
-    /** 게스트 Claude Code 의 로그인이 풀렸을 때 (게스트 셸에서 claude 를 켜 /login) */
-    static final String LOGIN = "로그인 필요";
-
     /**
      * 사용량 칩: Claude 5h·7d 막대. 보일 한도도 로그인 알림도 없으면 null (칩을 숨긴다).
-     * 이번 폴링이 실패했으면 옛 값 뒤에 ?, 로그인이 풀렸으면 (있으면 마지막 값 뒤에) {@link #LOGIN}
+     * 이번 폴링이 실패했으면 옛 값 뒤에 ?, 로그인이 풀렸으면 (있으면 마지막 값 뒤에) '로그인 필요'
      */
     public static TopBarMeter usage(ClaudeUsage u) {
         if (u == null) return null;
@@ -31,7 +30,7 @@ public final class TopBarLine {
             if (l != null) g.add(new TopBarMeter.Gauge(want, l.pct));
         }
         // 로그인이 풀렸으면 알린다: 빈 상단 바로 두면 왜 비었는지 모른다 (#332)
-        if (u.needsLogin()) return new TopBarMeter(null, g, LOGIN, true, true);
+        if (u.needsLogin()) return new TopBarMeter(null, g, Texts.get(R.string.bar_login), true, true);
         if (g.isEmpty()) return null;
         return new TopBarMeter(null, g, u.failed ? "?" : null, false, true);
     }

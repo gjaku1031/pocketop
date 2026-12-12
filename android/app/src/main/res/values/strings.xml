@@ -597,4 +597,122 @@
     <string name="deck_token_no">none (update_token_set)</string>
     <string name="deck_check_slow">The check didn’t finish within 60 seconds. So far: %1$s</string>
     <string name="deck_token_not_saved">Couldn’t save the token (a Keystore error on the phone). Try again</string>
+
+    <!-- 폰 덱 페이지와 타일 (PhoneDeckTiles, PhoneDeck, PhoneDeckState) -->
+    <string name="deck_home">Home</string>
+    <string name="deck_mouse">Mouse</string>
+    <string name="deck_keyboard">Keyboard</string>
+    <string name="deck_captured">Captured</string>
+    <string name="deck_released">Released</string>
+    <string name="deck_audio">Sound</string>
+    <string name="deck_mic">Microphone</string>
+    <string name="deck_camera">Camera</string>
+    <string name="deck_desktop_quit">Close desktop</string>
+    <string name="deck_audio_default">System default</string>
+    <string name="deck_mic_fallback">%1$s missing — phone mic</string>
+    <string name="deck_mic_missing">Missing — using phone mic</string>
+    <string name="deck_mic_mute_note">Microphone stays closed</string>
+    <string name="deck_camera_off">Off</string>
+    <string name="deck_camera_fallback">%1$s missing — front</string>
+    <string name="deck_camera_missing">Missing — using front</string>
+    <string name="deck_camera_off_note">Black picture</string>
+    <string name="deck_landscape">Landscape</string>
+    <string name="deck_portrait">Portrait</string>
+    <string name="deck_audio_auto">Automatic (external monitor first)</string>
+    <string name="deck_audio_now">Now: %1$s</string>
+    <string name="deck_audio_outputs">Output device</string>
+    <string name="deck_volume">Volume</string>
+    <string name="deck_rate_now">%1$s · now</string>
+    <string name="deck_terminal_home">‹ Home</string>
+    <string name="deck_input_hangul">KO</string>
+    <string name="deck_input_latin">EN</string>
+
+    <!-- 모니터 정보 페이지 (MonitorSummary)와 모니터 상태 글 (DeckActivity) -->
+    <string name="monitor_rate">Refresh rate</string>
+    <string name="monitor_state">Status</string>
+    <string name="monitor_name">Name</string>
+    <string name="monitor_resolution">Resolution</string>
+    <string name="monitor_phone_text">Phone terminal text size</string>
+    <string name="monitor_pacesetter">Reference display</string>
+    <string name="monitor_unplugged">Monitor unplugged (session kept)</string>
+    <string name="monitor_not_found">No external monitor</string>
+    <string name="monitor_waking">Monitor is waking up</string>
+    <string name="monitor_retrying">Trying the monitor again…</string>
+    <string name="monitor_show_failed">Couldn’t show anything on the monitor (check the cable)</string>
+    <string name="deck_no_font_file">The font file is missing. Tell Claude “import a terminal font file”</string>
+    <string name="deck_quitting">Closing Pocketop…</string>
+    <string name="deck_quit_blocked">Busy: %1$s — tap again when it’s done</string>
+    <string name="deck_quit_ubuntu">Ubuntu install</string>
+    <string name="deck_quit_backup">Pocketop backup</string>
+
+    <!-- 무선 디버깅을 바꾸지 못한 까닭 (pacesetter/WirelessDebugging) -->
+    <string name="wireless_no_permission">No permission</string>
+    <string name="wireless_write_failed">Couldn’t change it</string>
+
+    <!-- 데스크탑을 보일 수 없을 때의 모니터 안내 (MonitorNotice) -->
+    <string name="notice_no_ubuntu">Ubuntu isn’t installed</string>
+    <string name="notice_interrupted">Ubuntu install was interrupted</string>
+    <string name="notice_no_desktop">The desktop isn’t installed</string>
+    <string name="notice_failed">The desktop doesn’t start</string>
+    <string name="notice_starting">Starting the desktop</string>
+    <string name="notice_chrome">Opening Chrome</string>
+    <string name="notice_held_hint">The desktop comes back when it’s done</string>
+    <string name="notice_quit">Desktop closed</string>
+    <string name="notice_quit_hint">Open it again with the Ubuntu desktop tile on the phone</string>
+    <string name="notice_adb_hint">Install it from a development PC over adb — gui \"guest base\", then gui \"guest desktop\"\nUse the phone terminal in the meantime</string>
+    <string name="notice_install_hint">In the phone terminal, tell Claude “install the desktop”</string>
+    <string name="notice_crash_hint">It crashed three times within a minute. In the phone terminal, tell Claude “check the desktop log and fix it”</string>
+    <string name="notice_slow_hint">It has been 90 seconds. In the phone terminal, tell Claude “check the desktop log and fix it”</string>
+    <string name="notice_reinstalling">Reinstalling Ubuntu</string>
+    <string name="notice_exporting">Exporting a backup</string>
+    <string name="notice_importing">Importing a backup</string>
+    <string name="notice_chrome_failed">Chrome failed</string>
+
+    <!-- 문라이트 페이지 (MoonlightPage) -->
+    <string name="page_pcs">Streaming PCs</string>
+    <string name="page_no_pc">No paired PC. Tell Claude “pair my PC” — the PIN to enter on the PC appears here in large digits. The PC needs Apollo (recommended) or Sunshine.</string>
+    <string name="page_pin">Enter this PIN on the PC</string>
+    <string name="page_show">Show on monitor</string>
+    <string name="page_connect">Connect</string>
+    <string name="page_disconnect">Disconnect</string>
+    <string name="page_pairing">Pairing</string>
+    <string name="page_connecting">Connecting</string>
+    <string name="page_connected">Connected</string>
+    <string name="page_not_connected">Not connected</string>
+    <string name="page_none">No PC</string>
+    <string name="page_hint_pair">Tell Claude “pair my PC”.</string>
+    <string name="page_hint_connect">Tap “Connect” to connect to the selected PC.</string>
+    <string name="page_hint_show">Tap “Show on monitor” to switch the monitor to Moonlight and connect to the selected PC.</string>
+    <string name="page_card_connecting">Connecting…</string>
+    <string name="page_card_connect">Tap to connect</string>
+    <string name="page_card_selected">Selected PC</string>
+    <string name="page_card_select">Tap to select</string>
+    <string name="page_ok">OK</string>
+
+    <!-- 모니터의 막대와 펼친 창 (ui/MachineDetail, UsageDetail, ConnectDetail, DesktopBar, TopBarLine) -->
+    <string name="bar_connect">Connect</string>
+    <string name="bar_login">Login needed</string>
+    <string name="bar_login_how">Login needed: claude /login</string>
+    <string name="bar_loading">Loading</string>
+    <string name="bar_no_machine">Not connected</string>
+    <string name="bar_failed">no data</string>
+    <string name="bar_uptime">up %1$s</string>
+    <string name="bar_local">Local</string>
+    <string name="bar_cores">%1$s · %2$d cores</string>
+    <string name="bar_memory">Memory</string>
+    <string name="bar_swap">Swap</string>
+    <string name="bar_disk">Disk</string>
+    <string name="bar_network">Net</string>
+    <string name="bar_5h">5 h</string>
+    <string name="bar_7d">Week</string>
+    <string name="bar_models">Weekly by model</string>
+    <string name="bar_no_hosts">No machines (~/.ssh/config)</string>
+    <string name="bar_here">connected</string>
+    <string name="bar_more">%1$d more</string>
+    <string name="bar_checking">checking</string>
+
+    <!-- 진단용 로그 파일 (LogExport) -->
+    <string name="export_no_file">Couldn’t create a file in the Download folder</string>
+    <string name="export_no_open">Couldn’t open the file</string>
+    <string name="export_where">Download/Pocketop/%1$s</string>
 </resources>

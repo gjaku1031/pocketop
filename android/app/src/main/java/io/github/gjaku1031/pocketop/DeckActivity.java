@@ -19,6 +19,8 @@ import io.github.gjaku1031.pocketop.input.MouseController;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
 import io.github.gjaku1031.pocketop.terminal.GhosttyBackend;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Fonts;
 
 /**
@@ -102,7 +104,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
             });
         }
         @Override public void releasePointer() { root.releasePointerCapture(); }
-        @Override public void stopCircle(String why) { mouse.stopCircle(why); }
+        @Override public void stopCircle(@NotShown("로그") String why) { mouse.stopCircle(why); }
         @Override public void flushText() { guiText.flush(); }
         @Override public void updateCursor() { mouse.updateCursor(); }
     }, new InputCapture.Apps() {
@@ -286,7 +288,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         io.github.gjaku1031.pocketop.pacesetter.Monitor m = monitor.monitor();
         if (presentation != null && presentation.getDisplay().getDisplayId() != m.displayId()) {
             releasePresentation();
-            tellMonitorProblem("모니터 분리됨 (세션 유지)");
+            tellMonitorProblem(Texts.get(R.string.monitor_unplugged));
         }
         show.changed(m, presentation != null);
     };
@@ -521,7 +523,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
             // 고른 파일(font.ttf)이 없으면 기본 글꼴로 되돌린다. 파일은 MCP 의 글꼴 가져오기가 넣는다 (#302, 폰 파일 고르기는 #303 에서 없앰)
             if ("file".equals(settings.getString(DeckSettings.TERM_FONT)) && !userFontFile().exists()) {
                 settings.setString(DeckSettings.TERM_FONT, "openmono");
-                toast(PhoneHeadline.Toast.WARN, "글꼴 파일이 없어요. Claude 에게 '터미널 글꼴 파일 가져와 줘' 라고 하세요");
+                toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.deck_no_font_file));
             }
             reloadFonts();
         }
@@ -533,6 +535,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     @Override public void guiBeforeClick() { guiText.flush(); }
 
     /** font 디버그 명령 (#222): thicken &lt;px&gt; | hangul d2coding|pretendard|system | (빈 값이면 지금 값) */
+    @NotShown("디버그 인텐트의 답")
     String fontDebug(String c) {
         String[] a = c.trim().split("\\s+");
         switch (a[0]) {
@@ -587,7 +590,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     }
 
     /** Deck 이 데스크탑을 내린 까닭 (모니터 안내 제목, {@link MonitorNotice}). 백업의 것은 백업 진행 module 이 쥔다 ({@code BackupRunner.Kind.hold}, #480) */
-    static final String REINSTALL_HOLD = "우분투 다시 까는 중";
+    static final int REINSTALL_HOLD = R.string.notice_reinstalling;
 
     /**
      * 데스크탑(우분투 GUI) 끄기 (데스크탑 페이지 타일, 디버그 gui quit, ADR-0031 결정 2): 컴포지터 프로세스째 내린다.
@@ -607,23 +610,26 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
      */
     String toggleWireless() {
         boolean was = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(this);
-        String why = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.set(this, !was);
+        io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure why = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.set(this, !was);
         if (why != null) {
-            toast(PhoneHeadline.Toast.WARN, why);
+            toast(PhoneHeadline.Toast.WARN, why.text());
             Log.i(TAG, "무선 디버깅 타일: 바꾸지 못함 (" + why + ") — 개발자 옵션을 엶");
             try {
                 startActivity(io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.wirelessDebuggingIntent());
             } catch (android.content.ActivityNotFoundException e) {
                 Log.w(TAG, "개발자 옵션을 열지 못함", e);
             }
-            return why;
+            return why.text();
         }
         Log.i(TAG, "무선 디버깅 타일: " + (was ? "켜짐 → 꺼짐" : "꺼짐 → 켜짐"));
         return was ? WIRELESS_OFF : WIRELESS_ON;
     }
 
     /** {@link #toggleWireless} 의 답 */
-    static final String WIRELESS_ON = "켜짐", WIRELESS_OFF = "꺼짐";
+    @NotShown("디버그 인텐트의 답")
+    static final String WIRELESS_ON = "켜짐";
+    @NotShown("디버그 인텐트의 답")
+    static final String WIRELESS_OFF = "꺼짐";
 
     /**
      * 종료 타일 (#496): 확인 없이 Deck 을 통째로 끈다 ({@link DeckQuit}). 긴 일이 돌면 아무것도 끄지 않고 머리줄에 '… 끝나면 다시 눌러 주세요'.
@@ -634,15 +640,15 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         if (quit == null) quit = new DeckQuit(new AndroidDeckQuit(this), r -> new Thread(r, "deck-quit").start());
         String blocked = quit.press(wireless);
         if (blocked != null) toast(PhoneHeadline.Toast.WARN, blocked);
-        else session.headline().progress(QUIT_PROGRESS, "Pocketop 끄는 중…");
+        else session.headline().progress(QUIT_PROGRESS, Texts.get(R.string.deck_quitting));
         return blocked;
     }
 
     /** 다시 설치 동안 데스크탑을 내린다: 모니터는 그 까닭의 안내. 메인 스레드. 짝은 {@link #releaseDesktop} ({@link MonitorApps#hold}) */
-    void holdDesktop(String why) { session.apps().hold(why, null); }
+    void holdDesktop(int why) { session.apps().hold(why, null); }
 
     /** {@link #holdDesktop} 이 끝남: 그 까닭으로 내린 채면 풀고 데스크탑을 다시 띄운다. 메인 스레드 */
-    void releaseDesktop(String why) { session.apps().release(why); }
+    void releaseDesktop(int why) { session.apps().release(why); }
 
     /** 소리 출력 (데스크탑 등 우분투 GUI 앱과 문라이트 스트림): "auto" 또는 장치 키 */
     String audioTarget = io.github.gjaku1031.pocketop.gui.AudioOut.AUTO;
@@ -727,6 +733,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     }
 
     /** 디버그 {@code gui "mouse unbuffered on|off"} (#233). 답 */
+    @NotShown("디버그 인텐트의 답")
     String setMouseUnbuffered(boolean on) {
         mouseUnbuffered = on;
         unbufferMouse();
@@ -737,6 +744,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     MouseLagProbe lagProbe() { return lagProbe; }
 
     /** 디버그 {@code gui "mouse probe stats|sparse|swap"} (#256): 마우스 지연 재기가 커서 레이어의 표시 시각을 받는 길. 답 */
+    @NotShown("디버그 인텐트의 답")
     String setMouseProbe(String way) {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU || lagProbe == null) return "실패: 안드로이드 13 부터 잴 수 있음";
         return lagProbe.probe(way.equals("swap") ? MouseLagProbe.Way.SWAP : way.equals("sparse") ? MouseLagProbe.Way.SPARSE : MouseLagProbe.Way.STATS);
@@ -746,6 +754,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
      * 디버그 {@code gui "mouse lag [초] [기다림초]"} (#233): 기다린 뒤 그동안의 마우스 이동마다 사건→받음→내보냄→모니터 표시를
      * 적는다. 끝나면 답 줄 {@code mouse lag 끝: …} 과 files/mouse-lag.tsv (tools/debug/mouse-lag.sh). 답
      */
+    @NotShown("디버그 인텐트의 답")
     String startMouseLag(int seconds, int waitSeconds) {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU || lagProbe == null) return "실패: 안드로이드 13 부터 잴 수 있음";
         if (waitSeconds > 0) {
@@ -770,6 +779,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     }
 
     /** 디버그 {@code mouse move} (#247·#314) 를 지금 넣을 수 없는 까닭. 넣을 수 있으면 null */
+    @NotShown("디버그 인텐트의 답")
     String mouseBlocked() {
         if (presentation == null || presentation.overlay == null) return "실패: 모니터 화면 없음";
         // 마우스를 놓으면 진짜 마우스 사건은 이 입구로 오지 않는다 (폰 화면의 마우스)
@@ -861,10 +871,10 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     void showOnExternal() {
         show.cancel();
         Display d = monitor.display();
-        if (d == null) { tellMonitorProblem("외부 모니터 없음"); return; }
+        if (d == null) { tellMonitorProblem(Texts.get(R.string.monitor_not_found)); return; }
         // 모니터가 아직 꺼져 있으면(폰 화면이 막 켜지는 중 등) 켜질 때 monitorObserver 가 다시
         if (d.getState() != Display.STATE_ON) {
-            tellMonitorProblem("모니터 깨어나는 중");
+            tellMonitorProblem(Texts.get(R.string.monitor_waking));
             Log.i(TAG, "모니터 꺼짐 상태 " + d.getState() + " → 켜지면 다시");
             return;
         }
@@ -882,10 +892,10 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
             presentation = null;
             Log.w(TAG, "Presentation 실패 (" + showRetries + "): " + ex);
             if (showRetries++ < 6) {
-                problem = "모니터 연결 재시도 중…";
+                problem = Texts.get(R.string.monitor_retrying);
                 show.later(MonitorShow.RETRY_MS);
             } else {
-                problem = "모니터에 띄우지 못했어요 (케이블 확인)";
+                problem = Texts.get(R.string.monitor_show_failed);
                 showRetries = 0;
             }
         }

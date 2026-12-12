@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.ui;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.usage.ClaudeUsage;
 
 import java.util.ArrayList;
@@ -15,7 +17,7 @@ import java.util.List;
 public final class UsageDetail {
     public static final float W = 290;
     static final float PAD = 14, BIG_H = 44, ROW_H = 22;
-    private static final DeckPaint.Weight R = DeckPaint.Weight.REGULAR, M = DeckPaint.Weight.MEDIUM, B = DeckPaint.Weight.BOLD;
+    private static final DeckPaint.Weight REG = DeckPaint.Weight.REGULAR, M = DeckPaint.Weight.MEDIUM, B = DeckPaint.Weight.BOLD;
 
     private UsageDetail() { }
 
@@ -28,22 +30,22 @@ public final class UsageDetail {
         if (u != null) {
             int col = u.failed ? Palette.YELLOW : Palette.OVERLAY0;
             long at = u.syncedWall(now, wall);
-            if (at < 0) text(c, u.syncedAt(now), r, y + 13, 11, R, col, true);
-            else c.since(PaintOps.Since.AGO, at, u.syncedBefore(), u.syncedAfter(), r, y + 13, 11, R, col, true);
+            if (at < 0) text(c, u.syncedAt(now), r, y + 13, 11, REG, col, true);
+            else c.since(PaintOps.Since.AGO, at, u.syncedBefore(), u.syncedAfter(), r, y + 13, 11, REG, col, true);
         }
         y += 24;
         // 에이전트 묶음 머리: 지금은 Claude 하나
         text(c, "Claude", x, y + 12, 11, B, MeterPaint.CLAUDE, false);
         y += 18;
         if (u == null) {
-            text(c, "받는 중", x, y + 12, 12, R, Palette.OVERLAY0, false);
+            text(c, Texts.get(R.string.bar_loading), x, y + 12, 12, REG, Palette.OVERLAY0, false);
             return y + 20 + PAD - top;
         }
         if (u.needsLogin()) {
-            text(c, "로그인 필요: claude /login", x, y + 12, 12, R, Palette.YELLOW, false);
+            text(c, Texts.get(R.string.bar_login_how), x, y + 12, 12, REG, Palette.YELLOW, false);
             y += 20;
         }
-        String[][] big = {{"5h", "5시간"}, {"7d", "주간"}};
+        String[][] big = {{"5h", Texts.get(R.string.bar_5h)}, {"7d", Texts.get(R.string.bar_7d)}};
         for (String[] b : big) {
             ClaudeUsage.Limit lim = TopBarLine.limit(u, b[0]);
             if (lim == null) continue;
@@ -60,12 +62,12 @@ public final class UsageDetail {
         if (!more.isEmpty()) {
             c.fillRound(x, y, r, y + 1, 0, Palette.SURFACE0);
             y += 6;
-            text(c, "모델별 주간", x, y + 12, 11, B, Palette.OVERLAY0, false);
+            text(c, Texts.get(R.string.bar_models), x, y + 12, 11, B, Palette.OVERLAY0, false);
             y += 18;
             for (ClaudeUsage.Limit lim : more) {
                 float base = y + 14;
                 String name = lim.label.endsWith(" 7d") ? lim.label.substring(0, lim.label.length() - 3) : lim.label;
-                text(c, name, x, base, 12, R, Palette.SUBTEXT0, false);
+                text(c, name, x, base, 12, REG, Palette.SUBTEXT0, false);
                 float barL = x + 70, barR = r - 92;
                 MeterPaint.bar(c, barL, y + 8, barR, 5, lim.pct, MeterPaint.claudeColor(lim.pct));
                 text(c, Math.round(lim.pct) + "%", barR + 36, base, 12, M, Palette.TEXT, true);
@@ -79,8 +81,8 @@ public final class UsageDetail {
     /** '↻ 남은 시간' (리셋 시각을 모르면 '↻ —') */
     private static void reset(PaintOps c, ClaudeUsage u, ClaudeUsage.Limit lim, long now, long wall, float x, float base, boolean right) {
         long at = u.resetWall(lim, now, wall);
-        if (at < 0) text(c, "↻ —", x, base, 11, R, Palette.OVERLAY0, right);
-        else c.since(PaintOps.Since.LEFT, at, "↻ ", "", x, base, 11, R, Palette.OVERLAY0, right);
+        if (at < 0) text(c, "↻ —", x, base, 11, REG, Palette.OVERLAY0, right);
+        else c.since(PaintOps.Since.LEFT, at, "↻ ", "", x, base, 11, REG, Palette.OVERLAY0, right);
     }
 
     private static void text(PaintOps c, String s, float x, float base, float size, DeckPaint.Weight w, int color, boolean right) {

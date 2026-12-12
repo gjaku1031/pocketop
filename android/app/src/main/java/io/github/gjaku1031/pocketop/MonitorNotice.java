@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 /**
  * 모니터 안내 (GLOSSARY): 모니터 앱이 데스크탑인데 데스크탑을 보일 수 없을 때 모니터에 띄우는 한 화면 (ADR-0031 결정 3, #412 ②).
  * 무엇을 보일지 한 곳에서 정한다. 순수 판정이다 (단위 테스트). 상태를 모으는 곳은 {@code MonitorPresentation.applyIdle}, 그리는 것은 {@code IdleView}.
@@ -35,7 +38,7 @@ final class MonitorNotice {
         /** 데스크탑을 띄울 수 있게 깔렸다 ({@code GuestState.desktopUsable}) */
         boolean desktopInstalled;
         /** Deck 이 일부러 데스크탑을 내린 까닭 (없으면 null)과 그 아래 글 (null 이면 {@link #HELD_HINT}) */
-        String held, heldHint;
+        Integer held, heldHint;
         /** 게스트 데스크탑이 떴다 (중첩 KWin 이 받는다) */
         boolean desktopUp;
         /** 컴포지터가 다시 띄우기를 그만뒀다 (1분 안에 3번 죽음) */
@@ -62,26 +65,27 @@ final class MonitorNotice {
     boolean progress() { return kind == Kind.STARTING || kind == Kind.CHROME; }
 
     static MonitorNotice of(State s) {
-        if (s.held != null) return new MonitorNotice(Kind.HELD, s.held, s.heldHint != null ? s.heldHint : HELD_HINT);
-        if (s.noUbuntu) return new MonitorNotice(Kind.NO_UBUNTU, "우분투가 없어요", ADB_HINT);
-        if (s.ubuntuInterrupted) return new MonitorNotice(Kind.NO_UBUNTU, "우분투 설치가 끊겼어요", ADB_HINT);
-        if (!s.desktopInstalled) return new MonitorNotice(Kind.NO_DESKTOP, "데스크탑이 깔리지 않았어요", CLAUDE_INSTALL_HINT);
+        if (s.held != null) return new MonitorNotice(Kind.HELD, Texts.get(s.held), Texts.get(s.heldHint != null ? s.heldHint : HELD_HINT));
+        if (s.noUbuntu) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_no_ubuntu), Texts.get(ADB_HINT));
+        if (s.ubuntuInterrupted) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_interrupted), Texts.get(ADB_HINT));
+        if (!s.desktopInstalled) return new MonitorNotice(Kind.NO_DESKTOP, Texts.get(R.string.notice_no_desktop), Texts.get(CLAUDE_INSTALL_HINT));
         if (!s.desktopUp && (s.gaveUp || s.startingMs > STARTING_LIMIT_MS))
-            return new MonitorNotice(Kind.FAILED, "데스크탑이 뜨지 않아요", s.gaveUp ? FAILED_CRASH_HINT : FAILED_SLOW_HINT);
-        if (!s.desktopUp) return new MonitorNotice(Kind.STARTING, "데스크탑 띄우는 중", "");
-        if (s.chromeStarting) return new MonitorNotice(Kind.CHROME, "Chrome 여는 중", "");
+            return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_failed), Texts.get(s.gaveUp ? FAILED_CRASH_HINT : FAILED_SLOW_HINT));
+        if (!s.desktopUp) return new MonitorNotice(Kind.STARTING, Texts.get(R.string.notice_starting), "");
+        if (s.chromeStarting) return new MonitorNotice(Kind.CHROME, Texts.get(R.string.notice_chrome), "");
         return NONE;
     }
 
     /** 데스크탑을 다시 띄울 때 */
-    static final String HELD_HINT = "끝나면 데스크탑을 다시 띄워요";
+    static final int HELD_HINT = R.string.notice_held_hint;
     /** 데스크탑 끄기 뒤의 까닭 (폰 데스크탑 페이지 타일·디버그 gui quit) */
-    static final String QUIT = "데스크탑 꺼짐";
-    static final String QUIT_HINT = "폰의 우분투 데스크탑 타일로 다시 띄워요";
-    static final String ADB_HINT = "개발 PC 에서 adb 로 설치하세요 — gui \"guest base\" 뒤 gui \"guest desktop\"\n그동안은 폰 터미널을 쓰세요";
-    static final String CLAUDE_INSTALL_HINT = "폰 터미널에서 Claude 에게 '데스크탑 설치해 줘' 라고 하세요";
-    static final String FAILED_CRASH_HINT = "1분 안에 세 번 꺼졌어요. 폰 터미널에서 Claude 에게 '데스크탑 로그 보고 고쳐 줘' 라고 하세요";
-    static final String FAILED_SLOW_HINT = "90초가 지났어요. 폰 터미널에서 Claude 에게 '데스크탑 로그 보고 고쳐 줘' 라고 하세요";
+    static final int QUIT = R.string.notice_quit;
+    static final int QUIT_HINT = R.string.notice_quit_hint;
+    static final int ADB_HINT = R.string.notice_adb_hint;
+    static final int CLAUDE_INSTALL_HINT = R.string.notice_install_hint;
+    static final int FAILED_CRASH_HINT = R.string.notice_crash_hint;
+    static final int FAILED_SLOW_HINT = R.string.notice_slow_hint;
 
+    @NotShown("로그와 디버그 인텐트의 답")
     @Override public String toString() { return kind == Kind.NONE ? "없음" : kind + " " + title; }
 }

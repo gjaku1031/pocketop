@@ -37,7 +37,7 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
     record Rate(String text, boolean current) { }
 
     /** 모니터 정보 페이지에서 누르면 주사율 목록 창을 띄우는 줄 (#474), 그 창의 제목 */
-    static final String RATE_LABEL = "주사율";
+    static String rateLabel() { return Texts.get(R.string.monitor_rate); }
 
     /** 모니터를 아직 모를 때 (묶음의 기본값) */
     static final MonitorSummary NONE = new MonitorSummary(null, 0, 0, 0, List.of(), 0, PacesetterStatus.NO_MONITOR, null);
@@ -50,8 +50,6 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
 
     /** ⓘ 타일 이름 (사용자 12-09). 모니터 정보 페이지와 모니터 상태 창의 제목이기도 하다 */
     static String title() { return Texts.get(R.string.monitor_title); }
-    /** 모니터 정보 페이지의 상태 줄 이름 (문제가 있을 때만, 주황) */
-    private static final String STATE_LABEL = "상태";
 
     /**
      * ⓘ 타일 부제: 이름 앞 낱말 · 지금 도는 주사율 ('DELL · 120Hz', 사용자 12-09). 주사율을 모르면 이름만, 모니터가 없으면 '없음'
@@ -68,14 +66,14 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
      */
     List<Row> rows() {
         List<Row> out = new ArrayList<>();
-        if (problem != null) out.add(new Row(STATE_LABEL, problem, Row.Kind.PROBLEM));
-        out.add(new Row("이름", connected() ? name : Texts.get(R.string.monitor_none)));
+        if (problem != null) out.add(new Row(Texts.get(R.string.monitor_state), problem, Row.Kind.PROBLEM));
+        out.add(new Row(Texts.get(R.string.monitor_name), connected() ? name : Texts.get(R.string.monitor_none)));
         if (connected()) {
-            out.add(new Row("해상도", width > 0 && height > 0 ? width + "×" + height : "—"));
-            out.add(new Row(RATE_LABEL, hz > 0 ? hzText(hz) : "—", Row.Kind.RATES));
+            out.add(new Row(Texts.get(R.string.monitor_resolution), width > 0 && height > 0 ? width + "×" + height : "—"));
+            out.add(new Row(rateLabel(), hz > 0 ? hzText(hz) : "—", Row.Kind.RATES));
         }
-        out.add(new Row("폰 터미널 글자 크기", phoneTextSize + "px"));
-        out.add(new Row("기준 화면", pacer.sub()));
+        out.add(new Row(Texts.get(R.string.monitor_phone_text), phoneTextSize + "px"));
+        out.add(new Row(Texts.get(R.string.monitor_pacesetter), pacer.sub()));
         return out;
     }
 

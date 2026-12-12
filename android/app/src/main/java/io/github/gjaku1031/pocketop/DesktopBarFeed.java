@@ -6,6 +6,7 @@ import io.github.gjaku1031.pocketop.connect.MachineCheck;
 import io.github.gjaku1031.pocketop.connect.MachineDirectory;
 import io.github.gjaku1031.pocketop.connect.MachineStats;
 import io.github.gjaku1031.pocketop.connect.MachineWatch;
+import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.ui.CanvasPaint;
 import io.github.gjaku1031.pocketop.ui.ConnectDetail;
 import io.github.gjaku1031.pocketop.ui.DesktopBar;
@@ -174,6 +175,7 @@ final class DesktopBarFeed {
      * 디버그 {@code gui desktop-bar} (#421, docs/DEBUGGING.md): "" = 칩 id·너비, 창 크기, 열린 데스크탑 창, 마지막으로 쓴 때.
      * json = 마지막으로 쓴 deck-bar.json 글 그대로. 부를 때 값을 새로 만들어 쓴다 (같으면 쓰지 않음)
      */
+    @NotShown("디버그 인텐트의 답")
     String debug(String c) {
         changed();
         String j = file.last();

@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.ui;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -129,7 +132,7 @@ public final class DesktopBar {
     /** 연결 칩: 붙은 머신 이름 (없으면 '연결'). 누르면 연결 목록 창 (보기만, {@link ConnectDetail}) */
     static JSONObject connectChip(DeckPaint p, String target) throws JSONException {
         PaintOps ops = new PaintOps(p);
-        float w = TopBarPaint.chip(ops, 0, target == null ? "연결" : target, false);
+        float w = TopBarPaint.chip(ops, 0, target == null ? Texts.get(R.string.bar_connect) : target, false);
         return chip("connect", w, ops, null);
     }
 

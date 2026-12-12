@@ -9,6 +9,8 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.IdleView;
 
 /**
@@ -116,7 +118,7 @@ public class MonitorPresentation extends Presentation {
 
     private void chromeShown(boolean ok) {
         applyIdle();
-        if (!ok) act.toast(PhoneHeadline.Toast.WARN, "Chrome 실패");
+        if (!ok) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.notice_chrome_failed));
     }
 
     /** 컴포지터에 넘긴 출력 너비 (게스트 커서 그림의 배율을 정한다, #314). 0 = 아직 */
@@ -232,7 +234,7 @@ public class MonitorPresentation extends Presentation {
             io.github.gjaku1031.pocketop.moonlight.MoonlightStream stream = session.moonlight();
             // 영상이 오는 동안만 걷는다. 그 밖(PC 없음·페어링·연결 중·끊김)에는 영상 위를 덮고 한 줄로 알린다
             idle.setVisibility(stream.state() == io.github.gjaku1031.pocketop.moonlight.MoonlightStream.State.STREAMING ? View.GONE : View.VISIBLE);
-            idle.icon = "\uf11b"; idle.title = "문라이트"; idle.message = stream.message();
+            idle.icon = "\uf11b"; idle.title = Texts.get(R.string.home_moonlight); idle.message = stream.message();
             idle.progress = false;
         } else {
             // 모니터 안내 (#412 ②, ADR-0031 결정 3): 데스크탑을 보일 수 없으면 까닭과 할 일. 뜨면 바로 데스크탑
@@ -300,6 +302,7 @@ public class MonitorPresentation extends Presentation {
      * 디버그 {@code gui monitor} (폰 관문 #337): 앞이 무엇인지와 모니터 크기 한 줄.
      * {@code 앞: 데스크탑} · {@code 앞: 문라이트} · {@code 앞: 안내 <종류> <제목>}
      */
+    @NotShown("디버그 인텐트의 답")
     String state() {
         String size = " · 화면 w=" + overlay.getWidth() + " h=" + overlay.getHeight();
         switch (session.apps().front()) {

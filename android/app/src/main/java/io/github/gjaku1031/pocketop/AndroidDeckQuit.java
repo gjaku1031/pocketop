@@ -6,6 +6,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -47,15 +50,16 @@ final class AndroidDeckQuit implements DeckQuit.Device {
 
     /** 메인 스레드에서 불린다 ({@link DeckQuit#press}) */
     @Override public String longWork() {
-        if (io.github.gjaku1031.pocketop.guest.GuestInstall.get(app).running()) return "우분투 설치";
+        if (io.github.gjaku1031.pocketop.guest.GuestInstall.get(app).running()) return Texts.get(R.string.deck_quit_ubuntu);
         String job = DeckMcp.get(app).runningJob();
         if (job != null) return job;
-        if (((DeckApp) app).backups().busy()) return "Pocketop 백업";   // 백업 진행 module (#480): 내보내기·가져오기·시험 풀기
+        if (((DeckApp) app).backups().busy()) return Texts.get(R.string.deck_quit_backup);   // 백업 진행 module (#480): 내보내기·가져오기·시험 풀기
         return null;
     }
 
     @Override public void markOff() { DeckOff.set(app, true); }
 
+    @NotShown("종료 단계의 로그")
     @Override public String run(DeckQuit.Step s) throws Exception {
         switch (s) {
             case RACE: return onMain(() -> io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).stopForQuit(RACE_MS)).get(RACE_MS + MAIN_MS, TimeUnit.MILLISECONDS);
@@ -93,6 +97,7 @@ final class AndroidDeckQuit implements DeckQuit.Device {
     }
 
     /** 문라이트: 이 프로세스에 스트림이 있을 때만 (폰 덱을 그리면 생긴다). PC 의 답을 길어야 {@value #MOONLIGHT_MS}ms 기다린다 */
+    @NotShown("종료 단계의 로그")
     private String moonlight() throws Exception {
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> result = new AtomicReference<>("PC 의 답을 기다리지 않고 넘어감");
@@ -108,10 +113,11 @@ final class AndroidDeckQuit implements DeckQuit.Device {
     }
 
     /** 무선 디버깅 끄기: WRITE_SECURE_SETTINGS 가 있을 때만 (연결 순간 경주의 셸 길이 pm grant 로 준다, SecureSettingsGrant). 없으면 건너뛴다 */
+    @NotShown("종료 단계의 로그")
     private String wirelessOff() {
-        String why = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.set(app, false);
+        io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure why = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.set(app, false);
         if (why == null) return "끔";
-        return why.equals(io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.NO_PERMISSION) ? "건너뜀 (권한 없음: WRITE_SECURE_SETTINGS)" : "실패 (" + why + ": 설정에 쓰지 못함)";
+        return why == io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure.NO_PERMISSION ? "건너뜀 (권한 없음: WRITE_SECURE_SETTINGS)" : "실패 (" + why + ": 설정에 쓰지 못함)";
     }
 
     @Override public void awaitGuestExit(long ms) throws InterruptedException {
@@ -126,6 +132,7 @@ final class AndroidDeckQuit implements DeckQuit.Device {
 
     @Override public void failed(String line, Exception e) { Log.w(TAG, line, e); }
 
+    @NotShown("종료 단계의 로그")
     private static String signal(List<Integer> pids, int sig, String name) {
         for (int pid : pids) android.os.Process.sendSignal(pid, sig);
         return name + " " + pids.size() + "개" + (pids.isEmpty() ? "" : " " + pids);

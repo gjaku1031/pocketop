@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import org.junit.jupiter.api.Test;
 
 /** 모니터 안내 (#412 ②, ADR-0031 결정 3): 띄우는 중·깨짐 셋·Deck 이 내린 동안 */
@@ -82,13 +84,13 @@ class MonitorNoticeTest {
     void Deck_이_내린_동안은_그_까닭이_먼저() {
         MonitorNotice.State s = installed();
         s.desktopUp = true;
-        s.held = "백업 내보내는 중";
+        s.held = R.string.notice_exporting;
         MonitorNotice n = MonitorNotice.of(s);
         assertEquals(MonitorNotice.Kind.HELD, n.kind);
         assertEquals("백업 내보내는 중", n.title);
-        assertEquals(MonitorNotice.HELD_HINT, n.message);
+        assertEquals(Texts.get(MonitorNotice.HELD_HINT), n.message);
         s.heldHint = MonitorNotice.QUIT_HINT;
-        assertEquals(MonitorNotice.QUIT_HINT, MonitorNotice.of(s).message);
+        assertEquals(Texts.get(MonitorNotice.QUIT_HINT), MonitorNotice.of(s).message);
     }
 
     @Test

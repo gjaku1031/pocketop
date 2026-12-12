@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.guest;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 
@@ -24,20 +25,20 @@ public final class BackupRunner {
     /** 백업 일의 종류 */
     public enum Kind {
         /** 다운로드/Deck 으로 내보내기 (MCP backup_export, 디버그 gui export) */
-        EXPORT("백업 내보내는 중", "export", "백업을 내보내지 못했어요"),
+        EXPORT(R.string.notice_exporting, "export", "백업을 내보내지 못했어요"),
         /** 백업에서 가져오기 (MCP backup_import): 끝나면 Deck 을 다시 띄운다 */
-        IMPORT("백업 가져오는 중", "import", "백업을 가져오지 못했어요"),
+        IMPORT(R.string.notice_importing, "import", "백업을 가져오지 못했어요"),
         /** 시험 풀기 (디버그 gui restoretest): files/import 에 풀기만, 데스크탑을 내리지 않고 머리줄 없이 로그만 (#480 T15) */
         RESTORE_TEST(null, "restoretest", "시험 풀기를 하지 못했어요");
 
-        /** Deck 이 데스크탑을 내린 까닭 (모니터 안내 제목, {@code MonitorNotice}). 내리지 않으면 null */
-        public final String hold;
+        /** Deck 이 데스크탑을 내린 까닭 (모니터 안내 제목의 글 번호, {@code MonitorNotice}). 내리지 않으면 null */
+        public final Integer hold;
         /** 로그 줄의 앞말 ('export <글>' · 'export 실패: …', tools/debug/gui-wait.sh 의 끝 패턴) */
         final String log;
         /** 실패 한 줄의 앞 (FailureText) */
         final String failed;
 
-        Kind(String hold, String log, String failed) { this.hold = hold; this.log = log; this.failed = failed; }
+        Kind(Integer hold, String log, String failed) { this.hold = hold; this.log = log; this.failed = failed; }
     }
 
     /** 가져올 백업 파일 하나 (찾은 것) */
@@ -54,9 +55,9 @@ public final class BackupRunner {
         /** 데스크탑을 내릴 화면(Activity)이 붙어 있나 */
         boolean screen();
         /** 화면으로 데스크탑을 내린다 (모니터는 그 까닭의 안내). 화면이 없으면 false */
-        boolean holdDesktop(String why);
+        boolean holdDesktop(int why);
         /** 그 까닭으로 내린 데스크탑을 다시 띄운다 (화면이 없어도) */
-        void releaseDesktop(String why);
+        void releaseDesktop(int why);
         /** CPU 가 잠들지 않게 잡는다. 돌려준 것을 부르면 놓는다 */
         Runnable awake(String what);
         /** 데스크탑 프로그램이 내려갈 시간을 기다린다 (취소면 InterruptedException) */

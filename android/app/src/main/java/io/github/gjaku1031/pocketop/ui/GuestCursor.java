@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.ui;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 /**
  * 우분투 데스크탑이 정한 커서 그림 한 장 (#314): 게스트(중첩 KWin)가 컴포지터에 {@code wl_pointer.set_cursor} 로 준 그림·기준점,
  * 또는 "숨김". 커서 레이어는 데스크탑 화면에서 Deck 화살표 대신 이 그림을 쓴다 — 자리는 여전히 Deck 커서 레이어가 받는 즉시
@@ -35,6 +37,7 @@ public final class GuestCursor extends CursorPicture {
         this.hidden = hidden;
     }
 
+    @NotShown("로그")
     @Override public String toString() { return "serial " + serial + (hidden ? " 숨김" : ""); }
 
     /** 게스트가 커서를 숨겼다 (set_cursor 에 표면 없음, 커서 표면이 사라짐) */

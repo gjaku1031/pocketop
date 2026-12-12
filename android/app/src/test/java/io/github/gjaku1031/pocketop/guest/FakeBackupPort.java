@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.guest;
 
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -25,9 +26,9 @@ public final class FakeBackupPort implements BackupRunner.Port {
     public interface ExportWork { String run(Consumer<String> progress) throws IOException; }
 
     @Override public boolean screen() { return screen; }
-    @Override public boolean holdDesktop(String why) { if (!screen) return false; did.add("hold " + why); return true; }
-    @Override public void releaseDesktop(String why) {
-        did.add("release " + why);
+    @Override public boolean holdDesktop(int why) { if (!screen) return false; did.add("hold " + Texts.get(why)); return true; }
+    @Override public void releaseDesktop(int why) {
+        did.add("release " + Texts.get(why));
         if (releaseFails) throw new IllegalStateException("메인 스레드의 일이 실패");
     }
     @Override public Runnable awake(String what) { did.add("awake " + what); return () -> did.add("asleep " + what); }

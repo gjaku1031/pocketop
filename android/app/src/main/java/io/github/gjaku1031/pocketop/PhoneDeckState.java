@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.camera.CameraList;
 import io.github.gjaku1031.pocketop.media.MicChoice;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -116,7 +117,7 @@ final class PhoneDeckState {
     /** 오디오 출력 페이지의 줄: 맨 위 자동(지금 나가는 곳), 그 아래 출력 장치. 고른 줄이 켜짐 */
     List<AudioRow> audioRows() {
         List<AudioRow> rows = new ArrayList<>();
-        rows.add(new AudioRow(AUTO, "자동 (외장 모니터 우선)", "지금: " + (audioNow == null ? "시스템 기본" : audioNow), AUTO.equals(audioTarget)));
+        rows.add(new AudioRow(AUTO, Texts.get(R.string.deck_audio_auto), Texts.get(R.string.deck_audio_now, audioNow == null ? Texts.get(R.string.deck_audio_default) : audioNow), AUTO.equals(audioTarget)));
         for (Output o : outputs) rows.add(new AudioRow(o.key, o.label, null, o.key.equals(audioTarget)));
         return rows;
     }

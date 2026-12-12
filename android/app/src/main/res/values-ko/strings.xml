@@ -597,4 +597,122 @@
     <string name="deck_token_no">없음 (update_token_set)</string>
     <string name="deck_check_slow">확인이 60초 안에 끝나지 않았어요. 지금까지: %1$s</string>
     <string name="deck_token_not_saved">토큰을 저장하지 못했어요 (폰의 Keystore 오류). 다시 해 주세요</string>
+
+    <!-- 폰 덱 페이지와 타일 (PhoneDeckTiles, PhoneDeck, PhoneDeckState) -->
+    <string name="deck_home">홈</string>
+    <string name="deck_mouse">마우스</string>
+    <string name="deck_keyboard">키보드</string>
+    <string name="deck_captured">잡음</string>
+    <string name="deck_released">놓음</string>
+    <string name="deck_audio">소리</string>
+    <string name="deck_mic">마이크</string>
+    <string name="deck_camera">카메라</string>
+    <string name="deck_desktop_quit">데스크탑 끄기</string>
+    <string name="deck_audio_default">시스템 기본</string>
+    <string name="deck_mic_fallback">%1$s 없음 — 폰 마이크</string>
+    <string name="deck_mic_missing">없음 — 폰 마이크로</string>
+    <string name="deck_mic_mute_note">마이크를 열지 않음</string>
+    <string name="deck_camera_off">끔</string>
+    <string name="deck_camera_fallback">%1$s 없음 — 전면</string>
+    <string name="deck_camera_missing">없음 — 전면으로</string>
+    <string name="deck_camera_off_note">검은 화면</string>
+    <string name="deck_landscape">가로</string>
+    <string name="deck_portrait">세로</string>
+    <string name="deck_audio_auto">자동 (외장 모니터 우선)</string>
+    <string name="deck_audio_now">지금: %1$s</string>
+    <string name="deck_audio_outputs">출력 장치</string>
+    <string name="deck_volume">음량</string>
+    <string name="deck_rate_now">%1$s · 지금</string>
+    <string name="deck_terminal_home">‹ 홈</string>
+    <string name="deck_input_hangul">한</string>
+    <string name="deck_input_latin">영</string>
+
+    <!-- 모니터 정보 페이지 (MonitorSummary)와 모니터 상태 글 (DeckActivity) -->
+    <string name="monitor_rate">주사율</string>
+    <string name="monitor_state">상태</string>
+    <string name="monitor_name">이름</string>
+    <string name="monitor_resolution">해상도</string>
+    <string name="monitor_phone_text">폰 터미널 글자 크기</string>
+    <string name="monitor_pacesetter">기준 화면</string>
+    <string name="monitor_unplugged">모니터 분리됨 (세션 유지)</string>
+    <string name="monitor_not_found">외부 모니터 없음</string>
+    <string name="monitor_waking">모니터 깨어나는 중</string>
+    <string name="monitor_retrying">모니터 연결 재시도 중…</string>
+    <string name="monitor_show_failed">모니터에 띄우지 못했어요 (케이블 확인)</string>
+    <string name="deck_no_font_file">글꼴 파일이 없어요. Claude 에게 \'터미널 글꼴 파일 가져와 줘\' 라고 하세요</string>
+    <string name="deck_quitting">Pocketop 끄는 중…</string>
+    <string name="deck_quit_blocked">%1$s 중이에요 — 끝나면 다시 눌러 주세요</string>
+    <string name="deck_quit_ubuntu">우분투 설치</string>
+    <string name="deck_quit_backup">Pocketop 백업</string>
+
+    <!-- 무선 디버깅을 바꾸지 못한 까닭 (pacesetter/WirelessDebugging) -->
+    <string name="wireless_no_permission">권한 없음</string>
+    <string name="wireless_write_failed">쓰지 못함</string>
+
+    <!-- 데스크탑을 보일 수 없을 때의 모니터 안내 (MonitorNotice) -->
+    <string name="notice_no_ubuntu">우분투가 없어요</string>
+    <string name="notice_interrupted">우분투 설치가 끊겼어요</string>
+    <string name="notice_no_desktop">데스크탑이 깔리지 않았어요</string>
+    <string name="notice_failed">데스크탑이 뜨지 않아요</string>
+    <string name="notice_starting">데스크탑 띄우는 중</string>
+    <string name="notice_chrome">Chrome 여는 중</string>
+    <string name="notice_held_hint">끝나면 데스크탑을 다시 띄워요</string>
+    <string name="notice_quit">데스크탑 꺼짐</string>
+    <string name="notice_quit_hint">폰의 우분투 데스크탑 타일로 다시 띄워요</string>
+    <string name="notice_adb_hint">개발 PC 에서 adb 로 설치하세요 — gui \"guest base\" 뒤 gui \"guest desktop\"\n그동안은 폰 터미널을 쓰세요</string>
+    <string name="notice_install_hint">폰 터미널에서 Claude 에게 \'데스크탑 설치해 줘\' 라고 하세요</string>
+    <string name="notice_crash_hint">1분 안에 세 번 꺼졌어요. 폰 터미널에서 Claude 에게 \'데스크탑 로그 보고 고쳐 줘\' 라고 하세요</string>
+    <string name="notice_slow_hint">90초가 지났어요. 폰 터미널에서 Claude 에게 \'데스크탑 로그 보고 고쳐 줘\' 라고 하세요</string>
+    <string name="notice_reinstalling">우분투 다시 까는 중</string>
+    <string name="notice_exporting">백업 내보내는 중</string>
+    <string name="notice_importing">백업 가져오는 중</string>
+    <string name="notice_chrome_failed">Chrome 실패</string>
+
+    <!-- 문라이트 페이지 (MoonlightPage) -->
+    <string name="page_pcs">스트림 PC</string>
+    <string name="page_no_pc">페어링한 PC 가 없어요. Claude 에게 \'PC 페어링해 줘\' 라고 하세요 — PC 에 넣을 PIN 이 여기 크게 떠요. PC 에는 Apollo(권장) 나 Sunshine 이 있어야 해요.</string>
+    <string name="page_pin">PC 에서 이 PIN 을 넣으세요</string>
+    <string name="page_show">모니터에 띄우기</string>
+    <string name="page_connect">연결</string>
+    <string name="page_disconnect">끊기</string>
+    <string name="page_pairing">페어링 중</string>
+    <string name="page_connecting">연결 중</string>
+    <string name="page_connected">연결됨</string>
+    <string name="page_not_connected">연결 안 됨</string>
+    <string name="page_none">PC 없음</string>
+    <string name="page_hint_pair">Claude 에게 \'PC 페어링해 줘\' 라고 하세요.</string>
+    <string name="page_hint_connect">\'연결\' 을 누르면 고른 PC 에 붙어요.</string>
+    <string name="page_hint_show">\'모니터에 띄우기\' 를 누르면 모니터가 문라이트로 바뀌고 고른 PC 에 붙어요.</string>
+    <string name="page_card_connecting">연결 중…</string>
+    <string name="page_card_connect">눌러서 연결</string>
+    <string name="page_card_selected">고른 PC</string>
+    <string name="page_card_select">눌러서 고르기</string>
+    <string name="page_ok">확인</string>
+
+    <!-- 모니터의 막대와 펼친 창 (ui/MachineDetail, UsageDetail, ConnectDetail, DesktopBar, TopBarLine) -->
+    <string name="bar_connect">연결</string>
+    <string name="bar_login">로그인 필요</string>
+    <string name="bar_login_how">로그인 필요: claude /login</string>
+    <string name="bar_loading">받는 중</string>
+    <string name="bar_no_machine">붙은 머신 없음</string>
+    <string name="bar_failed">못 받음</string>
+    <string name="bar_uptime">가동 %1$s</string>
+    <string name="bar_local">로컬</string>
+    <string name="bar_cores">%1$s · %2$d코어</string>
+    <string name="bar_memory">메모리</string>
+    <string name="bar_swap">스왑</string>
+    <string name="bar_disk">디스크</string>
+    <string name="bar_network">망</string>
+    <string name="bar_5h">5시간</string>
+    <string name="bar_7d">주간</string>
+    <string name="bar_models">모델별 주간</string>
+    <string name="bar_no_hosts">머신 없음 (~/.ssh/config)</string>
+    <string name="bar_here">붙어 있음</string>
+    <string name="bar_more">외 %1$d개</string>
+    <string name="bar_checking">확인 중</string>
+
+    <!-- 진단용 로그 파일 (LogExport) -->
+    <string name="export_no_file">다운로드 폴더에 파일을 만들 수 없어요</string>
+    <string name="export_no_open">파일을 열 수 없어요</string>
+    <string name="export_where">다운로드/Pocketop/%1$s</string>
 </resources>

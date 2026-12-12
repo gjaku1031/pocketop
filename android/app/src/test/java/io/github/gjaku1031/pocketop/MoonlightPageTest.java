@@ -65,6 +65,6 @@ class MoonlightPageTest {
     @Test
     void PC_가_없으면_Claude_에게_페어링을_말하라고_한다() {
         assertTrue(MoonlightPage.idleHint(State.IDLE, false, MonitorApp.MOONLIGHT).contains("Claude 에게"));
-        assertTrue(MoonlightPage.NO_PC.contains("PIN"));
+        assertTrue(MoonlightPage.noPc().contains("PIN"));
     }
 }

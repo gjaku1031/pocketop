@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.input;
 import android.view.MotionEvent;
 
 import io.github.gjaku1031.pocketop.moonlight.StreamInput;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
  * 포인터 캡처된 상대 이동 마우스 → 모니터 위 커서. 데스크탑은 컴포지터로, 문라이트는 스트림 PC 로.
@@ -251,7 +252,7 @@ public class MouseController {
     private float gain() { return sensitivity > 0 ? sensitivity : 1; }
 
     /** 돌고 있으면 멈추고 true */
-    public boolean stopCircle(String why) {
+    public boolean stopCircle(@NotShown("로그") String why) {
         MouseCircle c = circle;
         if (c == null) return false;
         circle = null;

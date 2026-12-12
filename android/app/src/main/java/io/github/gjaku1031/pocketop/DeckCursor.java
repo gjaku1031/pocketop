@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.ui.CursorPicture;
 import io.github.gjaku1031.pocketop.ui.GuestCursor;
 
@@ -74,6 +75,7 @@ final class DeckCursor<H> {
 
         @Override public int hashCode() { return java.util.Objects.hash(x, y, scale); }
 
+        @NotShown("로그")
         @Override public String toString() { return "화살표 " + x + "," + y + " ×" + scale; }
     }
 
