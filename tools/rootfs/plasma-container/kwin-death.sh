@@ -23,6 +23,13 @@ ended() {
   local t0 ms; t0=$(date +%s%N)
   if until_ "$2" gone; then ms=$((($(date +%s%N) - t0) / 1000000)); wait "$top"; echo "$1=$?"; echo "$1_ms=$ms"; else echo "$1=stuck"; fi
 }
+# Qt 가 컴포지터에 이어질 때만 만드는 스레드. 앱의 DesktopLeftovers 가 보는 이름과 같다 (DesktopLeftoversTest 가 견준다)
+QT_WAYLAND_THREAD=WaylandEventThr
+# on_screen <pid>: DesktopLeftovers.onScreen 과 같은 규칙 (그 데스크탑의 환경 + wayland-1 + 그 스레드)
+on_screen() {
+  local env; env=$(tr '\0' '\n' < "/proc/$1/environ") 2> /dev/null
+  grep -qx DD_DESKTOP=1 <<< "$env" && grep -qx WAYLAND_DISPLAY=wayland-1 <<< "$env" && grep -qsx "$QT_WAYLAND_THREAD" "/proc/$1/task/"*/comm
+}
 # 앱의 DesktopLeftovers 자리: 남은 데스크탑 프로그램을 치운다
 sweep() { pkill -KILL -f 'startplasma-wayland|plasma_session|kwin_wayland_wrapper|kwin_wayland --wayland-fd|plasmashell|ksmserver|kded6'; sleep 0.5; }
 
@@ -32,7 +39,14 @@ until_ 30 pgrep -x plasmashell; sleep 3
 # 사용자가 연 Qt 프로그램 자리. 데스크탑 안의 것처럼 plasma_session 의 환경(QT_WAYLAND_RECONNECT 등)을 물려준다
 mapfile -d '' -t session < "/proc/$(pgrep -x plasmashell | head -1)/environ"
 env -i "${session[@]}" QT_QPA_PLATFORM=wayland plasma-emojier > /tmp/app.log 2>&1 & app=$!
+# 하나 더: KWin 이 죽을 때 다른 것을 기다리느라 멈춰 있던 프로그램 (F-110). 그리고 데스크탑 터미널에서 뒤로 돌린 일: 환경은 같다.
+# 위와 다른 프로그램이어야 한다: plasma-emojier 는 둘째가 첫째에게 D-Bus 로 묻고 기다려, 하나가 멈추면 다른 것도 끝나지 않는다
+env -i "${session[@]}" QT_QPA_PLATFORM=wayland kfontview > /tmp/hung.log 2>&1 & hung=$!
+env -i "${session[@]}" setsid sleep 600 & job=$!
+until_ 20 on_screen $hung; until_ 20 on_screen $app
 sleep 3; echo "app_before=$(kill -0 $app 2>/dev/null && echo yes || echo no)"
+echo "screen_rule=$(for p in $app $hung $job; do on_screen "$p" && echo -n 'yes ' || echo -n 'no '; done)"
+kill -STOP $hung
 kill -SEGV "$(inner)"
 ended crash_end 10
 echo "crash_log=$(grep -c 'KWin 이 끝나' /tmp/first.log)"
@@ -41,8 +55,14 @@ sweep
 # 다시 띄우기 전에 본다: 그때까지 멈춰 있던 프로그램은 새 KWin 에 이어져 산다
 closed() { ! kill -0 "$app"; }
 echo "app_after=$(until_ 15 closed && echo no || echo yes)"
+# 멈춰 있던 것은 스스로 끝나지 않아 앱이 치운다 (멈춘 프로세스에는 KILL 만 듣는다)
+echo "hung_left=$(kill -0 $hung 2> /dev/null && echo yes || echo no)"
+for p in $(pgrep .); do on_screen "$p" && kill -KILL "$p"; done
+hung_gone() { ! kill -0 "$hung"; }
+echo "hung_after=$(until_ 5 hung_gone && echo no || echo yes)"
 start second
 echo "again=$(until_ 60 answers && echo yes || echo no)"
+echo "job_after=$(kill -0 $job 2> /dev/null && echo yes || echo no)"; kill $job
 # 래퍼가 소켓을 쥐고 있어 KWin 이 멈춰도 연결은 된다: 답으로 가려야 한다
 k=$(inner); kill -STOP "$k"; echo "stopped=$(answers && echo yes || echo no)"; kill -CONT "$k"
 until_ 30 pgrep -x plasmashell; sleep 3

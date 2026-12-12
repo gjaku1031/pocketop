@@ -2,6 +2,7 @@
 # KWin 이 죽은 데스크탑 시험 (#114): 저장소의 deck-desktop·deck-kwin 을 컨테이너의 진짜 Plasma 로 띄우고 KWin 을 죽인다 (plasma-container/kwin-death.sh).
 #  - 쓰는 중에 죽든 뜨는 도중에 죽든 데스크탑의 맨 위 프로세스가 끝난다: 앱(gui/DesktopOwner)은 그것으로 죽은 줄 안다
 #  - 치우고 다시 띄우면 뜬다. 열려 있던 프로그램은 닫힌다 (모니터 안내가 그렇게 말한다)
+#  - KWin 이 죽을 때 멈춰 있던 프로그램은 스스로 끝나지 않는다: 앱이 고르는 규칙(gui/DesktopLeftovers)이 그것만 잡고 터미널의 일은 두는지 본다
 #  - 멈춘 KWin 은 소켓이 열려 있어도 답하지 않는다: 앱이 '떴다' 로 보지 않는다 (GuiService.answers)
 #  - 죽은 지 1초 안에 끝난다: 그래야 모니터가 안내 없이 검게 남지 않는다. 폰처럼 SIGTERM 이 막힌 채 띄워서 잰다
 #  - 로그아웃과 끄기는 죽은 것으로 보지 않는다
@@ -80,6 +81,10 @@ eq "프로그램 하나를 연다" app_before yes
 eq "쓰는 중에 KWin 이 SEGV: 데스크탑이 끝난다 (143 = deck-kwin 이 끝냄)" crash_end 143
 within "죽은 지 1초 안에 끝난다: 앱은 그때 안내를 띄운다" crash_end_ms 1000
 eq "열려 있던 프로그램은 닫힌다" app_after no
+eq "화면에 이어진 Qt 프로그램 둘만 고른다: 터미널에서 뒤로 돌린 일은 아니다" screen_rule "yes yes no "
+eq "멈춰 있던 프로그램은 스스로 끝나지 않는다" hung_left yes
+eq "앱의 규칙으로 치우면 남지 않는다" hung_after no
+eq "터미널에서 뒤로 돌린 일은 새 데스크탑이 떠도 그대로다" job_after yes
 eq "치우고 다시 띄우면 뜬다" again yes
 eq "멈춘 KWin 은 답하지 않는다" stopped no
 eq "KWin 이 KILL: 데스크탑이 끝난다" kill_end 143

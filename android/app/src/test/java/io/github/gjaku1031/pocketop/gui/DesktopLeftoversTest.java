@@ -50,6 +50,36 @@ class DesktopLeftoversTest {
         assertEquals(new TreeSet<>(java.util.List.of(10, 11)), new TreeSet<>(DesktopLeftovers.find(proc)));
     }
 
+    /** 스레드 이름과 환경까지 준 프로세스 */
+    private void program(int pid, String thread, String env, String... argv) throws Exception {
+        process(pid, false, argv);
+        Files.write(proc.resolve(pid + "/environ"), (env + "\0").getBytes());
+        for (String name : new String[]{argv[0], thread}) {
+            Path t = Files.createDirectories(proc.resolve(pid + "/task/" + (pid * 10 + name.length())));
+            Files.write(t.resolve("comm"), (name + "\n").getBytes());
+        }
+    }
+
+    @Test void 앞_데스크탑에_이어져_있던_화면_프로그램도() throws Exception {
+        String desktop = "DD_DESKTOP=1\0WAYLAND_DISPLAY=wayland-1", qt = DesktopLeftovers.QT_WAYLAND_THREAD;
+        program(10, qt, desktop, "dolphin");
+        // 데스크탑 터미널에서 띄운 일: 환경은 같아도 화면에 이어진 적이 없다. 폰 터미널에서 이어 쓰는 tmux·herdr 도 이것이다
+        program(20, "QDBusConnection", desktop, "tmux", "new", "-d");
+        program(21, "av:h264:df0", desktop, "ffmpeg", "-i", "a.mkv", "b.mp4");
+        // 폰 터미널이나 앱이 데스크탑 밖에서 띄운 것, 컴포지터에 바로 이은 것, 사용자가 안에서 띄운 다른 컴포지터에 이은 것
+        program(30, qt, "WAYLAND_DISPLAY=wayland-1", "kate");
+        program(31, qt, "DD_DESKTOP=1\0WAYLAND_DISPLAY=wayland-0", "kate");
+        program(32, qt, "DD_DESKTOP=1\0WAYLAND_DISPLAY=wayland-9", "kate");
+        assertEquals(java.util.List.of(10), DesktopLeftovers.find(proc));
+    }
+
+    /** 그 이름의 스레드가 진짜 Qt 프로그램에 있는지는 컨테이너 시험이 같은 글로 본다 */
+    @Test void 스레드_이름은_컨테이너_시험이_보는_것과_같다() throws Exception {
+        String script = new String(Files.readAllBytes(Paths.get("../../tools/rootfs/plasma-container/kwin-death.sh")));
+        assertTrue(script.contains("QT_WAYLAND_THREAD=" + DesktopLeftovers.QT_WAYLAND_THREAD + "\n"));
+        assertTrue(DesktopLeftovers.QT_WAYLAND_THREAD.length() <= 15);   // 커널이 스레드 이름을 자르는 길이
+    }
+
     @Test void 표시는_deck_desktop_이_내는_것이다() throws Exception {
         String script = new String(Files.readAllBytes(Paths.get("../../guest/assets/linux/deck-desktop.sh")));
         assertTrue(script.contains("export KWIN_USE_OVERLAYS=0 " + DesktopLeftovers.MARK + " "));
