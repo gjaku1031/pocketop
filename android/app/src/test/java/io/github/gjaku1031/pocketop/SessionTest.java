@@ -64,7 +64,7 @@ class SessionTest {
         final List<io.github.gjaku1031.pocketop.herdr.GuestAlerts.Listener> guestAlerts = new ArrayList<>();
         @Override public void listenAlerts(io.github.gjaku1031.pocketop.herdr.GuestAlerts.Listener got) { guestAlerts.add(got); }
 
-        /** 게스트 @deck-open 을 듣는 쪽 (세션이 건 것, ADR-0031 결정 7) */
+        /** 게스트 @pocketop-open 을 듣는 쪽 (세션이 건 것, ADR-0031 결정 7) */
         final List<io.github.gjaku1031.pocketop.web.GuestOpen.Opener> opens = new ArrayList<>();
         @Override public void listenOpen(io.github.gjaku1031.pocketop.web.GuestOpen.Opener open) { opens.add(open); }
         final FakeStreamEngine stream = new FakeStreamEngine();
@@ -185,7 +185,7 @@ class SessionTest {
         session.attach(second);
         assertEquals(1, platform.prepares);
         assertEquals(1, platform.usage.size(), "사용량도 세션에 한 번만 건다");
-        assertEquals(1, platform.opens.size(), "@deck-open 도 한 번");
+        assertEquals(1, platform.opens.size(), "@pocketop-open 도 한 번");
         assertEquals(1, first.made.size() + second.made.size(), "폰 터미널 셸 하나 (모니터 터미널은 없다, #412 ②)");
     }
 

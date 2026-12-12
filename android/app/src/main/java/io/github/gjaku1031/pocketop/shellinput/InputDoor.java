@@ -18,7 +18,7 @@ import java.io.OutputStream;
  */
 public final class InputDoor {
     /** 상주가 문의 포트를 적는 파일 (셸만 쓰는 폴더, 앱이 읽을 수 있게 0644) */
-    public static final String PORT_FILE = "/data/local/tmp/deck-input.port";
+    public static final String PORT_FILE = "/data/local/tmp/pocketop-input.port";
     static final String HELLO = "DECKINPUT1", BIND = "input";
 
     private InputDoor() { }

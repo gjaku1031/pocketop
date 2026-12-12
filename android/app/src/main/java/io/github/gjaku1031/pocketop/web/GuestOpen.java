@@ -17,15 +17,15 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 폰 게스트가 연 주소를 받는 곳 (#139, #14 스펙 17): abstract 소켓 {@code @deck-open}.
+ * 폰 게스트가 연 주소를 받는 곳 (#139, #14 스펙 17): abstract 소켓 {@code @pocketop-open}.
  * 게스트의 BROWSER(= /usr/local/bin/deck-open, 원본 guest/assets/linux/deck-open)가 xdg-open·BROWSER 로 연 주소를 한 줄 보내고
  * 답 한 줄을 받는다. abstract 소켓은 폰의 다른 앱도 붙을 수 있어 Deck 과 같은 uid(= 게스트 프로세스)만 받는다.
  * 받은 주소는 메인 스레드에서 {@link Opener} 로 넘긴다 (모니터의 게스트 Chrome 새 탭, #355). 열 수 있는 주소인지는 그쪽이 본다.
  */
 public final class GuestOpen {
     static final String TAG = "DeckWeb";
-    /** abstract 이름 (게스트에서는 "\0deck-open") */
-    public static final String SOCKET = "deck-open";
+    /** abstract 이름 (게스트에서는 "\0pocketop-open") */
+    public static final String SOCKET = "pocketop-open";
     /** 한 요청의 상한: 주소 한 줄 */
     static final int MAX = 8192;
 

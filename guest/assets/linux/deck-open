@@ -2,7 +2,7 @@
 """모니터의 게스트 Chrome 에 주소 열기 (폰 게스트, #139, #355). 원본: 저장소 guest/assets/linux/deck-open — 앱이 켤 때마다 덮어쓰니 여기서 고치지 마세요.
 
 게스트의 BROWSER 가 이것이라(Deck 이 게스트 환경에 넣는다) xdg-open·gh·python webbrowser 같은 것이 연 주소가 Deck 으로 간다.
-abstract 소켓 @deck-open 에 주소 한 줄을 보내고 답 한 줄을 받는다 (Deck 쪽은 web/GuestOpen.java, 같은 uid 만 받는다).
+abstract 소켓 @pocketop-open 에 주소 한 줄을 보내고 답 한 줄을 받는다 (Deck 쪽은 web/GuestOpen.java, 같은 uid 만 받는다).
 Deck 은 데스크탑(중첩 KWin)·Chrome 이 없으면 띄우고, 그 주소를 Chrome 새 탭으로 열고, 모니터를 Chrome 으로 바꾼다 (⌘E 로 터미널에 돌아온다).
 데스크탑(KDE) 안에서는 BROWSER 가 Chrome(deck-chrome) 이라 이것을 부르지 않는다.
 사용법: deck-open <주소>
@@ -30,7 +30,7 @@ def main():
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
             s.settimeout(5)
-            s.connect("\0deck-open")
+            s.connect("\0pocketop-open")
             s.sendall(url.replace("\n", "").encode() + b"\n")
             answer = s.recv(512).decode(errors="replace").strip()
     except OSError as e:

@@ -47,7 +47,7 @@ public final class ConnectRaceMain {
     /** status·stop 이 내는 한 줄의 머리 (Deck 이 app_process 의 다른 출력과 가려 읽는다) */
     static final String STATUS_HEAD = "경주 상태: ";
     /** 상주가 마지막 결과를 적어 두는 파일: status 는 다른 프로세스라 여기서 읽는다. 셸만 쓰는 폴더 */
-    static final File STATUS_FILE = new File("/data/local/tmp/deck-connect-race.status");
+    static final File STATUS_FILE = new File("/data/local/tmp/pocketop-connect-race.status");
     /** 예열: 가짜 연결을 이만큼 돌리고, 폴링 호출을 이만큼 잰다 */
     private static final int WARMUP = 20, WARMUP_POLLS = 200;
     /** 클립보드 문의 연결 하나의 시한: 인증까지, 인증 뒤 글을 받기까지 (느린 쪽이 문을 붙잡지 못하게) */

@@ -91,7 +91,7 @@ public final class LinuxRuntime {
         // 모니터의 herdr TUI (#334): 껍데기와, 정적 herdr 가 훅 없이 부르는 ssh
         installScript(r, "deck-herdr");
         installScript(r, "deck-herdr-ssh", "usr/local/lib/deck/herdr-bin/ssh");
-        // herdr 알림(OSC 9·99)을 빼내 Deck(@deck-alert)으로 보내는 pty 거르개: deck-herdr 가 herdr TUI 를 감싼다 (#412)
+        // herdr 알림(OSC 9·99)을 빼내 Deck(@pocketop-alert)으로 보내는 pty 거르개: deck-herdr 가 herdr TUI 를 감싼다 (#412)
         installScript(r, "deck-herdr-pty", "usr/local/lib/deck/herdr-pty");
         // 폰 우분투에서 `herdr` 를 그대로 쳐도 되게: 같은 껍데기를 herdr 이름으로 (인자를 그대로 넘긴다), 로컬 세션의 패널 셸 (12-05 실기)
         installScript(r, "deck-herdr", "usr/local/bin/herdr");

@@ -4,7 +4,7 @@
 
 herdr 는 바깥 터미널에 알림을 OSC 9(ghostty·iTerm.app·WezTerm) 또는 OSC 99(kitty)로 낸다 (herdr src/terminal_notify.rs).
 바깥 터미널이 어디든(바탕 터미널·폰 터미널) 알림은 폰 알림 하나로 가야 하므로:
-  - herdr 출력에서 OSC 9·99 만 빼내 abstract 소켓 @deck-alert 로 Deck 에 보낸다 (Deck 쪽은 herdr/GuestAlerts.java, 같은 uid 만 받는다.
+  - herdr 출력에서 OSC 9·99 만 빼내 abstract 소켓 @pocketop-alert 로 Deck 에 보낸다 (Deck 쪽은 herdr/GuestAlerts.java, 같은 uid 만 받는다.
     이쪽도 붙은 상대가 같은 uid 일 때만 보낸다: abstract 이름은 폰의 다른 앱이 먼저 열 수 있다).
     한 줄 = "<머신>\\t<제목>\\t<본문>\\n". 머신은 deck-herdr 가 준 DECK_HERDR_TARGET (로컬 세션이면 빈칸): Deck 이 그 머신에서 패인을 찾는다
     (마지막으로 붙은 머신이 아니어도, #412 리뷰). OSC 9 는 제목이 없다: Deck 이 "제목: 본문" 을 나눈다.
@@ -40,7 +40,7 @@ def t(ko, en):
     return ko if KO else en
 
 
-SOCKET = "\0deck-alert"
+SOCKET = "\0pocketop-alert"
 ESC, BEL = 0x1B, 0x07
 # 알림 하나의 상한: 넘으면 알림이 아닌 것으로 보고 그대로 흘리고 로그에 남긴다 (herdr 알림은 한 줄)
 MAX_ALERT = 8192
@@ -245,7 +245,7 @@ def _text(b):
 class Sender:
     """빼낸 알림을 뒤 스레드에서 Deck 에 보낸다: Deck 이 늦어도 herdr 화면 흐름을 막지 않는다.
     붙은 상대가 같은 uid(= Deck 앱, 게스트 프로세스도 그 앱의 uid 로 돈다)가 아니면 보내지 않는다 (#412 리뷰: 다른 앱이
-    @deck-alert 이름을 먼저 열면 알림 내용이 그 앱으로 갔다). 게스트 훅은 getuid() 와, 같은 uid 인 상대의 SO_PEERCRED 를
+    @pocketop-alert 이름을 먼저 열면 알림 내용이 그 앱으로 갔다). 게스트 훅은 getuid() 와, 같은 uid 인 상대의 SO_PEERCRED 를
     둘 다 0 으로 보인다 (DroidDeck tools/nativeguest/hook/identity.c·sockets.c present_peer_as_root): 견주는 값은 훅 안팎에서 맞다"""
 
     def __init__(self, address=SOCKET, log=None, uid=None):
@@ -286,7 +286,7 @@ class Sender:
                     s.connect(self.address)
                     _, uid, _ = struct.unpack("3i", s.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
                     if uid != self.uid:
-                        self._log("@deck-alert 의 상대가 Pocketop 이 아님 (uid %d): 보내지 않음: %s %s" % (uid, title, body))
+                        self._log("@pocketop-alert 의 상대가 Pocketop 이 아님 (uid %d): 보내지 않음: %s %s" % (uid, title, body))
                         continue
                     s.sendall(line)
                     s.shutdown(socket.SHUT_WR)
