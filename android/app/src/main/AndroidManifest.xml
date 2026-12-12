@@ -60,6 +60,15 @@
             android:name=".setup.SetupActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode" />
+        <!-- 앱을 내렸다 다시 열 때만 잠깐 뜨는 빈 화면 (#103). 앱의 프로세스를 끝내야 해서 프로세스가 다르다 -->
+        <activity
+            android:name=".RestartActivity"
+            android:process=":restart"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- vt.VtTestActivity(adb 자체 시험)는 debug 빌드에만: src/debug/AndroidManifest.xml (#231) -->
         <!-- foregroundServiceType (#420): 폰 화면이 꺼져 Deck 이 안 보여도 게스트 웹캠·마이크가 이어지게. targetSdk 28 에서는 형식과 상관없이
              '보일 때 띄운(다시 건) 포그라운드 서비스'가 카메라·마이크를 준다 (DeckActivity.onResume 이 다시 건다). 형식은 안드로이드 표시·targetSdk 를
