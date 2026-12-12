@@ -186,6 +186,17 @@ jobs:
       - name: 확장 엔진 시험 (tools/rootfs/ext-engine-test.sh)
         run: bash tools/rootfs/ext-engine-test.sh
 
+  # KWin 이 죽은 데스크탑(#114, F-61): 저장소의 deck-desktop·deck-kwin 을 진짜 Plasma 로 띄우고 KWin 을 죽여, 앱이 지켜보는 프로세스가 끝나는지 본다.
+  # 컨테이너는 ext-engine 과 같은 길이다. 처음 한 번은 Plasma 를 받아 runner 사용자의 ~/.cache/pocketop-kwin-test 에 둔다 (1.6 GB, 5~10분). 그 뒤는 1분
+  kwin-death:
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: KWin 이 죽은 데스크탑 시험 (tools/rootfs/kwin-death-test.sh)
+        run: bash tools/rootfs/kwin-death-test.sh
+
   # 게스트(glibc aarch64)에 넣을 바이너리: 훅 libddnatv-hook.so(DroidDeck 고정 commit)·libdeckgpu.so (#230, ADR-0024).
   # x64 runner 에서 우분투 26.04 의 교차 컴파일러로 만들고, 시험은 진짜 arm64 커널을 띄운 qemu 가상 머신에서 한다 (tools/guest-bin/cross-setup.sh).
   # 환경은 처음 한 번(또는 cross-setup.sh 를 고쳤을 때) 2분쯤 걸려 runner 사용자의 ~/.cache/deck-guest-cross 에 만든다.
