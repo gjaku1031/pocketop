@@ -40,5 +40,6 @@
 | [0043](0043-setup-guide-chains-existing-parts.md) | 설치 가이드: 누구에게 뜨는지, 알림을 묻는 때 | 채택 |
 | [0044](0044-setup-guide-wireless-before-desktop.md) | 설치 가이드: 데스크탑 앞의 무선 디버깅, 자동 켜기 | 채택 |
 | [0047](0047-problem-report-allowlist-and-preview.md) | 문제 보고: 적힌 것만 담고, 가리고, 보인 그대로 | 채택 |
+| [0048](0048-extension-asks-caller-from-process.md) | 확장의 부탁과 MCP 소켓: 누가 불렀는지는 프로세스의 조상에서 | 채택 |
 
 새 ADR 은 빈 번호 가운데 가장 큰 것 다음을 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.

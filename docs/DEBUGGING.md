@@ -106,7 +106,7 @@ adb logcat -d -s Deck | grep -F ' → ' | tail -1
 | `gui "keyboard"` | 데스크탑 키보드 배열 (#30): 지금 다시 읽고 답한다. `고른 값 auto, 바깥 키보드 1개 (de) → de` 꼴: 설정에서 고른 값, 바깥 키보드마다 안드로이드의 배열에서 알아낸 것(못 알아냈으면 `모름`), 데스크탑에 넘긴 XKB 배열. 로그 태그 `DeckKeyboard`(정해진 것이 바뀔 때만 한 줄), 데스크탑에 넣은 것은 `DeckGui` 의 `키보드 배열 …` 줄과 게스트의 `~/.config/kxkbrc`·`~/.config/deck/keyboard-layout` |
 | `gui "notice ask <종류>"` | 아무 일도 하지 않는 시험 요청을 줄에 세운다. 종류는 `act`(모니터에서 ⏎ 로 끝난다), `approve`·`secret`(모니터에는 "폰에서 …" 만), `show`(모니터에 안 뜬다). 끝은 `Deck` 의 `디버그 요청의 끝:` |
 
-**확장 깔아 보기** ([ADR-0041](adr/0041-extension-model-one-consent-gate.md)). 예제는 `extensions/examples/hello` 다. `ext` 키와 건너뛰기는 debug 종류에만 있다: 안정판과 개발판은 개발자 옵션을 켜도 받지 않는다.
+**확장 깔아 보기** ([ADR-0041](adr/0041-extension-model-one-consent-gate.md)). 예제는 `extensions/examples/` 의 `hello` 와 `ssh`(폰 모달과 공유 시트) 다. `ext` 키와 건너뛰기는 debug 종류에만 있다: 안정판과 개발판은 개발자 옵션을 켜도 받지 않는다.
 
 ```bash
 tar -C extensions/examples -czf hello.tar.gz hello

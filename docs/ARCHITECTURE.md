@@ -106,6 +106,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 - 설정 화면에 무엇이 있는지는 `SettingsPage`, 그리기는 `SettingsView` 다. 누르면 `mcp/ScreenCalls` 로 MCP 와 같은 명령을 부른다 (ADR-0035). 우분투 묶음은 `SettingsUbuntu`, 그 값은 `UbuntuInfo` 가 모은다.
 - 게임 스트리밍의 PC 추가·관리·화질은 설정이 아니라 `MoonlightPage` 에 있고, 무엇을 보이는지는 `moonlight/StreamMenu` 다. 같은 명령 코어를 부른다.
 - 라이선스와 고지는 빌드의 `legalAssets` 가 저장소에서 골라 APK 에 담고 앱의 `Legal` 이 읽는다. 빠진 것은 `tools/ci/legal-check.py` 가 잡는다.
+- 소켓은 다리가 보낸 토큰을 받고, 확장이 띄운 프로그램이면 거절한다 (`McpAuth`, [ADR-0048](adr/0048-extension-asks-caller-from-process.md)).
 - 까닭은 [ADR-0027](adr/0027-deck-mcp-server-in-app.md).
 
 ## Deck 알림 (`notice/`)
@@ -180,6 +181,8 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 **확장 엔진** (`/usr/local/lib/deck/ext_engine.py`, [규격](extension-spec.md) 5장, [ADR-0036](adr/0036-extension-engine-records-and-apt.md)): 확장을 깔고 지우는 일 가운데 우분투 안에서 하는 것. 하기 전에 기록부터 써서(`~/.local/state/pocketop/engine/`) 어디서 끊겨도 `recover` 가 되돌리거나 끝낸다. 누구 것인지 확실하지 않은 파일(패키지의 파일, 설치 뒤 바뀐 파일, 링크 너머)은 지우지 않고 답에 알린다. 답은 JSON 한 줄이고 사람에게 보일 글은 없다. 시험은 `tools/rootfs/ext-engine-test.sh` (버리는 우분투 컨테이너에서 진짜 apt 로).
 
 **확장 설치** (`extension/`, [ADR-0041](adr/0041-extension-model-one-consent-gate.md)): 묶음을 검사하고, 사람에게 묻고, 허용받은 것만 엔진에 넘긴다.
+
+**확장의 부탁** (`extension/Asks`, [ADR-0048](adr/0048-extension-asks-caller-from-process.md)): `pocketop-ext` ─ `/run/deck/ext.sock` ─ `AskSocket` ─ `Asks` ─ `Notices`. 누가 불렀는지는 `GuestCaller` 가 프로세스의 조상에서 찾고, 잦기는 `AskLimit` 이 센다.
 
 ```
 tar.gz ─▶ BundleArchive·Bundle (files/ext-install 에 풀기, 해시) ─▶ ManifestReader (JSON·스키마·규칙) ─▶ Fit ─▶ 엔진 check

@@ -35,4 +35,4 @@
 - 지금 거절하는 것: 앱 기능을 켜는 확장(#41), 꼭 있어야 하는 의존(#36), 따로 받는 자산(`assets`), 우분투가 없는 폰. `Fit` 의 순서대로 까닭 하나를 보인다.
 - 타일과 설정 항목(#40), 위젯(#42), 서비스와 `startup`(#36)은 확인창에 보이지만 아직 앱이 붙이거나 띄우지 않는다.
 - 확인창은 5분 뒤 거둔다 (`Phone.WAIT_MINUTES`): 떠 있는 동안 종료 타일과 백업이 막힌다.
-- 깔 수 있는 예제 확장은 `extensions/examples/hello/`, 폰에서 까는 법은 [DEBUGGING](../DEBUGGING.md#앱-디버그-인텐트).
+- 깔 수 있는 예제 확장은 `extensions/examples/` 의 `hello` 와 `ssh`, 폰에서 까는 법은 [DEBUGGING](../DEBUGGING.md#앱-디버그-인텐트).

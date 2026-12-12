@@ -414,3 +414,11 @@
 ### F-46. 마이크를 바꾼 직후 장치 이름이 예전 것으로 보인다
 - 원인: `startRecording` 바로 뒤의 `getRoutedDevice()` 는 지난 경로를 준다. 소리는 맞는 장치에서 온다.
 - 대처: `OnRoutingChangedListener` 로 다시 읽는다.
+
+## 확장
+
+<a id="f-100"></a>
+### F-100. 확장이 연 터미널에서 띄운 Claude Code 가 Pocketop MCP 에 붙지 못한다
+- 증상: `deck-mcp` 가 "확장이 띄운 프로그램에서는 Pocketop MCP 를 쓸 수 없어요" 로 끝난다. 확장이 처음 띄운 tmux·herdr 서버 안의 셸도 같다: 서버가 확장의 환경을 물려받는다.
+- 원인: 앱이 조상의 환경에서 확장의 id 를 보고 거절한다 ([ADR-0048](adr/0048-extension-asks-caller-from-process.md)). 일부러 그렇게 했다.
+- 대처: 폰 터미널이나 데스크탑 터미널을 새로 열어 띄운다. 누가 걸렸는지: `tr '\0' '\n' < /proc/<pid>/environ | grep POCKETOP_EXT_ID` 를 부모로 올라가며 본다.
