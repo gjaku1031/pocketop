@@ -9,5 +9,5 @@
 - GitHub 에 글을 올릴 때는 `gh` 대신 `tools/gh` (인자는 같다). 올리기 전에 같은 검사를 한다.
 - 커밋: 이슈마다 브랜치, 한국어 제목, `git commit -s` (DCO), 도구 꼬리말 없음.
 - 남의 코드·글꼴·아이콘·소리를 들이거나 판을 바꾸면 `docs/third-party.md` 와 `NOTICE` 를 같이 고친다. 상류 파일을 처음 고칠 때는 첫머리에 "Pocketop 이 고친 파일" 을 적는다.
-- 단위 시험: `tools/dev/unit-test.sh`. 그 밖의 시험과 검사는 `.github/workflows/build.yml` 에 있는 명령 그대로.
+- 단위 시험: `tools/dev/unit-test.sh`. 저장소 밖 설정에 빌드 PC 를 적어 두면 그리로 보내고, 없으면 이 기계에서 돈다 (그 파일 머리 설명). 그 밖의 시험과 검사는 `.github/workflows/` 에 있는 명령 그대로.
 - 주석의 `#번호`·`ADR-번호`·`F-번호` 와 여기 없는 `docs/`·`tools/` 파일은 이전 비공개 저장소의 것이다. 이 저장소의 이슈가 아니다.

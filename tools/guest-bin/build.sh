@@ -3,12 +3,18 @@
 # Gradle 의 guestAssets 가 guest/rootfs/** 와 함께 APK assets 로 묶고, 앱이 게스트에 넣는다 (guest/GuestFiles.java).
 #   usr/lib/libddnatv-hook.so     게스트 훅: DroidDeck tools/nativeguest (Apache-2.0), 같은 폴더의 droiddeck-commit + tools/hook-build/patches
 #   usr/local/lib/libdeckgpu.so   KGSL 가짜 렌더 노드 보조: guest/libdeckgpu (drm.c 는 DroidDeck, GPL-3.0)
-# aarch64 리눅스의 gcc 로 만든다 (CI 의 guest-bin job = arm64 runner). 폰에서 돌던 훅과 같은 방법이다 (tools/hook-build).
+# 우분투 26.04 의 gcc 로 만든다: aarch64 리눅스면 그 기계의 gcc, x86_64(CI 의 guest-bin job)면 cross-setup.sh 의 교차 gcc.
+# 둘의 결과는 바이트까지 같다 (12-12 확인). 시험은 test.sh.
 # usage: tools/guest-bin/build.sh [DroidDeck 저장소 폴더]   — 폴더를 안 주면 고정 commit 만 받아 온다 (git fetch --depth 1)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
 out=$repo/guest/build/rootfs
-[ "$(uname -m)" = aarch64 ] || { echo "aarch64 리눅스에서만 빌드한다 (지금: $(uname -m))" >&2; exit 1; }
+if [ "$(uname -m)" != aarch64 ] && [ -z "${CROSS_COMPILE:-}" ]; then
+  [ $# -eq 0 ] || { echo "x86_64 에서는 DroidDeck 폴더를 줄 수 없다 (고정 commit 을 받는다)" >&2; exit 1; }
+  env=$("$here/cross-setup.sh")
+  exec "$here/cross-run.sh" "$env/root" "$repo" env CROSS_COMPILE=aarch64-linux-gnu- bash /repo/tools/guest-bin/build.sh
+fi
+cc=${CROSS_COMPILE:-}gcc
 
 # 훅을 빌드할 DroidDeck commit. tools/hook-build/patches 는 이 commit 에 얹는 것이라 같이 올린다
 commit=$(cat "$here/droiddeck-commit")
@@ -28,7 +34,7 @@ got=$(git -C "$dd" rev-parse HEAD)
 rm -rf "$out"; mkdir -p "$out/usr/lib" "$out/usr/local/lib"
 bash "$here/../hook-build/build-hook.sh" "$dd" "$out/usr/lib/libddnatv-hook.so"
 # 16 KB 쪽: 폰 커널이 16 KB 쪽이어도 올라가게 (훅의 빌드와 같은 값)
-gcc -shared -fPIC -O2 -Wl,-z,max-page-size=16384 -o "$out/usr/local/lib/libdeckgpu.so" "$repo/guest/libdeckgpu/deckgpu.c" -ldl -lpthread
+"$cc" -shared -fPIC -O2 -Wl,-z,max-page-size=16384 -o "$out/usr/local/lib/libdeckgpu.so" "$repo/guest/libdeckgpu/deckgpu.c" -ldl -lpthread
 chmod 755 "$out/usr/lib/libddnatv-hook.so" "$out/usr/local/lib/libdeckgpu.so"
 (cd "$out" && sha256sum usr/lib/libddnatv-hook.so usr/local/lib/libdeckgpu.so)
-echo "DroidDeck $commit, $(gcc --version | head -1)"
+echo "DroidDeck $commit, $("$cc" --version | head -1)"

@@ -1,5 +1,5 @@
-# PR 의 모든 커밋에 서명(Signed-off-by)이 있는지 본다 (#7, 결정 43). 없으면 실패.
-# build.yml 과 따로 둔 까닭: 거기는 문서만 바꾼 PR 을 건너뛰는데(paths-ignore), 서명은 문서 커밋에도 있어야 한다.
+# 모든 PR 에서 보는 것 둘: 커밋마다 서명(Signed-off-by, #7, 결정 43), 개인 정보.
+# build.yml 과 따로 둔 까닭: 거기는 문서만 바꾼 PR 을 건너뛰는데(paths-ignore), 이 둘은 문서에도 해당한다.
 # runner 는 build.yml 의 shellcheck 와 같은 식이다.
 name: dco
 
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   dco:
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","deck"]') || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       # PR 의 커밋을 모두 봐야 해서 이력 전체를 받는다
@@ -28,3 +28,13 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: python3 tools/ci/dco-check.py --selftest && python3 tools/ci/dco-check.py "$BASE" "$HEAD"
+
+  # 값 목록은 저장소 밖(개발자 PC)에만 있어 여기서는 모양만 본다. 값까지 보는 것은 git 훅이다 (tools/git-hooks)
+  privacy:
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 개인 정보 검사 (모양)와 그 시험
+        run: python3 tools/privacy-check-test.py && python3 tools/guards-test.py && tools/privacy-check .

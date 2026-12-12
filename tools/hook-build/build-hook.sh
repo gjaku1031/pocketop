@@ -1,5 +1,5 @@
 #!/bin/bash
-# DroidDeck 게스트 hook(libddnatv-hook.so)을 aarch64 리눅스에서 빌드.
+# DroidDeck 게스트 hook(libddnatv-hook.so)을 빌드. aarch64 리눅스의 gcc 로, 또는 CROSS_COMPILE=aarch64-linux-gnu- 면 교차 gcc 로.
 # usage: build-hook.sh <DroidDeck 저장소> <출력 .so>
 # - GCC 15 의 새 경고(-Werror)를 끈다
 # - glibc 2.43 이 fcntl.h 에 openat2 를 선언해 hook 의 openat2 정의와 충돌 → hook 컴파일 때만 이름을 바꿔 미리 포함(pre.h)
@@ -14,11 +14,14 @@ dd=${1:?DroidDeck repo}; out=${2:?output .so}
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 bin=$tmp/bin; src=$tmp/src; mkdir -p "$bin" "$src/tools"
-for t in ld objcopy nm objdump strip; do printf '#!/bin/sh\nexec %s "$@"\n' "$t" > "$bin/aarch64-linux-gnu-$t"; done
+# 상류 build.sh 가 부르는 aarch64-linux-gnu-* 이름을 우리가 쓸 도구로 잇는다 (교차 도구는 이름이 같으므로 절대 경로로)
+tool() { command -v "${CROSS_COMPILE:-}$1" || { echo "${CROSS_COMPILE:-}$1 이 없음" >&2; exit 1; }; }
+gcc=$(tool gcc)
+for t in ld objcopy nm objdump strip; do path=$(tool "$t"); printf '#!/bin/sh\nexec %s "$@"\n' "$path" > "$bin/aarch64-linux-gnu-$t"; done
 cat > "$bin/aarch64-linux-gnu-gcc" <<W
 #!/bin/sh
-case "\$*" in *ddnatv-hook.c*) exec gcc -include $here/pre.h "\$@" -Wno-error ;; esac
-exec gcc "\$@" -Wno-error
+case "\$*" in *ddnatv-hook.c*) exec $gcc -include $here/pre.h "\$@" -Wno-error ;; esac
+exec $gcc "\$@" -Wno-error
 W
 chmod +x "$bin"/*
 cp -a "$dd/tools/nativeguest" "$src/tools/"

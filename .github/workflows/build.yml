@@ -5,7 +5,7 @@
 # versionCode 는 빌드 시각(분, tools/ci/version-code.sh)이라 워크플로·저장소 이름이 바뀌어도 이어진다 (예전 run number 는 #231 에서 뗌).
 # 서명: 시크릿 DECK_RELEASE_KEYSTORE_B64 가 있으면 그 키, 없으면 안드로이드 기본 debug 키 (build.gradle signingConfigs).
 #   시크릿을 넣는 순간이 서명 키 교체다. fork PR 에는 시크릿이 오지 않아 debug 키로 서명된다.
-# runner: 비공개 저장소인 동안은 self-hosted (ADR-0021). 공개 저장소가 되면 모두 GitHub-hosted(ubuntu-latest, 공개 저장소는 무료):
+# runner: 비공개 저장소인 동안은 self-hosted x64 (꺼져 있으면 기다리다 24시간 뒤 취소). 공개 저장소가 되면 모두 GitHub-hosted(ubuntu-latest, 공개 저장소는 무료):
 #   fork PR 이 self-hosted 에서 남의 코드를 돌리지 않게 (ADR-0022). 공개 전환 전에 할 일은 ADR-0022 "공개 전환 절차".
 name: build
 
@@ -41,8 +41,8 @@ concurrency:
 
 jobs:
   shellcheck:
-    # 비공개: 어느 self-hosted runner 든 (x64·arm64). 공개: GitHub-hosted (ADR-0022)
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","deck"]') || 'ubuntu-latest' }}
+    # 비공개: self-hosted x64. 공개: GitHub-hosted (ADR-0022)
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -61,9 +61,9 @@ jobs:
           printf '검사할 것: %s\n' "${files[@]}"
           shellcheck "${files[@]}"
 
-      # 개인 정보 검사: 값 목록은 저장소 밖(개발자 PC)에만 있어 여기서는 모양만 본다. 값까지 보는 것은 git 훅이다 (tools/git-hooks)
-      - name: 개인 정보 검사 (모양)
-        run: python3 tools/privacy-check-test.py && python3 tools/guards-test.py && tools/privacy-check .
+      # 단위 시험을 빌드 PC 로 보내는 길: 가짜 ssh·scp 와 가짜 gradlew 로, 1초
+      - name: tools/dev/unit-test.sh 시험
+        run: bash tools/dev/unit-test-test.sh
 
       # 사용량 스크립트의 토큰 갱신(#332): 가짜 토큰 서버(로컬 HTTP)와 임시 credentials 로, 1초 안
       - name: tools/usage 시험 (사용량 스크립트의 토큰 갱신)
@@ -138,15 +138,14 @@ jobs:
         run: bash tools/rootfs/desktop-term-test.sh
 
   # 게스트(glibc aarch64)에 넣을 바이너리: 훅 libddnatv-hook.so(DroidDeck 고정 commit)·libdeckgpu.so (#230, ADR-0024).
-  # aarch64 gcc 가 있는 arm64 runner 에서 만든다 — 폰에서 돌던 훅을 만든 방법 그대로다 (apk job 의 x64 runner 에는 교차 컴파일러가 없다).
-  # apk job 에는 job output(tar.gz 의 base64, 약 170 KB)으로 넘긴다. 아티팩트는 계정 저장 한도(다른 저장소 포함)가 차면 올리기가 실패하고(12-01),
-  # actions/cache 는 압축 방식이 캐시 판에 들어가 zstd 가 있는 arm64 runner 가 저장한 것을 zstd 없는 x64 runner(gzip)가 찾지 못한다.
-  # runner: 비공개 저장소인 동안은 self-hosted arm64 runner (꺼져 있으면 apk job 도 기다린다, ADR-0021).
-  #   공개 저장소가 되면 GitHub-hosted arm64 (ADR-0022 의 #231 과 같은 조건. x64 ubuntu-latest 에는 aarch64 gcc 가 없다).
-  #   hosted 이미지의 gcc·glibc 는 그 runner(우분투 26.04)보다 옛 판이라 훅의 바이트가 달라진다 — 공개 전환 뒤 첫 빌드에서 폰으로 확인할 것
+  # x64 runner 에서 우분투 26.04 의 교차 컴파일러로 만들고, 시험은 진짜 arm64 커널을 띄운 qemu 가상 머신에서 한다 (tools/guest-bin/cross-setup.sh).
+  # 환경은 처음 한 번(또는 cross-setup.sh 를 고쳤을 때) 2분쯤 걸려 runner 사용자의 ~/.cache/deck-guest-cross 에 만든다.
+  # apk job 에는 job output(tar.gz 의 base64, 약 170 KB)으로 넘긴다. 아티팩트는 계정 저장 한도(다른 저장소 포함)가 차면 올리기가 실패한다(12-01).
+  # 공개 저장소가 되면 GitHub-hosted arm64 (x64 ubuntu-latest 에는 aarch64 gcc 가 없다).
+  #   hosted 이미지의 gcc·glibc 는 우분투 26.04 보다 옛 판이라 훅의 바이트가 달라진다 — 공개 전환 뒤 첫 빌드에서 폰으로 확인할 것
   guest-bin:
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","arm64","deck"]') || 'ubuntu-24.04-arm' }}
-    timeout-minutes: 10
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 15
     outputs:
       tgz: ${{ steps.pack.outputs.tgz }}
     steps:
@@ -155,17 +154,10 @@ jobs:
       - name: 훅·libdeckgpu 빌드 (tools/guest-bin/build.sh)
         run: tools/guest-bin/build.sh
 
-      # Bun(Claude Code)이 직접 부르는 경로 시스템 콜의 덫 (#308): 작은 rootfs 를 만들어 방금 빌드한 훅으로 돌려 본다
-      - name: 훅의 직접 시스템 콜 덫 시험 (tools/hook-build/test/rawtrap-test.sh)
-        run: tools/hook-build/test/rawtrap-test.sh guest/build/rootfs/usr/lib/libddnatv-hook.so
-
-      # readlink 답 끝의 NUL (DroidDeck#3386, #386): 버퍼를 비우지 않고 C 문자열로 읽는 프로그램이 쓰레기까지 경로로 읽지 않게
-      - name: 훅의 readlink 답 NUL 시험 (tools/hook-build/test/readlink-test.sh)
-        run: tools/hook-build/test/readlink-test.sh guest/build/rootfs/usr/lib/libddnatv-hook.so
-
-      # 가짜 V4L2 카메라 /dev/video0 (#420): Chrome 이 웹캠을 쓰는 ioctl 순서를 앱 흉내(파일 소켓)와 함께 돌려 본다
-      - name: 훅의 가짜 카메라 시험 (tools/hook-build/test/camera-test.sh)
-        run: tools/hook-build/test/camera-test.sh guest/build/rootfs/usr/lib/libddnatv-hook.so
+      # 방금 빌드한 훅으로 작은 rootfs 를 만들어 돌려 본다: Bun(Claude Code)이 직접 부르는 경로 시스템 콜의 덫 (#308),
+      # readlink 답 끝의 NUL (DroidDeck#3386, #386), Chrome 이 웹캠을 쓰는 ioctl 순서의 가짜 V4L2 카메라 (#420)
+      - name: 훅의 동작 시험 (tools/guest-bin/test.sh)
+        run: tools/guest-bin/test.sh
 
       # job output 은 하나에 1 MB 까지. tar 는 실행 권한을 지킨다
       - name: apk job 에 넘기기 (job output)
@@ -178,17 +170,16 @@ jobs:
 
   apk:
     needs: guest-bin
-    # 폰에 깔 APK 는 x64 runner(공식 도구)에서만 만든다: main push·수동 실행은 x64 만.
-    #   x64 runner 가 꺼져 있으면 대기하다 24시간 뒤 취소된다 (그 main 빌드의 Release 는 빠짐).
-    # PR 은 어느 runner 든: arm64 는 커뮤니티 NDK 로 빌드해 통과 여부만 보고, 아티팩트 이름을 app-debug-arm64 로 달리 한다
-    #   → publish 는 app-debug(x64)만 받는다 (#206, tools/ci/setup-sdk-arm64.sh)
+    # x64 runner(공식 도구)에서만 만든다. 꺼져 있으면 대기하다 24시간 뒤 취소된다.
     # 공개 저장소면 GitHub-hosted (x64, 공식 도구 — 폰에 깔아도 되는 빌드, ADR-0022)
-    runs-on: ${{ github.event.repository.private && (github.event_name == 'pull_request' && fromJSON('["self-hosted","linux","deck"]') || fromJSON('["self-hosted","linux","x64","deck"]')) || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 45
     outputs:
       # publish 잡이 같은 번호로 릴리스를 만든다
       version_code: ${{ steps.version.outputs.code }}
       variant: ${{ steps.version.outputs.variant }}
+      # 릴리스 키로 서명했는지 (true | false)
+      release_key: ${{ steps.key.outputs.release }}
     env:
       # 업데이트 확인창이 덮어쓸 개발 빌드의 브랜치를 보여 준다 (BuildConfig.DECK_BRANCH, #109). PR 은 head 브랜치
       ORG_GRADLE_PROJECT_deckBranch: ${{ github.head_ref || github.ref_name }}
@@ -237,21 +228,13 @@ jobs:
           java-version: '21'
 
       - name: Android SDK 패키지 (러너에 없는 것만 받는다)
-        env:
-          ARCH: ${{ runner.arch }}
         run: |
-          echo "runner: $RUNNER_NAME ($ARCH)"   # 배포 APK 가 x64 에서 나왔는지 로그로 확인 (#206)
           # sdkmanager 는 이미 있어도 한 번 부르는 데 수십 초라, 폴더가 없는 것만 넘긴다
           need=()
           for p in "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.31.6"; do
             [ -d "$ANDROID_HOME/${p//;//}" ] || need+=("$p")
           done
           echo "설치할 것: ${need[*]:-없음}"
-          if [ ${#need[@]} -gt 0 ] && [ "$ARCH" != X64 ]; then
-            # 최신 sdkmanager·NDK·cmake 는 x86_64 전용이라 arm64 에서 못 받는다. runner 에 미리 깐다 (.env 의 ANDROID_HOME)
-            echo "::error::arm64 runner 에 없는 SDK 패키지: ${need[*]} — tools/ci/setup-sdk-arm64.sh 로 다시 깔 것"
-            exit 1
-          fi
           if [ ${#need[@]} -gt 0 ]; then
             sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
             # yes 가 SIGPIPE 로 끝나는 것만 무시하고, sdkmanager 실패는 그대로 드러낸다
@@ -278,16 +261,19 @@ jobs:
       # 릴리스 키 (ADR-0022): 시크릿이 있을 때만 runner 임시 폴더에 풀고, 끝나면 지운다 (아래 "릴리스 키 지우기").
       # 없으면 build.gradle 이 안드로이드 기본 debug 키로 서명한다
       - name: 릴리스 키 (시크릿이 있을 때만)
+        id: key
         env:
           KEYSTORE_B64: ${{ secrets.DECK_RELEASE_KEYSTORE_B64 }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then
             echo "릴리스 키 없음 → debug 키로 서명"
+            echo "release=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           f="$RUNNER_TEMP/deck-release.jks"
           (umask 077; base64 -d > "$f" <<< "$KEYSTORE_B64")
           echo "DECK_RELEASE_KEYSTORE=$f" >> "$GITHUB_ENV"
+          echo "release=true" >> "$GITHUB_OUTPUT"
           echo "릴리스 키로 서명 ($(wc -c < "$f") 바이트)"
 
       - name: assemble (${{ steps.version.outputs.variant }})
@@ -344,7 +330,7 @@ jobs:
       # 압축 방식(zstd·gzip)이 캐시 판에 들어가 같은 종류 runner 끼리만 주고받는다: apk·publish 둘 다 x64
       #   (self-hosted 는 둘 다 gzip, 공개 저장소면 둘 다 ubuntu-latest). 조건은 publish 잡의 if 와 같다
       - name: publish 잡에 APK 넘기기 (actions/cache)
-        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        if: (github.event_name == 'push' && steps.key.outputs.release == 'true' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
         uses: actions/cache/save@v4
         with:
           path: android/app/build/outputs/apk/${{ steps.version.outputs.variant }}/app-${{ steps.version.outputs.variant }}.apk
@@ -355,8 +341,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          # x64 것만 app-debug·app-release (위 runs-on 주석)
-          name: app-${{ steps.version.outputs.variant }}${{ runner.arch != 'X64' && '-arm64' || '' }}
+          name: app-${{ steps.version.outputs.variant }}
           path: android/app/build/outputs/apk/${{ steps.version.outputs.variant }}/app-${{ steps.version.outputs.variant }}.apk
           if-no-files-found: error
           retention-days: 3
@@ -365,9 +350,10 @@ jobs:
   # Deck 은 릴리스 목록에서 build-* 중 가장 큰 번호를 고른다 (update/Release.pick, 안정판 채널은 #303 에서 없앰).
   publish:
     needs: [apk, shellcheck] # 릴리스 스크립트(tools/ci/release.sh)도 shellcheck 를 통과해야 올린다
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    # 릴리스 키가 없으면 개발판을 올리지 않는다: debug 키로 서명한 판 위에는 다음 판이 덮어 깔리지 않는다
+    if: (github.event_name == 'push' && needs.apk.outputs.release_key == 'true' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     # 비공개: self-hosted x64 (#204), 공개: GitHub-hosted. 받는 APK 는 위 apk job 이 x64 에서 만든 것 (#206), 캐시로 받는다 (#261)
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64","deck"]') || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       contents: write
