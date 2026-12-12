@@ -65,6 +65,10 @@ jobs:
       - name: tools/dev/unit-test.sh 시험
         run: bash tools/dev/unit-test-test.sh
 
+      # 폰에 붙는 도구(설치·잠금·로그·화면·재기): 가짜 adb·gh 로 폰 없이, 10초 안쪽
+      - name: 폰 도구 시험 (tools/dev, tools/debug)
+        run: bash tools/dev/phone-tools-test.sh
+
       # 사용량 스크립트의 토큰 갱신(#332): 가짜 토큰 서버(로컬 HTTP)와 임시 credentials 로, 1초 안
       - name: tools/usage 시험 (사용량 스크립트의 토큰 갱신)
         run: python3 tools/usage/test.py

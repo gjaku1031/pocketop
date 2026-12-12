@@ -1,7 +1,34 @@
 # 진단
 
 폰에서 무엇이 일어나는지 보는 법이다. 증상과 원인은 [FINDINGS](FINDINGS.md), 구조는 [ARCHITECTURE](ARCHITECTURE.md) 에 있다.
-재고 분석하는 스크립트(`tools/debug`)는 아직 옮기지 않았다 (#14). 여기 적은 것은 앱과 adb 만으로 되는 것이다.
+
+## 도구
+
+컴퓨터에서 adb 로 폰에 붙어 돈다. 쓰는 법은 파일마다 머리에 있다.
+
+| 도구 | 하는 일 |
+|---|---|
+| `tools/dev/deploy.sh install [브랜치]` | CI 시험판을 받아 덮어 깐다. 직접 빌드한 것은 `install --apk <파일>` |
+| `tools/debug/gui.sh <키> "<값>"` | [디버그 명령](#앱-디버그-인텐트)을 보내고 답을 기다린다. 긴 일은 `--until` |
+| `tools/debug/logs.sh` | logcat, 죽은 기록, 앱의 로그 파일을 폴더 하나로 받는다 |
+| `tools/debug/shot.sh phone\|monitor` | 화면을 PNG 로 떠 온다 |
+| `tools/debug/desktop-count.sh` | 데스크탑이 한 벌만 떠 있는지 센다 |
+| `tools/debug/monitor-jank.sh [초]` | [데스크탑](#데스크탑)의 끊김 |
+| `tools/debug/moon-frames.sh [초]` | [게임 스트리밍](#게임-스트리밍)의 끊김이 난 자리 |
+
+**어느 폰인지 먼저 정한다.** 정하지 않으면 하나만 붙어 있어도 멈춘다.
+
+```bash
+adb pair 192.0.2.10:<페어링 포트> <코드>        # 무선이면 처음 한 번
+export POCKETOP_ADB_SERIAL=192.0.2.10         # 무선은 주소만 (포트는 찾는다), USB 는 adb devices 의 이름
+tools/debug/gui.sh gui monitor
+```
+
+- 늘 같은 폰이면 저장소 밖 `~/.config/pocketop/adb-serial` 에 한 줄로 적어 둔다.
+- 브랜치 빌드의 APK 는 GitHub 에 3일만 남는다. 없으면 `deploy.sh` 가 다른 받는 길을 알려 준다.
+- 깔린 앱과 서명이 다르면 `deploy.sh` 는 폰을 그대로 두고 멈춘다. 갈아타려면 앱을 지워야 하고, 우분투와 설정도 지워지니 백업부터 한다.
+- 폰 하나를 여럿이 쓰면 `tools/dev/phone-lock.sh` 로 잡는다. 남이 잡은 폰에는 명령이 가지 않는다.
+- `logs.sh` 가 받은 것에는 다른 앱의 로그와 주소가 들어 있다. 이슈에는 필요한 줄만 가려서 붙인다.
 
 ## 로그
 
@@ -36,11 +63,13 @@ logcat 태그는 대부분 `Deck` 으로 시작한다.
 debuggable 빌드는 adb 로 명령을 받는다. 런처 화면은 다른 앱도 부를 수 있어서, 그 밖의 빌드는 거절한다.
 
 ```bash
+tools/debug/gui.sh gui 'app ubuntu'
+# 도구 없이
 adb shell "am start -n io.github.gjaku1031.pocketop/.DeckActivity --es gui 'app ubuntu'"
 adb logcat -d -s Deck | grep -F ' → ' | tail -1
 ```
 
-- 명령에 빈칸이 있으면 위처럼 따옴표를 두 겹으로 쓴다. 한 겹이면 adb 가 벗겨 첫 낱말만 간다.
+- 도구 없이 보낼 때 명령에 빈칸이 있으면 위처럼 따옴표를 두 겹으로 쓴다. 한 겹이면 adb 가 벗겨 첫 낱말만 간다.
 - 명령마다 답이 한 줄 남는다: `<키> <첫 낱말> → <답>`. 못 한 일은 `모르는 명령:`, `쓰는 법:`, `모르는 값:`, `실패:` 로 시작한다.
 - 컴포지터로 가는 명령의 답은 "보냈다" 까지다. 실제로 한 일은 `DeckGui` 에 남는다.
 - 인텐트는 앱을 앞으로 가져온다. 설정의 페어링 창을 열어 둔 동안 보내면 그 창이 닫힌다.
@@ -85,7 +114,7 @@ adb shell dumpsys SurfaceFlinger --hwclayers                           # 모니�
 
 ### 데스크탑
 
-`wayland.log` 의 `pace` 줄에서 읽는다.
+`tools/debug/monitor-jank.sh 30` 이 `wayland.log` 의 `pace` 줄을 모아 센다. `--mouse` 를 주면 커서를 움직이며 잰다. 줄을 직접 읽는 법:
 
 | 줄 | 읽는 법 |
 |---|---|
@@ -101,9 +130,8 @@ adb shell dumpsys SurfaceFlinger --hwclayers                           # 모니�
 
 프레임은 `스트림 PC → 망 → 디코더 → SurfaceFlinger → 모니터` 로 간다. 어디서 끊겼는지부터 가른다.
 
-1. PC 에 계속 움직이는 화면을 띄운다.
-2. `adb shell dumpsys SurfaceFlinger --timestats -enable -clear`, 60초 안으로 기다린 뒤 `-dump`.
-3. 바로 `moon "frames"`. 최근 68초의 프레임마다 시각을 `moonlight/frames.csv` 에 남긴다.
+PC 에 계속 움직이는 화면을 띄우고 `tools/debug/moon-frames.sh 30` 을 돌린다 (60초까지).
+SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 프레임마다 시각, `moonlight/frames.csv`)을 같은 구간으로 맞춰 분석한다.
 
 | 보이는 것 | 뜻 |
 |---|---|
@@ -160,4 +188,4 @@ adb shell dumpsys SurfaceFlinger --hwclayers                           # 모니�
 - KWin 이 쓰는 GPU 드라이버: `/proc/<kwin pid>/maps` 에 `dd-turnip` 이 있는지.
 - 게스트에서 MCP 가 닿는지: `deck-mcp --check`.
 - Chrome 이 주소를 안 열면: `gui/chrome.log`, 게스트의 `/run/deck/deck-session-bus` 가 있는지.
-- 네이티브로 죽은 기록: `adb shell dumpsys dropbox --print SYSTEM_TOMBSTONE`.
+- 죽은 기록: `tools/debug/logs.sh` 의 `crash.txt` 와 `tombstone.txt`. crash 버퍼가 비어 있고 tombstone 에만 남는 폰이 있다.

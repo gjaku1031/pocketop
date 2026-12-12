@@ -1,0 +1,29 @@
+#!/bin/bash
+# 폰의 로그를 폴더 하나로 받고, 죽은 기록과 안드로이드가 끝낸 자식 프로세스를 한눈에 보인다. 폰에는 아무것도 보내지 않는다.
+# usage: tools/debug/logs.sh [폴더]   (기본 ~/.cache/pocketop/logs/<시각>)
+# 받는 것: logcat.txt (모든 앱), crash.txt, tombstone.txt, 앱의 files/gui/*.log·guest-install.log·moonlight/stream.log*.
+# 다른 앱의 로그와 주소·계정 이름이 들어 있다. 이슈에 붙일 때는 필요한 줄만 골라 가린다.
+set -euo pipefail
+# shellcheck source=tools/dev/adb-env.sh
+. "$(dirname "$0")/../dev/adb-env.sh"
+[ $# -le 1 ] || { sed -n '3s/^# //p' "$0" >&2; exit 2; }
+pick_device
+out=${1:-$HOME/.cache/pocketop/logs/$(date +%y%m%d-%H%M%S)}
+(umask 077; mkdir -p "$out")
+a logcat -d -v threadtime > "$out/logcat.txt"
+a logcat -d -b crash -v threadtime > "$out/crash.txt"
+# 네이티브로 죽은 기록은 crash 버퍼가 비어 있고 여기에만 남는 폰이 있다
+a shell dumpsys dropbox --print SYSTEM_TOMBSTONE > "$out/tombstone.txt" 2>&1 || true
+if as sh -c "'cd files && ls gui/*.log guest-install.log moonlight/stream.log* 2>/dev/null'" < /dev/null > "$out/.list" 2>/dev/null || [ -s "$out/.list" ]; then
+  tr -d '\r' < "$out/.list" | while read -r f; do
+    mkdir -p "$out/$(dirname "$f")"
+    a exec-out run-as "$PKG" cat "files/$f" < /dev/null > "$out/$f"
+  done
+else
+  echo "logs.sh: 앱의 파일은 못 받음 (안 깔렸거나 debuggable 빌드가 아님)" >&2
+fi
+rm -f "$out/.list"
+count() { grep -cE "$1" "$2" || true; }
+echo "자바로 죽음: $(count "Process: ${PKG//./\\.}" "$out/crash.txt") · 네이티브로 죽음: $(count ">>> .*${PKG//./\\.}" "$out/tombstone.txt")"
+echo "안드로이드가 끝낸 자식 프로세스: $(count 'Killing .*PhantomProcessRecord' "$out/logcat.txt")"
+echo "받음: $out ($(find "$out" -type f | wc -l)개 파일, $(du -sh "$out" | cut -f1))"
