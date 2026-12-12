@@ -32,7 +32,10 @@ kill -SEGV "$(inner)"
 ended crash_end 10
 echo "crash_log=$(grep -c 'KWin 이 끝나' /tmp/first.log)"
 sweep
-echo "app_after=$(kill -0 $app 2>/dev/null && echo yes || echo no)"
+# 프로그램은 KWin 이 죽은 뒤 다시 이으려다 스스로 끝난다: 보통 1초, 느린 기계에서 3초. 한 번만 보면 그 앞일 때가 있다.
+# 다시 띄우기 전에 본다: 그때까지 멈춰 있던 프로그램은 새 KWin 에 이어져 산다
+closed() { ! kill -0 "$app"; }
+echo "app_after=$(until_ 15 closed && echo no || echo yes)"
 start second
 echo "again=$(until_ 60 answers && echo yes || echo no)"
 # 래퍼가 소켓을 쥐고 있어 KWin 이 멈춰도 연결은 된다: 답으로 가려야 한다

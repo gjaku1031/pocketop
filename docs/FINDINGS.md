@@ -146,6 +146,7 @@
 - 원인 (폰에서 본 것): 죽은 KWin 이 끝나지 않는다. KCrash 가 충돌 보고 도구 `drkonqi` 를 띄우고 그것이 끝나기를 기다리는데, 창을 그릴 데스크탑이 없다. `ps` 에 `kwin_wayland` 아래 `drkonqi` 가 보인다.
 - 원인 (끝나더라도): `startplasma-wayland` 가 띄운 `kwin_wayland_wrapper` 는 KWin 이 죽으면 열 번까지 혼자 다시 띄우고, 세션의 맨 위 프로세스는 그대로 산다. 앱은 맨 위만 지켜본다. 뜨는 도중에 거듭 죽으면 래퍼가 끝난 뒤에도 세션이 멈춘 채 남는다. `wayland-1` 소켓은 래퍼가 열어 쥐고 있어 KWin 이 없어도 연결된다 (Plasma 6.6.7, 컨테이너에서 잼).
 - 대처: `deck-kwin` 이 KWin 에만 `KDE_DEBUG=1` 을 주어 KCrash 를 끈다. 래퍼가 KWin 을 두 번째로 부르면 `deck-kwin` 이 맨 위 프로세스를 끝낸다. 떴는지는 연결이 아니라 `wl_display.sync` 의 답으로 본다 (`GuiService.answers`).
+- 열려 있던 프로그램: Qt 프로그램은 KWin 에 다시 이으려다 스스로 죽는다 (보통 1초, CPU 를 줄인 컨테이너에서 3초). 새 KWin 이 뜰 때까지 멈춰 있던 것만 새 데스크탑에 이어져 살아남고, 그때도 데스크탑은 떴다 (3번 가운데 3번).
 
 <a id="f-04"></a>
 ### F-04. plasmashell·Chrome 이 아무 말 없이 죽는다
