@@ -21,6 +21,8 @@ public final class SettingEffects {
         void monitorHz();
         void mic();
         void camera();
+        void language();
+        void developer();
     }
 
     /** 화면(DeckActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
@@ -33,6 +35,8 @@ public final class SettingEffects {
         void hangulFont();
         void look();
         void hangulToggle();
+        void deckColor();
+        void language();
     }
 
     /**
@@ -68,6 +72,9 @@ public final class SettingEffects {
         row(DeckSettings.MIC_DEVICE,          Apps::mic,             null);
         row(DeckSettings.CAMERA_FACING,       Apps::camera,          null);
         row(DeckSettings.CAMERA_ORIENTATION,  Apps::camera,          null);
+        row(DeckSettings.DECK_COLOR,          null,                  Screen::deckColor);
+        row(DeckSettings.LANGUAGE,            Apps::language,        Screen::language);
+        row(DeckSettings.DEVELOPER,           Apps::developer,       null);
         // 폰 덱(타일 부제·모니터 정보의 글자 크기)은 표가 아니라 듣는 쪽({@link #addObserver}, 폰 덱 상태 모으기 #485)이 다시 그린다
     }
 

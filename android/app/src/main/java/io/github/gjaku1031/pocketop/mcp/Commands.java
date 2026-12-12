@@ -14,10 +14,11 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
 /**
- * 명령 코어 (#301·#302, ADR-0027): Deck 의 설정·관리 명령을 한 곳에 모은다. 입구는 둘이고 같은 명령을 돈다 —
+ * 명령 코어 (#301·#302, ADR-0027): Deck 의 설정·관리 명령을 한 곳에 모은다. 입구는 셋이고 같은 명령을 돈다 — 설정 화면({@link ScreenCalls}),
  * MCP 도구({@link McpServer}, 게스트의 Claude Code)와 디버그 인텐트 {@code deck "<명령> <인자…>"}(개발 VM, {@link #runLine}).
  * 게스트가 망가져 MCP 에 닿지 못해도 VM 이 같은 명령으로 고친다 ({@code deck "settings reset"}).
  * 위험한 명령({@link Command#isDangerous})은 어느 입구든 폰 모달의 '허용' 뒤에만 돈다.
@@ -50,6 +51,8 @@ public final class Commands {
         }
         return byName;
     }
+    /** {@link Command#inTurn} 명령의 줄 (온 차례로) */
+    private final ReentrantLock turn = new ReentrantLock(true);
 
     public Commands add(Command c) {
         if (c.body() == null) throw new IllegalArgumentException(c.name + ": 몸통 없음");
@@ -71,10 +74,12 @@ public final class Commands {
             if (missing != null) return Reply.fail(Texts.get(R.string.cmd_missing, c.usage(), missing));
             if (c.isDangerous()) {
                 call.progress(Texts.get(R.string.ask_waiting, c.title));
-                if (!call.io().approveOnPhone(c.title, approvalText(c, call.args)))
+                if (!call.io().approveOnPhone(c.title, approvalText(c, call.args, call.io().byHand())))
                     return Reply.fail(Texts.get(R.string.ask_denied, c.title, Phone.WAIT_MINUTES));
             }
-            return c.body().run(call);
+            if (!c.isInTurn()) return c.body().run(call);
+            turn.lockInterruptibly();   // 허용을 받은 뒤에 줄을 선다: 사람을 기다리는 동안 다른 설정이 막히지 않게
+            try { return c.body().run(call); } finally { turn.unlock(); }
         } catch (Call.BadArgs e) {
             return Reply.fail(e.text);
         } catch (InterruptedException e) {
@@ -91,8 +96,8 @@ public final class Commands {
     }
 
     /** 폰 모달에 보일 글: 무엇을 어떤 값으로 하려는지 (인자는 비밀이 아니다 — 비밀값은 인자로 받지 않는다) */
-    static String approvalText(Command c, JSONObject args) {
-        StringBuilder sb = new StringBuilder(Texts.get(R.string.ask_text, c.title));
+    static String approvalText(Command c, JSONObject args, boolean byHand) {
+        StringBuilder sb = new StringBuilder(Texts.get(byHand ? R.string.ask_text_hand : R.string.ask_text, c.title));
         for (Command.Param p : c.params()) {
             if (!args.has(p.name) || args.isNull(p.name)) continue;
             String v = String.valueOf(args.opt(p.name));

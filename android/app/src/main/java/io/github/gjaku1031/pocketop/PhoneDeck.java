@@ -54,9 +54,17 @@ class PhoneDeck implements TileGrid.Listener {
     /** 지난 알림 페이지 (#16): 알림 타일로 연다 */
     private final LinearLayout noticePage;
     private final ScrollView noticeScroll;
+    /** 설정 페이지 (#15) 와 그 안의 라이선스 목록·글 */
+    private final SettingsView settingsView;
+    private final ScrollView licensesScroll, licenseScroll;
+    private Legal.Doc license;
+    /** 설정의 고를 것 창 */
+    private final FrameLayout pickPopup;
+    private final LinearLayout pickRows;
+    private final TextView pickTitle;
     /** 모니터 상태 창 (#464 결정 9): 바깥을 누르면 닫힌다. 창 글 */
     private final FrameLayout popup;
-    private final TextView popupText;
+    private final TextView popupText, popupTitle, rateTitle;
     private final MonitorStatusPopup popupRule = new MonitorStatusPopup();
     /** 주사율 목록 창 (#474): 모니터 정보 페이지의 주사율 줄을 누르면. 보기만, 바깥을 누르면 닫힌다. 그 안의 줄들 */
     private final FrameLayout ratePopup;
@@ -91,6 +99,7 @@ class PhoneDeck implements TileGrid.Listener {
         @Override public void audio(List<PhoneDeckState.AudioRow> rows) { buildAudio(rows); }
         @Override public void monitorInfo(List<MonitorSummary.Row> rows) { buildMonitorInfo(rows); }
         @Override public void notices(List<NoticeBoard.Row> rows) { buildNotices(rows); }
+        @Override public void settings(SettingsPage.Values v) { settingsView.show(v); }
     });
     PhoneDeck(DeckActivity act, Session session, Typeface iconFace) {
         this.iconFace = iconFace;
@@ -103,8 +112,8 @@ class PhoneDeck implements TileGrid.Listener {
         root = new FrameLayout(act);
         LinearLayout row = new LinearLayout(act);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setBackgroundColor(TileGrid.BG);
         root.addView(row, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        paint();
         LinearLayout main = new LinearLayout(act);
         main.setOrientation(LinearLayout.VERTICAL);
         row.addView(main, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 2f));
@@ -175,6 +184,15 @@ class PhoneDeck implements TileGrid.Listener {
         noticeScroll.setFocusable(false);
         noticeScroll.addView(noticePage);
         pages.addView(noticeScroll, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        settingsView = new SettingsView(act, new SettingsView.Listener() {
+            @Override public void press(SettingsPage.Row r) { pressSetting(r); }
+            @Override public void step(SettingsPage.Row r, int dir) {
+                command(SettingsPage.SET, () -> SettingsPage.step(r.id(), dir, AndroidPhoneDeckSources.settingsPage(act)));
+            }
+        });
+        pages.addView(settingsView.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        licensesScroll = emptyScroll();
+        licenseScroll = emptyScroll();
         moonPage = new MoonlightPage(act, session);
         // 문라이트 페이지: 위에 잡기 타일 한 줄(다른 페이지 타일과 비슷한 크기), 아래 상태 띠·PC 카드 (#391)
         moonBox = new LinearLayout(act);
@@ -189,13 +207,23 @@ class PhoneDeck implements TileGrid.Listener {
 
         // 주사율 목록 창 (#474): 같은 모양, 줄은 띄울 때마다 지금 모니터 요약으로 채운다. 모니터 상태 창보다 먼저 달아 상태 창이 위에 뜨게
         LinearLayout rateCard = overlayCard(MonitorSummary.rateLabel());
+        rateTitle = (TextView) rateCard.getChildAt(0);
         rateRows = new LinearLayout(act);
         rateRows.setOrientation(LinearLayout.VERTICAL);
         rateRows.setPadding(0, 8, 0, 0);
         rateCard.addView(rateRows);
         ratePopup = overlay(rateCard, this::closeRates);
         // 모니터 상태 창 (#464 결정 9): 폰 덱 전체를 흐리게 덮고 가운데 카드. 바깥(흐린 곳)을 누르면 닫힌다 (#474: 안내 글 없이)
+        LinearLayout pickCard = overlayCard("");
+        pickTitle = (TextView) pickCard.getChildAt(0);
+        pickRows = SettingsView.column(act);
+        ScrollView pickScroll = new ScrollView(act);
+        pickScroll.setFocusable(false);
+        pickScroll.addView(pickRows);
+        pickCard.addView(pickScroll, new LinearLayout.LayoutParams(Math.round(260 * act.getResources().getDisplayMetrics().density), LinearLayout.LayoutParams.WRAP_CONTENT));
+        pickPopup = overlay(pickCard, this::closePick);
         LinearLayout card = overlayCard(MonitorSummary.title());
+        popupTitle = (TextView) card.getChildAt(0);
         popupText = label("", 20, TileGrid.WARN, true);
         popupText.setSingleLine(false);
         popupText.setPadding(0, 12, 0, 12);
@@ -277,8 +305,14 @@ class PhoneDeck implements TileGrid.Listener {
         noticeScroll.setVisibility(p == Page.NOTICES ? View.VISIBLE : View.GONE);
         moonBox.setVisibility(p == Page.MOONLIGHT ? View.VISIBLE : View.GONE);
         if (p == Page.MOONLIGHT) moonPage.shown();
+        settingsView.view.setVisibility(p == Page.SETTINGS ? View.VISIBLE : View.GONE);
+        if (p != Page.SETTINGS) pickPopup.setVisibility(View.GONE);
+        licensesScroll.setVisibility(p == Page.LICENSES ? View.VISIBLE : View.GONE);
+        if (p == Page.LICENSES) buildLicenses();
+        licenseScroll.setVisibility(p == Page.LICENSE ? View.VISIBLE : View.GONE);
         back.setVisibility(p == Page.HOME ? View.GONE : View.VISIBLE);
         title.setText(PhoneDeckTiles.title(p));
+        if (p == Page.LICENSE) buildLicense();
         redraw();
         act.recapture();
     }
@@ -292,6 +326,7 @@ class PhoneDeck implements TileGrid.Listener {
     boolean onBackKey() {
         if (popup.getVisibility() == View.VISIBLE) { closePopup(); return true; }
         if (ratePopup.getVisibility() == View.VISIBLE) { closeRates(); return true; }
+        if (pickPopup.getVisibility() == View.VISIBLE) { closePick(); return true; }
         if (tiles.back() == null) return false;
         back();
         return true;
@@ -346,6 +381,9 @@ class PhoneDeck implements TileGrid.Listener {
             case AUDIO: body = gather.state().audioRows().toString(); break;
             case MONITOR: body = gather.monitor().rows().toString(); break;
             case NOTICES: body = gather.state().notices.rows().toString(); break;
+            case SETTINGS: body = settingsView.describe(); break;
+            case LICENSES: body = legal().toString(); break;
+            case LICENSE: body = String.valueOf(license); break;
             default: body = "";
         }
         return title.getText() + " — " + body;
@@ -584,6 +622,102 @@ class PhoneDeck implements TileGrid.Listener {
             lp.setMargins(0, 10, 0, 0);
             noticePage.addView(line, lp);
         }
+    }
+
+    // ================= 설정 (#15, ADR-0035) =================
+    private ScrollView emptyScroll() {
+        ScrollView s = new ScrollView(act);
+        s.setFocusable(false);
+        s.setPadding(28, 8, 28, 20);
+        pages.addView(s, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        return s;
+    }
+
+    /** 고른 배경색을 칠한다. 타일 페이지는 바탕을 칠하지 않아 이 색이 비친다 */
+    void paint() { root.getChildAt(0).setBackgroundColor(io.github.gjaku1031.pocketop.ui.Palette.deck(act.settings.getString(DeckSettings.DECK_COLOR))); }
+
+    /** 언어가 바뀌었다: 한 번 적고 두는 글을 고친다. 나머지는 바로 뒤의 다시 그리기가 고친다 */
+    void relabel() {
+        title.setText(PhoneDeckTiles.title(tiles.page()));
+        popupTitle.setText(MonitorSummary.title());
+        rateTitle.setText(MonitorSummary.rateLabel());
+        drawn.renewAudio();
+        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES) show(tiles.page());
+    }
+
+    private void pressSetting(SettingsPage.Row r) {
+        SettingsPage.Press p = SettingsPage.press(r);
+        switch (p.what()) {
+            case COMMAND: command(p.command(), p::args); break;
+            case OPTIONS: showPick(r); break;
+            case LICENSES: show(Page.LICENSES); break;
+            case SKIP: io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).skip.set(!r.on()); break;
+            default: break;
+        }
+        act.recapture();
+    }
+
+    /** 설정 화면의 누름을 명령 코어로. 값이 바뀐 것은 줄에 보이니 답은 알릴 것이 있을 때만 머리줄에 */
+    private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args) {
+        DeckMcp.get(act).screen.run(name, args, reply -> h.post(() -> {
+            if (reply.error) act.toast(PhoneHeadline.Toast.WARN, reply.text);
+            else if (!name.equals(SettingsPage.SET)) act.toast(PhoneHeadline.Toast.INFO, reply.text);
+        }));
+        act.recapture();
+    }
+
+    private void showPick(SettingsPage.Row r) {
+        pickTitle.setText(r.label());
+        pickRows.removeAllViews();
+        for (SettingsPage.Option o : SettingsPage.options(r.id(), AndroidPhoneDeckSources.settingsPage(act))) {
+            TextView t = SettingsView.text(act, (o.on() ? "● " : "○ ") + o.label(), 17, o.on() ? TileGrid.ON : TileGrid.TEXT, true);
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            SettingsView.press(act, t, TileGrid.TILE, () -> {
+                closePick();
+                command(SettingsPage.SET, () -> SettingsPage.set(r.id(), o.value()));
+            });
+            pickRows.addView(t, SettingsView.gap(act));
+        }
+        pickPopup.setVisibility(View.VISIBLE);
+    }
+
+    private void closePick() {
+        pickPopup.setVisibility(View.GONE);
+        act.recapture();
+    }
+
+    private List<Legal.Doc> legal() {
+        try {
+            return Legal.list(act.getAssets());
+        } catch (java.io.IOException e) {
+            android.util.Log.w(DeckActivity.TAG, "라이선스 목록을 읽지 못함", e);
+            return List.of();
+        }
+    }
+
+    private void buildLicenses() {
+        LinearLayout list = SettingsView.column(act);
+        for (Legal.Doc d : legal()) {
+            LinearLayout row = SettingsView.column(act);
+            row.addView(SettingsView.text(act, d.name(), 17, TileGrid.TEXT, true));
+            row.addView(SettingsView.text(act, d.path(), 13, TileGrid.SUB, false));
+            SettingsView.press(act, row, TileGrid.TILE, () -> { license = d; show(Page.LICENSE); });
+            list.addView(row, SettingsView.gap(act));
+        }
+        licensesScroll.removeAllViews();
+        licensesScroll.addView(list);
+    }
+
+    private void buildLicense() {
+        licenseScroll.removeAllViews();
+        if (license == null) return;   // 디버그로 바로 연 때
+        title.setText(license.name());
+        try {
+            licenseScroll.addView(SettingsView.text(act, Legal.text(act.getAssets(), license), 13, TileGrid.TEXT, false));
+        } catch (java.io.IOException e) {
+            android.util.Log.w(DeckActivity.TAG, "라이선스를 읽지 못함: " + license.path(), e);
+        }
+        licenseScroll.scrollTo(0, 0);
     }
 
     /** 디버그 {@code gui "monitor notice [글]"}: 그 글로 모니터 상태 창을 띄운다 (같은 글이어도). 답 */

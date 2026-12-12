@@ -17,6 +17,7 @@ import io.github.gjaku1031.pocketop.mcp.Call;
 import io.github.gjaku1031.pocketop.mcp.BackupCommands;
 import io.github.gjaku1031.pocketop.mcp.Command;
 import io.github.gjaku1031.pocketop.mcp.Commands;
+import io.github.gjaku1031.pocketop.mcp.DeveloperCommands;
 import io.github.gjaku1031.pocketop.mcp.FileCommands;
 import io.github.gjaku1031.pocketop.mcp.GuestCommands;
 import io.github.gjaku1031.pocketop.mcp.GuestPath;
@@ -28,6 +29,7 @@ import io.github.gjaku1031.pocketop.mcp.McpStatus;
 import io.github.gjaku1031.pocketop.mcp.MoonlightCommands;
 import io.github.gjaku1031.pocketop.mcp.PacesetterCommands;
 import io.github.gjaku1031.pocketop.mcp.Reply;
+import io.github.gjaku1031.pocketop.mcp.ScreenCalls;
 import io.github.gjaku1031.pocketop.mcp.SettingsCommands;
 import io.github.gjaku1031.pocketop.mcp.Skills;
 import io.github.gjaku1031.pocketop.mcp.UpdateCommands;
@@ -109,6 +111,8 @@ final class DeckMcp {
     /** Deck 알림 (#16) 과, 명령이 사람에게 묻는 길 */
     private final Notices notices;
     private final NoticePhone phone;
+    /** 설정 화면이 부르는 길 (#15) */
+    final ScreenCalls screen;
     /** 지금 살아 있는 화면 (없으면 null). 메인 스레드에서만 읽고 쓴다 */
     private DeckActivity activity;
 
@@ -121,6 +125,11 @@ final class DeckMcp {
             work.run();
         }));
         commands = new Commands(this::fill);
+        screen = new ScreenCalls(commands, phone, Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "deck-settings");
+            t.setDaemon(true);
+            return t;
+        }), pool);
         McpServer server = new McpServer(commands, phone, skills(), BuildConfig.VERSION_NAME, text("mcp/instructions.md"),
                 pool, (s, t) -> Log.w(TAG, s, t));
         socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"));
@@ -140,6 +149,7 @@ final class DeckMcp {
         MoonlightCommands.add(commands, new MoonlightPort());
         PacesetterCommands.add(commands, new PacesetterPort());
         AlertCommands.add(commands, new AlertPort());
+        DeveloperCommands.add(commands, this::developer);
     }
 
     /** 소켓을 연다. 여러 번 불러도 된다. 게스트의 MCP 클라이언트에는 사용자가 /usr/local/bin/deck-mcp 를 stdio 서버로 넣는다 */
@@ -330,6 +340,12 @@ final class DeckMcp {
 
         @Override public boolean hasUserFont() { return new File(app.getFilesDir(), "font.ttf").exists(); }
         @Override public List<TermTheme> importedThemes() { return settings().importedThemes(); }
+    }
+
+    @android.annotation.SuppressLint("ApplySharedPref")   // 바로 뒤에 화면이 이 값을 다시 읽는다
+    private void developer(boolean on) {
+        app.getSharedPreferences("deck", Context.MODE_PRIVATE).edit().putBoolean(DeckSettings.DEVELOPER, on).commit();
+        onMainRun(() -> io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(DeckSettings.DEVELOPER));
     }
 
     // ================= 파일로 주고받는 설정 =================

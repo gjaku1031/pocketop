@@ -10,7 +10,7 @@ import org.json.JSONObject;
  * 몸통({@link Command.Body})은 이것만 보고 일한다 — MCP 로 불렸는지 디버그 인텐트로 불렸는지 모른다.
  */
 public final class Call {
-    /** 부른 쪽과 사람에게 닿는 길. MCP 는 {@link McpServer}, 디버그 인텐트는 {@link Commands#runLine} 이 만든다 */
+    /** 부른 쪽과 사람에게 닿는 길. MCP 는 {@link McpServer}, 디버그 인텐트는 {@link Commands#phoneIo}, 설정 화면은 {@link ScreenCalls} 가 만든다 */
     public interface Io {
         /** 진행 한 줄 (MCP Task 의 statusMessage, 디버그 인텐트는 로그) */
         void progress(String text);
@@ -23,6 +23,8 @@ public final class Call {
         boolean confirm(String title, String message) throws InterruptedException, java.io.IOException;
         /** 폰 모달의 '허용/거절' 로만 묻는다 (위험한 명령의 관문: 부른 쪽의 창으로는 받지 않는다) */
         boolean approveOnPhone(String title, String message) throws InterruptedException, java.io.IOException;
+        /** 설정 화면에서 사람이 손으로 불렀는가 (모달의 글이 'Claude 가' 가 아니다) */
+        default boolean byHand() { return false; }
         /** 비밀값을 폰 모달로만 받는다 (MCP 를 거치지 않는다). 받지 못하면 null. 다 쓰면 지운다 */
         char[] secret(String title, String hint) throws InterruptedException, java.io.IOException;
     }

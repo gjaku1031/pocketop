@@ -312,11 +312,18 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/deck-release.jks"
 
+      # 앱 안의 '라이선스와 고지' 에 빠진 것이 없는지 (#15)
+      - name: 라이선스 검사
+        env:
+          VARIANT: ${{ steps.version.outputs.variant }}
+        run: python3 tools/ci/legal-check.py --selftest && python3 tools/ci/legal-check.py "android/app/build/outputs/apk/$VARIANT/app-$VARIANT.apk"
+
       # 단위 테스트 (ADR-0012 관문 3, #25). 실패하면 보고서를 아티팩트로 남긴다
       - name: testDebugUnitTest
         id: unit-test
         working-directory: android
-        run: ./gradlew testDebugUnitTest --no-daemon
+        # 정식판은 판에 따라 달라지는 것만 (src/testRelease)
+        run: ./gradlew testDebugUnitTest :app:testReleaseUnitTest --tests '*ReleaseBuildTest' --no-daemon
 
       - name: 단위 테스트 보고서 (테스트 단계가 실패할 때만)
         if: failure() && steps.unit-test.outcome == 'failure'

@@ -44,9 +44,46 @@ def guestAssets = tasks.register('guestAssets', GuestAssets) {
     requireBuilt = (project.findProperty('deckRequireGuestBin') ?: 'false').toString().toBoolean()
 }
 
+/**
+ * 저장소의 라이선스와 고지를 APK 에 담는다 (#15): assets/legal/<저장소 경로> 와 목록 assets/legal.index (줄마다 경로). 앱은 Legal 이 읽는다.
+ * 빠진 것은 tools/ci/legal-check.py 가 APK 에서 잡는다.
+ */
+abstract class LegalAssets extends DefaultTask {
+    @Internal abstract DirectoryProperty getRepo()
+    @InputFiles @PathSensitive(PathSensitivity.RELATIVE) abstract ConfigurableFileCollection getLegal()
+    @OutputDirectory abstract DirectoryProperty getOutputDir()
+
+    @TaskAction void run() {
+        File out = outputDir.get().asFile
+        out.deleteDir()
+        def paths = new TreeSet<String>()
+        legal.files.each { File f ->
+            String rel = repo.get().asFile.toPath().relativize(f.toPath()).toString()
+            File to = new File(out, "legal/${rel}")
+            to.parentFile.mkdirs()
+            to.bytes = f.bytes
+            paths << rel
+        }
+        new File(out, 'legal.index').text = paths.collect { "${it}\n" }.join('')
+    }
+}
+
+def legalAssets = tasks.register('legalAssets', LegalAssets) {
+    def top = rootProject.layout.projectDirectory.dir('..')
+    repo = top
+    legal.from(top.file('LICENSE'), top.file('NOTICE'), fileTree(top.dir('licenses')))
+    legal.from(fileTree(rootProject.layout.projectDirectory) {
+        include '**/LICENSE', '**/LICENSE.*', '**/LICENSE-*', '**/COPYING', '**/COPYING.*', '**/OFL*.txt', '**/NOTICE', '**/NOTICE.txt', '**/THIRD_PARTY_NOTICES*'
+        exclude '**/build/**', '**/.gradle/**', '**/.cxx/**'
+    })
+}
+
 androidComponents {
+    // 정식판에서 달라지는 것(개발판에만 보이는 설정)을 시험한다 (src/testRelease). AGP 는 debug 의 단위 시험만 켜 둔다
+    beforeVariants(selector().withBuildType('release')) { it.hostTests['UnitTest'].enable = true }
     onVariants(selector().all()) { variant ->
         variant.sources.assets.addGeneratedSourceDirectory(guestAssets, { it.outputDir })
+        variant.sources.assets.addGeneratedSourceDirectory(legalAssets, { it.outputDir })
     }
 }
 
@@ -112,6 +149,8 @@ android {
         // 새 버전(라이브러리·AGP·SDK)이 나올 때마다 코드 변경 없이 경고가 생겨 CI 가 저절로 빨개지는 검사는 끈다.
         // OldTargetApi: targetSdk 28 은 일부러다 (W^X, 위 defaultConfig 주석)
         disable 'GradleDependency', 'AndroidGradlePluginVersion', 'NewerVersionAvailable', 'OldTargetApi'
+        // AppBundleLocaleChanges: 앱 안에서 언어를 고르지만(text/Texts) App Bundle 이 아니라 모든 언어가 든 APK 하나로 낸다
+        disable 'AppBundleLocaleChanges'
     }
     // 단위 테스트(src/test): 하드웨어 없이 도는 순수 로직, JUnit Jupiter 6 (ADR-0012 관문 3)
     // returnDefaultValues: 단위 테스트의 android.jar 는 껍데기라 호출하면 "not mocked" 예외가 난다.

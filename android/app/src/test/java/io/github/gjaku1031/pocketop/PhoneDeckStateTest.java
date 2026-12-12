@@ -29,6 +29,7 @@ class PhoneDeckStateTest {
         @Override public void audio(List<PhoneDeckState.AudioRow> rows) { audioBuilt.add(rows); }
         @Override public void monitorInfo(List<MonitorSummary.Row> rows) { monitorBuilt.add(rows); }
         @Override public void notices(List<NoticeBoard.Row> rows) { }
+        @Override public void settings(SettingsPage.Values v) { }
     }
 
     private static MonitorSummary dell(double hz) {

@@ -530,6 +530,11 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         @Override public void hangulFont() { reloadFonts(); }
         @Override public void look() { applyLook(true); }
         @Override public void hangulToggle() { applyHangulToggle(); }
+        @Override public void deckColor() { deck.paint(); }
+        @Override public void language() {
+            deck.relabel();
+            session.apps().refreshNotice();   // 모니터 안내 글
+        }
     };
 
     @Override public void guiBeforeClick() { guiText.flush(); }

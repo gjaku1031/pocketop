@@ -17,6 +17,17 @@ public final class Palette {
 
     private Palette() { }
 
+    /** 폰 덱 배경색 설정의 값 → 색. 모르는 값이면 처음 색. 모두 타일({@code TileGrid.TILE})보다 어둡다 */
+    public static int deck(String name) {
+        switch (name) {
+            case "black": return 0xFF000000;
+            case "graphite": return 0xFF161618;
+            case "forest": return 0xFF0C1712;
+            case "plum": return 0xFF1A0F1B;
+            default: return CRUST;
+        }
+    }
+
     /** "#rrggbb" (게스트 위젯이 읽는 꼴) */
     public static String hex(int argb) { return String.format("#%06x", argb & 0xFFFFFF); }
 }

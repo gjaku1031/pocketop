@@ -59,6 +59,7 @@ public final class SettingsCommands {
                 .desc(Texts.get(R.string.set_set_desc))
                 .str("key", Texts.get(R.string.set_set_key))
                 .str("value", Texts.get(R.string.set_set_value))
+                .inTurn()
                 .body(call -> {
                     String k = known(call.str("key"));
                     Object before = port.stored(k);
@@ -70,6 +71,7 @@ public final class SettingsCommands {
         cs.add(Command.of("settings_reset", Texts.get(R.string.set_reset_title))
                 .desc(Texts.get(R.string.set_reset_desc))
                 .optStr("key", Texts.get(R.string.set_reset_key))
+                .inTurn()
                 .body(call -> {
                     if (call.has("key") && !call.str("key").isEmpty()) {
                         String k = known(call.str("key"));
@@ -89,7 +91,7 @@ public final class SettingsCommands {
                 }));
     }
 
-    static List<String> keys() {
+    public static List<String> keys() {
         List<String> ks = new ArrayList<>();
         for (DeckSettings.Item i : DeckSettings.ITEMS) ks.add(i.key);
         ks.addAll(Arrays.asList(EXTRA));

@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.notice;
 
+import io.github.gjaku1031.pocketop.BuildConfig;
+
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -21,6 +23,8 @@ public final class UnlockSkip {
     /** @param devBuild 개발판인가 (운영은 {@code BuildConfig.DEBUG}) */
     public UnlockSkip(boolean devBuild) { this.devBuild = devBuild; }
 
+    public static UnlockSkip ofThisBuild() { return new UnlockSkip(BuildConfig.DEBUG); }
+
     /** 돌려주는 값: 지금 켜졌는지 */
     public boolean set(boolean want) {
         on = want && devBuild;
@@ -32,4 +36,7 @@ public final class UnlockSkip {
     public void removeObserver(Runnable r) { observers.remove(r); }
 
     public boolean on() { return on; }
+
+    /** 켤 수 있는 판인가. 아니면 설정 화면에 나오지도 않는다 */
+    public boolean devBuild() { return devBuild; }
 }

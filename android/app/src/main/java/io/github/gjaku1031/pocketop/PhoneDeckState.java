@@ -77,6 +77,8 @@ final class PhoneDeckState {
     final boolean wireless;
     /** Deck 알림 (#16) */
     final NoticeBoard notices;
+    /** 설정 페이지가 보일 때만: 그 페이지가 읽는 값. 아니면 null (#15) */
+    final SettingsPage.Values settings;
 
     private PhoneDeckState(Builder b) {
         page = b.page;
@@ -97,6 +99,7 @@ final class PhoneDeckState {
         monitor = b.monitor;
         wireless = b.wireless;
         notices = b.notices;
+        settings = b.settings;
     }
 
     /** 머리줄만 바꾼 묶음 (디버그 {@code gui "headline …"}). 가짜 세상에서는 데스크탑이 깔려 있다고 본다: 우분투 없음 여부는 가짜 머리줄이 정한다 */
@@ -129,6 +132,7 @@ final class PhoneDeckState {
         b.micKey = micKey; b.cameraKey = cameraKey; b.orientation = orientation; b.mics = mics; b.cams = cams; b.monitor = monitor;
         b.wireless = wireless;
         b.notices = notices;
+        b.settings = settings;
         return b;
     }
 
@@ -148,6 +152,7 @@ final class PhoneDeckState {
         MonitorSummary monitor = MonitorSummary.NONE;
         boolean wireless = true;
         NoticeBoard notices = NoticeBoard.NONE;
+        SettingsPage.Values settings;
 
         Builder page(PhoneDeckTiles.Page p) { page = p; return this; }
         Builder headline(PhoneHeadline.State h) { headline = h; return this; }
@@ -161,6 +166,7 @@ final class PhoneDeckState {
         Builder monitor(MonitorSummary m) { monitor = m; return this; }
         Builder wireless(boolean on) { wireless = on; return this; }
         Builder notices(NoticeBoard n) { notices = n; return this; }
+        Builder settings(SettingsPage.Values v) { settings = v; return this; }
 
         PhoneDeckState build() { return new PhoneDeckState(this); }
     }

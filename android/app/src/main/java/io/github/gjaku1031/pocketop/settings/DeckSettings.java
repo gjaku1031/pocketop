@@ -3,18 +3,20 @@ package io.github.gjaku1031.pocketop.settings;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
+
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
- * Deck 설정. 슬라이더·선택 항목은 ITEMS 에 등록한다 (폰 설정 패널은 #303 에서 없앴고, 값은 MCP {@code settings.*} 로 바꾼다, #302).
+ * Deck 설정. 슬라이더·선택 항목은 ITEMS 에 등록한다. 값은 설정 화면과 MCP 가 같은 명령 {@code settings_*} 로 바꾼다 (ADR-0035).
+ * 설정 화면에 보일 항목은 {@code SettingsPage} 가 고른다.
  * 새 설정 추가: 키 상수 + ITEMS 에 Slider/Choice 한 줄 + 설정 반영 표({@link SettingEffects})에 할 일 한 줄 (화면 없이 / 화면이 있으면, #459).
  * 값을 바꾸는 길(MCP·폰 타일·디버그)은 저장한 뒤 {@link SettingEffects#changed} 를 부른다.
  * 그 꼴에 맞지 않는 설정(예: MACHINES 의 머신 목록)은 전용 읽기·쓰기 메서드를 둔다.
@@ -86,6 +88,13 @@ public final class DeckSettings {
     public static final String PHONE_TEXT_SIZE = "phoneTextSize";
     /** 터미널 색 테마 이름과 가져온 테마들 ({@code terminal.TermTheme#encode} 저장 글자) (ITEMS 밖, #229) */
     public static final String TERM_THEME = "termTheme", TERM_THEMES = "termThemes";
+    /** 앱 글과 게스트 {@code LANG} 의 언어 "auto"(기기 따라)·"en"·"ko", 폰 덱 배경색 ({@code ui.Palette#deck}) (#15) */
+    public static final String LANGUAGE = "language", DECK_COLOR = "deckColor";
+    /**
+     * 개발자 옵션 (참·거짓, #15). ITEMS 에 없다: 켜려면 본인 확인이 있어야 하므로 {@code settings_set} 과 설정 가져오기가 켜지 못하게 하고,
+     * 명령 {@code developer_on} 만 바꾼다
+     */
+    public static final String DEVELOPER = "developer";
 
     public abstract static class Item {
         public final String key;
@@ -164,8 +173,16 @@ public final class DeckSettings {
             new Choice(CAMERA_ORIENTATION, R.string.setting_camera_orientation, new String[]{"landscape", "portrait"},
                     new Object[]{R.string.setting_landscape, R.string.setting_portrait}, "landscape"),
             new Choice(MIC_DEVICE, R.string.setting_mic, new String[]{"builtin", "mute"},
-                    new Object[]{R.string.setting_mic_phone, R.string.setting_mic_mute}, "builtin")
+                    new Object[]{R.string.setting_mic_phone, R.string.setting_mic_mute}, "builtin"),
+            new Choice(DECK_COLOR, R.string.settings_deck_color, new String[]{"navy", "black", "graphite", "forest", "plum"},
+                    new Object[]{R.string.settings_color_navy, R.string.settings_color_black, R.string.settings_color_graphite,
+                            R.string.settings_color_forest, R.string.settings_color_plum}, "navy"),
+            new Choice(LANGUAGE, R.string.settings_language, new String[]{"auto", "en", "ko"},
+                    new Object[]{R.string.settings_language_auto, Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH), Locale.KOREAN.getDisplayLanguage(Locale.KOREAN)}, "auto")
     );
+
+    /** 저장된 언어. 우분투 프로세스에서도 부르므로 저장소를 고치는 생성자를 거치지 않는다 */
+    public static String language(Context c) { return c.getSharedPreferences("deck", Context.MODE_PRIVATE).getString(LANGUAGE, "auto"); }
 
     /** {@link #CAMERA_FACING} 에 둘 수 있는 열쇠 꼴: front·back·off, 그 뒤 ":" 와 영문·숫자 (렌즈), usb·usb:숫자 */
     public static boolean cameraKey(String v) { return v != null && v.matches("(front|back|usb)(:[a-z0-9]{1,16})?|off"); }
@@ -268,6 +285,8 @@ public final class DeckSettings {
         return io.github.gjaku1031.pocketop.terminal.TermTheme.find(importedThemes(), p.getString(TERM_THEME, ""));
     }
     public void setTermTheme(String name) { p.edit().putString(TERM_THEME, name).apply(); }
+
+    public boolean developer() { return p.getBoolean(DEVELOPER, false); }
 
     /** 저장된 적이 있는지 (기본값과 구별: 예전 판에서 올라온 값 옮기기) */
     public boolean has(String key) { return p.contains(key); }

@@ -31,8 +31,8 @@ public final class SettingsFile {
     /** 옮기는 저장소 이름 (SharedPreferences) */
     public static final List<String> STORES = Collections.unmodifiableList(Arrays.asList("deck", "moonlight"));
 
-    /** 기기에 묶인 값 (옮기지 않는다): 문라이트 기기 ID */
-    static final Set<String> DEVICE_ONLY = Collections.singleton("moonlight/uniqueId");
+    /** 기기에 묶인 값 (옮기지 않는다): 문라이트 기기 ID, 개발자 옵션(파일로 켜면 본인 확인을 건너뛴다) */
+    static final Set<String> DEVICE_ONLY = Set.of("moonlight/uniqueId", "deck/" + DeckSettings.DEVELOPER);
 
     /** 기기에 묶인 값인지: 내보내지 않고, 가져올 때 지우지도 않는다 */
     public static boolean deviceOnly(String store, String key) { return DEVICE_ONLY.contains(store + "/" + key); }
@@ -128,6 +128,7 @@ public final class SettingsFile {
             Map<String, ?> now = current.get(st.getKey());
             Map<String, Object> keep = new LinkedHashMap<>();
             for (Map.Entry<String, Object> kv : st.getValue().entrySet()) {
+                if (deviceOnly(st.getKey(), kv.getKey())) continue;   // 손으로 만든 파일
                 if (rule.retired(st.getKey(), kv.getKey())) continue;
                 Class<?> want = rule.type(st.getKey(), kv.getKey());
                 if (want == null && now != null && now.get(kv.getKey()) != null) want = now.get(kv.getKey()).getClass();

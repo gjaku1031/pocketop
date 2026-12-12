@@ -45,7 +45,7 @@ public final class Command {
     public final String title;
     private String description = "";
     private final List<Param> params = new ArrayList<>();
-    private boolean dangerous, readOnly;
+    private boolean dangerous, readOnly, inTurn;
     private Run run = Run.NOW;
     private Body body;
 
@@ -73,6 +73,8 @@ public final class Command {
     public Command dangerous() { dangerous = true; return this; }
     /** 아무것도 바꾸지 않는 명령 (MCP readOnlyHint) */
     public Command readOnly() { readOnly = true; return this; }
+    /** 설정을 바꾸는 명령: 화면과 MCP 에서 같이 와도 하나씩 돈다 ({@link Commands#run}). 사람을 기다리는 일은 몸통에서 하지 않는다 */
+    public Command inTurn() { inTurn = true; return this; }
     public Command task() { run = Run.TASK; return this; }
     public Command scheduled() { run = Run.SCHEDULED; return this; }
     public Command body(Body b) { body = b; return this; }
@@ -80,6 +82,7 @@ public final class Command {
     public String description() { return description; }
     public List<Param> params() { return Collections.unmodifiableList(params); }
     public boolean isDangerous() { return dangerous; }
+    public boolean isInTurn() { return inTurn; }
     public boolean isReadOnly() { return readOnly; }
     public Run run() { return run; }
     Body body() { return body; }

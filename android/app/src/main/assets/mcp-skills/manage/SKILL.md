@@ -4,7 +4,7 @@ description: Pocketop(폰으로 외부 모니터를 작업용 컴퓨터처럼 �
 ---
 # Pocketop 설정·관리
 
-Pocketop 의 폰 화면에는 손으로 바로 누를 것만 있다. 설정·관리는 MCP 서버 `deck` 의 도구로 한다. 도구 이름은 `mcp__deck__<이름>` 이다.
+Pocketop 의 폰 화면에는 손으로 바로 누를 것과 자주 쓰는 설정(홈의 '설정' 타일: 모양, 정보)이 있다. 나머지 설정·관리는 MCP 서버 `deck` 의 도구로 한다. 도구 이름은 `mcp__deck__<이름>` 이다.
 
 ## 늘 이 순서로
 1. `deck_status` 로 지금 상태를 본다 (판, 모니터 앱, 우분투, 업데이트, 기준 화면, 문라이트, 사람의 답을 기다리는 일).
@@ -24,7 +24,8 @@ Pocketop 의 폰 화면에는 손으로 바로 누를 것만 있다. 설정·관
 ## 설정
 - `settings_list` 가 모든 키, 지금 값, 기본값, 넣을 수 있는 값을 준다.
 - `settings_set key value` 는 바로 화면에 반영된다. `settings_reset key` 는 그 설정만, `settings_reset` 은 전부 기본값으로.
-- 자주 쓰는 키: `phoneTextSize`(폰 터미널 글자 크기 px), `lineHeight`, `cellWidth`, `termFont`, `hangulFont`, `termTheme`, `cursorShape`, `cursorBlink`, `cursorScale`, `mouseSpeed`, `hangulToggle`(한/영 키), `keepAwake`(화면 꺼져도 세션 유지), `pacesetter`(모니터를 기준 화면으로).
+- 자주 쓰는 키: `phoneTextSize`(폰 터미널 글자 크기 px), `lineHeight`, `cellWidth`, `termFont`, `hangulFont`, `termTheme`, `cursorShape`, `cursorBlink`, `cursorScale`, `mouseSpeed`, `hangulToggle`(한/영 키), `keepAwake`(화면 꺼져도 세션 유지), `pacesetter`(모니터를 기준 화면으로), `language`(앱 글의 언어), `deckColor`(폰 화면 배경색).
+- `developer_on`(`[위험]`)·`developer_off` 가 개발자 옵션을 켜고 끈다. 생체 확인 건너뛰기는 도구로 켤 수 없다.
 
 ## herdr (터미널 머신)
 Pocketop 은 머신을 기록하지 않는다. 바탕 터미널(데스크탑의 ghostty)·폰 터미널은 게스트 셸이고, 사용자가 머신 이름(게스트 `~/.ssh/config` 의 Host)을 치면 `herdr --remote <이름>` 이 뜬다 (Pocketop 이 만든 alias).

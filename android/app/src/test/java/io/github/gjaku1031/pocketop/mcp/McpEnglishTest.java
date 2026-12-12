@@ -59,17 +59,18 @@ class McpEnglishTest {
         MoonlightCommands.add(cs, null);
         PacesetterCommands.add(cs, null);
         AlertCommands.add(cs, null);
+        DeveloperCommands.add(cs, on -> { });
         assertTrue(cs.all().size() > 25);
         for (Command c : cs.all()) {
             noHangul(c.title);
             noHangul(c.description());
             noHangul(c.inputSchema().toString());
-            noHangul(Commands.approvalText(c, new JSONObject()));
+            for (boolean byHand : new boolean[]{false, true}) noHangul(Commands.approvalText(c, new JSONObject(), byHand));
         }
     }
 
     @Test void 설정의_목록과_틀린_값의_답() {
-        noHangul(run(settings(), "settings list").text);
+        noHangul(run(settings(), "settings list").text.replace("ko(한국어)", "ko"));   // 언어의 이름은 어느 언어에서나 제 이름으로 보인다
         for (String bad : new String[]{"phoneTextSize 999", "phoneTextSize x", "cursorShape x", "monitorHz 1", "termTheme x", "termFont file", "nope 1"}) {
             Reply r = run(settings(), "settings set " + bad);
             assertTrue(r.error, bad);

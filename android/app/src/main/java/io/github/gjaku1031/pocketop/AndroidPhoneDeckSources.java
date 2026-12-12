@@ -15,6 +15,7 @@ import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
+import io.github.gjaku1031.pocketop.terminal.TermTheme;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -128,7 +129,21 @@ final class AndroidPhoneDeckSources {
                 source(() -> NoticeBoard.of(AndroidNotices.of(act).notices), c -> {
                     AndroidNotices.of(act).notices.addObserver(c);
                     return () -> AndroidNotices.of(act).notices.removeObserver(c);
+                }),
+                // 설정 페이지 (#15). 저장된 값의 바뀜은 위 설정 원천이 알린다: 여기는 저장하지 않는 건너뛰기만
+                source(() -> settingsPage(act), c -> {
+                    AndroidNotices.of(act).skip.addObserver(c);
+                    return () -> AndroidNotices.of(act).skip.removeObserver(c);
                 }));
+    }
+
+    /** 설정 페이지가 읽는 값. 아무 스레드에서나 */
+    static SettingsPage.Values settingsPage(DeckActivity act) {
+        List<TermTheme> themes = new ArrayList<>(act.settings.importedThemes());
+        for (TermTheme t : TermTheme.BUILT_IN) if (themes.stream().noneMatch(x -> x.name.equals(t.name))) themes.add(t);
+        io.github.gjaku1031.pocketop.notice.UnlockSkip skip = AndroidNotices.of(act).skip;
+        return new SettingsPage.Values(act.getSharedPreferences("deck", android.content.Context.MODE_PRIVATE).getAll(), themes,
+                skip.devBuild(), skip.on(), BuildConfig.VERSION_NAME);
     }
 
     /** 소리 출력: 고른 것, 지금 실제로 나가는 곳 ({@link AudioOut#resolve}), 고를 출력 장치 (같은 열쇠는 하나만) */

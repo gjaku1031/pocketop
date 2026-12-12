@@ -30,6 +30,8 @@ final class PhoneDeckPages {
         void monitorInfo(List<MonitorSummary.Row> rows);
         /** 지난 알림 페이지를 이 줄들로 새로 만든다 (#16) */
         void notices(List<NoticeBoard.Row> rows);
+        /** 설정 페이지를 이 값으로 그린다 (#15) */
+        void settings(SettingsPage.Values v);
     }
 
     private final Screen screen;
@@ -71,6 +73,7 @@ final class PhoneDeckPages {
                 screen.notices(rows);
             }
         }
+        if (s.settings != null) screen.settings(s.settings);
     }
 
     /** 오디오 출력 페이지를 줄이 같아도 다음 그리기에 새로 만든다 (페이지를 새로 열 때: 음량 글을 지금 값으로) */

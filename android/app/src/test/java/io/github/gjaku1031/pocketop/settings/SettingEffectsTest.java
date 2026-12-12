@@ -18,6 +18,8 @@ class SettingEffectsTest {
         @Override public void monitorHz() { did.add("monitorHz"); }
         @Override public void mic() { did.add("mic"); }
         @Override public void camera() { did.add("camera"); }
+        @Override public void language() { did.add("language"); }
+        @Override public void developer() { did.add("developer"); }
     };
 
     private final SettingEffects.Screen screen = new SettingEffects.Screen() {
@@ -29,6 +31,8 @@ class SettingEffectsTest {
         @Override public void hangulFont() { did.add("화면:hangulFont"); }
         @Override public void look() { did.add("화면:look"); }
         @Override public void hangulToggle() { did.add("화면:hangulToggle"); }
+        @Override public void deckColor() { did.add("화면:deckColor"); }
+        @Override public void language() { did.add("화면:language"); }
     };
 
     @Test void 화면이_없어도_카메라_방향을_바꾸면_찍는_쪽에_반영한다() {
@@ -75,6 +79,7 @@ class SettingEffectsTest {
             @Override public void phoneTextSize() { } @Override public void spacing() { } @Override public void cursorScale() { }
             @Override public void mouseSpeed() { } @Override public void termFont() { } @Override public void hangulFont() { }
             @Override public void look() { } @Override public void hangulToggle() { }
+            @Override public void deckColor() { } @Override public void language() { }
         });
         e.changed(DeckSettings.MOUSE_SPEED);
         assertEquals(List.of("화면:mouseSpeed"), did);

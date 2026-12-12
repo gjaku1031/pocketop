@@ -3,8 +3,6 @@ package io.github.gjaku1031.pocketop.notice;
 import android.content.Context;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.BuildConfig;
-
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -25,7 +23,7 @@ public final class AndroidNotices {
 
     public final Notices notices;
     public final SystemNotice system;
-    public final UnlockSkip skip = new UnlockSkip(BuildConfig.DEBUG);
+    public final UnlockSkip skip = UnlockSkip.ofThisBuild();
 
     private AndroidNotices(Context app) {
         notices = new Notices(System::currentTimeMillis, store(new File(app.getFilesDir(), "notices.json")));

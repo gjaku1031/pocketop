@@ -43,6 +43,7 @@ class NoSecretToolTest {
         MoonlightCommands.add(cs, port(MoonlightCommands.Port.class));
         PacesetterCommands.add(cs, port(PacesetterCommands.Port.class));
         AlertCommands.add(cs, port(AlertCommands.Port.class));
+        DeveloperCommands.add(cs, port(DeveloperCommands.Port.class));
         return cs;
     }
 

@@ -50,7 +50,8 @@ class PhoneDeckGatherTest {
     private final Fake<Double> hz = new Fake<>(0.0);
     private final Fake<Boolean> wireless = new Fake<>(true);
     private final Fake<NoticeBoard> notices = new Fake<>(NoticeBoard.NONE);
-    private final List<Fake<?>> all = List.of(mcp, guest, pacer, capture, moonlight, media, toasts, app, settings, audio, mics, cams, display, hz, wireless, notices);
+    private final Fake<SettingsPage.Values> settingsPage = new Fake<>(SettingsPage.Values.NONE);
+    private final List<Fake<?>> all = List.of(mcp, guest, pacer, capture, moonlight, media, toasts, app, settings, audio, mics, cams, display, hz, wireless, notices, settingsPage);
 
     private PhoneDeckTiles.Page page = PhoneDeckTiles.Page.HOME;
     /** 메인 스레드로 넘긴 일 (시험이 돌린다) */
@@ -59,13 +60,19 @@ class PhoneDeckGatherTest {
 
     private PhoneDeckGather gather() {
         PhoneDeckGather.Sources s = new PhoneDeckGather.Sources(mcp, guest, pacer, capture, moonlight, media, toasts, app, settings,
-                audio, mics, cams, display, hz, wireless, notices);
+                audio, mics, cams, display, hz, wireless, notices, settingsPage);
         return new PhoneDeckGather(s, () -> page, posted::add);
     }
 
     /** 메인 스레드에 쌓인 일을 돌린다 */
     private void runMain() {
         while (!posted.isEmpty()) posted.remove(0).run();
+    }
+
+    @Test void 설정_값은_설정_페이지가_보일_때만_읽는다() {
+        assertNull(gather().state().settings);
+        page = PhoneDeckTiles.Page.SETTINGS;
+        assertEquals(SettingsPage.Values.NONE, gather().state().settings);
     }
 
     @Test void 읽을_값이_없는_원천은_바뀜만_알린다() {

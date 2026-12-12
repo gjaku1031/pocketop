@@ -53,7 +53,6 @@ public class TileGrid extends View {
 
     public TileGrid(Context c, Typeface iconFace) {
         super(c);
-        setBackgroundColor(BG);
         icon.setTypeface(iconFace);
         icon.setTextAlign(Paint.Align.CENTER);
         label.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
