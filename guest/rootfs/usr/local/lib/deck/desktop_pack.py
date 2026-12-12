@@ -16,6 +16,14 @@
 import os
 import sys
 
+# 글은 앱의 언어로 (#12): 앱이 DECK_LANG 을 넘기고, 없으면 LANG
+KO = next((v for v in map(os.environ.get, ("DECK_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
+
+
+def t(ko, en):
+    return ko if KO else en
+
+
 DROP_PREFIX = "droiddeck-"
 KEEP_DIVERSIONS_OF = {"droiddeck-desktop"}
 
@@ -122,7 +130,7 @@ def merge(root):
         orig_status = os.path.join(root, "usr/share/droiddeck/desktop/originals/var/lib/dpkg/status")
     for need in (os.path.join(aside, "status"), orig_status):
         if not os.path.isfile(need):
-            print("desktop_pack: 없음: " + need + " (팩을 먼저 풀어야 해요)", file=sys.stderr)
+            print("desktop_pack: " + t("없음: %s (팩을 먼저 풀어야 해요)", "missing: %s (unpack the pack first)") % need, file=sys.stderr)
             return 1
 
     cur = parse_status(os.path.join(dpkg, "status"))
@@ -132,7 +140,8 @@ def merge(root):
         with open(os.path.join(dpkg, "status"), encoding="utf-8", errors="replace") as f:
             write_atomic(backup, f.read())
     write_atomic(os.path.join(dpkg, "status"), "".join(block + "\n\n" for _, block in merged.values()))
-    print("   패키지 %d개 더함 (전체 %d), 런타임 패키지 %d개는 apt 가 필요한 것만 깜" % (len(added), len(merged), len(runtime)))
+    print(t("   패키지 %d개 더함 (전체 %d), 런타임 패키지 %d개는 apt 가 필요한 것만 깜",
+            "   %d packages added (%d in all); of %d runtime packages, apt installs only what is needed") % (len(added), len(merged), len(runtime)))
 
     div_path = os.path.join(dpkg, "diversions")
     with open(div_path, encoding="utf-8", errors="replace") as f:
@@ -144,7 +153,7 @@ def merge(root):
     all_div, extra = merge_diversions(cur_div, pack_div, added)
     if extra:
         write_atomic(div_path, "".join("%s\n%s\n%s\n" % d for d in all_div))
-    print("   diversion %d개 더함" % len(extra))
+    print(t("   diversion %d개 더함", "   %d diversions added") % len(extra))
 
     for name, target, how in (("triggers-File", os.path.join(dpkg, "triggers/File"), merge_triggers),
                               ("passwd", os.path.join(root, "etc/passwd"), merge_accounts),
@@ -153,7 +162,7 @@ def merge(root):
         lines, extra = how(cur_lines, read_lines(os.path.join(aside, name)))
         if lines != cur_lines:
             write_atomic(target, "".join(l + "\n" for l in lines))
-        print("   %s %d줄 더함" % (name, len(extra)))
+        print(t("   %s %d줄 더함", "   %s: %d lines added") % (name, len(extra)))
     return 0
 
 

@@ -27,9 +27,11 @@ class TextsTest {
     @Test void 게스트_언어는_앱_글과_같은_언어다() {
         assertEquals("ko_KR.UTF-8", GuestLanguage.lang());
         assertEquals("ko:en", GuestLanguage.language());
+        assertEquals("ko", GuestLanguage.code());
         TestTexts.use("en");
         assertEquals("en_US.UTF-8", GuestLanguage.lang());
         assertEquals("en_US", GuestLanguage.language());
+        assertEquals("en", GuestLanguage.code());
     }
 
     @Test void 따옴표_안의_빈칸은_남는다() {

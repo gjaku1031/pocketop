@@ -14,6 +14,8 @@ Java 에서는 Texts.get(R.string.이름) 으로 꺼낸다. 화면을 Canvas·Ja
 옮기는 동안(#11) 남은 것은 허용 목록 tools/ci/hangul-allow.txt 에 '<SRC 아래 경로><탭><리터럴>' 한 줄씩. 같은 리터럴이 둘이면 두 줄이다.
 목록은 줄기만 한다: 코드에서 없어진 줄이 목록에 남아 있어도 실패한다. 옮긴 뒤 --update 로 지운다 (--update 는 줄을 더하지 않는다).
 
+게스트(guest/)의 글은 guest-hangul-check.py 가 본다.
+
 usage: tools/ci/hangul-check.py [저장소 폴더 (기본 이 저장소)]   위반이면 1
        tools/ci/hangul-check.py --update [저장소 폴더]           코드에서 없어진 줄을 허용 목록에서 지운다
        tools/ci/hangul-check.py --selftest                      위반 예시 파일에서 실패하는지 (임시 폴더)

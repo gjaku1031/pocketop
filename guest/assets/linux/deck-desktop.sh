@@ -101,7 +101,7 @@ if [ -x $DT ]; then
 fi
 # 한글: Deck 이 조합하고(Ctrl+Space, 터미널과 같음) KWin 입력기 자리의 deck-ime 가 입력란에 넣는다.
 # (중첩 KWin 은 입력기에 키를 넘기지 않아 fcitx5 로는 Chrome 등 Wayland 입력란에 한글이 안 들어갔다)
-printf '[Desktop Entry]\nType=Application\nName=Pocketop 입력기\nExec=/usr/local/bin/deck-ime\nNoDisplay=true\nX-KDE-Wayland-VirtualKeyboard=true\n' > /usr/local/share/applications/deck-ime.desktop
+printf '[Desktop Entry]\nType=Application\nName=Pocketop input method\nName[ko]=Pocketop 입력기\nExec=/usr/local/bin/deck-ime\nNoDisplay=true\nX-KDE-Wayland-VirtualKeyboard=true\n' > /usr/local/share/applications/deck-ime.desktop
 kwriteconfig6 --file kwinrc --group Wayland --key InputMethod /usr/local/share/applications/deck-ime.desktop
 unset QT_IM_MODULE GTK_IM_MODULE XMODIFIERS
 # 맥 배치(#418): 위 메뉴 막대·왼쪽 독은 Plasma 갱신 스크립트 deck-mac-layout.js 가 사용자마다 한 번 만든다 (guest/rootfs, APK 가 맞춤).
@@ -131,7 +131,7 @@ mkdir -p ~/.config/autostart
 printf '[Desktop Entry]\nType=Application\nName=Pocketop plasmashell keeper\nExec=/usr/local/bin/deck-plasmashell-keeper\nNoDisplay=true\n' > ~/.config/autostart/deck-plasmashell-keeper.desktop
 # 클립보드 다리(/usr/local/bin/deck-clip-bridge, #87): 중첩 KWin 은 바깥 Deck 합성기와 클립보드를 잇지 않는다.
 # 세션이 뜬 뒤 두 합성기에 data-control 로 붙어 글을 서로 옮기고, KWin 이 끝나면 함께 끝난다
-printf '[Desktop Entry]\nType=Application\nName=Pocketop 클립보드 다리\nExec=/usr/local/bin/deck-clip-bridge\nNoDisplay=true\n' > ~/.config/autostart/deck-clip-bridge.desktop
+printf '[Desktop Entry]\nType=Application\nName=Pocketop clipboard bridge\nName[ko]=Pocketop 클립보드 다리\nExec=/usr/local/bin/deck-clip-bridge\nNoDisplay=true\n' > ~/.config/autostart/deck-clip-bridge.desktop
 # 쓰지 않는 KDE 상주 프로그램 자동 시작·화면 효과 끄기 (#312, 폰 메모리를 Deck 에): guest/rootfs 의 deck-desktop-light
 [ -x /usr/local/sbin/deck-desktop-light ] && /usr/local/sbin/deck-desktop-light
 # 세션 D-Bus 주소를 $XDG_RUNTIME_DIR/deck-session-bus 에 남긴다: 세션 밖에서 부르는 deck-toggle(⌘E 의 Chrome 앞으로, #355)이

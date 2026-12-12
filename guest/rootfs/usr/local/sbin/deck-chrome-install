@@ -4,22 +4,29 @@
 # 설치하면 Chrome 의 패키지가 Google 의 apt 저장소(/etc/apt/sources.list.d/google-chrome.sources)를 스스로 더해, 그 뒤로는 apt upgrade 로 올라간다.
 # 데스크탑에서는 Deck 설정이 들어간 /usr/local/bin/deck-chrome 으로 뜬다 (앱이 켤 때마다 넣는다).
 set -euo pipefail
+# 글은 앱의 언어로 (#12): 앱이 DECK_LANG 을 넘기고, 없으면 LANG. t·say 는 (한국어, 영어)
+case ${DECK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
+t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 URL=https://dl.google.com/linux/direct/google-chrome-stable_current_arm64.deb
 DEB=/var/cache/deck/google-chrome-stable_current_arm64.deb
 
-[ -e /usr/bin/startplasma-wayland ] || { echo "먼저 Pocketop 의 '우분투 설치·관리'에서 데스크탑을 설치하세요 (Chrome 은 데스크탑 안에서 떠요)." >&2; exit 1; }
-cat <<'T'
-Google Chrome 을 Google 서버(dl.google.com)에서 받아 설치합니다 (약 140 MB).
+[ -e /usr/bin/startplasma-wayland ] || { t "먼저 Pocketop 의 '우분투 설치·관리'에서 데스크탑을 설치하세요 (Chrome 은 데스크탑 안에서 떠요)." "Install the Ubuntu desktop in Pocketop first (Chrome runs inside the desktop)." >&2; exit 1; }
+t "Google Chrome 을 Google 서버(dl.google.com)에서 받아 설치합니다 (약 140 MB).
 
 Chrome 은 오픈소스가 아니며 Pocketop 의 일부가 아닙니다. 쓰려면 Google 의 약관에 동의해야 합니다:
   Google 서비스 약관                   https://policies.google.com/terms
   Chrome 및 ChromeOS 추가 서비스 약관   https://www.google.com/chrome/terms/
+" "This downloads Google Chrome from Google (dl.google.com) and installs it (about 140 MB).
 
-T
-read -r -p "약관을 읽었고 동의하면 '예' 를 치세요: " answer
+Chrome is not open source and is not part of Pocketop. To use it you must agree to the terms from Google:
+  Google Terms of Service                                  https://policies.google.com/terms
+  Google Chrome and ChromeOS Additional Terms of Service   https://www.google.com/chrome/terms/
+"
+ask=$(t "약관을 읽었고 동의하면 '예' 를 치세요:" "Type yes if you have read the terms and agree:")
+read -r -p "$ask " answer
 case $answer in
   예|yes|YES|Yes|y|Y) ;;
-  *) echo "설치하지 않았어요."; exit 1 ;;
+  *) t "설치하지 않았어요." "Not installed."; exit 1 ;;
 esac
 
 mkdir -p "${DEB%/*}"
@@ -28,4 +35,4 @@ mv "$DEB.part" "$DEB"
 # Google 의 서명을 apt 가 확인하는 것은 저장소가 더해진 다음 판부터다. 이 첫 파일은 HTTPS 로 dl.google.com 에서 받은 것만 믿는다
 DEBIAN_FRONTEND=noninteractive apt-get install -y "$DEB"
 rm -f "$DEB"
-echo "끝: 데스크탑의 Chrome 아이콘으로 여세요 (Alt+1)."
+t "끝: 데스크탑의 Chrome 아이콘으로 여세요 (Alt+1)." "Done: open it with the Chrome icon on the desktop (Alt+1)."

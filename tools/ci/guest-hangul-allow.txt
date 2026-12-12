@@ -1,0 +1,64 @@
+# 게스트에 남겨 두는 한국어 (#12, tools/ci/guest-hangul-check.py). 줄기만 한다: 새 글은 t 로 두 언어를 준다. 꼴: 파일<TAB>글
+# --- 옮기지 않는 것: 앱 답과 견주는 값, 한국어로 친 대답, 언어를 이미 가른 자리
+guest/assets/linux/deck-open	Pocketop 에 보냄
+guest/rootfs/usr/local/bin/sudo	Pocketop sudo: 게스트는 이미 root 라 명령을 그대로 실행합니다
+guest/rootfs/usr/local/sbin/deck-chrome-install	예|yes|YES|Yes|y|Y) ;;
+# --- 로그: 사람에게 보이는 자리에 나가지 않는다
+guest/assets/linux/deck-clip-bridge.py	): 다리 안 놓음
+guest/assets/linux/deck-clip-bridge.py	: data-control 기기가 끝남
+guest/assets/linux/deck-clip-bridge.py	: wl_seat·data-control 없음
+guest/assets/linux/deck-clip-bridge.py	: 글 읽기 시간 넘김
+guest/assets/linux/deck-clip-bridge.py	: 프로토콜 오류 
+guest/assets/linux/deck-clip-bridge.py	다리 끝: 
+guest/assets/linux/deck-clip-bridge.py	다리 놓음 (
+guest/assets/linux/deck-clip-bridge.py	다리 안 놓음: 
+guest/assets/linux/deck-clip-bridge.py	바이트
+guest/assets/linux/deck-clip-bridge.py	바이트 넘어 건너뜀
+guest/assets/linux/deck-clip-bridge.py	소켓 없음 (
+guest/assets/linux/deck-clip-bridge.py	이미 도는 중
+guest/assets/linux/deck-herdr-pty	@deck-alert 의 상대가 Pocketop 이 아님 (uid %d): 보내지 않음: %s %s
+guest/assets/linux/deck-herdr-pty	OSC %s 가 %d 바이트를 넘어 알림·제목으로 보지 않고 바깥 터미널로 흘림
+guest/assets/linux/deck-herdr-pty	Pocketop 에 닿지 못함 (
+guest/assets/linux/deck-herdr-pty	pty 를 만들지 못해 거르지 않음: 
+guest/assets/linux/deck-herdr-pty	알림 줄이 가득 차 버림: 
+guest/assets/linux/deck-herdr-pty	알림이 %d 바이트라 %d 에서 자름: %s
+guest/assets/linux/deck-ime	KWin 연결 끊김
+guest/assets/linux/deck-ime	시작
+guest/assets/linux/deck-plasmashell-keeper.sh	[deck] plasmashell 다시 띄움
+# --- 기본에서 빠져 확장으로 나갈 것 (#25: 맥 배치·상단바·패널 테마·ghostty 와 바탕 터미널·앱 토글). 확장으로 옮길 때 두 언어로
+guest/assets/linux/deck-desktop.sh	[Desktop Entry]\nType=Application\nName=Pocketop 바탕 터미널\nExec=%s\nNoDisplay=true\n
+guest/assets/linux/deck-desktop.sh	[Desktop Entry]\nType=Application\nName=Pocketop 토글: %s\nExec=/usr/local/bin/deck-toggle %s\nNoDisplay=true\n
+guest/assets/linux/deck-desktop.sh	[Desktop Entry]\nType=Application\nName=터미널\nIcon=com.mitchellh.ghostty\nExec=/usr/local/bin/deck-toggle terminal\nNoDisplay=true\n
+guest/assets/linux/deck-desktop.sh	\n# Pocketop 기본값 (#412): 알림은 폰으로만, ⌘C·⌘V. 이 줄이 읽는 값이 이 파일의 같은 키를 이깁니다: 빼거나 바꾸려면 이 줄을 지우세요\nconfig-file = ?%s\n
+guest/assets/linux/deck-layout-dedupe.py	[deck] 두 벌로 저장된 배치를 하나로: 
+guest/assets/linux/deck-layout-dedupe.py	위젯 
+guest/assets/linux/deck-layout-dedupe.py	패널 
+guest/assets/linux/deck-toggle.sh	// 모니터 ⌘E: 보통 창(탭바·주소줄)을 화면 전체로 (전체화면 F11 은 아니다)
+guest/assets/linux/deck-toggle.sh	deck-toggle: $1 창이 뜨지 않음
+guest/rootfs/usr/local/lib/deck/deck-bar-say	deck-bar-say: Pocketop 에 닿지 못함 (
+guest/rootfs/usr/local/lib/deck/deck-bar-say	deck-bar-say: Pocketop 에 닿지 못함 (
+guest/rootfs/usr/local/lib/deck/deck-bar-say	usage: deck-bar-say open <connect|machine|usage> [번호] | close
+guest/rootfs/usr/local/lib/deck/deck-desktop-term	${WINDOW_S}초 안에 ${LIMIT}번 끝나 다시 띄우지 않음 (Alt+T 나 독의 터미널 아이콘으로 다시 깨운다)
+guest/rootfs/usr/local/lib/deck/deck-desktop-term	Pocketop 바탕 터미널 (#422)
+guest/rootfs/usr/local/lib/deck/deck-desktop-term	[deck] 바탕 터미널: $*
+guest/rootfs/usr/local/lib/deck/deck-desktop-term	끔 ($OFF 이 있음)
+guest/rootfs/usr/local/lib/deck/deck-desktop-term	끔 파일이 생겨 다시 띄우지 않음
+guest/rootfs/usr/local/lib/deck/deck-desktop-term	끝남 (종료 코드 $?)
+guest/rootfs/usr/local/lib/deck/deck-desktop-term	이미 떠 있음 (pid $old): 끝나기를 기다림
+guest/rootfs/usr/share/kwin/scripts/deck-desktop-term/contents/code/main.js	Pocketop: 바탕 터미널 보이기
+guest/rootfs/usr/share/kwin/scripts/deck-desktop-term/contents/code/main.js	Pocketop: 바탕 터미널 보이기·되돌리기
+guest/rootfs/usr/share/kwin/scripts/deck-desktop-term/metadata.json	Pocketop 바탕 터미널
+guest/rootfs/usr/share/kwin/scripts/deck-desktop-term/metadata.json	Pocketop 바탕 터미널: 다른 창을 내리고 바탕 터미널을 보이고, 한 번 더 누르면 내린 창을 되돌린다
+guest/rootfs/usr/share/plasma/desktoptheme/deck/metadata.json	Pocketop: 위 막대(north) 바탕만 모니터 상단 바 색 (CRUST, 아래 1px MANTLE). 독·팝업은 기본 테마(Breeze) 모양에 Breeze Dark 색
+guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/DeckOps.qml	방금
+guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/DeckOps.qml	분 전
+guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/DeckOps.qml	시간 전
+guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/DeckOps.qml	일 전
+guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml	deck-bar: 창 닫힘 
+guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml	deck-bar: 창 열림 
+guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml	마지막 값 · 
+guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml	분 전
+guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml	연결
+guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml	일월화수목금토
+guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/metadata.json	Pocketop 모니터 상단 바와 같은 값: 붙은 머신의 연결·CPU·RAM, Claude 사용량 5h·7d
+guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/metadata.json	Pocketop 상태

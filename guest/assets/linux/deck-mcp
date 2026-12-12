@@ -16,6 +16,13 @@ import time
 SOCKET = os.environ.get("DECK_MCP_SOCKET", "/run/deck/mcp.sock")
 WAIT_SECONDS = 10   # Deck 이 다시 뜨는 동안 (업데이트 설치 직후 등)
 
+# 글은 앱의 언어로 (#12): 앱이 DECK_LANG 을 넘기고, 없으면 LANG
+KO = next((v for v in map(os.environ.get, ("DECK_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
+
+
+def t(ko, en):
+    return ko if KO else en
+
 
 def connect():
     deadline = time.monotonic() + WAIT_SECONDS
@@ -54,11 +61,12 @@ def main():
     try:
         sock = connect()
     except OSError as e:
-        print("deck-mcp: Pocketop 에 닿지 못함 (" + SOCKET + ": " + str(e) + "). Pocketop 앱이 켜져 있는지 보세요", file=sys.stderr)
+        print(t("deck-mcp: Pocketop 에 닿지 못함 (%s: %s). Pocketop 앱이 켜져 있는지 보세요",
+                "deck-mcp: can’t reach Pocketop (%s: %s). Check that the Pocketop app is running") % (SOCKET, e), file=sys.stderr)
         return 1
     if len(sys.argv) > 1 and sys.argv[1] == "--check":
         sock.close()
-        print("deck-mcp: Pocketop 에 닿음 (" + SOCKET + ")")
+        print(t("deck-mcp: Pocketop 에 닿음 (%s)", "deck-mcp: connected to Pocketop (%s)") % SOCKET)
         return 0
     threading.Thread(target=pump_in, args=(sock,), daemon=True).start()
     stdout = sys.stdout.buffer
@@ -70,7 +78,7 @@ def main():
             stdout.write(data)
             stdout.flush()
     except OSError as e:
-        print("deck-mcp: Pocketop 과의 연결이 끊김 (" + str(e) + ")", file=sys.stderr)
+        print(t("deck-mcp: Pocketop 과의 연결이 끊김 (%s)", "deck-mcp: lost the connection to Pocketop (%s)") % e, file=sys.stderr)
         return 1
     return 0
 

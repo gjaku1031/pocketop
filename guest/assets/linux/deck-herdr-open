@@ -5,7 +5,7 @@
 # PATH 로 찾아 부른다 (src/platform/linux.rs open_url). 게스트 경로가 안 풀리는 훅 밖이라, deck-herdr-ssh 처럼 게스트 ld.so·훅을
 # 직접 붙여 게스트 BROWSER(/usr/local/bin/deck-open → 모니터의 게스트 Chrome 새 탭, #355)를 띄운다.
 # 패널은 대상 머신의 것이라 localhost·127.0.0.1·0.0.0.0·[::1] 은 그 머신 이름(DECK_HERDR_TARGET = deck-herdr 의 인자)으로 바꾼다
-r=${DDNATV_ROOT:?deck-herdr-open: 게스트 환경(DDNATV_ROOT)이 없어요}
+r=${DDNATV_ROOT:?deck-herdr-open: DDNATV_ROOT is not set}
 u=$1
 t=${DECK_HERDR_TARGET:-}
 if [ -n "$t" ]; then

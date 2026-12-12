@@ -7,17 +7,25 @@ Deck 은 데스크탑(중첩 KWin)·Chrome 이 없으면 띄우고, 그 주소�
 데스크탑(KDE) 안에서는 BROWSER 가 Chrome(deck-chrome) 이라 이것을 부르지 않는다.
 사용법: deck-open <주소>
 """
+import os
 import socket
 import sys
+
+# 글은 앱의 언어로 (#12): 앱이 DECK_LANG 을 넘기고, 없으면 LANG
+KO = next((v for v in map(os.environ.get, ("DECK_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
+
+
+def t(ko, en):
+    return ko if KO else en
 
 
 def main():
     if len(sys.argv) < 2 or not sys.argv[1].strip():
-        print("사용법: deck-open <주소>", file=sys.stderr)
+        print(t("사용법: deck-open <주소>", "usage: deck-open <address>"), file=sys.stderr)
         return 2
     url = sys.argv[1].strip()
     if len(url.encode()) > 8000:   # Deck 은 한 줄 8 KB 까지 받는다 (web/GuestOpen.MAX)
-        print("deck-open: 주소가 너무 김: " + url[:200] + "…", file=sys.stderr)
+        print(t("deck-open: 주소가 너무 김: ", "deck-open: the address is too long: ") + url[:200] + "…", file=sys.stderr)
         return 1
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
@@ -26,7 +34,7 @@ def main():
             s.sendall(url.replace("\n", "").encode() + b"\n")
             answer = s.recv(512).decode(errors="replace").strip()
     except OSError as e:
-        print("deck-open: Pocketop 에 닿지 못함 (" + str(e) + "): " + url, file=sys.stderr)
+        print(t("deck-open: Pocketop 에 닿지 못함 (%s): ", "deck-open: can’t reach Pocketop (%s): ") % e + url, file=sys.stderr)
         return 1
     if answer != "Pocketop 에 보냄":
         print("deck-open: " + answer, file=sys.stderr)

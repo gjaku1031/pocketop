@@ -11,7 +11,16 @@ public final class GuestLanguage {
     /** 앱이 출력을 읽는 게스트 명령의 LANG */
     public static final String FIXED = "en_US.UTF-8";
 
+    /**
+     * 게스트 스크립트가 제 글의 언어를 고르는 변수 (#12): {@link #code}. 앱이 출력을 읽는 명령에도 넘긴다.
+     * LANG 을 바꾸지 않으므로 apt·tar 의 글은 영어로 남고, 설치 단계 이름처럼 앱이 그대로 보이는 글만 따라온다
+     */
+    public static final String VARIABLE = "DECK_LANG";
+
     private GuestLanguage() { }
+
+    /** {@link #VARIABLE} 의 값: "ko"·"en" */
+    public static String code() { return Texts.locale().getLanguage(); }
 
     /** {@code LANG}: "ko_KR.UTF-8" */
     public static String lang() { return name(Texts.locale()) + ".UTF-8"; }

@@ -4,11 +4,14 @@
 # 앱이 푸는 규칙은 android 의 guest/DesktopPack.java: 이미 있는 파일은 덮지 않고, dpkg 상태·계정 파일은 /var/lib/deck/pack/ 에
 # 따로 꺼내 두며, Valve 자산은 풀지 않는다.
 set -euo pipefail
+# 글은 앱의 언어로 (#12): 앱이 DECK_LANG 을 넘기고, 없으면 LANG. t·say 는 (한국어, 영어)
+case ${DECK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
+t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 export DEBIAN_FRONTEND=noninteractive
 PACK_ID=${1:-unknown}
 ASIDE=/var/lib/deck/pack
 DEBS=/var/cache/deck/debs
-say() { printf '== %s\n' "$*"; }
+say() { printf '== '; t "$@"; }
 
 # DroidDeck 이 다시 빌드한 Mesa (Droid-Deck/DroidDeck-Components 릴리스 ubuntu-r1-rc7 의 자산, 우분투 Mesa 26.0.8 + zink 수정).
 # 팩의 KWin·Chrome 이 zink 로 그릴 때 쓴다. Vulkan 드라이버는 따로 넣는 DD-Turnip 이라 mesa-vulkan-drivers 는 우분투 것 그대로.
@@ -29,21 +32,21 @@ EXTRA=(pulseaudio pulseaudio-utils dbus-x11 xdg-utils fonts-noto-color-emoji)
 HOLD=(kwin-common kwin-data kwin-wayland libkwin6 libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
 
 if [ -s "$ASIDE/status" ]; then
-  say "1/6 패키지 목록 합치기"
+  say "1/6 패키지 목록 합치기" "1/6 Merging package lists"
   python3 /usr/local/lib/deck/desktop_pack.py merge
   # 합쳤으면 꺼내 둔 것을 지운다: 다시 돌 때 또 합치지 않고, 그 사이 apt 가 바꾼 상태를 되돌리지 않는다
   rm -rf "$ASIDE"
 elif [ -e /usr/bin/startplasma-wayland ]; then
-  say "1/6 패키지 목록은 이미 합쳤음"
+  say "1/6 패키지 목록은 이미 합쳤음" "1/6 Package lists already merged"
 else
-  echo "데스크탑 팩이 풀려 있지 않아요 (앱의 '데스크탑 설치'로 받으세요)" >&2
+  t "데스크탑 팩이 풀려 있지 않아요 (앱의 '데스크탑 설치'로 받으세요)" "The desktop pack isn’t unpacked (get it with Install Ubuntu desktop in the app)" >&2
   exit 1
 fi
 
-say "2/6 Pocketop 기본 모양 (Breeze Dark)"
+say "2/6 Pocketop 기본 모양 (Breeze Dark)" "2/6 Pocketop default look (Breeze Dark)"
 cp -a /usr/local/share/deck/desktop-overlay/. /
 
-say "3/6 Mesa 받기"
+say "3/6 Mesa 받기" "3/6 Downloading Mesa"
 mkdir -p "$DEBS"
 debs=()
 for entry in "${MESA[@]}"; do
@@ -56,7 +59,7 @@ for entry in "${MESA[@]}"; do
   debs+=("$DEBS/$name")
 done
 
-say "4/6 빠진 패키지 채우기 (DroidDeck 런타임에만 있던 것을 우분투 저장소에서)"
+say "4/6 빠진 패키지 채우기 (DroidDeck 런타임에만 있던 것을 우분투 저장소에서)" "4/6 Adding missing packages (from the Ubuntu archive)"
 # 지난번에 도중에 앱이 죽었으면 dpkg 가 반쯤 깐 패키지를 남긴다: 먼저 마무리한다 (의존성이 아직 없는 것은 아래 --fix-broken 이 고친다)
 dpkg --configure -a || true
 # 아래 apt·dpkg 가 도중에 실패해도 hold 가 풀린 채 남지 않게 끝날 때 다시 건다 (dpkg -i 는 hold 를 지운다).
@@ -86,7 +89,7 @@ if [ "$(cat "$MESA_STAMP" 2>/dev/null)" != "$mesa_now" ]; then
 fi
 apt-mark hold "${HOLD[@]}" >/dev/null
 
-say "5/6 Firefox 빼기, 기본 터미널 ghostty"
+say "5/6 Firefox 빼기, 기본 터미널 ghostty" "5/6 Removing Firefox, ghostty as the default terminal"
 apt-get purge -y firefox >/dev/null 2>&1 || true
 rm -f /etc/apt/sources.list.d/mozilla.sources /etc/apt/preferences.d/mozilla /etc/apt/apt.conf.d/20auto-upgrades /etc/apt/apt.conf.d/50unattended-upgrades
 # 터미널은 ghostty 하나: Konsole(#209, konsole-kpart 는 Dolphin·Kate 터미널 패널용으로 남김)과
@@ -95,10 +98,10 @@ if apt-get install -y --no-install-recommends ghostty >/dev/null; then
   for p in konsole foot; do apt-get purge -y "$p" >/dev/null 2>&1 || true; done
   update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/ghostty 60 >/dev/null
 else
-  echo "   ghostty 설치 실패: 나중에 apt-get install ghostty"
+  t "   ghostty 설치 실패: 나중에 apt-get install ghostty" "   Couldn’t install ghostty: run apt-get install ghostty later"
 fi
 
-say "6/6 라이브러리 경로·캐시"
+say "6/6 라이브러리 경로·캐시" "6/6 Library paths and caches"
 /usr/local/sbin/deck-runpath-sync --force || true
 update-mime-database /usr/share/mime >/dev/null 2>&1 || true
 glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
@@ -118,4 +121,4 @@ if [ -s "$MARK" ]; then
 fi
 printf 'pack=%s\nkde=%s\nkwin=%s\nmesa=%s\n' "$PACK_ID" "$kde" "$(dpkg-query -W -f='${Version}' kwin-wayland 2>/dev/null)" "${MESA_URL##*/}" > "$MARK.new"
 mv "$MARK.new" "$MARK"
-say "끝: 데스크탑 $PACK_ID (KDE $kde, Mesa ${MESA_URL##*/})"
+say "끝: 데스크탑 $PACK_ID (KDE $kde, Mesa ${MESA_URL##*/})" "Done: desktop $PACK_ID (KDE $kde, Mesa ${MESA_URL##*/})"

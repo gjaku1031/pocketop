@@ -79,7 +79,7 @@ if (open(my $c, '<', $CONF)) { local $/; $old = <$c> // ''; close $c; }
 if ($new ne $old) {
     open(my $c, '>', $CONF) or die "deck-runpath-sync: $CONF: $!\n";
     print $c $new; close $c;
-    print STDERR "deck-runpath-sync: " . scalar(keys %dirs) . " RUNPATH 디렉터리\n";
+    print STDERR "deck-runpath-sync: " . scalar(keys %dirs) . " RUNPATH directories\n";
 }
 system('ldconfig');
 system('mkdir', '-p', '/var/lib/deck');

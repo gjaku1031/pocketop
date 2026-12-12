@@ -441,6 +441,7 @@ public final class LinuxRuntime {
         e.put("SHELL", "/bin/bash");
         e.put("PATH", PATH);
         e.put("LANG", GuestLanguage.FIXED);   // 앱이 출력을 읽는 명령. 사람이 보는 터미널·데스크탑은 기기 언어 (env, GuiService.guestEnv)
+        e.put(GuestLanguage.VARIABLE, GuestLanguage.code());   // Pocketop 스크립트의 글만 앱 언어로 (#12)
         e.put("TERM", "xterm-256color");
         e.put("COLORTERM", "truecolor");
         e.put("TMPDIR", "/tmp");

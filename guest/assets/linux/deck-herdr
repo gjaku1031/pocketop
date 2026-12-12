@@ -19,6 +19,9 @@
 # CLI(`herdr workspace list`, 패널 안 에이전트의 `herdr pane report-agent`) 모두 같은 껍데기를 거친다.
 # `deck-herdr <머신>` 은 `herdr --remote <머신>` 과 같다 (alias·연결 버튼이 부름).
 # `herdr --remote <머신>` 을 직접 쳐도 머신에 붙은 것으로 적는다 (#377: 표시가 없으면 연결 창이 셸로 보고 글자를 친다).
+# 글은 앱의 언어로 (#12): 앱이 DECK_LANG 을 넘기고, 없으면 LANG. t·say 는 (한국어, 영어)
+case ${DECK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
+t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 case ${0##*/} in
   herdr)
     target=
@@ -26,7 +29,7 @@ case ${0##*/} in
     ;;
   *)
     if [ -z "$1" ]; then
-      echo "사용법: deck-herdr <머신 이름>" >&2
+      t "사용법: deck-herdr <머신 이름>" "usage: deck-herdr <machine name>" >&2
       exit 2
     fi
     target=$1
@@ -37,7 +40,8 @@ esac
 home=${HOME:-/home/ubuntu}
 herdr=$home/.local/bin/herdr
 if [ ! -x "$herdr" ]; then
-  echo "deck-herdr: $herdr 가 없어요 (Pocketop 이 켤 때 GitHub 에서 받아요: 망을 확인하고 Pocketop 을 다시 켜 보세요)" >&2
+  t "deck-herdr: $herdr 가 없어요 (Pocketop 이 켤 때 GitHub 에서 받아요: 망을 확인하고 Pocketop 을 다시 켜 보세요)" \
+    "deck-herdr: $herdr is missing (Pocketop downloads it from GitHub when it starts: check the network and restart Pocketop)" >&2
   exit 127
 fi
 TERM_PROGRAM=iTerm.app
@@ -121,7 +125,8 @@ fi
 if [ -n "$target" ] && command -v ssh >/dev/null 2>&1; then
   seen=${XDG_CACHE_HOME:-$home/.cache}/deck/herdr-delivery-$target
   if [ "$(cat "$seen" 2>/dev/null)" = missing ]; then
-    echo "deck-herdr: 폰 알림을 받으려면 $target 의 ~/.config/herdr/config.toml 에 [ui.toast] delivery = \"terminal\" 을 넣으세요" >&2
+    t "deck-herdr: 폰 알림을 받으려면 $target 의 ~/.config/herdr/config.toml 에 [ui.toast] delivery = \"terminal\" 을 넣으세요" \
+      "deck-herdr: to get notifications on the phone, add [ui.toast] delivery = \"terminal\" to ~/.config/herdr/config.toml on $target" >&2
   fi
   (
     if conf=$(timeout 5 ssh -o BatchMode=yes -o ConnectTimeout=3 -o LogLevel=ERROR "$target" 'cat ~/.config/herdr/config.toml 2>/dev/null || true' 2>/dev/null </dev/null); then

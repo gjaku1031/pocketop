@@ -198,7 +198,7 @@ def spawn(argv, rows=30, cols=100, env=None):
     pid, master = pty.fork()
     if pid == 0:
         fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
-        e = dict(os.environ, DECK_ALERT_SOCKET=deck.name, XDG_CACHE_HOME="/nonexistent-cache")
+        e = dict(os.environ, DECK_ALERT_SOCKET=deck.name, XDG_CACHE_HOME="/nonexistent-cache", DECK_LANG="en")
         e.pop("DECK_TERM", None)   # 창 제목 표시는 시험이 준 때만
         e.update(env or {})
         try:
@@ -305,7 +305,7 @@ check(os.WIFEXITED(status) and os.WEXITSTATUS(status) == 128 + 15, "시그널로
 
 pid, master = spawn(["/nonexistent/herdr"])
 buf, status = drain(master, pid)
-check(os.WEXITSTATUS(status) == 127 and "띄우지 못함".encode() in buf, "명령이 없으면 127")
+check(os.WEXITSTATUS(status) == 127 and "can’t start /nonexistent/herdr".encode() in buf, "명령이 없으면 127")
 
 # Deck 이 없어도 herdr 화면은 막히지 않는다
 pid, master = spawn([sys.executable, "-c", "import os; os.write(1, b'x\\x1b]9;a\\x07y\\n')"],
