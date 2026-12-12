@@ -34,6 +34,9 @@ async def probe(ip, port, gate, wait):
         except (OSError, asyncio.TimeoutError):
             return None
         try:
+            # 이 컴퓨터(127.0.0.1)를 훑으면 커널이 고른 출발 포트가 닫힌 그 포트와 같아져 자기와 이어질 때가 있다: 보낸 CNXN 이 답으로 온다
+            if w.get_extra_info("sockname") == w.get_extra_info("peername"):
+                return None
             w.write(HELLO)
             await w.drain()
             head = await asyncio.wait_for(r.readexactly(24), wait)
