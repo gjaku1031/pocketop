@@ -3,7 +3,7 @@
   "apiVersion": 1,
   "id": "example.hello-widgets",
   "name": { "en": "Hello widgets", "ko": "위젯 예제" },
-  "summary": { "en": "One widget for each of the five shapes", "ko": "위젯 모양 다섯 가지를 하나씩" },
+  "summary": { "en": "One widget for each of the seven shapes", "ko": "위젯 모양 일곱 가지를 하나씩" },
   "author": { "name": "Example Author" },
   "version": "1.0.0",
   "license": "MIT",
@@ -48,6 +48,20 @@
       "slot": "deck-top",
       "shape": "chip",
       "source": { "builtin": "battery" }
+    },
+    {
+      "id": "phone",
+      "slot": "deck-side",
+      "shape": "bars",
+      "source": { "builtin": "phone-usage" }
+    },
+    {
+      "id": "hosts",
+      "slot": "deck-side",
+      "shape": "list",
+      "label": { "en": "Hosts", "ko": "머신" },
+      "source": { "cmd": ["hello-value", "hosts"] },
+      "every": 60
     }
   ]
 }

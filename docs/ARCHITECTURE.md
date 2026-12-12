@@ -178,6 +178,18 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 **클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다.
 
+**위젯** (`widget/`, [규격](extension-spec.md) 3.6, [ADR-0045](adr/0045-widgets-engine-parts-and-layout.md)): 폰 덱 오른쪽 칸과 머리줄 끝의 값. 앱의 것과 확장의 것이 같은 선언(`Widget`)이다.
+
+```
+DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets ─▶ WidgetRows ─▶ 뷰 (TextView · UsageView · GraphView · BatteryView)
+                                                          ▲ 값
+앱에 든 원천 (WidgetSources: 시계 · 배터리 · 폰 사용량) ─▶ WidgetEngine ◀─ CommandRunner (게스트 명령) ─▶ GuestOutput
+```
+
+- 언제 읽고 멈추는지는 `WidgetEngine` 하나가 정한다. 안드로이드 클래스를 쓰지 않아 단위 시험이 시계를 손으로 돌린다.
+- 폰 사용량은 폰 전체 CPU·GPU·표면 온도를 앱이 읽을 수 없어 셸 권한으로 읽는다 (`usage/UsageSampler`). 그 값을 쓰는 위젯이 보일 때만 돈다.
+- 확장이 선언한 위젯은 `PhoneWidgets.declare` 로 받는다. 아직 부르는 곳이 없다.
+
 **확장 엔진** (`/usr/local/lib/deck/ext_engine.py`, [규격](extension-spec.md) 5장, [ADR-0036](adr/0036-extension-engine-records-and-apt.md)): 확장을 깔고 지우는 일 가운데 우분투 안에서 하는 것. 하기 전에 기록부터 써서(`~/.local/state/pocketop/engine/`) 어디서 끊겨도 `recover` 가 되돌리거나 끝낸다. 누구 것인지 확실하지 않은 파일(패키지의 파일, 설치 뒤 바뀐 파일, 링크 너머)은 지우지 않고 답에 알린다. 답은 JSON 한 줄이고 사람에게 보일 글은 없다. 시험은 `tools/rootfs/ext-engine-test.sh` (버리는 우분투 컨테이너에서 진짜 apt 로).
 
 **확장 설치** (`extension/`, [ADR-0041](adr/0041-extension-model-one-consent-gate.md)): 묶음을 검사하고, 사람에게 묻고, 허용받은 것만 엔진에 넘긴다.
@@ -202,7 +214,7 @@ main 의 extensions/index.json ─▶ CI (ext-index.yml): manifest 끼우기·�
 ```
 
 - 확인되지 않은 공식 목록은 쓰지 않는다. 마지막으로 확인된 것을 계속 쓰고 까닭을 `Catalog.View.problem` 에 남긴다.
-- 화면(마켓)과 설치 쪽이 부르는 일은 아직 잇지 않았다 (#34, #38).
+- 화면(마켓)과 설치 쪽이 부르는 일은 아직 잇지 않았다 (#38).
 
 ## 확장으로 나갈 것
 
@@ -211,4 +223,3 @@ main 의 extensions/index.json ─▶ CI (ext-index.yml): manifest 끼우기·�
 - 데스크탑 손질 `deck-desktop-tweaks.sh` 전부: 바탕 터미널(`deck-desktop-term`), 데스크탑 위 막대(`ui/DesktopBar`, `DesktopBarFeed`), 맥 배치, 앱 토글 단축키
 - 터미널 머신과 herdr (`connect/`, `herdr/`, `guest/assets/linux/deck-herdr*`)
 - Claude 사용량 (`usage/GuestClaudeUsage`, `tools/usage`)
-- 폰 사용량 패널(`UsagePanel`, `usage/UsageSampler`)은 위젯이 된다. 폰 전체 CPU·GPU·표면 온도는 앱이 읽을 수 없어 셸 권한으로 읽는다

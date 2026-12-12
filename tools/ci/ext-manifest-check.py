@@ -661,7 +661,7 @@ def selftest():
         seen["source"] |= {next(iter(w["source"])) for w in m.get("widgets", [])}
         seen["mode"] |= {f.get("mode", "own") for f in m["permissions"].get("files", [])}
         seen["setting"] |= {s["type"] for s in m.get("settings", [])}
-    want = {"action": {"guest", "terminal", "monitor", "builtin"}, "shape": {"text", "bar", "icon", "graph", "chip"},
+    want = {"action": {"guest", "terminal", "monitor", "builtin"}, "shape": {"text", "bar", "icon", "graph", "chip", "bars", "list"},
             "mode": {"own", "block", "restore"}, "setting": {"toggle", "choice", "number", "text", "image", "action", "builtin"},
             "source": {"cmd", "builtin"}, "ubuntu": {"none", "base", "desktop"}}
     for k in want:

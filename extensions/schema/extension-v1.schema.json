@@ -122,7 +122,7 @@
         "properties": {
           "id": { "$ref": "#/$defs/name" },
           "slot": { "enum": ["deck-side", "deck-top", "desktop-bar-start", "desktop-bar-end", "desktop"] },
-          "shape": { "enum": ["text", "bar", "icon", "graph", "chip"] },
+          "shape": { "enum": ["text", "bar", "icon", "graph", "chip", "bars", "list"] },
           "label": { "$ref": "#/$defs/text24" },
           "source": {
             "oneOf": [
