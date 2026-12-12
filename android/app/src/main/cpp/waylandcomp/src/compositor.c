@@ -1452,7 +1452,7 @@ static void surface_drop_idle(struct surface *s) {
     if (buffer) send_buffer_release(buffer);
 }
 
-/* Deck: (Pocketop #114) 커서 dmabuf 는 읽자마자 돌려주지 않고 다음 버퍼가 붙을 때까지 쥔다. 바로 돌려주면 중첩 KWin 이 다음 장을
+/* Deck: (Pocketop #114, F-59) 커서 dmabuf 는 읽자마자 돌려주지 않고 다음 버퍼가 붙을 때까지 쥔다. 바로 돌려주면 중첩 KWin 이 다음 장을
  * 같은 버퍼에 그리는데, KWin(6.6 WaylandCursor::update)은 버퍼가 같으면 commit 하지 않으면서 버퍼는 잠가 둔다. 돌려줄 commit 이
  * 없어 그 버퍼는 영영 잠기고 KWin 은 새 버퍼를 만든다: 두 장에 하나씩 새어 fd 한도에서 데스크탑이 죽고, 그 장의 커서 그림도 안 온다.
  * SHM 은 베껴 왔으니 그대로 바로 돌려준다 */

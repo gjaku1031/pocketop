@@ -117,6 +117,14 @@
 - 대처: `GuiService` 가 붙을 때 -1 을 준다. 버퍼 27장.
 - 교훈: DroidDeck 부품을 가져올 때는 **DroidDeck 이 그것을 어떻게 초기화하는지**부터 견준다.
 
+<a id="f-59"></a>
+### F-59. 화면 전체가 계속 다시 그려지면 몇 분 만에 데스크탑이 죽는다 (커서 버퍼가 샘)
+- 증상: 모니터가 안내 없이 검어진다. 컴포지터 로그는 `no gralloc buffer matches … 40x40` 이 쌓이다 `OUT_OF_DEVICE_MEMORY`, `file descriptor expected`, `disconnected: kwin_wayland` 로 끝난다.
+- 원인: 중첩 KWin(6.6)의 `WaylandCursor::update` 는 커서 버퍼가 앞과 같으면 commit 하지 않는데, 그 전에 `importBuffer` 가 이미 버퍼를 잠갔다. 컴포지터가 커서 버퍼를 읽자마자 돌려주면 KWin 은 같은 버퍼를 또 집고, commit 이 없으니 돌려받을 일도 없다. 커서를 다시 그리는 장 둘에 버퍼 하나가 영영 잠긴다.
+- 얼마나: 120fps 로 화면 전체를 다시 그릴 때 컴포지터의 fd 가 초당 약 116개 늘어 4분 반이면 한도(32768)에 닿는다. 개요를 한 번 여닫을 때 약 56개. 글 스크롤, 120fps 로 그리는 작은 창, 포인터 움직임은 0.
+- 대처: 커서 dmabuf 를 다음 버퍼가 붙을 때까지 쥔다 (`compositor.c` 의 `cursor_hold_buffer`). KWin 은 버퍼 둘을 번갈아 쓴다. 한도를 올리는 것은 죽는 때만 미룬다.
+- 확인하는 법: KWin 의 `showfps` 효과를 켜고 컴포지터(`:wayland`)와 `kwin_wayland` 의 `/proc/<pid>/fd` 수를 센다.
+
 <a id="f-04"></a>
 ### F-04. plasmashell·Chrome 이 아무 말 없이 죽는다
 - 원인: PipeWire 클라이언트가 실시간 예산 0 을 `RLIMIT_RTTIME` 으로 걸고 자식이 물려받는다. 실시간 스레드가 생기면 커널이 SIGKILL 한다. `/proc/<pid>/limits` 의 `Max realtime timeout 0` 으로 안다.
