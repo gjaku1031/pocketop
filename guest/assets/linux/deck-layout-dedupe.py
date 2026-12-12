@@ -67,10 +67,10 @@ def shape(groups, path):
 
 
 def order(groups, panel):
-    """그 패널의 위젯 번호들, 보이는 차례로 (AppletOrder 에 없는 것은 뒤에)"""
+    """그 패널의 위젯 번호들, 보이는 차례로 한 번씩 (AppletOrder 에 없는 것은 뒤에)"""
     have = children(groups, panel + ("Applets",))
     said = (value(groups, panel + ("General",), "AppletOrder") or "").split(";")
-    first = [a for a in said if a in have]
+    first = [a for a in dict.fromkeys(said) if a in have]
     return first + [a for a in have if a not in first]
 
 

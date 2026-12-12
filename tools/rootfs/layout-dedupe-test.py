@@ -87,6 +87,9 @@ class Dedupe(unittest.TestCase):
                 self.setUp()
                 self.same(dock(43, 44) + other, view(43) + views)
 
+    def test_차례에_같은_번호가_두_번_있어도_하나뿐인_위젯은_둔다(self):
+        self.same(TOP_ONE.replace("AppletOrder=27;30;45", "AppletOrder=27;30;45;45"), view(25))
+
     def test_한_번만_한다(self):
         self.same(DESKTOP + TOP_ONE, view(25))
         layout = DESKTOP + TOP_TWO

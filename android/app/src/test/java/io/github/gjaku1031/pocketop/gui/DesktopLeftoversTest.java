@@ -39,6 +39,17 @@ class DesktopLeftoversTest {
         assertEquals(new TreeSet<>(java.util.List.of(10, 11, 12, 13)), new TreeSet<>(DesktopLeftovers.find(proc)));
     }
 
+    @Test void 사용자가_데스크탑_안에서_띄운_버스는_둔다() throws Exception {
+        process(10, true, "dbus-run-session", "--", "bash", "-c", "exec startplasma-wayland");
+        process(11, true, "dbus-daemon", "--nofork", "--session");
+        process(20, true, "dbus-run-session", "--", "make", "test");
+        process(21, true, "dbus-daemon", "--nofork", "--session");
+        for (int user : new int[]{20, 21}) {
+            Files.write(proc.resolve(user + "/environ"), "DD_DESKTOP=1\0DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/dbus-x\0".getBytes());
+        }
+        assertEquals(new TreeSet<>(java.util.List.of(10, 11)), new TreeSet<>(DesktopLeftovers.find(proc)));
+    }
+
     @Test void 표시는_deck_desktop_이_내는_것이다() throws Exception {
         String script = new String(Files.readAllBytes(Paths.get("../../guest/assets/linux/deck-desktop.sh")));
         assertTrue(script.contains("export KWIN_USE_OVERLAYS=0 " + DesktopLeftovers.MARK + " "));
