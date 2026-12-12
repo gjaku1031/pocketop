@@ -671,6 +671,7 @@
     <string name="deck_quit_blocked">Busy: %1$s — tap again when it’s done</string>
     <string name="deck_quit_ubuntu">Ubuntu install</string>
     <string name="deck_quit_backup">Pocketop backup</string>
+    <string name="deck_quit_extension">Installing an extension</string>
 
     <!-- 무선 디버깅을 바꾸지 못한 까닭 (pacesetter/WirelessDebugging) -->
     <string name="wireless_no_permission">No permission</string>
@@ -1031,6 +1032,7 @@
 
     <!-- 백업 (guest/Backup*): 진행 줄과 실패 -->
     <string name="backup_busy">Another backup is still running. Call this again when it’s done</string>
+    <string name="backup_extension_busy">An extension is being installed. Call this again when it is done</string>
     <string name="backup_needs_screen">Open Pocketop on the phone once, then call this again (the Ubuntu desktop has to be closed first, and that needs Pocketop open on the phone)</string>
     <string name="backup_export_failed">Couldn’t export the backup</string>
     <string name="backup_import_failed">Couldn’t import the backup</string>
@@ -1457,4 +1459,52 @@
     <string name="ext_fit_wireless">Needs wireless debugging. Turn it on in developer options and pair it with Pocketop</string>
     <string name="ext_fit_depends">Needs another extension first: %1$s (%2$s)</string>
     <string name="ext_fit_assets">Extensions with separate downloads can not be installed yet</string>
+
+    <!-- 확장을 까는 일의 끝과 알림 (extension/Extensions, EngineText) -->
+    <string name="ext_done">Installed the extension %1$s</string>
+    <string name="ext_failed">Could not install the extension: %1$s</string>
+    <string name="ext_undone">Ubuntu is back to how it was before</string>
+    <string name="ext_undo_later">A half-done install is left. Pocketop will undo it the next time it starts</string>
+    <string name="ext_and_more">%1$s and %2$d more</string>
+    <string name="ext_why_busy">Another extension task is still running. Try again when it is done</string>
+    <string name="ext_why_other_work">%1$s is running. Try again when it is done</string>
+    <string name="ext_why_denied">You did not allow it</string>
+    <string name="ext_why_expired">Stopped because there was no answer</string>
+    <string name="ext_why_cancelled">Cancelled</string>
+    <string name="ext_why_lost">Android stopped the installer in Ubuntu. Try again</string>
+    <string name="ext_why_installed">It is already installed (%1$s)</string>
+    <string name="ext_why_not_installed">It is not installed</string>
+    <string name="ext_why_command">The terminal already has a command with that name: %1$s</string>
+    <string name="ext_why_exists">A file the extension wants to create is already there: %1$s</string>
+    <string name="ext_why_forbidden">Extensions can not write there: %1$s</string>
+    <string name="ext_why_app_file">Extensions can not change files of Pocketop: %1$s</string>
+    <string name="ext_why_overlap">The installed extension %2$s uses the same file: %1$s</string>
+    <string name="ext_why_folder">There is a folder where a file should be: %1$s</string>
+    <string name="ext_why_apt">Could not install the packages. Check the internet connection and the free space on the phone: %1$s</string>
+    <string name="ext_why_query">Could not read the package list of Ubuntu. Try again in a moment</string>
+    <string name="ext_why_packages">A script of the extension removed or changed packages that were already there: %1$s</string>
+    <string name="ext_why_script">The install script of the extension failed (code %1$s)</string>
+    <string name="ext_why_timeout">The install script of the extension did not finish in 60 minutes</string>
+    <string name="ext_why_changed">The files of the extension changed after you allowed it</string>
+    <string name="ext_why_unknown_state">A newer Pocketop left this extension half done. Update Pocketop</string>
+    <string name="ext_note_undeclared_file">Files written outside what was declared: %1$s</string>
+    <string name="ext_note_undeclared_package">Packages that were not declared: %1$s</string>
+    <string name="ext_note_touched">Files changed without being declared (can not be put back): %1$s</string>
+    <string name="ext_note_unknown">A script of the extension may have left files outside what was declared</string>
+    <string name="ext_note_file_left">File left in place: %1$s</string>
+    <string name="ext_note_file_failed">File that could not be put back: %1$s</string>
+    <string name="ext_note_original">(as it was before: %1$s)</string>
+    <string name="ext_note_aside">The changed version of %1$s was moved to %2$s</string>
+    <string name="ext_note_backup">The copies from before the install are kept here: %1$s</string>
+    <string name="ext_note_package_left">Packages left in place: %1$s</string>
+    <string name="ext_note_package_back">Packages installed again: %1$s</string>
+    <string name="ext_note_package_lost">Packages that could not be put back: %1$s</string>
+    <string name="ext_note_packages_unknown">Packages were left alone because there is no list from before the install</string>
+    <string name="ext_note_reload">The reload script of the extension failed (code %1$s)</string>
+    <string name="ext_note_uninstall">The uninstall script of the extension failed (code %1$s)</string>
+    <string name="ext_note_step">Part of the removal could not be finished</string>
+    <string name="ext_recovered_title">Cleaned up an interrupted extension task</string>
+    <string name="ext_recovered_install">The install was cut off and has been undone: %1$s %2$s</string>
+    <string name="ext_recovered_removal">Finished a removal that was cut off: %1$s %2$s</string>
+    <string name="ext_recovered_unknown">Left alone because a newer Pocketop was working on it: %1$s %2$s</string>
 </resources>

@@ -28,7 +28,7 @@ class GuestInstallResumeTest {
     private final Context app = new ContextWrapper(null) {
         @Override public File getFilesDir() { return files; }
     };
-    private final GuestInstall gi = new GuestInstall(app, () -> { }, started::add, work);
+    private final GuestInstall gi = new GuestInstall(app, () -> { }, started::add, work, () -> false);
 
     private void left(Job j, boolean keepHome, int tries) throws IOException { new JobRecord(j, keepHome, tries).write(files); }
 
@@ -86,7 +86,7 @@ class GuestInstallResumeTest {
         assertEquals(Job.BASE, gi.job());
 
         put("linuxfs/usr/bin/bash");
-        GuestInstall next = new GuestInstall(app, () -> { }, started::add, new GuestWork());
+        GuestInstall next = new GuestInstall(app, () -> { }, started::add, new GuestWork(), () -> false);
         left(Job.DESKTOP, false, 2);
         assertNull(next.resume());
         assertEquals(Job.DESKTOP, next.job());

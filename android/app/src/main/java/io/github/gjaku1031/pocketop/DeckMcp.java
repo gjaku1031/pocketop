@@ -588,7 +588,10 @@ final class DeckMcp {
         @Override public boolean startChrome() { return start(GuestInstall.Job.CHROME); }
         @Override public void closeDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().hold(R.string.notice_changing_ubuntu, null); }); }
         @Override public void reopenDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().release(R.string.notice_changing_ubuntu); }); }
-        @Override public String busy() { return io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.now(); }
+        @Override public String busy() {
+            String work = io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.now();
+            return work == null && ((DeckApp) app).extensions().busy() ? Texts.get(R.string.deck_quit_extension) : work;   // 확장 설치는 그 자리를 잡지 않는다
+        }
         @Override public boolean installed() { return LinuxRuntime.available(); }
         @Override public boolean replaces() { return gi().replaces(); }
         @Override public boolean stopReplace() { return gi().cancelReplace(); }

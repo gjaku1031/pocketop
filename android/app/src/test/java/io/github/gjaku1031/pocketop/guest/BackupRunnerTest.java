@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.guest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -32,6 +33,15 @@ class BackupRunnerTest {
         assertThrows(ShownFailure.class, () -> backups.tryStart(BackupRunner.Kind.RESTORE_TEST));
         assertEquals(List.of(), did, "잡기만 했다: 데스크탑·머리줄은 아직 그대로");
         first.close();
+    }
+
+    @Test void 확장을_까는_동안은_잡지_못한다() throws IOException {
+        port.extensionBusy = true;
+        assertTrue(assertThrows(ShownFailure.class, () -> backups.tryStart(BackupRunner.Kind.IMPORT)).getMessage().startsWith("확장을 설치하는 중"));
+        assertFalse(backups.busy());
+        assertNull(work.now(), "거절한 일이 자리를 쥐고 있지 않는다");
+        port.extensionBusy = false;
+        backups.tryStart(BackupRunner.Kind.IMPORT).close();
     }
 
     @Test void 잡은_동안만_바쁘다() throws IOException {

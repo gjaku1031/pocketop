@@ -46,6 +46,8 @@ final class AndroidBackupPort implements BackupRunner.Port {
         });
     }
 
+    @Override public boolean extensionBusy() { return ((DeckApp) app).extensions().busy(); }
+
     @Override public boolean holdDesktop(int why) {
         return onMain(() -> {
             Session s = Session.ifMade();

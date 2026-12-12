@@ -53,6 +53,7 @@ final class AndroidDeckQuit implements DeckQuit.Device {
     /** 메인 스레드에서 불린다 ({@link DeckQuit#press}) */
     @Override public String longWork() {
         if (io.github.gjaku1031.pocketop.guest.GuestInstall.get(app).running()) return Texts.get(R.string.deck_quit_ubuntu);
+        if (((DeckApp) app).extensions().busy()) return Texts.get(R.string.deck_quit_extension);
         String job = DeckMcp.get(app).runningJob();
         if (job != null) return job;
         if (((DeckApp) app).backups().busy()) return Texts.get(R.string.deck_quit_backup);   // 백업 진행 module (#480): 내보내기·가져오기·시험 풀기
