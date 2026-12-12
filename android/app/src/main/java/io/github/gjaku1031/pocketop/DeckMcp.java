@@ -6,9 +6,13 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.connect.MachineAlerts;
+import io.github.gjaku1031.pocketop.connect.MachineCheck;
+import io.github.gjaku1031.pocketop.connect.MachineLink;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.mcp.AlertCommands;
 import io.github.gjaku1031.pocketop.mcp.Call;
 import io.github.gjaku1031.pocketop.mcp.BackupCommands;
 import io.github.gjaku1031.pocketop.mcp.Command;
@@ -118,6 +122,7 @@ final class DeckMcp {
         BackupCommands.add(commands, ((DeckApp) app).backups(), this::restartDeck, jobs);
         MoonlightCommands.add(commands, new MoonlightPort());
         PacesetterCommands.add(commands, new PacesetterPort());
+        AlertCommands.add(commands, new AlertPort());
         McpServer server = new McpServer(commands, PhonePrompts.get(app), skills(), BuildConfig.VERSION_NAME, text("mcp/instructions.md"),
                 pool, (s, t) -> Log.w(TAG, s, t));
         socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"));
@@ -497,6 +502,13 @@ final class DeckMcp {
             List<String> all = gi().logLines();
             return String.join("\n", all.subList(Math.max(0, all.size() - lines), all.size()));
         }
+    }
+
+    // ================= 패인 알림 =================
+    private static final class AlertPort implements AlertCommands.Port {
+        @Override public List<String> machines() { return MachineCheck.hosts(); }
+        @Override public MachineAlerts read(String machine) throws IOException { return MachineLink.alerts(machine); }
+        @Override public MachineAlerts edit(String machine, boolean mute, String name) throws IOException { return MachineLink.muteAlerts(machine, mute, name); }
     }
 
     // ================= 기준 화면 =================

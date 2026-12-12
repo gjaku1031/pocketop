@@ -11,7 +11,8 @@
  *     위 막대 머신 칩 — herdr 로 마지막으로 붙은 머신(폰 터미널·바탕 터미널, #412)을 10초(창이 열리면 2초)마다 (#372).</li>
  * <li>{@link io.github.gjaku1031.pocketop.connect.MachineLines}: 연결 창의 머신 정보 줄 (#372).</li>
  * <li>{@link io.github.gjaku1031.pocketop.connect.HerdrAlert}·{@link io.github.gjaku1031.pocketop.connect.AgentList}: herdr 에이전트 알림이 어느 패인 것인지 머신의 herdr agent list 에서 찾는다 (#388).</li>
- * <li>{@link io.github.gjaku1031.pocketop.connect.AlertMute}: 머신에서 폰 알림을 끈 패인 이름들 (순수, JVM 시험).</li>
+ * <li>{@link io.github.gjaku1031.pocketop.connect.AlertMute}: 머신에서 폰 알림을 끈 패인 이름들 (순수, JVM 시험).
+ *     {@link io.github.gjaku1031.pocketop.connect.MachineAlerts}: 그 목록을 보고 고치는 명령({@code mcp.AlertCommands})이 받는 값.</li>
  * </ul>
  * 모니터 화면이 있는 동안만 읽기 전용 스크립트를 돌린다: 머신 목록은 45초(창이 열리면 5초), 머신 칩은 붙은 머신이 있을 때만 (ADR-0029 결정 7 의 예외, ADR-0031 결정 5).
  * 그리기는 {@code ui.ConnectDetail}·{@code ui.MachineDetail}, 값 모으기는 {@code DesktopBarFeed}.

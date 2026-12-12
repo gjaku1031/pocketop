@@ -56,6 +56,8 @@ On the machine where herdr runs, put pane names in `~/.config/deck/alert-mute`, 
 mkdir -p ~/.config/deck && echo 'worker-*' >> ~/.config/deck/alert-mute
 ```
 
+Claude Code in the guest can edit the same file through Pocketop's MCP tools: `alerts_list`, `alerts_mute`, `alerts_unmute`.
+
 ## Where the code comes from
 
 Third-party code in this repository. Every file and asset, with versions and open questions, is listed in [docs/third-party.md](docs/third-party.md) (Korean); notices are in [NOTICE](NOTICE). Files we changed say so at the top.

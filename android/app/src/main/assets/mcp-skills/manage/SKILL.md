@@ -1,6 +1,6 @@
 ---
 name: manage
-description: Pocketop(폰으로 외부 모니터를 작업용 컴퓨터처럼 쓰는 앱)의 설정·관리를 MCP 도구로 한다. 사용자가 글자 크기·글꼴·마우스·키보드 같은 Pocketop 설정, 우분투 갱신, Pocketop 업데이트, 문라이트 화질·페어링, 로그 보기를 부탁하거나 Pocketop 이 이상하다고 할 때 쓴다.
+description: Pocketop(폰으로 외부 모니터를 작업용 컴퓨터처럼 쓰는 앱)의 설정·관리를 MCP 도구로 한다. 사용자가 글자 크기·글꼴·마우스·키보드 같은 Pocketop 설정, 우분투 갱신, Pocketop 업데이트, 문라이트 화질·페어링, 패인별 폰 알림 끄기·켜기, 로그 보기를 부탁하거나 Pocketop 이 이상하다고 할 때 쓴다.
 ---
 # Pocketop 설정·관리
 
@@ -30,6 +30,11 @@ Pocketop 의 폰 화면에는 손으로 바로 누를 것만 있다. 설정·관
 Pocketop 은 머신을 기록하지 않는다. 바탕 터미널(데스크탑의 ghostty)·폰 터미널은 게스트 셸이고, 사용자가 머신 이름(게스트 `~/.ssh/config` 의 Host)을 치면 `herdr --remote <이름>` 이 뜬다 (Pocketop 이 만든 alias).
 1. 머신을 더하려면 게스트 `~/.ssh/config` 에 Host 와 키를 적고, 게스트 셸에서 `ssh <이름> true` 가 되는지 본다 (호스트 키 확인도 여기서).
 2. 새 셸부터 그 이름이 alias 가 된다. 같은 이름의 명령이 이미 있으면 alias 를 만들지 않는다: `deck-herdr <이름>` 으로.
+
+### 패인별 폰 알림
+- `alerts_list [machine]` 이 머신마다 에이전트 패인, 알림이 꺼졌는지, 끄기 목록에 적힌 이름을 준다.
+- 끄기 `alerts_mute machine pane`, 켜기 `alerts_unmute machine pane`. `worker-*` 처럼 묶을 수 있고, 묶음으로 껐으면 켤 때도 그 묶음을 준다.
+- 원본은 머신의 `~/.config/deck/alert-mute` (한 줄에 이름 하나, `#` 은 메모)다. 다음 알림부터 듣는다.
 
 ## 우분투
 - `ubuntu_status` 의 `판=적용/바람` 이 다르면 `ubuntu_refresh` (몇 분, 배경 task).

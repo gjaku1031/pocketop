@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.connect;
 import android.os.SystemClock;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 
 import java.io.BufferedReader;
@@ -202,6 +203,36 @@ public final class MachineLink {
             return agents(deadlineMs);
         } finally {
             lock.unlock();
+        }
+    }
+
+    /** 머신의 패인과 폰 알림 끄기 목록 */
+    public static MachineAlerts alerts(String host) throws ShownFailure { return alerts(host, "deck_agents", ""); }
+
+    /** 머신의 폰 알림 끄기 목록에 이름을 넣거나(mute) 빼고, 고친 뒤의 목록을 준다 */
+    public static MachineAlerts muteAlerts(String host, boolean mute, String name) throws ShownFailure {
+        return alerts(host, AlertMute.command(mute, name), ". 바꾸지 않았어요");
+    }
+
+    /** 실패하면 까닭을 던진다. untouched = 명령을 보내기 전에 실패했을 때 붙일 글 */
+    private static MachineAlerts alerts(String host, String command, String untouched) throws ShownFailure {
+        MachineLink l = of(host);
+        l.lock.lock();
+        try {
+            // 붙어 있던 연결이 죽었으면 여기서 드러나 다시 붙는다: 보낸 뒤에 답을 못 받으면 바뀌었는지 알 수 없다
+            Opened o = l.open(MachineCheck.DEADLINE_MS);
+            if (o.check.state != SshCheck.State.OK) throw new ShownFailure(host + " 에 붙지 못했어요 (" + o.check.state.text + ")" + untouched);
+            if (o.windows) throw new ShownFailure(host + " 은(는) Windows 라 herdr 알림이 없어요" + untouched);
+            if (!l.send(command)) throw new ShownFailure(host + " 와의 연결이 끊겼어요" + untouched);
+            List<String> got = l.readUntil(END, MachineCheck.INFO_DEADLINE_MS);
+            if (got == null) {
+                l.close();
+                throw new ShownFailure(host + " 의 답을 받지 못했어요" + (untouched.isEmpty() ? "" : ". 바뀌었는지 알 수 없으니 alerts_list 로 확인하세요"));
+            }
+            return MachineAlerts.parse(String.join("\n", got));
+        } finally {
+            l.lock.unlock();
+            afterCheck(host, false);
         }
     }
 
