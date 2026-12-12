@@ -118,8 +118,8 @@ final class StreamAudio implements AudioRenderer {
             ok = track.setPreferredDevice(want);
         }
         device = want == null ? "시스템 기본" : AudioOut.label(want);
-        Log.i(TAG, "소리 출력: " + device + (want == null ? "" : " [" + AudioOut.key(want) + "]")
-                + " (선택 " + target + ", " + why + (ok ? "" : ", 바꾸지 못함") + ")");
+        Log.i(TAG, "소리 출력: " + io.github.gjaku1031.pocketop.report.Masked.of(device + (want == null ? "" : " [" + AudioOut.key(want) + "]"))
+                + " (선택 " + io.github.gjaku1031.pocketop.report.Masked.of(target) + ", " + why + (ok ? "" : ", 바꾸지 못함") + ")");
     }
 
     /** 로그·stats 용 한 줄: 어디로 내고, 끊길 만한 일(버림·underrun)이 몇 번 있었는지 */

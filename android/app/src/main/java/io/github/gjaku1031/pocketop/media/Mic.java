@@ -157,7 +157,7 @@ public final class Mic {
             if (key == null) return "쓰는 법: mic use <번호|mute> (번호는 gui \"mic\" 목록)";
             new DeckSettings(app).setString(DeckSettings.MIC_DEVICE, key);
             io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(DeckSettings.MIC_DEVICE);   // 설정 반영 표 (#459): 쓰는 중이면 바로, 폰 타일 부제도
-            Log.i(TAG, "고름: " + MicChoice.label(key) + " [" + key + "]");
+            Log.i(TAG, "고름: " + io.github.gjaku1031.pocketop.report.Masked.of(MicChoice.label(key) + " [" + key + "]"));
             return "마이크 고름: " + MicChoice.label(key) + (in.state() == MicIn.State.OFF ? " (다음에 켤 때부터)" : " (바로)");
         }
         if (!a.isEmpty()) return "쓰는 법: mic | mic use <번호|mute>";

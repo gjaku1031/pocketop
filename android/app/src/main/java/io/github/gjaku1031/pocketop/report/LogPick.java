@@ -1,0 +1,97 @@
+package io.github.gjaku1031.pocketop.report;
+
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * 어느 로그 줄이 보고에 들어가도 되는지 (ADR-0047). 적힌 것만 들어간다: 새 태그는 여기 적기 전에는 나가지 않는다.
+ * 값을 지우는 일은 {@link Redactor} 가 한다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
+ */
+public final class LogPick {
+    /**
+     * 우리 앱의 태그. 일부러 뺀 것: 친 키를 적는 Deck·DeckKeys·DeckPhoneTerm, 터미널 글의 DeckGhostty·DeckHerdr·DeckSession, 알림 제목의
+     * DeckNotice, 명령의 인자와 답이 든 DeckMcp, 주소를 적는 DeckWeb·DeckConnect·DeckDesktopBar, 클립보드의 DeckClip, 사용자 파일 이름의 DeckBackup
+     */
+    static final Set<String> APP = Set.of("DeckAudio", "DeckCamera", "DeckCapability", "DeckChildLimit", "DeckConnectRace", "DeckGuestInstall", "DeckGui",
+            "DeckKeyGrab", "DeckKeyboard", "DeckLayer", "DeckLinux", "DeckMedia", "DeckMemory", "DeckMic", "DeckMonitor", "DeckMoonlight", "DeckPacesetter",
+            "DeckPresentation", "DeckQuit", "DeckRefresh", "DeckReport", "DeckService", "DeckShellInput", "DeckUpdate", "DroidDeckWayland", "Fonts");
+    static final Set<String> CRASH = Set.of("AndroidRuntime", "DEBUG");
+
+    /** 깊은 진단이 읽는 시스템의 태그 가운데 화면의 일만 적는 것 */
+    static final Set<String> SYSTEM = Set.of("SurfaceFlinger", "HWComposer", "DisplayDevice", "Scheduler", "VSyncReactor", "RefreshRateSelector", "SDM", "DisplayManagerService",
+            "DisplayModeDirector", "LocalDisplayAdapter", "ExternalDisplayPolicy");
+    /** 다른 앱의 일도 적는 태그: 우리 이름이 든 줄만 */
+    static final Set<String> SYSTEM_OURS = Set.of("ActivityManager", "ActivityTaskManager", "WindowManager", "InputDispatcher", "lowmemorykiller", "libprocessgroup", "Zygote");
+    /** 셸 권한으로 도는 우리 상주. 앱의 logcat 에는 보이지 않는다 */
+    static final Set<String> RESIDENT = Set.of("DeckConnectRace", "DeckShellInput");
+
+    static final String PACKAGE = "io.github.gjaku1031.pocketop";
+
+    /** logcat -v threadtime (uid 칸이 있을 수도 있다) */
+    private static final Pattern LINE = Pattern.compile("(\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3})\\d*\\s+(?:\\S+\\s+)?\\d+\\s+\\d+\\s+[VDIWEF]\\s+(.*?)\\s*: (.*)");
+    /** 다른 앱의 이름. 안드로이드와 우리 것은 둔다 */
+    private static final Pattern OTHER_APP = Pattern.compile("(?<![\\w./])(?!" + Pattern.quote(PACKAGE) + "\\b|android\\.|com\\.android\\.|vendor\\.|org\\.kde\\.)[a-zA-Z]\\w*(?:\\.[a-zA-Z_]\\w*){2,}(?:/[\\w.$]+)?");
+    /** 창의 제목과 사람의 글이 실릴 수 있는 줄 */
+    private static final Pattern PERSONAL = Pattern.compile("(?i)caption|title|clipboard|klipper|notif|wl_?title|app_?id|clipdata");
+
+    private LogPick() { }
+
+    /** 줄의 시각 (MM-dd HH:mm:ss.SSS), logcat 줄이 아니면 null */
+    static String time(String line) {
+        Matcher m = LINE.matcher(line);
+        return m.matches() ? m.group(1) : null;
+    }
+
+    static boolean app(String line) { return tagged(line, APP); }
+
+    static boolean crash(String line) { return tagged(line, CRASH); }
+
+    private static boolean tagged(String line, Set<String> tags) {
+        Matcher m = LINE.matcher(line);
+        return m.matches() && tags.contains(m.group(2));
+    }
+
+    /** 시스템 logcat 의 줄. 담지 않으면 null. 다른 앱의 이름은 지운다 */
+    static String system(String line) {
+        Matcher m = LINE.matcher(line);
+        if (!m.matches()) return null;
+        String tag = m.group(2), text = m.group(3);
+        if (RESIDENT.contains(tag)) return line;
+        if (PERSONAL.matcher(text).find()) return null;
+        if (!SYSTEM.contains(tag) && !(SYSTEM_OURS.contains(tag) && text.contains(PACKAGE))) return null;
+        return others(line);
+    }
+
+    static String others(String line) { return OTHER_APP.matcher(line).replaceAll("<app>"); }
+
+    /** 깊은 진단의 logcat 인자: 적힌 태그만 청한다. 다른 앱의 글은 우리 프로세스에 오지도 않는다 */
+    static String filter() {
+        StringBuilder sb = new StringBuilder();
+        for (Set<String> tags : java.util.List.of(SYSTEM, SYSTEM_OURS, RESIDENT))
+            for (String t : new java.util.TreeSet<>(tags)) sb.append(t).append(":V ");
+        return sb.append("'*:S'").toString();
+    }
+
+    /** dumpsys SurfaceFlinger 에서 화면과 박자의 줄만. 담지 않으면 null */
+    static String surfaceFlinger(String line) {
+        // 프레임 통계는 레이어마다 한 묶음이다: 어느 묶음이 우리 것인지만 남긴다
+        if (line.trim().startsWith("layerName = ")) return line.contains(PACKAGE) ? "layerName = " + PACKAGE : "layerName = <app>";
+        if (!SF.matcher(line).find() || EDID.matcher(line).find()) return null;
+        return others(line.replaceAll("(?i)((?:display|layer)?Name\\s*=\\s*)(\"[^\"]*\"|\\S+)", "$1<name>"));
+    }
+
+    private static final Pattern SF = Pattern.compile("(?i)refresh|fps|vsync|pacesetter|phase|offset|display ?mode|active ?mode|missed|composition|jank|frames? ?(?:rate|time|duration|=)|present|total|dropped|\\d+ms=\\d");
+    private static final Pattern EDID = Pattern.compile("(?i)edid|serial|[0-9a-f]{32,}");
+
+    /**
+     * 데스크탑 로그(files/gui/app.log)의 줄. 우분투에서 연 모든 프로그램의 글이 섞이는 파일이라, 데스크탑을 이루는 프로그램이 적은 것만 담는다.
+     */
+    static boolean desktop(String line) { return DESKTOP.matcher(line).find() && !PERSONAL.matcher(line).find(); }
+
+    private static final Pattern DESKTOP = Pattern.compile("^(?:\\[[\\d., :]+\\]\\s*)?(?:kwin\\w*|plasmashell|deck-[\\w-]+|startplasma[\\w-]*|kscreen\\w*|ksplash\\w*|kded6|qt\\.qpa\\.\\S+|"
+            + "org\\.kde\\.(?:kwin|plasma)\\S*|MESA(?:-\\w+)?|TU|libEGL|dbus-daemon|file:///usr/share/(?:plasma|kwin)\\S*)\\b");
+
+    /** 컴포지터 로그 */
+    static boolean compositor(String line) { return !PERSONAL.matcher(line).find(); }
+}

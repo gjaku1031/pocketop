@@ -471,7 +471,7 @@ final class MicIn {
                     am.startBluetoothSco();
                     am.setBluetoothScoOn(true);
                 }
-                Log.i(TAG, "블루투스 마이크: " + in.getProductName());
+                Log.i(TAG, "블루투스 마이크: " + io.github.gjaku1031.pocketop.report.Masked.of(in.getProductName()));
                 return true;
             } catch (Exception e) {
                 Log.w(TAG, "블루투스 마이크", e);

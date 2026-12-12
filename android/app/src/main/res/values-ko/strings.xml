@@ -1359,4 +1359,30 @@
     <string name="settings_guide">설치 가이드 다시 보기</string>
     <string name="session_job_done">끝났어요</string>
     <string name="session_job_failed">끝내지 못했어요: %1$s</string>
+
+    <!-- 문제 보고와 깊은 진단 (#29) -->
+    <string name="settings_report">문제 보고</string>
+    <string name="settings_report_sub">문제를 알릴 때 쓸 내용을 모아 보여 줘요. 깊은 진단도 여기서 켜요</string>
+    <string name="report_deep_on">깊은 진단 켜짐 · %1$d분 뒤 꺼져요</string>
+    <string name="report_deep_off">깊은 진단 켜기 (10분)</string>
+    <string name="report_save">파일로 저장</string>
+    <string name="report_share">공유</string>
+    <string name="report_collecting">보고 내용을 모으고 있어요…</string>
+    <string name="report_note">아래 내용이 보고의 전부예요. 비밀번호·주소·이름 같은 것은 가렸어요. 저장하거나 공유하기 전에는 폰 밖으로 나가지 않아요. 문제가 다시 나타나게 할 수 있으면, 깊은 진단을 켜고 한 번 더 해 본 뒤 이 화면을 다시 열어 주세요.</string>
+    <string name="report_saved">보고를 다운로드/Pocketop 에 저장했어요</string>
+    <string name="report_not_saved">보고를 저장하지 못했어요</string>
+    <string name="report_not_shared">보고를 공유할 앱이 없어요</string>
+    <string name="report_cut">(앞의 %1$d줄은 길어서 뺐어요)</string>
+    <string name="report_nothing">(없음)</string>
+    <string name="report_other_value">(다른 값)</string>
+    <string name="report_crash">앱이 꺼진 기록</string>
+    <string name="report_monitor">모니터</string>
+    <string name="report_settings">바꾼 설정</string>
+    <string name="report_extensions">확장</string>
+    <string name="report_app_log">앱 로그 (최근 30분)</string>
+    <string name="report_install_log">우분투 설치 로그</string>
+    <string name="report_desktop_log">데스크탑 로그</string>
+    <string name="report_compositor_log">모니터 화면 로그</string>
+    <string name="report_extension_log">확장 스크립트 로그</string>
+    <string name="report_deep">깊은 진단</string>
 </resources>

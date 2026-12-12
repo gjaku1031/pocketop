@@ -135,6 +135,17 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 - 공개 API 가 있는지는 `Api.android13()` 처럼 묻는다. `SDK_INT` 를 이 패키지 밖에서 보면 `tools/ci/sdk-int-check.py` 가 막는다.
 - `DexWatch` 는 DeX 가 켜져 있고 앱에 모니터가 없으면 Deck 알림을 하나 낸다. DeX 가 꺼지면 거둔다.
 
+## 문제 보고와 깊은 진단 (`report/`)
+
+```
+앱 logcat · 꺼진 기록 · 모니터 · 설정 · 우분투 로그 · 확장 ─▶ LogPick(담을 줄) ─▶ Redactor(가리기) ─▶ Report ─▶ 미리보기 · 파일 · 공유
+무선 디버깅(셸): 시스템 logcat · SurfaceFlinger ─▶ 같은 고르기와 가리기 ─▶ files/report/deep.log ─▲
+```
+
+- 화면은 `ReportPage` (설정 › 업데이트와 정보 › 문제 보고). 앱이 스스로 보내는 길은 없다.
+- 새 로그 태그는 `LogPick.APP` 에 적어야 보고에 들어간다. 사람의 이름이나 기기 이름을 로그에 적을 때는 `Masked.of` 로 두른다 ([ADR-0047](adr/0047-problem-report-allowlist-and-preview.md)).
+- 깊은 진단이 켜진 동안 모니터·도는 주사율·스트림 프레임을 10초마다 `DeckReport` 로 적고, 셸로는 1분마다 모은다. 남은 시간은 `DeepClock` 이 쥔다.
+
 ## 게스트 우분투
 
 **설치** (`guest/GuestInstall`, 로그 `files/guest-install.log`)

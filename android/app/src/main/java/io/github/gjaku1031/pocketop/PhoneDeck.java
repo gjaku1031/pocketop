@@ -60,6 +60,7 @@ class PhoneDeck implements TileGrid.Listener {
     private final SettingsView settingsView;
     private final ScrollView licensesScroll, licenseScroll;
     private Legal.Doc license;
+    private final ReportPage reportPage;
     /** 고르기 창: 설정의 고를 것, 모니터 정보 페이지의 주사율 목록 (#474). 바깥을 누르면 닫힌다 */
     private final FrameLayout pickPopup;
     private final LinearLayout pickRows;
@@ -197,6 +198,8 @@ class PhoneDeck implements TileGrid.Listener {
         pages.addView(settingsView.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         licensesScroll = emptyScroll();
         licenseScroll = emptyScroll();
+        reportPage = new ReportPage(act);
+        pages.addView(reportPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         moonPage = new MoonlightPage(act, session, c -> command(c.command(), c::args, null, StreamMenu.quiet(c.command())));
         // 문라이트 페이지: 위에 잡기 타일 한 줄(다른 페이지 타일과 비슷한 크기), 아래 상태 띠·PC 카드 (#391)
         moonBox = new LinearLayout(act);
@@ -307,6 +310,8 @@ class PhoneDeck implements TileGrid.Listener {
         licensesScroll.setVisibility(p == Page.LICENSES ? View.VISIBLE : View.GONE);
         if (p == Page.LICENSES) buildLicenses();
         licenseScroll.setVisibility(p == Page.LICENSE ? View.VISIBLE : View.GONE);
+        reportPage.view.setVisibility(p == Page.REPORT ? View.VISIBLE : View.GONE);
+        if (p == Page.REPORT) reportPage.shown();
         back.setVisibility(p == Page.HOME ? View.GONE : View.VISIBLE);
         title.setText(PhoneDeckTiles.title(p));
         if (p == Page.LICENSE) buildLicense();
@@ -380,6 +385,7 @@ class PhoneDeck implements TileGrid.Listener {
             case SETTINGS: body = settingsView.describe(); break;
             case LICENSES: body = legal().toString(); break;
             case LICENSE: body = String.valueOf(license); break;
+            case REPORT: body = reportPage.describe(); break;
             default: body = "";
         }
         return title.getText() + " — " + body;
@@ -483,7 +489,7 @@ class PhoneDeck implements TileGrid.Listener {
             case KEYBOARD: act.capture.toggleKeyboard(InputCapture.Cause.TILE); break;
             case PICK:
                 act.settings.setString(a.key(), a.value());
-                android.util.Log.i(a.key().equals(DeckSettings.MIC_DEVICE) ? "DeckMic" : "DeckCamera", "고름: " + a.key() + " = " + a.value());
+                android.util.Log.i(a.key().equals(DeckSettings.MIC_DEVICE) ? "DeckMic" : "DeckCamera", "고름: " + a.key() + " = " + io.github.gjaku1031.pocketop.report.Masked.of(a.value()));
                 io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(a.key());   // 설정 반영 표: 쓰는 중이면 바로 바꾸고 타일을 다시 (#459)
                 break;
             default: break;
@@ -650,7 +656,7 @@ class PhoneDeck implements TileGrid.Listener {
         title.setText(PhoneDeckTiles.title(tiles.page()));
         popupTitle.setText(MonitorSummary.title());
         drawn.renewAudio();
-        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES) show(tiles.page());
+        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT) show(tiles.page());
     }
 
     private void pressSetting(SettingsPage.Row r) {
@@ -659,6 +665,7 @@ class PhoneDeck implements TileGrid.Listener {
             case COMMAND: command(p.command(), p::args); break;
             case OPTIONS: showPick(r); break;
             case LICENSES: show(Page.LICENSES); break;
+            case REPORT: show(Page.REPORT); break;
             case WIRELESS: act.toggleWireless(); break;
             case TAILSCALE: openTailscale(); break;
             case PERMISSIONS: act.startActivity(io.github.gjaku1031.pocketop.setup.SetupActivity.intent(act)); break;

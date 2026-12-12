@@ -83,6 +83,7 @@ class SettingsPageTest {
         assertEquals("developer_on", SettingsPage.press(row(DeckSettings.DEVELOPER, values(Map.of(), false, false))).command());
         assertEquals("developer_off", SettingsPage.press(row(DeckSettings.DEVELOPER, values(Map.of(DeckSettings.DEVELOPER, true), false, false))).command());
         assertEquals("log_export", SettingsPage.press(row("export", values(Map.of(), false, false))).command());
+        assertEquals(SettingsPage.Press.What.REPORT, SettingsPage.press(row("report", values(Map.of(), false, false))).what());
     }
 
     @Test void 무선_디버깅_쓰기와_자동_시작은_같은_명령으로_뒤집는다() {

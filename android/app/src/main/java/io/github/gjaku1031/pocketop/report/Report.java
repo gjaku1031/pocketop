@@ -1,0 +1,77 @@
+package io.github.gjaku1031.pocketop.report;
+
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 문제 보고 한 장 (#29). 미리보기, 파일, 공유가 모두 이 글 하나를 쓴다: 사람이 본 것과 나가는 것이 같다.
+ * 만드는 길은 {@link #of} 하나이고 모든 줄이 {@link Redactor} 를 지난다.
+ * 안드로이드 API 를 쓰지 않는다 (단위 시험).
+ *
+ * @param summary 앱 판과 기기·능력표
+ * @param lines   보고의 모든 줄
+ */
+public record Report(String summary, List<String> lines) {
+    /** 묶음 하나에 담는 글의 상한. 넘으면 오래된 앞쪽을 자르고 자른 줄 수를 적는다 */
+    static final int SECTION_CHARS = 200 << 10;
+    /** 한 줄의 상한 */
+    static final int LINE_CHARS = 600;
+    /** 가리기 전에 보는 한 줄의 상한 */
+    private static final int RAW_CHARS = 4000;
+
+    /** 보고의 묶음 하나 */
+    public record Section(String title, List<String> lines) { }
+
+    public static Report of(String summary, List<Section> sections, Redactor redactor) {
+        List<String> head = clean(List.of(summary.split("\n")), redactor), out = new ArrayList<>(head);
+        for (Section s : sections) {
+            out.add("");
+            out.add("== " + redactor.clean(s.title) + " ==");
+            List<String> kept = clean(s.lines, redactor);
+            int from = kept.size(), chars = 0;
+            while (from > 0 && (chars += kept.get(from - 1).length() + 1) <= SECTION_CHARS) from--;
+            if (from > 0) out.add(Texts.get(R.string.report_cut, from));
+            if (kept.isEmpty()) out.add(Texts.get(R.string.report_nothing));
+            out.addAll(kept.subList(from, kept.size()));
+        }
+        return new Report(String.join("\n", head), List.copyOf(out));
+    }
+
+    /** 자르기는 가린 뒤에 한다: 먼저 자르면 값의 앞부분만 남아 꼴을 알아보지 못한다 */
+    private static List<String> clean(List<String> lines, Redactor redactor) {
+        List<String> out = new ArrayList<>();
+        for (String l : lines) {
+            // 파일 하나가 줄바꿈 없이 이어지기도 한다. 낱말 사이에서 잘라 값의 조각이 남지 않게 한다
+            String s = redactor.clean(l.length() > RAW_CHARS ? l.substring(0, Math.max(0, l.lastIndexOf(' ', RAW_CHARS))) : l);
+            out.add(s.length() > LINE_CHARS ? s.substring(0, LINE_CHARS) + "…" : s);
+        }
+        return out;
+    }
+
+    public String text() { return String.join("\n", lines) + "\n"; }
+
+    /**
+     * 설정값. 설정 표({@link DeckSettings#ITEMS})에 있는 것만, 값도 표가 아는 것만 적는다. 그 밖의 값(이어폰의 이름 등)은 바꾼 적이 있다는 것만.
+     * @param stored 저장된 설정 (키 → 값)
+     */
+    public static List<String> settings(Map<String, ?> stored) {
+        List<String> out = new ArrayList<>();
+        for (DeckSettings.Item i : DeckSettings.ITEMS) {
+            Object v = stored.get(i.key);
+            String said;
+            if (v == null) continue;   // 기본값 그대로
+            if (i instanceof DeckSettings.Slider) said = v instanceof Number ? String.valueOf(v) : null;
+            else {
+                DeckSettings.Choice c = (DeckSettings.Choice) i;
+                said = List.of(c.values).contains(String.valueOf(v)) || c.custom() && String.valueOf(v).matches("\\d{1,4}") ? String.valueOf(v) : null;
+            }
+            out.add(i.key + " = " + (said == null ? Texts.get(R.string.report_other_value) : said));
+        }
+        return out;
+    }
+}

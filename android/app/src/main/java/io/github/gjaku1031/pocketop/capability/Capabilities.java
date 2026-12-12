@@ -81,7 +81,7 @@ public final class Capabilities {
             shellDone = true;
         }
         synchronized (this) { read(readings.with(a)); }
-        Log.i(TAG, "셸이 본 능력 " + a + " → " + table());
+        Log.i(TAG, "셸이 본 능력 " + a + " → " + table() + "\n" + table().text());
         for (Runnable r : observers) r.run();
     }
 

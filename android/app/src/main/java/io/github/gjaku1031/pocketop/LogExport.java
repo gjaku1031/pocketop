@@ -45,7 +45,7 @@ public final class LogExport {
     private LogExport() { }
 
     static String redact(String line) {
-        String s = TOKEN.matcher(line).replaceAll(HIDDEN);
+        String s = TOKEN.matcher(io.github.gjaku1031.pocketop.report.Masked.hide(line)).replaceAll(HIDDEN);
         return SECRET_PARAM.matcher(s).replaceAll("$1" + HIDDEN);
     }
 

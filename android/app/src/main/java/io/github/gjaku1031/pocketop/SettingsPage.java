@@ -86,7 +86,7 @@ final class SettingsPage {
     /** 고를 것 하나 */
     record Option(String value, String label, boolean on) { }
 
-    private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", UPDATE = "update", SKIP = "skip",
+    private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", REPORT = "report", UPDATE = "update", SKIP = "skip",
             WIRELESS = "wireless", PAIR = "pair", TAILSCALE = "tailscale", PERMISSIONS = "permissions", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
             /** 파일을 골라 부르는 줄: 줄의 이름이 곧 명령이다 */
             FONT_FILE = "font_import", THEME_FILE = "theme_import";
@@ -125,6 +125,7 @@ final class SettingsPage {
                 out.add(pick(DeckSettings.UPDATE_CHANNEL, Texts.get(R.string.settings_channel_sub), v));
                 out.add(new Row(TOKEN, v.token.stored ? Kind.PICK : Kind.RUN, Texts.get(R.string.settings_token), token(v.token), Texts.get(R.string.settings_token_sub), false));
                 out.add(new Row(EXPORT, Kind.RUN, Texts.get(R.string.settings_export), null, Texts.get(R.string.settings_export_sub), false));
+                out.add(new Row(REPORT, Kind.OPEN, Texts.get(R.string.settings_report), null, Texts.get(R.string.settings_report_sub), false));
                 out.add(new Row(LICENSES, Kind.OPEN, Texts.get(R.string.settings_licenses), null, null, false));
                 out.add(new Row(DeckSettings.DEVELOPER, Kind.SWITCH, Texts.get(R.string.settings_developer), null, Texts.get(R.string.settings_developer_sub), v.developer()));
                 if (v.developer() && v.devBuild)
@@ -232,7 +233,7 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, SKIP, WIRELESS, TAILSCALE, PERMISSIONS, GUIDE, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, WIRELESS, TAILSCALE, PERMISSIONS, GUIDE, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -246,6 +247,7 @@ final class SettingsPage {
             case EXPORT: return Press.command("log_export", Map.of());
             case DeckSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
             case LICENSES: return Press.of(Press.What.LICENSES);
+            case REPORT: return Press.of(Press.What.REPORT);
             case SKIP: return Press.of(Press.What.SKIP);
             case FONT_FILE: case THEME_FILE: return new Press(Press.What.FILE, r.id, Map.of());
             case TOKEN: return r.kind == Kind.PICK ? Press.of(Press.What.OPTIONS) : Press.command(TOKEN_SET, Map.of());

@@ -151,7 +151,7 @@ final class AdbPorts implements PacesetterFlow.Ports {
         CountDownLatch done = new CountDownLatch(1);
         nsd.resolveService(s, new NsdManager.ResolveListener() {
             @Override public void onResolveFailed(NsdServiceInfo info, int code) {
-                Log.w(MonitorPacesetter.TAG, "mDNS 풀기 실패 " + info.getServiceName() + " " + code);
+                Log.w(MonitorPacesetter.TAG, "mDNS 풀기 실패 " + io.github.gjaku1031.pocketop.report.Masked.of(info.getServiceName()) + " " + code);
                 done.countDown();
             }
             @Override public void onServiceResolved(NsdServiceInfo info) {

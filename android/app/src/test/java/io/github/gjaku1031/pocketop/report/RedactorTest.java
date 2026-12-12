@@ -1,0 +1,101 @@
+package io.github.gjaku1031.pocketop.report;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
+
+/** 보고에서 무엇이 지워지는지 (#29, 결정 75). 값은 모두 지어낸 것이다 */
+class RedactorTest {
+    private final Redactor r = new Redactor(List.of("서재컴퓨터", "mybox", "Buds of Nobody", "", "PC", "root"));
+
+    /** 앞의 줄을 가리면 뒤의 값이 남지 않는다 */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "토큰 github_pat_11ABCDEFG0123456789_abcdefghij 저장 | github_pat",
+            "classic ghp_0123456789abcdefghijABCDEFGHIJ | 0123456789abc",
+            "tskey-auth-kFAKE1CNTRL-fakefake | fakefake",
+            "password=correct horse battery | battery",
+            "{\"password\": \"hunter two\"} | two",
+            "Authorization: Bearer abc.def | abc",
+            "curl --token s3cr3t https://x | s3cr3t",
+            "페어링 코드 048213 | 048213",
+            "페어링 코드는 048213 | 048213",
+            "adb pair 127.0.0.1:37123 048213 | 048213",
+            "넣은 값 048213 을 보냄 | 048213",
+            "PIN 4821 | 4821",
+            "pin: 4821 | 4821",
+            "ro.serialno=R5CFAKE00X1 | R5CFAKE00X1",
+            "기기 R5CFAKE00X1 device | R5CFAKE00X1",
+            "mDNS adb-R5CFAKE00X1-aBcDeF._adb-tls-connect._tcp | CFAKE",
+            "일련번호 ZX0000FAKE | ZX0000",
+            "붙음 192.0.2.17:47989 | 192.0.2.17",
+            "붙음 2001:db8::17 | 2001:db8",
+            "붙음 2001:db8::5678%wlan0 | 5678",
+            "http://build.example.com:8123/a?b=c | example",
+            "ssh devbox.example.com 에 붙음 | devbox",
+            "nas.local 찾음 | nas",
+            "nobody@example.com | nobody",
+            "someone@devbox: 거절 | someone",
+            "전화 010-0000-1234 | 1234",
+            "서재컴퓨터에 붙음 | 서재",
+            "host MyBox up | MyBox",
+            "블루투스 Buds of Nobody 연결 | Nobody",
+            "열지 못함 /home/ubuntu/문서/지어낸 계약서.pdf | 계약서",
+            "open '/storage/emulated/0/Download/지어낸 사진.jpg' | 사진",
+            "cat ~/secret notes.txt | notes",
+            "키 받음 KEYCODE_A | KEYCODE_A",
+            "keyCode 29, scanCode 30 | 29",
+            "uuid 123e4567-e89b-12d3-a456-426614174000 | e89b",
+            "cert 0123456789abcdef0123456789abcdef | abcdef",
+            "key aB3dE6gH9jK2mN5pQ8sT1vW4yZ7 | aB3dE6",
+            "-----BEGIN OPENSSH PRIVATE KEY----- | OPENSSH",
+            "ssh-ed25519 AAAAfake nobody | AAAAfake",
+            "java.io.IOException: 지어낸 글이 든 예외 | 지어낸",
+            "org.json.JSONException: Value 지어낸글 of type | 지어낸글",
+    })
+    void 비밀과_개인_값은_남지_않는다(String line, String secret) {
+        String out = r.clean(line);
+        assertFalse(out.contains(secret), out);
+    }
+
+    @Test
+    void MAC_주소는_지운다() {
+        // 개인 정보 검사가 꼴로 잡지 않게 이어 만든다
+        for (String sep : new String[]{":", "-"}) assertEquals("wifi <주소>", r.clean("wifi " + String.join(sep, "00", "00", "5E", "00", "53", "01")));
+    }
+
+    /** 진단에 쓰는 글은 그대로다 */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "12-13 10:20:30.123  1234  1250 I DeckPacesetter: 상태 APPLIED — 119.88Hz",
+            "컴포지터 시작 2560x1440 120, 박자 off",
+            "127.0.0.1 훑기 30000~40000 → 37123 (812ms)",
+            "Setting up libqt6waylandclient6 (6.8.3-1ubuntu2) ...",
+            "Get:1 http://ports.ubuntu.com/ubuntu-ports resolute/main arm64 Packages",
+            "\tat io.github.gjaku1031.pocketop.DeckActivity.onCreate(DeckActivity.java:196)",
+            "java.lang.NullPointerException: Attempt to invoke virtual method 'int android.view.Display.getDisplayId()' on a null object reference",
+            "file:///usr/share/plasma/shells/org.kde.plasma.desktop/contents/views/Panel.qml:12: TypeError",
+            "받음 base.tar 123456 B",
+            "#00 pc 00000000000abcde  /data/app/lib/arm64/libwaylandcomp.so (std::terminate()+12)",
+            "vendor.display.config@2.0::IDisplayConfig",
+    })
+    void 진단할_글은_그대로(String line) { assertEquals(line, r.clean(line)); }
+
+    @Test
+    void 예외의_errno_는_남는다() {
+        assertEquals("java.io.FileNotFoundException: <가림> EACCES", r.clean("java.io.FileNotFoundException: /x/y: open failed: EACCES (Permission denied)"));
+    }
+
+    @Test
+    void 두른_값은_잘린_줄에서도_지운다() {
+        assertEquals("고름: <가림> 켬", r.clean("고름: " + Masked.of("지어낸 이어폰") + " 켬"));
+        assertEquals("고름: <가림>", r.clean("고름: " + Masked.of("지어낸 이어폰").substring(0, 5)));
+        assertEquals("<가림>", r.clean(Masked.of("앞⟧ 새는 글\n둘째 줄")));
+    }
+}

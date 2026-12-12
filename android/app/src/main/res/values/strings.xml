@@ -1359,4 +1359,30 @@
     <string name="settings_guide">View the setup guide again</string>
     <string name="session_job_done">Finished</string>
     <string name="session_job_failed">Could not finish: %1$s</string>
+
+    <!-- 문제 보고와 깊은 진단 (#29) -->
+    <string name="settings_report">Report a problem</string>
+    <string name="settings_report_sub">Collects and shows what helps explain a problem. Deep diagnosis is here too</string>
+    <string name="report_deep_on">Deep diagnosis is on · turns off in %1$d min</string>
+    <string name="report_deep_off">Turn on deep diagnosis (10 min)</string>
+    <string name="report_save">Save to file</string>
+    <string name="report_share">Share</string>
+    <string name="report_collecting">Collecting the report…</string>
+    <string name="report_note">Everything in the report is shown below. Passwords, addresses and names are hidden. Nothing leaves the phone until you save or share it. If you can make the problem happen again, turn on deep diagnosis, try it once more, then reopen this page.</string>
+    <string name="report_saved">Report saved to Download/Pocketop</string>
+    <string name="report_not_saved">Couldn’t save the report</string>
+    <string name="report_not_shared">There is no app to share the report with</string>
+    <string name="report_cut">(%1$d earlier lines left out)</string>
+    <string name="report_nothing">(nothing)</string>
+    <string name="report_other_value">(another value)</string>
+    <string name="report_crash">Times the app stopped</string>
+    <string name="report_monitor">Monitor</string>
+    <string name="report_settings">Changed settings</string>
+    <string name="report_extensions">Extensions</string>
+    <string name="report_app_log">App log (last 30 minutes)</string>
+    <string name="report_install_log">Ubuntu install log</string>
+    <string name="report_desktop_log">Desktop log</string>
+    <string name="report_compositor_log">Monitor display log</string>
+    <string name="report_extension_log">Extension script logs</string>
+    <string name="report_deep">Deep diagnosis</string>
 </resources>

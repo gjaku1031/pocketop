@@ -90,6 +90,9 @@ public class DeckService extends Service {
         io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.of(app).start();
         // MCP 서버 (#302): 게스트의 Claude Code 가 /run/deck/mcp.sock 으로 붙는다. 화면이 없어도 세션이 사는 동안 듣는다
         DeckMcp.get(app).start();
+        // 깊은 진단 (#29): 앞 프로세스가 켜 두고 죽었으면 남은 시간만큼 잇는다
+        io.github.gjaku1031.pocketop.report.DeepDiagnosis.of(app).follow(() -> io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor().describe()
+                + " | " + io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(app).describe() + " | " + Session.get(app).moonlight().debug("frames"));
         // 게스트 웹캠 (#420): 게스트 /dev/video0 이 붙는 /run/deck/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다
         io.github.gjaku1031.pocketop.camera.CameraFeed.get(app).start();
         io.github.gjaku1031.pocketop.capability.DexWatch.start(app);   // DeX 가 모니터를 가져가면 Deck 알림 (#20)

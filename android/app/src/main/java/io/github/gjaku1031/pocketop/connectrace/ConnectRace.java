@@ -131,7 +131,7 @@ public final class ConnectRace {
                 Display now = dm.getDisplay(id);
                 if (now != null) {
                     Display.Mode m = now.getMode();
-                    Log.i(TAG, "모니터 연결 (DisplayManager 가 본 것): " + now.getName() + " " + m.getPhysicalWidth() + "x" + m.getPhysicalHeight()
+                    Log.i(TAG, "모니터 연결 (DisplayManager 가 본 것): " + io.github.gjaku1031.pocketop.report.Masked.of(now.getName()) + " " + m.getPhysicalWidth() + "x" + m.getPhysicalHeight()
                             + " 모드 " + String.format(Locale.ROOT, "%.2f", m.getRefreshRate()) + "Hz" + alternatives(m)
                             + " — 이 값으로는 이겼는지 모른다 (F-39), 판정은 상주 줄·race status");
                 }
