@@ -142,7 +142,10 @@ class InputRelayTest {
     }
 
     private final FakeDevices devices = new FakeDevices();
-    private final InputRelay relay = new InputRelay(devices, 24);
+    /** 안드로이드에 넣은 키 */
+    private final List<String> phoneKeys = new ArrayList<>();
+    private final InputRelay.Phone phone = (code, down, repeat) -> phoneKeys.add(code + (down ? " down " + repeat : " up"));
+    private final InputRelay relay = new InputRelay(devices, phone, 24);
     private final FakeClient app = new FakeClient();
 
     /** 커널의 기록 (64비트: 시각 16바이트, type·code·value 8바이트, little-endian). 인자는 type, code, value 의 되풀이 */
@@ -377,6 +380,38 @@ class InputRelayTest {
         relay.attach(third, SEC);
         say(SEC, InputWire.HOLD, (byte) (InputWire.WATCH_KEYBOARD | InputWire.KEYBOARD));
         assertTrue(third.closed, "쥐라는 말과 지켜보기만 하라는 말은 함께 할 수 없다");
+        assertEquals(0, devices.openCount());
+    }
+
+    // ================= 폰의 키 =================
+    private static final int HOME = android.view.KeyEvent.KEYCODE_HOME, POWER = android.view.KeyEvent.KEYCODE_POWER;
+
+    @Test void 폰의_키를_안드로이드에_넣는다() {
+        held();
+        say(SEC, InputWire.phoneKey(HOME, true, 0));
+        byte[] up = InputWire.phoneKey(HOME, false, 0);
+        say(SEC, up[0], up[1]);   // 읽기 사이에 걸쳐 와도 된다
+        assertEquals(List.of(HOME + " down 0"), phoneKeys);
+        say(SEC, up[2], up[3], up[4]);
+        assertEquals(List.of(HOME + " down 0", HOME + " up"), phoneKeys);
+        assertFalse(app.closed);
+    }
+
+    @Test void 누른_채_앱과_끊기면_폰의_키를_뗀다() {
+        held();
+        say(SEC, InputWire.phoneKey(POWER, true, 0));
+        relay.clientGone();
+        assertEquals(List.of(POWER + " down 0", POWER + " up"), phoneKeys, "전원 키가 눌린 채 남으면 폰이 꺼진다");
+        relay.attach(new FakeClient(), 2 * SEC);
+        relay.clientGone();
+        assertEquals(2, phoneKeys.size(), "한 번만 뗀다");
+    }
+
+    @Test void 폰의_것이_아닌_키를_넣으라고_하면_끊는다() {
+        held();
+        say(SEC, InputWire.phoneKey(android.view.KeyEvent.KEYCODE_A, true, 0));
+        assertEquals(List.of(), phoneKeys, "입력 문은 아무 키나 넣는 길이 아니다");
+        assertTrue(app.closed);
         assertEquals(0, devices.openCount());
     }
 
@@ -687,7 +722,7 @@ class InputRelayTest {
     }
 
     @Test void 프로세스가_32비트면_기록이_16바이트다() {
-        InputRelay narrow = new InputRelay(devices, 16);
+        InputRelay narrow = new InputRelay(devices, phone, 16);
         narrow.attach(app, 0);
         narrow.command(new byte[]{InputWire.HOLD, BOTH}, 2, 0);
         app.take();

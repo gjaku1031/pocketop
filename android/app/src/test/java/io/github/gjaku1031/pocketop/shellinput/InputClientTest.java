@@ -259,6 +259,13 @@ class InputClientTest {
         assertEquals(1, tally.late);
     }
 
+    @Test void 폰의_키는_붙어_있을_때만_상주에_넘긴다() {
+        assertFalse(client.phoneKey(KeyEvent.KEYCODE_HOME, true, 0));
+        held();
+        assertTrue(client.phoneKey(KeyEvent.KEYCODE_HOME, true, 0));
+        assertEquals(List.of("> K0310"), take());
+    }
+
     // ================= 상주가 알린 상태 =================
     @Test void 사용자가_단축키로_놓으면_키보드에_눌린_키를_뗀다() {
         held();

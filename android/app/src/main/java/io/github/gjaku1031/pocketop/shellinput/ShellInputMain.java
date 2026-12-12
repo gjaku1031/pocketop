@@ -120,7 +120,7 @@ public final class ShellInputMain {
         FileDescriptor[] wake = Os.pipe();
         Queue<Socket> admitted = new ConcurrentLinkedQueue<>();
         PhoneDevices devices = new PhoneDevices();
-        InputRelay relay = new InputRelay(devices, Evdev.RECORD_BYTES);
+        InputRelay relay = new InputRelay(devices, new KeyInjector(), Evdev.RECORD_BYTES);
         LoopGuard guard = new LoopGuard(relay::holdingDevices, System.nanoTime());
         // 우선순위를 올리기 전에 띄운다: 새 스레드는 만든 스레드의 nice 를 물려받는다 (문과 지킴은 급하지 않다)
         startDoor(door, token, appUid, admitted, wake[1]);

@@ -73,8 +73,9 @@ public class DeckService extends Service {
                 io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor(), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app));
         // 연결 순간 경주 (#271·#270, 설정 monitorHz 기본 120): 켜 두었으면 셸 uid 의 상주가 모니터를 꽂기 전부터 떠 있게 한다 (release 빌드도)
         io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).start();
-        // 입력을 셸에서 읽는 길 (ADR-0037, 기본 끔): 켜 두었으면 입력 상주가 떠 있게 한다
+        // 입력을 셸에서 읽는 길 (ADR-0037, 기본 끔): 켜 두었으면 입력 상주가 떠 있게 하고, 키보드·마우스가 가는 곳을 알림 글에 둔다
         io.github.gjaku1031.pocketop.shellinput.ShellInput.of(app).start();
+        io.github.gjaku1031.pocketop.shellinput.ShellInput.of(app).watchNotice(noticeChanged);
         // 재부팅이 끈 무선 디버깅을 다시 켠다 (#18). 켜지면 위의 기준 화면과 경주가 듣고 붙는다
         io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.of(app).start();
         // MCP 서버 (#302): 게스트의 Claude Code 가 /run/deck/mcp.sock 으로 붙는다. 화면이 없어도 세션이 사는 동안 듣는다
@@ -91,22 +92,34 @@ public class DeckService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.session_channel), NotificationManager.IMPORTANCE_LOW));
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, DeckActivity.class),
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification n = new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_menu_manage)
-                .setContentTitle(Texts.get(R.string.session_title))
-                .setContentText(Texts.get(R.string.session_text))
-                .setContentIntent(open)
-                .setOngoing(true)
-                .build();
-        startForeground(1, n, mediaTypes());
+        startForeground(NOTICE_ID, notice(), mediaTypes());
+        foreground = true;
         if (intent != null && ACTION_MEDIA.equals(intent.getAction())) {
             if (!keepAwakeSet) setKeepAwake("on".equals(new io.github.gjaku1031.pocketop.settings.DeckSettings(this).getString(io.github.gjaku1031.pocketop.settings.DeckSettings.KEEP_AWAKE)));
         } else {
             setKeepAwake(intent == null || intent.getBooleanExtra("keepAwake", true));
         }
         return START_STICKY;
+    }
+
+    private static final int NOTICE_ID = 1;
+    /** 알림이 떠 있다 (startForeground 를 부른 뒤): 그 전에는 글을 고칠 알림이 없다 */
+    private boolean foreground;
+    /** 키보드·마우스가 가는 곳이 바뀜: 글만 고친다 (startForeground 를 다시 부르면 카메라·마이크 자격을 다시 본다) */
+    private final Runnable noticeChanged = () -> { if (foreground) getSystemService(NotificationManager.class).notify(NOTICE_ID, notice()); };
+
+    /** 세션 알림. 입력을 셸에서 읽는 동안은 키보드·마우스가 가는 곳을, 아니면 세션이 이어진다는 글을 둔다 */
+    private Notification notice() {
+        String input = io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this).notice();
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, DeckActivity.class),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return new Notification.Builder(this, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_menu_manage)
+                .setContentTitle(Texts.get(R.string.session_title))
+                .setContentText(input != null ? input : Texts.get(R.string.session_text))
+                .setContentIntent(open)
+                .setOngoing(true)
+                .build();
     }
 
     /**
@@ -142,6 +155,8 @@ public class DeckService extends Service {
 
     @Override public void onDestroy() {
         running = false;
+        foreground = false;
+        io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this).unwatchNotice(noticeChanged);
         if (zoneOff != null) { zoneOff.run(); zoneOff = null; }
         io.github.gjaku1031.pocketop.update.Updater.get(this).stopPeriodic();
         if (wake != null) { wake.release(); wake = null; }

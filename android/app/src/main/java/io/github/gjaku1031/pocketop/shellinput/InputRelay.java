@@ -68,6 +68,11 @@ final class InputRelay {
         Device open(ExternalDevices.Identity id);
     }
 
+    /** 안드로이드에 키를 넣는 곳 ({@link KeyInjector}) */
+    interface Phone {
+        void key(int code, boolean down, int repeat);
+    }
+
     /** 붙은 앱 */
     interface Client {
         /** 기다리지 않고 보낸다. 다 보냈으면 true, 앱이 읽지 않아 밀렸거나 끊겼으면 false */
@@ -88,6 +93,9 @@ final class InputRelay {
     }
 
     private final Devices devices;
+    private final Phone phone;
+    /** 안드로이드에 누름을 넣고 아직 떼지 않은 키: 앱과 끊기면 뗀다 (전원 키가 눌린 채 남으면 폰이 꺼진다) */
+    private final BitSet phoneDown = new BitSet();
     /** 커널이 주는 사건 하나의 크기: 64비트 프로세스 24, 32비트 16. 끝의 8바이트가 type·code·value 다 */
     private final int record;
     private final byte[] buf;
@@ -104,8 +112,10 @@ final class InputRelay {
      * 키보드다: 사용자가 단축키로 잡으면 쥔다
      */
     private int want;
-    /** {@link InputWire#HOLD} 를 받았고 종류 바이트를 기다린다 (읽기 사이에 걸쳐 올 수 있다) */
-    private boolean holdPending;
+    /** 뒤에 올 바이트를 기다리는 명령과 그때까지 온 것 (읽기 사이에 걸쳐 올 수 있다). 명령이 없으면 0 */
+    private final byte[] argument = new byte[4];
+    private byte pending;
+    private int have;
     private long now, lastHeard, lastScan;
     private int sentMode = -1, sentOpen = -1, sentGrabbed = -1, sentChords = -1;
     private boolean listUnreadable;
@@ -115,8 +125,9 @@ final class InputRelay {
     /** 보내려고 담은 사건의 수 (앞의 네 갈래): 보내면 누적 수로 가고, 버리면 보내지 못한 것으로 간다 */
     private final int[] queued = new int[4];
 
-    InputRelay(Devices devices, int recordBytes) {
+    InputRelay(Devices devices, Phone phone, int recordBytes) {
         this.devices = devices;
+        this.phone = phone;
         record = recordBytes;
         buf = new byte[recordBytes * 64];
     }
@@ -134,7 +145,6 @@ final class InputRelay {
         if (client != null) dropClient("새 연결이 옴");
         client = c;
         lastHeard = now;
-        holdPending = false;
         sentMode = -1;
         Log.i(TAG, "앱이 붙음");
         announce();
@@ -146,16 +156,21 @@ final class InputRelay {
         this.now = now;
         lastHeard = now;
         for (int i = 0; i < n; i++) {
-            if (holdPending) {
-                holdPending = false;
-                if (hold(b[i] & 0xff)) continue;
-                dropClient("모르는 종류를 쥐라고 함");
+            if (pending != 0) {
+                argument[have++] = b[i];
+                if (have < InputWire.argumentBytes(pending)) continue;
+                boolean hold = pending == InputWire.HOLD;
+                pending = 0;
+                have = 0;
+                if (hold ? hold(argument[0] & 0xff) : phoneKey()) continue;
+                dropClient(hold ? "모르는 종류를 쥐라고 함" : "폰의 것이 아닌 키를 넣으라고 함");
                 return;
             }
             switch (b[i]) {
                 case InputWire.ALIVE: break;
                 case InputWire.TALLY: out.counts(counts); break;
-                case InputWire.HOLD: holdPending = true; break;
+                case InputWire.HOLD:
+                case InputWire.PHONE_KEY: pending = b[i]; break;
                 case InputWire.RELEASE: release("앱이 놓으라고 함"); break;
                 case InputWire.QUIT:
                     quit = true;
@@ -285,6 +300,16 @@ final class InputRelay {
         return true;
     }
 
+    /** 폰의 키를 안드로이드에 넣는다. 정해 둔 키가 아니면 false */
+    private boolean phoneKey() {
+        int code = (argument[0] & 0xff) << 8 | argument[1] & 0xff;
+        if (!PhoneKeys.returned(code)) return false;
+        boolean down = argument[2] != 0;
+        phoneDown.set(code, down);
+        phone.key(code, down, argument[3] & 0xff);
+        return true;
+    }
+
     private void release(String why) {
         if (mode == InputWire.IDLE) return;
         Log.i(TAG, "놓음 (" + why + ")");
@@ -409,7 +434,10 @@ final class InputRelay {
     private void dropClient(String why) {
         Log.i(TAG, "연결을 끊음 (" + why + ")");
         release(why);
-        holdPending = false;
+        pending = 0;
+        have = 0;
+        for (int code = phoneDown.nextSetBit(0); code >= 0; code = phoneDown.nextSetBit(code + 1)) phone.key(code, false, 0);
+        phoneDown.clear();
         discard();
         client.close();
         client = null;

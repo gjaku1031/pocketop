@@ -831,6 +831,12 @@
     <string name="session_channel">Pocketop session</string>
     <string name="session_title">Pocketop terminal is running</string>
     <string name="session_text">Your sessions are being kept alive</string>
+    <string name="input_to_monitor">Keyboard and mouse go to the monitor</string>
+    <string name="input_mouse_to_monitor">Only the mouse goes to the monitor. The keyboard goes to the phone (Ctrl+Alt+Shift+K to switch)</string>
+    <string name="input_keyboard_to_monitor">Only the keyboard goes to the monitor. The mouse goes to the phone</string>
+    <string name="input_to_phone">Keyboard and mouse go to the phone (Ctrl+Alt+Shift+K to switch)</string>
+    <string name="input_locked">The phone screen is off or locked, so keyboard and mouse go to the phone</string>
+    <string name="input_to_foreground">Keyboard and mouse go to the app open on the phone. Open Pocketop to use them on the monitor</string>
     <string name="agent_channel">Agent alerts</string>
     <string name="media_channel">Camera and microphone</string>
     <string name="media_title">Pocketop needs camera and microphone permission</string>

@@ -153,6 +153,13 @@ public final class InputClient implements InputWire.Sink {
         send(InputWire.TALLY);
     }
 
+    /** 폰의 것인 키를 상주가 안드로이드에 넣게 한다 ({@link PhoneKeys#returned}). 연결이 없으면 false */
+    public boolean phoneKey(int code, boolean down, int repeat) {
+        if (!connected) return false;
+        wire.send(InputWire.phoneKey(code, down, repeat));
+        return true;
+    }
+
     /** 상주를 끝낸다 (무선 디버깅이 꺼져 셸로 내릴 수 없을 때도 된다) */
     public void quit() { if (connected) send(InputWire.QUIT); }
 

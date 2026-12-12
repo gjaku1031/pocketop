@@ -1,6 +1,10 @@
 package io.github.gjaku1031.pocketop.shellinput;
 
+import android.app.KeyguardManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.database.ContentObserver;
 import android.media.AudioManager;
@@ -11,7 +15,9 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.ViewConfiguration;
+import android.widget.Toast;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
 import io.github.gjaku1031.pocketop.input.KeyLocations;
@@ -20,20 +26,28 @@ import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
 
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
  * 입력을 셸에서 읽는 길의 앱 쪽 주인 (ADR-0037): 셸 uid 의 입력 상주({@link ShellInputMain})를 앱의 셸 권한으로 띄우고
  * ({@link PhoneCommand}, ADR-0025), 입력 문에 붙어 ({@link InputLink}) 받은 키와 마우스를 받는 쪽({@link Receiver})에 넘긴다.
- * 판단은 {@link InputClient} 가 하고 여기는 안드로이드 쪽 일만 한다: 시계, 저장, 볼륨, 화면 켜 두기.
+ * 판단은 {@link InputClient} 와 {@link HoldRule} 이 하고 여기는 안드로이드 쪽 일만 한다: 시계, 저장, 폰의 키, 화면 켜 두기, 화면 꺼짐과 잠김.
+ * <p>
+ * <b>주인은 {@code DeckService} 와 함께 산다</b>: 연결, 언제 쥘지, 어디로 가는지의 알림 글은 Activity 가 바뀌어도 여기에 이어진다.
+ * Activity 가 내는 것은 모니터 화면에 딸린 둘뿐이다 ({@link Receiver}): 키와 마우스의 입구, 잡고 있는 종류. 모니터 화면(Presentation)이
+ * Activity 의 창이라, Activity 가 없으면 모니터에 받을 것도 없다: 그때는 놓아 폰으로 보낸다.
  * <p>
  * <b>기본은 끔이다.</b> 설정 화면에 내놓지 않고 디버그 명령 {@code gui "shellinput on|off|status|stats|stats reset"} 으로만 켠다
  * (docs/DEBUGGING.md). 꺼 두었거나 상주에 붙지 못하면 아무 일도 하지 않는다: 입력은 지금처럼 안드로이드가 주는 길로 온다.
  * <p>
  * 켜 둔 동안 상주가 떠 있게 한다: Pocketop 시작, 무선 디버깅이 켜질 때, 쥘 것이 있는데 붙지 못할 때 (셸은 {@value #LAUNCH_GAP_MS}ms 에
  * 한 번까지). 붙어 있는 동안 메인 스레드의 시계가 1초마다 살아 있다고 말한다: 메인이 멈추면 그 말도 멈춰 상주가 장치를 놓는다.
+ * 폰 화면이 꺼지거나 잠기면 놓고, 켜져 풀리면 다시 쥔다 (화면 방송과, 그것을 놓쳤을 때를 위해 1초마다).
  * 끊기면 눌러 둔 것을 떼고 조금씩 간격을 늘리며 다시 붙는다. 연결마다 새 {@link InputLink} 다: 옛 연결의 늦은 일은 버린다.
  * <p>
  * <b>친 키·토큰·키의 수는 평소 로그에 남기지 않는다.</b> 수는 디버그 명령의 답으로만 낸다 ({@link InputTally}).
@@ -63,7 +77,7 @@ public final class ShellInput {
      * 모두 메인 스레드에서 부른다
      */
     public interface Receiver {
-        /** 키 하나. 받는 쪽이 다 보냈으면 true. false 면 안드로이드의 몫이다 (볼륨은 여기서 하고 나머지는 버린다) */
+        /** 키 하나 (폰의 키({@link PhoneKeys})는 오지 않는다). 받는 쪽이 다 보냈으면 true. false 면 넘길 길이 없어 버린다 */
         boolean key(KeyStroke s);
         /** 이동과 그때의 버튼 상태 ({@link ShellMouse.Out#move}). 받지 않았으면(마우스 잡기가 꺼져 있다) false */
         boolean move(long eventNs, long oldestNs, int samples, float dx, float dy, int buttons);
@@ -90,15 +104,20 @@ public final class ShellInput {
     private final InputTally tally = new InputTally();
     private final ShellKeyboard keyboard;
     private final InputClient client;
+    private final HoldRule rule = new HoldRule();
     private final AudioManager audio;
+    private final PowerManager power;
+    private final KeyguardManager keyguard;
     private final PowerManager.WakeLock screen;
     private final Runnable repeat = this::repeatTick, alive = this::aliveTick, retry = this::connect;
     /** 지금의 연결 (붙는 중이거나 붙었다). 없으면 null */
     private InputLink link;
     private Receiver receiver;
-    /** 받는 쪽이 바란 종류 ({@link InputWire#HOLD} 의 비트) */
-    private int wanted;
     private boolean started;
+    /** 마지막으로 알린 곳, 사용자의 단축키를 받는 쪽에 전하는 중인지 (그 사이에 바뀐 곳은 토스트로도 알린다) */
+    private HoldRule.Where where = HoldRule.Where.NONE;
+    private boolean chording;
+    private final List<Runnable> noticeWatchers = new CopyOnWriteArrayList<>();
     /** Pocketop 종료 ({@link #stopForQuit}): 이 뒤로는 띄우지도 붙지도 않는다. 아무 스레드에서 읽는다 */
     private volatile boolean quitting;
     private long retryMs = RETRY_MS, lastLaunchMs = -LAUNCH_GAP_MS, lastWakeMs = -WAKE_EVERY_MS;
@@ -110,7 +129,9 @@ public final class ShellInput {
         prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         audio = app.getSystemService(AudioManager.class);
         // ACQUIRE_CAUSES_WAKEUP 은 쓰지 않는다: 전원 버튼으로 끈 화면은 다시 켜지 않는다. 세지 않는 잠금이라 다시 걸면 시한만 새로 선다
-        screen = app.getSystemService(PowerManager.class).newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK | PowerManager.ON_AFTER_RELEASE, "deck:shell-input");
+        power = app.getSystemService(PowerManager.class);
+        keyguard = app.getSystemService(KeyguardManager.class);
+        screen = power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK | PowerManager.ON_AFTER_RELEASE, "deck:shell-input");
         screen.setReferenceCounted(false);
         keyboard = new ShellKeyboard(this::key, new ShellKeyboard.Timer() {
             @Override public void set(long delayMs) {
@@ -148,15 +169,40 @@ public final class ShellInput {
         return t;
     }
 
+    private synchronized void forgetToken() { prefs.edit().remove(TOKEN).apply(); }
+
     private String apk() { return app.getApplicationInfo().sourceDir; }
 
     // ================= 듣기 =================
-    /** DeckService 가 시작할 때 (여러 번 불러도 한 번, 메인 스레드). 꺼 두었으면 무선 디버깅만 지켜본다 */
+    /** DeckService 가 시작할 때 (여러 번 불러도 한 번, 메인 스레드). 꺼 두었으면 듣기만 하고, 전에 띄운 상주가 남았으면 내린다 */
     public void start() {
         if (started) return;
         started = true;
         WirelessDebugging.watch(app, wirelessWatch);
+        IntentFilter phone = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        phone.addAction(Intent.ACTION_SCREEN_ON);
+        phone.addAction(Intent.ACTION_USER_PRESENT);
+        app.registerReceiver(phoneScreen, phone);
+        checkPhone();
         if (on()) main.postDelayed(() -> launch("Pocketop 시작", false), START_MS);
+        // 토큰은 켠 적이 있고 내린 것을 아직 확인하지 못했을 때만 있다 (stopRelay)
+        else if (prefs.contains(TOKEN) && DeckSettings.wirelessUse(app)) main.postDelayed(() -> { if (!on()) stopRelay("꺼져 있음, 남은 상주 치우기", false); }, START_MS);
+    }
+
+    private final BroadcastReceiver phoneScreen = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { checkPhone(); }
+    };
+
+    /**
+     * 폰 화면이 켜져 있고 잠기지 않았나를 보고, 바뀌었으면 놓거나 다시 쥔다 ({@link HoldRule}). 켜진 채 잠기는 것(잠금 모드)에는 방송이
+     * 없어 붙어 있는 동안 1초마다도 본다
+     */
+    private void checkPhone() {
+        boolean on = power.isInteractive(), locked = keyguard.isKeyguardLocked();
+        if (!rule.phone(on, locked)) return;
+        if (rule.wanted() != 0 && client.connected()) Log.i(TAG, "폰 화면 " + (!on ? "꺼짐: 놓음" : locked ? "잠김: 놓음" : "켜져 있고 풀림: 다시 쥠"));
+        client.want(rule.kinds());
+        relayChanged(InputClient.Chord.NONE);
     }
 
     private final ContentObserver wirelessWatch = new ContentObserver(main) {
@@ -205,8 +251,9 @@ public final class ShellInput {
      */
     public void want(Receiver from, int kinds) {
         if (from != receiver) return;
-        wanted = kinds;
-        client.want(kinds);
+        rule.wanted(kinds);
+        client.want(rule.kinds());
+        tell();
         // 쥘 것이 생겼는데 연결이 없다: 바로 붙어 본다. 못 붙으면 그때 상주를 띄운다 ({@link #drop})
         if (kinds != 0 && link == null) connect();
     }
@@ -219,7 +266,43 @@ public final class ShellInput {
 
     private void relayChanged(InputClient.Chord chord) {
         Receiver r = receiver;
-        if (r != null) r.relay(client.seesKeyboard(), client.holdsKeyboard(), chord);
+        if (r != null) {
+            chording = chord != InputClient.Chord.NONE;
+            try {
+                r.relay(client.seesKeyboard(), client.holdsKeyboard(), chord);
+            } finally {
+                chording = false;
+            }
+        }
+        tell();
+    }
+
+    // ================= 어디로 가는지 알리기 =================
+    /** 알림 글이 바뀌면 r 을 부른다 (메인 스레드) */
+    public void watchNotice(Runnable r) { noticeWatchers.add(r); }
+
+    public void unwatchNotice(Runnable r) { noticeWatchers.remove(r); }
+
+    /** 키보드와 마우스가 어디로 가는지 한 줄. 말할 것이 없으면(길을 꺼 두었다, 모니터 화면이 없다) null */
+    public String notice() {
+        switch (where) {
+            case MONITOR: return Texts.get(R.string.input_to_monitor);
+            case MOUSE_ONLY: return Texts.get(R.string.input_mouse_to_monitor);
+            case KEYBOARD_ONLY: return Texts.get(R.string.input_keyboard_to_monitor);
+            case PHONE: return Texts.get(R.string.input_to_phone);
+            case LOCKED: return Texts.get(R.string.input_locked);
+            case FOREGROUND: return Texts.get(R.string.input_to_foreground);
+            default: return null;
+        }
+    }
+
+    /** 가는 곳이 바뀌었으면 알림 글을 고치고, 사용자가 바로 알아야 할 바뀜이면 짧은 토스트도 ({@link HoldRule#toast}) */
+    private void tell() {
+        HoldRule.Where now = rule.where(on() && !quitting, client.connected()), was = where;
+        if (now == was) return;
+        where = now;
+        if (HoldRule.toast(was, now, chording)) Toast.makeText(app, notice(), Toast.LENGTH_SHORT).show();
+        for (Runnable r : noticeWatchers) r.run();
     }
 
     // ================= 상주 띄우기 =================
@@ -255,7 +338,10 @@ public final class ShellInput {
         String apk = apk();
         worker.execute(() -> {
             String stop = InputShell.stop(apk);
-            Log.i(TAG, why + ": 입력 상주 내리기 → " + statusLine(cleanUp ? PhoneCommand.cleanUp(app, stop, SHELL_MS) : PhoneCommand.run(app, stop, SHELL_MS)));
+            PhoneCommand.Result done = cleanUp ? PhoneCommand.cleanUp(app, stop, SHELL_MS) : PhoneCommand.run(app, stop, SHELL_MS);
+            Log.i(TAG, why + ": 입력 상주 내리기 → " + statusLine(done));
+            // 내렸다: 토큰을 잊어 다음 시작 때 또 내리지 않는다. 못 내렸으면(무선 디버깅 꺼짐) 남겨 다음 시작 때 다시 해 본다
+            if (!on() && done.ran() && InputShell.statusLine(done.out()) != null) forgetToken();
         });
     }
 
@@ -268,7 +354,8 @@ public final class ShellInput {
     // ================= 연결 =================
     private void connect() {
         main.removeCallbacks(retry);
-        if (!on() || quitting || link != null) return;
+        // 무선 디버깅을 쓰지 않기로 했으면 상주가 없다: 붙어 보지 않는다. 다시 쓰면 띄운 뒤 붙는다 (useChanged)
+        if (!on() || quitting || link != null || !DeckSettings.wirelessUse(app)) return;
         link = new InputLink(() -> DoorAuth.readPort(InputDoor.PORT_FILE), token(), main::post, events, ShellInput::raiseReader);
         link.start();
     }
@@ -325,7 +412,7 @@ public final class ShellInput {
         lastClosed = why;
         if (!on() || quitting) return;
         // 상주가 죽었을 수 있다: 붙어 있다 끊겼거나 쥘 것이 있으면 띄워 본다 (띄운 뒤 붙는다)
-        if (was || wanted != 0) launch(was ? "연결이 끊김" : "쥘 것이 있는데 붙지 못함", false);
+        if (was || rule.wanted() != 0) launch(was ? "연결이 끊김" : "쥘 것이 있는데 붙지 못함", false);
         main.postDelayed(retry, retryMs);
         retryMs = Math.min(RETRY_MAX_MS, retryMs * 2);
     }
@@ -333,6 +420,7 @@ public final class ShellInput {
     private void aliveTick() {
         if (link == null) return;
         client.alive();
+        checkPhone();
         main.postDelayed(alive, ALIVE_MS);
     }
 
@@ -351,27 +439,32 @@ public final class ShellInput {
 
     // ================= 키 =================
     private void key(KeyStroke s) {
+        if (PhoneKeys.phone(s.code())) {
+            phoneKey(s);
+            return;
+        }
         Receiver r = receiver;
-        if (r == null || !r.key(s)) phoneKey(s);
+        if ((r == null || !r.key(s)) && s.down() && s.repeat() == 0) tally.noRoute++;
     }
 
-    /**
-     * 모니터 앱으로 가지 않은 키: 안드로이드가 스스로 하던 일 가운데 볼륨만 대신 한다 (누르고 있으면 계속, 음소거는 첫 누름에만).
-     * 전원·홈 같은 나머지는 넘길 길이 없어 버리고 센다. 미디어 키는 따로 하지 않는다
-     */
+    /** 폰의 키를 돌려준다 ({@link PhoneKeys}): 볼륨과 미디어는 여기서, 나머지는 상주가 안드로이드에 넣는다 */
     private void phoneKey(KeyStroke s) {
         boolean first = s.down() && s.repeat() == 0;
-        int direction;
-        switch (s.code()) {
-            case KeyEvent.KEYCODE_VOLUME_UP: direction = AudioManager.ADJUST_RAISE; break;
-            case KeyEvent.KEYCODE_VOLUME_DOWN: direction = AudioManager.ADJUST_LOWER; break;
-            case KeyEvent.KEYCODE_VOLUME_MUTE: direction = AudioManager.ADJUST_TOGGLE_MUTE; break;
-            default:
-                if (first) tally.noRoute++;
-                return;
+        if (PhoneKeys.returned(s.code())) {
+            boolean sent = client.phoneKey(s.code(), s.down(), s.repeat());
+            if (first) { if (sent) tally.toPhone++; else tally.noRoute++; }
+            return;
         }
         if (first) tally.toPhone++;
-        if (!s.down() || (!first && direction == AudioManager.ADJUST_TOGGLE_MUTE)) return;
+        if (PhoneKeys.media(s.code())) {
+            audio.dispatchMediaKeyEvent(new KeyEvent(s.eventTime(), s.eventTime(), s.action(), s.code(), s.repeat()));
+            return;
+        }
+        // 볼륨: 누르고 있으면 계속, 음소거는 첫 누름에만
+        boolean mute = s.code() == KeyEvent.KEYCODE_VOLUME_MUTE;
+        if (!s.down() || mute && !first) return;
+        int direction = mute ? AudioManager.ADJUST_TOGGLE_MUTE
+                : s.code() == KeyEvent.KEYCODE_VOLUME_UP ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
         try {
             audio.adjustSuggestedStreamVolume(direction, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI);
         } catch (SecurityException e) {
@@ -386,12 +479,14 @@ public final class ShellInput {
         switch (a[0]) {
             case "on":
                 prefs.edit().putBoolean(ON, true).apply();
+                tell();
                 retryMs = RETRY_MS;
                 connect();   // 이미 떠 있으면 바로 붙는다
                 launch("디버그 on", true);
                 return "켬: 입력 상주를 띄우는 중 (몇 초 뒤 shellinput status)";
             case "off":
                 prefs.edit().putBoolean(ON, false).apply();
+                tell();
                 stopRelay("디버그 off", false);
                 return "끔: 입력 상주를 내림 (입력은 안드로이드가 주는 길로)";
             case "status":
@@ -422,7 +517,7 @@ public final class ShellInput {
             relay = "붙음, 상주는 " + (s == InputWire.HOLDING ? "쥠" : s == InputWire.WATCHING ? "지켜봄" : "쉼")
                     + (client.seesKeyboard() ? " · 키보드를 봄" : "") + (client.holdsKeyboard() ? " · 키보드를 쥠" : "");
         }
-        return (on() ? "켬" : "끔") + " | " + relay + " | 바란 종류 " + kinds(wanted) + " | 받는 쪽 " + (receiver != null ? "있음" : "없음")
+        return (on() ? "켬" : "끔") + " | " + relay + " | 바란 종류 " + kinds(rule.wanted()) + " | 지금 " + where + " | 받는 쪽 " + (receiver != null ? "있음" : "없음")
                 + " | 마지막 띄우기: " + lastLaunch;
     }
 

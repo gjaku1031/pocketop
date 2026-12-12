@@ -5,7 +5,7 @@ import java.io.IOException;
 /**
  * 입력 문을 오가는 바이트 (ADR-0037). 서로 확인한 뒤({@link InputDoor})의 말이다. 숫자는 big-endian. 안드로이드 클래스를 쓰지 않는다.
  * <p>
- * <b>앱 → 입력 상주</b>: 한 바이트 명령. {@link #HOLD} 만 뒤에 한 바이트가 더 온다.
+ * <b>앱 → 입력 상주</b>: 한 바이트 명령. {@link #HOLD} 는 뒤에 한 바이트, {@link #PHONE_KEY} 는 네 바이트가 더 온다.
  * <ul>
  * <li>{@link #HOLD} 와 종류 한 바이트 ({@link #KEYBOARD}·{@link #MOUSE}·{@link #WATCH_KEYBOARD} 비트, 하나는 있어야 한다): 바깥 장치
  *     가운데 그 종류를 독점해 나에게 보내라. {@link #WATCH_KEYBOARD} 는 {@link #KEYBOARD} 대신 쓴다: 키보드는 폰에 두고 놓고 잡는
@@ -16,6 +16,9 @@ import java.io.IOException;
  * <li>{@link #ALIVE}: 살아 있다. 장치를 쥔 동안 이 말(이나 다른 명령)이 {@link InputRelay#SILENCE_NS} 동안 없으면 상주가 놓고 끊는다</li>
  * <li>{@link #QUIT}: 끝나라. 무선 디버깅이 꺼진 동안에는 앱이 셸로 상주를 내릴 수 없어서 문으로 받는다</li>
  * <li>{@link #TALLY}: 지금까지의 누적 수를 답하라 ({@link #COUNTS})</li>
+ * <li>{@link #PHONE_KEY} 와 안드로이드 키코드 2 · 누름 1/뗌 0 · 반복 횟수 1 (255 까지): 그 키를 안드로이드에 넣어라.
+ *     독점한 키보드에서 읽었지만 폰의 것인 키다. 정해 둔 키({@link PhoneKeys#returned})가 아니면 끊는다.
+ *     누른 채 연결이 끝나면 상주가 뗀다</li>
  * </ul>
  * <b>입력 상주 → 앱</b>: 머리 한 바이트와 정해진 길이.
  * <ul>
@@ -38,7 +41,7 @@ import java.io.IOException;
  * </ul>
  */
 public final class InputWire {
-    public static final byte HOLD = 'G', RELEASE = 'R', ALIVE = 'A', QUIT = 'Q', TALLY = 'T';
+    public static final byte HOLD = 'G', RELEASE = 'R', ALIVE = 'A', QUIT = 'Q', TALLY = 'T', PHONE_KEY = 'K';
     public static final byte EVENT = 'E', STATE = 'S', DEVICE = 'D', COUNTS = 'C';
     public static final int EVENT_BYTES = 18, STATE_BYTES = 5, DEVICE_HEAD_BYTES = 5, MAX_DESCRIPTOR = 80;
     /**
@@ -58,6 +61,14 @@ public final class InputWire {
     public static final int SYN_REPORT = 0, SYN_DROPPED = 3;
 
     private InputWire() { }
+
+    /** 그 명령 뒤에 더 오는 바이트 수 */
+    static int argumentBytes(byte command) { return command == HOLD ? 1 : command == PHONE_KEY ? 4 : 0; }
+
+    /** {@link #PHONE_KEY} 한 마디 */
+    static byte[] phoneKey(int code, boolean down, int repeat) {
+        return new byte[]{PHONE_KEY, (byte) (code >>> 8), (byte) code, (byte) (down ? 1 : 0), (byte) Math.min(repeat, 255)};
+    }
 
     /** 상주가 보낼 바이트를 모으는 곳. 한 번에 보내려고 묶음마다 채웠다 비운다 */
     public static final class Out {
