@@ -41,7 +41,7 @@ class BackupSwapTest {
         put("linuxfs/etc/a", "지금");
         put("import/linuxfs/etc/a", "백업");
         List<File> asked = new ArrayList<>();
-        Backup.swapGuest(files, new File(files, "import"), root -> {
+        ImportSwap.swap(files, new File(files, "import"), root -> {
             asked.add(root);
             assertEquals("지금", read("linuxfs/etc/a"), "아직 바꾸지 않았다");
         });
@@ -53,15 +53,66 @@ class BackupSwapTest {
     @Test void 게스트가_끝나지_않으면_아무것도_바꾸지_않는다() throws IOException {
         put("linuxfs/etc/a", "지금");
         put("import/linuxfs/etc/a", "백업");
-        assertThrows(ShownFailure.class, () -> Backup.swapGuest(files, new File(files, "import"), root -> { throw new ShownFailure("남음"); }));
+        assertThrows(ShownFailure.class, () -> ImportSwap.swap(files, new File(files, "import"), root -> { throw new ShownFailure("남음"); }));
         assertEquals("지금", read("linuxfs/etc/a"));
         assertFalse(new File(files, "linuxfs.old").exists());
     }
 
     @Test void 우분투가_없으면_기다리지_않고_넣는다() throws IOException {
         put("import/linuxfs/etc/a", "백업");
-        Backup.swapGuest(files, new File(files, "import"), root -> { throw new AssertionError(); });
+        ImportSwap.swap(files, new File(files, "import"), root -> { throw new AssertionError(); });
         assertEquals("백업", read("linuxfs/etc/a"));
+    }
+
+    @Test void 끝나기_전에_끊기면_예전_우분투가_돌아온다() throws IOException {
+        put("linuxfs/etc/a", "지금");
+        put("import/linuxfs/etc/a", "백업");
+        ImportSwap.swap(files, new File(files, "import"), root -> { });
+        // 여기서 앱이 죽고 다시 떴다 (설정을 아직 다 넣지 못했다)
+        assertTrue(ImportSwap.undo(files));
+        assertEquals("지금", read("linuxfs/etc/a"));
+        assertFalse(ImportSwap.undo(files), "두 번 해도 그대로");
+        assertEquals("지금", read("linuxfs/etc/a"));
+    }
+
+    @Test void 이름을_바꾸는_사이에_끊겨도_돌아온다() throws IOException {
+        put("linuxfs.old/etc/a", "지금");   // 예전 것을 치운 직후
+        put("linuxfs.import-swap", "had");
+        put("import/linuxfs/etc/a", "백업");
+        assertTrue(ImportSwap.undo(files));
+        assertEquals("지금", read("linuxfs/etc/a"));
+        assertFalse(new File(files, "linuxfs.import-swap").exists());
+    }
+
+    @Test void 표시가_없던_판에서_끊긴_것도_돌아온다() throws IOException {
+        put("linuxfs.old/etc/a", "지금");
+        assertTrue(ImportSwap.undo(files));
+        assertEquals("지금", read("linuxfs/etc/a"));
+    }
+
+    @Test void 표시만_남기고_끊겼으면_지금_것을_건드리지_않는다() throws IOException {
+        put("linuxfs/etc/a", "지금");
+        put("linuxfs.import-swap", "had");
+        assertFalse(ImportSwap.undo(files));
+        assertEquals("지금", read("linuxfs/etc/a"));
+    }
+
+    @Test void 끝난_가져오기는_되돌리지_않고_예전_것은_치운다() throws IOException {
+        put("linuxfs/etc/a", "지금");
+        put("import/linuxfs/etc/a", "백업");
+        ImportSwap.swap(files, new File(files, "import"), root -> { });
+        ImportSwap.commit(files);
+        assertFalse(ImportSwap.undo(files));
+        assertEquals("백업", read("linuxfs/etc/a"));
+        for (File f : ImportSwap.sweep(files)) Trees.removeTree(f);
+        assertEquals(List.of("linuxfs"), List.of(files.list()));
+    }
+
+    @Test void 우분투가_없던_앱은_끊기면_없던_대로다() throws IOException {
+        put("import/linuxfs/etc/a", "백업");
+        ImportSwap.swap(files, new File(files, "import"), root -> { });
+        assertTrue(ImportSwap.undo(files));
+        assertFalse(new File(files, "linuxfs").exists());
     }
 
     @Test void 고른_파일에_쓰기_시작하면_마지막_백업_기록이_지워진다() {

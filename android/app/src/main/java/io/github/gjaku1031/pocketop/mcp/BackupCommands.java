@@ -75,11 +75,13 @@ public final class BackupCommands {
                         }
                         char[] password = pw;
                         Reply r = jobs.schedule(Texts.get(R.string.backup_import_job), job -> {
+                            String left;
                             try (BackupRunner.Run held = run) {
-                                held.restore(password, job::note);   // password 는 restore 가 지운다
+                                left = held.restore(password, job::note);   // password 는 restore 가 지운다
                             }
                             // 다시 뜬 Deck 이 머리줄에 한 번 알린다 (#480 U3, Jobs.load)
-                            job.done(Texts.get(R.string.backup_imported, name), Texts.get(R.string.backup_imported_notice));
+                            String more = left == null ? "" : ". " + left;
+                            job.done(Texts.get(R.string.backup_imported, name) + more, Texts.get(R.string.backup_imported_notice) + more);
                             restartDeck.run();
                             return null;
                         });
