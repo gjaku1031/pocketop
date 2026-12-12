@@ -99,6 +99,16 @@ final class MonitorModalRule {
     }
 
     /**
+     * 버튼을 그릴지. 비밀값을 받는 동안에는 키와 마우스가 폰의 입력칸으로 간다: 눌러도 듣지 않는 버튼을 보이지 않는다.
+     * 폰의 창만 닫았으면(바깥 누름) 키가 다시 이리로 오므로 버튼도 다시 보인다.
+     * @param focused 앱의 화면이 포커스를 쥐고 있다 (키와 마우스가 모니터로 온다)
+     */
+    boolean buttons(boolean focused) {
+        ModalRule.Shown s = rule.shown();
+        return s != null && (focused || s.waiting().request().kind() != DeckRequest.Kind.SECRET);
+    }
+
+    /**
      * 창이 떠 있는 동안의 키 누름 하나 (뗌은 알리지 않는다).
      * @param first 반복이 아닌 첫 누름
      * @param at    그 누름의 때 (창이 바뀐 때와 같은 시계)
