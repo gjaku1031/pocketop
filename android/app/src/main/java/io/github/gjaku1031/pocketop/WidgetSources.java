@@ -69,8 +69,8 @@ final class WidgetSources {
     // ================= 배터리 =================
     private Runnable openBattery(Consumer<WidgetValue> out) {
         battery = out;
-        Runnable off = Battery.watch(act, b -> { power = b; drawBattery(); });
-        return () -> { battery = null; off.run(); };
+        Runnable unwatch = Battery.watch(act, b -> { power = b; drawBattery(); });
+        return () -> { battery = null; unwatch.run(); };
     }
 
     private Battery shownBattery() { return fake != null ? fake : power; }
