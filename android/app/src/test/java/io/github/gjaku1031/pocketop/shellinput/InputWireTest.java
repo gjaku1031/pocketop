@@ -1,0 +1,63 @@
+package io.github.gjaku1031.pocketop.shellinput;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+/** 입력 문을 오가는 바이트 (ADR-0035): 상주가 쓴 것을 앱이 그대로 읽는다 */
+class InputWireTest {
+    private final List<String> got = new ArrayList<>();
+    private final InputWire.Sink sink = new InputWire.Sink() {
+        @Override public void event(int device, int type, int code, int value, long timeNs) { got.add("E " + device + " " + type + " " + code + " " + value + " " + timeNs); }
+        @Override public void state(int state, int open, int grabbed) { got.add("S " + state + " " + open + " " + grabbed); }
+        @Override public void device(int index, int kind, boolean present) { got.add("D " + index + " " + kind + " " + present); }
+    };
+
+    private static InputWire.Out sample() {
+        InputWire.Out out = new InputWire.Out();
+        out.device(200, InputWire.KEYBOARD | InputWire.MOUSE, true);
+        out.event(200, InputWire.EV_KEY, 0x2ff, 1, 0x0102030405060708L);
+        out.event(0, InputWire.EV_REL, 1, -120, -1L);
+        out.state(InputWire.HOLDING, 300, 2);
+        out.device(3, InputWire.MOUSE, false);
+        return out;
+    }
+
+    private static final List<String> SAMPLE = List.of("D 200 3 true", "E 200 1 767 1 72623859790382856", "E 0 2 1 -120 -1", "S 1 255 2", "D 3 2 false");
+
+    @Test void 쓴_것을_그대로_읽는다() throws IOException {
+        InputWire.Out out = sample();
+        assertEquals(InputWire.DEVICE_BYTES * 2 + InputWire.EVENT_BYTES * 2 + InputWire.STATE_BYTES, out.length());
+        new InputWire.Decoder().feed(out.bytes(), 0, out.length(), sink);
+        assertEquals(SAMPLE, got, "장치 수는 255 에서 멈춘다");
+    }
+
+    @Test void 한_바이트씩_와도_읽는다() throws IOException {
+        InputWire.Out out = sample();
+        InputWire.Decoder d = new InputWire.Decoder();
+        for (int i = 0; i < out.length(); i++) d.feed(out.bytes(), i, 1, sink);
+        assertEquals(SAMPLE, got);
+    }
+
+    @Test void 많이_모아도_잃지_않는다() throws IOException {
+        InputWire.Out out = new InputWire.Out();
+        for (int i = 0; i < 1000; i++) out.event(1, InputWire.EV_REL, 0, i, i);
+        new InputWire.Decoder().feed(out.bytes(), 0, out.length(), sink);
+        assertEquals(1000, got.size());
+        assertEquals("E 1 2 0 999 999", got.get(999));
+        out.clear();
+        assertEquals(0, out.length());
+    }
+
+    @Test void 모르는_머리가_오면_더_읽지_않는다() {
+        InputWire.Decoder d = new InputWire.Decoder();
+        byte[] b = {InputWire.STATE, 0, 0, 0, 'x', InputWire.STATE, 1, 1, 1};
+        assertThrows(IOException.class, () -> d.feed(b, 0, b.length, sink));
+        assertEquals(List.of("S 0 0 0"), got);
+    }
+}
