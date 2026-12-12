@@ -1154,7 +1154,7 @@
     <string name="settings_ubuntu_fresh">Up to date</string>
     <string name="settings_ubuntu_refresh_sub">Files and home are kept</string>
     <string name="settings_ubuntu_cut">Interrupted — tap to resume</string>
-    <string name="settings_ubuntu_desktop_sub">Downloads about 1.1 GB, tens of minutes</string>
+    <string name="settings_ubuntu_desktop_sub">Downloads about 1.1 GB, about 3 minutes on a fast network</string>
     <string name="settings_ubuntu_desktop_remove_sub">Home and packages you installed are kept</string>
     <string name="settings_ubuntu_chrome_on">Installed</string>
     <string name="settings_ubuntu_chrome_sub">From Google, after you accept the terms</string>

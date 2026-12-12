@@ -35,7 +35,7 @@ final class UbuntuInfo {
 
     private final Context app;
     private final List<Runnable> observers = new CopyOnWriteArrayList<>();
-    private String size;
+    private GuestSize size;
     private long lastBackup, measuredAt;
     private boolean measuring;
 
@@ -59,7 +59,7 @@ final class UbuntuInfo {
         String doing = gi.running() ? gi.job().title() + " · " + progress(gi) : backups.now();
         String failed = gi.error() != null && gi.job() != null ? gi.job().title() + ": " + gi.error() : backups.failed();
         Matcher m = g.base == null ? null : VERSION.matcher(g.base);
-        String s;
+        GuestSize s;
         long at;
         synchronized (this) {
             if (doing == null && !measuring && System.currentTimeMillis() - measuredAt > FRESH_MS) measure();
@@ -82,11 +82,11 @@ final class UbuntuInfo {
     private void measure() {
         measuring = true;
         new Thread(() -> {
-            String s = null;
+            GuestSize s = null;
             long at = 0;
             try {
                 at = LastBackup.at(app);
-                s = GuestSize.text(LinuxRuntime.root(), GuestInstall.get(app).freeBytes());
+                s = GuestSize.measure(LinuxRuntime.root(), GuestInstall.get(app).freeBytes());
             } finally {
                 synchronized (this) {
                     size = s;

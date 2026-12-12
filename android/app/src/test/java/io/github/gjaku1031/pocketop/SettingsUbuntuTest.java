@@ -9,6 +9,7 @@ import io.github.gjaku1031.pocketop.SettingsPage.Kind;
 import io.github.gjaku1031.pocketop.SettingsPage.Press;
 import io.github.gjaku1031.pocketop.SettingsPage.Row;
 import io.github.gjaku1031.pocketop.SettingsUbuntu.Ubuntu;
+import io.github.gjaku1031.pocketop.guest.GuestSize;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 
 import org.junit.jupiter.api.Test;
@@ -18,8 +19,10 @@ import java.util.Map;
 
 /** 설정의 우분투 묶음 (#17) */
 class SettingsUbuntuTest {
+    private static final GuestSize SIZE = new GuestSize(9L << 30, 2L << 30, 40L << 30);
+
     private static Ubuntu full(boolean desktop, boolean chrome, String doing, String failed, String later) {
-        return new Ubuntu(true, "26.04.1", 12, true, desktop, desktop, desktop, chrome, doing, false, failed, "우분투 9.0GB", "3일 전", later);
+        return new Ubuntu(true, "26.04.1", 12, true, desktop, desktop, desktop, chrome, doing, false, failed, SIZE, "3일 전", later);
     }
 
     private static Row row(String id, Ubuntu u) {
@@ -39,7 +42,14 @@ class SettingsUbuntuTest {
         assertEquals("Ubuntu 26.04.1", row("ubuntu_state", u).value());
         assertEquals("갱신 필요", row("ubuntu_refresh", u).value());
         assertEquals("마지막 백업: 3일 전", row("backup_export", u).value());
-        assertEquals("우분투 9.0GB", row("ubuntu_size", u).value());
+        assertEquals("우분투 9.0GB (홈 2.0GB) · 폰에 남은 공간 40.0GB", row("ubuntu_size", u).value());
+    }
+
+    @Test void 한국어일_때_잰_용량도_언어를_바꾸면_그_언어로_보인다() {
+        Ubuntu u = full(true, false, null, null, null);
+        row("ubuntu_size", u);
+        TestTexts.use("en");
+        assertEquals("Ubuntu 9.0GB (home 2.0GB) · 40.0GB free on the phone", row("ubuntu_size", u).value());
     }
 
     @Test void Chrome_은_데스크탑이_없으면_까닭만_보이고_누를_수_없다() {
@@ -59,7 +69,7 @@ class SettingsUbuntuTest {
     }
 
     @Test void 다시_설치는_멈출_수_있는_동안만_멈추기를_보인다() {
-        Row stop = row("ubuntu_replace_stop", new Ubuntu(true, "26.04", 1, false, true, true, true, false, "우분투 설치 · 받는 중", true, null, "1GB", "오늘", null));
+        Row stop = row("ubuntu_replace_stop", new Ubuntu(true, "26.04", 1, false, true, true, true, false, "우분투 설치 · 받는 중", true, null, SIZE, "오늘", null));
         assertEquals(Press.command("ubuntu_replace_stop", Map.of()), SettingsPage.press(stop));
         assertTrue(stop.sub().contains("쓰던 우분투는 그대로"), stop.sub());
         assertNull(row("ubuntu_replace_stop", full(true, false, "우분투 설치 · 제자리에 넣는 중", null, null)));
@@ -80,7 +90,7 @@ class SettingsUbuntuTest {
     @Test void 영어면_한글이_없다() {
         TestTexts.use("en");
         for (Ubuntu u : List.of(Ubuntu.NONE, new Ubuntu(true, "26.04", 1, false, true, false, true, false, null, false, null, null, "none yet", null),
-                new Ubuntu(true, "26.04", 1, true, true, true, true, true, "x", true, null, "1GB", "today", "ubuntu_refresh")))
+                new Ubuntu(true, "26.04", 1, true, true, true, true, true, "x", true, null, SIZE, "today", "ubuntu_refresh")))
             for (Row r : SettingsUbuntu.rows(u))
                 for (String s : new String[]{r.label(), r.sub(), r.value()}) assertFalse(s != null && s.matches("(?s).*[가-힣].*"), s);
         for (SettingsPage.Option o : SettingsUbuntu.options()) assertFalse(o.label().matches(".*[가-힣].*"), o.label());

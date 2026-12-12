@@ -11,14 +11,19 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
-/** 우분투가 쓰는 용량. 폰의 {@code du} 로 잰다 (Java 로 나열하면 안 된다, F-30). 파일이 많아 몇 초 걸린다: 뒷 스레드에서 */
-public final class GuestSize {
-    private GuestSize() { }
+/**
+ * 우분투가 쓰는 용량 (바이트). 폰의 {@code du} 로 잰다 (Java 로 나열하면 안 된다, F-30).
+ * 잰 값을 쥐고 있는 쪽은 글이 아니라 이것을 쥔다: 글은 보일 때의 언어로 만든다
+ * @param free 폰에 남은 공간
+ */
+public record GuestSize(long ubuntu, long home, long free) {
+    /** 파일이 많아 몇 초 걸린다: 뒷 스레드에서 */
+    public static GuestSize measure(File root, long free) {
+        return new GuestSize(bytes(root), bytes(new File(root, "home/" + LinuxRuntime.USER)), free);
+    }
 
     /** "우분투 12.3GB (홈 2.1GB) · 폰에 남은 공간 40.0GB" */
-    public static String text(File root, long free) {
-        return Texts.get(R.string.ubuntu_size, gb(bytes(root)), gb(bytes(new File(root, "home/" + LinuxRuntime.USER))), gb(free));
-    }
+    public String text() { return Texts.get(R.string.ubuntu_size, gb(ubuntu), gb(home), gb(free)); }
 
     static long bytes(File dir) {
         if (!dir.isDirectory()) return 0;

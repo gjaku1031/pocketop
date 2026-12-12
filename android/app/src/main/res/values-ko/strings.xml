@@ -1154,7 +1154,7 @@
     <string name="settings_ubuntu_fresh">최신</string>
     <string name="settings_ubuntu_refresh_sub">파일과 홈은 그대로예요</string>
     <string name="settings_ubuntu_cut">끊김 — 누르면 이어서</string>
-    <string name="settings_ubuntu_desktop_sub">약 1.1GB 를 받아요, 수십 분</string>
+    <string name="settings_ubuntu_desktop_sub">약 1.1GB 를 받아요, 빠른 망에서 3분쯤</string>
     <string name="settings_ubuntu_desktop_remove_sub">홈과 직접 깐 패키지는 남아요</string>
     <string name="settings_ubuntu_chrome_on">깔려 있음</string>
     <string name="settings_ubuntu_chrome_sub">약관에 동의하면 Google 에서 받아요</string>

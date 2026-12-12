@@ -4,6 +4,7 @@ import io.github.gjaku1031.pocketop.SettingsPage.Kind;
 import io.github.gjaku1031.pocketop.SettingsPage.Option;
 import io.github.gjaku1031.pocketop.SettingsPage.Press;
 import io.github.gjaku1031.pocketop.SettingsPage.Row;
+import io.github.gjaku1031.pocketop.guest.GuestSize;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
@@ -22,12 +23,12 @@ final class SettingsUbuntu {
      * @param doing       지금 도는 일과 진행 한 줄 (없으면 null)
      * @param stoppable   지금 도는 일이 다시 설치이고 아직 멈출 수 있다 (쓰던 우분투를 바꾸기 전)
      * @param failed      마지막 일이 실패한 까닭 (없으면 null)
-     * @param size        용량 한 줄 (아직 재는 중이면 null)
+     * @param size        잰 용량 (아직 재는 중이면 null)
      * @param lastBackup  "3일 전"
      * @param later       종료할 때 하기로 한 명령 (없으면 null)
      */
     record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable, boolean chrome,
-                  String doing, boolean stoppable, String failed, String size, String lastBackup, String later) {
+                  String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later) {
         static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, false, null, false, null, null, "", null);
     }
 
@@ -60,7 +61,7 @@ final class SettingsUbuntu {
         out.add(new Row(RESTORE, Kind.RUN, Texts.get(R.string.settings_ubuntu_restore), later(u, RESTORE, null), Texts.get(R.string.settings_ubuntu_restore_sub), false));
         if (u.installed) out.add(new Row(REPLACE, Kind.PICK, Texts.get(R.string.settings_ubuntu_replace), null, Texts.get(R.string.settings_ubuntu_replace_sub), false));
         else out.add(new Row(INSTALL, Kind.RUN, Texts.get(R.string.job_name_base), null, Texts.get(R.string.settings_ubuntu_install_sub), false));
-        out.add(new Row(SIZE, Kind.INFO, Texts.get(R.string.settings_ubuntu_size), u.size == null ? Texts.get(R.string.settings_ubuntu_measuring) : u.size, null, false));
+        out.add(new Row(SIZE, Kind.INFO, Texts.get(R.string.settings_ubuntu_size), u.size == null ? Texts.get(R.string.settings_ubuntu_measuring) : u.size.text(), null, false));
         return out;
     }
 
