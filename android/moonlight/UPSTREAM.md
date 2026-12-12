@@ -23,7 +23,7 @@ moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본
 
 ## 파일 대응
 
-상류 경로는 moonlight-android 저장소 기준, 여기 경로는 `android/moonlight/` 기준. "상태"의 **그대로**는 상류와 바이트가 같다는 뜻이다 (줄 끝 CRLF 도 상류 그대로 — 고칠 때 줄 끝을 바꾸지 않는다).
+상류 경로는 moonlight-android 저장소 기준, 여기 경로는 `android/moonlight/` 기준. **고침**인 파일과 Artemis 갈래의 변경을 합친 common-c 파일 넷은 첫 두 줄에 "Pocketop 이 고친 파일" 이라는 머리 주석이 있다 (GPL-3.0 5조). "상태"의 **그대로**는 상류와 바이트가 같다는 뜻이다 (줄 끝 CRLF 도 상류 그대로 — 고칠 때 줄 끝을 바꾸지 않는다).
 고치기 전 원본은 가져온 커밋(`git log --diff-filter=A -- android/moonlight/LICENSE.txt`)에 있어, `git diff <그 커밋> -- android/moonlight/src` 로 Deck 이 고친 것만 볼 수 있다. common-c 를 본가로 바꾼 뒤(#363)에는 그 커밋과의 차에 상류 변경도 섞인다: Deck 이 고친 곳은 `Deck:` 주석으로 찾는다.
 
 ### Java (`app/src/main/java/com/limelight/` → `src/main/java/com/limelight/`)
@@ -102,7 +102,7 @@ moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본
 | `src/main/jni/moonlight-core/openssl/LICENSE` | [openssl/openssl `OpenSSL_1_1_1q` 의 `LICENSE`](https://github.com/openssl/openssl/blob/OpenSSL_1_1_1q/LICENSE) (OpenSSL·SSLeay 이중 라이선스). 상류 저장소에는 없어 따로 받았다 |
 | `src/main/jni/moonlight-core/libopus/COPYING` | [xiph/opus `v1.5.2` 의 `COPYING`](https://github.com/xiph/opus/blob/v1.5.2/COPYING) (BSD 3-조항). 상류 저장소에는 없어 따로 받았다 |
 
-Deck 전체의 라이선스는 ADR-0016 대로다: 비공개·개인 설치, 배포 전에 GPL-3.0 `LICENSE` 를 넣는다.
+앱 전체의 라이선스는 GPL-3.0 (저장소 맨 위 `LICENSE`·`NOTICE`). 남은 문제(OpenSSL 1.1.1q, 문라이트 로고)는 [docs/third-party.md](../../docs/third-party.md) 에 있다.
 
 ## 상류를 따라잡을 때
 

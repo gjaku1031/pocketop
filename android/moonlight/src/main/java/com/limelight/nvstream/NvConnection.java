@@ -1,3 +1,5 @@
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// 원본: Artemis (https://github.com/ClassicOldSong/moonlight-android), GPL-3.0
 package com.limelight.nvstream;
 
 import static java.lang.Thread.sleep;

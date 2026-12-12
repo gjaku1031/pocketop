@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deck: DroidDeck tools/ubuntu/overlay-runtime/usr/local/bin/pkexec (GPL-3.0) 에서 가져옴.
+# Deck: DroidDeck tools/ubuntu/overlay-runtime/usr/local/bin/pkexec (GPL-3.0) 에서 가져와 Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12).
 # 게스트는 언제나 uid 0 이라 polkit 에 묻지 않고 그대로 실행한다 (KDE 프로그램이 관리자 작업에 부른다).
 while [ $# -gt 0 ]; do
   case $1 in

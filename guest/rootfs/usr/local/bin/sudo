@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deck: DroidDeck tools/ubuntu/overlay-runtime/usr/local/bin/sudo (GPL-3.0) 에서 가져옴.
+# Deck: DroidDeck tools/ubuntu/overlay-runtime/usr/local/bin/sudo (GPL-3.0) 에서 가져와 Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12).
 # 게스트는 훅 때문에 언제나 uid 0 으로 보이고 setuid 가 듣지 않는다: 진짜 sudo 대신 옵션만 읽고 그대로 실행한다.
 me=${0##*/}
 usage() {

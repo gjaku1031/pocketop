@@ -1,3 +1,5 @@
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 docs/third-party.md
+// 원본: DroidDeck (https://github.com/Droid-Deck/DroidDeck), GPL-3.0
 #define _GNU_SOURCE
 #include "ahb_swapchain.h"
 #include "droiddeck_color.h"

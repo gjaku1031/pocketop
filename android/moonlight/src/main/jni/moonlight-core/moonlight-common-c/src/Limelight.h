@@ -1,3 +1,5 @@
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 본가에 Artemis 갈래의 변경을 합침, 목록은 android/moonlight/UPSTREAM.md
+// 원본: moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c), GPL-3.0
 //
 // This header exposes the public streaming API for client usage
 //
