@@ -245,6 +245,9 @@ struct surface {
     enum surface_role role;
     struct wl_resource *idle_buffer;
     struct wl_listener idle_buffer_destroy;
+    /* Deck: (Pocketop #114) 커서로 보이는 dmabuf. 다음 버퍼가 붙을 때까지 돌려주지 않는다 (cursor_hold_buffer) */
+    struct wl_resource *cursor_buffer;
+    struct wl_listener cursor_buffer_destroy;
     struct surface_state *waiting;
     struct wl_event_source *waiting_source, *waiting_timer;
     int waiting_fd;
@@ -1449,6 +1452,35 @@ static void surface_drop_idle(struct surface *s) {
     if (buffer) send_buffer_release(buffer);
 }
 
+/* Deck: (Pocketop #114) 커서 dmabuf 는 읽자마자 돌려주지 않고 다음 버퍼가 붙을 때까지 쥔다. 바로 돌려주면 중첩 KWin 이 다음 장을
+ * 같은 버퍼에 그리는데, KWin(6.6 WaylandCursor::update)은 버퍼가 같으면 commit 하지 않으면서 버퍼는 잠가 둔다. 돌려줄 commit 이
+ * 없어 그 버퍼는 영영 잠기고 KWin 은 새 버퍼를 만든다: 두 장에 하나씩 새어 fd 한도에서 데스크탑이 죽고, 그 장의 커서 그림도 안 온다.
+ * SHM 은 베껴 왔으니 그대로 바로 돌려준다 */
+static void on_cursor_buffer_destroyed(struct wl_listener *l, void *data) {
+    struct surface *s = wl_container_of(l, s, cursor_buffer_destroy);
+    wl_list_remove(&s->cursor_buffer_destroy.link);
+    wl_list_init(&s->cursor_buffer_destroy.link);
+    s->cursor_buffer = NULL;
+}
+
+/* 쥔 커서 버퍼를 놓는다. next 는 지금 붙는 버퍼: 같은 것이 다시 붙으면 돌려주지 않고 새 주인에게 넘긴다 */
+static void cursor_drop_buffer(struct surface *s, struct wl_resource *next) {
+    struct wl_resource *buffer = s->cursor_buffer;
+    if (!buffer) return;
+    wl_list_remove(&s->cursor_buffer_destroy.link);
+    wl_list_init(&s->cursor_buffer_destroy.link);
+    s->cursor_buffer = NULL;
+    if (buffer != next) send_buffer_release(buffer);
+}
+
+static void cursor_hold_buffer(struct surface *s, struct wl_resource *buffer) {
+    cursor_drop_buffer(s, buffer);
+    if (!get_dmabuf(buffer)) { send_buffer_release(buffer); return; }
+    s->cursor_buffer = buffer;
+    s->cursor_buffer_destroy.notify = on_cursor_buffer_destroyed;
+    wl_resource_add_destroy_listener(buffer, &s->cursor_buffer_destroy);
+}
+
 static void deck_popup_send_configure(struct surface *s);
 static void deck_popup_place(struct surface *s);
 static void surface_state_apply(struct surface *s, struct surface_state *st) {
@@ -1486,13 +1518,14 @@ static void surface_state_apply(struct surface *s, struct surface_state *st) {
         st->attach = 0;
 
         surface_drop_idle(s);
+        cursor_drop_buffer(s, buffer);
         buf_trace_attach(buffer);
         if (s->role == ROLE_CURSOR) {
             if (!buffer) {
                 cursor_publish_hidden();
             } else {
                 cursor_publish_buffer(s, buffer);
-                send_buffer_release(buffer);
+                cursor_hold_buffer(s, buffer);
             }
         } else if (s->role == ROLE_NONE) {
             if (buffer) surface_hold_idle(s, buffer);
@@ -1767,6 +1800,7 @@ static void surface_resource_destroy(struct wl_resource *r) {
     if (g_cursor_surface == s) { g_cursor_surface = NULL; cursor_publish_hidden(); }
     if (g_cursor_shown == s) g_cursor_shown = NULL;
     surface_take_idle(s);
+    cursor_drop_buffer(s, NULL);
     surface_forget_idle_px(s);
     if (g_grab == s) g_grab = NULL;
     if (g_grab_hit == s) g_grab_hit = NULL;
@@ -1864,6 +1898,7 @@ static void compositor_create_surface(struct wl_client *c, struct wl_resource *r
     wl_list_init(&s->pending_buffer_destroy.link);
     s->waiting_fd = -1;
     wl_list_init(&s->idle_buffer_destroy.link);
+    wl_list_init(&s->cursor_buffer_destroy.link);
     wl_list_insert(&g_surfaces, &s->link);
     wl_resource_set_implementation(s->resource, &surface_impl, s, surface_resource_destroy);
 }
@@ -3414,7 +3449,7 @@ static void pointer_set_cursor(struct wl_client *c, struct wl_resource *r, uint3
     struct wl_resource *buffer = surface_take_idle(s);
     if (buffer) {
         cursor_publish_buffer(s, buffer);
-        send_buffer_release(buffer);
+        cursor_hold_buffer(s, buffer);
     } else if (g_cursor_shown == s) {
         cursor_publish_shown();
     } else if (s->idle_px) {
