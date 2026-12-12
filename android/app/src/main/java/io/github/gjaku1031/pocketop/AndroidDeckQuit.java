@@ -64,7 +64,12 @@ final class AndroidDeckQuit implements DeckQuit.Device {
     @NotShown("종료 단계의 로그")
     @Override public String run(DeckQuit.Step s) throws Exception {
         switch (s) {
-            case RACE: return onMain(() -> io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).stopForQuit(RACE_MS)).get(RACE_MS + MAIN_MS, TimeUnit.MILLISECONDS);
+            case RACE:
+                return onMain(() -> {
+                    // 입력 상주(ADR-0037)도 셸 uid 라 앱을 내려도 남는다: 입력 문으로 끝내라고 한다 (셸을 거치지 않아 기다릴 것이 없다)
+                    io.github.gjaku1031.pocketop.shellinput.ShellInput.of(app).stopForQuit();
+                    return io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).stopForQuit(RACE_MS);
+                }).get(RACE_MS + MAIN_MS, TimeUnit.MILLISECONDS);
             case PACESETTER: return onMain(() -> io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app).releaseForQuit()).get(PACESETTER_MS, TimeUnit.MILLISECONDS);
             case MOONLIGHT: return moonlight();
             case DESKTOP:

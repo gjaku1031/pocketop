@@ -57,6 +57,7 @@ final class DebugCommands {
         GUI_WORDS.put("notice", NO_DECK);
         GUI_WORDS.put("keyboard", NO_SCREEN);
         GUI_WORDS.put("files", NO_SCREEN);
+        GUI_WORDS.put("shellinput", NO_SCREEN);
     }
 
     /** 처리기 하나: 받은 글을 해석해 일을 하고 답 한 줄. gui 낱말은 낱말 뒤 글, 키는 명령 전체 (앞뒤 공백 없음) */

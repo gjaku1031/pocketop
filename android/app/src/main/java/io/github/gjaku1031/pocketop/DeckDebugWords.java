@@ -76,6 +76,8 @@ final class DeckDebugWords {
         d.attach("clip", c -> clip(a, c));
         // 키보드 배열 (#30): 고른 값, 바깥 키보드에서 읽은 것, 게스트에 넘긴 것
         d.attach("keyboard", c -> a.keyboardLayouts.describe());
+        // 입력을 셸에서 읽는 길 (ADR-0037, 기본 끔): shellinput on|off|status|stats [reset]
+        d.attach("shellinput", c -> io.github.gjaku1031.pocketop.shellinput.ShellInput.of(a).debug(c));
         d.attach("camera", DebugWords.camera(n -> io.github.gjaku1031.pocketop.camera.CameraFeed.use(a, n),
                 () -> io.github.gjaku1031.pocketop.camera.CameraFeed.status(mediaHeadline(a))));
     }

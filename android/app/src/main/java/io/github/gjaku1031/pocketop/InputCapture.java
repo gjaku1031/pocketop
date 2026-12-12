@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop;
 import android.util.Log;
 import android.view.KeyEvent;
 
+import io.github.gjaku1031.pocketop.shellinput.InputWire;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
@@ -13,6 +14,10 @@ import io.github.gjaku1031.pocketop.text.NotShown;
  * <p>
  * 진짜 뗌이 오지 않는 때(잡기를 놓음, 쉬어 감, 포커스를 잃음, 폰 터미널이 열리고 닫힘, 모니터 모달이 뜸)에는 모니터 앱에 눌러 둔 것을 뗀다
  * ({@link Apps#releaseInput}: 데스크탑에 눌린 키와 문라이트 PC 의 키). F-19·#85·#101·#98 버그가 이 사건들 사이에서 났다.
+ * <p>
+ * <b>입력을 셸에서 읽는 길</b> (ADR-0037, port {@link Shell}): 무엇을 쥘지를 여기서 정해 말한다. 모니터 화면이 떠 있고 폰 터미널이 닫혀 있을
+ * 때, 잡고 있는 종류만이다. 잡기와 상주의 상태는 한 곳에서만 바뀐다: Ctrl+Alt+Shift+K 는 상주가 키보드를 보고 있으면 상주가 받아 알리고
+ * ({@link #shellState}), 아니면 지금처럼 여기서 뒤집는다. 그 길이 없거나 꺼져 있으면 port 는 빈 것이고 아래 규칙은 지금과 같다.
  * Activity 하나에 하나 (새 Activity 는 둘 다 잡은 채 시작한다). 메인 스레드 전용.
  */
 final class InputCapture {
@@ -58,8 +63,36 @@ final class InputCapture {
         String appId();
     }
 
+    /**
+     * 입력을 셸에서 읽는 길 ({@code shellinput.ShellInput}, ADR-0037). 종류는 {@link InputWire#KEYBOARD}·{@link InputWire#MOUSE} 비트다.
+     * 그 길이 꺼져 있거나 상주에 붙지 못했으면 말해도 아무 일도 없다
+     */
+    interface Shell {
+        /**
+         * 그 종류의 장치를 쥐어 달라 (0 = 모두 놓아라). 같은 말은 받는 쪽이 거른다.
+         * @param regrab 놓으라고 한 뒤 다시 쥐라고 한다: 사용자가 단축키로 놓은 키보드는 그래야 상주가 다시 쥔다
+         */
+        void want(int kinds, boolean regrab);
+        /** 그 길로 눌러 둔 그 종류의 키·버튼을 지금 뗀다. 그 뗌은 다른 키와 같은 입구({@link #route})로 온다 */
+        void lift(int kinds);
+    }
+
+    private static final Shell NO_SHELL = new Shell() {
+        @Override public void want(int kinds, boolean regrab) { }
+        @Override public void lift(int kinds) { }
+    };
+
     private final Host host;
     private final Apps apps;
+    private Shell shell = NO_SHELL;
+    /** 모니터 화면이 떠 있다: 셸 길은 그때만 쥔다 (폰만 쓸 때 키보드는 앞에 있는 앱의 것이다) */
+    private boolean monitorUp;
+    /** 상주가 알린 상태 ({@link InputWire#IDLE}·{@link InputWire#HOLDING}·{@link InputWire#WATCHING}) */
+    private int relay = InputWire.IDLE;
+    /** 상주가 키보드를 보고 있다 (Ctrl+Alt+Shift+K 를 상주가 받는다) · 키보드를 독점했다 (그 키가 셸 길로 온다) */
+    private boolean relaySees, relayHolds;
+    /** 상주가 알린 상태에 잡기를 맞추는 중: 그 사이의 잡기 바뀜은 상주에 다시 말하지 않고 끝난 뒤 한 번 말한다 */
+    private boolean syncing;
     /** 키 잡기 (adapter 고르기 뒤라 던지지 않는다) */
     private final KeyGrab.Logged keys;
     /** 키 갈래 세기 (#391) 의 시각 (uptime ms) */
@@ -118,6 +151,8 @@ final class InputCapture {
 
     void toggleMouse(Cause why) {
         logRoutes(routeTally.flush(clock.getAsLong()));   // 바꾸기 전 키가 어디로 갔는지가 바꾼 줄 바로 앞에
+        // 끄기 전에: 셸 길로 누르고 있던 버튼의 뗌이 아직 켜진 잡기를 지나 모니터 앱에 닿는다 (끈 뒤에는 받지 않는다)
+        if (mouse) shell.lift(InputWire.MOUSE);
         mouse = !mouse;
         Log.i(TAG, "마우스 잡기 " + (mouse ? "켬" : "끔") + " (" + why.label + ")");
         if (mouse) host.capturePointer();
@@ -127,15 +162,20 @@ final class InputCapture {
             apps.releaseInput();
         }
         host.updateCursor();
+        tellShell();
         changed();
     }
 
     void toggleKeyboard(Cause why) {
         logRoutes(routeTally.flush(clock.getAsLong()));
+        // 끄기 전에: 셸 길로 눌러 둔 키의 뗌이 아직 켜진 잡기를 지나 모니터 앱에 닿는다 (끈 뒤의 뗌은 안드로이드 몫이라 닿지 않는다).
+        // 한글 조합기가 그 뗌을 보고, 그 길의 눌린 표와 반복도 같이 비워진다
+        if (keyboard) shell.lift(InputWire.KEYBOARD);
         keyboard = !keyboard;
         Log.i(TAG, "키보드 잡기 " + (keyboard ? "켬" : "끔") + " (" + why.label + ")");
         if (!keyboard) { host.flushText(); apps.releaseInput(); }
         keys.set(keyboard);
+        tellShell();
         changed();
     }
 
@@ -150,11 +190,15 @@ final class InputCapture {
     // ================= 화면의 사건 =================
     /**
      * 쉬어 간다 (onPause): 키 잡기를 끈다 (켠 채면 다른 앱에서도 ⌘ 조합을 Deck 이 가져간다). 폰 화면을 끄면(전원 버튼) 문라이트 연결은
-     * 이어지지만 키의 뗌은 오지 않는다 (#85): 앱에 눌러 둔 것을 뗀다
+     * 이어지지만 키의 뗌은 오지 않는다 (#85): 앱에 눌러 둔 것을 뗀다.
+     * <p>
+     * 상주가 키보드를 독점하고 있으면 떼지 않는다 (ADR-0037): 다른 앱을 열어도 모니터에 치던 키가 이어지고, 뗌은 그 길로 온다.
+     * 상주가 독점을 미룬 키보드(쥐라고 할 때 눌린 키가 있었다)의 키는 안드로이드가 준 것이라 이 틈에 눌린 채 남을 수 있다:
+     * 드물고, 그 키를 다시 누르면 풀린다
      */
     void paused() {
         keys.set(false);
-        apps.releaseInput();
+        if (!relayHolds) apps.releaseInput();
     }
 
     /**
@@ -173,7 +217,7 @@ final class InputCapture {
             if (mouse) host.capturePointer();
             if (keyboard) keys.set(true);
         } else {
-            apps.releaseInput();
+            if (!relayHolds) apps.releaseInput();   // 상주가 키보드를 쥐고 있으면 그대로 ({@link #paused} 와 같은 까닭)
             host.stopCircle("포커스 잃음");
         }
     }
@@ -184,14 +228,24 @@ final class InputCapture {
     /** 모니터 화면을 새로 띄웠다: 마우스를 잡고 있으면 포인터를 다시 잡는다 */
     void monitorShown() { if (mouse) host.capturePointer(); }
 
+    /** 모니터 화면이 떠 있는지가 바뀌었다 (띄우려 한 뒤와 닫은 뒤): 셸 길은 모니터 화면이 있을 때만 쥔다 */
+    void monitor(boolean shown) {
+        if (shown == monitorUp) return;
+        monitorUp = shown;
+        tellShell();
+    }
+
     /**
      * 폰 터미널이 열리거나 닫혔다 (#101 × #85): 열려 있는 동안 키·마우스는 폰 터미널 것이라 앱에 눌러 둔 것을 뗀다.
      * 닫으면 마우스 잡기만 되돌린다 (폰 터미널 동안 풀린 포인터 캡처). 키보드 잡기·키 잡기는 그대로다
      */
     void phoneTerminal(boolean open) {
+        // 열기 전에: 셸 길로 눌러 둔 것의 뗌이 폰 터미널이 아니라 모니터 앱에 닿게
+        if (open) shell.lift(InputWire.KEYBOARD | InputWire.MOUSE);
         phoneTerminal = open;
         if (!open && mouse) host.capturePointer();
         apps.releaseInput();
+        tellShell();
     }
 
     /**
@@ -207,6 +261,55 @@ final class InputCapture {
         Log.i(TAG, "모니터 모달 " + (up ? "뜸: 키와 마우스는 모달로" : "닫힘: 키와 마우스는 모니터 앱으로"));
         host.updateCursor();
         changed();
+    }
+
+    // ================= 입력을 셸에서 읽는 길 =================
+    /** 셸 길을 잇는다 (Activity 가 만들어질 때 한 번) */
+    void shell(Shell s) { shell = s; }
+
+    /**
+     * 상주가 알린 것이 바뀌었다 ({@code shellinput.InputClient} 의 state·seesKeyboard·holdsKeyboard). 사용자가 Ctrl+Alt+Shift+K 로
+     * 놓거나(쥠 → 지켜봄) 다시 쥔(지켜봄 → 쥠) 것은 지금 길의 K 와 같은 결과로 잡기에 옮긴다: 데스크탑은 키보드만, 문라이트는
+     * 키보드와 마우스를 함께. 뒤집는 것이 아니라 그 값으로 놓는 것이라 두 번 와도 같다. 연결이 끊기면 쉼으로 온다: 잡기는 그대로다
+     */
+    void shellState(int state, boolean seesKeyboard, boolean holdsKeyboard) {
+        int was = relay;
+        relay = state;
+        relaySees = seesKeyboard;
+        relayHolds = holdsKeyboard;
+        boolean dropped = was == InputWire.HOLDING && state == InputWire.WATCHING;
+        boolean regrabbed = was == InputWire.WATCHING && state == InputWire.HOLDING;
+        if (!dropped && !regrabbed) return;
+        KeyRoute.Input app = new KeyRoute.Input();
+        apps.fillRoute(app);
+        syncing = true;
+        try {
+            if (keyboard != regrabbed) toggleKeyboard(Cause.SHORTCUT);
+            if (app.moonlightApp && mouse != regrabbed) toggleMouse(Cause.SHORTCUT);
+        } finally {
+            syncing = false;
+        }
+        Log.i(TAG, "단축키 K (입력 상주가 알림) → " + (app.moonlightApp ? "키보드·마우스 " : "키보드 ") + (regrabbed ? "잡음" : "놓음"));
+        tellShell();
+    }
+
+    /**
+     * 셸 길에 무엇을 쥘지 말한다: 모니터 화면이 떠 있고 폰 터미널이 닫혀 있을 때, 잡고 있는 종류만. 잡기·폰 터미널·모니터 화면·상주의
+     * 상태가 바뀔 때마다 부른다. 사용자가 단축키로 키보드를 놓은 동안(지켜봄)에는 키보드를 빼지 않는다: 빼면 상주가 그 단축키를
+     * 지켜보지 않아 다시 쥘 길이 없다
+     */
+    private void tellShell() {
+        if (syncing) return;
+        int kinds = 0;
+        if (monitorUp && !phoneTerminal) {
+            if (keyboard || relay == InputWire.WATCHING) kinds |= InputWire.KEYBOARD;
+            if (mouse) kinds |= InputWire.MOUSE;
+        }
+        // 단축키로 놓은 키보드를 다른 길로 다시 켰다 (타일, 문라이트를 Q 로 나옴): 놓으라고 한 뒤 쥐라고 해야 상주가 다시 쥔다.
+        // 상주는 그 말로 쉬었다 쥔다: 그렇게 적어 두어 되풀이해 말하지 않고, 곧 올 '쥠' 을 사용자가 다시 쥔 것으로 읽지 않는다
+        boolean regrab = kinds != 0 && keyboard && relay == InputWire.WATCHING;
+        if (regrab) relay = InputWire.IDLE;
+        shell.want(kinds, regrab);
     }
 
     // ================= 키 =================
@@ -234,9 +337,11 @@ final class InputCapture {
         if (r.kind == KeyRoute.Kind.MONITOR_MODAL && first) modalKeys.add(k);
         if (first) logRoutes(routeTally.count(r.kind, clock.getAsLong()));
         switch (r.kind) {
-            case TOGGLE_KEYBOARD: toggleKeyboard(Cause.SHORTCUT); break;
+            // K 는 상주가 키보드를 보고 있으면 먹기만 한다: 상주가 같은 K 를 보고 상태로 알린다 ({@link #shellState}). 둘 다 뒤집으면 제자리다.
+            // 화면 키보드의 K 는 상주가 보지 못한다
+            case TOGGLE_KEYBOARD: if (!relaySees || in.virtualKeyboard) toggleKeyboard(Cause.SHORTCUT); break;
             case TOGGLE_MOUSE: toggleMouse(Cause.SHORTCUT); break;
-            case STREAM_GRAB: toggleBoth(Cause.SHORTCUT); break;
+            case STREAM_GRAB: if (!relaySees || in.virtualKeyboard) toggleBoth(Cause.SHORTCUT); break;
             case STREAM_DISCONNECT:
                 streamExitKey = k;   // 누르고 있는 Q 의 반복이 돌아간 데스크탑에 글자로 들어가지 않게
                 apps.streamDisconnect();

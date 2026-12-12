@@ -127,6 +127,27 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     // 키 잡기는 삼성 것만: 공식 setKeyboardCaptureEnabled 를 켠 창에서는 ESC 가 안드로이드 '앱 끝내기' 몸짓이 된다 (F-50, #479)
     new KeyGrab.Logged(new AndroidKeyGrab.Samsung(this)), android.os.SystemClock::uptimeMillis);
 
+    /**
+     * 입력을 셸에서 읽는 길의 받는 쪽 (ADR-0037, 기본 끔): 입력 상주가 읽은 키와 마우스를 안드로이드가 준 것과 같은 입구에 넣는다.
+     * 키는 {@link #keyIn} 하나를 지난다: 갈래·한글 조합·모니터 모달이 지금 길과 같다. 마우스는 잡고 있을 때만 받는다
+     * (글자판과 마우스가 한 장치면 마우스만 놓아도 이동이 온다)
+     */
+    private final io.github.gjaku1031.pocketop.shellinput.ShellInput.Receiver shellReceiver = new io.github.gjaku1031.pocketop.shellinput.ShellInput.Receiver() {
+        @Override public boolean key(KeyStroke s) { return keyIn(s) == null; }
+        @Override public boolean move(long eventNs, long oldestNs, int samples, float dx, float dy, int buttons) {
+            if (!capture.mouse()) return false;
+            mouse.shellMoved(eventNs, oldestNs, samples, dx, dy, buttons);
+            return true;
+        }
+        @Override public boolean wheel(float vertical, float horizontal) {
+            if (!capture.mouse()) return false;
+            mouse.shellWheel(vertical, horizontal);
+            return true;
+        }
+        @Override public void relay(int state, boolean seesKeyboard, boolean holdsKeyboard) { capture.shellState(state, seesKeyboard, holdsKeyboard); }
+    };
+    private io.github.gjaku1031.pocketop.shellinput.ShellInput shellInput;
+
     /** 모니터 module (#353): 꽂혔는지·어느 화면인지·기준 화면이 모니터인지. 이 Activity 는 구독해 모니터 화면을 띄우고 다시 걸기만 한다 */
     private io.github.gjaku1031.pocketop.pacesetter.MonitorFeed monitor;
     MonitorPresentation presentation;
@@ -259,6 +280,13 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         keyboardLayouts.start();
         monitor.monitor().listen(monitorObserver);
         show.seen(monitor.monitor());
+        // 입력을 셸에서 읽는 길 (ADR-0037): 모니터 화면을 띄우기 전에 잇는다. 무엇을 쥘지는 입력 잡기 module 이 정한다
+        shellInput = io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this);
+        capture.shell(new InputCapture.Shell() {
+            @Override public void want(int kinds, boolean regrab) { shellInput.want(shellReceiver, kinds, regrab); }
+            @Override public void lift(int kinds) { shellInput.lift(shellReceiver, kinds); }
+        });
+        shellInput.attach(shellReceiver);
         showOnExternal();
         DeckDebugWords.attach(this, debug);
         deck.attachDebug(debug);
@@ -343,6 +371,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         session.moonlight().clearListener(streamListener);
         clips.stop();
         releasePresentation();
+        shellInput.detach(shellReceiver);   // 새 Activity 가 먼저 붙었으면 그대로 둔다
         // 세션은 끝내지 않는다: 떨어진다고만 알린다. 문라이트 스트림도 그대로 이어진다 (Surface 는 위에서 이미 돌려줬다)
         session.apps().detach(appScreen);
         session.detach(this);
@@ -499,6 +528,12 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
      * 모니터 화면을 닫는다: 세션이 다음 Activity 를 붙이기 직전, 모니터가 빠지거나 다시 띄울 때, 이 Activity 가 끝날 때.
      */
     @Override public void releasePresentation() {
+        dismissPresentation();
+        capture.monitor(false);
+    }
+
+    /** 모니터 화면만 닫는다. 바로 다시 띄울 때({@link #showOnExternal})는 입력 잡기 module 에 알리지 않는다: 셸 길이 장치를 놓았다 쥐지 않게 */
+    private void dismissPresentation() {
         if (presentation != null) { presentation.dismiss(); presentation = null; }
     }
 
@@ -965,7 +1000,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
             Log.i(TAG, "모니터 꺼짐 상태 " + d.getState() + " → 켜지면 다시");
             return;
         }
-        releasePresentation();
+        dismissPresentation();
         String problem;
         // 창이 원하는 모드(주사율)는 모니터 화면이 고른다 (MonitorPresentation.bestMode)
         presentation = new MonitorPresentation(this, session, d);
@@ -988,6 +1023,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         }
         tellMonitorProblem(problem);
         capture.monitorShown();
+        capture.monitor(presentation != null);
     }
 
 }
