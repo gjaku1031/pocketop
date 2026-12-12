@@ -432,15 +432,14 @@ def bundle_files(folder):
     try:
         listed = subprocess.run(["git", "-C", str(folder), "ls-files", "-s", "-z", "--", "."],
                                 capture_output=True, check=True).stdout.decode("utf-8")
-        top = subprocess.run(["git", "-C", str(folder), "rev-parse", "--show-prefix"], capture_output=True, check=True).stdout.decode().strip()
     except (subprocess.CalledProcessError, OSError, UnicodeDecodeError):
         listed = None
     if listed:
         for entry in listed.split("\0"):
             if not entry:
                 continue
-            meta, name = entry.split("\t", 1)
-            mode, rel = meta.split()[0], name[len(top):]
+            meta, rel = entry.split("\t", 1)   # 이름은 folder 기준으로 나온다
+            mode = meta.split()[0]
             if mode not in ("100644", "100755"):
                 problems.append(f"{rel}: 보통 파일이 아님 (git 권한 {mode}: 링크·하위 모듈은 넣을 수 없다)")
                 continue
@@ -711,6 +710,12 @@ def selftest():
                 fail("묶음 해시: git 이 아는 폴더에서 값이 다름")
             (b / "untracked.txt").unlink()
             subprocess.run(["rm", "-rf", str(b / ".git")], check=True)
+            # 저장소의 맨 위가 아니라 하위 폴더인 묶음 (이 저장소의 확장이 그렇다)
+            for args in (["init", "-q"], ["add", "-A"]):
+                subprocess.run(["git", "-C", tmp, "-c", "core.fileMode=true", *args], check=True, capture_output=True)
+            if check_bundle(schema, b)[0] != first:
+                fail("묶음 해시: 저장소의 하위 폴더에서 값이 다름")
+            subprocess.run(["rm", "-rf", str(Path(tmp) / ".git")], check=True)
         except (OSError, subprocess.CalledProcessError) as e:
             fail(f"묶음 해시의 git 시험을 못 함: {e}")
         (b / "icons/term.png").unlink()
