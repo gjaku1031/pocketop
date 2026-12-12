@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.gjaku1031.pocketop.SettingsPage.Group;
 import io.github.gjaku1031.pocketop.SettingsPage.Row;
 import io.github.gjaku1031.pocketop.SettingsPage.Values;
+import io.github.gjaku1031.pocketop.input.KeyboardLayout;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
@@ -21,7 +22,7 @@ import java.util.Map;
 class SettingsPageTest {
     private static Values values(Map<String, ?> stored, boolean dev, boolean skip) { return values(stored, dev, skip, SettingsPage.Connection.NONE); }
 
-    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", c, SettingsUbuntu.Ubuntu.NONE); }
+    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", c, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Keyboard.NONE); }
 
     private static Row row(String id, Values v) {
         for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) if (r.id().equals(id)) return r;
@@ -82,6 +83,36 @@ class SettingsPageTest {
         Row off = row(DeckSettings.MONITOR_NOTICES, values(Map.of(DeckSettings.MONITOR_NOTICES, "off"), false, false));
         assertFalse(off.on());
         assertEquals(SettingsPage.set(DeckSettings.MONITOR_NOTICES, "on"), SettingsPage.press(off).args());
+    }
+
+    @Test void 키보드_배열_줄은_따름이면_알아낸_배열을_보이고_고르면_그_값을_보인다() {
+        // 읽을 수 있는 폰, 바깥 키보드에서 독일어를 알아냄
+        Values read = keyboard(Map.of(), new SettingsPage.Keyboard(true, KeyboardLayout.DE));
+        Row r = row(DeckSettings.KEYBOARD_LAYOUT, read);
+        assertEquals("안드로이드 설정 따름 · 독일어", r.value());
+        assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(r).what());
+        // 알아내지 못했으면 미국 배열로 간다는 것까지 보인다
+        assertEquals("안드로이드 설정 따름 · 영어 (미국) · 한국어", row(DeckSettings.KEYBOARD_LAYOUT, keyboard(Map.of(), new SettingsPage.Keyboard(true, null))).value());
+        // 고른 값이 먼저다: 알아낸 것은 보이지 않는다
+        Values picked = keyboard(Map.of(DeckSettings.KEYBOARD_LAYOUT, "fr"), new SettingsPage.Keyboard(true, KeyboardLayout.DE));
+        assertEquals("프랑스어", row(DeckSettings.KEYBOARD_LAYOUT, picked).value());
+        // 읽지 못하는 폰(안드로이드 12 이하): 따른다고 하지 않고, 골라 달라고 한다
+        Row manual = row(DeckSettings.KEYBOARD_LAYOUT, keyboard(Map.of(), SettingsPage.Keyboard.NONE));
+        assertEquals("영어 (미국) · 한국어", manual.value());
+        assertTrue(manual.sub().contains("골라"), manual.sub());
+        assertFalse(r.sub().contains("골라 주세요"), r.sub());
+    }
+
+    @Test void 키보드_배열은_따름과_배열_표의_차례대로_고른다() {
+        List<SettingsPage.Option> o = SettingsPage.options(DeckSettings.KEYBOARD_LAYOUT, keyboard(Map.of(DeckSettings.KEYBOARD_LAYOUT, "de"), SettingsPage.Keyboard.NONE));
+        assertEquals(KeyboardLayout.values().length + 1, o.size());
+        assertEquals(KeyboardLayout.AUTO, o.get(0).value());
+        assertEquals("us", o.get(1).value());
+        assertEquals(List.of("de"), o.stream().filter(SettingsPage.Option::on).map(SettingsPage.Option::value).toList());
+    }
+
+    private static Values keyboard(Map<String, ?> stored, SettingsPage.Keyboard k) {
+        return new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, k);
     }
 
     @Test void 쓰지_않으면_페어링_줄이_없고_빠른_타일은_남는다() {

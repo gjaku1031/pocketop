@@ -61,6 +61,8 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     final PhoneTerminal phoneTerminal = new PhoneTerminal(this);
     /** 우분투 GUI 앱(데스크탑) 컴포지터 연결 */
     final io.github.gjaku1031.pocketop.gui.GuiClient gui = new io.github.gjaku1031.pocketop.gui.GuiClient(this);
+    /** 게스트 데스크탑에 넘길 키보드 배열 (#30) */
+    KeyboardLayoutWatch keyboardLayouts;
     /** 폰 클립보드 ↔ 데스크탑·문라이트 PC (#87) */
     io.github.gjaku1031.pocketop.clip.ClipboardHub clips;
     /** 데스크탑으로 내보내는 조합 (폰 터미널 것과 따로) */
@@ -250,6 +252,8 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         DeckService.start(this, "on".equals(settings.getString(DeckSettings.KEEP_AWAKE)));
         WatchdogJob.schedule(this);   // 감시 작업: 이미 있으면 그대로 (#65)
         getSystemService(android.hardware.input.InputManager.class).registerInputDeviceListener(inputDevices, main);
+        keyboardLayouts = new KeyboardLayoutWatch(this, settings, gui::keyboardLayout);
+        keyboardLayouts.start();
         monitor.monitor().listen(monitorObserver);
         show.seen(monitor.monitor());
         showOnExternal();
@@ -329,6 +333,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         show.cancel();
         monitor.monitor().unlisten(monitorObserver);
         getSystemService(android.hardware.input.InputManager.class).unregisterInputDeviceListener(inputDevices);
+        keyboardLayouts.stop();
         io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(this).unlisten(refreshObserver);
         phoneTerminal.close(false);   // 폰 뷰를 터미널에서 떼고 창 설정만 되돌린다 (#101)
         // 스트림 듣기를 먼저 뗀다: 아래 모니터 화면 닫기가 Surface 를 돌려주며 스트림이 알리는데, 사라지는 화면을 고칠 일이 없다
@@ -534,6 +539,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         @Override public void hangulToggle() { applyHangulToggle(); }
         @Override public void deckColor() { deck.paint(); }
         @Override public void monitorNotices() { if (presentation != null) presentation.modal.settingChanged(); }
+        @Override public void keyboardLayout() { keyboardLayouts.look(KeyboardLayoutWatch.Why.SETTING); }
         @Override public void language() {
             deck.relabel();
             session.apps().refreshNotice();   // 모니터 안내 글
@@ -742,6 +748,8 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         DeckService.refreshForeground(this);
         // 그새 우분투가 깔렸을 수 있다 (adb·MCP, #303): 새로 깔렸으면 로컬 셸을 그 게스트로, 타일의 설치 상태도 다시 (#230)
         session.syncGuest();
+        // 안드로이드 설정에서 물리 키보드 배열을 바꾸고 돌아왔을 수 있다 (#30). 폰 덱이 값을 모으기 전에 읽는다
+        keyboardLayouts.look(KeyboardLayoutWatch.Why.RESUMED);
         if (deck != null) deck.gather.resumed();
         // 키 잡기·풀린 포인터 캡처를 다시 (창 포커스가 그대로면 onWindowFocusChanged 가 오지 않는다, F-19·#85)
         capture.resumed();

@@ -39,6 +39,7 @@ class GuiLinkTest {
                 case GuiService.T_PACE: return "pace";
                 case GuiService.T_PACESETTER: return "pacesetter";
                 case GuiService.T_CLIPBOARD: return "clipboard";
+                case GuiService.T_KEYBOARD_LAYOUT: return "keyboard";
                 default: return "code" + code;
             }
         }
@@ -68,6 +69,23 @@ class GuiLinkTest {
         link.connected(w2);
         assertEquals(List.of("audio auto", "pacesetter 1 0"), w.sent);
         assertEquals(List.of("audio auto", "pacesetter 1 0"), w2.sent);
+    }
+
+    @Test
+    void 키보드_배열은_Surface_보다_먼저_가고_바뀔_때와_다시_연결될_때_보낸다() {
+        link.keyboardLayout("de");
+        assertEquals(0, binds, "배열 때문에 컴포지터 프로세스를 띄우지 않는다");
+        link.setSurface("s1", 1920, 1080, 60f, 60f);
+        FakeWire w = new FakeWire();
+        link.connected(w);
+        assertEquals(List.of("audio auto", "keyboard de", "surface s1 1920x1080"), w.sent, "데스크탑이 뜰 때 배열을 들고 떠야 한다");
+        link.keyboardLayout("de");
+        link.keyboardLayout("ch:fr");
+        assertEquals(List.of("audio auto", "keyboard de", "surface s1 1920x1080", "keyboard ch:fr"), w.sent, "같은 값은 다시 보내지 않는다");
+        link.disconnected();
+        FakeWire w2 = new FakeWire();
+        link.connected(w2);
+        assertEquals(List.of("audio auto", "keyboard ch:fr"), w2.sent);
     }
 
     @Test

@@ -40,6 +40,8 @@ public final class SettingEffects {
         void language();
         /** 모니터에서도 알림 받기 (#19): 끄면 떠 있는 모니터 모달과 구석 알림을 닫고, 켜면 기다리는 요청을 띄운다 */
         void monitorNotices();
+        /** 키보드 배열 (#30): 다시 정해 게스트 데스크탑에 알린다. 화면이 없으면 데스크탑도 없어 다음에 뜰 때 읽는다 */
+        void keyboardLayout();
     }
 
     /**
@@ -73,6 +75,7 @@ public final class SettingEffects {
         row(DeckSettings.PACESETTER,          Apps::pacesetter,      null);
         row(DeckSettings.MONITOR_HZ,          Apps::monitorHz,       null);
         row(DeckSettings.MONITOR_NOTICES,     null,                  Screen::monitorNotices);
+        row(DeckSettings.KEYBOARD_LAYOUT,     null,                  Screen::keyboardLayout);
         row(DeckSettings.MIC_DEVICE,          Apps::mic,             null);
         row(DeckSettings.CAMERA_FACING,       Apps::camera,          null);
         row(DeckSettings.CAMERA_ORIENTATION,  Apps::camera,          null);

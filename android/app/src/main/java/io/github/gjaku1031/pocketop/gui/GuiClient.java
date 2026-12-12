@@ -190,6 +190,9 @@ public class GuiClient implements GuiCommands {
     /** 소리 출력: AudioOut.AUTO 또는 장치 키. 연결될 때마다 다시 보낸다 */
     public void audioTarget(String t) { link.audio(t); }
 
+    /** 데스크탑이 키를 풀 XKB 배열 ({@code input.KeyboardLayout#xkb}, #30). 떠 있는 데스크탑도 바로 바뀐다 */
+    public void keyboardLayout(String xkb) { link.keyboardLayout(xkb); }
+
     /** 기준 화면이 모니터로 걸렸는지 (#342): wayland.log 의 모니터 기준 끊김을 믿을지. 연결될 때마다 다시 보낸다 */
     public void pacesetterMonitor(boolean on) { link.pacesetter(on); }
 

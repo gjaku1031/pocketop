@@ -1102,8 +1102,8 @@
     <string name="capability_why_local_network">It can find and reach devices on the same network</string>
     <string name="capability_why_no_local_network">“Nearby devices” must be allowed in the phone’s app permissions</string>
     <string name="capability_why_no_wifi">no Wi-Fi</string>
-    <string name="capability_why_layouts">Android 14 or later</string>
-    <string name="capability_why_no_layouts">needs Android 14</string>
+    <string name="capability_why_layouts">Android 13 or later</string>
+    <string name="capability_why_no_layouts">needs Android 13</string>
     <string name="notice_dex_title">DeX took the monitor</string>
     <string name="notice_dex_text">Pocketop can\'t show the desktop while DeX is using the monitor. Turn off DeX, then turn off its auto start in Settings › Connected devices › Samsung DeX.</string>
 
@@ -1178,6 +1178,9 @@
 
     <!-- 키보드 배열 (input/KeyboardLayout, #30) -->
     <string name="setting_keyboard_layout">Keyboard layout</string>
+    <string name="settings_keyboard_layout_following">Following Android · %1$s</string>
+    <string name="settings_keyboard_layout_sub">The letters typed on the Ubuntu desktop. It follows the physical keyboard layout in Android settings; a layout picked here comes first.</string>
+    <string name="settings_keyboard_layout_sub_manual">The letters typed on the Ubuntu desktop. This phone cannot read the layout from Android (needs Android 13), so pick it here unless your keyboard is US or Korean.</string>
     <string name="keyboard_layout_auto">Follow Android</string>
     <string name="keyboard_layout_us">English (US) · Korean</string>
     <string name="keyboard_layout_us_intl">English (US, international)</string>

@@ -97,6 +97,7 @@ adb logcat -d -s Deck | grep -F ' → ' | tail -1
 | `moon "stats"`, `moon "monitor"` | 스트리밍 통계, 잰 모니터 주사율 |
 | `gui "capture"` | 키보드·마우스 잡기 상태 |
 | `gui "notice"` | Deck 알림: 기다리는 요청 수, 떠 있는 폰 모달(`modal=`)과 모니터 모달(`monitor=`), 지난 알림. `notice open` 은 알림 타일을 누른 것과 같다. `notice skip on` 은 앱이 다시 뜰 때까지 생체 확인을 건너뛴다 (개발판만, 폰에 화면 잠금은 있어야 한다). 모달은 뜨고 0.7초 동안 누름을 받지 않으니 `input tap` 은 그 뒤에 보낸다 |
+| `gui "keyboard"` | 데스크탑 키보드 배열 (#30): 지금 다시 읽고 답한다. `고른 값 auto, 바깥 키보드 1개 (de) → de` 꼴: 설정에서 고른 값, 바깥 키보드마다 안드로이드의 배열에서 알아낸 것(못 알아냈으면 `모름`), 데스크탑에 넘긴 XKB 배열. 로그 태그 `DeckKeyboard`(정해진 것이 바뀔 때만 한 줄), 데스크탑에 넣은 것은 `DeckGui` 의 `키보드 배열 …` 줄과 게스트의 `~/.config/kxkbrc`·`~/.config/deck/keyboard-layout` |
 | `gui "notice ask <종류>"` | 아무 일도 하지 않는 시험 요청을 줄에 세운다. 종류는 `act`(모니터에서 ⏎ 로 끝난다), `approve`·`secret`(모니터에는 "폰에서 …" 만), `show`(모니터에 안 뜬다). 끝은 `Deck` 의 `디버그 요청의 끝:` |
 
 **한계**

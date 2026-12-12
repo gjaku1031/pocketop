@@ -42,6 +42,11 @@ public final class DeckSettings {
      */
     public static final String MONITOR_NOTICES = "monitorNotices";
     /**
+     * 게스트 데스크탑이 키를 푸는 키보드 배열 (#30, 결정 73·91): "auto"(기본, 안드로이드의 물리 키보드 배열을 따름. 읽지 못하는 폰에서는
+     * 미국 배열)나 {@code input.KeyboardLayout} 의 값. 고른 값이 늘 먼저다. ITEMS 의 선택 항목
+     */
+    public static final String KEYBOARD_LAYOUT = "keyboardLayout";
+    /**
      * 모니터 주사율: 정수 Hz 글 "60"·"120"·"144" 또는 커스텀({@value #MONITOR_HZ_MIN}~{@value #MONITOR_HZ_MAX} 정수) (#270·#389, 기본 120,
      * ADR-0030 개정). 60 이 아니면 모니터를 꽂는 순간 연결 순간 경주로 그 주사율의 모드를 건다 (셸 uid 의 상주, 무선 디버깅이 켜져 있어야
      * 한다). 모니터가 그 주사율(±1Hz)의 모드를 내놓지 않으면 걸지 않고 선호 모드로 붙는다 (상주 로그·{@code race status} 한 줄).
@@ -194,9 +199,21 @@ public final class DeckSettings {
                             R.string.settings_color_forest, R.string.settings_color_plum}, "navy"),
             new Choice(LANGUAGE, R.string.settings_language, new String[]{"auto", "en", "ko"},
                     new Object[]{R.string.settings_language_auto, Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH), Locale.KOREAN.getDisplayLanguage(Locale.KOREAN)}, "auto"),
+            keyboardLayouts(),
             new Choice(WIRELESS_USE, R.string.setting_wireless_use, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(AUTO_START, R.string.setting_auto_start, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on")
     );
+
+    /** {@link #KEYBOARD_LAYOUT} 의 고를 값: 따름 + 배열 표의 차례 그대로 */
+    private static Choice keyboardLayouts() {
+        io.github.gjaku1031.pocketop.input.KeyboardLayout[] all = io.github.gjaku1031.pocketop.input.KeyboardLayout.values();
+        String[] values = new String[all.length + 1];
+        Object[] labels = new Object[all.length + 1];
+        values[0] = io.github.gjaku1031.pocketop.input.KeyboardLayout.AUTO;
+        labels[0] = R.string.keyboard_layout_auto;
+        for (int n = 0; n < all.length; n++) { values[n + 1] = all[n].id; labels[n + 1] = all[n].label; }
+        return new Choice(KEYBOARD_LAYOUT, R.string.setting_keyboard_layout, values, labels, values[0]);
+    }
 
     /** 저장된 언어. 우분투 프로세스에서도 부르므로 저장소를 고치는 생성자를 거치지 않는다 */
     public static String language(Context c) { return c.getSharedPreferences("deck", Context.MODE_PRIVATE).getString(LANGUAGE, "auto"); }

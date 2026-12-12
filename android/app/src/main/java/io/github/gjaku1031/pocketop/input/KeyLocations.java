@@ -75,11 +75,14 @@ public final class KeyLocations {
         InputDevice d = readable() ? InputDevice.getDevice(deviceId) : null;
         if (d == null) return null;
         KeyCharacterMap map = d.getKeyCharacterMap();
+        // 자리→키는 물을 때마다 시스템 서버를 다녀온다: 자리마다 한 번만 묻는다
+        int[] keys = new int[SLOTS.length];
+        for (int i = 0; i < SLOTS.length; i++) keys[i] = keyAt(deviceId, SLOTS[i]);
         int[] metas = {0, KeyEvent.META_SHIFT_ON | KeyEvent.META_SHIFT_LEFT_ON, KeyEvent.META_ALT_ON | KeyEvent.META_ALT_RIGHT_ON};
         String[] out = new String[metas.length];
         for (int m = 0; m < metas.length; m++) {
             StringBuilder sb = new StringBuilder(SLOTS.length);
-            for (int slot : SLOTS) sb.append(glyph(map.get(keyAt(deviceId, slot), metas[m])));
+            for (int key : keys) sb.append(glyph(map.get(key, metas[m])));
             out[m] = sb.toString();
         }
         return out;

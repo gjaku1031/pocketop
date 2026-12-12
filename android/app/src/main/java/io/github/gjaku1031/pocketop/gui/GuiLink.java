@@ -41,6 +41,8 @@ final class GuiLink<S> {
     /** 지금 연결에 지금 Surface 를 넘겼다 = 컴포지터가 떠 있다 (GuiService.attach 가 동기로 띄운다) */
     private boolean surfaceSent;
     private String audio = AudioOut.AUTO;
+    /** 데스크탑이 키를 풀 XKB 배열 (#30). 이 프로세스에서 정한 적 없으면 null */
+    private String keyboardLayout;
     /** 마지막으로 원한 박자 (PaceSetting 글자). 이 프로세스에서 정한 적 없으면 null: :wayland 가 저장한 값을 그대로 둔다 */
     private String pace;
     /** 기준 화면이 모니터로 걸렸나 (#342). 이 프로세스에서 알린 적 없으면 null */
@@ -81,6 +83,8 @@ final class GuiLink<S> {
             if (onRestarted != null) onRestarted.run();
         }
         to.text(GuiService.T_AUDIO, audio);
+        // Surface 보다 먼저: 데스크탑이 뜰 때 이 배열을 들고 뜬다
+        if (keyboardLayout != null) to.text(GuiService.T_KEYBOARD_LAYOUT, keyboardLayout);
         // Surface 가 먼저: 동기라 이것이 돌아오면 컴포지터가 떠 있다 (박자 원시 기록은 떠 있어야 받는다)
         if (surface != null) surfaceSent = to.surface(surface, w, h, wantedHz, activeHz);
         if (pace != null) to.text(GuiService.T_PACE, pace);
@@ -138,6 +142,13 @@ final class GuiLink<S> {
 
     /** 데스크탑에서 복사한 글: 데스크탑이 이미 가졌으니 보내지 않고, 다시 연결될 때 넣을 글만 바꾼다 (#87) */
     void guestCopied(String text) { clipboard = text; }
+
+    /** 데스크탑이 키를 풀 XKB 배열 (#30). 원하는 상태라 연결될 때마다 다시 보낸다. 연결을 청하지는 않는다 (데스크탑을 열 때 같이 간다) */
+    void keyboardLayout(String xkb) {
+        if (xkb.equals(keyboardLayout)) return;
+        keyboardLayout = xkb;
+        if (wire != null) wire.text(GuiService.T_KEYBOARD_LAYOUT, xkb);
+    }
 
     void audio(String target) {
         audio = target;

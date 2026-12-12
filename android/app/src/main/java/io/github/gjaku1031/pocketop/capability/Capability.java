@@ -18,7 +18,7 @@ public enum Capability {
     /** 우분투와 컴포지터의 GPU 가속: Adreno 의 KGSL 을 Turnip 으로 (ADR-0006) */
     GPU(R.string.capability_gpu, null),
     WIRELESS_DEBUGGING(R.string.capability_wireless, null),
-    /** 안드로이드가 물리 키보드의 배열을 알려 준다 (결정 73) */
+    /** 안드로이드에서 고른 물리 키보드 배열을 읽을 수 있다 (결정 73·91). 안 되면 설정에서 직접 고른다 */
     KEYBOARD_LAYOUT(R.string.capability_keyboard_layout, null),
     /** 같은 망의 기기 찾기와 붙기: 페어링 포트, 집 안의 스트림 PC (#110) */
     LOCAL_NETWORK(R.string.capability_local_network, null);

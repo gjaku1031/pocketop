@@ -166,7 +166,10 @@ final class AndroidPhoneDeckSources {
                 skip.devBuild(), skip.on(), BuildConfig.VERSION_NAME,
                 new SettingsPage.Connection(WirelessDebugging.on(act), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).pairing(),
                         tailscale(act) != null, io.github.gjaku1031.pocketop.setup.SetupActivity.missingNames(act)),
-                UbuntuInfo.of(act).read());
+                UbuntuInfo.of(act).read(),
+                new SettingsPage.Keyboard(!io.github.gjaku1031.pocketop.capability.Capabilities.of(act).table()
+                        .get(io.github.gjaku1031.pocketop.capability.Capability.KEYBOARD_LAYOUT).no(),
+                        act.keyboardLayouts == null ? null : act.keyboardLayouts.detected()));
     }
 
     /** 소리 출력: 고른 것, 지금 실제로 나가는 곳 ({@link AudioOut#resolve}), 고를 출력 장치 (같은 열쇠는 하나만) */
