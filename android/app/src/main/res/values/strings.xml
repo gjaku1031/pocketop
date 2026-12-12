@@ -987,6 +987,11 @@
     <string name="backup_part_prefs">"%1$d settings files, "</string>
     <string name="backup_part_files">"app files, "</string>
     <string name="backup_imported_line">Imported: %1$s%2$,d files · %3$s — cleaning up the old ones</string>
+    <string name="import_left">%1$d settings were not imported and %2$d files still mention the previous app’s folder. The list is in %3$s in Ubuntu</string>
+    <string name="import_left_settings">Settings not imported: %1$s</string>
+    <string name="import_report_again">Imported from another app’s backup. Do these again in this app: wireless debugging pairing, Android permissions, update token.</string>
+    <string name="import_report_settings">Settings that were not imported:</string>
+    <string name="import_report_files">Files that mention the previous app’s folder (left unchanged; fix them yourself if a program cannot find a folder):</string>
     <string name="backup_importing">Importing: %1$,d items · %2$s</string>
     <string name="backup_unknown_entry">The backup file has an unknown entry type (\'%1$s\', %2$s)</string>
     <string name="backup_damaged_name">The backup file is damaged (long name)</string>

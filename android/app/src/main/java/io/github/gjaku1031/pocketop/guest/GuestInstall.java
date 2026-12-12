@@ -99,6 +99,7 @@ public final class GuestInstall {
             GuestInstall g = new GuestInstall(app, () -> io.github.gjaku1031.pocketop.DeckService.keepAlive(app),
                     r -> new Thread(r, "deck-guest-install").start(), GuestWork.PROCESS);
             g.recoverInterruptedSwap();
+            g.recoverInterruptedImport();
             instance = g;   // 복구가 예외로 끝나면 다음 get 이 다시 해 본다
         }
         return instance;
@@ -133,6 +134,29 @@ public final class GuestInstall {
         this.keepAlive = keepAlive;
         this.worker = worker;
         this.work = work;
+    }
+
+    /** 지난번 가져오기가 우분투를 바꾸다 끊겼으면 예전 우분투를 제자리로 ({@link ImportSwap}, #103). 남은 것은 따로 도는 스레드에서 지운다 */
+    private void recoverInterruptedImport() {
+        File files = app.getFilesDir();
+        try {
+            if (ImportSwap.undo(files)) {
+                Log.w(TAG, "끊긴 가져오기를 전으로 되돌림");
+                LinuxRuntime.rootReplaced();
+            }
+        } catch (IOException e) {
+            Log.e(TAG, "끊긴 가져오기를 되돌리지 못함", e);
+            return;   // 예전 우분투가 남아 있을 수 있다: 치우지 않는다
+        }
+        java.util.List<File> trash = ImportSwap.sweep(files);
+        if (trash.isEmpty()) return;
+        Thread t = new Thread(() -> {
+            for (File f : trash) {
+                try { deleteTree(f); } catch (IOException e) { Log.w(TAG, "끊긴 가져오기의 남은 것을 지우지 못함", e); }
+            }
+        }, "deck-import-trash");
+        t.setDaemon(true);
+        t.start();
     }
 
     private void recoverInterruptedSwap() {

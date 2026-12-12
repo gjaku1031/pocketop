@@ -47,8 +47,8 @@ public final class BackupRunner {
         /** 보일 이름 */
         String name();
         boolean encrypted() throws IOException;
-        /** swap false: 시험 풀기 (filesDir/import 에 풀기만). password 는 다 쓰면 지운다 */
-        void restore(char[] password, Consumer<String> progress, boolean swap) throws IOException;
+        /** swap false: 시험 풀기 (filesDir/import 에 풀기만). password 는 다 쓰면 지운다. 돌려주는 값: 사용자가 볼 남은 일, 없으면 null */
+        String restore(char[] password, Consumer<String> progress, boolean swap) throws IOException;
     }
 
     /** Deck 쪽 일 (운영은 {@code AndroidBackupPort}, 시험은 가짜). 아무 스레드에서나 부른다 */
@@ -176,11 +176,11 @@ public final class BackupRunner {
 
         /**
          * 찾은 파일에서 가져온다: 가져오기는 데스크탑을 내린 채 바꾸고(끝나면 Deck 을 다시 띄워야 한다), 시험 풀기는 files/import 에 풀기만.
-         * password 는 다 쓰면 지운다 (예전 tar.gz 면 null)
+         * password 는 다 쓰면 지운다 (예전 tar.gz 면 null). 돌려주는 값: 사용자가 볼 남은 일 (옮기지 못한 것), 없으면 null
          */
-        public void restore(char[] password, Consumer<String> progress) throws IOException, InterruptedException {
+        public String restore(char[] password, Consumer<String> progress) throws IOException, InterruptedException {
             Source s = found();
-            run(password, progress, () -> { s.restore(password, this::line, kind == Kind.IMPORT); return null; });
+            return run(password, progress, () -> s.restore(password, this::line, kind == Kind.IMPORT));
         }
 
         private Source found() {
