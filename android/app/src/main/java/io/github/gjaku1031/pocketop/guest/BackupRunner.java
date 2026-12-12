@@ -52,6 +52,8 @@ public final class BackupRunner {
     public interface Port {
         /** 데스크탑을 내릴 화면(Activity)이 붙어 있나 */
         boolean screen();
+        /** 확장을 깔고 있다: 깔다 만 우분투를 담거나, 까는 도중에 홈을 갈아 끼우지 않는다 */
+        boolean extensionBusy();
         /** 화면으로 데스크탑을 내린다 (모니터는 그 까닭의 안내). 화면이 없으면 false */
         boolean holdDesktop(int why);
         /** 그 까닭으로 내린 데스크탑을 다시 띄운다 (화면이 없어도) */
@@ -90,6 +92,10 @@ public final class BackupRunner {
         if (kind.hold != null && !port.screen()) throw new ShownFailure(Texts.get(R.string.backup_needs_screen));
         Run r = new Run(kind);
         if (!current.compareAndSet(null, r)) throw new ShownFailure(Texts.get(R.string.backup_busy));
+        if (port.extensionBusy()) {   // 잡은 뒤에 본다 (GuestInstall.start 와 같은 까닭)
+            current.set(null);
+            throw new ShownFailure(Texts.get(R.string.backup_extension_busy));
+        }
         return r;
     }
 

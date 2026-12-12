@@ -41,6 +41,9 @@ final class Fit {
 
     private Fit() { }
 
+    /** 앱의 판이 견줄 수 있는 꼴인가. 아니면 {@link #head} 가 minAppVersion 을 보지 않는다: 부르는 쪽이 로그에 남긴다 */
+    static boolean readable(String appVersion) { return APP_VERSION.matcher(appVersion).matches(); }
+
     /** 표의 1·2: 판 */
     static ShownText head(ManifestReader.Head h, Device d) {
         // TODO(#28): 판 번호가 X.Y.Z 가 되면 읽을 수 없는 판을 지나가게 하는 이 길을 없앤다. 지금 개발 빌드의 판은 커밋 해시다

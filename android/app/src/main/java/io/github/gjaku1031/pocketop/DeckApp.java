@@ -16,6 +16,8 @@ public class DeckApp extends Application {
     private io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects;
     /** 백업 진행 module (#480): MCP·디버그 백업이 모두 여기서 잡는다. 처음 부를 때 만든다 */
     private io.github.gjaku1031.pocketop.guest.BackupRunner backups;
+    /** 확장을 까는 일 (#34). 처음 부를 때 만든다 */
+    private io.github.gjaku1031.pocketop.extension.Extensions extensions;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -76,6 +78,20 @@ public class DeckApp extends Application {
     public synchronized io.github.gjaku1031.pocketop.guest.BackupRunner backups() {
         if (backups == null) backups = new io.github.gjaku1031.pocketop.guest.BackupRunner(new AndroidBackupPort(this));
         return backups;
+    }
+
+    /** 확장을 까는 일 (#34). 아무 스레드에서 */
+    public synchronized io.github.gjaku1031.pocketop.extension.Extensions extensions() {
+        if (extensions == null) extensions = new io.github.gjaku1031.pocketop.extension.Extensions(
+                new io.github.gjaku1031.pocketop.extension.AndroidExtensionPort(this, this::guestWork),
+                io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this).notices);
+        return extensions;
+    }
+
+    /** 우분투를 통째로 다루는 일(우분투 설치, 백업)이 돌고 있으면 그 이름. 그동안 확장을 깔지 않는다: 우분투를 갈아 끼우거나 홈을 옮긴다 */
+    String guestWork() {
+        if (io.github.gjaku1031.pocketop.guest.GuestInstall.get(this).running()) return io.github.gjaku1031.pocketop.text.Texts.get(R.string.deck_quit_ubuntu);
+        return backups().busy() ? io.github.gjaku1031.pocketop.text.Texts.get(R.string.deck_quit_backup) : null;
     }
 
     /** 메인 스레드에서 ({@code ActualRefreshFeed.of}) */

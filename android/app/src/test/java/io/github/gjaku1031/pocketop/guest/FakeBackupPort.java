@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 public final class FakeBackupPort implements BackupRunner.Port {
     /** 한 일 차례 (여러 스레드에서 적는다) */
     public final List<String> did = Collections.synchronizedList(new ArrayList<>());
-    public volatile boolean screen = true;
+    public volatile boolean screen = true, extensionBusy;
     public volatile boolean settleInterrupted;
     /** export 가 할 일 (없으면 진행 한 줄 뒤 "다운로드/Deck/b.deckbak" 를 돌려준다) */
     public volatile ExportWork exportWork;
@@ -26,6 +26,7 @@ public final class FakeBackupPort implements BackupRunner.Port {
     public interface ExportWork { String run(Consumer<String> progress) throws IOException; }
 
     @Override public boolean screen() { return screen; }
+    @Override public boolean extensionBusy() { return extensionBusy; }
     @Override public boolean holdDesktop(int why) { if (!screen) return false; did.add("hold " + Texts.get(why)); return true; }
     @Override public void releaseDesktop(int why) {
         did.add("release " + Texts.get(why));

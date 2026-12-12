@@ -33,6 +33,14 @@ class BackupRunnerTest {
         first.close();
     }
 
+    @Test void 확장을_까는_동안은_잡지_못한다() throws IOException {
+        port.extensionBusy = true;
+        assertTrue(assertThrows(ShownFailure.class, () -> backups.tryStart(BackupRunner.Kind.IMPORT)).getMessage().startsWith("확장을 설치하는 중"));
+        assertFalse(backups.busy());
+        port.extensionBusy = false;
+        backups.tryStart(BackupRunner.Kind.IMPORT).close();
+    }
+
     @Test void 잡은_동안만_바쁘다() throws IOException {
         // 종료 타일 (#496): 백업이 도는 동안(비밀번호를 기다리는 때 포함) Deck 을 끄지 않는다
         assertFalse(backups.busy());

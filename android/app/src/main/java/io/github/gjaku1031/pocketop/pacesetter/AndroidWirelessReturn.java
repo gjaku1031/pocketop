@@ -52,7 +52,9 @@ public final class AndroidWirelessReturn implements WirelessReturn.Phone {
     private int boot() { return Settings.Global.getInt(app.getContentResolver(), Settings.Global.BOOT_COUNT, 0); }
 
     @Override public boolean use() { return DeckSettings.wirelessUse(app); }
-    @Override public boolean paired() { return new PairingPrefs(prefs(app)).paired(); }
+    @Override public boolean paired() { return paired(app); }
+    /** 이 폰의 무선 디버깅과 페어링돼 있다 */
+    public static boolean paired(Context c) { return new PairingPrefs(prefs(c)).paired(); }
     @Override public boolean on() { return WirelessDebugging.on(app); }
     @Override public boolean done() { return prefs(app).getInt(DONE_BOOT, -1) == boot(); }
     @Override public void markDone() { prefs(app).edit().putInt(DONE_BOOT, boot()).apply(); }

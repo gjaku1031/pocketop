@@ -33,7 +33,7 @@ final class UntrustedText {
     private static boolean tricky(int c) {
         int type = Character.getType(c);
         byte way = Character.getDirectionality(c);
-        return invisible(c) || mark(c) || Character.isSpaceChar(c) && c != ' ' || type == Character.UNASSIGNED || type == Character.PRIVATE_USE
+        return invisible(c) || mark(c) || Character.isSpaceChar(c) && c != ' ' || type == Character.UNASSIGNED || type == Character.PRIVATE_USE || type == Character.SURROGATE
                 || way == Character.DIRECTIONALITY_RIGHT_TO_LEFT || way == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
                 || way == Character.DIRECTIONALITY_ARABIC_NUMBER;
     }

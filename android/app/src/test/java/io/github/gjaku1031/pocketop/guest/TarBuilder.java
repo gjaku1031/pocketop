@@ -65,5 +65,5 @@ public final class TarBuilder {
         return all.toByteArray();
     }
 
-    InputStream stream() { return new ByteArrayInputStream(bytes()); }
+    public InputStream stream() { return new ByteArrayInputStream(bytes()); }
 }

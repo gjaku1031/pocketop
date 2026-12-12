@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
@@ -88,7 +89,7 @@ public final class GuestInstall {
             Context app = c.getApplicationContext();
             // 긴 일이 도는 동안 프로세스가 살아 있게 (#510: 어떤 일이 긴지는 여기서 안다)
             GuestInstall g = new GuestInstall(app, () -> io.github.gjaku1031.pocketop.DeckService.keepAlive(app),
-                    r -> new Thread(r, "deck-guest-install").start());
+                    r -> new Thread(r, "deck-guest-install").start(), () -> ((io.github.gjaku1031.pocketop.DeckApp) app).extensions().busy());
             g.recoverInterruptedSwap();
             instance = g;   // 복구가 예외로 끝나면 다음 get 이 다시 해 본다
         }
@@ -102,6 +103,7 @@ public final class GuestInstall {
     private final ArrayDeque<String> log = new ArrayDeque<>();
     private final Runnable keepAlive;
     private final Executor worker;
+    private final BooleanSupplier inUse;
     private volatile boolean stop;
     /** 일이 돌고 있다. 끝을 알리기 직전에 내린다 (스레드가 아직 살아 있는 동안 화면이 '도는 중'으로 읽지 않게) */
     private volatile boolean active;
@@ -117,11 +119,13 @@ public final class GuestInstall {
     private PrintWriter logFile;
     private volatile GuestUsers users;
 
-    /** @param keepAlive 긴 일을 시작할 때 한 번 (앱에서는 DeckService.keepAlive) · @param worker 일 하나를 돌리는 Executor (앱에서는 새 스레드) */
-    GuestInstall(Context app, Runnable keepAlive, Executor worker) {
+    /** @param keepAlive 긴 일을 시작할 때 한 번 (앱에서는 DeckService.keepAlive) · @param worker 일 하나를 돌리는 Executor (앱에서는 새 스레드)
+     * · @param inUse 다른 긴 일이 우분투를 고치고 있다 (확장 설치). 그동안 우분투를 갈아 끼우거나 apt 를 돌리지 않는다 */
+    GuestInstall(Context app, Runnable keepAlive, Executor worker, BooleanSupplier inUse) {
         this.app = app;
         this.keepAlive = keepAlive;
         this.worker = worker;
+        this.inUse = inUse;
     }
 
     private void recoverInterruptedSwap() {
@@ -178,6 +182,10 @@ public final class GuestInstall {
         if (active) return false;
         keepAlive.run();   // active 를 올리기 전에: 여기서 예외가 나도 '도는 중'으로 박히지 않게
         active = true;
+        if (inUse.getAsBoolean()) {   // 올린 뒤에 본다: 저쪽도 제 표시를 올린 뒤에 running() 을 보므로, 같은 때에 시작해도 둘 다 도는 일은 없다
+            active = false;
+            return false;
+        }
         job = j;
         stop = false;
         error = null;
