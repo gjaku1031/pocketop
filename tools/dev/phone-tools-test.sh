@@ -23,7 +23,8 @@ silent() { ! sent; }
 fresh() { rm -rf "$F"; mkdir -p "$F/app"; printf 'USB1\n' > "$F/devices"; echo HW1 > "$F/hw"; echo 100 > "$F/pid"; echo aaaaaaa > "$F/ver"; echo old > "$F/time"; : > "$F/log"; }
 
 # 가짜 adb. $F: devices(붙은 이름), refuse(connect 를 거절), hw(제조사 시리얼), ver·time(깔린 판. time 이 없으면 안 깔림),
-#   install(설치의 답. ok 면 깔림, drop 이면 깔렸는데 끊긴 것처럼 답함), reply(명령을 받으면 로그에 붙일 줄), die(명령을 받으면 앱이 죽음), ps, displays, app/(앱의 파일)
+#   install(설치의 답. ok 면 깔림, drop 이면 깔렸는데 끊긴 것처럼 답함), reply(명령을 받으면 로그에 붙일 줄), die(명령을 받으면 앱이 죽음), ps, displays, app/(앱의 파일),
+#   window(dumpsys window 의 답), keys(가상 키보드로 넣으면 부를 프로그램: 넣은 순서 파일을 받는다)
 cat > "$T/bin/adb" <<'A'
 #!/bin/bash
 echo "$*" >> "$F/calls"
@@ -44,7 +45,7 @@ case $1 in
       drop) echo new > "$F/time"; cp "$F/newver" "$F/ver"; echo "adb: failed to install: closed" >&2; exit 1 ;;
       *) cat "$F/install" >&2; exit 1 ;;
     esac; exit ;;
-  push) echo push >> "$F/sent"; exit ;;
+  push) echo push >> "$F/sent"; echo "$2" > "$F/pushed"; exit ;;
   logcat) if [[ $* == *crash* ]]; then cat "$F/crash" 2>/dev/null; else cat "$F/log"; fi; exit ;;
 esac
 [ "$1" = shell ] || [ "$1" = exec-out ] || exit 9
@@ -53,6 +54,9 @@ case $c in
   'getprop ro.serialno') cat "$F/hw" ;;
   'getprop ro.build.version.sdk') cat "$F/sdk" ;;
   'dumpsys audio') cat "$F/audio" ;;
+  'dumpsys window') cat "$F/window" ;;
+  *'uinput - <'*) echo uinput >> "$F/sent"; "$F/keys" "$(cat "$F/pushed")" ;;
+  'ls /data/local/tmp/'*) echo done ;;
   'mkdir -p'*|pkill*) echo "$c" >> "$F/sent" ;;
   CLASSPATH=*) echo "$c" >> "$F/sent"; cat "$F/rec" ;;
   'pm list packages -U'*) echo "package:io.github.gjaku1031.pocketop uid:10123" ;;
@@ -64,7 +68,8 @@ case $c in
   pidof*) cat "$F/pid" ;;
   'am start'*) echo "$c" >> "$F/sent"
     sh -c "set -- $c; while [ \$# -gt 1 ]; do shift; done; printf '%s\n' \"\$1\"" > "$F/value"   # 폰의 sh 가 쪼갠 뒤의 값
-    cat "$F/reply" >> "$F/log" 2>/dev/null; [ ! -e "$F/die" ] || echo 200 > "$F/pid" ;;
+    cat "$F/reply" >> "$F/log" 2>/dev/null; [ ! -e "$F/die" ] || echo 200 > "$F/pid"
+    case $c in *' guicmd '*pocketop-key-count.*) : > "$F/app/files/.wayland-rt/pocketop-key-count.bin" ;; esac ;;   # 기록하는 쪽이 떴다
   'logcat -d'*) cat "$F/log" ;;
   ps*) cat "$F/ps" ;;
   *--display-id) cat "$F/displays" ;;
@@ -254,5 +259,55 @@ run env POCKETOP_ADB_SERIAL=USB2 "$snd" app; is "폰에 못 붙은 것은 소리
 
 echo "== 키 세기"
 run python3 "$dbg/key-count-test.py"; is "순서 만들기와 견주기의 시험" 0 OK
+# 가짜 폰의 키보드와 기록 창: 넣은 순서 파일의 이름으로 무엇인지 안다.
+#   $F: lang(지금 한/영), lang-key(한/영 키로만 바뀐다), deaf(안 바뀐다), blur(기록 창에 글이 안 간다), wrong(글자 하나가 빠지고 백스페이스 둘이 더 들어간다)
+cat > "$T/keys" <<'K'
+#!/bin/bash
+rec=$F/app/files/.wayland-rt/pocketop-key-count.bin
+case $1 in
+  */probe.jsonl) [ -e "$F/blur" ] || { if [ "$(cat "$F/lang")" = hangul ]; then printf 'ㄱ '; else printf 'r '; fi >> "$rec"; } ;;
+  */toggle.jsonl)
+    [ ! -e "$F/deaf" ] || exit 0
+    if [ -e "$F/lang-key" ] && ! grep -q '\[1, 122, 1,' "$1"; then exit 0; fi
+    if [ "$(cat "$F/lang")" = hangul ]; then echo latin; else echo hangul; fi > "$F/lang.new"; mv "$F/lang.new" "$F/lang" ;;
+  */events.jsonl)
+    python3 - "${1%events.jsonl}expect.txt" "$([ -e "$F/wrong" ] && echo wrong)" >> "$rec" <<'P'
+import sys
+t = open(sys.argv[1], encoding="utf-8", newline="").read()
+if sys.argv[2]:
+    i = next(i for i, c in enumerate(t) if ord(c) > 127)
+    t = t[:i] + t[i + 1:] + "\x7f\x7f"
+sys.stdout.buffer.write(t.encode())
+P
+    echo "12-01 10:00:09.000 I/Deck    (  100): 키 갈래 10.0초: GUI $(grep -c ', 1, 0, 0, 0\]' "$1") (키보드 잡기 on, 마우스 잡기 on, 모니터 앱 ubuntu)" >> "$F/log" ;;
+esac
+K
+chmod +x "$T/keys"
+kphone() {
+  fresh; mkdir -p "$F/app/files/.wayland-rt"; echo "${1:-latin}" > "$F/lang"; cp "$T/keys" "$F/keys"
+  printf '  mCurrentFocus=null\n  mCurrentFocus=Window{1 u0 io.github.gjaku1031.pocketop/io.github.gjaku1031.pocketop.DeckActivity}\n' > "$F/window"
+}
+kc=$dbg/key-count.sh; export KEY_COUNT_NO_WAIT=1 POCKETOP_KEY_COUNT_DIR=$T/kc
+kept() { find "$T/kc" -name "$1" -newer "$F/window" | tail -1; }   # 방금 잰 것이 남긴 파일
+kphone; run "$kc" latin 30; is "넣은 대로 받으면 통과" 0 "missing 0 extra 0 moved 0 통과"
+yes_ "넣은 누름과 앱이 받은 누름을 같이 낸다" bash -c '[[ $1 =~ 넣은\ 누름\ ([0-9]+)\ →\ 앱이\ 데스크탑\ 갈래로\ 받은\ 누름\ ([0-9]+) ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ]' _ "$out"
+yes_ "기록 창을 데스크탑 안에 띄운다" grep -q "guicmd 'WAYLAND_DISPLAY=wayland-1 ghostty .*pocketop-key-count.sh" "$F/sent"
+yes_ "기록 창을 KILL 로 닫고 우분투에 남기지 않는다" bash -c 'grep -q "pkill -KILL -f \[p\]ocketop-key-count" "$F/sent" && [ -z "$(ls "$F/app/files/.wayland-rt")" ]'
+kphone; run "$kc" hangul 30; is "한글은 한글 상태로 바꾸고 잰다" 0 통과; yes_ "한/영을 한 번 바꿨다" [ "$(cat "$F/lang")" = hangul ]
+kphone hangul; touch "$F/lang-key"; run "$kc" mixed 60; is "Ctrl+Space 가 안 들으면 한/영 키로" 0 통과
+yes_ "잴 순서의 한/영도 그 키로" grep -q '\[1, 122, 1,' "$(kept events.jsonl)"
+kphone hangul; touch "$F/deaf"; run "$kc" latin 30; is "한/영을 못 바꾸면 재지 않는다" 3 "한/영을 바꾸지 못함" "잴 수 없음"
+kphone; touch "$F/blur"; run "$kc" latin 30; is "기록 창에 글이 안 가면 재지 않는다" 3 "시험 글자가 없음" "잴 수 없음"
+kphone; touch "$F/wrong"; run "$kc" hangul 60; is "빠진 것과 더 들어간 것을 센다" 1 "빠짐 1: 글자 1" "더 들어감 2: 백스페이스 2" "다름"
+kphone; run "$kc" stuck; is "뗌이 가지 않던 두 순서" 0 "누름 17 번" 통과
+kphone; run "$kc" --qt mixed 60; is "Qt 입력란으로" 0 "(qt)" 통과
+yes_ "Qt 입력란을 데스크탑 안에 띄운다" grep -q "guicmd 'WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland python3 /run/deck/pocketop-key-count.py " "$F/sent"
+kphone; run "$kc" --chrome mixed 400; is "Chrome 의 입력란으로" 0 "(chrome)" 통과
+yes_ "기록 페이지를 띄우고 Chrome 으로 연다" bash -c 'grep -q "guicmd .python3 /run/deck/pocketop-key-count.py /run/deck/pocketop-key-count.bin" "$F/sent" && grep -q "web .open http://127.0.0.1:18098/" "$F/sent"'
+yes_ "페이지가 막을 수 없는 Ctrl 조합은 넣지 않는다" python3 -c 'import sys; t = open(sys.argv[1], encoding="utf-8", newline="").read(); c = {x for x in t if ord(x) < 32 and x != "\r"}; sys.exit(not (c and c <= set("\x01\x18\x1a")))' "$(kept expect.txt)"
+kphone; echo "  mCurrentFocus=Window{2 u0 com.example.launcher/.Home}" > "$F/window"; run "$kc" latin 30; is "Pocketop 이 앞에 없으면 재지 않는다" 3 "앞에 없음" com.example.launcher; yes_ "보내지 않았다" silent
+kphone; touch "$F/release"; run "$kc" latin 30; is "debuggable 이 아닌 판" 3 "닿지 못함" "잴 수 없음"
+run "$kc" bogus; is "모르는 종류" 2 usage
+run env POCKETOP_ADB_SERIAL=USB2 "$kc" latin; is "폰에 못 붙은 것은 키 문제가 아니다" 3 "잴 수 없음"
 
 if [ "$fail" = 0 ]; then echo "모두 통과"; else echo "실패 있음"; exit 1; fi
