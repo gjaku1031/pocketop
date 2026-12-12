@@ -37,16 +37,35 @@ final class DesktopApp implements MonitorApps.Adapter {
 
     /**
      * 데스크탑: 물리 키보드의 스캔코드를 그대로 컴포지터로 (반복은 게스트가 한다).
-     * Ctrl+Space 한/영과 한글 조합은 폰 터미널과 같은 규칙: 글자는 게스트 deck-ime 로 (ADR-0008)
+     * Ctrl+Space 한/영과 한글 조합은 폰 터미널과 같은 규칙: 글자는 게스트 deck-ime 로 (ADR-0008).
+     * <p>
+     * 누름을 게스트로 보낸 키는 뗄 때까지 게스트 것이다 (#98): 그 반복과 뗌은 조합기가 먹지 못한다.
+     * 조합기는 키를 그때의 상태로만 보아서, 누른 사이에 상태가 바뀌면 누름은 흘리고 뗌은 먹는다 (조합이 시작된 뒤의 백스페이스 뗌,
+     * 수식키를 먼저 뗀 조합의 글자 뗌, 한/영이 바뀌거나 입력란이 생긴 뒤의 뗌, Ctrl 을 쥔 뒤의 스페이스 뗌).
+     * 뗌이 안 가면 게스트는 그 키를 눌린 것으로 알아 게스트 앱이 혼자 되풀이하고, 컴포지터는 그 키의 다음 누름을 버린다
      */
     @Override public boolean key(KeyRoute.Kind kind, MonitorApps.Key k) {
         if (kind != KeyRoute.Kind.GUI) return false;
-        if (text.key(k.hangul())) return true;
         int sc = k.scan();
-        if (sc > 0 && k.repeat() == 0) {
-            if (k.down()) { keysDown.add(sc); compositor.key(sc, true); }
-            else if (k.up() && keysDown.remove(sc)) compositor.key(sc, false);
+        boolean first = k.down() && k.repeat() == 0;
+        if (sc > 0 && keysDown.contains(sc)) {
+            if (first) {
+                // 뗌을 받지 못한 키를 다시 눌렀다: 게스트에서 먼저 뗀다 (눌린 채면 컴포지터가 이 누름을 버린다).
+                // 어느 키인지는 적지 않는다 (친 글자). 이 줄이 보이면 뗌이 앱에 오지 않는 길이 아직 있다
+                android.util.Log.w(DeckActivity.TAG, "데스크탑: 뗌을 받지 못한 키를 다시 눌러 게스트에서 먼저 뗌");
+                keysDown.remove(sc);
+                compositor.key(sc, false);
+            } else {
+                if (k.up()) {
+                    text.key(k.hangul());   // 조합기도 뗌을 안다 (영문으로 흘린 글자의 끝). 먹었다고 답해도 게스트에는 보낸다
+                    keysDown.remove(sc);
+                    compositor.key(sc, false);
+                }
+                return true;
+            }
         }
+        if (text.key(k.hangul())) return true;
+        if (sc > 0 && first) { keysDown.add(sc); compositor.key(sc, true); }
         return true;
     }
 

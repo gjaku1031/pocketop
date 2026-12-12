@@ -23,8 +23,11 @@ class DesktopKeyCountTest {
     private int committed;
     /** 데스크탑에 글자를 받을 입력란이 있다 (deck-ime.active) */
     private boolean field = true;
+    /** 조합 중 글자 (없으면 "") */
+    private String composing = "";
     private final HangulInput.Composition text = hangul.open(new HangulInput.Output() {
         @Override public void commit(String t) { committed += t.length(); }
+        @Override public void preedit(String c) { composing = c; }
         @Override public boolean acceptsText() { return field; }
     });
     private final DesktopApp desktop = new DesktopApp(new DesktopApp.Compositor() {
@@ -55,7 +58,7 @@ class DesktopKeyCountTest {
 
     private String counts() {
         return "들어온 누름 " + fingerDowns + "·뗌 " + fingerUps + " → 게스트에 닿은 누름 " + guest.downs + "·뗌 " + guest.ups
-                + ", 조합기가 낸 글자 " + committed + " | 뗌이 안 간 키 " + guest.unpaired + " (백스페이스 " + guest.unpairedBackspace
+                + ", 조합기가 낸 글자 " + committed + " | 뗌이 안 간 횟수 " + guest.unpaired + " (백스페이스 " + guest.unpairedBackspace
                 + "), 버려진 누름(빠짐) " + guest.droppedDowns + ", 게스트 혼자 반복(더 들어감) " + guest.phantomRepeats
                 + ", 끝에 눌린 채 " + guest.held();
     }
@@ -106,6 +109,53 @@ class DesktopKeyCountTest {
         key(120, TypingScript.scan('c'), false);        // Ctrl 이 없어 한글 자모의 뗌으로 보인다
         guest.advance(3000);
 
+        assertEquals(0, guest.held(), counts());
+        assertEquals(0, guest.phantomRepeats, counts());
+    }
+
+    @Test
+    void 수식키를_먼저_뗀_뒤에_온_반복은_한글로_조합하지_않는다() {
+        hangul.setHangul(true);
+        key(0, TypingScript.CTRL, true, TypingScript.CTRL);
+        key(50, TypingScript.scan('c'), true, TypingScript.CTRL);   // Ctrl+C: 게스트로 간다
+        key(90, TypingScript.CTRL, false);
+        // c 를 쥐고 있으면 안드로이드가 Ctrl 없는 c 의 반복을 준다: 게스트에 눌린 키라 자모(ㅊ)로 조합하면 안 된다
+        for (int i = 1; i <= 5; i++) feed(TypingScript.repeat(450 + i * 50L, TypingScript.scan('c'), i, new java.util.BitSet()));
+        key(760, TypingScript.scan('c'), false);
+
+        assertEquals(0, committed, counts());
+        assertEquals("", composing, counts());
+        assertEquals(0, guest.held(), counts());
+    }
+
+    @Test
+    void 스페이스를_떼기_전에_Ctrl_을_눌러도_스페이스가_게스트에_눌린_채_남지_않는다() {
+        key(0, TypingScript.SPACE, true);                              // 영문 모드의 스페이스: 게스트로 간다
+        key(60, TypingScript.CTRL, true, TypingScript.CTRL);
+        key(100, TypingScript.SPACE, false, TypingScript.CTRL);        // Ctrl 을 쥔 스페이스의 뗌: 한/영 키의 뗌으로 먹히면 안 된다
+        key(140, TypingScript.CTRL, false);
+        key(400, TypingScript.SPACE, true);                            // 눌린 채 남았다면 이 누름이 버려진다
+        key(460, TypingScript.SPACE, false);
+
+        assertEquals(0, guest.droppedDowns, counts());
+        assertEquals(0, guest.held(), counts());
+        assertEquals(false, hangul.isHangul(), "뗌만으로 한/영이 바뀌지 않는다");
+    }
+
+    @Test
+    void 뗌을_받지_못한_키를_다시_누르면_게스트에서_먼저_떼어_그_누름이_버려지지_않는다() {
+        key(0, TypingScript.scan('a'), true);
+        // 손가락은 뗐는데 뗌이 앱에 오지 않았다 (안드로이드가 주지 않음)
+        guest.advance(80);
+        fingerUps++;
+        guest.finger(TypingScript.scan('a'), false);
+        key(300, TypingScript.scan('a'), true);
+        key(360, TypingScript.scan('a'), false);
+        guest.advance(3000);
+
+        assertEquals(0, guest.droppedDowns, counts());
+        assertEquals(2, guest.downs, counts());
+        assertEquals(2, guest.ups, counts());
         assertEquals(0, guest.held(), counts());
         assertEquals(0, guest.phantomRepeats, counts());
     }

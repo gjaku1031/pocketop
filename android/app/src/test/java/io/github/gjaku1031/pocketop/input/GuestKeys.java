@@ -21,13 +21,15 @@ public final class GuestKeys {
     public int droppedDowns;
     /** 더 들어감: 손가락은 뗐는데 게스트 앱이 혼자 만든 반복 */
     public int phantomRepeats;
-    /** 손가락이 키를 뗐는데 게스트에는 눌린 채 남은 횟수 (뗌이 오지 않았다) */
+    /** 뗌이 안 간 횟수: 이번 누름은 게스트에 닿았는데 손가락을 뗄 때 뗌이 가지 않았다 (그 키가 게스트에 눌린 채 남는다) */
     public int unpaired;
     /** 그중 백스페이스 */
     public int unpairedBackspace;
 
     private final BitSet guestDown = new BitSet();
     private final BitSet fingerDown = new BitSet();
+    /** 손가락이 누르기 전부터 게스트에 눌린 채 남아 있던 키 (앞선 누름의 뗌이 안 갔다: 다시 세지 않는다) */
+    private final BitSet stuckBefore = new BitSet();
     private int repeating = -1;
     private long repeatFrom, now;
 
@@ -44,7 +46,8 @@ public final class GuestKeys {
     /** 손가락이 누르거나 뗐다. 뗌은 앱이 그 사건을 다 다룬 뒤에 알린다 */
     public void finger(int scan, boolean down) {
         fingerDown.set(scan, down);
-        if (!down && guestDown.get(scan)) {
+        if (down) stuckBefore.set(scan, guestDown.get(scan));
+        else if (guestDown.get(scan) && !stuckBefore.get(scan)) {
             unpaired++;
             if (scan == TypingScript.BACKSPACE) unpairedBackspace++;
         }
