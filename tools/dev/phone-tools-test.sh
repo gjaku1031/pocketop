@@ -252,4 +252,7 @@ run "$snd" mic 10; is "마이크는 9초까지" 2 usage
 run "$snd" mic --any; is "--any 는 폰 안 녹음만" 2 usage
 run env POCKETOP_ADB_SERIAL=USB2 "$snd" app; is "폰에 못 붙은 것은 소리 문제가 아니다" 3 "잴 수 없음"
 
+echo "== 키 세기"
+run python3 "$dbg/key-count-test.py"; is "순서 만들기와 견주기의 시험" 0 OK
+
 if [ "$fail" = 0 ]; then echo "모두 통과"; else echo "실패 있음"; exit 1; fi
