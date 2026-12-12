@@ -1141,3 +1141,15 @@
     <string name="ext_builtin">App features turned on</string>
     <string name="ext_commands">Commands added to the terminal</string>
 </resources>
+    <!-- 확장을 깔 수 없는 까닭 (extension/Fit) -->
+    <string name="ext_fit_update_to">Update Pocketop first (%1$s or later)</string>
+    <string name="ext_fit_update">Update Pocketop first</string>
+    <string name="ext_fit_old">This extension is too old. This Pocketop no longer reads its format</string>
+    <string name="ext_fit_broken">There is an error in the extension</string>
+    <string name="ext_fit_device">Does not work on this device</string>
+    <string name="ext_fit_ubuntu">Needs Ubuntu</string>
+    <string name="ext_fit_desktop">Needs the desktop</string>
+    <string name="ext_fit_capability">Does not work on this device: %1$s</string>
+    <string name="ext_fit_wireless">Needs wireless debugging. Turn it on in developer options and pair it with Pocketop</string>
+    <string name="ext_fit_depends">Needs another extension first: %1$s (%2$s)</string>
+    <string name="ext_fit_assets">Extensions with separate downloads can not be installed yet</string>
