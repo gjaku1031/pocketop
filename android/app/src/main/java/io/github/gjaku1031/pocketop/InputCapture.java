@@ -11,8 +11,8 @@ import io.github.gjaku1031.pocketop.text.NotShown;
  * 쉰다·돌아왔다({@link #paused}·{@link #resumed}), 포커스({@link #focus}), 폰 터미널 열림·닫힘({@link #phoneTerminal}),
  * 키 하나({@link #route}). 안드로이드 쪽(포인터 캡처·unbuffered 받기·키 잡기)은 port({@link Host}, {@link KeyGrab}) 뒤다 (JVM 시험).
  * <p>
- * 진짜 뗌이 오지 않는 때(잡기를 놓음, 쉬어 감, 포커스를 잃음, 폰 터미널이 열리고 닫힘)에는 모니터 앱에 눌러 둔 것을 뗀다
- * ({@link Apps#releaseInput}, 문라이트 adapter 가 PC 키를 뗀다). F-19·#85·#101 버그가 이 사건들 사이에서 났다.
+ * 진짜 뗌이 오지 않는 때(잡기를 놓음, 쉬어 감, 포커스를 잃음, 폰 터미널이 열리고 닫힘, 모니터 모달이 뜸)에는 모니터 앱에 눌러 둔 것을 뗀다
+ * ({@link Apps#releaseInput}: 데스크탑에 눌린 키와 문라이트 PC 의 키). F-19·#85·#101·#98 버그가 이 사건들 사이에서 났다.
  * Activity 하나에 하나 (새 Activity 는 둘 다 잡은 채 시작한다). 메인 스레드 전용.
  */
 final class InputCapture {
@@ -46,10 +46,8 @@ final class InputCapture {
 
     /** 모니터 앱 쪽 ({@link MonitorApps}) */
     interface Apps {
-        /** 진짜 뗌이 오지 않을 때 앱에 눌러 둔 것을 뗀다 ({@link MonitorApps#releaseInput}) */
+        /** 진짜 뗌이 오지 않을 때 데스크탑과 스트림 PC 에 눌러 둔 것을 뗀다 ({@link MonitorApps#releaseInput}) */
         void releaseInput();
-        /** 모니터 모달이 떴다 (#19): 데스크탑과 스트림 PC 에 눌러 둔 키를 뗀다 ({@link MonitorApps#liftInput}) */
-        void liftInput();
         /** 키 갈래 판단에 지금 모니터 앱을 적는다 ({@link MonitorApps#fillRoute}) */
         void fillRoute(KeyRoute.Input in);
         /** 문라이트 Ctrl+Alt+Shift+Q: 연결만 끊고 데스크탑으로 ({@link MonitorApps#streamDisconnect}) */
@@ -204,7 +202,7 @@ final class InputCapture {
     void monitorModal(boolean up) {
         if (up == monitorModal) return;
         host.liftMouse();
-        if (up) apps.liftInput();
+        if (up) apps.releaseInput();
         monitorModal = up;
         Log.i(TAG, "모니터 모달 " + (up ? "뜸: 키와 마우스는 모달로" : "닫힘: 키와 마우스는 모니터 앱으로"));
         host.updateCursor();

@@ -31,7 +31,6 @@ class InputCaptureTest {
     };
     private final InputCapture.Apps apps = new InputCapture.Apps() {
         @Override public void releaseInput() { log.add("release"); }
-        @Override public void liftInput() { log.add("lift keys"); }
         @Override public void fillRoute(KeyRoute.Input in) { in.moonlightApp = moonlight; in.guiApp = !moonlight; }
         @Override public void streamDisconnect() { log.add("disconnect"); moonlight = false; pcCursor = false; }
         @Override public boolean pcCursor() { return pcCursor; }
@@ -68,7 +67,7 @@ class InputCaptureTest {
         capture.focus(true);
         log.clear();
         capture.paused();   // am start·알림으로 같은 Activity 가 잠깐 쉼
-        assertEquals(List.of("keys off", "release"), log, "쉬는 동안 다른 앱에 ⌘ 조합을 뺏지 않고, 문라이트 PC 키를 뗀다");
+        assertEquals(List.of("keys off", "release"), log, "쉬는 동안 다른 앱에 ⌘ 조합을 뺏지 않고, 모니터 앱에 눌러 둔 키를 뗀다");
         log.clear();
         capture.resumed();  // 창 포커스는 그대로라 onWindowFocusChanged 는 오지 않는다 (F-19)
         assertEquals(List.of("keys on", "refocus pointer"), log, "돌아오면 키 잡기와 풀린 포인터 캡처를 다시");
@@ -88,7 +87,7 @@ class InputCaptureTest {
 
     @Test void 폰_터미널을_닫으면_마우스만_되돌린다() {
         capture.phoneTerminal(true);
-        assertEquals(List.of("release"), log, "열면 문라이트 PC 에 눌러 둔 것을 뗀다");
+        assertEquals(List.of("release"), log, "열면 모니터 앱에 눌러 둔 것을 뗀다");
         log.clear();
         capture.paused();
         capture.resumed();
@@ -251,7 +250,7 @@ class InputCaptureTest {
 
     @Test void 모니터_모달이_뜨면_앱에_눌러_둔_것을_떼고_키는_모달로_간다() {
         capture.monitorModal(true);
-        assertEquals(List.of("lift mouse", "lift keys", "changed"), log, "마우스 버튼은 갈 곳이 바뀌기 전에, 키는 게스트가 되풀이하지 않게");
+        assertEquals(List.of("lift mouse", "release", "changed"), log, "마우스 버튼은 갈 곳이 바뀌기 전에, 키는 게스트가 되풀이하지 않게");
         assertEquals(KeyRoute.Kind.MONITOR_MODAL, capture.route(down(KeyEvent.KEYCODE_A)).kind);
         assertEquals(KeyRoute.Kind.MONITOR_MODAL, capture.route(up(KeyEvent.KEYCODE_A)).kind);
         log.clear();

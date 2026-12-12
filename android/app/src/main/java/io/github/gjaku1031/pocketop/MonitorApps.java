@@ -168,16 +168,12 @@ final class MonitorApps {
     }
 
     /**
-     * 진짜 뗌이 오지 않을 때(잡기를 놓음, Activity 가 쉬어 감, 창 포커스를 잃음, 폰 터미널이 열림) 앱에 눌러 둔 것을 뗀다.
-     * 스트림 PC 의 키·버튼만 (#85·#352, 문라이트 adapter). 스트림을 만든 적이 없으면 아무 일도 없다
+     * 진짜 뗌이 오지 않을 때(잡기를 놓음, Activity 가 쉬어 감, 창 포커스를 잃음, 폰 터미널이 열림, 모니터 모달이 뜸 #19) 앱에 눌러 둔 것을 뗀다.
+     * 데스크탑에 눌러 둔 키 (조합 중 글자는 확정한다): 게스트는 뗌이 올 때까지 그 키를 눌린 것으로 안다. 잡기 단축키의 Ctrl·Alt·Shift 가
+     * 남으면 그 뒤에 친 글자가 조합이 된다 (#98).
+     * 스트림 PC 의 키·버튼 (#85·#352, 문라이트 adapter): 스트림을 만든 적이 없으면 아무 일도 없다
      */
-    void releaseInput() { moonlight.releasePcKeys(); }
-
-    /**
-     * 모니터 모달이 떴다 (#19): 그동안의 키는 모달이 받아 뗌이 앱에 가지 않는다. 데스크탑에 눌러 둔 키도 뗀다 (조합 중 글자는 확정한다):
-     * 게스트는 뗌이 올 때까지 그 키를 되풀이한다. 스트림 PC 의 키·버튼은 {@link #releaseInput} 과 같다
-     */
-    void liftInput() {
+    void releaseInput() {
         if (desktop != null) desktop.releaseKeys();
         moonlight.releasePcKeys();
     }
