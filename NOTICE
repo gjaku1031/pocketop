@@ -49,6 +49,12 @@ expo-libghostty (https://github.com/arcboxlabs/expo-libghostty) - MIT
   Copyright (c) 2026 ArcBox, Inc. (licenses/expo-libghostty.txt)
   The terminal bridge (deckvt.cpp) follows its snapshot format and key mapping.
 
+xkeyboard-config 2.46
+(https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config)
+  - MIT/X11-style licenses (licenses/xkeyboard-config.txt)
+  The table of the characters each key types in each keyboard layout
+  (KeyboardGlyphs.java) is generated from its layout files.
+
 Fonts, all under the SIL Open Font License 1.1 (texts in
 android/app/src/main/assets/fonts/)
   OpenMono Nerd       Copyright 2015-2026 Renzhi Li, 2025 Ahmed Hatem,

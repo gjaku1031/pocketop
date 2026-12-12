@@ -56,6 +56,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 - `KeyRoute` 는 키를 어디로 보낼지만 정하는 순수 함수다. **규칙의 순서가 곧 뜻이다.** 폰 터미널이 열려 있으면 가장 먼저 받는다.
 - 데스크탑이 앞이면 볼륨·전원 말고는 모두 게스트로 간다. 스트리밍 중에 앱이 받는 것은 Ctrl+Alt+Shift+Q(끊고 데스크탑으로)와 K(잡기 바꿈)뿐이다.
 - ⌘ 조합과 Alt+Tab 은 삼성의 키 잡기(`AndroidKeyGrab`)로 받는다. 안드로이드의 공식 키 잡기는 쓰지 않는다 ([F-50](FINDINGS.md#f-50)).
+- 데스크탑에는 키의 자리만 보내고 글자는 게스트의 KWin 이 제 배열로 푼다. 그 배열은 `KeyboardLayoutWatch` 가 정해 `:wayland` 프로세스로 넘기고(`GuiLink` 가 연결될 때마다 Surface 보다 먼저), 게스트의 `deck-keyboard-layout` 이 KWin 설정에 쓴다. 설정에서 고른 값이 먼저고, 없으면 바깥 키보드에 안드로이드가 쓰는 배열을 글자로 읽어 알아낸다 (`input/KeyLocations`, `KeyboardLayoutMatch`, [ADR-0040](adr/0040-keyboard-layout-from-glyphs-kwin-only.md)). 폰 터미널·Deck 단축키·한글 조합은 안드로이드가 푼 키를 쓰고 스트림 PC 는 제 배열로 풀어, 이 배열과 무관하다.
 - 한글은 `input/HangulInput` 하나가 조합하고 내보낼 곳만 다르다 ([ADR-0008](adr/0008-desktop-hangul-deck-ime.md)). 스트리밍 중에는 Ctrl+Space 를 PC 의 한/영 키로 보내고 조합은 Windows 가 한다.
 - 마우스 이동은 박자에 모으지 않고 오는 대로 받는다 (`requestUnbufferedDispatch`). 커서는 작은 레이어의 자리만 옮긴다 (`DeckCursor`, `CursorLayer`). 모니터 창에 그리면 움직일 때마다 창 전체가 다시 올라간다.
 - **보이는 커서의 자리는 늘 누르는 자리다.** 앞당겨 그리지 않는다 ([F-31](FINDINGS.md#f-31)).

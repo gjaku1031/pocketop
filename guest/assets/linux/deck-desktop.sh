@@ -55,7 +55,7 @@ export BROWSER=/usr/local/bin/deck-browser
 kwriteconfig6 --file plasma-localerc --group Formats --key LANG "${LANG:-C.UTF-8}"
 # LANG·LANGUAGE 는 앱이 기기 언어로 넘긴다 (GuiService.guestEnv)
 kwriteconfig6 --file plasma-localerc --group Translations --key LANGUAGE "${LANGUAGE:-en_US}"
-# 키보드 배열 (#30): 앱이 고른 XKB 배열을 KWin 설정에 옮긴다 (중첩 KWin 은 바깥 컴포지터의 키맵을 쓰지 않는다).
+# 키보드 배열 (#30): 앱이 고른 XKB 배열을 KWin 설정에 옮긴다 (중첩 KWin 은 컴포지터의 키맵을 쓰지 않는다).
 # 고른 것이 그대로면 건드리지 않는다: /usr/local/bin/deck-keyboard-layout (assets/linux/deck-keyboard-layout.sh)
 [ -n "${DECK_KEYBOARD_LAYOUT:-}" ] && /usr/local/bin/deck-keyboard-layout "$DECK_KEYBOARD_LAYOUT"
 # 데스크탑 안 셸의 표시 (#412): deck-herdr 가 붙은 herdr 표시(/run/deck/herdr-target)에 desktop 으로 적는다.

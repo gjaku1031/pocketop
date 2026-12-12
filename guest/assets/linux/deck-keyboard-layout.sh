@@ -2,7 +2,7 @@
 # 게스트 데스크탑(KWin)의 키보드 배열을 Pocketop 이 고른 것으로 맞춘다 (#30). 원본: 저장소 guest/assets/linux/deck-keyboard-layout.sh
 # usage: deck-keyboard-layout [--live] <XKB 배열>[:<변형>]      예: de · ch:fr · us:dvorak
 #   --live   떠 있는 데스크탑에도 알린다 (세션 D-Bus 주소는 $XDG_RUNTIME_DIR/deck-session-bus). 없으면 다음에 KWin 이 뜰 때부터다.
-# 중첩 KWin 은 Pocketop 컴포지터의 키맵을 쓰지 않고 제 설정(kxkbrc 의 Layout)으로 키를 푼다. 그래서 여기에 쓴다.
+# 중첩 KWin 은 컴포지터의 키맵을 쓰지 않고 제 설정(kxkbrc 의 Layout)으로 키를 푼다. 그래서 여기에 쓴다.
 # Pocketop 이 마지막에 넣은 값(~/.config/deck/keyboard-layout)과 같으면 아무것도 하지 않는다: KDE 설정에서 사용자가 바꾼 배열을
 # 데스크탑을 켤 때마다 덮지 않는다. 넣은 적이 없고 미국 배열이면 그대로 둔다 (이 기능 전과 같다).
 set -u
