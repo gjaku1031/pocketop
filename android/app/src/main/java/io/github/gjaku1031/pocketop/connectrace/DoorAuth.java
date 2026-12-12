@@ -20,7 +20,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * 셸 uid 프로세스가 여는 문에서 서로를 확인하는 법 (ADR-0030 결정 2, ADR-0035). 클립보드 문({@link ClipDoor})과 입력 문
+ * 셸 uid 프로세스가 여는 문에서 서로를 확인하는 법 (ADR-0030 결정 2, ADR-0037). 클립보드 문({@link ClipDoor})과 입력 문
  * ({@code shellinput.InputDoor})이 같이 쓴다.
  * <p>
  * 문은 127.0.0.1 TCP 다: 셸 도메인의 유닉스 소켓에는 앱이 붙지 못한다 (AOSP sepolicy 의 connectto 는 adbd·자기 자신뿐).
@@ -33,7 +33,7 @@ import javax.crypto.spec.SecretKeySpec;
  *     문 → {@code <HMAC(토큰, bind + "s" + 앱 nonce)>}. 문이 죽은 뒤 그 포트를 다른 앱이 잡았으면 앱은 여기서 멈춘다.</li>
  * <li>연결마다 전체 시한이 있다 ({@link Deadline}): 느리게 한 바이트씩 보내는 쪽이 문을 붙잡지 못한다.</li>
  * </ol>
- * 앱과 uid 가 같은 게스트는 1 을 지나고 토큰 파일도 읽을 수 있다. 막지 못한다 (ADR-0025 결과, ADR-0035).
+ * 앱과 uid 가 같은 게스트는 1 을 지나고 토큰 파일도 읽을 수 있다. 막지 못한다 (ADR-0025 결과, ADR-0037).
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험이 스트림으로 돌린다).
  */
 public final class DoorAuth {

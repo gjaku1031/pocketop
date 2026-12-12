@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.shellinput;
 import java.util.BitSet;
 
 /**
- * 장치에서 지금 눌린 키 (커널이 아는 것)를 {@code getevent -p <장치>} 의 글에서 읽는다 (ADR-0035 결정 5).
+ * 장치에서 지금 눌린 키 (커널이 아는 것)를 {@code getevent -p <장치>} 의 글에서 읽는다 (ADR-0037 결정 5).
  * <p>
  * 왜 다른 프로그램의 글인가: 눌린 키는 {@code EVIOCGKEY} 로 묻는데 답이 96바이트 버퍼다. 자바({@code Os.ioctlInt})는 정수 하나의
  * 주소만 넘길 수 있어 앞의 32개 키밖에 못 받는다. toolbox 의 getevent 는 같은 ioctl 을 부르고 눌린 키의 번호 뒤에 {@code *} 를 붙인다.

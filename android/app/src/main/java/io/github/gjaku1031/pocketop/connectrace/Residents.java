@@ -21,7 +21,7 @@ import java.util.List;
  * </ul>
  * 먼저·나중은 {@code /proc/<pid>/stat} 의 시작 시각으로 본다 (pid 는 돌아서 다시 쓰인다).
  * <p>
- * 셸 uid 프로세스가 둘이다: 연결 순간 경주({@link ConnectRaceMain})와 입력 상주({@code shellinput.ShellInputMain}, ADR-0035).
+ * 셸 uid 프로세스가 둘이다: 연결 순간 경주({@link ConnectRaceMain})와 입력 상주({@code shellinput.ShellInputMain}, ADR-0037).
  * 종류마다 따로 하나씩 돈다: 찾을 때 진입 클래스 이름을 준다.
  */
 public final class Residents {

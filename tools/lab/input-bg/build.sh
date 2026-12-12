@@ -1,5 +1,5 @@
 #!/bin/bash
-# 입력을 셸에서 읽는 길(ADR-0035)의 실기 시험 도구를 짓는다. 배포물이 아니다.
+# 입력을 셸에서 읽는 길(ADR-0037)의 실기 시험 도구를 짓는다. 배포물이 아니다.
 # usage: tools/lab/input-bg/build.sh         → out/uidev (가상 키보드·마우스, 이 기계에서 정적 바이너리로) · out/adbkeeper.apk (무선 디버깅 지킴이)
 # 지킴이 앱은 빌드 PC 에서 Gradle 없이 SDK 도구만으로 짓는다. 빌드 PC 는 tools/dev/unit-test.sh 와 같은 설정(~/.config/pocketop/build-host)이다.
 # shellcheck disable=SC2029  # ssh 명령의 값은 일부러 이쪽에서 채운다

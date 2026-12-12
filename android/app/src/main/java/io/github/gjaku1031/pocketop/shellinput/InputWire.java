@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.shellinput;
 import java.io.IOException;
 
 /**
- * 입력 문을 오가는 바이트 (ADR-0035). 서로 확인한 뒤({@link InputDoor})의 말이다. 숫자는 big-endian. 안드로이드 클래스를 쓰지 않는다.
+ * 입력 문을 오가는 바이트 (ADR-0037). 서로 확인한 뒤({@link InputDoor})의 말이다. 숫자는 big-endian. 안드로이드 클래스를 쓰지 않는다.
  * <p>
  * <b>앱 → 입력 상주</b>: 한 바이트 명령.
  * <ul>

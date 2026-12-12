@@ -6,16 +6,17 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * 입력 상주의 가운데 (ADR-0035): 붙은 앱의 말과 장치의 사건을 받아 무엇을 열고, 독점하고, 앱에 보낼지 정한다.
+ * 입력 상주의 가운데 (ADR-0037): 붙은 앱의 말과 장치의 사건을 받아 무엇을 열고, 독점하고, 앱에 보낼지 정한다.
  * 장치와 소켓은 밖에서 받는다 ({@link Devices}·{@link Client}): 단위 시험이 가짜로 돌린다. 한 스레드에서만 부른다.
  * <p>
- * <b>입력이 먹통으로 남지 않게 하는 규칙</b> (ADR-0035 결정 4). 독점한 장치의 사건은 안드로이드에 가지 않으므로, 이 프로세스가 쥔 채
+ * <b>입력이 먹통으로 남지 않게 하는 규칙</b> (ADR-0037 결정 4). 독점한 장치의 사건은 안드로이드에 가지 않으므로, 이 프로세스가 쥔 채
  * 받아 줄 앱이 없으면 키보드와 마우스가 어디에도 닿지 않는다.
  * <ol>
  * <li>독점은 앱이 {@link InputWire#HOLD} 를 보낸 동안만 한다. 붙은 앱이 없으면 장치를 열지도 않는다.</li>
@@ -36,6 +37,10 @@ final class InputRelay {
     static final String TAG = "DeckShellInput";
     /** 장치를 쥔 동안 앱이 이만큼 말이 없으면 멈춘 것으로 본다. 앱은 1초마다 {@link InputWire#ALIVE} 를 보낸다 */
     static final long SILENCE_NS = 3_000_000_000L;
+    /** 쥐거나 지켜보는 동안 장치가 꽂히고 빠졌는지 이만큼마다 다시 본다 */
+    static final long RESCAN_NS = 1_000_000_000L;
+    /** 열거나 독점하지 못한 장치는 이만큼 뒤에 다시 해 본다 (막 꽂힌 장치는 권한이 붙기 전일 수 있다) */
+    static final long RETRY_NS = 2_000_000_000L;
     /** linux/input-event-codes.h: 놓고 잡는 단축키 Ctrl+Alt+Shift+K */
     private static final int KEY_K = 37, LEFT_CTRL = 29, RIGHT_CTRL = 97, LEFT_SHIFT = 42, RIGHT_SHIFT = 54, LEFT_ALT = 56, RIGHT_ALT = 100;
 
@@ -53,7 +58,8 @@ final class InputRelay {
 
     /** 장치를 찾고 여는 곳 */
     interface Devices {
-        ExternalDevices.Scan scan();
+        /** 지금 열 만한 장치들 ({@link DeviceCatalog}) */
+        ExternalDevices.Scan scan(long now);
         /** 독점하지 않은 채 연다. 못 열면 null */
         Device open(ExternalDevices.Identity id);
     }
@@ -83,13 +89,14 @@ final class InputRelay {
     private final byte[] buf;
     private final InputWire.Out out = new InputWire.Out();
     private final Map<String, Slot> slots = new LinkedHashMap<>();
-    /** 열거나 독점하지 못한 장치: 사라지거나 앱이 다시 잡으라고 할 때까지 건드리지 않는다 */
-    private final Set<String> refused = new HashSet<>();
+    /** 열거나 독점하지 못한 장치와 다시 해 볼 때 */
+    private final Map<String, Long> refused = new HashMap<>();
     private final BitSet usedIndex = new BitSet();
     private Client client;
     private int mode = InputWire.IDLE;
-    private long lastHeard;
-    private int sentMode = -1, sentOpen = -1, sentGrabbed = -1, loggedUnreadable = -1;
+    private long now, lastHeard, lastScan;
+    private int sentMode = -1, sentOpen = -1, sentGrabbed = -1;
+    private boolean listUnreadable;
     private boolean quit;
 
     InputRelay(Devices devices, int recordBytes) {
@@ -107,6 +114,7 @@ final class InputRelay {
     // ================= 앱 =================
     /** 서로 확인을 마친 연결이 왔다. 옛 연결은 끊는다: 앱은 하나이고, 다시 뜬 앱의 옛 소켓이 남아 있을 수 있다 */
     void attach(Client c, long now) {
+        this.now = now;
         if (client != null) dropClient("새 연결이 옴");
         client = c;
         lastHeard = now;
@@ -118,6 +126,7 @@ final class InputRelay {
     /** 앱이 보낸 명령 바이트들 */
     void command(byte[] b, int n, long now) {
         if (client == null) return;
+        this.now = now;
         lastHeard = now;
         for (int i = 0; i < n; i++) {
             switch (b[i]) {
@@ -139,13 +148,15 @@ final class InputRelay {
     /** 앱과의 연결이 끊겼다 (앱이 죽었다) */
     void clientGone() { if (client != null) dropClient("앱과의 연결이 끊김"); }
 
-    /** 고리가 때때로: 멈춘 앱을 가리고, 키를 다 뗀 장치를 독점한다 */
+    /** 고리가 때때로: 멈춘 앱을 가리고, 꽂히고 빠진 장치를 보고, 키를 다 뗀 장치를 독점한다 */
     void tick(long now) {
         if (client == null) return;
+        this.now = now;
         if (mode != InputWire.IDLE && now - lastHeard > SILENCE_NS) {
             dropClient("앱이 " + SILENCE_NS / 1_000_000_000L + "초 동안 말이 없음");
             return;
         }
+        if (mode != InputWire.IDLE && now - lastScan >= RESCAN_NS) rescan();
         if (mode == InputWire.HOLDING) {
             for (Slot s : new ArrayList<>(slots.values())) if (!s.grabbed && s.down.isEmpty()) tryGrab(s);
         }
@@ -153,9 +164,10 @@ final class InputRelay {
     }
 
     // ================= 장치 =================
-    /** {@code /dev/input} 에 장치가 생기거나 없어졌다 */
-    void devicesChanged() {
+    /** 장치가 생기거나 없어졌을 수 있다: 쥐거나 지켜보는 중이면 지금 다시 본다 ({@link #tick} 이 {@link #RESCAN_NS} 마다 하는 일) */
+    void devicesChanged(long now) {
         if (mode == InputWire.IDLE) return;
+        this.now = now;
         rescan();
         announce();
     }
@@ -164,6 +176,7 @@ final class InputRelay {
     void readable(String node, long now) {
         Slot s = slots.get(node);
         if (s == null) return;
+        this.now = now;
         int n = s.dev.read(buf);
         if (n < 0) lose(s, "장치가 사라짐");
         else process(s, n, now);
@@ -233,10 +246,12 @@ final class InputRelay {
 
     /** 있는 장치에 맞춘다: 새로 생긴 것을 열고, 사라진 것을 닫고, 쥐는 중이면 키를 다 뗀 것을 독점한다 */
     private void rescan() {
-        ExternalDevices.Scan scan = devices.scan();
-        if (scan.unreadable() != loggedUnreadable) {
-            loggedUnreadable = scan.unreadable();
-            Log.i(TAG, "신원을 읽지 못해 열지 않는 장치 " + loggedUnreadable + "개 (폰 몸체의 장치는 셸에 막혀 있다)");
+        lastScan = now;
+        ExternalDevices.Scan scan = devices.scan(now);
+        if (scan.readable() == listUnreadable) {
+            listUnreadable = !scan.readable();
+            if (listUnreadable) Log.w(TAG, "장치 목록(dumpsys input)을 읽지 못함: 아무 장치도 열지 않는다. 키보드와 마우스는 지금처럼 안드로이드로 간다");
+            else Log.i(TAG, "장치 목록을 다시 읽음");
         }
         Set<String> present = new HashSet<>();
         for (ExternalDevices.Identity id : scan.wanted()) {
@@ -248,17 +263,19 @@ final class InputRelay {
             }
             // 지켜볼 때는 키보드만: 마우스의 사건은 단축키와 무관하다
             boolean wanted = mode == InputWire.HOLDING || (mode == InputWire.WATCHING && id.keyboard());
-            if (s == null && wanted && !refused.contains(id.node())) s = open(id);
+            Long retry = refused.get(id.node());
+            if (s == null && wanted && (retry == null || now - retry >= 0)) s = open(id);
             if (s != null && mode == InputWire.HOLDING && !s.grabbed && s.down.isEmpty()) tryGrab(s);
         }
         for (Slot s : new ArrayList<>(slots.values())) if (!present.contains(s.id.node())) lose(s, "장치가 사라짐");
-        refused.retainAll(present);
+        refused.keySet().retainAll(present);
     }
 
     private Slot open(ExternalDevices.Identity id) {
         Device d = devices.open(id);
+        refused.remove(id.node());
         if (d == null) {
-            refused.add(id.node());
+            refused.put(id.node(), now + RETRY_NS);
             Log.w(TAG, "열지 못함: " + label(id));
             return null;
         }
@@ -276,7 +293,7 @@ final class InputRelay {
     private void tryGrab(Slot s) {
         if (!s.dev.grab()) {
             Log.w(TAG, "독점하지 못함: " + label(s.id));
-            refused.add(s.id.node());
+            refused.put(s.id.node(), now + RETRY_NS);
             forget(s);
             return;
         }

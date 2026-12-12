@@ -9,7 +9,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 입력 문을 오가는 바이트 (ADR-0035): 상주가 쓴 것을 앱이 그대로 읽는다 */
+/** 입력 문을 오가는 바이트 (ADR-0037): 상주가 쓴 것을 앱이 그대로 읽는다 */
 class InputWireTest {
     private final List<String> got = new ArrayList<>();
     private final InputWire.Sink sink = new InputWire.Sink() {

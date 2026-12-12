@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.BitSet;
 
-/** 지금 눌린 키를 getevent -p 의 글에서 읽기 (ADR-0035 결정 5) */
+/** 지금 눌린 키를 getevent -p 의 글에서 읽기 (ADR-0037 결정 5) */
 class KeySnapshotTest {
     private static BitSet keys(int... codes) {
         BitSet b = new BitSet();
