@@ -192,6 +192,12 @@
 - 원인: 데스크탑 팩의 dpkg 상태에 PipeWire 소리 묶음이 적혀 있다. 이름 없이 돌린 `apt -f install` 이 그 짝을 채우며 `pulseaudio` 를 지운다.
 - 대처: 설치가 그 묶음을 먼저 지우고 `pulseaudio` 를 깐다. `/etc/apt/preferences.d/deck-sound` 가 다시 들어오는 것을 막는다.
 
+<a id="f-51"></a>
+### F-51. 바탕 터미널에 빨간 "Command failed" 띠가 늘 보인다
+- 원인: ghostty 는 셸을 pidfd 로 지켜보는데, 5.10 보다 옛 커널은 그 여는 플래그(`PIDFD_NONBLOCK`)를 거절한다. ghostty 는 거절을 성공으로 읽어, 살아 있는 셸이 실패로 끝났다고 안다. 노트20(커널 4.19.113)에서 쟀다.
+- 이때의 종료 코드는 정해지지 않은 값이다. 0 이 나오면 띠 대신 창이 바로 닫힌다.
+- 대처: 훅이 ghostty 의 그 두 호출을 대신 답한다 (`tools/hook-build/deck/pidfd.c`). 셸이 정말 실패하면 띠가 그대로 나온다.
+
 ## 입력
 
 <a id="f-13"></a>
