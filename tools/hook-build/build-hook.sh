@@ -9,6 +9,7 @@
 #   시험: test/readlink-test.sh 는 3386-readlink-nul.patch(readlink 답 끝의 NUL, #386).
 #   deck/*.c 는 상류에 없는 Deck 의 새 파일: 사본의 hook/deck/ 에 넣고, deck-*.patch 가 부르는 줄만 단다 (#420 T3).
 #   deck/camera.c + patches/deck-420-camera.patch 는 게스트 Chrome 의 웹캠이 되는 가짜 V4L2 장치 /dev/video0 (#420). 시험은 test/camera-test.sh.
+#   deck/pidfd.c 는 옛 커널의 ghostty(#59), deck/qt-vfork.c 는 옛 커널의 Qt(pocketop#122). 시험은 test/pidfd-test.sh, test/qt-vfork-test.sh.
 set -euo pipefail
 dd=${1:?DroidDeck repo}; out=${2:?output .so}
 here=$(cd "$(dirname "$0")" && pwd)
