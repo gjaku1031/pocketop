@@ -1,0 +1,21 @@
+Deck: DroidDeck#4118 (753b1426f) 의 훅 고침만 상류 그대로 당겨 옴. 같은 PR 의 나머지는 Steam 세션 것이라 들이지 않는다.
+/data·/proc·/sys·/dev 아래를 잇는 바인드는 마운트 표를 읽지 않고 평소처럼 링크를 따라간다.
+잰 것 (컨테이너, 마운트 500줄, 앱과 같은 바인드, 프로세스 하나의 CPU 가운데값): cat /proc/uptime 5.96 → 4.07 ms, ps 8.19 → 6.96 ms.
+표를 읽지 않던 true·bash 는 그대로다.
+고정 commit 이 753b1426f 를 넘으면 build-hook.sh 가 알려 주니 이 파일을 지운다.
+
+diff --git a/tools/nativeguest/hook/paths.c b/tools/nativeguest/hook/paths.c
+index 587bae83c36..6e4c50452f2 100644
+--- a/tools/nativeguest/hook/paths.c
++++ b/tools/nativeguest/hook/paths.c
+@@ -572,6 +572,10 @@ static long raw_read_fd(long fd, char *buf, size_t size) {
+ }
+ 
+ static int mount_holds_no_links(const char *src, size_t src_len) {
++    // Android's private data and virtual filesystems support links. Walk them normally
++    // instead of reading the entire mount table in every short-lived guest process.
++    if (is_path_prefix(src, "/data", 5) || is_path_prefix(src, "/proc", 5) ||
++        is_path_prefix(src, "/sys", 4) || is_path_prefix(src, "/dev", 4)) return 0;
+     if (src_len == 0 || src_len >= PATH_MAX || strpbrk(src, " \t\n\\")) return 0;
+     long fd = raw_open_read(g_mount_table);
+     if (fd < 0) return 0;
