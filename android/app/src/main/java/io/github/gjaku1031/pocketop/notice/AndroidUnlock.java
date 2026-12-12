@@ -30,16 +30,17 @@ final class AndroidUnlock implements Notices.Gate {
 
     @Override public boolean secure() { return act.getSystemService(KeyguardManager.class).isDeviceSecure(); }
 
-    @Override public void unlock(String title, Runnable ok) {
+    @Override public void unlock(DeckRequest r, Runnable ok) {
         cancel();
         CancellationSignal mine = showing = new CancellationSignal();
         new BiometricPrompt.Builder(act)
                 .setTitle(Texts.get(R.string.notice_unlock_title))
-                .setSubtitle(title)
+                .setSubtitle(r.title())
+                .setDescription(r.body())   // 제목만으로는 같은 명령의 다른 인자(홈을 지키는지)를 가르지 못한다
                 .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG | Authenticators.DEVICE_CREDENTIAL)
                 .build()
                 .authenticate(mine, act.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
-                    @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
+                    @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
                         if (!mine.isCanceled()) ok.run();
                     }
                     @Override public void onAuthenticationError(int code, CharSequence text) { Log.i(TAG, "생체 확인을 마치지 않음: " + code); }

@@ -30,12 +30,13 @@ class NoticesTest {
         boolean secure = true;
         int asked;
         Runnable ok;
+        DeckRequest shown;
 
         FakeGate(UnlockSkip skip) { this.skip = skip; }
         FakeGate() { this(new UnlockSkip(false)); }
         @Override public boolean skip() { return skip.on(); }
         @Override public boolean secure() { return secure; }
-        @Override public void unlock(String title, Runnable ok) { asked++; this.ok = ok; }
+        @Override public void unlock(DeckRequest r, Runnable ok) { asked++; shown = r; this.ok = ok; }
     }
 
     private final Disk disk = new Disk();
@@ -79,6 +80,33 @@ class NoticesTest {
         assertEquals(Notices.Allow.DONE, notices.allow(waitForOne(), gate));
         assertFalse(r.get().error);
         assertEquals(0, gate.asked);
+    }
+
+    @Test void 화면_잠금이_없으면_건너뛰기가_켜져도_거절한다() throws Exception {
+        CompletableFuture<Reply> r = callWipe();
+        UnlockSkip skip = new UnlockSkip(true);
+        skip.set(true);
+        FakeGate gate = new FakeGate(skip);
+        gate.secure = false;
+        assertEquals(Notices.Allow.NO_LOCK, notices.allow(waitForOne(), gate));
+        assertTrue(r.get().error);
+        assertEquals(0, ran);
+    }
+
+    @Test void 건너뛰기가_바뀌면_떠_있는_모달이_안다() {
+        UnlockSkip skip = new UnlockSkip(true);
+        List<Boolean> seen = new ArrayList<>();
+        skip.addObserver(() -> seen.add(skip.on()));
+        skip.set(true);
+        skip.set(false);
+        assertEquals(List.of(true, false), seen);
+    }
+
+    @Test void 생체_확인_창은_본문까지_받는다() {
+        long id = notices.post(DeckRequest.approve("우분투 교체", "keep_home = false"), a -> { });
+        FakeGate gate = new FakeGate();
+        notices.allow(id, gate);
+        assertEquals("keep_home = false", gate.shown.body(), "제목이 같은 두 요청을 확인 창에서 가를 수 있어야 한다");
     }
 
     @Test void 정식판에서는_건너뛰기를_켤_수_없다() throws Exception {
@@ -223,21 +251,60 @@ class NoticesTest {
     }
 
     // ================= 모달에 보일 것 =================
+    private final ModalRule rule = new ModalRule();
+
+    private ModalRule.Act update(long at) { return rule.update(notices.waiting(), at); }
+
     @Test void 모달은_온_차례로_하나씩_미룬_것은_다시_누를_때까지_뜨지_않는다() {
-        ModalRule rule = new ModalRule();
-        assertNull(rule.pick(notices.waiting()));
+        assertEquals(ModalRule.Act.KEEP, update(0));
         long a = notices.post(DeckRequest.approve("a", ""), x -> { });
+        assertEquals(ModalRule.Act.SWAP, update(0));
         long b = notices.post(DeckRequest.approve("b", ""), x -> { });
-        ModalRule.Shown s = rule.pick(notices.waiting());
-        assertEquals(a, s.waiting().id());
-        assertEquals(1, s.at());
-        assertEquals(2, s.total());
+        assertEquals(ModalRule.Act.COUNT, update(0), "보이는 요청은 그대로, 수만 바뀐다");
+        assertEquals(a, rule.shown().waiting().id());
+        assertEquals(1, rule.shown().at());
+        assertEquals(2, rule.shown().total());
         rule.later(notices.waiting());
-        assertNull(rule.pick(notices.waiting()));
+        update(0);
+        assertNull(rule.shown());
         long c = notices.post(DeckRequest.approve("c", ""), x -> { });
-        assertEquals(c, rule.pick(notices.waiting()).waiting().id(), "새로 온 것은 뜬다");
+        update(0);
+        assertEquals(c, rule.shown().waiting().id(), "새로 온 것은 뜬다");
         rule.again();
         notices.deny(a);
-        assertEquals(b, rule.pick(notices.waiting()).waiting().id());
+        update(0);
+        assertEquals(b, rule.shown().waiting().id());
+    }
+
+    @Test void 창이_바뀐_직후에_댄_손가락은_새_요청에_닿지_않는다() {
+        // 사용자가 A 를 읽고 누르려는 순간 부른 쪽이 A 를 그만두면 같은 자리에 B 가 뜬다
+        long a = notices.post(DeckRequest.approve("우분투 교체", "keep_home = true"), x -> { });
+        notices.post(DeckRequest.approve("우분투 교체", "keep_home = false"), x -> { });
+        update(1_000);
+        assertTrue(rule.takes(5_000));
+        notices.deny(a);
+        assertEquals(ModalRule.Act.SWAP, update(5_000));
+        assertFalse(rule.takes(4_990), "바뀌기 전에 댄 손가락은 늦게 떼도 받지 않는다");
+        assertFalse(rule.takes(5_000 + ModalRule.GUARD_MS - 1));
+        assertTrue(rule.takes(5_000 + ModalRule.GUARD_MS));
+    }
+
+    @Test void 뒤에_새_요청이_와도_보던_창의_누름은_그대로_받는다() {
+        notices.post(DeckRequest.approve("a", ""), x -> { });
+        update(0);
+        notices.post(DeckRequest.approve("b", ""), x -> { });
+        assertEquals(ModalRule.Act.COUNT, update(5_000));
+        assertTrue(rule.takes(5_000), "요청을 잇달아 보내 거절을 막지 못한다");
+    }
+
+    @Test void 화면_잠금_안내는_닫을_때까지_다음_요청에_밀리지_않는다() {
+        notices.post(DeckRequest.approve("a", ""), x -> { });
+        update(0);
+        rule.guide(5_000);
+        assertEquals(ModalRule.Act.KEEP, update(6_000));
+        assertTrue(rule.guiding());
+        assertFalse(rule.takes(5_100));
+        rule.guided();
+        assertEquals(ModalRule.Act.SWAP, update(7_000));
     }
 }

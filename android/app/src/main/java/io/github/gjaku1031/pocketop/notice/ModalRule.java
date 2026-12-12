@@ -5,17 +5,52 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 폰 모달에 무엇을 보일지: 기다리는 요청을 온 차례로 하나씩. 바깥을 눌러 미룬 요청은 저절로 다시 뜨지 않고, 알림 타일이나 시스템 알림을
- * 누르면 다시 뜬다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
+ * 폰 모달에 무엇을 보이고 언제부터 누름을 받을지. 기다리는 요청을 온 차례로 하나씩 보인다. 바깥을 눌러 미룬 요청은 저절로 다시 뜨지 않고,
+ * 알림 타일이나 시스템 알림을 누르면 다시 뜬다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
 final class ModalRule {
+    /**
+     * 창이 바뀐 뒤 이만큼(ms)은 누름과 키를 받지 않는다. 보이던 요청은 사람 손 없이도 끝난다 (부른 쪽이 그만두거나 시간이 넘음).
+     * 그 자리에 다음 요청이 뜨면, 앞의 것을 읽고 내려가던 손가락이 읽지 않은 요청을 허용한다. 부른 쪽이 그때를 고를 수도 있다.
+     * 바뀐 것을 보고 손을 멈추는 데 드는 시간에 창이 그려지는 시간을 더한 값이다
+     */
+    static final long GUARD_MS = 700;
+
     /** @param at 몇 번째 (1부터), total 기다리는 수 */
     record Shown(Notices.Waiting waiting, int at, int total) { }
 
-    private final Set<Long> later = new HashSet<>();
+    /** 창에 할 일: 그대로, 수만 고침(넣던 글을 잃지 않게), 닫고 {@link #shown} 을 새로 */
+    enum Act { KEEP, COUNT, SWAP }
 
-    /** 지금 보일 것. 없으면 null */
-    Shown pick(List<Notices.Waiting> waiting) {
+    private final Set<Long> later = new HashSet<>();
+    private Shown shown;
+    /** 화면 잠금이 없어 거절했다는 안내를 보이는 중: 사람이 닫을 때까지 다음 요청을 띄우지 않는다 */
+    private boolean guiding;
+    /** 지금 창으로 바뀐 때 */
+    private long since;
+
+    /** 지금 보이는 요청. 없으면 null */
+    Shown shown() { return shown; }
+    boolean guiding() { return guiding; }
+
+    /** 기다리는 줄이 바뀌었다 */
+    Act update(List<Notices.Waiting> waiting, long now) {
+        if (guiding) return Act.KEEP;
+        Shown next = pick(waiting);
+        if (java.util.Objects.equals(next, shown)) return Act.KEEP;
+        boolean same = next != null && shown != null && next.waiting().id() == shown.waiting().id();
+        shown = next;
+        if (same) return Act.COUNT;
+        since = now;
+        return Act.SWAP;
+    }
+
+    /**
+     * 그때 시작한 누름(손가락을 댄 때)이나 키를 이 창의 것으로 받는가. 뗀 때로 가르면 창이 바뀌기 전에 댄 손가락이 지나간다
+     */
+    boolean takes(long startedAt) { return startedAt - since >= GUARD_MS; }
+
+    private Shown pick(List<Notices.Waiting> waiting) {
         Set<Long> alive = new HashSet<>();
         for (Notices.Waiting w : waiting) alive.add(w.id());
         later.retainAll(alive);
@@ -25,8 +60,20 @@ final class ModalRule {
     }
 
     /** 답하지 않고 닫았다 */
-    void later(List<Notices.Waiting> waiting) { for (Notices.Waiting w : waiting) later.add(w.id()); }
+    void later(List<Notices.Waiting> waiting) {
+        for (Notices.Waiting w : waiting) later.add(w.id());
+        shown = null;
+    }
 
     /** 미룬 것도 다시 */
     void again() { later.clear(); }
+
+    /** 화면 잠금 안내로 바꾼다 */
+    void guide(long now) { guiding = true; shown = null; since = now; }
+
+    /** 안내를 닫았다. 다음 요청은 {@link #update} 가 띄운다 */
+    void guided() { guiding = false; }
+
+    /** 화면이 내려가 창을 닫았다 */
+    void reset() { guiding = false; shown = null; }
 }

@@ -19,7 +19,7 @@ import java.util.List;
  */
 public final class SystemNotice {
     private static final String TAG = "DeckNotice", CHANNEL = "deck-notice";
-    /** 예전 답장 알림의 채널 (#16 에서 없앰): 안드로이드 설정의 목록에 남지 않게 지운다 */
+    /** 예전 답장 알림의 채널 (#16 에서 없앰): 안드로이드 설정의 목록에 남지 않게 지운다. 그 판에서 올라올 폰이 없어지면 걷는다 */
     private static final String OLD_CHANNEL = "deck-mcp";
     /** DeckService 1, 페어링 코드 2421, 에이전트 알림과 겹치지 않게 */
     private static final int ID = 7300;
@@ -53,7 +53,8 @@ public final class SystemNotice {
         if (visible || w.isEmpty()) { nm.cancel(ID); return; }
         long newest = w.get(w.size() - 1).id();
         try {
-            // 채널은 처음 알릴 때 만든다: targetSdk 28 은 첫 채널에서 시스템이 알림 권한을 묻는다
+            // TODO(#24): 설치 가이드의 권한 단계에서 만든다. 그 단계가 아직 없어, 만들어 둔 것이 있으면 그대로 두는 이 호출을 알릴 때마다 한다.
+            // 알림 권한 창은 이것이 아니라 앱의 첫 채널(DeckService)이 띄운다 (targetSdk 28)
             nm.createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.notice_channel), NotificationManager.IMPORTANCE_HIGH));
             Intent open = new Intent(ACTION_OPEN).setClassName(app, "io.github.gjaku1031.pocketop.DeckActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             nm.notify(ID, new Notification.Builder(app, CHANNEL)
@@ -66,6 +67,7 @@ public final class SystemNotice {
                     .build());
             announced = Math.max(announced, newest);
         } catch (RuntimeException e) {
+            // 어떤 예외가 나는지는 아직 모른다 (예전 답장 알림부터 있던 방어). 알림이 못 떠도 모달이 묻으니, 묻던 스레드까지 끊지 않는다
             Log.w(TAG, "시스템 알림 실패 (요청은 앱 안에서 기다린다)", e);
         }
     }

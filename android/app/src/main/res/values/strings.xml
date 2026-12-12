@@ -205,6 +205,7 @@
     <string name="notice_unlock_title">Confirm it is you to allow this</string>
     <string name="notice_no_lock_title">Not allowed</string>
     <string name="notice_no_lock_text">Set up a screen lock to allow this. Add a PIN or fingerprint on the phone, then try again</string>
+    <string name="notice_skip_on">Dev build: the fingerprint check is off. Allow runs this right away</string>
     <string name="notice_secret_text">The value stays inside Pocketop and is never sent to Claude.</string>
     <string name="notice_install_title">Install Pocketop %1$d</string>
     <string name="notice_install_text">Opens the Android install prompt. Installing restarts Pocketop and ends terminal and desktop sessions.</string>

@@ -205,6 +205,7 @@
     <string name="notice_unlock_title">허용하려면 본인 확인이 필요해요</string>
     <string name="notice_no_lock_title">허용하지 않았어요</string>
     <string name="notice_no_lock_text">화면 잠금을 설정해야 허용할 수 있어요. 폰에 PIN 이나 지문을 설정한 뒤 다시 해 주세요</string>
+    <string name="notice_skip_on">개발판: 생체 확인을 건너뛰는 중이에요. \'허용\' 을 누르면 바로 실행돼요</string>
     <string name="notice_secret_text">값은 Pocketop 안에서만 쓰고 Claude 에게 가지 않아요.</string>
     <string name="notice_install_title">Pocketop %1$d 설치</string>
     <string name="notice_install_text">안드로이드의 설치 확인 창을 열어요. 설치하면 Pocketop 이 다시 떠 터미널·데스크탑 세션이 끊겨요.</string>

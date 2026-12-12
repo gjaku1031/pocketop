@@ -7,6 +7,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.text.InputType;
 import android.util.Log;
@@ -16,7 +17,6 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -33,8 +33,9 @@ import java.util.Arrays;
 /**
  * 폰 모달: 기다리는 요청을 폰 화면 가운데에 하나씩 띄운다. 폰 덱이 보이는 동안만 ({@link #start}·{@link #stop}). 메인 스레드.
  * <p>
- * 창은 처음에 포커스를 받지 않는다: 모니터에서 글을 쓰는 중에 떠도 키와 마우스 잡기가 그대로이고, 치던 키가 버튼을 누르지 않는다.
- * 비밀값 칸을 손으로 눌러야 포커스를 받는다. 그때부터는 블루투스 키보드의 키도 게스트나 스트림 PC 가 아니라 이 칸으로 온다.
+ * 창은 포커스를 받지 않는다: 모니터에서 글을 쓰는 중에 떠도 키와 마우스 잡기가 그대로이고, 치던 키가 버튼을 누르지 않는다.
+ * 비밀값 창만 뜨자마자 칸이 포커스를 받는다. 그러지 않으면 칸을 누르기 전에 블루투스 키보드로 친 비밀값이 게스트나 스트림 PC 로 간다.
+ * 창이 바뀐 직후의 누름과 키는 받지 않는다 ({@link ModalRule#takes}).
  */
 public final class PhoneModal {
     private static final String TAG = "DeckNotice";
@@ -42,40 +43,46 @@ public final class PhoneModal {
     private final Activity act;
     private final Notices notices;
     private final AndroidUnlock unlock;
+    private final UnlockSkip skip;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ModalRule rule = new ModalRule();
     private final Runnable observer = () -> main.post(this::refresh);
+    private final Runnable skipObserver = () -> main.post(this::showSkip);
     private boolean started;
     private Dialog dialog;
     private EditText input;
-    private ModalRule.Shown shown;
-    /** 화면 잠금이 없어 거절했다는 안내를 보이는 중: 사람이 닫을 때까지 다음 요청을 띄우지 않는다 */
-    private boolean guiding;
+    /** 건너뛰기가 켜졌다는 줄 (허용 요청에만) */
+    private TextView skipView;
 
     public PhoneModal(Activity act, AndroidNotices n) {
         this.act = act;
         this.notices = n.notices;
-        this.unlock = new AndroidUnlock(act, n.skip);
+        this.skip = n.skip;
+        this.unlock = new AndroidUnlock(act, skip);
     }
 
     public void start() {
         if (started) return;
         started = true;
         notices.addObserver(observer);
+        skip.addObserver(skipObserver);
         refresh();
     }
 
     public void stop() {
         started = false;
         notices.removeObserver(observer);
+        skip.removeObserver(skipObserver);
         unlock.cancel();
-        guiding = false;
-        shown = null;
+        rule.reset();
         close();
     }
 
     /** 지금 보이는 것 한 줄 (디버그) */
-    public String state() { return guiding ? "NO_LOCK" : shown == null ? "-" : shown.waiting().request().kind() + " " + shown.at() + "/" + shown.total(); }
+    public String state() {
+        ModalRule.Shown s = rule.shown();
+        return rule.guiding() ? "NO_LOCK" : s == null ? "-" : s.waiting().request().kind() + " " + s.at() + "/" + s.total();
+    }
 
     /** 알림 타일이나 시스템 알림을 눌렀다: 미룬 것까지 다시 띄운다. 기다리는 것이 없으면 false */
     public boolean open() {
@@ -85,24 +92,27 @@ public final class PhoneModal {
     }
 
     private void refresh() {
-        if (!started || guiding) return;
-        ModalRule.Shown now = rule.pick(notices.waiting());
-        if (now != null && now.equals(shown)) return;
-        // 같은 요청이고 수만 바뀌었으면 넣던 글을 잃지 않게 제목만 고친다
-        if (now != null && shown != null && now.waiting().id() == shown.waiting().id()) { shown = now; countView.setText(count()); return; }
-        unlock.cancel();
-        close();
-        shown = now;
-        if (now != null) show();
+        if (!started) return;
+        switch (rule.update(notices.waiting(), SystemClock.uptimeMillis())) {
+            case KEEP: break;
+            case COUNT: countView.setText(count()); break;
+            case SWAP:
+                unlock.cancel();
+                close();
+                if (rule.shown() != null) show();
+                break;
+        }
     }
 
     private TextView countView;
 
-    private String count() { return shown.total() > 1 ? shown.at() + "/" + shown.total() : ""; }
+    private String count() { return rule.shown().total() > 1 ? rule.shown().at() + "/" + rule.shown().total() : ""; }
+
+    private void showSkip() { if (skipView != null) skipView.setVisibility(skip.on() ? View.VISIBLE : View.GONE); }
 
     private void show() {
-        DeckRequest r = shown.waiting().request();
-        long id = shown.waiting().id();
+        DeckRequest r = rule.shown().waiting().request();
+        long id = rule.shown().waiting().id();
         LinearLayout card = card();
         countView = text(count(), 13, Theme.SUBTEXT0, false);
         card.addView(countView);
@@ -115,6 +125,10 @@ public final class PhoneModal {
         }
         boolean secret = r.kind() == DeckRequest.Kind.SECRET;
         if (secret) card.addView(input = input(r.big(), id));
+        if (r.kind() == DeckRequest.Kind.APPROVE) {
+            card.addView(skipView = text(Texts.get(R.string.notice_skip_on), 15, Theme.YELLOW, true));
+            showSkip();
+        }
         LinearLayout buttons = buttons(card);
         switch (r.kind()) {
             case APPROVE:
@@ -135,7 +149,6 @@ public final class PhoneModal {
         }
         open(card, secret, () -> {
             rule.later(notices.waiting());
-            shown = null;
             close();
         });
         Log.i(TAG, "폰 모달 " + r.kind() + ": " + r.title());
@@ -144,21 +157,19 @@ public final class PhoneModal {
     private void allow(long id) {
         if (notices.allow(id, unlock) != Notices.Allow.NO_LOCK) return;
         // 이미 거절했다 (결정 86). 다시 시키면 되게 화면 잠금부터 정하게 한다
-        guiding = true;
+        rule.guide(SystemClock.uptimeMillis());
         close();
-        shown = null;
         LinearLayout card = card();
         card.addView(text(Texts.get(R.string.notice_no_lock_title), 20, Theme.TEXT, true));
         card.addView(text(Texts.get(R.string.notice_no_lock_text), 15, Theme.SUBTEXT0, false));
         LinearLayout buttons = buttons(card);
-        Runnable done = () -> { guiding = false; close(); refresh(); };
+        Runnable done = () -> { rule.guided(); close(); refresh(); };
         button(buttons, Texts.get(R.string.notice_button_close), false, done);
         button(buttons, Texts.get(R.string.notice_button_settings), true, () -> { done.run(); unlock.openLockSettings(); });
         open(card, false, done);
     }
 
     // ================= 비밀값 칸 =================
-    @android.annotation.SuppressLint("ClickableViewAccessibility")   // 누름을 가로채지 않는다: 칸의 performClick 은 그대로 돈다
     private EditText input(String hint, long id) {
         EditText e = new EditText(act);
         e.setHint(hint);
@@ -171,21 +182,9 @@ public final class PhoneModal {
         // 자동 완성 서비스가 저장할지 묻지 않게, 화면 상태에 담기지 않게
         e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         e.setSaveEnabled(false);
-        e.setOnEditorActionListener((v, action, ev) -> { enter(id); return true; });
-        e.setOnTouchListener((v, ev) -> {
-            if (ev.getAction() == MotionEvent.ACTION_UP) focusInput();
-            return false;   // 칸이 하던 일(커서 놓기, 길게 눌러 붙여넣기)은 그대로
-        });
+        // 화면 키보드의 '완료' 만 (ev 가 없다). 물리 키보드의 Enter 로는 넣지 않는다: 터미널에 글을 치던 중에 창이 뜨면 그 글과 Enter 가 이 칸으로 온다
+        e.setOnEditorActionListener((v, action, ev) -> { if (ev == null) enter(id); return true; });
         return e;
-    }
-
-    private void focusInput() {
-        Window w = dialog == null ? null : dialog.getWindow();
-        if (w == null || input == null) return;
-        w.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
-        EditText e = input;
-        e.requestFocus();
-        e.post(() -> act.getSystemService(InputMethodManager.class).showSoftInput(e, 0));
     }
 
     private void enter(long id) {
@@ -211,20 +210,29 @@ public final class PhoneModal {
         dialog = new Dialog(act);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         // 창은 화면 전체고 카드는 그 가운데다. 포커스를 받지 않는 창은 제 바깥 누름을 뒤의 창에 넘겨, 카드만 한 창이면 뒤의 타일이 같이 눌린다
-        FrameLayout all = new FrameLayout(act);
+        FrameLayout all = new FrameLayout(act) {
+            private boolean early;
+
+            @Override public boolean dispatchTouchEvent(MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) early = !rule.takes(e.getDownTime());
+                return early || super.dispatchTouchEvent(e);
+            }
+        };
         all.setBackgroundColor(0x99000000);
         all.setOnClickListener(v -> onOutside.run());
         card.setClickable(true);
         int width = Math.min(dp(520), act.getResources().getDisplayMetrics().widthPixels - dp(32));
         all.addView(card, new FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         dialog.setContentView(all);
-        dialog.setOnCancelListener(d -> onOutside.run());   // 칸이 포커스를 받은 뒤의 뒤로 키
+        dialog.setOnCancelListener(d -> onOutside.run());   // 비밀값 창의 뒤로 키
+        dialog.setOnKeyListener((d, code, e) -> !rule.takes(e.getDownTime()));
         Window w = dialog.getWindow();
         w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
-        // 최근 앱 그림과 화면 녹화에 비밀값 칸이 남지 않게
-        if (secret) w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        if (secret) {
+            w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);   // 최근 앱 그림과 화면 녹화에 비밀값 칸이 남지 않게
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            input.requestFocus();
+        } else w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         dialog.show();
         w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
     }
@@ -232,6 +240,7 @@ public final class PhoneModal {
     private void close() {
         wipeInput();
         input = null;
+        skipView = null;
         if (dialog != null) dialog.dismiss();
         dialog = null;
     }

@@ -46,14 +46,12 @@ class NoSecretToolTest {
         return cs;
     }
 
-    @Test void 비밀값을_받는_인자도_비밀값인_설정도_없다() {
+    @Test void 비밀값을_받는_인자도_비밀값인_설정도_없다() throws IllegalAccessException {
         for (Command c : all().all())
             for (Command.Param p : c.params())
                 assertFalse(secret(p.name), c.name + " 의 인자 " + p.name);
-        for (java.lang.reflect.Field f : DeckSettings.class.getFields()) {
-            if (f.getType() != String.class) continue;
-            try { assertFalse(secret(String.valueOf(f.get(null))), f.getName()); } catch (IllegalAccessException | NullPointerException e) { /* 상수가 아니다 */ }
-        }
+        for (java.lang.reflect.Field f : DeckSettings.class.getFields())
+            if (f.getType() == String.class && java.lang.reflect.Modifier.isStatic(f.getModifiers())) assertFalse(secret(String.valueOf(f.get(null))), f.getName());
     }
 
     private static boolean secret(String name) {

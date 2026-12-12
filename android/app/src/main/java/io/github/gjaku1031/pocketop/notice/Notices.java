@@ -39,7 +39,7 @@ public final class Notices {
         /** 폰에 화면 잠금이 있다 */
         boolean secure();
         /** 생체 확인이나 화면 잠금을 묻는다. 맞으면 ok 를 부르고, 그만두면 아무것도 부르지 않는다 (요청은 계속 기다린다) */
-        void unlock(String title, Runnable ok);
+        void unlock(DeckRequest r, Runnable ok);
     }
 
     /** {@link #allow} 가 한 일 */
@@ -114,9 +114,10 @@ public final class Notices {
             case APPROVE: break;
             default: throw new IllegalArgumentException(r.kind().name());
         }
-        if (gate.skip()) return done(id);
+        // 건너뛰기보다 먼저: 화면 잠금 없는 폰은 어느 길로도 허용하지 못한다
         if (!gate.secure()) return finish(id, Outcome.NO_LOCK, null) ? Allow.NO_LOCK : Allow.GONE;
-        gate.unlock(r.title(), () -> finish(id, Outcome.ALLOWED, null));
+        if (gate.skip()) return done(id);
+        gate.unlock(r, () -> finish(id, Outcome.ALLOWED, null));
         return Allow.UNLOCKING;
     }
 
