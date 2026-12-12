@@ -101,6 +101,10 @@ jobs:
       - name: 게스트 한글 검사 (안내는 두 언어로)
         run: python3 tools/ci/guest-hangul-check.py --selftest && python3 tools/ci/guest-hangul-check.py
 
+      # 데스크탑 입력기(#98): 확정 글자의 답이 KWin 이 처리한 뒤에 가는지 가짜 KWin 으로 본다. 먼저 답하면 뒤따르는 키가 글자를 앞지른다. 2초
+      - name: deck-ime 시험 (글자와 키의 차례)
+        run: python3 tools/ci/deck-ime-test.py
+
       # 프로세스 경계(#345): android:process 가 붙은 구성 요소(:wayland 의 GuiService)가 Session.get·MonitorPacesetter.of 같은
       # 프로세스마다 하나인 접근자를 부르면 실패 — 그 프로세스의 빈 객체를 받는다 (#342). 자체 시험 포함, 1초
       - name: 프로세스 경계 검사 (다른 프로세스에서 메인 객체 부르지 않기)

@@ -706,7 +706,15 @@ public class GuiService extends Service {
     private OutputStream imeOut;
     private InputStream imeIn;
 
-    /** 'P' 조합 중 글자, 'C' 완성 글자. 'C' 는 deck-ime 가 KWin 에 보낸 뒤 답을 기다린다 (뒤따르는 키보다 먼저 들어가게) */
+    /** 'C' 의 답을 기다리는 시간. 그동안 뒤따르는 키는 Binder 줄에서 기다린다 */
+    private static final int IME_WAIT_MS = 150;
+    /** 'C' 를 보내고 아직 읽지 못한 답의 수. 기다리다 지나친 답은 다음 'C' 의 답보다 먼저 온다 (#98) */
+    private int imeOwed;
+
+    /**
+     * 'P' 조합 중 글자, 'C' 완성 글자. 'C' 는 deck-ime 의 답(KWin 이 그 글자를 처리했다)을 기다린다: 뒤따르는 키보다 먼저 들어가게.
+     * 밀린 답부터 읽는다. 하나만 읽으면 지나친 답을 이번 답으로 알아, 그 뒤로는 기다리지 않고 지나간다
+     */
     private synchronized void imeSend(char kind, String text) {
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
@@ -714,12 +722,25 @@ public class GuiService extends Service {
                     File f = new File(getFilesDir(), ".wayland-rt/deck-ime.sock");
                     android.net.LocalSocket s = new android.net.LocalSocket();
                     s.connect(new android.net.LocalSocketAddress(f.getPath(), android.net.LocalSocketAddress.Namespace.FILESYSTEM));
-                    s.setSoTimeout(150);
                     ime = s; imeOut = s.getOutputStream(); imeIn = s.getInputStream();
+                    imeOwed = 0;
                 }
                 imeOut.write((kind + (text == null ? "" : text.replace('\n', ' ')) + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 imeOut.flush();
-                if (kind == 'C') { byte[] b = new byte[2]; try { imeIn.read(b); } catch (java.net.SocketTimeoutException ignored) { } }
+                if (kind == 'C') {
+                    imeOwed++;
+                    long until = android.os.SystemClock.elapsedRealtime() + IME_WAIT_MS;
+                    try {
+                        while (imeOwed > 0) {
+                            long left = until - android.os.SystemClock.elapsedRealtime();
+                            if (left <= 0) break;
+                            ime.setSoTimeout((int) left);
+                            int b = imeIn.read();
+                            if (b < 0) throw new java.io.IOException("deck-ime 가 연결을 닫음");
+                            if (b == '\n') imeOwed--;
+                        }
+                    } catch (java.net.SocketTimeoutException ignored) { }
+                }
                 return;
             } catch (Exception e) {
                 try { if (ime != null) ime.close(); } catch (Exception ignored) { }
