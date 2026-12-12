@@ -1421,7 +1421,10 @@
     <string name="ext_mode_block">adds its own lines only</string>
     <string name="ext_mode_restore">changes it, put back on removal</string>
     <string name="ext_login">Runs by itself at login</string>
+    <string name="ext_cron">Runs by itself on a schedule (cron)</string>
     <string name="ext_apt_sources">Adds an apt repository</string>
+    <string name="ext_apt_conf">Changes apt settings (they can run commands whenever apt is used)</string>
+    <string name="ext_sudo">Changes sudo settings</string>
     <string name="ext_scripts">Runs scripts</string>
     <string name="ext_when_install">On install: %1$s</string>
     <string name="ext_when_uninstall">On removal: %1$s</string>

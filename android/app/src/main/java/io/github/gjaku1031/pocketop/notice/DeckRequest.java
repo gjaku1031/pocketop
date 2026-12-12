@@ -30,10 +30,11 @@ public record DeckRequest(Kind kind, String key, String title, String body, Stri
     /**
      * 허용하기 전에 끝까지 보아야 하는 긴 목록 (확장의 권한과 명령, 규격 3.3). 끝이 보이기 전에는 허용이 눌리지 않는다.
      *
+     * @param about   제목 아래 한 줄: 무엇을 묻는지 가려 주는 것 (확장의 id 와 판). 폰 모달은 목록이 있으면 body 대신 이것을 보인다
      * @param warning 빨갛게 보일 경고 (확인 안 된 확장). 없으면 null
      * @param always  목록을 넘기는 동안에도 늘 보일 글
      */
-    public record Checklist(String warning, String always, List<Group> groups) { }
+    public record Checklist(String about, String warning, String always, List<Group> groups) { }
 
     /** @param loud 눈에 띄게 (로그인할 때 도는 것처럼, 깔고 난 뒤에도 계속 힘을 쓰는 것) */
     public record Group(String title, List<String> lines, boolean loud) { }

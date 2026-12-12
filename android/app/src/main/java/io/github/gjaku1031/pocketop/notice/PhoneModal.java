@@ -185,6 +185,7 @@ public final class PhoneModal {
 
     /** 경고와 늘 보일 글은 목록 밖에, 남는 높이는 모두 목록에. 화면이 낮으면 목록만 줄어든다 (weight) */
     private void list(LinearLayout card, DeckRequest.Checklist l) {
+        card.addView(text(l.about(), 13, Theme.SUBTEXT0, false));
         if (l.warning() != null) card.addView(text(l.warning(), 15, Theme.RED, true));
         card.addView(text(l.always(), 13, Theme.TEXT, false));
         LinearLayout all = new LinearLayout(act);

@@ -685,6 +685,35 @@ class EngineTest(unittest.TestCase):
             self.assertEqual("usage", engine("install", b, *bad, check=2)[1]["error"]["code"])
         self.same()
 
+    def test_no_script_runs_before_the_digest_is_checked(self):
+        """허용한 것과 다른 묶음은 되돌릴 때의 reload 도 돌지 않는다. 확인하기 전에 끊겼을 때도 같다 (PR #118 리뷰)"""
+        marker = "/tmp/pkt-unchecked-ran"
+        line = "touch %s\n" % marker
+        b = bundle("t-unchecked", scripts={w: line for w in ("install", "uninstall", "reload")})
+        want = sh([sys.executable, os.path.join(REPO, "tools/ci/ext-manifest-check.py"), "--digest", b]).strip()
+        with open(b + "/reload.sh", "a") as f:
+            f.write("echo changed\n")
+
+        def quiet(why):
+            self.assertFalse(os.path.exists(marker), "확인하지 않은 묶음의 스크립트가 돌았다: " + why)
+            self.same(why)
+        self.assertEqual("bundle-changed", engine("install", b, "--digest", want, check=1)[1]["error"]["code"])
+        quiet("해시가 다름")
+        for point in ("recorded", "copied"):
+            engine("install", b, "--digest", want, env={"POCKETOP_ENGINE_DIE_AT": point}, check=137)
+            self.assertEqual("rolled-back", engine("recover", check=0)[1]["result"]["recovered"][0]["now"])
+            quiet(point + " 에서 끊김")
+            # 되돌리기를 하다 또 끊긴 것을 제거가 이어받아도
+            engine("install", b, "--digest", want, env={"POCKETOP_ENGINE_DIE_AT": point}, check=137)
+            engine("uninstall", "t-unchecked", check=0)
+            quiet(point + " 에서 끊기고 제거")
+        # 확인한 뒤면 허용한 그 묶음이다: 되돌린 뒤의 reload 는 약속대로 돈다 (규격 3.10)
+        engine("install", b, env={"POCKETOP_ENGINE_DIE_AT": "checked"}, check=137)
+        engine("recover", check=0)
+        self.assertTrue(os.path.exists(marker))
+        os.unlink(marker)
+        self.same()
+
     # ----- 같은 파일을 두 확장이 통째로 바꿈: 어느 차례로 지워도 처음으로 -----
     def test_stacked_restore(self):
         decl = [{"path": "~/.config/plasmarc", "mode": "restore"}, {"path": "~/.config/pkt-new", "mode": "restore"}]

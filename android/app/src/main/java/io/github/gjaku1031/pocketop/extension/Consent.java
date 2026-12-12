@@ -15,6 +15,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 설치 확인창의 글 (규격 3.3 의 표, 결정 18·33·68). manifest 에 적힌 권한과 명령을 빠짐없이 늘어놓는다.
@@ -22,15 +23,32 @@ import java.util.Map;
  * 안드로이드 화면을 쓰지 않는다 (단위 시험).
  */
 final class Consent {
+    /**
+     * 파일 하나를 두는 것만으로 명령이 저절로 돌거나 우분투의 믿는 것이 바뀌는 자리. 닿으면 파일 목록과 따로 빨갛게 보인다.
+     *
+     * @param title 확인창의 제목
+     */
+    private record Spot(@StringRes int title, List<String> paths) {
+        boolean touched(String path) { return paths.stream().anyMatch(s -> ManifestRules.covers(s, path) || ManifestRules.covers(path, s)); }
+    }
+
     /** 셸·로그인·데스크탑이 뜰 때 저절로 읽거나 돌리는 자리 */
-    private static final List<String> LOGIN = List.of("~/.bashrc", "~/.bash_profile", "~/.bash_login", "~/.bash_logout", "~/.profile",
+    private static final Spot LOGIN = new Spot(R.string.ext_login, List.of("~/.bashrc", "~/.bash_aliases", "~/.bash_profile", "~/.bash_login", "~/.bash_logout", "~/.profile",
             "~/.zshrc", "~/.zshenv", "~/.zprofile", "~/.zlogin", "~/.config/fish", "~/.xprofile", "~/.xsessionrc", "~/.xinitrc", "~/.pam_environment",
             "~/.config/autostart", "~/.config/autostart-scripts", "~/.config/environment.d", "~/.config/plasma-workspace/env", "~/.config/plasma-workspace/shutdown",
             "/etc/profile", "/etc/profile.d", "/etc/bash.bashrc", "/etc/environment", "/etc/environment.d", "/etc/zsh", "/etc/fish",
-            "/etc/xdg/autostart", "/etc/xdg/plasma-workspace", "/etc/X11/Xsession.d", "/etc/ld.so.preload");
+            "/etc/xdg/autostart", "/etc/xdg/plasma-workspace", "/etc/X11/Xsession.d", "/etc/ld.so.preload"));
+    /** 때가 되면 도는 명령을 두는 자리 */
+    private static final Spot CRON = new Spot(R.string.ext_cron, List.of("/etc/crontab", "/etc/anacrontab", "/etc/cron.d", "/etc/cron.hourly",
+            "/etc/cron.daily", "/etc/cron.weekly", "/etc/cron.monthly", "/var/spool/cron"));
     /** apt 가 무엇을 믿고 어디서 받을지 */
-    private static final List<String> APT_SOURCES = List.of("/etc/apt/sources.list", "/etc/apt/sources.list.d", "/etc/apt/trusted.gpg",
-            "/etc/apt/trusted.gpg.d", "/etc/apt/keyrings", "/usr/share/keyrings");
+    private static final Spot APT_SOURCES = new Spot(R.string.ext_apt_sources, List.of("/etc/apt/sources.list", "/etc/apt/sources.list.d",
+            "/etc/apt/trusted.gpg", "/etc/apt/trusted.gpg.d", "/etc/apt/keyrings", "/usr/share/keyrings"));
+    /** apt 를 쓸 때마다 돌 명령(DPkg::Pre-Invoke 등)과 서명을 볼지까지 정하는 자리 */
+    private static final Spot APT_CONF = new Spot(R.string.ext_apt_conf, List.of("/etc/apt/apt.conf", "/etc/apt/apt.conf.d"));
+    private static final Spot SUDO = new Spot(R.string.ext_sudo, List.of("/etc/sudoers", "/etc/sudoers.d"));
+    /** 확인창에 보이는 차례 */
+    private static final List<Spot> SPOTS = List.of(LOGIN, CRON, APT_SOURCES, APT_CONF, SUDO);
 
     private final Manifest m;
     private final List<DeckRequest.Group> groups = new ArrayList<>();
@@ -42,9 +60,9 @@ final class Consent {
         String warning = from.kind() == Origin.Kind.OFFICIAL ? null
                 : from.kind() == Origin.Kind.FILE ? Texts.get(R.string.ext_unchecked_file) : Texts.get(R.string.ext_unchecked, word(from.owner()));
         String name = UntrustedText.name(Manifest.localized(m.json().get("name"), Texts.locale().getLanguage()), m.id());
-        String body = Texts.get(R.string.ext_install_body, m.id(), m.version());
-        return DeckRequest.approve(Texts.get(R.string.ext_install_title, name), warning == null ? body : body + "\n" + warning,
-                new DeckRequest.Checklist(warning, Texts.get(R.string.ext_full_access), groups(m)));
+        String about = Texts.get(R.string.ext_install_body, m.id(), m.version());
+        return DeckRequest.approve(Texts.get(R.string.ext_install_title, name), warning == null ? about : about + "\n" + warning,
+                new DeckRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups(m)));
     }
 
     /** 확인창의 줄들, 규격의 표 차례. 빈 묶음은 없다 */
@@ -85,28 +103,18 @@ final class Consent {
         return bytes < 1_000_000 ? (bytes + 999) / 1000 + " KB" : String.format(java.util.Locale.ROOT, "%.1f MB", bytes / 1e6);
     }
 
-    private static boolean touches(List<String> spots, String path) {
-        return spots.stream().anyMatch(s -> ManifestRules.covers(s, path) || ManifestRules.covers(path, s));
-    }
-
     private void files() {
-        List<String> home = new ArrayList<>(), system = new ArrayList<>(), login = new ArrayList<>(), sources = new ArrayList<>();
+        List<String> home = new ArrayList<>(), system = new ArrayList<>(), paths = new ArrayList<>();
         for (Map<String, Object> f : maps(m.permissions(), "files")) {
             String path = (String) f.get("path");
             int mode = "block".equals(f.get("mode")) ? R.string.ext_mode_block : "restore".equals(f.get("mode")) ? R.string.ext_mode_restore : R.string.ext_mode_own;
             (path.startsWith("~/") ? home : system).add(word(path) + " — " + Texts.get(mode));
-            spots(path, login, sources);
+            paths.add(path);
         }
-        for (Map<String, Object> t : m.items("themes")) for (String path : strings(map(t.get("desktop")), "files")) spots(path, login, sources);
+        for (Map<String, Object> t : m.items("themes")) for (String path : strings(map(t.get("desktop")), "files")) paths.add(path);
         add(R.string.ext_home_files, home, false);
         add(R.string.ext_system_files, system, false);
-        add(R.string.ext_login, login, true);
-        add(R.string.ext_apt_sources, sources, true);
-    }
-
-    private static void spots(String path, List<String> login, List<String> sources) {
-        if (touches(LOGIN, path)) login.add(word(path));
-        if (touches(APT_SOURCES, path)) sources.add(word(path));
+        for (Spot s : SPOTS) add(s.title, paths.stream().filter(s::touched).map(UntrustedText::word).collect(Collectors.toList()), true);
     }
 
     // ================= 스크립트 =================

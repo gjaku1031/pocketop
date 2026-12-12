@@ -93,13 +93,19 @@ class ConsentTest {
         assertEquals(List.of("우분투가 켜져 있는 동안: wallpaper-rotate"), got.get("자동으로 실행되는 명령"));
     }
 
-    @Test void 저절로_도는_자리와_apt_저장소는_품는_폴더로_적어도_드러난다() {
-        for (String path : List.of("/etc/profile.d/x.sh", "/etc/profile.d/", "/etc/xdg/", "~/.config/fish/conf.d/a.fish", "~/.profile", "/etc/ld.so.preload"))
+    @Test void 저절로_도는_자리와_apt_와_sudo_의_설정은_품는_폴더로_적어도_드러난다() {
+        for (String path : List.of("/etc/profile.d/x.sh", "/etc/profile.d/", "/etc/xdg/", "~/.config/fish/conf.d/a.fish", "~/.profile", "~/.bash_aliases", "/etc/ld.so.preload"))
             assertTrue(lines(file(path)).containsKey("로그인할 때 자동으로 실행"), path);
         for (String path : List.of("/etc/apt/sources.list.d/a.list", "/etc/apt/keyrings/a.gpg", "/etc/apt/trusted.gpg.d/"))
             assertTrue(lines(file(path)).containsKey("apt 저장소 추가"), path);
+        for (String path : List.of("/etc/cron.d/x", "/etc/cron.daily/", "/var/spool/cron/crontabs/ubuntu", "/etc/crontab"))
+            assertEquals(List.of("정해진 때에 자동으로 실행 (cron)"), loud(file(path)), path);
+        for (String path : List.of("/etc/apt/apt.conf.d/70-example", "/etc/apt/apt.conf"))
+            assertEquals(List.of("apt 설정 변경 (apt 를 쓸 때마다 명령을 돌릴 수 있어요)"), loud(file(path)), path);
+        assertEquals(List.of("sudo 설정 변경"), loud(file("/etc/sudoers.d/x")));
+        assertEquals(List.of("apt 저장소 추가", "apt 설정 변경 (apt 를 쓸 때마다 명령을 돌릴 수 있어요)"), loud(file("/etc/apt/")));
         Map<String, List<String>> plain = lines(file("/etc/profile-x"));
-        assertFalse(plain.containsKey("로그인할 때 자동으로 실행") || plain.containsKey("apt 저장소 추가"));
+        assertEquals(List.of("시스템 파일"), List.copyOf(plain.keySet()));
     }
 
     private static Map<String, Object> file(String path) {
@@ -145,6 +151,7 @@ class ConsentTest {
         assertEquals(DeckRequest.Kind.APPROVE, official.kind());
         assertEquals("확장 \u2068위젯 예제\u2069 을(를) 설치할까요?", official.title());
         assertEquals("example.hello-widgets · 1.0.0", official.body());
+        assertEquals("example.hello-widgets · 1.0.0", community.list().about(), "폰 모달에도 판이 보인다");
         assertNull(official.list().warning());
         assertTrue(community.list().warning().startsWith("확인 안 됨") && community.list().warning().endsWith("저장소 소유자: example"));
         assertTrue(community.body().endsWith(community.list().warning()), "생체 확인 창과 모니터에도");
