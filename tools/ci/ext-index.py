@@ -538,7 +538,8 @@ def community(out, previous, checker, clock=time.monotonic):
         known.setdefault(e["repository"].lower(), []).append(e)
     repositories = [r for r in forge.topic() if name_and_owner(r) and r.lower() != HOME.lower()]
     # 한 사람이 두 저장소에 같은 id 를 달면 먼저 오른 쪽을 지킨다
-    holders = {e["id"]: r for r, entries in known.items() if r in {x.lower() for x in repositories} for e in entries}
+    present = {r.lower() for r in repositories}
+    holders = {e["id"]: r for r, entries in known.items() if r in present for e in entries}
     chosen, size, waiting, full = {}, 0, 0, 0
     for repository in repositories:
         entries = known.get(repository.lower(), [])
@@ -552,7 +553,9 @@ def community(out, previous, checker, clock=time.monotonic):
             except Wrong as e:
                 entries = []
                 say(f"뺌 {repository}: {e}")
-            except Unreachable as e:
+            except Exception as e:   # 저장소 하나가 무엇을 하든 나머지의 색인은 나간다
+                if not isinstance(e, Unreachable):
+                    e = f"예상하지 못한 오류 {type(e).__name__}"
                 say(f"받지 못해 {'지난번 것을 그대로 둔다' if entries else '뺌'} {repository}: {e}")
         for e in entries:
             if e["id"] in chosen or holders.get(e["id"], repository.lower()) != repository.lower():

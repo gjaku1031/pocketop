@@ -2,7 +2,7 @@
 """확장 manifest 검사. 규칙의 뜻은 docs/extension-spec.md, 기계가 읽는 꼴은 extensions/schema/extension-v1.schema.json.
 
 세 겹으로 본다.
-  1) 파일: UTF-8, 256 KiB 까지, 같은 키가 두 번 나오면 틀림
+  1) 파일: UTF-8, 256 KiB 까지, 같은 키가 두 번 나오거나 다시 JSON 으로 쓸 수 없는 값이 있으면 틀림, 32겹까지
   2) 스키마: 이 파일 안의 작은 검사기로 (파이썬 표준 라이브러리만 쓴다 — runner 에 jsonschema 가 없어도 돈다)
   3) 스키마가 못 잡는 규칙 (아래 RULES): 이름·경로가 겹침, 우분투 없이 깔리는 확장의 제한, 설정 기본값 등
 묶음 폴더를 주면 manifest 가 가리키는 파일이 있는지·링크가 없는지·크기까지 보고 묶음 해시를 찍는다.
@@ -31,6 +31,7 @@ SPEC = ROOT / "docs/extension-spec.md"
 MANIFEST = "extension.json"
 
 MAX_MANIFEST = 256 * 1024
+MAX_DEPTH = 32     # 값이 겹친 깊이. 앱의 JSON 파서는 재귀라 깊으면 앱이 죽는다
 MAX_BUNDLE = 8 * 1024 * 1024
 MAX_FILES = 2000
 MAX_ICON = 512     # 아이콘 PNG 의 가로세로 (px)
@@ -40,7 +41,7 @@ ASSETS = "assets"
 
 # 스키마가 못 잡는 규칙. 이름은 틀린 예제(invalid.json)의 "rule" 과 오류 글에 쓴다
 RULES = {
-    "file": "파일을 읽지 못함 (UTF-8·크기·같은 키 두 번)",
+    "file": "파일을 읽지 못함 (UTF-8·크기·같은 키 두 번·깊이·JSON 으로 쓸 수 없는 값)",
     "schema": "스키마에 맞지 않음",
     "unique-id": "한 목록 안에서 id(자산은 name)가 겹침",
     "self-reference": "depends·conflicts 에 자기 id, 또는 같은 확장이 둘에 다 있음",
@@ -91,11 +92,27 @@ def load(path, limit=MAX_MANIFEST):
         raise Problem(f"JSON 에 없는 값: {name}")
 
     try:
-        return json.loads(text, object_pairs_hook=pairs, parse_constant=no_constant)
+        value = json.loads(text, object_pairs_hook=pairs, parse_constant=no_constant)
+        if deeper(value, MAX_DEPTH):
+            raise Problem(f"너무 깊게 겹친 값: {MAX_DEPTH} 겹까지")
+        # 목록이 이 값을 다시 싣는다. 짝이 없는 surrogate("\ud800")와 무한대가 되는 수(1e999)는 읽히지만 쓰면 JSON 이 아니다
+        json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
+        return value
     except json.JSONDecodeError as e:
         raise Problem(f"JSON 이 아님: {e.msg} ({e.lineno}줄 {e.colno}칸)") from None
     except RecursionError:
         raise Problem("너무 깊게 겹친 값") from None
+    except ValueError as e:   # 자릿수가 너무 많은 수도 여기로 온다
+        raise Problem(f"JSON 으로 쓸 수 없는 값: {type(e).__name__}") from None
+
+
+def deeper(value, limit):
+    level = [value]
+    for _ in range(limit):
+        level = [child for v in level if isinstance(v, (dict, list)) for child in (v.values() if isinstance(v, dict) else v)]
+        if not level:
+            return False
+    return any(isinstance(v, (dict, list)) for v in level)
 
 
 # ---------- 2) 스키마 ----------
@@ -665,12 +682,21 @@ def selftest():
         good = json.dumps(examples.get("widgets", {}), ensure_ascii=False).encode()
         for name, raw in (("bom", b"\xef\xbb\xbf" + good), ("duplicate-key", b'{"id": "a", "id": "b"}'),
                           ("latin1", good.replace(b"Hello", b"H\xe9llo")), ("nan", b'{"size": NaN}'),
+                          ("surrogate", good.replace(b"Hello", b"\\ud800")), ("infinite", good[:-1] + b', "x-a": 1e999}'),
+                          ("long-number", good[:-1] + b', "x-a": ' + b"9" * 5000 + b"}"),
+                          ("deep", good[:-1] + b', "x-a": ' + b"[" * MAX_DEPTH + b"]" * MAX_DEPTH + b"}"),
+                          ("very-deep", good[:-1] + b', "x-a": ' + b"[" * 100000 + b"]" * 100000 + b"}"),
                           ("not-json", b"id: ssh\n"), ("too-big", b'{"x-pad": "' + b"a" * MAX_MANIFEST + b'"}')):
             path = Path(tmp) / f"{name}.json"
             path.write_bytes(raw)
             _, errors = check_manifest(schema, path)
             if [e[1] for e in errors] != ["file"]:
                 fail(f"파일 겹 {name}: file 로 걸려야 하는데 {errors}")
+
+        # 상한에 딱 맞는 깊이는 된다 (맨 바깥의 {} 가 한 겹이다)
+        path.write_bytes(good[:-1] + b', "x-a": ' + b"[" * (MAX_DEPTH - 1) + b"]" * (MAX_DEPTH - 1) + b"}")
+        if check_manifest(schema, path)[1]:
+            fail("파일 겹: 상한에 딱 맞는 깊이는 통과해야 함")
 
     # 묶음: 가리키는 파일·실행 권한·링크·assets 자리, 그리고 해시가 파일 차례·권한에 따라 정해지는지
     with tempfile.TemporaryDirectory() as tmp:

@@ -72,21 +72,72 @@
 
 ### 묶음 해시
 
-공식 목록(`extensions/index.json`)은 확장마다 **커밋과 묶음 해시**를 고정한다 (결정 34, 기술 3차). 받은 묶음의 해시가 다르면 설치하지 않는다.
+공식 목록은 확장마다 **커밋과 묶음 해시**를 고정한다 ([목록](#목록), 결정 34, 기술 3차). 받은 묶음의 해시가 다르면 설치하지 않는다.
 
 - 묶음의 파일마다 `<파일 내용의 sha256> <x 또는 -> <묶음 기준 경로>\n` 한 줄을 만든다. `x` 는 git 권한이 100755 인 파일, `-` 는 100644 다.
 - 줄들을 경로의 UTF-8 바이트 순서로 세워 이어 붙인 글의 sha256(소문자 16진)이 묶음 해시다.
 - 〔정함〕 압축 파일의 해시가 아니라 내용의 해시로 정했다. 같은 커밋이라도 GitHub 이 만들어 주는 압축 파일의 바이트는 바뀔 수 있고, 앱에는 git 이 없어 커밋 해시를 스스로 확인하지 못한다.
-- 내용은 git 이 커밋에 담은 바이트다. 앱은 압축 파일로 받으므로, 저장소의 `.gitattributes` 가 묶음의 파일에 `export-ignore`·`export-subst`·줄 끝 바꾸기(`text`, `eol`)를 걸면 받은 것이 커밋과 달라져 해시가 맞지 않는다. 묶음의 파일에는 그런 속성을 걸 수 없다.
+- 내용은 git 이 커밋에 담은 바이트다. 앱은 압축 파일로 받으므로, 저장소의 `.gitattributes` 가 묶음의 파일에 `export-ignore`·`export-subst`·줄 끝 바꾸기(`text`, `eol`)를 걸면 받은 것이 커밋과 달라져 해시가 맞지 않는다. 묶음의 파일에는 그런 속성을 걸 수 없고, Git LFS 로 올린 파일도 넣을 수 없다.
 - 계산: `tools/ci/ext-manifest-check.py --digest <묶음 폴더>`.
 
 목록 밖 확장(커뮤니티 칸, 개발자 옵션의 URL 추가)은 저장소의 **태그**가 가리키는 커밋에서만 받는다. 판 번호 꼴의 태그(`v1.2.0`, `1.2.0`) 가운데 가장 높은 것을 보고, 그 커밋의 `version` 이 깔린 것보다 높을 때만 업데이트로 친다 (결정 72). 깔린 묶음의 커밋과 해시는 기록에 남아, 같은 판 번호로 내용만 바꾼 것은 받지 않는다.
 
 〔정함〕 개발자 옵션의 URL 추가만은 태그가 없으면 기본 브랜치의 끝 커밋을 받는다. 만드는 사람이 태그를 달기 전에 폰에서 시험하는 길이다 (결정 92). 그렇게 깐 확장은 업데이트를 저절로 보지 않고, 사람이 "다시 받기" 를 누를 때만 그때의 끝 커밋으로 바뀐다.
 
+### 목록
+
+마켓의 두 칸은 목록 파일 둘이다 (결정 85). 앱은 앱 저장소의 `ext-index` 브랜치에서 받는다. 까닭은 [ADR-0042](adr/0042-extension-index-signed-branch.md).
+
+**공식 목록**의 원본은 main 의 [`extensions/index.json`](../extensions/index.json) 이고 PR 로 고친다. 꼴은 [`index-v1.schema.json`](../extensions/schema/index-v1.schema.json) 이다.
+
+```json
+{
+  "$schema": "schema/index-v1.schema.json",
+  "format": 1,
+  "extensions": [
+    {
+      "id": "alice.note",
+      "repository": "https://github.com/alice/pocketop-note",
+      "path": "extensions/note",
+      "version": "1.2.0",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "sha256": "…64자…",
+      "replaces": [{ "id": "alice.memo", "repository": "https://github.com/alice/memo" }]
+    }
+  ],
+  "removed": [
+    {
+      "id": "bob.spy",
+      "repository": "https://github.com/bob/spy",
+      "date": "2026-12-13",
+      "reason": { "en": "It sent SSH keys to its author.", "ko": "SSH 키를 제작자에게 보냈습니다." }
+    }
+  ]
+}
+```
+
+| 항목 | 뜻 |
+|---|---|
+| `path` | 저장소 안의 묶음 폴더. 저장소 맨 위면 적지 않는다 |
+| `commit`, `sha256` | 심사한 커밋과 그 [묶음 해시](#묶음-해시). 그 저장소의 브랜치나 태그에서 닿는 커밋이어야 한다 |
+| `replaces` | 이어받는 옛 확장 ([3.1 id](#31-맨-위-항목)). 저장소나 id 가 바뀌었을 때 |
+| `removed` | 내린 확장 (결정 34). 깐 사람에게 빨간 경고와 `reason`, '제거' 버튼을 보인다. 저절로 지우지 않는다. 커뮤니티 칸에서도 빠진다 |
+
+- PR 에서 CI 가 달라진 항목의 커밋을 받아 묶음 해시, manifest(규격 전체), `id`·`version`, 라이선스(OSI 가 승인한 SPDX 이름)를 본다. 손으로 볼 때: `tools/ci/ext-index.py check --base origin/main`.
+- 묶음이 바뀌면 `version` 도 높아져야 한다. 한 번 오른 항목은 말없이 사라질 수 없다: `removed` 로 옮기거나 `replaces` 로 잇는다. 고쳐서 다시 올리는 것은 된다.
+- 머지되면 CI 가 항목마다 그 커밋의 manifest 를 `manifest` 로 끼우고 서명해 올린다. 앱은 서명이 앱에 박은 공개키로 확인되고 이미 본 것보다 옛것이 아닐 때만 쓴다.
+
+**커뮤니티 목록**은 사람이 고치지 않는다. CI 가 여섯 시간마다 토픽 `pocketop-extension` 을 단 공개 저장소를 찾아 만든다.
+
+- 올라가려면: 토픽, 판 번호 꼴의 태그(`v1.2.0`), 규격에 맞는 묶음, `<소유자>.<이름>` 꼴의 id. 맞지 않는 묶음은 빠지고 까닭은 워크플로 `ext-index` 의 로그에 남는다. 저장소 하나에서 20개까지 올린다.
+- 항목은 위와 같고 `manifest` 와 `tag`(그 커밋을 가리키던 태그)가 더 있다. 서명하지 않는다.
+- 같은 소유자의 두 저장소가 같은 id 를 달면 먼저 오른 쪽만 남는다.
+
 ## 3. manifest
 
 `extension.json` 은 UTF-8 JSON 이다. 256 KiB 까지, BOM 없이, 같은 키를 두 번 쓰지 않는다. 주석은 쓸 수 없고, 이름이 `x-` 로 시작하는 맨 위 항목은 앱이 읽지 않으니 메모에 쓴다.
+
+값은 32겹까지 겹칠 수 있다. 읽은 값을 다시 JSON 으로 쓸 수 없으면(짝이 없는 `\ud800`, 무한대가 되는 `1e999`) 거절한다. 〔정함〕 [목록](#목록)이 manifest 를 그대로 싣는다. 앱이 읽지 않는 `x-` 항목 하나로 목록이 깨지거나 앱의 파서가 넘칠 수 있다.
 
 〔정함〕 기획서의 예시는 YAML 이지만 JSON 으로 정했다. 안드로이드에 파서가 들어 있어 남의 글을 읽는 코드를 새로 들이지 않아도 되고, YAML 은 `1.10` 을 수로, `no` 를 거짓으로 읽어 판 번호와 이름이 조용히 바뀐다. 스키마를 편집기에 걸면 자동 완성도 된다 (`"$schema"` 항목).
 
@@ -727,7 +778,7 @@
 | 모달로 속인다 ("백업 비밀번호를 넣으세요"), 남의 확장 이름을 대고 묻는다 | **못 막는다.** 묻는 쪽의 이름은 스스로 밝힌 것이라 앱이 보증하지 못한다. 앱이 하는 것은 모달에 "우분투 안의 프로그램이 묻습니다. 스스로 밝힌 이름: …" 과 "넣은 값은 그 프로그램에 전해집니다" 를 그대로 적는 것, 그리고 이 길로는 생체 확인 창을 띄울 수 없게 한 것이다 |
 | 저장 공간을 채운다 | 묶음 8 MiB, 자산은 크기를 밝혀 설치 전에 보이고 다 받은 뒤 견준다. 깔린 뒤에 쓰는 것은 **못 막는다** |
 | 경로로 장난한다 (`..`, 링크, 엔진의 자리) | 경로 꼴 검사, 묶음에 링크 금지, 설치 때 링크를 풀어 다시 검사 |
-| manifest 로 앱을 괴롭힌다 | 256 KiB, 같은 키 거절, 배열과 글의 상한, 엄격한 스키마 |
+| manifest 로 앱을 괴롭힌다 | 256 KiB, 32겹, 같은 키 거절, 배열과 글의 상한, 엄격한 스키마 |
 | 카메라·마이크를 몰래 쓴다 | 게스트 전체 스위치로만 끈다. 확장마다 막지 않는다 (결정 33) |
 | 앱의 파일과 비밀값을 읽거나 고친다 (설정, 받은 묶음, 확장 기록 `extensions.json`, 게임 스트리밍 페어링 키) | **못 막는다.** 앱은 비밀값을 게스트의 환경에 넣지 않지만, 앱의 폴더가 게스트에 그대로 보인다. Keystore 로 잠근 값(업데이트 토큰)도 같은 uid 라 원리로는 막히지 않는다 (풀어 보지는 않았다). 확장이 `secret` 으로 받은 값은 그 확장의 것이다 |
 
@@ -737,6 +788,7 @@
 |---|---|
 | 스키마 (JSON Schema 2020-12) | [`extensions/schema/extension-v1.schema.json`](../extensions/schema/extension-v1.schema.json) |
 | 검사 도구 | `tools/ci/ext-manifest-check.py <extension.json 또는 묶음 폴더>` |
+| 목록의 스키마와 도구 | [`extensions/schema/index-v1.schema.json`](../extensions/schema/index-v1.schema.json), `tools/ci/ext-index.py` ([2장 목록](#목록)) |
 | 맞는 예제 여덟 | [`extensions/schema/examples/`](../extensions/schema/examples/) `<이름>/extension.json` |
 | 일부러 틀린 예제 | [`invalid.json`](../extensions/schema/examples/invalid.json): 맞는 예제에 무엇을 바꾸면(`set`·`remove`, JSON 포인터) 어느 규칙(`rule`)이 어디서(`at`) 걸리는지 |
 | 판 범위의 뜻 | [`ranges.json`](../extensions/schema/examples/ranges.json) |

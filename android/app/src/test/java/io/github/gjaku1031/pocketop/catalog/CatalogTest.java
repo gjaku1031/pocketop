@@ -96,6 +96,33 @@ class CatalogTest {
         assertEquals(100, again.signedAt);
     }
 
+    /**
+     * CI 가 올리는 그대로를 읽는지. test/resources/catalog 의 셋은 tools/ci/ext-index.py 가 시험용 저장소(ext-index-test.py)로 만들고
+     * 진짜 minisign 이 한 번 쓰고 버린 키로 서명한 것이다. 목록의 꼴을 바꾸면 새로 만들어 넣는다.
+     */
+    @Test void CI_가_만든_목록을_읽는다() throws Exception {
+        source.publish("c1", resource("index.json"), resource("index.json.minisig"), resource("community.json"));
+        Catalog.View v = new Catalog(source, new CatalogCache(cacheFile()), List.of("RWS8046+Wi0Metj2etVMCahrsS9T7U89/BRO5aX7CJvVWPeBOx3Tb1Bk"), () -> now).refresh();
+        assertNull(v.problem);
+        assertEquals("alice.note 1.10.0", ids(v.official()));
+        assertEquals(1797000000, v.signedAt);
+        ExtensionEntry e = v.official().get(0);
+        assertEquals("https://github.com/alice/note", e.repository.toString());
+        assertEquals("x/note", e.path);
+        assertEquals("MIT", e.manifest.getString("license"));
+        assertEquals(Catalog.Standing.Kind.UPDATE, standing(v, "alice.memo", "1.0.0", "https://github.com/alice/memo", false));
+        assertEquals("It sent keys away.", v.standing("bob.spy", ExtVersion.of("1.0.0"), Repository.of("https://github.com/bob/tools"), true).removed.reason.getString("en"));
+
+        List<ExtensionEntry> community = ExtensionList.parse(resource("community.json"), false).extensions;
+        assertEquals("alice.note 1.10.0", ids(community));
+        assertEquals("v1.10.0", community.get(0).tag);
+        assertEquals(e.sha256, community.get(0).sha256);
+    }
+
+    private static byte[] resource(String name) throws IOException {
+        try (InputStream in = CatalogTest.class.getResourceAsStream("/catalog/" + name)) { return in.readAllBytes(); }
+    }
+
     /** 완료 조건 1 */
     @Test void 서명이_틀린_목록은_거부하고_캐시를_쓴다() throws Exception {
         publish("c1", 100, entry("ssh", "1.0.0", HOME));
