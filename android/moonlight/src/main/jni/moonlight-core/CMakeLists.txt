@@ -1,5 +1,5 @@
 # Deck: 상류(Artemis)는 ndk-build(Android.mk) 로 빌드한다. Deck 은 CMake 라 같은 내용을 여기 옮겼다.
-# 소스 목록·정의·링크는 상류 moonlight-core/Android.mk, openssl/Android.mk, libopus/Android.mk 와 같게 둔다 (UPSTREAM.md).
+# 소스 목록·정의·링크는 상류 moonlight-core/Android.mk, libopus/Android.mk 와 같게 둔다 (UPSTREAM.md). OpenSSL 만 다르다 (#9).
 # 예외 (#363): common-c 는 본가 master 를 바탕으로 해 Artemis 보다 새것이라, reedsolomon 대신 nanors 와 VideoFormats.c 를 넣는다.
 #   nanors 목록·include 는 본가 moonlight-stream/moonlight-android 의 Android.mk (0dc4c4fe "Update moonlight-common-c") 와 같다.
 #   VideoFormats.c 는 그 Android.mk(common-c 874ac95 기준)에 없다: common-c b4ee1ce(MPEG-2·H.263+ 협상)에서 생긴 파일이라 Deck 이 더했다.
@@ -8,11 +8,20 @@ project(moonlight-core C)
 
 set(COMMON_C ${CMAKE_CURRENT_SOURCE_DIR}/moonlight-common-c)
 
+# OpenSSL 은 공식 소스를 받아 짓는다 (#9, openssl/build.sh). 상류는 미리 빌드한 1.1.1q 를 링크한다
+if(NOT ANDROID_ABI STREQUAL "arm64-v8a")
+    message(FATAL_ERROR "openssl/build.sh 는 arm64-v8a 만 짓는다 (받은 값 ${ANDROID_ABI})")
+endif()
+set(OPENSSL_OUT ${CMAKE_CURRENT_BINARY_DIR}/openssl)
+add_custom_command(
+    OUTPUT ${OPENSSL_OUT}/libcrypto.a
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/openssl/build.sh android ${ANDROID_NDK} ${ANDROID_PLATFORM_LEVEL} ${OPENSSL_OUT}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/openssl/build.sh
+    COMMENT "OpenSSL 짓기 (처음 한 번, 몇 분)"
+    VERBATIM)
+add_custom_target(moonlight-openssl DEPENDS ${OPENSSL_OUT}/libcrypto.a)
+
 # 미리 빌드된 정적 라이브러리 (상류 그대로, arm64-v8a 만 가져왔다)
-add_library(moonlight-ssl STATIC IMPORTED)
-set_target_properties(moonlight-ssl PROPERTIES IMPORTED_LOCATION ${CMAKE_CURRENT_SOURCE_DIR}/openssl/${ANDROID_ABI}/libssl.a)
-add_library(moonlight-crypto STATIC IMPORTED)
-set_target_properties(moonlight-crypto PROPERTIES IMPORTED_LOCATION ${CMAKE_CURRENT_SOURCE_DIR}/openssl/${ANDROID_ABI}/libcrypto.a)
 add_library(moonlight-opus STATIC IMPORTED)
 set_target_properties(moonlight-opus PROPERTIES IMPORTED_LOCATION ${CMAKE_CURRENT_SOURCE_DIR}/libopus/${ANDROID_ABI}/libopus.a)
 
@@ -64,7 +73,7 @@ target_include_directories(moonlight-core PRIVATE
     ${COMMON_C}/nanors/deps/obl
     ${COMMON_C}/nanors
     ${COMMON_C}/src
-    ${CMAKE_CURRENT_SOURCE_DIR}/openssl/include
+    ${OPENSSL_OUT}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/libopus/include
 )
 
@@ -72,7 +81,8 @@ target_compile_definitions(moonlight-core PRIVATE HAS_SOCKLEN_T=1 LC_ANDROID HAV
 # 상류: NDK_DEBUG=1 일 때 LC_DEBUG (common-c 의 자세한 로그). Deck 은 늘 디버그 빌드지만 로그 양 때문에 켜지 않는다
 target_compile_options(moonlight-core PRIVATE -O2)
 
-target_link_libraries(moonlight-core PRIVATE moonlight-opus moonlight-ssl moonlight-crypto moonlight-cpufeatures log)
+add_dependencies(moonlight-core moonlight-openssl)   # 헤더가 먼저 있어야 한다
+target_link_libraries(moonlight-core PRIVATE moonlight-opus ${OPENSSL_OUT}/libcrypto.a moonlight-cpufeatures log)
 # 정적 라이브러리(OpenSSL 등)의 심볼을 내보내지 않는다 (상류 LOCAL_LDFLAGS), 16KB 페이지 기기 호환 (상류 APP_SUPPORT_FLEXIBLE_PAGE_SIZES)
 target_link_options(moonlight-core PRIVATE "-Wl,--exclude-libs,ALL" "-Wl,-z,max-page-size=16384")
 

@@ -7,13 +7,14 @@
 
 ## 빌드
 
-필요한 것: JDK 21, Android SDK (platform 37, build-tools 37.0.0, NDK 27.1.12297006, CMake 3.31.6). `ANDROID_HOME` 을 정하거나 `android/local.properties` 에 적는다. 안드로이드의 공식 빌드 도구는 x64 에서만 돈다.
+필요한 것: JDK 21, Android SDK (platform 37, build-tools 37.0.0, NDK 27.1.12297006, CMake 3.31.6), `perl`·`make`·`curl`. `ANDROID_HOME` 을 정하거나 `android/local.properties` 에 적는다. 안드로이드의 공식 빌드 도구는 x64 에서만 돈다.
 
 ```bash
 tools/guest-bin/build.sh                      # 게스트 훅 (리눅스)
 cd android && ./gradlew assembleDebug         # app/build/outputs/apk/debug/app-debug.apk
 ```
 
+- 처음 빌드할 때 OpenSSL 의 소스(51 MB)를 받아 짓느라 몇 분이 더 걸린다. 이미 받은 파일이 있으면 `OPENSSL_TARBALL` 로 준다.
 - 게스트 훅을 먼저 만들지 않아도 APK 는 나온다. 다만 그 APK 로는 우분투를 설치할 수 없다.
 - 밖에 내는 것은 release 종류다. debug 와 다르게 도는 것이 있으면 `./gradlew assembleRelease` 로도 본다 ([ADR-0039](docs/adr/0039-two-channels-release-builds.md)).
 - 직접 빌드한 APK 는 그 기계의 debug 키로 서명된다. 공식 빌드 위에 덮어 깔리지 않으니 먼저 지워야 하고, 지우면 우분투 데이터도 사라진다.

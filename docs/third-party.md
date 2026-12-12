@@ -15,9 +15,7 @@ Pocketop 에 들어 있거나 설치할 때 폰이 받는 남의 것의 목록�
 
 ### 뺄 후보
 
-| 무엇 | 까닭 | 할 수 있는 일 |
-|---|---|---|
-| OpenSSL 1.1.1q (`android/moonlight/.../openssl/`) | OpenSSL·SSLeay 라이선스에는 광고 조항이 있다. FSF 는 이 라이선스가 GPL 과 맞지 않는다고 본다. 문라이트의 `LICENSE.txt` 에서 OpenSSL 예외 글을 찾지 못했다 | 3.x(Apache-2.0)로 바꾼다. 기획서 17장에 이미 정해져 있다 |
+지금은 없다.
 
 ### 확인 필요
 
@@ -75,8 +73,8 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | `android/moonlight/` | Artemis `c5cf27f4`, moonlight-common-c `f007641b` ([UPSTREAM.md](../android/moonlight/UPSTREAM.md)). 가져온 커밋과 파일마다 견줘 고친 것이 그 문서의 표와 같다 | GPL-3.0 | 그대로 |
 | `.../moonlight-common-c/enet/`, `nanors/` | cgutman/enet `dc2b340a`, sleepybishop/nanors `5438d0e7` (바이트 같음) | MIT, MIT | 그대로 |
 | `.../moonlight-core/libopus/` | Opus 1.5.2, Artemis 를 거쳐 옴 | BSD-3-Clause (`COPYING`) | 그대로 |
-| `.../moonlight-core/openssl/` | OpenSSL 1.1.1q, Artemis 를 거쳐 옴 | OpenSSL·SSLeay (`LICENSE`) | **뺄 후보** |
 | `.../pocketop/input/KeyboardGlyphs.java` | [xkeyboard-config](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config) 2.46 의 배열 34개에서 자리마다 찍히는 글자만 뽑은 표. `tools/dev/keyboard-glyphs.py` 가 우분투 패키지 `xkb-data` 2.46-2 를 libxkbcommon 으로 풀어 만든다 (도구와 라이브러리는 앱에 들어가지 않는다) | 파일마다 MIT·X11 계열의 허용 라이선스 (`licenses/xkeyboard-config.txt`: 상류 `xkeyboard-config-2.46` 태그의 `COPYING` 과 바이트가 같다) | 그대로 |
+| OpenSSL 3.5.10 (`.../moonlight-core/openssl/build.sh`) | 저장소에는 없다. 빌드할 때 [공식 릴리스](https://github.com/openssl/openssl/releases/tag/openssl-3.5.10)의 소스를 받아 sha256 을 확인하고 libcrypto 만 짓는다. 서명도 확인했다 (2026-12-12) | Apache-2.0 (`LICENSE.txt`) | 그대로 |
 | OkHttp 4.12.0, Okio 3.6.0, Kotlin 표준 라이브러리, AndroidX Annotation 1.9.1 | Maven | Apache-2.0 | 그대로 |
 | Bouncy Castle 1.81 | Maven | MIT 계열 (`licenses/bouncycastle.txt`) | 그대로 |
 | JCodec 0.2.5 | Maven | BSD-2-Clause (`licenses/jcodec.txt`) | 그대로 |
@@ -143,6 +141,13 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | 프로그램 | `firefox` | Mozilla 가 만든 패키지 | 패키지 안에 글이 없다 | **확인 필요**. 그대로 두고 Mozilla 저장소 판으로 올린다 |
 
 풀지 않는 파일의 목록은 `DesktopPack.java` 의 `EXCLUDED` 다. 팩의 판을 올리면 이 표를 다시 확인한다.
+
+## 대응 소스 (GPL-3.0 6조)
+
+Release 마다 APK 옆에 `pocketop-<번호>-source.tar.gz` 를 붙인다. 그 APK 를 만든 커밋의 저장소에, 저장소에는 미리 빌드한 것만 있거나 빌드할 때 받는 것의 소스를 더한 것이다: OpenSSL, Opus, Ghostty(cherry-pick 을 얹은 것), 게스트 훅(DroidDeck), Java 라이브러리.
+만드는 것은 `tools/ci/source-bundle.sh`, 목록은 `tools/ci/source-bundle.txt` 다. 앱에 묶는 것의 판을 바꾸면 목록도 고친다.
+
+아직 들어 있지 않은 것: 위 "확인 필요" 의 `libwayland-server.so`·`libffi.so`·Turnip (어떤 소스로 지었는지 모른다), 컴파일된 셰이더의 원본, Ghostty 를 지을 때 Zig 가 받는 의존성(주소와 해시는 묶음 안 `build.zig.zon` 에 있다).
 
 ## 고친 상류 파일
 

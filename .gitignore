@@ -24,3 +24,6 @@ secrets/
 # 파이썬 캐시 (guest/assets 는 APK assets 로 그대로 묶인다)
 __pycache__/
 
+
+# OpenSSL 소스: 소스 묶음에만 들어 있다 (openssl/build.sh, #9)
+android/moonlight/src/main/jni/moonlight-core/openssl/*.tar.gz

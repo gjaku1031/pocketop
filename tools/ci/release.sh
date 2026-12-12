@@ -1,15 +1,16 @@
 #!/bin/bash
-# CI 빌드 APK 를 GitHub Release 로 올리고(publish), 오래된 build-* 릴리스를 지운다(prune) (#5).
+# CI 빌드 APK 와 그 소스 묶음(#9, source-bundle.sh)을 GitHub Release 로 올리고(publish), 오래된 build-* 릴리스를 지운다(prune) (#5).
 # build 워크플로의 publish 잡이 부른다. 직접 돌릴 일은 없지만, 돌리면 실제 릴리스가 바뀐다.
 #
-# usage: tools/ci/release.sh publish <apk>   필요한 env: CODE(=versionCode, tools/ci/version-code.sh), NAME(=판 이름, tools/ci/version-name.sh),
+# usage: tools/ci/release.sh publish <apk> <소스 묶음.tar.gz>   필요한 env: CODE(=versionCode, tools/ci/version-code.sh), NAME(=판 이름, tools/ci/version-name.sh),
 #                                            GITHUB_SHA, GH_REPO·GH_TOKEN. STABLE_TAG 가 있으면 안정판, TEST_TAG 가 있으면 시험 릴리스
 #        tools/ci/release.sh prune           build-* 를 번호 큰 순으로 KEEP 개만 남긴다
-#        tools/ci/release.sh --selftest      릴리스 목록 jq 식을 가짜 목록에 돌려 본다 (네트워크·gh 없이, CI)
+#        tools/ci/release.sh --selftest      릴리스 목록 jq 식을 가짜 목록에, publish 를 가짜 gh 로 돌려 본다 (네트워크 없이, CI)
 #
 # 채널 둘 (#28, ADR-0039). 앱은 본문의 첫 두 줄(versionCode: N, versionName: 이름)과 아래 자산 이름을 읽는다 (update/Release).
 #   개발판 build-<versionCode>: main 빌드. 늘 prerelease 라 GitHub 의 latest 가 되지 않는다. 자산 deck-<versionCode>.apk
 #   안정판 vX.Y.Z: 그 태그의 빌드. latest 는 안정판만 갖는다 (앱이 releases/latest 로 묻는다). 자산 pocketop-X.Y.Z.apk. 지우지 않는다
+# 어느 쪽이든 APK 옆에 pocketop-<번호나 판>-source.tar.gz 를 같이 올린다 (GPL-3.0 의 대응 소스)
 set -euo pipefail
 
 PREFIX=build-   # 개발판 릴리스 태그 접두사
@@ -26,27 +27,29 @@ release_numbers() {
 }
 
 publish() {
-  local apk=$1
+  local apk=$1 bundle=$2
+  # GPL-3.0 6조: 바이너리만 올리지 않는다
+  [ -s "$bundle" ] || { echo "release.sh: 소스 묶음이 없음: $bundle" >&2; exit 1; }
   : "${CODE:?}" "${NAME:?}" "${GITHUB_SHA:?}"
   [[ $CODE =~ ^[0-9]+$ ]] || { echo "release.sh: CODE 가 숫자가 아님: $CODE" >&2; exit 1; }
-  local short=${GITHUB_SHA:0:7} tag kind=dev file=deck-$CODE.apk
+  local short=${GITHUB_SHA:0:7} tag kind=dev file=deck-$CODE.apk src=pocketop-$CODE-source.tar.gz
   local -a flags=(--prerelease --latest=false)
   if [ -n "${TEST_TAG:-}" ]; then
     [[ $TEST_TAG =~ ^test-[A-Za-z0-9._-]+$ ]] || { echo "release.sh: 시험 태그는 test-* 만 (받은 값: $TEST_TAG)" >&2; exit 1; }
     tag=$TEST_TAG kind=test
   elif [ -n "${STABLE_TAG:-}" ]; then
     [ "$STABLE_TAG" = "v$NAME" ] || { echo "release.sh: 태그 $STABLE_TAG 와 판 이름 $NAME 이 다름" >&2; exit 1; }
-    tag=$STABLE_TAG kind=stable file=pocketop-$NAME.apk
+    tag=$STABLE_TAG kind=stable file=pocketop-$NAME.apk src=pocketop-$NAME-source.tar.gz
   else
     tag=$PREFIX$CODE
   fi
 
-  # publish 잡만 다시 실행(re-run)하면 apk 잡의 versionCode·태그가 같다 → 자산까지 올라간 릴리스가 있으면 건너뛴다.
-  # 초안이거나 자산 업로드 전에 끊겨 APK 가 없는 릴리스는 지우고 다시 만든다
+  # publish 잡만 다시 실행(re-run)하면 apk 잡의 versionCode·태그가 같다 → 자산 둘까지 올라간 릴리스가 있으면 건너뛴다.
+  # 초안이거나 자산 업로드 중에 끊겨 APK 나 소스 묶음이 없는 릴리스는 지우고 다시 만든다
   local state draft count
   if state=$(gh release view "$tag" --json isDraft,assets -q '"\(.isDraft) \(.assets | length)"' 2>/dev/null); then
     read -r draft count <<< "$state"
-    if [ "$draft" = false ] && [ "$count" -gt 0 ]; then echo "이미 있음: $tag"; return 0; fi
+    if [ "$draft" = false ] && [ "$count" -ge 2 ]; then echo "이미 있음: $tag"; return 0; fi
     echo "불완전한 릴리스(초안 $draft, 자산 $count개) → 지우고 다시: $tag"
     # 안정판의 태그는 사람이 만든 것이라 남긴다
     if [ "$kind" = stable ]; then gh release delete "$tag" --yes; else gh release delete "$tag" --yes --cleanup-tag; fi
@@ -84,20 +87,23 @@ publish() {
     range=("$prev..$GITHUB_SHA"); since="$prev 이후"
   fi
 
-  local dir notes asset
-  dir=$(mktemp -d); notes=$dir/notes.md; asset=$dir/$file
+  local dir notes asset source
+  dir=$(mktemp -d); notes=$dir/notes.md; asset=$dir/$file; source=$dir/$src
   {
     echo "versionCode: $CODE"
     echo "versionName: $NAME"
     echo
     echo "## 커밋 ($since)"
     git log --format='- %s (%h)' "${range[@]}"
+    echo
+    echo "## 소스"
+    echo "이 APK 를 만든 소스(커밋 $GITHUB_SHA, 묶은 라이브러리 포함): $src"
   } > "$notes"
   cat "$notes"
-  cp "$apk" "$asset"
+  cp "$apk" "$asset"; cp "$bundle" "$source"
   local title="Pocketop $CODE ($short)"
   [ "$kind" != stable ] || title="Pocketop $NAME"
-  gh release create "$tag" "$asset" --target "$GITHUB_SHA" \
+  gh release create "$tag" "$asset" "$source" --target "$GITHUB_SHA" \
     --title "$title" --notes-file "$notes" "${flags[@]}"
   gh release view "$tag" --json tagName,name,isPrerelease,assets -q '{tagName,name,isPrerelease,assets:[.assets[].name]}'
 }
@@ -118,23 +124,31 @@ selftest_publish() (
   t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
   git init -q "$t/repo"; cd "$t/repo"
   git -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m 첫
-  : > a.apk; GITHUB_SHA=$(git rev-parse HEAD); export GITHUB_SHA
+  : > a.apk; echo src > s.tar.gz; GITHUB_SHA=$(git rev-parse HEAD); export GITHUB_SHA
   gh() {
     case "$1 $2" in
-      'release view') [ -e "$t/made" ] && echo '{}' ;;
+      'release view') if [ -s "$t/state" ]; then cat "$t/state"; else [ -e "$t/made" ] && echo '{}'; fi ;;
       'release list') if [[ $* == *--exclude-pre-releases* ]]; then printf '%s' "${STABLES?}"; else printf '%s' "$BUILDS"; fi ;;
+      'release delete') : > "$t/state"; echo "$*" > "$t/delete" ;;
       'release create') touch "$t/made"; echo "$*" > "$t/create" ;;
     esac
   }
-  try() { rm -f "$t/made" "$t/create"; (publish a.apk) > "$t/out" 2>&1; }
+  try() { rm -f "$t/made" "$t/create" "$t/delete"; (publish a.apk "${SRC-s.tar.gz}") > "$t/out" 2>&1; }
   want() { grep -qF -- "$1" "$t/create" || { echo "selftest: '$1' 이 없음: $(cat "$t/create" "$t/out" 2>&1)" >&2; exit 1; }; }
-  BUILDS=90 STABLES='' CODE=100 NAME=0.1.0-dev.100+abc1234 try; want 'create build-100 '; want deck-100.apk; want '--prerelease --latest=false'
+  BUILDS=90 STABLES='' CODE=100 NAME=0.1.0-dev.100+abc1234 try; want 'create build-100 '; want '/deck-100.apk '; want '/pocketop-100-source.tar.gz --target'; want '--prerelease --latest=false'
   if STABLES=0.1.0 BUILDS='' CODE=100 NAME=0.1.0-dev.100+abc1234 try; then echo "selftest: VERSION 을 올리지 않은 개발판을 올림" >&2; exit 1; fi
-  STABLES=0.1.0 BUILDS='' CODE=100 NAME=0.2.0 STABLE_TAG=v0.2.0 try; want 'create v0.2.0 '; want pocketop-0.2.0.apk; want '--latest=true'
+  STABLES=0.1.0 BUILDS='' CODE=100 NAME=0.2.0 STABLE_TAG=v0.2.0 try; want 'create v0.2.0 '; want '/pocketop-0.2.0.apk '; want '/pocketop-0.2.0-source.tar.gz --target'; want '--latest=true'
   if grep -q -- --prerelease "$t/create"; then echo "selftest: 안정판이 prerelease" >&2; exit 1; fi
   STABLES=0.2.0 BUILDS='' CODE=100 NAME=0.1.1 STABLE_TAG=v0.1.1 try; want '--latest=false'
   if STABLES='' BUILDS='' CODE=100 NAME=0.1.0 STABLE_TAG=v0.2.0 try; then echo "selftest: 태그와 이름이 다른데 올림" >&2; exit 1; fi
   STABLES='' BUILDS='' CODE=100 NAME=0.1.0-dev.100+abc1234 TEST_TAG=test-1 try; want 'create test-1 '; want '--prerelease --latest=false'
+  # 소스 묶음이 없으면 올리지 않고, APK 만 올라간 안정판은 태그를 남기고 다시 만들며, 둘 다 있으면 건드리지 않는다
+  export STABLES='' BUILDS='' CODE=100 NAME=0.2.0 STABLE_TAG=v0.2.0
+  if SRC=none try || [ -e "$t/create" ]; then echo "selftest: 소스 묶음이 없는데 올림" >&2; exit 1; fi
+  echo 'false 1' > "$t/state"; try; want '/pocketop-0.2.0-source.tar.gz --target'
+  [ "$(cat "$t/delete")" = 'release delete v0.2.0 --yes' ] || { echo "selftest: APK 만 있는 안정판을 다시 만들지 않음" >&2; exit 1; }
+  echo 'false 2' > "$t/state"; try
+  if [ -e "$t/create" ] || [ -e "$t/delete" ]; then echo "selftest: 이미 있는 릴리스를 건드림" >&2; exit 1; fi
 )
 
 selftest() {
@@ -154,7 +168,7 @@ selftest() {
 
 case "${1:-}" in
   --selftest) selftest ;;
-  publish) [ $# -eq 2 ] || { echo "usage: release.sh publish <apk>" >&2; exit 1; }; publish "$2" ;;
+  publish) [ $# -eq 3 ] || { echo "usage: release.sh publish <apk> <소스 묶음>" >&2; exit 1; }; publish "$2" "$3" ;;
   prune) prune ;;
-  *) echo "usage: release.sh publish <apk> | prune | --selftest" >&2; exit 1 ;;
+  *) echo "usage: release.sh publish <apk> <소스 묶음> | prune | --selftest" >&2; exit 1 ;;
 esac
