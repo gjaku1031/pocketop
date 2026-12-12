@@ -108,8 +108,10 @@
 <a id="f-57"></a>
 ### F-57. 안드로이드 17 에서 페어링 포트를 못 찾는다 (mDNS 오류 7)
 - 증상: 새로 깐 앱이 페어링 포트를 찾지 못한다. 로그에 `mDNS 찾기 시작 실패 … 7`. `pm grant` 로 `ACCESS_LOCAL_NETWORK` 를 주면 바로 된다.
-- 원인 (추정, 실기 확인 전): 매니페스트에 `ACCESS_LOCAL_NETWORK` 를 적었다. targetSdk 36 이하인 앱은 `INTERNET` 이 있으면 이 권한을 저절로 받는데, 적으면 물어야 받는 권한이 된다.
+- 원인: 매니페스트에 `ACCESS_LOCAL_NETWORK` 를 적었다. targetSdk 36 이하인 앱은 `INTERNET` 이 있으면 이 권한을 저절로 받는데, 적으면 물어야 받는 권한이 된다.
 - 대처: 적지도 묻지도 않는다 ([안드로이드 문서](https://developer.android.com/privacy-and-security/local-network-permission)). 사람이 폰 설정의 '근처 기기' 에서 끌 수는 있어, 꺼졌으면 페어링 알림과 권한 화면이 켜는 길을 알린다 (`LocalNetwork`).
+- 함정: 저절로 받은 권한은 사람이 꺼도 `checkSelfPermission` 이 허용이라고 답한다. 앱옵 `ACCESS_LOCAL_NETWORK` 만 `ignore` 가 되니 둘 다 본다.
+- 함정: 그 줄이 있던 판에서 허용하지 않은 채 새 판을 덮어 깔면 꺼진 상태로 넘어온다 (`dumpsys package` 의 `REVOKED_COMPAT`). '근처 기기' 에서 한 번 허용해야 한다.
 - 꺼지면 집 안의 스트림 PC 로 가는 연결도 막힌다. 127.0.0.1 과 VPN 을 지나는 연결은 로컬 네트워크로 치지 않는다.
 
 <a id="f-49"></a>

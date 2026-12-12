@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.capability;
 
 import android.Manifest;
+import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
 
@@ -16,6 +17,15 @@ public final class LocalNetwork {
 
     /** 지금 쓸 수 있나. 끄면 안드로이드가 앱을 다시 띄우지만 켤 때는 그대로라, 쓸 때마다 묻는다 */
     public static boolean allowed(Context c) {
-        return !Api.android17() || c.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED;
+        if (!Api.android17()) return true;
+        String permission = Manifest.permission.ACCESS_LOCAL_NETWORK;
+        int mode = c.getSystemService(AppOpsManager.class)
+                .unsafeCheckOpNoThrow(AppOpsManager.permissionToOp(permission), c.getApplicationInfo().uid, c.getPackageName());
+        return allowed(c.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED, mode);
+    }
+
+    /** 저절로 받은 권한은 사람이 꺼도 '허용됨' 으로 남고 앱옵만 막힌다 (F-57). 그래서 둘 다 본다 */
+    static boolean allowed(boolean granted, int mode) {
+        return granted && mode != AppOpsManager.MODE_IGNORED && mode != AppOpsManager.MODE_ERRORED;
     }
 }
