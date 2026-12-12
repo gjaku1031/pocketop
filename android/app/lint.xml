@@ -7,4 +7,7 @@
         <ignore path="**/bcpkix-jdk18on-*.jar" />
         <ignore regexp="bcpkix-jdk18on" />
     </issue>
+    <!-- 글은 영어·한국어뿐이다: 한국어는 수에 따라 낱말이 바뀌지 않고, 영어는 1 이 올 수 있는 자리를 "Files: %d" 처럼 써서 plurals 가 필요 없다.
+         이 검사는 늘 여럿인 상한("limit: 200 lines")까지 의심한다. 수에 따라 낱말이 여러 꼴인 언어를 더하면 다시 켠다 (#10) -->
+    <issue id="PluralsCandidate" severity="ignore" />
 </lint>
