@@ -47,6 +47,7 @@ Pocketop 은 머신을 기록하지 않는다. 바탕 터미널(데스크탑의 
 
 ## 업데이트
 - `update_status`, `update_check` → 새 버전이 있으면 `update_download` (배경 task) → `update_install` (`[예약]`).
+- 어느 업데이트를 받을지는 `settings_set key=updateChannel value=stable|dev` (안정판 | main 이 바뀔 때마다 나오는 개발판). 개발판에서 안정판으로 바꾸면 다음 안정판부터 받는다.
 - 설치 전에 "Pocketop 이 다시 떠 터미널·데스크탑 세션이 끊겨요" 라고 알리고 동의를 받는다. 설치는 폰의 시스템 확인 창에서 사용자가 누른다 (안 보이면 Pocketop 알림 '설치 확인').
 - 설치 뒤 다시 붙으면 `deck_status` 의 '마지막 예약한 일' 로 결과를 본다.
 - 토큰은 `update_token_set` (폰에서 입력). 토큰 지우기 `update_token_clear` 는 `[위험]`.
