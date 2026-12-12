@@ -7,6 +7,9 @@ Java 에서는 Texts.get(R.string.이름) 으로 꺼낸다. 화면을 Canvas·Ja
 보는 파일: android/app/src/main/java 의 .java. 한글(자모 포함)이 든 문자열·글자 리터럴과 텍스트 블록(\"\"\")이 위반이다.
 지나가는 것: 주석, 로그. 로그 = Log.x(...) 안과 같은 파일의 로그 도우미(첫 문장이 Log.x( 인 String 줄을 받는 void 메서드) 호출 안.
   error-text-check.py 와 같은 규칙이다 (그 파일의 함수를 쓴다).
+  예외의 글 = new 이름Exception·Error·Failure(...) 안. 예외 원문은 로그에만 나간다 (error-text-check.py 가 지킨다).
+    사용자에게 그대로 보이는 ShownFailure·BadArgs 는 지나가지 않는다.
+  @NotShown("까닭") (text/NotShown) 을 붙인 선언 안, 그리고 그것을 붙인 매개변수에 같은 파일에서 넘기는 글.
 
 옮기는 동안(#11) 남은 것은 허용 목록 tools/ci/hangul-allow.txt 에 '<SRC 아래 경로><탭><리터럴>' 한 줄씩. 같은 리터럴이 둘이면 두 줄이다.
 목록은 줄기만 한다: 코드에서 없어진 줄이 목록에 남아 있어도 실패한다. 옮긴 뒤 --update 로 지운다 (--update 는 줄을 더하지 않는다).
@@ -51,25 +54,86 @@ def has_hangul(text):
     return HANGUL.search(ESCAPE.sub(lambda m: m.group(1) + chr(int(m.group(2), 16)), text)) is not None
 
 
-def log_spans(src):
+EXCEPTION = re.compile(r"\bnew\s+(?!ShownFailure\b|(?:Call\.)?BadArgs\b)[\w.]*(?:Exception|Error|Failure)\s*\(")
+NOT_SHOWN = re.compile(r"@NotShown\s*\(")
+OPEN, CLOSE = "([{", ")]}"
+
+
+def declaration(text, i):
+    """@NotShown 뒤(i)에서 시작하는 선언의 (끝, 매개변수인가). 몸통이 있으면 몸통 끝, 값을 넣는 선언이면 ; 까지"""
+    depth, value = 0, False
+    for j in range(i, len(text)):
+        c = text[j]
+        if c == "{" and depth == 0 and not value:
+            return etc.close(text, j), False
+        if c in OPEN:
+            depth += 1
+        elif c in CLOSE:
+            if depth == 0:
+                return j, True
+            depth -= 1
+        elif depth == 0:
+            if c == ";":
+                return j, False
+            if c == ",":
+                return j, True
+            value = value or c == "="
+    return len(text), False
+
+
+def arguments(text, i):
+    """여는 괄호 i 안을 맨 바깥 쉼표로 나눈 (처음, 끝) 들"""
+    end, depth, start, out = etc.close(text, i, "(", ")"), 0, i + 1, []
+    for j in range(i + 1, end):
+        if text[j] in OPEN:
+            depth += 1
+        elif text[j] in CLOSE:
+            depth -= 1
+        elif text[j] == "," and depth == 0:
+            out.append((start, j))
+            start = j + 1
+    return out + [(start, end)]
+
+
+def passed_spans(src):
+    """지나가는 자리 (처음, 끝): 로그, 보이지 않는 예외, @NotShown"""
     text = list(src)   # 괄호 짝을 찾을 수 있게 주석·리터럴을 지운다 (자리와 줄바꿈은 그대로)
     for m in TOKEN.finditer(src):
         for i in range(m.start(), m.end()):
             if text[i] != "\n":
                 text[i] = " "
     text = "".join(text)
-    calls = list(etc.LOG.finditer(text))
+    calls = list(etc.LOG.finditer(text)) + list(EXCEPTION.finditer(text))
     helpers = sorted({m.group(1) for m in etc.LOG_HELPER.finditer(text)})
     if helpers:
         calls += re.finditer(r"(?<![\w.])(?:" + "|".join(helpers) + r")\s*\(", text)
-    return [(m.start(), etc.close(text, m.end() - 1, "(", ")")) for m in calls]
+    out = [(m.start(), etc.close(text, m.end() - 1, "(", ")")) for m in calls]
+    for m in NOT_SHOWN.finditer(text):
+        end, param = declaration(text, etc.close(text, m.end() - 1, "(", ")") + 1)
+        out.append((m.start(), end))
+        if not param:
+            continue
+        # 매개변수: 감싼 괄호와 메서드 이름을 찾아, 같은 이름을 부르는 곳의 같은 자리
+        depth, i = 0, m.start() - 1
+        while i >= 0 and (depth or text[i] != "("):
+            depth += (text[i] == ")") - (text[i] == "(")
+            i -= 1
+        name = re.search(r"(\w+)\s*$", text[:max(i, 0)])
+        if not name:
+            continue
+        at = next(n for n, (a, b) in enumerate(arguments(text, i)) if a <= m.start() <= b)
+        for c in re.finditer(r"(?<!\w)" + name.group(1) + r"\s*\(", text):
+            args = arguments(text, c.end() - 1)
+            if at < len(args):
+                out.append(args[at])
+    return out
 
 
 def scan(src):
     """위반 (줄 번호, 리터럴) 목록"""
-    logs = log_spans(src)
+    spans = passed_spans(src)
     return [(src.count("\n", 0, p) + 1, t) for p, t in tokens(src)
-            if has_hangul(t) and not any(a <= p <= b for a, b in logs)]
+            if has_hangul(t) and not any(a <= p <= b for a, b in spans)]
 
 
 def collect(root):
@@ -147,6 +211,13 @@ CASES = [
     ("로그", 'class A { void a() { Log.i(TAG, "로그 (" + f(1) + ") 끝"); android.util.Log.w(TAG,\n "둘째 줄", e); } }', []),
     ("로그 뒤의 글", 'class A { void a() { Log.i(TAG, "로그 )"); say("화면"); } }', ["화면"]),
     ("로그 도우미", 'class A { void note(String s) { Log.i(TAG, s); } void a() { note("로그"); act.note("화면"); } }', ["화면"]),
+    ("보이지 않는 예외", 'class A { void a() { throw new IOException("끊김 (" + f(1) + ")", e); } }', []),
+    ("보이는 예외", 'class A { void a() { throw new ShownFailure("화면"); } void b() { throw new Call.BadArgs("인자"); } }', ["화면", "인자"]),
+    ("NotShown 메서드", 'class A { @NotShown("디버그") String a(int x) { if (x > 0) { return "가"; } return "나"; } String b() { return "화면"; } }', ["화면"]),
+    ("NotShown 클래스", '@NotShown("디버그") final class A { String a() { return "가"; } } class B { String s = "화면"; }', ["화면"]),
+    ("NotShown 필드·지역 변수", 'class A { @NotShown("표") static final String[] T = {"가", "나"}; void a() { @NotShown("로그") String s = b ? "다" : "라"; say("화면"); } }', ["화면"]),
+    ("NotShown 람다", 'class A { @NotShown("로그") Runnable r = () -> { f("가"); g("나"); }; String s = "화면"; }', ["화면"]),
+    ("NotShown 매개변수", 'class A { void a(int n, @NotShown("로그") String why, String shown) { } void b() { a(f(1, 2), "까닭 " + x, "화면"); } }', ["화면"]),
     ("한글 아닌 것", 'class A { String s = "None — 120Hz · “x”"; }', []),
 ]
 
