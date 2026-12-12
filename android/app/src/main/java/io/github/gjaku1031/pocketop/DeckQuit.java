@@ -54,7 +54,7 @@ final class DeckQuit {
         void markOff();
         /** 그 단계를 한다 (뒷 스레드, 막혀도 된다). 돌려주는 값: 로그 한 줄. 실패는 던진다 */
         String run(Step s) throws Exception;
-        /** 게스트 프로세스가 다 끝나기를 기다린다, 길어야 ms */
+        /** 게스트 프로세스가 끝나기를 기다린다 ({@link DeckQuit#awaited}), 길어야 ms */
         void awaitGuestExit(long ms) throws InterruptedException;
         void log(@NotShown("로그") String line);
         /** 한 단계의 실패 (예외는 로그에만) */
@@ -100,8 +100,8 @@ final class DeckQuit {
     }
 
     // ================= 게스트 프로세스 고르기 =================
-    /** {@code /proc} 의 프로세스 하나: 실제 uid 와 명령 줄 첫 인자 */
-    record Proc(int pid, int uid, String name) { }
+    /** {@code /proc} 의 프로세스 하나: 실제 uid, 명령 줄 첫 인자, SIGTERM 이 막혀 있는지({@link #deaf}) */
+    record Proc(int pid, int uid, String name, boolean deaf) { }
 
     /**
      * 시그널을 보낼 Deck uid 의 프로세스들 (pid 차례): 나(self)와 이름이 spare 인 것은 뺀다.
@@ -117,6 +117,25 @@ final class DeckQuit {
         }
         out.sort(null);
         return out;
+    }
+
+    /**
+     * 스스로 끝나기를 기다릴 것들. SIGTERM 이 막힌 것은 들을 수 없으니 기다리지 않고 바로 SIGKILL 로 간다: 앱이 띄운 게스트(소리, 게스트 adb 서버)는
+     * 막힌 채 떠서 (F-61), 하나만 남아도 늘 한도를 다 기다렸다. 컴포지터는 막혀 있어도 기다린다 — 시그널이 아니라 시킨 대로 데스크탑을 내리는 중이다
+     */
+    static List<Integer> awaited(List<Proc> all, int self, int uid, String compositor) {
+        List<Proc> hearing = new ArrayList<>();
+        for (Proc p : all) if (!p.deaf() || p.name().equals(compositor)) hearing.add(p);
+        return guests(hearing, self, uid, null);
+    }
+
+    /** {@code /proc/<pid>/status} 의 SigBlk(막은 시그널, 16진수)에 SIGTERM(15)이 있는지. 줄이 없거나 읽을 수 없으면 false: 기다린다 */
+    static boolean deaf(String status) {
+        for (String line : status.split("\n")) {
+            if (!line.startsWith("SigBlk:")) continue;
+            try { return (Long.parseUnsignedLong(line.substring(7).trim(), 16) >> 14 & 1) == 1; } catch (NumberFormatException e) { return false; }
+        }
+        return false;
     }
 
     /** {@code /proc/<pid>/status} 의 Uid 줄의 실제 uid. 없으면 -1 */

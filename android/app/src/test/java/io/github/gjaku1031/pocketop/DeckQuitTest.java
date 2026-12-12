@@ -117,12 +117,12 @@ class DeckQuitTest {
     // ================= 게스트 프로세스 고르기 =================
     private static final int DECK = 10345;
     private final List<DeckQuit.Proc> procs = List.of(
-            new DeckQuit.Proc(100, DECK, "io.github.gjaku1031.pocketop"),            // 나 (메인 프로세스)
-            new DeckQuit.Proc(200, DECK, "io.github.gjaku1031.pocketop:wayland"),    // 컴포지터: 제가 데스크탑을 내리고 내려간다
-            new DeckQuit.Proc(300, DECK, "/data/data/io.github.gjaku1031.pocketop/files/linuxfs/lib/ld-linux-aarch64.so.1"),
-            new DeckQuit.Proc(301, DECK, "bash"),
-            new DeckQuit.Proc(400, 2000, "app_process"),             // 셸 uid (경주 상주): Deck 이 시그널을 보낼 수 없다
-            new DeckQuit.Proc(500, 10200, "com.android.chrome"));
+            new DeckQuit.Proc(100, DECK, "io.github.gjaku1031.pocketop", false),            // 나 (메인 프로세스)
+            new DeckQuit.Proc(200, DECK, "io.github.gjaku1031.pocketop:wayland", false),    // 컴포지터: 제가 데스크탑을 내리고 내려간다
+            new DeckQuit.Proc(300, DECK, "/data/data/io.github.gjaku1031.pocketop/files/linuxfs/lib/ld-linux-aarch64.so.1", false),
+            new DeckQuit.Proc(301, DECK, "bash", false),
+            new DeckQuit.Proc(400, 2000, "app_process", false),             // 셸 uid (경주 상주): Deck 이 시그널을 보낼 수 없다
+            new DeckQuit.Proc(500, 10200, "com.android.chrome", false));
 
     @Test
     void SIGTERM_은_같은_uid_의_게스트에만_나와_컴포지터는_뺀다() {
@@ -132,6 +132,26 @@ class DeckQuitTest {
     @Test
     void SIGKILL_은_나만_빼고_같은_uid_전부() {
         assertEquals(List.of(200, 300, 301), DeckQuit.guests(procs, 100, DECK, null));
+    }
+
+    @Test
+    void SIGTERM_이_막힌_것은_기다리지_않고_컴포지터는_기다린다() {
+        List<DeckQuit.Proc> all = List.of(
+                new DeckQuit.Proc(100, DECK, "io.github.gjaku1031.pocketop", true),
+                new DeckQuit.Proc(200, DECK, "io.github.gjaku1031.pocketop:wayland", true),
+                new DeckQuit.Proc(300, DECK, "pulseaudio", true),
+                new DeckQuit.Proc(301, DECK, "bash", false),
+                new DeckQuit.Proc(400, 2000, "app_process", false));
+        assertEquals(List.of(200, 301), DeckQuit.awaited(all, 100, DECK, "io.github.gjaku1031.pocketop:wayland"));
+        assertEquals(List.of(200, 300, 301), DeckQuit.guests(all, 100, DECK, null), "강제로 끝낼 때는 막힌 것도 고른다");
+    }
+
+    @Test
+    void status_의_SigBlk_에서_SIGTERM_이_막혔는지() {
+        assertTrue(DeckQuit.deaf("Name:\tbash\nSigBlk:\t0000000000004000\nSigIgn:\t0000000000000000\n"));
+        assertTrue(DeckQuit.deaf("SigBlk:\tfffffffe7ffbfeff\n"));
+        assertFalse(DeckQuit.deaf("SigBlk:\t0000000000010200\nSigCgt:\t0000000000004000\n"), "처리기를 단 것은 막은 것이 아니다");
+        assertFalse(DeckQuit.deaf("Name:\tx\n"));
     }
 
     @Test

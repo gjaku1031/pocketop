@@ -143,7 +143,7 @@ final class AndroidDeckQuit implements DeckQuit.Device {
     @Override public void awaitGuestExit(long ms) throws InterruptedException {
         long until = System.currentTimeMillis() + ms;
         while (System.currentTimeMillis() < until) {
-            if (DeckQuit.guests(procs(), self, uid, null).isEmpty()) return;
+            if (DeckQuit.awaited(procs(), self, uid, wayland).isEmpty()) return;
             Thread.sleep(100);
         }
     }
@@ -166,7 +166,7 @@ final class AndroidDeckQuit implements DeckQuit.Device {
         List<DeckQuit.Proc> out = scan();
         List<android.app.ActivityManager.RunningAppProcessInfo> apps = app.getSystemService(android.app.ActivityManager.class).getRunningAppProcesses();
         if (apps != null) for (android.app.ActivityManager.RunningAppProcessInfo p : apps)
-            if (p.uid == uid && out.stream().noneMatch(x -> x.pid() == p.pid)) out.add(new DeckQuit.Proc(p.pid, p.uid, p.processName));
+            if (p.uid == uid && out.stream().noneMatch(x -> x.pid() == p.pid)) out.add(new DeckQuit.Proc(p.pid, p.uid, p.processName, false));
         return out;
     }
 
@@ -183,7 +183,7 @@ final class AndroidDeckQuit implements DeckQuit.Device {
                 byte[] cmd = Files.readAllBytes(new File("/proc/" + pid + "/cmdline").toPath());
                 int end = 0;
                 while (end < cmd.length && cmd[end] != 0) end++;
-                out.add(new DeckQuit.Proc(pid, DeckQuit.uid(status), new String(cmd, 0, end, StandardCharsets.UTF_8)));
+                out.add(new DeckQuit.Proc(pid, DeckQuit.uid(status), new String(cmd, 0, end, StandardCharsets.UTF_8), DeckQuit.deaf(status)));
             } catch (IOException | SecurityException e) {
                 // 그새 끝났거나 남의 프로세스다
             }
