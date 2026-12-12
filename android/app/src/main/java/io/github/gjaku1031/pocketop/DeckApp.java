@@ -74,7 +74,7 @@ public class DeckApp extends Application {
 
     /** 아무 스레드에서 */
     public synchronized io.github.gjaku1031.pocketop.guest.BackupRunner backups() {
-        if (backups == null) backups = new io.github.gjaku1031.pocketop.guest.BackupRunner(new AndroidBackupPort(this));
+        if (backups == null) backups = new io.github.gjaku1031.pocketop.guest.BackupRunner(new AndroidBackupPort(this), io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS);
         return backups;
     }
 

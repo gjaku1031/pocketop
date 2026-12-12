@@ -42,15 +42,23 @@ import java.util.zip.ZipInputStream;
  * <li>{@link Job#REFRESH}: deck-guest-setup 만 다시 (1단계가 끊겼거나 게스트 판이 올랐을 때).</li>
  * <li>2단계 {@link Job#DESKTOP}: 데스크탑 팩·DD-Turnip 받기 → 게스트 zstd 의 출력을 {@link TarExtract} 로 풀기 → deck-desktop-install.</li>
  * </ul>
- * 프로세스에 하나이고 한 번에 한 가지만 돈다. 부르는 쪽(디버그 인텐트·MCP)은 붙었다 떨어질 수 있어, 상태는 여기에 두고 그쪽은 읽기만 한다.
- * 앱이 죽으면 디스크의 표시({@link GuestState})를 보고 화면이 이어서 할 일을 고른다: 받던 파일은 이어받고, 스크립트는 다시 돌려도 된다.
+ * 그 밖에 {@link Job#DESKTOP_REMOVE}·{@link Job#CHROME} 은 게스트 스크립트 하나다 (#17).
+ * 프로세스에 하나이고 한 번에 한 가지만 돈다. 백업과도 겹치지 않는다 ({@link GuestWork}). 부르는 쪽(디버그 인텐트·MCP)은 붙었다 떨어질 수 있어, 상태는 여기에 두고 그쪽은 읽기만 한다.
+ * 앱이 죽으면 다음에 뜬 앱이 {@link #resume} 으로 이어서 한다 ({@link JobRecord}): 받던 파일은 이어받고, 스크립트는 다시 돌려도 된다.
  */
 public final class GuestInstall {
     private static final String TAG = "DeckGuestInstall";
     /** 화면에 보여 줄 로그 줄 수 (전체는 files/guest-install.log) */
     private static final int LOG_LINES = 400;
 
-    public enum Job { BASE, REFRESH, DESKTOP }
+    public enum Job {
+        BASE(R.string.job_name_base), REFRESH(R.string.ubuntu_refresh_title), DESKTOP(R.string.ubuntu_desktop_title),
+        DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title), CHROME(R.string.chrome_install_title);
+
+        private final int title;
+        Job(int title) { this.title = title; }
+        public String title() { return Texts.get(title); }
+    }
 
     /** 상태가 바뀌면 아무 스레드에서나 불린다 */
     public interface Listener { void onChanged(); }
@@ -88,7 +96,7 @@ public final class GuestInstall {
             Context app = c.getApplicationContext();
             // 긴 일이 도는 동안 프로세스가 살아 있게 (#510: 어떤 일이 긴지는 여기서 안다)
             GuestInstall g = new GuestInstall(app, () -> io.github.gjaku1031.pocketop.DeckService.keepAlive(app),
-                    r -> new Thread(r, "deck-guest-install").start());
+                    r -> new Thread(r, "deck-guest-install").start(), GuestWork.PROCESS);
             g.recoverInterruptedSwap();
             instance = g;   // 복구가 예외로 끝나면 다음 get 이 다시 해 본다
         }
@@ -102,6 +110,7 @@ public final class GuestInstall {
     private final ArrayDeque<String> log = new ArrayDeque<>();
     private final Runnable keepAlive;
     private final Executor worker;
+    private final GuestWork work;
     private volatile boolean stop;
     /** 일이 돌고 있다. 끝을 알리기 직전에 내린다 (스레드가 아직 살아 있는 동안 화면이 '도는 중'으로 읽지 않게) */
     private volatile boolean active;
@@ -118,10 +127,11 @@ public final class GuestInstall {
     private volatile GuestUsers users;
 
     /** @param keepAlive 긴 일을 시작할 때 한 번 (앱에서는 DeckService.keepAlive) · @param worker 일 하나를 돌리는 Executor (앱에서는 새 스레드) */
-    GuestInstall(Context app, Runnable keepAlive, Executor worker) {
+    GuestInstall(Context app, Runnable keepAlive, Executor worker, GuestWork work) {
         this.app = app;
         this.keepAlive = keepAlive;
         this.worker = worker;
+        this.work = work;
     }
 
     private void recoverInterruptedSwap() {
@@ -172,11 +182,31 @@ public final class GuestInstall {
     // ================= 시작 · 멈춤 =================
     /**
      * @param keepHome BASE 에서만: 이미 있는 rootfs 를 갈아 끼울 때 /home/ubuntu 를 새 rootfs 로 옮긴다 ('다시 설치'). 거짓이면 전부 지운다 ('초기화')
-     * @return 이미 다른 일이 돌고 있으면 false
+     * @return 이미 다른 일(백업 포함, {@link GuestWork})이 돌고 있으면 false
      */
-    public synchronized boolean start(Job j, boolean keepHome) {
+    public boolean start(Job j, boolean keepHome) { return start(new JobRecord(j, keepHome, 1)); }
+
+    /** 일하다 프로세스가 죽어 남은 일이 있으면 이어서 한다. 앱이 뜰 때 한 번 */
+    public void resume() {
+        JobRecord left = JobRecord.read(app.getFilesDir());
+        if (left == null || active) return;
+        if (left.tries() >= JobRecord.MAX_TRIES) {
+            JobRecord.clear(app.getFilesDir());
+            job = left.job();
+            error = Texts.get(R.string.install_gave_up);
+            Log.w(TAG, left + ": 더 이어서 하지 않음");
+            changed();
+            return;
+        }
+        Log.i(TAG, "끊긴 일을 이어서: " + left);
+        start(new JobRecord(left.job(), left.keepHome(), left.tries() + 1));
+    }
+
+    private synchronized boolean start(JobRecord rec) {
+        Job j = rec.job();
         if (active) return false;
         keepAlive.run();   // active 를 올리기 전에: 여기서 예외가 나도 '도는 중'으로 박히지 않게
+        if (!work.take(j.title)) return false;
         active = true;
         job = j;
         stop = false;
@@ -185,7 +215,7 @@ public final class GuestInstall {
         step = NO_STEP;
         done = total = 0;
         log.clear();
-        worker.execute(() -> run(j, keepHome));
+        worker.execute(() -> run(rec));
         return true;
     }
 
@@ -246,9 +276,11 @@ public final class GuestInstall {
         if (p != null) p.destroy();
     }
 
-    private void run(Job j, boolean keepHome) {
+    private void run(JobRecord rec) {
+        Job j = rec.job();
         try (PrintWriter w = new PrintWriter(new FileOutputStream(logFile(), false), true)) {
             logFile = w;
+            rec.write(app.getFilesDir());
             line("== " + Texts.get(R.string.install_begin, j, io.github.gjaku1031.pocketop.BuildConfig.VERSION_NAME));
             Recovered r = recoverSwap(app.getFilesDir(), true);
             if (r != Recovered.NONE) line("   " + Texts.get(R.string.install_recovered, r));
@@ -260,9 +292,20 @@ public final class GuestInstall {
                 throw new ShownFailure(Texts.get(R.string.install_restored));
             }
             switch (j) {
-                case BASE: base(keepHome); break;
+                case BASE:
+                    // 새 rootfs 가 이미 들어간 뒤에 끊겼다: 처음부터 다시 하지 않고 그 뒤만
+                    if (rec.tries() > 1 && r != Recovered.NONE && LinuxRuntime.available()) guestSetup(); else base(rec);
+                    break;
                 case REFRESH: guestSetup(); break;
                 case DESKTOP: desktop(); break;
+                case DESKTOP_REMOVE:
+                    step(ShownText.of(R.string.install_removing_desktop));
+                    guest("/usr/local/sbin/deck-desktop-remove");
+                    break;
+                case CHROME:
+                    step(ShownText.of(R.string.install_chrome));
+                    guest("/usr/local/sbin/deck-chrome-install", "--agreed");
+                    break;
             }
             finishedOk = true;
             line("== " + Texts.get(R.string.install_end));
@@ -276,17 +319,20 @@ public final class GuestInstall {
             Log.e(TAG, j + " 실패", e);
             line("!! " + error);   // 이 로그 칸·guest-install.log 도 화면에 보인다: 사용자 글로, 원문은 위 Log.e 에 (#288)
         } finally {
+            JobRecord.clear(app.getFilesDir());
             logFile = null;
             guestProcess = null;
             step = NO_STEP;
             total = 0;
             active = false;
+            work.free();
             changed();
         }
     }
 
     // ================= 1단계 =================
-    private void base(boolean keepHome) throws IOException {
+    private void base(JobRecord rec) throws IOException {
+        boolean keepHome = rec.keepHome();
         File files = app.getFilesDir();
         File root = LinuxRuntime.root(), fresh = new File(files, "linuxfs.new"), old = new File(files, OLD);
         needFree(GuestManifest.STAGE1_FREE);
@@ -337,6 +383,7 @@ public final class GuestInstall {
         if (hadOld) onMain(GuestUsers::stop, Texts.get(R.string.install_users_stopped));
         try {
             if (hadOld) {
+                stopGuest(root);
                 Files.write(mark.toPath(), (keepHome ? KEEP_HOME : WIPE).getBytes(StandardCharsets.UTF_8));
                 if (!root.renameTo(old)) {
                     Files.delete(mark.toPath());
@@ -353,6 +400,7 @@ public final class GuestInstall {
                 Files.delete(mark.toPath());
             }
             LinuxRuntime.rootReplaced();
+            new JobRecord(Job.REFRESH, true, rec.tries()).write(files);   // 이 뒤에 끊기면 남은 것은 이것뿐이다
         } finally {
             // 새 rootfs 에서 다시 띄운다 (로컬 셸은 bash 로 바로, herdr 는 deck-guest-setup 이 ssh 를 깔 때까지 3초마다 다시 붙는다)
             if (hadOld) onMain(GuestUsers::resume, null);
@@ -360,6 +408,19 @@ public final class GuestInstall {
         tar.delete();
 
         guestSetup();
+    }
+
+    /** 쓰던 rootfs 의 프로그램이 모두 끝난 것을 확인한다. 끝나지 않는 것이 있으면 갈아 끼우지 않는다 */
+    private void stopGuest(File root) throws IOException {
+        try {
+            java.util.Set<Integer> left = new GuestStop(java.nio.file.Paths.get("/proc"), root, android.os.Process::sendSignal, Thread::sleep).await();
+            if (left.isEmpty()) return;
+            Log.w(TAG, "끝나지 않은 게스트 프로그램: " + left);
+            throw new ShownFailure(Texts.get(R.string.install_guest_alive, left.size()));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("게스트가 끝나기를 기다리다 끊김", e);
+        }
     }
 
     /** 1단계가 옛 rootfs 를 바꿔 넣는 중이라는 표시 (files/ 기준). 내용은 {@link #KEEP_HOME} 또는 {@link #WIPE} */
@@ -521,7 +582,7 @@ public final class GuestInstall {
     // ================= 도구 =================
     private interface UsersCall { void call(GuestUsers u); }
 
-    /** 달린 {@link GuestUsers} 를 메인 스레드에서 부르고 끝나기를 기다린다 (5초까지). 데스크탑을 내리는 시간도 조금 준다 */
+    /** 달린 {@link GuestUsers} 를 메인 스레드에서 부르고 끝나기를 기다린다 (5초까지) */
     private void onMain(UsersCall c, String what) {
         GuestUsers u = users;
         if (u == null) return;
@@ -539,8 +600,6 @@ public final class GuestInstall {
             boolean ok = done.await(5, java.util.concurrent.TimeUnit.SECONDS);
             if (what == null) return;
             line("   " + (ok ? what : Texts.get(R.string.install_users_no_answer, what)));
-            // 컴포지터 프로세스(:wayland)와 그 밑의 데스크탑 프로그램이 내려갈 시간
-            Thread.sleep(2000);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.IOException;
@@ -19,6 +20,21 @@ public final class GuestCommands {
         boolean startRefresh();
         /** 데스크탑 설치(2단계)를 시작한다. 이미 다른 일이 돌면 false */
         boolean startDesktop();
+        /** 데스크탑 지우기를 시작한다. 이미 다른 일이 돌면 false */
+        boolean startDesktopRemove();
+        /** Chrome 설치를 시작한다 (약관 동의는 명령이 이미 받았다). 이미 다른 일이 돌면 false */
+        boolean startChrome();
+        /** 데스크탑을 내린다 / 내린 것을 다시 띄운다 */
+        void closeDesktop();
+        void reopenDesktop();
+        /** 우분투를 만지는 일이 돌고 있으면 그 이름 (백업 포함), 아니면 null */
+        String busy();
+        boolean installed();
+        boolean hasDesktop();
+        /** 데스크탑을 깔 때 적은 패키지 목록이 있어 지울 수 있다 */
+        boolean desktopRemovable();
+        /** 용량 한 줄 (재는 데 몇 초 걸린다) */
+        String size();
         boolean running();
         /** 지금 단계와 진행 (사람이 읽는 글) */
         String step();
@@ -35,41 +51,92 @@ public final class GuestCommands {
 
     private GuestCommands() { }
 
-    public static void add(Commands cs, Port port, Jobs jobs) {
+    public static void add(Commands cs, Port port, Jobs jobs, UbuntuFacts facts) {
         cs.add(Command.of("ubuntu_status", Texts.get(R.string.ubuntu_status_title))
                 .desc(Texts.get(R.string.ubuntu_status_desc))
                 .readOnly()
-                .body(call -> Reply.ok(port.status())));
+                .body(call -> Reply.ok(port.status() + "\n" + port.size() + "\n" + Texts.get(R.string.ubuntu_last_backup, facts.lastBackup()))));
         cs.add(Command.of("ubuntu_refresh", Texts.get(R.string.ubuntu_refresh_title))
                 .desc(Texts.get(R.string.ubuntu_refresh_desc))
+                .optBool("close_desktop", Texts.get(R.string.ubuntu_refresh_arg))
                 .task()
-                .body(call -> wait(port, call, port.startRefresh(), Texts.get(R.string.ubuntu_refresh_title))));
+                .check(call -> cannot(port, true))
+                .body(call -> {
+                    boolean close = call.bool("close_desktop", false);
+                    if (close) port.closeDesktop();
+                    try { return wait(port, call, port.startRefresh(), Texts.get(R.string.ubuntu_refresh_title)); }
+                    finally { if (close) port.reopenDesktop(); }
+                }));
         cs.add(Command.of("ubuntu_desktop_install", Texts.get(R.string.ubuntu_desktop_title))
                 .desc(Texts.get(R.string.ubuntu_desktop_desc))
                 .task()
+                .check(call -> cannot(port, true))
                 .body(call -> wait(port, call, port.startDesktop(), Texts.get(R.string.ubuntu_desktop_title))));
+        cs.add(Command.of("ubuntu_desktop_remove", Texts.get(R.string.ubuntu_desktop_remove_title))
+                .desc(Texts.get(R.string.ubuntu_desktop_remove_desc))
+                .dangerous()
+                .scheduled()
+                .check(call -> {
+                    String why = cannot(port, true);
+                    if (why != null) return why;
+                    if (!port.hasDesktop() && !port.desktopRemovable()) return Texts.get(R.string.ubuntu_no_desktop);
+                    return port.desktopRemovable() ? null : Texts.get(R.string.ubuntu_desktop_old);
+                })
+                .warn(call -> Texts.get(R.string.ubuntu_desktop_remove_warn) + closes(facts))
+                .body(call -> jobs.schedule(Texts.get(R.string.ubuntu_desktop_remove_title), job -> {
+                    port.closeDesktop();
+                    try { return finish(port, job, port.startDesktopRemove() ? null : Texts.get(R.string.ubuntu_busy, port.status())); }
+                    finally { port.reopenDesktop(); }
+                })));
+        // Chrome 의 약관은 사람이 폰에서 읽고 동의해야 한다 (결정 93). 허용 모달이 그 자리다: MCP 로 불러도 Claude 가 대신 동의하지 못한다
+        cs.add(Command.of("chrome_install", Texts.get(R.string.chrome_install_title))
+                .desc(Texts.get(R.string.chrome_install_desc))
+                .dangerous()
+                .task()
+                .check(call -> {
+                    String why = cannot(port, true);
+                    return why != null ? why : port.hasDesktop() ? null : Texts.get(R.string.chrome_needs_desktop);
+                })
+                .warn(call -> Texts.get(R.string.chrome_install_warn))
+                .body(call -> wait(port, call, port.startChrome(), Texts.get(R.string.chrome_install_title))));
         cs.add(Command.of("ubuntu_replace", Texts.get(R.string.ubuntu_replace_title))
                 .desc(Texts.get(R.string.ubuntu_replace_desc))
                 .bool("keep_home", Texts.get(R.string.ubuntu_replace_arg))
                 .dangerous()
                 .scheduled()
+                .check(call -> cannot(port, false))
+                .warn(call -> !port.installed() ? Texts.get(R.string.ubuntu_replace_warn_none)
+                        : Texts.get(call.bool("keep_home", true) ? R.string.ubuntu_replace_warn_keep : R.string.ubuntu_replace_warn_wipe, facts.lastBackup()) + closes(facts))
                 .body(call -> {
                     boolean keep = call.bool("keep_home", true);
                     String title = keep ? Texts.get(R.string.ubuntu_reinstall) : Texts.get(R.string.ubuntu_reset);
                     return jobs.schedule(title, job -> {
-                        String refused = port.startReplace(keep);
-                        if (refused != null) throw new io.github.gjaku1031.pocketop.failure.ShownFailure(refused);
-                        String last = "";
-                        while (port.running()) {
-                            String s = port.step();
-                            if (!s.equals(last)) { job.note(s); last = s; }
-                            Thread.sleep(1000);
-                        }
-                        String err = port.error();
-                        if (err != null) throw new io.github.gjaku1031.pocketop.failure.ShownFailure(err);
-                        return port.status();
+                        return finish(port, job, port.startReplace(keep));
                     });
                 }));
+    }
+
+    /** 지금 할 수 없는 까닭. 할 수 있으면 null */
+    private static String cannot(Port port, boolean needsUbuntu) {
+        if (needsUbuntu && !port.installed()) return Texts.get(R.string.install_need_ubuntu);
+        String busy = port.busy();
+        return busy == null ? null : Texts.get(R.string.ubuntu_work_busy, busy);
+    }
+
+    private static String closes(UbuntuFacts facts) { return facts.desktopOpen() ? "\n" + Texts.get(R.string.ubuntu_closes) : ""; }
+
+    /** 예약한 일에서: 시작하지 못했으면(refused) 그 까닭으로 실패하고, 시작했으면 끝날 때까지 진행을 적는다 */
+    private static String finish(Port port, Jobs.Job job, String refused) throws ShownFailure, InterruptedException {
+        if (refused != null) throw new ShownFailure(refused);
+        String last = "";
+        while (port.running()) {
+            String s = port.step();
+            if (!s.equals(last)) { job.note(s); last = s; }
+            Thread.sleep(1000);
+        }
+        String err = port.error();
+        if (err != null) throw new ShownFailure(err);
+        return port.status();
     }
 
     /** 시작한 일이 끝날 때까지 진행을 알리며 기다린다 */
@@ -85,6 +152,6 @@ public final class GuestCommands {
         }
         String err = port.error();
         if (err != null) return Reply.fail(Texts.get(R.string.ubuntu_failed, what, err, port.logTail(15)));
-        return Reply.ok(Texts.get(R.string.ubuntu_done, what, port.status()));
+        return Reply.ok(Texts.get(R.string.ubuntu_done, what, call.byHand() ? "" : port.status()).trim());
     }
 }

@@ -117,7 +117,9 @@ public final class PhoneModal {
         countView = text(count(), 13, Theme.SUBTEXT0, false);
         card.addView(countView);
         card.addView(text(r.title(), 20, Theme.TEXT, true));
-        card.addView(scroll(text(r.body(), 15, Theme.SUBTEXT0, false)));
+        TextView body = text(r.body(), 15, Theme.SUBTEXT0, false);
+        if (r.kind() == DeckRequest.Kind.APPROVE && android.text.util.Linkify.addLinks(body, android.text.util.Linkify.WEB_URLS)) body.setLinkTextColor(Theme.BLUE);   // 약관 (#17)
+        card.addView(scroll(body));
         if (r.kind() == DeckRequest.Kind.SHOW) {
             TextView code = text(r.big(), 56, Theme.TEXT, true);
             code.setGravity(Gravity.CENTER);

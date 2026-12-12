@@ -36,8 +36,8 @@ public final class FakeBackupPort implements BackupRunner.Port {
         did.add("settle");
         if (settleInterrupted) throw new InterruptedException();
     }
-    @Override public String export(char[] password, Consumer<String> progress) throws IOException {
-        did.add("export " + new String(password));
+    @Override public String export(char[] password, String picked, Consumer<String> progress) throws IOException {
+        did.add("export " + new String(password) + (picked == null ? "" : " → " + picked));
         if (exportWork != null) return exportWork.run(progress);
         progress.accept("담는 중");
         return "다운로드/Pocketop/b.deckbak";
@@ -47,6 +47,7 @@ public final class FakeBackupPort implements BackupRunner.Port {
         if (guestPath.equals("/없는")) throw new ShownFailure("파일이 없어요: " + guestPath);
         return source(guestPath.isEmpty() ? "가장 최근 백업" : guestPath);
     }
+    @Override public BackupRunner.Source picked(String uri) { return source(uri); }
     @Override public BackupRunner.Source lastExport() {
         if (lastExportFails != null) throw lastExportFails;
         return last;

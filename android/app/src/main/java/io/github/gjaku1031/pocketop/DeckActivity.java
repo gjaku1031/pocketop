@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -650,6 +651,38 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         if (blocked != null) toast(PhoneHeadline.Toast.WARN, blocked);
         else session.headline().progress(QUIT_PROGRESS, Texts.get(R.string.deck_quitting));
         return blocked;
+    }
+
+    /** 데스크탑이 떠 있다 (모니터에서 연 프로그램이 있을 수 있다, 결정 71). 메인 스레드 */
+    boolean desktopOpen() { return session.apps().hold() == null && gui.desktopUp(); }
+
+    private static final int PICK_BACKUP = 71, PICK_RESTORE = 72;
+
+    /** 백업 파일을 시스템 파일 창에서 고른다 (#17): 만들 자리나 복원할 파일 */
+    void pickBackup(boolean restore) {
+        Intent i = new Intent(restore ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(restore ? "*/*" : "application/octet-stream");   // .deckbak 은 시스템이 모르는 종류라 열 때는 거르지 않는다
+        if (!restore) i.putExtra(Intent.EXTRA_TITLE, io.github.gjaku1031.pocketop.guest.Backup.newName());
+        try {
+            startActivityForResult(i, restore ? PICK_RESTORE : PICK_BACKUP);
+        } catch (android.content.ActivityNotFoundException e) {
+            Log.w(TAG, "시스템 파일 창이 없음", e);
+            toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.backup_no_picker));
+        }
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        android.net.Uri u = data == null ? null : data.getData();
+        if (result != RESULT_OK || u == null || request != PICK_BACKUP && request != PICK_RESTORE) return;
+        try {
+            // 고른 권한은 이 화면이 사라지면 없어진다: 몇 분 걸리는 일과 종료 때로 미룬 일, 마지막 백업이 아직 있는지 보는 일까지 남게
+            getContentResolver().takePersistableUriPermission(u, request == PICK_RESTORE ? Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    : Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (SecurityException e) {
+            Log.w(TAG, "고른 파일의 권한을 오래 쥐지 못함", e);
+        }
+        deck.picked(request == PICK_RESTORE, u);
     }
 
     /** 다시 설치 동안 데스크탑을 내린다: 모니터는 그 까닭의 안내. 메인 스레드. 짝은 {@link #releaseDesktop} ({@link MonitorApps#hold}) */

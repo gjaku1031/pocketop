@@ -522,7 +522,7 @@ class DebugCommandsTest {
 
     // ---- gui export·restoretest 가 백업 진행 module 을 잡고 놓는 길 (#480) ----
     final io.github.gjaku1031.pocketop.guest.FakeBackupPort backupPort = new io.github.gjaku1031.pocketop.guest.FakeBackupPort();
-    final io.github.gjaku1031.pocketop.guest.BackupRunner backups = new io.github.gjaku1031.pocketop.guest.BackupRunner(backupPort);
+    final io.github.gjaku1031.pocketop.guest.BackupRunner backups = new io.github.gjaku1031.pocketop.guest.BackupRunner(backupPort, new io.github.gjaku1031.pocketop.guest.GuestWork());
     /** 시험의 뒷 스레드: 바로 돌린다 */
     final DebugWords.Spawn now = (name, r) -> r.run();
 

@@ -144,8 +144,8 @@ final class DeckMcp {
         LogCommands.add(commands, new LogPort());
         FileCommands.add(commands, new FilePort(), jobs);
         UpdateCommands.add(commands, new UpdatePort(), jobs);
-        GuestCommands.add(commands, new GuestPort(), jobs);
-        BackupCommands.add(commands, ((DeckApp) app).backups(), this::restartDeck, jobs);
+        GuestCommands.add(commands, new GuestPort(), jobs, facts);
+        BackupCommands.add(commands, ((DeckApp) app).backups(), this::restartDeck, jobs, facts);
         MoonlightCommands.add(commands, new MoonlightPort());
         PacesetterCommands.add(commands, new PacesetterPort());
         AlertCommands.add(commands, new AlertPort());
@@ -159,11 +159,20 @@ final class DeckMcp {
             // 지난 프로세스가 예약한 일의 끝 (업데이트 설치·가져오기는 Deck 을 다시 띄운다): 폰 머리줄과 deck_status 에
             String done = jobs.load(BuildConfig.VERSION_CODE);
             if (done != null) main.post(() -> { announce = done; announce(); });
+            // 앞 프로세스가 하다 죽은 우분투 일 (#17): 설치는 이어서 하고, 백업은 안 됐다고 알린다
+            if (io.github.gjaku1031.pocketop.guest.LastBackup.interrupted(app)) ((DeckApp) app).backups().interrupted();
+            GuestInstall.get(app).resume();
         });
     }
 
     /** 예약했거나 도는 일의 제목 (#301 {@link Jobs#running}), 없으면 null. 종료 타일이 그동안 끄지 않는다 (#496) */
     String runningJob() { return jobs.running(); }
+
+    /** 지금 화면의 머리줄에 알린다. 화면이 없으면 버린다. 아무 스레드에서나 */
+    void tell(PhoneHeadline.Toast kind, String text) { main.post(() -> { if (activity != null) activity.toast(kind, text); }); }
+
+    /** 종료 타일과 같은 길로 끈다 (메인 스레드). 화면이 없으면 끌 길이 없어 그대로 둔다 */
+    void quitDeck() { if (activity != null) activity.quitDeck(true); }
 
     /** 화면이 세션에 붙었다 (메인 스레드) */
     void attach(DeckActivity a) {
@@ -241,8 +250,9 @@ final class DeckMcp {
         return GuestPath.host(LinuxRuntime.root(), "/home/" + LinuxRuntime.USER, new File("/storage/emulated/0"), guestPath);
     }
 
-    /** Deck 을 내렸다 다시 띄운다 (가져온 설정·우분투로 새로 시작). 돌아오지 않는다 */
+    /** Deck 을 내렸다 다시 띄운다 (가져온 설정·우분투로 새로 시작). 종료하면서 한 복원이 아니면 돌아오지 않는다 */
     private void restartDeck() {
+        if (QuitLater.of(app).instead()) return;
         android.content.Intent i = app.getPackageManager().getLaunchIntentForPackage(app.getPackageName());
         if (i != null) {
             i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
@@ -519,6 +529,14 @@ final class DeckMcp {
     }
 
     // ================= 우분투 =================
+    private final io.github.gjaku1031.pocketop.mcp.UbuntuFacts facts = new io.github.gjaku1031.pocketop.mcp.UbuntuFacts() {
+        @Override public String lastBackup() {
+            return io.github.gjaku1031.pocketop.guest.LastBackup.text(io.github.gjaku1031.pocketop.guest.LastBackup.at(app), System.currentTimeMillis(), java.time.ZoneId.systemDefault());
+        }
+        @Override public boolean desktopOpen() { return onMain(() -> activity != null && activity.desktopOpen()); }
+        @Override public String fileName(String picked) { return io.github.gjaku1031.pocketop.guest.Backup.displayName(app, android.net.Uri.parse(picked)); }
+    };
+
     private final class GuestPort implements GuestCommands.Port {
         private GuestInstall gi() { return GuestInstall.get(app); }
 
@@ -531,13 +549,17 @@ final class DeckMcp {
 
         @Override public boolean startRefresh() { return start(GuestInstall.Job.REFRESH); }
         @Override public boolean startDesktop() { return start(GuestInstall.Job.DESKTOP); }
+        @Override public boolean startDesktopRemove() { return start(GuestInstall.Job.DESKTOP_REMOVE); }
+        @Override public boolean startChrome() { return start(GuestInstall.Job.CHROME); }
+        @Override public void closeDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().hold(R.string.notice_changing_ubuntu, null); }); }
+        @Override public void reopenDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().release(R.string.notice_changing_ubuntu); }); }
+        @Override public String busy() { return io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.now(); }
+        @Override public boolean installed() { return LinuxRuntime.available(); }
+        @Override public boolean hasDesktop() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopUsable(); }
+        @Override public boolean desktopRemovable() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopRemovable; }
+        @Override public String size() { return io.github.gjaku1031.pocketop.guest.GuestSize.text(LinuxRuntime.root(), gi().freeBytes()); }
         @Override public boolean running() { return gi().running(); }
-
-        @Override public String step() {
-            GuestInstall g = gi();
-            long total = g.total();
-            return g.step() + (total > 0 ? " " + g.done() * 100 / total + "%" : "");
-        }
+        @Override public String step() { return UbuntuInfo.progress(gi()); }
 
         @Override public String error() { return gi().error(); }
 
