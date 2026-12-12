@@ -146,7 +146,7 @@ public final class Catalog {
         try {
             String head = source.head();
             if (!head.equals(stored.head)) {
-                byte[] index = source.file(head, INDEX), signature = source.file(head, SIGNATURE), list = source.file(head, COMMUNITY);
+                byte[] index = source.file(head, INDEX), signature = source.file(head, SIGNATURE);
                 CatalogCache.Stored next = new CatalogCache.Stored();
                 next.index = stored.index;
                 next.signature = stored.signature;
@@ -159,12 +159,14 @@ public final class Catalog {
                     Log.w(TAG, "새 공식 목록을 쓰지 않음 (" + e.reason + "). 마지막 것을 지킨다", e);
                     problem = e;
                 }
+                // 커뮤니티 목록의 탈이 공식 목록을 막지 않게 따로 받는다: 거기에는 누구나 오르고, 공식 목록에는 내린 확장의 경고가 있다
                 try {
+                    byte[] list = source.file(head, COMMUNITY);
                     if (list != null) {
                         community = ExtensionList.parse(list, false);
                         next.community = list;
                     }
-                } catch (CatalogFailure e) {
+                } catch (IOException e) {
                     Log.w(TAG, "새 커뮤니티 목록을 쓰지 않음", e);
                     if (problem == null) problem = e;
                 }

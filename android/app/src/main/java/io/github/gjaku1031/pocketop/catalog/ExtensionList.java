@@ -13,7 +13,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 목록 하나 (index.json 또는 community.json). 꼴은 extensions/schema/index-v1.schema.json, 검사는 CI 가 이미 했다.
+ * 목록 하나 (index.json 또는 community.json). 꼴은 extensions/schema/index-v1.schema.json 에 항목마다 manifest 가 더 있는 것이다
+ * (커뮤니티에는 tag 도, 규격 2장 "목록"). 검사는 CI 가 이미 했다 (tools/ci/ext-index.py).
  * 읽지 못하는 항목 하나 때문에 마켓이 비지 않게 그 항목만 뺀다. 맨 위의 꼴({@code format})이 이 앱이 아는 것이 아니면 통째로 거절한다.
  */
 public final class ExtensionList {

@@ -32,15 +32,16 @@ class CatalogTest {
     private static final class FakeSource implements CatalogSource {
         String head = "c1";
         final Map<String, byte[]> files = new HashMap<>();
-        IOException broken;
+        IOException broken, brokenCommunity;
         int downloads;
 
         @Override public String head() throws IOException {
             if (broken != null) throw broken;
             return head;
         }
-        @Override public byte[] file(String commit, String name) {
+        @Override public byte[] file(String commit, String name) throws IOException {
             downloads++;
+            if (brokenCommunity != null && name.equals(Catalog.COMMUNITY)) throw brokenCommunity;
             return files.get(name);
         }
         @Override public InputStream archive(Repository r, String commit) { throw new AssertionError("목록만 받아야 함"); }
@@ -173,6 +174,22 @@ class CatalogTest {
         Catalog.View v = open().refresh();
         assertSame(source.broken, v.problem);
         assertEquals("ssh 1.0.0", ids(v.official()));
+    }
+
+    @Test void 커뮤니티_목록을_받지_못해도_공식_목록은_새것을_쓴다() throws Exception {
+        publish("c1", 100, entry("ssh", "1.0.0", HOME));
+        Catalog c = open();
+        c.refresh();
+        publish("c2", 200, entry("ssh", "2.0.0", HOME));
+        source.brokenCommunity = new CatalogFailure(CatalogFailure.Reason.SERVER, "너무 큰 답");
+        Catalog.View v = c.refresh();
+        assertSame(source.brokenCommunity, v.problem);
+        assertEquals("ssh 2.0.0", ids(v.official()));
+        assertEquals("alice.note 1.0.0", ids(v.community()));   // 마지막으로 받은 것
+        assertEquals("ssh 2.0.0", ids(open().view().official()));
+
+        source.brokenCommunity = null;   // 다 받지 못한 커밋이라 다음에 다시 받는다
+        assertNull(c.refresh().problem);
     }
 
     @Test void 캐시_파일이_바뀌었으면_쓰지_않는다() throws Exception {
