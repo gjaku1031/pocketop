@@ -159,13 +159,13 @@ public final class TarExtract {
             Path parent = dest.getParent();
             if (parent != null) safeDir(parent);
             if (Files.isDirectory(dest, LinkOption.NOFOLLOW_LINKS)) {
-                if (!keepExisting) dirs.add(new Object[]{dest, mode, mtime});
+                if (!keepExisting) dirs.add(new Object[]{dest.toRealPath(), mode, mtime});
             } else if (Files.exists(dest, LinkOption.NOFOLLOW_LINKS)) {
                 // 폴더 자리에 다른 것(예: usr-merge 뒤의 심링크 lib -> usr/lib)이 있으면 그것을 따른다
                 if (!Files.isDirectory(dest)) throw new IOException("폴더 자리에 파일이 있음: " + mapped);
             } else {
                 Files.createDirectory(dest);
-                dirs.add(new Object[]{dest, mode, mtime});
+                dirs.add(new Object[]{dest.toRealPath(), mode, mtime});   // 윗폴더인 심링크가 나중에 바뀌어도 방금 만든 이 폴더다
                 result.written++;
             }
             skip(padded(isData(type) ? size : 0));
@@ -190,6 +190,7 @@ public final class TarExtract {
             String target = type == '1' ? relative(root.resolve(clean(link)), parent) : symlinkTarget(link, parent);
             Path tmp = parent.resolve(TMP);
             Files.deleteIfExists(tmp);
+            if (exists) checked.clear();   // 확인해 둔 심링크가 다른 곳을 가리키게 될 수 있다
             Files.createSymbolicLink(tmp, tmp.getFileSystem().getPath(target));
             Files.move(tmp, dest, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             result.written++;
@@ -234,10 +235,15 @@ public final class TarExtract {
     /**
      * 풀 곳의 폴더를 만들고, 심링크를 따라가도 rootfs 안인지 확인한다.
      * (tar 가 밖을 가리키는 심링크를 먼저 만들고 그 아래에 파일을 쓰게 하는 것을 막는다)
+     * 윗폴더부터 한 칸씩 한다: 한 번에 만들고 나서 보면 그때는 이미 밖에 빈 폴더가 생겨 있다
      */
     private void safeDir(Path dir) throws IOException {
         if (checked.contains(dir)) return;
-        Files.createDirectories(dir);
+        if (!dir.equals(root)) {
+            safeDir(dir.getParent());
+            if (!Files.exists(dir, LinkOption.NOFOLLOW_LINKS)) Files.createDirectory(dir);
+            else if (!Files.isDirectory(dir)) throw new IOException("폴더 자리에 파일이 있음: " + root.relativize(dir));
+        }
         if (!dir.toRealPath().startsWith(realRoot)) throw new IOException("rootfs 밖으로 나가는 경로: " + root.relativize(dir));
         checked.add(dir);
     }

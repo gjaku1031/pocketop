@@ -115,6 +115,30 @@ class TarExtractTest {
         assertTrue(outside.mkdirs());
         assertThrows(IOException.class, () -> TarExtract.extract(new TarBuilder().symlink("./leak", "../outside").file("./leak/evil", 0644, "x").stream(), root(), false, null, null));
         assertEquals(0, outside.list().length);
+        for (String at : new String[] {"./leak2/a/b/c", "./leak2/a/b/"}) {   // 막기 전에 밖에 폴더부터 만들지 않는다 (PR #118 리뷰)
+            TarBuilder tar = new TarBuilder().symlink("./leak2", "../outside");
+            assertThrows(IOException.class, () -> TarExtract.extract((at.endsWith("/") ? tar.dir(at, 0755) : tar.file(at, 0644, "x")).stream(), root(), false, null, null));
+            assertEquals(0, outside.list().length, at);
+        }
+        assertThrows(IOException.class, () -> TarExtract.extract(new TarBuilder().symlink("./none", "../not-there").file("./none/a/x", 0644, "x").stream(), root(), false, null, null));
+        assertFalse(Files.exists(tmp.resolve("not-there")), "끝이 없는 심링크 너머도");
+    }
+
+    /** 한 번 확인한 심링크를 같은 tar 가 다른 곳으로 바꿔도 그 너머에 쓰지 않는다 */
+    @Test void 풀다가_바꿔_단_심링크로도_밖에_쓰지_못한다() throws IOException {
+        Path outside = Files.createDirectories(tmp.resolve("outside"));
+        assertThrows(IOException.class, () -> TarExtract.extract(new TarBuilder().dir("./in/", 0755).symlink("./l", "in").file("./l/a", 0644, "x")
+                .symlink("./l", "../outside").file("./l/b", 0644, "x").stream(), root(), false, null, null));
+        assertEquals("x", read("in/a"));
+        assertEquals(0, outside.toFile().list().length);
+    }
+
+    @Test void 폴더의_권한과_시각은_만든_그_폴더에만_맞춘다() throws IOException {
+        Path outside = Files.createDirectories(tmp.resolve("outside/sub"));
+        java.nio.file.attribute.FileTime before = Files.getLastModifiedTime(outside);
+        TarExtract.extract(new TarBuilder().dir("./in/", 0755).symlink("./l", "in").dir("./l/sub/", 0700).symlink("./l", "../outside").stream(), root(), false, null, null);
+        assertTrue(Files.isDirectory(root().toPath().resolve("in/sub")));
+        assertEquals(before, Files.getLastModifiedTime(outside));
     }
 
     @Test void 깨진_헤더와_잘린_tar_를_거부한다() {

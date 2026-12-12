@@ -315,7 +315,7 @@ class NoticesTest {
     }
 
     private static DeckRequest listed(String title) {
-        return DeckRequest.approve(title, "", new DeckRequest.Checklist(null, "늘", List.of(new DeckRequest.Group("명령", List.of("a", "b"), true))));
+        return DeckRequest.approve(title, "", new DeckRequest.Checklist("무엇", null, "늘", List.of(new DeckRequest.Group("명령", List.of("a", "b"), true))));
     }
 
     @Test void 긴_목록은_끝을_본_뒤에만_허용을_받는다() {

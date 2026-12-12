@@ -8,7 +8,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.zip.GZIPInputStream;
 
-/** 묶음 하나가 든 tar.gz 를 푼다. 푼 것이 묶음의 규칙에 맞는지(링크, 이름, 크기)는 {@link Bundle#open} 이 본다 */
+/**
+ * 묶음 하나가 든 tar.gz 를 푼다. 푼 것이 묶음의 규칙에 맞는지(링크, 이름, 크기)는 {@link Bundle#open} 이 본다.
+ * TODO(#38): 목록의 묶음을 받는 쪽(#37 의 BundleFetch)도 풀기와 해시를 따로 한다. 둘을 하나로 합친다
+ */
 final class BundleArchive {
     /** 푼 tar 의 상한: 묶음의 상한에 파일마다 붙는 머리(머리·pax·채움, 넉넉히 4 KiB)를 더한 것. 작게 압축한 큰 파일이 폰을 채우지 못하게 */
     static final long MAX_TAR = Bundle.MAX_BYTES + Bundle.MAX_FILES * 4096L;

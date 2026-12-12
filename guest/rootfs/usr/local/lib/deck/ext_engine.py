@@ -854,6 +854,9 @@ class Engine:
         # manifest 는 복사하기 전에 읽은 것(m)으로 기록을 만들었으므로 그것도 복사된 것과 같아야 한다
         if want is not None and (bundle_digest(rec["dir"]) != want or read_json(os.path.join(rec["dir"], "extension.json")) != m):
             raise Failed("bundle-changed")
+        rec["checked"] = True   # 이제부터 이 폴더의 스크립트를 돌려도 된다 (rollback 의 reload 도 이것을 본다)
+        self.save(rec)
+        die_at("checked")
         # 7 apt: 엔진이 깐다. 아무것도 지우지 않게 --no-remove
         if rec["apt"]:
             rc, out = apt("install", "--no-remove", *rec["apt"])
@@ -1092,7 +1095,8 @@ class Engine:
         elif rec.get("ran"):   # 스크립트는 돌았는데 훑은 것이 없거나(그 사이에 죽음), 끊긴 뒤라 사람이 한 일과 가를 수 없다
             self.note("undeclared-unknown")
         prune_dirs(made, owned)
-        if os.path.isdir(rec["dir"]):
+        # 허용한 묶음인지 확인하기 전에 실패했거나 끊겼으면 그 폴더에 무엇이 있는지 모른다: 하나도 돌리지 않고 지우기만 한다 (ADR-0041 결정 5)
+        if rec.get("checked") and os.path.isdir(rec["dir"]):
             self.reload(rec, "install", rollback=True)
         remove_path(rec["dir"])
         remove_path(os.path.dirname(self.blob(ext_id, 0)))
