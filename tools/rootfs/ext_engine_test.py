@@ -138,8 +138,19 @@ def snapshot():
     return pkgs, files
 
 
+def like_the_phone():
+    """앱이 띄운 프로세스는 SIGTERM 이 막힌 채 뜨고 자식도 그것을 물려받는다 (#114). 막힌 신호는 처리기를 달아도 오지 않는다"""
+    signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+
+
+def start_install(b, phone=True):
+    """그만두거나 죽일 설치를 띄운다"""
+    return subprocess.Popen([sys.executable, ENGINE, "install", b], env=dict(os.environ, HOME=HOME), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            text=True, start_new_session=True, preexec_fn=like_the_phone if phone else None)
+
+
 def engine(*args, env=None, check=None):
-    r = subprocess.run([sys.executable, ENGINE, *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    r = subprocess.run([sys.executable, ENGINE, *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, preexec_fn=like_the_phone,
                        env=dict(os.environ, HOME=HOME, POCKETOP_APP_VERSION="1.0.0", POCKETOP_UBUNTU="base", **(env or {})))
     try:
         out = json.loads(r.stdout.strip().split("\n")[-1]) if r.stdout.strip() else {}
@@ -454,14 +465,11 @@ class EngineTest(unittest.TestCase):
     def test_killed_for_real_during_script(self):
         b = bundle("t-kill", files=[{"path": "/etc/pkt-kill.conf"}], permissions={"apt": ["pkt-app"]},
                    scripts={"install": "echo x > /etc/pkt-kill.conf; touch /tmp/pkt-kill-started; sleep 120"})
-        p = subprocess.Popen([sys.executable, ENGINE, "install", b], env=dict(os.environ, HOME=HOME), stdout=subprocess.DEVNULL, start_new_session=True)
-        for _ in range(600):
-            if os.path.exists("/tmp/pkt-kill-started"):
-                break
-            time.sleep(0.1)
-        self.assertTrue(os.path.exists("/tmp/pkt-kill-started"))
+        p = start_install(b)
+        self.appears("/tmp/pkt-kill-started")
         os.kill(p.pid, signal.SIGKILL)
         p.wait()
+        p.stdout.close()
         sh("pkill -KILL -f '[s]leep 120' || true")   # 엔진이 죽어 남은 스크립트 ([s]: 이 셸 자신은 빼고)
         os.unlink("/tmp/pkt-kill-started")
         self.assertTrue(self.installed("pkt-app"))
@@ -475,19 +483,69 @@ class EngineTest(unittest.TestCase):
                                             "touch /tmp/pkt-cancel-started; sleep 120"})
         slow_apt = bundle("t-cancel", permissions={"apt": ["pkt-app", "pkt-slow"]})   # dpkg 가 패키지를 설정하는 도중에
         for name, b, marker in (("script", script, "/tmp/pkt-cancel-started"), ("apt", slow_apt, "/tmp/pkt-slow-started")):
-            with self.subTest(during=name):
-                p = subprocess.Popen([sys.executable, ENGINE, "install", b], env=dict(os.environ, HOME=HOME), stdout=subprocess.PIPE, text=True)
-                for _ in range(600):
-                    if os.path.exists(marker):
-                        break
-                    time.sleep(0.1)
-                self.assertTrue(os.path.exists(marker))
-                p.send_signal(signal.SIGTERM)
-                p.send_signal(signal.SIGTERM)   # 거듭 눌러도 되돌리기는 끊기지 않는다
-                out = json.loads(p.communicate(timeout=120)[0].strip().split("\n")[-1])
-                os.unlink(marker)
-                self.assertEqual((1, "cancelled"), (p.returncode, out["error"]["code"]))
-                self.same(name)
+            for phone in (True, False):
+                with self.subTest(during=name, phone=phone):
+                    p = start_install(b, phone)
+                    self.appears(marker)
+                    p.send_signal(signal.SIGTERM)
+                    p.send_signal(signal.SIGTERM)   # 거듭 눌러도 되돌리기는 끊기지 않는다
+                    self.cancelled(p)
+                    os.unlink(marker)
+                    self.same(name)
+
+    def test_cancel_before_it_begins(self):
+        """설치가 듣기 전에 온 그만두기도 잃지 않는다: 앱은 한 번만 보낸다"""
+        ran = "/tmp/pkt-early-ran"
+        b = bundle("t-early", scripts={"install": "touch " + ran})
+        with self.subTest("엔진이 뜨는 동안"):   # 폰처럼 막힌 채 떠야 남아 있다. 막히지 않은 채면 파이썬이 뜨다 죽는다 (앱은 LOST 로 읽고 recover 한다)
+            p = start_install(b)
+            p.send_signal(signal.SIGTERM)
+            self.cancelled(p)
+            self.assertFalse(os.path.exists(ran))
+            self.same()
+        with self.subTest("끊긴 일을 먼저 되돌리는 동안"):
+            undoing = "/tmp/pkt-early-undoing"
+            engine("install", bundle("t-broken", scripts={"reload": "touch %s; sleep 2" % undoing}), env={"POCKETOP_ENGINE_DIE_AT": "checked"}, check=137)
+            p = start_install(b)
+            self.appears(undoing)
+            p.send_signal(signal.SIGTERM)
+            out = self.cancelled(p)
+            self.assertEqual([("t-broken", "rolled-back")], [(r["id"], r["now"]) for r in out["recovered"]])   # 되돌리기는 끝까지 한다
+            self.assertFalse(os.path.exists(ran))
+            os.unlink(undoing)
+            self.same()
+
+    def test_scripts_start_with_no_signal_blocked(self):
+        """막힘은 자식에게 물려진다: 막힌 채 뜬 스크립트는 한도를 넘겨 세울 때 trap 으로 정리할 틈이 없다"""
+        masks = "/tmp/pkt-masks"
+        line = "grep SigBlk /proc/self/status >> %s\n" % masks
+        b = bundle("t-mask", scripts={w: line for w in ("install", "uninstall", "reload")})
+        engine("install", b, check=0)
+        engine("uninstall", "t-mask", "--purge", check=0)
+        blocked = [x.split()[1] for x in read(masks).splitlines()]
+        os.unlink(masks)
+        self.assertEqual(["0" * 16] * 4, blocked)   # 설치, 그 reload, 제거, 그 reload
+        self.same()
+
+    def appears(self, marker):
+        for _ in range(600):
+            if os.path.exists(marker):
+                return
+            time.sleep(0.1)
+        self.fail(marker + " 이 생기지 않음")
+
+    def cancelled(self, p):
+        """그만둔 설치가 되돌리고 답하기를 기다린다 → 그 답"""
+        try:
+            out = p.communicate(timeout=60)[0]
+        except subprocess.TimeoutExpired:
+            sh("pkill -KILL -f '[s]leep 120' || true")
+            p.kill()
+            p.communicate()
+            self.fail("그만두기가 듣지 않음")
+        out = json.loads(out.strip().split("\n")[-1])
+        self.assertEqual((1, "cancelled"), (p.returncode, (out.get("error") or {}).get("code")))
+        return out
 
     def test_interrupted_uninstall_keeps_its_report(self):
         asked = HOME + "/.config/pkt-asked2"

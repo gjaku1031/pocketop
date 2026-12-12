@@ -317,8 +317,14 @@ def command_mark(ext_id):
     return "# pocketop-ext: %s\n" % ext_id
 
 
+asked_to_stop = False
+
+
 def quiet(*_):
-    """SIGTERM 을 흘려보낸다. SIG_IGN 을 쓰지 않는 까닭: 무시는 자식(스크립트·apt)에게 물려져 그것들을 TERM 으로 세울 수 없게 된다"""
+    """지금은 멈추지 않고, 왔다는 것만 적어 둔다: 앱은 그만두기를 한 번만 보내므로 설치가 듣기 전에 온 것도 잃으면 안 된다 (cancellable).
+    SIG_IGN 을 쓰지 않는 까닭: 무시는 자식(스크립트·apt)에게 물려져 그것들을 TERM 으로 세울 수 없게 된다"""
+    global asked_to_stop
+    asked_to_stop = True
 
 
 def stop(*_):
@@ -330,6 +336,14 @@ def stop(*_):
 def cancellable(on):
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, stop if on else quiet)
+    if on and asked_to_stop:
+        stop()
+
+
+def unblock_signals():
+    """앱이 띄운 프로세스는 SIGTERM 이 막힌 채 뜬다 (#114). 막힌 신호는 처리기를 달아도 오지 않고, 막힘은 스크립트와 apt 에게도 물려진다.
+    처리기를 단 다음에 부른다: 먼저 풀면 그 앞에 온 그만두기가 답도 없이 엔진을 죽인다"""
+    signal.pthread_sigmask(signal.SIG_SETMASK, [])
 
 
 def limit(which):
@@ -1588,6 +1602,7 @@ def main(argv):
         return 3
 
     cancellable(False)   # 그만두기는 설치의 한가운데에서만 듣는다 (Engine.install)
+    unblock_signals()
     eng = Engine()
     recovered = []
 
