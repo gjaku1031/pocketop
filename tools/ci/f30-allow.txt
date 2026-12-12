@@ -13,3 +13,5 @@ android/app/src/main/java/io/github/gjaku1031/pocketop/guest/Fetch.java: File[] 
 # 안드로이드의 /sys 폴더가 읽히는지만 본다 (null 여부, 이름은 쓰지 않음)
 android/app/src/main/java/io/github/gjaku1031/pocketop/guest/LinuxRuntime.java: if (new File("/sys/bus/pci/devices").list() == null) b.add(r + "/etc/droiddeck/empty:/sys/bus/pci/devices");
 android/app/src/main/java/io/github/gjaku1031/pocketop/guest/LinuxRuntime.java: if (new File("/sys/class/drm").list() == null) {
+# 끊긴 가져오기가 남긴 폴더를 찾는다: filesDir 바로 아래의 이름만 본다 (앱이 지은 이름, 그 안은 Trees 가 지운다)
+android/app/src/main/java/io/github/gjaku1031/pocketop/guest/ImportSwap.java: String[] before = files.list((d, n) -> n.startsWith(TRASH));   // 앱의 폴더 바로 아래라 이름은 모두 우리 것이다
