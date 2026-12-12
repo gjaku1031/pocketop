@@ -3,12 +3,10 @@ package io.github.gjaku1031.pocketop.guest;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -17,15 +15,13 @@ import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
- * tar 스트림을 게스트 rootfs 에 푼다 (#230). 폰에서 adb·toybox tar 없이 앱이 직접 풀려고 만든 읽기 전용 tar 리더다
- * (ustar, pax 확장 헤더, GNU 긴 이름). 압축은 부르는 쪽이 푼다 (base 는 GZIPInputStream, 데스크탑 팩은 게스트 zstd 의 출력).
+ * tar 스트림을 게스트 rootfs 에 푼다 (#230). 폰에서 adb·toybox tar 없이 앱이 직접 푼다. 형식은 {@link TarReader} 가 읽는다.
+ * 압축은 부르는 쪽이 푼다 (base 는 GZIPInputStream, 데스크탑 팩은 게스트 zstd 의 출력).
  *
  * Android 앱 데이터 폴더에 맞춘 규칙:
  *  - 하드링크: 앱은 하드링크를 못 만든다 (SELinux). 대상 파일을 가리키는 상대 심링크로 바꾼다.
@@ -65,13 +61,12 @@ public final class TarExtract {
         @Override public String toString() { return Texts.get(R.string.install_extracted, written, kept, skipped); }
     }
 
-    private final InputStream in;
+    private final TarReader tar;
     private final Path root;
     private final boolean keepExisting;
     private final Rule rule;
     private final Progress progress;
     private final Result result = new Result();
-    private final byte[] block = new byte[512];
     private final byte[] buf = new byte[1 << 16];
     /** 폴더의 권한·시각은 안의 파일을 다 쓴 뒤에 맞춘다 (쓰는 동안 시각이 바뀌고, 쓰기 권한이 없는 폴더도 있다) */
     private final List<Object[]> dirs = new ArrayList<>();
@@ -80,7 +75,7 @@ public final class TarExtract {
     private final Path realRoot;
 
     private TarExtract(InputStream in, File root, boolean keepExisting, Rule rule, Progress progress) throws IOException {
-        this.in = in;
+        this.tar = new TarReader(in);
         this.root = root.toPath();
         this.keepExisting = keepExisting;
         this.rule = rule;
@@ -101,36 +96,13 @@ public final class TarExtract {
     }
 
     private void run() throws IOException {
-        String longName = null, longLink = null;
-        Map<String, String> pax = new HashMap<>(), global = new HashMap<>();
         long entries = 0;
-        boolean ended = false;
-        while (readBlock()) {
-            if (allZero(block)) { ended = true; break; }   // 끝 표시 (빈 블록 둘)
-            checksum();
-            char type = (char) (block[156] & 0xff);
-            long size = number(124, 12);
-            if (type == 'L' || type == 'K') {   // GNU 긴 이름·긴 링크 대상: 내용이 다음 항목의 것
-                String v = cstring(readData(size), 0, (int) size);
-                if (type == 'L') longName = v; else longLink = v;
-                continue;
-            }
-            if (type == 'x' || type == 'g') {   // pax 확장 헤더: x 는 다음 항목, g 는 이후 전부
-                parsePax(readData(size), type == 'x' ? pax : global);
-                continue;
-            }
-            String name = longName != null ? longName : pax.containsKey("path") ? pax.get("path")
-                    : global.containsKey("path") ? global.get("path") : headerName();
-            String link = longLink != null ? longLink : pax.containsKey("linkpath") ? pax.get("linkpath") : cstring(block, 157, 100);
-            if (pax.containsKey("size")) size = Long.parseLong(pax.get("size"));
-            long mtime = pax.containsKey("mtime") ? (long) Double.parseDouble(pax.get("mtime")) : number(136, 12);
-            int mode = (int) number(100, 8) & 0777;
-            longName = null; longLink = null; pax.clear();
-            entry(type, name, link, size, mode, mtime);
+        for (TarReader.Entry e; (e = tar.next()) != null; ) {
+            entry(e);
+            result.tarBytes = tar.bytes();
             if ((++entries & 0xff) == 0 && progress != null) progress.at(result.tarBytes, entries);
         }
-        // 끝 표시 없이 끝났으면 잘린 것이다: 압축을 풀어 주던 프로세스(게스트 zstd)가 항목 사이에서 죽어도 다 푼 것으로 보지 않는다
-        if (!ended) throw new EOFException("tar 가 끝 표시 없이 끊김");
+        result.tarBytes = tar.bytes();
         // 깊은 폴더부터: 바깥 폴더의 시각을 안쪽 작업이 다시 바꾸지 않게
         for (int i = dirs.size() - 1; i >= 0; i--) {
             Object[] d = dirs.get(i);
@@ -144,14 +116,13 @@ public final class TarExtract {
         if (progress != null) progress.at(result.tarBytes, entries);
     }
 
-    private void entry(char type, String name, String link, long size, int mode, long mtime) throws IOException {
-        boolean isDir = type == '5' || (name.endsWith("/") && (type == '0' || type == 0));
-        String rel = clean(name);
+    private void entry(TarReader.Entry e) throws IOException {
+        boolean isDir = e.isDir();
+        String rel = clean(e.name);
         String mapped = rel.isEmpty() ? null : rule == null ? rel : rule.map(rel, isDir);
         if (mapped != null) mapped = clean(mapped);
         if (mapped == null || mapped.isEmpty()) {
             if (!rel.isEmpty()) result.skipped++;
-            skip(padded(isData(type) ? size : 0));
             return;
         }
         Path dest = root.resolve(mapped);
@@ -159,35 +130,32 @@ public final class TarExtract {
             Path parent = dest.getParent();
             if (parent != null) safeDir(parent);
             if (Files.isDirectory(dest, LinkOption.NOFOLLOW_LINKS)) {
-                if (!keepExisting) dirs.add(new Object[]{dest, mode, mtime});
+                if (!keepExisting) dirs.add(new Object[]{dest, e.mode, e.mtime});
             } else if (Files.exists(dest, LinkOption.NOFOLLOW_LINKS)) {
                 // 폴더 자리에 다른 것(예: usr-merge 뒤의 심링크 lib -> usr/lib)이 있으면 그것을 따른다
                 if (!Files.isDirectory(dest)) throw new IOException("폴더 자리에 파일이 있음: " + mapped);
             } else {
                 Files.createDirectory(dest);
-                dirs.add(new Object[]{dest, mode, mtime});
+                dirs.add(new Object[]{dest, e.mode, e.mtime});
                 result.written++;
             }
-            skip(padded(isData(type) ? size : 0));
             return;
         }
-        if (type == '3' || type == '4' || type == '6') {   // 문자·블록 장치, FIFO
+        if (e.type == '3' || e.type == '4' || e.type == '6') {   // 문자·블록 장치, FIFO
             result.skipped++;
             return;
         }
-        if (type != '0' && type != 0 && type != '7' && type != '1' && type != '2')
-            throw new IOException("모르는 tar 항목 종류 '" + type + "': " + name);
+        if (!e.isFile() && e.type != '1' && e.type != '2') throw new IOException("모르는 tar 항목 종류 '" + e.type + "': " + e.name);
         Path parent = dest.getParent();
         safeDir(parent);
         boolean exists = Files.exists(dest, LinkOption.NOFOLLOW_LINKS);
         if (exists && (keepExisting || Files.isDirectory(dest, LinkOption.NOFOLLOW_LINKS))) {
             // 폴더는 어느 쪽이든 파일로 바꾸지 않는다 (안의 것이 사라진다)
             result.kept++;
-            skip(padded(isData(type) ? size : 0));
             return;
         }
-        if (type == '2' || type == '1') {
-            String target = type == '1' ? relative(root.resolve(clean(link)), parent) : symlinkTarget(link, parent);
+        if (!e.isFile()) {
+            String target = e.type == '1' ? relative(root.resolve(clean(e.link)), parent) : symlinkTarget(e.link, parent);
             Path tmp = parent.resolve(TMP);
             Files.deleteIfExists(tmp);
             Files.createSymbolicLink(tmp, tmp.getFileSystem().getPath(target));
@@ -198,26 +166,15 @@ public final class TarExtract {
         Path tmp = parent.resolve(TMP);
         Files.deleteIfExists(tmp);
         try (OutputStream out = Files.newOutputStream(tmp)) {
-            long left = size;
-            while (left > 0) {
-                int n = in.read(buf, 0, (int) Math.min(buf.length, left));
-                if (n < 0) throw new EOFException("tar 가 중간에 끊김: " + name);
-                out.write(buf, 0, n);
-                left -= n;
-                result.tarBytes += n;
-            }
+            for (int n; (n = tar.read(buf, 0, buf.length)) >= 0; ) out.write(buf, 0, n);
         }
-        skip(padded(size) - size);
         try {
-            Files.setPosixFilePermissions(tmp, perms(mode | 0600));
-            Files.setLastModifiedTime(tmp, FileTime.fromMillis(mtime * 1000));
+            Files.setPosixFilePermissions(tmp, perms(e.mode | 0600));
+            Files.setLastModifiedTime(tmp, FileTime.fromMillis(e.mtime * 1000));
         } catch (UnsupportedOperationException ignored) { }
         Files.move(tmp, dest, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         result.written++;
     }
-
-    /** 내용 블록이 따라오는 종류인가 (링크·폴더·장치는 size 칸이 있어도 내용이 없다) */
-    private static boolean isData(char type) { return type == '0' || type == 0 || type == '7'; }
 
     /** 절대 경로 심링크를 rootfs 안 상대 경로로. 상대 경로와 {@link #HOST} 아래는 그대로 */
     private String symlinkTarget(String target, Path parent) throws IOException {
@@ -261,109 +218,5 @@ public final class TarExtract {
                 PosixFilePermission.OWNER_EXECUTE, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_READ};
         for (int i = 0; i < 9; i++) if ((mode & (1 << i)) != 0) s.add(all[i]);
         return s;
-    }
-
-    // ---- tar 형식 ----
-
-    private boolean readBlock() throws IOException {
-        int got = 0;
-        while (got < 512) {
-            int n = in.read(block, got, 512 - got);
-            if (n < 0) {
-                if (got == 0) return false;
-                throw new EOFException("tar 헤더가 중간에 끊김");
-            }
-            got += n;
-        }
-        result.tarBytes += 512;
-        return true;
-    }
-
-    private static boolean allZero(byte[] b) {
-        for (byte x : b) if (x != 0) return false;
-        return true;
-    }
-
-    /** 헤더가 깨졌으면(압축이 덜 풀렸거나 tar 가 아님) 엉뚱한 곳에 쓰기 전에 멈춘다 */
-    private void checksum() throws IOException {
-        long want = number(148, 8), sum = 0;
-        for (int i = 0; i < 512; i++) sum += (i >= 148 && i < 156) ? ' ' : (block[i] & 0xff);
-        if (sum != want) throw new IOException("tar 헤더 체크섬이 맞지 않음");
-    }
-
-    /** 8진수 글자, 또는 첫 비트가 서 있으면 2진수 (GNU, 8 GB 넘는 크기) */
-    private long number(int off, int len) {
-        if ((block[off] & 0x80) != 0) {
-            long v = block[off] & 0x7f;
-            for (int i = 1; i < len; i++) v = (v << 8) | (block[off + i] & 0xff);
-            return v;
-        }
-        int i = off, end = off + len;
-        while (i < end && block[i] == ' ') i++;   // 앞을 빈칸으로 채운 tar 도 있다
-        long v = 0;
-        for (; i < end; i++) {
-            int c = block[i] & 0xff;
-            if (c < '0' || c > '7') break;   // 끝은 NUL 이나 빈칸
-            v = (v << 3) | (c - '0');
-        }
-        return v;
-    }
-
-    private String headerName() {
-        String name = cstring(block, 0, 100);
-        boolean ustar = block[257] == 'u' && block[258] == 's' && block[259] == 't' && block[260] == 'a' && block[261] == 'r';
-        String prefix = ustar ? cstring(block, 345, 155) : "";
-        return prefix.isEmpty() ? name : prefix + "/" + name;
-    }
-
-    private static String cstring(byte[] b, int off, int len) {
-        int end = off;
-        while (end < off + len && b[end] != 0) end++;
-        return new String(b, off, end - off, StandardCharsets.UTF_8);
-    }
-
-    private static long padded(long size) { return (size + 511) & ~511L; }
-
-    private byte[] readData(long size) throws IOException {
-        if (size > (1 << 20)) throw new IOException("tar 확장 헤더가 너무 큼: " + size);
-        byte[] data = new byte[(int) padded(size)];
-        int got = 0;
-        while (got < data.length) {
-            int n = in.read(data, got, data.length - got);
-            if (n < 0) throw new EOFException("tar 확장 헤더가 중간에 끊김");
-            got += n;
-        }
-        result.tarBytes += got;
-        return data;
-    }
-
-    private void skip(long n) throws IOException {
-        result.tarBytes += n;
-        while (n > 0) {
-            int r = in.read(buf, 0, (int) Math.min(buf.length, n));
-            if (r < 0) throw new EOFException("tar 가 중간에 끊김");
-            n -= r;
-        }
-    }
-
-    /** pax 기록: "길이 키=값\n" 이 이어진다. 길이는 그 기록 전체(길이 글자 포함)의 바이트 수 */
-    private static void parsePax(byte[] data, Map<String, String> out) throws IOException {
-        int p = 0;
-        while (p < data.length && data[p] != 0) {
-            int sp = p;
-            while (sp < data.length && data[sp] != ' ') sp++;
-            if (sp >= data.length) break;
-            int len;
-            try {
-                len = Integer.parseInt(new String(data, p, sp - p, StandardCharsets.US_ASCII));
-            } catch (NumberFormatException e) {
-                throw new IOException("pax 헤더를 읽지 못함");
-            }
-            if (len <= 0 || p + len > data.length) throw new IOException("pax 헤더 길이가 맞지 않음");
-            String rec = new String(data, sp + 1, p + len - sp - 2, StandardCharsets.UTF_8);
-            int eq = rec.indexOf('=');
-            if (eq > 0) out.put(rec.substring(0, eq), rec.substring(eq + 1));
-            p += len;
-        }
     }
 }

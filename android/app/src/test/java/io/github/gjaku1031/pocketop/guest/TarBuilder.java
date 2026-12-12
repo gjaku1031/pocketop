@@ -5,30 +5,30 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
-/** 시험용 tar 만들기 (ustar). TarExtract 가 읽는 종류를 손으로 짓는다 */
-final class TarBuilder {
+/** 시험용 tar 만들기 (ustar). TarReader 가 읽는 종류를 손으로 짓는다 (TarExtract·catalog/BundleFetch 시험도 쓴다) */
+public final class TarBuilder {
     private final ByteArrayOutputStream out = new ByteArrayOutputStream();
 
-    TarBuilder dir(String name, int mode) { return entry(name, '5', mode, "", new byte[0]); }
-    TarBuilder file(String name, int mode, String content) { return entry(name, '0', mode, "", content.getBytes(StandardCharsets.UTF_8)); }
-    TarBuilder symlink(String name, String target) { return entry(name, '2', 0777, target, new byte[0]); }
-    TarBuilder hardlink(String name, String target) { return entry(name, '1', 0644, target, new byte[0]); }
-    TarBuilder device(String name) { return entry(name, '3', 0600, "", new byte[0]); }
+    public TarBuilder dir(String name, int mode) { return entry(name, '5', mode, "", new byte[0]); }
+    public TarBuilder file(String name, int mode, String content) { return entry(name, '0', mode, "", content.getBytes(StandardCharsets.UTF_8)); }
+    public TarBuilder symlink(String name, String target) { return entry(name, '2', 0777, target, new byte[0]); }
+    public TarBuilder hardlink(String name, String target) { return entry(name, '1', 0644, target, new byte[0]); }
+    public TarBuilder device(String name) { return entry(name, '3', 0600, "", new byte[0]); }
 
     /** GNU 긴 이름: 'L' 항목의 내용이 다음 항목의 이름 */
-    TarBuilder gnuLongName(String longName) {
+    public TarBuilder gnuLongName(String longName) {
         return entry("././@LongLink", 'L', 0, "", (longName + "\0").getBytes(StandardCharsets.UTF_8));
     }
 
     /** pax 확장 헤더: 'x' 항목의 기록이 다음 항목에 적용된다 */
-    TarBuilder pax(String key, String value) {
+    public TarBuilder pax(String key, String value) {
         String body = " " + key + "=" + value + "\n";
         int len = body.length() + 1;
         while (String.valueOf(len).length() + body.getBytes(StandardCharsets.UTF_8).length != len) len = String.valueOf(len).length() + body.getBytes(StandardCharsets.UTF_8).length;
         return entry("PaxHeaders/x", 'x', 0644, "", (len + body).getBytes(StandardCharsets.UTF_8));
     }
 
-    TarBuilder entry(String name, char type, int mode, String link, byte[] data) {
+    public TarBuilder entry(String name, char type, int mode, String link, byte[] data) {
         byte[] h = new byte[512];
         put(h, 0, name, 100);
         put(h, 100, String.format("%07o", mode), 8);
@@ -57,7 +57,7 @@ final class TarBuilder {
         System.arraycopy(b, 0, h, off, Math.min(b.length, max));
     }
 
-    byte[] bytes() {
+    public byte[] bytes() {
         ByteArrayOutputStream all = new ByteArrayOutputStream();
         byte[] body = out.toByteArray();
         all.write(body, 0, body.length);
@@ -65,5 +65,5 @@ final class TarBuilder {
         return all.toByteArray();
     }
 
-    InputStream stream() { return new ByteArrayInputStream(bytes()); }
+    public InputStream stream() { return new ByteArrayInputStream(bytes()); }
 }
