@@ -81,6 +81,9 @@ public final class TypingScript {
     /** 손으로 짠 순서의 사건 하나: held 는 이 사건 때 눌려 있는 수식키의 스캔코드 */
     public static Ev ev(long timeMs, int scan, boolean down, BitSet held) { return new Ev(timeMs, scan, down, 0, held); }
 
+    /** 손으로 짠 순서의 반복 하나: 누른 채 둔 키에 안드로이드가 만들어 주는 n 번째 누름 */
+    public static Ev repeat(long timeMs, int scan, int n, BitSet held) { return new Ev(timeMs, scan, true, n, held); }
+
     /** 누름·뗌 하나 (반복·수식키 상태를 붙이기 전) */
     private record Raw(long t, int scan, boolean down, int order) { }
 
