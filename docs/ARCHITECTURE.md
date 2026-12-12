@@ -1,0 +1,135 @@
+# 구조
+
+지금 코드가 어떻게 나뉘고 무엇이 어디로 흐르는지 적는다. 까닭은 [ADR](adr/README.md), 낱말은 [용어집](../GLOSSARY.md)에 있다.
+아래의 Java 이름은 `io.github.gjaku1031.pocketop` 아래의 것이다. 클래스마다의 자세한 규칙은 그 파일의 주석에 있다.
+
+## 프로세스
+
+| 프로세스 | 하는 일 |
+|---|---|
+| 메인 | 폰 덱, 모니터 화면(`MonitorPresentation`), 입력, 세션(`Session`), 게임 스트리밍, 카메라·마이크, MCP 서버, 우분투 설치·백업, 업데이트 |
+| `:wayland` | `gui/GuiService`: 컴포지터, 데스크탑 실행, pulseaudio, 소리 내기. 컴포지터를 멈출 수 없어 끝낼 때 프로세스째 내린다 |
+| 셸 uid 상주 | `connectrace/ConnectRaceMain`: 모니터를 꽂는 순간 고주사율을 건다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md)) |
+| 게스트 | `files/linuxfs` 의 우분투 프로그램들. 앱과 같은 uid 로 돈다 |
+
+- `DeckService`(포그라운드)가 메인 프로세스와 **세션**을 붙잡는다. 화면(`DeckActivity`)을 닫아도 세션은 이어진다. 화면은 세션에 붙고 떨어질 뿐이다.
+- 메인과 `:wayland` 는 Binder 로 말한다 (`GuiClient` → `GuiService`, 코드는 `GuiService` 의 `T_*`).
+- **`:wayland` 에서 `Session.get()` 같은 "프로세스마다 하나" 접근자를 부르면 빈 객체가 새로 생긴다.** 컴파일도 시험도 통과하고 폰에서만 아무 일이 안 난다. `tools/ci/process-check.py` 가 막는다. 메인의 상태는 Binder 로 넘긴다.
+
+## 화면
+
+```
+데스크탑   KDE 앱 ─▶ 중첩 KWin ──dmabuf──▶ 컴포지터(:wayland) ──복사 없이 레이어로──▶ SurfaceFlinger ─▶ 모니터
+스트리밍   스트림 PC ──망──▶ MediaCodec 디코더(메인) ──SurfaceView──▶ SurfaceFlinger ─▶ 모니터
+```
+
+- 게스트 GPU 는 zink → DD-Turnip → KGSL 이다. 컴포지터는 따로 adrenotools 로 올린 Turnip 을 쓴다 ([ADR-0006](adr/0006-guest-gpu-path.md)).
+- 컴포지터를 켤 때 `nativeSetFpsLimit(-1)`·`nativeSetZeroCopy(true)`·`nativeSetDisplayBufferDriver(true)` 를 빠뜨리면 안 된다.
+- 레이어는 위에서부터 모니터 창(평소 비어 합성에서 빠진다), 커서 레이어, 화면 레이어다. 셋이 다 보이면 GPU 합성으로 떨어져 느려진다 ([F-23](FINDINGS.md#f-23)).
+- 게스트의 `/run/deck` 은 앱의 `files/.wayland-rt` 다. 소켓과 파이프가 여기 있다.
+
+**모니터 앱**(`MonitorApps`)은 데스크탑과 문라이트 중 무엇이 앞인지 정한다. 앱마다 다른 일은 `DesktopApp`·`MoonlightApp` 이 한다. 데스크탑을 보일 수 없으면 `MonitorNotice` 가 까닭을 정해 안내 화면을 띄운다. 백업이나 우분투 다시 깔기는 `MonitorApps.hold(까닭)` 으로 데스크탑을 내린다.
+
+## 모니터와 주사율
+
+```
+DisplayManager ─┐
+기준 화면 상태 ──┴▶ MonitorFeed ─▶ Monitor ─▶ 모니터 화면 띄우기 · 기준 화면 걸기 · 도는 주사율 · 메모리 정리 · 스트리밍
+```
+
+- "모니터가 꽂혔나, 기준 화면이 모니터인가" 는 `pacesetter/Monitor` 한 곳만 판단한다. 다른 곳에서 화면 목록을 따로 묻지 않는다.
+- **기준 화면 걸기** (`MonitorPacesetter` → `PacesetterFlow` → `GuestAdb`): 게스트의 adb 가 이 폰의 무선 디버깅에 붙어 `sfdo force-pacesetter` 를 부른다. 모니터가 빠지면 푼다 ([ADR-0025](adr/0025-monitor-pacesetter-guest-adb.md)).
+- **도는 주사율** (`ActualRefresh`): 모니터가 실제로 도는 Hz 는 이 값 하나다. `Display` 가 말하는 값은 틀릴 수 있다 ([F-39](FINDINGS.md#f-39)). 기준 화면이 모니터일 때 잰 박자가 모드나 SF 가 확인한 주사율과 1% 안이면 그 박자를 쓴다. 스트리밍 요청, 게스트 KWin, 지연 기록이 모두 이것을 본다.
+- **메모리 정리** (`memory/MemoryKeeper`): 모니터가 꽂히고 10초 뒤, 그 뒤 30분마다 셸 권한으로 `am kill-all` 을 한 번 부른다. 쉬는 앱만 내린다.
+
+## 입력
+
+```
+DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터미널 · 데스크탑 · 스트림 PC · 폰
+포인터 캡처 ─▶ MouseController ─▶ 데스크탑(절대 좌표) · 스트림 PC(이동량)
+```
+
+- `KeyRoute` 는 키를 어디로 보낼지만 정하는 순수 함수다. **규칙의 순서가 곧 뜻이다.** 폰 터미널이 열려 있으면 가장 먼저 받는다.
+- 데스크탑이 앞이면 볼륨·전원 말고는 모두 게스트로 간다. 스트리밍 중에 앱이 받는 것은 Ctrl+Alt+Shift+Q(끊고 데스크탑으로)와 K(잡기 바꿈)뿐이다.
+- ⌘ 조합과 Alt+Tab 은 삼성의 키 잡기(`AndroidKeyGrab`)로 받는다. 안드로이드의 공식 키 잡기는 쓰지 않는다 ([F-50](FINDINGS.md#f-50)).
+- 한글은 `input/HangulInput` 하나가 조합하고 내보낼 곳만 다르다 ([ADR-0008](adr/0008-desktop-hangul-deck-ime.md)). 스트리밍 중에는 Ctrl+Space 를 PC 의 한/영 키로 보내고 조합은 Windows 가 한다.
+- 마우스 이동은 박자에 모으지 않고 오는 대로 받는다 (`requestUnbufferedDispatch`). 커서는 작은 레이어의 자리만 옮긴다 (`DeckCursor`, `CursorLayer`). 모니터 창에 그리면 움직일 때마다 창 전체가 다시 올라간다.
+- **보이는 커서의 자리는 늘 누르는 자리다.** 앞당겨 그리지 않는다 ([F-31](FINDINGS.md#f-31)).
+- 잡기를 놓거나 화면이 꺼지면 눌러 둔 키와 버튼을 모두 뗀다.
+
+## 게임 스트리밍 (`moonlight/`)
+
+상류 코드는 Gradle 모듈 `:moonlight`(`com.limelight`)에 있고, 고친 곳은 [UPSTREAM.md](../android/moonlight/UPSTREAM.md) 에 적는다.
+
+- `MoonlightStream` 이 순서를, `AndroidStreamEngine` 이 상류 코드와 기기를 맡는다. 둘 다 세션에 있다.
+- 모니터 화면은 Surface 를 빌려줄 뿐이다. Surface 가 사라지면 연결은 두고 디코더만 내린다. 새 Surface 가 오면 디코더를 다시 만들고 IDR 을 청한다.
+- 다른 모니터 앱으로 가면 스트림만 끊는다. PC 세션은 남아 다시 붙으면 이어진다.
+- 이어 붙은 PC 세션은 예전 주사율 그대로다. 요청과 2% 넘게 다르면 한 번 끝내고 다시 띄운다. 판단은 `RelaunchDecision` 이 한다.
+- 프레임을 언제 낼지는 `FramePacer` 가 정한다. 규칙은 [ADR-0016](adr/0016-moonlight-embedded-artemis-apollo.md) 에 있다.
+- `FrameTrace` 는 프레임마다 PC·받음·디코더·화면의 시각을 적는다. 끊김이 어디서 났는지 가를 때 쓴다 ([DEBUGGING](DEBUGGING.md)).
+- 같은 망인지는 PC 주소로 정한다 (`StreamRoute`). 활성 망이 VPN 이면 상류는 같은 망의 PC 도 원격으로 본다.
+- PC 커서가 꺼져 있는지는 영상을 읽어서 안다 (`PcCursorLook`). Apollo 가 알려 주지 않는다.
+- 예외는 스트림만 끝낸다. 네이티브 오류는 앱 전체를 죽인다.
+
+## 소리·마이크·카메라
+
+```
+소리     게스트 pulseaudio ─▶ /run/deck/audio.fifo ─▶ gui/AudioOut ─▶ 모니터 HDMI · 폰
+마이크   media/MicIn ─▶ /run/deck/mic.fifo ─▶ 게스트 소스 deck_mic
+카메라   camera/CameraFeed ─▶ /run/deck/camera.sock ─▶ 훅의 가짜 /dev/video0
+```
+
+- 마이크와 카메라는 게스트 프로그램이 쓰는 동안만 연다. 막히면(통화, 다른 앱) 무음이나 검은 화면을 이어 보내고, 풀리면 다시 붙는다. 회의 프로그램이 끊기지 않는다.
+- 쓰는 중이라는 표시와 막힌 까닭은 폰 머리줄에 보인다 (`media/MediaInUse`).
+- 화면이 꺼져도 마이크와 카메라가 살려면, 앱이 보일 때 `startForeground` 를 부른 서비스여야 한다. 그래서 `onResume` 과 장치를 열 때 다시 부른다.
+- 가짜 카메라의 원본은 `tools/hook-build/deck/camera.c` 다.
+- 스트리밍 소리는 메인 프로세스에서 따로 낸다. 출력 장치는 같은 설정을 따른다.
+
+## MCP 와 명령
+
+```
+게스트의 MCP 클라이언트 ─ deck-mcp ─ /run/deck/mcp.sock ─ McpServer ─┐
+개발 컴퓨터 ─ adb ─ --es deck "<명령>" ─ DebugCommands ───────────────┴▶ mcp.Commands ─▶ 포트 ─▶ DeckMcp
+```
+
+- 관리 기능은 모두 명령 코어(`mcp.Commands`)의 명령이다. 입구가 무엇이든 같은 몸통이 돈다.
+- 위험한 명령(`Command.dangerous()`)은 사람이 폰에서 허용해야 돈다. 비밀값은 폰에서만 받는다.
+- 부른 쪽을 끝내는 명령(가져오기, 업데이트 설치, 우분투 교체)은 예약했다고 먼저 답하고 2초 뒤에 돈다. 결과는 `files/mcp/last-job.json` 에 남는다.
+- 설정을 바꾸면 할 일은 `settings/SettingEffects` 의 표에 있다.
+- 까닭은 [ADR-0027](adr/0027-deck-mcp-server-in-app.md).
+
+## 게스트 우분투
+
+**설치** (`guest/GuestInstall`, 로그 `files/guest-install.log`)
+
+```
+1단계  Ubuntu base 받기 ─▶ files/linuxfs.new 에 풀기 ─▶ glibc 패치 ─▶ files/linuxfs ─▶ deck-guest-setup
+2단계  데스크탑 팩·DD-Turnip 받기 ─▶ 풀기(있는 파일은 안 덮음) ─▶ deck-desktop-install
+```
+
+- 어디까지 됐는지는 rootfs 의 표시 파일 `var/lib/deck/*` 로 안다 (`GuestState`). 앱이 죽어도 이어서 한다.
+- 다시 설치는 옛 rootfs 를 옆으로 치우고 한다. 중간에 끊기면 다음에 `GuestInstall.recoverSwap` 이 되돌리거나 마무리한다.
+
+**게스트에서 고치지 말 것.** 아래는 앱이 덮는다.
+
+| 원본 | 게스트 자리 | 언제 덮나 |
+|---|---|---|
+| `guest/assets/linux/*` | `/usr/local/bin/deck-*`, `/usr/local/lib/deck/` | 켤 때마다 |
+| `guest/rootfs/**`, 빌드한 훅과 libdeckgpu | 같은 경로 | APK 가 바뀐 뒤 처음 켤 때, 내용이 다른 것만 |
+
+사용자가 고칠 수 있는 자리는 `~/.config/deck/` 이다: `chrome-flags`, `desktop-env`(환경 변수), `desktop-software`(KDE 를 소프트웨어로), `desktop-no-gpu`.
+
+**데스크탑** (`deck-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이 죽으면 `deck-plasmashell-keeper.sh` 가 다시 띄운다. 패널 배치 스크립트(`org.kde.plasma.desktop/contents/updates/*.js`)는 Plasma 가 사용자마다 한 번만 돌린다. 배치를 또 바꾸려면 새 이름의 스크립트를 더한다.
+
+**웹**: 게스트가 연 주소는 `deck-open` → `@deck-open` 소켓 → `web/GuestOpen` → `web/ChromeOpen` 을 거쳐 데스크탑 Chrome 의 새 탭이 된다.
+
+**클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다.
+
+## 확장으로 나갈 것
+
+아래는 지금 앱에 들어 있지만 확장이 된다 (기획서 7·8장). 새 코드가 여기에 기대지 않게 한다.
+
+- 바탕 터미널(`deck-desktop-term`), 데스크탑 위 막대(`ui/DesktopBar`, `DesktopBarFeed`), 맥 배치
+- 터미널 머신과 herdr (`connect/`, `herdr/`, `guest/assets/linux/deck-herdr*`)
+- Claude 사용량 (`usage/GuestClaudeUsage`, `tools/usage`)
+- 폰 사용량 패널(`UsagePanel`, `usage/UsageSampler`)은 위젯이 된다. 폰 전체 CPU·GPU·표면 온도는 앱이 읽을 수 없어 셸 권한으로 읽는다
