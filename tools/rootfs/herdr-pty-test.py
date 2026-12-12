@@ -3,6 +3,7 @@
 
 - 거르기: 알림만 빠지고 나머지 바이트는 그대로. OSC 가 read 둘(또는 여럿)에 걸쳐 와도 같은 결과
 - pty: 소켓으로 알림이 가고, 바깥 크기·크기 바뀜(SIGWINCH)이 안쪽에 닿고, 종료 코드·시그널 종료가 그대로
+- 붙여넣기 (#109): 시작 표시가 나뉘어 늦게 와도 한 번에 넘어가고, Esc·Alt+[·화살표·기능 키는 쥐지 않고, 로그에는 조각 길이와 틈만
 - 지연: 바깥 터미널 → 거르개 → 안쪽 cat → 거르개 → 바깥 의 한 바퀴를 거르개 없이 cat 과 견준다
 사용법: python3 tools/rootfs/herdr-pty-test.py
 """
@@ -369,6 +370,143 @@ def paste(timeout=20.0):
 
 done, took = paste()
 check(done == b"DONE %d" % PASTE, "바쁜 안쪽에 1.5MB 붙여넣기가 멈추지 않는다 (%.1f초): %r" % (took, done))
+
+
+# ---------- 나뉘어 온 붙여넣기 시작 표시 (#109) ----------
+START, END = b"\x1b[200~", b"\x1b[201~"
+BODY = "비밀 글\r둘째 줄".encode()
+KITTY_ON = b"\x1b[?7u"   # herdr 가 켜고 물으면 kitty 키보드 방식 터미널이 하는 답
+
+
+def paste_start(kitty):
+    logs = []
+    p = m.PasteStart(logs.append)
+    if kitty:
+        p.feed(KITTY_ON, 0.0)
+    return p, logs
+
+
+# 시간을 손으로 주어: 무엇을 쥐고 무엇을 바로 넘기는가
+whole = [b"\x1b", b"\x1b[A", b"\x1bOP", b"\x1b[2~", b"\x1b[20~", b"\x1b[200;5u", b"\x1b[27u", b"\x1b[91;3u", b"\x1b[<0;20;3M", b"a",
+         "가".encode(), START + BODY + END]
+for kitty in (False, True):
+    p, logs = paste_start(kitty)
+    got = [p.feed(k, 1.0) for k in whole]
+    check(got == whole and p.wait(1.0) is None and not logs, "키·마우스·온전한 붙여넣기는 바로 그대로 (kitty %s): %r" % (kitty, got))
+p, logs = paste_start(False)
+check(p.feed(b"\x1b[", 1.0) == b"\x1b[" and p.wait(1.0) is None, "kitty 방식이 아닌 터미널의 Alt+[ (ESC [) 는 쥐지 않는다")
+check(p.feed(b"200~x", 1.2) == b"200~x" and len(logs) == 1 and "2+4 바이트, 틈 200 ms, 앞 조각은 이미 넘김" in logs[0],
+      "쥐지 않고 넘긴 표시도 나뉘어 온 것을 로그에: %r" % logs)
+p, logs = paste_start(True)
+check(p.feed(b"\x1b", 1.0) == b"\x1b" and p.feed(b"[200~x", 1.3) == b"[200~x" and len(logs) == 1 and "1+5 바이트, 틈 300 ms, 앞 조각은 이미 넘김" in logs[0],
+      "ESC 하나는 kitty 방식에서도 쥐지 않고 로그에만: %r" % logs)
+p, logs = paste_start(True)
+check(p.feed(b"\x1b[2", 1.0) == b"" and p.expire(2.9) == b"" and p.expire(3.0) == b"\x1b[2" and p.expire(9.0) == b"" and p.wait(9.0) is None,
+      "나머지가 오지 않으면 2초 뒤 한 번만 그대로 낸다")
+check(p.feed(b"00~x", 4.5) == b"00~x" and "3+3 바이트, 틈 3500 ms, 앞 조각은 이미 넘김" in "".join(logs), "2초를 넘긴 틈도 로그에: %r" % logs)
+p, logs = paste_start(True)
+check(p.feed(b"\x1b[", 1.0) == b"" and p.feed(b"<0;1;1M", 1.1) == b"\x1b[<0;1;1M" and not logs, "쥔 것이 붙여넣기가 아니면(나뉜 마우스 보고) 이어서 바로 내고 로그 없음")
+p, logs = paste_start(False)
+p.feed(b"\x1b[?", 0.0)
+p.feed(b"7u\x1b[?62c", 0.1)
+check(p.feed(b"\x1b[", 1.0) == b"", "kitty 방식의 답이 나뉘어 와도 알아본다")
+p, logs = paste_start(False)
+p.feed(b"\x1b[?0u", 0.0)
+check(p.feed(b"\x1b[", 1.0) == b"\x1b[", "답이 '꺼져 있음'(0)이면 Alt+[ 를 쥐지 않는다")
+
+# 아무 자리에서 잘려 와도 바이트를 잃거나 차례를 바꾸지 않는다
+mixed = KITTY_ON + b"ab\x1b[A" + START + BODY + END + b"\x1b\x1b[" + START + b"\x1b[20" + END + b"\x1b[200"
+ok = True
+for _ in range(1000):
+    p, _logs = paste_start(False)
+    now, got = 0.0, b""
+    for c in splits(mixed, rnd):
+        got += p.feed(c, now)
+        now += rnd.choice((0.01, 1.0, 3.0))
+        got += p.expire(now)
+    got += p.expire(now + 9)
+    if got != mixed:
+        ok = False
+        break
+check(ok, "섞인 입력이 아무 자리에서 아무 틈으로 잘려 와도 바이트와 차례가 그대로 (1000번): %r" % (b"" if ok else got))
+
+# pty 를 거쳐: 안쪽은 read 하나마다 받은 때와 바이트를 적는다
+READS = r"""
+import os, sys, time, tty
+tty.setraw(0)
+os.write(1, b"ready\n")
+while True:
+    d = os.read(0, 65536)
+    if d == b"q":
+        break
+    os.write(1, ("%.6f %s\n" % (time.monotonic(), d.hex())).encode())
+"""
+
+
+class Reads:
+    def __init__(self, kitty, cache):
+        self.pid, self.master = spawn([sys.executable, "-c", READS], env={"XDG_CACHE_HOME": cache})
+        read_until(self.master, b"ready")
+        if kitty:
+            self.send([KITTY_ON], 0)
+
+    def send(self, pieces, gap, want=None):
+        """조각들을 틈을 두고 넣고, 안쪽이 받은 [(첫 조각을 넣은 뒤 지난 초, 바이트)]"""
+        t0 = time.monotonic()
+        for i, c in enumerate(pieces):
+            if i:
+                time.sleep(gap)
+            os.write(self.master, c)
+        want = b"".join(pieces) if want is None else want
+        buf, got = b"", []
+        end = time.monotonic() + 5
+        while b"".join(d for _, d in got) != want and time.monotonic() < end:
+            buf += read_until(self.master, b"\n", 0.2)
+            got = [(float(l.split()[0]) - t0, bytes.fromhex(l.split()[1].decode())) for l in buf.split(b"\n")[:-1] if l.strip()]
+        return got
+
+    def close(self):
+        os.write(self.master, b"q")
+        drain(self.master, self.pid)
+
+
+cache = __import__("tempfile").mkdtemp(prefix="deck-paste-test-")
+try:
+    os.makedirs(os.path.join(cache, "deck"), exist_ok=True)
+    for kitty in (True, False):
+        r = Reads(kitty, cache)
+        bad = []
+        # kitty 방식이 아닌 터미널의 ESC [ 는 Alt+[ 와 같은 바이트라 쥐지 않는다 (위에서 봄)
+        for cut in range(2 if kitty else 3, len(START)):
+            for gap in (0.07, 0.2, 0.7, 1.5):
+                got = r.send([START[:cut], START[cut:] + BODY + END], gap)
+                if not got or not got[0][1].startswith(START):
+                    bad.append((cut, gap, got))
+        check(not bad, "시작 표시를 어디서 끊어 0.07~1.5초 늦게 줘도 안쪽은 한 번에 받는다 (kitty %s): %r" % (kitty, bad))
+        if kitty:
+            got = r.send([START[:2], b"2", b"00", b"~" + BODY + END], 0.3)
+            check(bool(got) and got[0][1].startswith(START), "여러 조각으로 와도 한 번에: %r" % got)
+            got = r.send([b"\x1b["], 0)
+            check(len(got) == 1 and 1.9 < got[0][0] < 3.0, "나머지가 오지 않으면 쥔 것을 2초쯤에 낸다: %r" % got)
+        keys = {"Esc": b"\x1b", "Esc (kitty)": b"\x1b[27u", "Alt+[": b"\x1b[91;3u" if kitty else b"\x1b[", "위": b"\x1b[A", "F1": b"\x1bOP",
+                "Insert": b"\x1b[2~", "F9": b"\x1b[20~", "Ctrl+오른쪽": b"\x1b[1;5C"}
+        late = {}
+        for name, key in keys.items():
+            # 바쁜 runner 에서 한 번 튀는 것에 흔들리지 않게 다섯 번 중 가장 빠른 것
+            took = []
+            for _ in range(5):
+                got = r.send([key], 0)
+                took.append(got[0][0] if got and got[0][1] == key else 9.0)
+            if min(took) > 0.03:
+                late[name] = took
+        check(not late, "Esc·Alt+[·화살표·기능 키는 바로 닿는다 (30ms 안, kitty %s): %r" % (kitty, late))
+        r.close()
+    with open(os.path.join(cache, "deck", "herdr-alerts.log"), encoding="utf-8") as f:
+        log = f.read()
+    check(log.count("나뉘어 옴: 조각 2+4 바이트, 틈 ") >= 4 and "조각 2+1+2+1 바이트" in log and "비밀" not in log and "둘째" not in log,
+          "로그에 조각 길이와 틈이 남고 붙인 글은 없다: %r" % log[:200])
+finally:
+    __import__("shutil").rmtree(cache, ignore_errors=True)
 
 # ---------- deck-herdr 껍데기 ----------
 # 가짜 herdr: 부모가 거르개인지 적고, 알림을 내고, 5 로 끝난다

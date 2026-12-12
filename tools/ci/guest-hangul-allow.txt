@@ -17,6 +17,9 @@ guest/assets/linux/deck-clip-bridge.py	바이트 넘어 건너뜀
 guest/assets/linux/deck-clip-bridge.py	소켓 없음 (
 guest/assets/linux/deck-clip-bridge.py	이미 도는 중
 guest/assets/linux/deck-herdr-pty	@pocketop-alert 의 상대가 Pocketop 이 아님 (uid %d): 보내지 않음: %s %s
+guest/assets/linux/deck-herdr-pty	붙여넣기 시작 표시가 나뉘어 옴: 조각 %s 바이트, 틈 %s ms, %s
+guest/assets/linux/deck-herdr-pty	앞 조각은 이미 넘김
+guest/assets/linux/deck-herdr-pty	이어서 넘김
 guest/assets/linux/deck-herdr-pty	OSC %s 가 %d 바이트를 넘어 알림·제목으로 보지 않고 바깥 터미널로 흘림
 guest/assets/linux/deck-herdr-pty	Pocketop 에 닿지 못함 (
 guest/assets/linux/deck-herdr-pty	pty 를 만들지 못해 거르지 않음: 

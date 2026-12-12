@@ -12,6 +12,7 @@ herdr 는 바깥 터미널에 알림을 OSC 9(ghostty·iTerm.app·WezTerm) 또�
   - 그래서 폰 터미널(libghostty-vt)과 데스크탑 ghostty 는 알림을 보지 못한다: 폰 알림이 두 번 오거나 KDE 팝업이 뜨지 않는다.
   - 데스크탑(DECK_TERM=desktop)에서 머신에 붙었으면 herdr 의 창 제목(OSC 0·2) 앞에 머신 표시 "[<머신>] " 를 붙인다:
     바탕 터미널(#422)의 탭·창 제목에서 어느 머신인지 보인다 (#412 에서는 ghostty 창 고르기에 썼다, #422 에서 창 고르기는 걷어 냄).
+입력에서는 나뉘어 온 붙여넣기 시작 표시만 이어 붙여 넘긴다 (PasteStart, #109). 나머지 바이트는 그대로다.
 바깥 터미널의 크기 바뀜(SIGWINCH)은 안쪽 pty 로 옮기고, herdr 의 종료 코드를 그대로 돌려준다.
 
 사용법: deck-herdr-pty <명령> [인자…]   (표준 입력·출력이 터미널이 아니면 거르지 않고 그 명령을 바로 띄운다)
@@ -49,6 +50,11 @@ CHUNK = 65536
 # 안쪽에 아직 못 쓴 바깥 입력의 상한: 넘으면 바깥 입력을 더 읽지 않는다 (버리지 않는다: 바깥 터미널이 기다린다).
 # 몇 MB 붙여넣기를 다 받아 둘 만큼 (herdr 의 입력 채널은 1MB 쯤이다), 끝없이 쌓이지 않게
 INPUT_MAX = 8 * 1024 * 1024
+# 붙여넣기 시작 표시, 그리고 덜 온 앞부분을 쥐는 시간 (초): 재현 시험의 가장 긴 틈 1.5초보다 길게 (#109)
+PASTE = b"\x1b[200~"
+PASTE_HOLD = 2.0
+# "키보드 방식(kitty)이 지금 이 값으로 켜져 있다"는 바깥 터미널의 답. herdr 가 켠 뒤에 물어본다 (herdr src/client/terminal_setup.rs)
+KITTY_FLAGS = re.compile(rb"\x1b\[\?([0-9]{1,5})u")
 # 머신 이름 (deck-herdr·Java HerdrTarget.NAME 과 같은 꼴): 아니면 머신 없이 보낸다
 MACHINE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\Z")
 # 알림 글에서 지우는 제어 문자 (C0·DEL·C1)
@@ -306,6 +312,68 @@ class Sender:
             pass
 
 
+class PasteStart:
+    """바깥 입력에서 나뉘어 온 붙여넣기 시작 표시를 이어 붙인다 (#109). herdr 0.9.5 는 표시의 앞 조각을 잠깐만 기다리고
+    (ESC [ 는 50ms, 그 뒤는 500ms) 키로 흘리거나 버려서, 늦게 온 나머지 "200~" 이 글자로 들어간다.
+    feed 가 안쪽에 넘길 바이트를 돌려준다. 덜 온 표시는 PASTE_HOLD 까지 쥐고, 그때까지 나머지가 없으면 expire 가 그대로 낸다.
+    키가 늦어지지 않게, 키일 수 있는 것은 쥐지 않는다:
+      - ESC 하나: Esc 키
+      - ESC [ : kitty 키보드 방식이 아닌 터미널의 Alt+[ . 그 방식이 켜졌다고 터미널이 답한 뒤에는 Alt+[ 가 ESC [ 91;3u 로 오므로 쥔다
+    쥐지 않고 넘긴 것까지 합쳐, 표시가 나뉘어 온 때마다 log(글) 에 조각 길이와 틈만 남긴다 (붙인 내용은 남기지 않는다)"""
+
+    def __init__(self, log=None):
+        self.log = log
+        self.kitty = False
+        self.tail = b""     # 터미널의 답이 나뉘어 와도 찾게, 앞 입력의 끝
+        self.head = b""     # 지금까지 온 덜 온 표시
+        self.held = False   # head 를 아직 안쪽에 넘기지 않았다
+        self.pieces = []    # head 의 조각마다 [길이, 온 때]
+
+    def feed(self, data, now):
+        if not self.kitty:
+            # 큰 붙여넣기마다 찾지 않게 켜진 것을 한 번 본 뒤에는 보지 않는다
+            answers = KITTY_FLAGS.findall(self.tail + data)
+            self.kitty = any(int(flags) & 1 for flags in answers)
+            self.tail = (self.tail + data)[-8:]
+        joined = self.head + data
+        if self.head and joined.startswith(PASTE):
+            self._report(len(PASTE) - len(self.head), now)
+        out = joined if self.held else data
+        n = _paste_head(joined)
+        if self.head and n == len(joined):
+            self.pieces.append((len(data), now))   # 같은 표시가 또 나뉘었다: 이미 넘겼으면 이제 와서 쥐지 않는다
+        else:
+            self.pieces = [(n, now)]
+            self.held = n >= (2 if self.kitty else 3)
+        self.head = joined[len(joined) - n:]
+        return out[:len(out) - n] if self.held else out
+
+    def wait(self, now):
+        """쥔 것을 낼 때까지 남은 초, 쥔 것이 없으면 None"""
+        return max(0.0, self.pieces[-1][1] + PASTE_HOLD - now) if self.held else None
+
+    def expire(self, now):
+        """너무 오래 쥔 앞부분. 뒤늦게 나머지가 오면 틈을 남길 수 있게 head 는 둔다"""
+        if not self.held or self.wait(now) > 0:
+            return b""
+        self.held = False
+        return self.head
+
+    def _report(self, last, now):
+        if not self.log:
+            return
+        times = [at for _, at in self.pieces] + [now]
+        self.log("붙여넣기 시작 표시가 나뉘어 옴: 조각 %s 바이트, 틈 %s ms, %s" % (
+            "+".join(str(n) for n in [n for n, _ in self.pieces] + [last]),
+            "+".join("%.0f" % ((b - a) * 1000) for a, b in zip(times, times[1:])),
+            "이어서 넘김" if self.held else "앞 조각은 이미 넘김"))
+
+
+def _paste_head(data):
+    """data 끝에 걸린 덜 온 붙여넣기 시작 표시의 길이 (없으면 0)"""
+    return next((n for n in range(len(PASTE) - 1, 0, -1) if data.endswith(PASTE[:n])), 0)
+
+
 def _exec(argv):
     """argv 로 바꾼다. Python 이 무시로 둔 SIGPIPE·SIGXFSZ 를 기본으로 되돌린 뒤: 무시는 exec 너머로 물려진다 (#412 리뷰)"""
     for s in (signal.SIGPIPE, signal.SIGXFSZ):
@@ -381,6 +449,7 @@ def run(argv, address=SOCKET, log=None, machine="", title_mark=b""):
     # 막히는 쓰기가 출력 읽기까지 세워 둘 다 멈췄다. 바깥 입력은 쌓아 두고 master 가 받을 수 있을 때 쓴다
     os.set_blocking(master, False)
     to_inner = bytearray()
+    paste = PasteStart(sender._log)
     stdin_open = True
     try:
         while True:
@@ -388,7 +457,7 @@ def run(argv, address=SOCKET, log=None, machine="", title_mark=b""):
             if stdin_open and len(to_inner) < INPUT_MAX:
                 rfds.append(stdin)
             try:
-                ready, writable, _ = select.select(rfds, [master] if to_inner else [], [])
+                ready, writable, _ = select.select(rfds, [master] if to_inner else [], [], paste.wait(time.monotonic()))
             except InterruptedError:
                 continue
             if master in ready:
@@ -425,7 +494,10 @@ def run(argv, address=SOCKET, log=None, machine="", title_mark=b""):
                 if not data:
                     stdin_open = False   # 바깥 입력이 닫혔다: herdr 출력은 끝까지 받는다
                 else:
-                    to_inner += data
+                    to_inner += paste.feed(data, time.monotonic())
+            else:
+                # 나머지가 이미 와 있으면(거르개가 늦게 깬 때) 시간이 지났어도 위에서 이어 붙인다
+                to_inner += paste.expire(time.monotonic())
         rest = filt.pending()
         if rest:
             _write_all(stdout, rest)
