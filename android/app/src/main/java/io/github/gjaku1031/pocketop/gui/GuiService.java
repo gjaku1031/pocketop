@@ -14,6 +14,7 @@ import android.view.Surface;
 
 import com.droiddeck.launcher.wayland.WaylandCompositor;
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.guest.GuestScripts;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -306,46 +307,14 @@ public class GuiService extends Service {
         }
     }
 
-    /**
-     * 게스트의 Chrome 실행 스크립트 (Chrome 을 깐 사람에게만: deck-desktop.sh 가 google-chrome.desktop 을 이것으로 바꿈).
-     * Chrome 플래그·GPU 환경을 한곳에: 앱이 켤 때마다 최신으로 쓴다.
-     * 사용자 조정: ~/.config/deck/chrome-flags (추가 플래그), ~/.config/deck/no-gpu (있으면 GPU 끔)
-     */
-    private void writeChromeScript() {
-        // 스크립트 본문은 저장소 guest/assets/linux/deck-chrome.sh (assets 로 묶임)
-        File f = new File(LinuxRuntime.root(), "usr/local/bin/deck-chrome");
-        copyAsset("linux/deck-chrome.sh", f);
-        f.setExecutable(true, false);
-    }
-
-    /**
-     * 게스트의 KDE Plasma 실행 스크립트: KWin 이 Deck 컴포지터(wayland-0) 위에 중첩되어 wayland-1 을 연다.
-     * 사용자 조정: ~/.config/deck/desktop-no-gpu (있으면 GPU 대신 소프트웨어)
-     */
-    private void writeDesktopScript() {
-        File imeBin = new File(LinuxRuntime.root(), "usr/local/bin/deck-ime");
-        imeBin.getParentFile().mkdirs();
-        new File(LinuxRuntime.root(), "usr/local/share/applications").mkdirs();
-        copyAsset("linux/deck-ime", imeBin);
-        imeBin.setExecutable(true, false);
-        // 스크립트 본문은 저장소 guest/assets/linux/deck-desktop.sh (assets 로 묶임)
-        File f = new File(LinuxRuntime.root(), "usr/local/bin/deck-desktop");
-        copyAsset("linux/deck-desktop.sh", f);
-        f.setExecutable(true, false);
-        // deck-desktop.sh 가 부르는 도우미: heredoc 으로 넣지 않고 따로 두어 shellcheck·리뷰가 본다 (#211)
-        for (String name : new String[] {"deck-browser", "deck-toggle", "deck-plasmashell-keeper", "deck-desktop-tweaks", "deck-keyboard-layout", "deck-kwin"}) {
-            File h = new File(LinuxRuntime.root(), "usr/local/bin/" + name);
-            copyAsset("linux/" + name + ".sh", h);
-            h.setExecutable(true, false);
+    /** 게스트의 데스크탑 프로그램들 ({@link GuestScripts#DESKTOP}): 켤 때마다 최신으로 쓴다 */
+    private void writeDesktopScripts() {
+        for (String dir : new String[] {"usr/local/bin", "usr/local/share/applications"}) new File(LinuxRuntime.root(), dir).mkdirs();
+        for (GuestScripts.Script g : GuestScripts.DESKTOP) {
+            File f = new File(LinuxRuntime.root(), g.at());
+            copyAsset("linux/" + g.asset(), f);
+            f.setExecutable(true, false);
         }
-        // 클립보드 다리 (#87): Deck 합성기(wayland-0) ↔ 중첩 KWin(wayland-1). deck-desktop.sh 가 세션 autostart 로 띄운다
-        File clip = new File(LinuxRuntime.root(), "usr/local/bin/deck-clip-bridge");
-        copyAsset("linux/deck-clip-bridge.py", clip);
-        clip.setExecutable(true, false);
-        // 두 벌로 저장된 배치 고치기 (pocketop #47): deck-desktop-tweaks.sh 가 plasmashell 전에 한 번 부른다
-        File dedupe = new File(LinuxRuntime.root(), "usr/local/bin/deck-layout-dedupe");
-        copyAsset("linux/deck-layout-dedupe.py", dedupe);
-        dedupe.setExecutable(true, false);
     }
 
     /** 디버그: 게스트 명령을 앱과 같은 조건(데스크탑과 같은 환경)에서 돌려 gui/cmd.log 에 */
@@ -463,6 +432,12 @@ public class GuiService extends Service {
     /** {@code wl_display.sync}: 물체 1, opcode 0 과 길이 12, 새 콜백 2 (리틀 엔디언). 컴포지터가 처리하면 콜백의 답이 온다 */
     private static final byte[] WL_SYNC = {1, 0, 0, 0, 0, 0, 12, 0, 2, 0, 0, 0};
     private static final int WL_ANSWER_MS = 2_000;
+
+    /** 데스크탑이 떠 있다 (중첩 KWin 이 wayland-1 에서 답한다). 컴포지터 밖의 프로세스에서도 부른다. 멈춘 KWin 이면 2초 걸리니 뒷 스레드에서 */
+    public static boolean desktopListening() {
+        File sock = LinuxRuntime.guestRun("wayland-1");
+        return sock.exists() && answers(sock);
+    }
 
     /**
      * 그 Wayland 소켓의 컴포지터가 답하는지. 연결만 해 보면 안 된다 (#114): wayland-1 을 여는 것은 kwin_wayland_wrapper 라
@@ -625,7 +600,7 @@ public class GuiService extends Service {
         Process old = pulse;
         if (old != null && old.isAlive()) return;
         try {
-            File conf = new File(LinuxRuntime.root(), "etc/deck/pulse.pa");
+            File conf = new File(LinuxRuntime.root(), GuestScripts.PULSE);
             conf.getParentFile().mkdirs();
             java.nio.file.Files.write(conf.toPath(), (PULSE_HEAD
                     + "load-module module-native-protocol-unix auth-anonymous=1 socket=/run/deck/pulse-native\n"
@@ -670,8 +645,7 @@ public class GuiService extends Service {
             File sock = new File(runtimeDir(), "wayland-0");
             for (int i = 0; i < 50 && !sock.exists(); i++) Thread.sleep(100);
             startPulse();
-            writeChromeScript();
-            writeDesktopScript();
+            writeDesktopScripts();
             int w, h;
             synchronized (lock) { w = outW; h = outH; }
             ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", "exec /usr/local/bin/deck-desktop " + w + " " + h);

@@ -4,7 +4,9 @@
 받기·검사·확인(규격 5.1 의 1~3)과 타일·서비스 붙이기(10)는 앱의 일이다. 여기는 우분투 안에서 하는 일이다:
 깔기 전 상태 적어 두기, 설치 폴더, apt, 스크립트, 기록, 지우기, 실패하거나 끊긴 뒤의 되돌리기.
 
-  ext_engine.py install <묶음 폴더>          규격 5.1 의 5~9 와 명령 내놓기. 실패하면 깔기 전으로 되돌린다
+  ext_engine.py check <묶음 폴더>            규격 5.1 의 2 가운데 게스트에서만 아는 것 (깔린 것·있는 파일과 겹치는지). 앱이 사람에게 묻기 전에 부른다
+  ext_engine.py install <묶음 폴더> [--digest <묶음 해시>]    규격 5.1 의 5~9 와 명령 내놓기. 실패하면 깔기 전으로 되돌린다.
+                                             해시를 주면 설치 폴더에 복사된 것이 그 묶음일 때만 깐다: 앱은 사람이 허용한 묶음의 해시를 늘 준다
   ext_engine.py plan-uninstall <id>          지우기 전에 사람에게 물을 것 (바뀐 파일, 데이터)
   ext_engine.py uninstall <id> [--purge] [--changed restore|keep]    규격 5.3 의 3~7
   ext_engine.py recover                      끊긴 설치는 되돌리고 끊긴 제거는 끝낸다 (앱이 우분투를 쓰기 전에)
@@ -145,6 +147,23 @@ def digest(path):
     return h.hexdigest()
 
 
+def bundle_digest(folder):
+    """묶음 해시 (규격 2장): 앱의 Bundle.digest, 검사 도구의 digest 와 같은 값. 보통 파일이 아닌 것이 있으면 None (앱이 통과시킨 묶음에는 없다)"""
+    files = {}
+    for top, dirs, names in os.walk(folder):
+        for p in [os.path.join(top, n) for n in dirs + names]:
+            st = os.lstat(p)
+            if stat.S_ISREG(st.st_mode):
+                files[os.fsencode(os.path.relpath(p, folder))] = (p, "x" if st.st_mode & stat.S_IXUSR else "-")
+            elif not stat.S_ISDIR(st.st_mode):
+                return None
+    out = hashlib.sha256()
+    for rel, (p, flag) in sorted(files.items()):
+        with open(p, "rb") as f:
+            out.update(("%s %s " % (hashlib.sha256(f.read()).hexdigest(), flag)).encode() + rel + b"\n")
+    return out.hexdigest()
+
+
 def stamp(path):
     """restore·block 으로 선언한 파일의 지문. 링크면 가리키는 글에 더해 그 끝(링크를 다 푼 자리)의 내용까지: 스크립트가 링크에 쓰면 바뀌는 것은 끝이다"""
     sha = digest(path)
@@ -155,7 +174,7 @@ def write_json(path, value):
     """끊겨도 옛것이나 새것 가운데 하나만 남게"""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".new"
-    with open(tmp, "w", encoding="utf-8") as f:
+    with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:   # UTF-8 이 아닌 파일 이름도 그 바이트 그대로
         json.dump(value, f, ensure_ascii=False, indent=1, sort_keys=True)
         f.flush()
         os.fsync(f.fileno())
@@ -167,9 +186,9 @@ def write_json(path, value):
         os.close(fd)
 
 
-def read_json(path, default=None):
+def read_json(path, default=None, errors="surrogateescape"):
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8", errors=errors) as f:
             return json.load(f)
     except FileNotFoundError:
         return default
@@ -730,14 +749,26 @@ class Engine:
                 raise Reject("script-missing", name=m[which])
         return decls, datas
 
-    def install(self, bundle):
-        bundle = os.path.abspath(bundle)
+    @staticmethod
+    def manifest(bundle):
         try:
-            m = read_json(os.path.join(bundle, "extension.json"))
+            m = read_json(os.path.join(bundle, "extension.json"), errors="strict")
         except ValueError:
             m = None
         if not isinstance(m, dict) or "id" not in m:
             raise Reject("bad-manifest")
+        return m
+
+    def fits(self, bundle):
+        """깔아 보지 않고 거절할 것만 본다. 묻는 동안 달라질 수 있어 install 이 다시 본다"""
+        m = self.manifest(bundle)
+        self.check(m, bundle, self.records())
+        return dict(id=m["id"], version=m["version"])
+
+    def install(self, bundle, want=None):
+        """want: 사람이 허용한 묶음의 해시 (bundle_digest)"""
+        bundle = os.path.abspath(bundle)
+        m = self.manifest(bundle)
         rec, ready = None, False
         try:
             cancellable(True)   # 여기서부터 다 깔릴 때까지(do_install 의 끝) 그만둘 수 있다
@@ -781,7 +812,7 @@ class Engine:
             ready = True   # 적어 둘 것을 다 모았다: 이제부터의 실패는 이 기록으로 되돌린다 (다 모으기 전의 기록으로 되돌리면 사본 없는 파일을 지운다)
             self.save(rec)
             die_at("recorded")
-            self.do_install(rec, bundle)   # 끝에서 그만두기를 막고 state 를 installed 로 쓴다: 그 뒤로는 되돌리지 않는다
+            self.do_install(rec, bundle, m, want)   # 끝에서 그만두기를 막고 state 를 installed 로 쓴다: 그 뒤로는 되돌리지 않는다
         except BaseException as e:
             cancellable(False)
             self.kill_child()
@@ -813,12 +844,16 @@ class Engine:
             self.note("cleanup-failed", detail=repr(e))
         return self.result(rec)
 
-    def do_install(self, rec, bundle):
+    def do_install(self, rec, bundle, m, want):
         ext_id = rec["id"]
         # 6 설치 폴더
         remove_path(rec["dir"])
         shutil.copytree(bundle, rec["dir"], symlinks=True)
         die_at("copied")
+        # 허용한 것과 깔리는 것이 같은지는 다 복사한 뒤에 본다: 앞에서 보면 그 사이에 바뀐 것을 놓친다.
+        # manifest 는 복사하기 전에 읽은 것(m)으로 기록을 만들었으므로 그것도 복사된 것과 같아야 한다
+        if want is not None and (bundle_digest(rec["dir"]) != want or read_json(os.path.join(rec["dir"], "extension.json")) != m):
+            raise Failed("bundle-changed")
         # 7 apt: 엔진이 깐다. 아무것도 지우지 않게 --no-remove
         if rec["apt"]:
             rc, out = apt("install", "--no-remove", *rec["apt"])
@@ -1536,7 +1571,7 @@ def protect(name):
 
 
 def main(argv):
-    if not argv or argv[0] not in ("install", "plan-uninstall", "uninstall", "recover", "list", "protect"):
+    if not argv or argv[0] not in ("check", "install", "plan-uninstall", "uninstall", "recover", "list", "protect"):
         sys.stderr.write(__doc__)
         return 2
     cmd, args = argv[0], argv[1:]
@@ -1556,14 +1591,18 @@ def main(argv):
         out = dict(ok=ok, **more)
         if recovered:
             out["recovered"] = recovered
-        print(json.dumps(out, ensure_ascii=False))
+        print(json.dumps(out))   # ASCII 로: UTF-8 이 아닌 파일 이름이 들어 있어도 답은 나간다
         return code
 
     try:
-        if cmd in ("install", "uninstall") and any(r["state"] != "installed" for r in eng.records().values()):
+        if cmd in ("check", "install", "uninstall") and any(r["state"] != "installed" for r in eng.records().values()):
             recovered = eng.recover()["recovered"]   # 끊긴 일이 남아 있으면 그것부터
-        if cmd == "install" and len(args) == 1:
+        if cmd == "check" and len(args) == 1:
+            result = eng.fits(os.path.abspath(args[0]))
+        elif cmd == "install" and len(args) == 1:
             result = eng.install(args[0])
+        elif cmd == "install" and len(args) == 3 and args[1] == "--digest":
+            result = eng.install(args[0], args[2])
         elif cmd == "plan-uninstall" and len(args) == 1:
             result = eng.plan(args[0])
         elif cmd == "uninstall" and args:
