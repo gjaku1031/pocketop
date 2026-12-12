@@ -124,6 +124,8 @@ public final class InputProbe {
             System.out.println("장치" + index + " " + what + (present ? " 붙음(독점), 이름표 " + (descriptor.isEmpty() ? "모름" : descriptor) : " 빠짐"));
         }
 
+        @Override public void counts(int[] counts) { System.out.println("상주의 누적 수: " + java.util.Arrays.toString(counts)); }
+
         synchronized String second() {
             String line = "  1초 동안 사건 " + sinceLast + "개";
             sinceLast = 0;

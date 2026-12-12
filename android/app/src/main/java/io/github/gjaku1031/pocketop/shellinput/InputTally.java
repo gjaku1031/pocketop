@@ -14,9 +14,8 @@ import java.util.Locale;
  */
 @NotShown("디버그 인텐트의 답")
 public final class InputTally {
-    /** 상주가 답하는 누적 수의 개수와 차례 ({@link InputWire#COUNTS}) */
-    public static final int RELAY_COUNTS = 8;
-    private static final String[] RELAY_NAMES = {"키 누름", "키 뗌", "이동·휠", "묶음 끝", "보내지 못함", "커널이 버림", "독점 전 키 사건", "단축키"};
+    /** 상주가 답하는 누적 수의 이름 ({@link InputWire#COUNTS} 의 차례) */
+    private static final String[] RELAY_NAMES = {"키 누름", "키 뗌", "이동·휠", "묶음 끝", "보내지 못함", "커널이 버림", "독점 안 한 장치의 키 사건", "단축키"};
 
     /** 걸린 시간의 분포: 2배씩 커지는 칸에 센다 (칸 i 는 2^(i-1)µs 이상 2^i µs 미만). 하나하나를 적어 두지 않는다 */
     static final class Spans {
@@ -67,7 +66,7 @@ public final class InputTally {
     /** 걸린 시간: 상주가 읽음 → 연결이 받음 → 메인 스레드가 풂. 키와 이동 따로 */
     final Spans keyToLink = new Spans(), keyToMain = new Spans(), moveToLink = new Spans(), moveToMain = new Spans();
     /** 상주가 마지막으로 답한 누적 수와, 지운 때의 값 (상주는 지우지 않으므로 앱이 뺀다). 답이 없었으면 null */
-    private int[] relay, relayBase = new int[RELAY_COUNTS];
+    private int[] relay, relayBase = new int[InputWire.COUNT_FIELDS];
 
     void relay(int[] counts) { relay = counts.clone(); }
 
@@ -89,7 +88,7 @@ public final class InputTally {
         StringBuilder b = new StringBuilder();
         b.append("상주가 보냄 ");
         if (relay == null) b.append("모름 (답이 아직 없음)");
-        else for (int i = 0; i < RELAY_COUNTS; i++) b.append(i > 0 ? " · " : "").append(RELAY_NAMES[i]).append(' ').append(relay[i] - relayBase[i]);
+        else for (int i = 0; i < InputWire.COUNT_FIELDS; i++) b.append(i > 0 ? " · " : "").append(RELAY_NAMES[i]).append(' ').append(relay[i] - relayBase[i]);
         b.append(" | 연결이 받음 키 누름 ").append(rxKeyDown).append(" · 키 뗌 ").append(rxKeyUp).append(" · 이동·휠 ").append(rxRel)
                 .append(" · 묶음 끝 ").append(rxSyn).append(" · 늦게 와 버림 ").append(late);
         b.append(" | 키보드가 냄 누름 ").append(keyDown).append(" · 뗌 ").append(keyUp).append(" · 반복 ").append(keyRepeat)

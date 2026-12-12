@@ -34,7 +34,7 @@ class InputTallyTest {
         InputTally t = new InputTally();
         assertTrue(t.text().startsWith("상주가 보냄 모름"));
         t.relay(new int[]{10, 9, 300, 150, 0, 0, 2, 1});
-        assertTrue(t.text().startsWith("상주가 보냄 키 누름 10 · 키 뗌 9 · 이동·휠 300 · 묶음 끝 150 · 보내지 못함 0 · 커널이 버림 0 · 독점 전 키 사건 2 · 단축키 1 |"), t.text());
+        assertTrue(t.text().startsWith("상주가 보냄 키 누름 10 · 키 뗌 9 · 이동·휠 300 · 묶음 끝 150 · 보내지 못함 0 · 커널이 버림 0 · 독점 안 한 장치의 키 사건 2 · 단축키 1 |"), t.text());
         t.rxKeyDown = 10;
         t.keyDown = 10;
         t.keyToLink.add(1_000);

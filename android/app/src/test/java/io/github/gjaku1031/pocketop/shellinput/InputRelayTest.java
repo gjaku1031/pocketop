@@ -134,6 +134,7 @@ class InputRelayTest {
                         out.add("D" + index + " " + kind + (present ? " +" : " -"));
                         descriptors.add(descriptor);
                     }
+                    @Override public void counts(int[] counts) { out.add("C" + java.util.Arrays.toString(counts)); }
                 });
             } catch (IOException e) { throw new AssertionError(e); }
             return out;
@@ -224,6 +225,7 @@ class InputRelayTest {
             @Override public void event(int device, int type, int code, int value, long timeNs) { seen[0] = timeNs; }
             @Override public void state(int state, int open, int grabbed) { }
             @Override public void device(int index, int kind, boolean present, String descriptor) { }
+            @Override public void counts(int[] counts) { }
         });
         assertEquals(0x1122334455667788L, seen[0]);
     }
@@ -665,5 +667,48 @@ class InputRelayTest {
         devices.live(KEYBOARD).pending.add(records(16, KEY, A, 1, SYN, 0, 0));
         narrow.readable("event7", SEC);
         assertEquals(List.of("E0 1/30/1", "E0 0/0/0"), app.take());
+    }
+
+    // ================= 누적 수 (#98·#99 가 단계마다 견준다) =================
+    @Test void 보낸_사건을_갈래마다_세어_물으면_답한다() {
+        held();
+        feed(KEYBOARD, 5, KEY, A, 1, SYN, 0, 0, KEY, A, 2, SYN, 0, 0, KEY, A, 0, SYN, 0, 0);
+        feed(MOUSE, 6, REL, 0, -3, REL, 1, 4, SYN, 0, 0, KEY, BTN_LEFT, 1, SYN, 0, 0, KEY, BTN_LEFT, 0, SYN, 0, 0);
+        app.take();
+        say(7, InputWire.TALLY);
+        assertEquals(List.of("C[3, 2, 2, 6, 0, 0, 0, 0]"), app.take(), "키·버튼 누름(커널 반복 포함) 3, 뗌 2, 이동 2, 묶음 끝 6");
+    }
+
+    @Test void 단축키를_본_묶음의_나머지와_단축키를_센다() {
+        held();
+        feed(KEYBOARD, 5, KEY, CTRL, 1, KEY, ALT, 1, KEY, SHIFT, 1, SYN, 0, 0);
+        feed(KEYBOARD, 6, KEY, A, 1, SYN, 0, 0, KEY, K, 1, SYN, 0, 0);
+        app.take();
+        say(7, InputWire.TALLY);
+        assertEquals(List.of("C[3, 0, 0, 1, 2, 0, 0, 1]"), app.take(), "단축키와 같은 묶음에 담긴 누름 하나와 묶음 끝 하나는 보내지 못했다");
+    }
+
+    @Test void 독점하지_않은_장치의_키_사건과_커널이_버린_횟수를_센다() {
+        FakeDevice held = queue(KEYBOARD);
+        held.kernelDown = keys(A);
+        relay.attach(app, 0);
+        say(0, InputWire.HOLD, KEYS);
+        feed(KEYBOARD, 1, KEY, A, 2, KEY, A, 0, SYN, 0, 0);   // 누른 채 열려 독점을 미룬 동안: 안드로이드가 받았다
+        assertTrue(devices.live(KEYBOARD).grabbed, "다 떼어 독점");
+        feed(KEYBOARD, 2, KEY, A, 1, SYN, InputWire.SYN_DROPPED, 0);
+        app.take();
+        say(3, InputWire.TALLY);
+        assertEquals(List.of("C[1, 0, 0, 0, 0, 1, 2, 0]"), app.take());
+    }
+
+    @Test void 앱이_받지_않아_버린_사건은_보내지_못한_것으로_센다() {
+        held();
+        app.reads = false;
+        feed(KEYBOARD, 5, KEY, A, 1, SYN, 0, 0);
+        assertTrue(app.closed);
+        FakeClient next = new FakeClient();
+        relay.attach(next, 6);
+        say(6, InputWire.TALLY);
+        assertEquals(List.of("S0 0 0", "C[0, 0, 0, 0, 2, 0, 0, 0]"), next.take(), "수는 상주가 뜬 뒤로 이어진다 (연결이 바뀌어도)");
     }
 }
