@@ -72,6 +72,8 @@ final class DeckDebugWords {
         // 데스크탑 위 막대 (#421): Deck 이 위젯에 넘기는 값 (deck-bar.json)
         d.attach("desktop-bar", c -> DesktopBarFeed.of(a.session).debug(c));
         d.attach("clip", c -> clip(a, c));
+        // 입력을 셸에서 읽는 길 (ADR-0037, 기본 끔): shellinput on|off|status|stats [reset]
+        d.attach("shellinput", c -> io.github.gjaku1031.pocketop.shellinput.ShellInput.of(a).debug(c));
         d.attach("camera", DebugWords.camera(n -> io.github.gjaku1031.pocketop.camera.CameraFeed.use(a, n),
                 () -> io.github.gjaku1031.pocketop.camera.CameraFeed.status(mediaHeadline(a))));
     }

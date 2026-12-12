@@ -56,6 +56,21 @@ class MouseModalTest {
         assertEquals(List.of("↓210,205", "↑210,205"), modal, "Deck 커서는 움직이고, 왼쪽 버튼만 그 자리와 함께 모달에");
     }
 
+    @Test void 셸에서_읽은_마우스도_같은_입구를_지난다() {
+        mouse.sensitivity = 1;
+        mouse.shellMoved(2_000, 1_000, 3, 10, 5, MotionEvent.BUTTON_PRIMARY);
+        mouse.shellWheel(1, 0);
+        assertEquals(List.of("move", "110↓", "wheel"), guest, "데스크탑으로: 이동 뒤 그 자리에서 버튼, 휠");
+        modal(true);
+        assertEquals("110↑", guest.get(guest.size() - 1), "모달이 뜨면 누르고 있던 버튼을 뗀다");
+        guest.clear();
+        mouse.shellMoved(3_000, 3_000, 0, 0, 0, 0);
+        mouse.shellMoved(4_000, 4_000, 0, 0, 0, MotionEvent.BUTTON_PRIMARY);
+        mouse.shellWheel(1, 0);
+        assertEquals(List.of(), guest, "모달이 떠 있는 동안은 이 길의 마우스도 데스크탑으로 가지 않는다");
+        assertEquals(List.of("↓210,205"), modal);
+    }
+
     @Test void 끌던_버튼은_모달이_뜰_때_데스크탑에서_떼고_모달의_누름으로_치지_않는다() {
         mouse.captured(false, 0, 0, MotionEvent.BUTTON_PRIMARY, 0, 0);
         assertEquals(List.of("110↓"), guest);

@@ -305,4 +305,157 @@ class InputCaptureTest {
         capture.monitorModal(false);
         assertFalse(mouse.visible(), "닫히면 다시 PC 커서 하나");
     }
+
+    // ================= 입력을 셸에서 읽는 길 (ADR-0037) =================
+    private static final int KEYBOARD = io.github.gjaku1031.pocketop.shellinput.InputWire.KEYBOARD, MOUSE = io.github.gjaku1031.pocketop.shellinput.InputWire.MOUSE;
+    private static final int IDLE = io.github.gjaku1031.pocketop.shellinput.InputWire.IDLE, HOLDING = io.github.gjaku1031.pocketop.shellinput.InputWire.HOLDING,
+            WATCHING = io.github.gjaku1031.pocketop.shellinput.InputWire.WATCHING;
+
+    /** 셸 길을 잇고 모니터 화면을 띄운다: 상주에 한 말이 다른 일과 같은 줄에 차례대로 남는다 */
+    private void shellOn() {
+        capture.shell(new InputCapture.Shell() {
+            @Override public void want(int kinds, boolean regrab) { log.add("want " + kinds + (regrab ? " regrab" : "")); }
+            @Override public void lift(int kinds) { log.add("lift " + kinds); }
+        });
+        capture.monitor(true);
+    }
+
+    @Test void 셸_길은_모니터_화면이_떠_있을_때만_잡고_있는_종류를_쥔다() {
+        shellOn();
+        assertEquals(List.of("want " + (KEYBOARD | MOUSE)), log);
+        log.clear();
+        capture.monitor(true);
+        assertEquals(List.of(), log, "같은 말은 다시 하지 않는다");
+        capture.monitor(false);
+        assertEquals(List.of("want 0"), log, "모니터 화면이 없으면 놓는다: 폰만 쓸 때 키보드는 앞의 앱 것");
+    }
+
+    @Test void 셸_길이_없으면_지금과_같다() {
+        capture.monitor(true);
+        capture.toggleKeyboard(InputCapture.Cause.TILE);
+        assertEquals(List.of("flush", "release", "keys off", "changed"), log);
+    }
+
+    @Test void 잡기를_끄기_전에_셸_길로_눌러_둔_것을_뗀다() {
+        shellOn();
+        log.clear();
+        capture.toggleKeyboard(InputCapture.Cause.TILE);
+        assertEquals(List.of("lift " + KEYBOARD, "flush", "release", "keys off", "want " + MOUSE, "changed"), log,
+                "뗌이 아직 켜진 잡기를 지나 모니터 앱에 닿은 뒤에 끈다");
+        log.clear();
+        capture.toggleMouse(InputCapture.Cause.TILE);
+        assertEquals("lift " + MOUSE, log.get(0));
+        assertTrue(log.contains("want 0"), "둘 다 놓았으면 쥘 것이 없다");
+        log.clear();
+        capture.toggleKeyboard(InputCapture.Cause.TILE);
+        assertFalse(log.contains("lift " + KEYBOARD), "켤 때는 뗄 것이 없다");
+        assertTrue(log.contains("want " + KEYBOARD));
+    }
+
+    @Test void 폰_터미널을_열면_먼저_떼고_놓으라_하고_닫으면_다시_쥔다() {
+        shellOn();
+        log.clear();
+        capture.phoneTerminal(true);
+        assertEquals(List.of("lift " + (KEYBOARD | MOUSE), "release", "want 0"), log);
+        log.clear();
+        capture.phoneTerminal(false);
+        assertEquals(List.of("pointer", "release", "want " + (KEYBOARD | MOUSE)), log);
+    }
+
+    @Test void 상주가_단축키로_놓았다고_알리면_데스크탑은_키보드만_놓고_계속_지켜보게_한다() {
+        shellOn();
+        capture.shellState(HOLDING, true, true);
+        log.clear();
+        capture.shellState(WATCHING, true, false);
+        assertFalse(capture.keyboard());
+        assertTrue(capture.mouse(), "데스크탑의 K 는 키보드만 놓는다");
+        assertEquals("want " + (KEYBOARD | MOUSE), log.get(log.size() - 1), "키보드를 빼면 상주가 단축키를 지켜보지 않는다");
+        assertEquals(1, log.stream().filter(l -> l.startsWith("want")).count(), "맞추는 동안에는 말하지 않고 끝난 뒤 한 번");
+        capture.shellState(WATCHING, true, false);
+        assertFalse(capture.keyboard(), "같은 말이 두 번 와도 그대로다");
+
+        log.clear();
+        capture.shellState(HOLDING, true, true);   // 사용자가 K 를 다시 눌러 상주가 다시 쥐었다
+        assertTrue(capture.keyboard());
+        assertTrue(log.contains("keys on"));
+    }
+
+    @Test void 상주가_단축키로_놓았다고_알리면_문라이트는_키보드와_마우스를_함께_놓는다() {
+        moonlight = true;
+        shellOn();
+        capture.shellState(HOLDING, true, true);
+        log.clear();
+        capture.shellState(WATCHING, true, false);
+        assertFalse(capture.keyboard() || capture.mouse());
+        assertEquals("want " + KEYBOARD, log.get(log.size() - 1), "마우스는 놓고 키보드는 지켜보게");
+        capture.shellState(HOLDING, true, true);
+        assertTrue(capture.keyboard() && capture.mouse(), "K 를 다시 누르면 둘 다 잡는다");
+    }
+
+    @Test void 상주가_키보드를_보고_있으면_K_는_먹기만_한다() {
+        shellOn();
+        capture.shellState(HOLDING, true, true);
+        assertEquals(KeyRoute.Kind.TOGGLE_KEYBOARD, capture.route(ctrlAltShift(down(KeyEvent.KEYCODE_K))).kind);
+        assertTrue(capture.keyboard(), "상주가 같은 K 를 보고 알린다: 여기서도 뒤집으면 제자리다");
+        assertEquals(KeyRoute.Kind.TOGGLE_MOUSE, capture.route(ctrlAltShift(down(KeyEvent.KEYCODE_M))).kind);
+        assertFalse(capture.mouse(), "M 은 상주가 다루지 않는다: 지금처럼 여기서 뒤집는다");
+
+        capture.shellState(HOLDING, false, false);   // 상주가 키보드를 하나도 열지 못했다
+        capture.route(ctrlAltShift(down(KeyEvent.KEYCODE_K)));
+        assertFalse(capture.keyboard(), "상주가 보지 못하는 K 는 지금처럼 여기서 뒤집는다");
+    }
+
+    @Test void 문라이트의_K_도_상주가_보고_있으면_먹기만_한다() {
+        moonlight = true;
+        shellOn();
+        capture.shellState(HOLDING, true, true);
+        assertEquals(KeyRoute.Kind.STREAM_GRAB, capture.route(ctrlAltShift(down(KeyEvent.KEYCODE_K))).kind);
+        assertTrue(capture.keyboard() && capture.mouse());
+        KeyRoute.Input screenKey = ctrlAltShift(down(KeyEvent.KEYCODE_K));
+        screenKey.virtualKeyboard = true;   // 화면 키보드의 키는 상주가 보지 못한다
+        capture.route(screenKey);
+        assertFalse(capture.keyboard() || capture.mouse());
+    }
+
+    @Test void 단축키로_놓은_키보드를_타일로_다시_켜면_놓았다_쥐라고_한다() {
+        shellOn();
+        capture.shellState(HOLDING, true, true);
+        capture.shellState(WATCHING, true, false);
+        log.clear();
+        capture.toggleKeyboard(InputCapture.Cause.TILE);
+        assertTrue(log.contains("want " + (KEYBOARD | MOUSE) + " regrab"), "지켜보는 상주는 놓으라는 말 뒤에야 다시 쥔다");
+        log.clear();
+        capture.shellState(HOLDING, true, true);   // 그 말로 상주가 다시 쥐었다
+        assertTrue(capture.keyboard());
+        assertFalse(log.contains("keys on") || log.contains("keys off"), "내 말로 쥔 것을 사용자의 K 로 읽지 않는다");
+        capture.toggleKeyboard(InputCapture.Cause.TILE);
+        assertEquals("want " + MOUSE, log.get(log.size() - 2), "그 뒤로는 다시 놓았다 쥐라고 하지 않는다");
+    }
+
+    @Test void 문라이트를_K_로_놓은_채_Q_로_나오면_다시_쥐라고_한다() {
+        moonlight = true;
+        shellOn();
+        capture.shellState(HOLDING, true, true);
+        capture.shellState(WATCHING, true, false);
+        log.clear();
+        assertEquals(KeyRoute.Kind.STREAM_DISCONNECT, capture.route(ctrlAltShift(down(KeyEvent.KEYCODE_Q))).kind);
+        assertTrue(capture.keyboard() && capture.mouse());
+        assertTrue(log.contains("want " + KEYBOARD + " regrab"), "키보드를 켠 때 놓았다 쥐라고 한다");
+        assertEquals("want " + (KEYBOARD | MOUSE), log.stream().filter(l -> l.startsWith("want")).reduce((a, b) -> b).get());
+    }
+
+    @Test void 상주가_키보드를_쥐고_있으면_쉬어_가도_포커스를_잃어도_눌러_둔_키를_떼지_않는다() {
+        shellOn();
+        capture.shellState(HOLDING, true, true);
+        log.clear();
+        capture.paused();
+        capture.focus(false);
+        assertEquals(List.of("keys off", "circle stop"), log, "다른 앱을 열어도 모니터에 치던 키가 이어진다");
+
+        capture.shellState(IDLE, false, false);   // 연결이 끊겼다: 키는 다시 안드로이드가 주는 길로
+        assertTrue(capture.keyboard() && capture.mouse(), "끊겨도 잡기는 그대로다");
+        log.clear();
+        capture.paused();
+        assertEquals(List.of("keys off", "release"), log);
+    }
 }

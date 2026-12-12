@@ -136,6 +136,17 @@ public class MouseController {
         if (lastButtons != was && trace != null) trace.buttons(eventNs, lastButtons, x, y);
     }
 
+    /**
+     * 입력 상주가 읽은 마우스의 이동과 버튼 상태 (ADR-0037, {@code shellinput.ShellMouse}): 포인터 캡처로 받은 것과 같은 입구로 넣는다.
+     * 모니터 모달·지연 재기·원 그리기 멈춤을 같이 탄다. 값의 뜻은 {@link Trace#moved} 와 같다 (samples 는 이동이 없으면 0)
+     */
+    public void shellMoved(long eventNs, long oldestNs, int samples, float dx, float dy, int buttons) {
+        moved(eventNs, oldestNs, samples, dx, dy, buttons);
+    }
+
+    /** 입력 상주가 읽은 휠 (칸 수, 위·오른쪽이 양수): 포인터 캡처의 휠과 같은 입구로 */
+    public void shellWheel(float vertical, float horizontal) { captured(true, 0, 0, lastButtons, vertical, horizontal); }
+
     /** 사건 시각 (ns). history < 0 이면 마지막 것, 아니면 묶인 것 가운데 그 차례. 안드로이드 14 전에는 ms 단위로만 읽힌다 */
     private static long eventNs(MotionEvent ev, int history) {
         if (io.github.gjaku1031.pocketop.capability.Api.android14())
