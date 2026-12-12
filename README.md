@@ -48,6 +48,14 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) (Korean). Report security problems as des
 
 Pocketop is licensed under the [GNU General Public License v3.0](LICENSE). Contributions need a sign-off (`git commit -s`, [DCO](https://developercertificate.org/)).
 
+## Muting alerts from some herdr panes
+
+On the machine where herdr runs, put pane names in `~/.config/deck/alert-mute`, one per line. `*` matches anything and `#` starts a comment line. The phone then neither vibrates nor notifies for those panes, from the next alert on:
+
+```sh
+mkdir -p ~/.config/deck && echo 'worker-*' >> ~/.config/deck/alert-mute
+```
+
 ## Where the code comes from
 
 Third-party code in this repository. Every file and asset, with versions and open questions, is listed in [docs/third-party.md](docs/third-party.md) (Korean); notices are in [NOTICE](NOTICE). Files we changed say so at the top.
