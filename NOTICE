@@ -49,6 +49,12 @@ expo-libghostty (https://github.com/arcboxlabs/expo-libghostty) - MIT
   Copyright (c) 2026 ArcBox, Inc. (licenses/expo-libghostty.txt)
   The terminal bridge (deckvt.cpp) follows its snapshot format and key mapping.
 
+Android Open Source Project (https://source.android.com) - Apache-2.0
+  Copyright (C) 2010 The Android Open Source Project
+  (licenses/Apache-2.0.txt)
+  The key number table in shellinput/EvdevKeys.java is taken from
+  frameworks/base data/keyboards/Generic.kl (android-13.0.0_r1).
+
 Fonts, all under the SIL Open Font License 1.1 (texts in
 android/app/src/main/assets/fonts/)
   OpenMono Nerd       Copyright 2015-2026 Renzhi Li, 2025 Ahmed Hatem,
