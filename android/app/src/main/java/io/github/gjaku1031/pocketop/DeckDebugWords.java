@@ -31,6 +31,7 @@ final class DeckDebugWords {
         }));
         d.keyLater(DebugCommands.DECK, (c, answer) -> DeckMcp.get(a).debug(c, answer));
         d.keyLater(DebugCommands.RACE, (c, answer) -> io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(a).debug(c, answer));
+        d.keyLater(DebugCommands.EXT, (c, answer) -> ((DeckApp) a.getApplication()).extensions().debug(c, path -> DeckMcp.guestFile(path), answer));
 
         d.attach("app", DebugWords.app(a::openApp));
         d.attach("quit", DebugWords.quit(a::quitDesktop));
