@@ -1,0 +1,51 @@
+#!/bin/bash
+# Deck: 데스크탑 지우기 (#17). 데스크탑을 깔면서 들어온 패키지 가운데 남은 프로그램이 쓰지 않는 것을 지운다. 홈은 건드리지 않는다.
+# 지울 것은 apt 가 정하게 한다: 들어온 패키지(desktop_pack.py 가 적어 둔 목록)를 '저절로 깔린 것' 으로 표시하면, 사용자가 깐
+# 프로그램이 기대는 것은 남고 나머지만 autoremove 의 후보가 된다. 우리와 상관없이 전부터 후보이던 것은 빼 둔다.
+# 여러 번 돌려도 된다 (끊기면 앱이 다시 돌린다).
+set -euo pipefail
+# 글은 앱의 언어로 (#12): 앱이 DECK_LANG 을 넘기고, 없으면 LANG. t·say 는 (한국어, 영어)
+case ${DECK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
+t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+export DEBIAN_FRONTEND=noninteractive
+# sudo 패키지는 root 비밀번호가 없으면 지워지기를 거부한다. 게스트의 sudo 는 Pocketop 의 /usr/local/bin/sudo 다
+export SUDO_FORCE_REMOVE=yes
+DIR=${DECK_STATE:-/var/lib/deck}
+LIST=$DIR/desktop-packages
+KEEP=$DIR/desktop-remove.keep
+# deck-desktop-install 이 팩 밖에서 깐 것
+OURS=(pulseaudio pulseaudio-utils dbus-x11 xdg-utils fonts-noto-color-emoji ghostty
+      libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
+HOLD=(kwin-common kwin-data kwin-wayland libkwin6 libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
+# 이것이 남으면 데스크탑이 뜨거나(앞의 둘) 데스크탑 없이는 쓸 수 없다(Chrome). 기대는 것까지 함께 지운다
+CORE=(plasma-workspace kwin-wayland google-chrome-stable)
+say() { printf '== '; t "$@"; }
+installed() { dpkg-query -W -f='${db:Status-Status} ${Package}\n' "$@" 2>/dev/null | sed -n 's/^installed //p' | sort -u || true; }
+orphans() { apt-get -s autoremove | sed -n 's/^Remv \([^ :]*\).*/\1/p' | sort -u; }
+
+[ -s "$LIST" ] || { t "데스크탑을 깔 때 적은 패키지 목록이 없어요 ($LIST)" "The package list from the desktop install is missing ($LIST)" >&2; exit 1; }
+
+say "1/3 지울 것 고르기" "1/3 Choosing what to remove"
+rm -f "$DIR/desktop-installed"
+dpkg --configure -a || true
+apt-mark unhold "${HOLD[@]}" >/dev/null 2>&1 || true
+# 표시를 바꾸기 전의 후보. 끊겼다 다시 돌 때는 이미 바꾼 뒤라 처음에 적은 것을 쓴다
+[ -e "$KEEP" ] || { orphans > "$KEEP.new"; mv "$KEEP.new" "$KEEP"; }
+# 데스크탑보다 먼저 있던 것은 목록에 있어도 남긴다
+before() { sed -n 's/^Package: //p' "$DIR/status.before-desktop" 2>/dev/null | sort -u; }
+mapfile -t names < <(comm -23 <({ cat "$LIST"; printf '%s\n' "${OURS[@]}"; } | sort -u) <(before))
+mapfile -t ours < <(installed "${names[@]}")
+
+say "2/3 데스크탑과 Chrome 지우기" "2/3 Removing the desktop and Chrome"
+mapfile -t core < <(installed "${CORE[@]}")
+[ ${#core[@]} -eq 0 ] || apt-get purge -y "${core[@]}"
+[ ${#ours[@]} -eq 0 ] || mapfile -t ours < <(installed "${ours[@]}")
+[ ${#ours[@]} -eq 0 ] || apt-mark auto "${ours[@]}" >/dev/null
+
+say "3/3 남은 프로그램이 쓰지 않는 패키지 지우기" "3/3 Removing packages nothing else uses"
+mapfile -t gone < <(comm -23 <(orphans) "$KEEP")
+[ ${#gone[@]} -eq 0 ] || apt-get purge -y "${gone[@]}"
+apt-get clean
+[ ! -e "${DECK_DESKTOP_BIN:-/usr/bin/startplasma-wayland}" ] || { t "데스크탑이 아직 남아 있어요" "The desktop is still there" >&2; exit 1; }
+rm -f "$LIST" "$KEEP" "$DIR/status.before-desktop" "$DIR/mesa-debs"
+say "끝: 데스크탑을 지웠어요" "Done: the desktop is removed"

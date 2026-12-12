@@ -38,6 +38,7 @@ both "deck-herdr (sh)" "사용법: deck-herdr" "usage: deck-herdr" sh "$A/deck-h
 both "deck-open" "사용법: deck-open" "usage: deck-open" python3 "$A/deck-open"
 both "deck-herdr-pty" "사용법: deck-herdr-pty" "usage: deck-herdr-pty" python3 "$A/deck-herdr-pty"
 both "desktop_pack.py" "팩을 먼저 풀어야" "unpack the pack first" python3 "$L/desktop_pack.py" merge "$t"
+both "deck-desktop-remove" "목록이 없어요" "list from the desktop install is missing" env DECK_STATE="$t" bash "$S/deck-desktop-remove"
 both "sudo" "이미 root 라" "already root" bash "$root/guest/rootfs/usr/local/bin/sudo" --version
 # 펄: 패치가 안 되는 libc 를 흉내 낸다 (실행 구간에 x8 을 99 로 두고 svc 를 부르는 줄이 규칙 밖의 꼴로 남은 ELF)
 python3 - "$t/libc" <<'P'

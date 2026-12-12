@@ -163,6 +163,10 @@ jobs:
       - name: 게스트 글 언어 시험
         run: bash tools/rootfs/guest-lang-test.sh
 
+      # 데스크탑 지우기(#17)가 사용자가 깐 것과 전부터 있던 것을 남기는지: 가짜 apt 로, 1초
+      - name: 데스크탑 지우기 시험
+        run: bash tools/rootfs/desktop-remove-test.sh
+
       # 두 벌로 저장된 상단바 칩·독을 하나로(#47): 똑같은 것만 지우고 사용자가 바꾼 배치는 그대로인지, 1초
       - name: 데스크탑 배치 정리 시험
         run: python3 tools/rootfs/layout-dedupe-test.py
