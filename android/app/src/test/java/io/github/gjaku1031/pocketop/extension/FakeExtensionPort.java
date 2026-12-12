@@ -79,7 +79,8 @@ public final class FakeExtensionPort implements Extensions.Port {
             Files.createDirectories(dir);
             Files.writeString(dir.resolve("extension.json"), new JSONObject(json).toString());
             Files.createDirectories(records);
-            JSONObject rec = new JSONObject().put("id", id).put("version", json.get("version")).put("state", state).put("origin", origin).put("dir", folder);
+            JSONObject rec = new JSONObject().put("id", id).put("version", json.get("version")).put("state", state).put("origin", origin).put("dir", folder)
+                    .put("ubuntu", ((Map<?, ?>) json.get("needs")).get("ubuntu"));
             for (String k : List.of("depends", "conflicts", "services", "startup")) rec.put(k, new JSONArray((List<?>) json.getOrDefault(k, List.of())));
             Files.writeString(records.resolve(id + ".json"), rec.toString());
         } catch (IOException | JSONException e) { throw new IllegalStateException(e); }

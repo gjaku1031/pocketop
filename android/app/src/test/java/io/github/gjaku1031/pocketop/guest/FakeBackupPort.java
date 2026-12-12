@@ -33,6 +33,7 @@ public final class FakeBackupPort implements BackupRunner.Port {
         if (releaseFails) throw new IllegalStateException("메인 스레드의 일이 실패");
     }
     @Override public Runnable awake(String what) { did.add("awake " + what); return () -> did.add("asleep " + what); }
+    @Override public Runnable holdPrograms() { did.add("programs down"); return () -> did.add("programs up"); }
     @Override public void settle() throws InterruptedException {
         did.add("settle");
         if (settleInterrupted) throw new InterruptedException();

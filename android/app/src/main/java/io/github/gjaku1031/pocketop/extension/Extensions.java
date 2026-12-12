@@ -271,7 +271,7 @@ public final class Extensions {
                 Log.w(TAG, other + " 의 묶음이 규격에 맞지 않음", e);
                 throw new ShownFailure(Texts.get(R.string.ext_dep_misfit, other, Fit.BROKEN.get()), e);
             } catch (Misfit e) {
-                throw new ShownFailure(Texts.get(R.string.ext_dep_misfit, other, e.getMessage()), e);
+                throw new ShownFailure(Texts.get(R.string.ext_dep_misfit, other, e.why.get()), e);
             }
         }).stream().map(c -> ready.get(c.id())).toList();
         port.writeOwnedFiles();
@@ -296,7 +296,8 @@ public final class Extensions {
 
     /** 묶음은 멀쩡하지만 이 폰에 안 맞음 */
     private static final class Misfit extends ShownFailure {
-        Misfit(ShownText why) { super(why.get()); }
+        final ShownText why;
+        Misfit(ShownText why) { super(why.get()); this.why = why; }
     }
 
     /** 묶음 하나를 풀고 검사한다 */
@@ -534,7 +535,7 @@ public final class Extensions {
             }
             case "remove" -> later(() -> text(remove(w[1], rest.contains("with-dependents"), rest.contains("purge"), rest.contains("keep"))), answer);
             default -> answer.accept("쓰는 법: install <게스트 경로의 tar.gz> [함께 깔 권하는 의존의 id…] (의존은 같은 폴더의 <id>.tar.gz)"
-                    + " · plan <id> · remove <id> [with-dependents] [purge] [keep] · cancel · list · recover");
+                    + " · plan <id> · remove <id> [with-dependents] [purge] [keep] · services · cancel · list · recover");
         }
     }
 

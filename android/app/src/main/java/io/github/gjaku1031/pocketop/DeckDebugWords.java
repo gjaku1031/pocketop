@@ -31,7 +31,11 @@ final class DeckDebugWords {
         }));
         d.keyLater(DebugCommands.DECK, (c, answer) -> DeckMcp.get(a).debug(c, answer));
         d.keyLater(DebugCommands.RACE, (c, answer) -> io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(a).debug(c, answer));
-        d.keyLater(DebugCommands.EXT, (c, answer) -> ((DeckApp) a.getApplication()).extensions().debug(c, path -> DeckMcp.guestFile(path), answer));
+        DeckApp deck = (DeckApp) a.getApplication();
+        d.keyLater(DebugCommands.EXT, (c, answer) -> {
+            if (c.equals("services")) answer.accept(deck.services().describe());
+            else deck.extensions().debug(c, path -> DeckMcp.guestFile(path), answer);
+        });
 
         d.attach("app", DebugWords.app(a::openApp));
         d.attach("quit", DebugWords.quit(a::quitDesktop));

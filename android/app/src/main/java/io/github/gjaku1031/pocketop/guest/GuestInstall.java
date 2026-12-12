@@ -90,6 +90,14 @@ public final class GuestInstall {
         void installed();
     }
 
+    /** 화면이 없어도 저절로 도는 게스트 프로그램 (확장의 서비스, #36). {@link GuestUsers} 와 달리 앱이 떠 있는 동안 늘 있다 */
+    public interface Programs {
+        /** 모두 내린다. 다 내려가면 돌아온다. 돌려준 것을 부르면 다시 띄운다 */
+        Runnable hold();
+        /** 우분투가 깔렸거나 단계가 바뀌었다 */
+        void changed();
+    }
+
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (get 이 getApplicationContext 로 바꿔 넣는다)
     private static GuestInstall instance;
 
@@ -99,7 +107,11 @@ public final class GuestInstall {
             // 긴 일이 도는 동안 프로세스가 살아 있게 (#510: 어떤 일이 긴지는 여기서 안다)
             GuestInstall g = new GuestInstall(app, () -> io.github.gjaku1031.pocketop.DeckService.keepAlive(app),
                     r -> new Thread(r, "deck-guest-install").start(), GuestWork.PROCESS,
-                    () -> ((io.github.gjaku1031.pocketop.DeckApp) app).extensions().busy());
+                    () -> ((io.github.gjaku1031.pocketop.DeckApp) app).extensions().busy(),
+                    new Programs() {
+                        @Override public Runnable hold() { return ((io.github.gjaku1031.pocketop.DeckApp) app).services().holdAll(); }
+                        @Override public void changed() { ((io.github.gjaku1031.pocketop.DeckApp) app).services().refresh(); }
+                    });
             g.recoverInterruptedSwap();
             g.recoverInterruptedImport();
             instance = g;   // 복구가 예외로 끝나면 다음 get 이 다시 해 본다
@@ -115,6 +127,9 @@ public final class GuestInstall {
     private final Runnable keepAlive;
     private final Executor worker;
     private final GuestWork work;
+    private final Programs programs;
+    /** 일이 끝나면 부를 것: 내려 둔 것을 다시 띄우거나, 내리지 않았으면 바뀌었다고 알린다. 일하는 스레드만 */
+    private Runnable programsBack;
     private final BooleanSupplier inUse;
     private volatile boolean stop;
     /** 일이 돌고 있다. 끝을 알리기 직전에 내린다 (스레드가 아직 살아 있는 동안 화면이 '도는 중'으로 읽지 않게) */
@@ -133,12 +148,14 @@ public final class GuestInstall {
 
     /** @param keepAlive 긴 일을 시작할 때 한 번 (앱에서는 DeckService.keepAlive) · @param worker 일 하나를 돌리는 Executor (앱에서는 새 스레드)
      * · @param inUse 확장 설치가 우분투를 고치고 있다. 그동안 우분투를 갈아 끼우거나 apt 를 돌리지 않는다 */
-    GuestInstall(Context app, Runnable keepAlive, Executor worker, GuestWork work, BooleanSupplier inUse) {
+    GuestInstall(Context app, Runnable keepAlive, Executor worker, GuestWork work, BooleanSupplier inUse, Programs programs) {
         this.app = app;
         this.keepAlive = keepAlive;
         this.worker = worker;
         this.work = work;
         this.inUse = inUse;
+        this.programs = programs;
+        this.programsBack = programs::changed;
     }
 
     /** 지난번 가져오기가 우분투를 바꾸다 끊겼으면 예전 우분투를 제자리로 ({@link ImportSwap}, #103). 남은 것은 따로 도는 스레드에서 지운다 */
@@ -388,6 +405,7 @@ public final class GuestInstall {
                 case DESKTOP: desktop(); break;
                 case DESKTOP_REMOVE:
                     step(ShownText.of(R.string.install_removing_desktop));
+                    programsBack = programs.hold();   // 도는 확장이 쓰는 패키지를 지운다. 데스크탑이 있어야 하는 것은 끝나고 뜨지 않는다
                     guest("/usr/local/sbin/deck-desktop-remove");
                     break;
                 case CHROME:
@@ -413,9 +431,12 @@ public final class GuestInstall {
             guestProcess = null;
             step = NO_STEP;
             total = 0;
+            Runnable back = programsBack;
+            programsBack = programs::changed;   // active 를 내리기 전에: 내리면 다른 스레드가 다음 일을 시작할 수 있다
             active = false;
             work.free();
             changed();
+            back.run();
         }
     }
 
@@ -479,6 +500,7 @@ public final class GuestInstall {
         File mark = new File(files, SWAP_MARK);
         try {
             if (hadOld) {
+                programsBack = programs.hold();
                 stopGuest(root);
                 Files.write(mark.toPath(), (keepHome ? KEEP_HOME : WIPE).getBytes(StandardCharsets.UTF_8));
                 if (!root.renameTo(old)) {

@@ -94,6 +94,7 @@ public class GuiClient implements GuiCommands {
             micGone();
             setCursor(null);   // 죽은 컴포지터의 그림을 쥐고 있지 않는다: 다시 뜬 데스크탑이 정할 때까지 Deck 화살표
             chromeUp = false;
+            tellServices(false);
             starting();   // 컴포지터가 다시 붙으면 Surface 를 다시 받아 데스크탑을 띄운다
         }
     };
@@ -182,10 +183,17 @@ public class GuiClient implements GuiCommands {
 
     private void desktopState(int st) {
         Log.i(TAG, "데스크탑 상태 " + (st == GuiService.DESKTOP_UP ? "뜸" : st == GuiService.DESKTOP_GAVE_UP ? "그만 띄움 (잇달아 끝남)" : "띄우는 중"));
+        tellServices(st == GuiService.DESKTOP_UP);
         if (st == GuiService.DESKTOP_STARTING) { starting(); return; }
         if (st == GuiService.DESKTOP_UP) desktop.cameUp(); else desktop.stopped();
         desktopChanged();
     }
+
+    /**
+     * 확장의 데스크탑 서비스에 알린다 (#36). 컴포지터가 한 말과 끊김에서만 부른다: {@link #setSurface} 의 '띄우는 중' 은 짐작이라,
+     * 화면(Activity)만 새로 떴고 데스크탑은 그대로일 때 멀쩡한 서비스를 내리게 된다
+     */
+    private void tellServices(boolean up) { ((io.github.gjaku1031.pocketop.DeckApp) app()).services().desktop(up); }
 
     /** 모니터가 도는 주사율이 바뀌었으면 게스트에 알린 주사율을 따라가게 한다. Surface 를 넘긴 뒤에만 뜻이 있다 (F-26) */
     public void monitorRefresh(float activeHz) { link.monitorRefresh(activeHz); }
@@ -254,6 +262,7 @@ public class GuiClient implements GuiCommands {
     /** 데스크탑과 컴포지터 프로세스를 끝낸다 */
     public void quit() {
         link.quit();
+        tellServices(false);
         micGone();
         setCursor(null);
         chromeUp = false;

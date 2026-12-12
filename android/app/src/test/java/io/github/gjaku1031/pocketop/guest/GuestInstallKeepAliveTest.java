@@ -19,7 +19,7 @@ class GuestInstallKeepAliveTest {
     private int kept;
     private boolean extensionBusy;
     private final List<Runnable> started = new ArrayList<>();
-    private final GuestInstall gi = new GuestInstall(null, () -> kept++, started::add, work, () -> extensionBusy);
+    private final GuestInstall gi = new GuestInstall(null, () -> kept++, started::add, work, () -> extensionBusy, new FakePrograms());
 
     @Test void 긴_일을_시작하면_한_번_살려_둔다() {
         assertTrue(gi.start(GuestInstall.Job.REFRESH, false));

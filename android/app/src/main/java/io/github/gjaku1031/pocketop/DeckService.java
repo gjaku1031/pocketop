@@ -94,7 +94,12 @@ public class DeckService extends Service {
         io.github.gjaku1031.pocketop.report.DeepDiagnosis.of(app).follow(() -> io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor().describe()
                 + " | " + io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(app).describe() + " | " + Session.get(app).moonlight().debug("frames"));
         // 앱이나 폰이 꺼져 끊긴 확장 설치가 있으면 되돌린다 (#34). 없으면 기록만 보고 끝난다
-        new Thread(((DeckApp) app).extensions()::recoverAndTell, "deck-extension-recover").start();
+        // 그다음에 확장의 서비스를 띄운다 (#36): 되돌린 뒤라야 어느 판의 것을 띄울지 안다
+        new Thread(() -> {
+            GuestInstall.get(app);   // 끊긴 다시 설치나 가져오기가 바꾸다 만 우분투를 먼저 제자리로 돌린다
+            ((DeckApp) app).extensions().recoverAndTell();
+            ((DeckApp) app).services().on();
+        }, "deck-extension-recover").start();
         ((DeckApp) app).listenExtensions();   // 확장의 부탁 (#70): 게스트의 pocketop-ext 가 /run/deck/ext.sock 으로 붙는다
         // 게스트 웹캠 (#420): 게스트 /dev/video0 이 붙는 /run/deck/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다
         io.github.gjaku1031.pocketop.camera.CameraFeed.get(app).start();

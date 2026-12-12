@@ -18,6 +18,7 @@ public class DeckApp extends Application {
     private io.github.gjaku1031.pocketop.guest.BackupRunner backups;
     /** 확장을 까는 일 (#34). 처음 부를 때 만든다 */
     private io.github.gjaku1031.pocketop.extension.Extensions extensions;
+    private io.github.gjaku1031.pocketop.extension.Services services;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -86,10 +87,16 @@ public class DeckApp extends Application {
         return backups;
     }
 
+    /** 확장의 저절로 도는 프로그램 (#36). 아무 스레드에서 */
+    public synchronized io.github.gjaku1031.pocketop.extension.Services services() {
+        if (services == null) services = new io.github.gjaku1031.pocketop.extension.Services(new io.github.gjaku1031.pocketop.extension.AndroidServicesPort(this));
+        return services;
+    }
+
     /** 확장을 까는 일 (#34). 아무 스레드에서 */
     public synchronized io.github.gjaku1031.pocketop.extension.Extensions extensions() {
         if (extensions == null) extensions = new io.github.gjaku1031.pocketop.extension.Extensions(
-                new io.github.gjaku1031.pocketop.extension.AndroidExtensionPort(this, this::guestWork),
+                new io.github.gjaku1031.pocketop.extension.AndroidExtensionPort(this, this::guestWork, services()),
                 io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this).notices);
         return extensions;
     }

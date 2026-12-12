@@ -21,6 +21,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -35,20 +36,22 @@ public final class AndroidExtensionPort implements Extensions.Port {
 
     private final Context app;
     private final Supplier<String> otherWork;
+    private final Services services;
 
     /** @param otherWork {@link Extensions.Port#otherWork} */
-    public AndroidExtensionPort(Context app, Supplier<String> otherWork) {
+    public AndroidExtensionPort(Context app, Supplier<String> otherWork, Services services) {
         this.app = app.getApplicationContext();
         this.otherWork = otherWork;
+        this.services = services;
     }
 
-    private static Fit.Ubuntu ubuntu() {
+    static Fit.Ubuntu ubuntu() {
         GuestState g = GuestState.read();
         return !g.stage1Done() ? Fit.Ubuntu.NONE : g.desktopUsable() ? Fit.Ubuntu.DESKTOP : Fit.Ubuntu.BASE;
     }
 
-    /** 환경은 규격 4.2 의 표. 나머지(확장마다 다른 것)는 엔진이 채운다 */
-    @Override public Process start(List<String> args, File out) throws IOException {
+    /** 엔진을 부르는 명령. 환경은 규격 4.2 의 표. 나머지(확장마다 다른 것)는 엔진이 채운다 */
+    static ProcessBuilder engine(List<String> args) {
         List<String> all = new ArrayList<>(args);
         all.add(0, GuestEngine.PROGRAM);
         ProcessBuilder pb = LinuxRuntime.process("/usr/bin/python3", all.toArray(new String[0]));
@@ -57,7 +60,11 @@ public final class AndroidExtensionPort implements Extensions.Port {
         env.put("POCKETOP_APP_VERSION", BuildConfig.VERSION_NAME);
         env.put("POCKETOP_UBUNTU", ubuntu().name().toLowerCase(Locale.ROOT));
         env.put("POCKETOP_DESKTOP_UP", GuiService.desktopListening() ? "1" : "0");
-        return pb.redirectErrorStream(true).redirectInput(new File("/dev/null")).redirectOutput(out).start();
+        return pb;
+    }
+
+    @Override public Process start(List<String> args, File out) throws IOException {
+        return engine(args).redirectErrorStream(true).redirectInput(new File("/dev/null")).redirectOutput(out).start();
     }
 
     @Override public byte[] schema() throws IOException {
@@ -100,5 +107,5 @@ public final class AndroidExtensionPort implements Extensions.Port {
         return w::release;
     }
 
-    @Override public Runnable hold(java.util.Collection<String> ids) { return () -> { }; }
+    @Override public Runnable hold(Collection<String> ids) { return services.hold(ids); }
 }

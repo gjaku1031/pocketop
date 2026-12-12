@@ -76,6 +76,8 @@ final class AndroidBackupPort implements BackupRunner.Port {
         };
     }
 
+    @Override public Runnable holdPrograms() { return ((DeckApp) app).services().holdAll(); }
+
     @Override public void settle() throws InterruptedException { Thread.sleep(SETTLE_MS); }
 
     @Override public String export(char[] password, String picked, Consumer<String> progress) throws IOException {

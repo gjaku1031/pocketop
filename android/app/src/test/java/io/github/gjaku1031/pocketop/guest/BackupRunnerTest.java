@@ -75,12 +75,14 @@ class BackupRunnerTest {
                 "진행 백업: 준비 중…",
                 "로그 export 준비 중…",
                 "awake export",
+                "programs down",
                 "settle",
                 "export pw-12345",
                 "진행 백업: 담는 중",
                 "로그 export 담는 중",
                 "asleep export",
                 "진행 끝",
+                "programs up",
                 "release 백업 내보내는 중",
                 "안내 백업: 저장했어요: 다운로드/Pocketop/b.deckbak"), did);
         assertEquals(List.of("준비 중…", "담는 중"), told, "부른 쪽(MCP Task)에도 진행 줄");
@@ -96,10 +98,12 @@ class BackupRunnerTest {
                 "진행 백업: 준비 중…",
                 "로그 export 준비 중…",
                 "awake export",
+                "programs down",
                 "settle",
                 "export pw-12345",
                 "asleep export",
                 "진행 끝",
+                "programs up",
                 "release 백업 내보내는 중",
                 "로그 export 실패: 백업을 내보내지 못했어요: 폰 저장 공간이 모자라요",
                 "경고 백업: 백업을 내보내지 못했어요: 폰 저장 공간이 모자라요"), did);
@@ -184,13 +188,26 @@ class BackupRunnerTest {
                 "진행 백업: 준비 중…",
                 "로그 import 준비 중…",
                 "awake import",
+                "programs down",
                 "settle",
                 "restore /sdcard/b.deckbak pw-12345",
                 "진행 백업: 푸는 중",
                 "로그 import 푸는 중",
                 "asleep import",
-                "진행 끝"), did, "성공 알림은 다시 뜬 Pocketop 이 (Jobs.load). 데스크탑은 내린 채다 (F-62)");
+                "진행 끝"), did, "성공 알림은 다시 뜬 Pocketop 이 (Jobs.load). 데스크탑과 확장의 프로그램은 내린 채다 (F-62)");
         assertEquals(List.of("준비 중…", "푸는 중"), told);
+    }
+
+    @Test void 가져온_뒤_앱을_다시_띄우지_못하면_확장의_프로그램도_한_번만_다시_띄운다() throws Exception {
+        try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.IMPORT)) {
+            run.find("/sdcard/b.deckbak");
+            run.restore("pw-12345".toCharArray(), t -> { });
+            did.clear();
+            run.showDesktop();
+            run.showDesktop();
+        }
+        assertEquals(1, did.stream().filter("programs up"::equals).count(), did.toString());
+        assertTrue(did.contains("release 백업 가져오는 중"), did.toString());
     }
 
     @Test void 가져오기_실패는_주황으로_알리고_던진다() throws Exception {
