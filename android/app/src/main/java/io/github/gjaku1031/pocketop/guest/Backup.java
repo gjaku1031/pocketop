@@ -613,6 +613,7 @@ public final class Backup {
         String prefsJson = u.prefsJson;
         long count = u.count, bytes = u.bytes;
         if (guest && !new File(stage, "linuxfs/usr/bin/bash").isFile()) throw new ShownFailure(Texts.get(R.string.backup_ubuntu_incomplete));
+        if (guest) lockDir(new File(stage, BackupEntries.GUEST_DIR));
         if (!guest && !appFiles && prefsJson == null) throw new ShownFailure(Texts.get(R.string.backup_not_backup));
         Map<String, Map<String, Object>> prefs = prefsJson == null ? null : BackupPrefs.fromJson(prefsJson);
         String what = (guest ? Texts.get(R.string.backup_part_ubuntu) : "") + (prefs != null ? Texts.get(R.string.backup_part_prefs, prefs.size()) : "")
@@ -650,6 +651,12 @@ public final class Backup {
         p.on(Texts.get(R.string.backup_imported_line, what, count, mb(bytes)));
         deleteTree(new File(files, ImportSwap.OLD));
         return note;
+    }
+
+    /** /var/lock 이 가리키는 폴더. /run 안은 백업에 담지 않고, 부팅이 없는 우분투라 만들어 주는 것도 없다 */
+    static void lockDir(File root) throws IOException {
+        File lock = new File(root, "run/lock");
+        if (new SafeDirs(root).safe(lock)) Files.createDirectories(lock.toPath());
     }
 
     /** 우분투 안에서 본 알림 파일 (옮기지 못한 설정과, 이전 앱의 경로가 든 파일) */
