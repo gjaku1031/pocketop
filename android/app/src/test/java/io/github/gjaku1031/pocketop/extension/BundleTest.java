@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.extension;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -70,6 +71,17 @@ class BundleTest {
         assertEquals(want, Bundle.open(dir.toFile()).digest());
         write("icons/term.png", png(64, 65), false);
         assertNotEquals(want, Bundle.open(dir.toFile()).digest());
+    }
+
+    /** 같은 계정의 다른 프로그램이 사이에 바꿔치기해도, 사람에게 보이는 manifest 는 해시에 든 그것이다 */
+    @Test void 연_뒤에_바뀐_manifest_는_보이지도_해시에_들지도_않는다() throws IOException {
+        tiles();
+        Bundle b = Bundle.open(dir.toFile());
+        String digest = b.digest();
+        write("extension.json", text("{}"), false);
+        assertArrayEquals(Examples.bytes("examples/tiles/extension.json"), b.manifest());
+        assertEquals(digest, b.digest());
+        assertNotEquals(digest, Bundle.open(dir.toFile()).digest());
     }
 
     @Test void 가리키는_파일이_있고_스크립트는_실행할_수_있어야_한다() throws IOException {

@@ -189,7 +189,7 @@ public final class Extensions {
         Files.createDirectories(into.toPath());
         Bundle bundle;
         try (InputStream in = archive.open()) { bundle = Bundle.open(BundleArchive.unpack(in, into)); }
-        String digest = bundle.digest();   // 읽기 전에 낸다: 읽은 뒤에 바뀐 것은 아래 엔진이 이 값과 견주어 알아챈다
+        String digest = bundle.digest();   // 이 뒤에 바뀐 파일은 엔진이 이 값과 견주어 알아챈다. 아래에서 읽는 manifest 는 이 해시에 든 그 바이트다
         ManifestReader reader = new ManifestReader(port.schema());
         Object json = StrictJson.parse(bundle.manifest());
         // 2 맞는지

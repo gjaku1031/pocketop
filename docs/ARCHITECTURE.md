@@ -177,7 +177,19 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 **클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다.
 
-**확장 엔진** (`/usr/local/lib/deck/ext_engine.py`, [규격](extension-spec.md) 5장, [ADR-0036](adr/0036-extension-engine-records-and-apt.md)): 확장을 깔고 지우는 일 가운데 우분투 안에서 하는 것. 하기 전에 기록부터 써서(`~/.local/state/pocketop/engine/`) 어디서 끊겨도 `recover` 가 되돌리거나 끝낸다. 누구 것인지 확실하지 않은 파일(패키지의 파일, 설치 뒤 바뀐 파일, 링크 너머)은 지우지 않고 답에 알린다. 답은 JSON 한 줄이고 사람에게 보일 글은 없다. 앱 쪽에서 부르는 코드는 아직 없다. 시험은 `tools/rootfs/ext-engine-test.sh` (버리는 우분투 컨테이너에서 진짜 apt 로).
+**확장 엔진** (`/usr/local/lib/deck/ext_engine.py`, [규격](extension-spec.md) 5장, [ADR-0036](adr/0036-extension-engine-records-and-apt.md)): 확장을 깔고 지우는 일 가운데 우분투 안에서 하는 것. 하기 전에 기록부터 써서(`~/.local/state/pocketop/engine/`) 어디서 끊겨도 `recover` 가 되돌리거나 끝낸다. 누구 것인지 확실하지 않은 파일(패키지의 파일, 설치 뒤 바뀐 파일, 링크 너머)은 지우지 않고 답에 알린다. 답은 JSON 한 줄이고 사람에게 보일 글은 없다. 시험은 `tools/rootfs/ext-engine-test.sh` (버리는 우분투 컨테이너에서 진짜 apt 로).
+
+**확장 설치** (`extension/`, [ADR-0041](adr/0041-extension-model-one-consent-gate.md)): 묶음을 검사하고, 사람에게 묻고, 허용받은 것만 엔진에 넘긴다.
+
+```
+tar.gz ─▶ BundleArchive·Bundle (files/ext-install 에 풀기, 해시) ─▶ ManifestReader (JSON·스키마·규칙) ─▶ Fit ─▶ 엔진 check
+      ─▶ Consent ─▶ Notices: 폰 모달과 잠금 확인 ─▶ 허용 ─▶ 엔진 install --digest ─▶ EngineText (결과의 글)
+```
+
+- 순서는 `Extensions` 가, 폰의 것(게스트의 파이썬, 능력표)은 `AndroidExtensionPort` 가 맡는다. 엔진의 `install` 을 부르는 자리는 `Extensions.allowed` 하나다. 다른 화면과 명령은 `Extensions.install` 을 부르고, 허용을 건너뛰는 길을 더하지 않는다.
+- 확장이 쓴 글을 화면에 낼 때는 `UntrustedText` 를 거친다.
+- 앱의 파일의 자리는 `guest/GuestScripts` 의 표에 적는다. 확장이 그 경로를 선언하지 못하게 하는 목록(`guest-files.list`)이 거기서 나온다. 표 밖에서 게스트에 파일을 쓰면 그 파일은 지켜지지 않는다.
+- 아직 부르는 화면이 없다. 지금은 디버그 명령 `ext` 로 깐다 ([DEBUGGING](DEBUGGING.md#앱-디버그-인텐트)). 타일·위젯·서비스를 붙이는 일은 #36·#40·#42 다.
 
 **확장 목록** (`catalog/`, [규격](extension-spec.md) 2장, [ADR-0042](adr/0042-extension-index-signed-branch.md)): 마켓이 보일 공식·커뮤니티 목록을 받아 확인하고, 고른 확장의 묶음을 받는다. 게스트에는 아무것도 하지 않는다.
 

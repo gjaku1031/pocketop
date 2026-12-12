@@ -35,6 +35,7 @@
 | [0038](0038-monitor-modal-same-queue.md) | 모니터 모달: 같은 요청의 줄, 모니터에서는 하기와 거절만 | 채택 |
 | [0039](0039-two-channels-release-builds.md) | 안정판과 개발판은 둘 다 release 종류로 | 채택 |
 | [0040](0040-keyboard-layout-from-glyphs-kwin-only.md) | 키보드 배열: 글자를 읽어 알아내고 데스크탑의 KWin 에만 | 채택 |
+| [0041](0041-extension-model-one-consent-gate.md) | 확장 모델: 가두지 않고, 사람의 허용 하나를 지나야 깔린다 | 채택 |
 | [0042](0042-extension-index-signed-branch.md) | 확장 목록: 원본은 main, 앱이 받는 것은 서명한 브랜치 | 채택 |
 | [0043](0043-setup-guide-chains-existing-parts.md) | 설치 가이드: 누구에게 뜨는지, 알림을 묻는 때 | 채택 |
 | [0044](0044-setup-guide-wireless-before-desktop.md) | 설치 가이드: 데스크탑 앞의 무선 디버깅, 자동 켜기 | 채택 |
