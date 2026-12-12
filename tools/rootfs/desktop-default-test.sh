@@ -71,6 +71,19 @@ start "Chrome 없음"
 eq "Chrome 이 없으면 정책 파일도 빈 실행 항목도 없다" "" "$(find "$G/etc/opt/chrome" "$t/home/.local/share/applications" -type f)"
 eq "앱이 맞추는 파일에 /etc/opt/chrome 이 없다" "" "$(cd "$root" && git ls-files guest/rootfs/etc/opt)"
 
+# 가볍게 하기: 접근성·화면 효과는 처음 한 번만 끄는 기본값이다
+light() { : > "$t/calls"; env PATH="$G/bin:$PATH" bash "$R/usr/local/sbin/deck-desktop-light" "$t/home"; }
+effects() { grep -cE 'AnimationDurationFactor|[a-z]Enabled false' "$t/calls"; }
+au=$t/home/.config/autostart
+rm -rf "${t:?}/home"; mkdir -p "$t/home"; light
+eq "가볍게: 처음에는 접근성·효과를 끈다" "yes yes yes" "$([ -e "$au/kaccess.desktop" ] && echo yes) $([ -e "$au/orca-autostart.desktop" ] && echo yes) $([ "$(effects)" -gt 5 ] && echo yes)"
+rm "$au/orca-autostart.desktop" "$au/kup-daemon.desktop"; light
+eq "가볍게: 다음부터 사용자가 켠 것을 끄지 않는다 (상주 프로그램은 끈다)" "no 0 yes" "$([ -e "$au/orca-autostart.desktop" ] && echo yes || echo no) $(effects) $([ -e "$au/kup-daemon.desktop" ] && echo yes)"
+printf '[Keyboard]\nStickyKeys=true\n' > "$t/home/.config/kaccessrc"; light
+eq "가볍게: 시스템 설정에서 접근성을 켜면 가린 것을 걷는다" no "$([ -e "$au/kaccess.desktop" ] && echo yes || echo no)"
+rm "$t/home/.config/deck/desktop-light-defaults"; light
+eq "가볍게: 예전 데스크탑(표시가 없다)도 사용자가 바꾼 것을 둔다" "no 0" "$([ -e "$au/kaccess.desktop" ] && echo yes || echo no) $(effects)"
+
 # 2. 설치 스크립트
 fn() { sed -n '/^tweaks_wanted() {$/,/^}$/p' "$1"; }
 eq "판정 함수가 deck-desktop 과 deck-desktop-install 에서 같다" "$(fn "$A/deck-desktop.sh")" "$(fn "$R/usr/local/sbin/deck-desktop-install")"
