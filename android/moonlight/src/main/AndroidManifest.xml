@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 가져온 코드만 담는 모듈이라 선언할 것이 없다. 권한은 :app 의 매니페스트에 둔다 -->
+<manifest />

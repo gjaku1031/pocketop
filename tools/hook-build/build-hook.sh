@@ -1,0 +1,38 @@
+#!/bin/bash
+# DroidDeck 게스트 hook(libddnatv-hook.so)을 aarch64 리눅스에서 빌드.
+# usage: build-hook.sh <DroidDeck 저장소> <출력 .so>
+# - GCC 15 의 새 경고(-Werror)를 끈다
+# - glibc 2.43 이 fcntl.h 에 openat2 를 선언해 hook 의 openat2 정의와 충돌 → hook 컴파일 때만 이름을 바꿔 미리 포함(pre.h)
+# - patches/*.patch: 고정 commit 뒤의 상류 고침 가운데 그것만 당겨 온 것 (#330). 상류 저장소는 건드리지 않고 사본에 얹는다.
+#   고정 commit 이 이미 담고 있으면 건너뛰고 지우라고 알린다. 얹지도 되돌리지도 못하면 멈춘다.
+#   patches/deck-*.patch 는 상류에 없는 Deck 의 고침이다 (#308 의 Bun 덫). 시험은 test/rawtrap-test.sh.
+#   시험: test/readlink-test.sh 는 3386-readlink-nul.patch(readlink 답 끝의 NUL, #386).
+#   deck/*.c 는 상류에 없는 Deck 의 새 파일: 사본의 hook/deck/ 에 넣고, deck-*.patch 가 부르는 줄만 단다 (#420 T3).
+#   deck/camera.c + patches/deck-420-camera.patch 는 게스트 Chrome 의 웹캠이 되는 가짜 V4L2 장치 /dev/video0 (#420). 시험은 test/camera-test.sh.
+set -euo pipefail
+dd=${1:?DroidDeck repo}; out=${2:?output .so}
+here=$(cd "$(dirname "$0")" && pwd)
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+bin=$tmp/bin; src=$tmp/src; mkdir -p "$bin" "$src/tools"
+for t in ld objcopy nm objdump strip; do printf '#!/bin/sh\nexec %s "$@"\n' "$t" > "$bin/aarch64-linux-gnu-$t"; done
+cat > "$bin/aarch64-linux-gnu-gcc" <<W
+#!/bin/sh
+case "\$*" in *ddnatv-hook.c*) exec gcc -include $here/pre.h "\$@" -Wno-error ;; esac
+exec gcc "\$@" -Wno-error
+W
+chmod +x "$bin"/*
+cp -a "$dd/tools/nativeguest" "$src/tools/"
+mkdir -p "$src/tools/nativeguest/hook/deck"
+cp "$here"/deck/*.c "$src/tools/nativeguest/hook/deck/"
+for p in "$here"/patches/*.patch; do
+  [ -e "$p" ] || continue
+  if patch -d "$src" -p1 -s -f --dry-run < "$p" >/dev/null 2>&1; then
+    patch -d "$src" -p1 -s -f --no-backup-if-mismatch < "$p"; echo "patch: $(basename "$p")"
+  elif patch -d "$src" -p1 -s -f -R --dry-run < "$p" >/dev/null 2>&1; then
+    echo "patch: $(basename "$p") 는 고정 commit 에 이미 들어 있다 — tools/hook-build/patches 에서 지운다" >&2
+  else
+    echo "patch: $(basename "$p") 를 얹지 못함 — 고정 commit 의 상류 코드가 바뀌었다" >&2; exit 1
+  fi
+done
+PATH=$bin:$PATH bash "$src/tools/nativeguest/build.sh" "$out"
+echo "built $out"

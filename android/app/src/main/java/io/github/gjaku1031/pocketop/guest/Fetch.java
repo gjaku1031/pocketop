@@ -1,0 +1,180 @@
+package io.github.gjaku1031.pocketop.guest;
+
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.failure.FailureText;
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InterruptedIOException;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 고정값({@link GuestManifest.Pin})의 파일을 받는다: 이어받기 + sha256 확인 (#230).
+ * 받는 중인 것은 "이름.part" 에 쌓고, 크기와 sha256 이 고정값과 같을 때만 제 이름으로 바꾼다 — 제 이름의 파일은 늘 확인된 것이다.
+ * 끊기면 .part 뒤에 이어 받는다 (HTTP Range). 서버가 Range 를 무시하면(200) 처음부터 다시 받는다.
+ */
+public final class Fetch {
+    private static final String TAG = "DeckGuestInstall";
+    private Fetch() { }
+
+    /** 진전 없이 이어서 실패해도 되는 횟수 (조금이라도 받았으면 다시 센다) */
+    static final int RETRIES = 5;
+    private static final int CONNECT_MS = 20_000, READ_MS = 30_000;
+
+    public interface Progress {
+        /** 0.25초마다, 그리고 끝에 한 번 */
+        void at(long done, long total);
+    }
+
+    /** 사용자가 멈춤 */
+    public static final class Cancelled extends IOException {
+        Cancelled() { super("받기를 멈춤"); }
+    }
+
+    /** 다 받았는데 고정값과 다름: 받은 것은 지웠다. 글은 사용자 말 (#288) */
+    public static final class Mismatch extends ShownFailure {
+        Mismatch(String m) { super(m); }
+    }
+
+    public interface Stop { boolean stopped(); }
+
+    /**
+     * 받은 파일을 둘 이름: 고정값의 sha256 앞 16자를 넣는다. 고정값을 바꾼 APK 가 예전 판의 파일·.part(크기가 같을 수도 있다)를
+     * 제 것으로 알고 쓰거나 이어받지 않게 — 이름이 같으면 내용도 같은 고정값의 것이다
+     */
+    static File file(File dir, GuestManifest.Pin pin, String ext) {
+        return new File(dir, pin.name + "-" + pin.sha256.substring(0, 16) + ext);
+    }
+
+    /** dir 에서 지금 고정값들({@link #file} 이름) 것이 아닌 파일을 지운다: 예전 판을 받다 만 .part·받아 두고 못 쓴 파일 */
+    static List<String> prune(File dir, GuestManifest.Pin... keep) {
+        List<String> gone = new ArrayList<>();
+        File[] all = dir.listFiles();
+        if (all == null) return gone;
+        for (File f : all) {
+            boolean ours = false;
+            for (GuestManifest.Pin p : keep) if (f.getName().startsWith(p.name + "-" + p.sha256.substring(0, 16) + ".")) ours = true;
+            if (!ours && f.isFile() && f.delete()) gone.add(f.getName());
+        }
+        return gone;
+    }
+
+    /**
+     * @param dest 다 받아 확인한 파일이 놓일 곳 ({@link #file} 이름). 이미 있으면(예전에 확인한 것) 다시 받지 않는다
+     * @param retryWaitMs 실패 뒤 다시 붙기까지 기다리는 시간 (시험에서는 0)
+     */
+    public static void download(GuestManifest.Pin pin, File dest, Progress progress, Stop stop, long retryWaitMs) throws IOException {
+        if (dest.isFile() && dest.length() == pin.size) {
+            if (progress != null) progress.at(pin.size, pin.size);
+            return;
+        }
+        File dir = dest.getParentFile();
+        if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new IOException("폴더를 만들지 못함: " + dir);
+        File part = new File(dest.getPath() + ".part");
+        if (part.length() > pin.size) delete(part);   // 고정값보다 크면 다른 판의 찌꺼기다
+        int failures = 0;
+        while (part.length() < pin.size) {
+            if (stop != null && stop.stopped()) throw new Cancelled();
+            long before = part.length();
+            try {
+                once(pin, part, progress, stop);
+            } catch (Cancelled e) {
+                throw e;
+            } catch (IOException e) {
+                if (part.length() > before) failures = 0;
+                if (++failures > RETRIES) throw new ShownFailure("파일을 받지 못했어요 (" + pin.name + "): " + FailureText.text(e), e);
+                sleep(retryWaitMs * failures);
+            }
+        }
+        String got = sha256(part, stop);
+        if (!got.equals(pin.sha256)) {
+            delete(part);
+            Log.w(TAG, "받은 파일이 고정값과 다름 (" + pin.name + "): sha256 " + got + ", 고정값 " + pin.sha256);
+            throw new Mismatch("받은 파일이 깨졌어요 (" + pin.name + " 의 확인값이 달라요). 다시 누르면 새로 받아요");
+        }
+        if (!part.renameTo(dest)) throw new IOException("이름을 바꾸지 못함: " + dest);
+        if (progress != null) progress.at(pin.size, pin.size);
+    }
+
+    /** 한 번 붙어서 받을 수 있는 만큼 .part 뒤에 붙인다 */
+    private static void once(GuestManifest.Pin pin, File part, Progress progress, Stop stop) throws IOException {
+        long have = part.length();
+        HttpURLConnection c = (HttpURLConnection) new URL(pin.url).openConnection();
+        try {
+            c.setConnectTimeout(CONNECT_MS);
+            c.setReadTimeout(READ_MS);
+            c.setRequestProperty("User-Agent", "Pocketop");
+            // gzip 으로 다시 싸서 주면 크기·Range 가 어긋난다
+            c.setRequestProperty("Accept-Encoding", "identity");
+            if (have > 0) c.setRequestProperty("Range", "bytes=" + have + "-");
+            int code = c.getResponseCode();
+            if (code == 416) {   // 범위가 맞지 않음: .part 가 서버 파일과 다르다
+                delete(part);
+                throw new ShownFailure("이어받기 범위가 맞지 않아 처음부터 다시 받아요");
+            }
+            if (code != 200 && code != 206) throw new ShownFailure("서버가 파일을 주지 않았어요 (HTTP " + code + "). 잠시 뒤 다시 해 주세요");
+            boolean append = code == 206;
+            if (!append) have = 0;
+            byte[] buf = new byte[1 << 16];
+            long last = 0;
+            try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(part, append)) {
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    if (have + n > pin.size) throw new ShownFailure("받는 파일이 예상보다 커요 (다른 파일일 수 있어요)");
+                    out.write(buf, 0, n);
+                    have += n;
+                    long now = System.nanoTime();
+                    if (progress != null && now - last > 250_000_000L) { last = now; progress.at(have, pin.size); }
+                    if (stop != null && stop.stopped()) throw new Cancelled();
+                }
+            }
+            if (have < pin.size) throw new ShownFailure("받는 중에 연결이 끊겼어요");
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    static String sha256(File f, Stop stop) throws IOException {
+        MessageDigest md;
+        try {
+            md = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IOException(e);
+        }
+        byte[] buf = new byte[1 << 16];
+        try (InputStream in = new FileInputStream(f)) {
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                md.update(buf, 0, n);
+                if (stop != null && stop.stopped()) throw new Cancelled();
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        for (byte b : md.digest()) sb.append(String.format("%02x", b));
+        return sb.toString();
+    }
+
+    private static void delete(File f) throws IOException {
+        if (f.exists() && !f.delete()) throw new IOException("지우지 못함: " + f);
+    }
+
+    private static void sleep(long ms) throws IOException {
+        if (ms <= 0) return;
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException();
+        }
+    }
+}

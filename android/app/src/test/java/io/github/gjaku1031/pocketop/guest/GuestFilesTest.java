@@ -1,0 +1,98 @@
+package io.github.gjaku1031.pocketop.guest;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** APK 의 게스트 파일을 rootfs 에 맞추기 (#230): 다른 것만 바꾸고, 훅은 돌려 본 뒤에만 바꾼다 */
+class GuestFilesTest {
+    @TempDir Path tmp;
+    private final Map<String, String> assets = new HashMap<>();
+    private final GuestFiles.Source source = path -> {
+        String s = assets.get(path);
+        if (s == null) throw new FileNotFoundException(path);
+        return new ByteArrayInputStream(s.getBytes(StandardCharsets.UTF_8));
+    };
+
+    private File root() { return tmp.toFile(); }
+    private String read(String rel) throws IOException { return new String(Files.readAllBytes(tmp.resolve(rel)), StandardCharsets.UTF_8); }
+    private void put(String rel, String content) throws IOException {
+        Files.createDirectories(tmp.resolve(rel).getParent());
+        Files.write(tmp.resolve(rel), content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void apk(String hook) {
+        assets.put("rootfs.index", "755 usr/local/sbin/deck-guest-setup\n644 etc/apt/apt.conf.d/50deck\n755 " + LinuxRuntime.HOOK + "\n");
+        assets.put("rootfs/usr/local/sbin/deck-guest-setup", "#!/bin/bash\n");
+        assets.put("rootfs/etc/apt/apt.conf.d/50deck", "APT::Sandbox::User \"root\";\n");
+        assets.put("rootfs/" + LinuxRuntime.HOOK, hook);
+    }
+
+    @Test void 없는_파일을_권한과_함께_넣는다() throws IOException {
+        apk("hook-1");
+        List<String> changed = GuestFiles.sync(source, root(), null);
+        assertEquals(3, changed.size());
+        assertTrue(new File(root(), "usr/local/sbin/deck-guest-setup").canExecute());
+        assertFalse(new File(root(), "etc/apt/apt.conf.d/50deck").canExecute());
+        assertEquals("hook-1", read(LinuxRuntime.HOOK));
+    }
+
+    @Test void 같은_파일은_건드리지_않고_다른_파일만_바꾼다() throws IOException {
+        apk("hook-1");
+        GuestFiles.sync(source, root(), null);
+        put("etc/apt/apt.conf.d/50deck", "사용자가 고침\n");
+        assertEquals(Collections.singletonList("etc/apt/apt.conf.d/50deck"), GuestFiles.sync(source, root(), staged -> true));
+        assertEquals("APT::Sandbox::User \"root\";\n", read("etc/apt/apt.conf.d/50deck"));
+        assertEquals(Collections.emptyList(), GuestFiles.sync(source, root(), staged -> true), "다시 맞추면 바꿀 것이 없다");
+        assertEquals(0, Arrays.stream(new File(root(), "etc/apt/apt.conf.d").list()).filter(n -> n.contains("deck-new")).count(), "임시 파일이 남지 않는다");
+    }
+
+    @Test void 새_훅은_돌려_보고_될_때만_바꾼다() throws IOException {
+        apk("hook-1");
+        GuestFiles.sync(source, root(), null);
+        apk("hook-2");
+        String[] tested = new String[1];
+        assertEquals(Collections.emptyList(), GuestFiles.sync(source, root(), staged -> {
+            try {
+                tested[0] = new String(Files.readAllBytes(staged.toPath()), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                throw new AssertionError(e);
+            }
+            return false;
+        }));
+        assertEquals("hook-2", tested[0], "시험은 새 훅 파일로 한다");
+        assertEquals("hook-1", read(LinuxRuntime.HOOK), "안 도는 훅으로 바꾸면 게스트 전체가 죽는다: 옛것을 둔다");
+        assertEquals(Collections.singletonList(LinuxRuntime.HOOK), GuestFiles.sync(source, root(), staged -> true));
+        assertEquals("hook-2", read(LinuxRuntime.HOOK));
+    }
+
+    @Test void 훅이_없던_rootfs_에는_시험_없이_넣는다() throws IOException {
+        apk("hook-1");
+        // 새로 설치하는 중: 돌려 볼 게스트가 아직 없다
+        assertEquals(3, GuestFiles.sync(source, root(), staged -> { throw new AssertionError("시험하면 안 된다"); }).size());
+    }
+
+    @Test void 목록이_없거나_밖을_가리키면_실패한다() {
+        assertThrows(IOException.class, () -> GuestFiles.sync(source, root(), null), "게스트 파일이 안 든 APK");
+        assets.put("rootfs.index", "644 ../../outside\n");
+        assets.put("rootfs/../../outside", "x");
+        assertThrows(IOException.class, () -> GuestFiles.sync(source, root(), null));
+    }
+}

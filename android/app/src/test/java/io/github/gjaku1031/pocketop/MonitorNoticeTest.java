@@ -1,0 +1,101 @@
+package io.github.gjaku1031.pocketop;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+/** 모니터 안내 (#412 ②, ADR-0031 결정 3): 띄우는 중·깨짐 셋·Deck 이 내린 동안 */
+class MonitorNoticeTest {
+
+    /** 우분투·데스크탑이 깔리고 아직 뜨지 않은 처음 상태 */
+    private static MonitorNotice.State installed() {
+        MonitorNotice.State s = new MonitorNotice.State();
+        s.desktopInstalled = true;
+        return s;
+    }
+
+    @Test
+    void 데스크탑이_뜨면_안내_없음() {
+        MonitorNotice.State s = installed();
+        s.desktopUp = true;
+        assertEquals(MonitorNotice.Kind.NONE, MonitorNotice.of(s).kind);
+    }
+
+    @Test
+    void 뜨는_중이면_진행_표시와_띄우는_중() {
+        MonitorNotice.State s = installed();
+        s.startingMs = 10_000;
+        MonitorNotice n = MonitorNotice.of(s);
+        assertEquals(MonitorNotice.Kind.STARTING, n.kind);
+        assertEquals("데스크탑 띄우는 중", n.title);
+        assertTrue(n.progress());
+    }
+
+    @Test
+    void 우분투가_없거나_끊기면_adb_안내() {
+        MonitorNotice.State s = new MonitorNotice.State();
+        s.noUbuntu = true;
+        MonitorNotice n = MonitorNotice.of(s);
+        assertEquals(MonitorNotice.Kind.NO_UBUNTU, n.kind);
+        assertTrue(n.message.contains("adb"), n.message);
+        s = new MonitorNotice.State();
+        s.ubuntuInterrupted = true;
+        assertEquals(MonitorNotice.Kind.NO_UBUNTU, MonitorNotice.of(s).kind);
+        assertEquals("우분투 설치가 끊겼어요", MonitorNotice.of(s).title);
+    }
+
+    @Test
+    void 데스크탑이_깔리지_않으면_Claude_에게_맡기라는_안내() {
+        MonitorNotice n = MonitorNotice.of(new MonitorNotice.State());
+        assertEquals(MonitorNotice.Kind.NO_DESKTOP, n.kind);
+        assertTrue(n.message.contains("Claude"), n.message);
+        assertFalse(n.progress());
+    }
+
+    @Test
+    void 구십초를_넘거나_세_번_죽으면_뜨지_않음() {
+        MonitorNotice.State s = installed();
+        s.startingMs = MonitorNotice.STARTING_LIMIT_MS;
+        assertEquals(MonitorNotice.Kind.STARTING, MonitorNotice.of(s).kind);
+        s.startingMs = MonitorNotice.STARTING_LIMIT_MS + 1;
+        assertEquals(MonitorNotice.Kind.FAILED, MonitorNotice.of(s).kind);
+        s = installed();
+        s.gaveUp = true;
+        MonitorNotice n = MonitorNotice.of(s);
+        assertEquals(MonitorNotice.Kind.FAILED, n.kind);
+        assertTrue(n.message.contains("세 번"), n.message);
+    }
+
+    @Test
+    void 깨짐_세_갈래의_글은_서로_다르다() {
+        MonitorNotice.State a = new MonitorNotice.State();
+        a.noUbuntu = true;
+        MonitorNotice.State c = installed();
+        c.gaveUp = true;
+        String na = MonitorNotice.of(a).message, nb = MonitorNotice.of(new MonitorNotice.State()).message, nc = MonitorNotice.of(c).message;
+        assertFalse(na.equals(nb) || nb.equals(nc) || na.equals(nc));
+    }
+
+    @Test
+    void Deck_이_내린_동안은_그_까닭이_먼저() {
+        MonitorNotice.State s = installed();
+        s.desktopUp = true;
+        s.held = "백업 내보내는 중";
+        MonitorNotice n = MonitorNotice.of(s);
+        assertEquals(MonitorNotice.Kind.HELD, n.kind);
+        assertEquals("백업 내보내는 중", n.title);
+        assertEquals(MonitorNotice.HELD_HINT, n.message);
+        s.heldHint = MonitorNotice.QUIT_HINT;
+        assertEquals(MonitorNotice.QUIT_HINT, MonitorNotice.of(s).message);
+    }
+
+    @Test
+    void 뜬_뒤_Chrome_을_가져오는_중이면_그것() {
+        MonitorNotice.State s = installed();
+        s.desktopUp = true;
+        s.chromeStarting = true;
+        assertEquals(MonitorNotice.Kind.CHROME, MonitorNotice.of(s).kind);
+    }
+}

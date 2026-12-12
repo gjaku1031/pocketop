@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- debug 빌드(개발판)에만 더하는 것 (#231). release 빌드(안정판)에는 adb 시험용 진입점을 두지 않는다 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- adb 로 실행하는 G1 자체 시험: am start -n io.github.gjaku1031.pocketop/.vt.VtTestActivity. exported 라 폰의 다른 앱도 띄울 수 있다 -->
+        <activity android:name=".vt.VtTestActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

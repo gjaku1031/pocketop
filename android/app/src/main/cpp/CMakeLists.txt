@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.22)
+project(deckvt C CXX)
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O2 -Wno-unused-function -Wimplicit-function-declaration")
+set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,-z,max-page-size=16384")
+# 우분투 GUI 앱용 Wayland 컴포지터 (DroidDeck, GPL-3.0)
+add_subdirectory(adrenotools)
+add_subdirectory(waylandcomp)
+set(GHOSTTY_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/ghostty-vt)
+add_library(ghostty-vt STATIC IMPORTED)
+set_target_properties(ghostty-vt PROPERTIES IMPORTED_LOCATION ${GHOSTTY_DIR}/${ANDROID_ABI}/libghostty-vt.a)
+add_library(deckvt SHARED deckvt.cpp)
+# ghostty 헤더는 남의 코드라 SYSTEM 으로 두어 -Werror 대상에서 뺀다
+target_include_directories(deckvt SYSTEM PRIVATE ${GHOSTTY_DIR}/include)
+target_compile_features(deckvt PRIVATE cxx_std_17)
+# 우리 코드(deckvt.cpp, pty.inc)만 경고를 에러로 (ADR-0012 관문 2, #24). DroidDeck 에서 가져온 adrenotools·waylandcomp 는 제외
+target_compile_options(deckvt PRIVATE -Wall -Werror)
+target_link_libraries(deckvt ghostty-vt log)
+# 16KB 페이지 기기(Android 15+) 호환
+target_link_options(deckvt PRIVATE "-Wl,-z,max-page-size=16384")
+# 게스트 웹캠의 프레임 변환·보내기 (#420, io.github.gjaku1031.pocketop.camera.FrameSender)
+add_library(deckcam SHARED deckcam.c)
+target_compile_options(deckcam PRIVATE -Wall -Werror)
+target_link_options(deckcam PRIVATE "-Wl,-z,max-page-size=16384")

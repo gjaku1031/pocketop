@@ -1,0 +1,116 @@
+# 상류에서 가져온 것 (문라이트)
+
+Deck 의 문라이트 수신부는 Artemis 코드를 복사해 쓴다 ([ADR-0016](../../docs/adr/0016-moonlight-embedded-artemis-apollo.md), 이슈 #15·#84).
+이 폴더(`android/moonlight/`)는 Gradle 모듈 `:moonlight` 이고, `build.gradle`·`src/main/AndroidManifest.xml`·`src/main/jni/moonlight-core/CMakeLists.txt` 는 Deck 이 쓴 것이다.
+Deck 쪽 코드(`io.github.gjaku1031.pocketop.moonlight`)는 `android/app/` 에 있다.
+
+## 어디서 왔나
+
+| 상류 저장소 | 브랜치 | 커밋 | 커밋 날짜 |
+|---|---|---|---|
+| [ClassicOldSong/moonlight-android](https://github.com/ClassicOldSong/moonlight-android) (Artemis) | `moonlight-noir` | `c5cf27f4dc822db0e863c4691e7a70c74bea977a` | 2026-09-09 |
+| [moonlight-stream/moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c) (본가) + 아래 갈래의 변경 | `master` | `f007641bd148a0d2f3b611178f4f606facb9156b` | 2026-12-03 |
+| [ClassicOldSong/moonlight-common-c](https://github.com/ClassicOldSong/moonlight-common-c) (Artemis 의 서브모듈, 본가의 갈래) | `master` | `c999436858471dfefa7617af3b7dc03ec1644ce4` (본가에 없는 것만) | 2025-09-01 |
+| [cgutman/enet](https://github.com/cgutman/enet) (moonlight-common-c 의 서브모듈) | `moonlight` | `dc2b340ad5014bdda041b331a118410569475e04` | 2026-11-29 |
+| [sleepybishop/nanors](https://github.com/sleepybishop/nanors) (moonlight-common-c 의 서브모듈, Reed-Solomon FEC) | — | `5438d0e7a3740edd3986b3d844a0988113bfa228` | 2026-11-25 |
+
+가져온 날: moonlight-android 2026-11-27, moonlight-common-c·enet·nanors 2026-12-05 (#363). 서브모듈은 쓰지 않고 파일을 복사했다 (CI 의 checkout·캐시가 단순해진다).
+
+moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본가보다 108 커밋 뒤였다 (#363). 그래서 **본가 master 를 바탕으로** 갈래에만 있는 6 커밋(실제 변경은 둘: `84af637` 서버 명령 `LiSendExecServerCmd`·제어 채널 `CTRL_CHANNEL_SERVERCTL`·Apollo 제어 메시지 번호, `c999436` `LiSendEmptyPayload`. 나머지 넷은 본가를 합친 merge)을 손으로 합쳤다 (`git merge` 와 같은 결과, 충돌 둘을 풂: 본가가 없앤 `CTRL_CHANNEL_UTF8` 은 빼고 `CTRL_CHANNEL_SERVERCTL` 은 남김, 본가가 더한 `IDX_DS_ADAPTIVE_TRIGGERS` 자리 표시 앞에 갈래의 세 자리 표시를 둠).
+본가 common-c 의 시각 API 가 바뀌어(`receiveTimeMs`·`enqueueTimeMs`·`presentationTimeMs` → `…Us`, 시계도 `CLOCK_MONOTONIC` → 라이브러리가 처음 잰 때부터의 `CLOCK_MONOTONIC_RAW`) JNI 다리와 Java 쪽을 함께 맞췄다 (아래 표의 `callbacks.c`·`MoonBridge.java`·`VideoDecoderRenderer.java`·`MediaCodecDecoderRenderer.java`). 본가 moonlight-android 의 같은 일(`0dc4c4fe` "Update moonlight-common-c")을 따랐고, 시계를 옮기는 곳만 다르다.
+
+상류 감시(`tools/upstream`, ADR-0015)는 [`upstream/sources.toml`](../../upstream/sources.toml) 의 `Artemis`·`moonlight-common-c`(Artemis 갈래, 두 커밋의 출처)·`moonlight-common-c-upstream`(본가, 바탕)·`enet` 네 항목으로 위 표의 저장소를 본다. nanors 는 따로 항목을 두지 않고 본가 항목의 `nanors` 매핑(서브모듈 commit 이 바뀌면 걸림)으로 본다. 그 항목의 `imported`·`local_mods`·경로 매핑은 이 문서의 표와 같아야 한다 — 한쪽을 고치면 다른 쪽도 고친다.
+
+## 파일 대응
+
+상류 경로는 moonlight-android 저장소 기준, 여기 경로는 `android/moonlight/` 기준. "상태"의 **그대로**는 상류와 바이트가 같다는 뜻이다 (줄 끝 CRLF 도 상류 그대로 — 고칠 때 줄 끝을 바꾸지 않는다).
+고치기 전 원본은 가져온 커밋(`git log --diff-filter=A -- android/moonlight/LICENSE.txt`)에 있어, `git diff <그 커밋> -- android/moonlight/src` 로 Deck 이 고친 것만 볼 수 있다. common-c 를 본가로 바꾼 뒤(#363)에는 그 커밋과의 차에 상류 변경도 섞인다: Deck 이 고친 곳은 `Deck:` 주석으로 찾는다.
+
+### Java (`app/src/main/java/com/limelight/` → `src/main/java/com/limelight/`)
+
+패키지 이름은 그대로 둔다: JNI 함수 이름(`Java_com_limelight_nvstream_jni_MoonBridge_*`)과 `callbacks.c` 의 `FindClass` 가 묶여 있다.
+
+| 파일 (상류·여기 같은 상대 경로) | 상태 |
+|---|---|
+| `LimeLog.java` | 그대로 |
+| `nvstream/NvConnection.java` | **고침**: `stop()` 이 연결 시작과 겹쳐도 맞게 끝나게 (`deckStopRequested`·`deckHoldsPermit`), 연결 스레드의 잡히지 않는 예외를 연결 실패로 (`deckRun`), `stop()` 이 진행 중인 launch·resume 요청을 끊게 (`deckHttp`), `startApp` 이 실행 중인 PC 세션이 없어 launch 하기로 한 것을 알리게 (`deckSetOnNoSession`, #142: Deck 이 PC 커서 기억을 지운다) |
+| `nvstream/StreamConfiguration.java`, `ConnectionContext.java`, `NvConnectionListener.java` | 그대로 |
+| `nvstream/http/NvHTTP.java` | **고침**: `verbose` 끔(rikey 가 logcat 에 남지 않게), `DeviceUtils.getModel()` 을 그 자리에 풀어 씀, 진행 중인 요청 끊기 (`deckCancelAll`: pair·launch·resume·cancel 은 읽기 시간 제한이 없다) |
+| `nvstream/http/PairingManager.java`, `ComputerDetails.java`, `NvApp.java`, `HostHttpResponseException.java`, `LimelightCryptoProvider.java` | 그대로 |
+| `nvstream/jni/MoonBridge.java`, `nvstream/av/video/VideoDecoderRenderer.java` | **고침** (#363): `submitDecodeUnit` 의 시각 인자를 `receiveTimeUs`·`enqueueTimeUs` 로 (본가 moonlight-android `0dc4c4fe` 와 같은 줄) |
+| `nvstream/av/audio/AudioRenderer.java` | 그대로 |
+| `nvstream/input/ControllerPacket.java`, `KeyboardPacket.java`, `MouseButtonPacket.java` | 그대로 |
+| `binding/input/KeyboardTranslator.java` | 그대로 (#85: 안드로이드 키 → Windows 가상 키. 한/영·한자 키처럼 표에 없는 것은 Deck 쪽 `StreamKeys` 가 더한다) |
+| `utils/KeyMapper.java` | 그대로 (#85: KeyboardTranslator 가 모르는 키를 리눅스 스캔코드로 찾는 표) |
+| `binding/video/MediaCodecDecoderRenderer.java` | **고침** (아래 "디코더에서 고친 것") |
+| `binding/video/MediaCodecHelper.java`, `VideoStats.java`, `PerfOverlayListener.java`, `CrashListener.java` | 그대로 |
+| `binding/crypto/AndroidCryptoProvider.java` | **고침**: 인증서·키를 `files/moonlight/` 에 |
+| `binding/audio/AndroidAudioRenderer.java` | **고침** (#86): `track` 을 volatile 로, 만든 트랙을 내주는 `deckTrack()` — Deck 쪽 `StreamAudio` 가 메인 스레드에서 출력 장치(`setPreferredDevice`, 소리 페이지의 선택)를 바꾸고 underrun 을 읽는다. 상류는 장치를 고르지 않는다 (시스템 기본) |
+| `utils/TrafficStatsHelper.java` | 그대로 |
+| `preferences/PreferenceConfiguration.java` | **줄여 다시 씀**: 디코더와 KeyboardTranslator 가 읽는 필드(`forceQwerty` 는 상류 기본값대로 켬)·상수와 `getDefaultBitrate` 계산만 (상류는 1,000줄의 설정 UI·프로필) |
+
+가져오지 않은 것 가운데 위 파일이 쓰던 것: `BuildConfig`, `R`(문자열 리소스), `utils/Stereo3DRenderer`, `utils/DeviceUtils`. 쓰던 자리는 `Deck:` 주석으로 표시했다.
+상류에 알려 둘 만한 것(고치지 않고 피해 간다): `NvConnection.startApp` 은 이름만 든 `NvApp` 을 목록에서 찾아 놓고도 `launchNotRunningApp` 에서 처음의 빈 `NvApp`(ID 0, UUID 빈 값)으로 launch 한다. 상류 화면은 늘 ID 를 가진 `NvApp` 을 넘겨 드러나지 않는다. Deck 도 앱 목록에서 고른 `NvApp` 을 넘긴다 (`AndroidStreamEngine.pickApp`).
+입력(#85)에서 가져오지 않고 Deck 이 쓴 것: 상류 `Game.java` 의 키·마우스 처리(잡기, 수식키, 단축키)와 `binding/input/capture/*`·`touch/*`·`evdev/*` — Deck 은 폰 Activity 의 포인터 캡처와 `KeyRoute` 를 쓴다 (`io.github.gjaku1031.pocketop.moonlight.StreamInput`).
+상류에 알려 둘 만한 것(고치지 않는다): `KeyboardTranslator` 는 PrtSc(`KEYCODE_SYSRQ`)를 154 로 바꾸는데 Windows 의 `VK_SNAPSHOT` 은 0x2C 다 (154 는 Java AWT 의 값). PC 에서 PrtSc 가 듣지 않을 수 있다.
+소리(#86)에서 가져오지 않은 것: 상류 화면의 소리 설정(서라운드 5.1·7.1, 오디오 효과 `enableAudioFx`). Deck 은 스테레오만 요청하고 효과는 끈다 (`AndroidStreamEngine`·`StreamAudio`).
+아직 가져오지 않은 것(뒤 이슈): `binding/input/ControllerHandler`(#86 게임패드), mDNS·`ComputerManagerService`(#88).
+
+#### 디코더에서 고친 것 (`MediaCodecDecoderRenderer.java`)
+
+| 고친 것 | 왜 |
+|---|---|
+| `deckSetRenderTarget(Surface, hz)` 와 `deckSurfaceLock`, `setup`·`start`·`stop`·`cleanup` 의 빈 디코더 처리 | 모니터 Surface 가 사라지거나 바뀌어도 연결은 둔 채 디코더만 내리고 다시 만든다. 상류는 연결째 끊는다 |
+| `submitDecodeUnit` 을 감싸고 본문은 `deckSubmitDecodeUnit` 으로, 렌더 스레드 본문은 `deckRun` 으로 | 새 디코더는 IDR 부터 받게 하고, 디코더 예외가 프로세스를 죽이지 않게 한다 (상류는 충돌 보고를 위해 일부러 죽인다. Deck 에서는 세션이 같이 끊긴다) |
+| 생성자가 `Activity` 대신 `Context` | 스트림은 Activity 보다 오래 사는 세션이 가진다 |
+| 렌더 스레드의 화면 주사율을 `deckDisplayHz` 에서 | 그리는 곳은 기본 화면(폰, 48Hz)이 아니라 모니터 |
+| 최저 지연 경로에서 `totalFramesRendered++` | 상류는 이 경로에서 그린 프레임을 세지 않는다 |
+| `deckDecoderFailed` 가 복구 유형을 지우고 깨움, `deckSetRenderTarget` 이 잠그기 전에 `prepareForStop()` | 코덱 복구가 실패하면 잠금을 쥔 입력 스레드가 복구를 영영 기다려 Surface 교체(메인 스레드)가 멈췄다 |
+| `start()` 는 렌더 스레드가 이미 있으면 돌아감, `setup()`·`cleanup()` 의 예외를 밖으로 내보내지 않음 | setup 과 start 사이의 Surface 교체로 렌더 스레드가 둘 뜨던 것, JNI 다리가 예외를 든 채 이어 가던 것 |
+| `deckSetOnFirstFrame()` | 디코더를 설정한 뒤 첫 장을 그린 시각을 로그로 남긴다 (연결·Surface 교체 지연 확인) |
+| `doFrame` 을 감싸고 본문은 `deckDoFrame` 으로, `deckQueuedPts` | 균형 페이싱(#135, 지금은 견줘 볼 스위치)에서 코덱 복구 실패가 Choreographer 스레드의 잡히지 않은 예외로 프로세스를 죽이지 않게 하고, 줄에서 꺼내 보낸 프레임을 프레임 흐름 기록·첫 장 알림에 알린다 |
+| `DeckPacer`·`deckSetPacer()`, `deckPacedRelease()`, `DeckVsync`, `deckBeatPeriodNs()`(박자 길이 읽기, 앱의 도는 주사율 재기도 쓴다 #275), 렌더 루프의 `deckRenderPacer` 갈래 둘, `startChoreographerThread()` 의 앞머리 | 자체 페이서 (Deck 의 기본, #151): 디코더가 내놓은 프레임을 상류의 페이싱 갈래(가장 새 것만 바로 / 줄에서 박자마다) 대신 Deck 이 정한 표시 시각표로 바로 보내고, 폰 박자(프레임 타임라인의 deadline·표시 시각)를 Deck 쪽 `FramePacer` 에 넘긴다. 박자 소식은 상류 doFrame 처럼 박자마다 코덱 복구에 참여하고(`doCodecRecoveryIfRequired(CR_FLAG_CHOREOGRAPHER)` — 이 스레드가 있으면 복구가 이 스레드를 기다린다), 복구 실패 예외는 `deckDecoderFailed` 로 받으며, `prepareForStop` 이 `removeVsyncCallback` 으로 뗀다. 페이서를 붙이지 않으면 상류 동작 그대로다 |
+| `setup()` 이 1000 넘는 주사율을 fps 로 반올림 | 소수 주사율(59.951Hz)은 상류가 1000배 한 정수로 넘기는데, 상류 디코더는 그 수를 그대로 fps 로 쓴다 (Surface 에 59951Hz 를 바란다고 알림). 소수 주사율은 Apollo 에 적용은 되나 폰 박자 기준으로는 효과가 보이지 않아 모니터 시계 단계까지 둔다 (`TODO(#173)`). 효과가 없으면 이 고침도 뺀다 |
+| `DeckFrameTrace`·`deckSetFrameTrace()`, `deckFrameRendered(ptsUs)`, `deckPcFrameTimeMs()` | 프레임마다 디코더에 넣은 시각·화면으로 보낸 시각과 스트림 PC 가 찍은 시각을 Deck 쪽 프레임 흐름 기록에 넘긴다 (#135: 끊김이 PC·망·디코더 가운데 어디서 생기는지). 디코딩·표시 동작은 바꾸지 않는다 |
+| 통계 글을 리소스 없이 한 줄로, `deckTotals()`, `deckLowLatencySummary()` | `R.string`·`Stereo3DRenderer` 를 가져오지 않았고, 저지연 키 적용 여부와 누적 손실을 로그로 봐야 한다 |
+| `submitDecodeUnit` 의 시각 인자를 µs 로 (`receiveTimeUs`·`enqueueTimeUs`), 디코더 타임스탬프는 `enqueueTimeUs` 그대로 | common-c 가 µs 로 준다 (#363). 본가 moonlight-android 는 여기서 uptime 과의 차를 한 번 잡아 더하지만, Deck 은 `callbacks.c` 가 이미 System.nanoTime 의 시계로 옮겨 넘긴다 (자체 페이서·`frameAgeNs`·프레임 흐름 기록이 그 시계로 견준다) |
+
+### 네이티브 (`app/src/main/jni/moonlight-core/` → `src/main/jni/moonlight-core/`)
+
+| 상류 경로 | 여기 경로 | 상태 |
+|---|---|---|
+| `simplejni.c`, `minisdl.c`, `minisdl.h`, `controller_type.h`, `controller_list.h`, `usb_ids.h`, `Build.txt` | 같음 | 그대로 |
+| `callbacks.c` | 같음 | **고침**: 스트림 PC 가 프레임에 찍은 시각(`decodeUnit->presentationTimeUs` 를 ms 로)을 `DeckPcFrameTimeMs` 에 두고 `MediaCodecDecoderRenderer.deckPcFrameTimeMs()` 로 읽게 한다 (#135 프레임 흐름 기록. 상류는 이 값을 Java 로 넘기지 않는다). common-c 의 `receiveTimeUs`·`enqueueTimeUs` 를 `CLOCK_MONOTONIC`(System.nanoTime 의 시계) µs 로 옮겨 넘긴다 (`DeckMonotonicUs`, #363: 자체 페이서·프레임 흐름 기록이 System.nanoTime 과 견준다. 본가 moonlight-android 는 Java 에서 uptime 과의 차를 한 번만 잡는다) |
+| `moonlight-common-c/src/*.c`, `*.h` (`RecorderCallbacks.c` 제외: `LC_DEBUG_RECORD_MODE` 전용, 상류 빌드 목록에도 없음) | 같음 | 본가 그대로. `ControlStream.c`·`Input.h`·`Limelight-internal.h`·`Limelight.h` 만 본가 + Artemis 갈래 변경 (위 "어디서 왔나") |
+| `moonlight-common-c/nanors/rs.c`, `rs.h`, `LICENSE`, `nanors/deps/obl/oblas_common.*`, `oblas_lite.*`, `gf2_8_tables.h`, `gf2_8_affine_mat.h` | 같음 (본가 common-c 의 `nanors` 서브모듈 기준) | 그대로 (빌드하는 것만: 시험·벤치·16비트 변형은 뺐다). 본가가 지운 `reedsolomon/` 자리 |
+| `moonlight-common-c/enet/*.c`, `enet/include/enet/*.h`, `enet/LICENSE` | 같음 | 그대로 |
+| `moonlight-common-c/LICENSE.txt` | 같음 | 그대로 (본가) |
+| `openssl/include/openssl/*.h`, `openssl/arm64-v8a/libssl.a`, `libcrypto.a` | 같음 | 그대로 (미리 빌드된 OpenSSL 1.1.1q, arm64-v8a 만) |
+| `libopus/include/*.h`, `libopus/arm64-v8a/libopus.a` | 같음 | 그대로 (미리 빌드된 opus 1.5.2, arm64-v8a 만) |
+| `Android.mk`, `Application.mk`, `openssl/Android.mk`, `libopus/Android.mk` | `CMakeLists.txt` | Deck 이 CMake 로 다시 씀 (소스 목록·플래그는 상류 `Android.mk` 와 같게. common-c 의 nanors 는 본가 moonlight-android 의 `Android.mk`(`0dc4c4fe`) 대로, `VideoFormats.c` 는 그 Android.mk(common-c `874ac95` 기준)에 없어 common-c `b4ee1ce` 에서 생긴 것을 Deck 이 더함, #363) |
+
+상류의 미리 빌드된 정적 라이브러리는 [cgutman/moonlight-mobile-deps](https://github.com/cgutman/moonlight-mobile-deps) 에서 만든 것이다 (`Build.txt`).
+
+### 라이선스 파일
+
+| 파일 | 출처 |
+|---|---|
+| `LICENSE.txt` | moonlight-android 의 `LICENSE.txt` (GPL-3.0) |
+| `src/main/jni/moonlight-core/moonlight-common-c/LICENSE.txt` | moonlight-common-c (GPL-3.0) |
+| `src/main/jni/moonlight-core/moonlight-common-c/enet/LICENSE` | enet (MIT) |
+| `src/main/jni/moonlight-core/moonlight-common-c/nanors/LICENSE` | nanors (MIT) |
+| `src/main/jni/moonlight-core/openssl/LICENSE` | [openssl/openssl `OpenSSL_1_1_1q` 의 `LICENSE`](https://github.com/openssl/openssl/blob/OpenSSL_1_1_1q/LICENSE) (OpenSSL·SSLeay 이중 라이선스). 상류 저장소에는 없어 따로 받았다 |
+| `src/main/jni/moonlight-core/libopus/COPYING` | [xiph/opus `v1.5.2` 의 `COPYING`](https://github.com/xiph/opus/blob/v1.5.2/COPYING) (BSD 3-조항). 상류 저장소에는 없어 따로 받았다 |
+
+Deck 전체의 라이선스는 ADR-0016 대로다: 비공개·개인 설치, 배포 전에 GPL-3.0 `LICENSE` 를 넣는다.
+
+## 상류를 따라잡을 때
+
+1. 상류를 스크래치 폴더에 받는다: `git clone --recurse-submodules -b moonlight-noir https://github.com/ClassicOldSong/moonlight-android`.
+   common-c 는 본가를 받고(`git clone --recurse-submodules https://github.com/moonlight-stream/moonlight-common-c`), Artemis 갈래를 remote 로 더해 그 master 를 합친 결과를 쓴다 (갈래에만 있는 변경이 살아 있게, #363).
+2. 위 표의 커밋과 새 커밋 사이를 본다: `git diff <표의 커밋>..HEAD -- <상류 경로>` (enet·nanors 는 common-c 의 서브모듈 안에서).
+3. **그대로**인 파일은 덮어쓴다. **고침**인 파일은 상류 diff 를 손으로 옮긴다 — 고친 곳은 `Deck:` 주석으로 찾는다 (`grep -rn "Deck:" android/moonlight/src`).
+4. 이 문서의 커밋·날짜·상태와 `upstream/sources.toml` 의 `imported`·`local_mods` 를 함께 고친다.
+
+## 앱 쪽에 가져온 것
+- `android/app/src/main/res/drawable-nodpi/moonlight_logo.png`: moonlight-android `app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png` (GPLv3) 그대로. 폰 홈 문라이트 타일 아이콘 (#318)

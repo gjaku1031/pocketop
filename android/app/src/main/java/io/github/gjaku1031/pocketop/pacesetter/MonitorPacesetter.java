@@ -1,0 +1,593 @@
+package io.github.gjaku1031.pocketop.pacesetter;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.RemoteInput;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.database.ContentObserver;
+import android.graphics.drawable.Icon;
+import android.net.nsd.NsdManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.util.Log;
+import android.view.Display;
+
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * 기준 화면을 모니터로 (#242, ADR-0025): 모니터를 꽂을 때마다 Deck 이 이 폰의 무선 디버깅에 게스트 adb 로 붙어
+ * {@code sfdo force-pacesetter <모니터>} 를 건다. SurfaceFlinger 와 앱의 Choreographer 가 모니터 vsync 로 돌아,
+ * 모니터로 가는 합성이 폰 박자에 줄을 서던 것(F-28, 맥놀이)이 없어진다 (11-30 실측: 마우스 사건→표시 40.7 → 27.7ms).
+ * <p>
+ * 프로세스에 하나이고 {@code DeckApp} 이 쥔다 ({@link #of}). {@code DeckService} 가 시작할 때 {@link #start} 로 듣기 시작한다:
+ * 모니터 꽂기·빼기(모니터 module {@link Monitor}, Activity 가 없어도), 무선 디버깅 켜짐({@code Settings.Global adb_wifi_enabled}).
+ * 상태는 메인 스레드에서만 바꾸고, adb 일은 한 줄로 선 뒷 스레드에서 한다. 순서와 판정은 {@link PacesetterFlow} (JVM 시험).
+ * 로그 태그 {@value #TAG}.
+ */
+public final class MonitorPacesetter {
+    public static final String TAG = "DeckPacesetter";
+    /**
+     * 이 기기의 것(페어링 기록 {@link PairingPrefs}, 마지막 포트 {@link AdbPorts}): 설정 내보내기에 들지 않게 Deck 설정과 다른 저장소.
+     * 켜기·끄기는 {@link DeckSettings#PACESETTER}
+     */
+    static final String PREFS = "deck-pacesetter";
+    /** 모니터가 붙은 뒤·Deck 이 뜬 뒤 이만큼 기다렸다 건다 (모드·전원이 자리 잡게) */
+    static final long SETTLE_MS = 1_500;
+    /** 무선 디버깅이 켜진 뒤 adbd 가 TLS 포트를 열고 알리기까지 */
+    static final long WIRELESS_MS = 3_000;
+    /** 접속 실패 뒤 다시 걸기의 why 머리 (#321) */
+    private static final String RETRY = "다시 걸기 ";
+    static final String CHANNEL = "deck-pacesetter", KEY_CODE = "code";
+    /** 페어링이 풀렸다는 알림의 '페어링' 단추가 {@link PairingReceiver} 에 보내는 것 (#456) */
+    static final String ACTION_START_PAIRING = "io.github.gjaku1031.pocketop.pacesetter.START_PAIRING";
+    static final int NOTE_PAIRING = 2421, NOTE_WIRELESS = 2422;
+
+    /** Deck 의 것 (DeckApp 이 만든다) */
+    public static MonitorPacesetter of(Context c) { return ((io.github.gjaku1031.pocketop.DeckApp) c.getApplicationContext()).pacesetter(); }
+
+    private final Context app;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-pacesetter"));
+    private final SharedPreferences prefs;
+    private final DeckSettings settings;
+    private final MonitorFeed monitor;
+    /** 모니터 module 에서 마지막으로 본 '꽂힘' ({@link #monitorChanged}) */
+    private boolean plugged;
+    private final NotificationManager nm;
+    private final GuestAdb adb;
+    private final AdbPorts ports;
+    private final PacesetterFlow flow;
+    /** '페어링함'·페어링된 적·'풀렸어요' 알림을 띄울지 (#481). 페어링하는 중인지도 여기 */
+    private final PairingRecord record;
+    private final List<Runnable> observers = new ArrayList<>();
+
+    private PacesetterStatus status;
+    private String detail = "";
+    /** 걸었을 때 SurfaceFlinger 에서 읽은 모니터의 지금 모드 주사율 (Hz, #270). 걸린 동안만, 모르면 0 */
+    private double sfHz;
+    private boolean started;
+    /** Deck 종료 (#496, {@link #releaseForQuit}): 이 뒤로는 걸지 않는다 */
+    private boolean quitting;
+    /** 뒷 스레드에서 adb 일이 도는 중. 그동안 온 걸기 요청은 끝난 뒤 한 번 더 (again) */
+    private boolean busy;
+    private String again;
+    private String scheduledWhy = "";
+    /** {@link #scheduled} 가 걸려 있다 (메인 스레드) */
+    private boolean scheduledPending;
+    /** 접속 실패로 잇달아 다시 건 횟수 (#321). 다시 걸기가 아닌 걸기·모니터 꽂기·뽑기·걸림에 0 */
+    private int retries;
+    /**
+     * 모니터가 없는데 SF 에 강제 지정이 남았는지 봐서 풀 일이 있다 (#383, 메인 스레드). 뒷 스레드가 다른 일로 바쁠 때 줄을 세워 두고,
+     * 그 일이 끝나면 푼다 ({@link #afterWork}). SF 는 그 화면이 빠져도 강제 지정을 지우지 않는다 (12-05 실기)
+     */
+    private String releaseWhy;
+
+    public MonitorPacesetter(Context c, MonitorFeed monitor) {
+        app = c.getApplicationContext();
+        prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        settings = new DeckSettings(app);
+        this.monitor = monitor;
+        nm = app.getSystemService(NotificationManager.class);
+        adb = new GuestAdb(new File(app.getFilesDir(), "pacesetter-adb"));
+        ports = new AdbPorts(app.getSystemService(NsdManager.class), prefs);
+        flow = new PacesetterFlow(adb.commands(), adb, ports);
+        record = new PairingRecord(new PairingPrefs(prefs));
+        status = on() ? PacesetterStatus.NO_MONITOR : PacesetterStatus.OFF;
+    }
+
+    // ================= 상태 =================
+    public PacesetterStatus status() { return status; }
+    public String detail() { return detail; }
+    public boolean on() { return "on".equals(settings.getString(DeckSettings.PACESETTER)); }
+    /** 모니터가 꽂혔는데 기준 화면이 모니터가 아님 ({@link PacesetterStatus#missesMonitor}, #276) */
+    public boolean missesMonitor() { return status.missesMonitor(monitor()); }
+    public void addObserver(Runnable r) { observers.add(r); }
+    public void removeObserver(Runnable r) { observers.remove(r); }
+
+    /**
+     * 기준 화면이 아직 모니터가 아니지만 곧 걸릴 수 있다 (#270, 메인 스레드): 켜져 있고 모니터가 꽂혔고, 거는 중이거나 걸기가 예약됐다
+     * (Deck 시작·모니터 꽂기·무선 디버깅 켜기 뒤 {@value #SETTLE_MS}ms 안팎. 실패 뒤의 다시 걸기는 넣지 않는다: 5초 넘게 뒤다).
+     * 문라이트가 첫 연결을 이만큼 미뤄 모니터 박자로 요청한다 (12-02 실기: 프로세스 시작 2.6초 뒤 APPLIED)
+     */
+    public boolean applying() {
+        if (!on() || !monitor() || status == PacesetterStatus.APPLIED) return false;
+        return busy && !record.pairing() || scheduledPending && !scheduledWhy.startsWith(RETRY);
+    }
+
+    /**
+     * 기준 화면이 모니터일 때(APPLIED), 걸면서 SurfaceFlinger 에서 읽은 모니터의 지금 모드 주사율 (Hz, 메인 스레드). 아니면 0.
+     * 연결 순간 경주(ADR-0030)가 이번 연결을 120Hz 로 걸었는지 앱이 아는 길이다: DisplayManager 의 모드는 60 이다 (F-39).
+     * 도는 주사율({@link ActualRefresh})은 이 값과 맞는 대체 주사율만 잰 박자의 이름으로 받는다 ({@link MonitorRate})
+     */
+    public double sfHz() { return status == PacesetterStatus.APPLIED ? sfHz : 0; }
+
+    private void set(PacesetterStatus s, String d) {
+        if (s != status || !d.equals(detail)) Log.i(TAG, "상태 " + s + (d.isEmpty() ? "" : " — " + d));
+        if (s != PacesetterStatus.APPLIED) sfHz = 0;
+        status = s;
+        detail = d;
+        changed();
+    }
+
+    private void changed() { for (Runnable r : new ArrayList<>(observers)) r.run(); }
+
+    /** 페어링이 풀렸다 (#456): 지금 페어링이 없는데 이 폰에서 페어링된 적은 있다. 머리줄이 '풀렸어요' 로 말한다 */
+    public boolean pairingLost() { return status == PacesetterStatus.NOT_PAIRED && record.lost(); }
+
+    private boolean monitor() { return monitor.monitor().connected(); }
+
+    /** 무선 디버깅이 켜져 있나. 못 읽으면(앞으로 막히면) 켜졌다고 보고 붙어 본다 */
+    private boolean wireless() { return WirelessDebugging.on(app); }
+
+    private PacesetterFlow.Conditions conditions() {
+        boolean guest = GuestAdb.guest();
+        return new PacesetterFlow.Conditions(guest, guest && adb.installed(), record.paired(), monitor(), wireless());
+    }
+
+    // ================= 듣기 =================
+    /** DeckService 가 시작할 때 (여러 번 불러도 한 번) */
+    public void start() {
+        if (started) return;
+        started = true;
+        plugged = monitor();
+        monitor.monitor().listen(this::monitorChanged);
+        WirelessDebugging.watch(app, wirelessWatch);
+        schedule("Pocketop 시작", SETTLE_MS);
+        // 앞 프로세스가 건 강제 지정이 모니터를 뺀 뒤에도 남았을 수 있다 (#383): 모니터가 없으면 SF 를 보고 푼다
+        if (on() && !monitor()) release("Pocketop 시작 (모니터 없음)");
+    }
+
+    /** 모니터 module 의 바뀜: 꽂힘·빠짐만 본다 (기준 화면 상태는 이 일꾼이 내는 것이다) */
+    private void monitorChanged() {
+        boolean now = monitor();
+        if (now == plugged) return;
+        plugged = now;
+        if (now) {
+            Display d = monitor.display();
+            Log.i(TAG, "모니터 연결: " + (d == null ? "?" : d.getName()));
+            retries = 0;
+            schedule("모니터 연결", SETTLE_MS);
+        } else {
+            unschedule();
+            retries = 0;
+            record.monitorRemoved();
+            nm.cancel(NOTE_WIRELESS);
+            if (on() && !record.pairing()) set(PacesetterStatus.NO_MONITOR, "모니터를 뺐어요 (기준 화면은 폰으로 돌아감)");
+            else changed();   // 상태는 그대로여도 홈 경고(missesMonitor, #276)는 모니터가 있는지에 따라 바뀐다
+            // SF 는 화면이 빠져도 강제 지정(forcedPacesetterDisplayId)을 지우지 않아 pacesetterDisplayId 가 뽑은 모니터로 남는다
+            // (#383, 12-05 실기. ADR-0025 가 기댄 Scheduler::unregisterDisplay 는 지우지 않았다): SF 를 보고 남았으면 푼다. 다음에 꽂으면 다시 건다
+            release("모니터 뺌");
+        }
+    }
+
+    private final ContentObserver wirelessWatch = new ContentObserver(main) {
+        @Override public void onChange(boolean self) {
+            boolean w = wireless();
+            Log.i(TAG, "무선 디버깅 " + (w ? "켜짐" : "꺼짐"));
+            // 꺼질 때는 할 일이 없다: 강제 지정은 SF 에 남는다
+            if (w) schedule("무선 디버깅 켜짐", WIRELESS_MS);
+        }
+    };
+
+    private final Runnable scheduled = () -> {
+        scheduledPending = false;
+        apply(scheduledWhy);
+    };
+
+    private void schedule(String why, long ms) {
+        unschedule();
+        scheduledWhy = why;
+        scheduledPending = true;
+        main.postDelayed(scheduled, ms);
+    }
+
+    private void unschedule() {
+        main.removeCallbacks(scheduled);
+        scheduledPending = false;
+    }
+
+    // ================= 걸기 · 풀기 =================
+    /** 지금 건다 (메인 스레드). why 는 로그용 */
+    public void apply(String why) {
+        if (quitting) { Log.i(TAG, why + ": 걸지 않음 (Pocketop 종료 중)"); return; }
+        if (!why.startsWith(RETRY)) retries = 0;
+        PacesetterStatus block = PacesetterFlow.applyBlocker(on(), conditions());
+        if (block != null) {
+            Log.i(TAG, why + ": 걸지 않음 (" + block + ")");
+            // 무선 디버깅이 꺼졌으면 폰 알림 없이 머리줄만 (#499 사용자 12-09: 은행 앱 때문에 타일로 꺼 둘 수 있다. PhoneHeadline.WIRELESS_OFF)
+            if (block == PacesetterStatus.NOT_PAIRED && record.notPairedBlocked(monitor())) noticePairingLost();
+            // 같은 상태면 앞의 설명(예: 페어링이 왜 실패했는지)을 남긴다
+            if (!(record.pairing() && block == PacesetterStatus.NOT_PAIRED)) set(block, block == status ? detail : "");
+            return;
+        }
+        if (busy) { again = why; return; }
+        busy = true;
+        set(PacesetterStatus.WORKING, why);
+        worker.execute(() -> {
+            PacesetterFlow.Outcome o = flow.apply();
+            main.post(() -> finish(why, o));
+        });
+    }
+
+    /** 켜기·끄기 (홈 타일의 창, 전체 설정). 끄면 걸어 둔 것을 푼다 (sfdo reset-forced-pacesetter) */
+    public void setOn(boolean on) {
+        settings.setString(DeckSettings.PACESETTER, on ? "on" : "off");
+        Log.i(TAG, on ? "켬" : "끔");
+        if (on) { apply("켬"); return; }
+        unschedule();
+        record.pairingEnded(false);   // 페어링하던 중이면 그만둔다
+        if (busy || !PacesetterFlow.canReset(conditions())) {
+            again = null;
+            set(PacesetterStatus.OFF, "");
+            return;
+        }
+        busy = true;
+        set(PacesetterStatus.WORKING, "푸는 중");
+        worker.execute(() -> {
+            PacesetterFlow.Outcome o = flow.reset();
+            main.post(() -> finish("끔", o));
+        });
+    }
+
+    /**
+     * 모니터가 없을 때 SF 에 남은 강제 지정을 푼다 (#383, 메인 스레드). Deck 이 건 것을 기억해 정하지 않고 {@code --scheduler} 의
+     * {@code forcedPacesetterDisplayId} 를 읽어 있으면 푼다 ({@link PacesetterFlow#release}): Deck 프로세스가 다시 떠도 푼다.
+     * 뒷 스레드가 바쁘면 줄을 세워 두고 그 일이 끝난 뒤에 한다. 상태는 그대로(NO_MONITOR 등) 두고 결과는 로그로만.
+     * 붙을 수 없으면(무선 디버깅 꺼짐 등) 그대로 둔다: 같은 모니터를 다시 꽂으면 물리 id 가 같아 그 지정이 바로 살아나고, 어차피 다시 건다
+     */
+    private void release(String why) {
+        if (!PacesetterFlow.canRelease(conditions())) {
+            Log.i(TAG, why + ": 남은 강제 지정을 보지 못함 (adb·페어링·무선 디버깅이 없다) — 다음에 꽂을 때 다시 건다");
+            return;
+        }
+        if (busy) {
+            releaseWhy = why;
+            Log.i(TAG, why + ": 앞 일이 끝나면 남은 강제 지정을 본다");
+            return;
+        }
+        releaseWhy = null;
+        busy = true;
+        Log.i(TAG, why + ": 남은 강제 지정을 보고 푼다");
+        worker.execute(() -> {
+            PacesetterFlow.Outcome o = flow.release();
+            main.post(() -> connected(why, "강제 지정 풀기", o, null));
+        });
+    }
+
+    /**
+     * Deck 종료 (#496 종료 타일, 메인 스레드): 더는 걸지 않고(예약한 걸기를 지우고 무선 디버깅 켜짐을 듣지 않는다) SF 에 남은 강제 지정을 푼다.
+     * 모니터가 꽂혀 있어도 푼다: 꺼진 Deck 이 모니터 박자를 쥐고 있을 까닭이 없다 (종료 뒤 미러링이 보여도 둔다, 사용자 12-09).
+     * 풀기는 게스트 adb 로 하므로 게스트를 내리기 전에 부른다. 뒷 스레드의 앞 일 뒤에 줄 선다.
+     * 돌려주는 값: 결과 한 줄이 나올 Future (붙을 수 없으면 바로 그 까닭)
+     */
+    public java.util.concurrent.Future<String> releaseForQuit() {
+        quitting = true;
+        unschedule();
+        again = null;
+        releaseWhy = null;
+        if (started) app.getContentResolver().unregisterContentObserver(wirelessWatch);
+        if (!PacesetterFlow.canRelease(conditions()))
+            return java.util.concurrent.CompletableFuture.completedFuture("풀지 못함 (adb·페어링·무선 디버깅이 없다)");
+        return worker.submit(() -> {
+            PacesetterFlow.Outcome o = flow.release();
+            for (String line : o.trace()) Log.i(TAG, "  " + line);
+            return o.status() + ": " + o.detail();
+        });
+    }
+
+    /**
+     * 뒷 스레드의 일이 끝났다: 줄 세운 풀기가 있고 아직 모니터가 없으면 그것부터 (true). 그 사이 다시 꽂았으면 풀 일이 없다
+     * (다시 걸 것이다)
+     */
+    private boolean afterWork() {
+        String why = releaseWhy;
+        releaseWhy = null;
+        if (why == null || monitor()) return false;
+        release(why);
+        return busy;
+    }
+
+    /**
+     * 상태를 바꾸지 않는 뒷 스레드 일(남은 강제 지정 풀기, 붙어만 보기)이 끝났다: 결과는 로그로만. 키 거절이면 페어링이 풀렸다.
+     * held = 지금 걸려 있다고 보는 상태 ({@link PacesetterFlow#offWhileBusy}, 모르면 null). 그 사이 줄 세운 풀기·걸기를 한다
+     */
+    private void connected(String why, String job, PacesetterFlow.Outcome o, PacesetterStatus held) {
+        busy = false;
+        for (String line : o.trace()) Log.i(TAG, "  " + line);
+        Log.i(TAG, why + " → " + job + " " + o.status() + ": " + o.detail());
+        if (o.status() == PacesetterStatus.NOT_PAIRED) lostPairing(o.detail());
+        if (offWhileBusy(held)) return;
+        if (afterWork()) return;
+        if (again != null) {
+            String w = again;
+            again = null;
+            apply(w);
+        }
+    }
+
+    /** 도는 사이에 껐으면 (setOn 은 도는 동안 풀기를 건너뛴다) 이제 푼다 ({@link PacesetterFlow#offWhileBusy}). 했으면 true */
+    private boolean offWhileBusy(PacesetterStatus held) {
+        switch (PacesetterFlow.offWhileBusy(on(), held)) {
+            case RESET: again = null; setOn(false); return true;
+            case MARK_OFF: again = null; set(PacesetterStatus.OFF, ""); return true;
+            default: return false;
+        }
+    }
+
+    private void finish(String why, PacesetterFlow.Outcome o) {
+        busy = false;
+        for (String line : o.trace()) Log.i(TAG, "  " + line);
+        Log.i(TAG, why + " → " + o.status() + ": " + o.detail());
+        PacesetterStatus s = o.status();
+        if (s == PacesetterStatus.APPLIED || s == PacesetterStatus.IGNORED) record.keyAccepted();
+        if (s == PacesetterStatus.NOT_PAIRED) lostPairing(o.detail());
+        if (s == PacesetterStatus.APPLIED) nm.cancel(NOTE_WIRELESS);
+        // 도는 사이에 모니터를 뺐으면 기준 화면은 모니터가 아니다. 건 강제 지정은 SF 에 남는다 (#383): 뺄 때 줄 세운 풀기가 아래에서 푼다
+        if (s == PacesetterStatus.APPLIED && !monitor()) s = PacesetterStatus.NO_MONITOR;
+        if (offWhileBusy(s)) return;
+        if (s == PacesetterStatus.APPLIED) sfHz = o.sfHz();
+        set(s, o.detail());
+        // 거는 사이에 모니터를 뺐다 (#383): 뺄 때 줄 세운 풀기가 있으면 지금 한다. 방금 건 강제 지정도 그것이 푼다
+        if (afterWork()) return;
+        if (again != null) {
+            String w = again;
+            again = null;
+            apply(w);
+            return;
+        }
+        if (s == PacesetterStatus.APPLIED) { retries = 0; return; }
+        long wait = PacesetterFlow.retryDelay(s, monitor(), retries);
+        if (wait < 0) return;
+        retries++;
+        Log.i(TAG, (wait / 1000) + "초 뒤 다시 걸기 (" + retries + "/" + PacesetterFlow.RETRY_MS.length + ")");
+        schedule(RETRY + retries + "/" + PacesetterFlow.RETRY_MS.length, wait);
+    }
+
+    // ================= 페어링 =================
+    /**
+     * 페어링해 둔 키를 무선 디버깅이 더는 받지 않는다 (#456, F-47): 걸기·풀기가 붙다가 본 것. '페어링함' 을 지워 다음부터 붙어 보지 않고
+     * (머리줄은 NOT_PAIRED 로 '페어링이 풀렸어요'), 폰에 '페어링' 단추가 달린 알림을 띄운다 (그 뒤로는 모니터를 꽂을 때마다, {@link #apply}). 7일 adb 권한 시간 제한
+     * ({@code adb_allowed_connection_time}) 으로 키가 빠진 것으로 본다
+     */
+    private void lostPairing(String detail) {
+        if (!record.keyRejected()) return;
+        Log.i(TAG, "페어링이 풀림: " + detail);
+        noticePairingLost();
+    }
+
+    /**
+     * 폰 셸({@link PhoneShell})이 붙다가 키를 거절당했다 (메인 스레드가 아니어도 된다). 그것만으로 '페어링함' 을 지우지 않고
+     * ({@link PairingRecord#shellRejected}) 이 일꾼이 직접 붙어 본다 ({@link PacesetterFlow#recheck}): 기준 화면이 걸려 있으면 다시 걸지 않고
+     * 붙어만 보고(#481 U5), 아니면 모니터가 있으면 걸기, 없으면 남은 강제 지정 풀기. 그쪽이 NOT_PAIRED 를 보면 {@link #lostPairing}
+     */
+    public void recheckPairing(String why) {
+        main.post(() -> {
+            if (!record.shellRejected()) return;
+            Log.i(TAG, why + ": 키를 거절당했다고 함 — 직접 붙어 본다");
+            switch (PacesetterFlow.recheck(status, monitor())) {
+                case CHECK: check(why); break;
+                case APPLY: apply(why); break;
+                case RELEASE: release(why); break;
+            }
+        });
+    }
+
+    /**
+     * 붙어만 본다 (#481 U5, 메인 스레드): 기준 화면은 걸린 채로 두고 무선 디버깅이 Deck 키를 받는지만. 상태는 그대로이고 결과는 로그로,
+     * 키 거절이면 '페어링이 풀렸어요' 알림. 다른 일이 도는 중이면 그 일이 붙으며 같은 것을 본다
+     */
+    private void check(String why) {
+        if (busy) {
+            Log.i(TAG, why + ": 다른 일이 붙어 보는 중 — 그 결과로 가른다");
+            return;
+        }
+        busy = true;
+        worker.execute(() -> {
+            PacesetterFlow.Outcome o = flow.check();
+            // 붙어 보기는 기준 화면이 걸린 채로 시작했다. 그 사이 모니터를 뺐으면 뺄 때 줄 세운 풀기가 푼다 (#383)
+            main.post(() -> connected(why, "붙어 보기", o, monitor() ? PacesetterStatus.APPLIED : null));
+        });
+    }
+
+    /**
+     * 홈 타일의 '페어링'. 게스트에 adb 가 없으면 먼저 깐다. 그 뒤 코드 입력 알림을 띄우고 무선 디버깅 설정을 연다.
+     * 설정의 페어링 창은 다른 앱으로 가면 닫혀서, 코드는 알림의 답장 칸으로 받는다 ({@link PairingReceiver}).
+     */
+    public void startPairing() {
+        if (!GuestAdb.guest()) { set(PacesetterStatus.NO_GUEST, ""); return; }
+        if (busy) { set(status, "다른 일이 끝난 뒤에 다시 눌러 주세요"); return; }
+        record.pairingStarted();
+        unschedule();   // 예약된 다시 걸기가 페어링 사이에 끼지 않게
+        if (adb.installed()) { askCode(); return; }
+        busy = true;
+        set(PacesetterStatus.INSTALLING, "");
+        worker.execute(() -> {
+            String out = adb.install();
+            main.post(() -> {
+                busy = false;
+                afterWork();   // 설치하는 사이 모니터를 뺐으면 (#383)
+                if (adb.installed()) { askCode(); return; }
+                record.pairingEnded(false);
+                set(PacesetterStatus.FAILED, "우분투에 adb 를 설치하지 못했어요 (" + out + "). 터미널에서 sudo apt install adb 로 깔 수도 있어요");
+            });
+        });
+    }
+
+    private void askCode() {
+        set(PacesetterStatus.PAIRING, "");
+        notifyPairing("무선 디버깅 > '페어링 코드로 기기 페어링' 을 연 채로 여기에 6자리 코드를 넣어 주세요.", true);
+        openWirelessDebugging();
+    }
+
+    /** 알림 답장 칸에서 온 입력 (PairingReceiver, 메인 스레드) */
+    void onPairingInput(String text) {
+        AdbCommands.PairingInput in = AdbCommands.pairingInput(text);
+        if (in == null) { notifyPairing("6자리 코드를 넣어 주세요 (페어링 창의 'Wi-Fi 페어링 코드').", true); return; }
+        if (busy) { notifyPairing("앞의 일이 끝나지 않았어요. 잠시 뒤 다시 넣어 주세요.", true); return; }
+        record.pairingStarted();
+        busy = true;
+        set(PacesetterStatus.PAIRING, "페어링 중");
+        notifyPairing("페어링 중…", false);
+        worker.execute(() -> {
+            int port = in.port();
+            if (port == 0) {
+                List<Integer> found = ports.find(AdbPorts.PAIRING);
+                if (!found.isEmpty()) port = found.get(0);
+            }
+            PacesetterFlow.Outcome o = port == 0
+                    ? new PacesetterFlow.Outcome(PacesetterStatus.NOT_PAIRED,
+                            "페어링 포트를 찾지 못했어요. 페어링 창이 열려 있는지 보고, 창의 포트를 코드 앞에 같이 넣어 주세요 (예: 41235 123456)", List.of())
+                    : flow.pair(port, in.code());
+            main.post(() -> paired(o));
+        });
+    }
+
+    private void paired(PacesetterFlow.Outcome o) {
+        busy = false;
+        for (String line : o.trace()) Log.i(TAG, "  " + line);
+        Log.i(TAG, "페어링 → " + o.status() + ": " + o.detail());
+        boolean ok = o.status() == PacesetterStatus.PAIRED;
+        record.pairingEnded(ok);
+        afterWork();   // 페어링하는 사이 모니터를 뺐으면 (#383). 아래 걸기는 풀기가 끝난 뒤로 줄을 선다(again)
+        if (!ok) {
+            notifyPairing(o.detail() + " 다시 넣으면 다시 해요.", true);
+            set(PacesetterStatus.NOT_PAIRED, o.detail());
+            return;
+        }
+        notifyPairing("페어링했어요. 이제 모니터를 꽂을 때마다 기준 화면을 모니터로 바꿔요.", false);
+        set(PacesetterStatus.PAIRED, "");
+        // 연결 포트는 페어링 포트와 다르다: 걸기가 마지막 포트 → mDNS 순으로 찾는다
+        apply("페어링");
+    }
+
+    // ================= 알림 · 설정 열기 =================
+    private void channel() {
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "기준 화면", NotificationManager.IMPORTANCE_HIGH));
+    }
+
+    /** 페어링 알림. input 이면 '코드 입력' 답장 칸을 단다 (같은 알림을 고쳐 쓴다) */
+    private void notifyPairing(String text, boolean input) {
+        try {
+            channel();
+            Notification.Builder b = new Notification.Builder(app, CHANNEL)
+                    .setSmallIcon(android.R.drawable.ic_menu_manage)
+                    .setContentTitle("Pocketop 무선 디버깅 페어링")
+                    .setContentText(text)
+                    .setStyle(new Notification.BigTextStyle().bigText(text))
+                    .setOnlyAlertOnce(true)
+                    .setAutoCancel(!input);
+            if (input) {
+                RemoteInput ri = new RemoteInput.Builder(KEY_CODE).setLabel("6자리 코드 (못 찾으면 '포트 코드')").build();
+                // 답장 칸은 시스템이 결과를 채워 넣어야 해서 MUTABLE (받는 쪽은 Deck 안의 명시 컴포넌트)
+                // 30 에서는 따로 말하지 않아도 MUTABLE 이다 (FLAG_MUTABLE 은 31 부터)
+                int mutable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0;
+                PendingIntent pi = PendingIntent.getBroadcast(app, 0, new Intent(app, PairingReceiver.class),
+                        mutable | PendingIntent.FLAG_UPDATE_CURRENT);
+                b.addAction(new Notification.Action.Builder(Icon.createWithResource(app, android.R.drawable.ic_menu_edit), "코드 입력", pi)
+                        .addRemoteInput(ri).build());
+            } else {
+                b.setTimeoutAfter(60_000);
+            }
+            nm.notify(NOTE_PAIRING, b.build());
+        } catch (RuntimeException e) {
+            Log.w(TAG, "페어링 알림 실패", e);
+        }
+    }
+
+    /**
+     * 페어링이 풀렸다는 알림 (#456). 띄울지는 페어링 기록이 정한다 ({@link PairingRecord}: 페어링된 적이 있을 때, 모니터 연결에 한 번).
+     * '페어링' 단추(알림 자체를 눌러도)는 {@link #startPairing} 과 같다: 코드 입력 알림이 이 알림을 갈아 끼우고(같은 번호) 개발자 옵션이 열린다
+     */
+    private void noticePairingLost() {
+        try {
+            channel();
+            PendingIntent start = PendingIntent.getBroadcast(app, 2,
+                    new Intent(app, PairingReceiver.class).setAction(ACTION_START_PAIRING),
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            String text = "무선 디버깅이 Pocketop 의 키를 더는 받지 않아 기준 화면을 모니터로 바꾸지 못해요. '페어링' 을 누르면 개발자 옵션이 열려요: "
+                    + "'페어링 코드로 기기 페어링' 을 연 채로 알림에 6자리 코드를 넣어 주세요.";
+            nm.notify(NOTE_PAIRING, new Notification.Builder(app, CHANNEL)
+                    .setSmallIcon(android.R.drawable.ic_menu_manage)
+                    .setContentTitle("Pocketop: 기준 화면 페어링이 풀렸어요")
+                    .setContentText(text)
+                    .setStyle(new Notification.BigTextStyle().bigText(text))
+                    .setContentIntent(start)
+                    .addAction(new Notification.Action.Builder(Icon.createWithResource(app, android.R.drawable.ic_menu_manage), "페어링", start).build())
+                    .build());
+        } catch (RuntimeException e) {
+            Log.w(TAG, "페어링 풀림 알림 실패", e);
+        }
+    }
+
+    /** 재부팅 뒤 무선 디버깅이 꺼져 있어 못 걸었다: 모니터 연결마다 한 번. 누르면 개발자 옵션 */
+    private void noticeWirelessOff() {
+        try {
+            channel();
+            PendingIntent open = PendingIntent.getActivity(app, 1, wirelessDebuggingIntent(), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            String text = "무선 디버깅이 꺼져 있어 모니터를 기준 화면으로 바꾸지 못했어요. 켜면 바로 바꿔요.";
+            nm.notify(NOTE_WIRELESS, new Notification.Builder(app, CHANNEL)
+                    .setSmallIcon(android.R.drawable.ic_menu_manage)
+                    .setContentTitle("Pocketop: 무선 디버깅 꺼짐")
+                    .setContentText(text)
+                    .setStyle(new Notification.BigTextStyle().bigText(text))
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .build());
+        } catch (RuntimeException e) {
+            Log.w(TAG, "무선 디버깅 알림 실패", e);
+        }
+    }
+
+    /** 무선 디버깅을 켜 달라는 알림을 다시 띄운다 (MCP 의 pacesetter_wireless_remind, #302). 누르면 개발자 옵션 */
+    public void remindWireless() {
+        noticeWirelessOff();
+    }
+
+    /** 개발자 옵션의 무선 디버깅 줄로 (삼성은 강조 키를 무시할 수 있다: 그래도 개발자 옵션은 열린다) */
+    public static Intent wirelessDebuggingIntent() {
+        return new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                .putExtra(":settings:fragment_args_key", "toggle_adb_wireless")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    public void openWirelessDebugging() {
+        try {
+            app.startActivity(wirelessDebuggingIntent());
+        } catch (ActivityNotFoundException e) {
+            Log.w(TAG, "개발자 옵션을 열지 못함", e);
+        }
+    }
+}

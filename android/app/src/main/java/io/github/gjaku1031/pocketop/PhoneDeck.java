@@ -1,0 +1,607 @@
+package io.github.gjaku1031.pocketop;
+
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import io.github.gjaku1031.pocketop.PhoneDeckTiles.Page;
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.ui.TileGrid;
+
+import java.util.List;
+
+/**
+ * 폰 = 스트림덱, 손으로 바로 누를 것만 (#303, ADR-0026). 화면: 홈(기능 타일 셋, ADR-0031 결정 8, 둘째 줄 ⓘ 모니터·종료) → 앱 화면(그 앱의 타일).
+ * 앱 타일을 누르면 그 앱이 모니터에 뜨고, 폰은 그 앱 전용 타일로 바뀐다. 페이지별 타일과 누름 → 할 일은 {@link PhoneDeckTiles}, 이 클래스는 뷰와 할 일 하기. 설정·관리는 Claude 가 MCP 로 하고(#302),
+ * 사람이 알아야 하는 상태는 머리줄 오른쪽 글({@link PhoneHeadline})로 알리고, 알릴 것이 없으면 머리줄은 비어 있다 (#464).
+ * 모니터 정보는 홈의 ⓘ 모니터 타일 → 모니터 정보 페이지, 모니터 상태 글('외부 모니터 없음' 등)은 모니터 상태 창 (#464).
+ * 모든 페이지에서 왼쪽 2/3 만 바뀌고, 오른쪽 1/3 은 시계·배터리 + 폰 사용량 + 에이전트 알림 목록 칸으로 고정
+ * (#32, #72, #283, ADR-0002. #464 에서 절반으로 넓혔다가 빈 곳이 많아 #477 에서 1/3 로 되돌림, 타일은 한 줄에 셋).
+ */
+class PhoneDeck implements TileGrid.Listener {
+    final DeckActivity act;
+    private final Session session;
+    /** 폰 덱 전체: [왼쪽 2/3 | 오른쪽 1/3] 위에 모니터 상태 창이 덮인다 */
+    final FrameLayout root;
+    final TextView title, status;
+    /** 타일·머리줄 아이콘 글꼴 (#462: 터미널 글꼴과 무관하게 늘 내장 OpenMono Nerd, {@link DeckActivity#iconTypeface}) */
+    private final Typeface iconFace;
+    private final TextView back;
+    private final FrameLayout pages;
+    private final TileGrid home, desktop;
+    /** 게스트 마이크 고르기 (#420): 붙은 입력 장치 전부 + 무음 */
+    private final TileGrid mic;
+    /** 웹캠 고르기 (#420): 열 수 있는 카메라 전부 + 끄기, 가로·세로 */
+    private final TileGrid camera;
+    /** 문라이트 페이지 위 띠의 마우스·키보드 잡기 타일 (#391) */
+    private final TileGrid moonCapture;
+    /** 문라이트 페이지 = 잡기 타일 띠 + {@link MoonlightPage} */
+    private final LinearLayout moonBox;
+    private final LinearLayout audioPage;
+    /** 모니터 정보 페이지 (#464): ⓘ 모니터 타일로 연다 */
+    private final LinearLayout monitorPage;
+    private final ScrollView monitorScroll;
+    /** 모니터 상태 창 (#464 결정 9): 바깥을 누르면 닫힌다. 창 글 */
+    private final FrameLayout popup;
+    private final TextView popupText;
+    private final MonitorStatusPopup popupRule = new MonitorStatusPopup();
+    /** 주사율 목록 창 (#474): 모니터 정보 페이지의 주사율 줄을 누르면. 보기만, 바깥을 누르면 닫힌다. 그 안의 줄들 */
+    private final FrameLayout ratePopup;
+    private final LinearLayout rateRows;
+    /** 문라이트 페이지 (#229) */
+    final MoonlightPage moonPage;
+    // 오른쪽 1/3 고정 칸: 시계·배터리(#464), 폰 사용량(#283)
+    /** 폰 사용량 패널 (#283): 보이는 동안만 2초마다 */
+    final UsagePanel usage;
+    private final TextView clock;
+    /** 시계 줄 끝의 배터리 (#464) */
+    private final io.github.gjaku1031.pocketop.ui.BatteryView battery;
+    private final Runnable tick = this::tick;
+    /** 지금 페이지·페이지별 타일·누름 → 할 일 (#484) */
+    private final PhoneDeckTiles tiles = new PhoneDeckTiles();
+    private final Handler h = new Handler(Looper.getMainLooper());
+    /** 마지막으로 그린 머리줄 토막: 같으면 다시 쓰지 않는다 */
+    private List<PhoneHeadline.Part> shownHeadline;
+    /**
+     * 폰 덱 상태 모으기 (#485): 묶음과 '바뀌었다' 알림. 원천마다 읽기·구독은 그 안({@link AndroidPhoneDeckSources}). 보이는 동안만 구독한다.
+     * Activity 는 제가 쥔 값(모니터 상태 글·소리 출력 고름·화면 돌아옴)만 여기에 알린다
+     */
+    final PhoneDeckGather gather;
+    /** 폰 덱 다시 그리기 하나 (#458): 묶음을 받아 머리줄과 모든 페이지를 그린다 */
+    private final PhoneDeckPages drawn = new PhoneDeckPages(new PhoneDeckPages.Screen() {
+        @Override public void headline(PhoneHeadline.State s) { refreshHeadline(s); }
+        @Override public void home(List<TileGrid.Tile> tiles) { home.set(tiles); }
+        @Override public void moonCapture(List<TileGrid.Tile> tiles) { moonCapture.set(tiles); }
+        @Override public void desktop(List<TileGrid.Tile> tiles) { desktop.set(tiles); }
+        @Override public void mic(List<TileGrid.Tile> tiles) { mic.set(tiles); }
+        @Override public void camera(List<TileGrid.Tile> tiles) { camera.set(tiles); }
+        @Override public void audio(List<PhoneDeckState.AudioRow> rows) { buildAudio(rows); }
+        @Override public void monitorInfo(List<MonitorSummary.Row> rows) { buildMonitorInfo(rows); }
+    });
+    PhoneDeck(DeckActivity act, Session session, Typeface iconFace) {
+        this.iconFace = iconFace;
+        // 홈 문라이트 타일의 문라이트 로고 (#318): 한 번 읽는다
+        if (PhoneDeckTiles.moonLogo == null) PhoneDeckTiles.moonLogo = android.graphics.BitmapFactory.decodeResource(act.getResources(), R.drawable.moonlight_logo);
+        this.act = act;
+        this.session = session;
+        // root = [왼쪽 2/3: 머리줄 + 페이지] [오른쪽 1/3: 시계·사용량 칸] (#477 사용자 12-09: #464 의 절반은 빈 곳이 많아 되돌림, 모든 페이지).
+        // 페이지가 바뀌어도 그 칸은 그대로 (#72). 그 위에 모니터 상태 창
+        root = new FrameLayout(act);
+        LinearLayout row = new LinearLayout(act);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setBackgroundColor(TileGrid.BG);
+        root.addView(row, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        LinearLayout main = new LinearLayout(act);
+        main.setOrientation(LinearLayout.VERTICAL);
+        row.addView(main, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 2f));
+
+        // 머리줄: ‹ 뒤로 · 제목 ········ 상태
+        LinearLayout head = new LinearLayout(act);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(28, 18, 28, 6);
+        back = label("‹", 26, TileGrid.TEXT, true);
+        back.setPadding(4, 0, 24, 0);
+        back.setOnClickListener(v -> back());
+        head.addView(back);
+        title = label("Pocketop", 20, TileGrid.TEXT, true);
+        head.addView(title);
+        status = label("", 13, TileGrid.SUB, false);
+        status.setGravity(Gravity.END);
+        // 넘치면 타일 글처럼 옆으로 흐른다 (#464 결정 11, 예전엔 뒤가 잘렸다). 흐르기는 TextView 가 선택됐을 때만 돈다
+        status.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+        status.setMarqueeRepeatLimit(-1);
+        status.setHorizontallyScrolling(true);
+        status.setSelected(true);
+        status.setPadding(24, 0, 0, 0);
+        head.addView(status, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        main.addView(head);
+
+        pages = new FrameLayout(act);
+        main.addView(pages, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // 오른쪽 칸: 시계 줄(끝에 배터리, #464), 그 아래 폰 사용량
+        LinearLayout side = new LinearLayout(act);
+        side.setOrientation(LinearLayout.VERTICAL);
+        side.setPadding(0, 18, 28, 20);
+        LinearLayout clockRow = new LinearLayout(act);
+        clockRow.setGravity(Gravity.CENTER_VERTICAL);
+        clock = label("", 24, TileGrid.TEXT, true);
+        clockRow.addView(clock, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        battery = new io.github.gjaku1031.pocketop.ui.BatteryView(act);
+        clockRow.addView(battery, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        side.addView(clockRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        // 시계 바로 아래 폰 사용량 (#283): 모든 페이지·모든 모니터 앱에서 늘 보인다
+        usage = new UsagePanel(act, session, battery);
+        usage.view.setPadding(4, 0, 0, 0);
+        LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        ul.setMargins(0, 14, 0, 6);
+        side.addView(usage.view, ul);
+        row.addView(side, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+
+        home = grid(iconFace);
+        desktop = grid(iconFace);
+        mic = grid(iconFace);
+        camera = grid(iconFace);
+        audioPage = new LinearLayout(act);
+        audioPage.setOrientation(LinearLayout.HORIZONTAL);
+        audioPage.setPadding(28, 8, 28, 20);
+        pages.addView(audioPage, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        monitorPage = new LinearLayout(act);
+        monitorPage.setOrientation(LinearLayout.VERTICAL);
+        monitorPage.setPadding(28, 8, 28, 20);
+        // 줄이 많거나 글자가 크면 넘친다: 스크롤로
+        monitorScroll = new ScrollView(act);
+        monitorScroll.setFocusable(false);
+        monitorScroll.addView(monitorPage);
+        pages.addView(monitorScroll, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        moonPage = new MoonlightPage(act, session);
+        // 문라이트 페이지: 위에 잡기 타일 한 줄(다른 페이지 타일과 비슷한 크기), 아래 상태 띠·PC 카드 (#391)
+        moonBox = new LinearLayout(act);
+        moonBox.setOrientation(LinearLayout.VERTICAL);
+        moonCapture = new TileGrid(act, iconFace);
+        moonCapture.setFitRows(1);
+        moonCapture.setListener(this);
+        moonBox.addView(moonCapture, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                Math.round(MOON_CAPTURE_DP * act.getResources().getDisplayMetrics().density)));
+        moonBox.addView(moonPage.view, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        pages.addView(moonBox, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        // 주사율 목록 창 (#474): 같은 모양, 줄은 띄울 때마다 지금 모니터 요약으로 채운다. 모니터 상태 창보다 먼저 달아 상태 창이 위에 뜨게
+        LinearLayout rateCard = overlayCard(MonitorSummary.RATE_LABEL);
+        rateRows = new LinearLayout(act);
+        rateRows.setOrientation(LinearLayout.VERTICAL);
+        rateRows.setPadding(0, 8, 0, 0);
+        rateCard.addView(rateRows);
+        ratePopup = overlay(rateCard, this::closeRates);
+        // 모니터 상태 창 (#464 결정 9): 폰 덱 전체를 흐리게 덮고 가운데 카드. 바깥(흐린 곳)을 누르면 닫힌다 (#474: 안내 글 없이)
+        LinearLayout card = overlayCard(MonitorSummary.TILE_LABEL);
+        popupText = label("", 20, TileGrid.WARN, true);
+        popupText.setSingleLine(false);
+        popupText.setPadding(0, 12, 0, 12);
+        card.addView(popupText);
+        popup = overlay(card, this::closePopup);
+        // 메인 스레드면 바로 (예전처럼 계기 그 자리에서 그린다), 아니면 메인 Handler 로
+        gather = new PhoneDeckGather(AndroidPhoneDeckSources.of(act, session, h), tiles::page,
+                r -> { if (Looper.myLooper() == Looper.getMainLooper()) r.run(); else h.post(r); });
+        show(Page.HOME);
+    }
+
+    /** 문라이트 페이지 잡기 타일 띠의 높이 (dp). 타일 ≈ 띠 높이 − 위아래 틈: 가로 폰 3줄 페이지의 타일(≈ 100dp)과 비슷하게 */
+    static final int MOON_CAPTURE_DP = 116;
+
+    private TileGrid grid(Typeface iconFace) {
+        TileGrid g = new TileGrid(act, iconFace);
+        g.setColumns(PhoneDeckTiles.COLUMNS);
+        g.setListener(this);
+        pages.addView(g, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        return g;
+    }
+
+    /** 창 카드 (모니터 상태 창·주사율 목록 창): 둥근 타일색, 맨 위에 작은 제목. 카드 안을 눌러도 창이 닫히지 않는다 */
+    private LinearLayout overlayCard(String title) {
+        LinearLayout card = new LinearLayout(act);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(48, 36, 48, 36);
+        card.setBackground(round(TileGrid.TILE));
+        card.setClickable(true);
+        card.addView(label(title, 15, TileGrid.SUB, true));
+        return card;
+    }
+
+    /**
+     * 폰 덱 전체를 흐리게 덮고 가운데에 카드를 둔 창. 바깥(흐린 곳)을 누르면 onOutside. 처음엔 숨김.
+     * 대화 상자(Dialog)가 아니라 같은 창 안의 뷰다: 포커스를 가져가지 않아 마우스·키보드 잡기가 풀리지 않는다
+     */
+    private FrameLayout overlay(LinearLayout card, Runnable onOutside) {
+        FrameLayout o = new FrameLayout(act);
+        o.setBackgroundColor(0x99000000);
+        o.setVisibility(View.GONE);
+        o.setOnClickListener(v -> onOutside.run());
+        o.addView(card, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        root.addView(o, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        return o;
+    }
+
+    private TextView label(String s, float sp, int color, boolean bold) { return label(act, s, sp, color, bold); }
+
+    /** 폰 덱의 한 줄 글 (넘치면 끝을 … 로). 문라이트 페이지도 쓴다 */
+    static TextView label(android.content.Context c, String s, float sp, int color, boolean bold) {
+        TextView t = new TextView(c);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    // ================= 화면 전환 =================
+    /** 시작 페이지 ({@link PhoneDeckTiles#startPage}: 모니터에 떠 있는 앱의 페이지, #102) 로 간다 */
+    void showStartPage() {
+        Page p = PhoneDeckTiles.startPage(session.monitorApp());
+        android.util.Log.i(DeckActivity.TAG, "폰 시작 페이지 " + p + " (모니터 앱 " + session.monitorApp() + ")");
+        show(p);
+    }
+
+    void show(Page p) {
+        tiles.go(p);
+        home.setVisibility(p == Page.HOME ? View.VISIBLE : View.GONE);
+        desktop.setVisibility(p == Page.DESKTOP ? View.VISIBLE : View.GONE);
+        mic.setVisibility(p == Page.MIC ? View.VISIBLE : View.GONE);
+        camera.setVisibility(p == Page.CAMERA ? View.VISIBLE : View.GONE);
+        audioPage.setVisibility(p == Page.AUDIO ? View.VISIBLE : View.GONE);
+        if (p == Page.AUDIO) drawn.renewAudio();   // 새로 열면 음량 글도 지금 값으로
+        monitorScroll.setVisibility(p == Page.MONITOR ? View.VISIBLE : View.GONE);
+        moonBox.setVisibility(p == Page.MOONLIGHT ? View.VISIBLE : View.GONE);
+        if (p == Page.MOONLIGHT) moonPage.shown();
+        back.setVisibility(p == Page.HOME ? View.GONE : View.VISIBLE);
+        title.setText(PhoneDeckTiles.title(p));
+        redraw();
+        act.recapture();
+    }
+
+    void back() {
+        Page to = tiles.back();
+        if (to != null) show(to);
+    }
+
+    /** 뒤로 키: 모니터 상태 창·주사율 목록 창이 떠 있으면 창부터 닫는다 */
+    boolean onBackKey() {
+        if (popup.getVisibility() == View.VISIBLE) { closePopup(); return true; }
+        if (ratePopup.getVisibility() == View.VISIBLE) { closeRates(); return true; }
+        if (tiles.back() == null) return false;
+        back();
+        return true;
+    }
+
+    /** 모니터 상태 창을 사람이 닫음 (바깥 누름·뒤로 키) */
+    private void closePopup() {
+        popupRule.dismissed();
+        popup.setVisibility(View.GONE);
+        act.recapture();
+    }
+
+    // ================= 머리줄 상태 글 (#303) =================
+    /**
+     * 머리줄을 그린다: 머리줄 module 의 한 목록 그대로 ({@link PhoneHeadline#parts}, #461). 잠깐 알림 → 카메라·마이크 아이콘 → 알릴 것,
+     * 없으면 빈 줄 (#464). 글은 회색·주황, 카메라·마이크는 아이콘 (사용자 12-06): 켜짐 초록, 골라서 끔(빗금) 흰색, 막힘 노랑.
+     * 글리프는 아이콘 글꼴(내장 Nerd, #462)에 있다. 넘치면 옆으로 흐른다 (#464). 누르면 아무 일 없다
+     */
+    private void refreshHeadline(PhoneHeadline.State s) {
+        List<PhoneHeadline.Part> parts = session.headline().parts(s);
+        if (parts.equals(shownHeadline)) return;
+        shownHeadline = parts;
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
+        for (PhoneHeadline.Part p : parts) {
+            int at = b.length();
+            b.append(p.text);
+            int color;
+            if (p.tone != null) {
+                color = p.tone == io.github.gjaku1031.pocketop.media.MediaInUse.Tone.LIVE ? TileGrid.ON
+                        : p.tone == io.github.gjaku1031.pocketop.media.MediaInUse.Tone.BLOCKED ? io.github.gjaku1031.pocketop.ui.Theme.YELLOW : TileGrid.TEXT;
+                b.setSpan(new android.text.style.TypefaceSpan(iconFace), at, b.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            } else {
+                color = p.shade == PhoneHeadline.Shade.ORANGE ? TileGrid.WARN : TileGrid.SUB;
+            }
+            b.setSpan(new android.text.style.ForegroundColorSpan(color), at, b.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        status.setText(b);
+    }
+
+    /**
+     * 디버그 {@code gui page} 의 답: 머리줄 제목과 보이는 페이지에 그린 것. 타일 페이지는 타일마다 'id|아이콘 U+XXXX|이름|부제|켜짐·흐림'
+     * ({@link TileGrid#describe}), 소리·모니터 정보 페이지는 줄. 실기에서 페이지마다 떠 바꾸기 전후를 견준다 (#482 T25)
+     */
+    String pageText() {
+        String body;
+        switch (tiles.page()) {
+            case HOME: body = home.describe(); break;
+            case DESKTOP: body = desktop.describe(); break;
+            case MIC: body = mic.describe(); break;
+            case CAMERA: body = camera.describe(); break;
+            case MOONLIGHT: body = moonCapture.describe(); break;
+            case AUDIO: body = gather.state().audioRows().toString(); break;
+            case MONITOR: body = gather.monitor().rows().toString(); break;
+            default: body = "";
+        }
+        return title.getText() + " — " + body;
+    }
+
+    /** 디버그 답: 머리줄 전체 글과 관문이 읽는 카메라·마이크 부분 (같은 목록, #461) */
+    String headlineText() {
+        PhoneHeadline.State s = gather.headline();
+        String t = session.headline().text(s);
+        return (t == null ? "(빈 줄)" : t) + ", 머리줄 [" + session.headline().media(s) + "]";
+    }
+
+    // ================= 디버그 명령 (#483) =================
+    /** 폰 덱이 디버그 등록표에 붙이는 낱말: 떨어져 있으면 등록표가 '폰 덱 없음' 으로 답한다 */
+    private static final String[] DEBUG_WORDS = {"usage", "headline", "toast", "page", "monitor"};
+    /** 디버그 진행 글의 열쇠 ({@code gui "toast progress …"}·{@code gui "toast end"}, #461) */
+    private static final String DEBUG_PROGRESS = "debug";
+
+    /**
+     * 폰 사용량 패널(#283)·머리줄 경우(#303)·머리줄 잠깐 알림(#461)·페이지(#303 스크린샷)·모니터 상태 창(#464)과
+     * 주사율 목록 창(#474) 디버그 명령을 붙인다. gui monitor 의 모니터 화면 한 줄(#337)도 여기: 답에 폰 덱 창을 함께 쓰는 낱말이다
+     */
+    void attachDebug(DebugCommands d) {
+        d.attach("usage", usage::debug);
+        d.attach("headline", DebugWords.headline(this::fakeHeadline));
+        d.attach("toast", DebugWords.toast((kind, text) -> {
+            act.toast(kind, text);
+            return "잠깐 알림 " + kind + " — 머리줄: " + headlineText();
+        }, text -> {
+            if (text == null) session.headline().progressEnd(DEBUG_PROGRESS);
+            else session.headline().progress(DEBUG_PROGRESS, text);
+            return (text == null ? "진행 글 끝" : "진행 글") + " — 머리줄: " + headlineText();
+        }));
+        d.attach("page", DebugWords.page(p -> { show(p); return pageText(); }));   // 그린 타일·줄 (실기 비교, #482)
+        d.attach("monitor", DebugWords.monitor(() -> act.presentation == null ? "모니터 화면 없음" : act.presentation.state(),
+                this::showMonitorNotice, this::showRates));
+    }
+
+    /** 붙인 낱말을 뗀다 (Activity 가 떠날 때) */
+    void detachDebug(DebugCommands d) {
+        for (String w : DEBUG_WORDS) d.detach(w);
+    }
+
+    /** 디버그 {@code gui "headline claude|keyboard|wifi|camera|mic|media|blocked|pacer|ubuntu|refresh|all|off"}: 머리줄·타일을 그 경우로. 답 */
+    String fakeHeadline(String what) {
+        boolean off = what.equals("off");
+        PhoneHeadline.State f = off ? null : PhoneHeadline.State.fake(what);
+        if (!off && f == null) return "쓰는 법: headline claude|keyboard|wifi|camera|mic|media|blocked|pacer|ubuntu|refresh|all|off";
+        gather.fakeHeadline(f);   // 바뀜으로 다시 그린다
+        return "머리줄: " + (off ? "진짜 값" : what) + " — " + headlineText();
+    }
+
+    // ================= 다시 그리기 (#458) =================
+    /**
+     * 폰 덱을 다시 그린다: 묶음을 새로 모아({@link PhoneDeckGather#state}) 머리줄과 모든 페이지를 ({@link PhoneDeckPages#draw}),
+     * 모니터 상태 글이 바뀌었으면 모니터 상태 창도. 부르는 곳은 둘: 모으기의 '바뀌었다' 알림, 이 폰 덱이 페이지를 바꿀 때
+     */
+    private void redraw() {
+        if (tiles.page() == Page.MOONLIGHT) moonPage.refresh();
+        PhoneDeckState s = gather.state();
+        drawn.draw(s);
+        apply(popupRule.changed(s.monitor.problem()));   // 규칙이 같은 글은 거른다 (디버그로 띄운 창은 문제가 없으면 다음 그리기에 닫힌다, 예전처럼)
+    }
+
+    /** 타일 누름: 할 일은 {@link PhoneDeckTiles#press} 가 정하고, 여기서는 한다 */
+    @Override public void onTile(TileGrid.Tile t) {
+        PhoneDeckTiles.Action a = tiles.press(t);
+        switch (a.kind()) {
+            case PHONE_TERMINAL: act.phoneTerminal.open(); break;
+            case OPEN_APP: act.openApp(a.app()); show(a.page()); break;
+            case PAGE: show(a.page()); break;
+            case QUIT_DESKTOP: act.quitDesktop(); break;
+            case QUIT_DECK: act.quitDeck(true); return;   // 확인 없이 바로 (#496). 화면이 곧 닫힌다: 다시 그리지 않는다
+            case WIRELESS: act.toggleWireless(); break;   // 부제는 무선 디버깅 원천의 관찰자가 고친다 (#499)
+            case MOUSE: act.capture.toggleMouse(InputCapture.Cause.TILE); break;
+            case KEYBOARD: act.capture.toggleKeyboard(InputCapture.Cause.TILE); break;
+            case PICK:
+                act.settings.setString(a.key(), a.value());
+                android.util.Log.i(a.key().equals(DeckSettings.MIC_DEVICE) ? "DeckMic" : "DeckCamera", "고름: " + a.key() + " = " + a.value());
+                io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(a.key());   // 설정 반영 표: 쓰는 중이면 바로 바꾸고 타일을 다시 (#459)
+                break;
+            default: break;
+        }
+        // 다시 그리기는 바뀜이 한다 (설정 반영 표·잡기·모니터 앱·무선 디버깅 관찰자, 페이지는 show): 예전엔 여기서 한 번 더 그렸다
+        act.recapture();
+    }
+
+    private static GradientDrawable round(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(18);
+        return d;
+    }
+
+    // ================= 소리 (왼쪽: 출력 장치, 오른쪽: 음량) =================
+    android.media.AudioManager audioManager() { return (android.media.AudioManager) act.getSystemService(android.content.Context.AUDIO_SERVICE); }
+
+    /** 오디오 출력 페이지를 그 줄들로 새로 만든다 ({@link PhoneDeckPages} 가 줄이 바뀔 때만 부른다) */
+    private void buildAudio(List<PhoneDeckState.AudioRow> rows) {
+        audioPage.removeAllViews();
+        android.media.AudioManager am = audioManager();
+
+        // 왼쪽 절반: 출력 장치 목록
+        LinearLayout list = new LinearLayout(act);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.addView(label("출력 장치", 15, TileGrid.SUB, true));
+        for (PhoneDeckState.AudioRow r : rows) {
+            boolean on = r.on;
+            LinearLayout row = new LinearLayout(act);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(28, 16, 28, 16);
+            row.setBackground(round(on ? TileGrid.PRESSED : TileGrid.TILE));
+            row.addView(label((on ? "● " : "○ ") + r.label, 17, on ? TileGrid.ON : TileGrid.TEXT, true));
+            if (r.sub != null) row.addView(label(r.sub, 13, TileGrid.SUB, false));
+            row.setFocusable(false);
+            row.setOnClickListener(v -> { drawn.renewAudio(); act.setAudioTarget(r.key); act.recapture(); });   // Activity 가 모으기에 알려 다시 그린다
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 10, 0, 0);
+            list.addView(row, lp);
+        }
+        ScrollView ls = new ScrollView(act);
+        ls.setFocusable(false);
+        ls.addView(list);
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+        half.setMargins(0, 0, 24, 0);
+        audioPage.addView(ls, half);
+
+        // 오른쪽 절반: 음량 (Android 미디어 음량 — 지금 출력 장치에 적용)
+        LinearLayout vol = new LinearLayout(act);
+        vol.setOrientation(LinearLayout.VERTICAL);
+        vol.setPadding(36, 24, 36, 24);
+        vol.setBackground(round(TileGrid.TILE));
+        vol.setGravity(Gravity.CENTER_HORIZONTAL);
+        int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+        TextView title = label("음량", 15, TileGrid.SUB, true);
+        TextView pct = label("", 44, TileGrid.TEXT, true);
+        pct.setGravity(Gravity.CENTER);
+        android.widget.SeekBar bar = new android.widget.SeekBar(act);
+        bar.setMax(max);
+        bar.setProgress(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC));
+        bar.setScaleY(2.2f);
+        bar.setFocusable(false);
+        Runnable show = () -> {
+            int v = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+            pct.setText(Math.round(v * 100f / max) + "%");
+            if (bar.getProgress() != v) bar.setProgress(v);
+        };
+        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar s, int v, boolean user) {
+                if (user) am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, v, 0);
+                show.run();
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar s) { }
+            @Override public void onStopTrackingTouch(android.widget.SeekBar s) { act.recapture(); }
+        });
+        LinearLayout btns = new LinearLayout(act);
+        btns.setGravity(Gravity.CENTER);
+        for (int dir : new int[]{-1, 1}) {
+            TextView b = label(dir < 0 ? "－" : "＋", 34, TileGrid.TEXT, true);
+            b.setGravity(Gravity.CENTER);
+            b.setBackground(round(TileGrid.PRESSED));
+            b.setOnClickListener(v -> {
+                am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                        dir < 0 ? android.media.AudioManager.ADJUST_LOWER : android.media.AudioManager.ADJUST_RAISE, 0);
+                show.run();
+                act.recapture();
+            });
+            b.setFocusable(false);
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, 130, 1f);
+            bl.setMargins(12, 0, 12, 0);
+            btns.addView(b, bl);
+        }
+        vol.addView(title, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
+        vol.addView(pct, pl);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        sl.setMargins(0, 0, 0, 40);
+        vol.addView(bar, sl);
+        vol.addView(btns, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        audioPage.addView(vol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        show.run();
+    }
+
+    // ================= 모니터 정보 페이지 · 모니터 상태 창 (#464) =================
+    /** 모니터 정보 페이지를 그 줄들로 새로 만든다 ({@link PhoneDeckPages} 가 줄이 바뀔 때만 부른다): 이름 · 값 한 줄씩 */
+    private void buildMonitorInfo(List<MonitorSummary.Row> rows) {
+        monitorPage.removeAllViews();
+        for (MonitorSummary.Row r : rows) {
+            LinearLayout line = new LinearLayout(act);
+            line.setOrientation(LinearLayout.VERTICAL);
+            line.setPadding(28, 14, 28, 14);
+            line.setBackground(round(TileGrid.TILE));
+            line.addView(label(r.label(), 13, TileGrid.SUB, true));
+            TextView v = label(r.value(), 18, r.kind() == MonitorSummary.Row.Kind.PROBLEM ? TileGrid.WARN : TileGrid.TEXT, true);
+            v.setSingleLine(false);
+            line.addView(v);
+            if (r.kind() == MonitorSummary.Row.Kind.RATES) line.setOnClickListener(x -> showRates());
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 10, 0, 0);
+            monitorPage.addView(line, lp);
+        }
+    }
+
+    /** 디버그 {@code gui "monitor notice [글]"}: 그 글로 모니터 상태 창을 띄운다 (같은 글이어도). 답 */
+    String showMonitorNotice(String text) {
+        popupRule.force(text);
+        apply(MonitorStatusPopup.Act.SHOW);
+        return "모니터 상태 창: " + text;
+    }
+
+    /**
+     * 주사율 목록 창을 띄운다 (#474, 주사율 줄 누름·디버그 {@code gui "monitor rates"}): 지금 모니터 요약의 걸 수 있는 주사율,
+     * 도는 것은 초록 굵은 글에 '· 지금'. 보기만 한다 (골라 바꾸지 않음, 사용자 12-09). 답 = 보인 목록 한 줄
+     */
+    String showRates() {
+        List<MonitorSummary.Rate> rates = gather.monitor().rateList();   // 묶음과 같은 모니터 요약
+        rateRows.removeAllViews();
+        StringBuilder b = new StringBuilder();
+        for (MonitorSummary.Rate r : rates) {
+            TextView t = label(r.current() ? r.text() + " · 지금" : r.text(), 20, r.current() ? TileGrid.ON : TileGrid.TEXT, r.current());
+            t.setPadding(0, 8, 0, 8);
+            rateRows.addView(t);
+            b.append(b.length() > 0 ? " " : "").append(r.current() ? "[" + r.text() + "]" : r.text());
+        }
+        if (rates.isEmpty()) {
+            rateRows.addView(label("—", 20, TileGrid.SUB, false));
+            b.append("—");
+        }
+        ratePopup.setVisibility(View.VISIBLE);
+        String shown = "주사율 목록: " + b;
+        android.util.Log.i(DeckActivity.TAG, shown);
+        return shown;
+    }
+
+    /** 주사율 목록 창을 닫음 (바깥 누름·뒤로 키) */
+    private void closeRates() {
+        ratePopup.setVisibility(View.GONE);
+        act.recapture();
+    }
+
+    private void apply(MonitorStatusPopup.Act a) {
+        if (a == MonitorStatusPopup.Act.SHOW) {
+            popupText.setText(popupRule.shown());
+            popup.setVisibility(View.VISIBLE);
+            android.util.Log.i(DeckActivity.TAG, "모니터 상태 창: " + popupRule.shown());
+        } else if (a == MonitorStatusPopup.Act.CLOSE) {
+            popup.setVisibility(View.GONE);
+        }
+    }
+
+    // ================= 오른쪽 1/3 칸 =================
+    /** 분이 바뀔 때마다 (오른쪽 칸은 늘 보이므로 페이지와 무관): 시계 */
+    private void tick() {
+        h.removeCallbacks(tick);
+        long now = System.currentTimeMillis();
+        clock.setText(SideClock.format(now));
+        h.postDelayed(tick, 60_000 - now % 60_000 + 50);
+    }
+
+    /** Activity 가 보이기 시작할 때: 시계를 바로 맞추고 분마다 갱신, 폰 사용량을 모으기 시작 (#283), 폰 덱 상태 구독 (멈춘 동안 바뀐 것을 바로 그린다) */
+    void start() {
+        tick();
+        usage.start();
+        gather.start(this::redraw);
+        if (tiles.page() == Page.MOONLIGHT) moonPage.shown();
+    }
+
+    /** Activity 가 안 보일 때: 듣기와 시계·사용량 갱신을 멈춘다 (뒤에서 다시 그리지 않게, 옛 Activity 가 붙잡히지 않게, 셸 권한을 닫게) */
+    void stop() {
+        h.removeCallbacks(tick);
+        usage.stop();
+        gather.stop();
+    }
+}

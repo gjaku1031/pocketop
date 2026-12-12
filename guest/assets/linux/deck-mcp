@@ -1,0 +1,79 @@
+#!/usr/bin/python3
+"""Deck MCP 다리 (#301·#302, ADR-0027). 원본: 저장소 guest/assets/linux/deck-mcp — 앱이 켤 때마다 덮어쓰니 여기서 고치지 마세요.
+
+게스트의 MCP 클라이언트(Claude Code)가 stdio 서버로 띄운다. 하는 일은 바이트를 그대로 옮기는 것뿐이다:
+표준 입력 → /run/deck/mcp.sock (Deck 앱 안의 MCP 서버) → 표준 출력. JSON 은 읽지 않는다 (판이 올라도 다리는 그대로).
+Deck 이 꺼졌거나 다시 뜨는 중이면 소켓이 없다: 잠깐 기다려 보고, 그래도 없으면 까닭을 stderr 에 한 줄 쓰고 끝낸다.
+사용법: deck-mcp            (MCP 클라이언트에 stdio 서버로 넣는다: claude mcp add --scope user deck -- /usr/local/bin/deck-mcp)
+        deck-mcp --check    서버에 닿는지만 보고 끝낸다 (0 = 닿음)
+"""
+import os
+import socket
+import sys
+import threading
+import time
+
+SOCKET = os.environ.get("DECK_MCP_SOCKET", "/run/deck/mcp.sock")
+WAIT_SECONDS = 10   # Deck 이 다시 뜨는 동안 (업데이트 설치 직후 등)
+
+
+def connect():
+    deadline = time.monotonic() + WAIT_SECONDS
+    last = None
+    while True:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            s.connect(SOCKET)
+            return s
+        except OSError as e:
+            s.close()
+            last = e
+        if time.monotonic() >= deadline:
+            raise last
+        time.sleep(0.5)
+
+
+def pump_in(sock):
+    """표준 입력 → 소켓. 입력이 끝나면(클라이언트가 닫음) 쓰기 쪽만 닫아 서버가 남은 답을 보내게 한다"""
+    stdin = sys.stdin.buffer
+    try:
+        while True:
+            data = stdin.read1(65536)
+            if not data:
+                break
+            sock.sendall(data)
+    except OSError:
+        pass
+    try:
+        sock.shutdown(socket.SHUT_WR)
+    except OSError:
+        pass
+
+
+def main():
+    try:
+        sock = connect()
+    except OSError as e:
+        print("deck-mcp: Pocketop 에 닿지 못함 (" + SOCKET + ": " + str(e) + "). Pocketop 앱이 켜져 있는지 보세요", file=sys.stderr)
+        return 1
+    if len(sys.argv) > 1 and sys.argv[1] == "--check":
+        sock.close()
+        print("deck-mcp: Pocketop 에 닿음 (" + SOCKET + ")")
+        return 0
+    threading.Thread(target=pump_in, args=(sock,), daemon=True).start()
+    stdout = sys.stdout.buffer
+    try:
+        while True:
+            data = sock.recv(65536)
+            if not data:
+                break
+            stdout.write(data)
+            stdout.flush()
+    except OSError as e:
+        print("deck-mcp: Pocketop 과의 연결이 끊김 (" + str(e) + ")", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

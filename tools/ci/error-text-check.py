@@ -1,0 +1,371 @@
+#!/usr/bin/python3
+"""실패 문구 검사 (#288): 앱 코드에서 예외를 글로 바꿔 사용자에게 보이는 곳으로 내보내지 않는다.
+
+예외 원문(클래스 이름·영어 메시지, 예: 'java.lang.IllegalArgumentException: unexpected host: zㅋ? ?')은 로그(앱 로그 타일)에만
+남기고, 사용자에게는 FailureText(io.github.gjaku1031.pocketop.failure)가 만든 원인별 한국어 한 줄을 보인다.
+
+보는 파일: android/app/src/main/java 의 .java. 실패 문구 분류기(FailureText·문라이트 StreamFailure)는 뺀다:
+예외 글을 까닭을 고르는 데만 읽는 곳이고, 사슬·일반 표는 FailureText 한 벌이다.
+예외 변수: catch 매개변수(타입 상관없이), 그리고 타입이 *Exception·*Error·*Throwable·*Failure 인 매개변수·지역 변수.
+그 범위 안에서 다음을 쓰면 위반이다 (Log.v/d/i/w/e/wtf(...) 안은 괜찮다, 주석·문자열 안은 보지 않는다):
+  로그 도우미 — 같은 파일에서 'void 이름(String …) { Log.x(' 로 시작하는 메서드(예: 문라이트 info·warn·error) — 의 호출 안도 괜찮다.
+  e.getMessage()  e.getLocalizedMessage()  e.toString()  e.getClass()  (e.getCause().getMessage() 같은 사슬도)
+  "…" + e   e + "…"   s += e   String.valueOf(e)   sb.append(e)   Objects.toString(e)
+사용자에게 가지 않는 곳(디버그 인텐트의 답, 로그 파일에만 쓰는 줄)은 허용 목록 tools/ci/error-text-allow.txt 에
+'<파일>: <줄(앞뒤 공백 뺀 그대로)>' 과 바로 위 주석 줄에 까닭을 더한다.
+
+없어진 화면 (#303, ADR-0026): 문자열 리터럴(주석은 보지 않는다)이 폰 덱에서 없앤 화면을 가리키면 위반이다
+('설정 → …', '홈 → …', 기준 화면·업데이트·백업 타일, 설치 화면, 전체 설정 …). 설정·관리는 Claude 가 MCP 로 하므로
+"Claude 에게 '…' 라고 하세요" 꼴로 쓴다. 허용 목록은 없다.
+
+usage: tools/ci/error-text-check.py [저장소 폴더 (기본 이 저장소)]   위반이면 1
+       tools/ci/error-text-check.py --selftest                      위반 예시 파일에서 실패하는지 (임시 폴더)
+"""
+import contextlib
+import io
+import os
+import re
+import sys
+import tempfile
+
+SRC = "android/app/src/main/java"
+ALLOW = "tools/ci/error-text-allow.txt"
+HELPERS = {SRC + "/io/github/gjaku1031/pocketop/failure/FailureText.java", SRC + "/io/github/gjaku1031/pocketop/moonlight/StreamFailure.java"}
+HELPER = SRC + "/io/github/gjaku1031/pocketop/failure/FailureText.java"
+
+EXC_TYPE = r"(?:[\w.]*(?:Exception|Error|Throwable|Failure))"
+CATCH = re.compile(r"\bcatch\s*\(\s*(?:final\s+)?[\w.$|\s]+?\s+(\w+)\s*\)\s*\{")
+TYPED = re.compile(r"(?<![\w.])(?:final\s+)?" + EXC_TYPE + r"\s+(\w+)\s*(?=[,)=;:])")
+LOG = re.compile(r"\bLog\s*\.\s*(?:v|d|i|w|e|wtf|println)\s*\(")
+# 로그 도우미: 첫 문장이 Log.x( 인 String 줄을 받는 void 메서드. 그 이름의 호출도 로그로 본다
+LOG_HELPER = re.compile(r"\bvoid\s+(\w+)\s*\(\s*String\s+\w+[^)]*\)\s*\{\s*(?:android\.util\.)?Log\s*\.\s*(?:v|d|i|w|e|wtf)\s*\(")
+# 폰 덱에서 없앤 화면의 이름 (#303). 글에 남으면 사용자가 없는 화면을 찾는다
+# 안드로이드 시스템 설정의 길("안드로이드 설정 → 앱 → …", "폰 설정 → …")은 Deck 화면이 아니라 괜찮다
+GONE_SCREEN = re.compile(r"(?<!안드로이드 )(?<!폰 )설정\s*→|홈\s*→|(?:기준 화면|업데이트|백업|앱 로그|로그|머신|'설정'|설치·관리)\s*타일"
+                         r"|설치 화면|설정 화면|전체 설정|모니터 설정|머신 페이지|백업 페이지|로그 페이지|우분투 설치·관리")
+
+
+def mask(src):
+    """주석·문자열·글자 리터럴의 속을 공백으로 (줄바꿈과 따옴표는 남겨 위치와 '"…" + e' 꼴을 지킨다)"""
+    out = list(src)
+    i, n = 0, len(src)
+    while i < n:
+        c = src[i]
+        if src.startswith("//", i):
+            j = src.find("\n", i)
+            j = n if j < 0 else j
+            for k in range(i, j):
+                out[k] = " "
+            i = j
+        elif src.startswith("/*", i):
+            j = src.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            for k in range(i, j):
+                if src[k] != "\n":
+                    out[k] = " "
+            i = j
+        elif c in "\"'":
+            j = i + 1
+            while j < n and src[j] != c and src[j] != "\n":
+                j += 2 if src[j] == "\\" else 1
+            for k in range(i + 1, min(j, n)):
+                out[k] = " "
+            i = j + 1
+        else:
+            i += 1
+    return "".join(out)
+
+
+def literals(src):
+    """주석 밖의 문자열 리터럴 (줄 번호, 속) 목록"""
+    out = []
+    i, n = 0, len(src)
+    while i < n:
+        if src.startswith("//", i):
+            j = src.find("\n", i)
+            i = n if j < 0 else j
+        elif src.startswith("/*", i):
+            j = src.find("*/", i + 2)
+            i = n if j < 0 else j + 2
+        elif src[i] == "'":
+            j = i + 1
+            while j < n and src[j] != "'" and src[j] != "\n":
+                j += 2 if src[j] == "\\" else 1
+            i = j + 1
+        elif src[i] == '"':
+            j = i + 1
+            while j < n and src[j] != '"' and src[j] != "\n":
+                j += 2 if src[j] == "\\" else 1
+            out.append((src.count("\n", 0, i) + 1, src[i + 1:j]))
+            i = j + 1
+        else:
+            i += 1
+    return out
+
+
+def gone_screens(src):
+    """없어진 화면을 가리키는 문자열 리터럴의 (줄 번호, 속)"""
+    return [(n, t) for n, t in literals(src) if GONE_SCREEN.search(t)]
+
+
+def close(text, i, open_ch="{", close_ch="}"):
+    """text[i] 가 여는 괄호일 때 짝이 되는 닫는 괄호의 자리 (없으면 끝)"""
+    depth = 0
+    for j in range(i, len(text)):
+        if text[j] == open_ch:
+            depth += 1
+        elif text[j] == close_ch:
+            depth -= 1
+            if depth == 0:
+                return j
+    return len(text)
+
+
+def enclosing_end(text, i):
+    """i 를 품은 가장 안쪽 { } 블록의 끝"""
+    depth = 0
+    for j in range(i, len(text)):
+        if text[j] == "{":
+            depth += 1
+        elif text[j] == "}":
+            if depth == 0:
+                return j
+            depth -= 1
+    return len(text)
+
+
+def param_scope(text, after_name):
+    """매개변수 이름 뒤: 매개변수 목록의 ')' 를 찾고, 그 뒤 메서드 몸통 { } 이나 람다 몸통의 범위. 매개변수가 아니면 None"""
+    depth = 0
+    j = after_name
+    while j < len(text):
+        ch = text[j]
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            if depth == 0:
+                break
+            depth -= 1
+        elif ch in ";{}" and depth == 0:
+            return None
+        j += 1
+    rest = text[j + 1:]
+    m = re.match(r"\s*(?:throws\s+[\w.,\s]+?)?\s*(\{|->)", rest)
+    if not m:
+        return None
+    k = j + 1 + m.start(1)
+    if m.group(1) == "{":
+        return k, close(text, k)
+    body = k + 2
+    m2 = re.match(r"\s*\{", text[body:])
+    if m2:
+        b = body + m2.end() - 1
+        return b, close(text, b)
+    depth = 0   # 식 람다: 바깥 깊이의 , ) ; 까지
+    for e in range(body, len(text)):
+        ch = text[e]
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            if depth == 0:
+                return body, e
+            depth -= 1
+        elif ch in ",;" and depth == 0:
+            return body, e
+    return body, len(text)
+
+
+def uses(var):
+    v = r"(?<![\w.])" + re.escape(var) + r"\b"
+    return re.compile("|".join([
+        v + r"(?:\s*\.\s*\w+\s*\(\s*\))*\s*\.\s*(?:getMessage|getLocalizedMessage|toString|getClass)\s*\(",
+        r"(?:\bString\s*\.\s*valueOf|\bObjects\s*\.\s*toString|\.\s*append)\s*\(\s*" + re.escape(var) + r"\s*[,)]",
+        r"\+\s*=?\s*" + v + r"(?!\s*[.(\[])",
+        v + r"\s*\+(?!\+)",
+    ]))
+
+
+def scan(text):
+    """(줄 번호, 위반 자리) 목록. text 는 mask 를 거친 글"""
+    scopes = []
+    for m in CATCH.finditer(text):
+        b = m.end() - 1
+        scopes.append((m.group(1), b, close(text, b)))
+    for m in TYPED.finditer(text):
+        nxt = text[m.end():].lstrip()[:1]
+        if nxt in ",)":
+            s = param_scope(text, m.end())
+            if s:
+                scopes.append((m.group(1), s[0], s[1]))
+        elif nxt in "=;":
+            scopes.append((m.group(1), m.end(), enclosing_end(text, m.end())))
+    logs = [(m.start(), close(text, m.end() - 1, "(", ")")) for m in LOG.finditer(text)]
+    helpers = sorted({m.group(1) for m in LOG_HELPER.finditer(text)})
+    if helpers:
+        call = re.compile(r"(?<![\w.])(?:" + "|".join(helpers) + r")\s*\(")
+        logs += [(m.start(), close(text, m.end() - 1, "(", ")")) for m in call.finditer(text)]
+    hits = set()
+    for var, a, b in scopes:
+        for u in uses(var).finditer(text, a, b):
+            p = u.start()
+            if any(s <= p <= e for s, e in logs):
+                continue
+            hits.add(text.count("\n", 0, p) + 1)
+    return sorted(hits)
+
+
+def read_allow(path):
+    allowed = []
+    if os.path.exists(path):
+        for line in open(path, encoding="utf-8"):
+            line = line.strip()
+            if line and not line.startswith("#"):
+                allowed.append(line)
+    return allowed
+
+
+def check(root):
+    allowed = set(read_allow(os.path.join(root, ALLOW)))
+    used = set()
+    bad = []
+    gone = []
+    files = []
+    for dp, _, fn in os.walk(os.path.join(root, SRC)):
+        for f in fn:
+            if f.endswith(".java"):
+                files.append(os.path.relpath(os.path.join(dp, f), root))
+    files.sort()
+    for f in files:
+        src = open(os.path.join(root, f), encoding="utf-8").read()
+        for n, t in gone_screens(src):
+            gone.append("  %s:%d: \"%s\"" % (f, n, t))
+        if f in HELPERS:
+            continue
+        lines = src.split("\n")
+        for n in scan(mask(src)):
+            t = lines[n - 1].strip()
+            key = f + ": " + t
+            if key in allowed:
+                used.add(key)
+            else:
+                bad.append("  %s:%d: %s" % (f, n, t))
+    for key in sorted(allowed - used):
+        print("error-text-check.py: 경고: 허용 목록의 줄이 코드에 없음 (지워도 됨): " + key, file=sys.stderr)
+    if gone:
+        print("없어진 화면 검사 (#303): 폰 덱에서 없앤 화면을 가리키는 글:")
+        print("\n".join(gone))
+        print("설정·관리는 Claude 가 MCP 로 한다 (ADR-0026): \"Claude 에게 '…' 라고 하세요\" 꼴로 쓴다.")
+    if bad:
+        print("실패 문구 검사 (#288): 예외(클래스 이름·메시지)를 글로 바꿔 내보냄:")
+        print("\n".join(bad))
+        print("사용자에게 보이는 글이면 FailureText.of(TAG, \"<무엇이 안 됐는지>\", e) 로 (예외는 로그로, 화면엔 원인별 한국어).")
+        print("사용자 말로 쓴 실패를 던질 땐 ShownFailure. 사용자에게 가지 않는 글(디버그 답·로그 파일)이면")
+        print(ALLOW + " 에 '<파일>: <줄(앞뒤 공백 뺀 그대로)>' 과 바로 위 주석 줄에 까닭을 더한다.")
+        return 1
+    if gone:
+        return 1
+    print("실패 문구 검사 통과 (%d개 파일, 허용 %d줄)" % (len(files), len(used)))
+    return 0
+
+
+BAD = '''package x;
+class Bad {
+    /** 주석의 "실패: " + e 는 보지 않는다 */
+    void a(Act act) {
+        try { run(); } catch (IllegalArgumentException e) { act.toast("페어링 실패: " + e.getMessage()); }
+        try { run(); }
+        catch (java.io.IOException | RuntimeException ex) {
+            status = "실패: " + ex;
+        }
+        try { run(); } catch (Exception err) { sb.append("x").append(err); done.accept(err.toString()); }
+        try { run(); } catch (Exception t) { say(String.valueOf(t)); say(t.getCause().getMessage()); }
+        try { run(); } catch (Exception q) { msg += q; }
+    }
+    private static String text(Exception e) { return e.getMessage() != null ? e.getMessage() : "?"; }
+    void b() { Throwable th = boom(); show(th + " 때문"); }
+    java.util.function.Consumer<Exception> c = (Exception z) -> show("x " + z);
+}
+'''
+OK = '''package x;
+class Ok {
+    void a(Act act) {
+        try { run(); } catch (Exception e) {
+            Log.w(TAG, "실패: " + e.getMessage(), e);
+            android.util.Log.e(TAG, "여러 줄 "
+                    + e, e);
+            act.toast(FailureText.of(TAG, "백업을 내보내지 못했어요", e));
+            throw new java.io.IOException("받지 못함", e);
+        }
+        // 주석: "실패: " + e.getMessage()
+        String s = "글 속의 + e 와 e.getMessage() 는 보지 않는다";
+        for (Entry e : list) show("x" + e.path + e.name());
+    }
+    static String msg(org.json.JSONObject e) { return e.optString("message", e.toString()); }
+    private void warn(String line) { Log.w(TAG, line); file.add('W', line); }
+    void b() { try { run(); } catch (Exception ex) { warn("PC 가 끊음 (" + ex.getClass().getSimpleName() + ")"); } }
+}
+'''
+GONE = '''package x;
+class Gone {
+    // 주석의 설정 → 앱 로그 는 보지 않는다
+    String a = "까닭을 알 수 없어요. 설정 → 앱 로그에 있어요";
+    String b = "셸 권한 없음 (기준 화면 타일에서 페어링)";
+    String c = "자세한 것은 Claude 에게 '앱 로그 봐 줘' 라고 하세요";
+    String d = "우분투 데스크탑 타일" + "전체 설정";
+    String e = "안드로이드 설정 → 앱 → Deck → 알림을 켜 주세요";
+    char q = '"';
+}
+'''
+
+
+def selftest():
+    with tempfile.TemporaryDirectory() as t:
+        d = os.path.join(t, SRC, "x")
+        os.makedirs(d)
+        os.makedirs(os.path.join(t, "tools/ci"))
+        os.makedirs(os.path.join(t, os.path.dirname(HELPER)))
+        open(os.path.join(d, "Bad.java"), "w", encoding="utf-8").write(BAD)
+        open(os.path.join(d, "Ok.java"), "w", encoding="utf-8").write(OK)
+        open(os.path.join(t, HELPER), "w", encoding="utf-8").write("class FailureText { String c(Throwable e) { return \"x\" + e.getMessage(); } }\n")
+        open(os.path.join(t, ALLOW), "w", encoding="utf-8").write("")
+        got = scan(mask(BAD))
+        want = [5, 8, 10, 11, 12, 14, 15, 16]
+        if got != want:
+            sys.exit("selftest: Bad.java 의 위반 줄이 %s 이어야 하는데 %s" % (want, got))
+        if scan(mask(OK)):
+            sys.exit("selftest: Ok.java 에서 위반을 찾음: %s" % scan(mask(OK)))
+        got = [n for n, _ in gone_screens(GONE)]
+        if got != [4, 5, 7]:
+            sys.exit("selftest: Gone.java 의 없어진 화면 줄이 [4, 5, 7] 이어야 하는데 %s" % got)
+        open(os.path.join(d, "Gone.java"), "w", encoding="utf-8").write(GONE)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = check(t)
+        if code != 1 or "Gone.java:4:" not in out.getvalue():
+            sys.exit("selftest: 없어진 화면 글이 통과함\n" + out.getvalue())
+        os.remove(os.path.join(d, "Gone.java"))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = check(t)
+        if code != 1 or "Bad.java:5:" not in out.getvalue():
+            sys.exit("selftest: 위반 예시가 통과함\n" + out.getvalue())
+        bad_lines = BAD.split("\n")
+        allow = "# 시험\n" + "\n".join("%s/x/Bad.java: %s" % (SRC, bad_lines[n - 1].strip()) for n in want) + "\n"
+        open(os.path.join(t, ALLOW), "w", encoding="utf-8").write(allow + SRC + "/x/Gone.java: x.getMessage();\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = check(t)
+        if code != 0:
+            sys.exit("selftest: 허용 목록에 넣어도 실패함\n" + out.getvalue())
+        if "경고: 허용 목록의 줄이 코드에 없음" not in out.getvalue():
+            sys.exit("selftest: 코드에 없는 허용 줄을 경고하지 않음")
+    print("error-text-check.py selftest 통과")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        selftest()
+    elif len(sys.argv) > 1:
+        sys.exit(check(sys.argv[1]))
+    else:
+        sys.exit(check(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.."))))

@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.5.3" type="baseline" client="gradle" dependencies="false" name="AGP (9.5.3)" variant="all" version="9.5.3">
+
+    <issue
+        id="DiscouragedApi"
+        message="Fixed screen orientations will be ignored in most cases, starting from Android 16. Android is moving toward a model where apps are expected to adapt to various orientations, display sizes, and aspect ratios."
+        errorLine1="            android:screenOrientation=&quot;sensorLandscape&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="20"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="ChromeOsAbiSupport"
+        message="Missing x86_64 ABI support for ChromeOS"
+        errorLine1="        ndk { abiFilters &apos;arm64-v8a&apos; }"
+        errorLine2="                         ~~~~~~~~~~~">
+        <location
+            file="build.gradle"
+            line="16"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="SetWorldReadable"
+        message="Setting file permissions to world-readable can be risky, review carefully"
+        errorLine1="                tmp.setReadable(true, false);"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/io/github/gjaku1031/pocketop/guest/GlibcPatch.java"
+            line="79"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="        c.drawText(new SimpleDateFormat(&quot;HH:mm&quot;, Locale.KOREA).format(new Date()), cx, cy + 40, big);"
+        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/io/github/gjaku1031/pocketop/ui/IdleView.java"
+            line="38"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="        c.drawText(new SimpleDateFormat(&quot;HH:mm&quot;, Locale.KOREA).format(new Date()), cx, cy + 40, big);"
+        errorLine2="                                                                      ~~~~~~~~~~">
+        <location
+            file="src/main/java/io/github/gjaku1031/pocketop/ui/IdleView.java"
+            line="38"
+            column="71"/>
+    </issue>
+
+    <issue
+        id="WakelockTimeout"
+        message="Provide a timeout when requesting a wakelock with `PowerManager.Wakelock.acquire(long timeout)`. This will ensure the OS will cleanup any wakelocks that last longer than you intend, and will save your user&apos;s battery."
+        errorLine1="            wake.acquire();"
+        errorLine2="            ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/io/github/gjaku1031/pocketop/DeckService.java"
+            line="92"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields; this is a memory leak"
+        errorLine1="    private static Context app;"
+        errorLine2="            ~~~~~~">
+        <location
+            file="src/main/java/io/github/gjaku1031/pocketop/guest/LinuxRuntime.java"
+            line="30"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `GhosttyView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public class GhosttyView extends View implements Choreographer.FrameCallback {"
+        errorLine2="             ~~~~~~~~~~~">
+        <location
+            file="src/main/java/io/github/gjaku1031/pocketop/terminal/GhosttyView.java"
+            line="15"
+            column="14"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `IdleView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public class IdleView extends View {"
+        errorLine2="             ~~~~~~~~">
+        <location
+            file="src/main/java/io/github/gjaku1031/pocketop/ui/IdleView.java"
+            line="15"
+            column="14"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `OverlayView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="class OverlayView extends View {"
+        errorLine2="      ~~~~~~~~~~~">
+        <location
+            file="src/main/java/io/github/gjaku1031/pocketop/OverlayView.java"
+            line="15"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `TileGrid` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public class TileGrid extends View {"
+        errorLine2="             ~~~~~~~~">
+        <location
+            file="src/main/java/io/github/gjaku1031/pocketop/ui/TileGrid.java"
+            line="16"
+            column="14"/>
+    </issue>
+
+
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="            case HOME: title.setText(&quot;Deck&quot;); break;"
+        errorLine2="                                     ~~~~~~">
+        <location
+            file="src/main/java/io/github/gjaku1031/pocketop/PhoneDeck.java"
+            line="157"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="            pct.setText(Math.round(v * 100f / max) + &quot;%&quot;);"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/io/github/gjaku1031/pocketop/PhoneDeck.java"
+            line="339"
+            column="25"/>
+    </issue>
+
+</issues>

@@ -1,0 +1,44 @@
+// 문라이트 수신부의 바탕 코드 (Artemis, GPL-3.0). 무엇을 어디서 가져왔는지는 UPSTREAM.md, 결정 배경은 docs/adr/0016.
+// Deck 쪽 코드(io.github.gjaku1031.pocketop.moonlight)는 :app 에 있고, 이 모듈은 가져온 코드만 담는다.
+// 버전은 루트 build.gradle 의 com.android.application 과 같은 AGP 를 쓴다 (같은 jar 라 따로 적지 않는다)
+plugins { id 'com.android.library' }
+
+android {
+    // JNI 함수 이름(Java_com_limelight_nvstream_jni_MoonBridge_*)에 묶여 있어 상류 패키지 그대로
+    namespace 'com.limelight'
+    compileSdk {
+        version = release(37) { minorApiLevel = 0 }
+    }
+    defaultConfig {
+        minSdk 30
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    ndkVersion '27.1.12297006'
+    externalNativeBuild {
+        cmake { path 'src/main/jni/moonlight-core/CMakeLists.txt'; version '3.31.6' }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    // 가져온 코드는 Deck 의 lint 관문(ADR-0012 관문 2) 대상이 아니다: 경고를 고치면 상류와 차이만 늘어난다.
+    // 보고서는 만들되 실패시키지 않는다 (:app 의 lint 는 그대로 엄격)
+    lint {
+        abortOnError false
+        warningsAsErrors false
+        checkReleaseBuilds false
+    }
+}
+
+// 가져온 코드의 javac 경고(deprecation·unchecked)는 보이지 않게 한다
+tasks.withType(JavaCompile).configureEach { options.compilerArgs += ['-Xlint:none', '-nowarn'] }
+
+dependencies {
+    // 버전은 상류 app/build.gradle (moonlight-noir c5cf27f) 과 같게
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.81'   // 클라이언트 인증서 만들기, 페어링 AES
+    implementation 'org.bouncycastle:bcpkix-jdk18on:1.81'
+    implementation 'org.jcodec:jcodec:0.2.5'                 // H.264 SPS 고쳐 쓰기
+    // NvHTTP (serverinfo·pair·launch). NvHTTP 의 공개 메서드가 okhttp 타입을 돌려줘 :app 컴파일에도 보여야 한다
+    api 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'androidx.annotation:annotation:1.9.1'    // ComputerDetails 의 @NonNull
+}

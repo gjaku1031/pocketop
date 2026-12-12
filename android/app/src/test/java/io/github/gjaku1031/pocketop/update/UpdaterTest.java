@@ -1,0 +1,366 @@
+package io.github.gjaku1031.pocketop.update;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import android.content.pm.PackageInstaller;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.IntConsumer;
+
+/**
+ * Updater 의 진행 규칙 (#79): busy 잠금, 설치 시간 초과, 지난 세션 결과 무시, 취소하면 설치 대기.
+ * 바깥 일(GitHub·PackageInstaller·스레드)은 가짜 seam 으로 바꾸고, 뒷 스레드·메인·시계는 테스트가 손으로 돌린다.
+ */
+class UpdaterTest {
+
+    private FakeSource source;
+    private FakeInstaller installer;
+    private FakeRunner runner;
+    private Updater updater;
+
+    @BeforeEach
+    void setUp() throws UpdateFailure {
+        source = new FakeSource();
+        installer = new FakeInstaller();
+        runner = new FakeRunner();
+        installer.installed = new Installed(41, false);
+        source.latest = release(42);
+        updater = start();
+    }
+
+    /** Deck 이 (다시) 켜진 것처럼 새 Updater. 저장된 것(받아 둔 APK)은 source 에 남는다 */
+    private Updater start() {
+        return new Updater(source, installer, runner);
+    }
+
+    // ---- 확인 ----
+
+    @Test
+    void 토큰이_없어도_확인하고_받는다_공개_저장소() {
+        // 공개 Release 는 토큰 없이 읽힌다 (#231, ADR-0013 개정). 비공개면 source 가 NO_TOKEN 으로 실패한다
+        source.token = false;
+        updater.check();
+        runner.settle();
+        assertEquals(UpdateState.Phase.AVAILABLE, updater.state().phase);
+
+        updater.download(() -> { });
+        runner.settle();
+        assertEquals(UpdateState.Phase.READY, updater.state().phase);
+    }
+
+    @Test
+    void 확인이_실패해도_다음_확인은_돈다() {
+        source.fail = new UpdateFailure(UpdateFailure.Reason.NETWORK, "UnknownHostException");
+        updater.check();
+        runner.settle();
+        assertEquals(UpdateState.Phase.FAILED, updater.state().phase);
+
+        source.fail = null;
+        updater.check();
+        runner.settle();
+
+        assertEquals(UpdateState.Phase.AVAILABLE, updater.state().phase);
+        assertEquals(2, source.latestCalls);
+    }
+
+    @Test
+    void 확인_중에는_확인을_또_시작하지_않는다() {
+        updater.check();
+        updater.check();
+        runner.settle();
+
+        assertEquals(1, source.latestCalls);
+    }
+
+    @Test
+    void 새_버전을_알던_중_확인이_실패해도_새_버전은_그대로() {
+        updater.check();
+        runner.settle();
+        source.fail = new UpdateFailure(UpdateFailure.Reason.NETWORK, "UnknownHostException");
+
+        updater.check();
+        runner.settle();
+
+        assertEquals(UpdateState.Phase.AVAILABLE, updater.state().phase);
+        assertEquals(42, updater.state().release.versionCode);
+        assertEquals(UpdateFailure.Reason.NETWORK, updater.state().checkFailure.reason);
+    }
+
+    @Test
+    void 설치_대기_중_확인이_실패해도_설치_대기는_그대로() {
+        toReady();
+        source.fail = new UpdateFailure(UpdateFailure.Reason.NETWORK, "UnknownHostException");
+
+        updater.check();
+        runner.settle();
+
+        assertEquals(UpdateState.Phase.READY, updater.state().phase);
+        assertEquals(UpdateFailure.Reason.NETWORK, updater.state().checkFailure.reason);
+    }
+
+    // ---- 개발 빌드 (#109) ----
+
+    @Test
+    void Deck_이_깐_빌드면_새_버전을_배지로_알린다() {
+        updater.check();
+        runner.settle();
+
+        assertEquals(1, updater.tile().badge);
+        assertEquals("새 버전 42", updater.tile().label);
+    }
+
+    @Test
+    void adb_로_깐_빌드면_새_버전이_있어도_배지_없이_개발_빌드로_보인다() {
+        installer.installed = new Installed(41, true);
+        updater.check();
+        runner.settle();
+
+        assertEquals(0, updater.tile().badge);
+        assertEquals("개발 빌드", updater.tile().label);
+        assertEquals("최신 42", updater.tile().sub);
+    }
+
+    @Test
+    void adb_로_깐_빌드도_눌러서_받으면_덮어쓸_수_있다() {
+        installer.installed = new Installed(41, true);
+        toReady();
+        updater.install();
+        runner.settle();
+
+        assertEquals(1, installer.sessions.size());
+    }
+
+    @Test
+    void 주기_확인이_돌아도_개발_빌드엔_배지가_붙지_않는다() {
+        installer.installed = new Installed(41, true);
+        updater.startPeriodic();
+        runner.settle();
+        runner.advance(Updater.PERIOD_MS);
+
+        assertEquals(2, source.latestCalls);
+        assertEquals(0, updater.tile().badge);
+    }
+
+    // ---- 설치 ----
+
+    @Test
+    void 설치_결과가_10분_동안_안_오면_세션을_버리고_설치_대기로_돌아가_확인이_다시_돈다() {
+        toReady();
+        updater.install();
+        runner.settle();
+        int session = installer.last();
+
+        runner.advance(Updater.INSTALL_TIMEOUT_MS - 1);
+        assertEquals(UpdateState.Phase.INSTALLING, updater.state().phase);
+        runner.advance(1);
+
+        assertEquals(UpdateState.Phase.READY, updater.state().phase);
+        assertEquals(List.of(session), installer.abandoned);
+        int calls = source.latestCalls;
+        updater.check();
+        runner.settle();
+        assertEquals(calls + 1, source.latestCalls);
+    }
+
+    @Test
+    void 설치_중에_다시_눌러도_세션은_하나() {
+        toReady();
+        updater.install();
+        updater.install();
+        runner.settle();
+        updater.install();
+        runner.settle();
+
+        assertEquals(1, installer.sessions.size());
+    }
+
+    @Test
+    void 지난_세션의_결과는_무시한다() {
+        toReady();
+        updater.install();
+        runner.settle();
+        int old = installer.last();
+        runner.advance(Updater.INSTALL_TIMEOUT_MS); // 첫 세션은 버려지고 설치 대기로
+        updater.install();
+        runner.settle();
+
+        updater.onInstallResult(null, new InstallResult(old, PackageInstaller.STATUS_FAILURE, "늦게 온 결과", null));
+
+        assertEquals(UpdateState.Phase.INSTALLING, updater.state().phase);
+    }
+
+    @Test
+    void 설치를_취소하면_설치_대기로_돌아가_다시_누르면_새_세션() {
+        toReady();
+        updater.install();
+        runner.settle();
+
+        updater.onInstallResult(null, new InstallResult(installer.last(), PackageInstaller.STATUS_FAILURE_ABORTED, null, null));
+
+        assertEquals(UpdateState.Phase.READY, updater.state().phase);
+        updater.install();
+        runner.settle();
+        assertEquals(2, installer.sessions.size());
+    }
+
+    @Test
+    void 취소하고_다시_설치하면_그_세션은_새로_10분을_기다린다() {
+        toReady();
+        updater.install();
+        runner.settle();
+        runner.advance(Updater.INSTALL_TIMEOUT_MS / 2);
+        updater.onInstallResult(null, new InstallResult(installer.last(), PackageInstaller.STATUS_FAILURE_ABORTED, null, null));
+        updater.install();
+        runner.settle();
+
+        runner.advance(Updater.INSTALL_TIMEOUT_MS / 2); // 첫 세션의 시간 초과가 남아 있었다면 지금 터진다
+
+        assertEquals(UpdateState.Phase.INSTALLING, updater.state().phase);
+        assertEquals(List.of(100), installer.abandoned);
+    }
+
+    @Test
+    void 설치가_실패하면_실패로_두고_시간_초과는_거둔다() {
+        toReady();
+        updater.install();
+        runner.settle();
+
+        updater.onInstallResult(null, new InstallResult(installer.last(), PackageInstaller.STATUS_FAILURE_CONFLICT, null, null));
+        runner.advance(Updater.INSTALL_TIMEOUT_MS);
+
+        assertEquals(UpdateState.Phase.FAILED, updater.state().phase);
+        assertEquals(UpdateFailure.Reason.SIGNATURE_MISMATCH, updater.state().failure.reason);
+    }
+
+    @Test
+    void 설치_세션을_못_열면_실패로_두고_다시_확인할_수_있다() {
+        toReady();
+        installer.fail = new java.io.IOException("디스크 가득");
+        updater.install();
+        runner.settle();
+
+        assertEquals(UpdateState.Phase.FAILED, updater.state().phase);
+        int calls = source.latestCalls;
+        updater.check();
+        runner.settle();
+        assertEquals(calls + 1, source.latestCalls);
+    }
+
+    @Test
+    void 확인_창이_가려져_다시_누르면_새_세션_대신_같은_창() {
+        toReady();
+        updater.install();
+        runner.settle();
+        int[] shown = {0};
+
+        updater.onInstallResult(null, new InstallResult(installer.last(), PackageInstaller.STATUS_PENDING_USER_ACTION, null, c -> shown[0]++));
+        updater.reopenInstall(null);
+
+        assertEquals(2, shown[0]);
+        assertEquals(1, installer.sessions.size());
+        assertEquals(UpdateState.Phase.INSTALLING, updater.state().phase);
+    }
+
+    // ---- 도우미 ----
+
+    /** 새 버전을 확인하고 받아서 설치 대기까지 */
+    private void toReady() {
+        updater.check();
+        runner.settle();
+        updater.download(() -> { });
+        runner.settle();
+        assertEquals(UpdateState.Phase.READY, updater.state().phase);
+    }
+
+    private static Release release(int code) throws UpdateFailure {
+        return Release.parse("{\"tag_name\":\"build-" + code + "\",\"body\":\"versionCode: " + code + "\","
+                + "\"assets\":[{\"name\":\"deck-" + code + ".apk\",\"size\":1,"
+                + "\"url\":\"https://api.github.com/repos/someone/pocketop/releases/assets/1\"}]}");
+    }
+
+    private static final class FakeSource implements ReleaseSource {
+        Release latest;
+        Exception fail;
+        int latestCalls;
+        final Set<Integer> apks = new HashSet<>();
+
+        boolean token = true;
+        @Override public boolean hasToken() { return token; }
+        @Override public void saveToken(String token) { }
+        @Override public void clearToken() { }
+        @Override public Instant tokenExpiry() { return null; }
+        @Override public Release latest() throws Exception {
+            latestCalls++;
+            if (fail != null) throw fail;
+            return latest;
+        }
+        @Override public void fetchApk(Release r, GitHubReleases.Progress progress) { progress.percent(100); apks.add(r.versionCode); }
+        @Override public boolean hasApk(Release r) { return apks.contains(r.versionCode); }
+        @Override public void clearApks() { apks.clear(); }
+    }
+
+    private static final class FakeInstaller implements ApkInstaller {
+        Installed installed;
+        Exception fail;
+        final List<Integer> sessions = new ArrayList<>();
+        final List<Integer> abandoned = new ArrayList<>();
+
+        int last() { return sessions.get(sessions.size() - 1); }
+
+        @Override public Installed installed() { return installed; }
+        @Override public void install(Release r, IntConsumer committing) throws Exception {
+            if (fail != null) throw fail;
+            int id = 100 + sessions.size();
+            sessions.add(id);
+            committing.accept(id);
+        }
+        @Override public void abandon(int session) { abandoned.add(session); }
+    }
+
+    /** 뒷 스레드·메인·타이머를 줄에 쌓아 두고 테스트가 돌린다. 시계는 advance 로만 간다 */
+    private static final class FakeRunner implements Runner {
+        private final List<Runnable> background = new ArrayList<>();
+        private final List<Runnable> main = new ArrayList<>();
+        private final List<Timer> timers = new ArrayList<>();
+        private long now;
+
+        private static final class Timer {
+            final Runnable r; final long at;
+            Timer(Runnable r, long at) { this.r = r; this.at = at; }
+        }
+
+        @Override public void background(String name, Runnable work) { background.add(work); }
+        @Override public void post(Runnable r) { main.add(r); }
+        @Override public void postDelayed(Runnable r, long ms) { timers.add(new Timer(r, now + ms)); }
+        @Override public void cancel(Runnable r) {
+            main.removeIf(x -> x == r);
+            timers.removeIf(t -> t.r == r);
+        }
+
+        /** 쌓인 뒷 스레드 일과 메인 일을 다 돌린다 (타이머는 그대로) */
+        void settle() {
+            while (!background.isEmpty() || !main.isEmpty()) {
+                if (!background.isEmpty()) background.remove(0).run();
+                else main.remove(0).run();
+            }
+        }
+
+        /** 시계를 ms 만큼 돌려 때가 된 타이머를 돌린다 */
+        void advance(long ms) {
+            now += ms;
+            for (Timer t; (t = due()) != null; ) { timers.remove(t); t.r.run(); settle(); }
+        }
+
+        private Timer due() {
+            for (Timer t : timers) if (t.at <= now) return t;
+            return null;
+        }
+    }
+}

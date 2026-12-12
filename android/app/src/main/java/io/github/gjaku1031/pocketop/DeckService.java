@@ -1,0 +1,136 @@
+package io.github.gjaku1031.pocketop;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.os.IBinder;
+import android.os.PowerManager;
+import android.util.Log;
+
+/**
+ * 세션 유지용 포그라운드 서비스. 프로세스를 붙잡아 두어, 화면이 닫히거나 최근 앱에서 지워도
+ * 세션({@link Session}: 셸·ssh·herdr 연결)이 이어진다. (앱 재설치·강제 종료 시엔 끊김)
+ * 업데이트·재부팅 뒤에는 {@link AutoStartReceiver} 가, 그래도 꺼져 있으면 {@link WatchdogJob} 이 다시 띄운다.
+ */
+public class DeckService extends Service {
+    static final String CHANNEL = "deck";
+    static final String TAG = "DeckService";
+
+    private static PowerManager.WakeLock wake;
+    private static volatile boolean running;
+    /** 매체 쪽 다시 걸기 ({@link #refreshForeground}): startForeground 만 다시 부르고 wake lock 은 건드리지 않는다 */
+    static final String ACTION_MEDIA = "io.github.gjaku1031.pocketop.MEDIA_FOREGROUND";
+    /** 이 서비스에서 wake lock 을 한 번이라도 정했나: 매체 쪽이 처음 띄웠으면 설정값으로 정한다 */
+    private boolean keepAwakeSet;
+
+    /** 서비스가 이 프로세스에 떠 있는지. 감시 작업({@link WatchdogJob})이 띄울지 판단할 때 본다 (#65) */
+    static boolean isRunning() { return running; }
+
+    static void start(Context c, boolean keepAwake) {
+        Intent i = new Intent(c, DeckService.class).putExtra("keepAwake", keepAwake);
+        c.startForegroundService(i);
+    }
+
+    /**
+     * 게스트가 폰 카메라·마이크를 연다 (#420 T1): 포그라운드 서비스를 다시 걸어 형식(camera|microphone)을 받은 권한대로 단다.
+     * 두 번째부터의 startForeground 는 안드로이드가 그때 앱이 보이는지 다시 보지만, 한 번 얻은 카메라·마이크(while-in-use)는 잃지 않는다.
+     * 카메라({@code camera})·마이크({@code media.Mic})가 장치를 열기 바로 전에 부른다
+     */
+    public static void mediaOpening(Context c) { refreshForeground(c); }
+
+    /**
+     * 포그라운드 서비스를 다시 건다 (#420): startForeground 만 다시 부르고 wake lock 은 그대로 둔다.
+     * {@link #start} 로 설정값을 다시 넣으면 긴 일({@link #keepAlive})이 잡아 둔 wake lock 을 풀어 버린다 (리뷰 지적).
+     * 서비스가 아직 없으면 띄우고, 그때만 wake lock 을 설정값대로 정한다
+     */
+    public static void refreshForeground(Context c) {
+        c.startForegroundService(new Intent(c, DeckService.class).setAction(ACTION_MEDIA));
+    }
+
+    /** 긴 일(우분투 설치, #230)을 하는 동안 프로세스가 죽지 않게: 포그라운드 서비스를 wake lock 과 함께 띄운다 */
+    public static void keepAlive(Context c) { start(c, true); }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        running = true;
+        Context app = getApplicationContext();
+        WatchdogJob.schedule(app);
+        // 업데이트 확인: 지금 한 번, 그 뒤 한 시간마다 (#6). 새 버전은 업데이트 타일이 보여 준다
+        io.github.gjaku1031.pocketop.update.Updater.get(app).startPeriodic();
+        // 기준 화면을 모니터로 (#242): 지금 모니터가 있으면 걸고, 그 뒤 꽂을 때마다. Activity 가 없어도 듣는다
+        io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app).start();
+        io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(app);   // 도는 주사율을 듣기 시작한다 (#408): 문라이트·데스크탑보다 먼저 재 둔다
+        // 메모리 몰아주기 (#312): 모니터가 꽂혀 있는 동안. Activity 가 없어도 (#353)
+        io.github.gjaku1031.pocketop.memory.MemoryKeeper.of(app).follow(io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor());
+        // 연결 순간 경주 (#271·#270, 설정 monitorHz 기본 120): 켜 두었으면 셸 uid 의 상주가 모니터를 꽂기 전부터 떠 있게 한다 (release 빌드도)
+        io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).start();
+        // MCP 서버 (#302): 게스트의 Claude Code 가 /run/deck/mcp.sock 으로 붙는다. 화면이 없어도 세션이 사는 동안 듣는다
+        DeckMcp.get(app).start();
+        // 게스트 웹캠 (#420): 게스트 /dev/video0 이 붙는 /run/deck/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다
+        io.github.gjaku1031.pocketop.camera.CameraFeed.get(app).start();
+        // 게스트 herdr 알림 소켓 (#412): 데스크탑 ghostty·폰 터미널 안 herdr 의 알림. Activity 가 없어도 받는다
+        Session.get(app).listenAlerts();
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Pocketop 세션", NotificationManager.IMPORTANCE_LOW));
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, DeckActivity.class),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification n = new Notification.Builder(this, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_menu_manage)
+                .setContentTitle("Pocketop 터미널 실행 중")
+                .setContentText("세션이 유지되고 있어요")
+                .setContentIntent(open)
+                .setOngoing(true)
+                .build();
+        startForeground(1, n, mediaTypes());
+        if (intent != null && ACTION_MEDIA.equals(intent.getAction())) {
+            if (!keepAwakeSet) setKeepAwake("on".equals(new io.github.gjaku1031.pocketop.settings.DeckSettings(this).getString(io.github.gjaku1031.pocketop.settings.DeckSettings.KEEP_AWAKE)));
+        } else {
+            setKeepAwake(intent == null || intent.getBooleanExtra("keepAwake", true));
+        }
+        return START_STICKY;
+    }
+
+    /**
+     * 포그라운드 서비스 형식 (#420): 받은 권한만큼 카메라·마이크. 매니페스트의 camera|microphone 안에서 고른다.
+     * targetSdk 28 에서는 형식이 아니라 'Deck 이 보일 때 startForeground 를 불렀는지'가 화면이 꺼진 동안의 카메라·마이크를 정한다
+     * (DeckActivity.onResume 이 다시 부른다). 권한 없이 형식을 달면 안드로이드 14+ 가 경고하므로 받은 것만 단다. 권한을 받은 뒤에는
+     * 권한 창이 닫히며 onResume 이 다시 불러 형식이 늘어난다
+     */
+    private int mediaTypes() {
+        int t = 0;
+        if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            t |= android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            t |= android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+        return t;
+    }
+
+    void setKeepAwake(boolean on) {
+        keepAwakeSet = true;
+        if (on && wake == null) {
+            wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "deck:session");
+            wake.acquire();
+            Log.i(TAG, "wake lock on");
+        } else if (!on && wake != null) {
+            wake.release();
+            wake = null;
+            Log.i(TAG, "wake lock off");
+        }
+    }
+
+    @Override public void onDestroy() {
+        running = false;
+        io.github.gjaku1031.pocketop.update.Updater.get(this).stopPeriodic();
+        if (wake != null) { wake.release(); wake = null; }
+        super.onDestroy();
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+}

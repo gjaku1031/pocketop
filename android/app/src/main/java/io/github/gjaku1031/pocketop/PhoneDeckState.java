@@ -1,0 +1,160 @@
+package io.github.gjaku1031.pocketop;
+
+import io.github.gjaku1031.pocketop.camera.CameraList;
+import io.github.gjaku1031.pocketop.media.MicChoice;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * 폰 덱 상태 묶음 (#458, 용어집): 폰 덱을 한 번 그리는 데 쓰는 값 전부. 모든 페이지(홈·데스크탑·마이크·카메라·오디오 출력·문라이트 잡기 띠)와
+ * 머리줄이 이 묶음 하나로 그린다. 다시 그릴 때마다 {@link PhoneDeckGather 폰 덱 상태 모으기}가 새로 모은다 (#485).
+ * <ul>
+ * <li>머리줄 값({@link PhoneHeadline.State})을 품는다. 카메라·마이크 사용 중({@code MediaInUse.Snapshot})은 그 안에 통째로 있다.</li>
+ * <li>디버그 가짜 머리줄은 {@link #withHeadline} 한 길로 바꿔 끼운다.</li>
+ * <li>Camera2 를 묻는 카메라 목록·마이크 장치 목록은 그 페이지가 보일 때만 담는다 (없으면 null).</li>
+ * <li>모니터 요약({@link MonitorSummary}, #464): 홈 ⓘ 모니터 타일과 모니터 정보 페이지. 사용량·배터리는 묶음 밖에서 따로 그린다 ({@code UsagePanel}).</li>
+ * </ul>
+ * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
+ */
+final class PhoneDeckState {
+    /** 오디오 출력 장치 하나: 고를 열쇠({@code AudioOut.key})와 보일 이름 */
+    static final class Output {
+        final String key, label;
+        Output(String key, String label) { this.key = key; this.label = label; }
+    }
+
+    /** 오디오 출력 페이지의 한 줄. 이 목록이 바뀔 때만 그 페이지를 다시 만든다 */
+    static final class AudioRow {
+        final String key, label;
+        /** 줄 아래 작은 글 (자동 줄의 '지금: …'), 없으면 null */
+        final String sub;
+        /** 고른 줄 */
+        final boolean on;
+
+        AudioRow(String key, String label, String sub, boolean on) {
+            this.key = key; this.label = label; this.sub = sub; this.on = on;
+        }
+
+        @Override public boolean equals(Object o) {
+            if (!(o instanceof AudioRow)) return false;
+            AudioRow r = (AudioRow) o;
+            return key.equals(r.key) && label.equals(r.label) && Objects.equals(sub, r.sub) && on == r.on;
+        }
+
+        @Override public int hashCode() { return Objects.hash(key, label, sub, on); }
+
+        @Override public String toString() { return (on ? "● " : "○ ") + label + (sub == null ? "" : " (" + sub + ")"); }
+    }
+
+    /** 오디오 출력 자동 줄의 열쇠 */
+    static final String AUTO = io.github.gjaku1031.pocketop.gui.AudioOut.AUTO;
+
+    final PhoneDeckTiles.Page page;
+    final PhoneHeadline.State headline;
+    final MonitorApp app;
+    /** 홈 문라이트 타일 부제 */
+    final String moonLabel;
+    final boolean mouse, keyboard;
+    /** 우분투에 데스크탑이 깔려 있음 ({@code GuestState.desktopUsable}) */
+    final boolean desktopInstalled;
+    /** 고른 소리 출력 ("auto" 또는 장치 열쇠) */
+    final String audioTarget;
+    /** 지금 실제로 나가는 출력의 이름 (null = 시스템 기본) */
+    final String audioNow;
+    /** 고를 출력 장치 (같은 열쇠는 하나만) */
+    final List<Output> outputs;
+    final String micKey, cameraKey, orientation;
+    /** 마이크 페이지가 보일 때만: 붙은 입력 장치 + 무음. 아니면 null */
+    final List<MicChoice.Entry> mics;
+    /** 카메라 페이지가 보일 때만: 열 수 있는 카메라 + 끄기. 아니면 null */
+    final List<CameraList.Entry> cams;
+    /** 모니터 요약 (#464) */
+    final MonitorSummary monitor;
+    /** 무선 디버깅이 켜져 있음 (#499, 홈 타일 부제·흐림) */
+    final boolean wireless;
+
+    private PhoneDeckState(Builder b) {
+        page = b.page;
+        headline = b.headline;
+        app = b.app;
+        moonLabel = b.moonLabel;
+        mouse = b.mouse;
+        keyboard = b.keyboard;
+        desktopInstalled = b.desktopInstalled;
+        audioTarget = b.audioTarget;
+        audioNow = b.audioNow;
+        outputs = List.copyOf(b.outputs);
+        micKey = b.micKey;
+        cameraKey = b.cameraKey;
+        orientation = b.orientation;
+        mics = b.mics;
+        cams = b.cams;
+        monitor = b.monitor;
+        wireless = b.wireless;
+    }
+
+    /** 머리줄만 바꾼 묶음 (디버그 {@code gui "headline …"}). 가짜 세상에서는 데스크탑이 깔려 있다고 본다: 우분투 없음 여부는 가짜 머리줄이 정한다 */
+    PhoneDeckState withHeadline(PhoneHeadline.State h) {
+        Builder b = toBuilder();
+        b.headline = h;
+        b.desktopInstalled = true;
+        return b.build();
+    }
+
+    // ================= 묶음 → 페이지 (타일은 PhoneDeckTiles, #484) =================
+    /** 데스크탑 타일로 띄울 수 있는가 */
+    boolean desktopUsable() { return !headline.guest.unusable() && desktopInstalled; }
+
+    /** 모니터 정보 페이지의 줄 (#464) */
+    List<MonitorSummary.Row> monitorRows() { return monitor.rows(); }
+
+    /** 오디오 출력 페이지의 줄: 맨 위 자동(지금 나가는 곳), 그 아래 출력 장치. 고른 줄이 켜짐 */
+    List<AudioRow> audioRows() {
+        List<AudioRow> rows = new ArrayList<>();
+        rows.add(new AudioRow(AUTO, "자동 (외장 모니터 우선)", "지금: " + (audioNow == null ? "시스템 기본" : audioNow), AUTO.equals(audioTarget)));
+        for (Output o : outputs) rows.add(new AudioRow(o.key, o.label, null, o.key.equals(audioTarget)));
+        return rows;
+    }
+
+    Builder toBuilder() {
+        Builder b = new Builder();
+        b.page = page; b.headline = headline; b.app = app; b.moonLabel = moonLabel; b.mouse = mouse; b.keyboard = keyboard;
+        b.desktopInstalled = desktopInstalled; b.audioTarget = audioTarget; b.audioNow = audioNow; b.outputs = new ArrayList<>(outputs);
+        b.micKey = micKey; b.cameraKey = cameraKey; b.orientation = orientation; b.mics = mics; b.cams = cams; b.monitor = monitor;
+        b.wireless = wireless;
+        return b;
+    }
+
+    /** 묶음 만들기. 빈 값은 조용한 기본 (시험이 필요한 것만 바꾼다) */
+    static final class Builder {
+        PhoneDeckTiles.Page page = PhoneDeckTiles.Page.HOME;
+        PhoneHeadline.State headline = new PhoneHeadline.State(false, PhoneHeadline.Guest.OK,
+                io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false);
+        MonitorApp app = MonitorApp.DESKTOP;
+        String moonLabel;
+        boolean mouse = true, keyboard = true, desktopInstalled = true;
+        String audioTarget = AUTO, audioNow;
+        List<Output> outputs = new ArrayList<>();
+        String micKey = MicChoice.BUILTIN, cameraKey = CameraList.FRONT, orientation = "landscape";
+        List<MicChoice.Entry> mics;
+        List<CameraList.Entry> cams;
+        MonitorSummary monitor = MonitorSummary.NONE;
+        boolean wireless = true;
+
+        Builder page(PhoneDeckTiles.Page p) { page = p; return this; }
+        Builder headline(PhoneHeadline.State h) { headline = h; return this; }
+        Builder app(MonitorApp a, String moon) { app = a; moonLabel = moon; return this; }
+        Builder capture(boolean m, boolean k) { mouse = m; keyboard = k; return this; }
+        Builder desktopInstalled(boolean d) { desktopInstalled = d; return this; }
+        Builder audio(String target, String now) { audioTarget = target == null ? AUTO : target; audioNow = now; return this; }
+        Builder output(String key, String label) { outputs.add(new Output(key, label)); return this; }
+        Builder mic(String key, List<MicChoice.Entry> list) { micKey = key; mics = list; return this; }
+        Builder camera(String key, String orient, List<CameraList.Entry> list) { cameraKey = key; orientation = orient; cams = list; return this; }
+        Builder monitor(MonitorSummary m) { monitor = m; return this; }
+        Builder wireless(boolean on) { wireless = on; return this; }
+
+        PhoneDeckState build() { return new PhoneDeckState(this); }
+    }
+}

@@ -1,0 +1,139 @@
+package io.github.gjaku1031.pocketop.mcp;
+
+import io.github.gjaku1031.pocketop.failure.FailureText;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.function.Consumer;
+
+/**
+ * 예약한 일 (#301: 부른 쪽을 끝내는 일 — 업데이트 설치·우분투 교체·백업 가져오기·설정 가져오기 — 은 "예약하고 바로 답").
+ * 명령은 예약했다는 답을 먼저 돌려주고, 일은 조금 뒤 다른 스레드에서 돈다: 그 사이 답이 게스트의 Claude 에게 닿는다.
+ * 어디까지 됐는지는 파일 하나({@code files/mcp/last-job.json})와 {@link McpStatus#lastJob} 에 남긴다. Deck 이 다시 떠도 파일에서 읽어
+ * 폰 머리줄과 {@code deck_status} 가 보여 준다. 한 번에 하나만 돈다.
+ */
+public final class Jobs {
+    /** 답이 부른 쪽에 닿을 시간 */
+    public static final long DELAY_MS = 2000;
+
+    /** 예약한 일의 몸통. 돌려주는 값: 결과 한 줄 */
+    public interface Work { String run(Job job) throws Exception; }
+
+    /** 도는 일이 제 상태를 남기는 손잡이 */
+    public final class Job {
+        final String title;
+        Job(String title) { this.title = title; }
+
+        /** 진행 한 줄 */
+        public void note(String text) { write(title, "doing", text, null, null); }
+        /**
+         * 끝을 미리 적는다: 이 뒤에 Deck 프로세스를 내리는 일(설정·백업 가져오기)은 돌아와 적을 수 없다.
+         * expect: 다시 뜬 Deck 이 확인할 것 (업데이트 설치의 versionCode 등), 없으면 null
+         */
+        public void done(String text) { write(title, "done", text, null, null); }
+        /**
+         * 끝을 미리 적고, 다시 뜬 Deck 이 폰 머리줄에 한 번 알릴 글을 남긴다 ({@link #load} 가 돌려준다, #480 U3: 백업 가져오기 성공)
+         */
+        public void done(String text, String announce) { write(title, "done", text, null, announce); }
+        /** 다시 뜬 Deck 의 판이 expect 면 성공으로 읽는다 (업데이트 설치: 성공하면 프로세스가 내려가 결과를 적을 수 없다) */
+        public void expectVersion(int versionCode, String text) { write(title, "doing", text, versionCode, null); }
+    }
+
+    private final File file;
+    private final Consumer<Runnable> later;
+    private boolean running;
+    /** 도는 일의 제목 (없으면 null) */
+    private String runningTitle;
+
+    /**
+     * @param dir files/mcp
+     * @param later 일을 다른 스레드에서 {@link #DELAY_MS} 뒤에 돌리는 길
+     */
+    public Jobs(File dir, Consumer<Runnable> later) {
+        this.file = new File(dir, "last-job.json");
+        this.later = later;
+    }
+
+    /**
+     * Deck 이 뜰 때: 파일의 마지막 일을 {@link McpStatus} 에 올린다. '하는 중' 으로 남은 일은 그 사이 프로세스가 내려간 것이다 —
+     * 판을 기다리던 일(업데이트 설치)이면 지금 판과 견주고, 아니면 끝을 모른다고 적는다.
+     * 돌려주는 값: 끝난 일이 다시 뜬 Deck 에 남긴 알릴 글 ({@link Job#done(String, String)}). 한 번만 돌려주고 지운다. 없으면 null
+     */
+    public String load(int versionCode) {
+        try {
+            if (!file.isFile()) return null;
+            JSONObject o = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+            String title = o.optString("title"), state = o.optString("state"), text = o.optString("text");
+            if (state.equals("doing") || state.equals("scheduled")) {
+                if (o.has("expectVersion")) {
+                    boolean ok = o.optInt("expectVersion") == versionCode;
+                    write(title, ok ? "done" : "failed", ok ? "설치했어요 (판 " + versionCode + ")" : "설치되지 않았어요 (지금 판 " + versionCode + "). update_status 로 봐 주세요", null, null);
+                    return null;
+                }
+                write(title, "failed", "끝나기 전에 Pocketop 이 다시 떴어요 (마지막 진행: " + text + ")", null, null);
+                return null;
+            }
+            String announce = o.optString("announce", null);
+            if (announce == null) {
+                McpStatus.setLastJob(line(title, state, text));
+                return null;
+            }
+            write(title, state, text, null, null);   // 한 번 알렸다: 다음에 뜬 Deck 은 또 알리지 않는다
+            return announce;
+        } catch (IOException | JSONException e) {
+            android.util.Log.w(Commands.TAG, "예약한 일의 기록을 읽지 못함", e);
+            return null;
+        }
+    }
+
+    /** 일을 예약한다. 돌려주는 값: 예약했다는 답. 이미 도는 일이 있으면 그 사실 (예약하지 않는다) */
+    public synchronized Reply schedule(String title, Work work) {
+        if (running) return Reply.fail(title + ": 앞서 예약한 일이 아직 돌고 있어요 (" + McpStatus.lastJob() + ")");
+        running = true;
+        runningTitle = title;
+        Job job = new Job(title);
+        write(title, "scheduled", "곧 시작해요", null, null);
+        later.accept(() -> {
+            try {
+                job.note("하는 중");
+                String result = work.run(job);
+                if (result != null) job.done(result);
+            } catch (Exception e) {
+                write(title, "failed", FailureText.of(Commands.TAG, title + " 을(를) 하지 못했어요", e), null, null);
+            } finally {
+                synchronized (Jobs.this) { running = false; runningTitle = null; }
+            }
+        });
+        return Reply.ok(title + " 을(를) 예약했어요. 곧 시작해요 — 이 세션이 끊길 수 있어요. 결과는 deck_status 의 '마지막 예약한 일' 로 봐요");
+    }
+
+    /** 예약했거나 도는 일의 제목 (백업 가져오기·우분투 교체·업데이트 설치 …). 없으면 null. 종료 타일이 그동안 끄지 않는다 (#496) */
+    public synchronized String running() { return runningTitle; }
+
+    private static String line(String title, String state, String text) {
+        String s = state.equals("done") ? "끝" : state.equals("failed") ? "실패" : state.equals("scheduled") ? "예약됨" : "하는 중";
+        return title + " — " + s + (text == null || text.isEmpty() ? "" : ": " + text);
+    }
+
+    private synchronized void write(String title, String state, String text, Integer expectVersion, String announce) {
+        McpStatus.setLastJob(line(title, state, text));
+        try {
+            JSONObject o = new JSONObject().put("title", title).put("state", state).put("text", text).put("at", System.currentTimeMillis());
+            if (expectVersion != null) o.put("expectVersion", expectVersion);
+            if (announce != null) o.put("announce", announce);
+            File dir = file.getParentFile();
+            if (dir != null) dir.mkdirs();
+            File tmp = new File(dir, file.getName() + ".tmp");
+            Files.write(tmp.toPath(), o.toString().getBytes(StandardCharsets.UTF_8));
+            Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | JSONException e) {
+            android.util.Log.w(Commands.TAG, "예약한 일의 기록을 쓰지 못함", e);
+        }
+    }
+}

@@ -1,0 +1,283 @@
+package io.github.gjaku1031.pocketop.settings;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Deck 설정. 슬라이더·선택 항목은 ITEMS 에 등록한다 (폰 설정 패널은 #303 에서 없앴고, 값은 MCP {@code settings.*} 로 바꾼다, #302).
+ * 새 설정 추가: 키 상수 + ITEMS 에 Slider/Choice 한 줄 + 설정 반영 표({@link SettingEffects})에 할 일 한 줄 (화면 없이 / 화면이 있으면, #459).
+ * 값을 바꾸는 길(MCP·폰 타일·디버그)은 저장한 뒤 {@link SettingEffects#changed} 를 부른다.
+ * 그 꼴에 맞지 않는 설정(예: MACHINES 의 머신 목록)은 전용 읽기·쓰기 메서드를 둔다.
+ */
+public final class DeckSettings {
+    public static final String CURSOR_SCALE = "cursorScale", MOUSE_SPEED = "mouseSpeed",
+            ENGINE = "engine", LINE_HEIGHT = "lineHeight", CELL_WIDTH = "cellWidth",
+            KEEP_AWAKE = "keepAwake",
+            /** 터미널 기본 커서 모양 "block"·"bar"·"underline" 과 깜박임 (#229) */
+            CURSOR_SHAPE = "cursorShape", CURSOR_BLINK = "cursorBlink",
+            /** 한/영 바꾸기 키 ({@code input.HangulInput.ToggleKey}, "auto" = 폰 언어로, #229) */
+            HANGUL_TOGGLE = "hangulToggle",
+            /** 터미널 글꼴 "openmono"(예전 "meslo" 는 DeckActivity.loadTypeface 가 옮김)·"d2coding"·"mono"(시스템 고정폭)·"file"(filesDir/font.ttf) 과 한글 글꼴 ({@code ui.Fonts.Hangul} 이름 소문자) (#229) */
+            TERM_FONT = "termFont", HANGUL_FONT = "hangulFont";
+    /**
+     * 모니터를 꽂을 때마다 기준 화면을 모니터로 거는지 "on"/"off" (#242, 기본 켬, ADR-0025). ITEMS 의 선택 항목.
+     * 페어링·상태는 Claude 가 MCP 로, 모니터가 아니면 폰 머리줄이 알린다 (#303). 페어링 여부·포트는 기기 것이라 이 저장소가 아니라 {@code deck-pacesetter} 에 둔다 (내보내지 않는다)
+     */
+    public static final String PACESETTER = "pacesetter";
+    /**
+     * 모니터 주사율: 정수 Hz 글 "60"·"120"·"144" 또는 커스텀({@value #MONITOR_HZ_MIN}~{@value #MONITOR_HZ_MAX} 정수) (#270·#389, 기본 120,
+     * ADR-0030 개정). 60 이 아니면 모니터를 꽂는 순간 연결 순간 경주로 그 주사율의 모드를 건다 (셸 uid 의 상주, 무선 디버깅이 켜져 있어야
+     * 한다). 모니터가 그 주사율(±1Hz)의 모드를 내놓지 않으면 걸지 않고 선호 모드로 붙는다 (상주 로그·{@code race status} 한 줄).
+     * 60 이면 상주를 내린다: 모니터는 연결 순간의 모드(EDID 선호, 60)대로 붙는다 (F-01). 다음에 꽂을 때부터 바뀐다.
+     * ITEMS 의 선택 항목이라 MCP {@code settings set} 으로 바꾼다 (ADR-0026: 폰 화면에는 두지 않는다). 읽기는 {@link #monitorHz}
+     */
+    public static final String MONITOR_HZ = "monitorHz";
+    /**
+     * 게스트 웹캠으로 낼 폰 카메라와 영상 방향 "landscape"(가로 1280×720)·"portrait"(세로 720×1280) (#420, 기본 전면·가로).
+     * 카메라 값은 카메라 고르기의 열쇠 ({@code camera.CameraList}, 사용자 12-06 '카메라 고르기'): "front"(전면)·"back"(후면)·"off"(끄기),
+     * 따로 열리는 렌즈는 "back:ultrawide"·"back:tele3" 처럼, USB 카메라는 "usb"·"usb:2". ITEMS 에는 어느 폰에나 있는 셋만 두고,
+     * 나머지 열쇠는 폰 덱 카메라 타일·{@code gui "camera use"} 가 쓴다 (가져오기는 꼴만 본다, {@link #cameraKey}).
+     * 키 이름은 고르기 전의 전면·후면 설정(cameraFacing) 그대로 둔다: 옛 백업의 front·back 이 그대로 같은 뜻이라 옮길 것이 없다.
+     * 카메라도 방향도 쓰는 중에 바로 바뀐다(장치 크기는 그대로: 방향을 바꾸면 그 프레임 가운데에 넣고 남는 곳은 검정). 방향의 크기는 게스트가 카메라를 다음에 열 때부터.
+     * 이 키가 없는 옛 백업을 가져오면 기본값 그대로
+     */
+    public static final String CAMERA_FACING = "cameraFacing", CAMERA_ORIENTATION = "cameraOrientation";
+    /**
+     * 게스트 'Deck 마이크' 로 낼 폰 입력 장치 (#420, 사용자 12-06 '마이크 고르기'): {@code media.MicChoice} 의 열쇠.
+     * "builtin"(폰 내장, 기본)·"mute"(무음), 그 밖의 장치는 "<종류>:<이름>" (예: "7:Galaxy Buds2"). ITEMS 에는 앞의 둘만 두고,
+     * 장치 열쇠는 폰 덱 마이크 타일·{@code gui "mic use"} 가 쓴다 (가져오기는 꼴만 본다, {@link #micKey}). 쓰는 중에도 바로 바뀐다
+     */
+    public static final String MIC_DEVICE = "micDevice";
+    /** {@link #MONITOR_HZ} 의 커스텀 범위: 경주 상주가 받는 목표 범위 그대로 ({@code connectrace.RaceShell}) */
+    public static final int MONITOR_HZ_MIN = io.github.gjaku1031.pocketop.connectrace.ConnectRace.MIN_HZ, MONITOR_HZ_MAX = io.github.gjaku1031.pocketop.connectrace.ConnectRace.MAX_HZ;
+    /** {@link #MONITOR_HZ} 가 이 값이면 연결 순간 경주를 끈다 */
+    public static final int MONITOR_HZ_OFF = 60;
+    /** 없앤 모니터 터미널 글자 크기의 키 ({@link #RETIRED}, 값은 {@link #PHONE_TEXT_SIZE} 로 옮긴다) */
+    static final String OLD_TEXT_SIZE = "textSize";
+    /**
+     * 없앤 설정 키: 저장소에 남은 값은 지우고, 설정 파일(Deck 백업)에 든 것은 말없이 건너뛴다.
+     * <ul>
+     * <li>"cursorPredict": 그려지는 커서의 움직임 예측(#244) — 게임에서 클릭 자리와 보이는 커서가 어긋나고 커서가 떨려 #256 에서 뺐다 (사용자 12-01)</li>
+     * <li>"panelBrightness"·"screensaver": Deck 이 정하던 폰 화면 밝기(기본 0.3)와 폰 화면 보호기(#265) — 폰 밝기는 안드로이드 설정을
+     *     그대로 따르기로 하고 둘 다 뺐다 (#284, 사용자 12-01)</li>
+     * <li>"sidebarWidth"·"sidebarFolded"·"usageProviders": 모니터 사이드바의 너비·접은 줄·USAGE 제공자 순서 — 모니터가 herdr TUI 가 되며
+     *     사이드바와 다른 사용량 펼침을 없앴다 (#337, ADR-0029)</li>
+     * <li>"machines"·"machine"·"herdrTarget": 터미널 머신 기록(주소·키·프록시)·고른 머신과, 잠깐 둔 모니터 herdr 의 붙을 대상 —
+     *     모니터 터미널이 게스트 셸이 되고 사용자가 셸에서 머신 이름을 쳐서 붙으며 없앴다 (#332, 사용자 12-05)</li>
+     * <li>"guestUrls"·"webUrl"·"webZoom": 게스트가 연 주소의 행선지(웹 칸 / 데스크탑 Chrome), 웹 칸의 마지막 주소·호스트별 배율 —
+     *     WebView 웹 칸을 없애고 웹은 게스트 Chrome 하나가 되었다 (#355, 사용자 12-05)</li>
+     * <li>"textSize": 모니터 터미널의 글자 크기 — 모니터 터미널을 없앴다 (#412 ②, ADR-0031). 저장소에 남은 값은 지우기 전에
+     *     {@link #PHONE_TEXT_SIZE} 가 없을 때 그리로 옮긴다 (예전 폰 터미널의 처음 크기가 이 값이었다)</li>
+     * </ul>
+     */
+    public static final Set<String> RETIRED = Collections.unmodifiableSet(new HashSet<>(Arrays.asList("cursorPredict", "panelBrightness", "screensaver",
+            "sidebarWidth", "sidebarFolded", "usageProviders", "machines", "machine", "herdrTarget", "guestUrls", "webUrl", "webZoom", OLD_TEXT_SIZE)));
+    /** 폰 터미널의 글자 크기 (ITEMS 의 슬라이더, Ctrl + / − / 0 으로도, #101) */
+    public static final String PHONE_TEXT_SIZE = "phoneTextSize";
+    /** 터미널 색 테마 이름과 가져온 테마들 ({@code terminal.TermTheme#encode} 저장 글자) (ITEMS 밖, #229) */
+    public static final String TERM_THEME = "termTheme", TERM_THEMES = "termThemes";
+
+    public abstract static class Item {
+        public final String key, label;
+        Item(String key, String label) { this.key = key; this.label = label; }
+    }
+
+    public static final class Slider extends Item {
+        public final float min, max, step, def;
+        public final boolean integer;
+        public final String unit;
+        Slider(String key, String label, float min, float max, float step, float def, boolean integer, String unit) {
+            super(key, label);
+            this.min = min; this.max = max; this.step = step; this.def = def; this.integer = integer; this.unit = unit;
+        }
+        public String format(float v) { return (integer ? String.valueOf((int) v) : String.format(step < 0.1f ? "%.2f" : "%.1f", v)) + unit; }
+    }
+
+    public static final class Choice extends Item {
+        public final String[] values, labels;
+        public final String def;
+        /** 고를 값 밖에 넣을 수 있는 정수의 범위 (커스텀, #389). 없으면 둘 다 0 */
+        public final int customMin, customMax;
+        Choice(String key, String label, String[] values, String[] labels, String def) {
+            this(key, label, values, labels, def, 0, 0);
+        }
+        Choice(String key, String label, String[] values, String[] labels, String def, int customMin, int customMax) {
+            super(key, label);
+            this.values = values; this.labels = labels; this.def = def; this.customMin = customMin; this.customMax = customMax;
+        }
+
+        /** 커스텀 정수를 받는다 */
+        public boolean custom() { return customMax > 0; }
+
+        /**
+         * 저장할 값: 고를 값(값 이름·보일 이름, 대소문자 무시)이면 그 값 이름, 커스텀 범위의 정수(뒤에 "Hz" 를 붙여도 된다)면 그 정수 글.
+         * 아니면 null
+         */
+        public String pick(String text) {
+            String t = text.trim();
+            for (int n = 0; n < values.length; n++) if (values[n].equalsIgnoreCase(t) || labels[n].equals(t)) return values[n];
+            if (!custom()) return null;
+            String num = t.regionMatches(true, Math.max(0, t.length() - 2), "Hz", 0, 2) ? t.substring(0, t.length() - 2).trim() : t;
+            if (!num.matches("\\d{1,4}")) return null;
+            int v = Integer.parseInt(num);
+            return v >= customMin && v <= customMax ? String.valueOf(v) : null;
+        }
+    }
+
+    public static final List<Item> ITEMS = Arrays.asList(
+            new Slider(PHONE_TEXT_SIZE, "폰 터미널 글자 크기", 12, 96, 1, 30, true, "px"),
+            new Slider(LINE_HEIGHT, "줄 간격", 0.8f, 2.0f, 0.05f, 1.0f, false, "×"),
+            new Slider(CELL_WIDTH, "글자 폭", 0.8f, 1.5f, 0.05f, 1.0f, false, "×"),
+            new Slider(CURSOR_SCALE, "마우스 커서 크기", 0.5f, 2.5f, 0.1f, 1.0f, false, "×"),
+            new Slider(MOUSE_SPEED, "마우스 속도", 0.3f, 4.0f, 0.1f, 1.6f, false, "×"),
+            new Choice(TERM_FONT, "터미널 글꼴", new String[]{"openmono", "d2coding", "mono", "file"},
+                    new String[]{"OpenMono Nerd", "D2Coding", "시스템 고정폭", "고른 파일"}, "openmono"),
+            new Choice(HANGUL_FONT, "터미널 한글 글꼴", new String[]{"pretendard", "d2coding", "system"},
+                    new String[]{"Pretendard", "D2Coding", "폰 시스템"}, "pretendard"),
+            new Choice(CURSOR_SHAPE, "터미널 커서 모양", new String[]{"block", "bar", "underline"}, new String[]{"블록", "막대", "밑줄"}, "block"),
+            new Choice(CURSOR_BLINK, "터미널 커서 깜박임", new String[]{"off", "on"}, new String[]{"안 함", "깜박임"}, "off"),
+            new Choice(HANGUL_TOGGLE, "한/영 바꾸기 키", new String[]{"auto", "ctrl-space", "shift-space", "lang-key", "off"},
+                    new String[]{"폰 언어로", "Ctrl+Space", "Shift+Space", "한/영 키만", "끔"}, "auto"),
+            new Choice(KEEP_AWAKE, "화면 꺼져도 세션 유지", new String[]{"on", "off"}, new String[]{"켬", "끔"}, "on"),
+            new Choice(PACESETTER, "모니터를 기준 화면으로 (무선 디버깅)", new String[]{"on", "off"}, new String[]{"켬", "끔"}, "on"),
+            new Choice(MONITOR_HZ, "모니터 주사율 (60 이 아니면 꽂는 순간 걸기, 무선 디버깅, 다음 꽂기부터)", new String[]{"60", "120", "144"},
+                    new String[]{"60Hz (경주 끔)", "120Hz", "144Hz"}, "120", MONITOR_HZ_MIN, MONITOR_HZ_MAX),
+            new Choice(CAMERA_FACING, "웹캠 카메라 (쓰는 중에도 바로, 다른 렌즈·USB 는 폰 타일에서)", new String[]{"front", "back", "off"},
+                    new String[]{"전면", "후면", "끄기"}, "front"),
+            new Choice(CAMERA_ORIENTATION, "웹캠 방향 (쓰는 중이면 가운데에 넣고, 다음에 열 때부터 그 크기)", new String[]{"landscape", "portrait"},
+                    new String[]{"가로 1280×720", "세로 720×1280"}, "landscape"),
+            new Choice(MIC_DEVICE, "게스트 마이크 (쓰는 중에도 바로, 블루투스·USB 는 폰 타일에서)", new String[]{"builtin", "mute"},
+                    new String[]{"폰 마이크", "무음"}, "builtin")
+    );
+
+    /** {@link #CAMERA_FACING} 에 둘 수 있는 열쇠 꼴: front·back·off, 그 뒤 ":" 와 영문·숫자 (렌즈), usb·usb:숫자 */
+    public static boolean cameraKey(String v) { return v != null && v.matches("(front|back|usb)(:[a-z0-9]{1,16})?|off"); }
+
+    /** {@link #MIC_DEVICE} 에 둘 수 있는 열쇠 꼴: builtin·mute, 또는 "<종류 숫자>:<이름>" (이름 128자까지) */
+    public static boolean micKey(String v) { return v != null && (v.equals("builtin") || v.equals("mute") || v.matches("\\d{1,3}:[^\\n]{0,128}")); }
+
+    /**
+     * 설정 가져오기의 규칙 (#229 리뷰, {@link SettingsFile#check}): deck 은 ITEMS(범위·고를 값)와 ITEMS 밖 키의 꼴,
+     * moonlight 는 모두 글이고 PC 기록·화질 값이 읽히는 것만. 화면 상태(#400 전의 pcCursorHidden 등)는 옮기지 않는다
+     */
+    public static final SettingsFile.Rule IMPORT_RULE = new SettingsFile.Rule() {
+        @Override public Class<?> type(String store, String key) {
+            if (store.equals("moonlight")) return key.equals("pc") || key.equals("pcs") || key.startsWith("set.") ? String.class : null;
+            for (Item i : ITEMS) {
+                if (!i.key.equals(key)) continue;
+                if (i instanceof Slider) return ((Slider) i).integer ? Integer.class : Float.class;
+                return String.class;
+            }
+            switch (key) {
+                case TERM_THEME: case TERM_THEMES:
+                case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
+                    return String.class;
+                default: return null;
+            }
+        }
+
+        @Override public boolean retired(String store, String key) { return store.equals("deck") && RETIRED.contains(key); }
+
+        @Override public boolean valid(String store, String key, Object v) {
+            if (store.equals("moonlight")) {
+                String s = (String) v;
+                if (key.equals("pc")) return io.github.gjaku1031.pocketop.moonlight.StreamPc.fromJson(s) != null;
+                if (key.equals("pcs")) return !io.github.gjaku1031.pocketop.moonlight.StreamPc.decodeList(s).isEmpty() || s.equals("[]");
+                return io.github.gjaku1031.pocketop.moonlight.StreamSettings.valid(key.substring(4), s);
+            }
+            for (Item i : ITEMS) {
+                if (!i.key.equals(key)) continue;
+                if (i instanceof Slider) {
+                    Slider sl = (Slider) i;
+                    float f = v instanceof Integer ? (Integer) v : (Float) v;
+                    return f >= sl.min && f <= sl.max;
+                }
+                Choice c = (Choice) i;
+                if (key.equals(CAMERA_FACING)) return cameraKey((String) v);
+                if (key.equals(MIC_DEVICE)) return micKey((String) v);
+                return Arrays.asList(c.values).contains(v) || (c.custom() && v.equals(c.pick((String) v)));
+            }
+            return true;
+        }
+    };
+
+    private final SharedPreferences p;
+
+    public DeckSettings(Context c) {
+        p = c.getSharedPreferences("deck", Context.MODE_PRIVATE);
+        migrateTextSize(p);
+        // 없앤 키가 저장소에 남아 내보내기에 실려 다니지 않게
+        for (String key : RETIRED) if (p.contains(key)) p.edit().remove(key).apply();
+    }
+
+    public static Item item(String key) {
+        for (Item i : ITEMS) if (i.key.equals(key)) return i;
+        throw new IllegalArgumentException(key);
+    }
+
+    public float getFloat(String key) {
+        Slider s = (Slider) item(key);
+        return s.integer ? p.getInt(key, (int) s.def) : p.getFloat(key, s.def);
+    }
+
+    public void setFloat(String key, float v) {
+        Slider s = (Slider) item(key);
+        v = Math.max(s.min, Math.min(s.max, v));
+        if (s.integer) p.edit().putInt(key, Math.round(v)).apply(); else p.edit().putFloat(key, v).apply();
+    }
+
+    /**
+     * 모니터 터미널의 글자 크기(textSize, #412 ② 에서 없앰)를 폰 터미널 글자 크기로 옮긴다: 폰 터미널 크기를 따로 정한 적이 없으면
+     * 그 크기가 처음 값이었다. 따로 정했으면 그대로 둔다. 옛 키는 {@link #RETIRED} 로 지운다
+     */
+    static void migrateTextSize(SharedPreferences p) {
+        if (!p.contains(OLD_TEXT_SIZE) || p.contains(PHONE_TEXT_SIZE)) return;
+        Slider s = (Slider) item(PHONE_TEXT_SIZE);
+        int v;
+        try { v = p.getInt(OLD_TEXT_SIZE, (int) s.def); } catch (ClassCastException e) { return; }
+        p.edit().putInt(PHONE_TEXT_SIZE, Math.round(Math.max(s.min, Math.min(s.max, v)))).apply();
+    }
+
+    /** 폰 터미널 글자 크기 (px) */
+    public int phoneTextSize() { return (int) getFloat(PHONE_TEXT_SIZE); }
+
+    /** 범위는 슬라이더 그대로 (넘으면 자른다) */
+    public void setPhoneTextSize(int px) { setFloat(PHONE_TEXT_SIZE, px); }
+
+    public List<io.github.gjaku1031.pocketop.terminal.TermTheme> importedThemes() { return io.github.gjaku1031.pocketop.terminal.TermTheme.decode(p.getString(TERM_THEMES, "")); }
+    public void setImportedThemes(List<io.github.gjaku1031.pocketop.terminal.TermTheme> ts) { p.edit().putString(TERM_THEMES, io.github.gjaku1031.pocketop.terminal.TermTheme.encode(ts)).apply(); }
+    /** 고른 색 테마 (없거나 사라졌으면 기본) */
+    public io.github.gjaku1031.pocketop.terminal.TermTheme termTheme() {
+        return io.github.gjaku1031.pocketop.terminal.TermTheme.find(importedThemes(), p.getString(TERM_THEME, ""));
+    }
+    public void setTermTheme(String name) { p.edit().putString(TERM_THEME, name).apply(); }
+
+    /** 저장된 적이 있는지 (기본값과 구별: 예전 판에서 올라온 값 옮기기) */
+    public boolean has(String key) { return p.contains(key); }
+
+    public String getString(String key) { return p.getString(key, ((Choice) item(key)).def); }
+
+    /** 모니터 주사율 설정 (Hz, {@link #MONITOR_HZ}). {@link #MONITOR_HZ_OFF} 면 연결 순간 경주를 끈다 */
+    public int monitorHz() { return monitorHzOf(getString(MONITOR_HZ)); }
+
+    /** {@link #MONITOR_HZ} 글을 Hz 로. 받을 수 없는 글(손으로 고친 저장소)이면 기본값 */
+    public static int monitorHzOf(String stored) {
+        Choice c = (Choice) item(MONITOR_HZ);
+        String v = stored == null ? null : c.pick(stored);
+        return Integer.parseInt(v != null ? v : c.def);
+    }
+    public void setString(String key, String v) { p.edit().putString(key, v).apply(); }
+
+    /** 고른 마이크 열쇠 ({@link #MIC_DEVICE}). 꼴이 틀리면(손으로 고친 저장소) 기본 */
+    public String micDevice() { String v = getString(MIC_DEVICE); return micKey(v) ? v : "builtin"; }
+
+    /** 고른 카메라 열쇠 ({@link #CAMERA_FACING}). 꼴이 틀리면 기본 */
+    public String camera() { String v = getString(CAMERA_FACING); return cameraKey(v) ? v : "front"; }
+}

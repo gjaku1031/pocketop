@@ -1,0 +1,196 @@
+package io.github.gjaku1031.pocketop;
+
+import android.content.Intent;
+
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+/**
+ * 디버그 명령 (docs/DEBUGGING.md "앱 디버그 인텐트"): {@code am start -n io.github.gjaku1031.pocketop/.DeckActivity --es gui|guicmd|moon|web|font|mouse|deck|race "<명령>"}.
+ * 인텐트에서 명령을 꺼내 지우고, 실행하고, 답 한 줄을 남긴다 (logcat 태그 Deck, {@code <키> <첫 낱말> → <답>}).
+ * <p>
+ * DeckActivity 의 두 진입점은 넘기기만 한다: Deck 이 떠 있지 않을 때 보낸 인텐트는 onCreate 로, 떠 있으면 onNewIntent 로 온다.
+ * 예전에는 onCreate 가 moon 만 받아 gui 가 버려졌다 (#158). 실행은 메인 스레드에 미룬다: onCreate 가 세션에 붙고
+ * 모니터 화면을 띄우고 Activity 가 앞에 나온 뒤에 돈다. 컴포지터가 있어야 하는 명령(guicmd, pace)은 GuiClient 가 연결될 때까지 쥔다.
+ * <p>
+ * 낱말 → 처리기 등록표 (#483): 여기는 꺼내기·{@code ;} 나누기·debuggable 관문·답 줄만 하고, 명령의 해석과 실행은 각 주인이 붙인 처리기
+ * ({@link DebugWords} 의 해석 + 주인의 일)가 한다. 붙이는 곳은 DeckActivity({@code DeckDebugWords})와 폰 덱({@code PhoneDeck#attachDebug}).
+ * gui 낱말은 {@link #GUI_WORDS} 에 늘 있다: 주인이 떨어져 있으면 '모르는 명령' 이 아니라 '폰 덱 없음' 같은 주인 없음 답이다.
+ */
+final class DebugCommands {
+    static final String GUICMD = "guicmd", MOON = "moon", GUI = "gui", WEB = "web", FONT = "font", MOUSE = "mouse", DECK = "deck", RACE = "race";
+    /** 한 인텐트에 여럿이 오면 이 순서로 */
+    private static final String[] KEYS = {GUICMD, MOON, GUI, WEB, FONT, MOUSE, DECK, RACE};
+    /** 끝나야 답하는 키 (명령 코어·연결 순간 경주: 뒷 스레드에서 돌고 끝나면 답) */
+    private static final String[] LATER_KEYS = {DECK, RACE};
+    /** debuggable 빌드가 아닐 때의 답 (모든 키, #231) */
+    static final String NOT_DEBUGGABLE = "실패: 디버그 인텐트는 debuggable 빌드에서만 받음 (무시)";
+    /** 주인 없음 답: 폰 덱의 낱말 (usage·headline·toast·page·monitor, 폰 덱이 떨어진 뒤) */
+    static final String NO_DECK = "폰 덱 없음";
+    /**
+     * 주인 없음 답: DeckActivity 가 붙이는 키·낱말의 기본값. 운영에서는 닿지 않는다 (onCreate 가 명령을 꺼내기 전에 붙이고 떼지 않는다):
+     * 시험과 붙이기 전의 기본값이다
+     */
+    static final String NO_SCREEN = "Pocketop 화면 없음";
+
+    /**
+     * gui 낱말과 주인이 없을 때의 답. 순서 = '모르는 명령' 줄의 순서 (tools/debug·docs/DEBUGGING.md 가 읽는다: 바꾸지 않는다).
+     * 새 낱말은 여기 한 줄을 더하고 주인이 {@link #attach} 한다
+     */
+    private static final Map<String, String> GUI_WORDS = new LinkedHashMap<>();
+    static {
+        for (String w : new String[]{"app", "quit", "deckquit", "wireless", "pace", "export", "restoretest", "guest", "move", "click", "rclick",
+                "key", "combo", "mouse"}) GUI_WORDS.put(w, NO_SCREEN);
+        for (String w : new String[]{"usage", "headline", "toast"}) GUI_WORDS.put(w, NO_DECK);
+        GUI_WORDS.put("mic", NO_SCREEN);
+        GUI_WORDS.put("page", NO_DECK);
+        GUI_WORDS.put("capture", NO_SCREEN);
+        GUI_WORDS.put("monitor", NO_DECK);
+        for (String w : new String[]{"desktop-bar", "clip", "camera"}) GUI_WORDS.put(w, NO_SCREEN);
+    }
+
+    /** 처리기 하나: 받은 글을 해석해 일을 하고 답 한 줄. gui 낱말은 낱말 뒤 글, 키는 명령 전체 (앞뒤 공백 없음) */
+    interface Word { String run(String rest); }
+
+    /** 끝나야 답하는 처리기 (deck·race): 뒷 스레드에서 돌고 끝나면 answer 에 답 */
+    interface Later { void run(String command, Consumer<String> answer); }
+
+    /** 인텐트의 문자열 extra 를 꺼내며 지운다 (진짜는 Intent, 시험은 Map) */
+    interface Extras { String take(String key); }
+
+    private final Executor main;
+    private final Consumer<String> reply;
+    private final BooleanSupplier debuggable;
+    private final Map<String, Word> words = new HashMap<>(), keys = new HashMap<>();
+    private final Map<String, Later> laters = new HashMap<>();
+
+    /**
+     * @param main 메인 스레드에서 다음 차례에 돌리기
+     * @param reply 답 한 줄 남기기 (운영: logcat 태그 Deck)
+     * @param debuggable debuggable 빌드인가. DeckActivity 는 exported(런처)라 폰의 다른 앱도 이 인텐트를 보낼 수 있다:
+     *                   디버그 명령은 칸을 열고 누르고 글자를 치고 백업을 내보내므로 debuggable 빌드에서만 받는다 (web #137, 모든 키 #231)
+     */
+    DebugCommands(Executor main, Consumer<String> reply, BooleanSupplier debuggable) {
+        this.main = main;
+        this.reply = reply;
+        this.debuggable = debuggable;
+    }
+
+    // ================= 등록표 =================
+    /** gui 낱말의 처리기를 붙인다 (있던 것은 바꾼다). 낱말은 {@link #GUI_WORDS} 에 있어야 한다 */
+    void attach(String word, Word h) {
+        if (!GUI_WORDS.containsKey(word)) throw new IllegalArgumentException("gui 낱말 목록에 없음: " + word);
+        words.put(word, h);
+    }
+
+    /** gui 낱말의 처리기를 뗀다: 낱말은 남고 주인 없음으로 답한다 */
+    void detach(String word) { words.remove(word); }
+
+    /** 명령 전체를 받는 키(guicmd·moon·web·font·mouse)의 처리기를 붙인다. gui 는 낱말마다 {@link #attach} */
+    void key(String key, Word h) {
+        if (key.equals(GUI) || isLater(key) || !java.util.Arrays.asList(KEYS).contains(key)) throw new IllegalArgumentException("명령 전체를 받는 키가 아님: " + key);
+        keys.put(key, h);
+    }
+
+    /** 끝나야 답하는 키(deck·race)의 처리기를 붙인다 */
+    void keyLater(String key, Later h) {
+        if (!isLater(key)) throw new IllegalArgumentException("늦게 답하는 키가 아님: " + key);
+        laters.put(key, h);
+    }
+
+    private static boolean isLater(String key) { return java.util.Arrays.asList(LATER_KEYS).contains(key); }
+
+    // ================= 꺼내기 =================
+    /** onCreate 에서 */
+    void created(Intent i, boolean firstCreate) {
+        if (i != null) created(extras(i), fromHistory(i), firstCreate);
+    }
+
+    /** onNewIntent 에서. 디버그 명령이었으면 true: 아니면(최근 앱 목록에서 다시 연 것 포함) DeckActivity 가 폰 덱을 시작 페이지로 (#102) */
+    boolean newIntent(Intent i) { return newIntent(extras(i), fromHistory(i)); }
+
+    /**
+     * onCreate: 처음 만들어질 때만. 복원(savedInstanceState 있음)에서 같은 명령을 다시 돌리지 않는다 (예: moon pair).
+     * 최근 앱 목록에서 다시 연 것도 건너뛴다: 처음 띄운 인텐트(디버그 extra 포함)가 그대로 다시 온다
+     */
+    void created(Extras e, boolean fromHistory, boolean firstCreate) {
+        if (firstCreate && !fromHistory) take(e);
+    }
+
+    /** onNewIntent: 최근 앱 목록에서 다시 연 것은 명령으로 보지 않는다. 디버그 명령이었으면 true */
+    boolean newIntent(Extras e, boolean fromHistory) {
+        return !fromHistory && take(e);
+    }
+
+    private static boolean fromHistory(Intent i) {
+        return (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+    }
+
+    private static Extras extras(Intent i) {
+        return key -> {
+            String v = i.getStringExtra(key);
+            // 지운다: 화면이 다시 만들어지며 같은 인텐트 객체가 다시 와도 두 번 돌지 않게
+            if (v != null) i.removeExtra(key);
+            return v;
+        };
+    }
+
+    /** 명령을 꺼내 지우고 실행을 미룬다. 디버그 명령이 하나라도 있었으면 true */
+    boolean take(Extras e) {
+        boolean any = false;
+        for (String key : KEYS) {
+            String value = e.take(key);
+            if (value == null) continue;
+            any = true;
+            // gui 는 ";" 로 여럿을 한 인텐트에 (예: "pace raw 30 8; mouse circle 40"). 인텐트마다 모니터 Surface 가
+            // 한 번 내렸다 올라가므로(pace-raw.sh 의 기다림초) 재는 중에 두 번째 인텐트를 보내면 잰 구간이 흔들린다 (#187)
+            for (String one : key.equals(GUI) ? value.split(";") : new String[]{value}) {
+                if (key.equals(GUI) && one.trim().isEmpty()) continue;
+                main.execute(() -> run(key, one));
+            }
+        }
+        return any;
+    }
+
+    // ================= 실행·답 줄 =================
+    /** 명령 하나를 실행하고 답 한 줄을 남긴다. 그 줄을 돌려준다 (deck·race 는 끝난 뒤에 남기므로 null) */
+    String run(String key, String command) {
+        String c = command.trim();
+        String word = c.isEmpty() ? "" : c.split("\\s+")[0];
+        // release 빌드(안정판)에서는 어떤 명령도 돌리지 않는다
+        if (debuggable.getAsBoolean() && laters.containsKey(key)) {
+            laters.get(key).run(c, a -> reply.accept(line(key, word, a)));
+            return null;
+        }
+        String answer;
+        try {
+            if (!debuggable.getAsBoolean()) answer = NOT_DEBUGGABLE;
+            else if (key.equals(GUI)) answer = gui(c, word);
+            else if (keys.containsKey(key)) answer = keys.get(key).run(c);
+            else answer = java.util.Arrays.asList(KEYS).contains(key) ? NO_SCREEN : "모르는 키: " + key;
+        } catch (RuntimeException ex) {
+            answer = "실패: " + ex;
+        }
+        String line = line(key, word, answer);
+        reply.accept(line);
+        return line;
+    }
+
+    private static String line(String key, String word, String answer) { return key + " " + word + " → " + answer; }
+
+    /** gui 명령 (docs/DEBUGGING.md): 첫 낱말의 처리기에 낱말 뒤 글을 넘긴다 */
+    private String gui(String c, String word) {
+        if (!GUI_WORDS.containsKey(word)) return "모르는 명령: " + word + " (" + String.join("·", GUI_WORDS.keySet()) + ")";
+        Word h = words.get(word);
+        if (h == null) return GUI_WORDS.get(word);
+        try {
+            return h.run(c.substring(word.length()).trim());
+        } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {   // 숫자가 없거나 숫자가 아님: 제 쓰는 법을 답하지 않은 처리기
+            return "쓰는 법: " + word;
+        }
+    }
+}

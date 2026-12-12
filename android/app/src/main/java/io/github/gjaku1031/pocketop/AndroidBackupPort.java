@@ -1,0 +1,148 @@
+package io.github.gjaku1031.pocketop;
+
+import android.content.Context;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.guest.Backup;
+import io.github.gjaku1031.pocketop.guest.BackupRunner;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+
+/**
+ * 백업 진행 module({@link BackupRunner}, #480)의 Deck 쪽: 백업 파일 일({@link Backup}), 데스크탑 내리기·풀기(모니터 앱 module),
+ * wake lock, 폰 머리줄. 메인 프로세스에 하나 ({@link DeckApp#backups}).
+ * 세션은 메인 스레드에서만, 이미 있을 때만 쓴다 (T21: 화면 없이 세션을 만들지 않는다).
+ */
+final class AndroidBackupPort implements BackupRunner.Port {
+    private static final String TAG = DeckActivity.TAG;
+    /** 머리줄 진행 글의 열쇠 (#461) */
+    private static final String HEADLINE_KEY = "backup";
+    /** 데스크탑 프로그램이 내려갈 시간 (#231 실기). TODO(#490): 고정 시간 대신 데스크탑이 내려갔다는 신호를 기다린다 */
+    private static final long SETTLE_MS = 1500;
+    /** 메인 스레드의 답을 기다리는 상한 */
+    private static final long MAIN_WAIT_SEC = 30;
+
+    private final Context app;
+    private final Handler main = new Handler(Looper.getMainLooper());
+
+    AndroidBackupPort(Context app) { this.app = app.getApplicationContext(); }
+
+    /** 화면(DeckActivity)이 세션에 붙어 있다: 데스크탑을 내리는 길이 거기 있다 */
+    @Override public boolean screen() {
+        return onMain(() -> {
+            Session s = Session.ifMade();
+            return s != null && s.hasUi();
+        });
+    }
+
+    @Override public boolean holdDesktop(String why) {
+        return onMain(() -> {
+            Session s = Session.ifMade();
+            if (s == null || !s.hasUi()) return false;
+            s.apps().hold(why, null);
+            return true;
+        });
+    }
+
+    /** 백업 중 화면이 떨어졌어도 푼다 (T16): 모니터 앱 module 은 Activity 가 아니라 세션의 것이다 */
+    @Override public void releaseDesktop(String why) {
+        onMain(() -> {
+            Session s = Session.ifMade();
+            if (s != null) s.apps().release(why);
+            return null;
+        });
+    }
+
+    /** 수 분짜리 일: 화면이 꺼지거나 Deck 이 배경이어도 CPU 가 잠들지 않게 (#231 실기) */
+    @Override public Runnable awake(String what) {
+        android.os.PowerManager.WakeLock w = Backup.awake(app, what);
+        return w::release;
+    }
+
+    @Override public void settle() throws InterruptedException { Thread.sleep(SETTLE_MS); }
+
+    @Override public String export(char[] password, Consumer<String> progress) throws IOException {
+        return Backup.export(app, password, progress::accept);
+    }
+
+    @Override public BackupRunner.Source find(String guestPath) throws IOException {
+        if (guestPath.isEmpty()) {
+            Uri u = Backup.latestExport(app);
+            if (u == null) throw new ShownFailure("다운로드/Pocketop 에 Pocketop 백업이 없어요. path 로 백업 파일의 게스트 경로를 주세요");
+            return source(u, "다운로드/Pocketop 의 가장 최근 백업");
+        }
+        File f = DeckMcp.guestFile(guestPath);
+        if (!f.isFile()) throw new ShownFailure("파일이 없어요: " + guestPath + " (게스트 경로로 적어 주세요. 폰 저장소는 /sdcard/…)");
+        return source(Uri.fromFile(f), guestPath);
+    }
+
+    /** 메모리에 없으면(프로세스가 다시 떴거나 다른 길로 내보냄) 다운로드/Deck 의 가장 최근 Deck 백업 */
+    @Override public BackupRunner.Source lastExport() {
+        Uri u = Backup.lastExport;
+        String from = "방금 내보낸 파일";
+        if (u == null) { u = Backup.latestExport(app); from = "다운로드/Pocketop 의 최근 백업"; }
+        return u == null ? null : source(u, from + " " + u);
+    }
+
+    private BackupRunner.Source source(Uri u, String name) {
+        return new BackupRunner.Source() {
+            @Override public String name() { return name; }
+            @Override public boolean encrypted() throws IOException { return Backup.encrypted(app, u); }
+            @Override public void restore(char[] password, Consumer<String> progress, boolean swap) throws IOException {
+                Backup.restore(app, u, password, progress::accept, swap);
+            }
+        };
+    }
+
+    @Override public void progress(String text) { headline(h -> h.progress(HEADLINE_KEY, text)); }
+    @Override public void progressEnd() { headline(h -> h.progressEnd(HEADLINE_KEY)); }
+    @Override public void info(String text) { toast(PhoneHeadline.Toast.INFO, text); }
+    @Override public void warn(String text) { toast(PhoneHeadline.Toast.WARN, text); }
+    @Override public void log(String line) { Log.i(TAG, line); }
+
+    private void toast(PhoneHeadline.Toast kind, String text) {
+        Log.i(TAG, text);
+        headline(h -> h.toast(kind, text));
+    }
+
+    /** 머리줄은 세션이 있을 때만, 메인 스레드에서 (보낸 차례대로 닿는다) */
+    private void headline(Consumer<PhoneHeadline> c) {
+        main.post(() -> {
+            Session s = Session.ifMade();
+            if (s != null) c.accept(s.headline());
+        });
+    }
+
+    /**
+     * 메인 스레드에서 돌리고 답을 기다린다 (메인 스레드에서 부르면 바로). 기다리는 사이 온 취소(interrupt)로는 돌아가지 않는다:
+     * 데스크탑을 내렸는지 모른 채 돌아가면 풀지 못한다. interrupt 는 다시 세워 다음 기다림(settle)이 받는다
+     */
+    private <T> T onMain(Callable<T> c) {
+        try {
+            if (Looper.myLooper() == Looper.getMainLooper()) return c.call();
+            FutureTask<T> f = new FutureTask<>(c);
+            main.post(f);
+            long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(MAIN_WAIT_SEC);
+            boolean interrupted = false;
+            try {
+                for (;;) {
+                    try { return f.get(end - System.nanoTime(), TimeUnit.NANOSECONDS); }
+                    catch (InterruptedException e) { interrupted = true; }
+                }
+            } finally {
+                if (interrupted) Thread.currentThread().interrupt();
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("메인 스레드의 일이 실패", e);
+        }
+    }
+}

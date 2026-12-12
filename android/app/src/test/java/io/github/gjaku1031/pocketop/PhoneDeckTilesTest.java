@@ -1,0 +1,300 @@
+package io.github.gjaku1031.pocketop;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.gjaku1031.pocketop.camera.CameraList;
+import io.github.gjaku1031.pocketop.media.MicChoice;
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.ui.TileGrid;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** 폰 덱 타일 module (#484): 묶음 → 페이지별 타일, 타일 누름 → 할 일 */
+class PhoneDeckTilesTest {
+    private static List<String> ids(List<TileGrid.Tile> ts) {
+        List<String> out = new ArrayList<>();
+        for (TileGrid.Tile t : ts) out.add(t.id);
+        return out;
+    }
+
+    private static PhoneDeckTiles.Tiles tiles(PhoneDeckState.Builder b) { return PhoneDeckTiles.tiles(b.build()); }
+
+    // ================= 홈 (#303, ADR-0031 결정 8) =================
+    @Test void 홈은_폰_터미널_데스크탑_문라이트_셋과_둘째_줄_모니터_무선_디버깅_종료() {
+        // 모니터 터미널 타일은 #412 ② 에서 없앴다. ⓘ 모니터는 둘째 줄 첫 칸 (#464, 한 줄 셋)
+        List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
+        assertEquals(List.of("phoneterm", "ubuntu", "moonlight", "monitor", "wireless", "deckquit"), ids(home));
+        assertEquals("monitor", home.get(PhoneDeckTiles.COLUMNS).id, "둘째 줄 첫 칸 (한 줄 셋)");
+        assertEquals("모니터", home.get(3).label);
+        assertEquals("없음", home.get(3).sub, "모니터가 없으면 부제 '없음'");
+        assertEquals(PhoneDeckTiles.I_INFO, home.get(3).icon);
+        assertTrue(home.get(1).on, "모니터 앱이 데스크탑이면 데스크탑 타일이 켜짐");
+        assertFalse(home.get(2).on);
+        assertEquals("PC", home.get(2).sub);
+        for (TileGrid.Tile t : home) assertFalse(t.dim, t.id);
+        assertTrue(tiles(new PhoneDeckState.Builder().app(MonitorApp.MOONLIGHT, "PC")).home().get(2).on);
+    }
+
+    @Test void 종료_타일은_둘째_줄_셋째_칸_빨간_전원() {
+        // #496 사용자 12-09: ⓘ 모니터와 한 칸 띄움. 데스크탑 페이지의 '데스크탑 끄기'(같은 전원 아이콘)와 색으로 가른다
+        PhoneDeckTiles.Tiles ts = tiles(new PhoneDeckState.Builder());
+        TileGrid.Tile quit = ts.home().get(PhoneDeckTiles.COLUMNS + 2);
+        assertEquals("deckquit", quit.id);
+        assertEquals("종료", quit.label);
+        assertEquals(PhoneDeckTiles.I_POWER, quit.icon);
+        assertEquals(io.github.gjaku1031.pocketop.ui.Theme.RED, quit.color);
+        TileGrid.Tile desktopQuit = ts.desktop().get(6);
+        assertEquals(PhoneDeckTiles.I_POWER, desktopQuit.icon);
+        assertEquals(0, desktopQuit.color, "데스크탑 끄기는 기본 색");
+        // 우분투가 없어도 끌 수 있다 (Deck 프로세스·알림은 있다)
+        assertFalse(tiles(noGuest(PhoneHeadline.Guest.MISSING)).home().get(PhoneDeckTiles.COLUMNS + 2).dim);
+    }
+
+    @Test void 무선_디버깅_타일은_둘째_줄_가운데_꺼지면_흐림() {
+        // #499 사용자 12-09: [ⓘ 모니터][무선 디버깅][종료]. 부제 켜짐·꺼짐, 꺼지면 흐리게. 흐려도 누르면 켠다 (우분투 없음과 다르다)
+        TileGrid.Tile on = tiles(new PhoneDeckState.Builder()).home().get(PhoneDeckTiles.COLUMNS + 1);
+        assertEquals("wireless", on.id);
+        assertEquals("무선 디버깅", on.label);
+        assertEquals("켜짐", on.sub, "묶음 기본은 켜짐");
+        assertFalse(on.dim);
+        assertEquals(PhoneDeckTiles.I_WIRELESS, on.icon);
+        TileGrid.Tile off = tiles(new PhoneDeckState.Builder().wireless(false)).home().get(PhoneDeckTiles.COLUMNS + 1);
+        assertEquals("꺼짐", off.sub);
+        assertTrue(off.dim, "꺼지면 흐리게");
+        assertEquals(PhoneDeckTiles.I_WIRELESS_OFF, off.icon);
+        // 우분투가 없어도 보인다 (설정 하나를 뒤집을 뿐)
+        assertEquals("wireless", tiles(noGuest(PhoneHeadline.Guest.MISSING)).home().get(PhoneDeckTiles.COLUMNS + 1).id);
+    }
+
+    // ================= 우분투 없음 (#303) =================
+    /** 머리줄의 우분투 값이 g 이고 데스크탑이 안 깔린 묶음 */
+    private static PhoneDeckState.Builder noGuest(PhoneHeadline.Guest g) {
+        return new PhoneDeckState.Builder().desktopInstalled(false)
+                .headline(new PhoneHeadline.State(false, g, io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false));
+    }
+
+    @Test void 우분투가_없으면_데스크탑_타일은_부제로_알리고_흐림() {
+        for (PhoneHeadline.Guest g : new PhoneHeadline.Guest[]{PhoneHeadline.Guest.MISSING, PhoneHeadline.Guest.INTERRUPTED}) {
+            List<TileGrid.Tile> hs = tiles(noGuest(g)).home();
+            assertEquals(PhoneDeckTiles.NO_GUEST_SUB, hs.get(1).sub);
+            assertTrue(hs.get(1).dim, "흐린 타일은 눌러도 아무 일 없다");
+            assertFalse(hs.get(0).dim, "폰 터미널은 우분투 없이도 (로컬 셸)");
+        }
+        assertEquals("우분투 없음 — adb 로 설치", PhoneDeckTiles.NO_GUEST_SUB);
+    }
+
+    @Test void 우분투는_있고_데스크탑이_없으면_데스크탑_타일만_흐림() {
+        List<TileGrid.Tile> hs = tiles(noGuest(PhoneHeadline.Guest.REFRESH)).home();
+        assertEquals(null, hs.get(0).sub);
+        assertFalse(hs.get(0).dim);
+        assertEquals(PhoneDeckTiles.NO_DESKTOP_SUB, hs.get(1).sub);
+        assertTrue(hs.get(1).dim);
+        assertEquals(PhoneDeckTiles.Action.NONE, press(hs, "ubuntu"));
+        List<TileGrid.Tile> ok = tiles(new PhoneDeckState.Builder()).home();
+        assertEquals("KDE Plasma", ok.get(1).sub);
+        assertFalse(ok.get(1).dim);
+    }
+
+    // ================= 문라이트 페이지 (#391) =================
+    @Test void 문라이트_페이지에도_마우스_키보드_잡기_타일() {
+        // 잡기가 꺼지면 문라이트에서 되돌릴 길이 없었다 (#391): 데스크탑과 같은 타일
+        PhoneDeckTiles.Tiles ts = tiles(new PhoneDeckState.Builder().capture(true, false));
+        List<TileGrid.Tile> ms = ts.moonCapture();
+        assertEquals(List.of("mouse", "keyboard"), ids(ms));
+        assertTrue(ms.get(0).on);
+        assertEquals("잡음", ms.get(0).sub);
+        assertFalse(ms.get(1).on);
+        assertEquals("놓음", ms.get(1).sub);
+        assertEquals(ts.desktop().get(2).label, ms.get(1).label, "데스크탑 페이지의 키보드 타일과 같은 이름");
+        assertEquals(ts.desktop().get(2).icon, ms.get(1).icon);
+        assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.MOUSE), press(ms, "mouse"));
+        assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.KEYBOARD), press(ms, "keyboard"));
+    }
+
+    // ================= 데스크탑 페이지 (#293, #420) =================
+    @Test void 데스크탑_페이지에는_한영_타일이_없다() {
+        List<TileGrid.Tile> bs = tiles(new PhoneDeckState.Builder().capture(true, false)).desktop();
+        // 한 줄 셋 (#464): [홈 마우스 키보드][소리 마이크 카메라][데스크탑 끄기] — 역할이 비슷한 소리·마이크·카메라가 한 줄
+        assertEquals(List.of("home", "mouse", "keyboard", "audio", "mic", "camera", "desktopquit"), ids(bs));
+        assertEquals(List.of("audio", "mic", "camera"), ids(bs.subList(PhoneDeckTiles.COLUMNS, 2 * PhoneDeckTiles.COLUMNS)));
+        assertEquals("폰 마이크", bs.get(4).sub);
+        assertEquals("전면 · 가로", bs.get(5).sub);
+        for (TileGrid.Tile t : bs) assertFalse(t.label.equals("한글") || t.label.equals("영문"), t.label);
+        assertTrue(bs.get(1).on);
+        assertEquals("잡음", bs.get(1).sub);
+        assertEquals("놓음", bs.get(2).sub);
+        assertEquals("시스템 기본", bs.get(3).sub, "지금 나가는 출력을 모르면 시스템 기본");
+        assertEquals(PhoneDeckTiles.I_MIC, bs.get(4).icon);
+        assertEquals(PhoneDeckTiles.I_CAMERA, bs.get(5).icon);
+        List<TileGrid.Tile> off = tiles(new PhoneDeckState.Builder().mic(MicChoice.MUTE, null).camera(CameraList.OFF, "landscape", null)).desktop();
+        assertEquals(PhoneDeckTiles.I_MIC_OFF, off.get(4).icon, "무음을 고르면 빗금 마이크");
+        assertEquals("무음", off.get(4).sub);
+        assertEquals(PhoneDeckTiles.I_CAMERA_OFF, off.get(5).icon, "끄기를 고르면 빗금 카메라");
+        assertEquals("끔", off.get(5).sub, "끄기는 방향 없이");
+    }
+
+    @Test void 데스크탑_페이지_타일을_누르면() {
+        List<TileGrid.Tile> bs = tiles(new PhoneDeckState.Builder()).desktop();
+        assertEquals(PhoneDeckTiles.Action.page(PhoneDeckTiles.Page.HOME), press(bs, "home"), "폰 페이지만: 모니터 앱은 그대로 (#102)");
+        assertEquals(PhoneDeckTiles.Action.page(PhoneDeckTiles.Page.AUDIO), press(bs, "audio"));
+        assertEquals(PhoneDeckTiles.Action.page(PhoneDeckTiles.Page.MIC), press(bs, "mic"), "마이크 타일은 고르는 페이지로 (고르기가 아니다)");
+        assertEquals(PhoneDeckTiles.Action.page(PhoneDeckTiles.Page.CAMERA), press(bs, "camera"));
+        assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.QUIT_DESKTOP), press(bs, "desktopquit"));
+    }
+
+    @Test void 카메라_부제는_열쇠에서_풀고_빠지면_전면으로_쓴다고() {
+        // 데스크탑 페이지에서는 카메라 목록을 읽지 않는다: 키에서 이름을 푼다
+        assertEquals("후면 · 세로", tiles(new PhoneDeckState.Builder().camera("back", "portrait", null)).desktop().get(5).sub);
+        io.github.gjaku1031.pocketop.media.MediaInUse.Snapshot missing = new io.github.gjaku1031.pocketop.media.MediaInUse.Snapshot(false, false, false, false,
+                null, null, null, null, "고른 카메라 없음 — 전면 카메라", "고른 마이크 없음 — 폰 마이크");
+        PhoneDeckState.Builder fallback = new PhoneDeckState.Builder().camera("usb", "landscape", null).mic("7:Buds", null)
+                .headline(new PhoneHeadline.State(false, PhoneHeadline.Guest.OK, io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false).media(missing));
+        List<TileGrid.Tile> bs = tiles(fallback).desktop();
+        assertEquals("USB 카메라 없음 — 전면 · 가로", bs.get(5).sub);
+        assertEquals("블루투스 · Buds 없음 — 폰 마이크", bs.get(4).sub);
+    }
+
+    // ================= 마이크·카메라 페이지 (#420, 사용자 12-06 고르기) =================
+    private static List<MicChoice.Entry> mics(MicChoice.Dev... ds) { return MicChoice.list(List.of(ds)); }
+
+    @Test void 마이크_페이지는_붙은_장치와_무음() {
+        List<MicChoice.Entry> l = mics(new MicChoice.Dev(1, MicChoice.BUILTIN_MIC, "SM-S928N"), new MicChoice.Dev(9, MicChoice.BLUETOOTH_SCO, "Buds"));
+        List<TileGrid.Tile> ts = tiles(new PhoneDeckState.Builder().mic("7:Buds", l)).mic();
+        assertEquals(List.of("mic:use:builtin", "mic:use:7:Buds", "mic:use:mute"), ids(ts));
+        assertEquals("블루투스 · Buds", ts.get(1).label);
+        assertTrue(ts.get(1).on);
+        assertFalse(ts.get(0).on);
+    }
+
+    @Test void 고른_마이크가_빠지면_흐리게_남는다() {
+        List<MicChoice.Entry> l = mics(new MicChoice.Dev(1, MicChoice.BUILTIN_MIC, ""));
+        List<TileGrid.Tile> ts = tiles(new PhoneDeckState.Builder().mic("7:Buds", l)).mic();
+        assertEquals(List.of("mic:use:builtin", "mic:use:7:Buds", "mic:use:mute"), ids(ts));
+        assertTrue(ts.get(1).dim && ts.get(1).on);
+        assertEquals("없음 — 폰 마이크로", ts.get(1).sub);
+        assertEquals(2, tiles(new PhoneDeckState.Builder().mic("mute", l)).mic().size(), "무음을 고르면 흐린 타일 없음");
+    }
+
+    @Test void 카메라_페이지는_카메라_끄기_가로_세로() {
+        List<CameraList.Entry> l = CameraList.list(List.of(new CameraList.Cam("0", 1, 24), new CameraList.Cam("1", 0, 26), new CameraList.Cam("2", 1, 13)));
+        List<TileGrid.Tile> ts = tiles(new PhoneDeckState.Builder().camera("front", "landscape", l)).camera();
+        assertEquals(List.of("camera:use:front", "camera:use:back", "camera:use:back:ultrawide", "camera:use:off", "camera:landscape", "camera:portrait"), ids(ts));
+        assertTrue(ts.get(0).on); assertFalse(ts.get(1).on);
+        assertTrue(ts.get(4).on); assertFalse(ts.get(5).on);
+        assertEquals("후면 초광각", ts.get(2).label);
+        ts = tiles(new PhoneDeckState.Builder().camera("off", "portrait", l)).camera();
+        assertTrue(ts.get(3).on);
+        assertTrue(ts.get(5).on);
+        assertEquals("720×1280", ts.get(5).sub);
+        ts = tiles(new PhoneDeckState.Builder().camera("usb", "landscape", l)).camera();
+        assertEquals("camera:use:usb", ts.get(3).id, "빠진 USB 카메라는 끄기 앞에 흐리게");
+        assertTrue(ts.get(3).dim);
+    }
+
+    @Test void 모든_페이지의_타일에_아이콘이_있다() {
+        // 12-09 리뷰: 편집 도구가 사용자 영역 글리프를 날려 우분투·문라이트·홈·마우스·키보드 아이콘이 빈 문자열로 커밋됐다
+        List<MicChoice.Entry> m = mics(new MicChoice.Dev(1, MicChoice.BUILTIN_MIC, "SM-S928N"));
+        List<CameraList.Entry> c = CameraList.list(List.of(new CameraList.Cam("0", 1, 24), new CameraList.Cam("1", 0, 26)));
+        PhoneDeckTiles.Tiles ts = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC").mic("usb", m).camera("usb", "landscape", c));
+        List<TileGrid.Tile> all = new ArrayList<>();
+        all.addAll(ts.home()); all.addAll(ts.desktop()); all.addAll(ts.moonCapture()); all.addAll(ts.mic()); all.addAll(ts.camera());
+        for (TileGrid.Tile t : all) assertFalse(t.icon == null || t.icon.isEmpty(), t.id + " 아이콘이 비었다");
+    }
+
+    @Test void 아이콘_글리프_코드포인트() {
+        // Font Awesome (Nerd 글꼴): 옛 PhoneDeck 의 값 그대로
+        assertEquals(0xF31B, PhoneDeckTiles.I_UBUNTU.codePointAt(0));
+        assertEquals(0xF11B, PhoneDeckTiles.I_MOON.codePointAt(0));
+        assertEquals(0xF015, PhoneDeckTiles.I_HOME.codePointAt(0));
+        assertEquals(0xF245, PhoneDeckTiles.I_MOUSE.codePointAt(0));
+        assertEquals(0xF11C, PhoneDeckTiles.I_KEYBOARD.codePointAt(0));
+        assertEquals(0xF011, PhoneDeckTiles.I_POWER.codePointAt(0));
+        assertEquals(0xF02FD, PhoneDeckTiles.I_INFO.codePointAt(0));
+        assertEquals(0xF0002, PhoneDeckTiles.I_WIRELESS.codePointAt(0));
+    }
+
+    @Test void 마이크_카메라_목록은_그_페이지가_보일_때만() {
+        PhoneDeckTiles.Tiles ts = tiles(new PhoneDeckState.Builder());
+        assertEquals(null, ts.mic());
+        assertEquals(null, ts.camera());
+    }
+
+    @Test void 고르기_타일을_누르면_설정_키와_받는_값을_저장() {
+        List<CameraList.Entry> l = CameraList.list(List.of(new CameraList.Cam("0", 1, 24), new CameraList.Cam("1", 0, 26),
+                new CameraList.Cam("2", 1, 13), new CameraList.Cam("3", 1, 72), new CameraList.Cam("100", 2, 0)));
+        for (TileGrid.Tile t : tiles(new PhoneDeckState.Builder().camera("front", "landscape", l)).camera()) {
+            PhoneDeckTiles.Action a = new PhoneDeckTiles().press(t);
+            assertEquals(PhoneDeckTiles.Action.Kind.PICK, a.kind(), t.id);
+            if (a.key().equals(DeckSettings.CAMERA_FACING)) assertTrue(DeckSettings.cameraKey(a.value()), a.value());
+            else assertEquals(a.value(), ((DeckSettings.Choice) DeckSettings.item(a.key())).pick(a.value()));
+        }
+        List<MicChoice.Entry> m = mics(new MicChoice.Dev(1, MicChoice.BUILTIN_MIC, ""), new MicChoice.Dev(4, MicChoice.USB_HEADSET, "USB Audio"));
+        for (TileGrid.Tile t : tiles(new PhoneDeckState.Builder().mic("builtin", m)).mic()) {
+            PhoneDeckTiles.Action a = new PhoneDeckTiles().press(t);
+            assertEquals(DeckSettings.MIC_DEVICE, a.key());
+            assertTrue(DeckSettings.micKey(a.value()), a.value());
+        }
+        List<TileGrid.Tile> cams = tiles(new PhoneDeckState.Builder().camera("front", "landscape", l)).camera();
+        assertEquals(PhoneDeckTiles.Action.pick(DeckSettings.CAMERA_ORIENTATION, "portrait"), press(cams, "camera:portrait"));
+        assertEquals(PhoneDeckTiles.Action.pick(DeckSettings.CAMERA_FACING, "back"), press(cams, "camera:use:back"));
+    }
+
+    // ================= 지금 페이지 (#102) =================
+    @Test void 시작_페이지는_모니터_앱의_페이지() {
+        // ADR-0031 결정 1: 처음 모니터 앱은 데스크탑
+        assertEquals(PhoneDeckTiles.Page.DESKTOP, PhoneDeckTiles.startPage(new Session(null).monitorApp()));
+        assertEquals(PhoneDeckTiles.Page.DESKTOP, PhoneDeckTiles.startPage(MonitorApp.DESKTOP));
+        // #153 브라우저 타일, #412 ② 모니터 터미널: 옛 도구가 보내도 데스크탑과 그 페이지
+        assertEquals(PhoneDeckTiles.Page.DESKTOP, PhoneDeckTiles.startPage(MonitorApp.of("browser")));
+        assertEquals(PhoneDeckTiles.Page.DESKTOP, PhoneDeckTiles.startPage(MonitorApp.of("terminal")));
+        assertEquals(PhoneDeckTiles.Page.HOME, PhoneDeckTiles.startPage(MonitorApp.MOONLIGHT));
+    }
+
+    @Test void 뒤로는_데스크탑_아래_페이지면_데스크탑_나머지는_홈() {
+        PhoneDeckTiles deck = new PhoneDeckTiles();
+        assertEquals(PhoneDeckTiles.Page.HOME, deck.page(), "처음은 홈");
+        assertEquals(null, deck.back(), "홈에서는 뒤로 갈 곳이 없다");
+        for (PhoneDeckTiles.Page p : new PhoneDeckTiles.Page[]{PhoneDeckTiles.Page.AUDIO, PhoneDeckTiles.Page.MIC, PhoneDeckTiles.Page.CAMERA}) {
+            deck.go(p);
+            assertEquals(p, deck.page());
+            assertEquals(PhoneDeckTiles.Page.DESKTOP, deck.back(), p.name());
+        }
+        for (PhoneDeckTiles.Page p : new PhoneDeckTiles.Page[]{PhoneDeckTiles.Page.DESKTOP, PhoneDeckTiles.Page.MOONLIGHT, PhoneDeckTiles.Page.MONITOR}) {
+            deck.go(p);
+            assertEquals(PhoneDeckTiles.Page.HOME, deck.back(), p.name());
+        }
+        assertEquals("우분투 데스크탑", PhoneDeckTiles.title(PhoneDeckTiles.Page.DESKTOP));
+        assertEquals("모니터", PhoneDeckTiles.title(PhoneDeckTiles.Page.MONITOR));
+        assertEquals("Pocketop", PhoneDeckTiles.title(PhoneDeckTiles.Page.HOME));
+    }
+
+    // ================= 누름 → 할 일 =================
+    /** 이 묶음의 페이지 타일 중 그 id 를 눌렀을 때 할 일 */
+    private static PhoneDeckTiles.Action press(List<TileGrid.Tile> page, String id) {
+        for (TileGrid.Tile t : page) if (t.id.equals(id)) return new PhoneDeckTiles().press(t);
+        throw new AssertionError("타일 없음: " + id + " in " + ids(page));
+    }
+
+    @Test void 홈_타일을_누르면_앱을_띄우고_그_페이지로() {
+        List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder()).home();
+        assertEquals(PhoneDeckTiles.Action.open(MonitorApp.DESKTOP, PhoneDeckTiles.Page.DESKTOP), press(home, "ubuntu"));
+        assertEquals(PhoneDeckTiles.Action.open(MonitorApp.MOONLIGHT, PhoneDeckTiles.Page.MOONLIGHT), press(home, "moonlight"));
+        assertEquals(PhoneDeckTiles.Action.page(PhoneDeckTiles.Page.MONITOR), press(home, "monitor"));
+        assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.PHONE_TERMINAL), press(home, "phoneterm"));
+        assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.WIRELESS), press(home, "wireless"));
+        assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.QUIT_DECK), press(home, "deckquit"));
+    }
+
+    @Test void 우분투가_없어_흐린_데스크탑_타일은_눌러도_아무_일_없다() {
+        // 부제가 알린다 (#303). 무선 디버깅은 흐려도 누르면 켠다 (#499)
+        List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().headline(new PhoneHeadline.State(false, PhoneHeadline.Guest.MISSING,
+                io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false)).wireless(false)).home();
+        assertEquals(PhoneDeckTiles.Action.NONE, press(home, "ubuntu"));
+        assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.WIRELESS), press(home, "wireless"));
+    }
+}

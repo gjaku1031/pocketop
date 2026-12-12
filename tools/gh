@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""gh 를 대신 불러, GitHub 에 올릴 글에 개인 정보가 있으면 올리지 않는다 (#5). 쓰는 법은 gh 와 같다.
+
+  tools/gh issue comment 5 -R <저장소> --body-file 글.md
+
+인자의 글(제목·본문·라벨·브랜치 이름)과 본문 파일을 tools/privacy-check --require-values 로 본다.
+저장소 이름(-R)·담당자(-a)·api 의 주소는 올리는 글이 아니라 보지 않는다.
+글을 미리 볼 수 없는 길(편집기, 브라우저, 커밋에서 채우기)은 거부한다.
+"""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+CHECK = Path(__file__).resolve().with_name("privacy-check")
+FILE_FLAGS = {"--body-file", "--notes-file", "--input"}
+NOT_TEXT = {"-R", "--repo", "-a", "--assignee", "--add-assignee", "--remove-assignee"}
+UNSEEN = {"-e", "--editor", "-w", "--web", "-f", "--fill", "--fill-first", "--fill-verbose", "--recover", "-T", "--template",
+          "--generate-notes", "--notes-from-tag"}
+READS = {"view", "list", "status", "checks", "diff", "checkout", "download", "watch"}  # 올리는 글이 없다
+
+
+def refuse(why):
+    print(f"tools/gh: 올리지 않았다. {why}", file=sys.stderr)
+    sys.exit(1)
+
+
+def texts(args):
+    """(올릴 글들, 표준 입력에서 읽은 것 또는 None)"""
+    api = args[:1] == ["api"]
+    found, stdin = [], None
+    rest = iter(args[1:] if api else args[2:])
+    endpoint_seen = not api
+
+    def read(path):
+        nonlocal stdin
+        if path == "-":
+            stdin = sys.stdin.buffer.read() if stdin is None else stdin
+            return stdin.decode("utf-8", "replace")
+        try:
+            return Path(path).read_text(encoding="utf-8", errors="replace")
+        except OSError as e:
+            refuse(f"본문 파일을 읽지 못했다: {type(e).__name__}")
+
+    for arg in rest:
+        flag, eq, value = arg.partition("=") if arg.startswith("--") else (arg, "", "")
+        if not arg.startswith("--") and re.match(r"-[A-Za-z].", arg):  # -F글.md 처럼 붙여 쓴 짧은 깃발
+            flag, eq, value = arg[:2], "=", arg[2:].removeprefix("=")
+        if not api and flag in UNSEEN:
+            refuse(f"{flag} 는 올릴 글을 미리 볼 수 없다. --title 과 --body-file 로 준다")
+        if flag in NOT_TEXT:
+            if not eq:
+                next(rest, None)
+        elif flag in FILE_FLAGS or flag == "-F" and not api:
+            found.append(read(value if eq else next(rest, "")))
+        elif api and flag in ("-F", "--field"):
+            value = value if eq else next(rest, "")
+            found.append(value)
+            if "=@" in value:
+                found.append(read(value.partition("=@")[2]))
+        elif not arg.startswith("-") and not endpoint_seen:
+            endpoint_seen = True
+        else:
+            found.append(value if eq else arg)
+    return found, stdin
+
+
+def main():
+    args = sys.argv[1:]
+    stdin = None
+    if len(args) > 1 and not (args[0] != "api" and args[1] in READS):
+        if args[0] in ("issue", "pr") and args[1] in ("create", "comment"):
+            if not any(re.match(r"(--body|--body-file)(=|$)|-[bF]", a) for a in args):
+                refuse("본문이 없으면 gh 가 편집기를 연다. --body-file 로 준다")
+        found, stdin = texts(args)
+        text = "\n".join(found)
+        if text.strip():
+            r = subprocess.run([sys.executable, str(CHECK), "--require-values", "--stdin"], input=text.encode())
+            if r.returncode:
+                refuse("위 줄을 고친다 (줄 번호는 인자의 글과 본문 파일을 차례로 이은 것)")
+    if stdin is None:
+        os.execvp("gh", ["gh", *args])
+    sys.exit(subprocess.run(["gh", *args], input=stdin).returncode)
+
+
+if __name__ == "__main__":
+    main()

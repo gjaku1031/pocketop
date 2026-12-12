@@ -1,0 +1,159 @@
+package io.github.gjaku1031.pocketop.connectrace;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+
+/** 클립보드 문 (#407): 토큰을 아는 쪽끼리만 글이 오가고, 상주는 받은 글을 넣기만 한다 */
+class ClipDoorTest {
+    private final List<String> put = new ArrayList<>();
+    private final ClipDoor.Setter setter = t -> { put.add(t); return null; };
+
+    /** 127.0.0.1 에서 상주 한 연결과 Deck 한 번 보내기를 맞붙인다. [Deck 쪽 답, 상주 쪽 결과] */
+    private String[] exchange(String serverToken, String clientToken, String text, ClipDoor.Setter s) throws Exception {
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            CompletableFuture<String> server = CompletableFuture.supplyAsync(() -> {
+                try (Socket c = ss.accept()) {
+                    c.setSoTimeout(3000);
+                    return ClipDoor.serve(c.getInputStream(), c.getOutputStream(), serverToken, s, () -> { });
+                } catch (IOException e) { return "IOException " + e.getMessage(); }
+            });
+            String client;
+            try (Socket c = new Socket(InetAddress.getLoopbackAddress(), ss.getLocalPort())) {
+                c.setSoTimeout(3000);
+                client = ClipDoor.send(c.getInputStream(), c.getOutputStream(), clientToken, text);
+            } catch (IOException e) { client = "IOException " + e.getMessage(); }
+            return new String[]{client, server.get(5, TimeUnit.SECONDS)};
+        }
+    }
+
+    @Test void 토큰이_맞으면_글이_그대로_간다() throws Exception {
+        String token = ClipDoor.newToken();
+        String[] r = exchange(token, token, "한글 😀 line\nend", setter);
+        assertNull(r[0]);
+        assertEquals("넣음 " + "한글 😀 line\nend".getBytes("UTF-8").length + "바이트", r[1]);
+        assertEquals(List.of("한글 😀 line\nend"), put);
+    }
+
+    @Test void 토큰을_모르는_앱은_넣지_못한다() throws Exception {
+        String[] r = exchange(ClipDoor.newToken(), ClipDoor.newToken(), "남의 글", setter);
+        assertEquals("거절: 토큰이 맞지 않음", r[1]);
+        assertTrue(r[0].startsWith("IOException"), r[0]);   // 상주가 끊는다
+        assertEquals(List.of(), put);
+    }
+
+    @Test void 상주가_넣지_못하면_까닭이_Deck_에_온다() throws Exception {
+        String token = ClipDoor.newToken();
+        String[] r = exchange(token, token, "글", t -> "setPrimaryClip 이 SecurityException 를 던짐");
+        assertEquals("상주가 넣지 못함: setPrimaryClip 이 SecurityException 를 던짐", r[0]);
+    }
+
+    @Test void 상주를_흉내내는_것에는_글을_보내지_않는다() throws Exception {
+        // 상주가 죽은 뒤 그 포트를 다른 앱이 잡았다: 토큰을 모르니 증명을 못 하고, Deck 은 길이·글을 보내지 않는다
+        String token = ClipDoor.newToken();
+        java.io.ByteArrayOutputStream sent = new java.io.ByteArrayOutputStream();
+        InputStream fake = new java.io.ByteArrayInputStream(
+                ("DECKCLIP1 00112233445566778899aabbccddeeff\n" + "0".repeat(64) + "\n").getBytes("UTF-8"));
+        String r = ClipDoor.send(fake, sent, token, "비밀번호");
+        assertTrue(r.startsWith("상주를 확인하지 못함"), r);
+        assertEquals(1, sent.toString("UTF-8").split("\n").length, "nonce·증명 한 줄만 보냈다");
+        assertTrue(!sent.toString("UTF-8").contains("비밀번호"));
+    }
+
+    @Test void 상주가_아닌_것이_답하면_멈춘다() throws IOException {
+        OutputStream sink = new java.io.ByteArrayOutputStream();
+        String r = ClipDoor.send(new java.io.ByteArrayInputStream("HTTP/1.1 400\n".getBytes("UTF-8")), sink, "t", "글");
+        assertEquals("상주가 아닌 것이 답함", r);
+    }
+
+    /** 상주 한 연결에 손으로 짠 Deck 쪽을 붙인다: client 가 소켓 스트림으로 말하고, 상주 쪽 결과를 돌려준다 */
+    private String serveAgainst(String token, ClientScript client) throws Exception {
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            CompletableFuture<String> server = CompletableFuture.supplyAsync(() -> {
+                try (Socket c = ss.accept()) {
+                    ClipDoor.Deadline d = new ClipDoor.Deadline(c, 1000);
+                    return ClipDoor.serve(d.in(), c.getOutputStream(), token, setter, () -> d.extend(1000));
+                } catch (IOException e) { return "IOException " + e.getClass().getSimpleName(); }
+            });
+            try (Socket c = new Socket(InetAddress.getLoopbackAddress(), ss.getLocalPort())) {
+                c.setSoTimeout(5000);
+                client.talk(new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8")), c.getOutputStream());
+            } catch (IOException e) {
+                // 상주가 끊었다
+            }
+            return server.get(5, TimeUnit.SECONDS);
+        }
+    }
+
+    interface ClientScript { void talk(java.io.BufferedReader in, OutputStream out) throws Exception; }
+
+    private static void line(OutputStream out, String s) throws IOException { out.write((s + "\n").getBytes("UTF-8")); out.flush(); }
+
+    @Test void 예전_연결의_증명을_다시_보내도_받지_않는다() throws Exception {
+        // 재생: 지난 연결에서 엿본 Deck 의 증명 줄은 그 연결의 상주 nonce 에 묶여 있다
+        String token = ClipDoor.newToken();
+        String old = "00112233445566778899aabbccddeeff " + ClipDoor.mac(token, "c" + "ffeeddccbbaa99887766554433221100");
+        String r = serveAgainst(token, (in, out) -> { in.readLine(); line(out, old); in.readLine(); });
+        assertEquals("거절: 토큰이 맞지 않음", r);
+        assertEquals(List.of(), put);
+    }
+
+    @Test void 인증_뒤_이상한_길이는_넣지_않는다() throws Exception {
+        String token = ClipDoor.newToken();
+        for (String len : new String[]{"abc", "-5", String.valueOf(ClipDoor.MAX_BYTES + 1)}) {
+            String r = serveAgainst(token, (in, out) -> {
+                String nonce = in.readLine().split(" ")[1];
+                line(out, "00112233445566778899aabbccddeeff " + ClipDoor.mac(token, "c" + nonce));
+                in.readLine();
+                line(out, len);
+                in.readLine();
+            });
+            assertTrue(r.startsWith("거절: "), len + " → " + r);
+        }
+        assertEquals(List.of(), put);
+    }
+
+    @Test void 느리게_보내는_쪽은_인증_시한에_끊긴다() throws Exception {
+        // 한 바이트씩 0.3초마다: 읽을 때마다의 시한(소켓 timeout)으로는 끊기지 않지만 전체 시한(1초)에 끊긴다
+        String token = ClipDoor.newToken();
+        long t0 = System.nanoTime();
+        String r = serveAgainst(token, (in, out) -> {
+            in.readLine();
+            for (int i = 0; i < 20; i++) { out.write('0'); out.flush(); Thread.sleep(300); }
+        });
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        assertEquals("IOException SocketTimeoutException", r);
+        assertTrue(ms < 3000, ms + "ms");
+        assertEquals(List.of(), put);
+    }
+
+    @Test void 커널_표에서_상대_쪽_소켓의_uid_를_찾는다() {
+        // /proc/net/tcp6 모양: 상주(셸 2000)가 받은 쪽 줄과 Deck(10051)이 건 쪽 줄. 상주 포트 0x9C40=40000, Deck 포트 0xD431=54321
+        String t = "  sl  local_address                         remote_address                        st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
+                + "   0: 0000000000000000FFFF00000100007F:9C40 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000  2000        0 1 1\n"
+                + "   1: 0000000000000000FFFF00000100007F:9C40 0000000000000000FFFF00000100007F:D431 01 00000000:00000000 00:00000000 00000000  2000        0 2 1\n"
+                + "   2: 0000000000000000FFFF00000100007F:D431 0000000000000000FFFF00000100007F:9C40 01 00000000:00000000 00:00000000 00000000 10051        0 3 1\n";
+        assertEquals(10051, ClipDoor.peerUid(t, 54321, 40000));
+        assertEquals(-1, ClipDoor.peerUid(t, 11111, 40000));
+        assertEquals(-1, ClipDoor.peerUid("", 54321, 40000));
+    }
+
+    @Test void 너무_큰_글은_문을_쓰지_않는다() throws IOException {
+        String big = "a".repeat(ClipDoor.MAX_BYTES + 1);
+        String r = ClipDoor.send(new java.io.ByteArrayInputStream(new byte[0]), new java.io.ByteArrayOutputStream(), "t", big);
+        assertTrue(r.startsWith("글이 커서"), r);
+    }
+}

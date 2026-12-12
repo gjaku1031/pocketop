@@ -1,0 +1,189 @@
+Deck: 상류에 없는 Deck 의 고침 (이전 저장소 #420). 게스트 프로그램이 폰 카메라를 웹캠으로 보도록 가짜 V4L2 캡처 장치 /dev/video0 을 둔다.
+코드는 tools/hook-build/deck/camera.c 에 따로 있고 build-hook.sh 가 hook/deck/camera.c 로 넣는다. 이 패치는 부르는 줄만 단다:
+open·openat(가짜 장치·가린 V4L2 자리), stat 계열·fstat·statx·realpath(가짜 장치는 문자 장치, 가린 자리는 없음: Chromium 은 stat 으로 장치를 거른다),
+fopen(가린 자리, Chromium 이 /sys 이름을 fopen 으로 읽는다), opendir(/dev 에 video0 만), close(앱 연결 닫기). 시험은 test/camera-test.sh.
+상류(DroidDeck)가 같은 일을 하게 되면 이 패치와 deck/camera.c 를 지우고 상류 것을 쓴다.
+
+diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
+index 90a6c90..5aff273 100644
+--- a/tools/nativeguest/ddnatv-hook.c
++++ b/tools/nativeguest/ddnatv-hook.c
+@@ -74,6 +74,7 @@
+ #include "hook/hardlinks.c"
+ #include "hook/signals.c"
+ #include "hook/setup.c"
++#include "hook/deck/camera.c" // Deck: 가짜 V4L2 카메라 /dev/video0, 파일은 tools/hook-build/deck/camera.c (#420)
+ #include "hook/files.c"
+ #include "hook/fileops.c"
+ #include "hook/rawtrap.c" // Deck: Bun 이 직접 부르는 경로 시스템 콜의 덫 (이전 저장소 #308)
+diff --git a/tools/nativeguest/hook/files.c b/tools/nativeguest/hook/files.c
+index 37a8a85..a107f25 100644
+--- a/tools/nativeguest/hook/files.c
++++ b/tools/nativeguest/hook/files.c
+@@ -202,6 +202,8 @@ int open(const char *pathname, int flags, ...) {
+     static int (*orig_open)(const char *, int, ...) = NULL;
+     if (!orig_open) orig_open = (int (*)(const char *, int, ...))dlsym(RTLD_NEXT, "open");
+     init_ddnatv_hook();
++    int camera_fd = ddnatv_camera_open(pathname, flags); // Deck: 가짜 V4L2 카메라 (이전 저장소 #420)
++    if (camera_fd != -2) return camera_fd;
+     char exe_buf[PATH_MAX];
+     if (is_proc_self_exe(pathname)) {
+         if (g_real_exe[0] != '\0') {
+@@ -236,6 +238,8 @@ int openat(int dirfd, const char *pathname, int flags, ...) {
+     if (!orig_openat) orig_openat = (int (*)(int, const char *, int, ...))dlsym(RTLD_NEXT, "openat");
+     init_ddnatv_hook();
+     DDNATV_AT_REMAP(dirfd, pathname);
++    int camera_fd = ddnatv_camera_open(pathname, flags); // Deck: 가짜 V4L2 카메라 (이전 저장소 #420)
++    if (camera_fd != -2) return camera_fd;
+     char exe_buf[PATH_MAX];
+     if (is_proc_self_exe(pathname)) {
+         if (g_real_exe[0] != '\0') {
+@@ -394,6 +398,7 @@ int fchmodat2(int dirfd, const char *pathname, mode_t mode, int flags) {
+ FILE *fopen(const char *pathname, const char *mode) {
+     static FILE *(*orig_fopen)(const char *, const char *) = NULL;
+     if (!orig_fopen) orig_fopen = (FILE *(*)(const char *, const char *))dlsym(RTLD_NEXT, "fopen");
++    if (ddnatv_camera_hidden(pathname)) return NULL; // Deck: 가린 V4L2 자리 /sys/class/video4linux… 는 없음 (이전 저장소 #420)
+     if (mode && mode[0] == 'r' && !strchr(mode, '+')) {
+         int status_fd = open_proc_status(pathname, O_RDONLY | (strchr(mode, 'e') ? O_CLOEXEC : 0));
+         if (status_fd >= 0) return fdopen(status_fd, mode);
+@@ -591,13 +596,17 @@ DIR *opendir(const char *name) {
+     if (!orig_opendir) orig_opendir = (DIR *(*)(const char *))dlsym(RTLD_NEXT, "opendir");
+     char buf[PATH_MAX];
+     const char *target = rewrite_path_follow(name, buf, sizeof(buf));
+-    return orig_opendir(target);
++    DIR *dir = orig_opendir(target);
++    if (!dir) dir = ddnatv_camera_dir_fallback(name, orig_opendir); // Deck: /dev 를 못 읽는 기기 (이전 저장소 #420)
++    ddnatv_camera_dir_opened(name, dir); // Deck: /dev 에 가짜 카메라 video0 만 보인다 (이전 저장소 #420)
++    return dir;
+ }
+ 
+ // Hook stat
+ int stat(const char *pathname, struct stat *statbuf) {
+     static int (*orig_stat)(const char *, struct stat *) = NULL;
+     if (!orig_stat) orig_stat = (int (*)(const char *, struct stat *))dlsym(RTLD_NEXT, "stat");
++    DDNATV_CAMERA_STAT(pathname, statbuf); // Deck: 가짜 V4L2 카메라는 문자 장치, 가린 자리는 없음 (이전 저장소 #420)
+     char buf[PATH_MAX];
+     const char *target = rewrite_path_follow(pathname, buf, sizeof(buf));
+     int ret = orig_stat ? orig_stat(target, statbuf) : -1;
+@@ -614,6 +623,7 @@ int stat(const char *pathname, struct stat *statbuf) {
+ int lstat(const char *pathname, struct stat *statbuf) {
+     static int (*orig_lstat)(const char *, struct stat *) = NULL;
+     if (!orig_lstat) orig_lstat = (int (*)(const char *, struct stat *))dlsym(RTLD_NEXT, "lstat");
++    DDNATV_CAMERA_STAT(pathname, statbuf); // Deck: 가짜 V4L2 카메라는 문자 장치, 가린 자리는 없음 (이전 저장소 #420)
+     char buf[PATH_MAX];
+     const char *target = rewrite_path(pathname, buf, sizeof(buf));
+     int ret = orig_lstat ? orig_lstat(target, statbuf) : -1;
+@@ -646,6 +656,7 @@ int lstat(const char *pathname, struct stat *statbuf) {
+ int fstatat(int dirfd, const char *pathname, struct stat *statbuf, int flags) {
+     static int (*orig_fstatat)(int, const char *, struct stat *, int) = NULL;
+     if (!orig_fstatat) orig_fstatat = (int (*)(int, const char *, struct stat *, int))dlsym(RTLD_NEXT, "fstatat");
++    DDNATV_CAMERA_STATAT(dirfd, pathname, statbuf, flags); // Deck: 가짜 V4L2 카메라는 문자 장치, 가린 자리는 없음 (이전 저장소 #420)
+     DDNATV_AT_REMAP(dirfd, pathname);
+     char buf[PATH_MAX];
+     const char *target = (pathname && pathname[0] == '/') ? ((flags & AT_SYMLINK_NOFOLLOW) ? rewrite_path : rewrite_path_follow)(pathname, buf, sizeof(buf)) : pathname;
+@@ -679,6 +690,7 @@ int fstatat(int dirfd, const char *pathname, struct stat *statbuf, int flags) {
+ int fstat(int fd, struct stat *statbuf) {
+     static int (*orig_fstat)(int, struct stat *) = NULL;
+     if (!orig_fstat) orig_fstat = (int (*)(int, struct stat *))dlsym(RTLD_NEXT, "fstat");
++    DDNATV_CAMERA_FSTAT(fd, statbuf); // Deck: 가짜 V4L2 카메라는 문자 장치, 가린 자리는 없음 (이전 저장소 #420)
+     int ret = orig_fstat ? orig_fstat(fd, statbuf) : -1;
+     if (ret == 0) apply_stat_emulation(statbuf);
+     return ret;
+@@ -690,6 +702,7 @@ int fstat(int fd, struct stat *statbuf) {
+ int __xstat(int ver, const char *pathname, struct stat *statbuf) {
+     static int (*orig___xstat)(int, const char *, struct stat *) = NULL;
+     if (!orig___xstat) orig___xstat = (int (*)(int, const char *, struct stat *))dlsym(RTLD_NEXT, "__xstat");
++    DDNATV_CAMERA_STAT(pathname, statbuf); // Deck: 가짜 V4L2 카메라는 문자 장치, 가린 자리는 없음 (이전 저장소 #420)
+     if (!orig___xstat) return stat(pathname, statbuf);
+     char buf[PATH_MAX];
+     int ret = orig___xstat(ver, rewrite_path_follow(pathname, buf, sizeof(buf)), statbuf);
+@@ -700,6 +713,7 @@ int __xstat(int ver, const char *pathname, struct stat *statbuf) {
+ int __xstat64(int ver, const char *pathname, struct stat64 *statbuf) {
+     static int (*orig___xstat64)(int, const char *, struct stat64 *) = NULL;
+     if (!orig___xstat64) orig___xstat64 = (int (*)(int, const char *, struct stat64 *))dlsym(RTLD_NEXT, "__xstat64");
++    DDNATV_CAMERA_STAT(pathname, statbuf); // Deck: 가짜 V4L2 카메라는 문자 장치, 가린 자리는 없음 (이전 저장소 #420)
+     if (!orig___xstat64) return stat(pathname, (struct stat *)statbuf);
+     char buf[PATH_MAX];
+     int ret = orig___xstat64(ver, rewrite_path_follow(pathname, buf, sizeof(buf)), statbuf);
+@@ -710,6 +724,7 @@ int __xstat64(int ver, const char *pathname, struct stat64 *statbuf) {
+ int __lxstat(int ver, const char *pathname, struct stat *statbuf) {
+     static int (*orig___lxstat)(int, const char *, struct stat *) = NULL;
+     if (!orig___lxstat) orig___lxstat = (int (*)(int, const char *, struct stat *))dlsym(RTLD_NEXT, "__lxstat");
++    DDNATV_CAMERA_STAT(pathname, statbuf); // Deck: 가짜 V4L2 카메라는 문자 장치, 가린 자리는 없음 (이전 저장소 #420)
+     if (!orig___lxstat) return lstat(pathname, statbuf);
+     char buf[PATH_MAX];
+     int ret = orig___lxstat(ver, rewrite_path(pathname, buf, sizeof(buf)), statbuf);
+@@ -720,6 +735,7 @@ int __lxstat(int ver, const char *pathname, struct stat *statbuf) {
+ int __lxstat64(int ver, const char *pathname, struct stat64 *statbuf) {
+     static int (*orig___lxstat64)(int, const char *, struct stat64 *) = NULL;
+     if (!orig___lxstat64) orig___lxstat64 = (int (*)(int, const char *, struct stat64 *))dlsym(RTLD_NEXT, "__lxstat64");
++    DDNATV_CAMERA_STAT(pathname, statbuf); // Deck: 가짜 V4L2 카메라는 문자 장치, 가린 자리는 없음 (이전 저장소 #420)
+     if (!orig___lxstat64) return lstat(pathname, (struct stat *)statbuf);
+     char buf[PATH_MAX];
+     int ret = orig___lxstat64(ver, rewrite_path(pathname, buf, sizeof(buf)), statbuf);
+@@ -730,6 +746,7 @@ int __lxstat64(int ver, const char *pathname, struct stat64 *statbuf) {
+ int __fxstat(int ver, int fd, struct stat *statbuf) {
+     static int (*orig___fxstat)(int, int, struct stat *) = NULL;
+     if (!orig___fxstat) orig___fxstat = (int (*)(int, int, struct stat *))dlsym(RTLD_NEXT, "__fxstat");
++    DDNATV_CAMERA_FSTAT(fd, statbuf); // Deck: 가짜 V4L2 카메라는 문자 장치, 가린 자리는 없음 (이전 저장소 #420)
+     if (!orig___fxstat) return fstat(fd, statbuf);
+     int ret = orig___fxstat(ver, fd, statbuf);
+     if (ret == 0) apply_stat_emulation(statbuf);
+@@ -739,6 +756,7 @@ int __fxstat(int ver, int fd, struct stat *statbuf) {
+ int __fxstat64(int ver, int fd, struct stat64 *statbuf) {
+     static int (*orig___fxstat64)(int, int, struct stat64 *) = NULL;
+     if (!orig___fxstat64) orig___fxstat64 = (int (*)(int, int, struct stat64 *))dlsym(RTLD_NEXT, "__fxstat64");
++    DDNATV_CAMERA_FSTAT(fd, statbuf); // Deck: 가짜 V4L2 카메라는 문자 장치, 가린 자리는 없음 (이전 저장소 #420)
+     if (!orig___fxstat64) return fstat(fd, (struct stat *)statbuf);
+     int ret = orig___fxstat64(ver, fd, statbuf);
+     if (ret == 0) apply_stat_emulation((struct stat *)statbuf);
+@@ -748,6 +766,7 @@ int __fxstat64(int ver, int fd, struct stat64 *statbuf) {
+ int __fxstatat(int ver, int dirfd, const char *pathname, struct stat *statbuf, int flags) {
+     static int (*orig___fxstatat)(int, int, const char *, struct stat *, int) = NULL;
+     if (!orig___fxstatat) orig___fxstatat = (int (*)(int, int, const char *, struct stat *, int))dlsym(RTLD_NEXT, "__fxstatat");
++    DDNATV_CAMERA_STATAT(dirfd, pathname, statbuf, flags); // Deck: 가짜 V4L2 카메라는 문자 장치, 가린 자리는 없음 (이전 저장소 #420)
+     if (!orig___fxstatat) return fstatat(dirfd, pathname, statbuf, flags);
+     DDNATV_AT_REMAP(dirfd, pathname);
+     char buf[PATH_MAX];
+@@ -760,6 +779,7 @@ int __fxstatat(int ver, int dirfd, const char *pathname, struct stat *statbuf, i
+ int __fxstatat64(int ver, int dirfd, const char *pathname, struct stat64 *statbuf, int flags) {
+     static int (*orig___fxstatat64)(int, int, const char *, struct stat64 *, int) = NULL;
+     if (!orig___fxstatat64) orig___fxstatat64 = (int (*)(int, int, const char *, struct stat64 *, int))dlsym(RTLD_NEXT, "__fxstatat64");
++    DDNATV_CAMERA_STATAT(dirfd, pathname, statbuf, flags); // Deck: 가짜 V4L2 카메라는 문자 장치, 가린 자리는 없음 (이전 저장소 #420)
+     if (!orig___fxstatat64) return fstatat(dirfd, pathname, (struct stat *)statbuf, flags);
+     DDNATV_AT_REMAP(dirfd, pathname);
+     char buf[PATH_MAX];
+@@ -777,6 +797,8 @@ int statx(int dirfd, const char *pathname, int flags, unsigned int mask, struct
+     __asm__ volatile("" : "+r"(pathname), "+r"(statxbuf));
+     static int (*orig_statx)(int, const char *, int, unsigned int, struct statx *) = NULL;
+     if (!orig_statx) orig_statx = (int (*)(int, const char *, int, unsigned int, struct statx *))dlsym(RTLD_NEXT, "statx");
++    int camera_r = ddnatv_camera_statx(dirfd, pathname, flags, statxbuf); // Deck: 가짜 V4L2 카메라는 문자 장치, 가린 자리는 없음 (이전 저장소 #420)
++    if (camera_r != -2) return camera_r;
+     DDNATV_AT_REMAP(dirfd, pathname);
+     char buf[PATH_MAX];
+     const char *target = (pathname && pathname[0] == '/') ? ((flags & AT_SYMLINK_NOFOLLOW) ? rewrite_path : rewrite_path_follow)(pathname, buf, sizeof(buf)) : pathname;
+diff --git a/tools/nativeguest/hook/fileops.c b/tools/nativeguest/hook/fileops.c
+index 56daaad..083c9c8 100644
+--- a/tools/nativeguest/hook/fileops.c
++++ b/tools/nativeguest/hook/fileops.c
+@@ -762,6 +762,8 @@ char *realpath(const char *path, char *resolved_path) {
+         return NULL;
+     }
+     init_ddnatv_hook();
++    char *camera_res = ddnatv_camera_realpath(path, resolved_path); // Deck: 가짜 V4L2 카메라는 그 경로 그대로 (이전 저장소 #420)
++    if (camera_res) return camera_res;
+     if (is_proc_self_exe(path)) {
+         char tmp[PATH_MAX];
+         ssize_t n = handle_proc_self_exe(tmp, sizeof(tmp) - 1);
+diff --git a/tools/nativeguest/hook/net.c b/tools/nativeguest/hook/net.c
+index 69260a4..87e1cde 100644
+--- a/tools/nativeguest/hook/net.c
++++ b/tools/nativeguest/hook/net.c
+@@ -245,6 +245,7 @@ int close(int fd) {
+     clear_dns_redirect(fd);
+     set_chosen_port_fd(fd, 0);
+     forget_proc_root_fd(fd);
++    ddnatv_camera_closed(fd); // Deck: 가짜 V4L2 카메라를 닫으면 앱 연결도 닫는다 (이전 저장소 #420)
+     return orig_close ? orig_close(fd) : -1;
+ }
+ 

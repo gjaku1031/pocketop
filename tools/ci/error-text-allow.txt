@@ -1,0 +1,28 @@
+# 실패 문구 검사(tools/ci/error-text-check.py, #288)의 허용 목록: 예외를 글로 바꾸지만 사용자에게 가지 않는 곳.
+# 한 줄 = '<파일>: <줄(앞뒤 공백 뺀 그대로)>'. 바로 위 주석에 까닭. 코드에서 없어진 줄은 검사가 경고한다 (지운다).
+
+# 디버그 인텐트(adb, debuggable 빌드만)의 답: 개발자가 adb 로 받는 줄이라 원문이 낫다 (docs/DEBUGGING.md)
+android/app/src/main/java/io/github/gjaku1031/pocketop/DebugCommands.java: answer = "실패: " + ex;
+android/app/src/main/java/io/github/gjaku1031/pocketop/DebugWords.java: catch (IllegalArgumentException e) { return "모르는 값: " + e.getMessage() + " (" + GUI_MOUSE_USAGE + ")"; }
+# 디버그 gui "mouse lag" 의 답 (MouseLagProbe 는 그 명령으로만 돈다)
+android/app/src/main/java/io/github/gjaku1031/pocketop/MouseLagProbe.java: line = r.summary() + " | 기록 파일을 쓰지 못함: " + e;
+# 디버그 moon frames 의 답
+android/app/src/main/java/io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java: return line + " | 프레임마다의 기록을 쓰지 못함: " + e;
+
+# 문라이트: Refused 는 AndroidStreamEngine 이 사용자 말로 만든 예외 (그 글만 그대로 보인다)
+android/app/src/main/java/io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java: failure = e.getMessage();
+# 문라이트 text(): 로그 줄에만 쓴다 (화면 글은 #282 부터 StreamFailure)
+android/app/src/main/java/io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java: private static String text(Exception e) { return e.getMessage() != null ? e.getMessage() : e.toString(); }
+# 디버그 인텐트 moon keytime 의 답 (#325): 사용자 화면에 가지 않는다
+android/app/src/main/java/io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java: return "키마다의 기록을 쓰지 못함: " + e;
+# 문라이트 로그 도우미 warn·error 의 몸 (#340): 문라이트 기록 파일에만 쓴다. 호출하는 줄은 검사기가 로그 도우미로 알아본다
+android/app/src/main/java/io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java: private void warn(String line, Throwable e) { Log.w(TAG, line, e); file.add('W', line + " — " + e); }
+android/app/src/main/java/io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java: private void error(String line, Throwable e) { Log.e(TAG, line, e); file.add('E', line + " — " + e); }
+# #407: 셸 길로 폰 클립보드에 넣지 못한 까닭. 로그(DeckClip·DeckConnectRace) 한 줄로만 가고 화면에 보이지 않는다
+android/app/src/main/java/io/github/gjaku1031/pocketop/clip/ShellClip.java: return "상주의 클립보드 문을 모름 (" + e.getClass().getSimpleName() + ")";
+# #407: 위와 같다 (로그 한 줄)
+android/app/src/main/java/io/github/gjaku1031/pocketop/clip/ShellClip.java: return "상주에 닿지 못함 (" + e.getClass().getSimpleName() + ")";
+# #407: 셸 uid 상주의 로그와 Deck 로그로만 간다
+android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java: return "setPrimaryClip 이 " + c.getClass().getSimpleName() + " 를 던짐";
+# #407: 위와 같다 (로그 한 줄)
+android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java: return "IClipboard 를 찾지 못함 (" + e.getClass().getSimpleName() + ")";

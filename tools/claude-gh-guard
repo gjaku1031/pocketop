@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""Claude Code 의 PreToolUse 훅(.claude/settings.json): GitHub 에 글을 올리는 맨 gh 를 막고 tools/gh 로 보낸다 (#5).
+
+표준 입력으로 도구 호출 JSON 을 받는다. 끝 코드 2 면 명령이 돌지 않고 표준 오류의 글이 에이전트에게 간다.
+"""
+import json
+import re
+import sys
+
+START = r"(?:^|[;&|(`]|\b(?:then|do|else|xargs|sudo|env|exec|command)\s)\s*(?:\w+=\S*\s+)*(?:/\S*/)?gh\s+"
+POST = re.compile(START + r"(?:(?:-R|--repo)[ =]\S+\s+)?(?:"
+                  r"(?:issue|pr)\s+(?:create|edit|comment|close|reopen|review|merge)"
+                  r"|release\s+(?:create|edit)|label\s+(?:create|edit)|repo\s+edit|gist\s+(?:create|edit)"
+                  r"|api\b[^\n;|&]*\s(?:-X|--method|-f|-F|--field|--raw-field|--input))", re.M)
+
+command = json.load(sys.stdin).get("tool_input", {}).get("command", "")
+if POST.search(command):
+    print("GitHub 에 글을 올릴 때는 gh 대신 tools/gh 를 쓴다 (인자는 같다). 올리기 전에 개인 정보를 검사한다.", file=sys.stderr)
+    sys.exit(2)

@@ -1,0 +1,261 @@
+package io.github.gjaku1031.pocketop;
+
+import io.github.gjaku1031.pocketop.camera.CameraChoice;
+import io.github.gjaku1031.pocketop.camera.CameraList;
+import io.github.gjaku1031.pocketop.media.MediaInUse;
+import io.github.gjaku1031.pocketop.media.MicChoice;
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.ui.TileGrid;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 폰 덱 타일 (#484, 용어집 '타일'): {@link PhoneDeckState 묶음} → 페이지별 타일, 타일 누름 → 할 일 ({@link Action}).
+ * 지금 보이는 페이지를 쥐고, 뒤로 갈 페이지를 안다. 타일 id 문자열은 이 안쪽만 안다: 짓는 곳과 누르는 곳이 같은 파일이다.
+ * 할 일을 실제로 하는 쪽(뷰·Activity)은 {@code PhoneDeck}, 그리는 쪽은 {@link PhoneDeckPages}.
+ * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
+ */
+final class PhoneDeckTiles {
+    /** '설정' 화면(SETTING_TILES)·설정 패널·백업·로그·머신 페이지는 #303 에서 없앴다 (MCP 로) */
+    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, MONITOR }
+
+    static final String I_POWER = "\uf011", I_SOUND = "\uf028";
+    /** 카메라·마이크와 빗금(골라서 끔): 머리줄과 같은 글리프 ({@link MediaInUse#glyph}, 사용자 12-06) */
+    static final String I_CAMERA = MediaInUse.glyph(MediaInUse.Kind.CAMERA, false),
+            I_CAMERA_OFF = MediaInUse.glyph(MediaInUse.Kind.CAMERA, true),
+            I_MIC = MediaInUse.glyph(MediaInUse.Kind.MIC, false),
+            I_MIC_OFF = MediaInUse.glyph(MediaInUse.Kind.MIC, true);
+    static final String I_UBUNTU = "\uf31b", I_MOON = "\uf11b",
+            I_HOME = "\uf015", I_MOUSE = "\uf245", I_KEYBOARD = "\uf11c";
+    /** ⓘ 모니터 타일 (#464): nf-md-information_outline */
+    static final String I_INFO = "\udb80\udefd";
+    /** 무선 디버깅 타일 (#499): 켜짐 md-access-point-network, 꺼짐 md-access-point-network-off (내장 Nerd 글꼴) */
+    static final String I_WIRELESS = "\udb80\udc02", I_WIRELESS_OFF = "\udb82\udfe1";
+    /** 한 줄의 타일 수 (#464, 사용자 12-08 '한 줄에 셋'): 줄이 늘면 타일을 줄여 다 들어가게. 홈 둘째 줄의 자리가 이 수에 맞춰져 있다 */
+    static final int COLUMNS = 3;
+
+    /** 홈 문라이트 타일의 문라이트 로고 (#318). {@code PhoneDeck} 이 한 번 읽는다 — 단위 시험에서는 null 이라 글자 아이콘으로 그린다 */
+    static android.graphics.Bitmap moonLogo;
+
+    /** 우분투가 없을 때 데스크탑 타일의 부제 (#303). 그 타일은 눌러도 아무 일 없다 */
+    static final String NO_GUEST_SUB = "우분투 없음 — adb 로 설치";
+    /** 우분투는 있는데 데스크탑을 깔지 않았을 때 데스크탑 타일의 부제. 눌러도 아무 일 없다 */
+    static final String NO_DESKTOP_SUB = "데스크탑 없음 — adb 로 설치";
+
+    /** 고르기 타일 id 머리: 마이크 장치, 카메라 장치 (뒤에 열쇠) */
+    private static final String MIC_USE = "mic:use:", CAMERA_USE = "camera:use:";
+
+    /** 지금 보이는 페이지. 묶음을 모으는 쪽은 읽기만 한다 */
+    private Page page = Page.HOME;
+
+    Page page() { return page; }
+
+    /** 그 페이지를 보인다 (뷰는 {@code PhoneDeck.show} 가 바꾼다) */
+    void go(Page p) { page = p; }
+
+    /** 뒤로 갈 페이지: 소리·마이크·카메라는 데스크탑, 데스크탑·문라이트·모니터 정보는 홈. 홈이면 null */
+    Page back() {
+        switch (page) {
+            case DESKTOP: case MOONLIGHT: case MONITOR: return Page.HOME;
+            case AUDIO: case MIC: case CAMERA: return Page.DESKTOP;
+            default: return null;
+        }
+    }
+
+    /** 앱을 켜거나 다시 앞으로 올 때 폰이 보일 페이지: 모니터에 떠 있는 앱의 페이지 (#102) */
+    static Page startPage(MonitorApp app) {
+        return app == MonitorApp.DESKTOP ? Page.DESKTOP : Page.HOME;
+    }
+
+    /** 머리줄 제목 */
+    static String title(Page p) {
+        switch (p) {
+            case DESKTOP: return "우분투 데스크탑";
+            case AUDIO: return "소리";
+            case MIC: return "마이크";
+            case CAMERA: return "카메라";
+            case MOONLIGHT: return "문라이트";
+            case MONITOR: return MonitorSummary.TILE_LABEL;
+            default: return "Pocketop";
+        }
+    }
+
+    /**
+     * 페이지별 타일. 마이크·카메라 페이지는 묶음이 그 목록을 담았을 때(그 페이지가 보일 때)만, 아니면 null
+     * @param moonCapture 문라이트 페이지 위 띠의 잡기 타일
+     */
+    record Tiles(List<TileGrid.Tile> home, List<TileGrid.Tile> moonCapture, List<TileGrid.Tile> desktop,
+                 List<TileGrid.Tile> mic, List<TileGrid.Tile> camera) { }
+
+    /** 묶음 하나로 모든 페이지의 타일을 짓는다 */
+    static Tiles tiles(PhoneDeckState s) {
+        return new Tiles(homeTiles(s), captureTiles(s.mouse, s.keyboard), desktopTiles(s),
+                s.mics == null ? null : micTiles(s.mics, s.micKey),
+                s.cams == null ? null : cameraTiles(s.cams, s.cameraKey, s.orientation));
+    }
+
+    /**
+     * 홈: 기능 셋(폰 터미널 · 우분투 데스크탑 · 문라이트, ADR-0031 결정 8) 한 줄, 둘째 줄에 ⓘ 모니터 (#464) · 무선 디버깅 (#499) · 종료 (#496).
+     * '터미널' 타일(모니터 터미널)은 #412 ② 에서, '설정' 타일(#276)은 없앴다.
+     * 우분투가 없으면 데스크탑 타일은 부제로 알리고 흐리게 (#303)
+     */
+    private static List<TileGrid.Tile> homeTiles(PhoneDeckState s) {
+        List<TileGrid.Tile> hs = new ArrayList<>();
+        // 모니터 없이 폰 화면에서 쓰는 로컬 셸 (#101, 데스크탑이 깨졌을 때 고치는 곳)
+        TileGrid.Tile t = new TileGrid.Tile("phoneterm", io.github.gjaku1031.pocketop.ui.Theme.I_PHONE, "폰 터미널"); hs.add(t);
+        t = new TileGrid.Tile("ubuntu", I_UBUNTU, "우분투 데스크탑"); t.sub = "KDE Plasma"; t.on = s.app == MonitorApp.DESKTOP;
+        if (s.headline.guest.unusable()) { t.sub = NO_GUEST_SUB; t.dim = true; }
+        else if (!s.desktopUsable()) { t.sub = NO_DESKTOP_SUB; t.dim = true; }
+        hs.add(t);
+        t = new TileGrid.Tile("moonlight", I_MOON, "문라이트"); t.sub = s.moonLabel; t.on = s.app == MonitorApp.MOONLIGHT; t.image = moonLogo; hs.add(t);   // 누르면 모니터에 띄우고 폰은 문라이트 페이지 (#229)
+        // 둘째 줄 첫 칸: ⓘ 모니터 (#464 사용자 12-09). 정보 보기용이라 '손으로 누를 것만' 원칙의 예외 (ADR-0026). 누르면 모니터 정보 페이지
+        t = new TileGrid.Tile("monitor", I_INFO, MonitorSummary.TILE_LABEL); t.sub = s.monitor.tileSub(); hs.add(t);
+        // 둘째 줄 가운데: 무선 디버깅 (#499 사용자 12-09). 은행 앱이 막아서 손으로 끄고 켠다. 누르면 확인 없이 뒤집는다. 꺼지면 흐리게 (흐려도 누르면 켠다)
+        t = new TileGrid.Tile("wireless", s.wireless ? I_WIRELESS : I_WIRELESS_OFF, "무선 디버깅"); t.sub = s.wireless ? "켜짐" : "꺼짐"; t.dim = !s.wireless; hs.add(t);
+        // 둘째 줄 셋째 칸: 종료 타일 (#496 사용자 12-09). 데스크탑 페이지의 '데스크탑 끄기'(같은 아이콘)와
+        // 빨간색으로 가른다. 누르면 확인 없이 Deck 을 통째로 끈다 (DeckQuit). 우분투가 없어도 끌 수 있다
+        t = new TileGrid.Tile("deckquit", I_POWER, "종료"); t.color = io.github.gjaku1031.pocketop.ui.Theme.RED; hs.add(t);
+        return hs;
+    }
+
+    /**
+     * 마우스 · 키보드 잡기 타일: 데스크탑 페이지와 문라이트 페이지 위 띠가 같이 쓴다 (#391, ADR-0026 결정 2). 잡기가 꺼지면 문라이트에서
+     * 되돌릴 길이 Ctrl+Alt+Shift+K 뿐이라, 다른 페이지의 키보드 타일을 찾아가야 했다
+     */
+    private static List<TileGrid.Tile> captureTiles(boolean mouseCapture, boolean keyboardCapture) {
+        List<TileGrid.Tile> ts = new ArrayList<>();
+        TileGrid.Tile t = new TileGrid.Tile("mouse", I_MOUSE, "마우스"); t.on = mouseCapture; t.sub = mouseCapture ? "잡음" : "놓음"; ts.add(t);
+        t = new TileGrid.Tile("keyboard", I_KEYBOARD, "키보드"); t.on = keyboardCapture; t.sub = keyboardCapture ? "잡음" : "놓음"; ts.add(t);
+        return ts;
+    }
+
+    /**
+     * 데스크탑 페이지 타일: 홈 · 마우스 · 키보드 · 소리 · 마이크 · 카메라 · 데스크탑 끄기. 데스크탑 로그는 Claude 가 MCP 로 (#303).
+     * 한/영 타일은 없다: 한/영은 단축키로 바꾼다 (#293).
+     * 데스크탑 끄기는 남긴다 (메인 12-07, ADR-0031 결정 2): 끄면 모니터는 '데스크탑 꺼짐' 안내, 우분투 데스크탑 타일로 다시 띄운다.
+     * 마이크·카메라(#420)는 게스트 Chrome 화상회의의 마이크·웹캠이라 데스크탑 페이지에 따로 둔다 (사용자 12-06): 누르면 고르는 페이지,
+     * 부제는 지금 고른 것. '무음'·'끄기' 를 골랐으면 빗금 아이콘
+     */
+    private static List<TileGrid.Tile> desktopTiles(PhoneDeckState s) {
+        boolean micOff = MicChoice.MUTE.equals(s.micKey), cameraOff = CameraList.OFF.equals(s.cameraKey);
+        List<TileGrid.Tile> bs = new ArrayList<>();
+        bs.add(new TileGrid.Tile("home", I_HOME, "홈"));
+        bs.addAll(captureTiles(s.mouse, s.keyboard));
+        TileGrid.Tile t = new TileGrid.Tile("audio", I_SOUND, "소리"); t.sub = s.audioNow == null ? "시스템 기본" : s.audioNow; bs.add(t);
+        t = new TileGrid.Tile("mic", micOff ? I_MIC_OFF : I_MIC, "마이크"); t.sub = micSub(s.micKey, s.headline.media.micNote != null); bs.add(t);
+        t = new TileGrid.Tile("camera", cameraOff ? I_CAMERA_OFF : I_CAMERA, "카메라");
+        t.sub = cameraSub(s.cameraKey, s.orientation, s.headline.media.cameraNote != null); bs.add(t);
+        bs.add(new TileGrid.Tile("desktopquit", I_POWER, "데스크탑 끄기"));
+        return bs;
+    }
+
+    /** 데스크탑 페이지 마이크 타일의 부제: 고른 것 ('폰 마이크', '무음', '블루투스 · Buds'). 빠져서 대신 쓰는 중이면 '… 없음 — 폰 마이크' */
+    private static String micSub(String key, boolean fallback) {
+        return fallback ? MicChoice.label(key) + " 없음 — 폰 마이크" : MicChoice.label(key);
+    }
+
+    /**
+     * 데스크탑 페이지 카메라 타일의 부제: '전면 · 가로', '후면 초광각 · 세로'. 끄기는 방향 없이 '끔'. 빠져서 전면으로 쓰는 중이면 '… 없음 — 전면 · 가로'.
+     * 이름은 카메라 열쇠에서 푼다 ({@link CameraList#label}): 이 페이지는 카메라 목록(Camera2)을 읽지 않는다
+     */
+    private static String cameraSub(String key, String orientation, boolean fallback) {
+        if (CameraList.OFF.equals(key)) return "끔";
+        return CameraList.label(key, java.util.Collections.emptyList()) + (fallback ? " 없음 — 전면" : "") + " · " + ("portrait".equals(orientation) ? "세로" : "가로");
+    }
+
+    /**
+     * 마이크 페이지 (#420, 사용자 12-06): 붙은 입력 장치 전부와 맨 끝 '무음'. 고른 것이 켜진(on) 타일. 고른 장치가 빠져 있으면 그 타일을
+     * 흐리게 남겨 무엇을 골랐는지 보인다 (다시 붙으면 그것으로 돌아간다). 쓰는 중에 바꾸면 바로 바뀐다
+     */
+    private static List<TileGrid.Tile> micTiles(List<MicChoice.Entry> list, String choice) {
+        List<TileGrid.Tile> ts = new ArrayList<>();
+        boolean found = false;
+        for (MicChoice.Entry e : list) {
+            boolean mute = e.key.equals(MicChoice.MUTE);
+            if (mute && !found && !choice.equals(MicChoice.MUTE)) ts.add(missing(MIC_USE + choice, I_MIC, MicChoice.label(choice), "없음 — 폰 마이크로"));
+            TileGrid.Tile t = new TileGrid.Tile(MIC_USE + e.key, mute ? I_MIC_OFF : I_MIC, e.label);
+            t.on = e.key.equals(choice);
+            found |= t.on;
+            if (mute) t.sub = "마이크를 열지 않음";
+            ts.add(t);
+        }
+        return ts;
+    }
+
+    /**
+     * 카메라 페이지 (#420, 사용자 12-06): 열 수 있는 카메라 전부(전면 · 후면 · 후면 초광각 · USB 카메라 …)와 '끄기', 그 뒤 가로 · 세로.
+     * 고른 것이 켜진(on) 타일. 고른 카메라가 빠져 있으면 흐리게 남긴다. 카메라도 가로·세로도 쓰는 중에 바로 (가로·세로는 장치 크기를 그대로 두고 가운데에 넣는다, 다음에 열 때부터 그 크기).
+     * 값은 {@link DeckSettings#CAMERA_FACING}·{@link DeckSettings#CAMERA_ORIENTATION}
+     */
+    private static List<TileGrid.Tile> cameraTiles(List<CameraList.Entry> list, String key, String orientation) {
+        List<TileGrid.Tile> ts = new ArrayList<>();
+        boolean found = false;
+        for (CameraList.Entry e : list) {
+            boolean off = e.key.equals(CameraList.OFF);
+            if (off && !found && !key.equals(CameraList.OFF)) ts.add(missing(CAMERA_USE + key, I_CAMERA, CameraList.label(key, list), "없음 — 전면으로"));
+            TileGrid.Tile t = new TileGrid.Tile(CAMERA_USE + e.key, off ? I_CAMERA_OFF : I_CAMERA, e.label);
+            t.on = e.key.equals(key);
+            found |= t.on;
+            if (off) t.sub = "검은 화면";
+            ts.add(t);
+        }
+        boolean portrait = "portrait".equals(orientation);
+        TileGrid.Tile t = new TileGrid.Tile("camera:landscape", I_CAMERA, "가로"); t.on = !portrait; t.sub = CameraChoice.size(false); ts.add(t);
+        t = new TileGrid.Tile("camera:portrait", I_CAMERA, "세로"); t.on = portrait; t.sub = CameraChoice.size(true); ts.add(t);
+        return ts;
+    }
+
+    // ================= 누름 → 할 일 =================
+    /**
+     * 타일을 누르면 할 일. 하는 쪽은 {@code PhoneDeck}: 페이지 옮기기는 그 페이지를 보이고, 앱 열기는 모니터 앱을 바꾼 뒤 그 페이지,
+     * 고르기({@link Kind#PICK})는 설정 {@code key} 에 {@code value} 를 저장하고 설정 반영 표를 부른다
+     */
+    record Action(Kind kind, Page page, MonitorApp app, String key, String value) {
+        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, WIRELESS, QUIT_DESKTOP, QUIT_DECK }
+
+        /** 아무 일 없음 (흐린 데스크탑 타일, 모르는 타일) */
+        static final Action NONE = of(Kind.NONE);
+
+        static Action of(Kind k) { return new Action(k, null, null, null, null); }
+        static Action page(Page p) { return new Action(Kind.PAGE, p, null, null, null); }
+        static Action open(MonitorApp app, Page p) { return new Action(Kind.OPEN_APP, p, app, null, null); }
+        static Action pick(String key, String value) { return new Action(Kind.PICK, null, null, key, value); }
+    }
+
+    /** 그 타일을 누르면 할 일 */
+    Action press(TileGrid.Tile t) {
+        switch (t.id) {
+            case "phoneterm": return Action.of(Action.Kind.PHONE_TERMINAL);
+            // 우분투·데스크탑 없음: 부제가 알린다, 눌러도 아무 일 없음 (#303)
+            case "ubuntu": return t.dim ? Action.NONE : Action.open(MonitorApp.DESKTOP, Page.DESKTOP);
+            case "moonlight": return Action.open(MonitorApp.MOONLIGHT, Page.MOONLIGHT);   // 모니터에 띄우고 폰은 문라이트 페이지 (#229)
+            case "desktopquit": return Action.of(Action.Kind.QUIT_DESKTOP);
+            case "deckquit": return Action.of(Action.Kind.QUIT_DECK);   // 확인 없이 바로 (#496)
+            case "wireless": return Action.of(Action.Kind.WIRELESS);   // 흐려도(꺼짐) 누르면 켠다 (#499)
+            case "audio": return Action.page(Page.AUDIO);
+            case "mic": return Action.page(Page.MIC);
+            case "camera": return Action.page(Page.CAMERA);
+            case "monitor": return Action.page(Page.MONITOR);
+            case "home": return Action.page(Page.HOME);   // 폰 페이지만: 모니터 앱은 그대로 (대기 화면 없음, #102)
+            case "mouse": return Action.of(Action.Kind.MOUSE);
+            case "keyboard": return Action.of(Action.Kind.KEYBOARD);
+            case "camera:landscape": return Action.pick(DeckSettings.CAMERA_ORIENTATION, "landscape");
+            case "camera:portrait": return Action.pick(DeckSettings.CAMERA_ORIENTATION, "portrait");
+            default:
+                // 고른 장치가 빠진 흐린 타일을 다시 눌러도 그대로 (이미 고른 것을 다시 저장)
+                if (t.id.startsWith(MIC_USE)) return Action.pick(DeckSettings.MIC_DEVICE, t.id.substring(MIC_USE.length()));
+                if (t.id.startsWith(CAMERA_USE)) return Action.pick(DeckSettings.CAMERA_FACING, t.id.substring(CAMERA_USE.length()));
+                return Action.NONE;
+        }
+    }
+
+    /** 고른 장치가 빠졌을 때 남기는 흐린 켜진 타일 */
+    private static TileGrid.Tile missing(String id, String icon, String label, String sub) {
+        TileGrid.Tile t = new TileGrid.Tile(id, icon, label);
+        t.on = true;
+        t.dim = true;
+        t.sub = sub;
+        return t;
+    }
+}

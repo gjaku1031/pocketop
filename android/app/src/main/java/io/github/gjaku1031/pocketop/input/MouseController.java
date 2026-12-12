@@ -1,0 +1,294 @@
+package io.github.gjaku1031.pocketop.input;
+
+import android.view.MotionEvent;
+
+import io.github.gjaku1031.pocketop.moonlight.StreamInput;
+
+/**
+ * 포인터 캡처된 상대 이동 마우스 → 모니터 위 커서. 데스크탑은 컴포지터로, 문라이트는 스트림 PC 로.
+ * 모니터 안내 화면(데스크탑이 아직 없음, ADR-0031 결정 3)에서는 Deck 커서만 움직인다: 누를 것이 없다
+ */
+public class MouseController {
+    public interface Host {
+        int viewWidth();
+        int viewHeight();
+        /**
+         * 커서의 자리·보임이 바뀌었을 수 있다. 그릴 곳(커서 레이어 / 모니터 창의 오버레이)은 Deck 커서 module 이 정한다
+         * ({@code DeckCursor.update}): 커서 레이어가 맡는 동안 모니터 창은 다시 그리지 않는다 (F-23)
+         */
+        void cursorMoved();
+        /** 모니터에 우분투 GUI 앱(데스크탑)이 떠 있으면 그 연결, 아니면 null */
+        default io.github.gjaku1031.pocketop.gui.GuiClient gui() { return null; }
+        /** GUI 클릭 직전: 조합 중인 한글을 확정 (다른 입력란으로 넘어가지 않게) */
+        default void guiBeforeClick() { }
+        /** 모니터 앱이 문라이트면 스트림 PC 로 가는 입력, 아니면 null (#85) */
+        default StreamInput stream() { return null; }
+        /** 문라이트 영상이 그려진 사각형 (모니터 좌표) */
+        default android.graphics.Rect streamRect() { return new android.graphics.Rect(); }
+        /**
+         * Deck 커서를 보일 수 있나 (규칙은 입력 잡기 module {@code InputCapture.deckCursor}: 마우스 잡기 && 문라이트 PC 커서가 아님, #352).
+         * 기본은 잡은 채로 본다 (시험의 가짜 화면)
+         */
+        default boolean deckCursor() { StreamInput s = stream(); return s == null || s.deckCursor(); }
+    }
+
+    final Host host;
+    public float x = 200, y = 200;
+    /** Deck 커서가 보인다. 쓰는 곳은 {@link #updateCursor} 하나 (#352) */
+    private boolean visible;
+    public float sensitivity = 1.6f;
+
+    public MouseController(Host host) { this.host = host; }
+
+    public boolean visible() { return visible; }
+
+    /** Deck 커서 보임을 규칙({@link Host#deckCursor})대로 다시 정한다. 커서가 움직였을 때·잡기나 문라이트 커서가 바뀌었을 때 */
+    public void updateCursor() { visible = host.deckCursor(); }
+
+    /** 디버그 {@code gui click·rclick} (#281): 커서를 그 자리로. 보임은 규칙대로 (문라이트 PC 커서 모드면 숨긴 채) */
+    public void pointAt(float px, float py) {
+        x = px;
+        y = py;
+        updateCursor();
+    }
+
+    int lastButtons;
+
+    /**
+     * 마우스 지연 재기 (#233, {@link MouseLag}): 이동 하나가 들어온 때와 그 처리가 끝난 때를 받는 곳. 그 사이에 나간 커서 갱신이
+     * 그 이동의 것이다. 재지 않을 때는 받는 쪽이 바로 돌아간다
+     */
+    public interface Trace {
+        /**
+         * @param eventNs  사건 시각 (커널이 찍은 것, CLOCK_MONOTONIC ns). 묶여 온 사건이면 마지막 것
+         * @param oldestNs 묶여 온 사건의 첫 것 (하나면 eventNs 와 같다)
+         * @param samples  묶인 사건 수: 안드로이드가 박자에 모아 넘기면 여럿이다
+         * @param real     진짜 마우스. false 는 원 그리기 (사건 시각은 그 박자의 시각)
+         */
+        void moved(long eventNs, long oldestNs, int samples, boolean real);
+        /** 그 이동의 처리가 끝났다. (x, y) = 이동 뒤의 Deck 커서 자리 (모니터 px): 커서는 늘 이 자리에 그린다 */
+        void done(float x, float y);
+        /**
+         * 진짜 마우스의 버튼 상태가 바뀌었다 (#256, 클릭 자리 재기). buttons = 바뀐 뒤의 상태 (MotionEvent.BUTTON_*),
+         * (x, y) = 그때의 Deck 커서 자리 = 클릭·끌기가 가는 자리
+         */
+        default void buttons(long eventNs, int buttons, float x, float y) { }
+    }
+
+    /** 없으면 재지 않는다 */
+    public Trace trace;
+
+    /** 포인터 캡처된 진짜 마우스 한 사건 */
+    public void onCapturedEvent(MotionEvent ev) {
+        if (ev.getActionMasked() == MotionEvent.ACTION_SCROLL) {
+            captured(true, 0, 0, lastButtons, ev.getAxisValue(MotionEvent.AXIS_VSCROLL), ev.getAxisValue(MotionEvent.AXIS_HSCROLL));
+            return;
+        }
+        // 상대 이동 (캡처 모드에서는 getX/getY 가 이동량)
+        float dx = ev.getX(), dy = ev.getY();
+        int history = ev.getHistorySize();
+        for (int i = 0; i < history; i++) { dx += ev.getHistoricalX(i); dy += ev.getHistoricalY(i); }
+        moved(eventNs(ev, -1), eventNs(ev, history > 0 ? 0 : -1), history + 1, dx, dy, ev.getButtonState());
+    }
+
+    /**
+     * 진짜 마우스의 이동·버튼 사건 하나 (MotionEvent 를 푼 것). 재는 중이면({@link #trace}) 이동의 앞뒤와, 버튼이 바뀌었으면 그때의
+     * 자리를 알린다 — 버튼 줄은 이동 줄 뒤다 (그 사건의 이동까지 한 자리에서 눌렸다)
+     */
+    void moved(long eventNs, long oldestNs, int samples, float dx, float dy, int buttons) {
+        Trace t = dx != 0 || dy != 0 ? trace : null;
+        int was = lastButtons;
+        if (t != null) t.moved(eventNs, oldestNs, samples, true);
+        captured(false, dx, dy, buttons, 0, 0);
+        if (t != null) t.done(x, y);
+        if (lastButtons != was && trace != null) trace.buttons(eventNs, lastButtons, x, y);
+    }
+
+    /** 사건 시각 (ns). history < 0 이면 마지막 것, 아니면 묶인 것 가운데 그 차례. 안드로이드 14 전에는 ms 단위로만 읽힌다 */
+    private static long eventNs(MotionEvent ev, int history) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+            return history < 0 ? ev.getEventTimeNanos() : ev.getHistoricalEventTimeNanos(history);
+        return (history < 0 ? ev.getEventTime() : ev.getHistoricalEventTime(history)) * 1_000_000L;
+    }
+
+    /**
+     * 디버그 {@code mouse move} (#247·#314): 커서를 모니터 좌표 (tx, ty) 로 옮기는 상대 이동을 {@link #onCapturedEvent} 와 같은 길로
+     * 보낸다 (데스크탑이면 컴포지터의 커서 모양이 바뀐다). 버튼은 지금 상태 그대로. 메인 스레드에서 부른다
+     */
+    public void inject(float tx, float ty) {
+        float k = gain();
+        // 이미 그 자리면 이동 0 (감도로 나눴다 곱한 소수 오차로 호버만 한 번 더 가지 않게)
+        float dx = Math.abs(tx - x) < 0.01f ? 0 : (tx - x) / k, dy = Math.abs(ty - y) < 0.01f ? 0 : (ty - y) / k;
+        captured(false, dx, dy, lastButtons, 0, 0);
+    }
+
+    /** 진짜 마우스 (MotionEvent 를 푼 것, 단위 테스트는 여기로). 원을 그리는 중에 사람이 움직이거나 누르면 원을 멈춘다: 사람 입력이 이긴다 */
+    void captured(boolean scroll, float dx, float dy, int buttons, float v, float h) {
+        if (circle != null && (scroll || dx != 0 || dy != 0 || buttons != lastButtons)) stopCircle("진짜 마우스");
+        if (scroll) wheel(v, h);
+        else relative(dx, dy, buttons);
+    }
+
+    /**
+     * 상대 이동과 버튼 상태: 진짜 마우스와 원 그리기({@link #circle})가 같이 지나는 입구.
+     * 데스크탑은 컴포지터로, 문라이트는 스트림 PC 로, 그 밖(모니터 안내)은 Deck 커서만
+     */
+    void relative(float dx, float dy, int buttons) { relative(dx, dy, buttons, true); }
+
+    /** real = 진짜 마우스. 원 그리기(false)는 커서의 보임을 그대로 둔다 (숨긴 커서를 되살리지 않는다) */
+    private void relative(float dx, float dy, int buttons, boolean real) {
+        StreamInput s = host.stream();
+        if (s != null) { streamMove(s, dx, dy, buttons); if (real) updateCursor(); host.cursorMoved(); return; }
+        io.github.gjaku1031.pocketop.gui.GuiClient g = host.gui();
+        if (g != null) { guiMove(g, dx, dy, buttons); if (real) updateCursor(); host.cursorMoved(); return; }
+        if (dx != 0 || dy != 0) moveBy(dx, dy);
+        lastButtons = buttons;
+        if (real) updateCursor();
+        host.cursorMoved();
+    }
+
+    /** 휠 (v 는 AXIS_VSCROLL 위로 양수, h 는 AXIS_HSCROLL). 모니터 안내에서는 갈 곳이 없다 */
+    void wheel(float v, float h) {
+        StreamInput s = host.stream();
+        if (s != null) { s.wheel(v, h); updateCursor(); host.cursorMoved(); return; }
+        io.github.gjaku1031.pocketop.gui.GuiClient g = host.gui();
+        if (g != null) { g.axis(Math.round(-v * 120), Math.round(h * 120)); updateCursor(); host.cursorMoved(); return; }
+        updateCursor();
+        host.cursorMoved();
+    }
+
+    /**
+     * Deck 커서를 w x h 안으로 들인다 (해상도가 줄었다, Deck 커서 module 이 부른다 #443). 그러지 않으면 다음 이동까지 화면 밖에
+     * 있어 보이지 않는다. 데스크탑·PC 로는 보내지 않는다: 다음 이동이 들인 자리에서 간다
+     */
+    public void keepInside(int w, int h) {
+        x = Math.max(0, Math.min(w - 1, x));
+        y = Math.max(0, Math.min(h - 1, y));
+    }
+
+    /** Deck 커서를 이동량 × 감도만큼 옮긴다 (모니터 밖으로 나가지 않게) */
+    private void moveBy(float dx, float dy) {
+        x = Math.max(0, Math.min(host.viewWidth() - 1, x + dx * sensitivity));
+        y = Math.max(0, Math.min(host.viewHeight() - 1, y + dy * sensitivity));
+    }
+
+    /** 우분투 GUI 앱: 커서 위치(모니터 픽셀)·버튼을 그대로 컴포지터로 */
+    void guiMove(io.github.gjaku1031.pocketop.gui.GuiClient g, float dx, float dy, int buttons) {
+        if (dx != 0 || dy != 0) {
+            moveBy(dx, dy);
+            g.move((int) x, (int) y);
+        }
+        int changed = buttons ^ lastButtons;
+        int[][] map = {{MotionEvent.BUTTON_PRIMARY, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_LEFT},
+                {MotionEvent.BUTTON_SECONDARY, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_RIGHT},
+                {MotionEvent.BUTTON_TERTIARY, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_MIDDLE},
+                {MotionEvent.BUTTON_BACK, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_SIDE},
+                {MotionEvent.BUTTON_FORWARD, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_EXTRA}};
+        if ((changed & buttons) != 0) host.guiBeforeClick();
+        for (int[] mb : map) if ((changed & mb[0]) != 0) g.button(mb[1], (buttons & mb[0]) != 0);
+        lastButtons = buttons;
+    }
+
+    /** 안드로이드 버튼 → 스트림 PC 의 버튼. 옆 버튼(뒤로·앞으로)은 X1·X2 */
+    private static final int[][] STREAM_BUTTONS = {{MotionEvent.BUTTON_PRIMARY, StreamInput.BUTTON_LEFT},
+            {MotionEvent.BUTTON_SECONDARY, StreamInput.BUTTON_RIGHT}, {MotionEvent.BUTTON_TERTIARY, StreamInput.BUTTON_MIDDLE},
+            {MotionEvent.BUTTON_BACK, StreamInput.BUTTON_X1}, {MotionEvent.BUTTON_FORWARD, StreamInput.BUTTON_X2}};
+
+    /**
+     * 문라이트: 스트림 PC 로 (#85). 상대 모드 하나 (#400): Deck 커서는 그 자리에 두고 이동량을 감도 없이 그대로 보낸다
+     * (PC 커서가 움직인다).
+     */
+    void streamMove(StreamInput s, float dx, float dy, int buttons) {
+        if (dx != 0 || dy != 0) s.moveBy(dx, dy);
+        int changed = buttons ^ lastButtons;
+        for (int[] mb : STREAM_BUTTONS) if ((changed & mb[0]) != 0) s.button(mb[1], (buttons & mb[0]) != 0);
+        lastButtons = buttons;
+    }
+
+    // ================= 원 그리기 (디버그 gui "mouse circle", #187) =================
+
+    /** 박자를 주는 곳: 다음 박자에 그 시각(ns)으로 부른다. 진짜는 메인 스레드의 Choreographer(폰 박자), 시험은 가짜 */
+    public interface Frames { void next(java.util.function.LongConsumer frame); }
+
+    Frames frames = f -> android.view.Choreographer.getInstance().postFrameCallback(f::accept);
+    private MouseCircle circle;
+
+    /**
+     * 원 그리기를 시작한다 (돌던 것은 새것으로 바꾼다). 박자마다 원 위의 다음 자리까지의 이동을 진짜 마우스와 같은
+     * 입구({@link #relative})로 넣는다: 우분투 GUI 는 컴포지터 move, 문라이트는 스트림 PC, 커서는 커서 레이어 cursorMoved.
+     * 버튼은 지금 상태 그대로 (누르지 않는다). show 가 false 면 커서의 보임을 바꾸지 않는다 (마우스 잡기를 끈 채 숨긴 커서를 되살리지 않는다).
+     * true 면 진짜 마우스가 움직였을 때처럼 보인다 (문라이트는 PC 커서라 숨긴다).
+     * 메인 스레드에서 부른다. Activity 가 사라지거나 마우스 잡기를 끄거나 모니터 앱을 바꾸면 부르는 쪽이 {@link #stopCircle} 한다.
+     * <p>
+     * 첫 박자에 커서를 원의 시작 자리(모니터 가운데 + 반지름, 가운데 높이)로 한 번에 옮긴다: 커서가 모서리 근처면 원이 화면 끝에
+     * 걸려 납작해진다. 첫 박자까지 미루는 것은 모니터 화면이 아직 배치되지 않았을 수 있어서다 (크기 0, 디버그 인텐트로 막 뜬 때).
+     * 그때도 크기가 없으면 옮기지 않고 그 자리에서 돈다. 문라이트는 PC 커서 자리를 모르므로 옮기지 않는다
+     */
+    public void circle(MouseCircle c, boolean show) {
+        circle = c;
+        placed = false;
+        if (show) {
+            updateCursor();
+            host.cursorMoved();
+        }
+        frames.next(t -> circleFrame(c, t));
+    }
+
+    /** 이번 원의 시작 자리로 옮겼나 (첫 박자에) */
+    private boolean placed;
+
+    private void place(MouseCircle c) {
+        if (streamRelative() || host.viewWidth() <= 1 || host.viewHeight() <= 1) return;
+        float k = gain();
+        float sx = Math.min(host.viewWidth() - 1, host.viewWidth() / 2f + (float) c.radius), sy = host.viewHeight() / 2f;
+        if (sx != x || sy != y) relative((sx - x) / k, (sy - y) / k, lastButtons, false);
+    }
+
+    /** 문라이트 (상대 모드 하나, #400): 이동량이 감도 없이 PC 로 간다 */
+    private boolean streamRelative() { return host.stream() != null; }
+
+    /** 감도 (0 이하로 잘못 들어와도 나누지 않게) */
+    private float gain() { return sensitivity > 0 ? sensitivity : 1; }
+
+    /** 돌고 있으면 멈추고 true */
+    public boolean stopCircle(String why) {
+        MouseCircle c = circle;
+        if (c == null) return false;
+        circle = null;
+        android.util.Log.i(LOG_TAG, "mouse circle 멈춤 (" + why + ", " + c.steps() + " 박자)");
+        return true;
+    }
+
+    public boolean circling() { return circle != null; }
+
+    private void circleFrame(MouseCircle c, long frameNanos) {
+        if (circle != c) return;   // 멈췄거나 새 원으로 바뀜
+        if (!placed) { placed = true; place(c); }
+        float[] d = c.step(frameNanos);
+        // 반지름이 모니터 px 이 되게: 감도를 곱하는 길은 감도로 나눠 넣는다. 문라이트는 감도 없이 PC 로 가므로 그대로
+        float k = streamRelative() ? 1 : gain();
+        if (d != null && (d[0] != 0 || d[1] != 0)) {
+            Trace t = trace;
+            if (t != null) t.moved(frameNanos, frameNanos, 1, false);
+            relative(d[0] / k, d[1] / k, lastButtons, false);
+            if (t != null) t.done(x, y);
+        }
+        if (d == null || c.done()) {
+            circle = null;
+            android.util.Log.i(LOG_TAG, "mouse circle 끝 (" + c.describe() + ", " + c.steps() + " 박자)");
+            return;
+        }
+        frames.next(t -> circleFrame(c, t));
+    }
+
+    /** DeckActivity.TAG 와 같다 (디버그 명령의 답 줄과 같이 보이게) */
+    private static final String LOG_TAG = "Deck";
+
+    /** 문라이트: Deck 마우스의 지금 자리를 StreamInput 에 알린다 (PC 로는 보내지 않는다: PC 커서 확인이 PC 커서를 거기 둔다, #400) */
+    public void syncStream() {
+        StreamInput s = host.stream();
+        if (s == null) return;
+        android.graphics.Rect r = host.streamRect();
+        s.deckSpot(x, y, r.left, r.top, r.width(), r.height());
+    }
+}

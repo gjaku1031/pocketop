@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 앱의 네트워크 보안 설정 (#231). 매니페스트의 usesCleartextTraffic 대신 이것을 쓴다 (둘 다 있으면 이것만 본다). -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <!-- 평문 HTTP 는 기본으로 허용한다. 받는 주소를 미리 알 수 없어 도메인으로 좁힐 수 없다:
+         - 문라이트(GameStream)의 serverinfo·pair 는 사용자가 넣은 스트림 PC 주소의 평문 HTTP(47989).
+           페어링 뒤의 launch·resume·applist 는 HTTPS 이고 페어링 때 받은 PC 인증서만 믿는다 (NvHTTP)
+         믿는 인증서는 시스템 것만 (사용자가 깐 CA 는 믿지 않는다. targetSdk 24+ 기본과 같지만 적어 둔다) -->
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <!-- 업데이트(GitHub API·자산 저장소)는 HTTPS 만: 받은 APK 를 설치하므로 평문으로 내려가지 않게 -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+    </domain-config>
+</network-security-config>

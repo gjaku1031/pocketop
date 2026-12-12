@@ -1,0 +1,106 @@
+package io.github.gjaku1031.pocketop.mcp;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.json.JSONObject;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/** 명령 코어: 디버그 인텐트의 글 한 줄 읽기, 위험한 명령의 폰 허용 관문, 실패 글 (#302) */
+class CommandsTest {
+    final List<String> ran = new ArrayList<>();
+    final Fakes.FakePhone phone = new Fakes.FakePhone();
+    final Commands cs = new Commands()
+            .add(Command.of("settings_set", "설정 바꾸기").str("key", "키").str("value", "값").body(c -> { ran.add("set " + c.str("key") + "=" + c.str("value")); return Reply.ok("됨"); }))
+            .add(Command.of("settings_reset", "설정 기본값으로").optStr("key", "키").body(c -> { ran.add("reset " + c.str("key")); return Reply.ok("됨"); }))
+            .add(Command.of("machine_add", "머신 추가").str("name", "이름").optStr("host", "주소").optInt("port", "포트")
+                    .body(c -> { ran.add("add " + c.str("name") + " " + c.str("host") + " " + c.integer("port", 0)); return Reply.ok("됨"); }))
+            .add(Command.of("wipe", "초기화").optStr("what", "무엇").dangerous().body(c -> { ran.add("wipe"); return Reply.ok("지움"); }))
+            .add(Command.of("boom", "터지는 일").body(c -> { throw new java.io.FileNotFoundException("/secret/path (No such file)"); }));
+
+    Reply run(String line) {
+        Commands.Parsed p = cs.parse(line);
+        if (p.command == null) return Reply.fail(p.error);
+        return cs.run(new Call(p.command, p.args, Commands.phoneIo(phone, t -> { })));
+    }
+
+    @Test void 낱말을_이어_명령을_찾고_인자는_차례대로() {
+        assertFalse(run("settings set phoneTextSize 28").error);
+        assertEquals(Arrays.asList("set phoneTextSize=28"), ran);
+    }
+
+    @Test void 마지막_인자는_남은_글을_다_받는다() {
+        run("settings set termTheme Tokyo Night, Storm");
+        assertEquals("set termTheme=Tokyo Night, Storm", ran.get(0));
+    }
+
+    @Test void 이름을_붙인_인자와_따옴표() {
+        run("machine add name=dev port=2222 host=\"192.0.2.2\"");
+        assertEquals("add dev 192.0.2.2 2222", ran.get(0));
+        run("machine add dev 'pc.local'");
+        assertEquals("add dev pc.local 0", ran.get(1));
+    }
+
+    @Test void 안_줘도_되는_인자는_비워도_된다() {
+        assertFalse(run("settings reset").error);
+        assertEquals("reset ", ran.get(0));
+    }
+
+    @Test void 꼭_줘야_하는_인자가_없으면_쓰는_법() {
+        Reply r = run("settings set phoneTextSize");
+        assertTrue(r.error);
+        assertEquals("쓰는 법: settings set <key> <value> — value 이 없어요", r.line());
+        assertTrue(ran.isEmpty());
+    }
+
+    @Test void 모르는_명령과_넘치는_인자() {
+        assertTrue(cs.parse("nope 1").error.startsWith("모르는 명령: nope"));
+        assertTrue(cs.parse("boom 1").error.contains("인자가 너무 많아요"));
+        assertNull(cs.parse("boom").error);
+    }
+
+    @Test void 숫자가_아닌_정수_인자는_사용자_글로_거절() {
+        Reply r = run("machine add dev host=x port=abc");
+        assertTrue(r.error);
+        assertEquals("실패: port 은 정수여야 해요: abc", r.line());
+    }
+
+    @Test void 위험한_명령은_폰에서_허용해야_돈다() {
+        phone.allow = false;
+        Reply r = run("wipe what=ubuntu");
+        assertTrue(r.error);
+        assertTrue(r.text.contains("허용하지 않아"), r.text);
+        assertTrue(ran.isEmpty(), "거절하면 몸통이 돌지 않는다");
+        assertTrue(phone.asked.get(0).contains("초기화") && phone.asked.get(0).contains("what = ubuntu"), "알림에 무엇을 하려는지와 인자가 보인다");
+
+        phone.allow = true;
+        assertFalse(run("wipe").error);
+        assertEquals(Arrays.asList("wipe"), ran);
+        assertEquals(2, phone.asked.size(), "부를 때마다 한 번씩 묻는다");
+    }
+
+    @Test void 위험하지_않은_명령은_폰에_묻지_않는다() {
+        run("settings reset");
+        assertTrue(phone.asked.isEmpty());
+    }
+
+    @Test void 예외는_원문_없이_사용자_글로() {
+        Reply r = run("boom");
+        assertTrue(r.error);
+        assertTrue(r.text.startsWith("터지는 일 을(를) 하지 못했어요"), r.text);
+        assertFalse(r.text.contains("/secret/path") || r.text.contains("Exception"), r.text);
+    }
+
+    @Test void 명령의_입력_스키마() throws Exception {
+        JSONObject s = cs.find("machine_add").inputSchema();
+        assertEquals("[\"name\"]", s.getJSONArray("required").toString());
+        assertEquals("integer", s.getJSONObject("properties").getJSONObject("port").getString("type"));
+        assertEquals("machine add <name> [host] [port]", cs.find("machine_add").usage());
+    }
+}

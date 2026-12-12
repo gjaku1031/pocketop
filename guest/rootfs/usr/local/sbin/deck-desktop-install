@@ -1,0 +1,121 @@
+#!/bin/bash
+# Deck: 2단계 데스크탑(KDE Plasma) 마무리 (#230, ADR-0024). 앱이 데스크탑 팩(DroidDeck ubuntu-r1-rc7-desktop, GuestManifest.DESKTOP)을 받아
+# rootfs 에 푼 뒤 이것을 돌린다. 여러 번 돌려도 된다 (끊겼으면 앱의 '데스크탑 설치'로 다시).
+# 앱이 푸는 규칙은 android 의 guest/DesktopPack.java: 이미 있는 파일은 덮지 않고, dpkg 상태·계정 파일은 /var/lib/deck/pack/ 에
+# 따로 꺼내 두며, Valve 자산은 풀지 않는다.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+PACK_ID=${1:-unknown}
+ASIDE=/var/lib/deck/pack
+DEBS=/var/cache/deck/debs
+say() { printf '== %s\n' "$*"; }
+
+# DroidDeck 이 다시 빌드한 Mesa (Droid-Deck/DroidDeck-Components 릴리스 ubuntu-r1-rc7 의 자산, 우분투 Mesa 26.0.8 + zink 수정).
+# 팩의 KWin·Chrome 이 zink 로 그릴 때 쓴다. Vulkan 드라이버는 따로 넣는 DD-Turnip 이라 mesa-vulkan-drivers 는 우분투 것 그대로.
+# rc6·rc7 판은 rc5 와 판 이름이 같지만 다시 빌드한 것: zink 가 쉬는 클라이언트가 놓은 메모리를 회수한다 (DroidDeck#3320 의
+# 0006 패치, libgallium 에 스레드 이름 zink_reclaim 이 있다, #17). rc6 과 rc7 의 Mesa deb 는 같은 파일이다.
+MESA_URL=https://github.com/Droid-Deck/DroidDeck-Components/releases/download/ubuntu-r1-rc7
+MESA=(
+  "libegl-mesa0_26.0.8-1ubuntu0.3+droiddeck1_arm64.deb 3dbb5907b6fccb8421a2d624ee8b54c6205e4daa71831702afac5ee0ffd4217f"
+  "libgbm1_26.0.8-1ubuntu0.3+droiddeck1_arm64.deb ea51c5c92b0c92c31ed505ddbf74fe14c60fe1d87ca3eec4b4d91ecede976560"
+  "libgl1-mesa-dri_26.0.8-1ubuntu0.3+droiddeck1_arm64.deb b0f0c142ad508e18d6615fe960dff99fcb9bbaa634b7cba5d8c1e398ca85e259"
+  "libglx-mesa0_26.0.8-1ubuntu0.3+droiddeck1_arm64.deb 96baf867d84c736d1cb9067e12ea473c6e8709d968fa464d0419dad5ed65ac57"
+  "mesa-libgallium_26.0.8-1ubuntu0.3+droiddeck1_arm64.deb 69ecdb8968bcc54aca93d175a79ae14e8155838527cff342154cc9a3185bafa5"
+)
+# 팩에는 없고(DroidDeck 런타임에만 있던 것) Deck 데스크탑이 실행할 때 부르는 것: 소리(pulseaudio → /run/deck/audio.fifo),
+# dbus-launch, xdg-open·xdg-settings, 그림 문자 글꼴
+EXTRA=(pulseaudio pulseaudio-utils dbus-x11 xdg-utils fonts-noto-color-emoji)
+# +droiddeck 판으로 묶어 둘 패키지: 우분투가 새 판을 내도 apt upgrade 가 패치 없는 것으로 바꾸지 않게
+HOLD=(kwin-common kwin-data kwin-wayland libkwin6 libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
+
+if [ -s "$ASIDE/status" ]; then
+  say "1/6 패키지 목록 합치기"
+  python3 /usr/local/lib/deck/desktop_pack.py merge
+  # 합쳤으면 꺼내 둔 것을 지운다: 다시 돌 때 또 합치지 않고, 그 사이 apt 가 바꾼 상태를 되돌리지 않는다
+  rm -rf "$ASIDE"
+elif [ -e /usr/bin/startplasma-wayland ]; then
+  say "1/6 패키지 목록은 이미 합쳤음"
+else
+  echo "데스크탑 팩이 풀려 있지 않아요 (앱의 '데스크탑 설치'로 받으세요)" >&2
+  exit 1
+fi
+
+say "2/6 Pocketop 기본 모양 (Breeze Dark)"
+cp -a /usr/local/share/deck/desktop-overlay/. /
+
+say "3/6 Mesa 받기"
+mkdir -p "$DEBS"
+debs=()
+for entry in "${MESA[@]}"; do
+  name=${entry%% *}; sha=${entry##* }
+  if ! echo "$sha  $DEBS/$name" | sha256sum -c - >/dev/null 2>&1; then
+    curl -fL --retry 5 --proto '=https' --proto-redir '=https' -o "$DEBS/$name.part" "$MESA_URL/$name"
+    echo "$sha  $DEBS/$name.part" | sha256sum -c - >/dev/null
+    mv "$DEBS/$name.part" "$DEBS/$name"
+  fi
+  debs+=("$DEBS/$name")
+done
+
+say "4/6 빠진 패키지 채우기 (DroidDeck 런타임에만 있던 것을 우분투 저장소에서)"
+# 지난번에 도중에 앱이 죽었으면 dpkg 가 반쯤 깐 패키지를 남긴다: 먼저 마무리한다 (의존성이 아직 없는 것은 아래 --fix-broken 이 고친다)
+dpkg --configure -a || true
+# 아래 apt·dpkg 가 도중에 실패해도 hold 가 풀린 채 남지 않게 끝날 때 다시 건다 (dpkg -i 는 hold 를 지운다).
+# SIGKILL(앱·프로세스가 죽음)이면 trap 이 돌지 못하지만, 다음 실행이 이 단계를 다시 지나며 끝에 hold 를 건다
+trap 'apt-mark hold "${HOLD[@]}" >/dev/null 2>&1 || true' EXIT
+apt-get update
+# 먼저 깨진 의존성만 고친다 (apt 는 고칠 것이 남아 있으면 다른 패키지를 함께 받지 않는다). 그다음 Mesa 와 나머지.
+# 팩의 상태에는 런타임 패키지인 Mesa 가 없어, 여기서 우분투 저장소의 Mesa 가 먼저 깔린다. 우분투 판(resolute-updates 26.2.4)이
+# 우리 판(26.0.8+droiddeck1)보다 높으면 다음 줄은 내리기가 된다: --allow-downgrades 로 받은 deb 를 깐다.
+# hold 는 풀지 않고 --allow-change-held-packages 로 넘는다 (중간에 실패해도 hold 가 풀린 채 남지 않게)
+# 소리는 pulseaudio → /run/deck/audio.fifo 다. 팩은 PipeWire 소리 묶음(pipewire-audio·pipewire-alsa 는 pulseaudio 와 Conflicts,
+# pipewire-pulse 는 그 짝)을 깔린 것으로 적어 와서, 그대로 고치게 두면 apt 가 pipewire-pulse 를 채우고 pulseaudio 를 지운다
+# (F-44, ADR-0007). 고치기 전에 그 묶음을 먼저 지운다 (서로 기대는 것끼리라 의존성은 보지 않는다).
+# pulseaudio 와 부딪히는 둘은 저장소에서 다시 들어오지 않게 /etc/apt/preferences.d/deck-sound 가 막는다
+PW=()
+for p in pipewire-audio pipewire-alsa pipewire-pulse; do dpkg -s "$p" >/dev/null 2>&1 && PW+=("$p"); done
+[ ${#PW[@]} -eq 0 ] || dpkg --purge --force-depends "${PW[@]}"
+apt-get install -y --no-install-recommends --allow-change-held-packages --fix-broken
+apt-get install -y --no-install-recommends --allow-change-held-packages --allow-downgrades "${debs[@]}" "${EXTRA[@]}"
+# 이미 깐 Mesa 와 판 이름이 같은 다시 빌드한 deb(rc5 → rc7)는 apt 가 '이미 최신' 이라며 건너뛴다.
+# 마지막으로 깐 deb 의 해시 묶음이 지금 것과 다르면 dpkg -i 로 다시 깐다 (같은 판 위에 덮어 풀고, hold 여도 깐다)
+MESA_STAMP=/var/lib/deck/mesa-debs
+mesa_now=$(printf '%s\n' "${MESA[@]}")
+if [ "$(cat "$MESA_STAMP" 2>/dev/null)" != "$mesa_now" ]; then
+  dpkg -i "${debs[@]}"   # hold 를 지운다: 위 EXIT trap·아래 apt-mark hold 가 다시 건다
+  mkdir -p "${MESA_STAMP%/*}" && printf '%s\n' "$mesa_now" > "$MESA_STAMP"
+fi
+apt-mark hold "${HOLD[@]}" >/dev/null
+
+say "5/6 Firefox 빼기, 기본 터미널 ghostty"
+apt-get purge -y firefox >/dev/null 2>&1 || true
+rm -f /etc/apt/sources.list.d/mozilla.sources /etc/apt/preferences.d/mozilla /etc/apt/apt.conf.d/20auto-upgrades /etc/apt/apt.conf.d/50unattended-upgrades
+# 터미널은 ghostty 하나: Konsole(#209, konsole-kpart 는 Dolphin·Kate 터미널 패널용으로 남김)과
+# 처음 rootfs 에 있던 foot(#277) 을 지운다
+if apt-get install -y --no-install-recommends ghostty >/dev/null; then
+  for p in konsole foot; do apt-get purge -y "$p" >/dev/null 2>&1 || true; done
+  update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/ghostty 60 >/dev/null
+else
+  echo "   ghostty 설치 실패: 나중에 apt-get install ghostty"
+fi
+
+say "6/6 라이브러리 경로·캐시"
+/usr/local/sbin/deck-runpath-sync --force || true
+update-mime-database /usr/share/mime >/dev/null 2>&1 || true
+glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
+update-desktop-database -q 2>/dev/null || true
+fc-cache -s >/dev/null 2>&1 || true
+apt-get clean
+rm -rf "$DEBS"
+# 표시 (앱의 GuestState·guest status 가 읽는다). 팩을 풀 때 이미 있는 파일은 덮지 않아, 이미 깐 게스트에 새 판 팩으로
+# 다시 설치하면 KDE·KWin 은 처음 깐 팩의 것 그대로이고 Mesa 와 새 패키지만 바뀐다 (ADR-0024): 그래서 둘을 따로 적는다.
+#   pack = 이번에 돌린 팩, kde = KDE 파일을 깐 팩 (처음 설치), kwin = 깔린 kwin-wayland 판, mesa = Mesa deb 를 받은 릴리스
+# 예전 표시는 팩 이름(또는 날짜) 한 줄이었다
+mkdir -p /var/lib/deck
+MARK=/var/lib/deck/desktop-installed
+kde=$PACK_ID
+if [ -s "$MARK" ]; then
+  if grep -q '^kde=' "$MARK"; then kde=$(sed -n 's/^kde=//p' "$MARK" | head -1); else kde=$(head -1 "$MARK"); fi
+fi
+printf 'pack=%s\nkde=%s\nkwin=%s\nmesa=%s\n' "$PACK_ID" "$kde" "$(dpkg-query -W -f='${Version}' kwin-wayland 2>/dev/null)" "${MESA_URL##*/}" > "$MARK.new"
+mv "$MARK.new" "$MARK"
+say "끝: 데스크탑 $PACK_ID (KDE $kde, Mesa ${MESA_URL##*/})"

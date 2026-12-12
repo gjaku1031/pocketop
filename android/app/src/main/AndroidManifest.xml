@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- 게스트 웹캠·마이크 (#420): 폰 카메라·마이크를 우분투 데스크탑 화상회의에. 게스트 앱이 열 때 처음 폰 화면에 권한 창.
+         FOREGROUND_SERVICE_CAMERA·MICROPHONE 은 안드로이드 14+ 의 서비스 형식 권한 (targetSdk 28 이라 아직 강제되지 않지만 형식과 짝으로 둔다) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- 블루투스 이어폰 마이크 (#420): setCommunicationDevice(12+)·startBluetoothSco(11) 가 요구한다 (둘 다 설치 때 주는 권한) -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 문라이트: 집 와이파이에서 스트림 PC 찾기(mDNS)가 멀티캐스트를 받게 (#15, 찾기 화면은 #88). 스트림 중 와이파이 저지연 잠금은 WAKE_LOCK 으로 된다 -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 업데이트 타일이 받은 새 Deck APK 를 PackageInstaller 로 설치 (#6) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 첫 실행 마법사가 '배터리 최적화 제외' 확인창을 바로 띄운다 (#230): 화면이 꺼져도 세션(ssh)이 끊기지 않게.
+         Play 정책이 막는 권한이지만 Deck 은 Play 에 올리지 않는다 (targetSdk 28) -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" tools:ignore="BatteryLife" />
+    <!-- 무선 디버깅 끄기 (#496 종료 타일): Settings.Global adb_wifi_enabled 를 쓴다. 개발 권한이라 설치로는 받지 못하고
+         Deck 이 셸 길(게스트 adb → 무선 디버깅)로 pm grant 한다 (pacesetter/SecureSettingsGrant). 받지 않았으면 종료 타일은 그 단계를 건너뛴다 -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+
+    <!-- networkSecurityConfig: 평문 HTTP 는 문라이트 페어링·웹 칸 때문에 허용, 업데이트(GitHub)는 HTTPS 만 (res/xml, #231).
+         allowBackup=false: adb backup·클라우드 백업·기기 옮기기가 문라이트 클라이언트 키·우분투 ssh 키를 꺼내 가지 않게.
+         옮기는 길은 Deck 백업(guest/Backup, 비밀번호로 암호화) 하나다 (#231) -->
+    <application
+        android:name=".DeckApp"
+        android:label="Pocketop"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <activity
+            android:name=".DeckActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- 첫 실행 마법사 + 우분투 설치·관리 (#230). 폰 화면에만 뜬다 -->
+        <activity
+            android:name=".setup.SetupActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode" />
+        <!-- vt.VtTestActivity(adb 자체 시험)는 debug 빌드에만: src/debug/AndroidManifest.xml (#231) -->
+        <!-- foregroundServiceType (#420): 폰 화면이 꺼져 Deck 이 안 보여도 게스트 웹캠·마이크가 이어지게. targetSdk 28 에서는 형식과 상관없이
+             '보일 때 띄운(다시 건) 포그라운드 서비스'가 카메라·마이크를 준다 (DeckActivity.onResume 이 다시 건다). 형식은 안드로이드 표시·targetSdk 를
+             올릴 때를 위한 선언이다 -->
+        <service android:name=".DeckService" android:exported="false" android:foregroundServiceType="camera|microphone" />
+        <!-- 업데이트·재부팅 뒤 DeckService 자동 시작 (#28). exported 는 시스템 방송을 받으려고: 둘 다 보호된 방송이라
+             다른 앱은 보낼 수 없고, onReceive 가 action 을 다시 본다 (#231) -->
+        <receiver android:name=".AutoStartReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <!-- Deck 이 꺼진 채 남지 않게 DeckService 를 다시 띄우는 감시 작업 (#65) -->
+        <service android:name=".WatchdogJob" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- 업데이트 설치(PackageInstaller 세션) 결과 (#6) -->
+        <receiver android:name=".update.InstallResultReceiver" android:exported="false" />
+        <!-- 기준 화면(#242): 페어링 알림의 '코드 입력' 답장 -->
+        <receiver android:name=".pacesetter.PairingReceiver" android:exported="false" />
+        <!-- Claude 의 확인 요청 알림(MCP, #302)의 답: 허용·거절·답장 칸. Deck 의 알림만 보낸다 -->
+        <receiver android:name=".mcp.McpReceiver" android:exported="false" />
+        <!-- 우분투 GUI 앱용 Wayland 컴포지터 (끝낼 때 프로세스째 내린다) -->
+        <service android:name=".gui.GuiService" android:process=":wayland" android:exported="false" />
+    </application>
+</manifest>

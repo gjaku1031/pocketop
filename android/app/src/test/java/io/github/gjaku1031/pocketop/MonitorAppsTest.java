@@ -1,0 +1,321 @@
+package io.github.gjaku1031.pocketop;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.gjaku1031.pocketop.input.HangulInput;
+import io.github.gjaku1031.pocketop.moonlight.FakeStreamEngine;
+import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** 모니터 앱 module 과 adapter 둘 (#163): 가짜 화면·컴포지터·스트림으로 앱 바꾸기 흐름을 본다 */
+class MonitorAppsTest {
+    /** 일어난 일을 순서대로 (화면·컴포지터 모두) */
+    private final List<String> log = new ArrayList<>();
+
+    /** 모니터 앱이 바뀜을 듣는 쪽 (폰 덱 상태 모으기 자리, #485): 폰 덱이 보이는 동안만 붙는다 */
+    private final Runnable tiles = () -> log.add("tiles");
+
+    /** 화면 쪽 (Activity 자리) */
+    private final MonitorApps.Screen screen = new MonitorApps.Screen() {
+        @Override public void beforeSwitch() { log.add("before"); }
+        @Override public void applyFront() { log.add("apply " + apps.front()); }
+        @Override public void afterSwitch() { log.add("after"); }
+    };
+
+    /** 컴포지터·게스트 (처음엔 우분투·데스크탑이 깔렸고 데스크탑이 떠 있다) */
+    private final class FakeCompositor implements DesktopApp.Compositor {
+        boolean installed = true, interrupted, desktopInstalled = true, up = true, gaveUp;
+        long startingMs;
+        @Override public void key(int scan, boolean down) { log.add("gui key " + scan + (down ? " ↓" : " ↑")); }
+        @Override public void quit() { log.add("gui quit"); }
+        @Override public io.github.gjaku1031.pocketop.gui.GuiClient client() { return null; }
+        @Override public void readNotice(MonitorNotice.State st) {
+            st.noUbuntu = !installed;
+            st.ubuntuInterrupted = interrupted;
+            st.desktopInstalled = desktopInstalled;
+            st.desktopUp = up;
+            st.gaveUp = gaveUp;
+            st.startingMs = startingMs;
+        }
+    }
+
+    private final FakeCompositor compositor = new FakeCompositor();
+    private final List<String> committed = new ArrayList<>();
+    private final HangulInput.Composition text = new HangulInput(on -> { }).open(new HangulInput.Output() {
+        @Override public void commit(String t) { committed.add(t); }
+        @Override public void preedit(String composing) { }
+    });
+    private final FakeStreamEngine engine = new FakeStreamEngine();
+    private MoonlightStream stream;
+    private MonitorApps apps;
+
+    @BeforeEach
+    void setUp() {
+        engine.pc = FakeStreamEngine.pc("집PC", "192.0.2.10");
+        apps = new MonitorApps(new MoonlightApp(() -> {
+            if (stream == null) stream = new MoonlightStream(engine, engine, engine.refresh.rate);
+            return stream;
+        }, () -> stream));
+        apps.attach(screen, new DesktopApp(compositor, text));
+        apps.addObserver(tiles);
+    }
+
+    /** 데스크탑 키 하나 (스캔코드) */
+    private static MonitorApps.Key guiKey(int scan, boolean down) {
+        return new MonitorApps.Key(0, scan, 1, down, !down, 0, 0, 0, 0, HangulInput.Key.OTHER);
+    }
+
+    @Test
+    void 처음엔_데스크탑이_앞이다() {
+        assertEquals(MonitorApp.DESKTOP, apps.app());
+        assertEquals(MonitorApps.Front.DESKTOP, apps.front());
+        assertTrue(apps.desktopSurface());
+        assertFalse(apps.streamSurface());
+    }
+
+    @Test
+    void 문라이트로_가면_스트림이_붙고_마우스는_스트림_PC_로() {
+        stream();   // Surface 가 먼저 있어야 붙는다
+        apps.open(MonitorApp.MOONLIGHT);
+
+        assertEquals(MonitorApps.Front.MOONLIGHT, apps.front());
+        assertEquals(MoonlightStream.State.CONNECTING, stream.state());
+        assertSame(stream.input(), apps.stream());
+        assertNull(apps.gui());
+        assertEquals(List.of("before", "apply MOONLIGHT", "tiles", "after"), log);
+    }
+
+    @Test
+    void 문라이트_Q_는_연결만_끊고_데스크탑으로_간다() {
+        stream();
+        apps.open(MonitorApp.MOONLIGHT);
+        log.clear();
+
+        apps.streamDisconnect();
+
+        assertEquals(MonitorApp.DESKTOP, apps.app());
+        assertEquals(MonitorApps.Front.DESKTOP, apps.front());
+        assertEquals(MoonlightStream.State.IDLE, stream.state());
+        assertEquals("disconnect", engine.log.get(engine.log.size() - 1));
+        assertEquals(List.of("before", "apply DESKTOP", "tiles", "after"), log, "입력 다시 잡기는 입력 잡기 module 몫 (InputCaptureTest)");
+        assertNull(apps.stream(), "데스크탑에서는 마우스가 스트림 PC 로 가지 않는다");
+    }
+
+    @Test
+    void 문라이트_Q_로_돌아갈_곳은_늘_데스크탑이다() {
+        // 옛 beforeMoonlight 없앰 (#412 기술 결정 5): 문라이트를 다시 골라(다시 붙기) 들어와도 돌아갈 곳은 데스크탑
+        stream();
+        apps.open(MonitorApp.MOONLIGHT);
+        apps.open(MonitorApp.MOONLIGHT);
+        apps.streamDisconnect();
+        assertEquals(MonitorApp.DESKTOP, apps.app());
+    }
+
+    @Test
+    void 데스크탑으로_갈_때_아직_안_떴으면_앞은_띄우는_중_안내이고_뜨면_데스크탑() {
+        stream();
+        apps.open(MonitorApp.MOONLIGHT);
+        compositor.up = false;
+        compositor.startingMs = 2_000;
+
+        apps.open(MonitorApp.DESKTOP);
+
+        assertEquals(MonitorApps.Front.NOTICE, apps.front());
+        assertEquals(MonitorNotice.Kind.STARTING, apps.notice().kind);
+        assertEquals("데스크탑 띄우는 중", apps.notice().title);
+        assertTrue(apps.desktopSurface(), "안내가 덮어도 Surface 는 넘긴다: 그래야 컴포지터가 데스크탑을 띄운다");
+
+        compositor.up = true;
+        assertEquals(MonitorApps.Front.DESKTOP, apps.front());
+    }
+
+    @Test
+    void 데스크탑을_떠날_때_게스트에_눌린_키를_뗀다() {
+        apps.key(KeyRoute.Kind.GUI, guiKey(29, true));    // Ctrl
+        apps.key(KeyRoute.Kind.GUI, guiKey(30, true));    // A
+        apps.key(KeyRoute.Kind.GUI, guiKey(30, false));
+        log.clear();
+
+        apps.open(MonitorApp.MOONLIGHT);
+
+        assertTrue(log.contains("gui key 29 ↑"), log.toString());
+        assertFalse(log.contains("gui key 30 ↑"), "이미 뗀 키는 다시 떼지 않는다");
+        assertTrue(log.indexOf("gui key 29 ↑") < log.indexOf("apply MOONLIGHT"), "떼기는 앱을 바꾸기 전에");
+    }
+
+    @Test
+    void 데스크탑을_떠난_뒤에_온_뗌은_데스크탑에_보내지_않는다() {
+        apps.key(KeyRoute.Kind.GUI, guiKey(16, true));
+        apps.open(MonitorApp.MOONLIGHT);
+        apps.open(MonitorApp.DESKTOP);
+        log.clear();
+
+        apps.key(KeyRoute.Kind.GUI, guiKey(16, false));   // 이미 뗐다
+        assertEquals(List.of(), log);
+    }
+
+    @Test
+    void 데스크탑에서_데스크탑을_다시_골라도_키를_떼지_않는다() {
+        apps.key(KeyRoute.Kind.GUI, guiKey(29, true));
+        log.clear();
+        apps.open(MonitorApp.DESKTOP);
+        assertFalse(log.contains("gui key 29 ↑"));
+    }
+
+    @Test
+    void 문라이트에서는_키가_스트림_PC_로_가고_놓으면_PC_키를_뗀다() {
+        stream();
+        apps.open(MonitorApp.MOONLIGHT);
+        engine.events.started();
+        engine.log.clear();
+
+        apps.key(KeyRoute.Kind.STREAM, new MonitorApps.Key(29, 29, 3, true, false, 0, 0, 0, 0, HangulInput.Key.OTHER));
+        apps.key(KeyRoute.Kind.GUI, guiKey(30, true));   // 문라이트 중에 온 데스크탑 갈래는 버린다
+        assertEquals(List.of("key 29 ↓"), engine.log);
+        assertFalse(log.contains("gui key 30 ↓"));
+
+        engine.log.clear();
+        apps.releaseInput();
+        assertEquals(List.of("key 29 ↑"), engine.log);
+    }
+
+    @Test
+    void 스트림을_만든_적_없으면_놓기가_스트림을_만들지_않는다() {
+        apps.releaseInput();
+        assertNull(stream);
+    }
+
+    @Test
+    void 깨짐_세_갈래가_각자의_안내_글로_간다() {
+        // (a) 우분투 없음·1단계 끊김 → adb
+        compositor.installed = false;
+        assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투가 없어요", MonitorNotice.ADB_HINT);
+        compositor.installed = true;
+        compositor.interrupted = true;
+        assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투 설치가 끊겼어요", MonitorNotice.ADB_HINT);
+        // (b) 데스크탑 안 깔림 → Claude 에게 설치
+        compositor.interrupted = false;
+        compositor.desktopInstalled = false;
+        assertNotice(MonitorNotice.Kind.NO_DESKTOP, "데스크탑이 깔리지 않았어요", MonitorNotice.CLAUDE_INSTALL_HINT);
+        // (c) 깔렸는데 안 뜸: 1분에 3번 죽음 / 90초 넘김
+        compositor.desktopInstalled = true;
+        compositor.up = false;
+        compositor.gaveUp = true;
+        assertNotice(MonitorNotice.Kind.FAILED, "데스크탑이 뜨지 않아요", MonitorNotice.FAILED_CRASH_HINT);
+        compositor.gaveUp = false;
+        compositor.startingMs = MonitorNotice.STARTING_LIMIT_MS + 1;
+        assertNotice(MonitorNotice.Kind.FAILED, "데스크탑이 뜨지 않아요", MonitorNotice.FAILED_SLOW_HINT);
+    }
+
+    private void assertNotice(MonitorNotice.Kind kind, String title, String message) {
+        assertEquals(MonitorApps.Front.NOTICE, apps.front());
+        MonitorNotice n = apps.notice();
+        assertEquals(kind, n.kind);
+        assertEquals(title, n.title);
+        assertEquals(message, n.message);
+    }
+
+    @Test
+    void 옛_이름_terminal_browser_는_데스크탑으로_연다() {
+        stream();
+        for (String old : new String[]{"terminal", "browser"}) {
+            apps.open(MonitorApp.MOONLIGHT);
+            apps.open(MonitorApp.of(old));
+            assertEquals(MonitorApp.DESKTOP, apps.app(), old);
+            assertEquals(MonitorApps.Front.DESKTOP, apps.front(), old);
+        }
+    }
+
+    @Test
+    void 백업_동안_데스크탑을_내리고_끝나면_다시_띄운다() {
+        apps.key(KeyRoute.Kind.GUI, guiKey(29, true));
+        log.clear();
+
+        apps.hold(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.EXPORT.hold, null);
+
+        assertEquals(List.of("gui key 29 ↑", "apply NOTICE", "gui quit", "tiles"), log, "키 떼기 → Surface 거두기 → 컴포지터 내리기");
+        assertFalse(apps.desktopSurface());
+        assertEquals(MonitorNotice.Kind.HELD, apps.notice().kind);
+        assertEquals(MonitorNotice.HELD_HINT, apps.notice().message);
+
+        apps.release(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.IMPORT.hold);   // 다른 까닭이면 풀지 않는다
+        assertFalse(apps.desktopSurface());
+
+        apps.release(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.EXPORT.hold);
+        assertTrue(apps.desktopSurface());
+        assertEquals(MonitorApps.Front.DESKTOP, apps.front());
+    }
+
+    @Test
+    void 데스크탑을_끈_뒤_데스크탑을_고르면_다시_띄우고_백업_중이면_그대로() {
+        apps.quitDesktop();
+        assertEquals(MonitorNotice.QUIT, apps.notice().title);
+        assertEquals(MonitorNotice.QUIT_HINT, apps.notice().message);
+
+        apps.open(MonitorApp.DESKTOP);
+        assertNull(apps.hold());
+        assertTrue(apps.desktopSurface());
+
+        apps.hold(DeckActivity.REINSTALL_HOLD, null);
+        apps.open(MonitorApp.DESKTOP);
+        assertEquals(DeckActivity.REINSTALL_HOLD, apps.hold(), "다시 설치가 끝나면 그쪽이 다시 띄운다");
+    }
+
+    @Test
+    void 데스크탑이_아닐_때만_게스트가_연_주소가_데스크탑으로_바꾼다() {
+        apps.showDesktop();
+        assertEquals(List.of(), log, "이미 데스크탑이면 아무것도");
+
+        stream();
+        apps.open(MonitorApp.MOONLIGHT);
+        apps.showDesktop();
+        assertEquals(MonitorApp.DESKTOP, apps.app());
+    }
+
+    @Test
+    void 키_갈래_판단에_지금_앱을_적는다() {
+        KeyRoute.Input in = new KeyRoute.Input();
+        apps.fillRoute(in);
+        assertTrue(in.guiApp);
+        assertFalse(in.moonlightApp);
+
+        stream();
+        apps.open(MonitorApp.MOONLIGHT);
+        apps.fillRoute(in);
+        assertFalse(in.guiApp);
+        assertTrue(in.moonlightApp);
+    }
+
+    @Test
+    void 화면이_떨어져도_모니터_앱은_남고_다음_화면이_이어_받는다() {
+        stream();
+        apps.open(MonitorApp.MOONLIGHT);
+        apps.detach(screen);
+        apps.removeObserver(tiles);   // 화면이 내려가면 폰 덱도 안 보인다
+        log.clear();
+
+        apps.open(MonitorApp.MOONLIGHT);   // 화면 없이 (다시 붙기)
+        assertEquals(List.of(), log);
+        assertEquals(MonitorApp.MOONLIGHT, apps.app());
+
+        apps.attach(screen, new DesktopApp(compositor, text));
+        apps.streamDisconnect();
+        assertEquals(MonitorApp.DESKTOP, apps.app());
+        assertTrue(log.contains("apply DESKTOP"), "다음 화면이 데스크탑을 보인다");
+    }
+
+    /** 문라이트 스트림을 만들고 모니터 Surface 를 준다 (Surface 가 있어야 붙는다) */
+    private void stream() {
+        if (stream == null) stream = new MoonlightStream(engine, engine, engine.refresh.rate);
+        stream.surfaceReady("모니터", null, 2560, 1440);
+    }
+}

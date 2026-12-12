@@ -1,0 +1,77 @@
+# Deck: 상류(Artemis)는 ndk-build(Android.mk) 로 빌드한다. Deck 은 CMake 라 같은 내용을 여기 옮겼다.
+# 소스 목록·정의·링크는 상류 moonlight-core/Android.mk, openssl/Android.mk, libopus/Android.mk 와 같게 둔다 (UPSTREAM.md).
+# 예외 (#363): common-c 는 본가 master 를 바탕으로 해 Artemis 보다 새것이라, reedsolomon 대신 nanors 와 VideoFormats.c 를 넣는다.
+#   nanors 목록·include 는 본가 moonlight-stream/moonlight-android 의 Android.mk (0dc4c4fe "Update moonlight-common-c") 와 같다.
+#   VideoFormats.c 는 그 Android.mk(common-c 874ac95 기준)에 없다: common-c b4ee1ce(MPEG-2·H.263+ 협상)에서 생긴 파일이라 Deck 이 더했다.
+cmake_minimum_required(VERSION 3.22)
+project(moonlight-core C)
+
+set(COMMON_C ${CMAKE_CURRENT_SOURCE_DIR}/moonlight-common-c)
+
+# 미리 빌드된 정적 라이브러리 (상류 그대로, arm64-v8a 만 가져왔다)
+add_library(moonlight-ssl STATIC IMPORTED)
+set_target_properties(moonlight-ssl PROPERTIES IMPORTED_LOCATION ${CMAKE_CURRENT_SOURCE_DIR}/openssl/${ANDROID_ABI}/libssl.a)
+add_library(moonlight-crypto STATIC IMPORTED)
+set_target_properties(moonlight-crypto PROPERTIES IMPORTED_LOCATION ${CMAKE_CURRENT_SOURCE_DIR}/openssl/${ANDROID_ABI}/libcrypto.a)
+add_library(moonlight-opus STATIC IMPORTED)
+set_target_properties(moonlight-opus PROPERTIES IMPORTED_LOCATION ${CMAKE_CURRENT_SOURCE_DIR}/libopus/${ANDROID_ABI}/libopus.a)
+
+# callbacks.c 가 <cpu-features.h> 로 AES 가속 여부를 본다. ndk-build 의 import-module,android/cpufeatures 자리
+add_library(moonlight-cpufeatures STATIC ${ANDROID_NDK}/sources/android/cpufeatures/cpu-features.c)
+target_include_directories(moonlight-cpufeatures PUBLIC ${ANDROID_NDK}/sources/android/cpufeatures)
+
+add_library(moonlight-core SHARED
+    ${COMMON_C}/src/AudioStream.c
+    ${COMMON_C}/src/ByteBuffer.c
+    ${COMMON_C}/src/Connection.c
+    ${COMMON_C}/src/ConnectionTester.c
+    ${COMMON_C}/src/ControlStream.c
+    ${COMMON_C}/src/FakeCallbacks.c
+    ${COMMON_C}/src/InputStream.c
+    ${COMMON_C}/src/LinkedBlockingQueue.c
+    ${COMMON_C}/src/Misc.c
+    ${COMMON_C}/src/Platform.c
+    ${COMMON_C}/src/PlatformCrypto.c
+    ${COMMON_C}/src/PlatformSockets.c
+    ${COMMON_C}/src/RtpAudioQueue.c
+    ${COMMON_C}/src/RtpVideoQueue.c
+    ${COMMON_C}/src/RtspConnection.c
+    ${COMMON_C}/src/RtspParser.c
+    ${COMMON_C}/src/SdpGenerator.c
+    ${COMMON_C}/src/SimpleStun.c
+    ${COMMON_C}/src/VideoDepacketizer.c
+    ${COMMON_C}/src/VideoFormats.c
+    ${COMMON_C}/src/VideoStream.c
+    ${COMMON_C}/nanors/deps/obl/oblas_common.c
+    ${COMMON_C}/nanors/deps/obl/oblas_lite.c
+    ${COMMON_C}/nanors/rs.c
+    ${COMMON_C}/enet/callbacks.c
+    ${COMMON_C}/enet/compress.c
+    ${COMMON_C}/enet/host.c
+    ${COMMON_C}/enet/list.c
+    ${COMMON_C}/enet/packet.c
+    ${COMMON_C}/enet/peer.c
+    ${COMMON_C}/enet/protocol.c
+    ${COMMON_C}/enet/unix.c
+    ${COMMON_C}/enet/win32.c
+    simplejni.c
+    callbacks.c
+    minisdl.c
+)
+
+target_include_directories(moonlight-core PRIVATE
+    ${COMMON_C}/enet/include
+    ${COMMON_C}/nanors/deps/obl
+    ${COMMON_C}/nanors
+    ${COMMON_C}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/openssl/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/libopus/include
+)
+
+target_compile_definitions(moonlight-core PRIVATE HAS_SOCKLEN_T=1 LC_ANDROID HAVE_CLOCK_GETTIME=1)
+# 상류: NDK_DEBUG=1 일 때 LC_DEBUG (common-c 의 자세한 로그). Deck 은 늘 디버그 빌드지만 로그 양 때문에 켜지 않는다
+target_compile_options(moonlight-core PRIVATE -O2)
+
+target_link_libraries(moonlight-core PRIVATE moonlight-opus moonlight-ssl moonlight-crypto moonlight-cpufeatures log)
+# 정적 라이브러리(OpenSSL 등)의 심볼을 내보내지 않는다 (상류 LOCAL_LDFLAGS), 16KB 페이지 기기 호환 (상류 APP_SUPPORT_FLEXIBLE_PAGE_SIZES)
+target_link_options(moonlight-core PRIVATE "-Wl,--exclude-libs,ALL" "-Wl,-z,max-page-size=16384")

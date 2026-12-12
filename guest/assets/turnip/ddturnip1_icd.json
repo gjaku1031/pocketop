@@ -1,0 +1,7 @@
+{
+    "ICD": {
+        "api_version": "1.4.335",
+        "library_path": "/usr/local/lib/dd-turnip/libvulkan_freedreno.so"
+    },
+    "file_format_version": "1.0.1"
+}

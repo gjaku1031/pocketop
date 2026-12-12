@@ -1,0 +1,114 @@
+package io.github.gjaku1031.pocketop.guest;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+
+/**
+ * 게스트가 어디까지 설치됐는지, rootfs 에 남긴 표시 파일로 읽는다 (#230, ADR-0024). 앱이 죽었다 켜져도 디스크가 답이다.
+ * <pre>
+ * var/lib/deck/base               앱이 공식 base 로 만든 rootfs 면 그 판 이름 (없으면 예전에 손으로 넣은 rootfs)
+ * var/lib/deck/guest-rev          deck-guest-setup 이 끝까지 돈 게스트 판
+ * usr/local/share/deck/guest-rev  이 APK 가 바라는 게스트 판 (GuestFiles 가 넣는다)
+ * var/lib/deck/desktop-installed  deck-desktop-install 이 끝까지 돈 표시: 줄마다 pack=·kde=·kwin=·mesa= (예전 것은 팩 이름이나 날짜 한 줄)
+ * </pre>
+ */
+public final class GuestState {
+    /** 실행할 수 있는 rootfs 가 있다 (훅·ld.so·bash) */
+    public final boolean installed;
+    /** 앱이 만든 rootfs 의 base 판 이름. 예전에 손으로 넣은 rootfs 면 null */
+    public final String base;
+    /** 적용된 게스트 판. 한 번도 안 돌았으면 0 */
+    public final int rev;
+    /** 이 APK 가 바라는 게스트 판. 모르면 0 */
+    public final int wantedRev;
+    /**
+     * 데스크탑이 끝까지 설치됐으면 보여 줄 한 줄, 아니면 null. 이미 깐 게스트에 새 판 팩으로 다시 설치하면 KDE 는 처음 판에
+     * 머물고 Mesa 와 새 패키지만 바뀐다 (ADR-0024): 그때는 "ubuntu-r1-rc7-desktop (KDE ubuntu-r1-rc5-desktop 그대로, KWin …, Mesa …)".
+     * 예전 표시(팩 이름 또는 날짜 한 줄)는 그대로
+     */
+    public final String desktop;
+    /** 데스크탑 팩이 풀려 있다 (마무리가 끝났는지는 {@link #desktop}) */
+    public final boolean desktopUnpacked;
+
+    private GuestState(File root, boolean installed) {
+        this.installed = installed;
+        base = read(new File(root, "var/lib/deck/base"));
+        rev = number(read(new File(root, "var/lib/deck/guest-rev")));
+        wantedRev = number(read(new File(root, "usr/local/share/deck/guest-rev")));
+        desktop = desktopLine(read(new File(root, "var/lib/deck/desktop-installed")));
+        desktopUnpacked = new File(root, "usr/bin/startplasma-wayland").isFile();
+    }
+
+    public static GuestState read() {
+        // 앱 Context 가 없으면(단위 테스트) 설치 안 된 것으로
+        if (LinuxRuntime.context() == null) return new GuestState(new File("/nonexistent"), false);
+        return new GuestState(LinuxRuntime.root(), LinuxRuntime.available());
+    }
+
+    static GuestState read(File root, boolean installed) { return new GuestState(root, installed); }
+
+    /** 1단계가 끝났다: 터미널을 쓸 수 있다. 예전에 손으로 넣은 rootfs 는 판 기록이 없어도 끝난 것으로 본다 */
+    public boolean stage1Done() { return installed && (base == null || rev > 0); }
+
+    /** 1단계를 하다 끊겼다 (base 는 풀렸는데 deck-guest-setup 이 끝나지 않음) */
+    public boolean stage1Interrupted() { return installed && base != null && rev == 0; }
+
+    /** APK 가 새 게스트 판을 들고 왔다: '우분투 갱신'으로 deck-guest-setup 을 다시 돌릴 때 */
+    public boolean refreshNeeded() { return stage1Done() && wantedRev > rev; }
+
+    public boolean desktopDone() { return installed && desktop != null && desktopUnpacked; }
+
+    /**
+     * 데스크탑 타일로 띄울 수 있다. 앱이 만든 rootfs 는 마무리까지 끝나야 하고, 예전에 손으로 넣은 rootfs 는
+     * 표시 파일이 없을 수도 있어 데스크탑이 풀려 있기만 하면 된다 (쓰던 사람의 타일을 막지 않는다)
+     */
+    public boolean desktopUsable() { return installed && desktopUnpacked && (base == null || desktop != null); }
+
+    /** 데스크탑 팩을 풀다가, 또는 마무리하다 끊겼다 */
+    public boolean desktopInterrupted() { return installed && desktopUnpacked && desktop == null; }
+
+    /** desktop-installed 의 내용 → 보여 줄 한 줄 */
+    static String desktopLine(String mark) {
+        if (mark == null || !mark.contains("=")) return mark;
+        String pack = null, kde = null, kwin = null, mesa = null;
+        for (String l : mark.split("\n")) {
+            int i = l.indexOf('=');
+            if (i < 0) continue;
+            String k = l.substring(0, i).trim(), v = l.substring(i + 1).trim();
+            if (v.isEmpty()) continue;
+            switch (k) {
+                case "pack": pack = v; break;
+                case "kde": kde = v; break;
+                case "kwin": kwin = v; break;
+                case "mesa": mesa = v; break;
+                default: break;
+            }
+        }
+        if (pack == null) return mark;
+        StringBuilder sb = new StringBuilder(pack).append(" (");
+        if (kde != null && !kde.equals(pack)) sb.append("KDE ").append(kde).append(" 그대로, ");
+        if (kwin != null) sb.append("KWin ").append(kwin.replaceFirst("^\\d+:", "").replaceFirst("-.*$", "")).append(", ");
+        sb.append("Mesa ").append(mesa == null ? "?" : mesa).append(')');
+        return sb.toString();
+    }
+
+    private static String read(File f) {
+        try {
+            if (!f.isFile()) return null;
+            String s = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim();
+            return s.isEmpty() ? null : s;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static int number(String s) {
+        try {
+            return s == null ? 0 : Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+}

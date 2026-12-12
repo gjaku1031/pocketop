@@ -1,0 +1,146 @@
+package io.github.gjaku1031.pocketop.gui;
+
+import android.content.Context;
+import android.media.AudioAttributes;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
+import android.os.Handler;
+import android.os.Looper;
+import android.system.Os;
+import android.util.Log;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+
+/**
+ * 게스트 소리 재생: 우분투 안 PulseAudio 의 module-pipe-sink 가 쓰는 파이프(48kHz s16le 스테레오)를 읽어
+ * AudioTrack 으로 내보낸다. 출력 장치는 고를 수 있다 (기본: 외장 모니터 HDMI → 없으면 폰).
+ */
+public class AudioOut {
+    static final String TAG = "DeckAudio";
+    /** 출력 선택: "auto"(모니터 우선) 또는 장치 키 (종류:이름 — 다시 꽂으면 id 가 바뀌어서) */
+    public static final String AUTO = "auto";
+    /** 선택을 두는 곳: 메인 프로세스 prefs (DeckActivity 가 쓰고, 문라이트 소리 StreamAudio 가 듣는다, #86) */
+    public static final String PREFS = "deck", PREF_TARGET = "audioTarget";
+    static final int RATE = 48000, FRAME = 4;
+
+    private final Context ctx;
+    private final File fifo;
+    private final AudioManager am;
+    private volatile String target = AUTO;
+    private volatile AudioTrack track;
+    private volatile boolean running;
+
+    public AudioOut(Context ctx, File fifo, String target) {
+        this.ctx = ctx;
+        this.fifo = fifo;
+        this.target = target == null ? AUTO : target;
+        am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+        am.registerAudioDeviceCallback(new AudioDeviceCallback() {
+            @Override public void onAudioDevicesAdded(AudioDeviceInfo[] d) { route(); }
+            @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] d) { route(); }
+        }, new Handler(Looper.getMainLooper()));
+    }
+
+    public void setTarget(String t) { target = t == null ? AUTO : t; route(); }
+
+    public static String key(AudioDeviceInfo d) { return d.getType() + ":" + d.getProductName(); }
+
+    /** 목록에 보일 출력 장치 (통화용·내부 장치 제외) */
+    public static boolean usable(AudioDeviceInfo d) {
+        switch (d.getType()) {
+            case AudioDeviceInfo.TYPE_HDMI: case AudioDeviceInfo.TYPE_HDMI_ARC: case AudioDeviceInfo.TYPE_HDMI_EARC:
+            case AudioDeviceInfo.TYPE_DOCK: case AudioDeviceInfo.TYPE_USB_DEVICE: case AudioDeviceInfo.TYPE_USB_HEADSET:
+            case AudioDeviceInfo.TYPE_USB_ACCESSORY: case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER:
+            case AudioDeviceInfo.TYPE_WIRED_HEADPHONES: case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+            case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP: case AudioDeviceInfo.TYPE_BLE_HEADSET: case AudioDeviceInfo.TYPE_BLE_SPEAKER:
+            case AudioDeviceInfo.TYPE_LINE_ANALOG: case AudioDeviceInfo.TYPE_LINE_DIGITAL:
+                return true;
+            default: return false;
+        }
+    }
+
+    /** 사람이 읽을 이름 */
+    public static String label(AudioDeviceInfo d) {
+        String name = String.valueOf(d.getProductName());
+        boolean opaque = name.isEmpty() || name.matches("[0-9]+");
+        switch (d.getType()) {
+            case AudioDeviceInfo.TYPE_HDMI: case AudioDeviceInfo.TYPE_HDMI_ARC: case AudioDeviceInfo.TYPE_HDMI_EARC:
+                return "외장 모니터 (HDMI)";
+            case AudioDeviceInfo.TYPE_DOCK: return "도크";
+            case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER: return "폰 스피커";
+            case AudioDeviceInfo.TYPE_WIRED_HEADPHONES: case AudioDeviceInfo.TYPE_WIRED_HEADSET: return "유선 이어폰";
+            case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP: return "블루투스" + (opaque ? "" : " · " + name);
+            case AudioDeviceInfo.TYPE_BLE_HEADSET: case AudioDeviceInfo.TYPE_BLE_SPEAKER: return "블루투스 LE" + (opaque ? "" : " · " + name);
+            case AudioDeviceInfo.TYPE_USB_DEVICE: case AudioDeviceInfo.TYPE_USB_HEADSET: case AudioDeviceInfo.TYPE_USB_ACCESSORY:
+                return "USB 오디오" + (opaque ? "" : " · " + name);
+            default: return opaque ? "출력 " + d.getType() : name;
+        }
+    }
+
+    /** 지금 실제로 쓰는 장치 (자동이면 모니터, 없으면 null = 시스템 기본) */
+    public static AudioDeviceInfo resolve(AudioManager am, String target) {
+        AudioDeviceInfo mon = null;
+        for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            if (!usable(d)) continue;
+            if (target != null && !AUTO.equals(target) && key(d).equals(target)) return d;
+            int t = d.getType();
+            if (mon == null && (t == AudioDeviceInfo.TYPE_HDMI || t == AudioDeviceInfo.TYPE_HDMI_ARC
+                    || t == AudioDeviceInfo.TYPE_HDMI_EARC || t == AudioDeviceInfo.TYPE_DOCK)) mon = d;
+        }
+        return mon;
+    }
+
+    /** 고른 출력으로 AudioTrack 의 선호 장치를 바꾼다 (재생 중에도) */
+    void route() {
+        AudioTrack t = track;
+        if (t == null) return;
+        AudioDeviceInfo want = resolve(am, target);
+        t.setPreferredDevice(want);
+        Log.i(TAG, "출력: " + (want == null ? "시스템 기본" : label(want) + " [" + key(want) + "]") + " (선택 " + target + ")");
+    }
+
+    public void start() {
+        if (running) return;
+        running = true;
+        new Thread(this::loop, "deck-audio").start();
+    }
+
+    private void loop() {
+        int min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
+        AudioTrack t = new AudioTrack.Builder()
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+                .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
+                .setBufferSizeInBytes(Math.max(min, RATE * FRAME / 20))   // 50ms
+                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build();
+        track = t;
+        route();
+        t.play();
+        byte[] buf = new byte[RATE * FRAME / 100];   // 10ms
+        while (running) {
+            for (int i = 0; i < 100 && !fifo.exists(); i++) {
+                try { Thread.sleep(100); } catch (InterruptedException e) { return; }
+            }
+            try (InputStream in = new FileInputStream(fifo)) {
+                // 파이프 버퍼를 줄여 지연을 낮춘다 (기본 64KB = 340ms)
+                try { Os.fcntlInt(((FileInputStream) in).getFD(), 1031 /* F_SETPIPE_SZ */, 8192); } catch (Exception ignored) { }
+                Log.i(TAG, "파이프 연결");
+                int n;
+                while (running && (n = in.read(buf)) > 0) t.write(buf, 0, n - n % FRAME);
+            } catch (Exception e) {
+                Log.w(TAG, "파이프: " + e);
+            }
+            try { Thread.sleep(500); } catch (InterruptedException e) { return; }
+        }
+    }
+}

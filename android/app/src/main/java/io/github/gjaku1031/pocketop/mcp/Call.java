@@ -1,0 +1,67 @@
+package io.github.gjaku1031.pocketop.mcp;
+
+import org.json.JSONObject;
+
+/**
+ * 명령 한 번의 부름: 인자와, 도는 동안 부른 쪽·사람과 주고받는 길 ({@link Io}).
+ * 몸통({@link Command.Body})은 이것만 보고 일한다 — MCP 로 불렸는지 디버그 인텐트로 불렸는지 모른다.
+ */
+public final class Call {
+    /** 부른 쪽과 사람에게 닿는 길. MCP 는 {@link McpServer}, 디버그 인텐트는 {@link Commands#runLine} 이 만든다 */
+    public interface Io {
+        /** 진행 한 줄 (MCP Task 의 statusMessage, 디버그 인텐트는 로그) */
+        void progress(String text);
+        /** 부른 쪽이 그만두라고 했는가 (tasks/cancel·notifications/cancelled) */
+        boolean cancelled();
+        /**
+         * 사람에게 예·아니오를 묻는다: 부른 쪽이 Elicitation 을 할 수 있으면 그 창으로, 못 하거나 취소로 돌아오면 폰 알림 '허용/거절' 로.
+         * @return 예라고 했을 때만 true (아니오·시간 넘김은 false)
+         */
+        boolean confirm(String title, String message) throws InterruptedException, java.io.IOException;
+        /** 폰 알림의 '허용/거절' 로만 묻는다 (위험한 명령의 관문: 부른 쪽의 창으로는 받지 않는다) */
+        boolean approveOnPhone(String title, String message) throws InterruptedException, java.io.IOException;
+        /** 비밀값을 폰 알림의 답장 칸으로만 받는다 (MCP 를 거치지 않는다). 받지 못하면 null. 다 쓰면 지운다 */
+        char[] secret(String title, String hint) throws InterruptedException, java.io.IOException;
+    }
+
+    public final Command command;
+    public final JSONObject args;
+    private final Io io;
+
+    public Call(Command command, JSONObject args, Io io) { this.command = command; this.args = args; this.io = io; }
+
+    /** 글 인자 (없으면 "") */
+    public String str(String name) { return args.isNull(name) ? "" : args.optString(name, "").trim(); }
+    public boolean has(String name) { return args.has(name) && !args.isNull(name); }
+    /** 정수 인자. 없으면 def, 숫자가 아니면 {@link BadArgs} */
+    public int integer(String name, int def) {
+        if (!has(name)) return def;
+        Object v = args.opt(name);
+        if (v instanceof Number) return ((Number) v).intValue();
+        try { return Integer.parseInt(String.valueOf(v).trim()); }
+        catch (NumberFormatException e) { throw new BadArgs(name + " 은 정수여야 해요: " + v); }
+    }
+    /** 참·거짓 인자 (true/false, on/off, 1/0). 없으면 def */
+    public boolean bool(String name, boolean def) {
+        if (!has(name)) return def;
+        Object v = args.opt(name);
+        if (v instanceof Boolean) return (Boolean) v;
+        String s = String.valueOf(v).trim().toLowerCase(java.util.Locale.ROOT);
+        if (s.equals("true") || s.equals("on") || s.equals("1") || s.equals("yes")) return true;
+        if (s.equals("false") || s.equals("off") || s.equals("0") || s.equals("no")) return false;
+        throw new BadArgs(name + " 은 true 또는 false 여야 해요: " + v);
+    }
+
+    public void progress(String text) { io.progress(text); }
+    public boolean cancelled() { return io.cancelled(); }
+    public boolean confirm(String title, String message) throws InterruptedException, java.io.IOException { return io.confirm(title, message); }
+    public char[] secret(String title, String hint) throws InterruptedException, java.io.IOException { return io.secret(title, hint); }
+    Io io() { return io; }
+
+    /** 인자가 맞지 않는다. 글은 부른 쪽에 그대로 보인다 */
+    public static final class BadArgs extends RuntimeException {
+        /** 사용자에게 보일 글 (우리가 쓴 한국어 한 줄) */
+        public final String text;
+        public BadArgs(String userText) { super(userText); text = userText; }
+    }
+}

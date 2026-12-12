@@ -33,3 +33,31 @@ tailnet \bfd7a:115c:a1e0::(?![0-9a-fA-F])
 ipv4 \b(?:192\.0\.2|198\.51\.100|203\.0\.113)\.\d+\b
 ipv6 \b2001:db8:[0-9a-fA-F:]*
 email [\w.+%-]+@(?:[\w-]+\.)*example\.(?:com|net|org)\b
+
+# 앱이 오류 보고를 보내는 공개 주소 (기획서 결정 89). 이 호스트 이름 하나만, 그 이름이 든 다른 자리는 걸린다.
+# 점을 \. 로 쓰면 이 줄이 스스로 걸려 그대로 둔다
+* (?<![\w.-])report.maekr.cloud(?![\w-]|\.\w)
+
+# 'file 종류 sha256 경로': 그 경로의 그 내용에서만 그 종류를 지나간다. 파일이 바뀌면 다시 걸린다.
+# 글꼴의 글자 외곽선 바이트 속에서 세 글자가 우연히 값과 같다. 앞뒤가 글자가 아닌 바이트인 것을 눈으로 보았다 (12-12)
+file 개인값 d39e50e4bb52b4993b6a4eeb821a171254745bd824446af01e1f616b89fface0 android/app/src/main/assets/fonts/Pretendard-Medium.otf
+
+# 상류 파일에 든 것. 저작권 표시는 남겨야 하고 나머지는 만든 사람이 넣은 글이라 글자 그대로만 적는다.
+# 저작자와 배포 키의 이메일: 글꼴(Nerd Fonts 아이콘, Iosevka), SDL, OpenSSL, 우분투 이미지 서명 키
+email \bgabriele\.lana@gmail\.com\b
+email \bbelleve@typeof\.net\b
+email \bslouken@libsdl\.org\b
+email \b(?:eay|tjh)@cryptsoft\.com\b
+email \b(?:openssl-core|appro)@openssl\.org\b
+email \bekr@rtfm\.com\b
+email \bcdimage@ubuntu\.com\b
+# libopus.a 를 만든 CI 의 홈
+home /home/appveyor(?![\w.-])
+# 바이너리 속 이메일 꼴 글자: 글꼴 바이트
+email \b(?:[OP]@pV0\.SqDZ|N@rFF0FF\.DD\.FF|h@jPZ\.XX\.ZfRRpRR|U@y\.ymx)\b
+# 주소가 아닌 판·절 번호: 글꼴, turnip 드라이버, GeForce Experience, C11 표준, JDK
+ipv4 (?<!\d)(?:1\.8\.4\.7|0\.3\.0\.2|1\.3\.0\.1|3\.20\.3\.63|3\.13\.1\.30|3\.15\.0\.164|21\.0\.13\.1)(?!\d)
+ipv4 §6\.7\.2\.2\b
+# moonlight-common-c 의 주석 속 예시 주소와 NAT64 의 정해진 주소 (RFC 7050)
+ipv4 \bsource=192\.168\.35\.177\b
+ipv4 \b192\.0\.0\.17[01]\b

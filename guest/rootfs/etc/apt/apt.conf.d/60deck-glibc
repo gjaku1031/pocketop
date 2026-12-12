@@ -1,0 +1,4 @@
+// Deck: libc6 업데이트 뒤 ld.so/libc 를 Android 용으로 다시 패치 (/usr/local/sbin/deck-glibc-patch),
+//       새 패키지의 RUNPATH 디렉터리를 ld.so.conf 에 반영 (/usr/local/sbin/deck-runpath-sync)
+DPkg::Post-Invoke { "[ ! -x /usr/local/sbin/deck-glibc-patch ] || /usr/local/sbin/deck-glibc-patch"; };
+DPkg::Post-Invoke { "[ ! -x /usr/local/sbin/deck-runpath-sync ] || /usr/local/sbin/deck-runpath-sync"; };

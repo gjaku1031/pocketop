@@ -1,0 +1,18 @@
+#!/bin/bash
+# 커밋 글 검사 (#5). 켜기는 pre-commit 과 같이 `git config core.hooksPath tools/git-hooks`.
+#  1) 도구 꼬리말(`Claude-Session:`·`Co-Authored-By:` 줄)이 있으면 거부한다. 줄 머리만 보고 대소문자는 가리지 않는다.
+#  2) 개인 정보가 있으면 거부한다.
+# 주석 줄(#)과 `git commit -v` 의 자르는 줄(>8) 아래 diff 는 커밋 글이 아니라 보지 않는다.
+set -euo pipefail
+msg=${1:?커밋 메시지 파일}
+text=$(awk '/^# -+ >8 -+$/ { exit } /^#/ { next } { print }' "$msg")
+[ -n "${text//[[:space:]]/}" ] || exit 0   # 빈 글은 git 이 거부한다
+bad=$(grep -iE '^[[:space:]]*(claude-session|co-authored-by)[[:space:]]*:' <<< "$text" || true)
+if [ -n "$bad" ]; then
+  echo "commit-msg: 커밋 거부. 도구 꼬리말은 붙이지 않는다:" >&2
+  printf '  | %s\n' "${bad//$'\n'/$'\n  | '}" >&2
+  exit 1
+fi
+"$(git rev-parse --show-toplevel)/tools/privacy-check" --require-values --stdin <<< "$text" >&2 && exit 0
+echo "commit-msg: 커밋 거부. 커밋 글의 위 줄을 고쳐 다시 커밋한다 (쓴 글은 $msg 에 있다)" >&2
+exit 1

@@ -1,0 +1,36 @@
+package io.github.gjaku1031.pocketop.moonlight;
+
+import android.view.KeyEvent;
+
+import com.limelight.binding.input.KeyboardTranslator;
+
+/**
+ * 안드로이드 키 → 스트림 PC 의 키 (Windows 가상 키, #85). 표는 상류 {@link KeyboardTranslator} 것이고,
+ * 거기 없는 키보드의 한/영·한자 키만 Deck 이 더한다 (상류 파일은 고치지 않는다).
+ */
+final class StreamKeys {
+    static final int VK_HANJA = 0x19;
+    /** 상류가 보내는 키 값의 윗바이트 (KeyboardTranslator.KEY_PREFIX). PC 는 아랫바이트만 본다 */
+    private static final int KEY_PREFIX = 0x8000;
+
+    private final KeyboardTranslator translator;
+
+    StreamKeys(KeyboardTranslator translator) { this.translator = translator; }
+
+    /** Windows 가상 키 (1~255). PC 키로 바꿀 수 없으면 0 */
+    int vk(int keyCode, int scanCode, int deviceId) {
+        // 리눅스 KEY_HANGEUL(122)·KEY_HANJA(123): 안드로이드 기본 키 배열이 KANA·EISU 로 준다
+        if (keyCode == KeyEvent.KEYCODE_KANA) return StreamInput.VK_HANGUL;
+        if (keyCode == KeyEvent.KEYCODE_EISU) return VK_HANJA;
+        return translator.translate(keyCode, scanCode, deviceId) & 0xFF;
+    }
+
+    /**
+     * 그 키를 미국 배열 기준 값으로 맞춰 보냈는지. 맞췄으면 PC 가 스캔코드로 넣고(게임·한글 IME 가 물리 키 자리로 읽는다),
+     * 아니면 PC 의 지금 배열로 풀어 넣는다. 장치를 모르면(-1: adb·화면 키보드) 맞추지 못한 것으로 본다 (상류와 같다)
+     */
+    boolean normalized(int keyCode, int deviceId) { return translator.hasNormalizedMapping(keyCode, deviceId); }
+
+    /** PC 로 보내는 키 값 (상류 형식) */
+    static short wire(int vk) { return (short) (KEY_PREFIX | (vk & 0xFF)); }
+}

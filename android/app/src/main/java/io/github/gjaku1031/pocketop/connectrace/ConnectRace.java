@@ -1,0 +1,258 @@
+package io.github.gjaku1031.pocketop.connectrace;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.database.ContentObserver;
+import android.hardware.display.DisplayManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.view.Display;
+
+import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
+
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+
+/**
+ * 연결 순간 경주의 Deck 쪽 (#271, ADR-0030): 셸 uid 의 상주 프로세스({@link ConnectRaceMain})를 Deck 의 셸 권한으로
+ * 띄우고 내리고 상태를 묻는다. 길은 {@link PhoneCommand} (게스트 adb → 이 폰의 무선 디버깅, ADR-0025).
+ * <p>
+ * <b>켜고 끄는 것과 목표 주사율은 Deck 설정 {@link DeckSettings#MONITOR_HZ}</b> (#270·#389, 기본 "120", ADR-0030 개정):
+ * 60 이면 끔, 그 밖(120·144·커스텀 정수)이면 그 주사율이 목표다. MCP {@code settings set} 으로 바꾸면 바로 상주를 띄우거나(목표가 바뀌면
+ * 새 상주가 옛것을 내린다, {@link Residents}) 내린다 ({@link #settingChanged}). release 빌드에서도 같다 — 디버그 인텐트가 없어도 Deck 이
+ * 시작할 때 띄운다. 시험용으로 목표·폴링 간격을 따로 줄 수 있다: 디버그 인텐트 {@code --es race "on [목표Hz] [폴링us]|off|status"}
+ * (on 은 설정이 60 이면 120 으로, off 는 60 으로 바꾼다). 그 둘은 이 기기의 것이라 Deck 설정과 다른 저장소({@value #PREFS})에 두고,
+ * 설정이 바뀌면 지운다 ({@link RaceTrial}). 모니터가 목표(±1Hz, {@link ModePick})의 모드를 내놓지 않으면 상주는 걸지 않고, 모니터는
+ * 선호 모드로 붙는다 (상주 로그와 {@code race status} 의 한 줄).
+ * <p>
+ * 켜 둔 동안 상주가 떠 있게 한다 ({@link #ensure}): Deck 시작, 무선 디버깅이 켜질 때(재부팅 뒤·adbd 가 다시 떠 상주가 죽은 뒤),
+ * 모니터가 붙은 뒤(죽어 있었으면 다음 연결을 위해). 이미 떠 있으면 새로 뜬 쪽이 물러나므로 되풀이해도 하나다 ({@link Residents}).
+ * 꺼 둔(60) 채 Deck 이 시작하면 남아 있는 상주를 한 번 내린다: 상주는 Deck 보다 오래 살아서, 끄는 명령이 셸에 닿지 못했거나
+ * (무선 디버깅이 꺼져 있었다) 설정이 지워진 뒤에도 돌고 있을 수 있다.
+ * 프로세스에 하나 ({@link #of}), 셸 일은 뒷 스레드 하나에서 줄 서서.
+ */
+public final class ConnectRace {
+    public static final String TAG = ConnectRaceMain.TAG;
+    /** 목표 주사율의 범위 (Hz): 상주가 받는 값이자 Deck 설정 monitorHz 의 커스텀 범위 */
+    public static final int MIN_HZ = 30, MAX_HZ = 360;
+    /** 이 기기의 시험 값을 두는 곳 ({@link RaceTrial}) */
+    static final String PREFS = "deck-connect-race";
+    /** 무선 디버깅 스위치 (pacesetter.MonitorPacesetter 와 같은 숨은 이름) */
+    /** Deck 이 뜬 뒤·무선 디버깅이 켜진 뒤(adbd 가 포트를 열기까지)·모니터가 붙은 뒤(판정이 끝나기까지) 기다렸다 본다 */
+    private static final long START_MS = 4_000, WIRELESS_MS = 4_000, MONITOR_MS = 8_000;
+    private static final long SHELL_MS = 20_000;
+    /** 클립보드 문의 토큰 (#407, {@link ClipDoor}). 이 기기의 것: 한 번 만들어 간직한다 */
+    private static final String CLIP_TOKEN = "clipToken";
+
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
+    private static ConnectRace instance;
+
+    public static synchronized ConnectRace of(Context c) {
+        if (instance == null) instance = new ConnectRace(c);
+        return instance;
+    }
+
+    private final Context app;
+    private final RaceTrial trial;
+    private final DeckSettings settings;
+    private final DisplayManager dm;
+    private final SharedPreferences prefs;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-connect-race"));
+    private boolean started;
+    /** Deck 종료 (#496, {@link #stopForQuit}): 이 뒤로는 상주를 띄우지 않는다. 아무 스레드에서 */
+    private volatile boolean quitting;
+    /** 종료 타일의 무선 디버깅 끄기에 쓸 권한을 셸로 주는 때 (#496): 이 셸 길과 같은 때에 본다 */
+    private final io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant secureGrant = new io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant();
+
+    private ConnectRace(Context c) {
+        app = c.getApplicationContext();
+        prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        settings = new DeckSettings(app);
+        trial = new RaceTrial(new RaceTrial.Store() {
+            @Override public boolean has(String key) { return prefs.contains(key); }
+            @Override public int getInt(String key, int fallback) { return prefs.getInt(key, fallback); }
+            @Override public void putInt(String key, int value) { prefs.edit().putInt(key, value).apply(); }
+            @Override public void remove(String key) { prefs.edit().remove(key).apply(); }
+        }, settings::monitorHz);
+        dm = app.getSystemService(DisplayManager.class);
+    }
+
+    /**
+     * 상주의 클립보드 문 토큰 (#407). 없으면 만든다. 상주는 시작 인자로 받는다: 토큰이 바뀌면 인자가 달라져 다음에 띄울 때 새 상주가
+     * 옛것을 갈아 치운다. 아무 스레드에서
+     */
+    public synchronized String clipToken() {
+        String t = prefs.getString(CLIP_TOKEN, null);
+        if (t == null) {
+            t = ClipDoor.newToken();
+            // 디스크에 쓰기 전에 죽으면 다음에 새 토큰을 만들고, 인자가 달라진 새 상주가 옛것을 갈아 치운다
+            prefs.edit().putString(CLIP_TOKEN, t).apply();
+        }
+        return t;
+    }
+
+    /** 꽂는 순간 모드를 걸지 (Deck 설정이 60 이 아니다, 기본 120 = 켬) */
+    private boolean on() { return settings.monitorHz() != DeckSettings.MONITOR_HZ_OFF; }
+    private String apk() { return app.getApplicationInfo().sourceDir; }
+    private String setting() {
+        return (on() ? "켬" : "끔") + " (설정 " + DeckSettings.MONITOR_HZ + "=" + settings.getString(DeckSettings.MONITOR_HZ) + ", " + trial.text() + ")";
+    }
+
+    // ================= 듣기 =================
+    /** DeckService 가 시작할 때 (여러 번 불러도 한 번, 메인 스레드) */
+    public void start() {
+        if (started) return;
+        started = true;
+        dm.registerDisplayListener(displays, main);
+        io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.watch(app, wirelessWatch);
+        main.postDelayed(() -> {
+            grantSecureSettings("Pocketop 시작");
+            if (on()) ensure("Pocketop 시작");
+            else worker.execute(() -> Log.i(TAG, "Pocketop 시작, 경주는 꺼져 있음: 남은 상주 내리기 → " + shell(RaceShell.stop(apk()))));
+        }, START_MS);
+    }
+
+    private final DisplayManager.DisplayListener displays = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) {
+            if (!on()) return;
+            Display d = dm.getDisplay(id);
+            if (d == null || (d.getFlags() & Display.FLAG_PRESENTATION) == 0) return;
+            main.postDelayed(() -> {
+                // DisplayManager 가 말하는 모니터 모드. 이긴 판도 60 이다 (F-39: DisplayManager 는 연결 순간의 모드를 그대로 쥐고,
+                // SurfaceFlinger 만 건 주사율로 읽는다). 이겼는지는 상주의 판정 줄(SF 의 활성 모드)과 race status 가 말한다
+                Display now = dm.getDisplay(id);
+                if (now != null) {
+                    Display.Mode m = now.getMode();
+                    Log.i(TAG, "모니터 연결 (DisplayManager 가 본 것): " + now.getName() + " " + m.getPhysicalWidth() + "x" + m.getPhysicalHeight()
+                            + " 모드 " + String.format(Locale.ROOT, "%.2f", m.getRefreshRate()) + "Hz" + alternatives(m)
+                            + " — 이 값으로는 이겼는지 모른다 (F-39), 판정은 상주 줄·race status");
+                }
+                ensure("모니터 연결");
+            }, MONITOR_MS);
+        }
+        @Override public void onDisplayRemoved(int id) { }
+        @Override public void onDisplayChanged(int id) { }
+    };
+
+    private final ContentObserver wirelessWatch = new ContentObserver(main) {
+        @Override public void onChange(boolean self) {
+            if (wireless()) main.postDelayed(() -> {
+                grantSecureSettings("무선 디버깅 켜짐");
+                ensure("무선 디버깅 켜짐");
+            }, WIRELESS_MS);
+        }
+    };
+
+    private static String alternatives(Display.Mode m) {
+        if (android.os.Build.VERSION.SDK_INT < 31) return "";
+        float[] alt = m.getAlternativeRefreshRates();
+        if (alt.length == 0) return "";
+        StringBuilder b = new StringBuilder(" (대체 ");
+        for (int i = 0; i < alt.length; i++) b.append(i > 0 ? "·" : "").append(Math.round(alt[i]));
+        return b.append(")").toString();
+    }
+
+    private boolean wireless() { return io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(app); }
+
+    /**
+     * 종료 타일(#496)이 무선 디버깅을 끌 수 있게 WRITE_SECURE_SETTINGS 를 셸로 준다 ({@link io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant}):
+     * 무선 디버깅이 켜져 있고 권한이 없을 때, 이 프로세스에서 셸이 한 번 돌 때까지. 경주가 꺼져 있어도 본다. 결과는 로그로만.
+     * 같은 uid 인 게스트도 secure·global 설정을 쓸 수 있게 된다 (ADR-0025 결과)
+     */
+    private void grantSecureSettings(String why) {
+        if (quitting) return;
+        boolean granted = app.checkSelfPermission(io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        if (!secureGrant.due(wireless(), granted)) return;
+        worker.execute(() -> {
+            PhoneCommand.Result r = PhoneCommand.run(app, io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant.command(app.getPackageName()), SHELL_MS);
+            if (!r.ran()) { Log.i(TAG, why + ": 무선 디버깅 끄기 권한을 주지 못함 — 셸에 붙지 못함 (" + r.why() + "), 다음 때 다시"); return; }
+            secureGrant.ran();
+            boolean now = app.checkSelfPermission(io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            Log.i(TAG, why + ": 무선 디버깅 끄기 권한(WRITE_SECURE_SETTINGS) pm grant → " + (now ? "받음" : "받지 못함: " + RaceShell.tail(r.out(), 2)));
+        });
+    }
+
+    /** 켜 두었으면 상주가 떠 있게 한다. 결과는 로그로만 */
+    private void ensure(String why) {
+        if (!on() || quitting) return;
+        int hz = trial.hz(), pollUs = trial.pollUs();
+        worker.execute(() -> {
+            if (quitting) return;   // 줄 서 있는 사이 Deck 종료가 시작됐다: 내린 상주를 다시 띄우지 않게
+            Log.i(TAG, why + ": 상주 확인 → " + shell(RaceShell.launch(apk(), hz, pollUs, clipToken(), android.os.Process.myUid())));
+        });
+    }
+
+    /**
+     * Deck 종료 (#496 종료 타일, 메인 스레드): 상주를 내리고 더는 띄우지 않는다 (모니터 연결·무선 디버깅 켜짐을 듣지 않는다).
+     * 상주는 셸 uid 라 Deck 프로세스를 내려도 남는다: 게스트 adb 가 살아 있을 때 먼저 내린다. 내리기는 뒷 스레드의 줄 선 일 뒤에서
+     * 셸 시간 제한 timeoutMs 로 돈다. 돌려주는 값: 상태 줄이 나올 Future (못 돌렸으면 "실패: …")
+     */
+    public java.util.concurrent.Future<String> stopForQuit(long timeoutMs) {
+        quitting = true;
+        if (started) {
+            dm.unregisterDisplayListener(displays);
+            app.getContentResolver().unregisterContentObserver(wirelessWatch);
+        }
+        return worker.submit(() -> shell(RaceShell.stop(apk()), timeoutMs));
+    }
+
+    /**
+     * Deck 설정 {@link DeckSettings#MONITOR_HZ} 가 바뀌었다 (MCP {@code settings set}, 메인 스레드): 60 이 아니면 그 목표로 상주를 띄우고
+     * (목표가 바뀌었으면 새 상주가 옛것을 내린다) 60 이면 내린다.
+     * 디버그 인텐트로 바꾼 목표·폴링은 지워 기본값으로 돌린다 ({@link RaceTrial}). 지금 붙은 모니터는 그대로다 — 모드는 꽂는 순간에만
+     * 걸린다 (F-01). 결과는 로그로만
+     */
+    public void settingChanged() {
+        boolean cleared = trial.settingChanged();
+        Log.i(TAG, "설정이 바뀜: " + setting() + (cleared ? " — 디버그로 바꾼 목표·폴링을 기본값으로 되돌림" : ""));
+        if (on()) ensure("설정 " + settings.monitorHz() + "Hz");
+        else worker.execute(() -> Log.i(TAG, "설정 60Hz (경주 끔): 상주 내리기 → " + shell(RaceShell.stop(apk()))));
+    }
+
+    // ================= 디버그 명령 =================
+    /** 디버그 인텐트 {@code --es race "<명령>"} (DebugCommands). 셸을 거쳐 몇 초 걸려, 답은 뒷 스레드에서 answer 로 */
+    public void debug(String command, Consumer<String> answer) {
+        RaceShell.Request r = RaceShell.parse(command);
+        if (r.error() != null) { answer.accept(r.error()); return; }
+        switch (r.kind()) {
+            case ON: {
+                // 꺼 두었으면 기본(120)으로 켠다. 목표를 주지 않았으면 설정의 것
+                if (!on()) settings.setString(DeckSettings.MONITOR_HZ, ((DeckSettings.Choice) DeckSettings.item(DeckSettings.MONITOR_HZ)).def);
+                trial.choose(r.hz(), r.pollUs());
+                int hz = trial.hz();
+                Log.i(TAG, setting());
+                worker.execute(() -> answer.accept(answer(shell(RaceShell.launch(apk(), hz, r.pollUs(), clipToken(), android.os.Process.myUid())))));
+                break;
+            }
+            case OFF:
+                settings.setString(DeckSettings.MONITOR_HZ, String.valueOf(DeckSettings.MONITOR_HZ_OFF));
+                Log.i(TAG, setting());
+                worker.execute(() -> answer.accept(answer(shell(RaceShell.stop(apk())))));
+                break;
+            default:
+                worker.execute(() -> answer.accept(answer(shell(RaceShell.status(apk())))));
+        }
+    }
+
+    /** 답 한 줄: 설정 — 상태 줄. 셸이 실패했으면 "실패:" 가 앞에 오게 (기다리는 도구가 실패로 읽는다) */
+    private String answer(String shell) {
+        return shell.startsWith("실패:") ? shell + " · 설정은 " + setting() : setting() + " — " + shell;
+    }
+
+    /** 셸 명령을 돌려 상태 줄을 꺼낸다 (뒷 스레드). 못 돌렸으면 "실패: " 로 시작하는 까닭 */
+    private String shell(String command) { return shell(command, SHELL_MS); }
+
+    private String shell(String command, long timeoutMs) {
+        PhoneCommand.Result r = PhoneCommand.run(app, command, timeoutMs);
+        if (!r.ran()) return "실패: 셸을 돌리지 못함 (" + r.why() + ")";
+        String line = RaceShell.statusLine(r.out());
+        if (line != null) return line;
+        String tail = RaceShell.tail(r.out(), 3);
+        return "실패: 상태 줄이 없음 (app_process 가 뜨지 못했을 수 있다" + (tail.isEmpty() ? "" : ": " + tail) + ")";
+    }
+}

@@ -1,0 +1,739 @@
+package io.github.gjaku1031.pocketop.gui;
+
+import android.app.Service;
+import android.content.Intent;
+import android.os.Binder;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.IBinder;
+import android.os.Parcel;
+import android.system.Os;
+import android.util.Log;
+import android.view.Choreographer;
+import android.view.Surface;
+
+import com.droiddeck.launcher.wayland.WaylandCompositor;
+import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+
+/**
+ * 우분투 GUI 앱(데스크탑, KDE Plasma)을 모니터에 띄우는 서비스. 별도 프로세스(:wayland)에서
+ * DroidDeck 의 Wayland 컴포지터(libdroiddeckwayland)를 돌리고, 게스트 앱을 그 위에 직접 붙인다.
+ * 컴포지터는 멈출 수 없어서(wl_display_run) 끝낼 때는 이 프로세스를 통째로 내린다.
+ * 메인 프로세스와는 Binder.transact 로 주고받는다 (Surface 는 동기, 입력은 oneway).
+ */
+public class GuiService extends Service {
+    static final String TAG = "DeckGui";
+    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기, #153)
+    /**
+     * 메인 프로세스의 받는 쪽 Binder({@link GuiClient}) 에 보내는 것: 게스트 커서 그림 (#314),
+     * 데스크탑에서 복사한 글 (#87, UTF-8 바이트), Chrome 앞으로 끝남 (#355), 데스크탑 상태 (#412 ②, {@link #DESKTOP_UP} 등)
+     */
+    static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_CHROME_SHOWN = 3, T_DESKTOP_STATE = 4;
+    /**
+     * {@link #T_DESKTOP_STATE} 의 값: 데스크탑이 떴다(중첩 KWin 이 wayland-1 에서 받는다), 끝나서 다시 띄우는 중,
+     * 1분 안에 3번 끝나 그만 띄움 ({@link DesktopRestarts}). 모니터 안내(MonitorNotice)가 읽는다
+     */
+    static final int DESKTOP_UP = 1, DESKTOP_RESTARTING = 0, DESKTOP_GAVE_UP = 2;
+    /** nativeSendSceneInput 종류 */
+    static final int SCENE_MOVE = 2, SCENE_BUTTON = 3, SCENE_AXIS = 11;
+
+    private final Object lock = new Object();
+    private boolean started;
+    private int outW, outH;
+    private HandlerThread vsyncThread;
+    private Process app, pulse;
+    private AudioOut audio;
+    private String audioTarget = AudioOut.AUTO;
+    /** 컴포지터 박자를 어디서 받을지 (#13, ADR-0019). 디버그 명령으로 바꾸고 이 프로세스의 설정 파일에 남는다 */
+    private PaceSetting pace;
+    private float outHz;
+    private static final String PACE_PREFS = "gui-pace", PACE_KEY = "pace";
+
+    /** 게스트 커서 그림(#314)과 데스크탑 복사(#87)를 받을 메인 프로세스의 Binder. 연결마다 GuiClient 가 새로 준다 */
+    private volatile IBinder cursorWatcher;
+    /** 받는 쪽이 바뀌었다: 지금 그림을 serial 과 상관없이 한 번 보낸다 */
+    private volatile boolean cursorResend;
+    /** 데스크탑 클립보드에 넣을 폰 클립보드 글 (#87). 컴포지터가 뜨기 전에 오면 뜰 때 넣는다. lock */
+    private String clipboard;
+    /** 데스크탑이 떠서 받고 있다 (메인 프로세스가 다시 붙으면 다시 알린다). lock */
+    private boolean desktopUp;
+    /** 데스크탑이 끝났을 때 다시 띄울지 (#412 ②). lock */
+    private final DesktopRestarts restarts = new DesktopRestarts();
+    /** 모니터 Surface 를 받고 있다 (끝난 데스크탑을 다시 띄울 곳이 있다). lock */
+    private boolean surfaceAttached;
+    /** 끝내는 중: 데스크탑이 끝나도 다시 띄우지 않는다 */
+    private volatile boolean quitting;
+    /** 아래 둘은 박자 스레드만 쓴다 */
+    private int cursorSent;
+    private int[] cursorSnap;
+
+    private final Binder binder = new Binder() {
+        @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
+            try {
+                switch (code) {
+                    case T_SURFACE: {
+                        Surface s = data.readInt() != 0 ? Surface.CREATOR.createFromParcel(data) : null;
+                        int w = data.readInt(), h = data.readInt();
+                        float wantedHz = data.readFloat(), activeHz = data.readFloat();
+                        attach(s, w, h, new OutputRefresh(wantedHz, activeHz));
+                        return true;
+                    }
+                    case T_REFRESH: guestRefresh(data.readFloat()); return true;
+                    case T_CLEAR: detach(); return true;
+                    case T_MOVE: if (started) WaylandCompositor.nativeSendSceneInput(SCENE_MOVE, data.readInt(), data.readInt()); return true;
+                    case T_BUTTON: if (started) WaylandCompositor.nativeSendSceneInput(SCENE_BUTTON, data.readInt(), data.readInt()); return true;
+                    case T_AXIS: if (started) WaylandCompositor.nativeSendSceneInput(SCENE_AXIS, data.readInt(), data.readInt()); return true;
+                    case T_KEY: if (started) WaylandCompositor.nativeSendKey(data.readInt(), data.readInt()); return true;
+                    case T_QUIT: quit(); return true;
+                    case T_CMD: runCmd(data.readString()); return true;
+                    case T_OPEN: openChrome(data.readString()); return true;
+                    case T_CURSOR_WATCH: {
+                        cursorWatcher = data.readStrongBinder();
+                        cursorResend = true;
+                        // 메인 프로세스가 새로 붙었다 (다시 떴을 수 있다): 이미 뜬 데스크탑이면 알린다. 안 뜬 것은 뜰 때 알린다
+                        boolean up;
+                        synchronized (lock) { up = desktopUp; }
+                        if (up) sendDesktopState(DESKTOP_UP);
+                        return true;
+                    }
+                    case T_PACE: setPace(data.readString()); return true;
+                    // 기준 화면이 모니터로 걸렸는지 (#342): 상태는 메인 프로세스의 MonitorPacesetter 만 안다 (이 서비스는 :wayland)
+                    case T_PACESETTER: WaylandCompositor.nativeSetPacesetterMonitor(data.readInt() != 0); return true;
+                    case T_CLIPBOARD: setClipboard(data.readString()); return true;
+                    case T_AUDIO: { String t = data.readString(); audioTarget = t; if (audio != null) audio.setTarget(t); return true; }
+                    case T_COMMIT: {
+                        // 한글은 데스크탑 안 deck-ime 로 (ADR-0008). 컴포지터 text-input 으로 넣던 것은 없앤 브라우저 타일 길 (#153)
+                        imeSend('C', data.readString());
+                        return true;
+                    }
+                    case T_PREEDIT: {
+                        String t = data.readString();
+                        imeSend('P', t == null ? "" : t);
+                        return true;
+                    }
+                }
+            } catch (Throwable t) {
+                Log.e(TAG, "transact " + code, t);
+            }
+            try { return super.onTransact(code, data, reply, flags); } catch (android.os.RemoteException e) { return false; }
+        }
+    };
+
+    @Override public IBinder onBind(Intent intent) { return binder; }
+
+    File runtimeDir() { return new File(getFilesDir(), ".wayland-rt"); }
+
+    private void attach(Surface s, int w, int h, OutputRefresh hz) {
+        synchronized (lock) {
+            if (s == null || !s.isValid()) return;
+            if (!started) {
+                File rt = runtimeDir();
+                rt.mkdirs();
+                copyAsset("wayland/keymap.xkb", new File(rt, "keymap.xkb"));
+                File logs = new File(getFilesDir(), "gui");
+                logs.mkdirs();
+                try { Os.setenv("DD_WAYLAND_LOG", new File(logs, "wayland.log").getPath(), true); } catch (Exception ignored) { }
+                WaylandCompositor.nativeSetScaleMode(1, 0);
+                WaylandCompositor.nativeSetOutputSize(w, h);
+                // 게스트에는 모니터가 지금 도는 주사율을 알린다. DroidDeck(CompositorHost.pace)은 한 값을 이 알림과 아래의
+                // 요청(nativeSetLayerFrameRate) 둘 다에 쓰지만 우리는 가른다: 삼성이 외부 모니터를 60Hz 에 묶어(F-01) 요청한 120 은
+                // 이뤄지지 않고, 그 값을 알리면 중첩 KWin 이 60Hz 모니터에 120fps 로 그려 절반이 버려진다 (F-26)
+                WaylandCompositor.nativeSetOutputRefreshRate(hz.guestHz);
+                // 버퍼를 바로 돌려준다 (DroidDeck 은 제한이 없으면 -1 = FPS_UNPACED 를 준다).
+                // 안 주면 반납을 화면 주기마다 한 장씩 미뤄서, 반납을 기다리지 않는 클라이언트(KWin)의
+                // 대기열이 끝없이 길어졌다: 버퍼당 4.8초, KWin GPU 메모리 8GB → 할당 실패·창 강제 종료.
+                // 커밋 즉시 그리기(render-on-commit)도 이 모드에서만 켜진다.
+                WaylandCompositor.nativeSetFpsLimit(-1);
+                // zero-copy: 게스트 DD-Turnip(≥0.9)이 그릴 버퍼를 컴포지터가 화면용(gralloc)으로 만들어 주고,
+                // 그 버퍼를 복사 없이 화면 레이어에 바로 올린다 (DroidDeck 0.7.11, PR #2905). 기본값이 꺼짐이라 켜야 한다
+                WaylandCompositor.nativeSetZeroCopy(true);
+                WaylandCompositor.nativeSetDisplayBufferDriver(true);
+                // 컴포지터 GPU 드라이버: Turnip(adrenotools) — Qualcomm 드라이버는 게스트 dmabuf 를 못 받는다
+                File drv = installTurnip();
+                WaylandCompositor.nativeStartWithSurface(s, rt.getPath(), drv == null ? null : drv.getPath() + "/",
+                        drv == null ? null : "vulkan.ad07xx.so", getApplicationInfo().nativeLibraryDir, true);
+                outW = w; outH = h;
+                started = true;
+                // 데스크탑 복사 → 메인 프로세스의 ClipboardHub 가 폰 클립보드에 넣는다 (#87)
+                WaylandCompositor.setClipboardListener(this::sendGuestClipboard);
+                if (clipboard != null) WaylandCompositor.setClipboardText(clipboard);
+                // 모니터 주사율을 SurfaceFlinger 에 요청 (DroidDeck CompositorHost.pace 와 같음).
+                // 안 하면 120Hz 모니터도 '원하는 화면이 없다'며 60Hz 로 돌고, 박자는 폰 화면 것이라 1초에 한 번꼴로 프레임이 밀렸다
+                WaylandCompositor.nativeSetLayerFrameRate(hz.wantedHz);
+                outHz = hz.wantedHz;
+                applyPace();
+                startVsync();
+                Log.i(TAG, "컴포지터 시작 " + w + "x" + h + " " + hz + ", 박자 " + pace);
+            } else {
+                if (w != outW || h != outH) { WaylandCompositor.nativeResizeOutput(w, h); outW = w; outH = h; }
+                WaylandCompositor.nativeSetSurface(s);
+                WaylandCompositor.nativeSetOutputRefreshRate(hz.guestHz);
+                WaylandCompositor.nativeSetLayerFrameRate(hz.wantedHz);
+                // 모니터 모드가 바뀌었으면 모니터 시계를 처음부터 다시 잰다
+                if (hz.wantedHz != outHz) { outHz = hz.wantedHz; applyPace(); }
+            }
+            surfaceAttached = true;
+            if (app == null || !app.isAlive()) {
+                restarts.reset();   // 새 Surface 는 새 기회: 그만뒀던 데스크탑도 다시 띄운다 (모니터를 다시 꽂음, 데스크탑 타일)
+                launchApp();
+            }
+        }
+    }
+
+    /** 폰 클립보드 글을 데스크탑 클립보드로 (#87). 같은 글 거르기는 메인의 ClipRelay 와 컴포지터(wl_clipboard.c)가 한다 */
+    private void setClipboard(String text) {
+        synchronized (lock) {
+            clipboard = text;
+            if (started && text != null) WaylandCompositor.setClipboardText(text);
+        }
+    }
+
+    /**
+     * 데스크탑에서 복사한 글을 메인 프로세스로 (#87). 컴포지터 스레드에서 불린다. 받는 곳은 커서 그림과 같은 Binder (연결마다 새로).
+     * 글 내용은 로그에 쓰지 않는다
+     */
+    private void sendGuestClipboard(String text) {
+        IBinder to = cursorWatcher;
+        if (to == null || text == null) { Log.w(TAG, "데스크탑 복사: 받을 메인 프로세스가 없어 버림"); return; }
+        byte[] utf8 = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        Parcel d = Parcel.obtain();
+        try {
+            d.writeByteArray(utf8);
+            to.transact(T_GUEST_CLIPBOARD, d, null, IBinder.FLAG_ONEWAY);
+        } catch (Exception e) {   // 큰 글이면 TransactionTooLargeException (oneway 버퍼 한도)
+            Log.w(TAG, "데스크탑 복사 " + utf8.length + "바이트를 메인 프로세스에 넘기지 못함: " + e.getClass().getSimpleName());
+        } finally { d.recycle(); }
+    }
+
+    /**
+     * 모니터가 도는 주사율이 바뀌었다 (Surface 는 그대로): 게스트에 알린 주사율만 따라간다 (F-26). 메인의 도는 주사율 module 이
+     * 박자를 잰 뒤에 알린다 (#408: 경주로 120Hz 에 붙은 모니터는 처음에 모드의 60, 잰 뒤 119.998)
+     */
+    private void guestRefresh(float activeHz) {
+        synchronized (lock) {
+            if (!started) return;
+            float hz = OutputRefresh.guest(activeHz);
+            WaylandCompositor.nativeSetOutputRefreshRate(hz);
+            Log.i(TAG, "게스트에 알린 주사율 " + hz + "Hz (모니터가 도는 주사율이 바뀜)");
+        }
+    }
+
+    /**
+     * 박자 설정을 컴포지터에 넘긴다 (lock 을 쥐고). 꺼져 있어도 넘겨야 모니터 표시 시각을 재서 wayland.log 의 pace 줄을 쓴다.
+     * 폰 박자(startVsync 의 Choreographer)는 그대로 돈다: 모니터 박자가 돌 때 넘기지 않는 것은 네이티브가 정한다.
+     */
+    private void applyPace() {
+        if (pace == null) pace = PaceSetting.restore(getSharedPreferences(PACE_PREFS, MODE_PRIVATE).getString(PACE_KEY, null));
+        WaylandCompositor.nativeSetMonitorPace(pace.mode, pace.offsetUs, outHz > 0 ? outHz : 60f);
+    }
+
+    /** 디버그: gui "pace raw [초] [기다림초]" (docs/DEBUGGING.md, F-24). 박자·fence 사건을 files/gui/pace-raw.tsv 에 쓴다 */
+    private void recordPace(String text) {
+        PaceSetting.Raw r = PaceSetting.Raw.parse(text);
+        if (r == null) {
+            Log.w(TAG, "박자: 모르는 값 '" + text + "' (raw [초 1~" + PaceSetting.Raw.MAX_SECONDS + "] [기다림초 0~" + PaceSetting.Raw.MAX_WAIT + "])");
+            return;
+        }
+        synchronized (lock) {
+            if (!started) { Log.w(TAG, "박자: " + r + " — 컴포지터가 떠 있지 않아 기록하지 않음"); return; }
+            File out = new File(new File(getFilesDir(), "gui"), "pace-raw.tsv");
+            boolean ok = WaylandCompositor.nativeRecordMonitorPace(r.seconds, r.waitSeconds, out.getPath());
+            Log.i(TAG, "박자: " + r + (ok ? " → " + out.getPath() : " — 시작하지 못함 (이미 기록 중이면 끝난 뒤 다시)"));
+        }
+    }
+
+    /** 디버그: gui "pace off|on [오프셋us]|commit [오프셋us]" (docs/DEBUGGING.md). 다시 떠도 남는다. raw 는 recordPace 로 */
+    private void setPace(String text) {
+        if (PaceSetting.Raw.is(text)) { recordPace(text); return; }
+        PaceSetting p = PaceSetting.parse(text);
+        if (p == null) { Log.w(TAG, "박자: 모르는 값 '" + text + "' (off | on [오프셋us] | commit [오프셋us] | raw [초] [기다림초])"); return; }
+        synchronized (lock) {
+            pace = p;
+            // commit: 측정하다 :wayland 프로세스가 죽어도 다시 뜰 때 같은 박자여야 한다 (apply 는 디스크에 쓰기 전에 돌아온다)
+            if (!getSharedPreferences(PACE_PREFS, MODE_PRIVATE).edit().putString(PACE_KEY, p.toString()).commit())
+                Log.w(TAG, "박자: 설정을 저장하지 못함 — 컴포지터가 다시 뜨면 앞의 값으로 돌아간다");
+            if (started) applyPace();
+            Log.i(TAG, "박자: " + p + (started ? "" : " (컴포지터가 뜰 때 적용)"));
+        }
+    }
+
+    /** assets/graphics_driver/turnip25.1.0 → filesDir/graphics_driver/turnip25.1.0 (크기가 다를 때만) */
+    private File installTurnip() {
+        File dir = new File(getFilesDir(), "graphics_driver/turnip25.1.0");
+        try {
+            dir.mkdirs();
+            for (String n : new String[]{"meta.json", "vulkan.ad07xx.so"}) {
+                File f = new File(dir, n);
+                long size;
+                try (android.content.res.AssetFileDescriptor fd = getAssets().openFd("graphics_driver/turnip25.1.0/" + n)) { size = fd.getLength(); }
+                catch (Exception e) { size = -1; }
+                if (f.isFile() && (size < 0 || f.length() == size)) continue;
+                copyAsset("graphics_driver/turnip25.1.0/" + n, f);
+            }
+            new File(dir, "temp").mkdirs();
+            return new File(dir, "vulkan.ad07xx.so").isFile() ? dir : null;
+        } catch (Exception e) {
+            Log.w(TAG, "Turnip 설치 실패", e);
+            return null;
+        }
+    }
+
+    /**
+     * 게스트의 Chrome 실행 스크립트: 데스크탑의 기본 브라우저(deck-desktop.sh 가 google-chrome.desktop 을 이것으로 바꿈).
+     * Chrome 플래그·GPU 환경을 한곳에: 앱이 켤 때마다 최신으로 쓴다.
+     * 사용자 조정: ~/.config/deck/chrome-flags (추가 플래그), ~/.config/deck/no-gpu (있으면 GPU 끔)
+     */
+    private void writeChromeScript() {
+        // 스크립트 본문은 저장소 guest/assets/linux/deck-chrome.sh (assets 로 묶임)
+        File f = new File(LinuxRuntime.root(), "usr/local/bin/deck-chrome");
+        copyAsset("linux/deck-chrome.sh", f);
+        f.setExecutable(true, false);
+    }
+
+    /**
+     * 게스트의 KDE Plasma 실행 스크립트: KWin 이 Deck 컴포지터(wayland-0) 위에 중첩되어 wayland-1 을 연다.
+     * 사용자 조정: ~/.config/deck/desktop-no-gpu (있으면 GPU 대신 소프트웨어)
+     */
+    private void writeDesktopScript() {
+        File imeBin = new File(LinuxRuntime.root(), "usr/local/bin/deck-ime");
+        imeBin.getParentFile().mkdirs();
+        new File(LinuxRuntime.root(), "usr/local/share/applications").mkdirs();
+        copyAsset("linux/deck-ime", imeBin);
+        imeBin.setExecutable(true, false);
+        // 스크립트 본문은 저장소 guest/assets/linux/deck-desktop.sh (assets 로 묶임)
+        File f = new File(LinuxRuntime.root(), "usr/local/bin/deck-desktop");
+        copyAsset("linux/deck-desktop.sh", f);
+        f.setExecutable(true, false);
+        // deck-desktop.sh 가 부르는 도우미: heredoc 으로 넣지 않고 따로 두어 shellcheck·리뷰가 본다 (#211)
+        for (String name : new String[] {"deck-toggle", "deck-plasmashell-keeper"}) {
+            File h = new File(LinuxRuntime.root(), "usr/local/bin/" + name);
+            copyAsset("linux/" + name + ".sh", h);
+            h.setExecutable(true, false);
+        }
+        // 클립보드 다리 (#87): Deck 합성기(wayland-0) ↔ 중첩 KWin(wayland-1). deck-desktop.sh 가 세션 autostart 로 띄운다
+        File clip = new File(LinuxRuntime.root(), "usr/local/bin/deck-clip-bridge");
+        copyAsset("linux/deck-clip-bridge.py", clip);
+        clip.setExecutable(true, false);
+    }
+
+    /** 디버그: 게스트 명령을 앱과 같은 조건(데스크탑과 같은 환경)에서 돌려 gui/cmd.log 에 */
+    private void runCmd(String cmd) {
+        new Thread(() -> {
+            try {
+                ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", cmd);
+                guestEnv(pb);
+                pb.redirectErrorStream(true);
+                pb.redirectOutput(new File(new File(getFilesDir(), "gui"), "cmd.log"));
+                int code = pb.start().waitFor();
+                Log.i(TAG, "명령 끝 " + code + ": " + cmd);
+            } catch (Exception e) {
+                Log.w(TAG, "명령 실패", e);
+            }
+        }, "deck-gui-cmd").start();
+    }
+
+    // ================= 게스트 Chrome 을 앞으로 (#139, #355) =================
+    /** 데스크탑이 뜨기를 기다리는 주소 */
+    private final java.util.ArrayDeque<String> chromeUrls = new java.util.ArrayDeque<>();
+    private boolean chromeWaiting;
+    /** 받은 요청 수: 앞으로 가져오는 동안 새 요청이 왔는지 본다 (lock) */
+    private int chromeRequests;
+    /** 데스크탑을 기다리는 상한: 넘으면 쥔 주소를 버린다 (데스크탑이 끝내 안 뜰 때 쌓이지 않게) */
+    private static final long CHROME_WAIT_MS = 10 * 60_000;
+    /** deck-toggle front 의 상한 (창을 기다리는 10초 + D-Bus 몇 번) */
+    private static final long CHROME_FRONT_MS = 20_000;
+
+    /**
+     * 게스트 Chrome 을 데스크탑 맨 앞에 최대화해 둔다 (#355). url 이 있으면 먼저 그 주소를 새 탭으로 (게스트가 연 주소, ADR-0031 결정 7).
+     * Chrome 은 데스크탑(중첩 KWin 의 wayland-1) 안에서만 뜬다 (#153): 데스크탑이 아직 없으면 뜰 때까지 쥐었다가 연다.
+     * 데스크탑은 모니터 앱을 데스크탑으로 바꿀 때 뜬다 (attach). 주소는 셸을 거치지 않고 인자로 넘긴다.
+     * 끝나면(실패도) 메인 프로세스에 알린다 ({@link #T_CHROME_SHOWN}): 모니터의 "띄우는 중" 안내를 걷는다
+     */
+    private void openChrome(String url) {
+        boolean front = url == null || url.isEmpty();
+        if (!front && !io.github.gjaku1031.pocketop.web.WebUrls.allowed(url)) { Log.w(TAG, "Chrome 에 열지 않는 주소"); url = null; }
+        synchronized (lock) {
+            if (url != null && !url.isEmpty()) chromeUrls.add(url);
+            chromeRequests++;
+            if (chromeWaiting) return;
+            chromeWaiting = true;
+        }
+        new Thread(this::flushChrome, "deck-gui-chrome").start();
+    }
+
+    private void flushChrome() {
+        File sock = new File(runtimeDir(), "wayland-1");
+        long until = android.os.SystemClock.elapsedRealtime() + CHROME_WAIT_MS;
+        boolean logged = false;
+        while (true) {
+            boolean up;
+            synchronized (lock) { up = app != null && app.isAlive(); }
+            // 파일만 보면 안 된다: 앞 KWin 이 남긴 소켓 파일이 있어도 새 KWin 이 아직 받지 않으면 Chrome 이
+            // "Failed to connect to Wayland display: Connection refused" 로 바로 끝난다 (#139 폰 확인 11-30). 실제로 붙어 본다
+            if (up && sock.exists() && listening(sock)) break;
+            if (!logged) { Log.i(TAG, "Chrome: 데스크탑이 뜨면 연다"); logged = true; }
+            if (android.os.SystemClock.elapsedRealtime() > until) {
+                synchronized (lock) { Log.w(TAG, "데스크탑이 뜨지 않아 Chrome 주소 " + chromeUrls.size() + "개를 버림"); chromeUrls.clear(); chromeWaiting = false; }
+                sendChromeShown(false);
+                return;
+            }
+            try { Thread.sleep(250); } catch (InterruptedException e) { return; }
+        }
+        while (true) {
+            int seen;
+            java.util.List<String> urls = new java.util.ArrayList<>();
+            synchronized (lock) { seen = chromeRequests; urls.addAll(chromeUrls); chromeUrls.clear(); }
+            for (String url : urls) {
+                // Chrome 이 이미 떠 있으면 새 프로세스는 주소를 그쪽에 새 탭으로 넘기고 바로 끝난다. 없으면 이 프로세스가 데스크탑 안에 창을 연다
+                if (guestChrome("/usr/local/bin/deck-chrome", url) != null) Log.i(TAG, "Chrome 에 엶: " + io.github.gjaku1031.pocketop.web.WebUrls.forLog(url));
+            }
+            // 창이 없으면 띄우고(막 띄운 Chrome 이면 창을 기다린다), 있으면 맨 앞에 최대화 (guest/assets/linux/deck-toggle.sh front)
+            boolean ok = false;
+            Process p = guestChrome("/usr/local/bin/deck-toggle", "browser", "front");
+            try {
+                if (p != null) ok = p.waitFor(CHROME_FRONT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) && p.exitValue() == 0;
+            } catch (InterruptedException e) { return; }
+            if (p != null && p.isAlive()) p.destroy();
+            Log.i(TAG, "Chrome 앞으로: " + (ok ? "됨" : "못 함 (files/gui/chrome.log)"));
+            sendChromeShown(ok);
+            synchronized (lock) {
+                if (chromeRequests == seen && chromeUrls.isEmpty()) { chromeWaiting = false; return; }
+            }
+        }
+    }
+
+    /** 데스크탑(wayland-1) 안에서 게스트 프로그램 하나를 띄운다 (출력은 files/gui/chrome.log). 못 띄우면 null */
+    private Process guestChrome(String... cmd) {
+        try {
+            ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", cmd);
+            guestEnv(pb);
+            pb.environment().put("WAYLAND_DISPLAY", "wayland-1");
+            pb.redirectErrorStream(true);
+            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(new File(getFilesDir(), "gui"), "chrome.log")));
+            return pb.start();
+        } catch (Exception e) {
+            Log.w(TAG, "게스트 Chrome 명령 실패: " + cmd[0], e);
+            return null;
+        }
+    }
+
+    /** 메인 프로세스에 Chrome 앞으로가 끝났음을 (#355). 받는 쪽이 없으면(연결 전) 그만 */
+    private void sendChromeShown(boolean ok) {
+        IBinder to = cursorWatcher;
+        if (to == null) return;
+        Parcel d = Parcel.obtain();
+        try {
+            d.writeInt(ok ? 1 : 0);
+            to.transact(T_CHROME_SHOWN, d, null, IBinder.FLAG_ONEWAY);
+        } catch (Exception e) {
+            Log.w(TAG, "Chrome 앞으로 알림 실패", e);
+        } finally { d.recycle(); }
+    }
+
+    /** 그 Wayland 소켓에 컴포지터가 붙어 받고 있는지 (연결만 해 보고 닫는다) */
+    private static boolean listening(File sock) {
+        android.net.LocalSocket s = new android.net.LocalSocket();
+        try {
+            s.connect(new android.net.LocalSocketAddress(sock.getPath(), android.net.LocalSocketAddress.Namespace.FILESYSTEM));
+            return true;
+        } catch (java.io.IOException e) {
+            return false;
+        } finally {
+            try { s.close(); } catch (java.io.IOException ignored) { }
+        }
+    }
+
+    /** 게스트 GUI 앱 환경 (Wayland, 소리, 한글) */
+    private void guestEnv(ProcessBuilder pb) {
+        java.util.Map<String, String> e = pb.environment();
+        e.put("XDG_RUNTIME_DIR", "/run/deck");
+        e.put("WAYLAND_DISPLAY", "wayland-0");
+        e.put("XDG_SESSION_TYPE", "wayland");
+        e.put("GDK_BACKEND", "wayland");
+        e.put("LANGUAGE", "ko:en");
+        e.put("PULSE_SERVER", "unix:/run/deck/pulse-native");
+    }
+
+    private void detach() {
+        synchronized (lock) {
+            surfaceAttached = false;
+            if (!started) return;
+            WaylandCompositor.nativeSetSurface(null);
+            // 박자를 하나 내 컴포지터가 Surface 를 놓게 깨운다 (다음 Choreographer 박자를 기다리지 않는다).
+            // 모니터 박자가 돌고 있으면(#13) 네이티브가 이 박자를 넘기지 않지만, 한 주기 안에 모니터 박자가 깨운다.
+            // 이 시각은 Choreographer 격자 밖이라 pace 줄의 폰 박자 `빗나감` 에 1 이 잡힐 수 있다 (폰 시계의 주기는 그대로)
+            WaylandCompositor.nativeVsync(System.nanoTime());
+            WaylandCompositor.nativeWaitSurface(1000);
+        }
+    }
+
+    private void startVsync() {
+        vsyncThread = new HandlerThread("deck-gui-vsync", android.os.Process.THREAD_PRIORITY_DISPLAY);
+        vsyncThread.start();
+        new Handler(vsyncThread.getLooper()).post(() -> {
+            Choreographer ch = Choreographer.getInstance();
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                // 프레임 예정 표시 시각·마감·주기까지 넘긴다 (DroidDeck 과 같음)
+                ch.postVsyncCallback(new Choreographer.VsyncCallback() {
+                    @Override public void onVsync(Choreographer.FrameData data) {
+                        Choreographer.FrameTimeline[] lines = data.getFrameTimelines();
+                        Choreographer.FrameTimeline line = data.getPreferredFrameTimeline();
+                        long period = lines.length > 1 ? lines[1].getExpectedPresentationTimeNanos() - lines[0].getExpectedPresentationTimeNanos() : 0L;
+                        // 모니터(follower)는 폰(pacesetter)과 다른 시계라, 폰 타임라인으로 표시 시각을 지정하면 어긋난다 → period 0 = 지정 안 함
+                        WaylandCompositor.nativeFrameTimeline(line.getExpectedPresentationTimeNanos(), line.getDeadlineNanos(), 0L);
+                        WaylandCompositor.nativeVsync(data.getFrameTimeNanos());
+                        sendGuestCursor();
+                        ch.postVsyncCallback(this);
+                    }
+                });
+                return;
+            }
+            ch.postFrameCallback(new Choreographer.FrameCallback() {
+                @Override public void doFrame(long t) {
+                    WaylandCompositor.nativeVsync(t);
+                    sendGuestCursor();
+                    ch.postFrameCallback(this);
+                }
+            });
+        });
+    }
+
+    /**
+     * 게스트 커서 그림이 바뀌었으면 메인 프로세스에 넘긴다 (#314, 박자 스레드에서 박자마다).
+     * 커서 레이어는 메인 프로세스(MonitorPresentation)에 있고 그림은 이 프로세스의 컴포지터에 있다. 보는 것은 컴포지터의 serial
+     * (그림·숨김이 바뀔 때만 는다) 하나라 박자마다 묻는 값은 정수 하나이고, 그림은 바뀔 때만 oneway 로 한 번 보낸다 —
+     * 마우스가 움직일 때마다 넘기지 않는다. 컴포지터 스레드에서 바로 알리는 길은 상류 네이티브를 고쳐야 해서 두지 않았다:
+     * 늦어도 한 박자다. serial 0 (게스트가 아직 아무것도 정하지 않음)은 보내지 않는다 — 메인은 Deck 화살표를 그대로 쓴다
+     */
+    private void sendGuestCursor() {
+        IBinder to = cursorWatcher;
+        if (to == null) return;
+        int serial = WaylandCompositor.nativeCursorSerial();
+        boolean resend = cursorResend;
+        if (serial == 0 || (serial == cursorSent && !resend)) return;
+        cursorResend = false;
+        if (cursorSnap == null) cursorSnap = new int[io.github.gjaku1031.pocketop.ui.GuestCursor.SNAPSHOT_INTS];
+        int n = WaylandCompositor.nativeCursorSnapshot(cursorSnap);
+        if (n < io.github.gjaku1031.pocketop.ui.GuestCursor.HEADER) return;
+        cursorSent = cursorSnap[0];
+        if (!io.github.gjaku1031.pocketop.ui.GuestCursor.sendable(cursorSnap, n)) {
+            // 머리만 보내되 크기를 0 으로: 메인은 그림을 모르는 것으로 보고 Deck 화살표로 돌아간다 (앞 그림이 남지 않게)
+            Log.w(TAG, "게스트 커서 그림이 너무 커서 넘기지 않음 " + cursorSnap[2] + "x" + cursorSnap[3]);
+            cursorSnap[2] = cursorSnap[3] = 0;
+            n = io.github.gjaku1031.pocketop.ui.GuestCursor.HEADER;
+        }
+        Parcel d = Parcel.obtain();
+        try {
+            d.writeIntArray(java.util.Arrays.copyOf(cursorSnap, n));
+            to.transact(T_GUEST_CURSOR, d, null, IBinder.FLAG_ONEWAY);
+        } catch (android.os.DeadObjectException e) {
+            // 메인 프로세스가 죽음: 새로 연결되면 새 받는 쪽을 준다
+            if (cursorWatcher == to) cursorWatcher = null;
+        } catch (Exception e) {
+            Log.w(TAG, "게스트 커서 그림 보내기", e);
+        } finally { d.recycle(); }
+    }
+
+    /** 남은 pulseaudio pid 파일 가운데 그 번호가 pulseaudio 가 아닌 것을 지우는 bash 조각 (#299) */
+    static final String STALE_PULSE_PID = "for f in /tmp/pulse-*/pid \"$HOME\"/.config/pulse/*-runtime/pid; do"
+            + " [ -f \"$f\" ] || continue;"
+            + " [ \"$(cat /proc/$(cat \"$f\")/comm 2>/dev/null)\" = pulseaudio ] || rm -f \"$f\";"
+            + " done;";
+
+    /**
+     * 지난 pulseaudio 가 남긴 마이크 fifo 를 지우는 bash 조각 (#420 실기 12-06). module-pipe-source 는 pipe-sink 와 달리 fifo 가 있으면
+     * 실패한다 (pulseaudio 16 module-pipe-source.c: {@code mkfifo} 가 EEXIST 여도 {@code goto fail}, pipe-sink 는 EEXIST 를 넘긴다) —
+     * .nofail 이라 조용히 'Deck 마이크' 소스만 없어진다. 살아 있는 pulseaudio 가 있으면(STALE_PULSE_PID 뒤에도 pid 파일이 남음) 그것의
+     * fifo 이므로 두고, fifo 일 때만 지운다. STALE_PULSE_PID 뒤에 붙인다
+     */
+    static final String STALE_MIC_FIFO = "live=; for f in /tmp/pulse-*/pid \"$HOME\"/.config/pulse/*-runtime/pid; do [ -f \"$f\" ] && live=1; done;"
+            + " [ -n \"$live\" ] || { [ -p /run/deck/mic.fifo ] && rm -f /run/deck/mic.fifo; };";
+
+    /** 게스트 PulseAudio: 소리를 /run/deck/audio.fifo 로 → AudioOut 이 재생, 폰 마이크는 메인 프로세스의 media.Mic → /run/deck/mic.fifo → 소스 deck_mic (#420) */
+    private void startPulse() {
+        if (pulse != null && pulse.isAlive()) return;
+        try {
+            File conf = new File(LinuxRuntime.root(), "etc/deck/pulse.pa");
+            conf.getParentFile().mkdirs();
+            java.nio.file.Files.write(conf.toPath(), ("# Pocketop: 게스트 소리 → 파이프 → 앱(AudioTrack) → 고른 스피커\n"
+                    + "load-module module-native-protocol-unix auth-anonymous=1 socket=/run/deck/pulse-native\n"
+                    + "load-module module-pipe-sink file=/run/deck/audio.fifo sink_name=deck sink_properties=device.description=Pocketop format=s16le rate=48000 channels=2\n"
+                    + "set-default-sink deck\n"
+                    // 폰 마이크 (#420): 메인 프로세스의 media.Mic 이 /run/deck/mic.fifo 에 쓴다. 게스트 앱이 이 소스를 쓰는 동안만 마이크를 켠다.
+                    // .nofail: 이 아래가 실패해도 pulseaudio 가 끝나지 않게 (-n 이라 load-module 하나만 실패해도 데몬째 내려가 소리 내보내기까지 잃는다)
+                    + ".nofail\n"
+                    + "load-module module-pipe-source file=/run/deck/mic.fifo source_name=" + io.github.gjaku1031.pocketop.media.MicDemand.SOURCE
+                    + " source_properties='device.description=\"Pocketop 마이크\"' format=s16le rate=" + io.github.gjaku1031.pocketop.media.MicDemand.RATE + " channels=1\n"
+                    + "set-default-source " + io.github.gjaku1031.pocketop.media.MicDemand.SOURCE + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            // bash 를 거쳐 실행: 훅이 RUNPATH(/usr/lib/pulseaudio 등)를 라이브러리 경로에 넣어 준다.
+            // 먼저 지난 pulseaudio 의 pid 파일을 지운다 (#299): 게스트 /tmp 는 폰 저장소라 재설치 뒤에도 남고, 그 번호를
+            // 안드로이드의 남의 프로세스가 쓰면 살아 있나 검사가 EPERM 이라 '이미 돎'으로 보고 새 pulseaudio 가 바로 끝난다.
+            // 그 번호가 정말 pulseaudio 일 때만 둔다 (그때는 새 것이 '이미 돎'으로 끝나는 게 맞다)
+            // 그다음 지난 pulseaudio 가 남긴 mic.fifo 를 지운다 (STALE_MIC_FIFO: 남아 있으면 'Deck 마이크' 소스가 안 생긴다)
+            ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", STALE_PULSE_PID + " " + STALE_MIC_FIFO
+                    + " exec pulseaudio -n -F /etc/deck/pulse.pa --daemonize=no"
+                    + " --exit-idle-time=-1 --disable-shm=yes --system=no --realtime=no --high-priority=no --log-target=stderr");
+            pb.redirectErrorStream(true);
+            pb.redirectOutput(new File(new File(getFilesDir(), "gui"), "pulse.log"));
+            pulse = pb.start();
+            if (audio == null) {
+                audio = new AudioOut(this, new File(runtimeDir(), "audio.fifo"), audioTarget);
+                audio.start();
+            }
+            Log.i(TAG, "소리 시작");
+        } catch (Exception e) {
+            Log.e(TAG, "PulseAudio 실행 실패", e);
+        }
+    }
+
+    /** 게스트 데스크탑 (KDE Plasma, 중첩 KWin) */
+    private void launchApp() {
+        File sock = new File(runtimeDir(), "wayland-0");
+        new Thread(() -> {
+            for (int i = 0; i < 50 && !sock.exists(); i++) { try { Thread.sleep(100); } catch (InterruptedException e) { return; } }
+            startPulse();
+            writeChromeScript();
+            writeDesktopScript();
+            String cmd = "exec /usr/local/bin/deck-desktop " + outW + " " + outH;
+            try {
+                ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", cmd);
+                guestEnv(pb);
+                pb.redirectErrorStream(true);
+                pb.redirectOutput(new File(new File(getFilesDir(), "gui"), "app.log"));
+                Process p = pb.start();
+                synchronized (lock) { app = p; }
+                Log.i(TAG, "데스크탑 시작");
+                watchDesktopUp(p);
+                int code = p.waitFor();
+                Log.i(TAG, "데스크탑 종료 " + code);
+            } catch (Exception e) {
+                Log.e(TAG, "데스크탑 실행 실패", e);
+            }
+            desktopEnded();
+        }, "deck-gui-app").start();
+    }
+
+    /** 데스크탑을 기다리는 상한 (ms): 이보다 늦으면 메인의 모니터 안내가 이미 '뜨지 않음'이다 (MonitorNotice 90초) */
+    private static final long DESKTOP_UP_WAIT_MS = 5 * 60_000;
+    /** 데스크탑이 끝난 뒤 다시 띄우기까지 (ms): 게스트 프로그램이 내려가고 소켓이 닫힐 틈 */
+    private static final long RELAUNCH_DELAY_MS = 2_000;
+
+    /**
+     * 데스크탑(중첩 KWin)이 wayland-1 에서 받기 시작하면 메인 프로세스에 알린다 (#412 ②): 모니터의 '띄우는 중' 안내를 걷는다.
+     * 소켓 파일만 보면 앞 KWin 이 남긴 것일 수 있어 실제로 붙어 본다 (flushChrome 과 같은 까닭)
+     */
+    private void watchDesktopUp(Process p) {
+        new Thread(() -> {
+            File sock = new File(runtimeDir(), "wayland-1");
+            long until = android.os.SystemClock.elapsedRealtime() + DESKTOP_UP_WAIT_MS;
+            while (p.isAlive() && android.os.SystemClock.elapsedRealtime() < until) {
+                if (sock.exists() && listening(sock)) {
+                    synchronized (lock) { if (app != p) return; desktopUp = true; }
+                    Log.i(TAG, "데스크탑 뜸 (wayland-1 받음)");
+                    sendDesktopState(DESKTOP_UP);
+                    return;
+                }
+                try { Thread.sleep(250); } catch (InterruptedException e) { return; }
+            }
+        }, "deck-gui-desktop-up").start();
+    }
+
+    /**
+     * 데스크탑이 끝났다 (#412 ②): 모니터 Surface 가 있고 끝내는 중이 아니면 조금 뒤 다시 띄운다. 1분 안에 3번 끝나면 그만두고
+     * 메인에 알린다 (모니터 안내 '뜨지 않음'). 다음 Surface 가 오면 다시 센다 ({@link #attach})
+     */
+    private void desktopEnded() {
+        boolean again;
+        synchronized (lock) {
+            desktopUp = false;
+            if (quitting || !surfaceAttached) return;
+            again = restarts.ended(android.os.SystemClock.elapsedRealtime());
+        }
+        if (!again) {
+            Log.w(TAG, "데스크탑이 " + DesktopRestarts.WINDOW_MS / 1000 + "초 안에 " + DesktopRestarts.MAX + "번 끝나 다시 띄우지 않음 (files/gui/app.log)");
+            sendDesktopState(DESKTOP_GAVE_UP);
+            return;
+        }
+        sendDesktopState(DESKTOP_RESTARTING);
+        try { Thread.sleep(RELAUNCH_DELAY_MS); } catch (InterruptedException e) { return; }
+        synchronized (lock) {
+            if (quitting || !surfaceAttached || (app != null && app.isAlive())) return;
+            Log.i(TAG, "데스크탑 다시 띄움");
+            launchApp();
+        }
+    }
+
+    /** 메인 프로세스에 데스크탑 상태를 (#412 ②). 받는 쪽이 없으면(연결 전) 그만: 붙을 때 T_CURSOR_WATCH 에서 다시 알린다 */
+    private void sendDesktopState(int state) {
+        IBinder to = cursorWatcher;
+        if (to == null) return;
+        Parcel d = Parcel.obtain();
+        try {
+            d.writeInt(state);
+            to.transact(T_DESKTOP_STATE, d, null, IBinder.FLAG_ONEWAY);
+        } catch (Exception e) {
+            Log.w(TAG, "데스크탑 상태 알림 실패", e);
+        } finally { d.recycle(); }
+    }
+
+    /** 데스크탑을 먼저 정상 종료시키고(자식 프로세스까지 정리되게) 이 프로세스를 내린다 */
+    private void quit() {
+        Log.i(TAG, "종료");
+        quitting = true;   // 아래에서 데스크탑을 끝낸다: 다시 띄우지 않게
+        Process p;
+        synchronized (lock) { p = app; }
+        new Thread(() -> {
+            try {
+                if (pulse != null) pulse.destroy();
+                if (p != null && p.isAlive()) {
+                    p.destroy();
+                    if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
+                }
+            } catch (InterruptedException ignored) { }
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }, "deck-gui-quit").start();
+    }
+
+    // ---- 데스크탑 한글: Deck 이 조합한 글자를 게스트 deck-ime (KWin 입력기 자리) 로 ----
+    private android.net.LocalSocket ime;
+    private OutputStream imeOut;
+    private InputStream imeIn;
+
+    /** 'P' 조합 중 글자, 'C' 완성 글자. 'C' 는 deck-ime 가 KWin 에 보낸 뒤 답을 기다린다 (뒤따르는 키보다 먼저 들어가게) */
+    private synchronized void imeSend(char kind, String text) {
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                if (ime == null) {
+                    File f = new File(getFilesDir(), ".wayland-rt/deck-ime.sock");
+                    android.net.LocalSocket s = new android.net.LocalSocket();
+                    s.connect(new android.net.LocalSocketAddress(f.getPath(), android.net.LocalSocketAddress.Namespace.FILESYSTEM));
+                    s.setSoTimeout(150);
+                    ime = s; imeOut = s.getOutputStream(); imeIn = s.getInputStream();
+                }
+                imeOut.write((kind + (text == null ? "" : text.replace('\n', ' ')) + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                imeOut.flush();
+                if (kind == 'C') { byte[] b = new byte[2]; try { imeIn.read(b); } catch (java.net.SocketTimeoutException ignored) { } }
+                return;
+            } catch (Exception e) {
+                try { if (ime != null) ime.close(); } catch (Exception ignored) { }
+                ime = null;
+                if (attempt == 1) Log.w(TAG, "deck-ime: " + e);
+            }
+        }
+    }
+
+    private void copyAsset(String name, File to) {
+        try (InputStream in = getAssets().open(name); OutputStream out = new FileOutputStream(to)) {
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) > 0) out.write(b, 0, n);
+        } catch (Exception e) {
+            Log.w(TAG, "asset " + name, e);
+        }
+    }
+}

@@ -1,0 +1,11 @@
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories { google(); mavenCentral(); maven { url 'https://jitpack.io' } }
+}
+rootProject.name = 'deck'
+include ':app'
+// 문라이트 수신부의 바탕 코드 (Artemis 에서 가져옴, moonlight/UPSTREAM.md)
+include ':moonlight'

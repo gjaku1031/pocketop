@@ -1,0 +1,26 @@
+# 빌드 산출물
+.gradle/
+build/
+android/app/build/
+android/app/.cxx/
+android/moonlight/.cxx/
+app/build/
+app/.cxx/
+*.apk
+# 기기·사용자별
+local.properties
+.idea/
+*.iml
+.DS_Store
+# 비밀
+secrets/
+.env
+.env.*
+.temp.env
+*.env
+# 작업용 임시 파일 (mattpocock skills 의 로컬 이슈 폴더는 따로 결정)
+.scratch-tmp/
+
+# 파이썬 캐시 (guest/assets 는 APK assets 로 그대로 묶인다)
+__pycache__/
+

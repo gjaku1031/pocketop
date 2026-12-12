@@ -1,0 +1,12 @@
+# pocketop
+
+폰 한 대로 외부 모니터를 작업용 컴퓨터처럼 쓰는 안드로이드 앱. 글·주석·커밋은 한국어, 식별자·명령·경로는 원문.
+
+- 무엇을 왜 만드는지: [docs/PRD.md](docs/PRD.md) ("결정 N" 은 그 안의 결정 목록).
+- 개인 정보는 저장소·이슈·PR 어디에도 적지 않는다. 검사 도구와 쓰는 법: `tools/privacy-check` 의 머리 설명, 지나가도 되는 것은 `tools/privacy-check-allow.txt`.
+  시험과 예시에는 문서용 주소(`192.0.2.x`, `example.com`)와 지어낸 이름을 쓴다.
+- 저장소를 받으면 한 번: `git config core.hooksPath tools/git-hooks`. 커밋·커밋 글·push 전에 위 검사가 돈다.
+- GitHub 에 글을 올릴 때는 `gh` 대신 `tools/gh` (인자는 같다). 올리기 전에 같은 검사를 한다.
+- 커밋: 이슈마다 브랜치, 한국어 제목, `git commit -s` (DCO), 도구 꼬리말 없음.
+- 단위 시험: `tools/dev/unit-test.sh`. 그 밖의 시험과 검사는 `.github/workflows/build.yml` 에 있는 명령 그대로.
+- 주석의 `#번호`·`ADR-번호`·`F-번호` 와 여기 없는 `docs/`·`tools/` 파일은 이전 비공개 저장소의 것이다. 이 저장소의 이슈가 아니다.

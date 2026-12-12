@@ -1,0 +1,181 @@
+package io.github.gjaku1031.pocketop.media;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
+
+import java.io.IOException;
+import java.util.List;
+
+/**
+ * 폰 마이크를 게스트 소스 'Deck 마이크' 로 내는 일의 주인 (#420). 메인 프로세스에 하나 (#420 T1: 포그라운드 서비스와 같은 프로세스).
+ * 데스크탑 컴포지터(:wayland, 게스트 pulseaudio 를 띄운다)가 붙어 있는 동안({@link #start}~{@link #stop}, {@code gui.GuiClient} 가 부른다)
+ * 게스트 pactl 을 지켜보고({@link MicWatch}) 게스트 앱이 소스를 쓰면 {@link MicIn} 을 켠다.
+ * <ul>
+ * <li>켤 때 포그라운드 서비스를 다시 건다 ({@code DeckService.mediaOpening}, T1).</li>
+ * <li>끌 때는 {@value #OFF_DELAY_MS}ms 늦춘다 (#420 T5): Chrome 이 기기를 바꾸며 잠깐 닫았다 여는 사이에 폰 마이크가 꺼졌다 켜지지 않게.</li>
+ * <li>상태는 {@link MediaInUse}(머리줄 '마이크 사용 중 · chrome', '마이크 무음 · chrome', 막힌 까닭, '고른 마이크 없음 — 폰 마이크'),
+ *     권한이 없으면 {@link MediaPermission#request}.</li>
+ * <li>쓸 장치는 설정 {@code DeckSettings.MIC_DEVICE} ({@link MicChoice}): 폰 덱 마이크 타일·{@code gui "mic use"}·MCP 가 바꾸면
+ *     설정 반영 표({@code settings.SettingEffects}, #459)가 {@link #choiceChanged} 를 불러 쓰는 중에도 바로.</li>
+ * </ul>
+ */
+public final class Mic {
+    static final String TAG = MicIn.TAG;
+    /** #420 T5 (정한 것): 게스트가 마지막 녹음 스트림을 닫은 뒤 이만큼 지나 끈다 */
+    static final long OFF_DELAY_MS = 2000;
+
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (of 가 getApplicationContext 로 바꿔 넣는다)
+    private static Mic instance;
+
+    public static synchronized Mic of(Context c) {
+        if (instance == null) instance = new Mic(c.getApplicationContext() != null ? c.getApplicationContext() : c);
+        return instance;
+    }
+
+    private final Context app;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private final MicIn in;
+    /** 지금 붙은 감시 (메인 스레드). 데스크탑이 없으면 null */
+    private MicWatch watch;
+    /** 게스트에서 Deck 마이크를 연 프로그램 (마지막으로 센 것) */
+    private volatile String user;
+    private final Runnable off = this::off;
+    /**
+     * 머리줄의 장치 없음 글: 게스트 pulse 에 'Deck 마이크' 소스가 없다 (module-pipe-source 가 실패. 지난 pulse 의 fifo 가 남았던 일, #420 실기 12-06).
+     * 데스크탑을 다시 켜면 새 pulse 가 다시 만든다
+     */
+    static final String NO_SOURCE = "마이크 장치 없음 — 데스크탑을 다시 켜 주세요";
+    /** 장치 없음을 머리줄에 걸어 두었나 (메인 스레드) */
+    private boolean sourceMissing;
+
+    private Mic(Context app) {
+        this.app = app;
+        in = new MicIn(app, LinuxRuntime.guestRun("mic.fifo"), new MicIn.Listener() {
+            @Override public void onState(MicIn.State s) {
+                if (s == MicIn.State.MUTED) MediaInUse.muted(MediaInUse.Kind.MIC, user);
+                else MediaInUse.set(MediaInUse.Kind.MIC, s == MicIn.State.ON, user);
+                // 머리줄에 까닭 (사용자 결정, 막힘 까닭 #460): 꺼지거나 다시 켜지면 그 까닭만 끈다 (다른 까닭은 남는다)
+                if (s == MicIn.State.NO_PERMISSION) {
+                    MediaInUse.block(BlockReasons.Source.MIC_PERMISSION, BlockReasons.Grade.PERMISSION, BlockReasons.permission(MediaInUse.Kind.MIC));
+                    h.post(() -> MediaPermission.request(Mic.this.app));
+                } else {
+                    MediaInUse.unblock(BlockReasons.Source.MIC_PERMISSION);
+                }
+            }
+            @Override public void onBlocked(String why) {
+                if (why == null) MediaInUse.unblock(BlockReasons.Source.MIC_RECORD);
+                else MediaInUse.block(BlockReasons.Source.MIC_RECORD, BlockReasons.Grade.BUSY, why);
+            }
+            @Override public void onFallback(boolean f) { MediaInUse.note(MediaInUse.Kind.MIC, f ? MicChoice.FALLBACK_NOTE : null); }
+        });
+        in.setChoice(new DeckSettings(app).micDevice());
+        in.start();
+        // 권한 답이 왔다: 못 열고 기다리던 마이크가 다시 해 본다
+        MediaPermission.addObserver(in::retry);
+    }
+
+    /** 데스크탑 컴포지터가 붙었다: 게스트 pactl 을 지켜보기 시작 (이미 보고 있으면 그대로). 메인 스레드 */
+    public void start() {
+        if (watch != null) return;
+        watch = new MicWatch(this::guest, u -> h.post(() -> demand(u)));
+        watch.start();
+    }
+
+    /** 데스크탑이 내려갔다: 감시를 멈추고 마이크를 바로 끈다. 메인 스레드 */
+    public void stop() {
+        if (watch != null) { watch.stop(); watch = null; }
+        source(null);
+        h.removeCallbacks(off);
+        in.want(false);
+    }
+
+    /** 게스트가 Deck 마이크를 쓰는 녹음 스트림 수가 바뀜 (메인 스레드) */
+    private void demand(MicDemand.Users u) {
+        source(u.source);
+        if (u.count > 0) {
+            h.removeCallbacks(off);
+            user = u.app();
+            // 연 프로그램이 바뀌었을 수 있다
+            if (in.state() == MicIn.State.ON) MediaInUse.set(MediaInUse.Kind.MIC, true, user);
+            else if (in.state() == MicIn.State.MUTED) MediaInUse.muted(MediaInUse.Kind.MIC, user);
+            else io.github.gjaku1031.pocketop.DeckService.mediaOpening(app);
+            in.want(true);
+        } else {
+            h.removeCallbacks(off);
+            h.postDelayed(off, OFF_DELAY_MS);
+        }
+    }
+
+    private void off() { in.want(false); }
+
+    /** 게스트에 'Deck 마이크' 소스가 있나 (null = 모름: 지운다). 없으면 앱 로그와 머리줄 막힘에 남긴다. 메인 스레드 */
+    private void source(Boolean present) {
+        boolean missing = Boolean.FALSE.equals(present);
+        if (missing == sourceMissing) return;
+        sourceMissing = missing;
+        if (missing) Log.w(TAG, "게스트 pulse 에 " + MicDemand.SOURCE + " 소스가 없음: module-pipe-source 가 실패 (gui/pulse.log 를 볼 것)");
+        if (missing) MediaInUse.block(BlockReasons.Source.MIC_SOURCE, BlockReasons.Grade.DEVICE, NO_SOURCE);
+        else MediaInUse.unblock(BlockReasons.Source.MIC_SOURCE);
+    }
+
+    /** 설정의 고른 마이크가 바뀌었다 (폰 타일·MCP·디버그): 쓰는 중이면 바로 바꾼다 */
+    public void choiceChanged() { in.setChoice(new DeckSettings(app).micDevice()); }
+
+    /** 지금 붙은 입력 장치의 고를 목록 (맨 끝 '무음'). 폰 덱 마이크 타일: 마이크를 만들지 않고 장치만 본다 */
+    public static List<MicChoice.Entry> entries(Context c) {
+        return MicChoice.list(MicIn.devices(c.getSystemService(android.media.AudioManager.class)));
+    }
+
+    /** 게스트 bash 명령 하나 (pulseaudio 소켓을 가리킨 환경). stderr 는 stdout 에 섞는다 */
+    private Process guest(String bash) throws IOException {
+        ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", bash);
+        pb.environment().put("XDG_RUNTIME_DIR", "/run/deck");
+        pb.environment().put("PULSE_SERVER", "unix:/run/deck/pulse-native");
+        pb.redirectErrorStream(true);
+        return pb.start();
+    }
+
+    /**
+     * 디버그 {@code gui "mic"} (#420 T12): 상태 한 줄과 고를 목록(번호, 고른 것에 *). {@code gui "mic use <번호|mute>"}: 마이크 고르기
+     * (설정 {@code micDevice}, 쓰는 중이면 바로). 소리를 꺼내는 명령은 두지 않는다 (사용자 12-06).
+     * headline = 머리줄 module 의 카메라·마이크 글 (폰 관문이 읽는 '머리줄 [...]' 안, #461)
+     */
+    public String debug(String arg, String headline) {
+        String a = arg == null ? "" : arg.trim();
+        List<MicChoice.Entry> list = in.entries();
+        if (a.startsWith("use")) {
+            String key = pickArg(a.substring("use".length()).trim(), list);
+            if (key == null) return "쓰는 법: mic use <번호|mute> (번호는 gui \"mic\" 목록)";
+            new DeckSettings(app).setString(DeckSettings.MIC_DEVICE, key);
+            io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(DeckSettings.MIC_DEVICE);   // 설정 반영 표 (#459): 쓰는 중이면 바로, 폰 타일 부제도
+            Log.i(TAG, "고름: " + MicChoice.label(key) + " [" + key + "]");
+            return "마이크 고름: " + MicChoice.label(key) + (in.state() == MicIn.State.OFF ? " (다음에 켤 때부터)" : " (바로)");
+        }
+        if (!a.isEmpty()) return "쓰는 법: mic | mic use <번호|mute>";
+        String b = in.blocked();
+        StringBuilder sb = new StringBuilder("마이크 " + in.state() + (user != null && in.state() != MicIn.State.OFF ? " · " + user : "")
+                + ", 감시 " + (watch != null ? "켬" : "끔") + ", 장치 " + in.device()
+                + (b != null ? ", 막힘: " + b : "") + (in.fallback() ? ", " + MicChoice.FALLBACK_NOTE : "")
+                + ", 머리줄 [" + headline + "]");
+        sb.append("\n고름: ").append(MicChoice.label(in.choice())).append(" [").append(in.choice()).append("]");
+        for (int i = 0; i < list.size(); i++) {
+            MicChoice.Entry e = list.get(i);
+            sb.append("\n").append(e.key.equals(in.choice()) ? "* " : "  ").append(i + 1).append(". ").append(e.label)
+                    .append(" [").append(e.key).append("]");
+        }
+        return sb.toString();
+    }
+
+    /** "3" 이면 목록의 3번 열쇠, "mute" 면 무음. 아니면 null */
+    static String pickArg(String v, List<MicChoice.Entry> list) {
+        if (v.equalsIgnoreCase(MicChoice.MUTE) || v.equals("무음")) return MicChoice.MUTE;
+        if (!v.matches("\\d{1,3}")) return null;
+        int n = Integer.parseInt(v);
+        return n >= 1 && n <= list.size() ? list.get(n - 1).key : null;
+    }
+}

@@ -1,0 +1,170 @@
+package io.github.gjaku1031.pocketop.ui;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * 데스크탑 위 막대(#418, #421)에 넘길 값: 칩과, 칩을 누르면 뜨는 창 셋(연결 목록·모니터링·사용량)의 그리기 목록.
+ * 연결 창은 보기만 한다 (#412 ②, 사용자 12-07): 줄을 눌러 머신을 고르지 않아 누를 줄의 자리(rows·host)를 싣지 않는다.
+ * Deck 이 게스트 {@code /run/deck/}{@value #FILE} (앱 files/.wayland-rt) 에 쓰고, 게스트 KDE 위 막대의 Deck 위젯 둘
+ * (원본 {@code guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar}: 왼쪽 = 연결 칩, 오른쪽 = 머신·사용량·시계)이 읽는다.
+ * 칩과 창은 옛 모니터 상단 바와 같은 그리기 코드({@link TopBarPaint}, {@link ConnectDetail#render}, {@link MachineDetail#render}, {@link UsageDetail#render})를
+ * {@link PaintOps} 로 받아 적은 것이라, 위젯은 자리를 셈하지 않고 그대로 그린다 (글꼴은 같은 Pretendard).
+ * <pre>{"v":2, "at":쓴 때 ms,
+ *  "bar":{"h":34, "gap":6, "bg":"#11111b", "line":"#181825"},              막대 높이·칩 사이·바탕·아래 1px 선
+ *  "link":{"name":"dev"|null, "ok":bool},
+ *  "chips":[{"id":"connect"|"machine"|"usage"|"clock", "w":너비, "ops":[…], "tip":글|null,
+ *            "short":{"w","ops"}|null}, …],                                  short = 덧붙임 글을 뺀 모양 (좁을 때)
+ *  머신 칩 "anim":{"spin":bool}, 사용량 칩 "anim":{"working":bool}               아이콘 움직임 상태 (#429, {@link Anim})
+ *  "panels":{"connect":{"w","h","ops","at"}, "machine":{…}, "usage":{…}}}  at = 그 값을 받은 때 (ms, 모르면 0)</pre>
+ * 카메라·마이크 사용 중(#420)은 여기에 두지 않는다: 폰 머리줄에만 보인다 (사용자 12-06).
+ * 칩 ops 는 칩 왼쪽 위가 (0,0), 창 ops 는 창 왼쪽 위가 (0,0) 이고 틀({@link Panel#frame})과 그림자를 담는다.
+ * 안드로이드 API 를 쓰지 않는다 (DesktopBarTest, 글 재기는 붓을 받는다).
+ */
+public final class DesktopBar {
+    /** 게스트 /run/deck 안 파일 이름 (위젯 main.qml 의 주소와 같아야 한다) */
+    public static final String FILE = "deck-bar.json";
+    /** 위젯이 창을 열고 닫았다고 알리는 소켓 (게스트 /run/deck 안, DesktopBarLink) */
+    public static final String SOCKET = "deck-bar.sock";
+    /** 형식 판. 위젯은 모르는 판이면 값을 보이지 않는다 */
+    static final int VERSION = 2;
+
+    private DesktopBar() { }
+
+    /**
+     * 칩 아이콘의 움직임 상태 (#429): 값만 싣고 움직임은 위젯(DeckMotion.qml)이 돌린다. 머신 칩의 톱니바퀴는 CPU 가 바쁘면(30% 부터) 천천히 돌고,
+     * 사용량 칩의 Claude 마스코트는 붙은 머신의 에이전트가 일하는 동안 움직인다. 둘 다 아니면 위젯은 다시 그리지 않는다
+     */
+    public static final class Anim {
+        public static final Anim NONE = new Anim(false, false);
+        /** 이 CPU % 부터 돈다 */
+        static final double BUSY = 30;
+        /** 톱니바퀴가 돈다 (빠르기는 늘 같다, 사용자 12-07) */
+        public final boolean spin;
+        /** 에이전트가 하나라도 일하는 중 (herdr working) */
+        public final boolean working;
+
+        Anim(boolean spin, boolean working) { this.spin = spin; this.working = working; }
+
+        /** cpuPct = 붙은 머신 CPU % (모르면 NaN) */
+        public static Anim of(double cpuPct, boolean working) { return new Anim(spin(cpuPct), working); }
+
+        /** {@link #BUSY}% 부터 돈다 (모르면 멈춤) */
+        static boolean spin(double cpuPct) { return !Double.isNaN(cpuPct) && cpuPct >= BUSY; }
+    }
+
+    /** 창 하나의 그리기 (위젯용) */
+    public static final class PanelOps {
+        final float w, h;
+        final JSONArray ops;
+        final long at;
+
+        PanelOps(float w, float h, JSONArray ops, long at) {
+            this.w = w; this.h = h; this.ops = ops; this.at = at;
+        }
+    }
+
+    /** 창 안쪽 그리기를 틀과 함께 받아 적는다: 틀은 (0,0)~(w,h), 그 안쪽을 그리는 일은 inner */
+    public interface Inner { float draw(PaintOps p); }
+
+    /** 창 하나: 먼저 재어 높이를 알고 (틀이 안쪽보다 먼저 그려져야 한다), 틀 + 안쪽을 적는다 */
+    public static PanelOps panel(DeckPaint measure, float w, Inner inner, long at) {
+        float h = inner.draw(new PaintOps(measure));
+        PaintOps p = new PaintOps(measure);
+        Panel.frame(p, 0, 0, w, h);
+        inner.draw(p);
+        return new PanelOps(w, h, p.ops(), at);
+    }
+
+    /**
+     * @param p       글을 재는 붓 (기기 = {@link CanvasPaint}, 그리지 않음)
+     * @param target  붙은 머신 (없으면 null)
+     * @param failing 붙은 머신의 마지막 들여다보기가 실패했다
+     * @param machine 머신 칩 모양 ({@link TopBarLine#machine}, 숨김이면 null)
+     * @param usage   사용량 칩 모양 ({@link TopBarLine#usage}, 숨김이면 null)
+     * @param clock   지금 시계 글 ({@link TopBarLine#clock}: 칩 너비를 잰다. 글은 위젯이 매분 채운다)
+     * @param panels  창 셋 (연결·모니터링·사용량, 이 차례. 없는 것은 null)
+     * @param nowMs   쓴 때 (벽시계). 위젯은 오래된 값을 흐리게 보인다
+     */
+    public static String json(DeckPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
+                              PanelOps[] panels, long nowMs) {
+        return stamp(body(p, target, failing, machine, usage, clock, panels, Anim.NONE), nowMs);
+    }
+
+    /**
+     * {@link #json} 에서 쓴 때({@code "at"})만 뺀 글: 값이 같은지 이것으로 견준다 (DesktopBarFile, #421 B11).
+     * 창마다 값 시각 {@code at} 은 그대로 들어 있다 (그 값이 바뀌면 다른 글). anim = 아이콘 움직임 상태 (#429)
+     */
+    public static String body(DeckPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
+                              PanelOps[] panels, Anim anim) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("v", VERSION);
+            o.put("bar", new JSONObject().put("h", TopBarLayout.HEIGHT).put("gap", PaintOps.n(TopBarLayout.CHIP_GAP))
+                    .put("bg", Palette.hex(Palette.CRUST)).put("line", Palette.hex(Palette.MANTLE)));
+            o.put("link", new JSONObject().put("name", target == null ? JSONObject.NULL : target).put("ok", target != null && !failing));
+            JSONArray chips = new JSONArray();
+            chips.put(connectChip(p, target));
+            if (machine != null) chips.put(meterChip(p, "machine", machine).put("anim", new JSONObject().put("spin", anim.spin)));
+            if (usage != null) chips.put(meterChip(p, "usage", usage).put("anim", new JSONObject().put("working", anim.working)));
+            chips.put(clockChip(p, clock));
+            o.put("chips", chips);
+            JSONObject ps = new JSONObject();
+            String[] ids = {"connect", "machine", "usage"};
+            for (int i = 0; i < ids.length && i < panels.length; i++) if (panels[i] != null) ps.put(ids[i], panel(panels[i]));
+            o.put("panels", ps);
+            return o.toString();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);   // 키·값이 모두 우리 것이라 나지 않는다
+        }
+    }
+
+    /** {@link #body} 에 쓴 때를 넣은 파일 글: 맨 앞 '{' 바로 뒤에 "at":쓴 때 (body 는 늘 칸이 있는 객체라 쉼표를 붙여도 된다) */
+    public static String stamp(String body, long at) {
+        return "{\"at\":" + at + "," + body.substring(1);
+    }
+
+    /** 연결 칩: 붙은 머신 이름 (없으면 '연결'). 누르면 연결 목록 창 (보기만, {@link ConnectDetail}) */
+    static JSONObject connectChip(DeckPaint p, String target) throws JSONException {
+        PaintOps ops = new PaintOps(p);
+        float w = TopBarPaint.chip(ops, 0, target == null ? "연결" : target, false);
+        return chip("connect", w, ops, null);
+    }
+
+    /** 막대 칩 (머신·사용량). 덧붙임 글이 있으면 그것을 뺀 짧은 모양도 (좁은 막대에서 먼저 뺀다, #421 B10) */
+    static JSONObject meterChip(DeckPaint p, String id, TopBarMeter m) throws JSONException {
+        JSONObject c = meter(p, id, m);
+        if (m.note != null) {
+            JSONObject s = meter(p, id, new TopBarMeter(m.title, m.gauges, null, false, m.claude));
+            c.put("short", new JSONObject().put("w", s.get("w")).put("ops", s.get("ops")));
+        }
+        return c;
+    }
+
+    private static JSONObject meter(DeckPaint p, String id, TopBarMeter m) throws JSONException {
+        PaintOps ops = new PaintOps(p);
+        float w = TopBarPaint.meterWidth(ops, m);
+        TopBarPaint.meter(ops, 0, w, m);
+        return chip(id, w, ops, null);
+    }
+
+    /** 시계 칩: 바탕 칩 안에 시계 글 자리 (사용자 12-06: KDE 시계 대신, 칩마다 자기 자리) */
+    static JSONObject clockChip(DeckPaint p, String clock) throws JSONException {
+        PaintOps ops = new PaintOps(p);
+        float tw = TopBarPaint.clockWidth(ops, clock), w = TopBarLayout.chipWidth(tw);
+        ops.fillRound(0, TopBarLayout.pillTop(), w, TopBarLayout.pillBottom(), TopBarLayout.RADIUS, Palette.SURFACE0);
+        ops.clock((w - tw) / 2f, TopBarPaint.base(ops, TopBarLayout.TEXT, DeckPaint.Weight.MEDIUM), TopBarLayout.TEXT,
+                DeckPaint.Weight.MEDIUM, Palette.TEXT, false);
+        return chip("clock", w, ops, null);
+    }
+
+    private static JSONObject chip(String id, float w, PaintOps ops, String tip) throws JSONException {
+        return new JSONObject().put("id", id).put("w", PaintOps.n(w)).put("ops", ops.ops()).put("tip", tip == null ? JSONObject.NULL : tip);
+    }
+
+    private static JSONObject panel(PanelOps p) throws JSONException {
+        return new JSONObject().put("w", PaintOps.n(p.w)).put("h", PaintOps.n(p.h)).put("ops", p.ops).put("at", p.at);
+    }
+
+}

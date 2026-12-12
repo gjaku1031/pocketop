@@ -4,6 +4,7 @@
 도구를 명령으로 돌려 출력과 종료 코드만 본다. 심는 값은 문서용 예시 주소와 지어낸 값뿐이다.
 허용 목록에 없는 모양은 이 파일이 검사에 걸리지 않게 조각을 이어 만든다.
 """
+import hashlib
 import os
 import subprocess
 import sys
@@ -280,10 +281,29 @@ class Allow(Case):
         self.assertEqual(self.run_tool("--stdin", stdin=IP)[0], 1)
 
     def test_broken_rule_is_an_error(self):
-        for rule in ("ipv4 (", "nokind x", "ipv4"):
+        for rule in ("ipv4 (", "nokind x", "ipv4", "file 개인값 abc a.otf", f"file nokind {'0' * 64} a", f"file 개인값 {'0' * 64}"):
             with self.subTest(rule):
                 self.allow.write_text(rule)
                 self.assertEqual(self.run_tool("--stdin", stdin="")[0], 2)
+
+    def test_file_rule_passes_one_kind_in_that_exact_content_only(self):
+        """압축된 글꼴 바이트 속 우연한 일치: 경로와 내용이 모두 같을 때만, 적은 종류만."""
+        self.values("zeb\n")
+        font = b"\0\1zeb\0" + HOME_DIR.encode() + b"\0"
+        self.put("fonts/a.otf", font)
+        self.allow.write_text(f"file 개인값 {hashlib.sha256(font).hexdigest()} fonts/a.otf\n")
+        code, out = self.run_tool()
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("개인값", out)  # 적은 종류는 지나가고
+        self.assertIn("fonts/a.otf: home", out)  # 다른 종류는 걸린다
+        self.git("init", "-q", "-b", "main")
+        self.commit()
+        self.assertNotIn("개인값", self.run_tool("--history")[1])
+        self.put("fonts/b.otf", font)  # 같은 내용, 다른 경로
+        self.put("fonts/a.otf", font + b"\1")  # 같은 경로, 바뀐 내용
+        out = self.run_tool()[1]
+        self.assertIn("fonts/b.otf: 개인값#1", out)
+        self.assertIn("\nfonts/a.otf: 개인값#1", "\n" + out)
 
     def test_repo_allow_list(self):
         """이 저장소의 허용 목록: 저장소 URL·패키지·문서용 주소는 지나가고 같은 계정의 다른 자리는 걸린다."""

@@ -1,0 +1,47 @@
+package io.github.gjaku1031.pocketop.pacesetter;
+
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.database.ContentObserver;
+import android.provider.Settings;
+
+/**
+ * 이 폰의 무선 디버깅 켜짐 ({@code Settings.Global adb_wifi_enabled}, 숨은 이름). 읽기·관찰·쓰기를 모두 여기서 한다:
+ * 기준 화면({@code MonitorPacesetter}·{@code PhoneShell})·연결 순간 경주({@code ConnectRace})는 읽고 지켜보고,
+ * 무선 디버깅 타일(#499)이 뒤집고, 종료 타일(#496)이 끈다.
+ * 쓰려면 {@code WRITE_SECURE_SETTINGS} 가 있어야 한다: 개발 권한이라 Deck 이 셸 길로 {@code pm grant} 해 둔다 ({@link SecureSettingsGrant}).
+ * Deck 이 스스로 켜지는 않는다 (ADR-0025 결정 10): 켜는 것도 사람이 타일을 누를 때뿐이다
+ */
+public final class WirelessDebugging {
+    public static final String SETTING = "adb_wifi_enabled";
+    /** {@link #set} 의 까닭: 권한(WRITE_SECURE_SETTINGS)이 없음 */
+    public static final String NO_PERMISSION = "권한 없음";
+    /** {@link #set} 의 까닭: 권한은 있는데 설정에 쓰지 못함 */
+    public static final String WRITE_FAILED = "쓰지 못함";
+
+    private WirelessDebugging() { }
+
+    /** 지금 켜져 있나. 못 읽으면 켜졌다고 본다 (붙어 보는 쪽으로, 예전 기준 화면·경주와 같다) */
+    public static boolean on(Context c) {
+        try {
+            return Settings.Global.getInt(c.getContentResolver(), SETTING, 0) == 1;
+        } catch (SecurityException e) {
+            return true;
+        }
+    }
+
+    /** 켜거나 끈다. 바꿨으면 null, 아니면 까닭 ({@link #NO_PERMISSION} · {@link #WRITE_FAILED}). 못 바꿨으면 그대로다 */
+    public static String set(Context c, boolean on) {
+        if (c.checkSelfPermission(SecureSettingsGrant.PERMISSION) != PackageManager.PERMISSION_GRANTED) return NO_PERMISSION;
+        try {
+            return Settings.Global.putInt(c.getContentResolver(), SETTING, on ? 1 : 0) ? null : WRITE_FAILED;
+        } catch (SecurityException e) {
+            return WRITE_FAILED;
+        }
+    }
+
+    /** 켜짐이 바뀌면 알린다 (손·개발자 옵션·시스템 어느 쪽이든). 풀기는 {@code unregisterContentObserver} */
+    public static void watch(Context c, ContentObserver o) {
+        c.getContentResolver().registerContentObserver(Settings.Global.getUriFor(SETTING), false, o);
+    }
+}

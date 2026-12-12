@@ -1,0 +1,74 @@
+package io.github.gjaku1031.pocketop;
+
+import android.app.Application;
+
+import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+
+/** 앱 전체에서 쓰는 Context 를 우분투 런타임과 화면 틀 글꼴에 넘긴다. 프로세스에 하나인 모니터 module·기준 화면 일꾼·도는 주사율·백업 진행 module 을 쥔다 */
+public class DeckApp extends Application {
+    /** 모니터 module (#353). 기준 화면 일꾼과 같이 만든다: 서로를 듣는다 */
+    private io.github.gjaku1031.pocketop.pacesetter.MonitorFeed monitor;
+    /** 기준 화면을 모니터로 (#242). 처음 부를 때 만든다 (:wayland 프로세스에서는 만들지 않는다) */
+    private io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter pacesetter;
+    /** 모니터의 도는 주사율 (#408). 기준 화면 옆에 둔다: 그 상태를 듣는다. 처음 부를 때 만든다 */
+    private io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed actualRefresh;
+    /** 설정 반영 표 (#459). 화면 없이 할 일은 여기 앱 Context 로, 화면 할 일은 DeckActivity 가 붙인다. 처음 부를 때 만든다 */
+    private io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects;
+    /** 백업 진행 module (#480): MCP·디버그 백업이 모두 여기서 잡는다. 처음 부를 때 만든다 */
+    private io.github.gjaku1031.pocketop.guest.BackupRunner backups;
+
+    @Override public void onCreate() {
+        super.onCreate();
+        LinuxRuntime.init(this);
+        io.github.gjaku1031.pocketop.ui.Fonts.init(getAssets());   // Theme 글꼴보다 먼저
+    }
+
+    /** 메인 스레드에서 ({@code MonitorFeed.of}) */
+    public io.github.gjaku1031.pocketop.pacesetter.MonitorFeed monitor() {
+        monitorAndPacesetter();
+        return monitor;
+    }
+
+    /** 메인 스레드에서 */
+    public io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter pacesetter() {
+        monitorAndPacesetter();
+        return pacesetter;
+    }
+
+    /** 모니터 module 은 기준 화면 상태를 듣고, 기준 화면 일꾼은 모니터가 꽂혔는지를 듣는다: 둘을 한 번에 만들어 잇는다 */
+    private void monitorAndPacesetter() {
+        if (monitor != null) return;
+        monitor = new io.github.gjaku1031.pocketop.pacesetter.MonitorFeed(this);
+        pacesetter = new io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter(this, monitor);
+        monitor.follow(pacesetter);
+    }
+
+    /** 메인 스레드에서 ({@code SettingEffects.of}) */
+    public io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects() {
+        if (settingEffects == null) settingEffects = new io.github.gjaku1031.pocketop.settings.SettingEffects(new io.github.gjaku1031.pocketop.settings.SettingEffects.Apps() {
+            private io.github.gjaku1031.pocketop.settings.DeckSettings settings() { return new io.github.gjaku1031.pocketop.settings.DeckSettings(DeckApp.this); }
+            @Override public void keepAwake() { DeckService.start(DeckApp.this, "on".equals(settings().getString(io.github.gjaku1031.pocketop.settings.DeckSettings.KEEP_AWAKE))); }
+            // 기준 화면 (#242): 켜면 바로 걸고, 끄면 걸어 둔 것을 푼다
+            @Override public void pacesetter() { DeckApp.this.pacesetter().setOn("on".equals(settings().getString(io.github.gjaku1031.pocketop.settings.DeckSettings.PACESETTER))); }
+            // 모니터 주사율 (#270): 120 이면 연결 순간 경주의 상주를 띄우고 60 이면 내린다 (다음에 꽂을 때부터)
+            @Override public void monitorHz() { io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(DeckApp.this).settingChanged(); }
+            // 게스트 마이크 (#420, 사용자 12-06 '마이크 고르기'): 쓰는 중이면 바로 바꾼다
+            @Override public void mic() { io.github.gjaku1031.pocketop.media.Mic.of(DeckApp.this).choiceChanged(); }
+            // 웹캠 카메라·가로·세로 (#420, 사용자 12-06): 찍는 중이면 바로 바꾼다. 가로·세로는 장치 크기를 그대로 두고 그 프레임 가운데에 넣는다
+            @Override public void camera() { io.github.gjaku1031.pocketop.camera.CameraFeed.get(DeckApp.this).choiceChanged(); }
+        });
+        return settingEffects;
+    }
+
+    /** 아무 스레드에서 */
+    public synchronized io.github.gjaku1031.pocketop.guest.BackupRunner backups() {
+        if (backups == null) backups = new io.github.gjaku1031.pocketop.guest.BackupRunner(new AndroidBackupPort(this));
+        return backups;
+    }
+
+    /** 메인 스레드에서 ({@code ActualRefreshFeed.of}) */
+    public io.github.gjaku1031.pocketop.pacesetter.ActualRefresh actualRefresh() {
+        if (actualRefresh == null) actualRefresh = new io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed(this, pacesetter(), monitor());
+        return actualRefresh.rate();
+    }
+}

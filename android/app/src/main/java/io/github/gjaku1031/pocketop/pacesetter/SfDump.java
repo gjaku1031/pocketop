@@ -1,0 +1,111 @@
+package io.github.gjaku1031.pocketop.pacesetter;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * dumpsys SurfaceFlinger 읽기 (#242). 줄 모양은 이 폰(S24U, Android 17 계열 SF)의 덤프에서 옮겼다.
+ * 화면 id 는 SurfaceFlinger 의 물리 화면 id (u64) 다. sfdo 는 i64 로 받는데, 이 폰의 값(≈4.6e18)은 그 안에 든다.
+ * 연결 순간 경주의 상주(#271, {@code connectrace.ConnectRaceMain})도 쓴다: 셸 uid 의 다른 프로세스라 안드로이드 Context·앱 상태에 기대지 않는다.
+ */
+public final class SfDump {
+    private SfDump() { }
+
+    /** 외부 화면 하나 */
+    record Display(long id, String name) {
+        String idText() { return Long.toUnsignedString(id); }
+    }
+
+    /** "Display <id>" 만 있는 줄이 화면 칸의 머리다. 다른 칸의 "Display <id> (HWC display 0) …" 같은 줄과 구별한다 */
+    private static final Pattern HEAD = Pattern.compile("^Display (\\d+)\\s*$");
+    private static final Pattern NAME = Pattern.compile("^\\s+name=\"(.*)\"\\s*$");
+
+    /**
+     * {@code dumpsys SurfaceFlinger --displays} (이 옵션을 모르는 SF 는 전체 덤프를 내는데, 같은 칸이 들어 있다)에서
+     * {@code connectionType=External} 인 첫 화면. 없으면 null.
+     * "HWC display 0 이 아닌 것" 대신 연결 종류를 본다: 그쪽이 덤프에 적힌 뜻 그대로다.
+     */
+    static Display externalDisplay(String dump) {
+        Block b = externalBlock(dump);
+        if (b == null) return null;
+        String name = "";
+        for (String line : b.lines()) {
+            Matcher n = NAME.matcher(line);
+            if (n.matches()) name = n.group(1);
+        }
+        return new Display(b.id(), name);
+    }
+
+    /** SF 가 그 화면에 지금 쓰는 모드: hwcId 는 HWC config 번호 (디스플레이 HAL 의 번호와 같다) */
+    public record ActiveMode(int hwcId, String resolution, double hz) { }
+
+    /** {@code activeMode={id=0, hwcId=0, resolution=2560x1440, vsyncRate=60.00 Hz, …}} */
+    private static final Pattern ACTIVE = Pattern.compile(
+            "^\\s+activeMode=\\{id=\\d+, hwcId=(\\d+), resolution=(\\d+x\\d+), vsyncRate=([0-9.]+) Hz\\b.*$");
+
+    /**
+     * 외부 화면의 {@code activeMode} (#271: 연결 순간 경주가 이겼는지 — SF 가 모니터를 어느 모드로 읽었나).
+     * 외부 화면이 없거나 그 줄을 못 읽으면 null.
+     */
+    public static ActiveMode externalActiveMode(String dump) {
+        Block b = externalBlock(dump);
+        if (b == null) return null;
+        for (String line : b.lines()) {
+            Matcher m = ACTIVE.matcher(line);
+            if (m.matches()) return new ActiveMode(Integer.parseInt(m.group(1)), m.group(2), Double.parseDouble(m.group(3)));
+        }
+        return null;
+    }
+
+    /** 화면 칸 하나: 머리 줄의 id 와 그 아래 들여 쓴 줄들 */
+    private record Block(long id, List<String> lines) { }
+
+    /** {@code connectionType=External} 인 첫 화면 칸. 없으면 null */
+    private static Block externalBlock(String dump) {
+        Long id = null;
+        List<String> lines = new ArrayList<>();
+        boolean external = false;
+        for (String line : dump.split("\n")) {
+            Matcher h = HEAD.matcher(line);
+            if (h.matches()) {
+                if (external) return new Block(id, lines);
+                id = Long.parseUnsignedLong(h.group(1));
+                lines = new ArrayList<>();
+                external = false;
+                continue;
+            }
+            if (id == null) continue;
+            // 칸 안의 줄은 들여 쓴다. 들여 쓰지 않은 줄이 오면 칸이 끝났다
+            if (!line.isEmpty() && !Character.isWhitespace(line.charAt(0))) {
+                if (external) return new Block(id, lines);
+                id = null;
+                continue;
+            }
+            if (line.trim().equals("connectionType=External")) external = true;
+            lines.add(line);
+        }
+        return external ? new Block(id, lines) : null;
+    }
+
+    /** {@code dumpsys SurfaceFlinger --scheduler} 의 Policy 칸: 지금 기준 화면과 강제로 정한 기준 화면 (모르거나 없으면 null) */
+    record Scheduler(Long pacesetter, Long forced) {
+        String describe() {
+            return "기준 " + (pacesetter == null ? "모름" : Long.toUnsignedString(pacesetter))
+                    + ", 강제 " + (forced == null ? "없음" : Long.toUnsignedString(forced));
+        }
+    }
+
+    private static final Pattern PACESETTER = Pattern.compile("^\\s*pacesetterDisplayId=(\\d+)\\s*$", Pattern.MULTILINE);
+    private static final Pattern FORCED = Pattern.compile("^\\s*forcedPacesetterDisplayId=(\\d+)\\s*$", Pattern.MULTILINE);
+
+    static Scheduler scheduler(String dump) {
+        return new Scheduler(first(PACESETTER, dump), first(FORCED, dump));
+    }
+
+    private static Long first(Pattern p, String s) {
+        Matcher m = p.matcher(s);
+        return m.find() ? Long.parseUnsignedLong(m.group(1)) : null;
+    }
+}

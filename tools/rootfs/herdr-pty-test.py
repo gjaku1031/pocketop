@@ -1,0 +1,483 @@
+#!/usr/bin/env python3
+"""guest/assets/linux/deck-herdr-pty 시험 (#412): herdr 알림(OSC 9·99) 빼내기 pty 거르개.
+
+- 거르기: 알림만 빠지고 나머지 바이트는 그대로. OSC 가 read 둘(또는 여럿)에 걸쳐 와도 같은 결과
+- pty: 소켓으로 알림이 가고, 바깥 크기·크기 바뀜(SIGWINCH)이 안쪽에 닿고, 종료 코드·시그널 종료가 그대로
+- 지연: 바깥 터미널 → 거르개 → 안쪽 cat → 거르개 → 바깥 의 한 바퀴를 거르개 없이 cat 과 견준다
+사용법: python3 tools/rootfs/herdr-pty-test.py
+"""
+import fcntl
+import importlib.machinery
+import importlib.util
+import os
+import pty
+import random
+import select
+import socket
+import statistics
+import struct
+import sys
+import termios
+import threading
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SCRIPT = os.path.join(ROOT, "guest", "assets", "linux", "deck-herdr-pty")
+
+loader = importlib.machinery.SourceFileLoader("deck_herdr_pty", SCRIPT)
+spec = importlib.util.spec_from_loader("deck_herdr_pty", loader)
+m = importlib.util.module_from_spec(spec)
+loader.exec_module(m)
+
+failures = []
+
+
+def check(cond, what):
+    if cond:
+        print("ok   " + what)
+    else:
+        print("FAIL " + what)
+        failures.append(what)
+
+
+def run_chunks(chunks):
+    f = m.OscFilter()
+    out, alerts = bytearray(), []
+    for c in chunks:
+        o, a = f.feed(c)
+        out += o
+        alerts += a
+    out += f.pending()
+    return bytes(out), alerts
+
+
+def splits(data, rnd):
+    """data 를 아무 자리에서 자른 조각들"""
+    cuts = sorted(rnd.sample(range(1, len(data)), min(len(data) - 1, rnd.randint(1, 6))))
+    return [data[a:b] for a, b in zip([0] + cuts, cuts + [len(data)])]
+
+
+# ---------- 거르기 ----------
+OSC9 = b"\x1b]9;claude finished: Deck \xc2\xb7 1\x1b\\"
+OSC9_BEL = b"\x1b]9;\xed\x95\x9c\xea\xb8\x80 \xec\x95\x8c\xeb\xa6\xbc\x07"
+OSC99 = b"\x1b]99;i=1:d=0;pi\x1b\\\x1b]99;i=1:p=body;\xeb\x81\x9d\xeb\x82\xa8: 1\x1b\\"
+KEEP = [
+    b"\x1b]0;herdr title\x07",                      # 창 제목
+    b"\x1b]2;dev: Deck\x1b\\",
+    b"\x1b]9;4;1;50\x07",                          # ConEmu 진행 표시: 알림 아님
+    b"\x1b]52;c;" + b"QUJD" * 5000 + b"\x07",     # 큰 클립보드 (붙잡지 않는다)
+    b"\x1b]8;;https://x.y/\x1b\\link\x1b]8;;\x1b\\",
+    b"\x1b[31mred\x1b[0m\x1b\x1b[H",              # CSI, ESC ESC
+    "가나다 ✻ 줄\r\n".encode(),
+]
+stream = KEEP[0] + OSC9 + KEEP[1] + KEEP[5] + OSC9_BEL + KEEP[2] + KEEP[3] + KEEP[6] + OSC99 + KEEP[4] + KEEP[6]
+want_out = KEEP[0] + KEEP[1] + KEEP[5] + KEEP[2] + KEEP[3] + KEEP[6] + KEEP[4] + KEEP[6]
+want_alerts = [("", "claude finished: Deck · 1"), ("", "한글 알림"), ("pi", "끝남: 1")]
+
+out, alerts = run_chunks([stream])
+check(out == want_out, "알림만 빠지고 나머지 바이트는 그대로")
+check(alerts == want_alerts, "OSC 9 (ST·BEL)·OSC 99 (제목+본문 두 조각) 알림: %r" % alerts)
+
+out, alerts = run_chunks([bytes([b]) for b in stream])
+check(out == want_out and alerts == want_alerts, "한 바이트씩 와도 같다")
+
+rnd = random.Random(412)
+ok = True
+for _ in range(300):
+    o, a = run_chunks(splits(stream, rnd))
+    if o != want_out or a != want_alerts:
+        ok = False
+        break
+check(ok, "아무 자리에서 잘려 와도 같다 (300번)")
+
+o, a = run_chunks([b"\x1b]99;i=7:e=1;" + __import__("base64").b64encode("제목".encode()) + b"\x07"])
+check(o == b"" and a == [("제목", "")], "OSC 99 base64 (e=1)")
+
+o, a = run_chunks([b"\x1b]9;a\tb\nc\x07"])
+check(a == [("", "a b c")], "알림 글의 탭·줄바꿈은 빈칸으로 (소켓 줄의 나눔표)")
+
+o, a = run_chunks([b"abc\x1b]9;" + "끝나지 않음".encode()])
+check(o == b"abc\x1b]9;" + "끝나지 않음".encode() and a == [], "끝나지 않은 OSC 는 끝날 때 그대로 낸다")
+
+big = b"\x1b]9;" + b"x" * (m.MAX_ALERT + 10) + b"\x07"
+o, a = run_chunks([big])
+check(o == big and a == [], "상한을 넘는 OSC 9 는 알림으로 보지 않고 그대로")
+logged = []
+f = m.OscFilter(log=logged.append)
+o, a = f.feed(big)
+check(o == big and len(logged) == 1 and "8192" in logged[0], "상한을 넘겨 흘린 것은 로그에 남긴다: %r" % logged)
+
+# 작은 것들 (#412 리뷰)
+o, a = run_chunks([b"\x1b]99;i=1:p=close;\x1b\\\x1b]9;\x07\x1b]99;;\x01\x1b\\"])
+check(o == b"" and a == [], "빈 알림(OSC 99 p=close·빈 OSC 9)은 빼기만 하고 알리지 않는다: %r" % a)
+o, a = run_chunks(["\x1b]9;a\x01b\u0085c\x7fd\x1b\\".encode()])
+check(a == [("", "abcd")], "알림 글의 제어 문자(C0·DEL·C1)는 지운다: %r" % a)
+o, a = run_chunks([b"\x1bPtmux;\x1b\x1b]9;hi\x1b\x1b\\\x1b\\"])
+check(a == [("", "hi")], "tmux 가 DCS 로 감싼 알림의 끝 ESC 가 본문에 남지 않는다: %r" % a)
+
+
+# 창 제목의 머신 표시 (#412 리뷰 B1): 데스크탑 ghostty(바탕 터미널, #422)의 탭·창 제목에서 어느 머신인지 보인다
+def run_marked(chunks, mark=b"[dev] "):
+    f = m.OscFilter(mark)
+    out, alerts = bytearray(), []
+    for c in chunks:
+        o, a = f.feed(c)
+        out += o
+        alerts += a
+    return bytes(out + f.pending()), alerts
+
+
+TITLED = b"\x1b]0;herdr\x07x\x1b]2;\xe2\x9c\xb3 Claude\x1b\\" + OSC9 + b"\x1b]21;k\x07\x1b]22;text\x07\x1b]0;[dev] y\x07"
+WANT_TITLED = (b"\x1b]0;[dev] herdr\x07x\x1b]2;[dev] \xe2\x9c\xb3 Claude\x1b\\" + b"\x1b]21;k\x07\x1b]22;text\x07"
+               + b"\x1b]0;[dev] y\x07")
+o, a = run_marked([TITLED])
+check(o == WANT_TITLED and a == [("", "claude finished: Deck · 1")],
+      "제목(OSC 0·2) 앞에 머신 표시, 이미 있으면 그대로, OSC 21·22 는 건드리지 않고 알림은 그대로 빠진다: %r" % o)
+ok = all(run_marked(splits(TITLED, rnd))[0] == WANT_TITLED for _ in range(300))
+check(ok and run_marked([bytes([b]) for b in TITLED])[0] == WANT_TITLED, "제목도 아무 자리에서 잘려 와도 같다 (300번·한 바이트씩)")
+check(run_chunks([TITLED])[0] == TITLED.replace(OSC9, b""), "표시가 없으면(데스크탑 밖) 제목을 건드리지 않는다")
+
+
+# ---------- pty ----------
+class FakeDeck:
+    """Deck 의 @deck-alert 자리: 받은 줄을 쌓는다"""
+
+    def __init__(self):
+        self.name = "@deck-alert-test-%d" % os.getpid()
+        self.address = "\0" + self.name[1:]
+        self.lines = []
+        self.times = []
+        self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.s.bind(self.address)
+        self.s.listen(8)
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self):
+        while True:
+            c, _ = self.s.accept()
+            with c:
+                data = b""
+                while not data.endswith(b"\n"):
+                    got = c.recv(4096)
+                    if not got:
+                        break
+                    data += got
+                if not data:
+                    continue   # 보내지 않고 끊은 상대 (상대 uid 가 맞지 않아 그만둔 거르개)
+                self.times.append(time.monotonic())
+                self.lines.append(data.decode())
+                try:
+                    c.sendall("받음\n".encode())
+                except OSError:
+                    pass
+
+
+deck = FakeDeck()
+
+# 상대 확인 (#412 리뷰): @deck-alert 를 다른 앱(다른 uid)이 열었으면 알림 내용을 보내지 않고 로그에만
+with __import__("tempfile").NamedTemporaryFile("r", suffix=".log") as lf:
+    s_other = m.Sender(deck.address, lf.name, uid=os.getuid() + 1)
+    s_other.send("dev", "제목", "몰래 볼 본문")
+    s_other.flush()
+    check(deck.lines == [] and "상대가 Pocketop 이 아님" in lf.read(), "상대가 같은 uid 가 아니면 보내지 않고 로그에 남긴다")
+
+# Deck 이 받지도 답하지도 않아도 끝날 때 기다림은 한도까지만 (flush)
+silent = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+silent.bind("\0deck-alert-silent-%d" % os.getpid())
+silent.listen(1)
+s_silent = m.Sender("\0deck-alert-silent-%d" % os.getpid())
+s_silent.send("dev", "제목", "본문")
+t0 = time.monotonic()
+s_silent.flush(0.3)
+took = time.monotonic() - t0
+check(0.2 < took < 1.0, "Deck 이 답하지 않으면 flush 는 한도(0.3초)에서 돌아온다: %.2f초" % took)
+
+
+def spawn(argv, rows=30, cols=100, env=None):
+    """바깥 터미널 자리(pty) 안에서 거르개를 띄운다 → (pid, 바깥 master)"""
+    pid, master = pty.fork()
+    if pid == 0:
+        fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+        e = dict(os.environ, DECK_ALERT_SOCKET=deck.name, XDG_CACHE_HOME="/nonexistent-cache")
+        e.pop("DECK_TERM", None)   # 창 제목 표시는 시험이 준 때만
+        e.update(env or {})
+        try:
+            os.execve(sys.executable, [sys.executable, SCRIPT] + argv, e)
+        finally:
+            os._exit(99)
+    fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+    return pid, master
+
+
+def read_until(master, want, timeout=5.0):
+    buf = b""
+    end = time.monotonic() + timeout
+    while want not in buf and time.monotonic() < end:
+        r, _, _ = select.select([master], [], [], 0.05)
+        if r:
+            try:
+                got = os.read(master, 65536)
+            except OSError:
+                break
+            if not got:
+                break
+            buf += got
+    return buf
+
+
+def drain(master, pid):
+    buf = b""
+    while True:
+        try:
+            got = os.read(master, 65536)
+        except OSError:
+            break
+        if not got:
+            break
+        buf += got
+    _, status = os.waitpid(pid, 0)
+    return buf, status
+
+
+CHILD = r'''
+import os, signal, struct, fcntl, termios, sys, time
+def size():
+    r, c, _, _ = struct.unpack("HHHH", fcntl.ioctl(0, termios.TIOCGWINSZ, b"\0" * 8))
+    return "%dx%d" % (r, c)
+def on_winch(*_):
+    os.write(1, ("winch " + size() + "\n").encode())
+signal.signal(signal.SIGWINCH, on_winch)
+os.write(1, ("size " + size() + " tty " + str(os.isatty(0)) + "\n").encode())
+# OSC 9 를 두 write 로 나눠 낸다 (거르개가 두 read 로 받게)
+os.write(1, b"A\x1b]9;herdr: ")
+time.sleep(0.15)
+os.write(1, "나뉜 알림\x1b\\B\n".encode())
+line = sys.stdin.readline()
+os.write(1, ("got " + line.strip() + "\n").encode())
+sys.exit(int(os.environ.get("CODE", "0")))
+'''
+
+pid, master = spawn([sys.executable, "-c", CHILD], rows=30, cols=100, env={"CODE": "7", "DECK_HERDR_TARGET": "my-host.lan"})
+buf = read_until(master, b"B\n")
+check(b"size 30x100 tty True" in buf, "안쪽 pty 가 바깥 크기로 뜬다: %r" % buf[:40])
+check(b"A" in buf and b"]9;" not in buf and "나뉜".encode() not in buf, "두 read 에 걸친 OSC 9 가 바깥에 가지 않는다")
+fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
+os.kill(pid, 28)   # SIGWINCH: 바깥 터미널이 크기를 바꾸면 커널이 앞 프로세스 묶음에 보낸다
+buf = read_until(master, b"winch 40x120")
+check(b"winch 40x120" in buf, "크기 바뀜(SIGWINCH)이 안쪽에 닿는다")
+os.write(master, b"hello\r")
+buf = read_until(master, b"got hello")
+check(b"got hello" in buf, "바깥 입력이 안쪽에 간다")
+_, status = drain(master, pid)
+check(os.WIFEXITED(status) and os.WEXITSTATUS(status) == 7, "종료 코드를 그대로 돌려준다 (7): %r" % status)
+deadline = time.monotonic() + 3
+while not deck.lines and time.monotonic() < deadline:
+    time.sleep(0.02)
+check(deck.lines == ["my-host.lan\t\therdr: 나뉜 알림\n"], "알림 한 줄 '머신\\t제목\\t본문' 이 Deck 소켓에: %r" % deck.lines)
+
+before = len(deck.lines)
+pid, master = spawn([sys.executable, "-c", "import os; os.write(1, b'\\x1b]9;x\\x07')"], env={"DECK_HERDR_TARGET": "$(rm -rf /)"})
+drain(master, pid)
+deadline = time.monotonic() + 3
+while len(deck.lines) == before and time.monotonic() < deadline:
+    time.sleep(0.02)
+check(deck.lines[before:] == ["\t\tx\n"], "머신 이름 꼴이 틀리면 머신 없이: %r" % deck.lines[before:])
+
+TITLE_CHILD = "import os; os.write(1, b'\\x1b]0;herdr\\x07end\\n')"
+pid, master = spawn([sys.executable, "-c", TITLE_CHILD], env={"DECK_HERDR_TARGET": "dev", "DECK_TERM": "desktop"})
+buf, _ = drain(master, pid)
+check(buf.startswith(b"\x1b]2;[dev] herdr\x1b\\") and b"\x1b]0;[dev] herdr\x07end" in buf,
+      "데스크탑에서 머신에 붙으면 처음부터 제목에 머신 표시, herdr 의 제목에도: %r" % buf[:60])
+for env in ({"DECK_HERDR_TARGET": "dev", "DECK_TERM": "monitor"}, {"DECK_HERDR_TARGET": "", "DECK_TERM": "desktop"}):
+    pid, master = spawn([sys.executable, "-c", TITLE_CHILD], env=env)
+    buf, _ = drain(master, pid)
+    check(b"[dev]" not in buf and b"\x1b]0;herdr\x07end" in buf, "모니터·폰 터미널이나 로컬 세션이면 제목 그대로: %r" % env)
+
+# Python 이 무시로 둔 SIGPIPE(13)·SIGXFSZ(25)를 안쪽에 물려주지 않는다 (#412 리뷰)
+pid, master = spawn(["/bin/sh", "-c", "grep SigIgn /proc/self/status"])
+buf, _ = drain(master, pid)
+ign = int(buf.split(b":")[1].split()[0], 16) if b"SigIgn:" in buf else -1
+check(ign >= 0 and ign & ((1 << 12) | (1 << 24)) == 0, "안쪽은 SIGPIPE·SIGXFSZ 를 무시하지 않는다: %r" % buf.strip())
+
+pid, master = spawn([sys.executable, "-c", "import os,time; os.kill(os.getpid(), 15)"])
+_, status = drain(master, pid)
+check(os.WIFEXITED(status) and os.WEXITSTATUS(status) == 128 + 15, "시그널로 끝나면 128+번호 (143): %r" % status)
+
+pid, master = spawn(["/nonexistent/herdr"])
+buf, status = drain(master, pid)
+check(os.WEXITSTATUS(status) == 127 and "띄우지 못함".encode() in buf, "명령이 없으면 127")
+
+# Deck 이 없어도 herdr 화면은 막히지 않는다
+pid, master = spawn([sys.executable, "-c", "import os; os.write(1, b'x\\x1b]9;a\\x07y\\n')"],
+                    env={"DECK_ALERT_SOCKET": "@deck-alert-nobody"})
+buf, status = drain(master, pid)
+check(b"xy" in buf and os.WEXITSTATUS(status) == 0, "Deck 소켓이 없어도 출력·종료는 그대로")
+
+# 바깥 HUP(창 닫힘)은 안쪽에 넘긴다
+pid, master = spawn([sys.executable, "-c", "import os,time; os.write(1,b'up\\n'); time.sleep(30)"])
+read_until(master, b"up")
+os.kill(pid, 1)
+_, status = drain(master, pid)
+check(os.WIFEXITED(status) and os.WEXITSTATUS(status) == 128 + 1, "HUP 을 안쪽에 넘기고 129 로 끝난다: %r" % status)
+
+# 큰 붙여넣기 (#412 리뷰): 안쪽이 한동안 입력을 읽지 않고 출력만 내는 사이 바깥이 1.5MB 를 넣어도 멈추지 않는다.
+# 안쪽 pty 에 막히는 쓰기를 하면 거르개가 출력을 읽지 못해 안쪽 쓰기도 막혀 둘 다 섰다 (28KB 에서 멈춤)
+PASTE = 1_500_000
+BUSY = r'''
+import os, sys, time, tty
+tty.setraw(0)
+end = time.time() + 1.0
+while time.time() < end:
+    os.write(1, b"x" * 4096)
+n = 0
+while n < %d:
+    d = os.read(0, 65536)
+    if not d:
+        break
+    n += len(d)
+os.write(1, b"\r\nDONE %%d\r\n" %% n)
+''' % PASTE
+
+
+def paste(timeout=20.0):
+    pid, master = spawn([sys.executable, "-c", BUSY])
+    os.set_blocking(master, False)
+    time.sleep(0.5)   # 거르개가 바깥을 raw 로 바꿀 틈
+    data = b"p" * PASTE
+    sent, buf, t0 = 0, b"", time.monotonic()
+    while time.monotonic() - t0 < timeout and b"DONE" not in buf:
+        r, w, _ = select.select([master], [master] if sent < len(data) else [], [], 0.1)
+        if r:
+            try:
+                got = os.read(master, 65536)
+            except OSError:
+                break
+            if not got:
+                break
+            buf += got
+        if w:
+            try:
+                sent += os.write(master, data[sent:sent + 65536])
+            except BlockingIOError:
+                pass
+    took = time.monotonic() - t0
+    os.kill(pid, 9)
+    os.waitpid(pid, 0)
+    os.close(master)
+    return buf[buf.find(b"DONE"):].split(b"\r")[0], took
+
+
+done, took = paste()
+check(done == b"DONE %d" % PASTE, "바쁜 안쪽에 1.5MB 붙여넣기가 멈추지 않는다 (%.1f초): %r" % (took, done))
+
+# ---------- deck-herdr 껍데기 ----------
+# 가짜 herdr: 부모가 거르개인지 적고, 알림을 내고, 5 로 끝난다
+import re
+import shutil
+import subprocess
+import tempfile
+
+tmp = tempfile.mkdtemp(prefix="deck-herdr-test-")
+try:
+    os.makedirs(os.path.join(tmp, ".local", "bin"))
+    fake = os.path.join(tmp, ".local", "bin", "herdr")
+    with open(fake, "w") as f:
+        f.write("#!/bin/sh\n"
+                "case $(tr '\\0' ' ' < /proc/$PPID/cmdline) in *deck-herdr-pty" "*) w=wrapped ;; *) w=direct ;; esac\n"
+                "printf '%s %s %s\\n' \"$w\" \"$TERM_PROGRAM\" \"$*\"\n"
+                "[ -f \"$DECK_HERDR_MARK\" ] && sed 's/^/mark: /' \"$DECK_HERDR_MARK\"\n"
+                "printf '\\033]9;claude finished: dev\\033\\\\'\n"
+                "exit 5\n")
+    os.chmod(fake, 0o755)
+    mark = os.path.join(tmp, "herdr-target")
+    shell = os.path.join(ROOT, "guest", "assets", "linux", "deck-herdr")
+    as_herdr = os.path.join(tmp, "herdr")
+    os.symlink(shell, as_herdr)
+
+    def shell_run(argv):
+        before = len(deck.lines)
+        pid, master = pty.fork()
+        if pid == 0:
+            e = dict(os.environ, HOME=tmp, XDG_CACHE_HOME=os.path.join(tmp, "cache"), DECK_ALERT_SOCKET=deck.name,
+                     DECK_HERDR_PTY=SCRIPT, DECK_TERM="desktop", DECK_HERDR_MARK=mark)
+            e.pop("DDNATV_ROOT", None)
+            try:
+                os.execve("/bin/sh", ["/bin/sh"] + argv, e)
+            finally:
+                os._exit(99)
+        buf, status = drain(master, pid)
+        end = time.monotonic() + 3
+        while len(deck.lines) == before and time.monotonic() < end and b"wrapped" in buf:
+            time.sleep(0.02)
+        return buf, os.WEXITSTATUS(status), deck.lines[before:]
+
+    # 붙은 herdr 표시 (#412): 줄은 붙은 차례로 쌓이고 끝나면 제 줄만 빠진다. 죽은 셸의 줄은 고칠 때 지운다
+    live = subprocess.Popen(["sleep", "60"])
+    with open(mark, "w") as f:
+        f.write("dev %d monitor\nold 999999 desktop\n" % live.pid)
+    buf, code, got = shell_run([shell, "deck-test-nohost"])
+    seen = [l.split(None, 1)[1] for l in buf.decode(errors="replace").splitlines() if l.startswith("mark: ")]
+    check(len(seen) == 2 and seen[0] == "dev %d monitor" % live.pid and re.fullmatch(r"deck-test-nohost \d+ desktop", seen[1]),
+          "도는 동안 표시: 앞의 살아 있는 줄 뒤에 내 줄, 죽은 셸의 줄은 지움: %r" % seen)
+    with open(mark) as f:
+        after = f.read()
+    check(after == "dev %d monitor\n" % live.pid, "끝나면 내 줄만 빠진다 (앞 줄은 그대로): %r" % after)
+    live.kill()
+    live.wait()
+    check(b"wrapped iTerm.app --remote deck-test-nohost" in buf, "deck-herdr <머신> 은 거르개를 거쳐 herdr 를 띄운다: %r" % buf[:80])
+    check(b"]9;" not in buf and got == ["deck-test-nohost\t\tclaude finished: dev\n"], "그 알림은 바깥 터미널 대신 Deck 소켓으로, 그 머신을 실어: %r" % got)
+    check(code == 5, "herdr 의 종료 코드 (5) 를 그대로")
+    buf, code, got = shell_run([as_herdr])
+    check(b"wrapped" in buf and code == 5 and got == ["\t\tclaude finished: dev\n"], "인자 없는 herdr (로컬 세션) 도 거르고, 머신 칸은 빈칸: %r" % got)
+    buf, code, got = shell_run([as_herdr, "pane", "report-agent"])
+    check(b"direct" in buf and b"]9;" in buf and got == [], "herdr CLI (pane …) 는 거르지 않는다")
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+# ---------- 지연 ----------
+def roundtrip(argv, n=200):
+    pid, master = pty.fork()
+    if pid == 0:
+        try:
+            os.execve(argv[0], argv, dict(os.environ, DECK_ALERT_SOCKET=deck.name, XDG_CACHE_HOME="/nonexistent-cache"))
+        finally:
+            os._exit(99)
+    attrs = termios.tcgetattr(master)
+    read_until(master, b"\x00", 0.5)   # 띄우는 동안 나온 것 비우기
+    times = []
+    for i in range(n):
+        msg = b"k%d\n" % i
+        t0 = time.perf_counter()
+        os.write(master, msg)
+        got = read_until(master, msg.strip(), 2.0)
+        times.append((time.perf_counter() - t0) * 1000)
+        if msg.strip() not in got:
+            break
+    os.write(master, b"\x04")
+    os.kill(pid, 15)
+    try:
+        drain(master, pid)
+    except ChildProcessError:
+        pass
+    del attrs
+    return statistics.median(times), max(times)
+
+
+# 두 쪽 모두 바깥 pty 를 raw·echo 끔으로 두고 잰다 (cat 이 되돌려 준 것만 센다: 줄 규칙의 echo 를 빼고).
+# 바쁜 runner 에서 한 번 튀는 것에 흔들리지 않게 세 번까지 재어 가장 작은 것을 본다 (#412 리뷰)
+added = []
+for _ in range(3):
+    direct = roundtrip(["/bin/sh", "-c", "stty raw -echo; exec cat"])
+    wrapped = roundtrip(["/bin/sh", "-c", 'stty raw -echo; exec "$0" "$1" cat', sys.executable, SCRIPT])
+    added.append(wrapped[0] - direct[0])
+    print("지연 (ms, 200번 왕복의 중앙값/최대): cat 바로 %.3f/%.3f, 거르개 거침 %.3f/%.3f, 더해짐 %.3f" %
+          (direct[0], direct[1], wrapped[0], wrapped[1], added[-1]))
+    if added[-1] < 2.0:
+        break
+check(min(added) < 2.0, "거르개가 더하는 지연이 중앙값 2ms 미만 (세 번 중 가장 작은 것)")
+
+if failures:
+    print("\n실패 %d개" % len(failures))
+    sys.exit(1)
+print("\n모두 통과")

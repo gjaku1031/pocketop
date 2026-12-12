@@ -1,0 +1,622 @@
+package io.github.gjaku1031.pocketop.guest;
+
+import android.content.Context;
+import android.os.StatFs;
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.failure.FailureText;
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/**
+ * 게스트 설치를 앱 안에서 한다 (#230, ADR-0024). adb 가 필요 없다.
+ * <ul>
+ * <li>1단계 {@link Job#BASE}: 공식 Ubuntu base 받기 → linuxfs.new 에 풀기 → glibc 패치 → Deck 게스트 파일 → linuxfs 로 바꿔 넣기
+ *     → 게스트 안에서 deck-guest-setup.</li>
+ * <li>{@link Job#REFRESH}: deck-guest-setup 만 다시 (1단계가 끊겼거나 게스트 판이 올랐을 때).</li>
+ * <li>2단계 {@link Job#DESKTOP}: 데스크탑 팩·DD-Turnip 받기 → 게스트 zstd 의 출력을 {@link TarExtract} 로 풀기 → deck-desktop-install.</li>
+ * </ul>
+ * 프로세스에 하나이고 한 번에 한 가지만 돈다. 부르는 쪽(디버그 인텐트·MCP)은 붙었다 떨어질 수 있어, 상태는 여기에 두고 그쪽은 읽기만 한다.
+ * 앱이 죽으면 디스크의 표시({@link GuestState})를 보고 화면이 이어서 할 일을 고른다: 받던 파일은 이어받고, 스크립트는 다시 돌려도 된다.
+ */
+public final class GuestInstall {
+    private static final String TAG = "DeckGuestInstall";
+    /** 화면에 보여 줄 로그 줄 수 (전체는 files/guest-install.log) */
+    private static final int LOG_LINES = 400;
+
+    public enum Job { BASE, REFRESH, DESKTOP }
+
+    /** 상태가 바뀌면 아무 스레드에서나 불린다 */
+    public interface Listener { void onChanged(); }
+
+    /**
+     * 게스트 프로그램을 띄워 쓰는 쪽 (데스크탑·로컬 셸·herdr ssh). 1단계가 쓰던 rootfs 를 갈아 끼우기 직전에 멈추고, 끝나면(실패해도) 다시 띄운다.
+     * 둘 다 메인 스레드에서 불린다. DeckActivity 가 단다
+     */
+    public interface GuestUsers {
+        void stop();
+        void resume();
+    }
+
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (get 이 getApplicationContext 로 바꿔 넣는다)
+    private static GuestInstall instance;
+
+    public static synchronized GuestInstall get(Context c) {
+        if (instance == null) {
+            Context app = c.getApplicationContext();
+            // 긴 일이 도는 동안 프로세스가 살아 있게 (#510: 어떤 일이 긴지는 여기서 안다)
+            GuestInstall g = new GuestInstall(app, () -> io.github.gjaku1031.pocketop.DeckService.keepAlive(app),
+                    r -> new Thread(r, "deck-guest-install").start());
+            g.recoverInterruptedSwap();
+            instance = g;   // 복구가 예외로 끝나면 다음 get 이 다시 해 본다
+        }
+        return instance;
+    }
+
+    private final Context app;
+    private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
+    private final ArrayDeque<String> log = new ArrayDeque<>();
+    private final Runnable keepAlive;
+    private final Executor worker;
+    private volatile boolean stop;
+    /** 일이 돌고 있다. 끝을 알리기 직전에 내린다 (스레드가 아직 살아 있는 동안 화면이 '도는 중'으로 읽지 않게) */
+    private volatile boolean active;
+    /** 게스트 스크립트(apt·dpkg)가 도는 중: 멈출 수 없다 */
+    private volatile boolean inScript;
+    private volatile Process guestProcess;
+    private volatile Job job;
+    private volatile String step = "";
+    private volatile long done, total;
+    private volatile String error;
+    private volatile boolean finishedOk;
+    private PrintWriter logFile;
+    private volatile GuestUsers users;
+
+    /** @param keepAlive 긴 일을 시작할 때 한 번 (앱에서는 DeckService.keepAlive) · @param worker 일 하나를 돌리는 Executor (앱에서는 새 스레드) */
+    GuestInstall(Context app, Runnable keepAlive, Executor worker) {
+        this.app = app;
+        this.keepAlive = keepAlive;
+        this.worker = worker;
+    }
+
+    private void recoverInterruptedSwap() {
+        // 지난번 '다시 설치'가 rootfs 를 바꿔 넣다 끊겼으면, 화면이 상태를 읽기 전에 옛 rootfs·홈을 제자리로 (이름 바꾸기만, 지우기는 다음 일에서)
+        try {
+            Recovered r = recoverSwap(app.getFilesDir(), false);
+            if (r != Recovered.NONE) Log.w(TAG, "끊긴 바꿔 넣기 복구: " + r);
+            if (r == Recovered.RESTORED) LinuxRuntime.rootReplaced();
+        } catch (IOException e) {
+            Log.e(TAG, "끊긴 바꿔 넣기 복구 실패 (옛 rootfs 는 files/linuxfs.install-old 에 남아 있음)", e);
+        }
+    }
+
+    // ================= 화면이 읽는 것 =================
+    public boolean running() { return active; }
+    /**
+     * 지금 멈출 수 있는가. 받기·풀기는 멈췄다 이어서 할 수 있지만, 게스트 스크립트는 멈추면 bash 만 죽고 그 밑의 apt·dpkg 가
+     * 남아 돌면서 다음 실행과 잠금을 다툰다 — 끝까지 두게 한다
+     */
+    public boolean cancellable() { return active && !inScript; }
+    /** 돌고 있거나 마지막으로 돈 일. 한 번도 안 돌았으면 null */
+    public Job job() { return job; }
+    /** 지금 하는 단계 (사람이 읽는 글) */
+    public String step() { return step; }
+    /** 진행률을 아는 단계면 done/total, 모르면 total 이 0 */
+    public long done() { return done; }
+    public long total() { return total; }
+    /** 마지막 일이 실패했으면 그 이유, 아니면 null */
+    public String error() { return error; }
+    /** 마지막 일이 끝까지 됐다 */
+    public boolean finishedOk() { return finishedOk; }
+
+    public synchronized List<String> logLines() { return new ArrayList<>(log); }
+
+    public File logFile() { return new File(app.getFilesDir(), "guest-install.log"); }
+
+    public void addListener(Listener l) { listeners.addIfAbsent(l); }
+    public void setGuestUsers(GuestUsers u) { users = u; }
+    /** u 가 지금 달린 것일 때만 뗀다 (Activity 가 새로 만들어지며 먼저 단 뒤 옛 것이 떼는 순서 대비) */
+    public void clearGuestUsers(GuestUsers u) { if (users == u) users = null; }
+    public void removeListener(Listener l) { listeners.remove(l); }
+
+    /** 받은 파일을 두는 곳. 캐시 폴더가 아니다: 0.9 GB 를 받는 중에 시스템이 지우면 안 된다 */
+    private File downloads() { return new File(app.getFilesDir(), "guest-dl"); }
+
+    public long freeBytes() { return new StatFs(app.getFilesDir().getPath()).getAvailableBytes(); }
+
+    // ================= 시작 · 멈춤 =================
+    /**
+     * @param keepHome BASE 에서만: 이미 있는 rootfs 를 갈아 끼울 때 /home/ubuntu 를 새 rootfs 로 옮긴다 ('다시 설치'). 거짓이면 전부 지운다 ('초기화')
+     * @return 이미 다른 일이 돌고 있으면 false
+     */
+    public synchronized boolean start(Job j, boolean keepHome) {
+        if (active) return false;
+        keepAlive.run();   // active 를 올리기 전에: 여기서 예외가 나도 '도는 중'으로 박히지 않게
+        active = true;
+        job = j;
+        stop = false;
+        error = null;
+        finishedOk = false;
+        step = "";
+        done = total = 0;
+        log.clear();
+        worker.execute(() -> run(j, keepHome));
+        return true;
+    }
+
+    /**
+     * 디버그 인텐트 {@code gui "guest <sub>"} (docs/DEBUGGING.md): 처음 설치·복구를 adb 로 돌리고 본다 (설치 화면은 없어졌다, #303).
+     * status | base(우분투가 없을 때만) | refresh | desktop | reinstall [wipe] | cancel.
+     * reinstall 은 이미 깔린 우분투를 공식 base 부터 다시 (예전 설치 화면의 '다시 설치' = 홈 유지, wipe 면 '초기화' = 전부 지움).
+     * 게스트가 망가져 Claude·MCP 가 없을 때 VM 이 고치는 길이다 (#303). 폰은 늘 개발(debuggable) 빌드라 늘 돈다
+     */
+    public String debug(String command) {
+        String[] w = command.trim().split("\\s+");
+        String sub = w[0];
+        switch (sub) {
+            case "status": return status();
+            case "base":
+                if (LinuxRuntime.available()) return "실패: 우분투가 이미 있음 (다시 설치는 guest reinstall [wipe])";
+                return start(Job.BASE, false) ? "1단계 시작" : "실패: 이미 도는 중 (" + status() + ")";
+            case "refresh": return start(Job.REFRESH, false) ? "deck-guest-setup 시작" : "실패: 이미 도는 중 (" + status() + ")";
+            case "desktop": return start(Job.DESKTOP, false) ? "2단계 시작" : "실패: 이미 도는 중 (" + status() + ")";
+            case "reinstall": {
+                boolean wipe = w.length > 1 && w[1].equals("wipe");
+                if (w.length > 1 && !wipe) return "모르는 값: " + w[1] + " (reinstall 은 홈 유지, reinstall wipe 는 전부 지움)";
+                if (freeBytes() < GuestManifest.STAGE1_FREE) return "실패: 저장 공간이 모자람 (" + (GuestManifest.STAGE1_FREE >> 20) + " MB 필요)";
+                return start(Job.BASE, !wipe) ? (wipe ? "초기화 시작 (홈까지 전부 지우고 새로)" : "다시 설치 시작 (/home/ubuntu 유지)")
+                        : "실패: 이미 도는 중 (" + status() + ")";
+            }
+            case "cancel":
+                if (!cancellable()) return "실패: 지금은 멈출 수 없음 (" + status() + ")";
+                cancel();
+                return "멈춤 요청";
+            default: return "모르는 값: " + sub + " (status·base·refresh·desktop·reinstall [wipe]·cancel)";
+        }
+    }
+
+    /** 한 줄 상태: 디스크의 설치 표시 + 지금 도는 일 */
+    private String status() {
+        GuestState g = GuestState.read();
+        StringBuilder sb = new StringBuilder();
+        sb.append("우분투=").append(!g.installed ? "없음" : g.stage1Interrupted() ? "끊김" : g.base == null ? "예전방식" : g.base)
+                .append(" 판=").append(g.rev).append('/').append(g.wantedRev)
+                .append(" 데스크탑=").append(g.desktopDone() ? g.desktop : g.desktopInterrupted() ? "끊김" : g.desktopUnpacked ? "예전방식" : "없음");
+        if (active) {
+            sb.append(" 도는중=").append(job).append(" [").append(step).append(']');
+            if (total > 0) sb.append(' ').append(done * 100 / total).append('%');
+        } else if (job != null) {
+            sb.append(" 마지막=").append(job).append(error != null ? " 실패(" + error + ")" : finishedOk ? " 성공" : "");
+        }
+        return sb.toString();
+    }
+
+    /** 멈춘다. 받던 파일은 남아 다음에 이어받는다 */
+    public void cancel() {
+        if (!cancellable()) return;
+        stop = true;
+        Process p = guestProcess;
+        if (p != null) p.destroy();
+    }
+
+    private void run(Job j, boolean keepHome) {
+        try (PrintWriter w = new PrintWriter(new FileOutputStream(logFile(), false), true)) {
+            logFile = w;
+            line("== " + j + " 시작 (Pocketop " + io.github.gjaku1031.pocketop.BuildConfig.VERSION_NAME + ")");
+            Recovered r = recoverSwap(app.getFilesDir(), true);
+            if (r != Recovered.NONE) line("   지난번에 끊긴 바꿔 넣기를 마무리: " + r);
+            List<String> stale = Fetch.prune(downloads(), GuestManifest.BASE, GuestManifest.DESKTOP, GuestManifest.TURNIP);
+            if (!stale.isEmpty()) line("   예전 판의 받은 파일을 지움: " + stale);
+            if (r == Recovered.RESTORED) {
+                LinuxRuntime.rootReplaced();
+                // 화면은 rootfs 가 없는 것을 보고 이 일을 골랐다: 되돌린 rootfs 위에 그대로 하면 그것을 지울 수 있다 ('우분투 설치'는 홈을 남기지 않는다)
+                throw new ShownFailure("지난번 다시 설치가 끝나지 않아 옛 우분투를 되돌렸어요. 상태를 확인하고 다시 고르세요");
+            }
+            switch (j) {
+                case BASE: base(keepHome); break;
+                case REFRESH: guestSetup(); break;
+                case DESKTOP: desktop(); break;
+            }
+            finishedOk = true;
+            line("== 끝");
+        } catch (Fetch.Cancelled e) {
+            error = "멈춤";
+            line("== 멈춤");
+        } catch (Exception e) {
+            // 화면 글은 사용자 말로, 예외 원문은 로그와 아래 설치 로그 줄에만 (#288)
+            error = stop ? "멈춤" : FailureText.text(e);
+            Log.e(TAG, j + " 실패", e);
+            line("!! " + error);   // 이 로그 칸·guest-install.log 도 화면에 보인다: 사용자 글로, 원문은 위 Log.e 에 (#288)
+        } finally {
+            logFile = null;
+            guestProcess = null;
+            step = "";
+            total = 0;
+            active = false;
+            changed();
+        }
+    }
+
+    // ================= 1단계 =================
+    private void base(boolean keepHome) throws IOException {
+        File files = app.getFilesDir();
+        File root = LinuxRuntime.root(), fresh = new File(files, "linuxfs.new"), old = new File(files, OLD);
+        needFree(GuestManifest.STAGE1_FREE);
+        File tar = Fetch.file(downloads(), GuestManifest.BASE, ".tar.gz");
+        fetch(GuestManifest.BASE, tar, "우분투 받는 중");
+
+        step("우분투 푸는 중");
+        deleteTree(fresh);
+        // run() 의 recoverSwap 이 끊긴 바꿔 넣기를 마무리했으니 남은 linuxfs.install-old 는 표시 없는 찌꺼기다. 표시가 남았으면 지우지 않는다
+        if (!new File(files, SWAP_MARK).exists()) deleteTree(old);
+        try (CountingStream raw = new CountingStream(new FileInputStream(tar));
+             InputStream gz = new GZIPInputStream(raw, 1 << 16)) {
+            total = tar.length();
+            TarExtract.Result r = TarExtract.extract(gz, fresh, false, null, (bytes, entries) -> progress(raw.count, tar.length()));
+            line("   " + r);
+        }
+        checkStop();
+
+        step("안드로이드에 맞게 고치는 중");
+        // ADR-0004 의 divert 와 같은 모양으로: 원본은 *.distrib, 패치본은 제자리. deck-glibc-patch 가 다음부터 이 원본을 본다
+        for (String rel : GlibcPatch.FILES) {
+            File f = new File(fresh, rel);
+            Files.copy(f.toPath(), new File(fresh, rel + ".distrib").toPath());
+        }
+        int patched = GlibcPatch.ensure(fresh);
+        // 한 군데도 못 고쳤으면 패치 규칙이 이 glibc 와 맞지 않는 것: 그대로 띄우면 seccomp 에 죽는다
+        if (patched == 0) throw new ShownFailure("우분투를 안드로이드에 맞게 고치지 못했어요 (이 판의 glibc 와 패치 규칙이 맞지 않음). Pocketop 을 업데이트해 주세요");
+        line("   glibc 패치 " + patched + "곳");
+        List<String> put = GuestFiles.sync(assets(), fresh, null);
+        line("   Pocketop 게스트 파일 " + put.size() + "개");
+        if (!new File(fresh, LinuxRuntime.HOOK).isFile()) throw new ShownFailure("이 Pocketop 에 게스트 훅이 들어 있지 않아요 (CI 가 만든 APK 가 아님). 릴리스의 APK 로 다시 깔아 주세요");
+        mkdirs(new File(fresh, "etc/droiddeck/empty"));
+        mkdirs(new File(fresh, "var/lib/deck"));
+        mkdirs(new File(fresh, "home/" + LinuxRuntime.USER));
+        // 안드로이드에는 /etc/resolv.conf 가 없고 게스트 glibc 는 이 파일의 이름 서버로 직접 묻는다
+        File resolv = new File(fresh, "etc/resolv.conf");
+        Files.deleteIfExists(resolv.toPath());
+        Files.write(resolv.toPath(), "nameserver 1.1.1.1\nnameserver 8.8.8.8\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(fresh, "var/lib/deck/base").toPath(), (GuestManifest.BASE.name + "\n").getBytes(StandardCharsets.UTF_8));
+        checkStop();
+
+        step("제자리에 넣는 중");
+        // 여기부터는 멈추지 않는다. 옛 rootfs 를 linuxfs.install-old 로 치우고 새것을 넣는 사이에 앱이 죽거나 홈 옮기기가 실패해도
+        // 옛 rootfs(홈)를 잃지 않게, 무엇을 하던 중인지 표시(SWAP_MARK)를 먼저 남긴다 → 다음에 recoverSwap 이 되돌리거나 마무리한다
+        boolean hadOld = root.exists();
+        File mark = new File(files, SWAP_MARK);
+        // 쓰던 rootfs 의 프로그램이 도는 채로 갈아 끼우면, 지워진 파일을 쥐고 있다가 새 rootfs 의 다른 라이브러리를 띄워 죽는다
+        if (hadOld) onMain(GuestUsers::stop, "데스크탑·로컬 셸·herdr 멈춤");
+        try {
+            if (hadOld) {
+                Files.write(mark.toPath(), (keepHome ? KEEP_HOME : WIPE).getBytes(StandardCharsets.UTF_8));
+                if (!root.renameTo(old)) {
+                    Files.delete(mark.toPath());
+                    throw new ShownFailure("쓰던 우분투를 옮기지 못했어요 (쓰던 것은 그대로예요)");
+                }
+            }
+            if (!fresh.renameTo(root)) {
+                if (hadOld) recoverSwap(files, false);   // 옛 rootfs 를 바로 되돌린다
+                throw new ShownFailure("새 우분투를 제자리에 넣지 못했어요 (쓰던 것은 되돌렸어요)");
+            }
+            if (hadOld) {
+                if (keepHome && moveHome(old, root)) line("   홈 폴더를 옮김");
+                deleteTree(old);
+                Files.delete(mark.toPath());
+            }
+            LinuxRuntime.rootReplaced();
+        } finally {
+            // 새 rootfs 에서 다시 띄운다 (로컬 셸은 bash 로 바로, herdr 는 deck-guest-setup 이 ssh 를 깔 때까지 3초마다 다시 붙는다)
+            if (hadOld) onMain(GuestUsers::resume, null);
+        }
+        tar.delete();
+
+        guestSetup();
+    }
+
+    /** 1단계가 옛 rootfs 를 바꿔 넣는 중이라는 표시 (files/ 기준). 내용은 {@link #KEEP_HOME} 또는 {@link #WIPE} */
+    static final String SWAP_MARK = "linuxfs.swap";
+    /** 바꿔 넣는 동안 옛 rootfs 를 두는 곳 (files/ 기준). Backup 의 가져오기가 쓰는 linuxfs.old 와 겹치지 않게 따로 */
+    static final String OLD = "linuxfs.install-old";
+    static final String KEEP_HOME = "keep-home", WIPE = "wipe";
+
+    /** {@link #recoverSwap} 가 한 일 */
+    enum Recovered { NONE, RESTORED, HOME_MOVED, FINISHED }
+
+    /**
+     * 바꿔 넣기(1단계의 '제자리에 넣는 중')가 끊긴 자리를 정리한다. 표시({@link #SWAP_MARK})가 없으면 아무것도 하지 않는다.
+     * <ul>
+     * <li>새 rootfs 가 아직 제자리에 없다 → 옛 rootfs(linuxfs.install-old)를 linuxfs 로 되돌린다 ({@link Recovered#RESTORED}).</li>
+     * <li>새 rootfs 가 들어갔고 '홈 유지'였다 → 옛 홈을 새 rootfs 로 옮긴다. {@code finish} 면 옛 rootfs 를 지우고 표시도 지운다.</li>
+     * </ul>
+     * 이름 바꾸기는 같은 폴더(files/) 안이라 바로 끝난다. 지우기(수 GB)는 {@code finish} 일 때만 — 설치 스레드에서.
+     */
+    static Recovered recoverSwap(File files, boolean finish) throws IOException {
+        File mark = new File(files, SWAP_MARK), root = new File(files, "linuxfs"), old = new File(files, OLD);
+        if (!mark.isFile()) return Recovered.NONE;
+        boolean keepHome = KEEP_HOME.equals(new String(Files.readAllBytes(mark.toPath()), StandardCharsets.UTF_8).trim());
+        boolean hasOld = Files.exists(old.toPath(), LinkOption.NOFOLLOW_LINKS);
+        if (!Files.exists(root.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            if (hasOld && !old.renameTo(root)) throw new ShownFailure("쓰던 우분투를 되돌리지 못했어요 (files/linuxfs.install-old 에 남아 있어요)");
+            Files.delete(mark.toPath());
+            return hasOld ? Recovered.RESTORED : Recovered.FINISHED;
+        }
+        boolean moved = hasOld && keepHome && moveHome(old, root);
+        if (!finish) return moved ? Recovered.HOME_MOVED : Recovered.NONE;
+        if (hasOld) deleteTree(old);
+        Files.delete(mark.toPath());
+        return moved ? Recovered.HOME_MOVED : Recovered.FINISHED;
+    }
+
+    /** 옛 rootfs 의 /home/ubuntu 를 새 rootfs 로 (새 rootfs 의 홈은 방금 만든 빈 폴더다). 옛 홈이 없으면(이미 옮김) false */
+    private static boolean moveHome(File oldRoot, File newRoot) throws IOException {
+        File oldHome = new File(oldRoot, "home/" + LinuxRuntime.USER), home = new File(newRoot, "home/" + LinuxRuntime.USER);
+        if (!oldHome.isDirectory()) return false;
+        deleteTree(home);
+        mkdirs(home.getParentFile());
+        if (!oldHome.renameTo(home)) throw new ShownFailure("홈 폴더를 옮기지 못했어요 (쓰던 우분투는 files/linuxfs.install-old 에 남아 있어요)");
+        return true;
+    }
+
+    /** 게스트 안에서 deck-guest-setup (패키지·로캘). 여러 번 돌려도 된다 */
+    private void guestSetup() throws IOException {
+        if (!LinuxRuntime.available()) throw new ShownFailure("우분투가 아직 설치되지 않았어요. 먼저 1단계를 설치해 주세요");
+        step("우분투 패키지 설치 중");
+        guest("/usr/local/sbin/deck-guest-setup");
+        LinuxRuntime.reset();
+    }
+
+    // ================= 2단계 =================
+    private void desktop() throws IOException {
+        if (!GuestState.read().stage1Done()) throw new ShownFailure("먼저 우분투(1단계)를 설치해 주세요");
+        File root = LinuxRuntime.root();
+        File pack = Fetch.file(downloads(), GuestManifest.DESKTOP, ".tar.zst"), turnip = Fetch.file(downloads(), GuestManifest.TURNIP, ".zip");
+        // 이미 받아 둔 만큼은 빼고 본다 (끊겼다 다시 할 때)
+        long have = pack.isFile() ? pack.length() : new File(pack.getPath() + ".part").length();
+        needFree(Math.max(GuestManifest.STAGE2_FREE - have, 1L << 30));
+        fetch(GuestManifest.TURNIP, turnip, "GPU 드라이버 받는 중");
+        fetch(GuestManifest.DESKTOP, pack, "데스크탑 받는 중");
+
+        step("데스크탑 푸는 중");
+        DesktopPack.clearAside(root);
+        // zstd 는 Java 에 없다: 1단계가 깐 게스트 zstd 가 풀어 주는 tar 를 앱이 읽는다 (게스트는 files/ 를 같은 경로로 본다)
+        ProcessBuilder pb = LinuxRuntime.process("/usr/bin/zstd", "-dc", pack.getPath());
+        pb.redirectError(ProcessBuilder.Redirect.to(new File("/dev/null")));
+        Process p = pb.start();
+        guestProcess = p;
+        try (InputStream in = p.getInputStream()) {
+            total = 0;
+            TarExtract.Result r = TarExtract.extract(in, root, true, DesktopPack.RULE, (bytes, entries) -> {
+                step = "데스크탑 푸는 중 (" + entries + "개)";
+                changed();
+            });
+            line("   " + r);
+        } catch (IOException e) {
+            p.destroy();
+            throw e;
+        }
+        int code = waitFor(p);
+        guestProcess = null;
+        if (code != 0) throw new IOException("zstd 가 실패함 (" + code + ")");
+        checkStop();
+
+        step("GPU 드라이버 넣는 중");
+        try (InputStream icd = app.getAssets().open(TURNIP_ICD_ASSET)) {
+            for (String left : installTurnip(turnip, root, icd)) line("   옛 GPU 드라이버 폴더를 지우지 못함 (쓰지 않으니 그대로 둠): /" + left);
+        }
+
+        step("데스크탑 마무리 중");
+        guest("/usr/local/sbin/deck-desktop-install", GuestManifest.DESKTOP.name);
+        pack.delete();
+        turnip.delete();
+    }
+
+    /** DD-Turnip 의 Vulkan ICD 파일: 원본은 저장소 guest/assets/turnip/ (assets 에 묶임), 게스트 안 자리는 아래 */
+    static final String TURNIP_ICD_ASSET = "turnip/ddturnip1_icd.json", TURNIP_ICD = "usr/local/share/vulkan/icd.d/ddturnip1_icd.json";
+    /**
+     * 게스트 안 DD-Turnip 드라이버 자리. 폴더 이름에 판을 넣지 않는다: 판은 {@link GuestManifest#TURNIP} 한 곳에만 두고,
+     * 판을 올려도 ICD(guest/assets/turnip/, library_path 가 이 자리)와 폴더를 다시 바꾸지 않게 (#455).
+     * 깔린 판은 함께 넣는 usr/share/licenses/dd-turnip/linux/meta.json 의 driverVersion 으로 본다
+     */
+    static final String TURNIP_LIB = "usr/local/lib/dd-turnip/libvulkan_freedreno.so";
+    /** 예전 판이 쓰던 드라이버 폴더: 새 드라이버와 ICD 를 넣은 뒤 지운다 (1.0 은 판이 든 이름이었다, #455) */
+    static final String[] TURNIP_OLD_DIRS = {"usr/local/lib/dd-turnip-1.0"};
+
+    /**
+     * DD-Turnip zip 에서 리눅스(glibc)용 드라이버와 라이선스만 꺼내고, 그 드라이버를 가리키는 ICD 파일을 넣는다 (ADR-0006).
+     * ICD 는 드라이버와 함께만 넣는다: 1단계 rootfs 에 ICD 만 있으면 deck-desktop.sh·deck-chrome.sh 가 없는 드라이버를 고른다.
+     * 이미 깐 게스트(2단계 다시)에서도 늘 덮어쓴다 — 판을 비교하지 않는다: 받은 zip 은 고정 sha256 을 거친 이번 판뿐이다.
+     * 순서는 드라이버 → ICD → 옛 폴더 지우기: 중간에 끊겨도 ICD 는 늘 있는 드라이버를 가리킨다.
+     * @return 지우지 못한 옛 폴더 (root 기준). 아무도 가리키지 않으니 2단계를 실패로 만들지 않는다
+     */
+    static List<String> installTurnip(File zip, File root, InputStream icdAsset) throws IOException {
+        File lib = new File(root, TURNIP_LIB);
+        File licenses = new File(root, "usr/share/licenses/dd-turnip");
+        boolean found = false;
+        try (ZipInputStream z = new ZipInputStream(new FileInputStream(zip))) {
+            for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
+                if (e.isDirectory()) continue;
+                String name = TarExtract.clean(e.getName());
+                File to;
+                if (name.equals("linux/libvulkan_freedreno.so")) { to = lib; found = true; }
+                else if (name.equals("NOTICE") || name.equals("linux/meta.json") || name.startsWith("LICENSES/")) to = new File(licenses, name);
+                else continue;
+                mkdirs(to.getParentFile());
+                File tmp = new File(to.getParentFile(), "." + to.getName() + ".deck-new");
+                try (OutputStream out = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[1 << 16];
+                    for (int n; (n = z.read(buf)) > 0; ) out.write(buf, 0, n);
+                }
+                if (to == lib) tmp.setExecutable(true, false);
+                if (!tmp.renameTo(to)) throw new IOException("넣지 못함: " + to);
+            }
+        }
+        if (!found) throw new ShownFailure("받은 GPU 드라이버(DD-Turnip) 묶음에 드라이버 파일이 없어요. Pocketop 을 업데이트해 주세요");
+        File icd = new File(root, TURNIP_ICD);
+        mkdirs(icd.getParentFile());
+        File tmp = new File(icd.getParentFile(), "." + icd.getName() + ".deck-new");
+        Files.copy(icdAsset, tmp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        if (!tmp.renameTo(icd)) throw new IOException("넣지 못함: " + icd);
+        // 이제 아무도 가리키지 않는 옛 판: 남겨 두면 어느 판이 도는지 헷갈린다 (돌던 프로그램은 지운 파일을 그대로 쥐고 돈다)
+        List<String> left = new ArrayList<>();
+        for (String old : TURNIP_OLD_DIRS) {
+            try {
+                deleteTree(new File(root, old));
+            } catch (IOException e) {
+                Log.w(TAG, "옛 DD-Turnip 폴더를 지우지 못함: " + old, e);
+                left.add(old);
+            }
+        }
+        return left;
+    }
+
+    // ================= 도구 =================
+    private interface UsersCall { void call(GuestUsers u); }
+
+    /** 달린 {@link GuestUsers} 를 메인 스레드에서 부르고 끝나기를 기다린다 (5초까지). 데스크탑을 내리는 시간도 조금 준다 */
+    private void onMain(UsersCall c, String what) {
+        GuestUsers u = users;
+        if (u == null) return;
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            try {
+                c.call(u);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "게스트 쓰는 쪽 부르기 실패", e);
+            } finally {
+                done.countDown();
+            }
+        });
+        try {
+            boolean ok = done.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            if (what == null) return;
+            line("   " + what + (ok ? "" : " (응답 없음: 그대로 진행)"));
+            // 컴포지터 프로세스(:wayland)와 그 밑의 데스크탑 프로그램이 내려갈 시간
+            Thread.sleep(2000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private void fetch(GuestManifest.Pin pin, File dest, String what) throws IOException {
+        step(what);
+        total = pin.size;
+        Fetch.download(pin, dest, this::progress, () -> stop, 3000);
+        line("   받음: " + pin.name + " (" + pin.size + " B, sha256 확인)");
+    }
+
+    /** 게스트 스크립트를 돌리고 나오는 글을 로그로. "== " 로 시작하는 줄은 단계 이름이 된다 */
+    private void guest(String script, String... args) throws IOException {
+        String[] argv = new String[args.length + 1];
+        argv[0] = script;
+        System.arraycopy(args, 0, argv, 1, args.length);
+        ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", argv);
+        pb.redirectErrorStream(true);
+        pb.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
+        inScript = true;
+        changed();
+        Process p = pb.start();
+        guestProcess = p;
+        total = 0;
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+            for (String l; (l = r.readLine()) != null; ) {
+                if (l.startsWith("== ")) step(l.substring(3));
+                else line(l);
+            }
+        }
+        int code;
+        try {
+            code = waitFor(p);
+        } finally {
+            guestProcess = null;
+            inScript = false;
+        }
+        if (code != 0)
+            throw new ShownFailure(script.substring(script.lastIndexOf('/') + 1) + " 가 " + code + " 로 끝났어요. 망을 확인하고 다시 해 주세요 (자세한 것은 설치 로그, 또는 Claude 에게 '앱 로그 봐 줘' 라고 하세요)");
+    }
+
+    private int waitFor(Process p) throws IOException {
+        try {
+            return p.waitFor();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            p.destroy();
+            throw new IOException("기다리다 끊김");
+        }
+    }
+
+    private void needFree(long need) throws IOException {
+        long free = freeBytes();
+        if (free < need) throw new ShownFailure("폰 저장 공간이 모자라요: " + (need >> 20) + " MB 가 필요한데 " + (free >> 20) + " MB 남았어요. 공간을 비우고 다시 해 주세요");
+    }
+
+    private void checkStop() throws IOException { if (stop) throw new Fetch.Cancelled(); }
+
+    private GuestFiles.Source assets() { return path -> app.getAssets().open(path); }
+
+    private static void mkdirs(File d) throws IOException {
+        if (!d.isDirectory() && !d.mkdirs()) throw new IOException("폴더를 만들지 못함: " + d);
+    }
+
+    /**
+     * 심링크를 따라가지 않고 폴더째 지운다 (rootfs 안의 링크는 /sdcard 같은 호스트를 가리킬 수 있다). 쓰기 권한 없는 폴더(0555) 안도.
+     * 셸의 find·chmod·rm 으로 ({@link Trees}): rootfs 에는 이름이 UTF-8 이 아닌 파일이 있어 Java 로 돌면 abort 하거나 그 이름을 잃는다 (F-30)
+     */
+    static void deleteTree(File f) throws IOException { Trees.removeTree(f); }
+
+    private void step(String s) {
+        step = s;
+        done = total = 0;
+        Log.i(TAG, s);
+        line("== " + s);
+    }
+
+    private void progress(long d, long t) {
+        done = d;
+        total = t;
+        changed();
+    }
+
+    private synchronized void line(String l) {
+        log.addLast(l);
+        while (log.size() > LOG_LINES) log.removeFirst();
+        PrintWriter w = logFile;
+        if (w != null) w.println(l);
+        changed();
+    }
+
+    private void changed() { for (Listener l : listeners) l.onChanged(); }
+
+    /** 압축 파일에서 읽은 바이트 수 (푸는 진행률) */
+    private static final class CountingStream extends FilterInputStream {
+        volatile long count;
+        CountingStream(InputStream in) { super(in); }
+        @Override public int read() throws IOException { int b = super.read(); if (b >= 0) count++; return b; }
+        @Override public int read(byte[] b, int off, int len) throws IOException {
+            int n = super.read(b, off, len);
+            if (n > 0) count += n;
+            return n;
+        }
+    }
+}

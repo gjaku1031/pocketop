@@ -1,0 +1,460 @@
+package io.github.gjaku1031.pocketop.guest;
+
+import android.content.Context;
+import android.util.Log;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Ubuntu 26.04 rootfs (filesDir/linuxfs, {@link GuestInstall} 이 공식 base 로 만든다) 를 proot 없이 실행한다.
+ * rootfs 의 glibc ld.so 가 프로그램을 직접 띄우고, LD_PRELOAD 훅(libddnatv-hook.so, DroidDeck 의
+ * tools/nativeguest, Apache-2.0)이 절대 경로·exec·Android seccomp 가 막는 시스템 콜을 처리한다.
+ * ld.so 와 libc 의 rseq/set_robust_list/clone3 호출 지점은 설치할 때 미리 패치해 둔다.
+ */
+public final class LinuxRuntime {
+    static final String TAG = "DeckLinux";
+    public static final String HOOK = "usr/lib/libddnatv-hook.so";
+    public static final String LOADER = "usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1";
+    private static final String[] LIB_DIRS = {"usr/lib", "usr/lib/aarch64-linux-gnu", "usr/local/lib", "usr/lib/systemd"};
+    public static final String HOSTNAME = "deck";
+    public static final String USER = "ubuntu";
+    public static final String PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+
+    private static Context app;
+    private static boolean prepared;
+
+    private LinuxRuntime() { }
+
+    public static void init(Context c) { app = c.getApplicationContext(); }
+
+    public static Context context() { return app; }
+
+    public static File root() { return new File(app.getFilesDir(), "linuxfs"); }
+
+    /** rootfs 가 설치돼 있고 실행할 준비가 됐는지 */
+    public static boolean available() {
+        if (app == null) return false;
+        File r = root();
+        return new File(r, HOOK).isFile() && new File(r, LOADER).isFile() && new File(r, "usr/bin/bash").isFile();
+    }
+
+    /** 프로세스마다 한 번: 계정(root = 앱 uid), 공유 메모리 디렉터리 */
+    static synchronized void prepare() {
+        if (prepared) return;
+        // rootfs 가 아직 없으면 할 일이 없다 (없는 폴더에 계정 파일·deck-open 을 만들어 두지 않는다). 깔린 뒤에 다시 온다
+        if (!available()) return;
+        File r = root();
+        try {
+            // 훅은 언제나 uid 0 으로 보인다: uid 0 (와 앱 uid) 의 첫 이름을 ubuntu 로 (보통 우분투 서버처럼 ubuntu@...),
+            // root 는 이름으로 찾는 apt/dpkg 를 위해 그대로 둔다
+            int uid = android.os.Process.myUid();
+            String home = "/home/" + USER;
+            merge(new File(r, "etc/passwd"), 2, uid, new String[]{
+                    USER + ":x:0:0:" + USER + ":" + home + ":/bin/bash",
+                    USER + ":x:" + uid + ":" + uid + ":" + USER + ":" + home + ":/bin/bash",
+                    "root:x:0:0:root:/root:/bin/bash"});
+            merge(new File(r, "etc/group"), 2, uid, new String[]{
+                    USER + ":x:0:", USER + ":x:" + uid + ":", "root:x:0:"});
+            new File(r, home.substring(1)).mkdirs();
+        } catch (IOException e) {
+            Log.w(TAG, "계정 파일", e);
+        }
+        new File(shmDir()).mkdirs();
+        // apt 가 libc6 를 패치 없이 덮어썼을 때를 대비 (보통은 게스트의 deck-glibc-patch 가 처리)
+        GlibcPatch.ensure(r);
+        syncGuestFilesLater(r);
+        // 호스트 이름: uname 은 훅이 DDNATV_HOSTNAME 으로, 정적 Go 프로그램(oh-my-posh 등)이 읽는
+        // /proc/sys/kernel/hostname 은 이 파일을 마운트해서
+        try {
+            File h = new File(r, "etc/droiddeck/hostname");
+            byte[] want = (HOSTNAME + "\n").getBytes(StandardCharsets.UTF_8);
+            if (!h.isFile() || !java.util.Arrays.equals(Files.readAllBytes(h.toPath()), want)) Files.write(h.toPath(), want);
+            File eh = new File(r, "etc/hostname");
+            if (!eh.isFile() || !java.util.Arrays.equals(Files.readAllBytes(eh.toPath()), want)) Files.write(eh.toPath(), want);
+        } catch (IOException e) {
+            Log.w(TAG, "hostname", e);
+        }
+        installScript(r, "deck-open");
+        installScript(r, "deck-mcp");
+        // 모니터의 herdr TUI (#334): 껍데기와, 정적 herdr 가 훅 없이 부르는 ssh
+        installScript(r, "deck-herdr");
+        installScript(r, "deck-herdr-ssh", "usr/local/lib/deck/herdr-bin/ssh");
+        // herdr 알림(OSC 9·99)을 빼내 Deck(@deck-alert)으로 보내는 pty 거르개: deck-herdr 가 herdr TUI 를 감싼다 (#412)
+        installScript(r, "deck-herdr-pty", "usr/local/lib/deck/herdr-pty");
+        // 폰 우분투에서 `herdr` 를 그대로 쳐도 되게: 같은 껍데기를 herdr 이름으로 (인자를 그대로 넘긴다), 로컬 세션의 패널 셸 (12-05 실기)
+        installScript(r, "deck-herdr", "usr/local/bin/herdr");
+        installScript(r, "deck-herdr-shell", "usr/local/lib/deck/herdr-bin/bash");
+        // herdr 패널 링크 Ctrl+클릭 → 게스트 deck-open → 모니터의 게스트 Chrome 새 탭 (#332, #355)
+        installScript(r, "deck-herdr-open", "usr/local/lib/deck/herdr-bin/xdg-open");
+        // 셸이 뜰 때마다 ~/.ssh/config 의 Host 이름마다 alias (~/.bashrc 의 Deck 블록이 읽는다, herdr/HerdrGuestText.ALIASES)
+        installScript(r, "deck-herdr-aliases", "usr/local/lib/deck/herdr-aliases.sh");
+        // 상단 바 Claude 사용량 (원본 tools/usage/claude-usage-store.py, usage/GuestClaudeUsage)
+        installScript(r, "deck-claude-usage", "usr/local/lib/deck/claude-usage-store.py");
+        prepared = true;
+    }
+
+    /** 게스트를 쓸 수 있고 준비({@link #prepare}: 계정·게스트 파일·deck-open·deck-mcp)가 됐는지. 안 됐으면 지금 준비한다 */
+    public static synchronized boolean prepared() {
+        prepare();
+        return prepared;
+    }
+
+    /** 다음에 게스트를 띄울 때 준비(계정·게스트 파일·glibc 확인)를 다시 한다: rootfs 를 새로 넣었거나 게스트 설정이 바뀐 뒤 */
+    static synchronized void reset() { prepared = false; }
+
+    private static volatile int generation;
+
+    /** rootfs 가 통째로 새것으로 바뀐 횟수. 세션이 이 값이 바뀐 것을 보고 로컬 터미널의 셸을 새 게스트로 다시 띄운다 (#230) */
+    public static int generation() { return generation; }
+
+    /** rootfs 를 새로 넣었다 (GuestInstall 의 1단계) */
+    static synchronized void rootReplaced() { prepared = false; generation++; }
+
+    private static final java.util.concurrent.atomic.AtomicBoolean syncingGuestFiles = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /**
+     * {@link #syncGuestFiles} 를 따로 도는 스레드에서. prepare 는 UI 스레드(로컬 터미널 띄우기)에서도 불리는데, 새 훅 시험이 15초까지 걸린다.
+     * 맞추는 동안 뜨는 게스트 프로그램은 옛 파일을 쓴다: 파일마다 임시 이름으로 쓰고 바꿔 넣으므로 반쯤 쓰인 파일을 보지는 않는다
+     */
+    private static void syncGuestFilesLater(File r) {
+        if (!syncingGuestFiles.compareAndSet(false, true)) return;
+        Thread t = new Thread(() -> {
+            try {
+                syncGuestFiles(r);
+            } finally {
+                syncingGuestFiles.set(false);
+            }
+        }, "deck-guest-files");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /**
+     * Deck 게스트 파일(스크립트·훅·libdeckgpu)을 APK 것으로 맞춘다 ({@link GuestFiles}, #230).
+     * APK 가 바뀐 뒤 처음 한 번만: 표시 파일에 적힌 APK(versionCode·설치 시각)가 지금과 같으면 건너뛴다.
+     * 훅은 돌고 있는 게스트 전부가 기대는 파일이라, 새 것으로 게스트 프로그램을 돌려 보고 될 때만 바꾼다.
+     */
+    private static void syncGuestFiles(File r) {
+        File stamp = new File(r, "var/lib/deck/files-stamp");
+        try {
+            long updated = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).lastUpdateTime;
+            byte[] want = (io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE + ":" + updated + "\n").getBytes(StandardCharsets.UTF_8);
+            if (stamp.isFile() && java.util.Arrays.equals(Files.readAllBytes(stamp.toPath()), want)) return;
+            List<String> changed = GuestFiles.sync(path -> app.getAssets().open(path), r, LinuxRuntime::hookWorks);
+            if (!changed.isEmpty()) Log.i(TAG, "게스트 파일 맞춤: " + changed);
+            // 글꼴을 못 넣었으면 표시(stamp)를 쓰지 않는다: 다음에 Deck 이 게스트를 띄울 때 다시 맞춘다
+            if (!installFonts(r)) return;
+            stamp.getParentFile().mkdirs();
+            Files.write(stamp.toPath(), want);
+        } catch (Exception e) {
+            // 게스트 파일이 안 든 APK(로컬 빌드)이거나 쓰지 못함: 지금 있는 파일로 계속 간다
+            Log.w(TAG, "게스트 파일 맞추기 실패", e);
+        }
+    }
+
+    /**
+     * 새 훅(아직 임시 이름)으로 게스트 bash 가 dpkg 를 띄워 보게 한다: 경로 바꾸기와 exec 가 되는지.
+     * coreutils 는 쓰지 않는다 (1단계가 끊긴 rootfs 에서는 아직 uutils 라 훅과 상관없이 죽는다)
+     */
+    private static boolean hookWorks(File staged) {
+        try {
+            ProcessBuilder pb = new ProcessBuilder(argv0("/usr/bin/bash", "bash", "-c", "/usr/bin/dpkg --version"));
+            pb.environment().clear();
+            pb.environment().putAll(envMap0("/usr/bin/bash", "LD_PRELOAD=" + staged.getPath()));
+            pb.redirectErrorStream(true);
+            pb.redirectOutput(ProcessBuilder.Redirect.to(new File("/dev/null")));
+            Process p = pb.start();
+            if (!p.waitFor(15, java.util.concurrent.TimeUnit.SECONDS)) {
+                p.destroyForcibly();
+                Log.w(TAG, "새 훅 시험: 15초 안에 끝나지 않음 — 옛 훅을 둔다");
+                return false;
+            }
+            if (p.exitValue() != 0) Log.w(TAG, "새 훅 시험 실패 (" + p.exitValue() + ") — 옛 훅을 둔다");
+            return p.exitValue() == 0;
+        } catch (Exception e) {
+            Log.w(TAG, "새 훅 시험 실패 — 옛 훅을 둔다", e);
+            return false;
+        }
+    }
+
+    /**
+     * 앱이 켤 때마다 최신으로 쓰는 게스트 프로그램: 게스트의 BROWSER 인 deck-open (#139), MCP 다리 deck-mcp (#302),
+     * 모니터 herdr 껍데기 deck-herdr·deck-herdr-ssh (#334), 상단 바 사용량 스크립트 (#332).
+     * 원본은 저장소 guest/assets/linux/<이름> (assets 로 묶임).
+     * 두 프로세스(메인·:wayland)가 함께 쓸 수 있어 다른 이름으로 쓴 뒤 바꿔 넣는다 (도는 스크립트가 반쯤 쓰인 파일을 읽지 않게)
+     */
+    private static void installScript(File r, String name) { installScript(r, name, "usr/local/bin/" + name); }
+
+    /** at = rootfs 안 자리 */
+    private static void installScript(File r, String name, String at) {
+        File f = new File(r, at);
+        try (java.io.InputStream in = app.getAssets().open("linux/" + name)) {
+            byte[] want = readAll(in);
+            if (f.isFile() && java.util.Arrays.equals(Files.readAllBytes(f.toPath()), want)) return;
+            f.getParentFile().mkdirs();
+            File tmp = new File(f.getParentFile(), "." + name + "." + android.os.Process.myPid());
+            Files.write(tmp.toPath(), want);
+            tmp.setExecutable(true, false);
+            if (!tmp.renameTo(f)) throw new IOException("rename " + f);
+        } catch (IOException e) {
+            Log.w(TAG, name + " 설치 실패", e);
+        }
+    }
+
+    /** 데스크탑 위 막대 위젯이 FontLoader 로 읽는 화면 틀 글꼴 자리 (#421, 위젯 main.qml 과 같아야 한다) */
+    public static final String UI_FONTS = "usr/local/share/deck/fonts";
+
+    /**
+     * 화면 틀 글꼴 Pretendard 세 굵기를 게스트에 (#421): 데스크탑 위 막대가 모니터 상단 바와 같은 글꼴로 그린다.
+     * APK 의 assets/fonts 것을 그대로 옮긴다 (rootfs 에 따로 묶으면 APK 에 4.7MB 가 두 번 든다). 크기가 같으면 건너뛴다.
+     * APK 가 바뀐 뒤 한 번 ({@link #syncGuestFiles}, 뒷 스레드). 셋 다 있으면 true (하나라도 못 넣었으면 false)
+     */
+    private static boolean installFonts(File r) {
+        boolean ok = true;
+        for (String w : new String[]{"Regular", "Medium", "Bold"}) {
+            String name = "Pretendard-" + w + ".otf";
+            File f = new File(r, UI_FONTS + "/" + name);
+            try (java.io.InputStream in = app.getAssets().open("fonts/" + name)) {
+                byte[] want = readAll(in);
+                if (f.isFile() && f.length() == want.length) continue;
+                f.getParentFile().mkdirs();
+                File tmp = new File(f.getParentFile(), "." + name + "." + android.os.Process.myPid());
+                Files.write(tmp.toPath(), want);
+                if (!tmp.renameTo(f)) throw new IOException("rename " + f);
+            } catch (IOException e) {
+                Log.w(TAG, name + " 게스트 글꼴 넣기 실패", e);
+                ok = false;
+            }
+        }
+        return ok;
+    }
+
+    private static byte[] readAll(java.io.InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+        return b.toByteArray();
+    }
+
+    private static String shmDir() { return new File(app.getFilesDir(), "live/shm").getPath(); }
+
+    private static void merge(File file, int idField, int uid, String[] lines) throws IOException {
+        String old = file.isFile() ? new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8) : "";
+        StringBuilder out = new StringBuilder();
+        for (String l : lines) out.append(l).append('\n');
+        String ownId = Integer.toString(uid);
+        for (String line : old.split("\n")) {
+            if (line.trim().isEmpty()) continue;
+            String[] f = line.split(":", -1);
+            if (f.length <= idField) continue;
+            if (f[0].equals("root") || f[0].equals(USER) || f[idField].equals("0") || f[idField].equals(ownId)) continue;
+            out.append(line).append('\n');
+        }
+        if (out.toString().equals(old)) return;
+        File tmp = new File(file.getParentFile(), "." + file.getName() + ".deck");
+        Files.write(tmp.toPath(), out.toString().getBytes(StandardCharsets.UTF_8));
+        if (!tmp.renameTo(file)) throw new IOException("rename " + file);
+    }
+
+    /** proot 가 해 주던 마운트: "호스트경로:게스트경로" 를 | 로 이은 것 */
+    static String binds() {
+        String r = root().getPath();
+        List<String> b = new ArrayList<>();
+        b.add("/dev:/dev");
+        b.add("/proc:/proc");
+        b.add("/sys:/sys");
+        b.add("/dev/urandom:/dev/random");
+        b.add("/proc/self/fd:/dev/fd");
+        b.add("/proc/self/fd/0:/dev/stdin");
+        b.add("/proc/self/fd/1:/dev/stdout");
+        b.add("/proc/self/fd/2:/dev/stderr");
+        b.add(r + "/etc/droiddeck/empty:/sys/fs/selinux");
+        String files = app.getFilesDir().getPath();
+        b.add(files + ":" + files);
+        b.add(shmDir() + ":/dev/shm");
+        // Wayland 컴포지터 소켓 (gui/GuiService): 게스트에서는 XDG_RUNTIME_DIR=/run/deck
+        File wl = new File(app.getFilesDir(), ".wayland-rt");
+        wl.mkdirs();
+        b.add(wl.getPath() + ":/run/deck");
+        if (new File("/storage/emulated/0").isDirectory()) b.add("/storage/emulated/0:/sdcard");
+        b.add(r + "/etc/droiddeck/hostname:/proc/sys/kernel/hostname");
+        gpuBinds(b);
+        // 앱은 PCI 목록을 못 읽는다: libpci 가 그때 exit(1) 해서 Chrome 의 GPU 프로세스가 죽었다
+        if (new File("/sys/bus/pci/devices").list() == null) b.add(r + "/etc/droiddeck/empty:/sys/bus/pci/devices");
+        File pci = new File(r, "etc/droiddeck/proc/pci_devices");
+        try { if (!pci.isFile()) pci.createNewFile(); } catch (IOException ignored) { }
+        if (!new File("/proc/bus/pci/devices").canRead()) b.add(pci.getPath() + ":/proc/bus/pci/devices");
+        // 앱이 못 읽는 /proc 파일은 rootfs 에 든 가짜로
+        String[][] proc = {
+                {"stat", "/proc/stat"}, {"version", "/proc/version"}, {"loadavg", "/proc/loadavg"},
+                {"uptime", "/proc/uptime"}, {"vmstat", "/proc/vmstat"},
+                {"cap_last_cap", "/proc/sys/kernel/cap_last_cap"},
+                {"overflowuid", "/proc/sys/kernel/overflowuid"}, {"overflowgid", "/proc/sys/kernel/overflowgid"},
+        };
+        for (String[] p : proc) {
+            File fake = new File(r, "etc/droiddeck/proc/" + p[0]);
+            if (fake.isFile() && !new File(p[1]).canRead()) b.add(fake.getPath() + ":" + p[1]);
+        }
+        quietImConfigProfile(b);
+        return String.join("|", b);
+    }
+
+    /** Ubuntu 26.04 im-config(0.62) 의 /etc/profile.d 훅에서 실제로 실행되는 줄 (나머지는 주석) */
+    private static final java.util.Set<String> IM_CONFIG_PROFILE_LINES = new java.util.HashSet<>(java.util.Arrays.asList(
+            "IMLAUNCH=/usr/bin/im-launch", "IM_CONFIG_ENTRY=\"profile\"", "export IM_CONFIG_ENTRY",
+            ". /usr/share/im-config/initializer"));
+
+    /**
+     * 로그인 셸마다 'Failed to create stream fd: No such file or directory' 3줄 (F-21, #29).
+     * im-config 의 profile 훅은 initializer 만 읽는데, initializer 가 IM_CONFIG_VERBOSE 를 "false"(빈 값 아님)로 채운 뒤
+     * logger_debug 를 3번 불러 systemd-cat 을 띄운다. 게스트엔 journald(/run/systemd/journal/stdout)가 없어 systemd-cat 이
+     * 매번 실패를 찍는다. 이 훅은 변수 몇 개만 정하고 하는 일이 없으니(설정 부분은 주석 처리됨) 빈 파일로 가린다.
+     * 파일 내용이 알던 것과 다르면(im-config 업데이트로 일을 하게 됐을 수 있음) 가리지 않는다.
+     */
+    private static void quietImConfigProfile(List<String> b) {
+        File r = root();
+        File hook = new File(r, "etc/profile.d/im-config_wayland.sh");
+        try {
+            if (!hook.isFile()) return;
+            for (String line : new String(Files.readAllBytes(hook.toPath()), StandardCharsets.UTF_8).split("\n")) {
+                String t = line.trim();
+                if (t.isEmpty() || t.startsWith("#")) continue;
+                if (!IM_CONFIG_PROFILE_LINES.contains(t)) return;
+            }
+            File empty = new File(r, "etc/droiddeck/im-config_wayland.sh");
+            byte[] want = "# Pocketop: im-config profile 훅 대신 (LinuxRuntime.quietImConfigProfile, F-21)\n".getBytes(StandardCharsets.UTF_8);
+            if (!empty.isFile() || !java.util.Arrays.equals(Files.readAllBytes(empty.toPath()), want)) Files.write(empty.toPath(), want);
+            b.add(empty.getPath() + ":/etc/profile.d/im-config_wayland.sh");
+        } catch (IOException e) {
+            Log.w(TAG, "im-config profile", e);
+        }
+    }
+
+    /**
+     * GPU: KGSL(/dev/kgsl-3d0)을 게스트에 가짜 DRM 렌더 노드 /dev/dri/renderD128 로 보인다 (DroidDeck bindGpuNode 와 같은
+     * 방식, 이름만 Chrome 이 찾는 renderD128~143 범위로). sysfs(/sys/dev/char/M:m, /sys/class/drm)도 흉내 낸다.
+     * Mesa(zink)·GBM·Chrome 이 이 노드로 GPU 버퍼(dmabuf)를 만들어 컴포지터에 바로 넘긴다.
+     */
+    private static void gpuBinds(List<String> b) {
+        File kgsl = new File("/dev/kgsl-3d0");
+        if (!kgsl.exists()) return;
+        try {
+            long dev = android.system.Os.stat(kgsl.getPath()).st_rdev;
+            long major = ((dev >> 8) & 0xfff) | ((dev >> 32) & ~0xfffL);
+            long minor = (dev & 0xff) | ((dev >> 12) & ~0xffL);
+            String mm = major + ":" + minor, node = "renderD128";
+            File base = new File(app.getFilesDir(), "live/drm");
+            File dri = new File(base, "dri"), device = new File(base, "sys/" + mm + "/device"), drm = new File(device, "drm/" + node);
+            dri.mkdirs();
+            drm.mkdirs();
+            new File(dri, node).createNewFile();
+            Files.write(new File(drm, "dev").toPath(), (mm + "\n").getBytes(StandardCharsets.UTF_8));
+            Files.write(new File(device, "uevent").toPath(), "DRIVER=kgsl-3d0\nMODALIAS=platform:kgsl-3d0\n".getBytes(StandardCharsets.UTF_8));
+            File subsystem = new File(device, "subsystem"), driver = new File(device, "driver");
+            if (!Files.isSymbolicLink(subsystem.toPath())) android.system.Os.symlink("/sys/bus/platform", subsystem.getPath());
+            if (!Files.isSymbolicLink(driver.toPath())) android.system.Os.symlink("/sys/bus/platform/drivers/msm_drm", driver.getPath());
+            b.add(new File(base, "sys").getPath() + ":/sys/dev/char");
+            b.add(dri.getPath() + ":/dev/dri");
+            b.add(kgsl.getPath() + ":/dev/dri/" + node);
+            if (new File("/sys/class/drm").list() == null) {
+                File cls = new File(base, "class");
+                cls.mkdirs();
+                File link = new File(cls, node);
+                if (!Files.isSymbolicLink(link.toPath())) android.system.Os.symlink("/sys/dev/char/" + mm, link.getPath());
+                b.add(cls.getPath() + ":/sys/class/drm");
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "GPU 노드", e);
+        }
+    }
+
+    static String libraryPath() {
+        StringBuilder sb = new StringBuilder();
+        for (String d : LIB_DIRS) { if (sb.length() > 0) sb.append(':'); sb.append(new File(root(), d).getPath()); }
+        return sb.toString();
+    }
+
+    /** 게스트 프로그램(절대 게스트 경로)을 띄우는 호스트 argv. argv[0] 은 ld.so */
+    public static String[] argv(String program, String argv0, String... args) {
+        prepare();
+        return argv0(program, argv0, args);
+    }
+
+    /** {@link #argv} 의 본체. 준비({@link #prepare}) 안에서도 부를 수 있게 따로 둔다 */
+    private static String[] argv0(String program, String argv0, String... args) {
+        File r = root();
+        List<String> v = new ArrayList<>();
+        v.add(new File(r, LOADER).getPath());
+        v.add("--library-path");
+        v.add(libraryPath());
+        v.add("--argv0");
+        v.add(argv0);
+        v.add(new File(r, program.substring(1)).getPath());
+        for (String a : args) v.add(a);
+        return v.toArray(new String[0]);
+    }
+
+    /** 게스트 환경 변수 (훅 설정 + 기본 셸 환경). extra 는 "K=V" */
+    public static Map<String, String> envMap(String program, String... extra) {
+        prepare();
+        return envMap0(program, extra);
+    }
+
+    /** {@link #envMap} 의 본체. 준비({@link #prepare}) 안에서도 부를 수 있게 따로 둔다 */
+    private static Map<String, String> envMap0(String program, String... extra) {
+        String r = root().getPath();
+        Map<String, String> e = new LinkedHashMap<>();
+        e.put("DDNATV_ROOT", r);
+        e.put("DDNATV_REAL_EXE", r + program);
+        e.put("DDNATV_HOSTNAME", HOSTNAME);
+        e.put("DDNATV_BINDS", binds());
+        e.put("LD_PRELOAD", r + "/" + HOOK);
+        e.put("GLIBC_TUNABLES", "glibc.pthread.rseq=0");
+        e.put("HOME", "/home/" + USER);
+        e.put("USER", USER);
+        e.put("LOGNAME", USER);
+        e.put("SHELL", "/bin/bash");
+        e.put("PATH", PATH);
+        e.put("LANG", "en_US.UTF-8");
+        e.put("TERM", "xterm-256color");
+        e.put("COLORTERM", "truecolor");
+        e.put("TMPDIR", "/tmp");
+        // 시간대: 폰 설정을 따라간다 (게스트 시계가 UTC 로 나오던 것)
+        e.put("TZ", java.util.TimeZone.getDefault().getID());
+        // 게스트가 여는 주소는 Deck 을 거쳐 모니터의 게스트 Chrome 새 탭으로 (#139, #355): xdg-open 은 화면(DISPLAY·WAYLAND_DISPLAY)이
+        // 없으면 BROWSER 를 쓴다. 데스크탑 안은 deck-desktop.sh 가 Chrome(deck-chrome)으로 바로 바꾼다
+        e.put("BROWSER", "/usr/local/bin/deck-open");
+        for (String kv : extra) { int i = kv.indexOf('='); if (i > 0) e.put(kv.substring(0, i), kv.substring(i + 1)); }
+        return e;
+    }
+
+    public static String[] env(String program, String... extra) {
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, String> kv : envMap(program, extra).entrySet()) out.add(kv.getKey() + "=" + kv.getValue());
+        return out.toArray(new String[0]);
+    }
+
+    /** 게스트 홈의 호스트 경로 (pty 작업 디렉터리용) */
+    /** 게스트 /run/deck (XDG_RUNTIME_DIR) 안 파일의 폰 쪽 자리: 앱 files/.wayland-rt 가 묶여 있다 ({@link #binds}) */
+    public static File guestRun(String name) { return new File(new File(app.getFilesDir(), ".wayland-rt"), name); }
+
+    public static String hostHome() { return new File(root(), "home/" + USER).getPath(); }
+
+    /** 파이프로 쓰는 게스트 프로세스 (ssh 등) */
+    public static ProcessBuilder process(String program, String... args) {
+        String name = program.substring(program.lastIndexOf('/') + 1);
+        ProcessBuilder pb = new ProcessBuilder(argv(program, name, args));
+        pb.directory(new File(hostHome()));
+        pb.environment().clear();
+        pb.environment().putAll(envMap(program));
+        return pb;
+    }
+}

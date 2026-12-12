@@ -1,0 +1,154 @@
+package io.github.gjaku1031.pocketop;
+
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
+import android.os.Handler;
+import android.view.Display;
+
+import io.github.gjaku1031.pocketop.PhoneDeckGather.Source;
+import io.github.gjaku1031.pocketop.gui.AudioOut;
+import io.github.gjaku1031.pocketop.media.MediaInUse;
+import io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed;
+import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
+import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
+import io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging;
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.SettingEffects;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/**
+ * 폰 덱 상태 모으기({@link PhoneDeckGather})의 안드로이드 쪽 원천 (#485): 원천마다 지금 값 읽기와 바뀜 구독을 짝으로 둔다.
+ * 예전엔 읽기는 PhoneDeck 한 메서드, 다시 그리는 계기는 PhoneDeck 의 시작과 DeckActivity 열 곳에 갈라져 있어, 낱값 하나에 세 곳을 알아야 했다.
+ */
+final class AndroidPhoneDeckSources {
+    private AndroidPhoneDeckSources() { }
+
+    private static <T> Source<T> source(Supplier<T> read, Function<Runnable, Runnable> watch) {
+        return new Source<T>() {
+            @Override public T read() { return read.get(); }
+            @Override public Runnable watch(Runnable changed) { return watch.apply(changed); }
+        };
+    }
+
+    /** 이 Activity 의 원천. h = 메인 스레드 Handler (오디오 장치·설정 관찰자가 거기로 받는다) */
+    static PhoneDeckGather.Sources of(DeckActivity act, Session session, Handler h) {
+        MonitorPacesetter pacer = MonitorPacesetter.of(act);
+        AudioManager am = (AudioManager) act.getSystemService(android.content.Context.AUDIO_SERVICE);
+        return new PhoneDeckGather.Sources(
+                // Claude 가 사람 답을 기다리는지: MCP 의 폰 알림 허용·답장, Claude Code 창의 확인 (#302)
+                source(() -> io.github.gjaku1031.pocketop.mcp.McpStatus.waiting() != null, c -> {
+                    io.github.gjaku1031.pocketop.mcp.McpStatus.addObserver(c);
+                    return () -> io.github.gjaku1031.pocketop.mcp.McpStatus.removeObserver(c);
+                }),
+                // 우분투 상태는 파일을 읽는다: 바뀜을 알릴 길이 없어 다른 계기·화면 돌아옴에 같이 읽는다 (#230)
+                PhoneDeckGather.readOnly(() -> {
+                    io.github.gjaku1031.pocketop.guest.GuestState g = io.github.gjaku1031.pocketop.guest.GuestState.read();
+                    return new PhoneDeckGather.Guest(PhoneHeadline.Guest.of(g), g.desktopUsable());
+                }),
+                // 기준 화면. '모니터를 놓침' 은 모니터를 꽂고 빼는 것으로도 바뀐다: 그 바뀜은 모니터 원천이 알린다 (같은 바뀜을 두 번 알리지 않게)
+                source(() -> new PhoneDeckGather.Pacer(pacer.status(), pacer.missesMonitor(), pacer.pairingLost()), c -> {
+                    pacer.addObserver(c);
+                    return () -> pacer.removeObserver(c);
+                }),
+                source(() -> new PhoneDeckGather.Capture(act.capture.mouse(), act.capture.keyboard()), c -> {
+                    act.capture.addObserver(c);
+                    return () -> act.capture.removeObserver(c);
+                }),
+                source(() -> new PhoneDeckGather.Moonlight(session.moonlight().label(), session.moonlight().wifiNapping()), c -> {
+                    io.github.gjaku1031.pocketop.moonlight.MoonlightStream m = session.moonlight();
+                    m.addListener(c);
+                    return () -> m.removeListener(c);
+                }),
+                // 카메라·마이크 사용 중 (#420)
+                source(MediaInUse::now, c -> {
+                    MediaInUse.addObserver(c);
+                    return () -> MediaInUse.removeObserver(c);
+                }),
+                // 머리줄 module 의 잠깐 알림·진행 글 (#461): 값은 그릴 때 머리줄 module 에서 읽는다
+                PhoneDeckGather.watchOnly(c -> {
+                    session.headline().addObserver(c);
+                    return () -> session.headline().removeObserver(c);
+                }),
+                source(session::monitorApp, c -> {
+                    session.apps().addObserver(c);
+                    return () -> session.apps().removeObserver(c);
+                }),
+                // 설정 반영 표를 거친 바뀜 (MCP·폰 타일·디버그·폰 터미널의 Ctrl +/− 글자 크기, #459). 키와 상관없이 다시 그린다
+                source(() -> new PhoneDeckGather.Settings(act.settings.micDevice(), act.settings.camera(),
+                        act.settings.getString(DeckSettings.CAMERA_ORIENTATION), act.settings.phoneTextSize()), c -> {
+                    Consumer<String> o = key -> c.run();
+                    SettingEffects.of(act).addObserver(o);
+                    return () -> SettingEffects.of(act).removeObserver(o);
+                }),
+                // 소리 출력 (#448): 장치가 붙거나 빠지면 (블루투스 이어폰 등). 붙일 때 안드로이드가 지금 장치로 한 번 부르는 것도 바뀜이다.
+                // 고른 출력(act.audioTarget)이 바뀌는 것은 Activity 가 알린다 (PhoneDeckGather.audioTargetChanged)
+                source(() -> audio(am, act.audioTarget), c -> {
+                    android.media.AudioDeviceCallback cb = new android.media.AudioDeviceCallback() {
+                        @Override public void onAudioDevicesAdded(AudioDeviceInfo[] added) { c.run(); }
+                        @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removed) { c.run(); }
+                    };
+                    am.registerAudioDeviceCallback(cb, h);
+                    return () -> am.unregisterAudioDeviceCallback(cb);
+                }),
+                PhoneDeckGather.readOnly(() -> io.github.gjaku1031.pocketop.media.Mic.entries(act)),
+                PhoneDeckGather.readOnly(() -> io.github.gjaku1031.pocketop.camera.CameraChoice.entries(act)),
+                // 모니터 (#353): 꽂고 빼기·깨어남. 머리줄의 '기준 화면이 모니터가 아님' 도 이것으로 바뀐다
+                source(() -> display(MonitorFeed.of(act).display()), c -> {
+                    io.github.gjaku1031.pocketop.pacesetter.Monitor m = MonitorFeed.of(act).monitor();
+                    m.listen(c);
+                    return () -> m.unlisten(c);
+                }),
+                // 도는 주사율 (#270, #408): ⓘ 모니터 타일 부제. 아무 스레드에서나 온다
+                source(() -> ActualRefreshFeed.of(act).hz(), c -> {
+                    io.github.gjaku1031.pocketop.pacesetter.ActualRefresh r = ActualRefreshFeed.of(act);
+                    r.listen(c);
+                    return () -> r.unlisten(c);
+                }),
+                // 무선 디버깅 (#499): 타일·개발자 옵션·시스템 어느 쪽이 바꿔도
+                source(() -> WirelessDebugging.on(act), c -> {
+                    android.database.ContentObserver o = new android.database.ContentObserver(h) {
+                        @Override public void onChange(boolean self) { c.run(); }
+                    };
+                    WirelessDebugging.watch(act, o);
+                    return () -> act.getContentResolver().unregisterContentObserver(o);
+                }));
+    }
+
+    /** 소리 출력: 고른 것, 지금 실제로 나가는 곳 ({@link AudioOut#resolve}), 고를 출력 장치 (같은 열쇠는 하나만) */
+    private static PhoneDeckGather.Audio audio(AudioManager am, String target) {
+        AudioDeviceInfo cur = AudioOut.resolve(am, target);
+        List<PhoneDeckState.Output> outputs = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            if (!AudioOut.usable(d)) continue;
+            String k = AudioOut.key(d);
+            if (seen.add(k)) outputs.add(new PhoneDeckState.Output(k, AudioOut.label(d)));
+        }
+        return new PhoneDeckGather.Audio(target, cur == null ? null : AudioOut.label(cur), outputs);
+    }
+
+    /** 모니터 Display → 이름·해상도·걸 수 있는 주사율. 모니터가 없으면 null */
+    private static PhoneDeckGather.Display display(Display d) {
+        if (d == null) return null;
+        Display.Mode cur = d.getMode();
+        Display.Mode[] ms = d.getSupportedModes();
+        int[] w = new int[ms.length], hh = new int[ms.length];
+        float[] hz = new float[ms.length];
+        float[][] alt = new float[ms.length][];
+        for (int i = 0; i < ms.length; i++) {
+            w[i] = ms[i].getPhysicalWidth(); hh[i] = ms[i].getPhysicalHeight(); hz[i] = ms[i].getRefreshRate();
+            // 대체 주사율은 안드로이드 12 부터 (minSdk 30): 그 아래는 모드의 주사율만
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) alt[i] = ms[i].getAlternativeRefreshRates();
+        }
+        // 주사율 칸은 도는 주사율 (#270, 도는 주사율 원천): Display 모드 값은 경주로 120Hz 에 붙은 모니터를 60Hz 로 알린다 (F-39)
+        return new PhoneDeckGather.Display(d.getName(), cur.getPhysicalWidth(), cur.getPhysicalHeight(),
+                MonitorSummary.rates(cur.getPhysicalWidth(), cur.getPhysicalHeight(), w, hh, hz, alt));
+    }
+}

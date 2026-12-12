@@ -1,0 +1,101 @@
+package io.github.gjaku1031.pocketop.guest;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Deck 게스트 파일을 rootfs 에 맞춘다 (#230, ADR-0024): APK 에 든 것(저장소 guest/rootfs/** 와 CI 가 빌드한 훅·libdeckgpu)과
+ * 내용이 다른 파일만 바꿔 넣는다. 이미 깐 사람에게 스크립트·훅 수정이 닿는 길이다 — APK 를 올리면 다음에 켤 때 맞춰진다.
+ * 목록은 빌드가 만든 assets/rootfs.index ("8진수 권한 경로" 한 줄씩), 파일은 assets/rootfs/<경로>.
+ * 여기 있는 경로는 Deck 것이다: 사용자가 게스트에서 고쳐도 다음 APK 에서 되돌아간다.
+ */
+public final class GuestFiles {
+    private GuestFiles() { }
+
+    static final String INDEX = "rootfs.index", PREFIX = "rootfs/";
+
+    /** APK assets (시험에서는 폴더) */
+    public interface Source {
+        InputStream open(String path) throws IOException;
+    }
+
+    /** 새 훅을 제자리에 넣기 전에 돌려 본다 */
+    public interface HookTest {
+        /** @param staged 아직 제 이름이 아닌 새 훅 파일. @return 이 훅으로 게스트 프로그램이 도는가 */
+        boolean works(File staged);
+    }
+
+    static final class Entry {
+        final int mode;
+        final String path;
+        Entry(int mode, String path) { this.mode = mode; this.path = path; }
+    }
+
+    static List<Entry> index(Source src) throws IOException {
+        List<Entry> out = new ArrayList<>();
+        String text;
+        try (InputStream in = src.open(INDEX)) {
+            text = new String(readAll(in), StandardCharsets.UTF_8);
+        }
+        for (String line : text.split("\n")) {
+            int sp = line.indexOf(' ');
+            if (sp <= 0) continue;
+            String path = TarExtract.clean(line.substring(sp + 1));   // ".." 를 받지 않는다
+            out.add(new Entry(Integer.parseInt(line.substring(0, sp), 8), path));
+        }
+        if (out.isEmpty()) throw new IOException("게스트 파일 목록(" + INDEX + ")이 비어 있음");
+        return out;
+    }
+
+    /**
+     * @param hookTest null 이면 훅도 그냥 넣는다 (새로 설치할 때: 돌려 볼 옛 훅이 없다).
+     *                 있으면 훅({@link LinuxRuntime#HOOK})이 달라졌을 때 새 것으로 돌려 보고, 안 돌면 옛것을 둔다
+     * @return 바꿔 넣은 파일 경로들 (훅 시험에 떨어진 것은 빠진다)
+     */
+    public static List<String> sync(Source src, File root, HookTest hookTest) throws IOException {
+        List<String> changed = new ArrayList<>();
+        for (Entry e : index(src)) {
+            byte[] want;
+            try (InputStream in = src.open(PREFIX + e.path)) {
+                want = readAll(in);
+            }
+            File f = new File(root, e.path);
+            boolean exec = (e.mode & 0111) != 0;
+            if (f.isFile() && Arrays.equals(Files.readAllBytes(f.toPath()), want)) {
+                if (f.canExecute() != exec) f.setExecutable(exec, false);
+                continue;
+            }
+            File dir = f.getParentFile();
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("폴더를 만들지 못함: " + dir);
+            // 두 프로세스(메인·:wayland)가 같이 맞출 수 있어 겹치지 않는 임시 이름으로 쓰고 바꿔 넣는다
+            File tmp = new File(dir, "." + f.getName() + ".deck-new." + Long.toHexString(System.nanoTime()));
+            Files.write(tmp.toPath(), want);
+            tmp.setExecutable(exec, false);
+            if (e.path.equals(LinuxRuntime.HOOK) && hookTest != null && f.isFile() && !hookTest.works(tmp)) {
+                tmp.delete();
+                continue;
+            }
+            if (!tmp.renameTo(f)) {
+                tmp.delete();
+                throw new IOException("바꿔 넣지 못함: " + e.path);
+            }
+            changed.add(e.path);
+        }
+        return changed;
+    }
+
+    static byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+        return b.toByteArray();
+    }
+}

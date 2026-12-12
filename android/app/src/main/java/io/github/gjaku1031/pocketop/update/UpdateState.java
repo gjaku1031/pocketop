@@ -1,0 +1,122 @@
+package io.github.gjaku1031.pocketop.update;
+
+/** 업데이트 타일이 보여 줄 상태 한 장 (바꾸지 않는 값, 바뀌면 새로 만든다) */
+public final class UpdateState {
+    public enum Phase {
+        /** 아직 확인 전 */
+        IDLE,
+        CHECKING,
+        /** 깔린 것이 최신 */
+        LATEST,
+        /** 새 버전이 있음 */
+        AVAILABLE,
+        DOWNLOADING,
+        /** 받아 두었고 설치 확인을 기다림 */
+        READY,
+        INSTALLING,
+        FAILED
+    }
+
+    public final Phase phase;
+    /** 마지막으로 확인한 최신 릴리스 (없을 수 있음) */
+    public final Release release;
+    /** DOWNLOADING 진행률 0..100 */
+    public final int percent;
+    /** FAILED 이유 */
+    public final UpdateFailure failure;
+    /** 새 버전·설치 대기를 지닌 채 마지막 주기 확인이 실패한 이유 (없으면 null). 단계는 그대로 두고 타일에만 보인다 */
+    public final UpdateFailure checkFailure;
+
+    private UpdateState(Phase phase, Release release, int percent, UpdateFailure failure, UpdateFailure checkFailure) {
+        this.phase = phase;
+        this.release = release;
+        this.percent = percent;
+        this.failure = failure;
+        this.checkFailure = checkFailure;
+    }
+
+    public static final UpdateState IDLE = new UpdateState(Phase.IDLE, null, 0, null, null);
+
+    /** 최신 릴리스를 읽은 뒤: 깔린 versionCode 보다 크면 새 버전 (PR 빌드가 더 큰 번호로 깔려 있으면 최신으로 본다) */
+    public static UpdateState checked(int installedCode, Release latest) {
+        return new UpdateState(latest.versionCode > installedCode ? Phase.AVAILABLE : Phase.LATEST, latest, 0, null, null);
+    }
+
+    public static UpdateState downloading(Release r, int percent) { return new UpdateState(Phase.DOWNLOADING, r, percent, null, null); }
+    public static UpdateState ready(Release r) { return new UpdateState(Phase.READY, r, 100, null, null); }
+    public static UpdateState installing(Release r) { return new UpdateState(Phase.INSTALLING, r, 100, null, null); }
+    public static UpdateState failed(UpdateFailure f, Release r) { return new UpdateState(Phase.FAILED, r, 0, f, null); }
+
+    /** 새 버전이나 설치 대기처럼 확인 결과와 상관없이 지켜야 하는 단계 */
+    private boolean keepsThroughCheck() { return phase == Phase.AVAILABLE || phase == Phase.READY; }
+
+    /** 확인을 시작할 때. 새 버전·설치 대기는 그대로 두고(타일 배지가 깜빡이지 않게), 그 밖엔 "확인 중" */
+    public UpdateState checking() {
+        return keepsThroughCheck() ? this : new UpdateState(Phase.CHECKING, release, 0, null, null);
+    }
+
+    /** 확인이 실패했을 때. 새 버전·설치 대기는 잃지 않고 실패만 따로 담는다 (한 번 끊겼다고 다시 받게 하지 않는다) */
+    public UpdateState checkFailed(UpdateFailure f) {
+        return keepsThroughCheck() ? new UpdateState(phase, release, percent, null, f) : failed(f, release);
+    }
+
+    /**
+     * 확인이 됐을 때.
+     * @param downloaded 지금 설치 대기 중인 버전의 APK 가 캐시에 그대로 있는지
+     */
+    public UpdateState checkSucceeded(int installedCode, Release latest, boolean downloaded) {
+        if (phase == Phase.READY && release.versionCode == latest.versionCode && downloaded) return ready(release);
+        return checked(installedCode, latest);
+    }
+
+    /** 타일에 그릴 글자 */
+    public static final class Tile {
+        public final String label, sub;
+        public final int badge;
+        /** 사용자가 손봐야 함 (실패, 토큰 만료 임박) */
+        public final boolean warn;
+        Tile(String label, String sub, int badge, boolean warn) { this.label = label; this.sub = sub; this.badge = badge; this.warn = warn; }
+    }
+
+    static final String LABEL = "업데이트";
+    /** 타일 아랫줄에 들어가는 글자 수 (넘으면 … 로 줄인다) */
+    private static final int SUB_MAX = 20;
+
+    static final String DEV_LABEL = "개발 빌드";
+
+    /**
+     * @param tokenDaysLeft 토큰 만료까지 남은 날 (모르면 null)
+     * @param devBuild 깔린 것이 개발 빌드 ({@link Installed#devBuild}): 최신 번호만 보이고 배지로 부르지 않는다 (#109)
+     */
+    public Tile tile(Long tokenDaysLeft, boolean devBuild) {
+        switch (phase) {
+            // 잠깐 지나가는 단계는 진행 상황을 보인다
+            case CHECKING: return new Tile(LABEL, "확인 중…", 0, false);
+            case DOWNLOADING: return new Tile(newVersion(), "받는 중 " + percent + "%", 0, false);
+            case INSTALLING: return new Tile(newVersion(), "설치 중…", 0, false);
+            case FAILED: return new Tile(LABEL, failure.reason.tile, 0, true);
+            default: break;
+        }
+        // 머무는 단계 (확인 전·최신·새 버전·설치 대기): 확인 실패 > 토큰 만료 임박 > 평소 글자
+        boolean has = phase == Phase.AVAILABLE || phase == Phase.READY;
+        String label = devBuild ? DEV_LABEL : has ? newVersion() : LABEL;
+        int badge = has && !devBuild ? 1 : 0;
+        if (checkFailure != null) return new Tile(label, checkFailure.reason.tile, badge, true);
+        if (tokenDaysLeft != null && tokenDaysLeft <= TokenExpiry.WARN_DAYS)
+            return new Tile(label, tokenDaysLeft < 0 ? "토큰 만료" : "토큰 D-" + tokenDaysLeft, badge, true);
+        switch (phase) {
+            case AVAILABLE:
+                if (devBuild) return new Tile(label, "최신 " + release.versionCode, badge, false);
+                return new Tile(label, release.commits.isEmpty() ? "눌러서 받기" : shorten(release.commits.get(0)), badge, false);
+            case READY: return new Tile(label, "눌러서 설치", badge, false);
+            case LATEST: return new Tile(label, "최신 " + release.versionCode, badge, false);
+            default: return new Tile(label, "확인 전", badge, false);
+        }
+    }
+
+    private String newVersion() { return "새 버전 " + release.versionCode; }
+
+    private static String shorten(String s) {
+        return s.length() <= SUB_MAX ? s : s.substring(0, SUB_MAX - 1).trim() + "…";
+    }
+}

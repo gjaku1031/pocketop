@@ -1,0 +1,104 @@
+package io.github.gjaku1031.pocketop.input;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** 두벌식 한글 조합기. input()/backspace()/commit() 은 확정된 문자열을 돌려준다. */
+public class HangulComposer {
+    static final String CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+    static final String JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ";
+    static final String JONG = "\0ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ";
+    static final String[][] VOWEL_PAIRS = {{"ㅗㅏ", "ㅘ"}, {"ㅗㅐ", "ㅙ"}, {"ㅗㅣ", "ㅚ"}, {"ㅜㅓ", "ㅝ"}, {"ㅜㅔ", "ㅞ"}, {"ㅜㅣ", "ㅟ"}, {"ㅡㅣ", "ㅢ"}};
+    static final String[][] JONG_PAIRS = {{"ㄱㅅ", "ㄳ"}, {"ㄴㅈ", "ㄵ"}, {"ㄴㅎ", "ㄶ"}, {"ㄹㄱ", "ㄺ"}, {"ㄹㅁ", "ㄻ"}, {"ㄹㅂ", "ㄼ"},
+            {"ㄹㅅ", "ㄽ"}, {"ㄹㅌ", "ㄾ"}, {"ㄹㅍ", "ㄿ"}, {"ㄹㅎ", "ㅀ"}, {"ㅂㅅ", "ㅄ"}};
+    // qwerty -> 자모 (소문자, 대문자)
+    static final String KEYS = "qwertyuiopasdfghjklzxcvbnm";
+    static final String LOWER = "ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔㅁㄴㅇㄹㅎㅗㅓㅏㅣㅋㅌㅊㅍㅠㅜㅡ";
+    static final String UPPER = "ㅃㅉㄸㄲㅆㅛㅕㅑㅒㅖㅁㄴㅇㄹㅎㅗㅓㅏㅣㅋㅌㅊㅍㅠㅜㅡ";
+
+    private char cho, jung, jong;
+    private final List<Character> keys = new ArrayList<>();
+
+    public static char jamoFor(char latinLower, boolean shift) {
+        int i = KEYS.indexOf(latinLower);
+        return i < 0 ? 0 : (shift ? UPPER : LOWER).charAt(i);
+    }
+
+    static boolean isVowel(char j) { return JUNG.indexOf(j) >= 0; }
+    static String pair(String[][] t, char a, char b) {
+        String k = "" + a + b;
+        for (String[] p : t) if (p[0].equals(k)) return p[1];
+        return null;
+    }
+    static char[] split(char jong) {
+        for (String[] p : JONG_PAIRS) if (p[1].charAt(0) == jong) return new char[]{p[0].charAt(0), p[0].charAt(1)};
+        return null;
+    }
+
+    public boolean isComposing() { return cho != 0 || jung != 0; }
+
+    public String composing() {
+        if (cho != 0 && jung != 0) return String.valueOf(syllable(cho, jung, jong));
+        if (cho != 0) return String.valueOf(cho);
+        if (jung != 0) return String.valueOf(jung);
+        return "";
+    }
+
+    static char syllable(char c, char v, char f) {
+        int ci = CHO.indexOf(c), vi = JUNG.indexOf(v), fi = f == 0 ? 0 : JONG.indexOf(f);
+        return (char) (0xAC00 + (ci * 21 + vi) * 28 + fi);
+    }
+
+    public String commit() {
+        String s = composing();
+        cho = jung = jong = 0;
+        keys.clear();
+        return s;
+    }
+
+    public String input(char j) {
+        StringBuilder out = new StringBuilder();
+        if (isVowel(j)) {
+            if (cho == 0 && jung == 0) {
+                jung = j; keys.add(j);
+            } else if (jong != 0) {
+                char[] sp = split(jong);
+                char moved;
+                if (sp != null) { jong = sp[0]; moved = sp[1]; } else { moved = jong; jong = 0; }
+                out.append(commit());
+                cho = moved; jung = j; keys.add(moved); keys.add(j);
+            } else if (jung != 0) {
+                String v = pair(VOWEL_PAIRS, jung, j);
+                if (v != null) { jung = v.charAt(0); keys.add(j); }
+                else { out.append(commit()); jung = j; keys.add(j); }
+            } else {
+                jung = j; keys.add(j);
+            }
+        } else {
+            if (jung == 0) {
+                if (cho != 0) out.append(commit());
+                cho = j; keys.add(j);
+            } else if (cho == 0) {
+                out.append(commit()); cho = j; keys.add(j);
+            } else if (jong == 0) {
+                if (JONG.indexOf(j) > 0) { jong = j; keys.add(j); }
+                else { out.append(commit()); cho = j; keys.add(j); }
+            } else {
+                String f = pair(JONG_PAIRS, jong, j);
+                if (f != null) { jong = f.charAt(0); keys.add(j); }
+                else { out.append(commit()); cho = j; keys.add(j); }
+            }
+        }
+        return out.toString();
+    }
+
+    /** 조합 중이면 마지막 자모를 지우고 true */
+    public boolean backspace() {
+        if (keys.isEmpty()) return false;
+        List<Character> k = new ArrayList<>(keys.subList(0, keys.size() - 1));
+        cho = jung = jong = 0;
+        keys.clear();
+        for (char c : k) input(c);
+        return true;
+    }
+}

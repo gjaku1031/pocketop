@@ -1,0 +1,251 @@
+package io.github.gjaku1031.pocketop.mcp;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** 예약한 일·게스트 경로·파일과 백업 명령 (#302) */
+class JobsAndFilesTest {
+    @TempDir File dir;
+    final List<Runnable> later = new ArrayList<>();
+    final Fakes.FakePhone phone = new Fakes.FakePhone();
+
+    Jobs jobs() { return new Jobs(dir, later::add); }
+
+    Reply run(Commands cs, String line) {
+        Commands.Parsed p = cs.parse(line);
+        assertNull(p.error, p.error);
+        return cs.run(new Call(p.command, p.args, Commands.phoneIo(phone, t -> { })));
+    }
+
+    // ---- 예약한 일 ----
+    @Test void 예약하면_바로_답하고_일은_나중에_돈다() {
+        Jobs j = jobs();
+        List<String> did = new ArrayList<>();
+        Reply r = j.schedule("설정 가져오기", job -> { did.add("일"); return "바꿨어요"; });
+        assertFalse(r.error);
+        assertTrue(r.text.contains("예약했어요"));
+        assertTrue(did.isEmpty(), "답이 먼저 나간다");
+        assertEquals("설정 가져오기 — 예약됨: 곧 시작해요", McpStatus.lastJob());
+        later.get(0).run();
+        assertEquals("설정 가져오기 — 끝: 바꿨어요", McpStatus.lastJob());
+    }
+
+    @Test void 도는_일이_있으면_또_예약하지_않는다() {
+        Jobs j = jobs();
+        j.schedule("가", job -> "끝");
+        assertTrue(j.schedule("나", job -> "끝").error);
+        later.get(0).run();
+        assertFalse(j.schedule("나", job -> "끝").error);
+    }
+
+    @Test void 예약했거나_도는_일의_제목을_끝날_때까지_알린다() {
+        // 종료 타일 (#496): 그동안 Deck 을 끄지 않는다
+        Jobs j = jobs();
+        assertNull(j.running());
+        j.schedule("백업 가져오기", job -> "끝");
+        assertEquals("백업 가져오기", j.running(), "예약만 해도 (곧 돈다)");
+        later.get(0).run();
+        assertNull(j.running());
+    }
+
+    @Test void 실패는_사용자_글로_남는다() {
+        Jobs j = jobs();
+        j.schedule("백업 가져오기", job -> { throw new io.github.gjaku1031.pocketop.failure.ShownFailure("비밀번호가 틀렸어요"); });
+        later.get(0).run();
+        assertTrue(McpStatus.lastJob().startsWith("백업 가져오기 — 실패: ") && McpStatus.lastJob().contains("비밀번호가 틀렸어요"), McpStatus.lastJob());
+    }
+
+    @Test void 끝을_미리_적고_Deck_이_다시_떠도_읽힌다() {
+        jobs().schedule("설정 가져오기", job -> { job.done("바꿨어요. Pocketop 을 다시 띄웠어요"); return null; });
+        later.get(0).run();
+        McpStatus.setLastJob(null);
+        jobs().load(100);
+        assertEquals("설정 가져오기 — 끝: 바꿨어요. Pocketop 을 다시 띄웠어요", McpStatus.lastJob());
+    }
+
+    @Test void 다시_뜬_Deck_에_알릴_끝은_한_번만_돌려준다() {
+        jobs().schedule("백업 가져오기", job -> { job.done("b.deckbak 에서 가져왔어요. Pocketop 을 다시 띄웠어요", "백업을 가져왔어요"); return null; });
+        later.get(0).run();
+        assertEquals("백업을 가져왔어요", jobs().load(100));
+        assertEquals("백업 가져오기 — 끝: b.deckbak 에서 가져왔어요. Pocketop 을 다시 띄웠어요", McpStatus.lastJob());
+        assertNull(jobs().load(100), "그다음에 뜬 Pocketop 은 또 알리지 않는다");
+        assertEquals("백업 가져오기 — 끝: b.deckbak 에서 가져왔어요. Pocketop 을 다시 띄웠어요", McpStatus.lastJob());
+    }
+
+    @Test void 알릴_끝이_없는_일은_다시_떠도_알리지_않는다() {
+        jobs().schedule("설정 가져오기", job -> { job.done("바꿨어요"); return null; });
+        later.get(0).run();
+        assertNull(jobs().load(100));
+    }
+
+    @Test void 업데이트_설치는_다시_뜬_판으로_성공을_가린다() {
+        jobs().schedule("업데이트 설치", job -> { job.expectVersion(482300, "설치 확인을 기다려요"); return null; });
+        later.get(0).run();
+        jobs().load(482300);
+        assertEquals("업데이트 설치 — 끝: 설치했어요 (판 482300)", McpStatus.lastJob());
+    }
+
+    @Test void 판이_그대로면_설치되지_않은_것() {
+        jobs().schedule("업데이트 설치", job -> { job.expectVersion(482300, "설치 확인을 기다려요"); return null; });
+        later.get(0).run();
+        jobs().load(482234);
+        assertTrue(McpStatus.lastJob().startsWith("업데이트 설치 — 실패: 설치되지 않았어요"), McpStatus.lastJob());
+    }
+
+    @Test void 하는_중에_Deck_이_내려갔으면_끝을_모른다고_적는다() {
+        jobs().schedule("우분투 교체", job -> { job.note("받는 중 40%"); throw new Error("프로세스가 죽음"); });
+        assertThrows(Error.class, () -> later.get(0).run());
+        jobs().load(1);
+        assertTrue(McpStatus.lastJob().contains("끝나기 전에 Pocketop 이 다시 떴어요") && McpStatus.lastJob().contains("받는 중 40%"), McpStatus.lastJob());
+    }
+
+    // ---- 게스트 경로 ----
+    @Test void 게스트_경로를_폰_경로로() {
+        File root = new File("/data/files/linuxfs"), shared = new File("/storage/emulated/0");
+        assertEquals("/data/files/linuxfs/home/ubuntu/a.json", GuestPath.host(root, "/home/ubuntu", shared, "~/a.json").getPath());
+        assertEquals("/data/files/linuxfs/home/ubuntu/d/a.json", GuestPath.host(root, "/home/ubuntu", shared, "d/a.json").getPath());
+        assertEquals("/data/files/linuxfs/tmp/x", GuestPath.host(root, "/home/ubuntu", shared, "/tmp/x").getPath());
+        assertEquals("/storage/emulated/0/Download/Pocketop/b.deckbak", GuestPath.host(root, "/home/ubuntu", shared, "/sdcard/Download/Pocketop/b.deckbak").getPath());
+        assertEquals("/data/files/linuxfs/etc/passwd", GuestPath.host(root, "/home/ubuntu", shared, "/tmp/../../../etc/passwd").getPath(), ".. 로 rootfs 밖으로 나가지 못한다");
+        assertThrows(Call.BadArgs.class, () -> GuestPath.host(root, "/home/ubuntu", shared, " "));
+    }
+
+    // ---- 파일 명령 ----
+    final Map<String, byte[]> files = new HashMap<>();
+    final List<String> did = new ArrayList<>();
+    final FileCommands.Port filePort = new FileCommands.Port() {
+        @Override public byte[] read(String p, int max) throws IOException {
+            if (!files.containsKey(p)) throw new io.github.gjaku1031.pocketop.failure.ShownFailure("파일이 없어요: " + p);
+            return files.get(p);
+        }
+        @Override public void write(String p, byte[] data) { files.put(p, data); }
+        @Override public String exportSettings() { return "{\"format\":\"deck-settings\"}"; }
+        @Override public String importSettings(String text) { did.add("import " + text); return "바꿨어요."; }
+        @Override public void restartDeck() { did.add("restart"); }
+        @Override public void installFont(byte[] font) { did.add("font " + font.length); }
+        @Override public String addTheme(String name, String text) { did.add("theme " + name); return name.isEmpty() ? "가져온 테마 1" : name; }
+    };
+
+    @Test void 설정을_게스트_경로로_내보내고_가져오기는_예약한다() {
+        Commands cs = new Commands();
+        FileCommands.add(cs, filePort, jobs());
+        assertFalse(run(cs, "settings export ~/s.json").error);
+        assertEquals("{\"format\":\"deck-settings\"}", new String(files.get("~/s.json"), StandardCharsets.UTF_8));
+        Reply r = run(cs, "settings import ~/s.json");
+        assertTrue(r.text.contains("예약했어요"), r.text);
+        assertTrue(did.isEmpty(), "답이 나간 뒤에 바꾼다");
+        later.get(0).run();
+        assertEquals(List.of("import {\"format\":\"deck-settings\"}", "restart"), did);
+        assertTrue(McpStatus.lastJob().contains("Pocketop 을 다시 띄웠어요"));
+    }
+
+    @Test void 없는_파일은_예약하지_않고_바로_알린다() {
+        Commands cs = new Commands();
+        FileCommands.add(cs, filePort, jobs());
+        Reply r = run(cs, "settings import ~/nope.json");
+        assertTrue(r.error && r.text.contains("파일이 없어요"), r.text);
+        assertTrue(later.isEmpty());
+    }
+
+    // ---- 백업 ----
+    final io.github.gjaku1031.pocketop.guest.FakeBackupPort backupPort = new io.github.gjaku1031.pocketop.guest.FakeBackupPort();
+    final io.github.gjaku1031.pocketop.guest.BackupRunner backups = new io.github.gjaku1031.pocketop.guest.BackupRunner(backupPort);
+
+    Commands backup() { return backup(jobs()); }
+
+    Commands backup(Jobs jobs) {
+        Commands cs = new Commands();
+        BackupCommands.add(cs, backups, () -> did.add("restart"), jobs);
+        return cs;
+    }
+
+    boolean exported() { return backupPort.did.stream().anyMatch(d -> d.startsWith("export ")); }
+
+    /** 백업이 풀려 있다 (다른 백업을 잡을 수 있다) */
+    void free() throws IOException { backups.tryStart(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.EXPORT).close(); }
+
+    @Test void 백업_내보내기는_폰_허용과_폰에서_받은_비밀번호로만() throws IOException {
+        phone.allow = false;
+        assertTrue(run(backup(), "backup export").error);
+        assertFalse(exported());
+        phone.allow = true;
+        phone.secret = "correct horse".toCharArray();
+        Reply r = run(backup(), "backup export");
+        assertFalse(r.error, r.text);
+        assertTrue(backupPort.did.contains("export correct horse"), backupPort.did.toString());
+        assertTrue(r.text.contains("다운로드/Pocketop/b.deckbak"), r.text);
+        assertFalse(r.text.contains("correct horse"), "비밀번호는 답에 싣지 않는다");
+        assertEquals(2, phone.asked.stream().filter(a -> a.startsWith("secret")).count(), "두 번 받아 견준다");
+        free();
+    }
+
+    @Test void 짧은_비밀번호와_받지_못한_비밀번호는_내보내지_않고_곧_푼다() throws IOException {
+        phone.allow = true;
+        phone.secret = "short".toCharArray();
+        assertTrue(run(backup(), "backup export").text.contains("8자 이상"));
+        free();
+        phone.secret = null;
+        assertTrue(run(backup(), "backup export").error);
+        assertFalse(exported());
+        free();
+    }
+
+    @Test void 비밀번호를_기다리는_동안_부른_다른_백업은_바로_거절한다() {
+        phone.allow = true;
+        phone.secret = "correct horse".toCharArray();
+        List<Reply> second = new ArrayList<>();
+        phone.whileAsking = () -> {
+            second.add(run(backup(), "backup export"));
+            second.add(run(backup(), "backup import"));
+        };
+        assertFalse(run(backup(), "backup export").error);
+        assertEquals(2, second.size());
+        for (Reply r : second) assertTrue(r.error && r.text.startsWith("다른 백업이 아직 돌고 있어요"), r.text);
+    }
+
+    @Test void 백업_가져오기는_허용과_비밀번호_뒤에_예약하고_일이_끝날_때까지_쥔다() throws IOException {
+        phone.allow = true;
+        phone.secret = "pw-12345".toCharArray();
+        Reply r = run(backup(), "backup import /sdcard/Download/Pocketop/b.deckbak");
+        assertTrue(r.text.contains("예약했어요"), r.text);
+        assertThrows(io.github.gjaku1031.pocketop.failure.ShownFailure.class, () -> backups.tryStart(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.EXPORT),
+                "예약한 일이 돌기 전에도 백업 중이다");
+        later.get(0).run();
+        assertTrue(backupPort.did.contains("restore /sdcard/Download/Pocketop/b.deckbak pw-12345"), backupPort.did.toString());
+        assertEquals(List.of("restart"), did);
+        free();
+    }
+
+    @Test void 찾지_못했거나_예약하지_못한_가져오기는_곧_푼다() throws IOException {
+        phone.allow = true;
+        phone.secret = "pw-12345".toCharArray();
+        Reply r = run(backup(), "backup import /없는");
+        assertTrue(r.error && r.text.contains("파일이 없어요"), r.text);
+        free();
+        Jobs busy = jobs();
+        busy.schedule("우분투 교체", job -> "끝");   // 앞서 예약한 일이 아직 돈다
+        assertTrue(run(backup(busy), "backup import /sdcard/b.deckbak").error);
+        free();
+    }
+
+    @Test void 할_수_없을_때는_비밀번호를_묻기_전에_알린다() {
+        phone.allow = true;
+        backupPort.screen = false;
+        assertTrue(run(backup(), "backup export").text.contains("Pocketop 화면"));
+        assertTrue(phone.asked.stream().noneMatch(a -> a.startsWith("secret")));
+    }
+}

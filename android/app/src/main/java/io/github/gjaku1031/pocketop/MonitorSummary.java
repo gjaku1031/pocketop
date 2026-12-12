@@ -1,0 +1,110 @@
+package io.github.gjaku1031.pocketop;
+
+import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.TreeSet;
+
+/**
+ * 모니터 요약 (#464, 폰 덱 상태 묶음에 든다): 홈의 ⓘ 모니터 타일 부제와 모니터 정보 페이지의 줄을 이 값 하나로 그린다.
+ * 예전엔 머리줄이 알릴 것이 없을 때 '16px · 모니터 DELL S2725DC 2560x1440' 을 회색으로 띄웠다 (사용자 12-08: 투박하다 → 타일로).
+ * 안드로이드 클래스를 쓰지 않는다 (JVM 시험).
+ *
+ * @param name          모니터 이름 ({@code Display.getName}). 모니터가 없으면 null
+ * @param width         지금 모드의 가로 px (모르면 0)
+ * @param height        지금 모드의 세로 px
+ * @param hz            도는 주사율 (#270 {@code ActualRefresh.hz}): Display 모드 값은 120Hz 로 도는 모니터를 60Hz 로 알린다 (F-39). 모르면 0
+ * @param rates         걸 수 있는 주사율 (지금 해상도의 모드와 그 대체 주사율, 정수 Hz, 오름차순)
+ * @param phoneTextSize 폰 터미널 글자 크기 px (설정 {@code phoneTextSize}: 모니터 값이 아니라 이름을 바로 써서 보인다)
+ * @param pacer         기준 화면 상태
+ * @param problem       모니터 상태 글 ('외부 모니터 없음'·'모니터 깨어나는 중' 등, 모니터 상태 창이 띄우는 것). 문제가 없으면 null
+ */
+record MonitorSummary(String name, int width, int height, double hz, List<Integer> rates, int phoneTextSize,
+                      PacesetterStatus pacer, String problem) {
+    /**
+     * 모니터 정보 페이지의 한 줄. 그리는 쪽은 줄 이름 글이 아니라 종류로 고른다: 문제 글(상태)은 주황, 주사율 줄은 누르면 주사율 목록 창 (#474)
+     */
+    record Row(String label, String value, Kind kind) {
+        enum Kind { PLAIN, PROBLEM, RATES }
+
+        Row(String label, String value) { this(label, value, Kind.PLAIN); }
+    }
+
+    /** 주사율 목록 창의 한 줄 (#474): '120Hz', 지금 도는 것이면 current */
+    record Rate(String text, boolean current) { }
+
+    /** 모니터 정보 페이지에서 누르면 주사율 목록 창을 띄우는 줄 (#474), 그 창의 제목 */
+    static final String RATE_LABEL = "주사율";
+
+    /** 모니터를 아직 모를 때 (묶음의 기본값) */
+    static final MonitorSummary NONE = new MonitorSummary(null, 0, 0, 0, List.of(), 0, PacesetterStatus.NO_MONITOR, null);
+
+    MonitorSummary {
+        rates = List.copyOf(rates);
+    }
+
+    boolean connected() { return name != null; }
+
+    /** ⓘ 타일 이름 (사용자 12-09) */
+    static final String TILE_LABEL = "모니터";
+    /** 모니터 정보 페이지의 상태 줄 이름 (문제가 있을 때만, 주황) */
+    private static final String STATE_LABEL = "상태";
+
+    /**
+     * ⓘ 타일 부제: 이름 앞 낱말 · 지금 도는 주사율 ('DELL · 120Hz', 사용자 12-09). 주사율을 모르면 이름만, 모니터가 없으면 '없음'
+     */
+    String tileSub() {
+        if (!connected()) return "없음";
+        String first = name.trim().isEmpty() ? "모니터" : name.trim().split("\\s+")[0];
+        return hz > 0 ? first + " · " + hzText(hz) : first;
+    }
+
+    /**
+     * 모니터 정보 페이지의 줄 (사용자 12-09): 상태(문제가 있을 때만), 이름, 해상도, 주사율(도는 값 '120Hz' 만, 누르면 목록 #474), 폰 터미널 글자 크기, 기준 화면.
+     * 모니터가 없으면 이름 '없음' 과 글자 크기·기준 화면만
+     */
+    List<Row> rows() {
+        List<Row> out = new ArrayList<>();
+        if (problem != null) out.add(new Row(STATE_LABEL, problem, Row.Kind.PROBLEM));
+        out.add(new Row("이름", connected() ? name : "없음"));
+        if (connected()) {
+            out.add(new Row("해상도", width > 0 && height > 0 ? width + "×" + height : "—"));
+            out.add(new Row(RATE_LABEL, hz > 0 ? hzText(hz) : "—", Row.Kind.RATES));
+        }
+        out.add(new Row("폰 터미널 글자 크기", phoneTextSize + "px"));
+        out.add(new Row("기준 화면", pacer.sub));
+        return out;
+    }
+
+    /**
+     * 주사율 목록 창 (#474, 보기만): 걸 수 있는 주사율을 오름차순으로, 지금 도는 것(정수로 반올림해 같은 것)에 표시.
+     * 도는 값이 목록에 없으면 (Display 모드가 낮게 알리는 F-39) 그 값을 끼워 표시한다. 도는 값을 모르면 표시 없음
+     */
+    List<Rate> rateList() {
+        TreeSet<Integer> all = new TreeSet<>(rates);
+        long cur = hz > 0 ? Math.round(hz) : -1;
+        if (cur > 0) all.add((int) cur);
+        List<Rate> out = new ArrayList<>();
+        for (int r : all) out.add(new Rate(r + "Hz", r == cur));
+        return out;
+    }
+
+    /** 119.998 → '120Hz' (정수로 반올림) */
+    static String hzText(double hz) { return String.format(Locale.US, "%dHz", Math.round(hz)); }
+
+    /**
+     * 걸 수 있는 주사율: 지금 해상도(curW x curH)인 모드의 주사율과 그 모드의 대체 주사율({@code Display.Mode.getAlternativeRefreshRates})을
+     * 정수 Hz 로 반올림해 겹침 없이 오름차순. w·h·hz·alt 는 같은 번호끼리 모드 하나 (alt 의 칸은 null 이어도 된다)
+     */
+    static List<Integer> rates(int curW, int curH, int[] w, int[] h, float[] hz, float[][] alt) {
+        TreeSet<Integer> out = new TreeSet<>();
+        for (int i = 0; i < hz.length; i++) {
+            if (w[i] != curW || h[i] != curH) continue;
+            if (hz[i] > 0) out.add(Math.round(hz[i]));
+            if (alt != null && i < alt.length && alt[i] != null) for (float a : alt[i]) if (a > 0) out.add(Math.round(a));
+        }
+        return new ArrayList<>(out);
+    }
+}
