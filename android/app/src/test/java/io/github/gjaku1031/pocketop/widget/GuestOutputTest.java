@@ -27,9 +27,9 @@ class GuestOutputTest {
         WidgetValue v = ok("{\"text\":\"부하\",\"value\":0.25,\"icon\":\"nf:f080\",\"tone\":\"warn\",\"color\":\"#f00\"}");
         assertEquals("부하", v.text());
         assertEquals(0.25f, v.value());
-        assertEquals("", v.icon());
+        assertEquals("\uf080", v.icon());
         assertEquals(Tone.WARN, v.tone());
-        assertEquals("󱐋", ok("{\"icon\":\"nf:F140B\"}").icon());
+        assertEquals("\udb85\udc0b", ok("{\"icon\":\"nf:F140B\"}").icon());
     }
 
     @Test void 글이_없으면_값을_퍼센트로_둘_다_없으면_줄표() {
