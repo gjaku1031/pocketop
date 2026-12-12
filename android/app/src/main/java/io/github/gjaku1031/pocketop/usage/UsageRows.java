@@ -1,6 +1,8 @@
 package io.github.gjaku1031.pocketop.usage;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.moonlight.StreamUsage;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +38,7 @@ public final class UsageRows {
         out.add(new Meter("CPU", frac(s.phoneCpu), frac(s.deckCpu), pct(s.phoneCpu), tone(s.phoneCpu)));
         out.add(new Meter("GPU", frac(s.phoneGpu), frac(s.deckGpu), pct(s.phoneGpu), tone(s.phoneGpu)));
         boolean mem = s.memTotalKb > 0 && s.memUsedKb >= 0;
-        out.add(new Meter("메모리", mem ? (float) s.memUsedKb / s.memTotalKb : Float.NaN,
+        out.add(new Meter(Texts.get(R.string.usage_memory), mem ? (float) s.memUsedKb / s.memTotalKb : Float.NaN,
                 mem && s.ubuntuKb >= 0 ? Math.min(1f, (float) s.ubuntuKb / s.memTotalKb) : Float.NaN,
                 mem ? gb(s.memUsedKb) + "G" : "—", mem ? Tone.TEXT : Tone.DIM));
         return out;
@@ -48,10 +50,10 @@ public final class UsageRows {
      */
     public static List<Row> of(UsageSnapshot s, StreamUsage stream) {
         List<Row> rows = new ArrayList<>();
-        rows.add(new Row("온도", "AP " + deg(s.apC) + " · 표면 " + deg(s.skinC),
+        rows.add(new Row(Texts.get(R.string.usage_temperature), Texts.get(R.string.usage_temperatures, deg(s.apC), deg(s.skinC)),
                 Float.isNaN(s.apC) && Float.isNaN(s.skinC) ? Tone.DIM : Tone.TEXT, thermal(s.thermalStatus), thermalTone(s.thermalStatus)));
         if (stream != null) rows.add(stream(stream));
-        if (s.shellNote != null) rows.add(new Row("", "셸 권한: " + s.shellNote, Tone.DIM, "", Tone.DIM));
+        if (s.shellNote != null) rows.add(new Row("", Texts.get(R.string.usage_shell, s.shellNote), Tone.DIM, "", Tone.DIM));
         return rows;
     }
 
@@ -59,8 +61,8 @@ public final class UsageRows {
         float lat = u.latencyMs();
         String loss = Float.isNaN(u.lossPct()) ? "—" : String.format(Locale.US, "%.1f%%", u.lossPct());
         String fps = Float.isNaN(u.fps()) ? "— fps" : Math.round(u.fps()) + " fps";
-        return new Row("스트림", fps + " · 지연 " + ms(lat), Float.isNaN(lat) ? Tone.DIM : Tone.TEXT,
-                "rtt " + ms(u.rttMs()) + " · 손실 " + loss,
+        return new Row(Texts.get(R.string.usage_stream), Texts.get(R.string.usage_stream_value, fps, ms(lat)), Float.isNaN(lat) ? Tone.DIM : Tone.TEXT,
+                Texts.get(R.string.usage_stream_note, ms(u.rttMs()), loss),
                 Float.isNaN(u.lossPct()) ? Tone.DIM : u.lossPct() >= 2 ? Tone.BAD : u.lossPct() > 0 ? Tone.WARN : Tone.TEXT);
     }
 
@@ -83,10 +85,10 @@ public final class UsageRows {
     /** PowerManager 의 열 상태 (THERMAL_STATUS_*): 0 이면 빈 글 */
     static String thermal(int status) {
         switch (status) {
-            case 1: return "발열 가벼움";
-            case 2: return "발열 보통";
-            case 3: return "발열 심함";
-            case 4: case 5: case 6: return "발열 위험";
+            case 1: return Texts.get(R.string.usage_thermal_light);
+            case 2: return Texts.get(R.string.usage_thermal_moderate);
+            case 3: return Texts.get(R.string.usage_thermal_severe);
+            case 4: case 5: case 6: return Texts.get(R.string.usage_thermal_critical);
             default: return "";
         }
     }

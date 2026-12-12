@@ -1,6 +1,8 @@
 package io.github.gjaku1031.pocketop.moonlight;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.pacesetter.ActualRefresh;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
  * 문라이트 스트림: 스트림 PC 와의 페어링·연결·끊기와, 모니터 Surface 를 빌려 쓰는 순서를 정한다 (#84).
@@ -274,7 +276,7 @@ public final class MoonlightStream {
     }
 
     /**
-     * 폰 머리줄에 와이파이 쉼 글(PhoneHeadline.WIFI_NAP)을 띄운다 (#305): 마지막으로 본 지 {@value WifiNap#SHOW_MS}ms 안.
+     * 폰 머리줄에 와이파이 쉼 글(PhoneHeadline)을 띄운다 (#305): 마지막으로 본 지 {@value WifiNap#SHOW_MS}ms 안.
      * 연결이 끊긴 뒤에도 그대로다. 사라질 때도 듣는 쪽({@link #setListener}·{@link #addListener})을 부른다
      */
     public boolean wifiNapping() { return nap.showing(engine.elapsedMs()); }
@@ -282,12 +284,12 @@ public final class MoonlightStream {
     /** 폰 덱 타일의 작은 글씨 */
     public String label() {
         switch (state) {
-            case PAIRING: return "페어링 중";
-            case CONNECTING: return "연결 중";
-            case STREAMING: return pc == null ? "연결됨" : pc.name;
+            case PAIRING: return Texts.get(R.string.moonlight_pairing);
+            case CONNECTING: return Texts.get(R.string.moonlight_connecting);
+            case STREAMING: return pc == null ? Texts.get(R.string.moonlight_connected) : pc.name;
             default: {
                 StreamPc last = store.lastPc();
-                return last == null ? "PC 없음" : last.name;
+                return last == null ? Texts.get(R.string.moonlight_no_pc) : last.name;
             }
         }
     }

@@ -182,7 +182,7 @@ class PhoneDeck implements TileGrid.Listener {
         rateCard.addView(rateRows);
         ratePopup = overlay(rateCard, this::closeRates);
         // 모니터 상태 창 (#464 결정 9): 폰 덱 전체를 흐리게 덮고 가운데 카드. 바깥(흐린 곳)을 누르면 닫힌다 (#474: 안내 글 없이)
-        LinearLayout card = overlayCard(MonitorSummary.TILE_LABEL);
+        LinearLayout card = overlayCard(MonitorSummary.title());
         popupText = label("", 20, TileGrid.WARN, true);
         popupText.setSingleLine(false);
         popupText.setPadding(0, 12, 0, 12);

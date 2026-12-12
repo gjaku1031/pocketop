@@ -91,6 +91,11 @@ jobs:
       - name: 실패 문구 검사 (예외 원문을 화면에 내지 않기)
         run: python3 tools/ci/error-text-check.py --selftest && python3 tools/ci/error-text-check.py
 
+      # 한글 리터럴(#10): 앱 Java 코드의 주석·로그 밖에 새 한글 글을 박으면 실패 — 사용자 글은 res/values·values-ko 의 strings.xml 에.
+      # 아직 옮기지 않은 것은 허용 목록 tools/ci/hangul-allow.txt (줄기만 한다, #11). 자체 시험 포함, 1초
+      - name: 한글 리터럴 검사 (화면 글은 리소스로)
+        run: python3 tools/ci/hangul-check.py --selftest && python3 tools/ci/hangul-check.py
+
       # 프로세스 경계(#345): android:process 가 붙은 구성 요소(:wayland 의 GuiService)가 Session.get·MonitorPacesetter.of 같은
       # 프로세스마다 하나인 접근자를 부르면 실패 — 그 프로세스의 빈 객체를 받는다 (#342). 자체 시험 포함, 1초
       - name: 프로세스 경계 검사 (다른 프로세스에서 메인 객체 부르지 않기)

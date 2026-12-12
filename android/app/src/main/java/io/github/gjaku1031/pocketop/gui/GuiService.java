@@ -452,7 +452,9 @@ public class GuiService extends Service {
         e.put("WAYLAND_DISPLAY", "wayland-0");
         e.put("XDG_SESSION_TYPE", "wayland");
         e.put("GDK_BACKEND", "wayland");
-        e.put("LANGUAGE", "ko:en");
+        // 기기 언어 (#10). KDE 는 deck-desktop.sh 가 이 값을 설정 파일에 옮겨 쓴다. 떠 있는 데스크탑은 다시 띄울 때 바뀐다
+        e.put("LANG", io.github.gjaku1031.pocketop.text.GuestLanguage.lang());
+        e.put("LANGUAGE", io.github.gjaku1031.pocketop.text.GuestLanguage.language());
         e.put("PULSE_SERVER", "unix:/run/deck/pulse-native");
     }
 

@@ -1,0 +1,1923 @@
+# 아직 리소스로 옮기지 않은 한글 리터럴 (tools/ci/hangul-check.py). #11 이 비운다. 줄을 더하지 않는다.
+# <android/app/src/main/java 아래 경로><탭><리터럴>. 옮긴 뒤에는 tools/ci/hangul-check.py --update
+io/github/gjaku1031/pocketop/AndroidBackupPort.java	 (게스트 경로로 적어 주세요. 폰 저장소는 /sdcard/…)
+io/github/gjaku1031/pocketop/AndroidBackupPort.java	다운로드/Pocketop 에 Pocketop 백업이 없어요. path 로 백업 파일의 게스트 경로를 주세요
+io/github/gjaku1031/pocketop/AndroidBackupPort.java	다운로드/Pocketop 의 가장 최근 백업
+io/github/gjaku1031/pocketop/AndroidBackupPort.java	다운로드/Pocketop 의 최근 백업
+io/github/gjaku1031/pocketop/AndroidBackupPort.java	메인 스레드의 일이 실패
+io/github/gjaku1031/pocketop/AndroidBackupPort.java	방금 내보낸 파일
+io/github/gjaku1031/pocketop/AndroidBackupPort.java	파일이 없어요: 
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	: 설정에 쓰지 못함)
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	PC 의 답을 기다리지 않고 넘어감
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	Pocketop 백업
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	ms 안에 답하지 않음
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	개
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	건너뜀 (권한 없음: WRITE_SECURE_SETTINGS)
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	끔
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	내림
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	닫음
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	메인 스레드가 
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	모르는 단계
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	문라이트를 쓰지 않음
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	세션 서비스 멈춤, 알림 지움
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	실패 (
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	우분투 설치
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	취소함
+io/github/gjaku1031/pocketop/AndroidDeckQuit.java	컴포지터에 끝내기를 보냄, 로컬 터미널 셸 멈춤
+io/github/gjaku1031/pocketop/AndroidKeyGrab.java	SemWindowManager.getInstance() 가 null
+io/github/gjaku1031/pocketop/AndroidKeyGrab.java	삼성 requestMetaKeyEvent
+io/github/gjaku1031/pocketop/AndroidSessionPlatform.java	기준 화면: 
+io/github/gjaku1031/pocketop/AndroidSessionPlatform.java	에이전트 알림
+io/github/gjaku1031/pocketop/DebugCommands.java	Pocketop 화면 없음
+io/github/gjaku1031/pocketop/DebugCommands.java	gui 낱말 목록에 없음: 
+io/github/gjaku1031/pocketop/DebugCommands.java	늦게 답하는 키가 아님: 
+io/github/gjaku1031/pocketop/DebugCommands.java	명령 전체를 받는 키가 아님: 
+io/github/gjaku1031/pocketop/DebugCommands.java	모르는 명령: 
+io/github/gjaku1031/pocketop/DebugCommands.java	모르는 키: 
+io/github/gjaku1031/pocketop/DebugCommands.java	실패: 
+io/github/gjaku1031/pocketop/DebugCommands.java	실패: 디버그 인텐트는 debuggable 빌드에서만 받음 (무시)
+io/github/gjaku1031/pocketop/DebugCommands.java	쓰는 법: 
+io/github/gjaku1031/pocketop/DebugCommands.java	폰 덱 없음
+io/github/gjaku1031/pocketop/DebugWords.java	 (진짜 마우스가 움직이면 멈춤
+io/github/gjaku1031/pocketop/DebugWords.java	 (진행은 restoretest 줄)
+io/github/gjaku1031/pocketop/DebugWords.java	 — ubuntu|moonlight (열지 않음)
+io/github/gjaku1031/pocketop/DebugWords.java	 — 모니터 좌표는 0 이상 (
+io/github/gjaku1031/pocketop/DebugWords.java	 — 옮기기에는 수식키·버튼이 없다 (
+io/github/gjaku1031/pocketop/DebugWords.java	 개만 누름 (컴포지터 연결이 끊김)
+io/github/gjaku1031/pocketop/DebugWords.java	(이름 없음)
+io/github/gjaku1031/pocketop/DebugWords.java	. 마우스 잡기 꺼짐: 커서는 숨은 채)
+io/github/gjaku1031/pocketop/DebugWords.java	mouse circle [초] [반지름px] [초당 바퀴] | mouse stop | mouse lag [초] [기다림초]
+io/github/gjaku1031/pocketop/DebugWords.java	끄는 중 (무선 디버깅은 그대로, 진행은 로그 DeckQuit)
+io/github/gjaku1031/pocketop/DebugWords.java	내보내기 시작 (진행은 로그 Deck 의 export 줄)
+io/github/gjaku1031/pocketop/DebugWords.java	넣음: 옮기기 
+io/github/gjaku1031/pocketop/DebugWords.java	데스크탑 끔
+io/github/gjaku1031/pocketop/DebugWords.java	돌고 있지 않음
+io/github/gjaku1031/pocketop/DebugWords.java	막음: 
+io/github/gjaku1031/pocketop/DebugWords.java	멈춤
+io/github/gjaku1031/pocketop/DebugWords.java	모니터 앱 
+io/github/gjaku1031/pocketop/DebugWords.java	모르는 값: 
+io/github/gjaku1031/pocketop/DebugWords.java	모르는 값: 
+io/github/gjaku1031/pocketop/DebugWords.java	모르는 값: 
+io/github/gjaku1031/pocketop/DebugWords.java	모르는 값: 
+io/github/gjaku1031/pocketop/DebugWords.java	모르는 값: 
+io/github/gjaku1031/pocketop/DebugWords.java	모르는 값: 기다림 
+io/github/gjaku1031/pocketop/DebugWords.java	모르는 명령: 
+io/github/gjaku1031/pocketop/DebugWords.java	모르는 페이지: 
+io/github/gjaku1031/pocketop/DebugWords.java	버림: 컴포지터에 연결 안 됨 (데스크탑을 띄운 뒤 다시)
+io/github/gjaku1031/pocketop/DebugWords.java	보냄
+io/github/gjaku1031/pocketop/DebugWords.java	보냄 (결과는 files/gui/cmd.log)
+io/github/gjaku1031/pocketop/DebugWords.java	시작: 
+io/github/gjaku1031/pocketop/DebugWords.java	시험 풀기를 하지 못했어요
+io/github/gjaku1031/pocketop/DebugWords.java	실패: 
+io/github/gjaku1031/pocketop/DebugWords.java	실패: 
+io/github/gjaku1031/pocketop/DebugWords.java	실패: 
+io/github/gjaku1031/pocketop/DebugWords.java	실패: 
+io/github/gjaku1031/pocketop/DebugWords.java	실패: 
+io/github/gjaku1031/pocketop/DebugWords.java	실패: 문라이트 중 (이동량이 PC 로 간다)
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: 
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: 
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: 
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: 
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: 
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: 
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: camera [status] | camera use <번호|off>
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: capture [keyboard|mouse]
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: combo <evdev> <evdev> …
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: export <비밀번호>
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: key <evdev>
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: monitor | monitor notice [글] | monitor rates
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: move X Y
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: restoretest <비밀번호>
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: toast info|warn|progress <글> | toast end
+io/github/gjaku1031/pocketop/DebugWords.java	쓰는 법: wireless [다시 켤 초 1~60]
+io/github/gjaku1031/pocketop/DebugWords.java	연결되면 보냄 (결과는 files/gui/cmd.log)
+io/github/gjaku1031/pocketop/DebugWords.java	외부 모니터 없음
+io/github/gjaku1031/pocketop/DebugWords.java	원 그리기 시작: 
+io/github/gjaku1031/pocketop/DebugWords.java	초 — 0~
+io/github/gjaku1031/pocketop/DebugWords.java	초 — 1~
+io/github/gjaku1031/pocketop/DebugWords.java	초 뒤 다시 켬)
+io/github/gjaku1031/pocketop/DebugWords.java	폰 페이지 
+io/github/gjaku1031/pocketop/DeckActivity.java	 | 마우스 잡기 
+io/github/gjaku1031/pocketop/DeckActivity.java	 | 박자에 묶지 않고 받기 
+io/github/gjaku1031/pocketop/DeckActivity.java	 | 커서 
+io/github/gjaku1031/pocketop/DeckActivity.java	 | 폰 화면 %.2fHz | 모니터 %.2fHz %dx%d (모드 %.0fHz) | 감도 %.2f
+io/github/gjaku1031/pocketop/DeckActivity.java	 | 표시 시각 
+io/github/gjaku1031/pocketop/DeckActivity.java	) — 끝나면 'mouse lag 끝' 줄과 files/
+io/github/gjaku1031/pocketop/DeckActivity.java	Activity 끝
+io/github/gjaku1031/pocketop/DeckActivity.java	Pocketop 끄는 중…
+io/github/gjaku1031/pocketop/DeckActivity.java	글꼴 파일이 없어요. Claude 에게 '터미널 글꼴 파일 가져와 줘' 라고 하세요
+io/github/gjaku1031/pocketop/DeckActivity.java	꺼짐
+io/github/gjaku1031/pocketop/DeckActivity.java	모니터 깨어나는 중
+io/github/gjaku1031/pocketop/DeckActivity.java	모니터 분리됨 (세션 유지)
+io/github/gjaku1031/pocketop/DeckActivity.java	모니터 앱 
+io/github/gjaku1031/pocketop/DeckActivity.java	모니터 앱 바꿈
+io/github/gjaku1031/pocketop/DeckActivity.java	모니터 연결 재시도 중…
+io/github/gjaku1031/pocketop/DeckActivity.java	모니터에 띄우지 못했어요 (케이블 확인)
+io/github/gjaku1031/pocketop/DeckActivity.java	모르는 명령: 
+io/github/gjaku1031/pocketop/DeckActivity.java	실패: 마우스 잡기 꺼짐 (Ctrl+Alt+Shift+M 으로 켠 뒤)
+io/github/gjaku1031/pocketop/DeckActivity.java	실패: 모니터 화면 없음
+io/github/gjaku1031/pocketop/DeckActivity.java	실패: 모니터 화면 없음
+io/github/gjaku1031/pocketop/DeckActivity.java	실패: 안드로이드 13 부터 잴 수 있음
+io/github/gjaku1031/pocketop/DeckActivity.java	실패: 안드로이드 13 부터 잴 수 있음
+io/github/gjaku1031/pocketop/DeckActivity.java	쓰는 법: hangul d2coding|pretendard|system
+io/github/gjaku1031/pocketop/DeckActivity.java	쓰는 법: thicken <px>
+io/github/gjaku1031/pocketop/DeckActivity.java	오버레이(모니터 창)
+io/github/gjaku1031/pocketop/DeckActivity.java	외부 모니터 없음
+io/github/gjaku1031/pocketop/DeckActivity.java	우분투 다시 까는 중
+io/github/gjaku1031/pocketop/DeckActivity.java	잡은 마우스를 오는 대로 받음 (박자에 묶지 않음)
+io/github/gjaku1031/pocketop/DeckActivity.java	잡은 마우스를 폰 박자에 모아 받음 (안드로이드 기본)
+io/github/gjaku1031/pocketop/DeckActivity.java	초 뒤부터 
+io/github/gjaku1031/pocketop/DeckActivity.java	초 재기 시작 (
+io/github/gjaku1031/pocketop/DeckActivity.java	초 잼 — 시작하면 'mouse lag 시작' 줄, 끝나면 'mouse lag 끝' 줄과 files/
+io/github/gjaku1031/pocketop/DeckActivity.java	커서 레이어
+io/github/gjaku1031/pocketop/DeckActivity.java	켜짐
+io/github/gjaku1031/pocketop/DeckCursor.java	화살표 
+io/github/gjaku1031/pocketop/DeckDebugWords.java	클립보드 없음
+io/github/gjaku1031/pocketop/DeckMcp.java	 (게스트 경로로 적어 주세요. 폰 저장소는 /sdcard/…)
+io/github/gjaku1031/pocketop/DeckMcp.java	 (설정 pacesetter = off)
+io/github/gjaku1031/pocketop/DeckMcp.java	 (이어지는 
+io/github/gjaku1031/pocketop/DeckMcp.java	 (폰 화면은 닫혀 있음)
+io/github/gjaku1031/pocketop/DeckMcp.java	 |' 줄)
+io/github/gjaku1031/pocketop/DeckMcp.java	 설치 확인
+io/github/gjaku1031/pocketop/DeckMcp.java	 읽을 수 없어 버린 값 
+io/github/gjaku1031/pocketop/DeckMcp.java	(페어링한 PC 없음 — moonlight_pair)
+io/github/gjaku1031/pocketop/DeckMcp.java	)을 파일의 것으로 바꿨어요.
+io/github/gjaku1031/pocketop/DeckMcp.java	, 만료까지 
+io/github/gjaku1031/pocketop/DeckMcp.java	. 다른 이름을 주세요
+io/github/gjaku1031/pocketop/DeckMcp.java	KB, 상한 
+io/github/gjaku1031/pocketop/DeckMcp.java	MCP 다시 걸기
+io/github/gjaku1031/pocketop/DeckMcp.java	PC 에서 띄울 앱 이름 (기본 
+io/github/gjaku1031/pocketop/DeckMcp.java	Pocketop 상태
+io/github/gjaku1031/pocketop/DeckMcp.java	Pocketop 전체 상태 한눈에: 판, 모니터 앱, 우분투, 업데이트, 기준 화면, 문라이트, 사람의 답을 기다리는 일, 마지막으로 예약한 일의 결과. 무엇이든 하기 전에 먼저 부르면 좋다.
+io/github/gjaku1031/pocketop/DeckMcp.java	\n모니터가 꽂혀 있는데 기준 화면이 모니터가 아니에요
+io/github/gjaku1031/pocketop/DeckMcp.java	가져온 테마
+io/github/gjaku1031/pocketop/DeckMcp.java	개: 
+io/github/gjaku1031/pocketop/DeckMcp.java	글꼴 파일을 저장하지 못했어요
+io/github/gjaku1031/pocketop/DeckMcp.java	글꼴로 읽을 수 없는 파일이에요 (ttf·otf 를 주세요)
+io/github/gjaku1031/pocketop/DeckMcp.java	기준 화면: 
+io/github/gjaku1031/pocketop/DeckMcp.java	기준 화면: 
+io/github/gjaku1031/pocketop/DeckMcp.java	깔린 판: 
+io/github/gjaku1031/pocketop/DeckMcp.java	내장 테마와 같은 이름이에요: 
+io/github/gjaku1031/pocketop/DeckMcp.java	늦음 받이 ms (0~60, 기본 16)
+io/github/gjaku1031/pocketop/DeckMcp.java	마지막 예약한 일: 
+io/github/gjaku1031/pocketop/DeckMcp.java	메인 스레드를 기다리다 멈춤
+io/github/gjaku1031/pocketop/DeckMcp.java	메인 스레드의 일이 실패
+io/github/gjaku1031/pocketop/DeckMcp.java	모니터 앱: 
+io/github/gjaku1031/pocketop/DeckMcp.java	모르는
+io/github/gjaku1031/pocketop/DeckMcp.java	문라이트: 
+io/github/gjaku1031/pocketop/DeckMcp.java	비트레이트 kbps (0~500000, 0 = 해상도·fps 에 맞춰 자동)
+io/github/gjaku1031/pocketop/DeckMcp.java	사람의 답을 기다리는 일: 
+io/github/gjaku1031/pocketop/DeckMcp.java	상태: 
+io/github/gjaku1031/pocketop/DeckMcp.java	설정(
+io/github/gjaku1031/pocketop/DeckMcp.java	설치 확인 창이 보이지 않으면 이 알림을 눌러 주세요. 설치하면 Pocketop 이 다시 떠 터미널·데스크탑 세션이 끊겨요.
+io/github/gjaku1031/pocketop/DeckMcp.java	실패:
+io/github/gjaku1031/pocketop/DeckMcp.java	실패: 
+io/github/gjaku1031/pocketop/DeckMcp.java	쓰는 법:
+io/github/gjaku1031/pocketop/DeckMcp.java	업데이트: 
+io/github/gjaku1031/pocketop/DeckMcp.java	없음
+io/github/gjaku1031/pocketop/DeckMcp.java	없음
+io/github/gjaku1031/pocketop/DeckMcp.java	없음
+io/github/gjaku1031/pocketop/DeckMcp.java	없음 (update_token_set)
+io/github/gjaku1031/pocketop/DeckMcp.java	우분투: 
+io/github/gjaku1031/pocketop/DeckMcp.java	이미 다른 설치 일이 돌고 있어요 (
+io/github/gjaku1031/pocketop/DeckMcp.java	일
+io/github/gjaku1031/pocketop/DeckMcp.java	있음
+io/github/gjaku1031/pocketop/DeckMcp.java	저지연 디코드 on | off (기본 on)
+io/github/gjaku1031/pocketop/DeckMcp.java	줄은 'deck 
+io/github/gjaku1031/pocketop/DeckMcp.java	지웠어요: 
+io/github/gjaku1031/pocketop/DeckMcp.java	초당 프레임 (예: 60, 59.94). 기본은 모니터에서 잰 주사율
+io/github/gjaku1031/pocketop/DeckMcp.java	코덱 auto | h264 | hevc | av1
+io/github/gjaku1031/pocketop/DeckMcp.java	테마를 읽지 못했어요 (ghostty·kitty 테마 파일: background·foreground 가 있어야 해요)
+io/github/gjaku1031/pocketop/DeckMcp.java	토큰: 
+io/github/gjaku1031/pocketop/DeckMcp.java	토큰을 저장하지 못했어요 (폰의 Keystore 오류). 다시 해 주세요
+io/github/gjaku1031/pocketop/DeckMcp.java	파일이 너무 커요: 
+io/github/gjaku1031/pocketop/DeckMcp.java	파일이 없어요: 
+io/github/gjaku1031/pocketop/DeckMcp.java	페어링을 시작하지 못했어요: 
+io/github/gjaku1031/pocketop/DeckMcp.java	페어링을 시작하지 못했어요: 
+io/github/gjaku1031/pocketop/DeckMcp.java	폴더를 만들지 못했어요: 
+io/github/gjaku1031/pocketop/DeckMcp.java	표시 여유 ms (0~16)
+io/github/gjaku1031/pocketop/DeckMcp.java	프레임 페이싱 deck | balanced | latency (기본 deck = 자체 페이서)
+io/github/gjaku1031/pocketop/DeckMcp.java	해상도 가로x세로 (예: 2560x1440). 기본은 모니터 해상도
+io/github/gjaku1031/pocketop/DeckMcp.java	확인이 60초 안에 끝나지 않았어요. 지금까지: 
+io/github/gjaku1031/pocketop/DeckQuit.java	 (시험: 무선 디버깅은 그대로)
+io/github/gjaku1031/pocketop/DeckQuit.java	 → 끊김, 다음 단계로
+io/github/gjaku1031/pocketop/DeckQuit.java	 → 실패, 다음 단계로
+io/github/gjaku1031/pocketop/DeckQuit.java	 → 합치기 끊김 (다음 단계로)
+io/github/gjaku1031/pocketop/DeckQuit.java	 중
+io/github/gjaku1031/pocketop/DeckQuit.java	 중이에요 — 끝나면 다시 눌러 주세요
+io/github/gjaku1031/pocketop/DeckQuit.java	Pocketop 알림 지우기
+io/github/gjaku1031/pocketop/DeckQuit.java	ms, 누른 뒤 
+io/github/gjaku1031/pocketop/DeckQuit.java	감시 작업 취소
+io/github/gjaku1031/pocketop/DeckQuit.java	게스트 프로세스 SIGTERM
+io/github/gjaku1031/pocketop/DeckQuit.java	기준 화면 풀기
+io/github/gjaku1031/pocketop/DeckQuit.java	남은 게스트 프로세스 SIGKILL
+io/github/gjaku1031/pocketop/DeckQuit.java	데스크탑 끄기·로컬 터미널 셸 멈춤
+io/github/gjaku1031/pocketop/DeckQuit.java	무선 디버깅 끄기
+io/github/gjaku1031/pocketop/DeckQuit.java	문라이트 끊기·PC 세션 끝내기
+io/github/gjaku1031/pocketop/DeckQuit.java	연결 순간 경주 상주 내리기
+io/github/gjaku1031/pocketop/DeckQuit.java	종료 
+io/github/gjaku1031/pocketop/DeckQuit.java	종료 
+io/github/gjaku1031/pocketop/DeckQuit.java	종료 
+io/github/gjaku1031/pocketop/DeckQuit.java	종료 
+io/github/gjaku1031/pocketop/DeckQuit.java	종료 시작
+io/github/gjaku1031/pocketop/DeckQuit.java	종료: 막음 — 
+io/github/gjaku1031/pocketop/DeckQuit.java	종료: 이미 끄는 중
+io/github/gjaku1031/pocketop/DeckQuit.java	프로세스 내리기
+io/github/gjaku1031/pocketop/DeckQuit.java	화면 닫기
+io/github/gjaku1031/pocketop/DeckService.java	Pocketop 세션
+io/github/gjaku1031/pocketop/DeckService.java	Pocketop 터미널 실행 중
+io/github/gjaku1031/pocketop/DeckService.java	세션이 유지되고 있어요
+io/github/gjaku1031/pocketop/DesktopBarFeed.java	 (빈 값 | json)
+io/github/gjaku1031/pocketop/DesktopBarFeed.java	 · 들여다보기 
+io/github/gjaku1031/pocketop/DesktopBarFeed.java	 · 마지막 씀 
+io/github/gjaku1031/pocketop/DesktopBarFeed.java	 · 열린 창 
+io/github/gjaku1031/pocketop/DesktopBarFeed.java	 · 창
+io/github/gjaku1031/pocketop/DesktopBarFeed.java	값을 읽지 못함
+io/github/gjaku1031/pocketop/DesktopBarFeed.java	끔
+io/github/gjaku1031/pocketop/DesktopBarFeed.java	모르는 명령: 
+io/github/gjaku1031/pocketop/DesktopBarFeed.java	바이트
+io/github/gjaku1031/pocketop/DesktopBarFeed.java	아직 쓰지 않음 (게스트 없음)
+io/github/gjaku1031/pocketop/DesktopBarFeed.java	아직 쓰지 않음 (게스트 없음)
+io/github/gjaku1031/pocketop/DesktopBarFeed.java	없음
+io/github/gjaku1031/pocketop/DesktopBarFeed.java	초 전
+io/github/gjaku1031/pocketop/DesktopBarFeed.java	칩
+io/github/gjaku1031/pocketop/DesktopBarFeed.java	켬
+io/github/gjaku1031/pocketop/DesktopBarFile.java	이름 바꾸기 실패
+io/github/gjaku1031/pocketop/DesktopBarLink.java	옛 소켓 파일을 지우지 못함
+io/github/gjaku1031/pocketop/InputCapture.java	 · 마우스 잡기 
+io/github/gjaku1031/pocketop/InputCapture.java	단축키
+io/github/gjaku1031/pocketop/InputCapture.java	디버그 인텐트
+io/github/gjaku1031/pocketop/InputCapture.java	마우스 잡기 끔
+io/github/gjaku1031/pocketop/InputCapture.java	자동
+io/github/gjaku1031/pocketop/InputCapture.java	키보드 잡기 
+io/github/gjaku1031/pocketop/InputCapture.java	타일
+io/github/gjaku1031/pocketop/InputCapture.java	포커스 잃음
+io/github/gjaku1031/pocketop/LogExport.java	 (끝 
+io/github/gjaku1031/pocketop/LogExport.java	<가림>
+io/github/gjaku1031/pocketop/LogExport.java	기기 
+io/github/gjaku1031/pocketop/LogExport.java	기록이 없어요
+io/github/gjaku1031/pocketop/LogExport.java	다운로드 폴더에 파일을 만들 수 없어요
+io/github/gjaku1031/pocketop/LogExport.java	다운로드/Pocketop/
+io/github/gjaku1031/pocketop/LogExport.java	파일을 열 수 없어요
+io/github/gjaku1031/pocketop/MonitorNotice.java	1분 안에 세 번 꺼졌어요. 폰 터미널에서 Claude 에게 '데스크탑 로그 보고 고쳐 줘' 라고 하세요
+io/github/gjaku1031/pocketop/MonitorNotice.java	90초가 지났어요. 폰 터미널에서 Claude 에게 '데스크탑 로그 보고 고쳐 줘' 라고 하세요
+io/github/gjaku1031/pocketop/MonitorNotice.java	Chrome 여는 중
+io/github/gjaku1031/pocketop/MonitorNotice.java	개발 PC 에서 adb 로 설치하세요 — gui \"guest base\" 뒤 gui \"guest desktop\"\n그동안은 폰 터미널을 쓰세요
+io/github/gjaku1031/pocketop/MonitorNotice.java	끝나면 데스크탑을 다시 띄워요
+io/github/gjaku1031/pocketop/MonitorNotice.java	데스크탑 꺼짐
+io/github/gjaku1031/pocketop/MonitorNotice.java	데스크탑 띄우는 중
+io/github/gjaku1031/pocketop/MonitorNotice.java	데스크탑이 깔리지 않았어요
+io/github/gjaku1031/pocketop/MonitorNotice.java	데스크탑이 뜨지 않아요
+io/github/gjaku1031/pocketop/MonitorNotice.java	없음
+io/github/gjaku1031/pocketop/MonitorNotice.java	우분투 설치가 끊겼어요
+io/github/gjaku1031/pocketop/MonitorNotice.java	우분투가 없어요
+io/github/gjaku1031/pocketop/MonitorNotice.java	폰 터미널에서 Claude 에게 '데스크탑 설치해 줘' 라고 하세요
+io/github/gjaku1031/pocketop/MonitorNotice.java	폰의 우분투 데스크탑 타일로 다시 띄워요
+io/github/gjaku1031/pocketop/MonitorPresentation.java	 · 화면 w=
+io/github/gjaku1031/pocketop/MonitorPresentation.java	Chrome 실패
+io/github/gjaku1031/pocketop/MonitorPresentation.java	문라이트
+io/github/gjaku1031/pocketop/MonitorPresentation.java	앞: 데스크탑
+io/github/gjaku1031/pocketop/MonitorPresentation.java	앞: 문라이트 · 
+io/github/gjaku1031/pocketop/MonitorPresentation.java	앞: 안내 
+io/github/gjaku1031/pocketop/MonitorSummary.java	기준 화면
+io/github/gjaku1031/pocketop/MonitorSummary.java	상태
+io/github/gjaku1031/pocketop/MonitorSummary.java	이름
+io/github/gjaku1031/pocketop/MonitorSummary.java	주사율
+io/github/gjaku1031/pocketop/MonitorSummary.java	폰 터미널 글자 크기
+io/github/gjaku1031/pocketop/MonitorSummary.java	해상도
+io/github/gjaku1031/pocketop/MoonlightPage.java	'모니터에 띄우기' 를 누르면 모니터가 문라이트로 바뀌고 고른 PC 에 붙어요.
+io/github/gjaku1031/pocketop/MoonlightPage.java	'연결' 을 누르면 고른 PC 에 붙어요.
+io/github/gjaku1031/pocketop/MoonlightPage.java	Claude 에게 'PC 페어링해 줘' 라고 하세요.
+io/github/gjaku1031/pocketop/MoonlightPage.java	PC 없음
+io/github/gjaku1031/pocketop/MoonlightPage.java	PC 에는 Apollo(권장) 나 Sunshine 이 있어야 해요.
+io/github/gjaku1031/pocketop/MoonlightPage.java	PC 에서 이 PIN 을 넣으세요
+io/github/gjaku1031/pocketop/MoonlightPage.java	고른 PC
+io/github/gjaku1031/pocketop/MoonlightPage.java	끊기
+io/github/gjaku1031/pocketop/MoonlightPage.java	눌러서 고르기
+io/github/gjaku1031/pocketop/MoonlightPage.java	눌러서 연결
+io/github/gjaku1031/pocketop/MoonlightPage.java	모니터에 띄우기
+io/github/gjaku1031/pocketop/MoonlightPage.java	스트림 PC
+io/github/gjaku1031/pocketop/MoonlightPage.java	연결
+io/github/gjaku1031/pocketop/MoonlightPage.java	연결 안 됨
+io/github/gjaku1031/pocketop/MoonlightPage.java	연결 중
+io/github/gjaku1031/pocketop/MoonlightPage.java	연결 중…
+io/github/gjaku1031/pocketop/MoonlightPage.java	연결됨
+io/github/gjaku1031/pocketop/MoonlightPage.java	연결됨
+io/github/gjaku1031/pocketop/MoonlightPage.java	페어링 중
+io/github/gjaku1031/pocketop/MoonlightPage.java	페어링한 PC 가 없어요. Claude 에게 'PC 페어링해 줘' 라고 하세요 — PC 에 넣을 PIN 이 여기 크게 떠요. 
+io/github/gjaku1031/pocketop/MoonlightPage.java	확인
+io/github/gjaku1031/pocketop/MouseLagProbe.java	 (다음 기록부터)
+io/github/gjaku1031/pocketop/MouseLagProbe.java	 | 기록 files/
+io/github/gjaku1031/pocketop/MouseLagProbe.java	 | 기록 파일을 쓰지 못함: 
+io/github/gjaku1031/pocketop/MouseLagProbe.java	 | 기록 파일을 쓰지 못함: 스레드가 끝났다
+io/github/gjaku1031/pocketop/MouseLagProbe.java	버퍼 갈아 끼우기
+io/github/gjaku1031/pocketop/MouseLagProbe.java	실패: 트랜잭션 완료 소식은 안드로이드 15 부터 — 버퍼 갈아 끼우기로 잰다
+io/github/gjaku1031/pocketop/MouseLagProbe.java	커서 레이어의 표시 시각: 
+io/github/gjaku1031/pocketop/MouseLagProbe.java	트랜잭션 완료 소식 (8.4ms 에 하나)
+io/github/gjaku1031/pocketop/MouseLagProbe.java	트랜잭션 완료 소식 (자리마다)
+io/github/gjaku1031/pocketop/PhoneDeck.java	 · 지금
+io/github/gjaku1031/pocketop/PhoneDeck.java	 — 머리줄: 
+io/github/gjaku1031/pocketop/PhoneDeck.java	 — 머리줄: 
+io/github/gjaku1031/pocketop/PhoneDeck.java	(빈 줄)
+io/github/gjaku1031/pocketop/PhoneDeck.java	, 머리줄 [
+io/github/gjaku1031/pocketop/PhoneDeck.java	머리줄: 
+io/github/gjaku1031/pocketop/PhoneDeck.java	모니터 상태 창: 
+io/github/gjaku1031/pocketop/PhoneDeck.java	모니터 화면 없음
+io/github/gjaku1031/pocketop/PhoneDeck.java	쓰는 법: headline claude|keyboard|wifi|camera|mic|media|blocked|pacer|ubuntu|refresh|all|off
+io/github/gjaku1031/pocketop/PhoneDeck.java	음량
+io/github/gjaku1031/pocketop/PhoneDeck.java	잠깐 알림 
+io/github/gjaku1031/pocketop/PhoneDeck.java	주사율 목록: 
+io/github/gjaku1031/pocketop/PhoneDeck.java	진짜 값
+io/github/gjaku1031/pocketop/PhoneDeck.java	진행 글
+io/github/gjaku1031/pocketop/PhoneDeck.java	진행 글 끝
+io/github/gjaku1031/pocketop/PhoneDeck.java	출력 장치
+io/github/gjaku1031/pocketop/PhoneDeckState.java	시스템 기본
+io/github/gjaku1031/pocketop/PhoneDeckState.java	자동 (외장 모니터 우선)
+io/github/gjaku1031/pocketop/PhoneDeckState.java	지금: 
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	 없음 — 전면
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	 없음 — 폰 마이크
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	가로
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	가로
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	검은 화면
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	끔
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	놓음
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	놓음
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	데스크탑 끄기
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	마우스
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	마이크
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	마이크
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	마이크를 열지 않음
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	세로
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	세로
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	소리
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	소리
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	시스템 기본
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	없음 — 전면으로
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	없음 — 폰 마이크로
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	잡음
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	잡음
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	카메라
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	카메라
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	키보드
+io/github/gjaku1031/pocketop/PhoneDeckTiles.java	홈
+io/github/gjaku1031/pocketop/PhoneHeadline.java	경고
+io/github/gjaku1031/pocketop/PhoneHeadline.java	안내
+io/github/gjaku1031/pocketop/PhoneHeadline.java	없음
+io/github/gjaku1031/pocketop/PhoneHeadline.java	통화 중 — 마이크 꺼짐
+io/github/gjaku1031/pocketop/PhoneTerminal.java	‹ 홈
+io/github/gjaku1031/pocketop/PhoneTerminal.java	영
+io/github/gjaku1031/pocketop/PhoneTerminal.java	한
+io/github/gjaku1031/pocketop/RouteTally.java	키 갈래 %.1f초: 
+io/github/gjaku1031/pocketop/UsagePanel.java	 (배터리 아이콘은 가짜 값)
+io/github/gjaku1031/pocketop/UsagePanel.java	 (폰 덱이 보이면 모으기 시작)
+io/github/gjaku1031/pocketop/UsagePanel.java	 | 배터리 
+io/github/gjaku1031/pocketop/UsagePanel.java	 || 원값 cpu %.1f/%.1f gpu %.1f/%.1f mem %d/%d ubuntu %d kB ap %.1f skin %.1f 열 %d 배터리 %d%% %s 보호 %d 한도 %d 전류 %s
+io/github/gjaku1031/pocketop/UsagePanel.java	 · 옆 
+io/github/gjaku1031/pocketop/UsagePanel.java	 · 옆 
+io/github/gjaku1031/pocketop/UsagePanel.java	(빨강)
+io/github/gjaku1031/pocketop/UsagePanel.java	가짜 
+io/github/gjaku1031/pocketop/UsagePanel.java	끔 (모으기·셸 멈춤)
+io/github/gjaku1031/pocketop/UsagePanel.java	배터리: 
+io/github/gjaku1031/pocketop/UsagePanel.java	숨김
+io/github/gjaku1031/pocketop/UsagePanel.java	숨김
+io/github/gjaku1031/pocketop/UsagePanel.java	쓰는 법: 
+io/github/gjaku1031/pocketop/UsagePanel.java	쓰는 법: 
+io/github/gjaku1031/pocketop/UsagePanel.java	아직 표본 없음 (폰 덱이 보이는 동안 
+io/github/gjaku1031/pocketop/UsagePanel.java	진짜 값
+io/github/gjaku1031/pocketop/UsagePanel.java	초마다)
+io/github/gjaku1031/pocketop/UsagePanel.java	켬
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	 (다음에 켤 때부터)
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	 (바로)
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	, 마지막 거절 
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	, 머리줄 [
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	, 설정 
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	, 설정 
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	가로
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	권한 없음
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	권한 있음
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	끄기
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	세로
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	쓰는 법: camera use <번호|off> (번호는 gui \"camera status\" 목록)
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	여는 중
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	옛 소켓 파일을 지우지 못함
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	카메라 고름: 
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	카메라: 꺼짐, 
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	카메라: 소켓이 열리지 않음 (DeckService 가 뜨기 전)
+io/github/gjaku1031/pocketop/camera/CameraFeed.java	카메라: 켜짐 · 
+io/github/gjaku1031/pocketop/camera/CameraList.java	 망원 
+io/github/gjaku1031/pocketop/camera/CameraList.java	 초광각
+io/github/gjaku1031/pocketop/camera/CameraList.java	USB 카메라
+io/github/gjaku1031/pocketop/camera/CameraList.java	USB 카메라
+io/github/gjaku1031/pocketop/camera/CameraList.java	USB 카메라 
+io/github/gjaku1031/pocketop/camera/CameraList.java	고른 카메라 없음 — 전면 카메라
+io/github/gjaku1031/pocketop/camera/CameraList.java	끄기
+io/github/gjaku1031/pocketop/camera/CameraList.java	끄기
+io/github/gjaku1031/pocketop/camera/CameraList.java	배
+io/github/gjaku1031/pocketop/camera/CameraList.java	전면
+io/github/gjaku1031/pocketop/camera/CameraList.java	전면
+io/github/gjaku1031/pocketop/camera/CameraList.java	후면
+io/github/gjaku1031/pocketop/camera/CameraList.java	후면
+io/github/gjaku1031/pocketop/camera/CameraList.java	후면 망원
+io/github/gjaku1031/pocketop/camera/CameraList.java	후면 초광각
+io/github/gjaku1031/pocketop/camera/CameraProtocol.java	요청 줄이 너무 김
+io/github/gjaku1031/pocketop/camera/CameraSession.java	 (영상 
+io/github/gjaku1031/pocketop/camera/CameraSession.java	 가운데)
+io/github/gjaku1031/pocketop/camera/CameraSession.java	 돌림 
+io/github/gjaku1031/pocketop/camera/CameraSession.java	(검은 
+io/github/gjaku1031/pocketop/camera/CameraSession.java	, 첫 프레임 기다리는 중
+io/github/gjaku1031/pocketop/camera/CameraSession.java	, 프레임 
+io/github/gjaku1031/pocketop/camera/CameraSession.java	YUV 크기가 없음
+io/github/gjaku1031/pocketop/camera/CameraSession.java	끄기(검은 프레임)
+io/github/gjaku1031/pocketop/camera/CameraSession.java	다른 앱이 카메라를 쓰는 중
+io/github/gjaku1031/pocketop/camera/CameraSession.java	도
+io/github/gjaku1031/pocketop/camera/CameraSession.java	막힘(
+io/github/gjaku1031/pocketop/camera/CameraSession.java	여는 중
+io/github/gjaku1031/pocketop/camera/CameraSession.java	찍기 세션을 만들지 못함
+io/github/gjaku1031/pocketop/camera/CameraSession.java	찍기 세션을 만들지 못함
+io/github/gjaku1031/pocketop/camera/CameraSession.java	찍기 요청 실패
+io/github/gjaku1031/pocketop/camera/CameraSession.java	찍는 중
+io/github/gjaku1031/pocketop/camera/CameraSession.java	카메라 오류 
+io/github/gjaku1031/pocketop/camera/CameraSession.java	카메라가 정책으로 꺼짐
+io/github/gjaku1031/pocketop/camera/CameraSession.java	카메라를 다른 앱이 가져감
+io/github/gjaku1031/pocketop/camera/CameraSession.java	카메라를 열지 못함
+io/github/gjaku1031/pocketop/camera/CameraSession.java	카메라를 찾지 못함
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	 를 넘어 보내지 않음
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	: 같은 글 
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	: 앞 연결로 보낸 
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	PC → 폰 클립보드 
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	PC 클립보드
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	PC 클립보드 
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	PC 클립보드 
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	데스크탑
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	데스크탑 → 폰 클립보드 
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	데스크탑 복사
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	데스크탑 복사 
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	문라이트 PC
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	바이트: 
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	자
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	자
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	자
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	자 (보내지 않음)
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	자: Pocketop 이 넣는 중이라 옛 글로 보고 건너뜀
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	자: 지난번 가져온 뒤로 그대로라 넣지 않음
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	자: 폰 글을 모른다로 되돌림
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	자: 폰 클립보드와 같아 넣지 않음
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	자: 폰 클립보드와 같아 넣지 않음
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	자는 기록하지 않음
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	폰 클립보드
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	폰 클립보드 → 
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	폰 클립보드 바뀜 
+io/github/gjaku1031/pocketop/clip/ClipRelay.java	폰 클립보드에 넣지 못함 
+io/github/gjaku1031/pocketop/clip/ClipboardHub.java	 (결과는 logcat 
+io/github/gjaku1031/pocketop/clip/ClipboardHub.java	Pocketop 클립 시험 
+io/github/gjaku1031/pocketop/clip/ClipboardHub.java	넣기
+io/github/gjaku1031/pocketop/clip/ClipboardHub.java	넣는 중: 
+io/github/gjaku1031/pocketop/clip/ClipboardHub.java	시험 글
+io/github/gjaku1031/pocketop/clip/ClipboardHub.java	쓰는 법: clip put (결과는 logcat 
+io/github/gjaku1031/pocketop/clip/ClipboardHub.java	터미널 → 폰 클립보드
+io/github/gjaku1031/pocketop/clip/ShellClip.java	상주에 닿지 못함 (
+io/github/gjaku1031/pocketop/clip/ShellClip.java	상주의 클립보드 문을 모름 (
+io/github/gjaku1031/pocketop/connect/HerdrAlert.java	끝남
+io/github/gjaku1031/pocketop/connect/HerdrAlert.java	확인 필요
+io/github/gjaku1031/pocketop/connect/MachineLines.java	주소
+io/github/gjaku1031/pocketop/connect/MachineLink.java	 받지 못함 (
+io/github/gjaku1031/pocketop/connect/MachineLink.java	Windows 로 봄 (sh 가 없음)
+io/github/gjaku1031/pocketop/connect/MachineLink.java	ms 넘김)
+io/github/gjaku1031/pocketop/connect/MachineLink.java	ms 안에 답 없음)
+io/github/gjaku1031/pocketop/connect/MachineLink.java	ms 안에 답 없음)
+io/github/gjaku1031/pocketop/connect/MachineLink.java	값을 받음
+io/github/gjaku1031/pocketop/connect/MachineLink.java	값을 받지 못함 (
+io/github/gjaku1031/pocketop/connect/MachineLink.java	닿지 않음 (
+io/github/gjaku1031/pocketop/connect/MachineLink.java	붙음
+io/github/gjaku1031/pocketop/connect/MachineLink.java	붙음 (Windows: 지연만 잰다)
+io/github/gjaku1031/pocketop/connect/MachineLink.java	붙지 못함 (끝 코드 
+io/github/gjaku1031/pocketop/connect/MachineLink.java	쓰지 않아 닫음
+io/github/gjaku1031/pocketop/connect/MachineLink.java	에이전트 목록을
+io/github/gjaku1031/pocketop/connect/MachineStats.java	릴레이
+io/github/gjaku1031/pocketop/connect/MachineStats.java	직결
+io/github/gjaku1031/pocketop/connect/SshCheck.java	닿지 않음
+io/github/gjaku1031/pocketop/connect/SshCheck.java	됨
+io/github/gjaku1031/pocketop/connect/SshCheck.java	인증 실패
+io/github/gjaku1031/pocketop/connect/SshCheck.java	호스트 키 문제
+io/github/gjaku1031/pocketop/connect/SshCheck.java	확인 중
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	HmacSHA256 없음
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	err 길이가 숫자가 아님
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	err 너무 큼
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	거절: 
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	거절: 길이가 숫자가 아님
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	거절: 토큰이 맞지 않음
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	거절: 형식이 틀림
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	글 중간에 끝남 (
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	글이 커서 (
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	넣음 
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	넣지 못함 (
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	모르는 답
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	바이트
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	바이트
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	바이트) 문을 쓰지 않음
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	상주가 넣지 못함: 
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	상주가 아닌 것이 답함
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	상주를 확인하지 못함 (토큰이 다르거나 다른 것이 포트를 잡음)
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	연결 시한을 넘음
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	줄 중간에 끝남
+io/github/gjaku1031/pocketop/connectrace/ClipDoor.java	줄이 너무 김
+io/github/gjaku1031/pocketop/connectrace/ConnectRace.java	 (대체 
+io/github/gjaku1031/pocketop/connectrace/ConnectRace.java	 (설정 
+io/github/gjaku1031/pocketop/connectrace/ConnectRace.java	 · 설정은 
+io/github/gjaku1031/pocketop/connectrace/ConnectRace.java	Pocketop 시작
+io/github/gjaku1031/pocketop/connectrace/ConnectRace.java	Pocketop 시작
+io/github/gjaku1031/pocketop/connectrace/ConnectRace.java	끔
+io/github/gjaku1031/pocketop/connectrace/ConnectRace.java	모니터 연결
+io/github/gjaku1031/pocketop/connectrace/ConnectRace.java	무선 디버깅 켜짐
+io/github/gjaku1031/pocketop/connectrace/ConnectRace.java	무선 디버깅 켜짐
+io/github/gjaku1031/pocketop/connectrace/ConnectRace.java	설정 
+io/github/gjaku1031/pocketop/connectrace/ConnectRace.java	실패:
+io/github/gjaku1031/pocketop/connectrace/ConnectRace.java	실패: 상태 줄이 없음 (app_process 가 뜨지 못했을 수 있다
+io/github/gjaku1031/pocketop/connectrace/ConnectRace.java	실패: 셸을 돌리지 못함 (
+io/github/gjaku1031/pocketop/connectrace/ConnectRace.java	켬
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	 (목표 
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	 가 예외로 끝남 (logcat 
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	' (run <목표Hz> <폴링us> <APK> | stop | status)
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	) — 지금 걸린 모드는 그대로, 다시 꽂으면 모니터의 선호 모드
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	HAL 을 부르지 못함: 
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	Hz, 폴링 
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	SF 모드 
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	SF 모드 못 읽음
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	isDisplayConnected 실패 (
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	isDisplayConnected 한 번 ≈ 
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	개를 내림 (
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	경주 상태: 
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	기록 없음
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	내리지 못함
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	내림
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	마지막: 
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	모르는 명령 '
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	모름
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	상주 
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	상주 pid 
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	상주 시작, 아직 연결 없음
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	상주 없음
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	상주 없음 (내릴 것 없음)
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	상주가 예외로 끝남 (logcat 
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	상주를 내림
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	세션 분리
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	세션 분리 못 함
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	실패: 
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	예열에서 HAL 을 부르지 못함: 
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	외부 화면 HAL 모드 
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	외부 화면 없음
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	우선순위 그대로
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	우선순위 올림
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	클립보드 문 
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	클립보드 문 못 엶
+io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java	클립보드 문 없음
+io/github/gjaku1031/pocketop/connectrace/QtiDisplayConfig.java	 를 거절
+io/github/gjaku1031/pocketop/connectrace/QtiDisplayConfig.java	 를 모름
+io/github/gjaku1031/pocketop/connectrace/QtiDisplayConfig.java	HAL 바인더가 끊김 (메서드 
+io/github/gjaku1031/pocketop/connectrace/QtiDisplayConfig.java	HAL 이 메서드 
+io/github/gjaku1031/pocketop/connectrace/QtiDisplayConfig.java	HAL 이 메서드 
+io/github/gjaku1031/pocketop/connectrace/QtiDisplayConfig.java	ServiceManager.checkService 를 부르지 못함
+io/github/gjaku1031/pocketop/connectrace/QtiDisplayConfig.java	getDisplayAttributes 의 값이 모드가 아님 (
+io/github/gjaku1031/pocketop/connectrace/QtiDisplayConfig.java	getDisplayAttributes 의 답 크기가 다름 (
+io/github/gjaku1031/pocketop/connectrace/QtiDisplayConfig.java	디스플레이 HAL 서비스가 없음 (셸 uid 가 아니거나 이 폰에 없음)
+io/github/gjaku1031/pocketop/connectrace/QtiDisplayConfig.java	외부 화면에만 건다
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 (건 것은 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 (단계: 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 (연결 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 · HAL 실패로 다시 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 · setActiveConfig 끝 +
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 · 되읽기 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 · 목표 모드 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 · 실패 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 · 지금 모드 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 · 짐 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 — 목표 없음: 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 — 이 연결은 건드리지 않는다 (연결 뒤 전환은 SF 가 모른다). 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 — 이미 목표(
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 가 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 는 그대로 둔다
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 로 되돌림
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 로 바뀌어 있음 (화면이 다시 만들어진 것을 놓쳤거나 누가 바꿨다)
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 로 읽음 (setActiveConfig 는 연결 감지 +
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 로 읽음 (setActiveConfig 는 연결 감지 +
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 를 건다
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 에 끝남) · 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 에 끝남, 늦었다)
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 와 달라 그대로 둠
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	 전
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	) — 판정은 그대로 한다 · 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	)를 HAL 이 모름
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	)를 HAL 이 모름
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	, HAL 읽기 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	, 그동안 가장 긴 폴링 간격 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	HAL 을 부르지 못함: 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	HAL 의 모드는 이미 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	Hz) 모드가 없다 (모드 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	Hz)다
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	Hz)라 걸지 않는다
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	Hz, 폴링 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	SF 의 모드가 처음 모드 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	ms 동안 다시 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	ms 마다 읽고 HAL 에는 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	setActiveConfig 뒤에 되읽은 모드가 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	us): 이른 신호가 움직임 (
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	us)으로 간다
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	같은 해상도에 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	개
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	개) — 걸지 않고 모니터의 선호 모드로 붙는다
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	걸어 둔 모드 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	기다림: 외부 화면 없음 (목표 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	느린 폴링, 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	느린 폴링: 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	다음 연결에 모드 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	모드 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	모드 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	모드 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	모드 고르기
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	못 함
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	번
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	번) · 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	번, +
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	빠른 길
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	빠른 폴링 (
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	실패: 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	없음
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	연결 감지 (
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	이김 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	이김: SurfaceFlinger 가 모니터를 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	이른 신호가 가만있는데 화면이 붙음 — 그 신호를 믿지 않고 이제부터 늘 빠른 폴링(
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	이른 신호를 읽지 못하게 됨 — 늘 빠른 폴링(
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	이른 신호를 읽지 못함 — 늘 빠른 폴링(
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	이미 목표(
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	이미 연결돼 있음: 지금 모드 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	지금 모드 읽기
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	지금 모드(
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	지금 모드(
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	직전 폴링 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	짐: SurfaceFlinger 는 모니터를 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	초 동안 화면이 없어 이른 신호만 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	초 뒤 느린 폴링 · 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	초 안에 SurfaceFlinger 덤프에서 외부 화면의 activeMode 를 못 읽음 — 모드 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	초)
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	초마다 다시 본다
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	초마다 묻는다 (
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	판정 못 함: 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	판정 전에 화면이 사라짐
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	표 
+io/github/gjaku1031/pocketop/connectrace/RaceLoop.java	화면이 사라짐
+io/github/gjaku1031/pocketop/connectrace/RaceShell.java	on [목표Hz] [폴링us] | off | status
+io/github/gjaku1031/pocketop/connectrace/RaceShell.java	모르는 값: 목표 
+io/github/gjaku1031/pocketop/connectrace/RaceShell.java	모르는 값: 폴링 
+io/github/gjaku1031/pocketop/connectrace/RaceShell.java	모르는 명령: 
+io/github/gjaku1031/pocketop/connectrace/RaceShell.java	쓰는 법: 
+io/github/gjaku1031/pocketop/connectrace/RaceShell.java	쓰는 법: 
+io/github/gjaku1031/pocketop/connectrace/RaceTrial.java	 (디버그 값)
+io/github/gjaku1031/pocketop/connectrace/RaceTrial.java	Hz, 폴링 
+io/github/gjaku1031/pocketop/connectrace/RaceTrial.java	목표 
+io/github/gjaku1031/pocketop/connectrace/Rehearsal.java	꽂힘
+io/github/gjaku1031/pocketop/connectrace/Rehearsal.java	없음
+io/github/gjaku1031/pocketop/connectrace/Rehearsal.java	이김
+io/github/gjaku1031/pocketop/connectrace/SamsungPlugHint.java	못 읽음
+io/github/gjaku1031/pocketop/connectrace/SamsungPlugHint.java	못 읽음
+io/github/gjaku1031/pocketop/connectrace/SamsungPlugHint.java	빈 값
+io/github/gjaku1031/pocketop/connectrace/SamsungPlugHint.java	빈 값
+io/github/gjaku1031/pocketop/connectrace/SamsungPlugHint.java	있음
+io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java	 를 던짐
+io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java	IClipboard 를 찾지 못함 (
+io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java	clipboard 서비스 없음
+io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java	setPrimaryClip 의 아는 모양이 없음
+io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java	setPrimaryClip 이 
+io/github/gjaku1031/pocketop/failure/FailureText.java	까닭을 알 수 없어요. 자세한 것은 Claude 에게 '앱 로그 봐 줘' 라고 하세요
+io/github/gjaku1031/pocketop/failure/FailureText.java	메모리가 모자라요. 다른 앱을 닫고 다시 해 주세요
+io/github/gjaku1031/pocketop/failure/FailureText.java	보안 연결을 맺지 못했어요. 폰 시각이 맞는지 확인하고 다시 해 주세요
+io/github/gjaku1031/pocketop/failure/FailureText.java	상대가 응답하지 않아요. 켜져 있는지, 같은 망(VPN)에 있는지 확인해 주세요
+io/github/gjaku1031/pocketop/failure/FailureText.java	연결이 끊겼어요. 다시 해 주세요
+io/github/gjaku1031/pocketop/failure/FailureText.java	읽던 것이 중간에 끊겼어요. 파일이 온전한지 확인해 주세요
+io/github/gjaku1031/pocketop/failure/FailureText.java	접근 권한이 없어요. 파일이면 다시 골라 주세요
+io/github/gjaku1031/pocketop/failure/FailureText.java	제때 답이 오지 않았어요. 연결을 확인하고 다시 해 주세요
+io/github/gjaku1031/pocketop/failure/FailureText.java	주소를 찾지 못했어요. 인터넷·VPN 연결과 주소를 확인해 주세요
+io/github/gjaku1031/pocketop/failure/FailureText.java	중간에 멈췄어요. 다시 해 주세요
+io/github/gjaku1031/pocketop/failure/FailureText.java	파일을 찾지 못했어요. 그 자리에 있는지 확인해 주세요
+io/github/gjaku1031/pocketop/failure/FailureText.java	폰 저장 공간이 모자라요. 공간을 비우고 다시 해 주세요
+io/github/gjaku1031/pocketop/guest/Backup.java	 (소켓·파이프·장치 %,d개 건너뜀)
+io/github/gjaku1031/pocketop/guest/Backup.java	 · 건너뜀 %,d
+io/github/gjaku1031/pocketop/guest/Backup.java	 · 마지막 쓰기 %d초 전
+io/github/gjaku1031/pocketop/guest/Backup.java	 · 못 채움 %,d개 (로그 DeckBackup)
+io/github/gjaku1031/pocketop/guest/Backup.java	 · 아직 파일에 안 씀
+io/github/gjaku1031/pocketop/guest/Backup.java	 · 지금 %s (%d초째)
+io/github/gjaku1031/pocketop/guest/Backup.java	 · 파일 쓰기 한 번이 %d초째 안 끝남 (막힘)
+io/github/gjaku1031/pocketop/guest/Backup.java	 · 파일에 씀 
+io/github/gjaku1031/pocketop/guest/Backup.java	(tar 가 끝나기를 기다림)
+io/github/gjaku1031/pocketop/guest/Backup.java	(마무리)
+io/github/gjaku1031/pocketop/guest/Backup.java	(시작)
+io/github/gjaku1031/pocketop/guest/Backup.java	(하드 링크 
+io/github/gjaku1031/pocketop/guest/Backup.java	). Pocketop 을 먼저 업데이트해 주세요
+io/github/gjaku1031/pocketop/guest/Backup.java	Pocketop 백업 파일이 아니에요
+io/github/gjaku1031/pocketop/guest/Backup.java	Pocketop 백업 파일이 아니에요 (다운로드/Pocketop 의 .deckbak 파일을 골라 주세요)
+io/github/gjaku1031/pocketop/guest/Backup.java	import 폴더를 만들지 못했어요
+io/github/gjaku1031/pocketop/guest/Backup.java	linuxfs 를 바꿀 수 없어요
+io/github/gjaku1031/pocketop/guest/Backup.java	linuxfs 를 옮길 수 없어요
+io/github/gjaku1031/pocketop/guest/Backup.java	ms) · 설정·앱 파일 담는 중…
+io/github/gjaku1031/pocketop/guest/Backup.java	가져오기 끝: %s· 파일 %,d개 · %s — 예전 것 정리 중
+io/github/gjaku1031/pocketop/guest/Backup.java	가져오는 중: 항목 %,d개 · %s
+io/github/gjaku1031/pocketop/guest/Backup.java	개 
+io/github/gjaku1031/pocketop/guest/Backup.java	개 채우는 중)
+io/github/gjaku1031/pocketop/guest/Backup.java	끝: 시험 풀기 %s· 파일 %,d개 · %s (import/)
+io/github/gjaku1031/pocketop/guest/Backup.java	끝: 파일 %,d개 · %s → 파일 %s%s
+io/github/gjaku1031/pocketop/guest/Backup.java	내보내는 중: 파일 %,d개 · 읽음 %s
+io/github/gjaku1031/pocketop/guest/Backup.java	다운로드 폴더에 파일을 만들 수 없어요
+io/github/gjaku1031/pocketop/guest/Backup.java	다운로드/Pocketop/
+io/github/gjaku1031/pocketop/guest/Backup.java	더 새 Pocketop 이 만든 백업이에요 (형식 
+io/github/gjaku1031/pocketop/guest/Backup.java	백업 파일에 모르는 항목 종류가 있어요 ('
+io/github/gjaku1031/pocketop/guest/Backup.java	백업 파일이 손상됐어요 (긴 이름)
+io/github/gjaku1031/pocketop/guest/Backup.java	백업 파일이 손상됐어요 (크기)
+io/github/gjaku1031/pocketop/guest/Backup.java	백업 파일이 잘렸어요
+io/github/gjaku1031/pocketop/guest/Backup.java	백업 파일이 잘렸어요
+io/github/gjaku1031/pocketop/guest/Backup.java	백업 파일이 잘렸어요
+io/github/gjaku1031/pocketop/guest/Backup.java	백업 파일이 잘렸어요
+io/github/gjaku1031/pocketop/guest/Backup.java	백업 파일이 잘렸어요
+io/github/gjaku1031/pocketop/guest/Backup.java	백업 파일이 잘렸어요
+io/github/gjaku1031/pocketop/guest/Backup.java	백업의 머리표를 읽지 못했어요
+io/github/gjaku1031/pocketop/guest/Backup.java	비밀번호가 필요해요
+io/github/gjaku1031/pocketop/guest/Backup.java	비밀번호로 열쇠를 만드는 중…
+io/github/gjaku1031/pocketop/guest/Backup.java	비밀번호를 확인하는 중…
+io/github/gjaku1031/pocketop/guest/Backup.java	설정 
+io/github/gjaku1031/pocketop/guest/Backup.java	설정을 쓰지 못했어요: 
+io/github/gjaku1031/pocketop/guest/Backup.java	앱 파일 
+io/github/gjaku1031/pocketop/guest/Backup.java	앱 파일을 옮길 수 없어요: 
+io/github/gjaku1031/pocketop/guest/Backup.java	열쇠 만듦 (
+io/github/gjaku1031/pocketop/guest/Backup.java	우분투 
+io/github/gjaku1031/pocketop/guest/Backup.java	우분투 담는 중… (게스트 tar)
+io/github/gjaku1031/pocketop/guest/Backup.java	우분투가 온전히 들어 있지 않은 백업이에요
+io/github/gjaku1031/pocketop/guest/Backup.java	파일을 열 수 없어요
+io/github/gjaku1031/pocketop/guest/Backup.java	파일을 열 수 없어요
+io/github/gjaku1031/pocketop/guest/Backup.java	파일을 열 수 없어요
+io/github/gjaku1031/pocketop/guest/Backup.java	폴더를 만들 수 없어요: 
+io/github/gjaku1031/pocketop/guest/Backup.java	하드 링크 %,d개를 복사로 채움%s
+io/github/gjaku1031/pocketop/guest/BackupCipher.java	닫힌 백업 파일
+io/github/gjaku1031/pocketop/guest/BackupCipher.java	백업 파일이 손상됐거나 잘렸어요
+io/github/gjaku1031/pocketop/guest/BackupCipher.java	비밀번호가 비었어요
+io/github/gjaku1031/pocketop/guest/BackupCipher.java	비밀번호가 틀렸거나 Pocketop 백업 파일이 아니에요
+io/github/gjaku1031/pocketop/guest/BackupCipher.java	암호 열쇠를 만들지 못함
+io/github/gjaku1031/pocketop/guest/BackupCipher.java	암호화 실패
+io/github/gjaku1031/pocketop/guest/BackupPrefs.java	). Pocketop 을 먼저 업데이트해 주세요
+io/github/gjaku1031/pocketop/guest/BackupPrefs.java	백업의 설정 부분을 읽지 못했어요 (파일이 손상됐을 수 있어요)
+io/github/gjaku1031/pocketop/guest/BackupPrefs.java	백업의 설정 부분이 깨져 있어요 (이름: 
+io/github/gjaku1031/pocketop/guest/BackupPrefs.java	백업의 설정에 이 Pocketop 이 모르는 값이 있어요 (
+io/github/gjaku1031/pocketop/guest/BackupPrefs.java	설정을 담지 못함
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	 데스크탑 다시 띄우기 실패: 
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	 손잡이로 
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	 실패: 
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	 을 부름
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	내보낸 파일 없음 (먼저 gui export)
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	다른 백업이 아직 돌고 있어요. 끝난 뒤에 다시 불러 주세요
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	데스크탑을 다시 띄우지 못했어요
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	백업 가져오는 중
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	백업 내보내는 중
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	백업: 
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	백업: 
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	백업: 저장했어요: 
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	백업을 가져오지 못했어요
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	백업을 내보내지 못했어요
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	시험 풀기를 하지 못했어요
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	준비 중…
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	찾은 파일이 없음 (find 를 먼저)
+io/github/gjaku1031/pocketop/guest/BackupRunner.java	폰에서 Pocketop 화면을 한 번 연 뒤에 다시 불러 주세요 (우분투 데스크탑을 끄고 시작해야 하는데, 끄는 길이 폰 화면에 있어요)
+io/github/gjaku1031/pocketop/guest/Fetch.java	 의 확인값이 달라요). 다시 누르면 새로 받아요
+io/github/gjaku1031/pocketop/guest/Fetch.java	). 잠시 뒤 다시 해 주세요
+io/github/gjaku1031/pocketop/guest/Fetch.java	받기를 멈춤
+io/github/gjaku1031/pocketop/guest/Fetch.java	받는 중에 연결이 끊겼어요
+io/github/gjaku1031/pocketop/guest/Fetch.java	받는 파일이 예상보다 커요 (다른 파일일 수 있어요)
+io/github/gjaku1031/pocketop/guest/Fetch.java	받은 파일이 깨졌어요 (
+io/github/gjaku1031/pocketop/guest/Fetch.java	서버가 파일을 주지 않았어요 (HTTP 
+io/github/gjaku1031/pocketop/guest/Fetch.java	이름을 바꾸지 못함: 
+io/github/gjaku1031/pocketop/guest/Fetch.java	이어받기 범위가 맞지 않아 처음부터 다시 받아요
+io/github/gjaku1031/pocketop/guest/Fetch.java	지우지 못함: 
+io/github/gjaku1031/pocketop/guest/Fetch.java	파일을 받지 못했어요 (
+io/github/gjaku1031/pocketop/guest/Fetch.java	폴더를 만들지 못함: 
+io/github/gjaku1031/pocketop/guest/GuestFiles.java	)이 비어 있음
+io/github/gjaku1031/pocketop/guest/GuestFiles.java	게스트 파일 목록(
+io/github/gjaku1031/pocketop/guest/GuestFiles.java	바꿔 넣지 못함: 
+io/github/gjaku1031/pocketop/guest/GuestFiles.java	폴더를 만들지 못함: 
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	   Pocketop 게스트 파일 
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	   glibc 패치 
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	   받음: 
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	   예전 판의 받은 파일을 지움: 
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	   옛 GPU 드라이버 폴더를 지우지 못함 (쓰지 않으니 그대로 둠): /
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	   지난번에 끊긴 바꿔 넣기를 마무리: 
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	   홈 폴더를 옮김
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	 (reinstall 은 홈 유지, reinstall wipe 는 전부 지움)
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	 (응답 없음: 그대로 진행)
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	 B, sha256 확인)
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	 MB 가 필요한데 
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	 MB 남았어요. 공간을 비우고 다시 해 주세요
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	 MB 필요)
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	 가 
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	 데스크탑=
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	 도는중=
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	 로 끝났어요. 망을 확인하고 다시 해 주세요 (자세한 것은 설치 로그, 또는 Claude 에게 '앱 로그 봐 줘' 라고 하세요)
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	 마지막=
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	 성공
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	 시작 (Pocketop 
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	 실패(
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	 판=
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	1단계 시작
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	2단계 시작
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	== 끝
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	== 멈춤
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	GPU 드라이버 넣는 중
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	GPU 드라이버 받는 중
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	deck-guest-setup 시작
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	zstd 가 실패함 (
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	개
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	개)
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	곳
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	기다리다 끊김
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	끊김
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	끊김
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	넣지 못함: 
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	넣지 못함: 
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	다시 설치 시작 (/home/ubuntu 유지)
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	데스크탑 마무리 중
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	데스크탑 받는 중
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	데스크탑 푸는 중
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	데스크탑 푸는 중 (
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	데스크탑·로컬 셸·herdr 멈춤
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	먼저 우분투(1단계)를 설치해 주세요
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	멈춤
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	멈춤
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	멈춤 요청
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	모르는 값: 
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	모르는 값: 
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	받은 GPU 드라이버(DD-Turnip) 묶음에 드라이버 파일이 없어요. Pocketop 을 업데이트해 주세요
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	새 우분투를 제자리에 넣지 못했어요 (쓰던 것은 되돌렸어요)
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	실패: 우분투가 이미 있음 (다시 설치는 guest reinstall [wipe])
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	실패: 이미 도는 중 (
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	실패: 이미 도는 중 (
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	실패: 이미 도는 중 (
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	실패: 이미 도는 중 (
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	실패: 저장 공간이 모자람 (
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	실패: 지금은 멈출 수 없음 (
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	쓰던 우분투를 되돌리지 못했어요 (files/linuxfs.install-old 에 남아 있어요)
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	쓰던 우분투를 옮기지 못했어요 (쓰던 것은 그대로예요)
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	안드로이드에 맞게 고치는 중
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	없음
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	없음
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	예전방식
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	예전방식
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	우분투 받는 중
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	우분투 패키지 설치 중
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	우분투 푸는 중
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	우분투=
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	우분투가 아직 설치되지 않았어요. 먼저 1단계를 설치해 주세요
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	우분투를 안드로이드에 맞게 고치지 못했어요 (이 판의 glibc 와 패치 규칙이 맞지 않음). Pocketop 을 업데이트해 주세요
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	이 Pocketop 에 게스트 훅이 들어 있지 않아요 (CI 가 만든 APK 가 아님). 릴리스의 APK 로 다시 깔아 주세요
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	제자리에 넣는 중
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	지난번 다시 설치가 끝나지 않아 옛 우분투를 되돌렸어요. 상태를 확인하고 다시 고르세요
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	초기화 시작 (홈까지 전부 지우고 새로)
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	폰 저장 공간이 모자라요: 
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	폴더를 만들지 못함: 
+io/github/gjaku1031/pocketop/guest/GuestInstall.java	홈 폴더를 옮기지 못했어요 (쓰던 우분투는 files/linuxfs.install-old 에 남아 있어요)
+io/github/gjaku1031/pocketop/guest/GuestState.java	 그대로, 
+io/github/gjaku1031/pocketop/guest/GuestTar.java	 로 끝났어요. 자세한 것은 Claude 에게 '앱 로그 봐 줘' 라고 하세요
+io/github/gjaku1031/pocketop/guest/GuestTar.java	(로그 없음)
+io/github/gjaku1031/pocketop/guest/GuestTar.java	tar 가 
+io/github/gjaku1031/pocketop/guest/GuestTar.java	tar 를 기다리다 멈춤
+io/github/gjaku1031/pocketop/guest/GuestTar.java	우분투를 묶지 못했어요
+io/github/gjaku1031/pocketop/guest/GuestTar.java	우분투를 풀지 못했어요
+io/github/gjaku1031/pocketop/guest/LinuxRuntime.java	# Pocketop: im-config profile 훅 대신 (LinuxRuntime.quietImConfigProfile, F-21)\n
+io/github/gjaku1031/pocketop/guest/TarExtract.java	, 건너뜀 
+io/github/gjaku1031/pocketop/guest/TarExtract.java	, 둔 것 
+io/github/gjaku1031/pocketop/guest/TarExtract.java	pax 헤더 길이가 맞지 않음
+io/github/gjaku1031/pocketop/guest/TarExtract.java	pax 헤더를 읽지 못함
+io/github/gjaku1031/pocketop/guest/TarExtract.java	rootfs 밖으로 나가는 경로: 
+io/github/gjaku1031/pocketop/guest/TarExtract.java	tar 가 끝 표시 없이 끊김
+io/github/gjaku1031/pocketop/guest/TarExtract.java	tar 가 중간에 끊김
+io/github/gjaku1031/pocketop/guest/TarExtract.java	tar 가 중간에 끊김: 
+io/github/gjaku1031/pocketop/guest/TarExtract.java	tar 항목 이름에 '..': 
+io/github/gjaku1031/pocketop/guest/TarExtract.java	tar 헤더 체크섬이 맞지 않음
+io/github/gjaku1031/pocketop/guest/TarExtract.java	tar 헤더가 중간에 끊김
+io/github/gjaku1031/pocketop/guest/TarExtract.java	tar 확장 헤더가 너무 큼: 
+io/github/gjaku1031/pocketop/guest/TarExtract.java	tar 확장 헤더가 중간에 끊김
+io/github/gjaku1031/pocketop/guest/TarExtract.java	모르는 tar 항목 종류 '
+io/github/gjaku1031/pocketop/guest/TarExtract.java	쓴 것 
+io/github/gjaku1031/pocketop/guest/TarExtract.java	폴더 자리에 파일이 있음: 
+io/github/gjaku1031/pocketop/guest/Trees.java	지우다 멈춤: 
+io/github/gjaku1031/pocketop/guest/Trees.java	지우지 못함 (
+io/github/gjaku1031/pocketop/guest/Trees.java	지울 수 없는 경로: 
+io/github/gjaku1031/pocketop/gui/AudioOut.java	USB 오디오
+io/github/gjaku1031/pocketop/gui/AudioOut.java	도크
+io/github/gjaku1031/pocketop/gui/AudioOut.java	블루투스
+io/github/gjaku1031/pocketop/gui/AudioOut.java	블루투스 LE
+io/github/gjaku1031/pocketop/gui/AudioOut.java	외장 모니터 (HDMI)
+io/github/gjaku1031/pocketop/gui/AudioOut.java	유선 이어폰
+io/github/gjaku1031/pocketop/gui/AudioOut.java	출력 
+io/github/gjaku1031/pocketop/gui/AudioOut.java	폰 스피커
+io/github/gjaku1031/pocketop/gui/GuiLink.java	 (off | on [오프셋us] | commit [오프셋us] | raw [초] [기다림초])
+io/github/gjaku1031/pocketop/gui/GuiLink.java	 (raw [초 1~
+io/github/gjaku1031/pocketop/gui/GuiLink.java	] [기다림초 0~
+io/github/gjaku1031/pocketop/gui/GuiLink.java	모니터 Surface 가 생기면 보냄 (데스크탑을 띄우면): 
+io/github/gjaku1031/pocketop/gui/GuiLink.java	모르는 값: 
+io/github/gjaku1031/pocketop/gui/GuiLink.java	모르는 값: 
+io/github/gjaku1031/pocketop/gui/GuiLink.java	보냄: 
+io/github/gjaku1031/pocketop/gui/GuiLink.java	보냄: 
+io/github/gjaku1031/pocketop/gui/GuiLink.java	연결되면 보냄: 
+io/github/gjaku1031/pocketop/gui/GuiLink.java	연결되면 보냄: 
+io/github/gjaku1031/pocketop/gui/GuiService.java	 source_properties='device.description=\"Pocketop 마이크\"' format=s16le rate=
+io/github/gjaku1031/pocketop/gui/GuiService.java	# Pocketop: 게스트 소리 → 파이프 → 앱(AudioTrack) → 고른 스피커\n
+io/github/gjaku1031/pocketop/gui/OutputRefresh.java	Hz, 게스트에 알린 
+io/github/gjaku1031/pocketop/gui/OutputRefresh.java	바라는 
+io/github/gjaku1031/pocketop/herdr/GuestAlerts.java	거절\n
+io/github/gjaku1031/pocketop/herdr/GuestAlerts.java	받음\n
+io/github/gjaku1031/pocketop/herdr/GuestAlerts.java	틀린 줄\n
+io/github/gjaku1031/pocketop/herdr/GuestHerdr.java	 를 고치지 못했어요
+io/github/gjaku1031/pocketop/herdr/GuestHerdr.java	 폴더를 만들지 못했어요
+io/github/gjaku1031/pocketop/herdr/GuestHerdr.java	herdr 를 받지 못했어요 (GitHub 응답 
+io/github/gjaku1031/pocketop/herdr/GuestHerdr.java	herdr 설정에 터미널 알림 줄을 넣음
+io/github/gjaku1031/pocketop/herdr/GuestHerdr.java	~/.bashrc 에 herdr alias 블록을 씀
+io/github/gjaku1031/pocketop/herdr/GuestHerdr.java	~/.ssh/config 의 예전 Pocketop 블록을 지움
+io/github/gjaku1031/pocketop/herdr/GuestHerdr.java	받은 herdr 에 실행 권한을 주지 못했어요
+io/github/gjaku1031/pocketop/herdr/GuestHerdr.java	우분투가 아직 설치되지 않았어요. 개발 VM 에서 adb 로 설치해 주세요 (docs/DEBUGGING.md '우분투 설치')
+io/github/gjaku1031/pocketop/herdr/GuestHerdr.java	우분투의 
+io/github/gjaku1031/pocketop/herdr/GuestHerdr.java	우분투의 
+io/github/gjaku1031/pocketop/herdr/GuestHerdr.java	우분투의 ~/.local/bin 폴더를 만들지 못했어요
+io/github/gjaku1031/pocketop/herdr/GuestHerdr.java	우분투의 ~/.local/bin/herdr 를 넣지 못했어요
+io/github/gjaku1031/pocketop/herdr/HerdrGuestText.java	# <<< Deck 터미널 머신
+io/github/gjaku1031/pocketop/herdr/HerdrGuestText.java	# <<< Deck: herdr 대상
+io/github/gjaku1031/pocketop/herdr/HerdrGuestText.java	# >>> Deck 터미널 머신
+io/github/gjaku1031/pocketop/herdr/HerdrGuestText.java	# >>> Deck: herdr alias (Deck 이 고쳐 씀) >>>
+io/github/gjaku1031/pocketop/herdr/HerdrGuestText.java	# >>> Deck: herdr 대상
+io/github/gjaku1031/pocketop/herdr/HerdrGuestText.java	# ~/.ssh/config 의 Host 이름마다 alias <이름>='deck-herdr <이름>' (같은 이름의 명령이 있으면 건너뜀)\n
+io/github/gjaku1031/pocketop/input/HangulComposer.java	\0ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄱㅅ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄳ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄴㅈ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄴㅎ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄵ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄶ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄹㄱ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄹㅁ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄹㅂ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄹㅅ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄹㅌ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄹㅍ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄹㅎ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄺ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄻ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄼ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄽ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄾ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㄿ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅀ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅂㅅ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔㅁㄴㅇㄹㅎㅗㅓㅏㅣㅋㅌㅊㅍㅠㅜㅡ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅃㅉㄸㄲㅆㅛㅕㅑㅒㅖㅁㄴㅇㄹㅎㅗㅓㅏㅣㅋㅌㅊㅍㅠㅜㅡ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅄ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅗㅏ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅗㅐ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅗㅣ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅘ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅙ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅚ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅜㅓ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅜㅔ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅜㅣ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅝ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅞ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅟ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅡㅣ
+io/github/gjaku1031/pocketop/input/HangulComposer.java	ㅢ
+io/github/gjaku1031/pocketop/input/MouseCircle.java	 이하
+io/github/gjaku1031/pocketop/input/MouseCircle.java	 이하
+io/github/gjaku1031/pocketop/input/MouseCircle.java	px 이하
+io/github/gjaku1031/pocketop/input/MouseCircle.java	px, 초당 
+io/github/gjaku1031/pocketop/input/MouseCircle.java	바퀴
+io/github/gjaku1031/pocketop/input/MouseCircle.java	반지름은 0 넘고 
+io/github/gjaku1031/pocketop/input/MouseCircle.java	초, 반지름 
+io/github/gjaku1031/pocketop/input/MouseCircle.java	초는 0 넘고 
+io/github/gjaku1031/pocketop/input/MouseCircle.java	초당 바퀴는 0 넘고 
+io/github/gjaku1031/pocketop/input/MouseController.java	진짜 마우스
+io/github/gjaku1031/pocketop/input/MouseLag.java	 (같은 합성 
+io/github/gjaku1031/pocketop/input/MouseLag.java	 (진짜 
+io/github/gjaku1031/pocketop/input/MouseLag.java	 | latch: 트랜잭션 완료 소식의 집힌 시각 (같은 값 = 같은 합성, 0 = 모름) · ack: 소식을 받은 때 · fence: v 신호됨 · n 없음 · i 닫힘 · p 신호 안 됨 · e 실패 · - 소식 없음
+io/github/gjaku1031/pocketop/input/MouseLag.java	 | path: L 커서 레이어 · O 오버레이(모니터 창) · - 커서 갱신 없음 | how: D fence 를 직접 받음 · S 앞 표본과 같은 합성 · ? 못 잼 · - 재지 않음
+io/github/gjaku1031/pocketop/input/MouseLag.java	 | x y: 이동 뒤의 Pocketop 커서 자리 (모니터 px, 없으면 -) · drawn: 그린 자리 = x y, target: 0 (커서 예측을 뺀 뒤로 옛 기록과 열만 맞춘다, #256)
+io/github/gjaku1031/pocketop/input/MouseLag.java	 | 내보냄→모니터 표시 
+io/github/gjaku1031/pocketop/input/MouseLag.java	 | 받음→내보냄 
+io/github/gjaku1031/pocketop/input/MouseLag.java	 | 사건→받음 
+io/github/gjaku1031/pocketop/input/MouseLag.java	 · 못 잼 
+io/github/gjaku1031/pocketop/input/MouseLag.java	 · 원 그리기 
+io/github/gjaku1031/pocketop/input/MouseLag.java	# real: 1 진짜 마우스 · 0 원 그리기 · 3 버튼이 바뀜 (batch 칸 = 바뀐 뒤의 버튼 상태, x y = 클릭이 간 자리)
+io/github/gjaku1031/pocketop/input/MouseLag.java	# 기록 %.1f초, 이동 %d (진짜 %d · 원 그리기 %d), 상한을 넘겨 버린 이동 %d
+io/github/gjaku1031/pocketop/input/MouseLag.java	# 조건: 
+io/github/gjaku1031/pocketop/input/MouseLag.java	), 표시 시각 잰 것 
+io/github/gjaku1031/pocketop/input/MouseLag.java	, 버튼 바뀜 
+io/github/gjaku1031/pocketop/input/MouseLag.java	, 상한을 넘겨 버린 이동 
+io/github/gjaku1031/pocketop/input/MouseLag.java	→모니터 표시 
+io/github/gjaku1031/pocketop/input/MouseLag.java	받음
+io/github/gjaku1031/pocketop/input/MouseLag.java	사건
+io/github/gjaku1031/pocketop/input/MouseLag.java	이동 
+io/github/gjaku1031/pocketop/input/MouseLag.java	이동 0 — 기록하는 동안 마우스가 움직이지 않았다 (마우스 잡기가 켜져 있나, 원 그리기를 같이 보냈나)
+io/github/gjaku1031/pocketop/input/MouseLag.java	평균 %.1f · 최대 %.1f ms
+io/github/gjaku1031/pocketop/input/MouseLag.java	표본 없음
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	 (게스트에서는 /sdcard/Download/Pocketop/). 비밀번호를 잊으면 풀 수 없어요
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	 에서 가져왔어요. Pocketop 을 다시 띄웠어요
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	 의 비밀번호
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	Pocketop 백업 가져오기
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	Pocketop 백업 내보내기
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	Pocketop 백업 파일(.deckbak)에서 설정·앱 파일·우분투를 가져온다: 지금 우분투와 설정이 백업의 것으로 바뀌고 Pocketop 이 다시 뜬다. 
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	같은 비밀번호를 한 번 더
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	끝까지 풀어 확인한 뒤에야 바꾸므로 실패하면 지금 것이 그대로 남는다. 비밀번호는 폰 알림의 답장 칸으로 받는다.
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	두 번 넣은 비밀번호가 달라 내보내지 않았어요. 다시 불러 주세요
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	몇 분 걸리고 우분투 데스크탑은 꺼진다. 비밀번호는 여기 인자로 받지 않는다: 폰 알림의 답장 칸에 사용자가 두 번 넣는다.
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	백업 가져오기
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	백업 비밀번호
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	백업 비밀번호 정하기
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	백업 비밀번호 한 번 더
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	백업 파일의 게스트 경로 (비우면 다운로드/Pocketop 의 가장 최근 백업)
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	백업을 가져왔어요
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	백업을 저장했어요: 
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	비밀번호는 
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	비밀번호를 받지 못해 가져오지 않았어요
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	비밀번호를 받지 못해 내보내지 않았어요
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	새 비밀번호 (
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	설정·앱 파일(문라이트 페어링 키 등)·우분투 전체를 비밀번호로 암호화한 파일 하나로 폰의 다운로드/Pocketop 폴더에 내보낸다 (게스트에서는 /sdcard/Download/Pocketop/). 
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	자 이상, 잊으면 못 풀어요)
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	자 이상이어야 해요. 다시 불러 주세요
+io/github/gjaku1031/pocketop/mcp/BackupCommands.java	폰 알림에서 백업 비밀번호를 기다려요
+io/github/gjaku1031/pocketop/mcp/Call.java	 은 true 또는 false 여야 해요: 
+io/github/gjaku1031/pocketop/mcp/Call.java	 은 정수여야 해요: 
+io/github/gjaku1031/pocketop/mcp/Commands.java	  [예약]
+io/github/gjaku1031/pocketop/mcp/Commands.java	  [오래 걸림]
+io/github/gjaku1031/pocketop/mcp/Commands.java	  [폰 허용]
+io/github/gjaku1031/pocketop/mcp/Commands.java	 (명령 목록은 deck \"help\")
+io/github/gjaku1031/pocketop/mcp/Commands.java	 (폰 알림에 답장)
+io/github/gjaku1031/pocketop/mcp/Commands.java	 (폰 알림에서 허용)
+io/github/gjaku1031/pocketop/mcp/Commands.java	 — 인자가 너무 많아요: 
+io/github/gjaku1031/pocketop/mcp/Commands.java	 을(를) 하지 못했어요
+io/github/gjaku1031/pocketop/mcp/Commands.java	 이 없어요
+io/github/gjaku1031/pocketop/mcp/Commands.java	' 을(를) 하려고 해요.
+io/github/gjaku1031/pocketop/mcp/Commands.java	: 그만뒀어요
+io/github/gjaku1031/pocketop/mcp/Commands.java	: 몸통 없음
+io/github/gjaku1031/pocketop/mcp/Commands.java	: 폰 알림에서 허용하지 않아 하지 않았어요 (거절했거나 
+io/github/gjaku1031/pocketop/mcp/Commands.java	Claude 가 '
+io/github/gjaku1031/pocketop/mcp/Commands.java	같은 이름의 명령: 
+io/github/gjaku1031/pocketop/mcp/Commands.java	모르는 명령: 
+io/github/gjaku1031/pocketop/mcp/Commands.java	분 안에 답이 없었어요)
+io/github/gjaku1031/pocketop/mcp/Commands.java	쓰는 법: 
+io/github/gjaku1031/pocketop/mcp/Commands.java	쓰는 법: 
+io/github/gjaku1031/pocketop/mcp/Commands.java	쓰는 법: deck \"<명령> <인자…>\" — 명령 목록은 deck \"help\"
+io/github/gjaku1031/pocketop/mcp/Commands.java	폰 알림에서 '허용' 을 기다려요: 
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	 Pocketop 을 다시 띄웠어요
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	 로 바꿨어요 (되돌리기: settings_reset termFont)
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	 바이트)
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	Pocketop 설정과 문라이트 설정(화질·페어링한 PC 기록)을 JSON 파일 하나로 쓴다 (토큰·ssh 키는 담지 않는다). path 는 게스트 경로 (폰 저장소는 /sdcard/…).
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	ghostty·kitty 색 테마 파일(background·foreground 가 있는 글)을 가져와 바로 그 테마로 바꾼다. 고르기는 settings_set termTheme <이름>.
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	settings_export 로 만든 파일에서 설정을 가져온다: 지금 설정을 파일의 것으로 바꾸고 Pocketop 을 다시 띄운다 (터미널·ssh 연결이 끊긴다). 
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	글꼴 파일(ttf·otf)을 터미널 글꼴로 가져와 바로 그 글꼴로 바꾼다 (설정 termFont = file). 고정폭 글꼴이어야 글자가 맞는다.
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	글꼴 파일의 게스트 경로
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	색 테마를 가져와 바꿨어요: 
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	설정 가져오기
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	설정 가져오기
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	설정 내보내기
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	설정을 내보냈어요: 
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	쓸 파일의 게스트 경로 (예: ~/deck-settings.json)
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	이 Pocketop 이 읽을 수 없는 값은 버리고 알린다.
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	읽을 파일의 게스트 경로
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	터미널 글꼴 가져오기
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	터미널 글꼴을 
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	터미널 색 테마 가져오기
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	테마 이름 (비우면 '가져온 테마 N')
+io/github/gjaku1031/pocketop/mcp/FileCommands.java	테마 파일의 게스트 경로
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	 끝. 
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	 실패: 
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	: 기다리기를 그만뒀어요. 일은 계속 돌아요 (ubuntu_status 로 봐요)
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	: 이미 다른 설치 일이 돌고 있어요 (
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	\n로그 끝:\n
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	true = 홈을 지킨다 (다시 설치), false = 전부 지운다 (초기화)
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	게스트 우분투를 Pocketop 이 바라는 판으로 맞춘다 (deck-guest-setup 을 다시 돌린다: 필수 패키지·로캘). 몇 분 걸린다. 
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	게스트 우분투를 공식 base 에서 새로 깐다 (1단계 다시, 0.7 GB 받음). keep_home=true 면 /home/ubuntu(파일·ssh 키·Claude 설정)는 새 우분투로 옮기고 
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	게스트 우분투의 설치 상태: 우분투 base 판, 게스트 판(적용된 것/Pocketop 이 바라는 것 — 다르면 갱신이 필요하다), 데스크탑, 지금 도는 설치 일.
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	게스트 프로그램이 모두 멈추므로 이 세션도 끝난다. 데스크탑은 그 뒤 ubuntu_desktop_install 로 다시 깐다.
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	깔아 둔 패키지·데스크탑은 사라진다. keep_home=false 는 초기화: 홈까지 전부 지운다. 
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	쓰던 파일·홈은 그대로다. 게스트 판이 Pocketop 이 바라는 판보다 낮을 때(ubuntu_status) 쓴다.
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	우분투 갱신
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	우분투 갱신
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	우분투 교체
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	우분투 다시 설치 (홈 유지)
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	우분투 데스크탑 설치
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	우분투 데스크탑 설치
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	우분투 데스크탑(KDE Plasma, 2단계)을 받아 깐다. 4.6 GB 쯤 받고 수십 분 걸린다. 끊긴 설치는 이어서 한다.
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	우분투 상태
+io/github/gjaku1031/pocketop/mcp/GuestCommands.java	우분투 초기화 (홈까지 지움)
+io/github/gjaku1031/pocketop/mcp/GuestPath.java	경로가 비어 있어요
+io/github/gjaku1031/pocketop/mcp/Jobs.java	 을(를) 예약했어요. 곧 시작해요 — 이 세션이 끊길 수 있어요. 결과는 deck_status 의 '마지막 예약한 일' 로 봐요
+io/github/gjaku1031/pocketop/mcp/Jobs.java	 을(를) 하지 못했어요
+io/github/gjaku1031/pocketop/mcp/Jobs.java	). update_status 로 봐 주세요
+io/github/gjaku1031/pocketop/mcp/Jobs.java	: 앞서 예약한 일이 아직 돌고 있어요 (
+io/github/gjaku1031/pocketop/mcp/Jobs.java	곧 시작해요
+io/github/gjaku1031/pocketop/mcp/Jobs.java	끝
+io/github/gjaku1031/pocketop/mcp/Jobs.java	끝나기 전에 Pocketop 이 다시 떴어요 (마지막 진행: 
+io/github/gjaku1031/pocketop/mcp/Jobs.java	설치되지 않았어요 (지금 판 
+io/github/gjaku1031/pocketop/mcp/Jobs.java	설치했어요 (판 
+io/github/gjaku1031/pocketop/mcp/Jobs.java	실패
+io/github/gjaku1031/pocketop/mcp/Jobs.java	예약됨
+io/github/gjaku1031/pocketop/mcp/Jobs.java	하는 중
+io/github/gjaku1031/pocketop/mcp/Jobs.java	하는 중
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	 (남에게 보내기 전에 열어 보고 지울 것은 지워 주세요)
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	(앞의 
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	, 최대 
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	. 비밀 값은 가려져 나온다.
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	: 파일이 아직 없음)
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	MCP 서버·명령
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	Pocketop 앱 전체 (logcat)
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	Pocketop 업데이트
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	Pocketop 의 로그 끝부분을 읽는다. source: 
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	grep 정규식을 읽지 못했어요: 
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	기록이 없어요 (
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	기록이 없어요 (
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	기준 화면
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	끝에서 몇 줄 (기본 
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	데스크탑 앱 출력 파일 (KWin·plasmashell·Chrome)
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	로그 내보내기
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	로그 읽기
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	로그 종류
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	로그를 저장했어요: 
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	모르는 로그 종류: 
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	문라이트 기록 파일 (연결·10초 통계·끊김, 지금 파일의 끝 — 앞 파일은 stream.log.1)
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	문라이트 스트림 (logcat, 최근 것만)
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	우분투 데스크탑·컴포지터·소리 (logcat)
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	우분투 설치·갱신 로그 파일
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	이 정규식이 든 줄만
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	줄은 생략 — lines 를 늘리거나 grep 으로 좁히세요)\n
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	진단용 로그 파일 하나(Pocketop 판·기기, logcat, 데스크탑 로그 끝)를 폰의 다운로드/Pocketop 폴더에 만든다. 게스트에서는 /sdcard/Download/Pocketop/ 에 보인다.
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	컴포지터 통계 파일 (10초마다 stats·pace)
+io/github/gjaku1031/pocketop/mcp/LogCommands.java	폰 터미널·herdr 준비·키 갈래
+io/github/gjaku1031/pocketop/mcp/McpServer.java	 (Claude Code 창에서 확인)
+io/github/gjaku1031/pocketop/mcp/McpServer.java	 (폰 알림에 답장)
+io/github/gjaku1031/pocketop/mcp/McpServer.java	 (폰 알림에서 허용)
+io/github/gjaku1031/pocketop/mcp/McpServer.java	 [예약: 바로 답하고 조금 뒤에 실행돼요. 이 세션이 끊길 수 있어요. 결과는 deck_status 의 '마지막 예약한 일'.]
+io/github/gjaku1031/pocketop/mcp/McpServer.java	 [위험: 폰 알림에서 '허용' 을 눌러야 실행돼요. 사용자에게 폰을 보라고 알리세요.]
+io/github/gjaku1031/pocketop/mcp/McpServer.java	 을(를) 하지 못했어요: Pocketop 안의 오류예요 (앱 로그를 봐 주세요)
+io/github/gjaku1031/pocketop/mcp/McpServer.java	 이 예외로 끝남
+io/github/gjaku1031/pocketop/mcp/McpServer.java	: 그만뒀어요
+io/github/gjaku1031/pocketop/mcp/McpServer.java	: 확인을 기다리던 부름이 이미 끝났어요 (시간이 넘었거나 Pocketop 이 다시 떴어요). 처음부터 다시 불러 주세요
+io/github/gjaku1031/pocketop/mcp/McpServer.java	JSON 을 읽지 못함
+io/github/gjaku1031/pocketop/mcp/McpServer.java	명령 
+io/github/gjaku1031/pocketop/mcp/McpServer.java	서버 안의 오류
+io/github/gjaku1031/pocketop/mcp/McpServer.java	요청 실패 
+io/github/gjaku1031/pocketop/mcp/McpSocket.java	 글자를 넘음
+io/github/gjaku1031/pocketop/mcp/McpSocket.java	옛 소켓 파일을 지우지 못함
+io/github/gjaku1031/pocketop/mcp/McpSocket.java	한 줄이 
+io/github/gjaku1031/pocketop/mcp/McpStatus.java	 외 
+io/github/gjaku1031/pocketop/mcp/McpStatus.java	Claude 가 입력을 기다려요: 
+io/github/gjaku1031/pocketop/mcp/McpStatus.java	건
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	 (다음 연결부터)
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	 — 있는 키: 
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	 에 넣을 수 없는 값: 
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	 을 넣으세요. 5분 기다려요
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	 이었어요. 결과: 
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	(기본)
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	(기본)
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	(기본)
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	:47990 → PIN)에 PIN 
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	PC 세션 끝내기
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	PC 의 Apollo·Sunshine 웹 화면(https://
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	PC 이름·주소·UUID (moonlight_status 의 목록)
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	PIN 은 
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	\n\n스트림 PC:\n
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	\n\n화질 설정 (moonlight_set):\n
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	address 가 필요해요
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	remove(더한 주소 빼기) · set(처음 주소 바꾸기, 끊은 뒤에).
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	value 를 비우면 기본값으로. 다음 연결부터 적용된다.
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	고른 스트림 PC 에서 돌고 있는 스트림 세션(PC 의 앱)을 끝낸다. 스트림에 붙어 있으면 먼저 끊긴다.
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	고른 스트림 PC 의 주소들을 보거나 바꾼다. action: list(지금 주소들) · add(다른 주소 더하기: 같은 PC 의 tailnet 주소 등) · 
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	모르는 action: 
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	모르는 스트림 PC: 
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	모르는 화질 설정: 
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	문라이트 
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	문라이트 상태
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	문라이트 스트림의 상태(붙음·끊김), 페어링한 스트림 PC 목록과 고른 PC, 화질 설정의 지금 값.
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	문라이트 화질 바꾸기
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	문라이트 화질 설정 하나를 바꾼다 (해상도 res, fps, 비트레이트 bitrate, 코덱 codec 등 — 키와 넣을 수 있는 값은 moonlight_status). 
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	사용자가 PC 의 웹 화면(https://<PC>:47990 → PIN)에 그 PIN 을 넣을 때까지 5분 기다린다. 사용자에게 PIN 을 알려 준다.
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	새 값 (비우면 기본값)
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	설정 키 (moonlight_status 의 화질 설정)
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	스트림 PC 주소
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	스트림 PC 주소[:포트] (IP·이름)
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	스트림 PC 지우기
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	스트림 PC 페어링
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	스트림 PC(Apollo·Sunshine)와 페어링한다. Pocketop 이 PIN 을 만들어 이 도구의 진행 글과 폰 문라이트 페이지에 보인다: 
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	주소[:포트] (list 는 필요 없음)
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	주소에 빈칸을 넣을 수 없어요
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	주소에 빈칸을 넣을 수 없어요
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	페어링을 그만뒀어요
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	페어링한 스트림 PC 를 Pocketop 의 목록에서 지운다 (PC 쪽 기기 목록은 PC 의 Apollo·Sunshine 웹 화면에서 지운다). 붙어 있던 PC 면 끊는다.
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	페어링했어요
+io/github/gjaku1031/pocketop/mcp/MoonlightCommands.java	할 일
+io/github/gjaku1031/pocketop/mcp/PacesetterCommands.java	Pocketop 을 이 폰의 무선 디버깅에 페어링한다 (기준 화면을 걸려면 한 번 필요). 폰에 '코드 입력' 알림이 뜨고 개발자 옵션이 열린다: 
+io/github/gjaku1031/pocketop/mcp/PacesetterCommands.java	기다리기를 그만뒀어요. 알림에 코드를 넣으면 페어링은 이어져요
+io/github/gjaku1031/pocketop/mcp/PacesetterCommands.java	기준 화면 다시 걸기
+io/github/gjaku1031/pocketop/mcp/PacesetterCommands.java	기준 화면 상태
+io/github/gjaku1031/pocketop/mcp/PacesetterCommands.java	기준 화면(안드로이드가 박자를 맞추는 화면)이 모니터인지, 아니면 왜 아닌지와 할 일. 켜기·끄기는 settings_set pacesetter on|off.
+io/github/gjaku1031/pocketop/mcp/PacesetterCommands.java	기준 화면을 모니터로 지금 다시 건다 (모니터를 꽂을 때마다 저절로 걸지만 실패했을 때). 결과 상태를 돌려준다.
+io/github/gjaku1031/pocketop/mcp/PacesetterCommands.java	무선 디버깅 켜기 알림
+io/github/gjaku1031/pocketop/mcp/PacesetterCommands.java	무선 디버깅 페어링
+io/github/gjaku1031/pocketop/mcp/PacesetterCommands.java	사용자가 무선 디버깅 > '페어링 코드로 기기 페어링' 을 연 채로 그 알림의 답장 칸에 6자리 코드를 넣는다. 코드는 여기 인자로 받지 않는다.
+io/github/gjaku1031/pocketop/mcp/PacesetterCommands.java	폰 알림 '코드 입력' 에 페어링 코드 6자리를 기다려요
+io/github/gjaku1031/pocketop/mcp/PacesetterCommands.java	폰에 '무선 디버깅을 켜 주세요' 알림을 띄운다 (폰을 다시 켜면 무선 디버깅이 꺼진다). 사용자가 알림을 눌러 개발자 옵션에서 켜면 바로 다시 건다.
+io/github/gjaku1031/pocketop/mcp/PacesetterCommands.java	폰에 알림을 띄웠어요. 사용자가 눌러 무선 디버깅을 켜면 기준 화면을 바로 다시 걸어요
+io/github/gjaku1031/pocketop/mcp/PhonePrompts.java	 허용?
+io/github/gjaku1031/pocketop/mcp/PhonePrompts.java	Claude 의 확인 요청
+io/github/gjaku1031/pocketop/mcp/PhonePrompts.java	거절
+io/github/gjaku1031/pocketop/mcp/PhonePrompts.java	그만
+io/github/gjaku1031/pocketop/mcp/PhonePrompts.java	이 알림의 '입력' 을 눌러 넣어 주세요. 값은 Pocketop 안에서만 쓰고 Claude 에게 가지 않아요.
+io/github/gjaku1031/pocketop/mcp/PhonePrompts.java	입력
+io/github/gjaku1031/pocketop/mcp/PhonePrompts.java	폰 알림이 꺼져 있어 물을 수 없어요. 안드로이드 설정 → 앱 → Pocketop → 알림을 켜 주세요
+io/github/gjaku1031/pocketop/mcp/PhonePrompts.java	허용
+io/github/gjaku1031/pocketop/mcp/Reply.java	모르는
+io/github/gjaku1031/pocketop/mcp/Reply.java	실패:
+io/github/gjaku1031/pocketop/mcp/Reply.java	실패: 
+io/github/gjaku1031/pocketop/mcp/Reply.java	쓰는 법:
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	 (기본값 
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	 (기본값)
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	 (정수)
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	 | 커스텀: 
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	 — 받은 값: 
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	 — 있는 키: 
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	 — 있는 테마: 
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	 → 기본값 
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	 이에요: 
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	 정수
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	(모니터 글자 크기)
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	) 에 넣을 수 있는 값: 
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	) 은 
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	) 은 숫자여야 해요: 
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	Pocketop 설정 하나를 바꾼다. 바로 화면에 반영된다. 넣을 수 있는 값은 settings_get 으로 본다. 되돌리려면 settings_reset.
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	Pocketop 설정 하나의 지금 값·기본값·넣을 수 있는 값.
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	Pocketop 설정을 기본값으로 되돌린다. key 를 주면 그 설정만, 안 주면 모든 설정을 (문라이트 PC 는 그대로).
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	Pocketop 설정의 모든 키와 지금 값·기본값·넣을 수 있는 값을 보여 준다. 설정을 바꾸기 전에 먼저 부른다.
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	개: 
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	고른 글꼴 파일이 아직 없어요. 먼저 font_import 로 ttf·otf 파일을 가져오세요
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	기본값으로 되돌린 설정 
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	모든 설정이 이미 기본값이에요
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	모르는 색 테마: 
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	모르는 설정 키: 
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	새 값 (숫자는 숫자 그대로, 선택 항목은 값 이름)
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	설정 기본값으로
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	설정 목록
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	설정 바꾸기
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	설정 보기
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	설정 키
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	설정 키 (settings_list 의 키)
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	설정 키 (비우면 전부)
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	터미널 색 테마
+io/github/gjaku1031/pocketop/mcp/SettingsCommands.java	폰 터미널 글자 크기
+io/github/gjaku1031/pocketop/mcp/Skills.java	: SKILL.md 없음
+io/github/gjaku1031/pocketop/mcp/Skills.java	: frontmatter description 없음
+io/github/gjaku1031/pocketop/mcp/Skills.java	: frontmatter name 이 폴더 이름과 다름 (
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	). 설치는 update_install
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	). 설치는 update_install — Pocketop 이 다시 떠 세션이 끊겨요
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	GitHub 토큰 (github_pat_…)
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	GitHub 토큰(비공개 저장소의 Release 를 읽는 fine-grained 토큰)을 새로 넣는다. 토큰은 여기 인자로 주지 않는다: 
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	깔린 Pocketop 판, 새 버전이 있는지, 받기·설치 상태, 토큰이 있는지와 만료까지 남은 날.
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	받는 중 
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	받아 둔 새 Pocketop 판을 설치한다. 폰에 시스템 설치 확인 창이 뜨고(안 뜨면 Pocketop 알림 '눌러서 설치 확인' 을 누른다) 사용자가 '업데이트' 를 눌러야 한다. 
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	받아 둔 새 버전이 없어요 (먼저 update_download). 
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	받았어요 (판 
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	받을 새 버전이 없어요. 
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	받지 못했어요. 
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	분이 지났어요)
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	새 Pocketop 판의 APK 를 받아 둔다 (설치는 update_install). 새 버전이 있을 때만 (update_status).
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	설치 확인이 오지 않았어요. 
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	설치되면 Pocketop 이 다시 떠 터미널·데스크탑 세션이 끊긴다. 먼저 사용자에게 그 사실을 알린다.
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	설치하지 않았어요 (취소했거나 실패). 
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	업데이트 받기
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	업데이트 상태
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	업데이트 설치
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	업데이트 설치
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	업데이트 토큰 넣기
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	업데이트 토큰 넣기
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	업데이트 토큰 지우기
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	업데이트 확인
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	이미 받아 뒀어요 (판 
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	저장된 GitHub 토큰을 지운다. 비공개 저장소면 그 뒤로 업데이트 확인이 '토큰 필요' 로 실패한다.
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	저장된 토큰이 없어요
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	최신 Pocketop 릴리스를 지금 확인한다 (평소에는 한 시간마다 저절로 확인한다).
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	토큰을 받지 못했어요 (폰 알림에서 넣지 않았거나 
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	토큰을 저장했어요. 
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	토큰을 지웠어요
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	폰 알림에서 토큰 입력을 기다려요
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	폰에 답장 칸이 있는 알림이 뜨고 사용자가 거기에 붙여 넣는다. 사용자에게 폰 알림을 보라고 알린다.
+io/github/gjaku1031/pocketop/mcp/UpdateCommands.java	폰에서 설치 확인을 기다려요 (판 
+io/github/gjaku1031/pocketop/media/BlockReasons.java	 권한 없음 — 설정에서 허용
+io/github/gjaku1031/pocketop/media/BlockReasons.java	마이크
+io/github/gjaku1031/pocketop/media/BlockReasons.java	카메라
+io/github/gjaku1031/pocketop/media/MediaInUse.java	마이크 무음
+io/github/gjaku1031/pocketop/media/MediaInUse.java	마이크 사용 중
+io/github/gjaku1031/pocketop/media/MediaInUse.java	카메라 꺼짐
+io/github/gjaku1031/pocketop/media/MediaInUse.java	카메라 꺼짐·마이크 무음
+io/github/gjaku1031/pocketop/media/MediaInUse.java	카메라 사용 중
+io/github/gjaku1031/pocketop/media/MediaInUse.java	카메라·마이크 사용 중
+io/github/gjaku1031/pocketop/media/MediaPermission.java	Pocketop: 카메라·마이크 권한이 필요해요
+io/github/gjaku1031/pocketop/media/MediaPermission.java	우분투 앱이 폰 카메라·마이크를 쓰려고 해요. 눌러서 허용해 주세요
+io/github/gjaku1031/pocketop/media/MediaPermission.java	카메라·마이크
+io/github/gjaku1031/pocketop/media/Mic.java	 (다음에 켤 때부터)
+io/github/gjaku1031/pocketop/media/Mic.java	 (바로)
+io/github/gjaku1031/pocketop/media/Mic.java	, 감시 
+io/github/gjaku1031/pocketop/media/Mic.java	, 막힘: 
+io/github/gjaku1031/pocketop/media/Mic.java	, 머리줄 [
+io/github/gjaku1031/pocketop/media/Mic.java	, 장치 
+io/github/gjaku1031/pocketop/media/Mic.java	\n고름: 
+io/github/gjaku1031/pocketop/media/Mic.java	끔
+io/github/gjaku1031/pocketop/media/Mic.java	마이크 
+io/github/gjaku1031/pocketop/media/Mic.java	마이크 고름: 
+io/github/gjaku1031/pocketop/media/Mic.java	마이크 장치 없음 — 데스크탑을 다시 켜 주세요
+io/github/gjaku1031/pocketop/media/Mic.java	무음
+io/github/gjaku1031/pocketop/media/Mic.java	쓰는 법: mic use <번호|mute> (번호는 gui \"mic\" 목록)
+io/github/gjaku1031/pocketop/media/Mic.java	쓰는 법: mic | mic use <번호|mute>
+io/github/gjaku1031/pocketop/media/Mic.java	켬
+io/github/gjaku1031/pocketop/media/MicChoice.java	(요청)
+io/github/gjaku1031/pocketop/media/MicChoice.java	USB 마이크
+io/github/gjaku1031/pocketop/media/MicChoice.java	고른 마이크 없음 — 폰 마이크
+io/github/gjaku1031/pocketop/media/MicChoice.java	기본
+io/github/gjaku1031/pocketop/media/MicChoice.java	도크 마이크
+io/github/gjaku1031/pocketop/media/MicChoice.java	라인 입력
+io/github/gjaku1031/pocketop/media/MicChoice.java	무음
+io/github/gjaku1031/pocketop/media/MicChoice.java	블루투스
+io/github/gjaku1031/pocketop/media/MicChoice.java	블루투스 LE
+io/github/gjaku1031/pocketop/media/MicChoice.java	유선 이어폰 마이크
+io/github/gjaku1031/pocketop/media/MicChoice.java	입력 
+io/github/gjaku1031/pocketop/media/MicChoice.java	폰 마이크
+io/github/gjaku1031/pocketop/media/MicChoice.java	폰 마이크
+io/github/gjaku1031/pocketop/media/MicIn.java	다른 앱이 마이크를 씀 — 마이크 꺼짐
+io/github/gjaku1031/pocketop/media/MicIn.java	다른 앱이 마이크를 씀 — 마이크 꺼짐
+io/github/gjaku1031/pocketop/media/MicIn.java	무음
+io/github/gjaku1031/pocketop/media/MicIn.java	무음
+io/github/gjaku1031/pocketop/media/MicIn.java	통화 중 — 마이크 꺼짐
+io/github/gjaku1031/pocketop/memory/MemoryKeeper.java	모니터 붙음
+io/github/gjaku1031/pocketop/memory/MemoryKeeper.java	분 주기
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	 (막혔을 수 있는 포트: 
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	 | 기록 폴더를 만들지 못함: 
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	 | 마지막 연결: 
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	 | 저지연 키: 
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	 | 최근 1초: 
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	 | 프레임마다의 기록: files/
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	 | 프레임마다의 기록을 쓰지 못함: 
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	 가 답하지 않아요: PC 세션 끝내기 시간 초과 (
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	 의 PC 세션을 끝내지 못했어요
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	 의 PC 세션을 끝냈어요
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	%.0f초에 한 장이 %s
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	%s %s | 붙어 있던 시간 %ds | 받음 %d 그림 %d 손실 %d (%.2f%%, %d번) | 망 나쁨 알림 %d번 | %s | %s
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	' 앱에 ID 가 없어 띄울 수 없어요
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	' 앱이 없어요 (있는 앱: 
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	). 폰 덱 문라이트 페이지의 '띄울 앱' 에서 고르세요
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 가 거절했어요
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 가 스트림을 끝냈어요
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 가 스트림을 시작하자마자 끝냈어요 (PC 화면·인코더 확인)
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 가 알려 준 '
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 가 화면을 변환하지 못했어요
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 세션 끝내기
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 세션을 끝내지 못했어요: 
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 세션을 끝내지 못했어요: 
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 와 연결을 맺지 못했어요
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 의 Apollo 에 '
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 클립보드: PC 가 주지 않음 (HTTP 
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 클립보드: 가져오지 못함 (까닭은 DeckMoonlight 로그)
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 클립보드: 받다가 오류 (까닭은 DeckMoonlight 로그)
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 클립보드: 붙어 있지 않아 가져오지 않음
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 클립보드: 스트림이 끊긴 뒤라 PC 가 주지 않음 (HTTP 403)
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PC 클립보드: 이 기기에 clipboard_read 권한이 없어 PC 가 주지 않음 (Apollo 의 기기 권한에서 켠다)
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	PIN 이 달라요
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	기록 폴더를 만들지 못함: 
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	끊음
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	남아 버린다
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	다른 기기가 시작한 PC 세션이라 끝낼 수 없어요
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	다른 기기가 페어링하는 중이에요
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	디코더 오류로 영상을 멈췄어요
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	모자라 박자가 빈다
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	분 안에 PC 에서 PIN 을 넣지 않았어요)
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	새 화면에 디코더를 만들지 못했어요
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	시간 초과 (
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	없음
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	연결 멈추기
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	연결 시간 초과 (
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	연결 없음
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	연결 없음 (프레임 흐름은 붙어 있는 동안만 적는다)
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	연결이 끊겼어요 (망이 끊겼거나 PC 가 끊었어요)
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	연결하지 못했어요: 
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	연결하지 못했어요: 
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	영상 프레임을 받지 못했어요
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	영상이 오지 않아요 (UDP 47998~48000 이 막혔는지 확인)
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	진행 중
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	초 안에 붙지 못했어요)
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	초)
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	키마다의 기록: files/
+io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java	키마다의 기록을 쓰지 못함: 
+io/github/gjaku1031/pocketop/moonlight/FramePacer.java	 | 늦음 받이 평균 %.1f ms · 가장 늦은 프레임 %.1f ms | 보냄→표시 예정 %.1f/%.1f ms(평균/최대)
+io/github/gjaku1031/pocketop/moonlight/FramePacer.java	 · 건너 이음 %d (당겨 놓음 %d) · 늦어서 밀림 %d (빈 박자 %d) · 버림 %d (넘침 %d · 당김 %d) · 박자 모름 %d · 박자 느림 %d
+io/github/gjaku1031/pocketop/moonlight/FramePacer.java	 표시되고 나머지는 SurfaceFlinger 가 버린다 (화면 주사율·앱 주사율 제한 확인)
+io/github/gjaku1031/pocketop/moonlight/FramePacer.java	자체 페이서 %d장 (박자 %.4f ms, 닿는 여유 %.1f ms, 늦음 받이 %.0f ms 부터): 보냄 %d · 새로 시작 %d
+io/github/gjaku1031/pocketop/moonlight/FramePacer.java	자체 페이서: 박자(%.2f Hz)가 스트림(%.2f fps)보다 느려 %d장을 시각표 없이 보냈다 — 박자마다 가장 새 것만
+io/github/gjaku1031/pocketop/moonlight/FrameTrace.java	 (흩어짐: 
+io/github/gjaku1031/pocketop/moonlight/FrameTrace.java	 | 넣음→내보냄 %.1f/%.1f ms(평균/최대), 화면으로 안 보냄 %d, 내보냄 긴 것 %d · 몰림 %d
+io/github/gjaku1031/pocketop/moonlight/FrameTrace.java	 — 화면 주사율로 보기엔 느림 (멈춘 화면의 재전송)
+io/github/gjaku1031/pocketop/moonlight/FrameTrace.java	% 미만)
+io/github/gjaku1031/pocketop/moonlight/FrameTrace.java	, 박자 %.3fms (%.3f Hz)%s
+io/github/gjaku1031/pocketop/moonlight/FrameTrace.java	PC 프레임 간격 %d개 가운데 %d%% 가 %.1fms 근처
+io/github/gjaku1031/pocketop/moonlight/FrameTrace.java	개 (모자람)
+io/github/gjaku1031/pocketop/moonlight/FrameTrace.java	번호가 이어진 PC 프레임 간격 
+io/github/gjaku1031/pocketop/moonlight/FrameTrace.java	프레임 흐름 %.1f초 %d장 | PC 간격 긴 것 %d | 받음 긴 것 %d · 몰림 %d
+io/github/gjaku1031/pocketop/moonlight/KeyTiming.java	꺼짐
+io/github/gjaku1031/pocketop/moonlight/KeyTiming.java	꺼짐 (moon \"keytime on\")
+io/github/gjaku1031/pocketop/moonlight/KeyTiming.java	켜짐
+io/github/gjaku1031/pocketop/moonlight/KeyTiming.java	켜짐, 아직 보낸 키 없음
+io/github/gjaku1031/pocketop/moonlight/KeyTiming.java	키 시각 %d번 (%s): 사건→받음 중앙 %.1f · 최대 %.1f ms | 받음→보냄 중앙 %.2f · 최대 %.2f ms
+io/github/gjaku1031/pocketop/moonlight/KeyTiming.java	키 시각: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	 (가까운 주소)
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	 (지금 PC: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	 (지금: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	 | 다음 연결: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	 | 모바일 데이터 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	 — 다시 붙는다
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	 머리줄에 알리지 않는다
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	 에 연결 중
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	 에 연결 중: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	 와 페어링했어요
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	 을 넣으세요
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	 의 PC 세션을 끝내는 중
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	 의 주소 (붙을 때 이 차례로 두드린다): 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	**** 을 넣으세요
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	: 간직한 주사율 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	:47990 의 PIN)에 PIN 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	Hz·적어 둔 값으로 붙는다 (기준 화면을 보세요)
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	PC 의 Apollo·Sunshine 웹 화면(https://
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	PC 커서 확인 시작 (결과는 로그 'PC 커서 확인:' 줄)
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	PC 클립보드: Apollo 가 아니라 가져오지 않음
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	PIN 은 숫자 4자리여야 해요
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	ms 기다림: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	꺼져 있어
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	끊은 뒤에 바꾸세요 (지금 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	끔
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	다 기다려도 몰라 모드의 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	다음 연결부터: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	더한 주소가 아니에요: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	떠 있음 (
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	모니터 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	모니터 박자를 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	모니터 앱이 문라이트가 아니에요
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	모니터 주사율을 재는 중
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	모니터를 기다리는 중
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	모니터를 몰라요 (문라이트 화면이 모니터에 뜬 적이 없어요)
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	모르는 명령: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	모름
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	분 안에 봄)
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	스트림 PC 가 없어요
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	스트림 PC 가 없어요. 먼저 페어링하세요
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	스트림 PC 가 없어요. 먼저 페어링하세요
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	스트림 PC 가 없어요. 먼저 페어링하세요
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	쓰는 법: address | address add <주소[:포트]> | address rm <주소[:포트]> | address <주소[:포트]> (처음 주소 바꾸기, 끊은 뒤에)
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	쓰는 법: keytime [on|off]
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	쓰는 법: pair <주소> <PIN 4자리>
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	쓰는 법: set <fps|bitrate|codec|ull|app|pacing|margin|slack|res> [값] (값을 비우면 기본으로)
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	쓰는 법: wifinap [seen]
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	쓸 수 없는 설정: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	없음
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	없음
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	연결을 끊었어요 (PC 세션은 남아 있어요)
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	와이파이 쉼 머리줄 글: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	와이파이 쉼: 모바일 데이터가 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	이미 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	이미 있는 주소예요: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	잰 박자 %.3fHz 로 붙는다
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	주사율을 맞추려 끝낸 PC 세션: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	주소 (다음 연결부터, 이 차례로 두드린다): 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	주소를 읽지 못했어요: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	주소를 읽지 못했어요: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	켜졌는지 몰라
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	켬
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	파일로 남기지 않음
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	페어링 실패: 
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	페어링을 그만뒀어요
+io/github/gjaku1031/pocketop/moonlight/MoonlightStream.java	페어링한 PC 가 아니에요: 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	 (Pocketop 이 띄운 세션만 안다: 다른 기기나 PC 쪽에서 다시 띄웠으면 모른다)
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	 (붙어 있던 스트림은 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	 (이어 붙은 PC 세션의 가상 디스플레이는 예전 주사율 그대로다)
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	 — PC 세션을 끝내고 다시 띄운다
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	 — 새로 띄운 세션도 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	 — 한 번 다시 띄운 뒤라 되풀이하지 않는다
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	% 안의 차이(같은 주사율의 mHz 차이, F-33)라 다시 띄우지 않는다. 맞추려면 moon \"quit\" 뒤 다시 붙는다
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	Hz 그대로다 (Apollo 는 이어 붙을 때 모드를 다시 걸지 않는다)
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	Hz 로 남아 있어 PC 세션을 끝내고 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 가 아니라 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 로 남아 있어 PC 세션을 끝내고 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 로 다시 띄워요
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 로 다시 띄워요
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 로 다시 띄워요
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 로 띄운 세션이라 이번 요청 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 로 띄웠다: 이번 요청 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 로 요청한 것)
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 로 요청했고 모니터는 지금 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 를 못 낸 PC 라 다시 띄우지 않는다 (moon \"quit\" 하면 잊는다)
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 를 못 낸 PC 라 다시 띄우지 않는다 (moon \"quit\" 하면 잊는다)
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 를 못 낸 PC 라 다시 띄우지 않는다 (moon \"quit\" 하면 잊는다)
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 를 받는다 — 새로 띄운 세션도 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 와 같은 갈래
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 와 달라 가상 디스플레이가 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	fps 쯤으로 보낸다 — 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	가상 디스플레이 주사율은 프레임 간격으로만 판정한다
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	모니터 주사율이 바뀌어 PC 세션을 끝내고 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	모니터 주사율이 바뀌었다: 스트림은 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	새로 띄운 PC 세션이라 PC 가 그 주사율을 못 낸다: 요청이 바뀔 때까지 다시 띄우지 않는다 (moon \"quit\" 하면 잊는다)
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	새로 띄운 세션도 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	스트림 PC 가 요청한 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	스트림 PC 의 화면이 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	스트림 PC 의 화면이 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	이어 붙은 PC 세션: Pocketop 이 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	이어 붙은 PC 세션: 띄울 때 요청한 fps 를 Pocketop 이 모른다(앱을 다시 깔았거나 다른 기기·PC 쪽에서 띄움) — 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	이어 붙은 PC 세션을 Pocketop 이 
+io/github/gjaku1031/pocketop/moonlight/RelaunchDecision.java	한 번 다시 띄운 뒤라 되풀이하지 않는다
+io/github/gjaku1031/pocketop/moonlight/StreamAudio.java	소리 %s, 묶음 %d 버림 %d underrun %d
+io/github/gjaku1031/pocketop/moonlight/StreamAudio.java	소리 페이지에서 바꿈
+io/github/gjaku1031/pocketop/moonlight/StreamAudio.java	시스템 기본
+io/github/gjaku1031/pocketop/moonlight/StreamAudio.java	시작
+io/github/gjaku1031/pocketop/moonlight/StreamAudio.java	아직 없음
+io/github/gjaku1031/pocketop/moonlight/StreamAudio.java	장치 꽂힘
+io/github/gjaku1031/pocketop/moonlight/StreamAudio.java	장치 빠짐
+io/github/gjaku1031/pocketop/moonlight/StreamFailure.java	 (코드 
+io/github/gjaku1031/pocketop/moonlight/StreamFailure.java	PC 가 요청을 거절했어요
+io/github/gjaku1031/pocketop/moonlight/StreamFailure.java	PC 가 응답하지 않아요 (PC 가 켜져 있고 Apollo·Sunshine 이 도는지, 같은 망·VPN 에 있는지 보세요)
+io/github/gjaku1031/pocketop/moonlight/StreamFailure.java	PC 가 이 기기를 모른다고 해요 (PC 쪽에서 지워졌으면 다시 페어링하세요)
+io/github/gjaku1031/pocketop/moonlight/StreamFailure.java	PC 가 제때 답하지 않았어요 (시간 초과)
+io/github/gjaku1031/pocketop/moonlight/StreamFailure.java	PC 와 주고받지 못했어요. 자세한 것은 Claude 에게 '앱 로그 봐 줘' 라고 하세요
+io/github/gjaku1031/pocketop/moonlight/StreamFailure.java	PC 의 Apollo 웹 화면 > Clients 에서 이 기기 권한(실행·입력)을 켜세요 (권한 없음)
+io/github/gjaku1031/pocketop/moonlight/StreamFailure.java	PC 의 답을 읽지 못했어요 (그 주소에 Apollo·Sunshine 이 도는지 보세요)
+io/github/gjaku1031/pocketop/moonlight/StreamFailure.java	PC 의 인증서가 페어링 때와 달라요 (PC 의 Apollo·Sunshine 을 다시 깔았으면 다시 페어링하세요)
+io/github/gjaku1031/pocketop/moonlight/StreamFailure.java	PC 주소 형식이 올바르지 않아요 (예: 192.
+io/github/gjaku1031/pocketop/moonlight/StreamFailure.java	그 이름의 PC 를 찾지 못했어요 (주소·이름을 확인하세요)
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	 (못 바꾼 키 
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	 (지금까지 
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	 | 눌린 키 
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	 | 보낸 키 
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	 버튼 
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	, 놓친 뗌 
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	PC 커서 확인 그만둠: 
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	PC 커서 확인: 
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	PC 커서 확인: 
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	PC 커서가 꺼져 있어 켰어요
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	PC 커서를 둘 자리를 몰라요: 마우스 잡기를 켠 뒤 다시 하세요
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	PC 커서를 켜도 영상에 커서가 없어요: 그 자리의 프로그램(게임 등)이 커서를 숨기고 있어요. 바탕화면 위에서 다시 하세요
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	PC 커서를 한 번 뒤집었어요 (다음에 붙을 때나 pccheck 로 다시 맞춰요)
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	끊음
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	마우스 상대 모드 | PC 커서 
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	마우스를 움직임
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	번)
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	새로 확인
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	손으로 뒤집음
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	수식키 — 기록만 바꿈
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	아직 못 봄
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	연결이 끝남
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	영상 없음
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	영상을 읽지 못해 알 수 없어요 (영상이 화면에 없거나 읽기 실패)
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	영상이 오는 동안에만 할 수 있어요
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	영상이 오는 동안에만 할 수 있어요
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	영상이 오지 않아 알 수 없어요 (PC 커서를 옮긴 뒤의 프레임이 없음)
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	이미 맞아요 (PC 커서 켬)
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	입력: 뗌을 놓친 
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	켜진 것을 봤음
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	키 — PC 에서 떼고 다시 누름
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	화면이 움직이는 중이라 알 수 없어요: 영상이 멈춘 곳(바탕화면 등)에 마우스를 두고 다시 하세요
+io/github/gjaku1031/pocketop/moonlight/StreamInput.java	확인을 그만뒀어요 (
+io/github/gjaku1031/pocketop/moonlight/StreamLog.java	돌리지 못함: 
+io/github/gjaku1031/pocketop/moonlight/StreamLog.java	지우지 못함: 
+io/github/gjaku1031/pocketop/moonlight/StreamLog.java	폴더를 만들지 못함: 
+io/github/gjaku1031/pocketop/moonlight/StreamRoute.java	 는 와이파이 밖 (라우터나 VPN 너머)
+io/github/gjaku1031/pocketop/moonlight/StreamRoute.java	 는 와이파이와 같은 망
+io/github/gjaku1031/pocketop/moonlight/StreamRoute.java	 패킷 
+io/github/gjaku1031/pocketop/moonlight/StreamRoute.java	PC 주소를 풀지 못함
+io/github/gjaku1031/pocketop/moonlight/StreamSettings.java	 앱=
+io/github/gjaku1031/pocketop/moonlight/StreamSettings.java	 초저지연=
+io/github/gjaku1031/pocketop/moonlight/StreamSettings.java	 코덱=
+io/github/gjaku1031/pocketop/moonlight/StreamSettings.java	 페이싱=
+io/github/gjaku1031/pocketop/moonlight/StreamSettings.java	(닿는 여유 %.1fms, 늦음 받이 %.0fms%s)
+io/github/gjaku1031/pocketop/moonlight/StreamSettings.java	(모니터에서 잰 값 − 
+io/github/gjaku1031/pocketop/moonlight/StreamSettings.java	, 받이 60Hz 기준이고 박자에 비례
+io/github/gjaku1031/pocketop/moonlight/StreamSettings.java	균형
+io/github/gjaku1031/pocketop/moonlight/StreamSettings.java	끔
+io/github/gjaku1031/pocketop/moonlight/StreamSettings.java	비트레이트 자동
+io/github/gjaku1031/pocketop/moonlight/StreamSettings.java	자체 페이서
+io/github/gjaku1031/pocketop/moonlight/StreamSettings.java	최저 지연
+io/github/gjaku1031/pocketop/moonlight/StreamSettings.java	켬
+io/github/gjaku1031/pocketop/moonlight/StreamUsage.java	PC처리=[\\d.]+/[\\d.]+/([\\d.]+)ms
+io/github/gjaku1031/pocketop/moonlight/StreamUsage.java	그림=([\\d.]+)
+io/github/gjaku1031/pocketop/moonlight/StreamUsage.java	손실=([\\d.]+)%
+io/github/gjaku1031/pocketop/moonlight/WifiNap.java	PC 는 고르게 보냈는데 받음이 %d~%dms 빈 자리 %d번, 간격 %.2f~%.2f초 (%.1f초 동안)
+io/github/gjaku1031/pocketop/pacesetter/ActualRefresh.java	 (대체 
+io/github/gjaku1031/pocketop/pacesetter/ActualRefresh.java	 | 모드 %.2fHz
+io/github/gjaku1031/pocketop/pacesetter/ActualRefresh.java	 → 도는 주사율 %.3fHz
+io/github/gjaku1031/pocketop/pacesetter/ActualRefresh.java	, SF 모드 %.0fHz
+io/github/gjaku1031/pocketop/pacesetter/ActualRefresh.java	, SF 모드 모름 — 대체 주사율은 받지 않음
+io/github/gjaku1031/pocketop/pacesetter/ActualRefresh.java	모름 (기준 화면이 모니터가 아니에요)
+io/github/gjaku1031/pocketop/pacesetter/ActualRefresh.java	모름 (아직 못 쟀어요)
+io/github/gjaku1031/pocketop/pacesetter/ActualRefresh.java	지금 박자 
+io/github/gjaku1031/pocketop/pacesetter/AdbPorts.java	 (다른 기기, 건너뜀)
+io/github/gjaku1031/pocketop/pacesetter/AdbPorts.java	 (이 폰)
+io/github/gjaku1031/pocketop/pacesetter/DiscoveryLog.java	 (앞 결과 같은 것 
+io/github/gjaku1031/pocketop/pacesetter/DiscoveryLog.java	번)
+io/github/gjaku1031/pocketop/pacesetter/DiscoveryLog.java	없음
+io/github/gjaku1031/pocketop/pacesetter/GuestAdb.java	 를 실행하지 못했어요
+io/github/gjaku1031/pocketop/pacesetter/GuestAdb.java	adb 서버가 
+io/github/gjaku1031/pocketop/pacesetter/GuestAdb.java	adb 서버가 바로 끝났어요. 자세한 것은 Claude 에게 '앱 로그 봐 줘' 라고 하세요
+io/github/gjaku1031/pocketop/pacesetter/GuestAdb.java	adb 키 폴더를 만들지 못했어요 (
+io/github/gjaku1031/pocketop/pacesetter/GuestAdb.java	게스트의 
+io/github/gjaku1031/pocketop/pacesetter/GuestAdb.java	게스트의 adb 를 실행하지 못했어요. Claude 에게 '우분투 갱신해 줘' 라고 하세요
+io/github/gjaku1031/pocketop/pacesetter/GuestAdb.java	초 안에 뜨지 않았어요. 다시 해 주세요
+io/github/gjaku1031/pocketop/pacesetter/Monitor.java	) · 기준 화면 
+io/github/gjaku1031/pocketop/pacesetter/Monitor.java	, 꺼짐
+io/github/gjaku1031/pocketop/pacesetter/Monitor.java	모니터
+io/github/gjaku1031/pocketop/pacesetter/Monitor.java	모니터 
+io/github/gjaku1031/pocketop/pacesetter/Monitor.java	모니터 없음
+io/github/gjaku1031/pocketop/pacesetter/Monitor.java	폰
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	 다시 넣으면 다시 해요.
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	'페어링 코드로 기기 페어링' 을 연 채로 알림에 6자리 코드를 넣어 주세요.
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	). 터미널에서 sudo apt install adb 로 깔 수도 있어요
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	6자리 코드 (못 찾으면 '포트 코드')
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	6자리 코드를 넣어 주세요 (페어링 창의 'Wi-Fi 페어링 코드').
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	Pocketop 무선 디버깅 페어링
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	Pocketop 시작
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	Pocketop 시작 (모니터 없음)
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	Pocketop: 기준 화면 페어링이 풀렸어요
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	Pocketop: 무선 디버깅 꺼짐
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	강제 지정 풀기
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	기준 화면
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	끔
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	다른 일이 끝난 뒤에 다시 눌러 주세요
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	다시 걸기 
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	모니터 뺌
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	모니터 연결
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	모니터를 뺐어요 (기준 화면은 폰으로 돌아감)
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	무선 디버깅 > '페어링 코드로 기기 페어링' 을 연 채로 여기에 6자리 코드를 넣어 주세요.
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	무선 디버깅 켜짐
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	무선 디버깅이 Pocketop 의 키를 더는 받지 않아 기준 화면을 모니터로 바꾸지 못해요. '페어링' 을 누르면 개발자 옵션이 열려요: 
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	무선 디버깅이 꺼져 있어 모니터를 기준 화면으로 바꾸지 못했어요. 켜면 바로 바꿔요.
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	붙어 보기
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	앞의 일이 끝나지 않았어요. 잠시 뒤 다시 넣어 주세요.
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	우분투에 adb 를 설치하지 못했어요 (
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	켬
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	코드 입력
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	페어링
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	페어링
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	페어링 중
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	페어링 중…
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	페어링 포트를 찾지 못했어요. 페어링 창이 열려 있는지 보고, 창의 포트를 코드 앞에 같이 넣어 주세요 (예: 41235 123456)
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	페어링했어요. 이제 모니터를 꽂을 때마다 기준 화면을 모니터로 바꿔요.
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	푸는 중
+io/github/gjaku1031/pocketop/pacesetter/MonitorPacesetter.java	풀지 못함 (adb·페어링·무선 디버깅이 없다)
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	 (코드 숨김)
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	 · 지금 모드 
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	 · 지금 모드를 못 읽음
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	 · 포트 
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	 는 찾았지만 붙지 못했어요
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	 에 걸었지만 
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	SurfaceFlinger 에 외부 화면이 없어요
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	adb 서버를 띄우지 못했어요: 
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	강제를 풀었어요 · 
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	모니터
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	무선 디버깅이 Pocketop 의 키를 몰라요 (페어링이 풀렸거나 안 했어요)
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	무선 디버깅이 Pocketop 의 키를 받아요 · 포트 
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	시간 초과
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	시간 초과
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	열린 무선 디버깅 포트가 없어요
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	외부 화면: 
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	이 폰에 sfdo 가 없어요
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	이 폰에 sfdo 가 없어요
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	자
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	종료 
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	종료 
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	찾은 포트: 
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	코드가 틀렸거나 페어링 창이 닫혔어요
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	페어링하지 못했어요 (
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	페어링했어요
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	포트 
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	풀 강제 지정이 없어요 · 
+io/github/gjaku1031/pocketop/pacesetter/PacesetterFlow.java	화면 목록을 읽지 못했어요 (
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	Pocketop 이 이 폰의 무선 디버깅에 한 번 페어링해야 해요. 그 뒤로는 모니터를 꽂을 때마다 기준 화면을 모니터로 바꿔요.
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	adb 설치 중
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	개발자 옵션 > 무선 디버깅 > '페어링 코드로 기기 페어링' 을 연 채로, 알림을 내려 Pocketop 알림의 '코드 입력' 에 6자리 코드를 넣어 주세요.
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	개발자 옵션 > 무선 디버깅을 켜 주세요 (폰을 다시 켜면 꺼져요). 켜면 바로 다시 걸어요.
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	거는 중
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	기준 화면을 모니터로 바꾸는 중이에요.
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	기준 화면을 바꾸지 못했어요.
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	기준 화면이 모니터예요. 모니터를 뽑으면 저절로 폰으로 돌아가요.
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	꺼짐
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	명령은 받았는데 SurfaceFlinger 가 그대로 폰을 기준으로 해요.
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	모니터
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	모니터 없음
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	모니터를 꽂아도 기준 화면을 바꾸지 않아요. 켜면 안드로이드가 박자를 맞추는 화면(기준 화면)을 폰에서 모니터로 바꿔 모니터 쪽 지연·끊김을 줄여요.
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	모니터를 꽂으면 기준 화면을 모니터로 바꿔요.
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	무선 디버깅 꺼짐
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	무선 디버깅 포트를 찾지 못했어요. 와이파이에 붙어 있는지, 무선 디버깅이 켜져 있는지 봐 주세요.
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	실패
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	우분투 없음
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	우분투(게스트)를 설치한 뒤에 쓸 수 있어요. 게스트의 adb 로 이 폰의 무선 디버깅에 붙어 바꿔요.
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	우분투에 adb 를 설치하고 있어요 (한 번만).
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	코드 기다림
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	페어링 필요
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	페어링됨
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	페어링했어요. 모니터가 꽂혀 있으면 바로 걸어요.
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	포트 못 찾음
+io/github/gjaku1031/pocketop/pacesetter/PacesetterStatus.java	폰 (무시됨)
+io/github/gjaku1031/pocketop/pacesetter/PhoneCommand.java	adb 서버를 띄우지 못함
+io/github/gjaku1031/pocketop/pacesetter/PhoneCommand.java	무선 디버깅 포트를 못 찾음
+io/github/gjaku1031/pocketop/pacesetter/PhoneCommand.java	셸이 
+io/github/gjaku1031/pocketop/pacesetter/PhoneCommand.java	초 안에 끝나지 않음
+io/github/gjaku1031/pocketop/pacesetter/PhoneCommand.java	페어링이 풀렸어요
+io/github/gjaku1031/pocketop/pacesetter/PhoneShell.java	adb 서버를 띄우지 못함
+io/github/gjaku1031/pocketop/pacesetter/PhoneShell.java	셸을 띄우지 못함
+io/github/gjaku1031/pocketop/pacesetter/PhoneShell.java	폰 셸
+io/github/gjaku1031/pocketop/pacesetter/SfDump.java	, 강제 
+io/github/gjaku1031/pocketop/pacesetter/SfDump.java	기준 
+io/github/gjaku1031/pocketop/pacesetter/SfDump.java	모름
+io/github/gjaku1031/pocketop/pacesetter/SfDump.java	없음
+io/github/gjaku1031/pocketop/pacesetter/WirelessDebugging.java	권한 없음
+io/github/gjaku1031/pocketop/pacesetter/WirelessDebugging.java	쓰지 못함
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	60Hz (경주 끔)
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	가로 1280×720
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	게스트 마이크 (쓰는 중에도 바로, 블루투스·USB 는 폰 타일에서)
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	고른 파일
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	글자 폭
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	깜박임
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	끄기
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	끔
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	끔
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	끔
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	마우스 속도
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	마우스 커서 크기
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	막대
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	모니터 주사율 (60 이 아니면 꽂는 순간 걸기, 무선 디버깅, 다음 꽂기부터)
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	모니터를 기준 화면으로 (무선 디버깅)
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	무음
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	밑줄
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	블록
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	세로 720×1280
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	시스템 고정폭
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	안 함
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	웹캠 방향 (쓰는 중이면 가운데에 넣고, 다음에 열 때부터 그 크기)
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	웹캠 카메라 (쓰는 중에도 바로, 다른 렌즈·USB 는 폰 타일에서)
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	전면
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	줄 간격
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	켬
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	켬
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	터미널 글꼴
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	터미널 커서 깜박임
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	터미널 커서 모양
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	터미널 한글 글꼴
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	폰 마이크
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	폰 시스템
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	폰 언어로
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	폰 터미널 글자 크기
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	한/영 바꾸기 키
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	한/영 키만
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	화면 꺼져도 세션 유지
+io/github/gjaku1031/pocketop/settings/DeckSettings.java	후면
+io/github/gjaku1031/pocketop/settings/SettingsFile.java	). Pocketop 을 먼저 업데이트해 주세요
+io/github/gjaku1031/pocketop/settings/SettingsFile.java	Pocketop 설정 파일이 아니에요 (deck-settings.json 을 골라 주세요)
+io/github/gjaku1031/pocketop/settings/SettingsFile.java	Pocketop 설정 파일이 아니에요 (deck-settings.json 을 골라 주세요)
+io/github/gjaku1031/pocketop/settings/SettingsFile.java	더 새 Pocketop 이 만든 파일이에요 (판 
+io/github/gjaku1031/pocketop/setup/SetupActivity.java	  ✓ 허용됨
+io/github/gjaku1031/pocketop/setup/SetupActivity.java	 허용
+io/github/gjaku1031/pocketop/setup/SetupActivity.java	권한
+io/github/gjaku1031/pocketop/setup/SetupActivity.java	닫기
+io/github/gjaku1031/pocketop/setup/SetupActivity.java	모두 나중에 폰 설정에서 바꿀 수 있어요. 빠진 것이 있으면 Pocketop 을 켤 때마다 이 화면이 떠요 (카메라·마이크는 한 번 거절하면 다시 띄우지 않고, 우분투 앱이 쓸 때 물어요).
+io/github/gjaku1031/pocketop/setup/SetupActivity.java	배터리 최적화 제외
+io/github/gjaku1031/pocketop/setup/SetupActivity.java	새 Pocketop 을 받아 설치할 때 써요.
+io/github/gjaku1031/pocketop/setup/SetupActivity.java	세션이 돌고 있다는 상시 알림, 에이전트가 입력을 기다릴 때, Claude 가 허락·비밀번호를 물을 때 써요.
+io/github/gjaku1031/pocketop/setup/SetupActivity.java	알림
+io/github/gjaku1031/pocketop/setup/SetupActivity.java	앱 설치
+io/github/gjaku1031/pocketop/setup/SetupActivity.java	우분투 데스크탑의 화상회의(Chrome 등)가 폰 카메라·마이크를 웹캠처럼 쓸 때 써요. 게스트 앱이 열 때만 켜요.
+io/github/gjaku1031/pocketop/setup/SetupActivity.java	카메라·마이크
+io/github/gjaku1031/pocketop/setup/SetupActivity.java	화면이 꺼져도 터미널·ssh 연결이 끊기지 않게 해요. 제외하지 않으면 폰이 Pocketop 을 재울 수 있어요.
+io/github/gjaku1031/pocketop/terminal/TermTheme.java	Pocketop 기본
+io/github/gjaku1031/pocketop/text/Texts.java	Texts.init 전에 글을 꺼냄 (DeckApp 이 없는 프로세스)
+io/github/gjaku1031/pocketop/ui/BufferLayer.java	그린 버퍼를 받지 못함 (
+io/github/gjaku1031/pocketop/ui/ConnectDetail.java	개
+io/github/gjaku1031/pocketop/ui/ConnectDetail.java	머신 없음 (~/.ssh/config)
+io/github/gjaku1031/pocketop/ui/ConnectDetail.java	붙어 있음
+io/github/gjaku1031/pocketop/ui/ConnectDetail.java	외 
+io/github/gjaku1031/pocketop/ui/ConnectDetail.java	확인 중
+io/github/gjaku1031/pocketop/ui/DesktopBar.java	연결
+io/github/gjaku1031/pocketop/ui/GuestCursor.java	 숨김
+io/github/gjaku1031/pocketop/ui/MachineDetail.java	가동 
+io/github/gjaku1031/pocketop/ui/MachineDetail.java	디스크
+io/github/gjaku1031/pocketop/ui/MachineDetail.java	로컬
+io/github/gjaku1031/pocketop/ui/MachineDetail.java	망
+io/github/gjaku1031/pocketop/ui/MachineDetail.java	메모리
+io/github/gjaku1031/pocketop/ui/MachineDetail.java	못 받음
+io/github/gjaku1031/pocketop/ui/MachineDetail.java	받는 중
+io/github/gjaku1031/pocketop/ui/MachineDetail.java	붙은 머신 없음
+io/github/gjaku1031/pocketop/ui/MachineDetail.java	스왑
+io/github/gjaku1031/pocketop/ui/MachineDetail.java	코어
+io/github/gjaku1031/pocketop/ui/TileGrid.java	(타일 없음)
+io/github/gjaku1031/pocketop/ui/TileGrid.java	켜짐
+io/github/gjaku1031/pocketop/ui/TileGrid.java	켜짐·흐림
+io/github/gjaku1031/pocketop/ui/TileGrid.java	흐림
+io/github/gjaku1031/pocketop/ui/TopBarLine.java	로그인 필요
+io/github/gjaku1031/pocketop/ui/UsageDetail.java	5시간
+io/github/gjaku1031/pocketop/ui/UsageDetail.java	로그인 필요: claude /login
+io/github/gjaku1031/pocketop/ui/UsageDetail.java	모델별 주간
+io/github/gjaku1031/pocketop/ui/UsageDetail.java	받는 중
+io/github/gjaku1031/pocketop/ui/UsageDetail.java	주간
+io/github/gjaku1031/pocketop/update/GitHubReleases.java	리다이렉트가 이상함
+io/github/gjaku1031/pocketop/update/GitHubReleases.java	받다가 끊김 (
+io/github/gjaku1031/pocketop/update/GitHubSource.java	 ≠ 릴리스 
+io/github/gjaku1031/pocketop/update/GitHubSource.java	APK 번호 
+io/github/gjaku1031/pocketop/update/GitHubSource.java	깔린 Pocketop 정보를 못 읽음
+io/github/gjaku1031/pocketop/update/GitHubSource.java	다른 앱의 APK: 
+io/github/gjaku1031/pocketop/update/GitHubSource.java	받은 APK 를 읽지 못함
+io/github/gjaku1031/pocketop/update/GitHubSource.java	받은 APK 의 서명이 깔린 Pocketop 과 다름
+io/github/gjaku1031/pocketop/update/GitHubSource.java	캐시 폴더를 못 만듦
+io/github/gjaku1031/pocketop/update/InstallPrompt.java	 설치 (지금 
+io/github/gjaku1031/pocketop/update/InstallPrompt.java	(브랜치 
+io/github/gjaku1031/pocketop/update/InstallPrompt.java	\n\n바뀐 점
+io/github/gjaku1031/pocketop/update/InstallPrompt.java	\n… 외 
+io/github/gjaku1031/pocketop/update/InstallPrompt.java	가 깔려 있어 덮어씁니다.\n\n
+io/github/gjaku1031/pocketop/update/InstallPrompt.java	개
+io/github/gjaku1031/pocketop/update/InstallPrompt.java	설치하면 Pocketop 이 다시 시작되어 터미널·데스크탑 세션이 끊깁니다.
+io/github/gjaku1031/pocketop/update/InstallPrompt.java	지금 개발 빌드
+io/github/gjaku1031/pocketop/update/Release.java	 (읽지 못한 릴리스 
+io/github/gjaku1031/pocketop/update/Release.java	 이 없음
+io/github/gjaku1031/pocketop/update/Release.java	개)
+io/github/gjaku1031/pocketop/update/Release.java	개발판 릴리스가 없음
+io/github/gjaku1031/pocketop/update/Release.java	릴리스 목록을 읽지 못함
+io/github/gjaku1031/pocketop/update/Release.java	릴리스 응답을 읽지 못함
+io/github/gjaku1031/pocketop/update/Release.java	릴리스 응답을 읽지 못함
+io/github/gjaku1031/pocketop/update/Release.java	릴리스에 
+io/github/gjaku1031/pocketop/update/Release.java	자산 주소가 GitHub API 가 아님
+io/github/gjaku1031/pocketop/update/Release.java	태그가 build-N 이 아님: 
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	GitHub 오류
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	GitHub 응답 
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	네트워크 안 됨
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	릴리스 없음
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	릴리스가 하나도 없음
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	받기 실패
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	비공개 저장소라 토큰이 필요함 (404)
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	서명 불일치
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	설치 상태 
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	설치 실패
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	설치 취소됨
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	입출력 실패
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	잠시 뒤 다시
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	저장 공간 부족
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	저장소 응답 
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	토큰 권한 없음
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	토큰 만료·틀림
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	토큰 필요
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	토큰으로 저장소가 보이지 않음 (404)
+io/github/gjaku1031/pocketop/update/UpdateFailure.java	토큰이 저장소 못 봄
+io/github/gjaku1031/pocketop/update/UpdateState.java	개발 빌드
+io/github/gjaku1031/pocketop/update/UpdateState.java	눌러서 받기
+io/github/gjaku1031/pocketop/update/UpdateState.java	눌러서 설치
+io/github/gjaku1031/pocketop/update/UpdateState.java	받는 중 
+io/github/gjaku1031/pocketop/update/UpdateState.java	새 버전 
+io/github/gjaku1031/pocketop/update/UpdateState.java	설치 중…
+io/github/gjaku1031/pocketop/update/UpdateState.java	업데이트
+io/github/gjaku1031/pocketop/update/UpdateState.java	최신 
+io/github/gjaku1031/pocketop/update/UpdateState.java	최신 
+io/github/gjaku1031/pocketop/update/UpdateState.java	토큰 D-
+io/github/gjaku1031/pocketop/update/UpdateState.java	토큰 만료
+io/github/gjaku1031/pocketop/update/UpdateState.java	확인 전
+io/github/gjaku1031/pocketop/update/UpdateState.java	확인 중…
+io/github/gjaku1031/pocketop/update/Updater.java	예상 밖 예외
+io/github/gjaku1031/pocketop/usage/ClaudeUsage.java	기록 없음
+io/github/gjaku1031/pocketop/usage/ClaudeUsage.java	방금
+io/github/gjaku1031/pocketop/usage/ClaudeUsage.java	분 전
+io/github/gjaku1031/pocketop/usage/ClaudeUsage.java	시간 전
+io/github/gjaku1031/pocketop/usage/ClaudeUsage.java	실패
+io/github/gjaku1031/pocketop/usage/ClaudeUsage.java	실패 · 
+io/github/gjaku1031/pocketop/usage/ClaudeUsage.java	실패 · 
+io/github/gjaku1031/pocketop/usage/ClaudeUsage.java	일 전
+io/github/gjaku1031/pocketop/usage/GuestClaudeUsage.java	깨진 출력: 
+io/github/gjaku1031/pocketop/usage/GuestClaudeUsage.java	빈 출력
+io/github/gjaku1031/pocketop/usage/GuestClaudeUsage.java	스크립트를 돌리지 못함
+io/github/gjaku1031/pocketop/usage/GuestClaudeUsage.java	우분투 없음
+io/github/gjaku1031/pocketop/usage/GuestClaudeUsage.java	중간에 멈춤
+io/github/gjaku1031/pocketop/usage/GuestClaudeUsage.java	초 안에 끝나지 않음
+io/github/gjaku1031/pocketop/vt/GhosttyVt.java	ghostty terminal 생성 실패
+io/github/gjaku1031/pocketop/vt/VtSelfTest.java	Hello, \033[1;32mworld\033[0m!\r\n한글 테스트 👨‍💻 ok\r\n\033[38;2;255;128;0morange\033[0m \033[4:3mcurly\033[0m\r\n\033[c
+io/github/gjaku1031/pocketop/web/ChromeOpen.java	 (open <주소>)
+io/github/gjaku1031/pocketop/web/ChromeOpen.java	 (문라이트를 끊으면 보임)
+io/github/gjaku1031/pocketop/web/ChromeOpen.java	Chrome 에 열 수 없는 주소: 
+io/github/gjaku1031/pocketop/web/ChromeOpen.java	Chrome 에 엶
+io/github/gjaku1031/pocketop/web/ChromeOpen.java	Chrome 에 엶 (문라이트 중: 탭만)
+io/github/gjaku1031/pocketop/web/ChromeOpen.java	Chrome 에 엶: 
+io/github/gjaku1031/pocketop/web/ChromeOpen.java	Pocketop 화면이 없어 열지 못함
+io/github/gjaku1031/pocketop/web/ChromeOpen.java	모르는 명령: 
+io/github/gjaku1031/pocketop/web/ChromeOpen.java	열 수 없는 주소
+io/github/gjaku1031/pocketop/web/GuestOpen.java	 바이트 넘음)
+io/github/gjaku1031/pocketop/web/GuestOpen.java	Chrome 에 열 수 없는 주소 (http·https 만)
+io/github/gjaku1031/pocketop/web/GuestOpen.java	Pocketop 에 보냄
+io/github/gjaku1031/pocketop/web/GuestOpen.java	거절
+io/github/gjaku1031/pocketop/web/GuestOpen.java	너무 김 (
+io/github/gjaku1031/pocketop/web/GuestOpen.java	주소가 없음

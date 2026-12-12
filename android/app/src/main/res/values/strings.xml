@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 사용자에게 보이는 글, 영어 (기본): 기기 언어가 영어도 한국어도 아닐 때도 이 글이다. 짧고 자연스럽게 (#10). 두 언어의 이름·차례를 같게 둔다. Java 에서는 text/Texts 로 꺼낸다 -->
+<resources>
+    <!-- 앱 글의 언어. 게스트 LANG 도 여기서 나온다 (text/GuestLanguage). 게스트가 만드는 로캘(deck-guest-setup 의 LOCALES)에 있어야 한다 -->
+    <string name="language_tag">en-US</string>
+
+    <!-- 폰 덱 홈 타일 (PhoneDeckTiles) -->
+    <string name="home_phone_terminal">Phone terminal</string>
+    <string name="home_desktop">Ubuntu desktop</string>
+    <string name="home_desktop_no_guest">No Ubuntu — install via adb</string>
+    <string name="home_desktop_not_installed">No desktop — install via adb</string>
+    <string name="home_moonlight">Moonlight</string>
+    <string name="home_wireless">Wireless debugging</string>
+    <string name="home_wireless_on">On</string>
+    <string name="home_wireless_off">Off</string>
+    <string name="home_quit">Quit</string>
+
+    <!-- 홈 모니터 타일의 이름과 부제 (MonitorSummary). 이름은 모니터 정보 페이지와 모니터 상태 창의 제목이기도 하다 -->
+    <string name="monitor_title">Monitor</string>
+    <string name="monitor_none">None</string>
+
+    <!-- 홈 문라이트 타일의 부제, 문라이트가 붙어 있지 않을 때 (MoonlightStream.label) -->
+    <string name="moonlight_pairing">Pairing</string>
+    <string name="moonlight_connecting">Connecting</string>
+    <string name="moonlight_connected">Connected</string>
+    <string name="moonlight_no_pc">No PC</string>
+
+    <!-- 머리줄의 알릴 것 (PhoneHeadline) -->
+    <string name="headline_claude_waiting">Claude is waiting for input</string>
+    <string name="headline_keyboard_off">Keyboard capture off</string>
+    <string name="headline_wifi_nap">LTE is making Wi-Fi nap — turn off mobile data</string>
+    <string name="headline_wireless_off">Wireless debugging off — turn it on and replug for 120Hz</string>
+    <string name="headline_guest_missing">No Ubuntu — install via adb</string>
+    <string name="headline_guest_interrupted">Ubuntu setup was interrupted — resume via adb</string>
+    <string name="headline_guest_refresh">Ubuntu update needed — tell Claude “update Ubuntu”</string>
+    <string name="headline_pairing_lost">Reference display pairing was lost — please pair again</string>
+    <string name="headline_pacer">The monitor isn’t the reference display — %1$s</string>
+    <string name="pacer_todo_wireless">turn on wireless debugging</string>
+    <string name="pacer_todo_port">check Wi-Fi and wireless debugging</string>
+    <string name="pacer_todo_code">enter the pairing code in the notification</string>
+    <string name="pacer_todo_pair">tell Claude “pair the reference display”</string>
+    <string name="pacer_todo_on">tell Claude “turn on the reference display”</string>
+    <string name="pacer_todo_guest">Ubuntu is required</string>
+    <string name="pacer_todo_working">switching now</string>
+    <string name="pacer_todo_retry">tell Claude “set the reference display again”</string>
+
+    <!-- 오른쪽 칸의 폰 사용량 (UsageRows). 막대 이름은 막대 안에 숫자와 같이 들어가야 해서 짧게 -->
+    <string name="usage_memory">RAM</string>
+    <string name="usage_temperature">Temp</string>
+    <string name="usage_temperatures">AP %1$s · skin %2$s</string>
+    <string name="usage_stream">Stream</string>
+    <string name="usage_stream_value">%1$s · latency %2$s</string>
+    <string name="usage_stream_note">rtt %1$s · loss %2$s</string>
+    <string name="usage_thermal_light">light throttling</string>
+    <string name="usage_thermal_moderate">moderate throttling</string>
+    <string name="usage_thermal_severe">severe throttling</string>
+    <string name="usage_thermal_critical">critical heat</string>
+    <string name="usage_shell">Shell access: %1$s</string>
+
+    <!-- 셸 권한이 없는 까닭 (PhoneShell): usage_shell 뒤에 붙는다 -->
+    <string name="shell_connecting">connecting</string>
+    <string name="shell_no_guest">Ubuntu isn’t installed</string>
+    <string name="shell_not_paired">none — the reference display needs pairing (“Pair” in the phone notification, or tell Claude “pair the reference display”)</string>
+    <string name="shell_wireless_off">wireless debugging is off</string>
+    <string name="shell_no_port">wireless debugging port not found</string>
+    <string name="shell_pairing_lost">pairing was lost (“Pair” in the phone notification, or tell Claude “pair the reference display”)</string>
+    <string name="shell_stopped">stopped</string>
+    <string name="shell_ended">shell ended (reconnecting)</string>
+    <!-- 패인 알림 명령 alerts_list·alerts_mute·alerts_unmute 의 설명과 답 (mcp/AlertCommands, connect/AlertMute·MachineLink).
+         '. ' 로 시작하는 글은 앞 글 뒤에 이어 붙는다 -->
+    <string name="alerts_list_title">Show pane alerts</string>
+    <string name="alerts_list_desc">For each herdr machine, show its agent panes, whether each pane’s phone alerts (vibration and notification) are off, and the names in the machine’s mute list (~/.config/deck/alert-mute).</string>
+    <string name="alerts_mute_title">Turn off pane alerts</string>
+    <string name="alerts_mute_desc">Turn off phone alerts (vibration and notification) for a herdr pane, starting with the next alert. Use a pane name shown by alerts_list, or a pattern with * such as worker-*. Undo with alerts_unmute.</string>
+    <string name="alerts_unmute_title">Turn on pane alerts</string>
+    <string name="alerts_unmute_desc">Remove a name muted with alerts_mute from the list so its phone alerts come back. Give it exactly as listed (worker-* if it was muted as worker-*).</string>
+    <string name="alerts_arg_machine">Machine name (a Host in the guest’s ~/.ssh/config)</string>
+    <string name="alerts_arg_machine_optional">Machine name (a Host in the guest’s ~/.ssh/config). Leave empty for all machines</string>
+    <string name="alerts_mute_arg_pane">Pane name or pattern (worker-*)</string>
+    <string name="alerts_unmute_arg_pane">Name as listed (“Mute list” in alerts_list)</string>
+    <string name="alerts_no_machine">No machines (no Host in the guest’s ~/.ssh/config)</string>
+    <string name="alerts_unknown_machine">Unknown machine: %1$s (available: %2$s)</string>
+    <string name="alerts_none">none</string>
+    <string name="alerts_unread">Couldn’t read</string>
+    <string name="alerts_panes_unread">Couldn’t read the panes (herdr is missing or not running)</string>
+    <string name="alerts_no_panes">No agent panes</string>
+    <string name="alerts_unnamed">%1$s (no name)</string>
+    <string name="alerts_on">on</string>
+    <string name="alerts_off">off (%1$s)</string>
+    <string name="alerts_muted">Mute list: %1$s</string>
+    <string name="alerts_muted_empty">empty</string>
+    <string name="alerts_turned_off">%1$s: alerts for “%2$s” are now off</string>
+    <string name="alerts_already_off">%1$s: alerts for “%2$s” were already off</string>
+    <string name="alerts_match">. Matching panes now: %1$s</string>
+    <string name="alerts_no_match">. No agent pane matches this name now (see alerts_list for names)</string>
+    <string name="alerts_removed">%1$s: removed “%2$s” from the mute list</string>
+    <string name="alerts_not_listed">%1$s: “%2$s” isn’t in the mute list, so nothing was changed</string>
+    <string name="alerts_back_on">. Alerts come back from the next one</string>
+    <string name="alerts_was_on">. Alerts for this name aren’t off</string>
+    <string name="alerts_still_off">. But alerts for %1$s are still off because of other entries: %2$s (to turn them on, alerts_unmute those)</string>
+    <string name="alerts_this_name">this name</string>
+    <string name="alerts_full">The mute list on %1$s is full (200 lines). Nothing was changed</string>
+    <string name="alerts_not_written">Couldn’t edit ~/.config/deck/alert-mute on %1$s (check file and folder permissions). Nothing was changed</string>
+    <string name="alerts_name_empty">The pane name is empty. Nothing was changed</string>
+    <string name="alerts_name_long">The pane name is too long (up to %1$d characters). Nothing was changed</string>
+    <string name="alerts_name_control">Pane names can’t contain control characters such as line breaks. Nothing was changed</string>
+    <string name="alerts_name_mark">Names starting with # or @ can’t be listed (use * for the first character). Nothing was changed</string>
+    <string name="alerts_unreachable">Couldn’t connect to %1$s (%2$s)</string>
+    <string name="alerts_windows">%1$s runs Windows, so it has no herdr alerts</string>
+    <string name="alerts_dropped">The connection to %1$s was lost</string>
+    <string name="alerts_no_answer">No answer from %1$s</string>
+    <string name="alerts_no_answer_edit">No answer from %1$s. It may or may not have changed, so check with alerts_list</string>
+    <string name="alerts_untouched">. Nothing was changed</string>
+</resources>

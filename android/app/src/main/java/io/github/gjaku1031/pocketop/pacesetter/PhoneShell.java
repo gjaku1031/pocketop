@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.pacesetter;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.nsd.NsdManager;
@@ -125,10 +128,10 @@ public final class PhoneShell {
 
     /** 붙어 볼 수 없는 까닭 (null = 붙어 본다). 한 번 돌리는 셸({@link PhoneCommand}, #312)도 같다 */
     static String blocked(Context app, PairingRecord record, GuestAdb adb) {
-        if (!GuestAdb.guest()) return "우분투가 없어요";
+        if (!GuestAdb.guest()) return Texts.get(R.string.shell_no_guest);
         if (!adb.installed() || !record.paired())
-            return "셸 권한 없음 — 기준 화면 페어링이 필요해요 (폰 알림의 '페어링', 또는 Claude 에게 '기준 화면 페어링해 줘')";
-        if (!WirelessDebugging.on(app)) return "무선 디버깅이 꺼져 있어요";
+            return Texts.get(R.string.shell_not_paired);
+        if (!WirelessDebugging.on(app)) return Texts.get(R.string.shell_wireless_off);
         return null;
     }
 
@@ -143,14 +146,14 @@ public final class PhoneShell {
             List<String> trace = new ArrayList<>();
             Integer port = flow.connect(trace);
             if (port == null) {
-                if (!flow.sawNotPaired()) return "무선 디버깅 포트를 못 찾음";
+                if (!flow.sawNotPaired()) return Texts.get(R.string.shell_no_port);
                 // 페어링함을 지우고 알리는 것은 기준 화면 일꾼이 직접 붙어 본 뒤에 (#456). 지워지면 다음부터 blocked 가 막아 붙어 보지 않는다
                 MonitorPacesetter.of(app).recheckPairing("폰 셸");
-                return "페어링이 풀렸어요 (폰 알림의 '페어링', 또는 Claude 에게 '기준 화면 페어링해 줘')";
+                return Texts.get(R.string.shell_pairing_lost);
             }
             Process p;
             synchronized (lock) {
-                if (!wanted) return "멈춤";
+                if (!wanted) return Texts.get(R.string.shell_stopped);
                 p = adb.spawn(adb.commands().shell(port, cmd));
                 shell = p;
             }
@@ -162,7 +165,7 @@ public final class PhoneShell {
                 // 멈출 때 프로세스를 죽이면 파이프가 닫힌다
             }
             p.destroy();
-            return "셸이 끝남 (다시 붙는 중)";
+            return Texts.get(R.string.shell_ended);
         } catch (IOException e) {
             return io.github.gjaku1031.pocketop.failure.FailureText.of("DeckUsage", "셸을 띄우지 못함", e);
         } finally {

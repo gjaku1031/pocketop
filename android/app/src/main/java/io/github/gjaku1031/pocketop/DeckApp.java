@@ -19,6 +19,7 @@ public class DeckApp extends Application {
 
     @Override public void onCreate() {
         super.onCreate();
+        io.github.gjaku1031.pocketop.text.Texts.init(this);   // 글을 꺼내는 다른 것보다 먼저
         LinuxRuntime.init(this);
         io.github.gjaku1031.pocketop.ui.Fonts.init(getAssets());   // Theme 글꼴보다 먼저
     }

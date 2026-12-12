@@ -1,6 +1,8 @@
 package io.github.gjaku1031.pocketop.connect;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -56,10 +58,10 @@ final class AlertMute {
      */
     static String command(boolean mute, String name) throws ShownFailure {
         String n = name.trim();
-        if (n.isEmpty()) throw new ShownFailure("패인 이름이 비었어요. 바꾸지 않았어요");
-        if (n.length() > MAX_NAME) throw new ShownFailure("패인 이름이 너무 길어요 (" + MAX_NAME + "자까지). 바꾸지 않았어요");
-        if (n.chars().anyMatch(Character::isISOControl)) throw new ShownFailure("패인 이름에 줄바꿈 같은 제어 문자는 쓸 수 없어요. 바꾸지 않았어요");
-        if (n.startsWith("#") || n.startsWith("@")) throw new ShownFailure("# 이나 @ 로 시작하는 이름은 목록에 적을 수 없어요 (앞을 * 로 바꿔 적어요). 바꾸지 않았어요");
+        if (n.isEmpty()) throw new ShownFailure(Texts.get(R.string.alerts_name_empty));
+        if (n.length() > MAX_NAME) throw new ShownFailure(Texts.get(R.string.alerts_name_long, MAX_NAME));
+        if (n.chars().anyMatch(Character::isISOControl)) throw new ShownFailure(Texts.get(R.string.alerts_name_control));
+        if (n.startsWith("#") || n.startsWith("@")) throw new ShownFailure(Texts.get(R.string.alerts_name_mark));
         return "deck_mute " + (mute ? "add" : "del") + " '" + n.replace("'", "'\\''") + "'";
     }
 }

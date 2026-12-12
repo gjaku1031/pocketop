@@ -3,6 +3,8 @@ package io.github.gjaku1031.pocketop.guest;
 import android.content.Context;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.text.GuestLanguage;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -423,7 +425,7 @@ public final class LinuxRuntime {
         e.put("LOGNAME", USER);
         e.put("SHELL", "/bin/bash");
         e.put("PATH", PATH);
-        e.put("LANG", "en_US.UTF-8");
+        e.put("LANG", GuestLanguage.FIXED);   // 앱이 출력을 읽는 명령. 사람이 보는 터미널·데스크탑은 기기 언어 (env, GuiService.guestEnv)
         e.put("TERM", "xterm-256color");
         e.put("COLORTERM", "truecolor");
         e.put("TMPDIR", "/tmp");
@@ -436,9 +438,13 @@ public final class LinuxRuntime {
         return e;
     }
 
+    /** 폰 터미널 셸의 환경 ("K=V"): {@link #envMap} 에 기기 언어를 얹는다 */
     public static String[] env(String program, String... extra) {
+        String[] all = new String[extra.length + 1];
+        all[0] = "LANG=" + GuestLanguage.lang();
+        System.arraycopy(extra, 0, all, 1, extra.length);
         List<String> out = new ArrayList<>();
-        for (Map.Entry<String, String> kv : envMap(program, extra).entrySet()) out.add(kv.getKey() + "=" + kv.getValue());
+        for (Map.Entry<String, String> kv : envMap(program, all).entrySet()) out.add(kv.getKey() + "=" + kv.getValue());
         return out.toArray(new String[0]);
     }
 

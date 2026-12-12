@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,8 +48,8 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
 
     boolean connected() { return name != null; }
 
-    /** ⓘ 타일 이름 (사용자 12-09) */
-    static final String TILE_LABEL = "모니터";
+    /** ⓘ 타일 이름 (사용자 12-09). 모니터 정보 페이지와 모니터 상태 창의 제목이기도 하다 */
+    static String title() { return Texts.get(R.string.monitor_title); }
     /** 모니터 정보 페이지의 상태 줄 이름 (문제가 있을 때만, 주황) */
     private static final String STATE_LABEL = "상태";
 
@@ -56,8 +57,8 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
      * ⓘ 타일 부제: 이름 앞 낱말 · 지금 도는 주사율 ('DELL · 120Hz', 사용자 12-09). 주사율을 모르면 이름만, 모니터가 없으면 '없음'
      */
     String tileSub() {
-        if (!connected()) return "없음";
-        String first = name.trim().isEmpty() ? "모니터" : name.trim().split("\\s+")[0];
+        if (!connected()) return Texts.get(R.string.monitor_none);
+        String first = name.trim().isEmpty() ? title() : name.trim().split("\\s+")[0];
         return hz > 0 ? first + " · " + hzText(hz) : first;
     }
 
@@ -68,7 +69,7 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
     List<Row> rows() {
         List<Row> out = new ArrayList<>();
         if (problem != null) out.add(new Row(STATE_LABEL, problem, Row.Kind.PROBLEM));
-        out.add(new Row("이름", connected() ? name : "없음"));
+        out.add(new Row("이름", connected() ? name : Texts.get(R.string.monitor_none)));
         if (connected()) {
             out.add(new Row("해상도", width > 0 && height > 0 ? width + "×" + height : "—"));
             out.add(new Row(RATE_LABEL, hz > 0 ? hzText(hz) : "—", Row.Kind.RATES));

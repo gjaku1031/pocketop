@@ -1,9 +1,11 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.connect.AgentList;
 import io.github.gjaku1031.pocketop.connect.MachineAlerts;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -27,9 +29,9 @@ public final class AlertCommands {
     private AlertCommands() { }
 
     public static void add(Commands cs, Port port) {
-        cs.add(Command.of("alerts_list", "패인 알림 보기")
-                .desc("herdr 머신마다 에이전트 패인과, 그 패인의 폰 알림(진동·알림)이 꺼졌는지, 머신의 끄기 목록(~/.config/deck/alert-mute)에 적힌 이름을 보인다.")
-                .optStr("machine", "머신 이름 (게스트 ~/.ssh/config 의 Host). 비우면 모든 머신")
+        cs.add(Command.of("alerts_list", Texts.get(R.string.alerts_list_title))
+                .desc(Texts.get(R.string.alerts_list_desc))
+                .optStr("machine", Texts.get(R.string.alerts_arg_machine_optional))
                 .readOnly()
                 .body(call -> {
                     if (call.has("machine")) {
@@ -37,22 +39,22 @@ public final class AlertCommands {
                         return Reply.ok(m + "\n" + list(port.read(m)));
                     }
                     List<String> all = port.machines();
-                    if (all.isEmpty()) return Reply.ok("머신이 없어요 (게스트 ~/.ssh/config 에 Host 가 없음)");
+                    if (all.isEmpty()) return Reply.ok(Texts.get(R.string.alerts_no_machine));
                     // 닿지 않는 머신 하나가 나머지를 기다리게 하지 않는다
                     return Reply.ok(all.parallelStream().map(m -> {
                         try { return m + "\n" + list(port.read(m)); }
-                        catch (IOException e) { return m + "\n  " + FailureText.of(Commands.TAG, "읽지 못함", e); }
+                        catch (IOException e) { return m + "\n  " + FailureText.of(Commands.TAG, Texts.get(R.string.alerts_unread), e); }
                     }).collect(Collectors.joining("\n")));
                 }));
-        cs.add(Command.of("alerts_mute", "패인 알림 끄기")
-                .desc("herdr 패인의 폰 알림(진동·알림)을 끈다. 다음 알림부터 듣는다. 패인 이름은 alerts_list 에 보이는 것, worker-* 처럼 * 로 묶을 수도 있다. 되돌리기는 alerts_unmute.")
-                .str("machine", "머신 이름 (게스트 ~/.ssh/config 의 Host)")
-                .str("pane", "패인 이름 또는 묶음 (worker-*)")
+        cs.add(Command.of("alerts_mute", Texts.get(R.string.alerts_mute_title))
+                .desc(Texts.get(R.string.alerts_mute_desc))
+                .str("machine", Texts.get(R.string.alerts_arg_machine))
+                .str("pane", Texts.get(R.string.alerts_mute_arg_pane))
                 .body(call -> mute(port, call)));
-        cs.add(Command.of("alerts_unmute", "패인 알림 켜기")
-                .desc("alerts_mute 로 끈 이름을 목록에서 빼 폰 알림을 다시 받는다. 목록에 적힌 글 그대로 준다 (묶음 worker-* 로 껐으면 worker-*).")
-                .str("machine", "머신 이름 (게스트 ~/.ssh/config 의 Host)")
-                .str("pane", "목록에 적힌 이름 (alerts_list 의 '끄기 목록')")
+        cs.add(Command.of("alerts_unmute", Texts.get(R.string.alerts_unmute_title))
+                .desc(Texts.get(R.string.alerts_unmute_desc))
+                .str("machine", Texts.get(R.string.alerts_arg_machine))
+                .str("pane", Texts.get(R.string.alerts_unmute_arg_pane))
                 .body(call -> unmute(port, call)));
     }
 
@@ -60,50 +62,50 @@ public final class AlertCommands {
     private static String machine(Port port, Call call, String untouched) throws ShownFailure {
         String m = call.str("machine");
         List<String> all = port.machines();
-        if (!all.contains(m)) throw new ShownFailure("모르는 머신이에요: " + m + " (있는 머신: " + (all.isEmpty() ? "없음" : String.join(", ", all)) + ")" + untouched);
+        if (!all.contains(m)) throw new ShownFailure(Texts.get(R.string.alerts_unknown_machine, m, all.isEmpty() ? Texts.get(R.string.alerts_none) : String.join(", ", all)) + untouched);
         return m;
     }
 
     private static String list(MachineAlerts a) {
         StringBuilder sb = new StringBuilder();
-        if (a.agents == null) sb.append("  패인을 읽지 못했어요 (herdr 가 없거나 꺼져 있음)\n");
-        else if (a.agents.isEmpty()) sb.append("  에이전트 패인 없음\n");
+        if (a.agents == null) sb.append("  ").append(Texts.get(R.string.alerts_panes_unread)).append('\n');
+        else if (a.agents.isEmpty()) sb.append("  ").append(Texts.get(R.string.alerts_no_panes)).append('\n');
         else for (AgentList.Agent p : a.agents) {
             List<String> by = a.mutedBy(p.name);
-            sb.append("  ").append(p.name.isEmpty() ? p.paneId + " (이름 없음)" : p.name).append(": ")
-                    .append(by.isEmpty() ? "알림 옴" : "꺼짐 (" + String.join(", ", by) + ")").append('\n');
+            sb.append("  ").append(p.name.isEmpty() ? Texts.get(R.string.alerts_unnamed, p.paneId) : p.name).append(": ")
+                    .append(by.isEmpty() ? Texts.get(R.string.alerts_on) : Texts.get(R.string.alerts_off, String.join(", ", by))).append('\n');
         }
-        return sb.append("  끄기 목록: ").append(a.names().isEmpty() ? "비어 있음" : String.join(", ", a.names())).toString();
+        return sb.append("  ").append(Texts.get(R.string.alerts_muted, a.names().isEmpty() ? Texts.get(R.string.alerts_muted_empty) : String.join(", ", a.names()))).toString();
     }
 
     private static Reply mute(Port port, Call call) throws IOException {
-        String m = machine(port, call, ". 바꾸지 않았어요"), name = call.str("pane");
+        String m = machine(port, call, Texts.get(R.string.alerts_untouched)), name = call.str("pane");
         MachineAlerts a = port.edit(m, true, name);
-        if (a.result == MachineAlerts.Result.FULL) return Reply.fail(m + " 의 끄기 목록이 가득 찼어요 (200줄). 바꾸지 않았어요");
+        if (a.result == MachineAlerts.Result.FULL) return Reply.fail(Texts.get(R.string.alerts_full, m));
         if (a.result != MachineAlerts.Result.ADDED && a.result != MachineAlerts.Result.SAME) return notWritten(m);
         List<AgentList.Agent> now = a.matching(name);
-        return Reply.ok(m + ": '" + name + "' 알림" + (a.result == MachineAlerts.Result.SAME ? "은 이미 꺼져 있어요" : "을 껐어요")
-                + (a.agents == null ? "" : now.isEmpty() ? ". 지금 이 이름에 맞는 에이전트 패인은 없어요 (이름은 alerts_list 로 봐요)" : ". 지금 맞는 패인: " + names(now)));
+        return Reply.ok(Texts.get(a.result == MachineAlerts.Result.SAME ? R.string.alerts_already_off : R.string.alerts_turned_off, m, name)
+                + (a.agents == null ? "" : now.isEmpty() ? Texts.get(R.string.alerts_no_match) : Texts.get(R.string.alerts_match, names(now))));
     }
 
     private static Reply unmute(Port port, Call call) throws IOException {
-        String m = machine(port, call, ". 바꾸지 않았어요"), name = call.str("pane");
+        String m = machine(port, call, Texts.get(R.string.alerts_untouched)), name = call.str("pane");
         MachineAlerts a = port.edit(m, false, name);
         if (a.result != MachineAlerts.Result.REMOVED && a.result != MachineAlerts.Result.NONE) return notWritten(m);
         boolean removed = a.result == MachineAlerts.Result.REMOVED;
-        String did = m + ": " + (removed ? "'" + name + "' 을(를) 끄기 목록에서 뺐어요" : "끄기 목록에 '" + name + "' 이(가) 없어 바꾸지 않았어요");
+        String did = Texts.get(removed ? R.string.alerts_removed : R.string.alerts_not_listed, m, name);
         // 다른 줄(묶음)이 아직 끄고 있으면 켜진 것이 아니다
         List<String> by = a.mutedBy(name);
         List<AgentList.Agent> still = a.matching(name).stream().filter(p -> p.muted).collect(Collectors.toList());
-        if (by.isEmpty() && still.isEmpty()) return Reply.ok(did + (removed ? ". 다음 알림부터 다시 와요" : ". 이 이름의 알림은 꺼져 있지 않아요"));
+        if (by.isEmpty() && still.isEmpty()) return Reply.ok(did + Texts.get(removed ? R.string.alerts_back_on : R.string.alerts_was_on));
         List<String> lines = new ArrayList<>(by);
         for (AgentList.Agent p : still) lines.addAll(a.mutedBy(p.name));
-        return Reply.fail(did + ". 그런데 " + (still.isEmpty() ? "이 이름" : names(still)) + " 의 알림은 다른 줄로 아직 꺼져 있어요: "
-                + lines.stream().distinct().collect(Collectors.joining(", ")) + " (켜려면 그 이름을 alerts_unmute)");
+        return Reply.fail(did + Texts.get(R.string.alerts_still_off, still.isEmpty() ? Texts.get(R.string.alerts_this_name) : names(still),
+                lines.stream().distinct().collect(Collectors.joining(", "))));
     }
 
     private static Reply notWritten(String machine) {
-        return Reply.fail(machine + " 의 ~/.config/deck/alert-mute 를 고치지 못했어요 (파일·폴더 권한을 보세요). 바꾸지 않았어요");
+        return Reply.fail(Texts.get(R.string.alerts_not_written, machine));
     }
 
     private static String names(List<AgentList.Agent> as) { return as.stream().map(p -> p.name).distinct().collect(Collectors.joining(", ")); }

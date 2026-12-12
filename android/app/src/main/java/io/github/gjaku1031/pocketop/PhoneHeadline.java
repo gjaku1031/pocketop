@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop;
 import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -208,20 +209,6 @@ final class PhoneHeadline {
         }
     }
 
-    static final String CLAUDE_WAITING = "Claude 가 입력을 기다려요";
-    /** 키보드 잡기가 꺼져 있음 (#391). 폰 머리줄에만: 모니터에는 띄우지 않는다 (사용자 12-06) */
-    static final String KEYBOARD_OFF = "키보드 잡기 꺼짐";
-    /**
-     * 문라이트가 와이파이 쉼을 봤음 (#305). 사용자 12-06 의 글('LTE 때문에 와이파이가 쉬고 있어요 — 모바일 데이터를 끄면 없어져요')을
-     * 머리줄 한 줄에 들게 줄였다 (#416 리뷰. 넘치면 옆으로 흐른다, #464). 폰 머리줄에만: 모니터의 영상 위에는 띄우지 않는다.
-     * 마지막으로 본 뒤 5분 남는다 ({@code moonlight.WifiNap.SHOW_MS})
-     */
-    static final String WIFI_NAP = "LTE 때문에 와이파이가 쉬어요 — 모바일 데이터 끄기";
-    /**
-     * 무선 디버깅이 꺼진 채 모니터가 꽂힘 (#499 사용자 12-09): 은행 앱 때문에 무선 디버깅 타일로 꺼 둘 수 있다. 자동으로 켜지는 않는다.
-     * 모니터가 없으면 띄우지 않는다 (missesMonitor). 꽂는 순간의 연결 순간 경주(ADR-0030)가 상주를 써야 120Hz 라 '다시 꽂으면'
-     */
-    static final String WIRELESS_OFF = "무선 디버깅 꺼짐 — 켜고 다시 꽂으면 120Hz";
 
     /** 글 토막의 색: 회색(회색 잠깐 알림·진행 글·사이 점), 주황(주황 잠깐 알림·알릴 것) */
     enum Shade { GRAY, ORANGE }
@@ -314,40 +301,45 @@ final class PhoneHeadline {
         return media(new State(false, Guest.OK, PacesetterStatus.APPLIED, false).media(m));
     }
 
-    /** 카메라·마이크 밖의 알림 글들 (급한 차례) */
+    /**
+     * 카메라·마이크 밖의 알림 글들 (급한 차례). 키보드 잡기 꺼짐(#391)과 와이파이 쉼(#305)은 폰 머리줄에만: 모니터에는 띄우지 않는다 (사용자 12-06).
+     * 와이파이 쉼은 마지막으로 본 뒤 5분 남고 ({@code moonlight.WifiNap.SHOW_MS}), 글은 머리줄 한 줄에 들게 줄인 것이다 (#416 리뷰)
+     */
     private static List<String> others(State s) {
         List<String> out = new ArrayList<>();
-        if (s.claudeWaiting) out.add(CLAUDE_WAITING);
-        if (s.keyboardOff) out.add(KEYBOARD_OFF);
-        if (s.wifiNap) out.add(WIFI_NAP);
-        if (s.guest == Guest.MISSING) out.add("우분투 없음 — adb 로 설치");
-        else if (s.guest == Guest.INTERRUPTED) out.add("우분투 설치가 끊겼어요 — adb 로 이어서");
+        if (s.claudeWaiting) out.add(Texts.get(R.string.headline_claude_waiting));
+        if (s.keyboardOff) out.add(Texts.get(R.string.headline_keyboard_off));
+        if (s.wifiNap) out.add(Texts.get(R.string.headline_wifi_nap));
+        if (s.guest == Guest.MISSING) out.add(Texts.get(R.string.headline_guest_missing));
+        else if (s.guest == Guest.INTERRUPTED) out.add(Texts.get(R.string.headline_guest_interrupted));
         if (s.pacerMisses) out.add(pacerLine(s.pacer, s.pairingLost));
-        if (s.guest == Guest.REFRESH) out.add("우분투 갱신 필요 — Claude 에게 '우분투 갱신해 줘'");
+        if (s.guest == Guest.REFRESH) out.add(Texts.get(R.string.headline_guest_refresh));
         return out;
     }
 
     /**
      * 모니터가 꽂혔는데 기준 화면이 모니터가 아닐 때의 한 줄. 페어링된 적이 있는데 풀렸으면(lost) 그것이 곧 까닭이라 앞말 없이 말한다 (#456:
-     * 무선 디버깅이 Deck 키를 더는 믿지 않을 때. 폰 알림의 '페어링' 을 누르면 다시 한다). 처음 페어링 전이면 할 일만
+     * 무선 디버깅이 Deck 키를 더는 믿지 않을 때. 폰 알림의 '페어링' 을 누르면 다시 한다). 처음 페어링 전이면 할 일만.
+     * 무선 디버깅이 꺼졌으면 그것만 (#499 사용자 12-09): 은행 앱 때문에 타일로 꺼 둘 수 있고, 자동으로 켜지는 않는다.
+     * 꽂는 순간의 연결 순간 경주(ADR-0030)가 상주를 써야 120Hz 라 '다시 꽂으면'
      */
     static String pacerLine(PacesetterStatus p, boolean lost) {
-        if (p == PacesetterStatus.WIRELESS_OFF) return WIRELESS_OFF;
-        if (p == PacesetterStatus.NOT_PAIRED && lost) return "기준 화면 페어링이 풀렸어요 — 다시 페어링해 주세요";
-        return "기준 화면이 모니터가 아니에요 — " + pacerTodo(p);
+        if (p == PacesetterStatus.WIRELESS_OFF) return Texts.get(R.string.headline_wireless_off);
+        if (p == PacesetterStatus.NOT_PAIRED && lost) return Texts.get(R.string.headline_pairing_lost);
+        return Texts.get(R.string.headline_pacer, pacerTodo(p));
     }
 
     /** 기준 화면이 모니터가 아닐 때 사람이 할 일 한 마디 (PacesetterStatus 의 상태마다) */
     static String pacerTodo(PacesetterStatus p) {
         switch (p) {
-            case WIRELESS_OFF: return "무선 디버깅을 켜 주세요";   // 쓰이지 않음, switch 를 다 채우려고 둠 (머리줄은 pacerLine 이 따로, #499)
-            case NO_PORT: return "와이파이·무선 디버깅을 봐 주세요";
-            case PAIRING: return "알림에 페어링 코드를 넣어 주세요";
-            case NOT_PAIRED: return "Claude 에게 '기준 화면 페어링해 줘'";   // 풀렸으면 pacerLine 이 따로 (#456)
-            case OFF: return "Claude 에게 '기준 화면 켜 줘'";
-            case NO_GUEST: return "우분투가 있어야 해요";
-            case INSTALLING: case WORKING: case PAIRED: return "바꾸는 중";
-            default: return "Claude 에게 '기준 화면 다시 걸어 줘'";   // IGNORED · FAILED (APPLIED·NO_MONITOR 는 여기 오지 않는다)
+            case WIRELESS_OFF: return Texts.get(R.string.pacer_todo_wireless);   // 쓰이지 않음, switch 를 다 채우려고 둠 (머리줄은 pacerLine 이 따로, #499)
+            case NO_PORT: return Texts.get(R.string.pacer_todo_port);
+            case PAIRING: return Texts.get(R.string.pacer_todo_code);
+            case NOT_PAIRED: return Texts.get(R.string.pacer_todo_pair);   // 풀렸으면 pacerLine 이 따로 (#456)
+            case OFF: return Texts.get(R.string.pacer_todo_on);
+            case NO_GUEST: return Texts.get(R.string.pacer_todo_guest);
+            case INSTALLING: case WORKING: case PAIRED: return Texts.get(R.string.pacer_todo_working);
+            default: return Texts.get(R.string.pacer_todo_retry);   // IGNORED · FAILED (APPLIED·NO_MONITOR 는 여기 오지 않는다)
         }
     }
 }

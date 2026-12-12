@@ -16,7 +16,6 @@ import java.util.TimeZone;
 public final class TopBarLine {
     /** 시계는 한국 시간 (사용자 11-27, #32: 폰 시간대와 무관) */
     private static final TimeZone SEOUL = TimeZone.getTimeZone("Asia/Seoul");
-    private static final String WEEKDAYS = "일월화수목금토";
 
     private TopBarLine() { }
 
@@ -56,12 +55,15 @@ public final class TopBarLine {
         return new TopBarMeter(target, g, failing ? "?" : null, false, false);
     }
 
-    /** "12.05 20:10 (토)": 월.일 24시간, 요일 한글 한 글자 */
-    public static String clock(long ms) {
+    /** 모니터 상단 바 시계 "12.05 20:10 (토)". 글은 게스트의 위젯이 같은 꼴로 채우므로 그쪽 글을 옮길 때까지 한국어다 (#12) */
+    public static String clock(long ms) { return clock(ms, Locale.KOREAN); }
+
+    /** "12.05 20:10 (토)": 월.일 24시간, 그 언어의 짧은 요일 */
+    public static String clock(long ms, Locale language) {
         Calendar c = Calendar.getInstance(SEOUL, Locale.US);
         c.setTimeInMillis(ms);
-        return String.format(Locale.US, "%02d.%02d %02d:%02d (%c)", c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH),
-                c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), WEEKDAYS.charAt(c.get(Calendar.DAY_OF_WEEK) - 1));
+        return String.format(Locale.US, "%02d.%02d %02d:%02d (%s)", c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH),
+                c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), c.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.SHORT, language));
     }
 
     /** "20:10:05" (확인·갱신 시각) */

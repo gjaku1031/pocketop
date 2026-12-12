@@ -16,7 +16,7 @@
 
 없어진 화면 (#303, ADR-0026): 문자열 리터럴(주석은 보지 않는다)이 폰 덱에서 없앤 화면을 가리키면 위반이다
 ('설정 → …', '홈 → …', 기준 화면·업데이트·백업 타일, 설치 화면, 전체 설정 …). 설정·관리는 Claude 가 MCP 로 하므로
-"Claude 에게 '…' 라고 하세요" 꼴로 쓴다. 허용 목록은 없다.
+"Claude 에게 '…' 라고 하세요" 꼴로 쓴다. 허용 목록은 없다. 리소스로 옮긴 글(res/values-ko/strings.xml, #10)도 같이 본다.
 
 usage: tools/ci/error-text-check.py [저장소 폴더 (기본 이 저장소)]   위반이면 1
        tools/ci/error-text-check.py --selftest                      위반 예시 파일에서 실패하는지 (임시 폴더)
@@ -30,6 +30,7 @@ import tempfile
 
 SRC = "android/app/src/main/java"
 ALLOW = "tools/ci/error-text-allow.txt"
+TEXTS = "android/app/src/main/res/values-ko/strings.xml"
 HELPERS = {SRC + "/io/github/gjaku1031/pocketop/failure/FailureText.java", SRC + "/io/github/gjaku1031/pocketop/moonlight/StreamFailure.java"}
 HELPER = SRC + "/io/github/gjaku1031/pocketop/failure/FailureText.java"
 
@@ -249,6 +250,11 @@ def check(root):
                 used.add(key)
             else:
                 bad.append("  %s:%d: %s" % (f, n, t))
+    if os.path.exists(os.path.join(root, TEXTS)):
+        xml = open(os.path.join(root, TEXTS), encoding="utf-8").read()
+        for m in re.finditer(r"<!--.*?-->|<string\b[^>]*>(.*?)</string>", xml, re.S):
+            if m.group(1) and GONE_SCREEN.search(m.group(1)):
+                gone.append("  %s:%d: \"%s\"" % (TEXTS, xml.count("\n", 0, m.start()) + 1, m.group(1)))
     for key in sorted(allowed - used):
         print("error-text-check.py: 경고: 허용 목록의 줄이 코드에 없음 (지워도 됨): " + key, file=sys.stderr)
     if gone:
@@ -344,6 +350,15 @@ def selftest():
         if code != 1 or "Gone.java:4:" not in out.getvalue():
             sys.exit("selftest: 없어진 화면 글이 통과함\n" + out.getvalue())
         os.remove(os.path.join(d, "Gone.java"))
+        texts = os.path.join(t, TEXTS)
+        os.makedirs(os.path.dirname(texts))
+        open(texts, "w", encoding="utf-8").write('<resources>\n<!-- 설정 → 로그 -->\n<string name="a">모니터</string>\n<string name="b">설정 → 로그</string>\n</resources>\n')
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            check(t)
+        if "strings.xml:4:" not in out.getvalue() or "strings.xml:2:" in out.getvalue():
+            sys.exit("selftest: strings.xml 의 없어진 화면 글을 못 잡음\n" + out.getvalue())
+        os.remove(texts)
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = check(t)

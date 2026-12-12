@@ -43,7 +43,8 @@ xdg-settings set default-web-browser google-chrome.desktop 2>/dev/null
 # 데스크탑 안 프로그램이 BROWSER 로 여는 주소는 바로 Chrome 으로 (데스크탑 밖 게스트 BROWSER 는 deck-open: Deck 이 받아 모니터를 Chrome 으로 바꾼다, #355)
 export BROWSER=/usr/local/bin/deck-chrome
 kwriteconfig6 --file plasma-localerc --group Formats --key LANG "${LANG:-C.UTF-8}"
-kwriteconfig6 --file plasma-localerc --group Translations --key LANGUAGE ko
+# LANG·LANGUAGE 는 앱이 기기 언어로 넘긴다 (GuiService.guestEnv)
+kwriteconfig6 --file plasma-localerc --group Translations --key LANGUAGE "${LANGUAGE:-en_US}"
 # 기본 터미널: ghostty (Konsole 은 지움, #209). 패널·시작 메뉴에 고정된 Konsole 아이콘도 ghostty 로
 GT=com.mitchellh.ghostty.desktop
 if [ -f /usr/share/applications/$GT ]; then

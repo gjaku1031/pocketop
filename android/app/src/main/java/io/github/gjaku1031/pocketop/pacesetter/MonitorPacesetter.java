@@ -227,7 +227,7 @@ public final class MonitorPacesetter {
         PacesetterStatus block = PacesetterFlow.applyBlocker(on(), conditions());
         if (block != null) {
             Log.i(TAG, why + ": 걸지 않음 (" + block + ")");
-            // 무선 디버깅이 꺼졌으면 폰 알림 없이 머리줄만 (#499 사용자 12-09: 은행 앱 때문에 타일로 꺼 둘 수 있다. PhoneHeadline.WIRELESS_OFF)
+            // 무선 디버깅이 꺼졌으면 폰 알림 없이 머리줄만 (#499 사용자 12-09: 은행 앱 때문에 타일로 꺼 둘 수 있다. PhoneHeadline.pacerLine)
             if (block == PacesetterStatus.NOT_PAIRED && record.notPairedBlocked(monitor())) noticePairingLost();
             // 같은 상태면 앞의 설명(예: 페어링이 왜 실패했는지)을 남긴다
             if (!(record.pairing() && block == PacesetterStatus.NOT_PAIRED)) set(block, block == status ? detail : "");

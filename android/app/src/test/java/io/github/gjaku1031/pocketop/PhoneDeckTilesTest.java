@@ -81,18 +81,17 @@ class PhoneDeckTilesTest {
     @Test void 우분투가_없으면_데스크탑_타일은_부제로_알리고_흐림() {
         for (PhoneHeadline.Guest g : new PhoneHeadline.Guest[]{PhoneHeadline.Guest.MISSING, PhoneHeadline.Guest.INTERRUPTED}) {
             List<TileGrid.Tile> hs = tiles(noGuest(g)).home();
-            assertEquals(PhoneDeckTiles.NO_GUEST_SUB, hs.get(1).sub);
+            assertEquals("우분투 없음 — adb 로 설치", hs.get(1).sub);
             assertTrue(hs.get(1).dim, "흐린 타일은 눌러도 아무 일 없다");
             assertFalse(hs.get(0).dim, "폰 터미널은 우분투 없이도 (로컬 셸)");
         }
-        assertEquals("우분투 없음 — adb 로 설치", PhoneDeckTiles.NO_GUEST_SUB);
     }
 
     @Test void 우분투는_있고_데스크탑이_없으면_데스크탑_타일만_흐림() {
         List<TileGrid.Tile> hs = tiles(noGuest(PhoneHeadline.Guest.REFRESH)).home();
         assertEquals(null, hs.get(0).sub);
         assertFalse(hs.get(0).dim);
-        assertEquals(PhoneDeckTiles.NO_DESKTOP_SUB, hs.get(1).sub);
+        assertEquals("데스크탑 없음 — adb 로 설치", hs.get(1).sub);
         assertTrue(hs.get(1).dim);
         assertEquals(PhoneDeckTiles.Action.NONE, press(hs, "ubuntu"));
         List<TileGrid.Tile> ok = tiles(new PhoneDeckState.Builder()).home();

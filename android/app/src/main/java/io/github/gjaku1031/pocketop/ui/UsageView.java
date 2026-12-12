@@ -7,6 +7,8 @@ import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.View;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.usage.UsageRows;
 
 import java.util.Collections;
@@ -78,7 +80,7 @@ public final class UsageView extends View {
             for (int i = 0; i < n; i++) drawMeter(c, meters.get(i), left + i * (w + gap), y, w);
             y += meterH + gap;
         }
-        float labelW = label.measureText("온도") + gap * 2;
+        float labelW = label.measureText(Texts.get(R.string.usage_temperature)) + gap * 2;   // 스트림도 이 안에 든다 (두 언어 다)
         for (UsageRows.Row r : rows) {
             float base = y + rowH / 2 - (value.ascent() + value.descent()) / 2;
             c.drawText(r.label(), left, base, label);

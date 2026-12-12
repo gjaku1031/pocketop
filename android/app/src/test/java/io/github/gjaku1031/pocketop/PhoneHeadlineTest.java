@@ -17,6 +17,9 @@ import java.util.List;
 
 /** 폰 홈 머리줄 상태 글 고르기 (#303): 사람이 알아야 하는 상태만, 급한 것부터 */
 class PhoneHeadlineTest {
+    private static final String CLAUDE_WAITING = "Claude 가 입력을 기다려요", KEYBOARD_OFF = "키보드 잡기 꺼짐",
+            WIFI_NAP = "LTE 때문에 와이파이가 쉬어요 — 모바일 데이터 끄기", WIRELESS_OFF = "무선 디버깅 꺼짐 — 켜고 다시 꽂으면 120Hz";
+
     /** 잠깐 알림·알릴 것 없을 때 글이 없는 머리줄 module */
     private final PhoneHeadline head = new PhoneHeadline(() -> 0, (ms, r) -> { });
 
@@ -36,11 +39,11 @@ class PhoneHeadlineTest {
     @Test void Claude_가_기다리면_맨_앞() {
         State s = new State(true, Guest.MISSING, PacesetterStatus.WIRELESS_OFF, true);
         List<String> ls = lines(s);
-        assertEquals(PhoneHeadline.CLAUDE_WAITING, ls.get(0));
+        assertEquals(CLAUDE_WAITING, ls.get(0));
         assertEquals(3, ls.size());
         assertTrue(ls.get(1).startsWith("우분투 없음"));
-        assertEquals(PhoneHeadline.WIRELESS_OFF, ls.get(2), "기준 화면 줄 (무선 디버깅 꺼짐, #499)");
-        assertEquals(List.of(PhoneHeadline.CLAUDE_WAITING, "우분투 갱신 필요 — Claude 에게 '우분투 갱신해 줘'"),
+        assertEquals(WIRELESS_OFF, ls.get(2), "기준 화면 줄 (무선 디버깅 꺼짐, #499)");
+        assertEquals(List.of(CLAUDE_WAITING, "우분투 갱신 필요 — Claude 에게 '우분투 갱신해 줘'"),
                 lines(new State(true, Guest.REFRESH, PacesetterStatus.APPLIED, false)), "갱신은 맨 뒤");
     }
 
@@ -60,7 +63,7 @@ class PhoneHeadlineTest {
     @Test void 무선_디버깅이_꺼진_채_모니터를_꽂으면_켜고_다시_꽂으라고() {
         // #499 사용자 12-09: 무선 디버깅 타일로 끈 채 꽂으면. 자동으로 켜지는 않는다
         assertEquals("무선 디버깅 꺼짐 — 켜고 다시 꽂으면 120Hz", head.text(new State(false, Guest.OK, PacesetterStatus.WIRELESS_OFF, true)));
-        assertEquals(PhoneHeadline.WIRELESS_OFF, PhoneHeadline.pacerLine(PacesetterStatus.WIRELESS_OFF, true), "페어링 풀림보다 꺼짐이 먼저");
+        assertEquals(WIRELESS_OFF, PhoneHeadline.pacerLine(PacesetterStatus.WIRELESS_OFF, true), "페어링 풀림보다 꺼짐이 먼저");
     }
 
     @Test void 무선_디버깅이_꺼져도_모니터가_없으면_조용() {
@@ -85,10 +88,9 @@ class PhoneHeadlineTest {
     @Test void 키보드_잡기가_꺼졌을_때만_알린다() {
         // #391: 잡기가 꺼진 채면 키가 PC·터미널로 가지 않고 안드로이드로 샌다. 모니터에는 띄우지 않는다 (폰 머리줄만)
         assertNull(head.text(quiet()), "잡기가 켜져 있으면 조용");
-        assertEquals(PhoneHeadline.KEYBOARD_OFF, head.text(quiet().keyboardOff(true)));
-        assertEquals("키보드 잡기 꺼짐", PhoneHeadline.KEYBOARD_OFF);
+        assertEquals(KEYBOARD_OFF, head.text(quiet().keyboardOff(true)));
         List<String> ls = lines(new State(true, Guest.MISSING, PacesetterStatus.APPLIED, false).keyboardOff(true));
-        assertEquals(List.of(PhoneHeadline.CLAUDE_WAITING, PhoneHeadline.KEYBOARD_OFF, "우분투 없음 — adb 로 설치"), ls,
+        assertEquals(List.of(CLAUDE_WAITING, KEYBOARD_OFF, "우분투 없음 — adb 로 설치"), ls,
                 "Claude 대기 다음: 지금 친 키가 어디로 가는지가 우분투·기준 화면보다 급하다");
     }
 
@@ -97,7 +99,7 @@ class PhoneHeadlineTest {
         assertEquals("LTE 때문에 와이파이가 쉬어요 — 모바일 데이터 끄기", head.text(quiet().wifiNap(true)));
         assertNull(head.text(quiet().wifiNap(false)));
         List<String> ls = lines(new State(true, Guest.MISSING, PacesetterStatus.APPLIED, false).wifiNap(true).keyboardOff(true));
-        assertEquals(List.of(PhoneHeadline.CLAUDE_WAITING, PhoneHeadline.KEYBOARD_OFF, PhoneHeadline.WIFI_NAP, "우분투 없음 — adb 로 설치"), ls,
+        assertEquals(List.of(CLAUDE_WAITING, KEYBOARD_OFF, WIFI_NAP, "우분투 없음 — adb 로 설치"), ls,
                 "키보드 잡기를 바꿔도 와이파이 쉼은 남는다");
     }
 
@@ -105,8 +107,8 @@ class PhoneHeadlineTest {
         // #420 (사용자 12-06): Claude 기다림보다 앞, 연 프로그램 이름과 막힌 까닭까지
         MediaInUse.Snapshot mic = new MediaInUse.Snapshot(false, true, null, "chrome", null, null);
         State s = new State(true, Guest.OK, PacesetterStatus.APPLIED, false).keyboardOff(true).media(mic);
-        assertEquals(List.of("마이크 사용 중 · chrome", PhoneHeadline.CLAUDE_WAITING, PhoneHeadline.KEYBOARD_OFF), lines(s));
-        assertEquals(List.of("마이크 사용 중 · chrome", PhoneHeadline.KEYBOARD_OFF), lines(quiet().media(mic).keyboardOff(true)),
+        assertEquals(List.of("마이크 사용 중 · chrome", CLAUDE_WAITING, KEYBOARD_OFF), lines(s));
+        assertEquals(List.of("마이크 사용 중 · chrome", KEYBOARD_OFF), lines(quiet().media(mic).keyboardOff(true)),
                 "다른 값을 나중에 바꿔도 사용 중은 남는다");
         assertNull(head.text(quiet().media(MediaInUse.Snapshot.NONE)), "둘 다 끄면 사라진다");
         assertEquals(List.of("마이크 사용 중 · chrome", "통화 중 — 마이크 꺼짐"),
@@ -124,13 +126,13 @@ class PhoneHeadlineTest {
     }
 
     @Test void 디버그_가짜는_한_경우만_켠다() {
-        assertEquals(List.of(PhoneHeadline.CLAUDE_WAITING), lines(State.fake("claude")));
+        assertEquals(List.of(CLAUDE_WAITING), lines(State.fake("claude")));
         assertEquals(1, lines(State.fake("pacer")).size());
         assertEquals(1, lines(State.fake("ubuntu")).size());
         assertEquals(1, lines(State.fake("refresh")).size());
-        assertEquals(List.of(PhoneHeadline.KEYBOARD_OFF), lines(State.fake("keyboard")));
+        assertEquals(List.of(KEYBOARD_OFF), lines(State.fake("keyboard")));
         assertNull(State.fake("update"));
-        assertEquals(List.of(PhoneHeadline.WIFI_NAP), lines(State.fake("wifi")));
+        assertEquals(List.of(WIFI_NAP), lines(State.fake("wifi")));
         assertEquals(List.of("카메라·마이크 사용 중 · chrome"), lines(State.fake("media")));
         assertEquals(List.of("카메라 사용 중 · chrome"), lines(State.fake("camera")));
         assertEquals(List.of("마이크 사용 중 · chrome"), lines(State.fake("mic")));
@@ -150,7 +152,7 @@ class PhoneHeadlineTest {
                 head.parts(State.fake("blocked")), "막힘: 노란 아이콘 + 까닭");
         MediaInUse.Snapshot muted = new MediaInUse.Snapshot(false, false, true, true, "zoom", "chrome", null, null, null, null);
         assertEquals(List.of(new PhoneHeadline.Part(camOff + micOff, MediaInUse.Tone.OFF, PhoneHeadline.Shade.ORANGE), new PhoneHeadline.Part(" zoom, chrome", null, PhoneHeadline.Shade.ORANGE),
-                        new PhoneHeadline.Part(PhoneHeadline.SEP, null, PhoneHeadline.Shade.GRAY), new PhoneHeadline.Part(PhoneHeadline.KEYBOARD_OFF, null, PhoneHeadline.Shade.ORANGE)),
+                        new PhoneHeadline.Part(PhoneHeadline.SEP, null, PhoneHeadline.Shade.GRAY), new PhoneHeadline.Part(KEYBOARD_OFF, null, PhoneHeadline.Shade.ORANGE)),
                 head.parts(quiet().media(muted).keyboardOff(true)), "골라서 끔: 빗금 아이콘, 다른 알림은 글 그대로");
         assertEquals(List.of(), head.parts(quiet()), "알릴 것이 없으면 빈 목록");
     }

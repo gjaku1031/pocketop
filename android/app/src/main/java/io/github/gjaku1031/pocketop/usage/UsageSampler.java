@@ -14,7 +14,9 @@ import android.system.Os;
 import android.system.OsConstants;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneShell;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -73,7 +75,7 @@ public final class UsageSampler {
     // 셸 스레드가 쓰고 뒷 스레드가 읽는다
     private float shCpu = Float.NaN, shGpu = Float.NaN, shAp = Float.NaN, shSkin = Float.NaN;
     private long shAtMs;
-    private String shNote = "붙는 중";
+    private String shNote = Texts.get(R.string.shell_connecting);
 
     public UsageSampler(Context c, Listener listener) {
         app = c.getApplicationContext();

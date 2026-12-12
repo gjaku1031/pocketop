@@ -5,6 +5,7 @@ import io.github.gjaku1031.pocketop.camera.CameraList;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.MicChoice;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 import java.util.ArrayList;
@@ -38,11 +39,6 @@ final class PhoneDeckTiles {
     /** 홈 문라이트 타일의 문라이트 로고 (#318). {@code PhoneDeck} 이 한 번 읽는다 — 단위 시험에서는 null 이라 글자 아이콘으로 그린다 */
     static android.graphics.Bitmap moonLogo;
 
-    /** 우분투가 없을 때 데스크탑 타일의 부제 (#303). 그 타일은 눌러도 아무 일 없다 */
-    static final String NO_GUEST_SUB = "우분투 없음 — adb 로 설치";
-    /** 우분투는 있는데 데스크탑을 깔지 않았을 때 데스크탑 타일의 부제. 눌러도 아무 일 없다 */
-    static final String NO_DESKTOP_SUB = "데스크탑 없음 — adb 로 설치";
-
     /** 고르기 타일 id 머리: 마이크 장치, 카메라 장치 (뒤에 열쇠) */
     private static final String MIC_USE = "mic:use:", CAMERA_USE = "camera:use:";
 
@@ -71,12 +67,12 @@ final class PhoneDeckTiles {
     /** 머리줄 제목 */
     static String title(Page p) {
         switch (p) {
-            case DESKTOP: return "우분투 데스크탑";
+            case DESKTOP: return Texts.get(R.string.home_desktop);
             case AUDIO: return "소리";
             case MIC: return "마이크";
             case CAMERA: return "카메라";
-            case MOONLIGHT: return "문라이트";
-            case MONITOR: return MonitorSummary.TILE_LABEL;
+            case MOONLIGHT: return Texts.get(R.string.home_moonlight);
+            case MONITOR: return MonitorSummary.title();
             default: return "Pocketop";
         }
     }
@@ -103,19 +99,19 @@ final class PhoneDeckTiles {
     private static List<TileGrid.Tile> homeTiles(PhoneDeckState s) {
         List<TileGrid.Tile> hs = new ArrayList<>();
         // 모니터 없이 폰 화면에서 쓰는 로컬 셸 (#101, 데스크탑이 깨졌을 때 고치는 곳)
-        TileGrid.Tile t = new TileGrid.Tile("phoneterm", io.github.gjaku1031.pocketop.ui.Theme.I_PHONE, "폰 터미널"); hs.add(t);
-        t = new TileGrid.Tile("ubuntu", I_UBUNTU, "우분투 데스크탑"); t.sub = "KDE Plasma"; t.on = s.app == MonitorApp.DESKTOP;
-        if (s.headline.guest.unusable()) { t.sub = NO_GUEST_SUB; t.dim = true; }
-        else if (!s.desktopUsable()) { t.sub = NO_DESKTOP_SUB; t.dim = true; }
+        TileGrid.Tile t = new TileGrid.Tile("phoneterm", io.github.gjaku1031.pocketop.ui.Theme.I_PHONE, Texts.get(R.string.home_phone_terminal)); hs.add(t);
+        t = new TileGrid.Tile("ubuntu", I_UBUNTU, Texts.get(R.string.home_desktop)); t.sub = "KDE Plasma"; t.on = s.app == MonitorApp.DESKTOP;
+        if (s.headline.guest.unusable()) { t.sub = Texts.get(R.string.home_desktop_no_guest); t.dim = true; }   // 눌러도 아무 일 없다
+        else if (!s.desktopUsable()) { t.sub = Texts.get(R.string.home_desktop_not_installed); t.dim = true; }
         hs.add(t);
-        t = new TileGrid.Tile("moonlight", I_MOON, "문라이트"); t.sub = s.moonLabel; t.on = s.app == MonitorApp.MOONLIGHT; t.image = moonLogo; hs.add(t);   // 누르면 모니터에 띄우고 폰은 문라이트 페이지 (#229)
+        t = new TileGrid.Tile("moonlight", I_MOON, Texts.get(R.string.home_moonlight)); t.sub = s.moonLabel; t.on = s.app == MonitorApp.MOONLIGHT; t.image = moonLogo; hs.add(t);   // 누르면 모니터에 띄우고 폰은 문라이트 페이지 (#229)
         // 둘째 줄 첫 칸: ⓘ 모니터 (#464 사용자 12-09). 정보 보기용이라 '손으로 누를 것만' 원칙의 예외 (ADR-0026). 누르면 모니터 정보 페이지
-        t = new TileGrid.Tile("monitor", I_INFO, MonitorSummary.TILE_LABEL); t.sub = s.monitor.tileSub(); hs.add(t);
+        t = new TileGrid.Tile("monitor", I_INFO, MonitorSummary.title()); t.sub = s.monitor.tileSub(); hs.add(t);
         // 둘째 줄 가운데: 무선 디버깅 (#499 사용자 12-09). 은행 앱이 막아서 손으로 끄고 켠다. 누르면 확인 없이 뒤집는다. 꺼지면 흐리게 (흐려도 누르면 켠다)
-        t = new TileGrid.Tile("wireless", s.wireless ? I_WIRELESS : I_WIRELESS_OFF, "무선 디버깅"); t.sub = s.wireless ? "켜짐" : "꺼짐"; t.dim = !s.wireless; hs.add(t);
+        t = new TileGrid.Tile("wireless", s.wireless ? I_WIRELESS : I_WIRELESS_OFF, Texts.get(R.string.home_wireless)); t.sub = Texts.get(s.wireless ? R.string.home_wireless_on : R.string.home_wireless_off); t.dim = !s.wireless; hs.add(t);
         // 둘째 줄 셋째 칸: 종료 타일 (#496 사용자 12-09). 데스크탑 페이지의 '데스크탑 끄기'(같은 아이콘)와
         // 빨간색으로 가른다. 누르면 확인 없이 Deck 을 통째로 끈다 (DeckQuit). 우분투가 없어도 끌 수 있다
-        t = new TileGrid.Tile("deckquit", I_POWER, "종료"); t.color = io.github.gjaku1031.pocketop.ui.Theme.RED; hs.add(t);
+        t = new TileGrid.Tile("deckquit", I_POWER, Texts.get(R.string.home_quit)); t.color = io.github.gjaku1031.pocketop.ui.Theme.RED; hs.add(t);
         return hs;
     }
 

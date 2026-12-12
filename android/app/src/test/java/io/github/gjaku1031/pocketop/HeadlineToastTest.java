@@ -116,10 +116,10 @@ class HeadlineToastTest {
         List<Part> ps = head.parts(s);
         assertEquals("Chrome 에 엶: example.com", ps.get(0).text);
         assertEquals(Shade.GRAY, ps.get(0).shade);
-        assertEquals(PhoneHeadline.KEYBOARD_OFF, ps.get(2).text);
+        assertEquals("키보드 잡기 꺼짐", ps.get(2).text);
         assertEquals(Shade.ORANGE, ps.get(2).shade, "알릴 것은 주황 그대로");
         now += 5_000;
-        assertEquals(PhoneHeadline.KEYBOARD_OFF, head.text(s));
+        assertEquals("키보드 잡기 꺼짐", head.text(s));
     }
 
     @Test void 카메라_마이크_아이콘은_알림_뒤에_남는다() {
