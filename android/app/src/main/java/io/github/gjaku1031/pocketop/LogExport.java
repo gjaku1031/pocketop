@@ -4,10 +4,10 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 
+import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -65,8 +65,7 @@ public final class LogExport {
             if (raw == null) throw new ShownFailure(Texts.get(R.string.export_no_open));
             Writer w = new OutputStreamWriter(raw, StandardCharsets.UTF_8);
             w.write("Pocketop " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ", " + BuildConfig.BUILD_TYPE + ")\n");
-            w.write("기기 " + Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\n");
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) w.write("SoC " + Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL + "\n");
+            w.write(Capabilities.of(c).report());
             w.write("\n== logcat ==\n");
             Process p = new ProcessBuilder("logcat", "-d", "-v", "threadtime").redirectErrorStream(true).start();
             try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {

@@ -138,7 +138,7 @@ public class MouseController {
 
     /** 사건 시각 (ns). history < 0 이면 마지막 것, 아니면 묶인 것 가운데 그 차례. 안드로이드 14 전에는 ms 단위로만 읽힌다 */
     private static long eventNs(MotionEvent ev, int history) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        if (io.github.gjaku1031.pocketop.capability.Api.android14())
             return history < 0 ? ev.getEventTimeNanos() : ev.getHistoricalEventTimeNanos(history);
         return (history < 0 ? ev.getEventTime() : ev.getHistoricalEventTime(history)) * 1_000_000L;
     }

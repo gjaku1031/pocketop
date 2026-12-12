@@ -12,7 +12,6 @@ import android.content.SharedPreferences;
 import android.database.ContentObserver;
 import android.graphics.drawable.Icon;
 import android.net.nsd.NsdManager;
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -20,6 +19,10 @@ import android.util.Log;
 import android.view.Display;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.capability.Api;
+import io.github.gjaku1031.pocketop.capability.Capabilities;
+import io.github.gjaku1031.pocketop.capability.Capability;
+import io.github.gjaku1031.pocketop.capability.CapabilityTable;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;
 import io.github.gjaku1031.pocketop.notice.DeckRequest;
 import io.github.gjaku1031.pocketop.notice.Notices;
@@ -74,6 +77,7 @@ public final class MonitorPacesetter {
     private boolean plugged;
     private final NotificationManager nm;
     private final Notices notices;
+    private final Capabilities capabilities;
     private final GuestAdb adb;
     private final AdbPorts ports;
     private final PacesetterFlow flow;
@@ -110,6 +114,8 @@ public final class MonitorPacesetter {
         this.monitor = monitor;
         nm = app.getSystemService(NotificationManager.class);
         notices = AndroidNotices.of(app).notices;
+        capabilities = Capabilities.of(app);
+        capabilities.addObserver(() -> main.post(this::changed));   // 셸이 '안 됨' 을 알아내면 머리줄의 재촉을 거둔다
         adb = new GuestAdb(new File(app.getFilesDir(), "pacesetter-adb"));
         ports = new AdbPorts(app.getSystemService(NsdManager.class), prefs);
         flow = new PacesetterFlow(adb.commands(), adb, ports);
@@ -126,7 +132,10 @@ public final class MonitorPacesetter {
     /** 사람이 꺼 둔 까닭 ({@link PacesetterFlow#turnedOff}), 켜져 있으면 null */
     private PacesetterStatus off() { return PacesetterFlow.turnedOff(on(), use()); }
     /** 모니터가 꽂혔는데 기준 화면이 모니터가 아님 ({@link PacesetterStatus#missesMonitor}, #276) */
-    public boolean missesMonitor() { return status.missesMonitor(monitor()); }
+    public boolean missesMonitor() {
+        CapabilityTable t = capabilities.table();
+        return status.missesMonitor(monitor(), t.get(Capability.MONITOR_PACING).no(), t.get(Capability.PLUG_HZ).no());
+    }
     public void addObserver(Runnable r) { observers.add(r); }
     public void removeObserver(Runnable r) { observers.remove(r); }
 
@@ -421,6 +430,7 @@ public final class MonitorPacesetter {
             return;
         }
         if (s == PacesetterStatus.APPLIED) { retries = 0; return; }
+        if (capabilities.table().get(Capability.MONITOR_PACING).no()) return;   // 다시 걸어도 같다
         long wait = PacesetterFlow.retryDelay(s, monitor(), retries);
         if (wait < 0) return;
         retries++;
@@ -570,7 +580,7 @@ public final class MonitorPacesetter {
                 RemoteInput ri = new RemoteInput.Builder(KEY_CODE).setLabel(Texts.get(R.string.pacer_note_label)).build();
                 // 답장 칸은 시스템이 결과를 채워 넣어야 해서 MUTABLE (받는 쪽은 Deck 안의 명시 컴포넌트)
                 // 30 에서는 따로 말하지 않아도 MUTABLE 이다 (FLAG_MUTABLE 은 31 부터)
-                int mutable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0;
+                int mutable = Api.android12() ? PendingIntent.FLAG_MUTABLE : 0;
                 PendingIntent pi = PendingIntent.getBroadcast(app, 0, new Intent(app, PairingReceiver.class),
                         mutable | PendingIntent.FLAG_UPDATE_CURRENT);
                 b.addAction(new Notification.Action.Builder(Icon.createWithResource(app, android.R.drawable.ic_menu_edit), Texts.get(R.string.pacer_note_enter), pi)

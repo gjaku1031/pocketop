@@ -37,6 +37,7 @@ class McpEnglishTest {
             @Override public Object stored(String key) { return store.get(key); }
             @Override public void store(String key, Object value) { store.put(key, value); }
             @Override public void applied(String key) { }
+            @Override public String unsupported(String key) { return null; }
             @Override public boolean hasUserFont() { return false; }
             @Override public List<TermTheme> importedThemes() { return new ArrayList<>(); }
         });

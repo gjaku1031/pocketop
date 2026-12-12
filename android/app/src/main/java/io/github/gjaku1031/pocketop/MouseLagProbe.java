@@ -7,6 +7,7 @@ import android.view.SurfaceControl;
 
 import androidx.annotation.RequiresApi;
 
+import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.input.MouseLag;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.ui.BufferLayer;
@@ -67,7 +68,7 @@ final class MouseLagProbe {
         Way(String label) { this.label = label; }
     }
 
-    private Way way = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM ? Way.STATS : Way.SWAP;
+    private Way way = Api.android15() ? Way.STATS : Way.SWAP;
 
     MouseLagProbe(MouseLag lag, Handler main, File filesDir) {
         this.lag = lag;
@@ -110,7 +111,7 @@ final class MouseLagProbe {
 
     /** 디버그 {@code gui "mouse probe stats|sparse|swap"} (#256): 커서 레이어의 표시 시각을 받는 길. Deck 을 다시 띄우면 안드로이드 15 부터 stats. 답 */
     String probe(Way to) {
-        if (to != Way.SWAP && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM)
+        if (to != Way.SWAP && !Api.android15())
             return "실패: 트랜잭션 완료 소식은 안드로이드 15 부터 — 버퍼 갈아 끼우기로 잰다";
         way = to;
         return "커서 레이어의 표시 시각: " + method() + " (다음 기록부터)";
@@ -129,7 +130,7 @@ final class MouseLagProbe {
         if (id < 0) return null;
         if (way != Way.SWAP) {
             return (t, swap) -> {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) completed(t, id);
+                if (Api.android15()) completed(t, id);
             };
         }
         Consumer<SyncFence> r = receiver(id);

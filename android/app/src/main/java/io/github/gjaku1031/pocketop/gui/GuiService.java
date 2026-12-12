@@ -152,7 +152,8 @@ public class GuiService extends Service {
                 WaylandCompositor.nativeSetZeroCopy(true);
                 WaylandCompositor.nativeSetDisplayBufferDriver(true);
                 // 컴포지터 GPU 드라이버: Turnip(adrenotools) — Qualcomm 드라이버는 게스트 dmabuf 를 못 받는다
-                File drv = installTurnip();
+                // Adreno 가 아니면 폰의 Vulkan 드라이버로 (DroidDeck 과 같은 갈래, 결정 6)
+                File drv = io.github.gjaku1031.pocketop.capability.Gpu.turnip() ? installTurnip() : null;
                 WaylandCompositor.nativeStartWithSurface(s, rt.getPath(), drv == null ? null : drv.getPath() + "/",
                         drv == null ? null : "vulkan.ad07xx.so", getApplicationInfo().nativeLibraryDir, true);
                 outW = w; outH = h;
@@ -479,7 +480,7 @@ public class GuiService extends Service {
         vsyncThread.start();
         new Handler(vsyncThread.getLooper()).post(() -> {
             Choreographer ch = Choreographer.getInstance();
-            if (android.os.Build.VERSION.SDK_INT >= 33) {
+            if (io.github.gjaku1031.pocketop.capability.Api.android13()) {
                 // 프레임 예정 표시 시각·마감·주기까지 넘긴다 (DroidDeck 과 같음)
                 ch.postVsyncCallback(new Choreographer.VsyncCallback() {
                     @Override public void onVsync(Choreographer.FrameData data) {

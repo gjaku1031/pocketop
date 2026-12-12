@@ -118,6 +118,19 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 - 답이 필요 없는 알림은 머리줄의 잠깐 알림(`PhoneHeadline.toast`)으로 낸다. 모니터 구석에도 같은 것이 뜬다.
 - 무선 디버깅 페어링 코드만 알림의 답장 칸으로 받는다. 까닭은 [ADR-0034](adr/0034-deck-notices-phone-modal.md).
 
+## 기기 능력표 (`capability/`)
+
+```
+앱이 읽는 것 (파일·API·판) ─┐                        ┌▶ 설정 목록의 "이 폰에서는 안 돼요"
+셸이 답한 것 (한 번, 간직) ─┴▶ CapabilityTable ───────┼▶ 머리줄: 안 되는 일은 재촉하지 않는다
+                              (Capabilities 가 쥔다)  └▶ 로그 내보내기 맨 위 (`report`)
+```
+
+- 기능이 되는지는 `Capabilities.of(c).table()` 에 묻는다. 판정은 됨·안 됨·모름이고 까닭이 붙는다. 안 됨만 숨긴다.
+- 디스플레이 HAL 은 앱에 보이지 않는다. 무선 디버깅에 처음 붙었을 때 셸에 묻고, 안드로이드가 갱신되면 다시 묻는다.
+- 공개 API 가 있는지는 `Api.android13()` 처럼 묻는다. `SDK_INT` 를 이 패키지 밖에서 보면 `tools/ci/sdk-int-check.py` 가 막는다.
+- `DexWatch` 는 DeX 가 켜져 있고 앱에 모니터가 없으면 Deck 알림을 하나 낸다. DeX 가 꺼지면 거둔다.
+
 ## 게스트 우분투
 
 **설치** (`guest/GuestInstall`, 로그 `files/guest-install.log`)

@@ -3,12 +3,12 @@ package io.github.gjaku1031.pocketop;
 import android.graphics.Bitmap;
 import android.graphics.Paint;
 import android.graphics.Rect;
-import android.os.Build;
 import android.util.Log;
 import android.view.SurfaceControl;
 
 import androidx.annotation.RequiresApi;
 
+import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.ui.BufferLayer;
 import io.github.gjaku1031.pocketop.ui.CursorPicture;
 import io.github.gjaku1031.pocketop.ui.DeckArrow;
@@ -93,7 +93,7 @@ final class CursorSprite implements CursorLayer.Sprite {
 
     @Override public boolean create(float scale) {
         // 자리 옮기기(Transaction.setPosition)와 버퍼 올리기(setBuffer)가 공개 API 로 있는 버전에서만 쓴다. 아니면 오버레이가 그린다
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false;
+        if (!Api.android13()) return false;
         this.scale = scale;
         int[] box = DeckArrow.box(scale);
         arrow = BufferLayer.create(parent, "deck-cursor", box[0], box[1], ABOVE_SCREEN, c -> brush.draw(c, box[2], box[3], scale));
@@ -134,7 +134,7 @@ final class CursorSprite implements CursorLayer.Sprite {
     }
 
     @Override public void place(float x, float y, boolean visible, CursorPicture picture) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || arrow == null) return;
+        if (!Api.android13() || arrow == null) return;
         retired.clear();
         Drawn d = picture == null ? null : picture(picture);
         // 그림을 만들지 못했으면 화살표로 (create 가 만들어 둔 것)
@@ -153,7 +153,7 @@ final class CursorSprite implements CursorLayer.Sprite {
     }
 
     @Override public void release() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || arrow == null) return;
+        if (!Api.android13() || arrow == null) return;
         arrow.release();
         arrow = null;
         for (Drawn d : pictures.values()) d.layer.release();

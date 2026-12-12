@@ -40,6 +40,7 @@ class ScreenCallsTest {
                 inside.decrementAndGet();
             }
             @Override public void applied(String key) { }
+            @Override public String unsupported(String key) { return null; }
             @Override public boolean hasUserFont() { return false; }
             @Override public List<TermTheme> importedThemes() { return List.of(); }
         });

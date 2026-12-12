@@ -1,0 +1,21 @@
+package io.github.gjaku1031.pocketop.capability;
+
+/**
+ * 기기에서 읽은 그대로의 값.
+ *
+ * @param sfdo    기준 화면을 바꾸는 셸 도구
+ * @param hal     퀄컴의 AIDL 디스플레이 HAL. 앱은 볼 수 없어 셸이 답하기 전에는 {@link Found#UNKNOWN}
+ * @param kgsl    Adreno 의 커널 장치
+ * @param metaKey 삼성의 키 잡기 API
+ * @param dex     삼성 DeX 가 있는 폰
+ * @param wifi    무선 디버깅은 와이파이로만 붙는다
+ * @param layouts 안드로이드 14 부터의 키보드 배열 API
+ */
+record Readings(Found sfdo, Found hal, Found kgsl, boolean metaKey, boolean dex, boolean wifi, boolean layouts) {
+    enum Found { YES, NO, UNKNOWN }
+
+    /** 셸이 본 것으로 바꾼다. 셸도 모른 것은 그대로 */
+    Readings with(ShellAnswer a) {
+        return new Readings(a.sfdo() == Found.UNKNOWN ? sfdo : a.sfdo(), a.hal() == Found.UNKNOWN ? hal : a.hal(), kgsl, metaKey, dex, wifi, layouts);
+    }
+}

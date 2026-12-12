@@ -176,7 +176,7 @@ final class AndroidPhoneDeckSources {
         for (int i = 0; i < ms.length; i++) {
             w[i] = ms[i].getPhysicalWidth(); hh[i] = ms[i].getPhysicalHeight(); hz[i] = ms[i].getRefreshRate();
             // 대체 주사율은 안드로이드 12 부터 (minSdk 30): 그 아래는 모드의 주사율만
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) alt[i] = ms[i].getAlternativeRefreshRates();
+            if (io.github.gjaku1031.pocketop.capability.Api.android12()) alt[i] = ms[i].getAlternativeRefreshRates();
         }
         // 주사율 칸은 도는 주사율 (#270, 도는 주사율 원천): Display 모드 값은 경주로 120Hz 에 붙은 모니터를 60Hz 로 알린다 (F-39)
         return new PhoneDeckGather.Display(d.getName(), cur.getPhysicalWidth(), cur.getPhysicalHeight(),

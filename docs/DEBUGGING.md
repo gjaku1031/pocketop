@@ -209,6 +209,13 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 - 손으로 되돌리기: `adb shell settings put global settings_enable_monitor_phantom_procs true`.
 - 안드로이드 14 부터는 개발자 옵션의 "하위 프로세스 제한 사용 중지" 가 같은 값이다.
 
+## 기기 능력표와 DeX
+
+태그 `DeckCapability`. 앱이 뜰 때 판정 한 줄(`능력표: MONITOR_PACING=NO …`)과 까닭이 붙은 표를 적는다. 무선 디버깅에 처음 붙으면 `셸이 본 능력 …` 이 이어진다.
+
+- 셸에 다시 묻게 하기(디버그 빌드): `adb shell run-as io.github.gjaku1031.pocketop rm shared_prefs/deck-capability.xml` 뒤 앱을 다시 띄운다. "확인 안 된 기기" 줄도 다시 나온다.
+- DeX: 화면이 바뀌고 4초 뒤 `DeX 켜짐, 앱이 쓰는 모니터 없음` 이면 Deck 알림이 뜬다.
+
 ## 그 밖의 확인
 
 - 실시간 스케줄링 한도: `run-as … cat /proc/<pid>/limits | grep realtime` ([F-04](FINDINGS.md#f-04)).

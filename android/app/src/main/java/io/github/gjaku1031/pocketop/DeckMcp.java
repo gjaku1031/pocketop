@@ -338,6 +338,7 @@ final class DeckMcp {
             onMainRun(() -> io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(key));
         }
 
+        @Override public String unsupported(String key) { return io.github.gjaku1031.pocketop.capability.Capabilities.of(app).unsupported(key); }
         @Override public boolean hasUserFont() { return new File(app.getFilesDir(), "font.ttf").exists(); }
         @Override public List<TermTheme> importedThemes() { return settings().importedThemes(); }
     }

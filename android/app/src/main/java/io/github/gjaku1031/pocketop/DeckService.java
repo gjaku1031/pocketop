@@ -79,6 +79,7 @@ public class DeckService extends Service {
         DeckMcp.get(app).start();
         // 게스트 웹캠 (#420): 게스트 /dev/video0 이 붙는 /run/deck/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다
         io.github.gjaku1031.pocketop.camera.CameraFeed.get(app).start();
+        io.github.gjaku1031.pocketop.capability.DexWatch.start(app);   // DeX 가 모니터를 가져가면 Deck 알림 (#20)
         // 게스트 herdr 알림 소켓 (#412): 데스크탑 ghostty·폰 터미널 안 herdr 의 알림. Activity 가 없어도 받는다
         Session.get(app).listenAlerts();
         // 켜 둔 우분투 셸도 폰의 시간대를 따르게 (#61)

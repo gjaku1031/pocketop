@@ -36,6 +36,13 @@ public enum PacesetterStatus {
      */
     public boolean missesMonitor(boolean monitor) { return monitor && this != APPLIED && this != NOT_USED; }
 
+    /**
+     * 위와 같되 이 폰에서 안 되는 일은 알리지 않는다 (#20). 무선 디버깅이 꺼진 것은 꽂는 순간 고주사율에도 걸리므로 둘 다 안 될 때만 조용하다
+     */
+    public boolean missesMonitor(boolean monitor, boolean noPacing, boolean noPlugHz) {
+        return missesMonitor(monitor) && !(noPacing && (this != WIRELESS_OFF || noPlugHz));
+    }
+
     PacesetterStatus(int sub, int message) {
         this.sub = sub;
         this.message = message;

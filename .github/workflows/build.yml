@@ -106,6 +106,10 @@ jobs:
       - name: 프로세스 경계 검사 (다른 프로세스에서 메인 객체 부르지 않기)
         run: python3 tools/ci/process-check.py --selftest && python3 tools/ci/process-check.py
 
+      # 안드로이드 판 검사(#20): 앱 코드가 SDK_INT 를 능력표(capability/) 밖에서 보면 실패. 자체 시험 포함, 1초
+      - name: SDK_INT 검사 (판 검사는 능력표 안에만)
+        run: python3 tools/ci/sdk-int-check.py --selftest && python3 tools/ci/sdk-int-check.py
+
       # 글리프(#508): android/ 의 .java·.kt 에 날 사용자 영역 글리프(U+E000–U+F8FF, U+F0000 이상)나 빈 아이콘 상수(I_… = "")가
       # 있으면 실패 — 셸 편집이 글리프를 "" 로 지운 사고(#482). 이스케이프 "\uXXXX" 만. 자체 시험 포함, 1초
       - name: 글리프 검사 (아이콘 글리프는 이스케이프로)

@@ -5,8 +5,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
-import android.os.Build;
 import android.util.Log;
+
+import io.github.gjaku1031.pocketop.capability.Api;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -61,7 +62,7 @@ final class SystemInstaller implements ApkInstaller {
                 s.fsync(out);
             }
             // 결과는 시스템이 EXTRA_STATUS 를 채워 보낸다 → 채울 수 있게 MUTABLE (API 31+ 에서 필요)
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Api.android12() ? PendingIntent.FLAG_MUTABLE : 0);
             PendingIntent done = PendingIntent.getBroadcast(app, id, new Intent(app, InstallResultReceiver.class), flags);
             committing.accept(id);
             handedOver = true;

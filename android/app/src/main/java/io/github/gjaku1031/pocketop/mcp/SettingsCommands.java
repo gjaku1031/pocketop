@@ -28,6 +28,8 @@ public final class SettingsCommands {
         void store(String key, Object value);
         /** 바뀐 값을 살아 있는 화면·서비스에 반영한다 */
         void applied(String key);
+        /** 이 폰에서 안 되는 설정이면 그 까닭, 아니면 null (능력표, #20) */
+        String unsupported(String key);
         /** 고른 터미널 글꼴 파일(files/font.ttf)이 있는지 */
         boolean hasUserFont();
         /** 가져온 색 테마들 */
@@ -175,7 +177,9 @@ public final class SettingsCommands {
 
     private static String line(Port port, String key) {
         Object v = port.stored(key);
-        return key + " = " + show(key, v) + " " + (v == null ? Texts.get(R.string.set_line_is_default) : Texts.get(R.string.set_line_default, def(key))) + " — " + label(key) + " [" + allowed(port, key) + "]";
+        String why = port.unsupported(key);
+        return key + " = " + show(key, v) + " " + (v == null ? Texts.get(R.string.set_line_is_default) : Texts.get(R.string.set_line_default, def(key))) + " — " + label(key) + " [" + allowed(port, key) + "]"
+                + (why == null ? "" : " · " + Texts.get(R.string.capability_setting_unsupported, why));
     }
 
     /** 글로 받은 값을 저장할 꼴로. 맞지 않으면 {@link Call.BadArgs} (범위·고를 값을 알린다) */

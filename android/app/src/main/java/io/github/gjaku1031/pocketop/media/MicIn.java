@@ -460,7 +460,7 @@ final class MicIn {
         static boolean acquire(AudioManager am, AudioDeviceInfo in) {
             if (in == null) return false;
             try {
-                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                if (io.github.gjaku1031.pocketop.capability.Api.android12()) {
                     AudioDeviceInfo comm = null;
                     for (AudioDeviceInfo d : am.getAvailableCommunicationDevices()) {
                         if (!MicChoice.bluetooth(d.getType())) continue;
@@ -481,7 +481,7 @@ final class MicIn {
 
         static void release(AudioManager am) {
             try {
-                if (android.os.Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice();
+                if (io.github.gjaku1031.pocketop.capability.Api.android12()) am.clearCommunicationDevice();
                 else { am.setBluetoothScoOn(false); am.stopBluetoothSco(); }
                 Log.i(TAG, "블루투스 마이크 놓음");
             } catch (Exception e) {

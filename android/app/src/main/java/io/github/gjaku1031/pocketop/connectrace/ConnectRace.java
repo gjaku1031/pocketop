@@ -114,6 +114,7 @@ public final class ConnectRace {
         io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.watch(app, wirelessWatch);
         main.postDelayed(() -> {
             grantSecureSettings("Pocketop 시작");
+            askCapabilities();
             if (on()) ensure("Pocketop 시작");
             else worker.execute(() -> Log.i(TAG, "Pocketop 시작, 경주는 꺼져 있음: 남은 상주 내리기 → " + shell(RaceShell.stop(apk()))));
         }, START_MS);
@@ -145,13 +146,14 @@ public final class ConnectRace {
         @Override public void onChange(boolean self) {
             if (wireless()) main.postDelayed(() -> {
                 grantSecureSettings("무선 디버깅 켜짐");
+                askCapabilities();
                 ensure("무선 디버깅 켜짐");
             }, WIRELESS_MS);
         }
     };
 
     private static String alternatives(Display.Mode m) {
-        if (android.os.Build.VERSION.SDK_INT < 31) return "";
+        if (!io.github.gjaku1031.pocketop.capability.Api.android12()) return "";
         float[] alt = m.getAlternativeRefreshRates();
         if (alt.length == 0) return "";
         StringBuilder b = new StringBuilder(" (대체 ");
@@ -176,6 +178,17 @@ public final class ConnectRace {
             secureGrant.ran();
             boolean now = app.checkSelfPermission(io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
             Log.i(TAG, why + ": 무선 디버깅 끄기 권한(WRITE_SECURE_SETTINGS) pm grant → " + (now ? "받음" : "받지 못함: " + RaceShell.tail(r.out(), 2)));
+        });
+    }
+
+    /** 능력표의 셸만 볼 수 있는 칸을 채운다 (#20): 무선 디버깅에 붙을 수 있을 때, 이 안드로이드 빌드에서 한 번. 경주가 꺼져 있어도 묻는다 */
+    private void askCapabilities() {
+        io.github.gjaku1031.pocketop.capability.Capabilities caps = io.github.gjaku1031.pocketop.capability.Capabilities.of(app);
+        if (quitting || !caps.needsShell() || !wireless()) return;
+        worker.execute(() -> {
+            PhoneCommand.Result r = PhoneCommand.run(app, io.github.gjaku1031.pocketop.capability.Capabilities.shellCommand(), SHELL_MS);
+            if (r.ran()) caps.shellAnswered(r.out());
+            else Log.i(TAG, "능력표: 셸에 붙지 못함 (" + r.why() + "), 다음 때 다시");
         });
     }
 

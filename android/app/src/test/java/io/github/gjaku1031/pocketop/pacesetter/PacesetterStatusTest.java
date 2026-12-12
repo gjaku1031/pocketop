@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.pacesetter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -14,5 +15,13 @@ class PacesetterStatusTest {
             // 무선 디버깅을 쓰지 않기로 한 사람에게는 조르지 않는다 (#18)
             assertEquals(s != PacesetterStatus.APPLIED && s != PacesetterStatus.NOT_USED, s.missesMonitor(true), s.name());
         }
+    }
+
+    @Test
+    void 이_폰에서_안_되는_일은_알리지_않는다() {
+        assertFalse(PacesetterStatus.FAILED.missesMonitor(true, true, false));
+        assertTrue(PacesetterStatus.WIRELESS_OFF.missesMonitor(true, true, false), "무선 디버깅은 꽂는 순간 고주사율에도 쓴다");
+        assertFalse(PacesetterStatus.WIRELESS_OFF.missesMonitor(true, true, true));
+        assertTrue(PacesetterStatus.FAILED.missesMonitor(true, false, true));
     }
 }

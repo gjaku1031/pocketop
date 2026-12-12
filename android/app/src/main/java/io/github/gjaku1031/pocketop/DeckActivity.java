@@ -227,7 +227,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         gui.audioTarget(audioTarget);
         mouse.sensitivity = settings.getFloat(DeckSettings.MOUSE_SPEED);
         mouse.trace = mouseLag;
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) lagProbe = new MouseLagProbe(mouseLag, main, getFilesDir());
+        if (io.github.gjaku1031.pocketop.capability.Api.android13()) lagProbe = new MouseLagProbe(mouseLag, main, getFilesDir());
         gui.onCursor = cursor::update;   // 게스트가 커서 그림을 바꿨다 (숨김 포함, #314): 데스크탑 화면의 커서 레이어가 새 그림을 쓴다
         termTypeface = loadTypeface();
         capture.addObserver(cursor::update);   // 잡기가 바뀜: Deck 커서 보임 (폰 타일은 폰 덱 상태 모으기가 따로 듣는다)
@@ -713,6 +713,13 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         if (deck != null) deck.gather.resumed();
         // 키 잡기·풀린 포인터 캡처를 다시 (창 포커스가 그대로면 onWindowFocusChanged 가 오지 않는다, F-19·#85)
         capture.resumed();
+        main.postDelayed(this::tellUnconfirmed, 1_000);
+    }
+
+    /** 확인 안 된 기기면 처음 한 번 머리줄에 한 줄 (#20). 권한 마법사나 폰 모달에 가렸으면 다음에 보일 때 */
+    private void tellUnconfirmed() {
+        if (!hasWindowFocus() || !io.github.gjaku1031.pocketop.capability.Capabilities.of(this).tellUnconfirmed()) return;
+        toast(PhoneHeadline.Toast.INFO, io.github.gjaku1031.pocketop.text.Texts.get(R.string.capability_unconfirmed_line));
     }
 
     /** 폰 화면을 만진 뒤: 포커스가 다른 뷰로 가면 잡은 마우스 이벤트가 그 뷰로 가서 사라진다 → root 로 되돌린다 */
@@ -754,7 +761,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     /** 디버그 {@code gui "mouse probe stats|sparse|swap"} (#256): 마우스 지연 재기가 커서 레이어의 표시 시각을 받는 길. 답 */
     @NotShown("디버그 인텐트의 답")
     String setMouseProbe(String way) {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU || lagProbe == null) return "실패: 안드로이드 13 부터 잴 수 있음";
+        if (!io.github.gjaku1031.pocketop.capability.Api.android13() || lagProbe == null) return "실패: 안드로이드 13 부터 잴 수 있음";
         return lagProbe.probe(way.equals("swap") ? MouseLagProbe.Way.SWAP : way.equals("sparse") ? MouseLagProbe.Way.SPARSE : MouseLagProbe.Way.STATS);
     }
 
@@ -764,7 +771,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
      */
     @NotShown("디버그 인텐트의 답")
     String startMouseLag(int seconds, int waitSeconds) {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU || lagProbe == null) return "실패: 안드로이드 13 부터 잴 수 있음";
+        if (!io.github.gjaku1031.pocketop.capability.Api.android13() || lagProbe == null) return "실패: 안드로이드 13 부터 잴 수 있음";
         if (waitSeconds > 0) {
             // 조건(모니터 앱·커서가 가는 길)은 재기 시작할 때의 것을 적는다
             main.postDelayed(() -> Log.i(TAG, "mouse lag 시작: " + startMouseLag(seconds, 0)), waitSeconds * 1000L);

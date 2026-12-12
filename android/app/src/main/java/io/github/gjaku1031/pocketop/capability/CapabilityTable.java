@@ -1,0 +1,61 @@
+package io.github.gjaku1031.pocketop.capability;
+
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.capability.Readings.Found;
+import io.github.gjaku1031.pocketop.capability.Verdict.State;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Set;
+
+/** 능력마다의 판정 한 벌. 안드로이드 API 를 쓰지 않는다 (단위 시험) */
+public final class CapabilityTable {
+    /** 실기로 확인한 기기 (PRD 13장의 지원 표 '확인됨'). 같은 이름이라도 지역판마다 SoC 가 달라 모델 번호 그대로 견준다 */
+    private static final Set<String> CONFIRMED = Set.of("SM-N986N", "SM-S928N");
+
+    private final Map<Capability, Verdict> rows = new EnumMap<>(Capability.class);
+
+    private CapabilityTable() { }
+
+    static CapabilityTable of(Readings r) {
+        CapabilityTable t = new CapabilityTable();
+        t.put(Capability.MONITOR_PACING, r.sfdo(), R.string.capability_why_sfdo, R.string.capability_why_no_sfdo);
+        // HAL 은 퀄컴의 것이라 Adreno 가 아니면 셸에 묻지 않아도 안다
+        if (r.hal() == Found.UNKNOWN && r.kgsl() == Found.NO) t.rows.put(Capability.PLUG_HZ, new Verdict(State.NO, R.string.capability_why_not_qualcomm));
+        else t.put(Capability.PLUG_HZ, r.hal(), R.string.capability_why_hal, R.string.capability_why_no_hal);
+        t.put(Capability.KEY_GRAB, r.metaKey() ? Found.YES : Found.NO, R.string.capability_why_meta_key, R.string.capability_why_no_meta_key);
+        t.rows.put(Capability.NO_DEX, r.dex() ? new Verdict(State.MAYBE, R.string.capability_why_dex) : new Verdict(State.YES, R.string.capability_why_no_dex));
+        t.put(Capability.GPU, r.kgsl(), R.string.capability_why_adreno, R.string.capability_why_no_adreno);
+        t.put(Capability.WIRELESS_DEBUGGING, r.wifi() ? Found.YES : Found.NO, R.string.capability_why_wireless, R.string.capability_why_no_wifi);
+        t.put(Capability.KEYBOARD_LAYOUT, r.layouts() ? Found.YES : Found.NO, R.string.capability_why_layouts, R.string.capability_why_no_layouts);
+        return t;
+    }
+
+    private void put(Capability c, Found f, int yes, int no) {
+        rows.put(c, f == Found.YES ? new Verdict(State.YES, yes) : f == Found.NO ? new Verdict(State.NO, no)
+                : new Verdict(State.MAYBE, R.string.capability_why_unknown));
+    }
+
+    public Verdict get(Capability c) { return rows.get(c); }
+
+    /** 능력과 판정, {@link Capability} 의 차례. 지원 표와 설치 가이드가 이것을 그린다 */
+    public Map<Capability, Verdict> rows() { return Collections.unmodifiableMap(rows); }
+
+    /** 능력마다 한 줄. 보고 로그 맨 위에 들어간다 */
+    public String text() {
+        StringBuilder sb = new StringBuilder();
+        rows.forEach((c, v) -> sb.append(Texts.get(c.label)).append(": ").append(Texts.get(v.state().label)).append(" — ").append(v.why()).append('\n'));
+        return sb.toString();
+    }
+
+    static boolean confirmed(String model) { return CONFIRMED.contains(model); }
+
+    /** 판정만 한 줄로 (로그): 값이 바뀐 때를 견주기 쉽게 이름으로 */
+    @Override public String toString() {
+        StringBuilder sb = new StringBuilder();
+        rows.forEach((c, v) -> sb.append(sb.length() == 0 ? "" : " ").append(c).append('=').append(v.state()));
+        return sb.toString();
+    }
+}

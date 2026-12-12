@@ -227,7 +227,7 @@ public class MonitorPresentation extends Presentation {
     private static String monitorWho(android.view.Display d, android.view.Display.Mode m) {
         if (d == null) return null;
         String who = d.getName();
-        if (android.os.Build.VERSION.SDK_INT >= 31) {
+        if (io.github.gjaku1031.pocketop.capability.Api.android12()) {
             android.hardware.display.DeviceProductInfo info = d.getDeviceProductInfo();
             if (info != null) who = info.getManufacturerPnpId() + "-" + info.getProductId() + (info.getName() == null ? "" : "-" + info.getName());
         }

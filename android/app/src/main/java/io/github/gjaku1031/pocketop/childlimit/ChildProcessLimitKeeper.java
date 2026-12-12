@@ -1,10 +1,10 @@
 package io.github.gjaku1031.pocketop.childlimit;
 
 import android.content.Context;
-import android.os.Build;
 import android.provider.Settings;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.pacesetter.Monitor;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
@@ -81,7 +81,7 @@ public final class ChildProcessLimitKeeper {
             // 숨은 이름이라 읽기를 막는 폰이 있을 수 있다: 값이 없는 것으로 보고 셸에서 풀며 확인한다
             Log.w(TAG, "설정을 읽지 못함", e);
         }
-        return ChildProcessLimit.status(Build.VERSION.SDK_INT, global, property(ChildProcessLimit.OVERRIDE_PROPERTY));
+        return ChildProcessLimit.status(Api.level(), global, property(ChildProcessLimit.OVERRIDE_PROPERTY));
     }
 
     /** 숨은 SystemProperties.get: 공개 API 에 속성 읽기가 없다. 못 읽으면 null */
@@ -103,12 +103,12 @@ public final class ChildProcessLimitKeeper {
                         + " (계기 " + why + ")");
                 return;
             }
-            PhoneCommand.Result r = PhoneCommand.run(app, ChildProcessLimit.offCommand(Build.VERSION.SDK_INT), SHELL_MS);
+            PhoneCommand.Result r = PhoneCommand.run(app, ChildProcessLimit.offCommand(Api.level()), SHELL_MS);
             if (!r.ran()) {
                 Log.i(TAG, "자식 프로세스 감시가 켜져 있음 (값 " + before + ") — 풀지 못함 (계기 " + why + "): " + r.why());
                 return;
             }
-            if (ChildProcessLimit.verified(Build.VERSION.SDK_INT, r.out())) Log.i(TAG, "자식 프로세스 한도를 풀었음 (계기 " + why + ")");
+            if (ChildProcessLimit.verified(Api.level(), r.out())) Log.i(TAG, "자식 프로세스 한도를 풀었음 (계기 " + why + ")");
             else Log.w(TAG, "자식 프로세스 한도를 풀지 못함 (계기 " + why + "): 셸의 답 — " + r.out().trim());
         } catch (RuntimeException e) {
             // 일꾼 스레드가 죽으면 다음 때에도 풀지 못한다: 삼키고 로그만

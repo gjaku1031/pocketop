@@ -20,12 +20,15 @@ class SettingsCommandsTest {
     final Map<String, Object> store = new HashMap<>();
     final List<String> applied = new ArrayList<>();
     boolean font;
+    /** 이 폰에서 안 되는 설정 → 까닭 */
+    final Map<String, String> unsupported = new HashMap<>();
     final Commands cs = new Commands();
     {
         SettingsCommands.add(cs, new SettingsCommands.Port() {
             @Override public Object stored(String key) { return store.get(key); }
             @Override public void store(String key, Object value) { if (value == null) store.remove(key); else store.put(key, value); }
             @Override public void applied(String key) { applied.add(key); }
+            @Override public String unsupported(String key) { return unsupported.get(key); }
             @Override public boolean hasUserFont() { return font; }
             @Override public List<TermTheme> importedThemes() { return new ArrayList<>(); }
         });
@@ -45,6 +48,12 @@ class SettingsCommandsTest {
         assertEquals("폰 터미널 글자 크기 (phoneTextSize): 28 → 기본값 30", run("settings reset phoneTextSize").text);
         assertFalse(store.containsKey(DeckSettings.PHONE_TEXT_SIZE));
         assertEquals(List.of("phoneTextSize", "phoneTextSize"), applied, "바꿀 때마다 화면에 반영한다");
+    }
+
+    @Test void 이_폰에서_안_되는_설정은_까닭을_붙인다() {
+        unsupported.put(DeckSettings.PACESETTER, "이 폰에 sfdo 가 없어요");
+        assertTrue(run("settings get pacesetter").text.endsWith(" · 이 폰에서는 안 돼요: 이 폰에 sfdo 가 없어요"));
+        assertFalse(run("settings get monitorHz").text.contains("안 돼요"));
     }
 
     @Test void 소수_슬라이더는_Float_로_저장한다() {

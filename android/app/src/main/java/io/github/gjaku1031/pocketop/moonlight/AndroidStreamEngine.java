@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.moonlight;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.pacesetter.ActualRefresh;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -24,7 +25,6 @@ import android.opengl.EGLContext;
 import android.opengl.EGLDisplay;
 import android.opengl.EGLSurface;
 import android.opengl.GLES20;
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -1331,7 +1331,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             if (lp == null) return out;
             for (RouteInfo r : lp.getRoutes()) {
                 if (r.hasGateway()) continue;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && r.getType() != RouteInfo.RTN_UNICAST) continue;
+                if (Api.android13() && r.getType() != RouteInfo.RTN_UNICAST) continue;
                 IpPrefix dest = r.getDestination();
                 if (dest.getPrefixLength() == 0) continue;   // 기본 경로는 "같은 망" 이 아니다
                 out.add(new StreamRoute.Prefix(dest.getAddress().getAddress(), dest.getPrefixLength()));

@@ -1,12 +1,13 @@
 package io.github.gjaku1031.pocketop.pacesetter;
 
 import android.content.Context;
-import android.os.Build;
 import android.util.Log;
 import android.view.Choreographer;
 import android.view.Display;
 
 import androidx.annotation.RequiresApi;
+
+import io.github.gjaku1031.pocketop.capability.Api;
 
 import com.limelight.binding.video.MediaCodecDecoderRenderer;
 
@@ -59,7 +60,7 @@ public final class ActualRefreshFeed {
         Display d = monitor.display();
         Display.Mode m = d == null ? null : d.getMode();
         if (m == null) { rate.display(0f, null, 0f); return; }
-        rate.display(m.getRefreshRate(), Build.VERSION.SDK_INT >= 31 ? m.getAlternativeRefreshRates() : null, d.getRefreshRate());
+        rate.display(m.getRefreshRate(), Api.android12() ? m.getAlternativeRefreshRates() : null, d.getRefreshRate());
     }
 
     private void log() {
@@ -74,10 +75,10 @@ public final class ActualRefreshFeed {
     /** 메인 스레드 Choreographer 로 박자를 잰다 */
     private final class ChoreographerBeats implements ActualRefresh.Beats {
         // 박자 소식(프레임 타임라인)은 안드로이드 13 부터다. 그 아래에서는 재지 못해 적어 둔 주사율이나 모드의 것으로 요청한다
-        @Override public boolean canMeasure() { return Build.VERSION.SDK_INT >= 33; }
+        @Override public boolean canMeasure() { return Api.android13(); }
 
         @Override public void measure(int generation) {
-            if (Build.VERSION.SDK_INT < 33) return;
+            if (!Api.android13()) return;
             if (burst != null) {
                 // 재는 중이면 남은 수를 처음으로 돌린다: 기준 화면이 바뀌어 잊은 뒤에도 MIN_BEATS 번은 받아야 답이 나온다
                 burst.generation = generation;
