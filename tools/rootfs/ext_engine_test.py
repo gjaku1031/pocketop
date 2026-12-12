@@ -17,6 +17,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -527,6 +528,28 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(["0" * 16] * 4, blocked)   # 설치, 그 reload, 제거, 그 reload
         self.same()
 
+    def test_run_a_service(self):
+        """서비스는 확장의 환경으로 뜨고 (규격 4.2), 앱이 띄운 그 프로세스가 곧 서비스라 SIGTERM 하나로 내려간다"""
+        seen = "/tmp/pkt-service"
+        b = bundle("t-service", cmds=["pkt-service"], services=[{"id": "loop", "cmd": ["pkt-service", "a b"], "when": "base"}])
+        with open(b + "/bin/pkt-service", "w") as f:
+            f.write("#!/bin/sh\n{ echo \"arg=$1\"; env; grep -E 'Sig(Blk|Ign)' /proc/$$/status; } > %s.new\nmv %s.new %s\nexec sleep 120\n" % (seen, seen, seen))
+        engine("install", b, check=0)
+        p = subprocess.Popen([sys.executable, ENGINE, "run", "t-service", "service", "loop"], env=dict(os.environ, HOME=HOME, SECRET="x"), preexec_fn=like_the_phone)
+        self.appears(seen)
+        got = dict(re.split("[=:]", x, maxsplit=1) for x in read(seen).splitlines())
+        self.assertEqual(("t-service", "1.0.0", "a b", "service:t-service/loop"), tuple(got[k] for k in ("POCKETOP_EXT_ID", "POCKETOP_EXT_VERSION", "arg", "POCKETOP_RUN")))
+        self.assertNotIn("POCKETOP_ACTION", got)   # 스크립트에만
+        self.assertNotIn("SECRET", got)
+        self.assertEqual([0, 0], [int(got[k].strip(), 16) for k in ("SigBlk", "SigIgn")])
+        p.send_signal(signal.SIGTERM)
+        self.assertEqual(-signal.SIGTERM, p.wait(10))
+        for wrong in (("t-service", "service", "none"), ("t-service", "what", "loop"), ("t-none", "service", "loop")):
+            self.assertEqual(2, engine("run", *wrong)[0])
+        os.unlink(seen)
+        engine("uninstall", "t-service", "--purge", check=0)
+        self.same()
+
     def appears(self, marker):
         for _ in range(600):
             if os.path.exists(marker):
@@ -661,7 +684,7 @@ class EngineTest(unittest.TestCase):
         finally:
             os.unlink("/usr/share/pkt-link")
         fine = bundle("t-fine", files=[{"path": "/usr/share/pkt-fine/"}], scripts={"install": "exit 1"}, cmds=["pkt-fine"])
-        self.assertEqual({"id": "t-fine", "version": "1.0.0"}, engine("check", fine, check=0)[1]["result"])
+        self.assertEqual({"extensions": [{"id": "t-fine", "version": "1.0.0"}]}, engine("check", fine, check=0)[1]["result"])
         self.assertEqual(mid, snapshot())
         engine("install", bundle("t-block", files=[{"path": "~/.bashrc", "mode": "block"}]), check=0)   # block 끼리는 된다
         engine("uninstall", "t-block", "--purge", check=0)
@@ -739,7 +762,7 @@ class EngineTest(unittest.TestCase):
         engine("install", b, "--digest", want, check=0)
         os.unlink(marker)
         engine("uninstall", "t-digest", "--purge", check=0)
-        for bad in (["--digest"], ["--sha", want], ["--digest", want, "x"]):
+        for bad in (["--digest"], ["--sha", want], ["--digest", want, "--digest", want]):
             self.assertEqual("usage", engine("install", b, *bad, check=2)[1]["error"]["code"])
         self.same()
 
@@ -1055,12 +1078,12 @@ class EngineTest(unittest.TestCase):
         path = STATE + "/engine/records/t-state.json"
         rec = load(path)
         with open(path, "w") as f:
-            json.dump(dict(rec, state="updating"), f)
+            json.dump(dict(rec, state="hatching"), f)
         res = engine("recover", check=0)[1]["result"]
-        self.assertEqual([("t-state", "updating", "unknown")], [(r["id"], r["was"], r["now"]) for r in res["recovered"]])
+        self.assertEqual([("t-state", "hatching", "unknown")], [(r["id"], r["was"], r["now"]) for r in res["recovered"]])
         self.assertEqual("unknown-state", engine("uninstall", "t-state", check=2)[1]["error"]["code"])
         self.assertTrue(os.path.exists("/etc/pkt-state.conf"))
-        self.assertEqual(["updating"], [e["state"] for e in engine("list", check=0)[1]["result"]["extensions"]])
+        self.assertEqual(["hatching"], [e["state"] for e in engine("list", check=0)[1]["result"]["extensions"]])
         with open(path, "w") as f:
             json.dump(rec, f)
         engine("uninstall", "t-state", "--purge", check=0)

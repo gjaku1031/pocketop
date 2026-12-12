@@ -1972,6 +1972,10 @@ def launch(ext_id, kind, name):
     null = os.open(os.devnull, os.O_RDONLY)
     for fd, to in ((null, 0), (log, 1), (log, 2)):
         os.dup2(fd, to)
+    # exec 는 막힘과 무시를 그대로 물려준다: 막힌 SIGTERM 이면 앱이 내릴 수 없고, 파이썬이 무시로 바꿔 둔 SIGPIPE 면 파이프가 끊겨도 끝나지 않는다
+    for sig in (signal.SIGPIPE, signal.SIGXFSZ):
+        signal.signal(sig, signal.SIG_DFL)
+    unblock_signals()
     os.execve(program, argv, env)
 
 
