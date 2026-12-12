@@ -152,6 +152,9 @@ public class GuiClient implements GuiCommands {
         return desktopUp || startingSince == 0 ? 0 : android.os.SystemClock.elapsedRealtime() - startingSince;
     }
 
+    /** 우분투·데스크탑 설치 일이 끝났다: 깔리기 전에 붙은 컴포지터가 이제 데스크탑을 띄운다 (pocketop #48) */
+    public void desktopInstalled() { link.desktopInstalled(); }
+
     private void starting() {
         desktopUp = false;
         desktopGaveUp = false;
@@ -160,8 +163,8 @@ public class GuiClient implements GuiCommands {
     }
 
     private void desktopState(int st) {
-        Log.i(TAG, "데스크탑 상태 " + (st == GuiService.DESKTOP_UP ? "뜸" : st == GuiService.DESKTOP_GAVE_UP ? "그만 띄움 (1분 안에 3번 끝남)" : "끝남, 다시 띄우는 중"));
-        if (st == GuiService.DESKTOP_RESTARTING) { starting(); return; }
+        Log.i(TAG, "데스크탑 상태 " + (st == GuiService.DESKTOP_UP ? "뜸" : st == GuiService.DESKTOP_GAVE_UP ? "그만 띄움 (1분 안에 3번 끝남)" : "띄우는 중"));
+        if (st == GuiService.DESKTOP_STARTING) { starting(); return; }
         desktopUp = st == GuiService.DESKTOP_UP;
         desktopGaveUp = st == GuiService.DESKTOP_GAVE_UP;
         startingSince = 0;

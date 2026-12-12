@@ -123,6 +123,8 @@ if [ -f "$AP" ]; then
   case ",$done_," in *'/deck-mac-layout-2.js,'*) ;; *) cp -n "$AP" "$AP.before-mac-layout-2" ;; esac
   case ",$done_," in *'/deck-tray-notify.js,'*) ;; *) cp -n "$AP" "$AP.before-tray-notify" ;; esac
 fi
+# 예전에 데스크탑이 둘 떠서 두 벌로 저장된 독·상단바 칩을 하나로 (pocketop #47). 기기마다 한 번, plasmashell 이 뜨기 전에
+/usr/local/bin/deck-layout-dedupe || true
 # plasmashell 지킴이(/usr/local/bin/deck-plasmashell-keeper): 세션이 처음 띄운 것이 사라지는 경우가 있어, 없으면 다시 띄운다
 mkdir -p ~/.config/autostart
 printf '[Desktop Entry]\nType=Application\nName=Pocketop plasmashell keeper\nExec=/usr/local/bin/deck-plasmashell-keeper\nNoDisplay=true\n' > ~/.config/autostart/deck-plasmashell-keeper.desktop

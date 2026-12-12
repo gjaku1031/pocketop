@@ -52,11 +52,13 @@ public final class GuestInstall {
 
     /**
      * 게스트 프로그램을 띄워 쓰는 쪽 (데스크탑·로컬 셸·herdr ssh). 1단계가 쓰던 rootfs 를 갈아 끼우기 직전에 멈추고, 끝나면(실패해도) 다시 띄운다.
-     * 둘 다 메인 스레드에서 불린다. DeckActivity 가 단다
+     * 모두 메인 스레드에서 불린다. DeckActivity 가 단다
      */
     public interface GuestUsers {
         void stop();
         void resume();
+        /** 설치 일 하나가 끝까지 됐다 (1단계·갱신·2단계): 깔리기를 기다리던 것을 띄운다 (pocketop #48) */
+        void installed();
     }
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (get 이 getApplicationContext 로 바꿔 넣는다)
@@ -240,6 +242,7 @@ public final class GuestInstall {
             }
             finishedOk = true;
             line("== 끝");
+            onMain(GuestUsers::installed, null);
         } catch (Fetch.Cancelled e) {
             error = "멈춤";
             line("== 멈춤");

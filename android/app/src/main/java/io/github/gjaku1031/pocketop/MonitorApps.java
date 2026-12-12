@@ -150,6 +150,9 @@ final class MonitorApps {
         holdHint = why == null ? null : hint;
     }
 
+    /** 안내가 읽는 게스트 상태가 바뀌었다 (설치가 끝남): 모니터 화면이 안내를 다시 정하게 한다 */
+    void refreshNotice() { if (screen != null) screen.applyFront(); }
+
     // ================= 입력 =================
     /** 키 갈래 판단에 지금 모니터 앱을 적는다 ({@link KeyRoute} 는 순수 함수 그대로) */
     void fillRoute(KeyRoute.Input in) {

@@ -28,17 +28,17 @@ import java.io.OutputStream;
  */
 public class GuiService extends Service {
     static final String TAG = "DeckGui";
-    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기, #153)
+    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기, #153)
     /**
      * 메인 프로세스의 받는 쪽 Binder({@link GuiClient}) 에 보내는 것: 게스트 커서 그림 (#314),
      * 데스크탑에서 복사한 글 (#87, UTF-8 바이트), Chrome 앞으로 끝남 (#355), 데스크탑 상태 (#412 ②, {@link #DESKTOP_UP} 등)
      */
     static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_CHROME_SHOWN = 3, T_DESKTOP_STATE = 4;
     /**
-     * {@link #T_DESKTOP_STATE} 의 값: 데스크탑이 떴다(중첩 KWin 이 wayland-1 에서 받는다), 끝나서 다시 띄우는 중,
+     * {@link #T_DESKTOP_STATE} 의 값: 데스크탑이 떴다(중첩 KWin 이 wayland-1 에서 받는다), 띄우는 중(처음이든 끝나서 다시든),
      * 1분 안에 3번 끝나 그만 띄움 ({@link DesktopRestarts}). 모니터 안내(MonitorNotice)가 읽는다
      */
-    static final int DESKTOP_UP = 1, DESKTOP_RESTARTING = 0, DESKTOP_GAVE_UP = 2;
+    static final int DESKTOP_UP = 1, DESKTOP_STARTING = 0, DESKTOP_GAVE_UP = 2;
     /** nativeSendSceneInput 종류 */
     static final int SCENE_MOVE = 2, SCENE_BUTTON = 3, SCENE_AXIS = 11;
 
@@ -46,9 +46,13 @@ public class GuiService extends Service {
     private boolean started;
     private int outW, outH;
     private HandlerThread vsyncThread;
-    private Process app, pulse;
-    private AudioOut audio;
-    private String audioTarget = AudioOut.AUTO;
+    /** 데스크탑을 띄우고 지키는 곳은 여기 하나다 (pocketop #47) */
+    private final DesktopOwner desktop = new DesktopOwner(new GuestDesktop(), RELAUNCH_DELAY_MS);
+    private Thread desktopThread;
+    /** 아래 둘은 데스크탑 주인 스레드만 만든다 (startPulse) */
+    private volatile Process pulse;
+    private volatile AudioOut audio;
+    private volatile String audioTarget = AudioOut.AUTO;
     /** 컴포지터 박자를 어디서 받을지 (#13, ADR-0019). 디버그 명령으로 바꾸고 이 프로세스의 설정 파일에 남는다 */
     private PaceSetting pace;
     private float outHz;
@@ -60,14 +64,6 @@ public class GuiService extends Service {
     private volatile boolean cursorResend;
     /** 데스크탑 클립보드에 넣을 폰 클립보드 글 (#87). 컴포지터가 뜨기 전에 오면 뜰 때 넣는다. lock */
     private String clipboard;
-    /** 데스크탑이 떠서 받고 있다 (메인 프로세스가 다시 붙으면 다시 알린다). lock */
-    private boolean desktopUp;
-    /** 데스크탑이 끝났을 때 다시 띄울지 (#412 ②). lock */
-    private final DesktopRestarts restarts = new DesktopRestarts();
-    /** 모니터 Surface 를 받고 있다 (끝난 데스크탑을 다시 띄울 곳이 있다). lock */
-    private boolean surfaceAttached;
-    /** 끝내는 중: 데스크탑이 끝나도 다시 띄우지 않는다 */
-    private volatile boolean quitting;
     /** 아래 둘은 박자 스레드만 쓴다 */
     private int cursorSent;
     private int[] cursorSnap;
@@ -96,16 +92,15 @@ public class GuiService extends Service {
                         cursorWatcher = data.readStrongBinder();
                         cursorResend = true;
                         // 메인 프로세스가 새로 붙었다 (다시 떴을 수 있다): 이미 뜬 데스크탑이면 알린다. 안 뜬 것은 뜰 때 알린다
-                        boolean up;
-                        synchronized (lock) { up = desktopUp; }
-                        if (up) sendDesktopState(DESKTOP_UP);
+                        if (desktop.up()) sendDesktopState(DESKTOP_UP);
                         return true;
                     }
                     case T_PACE: setPace(data.readString()); return true;
                     // 기준 화면이 모니터로 걸렸는지 (#342): 상태는 메인 프로세스의 MonitorPacesetter 만 안다 (이 서비스는 :wayland)
                     case T_PACESETTER: WaylandCompositor.nativeSetPacesetterMonitor(data.readInt() != 0); return true;
+                    case T_INSTALLED: desktop.installed(); return true;
                     case T_CLIPBOARD: setClipboard(data.readString()); return true;
-                    case T_AUDIO: { String t = data.readString(); audioTarget = t; if (audio != null) audio.setTarget(t); return true; }
+                    case T_AUDIO: { String t = data.readString(); audioTarget = t; AudioOut a = audio; if (a != null) a.setTarget(t); return true; }
                     case T_COMMIT: {
                         // 한글은 데스크탑 안 deck-ime 로 (ADR-0008). 컴포지터 text-input 으로 넣던 것은 없앤 브라우저 타일 길 (#153)
                         imeSend('C', data.readString());
@@ -177,10 +172,10 @@ public class GuiService extends Service {
                 // 모니터 모드가 바뀌었으면 모니터 시계를 처음부터 다시 잰다
                 if (hz.wantedHz != outHz) { outHz = hz.wantedHz; applyPace(); }
             }
-            surfaceAttached = true;
-            if (app == null || !app.isAlive()) {
-                restarts.reset();   // 새 Surface 는 새 기회: 그만뒀던 데스크탑도 다시 띄운다 (모니터를 다시 꽂음, 데스크탑 타일)
-                launchApp();
+            desktop.surface(true);   // 새 Surface 는 새 기회: 그만뒀던 데스크탑도 다시 띄운다 (모니터를 다시 꽂음, 데스크탑 타일)
+            if (desktopThread == null) {
+                desktopThread = new Thread(desktop, "deck-gui-desktop");
+                desktopThread.start();
             }
         }
     }
@@ -319,6 +314,10 @@ public class GuiService extends Service {
         File clip = new File(LinuxRuntime.root(), "usr/local/bin/deck-clip-bridge");
         copyAsset("linux/deck-clip-bridge.py", clip);
         clip.setExecutable(true, false);
+        // 두 벌로 저장된 배치 고치기 (pocketop #47): deck-desktop.sh 가 plasmashell 전에 한 번 부른다
+        File dedupe = new File(LinuxRuntime.root(), "usr/local/bin/deck-layout-dedupe");
+        copyAsset("linux/deck-layout-dedupe.py", dedupe);
+        dedupe.setExecutable(true, false);
     }
 
     /** 디버그: 게스트 명령을 앱과 같은 조건(데스크탑과 같은 환경)에서 돌려 gui/cmd.log 에 */
@@ -371,11 +370,9 @@ public class GuiService extends Service {
         long until = android.os.SystemClock.elapsedRealtime() + CHROME_WAIT_MS;
         boolean logged = false;
         while (true) {
-            boolean up;
-            synchronized (lock) { up = app != null && app.isAlive(); }
             // 파일만 보면 안 된다: 앞 KWin 이 남긴 소켓 파일이 있어도 새 KWin 이 아직 받지 않으면 Chrome 이
             // "Failed to connect to Wayland display: Connection refused" 로 바로 끝난다 (#139 폰 확인 11-30). 실제로 붙어 본다
-            if (up && sock.exists() && listening(sock)) break;
+            if (desktop.running() && sock.exists() && listening(sock)) break;
             if (!logged) { Log.i(TAG, "Chrome: 데스크탑이 뜨면 연다"); logged = true; }
             if (android.os.SystemClock.elapsedRealtime() > until) {
                 synchronized (lock) { Log.w(TAG, "데스크탑이 뜨지 않아 Chrome 주소 " + chromeUrls.size() + "개를 버림"); chromeUrls.clear(); chromeWaiting = false; }
@@ -461,7 +458,7 @@ public class GuiService extends Service {
 
     private void detach() {
         synchronized (lock) {
-            surfaceAttached = false;
+            desktop.surface(false);
             if (!started) return;
             WaylandCompositor.nativeSetSurface(null);
             // 박자를 하나 내 컴포지터가 Surface 를 놓게 깨운다 (다음 Choreographer 박자를 기다리지 않는다).
@@ -556,7 +553,8 @@ public class GuiService extends Service {
 
     /** 게스트 PulseAudio: 소리를 /run/deck/audio.fifo 로 → AudioOut 이 재생, 폰 마이크는 메인 프로세스의 media.Mic → /run/deck/mic.fifo → 소스 deck_mic (#420) */
     private void startPulse() {
-        if (pulse != null && pulse.isAlive()) return;
+        Process old = pulse;
+        if (old != null && old.isAlive()) return;
         try {
             File conf = new File(LinuxRuntime.root(), "etc/deck/pulse.pa");
             conf.getParentFile().mkdirs();
@@ -582,8 +580,10 @@ public class GuiService extends Service {
             pb.redirectOutput(new File(new File(getFilesDir(), "gui"), "pulse.log"));
             pulse = pb.start();
             if (audio == null) {
-                audio = new AudioOut(this, new File(runtimeDir(), "audio.fifo"), audioTarget);
-                audio.start();
+                AudioOut a = new AudioOut(this, new File(runtimeDir(), "audio.fifo"), audioTarget);
+                audio = a;
+                a.setTarget(audioTarget);   // 만드는 사이에 바뀐 출력
+                a.start();
             }
             Log.i(TAG, "소리 시작");
         } catch (Exception e) {
@@ -591,31 +591,49 @@ public class GuiService extends Service {
         }
     }
 
-    /** 게스트 데스크탑 (KDE Plasma, 중첩 KWin) */
-    private void launchApp() {
-        File sock = new File(runtimeDir(), "wayland-0");
-        new Thread(() -> {
-            for (int i = 0; i < 50 && !sock.exists(); i++) { try { Thread.sleep(100); } catch (InterruptedException e) { return; } }
+    /** 게스트 데스크탑 (KDE Plasma, 중첩 KWin) 띄우기. 언제 띄울지는 {@link DesktopOwner} 가 정하고 그 스레드에서 부른다 */
+    private final class GuestDesktop implements DesktopOwner.Port {
+        @Override public boolean usable() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopUsable(); }
+
+        @Override public void sweep() { sweepDesktop(); }
+
+        @Override public Process start() throws Exception {
+            File sock = new File(runtimeDir(), "wayland-0");
+            for (int i = 0; i < 50 && !sock.exists(); i++) Thread.sleep(100);
             startPulse();
             writeChromeScript();
             writeDesktopScript();
-            String cmd = "exec /usr/local/bin/deck-desktop " + outW + " " + outH;
-            try {
-                ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", cmd);
-                guestEnv(pb);
-                pb.redirectErrorStream(true);
-                pb.redirectOutput(new File(new File(getFilesDir(), "gui"), "app.log"));
-                Process p = pb.start();
-                synchronized (lock) { app = p; }
-                Log.i(TAG, "데스크탑 시작");
-                watchDesktopUp(p);
-                int code = p.waitFor();
-                Log.i(TAG, "데스크탑 종료 " + code);
-            } catch (Exception e) {
-                Log.e(TAG, "데스크탑 실행 실패", e);
-            }
-            desktopEnded();
-        }, "deck-gui-app").start();
+            int w, h;
+            synchronized (lock) { w = outW; h = outH; }
+            ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", "exec /usr/local/bin/deck-desktop " + w + " " + h);
+            guestEnv(pb);
+            pb.redirectErrorStream(true);
+            pb.redirectOutput(new File(new File(getFilesDir(), "gui"), "app.log"));
+            Process p = pb.start();
+            Log.i(TAG, "데스크탑 시작");
+            return p;
+        }
+
+        @Override public void started(Process p) { watchDesktopUp(p); }
+
+        @Override public void state(int state) { sendDesktopState(state); }
+
+        @Override public long now() { return android.os.SystemClock.elapsedRealtime(); }
+    }
+
+    /** 남은 데스크탑 프로세스를 끝낸다 ({@link DesktopLeftovers}): 먼저 끝내 달라고 하고, 1초 뒤에도 있으면 죽인다. 3초까지 */
+    private static void sweepDesktop() {
+        java.nio.file.Path proc = java.nio.file.Paths.get("/proc");
+        java.util.List<Integer> left = DesktopLeftovers.find(proc);
+        if (left.isEmpty()) return;
+        Log.i(TAG, "남은 데스크탑 프로세스 " + left.size() + "개를 치움");
+        for (int i = 0; i < 30 && !left.isEmpty(); i++) {
+            int signal = i < 10 ? 15 : android.os.Process.SIGNAL_KILL;
+            if (i == 0 || i >= 10) for (int pid : left) android.os.Process.sendSignal(pid, signal);
+            try { Thread.sleep(100); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+            left = DesktopLeftovers.find(proc);
+        }
+        if (!left.isEmpty()) Log.w(TAG, "치우지 못한 데스크탑 프로세스 " + left.size() + "개");
     }
 
     /** 데스크탑을 기다리는 상한 (ms): 이보다 늦으면 메인의 모니터 안내가 이미 '뜨지 않음'이다 (MonitorNotice 90초) */
@@ -633,7 +651,7 @@ public class GuiService extends Service {
             long until = android.os.SystemClock.elapsedRealtime() + DESKTOP_UP_WAIT_MS;
             while (p.isAlive() && android.os.SystemClock.elapsedRealtime() < until) {
                 if (sock.exists() && listening(sock)) {
-                    synchronized (lock) { if (app != p) return; desktopUp = true; }
+                    if (!desktop.cameUp(p)) return;
                     Log.i(TAG, "데스크탑 뜸 (wayland-1 받음)");
                     sendDesktopState(DESKTOP_UP);
                     return;
@@ -641,31 +659,6 @@ public class GuiService extends Service {
                 try { Thread.sleep(250); } catch (InterruptedException e) { return; }
             }
         }, "deck-gui-desktop-up").start();
-    }
-
-    /**
-     * 데스크탑이 끝났다 (#412 ②): 모니터 Surface 가 있고 끝내는 중이 아니면 조금 뒤 다시 띄운다. 1분 안에 3번 끝나면 그만두고
-     * 메인에 알린다 (모니터 안내 '뜨지 않음'). 다음 Surface 가 오면 다시 센다 ({@link #attach})
-     */
-    private void desktopEnded() {
-        boolean again;
-        synchronized (lock) {
-            desktopUp = false;
-            if (quitting || !surfaceAttached) return;
-            again = restarts.ended(android.os.SystemClock.elapsedRealtime());
-        }
-        if (!again) {
-            Log.w(TAG, "데스크탑이 " + DesktopRestarts.WINDOW_MS / 1000 + "초 안에 " + DesktopRestarts.MAX + "번 끝나 다시 띄우지 않음 (files/gui/app.log)");
-            sendDesktopState(DESKTOP_GAVE_UP);
-            return;
-        }
-        sendDesktopState(DESKTOP_RESTARTING);
-        try { Thread.sleep(RELAUNCH_DELAY_MS); } catch (InterruptedException e) { return; }
-        synchronized (lock) {
-            if (quitting || !surfaceAttached || (app != null && app.isAlive())) return;
-            Log.i(TAG, "데스크탑 다시 띄움");
-            launchApp();
-        }
     }
 
     /** 메인 프로세스에 데스크탑 상태를 (#412 ②). 받는 쪽이 없으면(연결 전) 그만: 붙을 때 T_CURSOR_WATCH 에서 다시 알린다 */
@@ -684,16 +677,16 @@ public class GuiService extends Service {
     /** 데스크탑을 먼저 정상 종료시키고(자식 프로세스까지 정리되게) 이 프로세스를 내린다 */
     private void quit() {
         Log.i(TAG, "종료");
-        quitting = true;   // 아래에서 데스크탑을 끝낸다: 다시 띄우지 않게
-        Process p;
-        synchronized (lock) { p = app; }
+        Process p = desktop.quit();   // 아래에서 데스크탑을 끝낸다: 다시 띄우지 않게
         new Thread(() -> {
             try {
-                if (pulse != null) pulse.destroy();
+                Process sound = pulse;
+                if (sound != null) sound.destroy();
                 if (p != null && p.isAlive()) {
                     p.destroy();
                     if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
                 }
+                sweepDesktop();   // 세션 맨 위만 끝나고 남은 것: 이 프로세스가 없어지면 치울 곳이 없다
             } catch (InterruptedException ignored) { }
             android.os.Process.killProcess(android.os.Process.myPid());
         }, "deck-gui-quit").start();

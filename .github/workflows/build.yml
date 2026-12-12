@@ -128,6 +128,10 @@ jobs:
       - name: 데스크탑 맥 배치·위젯 QML 시험
         run: bash tools/rootfs/mac-desktop-test.sh
 
+      # 두 벌로 저장된 상단바 칩·독을 하나로(#47): 똑같은 것만 지우고 사용자가 바꾼 배치는 그대로인지, 1초
+      - name: 데스크탑 배치 정리 시험
+        run: python3 tools/rootfs/layout-dedupe-test.py
+
       # herdr 알림 거르개(#412): OSC 9·99 빼내기(잘려 온 조각)·창 제목 머신 표시·pty 크기·SIGWINCH·종료 코드·큰 붙여넣기·deck-herdr 껍데기·지연,
       # Alt+T 가 바탕 터미널을 부르는 길(#422), herdr 가 끝난 뒤 터미널 되돌리기(#445). 20초
       - name: 게스트 herdr 알림 거르개·바탕 터미널 부르기 시험

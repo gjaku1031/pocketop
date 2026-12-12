@@ -1,0 +1,197 @@
+package io.github.gjaku1031.pocketop.gui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+/** 데스크탑의 주인 (pocketop #47·#48): 겹쳐 불려도 하나만 뜨고, 깔린 뒤에야 띄운다 */
+class DesktopOwnerTest {
+    private static final class FakeProcess extends Process {
+        final CountDownLatch end = new CountDownLatch(1);
+        @Override public OutputStream getOutputStream() { return null; }
+        @Override public InputStream getInputStream() { return null; }
+        @Override public InputStream getErrorStream() { return null; }
+        @Override public int waitFor() throws InterruptedException { end.await(); return 137; }
+        @Override public int exitValue() { if (isAlive()) throw new IllegalThreadStateException(); return 137; }
+        @Override public boolean isAlive() { return end.getCount() > 0; }
+        @Override public void destroy() { end.countDown(); }
+    }
+
+    private static final class FakePort implements DesktopOwner.Port {
+        volatile boolean usable = true, broken;
+        /** 있으면 띄우기가 이것을 기다린다 (실제로는 소켓·소리·스크립트 쓰기) */
+        volatile CountDownLatch gate;
+        final AtomicInteger looked = new AtomicInteger(), starts = new AtomicInteger(), alive = new AtomicInteger(), most = new AtomicInteger();
+        final BlockingQueue<FakeProcess> started = new LinkedBlockingQueue<>();
+        final BlockingQueue<Integer> states = new LinkedBlockingQueue<>();
+        final List<String> order = new CopyOnWriteArrayList<>();
+        @Override public boolean usable() { looked.incrementAndGet(); return usable; }
+        @Override public void sweep() { order.add("치움"); }
+        @Override public Process start() throws Exception {
+            order.add("띄움");
+            starts.incrementAndGet();
+            if (gate != null) gate.await();
+            if (broken) throw new IOException("못 띄움");
+            most.accumulateAndGet(alive.incrementAndGet(), Math::max);
+            return new FakeProcess();
+        }
+        @Override public void started(Process p) { started.add((FakeProcess) p); }
+        @Override public void state(int state) { states.add(state); }
+        @Override public long now() { return 0; }   // 모두 같은 때: 세 번 끝나면 그만둔다
+        FakeProcess next() throws InterruptedException {
+            FakeProcess p = started.poll(5, TimeUnit.SECONDS);
+            assertTrue(p != null, "데스크탑이 뜨지 않음");
+            return p;
+        }
+        void kill(FakeProcess p) { alive.decrementAndGet(); p.destroy(); }
+        void none() throws InterruptedException { assertNull(started.poll(150, TimeUnit.MILLISECONDS), "하나가 더 떴다"); }
+        void await(int state) throws InterruptedException {
+            for (Integer s; (s = states.poll(5, TimeUnit.SECONDS)) != null; ) if (s == state) return;
+            throw new AssertionError("상태 " + state + " 가 오지 않음");
+        }
+    }
+
+    private final FakePort port = new FakePort();
+    private final DesktopOwner owner = new DesktopOwner(port, 30);
+    private final Thread thread = new Thread(owner);
+
+    @AfterEach void 끝낸다() throws Exception {
+        Process p = owner.quit();
+        if (p != null) p.destroy();
+        if (port.gate != null) port.gate.countDown();
+        thread.join(5_000);
+        assertFalse(thread.isAlive(), "주인 스레드가 끝나지 않음");
+    }
+
+    @Test void 띄우는_사이에_겹쳐_불려도_하나만_뜬다() throws Exception {
+        port.gate = new CountDownLatch(1);
+        thread.start();
+        Thread[] callers = new Thread[8];
+        for (int i = 0; i < callers.length; i++) {
+            callers[i] = new Thread(() -> { for (int n = 0; n < 50; n++) owner.surface(true); });
+            callers[i].start();
+        }
+        for (Thread t : callers) t.join();
+        port.gate.countDown();
+        port.next();
+        owner.surface(true);
+        port.none();
+        assertEquals(1, port.starts.get());
+    }
+
+    @Test void 죽은_뒤_기다리는_사이에_모니터를_다시_꽂아도_하나() throws Exception {
+        thread.start();
+        owner.surface(true);
+        FakeProcess first = port.next();
+        for (int i = 0; i < 10; i++) {
+            port.kill(first);
+            owner.surface(false);
+            owner.surface(true);
+            first = port.next();
+            port.none();
+        }
+        assertEquals(1, port.most.get());
+        assertEquals(11, port.starts.get());
+    }
+
+    @Test void 띄울_때마다_먼저_남은_것을_치운다() throws Exception {
+        thread.start();
+        owner.surface(true);
+        port.kill(port.next());
+        port.next();
+        assertEquals(List.of("치움", "띄움", "치움", "띄움"), port.order);
+    }
+
+    @Test void 세_번_끝나면_그만두고_새_화면이면_다시() throws Exception {
+        thread.start();
+        owner.surface(true);
+        for (int i = 0; i < 3; i++) port.kill(port.next());
+        port.await(GuiService.DESKTOP_GAVE_UP);
+        port.none();
+        owner.surface(true);
+        port.next();
+    }
+
+    @Test void 깔리기_전에는_시도하지_않고_깔리면_바로_띄운다() throws Exception {
+        port.usable = false;
+        thread.start();
+        for (int i = 0; i < 5; i++) owner.surface(true);
+        port.none();
+        assertTrue(port.order.isEmpty());
+        assertTrue(port.states.isEmpty(), "띄우는 중·그만둠을 알리지 않는다");
+        int looked = port.looked.get();
+        Thread.sleep(50);
+        assertEquals(looked, port.looked.get(), "알림 없이 되풀이해 보지 않는다");
+        port.usable = true;
+        owner.installed();
+        port.await(GuiService.DESKTOP_STARTING);
+        port.next();
+    }
+
+    @Test void 떠_있을_때_설치_일이_끝나도_더_띄우지_않는다() throws Exception {
+        thread.start();
+        owner.surface(true);
+        port.next();
+        owner.installed();
+        port.none();
+    }
+
+    @Test void 화면이_없으면_끝나도_다시_띄우지_않는다() throws Exception {
+        thread.start();
+        owner.surface(true);
+        FakeProcess p = port.next();
+        owner.surface(false);
+        port.kill(p);
+        port.none();
+        owner.surface(true);
+        port.next();
+    }
+
+    @Test void 못_띄운_것도_센다() throws Exception {
+        port.broken = true;
+        thread.start();
+        owner.surface(true);
+        port.await(GuiService.DESKTOP_GAVE_UP);
+        assertEquals(3, port.starts.get());
+    }
+
+    @Test void 띄우는_사이에_끝내면_그_데스크탑도_끝낸다() throws Exception {
+        port.gate = new CountDownLatch(1);
+        thread.start();
+        owner.surface(true);
+        port.await(GuiService.DESKTOP_STARTING);
+        while (port.starts.get() == 0) Thread.sleep(1);
+        assertNull(owner.quit());
+        port.gate.countDown();
+        thread.join(5_000);
+        assertFalse(thread.isAlive());
+        port.none();
+    }
+
+    @Test void 앞_데스크탑이_받기_시작한_것은_지금_것으로_치지_않는다() throws Exception {
+        thread.start();
+        owner.surface(true);
+        FakeProcess first = port.next();
+        assertTrue(owner.cameUp(first));
+        assertTrue(owner.up());
+        port.kill(first);
+        FakeProcess second = port.next();
+        assertFalse(owner.up());
+        assertFalse(owner.cameUp(first));
+        assertTrue(owner.cameUp(second));
+    }
+}

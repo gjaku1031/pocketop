@@ -260,6 +260,10 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
             session.syncGuest();
             releaseDesktop(REINSTALL_HOLD);
         }
+        @Override public void installed() {
+            gui.desktopInstalled();
+            session.apps().refreshNotice();
+        }
     };
 
     /** 모니터 module 의 바뀜 (#353): 컴포지터에 기준 화면을 알리고, 모니터 화면을 걷거나 띄우기를 예약한다 ({@link MonitorShow}) */
