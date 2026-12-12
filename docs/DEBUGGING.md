@@ -15,6 +15,7 @@
 | `tools/debug/desktop-count.sh` | 데스크탑이 한 벌만 떠 있는지 센다 |
 | `tools/debug/monitor-jank.sh [초]` | [데스크탑](#데스크탑)의 끊김 |
 | `tools/debug/moon-frames.sh [초]` | [게임 스트리밍](#게임-스트리밍)의 끊김이 난 자리 |
+| `tools/debug/sound-test.sh app\|mic` | 시험음을 틀고 녹음해 소리가 나는지, 언제 얼마나 끊겼는지 잰다. 영상 소리는 `app --any` |
 
 **어느 폰인지 먼저 정한다.** 정하지 않으면 하나만 붙어 있어도 멈춘다.
 
