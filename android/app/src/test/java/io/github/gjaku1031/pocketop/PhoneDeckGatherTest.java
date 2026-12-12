@@ -42,7 +42,7 @@ class PhoneDeckGatherTest {
     private final Fake<io.github.gjaku1031.pocketop.media.MediaInUse.Snapshot> media = new Fake<>(io.github.gjaku1031.pocketop.media.MediaInUse.Snapshot.NONE);
     private final Fake<Object> toasts = new Fake<>(null);
     private final Fake<MonitorApp> app = new Fake<>(MonitorApp.DESKTOP);
-    private final Fake<PhoneDeckGather.Settings> settings = new Fake<>(new PhoneDeckGather.Settings("builtin", "front", "landscape", 16));
+    private final Fake<PhoneDeckGather.Settings> settings = new Fake<>(new PhoneDeckGather.Settings("builtin", "front", "landscape", 16, ""));
     private final Fake<PhoneDeckGather.Audio> audio = new Fake<>(new PhoneDeckGather.Audio("auto", null, List.of()));
     private final Fake<List<io.github.gjaku1031.pocketop.media.MicChoice.Entry>> mics = new Fake<>(List.of());
     private final Fake<List<io.github.gjaku1031.pocketop.camera.CameraList.Entry>> cams = new Fake<>(List.of());
@@ -168,7 +168,7 @@ class PhoneDeckGatherTest {
         assertEquals("모니터 깨어나는 중", none.problem());
         display.set(new PhoneDeckGather.Display("DELL S2725DC", 2560, 1440, List.of(60, 120)));
         hz.set(119.998);
-        settings.set(new PhoneDeckGather.Settings("builtin", "front", "landscape", 28));
+        settings.set(new PhoneDeckGather.Settings("builtin", "front", "landscape", 28, ""));
         g.monitorProblem(null);
         MonitorSummary dell = g.monitor();
         assertEquals("DELL · 120Hz", dell.tileSub());

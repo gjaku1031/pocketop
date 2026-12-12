@@ -21,14 +21,18 @@ class NoticeBoardTest {
     @Test void 기다리는_요청이_있으면_강조하고_수를_보인다() {
         TileGrid.Tile t = tile(new NoticeBoard(2, 1, List.of()));
         assertEquals("notices", t.id);
-        assertTrue(t.on);
+        assertTrue(t.alert);
+        assertEquals("3", t.badge, "기다리는 요청 2 + 안 읽은 것 1");
         assertEquals("기다리는 요청 2개", t.sub);
         assertEquals(PhoneDeckTiles.Action.Kind.NOTICES, new PhoneDeckTiles().press(t).kind());
     }
 
     @Test void 안_읽은_것만_있으면_강조하지_않는다() {
         TileGrid.Tile t = tile(new NoticeBoard(0, 3, List.of()));
-        assertFalse(t.on);
+        assertFalse(t.alert);
+        assertEquals("3", t.badge);
+        assertNull(tile(NoticeBoard.NONE).badge);
+        assertEquals("99+", tile(new NoticeBoard(0, 120, List.of())).badge);
         assertEquals("안 읽음 3", t.sub);
         assertEquals("새 알림 없음", tile(NoticeBoard.NONE).sub);
     }

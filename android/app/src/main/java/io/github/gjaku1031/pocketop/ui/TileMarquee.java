@@ -10,6 +10,15 @@ final class TileMarquee {
     /** 처음과 끝에서 멈추는 시간: 첫 글자와 마지막 글자를 읽을 틈 */
     static final long PAUSE_MS = 1_500;
 
+    /** 글자를 줄여 넣을 때의 가장 작은 배율: 이보다 줄이면 폰을 손에 들고 읽기 어렵다 */
+    static final float MIN_SCALE = 0.78f;
+
+    /** 조금 넘치는 글은 글자를 줄여 다 보인다 (#27: 영어 이름이 잘려 보였다). 줄여도 넘치면 1: 본디 크기로 흐른다 */
+    static float scale(float textW, float boxW) {
+        float s = textW <= 0 ? 1f : boxW / textW;
+        return s >= 1f || s < MIN_SCALE ? 1f : s;
+    }
+
     /** 글 너비가 안쪽 너비를 넘을 때만 흐른다. 꼭 맞으면 가운데에 그대로 */
     static boolean flows(float textW, float boxW) { return textW > boxW; }
 

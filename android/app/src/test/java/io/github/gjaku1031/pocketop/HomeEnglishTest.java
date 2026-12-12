@@ -34,13 +34,13 @@ class HomeEnglishTest {
 
     private static List<String> home(PhoneDeckState.Builder b) {
         List<String> out = new ArrayList<>();
-        for (TileGrid.Tile t : PhoneDeckTiles.tiles(b.build()).home()) { out.add(t.label); out.add(t.sub); }
+        for (TileGrid.Tile t : PhoneDeckTiles.tiles(b.build()).home()) if (!t.isBlank()) { out.add(t.label); out.add(t.sub); }
         return out;
     }
 
     @Test void 홈_타일() {
         List<String> on = home(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC"));
-        assertEquals(List.of("Phone terminal", "Ubuntu desktop", "KDE Plasma", "Moonlight", "PC", "Monitor", "None", "Quit", "Notifications", "Nothing new", "Settings"),
+        assertEquals(List.of("Phone terminal", "Ubuntu desktop", "KDE Plasma", "Monitor", "None", "Notifications", "Nothing new", "Settings", "Quit", "Moonlight", "PC"),
                 on.stream().filter(java.util.Objects::nonNull).toList());
         for (PhoneHeadline.Guest g : PhoneHeadline.Guest.values()) {
             noHangul(home(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC").wireless(false).desktopInstalled(false)

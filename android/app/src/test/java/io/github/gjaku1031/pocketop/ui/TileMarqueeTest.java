@@ -49,4 +49,12 @@ class TileMarqueeTest {
         long cycle = P + 2_000 + P;
         assertEquals(P - 200, TileMarquee.waitMs(200, 100, 50, cycle + 200), "두 번째 바퀴의 처음 멈춤");
     }
+
+    @Test
+    void 조금_넘치는_글은_줄여서_다_보이고_많이_넘치면_본디_크기로_흐른다() {
+        assertEquals(1f, TileMarquee.scale(80, 100), 0f);
+        assertEquals(0.8f, TileMarquee.scale(125, 100), 0.001f);
+        assertEquals(1f, TileMarquee.scale(200, 100), 0f);
+        assertEquals(1f, TileMarquee.scale(0, 100), 0f);
+    }
 }

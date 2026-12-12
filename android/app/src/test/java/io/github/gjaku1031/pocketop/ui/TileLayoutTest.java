@@ -49,4 +49,14 @@ class TileLayoutTest {
     @Test void 크기를_모르면_자리_없음() {
         assertEquals(0, TileLayout.place(3, 0, 0, 3, 3).length);
     }
+
+    @Test void 끌던_타일은_가운데가_가장_가까운_칸에_놓인다() {
+        float[][] r = TileLayout.place(12, W, H, 4, 3);
+        float half = r[0][2] / 2f;
+        assertEquals(0, TileLayout.nearest(r, r[0][0] + half, r[0][1] + half));
+        assertEquals(5, TileLayout.nearest(r, r[5][0] + half * 0.3f, r[5][1] + half * 1.6f));
+        assertEquals(0, TileLayout.nearest(r, r[0][0] - half * 0.5f, r[0][1]), "가장자리 밖으로 조금 넘어가도 그 칸");
+        assertEquals(-1, TileLayout.nearest(r, r[3][0] + half * 5, r[3][1] + half), "격자에서 멀면 놓지 않는다");
+        assertEquals(-1, TileLayout.nearest(new float[0][], 10, 10));
+    }
 }

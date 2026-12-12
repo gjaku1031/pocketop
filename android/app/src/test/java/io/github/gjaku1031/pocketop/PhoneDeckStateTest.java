@@ -42,7 +42,7 @@ class PhoneDeckStateTest {
         FakeScreen screen = new FakeScreen();
         PhoneDeckPages pages = new PhoneDeckPages(screen);
         pages.draw(new PhoneDeckState.Builder().monitor(dell(119.998)).build());
-        assertEquals("DELL · 120Hz", screen.home.get(3).sub);
+        assertEquals("DELL · 120Hz", screen.home.get(2).sub);
         assertEquals(0, screen.monitorBuilt.size(), "정보 페이지가 안 보이면 만들지 않는다");
         PhoneDeckState.Builder on = new PhoneDeckState.Builder().page(PhoneDeckTiles.Page.MONITOR).monitor(dell(119.998));
         pages.draw(on.build());

@@ -75,6 +75,8 @@ final class PhoneDeckState {
     final MonitorSummary monitor;
     /** 무선 디버깅이 켜져 있음 (#499, 홈 타일 부제·흐림) */
     final boolean wireless;
+    /** 저장된 홈 타일의 자리 ({@link io.github.gjaku1031.pocketop.settings.HomeSlots}, #27). 비었으면 처음 배치 */
+    final String homeTiles;
     /** Deck 알림 (#16) */
     final NoticeBoard notices;
     /** 설정 페이지가 보일 때만: 그 페이지가 읽는 값. 아니면 null (#15) */
@@ -98,6 +100,7 @@ final class PhoneDeckState {
         cams = b.cams;
         monitor = b.monitor;
         wireless = b.wireless;
+        homeTiles = b.homeTiles;
         notices = b.notices;
         settings = b.settings;
     }
@@ -131,6 +134,7 @@ final class PhoneDeckState {
         b.desktopInstalled = desktopInstalled; b.audioTarget = audioTarget; b.audioNow = audioNow; b.outputs = new ArrayList<>(outputs);
         b.micKey = micKey; b.cameraKey = cameraKey; b.orientation = orientation; b.mics = mics; b.cams = cams; b.monitor = monitor;
         b.wireless = wireless;
+        b.homeTiles = homeTiles;
         b.notices = notices;
         b.settings = settings;
         return b;
@@ -151,6 +155,7 @@ final class PhoneDeckState {
         List<CameraList.Entry> cams;
         MonitorSummary monitor = MonitorSummary.NONE;
         boolean wireless = true;
+        String homeTiles = "";
         NoticeBoard notices = NoticeBoard.NONE;
         SettingsPage.Values settings;
 
@@ -165,6 +170,7 @@ final class PhoneDeckState {
         Builder camera(String key, String orient, List<CameraList.Entry> list) { cameraKey = key; orientation = orient; cams = list; return this; }
         Builder monitor(MonitorSummary m) { monitor = m; return this; }
         Builder wireless(boolean on) { wireless = on; return this; }
+        Builder homeTiles(String saved) { homeTiles = saved; return this; }
         Builder notices(NoticeBoard n) { notices = n; return this; }
         Builder settings(SettingsPage.Values v) { settings = v; return this; }
 

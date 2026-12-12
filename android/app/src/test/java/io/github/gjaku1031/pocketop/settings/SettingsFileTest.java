@@ -175,4 +175,13 @@ class SettingsFileTest {
         assertEquals(Map.of(DeckSettings.LANGUAGE, "en"), SettingsFile.check(file, now, DeckSettings.IMPORT_RULE).accepted.get("deck"));
         assertFalse(SettingsFile.encode(now).contains(DeckSettings.DEVELOPER));
     }
+
+    @Test
+    void 홈_타일의_자리도_옮기고_꼴이_틀리면_버린다() {
+        String moved = HomeSlots.of("").move("ubuntu", 9).save();
+        assertEquals(Map.of(DeckSettings.HOME_TILES, moved),
+                SettingsFile.check(deck(DeckSettings.HOME_TILES, moved), new LinkedHashMap<>(), DeckSettings.IMPORT_RULE).accepted.get("deck"));
+        assertFalse(SettingsFile.check(deck(DeckSettings.HOME_TILES, "a,a"), new LinkedHashMap<>(), DeckSettings.IMPORT_RULE)
+                .accepted.getOrDefault("deck", Map.of()).containsKey(DeckSettings.HOME_TILES));
+    }
 }

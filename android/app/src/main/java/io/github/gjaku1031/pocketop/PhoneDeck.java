@@ -14,6 +14,7 @@ import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.PhoneDeckTiles.Page;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
@@ -162,6 +163,11 @@ class PhoneDeck implements TileGrid.Listener {
         row.addView(side, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
         home = grid(iconFace);
+        home.setColumns(HomeSlots.COLUMNS);
+        home.setMover((t, to) -> {
+            act.settings.setHomeTiles(PhoneDeckTiles.moved(act.settings.homeTiles(), home.tiles, t.id, to));
+            io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(DeckSettings.HOME_TILES);   // 바뀜으로 다시 그린다
+        });
         desktop = grid(iconFace);
         mic = grid(iconFace);
         camera = grid(iconFace);

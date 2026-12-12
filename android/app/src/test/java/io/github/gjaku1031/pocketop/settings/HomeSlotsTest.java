@@ -1,0 +1,90 @@
+package io.github.gjaku1031.pocketop.settings;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** 홈 타일의 자리 (#27, 결정 58·84) */
+class HomeSlotsTest {
+    private static final List<String> NOW = List.of("phoneterm", "ubuntu", "monitor", "notices", "settings", "deckquit", "moonlight");
+
+    private static List<String> with(List<String> ids, String... more) {
+        List<String> out = new ArrayList<>(ids);
+        out.addAll(List.of(more));
+        return out;
+    }
+
+    /** 저장된 글로 화면에 보일 칸 */
+    private static List<String> cells(String saved, List<String> ids) { return HomeSlots.of(saved).with(ids).cells(ids); }
+
+    @Test void 처음_배치에서_없는_마켓의_칸은_빈칸이다() {
+        assertEquals(List.of("phoneterm", "ubuntu", "monitor", "notices",
+                "", "settings", "deckquit", "",
+                "moonlight", "", "", ""), cells("", NOW));
+        assertEquals("market", cells("", with(NOW, "market")).get(4), "마켓이 생기면 둘째 줄 첫 칸에");
+    }
+
+    @Test void 옮기면_두_칸만_맞바뀌고_저장한_글로_그대로_돌아온다() {
+        String saved = HomeSlots.of("").move("phoneterm", 5).save();
+        assertEquals(List.of("settings", "ubuntu", "monitor", "notices",
+                "", "phoneterm", "deckquit", "",
+                "moonlight", "", "", ""), cells(saved, NOW));
+        assertTrue(HomeSlots.valid(saved));
+    }
+
+    @Test void 빈칸으로_옮기면_있던_칸이_빈칸이_된다() {
+        List<String> c = cells(HomeSlots.of("").move("notices", 11).save(), NOW);
+        assertEquals("notices", c.get(11));
+        assertEquals("", c.get(3));
+        assertEquals("monitor", c.get(2), "나머지는 그대로");
+    }
+
+    @Test void 없는_타일의_칸에_놓으면_그_타일의_자리는_있던_칸으로_간다() {
+        String saved = HomeSlots.of("").move("settings", 4).save();   // 빈칸으로 보이는 마켓 자리
+        assertEquals(List.of("settings", ""), cells(saved, NOW).subList(4, 6));
+        assertEquals(List.of("settings", "market"), cells(saved, with(NOW, "market")).subList(4, 6));
+    }
+
+    @Test void 확장은_셋째_줄부터_첫_빈칸에_서고_빠져도_나머지가_밀리지_않는다() {
+        List<String> three = with(NOW, "ssh/machines", "term/desk", "usage/day");
+        String saved = HomeSlots.of("").with(three).save();
+        assertEquals(List.of("moonlight", "ssh/machines", "term/desk", "usage/day"), cells(saved, three).subList(8, 12));
+        assertEquals(List.of("moonlight", "ssh/machines", "", "usage/day"), cells(saved, with(NOW, "ssh/machines", "usage/day")).subList(8, 12));
+        assertEquals("term/desk", cells(saved, three).get(10), "돌아오면 제자리");
+        assertEquals("new/one", cells(saved, with(three, "new/one")).get(12), "지금 없는 타일의 자리는 남에게 주지 않는다");
+    }
+
+    @Test void 줄은_꽉_채우고_없는_타일만_있는_줄은_보이지_않는다() {
+        List<String> many = with(NOW, "a/1", "a/2", "a/3", "a/4");
+        String saved = HomeSlots.of("").with(many).save();
+        assertEquals(16, cells(saved, many).size());
+        assertEquals(12, cells(saved, NOW).size());
+    }
+
+    @Test void 저장한_뒤에_앱에_생긴_타일은_처음_배치의_칸이_비었으면_거기에() {
+        // 옛 판이 마켓을 모르고 저장한 글
+        assertEquals("market", cells("phoneterm,ubuntu,monitor,notices,,settings,deckquit,,moonlight", with(NOW, "market")).get(4));
+        assertEquals("market", cells("phoneterm,ubuntu,monitor,notices,moonlight,settings,deckquit", with(NOW, "market")).get(8), "찼으면 셋째 줄부터");
+        assertEquals("phoneterm", cells("ubuntu", NOW).get(8));
+    }
+
+    @Test void 꼴이_틀린_글은_처음_배치로() {
+        for (String bad : new String[]{"ubuntu,ubuntu", "한글", "a b", ",".repeat(1000)}) {
+            assertFalse(HomeSlots.valid(bad), bad);
+            assertEquals(cells("", NOW), cells(bad, NOW));
+        }
+        assertEquals(cells("", NOW), cells(null, NOW));
+    }
+
+    @Test void 모르는_타일이나_칸_밖으로는_옮기지_않는다() {
+        String first = HomeSlots.of("").save();
+        assertEquals(first, HomeSlots.of("").move("nope", 3).save());
+        assertEquals(first, HomeSlots.of("").move("ubuntu", -1).save());
+        assertEquals(first, HomeSlots.of("").move("ubuntu", 1).save());
+    }
+}

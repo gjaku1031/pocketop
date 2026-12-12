@@ -7,8 +7,8 @@
     <!-- 폰 덱 홈 타일 (PhoneDeckTiles) -->
     <string name="home_phone_terminal">Phone terminal</string>
     <string name="home_desktop">Ubuntu desktop</string>
-    <string name="home_desktop_no_guest">No Ubuntu — install via adb</string>
-    <string name="home_desktop_not_installed">No desktop — install via adb</string>
+    <string name="home_desktop_no_guest">Install Ubuntu via adb</string>
+    <string name="home_desktop_not_installed">Install desktop via adb</string>
     <string name="home_desktop_wireless">Needs wireless debugging</string>
     <string name="home_moonlight">Moonlight</string>
     <string name="home_wireless">Wireless debugging</string>

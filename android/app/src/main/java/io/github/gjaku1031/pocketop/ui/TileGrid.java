@@ -6,8 +6,10 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
 
@@ -32,13 +34,27 @@ public class TileGrid extends View {
         public android.graphics.Bitmap image;
         /** 아이콘 색 (0 = 기본 {@link #ACCENT}·켜짐·흐림 색). 종료 타일의 빨간 전원 (#496) */
         public int color;
+        /** 사용자가 답할 것이 있음: 테두리·아이콘·배지가 {@link #WARN} (#27) */
+        public boolean alert;
+        /** 오른쪽 위 배지의 글 (null = 없음) */
+        public String badge;
         public Tile(String id, String icon, String label) { this.id = id; this.icon = icon; this.label = label; }
+
+        /** 빈칸: 자리만 있고 그리지도 눌리지도 않는다. 끄는 동안 놓을 자리로 보인다 */
+        public static Tile blank() { return new Tile("", "", ""); }
+
+        public boolean isBlank() { return id.isEmpty(); }
     }
 
     public interface Listener { void onTile(Tile t); }
 
+    /** 꾹 눌러 끈 타일을 그 칸에 놓음 (빈칸도 센 번호). 새 자리를 저장하고 {@link #set} 으로 다시 그리는 것은 듣는 쪽이다 */
+    public interface Mover { void onMove(Tile t, int to); }
+
     public final List<Tile> tiles = new ArrayList<>();
     private Listener listener;
+    /** null 이면 타일을 옮길 수 없는 격자 */
+    private Mover mover;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), icon = new Paint(Paint.ANTI_ALIAS_FLAG),
             label = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG),
             tint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -49,7 +65,13 @@ public class TileGrid extends View {
         return new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN);
     }
     private final List<RectF> rects = new ArrayList<>();
-    private int pressed = -1;
+    private float[][] cells = new float[0][];
+    private final TileTouch touch = new TileTouch();
+    private final Runnable lift = this::lift;
+    /** 손가락 자리와, 들었을 때 타일 가운데에서 손가락까지 */
+    private float fingerX, fingerY, gripX, gripY;
+    /** 든 타일을 그리는 자리 */
+    private final RectF carried = new RectF();
 
     public TileGrid(Context c, Typeface iconFace) {
         super(c);
@@ -66,32 +88,45 @@ public class TileGrid extends View {
     private int columns;
 
     public void setListener(Listener l) { listener = l; }
+    public void setMover(Mover m) { mover = m; }
     public void setFitRows(int rows) { fitRows = Math.max(1, rows); rects.clear(); requestLayout(); invalidate(); }
     /** 열을 고정한다 ({@link TileLayout#place}): 줄이 fitRows 보다 많아지면 타일을 줄여 다 들어가게 */
     public void setColumns(int cols) { columns = Math.max(0, cols); rects.clear(); requestLayout(); invalidate(); }
     /** 새 타일. 크기를 알면 자리도 바로 다시 잡는다: 다시 그리기 직후의 누름이 옛 자리(또는 빈 자리)에 맞지 않게 */
-    public void set(List<Tile> t) { tiles.clear(); tiles.addAll(t); layoutTiles(); requestLayout(); invalidate(); }
+    public void set(List<Tile> t) { tiles.clear(); tiles.addAll(t); touch.tiles(ids()); layoutTiles(); requestLayout(); invalidate(); }
 
     /** 지금 그린 타일을 글로 (디버그 {@code gui page} 의 답: 실기에서 페이지마다 떠 견준다, #482). 캔버스에 그려서 uiautomator 로는 안 보인다 */
     public String describe() { return describe(tiles); }
 
-    /** 타일마다 'id|아이콘 코드포인트(U+XXXX)|이름|부제|켜짐·흐림' 을 ' ; ' 로 잇는다. 없는 칸은 '-'. 아이콘은 글리프가 빠지면 글로 잡히게 코드포인트로 */
+    private List<String> ids() {
+        List<String> out = new ArrayList<>();
+        for (Tile t : tiles) out.add(t.id);
+        return out;
+    }
+
+    /** 타일마다 'id|아이콘 코드포인트(U+XXXX)|이름|부제|켜짐·흐림·강조·배지' 를 ' ; ' 로 잇는다. 없는 값은 '-', 빈칸은 '(빈칸)'. 아이콘은 글리프가 빠지면 글로 잡히게 코드포인트로 */
     @NotShown("디버그 인텐트의 답")
     static String describe(List<Tile> ts) {
         if (ts.isEmpty()) return "(타일 없음)";
         StringBuilder b = new StringBuilder();
         for (Tile t : ts) {
-            String state = t.on && t.dim ? "켜짐·흐림" : t.on ? "켜짐" : t.dim ? "흐림" : "-";
             if (b.length() > 0) b.append(" ; ");
+            if (t.isBlank()) { b.append("(빈칸)"); continue; }
+            List<String> state = new ArrayList<>();
+            if (t.on) state.add("켜짐");
+            if (t.dim) state.add("흐림");
+            if (t.alert) state.add("강조");
+            if (t.badge != null) state.add("배지 " + t.badge);
             String icon = t.icon == null || t.icon.isEmpty() ? "-" : String.format("U+%04X", t.icon.codePointAt(0));
-            b.append(t.id).append('|').append(icon).append('|').append(t.label).append('|').append(t.sub == null ? "-" : t.sub).append('|').append(state);
+            b.append(t.id).append('|').append(icon).append('|').append(t.label).append('|').append(t.sub == null ? "-" : t.sub).append('|').append(state.isEmpty() ? "-" : String.join("·", state));
         }
         return b.toString();
     }
 
     private void layoutTiles() {
         rects.clear();
-        for (float[] r : TileLayout.place(tiles.size(), getWidth(), getHeight(), columns, fitRows))
+        cells = TileLayout.place(tiles.size(), getWidth(), getHeight(), columns, fitRows);
+        for (float[] r : cells)
             rects.add(new RectF(r[0], r[1], r[0] + r[2], r[1] + r[2]));
     }
 
@@ -99,16 +134,23 @@ public class TileGrid extends View {
 
     /** 타일 안쪽 여백 (타일 한 변에 대한 비율): 라벨·작은 글씨가 이 안에만 그려진다 (#448) */
     private static final float TEXT_INSET = 0.08f;
+    /** 든 타일은 이만큼 크게 그린다: 손가락 둘레로 보이게 */
+    private static final float LIFT_SCALE = 1.12f;
     /** 흐르는 글의 속도: 초당 글자 크기의 몇 배만큼 (읽을 수 있게 천천히, #448) */
     private static final float FLOW_EM_PER_SEC = 2.5f;
 
     /**
-     * 라벨 한 줄을 그린다. 타일 안쪽 너비에 들어가면 가운데에, 넘치면 안쪽으로 잘라 옆으로 흐르게 (#448).
+     * 라벨 한 줄을 그린다. 타일 안쪽 너비에 들어가면 가운데에, 조금 넘치면 글자를 줄여서, 그래도 넘치면 안쪽으로 잘라 옆으로 흐르게 (#448, #27).
      * @return 다음에 다시 그릴 때까지 남은 ms: 흐르는 중이면 0, 멈춤 중이면 멈춤이 끝날 때까지, 흐르지 않으면 -1
      */
     private long drawLine(Canvas c, String text, RectF r, float y, long now) {
         float inset = r.width() * TEXT_INSET, left = r.left + inset, boxW = r.width() - 2 * inset;
-        float textW = label.measureText(text);
+        float textW = label.measureText(text), scale = TileMarquee.scale(textW, boxW);
+        if (scale < 1f) {
+            label.setTextSize(label.getTextSize() * scale);
+            c.drawText(text, r.centerX(), y, label);
+            return -1;
+        }
         if (!TileMarquee.flows(textW, boxW)) {
             c.drawText(text, r.centerX(), y, label);
             return -1;
@@ -126,45 +168,89 @@ public class TileGrid extends View {
     /** 다시 그릴 때까지 남은 ms 둘 중 이른 것 (-1 = 없음) */
     private static long sooner(long a, long b) { return a < 0 ? b : b < 0 ? a : Math.min(a, b); }
 
+    /** 타일 하나. 돌려주는 값은 {@link #drawLine} 과 같다 */
+    private long drawTile(Canvas c, Tile t, RectF r, int back, long now) {
+        float s = r.width(), rad = s * 0.16f;
+        fill.setColor(back);
+        c.drawRoundRect(r, rad, rad, fill);
+        if (t.on || t.alert) {
+            stroke.setColor(t.alert ? WARN : ON);
+            stroke.setStrokeWidth(Math.max(3, s * 0.025f));
+            c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, rad, rad, stroke);
+        }
+        int fg = t.dim ? SUB : t.alert ? WARN : t.on ? ON : t.color != 0 ? t.color : ACCENT;
+        icon.setColor(fg);
+        icon.setTextSize(s * 0.36f);
+        float cy = r.top + s * 0.50f;
+        if (t.image != null) {
+            // 로고 그림은 둘레에 여백이 있어(가운데 약 절반) 글자 아이콘과 같은 크기로 보이게 키워 그린다
+            float half = s * 0.30f;
+            if (tintColor != fg || tint.getColorFilter() == null) {   // 색이 바뀔 때만 새로 (그리기 중 할당 줄임, lint DrawAllocation)
+                tintColor = fg;
+                tint.setColorFilter(tintFilter(fg));
+            }
+            imgDst.set(r.centerX() - half, r.top + s * 0.37f - half, r.centerX() + half, r.top + s * 0.37f + half);
+            c.drawBitmap(t.image, null, imgDst, tint);
+        } else {
+            c.drawText(t.icon, r.centerX(), cy, icon);
+        }
+        label.setColor(t.dim ? SUB : TEXT);
+        label.setTextSize(s * 0.105f);
+        long redraw = drawLine(c, t.label, r, r.top + s * 0.74f, now);
+        if (t.sub != null) {
+            label.setColor(SUB);
+            label.setTextSize(s * 0.075f);
+            redraw = sooner(redraw, drawLine(c, t.sub, r, r.top + s * 0.87f, now));
+        }
+        if (t.badge != null) drawBadge(c, t, r);
+        return redraw;
+    }
+
+    private void drawBadge(Canvas c, Tile t, RectF r) {
+        float s = r.width(), half = s * 0.095f;
+        label.setTextSize(s * 0.11f);
+        float w = Math.max(half, label.measureText(t.badge) / 2f + half * 0.5f), x = r.right - s * 0.07f - w, y = r.top + s * 0.07f + half;
+        fill.setColor(t.alert ? WARN : ACCENT);
+        c.drawRoundRect(x - w, y - half, x + w, y + half, half, half, fill);
+        label.setColor(BG);
+        c.drawText(t.badge, x, y - (label.ascent() + label.descent()) / 2f, label);
+    }
+
+    /** 끄는 동안의 칸 테두리: 놓을 수 있는 빈칸, 들고 나온 자리, 지금 놓일 칸 */
+    private void drawSlot(Canvas c, RectF r, int color) {
+        float s = r.width(), rad = s * 0.16f;
+        stroke.setColor(color);
+        stroke.setStrokeWidth(Math.max(3, s * 0.025f));
+        c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, rad, rad, stroke);
+    }
+
+    /** 든 타일이 놓일 칸 (격자 밖이면 -1: 제자리로) */
+    private int target() { return TileLayout.nearest(cells, fingerX - gripX, fingerY - gripY); }
+
     @Override protected void onDraw(Canvas c) {
         if (rects.size() != tiles.size()) layoutTiles();
         long now = android.os.SystemClock.uptimeMillis();
         long redraw = -1;   // 흐르는 글 중 가장 이른 다시 그릴 때까지 남은 ms (-1 = 없음)
+        String up = touch.lifted();
+        Tile lifted = null;
         for (int i = 0; i < tiles.size() && i < rects.size(); i++) {
             Tile t = tiles.get(i);
             RectF r = rects.get(i);
-            float s = r.width(), rad = s * 0.16f;
-            fill.setColor(i == pressed ? PRESSED : TILE);
-            c.drawRoundRect(r, rad, rad, fill);
-            if (t.on) {
-                stroke.setColor(ON);
-                stroke.setStrokeWidth(Math.max(3, s * 0.025f));
-                c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, rad, rad, stroke);
-            }
-            int fg = t.dim ? SUB : t.on ? ON : t.color != 0 ? t.color : ACCENT;
-            icon.setColor(fg);
-            icon.setTextSize(s * 0.36f);
-            float cy = r.top + s * 0.50f;
-            if (t.image != null) {
-                // 로고 그림은 둘레에 여백이 있어(가운데 약 절반) 글자 아이콘과 같은 크기로 보이게 키워 그린다
-                float half = s * 0.30f;
-                if (tintColor != fg || tint.getColorFilter() == null) {   // 색이 바뀔 때만 새로 (그리기 중 할당 줄임, lint DrawAllocation)
-                    tintColor = fg;
-                    tint.setColorFilter(tintFilter(fg));
-                }
-                imgDst.set(r.centerX() - half, r.top + s * 0.37f - half, r.centerX() + half, r.top + s * 0.37f + half);
-                c.drawBitmap(t.image, null, imgDst, tint);
+            if (up != null && t.id.equals(up)) {
+                lifted = t;
+                drawSlot(c, r, SUB);
+            } else if (t.isBlank()) {
+                if (up != null) drawSlot(c, r, PRESSED);
             } else {
-                c.drawText(t.icon, r.centerX(), cy, icon);
+                redraw = sooner(redraw, drawTile(c, t, r, t.id.equals(touch.pressed()) ? PRESSED : TILE, now));
             }
-            label.setColor(t.dim ? SUB : TEXT);
-            label.setTextSize(s * 0.105f);
-            redraw = sooner(redraw, drawLine(c, t.label, r, r.top + s * 0.74f, now));
-            if (t.sub != null) {
-                label.setColor(SUB);
-                label.setTextSize(s * 0.075f);
-                redraw = sooner(redraw, drawLine(c, t.sub, r, r.top + s * 0.87f, now));
-            }
+        }
+        if (lifted != null) {
+            int to = target();
+            if (to >= 0) drawSlot(c, rects.get(to), ACCENT);
+            float half = rects.get(0).width() * LIFT_SCALE / 2f, x = fingerX - gripX, y = fingerY - gripY;
+            carried.set(x - half, y - half, x + half, y + half);
+            redraw = sooner(redraw, drawTile(c, lifted, carried, PRESSED, now));
         }
         // 흐르는 글이 있을 때만 다시 그린다: 흐르는 중이면 다음 프레임, 처음·끝 멈춤 중이면 멈춤이 끝날 때 한 번.
         // 흐르는 글이 없으면 다시 그리기 0번 (#448)
@@ -173,25 +259,76 @@ public class TileGrid extends View {
     }
 
     private int hit(float x, float y) {
-        for (int i = 0; i < rects.size() && i < tiles.size(); i++) if (rects.get(i).contains(x, y)) return i;
+        for (int i = 0; i < rects.size() && i < tiles.size(); i++) if (rects.get(i).contains(x, y) && !tiles.get(i).isBlank()) return i;
         return -1;
+    }
+
+    private String idAt(float x, float y) {
+        int i = hit(x, y);
+        return i < 0 ? null : tiles.get(i).id;
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN: pressed = hit(e.getX(), e.getY()); invalidate(); return true;
-            case MotionEvent.ACTION_MOVE: if (pressed >= 0 && hit(e.getX(), e.getY()) != pressed) { pressed = -1; invalidate(); } return true;
-            case MotionEvent.ACTION_UP: {
-                int i = hit(e.getX(), e.getY());
-                boolean fire = i >= 0 && i == pressed;
-                pressed = -1;
+            case MotionEvent.ACTION_DOWN:
+                fingerX = e.getX();
+                fingerY = e.getY();
+                touch.down(e.getPointerId(0), idAt(fingerX, fingerY));
+                removeCallbacks(lift);
+                if (mover != null && touch.pressed() != null) postDelayed(lift, ViewConfiguration.getLongPressTimeout());
                 invalidate();
-                if (fire && listener != null) { performClick(); listener.onTile(tiles.get(i)); }
+                return true;
+            case MotionEvent.ACTION_MOVE: {
+                int at = e.findPointerIndex(touch.finger());
+                if (at < 0) return true;
+                fingerX = e.getX(at);
+                fingerY = e.getY(at);
+                if (touch.lifted() != null || touch.over(idAt(fingerX, fingerY))) invalidate();
                 return true;
             }
-            case MotionEvent.ACTION_CANCEL: pressed = -1; invalidate(); return true;
+            case MotionEvent.ACTION_POINTER_UP:
+                // 누르던 손가락이 먼저 떨어졌다: 남은 손가락을 따라 타일이 튀지 않게 그만둔다
+                if (e.getPointerId(e.getActionIndex()) == touch.finger()) release();
+                return true;
+            case MotionEvent.ACTION_UP: {
+                int to = touch.lifted() == null ? -1 : target();
+                TileTouch.End end = touch.up(idAt(e.getX(), e.getY()));
+                release();
+                if (end.press() != null && listener != null) { performClick(); listener.onTile(tile(end.press())); }
+                else if (end.drop() != null && to >= 0 && !tiles.get(to).id.equals(end.drop())) mover.onMove(tile(end.drop()), to);
+                return true;
+            }
+            case MotionEvent.ACTION_CANCEL: release(); return true;
         }
         return super.onTouchEvent(e);
+    }
+
+    private Tile tile(String id) {
+        for (Tile t : tiles) if (t.id.equals(id)) return t;
+        throw new IllegalStateException(id);   // 사라진 타일은 set 이 놓게 했다
+    }
+
+    /** 꾹 눌렀다: 그 타일을 든다 */
+    private void lift() {
+        int i = hit(fingerX, fingerY);
+        if (i < 0 || !touch.lift()) return;
+        gripX = fingerX - rects.get(i).centerX();
+        gripY = fingerY - rects.get(i).centerY();
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        invalidate();
+    }
+
+    /** 누르거나 들고 있던 것을 놓는다 */
+    private void release() {
+        removeCallbacks(lift);
+        touch.cancel();
+        invalidate();
+    }
+
+    /** 끄는 사이에 다른 페이지로 바뀌면 손가락 이벤트가 더 와도 놓지 않게 */
+    @Override protected void onVisibilityChanged(View changed, int visibility) {
+        super.onVisibilityChanged(changed, visibility);
+        if (touch != null && visibility != VISIBLE) release();   // 부모 생성자가 부를 때는 아직 null
     }
 
     @Override public boolean performClick() { return super.performClick(); }

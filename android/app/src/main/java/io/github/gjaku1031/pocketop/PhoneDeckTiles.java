@@ -5,6 +5,7 @@ import io.github.gjaku1031.pocketop.camera.CameraList;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.MicChoice;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
@@ -37,7 +38,7 @@ final class PhoneDeckTiles {
     static final String I_GEAR = "\uf013";
     /** 무선 디버깅 타일 (#499): 켜짐 md-access-point-network, 꺼짐 md-access-point-network-off (내장 Nerd 글꼴) */
     static final String I_WIRELESS = "\udb80\udc02", I_WIRELESS_OFF = "\udb82\udfe1";
-    /** 한 줄의 타일 수 (#464, 사용자 12-08 '한 줄에 셋'): 줄이 늘면 타일을 줄여 다 들어가게. 홈 둘째 줄의 자리가 이 수에 맞춰져 있다 */
+    /** 한 줄의 타일 수 (#464, 사용자 12-08 '한 줄에 셋'): 줄이 늘면 타일을 줄여 다 들어가게. 홈만 {@link HomeSlots#COLUMNS} 다 */
     static final int COLUMNS = 3;
 
     /** 홈 문라이트 타일의 문라이트 로고 (#318). {@code PhoneDeck} 이 한 번 읽는다 — 단위 시험에서는 null 이라 글자 아이콘으로 그린다 */
@@ -101,12 +102,28 @@ final class PhoneDeckTiles {
     }
 
     /**
-     * 홈: 기능 셋(폰 터미널 · 우분투 데스크탑 · 문라이트, ADR-0031 결정 8) 한 줄, 그 뒤에 ⓘ 모니터 (#464) · 종료 (#496) · 알림 · 설정.
-     * 무선 디버깅 타일(#499)은 설정의 '연결과 권한' 으로 옮겼다 (#18, 결정 66).
-     * '터미널' 타일(모니터 터미널)은 #412 ② 에서, '설정' 타일(#276)은 없앴다.
-     * 우분투가 없으면 데스크탑 타일은 부제로 알리고 흐리게 (#303)
+     * 홈: 지금 있는 타일을 저장된 자리에 놓고 나머지 칸은 빈칸으로 (#27, 결정 58). 처음 배치와 자리 규칙은 {@link HomeSlots}
      */
     private static List<TileGrid.Tile> homeTiles(PhoneDeckState s) {
+        java.util.Map<String, TileGrid.Tile> now = new java.util.LinkedHashMap<>();
+        for (TileGrid.Tile t : availableHomeTiles(s)) now.put(t.id, t);
+        List<TileGrid.Tile> out = new ArrayList<>();
+        for (String id : HomeSlots.of(s.homeTiles).with(now.keySet()).cells(now.keySet())) out.add(id.isEmpty() ? TileGrid.Tile.blank() : now.get(id));
+        return out;
+    }
+
+    /** 홈에 그린 타일 하나를 to 칸으로 옮긴 뒤 저장할 글 */
+    static String moved(String saved, List<TileGrid.Tile> home, String id, int to) {
+        List<String> ids = new ArrayList<>();
+        for (TileGrid.Tile t : home) if (!t.isBlank()) ids.add(t.id);
+        return HomeSlots.of(saved).with(ids).move(id, to).save();
+    }
+
+    /**
+     * 홈에 놓을 수 있는 타일. 차례는 자리와 상관없다. 마켓은 화면이 생길 때(③) 더한다: 자리는 {@link HomeSlots} 가 비워 두었다.
+     * 우분투가 없으면 데스크탑 타일은 부제로 알리고 흐리게 (#303)
+     */
+    private static List<TileGrid.Tile> availableHomeTiles(PhoneDeckState s) {
         List<TileGrid.Tile> hs = new ArrayList<>();
         // 모니터 없이 폰 화면에서 쓰는 로컬 셸 (#101, 데스크탑이 깨졌을 때 고치는 곳)
         TileGrid.Tile t = new TileGrid.Tile("phoneterm", io.github.gjaku1031.pocketop.ui.Theme.I_PHONE, Texts.get(R.string.home_phone_terminal)); hs.add(t);
@@ -116,13 +133,13 @@ final class PhoneDeckTiles {
         else if (!s.wireless) t.sub = Texts.get(R.string.home_desktop_wireless);   // 알리기만 한다: 이미 깐 데스크탑은 그대로 열린다 (결정 69)
         hs.add(t);
         t = new TileGrid.Tile("moonlight", I_MOON, Texts.get(R.string.home_moonlight)); t.sub = s.moonLabel; t.on = s.app == MonitorApp.MOONLIGHT; t.image = moonLogo; hs.add(t);   // 누르면 모니터에 띄우고 폰은 문라이트 페이지 (#229)
-        // 둘째 줄 첫 칸: ⓘ 모니터 (#464 사용자 12-09). 정보 보기용이라 '손으로 누를 것만' 원칙의 예외 (ADR-0026). 누르면 모니터 정보 페이지
+        // ⓘ 모니터 (#464 사용자 12-09). 정보 보기용이라 '손으로 누를 것만' 원칙의 예외 (ADR-0026). 누르면 모니터 정보 페이지
         t = new TileGrid.Tile("monitor", I_INFO, MonitorSummary.title()); t.sub = s.monitor.tileSub(); hs.add(t);
         // 종료 타일 (#496 사용자 12-09). 데스크탑 페이지의 '데스크탑 끄기'(같은 아이콘)와
         // 빨간색으로 가른다. 누르면 확인 없이 Deck 을 통째로 끈다 (DeckQuit). 우분투가 없어도 끌 수 있다
         t = new TileGrid.Tile("deckquit", I_POWER, Texts.get(R.string.home_quit)); t.color = io.github.gjaku1031.pocketop.ui.Theme.RED; hs.add(t);
-        // 알림 타일 (#16, 결정 41). 답을 기다리는 요청이 있으면 강조
-        t = new TileGrid.Tile("notices", I_BELL, Texts.get(R.string.home_notices)); t.sub = s.notices.tileSub(); t.on = s.notices.waiting() > 0; hs.add(t);
+        // 알림 타일 (#16, 결정 41): 안 읽은 수 배지, 답을 기다리는 요청이 있으면 강조색
+        t = new TileGrid.Tile("notices", I_BELL, Texts.get(R.string.home_notices)); t.sub = s.notices.tileSub(); t.badge = s.notices.badge(); t.alert = s.notices.waiting() > 0; hs.add(t);
         hs.add(new TileGrid.Tile("settings", I_GEAR, Texts.get(R.string.home_settings)));   // #15, ADR-0035
         return hs;
     }

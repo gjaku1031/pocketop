@@ -43,4 +43,16 @@ public final class TileLayout {
         }
         return out;
     }
+
+    /** 끌던 타일의 가운데 (x, y) 를 놓을 칸: 가운데가 가장 가까운 칸. 타일 한 변보다 멀면 (격자 밖) -1 */
+    static int nearest(float[][] cells, float x, float y) {
+        int best = -1;
+        double min = Double.MAX_VALUE;
+        for (int i = 0; i < cells.length; i++) {
+            float half = cells[i][2] / 2f;
+            double d = Math.hypot(cells[i][0] + half - x, cells[i][1] + half - y);
+            if (d <= cells[i][2] && d < min) { min = d; best = i; }
+        }
+        return best;
+    }
 }

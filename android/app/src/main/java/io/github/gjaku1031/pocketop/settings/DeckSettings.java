@@ -102,6 +102,8 @@ public final class DeckSettings {
      * 명령 {@code developer_on} 만 바꾼다
      */
     public static final String DEVELOPER = "developer";
+    /** 홈 타일의 자리 ({@link HomeSlots}, #27). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
+    public static final String HOME_TILES = "homeTiles";
 
     public abstract static class Item {
         public final String key;
@@ -220,7 +222,7 @@ public final class DeckSettings {
                 return String.class;
             }
             switch (key) {
-                case TERM_THEME: case TERM_THEMES:
+                case TERM_THEME: case TERM_THEMES: case HOME_TILES:
                 case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
                     return String.class;
                 default: return null;
@@ -236,6 +238,7 @@ public final class DeckSettings {
                 if (key.equals("pcs")) return !io.github.gjaku1031.pocketop.moonlight.StreamPc.decodeList(s).isEmpty() || s.equals("[]");
                 return io.github.gjaku1031.pocketop.moonlight.StreamSettings.valid(key.substring(4), s);
             }
+            if (key.equals(HOME_TILES)) return HomeSlots.valid((String) v);
             for (Item i : ITEMS) {
                 if (!i.key.equals(key)) continue;
                 if (i instanceof Slider) {
@@ -302,6 +305,9 @@ public final class DeckSettings {
         return io.github.gjaku1031.pocketop.terminal.TermTheme.find(importedThemes(), p.getString(TERM_THEME, ""));
     }
     public void setTermTheme(String name) { p.edit().putString(TERM_THEME, name).apply(); }
+
+    public String homeTiles() { return p.getString(HOME_TILES, ""); }
+    public void setHomeTiles(String v) { p.edit().putString(HOME_TILES, v).apply(); }
 
     public boolean developer() { return p.getBoolean(DEVELOPER, false); }
 

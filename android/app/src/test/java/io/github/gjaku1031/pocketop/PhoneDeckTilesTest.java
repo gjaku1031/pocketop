@@ -24,27 +24,37 @@ class PhoneDeckTilesTest {
 
     private static PhoneDeckTiles.Tiles tiles(PhoneDeckState.Builder b) { return PhoneDeckTiles.tiles(b.build()); }
 
-    // ================= 홈 (#303, ADR-0031 결정 8) =================
-    @Test void 홈은_폰_터미널_데스크탑_문라이트_셋과_둘째_줄_모니터_무선_디버깅_종료() {
-        // 모니터 터미널 타일은 #412 ② 에서 없앴다. ⓘ 모니터는 둘째 줄 첫 칸 (#464, 한 줄 셋)
+    private static TileGrid.Tile tile(List<TileGrid.Tile> ts, String id) {
+        return ts.stream().filter(t -> t.id.equals(id)).findFirst().orElseThrow();
+    }
+
+    // ================= 홈 (#27, 결정 58) =================
+    @Test void 홈은_한_줄에_넷이고_없는_타일의_칸은_빈칸이다() {
         List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
-        assertEquals(List.of("phoneterm", "ubuntu", "moonlight", "monitor", "deckquit", "notices", "settings"), ids(home));
-        assertEquals("monitor", home.get(PhoneDeckTiles.COLUMNS).id, "둘째 줄 첫 칸 (한 줄 셋)");
-        assertEquals("모니터", home.get(3).label);
-        assertEquals("없음", home.get(3).sub, "모니터가 없으면 부제 '없음'");
-        assertEquals(PhoneDeckTiles.I_INFO, home.get(3).icon);
+        assertEquals(List.of("phoneterm", "ubuntu", "monitor", "notices", "", "settings", "deckquit", "", "moonlight", "", "", ""), ids(home));
+        assertTrue(home.get(4).isBlank(), "마켓 자리");
+        assertEquals("모니터", home.get(2).label);
+        assertEquals("없음", home.get(2).sub, "모니터가 없으면 부제 '없음'");
+        assertEquals(PhoneDeckTiles.I_INFO, home.get(2).icon);
         assertTrue(home.get(1).on, "모니터 앱이 데스크탑이면 데스크탑 타일이 켜짐");
-        assertFalse(home.get(2).on);
-        assertEquals("PC", home.get(2).sub);
+        assertFalse(tile(home, "moonlight").on);
+        assertEquals("PC", tile(home, "moonlight").sub);
         for (TileGrid.Tile t : home) assertFalse(t.dim, t.id);
-        assertTrue(tiles(new PhoneDeckState.Builder().app(MonitorApp.MOONLIGHT, "PC")).home().get(2).on);
+        assertTrue(tile(tiles(new PhoneDeckState.Builder().app(MonitorApp.MOONLIGHT, "PC")).home(), "moonlight").on);
+    }
+
+    @Test void 옮긴_자리를_저장해_다시_그리면_그대로다() {
+        List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder()).home();
+        String saved = PhoneDeckTiles.moved("", home, "deckquit", 11);
+        List<TileGrid.Tile> again = tiles(new PhoneDeckState.Builder().homeTiles(saved)).home();
+        assertEquals(List.of("phoneterm", "ubuntu", "monitor", "notices", "", "settings", "", "", "moonlight", "", "", "deckquit"), ids(again));
+        assertEquals(PhoneDeckTiles.Action.Kind.QUIT_DECK, press(again, "deckquit").kind());
     }
 
     @Test void 종료_타일은_빨간_전원() {
         // #496 사용자 12-09: 데스크탑 페이지의 '데스크탑 끄기'(같은 전원 아이콘)와 색으로 가른다
         PhoneDeckTiles.Tiles ts = tiles(new PhoneDeckState.Builder());
-        TileGrid.Tile quit = ts.home().get(PhoneDeckTiles.COLUMNS + 1);
-        assertEquals("deckquit", quit.id);
+        TileGrid.Tile quit = tile(ts.home(), "deckquit");
         assertEquals("종료", quit.label);
         assertEquals(PhoneDeckTiles.I_POWER, quit.icon);
         assertEquals(io.github.gjaku1031.pocketop.ui.Theme.RED, quit.color);
@@ -52,7 +62,7 @@ class PhoneDeckTilesTest {
         assertEquals(PhoneDeckTiles.I_POWER, desktopQuit.icon);
         assertEquals(0, desktopQuit.color, "데스크탑 끄기는 기본 색");
         // 우분투가 없어도 끌 수 있다 (Deck 프로세스·알림은 있다)
-        assertFalse(tiles(noGuest(PhoneHeadline.Guest.MISSING)).home().get(PhoneDeckTiles.COLUMNS + 1).dim);
+        assertFalse(tile(tiles(noGuest(PhoneHeadline.Guest.MISSING)).home(), "deckquit").dim);
     }
 
     @Test void 무선_디버깅을_못_쓰면_데스크탑_타일이_알리고_그대로_열린다() {
@@ -196,7 +206,7 @@ class PhoneDeckTilesTest {
         PhoneDeckTiles.Tiles ts = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC").mic("usb", m).camera("usb", "landscape", c));
         List<TileGrid.Tile> all = new ArrayList<>();
         all.addAll(ts.home()); all.addAll(ts.desktop()); all.addAll(ts.moonCapture()); all.addAll(ts.mic()); all.addAll(ts.camera());
-        for (TileGrid.Tile t : all) assertFalse(t.icon == null || t.icon.isEmpty(), t.id + " 아이콘이 비었다");
+        for (TileGrid.Tile t : all) if (!t.isBlank()) assertFalse(t.icon == null || t.icon.isEmpty(), t.id + " 아이콘이 비었다");
     }
 
     @Test void 아이콘_글리프_코드포인트() {

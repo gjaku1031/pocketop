@@ -16,7 +16,10 @@ class TileGridDescribeTest {
         b.sub = "꺼짐";
         b.dim = true;
         TileGrid.Tile c = new TileGrid.Tile("home", "", "홈");
-        assertEquals("ubuntu|U+F31B|우분투 데스크탑|KDE Plasma|켜짐 ; wireless|U+F0002|무선 디버깅|꺼짐|흐림 ; home|-|홈|-|-", TileGrid.describe(List.of(a, b, c)));
+        TileGrid.Tile d = new TileGrid.Tile("notices", "\uf0f3", "알림");
+        d.alert = true;
+        d.badge = "3";
+        assertEquals("ubuntu|U+F31B|우분투 데스크탑|KDE Plasma|켜짐 ; wireless|U+F0002|무선 디버깅|꺼짐|흐림 ; home|-|홈|-|- ; (빈칸) ; notices|U+F0F3|알림|-|강조·배지 3", TileGrid.describe(List.of(a, b, c, TileGrid.Tile.blank(), d)));
         assertEquals("(타일 없음)", TileGrid.describe(List.of()));
     }
 }

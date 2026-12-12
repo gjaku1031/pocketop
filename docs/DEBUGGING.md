@@ -89,6 +89,7 @@ adb logcat -d -s Deck | grep -F ' → ' | tail -1
 | 명령 | 하는 일 |
 |---|---|
 | `gui "monitor"` | 모니터에 무엇이 떠 있는지 한 줄 |
+| `gui "page home"` | 그 페이지로 가서 그린 타일을 칸 차례로. 홈의 빈칸은 `(빈칸)`, 알림 타일의 강조색과 배지는 `강조·배지 3` |
 | `gui "guest status"` | 우분투가 어디까지 깔렸는지. `guest reinstall` 은 홈을 두고 다시 깐다. **`reinstall wipe` 는 홈까지 지운다** |
 | `deck "settings reset"` | 게스트가 망가져 MCP 가 안 될 때 설정 되돌리기 |
 | `moon "stats"`, `moon "monitor"` | 스트리밍 통계, 잰 모니터 주사율 |

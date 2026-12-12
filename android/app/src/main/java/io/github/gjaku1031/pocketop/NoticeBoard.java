@@ -27,6 +27,12 @@ record NoticeBoard(int waiting, int unread, List<Notices.Past> past) {
         return unread > 0 ? Texts.get(R.string.home_notices_unread, unread) : Texts.get(R.string.home_notices_none);
     }
 
+    /** 알림 타일의 배지: 기다리는 요청과 안 읽은 알림을 더한 수. 없으면 null */
+    String badge() {
+        int n = waiting + unread;
+        return n == 0 ? null : n > 99 ? "99+" : String.valueOf(n);
+    }
+
     List<Row> rows() {
         DateFormat f = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Texts.locale());
         List<Row> out = new ArrayList<>();
