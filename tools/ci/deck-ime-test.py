@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""deck-ime(guest/assets/linux/deck-ime)의 시험: 가짜 KWin(Wayland 소켓)을 세워, 확정 글자의 답이 KWin 이 처리한 뒤에 가는지 본다 (#98, F-53).
+"""deck-ime(guest/assets/linux/deck-ime)의 시험: 가짜 KWin(Wayland 소켓)을 세워, 확정 글자의 답이 KWin 이 처리한 뒤에 가는지 본다 (#98, F-55).
 
 usage: tools/ci/deck-ime-test.py [deck-ime 의 경로]
 """
