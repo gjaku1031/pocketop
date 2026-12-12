@@ -14,9 +14,11 @@
 사용자에게 가지 않는 곳(디버그 인텐트의 답, 로그 파일에만 쓰는 줄)은 허용 목록 tools/ci/error-text-allow.txt 에
 '<파일>: <줄(앞뒤 공백 뺀 그대로)>' 과 바로 위 주석 줄에 까닭을 더한다.
 
-없어진 화면 (#303, ADR-0026): 문자열 리터럴(주석은 보지 않는다)이 폰 덱에서 없앤 화면을 가리키면 위반이다
-('설정 → …', '홈 → …', 기준 화면·업데이트·백업 타일, 설치 화면, 전체 설정 …). 설정·관리는 Claude 가 MCP 로 하므로
-"Claude 에게 '…' 라고 하세요" 꼴로 쓴다. 허용 목록은 없다. 리소스로 옮긴 글(res/values-ko/strings.xml, #10)도 같이 본다.
+화면 길 (#31, ADR-0035): 문자열 리터럴(주석은 보지 않는다)이 사용자에게 Claude 에게 시키라거나 adb 로 하라고 안내하면 위반이다
+("Claude 에게 '…' 라고 하세요", "adb 로 설치", "tell Claude …"). 앱만 쓰는 사람은 할 수 없는 길이다. 할 일이 있는 화면을 가리킨다
+("설정 > 우분투에서 …"). 화면이 아직 없으면 화면부터 만든다. 허용 목록은 없다.
+보는 곳: 위의 .java, 두 언어의 strings.xml, 게스트에 까는 파일(guest/, '#' 이나 '//' 로 시작하는 줄은 뺀다).
+에이전트가 읽는 글(assets/mcp, assets/mcp-skills)은 보지 않는다.
 
 usage: tools/ci/error-text-check.py [저장소 폴더 (기본 이 저장소)]   위반이면 1
        tools/ci/error-text-check.py --selftest                      위반 예시 파일에서 실패하는지 (임시 폴더)
@@ -30,7 +32,8 @@ import tempfile
 
 SRC = "android/app/src/main/java"
 ALLOW = "tools/ci/error-text-allow.txt"
-TEXTS = "android/app/src/main/res/values-ko/strings.xml"
+TEXTS = ("android/app/src/main/res/values/strings.xml", "android/app/src/main/res/values-ko/strings.xml")
+GUEST = "guest"
 HELPERS = {SRC + "/io/github/gjaku1031/pocketop/failure/FailureText.java", SRC + "/io/github/gjaku1031/pocketop/moonlight/StreamFailure.java"}
 HELPER = SRC + "/io/github/gjaku1031/pocketop/failure/FailureText.java"
 
@@ -40,10 +43,8 @@ TYPED = re.compile(r"(?<![\w.])(?:final\s+)?" + EXC_TYPE + r"\s+(\w+)\s*(?=[,)=;
 LOG = re.compile(r"\bLog\s*\.\s*(?:v|d|i|w|e|wtf|println)\s*\(")
 # 로그 도우미: 첫 문장이 Log.x( 인 String 줄을 받는 void 메서드. 그 이름의 호출도 로그로 본다
 LOG_HELPER = re.compile(r"\bvoid\s+(\w+)\s*\(\s*String\s+\w+[^)]*\)\s*\{\s*(?:android\.util\.)?Log\s*\.\s*(?:v|d|i|w|e|wtf)\s*\(")
-# 폰 덱에서 없앤 화면의 이름 (#303). 글에 남으면 사용자가 없는 화면을 찾는다
-# 안드로이드 시스템 설정의 길("안드로이드 설정 → 앱 → …", "폰 설정 → …")은 Deck 화면이 아니라 괜찮다
-GONE_SCREEN = re.compile(r"(?<!안드로이드 )(?<!폰 )설정\s*→|홈\s*→|(?:기준 화면|업데이트|백업|앱 로그|로그|머신|'설정'|설치·관리)\s*타일"
-                         r"|설치 화면|전체 설정|모니터 설정|머신 페이지|백업 페이지|로그 페이지|우분투 설치·관리")
+# 화면이 아닌 길을 가리키는 글 (#31). 조사 앞의 빈칸은 있어도 없어도 잡는다
+NO_SCREEN = re.compile(r"(?:Claude|클로드)\s*(?:에게|한테|더러)|\badb\s*로(?![가-힣])|(?i:\b(?:tell|ask)\s+Claude\b|\b(?:with|over|via|using|through)\s+adb\b)")
 
 
 def mask(src):
@@ -104,9 +105,35 @@ def literals(src):
     return out
 
 
-def gone_screens(src):
-    """없어진 화면을 가리키는 문자열 리터럴의 (줄 번호, 속)"""
-    return [(n, t) for n, t in literals(src) if GONE_SCREEN.search(t)]
+def no_screens(src):
+    """화면이 아닌 길을 가리키는 문자열 리터럴의 (줄 번호, 속)"""
+    return [(n, t) for n, t in literals(src) if NO_SCREEN.search(t)]
+
+
+def no_screens_xml(xml):
+    out = []
+    for m in re.finditer(r"<!--.*?-->|<string\b[^>]*>(.*?)</string>", xml, re.S):
+        if m.group(1) and NO_SCREEN.search(m.group(1)):
+            out.append((xml.count("\n", 0, m.start()) + 1, m.group(1)))
+    return out
+
+
+def no_screens_guest(root):
+    """게스트에 까는 글 파일의 (파일, 줄 번호, 줄)"""
+    out = []
+    for dp, _, fn in os.walk(os.path.join(root, GUEST)):
+        for f in sorted(fn):
+            path = os.path.join(dp, f)
+            if os.path.islink(path):
+                continue
+            with open(path, "rb") as h:
+                data = h.read()
+            if b"\0" in data:
+                continue
+            for n, line in enumerate(data.decode("utf-8", "replace").split("\n"), 1):
+                if NO_SCREEN.search(line) and not line.lstrip().startswith(("#", "//")):
+                    out.append((os.path.relpath(path, root), n, line.strip()))
+    return out
 
 
 def close(text, i, open_ch="{", close_ch="}"):
@@ -229,7 +256,7 @@ def check(root):
     allowed = set(read_allow(os.path.join(root, ALLOW)))
     used = set()
     bad = []
-    gone = []
+    lost = []
     files = []
     for dp, _, fn in os.walk(os.path.join(root, SRC)):
         for f in fn:
@@ -238,8 +265,8 @@ def check(root):
     files.sort()
     for f in files:
         src = open(os.path.join(root, f), encoding="utf-8").read()
-        for n, t in gone_screens(src):
-            gone.append("  %s:%d: \"%s\"" % (f, n, t))
+        for n, t in no_screens(src):
+            lost.append("  %s:%d: \"%s\"" % (f, n, t))
         if f in HELPERS:
             continue
         lines = src.split("\n")
@@ -250,25 +277,24 @@ def check(root):
                 used.add(key)
             else:
                 bad.append("  %s:%d: %s" % (f, n, t))
-    if os.path.exists(os.path.join(root, TEXTS)):
-        xml = open(os.path.join(root, TEXTS), encoding="utf-8").read()
-        for m in re.finditer(r"<!--.*?-->|<string\b[^>]*>(.*?)</string>", xml, re.S):
-            if m.group(1) and GONE_SCREEN.search(m.group(1)):
-                gone.append("  %s:%d: \"%s\"" % (TEXTS, xml.count("\n", 0, m.start()) + 1, m.group(1)))
+    for texts in TEXTS:
+        if os.path.exists(os.path.join(root, texts)):
+            xml = open(os.path.join(root, texts), encoding="utf-8").read()
+            lost += ["  %s:%d: \"%s\"" % (texts, n, t) for n, t in no_screens_xml(xml)]
+    lost += ["  %s:%d: %s" % x for x in no_screens_guest(root)]
     for key in sorted(allowed - used):
         print("error-text-check.py: 경고: 허용 목록의 줄이 코드에 없음 (지워도 됨): " + key, file=sys.stderr)
-    if gone:
-        print("없어진 화면 검사 (#303): 폰 덱에서 없앤 화면을 가리키는 글:")
-        print("\n".join(gone))
-        print("설정·관리는 Claude 가 MCP 로 한다 (ADR-0026): \"Claude 에게 '…' 라고 하세요\" 꼴로 쓴다.")
+    if lost:
+        print("화면 길 검사 (#31): Claude 에게 시키라거나 adb 로 하라고 안내하는 글:")
+        print("\n".join(lost))
+        print("그 일을 하는 화면을 가리킨다 (예: \"설정 > 우분투에서 설치하세요\"). 화면이 없으면 화면부터 만든다 (ADR-0035).")
     if bad:
         print("실패 문구 검사 (#288): 예외(클래스 이름·메시지)를 글로 바꿔 내보냄:")
         print("\n".join(bad))
         print("사용자에게 보이는 글이면 FailureText.of(TAG, \"<무엇이 안 됐는지>\", e) 로 (예외는 로그로, 화면엔 원인별 한국어).")
         print("사용자 말로 쓴 실패를 던질 땐 ShownFailure. 사용자에게 가지 않는 글(디버그 답·로그 파일)이면")
         print(ALLOW + " 에 '<파일>: <줄(앞뒤 공백 뺀 그대로)>' 과 바로 위 주석 줄에 까닭을 더한다.")
-        return 1
-    if gone:
+    if bad or lost:
         return 1
     print("실패 문구 검사 통과 (%d개 파일, 허용 %d줄)" % (len(files), len(used)))
     return 0
@@ -311,14 +337,15 @@ class Ok {
     void b() { try { run(); } catch (Exception ex) { warn("PC 가 끊음 (" + ex.getClass().getSimpleName() + ")"); } }
 }
 '''
-GONE = '''package x;
-class Gone {
-    // 주석의 설정 → 앱 로그 는 보지 않는다
-    String a = "까닭을 알 수 없어요. 설정 → 앱 로그에 있어요";
-    String b = "셸 권한 없음 (기준 화면 타일에서 페어링)";
-    String c = "자세한 것은 Claude 에게 '앱 로그 봐 줘' 라고 하세요";
-    String d = "우분투 데스크탑 타일" + "전체 설정";
-    String e = "안드로이드 설정 → 앱 → Deck → 알림을 켜 주세요";
+LOST = '''package x;
+class Lost {
+    // 주석의 Claude 에게 는 보지 않는다
+    String a = "자세한 것은 Claude 에게 '앱 로그 봐 줘' 라고 하세요";
+    String b = "우분투가 없어요. 개발 VM 에서 adb 로 설치해 주세요";
+    String c = "설정 > 우분투에서 설치하세요";
+    String d = "For details, tell Claude to check the log";
+    String e = "우분투의 adb 를 실행하지 못했어요. Claude 가 입력을 기다려요";
+    String f = "adb 로그";
     char q = '"';
 }
 '''
@@ -340,25 +367,29 @@ def selftest():
             sys.exit("selftest: Bad.java 의 위반 줄이 %s 이어야 하는데 %s" % (want, got))
         if scan(mask(OK)):
             sys.exit("selftest: Ok.java 에서 위반을 찾음: %s" % scan(mask(OK)))
-        got = [n for n, _ in gone_screens(GONE)]
+        got = [n for n, _ in no_screens(LOST)]
         if got != [4, 5, 7]:
-            sys.exit("selftest: Gone.java 의 없어진 화면 줄이 [4, 5, 7] 이어야 하는데 %s" % got)
-        open(os.path.join(d, "Gone.java"), "w", encoding="utf-8").write(GONE)
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            code = check(t)
-        if code != 1 or "Gone.java:4:" not in out.getvalue():
-            sys.exit("selftest: 없어진 화면 글이 통과함\n" + out.getvalue())
-        os.remove(os.path.join(d, "Gone.java"))
-        texts = os.path.join(t, TEXTS)
+            sys.exit("selftest: Lost.java 의 위반 줄이 [4, 5, 7] 이어야 하는데 %s" % got)
+
+        # Bad.java 의 위반과 섞이지 않게 잠깐 치우고 본다: 이것만으로도 실패해야 한다
+        os.rename(os.path.join(d, "Bad.java"), os.path.join(t, "Bad.java"))
+        texts = os.path.join(t, TEXTS[1])
+        guest = os.path.join(t, GUEST, "tool")
         os.makedirs(os.path.dirname(texts))
-        open(texts, "w", encoding="utf-8").write('<resources>\n<!-- 설정 → 로그 -->\n<string name="a">모니터</string>\n<string name="b">설정 → 로그</string>\n</resources>\n')
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            check(t)
-        if "strings.xml:4:" not in out.getvalue() or "strings.xml:2:" in out.getvalue():
-            sys.exit("selftest: strings.xml 의 없어진 화면 글을 못 잡음\n" + out.getvalue())
-        os.remove(texts)
+        os.makedirs(os.path.dirname(guest))
+        for path, body, want_line, spare in (
+                (os.path.join(d, "Lost.java"), LOST, "Lost.java:4:", "Lost.java:3:"),
+                (texts, '<resources>\n<!-- Claude 에게 -->\n<string name="a">모니터</string>\n<string name="b">Claude 에게 말하세요</string>\n</resources>\n',
+                 "strings.xml:4:", "strings.xml:2:"),
+                (guest, '#!/bin/sh\n# Claude 에게\nt "adb 로 하세요" "Use the phone"\n', "tool:3:", "tool:2:")):
+            open(path, "w", encoding="utf-8").write(body)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                code = check(t)
+            os.remove(path)
+            if code != 1 or want_line not in out.getvalue() or spare in out.getvalue():
+                sys.exit("selftest: %s 의 안내 글을 제대로 못 잡음\n%s" % (os.path.basename(path), out.getvalue()))
+        os.rename(os.path.join(t, "Bad.java"), os.path.join(d, "Bad.java"))
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = check(t)
@@ -366,7 +397,7 @@ def selftest():
             sys.exit("selftest: 위반 예시가 통과함\n" + out.getvalue())
         bad_lines = BAD.split("\n")
         allow = "# 시험\n" + "\n".join("%s/x/Bad.java: %s" % (SRC, bad_lines[n - 1].strip()) for n in want) + "\n"
-        open(os.path.join(t, ALLOW), "w", encoding="utf-8").write(allow + SRC + "/x/Gone.java: x.getMessage();\n")
+        open(os.path.join(t, ALLOW), "w", encoding="utf-8").write(allow + SRC + "/x/Lost.java: x.getMessage();\n")
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = check(t)
