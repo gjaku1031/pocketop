@@ -11,6 +11,7 @@
 #   --no-play   시험음을 이미 다른 데서 틀어 두었다 (`tone` 으로 만든 파일을 되풀이하지 말고 재는 것보다 길게)
 #   --any       시험음이 아닌 소리(유튜브 등)가 이미 나고 있다. 소리가 나오는지만 본다 (app 만). 폰의 다른 앱 소리는 세지 않는다
 #   --gap       일부러 끊긴 시험음을 튼다 (이 도구가 끊김을 찾는지 볼 때)
+# 우분투에 시험음을 넣는 것은 run-as 라 debug 종류에서만 된다. release 종류에서는 --no-play 나 --any 로 잰다 (ADR-0039).
 # 예: sound-test.sh app                                                         데스크탑 소리
 #     sound-test.sh app --any                                                   Firefox 에서 영상을 틀어 놓고
 #     sound-test.sh app 20 --no-play                                            스트림 PC 에서 시험음을 틀어 놓고
@@ -26,6 +27,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/../dev/adb-env.sh"
 die() { echo "sound-test.sh: $* → 잴 수 없음" >&2; exit 3; }   # 폰에 못 붙은 것이 '소리 문제'(1)로 보이지 않게
 usage() { sed -n '3,4s/^# //p' "$0" >&2; exit 2; }
+as_app() { a shell run-as "$PKG" "$@"; }   # 앱의 uid 로 (debug 종류만)
 judge() { python3 "$here/sound-judge.py" "$@"; }
 
 kind=${1:-}; [ $# -eq 0 ] || shift
@@ -48,6 +50,7 @@ while [ $# -gt 0 ]; do
 done
 if ! [[ $secs =~ ^[1-9][0-9]?$ && $wait =~ ^[1-9][0-9]?$ && $secs -le $most && $secs -ge 3 ]]; then usage; fi
 pick_device; need_free
+[ -z "$play" ] || has_run_as || die "release 종류에는 시험음을 넣을 수 없다. 소리를 다른 데서 틀고 --no-play 나 --any 로 잰다"
 
 tmp=$(mktemp -d) sent='' far=/data/local/tmp/pocketop-sound
 GUEST=files/.wayland-rt/pocketop-sound.wav   # 게스트의 /run/deck
@@ -56,7 +59,7 @@ cleanup() {
   set +e
   # 녹음이 먼저다: 이 컴퓨터가 어떻게 끝나도 마이크가 켜진 채 남지 않는다 (폰에서도 정한 초에 스스로 끝난다)
   [ -z "$sent" ] || a shell "pkill -f '[S]oundCapture'; rm -rf $far" >/dev/null 2>&1
-  [ -z "$play" ] || as rm -f "$GUEST" >/dev/null 2>&1
+  [ -z "$play" ] || as_app rm -f "$GUEST" >/dev/null 2>&1
   rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -95,7 +98,7 @@ uid=$(a shell pm list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG 
 if [ -n "$play" ]; then
   total=$((wait + secs + 10))
   judge tone "$tmp/tone.wav" "$total" "${gap[@]}" || usage
-  as sh -c "'cat > $GUEST'" < "$tmp/tone.wav" || die "시험음을 우분투에 넣지 못함 (debuggable 빌드인가, 데스크탑이 떠 있나)"
+  as_app sh -c "'cat > $GUEST'" < "$tmp/tone.wav" || die "시험음을 우분투에 넣지 못함 (데스크탑이 떠 있나)"
   intent guicmd "timeout $total $play /run/deck/${GUEST##*/}"
   sleep "$wait"
 fi
@@ -108,6 +111,6 @@ rc=0
 a exec-out "CLASSPATH=$far/capture.jar:$far/scrcpy.jar timeout $((secs + 8)) app_process / SoundCapture $kind $uid $secs 1000" < /dev/null |
   judge record "$how" "$secs" || rc=${PIPESTATUS[1]}
 if [ "$rc" != 0 ]; then
-  [ -z "$play" ] || as tail -n 5 files/gui/cmd.log 2>/dev/null | sed 's/^/   우분투: /' || true
+  [ -z "$play" ] || as_app tail -n 5 files/gui/cmd.log 2>/dev/null | sed 's/^/   우분투: /' || true
 fi
 exit "$rc"

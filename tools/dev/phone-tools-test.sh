@@ -258,6 +258,8 @@ phone "$T/good.wav"; vol true; run "$snd" mic 3 --no-play; is "음소거면 마�
 phone "$T/good.wav"; : > "$F/audio"; run "$snd" app 3; is "음량을 모르면 통과가 아니다" 3 "읽지 못함"
 phone "$T/good.wav"; echo 30 > "$F/sdk"; run "$snd" app 3; is "안드로이드 13 전의 폰" 3 "API 30"
 phone "$T/good.wav"; echo 30 > "$F/sdk"; run "$snd" mic 3 --no-play; is "마이크는 그 폰에서도 된다" 0 "마이크를 4초 켠다" "통과"
+phone "$T/good.wav"; touch "$F/release"; run "$snd" app 3 --wait 1; is "release 종류에는 시험음을 못 넣는다고 알린다" 3 "release 종류" "--no-play"; yes_ "폰에 보낸 것이 없다" [ ! -e "$F/sent" ]
+run "$snd" app 3 --no-play; is "release 종류에서도 다른 데서 튼 시험음은 잰다" 0 "sound-test: 통과"
 phone "$T/good.wav"; run "$snd" app 3 --any; is "시험음이 아닌 소리" 0 "소리가 나오는지만"
 phone "$T/good.wav"; echo "SecurityException: no" > "$F/rec"; run "$snd" app 3 --no-play; is "폰이 녹음을 막으면 까닭과 함께 3" 3 "SecurityException" "잴 수 없음"
 run "$snd" mic 10; is "마이크는 9초까지" 2 usage
