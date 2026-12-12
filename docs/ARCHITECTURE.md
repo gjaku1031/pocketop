@@ -179,6 +179,16 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 **확장 엔진** (`/usr/local/lib/deck/ext_engine.py`, [규격](extension-spec.md) 5장, [ADR-0036](adr/0036-extension-engine-records-and-apt.md)): 확장을 깔고 지우는 일 가운데 우분투 안에서 하는 것. 하기 전에 기록부터 써서(`~/.local/state/pocketop/engine/`) 어디서 끊겨도 `recover` 가 되돌리거나 끝낸다. 누구 것인지 확실하지 않은 파일(패키지의 파일, 설치 뒤 바뀐 파일, 링크 너머)은 지우지 않고 답에 알린다. 답은 JSON 한 줄이고 사람에게 보일 글은 없다. 앱 쪽에서 부르는 코드는 아직 없다. 시험은 `tools/rootfs/ext-engine-test.sh` (버리는 우분투 컨테이너에서 진짜 apt 로).
 
+**확장 목록** (`catalog/`, [규격](extension-spec.md) 2장, [ADR-0042](adr/0042-extension-index-signed-branch.md)): 마켓이 보일 공식·커뮤니티 목록을 받아 확인하고, 고른 확장의 묶음을 받는다. 게스트에는 아무것도 하지 않는다.
+
+```
+main 의 extensions/index.json ─▶ CI (ext-index.yml): manifest 끼우기·서명 ─▶ ext-index 브랜치 ─▶ Catalog ─▶ 캐시 files/catalog/lists
+고른 항목 ─▶ BundleFetch: 고정한 커밋의 tarball ─▶ 묶음 해시가 같으면 files/catalog/bundles/<해시>
+```
+
+- 확인되지 않은 공식 목록은 쓰지 않는다. 마지막으로 확인된 것을 계속 쓰고 까닭을 `Catalog.View.problem` 에 남긴다.
+- 화면(마켓)과 설치 쪽이 부르는 일은 아직 잇지 않았다 (#34, #38).
+
 ## 확장으로 나갈 것
 
 아래는 지금 앱에 들어 있지만 확장이 된다 (기획서 7·8장). 새 코드가 여기에 기대지 않게 한다.

@@ -14,13 +14,14 @@ permissions:
   contents: read
 
 on:
+  # 공식 확장 목록만 바꾼 PR 과 머지는 앱을 새로 만들지 않는다: ext-index.yml 이 본다 (#37)
   pull_request:
-    paths-ignore: ['**.md', 'docs/**']
+    paths-ignore: ['**.md', 'docs/**', 'extensions/index.json']
   push:
     branches: [main]
     # 안정판. 태그만 올린 push 에는 paths-ignore 가 걸리지 않는다
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
-    paths-ignore: ['**.md', 'docs/**']
+    paths-ignore: ['**.md', 'docs/**', 'extensions/index.json']
   workflow_dispatch:
     inputs:
       release_tag:
@@ -128,6 +129,13 @@ jobs:
       # 묶음 해시와 판 범위가 규격의 정의대로인지, 규격 글의 필드 표가 스키마와 같은지. jsonschema 가 깔려 있으면 그것과도 견준다. 1초
       - name: 확장 manifest 검사 (스키마·예제)
         run: python3 tools/ci/ext-manifest-check.py --selftest
+
+      # 확장 목록의 도구(#37, docs/adr/0042): 임시 저장소와 버릴 키로. 목록 검사·커뮤니티 색인 20초, 서명·올리기·키 준비 30초.
+      # minisign 은 처음 한 번 받아 runner 사용자의 ~/.cache/pocketop 에 둔다. 목록 자체의 검사는 ext-index.yml
+      - name: 확장 목록 도구 시험 (검사·색인)
+        run: python3 tools/ci/ext-index-test.py
+      - name: 확장 목록 도구 시험 (서명·올리기·키 준비)
+        run: bash tools/ci/ext-publish-test.sh
 
       # 임시방편: Deck 코드의 주석 TODO·FIXME·HACK·XXX 에 이슈 번호가 없으면 실패 — 임시방편을 남기려면 까닭과 이슈를 (#156).
       # 상류 코드(android/moonlight, cpp/adrenotools)는 안 본다. 더한 줄의 후보 경고(--diff)는 리뷰어 몫. 1초

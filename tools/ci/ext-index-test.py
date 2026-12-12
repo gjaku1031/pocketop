@@ -396,6 +396,20 @@ class 커뮤니티(Case):
         self.assertNotIn("secret", log)
         self.assertNotIn(tool.HOME, log)
 
+    def test_저장소_하나가_색인을_멈추거나_목록을_깨뜨리지_못한다(self):
+        text = json.dumps(manifest("bob.x"))
+        self.repo(ALICE).commit({"extension.json": manifest("alice.note")}, "v1.0.0")
+        b = self.repo(BOB)
+        self.found = [BOB, ALICE]
+        for n, evil in enumerate((text.replace('"Sample"', '"\\ud800"'), text[:-1] + ', "x-a": 1e999}', text[:-1] + ', "x-a": ' + "9" * 5000 + "}",
+                                  text[:-1] + ', "x-a": ' + "[" * 20000 + "]" * 20000 + "}")):
+            with self.subTest(n):
+                b.commit({"extension.json": evil}, f"v1.0.{n}")
+                self.assertEqual(["alice.note"], [e["id"] for e in self.index()[0]])
+        with mock.patch.object(tool, "index_repository", side_effect=[KeyError("x"), []]):
+            _, log = self.index()
+        self.assertIn("예상하지 못한 오류 KeyError", log)
+
     def test_같은_태그면_다시_받지_않고_잠깐_안_되면_지난번_것을_둔다(self):
         r = self.repo(ALICE)
         r.commit({"extension.json": manifest("alice.note")}, "v1.0.0")
