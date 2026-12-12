@@ -222,6 +222,24 @@ class ShellKeyboardTest {
         assertEquals(List.of(KeyEvent.KEYCODE_A + " down", KeyEvent.KEYCODE_A + " up"), lines());
     }
 
+    @Test void 배열은_자리마다_한_번만_묻고_바뀌면_다시_묻는다() {
+        int[] asked = {0};
+        int[] answer = {KeyEvent.KEYCODE_A};
+        ShellKeyboard k = new ShellKeyboard(got::add, new ShellKeyboard.Timer() {
+            @Override public void set(long delayMs) { }
+            @Override public void cancel() { }
+        }, (device, location) -> { asked[0]++; return answer[0]; }, tally, TIMEOUT, DELAY);
+        k.attach(0, 5);
+        for (int i = 0; i < 3; i++) { k.key(0, Q, 1, 0); k.key(0, Q, 0, 0); }
+        assertEquals(1, asked[0], "물을 때마다 시스템 서버를 다녀온다: 키마다 묻지 않는다");
+        answer[0] = KeyEvent.KEYCODE_Z;
+        k.layoutChanged();
+        got.clear();
+        k.key(0, Q, 1, 0);
+        assertEquals(2, asked[0]);
+        assertEquals(List.of(KeyEvent.KEYCODE_Z + " down"), lines());
+    }
+
     @Test void 뗌을_놓친_키를_다시_누르면_새_누름이다() {
         keyboard.attach(0, 5);
         keyboard.key(0, A, 1, 0);
