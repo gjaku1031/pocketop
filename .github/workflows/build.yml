@@ -176,6 +176,10 @@ jobs:
       - name: 게스트 herdr 알림 거르개·바탕 터미널 부르기 시험
         run: python3 tools/rootfs/herdr-pty-test.py && bash tools/rootfs/herdr-front-test.sh && bash tools/rootfs/deck-herdr-test.sh
 
+      # Firefox 감싸개(F-58): 공유 메모리 봉인 끄기가 Firefox 에만 들어가는지, 인자와 끝난 값이 그대로인지. 1초
+      - name: Firefox 감싸개 시험
+        run: bash tools/rootfs/firefox-wrapper-test.sh
+
       # 바탕 터미널(#422): 지킴이(가짜 ghostty), KWin 창 규칙, 내리기·되돌리기 KWin 스크립트(가짜 workspace 로 node 에서). 10초
       - name: 바탕 터미널 시험
         run: bash tools/rootfs/desktop-term-test.sh

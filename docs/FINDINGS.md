@@ -162,6 +162,13 @@
 - 원인: Plasma 는 시스템 트레이 안의 알림 위젯이 뜰 때 알림 서버를 연다. 패널에 트레이가 없으면 서버도 없다.
 - 대처: 트레이가 없으면 `deck-tray.js` 가 한 번 단다. 트레이를 지우면 다시 난다.
 
+<a id="f-58"></a>
+### F-58. Firefox 창은 뜨는데 탭이 모두 바로 죽는다
+- 증상: 어떤 주소도 열리지 않는다. 프로필의 `minidumps/` 에 탭 프로세스의 SIGSEGV 덤프가 쌓이고, 까닭은 `Shared memory PlatformHandle is not safe to map` 이다 (Firefox 162.0, Mozilla 의 arm64 패키지).
+- 원인: Firefox 는 memfd 봉인을 쓸 수 있으면 `/proc/self/fd/N` 을 다시 열어 읽기 전용 fd 를 만든다. 안드로이드의 SELinux 는 그 다시 열기를 거부한다 (게스트에서 해 보면 EACCES, 봉인 자체는 된다). Gecko 소스는 main 을 읽은 것이고 162.0 의 것과 맞대 보지 않았다.
+- 대처: `MOZ_SHM_NO_SEALS=1` 로 예전 길(`shm_open`)을 쓰게 한다. `/usr/local/bin/firefox` 감싸개가 Firefox 에만 준다. `/usr/bin/firefox` 를 바로 부르면 그대로 죽는다.
+- 잃는 것: 봉인. Gecko 는 읽기 전용 fd 가 본래의 막는 길이고 봉인은 겹쳐 두는 방어라고 적는다. 탭의 샌드박스는 켜진 채다. 샌드박스를 끄는 변수로 풀지 않는다.
+
 ## 우분투 런타임
 
 <a id="f-08"></a>
