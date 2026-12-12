@@ -203,6 +203,8 @@
     <string name="notice_withdrawn">요청이 취소됨</string>
     <string name="notice_lost">앱이 꺼져 거절됨</string>
     <string name="notice_button_allow">허용</string>
+    <string name="notice_button_more">더 보기</string>
+    <string name="notice_list_empty">제작자가 밝힌 권한이 없어요</string>
     <string name="notice_button_deny">거절</string>
     <string name="notice_button_enter">입력</string>
     <string name="notice_button_stop">그만</string>
@@ -1443,7 +1445,6 @@
     <string name="ext_setting_run">설정 %1$s 을(를) 누를 때: %2$s</string>
     <string name="ext_builtin">켜는 앱 기능</string>
     <string name="ext_commands">터미널에 더하는 명령</string>
-</resources>
     <!-- 확장을 깔 수 없는 까닭 (extension/Fit) -->
     <string name="ext_fit_update_to">Pocketop 을 업데이트해야 해요 (%1$s 이상)</string>
     <string name="ext_fit_update">Pocketop 을 업데이트해야 해요</string>
@@ -1456,3 +1457,4 @@
     <string name="ext_fit_wireless">무선 디버깅이 필요해요. 개발자 옵션에서 켜고 Pocketop 과 페어링해 주세요</string>
     <string name="ext_fit_depends">다른 확장이 먼저 필요해요: %1$s (%2$s)</string>
     <string name="ext_fit_assets">파일을 따로 받는 확장은 아직 설치할 수 없어요</string>
+</resources>
