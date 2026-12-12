@@ -26,7 +26,7 @@ class ShellMouseTest {
             got.add("wheel " + (int) vertical + "," + (int) horizontal);
             return taken;
         }
-    }, tally);
+    }, tally, false);
 
     private List<String> lines() {
         List<String> out = new ArrayList<>(got);
@@ -102,10 +102,27 @@ class ShellMouseTest {
         mouse.rel(ShellMouse.REL_WHEEL, -3);
         mouse.rel(ShellMouse.REL_HWHEEL, 2);
         mouse.report(2);
-        mouse.rel(11, 120);   // REL_WHEEL_HI_RES: 칸 사건이 같이 오므로 쓰지 않는다
+        mouse.rel(ShellMouse.REL_WHEEL_HI_RES, 120);   // 안드로이드 16 전: 칸 사건만 센다
         mouse.report(3);
         assertEquals(List.of("wheel 1,0", "wheel -3,2"), lines());
         assertEquals(2, tally.wheels);
+    }
+
+    @Test void 고해상도_휠은_그_값만_세고_없는_마우스는_칸을_센다() {
+        List<String> fine = new ArrayList<>();
+        ShellMouse m = new ShellMouse(new ShellMouse.Out() {
+            @Override public boolean move(long eventNs, long oldestNs, int samples, float dx, float dy, int buttons) { return true; }
+            @Override public boolean wheel(float vertical, float horizontal) { return fine.add(vertical + "," + horizontal); }
+        }, tally, true);
+        m.rel(ShellMouse.REL_WHEEL_HI_RES, 30);
+        m.report(1);
+        m.rel(ShellMouse.REL_WHEEL_HI_RES, 90);
+        m.rel(ShellMouse.REL_WHEEL, 1);   // 한 칸이 찬 보고에는 커널이 둘 다 담는다: 두 번 세지 않는다
+        m.report(2);
+        m.rel(ShellMouse.REL_WHEEL, -1);
+        m.rel(ShellMouse.REL_HWHEEL_HI_RES, 60);
+        m.report(3);
+        assertEquals(List.of("0.25,0.0", "0.75,0.0", "-1.0,0.5"), fine);
     }
 
     @Test void 휠이_든_보고는_이동을_먼저_낸다() {

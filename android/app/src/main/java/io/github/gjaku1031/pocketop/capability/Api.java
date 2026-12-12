@@ -30,6 +30,10 @@ public final class Api {
     @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     public static boolean android15() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM; }
 
+    /** 36: 안드로이드가 마우스의 고해상도 휠 값을 쓴다 */
+    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.BAKLAVA)
+    public static boolean android16() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA; }
+
     /** 37: 로컬 네트워크 권한 */
     @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.CINNAMON_BUN)
     public static boolean android17() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN; }

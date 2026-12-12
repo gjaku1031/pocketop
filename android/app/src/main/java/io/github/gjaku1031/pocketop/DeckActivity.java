@@ -144,7 +144,9 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
             mouse.shellWheel(vertical, horizontal);
             return true;
         }
-        @Override public void relay(int state, boolean seesKeyboard, boolean holdsKeyboard) { capture.shellState(state, seesKeyboard, holdsKeyboard); }
+        @Override public void relay(boolean seesKeyboard, boolean holdsKeyboard, io.github.gjaku1031.pocketop.shellinput.InputClient.Chord chord) {
+            capture.shellState(seesKeyboard, holdsKeyboard, chord);
+        }
     };
     private io.github.gjaku1031.pocketop.shellinput.ShellInput shellInput;
 
@@ -283,7 +285,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         // 입력을 셸에서 읽는 길 (ADR-0037): 모니터 화면을 띄우기 전에 잇는다. 무엇을 쥘지는 입력 잡기 module 이 정한다
         shellInput = io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this);
         capture.shell(new InputCapture.Shell() {
-            @Override public void want(int kinds, boolean regrab) { shellInput.want(shellReceiver, kinds, regrab); }
+            @Override public void want(int kinds) { shellInput.want(shellReceiver, kinds); }
             @Override public void lift(int kinds) { shellInput.lift(shellReceiver, kinds); }
         });
         shellInput.attach(shellReceiver);

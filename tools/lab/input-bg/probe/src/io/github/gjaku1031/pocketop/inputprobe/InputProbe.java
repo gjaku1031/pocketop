@@ -114,7 +114,7 @@ public final class InputProbe {
             if (show) System.out.println("  사건 장치" + device + " type=" + type + " code=" + code + " value=" + value);
         }
 
-        @Override public void state(int state, int open, int grabbed) {
+        @Override public void state(int state, int open, int grabbed, int chords) {
             String name = state == InputWire.IDLE ? "쉼" : state == InputWire.HOLDING ? "쥠" : "지켜봄(단축키로 놓음)";
             System.out.println("상태: " + name + ", 열린 장치 " + open + ", 독점 " + grabbed);
         }

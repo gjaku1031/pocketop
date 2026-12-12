@@ -99,12 +99,15 @@ final class InputRelay {
     private Client client;
     /** 지킴 스레드({@link LoopGuard})도 읽는다 ({@link #holdingDevices}): 쓰는 것은 본 고리뿐이다 */
     private volatile int mode = InputWire.IDLE;
-    /** 앱이 쥐라고 한 종류 ({@link InputWire#KEYBOARD}·{@link InputWire#MOUSE} 비트). 쉴 때는 0 */
+    /**
+     * 앱이 쥐라고 한 종류 ({@link InputWire#KEYBOARD}·{@link InputWire#MOUSE} 비트). 쉴 때는 0. 지켜보기만 하라고 한 키보드도 여기서는
+     * 키보드다: 사용자가 단축키로 잡으면 쥔다
+     */
     private int want;
     /** {@link InputWire#HOLD} 를 받았고 종류 바이트를 기다린다 (읽기 사이에 걸쳐 올 수 있다) */
     private boolean holdPending;
     private long now, lastHeard, lastScan;
-    private int sentMode = -1, sentOpen = -1, sentGrabbed = -1;
+    private int sentMode = -1, sentOpen = -1, sentGrabbed = -1, sentChords = -1;
     private boolean listUnreadable;
     private boolean quit;
     /** 누적 수 ({@link InputWire#COUNTS}). 어느 키인지는 세지 않는다 */
@@ -258,14 +261,20 @@ final class InputRelay {
 
     /** 앱이 그 종류를 쥐라고 했다. 종류가 비었거나 모르는 비트가 있으면 false (부른 쪽이 끊는다) */
     private boolean hold(int kinds) {
-        if (kinds == 0 || (kinds & ~(InputWire.KEYBOARD | InputWire.MOUSE)) != 0) return false;
-        if (mode != InputWire.IDLE && kinds == want) return true;
+        boolean watch = (kinds & InputWire.WATCH_KEYBOARD) != 0;
+        if (kinds == 0 || kinds > (InputWire.KEYBOARD | InputWire.MOUSE | InputWire.WATCH_KEYBOARD)
+                || watch && (kinds & InputWire.KEYBOARD) != 0) return false;
+        if (watch) kinds = kinds & ~InputWire.WATCH_KEYBOARD | InputWire.KEYBOARD;
+        if (mode != InputWire.IDLE && kinds == want && !(watch && mode == InputWire.HOLDING)) return true;
         want = kinds;
         String what = ((kinds & InputWire.KEYBOARD) != 0 ? " 키보드" : "") + ((kinds & InputWire.MOUSE) != 0 ? " 마우스" : "");
         if (mode == InputWire.IDLE) {
-            Log.i(TAG, "앱이 쥐라고 함:" + what);
-            mode = InputWire.HOLDING;
+            Log.i(TAG, "앱이 쥐라고 함:" + what + (watch ? " — 키보드는 단축키만 지켜봄" : ""));
+            mode = watch ? InputWire.WATCHING : InputWire.HOLDING;
             refused.clear();
+        } else if (watch && mode == InputWire.HOLDING) {
+            Log.i(TAG, "앱이 키보드를 놓으라고 함: 단축키만 지켜봄. 쥘 종류:" + what);
+            mode = InputWire.WATCHING;
         } else if (mode == InputWire.WATCHING) {
             // 사용자가 단축키로 키보드를 놓았다: 앱이 그것을 뒤집지 못한다. 앱이 놓으라고 한 뒤에 다시 하면 따른다. 마우스는 앱의 말대로
             Log.i(TAG, "앱이 쥘 종류를 바꿈:" + what + " — 단축키로 놓은 키보드는 쥐지 않음");
@@ -414,11 +423,13 @@ final class InputRelay {
         }
         int grabbed = 0;
         for (Slot s : slots.values()) if (s.grabbed) grabbed++;
-        if (mode != sentMode || slots.size() != sentOpen || grabbed != sentGrabbed) {
+        int chords = counts[InputWire.CHORDS];
+        if (mode != sentMode || slots.size() != sentOpen || grabbed != sentGrabbed || chords != sentChords) {
             sentMode = mode;
             sentOpen = slots.size();
             sentGrabbed = grabbed;
-            out.state(mode, sentOpen, grabbed);
+            sentChords = chords;
+            out.state(mode, sentOpen, grabbed, chords);
             Log.i(TAG, "상태 " + (mode == InputWire.IDLE ? "쉼" : mode == InputWire.HOLDING ? "쥠" : "지켜봄") + ", 열린 장치 " + sentOpen + ", 독점 " + grabbed);
         }
         if (out.length() == 0) return;

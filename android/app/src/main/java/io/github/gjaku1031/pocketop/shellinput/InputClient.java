@@ -34,8 +34,11 @@ public final class InputClient implements InputWire.Sink {
      * 받는 쪽의 말({@link #want})로 바뀐 것은 알리지 않는다: 말한 쪽이 안다
      */
     public interface Listener {
-        void relayChanged();
+        void relayChanged(Chord chord);
     }
+
+    /** 사용자가 놓고 잡는 단축키(Ctrl+Alt+Shift+K)로 키보드를 어떻게 했나. 앱의 말이나 끊김으로 바뀐 상태는 {@link #NONE} 이다 */
+    public enum Chord { NONE, RELEASED, GRABBED }
 
     private static final class Device {
         final int kind;
@@ -59,7 +62,7 @@ public final class InputClient implements InputWire.Sink {
     private final Map<Integer, Device> devices = new HashMap<>();
     private InputWire.Decoder decoder = new InputWire.Decoder();
     private boolean connected;
-    /** 받는 쪽이 바라는 종류와 상주에 마지막으로 말한 종류 ({@link InputWire#KEYBOARD}·{@link InputWire#MOUSE} 비트, 0 = 놓아라) */
+    /** 받는 쪽이 바라는 종류와 상주에 마지막으로 말한 종류 ({@link InputWire#HOLD} 의 비트, 0 = 놓아라) */
     private int wanted, told;
     /** 상주가 알린 상태 */
     private int state = InputWire.IDLE, open;
@@ -67,6 +70,9 @@ public final class InputClient implements InputWire.Sink {
     private long rxNs, nowNs;
     /** 듣는 쪽에 알릴 것이 있다 (덩이를 다 푼 뒤 한 번만 알린다) */
     private boolean dirty;
+    /** 상주가 알린 단축키 횟수 (이 연결에서 아직 모르면 -1)와, 아직 알리지 않은 단축키 */
+    private int chords = -1;
+    private Chord chord = Chord.NONE;
     private Runnable onCounts;
 
     /** @param nanos 단조 시계 ({@code System.nanoTime}: 상주의 사건 시각, uptime ms 와 같은 시계다) */
@@ -91,7 +97,7 @@ public final class InputClient implements InputWire.Sink {
      * 열린 장치 가운데 마우스가 아닌 것이 있을 때만이다: 키보드를 하나도 열지 못했으면 그 단축키를 볼 것이 없다
      */
     public boolean seesKeyboard() {
-        boolean asked = state == InputWire.WATCHING || (state == InputWire.HOLDING && (told & InputWire.KEYBOARD) != 0);
+        boolean asked = state == InputWire.WATCHING || (state == InputWire.HOLDING && (told & (InputWire.KEYBOARD | InputWire.WATCH_KEYBOARD)) != 0);
         int mice = 0;
         for (Device d : devices.values()) if (!d.keyboard()) mice++;
         return asked && open > mice;
@@ -109,12 +115,13 @@ public final class InputClient implements InputWire.Sink {
 
     // ================= 받는 쪽의 말 =================
     /**
-     * 그 종류를 쥐어 달라 (0 = 모두 놓아라). 연결이 없으면 적어 두었다가 붙을 때 말한다. 같은 말은 되풀이하지 않는다.
-     * @param regrab 놓으라고 한 뒤에 다시 쥐라고 한다: 사용자가 단축키로 놓은 키보드({@link InputWire#WATCHING})는 그래야 상주가 다시 쥔다
+     * 그 종류를 쥐어 달라 ({@link InputWire#HOLD} 의 비트, 0 = 모두 놓아라). 연결이 없으면 적어 두었다가 붙을 때 말한다. 같은 말은
+     * 되풀이하지 않는다. 지켜보던 키보드를 쥐려면 놓으라고 한 뒤에 말한다: 그래야 상주가 쥔다 (멈춘 앱이 사용자의 단축키를 뒤집지 못하게)
      */
-    public void want(int kinds, boolean regrab) {
+    public void want(int kinds) {
         wanted = kinds;
         if (!connected) return;
+        boolean regrab = (kinds & InputWire.KEYBOARD) != 0 && state == InputWire.WATCHING;
         if (told != 0 && (kinds == 0 || regrab)) {
             let(0);
             send(InputWire.RELEASE);
@@ -127,6 +134,7 @@ public final class InputClient implements InputWire.Sink {
         let(kinds);
         send(InputWire.HOLD, (byte) kinds);
         told = kinds;
+        if ((kinds & InputWire.WATCH_KEYBOARD) != 0) state = InputWire.WATCHING;   // 상주가 곧 그렇게 알린다
     }
 
     /** 이 길로 눌러 둔 그 종류의 키·버튼을 지금 뗀다. 받는 쪽이 잡기를 끄기 전에 부른다: 끈 뒤의 뗌은 모니터 앱에 닿지 않는다 */
@@ -154,7 +162,8 @@ public final class InputClient implements InputWire.Sink {
         connected = true;
         decoder = new InputWire.Decoder();
         told = 0;
-        if (wanted != 0) want(wanted, false);
+        chords = -1;
+        if (wanted != 0) want(wanted);
         markDirty();
         flush();
     }
@@ -176,7 +185,9 @@ public final class InputClient implements InputWire.Sink {
         mouse.flush();
         if (!dirty) return;
         dirty = false;
-        listener.relayChanged();
+        Chord c = chord;
+        chord = Chord.NONE;
+        listener.relayChanged(c);
     }
 
     /** 연결이 끊겼다 (상주가 죽었거나 놓고 끊었다): 눌러 둔 것을 모두 떼고 잊는다. 입력은 안드로이드로 돌아간다 */
@@ -192,7 +203,8 @@ public final class InputClient implements InputWire.Sink {
         open = 0;
         onCounts = null;
         dirty = false;
-        listener.relayChanged();
+        chord = Chord.NONE;
+        listener.relayChanged(Chord.NONE);
     }
 
     // ================= 상주가 보낸 것 =================
@@ -227,11 +239,13 @@ public final class InputClient implements InputWire.Sink {
         }
     }
 
-    @Override public void state(int state, int open, int grabbed) {
+    @Override public void state(int state, int open, int grabbed, int chords) {
+        if (this.chords >= 0 && chords != this.chords) chord = state == InputWire.HOLDING ? Chord.GRABBED : Chord.RELEASED;
+        this.chords = chords;
         boolean dropped = state == InputWire.WATCHING && this.state != InputWire.WATCHING;
         this.state = state;
         this.open = open;
-        // 사용자가 단축키로 키보드를 놓았다: 키보드로 눌러 둔 키를 모두 뗀다 (단축키의 Ctrl·Alt·Shift 가 모니터 앱에 눌린 채 남지 않게)
+        // 키보드를 놓았다 (거의 사용자의 단축키다): 키보드로 눌러 둔 키를 모두 뗀다 (단축키의 Ctrl·Alt·Shift 가 모니터 앱에 눌린 채 남지 않게)
         if (dropped) keyboard.releaseAll(nowMs());
         markDirty();
     }

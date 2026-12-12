@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop;
 import android.util.Log;
 import android.view.KeyEvent;
 
+import io.github.gjaku1031.pocketop.shellinput.InputClient;
 import io.github.gjaku1031.pocketop.shellinput.InputWire;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
@@ -69,16 +70,16 @@ final class InputCapture {
      */
     interface Shell {
         /**
-         * 그 종류의 장치를 쥐어 달라 (0 = 모두 놓아라). 같은 말은 받는 쪽이 거른다.
-         * @param regrab 놓으라고 한 뒤 다시 쥐라고 한다: 사용자가 단축키로 놓은 키보드는 그래야 상주가 다시 쥔다
+         * 그 종류의 장치를 쥐어 달라 (0 = 모두 놓아라). 키보드를 놓은 동안은 {@link InputWire#WATCH_KEYBOARD} 다: 상주가 그 단축키를
+         * 지켜보게. 같은 말은 받는 쪽이 거른다
          */
-        void want(int kinds, boolean regrab);
+        void want(int kinds);
         /** 그 길로 눌러 둔 그 종류의 키·버튼을 지금 뗀다. 그 뗌은 다른 키와 같은 입구({@link #route})로 온다 */
         void lift(int kinds);
     }
 
     private static final Shell NO_SHELL = new Shell() {
-        @Override public void want(int kinds, boolean regrab) { }
+        @Override public void want(int kinds) { }
         @Override public void lift(int kinds) { }
     };
 
@@ -87,11 +88,9 @@ final class InputCapture {
     private Shell shell = NO_SHELL;
     /** 모니터 화면이 떠 있다: 셸 길은 그때만 쥔다 (폰만 쓸 때 키보드는 앞에 있는 앱의 것이다) */
     private boolean monitorUp;
-    /** 상주가 알린 상태 ({@link InputWire#IDLE}·{@link InputWire#HOLDING}·{@link InputWire#WATCHING}) */
-    private int relay = InputWire.IDLE;
     /** 상주가 키보드를 보고 있다 (Ctrl+Alt+Shift+K 를 상주가 받는다) · 키보드를 독점했다 (그 키가 셸 길로 온다) */
     private boolean relaySees, relayHolds;
-    /** 상주가 알린 상태에 잡기를 맞추는 중: 그 사이의 잡기 바뀜은 상주에 다시 말하지 않고 끝난 뒤 한 번 말한다 */
+    /** 상주가 알린 단축키에 잡기를 맞추는 중: 그 사이의 잡기 바뀜은 상주에 다시 말하지 않고 끝난 뒤 한 번 말한다 */
     private boolean syncing;
     /** 키 잡기 (adapter 고르기 뒤라 던지지 않는다) */
     private final KeyGrab.Logged keys;
@@ -268,18 +267,15 @@ final class InputCapture {
     void shell(Shell s) { shell = s; }
 
     /**
-     * 상주가 알린 것이 바뀌었다 ({@code shellinput.InputClient} 의 state·seesKeyboard·holdsKeyboard). 사용자가 Ctrl+Alt+Shift+K 로
-     * 놓거나(쥠 → 지켜봄) 다시 쥔(지켜봄 → 쥠) 것은 지금 길의 K 와 같은 결과로 잡기에 옮긴다: 데스크탑은 키보드만, 문라이트는
-     * 키보드와 마우스를 함께. 뒤집는 것이 아니라 그 값으로 놓는 것이라 두 번 와도 같다. 연결이 끊기면 쉼으로 온다: 잡기는 그대로다
+     * 상주가 알린 것이 바뀌었다 ({@code shellinput.InputClient} 의 seesKeyboard·holdsKeyboard). 사용자가 Ctrl+Alt+Shift+K 로 놓거나
+     * 쥔 것(chord)은 지금 길의 K 와 같은 결과로 잡기에 옮긴다: 데스크탑은 키보드만, 문라이트는 키보드와 마우스를 함께. 뒤집는 것이
+     * 아니라 그 값으로 놓는 것이라 두 번 와도 같다. 그 밖의 바뀜(연결이 끊김, 화면이 잠겨 놓음)에는 잡기가 그대로다
      */
-    void shellState(int state, boolean seesKeyboard, boolean holdsKeyboard) {
-        int was = relay;
-        relay = state;
+    void shellState(boolean seesKeyboard, boolean holdsKeyboard, InputClient.Chord chord) {
         relaySees = seesKeyboard;
         relayHolds = holdsKeyboard;
-        boolean dropped = was == InputWire.HOLDING && state == InputWire.WATCHING;
-        boolean regrabbed = was == InputWire.WATCHING && state == InputWire.HOLDING;
-        if (!dropped && !regrabbed) return;
+        if (chord == InputClient.Chord.NONE) return;
+        boolean regrabbed = chord == InputClient.Chord.GRABBED;
         KeyRoute.Input app = new KeyRoute.Input();
         apps.fillRoute(app);
         syncing = true;
@@ -294,22 +290,17 @@ final class InputCapture {
     }
 
     /**
-     * 셸 길에 무엇을 쥘지 말한다: 모니터 화면이 떠 있고 폰 터미널이 닫혀 있을 때, 잡고 있는 종류만. 잡기·폰 터미널·모니터 화면·상주의
-     * 상태가 바뀔 때마다 부른다. 사용자가 단축키로 키보드를 놓은 동안(지켜봄)에는 키보드를 빼지 않는다: 빼면 상주가 그 단축키를
-     * 지켜보지 않아 다시 쥘 길이 없다
+     * 셸 길에 무엇을 쥘지 말한다: 모니터 화면이 떠 있고 폰 터미널이 닫혀 있을 때, 잡고 있는 종류만. 잡기·폰 터미널·모니터 화면이 바뀔
+     * 때마다 부른다. 키보드를 놓은 동안에는 지켜보기만 하라고 한다: 그러지 않으면 다른 앱이 앞일 때 단축키로 다시 쥘 길이 없다
      */
     private void tellShell() {
         if (syncing) return;
         int kinds = 0;
         if (monitorUp && !phoneTerminal) {
-            if (keyboard || relay == InputWire.WATCHING) kinds |= InputWire.KEYBOARD;
+            kinds = keyboard ? InputWire.KEYBOARD : InputWire.WATCH_KEYBOARD;
             if (mouse) kinds |= InputWire.MOUSE;
         }
-        // 단축키로 놓은 키보드를 다른 길로 다시 켰다 (타일, 문라이트를 Q 로 나옴): 놓으라고 한 뒤 쥐라고 해야 상주가 다시 쥔다.
-        // 상주는 그 말로 쉬었다 쥔다: 그렇게 적어 두어 되풀이해 말하지 않고, 곧 올 '쥠' 을 사용자가 다시 쥔 것으로 읽지 않는다
-        boolean regrab = kinds != 0 && keyboard && relay == InputWire.WATCHING;
-        if (regrab) relay = InputWire.IDLE;
-        shell.want(kinds, regrab);
+        shell.want(kinds);
     }
 
     // ================= 키 =================

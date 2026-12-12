@@ -15,14 +15,20 @@ import java.util.Map;
  * <p>
  * 버튼은 안드로이드와 같이 푼다 (AOSP {@code CursorButtonAccumulator}): 옆 버튼은 BTN_SIDE·BTN_BACK 이 뒤로, BTN_EXTRA·BTN_FORWARD 가
  * 앞으로다. 옆 버튼이 만들던 BACK·FORWARD 키는 만들지 않는다: 지금 길에서도 먹고 버린다 ({@code KeyRoute}).
- * 휠은 한 칸이 1 이다 (위·오른쪽이 양수). 고해상도 휠 값은 쓰지 않는다: 칸 사건이 같이 온다.
- * 안드로이드는 휠을 빨리 돌리면 값을 키운다 (가속): 여기에는 없다 (#85 PR 3 에서 재어 맞춘다).
+ * <p>
+ * <b>휠은 한 칸이 1 이다</b> (위·오른쪽이 양수). 안드로이드는 휠을 빨리 돌리면 값을 키우지만 포인터 캡처 중에는 키우지 않는다
+ * (안드로이드 13 부터, AOSP {@code CursorInputMapper} 의 FLAT_VELOCITY_CONTROL_PARAMS): 견줄 지금 길이 캡처라 여기도 키우지 않는다.
+ * 안드로이드 16 부터는 고해상도 값(칸의 1/120)을 주는 휠이면 그 값을 쓴다 ({@code CursorScrollAccumulator}): 여기도 그 판에서만 쓴다.
+ * 커널은 둘을 같은 보고에 담으므로 한쪽만 센다.
  */
 public final class ShellMouse {
     /** linux/input-event-codes.h */
     static final int BTN_MOUSE = 0x110, BTN_LEFT = 0x110, BTN_RIGHT = 0x111, BTN_MIDDLE = 0x112, BTN_SIDE = 0x113, BTN_EXTRA = 0x114,
             BTN_FORWARD = 0x115, BTN_BACK = 0x116, BTN_MOUSE_END = 0x120;
-    static final int REL_X = 0, REL_Y = 1, REL_HWHEEL = 6, REL_WHEEL = 8;
+    static final int REL_X = 0, REL_Y = 1, REL_HWHEEL = 6, REL_WHEEL = 8,
+            REL_WHEEL_HI_RES = 11, REL_HWHEEL_HI_RES = 12;
+    /** 고해상도 휠 값의 한 칸 */
+    private static final float HI_RES_NOTCH = 120f;
 
     /** 낸 것이 가는 곳. 받지 않았으면(마우스 잡기가 꺼져 있다) false */
     public interface Out {
@@ -36,20 +42,23 @@ public final class ShellMouse {
 
     private final Out out;
     private final InputTally tally;
+    /** 고해상도 휠 값을 쓴다 (안드로이드 16 부터 지금 길이 그렇다) */
+    private final boolean hiRes;
     /** 장치마다 눌린 버튼 (evdev 의 버튼 번호 − {@link #BTN_MOUSE} 의 비트) */
     private final Map<Integer, Integer> held = new HashMap<>();
     /** 받는 쪽에 마지막으로 알린 버튼 상태 */
     private int sent;
     /** 지금 읽는 보고의 것 (묶음 끝이 오기 전) */
-    private int reportX, reportY, reportWheel, reportHWheel;
+    private int reportX, reportY, reportWheel, reportHWheel, reportWheelFine, reportHWheelFine;
     private boolean reportButtons;
     /** 아직 내지 않고 모은 이동 */
     private int dx, dy, samples;
     private long oldestNs, newestNs;
 
-    public ShellMouse(Out out, InputTally tally) {
+    public ShellMouse(Out out, InputTally tally, boolean hiRes) {
         this.out = out;
         this.tally = tally;
+        this.hiRes = hiRes;
     }
 
     /** 이동·휠 하나 (evdev 의 EV_REL) */
@@ -59,6 +68,8 @@ public final class ShellMouse {
             case REL_Y: reportY += value; break;
             case REL_WHEEL: reportWheel += value; break;
             case REL_HWHEEL: reportHWheel += value; break;
+            case REL_WHEEL_HI_RES: if (hiRes) reportWheelFine += value; break;
+            case REL_HWHEEL_HI_RES: if (hiRes) reportHWheelFine += value; break;
             default: break;
         }
     }
@@ -72,7 +83,8 @@ public final class ShellMouse {
 
     /** 보고 하나가 끝났다 (SYN_REPORT). timeNs = 상주가 읽은 때 */
     public void report(long timeNs) {
-        int wheel = reportWheel, hwheel = reportHWheel;
+        float wheel = reportWheelFine != 0 ? reportWheelFine / HI_RES_NOTCH : reportWheel;
+        float hwheel = reportHWheelFine != 0 ? reportHWheelFine / HI_RES_NOTCH : reportHWheel;
         boolean moved = reportX != 0 || reportY != 0, cut = reportButtons || wheel != 0 || hwheel != 0;
         if (moved) {
             if (samples++ == 0) oldestNs = timeNs;
@@ -81,7 +93,7 @@ public final class ShellMouse {
         }
         // 키보드의 묶음 끝도 여기로 온다: 마우스의 것이 아니면 시각을 건드리지 않는다
         if (moved || cut) newestNs = timeNs;
-        reportX = reportY = reportWheel = reportHWheel = 0;
+        reportX = reportY = reportWheel = reportHWheel = reportWheelFine = reportHWheelFine = 0;
         reportButtons = false;
         if (!cut) return;
         emit();
@@ -104,7 +116,7 @@ public final class ShellMouse {
     /** 모든 마우스에 눌린 버튼을 뗀다 (연결이 끊김, 마우스 잡기를 끄기 직전). 읽다 만 보고와 모은 이동은 버린다 */
     public void releaseAll(long nowNs) {
         held.clear();
-        reportX = reportY = reportWheel = reportHWheel = dx = dy = samples = 0;
+        reportX = reportY = reportWheel = reportHWheel = reportWheelFine = reportHWheelFine = dx = dy = samples = 0;
         reportButtons = false;
         newestNs = nowNs;
         emit();

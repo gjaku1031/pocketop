@@ -41,12 +41,12 @@ class InputClientTest {
             log.add("wheel " + (int) vertical + "," + (int) horizontal);
             return true;
         }
-    }, tally);
+    }, tally, false);
     private final InputClient client = new InputClient(bytes -> {
         StringBuilder b = new StringBuilder("> ");
         for (int i = 0; i < bytes.length; i++) b.append(i == 0 ? String.valueOf((char) bytes[i]) : String.valueOf(bytes[i]));
         log.add(b.toString());
-    }, descriptor -> descriptor.equals(TAG) ? 7 : -1, keyboard, mouse, tally, () -> now, () -> log.add("changed"));
+    }, descriptor -> descriptor.equals(TAG) ? 7 : -1, keyboard, mouse, tally, () -> now, chord -> log.add(chord == InputClient.Chord.NONE ? "changed" : "changed " + chord));
 
     private List<String> take() {
         List<String> out = new ArrayList<>(log);
@@ -64,13 +64,13 @@ class InputClientTest {
 
     /** 붙어서 둘 다 쥐라고 했고, 상주가 키보드(0)와 마우스(1)를 독점했다 */
     private void held() {
-        client.want(BOTH, false);
+        client.want(BOTH);
         client.attached();
         InputWire.Out o = wire();
-        o.state(InputWire.IDLE, 0, 0);
+        o.state(InputWire.IDLE, 0, 0, 0);
         o.device(0, KEYS, true, TAG);
         o.device(1, MICE, true, "");
-        o.state(InputWire.HOLDING, 2, 2);
+        o.state(InputWire.HOLDING, 2, 2, 0);
         got(o);
         assertEquals(List.of("> G3", "changed", "changed"), take());
     }
@@ -79,7 +79,7 @@ class InputClientTest {
 
     // ================= 상주에 하는 말 =================
     @Test void 붙기_전에_바란_것은_붙을_때_말한다() {
-        client.want(BOTH, false);
+        client.want(BOTH);
         assertEquals(List.of(), take(), "연결이 없으면 적어만 둔다");
         assertFalse(client.connected());
         client.attached();
@@ -94,15 +94,15 @@ class InputClientTest {
 
     @Test void 같은_말은_되풀이하지_않고_바뀐_것만_말한다() {
         held();
-        client.want(BOTH, false);
+        client.want(BOTH);
         assertEquals(List.of(), take());
-        client.want(KEYS, false);
-        client.want(KEYS, false);
+        client.want(KEYS);
+        client.want(KEYS);
         assertEquals(List.of("> G1"), take());
-        client.want(0, false);
-        client.want(0, false);
+        client.want(0);
+        client.want(0);
         assertEquals(List.of("> R"), take());
-        client.want(MICE, false);
+        client.want(MICE);
         assertEquals(List.of("> G2"), take());
     }
 
@@ -110,11 +110,11 @@ class InputClientTest {
         held();
         InputWire.Out o = wire();
         o.device(0, KEYS, false, "");
-        o.state(InputWire.WATCHING, 2, 1);
+        o.state(InputWire.WATCHING, 2, 1, 0);
         got(o);
         take();
         assertEquals(InputWire.WATCHING, client.state());
-        client.want(BOTH, true);
+        client.want(BOTH);
         assertEquals(List.of("> R", "> G3"), take(), "단축키로 놓은 키보드는 놓으라고 한 뒤의 부탁이라야 상주가 다시 쥔다");
         assertEquals(InputWire.IDLE, client.state(), "놓으라고 했으니 쉼으로 본다: 같은 말을 되풀이하지 않게");
     }
@@ -155,7 +155,7 @@ class InputClientTest {
     }
 
     @Test void 이름표를_모르는_키보드는_음수_번호로_나온다() {
-        client.want(KEYS, false);
+        client.want(KEYS);
         client.attached();
         InputWire.Out o = wire();
         o.device(4, KEYS, true, "");
@@ -168,14 +168,14 @@ class InputClientTest {
     }
 
     @Test void 글자판과_마우스가_한_장치면_둘_다_그_장치에서_온다() {
-        client.want(BOTH, false);
+        client.want(BOTH);
         client.attached();
         InputWire.Out o = wire();
         o.device(0, BOTH, true, TAG);
-        o.state(InputWire.HOLDING, 1, 1);
+        o.state(InputWire.HOLDING, 1, 1, 0);
         got(o);
         take();
-        client.want(KEYS, false);   // 마우스만 놓는다: 이 장치는 키보드라 쥔 채다
+        client.want(KEYS);   // 마우스만 놓는다: 이 장치는 키보드라 쥔 채다
         o = wire();
         event(o, 0, KEY, A, 1);
         event(o, 0, REL, ShellMouse.REL_X, 4);
@@ -196,14 +196,14 @@ class InputClientTest {
         event(o, 1, SYN, 0, 0);
         got(o);
         take();
-        client.want(0, false);
+        client.want(0);
         assertEquals(List.of("key " + KeyEvent.KEYCODE_A + " up ctrl dev7", "key " + KeyEvent.KEYCODE_CTRL_LEFT + " up dev7", "move 0,0 b0 n0", "> R"), take());
         assertFalse(client.anyDown());
     }
 
     @Test void 놓으라고_한_뒤_늦게_온_사건은_버린다() {
         held();
-        client.want(0, false);
+        client.want(0);
         take();
         InputWire.Out o = wire();
         event(o, 0, KEY, A, 1);       // 놓으라는 말이 닿기 전에 읽힌 것
@@ -211,7 +211,7 @@ class InputClientTest {
         event(o, 1, SYN, 0, 0);
         o.device(0, KEYS, false, "");
         o.device(1, MICE, false, "");
-        o.state(InputWire.IDLE, 0, 0);
+        o.state(InputWire.IDLE, 0, 0, 0);
         got(o);
         assertEquals(List.of("changed"), take(), "폰 터미널을 연 뒤의 키가 모니터 앱에 들어가지 않는다");
         assertEquals(3, tally.late);
@@ -220,8 +220,8 @@ class InputClientTest {
 
     @Test void 다시_쥐면_그_장치의_사건을_다시_받는다() {
         held();
-        client.want(0, false);
-        client.want(BOTH, false);
+        client.want(0);
+        client.want(BOTH);
         InputWire.Out o = wire();
         event(o, 0, KEY, A, 1);       // 옛 독점에서 늦게 온 것
         o.device(0, KEYS, false, "");
@@ -240,7 +240,7 @@ class InputClientTest {
         event(o, 1, SYN, 0, 0);
         got(o);
         take();
-        client.want(KEYS, false);
+        client.want(KEYS);
         o = wire();
         event(o, 1, REL, ShellMouse.REL_X, 9);
         event(o, 1, SYN, 0, 0);
@@ -268,35 +268,74 @@ class InputClientTest {
         take();
         o = wire();
         o.device(0, KEYS, false, "");
-        o.state(InputWire.WATCHING, 2, 1);
+        o.state(InputWire.WATCHING, 2, 1, 1);
         got(o);
-        assertEquals(List.of("key " + KeyEvent.KEYCODE_CTRL_LEFT + " up dev7", "changed"), take());
+        assertEquals(List.of("key " + KeyEvent.KEYCODE_CTRL_LEFT + " up dev7", "changed RELEASED"), take());
         assertEquals(InputWire.WATCHING, client.state());
         assertTrue(client.seesKeyboard(), "독점 없이 열어 같은 단축키를 지켜본다");
         assertFalse(client.holdsKeyboard());
     }
 
+    @Test void 단축키_횟수가_바뀐_때만_사용자가_누른_것으로_알린다() {
+        held();
+        client.want(InputWire.WATCH_KEYBOARD | MICE);   // 타일로 키보드를 놓음
+        assertEquals(List.of("> G6"), take());
+        assertEquals(InputWire.WATCHING, client.state());
+        InputWire.Out o = wire();
+        o.device(0, KEYS, false, "");
+        o.state(InputWire.WATCHING, 2, 1, 0);
+        got(o);
+        assertEquals(List.of("changed"), take(), "내 말로 바뀐 것이다");
+        assertTrue(client.seesKeyboard());
+        o = wire();
+        o.state(InputWire.HOLDING, 2, 1, 1);
+        o.device(0, KEYS, true, TAG);
+        o.state(InputWire.HOLDING, 2, 2, 1);
+        got(o);
+        assertEquals(List.of("changed GRABBED"), take());
+        client.want(BOTH);
+        assertEquals(List.of("> G3"), take(), "상주가 이미 쥐었으니 놓았다 쥐라고 하지 않는다");
+    }
+
+    @Test void 키보드를_놓은_채_상주가_끊겼다_붙어도_놓은_채다() {
+        held();
+        InputWire.Out o = wire();
+        o.device(0, KEYS, false, "");
+        o.state(InputWire.WATCHING, 2, 1, 1);
+        got(o);
+        client.want(InputWire.WATCH_KEYBOARD | MICE);   // 듣는 쪽이 키보드 잡기를 끄고 하는 말
+        client.detached();
+        take();
+        client.attached();
+        assertEquals(List.of("> G6", "changed"), take(), "키보드를 쥐라고 하면 받는 쪽이 놓은 줄 아는 키보드의 키가 모두 사라진다");
+        o = wire();
+        o.state(InputWire.IDLE, 0, 0, 0);   // 새로 뜬 상주: 횟수가 다르지만 단축키를 누른 것이 아니다
+        o.state(InputWire.WATCHING, 2, 1, 0);
+        got(o);
+        assertEquals(List.of("changed"), take());
+    }
+
     @Test void 상주가_키보드를_보는지와_쥐었는지를_안다() {
-        client.want(BOTH, false);
+        client.want(BOTH);
         client.attached();
         assertFalse(client.seesKeyboard());
         InputWire.Out o = wire();
         o.device(1, MICE, true, "");
-        o.state(InputWire.HOLDING, 1, 1);
+        o.state(InputWire.HOLDING, 1, 1, 0);
         got(o);
         assertFalse(client.seesKeyboard(), "열린 것이 마우스뿐이다: 키보드를 열지 못했으면 단축키를 볼 것이 없다");
         assertFalse(client.holdsKeyboard());
         o = wire();
-        o.state(InputWire.HOLDING, 2, 1);
+        o.state(InputWire.HOLDING, 2, 1, 0);
         got(o);
         assertTrue(client.seesKeyboard(), "키보드를 열었다 (눌린 키가 있어 독점은 아직)");
         assertFalse(client.holdsKeyboard());
         o = wire();
         o.device(0, KEYS, true, TAG);
-        o.state(InputWire.HOLDING, 2, 2);
+        o.state(InputWire.HOLDING, 2, 2, 0);
         got(o);
         assertTrue(client.holdsKeyboard());
-        client.want(MICE, false);
+        client.want(MICE);
         assertFalse(client.seesKeyboard(), "키보드를 쥐라고 하지 않았으면 상주는 단축키를 보지 않는다");
         assertFalse(client.holdsKeyboard(), "놓으라고 한 키보드");
     }
@@ -326,7 +365,7 @@ class InputClientTest {
         assertFalse(client.seesKeyboard());
         client.detached();
         assertEquals(List.of(), take(), "두 번 알려도 한 번만");
-        client.want(KEYS, false);
+        client.want(KEYS);
         assertEquals(List.of(), take(), "끊긴 동안에는 말하지 않는다");
         client.attached();
         assertEquals(List.of("> G1", "changed"), take(), "다시 붙으면 지금 바라는 것을 말한다");

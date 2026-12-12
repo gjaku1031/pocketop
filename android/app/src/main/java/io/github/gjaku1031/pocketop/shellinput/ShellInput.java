@@ -12,6 +12,7 @@ import android.util.Log;
 import android.view.KeyEvent;
 import android.view.ViewConfiguration;
 
+import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
 import io.github.gjaku1031.pocketop.input.KeyLocations;
 import io.github.gjaku1031.pocketop.input.KeyStroke;
@@ -68,10 +69,10 @@ public final class ShellInput {
         boolean move(long eventNs, long oldestNs, int samples, float dx, float dy, int buttons);
         boolean wheel(float vertical, float horizontal);
         /**
-         * 상주가 알린 것이 바뀌었다 ({@link InputClient#state}·{@link InputClient#seesKeyboard}·{@link InputClient#holdsKeyboard}).
+         * 상주가 알린 것이 바뀌었다 ({@link InputClient#seesKeyboard}·{@link InputClient#holdsKeyboard}, 사용자가 누른 단축키).
          * 붙을 때({@link #attach}) 한 번, 그 뒤로는 바뀔 때마다
          */
-        void relay(int state, boolean seesKeyboard, boolean holdsKeyboard);
+        void relay(boolean seesKeyboard, boolean holdsKeyboard, InputClient.Chord chord);
     }
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
@@ -95,7 +96,7 @@ public final class ShellInput {
     /** 지금의 연결 (붙는 중이거나 붙었다). 없으면 null */
     private InputLink link;
     private Receiver receiver;
-    /** 받는 쪽이 바란 종류 ({@link InputWire#KEYBOARD}·{@link InputWire#MOUSE}) */
+    /** 받는 쪽이 바란 종류 ({@link InputWire#HOLD} 의 비트) */
     private int wanted;
     private boolean started;
     /** Pocketop 종료 ({@link #stopForQuit}): 이 뒤로는 띄우지도 붙지도 않는다. 아무 스레드에서 읽는다 */
@@ -127,7 +128,7 @@ public final class ShellInput {
                 Receiver r = receiver;
                 return r != null && r.wheel(vertical, horizontal);
             }
-        }, tally);
+        }, tally, Api.android16());
         client = new InputClient(this::send, KeyLocations::deviceFor, keyboard, mouse, tally, System::nanoTime, this::relayChanged);
     }
 
@@ -188,13 +189,13 @@ public final class ShellInput {
     /** 받는 쪽을 붙인다 (있던 것은 바꾼다: 새 Activity 가 옛것보다 먼저 붙는다). 지금 상태를 한 번 알린다 */
     public void attach(Receiver r) {
         receiver = r;
-        relayChanged();
+        relayChanged(InputClient.Chord.NONE);
     }
 
     /** 받는 쪽을 뗀다. 지금 받는 쪽일 때만이다: 쥐던 것을 놓는다 */
     public void detach(Receiver r) {
         if (receiver != r) return;
-        want(r, 0, false);
+        want(r, 0);
         receiver = null;
     }
 
@@ -202,10 +203,10 @@ public final class ShellInput {
      * 그 종류를 쥐어 달라 (0 = 모두 놓아라, {@link InputClient#want}). 지금 받는 쪽의 말만 듣는다: 사라지는 Activity 가 새 것의 말을
      * 덮지 못한다. 꺼 두었으면 적어만 둔다
      */
-    public void want(Receiver from, int kinds, boolean regrab) {
+    public void want(Receiver from, int kinds) {
         if (from != receiver) return;
         wanted = kinds;
-        client.want(kinds, regrab);
+        client.want(kinds);
         // 쥘 것이 생겼는데 연결이 없다: 바로 붙어 본다. 못 붙으면 그때 상주를 띄운다 ({@link #drop})
         if (kinds != 0 && link == null) connect();
     }
@@ -216,9 +217,9 @@ public final class ShellInput {
     /** 키보드 배열이 바뀌었을 수 있다 (안드로이드 설정에서 배열을 고름): 다음 누름부터 다시 묻는다 */
     public void layoutChanged() { keyboard.layoutChanged(); }
 
-    private void relayChanged() {
+    private void relayChanged(InputClient.Chord chord) {
         Receiver r = receiver;
-        if (r != null) r.relay(client.state(), client.seesKeyboard(), client.holdsKeyboard());
+        if (r != null) r.relay(client.seesKeyboard(), client.holdsKeyboard(), chord);
     }
 
     // ================= 상주 띄우기 =================
@@ -427,6 +428,6 @@ public final class ShellInput {
 
     private static String kinds(int k) {
         if (k == 0) return "없음";
-        return ((k & InputWire.KEYBOARD) != 0 ? "키보드" : "") + (k == (InputWire.KEYBOARD | InputWire.MOUSE) ? "·" : "") + ((k & InputWire.MOUSE) != 0 ? "마우스" : "");
+        return ((k & InputWire.KEYBOARD) != 0 ? "키보드 " : "") + ((k & InputWire.WATCH_KEYBOARD) != 0 ? "키보드는지켜보기만 " : "") + ((k & InputWire.MOUSE) != 0 ? "마우스" : "");
     }
 }

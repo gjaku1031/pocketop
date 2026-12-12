@@ -94,7 +94,7 @@ class InputLinkTest {
         assertEquals("attached", next());
         assertEquals(mainThread, thread, "일은 메인 스레드에서 온다");
         InputWire.Out o = new InputWire.Out();
-        o.state(InputWire.HOLDING, 2, 2);
+        o.state(InputWire.HOLDING, 2, 2, 0);
         o.event(0, InputWire.EV_KEY, 30, 1, 5);
         peer.getOutputStream().write(o.bytes(), 0, o.length());
         peer.getOutputStream().flush();
@@ -130,7 +130,7 @@ class InputLinkTest {
         assertNull(admit());
         assertEquals("attached", next());
         InputWire.Out o = new InputWire.Out();
-        o.state(InputWire.IDLE, 0, 0);
+        o.state(InputWire.IDLE, 0, 0, 0);
         peer.getOutputStream().write(o.bytes(), 0, o.length());
         peer.close();
         assertEquals("bytes", next());
