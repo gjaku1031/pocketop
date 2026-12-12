@@ -88,14 +88,14 @@ public class MonitorPresentation extends Presentation {
         root = new FrameLayout(getContext());
         // 위 막대 값: 모니터 화면이 있는 동안 붙은 머신·머신 목록을 들여다본다 (ADR-0031 결정 5)
         DesktopBarFeed.of(session).start(getContext().getApplicationContext());
-        // 문라이트 영상. 상태 글 화면(idle)보다 아래에 둔다: 연결 전·끊긴 뒤에는 idle 이 덮어 상태 글을 보인다
+        // 문라이트 영상과 데스크탑 화면은 상태 글 화면(idle)보다 아래에 둔다: SurfaceView 는 자기 자리에 구멍을 뚫어, 먼저 그린 것을 지운다
         moonView = newMoonView();
         root.addView(moonView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        // 안내·상태 글 화면 (모니터 안내, 문라이트의 상태 글)
-        idle = new IdleView(getContext(), act.iconTypeface());
-        root.addView(idle, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         guiView = newGuiView();
         root.addView(guiView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // 안내·상태 글 화면 (모니터 안내, 문라이트의 상태 글). 걷히면 아래 화면이 그대로 보인다
+        idle = new IdleView(getContext(), act.iconTypeface());
+        root.addView(idle, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         // 컴포지터 프로세스가 다시 뜨면 SurfaceView 를 갈아 끼운다: 죽은 프로세스의 레이어가 옛 Surface 와 함께 사라진다.
         // 데스크탑이 떴다·끝났다 (#412 ②): 모니터 안내를 다시 정한다.
         // 주소를 연 Chrome 이 앞에 왔다 (#355): 'Chrome 여는 중' 안내를 걷는다. 못 했으면 폰에 한 줄 (까닭은 files/gui/chrome.log).
