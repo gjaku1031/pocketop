@@ -56,7 +56,7 @@ final class UbuntuInfo {
         GuestState g = GuestState.read();
         GuestInstall gi = GuestInstall.get(app);
         BackupRunner backups = ((DeckApp) app).backups();
-        String doing = gi.running() ? gi.job().title() + " · " + progress(gi) : backups.now();
+        String doing = gi.running() ? gi.job().title() + " · " + gi.progress() : backups.now();
         String failed = gi.error() != null && gi.job() != null ? gi.job().title() + ": " + gi.error() : backups.failed();
         Matcher m = g.base == null ? null : VERSION.matcher(g.base);
         GuestSize s;
@@ -70,12 +70,6 @@ final class UbuntuInfo {
                 g.desktopUsable(), g.desktopRemovable, g.chrome, doing, gi.replaceStoppable(), failed, s,
                 // 처음 재는 동안 백업이 없다고 하지 않게
                 s == null ? Texts.get(R.string.settings_ubuntu_measuring) : LastBackup.text(at, System.currentTimeMillis(), ZoneId.systemDefault()), QuitLater.of(app).command());
-    }
-
-    /** 지금 단계와 몇 % 인지 */
-    static String progress(GuestInstall g) {
-        long total = g.total();
-        return g.step() + (total > 0 ? " " + g.done() * 100 / total + "%" : "");
     }
 
     /** this 잠금 안에서 */

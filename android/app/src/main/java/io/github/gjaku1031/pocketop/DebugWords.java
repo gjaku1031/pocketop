@@ -164,8 +164,8 @@ final class DebugWords {
     }
 
     /**
-     * 우분투 설치를 adb 로 (#230, 설치 화면이 없어진 뒤로는 처음 설치·복구의 유일한 길 #303):
-     * guest status | base | refresh | desktop | reinstall [wipe] | cancel. 빈 값 = status
+     * 우분투 설치를 adb 로 (#230):
+     * guest status | base | refresh | desktop | reinstall [wipe] | cancel | free <MB>|off. 빈 값 = status
      */
     static Word guest(Function<String, String> guest) {
         return rest -> guest.apply(rest.isEmpty() ? "status" : rest);

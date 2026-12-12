@@ -28,6 +28,7 @@
 - **rootfs** (`files/linuxfs`): 게스트의 루트 폴더.
 - **훅** (`libddnatv-hook.so`): 게스트 프로그램마다 끼워 넣어 경로·실행·막힌 시스템 콜을 바꿔 주는 라이브러리. DroidDeck 의 것에 우리 패치를 얹었다.
 - **덫**: 훅을 거치지 않고 프로그램이 직접 부른 시스템 콜을 seccomp 로 잡아 훅으로 넘기는 장치.
+- **설치 가이드** (`setup/Guide`): 앱을 처음 연 사람에게 권한과 우분투 설치를 차례로 보이는 화면. 우분투가 이미 있으면 뜨지 않는다.
 - **1단계 / 2단계**: 최소 우분투(터미널) / 데스크탑.
 - **게스트 파일** (`GuestFiles`): 앱이 APK 의 것으로 맞추는 게스트 안의 파일.
 - **게스트 판** (`guest-rev`): 패키지나 설정이 바뀌는 갱신의 번호.
@@ -105,6 +106,7 @@
 | PC 세션 | PC session |
 | 게스트 | guest |
 | 게스트 판 | guest revision |
+| 설치 가이드 | setup guide |
 | 1단계 / 2단계 | stage 1 / stage 2 |
 | 다시 설치 / 초기화 | reinstall / reset |
 | Pocketop 백업 | Pocketop backup |

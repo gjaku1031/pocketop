@@ -43,6 +43,7 @@ class BackupPrefsTest {
     @Test
     void 이_폰에서만_풀리는_업데이트_토큰은_담지_않는다() {
         assertFalse(BackupPrefs.included("deck-update"), "Keystore 열쇠로 암호화돼 다른 폰·패키지에선 못 푼다 (ADR-0013)");
+        assertFalse(BackupPrefs.included(io.github.gjaku1031.pocketop.setup.Guide.PREFS), "권한은 폰마다 다시 받는다 (ADR-0043)");
         assertTrue(BackupPrefs.included("deck"));
         assertTrue(BackupPrefs.included("moonlight"));
     }

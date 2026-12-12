@@ -46,7 +46,7 @@ final class DebugCommands {
      */
     static final Map<String, String> GUI_WORDS = new LinkedHashMap<>();
     static {
-        for (String w : new String[]{"app", "quit", "deckquit", "wireless", "pace", "export", "restoretest", "guest", "move", "click", "rclick",
+        for (String w : new String[]{"app", "quit", "deckquit", "wireless", "pace", "export", "restoretest", "guest", "guide", "move", "click", "rclick",
                 "key", "combo", "mouse"}) GUI_WORDS.put(w, NO_SCREEN);
         for (String w : new String[]{"usage", "headline", "toast"}) GUI_WORDS.put(w, NO_DECK);
         GUI_WORDS.put("mic", NO_SCREEN);

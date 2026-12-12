@@ -1,0 +1,31 @@
+package io.github.gjaku1031.pocketop;
+
+import io.github.gjaku1031.pocketop.guest.GuestInstall;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+/**
+ * 상시 알림({@link DeckService})에 쓸 글 (#24). 우분투를 만지는 동안은 그 진행이고, 앱을 나간 사이 끝났으면 다음에 앱을 볼 때까지 그 결과다.
+ * 그 밖에는 입력을 셸에서 읽는 동안 키보드·마우스가 가는 곳(#85), 아니면 세션이 이어진다는 글이다.
+ * 안드로이드 클래스를 쓰지 않는다 (단위 시험)
+ * @param percent 0~100, 얼마나 걸릴지 모르는 단계면 {@link #UNKNOWN}, 도는 일이 없으면 {@link #NONE}
+ */
+record SessionNotice(String title, String text, int percent) {
+    static final int NONE = -1, UNKNOWN = -2;
+
+    /**
+     * @param job  돌거나 마지막에 돈 일의 이름. 없으면 null
+     * @param seen 일이 끝난 뒤 사람이 앱을 보았다
+     * @param input 키보드·마우스가 가는 곳. 입력을 셸에서 읽지 않으면 null
+     */
+    static SessionNotice of(boolean running, String job, String step, long done, long total, String error, boolean ok, boolean seen, String input) {
+        if (running) return new SessionNotice(job, step, total > 0 ? (int) Math.min(100, done * 100 / total) : UNKNOWN);
+        if (job != null && !seen && error != null) return new SessionNotice(job, Texts.get(R.string.session_job_failed, error), NONE);
+        if (job != null && !seen && ok) return new SessionNotice(job, Texts.get(R.string.session_job_done), NONE);
+        return new SessionNotice(Texts.get(R.string.session_title), input != null ? input : Texts.get(R.string.session_text), NONE);
+    }
+
+    static SessionNotice of(GuestInstall g, boolean seen, String input) {
+        GuestInstall.Job j = g.job();
+        return of(g.running() && j != null, j == null ? null : j.title(), g.step(), g.done(), g.total(), g.error(), g.finishedOk(), seen, input);
+    }
+}

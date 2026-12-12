@@ -94,7 +94,7 @@ public final class Capabilities {
         String ui = oneUi();
         if (ui != null) sb.append(" · One UI ").append(ui);
         if (Api.android12()) sb.append(" · SoC ").append(Build.SOC_MANUFACTURER).append(' ').append(Build.SOC_MODEL);
-        sb.append(" · ").append(Texts.get(CapabilityTable.confirmed(Build.MODEL) ? R.string.capability_confirmed : R.string.capability_unconfirmed));
+        sb.append(" · ").append(Texts.get(confirmed() ? R.string.capability_confirmed : R.string.capability_unconfirmed));
         return sb.append('\n').append(table().text()).toString();
     }
 
@@ -108,9 +108,12 @@ public final class Capabilities {
         }
     }
 
+    /** 실기로 확인한 기기인가 */
+    public static boolean confirmed() { return CapabilityTable.confirmed(Build.MODEL); }
+
     /** 확인 안 된 기기라고 알릴 차례면 true. 한 번만 그렇다 (결정 6) */
     public boolean tellUnconfirmed() {
-        if (CapabilityTable.confirmed(Build.MODEL) || Build.MODEL.equals(prefs.getString(TOLD, null))) return false;
+        if (confirmed() || Build.MODEL.equals(prefs.getString(TOLD, null))) return false;
         prefs.edit().putString(TOLD, Build.MODEL).apply();
         return true;
     }

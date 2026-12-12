@@ -51,6 +51,13 @@ final class DeckDebugWords {
         d.attach("export", DebugWords.export(pw -> DebugWords.startExport(backups(a), pw, DebugWords.THREAD)));
         d.attach("restoretest", DebugWords.restoreTest(pw -> DebugWords.startRestoreTest(backups(a), pw, DebugWords.THREAD)));
         d.attach("guest", DebugWords.guest(sub -> io.github.gjaku1031.pocketop.guest.GuestInstall.get(a).debug(sub)));
+        // 설치 가이드 (#24): guide [status] | open | reset (앱 데이터를 지우지 않고 처음부터, 다음에 앱을 열 때 뜬다)
+        d.attach("guide", c -> {
+            io.github.gjaku1031.pocketop.setup.Guide g = io.github.gjaku1031.pocketop.setup.Guide.of(a);
+            if (c.equals("reset")) g.reset();
+            else if (c.equals("open")) a.showGuide();
+            return g.toString();
+        });
         d.attach("move", DebugWords.move(a.gui));
         DebugWords.Point point = (x, y) -> {
             a.mouse.pointAt(x, y);   // 보임은 입력 잡기 module 의 규칙대로 (#281·#352)

@@ -186,6 +186,11 @@ public final class GuestInstall {
     /** 진행률을 아는 단계면 done/total, 모르면 total 이 0 */
     public long done() { return done; }
     public long total() { return total; }
+    /** 지금 단계와 몇 % 인지 한 줄 */
+    public String progress() {
+        long all = total;
+        return step() + (all > 0 ? " " + done * 100 / all + "%" : "");
+    }
     /** 마지막 일이 실패했으면 그 이유, 아니면 null */
     public String error() { return error; }
     /** 마지막 일이 끝까지 됐다 */
@@ -204,7 +209,13 @@ public final class GuestInstall {
     /** 받은 파일을 두는 곳. 캐시 폴더가 아니다: 0.9 GB 를 받는 중에 시스템이 지우면 안 된다 */
     private File downloads() { return new File(app.getFilesDir(), "guest-dl"); }
 
-    public long freeBytes() { return new StatFs(app.getFilesDir().getPath()).getAvailableBytes(); }
+    public long freeBytes() {
+        long pretend = pretendFree;
+        return pretend >= 0 ? pretend : new StatFs(app.getFilesDir().getPath()).getAvailableBytes();
+    }
+
+    /** 디버그 {@code guest free <MB>}: 폰을 채우지 않고 자리가 모자란 때를 본다 (#24). 음수면 진짜 값. 앱이 다시 뜨면 없어진다 */
+    private volatile long pretendFree = -1;
 
     // ================= 시작 · 멈춤 =================
     /**
@@ -265,8 +276,8 @@ public final class GuestInstall {
     }
 
     /**
-     * 디버그 인텐트 {@code gui "guest <sub>"} (docs/DEBUGGING.md): 처음 설치·복구를 adb 로 돌리고 본다 (설치 화면은 없어졌다, #303).
-     * status | base(우분투가 없을 때만) | refresh | desktop | reinstall [wipe] | cancel.
+     * 디버그 인텐트 {@code gui "guest <sub>"} (docs/DEBUGGING.md): 설치·복구를 adb 로 돌리고 본다. 사람이 까는 길은 설치 가이드다 (#24).
+     * status | base(우분투가 없을 때만) | refresh | desktop | reinstall [wipe] | cancel | free <MB>|off (남은 자리 흉내).
      * reinstall 은 이미 깔린 우분투를 공식 base 부터 다시 (예전 설치 화면의 '다시 설치' = 홈 유지, wipe 면 '초기화' = 전부 지움).
      * 게스트가 망가져 Claude·MCP 가 없을 때 adb 로 고치는 길이다 (#303). release 종류에서는 개발자 옵션을 켜야 돈다 (ADR-0039)
      */
@@ -292,7 +303,15 @@ public final class GuestInstall {
                 if (!cancellable()) return "실패: 지금은 멈출 수 없음 (" + status() + ")";
                 cancel();
                 return "멈춤 요청";
-            default: return "모르는 값: " + sub + " (status·base·refresh·desktop·reinstall [wipe]·cancel)";
+            case "free":
+                try {
+                    pretendFree = w.length < 2 || w[1].equals("off") ? -1 : Long.parseLong(w[1]) << 20;
+                } catch (NumberFormatException e) {
+                    return "쓰는 법: guest free <MB> | off";
+                }
+                changed();
+                return "남은 자리 " + (freeBytes() >> 20) + " MB" + (pretendFree < 0 ? "" : " (흉내)");
+            default: return "모르는 값: " + sub + " (status·base·refresh·desktop·reinstall [wipe]·cancel·free)";
         }
     }
 

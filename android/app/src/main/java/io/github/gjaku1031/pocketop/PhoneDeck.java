@@ -662,6 +662,7 @@ class PhoneDeck implements TileGrid.Listener {
             case WIRELESS: act.toggleWireless(); break;
             case TAILSCALE: openTailscale(); break;
             case PERMISSIONS: act.startActivity(io.github.gjaku1031.pocketop.setup.SetupActivity.intent(act)); break;
+            case GUIDE: act.showGuide(); break;
             case REFRESH: nowOrLater(r, SettingsUbuntu.REFRESH, null); break;
             case FILE: act.pickFile(p.command()); break;
             case BACKUP: if (free()) act.pickBackup(false); break;
@@ -701,6 +702,7 @@ class PhoneDeck implements TileGrid.Listener {
         mcp.screen.run(name, args, picked == null ? null : picked.toString(), reply -> {
             if (reply.error && picked != null && name.equals("backup_export")) io.github.gjaku1031.pocketop.guest.Backup.deleteIfEmpty(app, picked);
             // 몇 분 걸리는 일은 그새 화면이 새로 만들어졌을 수 있다: 지금 화면에 알린다. 로그 꼬리 같은 뒷줄은 머리줄에 맞지 않아 첫 줄만
+            if (reply.error && name.equals(SettingsUbuntu.RESTORE)) act.runOnUiThread(act::openGuide);   // 설치 가이드에서 고른 복원을 그만뒀다: 우분투 단계로 돌아간다
             if (reply.error) mcp.tell(PhoneHeadline.Toast.WARN, reply.text.split("\n")[0]);
             else if (!quiet) mcp.tell(PhoneHeadline.Toast.INFO, reply.text);
         });
@@ -713,6 +715,9 @@ class PhoneDeck implements TileGrid.Listener {
         if (busy != null) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.ubuntu_work_busy, busy));
         return busy == null;
     }
+
+    /** 설치 가이드의 '백업에서 가져오기' (#24) */
+    void restoreFromGuide() { if (free()) act.pickBackup(true); }
 
     /** 설정의 글꼴·테마 파일을 시스템 파일 창에서 골랐다 */
     void pickedFor(String command, android.net.Uri file) { command(command, java.util.Map::of, file); }

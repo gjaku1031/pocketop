@@ -7,10 +7,14 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.guest.GuestInstall;
+import io.github.gjaku1031.pocketop.setup.Guide;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
@@ -21,6 +25,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 public class DeckService extends Service {
     static final String CHANNEL = "deck";
     static final String TAG = "DeckService";
+    private static final int NOTICE = 1;
 
     private static PowerManager.WakeLock wake;
     private static volatile boolean running;
@@ -33,8 +38,13 @@ public class DeckService extends Service {
     static boolean isRunning() { return running; }
 
     static void start(Context c, boolean keepAwake) {
-        Intent i = new Intent(c, DeckService.class).putExtra("keepAwake", keepAwake);
-        c.startForegroundService(i);
+        launch(c, new Intent(c, DeckService.class).putExtra("keepAwake", keepAwake));
+    }
+
+    /** 이 서비스는 뜨면서 첫 알림 채널을 만든다: 설치 가이드가 알림의 까닭을 보일 때까지 띄우지 않는다 ({@link Guide#holdsNotices}) */
+    private static void launch(Context c, Intent i) {
+        if (Guide.of(c).holdsNotices()) Log.i(TAG, "설치 가이드의 권한 단계 전이라 띄우지 않음");
+        else c.startForegroundService(i);
     }
 
     /**
@@ -50,7 +60,7 @@ public class DeckService extends Service {
      * 서비스가 아직 없으면 띄우고, 그때만 wake lock 을 설정값대로 정한다
      */
     public static void refreshForeground(Context c) {
-        c.startForegroundService(new Intent(c, DeckService.class).setAction(ACTION_MEDIA));
+        launch(c, new Intent(c, DeckService.class).setAction(ACTION_MEDIA));
     }
 
     /** 긴 일(우분투 설치, #230)을 하는 동안 프로세스가 죽지 않게: 포그라운드 서비스를 wake lock 과 함께 띄운다 */
@@ -85,41 +95,61 @@ public class DeckService extends Service {
         io.github.gjaku1031.pocketop.capability.DexWatch.start(app);   // DeX 가 모니터를 가져가면 Deck 알림 (#20)
         // 게스트 herdr 알림 소켓 (#412): 데스크탑 ghostty·폰 터미널 안 herdr 의 알림. Activity 가 없어도 받는다
         Session.get(app).listenAlerts();
+        // 우분투를 까는 동안의 진행을 상시 알림에 (#24)
+        GuestInstall.get(app).addListener(jobListener);
         // 켜 둔 우분투 셸도 폰의 시간대를 따르게 (#61)
         zoneOff = TimeZoneWatch.on(app, () -> new Thread(io.github.gjaku1031.pocketop.guest.LinuxRuntime::syncTimeZone, "deck-timezone").start());
+    }
+
+    /** 받는 바이트마다 불린다: 1초에 한 번만 알림을 고친다 */
+    private static final long NOTICE_MS = 1000;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final java.util.concurrent.atomic.AtomicBoolean noticeDue = new java.util.concurrent.atomic.AtomicBoolean();
+    private final GuestInstall.Listener jobListener = () -> { if (noticeDue.compareAndSet(false, true)) main.postDelayed(this::updateNotice, NOTICE_MS); };
+    /** 키보드·마우스가 가는 곳이 바뀜 (#85): 글만 고친다 (startForeground 를 다시 부르면 카메라·마이크 자격을 다시 본다) */
+    private final Runnable noticeChanged = this::updateNotice;
+    /** 지금 알림에 뜬 것. startForeground 전에는 null */
+    private SessionNotice shown;
+    /** 마지막 우분투 일이 끝난 뒤 사람이 앱을 보았다 */
+    private boolean seen = true;
+
+    private void updateNotice() {
+        noticeDue.set(false);
+        if (!running || shown == null) return;   // startForeground 전에는 고칠 알림이 없다
+        if (GuestInstall.get(this).running()) seen = false;
+        SessionNotice now = now();
+        if (!now.equals(shown)) getSystemService(NotificationManager.class).notify(NOTICE, build(now));
+    }
+
+    private SessionNotice now() { return SessionNotice.of(GuestInstall.get(this), seen, io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this).notice()); }
+
+    private Notification build(SessionNotice s) {
+        shown = s;
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, DeckActivity.class),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder b = new Notification.Builder(this, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_menu_manage)
+                .setContentTitle(s.title())
+                .setContentText(s.text())
+                .setContentIntent(open)
+                .setOnlyAlertOnce(true)
+                .setOngoing(true);
+        if (s.percent() != SessionNotice.NONE) b.setProgress(100, Math.max(0, s.percent()), s.percent() == SessionNotice.UNKNOWN);
+        return b.build();
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.session_channel), NotificationManager.IMPORTANCE_LOW));
-        startForeground(NOTICE_ID, notice(), mediaTypes());
-        foreground = true;
+        if (GuestInstall.get(this).running()) seen = false;
+        else if (intent != null && ACTION_MEDIA.equals(intent.getAction())) seen = true;   // 화면이 보일 때마다 이 길로 온다
+        startForeground(NOTICE, build(now()), mediaTypes());
         if (intent != null && ACTION_MEDIA.equals(intent.getAction())) {
             if (!keepAwakeSet) setKeepAwake("on".equals(new io.github.gjaku1031.pocketop.settings.DeckSettings(this).getString(io.github.gjaku1031.pocketop.settings.DeckSettings.KEEP_AWAKE)));
         } else {
             setKeepAwake(intent == null || intent.getBooleanExtra("keepAwake", true));
         }
         return START_STICKY;
-    }
-
-    private static final int NOTICE_ID = 1;
-    /** 알림이 떠 있다 (startForeground 를 부른 뒤): 그 전에는 글을 고칠 알림이 없다 */
-    private boolean foreground;
-    /** 키보드·마우스가 가는 곳이 바뀜: 글만 고친다 (startForeground 를 다시 부르면 카메라·마이크 자격을 다시 본다) */
-    private final Runnable noticeChanged = () -> { if (foreground) getSystemService(NotificationManager.class).notify(NOTICE_ID, notice()); };
-
-    /** 세션 알림. 입력을 셸에서 읽는 동안은 키보드·마우스가 가는 곳을, 아니면 세션이 이어진다는 글을 둔다 */
-    private Notification notice() {
-        String input = io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this).notice();
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, DeckActivity.class),
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        return new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_menu_manage)
-                .setContentTitle(Texts.get(R.string.session_title))
-                .setContentText(input != null ? input : Texts.get(R.string.session_text))
-                .setContentIntent(open)
-                .setOngoing(true)
-                .build();
     }
 
     /**
@@ -155,8 +185,9 @@ public class DeckService extends Service {
 
     @Override public void onDestroy() {
         running = false;
-        foreground = false;
         io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this).unwatchNotice(noticeChanged);
+        GuestInstall.get(this).removeListener(jobListener);
+        main.removeCallbacksAndMessages(null);
         if (zoneOff != null) { zoneOff.run(); zoneOff = null; }
         io.github.gjaku1031.pocketop.update.Updater.get(this).stopPeriodic();
         if (wake != null) { wake.release(); wake = null; }

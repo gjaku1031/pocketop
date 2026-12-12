@@ -192,6 +192,10 @@ class SettingsPageTest {
         assertEquals(null, row(DeckSettings.PACESETTER, values(Map.of(DeckSettings.WIRELESS_USE, "off"), false, false, paired)));
     }
 
+    @Test void 설치_가이드를_다시_볼_수_있다() {
+        assertEquals(SettingsPage.Press.What.GUIDE, SettingsPage.press(row("guide", values(Map.of(), false, false))).what());
+    }
+
     @Test void 영어면_한글이_없다() {
         TestTexts.use("en");
         Values v = values(Map.of(DeckSettings.DEVELOPER, true), true, false);

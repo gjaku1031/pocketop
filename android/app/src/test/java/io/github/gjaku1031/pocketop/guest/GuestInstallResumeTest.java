@@ -120,4 +120,12 @@ class GuestInstallResumeTest {
         assertFalse(gi.cancelReplace());
         assertTrue(gi.cancellable());
     }
+
+    @Test void 디버그로_자리가_모자란_척한다() {
+        assertTrue(gi.debug("free 100").contains("100 MB"));
+        assertEquals(100L << 20, gi.freeBytes());
+        assertTrue(gi.freeBytes() < GuestManifest.STAGE1_FREE);
+        assertTrue(gi.debug("free 많이").startsWith("쓰는 법"));
+        assertEquals(100L << 20, gi.freeBytes());
+    }
 }

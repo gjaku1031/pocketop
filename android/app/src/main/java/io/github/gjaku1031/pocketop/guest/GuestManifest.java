@@ -36,6 +36,8 @@ public final class GuestManifest {
             "https://github.com/Droid-Deck/Drivers/releases/download/DD-Turnip-v1.4.0/DD-Turnip-v1.4.0.zip",
             "e3f264ce50708c1d520f06d35ab8dc9f42659f50395f2013a896ab9cc7a034be", 5891665L);
 
+    /** 1단계가 받는 양 (base 35 MB + apt 로 채우는 것). 모바일 데이터면 시작 전에 보이고 묻는다 */
+    public static final long STAGE1_DOWNLOAD = 100L << 20;
     /** 1단계에 필요한 빈 공간 (받는 것 약 90 MB + 설치 뒤 약 350 MB, 여유 포함) */
     public static final long STAGE1_FREE = 700L << 20;
     /** 2단계에 필요한 빈 공간 (팩 0.9 GB 를 받아 둔 채로 푼다: 푼 것 약 3.3 GB + apt 로 채우는 것) */

@@ -183,7 +183,9 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         // 디버그 명령이 아닌 실행 (런처·am start·알림, 최근 앱 목록에서 다시 연 것 포함): Activity 가 살아 있어도 시작 페이지로 (#102)
         if (askMediaPermission(i)) return;
         if (openNotices(i)) return;
-        if (!debug.newIntent(i)) deck.showStartPage();   // 폰 덱은 onCreate 가 만든다: onNewIntent 는 그 뒤에만 온다
+        if (debug.newIntent(i)) return;
+        deck.showStartPage();   // 폰 덱은 onCreate 가 만든다: onNewIntent 는 그 뒤에만 온다
+        openGuide();   // singleTask 라 아이콘이나 알림으로 다시 열면 위에 떠 있던 가이드가 닫힌다
     }
 
     /**
@@ -296,8 +298,8 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         debug.created(getIntent(), b == null);
         if (b == null) openNotices(getIntent());
         if (b == null) askMediaPermission(getIntent());   // Deck 이 떠 있지 않을 때 누른 카메라·마이크 권한 알림 (#420)
-        // 권한이 빠졌으면 처음 실행 마법사(권한 단계만)를 위에 띄운다 (#303)
-        if (b == null && io.github.gjaku1031.pocketop.setup.SetupActivity.shouldOpenOnStart(this))
+        // 처음이면 설치 가이드(#24), 마쳤는데 권한이 빠졌으면 권한 화면(#303)을 위에 띄운다
+        if (b == null && !openGuide() && io.github.gjaku1031.pocketop.setup.SetupActivity.shouldOpenOnStart(this))
             startActivity(io.github.gjaku1031.pocketop.setup.SetupActivity.intent(this));
         io.github.gjaku1031.pocketop.guest.GuestInstall.get(this).setGuestUsers(guestUsers);
     }
@@ -701,13 +703,23 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     /** 데스크탑이 떠 있다 (모니터에서 연 프로그램이 있을 수 있다, 결정 71). 메인 스레드 */
     boolean desktopOpen() { return session.apps().hold() == null && gui.desktopUp(); }
 
-    private static final int PICK_BACKUP = 71, PICK_RESTORE = 72, PICK_FILE = 73;
+    private static final int GUIDE = 70, PICK_BACKUP = 71, PICK_RESTORE = 72, /** 여기부터 명령마다 하나 */ PICK_FILE = 73;
 
     /** 명령에 줄 파일을 고른다 ({@link SettingsPage#FILE_COMMANDS}, #31). 종류로 거르지 않는다: 시스템이 ttf·otf 나 테마 파일의 종류를 모르는 폰이 있다 */
     void pickFile(String command) {
         // 어느 명령인지는 요청 번호에 싣는다: 파일 창이 떠 있는 동안 화면이 다시 만들어져도 남는다
         openPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_FILE + SettingsPage.FILE_COMMANDS.indexOf(command));
     }
+
+    /** 설치 가이드를 마치지 않았으면 이어서 띄운다 (#24). 띄웠으면 true */
+    boolean openGuide() {
+        if (!io.github.gjaku1031.pocketop.setup.Guide.of(this).pending()) return false;
+        showGuide();
+        return true;
+    }
+
+    /** 설치 가이드. 마친 사람에게는 처음부터 다시 보인다 */
+    void showGuide() { startActivityForResult(new Intent(this, GuideActivity.class), GUIDE); }
 
     /** 백업 파일을 시스템 파일 창에서 고른다 (#17): 만들 자리나 복원할 파일 */
     void pickBackup(boolean restore) {
@@ -733,6 +745,11 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
             if (result == RESULT_OK && u != null) deck.pickedFor(SettingsPage.FILE_COMMANDS.get(request - PICK_FILE), u);
             return;
         }
+        if (request == GUIDE) {
+            if (result == GuideActivity.RESULT_RESTORE) deck.restoreFromGuide();
+            return;
+        }
+        if (request == PICK_RESTORE && (result != RESULT_OK || u == null)) openGuide();   // 파일을 고르지 않고 돌아왔다
         if (result != RESULT_OK || u == null || request != PICK_BACKUP && request != PICK_RESTORE) return;
         try {
             // 고른 권한은 이 화면이 사라지면 없어진다: 몇 분 걸리는 일과 종료 때로 미룬 일, 마지막 백업이 아직 있는지 보는 일까지 남게

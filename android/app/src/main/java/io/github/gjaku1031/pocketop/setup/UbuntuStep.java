@@ -1,0 +1,30 @@
+package io.github.gjaku1031.pocketop.setup;
+
+/** 설치 가이드의 우분투 단계가 무엇을 보일지 (#24). 안드로이드 클래스를 쓰지 않는다 (단위 시험) */
+public enum UbuntuStep {
+    /** 우분투를 만지는 일이 돈다: 진행을 보인다 */
+    WORKING,
+    /** 터미널을 쓸 수 있다 */
+    READY,
+    /** 우분투는 들어갔고 안의 마무리가 끊겼다: 그것만 다시 */
+    CONTINUE,
+    /** 있는데 띄울 수 없다: 홈이 들어 있을 수 있어 가이드가 갈아 끼우지 않는다. 설정의 다시 설치로 보낸다 */
+    BROKEN,
+    /** 자리가 모자라 시작할 수 없다 */
+    SHORT,
+    INSTALL;
+
+    /**
+     * @param busy        우분투를 만지는 일이 돈다 (백업·복원 포함)
+     * @param exists      우분투 폴더가 있다 (망가진 것 포함)
+     * @param done        1단계가 끝났다
+     * @param interrupted 1단계의 마무리가 끊겼다
+     */
+    public static UbuntuStep of(boolean busy, boolean exists, boolean done, boolean interrupted, long free, long need) {
+        if (busy) return WORKING;
+        if (done) return READY;
+        if (interrupted) return CONTINUE;
+        if (exists) return BROKEN;
+        return free < need ? SHORT : INSTALL;
+    }
+}

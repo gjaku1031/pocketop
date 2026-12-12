@@ -55,7 +55,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- 첫 실행 마법사 + 우분투 설치·관리 (#230). 폰 화면에만 뜬다 -->
+        <!-- 설치 가이드 (#24)와 권한 화면 (#230). 폰 화면에만 뜬다 -->
+        <activity
+            android:name=".GuideActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode" />
         <activity
             android:name=".setup.SetupActivity"
             android:exported="false"

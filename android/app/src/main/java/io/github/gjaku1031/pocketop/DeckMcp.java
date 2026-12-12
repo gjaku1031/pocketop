@@ -592,7 +592,7 @@ final class DeckMcp {
         @Override public boolean desktopRemovable() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopRemovable; }
         @Override public String size() { return io.github.gjaku1031.pocketop.guest.GuestSize.measure(LinuxRuntime.root(), gi().freeBytes()).text(); }
         @Override public boolean running() { return gi().running(); }
-        @Override public String step() { return UbuntuInfo.progress(gi()); }
+        @Override public String step() { return gi().progress(); }
 
         @Override public String error() { return gi().error(); }
 

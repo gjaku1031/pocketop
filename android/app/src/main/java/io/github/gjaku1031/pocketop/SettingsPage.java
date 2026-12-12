@@ -87,7 +87,7 @@ final class SettingsPage {
     record Option(String value, String label, boolean on) { }
 
     private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", UPDATE = "update", SKIP = "skip",
-            WIRELESS = "wireless", PAIR = "pair", TAILSCALE = "tailscale", PERMISSIONS = "permissions", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
+            WIRELESS = "wireless", PAIR = "pair", TAILSCALE = "tailscale", PERMISSIONS = "permissions", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
             /** 파일을 골라 부르는 줄: 줄의 이름이 곧 명령이다 */
             FONT_FILE = "font_import", THEME_FILE = "theme_import";
     /** 파일을 하나 골라 부르는 명령들 */
@@ -160,6 +160,7 @@ final class SettingsPage {
         out.add(new Row(notices.id, notices.kind, notices.label, null, Texts.get(R.string.settings_monitor_notices_sub), notices.on));
         out.add(new Row(PERMISSIONS, Kind.OPEN, Texts.get(R.string.settings_permissions),
                 c.missing.isEmpty() ? Texts.get(R.string.settings_permissions_ok) : Texts.get(R.string.settings_permissions_missing, String.join(", ", c.missing)), null, false));
+        out.add(new Row(GUIDE, Kind.OPEN, Texts.get(R.string.settings_guide), null, null, false));
     }
 
     /** 따름이면 지금 무엇으로 정해졌는지까지 보인다: 고르지 않아도 맞는지 알 수 있게 */
@@ -231,7 +232,7 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, SKIP, WIRELESS, TAILSCALE, PERMISSIONS, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, SKIP, WIRELESS, TAILSCALE, PERMISSIONS, GUIDE, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -254,6 +255,7 @@ final class SettingsPage {
             case WIRELESS: return Press.of(Press.What.WIRELESS);
             case TAILSCALE: return Press.of(Press.What.TAILSCALE);
             case PERMISSIONS: return Press.of(Press.What.PERMISSIONS);
+            case GUIDE: return Press.of(Press.What.GUIDE);
             default: return Press.of(r.kind == Kind.PICK ? Press.What.OPTIONS : Press.What.NONE);
         }
     }
