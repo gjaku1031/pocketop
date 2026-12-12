@@ -46,9 +46,16 @@ final class AdbPorts implements PacesetterFlow.Ports {
     /** 찾은 결과는 바뀔 때만 남긴다 (#456): 걸기·폰 셸·한 번 셸이 각자 AdbPorts 를 만들어도 한 곳에서 견준다 */
     private static final DiscoveryLog LOG = new DiscoveryLog();
 
+    /** 찾기는 프로세스에 하나씩: 안드로이드 14 전의 resolveService 는 앱에서 둘이 같이 부르면 하나가 실패한다 (FAILURE_ALREADY_ACTIVE) */
+    private static final Object SEARCH = new Object();
+
     /** 이 폰이 알리는 type 서비스의 포트들 */
-    @NotShown("찾은 것의 로그 줄")
     List<Integer> find(String type) {
+        synchronized (SEARCH) { return search(type); }
+    }
+
+    @NotShown("찾은 것의 로그 줄")
+    private List<Integer> search(String type) {
         List<Integer> ports = new ArrayList<>();
         if (nsd == null) return ports;
         List<String> seen = new ArrayList<>();
