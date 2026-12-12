@@ -167,8 +167,8 @@ public final class ConnectRaceMain {
         ServerSocket ss;
         try {
             ss = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
-            writePort(ss.getLocalPort());
-        } catch (IOException | ErrnoException | RuntimeException e) {
+            DoorAuth.writePort(ClipDoor.PORT_FILE, ss.getLocalPort());
+        } catch (IOException | RuntimeException e) {
             Log.w(TAG, "클립보드 문을 열지 못함", e);
             return "클립보드 문 못 엶";
         }
@@ -178,12 +178,12 @@ public final class ConnectRaceMain {
             while (true) {
                 try (Socket s = ss.accept()) {
                     // 토큰보다 먼저 상대의 uid: 다른 앱(옛 포트를 잡고 중계하는 것 포함)은 말을 섞기 전에 끊는다
-                    int uid = peerUid(s);
+                    int uid = DoorAuth.peerUid(s);
                     if (uid != deckUid) {
                         Log.w(TAG, "클립보드 문: 거절 — 상대 uid " + (uid < 0 ? "모름" : uid) + " 가 Deck(" + deckUid + ")이 아님");
                         continue;
                     }
-                    ClipDoor.Deadline d = new ClipDoor.Deadline(s, DOOR_AUTH_MS);
+                    DoorAuth.Deadline d = new DoorAuth.Deadline(s, DOOR_AUTH_MS);
                     // 글 내용은 쓰지 않는다: 바이트 수만 (#87)
                     Log.i(TAG, "클립보드 문: " + ClipDoor.serve(d.in(), s.getOutputStream(), token, clip, () -> d.extend(DOOR_TEXT_MS)));
                 } catch (Throwable e) {
@@ -195,27 +195,6 @@ public final class ConnectRaceMain {
         t.setDaemon(true);
         t.start();
         return "클립보드 문 " + where;
-    }
-
-    /** 받은 연결의 상대 쪽 소켓 uid (커널 표, 셸은 읽을 수 있다). 모르면 -1 */
-    private static int peerUid(Socket s) {
-        for (String f : new String[]{"/proc/net/tcp6", "/proc/net/tcp"}) {
-            try {
-                int uid = ClipDoor.peerUid(new String(Files.readAllBytes(new File(f).toPath()), StandardCharsets.UTF_8), s.getPort(), s.getLocalPort());
-                if (uid >= 0) return uid;
-            } catch (IOException | RuntimeException e) {
-                // 다음 표를 본다
-            }
-        }
-        return -1;
-    }
-
-    /** 포트를 옆 파일에 쓰고 이름을 바꾼다. 앱(Deck)이 읽게 0644 */
-    private static void writePort(int port) throws IOException, ErrnoException {
-        File f = new File(ClipDoor.PORT_FILE), tmp = new File(ClipDoor.PORT_FILE + ".tmp");
-        Files.write(tmp.toPath(), (port + "\n").getBytes(StandardCharsets.UTF_8));
-        Os.chmod(tmp.getPath(), 0644);
-        Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 
     // ================= stop · status =================

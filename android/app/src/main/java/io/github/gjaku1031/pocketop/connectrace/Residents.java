@@ -20,22 +20,25 @@ import java.util.List;
  * <li>인자가 다르면(목표를 바꿨거나 APK 가 새로 깔렸다) 나중에 뜬 쪽이 먼저 뜬 쪽을 내린다.</li>
  * </ul>
  * 먼저·나중은 {@code /proc/<pid>/stat} 의 시작 시각으로 본다 (pid 는 돌아서 다시 쓰인다).
+ * <p>
+ * 셸 uid 프로세스가 둘이다: 연결 순간 경주({@link ConnectRaceMain})와 입력 상주({@code shellinput.ShellInputMain}, ADR-0035).
+ * 종류마다 따로 하나씩 돈다: 찾을 때 진입 클래스 이름을 준다.
  */
-final class Residents {
+public final class Residents {
     private Residents() { }
 
     /** 셸 uid (AID_SHELL): 상주는 Deck 의 셸 권한(adb)으로만 뜬다 */
     static final int SHELL_UID = 2000;
 
     /** 상주 하나: args = 명령 줄에서 {@link ConnectRaceMain} 클래스 이름 뒤 ("run", 목표, 폴링, APK) */
-    record Proc(int pid, long startTicks, List<String> args) {
+    public record Proc(int pid, long startTicks, List<String> args) {
         boolean olderThan(Proc o) { return startTicks < o.startTicks || (startTicks == o.startTicks && pid < o.pid); }
     }
 
     /** 새로 뜬 내가 할 일: quit 이면 물러난다 (twin = 남는 상주의 pid), 아니면 kill 을 내리고 돈다 */
-    record Plan(boolean quit, int twin, List<Integer> kill) { }
+    public record Plan(boolean quit, int twin, List<Integer> kill) { }
 
-    static Plan plan(Proc self, List<Proc> others) {
+    public static Plan plan(Proc self, List<Proc> others) {
         List<Integer> kill = new ArrayList<>();
         Proc twin = null;
         for (Proc o : others) {
@@ -89,17 +92,22 @@ final class Residents {
     }
 
     /**
-     * {@code /proc/<pid>} 에서 읽은 것으로 판정한다: 셸 uid 가 app_process 로 띄웠고 명령 줄에 {@link ConnectRaceMain} 이 있으면
+     * {@code /proc/<pid>} 에서 읽은 것으로 판정한다: 셸 uid 가 app_process 로 띄웠고 명령 줄에 mainClass 가 있으면
      * 그 정보, 아니면 null.
      */
-    static Proc parse(int pid, byte[] cmdline, String status, String stat) {
+    static Proc parse(int pid, byte[] cmdline, String status, String stat, String mainClass) {
         if (!ownedBy(status, SHELL_UID) || !isAppProcess(cmdline)) return null;
-        List<String> args = argsAfter(cmdline, ConnectRaceMain.class.getName());
+        List<String> args = argsAfter(cmdline, mainClass);
         return args == null ? null : new Proc(pid, startTicks(stat), args);
     }
 
-    /** 지금 도는 상주들 ({@code run} 으로 뜬 것만, self 는 뺀다). 셸 uid 가 app_process 로 띄운 것만 센다 ({@link #parse}) */
-    static List<Proc> running(int self) {
+    /** 지금 도는 연결 순간 경주의 상주들 */
+    static List<Proc> running(int self) { return running(self, ConnectRaceMain.class.getName(), ConnectRaceMain.RUN); }
+
+    /**
+     * 지금 도는 mainClass 의 상주들 (첫 인자가 runVerb 인 것만, self 는 뺀다). 셸 uid 가 app_process 로 띄운 것만 센다 ({@link #parse})
+     */
+    public static List<Proc> running(int self, String mainClass, String runVerb) {
         List<Proc> out = new ArrayList<>();
         String[] names = new File("/proc").list();
         if (names == null) return out;
@@ -107,22 +115,24 @@ final class Residents {
             int pid;
             try { pid = Integer.parseInt(name); } catch (NumberFormatException e) { continue; }
             if (pid == self) continue;
-            Proc p = read(pid);
-            if (p != null && !p.args().isEmpty() && p.args().get(0).equals(ConnectRaceMain.RUN)) out.add(p);
+            Proc p = read(pid, mainClass);
+            if (p != null && !p.args().isEmpty() && p.args().get(0).equals(runVerb)) out.add(p);
         }
         return out;
     }
 
-    /** 그 pid 가 셸이 이 클래스로 띄운 프로세스(상주·stop·status)면 그 정보, 아니거나 못 읽으면 null */
-    static Proc read(int pid) {
+    static Proc read(int pid) { return read(pid, ConnectRaceMain.class.getName()); }
+
+    /** 그 pid 가 셸이 mainClass 로 띄운 프로세스(상주·stop·status)면 그 정보, 아니거나 못 읽으면 null */
+    public static Proc read(int pid, String mainClass) {
         try {
             String dir = "/proc/" + pid + "/";
             byte[] cmdline = Files.readAllBytes(new File(dir + "cmdline").toPath());
             // 싼 것부터: 거의 모든 프로세스가 여기서 빠진다
-            if (argsAfter(cmdline, ConnectRaceMain.class.getName()) == null) return null;
+            if (argsAfter(cmdline, mainClass) == null) return null;
             String status = new String(Files.readAllBytes(new File(dir + "status").toPath()), StandardCharsets.UTF_8);
             String stat = new String(Files.readAllBytes(new File(dir + "stat").toPath()), StandardCharsets.UTF_8);
-            return parse(pid, cmdline, status, stat);
+            return parse(pid, cmdline, status, stat, mainClass);
         } catch (IOException | RuntimeException e) {
             return null;   // 그새 끝났거나 읽지 못하는 프로세스
         }

@@ -1,0 +1,212 @@
+package io.github.gjaku1031.pocketop.connectrace;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+/**
+ * 셸 uid 프로세스가 여는 문에서 서로를 확인하는 법 (ADR-0030 결정 2, ADR-0035). 클립보드 문({@link ClipDoor})과 입력 문
+ * ({@code shellinput.InputDoor})이 같이 쓴다.
+ * <p>
+ * 문은 127.0.0.1 TCP 다: 셸 도메인의 유닉스 소켓에는 앱이 붙지 못한다 (AOSP sepolicy 의 connectto 는 adbd·자기 자신뿐).
+ * 127.0.0.1 에는 폰의 아무 앱이나 붙을 수 있어 세 가지로 막는다.
+ * <ol>
+ * <li>문 쪽은 말을 섞기 전에 상대 소켓의 uid 를 커널 표({@code /proc/net/tcp6}·{@code tcp})에서 본다 ({@link #peerUid}). 다른 앱이
+ *     문이 다시 뜨는 틈에 옛 포트를 잡고 앱과 새 문 사이에서 말을 그대로 옮겨도(중계) 새 문은 그 앱의 연결을 받지 않는다.</li>
+ * <li>양쪽이 비밀(앱이 만들어 시작 인자로 준 토큰)을 아는지 서로 확인한다 ({@link #serve}·{@link #join}):
+ *     문 → {@code <hello> <문 nonce>} · 앱 → {@code <앱 nonce> <HMAC(토큰, bind + "c" + 문 nonce)>} ·
+ *     문 → {@code <HMAC(토큰, bind + "s" + 앱 nonce)>}. 문이 죽은 뒤 그 포트를 다른 앱이 잡았으면 앱은 여기서 멈춘다.</li>
+ * <li>연결마다 전체 시한이 있다 ({@link Deadline}): 느리게 한 바이트씩 보내는 쪽이 문을 붙잡지 못한다.</li>
+ * </ol>
+ * 앱과 uid 가 같은 게스트는 1 을 지나고 토큰 파일도 읽을 수 있다. 막지 못한다 (ADR-0025 결과, ADR-0035).
+ * 안드로이드 클래스를 쓰지 않는다 (단위 시험이 스트림으로 돌린다).
+ */
+public final class DoorAuth {
+    private static final int NONCE_BYTES = 16, MAX_LINE = 256;
+
+    /** 확인이 안 된 까닭 */
+    public enum Refusal {
+        /** 상대가 토큰을 모른다 (문 쪽이 본 것) */
+        TOKEN,
+        /** 상대의 nonce 모양이 틀렸다 (문 쪽이 본 것) */
+        FORMAT,
+        /** 첫 줄이 이 문의 것이 아니다 (앱 쪽이 본 것) */
+        NOT_DOOR,
+        /** 문이라고 답한 쪽이 토큰을 모른다: 토큰이 다르거나 다른 것이 포트를 잡았다 (앱 쪽이 본 것) */
+        IMPOSTOR
+    }
+
+    private DoorAuth() { }
+
+    /** 새 토큰 (앱이 한 번 만들어 간직한다) */
+    public static String newToken() { return hex(random(32)); }
+
+    /**
+     * 문 쪽: 상대가 토큰을 아는지 확인하고 나도 증명한다. 됐으면 null.
+     * bind 는 HMAC 에 섞는 문의 이름이다: 한 문에서 엿본 증명을 다른 문에 쓰지 못한다 (클립보드 문은 처음부터 빈 글이었다)
+     */
+    public static Refusal serve(InputStream in, OutputStream out, String token, String hello, String bind) throws IOException {
+        String mine = hex(random(NONCE_BYTES));
+        writeLine(out, hello + " " + mine);
+        String[] a = readLine(in).split(" ");
+        if (a.length != 2 || !equal(a[1], mac(token, bind + "c" + mine))) return Refusal.TOKEN;
+        if (!a[0].matches("[0-9a-f]{" + NONCE_BYTES * 2 + "}")) return Refusal.FORMAT;
+        writeLine(out, mac(token, bind + "s" + a[0]));
+        return null;
+    }
+
+    /** 앱 쪽: 내가 토큰을 아는 것을 보이고 문도 아는지 확인한다. 됐으면 null. 확인 전에는 아무것도 보내지 않게 부른 쪽이 이 답을 본다 */
+    public static Refusal join(InputStream in, OutputStream out, String token, String hello, String bind) throws IOException {
+        String[] h = readLine(in).split(" ");
+        if (h.length != 2 || !h[0].equals(hello)) return Refusal.NOT_DOOR;
+        String mine = hex(random(NONCE_BYTES));
+        writeLine(out, mine + " " + mac(token, bind + "c" + h[1]));
+        return equal(readLine(in), mac(token, bind + "s" + mine)) ? null : Refusal.IMPOSTOR;
+    }
+
+    // ================= 상대의 uid =================
+    /**
+     * {@code /proc/net/tcp6}·{@code tcp} 글에서 한 연결의 상대 쪽 소켓의 uid. 상대 쪽 줄은 local 포트가 상대 포트이고 remote 포트가
+     * 내 포트인 줄이다 (둘 다 127.0.0.1 이라 포트로 가린다). 없으면 -1
+     */
+    public static int peerUid(String procNet, int peerPort, int myPort) {
+        for (String line : procNet.split("\n")) {
+            String[] f = line.trim().split("\\s+");
+            if (f.length < 8 || !f[0].endsWith(":")) continue;   // 머리 줄
+            try {
+                if (port(f[1]) == peerPort && port(f[2]) == myPort) return Integer.parseInt(f[7]);
+            } catch (NumberFormatException e) {
+                // 모양이 다른 줄은 건너뛴다
+            }
+        }
+        return -1;
+    }
+
+    /** 받은 연결의 상대 쪽 소켓 uid (커널 표, 셸은 읽을 수 있다). 모르면 -1 */
+    public static int peerUid(Socket s) {
+        for (String f : new String[]{"/proc/net/tcp6", "/proc/net/tcp"}) {
+            try {
+                int uid = peerUid(new String(Files.readAllBytes(new File(f).toPath()), StandardCharsets.UTF_8), s.getPort(), s.getLocalPort());
+                if (uid >= 0) return uid;
+            } catch (IOException | RuntimeException e) {
+                // 다음 표를 본다
+            }
+        }
+        return -1;
+    }
+
+    /** {@code 0100007F:1F90} 의 포트 (16진수) */
+    private static int port(String addr) {
+        int i = addr.lastIndexOf(':');
+        if (i < 0) throw new NumberFormatException(addr);
+        return Integer.parseInt(addr.substring(i + 1), 16);
+    }
+
+    // ================= 포트 파일 =================
+    /** 문의 포트를 옆 파일에 쓰고 이름을 바꾼다 (읽는 쪽이 반쪽을 보지 않게). 앱이 읽게 0644 */
+    public static void writePort(String file, int port) throws IOException {
+        Path tmp = new File(file + ".tmp").toPath();
+        Files.write(tmp, (port + "\n").getBytes(StandardCharsets.UTF_8));
+        Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
+        Files.move(tmp, new File(file).toPath(), StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** 포트 파일에서 읽은 포트. 파일이 없거나 숫자가 아니면 -1 */
+    public static int readPort(String file) {
+        try {
+            int port = Integer.parseInt(new String(Files.readAllBytes(new File(file).toPath()), StandardCharsets.UTF_8).trim());
+            return port > 0 && port < 65536 ? port : -1;
+        } catch (IOException | RuntimeException e) {
+            return -1;
+        }
+    }
+
+    // ================= 시한 =================
+    /**
+     * 연결 하나의 전체 시한. 읽을 때마다 남은 시간으로 소켓의 읽기 시한을 맞춰, 조금씩 보내며 버티는 쪽도 시한에 끊긴다.
+     * 인증 뒤에는 {@link #extend} 로 다음 일을 할 시간을 준다
+     */
+    public static final class Deadline {
+        private final Socket socket;
+        private volatile long end;
+
+        public Deadline(Socket socket, long ms) { this.socket = socket; extend(ms); }
+
+        /** 지금부터 ms 까지로 */
+        public void extend(long ms) { end = System.nanoTime() + ms * 1_000_000L; }
+
+        public InputStream in() throws IOException {
+            InputStream raw = socket.getInputStream();
+            return new InputStream() {
+                @Override public int read() throws IOException { arm(); return raw.read(); }
+                @Override public int read(byte[] b, int off, int len) throws IOException { arm(); return raw.read(b, off, len); }
+            };
+        }
+
+        private void arm() throws IOException {
+            long left = (end - System.nanoTime()) / 1_000_000L;
+            if (left <= 0) throw new SocketTimeoutException("door deadline passed");
+            socket.setSoTimeout((int) Math.min(Integer.MAX_VALUE, left));
+        }
+    }
+
+    // ================= 바탕 =================
+    static String mac(String token, String message) {
+        try {
+            Mac m = Mac.getInstance("HmacSHA256");
+            m.init(new SecretKeySpec(token.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return hex(m.doFinal(message.getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("no HmacSHA256", e);
+        }
+    }
+
+    /** 걸린 시간으로 맞는 글자 수가 드러나지 않게 */
+    private static boolean equal(String a, String b) {
+        return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static byte[] random(int n) {
+        byte[] b = new byte[n];
+        new SecureRandom().nextBytes(b);
+        return b;
+    }
+
+    static String hex(byte[] b) {
+        StringBuilder s = new StringBuilder(b.length * 2);
+        for (byte x : b) s.append(Character.forDigit((x >> 4) & 0xf, 16)).append(Character.forDigit(x & 0xf, 16));
+        return s.toString();
+    }
+
+    static void writeLine(OutputStream out, String line) throws IOException {
+        out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+        out.flush();
+    }
+
+    /** 줄 하나 (\n 앞까지). 상한을 넘거나 끝나면 IOException */
+    static String readLine(InputStream in) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        while (true) {
+            int c = in.read();
+            if (c < 0) throw new IOException("stream ended mid-line");
+            if (c == '\n') return b.toString(StandardCharsets.UTF_8.name());
+            if (b.size() >= MAX_LINE) throw new IOException("line too long");
+            b.write(c);
+        }
+    }
+}

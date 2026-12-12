@@ -112,31 +112,31 @@ class ResidentsTest {
     static byte[] resident(String argv0) { return cmdline(argv0, "/system/bin", MAIN, "run", "120", "1000", A.get(3)); }
 
     @Test void 셸이_app_process_로_띄운_것은_상주다() {
-        assertEquals(proc(4321, 987654, A), Residents.parse(4321, resident("app_process"), status(2000, 2000), STAT));
-        assertEquals(A, Residents.parse(4321, resident("/system/bin/app_process64"), status(2000, 2000), STAT).args());
-        assertEquals(List.of("status"), Residents.parse(7, cmdline("app_process", "/system/bin", MAIN, "status"), status(2000, 2000), STAT).args());
+        assertEquals(proc(4321, 987654, A), Residents.parse(4321, resident("app_process"), status(2000, 2000), STAT, MAIN));
+        assertEquals(A, Residents.parse(4321, resident("/system/bin/app_process64"), status(2000, 2000), STAT, MAIN).args());
+        assertEquals(List.of("status"), Residents.parse(7, cmdline("app_process", "/system/bin", MAIN, "status"), status(2000, 2000), STAT, MAIN).args());
     }
 
     @Test void 남의_uid_가_같은_명령_줄로_띄운_것은_세지_않는다() {
         // 폰의 다른 앱(uid 10xxx)이 상주와 똑같은 명령 줄로 프로세스를 띄웠다: 진짜 상주가 이것 때문에 물러나면 안 된다
-        assertNull(Residents.parse(4321, resident("app_process"), status(10234, 10234), STAT));
-        assertNull(Residents.parse(4321, resident("app_process"), status(0, 0), STAT));
-        assertNull(Residents.parse(4321, resident("app_process"), status(10234, 2000), STAT), "실제 uid 도 셸이어야");
-        assertNull(Residents.parse(4321, resident("app_process"), status(2000, 10234), STAT));
+        assertNull(Residents.parse(4321, resident("app_process"), status(10234, 10234), STAT, MAIN));
+        assertNull(Residents.parse(4321, resident("app_process"), status(0, 0), STAT, MAIN));
+        assertNull(Residents.parse(4321, resident("app_process"), status(10234, 2000), STAT, MAIN), "실제 uid 도 셸이어야");
+        assertNull(Residents.parse(4321, resident("app_process"), status(2000, 10234), STAT, MAIN));
     }
 
     @Test void status_를_못_읽었으면_세지_않는다() {
-        assertNull(Residents.parse(4321, resident("app_process"), "", STAT));
-        assertNull(Residents.parse(4321, resident("app_process"), "Name:\tapp_process\nUid:\t2000\n", STAT));
+        assertNull(Residents.parse(4321, resident("app_process"), "", STAT, MAIN));
+        assertNull(Residents.parse(4321, resident("app_process"), "Name:\tapp_process\nUid:\t2000\n", STAT, MAIN));
         assertFalse(Residents.ownedBy("Uid:\t20000\t20000\t20000\t20000\n", 2000), "앞자리만 같은 uid");
         assertTrue(Residents.ownedBy("Uid:\t2000\t2000\t2000\t2000\n", 2000));
     }
 
     @Test void app_process_로_띄운_것이_아니면_세지_않는다() {
-        assertNull(Residents.parse(4321, resident("sh"), status(2000, 2000), STAT));
-        assertNull(Residents.parse(4321, resident("/data/local/tmp/app_process_fake"), status(2000, 2000), STAT));
-        assertNull(Residents.parse(4321, cmdline("app_process", "/system/bin", "com.other.Main", "run"), status(2000, 2000), STAT));
-        assertNull(Residents.parse(4321, new byte[0], status(2000, 2000), STAT));
+        assertNull(Residents.parse(4321, resident("sh"), status(2000, 2000), STAT, MAIN));
+        assertNull(Residents.parse(4321, resident("/data/local/tmp/app_process_fake"), status(2000, 2000), STAT, MAIN));
+        assertNull(Residents.parse(4321, cmdline("app_process", "/system/bin", "com.other.Main", "run"), status(2000, 2000), STAT, MAIN));
+        assertNull(Residents.parse(4321, new byte[0], status(2000, 2000), STAT, MAIN));
         assertTrue(Residents.isAppProcess(cmdline("app_process32")));
         assertFalse(Residents.isAppProcess(cmdline(MAIN, "app_process")));
     }

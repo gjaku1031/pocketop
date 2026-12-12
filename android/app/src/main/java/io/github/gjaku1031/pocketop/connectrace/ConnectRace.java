@@ -91,7 +91,7 @@ public final class ConnectRace {
     public synchronized String clipToken() {
         String t = prefs.getString(CLIP_TOKEN, null);
         if (t == null) {
-            t = ClipDoor.newToken();
+            t = DoorAuth.newToken();
             // 디스크에 쓰기 전에 죽으면 다음에 새 토큰을 만들고, 인자가 달라진 새 상주가 옛것을 갈아 치운다
             prefs.edit().putString(CLIP_TOKEN, t).apply();
         }

@@ -41,7 +41,7 @@ class ClipDoorTest {
     }
 
     @Test void 토큰이_맞으면_글이_그대로_간다() throws Exception {
-        String token = ClipDoor.newToken();
+        String token = DoorAuth.newToken();
         String[] r = exchange(token, token, "한글 😀 line\nend", setter);
         assertNull(r[0]);
         assertEquals("넣음 " + "한글 😀 line\nend".getBytes("UTF-8").length + "바이트", r[1]);
@@ -49,21 +49,21 @@ class ClipDoorTest {
     }
 
     @Test void 토큰을_모르는_앱은_넣지_못한다() throws Exception {
-        String[] r = exchange(ClipDoor.newToken(), ClipDoor.newToken(), "남의 글", setter);
+        String[] r = exchange(DoorAuth.newToken(), DoorAuth.newToken(), "남의 글", setter);
         assertEquals("거절: 토큰이 맞지 않음", r[1]);
         assertTrue(r[0].startsWith("IOException"), r[0]);   // 상주가 끊는다
         assertEquals(List.of(), put);
     }
 
     @Test void 상주가_넣지_못하면_까닭이_Deck_에_온다() throws Exception {
-        String token = ClipDoor.newToken();
+        String token = DoorAuth.newToken();
         String[] r = exchange(token, token, "글", t -> "setPrimaryClip 이 SecurityException 를 던짐");
         assertEquals("상주가 넣지 못함: setPrimaryClip 이 SecurityException 를 던짐", r[0]);
     }
 
     @Test void 상주를_흉내내는_것에는_글을_보내지_않는다() throws Exception {
         // 상주가 죽은 뒤 그 포트를 다른 앱이 잡았다: 토큰을 모르니 증명을 못 하고, Deck 은 길이·글을 보내지 않는다
-        String token = ClipDoor.newToken();
+        String token = DoorAuth.newToken();
         java.io.ByteArrayOutputStream sent = new java.io.ByteArrayOutputStream();
         InputStream fake = new java.io.ByteArrayInputStream(
                 ("DECKCLIP1 00112233445566778899aabbccddeeff\n" + "0".repeat(64) + "\n").getBytes("UTF-8"));
@@ -84,7 +84,7 @@ class ClipDoorTest {
         try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             CompletableFuture<String> server = CompletableFuture.supplyAsync(() -> {
                 try (Socket c = ss.accept()) {
-                    ClipDoor.Deadline d = new ClipDoor.Deadline(c, 1000);
+                    DoorAuth.Deadline d = new DoorAuth.Deadline(c, 1000);
                     return ClipDoor.serve(d.in(), c.getOutputStream(), token, setter, () -> d.extend(1000));
                 } catch (IOException e) { return "IOException " + e.getClass().getSimpleName(); }
             });
@@ -104,19 +104,19 @@ class ClipDoorTest {
 
     @Test void 예전_연결의_증명을_다시_보내도_받지_않는다() throws Exception {
         // 재생: 지난 연결에서 엿본 Deck 의 증명 줄은 그 연결의 상주 nonce 에 묶여 있다
-        String token = ClipDoor.newToken();
-        String old = "00112233445566778899aabbccddeeff " + ClipDoor.mac(token, "c" + "ffeeddccbbaa99887766554433221100");
+        String token = DoorAuth.newToken();
+        String old = "00112233445566778899aabbccddeeff " + DoorAuth.mac(token, "c" + "ffeeddccbbaa99887766554433221100");
         String r = serveAgainst(token, (in, out) -> { in.readLine(); line(out, old); in.readLine(); });
         assertEquals("거절: 토큰이 맞지 않음", r);
         assertEquals(List.of(), put);
     }
 
     @Test void 인증_뒤_이상한_길이는_넣지_않는다() throws Exception {
-        String token = ClipDoor.newToken();
+        String token = DoorAuth.newToken();
         for (String len : new String[]{"abc", "-5", String.valueOf(ClipDoor.MAX_BYTES + 1)}) {
             String r = serveAgainst(token, (in, out) -> {
                 String nonce = in.readLine().split(" ")[1];
-                line(out, "00112233445566778899aabbccddeeff " + ClipDoor.mac(token, "c" + nonce));
+                line(out, "00112233445566778899aabbccddeeff " + DoorAuth.mac(token, "c" + nonce));
                 in.readLine();
                 line(out, len);
                 in.readLine();
@@ -128,7 +128,7 @@ class ClipDoorTest {
 
     @Test void 느리게_보내는_쪽은_인증_시한에_끊긴다() throws Exception {
         // 한 바이트씩 0.3초마다: 읽을 때마다의 시한(소켓 timeout)으로는 끊기지 않지만 전체 시한(1초)에 끊긴다
-        String token = ClipDoor.newToken();
+        String token = DoorAuth.newToken();
         long t0 = System.nanoTime();
         String r = serveAgainst(token, (in, out) -> {
             in.readLine();
@@ -146,9 +146,9 @@ class ClipDoorTest {
                 + "   0: 0000000000000000FFFF00000100007F:9C40 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000  2000        0 1 1\n"
                 + "   1: 0000000000000000FFFF00000100007F:9C40 0000000000000000FFFF00000100007F:D431 01 00000000:00000000 00:00000000 00000000  2000        0 2 1\n"
                 + "   2: 0000000000000000FFFF00000100007F:D431 0000000000000000FFFF00000100007F:9C40 01 00000000:00000000 00:00000000 00000000 10051        0 3 1\n";
-        assertEquals(10051, ClipDoor.peerUid(t, 54321, 40000));
-        assertEquals(-1, ClipDoor.peerUid(t, 11111, 40000));
-        assertEquals(-1, ClipDoor.peerUid("", 54321, 40000));
+        assertEquals(10051, DoorAuth.peerUid(t, 54321, 40000));
+        assertEquals(-1, DoorAuth.peerUid(t, 11111, 40000));
+        assertEquals(-1, DoorAuth.peerUid("", 54321, 40000));
     }
 
     @Test void 너무_큰_글은_문을_쓰지_않는다() throws IOException {
