@@ -135,7 +135,8 @@ class UpdateTest(EngineBase):
         books = ledger()
         after = dict(world(books=False), **{"ledger packages.json": books["packages.json"]})
         self.assertEqual({}, {k: (fresh.get(k), after.get(k)) for k in set(fresh) | set(after) if fresh.get(k) != after.get(k)}, "(새로 깐 것, 올린 것) " + why)
-        self.assertEqual((None, None), (books["commit.json"], books["leftovers.json"] or None), why)
+        # 남긴 파일의 장부에는 같은 컨테이너에서 먼저 돈 시험의 확장이 남아 있을 수 있다
+        self.assertEqual((None, None), (books["commit.json"], (books["leftovers.json"] or {}).get("t-u")), why)
         self.assertEqual(["/backup/t-u+1.1.0"], list(books["backup"]), why)
         rec = books["t-u.json"]
         self.assertEqual(("installed", "1.1.0"), (rec["state"], rec["version"]), why)

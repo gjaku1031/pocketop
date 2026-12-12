@@ -1,5 +1,5 @@
 #!/bin/bash
-# 확장 엔진 시험 (#33): 버리는 우분투 26.04 컨테이너에서 진짜 apt·dpkg 로 깔고 지워 본다 (tools/rootfs/ext_engine_test.py, 6분쯤).
+# 확장 엔진 시험 (#33, #36): 버리는 우분투 26.04 컨테이너에서 진짜 apt·dpkg 로 깔고 올리고 지워 본다 (같은 폴더의 ext_engine_test.py·ext_engine_update_test.py, 15분쯤).
 # 컨테이너는 사용자 네임스페이스 + chroot 다 (sudo·Docker 없이, tools/guest-bin/cross-run.sh). 게스트처럼 계정이 root 하나뿐이다.
 # 사용자 네임스페이스를 막아 둔 기계에서는 docker 로 돈다. 아키텍처는 이 기계의 것이다 (aarch64 면 게스트와 같은 arm64, CI 의 x64 runner 면 amd64).
 # 처음 한 번은 우분투 base 를 받아 python3 을 깐다 (~/.cache/pocketop-ext-test/<이 파일의 해시>/, 150 MB, 1분쯤). 시험 자체는 네트워크를 쓰지 않는다.
