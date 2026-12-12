@@ -37,7 +37,7 @@ fi
 
 id=pocketop-test-$(date +%s)-$$-$RANDOM
 tmp=$(mktemp -d); running=
-# shellcheck disable=SC2329  # trap 이 부른다
+# shellcheck disable=SC2317,SC2329  # trap 이 부른다 (번호는 shellcheck 판마다 다르다)
 cleanup() {
   # Ctrl+C 로 끊으면 그쪽 빌드도 멈춘다 (ssh 가 끊겨도 WSL 안의 프로세스는 남는다)
   [ -z "$running" ] || in_wsl "pkill -f $id.sh" > /dev/null 2>&1 || true
