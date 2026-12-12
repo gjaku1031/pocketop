@@ -51,7 +51,7 @@ pick_device; need_free
 
 tmp=$(mktemp -d) sent='' far=/data/local/tmp/pocketop-sound
 GUEST=files/.wayland-rt/pocketop-sound.wav   # 게스트의 /run/deck
-# shellcheck disable=SC2329  # trap 이 부른다
+# shellcheck disable=SC2317,SC2329  # trap 이 부른다 (번호는 shellcheck 판마다 다르다)
 cleanup() {
   set +e
   # 녹음이 먼저다: 이 컴퓨터가 어떻게 끝나도 마이크가 켜진 채 남지 않는다 (폰에서도 정한 초에 스스로 끝난다)
