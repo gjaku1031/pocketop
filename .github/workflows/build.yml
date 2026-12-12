@@ -205,6 +205,10 @@ jobs:
       - name: 바탕 터미널 시험
         run: bash tools/rootfs/desktop-term-test.sh
 
+      # 앱의 소켓에 붙는 게스트 명령 (deck-mcp 의 토큰, 확장의 부탁)을 가짜 앱과 (몇 초, #70)
+      - name: 확장의 부탁 시험
+        run: python3 tools/rootfs/ext-ask-test.py
+
   # 확장 엔진(#33, guest/rootfs/usr/local/lib/deck/ext_engine.py): 버리는 우분투 26.04 컨테이너에서 진짜 apt·dpkg 로 깔고 지워 본다.
   # 예제 확장을 깔고 지운 뒤 패키지 집합과 파일이 전과 같은지, 사용자가 고친 파일, apt·스크립트 실패, 그만두기, 단계마다 죽이기, 같이 쓰는 패키지,
   # 그리고 리뷰(PR #92)의 재현: 판이 올라간 패키지의 파일, 링크 너머, 한 선언의 실패, 잘린 패키지 목록.
