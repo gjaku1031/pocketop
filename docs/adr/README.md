@@ -36,5 +36,6 @@
 | [0039](0039-two-channels-release-builds.md) | 안정판과 개발판은 둘 다 release 종류로 | 채택 |
 | [0040](0040-keyboard-layout-from-glyphs-kwin-only.md) | 키보드 배열: 글자를 읽어 알아내고 데스크탑의 KWin 에만 | 채택 |
 | [0043](0043-setup-guide-chains-existing-parts.md) | 설치 가이드: 누구에게 뜨는지, 알림을 묻는 때 | 채택 |
+| [0044](0044-setup-guide-wireless-before-desktop.md) | 설치 가이드: 데스크탑 앞의 무선 디버깅, 자동 켜기 | 채택 |
 
 새 ADR 은 빈 번호 가운데 가장 큰 것 다음을 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.

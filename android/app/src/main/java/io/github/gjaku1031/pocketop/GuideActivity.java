@@ -1,28 +1,40 @@
 package io.github.gjaku1031.pocketop;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.util.Log;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.capability.Capabilities;
+import io.github.gjaku1031.pocketop.capability.Capability;
+import io.github.gjaku1031.pocketop.capability.DexWatch;
+import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.GuestManifest;
 import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.media.MediaPermission;
+import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
+import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant;
+import io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
+import io.github.gjaku1031.pocketop.setup.DesktopStep;
 import io.github.gjaku1031.pocketop.setup.Guide;
 import io.github.gjaku1031.pocketop.setup.GuideViews;
 import io.github.gjaku1031.pocketop.setup.PermissionRows;
 import io.github.gjaku1031.pocketop.setup.UbuntuStep;
+import io.github.gjaku1031.pocketop.setup.WirelessStep;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
 
@@ -30,14 +42,16 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * 설치 가이드의 화면 (#24, ADR-0043). 차례는 {@link Guide} 가 정하고, 단계마다의 일은 있던 것을 부른다: 권한은 {@link PermissionRows},
- * 우분투는 {@link GuestInstall}, 복원은 폰 덱. 나가도 설치는 이어지고, 앱을 다시 열면 하던 단계에서 뜬다.
+ * 설치 가이드의 화면 (#24·#26, ADR-0043·0044). 차례는 {@link Guide} 가 정하고, 단계마다의 일은 있던 것을 부른다: 권한은 {@link PermissionRows},
+ * 우분투와 데스크탑은 {@link GuestInstall}, 페어링은 {@link MonitorPacesetter}, 복원은 폰 덱. 나가도 설치는 이어지고, 앱을 다시 열면 하던 단계에서 뜬다.
  */
 public class GuideActivity extends Activity {
     /** '백업에서 가져오기' 를 골랐다: 파일 창과 비밀번호 창이 있는 {@link DeckActivity} 가 이어서 한다 */
     static final int RESULT_RESTORE = RESULT_FIRST_USER;
     /** 진행은 받는 바이트마다 온다 (ms) */
     private static final long REDRAW_MS = 500;
+    /** 무선 디버깅 단계를 다시 읽는 사이 (ms). 보이는 것이 여섯 군데서 오고 그중 권한과 개발자 옵션은 바뀌어도 알려 주지 않는다 */
+    private static final long LOOK_MS = 1000;
 
     private Guide guide;
     private GuestInstall installer;
@@ -48,17 +62,21 @@ public class GuideActivity extends Activity {
     private boolean again;
     /** 모바일 데이터로 받을지 묻고 있다 */
     private boolean askingMetered;
-    /** 우분투 단계의 진행 줄 (그 화면일 때만) */
+    /** 우분투·데스크탑 단계의 진행 줄 (도는 동안만) */
     private TextView doing;
     private ProgressBar bar;
     /** 지금 화면에 멈추기 단추가 있다 */
     private boolean stoppableDrawn;
+    /** 무선 디버깅 단계에 그려 둔 것 */
+    private Wireless wirelessDrawn;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable redraw = this::progressed;
     private final GuestInstall.Listener installing = () -> {
         if (!main.hasCallbacks(redraw)) main.postDelayed(redraw, REDRAW_MS);
     };
+    /** 달라졌을 때만 그린다: 통째로 다시 그리면 누르던 단추가 사라진다 */
+    private final Runnable lookAgain = () -> { if (wirelessLook().equals(wirelessDrawn)) watchWireless(); else draw(); };
     private final Consumer<String> settings = key -> { if (key.equals(DeckSettings.LANGUAGE)) draw(); };
 
     @Override protected void onCreate(Bundle b) {
@@ -68,7 +86,7 @@ public class GuideActivity extends Activity {
         views = new GuideViews(this);
         page = GuideViews.page(this);
         again = !guide.pending();
-        now = again ? Guide.steps().get(0) : guide.step();
+        now = again ? guide.steps().get(0) : guide.step();
         Log.i(DeckActivity.TAG, "설치 가이드: " + now + (again ? " (다시 보기)" : ""));
     }
 
@@ -81,6 +99,7 @@ public class GuideActivity extends Activity {
     @Override protected void onStop() {
         installer.removeListener(installing);
         main.removeCallbacks(redraw);
+        main.removeCallbacks(lookAgain);
         SettingEffects.of(this).removeObserver(settings);
         super.onStop();
     }
@@ -108,7 +127,7 @@ public class GuideActivity extends Activity {
 
     private void next() {
         if (now == Guide.Step.PERMISSIONS) askNotices();   // 단추를 누르지 않고 넘어가도 여기서 채널을 만든다: 뒤의 설치 진행이 알림에 뜬다
-        Guide.Step to = Guide.after(now);
+        Guide.Step to = guide.after(now);
         if (to != null) { go(to); return; }
         if (!again) guide.finish();
         finish();
@@ -116,7 +135,7 @@ public class GuideActivity extends Activity {
 
     /** 나가면 홈이고, 마치지 않았으면 앱을 다시 열 때 이 단계에서 뜬다 */
     @Override public void onBackPressed() {
-        Guide.Step to = Guide.before(now);
+        Guide.Step to = guide.before(now);
         if (to != null) go(to); else leave();
     }
 
@@ -139,9 +158,10 @@ public class GuideActivity extends Activity {
         page.buttons().removeAllViews();
         doing = null;
         bar = null;
-        List<Guide.Step> steps = Guide.steps();
+        main.removeCallbacks(lookAgain);
+        List<Guide.Step> steps = guide.steps();
         page.title().setText(Texts.get(R.string.guide_title, steps.indexOf(now) + 1, steps.size(), title(now)));
-        if (Guide.before(now) != null) button(Texts.get(R.string.guide_back), Theme.SURFACE0, Theme.TEXT, this::onBackPressed);
+        if (guide.before(now) != null) button(Texts.get(R.string.guide_back), Theme.SURFACE0, Theme.TEXT, this::onBackPressed);
         switch (now) {
             case DEVICE: device(body); break;
             case PERMISSIONS:
@@ -154,6 +174,10 @@ public class GuideActivity extends Activity {
                 nextButton(R.string.guide_next);
                 break;
             case UBUNTU: ubuntu(); break;
+            case DEX: dex(); break;
+            case WIRELESS: wireless(); break;
+            case DESKTOP: desktop(); break;
+            case EXTRAS: extras(); break;
         }
     }
 
@@ -162,6 +186,10 @@ public class GuideActivity extends Activity {
             case DEVICE: return Texts.get(R.string.guide_device);
             case PERMISSIONS: return Texts.get(R.string.setup_title);
             case CRASH_REPORT: return Texts.get(R.string.guide_crash);
+            case DEX: return Texts.get(R.string.guide_dex);
+            case WIRELESS: return Texts.get(R.string.home_wireless);
+            case DESKTOP: return Texts.get(R.string.home_desktop);
+            case EXTRAS: return Texts.get(R.string.guide_extras);
             default: return Texts.get(R.string.settings_group_ubuntu);
         }
     }
@@ -192,14 +220,16 @@ public class GuideActivity extends Activity {
     // ================= 우분투 =================
     private UbuntuStep look() {
         GuestState g = GuestState.read();
-        return UbuntuStep.of(GuestWork.PROCESS.now() != null, installer.replaces(), g.stage1Done(), g.stage1Interrupted(), installer.freeBytes(), GuestManifest.STAGE1_FREE);
+        // 데스크탑은 다음 단계의 일이다: 까는 동안 돌아와도 우분투는 다 된 것으로 보인다
+        boolean desktop = installer.running() && installer.job() == GuestInstall.Job.DESKTOP;
+        return UbuntuStep.of(GuestWork.PROCESS.now() != null && !desktop, installer.replaces(), g.stage1Done(), g.stage1Interrupted(), installer.freeBytes(), GuestManifest.STAGE1_FREE);
     }
 
     private void ubuntu() {
         UbuntuStep look = look();
         if (look == UbuntuStep.READY) {
             para(Texts.get(R.string.guide_ubuntu_ready));
-            nextButton(R.string.guide_finish);
+            nextButton(R.string.guide_next);
             return;
         }
         para(Texts.get(R.string.guide_ubuntu_intro));
@@ -210,14 +240,9 @@ public class GuideActivity extends Activity {
             return;
         }
         String failed = installer.error() != null ? installer.error() : ((DeckApp) getApplication()).backups().failed();
-        if (failed != null) page.body().addView(views.text(Texts.get(R.string.guide_ubuntu_failed, failed), 15, Theme.YELLOW, true));
+        if (failed != null) warn(Texts.get(R.string.guide_ubuntu_failed, failed));
         GuestInstall.Job job = look == UbuntuStep.CONTINUE ? GuestInstall.Job.REFRESH : GuestInstall.Job.BASE;
-        if (askingMetered && look != UbuntuStep.SHORT) {
-            para(Texts.get(R.string.guide_metered, size(GuestManifest.STAGE1_DOWNLOAD)));
-            pill(R.string.guide_metered_yes, true, () -> { guide.agreeMetered(); start(job); });
-            pill(R.string.guide_metered_no, false, () -> { askingMetered = false; draw(); });
-            return;
-        }
+        if (askingMetered && look != UbuntuStep.SHORT) { askMetered(GuestManifest.STAGE1_DOWNLOAD, job); return; }
         if (look == UbuntuStep.CONTINUE) {
             para(Texts.get(R.string.guide_ubuntu_cut));
             pill(R.string.guide_ubuntu_continue, true, () -> start(job));
@@ -225,15 +250,21 @@ public class GuideActivity extends Activity {
         }
         para(Texts.get(R.string.guide_ubuntu_space, size(GuestManifest.STAGE1_FREE), size(installer.freeBytes()), size(GuestManifest.STAGE1_DOWNLOAD)));
         if (look == UbuntuStep.SHORT)
-            page.body().addView(views.text(Texts.get(R.string.guide_ubuntu_short, size(GuestManifest.STAGE1_FREE - installer.freeBytes())), 15, Theme.YELLOW, true));
+            warn(Texts.get(R.string.guide_ubuntu_short, size(GuestManifest.STAGE1_FREE - installer.freeBytes())));
         pill(R.string.job_name_base, true, look == UbuntuStep.SHORT ? null : () -> start(job));
         para(Texts.get(R.string.guide_restore_text));
         pill(R.string.guide_restore, false, this::restore);
     }
 
+    private void askMetered(long download, GuestInstall.Job job) {
+        para(Texts.get(R.string.guide_metered, size(download)));
+        pill(R.string.guide_metered_yes, true, () -> { guide.agreeMetered(now); start(job); });
+        pill(R.string.guide_metered_no, false, () -> { askingMetered = false; draw(); });
+    }
+
     private void start(GuestInstall.Job job) {
         // 끊긴 마무리도 패키지를 받는다
-        if (!guide.meteredAgreed() && getSystemService(ConnectivityManager.class).isActiveNetworkMetered()) {
+        if (!guide.meteredAgreed(now) && getSystemService(ConnectivityManager.class).isActiveNetworkMetered()) {
             askingMetered = true;
             draw();
             return;
@@ -260,7 +291,9 @@ public class GuideActivity extends Activity {
         para(Texts.get(R.string.guide_ubuntu_leave));
         stoppableDrawn = installer.replaceStoppable();
         if (stoppableDrawn) pill(R.string.settings_ubuntu_stop, false, () -> { installer.cancelReplace(); draw(); });
-        button(Texts.get(R.string.guide_home), Theme.BLUE, Theme.CRUST, this::leave);
+        // 데스크탑 뒤의 단계는 설치를 기다리지 않는다
+        if (now == Guide.Step.DESKTOP) nextButton(R.string.guide_next);
+        else button(Texts.get(R.string.guide_home), Theme.BLUE, Theme.CRUST, this::leave);
         fill();
     }
 
@@ -275,12 +308,193 @@ public class GuideActivity extends Activity {
 
     /** 멈출 수 있는지까지 그대로면 줄만 고친다: 통째로 다시 그리면 누르던 단추가 사라진다 */
     private void progressed() {
-        if (now != Guide.Step.UBUNTU) return;
-        if (doing == null || look() != UbuntuStep.WORKING || installer.replaceStoppable() != stoppableDrawn) draw();
+        if (now != Guide.Step.UBUNTU && now != Guide.Step.DESKTOP) return;
+        boolean working = now == Guide.Step.UBUNTU ? look() == UbuntuStep.WORKING : desktopLook() == DesktopStep.WORKING;
+        if (doing == null && !working) return;
+        if (doing == null || !working || installer.replaceStoppable() != stoppableDrawn) draw();
         else fill();
     }
 
+    // ================= DeX · 무선 디버깅 · 데스크탑 (#26) =================
+    private void dex() {
+        para(Texts.get(R.string.guide_dex_intro));
+        if (DexWatch.on(this)) warn(Texts.get(R.string.guide_dex_on));
+        page.body().addView(views.picture(line(R.string.guide_dex_devices, R.string.guide_tap), line(R.string.guide_dex_row, R.string.guide_tap),
+                line(R.string.guide_dex_auto, R.string.guide_tap_off)));
+        pill(R.string.guide_open_settings, true, () -> open(DexWatch.settings()));
+        para(Texts.get(R.string.guide_dex_done));
+        nextButton(R.string.guide_next);
+    }
+
+    /**
+     * 무선 디버깅 단계가 읽는 것 모두.
+     * @param detail  페어링 일꾼의 마지막 설명 (실패한 까닭)
+     * @param on      폰의 무선 디버깅이 켜져 있다
+     * @param limited 자식 프로세스 한도가 아직 있다
+     * @param granted 재부팅 뒤 무선 디버깅을 다시 켤 권한을 받았다
+     */
+    private record Wireless(WirelessStep step, PacesetterStatus pacer, String detail, boolean on, boolean limited, boolean granted) { }
+
+    private Wireless wirelessLook() {
+        MonitorPacesetter p = MonitorPacesetter.of(this);
+        WirelessStep step = WirelessStep.of(new WirelessStep.Phone(!Capabilities.of(this).table().get(Capability.WIRELESS_DEBUGGING).no(), DeckSettings.wirelessUse(this),
+                p.pairing() == MonitorPacesetter.Pairing.PAIRED, GuestState.read().stage1Done(), PermissionRows.notificationsOn(this),
+                Settings.Global.getInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1, p.status()));
+        return new Wireless(step, p.status(), p.detail(), WirelessDebugging.on(this), ChildProcessLimitKeeper.of(this).status().limited(),
+                checkSelfPermission(SecureSettingsGrant.PERMISSION) == PackageManager.PERMISSION_GRANTED);
+    }
+
+    private void watchWireless() {
+        main.removeCallbacks(lookAgain);
+        main.postDelayed(lookAgain, LOOK_MS);
+    }
+
+    private void wireless() {
+        Wireless look = wirelessLook();
+        wirelessDrawn = look;
+        watchWireless();
+        para(Texts.get(R.string.guide_wireless_intro));
+        switch (look.step) {
+            case IMPOSSIBLE: warn(Capabilities.of(this).table().get(Capability.WIRELESS_DEBUGGING).why()); break;
+            case NOT_USED:
+                warn(PacesetterStatus.NOT_USED.message());
+                pill(R.string.setting_wireless_use, true, this::useWireless);
+                break;
+            case DONE: wirelessDone(look); return;
+            case NO_UBUNTU: warn(PacesetterStatus.NO_GUEST.message()); break;
+            case PREPARING: para(PacesetterStatus.INSTALLING.message()); break;
+            case NO_NOTICES:
+                warn(Texts.get(R.string.guide_wireless_notices));
+                pill(R.string.guide_wireless_notices_open, true, () -> open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));
+                break;
+            case DEVELOPER: developer(); break;
+            case CODE:
+                pairing(look);
+                if (look.detail.isEmpty()) pill(R.string.guide_pair_again, false, this::pair);   // 코드를 받아 페어링하는 동안은 다시 시작할 수 없다
+                break;
+            case PAIR:
+                pairing(look);
+                pill(R.string.settings_pair, true, this::pair);
+                break;
+        }
+        para(Texts.get(R.string.guide_wireless_skip_text));
+        button(Texts.get(R.string.guide_skip), Theme.SURFACE0, Theme.TEXT, this::next);
+    }
+
+    private void wirelessDone(Wireless look) {
+        body(views.heading(Texts.get(R.string.settings_pair_done)));
+        if (look.limited) {
+            if (look.on) para(Texts.get(R.string.guide_wireless_limit_wait));
+            else warn(PacesetterStatus.WIRELESS_OFF.message());
+        } else para(Texts.get(R.string.guide_wireless_limit_ok));
+        para(Texts.get(look.granted ? R.string.guide_wireless_return_ok : R.string.guide_wireless_return_wait));
+        if (!look.on) pill(R.string.guide_open_developer, false, () -> MonitorPacesetter.of(this).openWirelessDebugging());
+        nextButton(R.string.guide_next);
+    }
+
+    private void developer() {
+        para(Texts.get(R.string.guide_developer_text));
+        GuideViews.Line build = line(R.string.guide_developer_build, R.string.guide_developer_tap);
+        // 삼성만 한 칸 더 들어간다
+        page.body().addView(Build.MANUFACTURER.equalsIgnoreCase("samsung") ? views.picture(line(R.string.guide_developer_software, R.string.guide_tap), build) : views.picture(build));
+        pill(R.string.guide_developer_open, true, () -> open(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)));
+    }
+
+    private void pairing(Wireless look) {
+        // 실패한 까닭은 일꾼이 쥔다. 알림에도 같은 글이 있다
+        boolean failed = look.pacer == PacesetterStatus.NOT_PAIRED || look.pacer == PacesetterStatus.FAILED;
+        if (failed && !look.detail.isEmpty()) warn(look.detail);
+        else if (look.step == WirelessStep.CODE) body(views.heading(look.detail.isEmpty() ? PacesetterStatus.PAIRING.sub() : look.detail));
+        para(look.step == WirelessStep.CODE ? PacesetterStatus.PAIRING.message() : Texts.get(R.string.guide_pair_text));
+        page.body().addView(views.picture(line(R.string.home_wireless, R.string.guide_pair_tap_on), line(R.string.guide_pair_row, R.string.guide_tap),
+                line(R.string.guide_pair_notice, R.string.guide_pair_tap_code)));
+    }
+
+    private void pair() {
+        MonitorPacesetter.of(this).startPairing();
+        draw();
+    }
+
+    /** 설정 화면의 스위치와 같은 명령 (ADR-0035) */
+    private void useWireless() {
+        DeckMcp.get(this).screen.run(SettingsPage.SET, () -> SettingsPage.set(DeckSettings.WIRELESS_USE, "on"), reply -> {
+            if (reply.error) Log.w(DeckActivity.TAG, "설치 가이드: 무선 디버깅 쓰기를 켜지 못함");
+        });
+    }
+
+    private DesktopStep desktopLook() {
+        GuestState g = GuestState.read();
+        boolean paired = DeckSettings.wirelessUse(this) && MonitorPacesetter.of(this).pairing() == MonitorPacesetter.Pairing.PAIRED;
+        return DesktopStep.of(GuestWork.PROCESS.now() != null, g.desktopUsable(), g.stage1Done(), paired, g.desktopInterrupted(), installer.freeBytes(), installer.desktopFree());
+    }
+
+    private void desktop() {
+        DesktopStep look = desktopLook();
+        para(Texts.get(R.string.guide_desktop_intro));
+        switch (look) {
+            case WORKING: working(); return;
+            case READY:
+                body(views.heading(Texts.get(R.string.guide_desktop_ready)));
+                nextButton(R.string.guide_next);
+                return;
+            case NO_UBUNTU: warn(Texts.get(R.string.install_need_ubuntu)); break;
+            case NO_WIRELESS:
+                warn(Texts.get(R.string.home_desktop_wireless));
+                para(Texts.get(R.string.guide_desktop_blocked));
+                pill(R.string.ubuntu_desktop_title, true, null);
+                pill(R.string.guide_desktop_to_wireless, false, () -> go(Guide.Step.WIRELESS));
+                break;
+            default: installDesktop(look); break;
+        }
+        para(Texts.get(R.string.guide_desktop_later));
+        button(Texts.get(R.string.guide_skip), Theme.SURFACE0, Theme.TEXT, this::next);
+    }
+
+    private void installDesktop(DesktopStep look) {
+        if (installer.error() != null && installer.job() == GuestInstall.Job.DESKTOP) warn(Texts.get(R.string.guide_ubuntu_failed, installer.error()));
+        if (askingMetered && look != DesktopStep.SHORT) { askMetered(GuestManifest.STAGE2_DOWNLOAD, GuestInstall.Job.DESKTOP); return; }
+        long need = installer.desktopFree(), free = installer.freeBytes();
+        para(Texts.get(R.string.guide_ubuntu_space, size(need), size(free), size(GuestManifest.STAGE2_DOWNLOAD)));
+        if (look == DesktopStep.SHORT) warn(Texts.get(R.string.guide_ubuntu_short, size(need - free)));
+        pill(look == DesktopStep.CONTINUE ? R.string.guide_ubuntu_continue : R.string.ubuntu_desktop_title, true,
+                look == DesktopStep.SHORT ? null : () -> start(GuestInstall.Job.DESKTOP));
+    }
+
+    /** 안내만 한다: 여기서 켜고 끄는 것은 없다 */
+    private void extras() {
+        para(Texts.get(R.string.guide_extras_intro));
+        card("Tailscale", AndroidPhoneDeckSources.tailscale(this) != null ? R.string.settings_tailscale_installed : R.string.settings_tailscale_missing, R.string.settings_tailscale_sub);
+        pill(AndroidPhoneDeckSources.tailscale(this) != null ? R.string.guide_tailscale_open : R.string.guide_tailscale_get, false, () -> {
+            if (!AndroidPhoneDeckSources.openTailscale(this)) warn(Texts.get(R.string.settings_no_browser));
+        });
+        card(Texts.get(R.string.setting_auto_start), DeckSettings.autoStart(this) ? R.string.home_wireless_on : R.string.home_wireless_off, R.string.settings_auto_start_sub);
+        body(views.heading(Texts.get(R.string.guide_extensions)));
+        para(Texts.get(R.string.guide_extensions_later));
+        nextButton(R.string.guide_finish);
+    }
+
+    private void card(String name, int state, int why) {
+        body(views.heading(name + " · " + Texts.get(state)));
+        para(Texts.get(why));
+    }
+
     // ================= 도구 =================
+    private void open(Intent screen) {
+        try {
+            startActivity(screen);
+        } catch (RuntimeException e) {
+            // 제조사가 그 화면을 뺐거나 막았으면 설정의 첫 화면으로: 어디로 들어가는지는 그림이 말한다
+            Log.w(DeckActivity.TAG, "설치 가이드: 설정 화면을 열지 못함 " + screen.getAction(), e);
+            startActivity(new Intent(Settings.ACTION_SETTINGS));
+        }
+    }
+
+    private static GuideViews.Line line(int text, int tap) { return new GuideViews.Line(Texts.get(text), Texts.get(tap)); }
+
+    private void body(android.view.View v) { page.body().addView(v); }
+
+    private void warn(String s) { body(views.text(s, 15, Theme.YELLOW, true)); }
+
     private void para(String s) { page.body().addView(views.para(s)); }
 
     private void pill(int label, boolean strong, Runnable press) {

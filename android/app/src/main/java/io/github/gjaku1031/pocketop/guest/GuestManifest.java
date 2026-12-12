@@ -40,6 +40,8 @@ public final class GuestManifest {
     public static final long STAGE1_DOWNLOAD = 100L << 20;
     /** 1단계에 필요한 빈 공간 (받는 것 약 90 MB + 설치 뒤 약 350 MB, 여유 포함) */
     public static final long STAGE1_FREE = 700L << 20;
+    /** 2단계가 받는 양 (팩 0.9 GB + apt 로 채우는 것) */
+    public static final long STAGE2_DOWNLOAD = 1100L << 20;
     /** 2단계에 필요한 빈 공간 (팩 0.9 GB 를 받아 둔 채로 푼다: 푼 것 약 3.3 GB + apt 로 채우는 것) */
     public static final long STAGE2_FREE = 5500L << 20;
 }

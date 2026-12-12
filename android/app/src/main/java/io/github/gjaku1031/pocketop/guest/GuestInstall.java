@@ -214,6 +214,13 @@ public final class GuestInstall {
         return pretend >= 0 ? pretend : new StatFs(app.getFilesDir().getPath()).getAvailableBytes();
     }
 
+    /** 데스크탑 설치를 시작하는 데 필요한 빈자리. 이미 받아 둔 만큼은 뺀다 (끊겼다 다시 할 때) */
+    public long desktopFree() {
+        File pack = Fetch.file(downloads(), GuestManifest.DESKTOP, ".tar.zst");
+        long have = pack.isFile() ? pack.length() : new File(pack.getPath() + ".part").length();
+        return Math.max(GuestManifest.STAGE2_FREE - have, 1L << 30);
+    }
+
     /** 디버그 {@code guest free <MB>}: 폰을 채우지 않고 자리가 모자란 때를 본다 (#24). 음수면 진짜 값. 앱이 다시 뜨면 없어진다 */
     private volatile long pretendFree = -1;
 
@@ -570,9 +577,7 @@ public final class GuestInstall {
         if (!GuestState.read().stage1Done()) throw new ShownFailure(Texts.get(R.string.install_need_stage1));
         File root = LinuxRuntime.root();
         File pack = Fetch.file(downloads(), GuestManifest.DESKTOP, ".tar.zst"), turnip = Fetch.file(downloads(), GuestManifest.TURNIP, ".zip");
-        // 이미 받아 둔 만큼은 빼고 본다 (끊겼다 다시 할 때)
-        long have = pack.isFile() ? pack.length() : new File(pack.getPath() + ".part").length();
-        needFree(Math.max(GuestManifest.STAGE2_FREE - have, 1L << 30));
+        needFree(desktopFree());
         fetch(GuestManifest.TURNIP, turnip, ShownText.of(R.string.install_get_gpu));
         fetch(GuestManifest.DESKTOP, pack, ShownText.of(R.string.install_get_desktop));
 

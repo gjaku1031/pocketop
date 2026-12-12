@@ -675,17 +675,7 @@ class PhoneDeck implements TileGrid.Listener {
         act.recapture();
     }
 
-    /** Tailscale 앱, 없으면 받는 곳 */
-    private void openTailscale() {
-        android.content.Intent i = AndroidPhoneDeckSources.tailscale(act);
-        if (i == null) i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://tailscale.com/download/android"));
-        try {
-            act.startActivity(i);
-        } catch (android.content.ActivityNotFoundException e) {
-            android.util.Log.w(DeckActivity.TAG, "Tailscale 을 열 앱이 없음", e);
-            act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.settings_no_browser));
-        }
-    }
+    private void openTailscale() { if (!AndroidPhoneDeckSources.openTailscale(act)) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.settings_no_browser)); }
 
     /** 설정 화면의 누름을 명령 코어로. 값이 바뀐 것은 줄에 보이니 답은 알릴 것이 있을 때만 머리줄에 */
     private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args) { command(name, args, null); }

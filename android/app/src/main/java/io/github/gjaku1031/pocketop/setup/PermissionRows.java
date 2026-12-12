@@ -20,7 +20,7 @@ import io.github.gjaku1031.pocketop.ui.Theme;
 /** 권한마다 이름·까닭·허용 단추. 권한 화면({@link SetupActivity})과 설치 가이드가 같이 쓴다 (#24) */
 public final class PermissionRows {
     static boolean mediaGranted(Context c) { return MediaPermission.missing(c).length == 0; }
-    static boolean notificationsOn(Context c) { return c.getSystemService(NotificationManager.class).areNotificationsEnabled(); }
+    public static boolean notificationsOn(Context c) { return c.getSystemService(NotificationManager.class).areNotificationsEnabled(); }
     static boolean batteryExempt(Context c) { return c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName()); }
 
     private final Activity act;

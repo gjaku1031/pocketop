@@ -16,14 +16,14 @@ import java.util.Map;
 /** 설치 가이드가 누구에게 뜨고 어디서 이어지는지 (#24) */
 class GuideTest {
     private final Map<String, String> saved = new HashMap<>();
-    private boolean ubuntu;
+    private boolean ubuntu, dex = true;
 
     /** 앱이 다시 뜬 것처럼 적어 둔 것만으로 새로 만든다 */
     private Guide guide() {
         return new Guide(new Guide.Store() {
             @Override public String get(String key) { return saved.get(key); }
             @Override public void put(String key, String value) { if (value == null) saved.remove(key); else saved.put(key, value); }
-        }, () -> ubuntu);
+        }, () -> ubuntu, () -> dex);
     }
 
     @Test void 처음이면_첫_단계부터_뜬다() {
@@ -68,18 +68,30 @@ class GuideTest {
     }
 
     @Test void 보낼_곳이_없는_크래시_동의는_건너뛴다() {
-        assertEquals(List.of(Step.DEVICE, Step.PERMISSIONS, Step.UBUNTU), Guide.steps());
-        assertEquals(Step.UBUNTU, Guide.after(Step.PERMISSIONS));
-        assertEquals(Step.PERMISSIONS, Guide.before(Step.UBUNTU));
-        assertNull(Guide.after(Step.UBUNTU));
-        assertNull(Guide.before(Step.DEVICE));
+        assertEquals(List.of(Step.DEVICE, Step.PERMISSIONS, Step.UBUNTU, Step.DEX, Step.WIRELESS, Step.DESKTOP, Step.EXTRAS), guide().steps());
+        assertEquals(Step.UBUNTU, guide().after(Step.PERMISSIONS));
+        assertEquals(Step.PERMISSIONS, guide().before(Step.UBUNTU));
+        assertNull(guide().after(Step.EXTRAS));
+        assertNull(guide().before(Step.DEVICE));
         saved.put("step", "CRASH_REPORT");
         assertEquals(Step.DEVICE, guide().step(), "건너뛰는 단계나 모르는 단계가 적혀 있으면 처음부터");
     }
 
+    @Test void DeX_가_없는_폰에는_그_단계가_없다() {
+        dex = false;
+        assertEquals(Step.WIRELESS, guide().after(Step.UBUNTU));
+        assertEquals(Step.UBUNTU, guide().before(Step.WIRELESS));
+    }
+
+    @Test void 모바일_데이터는_단계마다_한_번_묻는다() {
+        guide().agreeMetered(Step.UBUNTU);
+        assertTrue(guide().meteredAgreed(Step.UBUNTU));
+        assertFalse(guide().meteredAgreed(Step.DESKTOP), "100 MB 를 허락한 것이 1 GB 를 허락한 것은 아니다");
+    }
+
     @Test void 되돌리면_처음부터다() {
         Guide g = guide();
-        g.at(Step.UBUNTU); g.installing(); g.releaseNotices(); g.agreeMetered(); g.finish();
+        g.at(Step.UBUNTU); g.installing(); g.releaseNotices(); g.agreeMetered(Step.UBUNTU); g.agreeMetered(Step.DESKTOP); g.finish();
         g.reset();
         assertEquals(Map.of(), saved);
     }

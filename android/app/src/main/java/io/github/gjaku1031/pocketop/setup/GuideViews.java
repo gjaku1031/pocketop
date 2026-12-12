@@ -64,14 +64,47 @@ public final class GuideViews {
         return t;
     }
 
+    /** 그림 안내의 줄 하나. tap 은 거기서 할 일, 누르지 않고 지나가는 줄이면 null */
+    public record Line(String text, String tap) { }
+
+    /** 폰 설정 화면을 흉내 낸 그림: 누를 줄에 테두리와 할 일을 단다. 글자라서 언어를 따르고 글자 크기를 따른다 */
+    public LinearLayout picture(Line... lines) {
+        LinearLayout p = new LinearLayout(c);
+        p.setOrientation(LinearLayout.VERTICAL);
+        p.setBackground(box(Theme.MANTLE, 0));
+        p.setPadding(20, 14, 20, 14);
+        for (Line l : lines) {
+            LinearLayout row = new LinearLayout(c);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(26, 18, 26, 18);
+            row.setBackground(box(Theme.SURFACE0, l.tap == null ? 0 : Theme.BLUE));
+            row.addView(text(l.text, 14, Theme.TEXT, false), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            if (l.tap != null) {
+                TextView tap = text(l.tap, 13, Theme.BLUE, true);
+                tap.setPadding(20, 0, 0, 0);
+                row.addView(tap);
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 6, 0, 6);
+            p.addView(row, lp);
+        }
+        return p;
+    }
+
+    /** @param line 테두리 색, 0 이면 없음 */
+    private static GradientDrawable box(int bg, int line) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(bg);
+        d.setCornerRadius(18);
+        if (line != 0) d.setStroke(3, line);
+        return d;
+    }
+
     /** @param press null 이면 막힌 단추: 흐리고 눌리지 않는다 */
     public TextView pill(String label, int bg, int fg, Runnable press) {
         TextView t = text(label, 16, fg, true);
         t.setPadding(44, 22, 44, 22);
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(bg);
-        d.setCornerRadius(18);
-        t.setBackground(d);
+        t.setBackground(box(bg, 0));
         t.setEnabled(press != null);
         if (press == null) t.setAlpha(0.4f);
         else t.setOnClickListener(v -> press.run());

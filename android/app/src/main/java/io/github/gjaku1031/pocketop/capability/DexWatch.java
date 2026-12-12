@@ -32,6 +32,15 @@ public final class DexWatch {
     private final DexTakeover takeover;
     private final Runnable look = this::look;
 
+    /** 이 폰에 삼성 DeX 가 있다 */
+    public static boolean present(Context c) { return SamsungDex.present(c); }
+
+    /** DeX 가 지금 켜져 있다 */
+    public static boolean on(Context c) { return SamsungDex.on(c); }
+
+    /** DeX 설정 화면을 여는 공개된 길이 없어 설정의 첫 화면을 연다. 어디로 들어가는지는 부르는 쪽의 글이 말한다 */
+    public static Intent settings() { return new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }
+
     /** {@code DeckService} 가 시작할 때 (여러 번 불러도 한 번). DeX 가 없는 폰에서는 아무것도 듣지 않는다 */
     public static void start(Context c) {
         if (started || !SamsungDex.present(c)) return;
@@ -78,6 +87,5 @@ public final class DexWatch {
         takeover.settled(dex, monitor);
     }
 
-    /** DeX 설정 화면을 여는 공개된 길이 없어 설정의 첫 화면을 연다. 어디로 들어가는지는 알림의 글이 말한다 */
-    private void openSettings() { app.startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+    private void openSettings() { app.startActivity(settings()); }
 }
