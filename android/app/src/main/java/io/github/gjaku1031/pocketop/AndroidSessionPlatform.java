@@ -120,6 +120,6 @@ final class AndroidSessionPlatform implements Session.Platform {
         });
     }
 
-    /** 알림 id: key 마다 따로, Deck 의 고정 id(DeckService 1, MonitorPacesetter 2421·2422, PhonePrompts 7300 언저리)와 겹치지 않는 대역 */
+    /** 알림 id: key 마다 따로, Deck 의 고정 id(DeckService 1, MonitorPacesetter 2421, SystemNotice 7300)와 겹치지 않는 대역 */
     static int alertId(String key) { return ALERT_ID_BASE + (key.hashCode() & 0xFFFFF); }
 }

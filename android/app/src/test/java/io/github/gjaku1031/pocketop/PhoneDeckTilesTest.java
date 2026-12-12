@@ -28,7 +28,7 @@ class PhoneDeckTilesTest {
     @Test void 홈은_폰_터미널_데스크탑_문라이트_셋과_둘째_줄_모니터_무선_디버깅_종료() {
         // 모니터 터미널 타일은 #412 ② 에서 없앴다. ⓘ 모니터는 둘째 줄 첫 칸 (#464, 한 줄 셋)
         List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
-        assertEquals(List.of("phoneterm", "ubuntu", "moonlight", "monitor", "wireless", "deckquit"), ids(home));
+        assertEquals(List.of("phoneterm", "ubuntu", "moonlight", "monitor", "wireless", "deckquit", "notices"), ids(home));
         assertEquals("monitor", home.get(PhoneDeckTiles.COLUMNS).id, "둘째 줄 첫 칸 (한 줄 셋)");
         assertEquals("모니터", home.get(3).label);
         assertEquals("없음", home.get(3).sub, "모니터가 없으면 부제 '없음'");

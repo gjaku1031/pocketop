@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets;
 /**
  * MCP 서버의 문: 유닉스 소켓 {@code files/.wayland-rt/mcp.sock} = 게스트의 {@code /run/deck/mcp.sock} (#301, ADR-0027).
  * 파일 소켓이고 폴더가 앱 전용(0700)이라 Deck 의 uid — Deck 과 게스트 프로그램 — 만 붙는다. 그래도 붙은 쪽의 uid 를 한 번 더 본다.
- * 인증은 없다: 게스트는 믿는 쪽이고, 위험한 명령은 폰 알림의 '허용' 이 막는다.
+ * 인증은 없다: 게스트는 믿는 쪽이고, 위험한 명령은 폰 모달의 '허용' 이 막는다.
  * 전송은 stdio 와 같은 줄 단위 JSON-RPC (게스트의 다리 deck-mcp 가 바이트만 옮긴다). 연결마다 읽는 스레드 하나.
  */
 public final class McpSocket {

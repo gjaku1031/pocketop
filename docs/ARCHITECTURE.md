@@ -93,10 +93,21 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 ```
 
 - 관리 기능은 모두 명령 코어(`mcp.Commands`)의 명령이다. 입구가 무엇이든 같은 몸통이 돈다.
-- 위험한 명령(`Command.dangerous()`)은 사람이 폰에서 허용해야 돈다. 비밀값은 폰에서만 받는다.
+- 위험한 명령(`Command.dangerous()`)은 사람이 폰에서 허용해야 돈다. 비밀값은 폰에서만 받는다. 둘 다 Deck 알림을 거친다.
 - 부른 쪽을 끝내는 명령(가져오기, 업데이트 설치, 우분투 교체)은 예약했다고 먼저 답하고 2초 뒤에 돈다. 결과는 `files/mcp/last-job.json` 에 남는다.
 - 설정을 바꾸면 할 일은 `settings/SettingEffects` 의 표에 있다.
 - 까닭은 [ADR-0027](adr/0027-deck-mcp-server-in-app.md).
+
+## Deck 알림 (`notice/`)
+
+```
+명령 ─ NoticePhone ─┐                    ┌▶ 폰 모달 (PhoneModal) ─▶ 생체 확인 (AndroidUnlock)
+앱   ─ post ────────┴▶ Notices(요청의 줄) ─┼▶ 시스템 알림 (SystemNotice, 앱이 안 보일 때)
+                                         └▶ 알림 타일 · 지난 알림 페이지 (NoticeBoard)
+```
+
+- 사람의 답이 필요한 새 일은 `DeckRequest` 의 종류 가운데 하나로 묻는다. 따로 시스템 알림에 버튼을 달지 않는다.
+- 무선 디버깅 페어링 코드만 알림의 답장 칸으로 받는다. 까닭은 [ADR-0034](adr/0034-deck-notices-phone-modal.md).
 
 ## 게스트 우분투
 

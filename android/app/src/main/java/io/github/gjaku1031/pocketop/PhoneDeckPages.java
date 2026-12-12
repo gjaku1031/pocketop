@@ -28,6 +28,8 @@ final class PhoneDeckPages {
         void audio(List<PhoneDeckState.AudioRow> rows);
         /** 모니터 정보 페이지를 이 줄들로 새로 만든다 (#464) */
         void monitorInfo(List<MonitorSummary.Row> rows);
+        /** 지난 알림 페이지를 이 줄들로 새로 만든다 (#16) */
+        void notices(List<NoticeBoard.Row> rows);
     }
 
     private final Screen screen;
@@ -35,6 +37,8 @@ final class PhoneDeckPages {
     private List<PhoneDeckState.AudioRow> audioShown;
     /** 모니터 정보 페이지를 마지막으로 만든 줄들 */
     private List<MonitorSummary.Row> monitorShown;
+    /** 지난 알림 페이지를 마지막으로 만든 줄들 */
+    private List<NoticeBoard.Row> noticesShown;
 
     PhoneDeckPages(Screen screen) { this.screen = screen; }
 
@@ -58,6 +62,13 @@ final class PhoneDeckPages {
             if (!rows.equals(monitorShown)) {
                 monitorShown = rows;
                 screen.monitorInfo(rows);
+            }
+        }
+        if (s.page == PhoneDeckTiles.Page.NOTICES) {
+            List<NoticeBoard.Row> rows = s.notices.rows();
+            if (!rows.equals(noticesShown)) {
+                noticesShown = rows;
+                screen.notices(rows);
             }
         }
     }

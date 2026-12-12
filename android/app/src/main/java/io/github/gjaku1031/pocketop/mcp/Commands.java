@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import io.github.gjaku1031.pocketop.failure.FailureText;
 
 import org.json.JSONException;
@@ -16,7 +19,7 @@ import java.util.Map;
  * 명령 코어 (#301·#302, ADR-0027): Deck 의 설정·관리 명령을 한 곳에 모은다. 입구는 둘이고 같은 명령을 돈다 —
  * MCP 도구({@link McpServer}, 게스트의 Claude Code)와 디버그 인텐트 {@code deck "<명령> <인자…>"}(개발 VM, {@link #runLine}).
  * 게스트가 망가져 MCP 에 닿지 못해도 VM 이 같은 명령으로 고친다 ({@code deck "settings reset"}).
- * 위험한 명령({@link Command#isDangerous})은 어느 입구든 폰 알림의 '허용' 뒤에만 돈다.
+ * 위험한 명령({@link Command#isDangerous})은 어느 입구든 폰 모달의 '허용' 뒤에만 돈다.
  */
 public final class Commands {
     static final String TAG = "DeckMcp";
@@ -42,9 +45,9 @@ public final class Commands {
             String missing = missing(c, call.args);
             if (missing != null) return Reply.fail("쓰는 법: " + c.usage() + " — " + missing + " 이 없어요");
             if (c.isDangerous()) {
-                call.progress("폰 알림에서 '허용' 을 기다려요: " + c.title);
+                call.progress(Texts.get(R.string.ask_waiting, c.title));
                 if (!call.io().approveOnPhone(c.title, approvalText(c, call.args)))
-                    return Reply.fail(c.title + ": 폰 알림에서 허용하지 않아 하지 않았어요 (거절했거나 " + Phone.WAIT_MINUTES + "분 안에 답이 없었어요)");
+                    return Reply.fail(Texts.get(R.string.ask_denied, c.title, Phone.WAIT_MINUTES));
             }
             return c.body().run(call);
         } catch (Call.BadArgs e) {
@@ -62,9 +65,9 @@ public final class Commands {
         return null;
     }
 
-    /** 폰 알림에 보일 글: 무엇을 어떤 값으로 하려는지 (인자는 비밀이 아니다 — 비밀값은 인자로 받지 않는다) */
+    /** 폰 모달에 보일 글: 무엇을 어떤 값으로 하려는지 (인자는 비밀이 아니다 — 비밀값은 인자로 받지 않는다) */
     static String approvalText(Command c, JSONObject args) {
-        StringBuilder sb = new StringBuilder("Claude 가 '" + c.title + "' 을(를) 하려고 해요.");
+        StringBuilder sb = new StringBuilder(Texts.get(R.string.ask_text, c.title));
         for (Command.Param p : c.params()) {
             if (!args.has(p.name) || args.isNull(p.name)) continue;
             String v = String.valueOf(args.opt(p.name));
@@ -147,7 +150,7 @@ public final class Commands {
     }
 
     /**
-     * MCP 를 거치지 않는 부름(디버그 인텐트)의 길: 사람에게 묻는 것은 모두 폰 알림으로, 진행은 progress 로.
+     * MCP 를 거치지 않는 부름(디버그 인텐트)의 길: 사람에게 묻는 것은 모두 폰 모달로, 진행은 progress 로.
      * 그만두라는 신호는 없다 (끝까지 돈다)
      */
     public static Call.Io phoneIo(Phone phone, java.util.function.Consumer<String> progress) {
@@ -156,12 +159,12 @@ public final class Commands {
             @Override public boolean cancelled() { return false; }
             @Override public boolean confirm(String title, String message) throws InterruptedException, java.io.IOException { return approveOnPhone(title, message); }
             @Override public boolean approveOnPhone(String title, String message) throws InterruptedException, java.io.IOException {
-                Object waiting = McpStatus.beginWait(title + " (폰 알림에서 허용)");
+                Object waiting = McpStatus.beginWait(Texts.get(R.string.ask_wait_allow, title));
                 try { return phone.approve(title, message); }
                 finally { McpStatus.endWait(waiting); }
             }
             @Override public char[] secret(String title, String hint) throws InterruptedException, java.io.IOException {
-                Object waiting = McpStatus.beginWait(title + " (폰 알림에 답장)");
+                Object waiting = McpStatus.beginWait(Texts.get(R.string.ask_wait_secret, title));
                 try { return phone.secret(title, hint); }
                 finally { McpStatus.endWait(waiting); }
             }

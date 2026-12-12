@@ -28,5 +28,6 @@
 | [0030](0030-connect-race-resident-shell-process.md) | 꽂는 순간 120Hz | 채택 |
 | [0031](0031-monitor-is-desktop-and-moonlight.md) | 모니터 앱 둘 | 채택 |
 | [0033](0033-guest-binaries-same-ubuntu.md) | 게스트 바이너리를 빌드하는 우분투 판 | 채택 |
+| [0034](0034-deck-notices-phone-modal.md) | Deck 알림: 사람의 답은 폰 모달에서만 | 채택 |
 
-새 ADR 은 0034 부터 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.
+새 ADR 은 0035 부터 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.

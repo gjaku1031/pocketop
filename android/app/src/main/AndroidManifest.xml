@@ -21,6 +21,8 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 위험한 일의 허용을 생체 확인으로 받는다 (#16, notice/AndroidUnlock) -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 업데이트 타일이 받은 새 Deck APK 를 PackageInstaller 로 설치 (#6) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -78,8 +80,6 @@
         <receiver android:name=".update.InstallResultReceiver" android:exported="false" />
         <!-- 기준 화면(#242): 페어링 알림의 '코드 입력' 답장 -->
         <receiver android:name=".pacesetter.PairingReceiver" android:exported="false" />
-        <!-- Claude 의 확인 요청 알림(MCP, #302)의 답: 허용·거절·답장 칸. Deck 의 알림만 보낸다 -->
-        <receiver android:name=".mcp.McpReceiver" android:exported="false" />
         <!-- 우분투 GUI 앱용 Wayland 컴포지터 (끝낼 때 프로세스째 내린다) -->
         <service android:name=".gui.GuiService" android:process=":wayland" android:exported="false" />
     </application>

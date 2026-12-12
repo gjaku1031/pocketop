@@ -49,6 +49,9 @@ class PhoneDeck implements TileGrid.Listener {
     /** 모니터 정보 페이지 (#464): ⓘ 모니터 타일로 연다 */
     private final LinearLayout monitorPage;
     private final ScrollView monitorScroll;
+    /** 지난 알림 페이지 (#16): 알림 타일로 연다 */
+    private final LinearLayout noticePage;
+    private final ScrollView noticeScroll;
     /** 모니터 상태 창 (#464 결정 9): 바깥을 누르면 닫힌다. 창 글 */
     private final FrameLayout popup;
     private final TextView popupText;
@@ -85,6 +88,7 @@ class PhoneDeck implements TileGrid.Listener {
         @Override public void camera(List<TileGrid.Tile> tiles) { camera.set(tiles); }
         @Override public void audio(List<PhoneDeckState.AudioRow> rows) { buildAudio(rows); }
         @Override public void monitorInfo(List<MonitorSummary.Row> rows) { buildMonitorInfo(rows); }
+        @Override public void notices(List<NoticeBoard.Row> rows) { buildNotices(rows); }
     });
     PhoneDeck(DeckActivity act, Session session, Typeface iconFace) {
         this.iconFace = iconFace;
@@ -162,6 +166,13 @@ class PhoneDeck implements TileGrid.Listener {
         monitorScroll.setFocusable(false);
         monitorScroll.addView(monitorPage);
         pages.addView(monitorScroll, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        noticePage = new LinearLayout(act);
+        noticePage.setOrientation(LinearLayout.VERTICAL);
+        noticePage.setPadding(28, 8, 28, 20);
+        noticeScroll = new ScrollView(act);
+        noticeScroll.setFocusable(false);
+        noticeScroll.addView(noticePage);
+        pages.addView(noticeScroll, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         moonPage = new MoonlightPage(act, session);
         // 문라이트 페이지: 위에 잡기 타일 한 줄(다른 페이지 타일과 비슷한 크기), 아래 상태 띠·PC 카드 (#391)
         moonBox = new LinearLayout(act);
@@ -261,6 +272,7 @@ class PhoneDeck implements TileGrid.Listener {
         audioPage.setVisibility(p == Page.AUDIO ? View.VISIBLE : View.GONE);
         if (p == Page.AUDIO) drawn.renewAudio();   // 새로 열면 음량 글도 지금 값으로
         monitorScroll.setVisibility(p == Page.MONITOR ? View.VISIBLE : View.GONE);
+        noticeScroll.setVisibility(p == Page.NOTICES ? View.VISIBLE : View.GONE);
         moonBox.setVisibility(p == Page.MOONLIGHT ? View.VISIBLE : View.GONE);
         if (p == Page.MOONLIGHT) moonPage.shown();
         back.setVisibility(p == Page.HOME ? View.GONE : View.VISIBLE);
@@ -331,6 +343,7 @@ class PhoneDeck implements TileGrid.Listener {
             case MOONLIGHT: body = moonCapture.describe(); break;
             case AUDIO: body = gather.state().audioRows().toString(); break;
             case MONITOR: body = gather.monitor().rows().toString(); break;
+            case NOTICES: body = gather.state().notices.rows().toString(); break;
             default: body = "";
         }
         return title.getText() + " — " + body;
@@ -345,7 +358,7 @@ class PhoneDeck implements TileGrid.Listener {
 
     // ================= 디버그 명령 (#483) =================
     /** 폰 덱이 디버그 등록표에 붙이는 낱말: 떨어져 있으면 등록표가 '폰 덱 없음' 으로 답한다 */
-    private static final String[] DEBUG_WORDS = {"usage", "headline", "toast", "page", "monitor"};
+    private static final String[] DEBUG_WORDS = {"usage", "headline", "toast", "page", "monitor", "notice"};
     /** 디버그 진행 글의 열쇠 ({@code gui "toast progress …"}·{@code gui "toast end"}, #461) */
     private static final String DEBUG_PROGRESS = "debug";
 
@@ -365,6 +378,14 @@ class PhoneDeck implements TileGrid.Listener {
             return (text == null ? "진행 글 끝" : "진행 글") + " — 머리줄: " + headlineText();
         }));
         d.attach("page", DebugWords.page(p -> { show(p); return pageText(); }));   // 그린 타일·줄 (실기 비교, #482)
+        d.attach("notice", sub -> {
+            io.github.gjaku1031.pocketop.notice.AndroidNotices n = io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act);
+            if (sub.equals("skip on") || sub.equals("skip off")) n.skip.set(sub.endsWith("on"));
+            else if (sub.equals("open")) openNotices();
+            // 폰 관문이 읽는 한 줄이라 화면 글이 아니다
+            return "skip=" + n.skip.on() + " waiting=" + n.notices.waiting().size() + " unread=" + n.notices.unread()
+                    + " modal=" + act.modal.state() + " past=" + gather.state().notices.rows();
+        });
         d.attach("monitor", DebugWords.monitor(() -> act.presentation == null ? "모니터 화면 없음" : act.presentation.state(),
                 this::showMonitorNotice, this::showRates));
     }
@@ -402,6 +423,7 @@ class PhoneDeck implements TileGrid.Listener {
             case PHONE_TERMINAL: act.phoneTerminal.open(); break;
             case OPEN_APP: act.openApp(a.app()); show(a.page()); break;
             case PAGE: show(a.page()); break;
+            case NOTICES: openNotices(); break;
             case QUIT_DESKTOP: act.quitDesktop(); break;
             case QUIT_DECK: act.quitDeck(true); return;   // 확인 없이 바로 (#496). 화면이 곧 닫힌다: 다시 그리지 않는다
             case WIRELESS: act.toggleWireless(); break;   // 부제는 무선 디버깅 원천의 관찰자가 고친다 (#499)
@@ -531,6 +553,31 @@ class PhoneDeck implements TileGrid.Listener {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, 10, 0, 0);
             monitorPage.addView(line, lp);
+        }
+    }
+
+    // ================= 알림 (#16) =================
+    /** 알림 타일·시스템 알림 누름: 기다리는 요청이 있으면 폰 모달이 차례로, 없으면 지난 알림 목록 (결정 41) */
+    void openNotices() {
+        if (act.modal.open()) return;
+        show(Page.NOTICES);
+        io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).notices.markRead();
+    }
+
+    /** 지난 알림 페이지를 그 줄들로 새로 만든다 ({@link PhoneDeckPages} 가 줄이 바뀔 때만 부른다): 제목, 아래에 결과와 때 */
+    private void buildNotices(List<NoticeBoard.Row> rows) {
+        noticePage.removeAllViews();
+        if (rows.isEmpty()) noticePage.addView(label(io.github.gjaku1031.pocketop.text.Texts.get(R.string.notice_none), 18, TileGrid.SUB, false));
+        for (NoticeBoard.Row r : rows) {
+            LinearLayout line = new LinearLayout(act);
+            line.setOrientation(LinearLayout.VERTICAL);
+            line.setPadding(28, 14, 28, 14);
+            line.setBackground(round(TileGrid.TILE));
+            line.addView(label(r.title(), 18, TileGrid.TEXT, true));
+            line.addView(label(r.sub(), 13, TileGrid.SUB, false));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 10, 0, 0);
+            noticePage.addView(line, lp);
         }
     }
 

@@ -128,6 +128,9 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         @Override public void remove(Runnable r) { main.removeCallbacks(r); }
     }, this::showOnExternal);
     PhoneDeck deck;
+    /** 폰 모달 (#16): 사람의 답을 기다리는 요청. 폰 덱이 보이는 동안만 뜬다 */
+    private io.github.gjaku1031.pocketop.notice.AndroidNotices notices;
+    io.github.gjaku1031.pocketop.notice.PhoneModal modal;
     private final Handler main = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
     private android.widget.FrameLayout root;
@@ -147,6 +150,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         super.onNewIntent(i);
         // 디버그 명령이 아닌 실행 (런처·am start·알림, 최근 앱 목록에서 다시 연 것 포함): Activity 가 살아 있어도 시작 페이지로 (#102)
         if (askMediaPermission(i)) return;
+        if (openNotices(i)) return;
         if (!debug.newIntent(i)) deck.showStartPage();   // 폰 덱은 onCreate 가 만든다: onNewIntent 는 그 뒤에만 온다
     }
 
@@ -159,6 +163,13 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         String[] miss = io.github.gjaku1031.pocketop.media.MediaPermission.missing(this);
         if (miss.length == 0) io.github.gjaku1031.pocketop.media.MediaPermission.answered(this);
         else requestPermissions(miss, io.github.gjaku1031.pocketop.media.MediaPermission.REQUEST);
+        return true;
+    }
+
+    /** 시스템 알림을 눌러 열었다 (#16): 기다리는 요청이 있으면 폰 모달, 없으면 지난 알림 */
+    private boolean openNotices(android.content.Intent i) {
+        if (i == null || !io.github.gjaku1031.pocketop.notice.SystemNotice.ACTION_OPEN.equals(i.getAction())) return false;
+        deck.openNotices();
         return true;
     }
 
@@ -216,6 +227,8 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         gui.onCursor = cursor::update;   // 게스트가 커서 그림을 바꿨다 (숨김 포함, #314): 데스크탑 화면의 커서 레이어가 새 그림을 쓴다
         termTypeface = loadTypeface();
         capture.addObserver(cursor::update);   // 잡기가 바뀜: Deck 커서 보임 (폰 타일은 폰 덱 상태 모으기가 따로 듣는다)
+        notices = io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this);
+        modal = new io.github.gjaku1031.pocketop.notice.PhoneModal(this, notices);
         buildPhoneUi();
 
         // 살아 있는 세션이 있으면 다시 붙고, 없으면 만든다. 순서는 Session.attach 가 정한다
@@ -240,6 +253,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         deck.attachDebug(debug);
         // 앱이 떠 있지 않을 때 보낸 디버그 인텐트는 onNewIntent 가 아니라 여기로 온다. 처음 만들어질 때만(b == null)
         debug.created(getIntent(), b == null);
+        if (b == null) openNotices(getIntent());
         if (b == null) askMediaPermission(getIntent());   // Deck 이 떠 있지 않을 때 누른 카메라·마이크 권한 알림 (#420)
         // 권한이 빠졌으면 처음 실행 마법사(권한 단계만)를 위에 띄운다 (#303)
         if (b == null && io.github.gjaku1031.pocketop.setup.SetupActivity.shouldOpenOnStart(this))
@@ -655,11 +669,15 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     protected void onStart() {
         super.onStart();
         if (deck != null) deck.start();
+        notices.system.visible(true);
+        modal.start();
     }
 
     @Override
     protected void onStop() {
         if (deck != null) deck.stop();
+        modal.stop();
+        notices.system.visible(false);
         super.onStop();
     }
 

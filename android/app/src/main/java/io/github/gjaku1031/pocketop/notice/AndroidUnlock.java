@@ -1,0 +1,63 @@
+package io.github.gjaku1031.pocketop.notice;
+
+import android.app.Activity;
+import android.app.KeyguardManager;
+import android.app.admin.DevicePolicyManager;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.hardware.biometrics.BiometricManager.Authenticators;
+import android.hardware.biometrics.BiometricPrompt;
+import android.os.CancellationSignal;
+import android.provider.Settings;
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+/** 생체 확인 (결정 68): 지문·얼굴, 없거나 안 되면 화면 잠금의 PIN·패턴·비밀번호. 시스템이 그리는 창이라 앱이나 게스트가 흉내 내지 못한다 */
+final class AndroidUnlock implements Notices.Gate {
+    private static final String TAG = "DeckNotice";
+    private final Activity act;
+    private final UnlockSkip skip;
+    private CancellationSignal showing;
+
+    AndroidUnlock(Activity act, UnlockSkip skip) { this.act = act; this.skip = skip; }
+
+    @Override public boolean skip() {
+        if (skip.on()) Log.w(TAG, "생체 확인을 건너뜀 (개발판)");
+        return skip.on();
+    }
+
+    @Override public boolean secure() { return act.getSystemService(KeyguardManager.class).isDeviceSecure(); }
+
+    @Override public void unlock(String title, Runnable ok) {
+        cancel();
+        CancellationSignal mine = showing = new CancellationSignal();
+        new BiometricPrompt.Builder(act)
+                .setTitle(Texts.get(R.string.notice_unlock_title))
+                .setSubtitle(title)
+                .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG | Authenticators.DEVICE_CREDENTIAL)
+                .build()
+                .authenticate(mine, act.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                    @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
+                        if (!mine.isCanceled()) ok.run();
+                    }
+                    @Override public void onAuthenticationError(int code, CharSequence text) { Log.i(TAG, "생체 확인을 마치지 않음: " + code); }
+                });
+    }
+
+    /** 떠 있는 확인 창을 닫는다 (요청이 끝났거나 화면이 닫힌다) */
+    void cancel() {
+        if (showing != null) showing.cancel();
+        showing = null;
+    }
+
+    /** 화면 잠금을 정하는 안드로이드 설정을 연다 */
+    void openLockSettings() {
+        try {
+            act.startActivity(new Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD));
+        } catch (ActivityNotFoundException e) {
+            act.startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+        }
+    }
+}

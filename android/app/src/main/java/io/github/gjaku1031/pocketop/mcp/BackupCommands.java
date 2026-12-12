@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.BackupRunner;
@@ -7,8 +10,8 @@ import io.github.gjaku1031.pocketop.guest.BackupRunner;
 import java.util.Arrays;
 
 /**
- * Deck 백업 명령 (#301 기능 표 "Deck 백업 내보내기·가져오기 → MCP (위험: 폰 허용, 비밀번호는 알림 답장)").
- * 둘 다 위험한 명령이고, 비밀번호는 폰 알림의 답장 칸으로만 받는다 (MCP 인자·답·로그에 싣지 않는다). 형식과 암호화는 {@code guest.Backup} (ADR-0023).
+ * Deck 백업 명령 (#301 기능 표 "Deck 백업 내보내기·가져오기 → MCP (위험: 폰 허용, 비밀번호는 폰 모달)").
+ * 둘 다 위험한 명령이고, 비밀번호는 폰 모달로만 받는다 (MCP 인자·답·로그에 싣지 않는다). 형식과 암호화는 {@code guest.Backup} (ADR-0023).
  * 내보내기는 몇 분 걸리는 Task, 가져오기는 끝나면 Deck 을 다시 띄우므로 예약한 일이다.
  * 백업은 폰 허용 뒤 비밀번호를 기다리기 전부터 백업 진행 module 이 잡는다 (#480 U2·U4): 그동안 부른 다른 백업은 바로 거절, 비밀번호를 못 받으면 곧 푼다.
  * 데스크탑 내리기·머리줄 진행 글은 그 module 몫이다.
@@ -22,8 +25,7 @@ public final class BackupCommands {
     /** @param restartDeck 가져온 설정·우분투로 Deck 을 다시 띄운다 (돌아오지 않는다) */
     public static void add(Commands cs, BackupRunner backups, Runnable restartDeck, Jobs jobs) {
         cs.add(Command.of("backup_export", "Pocketop 백업 내보내기")
-                .desc("설정·앱 파일(문라이트 페어링 키 등)·우분투 전체를 비밀번호로 암호화한 파일 하나로 폰의 다운로드/Pocketop 폴더에 내보낸다 (게스트에서는 /sdcard/Download/Pocketop/). "
-                        + "몇 분 걸리고 우분투 데스크탑은 꺼진다. 비밀번호는 여기 인자로 받지 않는다: 폰 알림의 답장 칸에 사용자가 두 번 넣는다.")
+                .desc(Texts.get(R.string.backup_export_desc))
                 .dangerous()
                 .task()
                 .body(call -> {
@@ -31,7 +33,7 @@ public final class BackupCommands {
                     try { run = backups.tryStart(BackupRunner.Kind.EXPORT); }
                     catch (ShownFailure e) { return Reply.fail(FailureText.text(e)); }
                     try (BackupRunner.Run held = run) {
-                        call.progress("폰 알림에서 백업 비밀번호를 기다려요");
+                        call.progress(Texts.get(R.string.backup_waiting));
                         char[] pw = call.secret("백업 비밀번호 정하기", "새 비밀번호 (" + MIN_PASSWORD + "자 이상, 잊으면 못 풀어요)");
                         if (pw == null) return Reply.fail("비밀번호를 받지 못해 내보내지 않았어요");
                         char[] again = null;
@@ -48,8 +50,7 @@ public final class BackupCommands {
                     }
                 }));
         cs.add(Command.of("backup_import", "Pocketop 백업 가져오기")
-                .desc("Pocketop 백업 파일(.deckbak)에서 설정·앱 파일·우분투를 가져온다: 지금 우분투와 설정이 백업의 것으로 바뀌고 Pocketop 이 다시 뜬다. "
-                        + "끝까지 풀어 확인한 뒤에야 바꾸므로 실패하면 지금 것이 그대로 남는다. 비밀번호는 폰 알림의 답장 칸으로 받는다.")
+                .desc(Texts.get(R.string.backup_import_desc))
                 .optStr("path", "백업 파일의 게스트 경로 (비우면 다운로드/Pocketop 의 가장 최근 백업)")
                 .dangerous()
                 .scheduled()

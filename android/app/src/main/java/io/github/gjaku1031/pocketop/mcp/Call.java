@@ -14,13 +14,13 @@ public final class Call {
         /** 부른 쪽이 그만두라고 했는가 (tasks/cancel·notifications/cancelled) */
         boolean cancelled();
         /**
-         * 사람에게 예·아니오를 묻는다: 부른 쪽이 Elicitation 을 할 수 있으면 그 창으로, 못 하거나 취소로 돌아오면 폰 알림 '허용/거절' 로.
+         * 사람에게 예·아니오를 묻는다: 부른 쪽이 Elicitation 을 할 수 있으면 그 창으로, 못 하거나 취소로 돌아오면 폰 모달의 '허용/거절' 로.
          * @return 예라고 했을 때만 true (아니오·시간 넘김은 false)
          */
         boolean confirm(String title, String message) throws InterruptedException, java.io.IOException;
-        /** 폰 알림의 '허용/거절' 로만 묻는다 (위험한 명령의 관문: 부른 쪽의 창으로는 받지 않는다) */
+        /** 폰 모달의 '허용/거절' 로만 묻는다 (위험한 명령의 관문: 부른 쪽의 창으로는 받지 않는다) */
         boolean approveOnPhone(String title, String message) throws InterruptedException, java.io.IOException;
-        /** 비밀값을 폰 알림의 답장 칸으로만 받는다 (MCP 를 거치지 않는다). 받지 못하면 null. 다 쓰면 지운다 */
+        /** 비밀값을 폰 모달로만 받는다 (MCP 를 거치지 않는다). 받지 못하면 null. 다 쓰면 지운다 */
         char[] secret(String title, String hint) throws InterruptedException, java.io.IOException;
     }
 

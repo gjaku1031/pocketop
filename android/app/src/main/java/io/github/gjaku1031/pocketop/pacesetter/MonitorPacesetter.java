@@ -19,7 +19,13 @@ import android.provider.Settings;
 import android.util.Log;
 import android.view.Display;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.notice.AndroidNotices;
+import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.Notices;
+import io.github.gjaku1031.pocketop.notice.Outcome;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -51,9 +57,9 @@ public final class MonitorPacesetter {
     /** 접속 실패 뒤 다시 걸기의 why 머리 (#321) */
     private static final String RETRY = "다시 걸기 ";
     static final String CHANNEL = "deck-pacesetter", KEY_CODE = "code";
-    /** 페어링이 풀렸다는 알림의 '페어링' 단추가 {@link PairingReceiver} 에 보내는 것 (#456) */
-    static final String ACTION_START_PAIRING = "io.github.gjaku1031.pocketop.pacesetter.START_PAIRING";
-    static final int NOTE_PAIRING = 2421, NOTE_WIRELESS = 2422;
+    static final int NOTE_PAIRING = 2421;
+    /** Deck 알림의 열쇠 (#16) */
+    private static final String ASK_PAIR = "pacesetter-pair", ASK_WIRELESS = "pacesetter-wireless";
 
     /** Deck 의 것 (DeckApp 이 만든다) */
     public static MonitorPacesetter of(Context c) { return ((io.github.gjaku1031.pocketop.DeckApp) c.getApplicationContext()).pacesetter(); }
@@ -67,6 +73,7 @@ public final class MonitorPacesetter {
     /** 모니터 module 에서 마지막으로 본 '꽂힘' ({@link #monitorChanged}) */
     private boolean plugged;
     private final NotificationManager nm;
+    private final Notices notices;
     private final GuestAdb adb;
     private final AdbPorts ports;
     private final PacesetterFlow flow;
@@ -101,6 +108,7 @@ public final class MonitorPacesetter {
         settings = new DeckSettings(app);
         this.monitor = monitor;
         nm = app.getSystemService(NotificationManager.class);
+        notices = AndroidNotices.of(app).notices;
         adb = new GuestAdb(new File(app.getFilesDir(), "pacesetter-adb"));
         ports = new AdbPorts(app.getSystemService(NsdManager.class), prefs);
         flow = new PacesetterFlow(adb.commands(), adb, ports);
@@ -184,7 +192,7 @@ public final class MonitorPacesetter {
             unschedule();
             retries = 0;
             record.monitorRemoved();
-            nm.cancel(NOTE_WIRELESS);
+            notices.withdraw(ASK_WIRELESS);
             if (on() && !record.pairing()) set(PacesetterStatus.NO_MONITOR, "모니터를 뺐어요 (기준 화면은 폰으로 돌아감)");
             else changed();   // 상태는 그대로여도 홈 경고(missesMonitor, #276)는 모니터가 있는지에 따라 바뀐다
             // SF 는 화면이 빠져도 강제 지정(forcedPacesetterDisplayId)을 지우지 않아 pacesetterDisplayId 가 뽑은 모니터로 남는다
@@ -198,7 +206,9 @@ public final class MonitorPacesetter {
             boolean w = wireless();
             Log.i(TAG, "무선 디버깅 " + (w ? "켜짐" : "꺼짐"));
             // 꺼질 때는 할 일이 없다: 강제 지정은 SF 에 남는다
-            if (w) schedule("무선 디버깅 켜짐", WIRELESS_MS);
+            if (!w) return;
+            notices.withdraw(ASK_WIRELESS);
+            schedule("무선 디버깅 켜짐", WIRELESS_MS);
         }
     };
 
@@ -354,7 +364,7 @@ public final class MonitorPacesetter {
         PacesetterStatus s = o.status();
         if (s == PacesetterStatus.APPLIED || s == PacesetterStatus.IGNORED) record.keyAccepted();
         if (s == PacesetterStatus.NOT_PAIRED) lostPairing(o.detail());
-        if (s == PacesetterStatus.APPLIED) nm.cancel(NOTE_WIRELESS);
+        if (s == PacesetterStatus.APPLIED) notices.withdraw(ASK_WIRELESS);
         // 도는 사이에 모니터를 뺐으면 기준 화면은 모니터가 아니다. 건 강제 지정은 SF 에 남는다 (#383): 뺄 때 줄 세운 풀기가 아래에서 푼다
         if (s == PacesetterStatus.APPLIED && !monitor()) s = PacesetterStatus.NO_MONITOR;
         if (offWhileBusy(s)) return;
@@ -379,7 +389,7 @@ public final class MonitorPacesetter {
     // ================= 페어링 =================
     /**
      * 페어링해 둔 키를 무선 디버깅이 더는 받지 않는다 (#456, F-47): 걸기·풀기가 붙다가 본 것. '페어링함' 을 지워 다음부터 붙어 보지 않고
-     * (머리줄은 NOT_PAIRED 로 '페어링이 풀렸어요'), 폰에 '페어링' 단추가 달린 알림을 띄운다 (그 뒤로는 모니터를 꽂을 때마다, {@link #apply}). 7일 adb 권한 시간 제한
+     * (머리줄은 NOT_PAIRED 로 '페어링이 풀렸어요'), Deck 알림으로 페어링을 묻는다 (그 뒤로는 모니터를 꽂을 때마다, {@link #apply}). 7일 adb 권한 시간 제한
      * ({@code adb_allowed_connection_time}) 으로 키가 빠진 것으로 본다
      */
     private void lostPairing(String detail) {
@@ -424,11 +434,13 @@ public final class MonitorPacesetter {
 
     /**
      * 홈 타일의 '페어링'. 게스트에 adb 가 없으면 먼저 깐다. 그 뒤 코드 입력 알림을 띄우고 무선 디버깅 설정을 연다.
-     * 설정의 페어링 창은 다른 앱으로 가면 닫혀서, 코드는 알림의 답장 칸으로 받는다 ({@link PairingReceiver}).
+     * 설정의 페어링 창은 다른 앱으로 가면 닫히고 코드도 무효가 된다. 그래서 이 코드만 폰 모달이 아니라 알림의 답장 칸으로 받는다
+     * ({@link PairingReceiver}, ADR-0034 의 예외).
      */
     public void startPairing() {
         if (!GuestAdb.guest()) { set(PacesetterStatus.NO_GUEST, ""); return; }
         if (busy) { set(status, "다른 일이 끝난 뒤에 다시 눌러 주세요"); return; }
+        notices.withdraw(ASK_PAIR);
         record.pairingStarted();
         unschedule();   // 예약된 다시 걸기가 페어링 사이에 끼지 않게
         if (adb.installed()) { askCode(); return; }
@@ -529,46 +541,17 @@ public final class MonitorPacesetter {
 
     /**
      * 페어링이 풀렸다는 알림 (#456). 띄울지는 페어링 기록이 정한다 ({@link PairingRecord}: 페어링된 적이 있을 때, 모니터 연결에 한 번).
-     * '페어링' 단추(알림 자체를 눌러도)는 {@link #startPairing} 과 같다: 코드 입력 알림이 이 알림을 갈아 끼우고(같은 번호) 개발자 옵션이 열린다
+     * '페어링' 은 {@link #startPairing} 과 같다: 코드 입력 알림이 뜨고 개발자 옵션이 열린다
      */
     private void noticePairingLost() {
-        try {
-            channel();
-            PendingIntent start = PendingIntent.getBroadcast(app, 2,
-                    new Intent(app, PairingReceiver.class).setAction(ACTION_START_PAIRING),
-                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            String text = "무선 디버깅이 Pocketop 의 키를 더는 받지 않아 기준 화면을 모니터로 바꾸지 못해요. '페어링' 을 누르면 개발자 옵션이 열려요: "
-                    + "'페어링 코드로 기기 페어링' 을 연 채로 알림에 6자리 코드를 넣어 주세요.";
-            nm.notify(NOTE_PAIRING, new Notification.Builder(app, CHANNEL)
-                    .setSmallIcon(android.R.drawable.ic_menu_manage)
-                    .setContentTitle("Pocketop: 기준 화면 페어링이 풀렸어요")
-                    .setContentText(text)
-                    .setStyle(new Notification.BigTextStyle().bigText(text))
-                    .setContentIntent(start)
-                    .addAction(new Notification.Action.Builder(Icon.createWithResource(app, android.R.drawable.ic_menu_manage), "페어링", start).build())
-                    .build());
-        } catch (RuntimeException e) {
-            Log.w(TAG, "페어링 풀림 알림 실패", e);
-        }
+        notices.post(DeckRequest.act(ASK_PAIR, Texts.get(R.string.notice_pair_lost_title), Texts.get(R.string.notice_pair_lost_text),
+                Texts.get(R.string.notice_pair_lost_yes)), a -> { if (a.outcome() == Outcome.ALLOWED) main.post(this::startPairing); });
     }
 
-    /** 재부팅 뒤 무선 디버깅이 꺼져 있어 못 걸었다: 모니터 연결마다 한 번. 누르면 개발자 옵션 */
+    /** 무선 디버깅이 꺼져 있어 못 걸었다 */
     private void noticeWirelessOff() {
-        try {
-            channel();
-            PendingIntent open = PendingIntent.getActivity(app, 1, wirelessDebuggingIntent(), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            String text = "무선 디버깅이 꺼져 있어 모니터를 기준 화면으로 바꾸지 못했어요. 켜면 바로 바꿔요.";
-            nm.notify(NOTE_WIRELESS, new Notification.Builder(app, CHANNEL)
-                    .setSmallIcon(android.R.drawable.ic_menu_manage)
-                    .setContentTitle("Pocketop: 무선 디버깅 꺼짐")
-                    .setContentText(text)
-                    .setStyle(new Notification.BigTextStyle().bigText(text))
-                    .setContentIntent(open)
-                    .setAutoCancel(true)
-                    .build());
-        } catch (RuntimeException e) {
-            Log.w(TAG, "무선 디버깅 알림 실패", e);
-        }
+        notices.post(DeckRequest.act(ASK_WIRELESS, Texts.get(R.string.notice_wireless_title), Texts.get(R.string.notice_wireless_text),
+                Texts.get(R.string.notice_wireless_yes)), a -> { if (a.outcome() == Outcome.ALLOWED) main.post(this::openWirelessDebugging); });
     }
 
     /** 무선 디버깅을 켜 달라는 알림을 다시 띄운다 (MCP 의 pacesetter_wireless_remind, #302). 누르면 개발자 옵션 */

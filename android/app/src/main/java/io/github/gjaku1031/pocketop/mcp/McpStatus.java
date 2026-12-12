@@ -9,7 +9,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * 폰 머리줄이 읽는 MCP 상태 (#301: 사람이 알아야 하는 상태는 폰 홈 머리줄의 짧은 글). 그리기는 폰 덱 몫이고 여기는 값만 낸다.
  * <ul>
- * <li>{@link #waiting}: Claude 가 사람의 답을 기다리는 일 — 폰 알림의 허용·답장, Claude Code 창의 확인(Elicitation).</li>
+ * <li>{@link #waiting}: Claude 가 사람의 답을 기다리는 일 — 폰 모달의 허용·입력, Claude Code 창의 확인(Elicitation).</li>
  * <li>{@link #lastJob}: 예약하고 바로 답한 일(업데이트 설치·우분투 교체·백업 가져오기)의 마지막 결과. Deck 이 다시 떠도 남는다
  *     (files/mcp/last-job.json).</li>
  * </ul>

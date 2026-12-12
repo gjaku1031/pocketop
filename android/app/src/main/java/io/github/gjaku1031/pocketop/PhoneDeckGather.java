@@ -72,9 +72,9 @@ final class PhoneDeckGather {
                    /* 머리줄 module 의 잠깐 알림·진행 글: 값은 그리는 쪽이 머리줄 module 에서 읽는다, 바뀜만 */ Source<?> toasts,
                    Source<MonitorApp> app, Source<Settings> settings, Source<Audio> audio,
                    Source<List<MicChoice.Entry>> mics, Source<List<CameraList.Entry>> cams,
-                   Source<Display> display, /* 도는 주사율 (#270) */ Source<Double> refreshHz, Source<Boolean> wireless) {
+                   Source<Display> display, /* 도는 주사율 (#270) */ Source<Double> refreshHz, Source<Boolean> wireless, /* Deck 알림 (#16) */ Source<NoticeBoard> notices) {
         List<Source<?>> all() {
-            return List.of(mcpWaiting, guest, pacer, capture, moonlight, media, toasts, app, settings, audio, mics, cams, display, refreshHz, wireless);
+            return List.of(mcpWaiting, guest, pacer, capture, moonlight, media, toasts, app, settings, audio, mics, cams, display, refreshHz, wireless, notices);
         }
     }
 
@@ -168,7 +168,8 @@ final class PhoneDeckGather {
                 .mic(settings.mic(), p == PhoneDeckTiles.Page.MIC ? src.mics.read() : null)
                 .camera(settings.camera(), settings.orientation(), p == PhoneDeckTiles.Page.CAMERA ? src.cams.read() : null)
                 .monitor(monitor(pacer, settings))
-                .wireless(src.wireless.read());
+                .wireless(src.wireless.read())
+                .notices(src.notices.read());
         for (PhoneDeckState.Output o : audio.outputs()) b.output(o.key, o.label);
         PhoneDeckState s = b.build();
         return fake != null ? s.withHeadline(fake) : s;

@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -238,7 +241,7 @@ public final class McpServer {
             } else {
                 purge();
                 boolean asTask = !legacy && c.run() == Command.Run.TASK && hasExtension(caps, EXT_TASKS);
-                // 옛 판의 Elicitation 은 서버가 요청을 보내는 꼴이라 쓰지 않는다: 폰 알림으로 묻는다
+                // 옛 판의 Elicitation 은 서버가 요청을 보내는 꼴이라 쓰지 않는다: 폰 모달로 묻는다
                 run = new Run(c, asTask, !legacy && caps.has("elicitation"));
                 runs.put(run.id, run);
                 // 몸통이 돌기 전에 단다: 첫 진행 글부터 나가게
@@ -296,7 +299,7 @@ public final class McpServer {
         JSONArray a = new JSONArray();
         for (Command c : commands.all()) {
             String d = c.description();
-            if (c.isDangerous()) d += " [위험: 폰 알림에서 '허용' 을 눌러야 실행돼요. 사용자에게 폰을 보라고 알리세요.]";
+            if (c.isDangerous()) d += Texts.get(R.string.ask_danger_mark);
             if (c.run() == Command.Run.SCHEDULED) d += " [예약: 바로 답하고 조금 뒤에 실행돼요. 이 세션이 끊길 수 있어요. 결과는 deck_status 의 '마지막 예약한 일'.]";
             a.put(new JSONObject().put("name", c.name).put("title", c.title).put("description", d).put("inputSchema", c.inputSchema())
                     .put("annotations", new JSONObject().put("title", c.title).put("readOnlyHint", c.isReadOnly())
@@ -473,19 +476,19 @@ public final class McpServer {
                 String action = a == null ? "cancel" : a.optString("action", "cancel");
                 if (action.equals("accept")) return true;
                 if (action.equals("decline")) return false;
-                // 취소: 창이 없는 부름(claude -p 는 물음을 바로 취소로 돌린다)이거나 나중으로 미룸 → 폰 알림으로 묻는다
+                // 취소: 창이 없는 부름(claude -p 는 물음을 바로 취소로 돌린다)이거나 나중으로 미룸 → 폰 모달로 묻는다
             }
             return approveOnPhone(title, text);
         }
 
         @Override public boolean approveOnPhone(String title, String text) throws InterruptedException, java.io.IOException {
-            Object waiting = McpStatus.beginWait(title + " (폰 알림에서 허용)");
+            Object waiting = McpStatus.beginWait(Texts.get(R.string.ask_wait_allow, title));
             try { return phone.approve(title, text); }
             finally { McpStatus.endWait(waiting); }
         }
 
         @Override public char[] secret(String title, String hint) throws InterruptedException, java.io.IOException {
-            Object waiting = McpStatus.beginWait(title + " (폰 알림에 답장)");
+            Object waiting = McpStatus.beginWait(Texts.get(R.string.ask_wait_secret, title));
             try { return phone.secret(title, hint); }
             finally { McpStatus.endWait(waiting); }
         }

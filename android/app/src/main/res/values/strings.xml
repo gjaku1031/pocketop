@@ -60,10 +60,10 @@
     <!-- 셸 권한이 없는 까닭 (PhoneShell): usage_shell 뒤에 붙는다 -->
     <string name="shell_connecting">connecting</string>
     <string name="shell_no_guest">Ubuntu isn’t installed</string>
-    <string name="shell_not_paired">none — the reference display needs pairing (“Pair” in the phone notification, or tell Claude “pair the reference display”)</string>
+    <string name="shell_not_paired">none — the reference display needs pairing (“Pair” in Notifications, or tell Claude “pair the reference display”)</string>
     <string name="shell_wireless_off">wireless debugging is off</string>
     <string name="shell_no_port">wireless debugging port not found</string>
-    <string name="shell_pairing_lost">pairing was lost (“Pair” in the phone notification, or tell Claude “pair the reference display”)</string>
+    <string name="shell_pairing_lost">pairing was lost (“Pair” in Notifications, or tell Claude “pair the reference display”)</string>
     <string name="shell_stopped">stopped</string>
     <string name="shell_ended">shell ended (reconnecting)</string>
     <!-- 패인 알림 명령 alerts_list·alerts_mute·alerts_unmute 의 설명과 답 (mcp/AlertCommands, connect/AlertMute·MachineLink).
@@ -178,4 +178,56 @@
     <string name="moon_relaunch_hz">The streaming PC’s display is still at %1$s Hz — ending the PC session and relaunching at %2$s fps</string>
     <string name="moon_relaunch_fps">The streaming PC’s display is still at %1$s fps — ending the PC session and relaunching at %2$s fps</string>
     <string name="moon_relaunch_monitor">The monitor’s refresh rate changed — ending the PC session and relaunching at %1$s fps</string>
+
+    <!-- Deck 알림 (#16) -->
+    <string name="home_notices">Notifications</string>
+    <string name="home_notices_waiting">Waiting: %1$d</string>
+    <string name="home_notices_unread">Unread: %1$d</string>
+    <string name="home_notices_none">Nothing new</string>
+    <string name="notice_none">No past notifications</string>
+    <string name="notice_channel">Requests waiting for you</string>
+    <string name="notice_system_title">Pocketop: requests waiting for you: %1$d</string>
+    <string name="notice_waiting">Waiting</string>
+    <string name="notice_allowed">Allowed</string>
+    <string name="notice_entered">Entered</string>
+    <string name="notice_denied">Denied</string>
+    <string name="notice_no_lock">Denied: no screen lock</string>
+    <string name="notice_expired">Denied: no answer</string>
+    <string name="notice_withdrawn">Request cancelled</string>
+    <string name="notice_lost">Denied: the app closed</string>
+    <string name="notice_button_allow">Allow</string>
+    <string name="notice_button_deny">Deny</string>
+    <string name="notice_button_enter">Enter</string>
+    <string name="notice_button_stop">Cancel</string>
+    <string name="notice_button_later">Later</string>
+    <string name="notice_button_close">Close</string>
+    <string name="notice_button_settings">Open settings</string>
+    <string name="notice_unlock_title">Confirm it is you to allow this</string>
+    <string name="notice_no_lock_title">Not allowed</string>
+    <string name="notice_no_lock_text">Set up a screen lock to allow this. Add a PIN or fingerprint on the phone, then try again</string>
+    <string name="notice_secret_text">The value stays inside Pocketop and is never sent to Claude.</string>
+    <string name="notice_install_title">Install Pocketop %1$d</string>
+    <string name="notice_install_text">Opens the Android install prompt. Installing restarts Pocketop and ends terminal and desktop sessions.</string>
+    <string name="notice_install_yes">Install</string>
+    <string name="notice_pin_title">Pair streaming PC</string>
+    <string name="notice_pin_text">Enter this number in the PIN page of the Apollo or Sunshine web UI on %1$s.</string>
+    <string name="notice_pair_lost_title">Wireless debugging pairing was lost</string>
+    <string name="notice_pair_lost_text">Wireless debugging no longer accepts Pocketop’s key, so the monitor cannot be made the reference display. Tap Pair to open developer options. Keep “Pair device with pairing code” open and enter the 6-digit code in the notification.</string>
+    <string name="notice_pair_lost_yes">Pair</string>
+    <string name="notice_wireless_title">Wireless debugging is off</string>
+    <string name="notice_wireless_text">The monitor could not be made the reference display. It switches as soon as wireless debugging is on.</string>
+    <string name="notice_wireless_yes">Developer options</string>
+    <string name="ask_text">Claude wants to run “%1$s”.</string>
+    <string name="ask_waiting">Waiting for Allow in Pocketop on the phone: %1$s</string>
+    <string name="ask_denied">%1$s: not done, because it was not allowed on the phone (denied, or no answer within the %2$d-minute limit)</string>
+    <string name="ask_wait_allow">%1$s (allow on the phone)</string>
+    <string name="ask_wait_secret">%1$s (enter on the phone)</string>
+    <string name="ask_danger_mark">\u0020[Dangerous: runs only after the user taps Allow in Pocketop on the phone and confirms with fingerprint or screen lock. Tell the user to look at the phone.]</string>
+    <string name="token_set_desc">Set a new GitHub token (a fine-grained token that can read releases of the private repository). Never pass the token as an argument: an input window opens in Pocketop on the phone and the user pastes it there. Tell the user to look at the phone.</string>
+    <string name="token_waiting">Waiting for the token on the phone</string>
+    <string name="token_missing">No token received (not entered on the phone, or the %1$d-minute limit passed)</string>
+    <string name="backup_waiting">Waiting for the backup password on the phone</string>
+    <string name="backup_export_desc">Export settings, app files (Moonlight pairing keys and so on) and all of Ubuntu as one password-encrypted file in Download/Pocketop on the phone (/sdcard/Download/Pocketop/ in the guest). Takes a few minutes and closes the Ubuntu desktop. Never pass the password as an argument: the user enters it twice in a window in Pocketop on the phone.</string>
+    <string name="backup_import_desc">Import settings, app files and Ubuntu from a Pocketop backup file (.deckbak): the current Ubuntu and settings are replaced and Pocketop restarts. Nothing is replaced until the whole file has been unpacked and checked, so a failure leaves everything as it was. The user enters the password in a window in Pocketop on the phone.</string>
+    <string name="update_install_desc">Install the downloaded Pocketop version. The Android install prompt opens on the phone (if it does not, open Pocketop on the phone and tap Install) and the user must tap Update. Installing restarts Pocketop and ends terminal and desktop sessions: tell the user first.</string>
 </resources>

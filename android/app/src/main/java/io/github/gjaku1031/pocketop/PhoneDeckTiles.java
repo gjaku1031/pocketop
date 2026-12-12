@@ -19,7 +19,7 @@ import java.util.List;
  */
 final class PhoneDeckTiles {
     /** '설정' 화면(SETTING_TILES)·설정 패널·백업·로그·머신 페이지는 #303 에서 없앴다 (MCP 로) */
-    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, MONITOR }
+    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, MONITOR, NOTICES }
 
     static final String I_POWER = "\uf011", I_SOUND = "\uf028";
     /** 카메라·마이크와 빗금(골라서 끔): 머리줄과 같은 글리프 ({@link MediaInUse#glyph}, 사용자 12-06) */
@@ -31,6 +31,8 @@ final class PhoneDeckTiles {
             I_HOME = "\uf015", I_MOUSE = "\uf245", I_KEYBOARD = "\uf11c";
     /** ⓘ 모니터 타일 (#464): nf-md-information_outline */
     static final String I_INFO = "\udb80\udefd";
+    /** 알림 타일 (#16): nf-fa-bell */
+    static final String I_BELL = "\uf0f3";
     /** 무선 디버깅 타일 (#499): 켜짐 md-access-point-network, 꺼짐 md-access-point-network-off (내장 Nerd 글꼴) */
     static final String I_WIRELESS = "\udb80\udc02", I_WIRELESS_OFF = "\udb82\udfe1";
     /** 한 줄의 타일 수 (#464, 사용자 12-08 '한 줄에 셋'): 줄이 늘면 타일을 줄여 다 들어가게. 홈 둘째 줄의 자리가 이 수에 맞춰져 있다 */
@@ -53,7 +55,7 @@ final class PhoneDeckTiles {
     /** 뒤로 갈 페이지: 소리·마이크·카메라는 데스크탑, 데스크탑·문라이트·모니터 정보는 홈. 홈이면 null */
     Page back() {
         switch (page) {
-            case DESKTOP: case MOONLIGHT: case MONITOR: return Page.HOME;
+            case DESKTOP: case MOONLIGHT: case MONITOR: case NOTICES: return Page.HOME;
             case AUDIO: case MIC: case CAMERA: return Page.DESKTOP;
             default: return null;
         }
@@ -73,6 +75,7 @@ final class PhoneDeckTiles {
             case CAMERA: return "카메라";
             case MOONLIGHT: return Texts.get(R.string.home_moonlight);
             case MONITOR: return MonitorSummary.title();
+            case NOTICES: return Texts.get(R.string.home_notices);
             default: return "Pocketop";
         }
     }
@@ -112,6 +115,8 @@ final class PhoneDeckTiles {
         // 둘째 줄 셋째 칸: 종료 타일 (#496 사용자 12-09). 데스크탑 페이지의 '데스크탑 끄기'(같은 아이콘)와
         // 빨간색으로 가른다. 누르면 확인 없이 Deck 을 통째로 끈다 (DeckQuit). 우분투가 없어도 끌 수 있다
         t = new TileGrid.Tile("deckquit", I_POWER, Texts.get(R.string.home_quit)); t.color = io.github.gjaku1031.pocketop.ui.Theme.RED; hs.add(t);
+        // 셋째 줄 첫 칸: 알림 타일 (#16, 결정 41). 답을 기다리는 요청이 있으면 강조
+        t = new TileGrid.Tile("notices", I_BELL, Texts.get(R.string.home_notices)); t.sub = s.notices.tileSub(); t.on = s.notices.waiting() > 0; hs.add(t);
         return hs;
     }
 
@@ -208,7 +213,7 @@ final class PhoneDeckTiles {
      * 고르기({@link Kind#PICK})는 설정 {@code key} 에 {@code value} 를 저장하고 설정 반영 표를 부른다
      */
     record Action(Kind kind, Page page, MonitorApp app, String key, String value) {
-        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, WIRELESS, QUIT_DESKTOP, QUIT_DECK }
+        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, WIRELESS, NOTICES, QUIT_DESKTOP, QUIT_DECK }
 
         /** 아무 일 없음 (흐린 데스크탑 타일, 모르는 타일) */
         static final Action NONE = of(Kind.NONE);
@@ -229,6 +234,7 @@ final class PhoneDeckTiles {
             case "desktopquit": return Action.of(Action.Kind.QUIT_DESKTOP);
             case "deckquit": return Action.of(Action.Kind.QUIT_DECK);   // 확인 없이 바로 (#496)
             case "wireless": return Action.of(Action.Kind.WIRELESS);   // 흐려도(꺼짐) 누르면 켠다 (#499)
+            case "notices": return Action.of(Action.Kind.NOTICES);   // 기다리는 요청이 있는지는 하는 쪽이 본다: 그새 왔거나 끝났을 수 있다
             case "audio": return Action.page(Page.AUDIO);
             case "mic": return Action.page(Page.MIC);
             case "camera": return Action.page(Page.CAMERA);

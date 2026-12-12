@@ -22,13 +22,11 @@ import io.github.gjaku1031.pocketop.mcp.GuestCommands;
 import io.github.gjaku1031.pocketop.mcp.GuestPath;
 import io.github.gjaku1031.pocketop.mcp.Jobs;
 import io.github.gjaku1031.pocketop.mcp.LogCommands;
-import io.github.gjaku1031.pocketop.mcp.McpReceiver;
 import io.github.gjaku1031.pocketop.mcp.McpServer;
 import io.github.gjaku1031.pocketop.mcp.McpSocket;
 import io.github.gjaku1031.pocketop.mcp.McpStatus;
 import io.github.gjaku1031.pocketop.mcp.MoonlightCommands;
 import io.github.gjaku1031.pocketop.mcp.PacesetterCommands;
-import io.github.gjaku1031.pocketop.mcp.PhonePrompts;
 import io.github.gjaku1031.pocketop.mcp.Reply;
 import io.github.gjaku1031.pocketop.mcp.SettingsCommands;
 import io.github.gjaku1031.pocketop.mcp.Skills;
@@ -36,10 +34,16 @@ import io.github.gjaku1031.pocketop.mcp.UpdateCommands;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.moonlight.StreamSettings;
+import io.github.gjaku1031.pocketop.notice.AndroidNotices;
+import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.NoticePhone;
+import io.github.gjaku1031.pocketop.notice.Notices;
+import io.github.gjaku1031.pocketop.notice.Outcome;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
+import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.update.UpdateState;
 import io.github.gjaku1031.pocketop.update.Updater;
 
@@ -101,11 +105,16 @@ final class DeckMcp {
     /** 예약한 일 (부른 쪽을 끝내는 명령): 답이 닿을 틈을 두고 뒷 스레드에서 */
     private final Jobs jobs;
     private final McpSocket socket;
+    /** Deck 알림 (#16) 과, 명령이 사람에게 묻는 길 */
+    private final Notices notices;
+    private final NoticePhone phone;
     /** 지금 살아 있는 화면 (없으면 null). 메인 스레드에서만 읽고 쓴다 */
     private DeckActivity activity;
 
     private DeckMcp(Context app) {
         this.app = app;
+        notices = AndroidNotices.of(app).notices;
+        phone = new NoticePhone(notices);
         jobs = new Jobs(new File(app.getFilesDir(), "mcp"), work -> pool.execute(() -> {
             try { Thread.sleep(Jobs.DELAY_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
             work.run();
@@ -123,7 +132,7 @@ final class DeckMcp {
         MoonlightCommands.add(commands, new MoonlightPort());
         PacesetterCommands.add(commands, new PacesetterPort());
         AlertCommands.add(commands, new AlertPort());
-        McpServer server = new McpServer(commands, PhonePrompts.get(app), skills(), BuildConfig.VERSION_NAME, text("mcp/instructions.md"),
+        McpServer server = new McpServer(commands, phone, skills(), BuildConfig.VERSION_NAME, text("mcp/instructions.md"),
                 pool, (s, t) -> Log.w(TAG, s, t));
         socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"));
     }
@@ -165,14 +174,14 @@ final class DeckMcp {
 
     /**
      * 디버그 인텐트 {@code deck "<명령> <인자…>"} (docs/DEBUGGING.md): MCP 도구와 같은 명령을 adb 로. 뒷 스레드에서 돌고 끝나면 답 한 줄.
-     * 위험한 명령은 여기서도 폰 알림의 '허용' 을 거친다 (DeckActivity 는 exported 라 폰의 다른 앱도 이 인텐트를 보낼 수 있다)
+     * 위험한 명령은 여기서도 폰 모달의 '허용' 을 거친다 (DeckActivity 는 exported 라 폰의 다른 앱도 이 인텐트를 보낼 수 있다)
      */
     void debug(String line, Consumer<String> answer) {
         if (line.trim().equals("help") || line.trim().isEmpty()) { answer.accept(commands.help().replace("\n", " ‖ ")); return; }
         Commands.Parsed p = commands.parse(line);
         if (p.command == null) { answer.accept(p.error); return; }
         pool.execute(() -> {
-            Reply r = commands.run(new Call(p.command, p.args, Commands.phoneIo(PhonePrompts.get(app),
+            Reply r = commands.run(new Call(p.command, p.args, Commands.phoneIo(phone,
                     text -> Log.i(DeckActivity.TAG, "deck " + p.command.name + " 진행: " + text))));
             // 여러 줄 답은 줄마다 남긴다 (logcat 한 줄은 4KB 에서 잘린다). 답 줄(→)은 첫 줄
             String[] lines = r.text.split("\n");
@@ -447,13 +456,14 @@ final class DeckMcp {
         @Override public void download() { onMainRun(() -> up().download(() -> { })); }
         @Override public void install() { onMainRun(() -> up().install()); }
 
-        @Override public void noticeInstall(int version) {
-            android.app.PendingIntent open = android.app.PendingIntent.getBroadcast(app, 9,
-                    new android.content.Intent(app, McpReceiver.class).setAction(McpReceiver.ACTION_INSTALL),
-                    android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
-            PhonePrompts.get(app).notice(0, "Pocketop " + version + " 설치 확인",
-                    "설치 확인 창이 보이지 않으면 이 알림을 눌러 주세요. 설치하면 Pocketop 이 다시 떠 터미널·데스크탑 세션이 끊겨요.", open);
+        private static final String ASK_INSTALL = "update-install";
+
+        @Override public void askInstall(int version) {
+            notices.post(DeckRequest.act(ASK_INSTALL, Texts.get(R.string.notice_install_title, version), Texts.get(R.string.notice_install_text),
+                    Texts.get(R.string.notice_install_yes)), a -> { if (a.outcome() == Outcome.ALLOWED) main.post(() -> up().reopenInstall(app)); });
         }
+
+        @Override public void installOver() { notices.withdraw(ASK_INSTALL); }
 
         @Override public boolean hasToken() { return onMain(() -> up().hasToken()); }
 
@@ -550,6 +560,8 @@ final class DeckMcp {
 
     // ================= 문라이트 =================
     private final class MoonlightPort implements MoonlightCommands.Port {
+        private static final String SHOW_PIN = "moonlight-pin";
+
         private MoonlightStream moon() { return session().moonlight(); }
 
         @Override public String status() { return onMain(() -> moon().status()); }
@@ -613,8 +625,12 @@ final class DeckMcp {
                 return s.state() == MoonlightStream.State.PAIRING ? null : r;
             });
             if (answer != null) throw new ShownFailure("페어링을 시작하지 못했어요: " + answer);
+            notices.post(DeckRequest.show(SHOW_PIN, Texts.get(R.string.notice_pin_title), Texts.get(R.string.notice_pin_text, address), pin),
+                    a -> { if (a.outcome() == Outcome.DENIED) main.post(() -> moon().debug("disconnect")); });
             return pin;
         }
+
+        @Override public void pairingOver() { notices.withdraw(SHOW_PIN); }
 
         @Override public boolean pairing() { return onMain(() -> moon().state() == MoonlightStream.State.PAIRING); }
         @Override public boolean paired() { return onMain(() -> moon().pairedOk()); }

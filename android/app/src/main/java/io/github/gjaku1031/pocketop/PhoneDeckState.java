@@ -74,6 +74,8 @@ final class PhoneDeckState {
     final MonitorSummary monitor;
     /** 무선 디버깅이 켜져 있음 (#499, 홈 타일 부제·흐림) */
     final boolean wireless;
+    /** Deck 알림 (#16) */
+    final NoticeBoard notices;
 
     private PhoneDeckState(Builder b) {
         page = b.page;
@@ -93,6 +95,7 @@ final class PhoneDeckState {
         cams = b.cams;
         monitor = b.monitor;
         wireless = b.wireless;
+        notices = b.notices;
     }
 
     /** 머리줄만 바꾼 묶음 (디버그 {@code gui "headline …"}). 가짜 세상에서는 데스크탑이 깔려 있다고 본다: 우분투 없음 여부는 가짜 머리줄이 정한다 */
@@ -124,6 +127,7 @@ final class PhoneDeckState {
         b.desktopInstalled = desktopInstalled; b.audioTarget = audioTarget; b.audioNow = audioNow; b.outputs = new ArrayList<>(outputs);
         b.micKey = micKey; b.cameraKey = cameraKey; b.orientation = orientation; b.mics = mics; b.cams = cams; b.monitor = monitor;
         b.wireless = wireless;
+        b.notices = notices;
         return b;
     }
 
@@ -142,6 +146,7 @@ final class PhoneDeckState {
         List<CameraList.Entry> cams;
         MonitorSummary monitor = MonitorSummary.NONE;
         boolean wireless = true;
+        NoticeBoard notices = NoticeBoard.NONE;
 
         Builder page(PhoneDeckTiles.Page p) { page = p; return this; }
         Builder headline(PhoneHeadline.State h) { headline = h; return this; }
@@ -154,6 +159,7 @@ final class PhoneDeckState {
         Builder camera(String key, String orient, List<CameraList.Entry> list) { cameraKey = key; orientation = orient; cams = list; return this; }
         Builder monitor(MonitorSummary m) { monitor = m; return this; }
         Builder wireless(boolean on) { wireless = on; return this; }
+        Builder notices(NoticeBoard n) { notices = n; return this; }
 
         PhoneDeckState build() { return new PhoneDeckState(this); }
     }

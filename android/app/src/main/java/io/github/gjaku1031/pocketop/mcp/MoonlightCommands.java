@@ -27,6 +27,8 @@ public final class MoonlightCommands {
         boolean pairing();
         /** 마지막으로 시작한 페어링이 됐는지 (상태 글은 언어마다 다르고 바로 연결 글로 바뀐다) */
         boolean paired();
+        /** 페어링이 끝났다: 폰 모달의 PIN 을 거둔다 */
+        void pairingOver();
     }
 
     private MoonlightCommands() { }
@@ -95,10 +97,12 @@ public final class MoonlightCommands {
                     String pin = port.startPairing(addr);
                     String say = "PC 의 Apollo·Sunshine 웹 화면(https://" + addr.replaceAll(":\\d+$", "") + ":47990 → PIN)에 PIN " + pin + " 을 넣으세요. 5분 기다려요";
                     call.progress(say);
-                    while (port.pairing()) {
-                        if (call.cancelled()) { port.command("disconnect"); return Reply.fail("페어링을 그만뒀어요"); }
-                        Thread.sleep(500);
-                    }
+                    try {
+                        while (port.pairing()) {
+                            if (call.cancelled()) { port.command("disconnect"); return Reply.fail("페어링을 그만뒀어요"); }
+                            Thread.sleep(500);
+                        }
+                    } finally { port.pairingOver(); }
                     String status = port.status();
                     return port.paired() ? Reply.ok(status) : Reply.fail("PIN 은 " + pin + " 이었어요. 결과: " + status);
                 }));

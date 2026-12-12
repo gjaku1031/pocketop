@@ -92,6 +92,7 @@ adb logcat -d -s Deck | grep -F ' → ' | tail -1
 | `deck "settings reset"` | 게스트가 망가져 MCP 가 안 될 때 설정 되돌리기 |
 | `moon "stats"`, `moon "monitor"` | 스트리밍 통계, 잰 모니터 주사율 |
 | `gui "capture"` | 키보드·마우스 잡기 상태 |
+| `gui "notice"` | Deck 알림: 기다리는 요청 수, 떠 있는 모달, 지난 알림. `notice open` 은 알림 타일을 누른 것과 같다. `notice skip on` 은 앱이 다시 뜰 때까지 생체 확인을 건너뛴다 (개발판만) |
 
 **한계**
 - `gui "click"`·`key`·`combo` 는 컴포지터로 바로 간다. 한글 조합과 키 갈래는 거치지 않는다.

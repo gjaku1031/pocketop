@@ -8,6 +8,7 @@ import android.view.Display;
 import io.github.gjaku1031.pocketop.PhoneDeckGather.Source;
 import io.github.gjaku1031.pocketop.gui.AudioOut;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
+import io.github.gjaku1031.pocketop.notice.AndroidNotices;
 import io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
@@ -42,7 +43,7 @@ final class AndroidPhoneDeckSources {
         MonitorPacesetter pacer = MonitorPacesetter.of(act);
         AudioManager am = (AudioManager) act.getSystemService(android.content.Context.AUDIO_SERVICE);
         return new PhoneDeckGather.Sources(
-                // Claude 가 사람 답을 기다리는지: MCP 의 폰 알림 허용·답장, Claude Code 창의 확인 (#302)
+                // Claude 가 사람 답을 기다리는지: 폰 모달의 허용·입력, Claude Code 창의 확인 (#302)
                 source(() -> io.github.gjaku1031.pocketop.mcp.McpStatus.waiting() != null, c -> {
                     io.github.gjaku1031.pocketop.mcp.McpStatus.addObserver(c);
                     return () -> io.github.gjaku1031.pocketop.mcp.McpStatus.removeObserver(c);
@@ -118,6 +119,10 @@ final class AndroidPhoneDeckSources {
                     };
                     WirelessDebugging.watch(act, o);
                     return () -> act.getContentResolver().unregisterContentObserver(o);
+                }),
+                source(() -> NoticeBoard.of(AndroidNotices.of(act).notices), c -> {
+                    AndroidNotices.of(act).notices.addObserver(c);
+                    return () -> AndroidNotices.of(act).notices.removeObserver(c);
                 }));
     }
 

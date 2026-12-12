@@ -1,0 +1,175 @@
+package io.github.gjaku1031.pocketop.notice;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.LongSupplier;
+
+/**
+ * Deck 알림의 코어 (#16, ADR-0034): 답을 기다리는 요청의 줄과 지난 알림. 메인 프로세스에 하나.
+ * <ul>
+ * <li>답은 요청마다 한 번이다. 모달이 여럿이어도 먼저 온 답만 받고 나머지는 버린다.</li>
+ * <li>{@link DeckRequest.Kind#APPROVE} 를 허용으로 끝내는 길은 {@link #allow} 하나이고, 생체 확인({@link Gate})을 거친다.</li>
+ * <li>비밀값은 묻는 쪽에 글자 배열로만 건넨다. 받을 쪽이 없으면 바로 지운다.</li>
+ * </ul>
+ * 아무 스레드에서나 부른다. 답과 바뀜은 잠금 밖에서, 바꾼 스레드에서 알린다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
+ */
+public final class Notices {
+    /** 기다리는 요청 */
+    public record Waiting(long id, DeckRequest request) { }
+
+    /** 지난 알림 한 줄 */
+    public record Past(long at, String title, Outcome outcome) { }
+
+    /** 요청의 끝. secret 은 {@link Outcome#ENTERED} 일 때만 있고, 받은 쪽이 다 쓰고 지운다 */
+    public record Answer(Outcome outcome, char[] secret) {
+        // 레코드의 기본 toString 은 값을 그대로 적지는 않지만, 로그에 실수로 남을 길을 두지 않는다
+        @Override public String toString() { return "Answer[" + outcome + "]"; }
+    }
+
+    /** 폰 주인인지 확인하는 문 (결정 68·86·87) */
+    public interface Gate {
+        /** 개발판의 '생체 확인 건너뛰기' 가 켜져 있다 */
+        boolean skip();
+        /** 폰에 화면 잠금이 있다 */
+        boolean secure();
+        /** 생체 확인이나 화면 잠금을 묻는다. 맞으면 ok 를 부르고, 그만두면 아무것도 부르지 않는다 (요청은 계속 기다린다) */
+        void unlock(String title, Runnable ok);
+    }
+
+    /** {@link #allow} 가 한 일 */
+    public enum Allow { DONE, UNLOCKING, NO_LOCK, GONE }
+
+    private record Entry(long id, DeckRequest request, Consumer<Answer> onAnswer) { }
+
+    private final LongSupplier clock;
+    private final PastNotices past;
+    private final List<Entry> waiting = new ArrayList<>();
+    private final List<Runnable> observers = new CopyOnWriteArrayList<>();
+    private long ids;
+
+    Notices(LongSupplier clock, PastNotices.Store store) {
+        this.clock = clock;
+        this.past = new PastNotices(store);
+    }
+
+    public void addObserver(Runnable r) { observers.add(r); }
+    public void removeObserver(Runnable r) { observers.remove(r); }
+    private void changed() { for (Runnable r : observers) r.run(); }
+
+    // ================= 묻기 =================
+    /** 요청을 줄에 세운다. 답은 한 번 onAnswer 로 온다. 열쇠가 같은 앞의 요청은 거둔다 */
+    public long post(DeckRequest r, Consumer<Answer> onAnswer) {
+        withdraw(r.key());
+        long id;
+        synchronized (this) {
+            id = ++ids;
+            waiting.add(new Entry(id, r, onAnswer));
+            // 앱이 죽으면 거절이 되는 것만 미리 적는다. 나머지는 (예: 업데이트 설치는 앱을 내린다) 죽은 것이 거절이 아니다
+            if (blocks(r)) past.add(id, clock.getAsLong(), r.title(), Outcome.WAITING);
+        }
+        changed();
+        return id;
+    }
+
+    /** 명령이 답을 기다리는 종류 */
+    private static boolean blocks(DeckRequest r) { return r.kind() == DeckRequest.Kind.APPROVE || r.kind() == DeckRequest.Kind.SECRET; }
+
+    /** 묻고 답을 기다린다. 시간이 넘으면 {@link Outcome#EXPIRED}. 기다리는 스레드를 멈추면 요청도 거둔다 */
+    public Answer ask(DeckRequest r, long ms) throws InterruptedException {
+        BlockingQueue<Answer> box = new ArrayBlockingQueue<>(1);
+        long id = post(r, box::offer);
+        try {
+            Answer a = box.poll(ms, TimeUnit.MILLISECONDS);
+            if (a != null) return a;
+            finish(id, Outcome.EXPIRED, null);
+            return box.take();   // 바로 앞에 사람의 답이 들어왔으면 그 답이다
+        } catch (InterruptedException e) {
+            finish(id, Outcome.WITHDRAWN, null);
+            wipe(box.take().secret());
+            throw e;
+        }
+    }
+
+    /** 그 열쇠의 요청을 거둔다 (일이 끝났거나 물을 까닭이 없어졌다). 없으면 아무 일 없다 */
+    public void withdraw(String key) {
+        if (key == null) return;
+        List<Long> found = new ArrayList<>();
+        synchronized (this) { for (Entry e : waiting) if (key.equals(e.request.key())) found.add(e.id); }
+        for (long id : found) finish(id, Outcome.WITHDRAWN, null);
+    }
+
+    // ================= 답하기 (모달) =================
+    /** 허용·하기를 눌렀다. 위험한 일이면 문을 지나야 끝난다 */
+    public Allow allow(long id, Gate gate) {
+        DeckRequest r = request(id);
+        if (r == null) return Allow.GONE;
+        switch (r.kind()) {
+            case ACT: return done(id);
+            case APPROVE: break;
+            default: throw new IllegalArgumentException(r.kind().name());
+        }
+        if (gate.skip()) return done(id);
+        if (!gate.secure()) return finish(id, Outcome.NO_LOCK, null) ? Allow.NO_LOCK : Allow.GONE;
+        gate.unlock(r.title(), () -> finish(id, Outcome.ALLOWED, null));
+        return Allow.UNLOCKING;
+    }
+
+    private Allow done(long id) { return finish(id, Outcome.ALLOWED, null) ? Allow.DONE : Allow.GONE; }
+
+    /** 거절·나중에·그만 */
+    public void deny(long id) { finish(id, Outcome.DENIED, null); }
+
+    /** 비밀값을 넣었다. 배열은 여기서부터 묻는 쪽의 것이다. 이미 끝난 요청이면 지우고 false */
+    public boolean enter(long id, char[] secret) {
+        DeckRequest r = request(id);
+        if (r != null && r.kind() != DeckRequest.Kind.SECRET) { wipe(secret); throw new IllegalArgumentException(r.kind().name()); }
+        return finish(id, Outcome.ENTERED, secret);
+    }
+
+    private synchronized DeckRequest request(long id) {
+        for (Entry e : waiting) if (e.id == id) return e.request;
+        return null;
+    }
+
+    /** 요청을 끝낸다. 먼저 끝낸 쪽만 true */
+    private boolean finish(long id, Outcome out, char[] secret) {
+        Entry e = null;
+        synchronized (this) {
+            for (int i = 0; i < waiting.size(); i++) if (waiting.get(i).id == id) { e = waiting.remove(i); break; }
+            // 일이 끝나 거둔 안내는 지난 알림에 남길 것이 없다
+            if (e != null && (blocks(e.request) || out != Outcome.WITHDRAWN)) past.set(id, clock.getAsLong(), e.request.title(), out);
+        }
+        if (e == null) { wipe(secret); return false; }
+        e.onAnswer.accept(new Answer(out, secret));
+        changed();
+        return true;
+    }
+
+    private static void wipe(char[] c) { if (c != null) Arrays.fill(c, '\0'); }
+
+    // ================= 보기 =================
+    /** 온 차례 */
+    public synchronized List<Waiting> waiting() {
+        List<Waiting> out = new ArrayList<>();
+        for (Entry e : waiting) out.add(new Waiting(e.id, e.request));
+        return out;
+    }
+
+    /** 새 것이 앞 */
+    public synchronized List<Past> past() { return past.list(); }
+
+    public synchronized int unread() { return past.unread(); }
+
+    /** 지난 알림 목록을 열었다 */
+    public void markRead() {
+        boolean any;
+        synchronized (this) { any = past.read(); }
+        if (any) changed();
+    }
+}

@@ -41,7 +41,7 @@ public final class Command {
 
     /** MCP 도구 이름이자 디버그 인텐트의 명령 ({@code settings_set} = {@code deck "settings set …"}) */
     public final String name;
-    /** 사람이 읽는 짧은 이름 (폰 알림·머리줄) */
+    /** 사람이 읽는 짧은 이름 (폰 모달·머리줄) */
     public final String title;
     private String description = "";
     private final List<Param> params = new ArrayList<>();
@@ -69,7 +69,7 @@ public final class Command {
         return this;
     }
 
-    /** 폰 알림에서 '허용' 을 눌러야 도는 명령 (#301: 초기화·백업·토큰 지우기·우분투 교체) */
+    /** 폰 모달에서 '허용' 을 눌러야 도는 명령 (#301: 초기화·백업·토큰 지우기·우분투 교체) */
     public Command dangerous() { dangerous = true; return this; }
     /** 아무것도 바꾸지 않는 명령 (MCP readOnlyHint) */
     public Command readOnly() { readOnly = true; return this; }

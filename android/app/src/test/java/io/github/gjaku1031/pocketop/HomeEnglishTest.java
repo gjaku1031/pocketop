@@ -32,7 +32,7 @@ class HomeEnglishTest {
 
     @Test void 홈_타일() {
         List<String> on = home(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC"));
-        assertEquals(List.of("Phone terminal", "Ubuntu desktop", "KDE Plasma", "Moonlight", "PC", "Monitor", "None", "Wireless debugging", "On", "Quit"),
+        assertEquals(List.of("Phone terminal", "Ubuntu desktop", "KDE Plasma", "Moonlight", "PC", "Monitor", "None", "Wireless debugging", "On", "Quit", "Notifications", "Nothing new"),
                 on.stream().filter(java.util.Objects::nonNull).toList());
         for (PhoneHeadline.Guest g : PhoneHeadline.Guest.values()) {
             noHangul(home(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC").wireless(false).desktopInstalled(false)

@@ -1,11 +1,14 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import java.io.IOException;
 
 /**
- * 업데이트 명령 (#301 기능 표 "업데이트 확인·받기·채널 → MCP / 설치는 폰 알림", "업데이트 토큰 → 폰 알림 답장").
- * 토큰은 MCP 인자로 받지 않는다: {@code update_token_set} 이 폰 알림의 답장 칸으로 받아 Deck 안에서만 저장한다 (ADR-0013 개정).
- * 토큰 지우기는 위험한 명령이다 (폰 알림 '허용' 뒤에만). 업데이트 채널은 없다: 개발판만 쓴다 (#301).
+ * 업데이트 명령 (#301 기능 표 "업데이트 확인·받기·채널 → MCP / 설치는 폰", "업데이트 토큰 → 폰 모달").
+ * 토큰은 MCP 인자로 받지 않는다: {@code update_token_set} 이 폰 모달로 받아 Deck 안에서만 저장한다 (ADR-0013 개정).
+ * 토큰 지우기는 위험한 명령이다 (폰 모달의 '허용' 뒤에만). 업데이트 채널은 없다: 개발판만 쓴다 (#301).
  */
 public final class UpdateCommands {
     /** 업데이트 일꾼. 운영은 update.Updater (메인 스레드) */
@@ -24,8 +27,10 @@ public final class UpdateCommands {
         void download();
         /** 받아 둔 APK 의 설치를 시작한다: 시스템 설치 확인 창이 필요하다 */
         void install();
-        /** '눌러서 설치 확인' 알림을 띄운다 (Deck 이 앞에 없으면 확인 창이 저절로 뜨지 못한다) */
-        void noticeInstall(int version);
+        /** 설치 확인 창을 다시 여는 요청을 Deck 알림에 세운다 (Deck 이 앞에 없으면 확인 창이 저절로 뜨지 못한다) */
+        void askInstall(int version);
+        /** 설치가 끝났거나 그만뒀다: 그 요청을 거둔다 */
+        void installOver();
         boolean hasToken();
         /** 토큰을 저장한다 (Keystore 로 암호화). 저장하지 못하면 IOException */
         void saveToken(char[] token) throws IOException, InterruptedException;
@@ -62,8 +67,7 @@ public final class UpdateCommands {
                             : Reply.fail("받지 못했어요. " + port.status());
                 }));
         cs.add(Command.of("update_install", "업데이트 설치")
-                .desc("받아 둔 새 Pocketop 판을 설치한다. 폰에 시스템 설치 확인 창이 뜨고(안 뜨면 Pocketop 알림 '눌러서 설치 확인' 을 누른다) 사용자가 '업데이트' 를 눌러야 한다. "
-                        + "설치되면 Pocketop 이 다시 떠 터미널·데스크탑 세션이 끊긴다. 먼저 사용자에게 그 사실을 알린다.")
+                .desc(Texts.get(R.string.update_install_desc))
                 .scheduled()
                 .body(call -> {
                     if (!port.phase().equals("ready")) return Reply.fail("받아 둔 새 버전이 없어요 (먼저 update_download). " + port.status());
@@ -72,22 +76,23 @@ public final class UpdateCommands {
                         // 설치되면 프로세스가 내려가 결과를 적을 수 없다: 다시 뜬 Deck 이 제 판을 보고 적는다
                         job.expectVersion(version, "폰에서 설치 확인을 기다려요 (판 " + version + ")");
                         port.install();
-                        port.noticeInstall(version);
-                        for (int i = 0; i < 1300; i++) {   // Updater 가 10분 뒤 세션을 버린다
-                            Thread.sleep(500);
-                            String ph = port.phase();
-                            if (i > 4 && !ph.equals("installing")) return "설치하지 않았어요 (취소했거나 실패). " + port.status();
-                        }
+                        port.askInstall(version);
+                        try {
+                            for (int i = 0; i < 1300; i++) {   // Updater 가 10분 뒤 세션을 버린다
+                                Thread.sleep(500);
+                                String ph = port.phase();
+                                if (i > 4 && !ph.equals("installing")) return "설치하지 않았어요 (취소했거나 실패). " + port.status();
+                            }
+                        } finally { port.installOver(); }
                         return "설치 확인이 오지 않았어요. " + port.status();
                     });
                 }));
         cs.add(Command.of("update_token_set", "업데이트 토큰 넣기")
-                .desc("GitHub 토큰(비공개 저장소의 Release 를 읽는 fine-grained 토큰)을 새로 넣는다. 토큰은 여기 인자로 주지 않는다: "
-                        + "폰에 답장 칸이 있는 알림이 뜨고 사용자가 거기에 붙여 넣는다. 사용자에게 폰 알림을 보라고 알린다.")
+                .desc(Texts.get(R.string.token_set_desc))
                 .body(call -> {
-                    call.progress("폰 알림에서 토큰 입력을 기다려요");
+                    call.progress(Texts.get(R.string.token_waiting));
                     char[] token = call.secret("업데이트 토큰 넣기", "GitHub 토큰 (github_pat_…)");
-                    if (token == null) return Reply.fail("토큰을 받지 못했어요 (폰 알림에서 넣지 않았거나 " + Phone.WAIT_MINUTES + "분이 지났어요)");
+                    if (token == null) return Reply.fail(Texts.get(R.string.token_missing, Phone.WAIT_MINUTES));
                     try {
                         port.saveToken(token);
                     } finally {

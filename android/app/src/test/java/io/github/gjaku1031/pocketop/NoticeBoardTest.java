@@ -1,0 +1,42 @@
+package io.github.gjaku1031.pocketop;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import io.github.gjaku1031.pocketop.notice.Notices;
+import io.github.gjaku1031.pocketop.notice.Outcome;
+import io.github.gjaku1031.pocketop.text.TestTexts;
+import io.github.gjaku1031.pocketop.ui.TileGrid;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+/** 알림 타일과 지난 알림 페이지 (#16) */
+class NoticeBoardTest {
+    private static TileGrid.Tile tile(NoticeBoard n) {
+        List<TileGrid.Tile> home = PhoneDeckTiles.tiles(new PhoneDeckState.Builder().notices(n).build()).home();
+        return home.get(2 * PhoneDeckTiles.COLUMNS);   // 셋째 줄 첫 칸 (결정 41)
+    }
+
+    @Test void 기다리는_요청이_있으면_강조하고_수를_보인다() {
+        TileGrid.Tile t = tile(new NoticeBoard(2, 1, List.of()));
+        assertEquals("notices", t.id);
+        assertTrue(t.on);
+        assertEquals("기다리는 요청 2개", t.sub);
+        assertEquals(PhoneDeckTiles.Action.Kind.NOTICES, new PhoneDeckTiles().press(t).kind());
+    }
+
+    @Test void 안_읽은_것만_있으면_강조하지_않는다() {
+        TileGrid.Tile t = tile(new NoticeBoard(0, 3, List.of()));
+        assertFalse(t.on);
+        assertEquals("안 읽음 3", t.sub);
+        assertEquals("새 알림 없음", tile(NoticeBoard.NONE).sub);
+    }
+
+    @Test void 지난_알림_줄은_기기_언어로() {
+        NoticeBoard n = new NoticeBoard(0, 0, List.of(new Notices.Past(0, "t", Outcome.NO_LOCK)));
+        assertTrue(n.rows().get(0).sub().startsWith("화면 잠금이 없어 거절됨 · "), n.rows().toString());
+        TestTexts.use("en");
+        assertTrue(n.rows().get(0).sub().startsWith("Denied: no screen lock · "), n.rows().toString());
+    }
+}

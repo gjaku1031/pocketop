@@ -28,6 +28,7 @@ class PhoneDeckStateTest {
         @Override public void camera(List<TileGrid.Tile> tiles) { camera = tiles; }
         @Override public void audio(List<PhoneDeckState.AudioRow> rows) { audioBuilt.add(rows); }
         @Override public void monitorInfo(List<MonitorSummary.Row> rows) { monitorBuilt.add(rows); }
+        @Override public void notices(List<NoticeBoard.Row> rows) { }
     }
 
     private static MonitorSummary dell(double hz) {
