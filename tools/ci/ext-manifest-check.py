@@ -68,10 +68,10 @@ class Problem(Exception):
 
 
 # ---------- 1) 파일 ----------
-def load(path):
+def load(path, limit=MAX_MANIFEST):
     raw = Path(path).read_bytes()
-    if len(raw) > MAX_MANIFEST:
-        raise Problem(f"{len(raw)} 바이트: {MAX_MANIFEST} 바이트까지")
+    if len(raw) > limit:
+        raise Problem(f"{len(raw)} 바이트: {limit} 바이트까지")
     if raw.startswith(b"\xef\xbb\xbf"):
         raise Problem("BOM 이 있음")
     try:

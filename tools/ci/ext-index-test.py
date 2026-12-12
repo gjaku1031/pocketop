@@ -1,0 +1,469 @@
+#!/usr/bin/env python3
+"""tools/ci/ext-index.py 의 시험. 쓰는 법: python3 tools/ci/ext-index-test.py
+
+임시 폴더의 git 저장소를 GitHub 의 저장소인 것처럼 주고(file://), 검색의 답은 손으로 정한다. 네트워크를 쓰지 않는다.
+"""
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("ext_index", Path(__file__).resolve().with_name("ext-index.py"))
+tool = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(tool)
+
+ALICE, BOB = "https://github.com/alice/note", "https://github.com/bob/tools"
+ENV = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+       **{f"GIT_{who}_{what}": v for who in ("AUTHOR", "COMMITTER") for what, v in (("NAME", "t"), ("EMAIL", "t@example.com"))}}
+
+
+def manifest(id_, version="1.0.0", **more):
+    return {"apiVersion": 1, "id": id_, "name": {"en": "Sample"}, "summary": {"en": "A sample"}, "author": {"name": "Example"}, "version": version,
+            "license": "MIT", "minAppVersion": "1.0.0", "platforms": ["arm64-v8a"], "needs": {"ubuntu": "none"}, "permissions": {}, **more}
+
+
+class Repo:
+    """시험용 저장소. files 의 값이 dict 면 JSON, None 이면 지운다"""
+
+    def __init__(self, folder):
+        self.dir = Path(folder)
+        self.dir.mkdir(parents=True)
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "uploadpack.allowAnySHA1InWant", "true")   # GitHub 이 그렇다
+        self.git("config", "uploadpack.allowFilter", "true")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.dir), *args], check=True, capture_output=True, env=ENV, text=True).stdout.strip()
+
+    def put(self, files):
+        for name, value in files.items():
+            p = self.dir / name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            if value is None:
+                p.unlink()
+            else:
+                p.write_bytes(value if isinstance(value, bytes) else (json.dumps(value) if isinstance(value, dict) else value).encode())
+
+    def commit(self, files, tag=None):
+        self.put(files)
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", "시험")
+        if tag:
+            self.git("tag", tag)
+        return self.git("rev-parse", "HEAD")
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name).resolve()
+        self.home = self.tmp / "pocketop"
+        self.checker = tool.Checker(tool.Forge(web=f"file://{self.tmp}/web/", protocol="file", api="https://api.example.com/", home=self.home))
+        self.forge = self.checker.forge
+
+    def repo(self, url):
+        return Repo(self.tmp / "web" / "/".join(tool.name_and_owner(url)))
+
+    def entry(self, url, commit, path="", **more):
+        """그 커밋의 실제 값으로 채운 항목"""
+        with tempfile.TemporaryDirectory() as t:
+            c = tool.Commit(self.tmp / "web" / "/".join(tool.name_and_owner(url)), commit)
+            c.unpack(path, t)
+            digest = tool.manifest_check.digest(t, tool.manifest_check.bundle_files(t)[0])
+            m = json.loads((Path(t) / "extension.json").read_text())
+        e = {"id": m["id"], "repository": url, "path": path, "version": m["version"], "commit": commit, "sha256": digest, **more}
+        return {k: v for k, v in e.items() if v != ""}
+
+    @contextlib.contextmanager
+    def said(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            yield out
+
+    def refuses(self, why, entry):
+        with self.assertRaises((tool.Wrong, tool.Unreachable)) as e:
+            self.checker.manifest(entry)
+        self.assertIn(why, str(e.exception))
+
+
+class 고정한_커밋(Case):
+    def test_맞는_항목은_manifest_를_준다(self):
+        r = self.repo(ALICE)
+        c = r.commit({"extension.json": manifest("alice.note"), "bin/run.sh": "#!/bin/sh\n"})
+        self.assertEqual("alice.note", self.checker.manifest(self.entry(ALICE, c))["id"])
+
+    def test_해시가_다르면_거절(self):
+        """완료 조건: sha256 이 커밋과 맞는지"""
+        r = self.repo(ALICE)
+        a = r.commit({"extension.json": manifest("note"), "run.sh": "echo a\n"})
+        b = r.commit({"run.sh": "echo b\n"})
+        self.refuses("해시", {**self.entry(ALICE, a), "commit": b})
+        r.git("update-index", "--chmod=+x", "run.sh")   # 내용은 같고 실행 권한만
+        r.git("commit", "-qm", "권한")
+        self.refuses("해시", {**self.entry(ALICE, b), "commit": r.git("rev-parse", "HEAD")})
+
+    def test_id_와_판이_manifest_와_다르면_거절(self):
+        c = self.repo(ALICE).commit({"extension.json": manifest("note")})
+        self.refuses("id 은(는) note, 목록은 memo", {**self.entry(ALICE, c), "id": "memo"})
+        self.refuses("version 은(는) 1.0.0, 목록은 1.0.1", {**self.entry(ALICE, c), "version": "1.0.1"})
+
+    def test_규격에_맞지_않는_묶음은_거절(self):
+        r = self.repo(ALICE)
+        c = r.commit({"extension.json": manifest("note")})
+        e = self.entry(ALICE, c)
+        c = r.commit({"extension.json": {**manifest("note"), "icon": "icons/none.png"}})
+        self.refuses("묶음에 없음", {**e, "commit": c})
+        c = r.commit({"extension.json": {**manifest("note"), "wat": 1}})
+        self.refuses("모르는 항목", {**e, "commit": c})
+        self.refuses("폴더가 없음", {**e, "commit": c, "path": "extensions/note"})
+
+    def test_오픈소스가_아니면_거절(self):
+        c = self.repo(ALICE).commit({"extension.json": manifest("note", license="CC-BY-NC-4.0")})
+        self.refuses("CC-BY-NC-4.0", self.entry(ALICE, c))
+
+    def test_링크와_하위_모듈은_거절(self):
+        r = self.repo(ALICE)
+        e = self.entry(ALICE, r.commit({"extension.json": manifest("note")}))
+        (r.dir / "link").symlink_to("/etc/passwd")
+        self.refuses("120000", {**e, "commit": r.commit({})})
+        (r.dir / "link").unlink()
+        r.git("rm", "-q", "--cached", "link")
+        r.git("update-index", "--add", "--cacheinfo", f"160000,{'a' * 40},sub")
+        r.git("commit", "-qm", "하위 모듈")
+        self.refuses("160000", {**e, "commit": r.git("rev-parse", "HEAD")})
+
+    def test_압축_파일로_받으면_달라지는_속성은_거절(self):
+        r = self.repo(ALICE)
+        e = self.entry(ALICE, r.commit({"a/extension.json": manifest("note"), "a/run.sh": "# $Format:%B$\n"}), "a")
+        for line, why in (("a/run.sh export-ignore", "run.sh: 압축 파일로 받으면 빠진다"), ("a/run.sh export-subst", "run.sh: 압축 파일로 받으면 내용이 달라진다"),
+                          ("*.sh text eol=crlf", "run.sh: 압축 파일로 받으면 내용이 달라진다")):
+            with self.subTest(line):
+                r.put({".gitattributes": line + "\n"})
+                r.git("add", ".gitattributes")
+                r.git("commit", "-qm", line)
+                self.refuses(why, {**e, "commit": r.git("rev-parse", "HEAD")})
+        c = r.commit({".gitattributes": "a/run.sh -export-ignore\nb/* export-ignore\n", "b/x": "묶음 밖의 것은 상관없다"})
+        self.checker.manifest({**e, "commit": c})
+
+    def test_LFS_로_올린_파일은_거절(self):
+        r = self.repo(ALICE)
+        e = self.entry(ALICE, r.commit({"extension.json": manifest("note")}))
+        self.refuses("LFS", {**e, "commit": r.commit({"big": "version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 1\n"})})
+
+    def test_상한(self):
+        r = self.repo(ALICE)
+        e = self.entry(ALICE, r.commit({"extension.json": manifest("note")}))
+        self.refuses("묶음은", {**e, "commit": r.commit({"big": b"\0" * (tool.manifest_check.MAX_BUNDLE + 1)})})
+        with mock.patch.object(tool, "MAX_ARCHIVE", 1 << 20):
+            self.refuses("저장소를 풀면", {**e, "commit": r.git("rev-parse", "HEAD")})
+
+    def test_겹겹이_가리키는_폴더로_목록이_끝없이_길어지면_그만둔다(self):
+        r = self.repo(ALICE)
+        e = self.entry(ALICE, r.commit({"extension.json": manifest("note")}))
+        kind, sha = "100644 blob", r.git("rev-parse", "HEAD:extension.json")
+        for _ in range(12):   # 16^12 줄
+            listing = "".join(f"{kind} {sha}\tf{i:02}\n" for i in range(16))
+            sha = subprocess.run(["git", "-C", str(r.dir), "mktree"], input=listing, check=True, capture_output=True, env=ENV, text=True).stdout.strip()
+            kind = "040000 tree"
+        r.git("reset", "-q", "--soft", r.git("commit-tree", "-m", "폭탄", sha))
+        with mock.patch.object(tool, "MAX_OUTPUT", 1 << 20):
+            self.refuses(f"git ls-tree: {1 << 20} 바이트보다 큼", {**e, "commit": r.git("rev-parse", "HEAD")})
+
+    def test_그_저장소의_브랜치나_태그에서_닿는_커밋만(self):
+        r = self.repo(ALICE)
+        old = r.commit({"extension.json": manifest("note")})
+        r.commit({"README": "둘째"})
+        self.checker.manifest(self.entry(ALICE, old))   # 끝이 아니어도 이력에 있으면 된다
+        r.git("checkout", "-q", "-b", "fork")
+        gone = r.commit({"README": "포크의 것"})
+        e = self.entry(ALICE, gone)
+        self.checker.manifest(e)
+        r.git("checkout", "-q", "main")
+        r.git("branch", "-qD", "fork")
+        with self.forge.fetched(ALICE, gone):   # 주소로는 여전히 받아진다
+            pass
+        self.refuses("브랜치나 태그에 없음", e)
+        r.git("tag", "-a", "-m", "글이 달린 태그", "v1.0.0", gone)
+        self.checker.manifest(e)
+
+    def test_이_저장소의_항목은_main_에_머지된_커밋만(self):
+        home = Repo(self.home)
+        c = home.commit({"extensions/ssh/extension.json": manifest("ssh")})
+        home.git("update-ref", "refs/remotes/origin/main", c)
+        late = home.commit({"extensions/ssh/extension.json": manifest("ssh", "1.1.0")})
+        with tempfile.TemporaryDirectory() as t:
+            tool.Commit(self.home, c).unpack("extensions/ssh", t)
+            digest = tool.manifest_check.digest(t, tool.manifest_check.bundle_files(t)[0])
+        e = {"id": "ssh", "repository": tool.HOME, "path": "extensions/ssh", "version": "1.0.0", "commit": c, "sha256": digest}
+        self.assertEqual("ssh", self.checker.manifest(e)["id"])
+        self.refuses("origin/main 에 없음", {**e, "commit": late, "version": "1.1.0"})
+
+    def test_없는_저장소(self):
+        self.refuses("git ls-remote", {"id": "x", "repository": ALICE, "version": "1.0.0", "commit": "a" * 40, "sha256": "b" * 64})
+
+
+class 라이선스(unittest.TestCase):
+    def test_식(self):
+        licenses = tool.Licenses(tool.LICENSES.read_text(encoding="utf-8"))
+        for good in ("MIT", "GPL-3.0-only", "GPL-3.0-or-later AND CC0-1.0", "MIT OR Apache-2.0", "Apache-2.0 WITH LLVM-exception", "(MIT OR CC0-1.0) AND CC-BY-4.0",
+                     "EUPL-1.2", "Apache-2.0+", "OFL-1.1"):
+            with self.subTest(good):
+                licenses.check(good)
+        for bad, why in (("GPL-3.0", "GPL-3.0-only"), ("Proprietary", "SPDX"), ("CC0-1.0", "그림·글"), ("CC-BY-SA-4.0 AND CC0-1.0", "그림·글"), ("CC-BY-NC-4.0 AND MIT", "SPDX"),
+                         ("MIT OR LicenseRef-mine", "SPDX"), ("MIT AND", "도중에"), ("(MIT", "괄호"), ("MIT)", "식이 아님"), ("MIT Apache-2.0", "식이 아님"),
+                         ("MIT WITH nothing", "예외"), ("MIT WITH", "예외"), ("mit", "SPDX"), ("AND", "SPDX")):
+            with self.subTest(bad), self.assertRaisesRegex(tool.Wrong, why):
+                licenses.check(bad)
+
+
+def listed(id_, url=ALICE, version="1.0.0", sha="b", **more):
+    return {"id": id_, "repository": url, "version": version, "commit": "a" * 40, "sha256": sha * 64, **more}
+
+
+def gone(id_, url=ALICE):
+    return {"id": id_, "repository": url, "date": "2026-12-13", "reason": {"en": "It sent keys away."}}
+
+
+def index(*entries, removed=()):
+    return {"format": 1, "extensions": list(entries), "removed": list(removed)}
+
+
+class 목록(Case):
+    def test_스키마(self):
+        schema = tool.manifest_check.Schema(tool.manifest_check.load(tool.SCHEMA))
+        full = index(listed("ssh", path="a/b/c", replaces=[{"id": "alice.ssh", "repository": ALICE}]), removed=[gone("spy")])
+        self.assertEqual([], schema.check(full))
+        for name, value in (("path", "../x"), ("path", "a/b/c/d"), ("path", "/a"), ("path", ""), ("commit", "abc"), ("commit", "A" * 40), ("sha256", "b" * 63), ("version", "1.0"),
+                            ("version", "v1.0.0"), ("repository", "https://github.com/alice"), ("repository", "http://github.com/alice/x"), ("repository", ALICE + ".git"),
+                            ("repository", ALICE + "/"), ("repository", "https://github.com/alice/.."), ("id", "Ssh"), ("manifest", {}), ("tag", "v1"), ("replaces", [])):
+            with self.subTest(name=name, value=value):
+                self.assertTrue(schema.check(index({**listed("ssh"), name: value})))
+        for name, value in (("date", "2026-13-01"), ("reason", {"ko": "까닭"}), ("reason", "글")):
+            with self.subTest(name=name, value=value):
+                self.assertTrue(schema.check(index(removed=[{**gone("spy"), name: value}])))
+
+    def test_두_스키마의_같은_이름은_같은_뜻(self):
+        a, b = (tool.manifest_check.load(p)["$defs"] for p in (tool.SCHEMA, tool.manifest_check.SCHEMA))
+        for name in ("extensionId", "version", "localized"):
+            self.assertEqual(b[name], a[name])
+
+    def test_저장소에_있는_목록(self):
+        tool.read(tool.ROOT / tool.SOURCE, tool.manifest_check.Schema(tool.manifest_check.load(tool.SCHEMA)))
+
+    def found(self, why, errors):
+        self.assertEqual(1, len(errors), errors)
+        self.assertIn(why, errors[0])
+
+    def test_목록_안의_모순(self):
+        old = {"id": "alice.ssh", "repository": ALICE}
+        self.assertEqual([], tool.contradictions(index(listed("ssh", replaces=[old]), listed("alice.note"), removed=[gone("spy"), gone("ssh", BOB)])))
+        self.found("두 번", tool.contradictions(index(listed("ssh"), listed("ssh", BOB))))
+        self.found("소유자", tool.contradictions(index(listed("bob.ssh"))))
+        self.found("목록에도 올라", tool.contradictions(index(listed("ssh"), removed=[gone("ssh", "https://github.com/Alice/Note")])))
+        self.found("이어받을 수 없음", tool.contradictions(index(listed("ssh"), listed("ssh-two", BOB, replaces=[{"id": "ssh", "repository": ALICE}]))))
+        self.found("같은 확장을 이어받음", tool.contradictions(index(listed("ssh", replaces=[old]), listed("ssh-two", replaces=[old]))))
+        self.found("이어받는 확장", tool.contradictions(index(listed("ssh", replaces=[old]), removed=[gone("alice.ssh")])))
+        self.found("두 번 적음", tool.contradictions(index(removed=[gone("spy"), gone("spy")])))
+
+    def test_이미_깐_사람에게_탈이_나는_변경(self):
+        base = index(listed("ssh", version="1.9.0"), listed("note", replaces=[{"id": "alice.note", "repository": ALICE}]), removed=[gone("spy")])
+        rest, spy = base["extensions"][1], gone("spy")
+        self.assertEqual([], tool.regressions(base, base))
+        self.assertEqual([], tool.regressions(index(listed("ssh", version="1.10.0", sha="c"), rest, removed=[spy]), base))
+        self.found("판이 1.9.0 보다", tool.regressions(index(listed("ssh", version="1.9.0", sha="c"), rest, removed=[spy]), base))
+        self.found("판이 1.9.0 보다", tool.regressions(index(listed("ssh", version="1.2.0", sha="c"), rest, removed=[spy]), base))
+        # 사라짐: 내렸다고 적거나 이어받는다고 적으면 된다
+        self.found("ssh (https://github.com/alice/note) 이(가) 목록에서 사라짐", tool.regressions(index(rest, removed=[spy]), base))
+        self.assertEqual([], tool.regressions(index(rest, removed=[spy, gone("ssh")]), base))
+        self.found("사라짐", tool.regressions(index(listed("ssh", BOB, "1.9.0"), rest, removed=[spy]), base))
+        self.assertEqual([], tool.regressions(index(listed("ssh", BOB, "1.9.0", replaces=[{"id": "ssh", "repository": ALICE}]), rest, removed=[spy]), base))
+        # 이어받던 옛 이름과 내린 것의 기록도 지우지 않는다. 고쳐서 다시 올리는 것은 된다
+        self.found("alice.note", tool.regressions(index(base["extensions"][0], listed("note"), removed=[spy]), base))
+        self.found("spy", tool.regressions(index(*base["extensions"]), base))
+        self.assertEqual([], tool.regressions(index(*base["extensions"], listed("spy", version="2.0.0", sha="d")), base))
+
+    def root(self, *lists):
+        """목록의 판을 차례로 커밋한 저장소. 마지막 것은 커밋하지 않은 채로 둔다"""
+        r = Repo(self.tmp / "root")
+        for one in lists[:-1]:
+            r.commit({tool.SOURCE: one} if one else {"README": "목록이 없던 때"})
+        r.put({tool.SOURCE: lists[-1]})
+        return r.dir
+
+    def test_바뀐_항목만_받아_본다(self):
+        c = self.repo(ALICE).commit({"extension.json": manifest("note")})
+        good, dead = self.entry(ALICE, c), listed("dead", BOB)   # dead 의 저장소는 사라졌다
+        root = self.root(index(dead), index(dead, good))
+        with self.said() as out:
+            self.assertEqual(0, tool.check(root, "HEAD", self.checker))
+        self.assertIn(f"ok: note 1.0.0  {ALICE}/tree/{c}\n", out.getvalue())
+        with self.said():
+            self.assertEqual(1, tool.check(root, None, self.checker))   # 바탕이 없으면 모두 본다
+
+    def test_바탕에_목록이_없어도_된다(self):
+        c = self.repo(ALICE).commit({"extension.json": manifest("note")})
+        root = self.root(None, index(self.entry(ALICE, c)))
+        with self.said():
+            self.assertEqual(0, tool.check(root, "HEAD", self.checker))
+            with self.assertRaises(tool.Unreachable):   # 바탕 이름이 틀린 것을 "목록이 없음" 으로 넘기지 않는다
+                tool.check(root, "no-such-ref", self.checker)
+
+    def test_만든_목록(self):
+        r = self.repo(ALICE)
+        e = self.entry(ALICE, r.commit({"extension.json": manifest("note")}))
+        root, out = self.root(index(e, removed=[gone("spy")])), self.tmp / "out.json"
+        with self.said():
+            tool.build(root, out, None, self.checker)
+        made = json.loads(out.read_bytes())
+        self.assertEqual({**e, "manifest": manifest("note")}, made["extensions"][0])
+        self.assertEqual((1, [gone("spy")]), (made["format"], made["removed"]))
+
+        # 같은 고정값은 다시 받지 않는다: 저장소가 사라져도 목록은 만들어진다
+        os.rename(r.dir, self.tmp / "gone")
+        again = self.tmp / "again.json"
+        with self.said():
+            tool.build(root, again, out, self.checker)
+        self.assertEqual(out.read_bytes(), again.read_bytes())
+        (root / tool.SOURCE).write_text(json.dumps(index({**e, "commit": "c" * 40})))
+        with self.said(), self.assertRaises(tool.Unreachable):
+            tool.build(root, again, out, self.checker)
+
+
+class 커뮤니티(Case):
+    def setUp(self):
+        super().setUp()
+        self.found = []
+        self.out = self.tmp / "community.json"
+
+    def index(self, previous=None, clock=lambda: 0):
+        """색인을 한 번 돌린다. (항목들, 로그)"""
+        items = [{"html_url": r, "private": False} if isinstance(r, str) else r for r in self.found]
+        self.forge.json = lambda url: {"total_count": len(items), "incomplete_results": False, "items": items}
+        if previous is not None:
+            (self.tmp / "previous.json").write_text(json.dumps({"format": 1, "extensions": previous}))
+        with self.said() as log:
+            tool.community(self.out, self.tmp / "previous.json" if previous is not None else None, self.checker, clock)
+        made = json.loads(self.out.read_bytes())
+        self.assertEqual(1, made["format"])
+        return made["extensions"], log.getvalue()
+
+    def test_가장_높은_판_태그의_묶음들을_올린다(self):
+        r = self.repo(ALICE)
+        r.commit({"extension.json": manifest("alice.note", "1.9.0")}, "v1.9.0")
+        c = r.commit({"extension.json": manifest("alice.note", "1.10.0")}, "v1.10.0")
+        r.commit({"extension.json": manifest("alice.note", "2.0.0")}, "nightly")
+        b = self.repo(BOB)
+        two = b.commit({"x/a/extension.json": manifest("bob.a"), "x/a/deep/extension.json": manifest("bob.hidden"), "z/extension.json": manifest("bob.z"),
+                        "1/2/3/4/extension.json": manifest("bob.deep")}, "0.1.0")
+        self.found = [BOB, ALICE]
+        entries, _ = self.index()
+        self.assertEqual([("alice.note", "v1.10.0", c, None), ("bob.a", "0.1.0", two, "x/a"), ("bob.z", "0.1.0", two, "z")],
+                         [(e["id"], e["tag"], e["commit"], e.get("path")) for e in entries])
+        self.assertEqual(self.entry(ALICE, c)["sha256"], entries[0]["sha256"])
+        self.assertEqual("1.10.0", entries[0]["manifest"]["version"])
+        first = self.out.read_bytes()
+        self.found.reverse()
+        self.index()
+        self.assertEqual(first, self.out.read_bytes())   # 검색에 나온 차례만 바뀐 것으로 새 커밋을 만들지 않는다
+
+    def test_글이_달린_태그는_가리키는_커밋으로(self):
+        r = self.repo(ALICE)
+        c = r.commit({"extension.json": manifest("alice.note")})
+        r.git("tag", "-a", "-m", "글", "v1.0.0")
+        self.found = [ALICE]
+        self.assertEqual(c, self.index()[0][0]["commit"])
+
+    def test_맞지_않는_것은_까닭을_적고_뺀다(self):
+        self.repo(ALICE).commit({"a/extension.json": manifest("ssh"), "b/extension.json": manifest("bob.x"), "c/extension.json": {"id": "alice.c"},
+                                 "d/extension.json": manifest("alice.d")}, "v1.0.0")
+        self.repo(BOB).commit({"extension.json": manifest("bob.x")})   # 태그 없음
+        empty = "https://github.com/carol/empty"
+        self.repo(empty).commit({"README": "x"}, "v1.0.0")
+        self.found = [ALICE, BOB, empty, "https://github.com/dave/private", {"html_url": "https://github.com/erin/secret", "private": True}, tool.HOME]
+        entries, log = self.index()
+        self.assertEqual(["alice.d"], [e["id"] for e in entries])
+        for why in ("id 가 ssh", "id 가 bob.x", f"뺌 {ALICE} c", f"뺌 {BOB}: 판 번호 꼴의 태그", f"뺌 {empty}: 세 단계 안에", "받지 못해 뺌 https://github.com/dave/private"):
+            self.assertIn(why, log)
+        self.assertNotIn("secret", log)
+        self.assertNotIn(tool.HOME, log)
+
+    def test_같은_태그면_다시_받지_않고_잠깐_안_되면_지난번_것을_둔다(self):
+        r = self.repo(ALICE)
+        r.commit({"extension.json": manifest("alice.note")}, "v1.0.0")
+        self.found = [ALICE]
+        before, _ = self.index()
+        with mock.patch.object(self.forge, "fetched", side_effect=AssertionError("받지 않아야 함")):
+            self.assertEqual(before, self.index(before)[0])
+        os.rename(r.dir, self.tmp / "away")
+        after, log = self.index(before)
+        self.assertEqual(before, after)
+        self.assertIn("지난번 것을 그대로", log)
+        os.rename(self.tmp / "away", r.dir)
+        r.commit({"extension.json": manifest("alice.note", "1.1.0")}, "v1.1.0")
+        self.assertEqual("1.1.0", self.index(before)[0][0]["version"])
+        self.found = []   # 토픽을 떼면 내려간다
+        self.assertEqual([], self.index(before)[0])
+
+    def test_검색이_끝까지_못_찾았으면_목록을_만들지_않는다(self):
+        self.forge.json = lambda url: {"total_count": 0, "incomplete_results": True, "items": []}
+        with self.assertRaises(tool.Unreachable):
+            tool.community(self.out, None, self.checker)
+        self.assertFalse(self.out.exists())
+
+    def test_쪽을_넘기며_모두_읽는다(self):
+        names = [f"https://github.com/a/r{i}" for i in range(250)]
+        asked = []
+
+        def answer(url):
+            page = int(url.split("page=")[-1])
+            asked.append(page)
+            return {"total_count": 250, "incomplete_results": False, "items": [{"html_url": n, "private": False} for n in names[(page - 1) * 100:page * 100]]}
+        self.forge.json = answer
+        self.assertEqual((names, [1, 2, 3]), (self.forge.topic(), asked))
+
+    def test_같은_id_는_먼저_오른_저장소가_지킨다(self):
+        other = "https://github.com/alice/other"
+        for url in (ALICE, other):
+            self.repo(url).commit({"extension.json": manifest("alice.note")}, "v1.0.0")
+        self.found = [ALICE]
+        before, _ = self.index()
+        self.found = [other, ALICE]
+        self.assertEqual([ALICE], [e["repository"] for e in self.index(before)[0]])
+        self.assertEqual([other], [e["repository"] for e in self.index()[0]])
+        self.found = [other]   # 먼저 오른 쪽이 토픽을 떼면 넘어간다
+        self.assertEqual([other], [e["repository"] for e in self.index(before)[0]])
+
+    def test_시간이나_자리가_모자라면_남은_수를_적는다(self):
+        for url, owner in ((ALICE, "alice"), (BOB, "bob")):
+            self.repo(url).commit({"extension.json": manifest(f"{owner}.x")}, "v1.0.0")
+        self.found = [ALICE, BOB]
+        ticks = iter([0, 1, tool.COMMUNITY_SECONDS])
+        entries, log = self.index(clock=lambda: next(ticks))
+        self.assertEqual(["alice.x"], [e["id"] for e in entries])
+        self.assertIn("보지 못한 저장소 1 개", log)
+        with mock.patch.object(tool, "MAX_LIST", 1024 + 900):
+            entries, log = self.index()
+        self.assertEqual(["alice.x"], [e["id"] for e in entries])
+        self.assertIn("넣지 못한 확장 1 개", log)
+
+
+class 로그(Case):
+    def test_남의_글로_runner_에_명령하지_못한다(self):
+        self.assertEqual("a?: :error: :b?", tool.clean("a\n::error::b\r"))
+        with self.said() as out:
+            tool.say("이름\n::add-mask::x")
+        self.assertEqual(1, out.getvalue().count("\n"))
+        self.assertNotIn("::", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
