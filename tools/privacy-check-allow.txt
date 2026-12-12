@@ -43,6 +43,8 @@ email [\w.+%-]+@(?:[\w-]+\.)*example\.(?:com|net|org)\b
 file 개인값 d39e50e4bb52b4993b6a4eeb821a171254745bd824446af01e1f616b89fface0 android/app/src/main/assets/fonts/Pretendard-Medium.otf
 # 리뷰 담당자는 계정 이름으로만 적을 수 있다 (저장소 주소에 이미 드러나는 이름)
 file 개인값 f3d174479fba3d85b72555200e9e6ab4af959e1fdae4479a1453df7f0901b0b9 .github/CODEOWNERS
+# xkeyboard-config 의 COPYING 그대로 (#30): 저작권 줄에 저작자의 이메일이 여섯 개 있고, 저작권 표시는 남겨야 한다
+file email fc03f6535d16b3fe9beece45b84214a37e6ca4b6550c03cadaed7e1b951fb294 licenses/xkeyboard-config.txt
 
 # 상류 파일에 든 것. 저작권 표시는 남겨야 하고 나머지는 만든 사람이 넣은 글이라 글자 그대로만 적는다.
 # 저작자와 배포 키의 이메일: 글꼴(Nerd Fonts 아이콘, Iosevka), SDL, OpenSSL, 우분투 이미지 서명 키

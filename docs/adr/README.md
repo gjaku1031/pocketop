@@ -32,5 +32,6 @@
 | [0035](0035-settings-screen-same-commands.md) | 설정 화면은 MCP 와 같은 명령을 부른다 | 채택 |
 | [0037](0037-input-read-in-shell.md) | 입력을 셸에서 읽기 | 채택 |
 | [0038](0038-monitor-modal-same-queue.md) | 모니터 모달: 같은 요청의 줄, 모니터에서는 하기와 거절만 | 채택 |
+| [0040](0040-keyboard-layout-from-glyphs-kwin-only.md) | 키보드 배열: 글자를 읽어 알아내고 데스크탑의 KWin 에만 | 채택 |
 
 새 ADR 은 0036 부터 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.
