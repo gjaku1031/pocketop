@@ -1,0 +1,436 @@
+#!/usr/bin/env python3
+"""개인 정보(주소·계정·호스트 이름·개인 경로)가 남았는지 찾는다.
+
+  tools/privacy-check [폴더|파일 ...]     작업 폴더 (기본: 지금 폴더). git 폴더면 무시 파일은 빼고 인덱스까지
+  tools/privacy-check --history [저장소]  모든 ref 의 전체 이력: 내용·파일 이름·커밋 글·지은이·태그·ref 이름
+  ... | tools/privacy-check --stdin       이슈·PR 본문 같은 글
+
+두 가지로 찾는다.
+  - 모양: ipv4 ipv6 tailnet ts.net email home mac (아래 SHAPES)
+  - 개인값: 저장소 밖 ~/.config/pocketop/privacy-values.txt (권한 600, 한 줄에 하나, # 은 설명, 대소문자 무시).
+    실제 값은 저장소에 넣지 않는다. 걸리면 그 파일의 줄 번호로만 알린다 (개인값#4).
+지나가도 되는 것은 tools/privacy-check-allow.txt 에 적는다.
+
+끝 코드: 0 = 없음, 1 = 걸림, 2 = 검사를 다 하지 못함. 볼 것이 하나도 없던 때도 2 다 (0 으로 여기면 안 된다).
+
+공개 직전 이력 검사는 PR 의 커밋까지 받아 온 clone 에서 한다. 보통 clone 은 이것을 받지 않지만 GitHub 에는 남는다:
+  git fetch origin '+refs/heads/*:refs/remotes/origin/*' '+refs/pull/*/head:refs/pull/*/head'
+
+못 보는 것 (사람이 본다)
+  - 그림·압축 파일의 속. 아는 형식은 이름을 알리지만 mp4·zlib 처럼 알리지도 못하는 것이 있다.
+  - UTF-8·UTF-16 이 아닌 글(CP949·UTF-32)과 바이너리 속 UTF-16 글의 한글 값.
+  - 값 목록에 없고 모양도 없는 이름.
+  - 어느 ref 에도 닿지 않는 커밋, 파일을 바로 가리키는 태그, submodule 의 이력.
+  - 인자로 준 심볼릭 링크가 가리키는 곳 (링크 글만 본다). 절대 경로로 준 파일은 그 경로도 검사에 든다.
+"""
+import argparse
+import ipaddress
+import os
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+import unicodedata
+from bisect import bisect_right
+from collections import Counter
+from pathlib import Path
+
+VALUES = Path.home() / ".config/pocketop/privacy-values.txt"
+ALLOW = Path(__file__).resolve().with_name("privacy-check-allow.txt")
+VALUE_KIND = "개인값"
+MIN_VALUE = 3  # 더 짧은 값은 아무 글에나 걸려 결과를 쓸 수 없다
+WORD_VALUE = 4  # 이 길이까지는 낱말로만 찾는다 (세 글자 계정이 다른 낱말 속에서 수백 번 걸렸다)
+
+
+def is_ip(text):
+    try:
+        ipaddress.ip_address(text)
+        return True
+    except ValueError:
+        return False
+
+
+# 낱말 경계는 ASCII 로만 본다(re.A): 한국어 글은 값 바로 뒤에 조사를 붙인다 ("<주소>로 접속").
+# ESC: 소스·JSON 속 \n 바로 뒤도 낱말의 처음이다.
+FLAGS = re.I | re.A
+ESC = r"(?<=\\[nrt])"
+V4 = r"(?<!\d)(?<!\d\.)(?:\d{1,3}\.){3}\d{1,3}(?!\d|\.\d)"
+# 전역·ULA·링크 로컬. 끝의 ':' 하나는 주소가 아니라 글의 것이다 (ping 의 "from <주소>: icmp_seq=1")
+V6 = (rf"(?:(?<!\w)|{ESC})(?:[23][0-9a-f]{{3}}|f[cd][0-9a-f]{{2}}|fe80)(?::[0-9a-f]{{0,4}}){{2,7}}"
+      r"(?:(?<=[0-9a-f])|(?<=::))(?!\w)")
+MAC = (rf"(?:(?<!\w)(?<!\b[0-9a-f]{{2}}[:-])|{ESC})[0-9a-f]{{2}}([:-])[0-9a-f]{{2}}(?:\1[0-9a-f]{{2}}){{4}}"
+       r"(?!\w|[:-][0-9a-f]{2}(?!\w))")  # 더 길게 이어지면 지문(SHA)이다
+# 폴더 이름은 ASCII 낱말이거나 한글·가나·한자 낱말. 뒤의 조사와 마침표는 빼고 자른다.
+NAME = r"(?:\w(?:[\w.-]*\w)?|[가-힣ぁ-ヶ一-龥]+)"
+HOME = "|".join((
+    rf"(?:/|%2f)(?-i:home|Users)(?:\\*/|%2f){NAME}",  # JSON 의 \/ 와 URL 의 %2F 로 적힌 것까지
+    rf"[a-z]:\\+Users\\+{NAME}",
+    r"(?<![\w-])-(?-i:home|Users)-\w+(?=-)",  # 경로를 '-' 로 이은 폴더 이름
+))
+
+# 앞보기 (?<!…) 는 긴 낱말 덩어리의 첫 글자에서만 시작하게 한다: 없으면 압축된 JS 한 줄에서 제곱으로 느려진다.
+# (종류, 모양, 진짜인지 더 보는 검사). 앞의 것이 먼저다: 한 자리에 둘이 겹치면 앞의 종류로 센다.
+SHAPES = [(kind, re.compile(rx, FLAGS), check) for kind, rx, check in (
+    ("tailnet", V4, lambda t: is_ip(t) and ipaddress.ip_address(t) in ipaddress.ip_network("100.64.0.0/10")),
+    ("tailnet", V6, lambda t: is_ip(t) and ipaddress.ip_address(t) in ipaddress.ip_network("fd7a:115c:a1e0::/48")),
+    ("ts.net", r"(?<![\w.-])[\w.-]+\.ts\.net(?![a-z0-9])", None),
+    ("email", r"(?<![\w.+%-])[\w.+%-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}(?![a-z0-9])",
+     lambda t: not re.search(r"\.(?:png|jpe?g|webp|gif|svg)$|@[\d.]+\.so$", t, re.I)),  # icon@2x.png, mapper@4.0.so
+    ("home", HOME, None),
+    ("mac", MAC, None),
+    ("ipv6", V6, is_ip),
+    ("ipv4", V4, is_ip),
+)]
+KINDS = {kind for kind, _, _ in SHAPES} | {VALUE_KIND}
+
+# 압축돼 있어 글자를 볼 수 없는 파일의 머리
+OPAQUE = (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"PK\x03\x04", b"\x1f\x8b", b"\xfd7zXZ", b"\x28\xb5\x2f\xfd",
+          b"BZh", b"7z\xbc\xaf", b"%PDF", b"wOF2", b"wOFF", b"RIFF")
+
+ALLOW_REACH = 200  # 허용 규칙은 걸린 자리 앞뒤 이만큼에서만 맞춰 본다 (긴 한 줄 전체에 돌리면 느리다)
+STRING = re.compile(rb"[\x20-\x7e\x80-\xff]{%d,}" % MIN_VALUE)  # 바이너리에서 글자로 보이는 토막
+
+
+class CannotCheck(Exception):
+    """검사를 다 하지 못하는 까닭. 조용히 0건으로 끝내지 않는다."""
+
+
+def rules_in(path, what):
+    """# 설명과 빈 줄을 뺀 (줄 번호, 글)."""
+    try:
+        text = path.read_text(encoding="utf-8-sig")  # 윈도우 편집기가 붙인 BOM 이 첫 값에 섞이지 않게
+    except (OSError, UnicodeDecodeError) as e:
+        raise CannotCheck(f"{what}을 읽지 못했다: {type(e).__name__}") from None
+    return [(n, line.strip()) for n, line in enumerate(text.splitlines(), 1)
+            if line.strip() and not line.lstrip().startswith("#")]
+
+
+def value_regex(value):
+    rx = re.escape(value)
+    if len(value) <= WORD_VALUE:
+        rx = rf"(?:(?<![a-z0-9])|{ESC}){rx}(?![a-z0-9])"
+    return re.compile(rx, re.I)
+
+
+class Finder:
+    """글 한 덩이에서 걸리는 자리를 찾는다."""
+
+    def __init__(self, allow_file, values):
+        self.values = [(f"{VALUE_KIND}#{n}", v.lower(), value_regex(v)) for n, v in values]
+        self.allow = []
+        for n, rule in rules_in(allow_file, "허용 목록"):
+            kind, _, rx = rule.partition(" ")
+            try:
+                if kind != "*" and kind not in KINDS or not rx.strip():
+                    raise ValueError
+                self.allow.append((kind, re.compile(rx.strip(), re.A)))
+            except (ValueError, re.error):
+                raise CannotCheck(f"허용 목록 {n}번째 줄이 잘못됐다 ('종류 정규식' 이어야 한다)") from None
+
+    def find(self, text):
+        """[(시작, 끝, 종류)]. 겹치면 개인값, 그다음 SHAPES 차례."""
+        def is_allowed(kind, start, end):
+            kinds = ("*", kind.partition("#")[0])
+            near = max(0, start - ALLOW_REACH), end + ALLOW_REACH
+            return any(m.start() <= start and end <= m.end()
+                       for k, rx in self.allow if k in kinds for m in rx.finditer(text, *near))
+
+        hits, passed = [], []
+        lower = text.lower()  # 값이 많으면 정규식을 다 돌리는 것이 느려, 들어 있는 값만 돌린다
+        for kind, rx, check in [(k, rx, None) for k, v, rx in self.values if v in lower] + SHAPES:
+            for m in rx.finditer(text):
+                start, end = m.span()
+                if check and not check(m[0]):
+                    continue
+                if is_allowed(kind, start, end):
+                    passed.append((start, end))  # 같은 자리가 뒤의 종류(tailnet → ipv4)로 다시 걸리지 않게
+                    continue
+                if any(s <= start and end <= e for s, e in passed):
+                    continue
+                if not any(s < end and start < e for s, e, _ in hits):
+                    hits.append((start, end, kind))
+        return sorted(hits)
+
+
+class Report:
+    def __init__(self, finder, show):
+        self.finder, self.show = finder, show
+        self.kinds, self.places, self.notes = Counter(), set(), []
+        self.checked, self.opaque = 0, []
+        self.seen = set()
+
+    def masked(self, text):
+        text = unicodedata.normalize("NFC", text)  # 값 목록과 같은 꼴이어야 가려진다 (맥의 파일 이름은 NFD)
+        if not self.show:
+            for start, end, _ in reversed(self.finder.find(text)):
+                text = text[:start] + "***" + text[end:]
+        return "".join(c if c.isprintable() else "?" for c in text)
+
+    def text(self, where, text, lines=True, once=None, prefix=""):
+        """once: 이력에서 같은 파일의 같은 값은 처음 들어온 커밋만 알린다."""
+        text = unicodedata.normalize("NFC", text)
+        hits = self.finder.find(text)
+        if not hits:
+            return
+        starts = [m.end() for m in re.finditer("\n", text)]
+        shown = prefix + self.masked(where)
+        for start, end, kind in hits:
+            if once is not None:
+                key = (once, kind, text[start:end])
+                if key in self.seen:
+                    continue
+                self.seen.add(key)
+            line = f":{bisect_right(starts, start) + 1}" if lines else ""
+            print(f"{shown}{line}: {kind}" + (f"  {text[start:end]}" if self.show else ""))
+            self.kinds[kind] += 1
+            self.places.add(shown)
+
+    def content(self, where, data, once=None, prefix=""):
+        self.checked += 1
+        if data.startswith(OPAQUE):
+            self.opaque.append(prefix + self.masked(where))
+        if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+            return self.text(where, data.decode("utf-16", "replace"), once=once, prefix=prefix)
+        if b"\0" not in data:
+            return self.text(where, data.decode("utf-8", "replace"), once=once, prefix=prefix)
+        # 바이너리: 글자로 보이는 토막만. NUL 을 뺀 것은 UTF-16 으로 든 글자를 본다.
+        found = []
+        for raw in (data, data.replace(b"\0", b"")):
+            found += [r.decode("utf-8", "replace") for r in STRING.findall(raw)]
+        self.text(where, "\n".join(dict.fromkeys(found)), lines=False, once=once, prefix=prefix)
+
+    def name(self, path, prefix=""):
+        self.text(path, path, lines=False, once="(파일 이름)", prefix=prefix + "(파일 이름)")
+
+
+def git_command(repo, *args):
+    """git 은 모두 이 옵션으로 부른다. replace 로 바꿔치기한 것은 원래 내용을 본다."""
+    return ["git", "--no-replace-objects", "-C", str(repo), *args]
+
+
+def git_says(repo, *args):
+    return subprocess.run(git_command(repo, *args), capture_output=True).returncode == 0
+
+
+def git(repo, *args, **kw):
+    r = subprocess.run(git_command(repo, *args), capture_output=True, **kw)
+    if r.returncode:
+        raise CannotCheck(f"git {args[0]} 실패: {r.stderr.decode('utf-8', 'replace').strip()}")
+    return r.stdout
+
+
+def git_blobs(repo, ids):
+    """파일 내용을 ids 차례대로."""
+    with tempfile.TemporaryFile() as asked:
+        asked.write(b"".join(i + b"\n" for i in ids))
+        asked.seek(0)
+        with subprocess.Popen(git_command(repo, "cat-file", "--batch"), stdin=asked, stdout=subprocess.PIPE) as cat:
+            for _ in ids:
+                head = cat.stdout.readline().split()
+                if len(head) != 3:
+                    raise CannotCheck("git 에 파일 내용 일부가 없다 (partial clone?)")
+                yield cat.stdout.read(int(head[2]))
+                cat.stdout.read(1)
+
+
+def fields(data):
+    return [f.decode("utf-8", "replace") for f in data.split(b"\0")]
+
+
+def files_in(folder):
+    """(폴더 안의 경로들, git 폴더인가). 무시된 폴더를 콕 집으면 그 안을 다 본다."""
+    if git_says(folder, "rev-parse", "--is-inside-work-tree") and not git_says(folder, "check-ignore", "-q", "."):
+        out = git(folder, "ls-files", "-z", "-co", "--exclude-standard", "--deduplicate")
+        return [os.fsdecode(p) for p in out.split(b"\0") if p], True
+
+    def fail(e):
+        raise CannotCheck(f"폴더를 읽지 못했다: {type(e).__name__}")
+    found = []
+    for base, dirs, names in os.walk(folder, onerror=fail):
+        links = [d for d in dirs if os.path.islink(os.path.join(base, d))]
+        dirs[:] = [d for d in dirs if d != ".git"]
+        found += [os.path.relpath(os.path.join(base, n), folder) for n in names + links]
+    return found, False
+
+
+def check_file(report, path, shown):
+    report.name(shown)
+    if path.is_symlink():
+        report.checked += 1
+        return report.text(shown, os.readlink(path))
+    if path.is_dir():  # 안에 든 다른 git 저장소
+        return check_folder(report, path, shown.rstrip("/") + "/")
+    if not stat.S_ISREG(path.stat().st_mode):
+        raise CannotCheck("보통 파일이 아닌 것이 있다")
+    report.content(shown, path.read_bytes())
+
+
+def check_folder(report, folder, shown=""):
+    paths, is_git = files_in(folder)
+    for p in sorted(paths):
+        if os.path.lexists(folder / p):
+            check_file(report, folder / p, shown + p)
+    if is_git:
+        check_index(report, folder, shown)
+
+
+def check_index(report, folder, shown):
+    """커밋에 들어가는 것은 인덱스다: 작업 폴더와 다를 수 있는 파일은 인덱스 쪽도 본다."""
+    differs = set(git(folder, "diff", "--name-only", "--relative", "--ignore-submodules", "-z").split(b"\0"))
+    # skip-worktree(S)·assume-unchanged(소문자)는 달라도 diff 에 나오지 않는다.
+    for line in git(folder, "ls-files", "-v", "-z").split(b"\0"):
+        if line[:1] == b"S" or line[:1].islower():
+            differs.add(line[2:])
+    found = []
+    for line in git(folder, "ls-files", "-s", "-z").split(b"\0"):
+        entry, _, path = line.partition(b"\t")
+        if path and path in differs and not entry.startswith(b"160000"):
+            found.append((os.fsdecode(path), entry.split()[1]))
+    for (path, _), data in zip(found, git_blobs(folder, [i for _, i in found])):
+        report.content(shown + path, data, prefix="(인덱스)")
+
+
+def check_history(report, repo):
+    if git(repo, "rev-parse", "--is-shallow-repository").strip() == b"true":
+        raise CannotCheck("얕은 clone 이라 전체 이력이 없다 (git fetch --unshallow)")
+    log = ["log", "--all", "--topo-order", "--reverse", "-z"]
+    meta = fields(git(repo, *log, "--format=%H%x00%an <%ae>%x00%cn <%ce>%x00%B"))
+    commits = []
+    for i in range(0, len(meta) - 3, 4):
+        commit, author, committer, message = meta[i:i + 4]
+        commits.append(commit)
+        short = commit[:10] + ":"
+        report.text("(지은이)", author, lines=False, once="(지은이)", prefix=short)
+        report.text("(커밋한 이)", committer, lines=False, once="(지은이)", prefix=short)
+        report.text("(커밋 글)", message, prefix=short)
+
+    if not commits:
+        raise CannotCheck("커밋이 하나도 없다")
+
+    refs = git(repo, "for-each-ref", "--format=%(refname)%00%(objecttype)%00%(taggername) %(taggeremail)%00%(contents)%00")
+    refs = fields(refs)
+    for i in range(0, len(refs) - 4, 4):
+        ref, kind, tagger, message = refs[i:i + 4]
+        ref = ref.strip()
+        report.text("(ref 이름)", ref, lines=False)
+        if kind == "tag":
+            where = report.masked(ref) + ":"
+            report.text("(태그 지은이)", tagger, lines=False, prefix=where)
+            report.text("(태그 글)", message, prefix=where)
+
+    # 모든 커밋이 새로 들인 blob. 머지는 부모마다 견줘(-m) 머지에서만 생긴 것도 본다.
+    out = git(repo, "diff-tree", "--stdin", "-r", "-m", "--root", "--raw", "--no-renames", "-z",
+              input="".join(c + "\n" for c in commits).encode())
+    blobs, commit, tokens = {}, "", iter(out.split(b"\0"))
+    for token in tokens:
+        if not token.startswith(b":"):
+            commit = token.strip().decode()[:10] or commit
+            continue
+        path = os.fsdecode(next(tokens))
+        _, mode, _, blob, status = token.split()
+        if status == b"D":
+            continue
+        report.name(path, prefix=commit + ":")
+        if mode == b"160000":
+            report.notes.append("하위 저장소(submodule)의 이력은 보지 않았다: 따로 돌린다")
+        else:
+            blobs.setdefault(blob, (commit, path))
+    for (commit, path), data in zip(blobs.values(), git_blobs(repo, list(blobs))):
+        report.content(path, data, once=path, prefix=commit + ":")
+
+
+def load_values(path, given, required, notes):
+    if not path.exists():
+        if given or required:
+            raise CannotCheck("개인 값 목록이 없다 (--values, 기본 ~/.config/pocketop/privacy-values.txt)")
+        values = []
+    else:
+        values = rules_in(path, "개인 값 목록")
+        if path.stat().st_mode & 0o077:
+            notes.append("개인 값 목록을 다른 사용자도 읽을 수 있다: 권한을 600 으로")
+    values = [(n, unicodedata.normalize("NFC", v)) for n, v in values]
+    for n, v in values:
+        if len(v) < MIN_VALUE:
+            raise CannotCheck(f"개인 값 목록 {n}번째 줄이 너무 짧다 ({MIN_VALUE}글자부터)")
+        if re.search(r"\s#", v):
+            raise CannotCheck(f"개인 값 목록 {n}번째 줄의 값 뒤에 # 이 있다: 줄 전체가 값이 되니 설명은 다른 줄에 쓴다")
+    if not values:
+        if required:
+            raise CannotCheck("개인 값 목록이 비었다")
+        notes.append("개인 값 목록 없이 돌렸다: 호스트 이름·계정·서버 이름은 보지 않았다")
+    return values
+
+
+def check_stdin(report):
+    data = sys.stdin.buffer.read()
+    if not data.strip():
+        raise CannotCheck("표준 입력이 비었다 (앞 명령이 실패했나?)")
+    report.content("(표준 입력)", data)
+
+
+def check_path(report, path, history, many):
+    before = report.checked
+    if history:
+        return check_history(report, path)
+    if path.is_dir():
+        check_folder(report, path, f"{path}/" if many else "")
+    else:
+        check_file(report, path, str(path))
+    if report.checked == before:
+        raise CannotCheck(f"볼 파일이 하나도 없다: {path}")
+
+
+def input_is_waiting():
+    mode = os.fstat(sys.stdin.fileno()).st_mode if sys.stdin else 0
+    return stat.S_ISFIFO(mode) or stat.S_ISREG(mode)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("paths", nargs="*", type=Path)
+    what = ap.add_mutually_exclusive_group()
+    what.add_argument("--history", action="store_true", help="작업 폴더 대신 저장소의 전체 이력")
+    what.add_argument("--stdin", action="store_true", help="작업 폴더 대신 표준 입력")
+    ap.add_argument("--require-values", action="store_true", help="개인 값 목록이 없거나 비면 실패 (첫 커밋·공개 직전)")
+    ap.add_argument("--values", type=Path, help="개인 값 목록 파일")
+    ap.add_argument("--allow", type=Path, default=ALLOW, help="허용 목록 파일")
+    ap.add_argument("--show", action="store_true", help="걸린 값을 그대로 보인다 (결과를 남에게 보이지 말 것)")
+    args = ap.parse_args()
+    if args.stdin and args.paths:
+        ap.error("--stdin 과 경로는 같이 줄 수 없다")
+    if not (args.stdin or args.history or args.paths) and input_is_waiting():
+        ap.error("표준 입력이 이어져 있다: 그것을 보려면 --stdin, 지금 폴더를 보려면 . 을 적는다")
+    sys.stdout.reconfigure(errors="backslashreplace")
+
+    notes, report = [], None
+    try:
+        values = load_values(args.values or VALUES, args.values is not None, args.require_values, notes)
+        report = Report(Finder(args.allow, values), args.show)
+        if args.stdin:
+            check_stdin(report)
+        else:
+            paths = args.paths or [Path(".")]
+            for path in paths:
+                check_path(report, path, args.history, many=len(paths) > 1)
+    except (CannotCheck, OSError) as e:
+        for note in notes:
+            print(f"알림: {note}", file=sys.stderr)
+        why = str(e) if isinstance(e, CannotCheck) else f"읽지 못한 파일이 있다 ({type(e).__name__})"
+        if report:  # git 이 한 말에는 경로가 들어 있다
+            why = report.masked(why)
+        print(f"검사를 다 하지 못했다: {why}", file=sys.stderr)
+        return 2
+
+    if report.opaque:
+        notes.append("\n  ".join([f"속을 보지 못한 파일 {len(report.opaque)}개, 눈으로 본다:", *report.opaque]))
+    for note in dict.fromkeys(notes + report.notes):
+        print(f"알림: {note}", file=sys.stderr)
+    by_kind = ", ".join(f"{k} {n}" for k, n in report.kinds.most_common())
+    print(f"본 파일 {report.checked}개, 걸린 것 {report.kinds.total()}건"
+          + (f" ({len(report.places)}곳: {by_kind})" if by_kind else ""), file=sys.stderr)
+    return 1 if report.kinds else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
