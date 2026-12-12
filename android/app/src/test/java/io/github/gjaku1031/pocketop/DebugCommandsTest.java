@@ -283,9 +283,9 @@ class DebugCommandsTest {
         assertTrue(line.contains("pace"));
         // tools/debug 와 docs/DEBUGGING.md 가 읽는 목록: 낱말과 순서를 글자 그대로 (#483 등록표 전후 같음)
         assertEquals("gui hello → 모르는 명령: hello (app·quit·deckquit·wireless·pace·export·restoretest·guest·move·click·rclick·key·combo"
-                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera)", line);
+                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice)", line);
         assertEquals("gui  → 모르는 명령:  (app·quit·deckquit·wireless·pace·export·restoretest·guest·move·click·rclick·key·combo"
-                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera)", debug.run("gui", " "));
+                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice)", debug.run("gui", " "));
         assertEquals("mouse click → 모르는 명령: click (move X Y)", debug.run("mouse", "click 1 2"));
     }
 
@@ -673,5 +673,23 @@ class DebugCommandsTest {
         // #407: 데스크탑 복사 없이 시험 글을 같은 길로 넣어 '복사했어요' 팝업을 센다
         assertEquals("gui clip → 표시", debug.run("gui", "clip put"));
         assertEquals(List.of("clip put"), did);
+    }
+
+    /**
+     * 목록에 없는 낱말을 붙이면 앱이 켜지다 죽는다 (notice, 12-12 노트20). 위의 시험은 처리기를 시험이 붙여 이것을 못 잡으므로,
+     * 운영이 붙이는 낱말을 소스에서 읽어 모두 붙여 본다
+     */
+    @Test
+    void 운영이_붙이는_낱말은_모두_목록에_있다() throws Exception {
+        java.nio.file.Path src = java.nio.file.Path.of("src/main/java/io/github/gjaku1031/pocketop");
+        List<String> attached = new ArrayList<>();
+        for (String owner : new String[]{"PhoneDeck.java", "DeckDebugWords.java"}) {
+            int before = attached.size();
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\bd\\.attach\\(\"([^\"]+)\"").matcher(java.nio.file.Files.readString(src.resolve(owner)));
+            while (m.find()) attached.add(m.group(1));
+            assertTrue(attached.size() > before, owner + " 에서 붙이는 낱말을 찾지 못함 (꼴이 바뀌었으면 이 시험도)");
+        }
+        DebugCommands bare = new DebugCommands(later::add, replies::add, () -> true);
+        for (String w : attached) bare.attach(w, c -> "");
     }
 }
