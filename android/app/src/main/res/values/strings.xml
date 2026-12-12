@@ -9,6 +9,7 @@
     <string name="home_desktop">Ubuntu desktop</string>
     <string name="home_desktop_no_guest">No Ubuntu — install via adb</string>
     <string name="home_desktop_not_installed">No desktop — install via adb</string>
+    <string name="home_desktop_wireless">Needs wireless debugging</string>
     <string name="home_moonlight">Moonlight</string>
     <string name="home_wireless">Wireless debugging</string>
     <string name="home_wireless_on">On</string>
@@ -63,6 +64,7 @@
     <!-- 셸 권한이 없는 까닭 (PhoneShell): usage_shell 뒤에 붙는다 -->
     <string name="shell_connecting">connecting</string>
     <string name="shell_no_guest">Ubuntu isn’t installed</string>
+    <string name="shell_not_used">“Use wireless debugging” is off in Settings</string>
     <string name="shell_not_paired">none — the reference display needs pairing (“Pair” in Notifications, or tell Claude “pair the reference display”)</string>
     <string name="shell_wireless_off">wireless debugging is off</string>
     <string name="shell_no_port">wireless debugging port not found</string>
@@ -219,7 +221,7 @@
     <string name="notice_pair_lost_text">Wireless debugging no longer accepts Pocketop’s key, so the monitor cannot be made the reference display. Tap Pair to open developer options. Keep “Pair device with pairing code” open and enter the 6-digit code in the notification.</string>
     <string name="notice_pair_lost_yes">Pair</string>
     <string name="notice_wireless_title">Wireless debugging is off</string>
-    <string name="notice_wireless_text">The monitor could not be made the reference display. It switches as soon as wireless debugging is on.</string>
+    <string name="notice_wireless_text">It turns off when the phone restarts. Turn it on and the monitor gets its high refresh rate and becomes the reference display. If you don’t want to use it, turn off “Use wireless debugging” under Settings > Connections and permissions.</string>
     <string name="notice_wireless_yes">Developer options</string>
     <string name="ask_text">Claude wants to run “%1$s”.</string>
     <string name="ask_waiting">Waiting for Allow in Pocketop on the phone: %1$s</string>
@@ -499,6 +501,8 @@
     <string name="setting_toggle_lang_key">Korean/English key only</string>
     <string name="setting_on">On</string>
     <string name="setting_off">Off</string>
+    <string name="setting_wireless_use">Use wireless debugging</string>
+    <string name="setting_auto_start">Start automatically</string>
     <string name="setting_keep_awake">Keep the session when the screen is off</string>
     <string name="setting_pacesetter">Make the monitor the reference display (wireless debugging)</string>
     <string name="setting_monitor_hz">Monitor refresh rate (other than 60: set at the moment of plugging in, needs wireless debugging, from the next connection)</string>
@@ -518,6 +522,8 @@
     <!-- 기준 화면의 상태와 안내 (pacesetter/PacesetterStatus). 이름은 "기준 화면: " 뒤에 붙는다 -->
     <string name="pacer_off">off</string>
     <string name="pacer_off_text">The reference display stays as it is when a monitor is plugged in. When on, the display Android times its frames to (the reference display) switches from the phone to the monitor, which reduces lag and stutter on the monitor.</string>
+    <string name="pacer_not_used">wireless debugging not used</string>
+    <string name="pacer_not_used_text">“Use wireless debugging” is off under Settings > Connections and permissions, so Pocketop doesn’t connect to it. To make the monitor the reference display, turn it on there.</string>
     <string name="pacer_no_guest">no Ubuntu</string>
     <string name="pacer_no_guest_text">Available after Ubuntu (the guest) is installed. It uses the guest’s adb over this phone’s wireless debugging.</string>
     <string name="pacer_not_paired">pairing needed</string>
@@ -849,6 +855,21 @@
     <string name="settings_developer_sub">Opens features for fixing and testing. Turning this on asks you to confirm it is you</string>
     <string name="settings_skip">Skip the fingerprint check</string>
     <string name="settings_skip_sub">Dev builds only. Turns off when the app restarts</string>
+    <string name="settings_wireless_use_on">Needed for the Ubuntu desktop to run without programs being closed, for high refresh rates, and to make the monitor the reference display. Pocketop turns wireless debugging back on after the phone restarts.</string>
+    <string name="settings_wireless_use_off">Pocketop doesn’t connect and doesn’t ask you to turn it on. Android may close programs on the desktop, and the monitor runs at its default refresh rate. The phone terminal and game streaming still work.</string>
+    <string name="settings_pair">Pairing</string>
+    <string name="settings_pair_done">Paired</string>
+    <string name="settings_pair_lost">Pairing was lost — pair again</string>
+    <string name="settings_pair_none">Not paired yet</string>
+    <string name="settings_pair_sub">Opens Developer options. With Wi-Fi on, go to Wireless debugging > “Pair device with pairing code” and enter the 6-digit code in Pocketop’s notification. If Developer options isn’t there, tap “Build number” 7 times in the phone’s software information first.</string>
+    <string name="settings_tailscale_installed">Installed</string>
+    <string name="settings_tailscale_missing">Not installed</string>
+    <string name="settings_tailscale_sub">Connects this phone to your own computers from anywhere. Useful for ssh and game streaming away from home. Optional.</string>
+    <string name="settings_no_browser">No app can open the download page</string>
+    <string name="settings_auto_start_sub">Starts Pocketop when the phone restarts or Pocketop is updated. When off, it runs only after you open it.</string>
+    <string name="settings_permissions">Check permissions</string>
+    <string name="settings_permissions_ok">All allowed</string>
+    <string name="settings_permissions_missing">Not allowed: %1$s</string>
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
     <string name="settings_less">Decrease</string>

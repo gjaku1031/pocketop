@@ -15,8 +15,8 @@ import android.util.Log;
 public class AutoStartReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent intent) {
         String a = intent.getAction();
-        // 첫 실행 마법사에서 자동 시작을 껐거나(#230) 종료 타일로 껐으면(#496) Deck 을 열 때만 돈다
-        boolean auto = io.github.gjaku1031.pocketop.setup.SetupPrefs.autoStart(c), off = DeckOff.isOff(c);
+        // 설정에서 자동 시작을 껐거나(#18) 종료 타일로 껐으면(#496) Deck 을 열 때만 돈다
+        boolean auto = io.github.gjaku1031.pocketop.settings.DeckSettings.autoStart(c), off = DeckOff.isOff(c);
         if (!Watchdog.startOnBroadcast(a, auto, off)) {
             if (Watchdog.BOOT.equals(a) || Watchdog.UPDATE.equals(a)) Log.i(DeckService.TAG, "자동 시작 안 함 (" + (off ? "종료 타일로 꺼 둠" : "자동 시작 꺼짐") + "): " + a);
             return;

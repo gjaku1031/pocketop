@@ -28,7 +28,7 @@ class PhoneDeckTilesTest {
     @Test void 홈은_폰_터미널_데스크탑_문라이트_셋과_둘째_줄_모니터_무선_디버깅_종료() {
         // 모니터 터미널 타일은 #412 ② 에서 없앴다. ⓘ 모니터는 둘째 줄 첫 칸 (#464, 한 줄 셋)
         List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
-        assertEquals(List.of("phoneterm", "ubuntu", "moonlight", "monitor", "wireless", "deckquit", "notices", "settings"), ids(home));
+        assertEquals(List.of("phoneterm", "ubuntu", "moonlight", "monitor", "deckquit", "notices", "settings"), ids(home));
         assertEquals("monitor", home.get(PhoneDeckTiles.COLUMNS).id, "둘째 줄 첫 칸 (한 줄 셋)");
         assertEquals("모니터", home.get(3).label);
         assertEquals("없음", home.get(3).sub, "모니터가 없으면 부제 '없음'");
@@ -40,10 +40,10 @@ class PhoneDeckTilesTest {
         assertTrue(tiles(new PhoneDeckState.Builder().app(MonitorApp.MOONLIGHT, "PC")).home().get(2).on);
     }
 
-    @Test void 종료_타일은_둘째_줄_셋째_칸_빨간_전원() {
-        // #496 사용자 12-09: ⓘ 모니터와 한 칸 띄움. 데스크탑 페이지의 '데스크탑 끄기'(같은 전원 아이콘)와 색으로 가른다
+    @Test void 종료_타일은_빨간_전원() {
+        // #496 사용자 12-09: 데스크탑 페이지의 '데스크탑 끄기'(같은 전원 아이콘)와 색으로 가른다
         PhoneDeckTiles.Tiles ts = tiles(new PhoneDeckState.Builder());
-        TileGrid.Tile quit = ts.home().get(PhoneDeckTiles.COLUMNS + 2);
+        TileGrid.Tile quit = ts.home().get(PhoneDeckTiles.COLUMNS + 1);
         assertEquals("deckquit", quit.id);
         assertEquals("종료", quit.label);
         assertEquals(PhoneDeckTiles.I_POWER, quit.icon);
@@ -52,23 +52,17 @@ class PhoneDeckTilesTest {
         assertEquals(PhoneDeckTiles.I_POWER, desktopQuit.icon);
         assertEquals(0, desktopQuit.color, "데스크탑 끄기는 기본 색");
         // 우분투가 없어도 끌 수 있다 (Deck 프로세스·알림은 있다)
-        assertFalse(tiles(noGuest(PhoneHeadline.Guest.MISSING)).home().get(PhoneDeckTiles.COLUMNS + 2).dim);
+        assertFalse(tiles(noGuest(PhoneHeadline.Guest.MISSING)).home().get(PhoneDeckTiles.COLUMNS + 1).dim);
     }
 
-    @Test void 무선_디버깅_타일은_둘째_줄_가운데_꺼지면_흐림() {
-        // #499 사용자 12-09: [ⓘ 모니터][무선 디버깅][종료]. 부제 켜짐·꺼짐, 꺼지면 흐리게. 흐려도 누르면 켠다 (우분투 없음과 다르다)
-        TileGrid.Tile on = tiles(new PhoneDeckState.Builder()).home().get(PhoneDeckTiles.COLUMNS + 1);
-        assertEquals("wireless", on.id);
-        assertEquals("무선 디버깅", on.label);
-        assertEquals("켜짐", on.sub, "묶음 기본은 켜짐");
-        assertFalse(on.dim);
-        assertEquals(PhoneDeckTiles.I_WIRELESS, on.icon);
-        TileGrid.Tile off = tiles(new PhoneDeckState.Builder().wireless(false)).home().get(PhoneDeckTiles.COLUMNS + 1);
-        assertEquals("꺼짐", off.sub);
-        assertTrue(off.dim, "꺼지면 흐리게");
-        assertEquals(PhoneDeckTiles.I_WIRELESS_OFF, off.icon);
-        // 우분투가 없어도 보인다 (설정 하나를 뒤집을 뿐)
-        assertEquals("wireless", tiles(noGuest(PhoneHeadline.Guest.MISSING)).home().get(PhoneDeckTiles.COLUMNS + 1).id);
+    @Test void 무선_디버깅을_못_쓰면_데스크탑_타일이_알리고_그대로_열린다() {
+        TileGrid.Tile t = tiles(new PhoneDeckState.Builder().wireless(false)).home().get(1);
+        assertEquals("무선 디버깅 필요", t.sub);
+        assertFalse(t.dim);
+        assertEquals("KDE Plasma", tiles(new PhoneDeckState.Builder()).home().get(1).sub);
+        // 더 급한 까닭이 먼저
+        PhoneHeadline.State missing = new PhoneHeadline.State(false, PhoneHeadline.Guest.MISSING, io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false);
+        assertEquals("우분투 없음 — adb 로 설치", tiles(new PhoneDeckState.Builder().headline(missing).wireless(false)).home().get(1).sub);
     }
 
     // ================= 우분투 없음 (#303) =================
@@ -286,15 +280,13 @@ class PhoneDeckTilesTest {
         assertEquals(PhoneDeckTiles.Action.page(PhoneDeckTiles.Page.MONITOR), press(home, "monitor"));
         assertEquals(PhoneDeckTiles.Action.page(PhoneDeckTiles.Page.SETTINGS), press(home, "settings"));
         assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.PHONE_TERMINAL), press(home, "phoneterm"));
-        assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.WIRELESS), press(home, "wireless"));
         assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.QUIT_DECK), press(home, "deckquit"));
     }
 
     @Test void 우분투가_없어_흐린_데스크탑_타일은_눌러도_아무_일_없다() {
-        // 부제가 알린다 (#303). 무선 디버깅은 흐려도 누르면 켠다 (#499)
+        // 부제가 알린다 (#303).
         List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().headline(new PhoneHeadline.State(false, PhoneHeadline.Guest.MISSING,
                 io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false)).wireless(false)).home();
         assertEquals(PhoneDeckTiles.Action.NONE, press(home, "ubuntu"));
-        assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.WIRELESS), press(home, "wireless"));
     }
 }

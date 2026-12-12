@@ -20,6 +20,7 @@ class SettingEffectsTest {
         @Override public void camera() { did.add("camera"); }
         @Override public void language() { did.add("language"); }
         @Override public void developer() { did.add("developer"); }
+        @Override public void wirelessUse() { did.add("wirelessUse"); }
     };
 
     private final SettingEffects.Screen screen = new SettingEffects.Screen() {
@@ -92,6 +93,7 @@ class SettingEffectsTest {
         if (!SettingEffects.keys().contains(DeckSettings.TERM_THEME)) missing.add(DeckSettings.TERM_THEME);
         assertEquals(List.of(), missing);
         for (String k : SettingEffects.keys()) {
+            if (k.equals(DeckSettings.AUTO_START)) continue;   // 바꿀 때 할 일이 없다: 폰을 켤 때 읽는다
             did.clear();
             SettingEffects e = new SettingEffects(apps);
             e.attach(screen);

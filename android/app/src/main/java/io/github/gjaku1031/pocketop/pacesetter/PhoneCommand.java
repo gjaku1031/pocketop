@@ -28,11 +28,17 @@ public final class PhoneCommand {
 
     private PhoneCommand() { }
 
-    public static synchronized Result run(Context c, String command, long timeoutMs) {
+    public static Result run(Context c, String command, long timeoutMs) { return run(c, command, timeoutMs, false); }
+
+    /** 설정 '무선 디버깅 쓰기' 를 끄면서 셸에 남긴 것을 치운다 (#18). 이것만 꺼진 뒤에도 한 번 붙는다 */
+    public static Result cleanUp(Context c, String command, long timeoutMs) { return run(c, command, timeoutMs, true); }
+
+    private static synchronized Result run(Context c, String command, long timeoutMs, boolean cleanUp) {
         Context app = c.getApplicationContext();
         SharedPreferences prefs = app.getSharedPreferences(MonitorPacesetter.PREFS, Context.MODE_PRIVATE);
         GuestAdb adb = new GuestAdb(new File(app.getFilesDir(), "pacesetter-adb"), "command.sock");
-        String why = PhoneShell.blocked(app, new PairingRecord(new PairingPrefs(prefs)), adb);
+        PairingRecord record = new PairingRecord(new PairingPrefs(prefs));
+        String why = cleanUp ? PhoneShell.unable(app, record, adb) : PhoneShell.blocked(app, record, adb);
         if (why != null) return new Result("", why);
         PacesetterFlow flow = new PacesetterFlow(adb.commands(), adb, new AdbPorts(app.getSystemService(NsdManager.class), prefs));
         try {

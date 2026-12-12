@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.pacesetter;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import android.content.Context;
@@ -98,6 +99,17 @@ public final class PhoneShell {
         }
     }
 
+    /** 설정 '무선 디버깅 쓰기' 가 바뀌었다 (#18): 돌던 셸을 내리고 붙어 볼 수 있는지 바로 다시 본다. 만든 적이 없으면 아무 일 없다 */
+    public static synchronized void useChanged() {
+        PhoneShell s = instance;
+        if (s == null) return;
+        synchronized (s.lock) {
+            s.starts++;
+            if (s.shell != null) s.shell.destroy();
+            s.lock.notifyAll();
+        }
+    }
+
     private boolean wanted() { synchronized (lock) { return wanted; } }
 
     private void loop() {
@@ -128,6 +140,11 @@ public final class PhoneShell {
 
     /** 붙어 볼 수 없는 까닭 (null = 붙어 본다). 한 번 돌리는 셸({@link PhoneCommand}, #312)도 같다 */
     static String blocked(Context app, PairingRecord record, GuestAdb adb) {
+        return DeckSettings.wirelessUse(app) ? unable(app, record, adb) : Texts.get(R.string.shell_not_used);
+    }
+
+    /** 쓰기로 했어도 붙어 볼 수 없는 까닭 (null = 붙어 본다) */
+    static String unable(Context app, PairingRecord record, GuestAdb adb) {
         if (!GuestAdb.guest()) return Texts.get(R.string.shell_no_guest);
         if (!adb.installed() || !record.paired())
             return Texts.get(R.string.shell_not_paired);
@@ -153,7 +170,7 @@ public final class PhoneShell {
             }
             Process p;
             synchronized (lock) {
-                if (!wanted) return Texts.get(R.string.shell_stopped);
+                if (!wanted || !DeckSettings.wirelessUse(app)) return Texts.get(R.string.shell_stopped);
                 p = adb.spawn(adb.commands().shell(port, cmd));
                 shell = p;
             }

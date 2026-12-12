@@ -73,6 +73,8 @@ public class DeckService extends Service {
                 io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor(), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app));
         // 연결 순간 경주 (#271·#270, 설정 monitorHz 기본 120): 켜 두었으면 셸 uid 의 상주가 모니터를 꽂기 전부터 떠 있게 한다 (release 빌드도)
         io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).start();
+        // 재부팅이 끈 무선 디버깅을 다시 켠다 (#18). 켜지면 위의 기준 화면과 경주가 듣고 붙는다
+        io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.of(app).start();
         // MCP 서버 (#302): 게스트의 Claude Code 가 /run/deck/mcp.sock 으로 붙는다. 화면이 없어도 세션이 사는 동안 듣는다
         DeckMcp.get(app).start();
         // 게스트 웹캠 (#420): 게스트 /dev/video0 이 붙는 /run/deck/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다

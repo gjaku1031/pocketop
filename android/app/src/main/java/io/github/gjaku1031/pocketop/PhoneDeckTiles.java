@@ -101,7 +101,8 @@ final class PhoneDeckTiles {
     }
 
     /**
-     * 홈: 기능 셋(폰 터미널 · 우분투 데스크탑 · 문라이트, ADR-0031 결정 8) 한 줄, 둘째 줄에 ⓘ 모니터 (#464) · 무선 디버깅 (#499) · 종료 (#496).
+     * 홈: 기능 셋(폰 터미널 · 우분투 데스크탑 · 문라이트, ADR-0031 결정 8) 한 줄, 그 뒤에 ⓘ 모니터 (#464) · 종료 (#496) · 알림 · 설정.
+     * 무선 디버깅 타일(#499)은 설정의 '연결과 권한' 으로 옮겼다 (#18, 결정 66).
      * '터미널' 타일(모니터 터미널)은 #412 ② 에서, '설정' 타일(#276)은 없앴다.
      * 우분투가 없으면 데스크탑 타일은 부제로 알리고 흐리게 (#303)
      */
@@ -112,16 +113,15 @@ final class PhoneDeckTiles {
         t = new TileGrid.Tile("ubuntu", I_UBUNTU, Texts.get(R.string.home_desktop)); t.sub = "KDE Plasma"; t.on = s.app == MonitorApp.DESKTOP;
         if (s.headline.guest.unusable()) { t.sub = Texts.get(R.string.home_desktop_no_guest); t.dim = true; }   // 눌러도 아무 일 없다
         else if (!s.desktopUsable()) { t.sub = Texts.get(R.string.home_desktop_not_installed); t.dim = true; }
+        else if (!s.wireless) t.sub = Texts.get(R.string.home_desktop_wireless);   // 알리기만 한다: 이미 깐 데스크탑은 그대로 열린다 (결정 69)
         hs.add(t);
         t = new TileGrid.Tile("moonlight", I_MOON, Texts.get(R.string.home_moonlight)); t.sub = s.moonLabel; t.on = s.app == MonitorApp.MOONLIGHT; t.image = moonLogo; hs.add(t);   // 누르면 모니터에 띄우고 폰은 문라이트 페이지 (#229)
         // 둘째 줄 첫 칸: ⓘ 모니터 (#464 사용자 12-09). 정보 보기용이라 '손으로 누를 것만' 원칙의 예외 (ADR-0026). 누르면 모니터 정보 페이지
         t = new TileGrid.Tile("monitor", I_INFO, MonitorSummary.title()); t.sub = s.monitor.tileSub(); hs.add(t);
-        // 둘째 줄 가운데: 무선 디버깅 (#499 사용자 12-09). 은행 앱이 막아서 손으로 끄고 켠다. 누르면 확인 없이 뒤집는다. 꺼지면 흐리게 (흐려도 누르면 켠다)
-        t = new TileGrid.Tile("wireless", s.wireless ? I_WIRELESS : I_WIRELESS_OFF, Texts.get(R.string.home_wireless)); t.sub = Texts.get(s.wireless ? R.string.home_wireless_on : R.string.home_wireless_off); t.dim = !s.wireless; hs.add(t);
-        // 둘째 줄 셋째 칸: 종료 타일 (#496 사용자 12-09). 데스크탑 페이지의 '데스크탑 끄기'(같은 아이콘)와
+        // 종료 타일 (#496 사용자 12-09). 데스크탑 페이지의 '데스크탑 끄기'(같은 아이콘)와
         // 빨간색으로 가른다. 누르면 확인 없이 Deck 을 통째로 끈다 (DeckQuit). 우분투가 없어도 끌 수 있다
         t = new TileGrid.Tile("deckquit", I_POWER, Texts.get(R.string.home_quit)); t.color = io.github.gjaku1031.pocketop.ui.Theme.RED; hs.add(t);
-        // 셋째 줄 첫 칸: 알림 타일 (#16, 결정 41). 답을 기다리는 요청이 있으면 강조
+        // 알림 타일 (#16, 결정 41). 답을 기다리는 요청이 있으면 강조
         t = new TileGrid.Tile("notices", I_BELL, Texts.get(R.string.home_notices)); t.sub = s.notices.tileSub(); t.on = s.notices.waiting() > 0; hs.add(t);
         hs.add(new TileGrid.Tile("settings", I_GEAR, Texts.get(R.string.home_settings)));   // #15, ADR-0035
         return hs;
@@ -221,7 +221,7 @@ final class PhoneDeckTiles {
      * 고르기({@link Kind#PICK})는 설정 {@code key} 에 {@code value} 를 저장하고 설정 반영 표를 부른다
      */
     record Action(Kind kind, Page page, MonitorApp app, String key, String value) {
-        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, WIRELESS, NOTICES, QUIT_DESKTOP, QUIT_DECK }
+        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, NOTICES, QUIT_DESKTOP, QUIT_DECK }
 
         /** 아무 일 없음 (흐린 데스크탑 타일, 모르는 타일) */
         static final Action NONE = of(Kind.NONE);
@@ -241,7 +241,6 @@ final class PhoneDeckTiles {
             case "moonlight": return Action.open(MonitorApp.MOONLIGHT, Page.MOONLIGHT);   // 모니터에 띄우고 폰은 문라이트 페이지 (#229)
             case "desktopquit": return Action.of(Action.Kind.QUIT_DESKTOP);
             case "deckquit": return Action.of(Action.Kind.QUIT_DECK);   // 확인 없이 바로 (#496)
-            case "wireless": return Action.of(Action.Kind.WIRELESS);   // 흐려도(꺼짐) 누르면 켠다 (#499)
             case "notices": return Action.of(Action.Kind.NOTICES);   // 기다리는 요청이 있는지는 하는 쪽이 본다: 그새 왔거나 끝났을 수 있다
             case "audio": return Action.page(Page.AUDIO);
             case "mic": return Action.page(Page.MIC);

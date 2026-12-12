@@ -593,7 +593,7 @@ final class DeckMcp {
             });
         }
 
-        @Override public void remindWireless() { onMainRun(() -> pace().remindWireless()); }
+        @Override public boolean remindWireless() { return onMain(() -> pace().remindWireless()); }
     }
 
     // ================= 문라이트 =================

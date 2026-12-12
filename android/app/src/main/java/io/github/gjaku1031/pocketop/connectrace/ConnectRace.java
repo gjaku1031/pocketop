@@ -216,6 +216,17 @@ public final class ConnectRace {
         else worker.execute(() -> Log.i(TAG, "설정 60Hz (경주 끔): 상주 내리기 → " + shell(RaceShell.stop(apk()))));
     }
 
+    /**
+     * 설정 '무선 디버깅 쓰기' 가 바뀌었다 (#18, 메인 스레드). 끄면 상주를 내린다: 상주는 셸 uid 라 두면 Deck 이 붙지 않아도 계속 돈다.
+     * 켜면 다시 띄운다. 꺼진 동안의 {@link #ensure} 는 {@link PhoneCommand} 가 막는다
+     */
+    public void useChanged() {
+        if (DeckSettings.wirelessUse(app)) {
+            grantSecureSettings("무선 디버깅 쓰기");
+            ensure("무선 디버깅 쓰기");
+        } else worker.execute(() -> Log.i(TAG, "무선 디버깅 쓰지 않음: 상주 내리기 → " + statusLine(PhoneCommand.cleanUp(app, RaceShell.stop(apk()), SHELL_MS))));
+    }
+
     // ================= 디버그 명령 =================
     /** 디버그 인텐트 {@code --es race "<명령>"} (DebugCommands). 셸을 거쳐 몇 초 걸려, 답은 뒷 스레드에서 answer 로 */
     public void debug(String command, Consumer<String> answer) {
@@ -250,7 +261,10 @@ public final class ConnectRace {
     private String shell(String command) { return shell(command, SHELL_MS); }
 
     private String shell(String command, long timeoutMs) {
-        PhoneCommand.Result r = PhoneCommand.run(app, command, timeoutMs);
+        return statusLine(PhoneCommand.run(app, command, timeoutMs));
+    }
+
+    private static String statusLine(PhoneCommand.Result r) {
         if (!r.ran()) return "실패: 셸을 돌리지 못함 (" + r.why() + ")";
         String line = RaceShell.statusLine(r.out());
         if (line != null) return line;

@@ -51,7 +51,7 @@ public class WatchdogJob extends JobService {
         // 종료 타일로 껐으면(#496) 작업을 취소했지만, 취소 전에 줄 선 것이 돌아도 꺼둠 표시가 막는다
         Context c = getApplicationContext();
         boolean off = DeckOff.isOff(c);
-        Watchdog.Action a = Watchdog.decide(io.github.gjaku1031.pocketop.setup.SetupPrefs.autoStart(c), off, DeckService.isRunning());
+        Watchdog.Action a = Watchdog.decide(io.github.gjaku1031.pocketop.settings.DeckSettings.autoStart(c), off, DeckService.isRunning());
         Log.i(DeckService.TAG, "감시 작업 " + params.getJobId() + ": " + a + (off ? " (종료 타일로 꺼 둠)" : ""));
         if (a == Watchdog.Action.START_SERVICE) DeckService.start(getApplicationContext(), false);
         return false;

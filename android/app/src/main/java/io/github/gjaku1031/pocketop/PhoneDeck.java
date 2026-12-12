@@ -184,7 +184,7 @@ class PhoneDeck implements TileGrid.Listener {
         noticeScroll.setFocusable(false);
         noticeScroll.addView(noticePage);
         pages.addView(noticeScroll, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        settingsView = new SettingsView(act, new SettingsView.Listener() {
+        settingsView = new SettingsView(act, iconFace, new SettingsView.Listener() {
             @Override public void press(SettingsPage.Row r) { pressSetting(r); }
             @Override public void step(SettingsPage.Row r, int dir) {
                 command(SettingsPage.SET, () -> SettingsPage.step(r.id(), dir, AndroidPhoneDeckSources.settingsPage(act)));
@@ -469,7 +469,6 @@ class PhoneDeck implements TileGrid.Listener {
             case NOTICES: openNotices(); break;
             case QUIT_DESKTOP: act.quitDesktop(); break;
             case QUIT_DECK: act.quitDeck(true); return;   // 확인 없이 바로 (#496). 화면이 곧 닫힌다: 다시 그리지 않는다
-            case WIRELESS: act.toggleWireless(); break;   // 부제는 무선 디버깅 원천의 관찰자가 고친다 (#499)
             case MOUSE: act.capture.toggleMouse(InputCapture.Cause.TILE); break;
             case KEYBOARD: act.capture.toggleKeyboard(InputCapture.Cause.TILE); break;
             case PICK:
@@ -651,17 +650,32 @@ class PhoneDeck implements TileGrid.Listener {
             case COMMAND: command(p.command(), p::args); break;
             case OPTIONS: showPick(r); break;
             case LICENSES: show(Page.LICENSES); break;
+            case WIRELESS: act.toggleWireless(); break;
+            case TAILSCALE: openTailscale(); break;
+            case PERMISSIONS: act.startActivity(io.github.gjaku1031.pocketop.setup.SetupActivity.intent(act)); break;
             case SKIP: io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).skip.set(!r.on()); break;
             default: break;
         }
         act.recapture();
     }
 
+    /** Tailscale 앱, 없으면 받는 곳 */
+    private void openTailscale() {
+        android.content.Intent i = AndroidPhoneDeckSources.tailscale(act);
+        if (i == null) i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://tailscale.com/download/android"));
+        try {
+            act.startActivity(i);
+        } catch (android.content.ActivityNotFoundException e) {
+            android.util.Log.w(DeckActivity.TAG, "Tailscale 을 열 앱이 없음", e);
+            act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.settings_no_browser));
+        }
+    }
+
     /** 설정 화면의 누름을 명령 코어로. 값이 바뀐 것은 줄에 보이니 답은 알릴 것이 있을 때만 머리줄에 */
     private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args) {
         DeckMcp.get(act).screen.run(name, args, reply -> h.post(() -> {
             if (reply.error) act.toast(PhoneHeadline.Toast.WARN, reply.text);
-            else if (!name.equals(SettingsPage.SET)) act.toast(PhoneHeadline.Toast.INFO, reply.text);
+            else if (!SettingsPage.quiet(name)) act.toast(PhoneHeadline.Toast.INFO, reply.text);
         }));
         act.recapture();
     }

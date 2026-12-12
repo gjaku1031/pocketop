@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.gjaku1031.pocketop.SettingsPage.Group;
 import io.github.gjaku1031.pocketop.SettingsPage.Row;
 import io.github.gjaku1031.pocketop.SettingsPage.Values;
+import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.TestTexts;
@@ -18,7 +19,9 @@ import java.util.Map;
 
 /** 설정 화면의 항목과 누름 (#15) */
 class SettingsPageTest {
-    private static Values values(Map<String, ?> stored, boolean dev, boolean skip) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1"); }
+    private static Values values(Map<String, ?> stored, boolean dev, boolean skip) { return values(stored, dev, skip, SettingsPage.Connection.NONE); }
+
+    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", c); }
 
     private static Row row(String id, Values v) {
         for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) if (r.id().equals(id)) return r;
@@ -26,7 +29,7 @@ class SettingsPageTest {
     }
 
     @Test void 줄이_있는_묶음만_보인다() {
-        assertEquals(List.of(Group.LOOK, Group.ABOUT), SettingsPage.groups(values(Map.of(), false, false)));
+        assertEquals(List.of(Group.LOOK, Group.CONNECTION, Group.ABOUT), SettingsPage.groups(values(Map.of(), false, false)));
     }
 
     @Test void 저장된_값을_보이고_없으면_기본값() {
@@ -61,6 +64,32 @@ class SettingsPageTest {
         assertEquals("developer_on", SettingsPage.press(row(DeckSettings.DEVELOPER, values(Map.of(), false, false))).command());
         assertEquals("developer_off", SettingsPage.press(row(DeckSettings.DEVELOPER, values(Map.of(DeckSettings.DEVELOPER, true), false, false))).command());
         assertEquals("log_export", SettingsPage.press(row("export", values(Map.of(), false, false))).command());
+    }
+
+    @Test void 무선_디버깅_쓰기와_자동_시작은_같은_명령으로_뒤집는다() {
+        Row use = row(DeckSettings.WIRELESS_USE, values(Map.of(), false, false));
+        assertTrue(use.on(), "기본은 켬");
+        assertEquals(new SettingsPage.Press(SettingsPage.Press.What.COMMAND, SettingsPage.SET, SettingsPage.set(DeckSettings.WIRELESS_USE, "off")), SettingsPage.press(use));
+        Row auto = row(DeckSettings.AUTO_START, values(Map.of(DeckSettings.AUTO_START, "off"), false, false));
+        assertFalse(auto.on());
+        assertEquals(SettingsPage.set(DeckSettings.AUTO_START, "on"), SettingsPage.press(auto).args());
+    }
+
+    @Test void 쓰지_않으면_페어링_줄이_없고_빠른_타일은_남는다() {
+        // 타일은 폰의 무선 디버깅이다: Pocketop 이 쓰지 않아도 폰에서는 켜져 있을 수 있다
+        Values off = values(Map.of(DeckSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, false, List.of()));
+        assertEquals(null, row("pair", off));
+        assertTrue(row("wireless", off).on());
+        assertEquals(SettingsPage.Press.What.WIRELESS, SettingsPage.press(row("wireless", off)).what());
+    }
+
+    @Test void 페어링과_권한은_지금_상태를_보인다() {
+        Values v = values(Map.of(), false, false, new SettingsPage.Connection(false, Pairing.LOST, true, List.of("알림", "앱 설치")));
+        assertEquals("풀렸어요 — 다시 페어링해 주세요", row("pair", v).value());
+        assertEquals("pacesetter_pair", SettingsPage.press(row("pair", v)).command());
+        assertEquals("허용하지 않은 것: 알림, 앱 설치", row("permissions", v).value());
+        assertEquals("모두 허용했어요", row("permissions", values(Map.of(), false, false)).value());
+        assertEquals("깔려 있어요", row("tailscale", v).value());
     }
 
     @Test void 영어면_한글이_없다() {

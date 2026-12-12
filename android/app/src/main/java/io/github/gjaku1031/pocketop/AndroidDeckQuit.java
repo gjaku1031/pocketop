@@ -115,8 +115,12 @@ final class AndroidDeckQuit implements DeckQuit.Device {
     /** 무선 디버깅 끄기: WRITE_SECURE_SETTINGS 가 있을 때만 (연결 순간 경주의 셸 길이 pm grant 로 준다, SecureSettingsGrant). 없으면 건너뛴다 */
     @NotShown("종료 단계의 로그")
     private String wirelessOff() {
+        boolean was = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(app);
         io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure why = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.set(app, false);
-        if (why == null) return "끔";
+        if (why == null) {
+            if (was) io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.turnedOffByQuit(app);
+            return "끔";
+        }
         return why == io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure.NO_PERMISSION ? "건너뜀 (권한 없음: WRITE_SECURE_SETTINGS)" : "실패 (설정에 쓰지 못함)";
     }
 

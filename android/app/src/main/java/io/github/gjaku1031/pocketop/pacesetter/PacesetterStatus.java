@@ -9,6 +9,8 @@ import io.github.gjaku1031.pocketop.text.Texts;
  */
 public enum PacesetterStatus {
     OFF(R.string.pacer_off, R.string.pacer_off_text),
+    /** 설정에서 무선 디버깅 쓰기를 껐다 (#18) */
+    NOT_USED(R.string.pacer_not_used, R.string.pacer_not_used_text),
     NO_GUEST(R.string.pacer_no_guest, R.string.pacer_no_guest_text),
     NOT_PAIRED(R.string.pacer_not_paired, R.string.pacer_not_paired_text),
     INSTALLING(R.string.pacer_installing, R.string.pacer_installing_text),
@@ -30,9 +32,9 @@ public enum PacesetterStatus {
     /**
      * 모니터가 꽂혀 있는데 기준 화면이 모니터가 아님 (#276, 폰 머리줄이 알린다). 꺼 둔 것(OFF)·거는 중도 든다 —
      * 그동안은 정말 폰 박자라 문라이트 페이서(#217)·모니터 쪽 지연이 기준 화면=모니터를 전제로 한 값과 어긋난다.
-     * 모니터가 없으면 기준 화면은 늘 폰이라 경고할 것이 없다.
+     * 모니터가 없으면 기준 화면은 늘 폰이라 경고할 것이 없다. 무선 디버깅을 쓰지 않기로 한 사람(NOT_USED)에게도 조르지 않는다 (결정 50).
      */
-    public boolean missesMonitor(boolean monitor) { return monitor && this != APPLIED; }
+    public boolean missesMonitor(boolean monitor) { return monitor && this != APPLIED && this != NOT_USED; }
 
     PacesetterStatus(int sub, int message) {
         this.sub = sub;

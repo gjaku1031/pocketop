@@ -91,6 +91,13 @@ public final class DeckSettings {
     /** 앱 글과 게스트 {@code LANG} 의 언어 "auto"(기기 따라)·"en"·"ko", 폰 덱 배경색 ({@code ui.Palette#deck}) (#15) */
     public static final String LANGUAGE = "language", DECK_COLOR = "deckColor";
     /**
+     * 무선 디버깅 쓰기 "on"/"off" (#18, 결정 50·69, 기본 켬). 끄면 Deck 이 이 폰의 무선 디버깅에 붙지 않고 켜 달라고도 하지 않는다.
+     * 폰의 무선 디버깅 스위치({@code pacesetter.WirelessDebugging})와는 다른 것이다: 그것은 다른 컴퓨터도 쓴다
+     */
+    public static final String WIRELESS_USE = "wirelessDebugging";
+    /** 자동 시작 "on"/"off": 폰을 켜거나 Deck 을 업데이트한 뒤, 그리고 Deck 이 꺼진 채 남았을 때 세션을 스스로 띄운다 (#28, #65, 기본 켬). 끄면 Deck 을 열 때만 돈다 */
+    public static final String AUTO_START = "autoStart";
+    /**
      * 개발자 옵션 (참·거짓, #15). ITEMS 에 없다: 켜려면 본인 확인이 있어야 하므로 {@code settings_set} 과 설정 가져오기가 켜지 못하게 하고,
      * 명령 {@code developer_on} 만 바꾼다
      */
@@ -178,11 +185,21 @@ public final class DeckSettings {
                     new Object[]{R.string.settings_color_navy, R.string.settings_color_black, R.string.settings_color_graphite,
                             R.string.settings_color_forest, R.string.settings_color_plum}, "navy"),
             new Choice(LANGUAGE, R.string.settings_language, new String[]{"auto", "en", "ko"},
-                    new Object[]{R.string.settings_language_auto, Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH), Locale.KOREAN.getDisplayLanguage(Locale.KOREAN)}, "auto")
+                    new Object[]{R.string.settings_language_auto, Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH), Locale.KOREAN.getDisplayLanguage(Locale.KOREAN)}, "auto"),
+            new Choice(WIRELESS_USE, R.string.setting_wireless_use, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
+            new Choice(AUTO_START, R.string.setting_auto_start, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on")
     );
 
     /** 저장된 언어. 우분투 프로세스에서도 부르므로 저장소를 고치는 생성자를 거치지 않는다 */
     public static String language(Context c) { return c.getSharedPreferences("deck", Context.MODE_PRIVATE).getString(LANGUAGE, "auto"); }
+
+    /** {@link #WIRELESS_USE}. 아무 스레드에서 */
+    public static boolean wirelessUse(Context c) { return switchedOn(c, WIRELESS_USE); }
+
+    /** {@link #AUTO_START} */
+    public static boolean autoStart(Context c) { return switchedOn(c, AUTO_START); }
+
+    private static boolean switchedOn(Context c, String key) { return "on".equals(c.getSharedPreferences("deck", Context.MODE_PRIVATE).getString(key, ((Choice) item(key)).def)); }
 
     /** {@link #CAMERA_FACING} 에 둘 수 있는 열쇠 꼴: front·back·off, 그 뒤 ":" 와 영문·숫자 (렌즈), usb·usb:숫자 */
     public static boolean cameraKey(String v) { return v != null && v.matches("(front|back|usb)(:[a-z0-9]{1,16})?|off"); }

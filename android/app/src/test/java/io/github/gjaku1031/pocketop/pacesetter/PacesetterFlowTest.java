@@ -380,14 +380,18 @@ class PacesetterFlowTest {
     @Test
     void 걸기_전에_막는_것의_순서() {
         PacesetterFlow.Conditions all = new PacesetterFlow.Conditions(true, true, true, true, true);
-        assertNull(PacesetterFlow.applyBlocker(true, all));
-        assertEquals(PacesetterStatus.OFF, PacesetterFlow.applyBlocker(false, all));
-        assertEquals(PacesetterStatus.NO_GUEST, PacesetterFlow.applyBlocker(true, new PacesetterFlow.Conditions(false, false, false, false, false)));
-        assertEquals(PacesetterStatus.NOT_PAIRED, PacesetterFlow.applyBlocker(true, new PacesetterFlow.Conditions(true, false, true, true, true)));
-        assertEquals(PacesetterStatus.NOT_PAIRED, PacesetterFlow.applyBlocker(true, new PacesetterFlow.Conditions(true, true, false, true, true)));
+        assertNull(PacesetterFlow.applyBlocker(null, all));
+        assertEquals(PacesetterStatus.OFF, PacesetterFlow.applyBlocker(PacesetterStatus.OFF, all));
+        assertNull(PacesetterFlow.turnedOff(true, true));
+        assertEquals(PacesetterStatus.OFF, PacesetterFlow.turnedOff(false, true));
+        assertEquals(PacesetterStatus.NOT_USED, PacesetterFlow.turnedOff(true, false), "무선 디버깅을 쓰지 않는다 (#18)");
+        assertEquals(PacesetterStatus.NOT_USED, PacesetterFlow.turnedOff(false, false));
+        assertEquals(PacesetterStatus.NO_GUEST, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(false, false, false, false, false)));
+        assertEquals(PacesetterStatus.NOT_PAIRED, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(true, false, true, true, true)));
+        assertEquals(PacesetterStatus.NOT_PAIRED, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(true, true, false, true, true)));
         // 모니터가 없으면 무선 디버깅이 꺼져 있어도 조르지 않는다
-        assertEquals(PacesetterStatus.NO_MONITOR, PacesetterFlow.applyBlocker(true, new PacesetterFlow.Conditions(true, true, true, false, false)));
-        assertEquals(PacesetterStatus.WIRELESS_OFF, PacesetterFlow.applyBlocker(true, new PacesetterFlow.Conditions(true, true, true, true, false)));
+        assertEquals(PacesetterStatus.NO_MONITOR, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(true, true, true, false, false)));
+        assertEquals(PacesetterStatus.WIRELESS_OFF, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(true, true, true, true, false)));
     }
 
     @Test

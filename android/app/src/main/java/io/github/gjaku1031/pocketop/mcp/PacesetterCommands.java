@@ -19,8 +19,8 @@ public final class PacesetterCommands {
         boolean busy();
         /** 페어링을 시작한다: 코드 입력 알림을 띄우고 개발자 옵션을 연다. 시작하지 못하면 그 까닭, 됐으면 null */
         String startPairing();
-        /** 무선 디버깅을 켜 달라는 알림을 띄운다 (누르면 개발자 옵션) */
-        void remindWireless();
+        /** 무선 디버깅을 켜 달라는 알림을 띄운다 (누르면 개발자 옵션). 쓰지 않기로 했으면 띄우지 않고 false */
+        boolean remindWireless();
     }
 
     private PacesetterCommands() { }
@@ -54,7 +54,7 @@ public final class PacesetterCommands {
         cs.add(Command.of("pacesetter_wireless_remind", Texts.get(R.string.pace_remind_title))
                 .desc(Texts.get(R.string.pace_remind_desc))
                 .body(call -> {
-                    port.remindWireless();
+                    if (!port.remindWireless()) return Reply.fail(Texts.get(R.string.pacer_not_used_text));
                     return Reply.ok(Texts.get(R.string.pace_reminded));
                 }));
     }

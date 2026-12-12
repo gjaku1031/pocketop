@@ -15,7 +15,7 @@ import java.util.List;
 class NoticeBoardTest {
     private static TileGrid.Tile tile(NoticeBoard n) {
         List<TileGrid.Tile> home = PhoneDeckTiles.tiles(new PhoneDeckState.Builder().notices(n).build()).home();
-        return home.get(2 * PhoneDeckTiles.COLUMNS);   // 셋째 줄 첫 칸 (결정 41)
+        return home.stream().filter(t -> t.id.equals("notices")).findFirst().orElseThrow();
     }
 
     @Test void 기다리는_요청이_있으면_강조하고_수를_보인다() {

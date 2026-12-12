@@ -78,12 +78,15 @@ final class PacesetterFlow {
         this.ports = ports;
     }
 
+    /** 사람이 꺼 둔 까닭 (null = 켜져 있다). on = 기준 화면 설정, use = 무선 디버깅 쓰기 (#18) */
+    static PacesetterStatus turnedOff(boolean on, boolean use) { return !use ? PacesetterStatus.NOT_USED : on ? null : PacesetterStatus.OFF; }
+
     /**
-     * 걸기 전에 막는 것 (null = 건다). 게스트가 없으면(1단계 설치 전) 아무것도 하지 않는다.
+     * 걸기 전에 막는 것 (null = 건다). off 는 {@link #turnedOff}. 게스트가 없으면(1단계 설치 전) 아무것도 하지 않는다.
      * 모니터가 없으면 무선 디버깅이 꺼져 있어도 조르지 않는다: 걸 일이 없다.
      */
-    static PacesetterStatus applyBlocker(boolean on, Conditions c) {
-        if (!on) return PacesetterStatus.OFF;
+    static PacesetterStatus applyBlocker(PacesetterStatus off, Conditions c) {
+        if (off != null) return off;
         if (!c.guest()) return PacesetterStatus.NO_GUEST;
         if (!c.adb() || !c.paired()) return PacesetterStatus.NOT_PAIRED;
         if (!c.monitor()) return PacesetterStatus.NO_MONITOR;
@@ -106,7 +109,7 @@ final class PacesetterFlow {
      * APPLIED, 남은 강제 지정 풀기는 걸어 둔 것을 모르므로 null (아무것도 하지 않는다, #481 리뷰)
      */
     static OffWhileBusy offWhileBusy(boolean on, PacesetterStatus held) {
-        if (on || held == null || held == PacesetterStatus.OFF) return OffWhileBusy.NONE;
+        if (on || held == null || held == PacesetterStatus.OFF || held == PacesetterStatus.NOT_USED) return OffWhileBusy.NONE;
         return held == PacesetterStatus.APPLIED || held == PacesetterStatus.IGNORED ? OffWhileBusy.RESET : OffWhileBusy.MARK_OFF;
     }
 

@@ -9,6 +9,7 @@
     <string name="home_desktop">우분투 데스크탑</string>
     <string name="home_desktop_no_guest">우분투 없음 — adb 로 설치</string>
     <string name="home_desktop_not_installed">데스크탑 없음 — adb 로 설치</string>
+    <string name="home_desktop_wireless">무선 디버깅 필요</string>
     <string name="home_moonlight">문라이트</string>
     <string name="home_wireless">무선 디버깅</string>
     <string name="home_wireless_on">켜짐</string>
@@ -63,6 +64,7 @@
     <!-- 셸 권한이 없는 까닭 (PhoneShell): usage_shell 뒤에 붙는다 -->
     <string name="shell_connecting">붙는 중</string>
     <string name="shell_no_guest">우분투가 없어요</string>
+    <string name="shell_not_used">설정에서 \'무선 디버깅 쓰기\' 를 껐어요</string>
     <string name="shell_not_paired">셸 권한 없음 — 기준 화면 페어링이 필요해요 (알림 타일의 \'페어링\', 또는 Claude 에게 \'기준 화면 페어링해 줘\')</string>
     <string name="shell_wireless_off">무선 디버깅이 꺼져 있어요</string>
     <string name="shell_no_port">무선 디버깅 포트를 못 찾음</string>
@@ -219,7 +221,7 @@
     <string name="notice_pair_lost_text">무선 디버깅이 Pocketop 의 키를 더는 받지 않아 기준 화면을 모니터로 바꾸지 못해요. \'페어링\' 을 누르면 개발자 옵션이 열려요. \'페어링 코드로 기기 페어링\' 을 연 채로, 내려온 알림에 6자리 코드를 넣어 주세요.</string>
     <string name="notice_pair_lost_yes">페어링</string>
     <string name="notice_wireless_title">무선 디버깅이 꺼져 있어요</string>
-    <string name="notice_wireless_text">모니터를 기준 화면으로 바꾸지 못했어요. 무선 디버깅을 켜면 바로 바꿔요.</string>
+    <string name="notice_wireless_text">폰을 다시 켜면 꺼져요. 켜면 모니터를 고주사율과 기준 화면으로 쓸 수 있어요. 쓰지 않으려면 설정 > 연결과 권한에서 \'무선 디버깅 쓰기\' 를 꺼 주세요.</string>
     <string name="notice_wireless_yes">개발자 옵션 열기</string>
     <string name="ask_text">Claude 가 \'%1$s\' 을(를) 하려고 해요.</string>
     <string name="ask_waiting">폰의 Pocketop 에서 \'허용\' 을 기다려요: %1$s</string>
@@ -499,6 +501,8 @@
     <string name="setting_toggle_lang_key">한/영 키만</string>
     <string name="setting_on">켬</string>
     <string name="setting_off">끔</string>
+    <string name="setting_wireless_use">무선 디버깅 쓰기</string>
+    <string name="setting_auto_start">자동 시작</string>
     <string name="setting_keep_awake">화면 꺼져도 세션 유지</string>
     <string name="setting_pacesetter">모니터를 기준 화면으로 (무선 디버깅)</string>
     <string name="setting_monitor_hz">모니터 주사율 (60 이 아니면 꽂는 순간 걸기, 무선 디버깅, 다음 꽂기부터)</string>
@@ -518,6 +522,8 @@
     <!-- 기준 화면의 상태와 안내 (pacesetter/PacesetterStatus). 이름은 "기준 화면: " 뒤에 붙는다 -->
     <string name="pacer_off">꺼짐</string>
     <string name="pacer_off_text">모니터를 꽂아도 기준 화면을 바꾸지 않아요. 켜면 안드로이드가 박자를 맞추는 화면(기준 화면)을 폰에서 모니터로 바꿔 모니터 쪽 지연·끊김을 줄여요.</string>
+    <string name="pacer_not_used">무선 디버깅 쓰지 않음</string>
+    <string name="pacer_not_used_text">설정 > 연결과 권한에서 \'무선 디버깅 쓰기\' 를 꺼서 Pocketop 이 붙지 않아요. 모니터를 기준 화면으로 바꾸려면 거기서 켜 주세요.</string>
     <string name="pacer_no_guest">우분투 없음</string>
     <string name="pacer_no_guest_text">우분투(게스트)를 설치한 뒤에 쓸 수 있어요. 게스트의 adb 로 이 폰의 무선 디버깅에 붙어 바꿔요.</string>
     <string name="pacer_not_paired">페어링 필요</string>
@@ -849,6 +855,21 @@
     <string name="settings_developer_sub">고치고 시험할 때 쓰는 기능을 열어요. 켤 때 본인 확인을 해요</string>
     <string name="settings_skip">생체 확인 건너뛰기</string>
     <string name="settings_skip_sub">개발판만. 앱이 다시 뜨면 꺼져요</string>
+    <string name="settings_wireless_use_on">데스크탑의 프로그램이 저절로 꺼지지 않게 하고, 모니터를 고주사율과 기준 화면으로 쓰는 데 필요해요. 폰을 다시 켜면 꺼지는 무선 디버깅도 Pocketop 이 다시 켜요.</string>
+    <string name="settings_wireless_use_off">Pocketop 이 붙지 않고 켜 달라고 알리지도 않아요. 데스크탑의 프로그램이 저절로 꺼질 수 있고 모니터는 기본 주사율로 붙어요. 폰 터미널과 게임 스트리밍은 그대로 돼요.</string>
+    <string name="settings_pair">페어링</string>
+    <string name="settings_pair_done">페어링했어요</string>
+    <string name="settings_pair_lost">풀렸어요 — 다시 페어링해 주세요</string>
+    <string name="settings_pair_none">아직 안 했어요</string>
+    <string name="settings_pair_sub">개발자 옵션이 열려요. 와이파이를 켠 채 무선 디버깅 > \'페어링 코드로 기기 페어링\' 을 열고 6자리 코드를 Pocketop 알림에 넣어 주세요. 개발자 옵션이 없으면 먼저 폰의 소프트웨어 정보에서 \'빌드번호\' 를 7번 누르세요.</string>
+    <string name="settings_tailscale_installed">깔려 있어요</string>
+    <string name="settings_tailscale_missing">안 깔려 있어요</string>
+    <string name="settings_tailscale_sub">밖에서도 이 폰과 내 컴퓨터를 이어 줘요. 집 밖에서 ssh 나 게임 스트리밍을 할 때 좋아요. 없어도 돼요.</string>
+    <string name="settings_no_browser">받는 곳을 열 앱이 없어요</string>
+    <string name="settings_auto_start_sub">폰을 다시 켜거나 Pocketop 을 업데이트하면 스스로 떠요. 끄면 앱을 열 때만 돌아요.</string>
+    <string name="settings_permissions">권한 다시 확인</string>
+    <string name="settings_permissions_ok">모두 허용했어요</string>
+    <string name="settings_permissions_missing">허용하지 않은 것: %1$s</string>
     <string name="settings_on">켬</string>
     <string name="settings_off">끔</string>
     <string name="settings_less">줄이기</string>

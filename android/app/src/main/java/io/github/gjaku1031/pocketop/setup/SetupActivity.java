@@ -21,6 +21,9 @@ import io.github.gjaku1031.pocketop.media.MediaPermission;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 처음 실행 마법사의 권한 단계 (#230 → #303, ADR-0026, 카메라·마이크는 #420). 폰 화면에만 뜬다.
  * Deck 이 켤 때 권한이 하나라도 빠져 있으면 DeckActivity 가 띄운다. 우분투 설치·관리는 여기 없다:
@@ -36,6 +39,16 @@ public class SetupActivity extends Activity {
     public static boolean shouldOpenOnStart(Context c) {
         return missing(notificationsOn(c), batteryExempt(c), c.getPackageManager().canRequestPackageInstalls(),
                 mediaGranted(c) || MediaPermission.declined(c));
+    }
+
+    /** 아직 허용하지 않은 것의 이름 (설정 화면, #18). 거절한 카메라·마이크도 든다: 여기서는 묻는 것이 아니라 보인다 */
+    public static List<String> missingNames(Context c) {
+        List<String> out = new ArrayList<>();
+        if (!notificationsOn(c)) out.add(Texts.get(R.string.setup_notices));
+        if (!batteryExempt(c)) out.add(Texts.get(R.string.setup_battery));
+        if (!c.getPackageManager().canRequestPackageInstalls()) out.add(Texts.get(R.string.setup_install));
+        if (!mediaGranted(c)) out.add(Texts.get(R.string.setup_media));
+        return out;
     }
 
     /** 알림 · 배터리 최적화 제외 · 앱 설치 · 카메라·마이크(#420) 중 하나라도 없으면 true */

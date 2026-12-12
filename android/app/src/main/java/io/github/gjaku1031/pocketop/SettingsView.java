@@ -32,9 +32,12 @@ final class SettingsView {
 
     /** 누를 것의 가장 작은 크기 (dp) */
     private static final int TOUCH = 56;
+    /** 빠른 타일의 가장 작은 한 변 (dp): 글이 길거나 크면 늘어난다 */
+    private static final int TILE = 116;
 
     final LinearLayout view;
     private final Context c;
+    private final Typeface iconFace;
     private final Listener listener;
     private final LinearLayout tabs, list;
     private final ScrollView listScroll;
@@ -43,8 +46,9 @@ final class SettingsView {
     private List<Row> shown = List.of();
     private final List<Cell> cells = new ArrayList<>();
 
-    SettingsView(Context c, Listener listener) {
+    SettingsView(Context c, Typeface iconFace, Listener listener) {
         this.c = c;
+        this.iconFace = iconFace;
         this.listener = listener;
         view = new LinearLayout(c);
         view.setOrientation(LinearLayout.HORIZONTAL);
@@ -79,10 +83,16 @@ final class SettingsView {
             for (Row r : rows) {
                 Cell cell = new Cell(r);
                 cells.add(cell);
-                list.addView(cell.root, gap());
+                list.addView(cell.root, r.kind() == Kind.TILE ? tile() : gap());
             }
         }
         shown = rows;
+    }
+
+    private LinearLayout.LayoutParams tile() {
+        LinearLayout.LayoutParams lp = gap();
+        lp.width = LinearLayout.LayoutParams.WRAP_CONTENT;
+        return lp;
     }
 
     private static boolean same(List<Row> a, List<Row> b) {
@@ -103,23 +113,34 @@ final class SettingsView {
         final LinearLayout root = new LinearLayout(c);
         private final TextView label = text("", 17, TileGrid.TEXT, true), value = text("", 15, TileGrid.ACCENT, true), sub = text("", 13, TileGrid.SUB, false);
         private final TextView side = text("", 16, TileGrid.SUB, true);
+        /** {@link Kind#TILE} 의 아이콘 (다른 줄이면 null) */
+        private TextView icon;
         private Row row;
 
         Cell(Row r) {
             root.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout texts = column();
+            if (r.kind() == Kind.TILE) {
+                icon = text("", 34, TileGrid.ACCENT, false);
+                icon.setTypeface(iconFace);
+                texts.setGravity(Gravity.CENTER_HORIZONTAL);
+                texts.addView(icon);
+                root.setGravity(Gravity.CENTER);
+            }
             texts.addView(label);
             texts.addView(value);
             texts.addView(sub);
-            root.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            if (icon != null) root.addView(texts);
+            else root.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             if (r.kind() == Kind.STEP) {
                 root.addView(stepper("－", R.string.settings_less, -1));
                 root.addView(stepper("＋", R.string.settings_more, 1));
-            } else {
+            } else if (icon == null) {
                 side.setPadding(dp(10), 0, 0, 0);
                 root.addView(side);
             }
             if (r.kind() == Kind.STEP || r.kind() == Kind.INFO) plain(root); else press(root, TileGrid.TILE, () -> listener.press(row));
+            if (icon != null) { root.setMinimumWidth(dp(TILE)); root.setMinimumHeight(dp(TILE)); }
             set(r);
         }
 
@@ -139,6 +160,10 @@ final class SettingsView {
             put(label, r.label());
             put(value, r.value());
             put(sub, r.sub());
+            if (icon != null) {
+                icon.setText(r.on() ? PhoneDeckTiles.I_WIRELESS : PhoneDeckTiles.I_WIRELESS_OFF);   // 타일은 아직 무선 디버깅 하나다
+                icon.setTextColor(r.on() ? TileGrid.ON : TileGrid.SUB);
+            }
             if (r.kind() == Kind.SWITCH) {
                 side.setText(Texts.get(r.on() ? R.string.settings_on : R.string.settings_off));
                 side.setTextColor(r.on() ? TileGrid.ON : TileGrid.SUB);

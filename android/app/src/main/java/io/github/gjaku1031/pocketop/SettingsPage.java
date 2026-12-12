@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop;
 
+import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -17,7 +18,7 @@ import java.util.Map;
 final class SettingsPage {
     private SettingsPage() { }
 
-    /** 왼쪽의 묶음 (기획서 3.2). 우분투는 #17, 연결과 권한은 #18 이 채운다 */
+    /** 왼쪽의 묶음 (기획서 3.2). 우분투는 #17 이 채운다 */
     enum Group {
         LOOK(R.string.settings_group_look), UBUNTU(R.string.settings_group_ubuntu),
         CONNECTION(R.string.settings_group_connection), ABOUT(R.string.settings_group_about);
@@ -34,14 +35,25 @@ final class SettingsPage {
      * @param devBuild 개발판인가
      * @param skip     '생체 확인 건너뛰기' 가 켜져 있다
      * @param version  앱의 판
+     * @param connection 저장된 설정이 아니라 폰에서 읽는 것
      */
-    record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version) {
-        static final Values NONE = new Values(Map.of(), List.of(), false, false, "");
+    record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, Connection connection) {
+        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", Connection.NONE);
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(DeckSettings.DEVELOPER)); }
     }
 
-    enum Kind { /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO }
+    /**
+     * 연결과 권한 묶음이 읽는 것 (#18).
+     * @param wireless  폰의 무선 디버깅이 켜져 있다 (Deck 이 쓰기로 했는지와 따로)
+     * @param tailscale Tailscale 앱이 깔려 있다
+     * @param missing   아직 허용하지 않은 권한의 이름
+     */
+    record Connection(boolean wireless, Pairing pairing, boolean tailscale, List<String> missing) {
+        static final Connection NONE = new Connection(false, Pairing.NONE, false, List.of());
+    }
+
+    enum Kind { /** 홈과 같은 타일: 누르면 바로 뒤집는다 (결정 66) */ TILE, /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO }
 
     /** @param value 지금 값 (없으면 null), sub 작은 설명 (없으면 null), on 스위치가 켜졌는지 */
     record Row(String id, Kind kind, String label, String value, String sub, boolean on) { }
@@ -49,7 +61,8 @@ final class SettingsPage {
     /** 고를 것 하나 */
     record Option(String value, String label, boolean on) { }
 
-    private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", SKIP = "skip";
+    private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", SKIP = "skip",
+            WIRELESS = "wireless", PAIR = "pair", TAILSCALE = "tailscale", PERMISSIONS = "permissions";
 
     static List<Group> groups(Values v) {
         List<Group> out = new ArrayList<>();
@@ -67,6 +80,7 @@ final class SettingsPage {
                 out.add(new Row(DeckSettings.TERM_THEME, Kind.PICK, Texts.get(R.string.settings_term_theme), theme(v).label(), null, false));
                 out.add(pick(DeckSettings.LANGUAGE, Texts.get(R.string.settings_language_sub), v));
                 break;
+            case CONNECTION: connection(out, v); break;
             case ABOUT:
                 out.add(new Row(VERSION, Kind.INFO, Texts.get(R.string.settings_version), v.version, null, false));
                 out.add(new Row(EXPORT, Kind.RUN, Texts.get(R.string.settings_export), null, Texts.get(R.string.settings_export_sub), false));
@@ -78,6 +92,30 @@ final class SettingsPage {
             default: break;
         }
         return out;
+    }
+
+    private static void connection(List<Row> out, Values v) {
+        Connection c = v.connection;
+        out.add(new Row(WIRELESS, Kind.TILE, Texts.get(R.string.home_wireless), null, Texts.get(c.wireless ? R.string.home_wireless_on : R.string.home_wireless_off), c.wireless));
+        Row use = toggle(DeckSettings.WIRELESS_USE, v);
+        // 끈 채로 안 되는 것의 까닭은 #20 의 능력표가 들어오면 그것을 보인다
+        out.add(new Row(use.id, use.kind, use.label, null, Texts.get(use.on ? R.string.settings_wireless_use_on : R.string.settings_wireless_use_off), use.on));
+        if (use.on) {
+            int now = c.pairing == Pairing.PAIRED ? R.string.settings_pair_done : c.pairing == Pairing.LOST ? R.string.settings_pair_lost : R.string.settings_pair_none;
+            out.add(new Row(PAIR, Kind.RUN, Texts.get(R.string.settings_pair), Texts.get(now), Texts.get(R.string.settings_pair_sub), false));
+        }
+        out.add(new Row(TAILSCALE, Kind.OPEN, "Tailscale", Texts.get(c.tailscale ? R.string.settings_tailscale_installed : R.string.settings_tailscale_missing),
+                Texts.get(R.string.settings_tailscale_sub), false));
+        Row auto = toggle(DeckSettings.AUTO_START, v);
+        out.add(new Row(auto.id, auto.kind, auto.label, null, Texts.get(R.string.settings_auto_start_sub), auto.on));
+        out.add(new Row(PERMISSIONS, Kind.OPEN, Texts.get(R.string.settings_permissions),
+                c.missing.isEmpty() ? Texts.get(R.string.settings_permissions_ok) : Texts.get(R.string.settings_permissions_missing, String.join(", ", c.missing)), null, false));
+    }
+
+    /** "on"/"off" 설정의 스위치 줄 */
+    private static Row toggle(String key, Values v) {
+        DeckSettings.Choice c = (DeckSettings.Choice) DeckSettings.item(key);
+        return new Row(key, Kind.SWITCH, c.label(), null, null, "on".equals(chosen(c, v)));
     }
 
     private static Row pick(String key, String sub, Values v) {
@@ -120,7 +158,7 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, SKIP }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, SKIP, WIRELESS, TAILSCALE, PERMISSIONS }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -132,6 +170,11 @@ final class SettingsPage {
             case DeckSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
             case LICENSES: return Press.of(Press.What.LICENSES);
             case SKIP: return Press.of(Press.What.SKIP);
+            case DeckSettings.WIRELESS_USE: case DeckSettings.AUTO_START: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
+            case PAIR: return Press.command(PAIR_COMMAND, Map.of());
+            case WIRELESS: return Press.of(Press.What.WIRELESS);
+            case TAILSCALE: return Press.of(Press.What.TAILSCALE);
+            case PERMISSIONS: return Press.of(Press.What.PERMISSIONS);
             default: return Press.of(r.kind == Kind.PICK ? Press.What.OPTIONS : Press.What.NONE);
         }
     }
@@ -140,6 +183,10 @@ final class SettingsPage {
     static Map<String, String> set(String key, String value) { return Map.of("key", key, "value", value); }
 
     static final String SET = "settings_set";
+    private static final String PAIR_COMMAND = "pacesetter_pair";
+
+    /** 잘 된 답을 머리줄에 알리지 않는 명령: 바뀐 것이 줄에 보인다 */
+    static boolean quiet(String command) { return command.equals(SET) || command.equals(PAIR_COMMAND); }
 
     /** － 나 ＋ 한 칸 (dir -1·1). 끝이면 그 자리다 */
     static Map<String, String> step(String key, int dir, Values v) {

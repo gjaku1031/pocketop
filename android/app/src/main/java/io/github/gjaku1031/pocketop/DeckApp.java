@@ -61,6 +61,13 @@ public class DeckApp extends Application {
             @Override public void language() { io.github.gjaku1031.pocketop.text.Texts.init(DeckApp.this, io.github.gjaku1031.pocketop.settings.DeckSettings.language(DeckApp.this)); }
             // 개발자 옵션을 끄면 그 안의 '생체 확인 건너뛰기' 도 끈다
             @Override public void developer() { if (!settings().developer()) io.github.gjaku1031.pocketop.notice.AndroidNotices.of(DeckApp.this).skip.set(false); }
+            // 무선 디버깅 쓰기 (#18): 붙은 것을 치우거나 다시 붙는다. 되풀이로 붙는 다른 일(메모리 정리 등)은 붙을 때마다 값을 읽는다
+            @Override public void wirelessUse() {
+                DeckApp.this.pacesetter().useChanged();
+                io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(DeckApp.this).useChanged();
+                io.github.gjaku1031.pocketop.pacesetter.PhoneShell.useChanged();
+                io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.of(DeckApp.this).useChanged();
+            }
         });
         return settingEffects;
     }

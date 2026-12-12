@@ -15,7 +15,7 @@ final class Watchdog {
 
     /**
      * 감시 작업이 깨어났을 때.
-     * @param autoStart 자동 시작 설정 ({@code SetupPrefs.autoStart})
+     * @param autoStart 자동 시작 설정 ({@code DeckSettings.autoStart})
      * @param off 종료 타일로 꺼 둠 ({@link DeckOff}): Deck 화면이 열릴 때까지 띄우지 않는다
      */
     static Action decide(boolean autoStart, boolean off, boolean serviceRunning) {

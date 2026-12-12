@@ -119,8 +119,8 @@ final class AndroidPhoneDeckSources {
                     r.listen(c);
                     return () -> r.unlisten(c);
                 }),
-                // 무선 디버깅 (#499): 타일·개발자 옵션·시스템 어느 쪽이 바꿔도
-                source(() -> WirelessDebugging.on(act), c -> {
+                // 무선 디버깅 (#499): 타일·개발자 옵션·시스템 어느 쪽이 바꿔도. 쓰기 설정(#18)의 바뀜은 위 설정 원천이 알린다
+                source(() -> DeckSettings.wirelessUse(act) && WirelessDebugging.on(act), c -> {
                     android.database.ContentObserver o = new android.database.ContentObserver(h) {
                         @Override public void onChange(boolean self) { c.run(); }
                     };
@@ -138,13 +138,18 @@ final class AndroidPhoneDeckSources {
                 }));
     }
 
+    /** Tailscale 앱을 여는 인텐트, 깔려 있지 않으면 null */
+    static android.content.Intent tailscale(android.content.Context c) { return c.getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn"); }
+
     /** 설정 페이지가 읽는 값. 아무 스레드에서나 */
     static SettingsPage.Values settingsPage(DeckActivity act) {
         List<TermTheme> themes = new ArrayList<>(act.settings.importedThemes());
         for (TermTheme t : TermTheme.BUILT_IN) if (themes.stream().noneMatch(x -> x.name.equals(t.name))) themes.add(t);
         io.github.gjaku1031.pocketop.notice.UnlockSkip skip = AndroidNotices.of(act).skip;
         return new SettingsPage.Values(act.getSharedPreferences("deck", android.content.Context.MODE_PRIVATE).getAll(), themes,
-                skip.devBuild(), skip.on(), BuildConfig.VERSION_NAME);
+                skip.devBuild(), skip.on(), BuildConfig.VERSION_NAME,
+                new SettingsPage.Connection(WirelessDebugging.on(act), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).pairing(),
+                        tailscale(act) != null, io.github.gjaku1031.pocketop.setup.SetupActivity.missingNames(act)));
     }
 
     /** 소리 출력: 고른 것, 지금 실제로 나가는 곳 ({@link AudioOut#resolve}), 고를 출력 장치 (같은 열쇠는 하나만) */

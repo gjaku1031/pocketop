@@ -114,13 +114,17 @@ public final class MonitorPacesetter {
         ports = new AdbPorts(app.getSystemService(NsdManager.class), prefs);
         flow = new PacesetterFlow(adb.commands(), adb, ports);
         record = new PairingRecord(new PairingPrefs(prefs));
-        status = on() ? PacesetterStatus.NO_MONITOR : PacesetterStatus.OFF;
+        status = off() == null ? PacesetterStatus.NO_MONITOR : off();
     }
 
     // ================= 상태 =================
     public PacesetterStatus status() { return status; }
     public String detail() { return detail == null ? "" : detail.get(); }
     public boolean on() { return "on".equals(settings.getString(DeckSettings.PACESETTER)); }
+    /** 설정 '무선 디버깅 쓰기' (#18) */
+    private boolean use() { return DeckSettings.wirelessUse(app); }
+    /** 사람이 꺼 둔 까닭 ({@link PacesetterFlow#turnedOff}), 켜져 있으면 null */
+    private PacesetterStatus off() { return PacesetterFlow.turnedOff(on(), use()); }
     /** 모니터가 꽂혔는데 기준 화면이 모니터가 아님 ({@link PacesetterStatus#missesMonitor}, #276) */
     public boolean missesMonitor() { return status.missesMonitor(monitor()); }
     public void addObserver(Runnable r) { observers.add(r); }
@@ -132,7 +136,7 @@ public final class MonitorPacesetter {
      * 문라이트가 첫 연결을 이만큼 미뤄 모니터 박자로 요청한다 (12-02 실기: 프로세스 시작 2.6초 뒤 APPLIED)
      */
     public boolean applying() {
-        if (!on() || !monitor() || status == PacesetterStatus.APPLIED) return false;
+        if (off() != null || !monitor() || status == PacesetterStatus.APPLIED) return false;
         return busy && !record.pairing() || scheduledPending && !retry(scheduledWhy);
     }
 
@@ -160,6 +164,11 @@ public final class MonitorPacesetter {
     public boolean pairingLost() { return status == PacesetterStatus.NOT_PAIRED && record.lost(); }
 
     private boolean monitor() { return monitor.monitor().connected(); }
+
+    public enum Pairing { NONE, PAIRED, LOST }
+
+    /** 페어링 (설정 화면, #18) */
+    public Pairing pairing() { return record.paired() ? Pairing.PAIRED : record.lost() ? Pairing.LOST : Pairing.NONE; }
 
     /** 무선 디버깅이 켜져 있나. 못 읽으면(앞으로 막히면) 켜졌다고 보고 붙어 본다 */
     private boolean wireless() { return WirelessDebugging.on(app); }
@@ -202,7 +211,7 @@ public final class MonitorPacesetter {
             retries = 0;
             record.monitorRemoved();
             notices.withdraw(ASK_WIRELESS);
-            if (on() && !record.pairing()) set(PacesetterStatus.NO_MONITOR, ShownText.of(R.string.pacer_unplugged));
+            if (off() == null && !record.pairing()) set(PacesetterStatus.NO_MONITOR, ShownText.of(R.string.pacer_unplugged));
             else changed();   // 상태는 그대로여도 홈 경고(missesMonitor, #276)는 모니터가 있는지에 따라 바뀐다
             // SF 는 화면이 빠져도 강제 지정(forcedPacesetterDisplayId)을 지우지 않아 pacesetterDisplayId 가 뽑은 모니터로 남는다
             // (#383, 12-05 실기. ADR-0025 가 기댄 Scheduler::unregisterDisplay 는 지우지 않았다): SF 를 보고 남았으면 푼다. 다음에 꽂으면 다시 건다
@@ -243,7 +252,7 @@ public final class MonitorPacesetter {
     public void apply(ShownText why) {
         if (quitting) { Log.i(TAG, why + ": 걸지 않음 (Pocketop 종료 중)"); return; }
         if (!retry(why)) retries = 0;
-        PacesetterStatus block = PacesetterFlow.applyBlocker(on(), conditions());
+        PacesetterStatus block = PacesetterFlow.applyBlocker(off(), conditions());
         if (block != null) {
             Log.i(TAG, why + ": 걸지 않음 (" + block + ")");
             // 무선 디버깅이 꺼졌으면 폰 알림 없이 머리줄만 (#499 사용자 12-09: 은행 앱 때문에 타일로 꺼 둘 수 있다. PhoneHeadline.pacerLine)
@@ -265,12 +274,33 @@ public final class MonitorPacesetter {
     public void setOn(boolean on) {
         settings.setString(DeckSettings.PACESETTER, on ? "on" : "off");
         Log.i(TAG, on ? "켬" : "끔");
-        if (on) { apply(ShownText.of(R.string.pacer_why_on)); return; }
+        if (on) apply(ShownText.of(R.string.pacer_why_on)); else turnOff();
+    }
+
+    /**
+     * 설정 '무선 디버깅 쓰기' 가 바뀌었다 (#18, 메인 스레드). 끄면 예약한 걸기와 떠 있는 알림을 거두고, 걸어 둔 것만 풀고는 더 붙지 않는다:
+     * 남겨 두면 모니터를 뺀 뒤에도 SF 에 강제 지정이 남는데(#383) 그때는 풀러 붙을 수 없다
+     */
+    public void useChanged() {
+        Log.i(TAG, "무선 디버깅 쓰기 " + (use() ? "켬" : "끔"));
+        if (use()) { apply(ShownText.of(R.string.setting_wireless_use)); return; }
+        notices.withdraw(ASK_WIRELESS);
+        notices.withdraw(ASK_PAIR);
+        nm.cancel(NOTE_PAIRING);
+        releaseWhy = null;
+        if (busy || status == PacesetterStatus.APPLIED || status == PacesetterStatus.IGNORED) { turnOff(); return; }
+        unschedule();
+        record.pairingEnded(false);
+        set(PacesetterStatus.NOT_USED, null);
+    }
+
+    /** 걸어 둔 것을 푼다. 뒷 스레드가 바쁘면 그 일이 끝난 뒤에 ({@link #offWhileBusy}) */
+    private void turnOff() {
         unschedule();
         record.pairingEnded(false);   // 페어링하던 중이면 그만둔다
         if (busy || !PacesetterFlow.canReset(conditions())) {
             again = null;
-            set(PacesetterStatus.OFF, null);
+            set(off(), null);
             return;
         }
         busy = true;
@@ -288,6 +318,7 @@ public final class MonitorPacesetter {
      * 붙을 수 없으면(무선 디버깅 꺼짐 등) 그대로 둔다: 같은 모니터를 다시 꽂으면 물리 id 가 같아 그 지정이 바로 살아나고, 어차피 다시 건다
      */
     private void release(@NotShown("로그") String why) {
+        if (!use()) return;   // 걸어 둔 것은 쓰기를 끌 때 풀었다 (useChanged)
         if (!PacesetterFlow.canRelease(conditions())) {
             Log.i(TAG, why + ": 남은 강제 지정을 보지 못함 (adb·페어링·무선 디버깅이 없다) — 다음에 꽂을 때 다시 건다");
             return;
@@ -319,7 +350,7 @@ public final class MonitorPacesetter {
         again = null;
         releaseWhy = null;
         if (started) app.getContentResolver().unregisterContentObserver(wirelessWatch);
-        if (!PacesetterFlow.canRelease(conditions()))
+        if (!use() || !PacesetterFlow.canRelease(conditions()))
             return java.util.concurrent.CompletableFuture.completedFuture("풀지 못함 (adb·페어링·무선 디버깅이 없다)");
         return worker.submit(() -> {
             PacesetterFlow.Outcome o = flow.release();
@@ -360,9 +391,9 @@ public final class MonitorPacesetter {
 
     /** 도는 사이에 껐으면 (setOn 은 도는 동안 풀기를 건너뛴다) 이제 푼다 ({@link PacesetterFlow#offWhileBusy}). 했으면 true */
     private boolean offWhileBusy(PacesetterStatus held) {
-        switch (PacesetterFlow.offWhileBusy(on(), held)) {
-            case RESET: again = null; setOn(false); return true;
-            case MARK_OFF: again = null; set(PacesetterStatus.OFF, null); return true;
+        switch (PacesetterFlow.offWhileBusy(off() == null, held)) {
+            case RESET: again = null; turnOff(); return true;
+            case MARK_OFF: again = null; set(off(), null); return true;
             default: return false;
         }
     }
@@ -378,6 +409,7 @@ public final class MonitorPacesetter {
         // 도는 사이에 모니터를 뺐으면 기준 화면은 모니터가 아니다. 건 강제 지정은 SF 에 남는다 (#383): 뺄 때 줄 세운 풀기가 아래에서 푼다
         if (s == PacesetterStatus.APPLIED && !monitor()) s = PacesetterStatus.NO_MONITOR;
         if (offWhileBusy(s)) return;
+        if (s == PacesetterStatus.OFF && off() != null) s = off();   // 풀기의 결과는 OFF 하나다: 왜 꺼 두었는지를 보인다
         if (s == PacesetterStatus.APPLIED) sfHz = o.sfHz();
         set(s, o.text());
         // 거는 사이에 모니터를 뺐다 (#383): 뺄 때 줄 세운 풀기가 있으면 지금 한다. 방금 건 강제 지정도 그것이 푼다
@@ -415,7 +447,7 @@ public final class MonitorPacesetter {
      */
     public void recheckPairing() {
         main.post(() -> {
-            if (!record.shellRejected()) return;
+            if (!use() || !record.shellRejected()) return;
             Log.i(TAG, "폰 셸: 키를 거절당했다고 함 — 직접 붙어 본다");
             switch (PacesetterFlow.recheck(status, monitor())) {
                 case CHECK: check("폰 셸"); break;
@@ -443,11 +475,12 @@ public final class MonitorPacesetter {
     }
 
     /**
-     * 홈 타일의 '페어링'. 게스트에 adb 가 없으면 먼저 깐다. 그 뒤 코드 입력 알림을 띄우고 무선 디버깅 설정을 연다.
+     * 설정 화면과 Deck 알림의 '페어링'. 게스트에 adb 가 없으면 먼저 깐다. 그 뒤 코드 입력 알림을 띄우고 무선 디버깅 설정을 연다.
      * 설정의 페어링 창은 다른 앱으로 가면 닫히고 코드도 무효가 된다. 그래서 이 코드만 폰 모달이 아니라 알림의 답장 칸으로 받는다
      * ({@link PairingReceiver}, ADR-0034 의 예외).
      */
     public void startPairing() {
+        if (!use()) { set(PacesetterStatus.NOT_USED, null); return; }
         if (!GuestAdb.guest()) { set(PacesetterStatus.NO_GUEST, null); return; }
         if (busy) { set(status, ShownText.of(R.string.pacer_wait_other)); return; }
         notices.withdraw(ASK_PAIR);
@@ -469,6 +502,7 @@ public final class MonitorPacesetter {
     }
 
     private void askCode() {
+        if (!use()) return;   // adb 를 까는 사이에 껐다
         set(PacesetterStatus.PAIRING, null);
         notifyPairing(Texts.get(R.string.pacer_note_ask), true);
         openWirelessDebugging();
@@ -476,6 +510,7 @@ public final class MonitorPacesetter {
 
     /** 알림 답장 칸에서 온 입력 (PairingReceiver, 메인 스레드) */
     void onPairingInput(String text) {
+        if (!use()) { nm.cancel(NOTE_PAIRING); return; }   // 거둔 알림에 이미 답하고 있었다
         AdbCommands.PairingInput in = AdbCommands.pairingInput(text);
         if (in == null) { notifyPairing(Texts.get(R.string.pacer_note_six), true); return; }
         if (busy) { notifyPairing(Texts.get(R.string.pacer_note_busy), true); return; }
@@ -558,15 +593,19 @@ public final class MonitorPacesetter {
                 Texts.get(R.string.notice_pair_lost_yes)), a -> { if (a.outcome() == Outcome.ALLOWED) main.post(this::startPairing); });
     }
 
-    /** 무선 디버깅이 꺼져 있어 못 걸었다 */
     private void noticeWirelessOff() {
         notices.post(DeckRequest.act(ASK_WIRELESS, Texts.get(R.string.notice_wireless_title), Texts.get(R.string.notice_wireless_text),
                 Texts.get(R.string.notice_wireless_yes)), a -> { if (a.outcome() == Outcome.ALLOWED) main.post(this::openWirelessDebugging); });
     }
 
-    /** 무선 디버깅을 켜 달라는 알림을 다시 띄운다 (MCP 의 pacesetter_wireless_remind, #302). 누르면 개발자 옵션 */
-    public void remindWireless() {
+    /**
+     * 무선 디버깅을 켜 달라는 알림을 띄운다 (MCP 의 pacesetter_wireless_remind #302, 재부팅 뒤 {@link WirelessReturn}). 누르면 개발자 옵션.
+     * 쓰지 않기로 했으면 띄우지 않고 false
+     */
+    public boolean remindWireless() {
+        if (!use()) return false;
         noticeWirelessOff();
+        return true;
     }
 
     /** 개발자 옵션의 무선 디버깅 줄로 (삼성은 강조 키를 무시할 수 있다: 그래도 개발자 옵션은 열린다) */
