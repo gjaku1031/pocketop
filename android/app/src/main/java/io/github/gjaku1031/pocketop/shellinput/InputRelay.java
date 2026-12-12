@@ -23,7 +23,7 @@ import java.util.Set;
  * <li>앱과의 연결이 끊기면 바로 놓는다. 장치를 쥔 동안 앱이 {@link #SILENCE_NS} 동안 말이 없거나, 앱이 읽지 않아 보낼 수 없으면
  *     놓고 끊는다 (멈춘 앱).</li>
  * <li>Ctrl+Alt+Shift+K 는 여기서 직접 본다: 앱이 멈춰 있어도 사용자가 놓을 수 있다. 놓은 뒤에는 키보드만 독점 없이 열어 두고
- *     같은 단축키만 본다 ({@link InputWire#WATCHING}). 그동안의 사건은 보내지 않는다.</li>
+ *     같은 단축키만 본다 ({@link InputWire#WATCHING}). 그동안의 사건은 보내지 않고, 앱이 쥐라고 해도 따르지 않는다.</li>
  * <li>눌린 키가 있는 장치는 다 뗄 때까지 독점을 미룬다: 누른 채 독점하면 안드로이드가 뗌을 못 받아 그 키를 끝없이 반복한다.</li>
  * <li>폰 몸체의 장치는 열지 않는다 ({@link ExternalDevices}): 전원·볼륨·터치는 늘 폰의 것이다.</li>
  * </ol>
@@ -231,6 +231,11 @@ final class InputRelay {
 
     private void hold() {
         if (mode == InputWire.HOLDING) return;
+        if (mode == InputWire.WATCHING) {
+            // 사용자가 단축키로 놓았다: 같은 말을 되풀이하는 앱이 그것을 뒤집지 못한다. 앱이 놓으라고 한 뒤에 다시 하면 따른다
+            Log.i(TAG, "단축키로 놓은 상태라 쥐라는 말을 따르지 않음");
+            return;
+        }
         Log.i(TAG, "앱이 쥐라고 함");
         mode = InputWire.HOLDING;
         refused.clear();

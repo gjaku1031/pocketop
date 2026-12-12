@@ -10,6 +10,7 @@
 | 메인 | 폰 덱, 모니터 화면(`MonitorPresentation`), 입력, 세션(`Session`), 게임 스트리밍, 카메라·마이크, MCP 서버, 우분투 설치·백업, 업데이트 |
 | `:wayland` | `gui/GuiService`: 컴포지터, 데스크탑 실행, pulseaudio, 소리 내기. 컴포지터를 멈출 수 없어 끝낼 때 프로세스째 내린다 |
 | 셸 uid 상주 | `connectrace/ConnectRaceMain`: 모니터를 꽂는 순간 고주사율을 건다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md)) |
+| 셸 uid 입력 상주 | `shellinput/ShellInputMain`: 바깥 키보드·마우스를 직접 읽고 독점해 메인에 넘긴다 ([ADR-0037](adr/0037-input-read-in-shell.md)). 메인이 띄우는 자리는 아직 없다 |
 | 게스트 | `files/linuxfs` 의 우분투 프로그램들. 앱과 같은 uid 로 돈다 |
 
 - `DeckService`(포그라운드)가 메인 프로세스와 **세션**을 붙잡는다. 화면(`DeckActivity`)을 닫아도 세션은 이어진다. 화면은 세션에 붙고 떨어질 뿐이다.
@@ -60,6 +61,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 - **보이는 커서의 자리는 늘 누르는 자리다.** 앞당겨 그리지 않는다 ([F-31](FINDINGS.md#f-31)).
 - 잡기를 놓거나 화면이 꺼지면 눌러 둔 키와 버튼을 모두 뗀다.
 - 모니터 모달이 떠 있는 동안 모니터 앱으로 가던 키와 마우스는 모두 모달로 간다 (`KeyRoute` 의 `MONITOR_MODAL` 칸, `MouseController.Host.modal`). 뜰 때 앱에 눌러 둔 것을 떼고, 모달이 삼킨 것은 닫힌 뒤에도 손을 뗄 때까지 앱에 가지 않는다. 모니터 앱으로 가는 새 입력 길을 만들면 이 둘을 지나게 한다.
+- 위 그림은 Pocketop 의 창이 포커스를 가질 때의 길이다. 다른 앱이 앞에 있어도 받으려고 입력 상주가 장치를 직접 읽는다 (`shellinput`, [ADR-0037](adr/0037-input-read-in-shell.md)): 판단은 `InputRelay`, 오가는 바이트는 `InputWire`, 문은 `InputDoor` 다. 아직 메인과 이어지지 않았다.
 
 ## 게임 스트리밍 (`moonlight/`)
 

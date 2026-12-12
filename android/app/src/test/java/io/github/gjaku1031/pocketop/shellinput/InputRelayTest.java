@@ -349,6 +349,19 @@ class InputRelayTest {
         assertEquals(List.of("D1 1 +", "S1 2 2"), app.take(), "뗀 것은 안드로이드가 받았으니 보내지 않는다");
     }
 
+    @Test void 단축키로_놓은_것은_앱이_쥐라고_해도_뒤집히지_않는다() {
+        held();
+        feed(KEYBOARD, SEC, KEY, CTRL, 1, KEY, ALT, 1, KEY, SHIFT, 1, KEY, K, 1);
+        feed(KEYBOARD, SEC, KEY, K, 0, KEY, CTRL, 0, KEY, ALT, 0, KEY, SHIFT, 0);
+        app.take();
+        say(SEC, InputWire.HOLD, InputWire.ALIVE, InputWire.HOLD);
+        assertEquals(0, devices.heldCount());
+        assertEquals(List.of(), app.take());
+        // 앱이 뜻을 갖고 다시 쥐는 길: 놓으라고 한 뒤에 (모니터를 다시 꽂았을 때처럼)
+        say(SEC, InputWire.RELEASE, InputWire.HOLD);
+        assertEquals(2, devices.heldCount());
+    }
+
     @Test void 수식키는_키보드_여럿을_합쳐_본다() {
         ExternalDevices.Identity second = new ExternalDevices.Identity("event9", ExternalDevices.BUS_BLUETOOTH, "Lab Keyboard 2", true, false, true);
         devices.present.add(second);

@@ -7,7 +7,8 @@ import java.io.IOException;
  * <p>
  * <b>앱 → 입력 상주</b>: 한 바이트 명령.
  * <ul>
- * <li>{@link #HOLD}: 바깥 키보드·마우스를 독점해 나에게 보내라. 독점은 이 말이 있을 때만 한다</li>
+ * <li>{@link #HOLD}: 바깥 키보드·마우스를 독점해 나에게 보내라. 독점은 이 말이 있을 때만 한다.
+ *     사용자가 단축키로 놓은 동안({@link #WATCHING})에는 따르지 않는다: 다시 쥐게 하려면 {@link #RELEASE} 를 먼저 보낸다</li>
  * <li>{@link #RELEASE}: 놓아라. 장치를 닫는다 (단축키도 지켜보지 않는다)</li>
  * <li>{@link #ALIVE}: 살아 있다. 장치를 쥔 동안 이 말(이나 다른 명령)이 {@link InputRelay#SILENCE_NS} 동안 없으면 상주가 놓고 끊는다</li>
  * <li>{@link #QUIT}: 끝나라. 무선 디버깅이 꺼진 동안에는 앱이 셸로 상주를 내릴 수 없어서 문으로 받는다</li>
