@@ -5,11 +5,13 @@ import java.io.IOException;
 /**
  * 입력 문을 오가는 바이트 (ADR-0037). 서로 확인한 뒤({@link InputDoor})의 말이다. 숫자는 big-endian. 안드로이드 클래스를 쓰지 않는다.
  * <p>
- * <b>앱 → 입력 상주</b>: 한 바이트 명령.
+ * <b>앱 → 입력 상주</b>: 한 바이트 명령. {@link #HOLD} 만 뒤에 한 바이트가 더 온다.
  * <ul>
- * <li>{@link #HOLD}: 바깥 키보드·마우스를 독점해 나에게 보내라. 독점은 이 말이 있을 때만 한다.
- *     사용자가 단축키로 놓은 동안({@link #WATCHING})에는 따르지 않는다: 다시 쥐게 하려면 {@link #RELEASE} 를 먼저 보낸다</li>
- * <li>{@link #RELEASE}: 놓아라. 장치를 닫는다 (단축키도 지켜보지 않는다)</li>
+ * <li>{@link #HOLD} 와 종류 한 바이트 ({@link #KEYBOARD}·{@link #MOUSE} 비트, 하나는 있어야 한다): 바깥 장치 가운데 그 종류를 독점해
+ *     나에게 보내라. 독점은 이 말이 있을 때만 한다. 종류를 바꾸려면 새 종류로 다시 보낸다 (빠진 종류는 놓는다).
+ *     글자판과 마우스가 한 장치에 있으면 키보드로 친다. 사용자가 단축키로 키보드를 놓은 동안({@link #WATCHING})에는 키보드를 쥐라는
+ *     말을 따르지 않는다 (마우스는 따른다): 키보드를 다시 쥐게 하려면 {@link #RELEASE} 를 먼저 보낸다</li>
+ * <li>{@link #RELEASE}: 모두 놓아라. 장치를 닫는다 (단축키도 지켜보지 않는다)</li>
  * <li>{@link #ALIVE}: 살아 있다. 장치를 쥔 동안 이 말(이나 다른 명령)이 {@link InputRelay#SILENCE_NS} 동안 없으면 상주가 놓고 끊는다</li>
  * <li>{@link #QUIT}: 끝나라. 무선 디버깅이 꺼진 동안에는 앱이 셸로 상주를 내릴 수 없어서 문으로 받는다</li>
  * </ul>
@@ -20,16 +22,20 @@ import java.io.IOException;
  *     시각은 상주가 읽은 때의 단조 시계 ns 다 ({@code System.nanoTime}, 앱과 같은 시계). 커널이 찍은 때보다 0.1ms 쯤 늦다:
  *     자바로는 장치의 시계를 단조 시계로 바꿀 수 없다</li>
  * <li>{@link #STATE} 상태 (4바이트): 상태 1 · 열린 장치 수 1 · 독점한 장치 수 1. 바뀔 때마다 보낸다.
- *     {@link #WATCHING} 을 받으면 앱은 눌러 둔 키와 버튼을 모두 뗀다 (사용자가 단축키로 폰에 돌려줬다)</li>
- * <li>{@link #DEVICE} 장치 (4바이트): 장치 번호 1 · 종류 1 ({@link #KEYBOARD}·{@link #MOUSE} 비트) · 붙음 1/빠짐 0.
- *     독점했을 때 붙음, 독점한 장치가 사라지거나 사건을 잃었을 때 빠짐. 빠진 장치의 눌린 키는 앱이 뗀다</li>
+ *     {@link #WATCHING} 은 사용자가 단축키로 키보드를 폰에 돌려줬다는 뜻이다: 앱은 키보드로 눌러 둔 키를 모두 뗀다.
+ *     앱이 바란 마우스는 그동안에도 쥐고 있다</li>
+ * <li>{@link #DEVICE} 장치 (5바이트 + 글): 장치 번호 1 · 종류 1 ({@link #KEYBOARD}·{@link #MOUSE} 비트) · 붙음 1/빠짐 0 ·
+ *     글 길이 1 · 장치의 descriptor (ASCII, {@link #MAX_DESCRIPTOR} 까지. 모르거나 빠짐이면 길이 0).
+ *     독점했을 때 붙음, 독점한 장치를 놓거나 그 장치가 사라지거나 사건을 잃었을 때 빠짐. 빠진 장치의 눌린 키는 앱이 뗀다.
+ *     descriptor 는 안드로이드가 그 장치에 붙인 이름표다 ({@code InputDevice.getDescriptor} 와 같은 값): 앱이 같은 장치의
+ *     키보드 배열을 찾는 데 쓴다</li>
  * </ul>
  */
 public final class InputWire {
     public static final byte HOLD = 'G', RELEASE = 'R', ALIVE = 'A', QUIT = 'Q';
     public static final byte EVENT = 'E', STATE = 'S', DEVICE = 'D';
-    public static final int EVENT_BYTES = 18, STATE_BYTES = 4, DEVICE_BYTES = 4;
-    /** 상태: 장치를 열지 않음 · 독점하려 함(눌린 키가 없는 장치부터 독점) · 단축키로 놓고 그 단축키만 지켜봄 */
+    public static final int EVENT_BYTES = 18, STATE_BYTES = 4, DEVICE_HEAD_BYTES = 5, MAX_DESCRIPTOR = 80;
+    /** 상태: 장치를 열지 않음 · 독점하려 함(눌린 키가 없는 장치부터 독점) · 단축키로 키보드를 놓고 그 단축키만 지켜봄 */
     public static final int IDLE = 0, HOLDING = 1, WATCHING = 2;
     public static final int KEYBOARD = 1, MOUSE = 2;
     /** 리눅스 evdev 의 사건 종류 (linux/input-event-codes.h) */
@@ -66,12 +72,16 @@ public final class InputWire {
             b[n++] = (byte) Math.min(grabbed, 255);
         }
 
-        public void device(int index, int kind, boolean present) {
-            room(DEVICE_BYTES);
+        /** descriptor 가 ASCII 가 아니거나 너무 길면 모르는 것으로 보낸다 */
+        public void device(int index, int kind, boolean present, String descriptor) {
+            String d = descriptor.length() <= MAX_DESCRIPTOR && descriptor.chars().allMatch(c -> c > 0x20 && c < 0x7f) ? descriptor : "";
+            room(DEVICE_HEAD_BYTES + d.length());
             b[n++] = DEVICE;
             b[n++] = (byte) index;
             b[n++] = (byte) kind;
             b[n++] = (byte) (present ? 1 : 0);
+            b[n++] = (byte) d.length();
+            for (int i = 0; i < d.length(); i++) b[n++] = (byte) d.charAt(i);
         }
 
         private void room(int more) { if (n + more > b.length) b = java.util.Arrays.copyOf(b, Math.max(b.length * 2, n + more)); }
@@ -83,35 +93,44 @@ public final class InputWire {
     public interface Sink {
         void event(int device, int type, int code, int value, long timeNs);
         void state(int state, int open, int grabbed);
-        void device(int index, int kind, boolean present);
+        /** descriptor 는 모르면 빈 글 */
+        void device(int index, int kind, boolean present, String descriptor);
     }
 
     /** 앱 쪽: 받은 바이트를 메시지로 푼다. 메시지가 읽기 사이에 걸쳐 와도 된다 */
     public static final class Decoder {
-        private final byte[] part = new byte[EVENT_BYTES];
+        private final byte[] part = new byte[Math.max(EVENT_BYTES, DEVICE_HEAD_BYTES + MAX_DESCRIPTOR)];
         private int have;
 
-        /** 모르는 머리가 오면 IOException: 앱은 연결을 끊는다 (어긋난 뒤의 바이트를 사건으로 읽지 않게) */
+        /** 모르는 머리나 너무 긴 글이 오면 IOException: 앱은 연결을 끊는다 (어긋난 뒤의 바이트를 사건으로 읽지 않게) */
         public void feed(byte[] b, int off, int len, Sink sink) throws IOException {
             for (int i = off; i < off + len; i++) {
                 part[have++] = b[i];
-                int need = size(part[0]);
+                int need = size();
                 if (need < 0) throw new IOException("unknown message head " + (part[0] & 0xff));
                 if (have < need) continue;
                 have = 0;
                 switch (part[0]) {
                     case EVENT: sink.event(part[1] & 0xff, get16(2), get16(4), get32(6), ((long) get32(10) << 32) | (get32(14) & 0xffffffffL)); break;
                     case STATE: sink.state(part[1] & 0xff, part[2] & 0xff, part[3] & 0xff); break;
-                    default: sink.device(part[1] & 0xff, part[2] & 0xff, part[3] != 0); break;
+                    default:
+                        sink.device(part[1] & 0xff, part[2] & 0xff, part[3] != 0,
+                                new String(part, DEVICE_HEAD_BYTES, need - DEVICE_HEAD_BYTES, java.nio.charset.StandardCharsets.US_ASCII));
+                        break;
                 }
             }
         }
 
-        private static int size(byte head) {
-            switch (head) {
+        /** 읽는 중인 메시지의 길이. 장치는 글 길이 바이트까지 와야 안다 */
+        private int size() {
+            switch (part[0]) {
                 case EVENT: return EVENT_BYTES;
                 case STATE: return STATE_BYTES;
-                case DEVICE: return DEVICE_BYTES;
+                case DEVICE: {
+                    if (have < DEVICE_HEAD_BYTES) return DEVICE_HEAD_BYTES;
+                    int text = part[DEVICE_HEAD_BYTES - 1] & 0xff;
+                    return text > MAX_DESCRIPTOR ? -1 : DEVICE_HEAD_BYTES + text;
+                }
                 default: return -1;
             }
         }

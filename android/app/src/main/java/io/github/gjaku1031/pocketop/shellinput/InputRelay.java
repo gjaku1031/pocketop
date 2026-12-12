@@ -19,14 +19,18 @@ import java.util.Set;
  * <b>입력이 먹통으로 남지 않게 하는 규칙</b> (ADR-0037 결정 4). 독점한 장치의 사건은 안드로이드에 가지 않으므로, 이 프로세스가 쥔 채
  * 받아 줄 앱이 없으면 키보드와 마우스가 어디에도 닿지 않는다.
  * <ol>
- * <li>독점은 앱이 {@link InputWire#HOLD} 를 보낸 동안만 한다. 붙은 앱이 없으면 장치를 열지도 않는다.</li>
+ * <li>독점은 앱이 {@link InputWire#HOLD} 를 보낸 동안, 앱이 말한 종류(키보드·마우스)만 한다. 붙은 앱이 없으면 장치를 열지도 않는다.</li>
  * <li>앱과의 연결이 끊기면 바로 놓는다. 장치를 쥔 동안 앱이 {@link #SILENCE_NS} 동안 말이 없거나, 앱이 읽지 않아 보낼 수 없으면
  *     놓고 끊는다 (멈춘 앱).</li>
- * <li>Ctrl+Alt+Shift+K 는 여기서 직접 본다: 앱이 멈춰 있어도 사용자가 놓을 수 있다. 놓은 뒤에는 키보드만 독점 없이 열어 두고
- *     같은 단축키만 본다 ({@link InputWire#WATCHING}). 그동안의 사건은 보내지 않고, 앱이 쥐라고 해도 따르지 않는다.</li>
+ * <li>Ctrl+Alt+Shift+K 는 여기서 직접 본다: 앱이 멈춰 있어도 사용자가 키보드를 놓을 수 있다. 놓은 뒤에는 키보드를 독점 없이 열어 두고
+ *     같은 단축키만 본다 ({@link InputWire#WATCHING}). 그동안 키보드의 사건은 보내지 않고, 앱이 키보드를 쥐라고 해도 따르지 않는다.
+ *     마우스는 앱이 바란 대로 둔다: 데스크탑에서 이 단축키는 키보드만 놓는다 (문라이트에서는 앱이 상태를 보고 마우스도 놓으라고 한다).
+ *     멈춘 앱이 쥐고 있는 마우스는 규칙 2 가 놓는다.</li>
  * <li>눌린 키가 있는 장치는 다 뗄 때까지 독점을 미룬다: 누른 채 독점하면 안드로이드가 뗌을 못 받아 그 키를 끝없이 반복한다.</li>
  * <li>폰 몸체의 장치는 열지 않는다 ({@link ExternalDevices}): 전원·볼륨·터치는 늘 폰의 것이다.</li>
  * </ol>
+ * 글자판과 마우스가 한 장치에 있으면 키보드로 친다: 키보드를 쥘 때 쥐고, 키보드를 놓을 때 놓는다.
+ * <p>
  * 독점은 이 프로세스의 fd 에 달려 있어, 프로세스가 죽으면(무선 디버깅을 끔, 강제 종료) 커널이 푼다.
  * <b>놓기는 닫기다</b>: 자바는 독점을 푸는 ioctl 을 부를 수 없다 ({@link Evdev}). 그래서 지켜볼 때는 닫았다 다시 연다.
  * <p>
@@ -93,7 +97,12 @@ final class InputRelay {
     private final Map<String, Long> refused = new HashMap<>();
     private final BitSet usedIndex = new BitSet();
     private Client client;
-    private int mode = InputWire.IDLE;
+    /** 지킴 스레드({@link LoopGuard})도 읽는다 ({@link #holdingDevices}): 쓰는 것은 본 고리뿐이다 */
+    private volatile int mode = InputWire.IDLE;
+    /** 앱이 쥐라고 한 종류 ({@link InputWire#KEYBOARD}·{@link InputWire#MOUSE} 비트). 쉴 때는 0 */
+    private int want;
+    /** {@link InputWire#HOLD} 를 받았고 종류 바이트를 기다린다 (읽기 사이에 걸쳐 올 수 있다) */
+    private boolean holdPending;
     private long now, lastHeard, lastScan;
     private int sentMode = -1, sentOpen = -1, sentGrabbed = -1;
     private boolean listUnreadable;
@@ -108,7 +117,7 @@ final class InputRelay {
     /** 앱이 끝내라고 했다: 고리가 프로세스를 끝낸다 */
     boolean quit() { return quit; }
 
-    /** 장치를 쥐고 있는가. 그동안은 고리가 {@link #tick} 을 0.5초 안쪽으로 불러야 한다 */
+    /** 장치를 쥐고 있는가. 그동안은 고리가 {@link #tick} 을 0.5초 안쪽으로 불러야 한다. 아무 스레드에서 */
     boolean holdingDevices() { return mode != InputWire.IDLE; }
 
     // ================= 앱 =================
@@ -118,6 +127,7 @@ final class InputRelay {
         if (client != null) dropClient("새 연결이 옴");
         client = c;
         lastHeard = now;
+        holdPending = false;
         sentMode = -1;
         Log.i(TAG, "앱이 붙음");
         announce();
@@ -129,9 +139,15 @@ final class InputRelay {
         this.now = now;
         lastHeard = now;
         for (int i = 0; i < n; i++) {
+            if (holdPending) {
+                holdPending = false;
+                if (hold(b[i] & 0xff)) continue;
+                dropClient("모르는 종류를 쥐라고 함");
+                return;
+            }
             switch (b[i]) {
                 case InputWire.ALIVE: break;
-                case InputWire.HOLD: hold(); break;
+                case InputWire.HOLD: holdPending = true; break;
                 case InputWire.RELEASE: release("앱이 놓으라고 함"); break;
                 case InputWire.QUIT:
                     quit = true;
@@ -157,9 +173,7 @@ final class InputRelay {
             return;
         }
         if (mode != InputWire.IDLE && now - lastScan >= RESCAN_NS) rescan();
-        if (mode == InputWire.HOLDING) {
-            for (Slot s : new ArrayList<>(slots.values())) if (!s.grabbed && s.down.isEmpty()) tryGrab(s);
-        }
+        for (Slot s : new ArrayList<>(slots.values())) if (!s.grabbed && grabs(s.id) && s.down.isEmpty()) tryGrab(s);
         announce();
     }
 
@@ -201,7 +215,7 @@ final class InputRelay {
             boolean sent = type == InputWire.EV_KEY || type == InputWire.EV_REL || (type == InputWire.EV_SYN && code == InputWire.SYN_REPORT);
             if (s.grabbed && sent) out.event(s.index, type, code, value, now);
         }
-        if (!s.grabbed && mode == InputWire.HOLDING && s.down.isEmpty()) tryGrab(s);
+        if (!s.grabbed && grabs(s.id) && s.down.isEmpty()) tryGrab(s);
     }
 
     /** 단축키의 수식키가 눌려 있나. 키보드가 여럿이면 합쳐 본다 (안드로이드도 수식키를 합친다) */
@@ -215,41 +229,60 @@ final class InputRelay {
         return ctrl && alt && shift;
     }
 
-    /** 단축키: 쥐고 있었으면 놓고 지켜보고, 지켜보고 있었으면 다시 쥔다. 이 묶음의 남은 사건은 버린다 (앱이 눌린 키를 모두 뗀다) */
+    /**
+     * 단축키: 키보드를 쥐고 있었으면 놓고 지켜보고, 지켜보고 있었으면 다시 쥔다. 이 묶음의 남은 사건은 버린다 (앱이 키보드의 눌린 키를 뗀다).
+     * 독점한 키보드는 {@link #rescan} 이 닫았다 독점 없이 다시 연다. 마우스는 그대로다
+     */
     private void toggle() {
         out.clear();
         if (mode == InputWire.HOLDING) {
-            Log.i(TAG, "단축키: 놓음. 키보드만 열어 같은 단축키를 지켜봄");
+            Log.i(TAG, "단축키: 키보드를 놓음. 독점 없이 열어 같은 단축키를 지켜봄");
             mode = InputWire.WATCHING;
-            closeAll();
         } else {
-            Log.i(TAG, "단축키: 다시 쥠. 키를 다 뗀 장치부터 독점");
+            Log.i(TAG, "단축키: 키보드를 다시 쥠. 키를 다 뗀 장치부터 독점");
             mode = InputWire.HOLDING;
         }
         rescan();
     }
 
-    private void hold() {
-        if (mode == InputWire.HOLDING) return;
-        if (mode == InputWire.WATCHING) {
-            // 사용자가 단축키로 놓았다: 같은 말을 되풀이하는 앱이 그것을 뒤집지 못한다. 앱이 놓으라고 한 뒤에 다시 하면 따른다
-            Log.i(TAG, "단축키로 놓은 상태라 쥐라는 말을 따르지 않음");
-            return;
+    /** 앱이 그 종류를 쥐라고 했다. 종류가 비었거나 모르는 비트가 있으면 false (부른 쪽이 끊는다) */
+    private boolean hold(int kinds) {
+        if (kinds == 0 || (kinds & ~(InputWire.KEYBOARD | InputWire.MOUSE)) != 0) return false;
+        if (mode != InputWire.IDLE && kinds == want) return true;
+        want = kinds;
+        String what = ((kinds & InputWire.KEYBOARD) != 0 ? " 키보드" : "") + ((kinds & InputWire.MOUSE) != 0 ? " 마우스" : "");
+        if (mode == InputWire.IDLE) {
+            Log.i(TAG, "앱이 쥐라고 함:" + what);
+            mode = InputWire.HOLDING;
+            refused.clear();
+        } else if (mode == InputWire.WATCHING) {
+            // 사용자가 단축키로 키보드를 놓았다: 앱이 그것을 뒤집지 못한다. 앱이 놓으라고 한 뒤에 다시 하면 따른다. 마우스는 앱의 말대로
+            Log.i(TAG, "앱이 쥘 종류를 바꿈:" + what + " — 단축키로 놓은 키보드는 쥐지 않음");
+        } else {
+            Log.i(TAG, "앱이 쥘 종류를 바꿈:" + what);
         }
-        Log.i(TAG, "앱이 쥐라고 함");
-        mode = InputWire.HOLDING;
-        refused.clear();
         rescan();
+        return true;
     }
 
     private void release(String why) {
         if (mode == InputWire.IDLE) return;
         Log.i(TAG, "놓음 (" + why + ")");
         mode = InputWire.IDLE;
+        want = 0;
         closeAll();
     }
 
-    /** 있는 장치에 맞춘다: 새로 생긴 것을 열고, 사라진 것을 닫고, 쥐는 중이면 키를 다 뗀 것을 독점한다 */
+    /** 이 장치를 독점할 것인가. 글자판이 있는 장치는 키보드로 친다 */
+    private boolean grabs(ExternalDevices.Identity id) {
+        return id.keyboard() ? mode == InputWire.HOLDING && (want & InputWire.KEYBOARD) != 0
+                : mode != InputWire.IDLE && (want & InputWire.MOUSE) != 0;
+    }
+
+    /** 독점 없이 열어 단축키만 지켜볼 것인가: 단축키로 놓은 동안의 키보드 */
+    private boolean watches(ExternalDevices.Identity id) { return id.keyboard() && mode == InputWire.WATCHING; }
+
+    /** 있는 장치와 쥘 종류에 맞춘다: 열어야 할 것을 열고, 사라졌거나 더는 쥘 것이 아닌 것을 닫고, 키를 다 뗀 것을 독점한다 */
     private void rescan() {
         lastScan = now;
         ExternalDevices.Scan scan = devices.scan(now);
@@ -266,11 +299,15 @@ final class InputRelay {
                 lose(s, "같은 자리에 다른 장치가 옴");
                 s = null;
             }
-            // 지켜볼 때는 키보드만: 마우스의 사건은 단축키와 무관하다
-            boolean wanted = mode == InputWire.HOLDING || (mode == InputWire.WATCHING && id.keyboard());
+            boolean grab = grabs(id), open = grab || watches(id);
+            // 독점한 채로는 놓을 수 없다 (놓기는 닫기): 지켜보기만 할 장치는 닫았다 아래에서 다시 연다
+            if (s != null && (!open || s.grabbed && !grab)) {
+                lose(s, open ? "독점을 풂 (지켜보기만)" : "더는 쥘 종류가 아님");
+                s = null;
+            }
             Long retry = refused.get(id.node());
-            if (s == null && wanted && (retry == null || now - retry >= 0)) s = open(id);
-            if (s != null && mode == InputWire.HOLDING && !s.grabbed && s.down.isEmpty()) tryGrab(s);
+            if (s == null && open && (retry == null || now - retry >= 0)) s = open(id);
+            if (s != null && grab && !s.grabbed && s.down.isEmpty()) tryGrab(s);
         }
         for (Slot s : new ArrayList<>(slots.values())) if (!present.contains(s.id.node())) lose(s, "장치가 사라짐");
         refused.keySet().retainAll(present);
@@ -319,7 +356,7 @@ final class InputRelay {
         s.grabbed = true;
         s.index = usedIndex.nextClearBit(0);
         usedIndex.set(s.index);
-        out.device(s.index, s.id.kind(), true);
+        out.device(s.index, s.id.kind(), true, s.id.descriptor());
         Log.i(TAG, "독점: " + label(s.id));
     }
 
@@ -327,7 +364,7 @@ final class InputRelay {
     private void reopen(Slot s, String why, boolean grabNow) {
         lose(s, why);
         Slot again = open(s.id);
-        if (again != null && grabNow && mode == InputWire.HOLDING && again.down.isEmpty()) tryGrab(again);
+        if (again != null && grabNow && grabs(again.id) && again.down.isEmpty()) tryGrab(again);
     }
 
     private void lose(Slot s, String why) {
@@ -339,7 +376,7 @@ final class InputRelay {
         s.dev.close();
         slots.remove(s.id.node());
         if (!s.grabbed) return;
-        out.device(s.index, s.id.kind(), false);
+        out.device(s.index, s.id.kind(), false, "");
         usedIndex.clear(s.index);
     }
 
@@ -352,6 +389,7 @@ final class InputRelay {
     private void dropClient(String why) {
         Log.i(TAG, "연결을 끊음 (" + why + ")");
         release(why);
+        holdPending = false;
         out.clear();
         client.close();
         client = null;

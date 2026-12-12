@@ -27,7 +27,9 @@ import javax.crypto.spec.SecretKeySpec;
  * 127.0.0.1 에는 폰의 아무 앱이나 붙을 수 있어 세 가지로 막는다.
  * <ol>
  * <li>문 쪽은 말을 섞기 전에 상대 소켓의 uid 를 커널 표({@code /proc/net/tcp6}·{@code tcp})에서 본다 ({@link #peerUid}). 다른 앱이
- *     문이 다시 뜨는 틈에 옛 포트를 잡고 앱과 새 문 사이에서 말을 그대로 옮겨도(중계) 새 문은 그 앱의 연결을 받지 않는다.</li>
+ *     문이 다시 뜨는 틈에 옛 포트를 잡고 앱과 새 문 사이에서 말을 그대로 옮겨도(중계) 새 문은 그 앱의 연결을 받지 않는다.
+ *     표의 줄은 주소와 포트를 모두 견줘 고른다: 다른 앱이 127.0.0.2 같은 다른 루프백 주소에서 앱의 연결과 같은 포트 번호로 붙어도
+ *     앱의 줄이 대신 잡히지 않는다.</li>
  * <li>양쪽이 비밀(앱이 만들어 시작 인자로 준 토큰)을 아는지 서로 확인한다 ({@link #serve}·{@link #join}):
  *     문 → {@code <hello> <문 nonce>} · 앱 → {@code <앱 nonce> <HMAC(토큰, bind + "c" + 문 nonce)>} ·
  *     문 → {@code <HMAC(토큰, bind + "s" + 앱 nonce)>}. 문이 죽은 뒤 그 포트를 다른 앱이 잡았으면 앱은 여기서 멈춘다.</li>
@@ -81,15 +83,17 @@ public final class DoorAuth {
 
     // ================= 상대의 uid =================
     /**
-     * {@code /proc/net/tcp6}·{@code tcp} 글에서 한 연결의 상대 쪽 소켓의 uid. 상대 쪽 줄은 local 포트가 상대 포트이고 remote 포트가
-     * 내 포트인 줄이다 (둘 다 127.0.0.1 이라 포트로 가린다). 없으면 -1
+     * {@code /proc/net/tcp6}·{@code tcp} 글에서 한 연결의 상대 쪽 소켓의 uid. 상대 쪽 줄은 local 이 상대의 주소·포트이고 remote 가
+     * 내 주소·포트인 줄이다. 주소까지 견준다: 포트 번호만 같은 다른 연결(다른 루프백 주소에서 붙은 것)의 줄을 고르지 않는다. 없으면 -1
+     * @param peerAddr·myAddr 주소의 바이트 ({@code InetAddress.getAddress}: IPv4 넷, IPv6 열여섯)
      */
-    public static int peerUid(String procNet, int peerPort, int myPort) {
+    public static int peerUid(String procNet, byte[] peerAddr, int peerPort, byte[] myAddr, int myPort) {
+        java.util.List<String> peer = procForms(peerAddr), mine = procForms(myAddr);
         for (String line : procNet.split("\n")) {
             String[] f = line.trim().split("\\s+");
             if (f.length < 8 || !f[0].endsWith(":")) continue;   // 머리 줄
             try {
-                if (port(f[1]) == peerPort && port(f[2]) == myPort) return Integer.parseInt(f[7]);
+                if (port(f[1]) == peerPort && port(f[2]) == myPort && peer.contains(addr(f[1])) && mine.contains(addr(f[2]))) return Integer.parseInt(f[7]);
             } catch (NumberFormatException e) {
                 // 모양이 다른 줄은 건너뛴다
             }
@@ -101,7 +105,8 @@ public final class DoorAuth {
     public static int peerUid(Socket s) {
         for (String f : new String[]{"/proc/net/tcp6", "/proc/net/tcp"}) {
             try {
-                int uid = peerUid(new String(Files.readAllBytes(new File(f).toPath()), StandardCharsets.UTF_8), s.getPort(), s.getLocalPort());
+                int uid = peerUid(new String(Files.readAllBytes(new File(f).toPath()), StandardCharsets.UTF_8),
+                        s.getInetAddress().getAddress(), s.getPort(), s.getLocalAddress().getAddress(), s.getLocalPort());
                 if (uid >= 0) return uid;
             } catch (IOException | RuntimeException e) {
                 // 다음 표를 본다
@@ -110,12 +115,26 @@ public final class DoorAuth {
         return -1;
     }
 
+    /**
+     * 커널 표가 그 주소를 적는 꼴들. 네 바이트씩 이 기계의 바이트 순서(안드로이드가 도는 CPU 는 모두 little-endian)로 읽은 수를 16진수로 적는다:
+     * 127.0.0.1 은 {@code 0100007F}. IPv4 는 tcp 표에 여덟 자, tcp6 표에 {@code ::ffff:} 를 붙인 서른두 자로 나온다 (자바 소켓은 뒤쪽)
+     */
+    static java.util.List<String> procForms(byte[] addr) {
+        StringBuilder hex = new StringBuilder();
+        for (int word = 0; word + 4 <= addr.length; word += 4)
+            for (int i = 3; i >= 0; i--) hex.append(String.format("%02X", addr[word + i] & 0xff));
+        return addr.length == 4 ? java.util.List.of(hex.toString(), "0000000000000000FFFF0000" + hex) : java.util.List.of(hex.toString());
+    }
+
     /** {@code 0100007F:1F90} 의 포트 (16진수) */
     private static int port(String addr) {
         int i = addr.lastIndexOf(':');
         if (i < 0) throw new NumberFormatException(addr);
         return Integer.parseInt(addr.substring(i + 1), 16);
     }
+
+    /** {@code 0100007F:1F90} 의 주소 부분 (대문자로) */
+    private static String addr(String addr) { return addr.substring(0, addr.lastIndexOf(':')).toUpperCase(java.util.Locale.ROOT); }
 
     // ================= 포트 파일 =================
     /** 문의 포트를 옆 파일에 쓰고 이름을 바꾼다 (읽는 쪽이 반쪽을 보지 않게). 앱이 읽게 0644 */

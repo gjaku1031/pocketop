@@ -30,6 +30,7 @@ final class ExternalDevices {
     private static final Pattern FIELD = Pattern.compile("^(\\s+)([A-Za-z][A-Za-z ()]*): ?(.*)$");
     private static final Pattern NODE = Pattern.compile("/dev/input/(event\\d+)");
     private static final Pattern BUS = Pattern.compile("\\bbus=0x([0-9a-fA-F]{1,8})\\b");
+    private static final Pattern DESCRIPTOR = Pattern.compile("[0-9a-f]{8," + InputWire.MAX_DESCRIPTOR + "}");
     private static final int MAX_SECTION = 1 << 20;
     private static final String BUILT_IN_SUFFIX = " (aka device 0 - built-in keyboard)";
 
@@ -37,9 +38,11 @@ final class ExternalDevices {
 
     /**
      * 장치 하나의 신원. node 는 {@code event12} 같은 이름이다.
-     * keyboard 는 글자판이 있다는 뜻(ALPHAKEY), mouse 는 이동 축과 버튼이 있다는 뜻(CURSOR), external 은 안드로이드가 바깥 장치로 본다는 뜻이다
+     * keyboard 는 글자판이 있다는 뜻(ALPHAKEY), mouse 는 이동 축과 버튼이 있다는 뜻(CURSOR), external 은 안드로이드가 바깥 장치로 본다는 뜻이다.
+     * descriptor 는 안드로이드가 그 장치에 붙인 이름표다 ({@code InputDevice.getDescriptor} 와 같은 값, 앱이 그 장치의 키보드 배열을 찾는다).
+     * 그 줄이 없거나 모양이 다르면 빈 글이고, 장치는 그대로 연다
      */
-    record Identity(String node, int bus, String name, boolean keyboard, boolean mouse, boolean external) {
+    record Identity(String node, int bus, String name, boolean keyboard, boolean mouse, boolean external, String descriptor) {
         /** 열 것인가: 바깥 버스에 있고 안드로이드도 바깥 장치로 보는 키보드나 마우스 */
         boolean wanted() { return (bus == BUS_USB || bus == BUS_BLUETOOTH) && external && (keyboard || mouse); }
         int kind() { return (keyboard ? InputWire.KEYBOARD : 0) | (mouse ? InputWire.MOUSE : 0); }
@@ -67,6 +70,7 @@ final class ExternalDevices {
      *     16: Some Keyboard
      *       Classes: KEYBOARD | ALPHAKEY | DPAD | EXTERNAL
      *       Path: /dev/input/event13
+     *       Descriptor: 0123456789abcdef0123456789abcdef01234567
      *       Identifier: bus=0x0005, vendor=0x1234, product=0x5678, version=0x0111, bluetoothAddress=…
      *       …
      *   Unattached video devices:
@@ -140,7 +144,7 @@ final class ExternalDevices {
     private static final class Block {
         final int indent;
         final String name;
-        String classes, path, identifier;
+        String classes, path, identifier, descriptor;
         /** 같은 줄이 두 번 나오면 무엇이 맞는지 모른다 */
         boolean broken;
 
@@ -154,6 +158,7 @@ final class ExternalDevices {
                 case "Classes": broken |= classes != null; classes = value.trim(); break;
                 case "Path": broken |= path != null; path = value.trim(); break;
                 case "Identifier": broken |= identifier != null; identifier = value; break;
+                case "Descriptor": broken |= descriptor != null; descriptor = value.trim(); break;
                 default: break;
             }
         }
@@ -175,7 +180,8 @@ final class ExternalDevices {
                 mouse = names.contains("CURSOR");
                 external = names.contains("EXTERNAL");
             }
-            return new Identity(node.group(1), (int) Long.parseLong(bus.group(1), 16), name, keyboard, mouse, external);
+            String tag = descriptor != null && DESCRIPTOR.matcher(descriptor).matches() ? descriptor : "";
+            return new Identity(node.group(1), (int) Long.parseLong(bus.group(1), 16), name, keyboard, mouse, external, tag);
         }
     }
 }

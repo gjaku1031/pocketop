@@ -55,6 +55,10 @@ public final class ShellInputMain {
     private static final int DOOR_AUTH_MS = 1_000;
     /** 장치를 쥔 동안 고리가 깨는 간격: 멈춘 앱을 {@link InputRelay#SILENCE_NS} 안에 가려낸다. 쥔 것이 없으면 깨지 않는다 */
     private static final int TICK_MS = 250;
+    /** 지킴 스레드가 고리의 박자를 보는 간격 ({@link LoopGuard}) */
+    private static final int GUARD_MS = 500;
+    /** 지킴 스레드가 프로세스를 끝낼 때의 종료 값 */
+    private static final int EXIT_STALLED = 3;
     private static final String DUMPSYS = "/system/bin/dumpsys";
     /** linux/socket.h 의 값 (안드로이드가 도는 모든 CPU 에서 같다). OsConstants 에는 없다 */
     private static final int MSG_DONTWAIT = 0x40, MSG_NOSIGNAL = 0x4000;
@@ -115,8 +119,12 @@ public final class ShellInputMain {
         DoorAuth.writePort(InputDoor.PORT_FILE, door.getLocalPort());
         FileDescriptor[] wake = Os.pipe();
         Queue<Socket> admitted = new ConcurrentLinkedQueue<>();
-        // 우선순위를 올리기 전에 띄운다: 새 스레드는 만든 스레드의 nice 를 물려받는다 (문은 급하지 않다)
+        PhoneDevices devices = new PhoneDevices();
+        InputRelay relay = new InputRelay(devices, Evdev.RECORD_BYTES);
+        LoopGuard guard = new LoopGuard(relay::holdingDevices, System.nanoTime());
+        // 우선순위를 올리기 전에 띄운다: 새 스레드는 만든 스레드의 nice 를 물려받는다 (문과 지킴은 급하지 않다)
         startDoor(door, token, appUid, admitted, wake[1]);
+        startGuard(guard);
         String priority;
         try {
             // 키와 마우스가 지나는 길이다: 폰이 바쁠 때 밀리지 않게 (셸 uid 로 안 되면 그대로 돈다)
@@ -128,8 +136,25 @@ public final class ShellInputMain {
         }
         Log.i(TAG, "입력 상주 시작: pid " + me + ", 문 127.0.0.1:" + door.getLocalPort() + ", 앱 uid " + appUid + ", " + session + ", " + priority);
 
-        loop(wake[0], admitted);
+        loop(wake[0], admitted, devices, relay, guard);
         Log.i(TAG, "입력 상주 끝 (앱이 끝내라고 함)");
+    }
+
+    /**
+     * 지킴 스레드 ({@link LoopGuard}): 장치를 쥔 채 본 고리가 서면 프로세스를 끝낸다. 끝내기는 halt 다: 선 고리가 쥔 잠금을 기다리지 않는다.
+     * 끝나면 커널이 독점을 풀고, 앱은 연결이 끊긴 것을 보고 지금 방식으로 돌아간다
+     */
+    private static void startGuard(LoopGuard guard) {
+        Thread t = new Thread(() -> {
+            while (true) {
+                SystemClock.sleep(GUARD_MS);
+                if (!guard.stalled(System.nanoTime())) continue;
+                Log.e(TAG, "장치를 쥔 채 본 고리가 " + LoopGuard.STALL_NS / 1_000_000_000L + "초 넘게 돌지 않음: 프로세스를 끝낸다 (커널이 독점을 푼다)");
+                Runtime.getRuntime().halt(EXIT_STALLED);
+            }
+        }, "deck-input-guard");
+        t.setDaemon(true);
+        t.start();
     }
 
     /**
@@ -175,9 +200,8 @@ public final class ShellInputMain {
      * 본 고리: 깨움 파이프(새 연결), 앱 소켓(명령), 열린 장치(사건)를 한꺼번에 기다린다. 판단은 모두 {@link InputRelay} 가 한다.
      * 여기서 예외가 나가면 프로세스가 끝나고, 독점은 커널이 푼다
      */
-    private static void loop(FileDescriptor wake, Queue<Socket> admitted) throws ErrnoException {
-        PhoneDevices devices = new PhoneDevices();
-        InputRelay relay = new InputRelay(devices, Evdev.RECORD_BYTES);
+    private static void loop(FileDescriptor wake, Queue<Socket> admitted, PhoneDevices devices, InputRelay relay, LoopGuard guard)
+            throws ErrnoException {
         byte[] buf = new byte[256];
         AppSocket app = null;
         while (!relay.quit()) {
@@ -194,6 +218,8 @@ public final class ShellInputMain {
                 continue;
             }
             long now = System.nanoTime();
+            // 깬 바로 뒤에 박자를 준다: 이 뒤의 일(장치 목록·눌린 키 읽기)이 서면 지킴 스레드가 본다
+            guard.beat(now);
             // 장치 먼저: 판단이 장치를 닫거나 새로 열어도 이름으로 찾으니 닫힌 것은 건너뛴다
             int first = polled == null ? 1 : 2;
             for (int i = 0; i < nodes.size(); i++) if (fds.get(first + i).revents != 0) relay.readable(nodes.get(i), now);

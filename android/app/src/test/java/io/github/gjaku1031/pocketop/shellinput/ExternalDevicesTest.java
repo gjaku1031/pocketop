@@ -151,11 +151,21 @@ class ExternalDevicesTest {
         assertTrue(scan.readable());
         assertEquals(List.of("event12", "event13"), nodes(scan.wanted()));
         ExternalDevices.Identity mouse = scan.wanted().get(0), keyboard = scan.wanted().get(1);
-        assertEquals(new ExternalDevices.Identity("event12", ExternalDevices.BUS_BLUETOOTH, "Lab Mouse", false, true, true), mouse);
+        assertEquals(new ExternalDevices.Identity("event12", ExternalDevices.BUS_BLUETOOTH, "Lab Mouse", false, true, true, "0123456789abcdef0123456789abcdef01234567"), mouse);
         assertEquals(InputWire.MOUSE, mouse.kind());
         assertEquals("Lab Keyboard: Pro 2", keyboard.name(), "이름에 쌍점이 있어도");
         assertTrue(keyboard.keyboard() && !keyboard.mouse());
         assertEquals(InputWire.KEYBOARD, keyboard.kind());
+        assertEquals("89abcdef0123456789abcdef0123456789abcdef", keyboard.descriptor());
+    }
+
+    @Test void 이름표_줄이_없거나_모양이_다르면_빈_글로_두고_장치는_그대로_연다() {
+        String good = device("Lab Keyboard", "KEYBOARD | ALPHAKEY | EXTERNAL", "/dev/input/event5", "bus=0x0003, vendor=0x0001");
+        assertEquals("", ExternalDevices.scan(list(good), ALL).wanted().get(0).descriptor(), "줄이 없음");
+        assertEquals("", ExternalDevices.scan(list(good + "      Descriptor: <none>\n"), ALL).wanted().get(0).descriptor(), "16진수가 아님");
+        assertEquals("", ExternalDevices.scan(list(good + "      Descriptor: " + "a".repeat(InputWire.MAX_DESCRIPTOR + 1) + "\n"), ALL).wanted().get(0).descriptor());
+        assertEquals("00ff00ff", ExternalDevices.scan(list(good + "      Descriptor: 00ff00ff\n"), ALL).wanted().get(0).descriptor());
+        assertEquals(0, ExternalDevices.scan(list(good + "      Descriptor: 00ff00ff\n      Descriptor: 11ff00ff\n"), ALL).wanted().size(), "한 장치에 이름표가 둘");
     }
 
     @Test void 목록의_장치를_모두_읽되_경로가_없는_것은_뺀다() {

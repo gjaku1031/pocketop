@@ -24,8 +24,9 @@ class InputRelayTest {
     private static final int KEY = InputWire.EV_KEY, REL = InputWire.EV_REL, SYN = InputWire.EV_SYN;
     private static final int A = 30, K = 37, CTRL = 29, ALT = 56, SHIFT = 42, RIGHT_CTRL = 97, BTN_LEFT = 272;
     private static final long SEC = 1_000_000_000L;
-    private static final ExternalDevices.Identity KEYBOARD = new ExternalDevices.Identity("event7", ExternalDevices.BUS_USB, "Lab Keyboard", true, false, true);
-    private static final ExternalDevices.Identity MOUSE = new ExternalDevices.Identity("event8", ExternalDevices.BUS_BLUETOOTH, "Lab Mouse", false, true, true);
+    private static final byte BOTH = InputWire.KEYBOARD | InputWire.MOUSE, KEYS = InputWire.KEYBOARD, MICE = InputWire.MOUSE;
+    private static final ExternalDevices.Identity KEYBOARD = new ExternalDevices.Identity("event7", ExternalDevices.BUS_USB, "Lab Keyboard", true, false, true, "aa00aa00");
+    private static final ExternalDevices.Identity MOUSE = new ExternalDevices.Identity("event8", ExternalDevices.BUS_BLUETOOTH, "Lab Mouse", false, true, true, "");
 
     private static final class FakeDevice implements InputRelay.Device {
         final String node;
@@ -108,6 +109,8 @@ class InputRelayTest {
     private static final class FakeClient implements InputRelay.Client {
         final ByteArrayOutputStream got = new ByteArrayOutputStream();
         final InputWire.Decoder decoder = new InputWire.Decoder();
+        /** 받은 장치 메시지의 이름표, 받은 순서대로 */
+        final List<String> descriptors = new ArrayList<>();
         boolean reads = true, closed;
 
         @Override public boolean send(byte[] b, int len) {
@@ -127,7 +130,10 @@ class InputRelayTest {
                 decoder.feed(b, 0, b.length, new InputWire.Sink() {
                     @Override public void event(int device, int type, int code, int value, long timeNs) { out.add("E" + device + " " + type + "/" + code + "/" + value); }
                     @Override public void state(int state, int open, int grabbed) { out.add("S" + state + " " + open + " " + grabbed); }
-                    @Override public void device(int index, int kind, boolean present) { out.add("D" + index + " " + kind + (present ? " +" : " -")); }
+                    @Override public void device(int index, int kind, boolean present, String descriptor) {
+                        out.add("D" + index + " " + kind + (present ? " +" : " -"));
+                        descriptors.add(descriptor);
+                    }
                 });
             } catch (IOException e) { throw new AssertionError(e); }
             return out;
@@ -164,10 +170,10 @@ class InputRelayTest {
 
     private void say(long now, byte... commands) { relay.command(commands, commands.length, now); }
 
-    /** 앱이 붙어 쥐라고 했고 키보드와 마우스를 독점했다 */
+    /** 앱이 붙어 둘 다 쥐라고 했고 키보드와 마우스를 독점했다 */
     private void held() {
         relay.attach(app, 0);
-        say(0, InputWire.HOLD);
+        say(0, InputWire.HOLD, BOTH);
         assertEquals(List.of("S0 0 0", "D0 1 +", "D1 2 +", "S1 2 2"), app.take());
     }
 
@@ -217,7 +223,7 @@ class InputRelayTest {
         new InputWire.Decoder().feed(b, 0, b.length, new InputWire.Sink() {
             @Override public void event(int device, int type, int code, int value, long timeNs) { seen[0] = timeNs; }
             @Override public void state(int state, int open, int grabbed) { }
-            @Override public void device(int index, int kind, boolean present) { }
+            @Override public void device(int index, int kind, boolean present, String descriptor) { }
         });
         assertEquals(0x1122334455667788L, seen[0]);
     }
@@ -275,7 +281,7 @@ class InputRelayTest {
     @Test void 지켜보는_동안에도_앱이_말이_없으면_닫는다() {
         held();
         feed(KEYBOARD, SEC, KEY, CTRL, 1, KEY, ALT, 1, KEY, SHIFT, 1, KEY, K, 1);
-        assertEquals(1, devices.openCount());
+        assertEquals(1, devices.heldCount(), "마우스는 쥔 채다");
         relay.tick(SEC + InputRelay.SILENCE_NS + 1);
         assertEquals(0, devices.openCount());
         assertTrue(app.closed);
@@ -291,7 +297,7 @@ class InputRelayTest {
 
     @Test void 모르는_명령이면_놓고_끊는다() {
         held();
-        say(SEC, InputWire.ALIVE, (byte) 'x', InputWire.HOLD);
+        say(SEC, InputWire.ALIVE, (byte) 'x', InputWire.HOLD, BOTH);
         assertEquals(0, devices.openCount());
         assertTrue(app.closed);
         assertFalse(relay.quit());
@@ -304,9 +310,121 @@ class InputRelayTest {
         assertTrue(app.closed);
         assertEquals(0, devices.openCount());
         assertEquals(List.of("S0 0 0"), second.take());
-        say(SEC, InputWire.HOLD);
+        say(SEC, InputWire.HOLD, BOTH);
         assertEquals(2, devices.heldCount());
         assertEquals(List.of("D0 1 +", "D1 2 +", "S1 2 2"), second.take());
+    }
+
+    // ================= 종류별로 쥐기 =================
+    @Test void 마우스만_쥐라고_하면_키보드는_열지도_않는다() {
+        relay.attach(app, 0);
+        say(0, InputWire.HOLD, MICE);
+        assertEquals(List.of("S0 0 0", "D0 2 +", "S1 1 1"), app.take());
+        assertEquals(1, devices.opened.size());
+        assertTrue(devices.live(MOUSE).held());
+    }
+
+    @Test void 키보드만_쥐라고_하면_마우스는_열지도_않는다() {
+        relay.attach(app, 0);
+        say(0, InputWire.HOLD, KEYS);
+        assertEquals(List.of("S0 0 0", "D0 1 +", "S1 1 1"), app.take());
+        assertTrue(devices.live(KEYBOARD).held());
+        assertEquals(1, devices.opened.size());
+    }
+
+    @Test void 쥘_종류를_바꾸면_빠진_종류는_놓고_더한_종류는_쥔다() {
+        held();
+        say(SEC, InputWire.HOLD, KEYS);
+        assertEquals(List.of("D1 2 -", "S1 1 1"), app.take(), "마우스를 놓는다 (데스크탑의 M)");
+        assertTrue(devices.live(KEYBOARD).held(), "키보드는 닫았다 열지 않는다");
+        assertEquals(2, devices.opened.size());
+        say(SEC, InputWire.HOLD, BOTH);
+        assertEquals(List.of("D1 2 +", "S1 2 2"), app.take());
+        say(SEC, InputWire.HOLD, MICE);
+        assertEquals(List.of("D0 1 -", "S1 1 1"), app.take(), "키보드를 놓는다 (타일로 끔): 단축키도 지켜보지 않는다");
+        assertEquals(1, devices.openCount());
+    }
+
+    @Test void 같은_종류를_되풀이해_말해도_장치를_다시_보지_않는다() {
+        held();
+        int scans = devices.scans;
+        say(1, InputWire.HOLD, BOTH, InputWire.HOLD, BOTH);
+        assertEquals(scans, devices.scans);
+        assertEquals(List.of(), app.take());
+    }
+
+    @Test void 종류_바이트가_다음_읽기에_와도_된다() {
+        relay.attach(app, 0);
+        say(0, InputWire.HOLD);
+        assertEquals(0, devices.opened.size(), "종류를 듣기 전에는 열지 않는다");
+        say(1, MICE, InputWire.ALIVE);
+        assertEquals(1, devices.heldCount());
+        assertFalse(app.closed);
+    }
+
+    @Test void 종류가_비었거나_모르는_것이면_놓고_끊는다() {
+        held();
+        say(SEC, InputWire.HOLD, (byte) 0);
+        assertEquals(0, devices.openCount());
+        assertTrue(app.closed);
+        FakeClient second = new FakeClient();
+        relay.attach(second, SEC);
+        say(SEC, InputWire.HOLD, (byte) 4);
+        assertTrue(second.closed);
+        assertEquals(0, devices.openCount());
+    }
+
+    @Test void 끊긴_연결이_남긴_반쪽_명령을_새_연결이_잇지_않는다() {
+        relay.attach(app, 0);
+        say(0, InputWire.HOLD);
+        FakeClient second = new FakeClient();
+        relay.attach(second, SEC);
+        say(SEC, InputWire.ALIVE);
+        assertFalse(second.closed, "앞 연결의 G 뒤에 온 것으로 읽지 않는다");
+        assertEquals(0, devices.opened.size());
+    }
+
+    @Test void 글자판과_마우스가_한_장치면_키보드를_따른다() {
+        ExternalDevices.Identity combo = new ExternalDevices.Identity("event9", ExternalDevices.BUS_USB, "Lab Combo", true, true, true, "");
+        devices.present.add(combo);
+        relay.attach(app, 0);
+        say(0, InputWire.HOLD, MICE);
+        assertEquals(List.of("S0 0 0", "D0 2 +", "S1 1 1"), app.take(), "마우스만 쥘 때는 열지 않는다: 쥐면 글자판까지 폰에서 사라진다");
+        say(SEC, InputWire.HOLD, KEYS);
+        assertEquals(List.of("D1 1 +", "D0 2 -", "D0 3 +", "S1 2 2"), app.take(), "키보드와 한 장치짜리를 쥐고 마우스는 놓는다");
+        assertTrue(devices.live(combo).held() && devices.live(KEYBOARD).held());
+        assertEquals(2, devices.openCount());
+    }
+
+    @Test void 독점한_장치의_이름표를_앱에_알린다() {
+        held();
+        assertEquals(List.of("aa00aa00", ""), app.descriptors);
+    }
+
+    @Test void 지켜보는_동안_앱이_마우스를_빼면_마우스를_놓고_키보드는_계속_지켜본다() {
+        held();
+        feed(KEYBOARD, SEC, KEY, CTRL, 1, KEY, ALT, 1, KEY, SHIFT, 1, KEY, K, 1);
+        feed(KEYBOARD, SEC, KEY, K, 0, KEY, CTRL, 0, KEY, ALT, 0, KEY, SHIFT, 0);
+        app.take();
+        // 문라이트의 K 는 둘 다 놓는다: 앱이 상태를 보고 마우스를 뺀다
+        say(SEC, InputWire.HOLD, KEYS);
+        assertEquals(List.of("D1 2 -", "S2 1 0"), app.take());
+        assertFalse(devices.live(KEYBOARD).grabbed);
+        // 단축키를 다시 누르면 키보드를 쥐고, 앱이 마우스를 다시 바란다
+        feed(KEYBOARD, 2 * SEC, KEY, CTRL, 1, KEY, ALT, 1, KEY, SHIFT, 1, KEY, K, 1);
+        feed(KEYBOARD, 2 * SEC, KEY, K, 0, KEY, CTRL, 0, KEY, ALT, 0, KEY, SHIFT, 0);
+        assertEquals(List.of("S1 1 0", "D0 1 +", "S1 1 1"), app.take());
+        say(2 * SEC, InputWire.HOLD, BOTH);
+        assertEquals(List.of("D1 2 +", "S1 2 2"), app.take());
+    }
+
+    @Test void 마우스만_쥔_동안에는_단축키를_지켜보지_않는다() {
+        relay.attach(app, 0);
+        say(0, InputWire.HOLD, MICE);
+        app.take();
+        relay.readable("event7", SEC);
+        assertEquals(1, devices.opened.size(), "키보드는 열려 있지 않아 안드로이드가 그 키를 받는다");
+        assertEquals(List.of(), app.take());
     }
 
     // ================= 단축키 =================
@@ -316,10 +434,10 @@ class InputRelayTest {
         app.take();
         queue(KEYBOARD).kernelDown = keys(CTRL, ALT, SHIFT, K);
         feed(KEYBOARD, SEC, KEY, K, 1, SYN, 0, 0);
-        assertEquals(List.of("D0 1 -", "D1 2 -", "S2 1 0"), app.take(), "K 는 보내지 않는다");
-        assertEquals(0, devices.heldCount(), "독점한 것이 없다");
-        assertEquals(1, devices.openCount(), "키보드만 다시 연다");
-        assertTrue(devices.opened.get(0).closed && devices.opened.get(1).closed, "독점은 닫아서 푼다");
+        assertEquals(List.of("D0 1 -", "S2 2 1"), app.take(), "K 는 보내지 않는다");
+        assertTrue(devices.opened.get(0).closed, "키보드의 독점은 닫아서 푼다");
+        assertFalse(devices.live(KEYBOARD).grabbed, "독점 없이 다시 열어 단축키를 지켜본다");
+        assertTrue(devices.live(MOUSE).held(), "마우스는 앱이 바란 대로 쥔 채다 (데스크탑의 K 는 키보드만 놓는다)");
         assertTrue(relay.holdingDevices());
     }
 
@@ -331,7 +449,9 @@ class InputRelayTest {
         feed(KEYBOARD, SEC, KEY, A, 1, SYN, 0, 0, KEY, A, 0, SYN, 0, 0);
         feed(KEYBOARD, SEC, KEY, K, 1, KEY, K, 0);
         assertEquals(List.of(), app.take());
-        assertEquals(0, devices.heldCount());
+        assertFalse(devices.live(KEYBOARD).grabbed);
+        feed(MOUSE, SEC, REL, 0, 2, SYN, 0, 0);
+        assertEquals(List.of("E1 2/0/2", "E1 0/0/0"), app.take(), "마우스의 사건은 그대로 간다");
     }
 
     @Test void 단축키를_다시_누르면_키를_다_뗀_뒤에_독점한다() {
@@ -340,13 +460,13 @@ class InputRelayTest {
         feed(KEYBOARD, SEC, KEY, K, 0, KEY, CTRL, 0, KEY, ALT, 0, KEY, SHIFT, 0);
         app.take();
         feed(KEYBOARD, 2 * SEC, KEY, CTRL, 1, KEY, ALT, 1, KEY, SHIFT, 1, KEY, K, 1, SYN, 0, 0);
-        assertEquals(List.of("D0 2 +", "S1 2 1"), app.take(), "마우스는 바로, 키보드는 아직");
+        assertEquals(List.of("S1 2 1"), app.take(), "키보드는 아직");
         assertFalse(devices.live(KEYBOARD).grabbed);
         feed(KEYBOARD, 2 * SEC, KEY, K, 0, KEY, SHIFT, 0, KEY, ALT, 0);
         assertFalse(devices.live(KEYBOARD).grabbed, "Ctrl 이 아직 눌려 있다");
         feed(KEYBOARD, 2 * SEC, KEY, CTRL, 0, SYN, 0, 0);
         assertTrue(devices.live(KEYBOARD).grabbed);
-        assertEquals(List.of("D1 1 +", "S1 2 2"), app.take(), "뗀 것은 안드로이드가 받았으니 보내지 않는다");
+        assertEquals(List.of("D0 1 +", "S1 2 2"), app.take(), "뗀 것은 안드로이드가 받았으니 보내지 않는다");
     }
 
     @Test void 단축키로_놓은_것은_앱이_쥐라고_해도_뒤집히지_않는다() {
@@ -354,25 +474,26 @@ class InputRelayTest {
         feed(KEYBOARD, SEC, KEY, CTRL, 1, KEY, ALT, 1, KEY, SHIFT, 1, KEY, K, 1);
         feed(KEYBOARD, SEC, KEY, K, 0, KEY, CTRL, 0, KEY, ALT, 0, KEY, SHIFT, 0);
         app.take();
-        say(SEC, InputWire.HOLD, InputWire.ALIVE, InputWire.HOLD);
-        assertEquals(0, devices.heldCount());
+        say(SEC, InputWire.HOLD, BOTH, InputWire.ALIVE, InputWire.HOLD, BOTH);
+        assertFalse(devices.live(KEYBOARD).grabbed);
         assertEquals(List.of(), app.take());
-        // 앱이 뜻을 갖고 다시 쥐는 길: 놓으라고 한 뒤에 (모니터를 다시 꽂았을 때처럼)
-        say(SEC, InputWire.RELEASE, InputWire.HOLD);
+        // 앱이 뜻을 갖고 다시 쥐는 길: 놓으라고 한 뒤에 (사용자가 타일로 키보드를 다시 켰을 때처럼)
+        say(SEC, InputWire.RELEASE, InputWire.HOLD, BOTH);
         assertEquals(2, devices.heldCount());
     }
 
     @Test void 수식키는_키보드_여럿을_합쳐_본다() {
-        ExternalDevices.Identity second = new ExternalDevices.Identity("event9", ExternalDevices.BUS_BLUETOOTH, "Lab Keyboard 2", true, false, true);
+        ExternalDevices.Identity second = new ExternalDevices.Identity("event9", ExternalDevices.BUS_BLUETOOTH, "Lab Keyboard 2", true, false, true, "");
         devices.present.add(second);
         relay.attach(app, 0);
-        say(0, InputWire.HOLD);
+        say(0, InputWire.HOLD, BOTH);
         feed(KEYBOARD, SEC, KEY, RIGHT_CTRL, 1, KEY, ALT, 1);
         feed(second, SEC, KEY, SHIFT, 1);
         app.take();
         feed(second, SEC, KEY, K, 1);
-        assertEquals(0, devices.heldCount());
-        assertEquals(2, devices.openCount(), "키보드 둘만 지켜본다");
+        assertEquals(1, devices.heldCount(), "마우스만 쥔 채다");
+        assertFalse(devices.live(KEYBOARD).grabbed || devices.live(second).grabbed, "키보드 둘은 지켜보기만 한다");
+        assertEquals(3, devices.openCount());
     }
 
     @Test void 수식키가_다_눌리지_않으면_단축키가_아니다() {
@@ -387,7 +508,7 @@ class InputRelayTest {
     @Test void 키를_누른_채_부탁하면_뗄_때까지_독점을_미룬다() {
         queue(KEYBOARD).kernelDown = keys(A, CTRL);
         relay.attach(app, 0);
-        say(0, InputWire.HOLD);
+        say(0, InputWire.HOLD, BOTH);
         assertEquals(List.of("S0 0 0", "D0 2 +", "S1 2 1"), app.take());
         assertFalse(devices.live(KEYBOARD).grabbed);
         feed(KEYBOARD, SEC, KEY, A, 0, SYN, 0, 0);
@@ -402,7 +523,7 @@ class InputRelayTest {
         first.raced = records(24, KEY, A, 1, SYN, 0, 0);
         again.kernelDown = keys(A);
         relay.attach(app, 0);
-        say(0, InputWire.HOLD);
+        say(0, InputWire.HOLD, BOTH);
         assertTrue(first.closed, "안드로이드가 누름을 받은 장치를 쥐고 있지 않는다");
         assertFalse(again.grabbed);
         assertEquals(List.of("S0 0 0", "D0 2 +", "S1 2 1"), app.take(), "그 키는 보내지 않는다");
@@ -424,7 +545,7 @@ class InputRelayTest {
     @Test void 눌린_키를_읽지_못하면_사건으로만_따라간다() {
         queue(KEYBOARD).kernelDown = null;
         relay.attach(app, 0);
-        say(0, InputWire.HOLD);
+        say(0, InputWire.HOLD, BOTH);
         assertTrue(devices.live(KEYBOARD).grabbed, "모르면 없는 것으로 본다");
     }
 
@@ -433,7 +554,7 @@ class InputRelayTest {
         devices.unopenable.add("event8");
         queue(KEYBOARD).canGrab = false;
         relay.attach(app, 0);
-        say(0, InputWire.HOLD);
+        say(0, InputWire.HOLD, BOTH);
         assertEquals(1, devices.opened.size());
         assertTrue(devices.opened.get(0).closed, "독점하지 못한 장치는 열어 두지 않는다");
         assertEquals(List.of("S0 0 0", "S1 0 0"), app.take());
@@ -450,17 +571,17 @@ class InputRelayTest {
     @Test void 다시_부탁받으면_못_열던_장치도_바로_다시_해_본다() {
         devices.unopenable.add("event8");
         relay.attach(app, 0);
-        say(0, InputWire.HOLD);
+        say(0, InputWire.HOLD, BOTH);
         assertEquals(1, devices.heldCount());
         devices.unopenable.clear();
-        say(1, InputWire.RELEASE, InputWire.HOLD);
+        say(1, InputWire.RELEASE, InputWire.HOLD, BOTH);
         assertEquals(2, devices.heldCount());
     }
 
     @Test void 쥔_동안에는_틱이_장치를_다시_본다() {
         devices.present.remove(MOUSE);
         relay.attach(app, 0);
-        say(0, InputWire.HOLD);
+        say(0, InputWire.HOLD, BOTH);
         int scans = devices.scans;
         devices.present.add(MOUSE);
         relay.tick(InputRelay.RESCAN_NS - 1);
@@ -477,7 +598,7 @@ class InputRelayTest {
     @Test void 장치_목록을_읽지_못하면_아무_장치도_열지_않는다() {
         devices.readable = false;
         relay.attach(app, 0);
-        say(0, InputWire.HOLD);
+        say(0, InputWire.HOLD, BOTH);
         assertEquals(0, devices.opened.size());
         assertEquals(List.of("S0 0 0", "S1 0 0"), app.take(), "앱은 독점한 장치가 없다는 것을 안다");
         devices.readable = true;
@@ -496,7 +617,7 @@ class InputRelayTest {
     @Test void 쥔_동안_새로_꽂힌_장치를_독점하고_빠진_장치를_닫는다() {
         devices.present.remove(MOUSE);
         relay.attach(app, 0);
-        say(0, InputWire.HOLD);
+        say(0, InputWire.HOLD, BOTH);
         assertEquals(List.of("S0 0 0", "D0 1 +", "S1 1 1"), app.take());
         devices.present.add(MOUSE);
         relay.devicesChanged(SEC);
@@ -521,7 +642,7 @@ class InputRelayTest {
         held();
         FakeDevice old = devices.live(MOUSE);
         devices.present.remove(MOUSE);
-        devices.present.add(new ExternalDevices.Identity("event8", ExternalDevices.BUS_USB, "Other Keyboard", true, false, true));
+        devices.present.add(new ExternalDevices.Identity("event8", ExternalDevices.BUS_USB, "Other Keyboard", true, false, true, ""));
         relay.devicesChanged(SEC);
         assertTrue(old.closed);
         assertEquals(List.of("D1 2 -", "D1 1 +"), app.take(), "열린 수와 독점한 수가 같아 상태는 다시 보내지 않는다");
@@ -539,7 +660,7 @@ class InputRelayTest {
     @Test void 프로세스가_32비트면_기록이_16바이트다() {
         InputRelay narrow = new InputRelay(devices, 16);
         narrow.attach(app, 0);
-        narrow.command(new byte[]{InputWire.HOLD}, 1, 0);
+        narrow.command(new byte[]{InputWire.HOLD, BOTH}, 2, 0);
         app.take();
         devices.live(KEYBOARD).pending.add(records(16, KEY, A, 1, SYN, 0, 0));
         narrow.readable("event7", SEC);
