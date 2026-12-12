@@ -1,9 +1,15 @@
 package io.github.gjaku1031.pocketop.extension;
 
+import java.util.List;
 import java.util.Locale;
 
-/** 확장이 쓴 글을 다루는 규칙: 보이지 않는 글자로 이름을 꾸미지 못하게 한다 */
+/**
+ * 확장이 쓴 글을 사람에게 보일 때의 규칙 (규격 3.3, 8장). 확인창은 제작자가 적은 명령과 경로를 그대로 보여야 하는데,
+ * 글자에는 순서를 뒤집어 그리거나 아예 안 보이는 것이 있다. 그런 글자는 번호로 적는다.
+ */
 final class UntrustedText {
+    private static final String PLAIN = "_@%+=:,./~^-";
+
     private UntrustedText() { }
 
     /**
@@ -17,12 +23,62 @@ final class UntrustedText {
                 || c >= 0xFE00 && c <= 0xFE0F || c >= 0xE0000 && c <= 0xE0FFF;
     }
 
-    private static boolean space(int c) { return Character.isSpaceChar(c); }
+    /** 앞 글자에 덧그려지는 글자. 여럿이면 윗줄까지 덮는다 */
+    private static boolean mark(int c) {
+        int type = Character.getType(c);
+        return type == Character.NON_SPACING_MARK || type == Character.ENCLOSING_MARK;
+    }
+
+    /** 명령과 경로에서 번호로 적을 글자: 안 보이는 것, 보통 빈칸처럼 보이는 것, 옆의 글을 뒤집거나 덮는 것, 글꼴마다 달리 그려지는 것 */
+    private static boolean tricky(int c) {
+        int type = Character.getType(c);
+        byte way = Character.getDirectionality(c);
+        return invisible(c) || mark(c) || Character.isSpaceChar(c) && c != ' ' || type == Character.UNASSIGNED || type == Character.PRIVATE_USE
+                || way == Character.DIRECTIONALITY_RIGHT_TO_LEFT || way == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
+                || way == Character.DIRECTIONALITY_ARABIC_NUMBER;
+    }
+
+    /** 명령의 한 칸이나 경로 하나. 흔한 글자뿐이면 그대로, 아니면 따옴표로 묶어 어디까지가 한 칸인지 보인다 */
+    static String word(String s) {
+        boolean plain = !s.isEmpty();
+        StringBuilder b = new StringBuilder("\"");
+        for (int i = 0, c; i < s.length(); i += Character.charCount(c)) {
+            c = s.codePointAt(i);
+            if (!(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || PLAIN.indexOf(c) >= 0)) plain = false;
+            if (c == '"' || c == '\\') b.append('\\').append((char) c);
+            else if (c == '\n') b.append("\\n");
+            else if (c == '\t') b.append("\\t");
+            else if (tricky(c)) b.append("\\u{").append(Integer.toHexString(c)).append('}');
+            else b.appendCodePoint(c);
+        }
+        return plain ? s : b.append('"').toString();
+    }
+
+    /** 명령 (argv) 전부를 한 줄로 */
+    static String argv(List<String> argv) {
+        StringBuilder b = new StringBuilder();
+        for (String a : argv) b.append(b.length() == 0 ? "" : " ").append(word(a));
+        return b.toString();
+    }
+
+    /** 제작자가 지은 이름. 안 보이는 글자를 빼고, 다른 글의 차례를 바꾸지 못하게 가둔다. 남는 글자가 없으면 fallback */
+    static String name(String s, String fallback) {
+        StringBuilder b = new StringBuilder();
+        int marks = 0;
+        for (int i = 0, c; i < s.length(); i += Character.charCount(c)) {
+            c = s.codePointAt(i);
+            marks = mark(c) ? marks + 1 : 0;
+            if (invisible(c) || marks > 2) continue;
+            b.appendCodePoint(Character.isSpaceChar(c) ? ' ' : c);
+        }
+        String shown = b.toString().strip();
+        return shown.isEmpty() ? fallback : '⁨' + shown + '⁩';   // FSI … PDI
+    }
 
     /** 사람 눈에 앱의 이름으로 시작하는가 (규격 3.1). 보이지 않는 글자와 앞의 빈칸은 없는 것으로 친다 */
     static boolean startsWithAppName(String name) {
         StringBuilder b = new StringBuilder();
-        name.codePoints().filter(c -> !invisible(c)).dropWhile(UntrustedText::space).forEach(b::appendCodePoint);
+        name.codePoints().filter(c -> !invisible(c)).dropWhile(Character::isSpaceChar).forEach(b::appendCodePoint);
         return b.toString().toLowerCase(Locale.ROOT).startsWith("pocketop");
     }
 }

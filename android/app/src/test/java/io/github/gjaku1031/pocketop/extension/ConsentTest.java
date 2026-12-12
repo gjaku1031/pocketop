@@ -1,0 +1,146 @@
+package io.github.gjaku1031.pocketop.extension;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.text.TestTexts;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+
+/** 확인창은 manifest 에 적힌 권한과 명령을 빠짐없이 보인다 (규격 3.3) */
+class ConsentTest {
+    private static Map<String, List<String>> lines(Map<String, Object> json) {
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        for (DeckRequest.Group g : Consent.groups(Examples.manifest(json))) assertNull(out.put(g.title(), g.lines()), "같은 제목이 둘: " + g.title());
+        return out;
+    }
+
+    private static List<String> loud(Map<String, Object> json) {
+        return Consent.groups(Examples.manifest(json)).stream().filter(DeckRequest.Group::loud).map(DeckRequest.Group::title).toList();
+    }
+
+    @Test void 권한과_명령을_규격의_표_차례로_보인다() {
+        Map<String, List<String>> want = new LinkedHashMap<>();
+        want.put("apt 로 설치하는 패키지", List.of("openssh-client"));
+        want.put("쓰는 것", List.of("네트워크"));
+        want.put("홈 폴더의 파일", List.of("~/.ssh/config — 확장의 줄만 넣어요", "~/.bashrc — 확장의 줄만 넣어요"));
+        want.put("로그인할 때 자동으로 실행", List.of("~/.bashrc"));
+        want.put("자동으로 실행되는 명령", List.of("위젯 link, 보이는 동안 10초마다: pocketop-ssh status", "위젯 machine-load, 보이는 동안 30초마다: pocketop-ssh probe"));
+        want.put("누르거나 설정을 바꾸면 실행되는 명령", List.of("타일 machines: pocketop-ssh machines", "위젯 link: pocketop-ssh machines",
+                "위젯 machine-load: pocketop-ssh open-window", "설정 test 을(를) 누를 때: pocketop-ssh test-all"));
+        want.put("터미널에 더하는 명령", List.of("pocketop-ssh"));
+        Map<String, List<String>> got = lines(Examples.one("ssh"));
+        assertEquals(want, got);
+        assertEquals(List.copyOf(want.keySet()), List.copyOf(got.keySet()));
+        assertEquals(List.of("로그인할 때 자동으로 실행", "자동으로 실행되는 명령"), loud(Examples.one("ssh")));
+    }
+
+    @Test void 파일과_스크립트와_시작할_때_도는_명령() {
+        Map<String, List<String>> got = lines(Examples.one("starter-mac"));
+        assertEquals(List.of("/usr/share/plasma/desktoptheme/pocketop/ — 새로 만들어요"), got.get("시스템 파일"));
+        assertEquals("~/.config/plasmashellrc — 바꾸고, 지울 때 되돌려요", got.get("홈 폴더의 파일").get(1));
+        assertEquals(List.of("설치할 때: install.sh", "제거할 때: uninstall.sh", "설치·제거·되돌리기 뒤: reload.sh"), got.get("스크립트 실행"));
+        assertEquals(List.of("데스크탑이 뜰 때마다: starter-mac-apply check"), got.get("자동으로 실행되는 명령"));
+        assertEquals(List.of("설정 dock-autohide 을(를) 바꿀 때: starter-mac-apply dock", "설정 bar-height 을(를) 바꿀 때: starter-mac-apply bar"),
+                got.get("누르거나 설정을 바꾸면 실행되는 명령"));
+    }
+
+    @Test void 테마가_고치는_파일과_스크립트는_테마의_이름과_함께() {
+        Map<String, Object> json = Examples.set(Examples.one("theme-mac"), "/themes/0/desktop/files/-", "~/.config/autostart/x.desktop");
+        Map<String, List<String>> got = lines(json);
+        assertEquals("홈 폴더: ~/.config/kdeglobals", got.get("테마 ⁨mac 밝게⁩ 을(를) 입힐 때 바꾸는 파일").get(0));
+        assertEquals(List.of("입힐 때: theme/apply.sh", "풀고 나서: theme/reload.sh"), got.get("테마 ⁨mac 밝게⁩ 을(를) 입히고 풀 때 스크립트 실행"));
+        assertEquals(List.of("~/.config/autostart/x.desktop"), got.get("로그인할 때 자동으로 실행"));
+    }
+
+    @Test void 모니터_앱과_앱_기능과_저장소_밖_패키지() {
+        Map<String, List<String>> got = lines(Examples.one("tiles"));
+        assertEquals(List.of("타일 note: hello-note add", "타일 top: htop", "타일 term: foot --fullscreen", "타일 term (데스크탑이 떠 있을 때): foot"),
+                got.get("누르거나 설정을 바꾸면 실행되는 명령"));
+        assertEquals(List.of("game-streaming"), got.get("켜는 앱 기능"));
+        assertEquals(List.of("ghostty"), got.get("스크립트가 설치하는 패키지 (우분투 저장소 밖)"));
+    }
+
+    @Test void 받을_크기와_서비스() {
+        Map<String, List<String>> got = lines(Examples.one("wallpaper"));
+        assertEquals(List.of("dunes.jpg (2.5 MB) https://example.com/pocketop-wallpapers/releases/download/v1.0.0/dunes.jpg",
+                "harbour.jpg (3.0 MB) https://example.com/pocketop-wallpapers/releases/download/v1.0.0/harbour.jpg"), got.get("받을 파일 (모두 5.5 MB)"));
+        assertEquals(List.of("우분투가 켜져 있는 동안: wallpaper-rotate"), got.get("자동으로 실행되는 명령"));
+    }
+
+    @Test void 저절로_도는_자리와_apt_저장소는_품는_폴더로_적어도_드러난다() {
+        for (String path : List.of("/etc/profile.d/x.sh", "/etc/profile.d/", "/etc/xdg/", "~/.config/fish/conf.d/a.fish", "~/.profile", "/etc/ld.so.preload"))
+            assertTrue(lines(file(path)).containsKey("로그인할 때 자동으로 실행"), path);
+        for (String path : List.of("/etc/apt/sources.list.d/a.list", "/etc/apt/keyrings/a.gpg", "/etc/apt/trusted.gpg.d/"))
+            assertTrue(lines(file(path)).containsKey("apt 저장소 추가"), path);
+        Map<String, List<String>> plain = lines(file("/etc/profile-x"));
+        assertFalse(plain.containsKey("로그인할 때 자동으로 실행") || plain.containsKey("apt 저장소 추가"));
+    }
+
+    private static Map<String, Object> file(String path) {
+        Map<String, Object> json = Examples.remove(Examples.one("widgets"), "/widgets");
+        return Examples.set(json, "/permissions/files", Examples.array(Examples.object("path", path)));
+    }
+
+    /** 스키마에 명령이나 스크립트를 적는 자리가 늘면 확인창에도 늘려야 한다. 여기가 어긋나면 Consent 부터 고친다 */
+    @Test void 스키마에서_명령을_적는_자리는_모두_알고_있다() {
+        TreeSet<String> argv = new TreeSet<>(), scripts = new TreeSet<>();
+        refs(Examples.json("extension-v1.schema.json"), "", "#/$defs/argv", argv);
+        refs(Examples.json("extension-v1.schema.json"), "", "#/$defs/bundlePath", scripts);
+        assertEquals(List.of("action.guest", "action.monitor.cmd", "action.monitor.desktop", "action.terminal", "services.cmd", "setting.apply",
+                "setting.run", "startup.cmd", "widgets.source.cmd"), List.copyOf(argv));
+        assertEquals(List.of("install", "reload", "themes.desktop.apply", "themes.desktop.revert", "uninstall"), List.copyOf(scripts));
+    }
+
+    private static void refs(Object node, String at, String ref, TreeSet<String> out) {
+        if (node instanceof List<?> l) for (Object sub : l) refs(sub, at, ref, out);
+        if (!(node instanceof Map<?, ?> m)) return;
+        if (ref.equals(m.get("$ref"))) out.add(at);
+        for (Map.Entry<?, ?> e : m.entrySet()) {
+            boolean names = e.getKey().equals("properties") || e.getKey().equals("$defs");
+            if (names) for (Map.Entry<?, ?> f : ((Map<?, ?>) e.getValue()).entrySet()) refs(f.getValue(), at.isEmpty() ? "" + f.getKey() : at + "." + f.getKey(), ref, out);
+            else refs(e.getValue(), at, ref, out);
+        }
+    }
+
+    @Test void 제작자가_쓴_설명은_넣지_않는다() {
+        for (Map<String, Object> json : Examples.all().values()) {
+            DeckRequest r = Consent.request(Examples.manifest(json), Origin.OFFICIAL);
+            String all = r.body() + r.list();
+            List<String> written = new ArrayList<>();
+            for (String field : List.of("summary", "description")) for (Object t : Manifest.map(json.get(field)).values()) written.add((String) t);
+            written.add((String) Manifest.map(json.get("author")).get("name"));
+            for (String t : written) assertFalse(all.contains(t), t);
+        }
+    }
+
+    @Test void 확인_안_된_확장은_경고와_소유자를_보인다() {
+        Manifest m = Examples.manifest(Examples.one("widgets"));
+        DeckRequest official = Consent.request(m, Origin.OFFICIAL), community = Consent.request(m, Origin.repository("example")), file = Consent.request(m, Origin.FILE);
+        assertEquals(DeckRequest.Kind.APPROVE, official.kind());
+        assertEquals("확장 ⁨위젯 예제⁩ 을(를) 설치할까요?", official.title());
+        assertEquals("example.hello-widgets · 1.0.0", official.body());
+        assertNull(official.list().warning());
+        assertTrue(community.list().warning().startsWith("확인 안 됨") && community.list().warning().endsWith("저장소 소유자: example"));
+        assertTrue(community.body().endsWith(community.list().warning()), "생체 확인 창과 모니터에도");
+        assertTrue(file.list().warning().startsWith("확인 안 됨"));
+        for (DeckRequest r : List.of(official, community, file)) assertTrue(r.list().always().contains("모든 권한") && r.list().always().contains("폰 셸"));
+    }
+
+    @Test void 기기_언어가_영어면_한글이_없다() {
+        TestTexts.use("en");
+        for (Map<String, Object> json : Examples.all().values()) {
+            String all = Consent.request(Examples.manifest(json), Origin.repository("example")).toString();
+            assertFalse(all.matches("(?s).*[ㄱ-ㅎㅏ-ㅣ가-힣].*"), all);
+        }
+    }
+}
