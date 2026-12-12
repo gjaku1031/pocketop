@@ -16,7 +16,9 @@ mode=${1:-}; [ $# -eq 0 ] || shift
 case $mode in install|download) ;; *) usage ;; esac
 apk=; branch=
 case ${1:-} in
-  --apk) [ "$mode" = install ] && [ $# -eq 2 ] || usage; apk=$2; [ -f "$apk" ] || die "파일이 없음: $apk" ;;
+  --apk)
+    if [ "$mode" != install ] || [ $# -ne 2 ]; then usage; fi
+    apk=$2; [ -f "$apk" ] || die "파일이 없음: $apk" ;;
   -*) usage ;;
   *) [ $# -le 1 ] || usage; branch=${1:-$(git -C "$root" rev-parse --abbrev-ref HEAD)} ;;
 esac
