@@ -11,7 +11,7 @@ import java.util.List;
 /** 모니터 요약 (#464): ⓘ 모니터 타일 부제와 모니터 정보 페이지 */
 class MonitorSummaryTest {
     private static MonitorSummary dell(double hz) {
-        return new MonitorSummary("DELL S2725DC", 2560, 1440, hz, List.of(60, 120), 16, PacesetterStatus.APPLIED, null);
+        return new MonitorSummary("DELL S2725DC", 2560, 1440, hz, List.of(60, 120), 120, 16, PacesetterStatus.APPLIED, null);
     }
 
     @Test void 부제는_이름_앞_낱말과_도는_주사율() {
@@ -30,7 +30,7 @@ class MonitorSummaryTest {
     }
 
     @Test void 모니터가_없으면_상태와_이름_없음() {
-        MonitorSummary none = new MonitorSummary(null, 0, 0, 0, List.of(), 28, PacesetterStatus.NO_MONITOR, "외부 모니터 없음");
+        MonitorSummary none = new MonitorSummary(null, 0, 0, 0, List.of(), 120, 28, PacesetterStatus.NO_MONITOR, "외부 모니터 없음");
         assertEquals(List.of(
                 new MonitorSummary.Row("상태", "외부 모니터 없음", MonitorSummary.Row.Kind.PROBLEM),
                 new MonitorSummary.Row("이름", "없음"),
@@ -40,7 +40,7 @@ class MonitorSummaryTest {
 
     @Test void 상태_줄은_문제_글_주사율_줄은_목록_창_나머지는_보통_줄() {
         // 그리는 쪽이 줄 이름 글을 견주지 않고 종류로 고른다: 문제 글은 주황, 주사율 줄은 누르면 주사율 목록 창 (#474)
-        MonitorSummary m = new MonitorSummary("DELL S2725DC", 2560, 1440, 120, List.of(60, 120), 16, PacesetterStatus.APPLIED, "모니터 깨어나는 중");
+        MonitorSummary m = new MonitorSummary("DELL S2725DC", 2560, 1440, 120, List.of(60, 120), 120, 16, PacesetterStatus.APPLIED, "모니터 깨어나는 중");
         List<MonitorSummary.Row.Kind> kinds = new java.util.ArrayList<>();
         for (MonitorSummary.Row r : m.rows()) kinds.add(r.kind());
         assertEquals(List.of(MonitorSummary.Row.Kind.PROBLEM, MonitorSummary.Row.Kind.PLAIN, MonitorSummary.Row.Kind.PLAIN,
@@ -51,14 +51,45 @@ class MonitorSummaryTest {
         assertEquals(new MonitorSummary.Row("주사율", "—", MonitorSummary.Row.Kind.RATES), dell(0).rows().get(2));
     }
 
-    @Test void 주사율_목록은_걸_수_있는_것과_지금_것_표시() {
-        assertEquals(List.of(new MonitorSummary.Rate("60Hz", false), new MonitorSummary.Rate("120Hz", true)), dell(119.998).rateList());
-        assertEquals(List.of(new MonitorSummary.Rate("60Hz", false), new MonitorSummary.Rate("120Hz", false)), dell(0).rateList(),
-                "도는 주사율을 모르면 표시 없음");
-        assertEquals(List.of(new MonitorSummary.Rate("60Hz", false), new MonitorSummary.Rate("120Hz", false), new MonitorSummary.Rate("144Hz", true)),
-                new MonitorSummary("X", 1, 1, 144, List.of(60, 120), 16, PacesetterStatus.APPLIED, null).rateList(),
+    private static MonitorSummary monitor(double hz, List<Integer> rates, int picked) {
+        return new MonitorSummary("X", 1920, 1080, hz, rates, picked, 16, PacesetterStatus.APPLIED, null);
+    }
+
+    private static MonitorSummary.Rate rate(int hz, boolean current, boolean picked) { return new MonitorSummary.Rate(hz, current, picked); }
+
+    private static String rateRow(MonitorSummary m) {
+        return m.rows().stream().filter(r -> r.kind() == MonitorSummary.Row.Kind.RATES).findFirst().orElseThrow().value();
+    }
+
+    @Test void 주사율_목록은_모니터가_알리는_것과_지금_것_고른_것_표시() {
+        assertEquals(List.of(rate(60, false, false), rate(120, true, true)), dell(119.998).rateList());
+        assertEquals(List.of(rate(60, false, false), rate(120, false, true)), dell(0).rateList(), "도는 주사율을 모르면 지금 표시 없음");
+        assertEquals(List.of(rate(60, false, false), rate(120, false, true), rate(144, true, false)), monitor(144, List.of(60, 120), 120).rateList(),
                 "도는 주사율이 모드에 없으면 (F-39 처럼 모드가 낮게 알려도) 그 값을 끼워 표시");
+        assertEquals(List.of(rate(60, true, false)), monitor(60, List.of(60), 120).rateList(), "고른 값이 모니터에 없으면 끼우지 않는다");
         assertEquals(List.of(), MonitorSummary.NONE.rateList());
+        assertEquals("60Hz", rate(60, false, false).text());
+    }
+
+    @Test void 고른_주사율이_도는_것과_다르면_줄에_같이_보인다() {
+        assertEquals("120Hz · 고른 값 60Hz", rateRow(monitor(120, List.of(60, 120), 60)), "다음에 꽂을 때 걸린다");
+        assertEquals("—", rateRow(monitor(0, List.of(60, 120), 60)), "도는 값을 재는 중");
+        assertEquals("120Hz", rateRow(monitor(119.998, List.of(60, 120), 120)));
+        assertEquals("60Hz", rateRow(monitor(60, List.of(60), 120)), "기본값 120 이 없는 모니터에서는 적지 않는다");
+        assertEquals("60Hz", rateRow(monitor(60, List.of(60, 120), 0)), "이 폰에서 고를 수 없다");
+    }
+
+    @Test void 모니터에_없는_값을_골랐는지_안다() {
+        assertEquals(true, monitor(60, List.of(60), 120).pickMissing());
+        assertEquals(false, monitor(60, List.of(60, 120), 120).pickMissing());
+        assertEquals(false, monitor(144, List.of(60), 144).pickMissing(), "목록에 없어도 지금 그렇게 돈다");
+        assertEquals(false, monitor(60, List.of(60), 0).pickMissing(), "고를 수 없는 폰");
+        assertEquals(false, monitor(60, List.of(60), 0).canPick());
+    }
+
+    @Test void 설정이_받는_범위만_고를_수_있다() {
+        assertEquals(false, rate(24, false, false).settable());
+        for (int hz : new int[]{30, 50, 60, 75, 144, 240}) assertEquals(true, rate(hz, false, false).settable(), hz + "Hz");
     }
 
     @Test void 걸_수_있는_주사율은_지금_해상도의_모드와_대체_주사율() {

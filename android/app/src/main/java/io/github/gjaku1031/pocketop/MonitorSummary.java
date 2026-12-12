@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
@@ -18,11 +19,12 @@ import java.util.TreeSet;
  * @param height        지금 모드의 세로 px
  * @param hz            도는 주사율 (#270 {@code ActualRefresh.hz}): Display 모드 값은 120Hz 로 도는 모니터를 60Hz 로 알린다 (F-39). 모르면 0
  * @param rates         걸 수 있는 주사율 (지금 해상도의 모드와 그 대체 주사율, 정수 Hz, 오름차순)
+ * @param picked        고른 주사율 (설정 {@code monitorHz}, 다음에 꽂을 때 건다). 이 폰에서 고를 수 없으면 0 (능력표)
  * @param phoneTextSize 폰 터미널 글자 크기 px (설정 {@code phoneTextSize}: 모니터 값이 아니라 이름을 바로 써서 보인다)
  * @param pacer         기준 화면 상태
  * @param problem       모니터 상태 글 ('외부 모니터 없음'·'모니터 깨어나는 중' 등, 모니터 상태 창이 띄우는 것). 문제가 없으면 null
  */
-record MonitorSummary(String name, int width, int height, double hz, List<Integer> rates, int phoneTextSize,
+record MonitorSummary(String name, int width, int height, double hz, List<Integer> rates, int picked, int phoneTextSize,
                       PacesetterStatus pacer, String problem) {
     /**
      * 모니터 정보 페이지의 한 줄. 그리는 쪽은 줄 이름 글이 아니라 종류로 고른다: 문제 글(상태)은 주황, 주사율 줄은 누르면 주사율 목록 창 (#474)
@@ -33,14 +35,19 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
         Row(String label, String value) { this(label, value, Kind.PLAIN); }
     }
 
-    /** 주사율 목록 창의 한 줄 (#474): '120Hz', 지금 도는 것이면 current */
-    record Rate(String text, boolean current) { }
+    /** 주사율 목록 창의 한 줄 (#474): 지금 도는 것이면 current, 고른 것이면 picked (#31) */
+    record Rate(int hz, boolean current, boolean picked) {
+        String text() { return hz + "Hz"; }
+
+        /** 설정에 넣을 수 있는 값인가. TV 가 알리는 24Hz 같은 것은 범위 밖이라 보이기만 한다 */
+        boolean settable() { return ((DeckSettings.Choice) DeckSettings.item(DeckSettings.MONITOR_HZ)).pick(String.valueOf(hz)) != null; }
+    }
 
     /** 모니터 정보 페이지에서 누르면 주사율 목록 창을 띄우는 줄 (#474), 그 창의 제목 */
     static String rateLabel() { return Texts.get(R.string.monitor_rate); }
 
     /** 모니터를 아직 모를 때 (묶음의 기본값) */
-    static final MonitorSummary NONE = new MonitorSummary(null, 0, 0, 0, List.of(), 0, PacesetterStatus.NO_MONITOR, null);
+    static final MonitorSummary NONE = new MonitorSummary(null, 0, 0, 0, List.of(), 0, 0, PacesetterStatus.NO_MONITOR, null);
 
     MonitorSummary {
         rates = List.copyOf(rates);
@@ -61,7 +68,7 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
     }
 
     /**
-     * 모니터 정보 페이지의 줄 (사용자 12-09): 상태(문제가 있을 때만), 이름, 해상도, 주사율(도는 값 '120Hz' 만, 누르면 목록 #474), 폰 터미널 글자 크기, 기준 화면.
+     * 모니터 정보 페이지의 줄 (사용자 12-09): 상태(문제가 있을 때만), 이름, 해상도, 주사율(도는 값, 누르면 목록 #474. 고른 것이 도는 것과 다르면 같이 #31), 폰 터미널 글자 크기, 기준 화면.
      * 모니터가 없으면 이름 '없음' 과 글자 크기·기준 화면만
      */
     List<Row> rows() {
@@ -70,15 +77,28 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
         out.add(new Row(Texts.get(R.string.monitor_name), connected() ? name : Texts.get(R.string.monitor_none)));
         if (connected()) {
             out.add(new Row(Texts.get(R.string.monitor_resolution), width > 0 && height > 0 ? width + "×" + height : "—"));
-            out.add(new Row(rateLabel(), hz > 0 ? hzText(hz) : "—", Row.Kind.RATES));
+            out.add(new Row(rateLabel(), rateText(), Row.Kind.RATES));
         }
         out.add(new Row(Texts.get(R.string.monitor_phone_text), phoneTextSize + "px"));
         out.add(new Row(Texts.get(R.string.monitor_pacesetter), pacer.sub()));
         return out;
     }
 
+    /** 고른 값은 다음에 꽂을 때 걸리므로, 고른 뒤 무엇이 바뀌었는지 여기서 보인다. 이 모니터에 없는 값(기본 120 과 60Hz 모니터)은 걸리지 않아 적지 않는다 */
+    private String rateText() {
+        if (hz <= 0) return "—";   // 재는 중: 다 재면 고른 값과 견준다
+        String now = hzText(hz);
+        return picked == Math.round(hz) || !rates.contains(picked) ? now : Texts.get(R.string.monitor_rate_picked, now, picked + "Hz");
+    }
+
+    /** 이 폰에서 주사율을 고를 수 있다 */
+    boolean canPick() { return picked > 0; }
+
+    /** 고른 주사율을 이 모니터가 알리지 않는다: 꽂힌 그대로 돈다 */
+    boolean pickMissing() { return canPick() && rateList().stream().noneMatch(Rate::picked); }
+
     /**
-     * 주사율 목록 창 (#474, 보기만): 걸 수 있는 주사율을 오름차순으로, 지금 도는 것(정수로 반올림해 같은 것)에 표시.
+     * 주사율 목록 창 (#474): 걸 수 있는 주사율을 오름차순으로, 지금 도는 것(정수로 반올림해 같은 것)에 표시.
      * 도는 값이 목록에 없으면 (Display 모드가 낮게 알리는 F-39) 그 값을 끼워 표시한다. 도는 값을 모르면 표시 없음
      */
     List<Rate> rateList() {
@@ -86,7 +106,7 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
         long cur = hz > 0 ? Math.round(hz) : -1;
         if (cur > 0) all.add((int) cur);
         List<Rate> out = new ArrayList<>();
-        for (int r : all) out.add(new Rate(r + "Hz", r == cur));
+        for (int r : all) out.add(new Rate(r, r == cur, r == picked));
         return out;
     }
 

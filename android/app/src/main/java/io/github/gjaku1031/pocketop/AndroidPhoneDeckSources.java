@@ -92,7 +92,9 @@ final class AndroidPhoneDeckSources {
                 PhoneDeckGather.readOnly(() -> session.apps().desktopFailed()),
                 // 설정 반영 표를 거친 바뀜 (MCP·폰 타일·디버그·폰 터미널의 Ctrl +/− 글자 크기, #459). 키와 상관없이 다시 그린다
                 source(() -> new PhoneDeckGather.Settings(act.settings.micDevice(), act.settings.camera(),
-                        act.settings.getString(DeckSettings.CAMERA_ORIENTATION), act.settings.phoneTextSize(), act.settings.homeTiles()), c -> {
+                        act.settings.getString(DeckSettings.CAMERA_ORIENTATION), act.settings.phoneTextSize(),
+                        io.github.gjaku1031.pocketop.capability.Capabilities.of(act).unsupported(DeckSettings.MONITOR_HZ) == null ? act.settings.monitorHz() : 0,
+                        act.settings.homeTiles()), c -> {
                     Consumer<String> o = key -> c.run();
                     SettingEffects.of(act).addObserver(o);
                     return () -> SettingEffects.of(act).removeObserver(o);

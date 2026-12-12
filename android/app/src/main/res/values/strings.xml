@@ -646,6 +646,9 @@
 
     <!-- 모니터 정보 페이지 (MonitorSummary)와 모니터 상태 글 (DeckActivity) -->
     <string name="monitor_rate">Refresh rate</string>
+    <string name="monitor_rate_picked">%1$s · picked %2$s</string>
+    <string name="monitor_rate_note">Changes the next time you plug the monitor in. Anything other than 60Hz needs wireless debugging.</string>
+    <string name="monitor_rate_missing">This monitor doesn’t offer the %1$s you picked, so it runs as connected.</string>
     <string name="monitor_state">Status</string>
     <string name="monitor_name">Name</string>
     <string name="monitor_resolution">Resolution</string>

@@ -63,10 +63,10 @@ class SettingsPageTest {
         assertEquals("4.00", SettingsPage.step(DeckSettings.MOUSE_SPEED, 1, values(Map.of(DeckSettings.MOUSE_SPEED, 4.0f), false, false)).get("value"));
     }
 
-    /** 설정 항목마다 사람이 바꿀 화면이 있어야 한다 (#31). 여기 적은 것은 다른 화면에 있거나 아직 정하지 않았다 */
+    /** 설정 항목마다 사람이 바꿀 화면이 있어야 한다 (#31). 여기 적은 것은 다른 화면에 있다 */
     @Test void 설정_화면에_없는_항목은_까닭이_있다() {
         java.util.Set<String> elsewhere = java.util.Set.of(DeckSettings.CAMERA_FACING, DeckSettings.CAMERA_ORIENTATION, DeckSettings.MIC_DEVICE,   // 데스크탑 페이지의 타일
-                DeckSettings.MONITOR_HZ);   // 모니터 설정은 ⓘ 모니터 타일의 것이고, 거기는 보기만 한다
+                DeckSettings.MONITOR_HZ);   // ⓘ 모니터 페이지의 주사율 줄
         Values v = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, false, List.of(), PacesetterStatus.APPLIED));
         for (DeckSettings.Item i : DeckSettings.ITEMS) assertEquals(!elsewhere.contains(i.key), row(i.key, v) != null, i.key);
     }

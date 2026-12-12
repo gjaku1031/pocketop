@@ -646,6 +646,9 @@
 
     <!-- 모니터 정보 페이지 (MonitorSummary)와 모니터 상태 글 (DeckActivity) -->
     <string name="monitor_rate">주사율</string>
+    <string name="monitor_rate_picked">%1$s · 고른 값 %2$s</string>
+    <string name="monitor_rate_note">다음에 모니터를 꽂을 때부터 바뀌어요. 60Hz 가 아니면 무선 디버깅을 써야 걸려요.</string>
+    <string name="monitor_rate_missing">고른 %1$s 는 이 모니터에 없어 꽂힌 그대로 써요.</string>
     <string name="monitor_state">상태</string>
     <string name="monitor_name">이름</string>
     <string name="monitor_resolution">해상도</string>

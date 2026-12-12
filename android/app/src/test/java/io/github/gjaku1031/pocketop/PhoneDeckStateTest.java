@@ -33,7 +33,7 @@ class PhoneDeckStateTest {
     }
 
     private static MonitorSummary dell(double hz) {
-        return new MonitorSummary("DELL S2725DC", 2560, 1440, hz, List.of(60, 120), 16,
+        return new MonitorSummary("DELL S2725DC", 2560, 1440, hz, List.of(60, 120), 120, 16,
                 io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, null);
     }
 

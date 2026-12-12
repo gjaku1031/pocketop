@@ -59,8 +59,8 @@ final class PhoneDeckGather {
     record Capture(boolean mouse, boolean keyboard) { }
     /** 문라이트: 홈 타일 부제, 와이파이 쉼 (#305), VPN 탓 손실 (#64) */
     record Moonlight(String label, boolean wifiNap, boolean napMobileData, boolean vpnLoss) { }
-    /** 폰 덱이 읽는 설정: 고른 마이크·카메라·가로세로, 폰 터미널 글자 크기 (모니터 정보 페이지), 홈 타일의 자리 */
-    record Settings(String mic, String camera, String orientation, int phoneTextSize, String homeTiles) { }
+    /** 폰 덱이 읽는 설정: 고른 마이크·카메라·가로세로, 폰 터미널 글자 크기와 고른 주사율 (모니터 정보 페이지, 주사율은 이 폰에서 안 되면 0), 홈 타일의 자리 */
+    record Settings(String mic, String camera, String orientation, int phoneTextSize, int monitorHz, String homeTiles) { }
     /** 소리 출력: 고른 것("auto" 또는 장치 열쇠), 지금 실제로 나가는 곳의 이름(null = 시스템 기본), 고를 장치 (같은 열쇠는 하나만) */
     record Audio(String target, String now, List<PhoneDeckState.Output> outputs) { }
     /** 모니터 (Display): 이름·해상도·걸 수 있는 주사율. 모니터가 없으면 원천이 null 을 낸다 */
@@ -195,8 +195,8 @@ final class PhoneDeckGather {
 
     private MonitorSummary monitor(Pacer pacer, Settings settings) {
         Display d = src.display.read();
-        if (d == null) return new MonitorSummary(null, 0, 0, 0, List.of(), settings.phoneTextSize(), pacer.status(), monitorProblem);
-        return new MonitorSummary(d.name(), d.width(), d.height(), src.refreshHz.read(), d.rates(), settings.phoneTextSize(),
+        if (d == null) return new MonitorSummary(null, 0, 0, 0, List.of(), settings.monitorHz(), settings.phoneTextSize(), pacer.status(), monitorProblem);
+        return new MonitorSummary(d.name(), d.width(), d.height(), src.refreshHz.read(), d.rates(), settings.monitorHz(), settings.phoneTextSize(),
                 pacer.status(), monitorProblem);
     }
 }

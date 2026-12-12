@@ -60,17 +60,14 @@ class PhoneDeck implements TileGrid.Listener {
     private final SettingsView settingsView;
     private final ScrollView licensesScroll, licenseScroll;
     private Legal.Doc license;
-    /** 설정의 고를 것 창 */
+    /** 고르기 창: 설정의 고를 것, 모니터 정보 페이지의 주사율 목록 (#474). 바깥을 누르면 닫힌다 */
     private final FrameLayout pickPopup;
     private final LinearLayout pickRows;
     private final TextView pickTitle;
     /** 모니터 상태 창 (#464 결정 9): 바깥을 누르면 닫힌다. 창 글 */
     private final FrameLayout popup;
-    private final TextView popupText, popupTitle, rateTitle;
+    private final TextView popupText, popupTitle;
     private final MonitorStatusPopup popupRule = new MonitorStatusPopup();
-    /** 주사율 목록 창 (#474): 모니터 정보 페이지의 주사율 줄을 누르면. 보기만, 바깥을 누르면 닫힌다. 그 안의 줄들 */
-    private final FrameLayout ratePopup;
-    private final LinearLayout rateRows;
     /** 문라이트 페이지 (#229) */
     final MoonlightPage moonPage;
     // 오른쪽 1/3 고정 칸: 시계·배터리(#464), 폰 사용량(#283)
@@ -212,15 +209,7 @@ class PhoneDeck implements TileGrid.Listener {
         moonBox.addView(moonPage.view, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         pages.addView(moonBox, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-        // 주사율 목록 창 (#474): 같은 모양, 줄은 띄울 때마다 지금 모니터 요약으로 채운다. 모니터 상태 창보다 먼저 달아 상태 창이 위에 뜨게
-        LinearLayout rateCard = overlayCard(MonitorSummary.rateLabel());
-        rateTitle = (TextView) rateCard.getChildAt(0);
-        rateRows = new LinearLayout(act);
-        rateRows.setOrientation(LinearLayout.VERTICAL);
-        rateRows.setPadding(0, 8, 0, 0);
-        rateCard.addView(rateRows);
-        ratePopup = overlay(rateCard, this::closeRates);
-        // 모니터 상태 창 (#464 결정 9): 폰 덱 전체를 흐리게 덮고 가운데 카드. 바깥(흐린 곳)을 누르면 닫힌다 (#474: 안내 글 없이)
+        // 고르기 창: 설정의 고를 것, 주사율 목록 (#474). 줄은 띄울 때마다 채운다. 모니터 상태 창보다 먼저 달아 상태 창이 위에 뜨게
         LinearLayout pickCard = overlayCard("");
         pickTitle = (TextView) pickCard.getChildAt(0);
         pickRows = SettingsView.column(act);
@@ -229,6 +218,7 @@ class PhoneDeck implements TileGrid.Listener {
         pickScroll.addView(pickRows);
         pickCard.addView(pickScroll, new LinearLayout.LayoutParams(Math.round(260 * act.getResources().getDisplayMetrics().density), LinearLayout.LayoutParams.WRAP_CONTENT));
         pickPopup = overlay(pickCard, this::closePick);
+        // 모니터 상태 창 (#464 결정 9): 폰 덱 전체를 흐리게 덮고 가운데 카드. 바깥(흐린 곳)을 누르면 닫힌다 (#474: 안내 글 없이)
         LinearLayout card = overlayCard(MonitorSummary.title());
         popupTitle = (TextView) card.getChildAt(0);
         popupText = label("", 20, TileGrid.WARN, true);
@@ -253,7 +243,7 @@ class PhoneDeck implements TileGrid.Listener {
         return g;
     }
 
-    /** 창 카드 (모니터 상태 창·주사율 목록 창): 둥근 타일색, 맨 위에 작은 제목. 카드 안을 눌러도 창이 닫히지 않는다 */
+    /** 창 카드 (모니터 상태 창·고르기 창): 둥근 타일색, 맨 위에 작은 제목. 카드 안을 눌러도 창이 닫히지 않는다 */
     private LinearLayout overlayCard(String title) {
         LinearLayout card = new LinearLayout(act);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -329,10 +319,9 @@ class PhoneDeck implements TileGrid.Listener {
         if (to != null) show(to);
     }
 
-    /** 뒤로 키: 모니터 상태 창·주사율 목록 창이 떠 있으면 창부터 닫는다 */
+    /** 뒤로 키: 모니터 상태 창·고르기 창이 떠 있으면 창부터 닫는다 */
     boolean onBackKey() {
         if (popup.getVisibility() == View.VISIBLE) { closePopup(); return true; }
-        if (ratePopup.getVisibility() == View.VISIBLE) { closeRates(); return true; }
         if (pickPopup.getVisibility() == View.VISIBLE) { closePick(); return true; }
         if (tiles.back() == null) return false;
         back();
@@ -660,7 +649,6 @@ class PhoneDeck implements TileGrid.Listener {
     void relabel() {
         title.setText(PhoneDeckTiles.title(tiles.page()));
         popupTitle.setText(MonitorSummary.title());
-        rateTitle.setText(MonitorSummary.rateLabel());
         drawn.renewAudio();
         if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES) show(tiles.page());
     }
@@ -855,33 +843,35 @@ class PhoneDeck implements TileGrid.Listener {
     }
 
     /**
-     * 주사율 목록 창을 띄운다 (#474, 주사율 줄 누름·디버그 {@code gui "monitor rates"}): 지금 모니터 요약의 걸 수 있는 주사율,
-     * 도는 것은 초록 굵은 글에 '· 지금'. 보기만 한다 (골라 바꾸지 않음, 사용자 12-09). 답 = 보인 목록 한 줄
+     * 주사율 목록 창을 띄운다 (#474, 주사율 줄 누름·디버그 {@code gui "monitor rates"}): 모니터가 알리는 주사율, 도는 것에 '· 지금'.
+     * 누르면 다음에 꽂을 때 걸 값으로 고른다 (#31). 고를 수 없는 폰에서는 까닭과 함께 보기만 한다. 답 = 보인 목록 한 줄
      */
     String showRates() {
-        List<MonitorSummary.Rate> rates = gather.monitor().rateList();   // 묶음과 같은 모니터 요약
-        rateRows.removeAllViews();
+        MonitorSummary m = gather.monitor();   // 묶음과 같은 모니터 요약
+        String why = io.github.gjaku1031.pocketop.capability.Capabilities.of(act).unsupported(DeckSettings.MONITOR_HZ);
+        List<String> notes = new java.util.ArrayList<>();
+        notes.add(m.canPick() ? Texts.get(R.string.monitor_rate_note) : Texts.get(R.string.capability_setting_unsupported, why == null ? "" : why));
+        if (m.pickMissing()) notes.add(Texts.get(R.string.monitor_rate_missing, act.settings.monitorHz() + "Hz"));
+        pickTitle.setText(MonitorSummary.rateLabel());
+        pickRows.removeAllViews();
+        for (String n : notes) pickRows.addView(SettingsView.text(act, n, 15, TileGrid.SUB, false), SettingsView.gap(act));
         StringBuilder b = new StringBuilder();
-        for (MonitorSummary.Rate r : rates) {
-            TextView t = label(r.current() ? Texts.get(R.string.deck_rate_now, r.text()) : r.text(), 20, r.current() ? TileGrid.ON : TileGrid.TEXT, r.current());
-            t.setPadding(0, 8, 0, 8);
-            rateRows.addView(t);
-            b.append(b.length() > 0 ? " " : "").append(r.current() ? "[" + r.text() + "]" : r.text());
+        for (MonitorSummary.Rate r : m.rateList()) {
+            String name = r.current() ? Texts.get(R.string.deck_rate_now, r.text()) : r.text();
+            boolean pick = m.canPick() && r.settable();
+            TextView t = SettingsView.text(act, pick ? (r.picked() ? "● " : "○ ") + name : name, 17, (m.canPick() ? r.picked() : r.current()) ? TileGrid.ON : TileGrid.TEXT, true);
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            if (pick) SettingsView.press(act, t, TileGrid.TILE, () -> {
+                closePick();
+                command(SettingsPage.SET, () -> SettingsPage.set(DeckSettings.MONITOR_HZ, String.valueOf(r.hz())));
+            });
+            pickRows.addView(t, SettingsView.gap(act));
+            b.append(b.length() > 0 ? " " : "").append(r.current() ? "[" + r.text() + "]" : r.text()).append(r.picked() ? "*" : "");
         }
-        if (rates.isEmpty()) {
-            rateRows.addView(label("—", 20, TileGrid.SUB, false));
-            b.append("—");
-        }
-        ratePopup.setVisibility(View.VISIBLE);
-        @NotShown("디버그 인텐트의 답") String shown = "주사율 목록: " + b;
+        pickPopup.setVisibility(View.VISIBLE);
+        @NotShown("디버그 인텐트의 답") String shown = "주사율 목록: " + (b.length() == 0 ? "—" : b);
         android.util.Log.i(DeckActivity.TAG, shown);
         return shown;
-    }
-
-    /** 주사율 목록 창을 닫음 (바깥 누름·뒤로 키) */
-    private void closeRates() {
-        ratePopup.setVisibility(View.GONE);
-        act.recapture();
     }
 
     private void apply(MonitorStatusPopup.Act a) {

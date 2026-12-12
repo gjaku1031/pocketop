@@ -51,7 +51,7 @@ public final class DeckSettings {
      * ADR-0030 개정). 60 이 아니면 모니터를 꽂는 순간 연결 순간 경주로 그 주사율의 모드를 건다 (셸 uid 의 상주, 무선 디버깅이 켜져 있어야
      * 한다). 모니터가 그 주사율(±1Hz)의 모드를 내놓지 않으면 걸지 않고 선호 모드로 붙는다 (상주 로그·{@code race status} 한 줄).
      * 60 이면 상주를 내린다: 모니터는 연결 순간의 모드(EDID 선호, 60)대로 붙는다 (F-01). 다음에 꽂을 때부터 바뀐다.
-     * ITEMS 의 선택 항목이라 MCP {@code settings set} 으로 바꾼다 (ADR-0026: 폰 화면에는 두지 않는다). 읽기는 {@link #monitorHz}
+     * ITEMS 의 선택 항목이다. 사람은 ⓘ 모니터 페이지의 주사율 줄에서 고른다: 모니터가 알리는 값만 보인다 (#31). 읽기는 {@link #monitorHz}
      */
     public static final String MONITOR_HZ = "monitorHz";
     /**
