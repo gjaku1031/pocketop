@@ -30,6 +30,7 @@ public final class LastBackup {
     }
 
     /** 백업이나 복원이 도는 동안 남는 표시. 끝나면 지운다 */
+    @android.annotation.SuppressLint("ApplySharedPref")   // 바로 뒤에 프로세스가 죽어도 남아야 한다
     public static void running(Context c, boolean on) { prefs(c).edit().putBoolean("running", on).commit(); }
 
     /** 앞 프로세스가 백업이나 복원을 하다 죽었나. 한 번만 답하고 지운다 */

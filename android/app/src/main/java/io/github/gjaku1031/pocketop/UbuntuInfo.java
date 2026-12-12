@@ -9,6 +9,7 @@ import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.guest.LastBackup;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.time.ZoneId;
 import java.util.List;
@@ -24,6 +25,7 @@ final class UbuntuInfo {
     /** 쓰는 동안에도 용량이 바뀐다: 이보다 오래된 값은 보일 때 다시 잰다 (ms) */
     private static final long FRESH_MS = 5 * 60_000;
     private static final Pattern VERSION = Pattern.compile("\\d+\\.\\d+(\\.\\d+)?");
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 앱 Context 만 쥔다
     private static UbuntuInfo instance;
 
     static synchronized UbuntuInfo of(Context c) {
@@ -65,7 +67,9 @@ final class UbuntuInfo {
             at = lastBackup;
         }
         return new SettingsUbuntu.Ubuntu(g.installed, m != null && m.find() ? m.group() : "", g.rev, g.stage1Interrupted() || g.refreshNeeded(), g.desktopUnpacked,
-                g.desktopUsable(), g.desktopRemovable, g.chrome, doing, failed, s, LastBackup.text(at, System.currentTimeMillis(), ZoneId.systemDefault()), QuitLater.of(app).command());
+                g.desktopUsable(), g.desktopRemovable, g.chrome, doing, failed, s, 
+                // 처음 재는 동안 백업이 없다고 하지 않게
+                s == null ? Texts.get(R.string.settings_ubuntu_measuring) : LastBackup.text(at, System.currentTimeMillis(), ZoneId.systemDefault()), QuitLater.of(app).command());
     }
 
     /** 지금 단계와 몇 % 인지 */

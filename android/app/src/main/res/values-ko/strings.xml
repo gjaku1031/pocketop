@@ -290,9 +290,9 @@
     <string name="ubuntu_refresh_title">우분투 갱신</string>
     <string name="ubuntu_refresh_desc">게스트 우분투를 Pocketop 이 바라는 판으로 맞춘다 (deck-guest-setup 을 다시 돌린다: 필수 패키지·로캘). 몇 분 걸린다. 쓰던 파일·홈은 그대로다. 게스트 판이 Pocketop 이 바라는 판보다 낮을 때(ubuntu_status) 쓴다.</string>
     <string name="ubuntu_desktop_title">우분투 데스크탑 설치</string>
-    <string name="ubuntu_desktop_desc">우분투 데스크탑(KDE Plasma, 2단계)을 받아 깐다. 4.6 GB 쯤 받고 수십 분 걸린다. 끊긴 설치는 이어서 한다.</string>
+    <string name="ubuntu_desktop_desc">우분투 데스크탑(KDE Plasma, 2단계)을 받아 깐다. 약 1.1 GB 를 받고(깔면 약 3.6 GB 더 쓴다) 수십 분 걸린다. 끊긴 설치는 이어서 한다.</string>
     <string name="ubuntu_replace_title">우분투 교체</string>
-    <string name="ubuntu_replace_desc">게스트 우분투를 공식 base 에서 새로 깐다 (1단계 다시, 0.7 GB 받음). keep_home=true 면 /home/ubuntu(파일·ssh 키·Claude 설정)는 새 우분투로 옮기고 깔아 둔 패키지·데스크탑은 사라진다. keep_home=false 는 초기화: 홈까지 전부 지운다. 게스트 프로그램이 모두 멈추므로 이 세션도 끝난다. 데스크탑은 그 뒤 ubuntu_desktop_install 로 다시 깐다.</string>
+    <string name="ubuntu_replace_desc">게스트 우분투를 공식 base 에서 새로 깐다 (1단계 다시, 약 100 MB 받음). keep_home=true 면 /home/ubuntu(파일·ssh 키·Claude 설정)는 새 우분투로 옮기고 깔아 둔 패키지·데스크탑은 사라진다. keep_home=false 는 초기화: 홈까지 전부 지운다. 게스트 프로그램이 모두 멈추므로 이 세션도 끝난다. 데스크탑은 그 뒤 ubuntu_desktop_install 로 다시 깐다.</string>
     <string name="ubuntu_replace_arg">true = 홈을 지킨다 (다시 설치), false = 전부 지운다 (초기화)</string>
     <string name="ubuntu_reinstall">우분투 다시 설치 (홈 유지)</string>
     <string name="ubuntu_reset">우분투 초기화 (홈까지 지움)</string>
@@ -1121,7 +1121,7 @@
     <string name="ubuntu_desktop_remove_title">우분투 데스크탑 지우기</string>
     <string name="ubuntu_desktop_remove_desc">우분투 데스크탑(KDE Plasma)과 Chrome 을 지운다. 홈과 사용자가 깐 패키지는 남는다. 데스크탑이 닫힌다. 다시 깔 때는 ubuntu_desktop_install.</string>
     <string name="ubuntu_desktop_remove_warn">지워져요: 데스크탑(KDE Plasma)과 함께 깔린 프로그램, Chrome.\n남아요: 홈(파일, Chrome 프로필)과 직접 깐 패키지.</string>
-    <string name="ubuntu_replace_warn_none">약 0.7GB 를 받아 우분투를 깔아요. 지워지는 것은 없어요.</string>
+    <string name="ubuntu_replace_warn_none">약 100MB 를 받아 우분투를 깔아요. 지워지는 것은 없어요.</string>
     <string name="ubuntu_replace_warn_keep">지워져요: 깔아 둔 패키지, 데스크탑, Chrome, 시스템 설정.\n남아요: 홈(파일·ssh 키·Claude 설정)과 앱 설정.\n마지막 백업: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">지워져요: 우분투 전부. 홈(파일·ssh 키·Claude 설정)도 지워지고 되돌릴 수 없어요.\n남아요: 앱 설정만.\n마지막 백업: %1$s</string>
     <string name="chrome_install_title">Chrome 설치</string>
@@ -1140,7 +1140,7 @@
     <string name="settings_ubuntu_fresh">최신</string>
     <string name="settings_ubuntu_refresh_sub">파일과 홈은 그대로예요</string>
     <string name="settings_ubuntu_cut">끊김 — 누르면 이어서</string>
-    <string name="settings_ubuntu_desktop_sub">약 4.6GB, 수십 분</string>
+    <string name="settings_ubuntu_desktop_sub">약 1.1GB 를 받아요, 수십 분</string>
     <string name="settings_ubuntu_desktop_remove_sub">홈과 직접 깐 패키지는 남아요</string>
     <string name="settings_ubuntu_chrome_on">깔려 있음</string>
     <string name="settings_ubuntu_chrome_sub">약관에 동의하면 Google 에서 받아요</string>
@@ -1152,7 +1152,7 @@
     <string name="settings_ubuntu_replace_sub">홈만 남기거나 전부 지워요</string>
     <string name="settings_ubuntu_keep_home">홈만 남기기</string>
     <string name="settings_ubuntu_wipe">전부 지우기</string>
-    <string name="settings_ubuntu_install_sub">약 0.7GB</string>
+    <string name="settings_ubuntu_install_sub">약 100MB 를 받아요</string>
     <string name="settings_ubuntu_size">용량</string>
     <string name="settings_ubuntu_measuring">재는 중…</string>
     <string name="settings_ubuntu_later">종료할 때 해요</string>

@@ -290,9 +290,9 @@
     <string name="ubuntu_refresh_title">Update Ubuntu</string>
     <string name="ubuntu_refresh_desc">Bring the guest Ubuntu to the revision Pocketop wants (reruns deck-guest-setup: required packages and locales). Takes a few minutes. Files and home are kept. Use it when the guest revision is lower than the wanted one (ubuntu_status).</string>
     <string name="ubuntu_desktop_title">Install Ubuntu desktop</string>
-    <string name="ubuntu_desktop_desc">Download and install the Ubuntu desktop (KDE Plasma, stage 2). Downloads about 4.6 GB and takes tens of minutes. An interrupted install resumes.</string>
+    <string name="ubuntu_desktop_desc">Download and install the Ubuntu desktop (KDE Plasma, stage 2). Downloads about 1.1 GB, uses about 3.6 GB more, and takes tens of minutes. An interrupted install resumes.</string>
     <string name="ubuntu_replace_title">Replace Ubuntu</string>
-    <string name="ubuntu_replace_desc">Install the guest Ubuntu again from the official base (stage 1 again, downloads 0.7 GB). With keep_home=true, /home/ubuntu (files, ssh keys, Claude settings) moves to the new Ubuntu, and installed packages and the desktop are lost. keep_home=false is a reset: everything is erased, home included. All guest programs stop, so this session ends too. Install the desktop again afterwards with ubuntu_desktop_install.</string>
+    <string name="ubuntu_replace_desc">Install the guest Ubuntu again from the official base (stage 1 again, downloads about 100 MB). With keep_home=true, /home/ubuntu (files, ssh keys, Claude settings) moves to the new Ubuntu, and installed packages and the desktop are lost. keep_home=false is a reset: everything is erased, home included. All guest programs stop, so this session ends too. Install the desktop again afterwards with ubuntu_desktop_install.</string>
     <string name="ubuntu_replace_arg">true = keep home (reinstall), false = erase everything (reset)</string>
     <string name="ubuntu_reinstall">Reinstall Ubuntu (keep home)</string>
     <string name="ubuntu_reset">Reset Ubuntu (erase home)</string>
@@ -1121,7 +1121,7 @@
     <string name="ubuntu_desktop_remove_title">Remove Ubuntu desktop</string>
     <string name="ubuntu_desktop_remove_desc">Remove the Ubuntu desktop (KDE Plasma) and Chrome. Home and packages the user installed are kept. The desktop closes. Install it again with ubuntu_desktop_install.</string>
     <string name="ubuntu_desktop_remove_warn">Erased: the desktop (KDE Plasma), the programs that came with it, and Chrome.\nKept: your home (files, Chrome profile) and packages you installed.</string>
-    <string name="ubuntu_replace_warn_none">Downloads about 0.7 GB and installs Ubuntu. There is nothing to erase.</string>
+    <string name="ubuntu_replace_warn_none">Downloads about 100 MB and installs Ubuntu. There is nothing to erase.</string>
     <string name="ubuntu_replace_warn_keep">Erased: installed packages, the desktop, Chrome, and system settings.\nKept: your home (files, ssh keys, Claude settings) and the app settings.\nLast backup: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">Erased: everything in Ubuntu, including your home (files, ssh keys, Claude settings). It cannot be undone.\nKept: the app settings only.\nLast backup: %1$s</string>
     <string name="chrome_install_title">Install Chrome</string>
@@ -1140,7 +1140,7 @@
     <string name="settings_ubuntu_fresh">Up to date</string>
     <string name="settings_ubuntu_refresh_sub">Files and home are kept</string>
     <string name="settings_ubuntu_cut">Interrupted — tap to resume</string>
-    <string name="settings_ubuntu_desktop_sub">About 4.6 GB, tens of minutes</string>
+    <string name="settings_ubuntu_desktop_sub">Downloads about 1.1 GB, tens of minutes</string>
     <string name="settings_ubuntu_desktop_remove_sub">Home and packages you installed are kept</string>
     <string name="settings_ubuntu_chrome_on">Installed</string>
     <string name="settings_ubuntu_chrome_sub">From Google, after you accept the terms</string>
@@ -1152,7 +1152,7 @@
     <string name="settings_ubuntu_replace_sub">Keep only your home, or erase everything</string>
     <string name="settings_ubuntu_keep_home">Keep home only</string>
     <string name="settings_ubuntu_wipe">Erase everything</string>
-    <string name="settings_ubuntu_install_sub">About 0.7 GB</string>
+    <string name="settings_ubuntu_install_sub">Downloads about 100 MB</string>
     <string name="settings_ubuntu_size">Storage</string>
     <string name="settings_ubuntu_measuring">Measuring…</string>
     <string name="settings_ubuntu_later">When quitting</string>

@@ -39,9 +39,11 @@ Pocketop 은 머신을 기록하지 않는다. 바탕 터미널(데스크탑의 
 
 ## 우분투
 - `ubuntu_status` 의 `판=적용/바람` 이 다르면 `ubuntu_refresh` (몇 분, 배경 task).
-- 데스크탑이 없으면 `ubuntu_desktop_install` (수십 분, 4.6 GB).
+- 데스크탑이 없으면 `ubuntu_desktop_install` (수십 분, 1.1 GB 받음). 지우기는 `ubuntu_desktop_remove` (`[위험]` `[예약]`: 홈과 사용자가 깐 패키지는 남는다).
+- Chrome 은 `chrome_install` (`[위험]`: 폰에서 사용자가 약관을 읽고 동의한다. 데스크탑이 있어야 한다).
+- 우분투를 만지는 일(설치·갱신·지우기·백업·복원)은 하나씩만 돈다. "다른 일이 아직 돌고 있어요" 면 끝나기를 기다린다 (`ubuntu_status`).
 - 우분투가 망가졌으면 `ubuntu_replace keep_home=true` (`[위험]` `[예약]`: 홈은 지키고 base 를 새로 깐다. 이 세션도 끝난다). `keep_home=false` 는 초기화 — 홈까지 지운다. 사용자가 분명히 원할 때만.
-- 우분투가 아예 없으면 이 도구들을 부를 게스트도 없다: 개발 VM 에서 adb 로 깐다.
+- 우분투가 아예 없으면 이 도구들을 부를 게스트도 없다: 사용자가 폰의 설정 › 우분투에서 깐다.
 
 ## 업데이트
 - `update_status`, `update_check` → 새 버전이 있으면 `update_download` (배경 task) → `update_install` (`[예약]`).
