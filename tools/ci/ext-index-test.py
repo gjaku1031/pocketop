@@ -224,6 +224,46 @@ class 고정한_커밋(Case):
         self.refuses("git ls-remote", {"id": "x", "repository": ALICE, "version": "1.0.0", "commit": "a" * 40, "sha256": "b" * 64})
 
 
+class 남의_파일을_설정으로_읽지_않는다(Case):
+    """묶음 폴더가 git 의 bare 저장소처럼 생기면, 그 안에서 부른 git 이 묶음의 config 를 읽고 거기 적힌 명령을 돌린다 (PR #117 리뷰에서 재현)"""
+
+    def setUp(self):
+        super().setUp()
+        self.ran = self.tmp / "ran"
+        config = f"[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tworktree = .\n\tfsmonitor = touch {self.ran}; false\n"
+        self.trap = {"HEAD": "ref: refs/heads/main\n", "config": config, "objects/keep": "", "refs/keep": ""}
+
+    def test_덫이_살아_있다(self):
+        """git 의 판이 올라 덫이 듣지 않게 되면 아래 시험들이 아무것도 보지 않는다"""
+        for name, text in self.trap.items():
+            p = self.tmp / "trap" / name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text)
+        subprocess.run(["git", "-C", str(self.tmp / "trap"), "-c", "safe.bareRepository=all", "ls-files"], capture_output=True, env=ENV)
+        self.assertTrue(self.ran.exists())
+
+    def test_커뮤니티_색인(self):
+        self.repo(ALICE).commit({"extension.json": manifest("alice.note"), **self.trap}, "v1.0.0")
+        tag, commit = tool.newest(self.forge.refs(ALICE))
+        with self.said():
+            self.assertEqual(["alice.note"], [e["id"] for e in tool.index_repository(ALICE, tag, commit, self.forge, self.checker.schema)])
+        self.assertFalse(self.ran.exists())
+
+    def test_공식_목록과_PR_검사(self):
+        c = self.repo(ALICE).commit({"ext/extension.json": manifest("note"), **{"ext/" + k: v for k, v in self.trap.items()}})
+        self.assertEqual("note", self.checker.manifest(self.entry(ALICE, c, "ext"))["id"])
+        self.assertFalse(self.ran.exists())
+
+    def test_손으로_부르는_검사(self):
+        """심사하는 사람이 받아 놓은 저장소의 묶음 폴더에 대고 부른다"""
+        r = self.repo(ALICE)
+        r.commit({"ext/extension.json": manifest("note"), **{"ext/" + k: v for k, v in self.trap.items()}})
+        for option in ([], ["--digest"]):
+            with self.said():
+                self.assertEqual(0, tool.manifest_check.main([*option, str(r.dir / "ext")]))
+        self.assertFalse(self.ran.exists())
+
+
 class 라이선스(unittest.TestCase):
     def test_식(self):
         licenses = tool.Licenses(tool.LICENSES.read_text(encoding="utf-8"))
