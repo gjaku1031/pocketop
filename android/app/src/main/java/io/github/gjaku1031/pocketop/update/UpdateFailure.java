@@ -14,6 +14,8 @@ public final class UpdateFailure extends Exception {
         TOKEN_NO_ACCESS(R.string.upd_token_no_access, true),
         RATE_LIMITED(R.string.upd_rate_limited, false),
         NO_RELEASE(R.string.upd_no_release, false),
+        /** 안정판 채널인데 나온 안정판이 없다 */
+        NO_STABLE(R.string.upd_no_stable, false),
         SERVER(R.string.upd_server, false),
         /** 자산 API 가 넘겨준 서명된 저장소 주소에서 실패 (토큰을 보내지 않는 곳) */
         DOWNLOAD_FAILED(R.string.upd_download_failed, false),
@@ -67,6 +69,11 @@ public final class UpdateFailure extends Exception {
         if (repoVisible) return new UpdateFailure(Reason.NO_RELEASE, "릴리스가 하나도 없음");
         return withToken ? new UpdateFailure(Reason.TOKEN_NO_ACCESS, "토큰으로 저장소가 보이지 않음 (404)")
                 : new UpdateFailure(Reason.NO_TOKEN, "비공개 저장소라 토큰이 필요함 (404)");
+    }
+
+    /** 그 채널에서 본 까닭: 안정판 채널의 '릴리스 없음' 은 아직 나온 안정판이 없는 것이다 */
+    UpdateFailure on(Channel channel) {
+        return reason == Reason.NO_RELEASE && channel == Channel.STABLE ? new UpdateFailure(Reason.NO_STABLE, getMessage(), getCause()) : this;
     }
 
     /** 리다이렉트된 저장소 주소(토큰을 보내지 않음)가 200 이 아닐 때. 서명된 주소가 만료됐거나 저장소 오류 */

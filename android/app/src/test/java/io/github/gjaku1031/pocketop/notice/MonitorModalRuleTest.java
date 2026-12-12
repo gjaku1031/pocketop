@@ -58,6 +58,11 @@ class MonitorModalRuleTest {
         assertNull(rule.card(), "끝난 요청의 창은 닫힌다");
     }
 
+    @Test void 요청이_정한_거절의_글을_그대로_보인다() {
+        post(DeckRequest.act(null, "새 판 설치", "설치 창을 엽니다", "설치", "나중에(종료 때)"));
+        assertEquals("나중에(종료 때)", rule.card().no().text());
+    }
+
     @Test void Esc_는_어느_종류든_거절이다() {
         for (DeckRequest r : List.of(act(), DeckRequest.approve("다 지우기", "홈까지"), DeckRequest.secret("백업 비밀번호", "값은 밖으로 안 나갑니다", "비밀번호"))) {
             answers.clear();

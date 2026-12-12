@@ -27,7 +27,7 @@ class DebugCommandsTest {
     MonitorApp app = MonitorApp.DESKTOP;
     boolean guiConnected = true;
     boolean circling, captureOn = true;
-    boolean debuggable = true;
+    boolean open = true;
     String mouseBlocked;
     /** 가짜 종료의 막은 까닭 (null = 끄는 중) */
     String quitBlocked;
@@ -48,7 +48,7 @@ class DebugCommandsTest {
     /** 가짜 startExport 의 거절 까닭 (null = 시작함) */
     String exportRefused;
 
-    final DebugCommands debug = new DebugCommands(later::add, replies::add, () -> debuggable);
+    final DebugCommands debug = new DebugCommands(later::add, replies::add, () -> open);
     final DebugWords.Delay delay = (r, ms) -> later.add(r);
 
     {
@@ -147,7 +147,7 @@ class DebugCommandsTest {
         assertEquals("moon status → Pocketop 화면 없음", bare.run("moon", "status"));
         assertEquals("deck settings → Pocketop 화면 없음", bare.run("deck", "settings"), "늦게 답하는 키도 주인이 없으면 바로 답한다");
         assertTrue(bare.run("gui", "hello").startsWith("gui hello → 모르는 명령: hello (app·"));
-        assertEquals("gui usage → " + DebugCommands.NOT_DEBUGGABLE,
+        assertEquals("gui usage → " + DebugCommands.CLOSED,
                 new DebugCommands(later::add, replies::add, () -> false).run("gui", "usage"), "관문이 주인 없음보다 먼저");
     }
 
@@ -283,9 +283,9 @@ class DebugCommandsTest {
         assertTrue(line.contains("pace"));
         // tools/debug 와 docs/DEBUGGING.md 가 읽는 목록: 낱말과 순서를 글자 그대로 (#483 등록표 전후 같음)
         assertEquals("gui hello → 모르는 명령: hello (app·quit·deckquit·wireless·pace·export·restoretest·guest·move·click·rclick·key·combo"
-                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice)", line);
+                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice·files)", line);
         assertEquals("gui  → 모르는 명령:  (app·quit·deckquit·wireless·pace·export·restoretest·guest·move·click·rclick·key·combo"
-                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice)", debug.run("gui", " "));
+                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice·files)", debug.run("gui", " "));
         assertEquals("mouse click → 모르는 명령: click (move X Y)", debug.run("mouse", "click 1 2"));
     }
 
@@ -491,27 +491,27 @@ class DebugCommandsTest {
     }
 
     @Test
-    void web_은_debuggable_빌드에서만_돌고_답_줄은_첫_낱말만() {
+    void web_은_열려_있을_때만_돌고_답_줄은_첫_낱말만() {
         assertEquals("web on → 가짜 웹 답", debug.run("web", "on http://devbox:8123/?token=x"),
                 "답 줄에 주소(토큰이 붙을 수 있다)를 남기지 않는다");
         assertEquals(List.of("web on http://devbox:8123/?token=x"), did);
         did.clear();
-        debuggable = false;
-        assertEquals("web on → " + DebugCommands.NOT_DEBUGGABLE, debug.run("web", "on"));
+        open = false;
+        assertEquals("web on → " + DebugCommands.CLOSED, debug.run("web", "on"));
         assertTrue(did.isEmpty(), "release 빌드에서는 칸을 열지 않는다 (DeckActivity 는 exported)");
     }
 
     @Test
     void release_빌드는_어떤_키의_명령도_돌리지_않는다() {
         // DeckActivity 는 런처라 exported: 폰의 다른 앱도 이 extra 를 실어 띄울 수 있다 (#231)
-        debuggable = false;
+        open = false;
         Map<String, String> m = new HashMap<>(Map.of("gui", "export secretpw; click 1 2", "moon", "pair", "guicmd", "rm -rf ~", "web", "on"));
         debug.take(extras(m));
         runLater();
         assertTrue(m.isEmpty(), "extra 는 지운다 (다시 만들어져도 다시 오지 않게)");
         assertTrue(did.isEmpty(), "아무것도 돌지 않는다: " + did);
         assertEquals(5, replies.size());
-        for (String r : replies) assertTrue(r.endsWith("→ " + DebugCommands.NOT_DEBUGGABLE), r);
+        for (String r : replies) assertTrue(r.endsWith("→ " + DebugCommands.CLOSED), r);
     }
 
     @Test
@@ -581,8 +581,8 @@ class DebugCommandsTest {
         assertEquals("font hangul → 가짜 글꼴 답", debug.run("font", "hangul pretendard"));
         assertEquals(List.of("font hangul pretendard"), did);
         did.clear();
-        debuggable = false;
-        assertEquals("font thicken → " + DebugCommands.NOT_DEBUGGABLE, debug.run("font", "thicken 0.4"));
+        open = false;
+        assertEquals("font thicken → " + DebugCommands.CLOSED, debug.run("font", "thicken 0.4"));
         assertTrue(did.isEmpty());
     }
 
@@ -605,8 +605,8 @@ class DebugCommandsTest {
         app = MonitorApp.DESKTOP;
         mouseBlocked = "실패: 마우스 잡기 꺼짐";
         assertEquals("mouse move → 실패: 마우스 잡기 꺼짐", debug.run("mouse", "move 1 2"));
-        debuggable = false;
-        assertEquals("mouse move → " + DebugCommands.NOT_DEBUGGABLE, debug.run("mouse", "move 1 2"));
+        open = false;
+        assertEquals("mouse move → " + DebugCommands.CLOSED, debug.run("mouse", "move 1 2"));
         assertTrue(did.isEmpty());
     }
 
@@ -637,14 +637,14 @@ class DebugCommandsTest {
     }
 
     @Test void race_명령도_debuggable_빌드에서만() {
-        debuggable = false;
-        assertEquals("race on → " + DebugCommands.NOT_DEBUGGABLE, debug.run(DebugCommands.RACE, "on"));
+        open = false;
+        assertEquals("race on → " + DebugCommands.CLOSED, debug.run(DebugCommands.RACE, "on"));
         assertFalse(did.contains("race on"));
     }
 
     @Test void deck_명령도_debuggable_빌드에서만() {
-        debuggable = false;
-        assertEquals("deck settings → " + DebugCommands.NOT_DEBUGGABLE, debug.run(DebugCommands.DECK, "settings reset"));
+        open = false;
+        assertEquals("deck settings → " + DebugCommands.CLOSED, debug.run(DebugCommands.DECK, "settings reset"));
         assertFalse(did.contains("deck settings reset"));
     }
 

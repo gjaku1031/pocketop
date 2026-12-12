@@ -24,6 +24,7 @@ public final class SettingEffects {
         void language();
         void developer();
         void wirelessUse();
+        void updateChannel();
     }
 
     /** 화면(DeckActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
@@ -80,6 +81,7 @@ public final class SettingEffects {
         row(DeckSettings.LANGUAGE,            Apps::language,        Screen::language);
         row(DeckSettings.DEVELOPER,           Apps::developer,       null);
         row(DeckSettings.WIRELESS_USE,        Apps::wirelessUse,     null);
+        row(DeckSettings.UPDATE_CHANNEL,      Apps::updateChannel,   null);
         row(DeckSettings.AUTO_START,          null,                  null);   // 폰을 켤 때·감시 작업이 돌 때 읽는다
         row(DeckSettings.HOME_TILES,          null,                  null);
         // 폰 덱(타일 자리·부제·모니터 정보의 글자 크기)은 표가 아니라 듣는 쪽({@link #addObserver}, 폰 덱 상태 모으기 #485)이 다시 그린다

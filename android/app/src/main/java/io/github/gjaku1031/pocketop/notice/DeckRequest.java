@@ -9,8 +9,9 @@ package io.github.gjaku1031.pocketop.notice;
  * @param body  모달에만 보이는 글
  * @param big   크게 보일 코드 ({@link Kind#SHOW}), 입력칸의 안내 ({@link Kind#SECRET}). 없으면 null
  * @param yes   답하는 버튼의 글. null 이면 종류의 기본 글
+ * @param no    답하지 않는 버튼의 글. null 이면 종류의 기본 글
  */
-public record DeckRequest(Kind kind, String key, String title, String body, String big, String yes) {
+public record DeckRequest(Kind kind, String key, String title, String body, String big, String yes, String no) {
     /** 새 종류의 일은 이 가운데 하나로 묻는다. 확장 설치도 {@link #APPROVE} 다 */
     public enum Kind {
         /** 위험한 일의 허용 / 거절. 허용에는 생체 확인이나 화면 잠금이 있어야 한다 (결정 68) */
@@ -23,8 +24,9 @@ public record DeckRequest(Kind kind, String key, String title, String body, Stri
         ACT
     }
 
-    public static DeckRequest approve(String title, String body) { return new DeckRequest(Kind.APPROVE, null, title, body, null, null); }
-    public static DeckRequest secret(String title, String body, String hint) { return new DeckRequest(Kind.SECRET, null, title, body, hint, null); }
-    public static DeckRequest show(String key, String title, String body, String code) { return new DeckRequest(Kind.SHOW, key, title, body, code, null); }
-    public static DeckRequest act(String key, String title, String body, String yes) { return new DeckRequest(Kind.ACT, key, title, body, null, yes); }
+    public static DeckRequest approve(String title, String body) { return new DeckRequest(Kind.APPROVE, null, title, body, null, null, null); }
+    public static DeckRequest secret(String title, String body, String hint) { return new DeckRequest(Kind.SECRET, null, title, body, hint, null, null); }
+    public static DeckRequest show(String key, String title, String body, String code) { return new DeckRequest(Kind.SHOW, key, title, body, code, null, null); }
+    public static DeckRequest act(String key, String title, String body, String yes) { return act(key, title, body, yes, null); }
+    public static DeckRequest act(String key, String title, String body, String yes, String no) { return new DeckRequest(Kind.ACT, key, title, body, null, yes, no); }
 }

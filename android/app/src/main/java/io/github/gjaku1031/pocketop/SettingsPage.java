@@ -32,13 +32,14 @@ final class SettingsPage {
      * 화면이 읽는 값.
      * @param stored   저장된 설정 (키 → 값). 저장된 적이 없는 키는 없다
      * @param themes   고를 수 있는 터미널 색 테마
-     * @param devBuild 개발판인가
+     * @param devBuild 폰에서 시험하는 debug 종류인가
      * @param skip     '생체 확인 건너뛰기' 가 켜져 있다
      * @param version  앱의 판
+     * @param update   업데이트 상태 한 줄
      * @param connection 저장된 설정이 아니라 폰에서 읽는 것
      */
-    record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, Connection connection) {
-        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", Connection.NONE);
+    record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection) {
+        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", "", Connection.NONE);
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(DeckSettings.DEVELOPER)); }
     }
@@ -61,7 +62,7 @@ final class SettingsPage {
     /** 고를 것 하나 */
     record Option(String value, String label, boolean on) { }
 
-    private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", SKIP = "skip",
+    private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", UPDATE = "update", SKIP = "skip",
             WIRELESS = "wireless", PAIR = "pair", TAILSCALE = "tailscale", PERMISSIONS = "permissions";
 
     static List<Group> groups(Values v) {
@@ -83,6 +84,8 @@ final class SettingsPage {
             case CONNECTION: connection(out, v); break;
             case ABOUT:
                 out.add(new Row(VERSION, Kind.INFO, Texts.get(R.string.settings_version), v.version, null, false));
+                out.add(new Row(UPDATE, Kind.RUN, Texts.get(R.string.settings_update), v.update, Texts.get(R.string.settings_update_sub), false));
+                out.add(pick(DeckSettings.UPDATE_CHANNEL, Texts.get(R.string.settings_channel_sub), v));
                 out.add(new Row(EXPORT, Kind.RUN, Texts.get(R.string.settings_export), null, Texts.get(R.string.settings_export_sub), false));
                 out.add(new Row(LICENSES, Kind.OPEN, Texts.get(R.string.settings_licenses), null, null, false));
                 out.add(new Row(DeckSettings.DEVELOPER, Kind.SWITCH, Texts.get(R.string.settings_developer), null, Texts.get(R.string.settings_developer_sub), v.developer()));
@@ -168,6 +171,7 @@ final class SettingsPage {
 
     static Press press(Row r) {
         switch (r.id) {
+            case UPDATE: return Press.command(UPDATE_COMMAND, Map.of());
             case EXPORT: return Press.command("log_export", Map.of());
             case DeckSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
             case LICENSES: return Press.of(Press.What.LICENSES);
@@ -185,10 +189,10 @@ final class SettingsPage {
     static Map<String, String> set(String key, String value) { return Map.of("key", key, "value", value); }
 
     static final String SET = "settings_set";
-    private static final String PAIR_COMMAND = "pacesetter_pair";
+    private static final String PAIR_COMMAND = "pacesetter_pair", UPDATE_COMMAND = "update_check";
 
     /** 잘 된 답을 머리줄에 알리지 않는 명령: 바뀐 것이 줄에 보인다 */
-    static boolean quiet(String command) { return command.equals(SET) || command.equals(PAIR_COMMAND); }
+    static boolean quiet(String command) { return command.equals(SET) || command.equals(PAIR_COMMAND) || command.equals(UPDATE_COMMAND); }
 
     /** － 나 ＋ 한 칸 (dir -1·1). 끝이면 그 자리다 */
     static Map<String, String> step(String key, int dir, Values v) {

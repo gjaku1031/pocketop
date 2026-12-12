@@ -1,0 +1,183 @@
+package io.github.gjaku1031.pocketop.update;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import android.content.pm.PackageInstaller;
+
+import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.Outcome;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+/** 새 버전을 묻는 규칙 (#28, 결정 71). 진짜 Updater 에 가짜 GitHub·설치기를 붙인다 */
+class UpdateOfferTest {
+    private final UpdaterTest.FakeSource source = new UpdaterTest.FakeSource();
+    private final UpdaterTest.FakeInstaller installer = new UpdaterTest.FakeInstaller();
+    private final UpdaterTest.FakeRunner runner = new UpdaterTest.FakeRunner();
+    private final FakePort port = new FakePort();
+    private Updater updater;
+    private UpdateOffer offer;
+
+    private static final class FakePort implements UpdateOffer.Port {
+        boolean desktop;
+        final List<DeckRequest> asked = new ArrayList<>();
+        final List<String> failed = new ArrayList<>();
+        Consumer<Outcome> answer;
+
+        @Override public boolean desktopUp() { return desktop; }
+        @Override public void ask(DeckRequest r, Consumer<Outcome> a) { asked.add(r); answer = a; }
+        @Override public void withdraw(String key) { answer = null; }
+        @Override public void failed(String text) { failed.add(text); }
+    }
+
+    @BeforeEach
+    void setUp() throws UpdateFailure {
+        start(false);
+    }
+
+    private void start(boolean devBuild) throws UpdateFailure {
+        installer.installed = new Installed(41, devBuild);
+        source.latest = UpdaterTest.release(42);
+        updater = new Updater(source, installer, runner);
+        offer = new UpdateOffer(updater, port);
+    }
+
+    private void check() { updater.check(); runner.settle(); }
+
+    private void answer(Outcome o) {
+        Consumer<Outcome> a = port.answer;
+        port.answer = null;
+        a.accept(o);
+        runner.settle();
+    }
+
+    @Test
+    void 새_버전은_한_번_묻고_설치를_누르면_받아서_설치까지_간다() {
+        check();
+        check();
+        assertEquals(1, port.asked.size());
+        assertNull(port.asked.get(0).no());
+
+        answer(Outcome.ALLOWED);
+
+        assertEquals(UpdateState.Phase.INSTALLING, updater.state().phase);
+        assertEquals(1, installer.sessions.size());
+    }
+
+    @Test
+    void 확인이_도는_사이에_설치를_눌러도_흘리지_않는다() {
+        check();
+        updater.check();   // 주기 확인이 막 시작됐다
+        answer(Outcome.ALLOWED);
+
+        assertEquals(1, installer.sessions.size());
+    }
+
+    @Test
+    void 나중에를_누른_판은_확인을_시킬_때까지_다시_묻지_않는다() throws UpdateFailure {
+        check();
+        answer(Outcome.DENIED);
+        check();
+        assertEquals(1, port.asked.size());
+        assertFalse(offer.readyAtQuit());
+
+        offer.wanted();
+        check();
+        assertEquals(2, port.asked.size());
+
+        answer(Outcome.DENIED);
+        source.latest = UpdaterTest.release(43);
+        check();
+        assertEquals(3, port.asked.size(), "더 새 판은 다시 묻는다");
+    }
+
+    @Test
+    void 데스크탑이_떠_있으면_닫힌다고_알리고_나중에는_종료_때다() {
+        port.desktop = true;
+        check();
+        assertTrue(port.asked.get(0).body().contains("모니터에서 연 프로그램이 닫혀요"));
+        assertEquals("나중에(종료 때)", port.asked.get(0).no());
+
+        answer(Outcome.DENIED);
+
+        assertTrue(offer.readyAtQuit(), "종료 때 깔 수 있게 받아 둔다");
+        assertEquals(0, installer.sessions.size());
+        check();
+        assertEquals(1, port.asked.size());
+    }
+
+    @Test
+    void 묻는_사이에_데스크탑이_뜨면_닫힌다고_알리고_다시_묻는다() {
+        check();
+        port.desktop = true;
+        answer(Outcome.ALLOWED);
+
+        assertEquals(2, port.asked.size());
+        assertEquals(0, installer.sessions.size());
+        answer(Outcome.ALLOWED);
+        assertEquals(1, installer.sessions.size());
+    }
+
+    @Test
+    void 시스템_설치_창에서_취소하면_나중에와_같다() {
+        check();
+        answer(Outcome.ALLOWED);
+        updater.onInstallResult(null, new InstallResult(installer.last(), PackageInstaller.STATUS_FAILURE_ABORTED, null, null));
+        check();
+
+        assertEquals(1, installer.sessions.size());
+        assertEquals(1, port.asked.size());
+    }
+
+    @Test
+    void 설치가_실패하면_알리고_다음_확인에_다시_묻는다() {
+        check();
+        answer(Outcome.ALLOWED);
+        updater.onInstallResult(null, new InstallResult(installer.last(), PackageInstaller.STATUS_FAILURE_STORAGE, null, null));
+        assertEquals(List.of("저장 공간 부족"), port.failed);
+
+        check();
+        assertEquals(2, port.asked.size());
+    }
+
+    @Test
+    void 시험용_종류에는_확인을_시켰을_때만_묻는다() throws UpdateFailure {
+        start(true);
+        check();
+        assertEquals(0, port.asked.size());
+
+        offer.wanted();
+        check();
+        assertEquals(1, port.asked.size());
+    }
+
+    @Test
+    void 채널을_바꿔_받을_것이_없으면_묻던_것을_거둔다() throws UpdateFailure {
+        check();
+        source.latest = UpdaterTest.release(40);
+        updater.channelChanged();
+        runner.settle();
+
+        assertNull(port.answer);
+    }
+
+    @Test
+    void 명령이_설치를_시작하면_묻던_것을_거둔다() {
+        check();
+        updater.download(() -> { });
+        runner.settle();
+        updater.install();
+        runner.settle();
+
+        assertNull(port.answer);
+        assertEquals(1, installer.sessions.size());
+    }
+}

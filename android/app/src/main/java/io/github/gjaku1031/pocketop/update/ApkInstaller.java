@@ -3,13 +3,13 @@ package io.github.gjaku1031.pocketop.update;
 import java.util.function.IntConsumer;
 
 /**
- * {@link Updater} 의 APK 설치 seam: 깔린 번호·설치 주체, 설치 세션 열기·써 넣기·커밋, 버리기.
+ * {@link Updater} 의 APK 설치 seam: 깔린 판, 설치 세션 열기·써 넣기·커밋, 버리기.
  * 세션 결과는 이 seam 을 지나지 않는다: 시스템 → {@link InstallResultReceiver} → {@link SystemInstaller#result}
  * → {@link Updater#onInstallResult} 로 바로 간다.
  * 운영은 {@link SystemInstaller} (PackageInstaller), 테스트는 가짜 (#79).
  */
 interface ApkInstaller {
-    /** 깔린 Deck: versionCode(모르면 0)와 Deck 자신이 깔았는지 */
+    /** 깔린 Deck: versionCode(모르면 0)와 시험용 debug 종류인지 */
     Installed installed();
 
     /**

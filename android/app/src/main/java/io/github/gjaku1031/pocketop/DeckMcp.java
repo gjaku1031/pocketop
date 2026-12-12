@@ -135,6 +135,26 @@ final class DeckMcp {
         socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"));
     }
 
+    // ================= 새 버전 묻기 (#28) =================
+    /** 세션이 시작되면 하나 ({@link #start}). 메인 스레드 */
+    private io.github.gjaku1031.pocketop.update.UpdateOffer offer;
+
+    /** 화면이 붙어 있고 데스크탑이 떠 있다 (화면이 없으면 컴포지터도 놓는다). 메인 스레드 */
+    private boolean desktopUp() { return activity != null && activity.gui.desktopUp(); }
+
+    /** 종료 타일이 깔 업데이트가 받아져 있다. 메인 스레드 */
+    boolean updateAtQuit() { return offer != null && offer.readyAtQuit(); }
+
+    private void offerUpdates() {
+        if (offer != null) return;
+        offer = new io.github.gjaku1031.pocketop.update.UpdateOffer(Updater.get(app), new io.github.gjaku1031.pocketop.update.UpdateOffer.Port() {
+            @Override public boolean desktopUp() { return DeckMcp.this.desktopUp(); }
+            @Override public void ask(DeckRequest r, Consumer<Outcome> answer) { notices.post(r, a -> main.post(() -> answer.accept(a.outcome()))); }
+            @Override public void withdraw(String key) { notices.withdraw(key); }
+            @Override public void failed(String text) { if (activity != null) activity.toast(PhoneHeadline.Toast.WARN, text); }
+        });
+    }
+
     private void fill(Commands commands) {
         commands.add(Command.of("deck_status", Texts.get(R.string.deck_status_title))
                 .desc(Texts.get(R.string.deck_status_desc))
@@ -154,6 +174,7 @@ final class DeckMcp {
 
     /** 소켓을 연다. 여러 번 불러도 된다. 게스트의 MCP 클라이언트에는 사용자가 /usr/local/bin/deck-mcp 를 stdio 서버로 넣는다 */
     void start() {
+        main.post(this::offerUpdates);
         socket.start();
         pool.execute(() -> {
             // 지난 프로세스가 예약한 일의 끝 (업데이트 설치·가져오기는 Deck 을 다시 띄운다): 폰 머리줄과 deck_status 에
@@ -293,9 +314,6 @@ final class DeckMcp {
         }
     }
 
-    /** 업데이트 상태 한 줄 */
-    private static String line(UpdateState.Tile t) { return t.label + (t.sub == null || t.sub.isEmpty() ? "" : " · " + t.sub); }
-
     /** deck_status 의 글 */
     private String status() {
         String ubuntu = GuestInstall.get(app).debug("status");
@@ -305,8 +323,7 @@ final class DeckMcp {
             Session s = session();
             sb.append(Texts.get(R.string.deck_monitor_app, s.monitorApp().id == null ? Texts.get(R.string.deck_none) : s.monitorApp().id)).append(activity == null ? " " + Texts.get(R.string.deck_screen_closed) : "").append('\n');
             sb.append(Texts.get(R.string.deck_ubuntu, ubuntu)).append('\n');
-            UpdateState.Tile t = Updater.get(app).tile();
-            sb.append(Texts.get(R.string.deck_update, line(t))).append('\n');
+            sb.append(Texts.get(R.string.deck_update, Updater.get(app).line())).append('\n');
             MonitorPacesetter p = MonitorPacesetter.of(app);
             sb.append(Texts.get(R.string.pace_line, p.status().sub())).append(p.detail().isEmpty() ? "" : " — " + p.detail()).append('\n');
             sb.append(Texts.get(R.string.deck_moonlight, s.moonlight().status())).append('\n');
@@ -465,10 +482,9 @@ final class DeckMcp {
         @Override public String status() {
             return onMain(() -> {
                 Updater u = up();
-                UpdateState.Tile t = u.tile();
                 Long days = u.tokenDaysLeft();
                 return Texts.get(R.string.deck_update_installed, u.installedCode(), BuildConfig.VERSION_NAME) + "\n"
-                        + Texts.get(R.string.deck_update_state, line(t)) + "\n"
+                        + Texts.get(R.string.deck_update_state, u.line()) + "\n"
                         + Texts.get(R.string.deck_update_token, !u.hasToken() ? Texts.get(R.string.deck_token_no) : days == null ? Texts.get(R.string.deck_token_yes) : Texts.get(R.string.deck_token_days, days));
             });
         }
@@ -480,6 +496,7 @@ final class DeckMcp {
                 Updater u = up();
                 obs[0] = () -> { if (u.state().phase != UpdateState.Phase.CHECKING) done.countDown(); };
                 u.addObserver(obs[0]);
+                if (offer != null) offer.wanted();
                 u.check();
                 // 받는 중·설치 중이면 확인을 건너뛴다: 기다릴 것이 없다
                 if (u.state().phase != UpdateState.Phase.CHECKING) done.countDown();
@@ -498,7 +515,9 @@ final class DeckMcp {
         private static final String ASK_INSTALL = "update-install";
 
         @Override public void askInstall(int version) {
-            notices.post(DeckRequest.act(ASK_INSTALL, Texts.get(R.string.notice_install_title, version), Texts.get(R.string.notice_install_text),
+            String text = Texts.get(R.string.notice_install_text);
+            if (onMain(DeckMcp.this::desktopUp)) text += "\n\n" + Texts.get(R.string.update_closes_programs);
+            notices.post(DeckRequest.act(ASK_INSTALL, Texts.get(R.string.notice_install_title, version), text,
                     Texts.get(R.string.notice_install_yes)), a -> { if (a.outcome() == Outcome.ALLOWED) main.post(() -> up().reopenInstall(app)); });
         }
 

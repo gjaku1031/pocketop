@@ -19,7 +19,7 @@ interface ReleaseSource {
     /** 마지막 확인에서 본 토큰 만료 시각 (모르면 null) */
     Instant tokenExpiry();
 
-    /** 최신 개발판 릴리스를 읽고, 토큰을 썼으면 만료 시각도 적어 둔다 (뒷 스레드) */
+    /** 고른 채널의 최신 릴리스를 읽고, 토큰을 썼으면 만료 시각도 적어 둔다 (뒷 스레드) */
     Release latest() throws Exception;
 
     /** 옛 APK 를 지우고 r 의 APK 를 받아 이 앱의 그 번호·같은 서명인지 확인한다. 실패하면 받던 파일은 지운다 (뒷 스레드) */

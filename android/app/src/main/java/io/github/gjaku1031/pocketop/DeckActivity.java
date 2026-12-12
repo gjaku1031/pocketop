@@ -147,7 +147,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
      * 낱말 → 처리기 등록표 (#483): 이 Activity 의 것은 {@link DeckDebugWords}, 폰 덱의 것은 {@link PhoneDeck#attachDebug} 가 붙인다
      */
     private final DebugCommands debug = new DebugCommands(main::post, line -> Log.i(TAG, line),
-            () -> (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);
+            () -> BuildConfig.DEBUG || new DeckSettings(this).developer());
 
     @Override
     protected void onNewIntent(android.content.Intent i) {

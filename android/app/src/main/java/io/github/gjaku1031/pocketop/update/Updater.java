@@ -3,14 +3,16 @@ package io.github.gjaku1031.pocketop.update;
 import android.content.Context;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
+
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * 자체 업데이트 (#6): 개발판(main 빌드 build-*, 안정판 채널은 #303 에서 없앰)의 최신 GitHub Release 확인 → APK 받기 → PackageInstaller 로 설치.
- * Deck 이 켜질 때(DeckService 시작)와 그 뒤 한 시간마다 확인하고, 상태는 업데이트 타일이 그린다.
+ * 자체 업데이트 (#6): 고른 채널({@link Channel}, #28)의 최신 GitHub Release 확인 → APK 받기 → PackageInstaller 로 설치.
+ * Deck 이 켜질 때(DeckService 시작)와 그 뒤 한 시간마다 확인하고, 새 버전은 {@link UpdateOffer} 가 Deck 알림으로 묻는다.
  * 설치가 끝나면 이 프로세스는 내려가고, 새 버전의 DeckService 는 AutoStartReceiver 가 띄운다 (#28).
  *
  * 여기엔 진행 규칙만 둔다 (busy 잠금, 같은 버전 한 번만 알리기, 설치 시간 초과, 지난 세션 결과 무시 …).
@@ -36,7 +38,7 @@ public final class Updater {
             ApkCache apks = new ApkCache(new java.io.File(app.getCacheDir(), "update"));
             instance = new Updater(
                     new GitHubSource(app.getSharedPreferences("deck-update", Context.MODE_PRIVATE),
-                            app.getPackageManager(), app.getPackageName(), apks),
+                            () -> Channel.of(DeckSettings.updateChannel(app)), app.getPackageManager(), app.getPackageName(), apks),
                     new SystemInstaller(app, apks),
                     new MainRunner());
         }
@@ -47,15 +49,17 @@ public final class Updater {
     private final ApkInstaller installer;
     private final Runner runner;
     private final List<Runnable> observers = new ArrayList<>();
-    private UpdateState state = UpdateState.IDLE;
+    private volatile UpdateState state = UpdateState.IDLE;
     /** 확인·받기·설치 중 하나가 돌고 있음 (메인 스레드에서만) */
     private boolean busy;
     /** 결과를 기다리는 설치 세션 (-1 = 없음). 뒷 스레드가 commit 전에 쓰고 메인이 읽는다 */
     private volatile int installSession = -1;
     /** 그 세션의 시스템 설치 확인 창 (타일을 다시 누르면 새 세션 대신 이것을 다시 띄운다) */
     private Consumer<Context> installConfirm;
+    /** 확인·받기 도중에 채널이 바뀌었다: 그 결과는 옛 채널의 것이다 */
+    private boolean stale;
     /** {@link #installed()} 가 처음 읽은 값 (메인 스레드에서만) */
-    private Installed installed;
+    private volatile Installed installed;
 
     /** 테스트는 가짜 seam 으로 직접 만든다. 운영은 {@link #get} */
     Updater(ReleaseSource source, ApkInstaller installer, Runner run) {
@@ -86,6 +90,9 @@ public final class Updater {
     /** 저장된 토큰이 있는지 (풀어 보지는 않는다, 메인 스레드용) */
     public boolean hasToken() { return source.hasToken(); }
 
+    /** 시험용 debug 종류가 깔려 있다 ({@link Installed#devBuild}) */
+    public boolean devBuild() { return installed().devBuild; }
+
     public int installedCode() { return installed().versionCode; }
 
     /**
@@ -99,6 +106,12 @@ public final class Updater {
 
     /** 업데이트 타일 글자: 지금 상태 + 토큰 만료 + 개발 빌드면 배지 없음 (#109) */
     public UpdateState.Tile tile() { return state.tile(tokenDaysLeft(), installed().devBuild); }
+
+    /** 상태 한 줄 (설정 화면, deck_status). 아무 스레드에서나 불러도 된다: 바꾸지 않는 값만 읽는다 */
+    public String line() {
+        UpdateState.Tile t = tile();
+        return t.label + (t.sub == null || t.sub.isEmpty() ? "" : " · " + t.sub);
+    }
 
     /** 뒷 스레드에서 난 예외를 이유 하나로 (UpdateFailure 가 아니면 fallback) */
     private static UpdateFailure asFailure(Exception e, UpdateFailure.Reason fallback) {
@@ -144,6 +157,26 @@ public final class Updater {
 
     public void stopPeriodic() { runner.cancel(tick); }
 
+    // ================= 채널 =================
+    /**
+     * 채널이 바뀌었다 (메인 스레드): 알던 새 버전과 받아 둔 APK 를 버리고 새 채널을 확인한다. 돌고 있는 일이 있으면 끝난 뒤에.
+     * 깔린 것보다 낮은 번호는 받지 않으니, 개발판에서 안정판으로 바꾸면 다음 안정판부터 받는다
+     */
+    public void channelChanged() {
+        if (busy) { stale = true; return; }
+        stale = false;
+        source.clearApks();
+        state = UpdateState.IDLE;
+        check();
+    }
+
+    /** 돌던 일이 끝난 자리에서: 그새 채널이 바뀌었으면 결과를 버리고 다시 확인한다 */
+    private boolean dropStale() {
+        if (!stale) return false;
+        channelChanged();
+        return true;
+    }
+
     // ================= 확인 =================
     /** 최신 릴리스를 본다. 받는 중·설치 중이면 건너뛴다. 실패해도 알던 새 버전·받아 둔 APK 는 지킨다 */
     public void check() {
@@ -156,6 +189,7 @@ public final class Updater {
                 Release r = source.latest();
                 runner.post(() -> {
                     busy = false;
+                    if (dropStale()) return;
                     boolean downloaded = state.phase == UpdateState.Phase.READY && source.hasApk(state.release);
                     UpdateState s = state.checkSucceeded(installed.versionCode, r, downloaded);
                     if (s.phase == UpdateState.Phase.LATEST) source.clearApks();
@@ -168,7 +202,7 @@ public final class Updater {
             } catch (Exception e) {
                 UpdateFailure f = asFailure(e, UpdateFailure.Reason.SERVER);
                 Log.w(TAG, "확인 실패 " + f.reason + ": " + f.getMessage(), f.getCause());
-                runner.post(() -> { busy = false; set(state.checkFailed(f)); });
+                runner.post(() -> { busy = false; if (!dropStale()) set(state.checkFailed(f)); });
             }
         });
     }
@@ -183,11 +217,11 @@ public final class Updater {
         runner.background("deck-update-download", () -> {
             try {
                 source.fetchApk(r, p -> runner.post(() -> { if (state.phase == UpdateState.Phase.DOWNLOADING) set(UpdateState.downloading(r, p)); }));
-                runner.post(() -> { busy = false; set(UpdateState.ready(r)); onReady.run(); });
+                runner.post(() -> { busy = false; if (dropStale()) return; set(UpdateState.ready(r)); onReady.run(); });
             } catch (Exception e) {
                 UpdateFailure fail = asFailure(e, UpdateFailure.Reason.DOWNLOAD_FAILED);
                 Log.w(TAG, "받기 실패 " + fail.reason + ": " + fail.getMessage(), fail.getCause());
-                runner.post(() -> { busy = false; set(UpdateState.failed(fail, r)); });
+                runner.post(() -> { busy = false; if (!dropStale()) set(UpdateState.failed(fail, r)); });
             }
         });
     }
@@ -197,7 +231,7 @@ public final class Updater {
         if (state.phase != UpdateState.Phase.INSTALLING) return;
         Log.w(TAG, "설치 결과가 " + INSTALL_TIMEOUT_MS / 60000 + "분 동안 안 옴 → 세션 " + installSession + " 버리고 설치 대기로");
         endInstall();
-        set(UpdateState.ready(state.release));
+        if (!dropStale()) set(UpdateState.ready(state.release));
     };
 
     /** 설치 세션을 끝낸다 (버린다). 그 세션의 결과가 늦게 와도 installSession 이 달라 무시된다 */
@@ -227,6 +261,7 @@ public final class Updater {
                 Log.w(TAG, "설치 세션 실패", e);
                 runner.post(() -> {
                     endInstall(); // 번호를 받은 세션이면 버린다 (받기 전이면 installer 가 버렸다)
+                    if (dropStale()) return;
                     set(UpdateState.failed(asFailure(e, UpdateFailure.Reason.INSTALL_FAILED), r));
                 });
             }
@@ -255,6 +290,7 @@ public final class Updater {
         if (result.status == android.content.pm.PackageInstaller.STATUS_SUCCESS) return; // 곧 프로세스가 내려가고 새 버전이 뜬다
         Release r = state.release;
         endInstall();
+        if (dropStale()) return;
         UpdateFailure f = UpdateFailure.fromInstallStatus(result.status, result.message);
         // 취소만 했으면 받아 둔 APK 는 남겨 다시 누르면 바로 설치 확인
         set(f.reason == UpdateFailure.Reason.CANCELLED && r != null ? UpdateState.ready(r) : UpdateState.failed(f, r));

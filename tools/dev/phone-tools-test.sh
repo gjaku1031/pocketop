@@ -64,12 +64,15 @@ case $c in
   pidof*) cat "$F/pid" ;;
   'am start'*) echo "$c" >> "$F/sent"
     sh -c "set -- $c; while [ \$# -gt 1 ]; do shift; done; printf '%s\n' \"\$1\"" > "$F/value"   # 폰의 sh 가 쪼갠 뒤의 값
+    case $c in *'gui files'*|*"gui 'files'"*) if [ -e "$F/developer" ]; then touch "$F/copied"; echo '12-01 10:00:01.000 I/Deck    (  100): gui files → 복사함 2개' >> "$F/log"
+      else echo '12-01 10:00:01.000 I/Deck    (  100): gui files → 실패: 디버그 인텐트는 설정의 개발자 옵션을 켜야 받음 (무시)' >> "$F/log"; fi ;; esac
     cat "$F/reply" >> "$F/log" 2>/dev/null; [ ! -e "$F/die" ] || echo 200 > "$F/pid" ;;
   'logcat -d'*) cat "$F/log" ;;
   ps*) cat "$F/ps" ;;
   *--display-id) cat "$F/displays" ;;
   'screencap -p -d 22') printf '\211PNG모니터' ;;
   'dumpsys dropbox'*) cat "$F/tomb" 2>/dev/null ;;
+  cat\ /sdcard/*|'cd /sdcard/'*) [ -e "$F/copied" ] || exit 1; c=${c//\/sdcard\/Android\/data\/io.github.gjaku1031.pocketop\/files\/debug/$F/app/files}; eval "$c" ;;
   run-as*) [ ! -e "$F/release" ] || { echo "run-as: package not debuggable" >&2; exit 1; }
     shift 2; [ $# -gt 0 ] || set -- $c
     cd "$F/app"; if [ "$1" = sh ]; then mkdir -p files; eval "$*"; else "$@"; fi ;;
@@ -177,9 +180,10 @@ fresh; echo "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not matc
 is "서명이 다르면 무엇을 할지 알린다" 1 "서명이 다르다" "폰은 그대로다" "백업을 먼저" "adb -s USB1 uninstall io.github.gjaku1031.pocketop"
 yes_ "스스로 지우지 않는다" bash -c '! grep -qE "uninstall|pm clear" "$F/calls"'
 fresh; echo "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]" > "$F/install"; run "$dev/deploy.sh" install --apk "$apk"; is "그 밖의 실패는 원문" 1 "INSUFFICIENT_STORAGE"
+fresh; echo "Failure [INSTALL_FAILED_VERSION_DOWNGRADE: 1 < 2]" > "$F/install"; run "$dev/deploy.sh" install --apk "$apk"; is "번호가 낮으면 다시 빌드하라고 한다" 1 "다시 빌드하면"
 
-pub() { fresh; echo ok > "$F/install"; echo "${1:0:7}" > "$F/newver"; : > "$F/artifacts"; : > "$F/tags"; printf '12 %s\n11 %s\n' "$c2" "$c1" > "$F/runs"; }
-pub "$c2"; echo 12 > "$F/artifacts"; run "$dev/deploy.sh" install main; is "main 의 새 아티팩트" 0 "아티팩트 (실행 12), 커밋 ${c2:0:7}" "깔림: versionName=${c2:0:7}"
+pub() { fresh; echo ok > "$F/install"; echo "0.1.0-dev.9+${1:0:7}" > "$F/newver"; : > "$F/artifacts"; : > "$F/tags"; printf '12 %s\n11 %s\n' "$c2" "$c1" > "$F/runs"; }
+pub "$c2"; echo 12 > "$F/artifacts"; run "$dev/deploy.sh" install main; is "main 의 새 아티팩트" 0 "아티팩트 (실행 12), 커밋 ${c2:0:7}" "깔림: versionName=0.1.0-dev.9+${c2:0:7}"
 yes_ "새 빌드에는 주의가 없다" bash -c '! grep -q 주의 <<< "$1"' _ "$out"
 pub "$c2"; echo 11 > "$F/artifacts"; echo "$c2 build-9" > "$F/tags"; run "$dev/deploy.sh" install main; is "아티팩트가 없으면 같은 커밋의 Release 가 옛 아티팩트보다 먼저" 0 "Release build-9"
 pub "$c1"; echo 11 > "$F/artifacts"; run "$dev/deploy.sh" install main; is "옛 빌드면 빠진 커밋 수를 알린다" 0 "origin/main 의 커밋 1개가 없음"
@@ -203,13 +207,16 @@ fresh; mkdir -p "$F/app/files/gui"; echo w > "$F/app/files/gui/wayland.log"; ech
 echo "12-01 I ActivityManager: Killing PhantomProcessRecord {1}" > "$F/log"; echo "E AndroidRuntime: Process: io.github.gjaku1031.pocketop, PID: 1" > "$F/crash"
 run "$dbg/logs.sh" "$T/logs"; is "로그를 받아 센다" 0 "자바로 죽음: 1 · 네이티브로 죽음: 0" "자식 프로세스: 1"
 yes_ "앱의 파일도 받는다" [ "$(cat "$T/logs/gui/wayland.log" "$T/logs/guest-install.log")" = $'w\ng' ]
-touch "$F/release"; run "$dbg/logs.sh" "$T/logs2"; is "앱의 파일을 못 읽어도 나머지는 받는다" 0 "앱의 파일은 못 받음" "받음"
+touch "$F/release"; run "$dbg/logs.sh" "$T/logs2"; is "release 종류에서 개발자 옵션이 꺼졌으면 알리고 나머지는 받는다" 0 "개발자 옵션" "앱의 파일은 못 받음" "받음"
+touch "$F/developer"; : > "$F/log"; run "$dbg/logs.sh" "$T/logs3"; is "켜져 있으면 앱이 복사해 준 것을 받는다" 0 "받음"
+yes_ "내용이 같다" [ "$(cat "$T/logs3/gui/wayland.log" "$T/logs3/guest-install.log")" = $'w\ng' ]
 
 echo "== 모니터·문라이트 재기"
 fresh; mkdir -p "$F/app/files/gui"; cp "$dbg/testdata/pace-new.log" "$F/app/files/gui/wayland.log"
 run "$dbg/monitor-jank.sh" --last 9; is "쌓인 줄로 끊김을 센다" 0 "monitor-jank: windows 4 trusted 2 jank 5"
 run "$dbg/monitor-jank.sh" --last 1; is "믿는 줄이 없으면 3" 3 "못 잼"
 yes_ "읽기만 했다" silent
+touch "$F/release" "$F/developer"; run "$dbg/monitor-jank.sh" --last 9; is "release 종류에서도 센다" 0 "monitor-jank: windows 4 trusted 2 jank 5"
 run bash "$dbg/test.sh"; is "분석 스크립트의 시험" 0 "모두 통과"
 fresh; run "$dbg/moon-frames.sh" 1 "$T/moon"; is "스트림이 없으면 없다고 적는다" 0 "프레임 기록이 없다" "모을 수 없다"
 run "$dbg/moon-frames.sh" 61; is "앱이 간직하는 것보다 길게는 못 잰다" 2 usage

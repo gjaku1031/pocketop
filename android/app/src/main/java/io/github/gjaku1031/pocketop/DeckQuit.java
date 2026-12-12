@@ -16,7 +16,7 @@ import java.util.function.Consumer;
  *     함께 돌고, 데스크탑을 끄기 전에 합친다 (PC 가 꺼져 답을 기다려도 전체가 늦지 않게).</li>
  * <li>데스크탑(:wayland) 정상 종료와 로컬 터미널 셸 멈춤 → 게스트 프로세스 SIGTERM → {@value #GUEST_GRACE_MS}ms 안에 안 끝나면 SIGKILL.</li>
  * <li>무선 디버깅 끄기 (시험용 디버그 인텐트는 건너뜀: VM 의 adb 가 끊기지 않게).</li>
- * <li>Deck 알림 지우기 → 감시 작업 취소 → 화면 닫기(finishAndRemoveTask) → 프로세스 내리기.</li>
+ * <li>Deck 알림 지우기 → 감시 작업 취소 → '나중에(종료 때)' 로 미룬 업데이트의 설치 확인 창 (#28, 화면이 있어야 뜬다) → 화면 닫기(finishAndRemoveTask) → 프로세스 내리기.</li>
  * </ol>
  * DeckService 만 멈추면 프로세스 안 리스너(기준 화면·경주·메모리 몰아주기·MCP)가 남는다: 끝까지 밟고 프로세스를 내린다.
  * 한 단계가 실패해도 다음 단계로 간다 (끄려고 누른 것이다). 긴 일(우분투 설치·MCP 예약 일·Deck 백업)이 돌면 아무것도 끄지 않는다.
@@ -38,6 +38,7 @@ final class DeckQuit {
         WIRELESS_OFF("무선 디버깅 끄기"),
         NOTIFICATIONS("Pocketop 알림 지우기"),
         WATCHDOG("감시 작업 취소"),
+        UPDATE("미룬 업데이트 설치"),
         TASK("화면 닫기"),
         PROCESS("프로세스 내리기");
 
