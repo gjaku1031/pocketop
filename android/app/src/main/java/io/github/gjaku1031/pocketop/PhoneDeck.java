@@ -13,6 +13,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.PhoneDeckTiles.Page;
+import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -23,7 +24,7 @@ import java.util.List;
 
 /**
  * 폰 = 스트림덱, 손으로 바로 누를 것만 (#303, ADR-0026). 화면: 홈(기능 타일 셋, ADR-0031 결정 8, 둘째 줄 ⓘ 모니터·종료) → 앱 화면(그 앱의 타일).
- * 앱 타일을 누르면 그 앱이 모니터에 뜨고, 폰은 그 앱 전용 타일로 바뀐다. 페이지별 타일과 누름 → 할 일은 {@link PhoneDeckTiles}, 이 클래스는 뷰와 할 일 하기. 설정·관리는 Claude 가 MCP 로 하고(#302),
+ * 앱 타일을 누르면 그 앱이 모니터에 뜨고, 폰은 그 앱 전용 타일로 바뀐다. 페이지별 타일과 누름 → 할 일은 {@link PhoneDeckTiles}, 이 클래스는 뷰와 할 일 하기. 설정·관리는 설정 페이지와 MCP 가 같은 명령으로 하고(ADR-0035),
  * 사람이 알아야 하는 상태는 머리줄 오른쪽 글({@link PhoneHeadline})로 알리고, 알릴 것이 없으면 머리줄은 비어 있다 (#464).
  * 모니터 정보는 홈의 ⓘ 모니터 타일 → 모니터 정보 페이지, 모니터 상태 글('외부 모니터 없음' 등)은 모니터 상태 창 (#464).
  * 모든 페이지에서 왼쪽 2/3 만 바뀌고, 오른쪽 1/3 은 시계·배터리 + 폰 사용량 + 에이전트 알림 목록 칸으로 고정
@@ -199,7 +200,7 @@ class PhoneDeck implements TileGrid.Listener {
         pages.addView(settingsView.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         licensesScroll = emptyScroll();
         licenseScroll = emptyScroll();
-        moonPage = new MoonlightPage(act, session);
+        moonPage = new MoonlightPage(act, session, c -> command(c.command(), c::args, null, StreamMenu.quiet(c.command())));
         // 문라이트 페이지: 위에 잡기 타일 한 줄(다른 페이지 타일과 비슷한 크기), 아래 상태 띠·PC 카드 (#391)
         moonBox = new LinearLayout(act);
         moonBox.setOrientation(LinearLayout.VERTICAL);
@@ -674,6 +675,7 @@ class PhoneDeck implements TileGrid.Listener {
             case TAILSCALE: openTailscale(); break;
             case PERMISSIONS: act.startActivity(io.github.gjaku1031.pocketop.setup.SetupActivity.intent(act)); break;
             case REFRESH: nowOrLater(r, SettingsUbuntu.REFRESH, null); break;
+            case FILE: act.pickFile(p.command()); break;
             case BACKUP: if (free()) act.pickBackup(false); break;
             case RESTORE:
                 if (QuitLater.of(act).command() != null) nowOrLater(r, null, null); else if (free()) act.pickBackup(true);
@@ -699,15 +701,20 @@ class PhoneDeck implements TileGrid.Listener {
     /** 설정 화면의 누름을 명령 코어로. 값이 바뀐 것은 줄에 보이니 답은 알릴 것이 있을 때만 머리줄에 */
     private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args) { command(name, args, null); }
 
-    /** @param picked 시스템 파일 창에서 고른 파일, 없으면 null */
-    private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args, android.net.Uri picked) {
+    private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args, android.net.Uri picked) { command(name, args, picked, SettingsPage.quiet(name)); }
+
+    /**
+     * @param picked 시스템 파일 창에서 고른 파일, 없으면 null
+     * @param quiet  잘 된 답은 알리지 않는다 (바뀐 것이 화면에 보인다)
+     */
+    private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args, android.net.Uri picked, boolean quiet) {
         android.content.Context app = act.getApplicationContext();
         DeckMcp mcp = DeckMcp.get(act);
         mcp.screen.run(name, args, picked == null ? null : picked.toString(), reply -> {
             if (reply.error && picked != null && name.equals("backup_export")) io.github.gjaku1031.pocketop.guest.Backup.deleteIfEmpty(app, picked);
             // 몇 분 걸리는 일은 그새 화면이 새로 만들어졌을 수 있다: 지금 화면에 알린다. 로그 꼬리 같은 뒷줄은 머리줄에 맞지 않아 첫 줄만
             if (reply.error) mcp.tell(PhoneHeadline.Toast.WARN, reply.text.split("\n")[0]);
-            else if (!SettingsPage.quiet(name)) mcp.tell(PhoneHeadline.Toast.INFO, reply.text);
+            else if (!quiet) mcp.tell(PhoneHeadline.Toast.INFO, reply.text);
         });
         act.recapture();
     }
@@ -719,7 +726,10 @@ class PhoneDeck implements TileGrid.Listener {
         return busy == null;
     }
 
-    /** 시스템 파일 창에서 골랐다 */
+    /** 설정의 글꼴·테마 파일을 시스템 파일 창에서 골랐다 */
+    void pickedFor(String command, android.net.Uri file) { command(command, java.util.Map::of, file); }
+
+    /** 시스템 파일 창에서 백업을 골랐다 */
     void picked(boolean restore, android.net.Uri file) {
         if (!restore) { command("backup_export", java.util.Map::of, file); return; }
         nowOrLater(null, SettingsUbuntu.RESTORE, file);
@@ -758,10 +768,11 @@ class PhoneDeck implements TileGrid.Listener {
     }
 
     private void showPick(SettingsPage.Row r) {
-        if (SettingsUbuntu.replace(r.id())) {
+        // 지금 값이 아니라 할 일을 고르는 줄
+        if (SettingsPage.actions(r.id())) {
             java.util.Map<String, Runnable> what = new java.util.LinkedHashMap<>();
-            for (SettingsPage.Option o : SettingsUbuntu.options()) {
-                SettingsPage.Press p = SettingsUbuntu.choose(o.value());
+            for (SettingsPage.Option o : SettingsPage.options(r.id(), SettingsPage.Values.NONE)) {
+                SettingsPage.Press p = SettingsPage.choose(r.id(), o.value());
                 what.put(o.label(), () -> command(p.command(), p::args));
             }
             ask(r.label(), null, what);

@@ -529,7 +529,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         @Override public void cursorScale() { cursor.update(); }
         @Override public void mouseSpeed() { mouse.sensitivity = settings.getFloat(DeckSettings.MOUSE_SPEED); }
         @Override public void termFont() {
-            // 고른 파일(font.ttf)이 없으면 기본 글꼴로 되돌린다. 파일은 MCP 의 글꼴 가져오기가 넣는다 (#302, 폰 파일 고르기는 #303 에서 없앰)
+            // 고른 파일(font.ttf)이 없으면 기본 글꼴로 되돌린다. 파일은 명령 font_import 가 넣는다 (설정 화면·MCP)
             if ("file".equals(settings.getString(DeckSettings.TERM_FONT)) && !userFontFile().exists()) {
                 settings.setString(DeckSettings.TERM_FONT, "openmono");
                 toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.deck_no_font_file));
@@ -663,15 +663,25 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     /** 데스크탑이 떠 있다 (모니터에서 연 프로그램이 있을 수 있다, 결정 71). 메인 스레드 */
     boolean desktopOpen() { return session.apps().hold() == null && gui.desktopUp(); }
 
-    private static final int PICK_BACKUP = 71, PICK_RESTORE = 72;
+    private static final int PICK_BACKUP = 71, PICK_RESTORE = 72, PICK_FILE = 73;
+
+    /** 명령에 줄 파일을 고른다 ({@link SettingsPage#FILE_COMMANDS}, #31). 종류로 거르지 않는다: 시스템이 ttf·otf 나 테마 파일의 종류를 모르는 폰이 있다 */
+    void pickFile(String command) {
+        // 어느 명령인지는 요청 번호에 싣는다: 파일 창이 떠 있는 동안 화면이 다시 만들어져도 남는다
+        openPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_FILE + SettingsPage.FILE_COMMANDS.indexOf(command));
+    }
 
     /** 백업 파일을 시스템 파일 창에서 고른다 (#17): 만들 자리나 복원할 파일 */
     void pickBackup(boolean restore) {
         Intent i = new Intent(restore ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType(restore ? "*/*" : "application/octet-stream");   // .deckbak 은 시스템이 모르는 종류라 열 때는 거르지 않는다
         if (!restore) i.putExtra(Intent.EXTRA_TITLE, io.github.gjaku1031.pocketop.guest.Backup.newName());
+        openPicker(i, restore ? PICK_RESTORE : PICK_BACKUP);
+    }
+
+    private void openPicker(Intent i, int request) {
         try {
-            startActivityForResult(i, restore ? PICK_RESTORE : PICK_BACKUP);
+            startActivityForResult(i, request);
         } catch (android.content.ActivityNotFoundException e) {
             Log.w(TAG, "시스템 파일 창이 없음", e);
             toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.backup_no_picker));
@@ -681,6 +691,10 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         android.net.Uri u = data == null ? null : data.getData();
+        if (request >= PICK_FILE && request < PICK_FILE + SettingsPage.FILE_COMMANDS.size()) {
+            if (result == RESULT_OK && u != null) deck.pickedFor(SettingsPage.FILE_COMMANDS.get(request - PICK_FILE), u);
+            return;
+        }
         if (result != RESULT_OK || u == null || request != PICK_BACKUP && request != PICK_RESTORE) return;
         try {
             // 고른 권한은 이 화면이 사라지면 없어진다: 몇 분 걸리는 일과 종료 때로 미룬 일, 마지막 백업이 아직 있는지 보는 일까지 남게

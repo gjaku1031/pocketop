@@ -9,9 +9,12 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -19,6 +22,7 @@ import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.moonlight.StreamInput;
+import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
@@ -27,10 +31,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 폰 덱의 문라이트 페이지 (#229, ADR-0016 "문라이트 페이지는 폰 덱"): 손으로 바로 누를 것만 (#303, ADR-0026) —
- * 페어링한 PC 고르기 · 붙기 · 끊기, 그리고 페어링 중이면 PC 에 넣을 PIN 을 크게.
- * PC 찾기·추가·지우기·다시 페어링·세션 끝내기·화질은 Claude 가 MCP 로 (#302). 페어링은 누가 시작했든
- * ({@link MoonlightStream#pair}) 이 페이지에 PIN 이 뜬다 ({@link MoonlightStream#pairingPin}).
+ * 폰 덱의 문라이트 페이지 (#229, ADR-0016 "문라이트 페이지는 폰 덱"): 페어링한 PC 고르기 · 붙기 · 끊기, 페어링 중이면 PC 에 넣을 PIN 을 크게,
+ * 그 아래 PC 추가와 고른 PC 의 관리·화질 (#31). 관리와 화질은 MCP 와 같은 명령을 부르고 ({@link Commander}, ADR-0035) 무엇을 보이는지는
+ * {@link StreamMenu} 가 정한다. 페어링은 누가 시작했든 ({@link MoonlightStream#pair}) 이 페이지에 PIN 이 뜬다 ({@link MoonlightStream#pairingPin}).
  * 연결 순서는 그대로 {@link MoonlightStream} 이 정한다.
  * <p>
  * 배치는 공식 Moonlight(Android) 를 따른다 (#282, 로고·아이콘·이름은 따르지 않음): 위에 지금 상태와 단추 띠, 그 아래 PC 카드 격자
@@ -57,9 +60,15 @@ final class MoonlightPage {
     /** 스트림 상태가 바뀔 때 다시 그릴지 가르는 기억 (상태 + 글 + PIN + PC 수 + 고른 PC + 모니터 앱) */
     private String shown;
 
-    MoonlightPage(DeckActivity act, Session session) {
+    /** 명령 코어를 부른다. 실패는 머리줄에 뜬다 */
+    interface Commander { void run(StreamMenu.Call call); }
+
+    private final Commander commander;
+
+    MoonlightPage(DeckActivity act, Session session, Commander commander) {
         this.act = act;
         this.session = session;
+        this.commander = commander;
         list = new LinearLayout(act);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(28, dp(4), 28, dp(20));   // 가로 28px 은 머리줄(‹ 문라이트)과 줄을 맞춘다
@@ -78,7 +87,7 @@ final class MoonlightPage {
     private String key() {
         MoonlightStream s = stream();
         return s.state() + "|" + s.message() + "|" + s.pairingPin() + "|" + s.pcs().size() + "|" + (s.selected() == null ? "" : s.selected().uuid)
-                + "|" + session.monitorApp();
+                + "|" + session.monitorApp() + "|" + (s.selected() == null ? "" : endpoint(s.selected())) + "|" + StreamMenu.rows(s::setting);
     }
 
     void rebuild() {
@@ -90,17 +99,69 @@ final class MoonlightPage {
         String pin = s.pairingPin();
         if (pin != null) list.addView(pinCard(pin, s.message()), wide(dp(14)));
 
-        // ----- 스트림 PC: 공식 Moonlight 의 PC 목록처럼 큰 카드 격자. 페어링한 PC 만 (찾기·추가는 MCP) -----
+        // ----- 스트림 PC: 공식 Moonlight 의 PC 목록처럼 큰 카드 격자. 페어링한 PC 만 -----
         list.addView(section(Texts.get(R.string.page_pcs), null), wide(dp(18)));
         List<View> cards = new ArrayList<>();
         for (StreamPc p : s.pcs()) cards.add(pairedCard(s, p, sel != null && sel.uuid.equals(p.uuid)));
         grid(cards);
         if (s.pcs().isEmpty())
             list.addView(note(noPc()), wide(dp(10)));
+        list.addView(row(Texts.get(R.string.page_add_pc), null, this::addPc), wide(dp(12)));
+
+        if (sel != null) {
+            list.addView(section(sel.name, null), wide(dp(18)));
+            list.addView(row(Texts.get(R.string.page_pc_address), endpoint(sel), () -> addresses(sel)), wide(dp(8)));
+            list.addView(row(Texts.get(R.string.page_pc_pair_again), null, () -> commander.run(StreamMenu.pairAgain(sel))), wide(dp(8)));
+            list.addView(row(Texts.get(R.string.moon_cmd_quit_title), null, () -> confirm(Texts.get(R.string.moon_cmd_quit_title), Texts.get(R.string.page_quit_ask, sel.name),
+                    Texts.get(R.string.page_quit_yes), StreamMenu.quitSession())), wide(dp(8)));
+            list.addView(row(Texts.get(R.string.page_pc_remove), null, () -> confirm(Texts.get(R.string.page_pc_remove), Texts.get(R.string.page_remove_ask, sel.name),
+                    Texts.get(R.string.page_remove_yes), StreamMenu.remove(sel))), wide(dp(8)));
+        }
+
+        list.addView(section(Texts.get(R.string.page_quality), Texts.get(R.string.page_quality_next)), wide(dp(18)));
+        for (StreamMenu.Row r : StreamMenu.rows(s::setting)) list.addView(row(r.label(), r.value(), () -> pickQuality(r.key())), wide(dp(8)));
     }
 
-    /** 페어링한 PC 가 없을 때 (#303: 페어링은 Claude 가 MCP 로, PIN 은 이 페이지에 뜬다) */
+    /** 페어링한 PC 가 없을 때 */
     static String noPc() { return Texts.get(R.string.page_no_pc); }
+
+    // ================= PC 추가·관리, 화질 (#31) =================
+    private void addPc() {
+        type(Texts.get(R.string.page_add_pc), Texts.get(R.string.page_add_pc_text), Texts.get(R.string.page_address_hint), Texts.get(R.string.page_pair),
+                StreamMenu::address, v -> commander.run(StreamMenu.pair(v)));
+    }
+
+    private void addresses(StreamPc pc) {
+        java.util.Map<String, Runnable> what = new java.util.LinkedHashMap<>();
+        what.put(Texts.get(R.string.page_address_add), () -> type(Texts.get(R.string.page_address_add), Texts.get(R.string.page_address_add_text), Texts.get(R.string.page_address_hint),
+                Texts.get(R.string.page_ok), StreamMenu::address, v -> commander.run(StreamMenu.address(true, v))));
+        for (String a : pc.alt) what.put(Texts.get(R.string.page_address_remove, a), () -> commander.run(StreamMenu.address(false, a)));
+        choose(Texts.get(R.string.page_pc_address), what);
+    }
+
+    private void pickQuality(String key) {
+        String stored = stream().setting(key);
+        java.util.Map<String, Runnable> what = new java.util.LinkedHashMap<>();
+        for (StreamMenu.Option o : StreamMenu.options(key, stored)) what.put((o.on() ? "● " : "○ ") + o.label(), () -> commander.run(StreamMenu.set(key, o.value())));
+        String hint = StreamMenu.hint(key);
+        if (hint != null) what.put(Texts.get(R.string.page_type), () -> type(StreamMenu.title(key), null, hint, Texts.get(R.string.page_ok), t -> StreamMenu.typed(key, t), v -> commander.run(StreamMenu.set(key, v))));
+        choose(StreamMenu.title(key), what);
+    }
+
+    /** 누르면 무엇을 하거나 창을 여는 줄: 이름, 아래에 지금 값 */
+    private View row(String label, String value, Runnable r) {
+        LinearLayout l = new LinearLayout(act);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        l.setMinimumHeight(dp(56));
+        l.setPadding(dp(18), dp(10), dp(18), dp(10));
+        l.setBackground(ripple(round(Theme.BASE, 0)));
+        l.setFocusable(false);
+        l.addView(para(label, T_BODY, Theme.TEXT));
+        if (value != null) l.addView(para(value, T_SMALL, Theme.GREEN));
+        l.setOnClickListener(v -> { r.run(); act.recapture(); });
+        return l;
+    }
 
     /** 페어링 중: PC 에 넣을 PIN 을 크게, 그 아래 어디에 넣는지 (스트림의 글) */
     private View pinCard(String pin, String where) {
@@ -183,7 +244,7 @@ final class MoonlightPage {
 
     /**
      * 상태 띠에 보일 단추 (순서대로). '연결' 과 '모니터에 띄우기' 는 같은 동작이다 (모니터 앱을 문라이트로: 아니면 바꾸고, 이미면 다시 붙는다).
-     * 모니터가 이미 문라이트이고 연결 중·영상 오는 중이면 누를 일이 없어 숨긴다. 'PC 세션 끝내기' 는 MCP 로 (#303)
+     * 모니터가 이미 문라이트이고 연결 중·영상 오는 중이면 누를 일이 없어 숨긴다. 'PC 세션 끝내기' 는 아래 고른 PC 의 줄에 있다
      */
     static List<Action> actions(MoonlightStream.State st, MonitorApp app, boolean hasPc) {
         List<Action> a = new ArrayList<>();
@@ -360,7 +421,57 @@ final class MoonlightPage {
         return d;
     }
 
-    private void say(String title, String msg) { show(box(title).setView(body(msg)).setPositiveButton(Texts.get(R.string.page_ok), null)); }
+    /** 되돌리기 번거로운 일 앞에서 한 번 묻는다 */
+    private void confirm(String title, String msg, String yes, StreamMenu.Call call) {
+        show(box(title).setView(body(msg)).setNegativeButton(Texts.get(R.string.page_cancel), null).setPositiveButton(yes, (d, w) -> commander.run(call)));
+    }
+
+    /** 이름 → 할 일 가운데 하나를 고르는 창 */
+    private void choose(String title, java.util.Map<String, Runnable> what) {
+        LinearLayout rows = new LinearLayout(act);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setPadding(dp(24), dp(6), dp(24), dp(6));
+        AlertDialog[] d = new AlertDialog[1];
+        what.forEach((name, r) -> rows.addView(row(name, null, () -> { d[0].dismiss(); r.run(); }), wide(dp(6))));
+        ScrollView scroll = new ScrollView(act);
+        scroll.addView(rows);
+        d[0] = show(box(title).setView(scroll).setNegativeButton(Texts.get(R.string.page_cancel), null));
+    }
+
+    /**
+     * 글 한 줄을 받는 창. 쓸 수 없는 글이면 창을 닫지 않고 칸에 알린다.
+     * @param text 설명 (없으면 null)
+     * @param read 넣은 글을 쓸 값으로, 쓸 수 없으면 null
+     */
+    private void type(String title, String text, String hint, String yes, java.util.function.UnaryOperator<String> read, java.util.function.Consumer<String> done) {
+        LinearLayout box = new LinearLayout(act);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(6), dp(24), dp(6));
+        if (text != null) box.addView(para(text, T_SMALL, Theme.SUBTEXT0));
+        EditText e = new EditText(act);
+        e.setHint(hint);
+        e.setTextColor(Theme.TEXT);
+        e.setHintTextColor(Theme.OVERLAY0);
+        e.setSingleLine(true);
+        // 주소와 숫자다: 자동 고침과 첫 글자 대문자가 끼어들지 않게
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        // 가로로 쥔 폰에서 키보드가 화면을 다 덮는 입력 화면으로 바뀌면 설명이 안 보인다
+        e.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        size(e, T_BODY);
+        box.addView(e);
+        ScrollView scroll = new ScrollView(act);
+        scroll.addView(box);
+        AlertDialog d = show(box(title).setView(scroll).setNegativeButton(Texts.get(R.string.page_cancel), null).setPositiveButton(yes, null));
+        Runnable enter = () -> {
+            String v = read.apply(e.getText().toString());
+            if (v == null) { e.setError(Texts.get(R.string.page_unreadable, hint)); return; }
+            d.dismiss();
+            done.accept(v);
+        };
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> enter.run());
+        e.setOnEditorActionListener((v, action, ev) -> { if (ev == null || ev.getAction() == android.view.KeyEvent.ACTION_DOWN) enter.run(); return true; });
+        e.requestFocus();
+    }
 
     private static LinearLayout.LayoutParams wide(int top) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);

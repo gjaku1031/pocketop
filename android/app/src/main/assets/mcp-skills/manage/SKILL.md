@@ -4,7 +4,7 @@ description: Pocketop(폰으로 외부 모니터를 작업용 컴퓨터처럼 �
 ---
 # Pocketop 설정·관리
 
-Pocketop 의 폰 화면에는 손으로 바로 누를 것과 자주 쓰는 설정(홈의 '설정' 타일: 모양, 연결과 권한, 정보)이 있다. 나머지 설정·관리는 MCP 서버 `deck` 의 도구로 한다. 도구 이름은 `mcp__deck__<이름>` 이다.
+Pocketop 의 설정·관리는 폰 화면(홈의 '설정' 타일, 문라이트 페이지)과 MCP 서버 `deck` 의 도구 어느 쪽으로도 된다. 같은 명령이다. 패인 알림, 로그 읽기, 모니터 주사율은 도구로만 한다. 도구 이름은 `mcp__deck__<이름>` 이다.
 
 ## 늘 이 순서로
 1. `deck_status` 로 지금 상태를 본다 (판, 모니터 앱, 우분투, 업데이트, 기준 화면, 문라이트, 사람의 답을 기다리는 일).
@@ -68,7 +68,7 @@ Pocketop 은 머신을 기록하지 않는다. 바탕 터미널(데스크탑의 
 - 화질: `moonlight_set key value` (`res`, `fps`, `bitrate`, `codec`, `ull`, `app`, `pacing`). 다음 연결부터 적용된다.
 - 페어링: `moonlight_pair address` → PIN 을 사용자에게 알려 PC 웹 화면에 넣게 한다 (5분).
 - 주소: `moonlight_address`, 지우기: `moonlight_pc_remove`, PC 세션 끝내기: `moonlight_session_quit`.
-- PC 고르기·붙기·끊기는 폰 문라이트 페이지에서 손으로 한다.
+- PC 고르기·붙기·끊기는 폰 문라이트 페이지에서 손으로 한다. PC 추가·주소·지우기·세션 끝내기·화질도 그 페이지에 있다 (`pacing`·`margin`·`slack` 은 도구로만).
 
 ## 로그
 `log_read source=<종류> [lines] [grep]`. 종류: `app`, `terminal`, `desktop`, `moonlight`, `update`, `pacesetter`, `mcp`, `ubuntu_install`, `desktop_apps`, `compositor`. 파일 하나로 받으려면 `log_export`.

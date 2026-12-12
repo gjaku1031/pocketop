@@ -9,6 +9,7 @@ import io.github.gjaku1031.pocketop.SettingsPage.Row;
 import io.github.gjaku1031.pocketop.SettingsPage.Values;
 import io.github.gjaku1031.pocketop.input.KeyboardLayout;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
+import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.TestTexts;
@@ -22,7 +23,7 @@ import java.util.Map;
 class SettingsPageTest {
     private static Values values(Map<String, ?> stored, boolean dev, boolean skip) { return values(stored, dev, skip, SettingsPage.Connection.NONE); }
 
-    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", c, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Keyboard.NONE); }
+    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", c, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Keyboard.NONE, SettingsPage.Token.NONE); }
 
     private static Row row(String id, Values v) {
         for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) if (r.id().equals(id)) return r;
@@ -51,6 +52,23 @@ class SettingsPageTest {
         Values top = values(Map.of(DeckSettings.PHONE_TEXT_SIZE, (int) s.max), false, false);
         assertEquals(String.valueOf((int) s.max), SettingsPage.step(DeckSettings.PHONE_TEXT_SIZE, 1, top).get("value"));
         assertEquals(String.valueOf((int) (s.max - s.step)), SettingsPage.step(DeckSettings.PHONE_TEXT_SIZE, -1, top).get("value"));
+    }
+
+    @Test void 소수_설정은_한_칸씩_가고_끝에서_멈춘다() {
+        float at = 1.0f;
+        for (int i = 0; i < 4; i++) at = Float.parseFloat(SettingsPage.step(DeckSettings.LINE_HEIGHT, 1, values(Map.of(DeckSettings.LINE_HEIGHT, at), false, false)).get("value"));
+        assertEquals("1.20", SettingsPage.step(DeckSettings.LINE_HEIGHT, 1, values(Map.of(DeckSettings.LINE_HEIGHT, 1.15f), false, false)).get("value"));
+        assertEquals(1.2f, at);
+        assertEquals("1.20×", row(DeckSettings.LINE_HEIGHT, values(Map.of(DeckSettings.LINE_HEIGHT, at), false, false)).value());
+        assertEquals("4.00", SettingsPage.step(DeckSettings.MOUSE_SPEED, 1, values(Map.of(DeckSettings.MOUSE_SPEED, 4.0f), false, false)).get("value"));
+    }
+
+    /** 설정 항목마다 사람이 바꿀 화면이 있어야 한다 (#31). 여기 적은 것은 다른 화면에 있거나 아직 정하지 않았다 */
+    @Test void 설정_화면에_없는_항목은_까닭이_있다() {
+        java.util.Set<String> elsewhere = java.util.Set.of(DeckSettings.CAMERA_FACING, DeckSettings.CAMERA_ORIENTATION, DeckSettings.MIC_DEVICE,   // 데스크탑 페이지의 타일
+                DeckSettings.MONITOR_HZ);   // 모니터 설정은 ⓘ 모니터 타일의 것이고, 거기는 보기만 한다
+        Values v = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, false, List.of(), PacesetterStatus.APPLIED));
+        for (DeckSettings.Item i : DeckSettings.ITEMS) assertEquals(!elsewhere.contains(i.key), row(i.key, v) != null, i.key);
     }
 
     @Test void 건너뛰기는_개발판에서_개발자_옵션을_켰을_때만() {
@@ -112,24 +130,66 @@ class SettingsPageTest {
     }
 
     private static Values keyboard(Map<String, ?> stored, SettingsPage.Keyboard k) {
-        return new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, k);
+        return new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, k, SettingsPage.Token.NONE);
     }
 
     @Test void 쓰지_않으면_페어링_줄이_없고_빠른_타일은_남는다() {
         // 타일은 폰의 무선 디버깅이다: Pocketop 이 쓰지 않아도 폰에서는 켜져 있을 수 있다
-        Values off = values(Map.of(DeckSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, false, List.of()));
+        Values off = values(Map.of(DeckSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, false, List.of(), PacesetterStatus.APPLIED));
         assertEquals(null, row("pair", off));
         assertTrue(row("wireless", off).on());
         assertEquals(SettingsPage.Press.What.WIRELESS, SettingsPage.press(row("wireless", off)).what());
     }
 
     @Test void 페어링과_권한은_지금_상태를_보인다() {
-        Values v = values(Map.of(), false, false, new SettingsPage.Connection(false, Pairing.LOST, true, List.of("알림", "앱 설치")));
+        Values v = values(Map.of(), false, false, new SettingsPage.Connection(false, Pairing.LOST, true, List.of("알림", "앱 설치"), PacesetterStatus.NOT_PAIRED));
         assertEquals("풀렸어요 — 다시 페어링해 주세요", row("pair", v).value());
         assertEquals("pacesetter_pair", SettingsPage.press(row("pair", v)).command());
         assertEquals("허용하지 않은 것: 알림, 앱 설치", row("permissions", v).value());
         assertEquals("모두 허용했어요", row("permissions", values(Map.of(), false, false)).value());
         assertEquals("깔려 있어요", row("tailscale", v).value());
+    }
+
+    private static Values token(SettingsPage.Token t) {
+        return new Values(Map.of(), TermTheme.BUILT_IN, false, false, "0.1", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Keyboard.NONE, t);
+    }
+
+    @Test void 토큰이_없으면_바로_넣고_있으면_다시_넣기와_지우기를_고른다() {
+        Row none = row("token", token(SettingsPage.Token.NONE));
+        assertEquals("넣지 않음", none.value());
+        assertEquals(SettingsPage.Press.command("update_token_set", Map.of()), SettingsPage.press(none));
+        Values v = token(new SettingsPage.Token(true, 12L, null));
+        assertEquals("넣었어요 · 12일 남음", row("token", v).value());
+        assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(row("token", v)).what());
+        assertTrue(SettingsPage.actions("token"));
+        assertEquals(List.of("update_token_set", "update_token_clear"),
+                SettingsPage.options("token", v).stream().map(o -> SettingsPage.choose("token", o.value()).command()).toList());
+        assertTrue(SettingsPage.quiet("update_token_set"));
+    }
+
+    @Test void 토큰_때문에_확인이_안_되면_그_까닭이_먼저_보인다() {
+        assertEquals("토큰 권한 없음", row("token", token(new SettingsPage.Token(true, 12L, "토큰 권한 없음"))).value());
+        assertEquals("토큰 만료", row("token", token(new SettingsPage.Token(true, -1L, null))).value());
+        assertEquals("넣었어요", row("token", token(new SettingsPage.Token(true, null, null))).value());
+    }
+
+    @Test void 글꼴과_테마는_고르거나_파일로_가져온다() {
+        Values v = values(Map.of(DeckSettings.TERM_FONT, "d2coding"), false, false);
+        assertEquals("D2Coding", row(DeckSettings.TERM_FONT, v).value());
+        assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(row(DeckSettings.HANGUL_FONT, v)).what());
+        for (String command : SettingsPage.FILE_COMMANDS)
+            assertEquals(new SettingsPage.Press(SettingsPage.Press.What.FILE, command, Map.of()), SettingsPage.press(row(command, v)));
+    }
+
+    @Test void 기준_화면은_페어링했고_켜_두었을_때만_다시_걸_수_있다() {
+        SettingsPage.Connection paired = new SettingsPage.Connection(true, Pairing.PAIRED, false, List.of(), PacesetterStatus.FAILED);
+        Values v = values(Map.of(), false, false, paired);
+        assertEquals(SettingsPage.set(DeckSettings.PACESETTER, "off"), SettingsPage.press(row(DeckSettings.PACESETTER, v)).args());
+        assertEquals("실패", row("pacesetter_again", v).value());
+        assertEquals("pacesetter_apply", SettingsPage.press(row("pacesetter_again", v)).command());
+        assertEquals(null, row("pacesetter_again", values(Map.of(DeckSettings.PACESETTER, "off"), false, false, paired)));
+        assertEquals(null, row("pacesetter_again", values(Map.of(), false, false)), "페어링 전");
+        assertEquals(null, row(DeckSettings.PACESETTER, values(Map.of(DeckSettings.WIRELESS_USE, "off"), false, false, paired)));
     }
 
     @Test void 영어면_한글이_없다() {

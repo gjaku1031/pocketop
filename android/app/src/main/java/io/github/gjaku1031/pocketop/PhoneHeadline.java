@@ -20,7 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * <p>
  * 프로세스에 하나 ({@code Session.headline}): 화면이 없어도 잠깐 알림은 온 때부터 시계로 센다. 시계와 다시 그리기 예약을 주입받아
  * 안드로이드 없이 시험한다. 아무 스레드에서나 부른다. 바뀌면(알림이 오고 사라짐, 진행 글) {@link #addObserver} 로 단 것을 부른다.
- * 누르면 아무 일 없다 — 설정·관리는 Claude 가 MCP 로 하고(#302), 폰은 무엇을 Claude 에게 말하면 되는지만 알린다.
+ * 누르면 아무 일 없다 — 할 일이 있으면 어느 화면에서 하는지를 글로 알린다 (#31).
  */
 final class PhoneHeadline {
     /**

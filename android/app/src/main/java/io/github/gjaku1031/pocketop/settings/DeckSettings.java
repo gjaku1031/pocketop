@@ -33,7 +33,7 @@ public final class DeckSettings {
             TERM_FONT = "termFont", HANGUL_FONT = "hangulFont";
     /**
      * 모니터를 꽂을 때마다 기준 화면을 모니터로 거는지 "on"/"off" (#242, 기본 켬, ADR-0025). ITEMS 의 선택 항목.
-     * 페어링·상태는 Claude 가 MCP 로, 모니터가 아니면 폰 머리줄이 알린다 (#303). 페어링 여부·포트는 기기 것이라 이 저장소가 아니라 {@code deck-pacesetter} 에 둔다 (내보내지 않는다)
+     * 페어링·상태는 설정의 연결과 권한과 MCP 로, 모니터가 아니면 폰 머리줄이 알린다 (#303). 페어링 여부·포트는 기기 것이라 이 저장소가 아니라 {@code deck-pacesetter} 에 둔다 (내보내지 않는다)
      */
     public static final String PACESETTER = "pacesetter";
     /**

@@ -132,6 +132,8 @@ class JobsAndFilesTest {
             if (!files.containsKey(p)) throw new io.github.gjaku1031.pocketop.failure.ShownFailure("파일이 없어요: " + p);
             return files.get(p);
         }
+        @Override public byte[] readPicked(String picked, int max) throws IOException { return read(picked, max); }
+        @Override public String pickedName(String picked) { return "고른 파일"; }
         @Override public void write(String p, byte[] data) { files.put(p, data); }
         @Override public String exportSettings() { return "{\"format\":\"deck-settings\"}"; }
         @Override public String importSettings(String text) { did.add("import " + text); return "바꿨어요."; }
@@ -159,6 +161,24 @@ class JobsAndFilesTest {
         Reply r = run(cs, "settings import ~/nope.json");
         assertTrue(r.error && r.text.contains("파일이 없어요"), r.text);
         assertTrue(later.isEmpty());
+    }
+
+    @Test void 글꼴과_테마는_게스트_경로나_화면에서_고른_파일로_받는다() throws Exception {
+        Commands cs = new Commands();
+        FileCommands.add(cs, filePort, jobs());
+        files.put("~/a.ttf", new byte[]{1, 2});
+        files.put("content://picked/1", new byte[]{1, 2, 3});
+        assertTrue(run(cs, "font import ~/a.ttf").text.contains("~/a.ttf"));
+        java.util.concurrent.CompletableFuture<Reply> font = new java.util.concurrent.CompletableFuture<>(), theme = new java.util.concurrent.CompletableFuture<>();
+        ScreenCalls screen = new ScreenCalls(cs, new Fakes.FakePhone(), Runnable::run, Runnable::run);
+        screen.run("font_import", Map::of, "content://picked/1", font::complete);
+        screen.run("theme_import", Map::of, "content://picked/1", theme::complete);
+        assertTrue(font.get().text.contains("고른 파일"), font.get().text);
+        assertFalse(theme.get().error);
+        assertEquals(List.of("font 2", "font 3", "theme "), did);
+        // 고른 파일의 주소는 인자가 아니다: MCP 가 path 를 빼먹으면 쓰는 법을 답한다
+        Reply none = run(cs, "font import");
+        assertTrue(none.error && none.text.contains("path"), none.text);
     }
 
     // ---- 백업 ----

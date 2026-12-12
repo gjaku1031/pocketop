@@ -43,11 +43,11 @@
     <string name="pacer_todo_port">turn wireless debugging off and on</string>
     <string name="pacer_todo_code">enter the pairing code in the notification</string>
     <string name="pacer_todo_pair">pair in Settings > Connections and permissions</string>
-    <string name="pacer_todo_on">tell Claude “turn on the reference display”</string>
+    <string name="pacer_todo_on">turn it on in Settings > Connections and permissions</string>
     <string name="pacer_todo_guest">Ubuntu is required</string>
     <string name="pacer_why_guest">Ubuntu installed</string>
     <string name="pacer_todo_working">switching now</string>
-    <string name="pacer_todo_retry">tell Claude “set the reference display again”</string>
+    <string name="pacer_todo_retry">set it again in Settings > Connections and permissions</string>
 
     <!-- 오른쪽 칸의 폰 사용량 (UsageRows). 막대 이름은 막대 안에 숫자와 같이 들어가야 해서 짧게 -->
     <string name="usage_memory">RAM</string>
@@ -130,7 +130,7 @@
     <string name="stream_refused">The PC refused the request</string>
     <string name="stream_refused_code">The PC refused the request (code %1$d)</string>
     <string name="stream_bad_reply">Couldn’t read the PC’s reply (check that Apollo or Sunshine is running at that address)</string>
-    <string name="stream_other">Couldn’t talk to the PC. For details, tell Claude “check the app log”</string>
+    <string name="stream_other">Couldn’t talk to the PC. For details, use “Export logs” in Settings > Updates and about</string>
 
     <!-- 문라이트 연결이 실패하거나 끝난 까닭, PC 세션 끝내기와 페어링의 결과 (AndroidStreamEngine) -->
     <string name="stream_connect_failed">Couldn’t connect: %1$s</string>
@@ -213,7 +213,7 @@
     <string name="notice_no_lock_title">Not allowed</string>
     <string name="notice_no_lock_text">Set up a screen lock to allow this. Add a PIN or fingerprint on the phone, then try again</string>
     <string name="notice_skip_on">Dev build: the fingerprint check is off. Allow runs this right away</string>
-    <string name="notice_secret_text">The value stays inside Pocketop and is never sent to Claude.</string>
+    <string name="notice_secret_text">The value stays inside Pocketop. Claude can’t see it.</string>
     <string name="notice_monitor_ok">OK</string>
     <string name="notice_monitor_confirm">Confirm on the phone</string>
     <string name="notice_monitor_enter">Enter it on the phone</string>
@@ -254,7 +254,7 @@
     <string name="fail_truncated">The data ended too early. Check that the file is complete</string>
     <string name="fail_stopped">It was interrupted. Try again</string>
     <string name="fail_memory">Not enough memory. Close other apps and try again</string>
-    <string name="fail_other">Unknown reason. For details, tell Claude “check the app log”</string>
+    <string name="fail_other">Unknown reason. For details, use “Export logs” in Settings > Updates and about</string>
 
     <!-- 명령 코어의 답과 진행 (mcp/Commands, Call, GuestPath). 폰 알림에도 나온다 -->
     <string name="cmd_missing">Usage: %1$s — %2$s is missing</string>
@@ -478,7 +478,7 @@
     <string name="set_line_is_default">(default)</string>
     <string name="set_line_default">(default %1$s)</string>
     <string name="set_out_of_range">%1$s (%2$s) must be %3$s: %4$s</string>
-    <string name="set_no_font">There is no font file yet. Import a ttf or otf file with font_import first</string>
+    <string name="set_no_font">No font file has been imported yet. Add a ttf or otf file with “Import font file” in Settings > Appearance first (the tool is font_import)</string>
     <string name="set_not_a_choice">Allowed values for %1$s (%2$s): %3$s — got: %4$s</string>
     <string name="set_unknown_theme">Unknown color theme: %1$s — available themes: %2$s</string>
     <string name="set_number">%1$s (%2$s) must be a number: %3$s</string>
@@ -531,7 +531,7 @@
     <string name="pacer_not_used">wireless debugging not used</string>
     <string name="pacer_not_used_text">“Use wireless debugging” is off under Settings > Connections and permissions, so Pocketop doesn’t connect to it. To make the monitor the reference display, turn it on there.</string>
     <string name="pacer_no_guest">no Ubuntu</string>
-    <string name="pacer_no_guest_text">Available after Ubuntu (the guest) is installed. It uses the guest’s adb over this phone’s wireless debugging.</string>
+    <string name="pacer_no_guest_text">Available after Ubuntu (the guest) is installed. Ubuntu’s adb connects to this phone’s wireless debugging to change it.</string>
     <string name="pacer_not_paired">pairing needed</string>
     <string name="pacer_not_paired_text">Pocketop needs to be paired once with this phone’s wireless debugging. After that the monitor becomes the reference display every time it is plugged in.</string>
     <string name="pacer_installing">installing adb</string>
@@ -597,6 +597,7 @@
     <string name="deck_last_job">Last scheduled job: %1$s</string>
     <string name="deck_file_missing">File not found: %1$s (use a guest path; phone storage is /sdcard/…)</string>
     <string name="deck_file_big">The file is too big: %1$s (%2$d KB, limit %3$d KB)</string>
+    <string name="deck_picked_big">The file is too large: %1$s (limit %2$d MB)</string>
     <string name="deck_folder_failed">Couldn’t create the folder: %1$s</string>
     <string name="deck_settings_imported">Settings replaced from the file (%1$s).</string>
     <string name="deck_settings_skipped">Skipped because they can’t be read (%1$d): %2$s.</string>
@@ -655,7 +656,7 @@
     <string name="monitor_waking">Monitor is waking up</string>
     <string name="monitor_retrying">Trying the monitor again…</string>
     <string name="monitor_show_failed">Couldn’t show anything on the monitor (check the cable)</string>
-    <string name="deck_no_font_file">The font file is missing. Tell Claude “import a terminal font file”</string>
+    <string name="deck_no_font_file">The font file is missing. Add one with “Import font file” in Settings > Appearance</string>
     <string name="deck_quitting">Closing Pocketop…</string>
     <string name="deck_quit_blocked">Busy: %1$s — tap again when it’s done</string>
     <string name="deck_quit_ubuntu">Ubuntu install</string>
@@ -682,8 +683,8 @@
     <string name="notice_quit_hint">Open it again with the Ubuntu desktop tile on the phone</string>
     <string name="notice_ubuntu_hint">In Pocketop on the phone, open Settings > Ubuntu and install it</string>
     <string name="notice_desktop_hint">In Pocketop on the phone, open Settings > Ubuntu and install the desktop</string>
-    <string name="notice_crash_hint">Tap the Ubuntu desktop tile on the phone to start it again\nIf it keeps crashing, in the phone terminal, tell Claude “check the desktop log and fix it”</string>
-    <string name="notice_slow_hint">It has been 90 seconds. Tap the Ubuntu desktop tile on the phone to try again\nIf that doesn’t help, in the phone terminal, tell Claude “check the desktop log and fix it”</string>
+    <string name="notice_crash_hint">Tap the Ubuntu desktop tile on the phone to start it again\nIf it keeps crashing, try “Update Ubuntu” in Settings > Ubuntu. The reason is in the logs: “Export logs” in Settings > Updates and about</string>
+    <string name="notice_slow_hint">It has been 90 seconds. Tap the Ubuntu desktop tile on the phone to try again\nIf that doesn’t help, try “Update Ubuntu” in Settings > Ubuntu. The reason is in the logs: “Export logs” in Settings > Updates and about</string>
     <string name="notice_reinstalling">Reinstalling Ubuntu</string>
     <string name="notice_exporting">Exporting a backup</string>
     <string name="notice_importing">Importing a backup</string>
@@ -691,7 +692,7 @@
 
     <!-- 문라이트 페이지 (MoonlightPage) -->
     <string name="page_pcs">Streaming PCs</string>
-    <string name="page_no_pc">No paired PC. Tell Claude “pair my PC” — the PIN to enter on the PC appears here in large digits. The PC needs Apollo (recommended) or Sunshine.</string>
+    <string name="page_no_pc">No paired PC. Install Apollo (recommended) or Sunshine on the PC, then tap “Add PC” below — the PIN to enter on the PC appears here in large digits.</string>
     <string name="page_pin">Enter this PIN on the PC</string>
     <string name="page_show">Show on monitor</string>
     <string name="page_connect">Connect</string>
@@ -701,7 +702,7 @@
     <string name="page_connected">Connected</string>
     <string name="page_not_connected">Not connected</string>
     <string name="page_none">No PC</string>
-    <string name="page_hint_pair">Tell Claude “pair my PC”.</string>
+    <string name="page_hint_pair">Tap “Add PC” to pair a PC.</string>
     <string name="page_hint_connect">Tap “Connect” to connect to the selected PC.</string>
     <string name="page_hint_show">Tap “Show on monitor” to switch the monitor to Moonlight and connect to the selected PC.</string>
     <string name="page_card_connecting">Connecting…</string>
@@ -709,6 +710,37 @@
     <string name="page_card_selected">Selected PC</string>
     <string name="page_card_select">Tap to select</string>
     <string name="page_ok">OK</string>
+    <string name="page_cancel">Cancel</string>
+    <string name="page_add_pc">Add PC</string>
+    <string name="page_add_pc_text">Enter the PC’s address and a PIN appears. Enter that PIN in the Apollo or Sunshine web page on the PC to pair.</string>
+    <string name="page_address_hint">192.0.2.10 or a name</string>
+    <string name="page_pair">Pair</string>
+    <string name="page_pc_address">Address</string>
+    <string name="page_address_add">Add another address</string>
+    <string name="page_address_add_text">Another address that reaches the same PC (for example, a VPN address for use away from home). Nearby addresses are tried first.</string>
+    <string name="page_address_remove">Remove %1$s</string>
+    <string name="page_pc_pair_again">Pair again</string>
+    <string name="page_quit_ask">The app opened for streaming on %1$s closes. Unsaved work may be lost.</string>
+    <string name="page_quit_yes">End</string>
+    <string name="page_pc_remove">Remove this PC</string>
+    <string name="page_remove_ask">%1$s is removed from the list. To use it again, you need to pair again.</string>
+    <string name="page_remove_yes">Remove</string>
+    <string name="page_quality">Quality</string>
+    <string name="page_quality_next">from the next connection</string>
+    <string name="page_type">Enter a value</string>
+    <string name="page_unreadable">Enter it like this: %1$s</string>
+    <string name="stream_menu_res">Resolution</string>
+    <string name="stream_menu_fps">Refresh rate</string>
+    <string name="stream_menu_bitrate">Bitrate</string>
+    <string name="stream_menu_codec">Codec</string>
+    <string name="stream_menu_ull">Low-latency decoding</string>
+    <string name="stream_menu_app">App to open</string>
+    <string name="stream_menu_as_monitor">Match the monitor</string>
+    <string name="stream_menu_auto">Automatic</string>
+    <string name="stream_menu_res_hint">2560x1440</string>
+    <string name="stream_menu_fps_hint">10–240 (for example 59.94)</string>
+    <string name="stream_menu_bitrate_hint">0–500 Mbps (for example 60)</string>
+    <string name="stream_menu_app_hint">Name of an app on the PC</string>
 
     <!-- 모니터의 막대와 펼친 창 (ui/MachineDetail, UsageDetail, ConnectDetail, DesktopBar, TopBarLine) -->
     <string name="bar_connect">Connect</string>
@@ -859,10 +891,21 @@
     <string name="settings_text_size">Text size</string>
     <string name="settings_text_size_sub">Text in the phone terminal</string>
     <string name="settings_term_theme">Terminal color theme</string>
+    <string name="settings_theme_file">Import color theme file</string>
+    <string name="settings_theme_file_sub">A ghostty or kitty color theme file. The colors change right away</string>
+    <string name="settings_font_file">Import font file</string>
+    <string name="settings_font_file_sub">A ttf or otf file. The terminal font changes right away. Use a monospaced font so characters line up</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_auto">Same as device</string>
     <string name="settings_language_sub">Programs in Ubuntu switch the next time they start</string>
     <string name="settings_version">Pocketop version</string>
+    <string name="settings_token">Update token</string>
+    <string name="settings_token_sub">Needed only while the GitHub repository is private. The value is stored encrypted on this phone</string>
+    <string name="settings_token_none">Not set</string>
+    <string name="settings_token_set">Set</string>
+    <string name="settings_token_days">Set · %1$d days left</string>
+    <string name="settings_token_again">Enter again</string>
+    <string name="settings_token_clear">Remove</string>
     <string name="settings_export">Export logs</string>
     <string name="settings_export_sub">Saves a log file to Download/Pocketop, with secrets hidden</string>
     <string name="settings_licenses">Licenses and notices</string>
@@ -877,11 +920,14 @@
     <string name="settings_pair_lost">Pairing was lost — pair again</string>
     <string name="settings_pair_none">Not paired yet</string>
     <string name="settings_pair_sub">Opens Developer options. With Wi-Fi on, go to Wireless debugging > “Pair device with pairing code” and enter the 6-digit code in Pocketop’s notification. If Developer options isn’t there, tap “Build number” 7 times in the phone’s software information first.</string>
+    <string name="settings_pacesetter_sub">Reduces stutter and delay on the monitor. It switches each time you plug in a monitor and returns to the phone when you unplug it</string>
+    <string name="settings_pacesetter_again">Set reference display again</string>
     <string name="settings_tailscale_installed">Installed</string>
     <string name="settings_tailscale_missing">Not installed</string>
     <string name="settings_tailscale_sub">Connects this phone to your own computers from anywhere. Useful for ssh and game streaming away from home. Optional.</string>
     <string name="settings_no_browser">No app can open the download page</string>
     <string name="settings_auto_start_sub">Starts Pocketop when the phone restarts or Pocketop is updated. When off, it runs only after you open it.</string>
+    <string name="settings_keep_awake_sub">If off, work in the terminal may slow down or stop while the phone screen is off. It uses less battery</string>
     <string name="settings_monitor_notices_sub">Requests appear in the middle of the monitor and brief notices in its corner. Allowing still happens on the phone. When off, they appear only on the phone.</string>
     <string name="settings_permissions">Check permissions</string>
     <string name="settings_permissions_ok">All allowed</string>
@@ -941,7 +987,7 @@
     <string name="install_finish_desktop">Finishing the desktop</string>
     <string name="install_gpu_empty">The downloaded GPU driver package (DD-Turnip) has no driver file. Update Pocketop</string>
     <string name="install_got">Downloaded: %1$s (%2$d B, sha256 checked)</string>
-    <string name="install_script_failed">%1$s ended with code %2$d. Check the connection and try again (for details, see the install log or tell Claude “check the app log”)</string>
+    <string name="install_script_failed">%1$s ended with code %2$d. Check the connection and try again. For details, use “Export logs” in Settings > Updates and about</string>
     <string name="install_no_space">The phone is low on storage: %1$d MB needed, %2$d MB free. Free up some space and try again</string>
     <string name="install_extracted">written %1$d, kept %2$d, skipped %3$d</string>
     <string name="fetch_failed">Couldn’t download the file (%1$s): %2$s</string>
@@ -1016,7 +1062,7 @@
     <string name="backup_prefs_unknown">The settings in the backup have a value this Pocketop doesn’t know (%1$s). Update Pocketop first</string>
     <string name="backup_tar_pack_failed">Couldn’t pack Ubuntu</string>
     <string name="backup_tar_unpack_failed">Couldn’t unpack Ubuntu</string>
-    <string name="backup_tar_code">tar ended with code %1$d. For details, tell Claude “check the app log”</string>
+    <string name="backup_tar_code">tar ended with code %1$d. For details, use “Export logs” in Settings > Updates and about</string>
 
     <!-- 기준 화면 (pacesetter/): 지금 하는 일, 붙고 거는 결과, 페어링 알림, 폰 셸이 못 도는 까닭 -->
     <string name="pacer_why_start">Pocketop started</string>
@@ -1030,7 +1076,7 @@
     <string name="pacer_releasing">Releasing</string>
     <string name="pacer_unplugged">The monitor was unplugged (the phone is the reference display again)</string>
     <string name="pacer_wait_other">Try again when the current job is done</string>
-    <string name="pacer_no_adb">Couldn’t install adb in Ubuntu (%1$s). You can also run sudo apt install adb in the terminal</string>
+    <string name="pacer_no_adb">Couldn’t install adb in Ubuntu (%1$s). Check the connection and pair again in Settings > Connections and permissions</string>
     <string name="pacer_note_ask">Keep Wireless debugging > “Pair device with pairing code” open and enter the 6-digit code here.</string>
     <string name="pacer_note_six">Enter the 6-digit code (“Wi-Fi pairing code” in the pairing window).</string>
     <string name="pacer_note_busy">The last job isn’t done yet. Enter it again in a moment.</string>
@@ -1067,8 +1113,8 @@
     <string name="pacer_timeout">timed out</string>
     <string name="pacer_exit">exit %1$d</string>
     <string name="pacer_adb_home">Couldn’t create the adb key folder (%1$s)</string>
-    <string name="pacer_adb_run">Couldn’t run adb in the guest. Tell Claude “update Ubuntu”</string>
-    <string name="pacer_adb_ended">The adb server ended right away. For details, tell Claude “check the app log”</string>
+    <string name="pacer_adb_run">Couldn’t run adb in Ubuntu. Use “Update Ubuntu” in Settings > Ubuntu</string>
+    <string name="pacer_adb_ended">The adb server ended right away. For details, use “Export logs” in Settings > Updates and about</string>
     <string name="pacer_adb_slow">The adb server didn’t start within %1$d s. Try again</string>
     <string name="pacer_guest_run">Couldn’t run %1$s in the guest</string>
     <string name="shell_no_server">Couldn’t start the adb server</string>

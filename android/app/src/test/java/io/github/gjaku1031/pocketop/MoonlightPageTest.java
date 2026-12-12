@@ -57,14 +57,15 @@ class MoonlightPageTest {
     }
 
     @Test
-    void 단추는_고르기_붙기_끊기만() {
-        // PC 세션 끝내기·화질·PC 추가/지우기·페어링은 MCP 로 (#303), 커서 단추는 #400 에서 걷어냄
+    void 상태_띠의_단추는_붙기_끊기만() {
+        // PC 추가·관리·화질은 아래의 줄에 있다 (#31), 커서 단추는 #400 에서 걷어냄
         assertEquals(List.of(Action.SHOW_ON_MONITOR, Action.CONNECT, Action.DISCONNECT), List.of(Action.values()));
     }
 
     @Test
-    void PC_가_없으면_Claude_에게_페어링을_말하라고_한다() {
-        assertTrue(MoonlightPage.idleHint(State.IDLE, false, MonitorApp.MOONLIGHT).contains("Claude 에게"));
+    void PC_가_없으면_이_페이지의_PC_추가를_가리킨다() {
+        assertTrue(MoonlightPage.idleHint(State.IDLE, false, MonitorApp.MOONLIGHT).contains("'PC 추가'"));
+        assertTrue(MoonlightPage.noPc().contains("'PC 추가'"));
         assertTrue(MoonlightPage.noPc().contains("PIN"));
     }
 }

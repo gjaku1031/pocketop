@@ -104,6 +104,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 - 부른 쪽을 끝내는 명령(가져오기, 업데이트 설치, 우분투 교체)은 예약했다고 먼저 답하고 2초 뒤에 돈다. 결과는 `files/mcp/last-job.json` 에 남는다.
 - 설정을 바꾸면 할 일은 `settings/SettingEffects` 의 표에 있다.
 - 설정 화면에 무엇이 있는지는 `SettingsPage`, 그리기는 `SettingsView` 다. 누르면 `mcp/ScreenCalls` 로 MCP 와 같은 명령을 부른다 (ADR-0035). 우분투 묶음은 `SettingsUbuntu`, 그 값은 `UbuntuInfo` 가 모은다.
+- 게임 스트리밍의 PC 추가·관리·화질은 설정이 아니라 `MoonlightPage` 에 있고, 무엇을 보이는지는 `moonlight/StreamMenu` 다. 같은 명령 코어를 부른다.
 - 라이선스와 고지는 빌드의 `legalAssets` 가 저장소에서 골라 APK 에 담고 앱의 `Legal` 이 읽는다. 빠진 것은 `tools/ci/legal-check.py` 가 잡는다.
 - 까닭은 [ADR-0027](adr/0027-deck-mcp-server-in-app.md).
 

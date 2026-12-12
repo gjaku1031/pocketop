@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.input.KeyboardLayout;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
+import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -39,12 +40,22 @@ final class SettingsPage {
      * @param connection 저장된 설정이 아니라 폰에서 읽는 것
      * @param ubuntu   우분투 묶음의 값
      * @param keyboard 바깥 키보드에서 읽은 것
+     * @param token    업데이트 토큰
      */
     record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, Connection connection,
-            SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard) {
-        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE, Keyboard.NONE);
+            SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token) {
+        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE, Keyboard.NONE, Token.NONE);
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(DeckSettings.DEVELOPER)); }
+    }
+
+    /**
+     * 업데이트 토큰 줄이 읽는 것 (#31). 토큰의 값은 읽지 않는다.
+     * @param days    만료까지 남은 날 (모르면 null)
+     * @param problem 마지막 확인이 토큰 때문에 안 된 까닭 (아니면 null)
+     */
+    record Token(boolean stored, Long days, String problem) {
+        static final Token NONE = new Token(false, null, null);
     }
 
     /**
@@ -53,8 +64,8 @@ final class SettingsPage {
      * @param tailscale Tailscale 앱이 깔려 있다
      * @param missing   아직 허용하지 않은 권한의 이름
      */
-    record Connection(boolean wireless, Pairing pairing, boolean tailscale, List<String> missing) {
-        static final Connection NONE = new Connection(false, Pairing.NONE, false, List.of());
+    record Connection(boolean wireless, Pairing pairing, boolean tailscale, List<String> missing, PacesetterStatus pacesetter) {
+        static final Connection NONE = new Connection(false, Pairing.NONE, false, List.of(), PacesetterStatus.OFF);
     }
 
     /**
@@ -75,7 +86,11 @@ final class SettingsPage {
     record Option(String value, String label, boolean on) { }
 
     private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", SKIP = "skip",
-            WIRELESS = "wireless", PAIR = "pair", TAILSCALE = "tailscale", PERMISSIONS = "permissions";
+            WIRELESS = "wireless", PAIR = "pair", TAILSCALE = "tailscale", PERMISSIONS = "permissions", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
+            /** 파일을 골라 부르는 줄: 줄의 이름이 곧 명령이다 */
+            FONT_FILE = "font_import", THEME_FILE = "theme_import";
+    /** 파일을 하나 골라 부르는 명령들 */
+    static final List<String> FILE_COMMANDS = List.of(FONT_FILE, THEME_FILE);
 
     static List<Group> groups(Values v) {
         List<Group> out = new ArrayList<>();
@@ -88,16 +103,24 @@ final class SettingsPage {
         switch (g) {
             case LOOK:
                 out.add(pick(DeckSettings.DECK_COLOR, null, v));
-                out.add(new Row(DeckSettings.PHONE_TEXT_SIZE, Kind.STEP, Texts.get(R.string.settings_text_size),
-                        slider(DeckSettings.PHONE_TEXT_SIZE).format(number(DeckSettings.PHONE_TEXT_SIZE, v)), Texts.get(R.string.settings_text_size_sub), false));
+                out.add(steps(DeckSettings.PHONE_TEXT_SIZE, Texts.get(R.string.settings_text_size), Texts.get(R.string.settings_text_size_sub), v));
                 out.add(new Row(DeckSettings.TERM_THEME, Kind.PICK, Texts.get(R.string.settings_term_theme), theme(v).label(), null, false));
+                out.add(new Row(THEME_FILE, Kind.RUN, Texts.get(R.string.settings_theme_file), null, Texts.get(R.string.settings_theme_file_sub), false));
+                out.add(pick(DeckSettings.TERM_FONT, null, v));
+                out.add(pick(DeckSettings.HANGUL_FONT, null, v));
+                out.add(new Row(FONT_FILE, Kind.RUN, Texts.get(R.string.settings_font_file), null, Texts.get(R.string.settings_font_file_sub), false));
+                for (String key : List.of(DeckSettings.LINE_HEIGHT, DeckSettings.CELL_WIDTH)) out.add(steps(key, slider(key).label(), null, v));
+                for (String key : List.of(DeckSettings.CURSOR_SHAPE, DeckSettings.CURSOR_BLINK)) out.add(pick(key, null, v));
                 out.add(pick(DeckSettings.LANGUAGE, Texts.get(R.string.settings_language_sub), v));
                 out.add(keyboardLayout(v));
+                out.add(pick(DeckSettings.HANGUL_TOGGLE, null, v));
+                for (String key : List.of(DeckSettings.MOUSE_SPEED, DeckSettings.CURSOR_SCALE)) out.add(steps(key, slider(key).label(), null, v));
                 break;
             case UBUNTU: return SettingsUbuntu.rows(v.ubuntu);
             case CONNECTION: connection(out, v); break;
             case ABOUT:
                 out.add(new Row(VERSION, Kind.INFO, Texts.get(R.string.settings_version), v.version, null, false));
+                out.add(new Row(TOKEN, v.token.stored ? Kind.PICK : Kind.RUN, Texts.get(R.string.settings_token), token(v.token), Texts.get(R.string.settings_token_sub), false));
                 out.add(new Row(EXPORT, Kind.RUN, Texts.get(R.string.settings_export), null, Texts.get(R.string.settings_export_sub), false));
                 out.add(new Row(LICENSES, Kind.OPEN, Texts.get(R.string.settings_licenses), null, null, false));
                 out.add(new Row(DeckSettings.DEVELOPER, Kind.SWITCH, Texts.get(R.string.settings_developer), null, Texts.get(R.string.settings_developer_sub), v.developer()));
@@ -118,11 +141,18 @@ final class SettingsPage {
         if (use.on) {
             int now = c.pairing == Pairing.PAIRED ? R.string.settings_pair_done : c.pairing == Pairing.LOST ? R.string.settings_pair_lost : R.string.settings_pair_none;
             out.add(new Row(PAIR, Kind.RUN, Texts.get(R.string.settings_pair), Texts.get(now), Texts.get(R.string.settings_pair_sub), false));
+            Row pacer = toggle(DeckSettings.PACESETTER, v);
+            out.add(new Row(pacer.id, pacer.kind, pacer.label, null, Texts.get(R.string.settings_pacesetter_sub), pacer.on));
+            // 페어링 전에는 다시 걸어도 걸리지 않는다: 할 일은 위의 페어링 줄에 있다
+            if (pacer.on && c.pairing == Pairing.PAIRED)
+                out.add(new Row(PACER_AGAIN, Kind.RUN, Texts.get(R.string.settings_pacesetter_again), c.pacesetter.sub(), c.pacesetter.message(), false));
         }
         out.add(new Row(TAILSCALE, Kind.OPEN, "Tailscale", Texts.get(c.tailscale ? R.string.settings_tailscale_installed : R.string.settings_tailscale_missing),
                 Texts.get(R.string.settings_tailscale_sub), false));
         Row auto = toggle(DeckSettings.AUTO_START, v);
         out.add(new Row(auto.id, auto.kind, auto.label, null, Texts.get(R.string.settings_auto_start_sub), auto.on));
+        Row awake = toggle(DeckSettings.KEEP_AWAKE, v);
+        out.add(new Row(awake.id, awake.kind, awake.label, null, Texts.get(R.string.settings_keep_awake_sub), awake.on));
         Row notices = toggle(DeckSettings.MONITOR_NOTICES, v);
         out.add(new Row(notices.id, notices.kind, notices.label, null, Texts.get(R.string.settings_monitor_notices_sub), notices.on));
         out.add(new Row(PERMISSIONS, Kind.OPEN, Texts.get(R.string.settings_permissions),
@@ -140,11 +170,21 @@ final class SettingsPage {
                 Texts.get(v.keyboard.readable ? R.string.settings_keyboard_layout_sub : R.string.settings_keyboard_layout_sub_manual), false);
     }
 
+    /** 확인이 토큰 때문에 안 되면 그 까닭이 먼저다: 넣은 토큰이 틀렸는지 여기서 안다 */
+    private static String token(Token t) {
+        if (t.problem != null) return t.problem;
+        if (!t.stored) return Texts.get(R.string.settings_token_none);
+        return t.days == null ? Texts.get(R.string.settings_token_set) : t.days < 0 ? Texts.get(R.string.upd_token_expired) : Texts.get(R.string.settings_token_days, t.days);
+    }
+
     /** "on"/"off" 설정의 스위치 줄 */
     private static Row toggle(String key, Values v) {
         DeckSettings.Choice c = (DeckSettings.Choice) DeckSettings.item(key);
         return new Row(key, Kind.SWITCH, c.label(), null, null, "on".equals(chosen(c, v)));
     }
+
+    /** － 와 ＋ 로 바꾸는 줄 */
+    private static Row steps(String key, String label, String sub, Values v) { return new Row(key, Kind.STEP, label, slider(key).format(number(key, v)), sub, false); }
 
     private static Row pick(String key, String sub, Values v) {
         DeckSettings.Choice c = (DeckSettings.Choice) DeckSettings.item(key);
@@ -174,6 +214,7 @@ final class SettingsPage {
     /** {@link Kind#PICK} 줄의 고를 것 */
     static List<Option> options(String id, Values v) {
         if (SettingsUbuntu.replace(id)) return SettingsUbuntu.options();
+        if (id.equals(TOKEN)) return List.of(new Option(TOKEN_SET, Texts.get(R.string.settings_token_again), false), new Option(TOKEN_CLEAR, Texts.get(R.string.settings_token_clear), false));
         List<Option> out = new ArrayList<>();
         if (id.equals(DeckSettings.TERM_THEME)) {
             for (TermTheme t : v.themes) out.add(new Option(t.name, t.label(), t.name.equals(theme(v).name)));
@@ -187,7 +228,7 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, SKIP, WIRELESS, TAILSCALE, PERMISSIONS, REFRESH, BACKUP, RESTORE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, SKIP, WIRELESS, TAILSCALE, PERMISSIONS, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -201,7 +242,10 @@ final class SettingsPage {
             case DeckSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
             case LICENSES: return Press.of(Press.What.LICENSES);
             case SKIP: return Press.of(Press.What.SKIP);
-            case DeckSettings.WIRELESS_USE: case DeckSettings.AUTO_START: case DeckSettings.MONITOR_NOTICES: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
+            case FONT_FILE: case THEME_FILE: return new Press(Press.What.FILE, r.id, Map.of());
+            case TOKEN: return r.kind == Kind.PICK ? Press.of(Press.What.OPTIONS) : Press.command(TOKEN_SET, Map.of());
+            case PACER_AGAIN: return Press.command(PACER_COMMAND, Map.of());
+            case DeckSettings.WIRELESS_USE: case DeckSettings.AUTO_START: case DeckSettings.MONITOR_NOTICES: case DeckSettings.PACESETTER: case DeckSettings.KEEP_AWAKE: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());
             case WIRELESS: return Press.of(Press.What.WIRELESS);
             case TAILSCALE: return Press.of(Press.What.TAILSCALE);
@@ -214,18 +258,26 @@ final class SettingsPage {
     static Map<String, String> set(String key, String value) { return Map.of("key", key, "value", value); }
 
     static final String SET = "settings_set";
-    private static final String PAIR_COMMAND = "pacesetter_pair";
+    private static final String PAIR_COMMAND = "pacesetter_pair", PACER_COMMAND = "pacesetter_apply", TOKEN_SET = "update_token_set", TOKEN_CLEAR = "update_token_clear";
+    private static final java.util.Set<String> QUIET = java.util.Set.of(SET, PAIR_COMMAND, PACER_COMMAND, TOKEN_SET, TOKEN_CLEAR, FONT_FILE, THEME_FILE);
 
     /** 잘 된 답을 머리줄에 알리지 않는 명령: 바뀐 것이 줄에 보인다 */
-    static boolean quiet(String command) { return command.equals(SET) || command.equals(PAIR_COMMAND) || SettingsUbuntu.quiet(command); }
+    static boolean quiet(String command) { return QUIET.contains(command) || SettingsUbuntu.quiet(command); }
+
+    /** 고를 것이 값이 아니라 할 일인 줄 (고른 표시가 없다) */
+    static boolean actions(String id) { return id.equals(TOKEN) || SettingsUbuntu.replace(id); }
 
     /** 고른 것 ({@link #options}) 으로 부를 명령 */
-    static Press choose(String id, String value) { return SettingsUbuntu.replace(id) ? SettingsUbuntu.choose(value) : Press.command(SET, set(id, value)); }
+    static Press choose(String id, String value) {
+        if (id.equals(TOKEN)) return Press.command(value, Map.of());
+        return SettingsUbuntu.replace(id) ? SettingsUbuntu.choose(value) : Press.command(SET, set(id, value));
+    }
 
     /** － 나 ＋ 한 칸 (dir -1·1). 끝이면 그 자리다 */
     static Map<String, String> step(String key, int dir, Values v) {
         DeckSettings.Slider s = slider(key);
         float to = Math.max(s.min, Math.min(s.max, number(key, v) + dir * s.step));
-        return set(key, s.integer ? String.valueOf(Math.round(to)) : String.valueOf(to));
+        // 0.05 씩 더하면 1.0999999 같은 값이 남는다
+        return set(key, s.integer ? String.valueOf(Math.round(to)) : String.format(java.util.Locale.ROOT, "%.2f", to));
     }
 }

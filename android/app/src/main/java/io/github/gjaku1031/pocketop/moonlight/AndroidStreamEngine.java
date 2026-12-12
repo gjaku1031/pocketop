@@ -803,8 +803,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             // 자체 페이서는 박자가 모니터 vsync 라는 전제로 돈다 (ADR-0025). 아니면 소리 없이 넘기지 않는다
             String off = offMonitor.get();
             if (off != null) {
-                warn("자체 페이서: 기준 화면이 모니터가 아니다 (" + off + ") — 박자가 폰 것이라 모니터에서는 8초에 한 번쯤 겹치거나 빈다 (F-27)."
-                        + " Claude 에게 '기준 화면 다시 걸어 줘' 라고 하면 건다");
+                warn("자체 페이서: 기준 화면이 모니터가 아니다 (" + off + ") — 박자가 폰 것이라 모니터에서는 8초에 한 번쯤 겹치거나 빈다 (F-27). 설정 > 연결과 권한에서 다시 건다");
             }
         }
 

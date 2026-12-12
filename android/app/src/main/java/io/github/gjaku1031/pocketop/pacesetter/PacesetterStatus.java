@@ -4,8 +4,7 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
- * 기준 화면 상태 (#242). sub = 짧은 상태 이름, message = 안내 한두 줄. MCP(기준 화면 도구·상태)가 보이고, 모니터가 아니면 폰 머리줄이 할 일을 알린다
- * (기준 화면 타일은 #303 에서 없앴다, ADR-0026).
+ * 기준 화면 상태 (#242). sub = 짧은 상태 이름, message = 안내 한두 줄. 설정 화면과 MCP 가 보이고, 모니터가 아니면 폰 머리줄이 할 일을 알린다.
  */
 public enum PacesetterStatus {
     OFF(R.string.pacer_off, R.string.pacer_off_text),

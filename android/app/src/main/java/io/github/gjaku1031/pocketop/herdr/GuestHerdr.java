@@ -34,7 +34,7 @@ public final class GuestHerdr {
 
     public static void prepare() throws IOException {
         if (LinuxRuntime.context() == null || !LinuxRuntime.available())
-            throw new IOException("우분투가 아직 설치되지 않았어요. 개발 VM 에서 adb 로 설치해 주세요 (docs/DEBUGGING.md '우분투 설치')");
+            throw new IOException("우분투가 아직 설치되지 않았어요. 설정 > 우분투에서 설치해 주세요");
         File home = new File(LinuxRuntime.hostHome());
         rewrite(new File(home, ".config/herdr/config.toml"), HerdrGuestText::withTerminalToast, false, "herdr 설정에 터미널 알림 줄을 넣음");
         File ssh = new File(home, ".ssh/config");

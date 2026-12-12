@@ -364,6 +364,22 @@ final class DeckMcp {
             return java.nio.file.Files.readAllBytes(f.toPath());
         }
 
+        @Override public byte[] readPicked(String picked, int max) throws IOException {
+            // 크기를 알려 주지 않는 파일 창도 있다: 상한까지만 읽어 보고 판단한다
+            try (InputStream in = app.getContentResolver().openInputStream(android.net.Uri.parse(picked))) {
+                if (in == null) throw new IOException("고른 파일을 열지 못함");
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                for (int k; (k = in.read(buf)) > 0; ) {
+                    out.write(buf, 0, k);
+                    if (out.size() > max) throw new ShownFailure(Texts.get(R.string.deck_picked_big, pickedName(picked), max >> 20));
+                }
+                return out.toByteArray();
+            }
+        }
+
+        @Override public String pickedName(String picked) { return facts.fileName(picked); }
+
         @Override public void write(String guestPath, byte[] data) throws IOException {
             File f = guestFile(guestPath);
             File dir = f.getParentFile();
