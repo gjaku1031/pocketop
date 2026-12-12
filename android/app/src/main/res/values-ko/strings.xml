@@ -39,7 +39,7 @@
     <string name="headline_pairing_lost">기준 화면 페어링이 풀렸어요 — 다시 페어링해 주세요</string>
     <string name="headline_pacer">기준 화면이 모니터가 아니에요 — %1$s</string>
     <string name="pacer_todo_wireless">무선 디버깅을 켜 주세요</string>
-    <string name="pacer_todo_port">와이파이·무선 디버깅을 봐 주세요</string>
+    <string name="pacer_todo_port">무선 디버깅을 껐다 켜 주세요</string>
     <string name="pacer_todo_code">알림에 페어링 코드를 넣어 주세요</string>
     <string name="pacer_todo_pair">Claude 에게 \'기준 화면 페어링해 줘\'</string>
     <string name="pacer_todo_on">Claude 에게 \'기준 화면 켜 줘\'</string>
@@ -67,7 +67,8 @@
     <string name="shell_not_used">설정에서 \'무선 디버깅 쓰기\' 를 껐어요</string>
     <string name="shell_not_paired">셸 권한 없음 — 기준 화면 페어링이 필요해요 (알림 타일의 \'페어링\', 또는 Claude 에게 \'기준 화면 페어링해 줘\')</string>
     <string name="shell_wireless_off">무선 디버깅이 꺼져 있어요</string>
-    <string name="shell_no_port">무선 디버깅 포트를 못 찾음</string>
+    <string name="shell_no_port">무선 디버깅 포트를 못 찾음 — 무선 디버깅을 껐다 켜 주세요</string>
+    <string name="shell_port_dropped">무선 디버깅에 붙다가 끊김 — 잠시 뒤에도 같으면 무선 디버깅을 껐다 켜 주세요</string>
     <string name="shell_pairing_lost">페어링이 풀렸어요 (알림 타일의 \'페어링\', 또는 Claude 에게 \'기준 화면 페어링해 줘\')</string>
     <string name="shell_stopped">멈춤</string>
     <string name="shell_ended">셸이 끝남 (다시 붙는 중)</string>
@@ -540,8 +541,8 @@
     <string name="pacer_paired_text">페어링했어요. 모니터가 꽂혀 있으면 바로 걸어요.</string>
     <string name="pacer_wireless_off">무선 디버깅 꺼짐</string>
     <string name="pacer_wireless_off_text">개발자 옵션 > 무선 디버깅을 켜 주세요 (폰을 다시 켜면 꺼져요). 켜면 바로 다시 걸어요.</string>
-    <string name="pacer_no_port">포트 못 찾음</string>
-    <string name="pacer_no_port_text">무선 디버깅 포트를 찾지 못했어요. 와이파이에 붙어 있는지, 무선 디버깅이 켜져 있는지 봐 주세요.</string>
+    <string name="pacer_no_port">무선 디버깅에 못 붙음</string>
+    <string name="pacer_no_port_text">무선 디버깅은 켜져 있는데 붙지 못했어요. 무선 디버깅을 껐다 켜 주세요.</string>
     <string name="pacer_no_monitor">모니터 없음</string>
     <string name="pacer_no_monitor_text">모니터를 꽂으면 기준 화면을 모니터로 바꿔요.</string>
     <string name="pacer_working">거는 중</string>
@@ -552,6 +553,8 @@
     <string name="pacer_ignored_text">명령은 받았는데 SurfaceFlinger 가 그대로 폰을 기준으로 해요.</string>
     <string name="pacer_failed">실패</string>
     <string name="pacer_failed_text">기준 화면을 바꾸지 못했어요.</string>
+    <string name="pacer_unsupported">이 폰에서 안 됨</string>
+    <string name="pacer_unsupported_text">이 폰의 Android 에는 기준 화면을 바꾸는 기능이 없어요.</string>
 
     <!-- 업데이트의 상태와 실패 (update/UpdateState, UpdateFailure): update_status 와 deck_status 에 -->
     <string name="upd_name">업데이트</string>
@@ -1047,7 +1050,7 @@
     <string name="pacer_released">강제를 풀었어요 · %1$s</string>
     <string name="pacer_key_unknown">무선 디버깅이 Pocketop 의 키를 몰라요 (페어링이 풀렸거나 안 했어요)</string>
     <string name="pacer_port_refused">포트 %1$s 는 찾았지만 붙지 못했어요</string>
-    <string name="pacer_no_open_port">열린 무선 디버깅 포트가 없어요</string>
+    <string name="pacer_no_open_port">이 폰의 무선 디버깅 포트를 찾지 못했어요</string>
     <string name="pacer_timeout">시간 초과</string>
     <string name="pacer_exit">종료 %1$d</string>
     <string name="pacer_adb_home">adb 키 폴더를 만들지 못했어요 (%1$s)</string>
@@ -1058,7 +1061,6 @@
     <string name="shell_no_server">adb 서버를 띄우지 못함</string>
     <string name="shell_no_start">셸을 띄우지 못함</string>
     <string name="shell_unpaired">페어링이 풀렸어요</string>
-    <string name="shell_port_missing">무선 디버깅 포트를 못 찾음</string>
     <string name="shell_timeout">셸이 %1$d초 안에 끝나지 않음</string>
     <!-- 기기 능력표 (capability/) -->
     <string name="capability_device">기기</string>

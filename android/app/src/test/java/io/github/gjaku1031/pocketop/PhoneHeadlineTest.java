@@ -56,7 +56,7 @@ class PhoneHeadlineTest {
 
     @Test void 기준_화면은_할_일_한_마디와_함께() {
         String t = head.text(new State(false, Guest.OK, PacesetterStatus.NO_PORT, true));
-        assertEquals("기준 화면이 모니터가 아니에요 — 와이파이·무선 디버깅을 봐 주세요", t);
+        assertEquals("기준 화면이 모니터가 아니에요 — 무선 디버깅을 껐다 켜 주세요", t);
         for (PacesetterStatus p : PacesetterStatus.values()) assertNotNull(PhoneHeadline.pacerTodo(p), p.name());
         assertTrue(PhoneHeadline.pacerTodo(PacesetterStatus.FAILED).startsWith("Claude 에게"));
     }

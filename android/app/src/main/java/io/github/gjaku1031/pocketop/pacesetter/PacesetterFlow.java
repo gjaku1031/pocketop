@@ -26,8 +26,16 @@ final class PacesetterFlow {
             FORCE = "sfdo force-pacesetter ", RESET = "sfdo reset-forced-pacesetter";
     /** CONNECT_MS 는 adb 안의 연결 기다림({@link AdbCommands#ADB_WAIT_FOR_CONNECTION_MS}, 10초)보다 짧아야 한다 (#456, 시험이 지킨다) */
     static final long CONNECT_MS = 6_000, READY_MS = 5_000, SHELL_MS = 10_000, PAIR_MS = 20_000;
-    /** connect 가 'adbd 가 끊음'(DROPPED)이면 이만큼 쉬고 한 번 더 본다 (#456: 무선 디버깅이 꺼지는 순간·adbd 재시작과 가른다) */
+    /** connect 가 키 거절로 보이면 이만큼 쉬고 한 번 더 본다 (#456: 무선 디버깅이 꺼지는 순간·adbd 재시작과 가른다) */
     static final long RECONNECT_PAUSE_MS = 1_000;
+    /**
+     * 악수가 끝나기 전에 끊긴 것({@link AdbCommands.Drop#IN_HANDSHAKE})은 adb 의 경합이라 (#72) 조금 쉬고 여러 번 해 본다.
+     * 바쁜 기계에서는 네 번에 세 번까지 났다 (12-12, 코어 4 arm64 서버)
+     */
+    static final int CONNECT_TRIES = 8;
+    static final long DROPPED_PAUSE_MS = 300;
+    /** 서버는 기록을 남긴 뒤에 클라이언트에 답하지만, 그 기록을 파이프에서 읽는 것은 다른 스레드라 조금 늦을 수 있다 */
+    static final long LOG_SETTLE_MS = 50;
     /** 걸고 바로 본 기준 화면이 그대로면 이만큼 쉬고 한 번 더 본다 */
     static final long VERIFY_PAUSE_MS = 300;
     /** 모니터가 꽂힌 채 걸기가 접속 실패로 끝나면 이만큼 쉬고 다시 건다 (#321: 모니터를 다시 붙인 직후 한 번 거절된 적이 있다) */
@@ -44,12 +52,16 @@ final class PacesetterFlow {
         Run run(List<String> args, long timeoutMs);
         void stopServer();
         void pause(long ms);
+        /** 지금 서버가 여기까지 낸 기록. 끊긴 까닭은 여기에만 있다 ({@link AdbCommands#drop}) */
+        String serverLog();
     }
 
     /** 이 폰의 무선 디버깅(TLS) 포트. 재부팅·무선 디버깅을 껐다 켜기마다 바뀐다 */
     interface Ports {
         /** 마지막으로 붙은 포트 (없으면 0) */
         int last();
+        /** 이 폰의 그 포트에서 무선 디버깅의 adbd 가 답하는가 */
+        boolean answers(int port);
         /** 찾기 (느리다: 몇 초) */
         List<Integer> discover();
         void remember(int port);
@@ -216,7 +228,7 @@ final class PacesetterFlow {
         double sfHz = mode == null ? 0 : mode.hz();
         note(t, "외부 화면: " + target + (mode == null ? " · 지금 모드를 못 읽음" : " · 지금 모드 " + mode.resolution() + "@" + mode.hz() + "Hz"));
         Run f = shell(t, port, FORCE + ext.idText());
-        if (AdbCommands.noSfdo(f.exit(), f.out())) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_no_sfdo));
+        if (AdbCommands.noSfdo(f.exit(), f.out())) return done(t, PacesetterStatus.UNSUPPORTED, ShownText.of(R.string.pacer_no_sfdo));
         if (failed(f) || !AdbCommands.sfdoOk(f.out())) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_sfdo, why(f)));
         SfDump.Scheduler s = verify(t, port, ext.id());
         if (s.pacesetter() != null && s.pacesetter() == ext.id())
@@ -243,35 +255,49 @@ final class PacesetterFlow {
 
     private Outcome resetOn(List<String> t, int port) {
         Run r = shell(t, port, RESET);
-        if (AdbCommands.noSfdo(r.exit(), r.out())) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_no_sfdo));
+        if (AdbCommands.noSfdo(r.exit(), r.out())) return done(t, PacesetterStatus.UNSUPPORTED, ShownText.of(R.string.pacer_no_sfdo));
         if (failed(r) || !AdbCommands.sfdoOk(r.out())) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_sfdo, why(r)));
         SfDump.Scheduler s = SfDump.scheduler(shell(t, port, SCHEDULER).out());
         return done(t, PacesetterStatus.OFF, ShownText.of(R.string.pacer_released, s.describe()));
     }
 
     // ================= 붙기 =================
-    /** 붙으려다 생긴 일: 인증 실패를 본 적이 있는지 (그러면 포트는 맞고 페어링이 없다) */
+    /** 붙으려다 생긴 일: 키를 거절당한 적이 있는지 (그러면 포트는 맞고 페어링이 없다) */
     private boolean sawNotPaired;
 
-    /** 마지막 {@link #connect} 에서 찾기로 찾은 포트들 (적어 둔 지난 포트는 넣지 않는다) */
+    /** 마지막 {@link #connect} 에서 adbd 가 있다고 본 포트들 (닫힌 지난 포트는 넣지 않는다) */
     private List<Integer> foundPorts = List.of();
 
-    /** 마지막 포트, 안 되면 찾은 포트들. 붙어 기기가 올라온 포트 (없으면 null). 서버를 띄운 사이에만 (폰 셸 {@link PhoneShell} 도 쓴다) */
+    /** 포트 하나에 붙어 본 결과. CLOSED = adbd 가 없다 (다른 포트를 찾는다), REJECTED = 키를 모른다, DROPPED = adbd 는 있는데 거듭 끊겼다 */
+    private enum Reach { READY, CLOSED, REJECTED, DROPPED }
+
+    /**
+     * 마지막 포트, 거기 adbd 가 없으면 찾은 포트들. 붙어 기기가 올라온 포트 (없으면 null). 서버를 띄운 사이에만 (폰 셸 {@link PhoneShell} 도 쓴다).
+     * 지난 포트는 먼저 adbd 인지 묻는다: 그 사이 다른 프로그램이 그 포트를 쓰면 adb 로는 키 거절과 구별되지 않는다 (#101)
+     */
     Integer connect(List<String> t) {
         sawNotPaired = false;
         foundPorts = List.of();
         Set<Integer> tried = new LinkedHashSet<>();
         int last = ports.last();
-        if (last > 0) {
+        if (last > 0 && ports.answers(last)) {
             tried.add(last);
-            if (ready(t, last)) return remember(last);
+            Reach r = reach(t, last);
+            if (r == Reach.READY) return remember(last);
+            if (r != Reach.CLOSED) {
+                // 이 폰의 adbd 는 하나다: 찾아도 같은 포트다
+                foundPorts = List.of(last);
+                return null;
+            }
+        } else if (last > 0) {
+            note(t, "지난 포트 " + last + " 에 adbd 가 없음");
         }
         List<Integer> found = ports.discover();
         foundPorts = found;
         note(t, "찾은 포트: " + found);
         for (int p : found) {
             if (!tried.add(p)) continue;
-            if (ready(t, p)) return remember(p);
+            if (reach(t, p) == Reach.READY) return remember(p);
         }
         return null;
     }
@@ -281,25 +307,46 @@ final class PacesetterFlow {
         return port;
     }
 
-    private boolean ready(List<String> t, int port) {
-        AdbCommands.Connect c = connectOnce(t, port);
-        if (c == AdbCommands.Connect.DROPPED) {
-            // 한 번 끊긴 것만으로는 키를 모른다고 정하지 않는다: 무선 디버깅이 꺼지는 순간·adbd 재시작도 같은 글이다 (#456)
+    private Reach reach(List<String> t, int port) {
+        int rejected = 0;
+        for (int i = 0; i < CONNECT_TRIES; i++) {
+            int from = adb.serverLog().length();
+            switch (connectOnce(t, port)) {
+                case CONNECTED: return up(t, port, from);
+                case REFUSED: return Reach.CLOSED;
+                case NOT_PAIRED: return rejected();
+                case DROPPED: break;
+            }
+            if (dropSince(t, from) == AdbCommands.Drop.IN_HANDSHAKE) {
+                adb.pause(DROPPED_PAUSE_MS);
+                continue;
+            }
+            // 한 번으로는 키를 모른다고 정하지 않는다: 무선 디버깅이 꺼지는 순간·adbd 재시작도 같은 꼴이다 (#456)
+            if (++rejected == 2) return rejected();
             adb.pause(RECONNECT_PAUSE_MS);
-            c = connectOnce(t, port);
-            if (c == AdbCommands.Connect.DROPPED) c = AdbCommands.Connect.NOT_PAIRED;
         }
-        switch (c) {
-            case NOT_PAIRED: sawNotPaired = true; return false;
-            case CONNECTED: break;
-            default: return false;
-        }
-        // TCP 는 붙었다. TLS 인증을 지나 기기가 올라와야 셸을 쓸 수 있다. 끝내 안 올라오면 이 키를 모르는 것이다
+        return Reach.DROPPED;
+    }
+
+    /** TCP 는 붙었다. TLS 인증을 지나 기기가 올라와야 셸을 쓸 수 있다. 끝내 안 올라오면 이 키를 모르는 것이다 */
+    private Reach up(List<String> t, int port, int from) {
         Run w = adb.run(cmd.waitForDevice(port), READY_MS);
-        if (!w.timedOut() && w.exit() == 0) return true;
+        if (!w.timedOut() && w.exit() == 0) return Reach.READY;
         note(t, "wait-for-device " + port + " → " + (w.timedOut() ? "시간 초과" : AdbCommands.tail(w.out(), 1)));
+        return dropSince(t, from) == AdbCommands.Drop.IN_HANDSHAKE ? Reach.DROPPED : rejected();
+    }
+
+    private Reach rejected() {
         sawNotPaired = true;
-        return false;
+        return Reach.REJECTED;
+    }
+
+    private AdbCommands.Drop dropSince(List<String> t, int from) {
+        adb.pause(LOG_SETTLE_MS);
+        String log = adb.serverLog();
+        AdbCommands.Drop d = AdbCommands.drop(log.substring(Math.min(from, log.length())));
+        note(t, "끊긴 때: " + d);
+        return d;
     }
 
     private AdbCommands.Connect connectOnce(List<String> t, int port) {
@@ -310,6 +357,9 @@ final class PacesetterFlow {
 
     /** 마지막 {@link #connect} 가 이 키를 모르는 adbd 를 만났다 (포트는 맞고 페어링이 풀렸다) */
     boolean sawNotPaired() { return sawNotPaired; }
+
+    /** 마지막 {@link #connect} 가 이 폰의 adbd 를 찾기는 했다 */
+    boolean sawPort() { return !foundPorts.isEmpty(); }
 
     private Outcome notConnected(List<String> t) {
         if (sawNotPaired) return done(t, PacesetterStatus.NOT_PAIRED, ShownText.of(R.string.pacer_key_unknown));

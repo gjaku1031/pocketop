@@ -113,4 +113,16 @@ class AdbCommandsTest {
         assertEquals("b · c", AdbCommands.tail("a\nb\n\nc\n", 2));
         assertEquals("", AdbCommands.tail("", 3));
     }
+
+    @Test
+    void 끊긴_때는_서버_기록으로_가른다() {
+        // 12-12 에 Debian adb 34.0.5 를 가짜 adbd 에 붙여 받은 줄
+        String start = "auth.cpp:495 Attempting to TLS handshake\ntls_connection.cpp:223 [client]: Starting adbwifi tls handshake\n";
+        assertEquals(AdbCommands.Drop.IN_HANDSHAKE,
+                AdbCommands.drop(start + "tls_connection.cpp:282 [client]: Handshake failed in SSL_accept/SSL_connect [invalid library (0)]\nauth.cpp:500 Handshake failed. Kicking transport\n"));
+        assertEquals(AdbCommands.Drop.AFTER_HANDSHAKE,
+                AdbCommands.drop(start + "tls_connection.cpp:294 [client]: Post-handshake SSL_peek failed [invalid library (0)]\nauth.cpp:500 Handshake failed. Kicking transport\n"));
+        assertEquals(AdbCommands.Drop.UNKNOWN, AdbCommands.drop("transport.cpp:1253 connection terminated: read failed\n"));
+        assertEquals(AdbCommands.Drop.UNKNOWN, AdbCommands.drop(""));
+    }
 }
