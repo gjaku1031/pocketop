@@ -6,13 +6,13 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 /** 시험용 tar 만들기 (ustar). TarExtract 가 읽는 종류를 손으로 짓는다 */
-final class TarBuilder {
+public final class TarBuilder {
     private final ByteArrayOutputStream out = new ByteArrayOutputStream();
 
-    TarBuilder dir(String name, int mode) { return entry(name, '5', mode, "", new byte[0]); }
-    TarBuilder file(String name, int mode, String content) { return entry(name, '0', mode, "", content.getBytes(StandardCharsets.UTF_8)); }
-    TarBuilder symlink(String name, String target) { return entry(name, '2', 0777, target, new byte[0]); }
-    TarBuilder hardlink(String name, String target) { return entry(name, '1', 0644, target, new byte[0]); }
+    public TarBuilder dir(String name, int mode) { return entry(name, '5', mode, "", new byte[0]); }
+    public TarBuilder file(String name, int mode, String content) { return entry(name, '0', mode, "", content.getBytes(StandardCharsets.UTF_8)); }
+    public TarBuilder symlink(String name, String target) { return entry(name, '2', 0777, target, new byte[0]); }
+    public TarBuilder hardlink(String name, String target) { return entry(name, '1', 0644, target, new byte[0]); }
     TarBuilder device(String name) { return entry(name, '3', 0600, "", new byte[0]); }
 
     /** GNU 긴 이름: 'L' 항목의 내용이 다음 항목의 이름 */
@@ -57,7 +57,7 @@ final class TarBuilder {
         System.arraycopy(b, 0, h, off, Math.min(b.length, max));
     }
 
-    byte[] bytes() {
+    public byte[] bytes() {
         ByteArrayOutputStream all = new ByteArrayOutputStream();
         byte[] body = out.toByteArray();
         all.write(body, 0, body.length);
