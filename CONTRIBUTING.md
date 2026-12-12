@@ -14,6 +14,7 @@ cd android && ./gradlew assembleDebug         # app/build/outputs/apk/debug/app-
 ```
 
 - 게스트 훅을 먼저 만들지 않아도 APK 는 나온다. 다만 그 APK 로는 우분투를 설치할 수 없다.
+- 밖에 내는 것은 release 종류다. debug 와 다르게 도는 것이 있으면 `./gradlew assembleRelease` 로도 본다 ([ADR-0039](docs/adr/0039-two-channels-release-builds.md)).
 - 직접 빌드한 APK 는 그 기계의 debug 키로 서명된다. 공식 빌드 위에 덮어 깔리지 않으니 먼저 지워야 하고, 지우면 우분투 데이터도 사라진다.
 
 ## 시험

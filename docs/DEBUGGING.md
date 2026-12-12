@@ -8,7 +8,7 @@
 
 | 도구 | 하는 일 |
 |---|---|
-| `tools/dev/deploy.sh install [브랜치]` | CI 시험판을 받아 덮어 깐다. 직접 빌드한 것은 `install --apk <파일>` |
+| `tools/dev/deploy.sh install [브랜치]` | CI 시험판(debug 종류)을 받아 덮어 깐다. 직접 빌드한 것은 `install --apk <파일>` |
 | `tools/debug/gui.sh <키> "<값>"` | [디버그 명령](#앱-디버그-인텐트)을 보내고 답을 기다린다. 긴 일은 `--until` |
 | `tools/debug/logs.sh` | logcat, 죽은 기록, 앱의 로그 파일을 폴더 하나로 받는다 |
 | `tools/debug/shot.sh phone\|monitor` | 화면을 PNG 로 떠 온다 |
@@ -34,7 +34,8 @@ tools/debug/gui.sh gui monitor
 
 ## 로그
 
-앱의 파일은 `adb shell run-as io.github.gjaku1031.pocketop cat files/<경로>` 로 읽는다 (debuggable 빌드만).
+앱의 파일은 `adb shell run-as io.github.gjaku1031.pocketop cat files/<경로>` 로 읽는다 (debug 종류만).
+안정판과 개발판은 release 종류라 `run-as` 가 안 된다. 개발자 옵션을 켜고 `tools/debug/logs.sh` 를 쓰거나, `gui "files"` 로 아래 로그를 `/sdcard/Android/data/io.github.gjaku1031.pocketop/files/debug/` 에 복사해 읽는다 ([ADR-0039](adr/0039-two-channels-release-builds.md)). 개발자 옵션을 끄면 그 복사본은 지워진다.
 
 | 파일 (`files/` 아래) | 내용 |
 |---|---|
@@ -63,7 +64,7 @@ logcat 태그는 대부분 `Deck` 으로 시작한다.
 
 ## 앱 디버그 인텐트
 
-debuggable 빌드는 adb 로 명령을 받는다. 런처 화면은 다른 앱도 부를 수 있어서, 그 밖의 빌드는 거절한다.
+앱은 adb 로 명령을 받는다. 런처 화면은 다른 앱도 부를 수 있어서, 안정판과 개발판은 설정의 **개발자 옵션**이 켜져 있을 때만 받고 아니면 `실패: … 개발자 옵션을 켜야 받음` 한 줄을 남긴다. 폰에서 시험하는 debug 종류는 늘 받는다.
 
 ```bash
 tools/debug/gui.sh gui 'app ubuntu'
@@ -96,7 +97,7 @@ adb logcat -d -s Deck | grep -F ' → ' | tail -1
 | `deck "settings reset"` | 게스트가 망가져 MCP 가 안 될 때 설정 되돌리기 |
 | `moon "stats"`, `moon "monitor"` | 스트리밍 통계, 잰 모니터 주사율 |
 | `gui "capture"` | 키보드·마우스 잡기 상태 |
-| `gui "notice"` | Deck 알림: 기다리는 요청 수, 떠 있는 폰 모달(`modal=`)과 모니터 모달(`monitor=`), 지난 알림. `notice open` 은 알림 타일을 누른 것과 같다. `notice skip on` 은 앱이 다시 뜰 때까지 생체 확인을 건너뛴다 (개발판만, 폰에 화면 잠금은 있어야 한다). 모달은 뜨고 0.7초 동안 누름을 받지 않으니 `input tap` 은 그 뒤에 보낸다 |
+| `gui "notice"` | Deck 알림: 기다리는 요청 수, 떠 있는 폰 모달(`modal=`)과 모니터 모달(`monitor=`), 지난 알림. `notice open` 은 알림 타일을 누른 것과 같다. `notice skip on` 은 앱이 다시 뜰 때까지 생체 확인을 건너뛴다 (debug 종류만, 폰에 화면 잠금은 있어야 한다). 모달은 뜨고 0.7초 동안 누름을 받지 않으니 `input tap` 은 그 뒤에 보낸다 |
 | `gui "keyboard"` | 데스크탑 키보드 배열 (#30): 지금 다시 읽고 답한다. `고른 값 auto, 바깥 키보드 1개 (de) → de` 꼴: 설정에서 고른 값, 바깥 키보드마다 안드로이드의 배열에서 알아낸 것(못 알아냈으면 `모름`), 데스크탑에 넘긴 XKB 배열. 로그 태그 `DeckKeyboard`(정해진 것이 바뀔 때만 한 줄), 데스크탑에 넣은 것은 `DeckGui` 의 `키보드 배열 …` 줄과 게스트의 `~/.config/kxkbrc`·`~/.config/deck/keyboard-layout` |
 | `gui "notice ask <종류>"` | 아무 일도 하지 않는 시험 요청을 줄에 세운다. 종류는 `act`(모니터에서 ⏎ 로 끝난다), `approve`·`secret`(모니터에는 "폰에서 …" 만), `show`(모니터에 안 뜬다). 끝은 `Deck` 의 `디버그 요청의 끝:` |
 
@@ -226,12 +227,12 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 
 태그 `DeckCapability`. 앱이 뜰 때 판정 한 줄(`능력표: MONITOR_PACING=NO …`)과 까닭이 붙은 표를 적는다. 무선 디버깅에 처음 붙으면 `셸이 본 능력 …` 이 이어진다.
 
-- 셸에 다시 묻게 하기(디버그 빌드): `adb shell run-as io.github.gjaku1031.pocketop rm shared_prefs/deck-capability.xml` 뒤 앱을 다시 띄운다. "확인 안 된 기기" 줄도 다시 나온다.
+- 셸에 다시 묻게 하기(debug 종류만): `adb shell run-as io.github.gjaku1031.pocketop rm shared_prefs/deck-capability.xml` 뒤 앱을 다시 띄운다. "확인 안 된 기기" 줄도 다시 나온다.
 - DeX: 화면이 바뀌고 4초 뒤 `DeX 켜짐, 앱이 쓰는 모니터 없음` 이면 Deck 알림이 뜬다.
 
 ## 그 밖의 확인
 
-- 실시간 스케줄링 한도: `run-as … cat /proc/<pid>/limits | grep realtime` ([F-04](FINDINGS.md#f-04)).
+- 실시간 스케줄링 한도: `run-as … cat /proc/<pid>/limits | grep realtime` (debug 종류만) ([F-04](FINDINGS.md#f-04)).
 - KWin 이 쓰는 GPU 드라이버: `/proc/<kwin pid>/maps` 에 `dd-turnip` 이 있는지.
 - 게스트에서 MCP 가 닿는지: `deck-mcp --check`.
 - Chrome 이 주소를 안 열면: `gui/chrome.log`, 게스트의 `/run/deck/deck-session-bus` 가 있는지.
