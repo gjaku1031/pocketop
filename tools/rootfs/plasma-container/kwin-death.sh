@@ -1,12 +1,12 @@
 #!/bin/bash
 # 컨테이너 안 (kwin-death-test.sh 가 부른다): 바깥 가상 KWin(wayland-0, Pocketop 컴포지터 자리) 안에 저장소의 deck-desktop 을 띄우고 KWin 을 죽인다.
-# 결과는 '열쇠=값' 줄로 표준 출력에. 묶어 넣는 자리: /guest(guest/assets/linux), /deck(이 폴더)
+# 결과는 '열쇠=값' 줄로 표준 출력에. 저장소는 /repo
 set -u
-export HOME=/root XDG_RUNTIME_DIR=/run/deck LANG=C.UTF-8
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root XDG_RUNTIME_DIR=/run/deck LANG=C.UTF-8
 export KCRASH_JIT_DRKONQI=1   # 폰처럼 죽은 프로그램이 drkonqi 를 바로 띄우게 (이 기계의 커널이 코어 덤프를 받으면 KCrash 는 그쪽에 맡긴다)
 mkdir -p "$XDG_RUNTIME_DIR" ~/.config/deck /usr/local/share/applications; chmod 700 "$XDG_RUNTIME_DIR"
 : > ~/.config/deck/desktop-software; : > ~/.config/deck/desktop-no-gpu   # 컨테이너에는 GPU 가 없다
-for s in deck-desktop deck-kwin; do install -m 755 "/guest/$s.sh" "/usr/local/bin/$s"; done
+for s in deck-desktop deck-kwin; do install -m 755 "/repo/guest/assets/linux/$s.sh" "/usr/local/bin/$s"; done
 dbus-run-session -- kwin_wayland --virtual --width 1280 --height 720 --socket wayland-0 --no-lockscreen > /tmp/outer.log 2>&1 &
 for _ in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/wayland-0" ] && break; sleep 0.1; done
 
@@ -14,7 +14,7 @@ start() { WAYLAND_DISPLAY=wayland-0 deck-desktop 1280 720 > "/tmp/$1.log" 2>&1 &
 inner() { pgrep -f '^/usr/bin/kwin_wayland --wayland-fd'; }
 # until_ <초> <명령…>
 until_() { local end=$((SECONDS + $1)); shift; until "$@" > /dev/null 2>&1; do (( SECONDS < end )) || return 1; sleep 0.1; done; }
-answers() { python3 /deck/wl-answers.py "$XDG_RUNTIME_DIR/wayland-1"; }
+answers() { python3 /repo/tools/rootfs/plasma-container/wl-answers.py "$XDG_RUNTIME_DIR/wayland-1"; }
 gone() { ! kill -0 "$top"; }
 # ended <열쇠> <초>: 맨 위가 그 안에 끝나면 그 종료 값, 아니면 stuck
 ended() { if until_ "$2" gone; then wait "$top"; echo "$1=$?"; else echo "$1=stuck"; fi; }
