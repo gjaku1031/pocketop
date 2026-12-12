@@ -27,7 +27,7 @@ import java.util.function.Consumer;
 final class DebugCommands {
     static final String GUICMD = "guicmd", MOON = "moon", GUI = "gui", WEB = "web", FONT = "font", MOUSE = "mouse", DECK = "deck", RACE = "race";
     /** 한 인텐트에 여럿이 오면 이 순서로 */
-    private static final String[] KEYS = {GUICMD, MOON, GUI, WEB, FONT, MOUSE, DECK, RACE};
+    static final String[] KEYS = {GUICMD, MOON, GUI, WEB, FONT, MOUSE, DECK, RACE};
     /** 끝나야 답하는 키 (명령 코어·연결 순간 경주: 뒷 스레드에서 돌고 끝나면 답) */
     private static final String[] LATER_KEYS = {DECK, RACE};
     /** 닫혀 있을 때의 답 (모든 키, #231, #28) */
@@ -44,7 +44,7 @@ final class DebugCommands {
      * gui 낱말과 주인이 없을 때의 답. 순서 = '모르는 명령' 줄의 순서 (tools/debug·docs/DEBUGGING.md 가 읽는다: 바꾸지 않는다).
      * 새 낱말은 여기 한 줄을 더하고 주인이 {@link #attach} 한다
      */
-    private static final Map<String, String> GUI_WORDS = new LinkedHashMap<>();
+    static final Map<String, String> GUI_WORDS = new LinkedHashMap<>();
     static {
         for (String w : new String[]{"app", "quit", "deckquit", "wireless", "pace", "export", "restoretest", "guest", "move", "click", "rclick",
                 "key", "combo", "mouse"}) GUI_WORDS.put(w, NO_SCREEN);

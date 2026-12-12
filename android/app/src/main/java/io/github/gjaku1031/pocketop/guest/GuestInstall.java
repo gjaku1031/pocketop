@@ -268,7 +268,7 @@ public final class GuestInstall {
      * 디버그 인텐트 {@code gui "guest <sub>"} (docs/DEBUGGING.md): 처음 설치·복구를 adb 로 돌리고 본다 (설치 화면은 없어졌다, #303).
      * status | base(우분투가 없을 때만) | refresh | desktop | reinstall [wipe] | cancel.
      * reinstall 은 이미 깔린 우분투를 공식 base 부터 다시 (예전 설치 화면의 '다시 설치' = 홈 유지, wipe 면 '초기화' = 전부 지움).
-     * 게스트가 망가져 Claude·MCP 가 없을 때 VM 이 고치는 길이다 (#303). 폰은 늘 개발(debuggable) 빌드라 늘 돈다
+     * 게스트가 망가져 Claude·MCP 가 없을 때 adb 로 고치는 길이다 (#303). release 종류에서는 개발자 옵션을 켜야 돈다 (ADR-0039)
      */
     @NotShown("디버그 인텐트 gui guest 의 답. status 의 글은 따로 옮긴다")
     public String debug(String command) {

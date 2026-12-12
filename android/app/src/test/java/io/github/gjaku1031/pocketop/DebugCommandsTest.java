@@ -515,6 +515,15 @@ class DebugCommandsTest {
     }
 
     @Test
+    void 닫혀_있으면_목록의_모든_낱말이_같은_답이다() {
+        // 낱말을 새로 더해도 관문은 하나다 (#28)
+        open = false;
+        for (String w : DebugCommands.GUI_WORDS.keySet()) assertEquals("gui " + w + " → " + DebugCommands.CLOSED, debug.run("gui", w + " x"));
+        for (String k : DebugCommands.KEYS) assertEquals(k + " x → " + DebugCommands.CLOSED, debug.run(k, "x"));
+        assertTrue(did.isEmpty(), "아무것도 돌지 않는다: " + did);
+    }
+
+    @Test
     void 다른_백업이_돌면_gui_export_는_실패로_답한다() {
         exportRefused = "다른 백업이 아직 돌고 있어요. 끝난 뒤에 다시 불러 주세요";
         assertEquals("gui export → 실패: 다른 백업이 아직 돌고 있어요. 끝난 뒤에 다시 불러 주세요", debug.run("gui", "export my secret pw"));

@@ -42,6 +42,7 @@ a() { adb -s "$serial" "$@"; }
 # 앱의 로그 읽기. debug 종류는 run-as 로 바로, 밖에 내는 release 종류(안정판·개발판)는 앱이 복사해 준 것을 읽는다 (#28, ADR-0039).
 # 복사는 앱이 개발자 옵션이 켜져 있을 때만 한다 (디버그 명령 gui files). 그 명령은 앱을 앞으로 가져온다.
 COPY=/sdcard/Android/data/$PKG/files/debug
+as_app() { a shell run-as "$PKG" "$@"; }   # 앱의 uid 로 (debug 종류만)
 has_run_as() { a shell run-as "$PKG" true < /dev/null > /dev/null 2>&1; }
 app_files_ready() { # 읽을 길을 정한다. 실패하면 까닭을 찍고 1
   if has_run_as; then app_via=run-as; return 0; fi

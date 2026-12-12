@@ -315,7 +315,7 @@ kphone; run "$kc" --chrome mixed 400; is "Chrome 의 입력란으로" 0 "(chrome
 yes_ "기록 페이지를 띄우고 Chrome 으로 연다" bash -c 'grep -q "guicmd .python3 /run/deck/pocketop-key-count.py /run/deck/pocketop-key-count.bin" "$F/sent" && grep -q "web .open http://127.0.0.1:18098/" "$F/sent"'
 yes_ "페이지가 막을 수 없는 Ctrl 조합은 넣지 않는다" python3 -c 'import sys; t = open(sys.argv[1], encoding="utf-8", newline="").read(); c = {x for x in t if ord(x) < 32 and x != "\r"}; sys.exit(not (c and c <= set("\x01\x18\x1a")))' "$(kept expect.txt)"
 kphone; echo "  mCurrentFocus=Window{2 u0 com.example.launcher/.Home}" > "$F/window"; run "$kc" latin 30; is "Pocketop 이 앞에 없으면 재지 않는다" 3 "앞에 없음" com.example.launcher; yes_ "보내지 않았다" silent
-kphone; touch "$F/release"; run "$kc" latin 30; is "debuggable 이 아닌 판" 3 "닿지 못함" "잴 수 없음"
+kphone; touch "$F/release"; run "$kc" latin 30; is "release 종류" 3 "debug 종류인가" "잴 수 없음"
 run "$kc" bogus; is "모르는 종류" 2 usage
 run env POCKETOP_ADB_SERIAL=USB2 "$kc" latin; is "폰에 못 붙은 것은 키 문제가 아니다" 3 "잴 수 없음"
 

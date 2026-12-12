@@ -27,7 +27,6 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/../dev/adb-env.sh"
 die() { echo "sound-test.sh: $* → 잴 수 없음" >&2; exit 3; }   # 폰에 못 붙은 것이 '소리 문제'(1)로 보이지 않게
 usage() { sed -n '3,4s/^# //p' "$0" >&2; exit 2; }
-as_app() { a shell run-as "$PKG" "$@"; }   # 앱의 uid 로 (debug 종류만)
 judge() { python3 "$here/sound-judge.py" "$@"; }
 
 kind=${1:-}; [ $# -eq 0 ] || shift

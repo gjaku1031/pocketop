@@ -50,7 +50,7 @@ cleanup() {
   # KILL 로: guicmd 가 띄운 것은 SIGTERM 이 막혀 있어(/proc/<pid>/status 의 SigBlk) 그냥 pkill 로는 기록 창이 남는다
   intent guicmd "pkill -KILL -f [p]ocketop-key-count[.]" 2>/dev/null || true
   a shell "pkill -f '[p]ocketop-key-count.jsonl'; pkill -f '[c]ommands.uinput.Uinput'; rm -f $FAR $FAR.done" >/dev/null 2>&1 || true
-  as rm -f "$REC.sh" "$REC.py" "$REC.bin" "$REC.log" >/dev/null 2>&1 || true
+  as_app rm -f "$REC.sh" "$REC.py" "$REC.bin" "$REC.log" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -84,24 +84,24 @@ state() {
   esac
 }
 
-as rm -f "$REC.bin" 2>/dev/null || die "앱의 파일에 닿지 못함 (debuggable 빌드인가)"
+as_app rm -f "$REC.bin" 2>/dev/null || die "앱의 파일에 닿지 못함 (debug 종류인가)"
 if [ "$app" = chrome ]; then
-  as sh -c "'cat > $REC.py'" < "$here/key-count-page.py" || die "기록 페이지를 우분투에 넣지 못함 (debuggable 빌드인가, 데스크탑이 떠 있나)"
+  as_app sh -c "'cat > $REC.py'" < "$here/key-count-page.py" || die "기록 페이지를 우분투에 넣지 못함 (debug 종류인가, 데스크탑이 떠 있나)"
   intent guicmd "python3 /run/deck/pocketop-key-count.py /run/deck/pocketop-key-count.bin >/dev/null 2>&1"
 elif [ "$app" = qt ]; then
-  as sh -c "'cat > $REC.py'" < "$here/key-count-qt.py" || die "기록 프로그램을 우분투에 넣지 못함 (debuggable 빌드인가, 데스크탑이 떠 있나)"
+  as_app sh -c "'cat > $REC.py'" < "$here/key-count-qt.py" || die "기록 프로그램을 우분투에 넣지 못함 (debug 종류인가, 데스크탑이 떠 있나)"
   intent guicmd "WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland python3 /run/deck/pocketop-key-count.py /run/deck/pocketop-key-count.bin >/run/deck/pocketop-key-count.log 2>&1"
 else
   # 기록 터미널: raw 로 받아 그대로 적는다 (셸의 줄 편집이 없어 백스페이스도 0x7f 한 바이트로 남는다)
-  printf 'stty raw -echo\nexec cat > /run/deck/pocketop-key-count.bin\n' | as sh -c "'cat > $REC.sh'" \
-    || die "기록 스크립트를 우분투에 넣지 못함 (debuggable 빌드인가, 데스크탑이 떠 있나)"
+  printf 'stty raw -echo\nexec cat > /run/deck/pocketop-key-count.bin\n' | as_app sh -c "'cat > $REC.sh'" \
+    || die "기록 스크립트를 우분투에 넣지 못함 (debug 종류인가, 데스크탑이 떠 있나)"
   intent guicmd "WAYLAND_DISPLAY=wayland-1 ghostty --class=pocketop.keycount -e sh /run/deck/pocketop-key-count.sh >/dev/null 2>&1"
 fi
 for _ in $(seq 40); do
-  if as test -e "$REC.bin" 2>/dev/null; then break; fi
+  if as_app test -e "$REC.bin" 2>/dev/null; then break; fi
   pause 0.5
 done
-as test -e "$REC.bin" 2>/dev/null || die "기록하는 쪽이 뜨지 않음 (우분투의 files/gui/cmd.log): $(as cat "$REC.log" 2>/dev/null | tail -3)"
+as_app test -e "$REC.bin" 2>/dev/null || die "기록하는 쪽이 뜨지 않음 (우분투의 files/gui/cmd.log): $(as_app cat "$REC.log" 2>/dev/null | tail -3)"
 if [ "$app" = chrome ]; then
   intent web "open http://127.0.0.1:18098/"
   pause 15   # Chrome 이 뜨고 입력란이 포커스를 받을 때까지
