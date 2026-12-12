@@ -102,7 +102,7 @@
     <string name="alerts_full">The mute list on %1$s is full (200 lines). Nothing was changed</string>
     <string name="alerts_not_written">Couldn’t edit ~/.config/deck/alert-mute on %1$s (check file and folder permissions). Nothing was changed</string>
     <string name="alerts_name_empty">The pane name is empty. Nothing was changed</string>
-    <string name="alerts_name_long">The pane name is too long (up to %1$d characters). Nothing was changed</string>
+    <string name="alerts_name_long">The pane name is too long (limit: %1$d). Nothing was changed</string>
     <string name="alerts_name_control">Pane names can’t contain control characters such as line breaks. Nothing was changed</string>
     <string name="alerts_name_mark">Names starting with # or @ can’t be listed (use * for the first character). Nothing was changed</string>
     <string name="alerts_unreachable">Couldn’t connect to %1$s (%2$s)</string>
