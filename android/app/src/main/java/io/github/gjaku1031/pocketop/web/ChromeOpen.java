@@ -7,7 +7,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
- * 주소를 게스트 Chrome 새 탭에 연다 (#139, #355, ADR-0031 결정 7): 폰 게스트의 xdg-open·BROWSER({@code @deck-open}, herdr 패널 링크 Ctrl+클릭 포함).
+ * 주소를 게스트 Chrome 새 탭에 연다 (#139, #355, ADR-0031 결정 7): 폰 게스트의 xdg-open·BROWSER({@code @pocketop-open}, herdr 패널 링크 Ctrl+클릭 포함).
  * 모니터를 데스크탑으로 바꾼다. 문라이트를 보는 중이면 그 화면은 두고(키가 PC 로 가서 돌아올 길이 다르다) 탭만 열고 폰에 알린다.
  * <p>
  * 화면 쪽 일은 좁은 {@link Port} 하나로 한다: 화면(Activity)이 붙은 동안만 port 가 있다 ({@link #attach}·{@link #detach}).

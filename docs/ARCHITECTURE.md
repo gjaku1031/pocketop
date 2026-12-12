@@ -156,7 +156,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 **데스크탑** (`deck-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이 죽으면 `deck-plasmashell-keeper.sh` 가 다시 띄운다. 패널 배치 스크립트(`org.kde.plasma.desktop/contents/updates/*.js`)는 Plasma 가 사용자마다 한 번만 돌린다. 배치를 또 바꾸려면 새 이름의 스크립트를 더한다.
 
-**웹**: 게스트가 연 주소는 `deck-open` → `@deck-open` 소켓 → `web/GuestOpen` → `web/ChromeOpen` 을 거쳐 데스크탑 Chrome 의 새 탭이 된다.
+**웹**: 게스트가 연 주소는 `deck-open` → `@pocketop-open` 소켓 → `web/GuestOpen` → `web/ChromeOpen` 을 거쳐 데스크탑 Chrome 의 새 탭이 된다.
 
 **클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다.
 

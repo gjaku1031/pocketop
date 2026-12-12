@@ -23,7 +23,7 @@ import java.nio.charset.StandardCharsets;
 @NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 public final class ClipDoor {
     /** 상주가 문의 포트를 적는 파일 (셸만 쓰는 폴더, 앱이 읽을 수 있게 0644) */
-    public static final String PORT_FILE = "/data/local/tmp/deck-clip.port";
+    public static final String PORT_FILE = "/data/local/tmp/pocketop-clip.port";
     static final String HELLO = "DECKCLIP1";
     /** 받는 글의 상한 (UTF-8 바이트). 클립보드 Binder 한도보다 넉넉하다: 넘으면 Deck 이 문을 쓰지 않는다 */
     public static final int MAX_BYTES = 2 * 1024 * 1024;

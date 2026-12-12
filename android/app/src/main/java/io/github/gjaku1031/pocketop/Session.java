@@ -17,7 +17,7 @@ import io.github.gjaku1031.pocketop.usage.ClaudeUsage;
  * <p>
  * 터미널은 데스크탑의 바탕 터미널과 폰 터미널이다 (ADR-0031 결정 4). 처음 붙을 때 게스트를 준비한다
  * ({@link Platform#prepareGuest}: herdr 받기·알림 설정 줄·머신 이름 alias 블록, 두 셸이 쓴다).
- * herdr 가 터미널 알림을 내면 진동·폰 알림 (ADR-0031 결정 6). 게스트 deck-herdr 의 pty 거르개가 빼내 소켓 {@code @deck-alert} 로 보낸다 (#412):
+ * herdr 가 터미널 알림을 내면 진동·폰 알림 (ADR-0031 결정 6). 게스트 deck-herdr 의 pty 거르개가 빼내 소켓 {@code @pocketop-alert} 로 보낸다 (#412):
  * 바탕 터미널·폰 터미널 어디서 돈 herdr 든 같은 길이다. 거르개를 거치지 않고 폰 터미널에 바로 온 알림(OSC 9)은
  * herdr 의 에이전트 알림만 같은 곳으로 넘긴다 ({@link #phoneTerminalNotification}).
  * Activity 는 {@link #attach} 와 {@link #detach} 만 알린다. 새 Activity 의 onCreate 가 옛 Activity 의 onDestroy 보다
@@ -52,9 +52,9 @@ final class Session {
         void prepareGuest();
         /** 위 막대의 Claude 사용량을 받기 시작한다 (게스트에서 30초마다, 메인 스레드로). 세션에 한 번 */
         void watchUsage(java.util.function.Consumer<ClaudeUsage> got);
-        /** 게스트 herdr 의 알림(소켓 @deck-alert, #412)을 받기 시작한다. got(머신, 제목, 본문)은 메인 스레드에서. 세션에 한 번 ({@link #listenAlerts}) */
+        /** 게스트 herdr 의 알림(소켓 @pocketop-alert, #412)을 받기 시작한다. got(머신, 제목, 본문)은 메인 스레드에서. 세션에 한 번 ({@link #listenAlerts}) */
         void listenAlerts(io.github.gjaku1031.pocketop.herdr.GuestAlerts.Listener got);
-        /** 폰 게스트의 xdg-open·BROWSER 가 붙는 소켓 {@code @deck-open} 을 연다. 받은 주소는 메인 스레드에서 open 에. 세션에 한 번 */
+        /** 폰 게스트의 xdg-open·BROWSER 가 붙는 소켓 {@code @pocketop-open} 을 연다. 받은 주소는 메인 스레드에서 open 에. 세션에 한 번 */
         void listenOpen(io.github.gjaku1031.pocketop.web.GuestOpen.Opener open);
         /** 문라이트 스트림을 만든다 (아직 아무 데도 붙지 않은 상태로). 세션에 하나 */
         MoonlightStream newMoonlight();
@@ -123,7 +123,7 @@ final class Session {
     // ================= 붙기 · 떨어지기 =================
     /**
      * ui 가 세션에 붙는다. 살아 있는 로컬 터미널은 그대로 쓰고, 없으면 만든다.
-     * 순서: 로컬 터미널 → 게스트 준비(처음 한 번) → 먼저 붙어 있던 쪽의 모니터 화면 닫기 → 주소 열기 → 사용량·@deck-open (처음 한 번).
+     * 순서: 로컬 터미널 → 게스트 준비(처음 한 번) → 먼저 붙어 있던 쪽의 모니터 화면 닫기 → 주소 열기 → 사용량·@pocketop-open (처음 한 번).
      */
     void attach(Ui ui) {
         boolean reused = local != null;
@@ -149,7 +149,7 @@ final class Session {
     }
 
     /**
-     * 게스트 herdr 의 알림 소켓(@deck-alert, #412)을 연다. 프로세스가 뜰 때 {@link DeckService} 가 부른다: Activity 가 처음 붙을 때만 열면
+     * 게스트 herdr 의 알림 소켓(@pocketop-alert, #412)을 연다. 프로세스가 뜰 때 {@link DeckService} 가 부른다: Activity 가 처음 붙을 때만 열면
      * 메인 프로세스가 다시 뜬 뒤 Activity 를 열지 않은 동안 바탕 터미널 안 herdr 의 알림이 게스트 로그로만 갔다 (#412 리뷰).
      * 여러 번 불러도 한 번
      */

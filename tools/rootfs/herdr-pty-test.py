@@ -140,7 +140,7 @@ check(run_chunks([TITLED])[0] == TITLED.replace(OSC9, b""), "표시가 없으면
 
 # ---------- pty ----------
 class FakeDeck:
-    """Deck 의 @deck-alert 자리: 받은 줄을 쌓는다"""
+    """Deck 의 @pocketop-alert 자리: 받은 줄을 쌓는다"""
 
     def __init__(self):
         self.name = "@deck-alert-test-%d" % os.getpid()
@@ -174,7 +174,7 @@ class FakeDeck:
 
 deck = FakeDeck()
 
-# 상대 확인 (#412 리뷰): @deck-alert 를 다른 앱(다른 uid)이 열었으면 알림 내용을 보내지 않고 로그에만
+# 상대 확인 (#412 리뷰): @pocketop-alert 를 다른 앱(다른 uid)이 열었으면 알림 내용을 보내지 않고 로그에만
 with __import__("tempfile").NamedTemporaryFile("r", suffix=".log") as lf:
     s_other = m.Sender(deck.address, lf.name, uid=os.getuid() + 1)
     s_other.send("dev", "제목", "몰래 볼 본문")
