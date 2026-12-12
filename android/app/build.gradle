@@ -160,7 +160,8 @@ android {
     testOptions { unitTests.all { useJUnitPlatform() }; unitTests.returnDefaultValues = true }
     // 앱이 게스트 우분투에 깔아 주는 파일(deck-ime 등)은 저장소 guest/assets 에 두고 assets 로 묶는다
     // 게스트에서 도는 사용량 스크립트(상단 바, usage/GuestClaudeUsage)는 tools/usage 의 원본을 빌드 때 assets/linux 로 복사한다 (copyGuestUsage)
-    sourceSets { main { assets.srcDirs += ['../../guest/assets', layout.buildDirectory.dir('generated/guest-usage-assets')] } }
+    sourceSets { main { assets.srcDirs += ['../../guest/assets', layout.buildDirectory.dir('generated/guest-usage-assets'),
+                                        layout.buildDirectory.dir('generated/extension-assets')] } }
     packaging {
         jniLibs { useLegacyPackaging true }
         // BouncyCastle jar 들(:moonlight 의존)이 같은 이름의 파일을 갖는다 (상류 Artemis 와 같은 처리)
@@ -188,3 +189,10 @@ def copyGuestUsage = tasks.register('copyGuestUsage', Sync) {
     into(layout.buildDirectory.dir('generated/guest-usage-assets/linux'))
 }
 tasks.named('preBuild') { dependsOn copyGuestUsage }
+
+// 확장 manifest 의 스키마 (#34): 앱이 설치 전에 이 파일로 검사한다 (extension/ManifestSchema). 검사 도구와 같은 파일이다
+def copyExtensionSchema = tasks.register('copyExtensionSchema', Sync) {
+    from('../../extensions/schema/extension-v1.schema.json')
+    into(layout.buildDirectory.dir('generated/extension-assets/extensions'))
+}
+tasks.named('preBuild') { dependsOn copyExtensionSchema }
