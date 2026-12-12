@@ -7,21 +7,21 @@ body:
     id: phone
     attributes:
       label: Phone model / 기기
-      placeholder: Galaxy S24 Ultra (SM-S928N)
+      placeholder: Galaxy S23 (SM-S911B)
     validations:
       required: true
   - type: input
     id: android
     attributes:
       label: Android version / 안드로이드 판
-      placeholder: Android 17, One UI 9
+      placeholder: Android 16, One UI 8
     validations:
       required: true
   - type: input
     id: soc
     attributes:
       label: Chip / 칩
-      placeholder: Snapdragon 8 Gen 3
+      placeholder: Snapdragon 8 Gen 2
   - type: input
     id: app
     attributes:
