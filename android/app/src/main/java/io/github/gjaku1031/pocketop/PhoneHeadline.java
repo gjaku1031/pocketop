@@ -154,16 +154,18 @@ final class PhoneHeadline {
         final boolean keyboardOff;
         /** 문라이트가 와이파이 쉼을 봤다 ({@code MoonlightStream.wifiNapping}, #305, F-36) */
         final boolean wifiNap;
+        /** VPN 앱을 지나는 스트림이 프레임을 자주 잃는다 ({@code MoonlightStream.vpnLosing}, #64) */
+        final boolean vpnLoss;
         /** 게스트가 폰 카메라·마이크를 쓰는 중·막힘 ({@code media.MediaInUse}, #420) */
         final MediaInUse.Snapshot media;
         /** 기준 화면 페어링이 풀렸다 ({@code MonitorPacesetter.pairingLost}, #456): 페어링된 적이 있는데 지금 없다 */
         final boolean pairingLost;
 
         State(boolean claudeWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses) {
-            this(claudeWaiting, guest, pacer, pacerMisses, false, false, MediaInUse.Snapshot.NONE, false);
+            this(claudeWaiting, guest, pacer, pacerMisses, false, false, false, MediaInUse.Snapshot.NONE, false);
         }
 
-        private State(boolean claudeWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses, boolean keyboardOff, boolean wifiNap,
+        private State(boolean claudeWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses, boolean keyboardOff, boolean wifiNap, boolean vpnLoss,
                       MediaInUse.Snapshot media, boolean pairingLost) {
             this.pairingLost = pairingLost;
             this.claudeWaiting = claudeWaiting;
@@ -172,35 +174,39 @@ final class PhoneHeadline {
             this.pacerMisses = pacerMisses;
             this.keyboardOff = keyboardOff;
             this.wifiNap = wifiNap;
+            this.vpnLoss = vpnLoss;
             this.media = media;
         }
 
         /** 키보드 잡기만 바꾼 값 */
-        State keyboardOff(boolean off) { return new State(claudeWaiting, guest, pacer, pacerMisses, off, wifiNap, media, pairingLost); }
+        State keyboardOff(boolean off) { return new State(claudeWaiting, guest, pacer, pacerMisses, off, wifiNap, vpnLoss, media, pairingLost); }
 
         /** 와이파이 쉼만 바꾼 값 */
-        State wifiNap(boolean nap) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, nap, media, pairingLost); }
+        State wifiNap(boolean nap) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, nap, vpnLoss, media, pairingLost); }
+
+        /** VPN 탓 손실만 바꾼 값 */
+        State vpnLoss(boolean loss) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, loss, media, pairingLost); }
 
         /** 카메라·마이크 사용 중만 바꾼 값 */
-        State media(MediaInUse.Snapshot m) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, m, pairingLost); }
+        State media(MediaInUse.Snapshot m) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, vpnLoss, m, pairingLost); }
 
         /** 페어링 풀림만 바꾼 값 */
-        State pairingLost(boolean lost) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, media, lost); }
+        State pairingLost(boolean lost) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, vpnLoss, media, lost); }
 
         /**
          * 디버그로 한 경우만 켠 값 (#303 완료 조건: 머리줄 글 각 경우의 스크린샷). 모르는 이름이면 null.
-         * claude · keyboard · wifi · camera · mic · media(둘 다) · blocked(통화 중) · pacer · ubuntu · refresh · all.
+         * claude · keyboard · wifi · vpn · camera · mic · media(둘 다) · blocked(통화 중) · pacer · ubuntu · refresh · all.
          * camera·mic 의 연 프로그램은 'chrome' 으로 둔다
          */
         static State fake(String what) {
             boolean all = what.equals("all");
             switch (what) {
-                case "claude": case "keyboard": case "wifi": case "camera": case "mic": case "media": case "blocked": case "pacer": case "ubuntu": case "refresh": case "all": break;
+                case "claude": case "keyboard": case "wifi": case "vpn": case "camera": case "mic": case "media": case "blocked": case "pacer": case "ubuntu": case "refresh": case "all": break;
                 default: return null;
             }
             return new State(all || what.equals("claude"),
                     what.equals("ubuntu") || all ? Guest.MISSING : what.equals("refresh") ? Guest.REFRESH : Guest.OK,
-                    PacesetterStatus.WIRELESS_OFF, all || what.equals("pacer"), all || what.equals("keyboard"), all || what.equals("wifi"),
+                    PacesetterStatus.WIRELESS_OFF, all || what.equals("pacer"), all || what.equals("keyboard"), all || what.equals("wifi"), all || what.equals("vpn"),
                     fakeMedia(what), false);
         }
 
@@ -250,9 +256,9 @@ final class PhoneHeadline {
 
     /**
      * 머리줄 한 목록. 차례: 잠깐 알림(수명 동안, 주황 '알릴 것' 보다 앞) → 카메라·마이크 사용 중(막힌 까닭·대신 씀 포함, #420: 알림 뒤에 늘 남는다)
-     * → Claude 가 기다림 > 키보드 잡기 꺼짐 > 와이파이 쉼 > 우분투 없음 > 기준 화면 > 우분투 갱신. 새 업데이트는 넣지 않는다 (사용자 12-02).
+     * → Claude 가 기다림 > 키보드 잡기 꺼짐 > 와이파이 쉼 > VPN 탓 손실 > 우분투 없음 > 기준 화면 > 우분투 갱신. 새 업데이트는 넣지 않는다 (사용자 12-02).
      * 키보드 잡기는 지금 친 키가 어디로 가는지라 우분투·기준 화면보다 앞 (#391: 꺼진 줄 모르고 문라이트에서 키가 안 된다고 헤맸다).
-     * 와이파이 쉼은 지금 보고 있는 영상이 끊기는 까닭이라 그다음 (#305).
+     * 와이파이 쉼은 지금 보고 있는 영상이 끊기는 까닭이라 그다음 (#305). VPN 탓 손실도 같다 (#64).
      * 카메라·마이크는 알릴 것 맨 앞 (#420, 사용자 12-06): 게스트 앱이 폰 카메라·마이크를 열어 둔 것을 모르고 지나치지 않게 (안드로이드 초록 점과 같은 뜻).
      * 터미널 머신 연결은 알리지 않는다: herdr 가 제 화면에 그린다 (#332 단순화). 아무것도 없으면 빈 목록 (#464)
      */
@@ -315,6 +321,7 @@ final class PhoneHeadline {
         if (s.claudeWaiting) out.add(Texts.get(R.string.headline_claude_waiting));
         if (s.keyboardOff) out.add(Texts.get(R.string.headline_keyboard_off));
         if (s.wifiNap) out.add(Texts.get(R.string.headline_wifi_nap));
+        if (s.vpnLoss) out.add(Texts.get(R.string.headline_vpn_loss));
         if (s.guest == Guest.MISSING) out.add(Texts.get(R.string.headline_guest_missing));
         else if (s.guest == Guest.INTERRUPTED) out.add(Texts.get(R.string.headline_guest_interrupted));
         if (s.pacerMisses) out.add(pacerLine(s.pacer, s.pairingLost));

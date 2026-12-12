@@ -75,3 +75,9 @@ target_compile_options(moonlight-core PRIVATE -O2)
 target_link_libraries(moonlight-core PRIVATE moonlight-opus moonlight-ssl moonlight-crypto moonlight-cpufeatures log)
 # 정적 라이브러리(OpenSSL 등)의 심볼을 내보내지 않는다 (상류 LOCAL_LDFLAGS), 16KB 페이지 기기 호환 (상류 APP_SUPPORT_FLEXIBLE_PAGE_SIZES)
 target_link_options(moonlight-core PRIVATE "-Wl,--exclude-libs,ALL" "-Wl,-z,max-page-size=16384")
+
+# Deck (#64): 스트림 소켓을 와이파이에 묶는다. common-c 와 enet 이 부르는 socket() 을 모두 deck_network.c 로 돌린다:
+# 상류 파일을 고치지 않고, 상류가 소켓을 더해도 빠지지 않는다
+target_sources(moonlight-core PRIVATE deck_network.c)
+target_link_libraries(moonlight-core PRIVATE android)
+target_link_options(moonlight-core PRIVATE "-Wl,--wrap=socket")

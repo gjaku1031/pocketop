@@ -137,7 +137,7 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 | 보이는 것 | 뜻 |
 |---|---|
 | PC 가 찍은 간격이 길다 | PC 가 건너뛰었다. 폰에서는 고칠 수 없다 |
-| PC 간격은 고른데 받은 간격이 길거나 몰린다 | 망. `stream.log` 에 `와이파이 쉼` 이 있으면 [F-36](FINDINGS.md#f-36) |
+| PC 간격은 고른데 받은 간격이 길거나 몰린다 | 망. `stream.log` 에 `와이파이 쉼` 이 있으면 [F-36](FINDINGS.md#f-36), `VPN 을 지난다` 가 있으면 [F-52](FINDINGS.md#f-52) |
 | 받은 것은 고른데 내보낸 간격이 길다 | 디코더나 페이서 |
 | timestats 의 `droppedFrames` | 한 박자에 두 장이 들어갔다 ([F-22](FINDINGS.md#f-22)) |
 | timestats 의 `present2present` 에 두 박자 칸 | 같은 장이 두 박자 보였다 |

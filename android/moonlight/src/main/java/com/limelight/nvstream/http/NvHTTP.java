@@ -102,6 +102,13 @@ public class NvHTTP {
         httpClientLongConnectTimeout.dispatcher().cancelAll();
     }
 
+    /** Deck: 이 객체의 요청을 모두 이 공장이 만든 소켓으로 보낸다 (#64: 와이파이에 묶은 소켓). 첫 요청 앞에서 부른다 */
+    public void deckSetSocketFactory(javax.net.SocketFactory f) {
+        httpClientLongConnectTimeout = httpClientLongConnectTimeout.newBuilder().socketFactory(f).build();
+        httpClientShortConnectTimeout = httpClientShortConnectTimeout.newBuilder().socketFactory(f).build();
+        httpClientLongConnectNoReadTimeout = httpClientLongConnectNoReadTimeout.newBuilder().socketFactory(f).build();
+    }
+
     private static X509TrustManager getDefaultTrustManager() {
         try {
             TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());

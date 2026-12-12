@@ -33,11 +33,11 @@ moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본
 | 파일 (상류·여기 같은 상대 경로) | 상태 |
 |---|---|
 | `LimeLog.java` | 그대로 |
-| `nvstream/NvConnection.java` | **고침**: `stop()` 이 연결 시작과 겹쳐도 맞게 끝나게 (`deckStopRequested`·`deckHoldsPermit`), 연결 스레드의 잡히지 않는 예외를 연결 실패로 (`deckRun`), `stop()` 이 진행 중인 launch·resume 요청을 끊게 (`deckHttp`), `startApp` 이 실행 중인 PC 세션이 없어 launch 하기로 한 것을 알리게 (`deckSetOnNoSession`, #142: Deck 이 PC 커서 기억을 지운다) |
+| `nvstream/NvConnection.java` | **고침**: `stop()` 이 연결 시작과 겹쳐도 맞게 끝나게 (`deckStopRequested`·`deckHoldsPermit`), 연결 스레드의 잡히지 않는 예외를 연결 실패로 (`deckRun`), `stop()` 이 진행 중인 launch·resume 요청을 끊게 (`deckHttp`), `startApp` 이 실행 중인 PC 세션이 없어 launch 하기로 한 것을 알리게 (`deckSetOnNoSession`, #142: Deck 이 PC 커서 기억을 지운다), 정한 망에 HTTP 와 네이티브 소켓을 묶게 (`deckSetNetwork`, #64) |
 | `nvstream/StreamConfiguration.java`, `ConnectionContext.java`, `NvConnectionListener.java` | 그대로 |
-| `nvstream/http/NvHTTP.java` | **고침**: `verbose` 끔(rikey 가 logcat 에 남지 않게), `DeviceUtils.getModel()` 을 그 자리에 풀어 씀, 진행 중인 요청 끊기 (`deckCancelAll`: pair·launch·resume·cancel 은 읽기 시간 제한이 없다) |
+| `nvstream/http/NvHTTP.java` | **고침**: `verbose` 끔(rikey 가 logcat 에 남지 않게), `DeviceUtils.getModel()` 을 그 자리에 풀어 씀, 진행 중인 요청 끊기 (`deckCancelAll`: pair·launch·resume·cancel 은 읽기 시간 제한이 없다), 소켓을 만드는 공장 바꾸기 (`deckSetSocketFactory`, #64) |
 | `nvstream/http/PairingManager.java`, `ComputerDetails.java`, `NvApp.java`, `HostHttpResponseException.java`, `LimelightCryptoProvider.java` | 그대로 |
-| `nvstream/jni/MoonBridge.java`, `nvstream/av/video/VideoDecoderRenderer.java` | **고침** (#363): `submitDecodeUnit` 의 시각 인자를 `receiveTimeUs`·`enqueueTimeUs` 로 (본가 moonlight-android `0dc4c4fe` 와 같은 줄) |
+| `nvstream/jni/MoonBridge.java`, `nvstream/av/video/VideoDecoderRenderer.java` | **고침** (#363): `submitDecodeUnit` 의 시각 인자를 `receiveTimeUs`·`enqueueTimeUs` 로 (본가 moonlight-android `0dc4c4fe` 와 같은 줄). `MoonBridge` 에 `deckSetNetwork` 를 더함 (#64) |
 | `nvstream/av/audio/AudioRenderer.java` | 그대로 |
 | `nvstream/input/ControllerPacket.java`, `KeyboardPacket.java`, `MouseButtonPacket.java` | 그대로 |
 | `binding/input/KeyboardTranslator.java` | 그대로 (#85: 안드로이드 키 → Windows 가상 키. 한/영·한자 키처럼 표에 없는 것은 Deck 쪽 `StreamKeys` 가 더한다) |
@@ -79,6 +79,7 @@ moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본
 
 | 상류 경로 | 여기 경로 | 상태 |
 |---|---|---|
+| (없음) | `deck_network.c` | Deck 이 씀 (#64): 스트림 소켓을 한 망에 묶는다. common-c·enet 의 `socket()` 을 링커의 `--wrap=socket` 으로 여기로 돌린다. 상류 파일은 고치지 않는다. 시험은 `src/test/native/deck_network_test.c` |
 | `simplejni.c`, `minisdl.c`, `minisdl.h`, `controller_type.h`, `controller_list.h`, `usb_ids.h`, `Build.txt` | 같음 | 그대로 |
 | `callbacks.c` | 같음 | **고침**: 스트림 PC 가 프레임에 찍은 시각(`decodeUnit->presentationTimeUs` 를 ms 로)을 `DeckPcFrameTimeMs` 에 두고 `MediaCodecDecoderRenderer.deckPcFrameTimeMs()` 로 읽게 한다 (#135 프레임 흐름 기록. 상류는 이 값을 Java 로 넘기지 않는다). common-c 의 `receiveTimeUs`·`enqueueTimeUs` 를 `CLOCK_MONOTONIC`(System.nanoTime 의 시계) µs 로 옮겨 넘긴다 (`DeckMonotonicUs`, #363: 자체 페이서·프레임 흐름 기록이 System.nanoTime 과 견준다. 본가 moonlight-android 는 Java 에서 uptime 과의 차를 한 번만 잡는다) |
 | `moonlight-common-c/src/*.c`, `*.h` (`RecorderCallbacks.c` 제외: `LC_DEBUG_RECORD_MODE` 전용, 상류 빌드 목록에도 없음) | 같음 | 본가 그대로. `ControlStream.c`·`Input.h`·`Limelight-internal.h`·`Limelight.h` 만 본가 + Artemis 갈래 변경 (위 "어디서 왔나") |

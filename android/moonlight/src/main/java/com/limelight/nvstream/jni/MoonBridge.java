@@ -353,6 +353,12 @@ public class MoonBridge {
                                               int videoCapabilities,
                                               int colorSpace, int colorRange);
 
+    /**
+     * Deck: 다음 연결의 네이티브 소켓을 모두 이 망(Network.getNetworkHandle)에 묶는다. 0 이면 묶지 않는다 (#64, deck_network.c).
+     * startConnection 앞에서 부른다
+     */
+    public static native void deckSetNetwork(long networkHandle);
+
     public static native void stopConnection();
 
     public static native void interruptConnection();

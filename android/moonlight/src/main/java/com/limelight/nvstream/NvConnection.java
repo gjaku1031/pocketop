@@ -69,6 +69,9 @@ public class NvConnection {
      */
     private volatile Runnable deckOnNoSession;
 
+    /** Deck: 이 연결의 HTTP·네이티브 소켓을 모두 묶을 망 (#64). null 이면 안드로이드가 고르는 길 그대로 */
+    private volatile Network deckNetwork;
+
     public NvConnection(Context appContext, ComputerDetails.AddressTuple host, int httpsPort, String uniqueId, StreamConfiguration config, LimelightCryptoProvider cryptoProvider, X509Certificate serverCert)
     {
         this.appContext = appContext;
@@ -91,6 +94,11 @@ public class NvConnection {
     /** Deck: {@link #deckOnNoSession} 을 정한다. start() 전에 부른다 */
     public void deckSetOnNoSession(Runnable r) {
         deckOnNoSession = r;
+    }
+
+    /** Deck: {@link #deckNetwork} 를 정한다. start() 전에 부른다 */
+    public void deckSetNetwork(Network n) {
+        deckNetwork = n;
     }
 
     private static SecretKey generateRiAesKey() {
@@ -260,6 +268,11 @@ public class NvConnection {
     private boolean startApp() throws XmlPullParserException, IOException
     {
         NvHTTP h = new NvHTTP(context.serverAddress, context.httpsPort, uniqueId, context.serverCert, cryptoProvider);
+        // Deck: PC 는 launch 를 보낸 주소와 스트림이 오는 주소가 같기를 바랄 수 있다. 네이티브 소켓과 같은 길로 보낸다
+        Network deckBound = deckNetwork;
+        if (deckBound != null) {
+            h.deckSetSocketFactory(deckBound.getSocketFactory());
+        }
         deckHttp = h;
 
         String serverInfo = h.getServerInfo(true);
@@ -524,6 +537,9 @@ public class NvConnection {
                     }
 
                     MoonBridge.setupBridge(videoDecoderRenderer, audioRenderer, connectionListener);
+                    // Deck: 앞 연결의 값이 남지 않게 묶지 않을 때도 부른다
+                    Network deckBound = deckNetwork;
+                    MoonBridge.deckSetNetwork(deckBound == null ? 0 : deckBound.getNetworkHandle());
                     int ret = MoonBridge.startConnection(context.serverAddress.address,
                             context.serverAppVersion, context.serverGfeVersion, context.rtspSessionUrl,
                             context.serverCodecModeSupport,

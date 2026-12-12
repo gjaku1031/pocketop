@@ -19,7 +19,7 @@ import java.util.List;
 /** 폰 홈 머리줄 상태 글 고르기 (#303): 사람이 알아야 하는 상태만, 급한 것부터 */
 class PhoneHeadlineTest {
     private static final String CLAUDE_WAITING = "Claude 가 입력을 기다려요", KEYBOARD_OFF = "키보드 잡기 꺼짐",
-            WIFI_NAP = "LTE 때문에 와이파이가 쉬어요 — 모바일 데이터 끄기", WIRELESS_OFF = "무선 디버깅 꺼짐 — 켜고 다시 꽂으면 120Hz";
+            WIFI_NAP = "LTE 때문에 와이파이가 쉬어요 — 모바일 데이터 끄기", VPN_LOSS = "VPN 을 지나 영상이 끊겨요 — VPN 앱에서 집 주소 빼기·우회 허용", WIRELESS_OFF = "무선 디버깅 꺼짐 — 켜고 다시 꽂으면 120Hz";
 
     /** 잠깐 알림·알릴 것 없을 때 글이 없는 머리줄 module */
     private final PhoneHeadline head = new PhoneHeadline(() -> 0, (ms, r) -> { });
@@ -104,6 +104,12 @@ class PhoneHeadlineTest {
                 "키보드 잡기를 바꿔도 와이파이 쉼은 남는다");
     }
 
+    @Test void VPN_탓_손실은_와이파이_쉼_다음() {
+        // #64: 앱을 VPN 에서 통째로 빼라고 하지 않는다 (VPN 으로 ssh 하는 길이 끊긴다)
+        assertEquals(List.of(KEYBOARD_OFF, WIFI_NAP, VPN_LOSS), lines(quiet().vpnLoss(true).wifiNap(true).keyboardOff(true)));
+        assertNull(head.text(quiet().vpnLoss(false)));
+    }
+
     @Test void 카메라_마이크_사용_중은_맨_앞() {
         // #420 (사용자 12-06): Claude 기다림보다 앞, 연 프로그램 이름과 막힌 까닭까지
         MediaInUse.Snapshot mic = new MediaInUse.Snapshot(false, true, null, "chrome", null, null);
@@ -138,7 +144,8 @@ class PhoneHeadlineTest {
         assertEquals(List.of("카메라 사용 중 · chrome"), lines(State.fake("camera")));
         assertEquals(List.of("마이크 사용 중 · chrome"), lines(State.fake("mic")));
         assertEquals(List.of("마이크 사용 중 · chrome", "통화 중 — 마이크 꺼짐"), lines(State.fake("blocked")));
-        assertEquals(7, lines(State.fake("all")).size());
+        assertEquals(List.of(VPN_LOSS), lines(State.fake("vpn")));
+        assertEquals(8, lines(State.fake("all")).size());
         assertNull(State.fake("모름"));
     }
 

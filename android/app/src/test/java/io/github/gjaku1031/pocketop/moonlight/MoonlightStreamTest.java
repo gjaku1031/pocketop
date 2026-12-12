@@ -1153,6 +1153,23 @@ class MoonlightStreamTest {
     }
 
     @Test
+    void VPN_탓_손실은_머리줄에_5분_띄우고_버린_연결의_것은_받지_않는다() {
+        int[] changes = {0};
+        streaming();
+        stream.setListener(() -> changes[0]++);
+        engine.events.vpnLoss();
+        assertTrue(stream.vpnLosing());
+        assertEquals(1, changes[0]);
+        engine.run(WifiNap.SHOW_MS + 1_000);
+        assertFalse(stream.vpnLosing());
+        assertEquals(2, changes[0], "끌 때도 폰 머리줄을 부른다");
+        MoonlightStream.Events old = engine.events;
+        stream.disconnect();
+        old.vpnLoss();
+        assertFalse(stream.vpnLosing());
+    }
+
+    @Test
     void 페어링이_됐는지는_보이는_글이_아니라_값으로_안다() {
         stream.pair("192.0.2.10", "4821");
         assertFalse(stream.pairedOk(), "아직 기다리는 중");

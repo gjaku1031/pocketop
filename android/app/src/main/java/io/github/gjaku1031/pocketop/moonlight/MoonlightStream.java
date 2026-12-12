@@ -181,6 +181,8 @@ public final class MoonlightStream {
          * 근거는 엔진이 로그에 남겼다
          */
         void wifiNap();
+        /** VPN 앱을 지나는 스트림에서 프레임을 자주 잃는다 (#64, {@link VpnLoss.Watch}). 연결마다 한 번 */
+        void vpnLoss();
     }
 
     /** 스트림 PC 와 화질 설정을 간직하는 곳. 운영은 SharedPreferences ({@link AndroidStreamEngine.PrefsStore}) */
@@ -240,6 +242,8 @@ public final class MoonlightStream {
     private final RelaunchDecision decision;
     /** 와이파이 쉼을 머리줄에 띄울지 (#305). 연결이 바뀌어도 잊지 않는다 ({@link WifiNap.Notice}) */
     private final WifiNap.Notice nap = new WifiNap.Notice();
+    /** VPN 탓 손실을 머리줄에 띄울지 (#64). 와이파이 쉼과 같은 동안 둔다 */
+    private final WifiNap.Notice vpn = new WifiNap.Notice();
     /** 지금 붙었거나 붙는 중인 PC */
     private StreamPc pc;
     /** 페어링·연결을 새로 시작하거나 버릴 때마다 올린다. 옛 콜백은 번호가 달라 버려진다 */
@@ -295,6 +299,9 @@ public final class MoonlightStream {
      * 연결이 끊긴 뒤에도 그대로다. 사라질 때도 듣는 쪽({@link #setListener}·{@link #addListener})을 부른다
      */
     public boolean wifiNapping() { return nap.showing(engine.elapsedMs()); }
+
+    /** 폰 머리줄에 VPN 탓 손실 글을 띄운다 (#64): 알린 지 {@value WifiNap#SHOW_MS}ms 안. 나머지는 {@link #wifiNapping} 과 같다 */
+    public boolean vpnLosing() { return vpn.showing(engine.elapsedMs()); }
 
     /** 폰 덱 타일의 작은 글씨 */
     public String label() {
@@ -700,7 +707,13 @@ public final class MoonlightStream {
                 return "와이파이 쉼 머리줄 글: " + (wifiNapping() ? "떠 있음 (" + WifiNap.SHOW_MS / 60_000 + "분 안에 봄)" : "없음")
                         + " | 모바일 데이터 " + (data == null ? "모름" : data ? "켬" : "끔");
             }
-            default: return "모르는 명령: " + a[0] + " (pair·connect·address·disconnect·quit·status·stats·frames·set·monitor·input·pccursor·pccheck·wifinap)";
+            // VPN 탓 손실 (#64): 빈 값 = 머리줄 글이 떠 있는지, seen = 본 것으로 친다 (머리줄 확인용)
+            case "vpnloss": {
+                if (a.length > 1 && a[1].equals("seen")) vpnSeen();
+                else if (a.length > 1) return "쓰는 법: vpnloss [seen]";
+                return "VPN 탓 손실 머리줄 글: " + (vpnLosing() ? "떠 있음 (" + WifiNap.SHOW_MS / 60_000 + "분 안에 봄)" : "없음");
+            }
+            default: return "모르는 명령: " + a[0] + " (pair·connect·address·disconnect·quit·status·stats·frames·set·monitor·input·pccursor·pccheck·wifinap·vpnloss)";
         }
     }
 
@@ -821,6 +834,10 @@ public final class MoonlightStream {
                 if (mine != generation) return;
                 napSeen();
             }
+            @Override public void vpnLoss() {
+                if (mine != generation) return;
+                vpnSeen();
+            }
         });
         return true;
     }
@@ -842,6 +859,13 @@ public final class MoonlightStream {
         nap.seen(engine.elapsedMs());
         engine.later(WifiNap.SHOW_MS, () -> { if (!wifiNapping()) changed(); });
         if (!was) changed();
+    }
+
+    /** VPN 탓 손실을 머리줄에 띄우고 {@value WifiNap#SHOW_MS}ms 뒤에 끈다 (#64) */
+    private void vpnSeen() {
+        vpn.seen(engine.elapsedMs());
+        engine.later(WifiNap.SHOW_MS, () -> { if (!vpnLosing()) changed(); });
+        changed();
     }
 
     /** 판정의 답대로 한다 (#406): 로그 한 줄을 남기고, 다시 띄움이면 다시 띄운다. 다시 띄웠으면 true */

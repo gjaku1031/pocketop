@@ -57,8 +57,8 @@ final class PhoneDeckGather {
     record Pacer(PacesetterStatus status, boolean missesMonitor, boolean pairingLost) { }
     /** 마우스·키보드 잡기 */
     record Capture(boolean mouse, boolean keyboard) { }
-    /** 문라이트: 홈 타일 부제, 와이파이 쉼 (#305) */
-    record Moonlight(String label, boolean wifiNap) { }
+    /** 문라이트: 홈 타일 부제, 와이파이 쉼 (#305), VPN 탓 손실 (#64) */
+    record Moonlight(String label, boolean wifiNap, boolean vpnLoss) { }
     /** 폰 덱이 읽는 설정: 고른 마이크·카메라·가로세로, 폰 터미널 글자 크기 (모니터 정보 페이지) */
     record Settings(String mic, String camera, String orientation, int phoneTextSize) { }
     /** 소리 출력: 고른 것("auto" 또는 장치 열쇠), 지금 실제로 나가는 곳의 이름(null = 시스템 기본), 고를 장치 (같은 열쇠는 하나만) */
@@ -188,7 +188,7 @@ final class PhoneDeckGather {
 
     private PhoneHeadline.State headline(Guest guest, Capture capture, Moonlight moon, Pacer pacer) {
         return new PhoneHeadline.State(src.mcpWaiting.read(), guest.headline(), pacer.status(), pacer.missesMonitor())
-                .pairingLost(pacer.pairingLost()).keyboardOff(!capture.keyboard()).wifiNap(moon.wifiNap()).media(src.media.read());
+                .pairingLost(pacer.pairingLost()).keyboardOff(!capture.keyboard()).wifiNap(moon.wifiNap()).vpnLoss(moon.vpnLoss()).media(src.media.read());
     }
 
     private MonitorSummary monitor(Pacer pacer, Settings settings) {

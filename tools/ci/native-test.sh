@@ -9,6 +9,16 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 # 한글 함수 이름을 쓰므로 -fextended-identifiers 가 기본인 컴파일러(gcc 10+, clang)가 필요하다
 flags=(-std=c11 -O1 -g -Wall -Wextra -Werror "-fsanitize=address,undefined" -fno-sanitize-recover=undefined)
+
+# 문라이트의 소켓을 한 망에 묶기 (#64): 상류의 소켓 만드는 파일을 앱과 같은 --wrap=socket 으로 링크한다. 상류 파일이라 -Wextra -Werror 는 걸지 않는다
+moon=$root/android/moonlight/src/main/jni/moonlight-core
+common=$moon/moonlight-common-c
+native=$root/android/moonlight/src/test/native
+"${CC:-cc}" -std=gnu11 -O1 -g -Wall "-fsanitize=address,undefined" -fno-sanitize-recover=undefined -DHAS_SOCKLEN_T=1 -DHAVE_CLOCK_GETTIME=1 \
+  -I"$native/stub" -I"$common/src" -I"$common/enet/include" -Wl,--wrap=socket -pthread -o "$out/deck_network_test" \
+  "$native/deck_network_test.c" "$moon/deck_network.c" "$common/src/PlatformSockets.c" "$common"/enet/{callbacks,compress,host,list,packet,peer,protocol,unix}.c
+"$out/deck_network_test"
+
 "${CC:-cc}" "${flags[@]}" -o "$out/monitor_clock_test" "$src/monitor_clock.c" "$src/test/monitor_clock_test.c" -lm
 "$out/monitor_clock_test"
 "${CC:-cc}" "${flags[@]}" -DMONITOR_PACE_TEST -pthread -o "$out/monitor_pace_test" \
