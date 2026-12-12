@@ -6,6 +6,7 @@
   2) 스키마: 이 파일 안의 작은 검사기로 (파이썬 표준 라이브러리만 쓴다 — runner 에 jsonschema 가 없어도 돈다)
   3) 스키마가 못 잡는 규칙 (아래 RULES): 이름·경로가 겹침, 우분투 없이 깔리는 확장의 제한, 설정 기본값 등
 묶음 폴더를 주면 manifest 가 가리키는 파일이 있는지·링크가 없는지·크기까지 보고 묶음 해시를 찍는다.
+폴더에 있는 파일을 모두 세므로, 커밋의 해시를 내려면 추적하지 않는 파일이 없는 작업 폴더에서 돌린다.
 
 여러 확장이 있어야 알 수 있는 것(의존을 풀 수 있는지·순환·두 확장이 같은 파일을 씀)과
 기기가 있어야 알 수 있는 것(게스트 파일과 겹침·이미 있는 폴더)은 여기서 보지 않는다: 앱의 확장 엔진이 설치 전에 본다.
@@ -18,8 +19,8 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import stat
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -69,7 +70,7 @@ class Problem(Exception):
 
 
 # ---------- 1) 파일 ----------
-def load(path, limit=MAX_MANIFEST):
+def load(path, limit=MAX_MANIFEST, depth=MAX_DEPTH):
     raw = Path(path).read_bytes()
     if len(raw) > limit:
         raise Problem(f"{len(raw)} 바이트: {limit} 바이트까지")
@@ -93,8 +94,8 @@ def load(path, limit=MAX_MANIFEST):
 
     try:
         value = json.loads(text, object_pairs_hook=pairs, parse_constant=no_constant)
-        if deeper(value, MAX_DEPTH):
-            raise Problem(f"너무 깊게 겹친 값: {MAX_DEPTH} 겹까지")
+        if deeper(value, depth):
+            raise Problem(f"너무 깊게 겹친 값: {depth} 겹까지")
         # 목록이 이 값을 다시 싣는다. 짝이 없는 surrogate("\ud800")와 무한대가 되는 수(1e999)는 읽히지만 쓰면 JSON 이 아니다
         json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
         return value
@@ -431,64 +432,54 @@ def check_manifest(schema, path):
         m = load(path)
     except (Problem, OSError) as e:
         return None, [("/", "file", str(e))]
-    errors = [(at, "schema", msg) for at, msg in schema.check(m)]
-    if errors:
-        return None, errors
-    return m, cross(m)
+    errors = check_value(schema, m)
+    return (None if any(rule == "schema" for _, rule, _ in errors) else m), errors
+
+
+def check_value(schema, m):
+    """[(자리, 규칙, 글)]. 읽어 둔 manifest 를 본다"""
+    return [(at, "schema", msg) for at, msg in schema.check(m)] or cross(m)
 
 
 # ---------- 묶음 ----------
 def bundle_files(folder):
-    """[(상대 경로, 실행 파일인가)] 와 문제들. git 이 아는 폴더면 git 이 아는 파일과 권한으로 (커밋에서 받은 것과 같게).
+    """[(상대 경로, 실행 파일인가)] 와 문제들. 폴더에 있는 그대로 센다: 맨 위의 .git 만 빼고, 추적하지 않는 파일도.
 
-    내용은 어느 길이든 작업 폴더에서 읽는다: 커밋하지 않은 수정이 있으면 커밋의 해시와 다르다.
-    묶음의 파일에 .gitattributes 로 export-ignore·export-subst·줄 끝 바꾸기를 걸 수 없는 까닭도 같다 (규격 2장)
+    여기서 git 을 부르지 않는다. 묶음은 남이 정한 파일이라, 그 폴더가 git 의 저장소처럼 생기면 git 이 묶음 안의 config 를
+    읽고 거기 적힌 명령을 돌린다 (core.fsmonitor). 다른 도구를 이 폴더에서 부를 때도 같다.
+    묶음의 파일에 .gitattributes 로 export-ignore·export-subst·줄 끝 바꾸기를 걸 수 없는 까닭은 규격 2장
     """
     folder = Path(folder)
     problems, files = [], []
-    try:
-        listed = subprocess.run(["git", "-C", str(folder), "ls-files", "-s", "-z", "--", "."],
-                                capture_output=True, check=True).stdout.decode("utf-8")
-    except (subprocess.CalledProcessError, OSError, UnicodeDecodeError):
-        listed = None
-    if listed:
-        for entry in listed.split("\0"):
-            if not entry:
+    for base, dirs, names in os.walk(folder):
+        dirs[:] = sorted(d for d in dirs if not (Path(base) == folder and d == ".git"))
+        for d in list(dirs):
+            if (Path(base) / d).is_symlink():
+                problems.append(f"{(Path(base) / d).relative_to(folder)}: 링크는 넣을 수 없다")
+                dirs.remove(d)
+        for n in sorted(names):
+            p = Path(base) / n
+            st = p.lstat()
+            rel = p.relative_to(folder).as_posix()
+            if rel == ".git":   # worktree 와 하위 모듈에서는 파일이다
                 continue
-            meta, rel = entry.split("\t", 1)   # 이름은 folder 기준으로 나온다
-            mode = meta.split()[0]
-            if mode not in ("100644", "100755"):
-                problems.append(f"{rel}: 보통 파일이 아님 (git 권한 {mode}: 링크·하위 모듈은 넣을 수 없다)")
+            if not stat.S_ISREG(st.st_mode):
+                problems.append(f"{rel}: 보통 파일이 아님 (링크·장치는 넣을 수 없다)")
                 continue
-            files.append((rel, mode == "100755"))
-    else:
-        for base, dirs, names in os.walk(folder):
-            dirs[:] = sorted(d for d in dirs if not (Path(base) == folder and d == ".git"))
-            for d in list(dirs):
-                if (Path(base) / d).is_symlink():
-                    problems.append(f"{(Path(base) / d).relative_to(folder)}: 링크는 넣을 수 없다")
-                    dirs.remove(d)
-            for n in sorted(names):
-                p = Path(base) / n
-                st = p.lstat()
-                rel = p.relative_to(folder).as_posix()
-                if not stat.S_ISREG(st.st_mode):
-                    problems.append(f"{rel}: 보통 파일이 아님 (링크·장치는 넣을 수 없다)")
-                    continue
-                files.append((rel, bool(st.st_mode & 0o100)))
+            files.append((rel, bool(st.st_mode & 0o100)))
     for rel, _ in files:
         if not all(BUNDLE_NAME.match(part) and part not in (".", "..") for part in rel.split("/")):
             problems.append(f"{rel}: 이름에 쓸 수 있는 글자는 영문·숫자·_ . -")
     return sorted(files, key=lambda f: f[0].encode()), problems
 
 
+def listing(folder, files):
+    """파일마다 '<sha256> <x|-> <경로>\\n' 을 경로의 바이트 순서로 이은 글. 이 글의 sha256 이 묶음 해시다"""
+    return "".join(f"{hashlib.sha256((Path(folder) / rel).read_bytes()).hexdigest()} {'x' if executable else '-'} {rel}\n" for rel, executable in files)
+
+
 def digest(folder, files):
-    """묶음 해시: 파일마다 '<sha256> <x|-> <경로>\\n' 을 경로의 바이트 순서로 이은 글의 sha256"""
-    h = hashlib.sha256()
-    for rel, executable in files:
-        content = hashlib.sha256((Path(folder) / rel).read_bytes()).hexdigest()
-        h.update(f"{content} {'x' if executable else '-'} {rel}\n".encode())
-    return h.hexdigest()
+    return hashlib.sha256(listing(folder, files).encode()).hexdigest()
 
 
 def png_size(path):
@@ -726,24 +717,15 @@ def selftest():
         (b / "install.sh").chmod(0o755)
         if check_bundle(schema, b)[0] != first:
             fail("묶음 해시가 같은 내용에서 달라짐")
-        # git 이 아는 폴더에서는 git 의 파일 목록과 권한으로: 같은 내용이면 같은 해시, 추적하지 않는 파일은 세지 않는다
-        git = ["git", "-C", str(b), "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.fileMode=true"]
-        try:
-            for args in (["init", "-q"], ["add", "-A"]):
-                subprocess.run(git + args, check=True, capture_output=True)
-            (b / "untracked.txt").write_text("x")
-            if check_bundle(schema, b)[0] != first:
-                fail("묶음 해시: git 이 아는 폴더에서 값이 다름")
-            (b / "untracked.txt").unlink()
-            subprocess.run(["rm", "-rf", str(b / ".git")], check=True)
-            # 저장소의 맨 위가 아니라 하위 폴더인 묶음 (이 저장소의 확장이 그렇다)
-            for args in (["init", "-q"], ["add", "-A"]):
-                subprocess.run(["git", "-C", tmp, "-c", "core.fileMode=true", *args], check=True, capture_output=True)
-            if check_bundle(schema, b)[0] != first:
-                fail("묶음 해시: 저장소의 하위 폴더에서 값이 다름")
-            subprocess.run(["rm", "-rf", str(Path(tmp) / ".git")], check=True)
-        except (OSError, subprocess.CalledProcessError) as e:
-            fail(f"묶음 해시의 git 시험을 못 함: {e}")
+        (b / ".git").mkdir()   # 저장소 맨 위가 묶음인 작업 폴더
+        (b / ".git/HEAD").write_text("ref: refs/heads/main\n")
+        if check_bundle(schema, b)[0] != first:
+            fail("묶음 해시: 맨 위의 .git 폴더는 세지 않아야 함")
+        shutil.rmtree(b / ".git")
+        (b / ".git").write_text("gitdir: ../elsewhere\n")
+        if check_bundle(schema, b)[0] != first:
+            fail("묶음 해시: 맨 위의 .git 파일은 세지 않아야 함")
+        (b / ".git").unlink()
         (b / "icons/term.png").unlink()
         if [e[0] for e in check_bundle(schema, b)[1]] != ["/tiles/2/icon"]:
             fail("묶음: 없는 아이콘이 걸려야 함")
