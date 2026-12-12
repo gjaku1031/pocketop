@@ -394,7 +394,7 @@
     <string name="moon_set_res">Resolution, width x height (for example 2560x1440). Default: the monitor’s resolution</string>
     <string name="moon_set_fps">Frames per second (for example 60 or 59.94). Default: the refresh rate measured on the monitor</string>
     <string name="moon_set_bitrate">Bitrate in kbps (0–500000, 0 = automatic from resolution and fps)</string>
-    <string name="moon_set_codec">Codec: auto | h264 | hevc | av1</string>
+    <string name="moon_set_codec">Codec: %1$s</string>
     <string name="moon_set_ull">Low-latency decoding: on | off (default on)</string>
     <string name="moon_set_app">Name of the app to launch on the PC (default %1$s)</string>
     <string name="moon_set_pacing">Frame pacing: deck | balanced | latency (default deck = built-in pacer)</string>

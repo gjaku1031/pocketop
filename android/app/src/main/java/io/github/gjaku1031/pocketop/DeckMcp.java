@@ -584,7 +584,7 @@ final class DeckMcp {
                         {StreamSettings.KEY_RES, Texts.get(R.string.moon_set_res)},
                         {StreamSettings.KEY_FPS, Texts.get(R.string.moon_set_fps)},
                         {StreamSettings.KEY_BITRATE, Texts.get(R.string.moon_set_bitrate)},
-                        {StreamSettings.KEY_CODEC, Texts.get(R.string.moon_set_codec)},
+                        {StreamSettings.KEY_CODEC, Texts.get(R.string.moon_set_codec, "auto | h264 | hevc | av1")},
                         {StreamSettings.KEY_ULL, Texts.get(R.string.moon_set_ull)},
                         {StreamSettings.KEY_APP, Texts.get(R.string.moon_set_app, StreamSettings.DEFAULT_APP)},
                         {StreamSettings.KEY_PACING, Texts.get(R.string.moon_set_pacing)},

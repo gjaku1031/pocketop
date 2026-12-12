@@ -394,7 +394,7 @@
     <string name="moon_set_res">해상도 가로x세로 (예: 2560x1440). 기본은 모니터 해상도</string>
     <string name="moon_set_fps">초당 프레임 (예: 60, 59.94). 기본은 모니터에서 잰 주사율</string>
     <string name="moon_set_bitrate">비트레이트 kbps (0~500000, 0 = 해상도·fps 에 맞춰 자동)</string>
-    <string name="moon_set_codec">코덱 auto | h264 | hevc | av1</string>
+    <string name="moon_set_codec">코덱 %1$s</string>
     <string name="moon_set_ull">저지연 디코드 on | off (기본 on)</string>
     <string name="moon_set_app">PC 에서 띄울 앱 이름 (기본 %1$s)</string>
     <string name="moon_set_pacing">프레임 페이싱 deck | balanced | latency (기본 deck = 자체 페이서)</string>
