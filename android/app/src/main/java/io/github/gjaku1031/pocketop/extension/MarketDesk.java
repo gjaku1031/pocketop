@@ -201,6 +201,7 @@ public final class MarketDesk {
             onMain(() -> { features.install(item.feature); return null; });
             return new Extensions.Result(true, Texts.get(R.string.ext_done, item.name), List.of());
         }
+        if (item.kept) return extensions.reinstall(item.id);
         Catalog.View view = catalog.get().view();
         for (ExtensionEntry e : item.entry.official ? view.official() : view.community())
             if (e.id.equals(item.entry.id) && e.sha256.equals(item.entry.sha256)) return extensions.install(new CatalogOffers(view, e, catalog.get()::archive), optional);

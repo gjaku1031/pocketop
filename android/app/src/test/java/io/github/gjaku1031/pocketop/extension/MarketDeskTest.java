@@ -173,6 +173,23 @@ class MarketDeskTest {
         assertEquals(List.of(Act.REMOVE), item(desk.state().market(), Tab.INSTALLED, "alice.note").acts);
     }
 
+    /** 거듭 꺼져 고장난, 파일로 넣은 확장 (#167): 목록에 없어 폰에 남긴 묶음으로 다시 깐다 */
+    @Test void 목록에_없는_고장난_확장도_다시_깔_수_있다() throws Exception {
+        open();
+        Map<String, Object> m = ext("alice.note", "1.0.0");
+        m.put("permissions", Examples.object("apt", Examples.array("htop")));
+        port.installed(m, "file");
+        new PhoneRecords(port.phone()).follow(Records.read(port.guestHome()), false, r -> true);
+        new PhoneRecords(port.phone()).settled(List.of("alice.note"), true);
+        Market.Item i = item(shown(), Tab.INSTALLED, "alice.note");
+        assertEquals(List.of(Act.AGAIN, Act.REMOVE), i.acts);
+        assertFalse(desk.state().market().detail(i).groups().isEmpty(), "무엇을 허용하게 될지 보인다");
+        desk.install(i, Set.of());
+        allow();
+        assertEquals("확장 \u2068alice.note\u2069 을(를) 다시 설치했어요", done().get(0).title());
+        assertEquals(List.of(Act.REMOVE), item(desk.state().market(), Tab.INSTALLED, "alice.note").acts);
+    }
+
     @Test void 주소로_더한_뒤에_저장소가_바뀌면_깔지_않는다() throws Exception {
         repositories.put("tools", FakeExtensionPort.archive(ext("alice.note", "1.0.0")));
         open();

@@ -127,7 +127,15 @@ class MarketTest {
         Market m = market();
         assertEquals("⁨안녕⁩", m.find(Tab.INSTALLED, "alice.hello").name);
         assertEquals("⁨안녕⁩", m.name("alice.hello"), "지울지 묻는 글도");
-        check(m.find(Tab.INSTALLED, "alice.hello"), Mark.BROKEN, "우분투가 바뀐 뒤 다시 설치되지 않았어요", Act.REMOVE);
+        check(m.find(Tab.INSTALLED, "alice.hello"), Mark.BROKEN, "우분투가 바뀐 뒤 다시 설치되지 않았어요", Act.AGAIN, Act.REMOVE);
+    }
+
+    @Test void 폰에_남긴_묶음이_이_폰에_안_맞으면_다시_깔기를_권하지_않는다() throws Exception {
+        Map<String, Object> m = hello("1.0.0");
+        m.put("minAppVersion", "99.0.0");
+        kept(m);
+        lost = List.of(lost("alice.hello", "file"));
+        check(market().find(Tab.INSTALLED, "alice.hello"), Mark.BROKEN, "우분투가 바뀐 뒤 다시 설치되지 않았어요", Act.REMOVE);
     }
 
     @Test void 고장_난_것의_묶음이_없으면_목록의_이름이고_그것도_없으면_id_다() throws Exception {

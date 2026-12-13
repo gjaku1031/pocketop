@@ -27,19 +27,27 @@ final class Offer {
     record Received(Bundle bundle, String digest, Origin origin) { }
 
     private final Archive archive;
-    /** 목록의 항목. 파일이면 null */
+    /** 목록의 항목. 목록의 것이 아니면 null */
     private final ExtensionEntry listed;
+    /** 깔 때 폰에 남긴 것이면 그 장부의 줄. 아니면 null */
+    private final PhoneRecords.Entry kept;
+    private final File folder;
 
-    private Offer(Archive archive, ExtensionEntry listed) {
+    private Offer(Archive archive, ExtensionEntry listed, PhoneRecords.Entry kept, File folder) {
         this.archive = archive;
         this.listed = listed;
+        this.kept = kept;
+        this.folder = folder;
     }
 
     /** @param archive 그 항목의 저장소를 고정한 커밋에서 통째로 묶은 것 */
-    static Offer listed(ExtensionEntry e, Archive archive) { return new Offer(archive, e); }
+    static Offer listed(ExtensionEntry e, Archive archive) { return new Offer(archive, e, null, null); }
 
     /** 디버그 명령으로 넣은 파일: 견줄 것이 없어 늘 확인 안 된 것이다 */
-    static Offer file(Archive archive) { return new Offer(archive, null); }
+    static Offer file(Archive archive) { return new Offer(archive, null, null, null); }
+
+    /** 깔 때 폰에 남긴 묶음. 받을 것이 없다. 파일로 넣었거나 목록에서 내려간 확장도 이것으로 다시 깐다 (#167) */
+    static Offer kept(File folder, PhoneRecords.Entry e) { return new Offer(null, null, e, folder); }
 
     /**
      * 받아서 풀고, 목록이 말한 그 묶음인지 본다. 아니면 던진다.
@@ -48,6 +56,10 @@ final class Offer {
      * @param stopped 사람이 그만뒀나. 받는 동안 묻는다 ({@link BundleArchive.Stopped})
      */
     Received receive(File into, BooleanSupplier stopped) throws IOException {
+        if (kept != null) {
+            if (!folder.isDirectory()) throw new ShownFailure(Texts.get(R.string.ext_back_no_bundle));
+            return kept(Bundle.kept(folder), kept);
+        }
         Bundle bundle;
         try (InputStream in = archive.open()) { bundle = BundleArchive.unpack(in, listed == null ? "" : listed.path, into, stopped); }
         String digest = bundle.digest();
@@ -70,5 +82,8 @@ final class Offer {
     }
 
     /** 해시는 맞아도 목록이 말한 것과 다른 확장이거나 다른 판이면 던진다: 사람은 목록의 이름과 판을 보고 골랐다 */
-    void confirm(ManifestReader.Head head) throws IOException { if (listed != null) listed.confirmManifest(head.id(), head.version()); }
+    void confirm(ManifestReader.Head head) throws IOException {
+        if (listed != null) listed.confirmManifest(head.id(), head.version());
+        if (kept != null && (!head.id().equals(kept.id()) || !head.version().equals(kept.version()))) throw new ShownFailure(Texts.get(R.string.ext_back_no_bundle));
+    }
 }

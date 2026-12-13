@@ -82,17 +82,19 @@ public final class Market {
         final Manifest manifest;
         /** 깔려 있는 것 가운데 함께 쓸 수 없는 것 */
         final List<String> conflicts;
+        /** 다시 깔 것이 목록이 아니라 폰에 남긴 묶음이다 ({@link Extensions#reinstall}) */
+        final boolean kept;
         /** 앱에 실려 나오는 확장이면 그 기능: 깔기와 지우기가 앱의 스위치다 (ADR-0054). 아니면 null */
         public final AppFeatures.Feature feature;
         /** 깔린 것의 출처 ({@link Origin#text}). 깔려 있지 않으면 null */
         final String origin;
 
         /** 깔린 것이나, 깔려 있다가 우분투와 함께 없어진 것 */
-        private Item(String id, Read shown, String origin, String installed, Mark mark, String why, List<Act> acts, ExtensionEntry entry, List<String> conflicts) {
-            this(id, shown, origin.equals(Origin.OFFICIAL_TEXT), origin, installed, mark, why, acts, entry, conflicts);
+        private Item(String id, Read shown, String origin, String installed, Mark mark, String why, List<Act> acts, ExtensionEntry entry, boolean kept) {
+            this(id, shown, origin.equals(Origin.OFFICIAL_TEXT), origin, installed, mark, why, acts, entry, List.of(), kept);
         }
 
-        private Item(String id, Read shown, boolean official, String origin, String installed, Mark mark, String why, List<Act> acts, ExtensionEntry entry, List<String> conflicts) {
+        private Item(String id, Read shown, boolean official, String origin, String installed, Mark mark, String why, List<Act> acts, ExtensionEntry entry, List<String> conflicts, boolean kept) {
             this.id = id;
             this.manifest = shown.manifest;
             this.name = shown.name;
@@ -108,6 +110,7 @@ public final class Market {
             this.entry = entry;
             this.recommended = entry == null ? null : entry.recommended;
             this.conflicts = List.copyOf(conflicts);
+            this.kept = kept;
             this.feature = null;
         }
 
@@ -133,6 +136,7 @@ public final class Market {
             entry = null;
             manifest = null;
             conflicts = List.of();
+            kept = false;
             feature = f;
             origin = null;
         }
@@ -243,11 +247,11 @@ public final class Market {
             why = Texts.get(R.string.market_conflict, conflicts.stream().map(this::name).collect(Collectors.joining(", ")));
             if (conflicts.size() == 1) acts.add(Act.SWAP);   // 여럿이면 저마다 물을 것이 달라 하나씩 지우게 한다
         }
-        return new Item(e.id, read, e.official, null, null, Mark.NONE, why, acts, e, conflicts);
+        return new Item(e.id, read, e.official, null, null, Mark.NONE, why, acts, e, conflicts, false);
     }
 
     /**
-     * 우분투와 함께 기록까지 없어졌는데 다시 깔지 않은 것: 지울 것은 폰의 장부뿐이고, 목록에 있으면 목록의 판으로 다시 깐다.
+     * 우분투와 함께 기록까지 없어졌는데 다시 깔지 않은 것: 지울 것은 폰의 장부뿐이고, 목록에 있으면 목록의 판으로, 없으면 폰에 남긴 묶음으로 다시 깐다.
      *
      * @param e 그것을 잇는 목록의 항목. 없으면 null
      */
@@ -255,7 +259,9 @@ public final class Market {
         Read next = named(e == null ? new Read(null, l.id(), null) : read(e), l.id(), l.origin(), l.digest());
         List<Act> acts = new ArrayList<>(List.of(Act.REMOVE));
         if (e != null && next.why == null && conflicts(next.manifest).isEmpty()) acts.add(0, Act.AGAIN);
-        return new Item(l.id(), next, l.origin(), l.version(), Mark.BROKEN, Texts.get(R.string.market_lost), acts, e, List.of());
+        Read kept = acts.contains(Act.AGAIN) ? null : kept(l);
+        if (kept != null) acts.add(0, Act.AGAIN);
+        return new Item(l.id(), kept != null ? kept : next, l.origin(), l.version(), Mark.BROKEN, Texts.get(R.string.market_lost), acts, e, kept != null);
     }
 
     /** @param e 그것을 잇는 목록의 항목. 없으면 null */
@@ -264,7 +270,7 @@ public final class Market {
         Catalog.Standing standing = standing(r);
         List<Act> acts = new ArrayList<>(List.of(Act.REMOVE));
         if (standing.kind == Catalog.Standing.Kind.REMOVED)
-            return new Item(r.id(), now, r.origin(), r.version(), Mark.GONE, UntrustedText.prose(local(standing.removed.reason)), acts, null, List.of());
+            return new Item(r.id(), now, r.origin(), r.version(), Mark.GONE, UntrustedText.prose(local(standing.removed.reason)), acts, null, false);
         boolean half = !r.installed() && !busy, off = lost.containsKey(r.id()), unmoved = off && r.onPhone(), gone = off && !unmoved, broken = half || gone || port.broken(r.id());
         // 이름이 바뀐 것(next 의 id 가 다름)은 아직 잇지 못한다: 엔진에는 다른 확장이라 올리지 않고 하나 더 깐다
         boolean higher = standing.kind == Catalog.Standing.Kind.UPDATE && standing.next.id.equals(r.id()) && !half;
@@ -275,9 +281,24 @@ public final class Market {
         boolean fits = next != null && next.why == null, update = higher && fits;
         if (update) acts.add(0, Act.UPDATE);
         else if (moved && fits || (broken || unmoved) && asIs) acts.add(0, Act.AGAIN);
+        PhoneRecords.Entry ours = !half && (broken || unmoved) && acts.size() == 1 ? new PhoneRecords(port.phone()).read().get(r.id()) : null;
+        Read kept = ours != null && ours.digest().equals(r.digest()) ? kept(ours) : null;
+        if (kept != null) acts.add(0, Act.AGAIN);
         String why = half ? Texts.get(R.string.ext_undo_later) : gone ? Texts.get(R.string.market_lost) : broken ? Texts.get(R.string.market_broken) : unmoved ? Texts.get(R.string.market_unmoved) : now.why != null ? now.why : higher && !update ? Texts.get(R.string.market_update_waits, next.why) : null;
         Mark mark = broken ? Mark.BROKEN : now.why != null ? Mark.RESTING : update ? Mark.UPDATE : Mark.INSTALLED;
-        return new Item(r.id(), fits ? next : now, r.origin(), r.version(), mark, why, acts, update ? standing.next : e, List.of());
+        return new Item(r.id(), fits ? next : kept != null ? kept : now, r.origin(), r.version(), mark, why, acts, update ? standing.next : e, kept != null);
+    }
+
+    /** 깔 때 폰에 남긴 묶음을 읽은 것. 없거나 이 폰에 안 맞거나 깔린 것과 함께 쓸 수 없으면 null. 묶음의 해시는 깔 때 견준다 ({@link Offer#kept}) */
+    private Read kept(PhoneRecords.Entry e) {
+        if (e.digest().isEmpty()) return null;
+        try {
+            Read r = read(Files.readAllBytes(new File(new PhoneRecords(port.phone()).bundle(e.digest()), Bundle.MANIFEST).toPath()), e.id(), Repository.of(e.origin()) != null);
+            return r.manifest != null && r.why == null && conflicts(r.manifest).isEmpty() ? r : null;
+        } catch (IOException x) {
+            Log.i(Extensions.TAG, e.id() + " 의 묶음이 폰에 없음");
+            return null;
+        }
     }
 
     /** 깔린 것과 목록의 사이. 파일로 넣은 것은 어느 목록의 것도 아니다 */

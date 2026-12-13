@@ -361,6 +361,18 @@ public final class Extensions {
      */
     public Result install(CatalogOffers choice, Set<String> optional) { return install(null, choice, optional); }
 
+    /**
+     * 고장난 것을 깔 때 폰에 남긴 묶음으로 다시 깐다 (규격 5.5). 묻고 까는 길은 {@link #install} 과 같다.
+     * 목록에 없어 받을 곳이 없는 것(파일로 넣은 것, 내려간 것)의 길이다
+     */
+    Result reinstall(String id) {
+        return one(Work.INSTALL, null, () -> {
+            PhoneRecords.Entry e = phone.read().get(id);
+            if (e == null || e.digest().isEmpty()) return refused(Texts.get(R.string.ext_back_no_bundle));
+            return run(Offer.kept(phone.bundle(e.digest()), e), Set.of(), (other, from) -> null);
+        });
+    }
+
     /** {@link #install(CatalogOffers, Set)}  과 같되 Claude 가 청한 것 */
     Result install(ByAgent agent, CatalogOffers choice, Set<String> optional) { return install(agent, choice.root(), optional, choice); }
 
@@ -406,6 +418,11 @@ public final class Extensions {
             }
         }).stream().map(c -> ready.get(c.id())).collect(Collectors.toList());
         if (!bare) {
+            // 기록만 남고 우분투와 함께 없어진 의존: 깔린 것으로 치면 없는 것 위에 깐다
+            for (Ready r : all) for (Depend d : Depend.of(r.candidate.manifest())) {
+                Records.Entry needed = installed.get(d.id());
+                if (!d.optional() && needed != null && !ready.containsKey(d.id()) && !placed(needed)) return refused(Texts.get(R.string.ext_back_needs, d.id()));
+            }
             port.writeOwnedFiles();
             GuestEngine.Answer free = engine(Stream.concat(Stream.of("check"), all.stream().flatMap(r -> Stream.concat(Stream.of(r.bundle.dir.getPath()), again(r, root)))).toArray(String[]::new));
             checkCancelled();   // 그만두기가 엔진을 껐으면 답이 없다: 안드로이드가 끈 것과 가린다

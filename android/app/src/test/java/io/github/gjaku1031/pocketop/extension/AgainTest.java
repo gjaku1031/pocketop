@@ -204,6 +204,57 @@ class AgainTest {
         assertFalse(port.commands().contains("uninstall"), "게스트에는 지울 것이 없다");
     }
 
+    /** 우분투를 다시 깐 뒤 거절했거나 못 깐 것을 마켓에서 다시 깐다 (#167): 파일로 넣은 것은 목록에서 받을 수 없다 */
+    private void fromThePhone(boolean home) throws Exception {
+        Map<String, Object> m = manifest("aa");
+        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> extensions.install(FakeExtensionPort.offer(m, Origin.FILE), Set.of(), (id, from) -> null));
+        while (notices.waiting().isEmpty()) Thread.sleep(2);
+        port.installed(m, "file");
+        allow();
+        assertTrue(get(f).done());
+        port.freshUbuntu(home);
+        f = again();
+        notices.deny(TestNotices.first(notices).id());
+        assertNull(get(f));
+        assertEquals(Map.of("aa", "1.0.0"), extensions.broken());
+        port.calls.clear();
+
+        f = CompletableFuture.supplyAsync(() -> extensions.reinstall("aa"));
+        while (notices.waiting().isEmpty() && !f.isDone()) Thread.sleep(2);
+        assertFalse(f.isDone(), "묻지 않고 끝남");
+        assertTrue(installs().isEmpty(), "허용하기 전에는 깔지 않는다");
+        port.record(m, "file", "installed");
+        allow();
+        Extensions.Result r = get(f);
+        assertTrue(r.done(), r.toString());
+        List<String> call = installs().get(0);
+        assertTrue(call.contains("file"), call.toString());
+        assertEquals(home, call.contains("--again"), call.toString());
+        assertTrue(extensions.broken().isEmpty());
+    }
+
+    @Test void 홈을_남긴_고장을_폰에_남긴_묶음으로_다시_깐다() throws Exception { fromThePhone(true); }
+
+    @Test void 홈까지_지운_고장을_폰에_남긴_묶음으로_다시_깐다() throws Exception { fromThePhone(false); }
+
+    @Test void 남긴_묶음이_없거나_꼭_있어야_하는_것이_없으면_묻지_않고_까닭을_말한다() throws Exception {
+        install(manifest("zz"));
+        install(manifest("aa", "zz"));
+        port.freshUbuntu(true);
+        CompletableFuture<Extensions.Result> f = again();
+        notices.deny(TestNotices.first(notices).id());
+        get(f);
+        Extensions.Result r = extensions.reinstall("aa");
+        assertFalse(r.done());
+        assertTrue(r.title().contains("zz"), r.title());
+        io.github.gjaku1031.pocketop.guest.Trees.removeTree(phone.bundle(phone.read().get("zz").digest()));
+        r = extensions.reinstall("zz");
+        assertFalse(r.done());
+        assertTrue(r.title().contains("폰에 남아 있지 않아요"), r.title());
+        assertTrue(installs().isEmpty());
+        assertEquals(Set.of("aa", "zz"), extensions.broken().keySet());
+    }
+
     @Test void 하나가_안_되면_그것과_거기_기대는_것만_고장이다() throws Exception {
         install(manifest("bad"));
         install(manifest("needs", "bad"));
