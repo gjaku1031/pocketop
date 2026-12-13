@@ -9,8 +9,6 @@ import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 
 import java.lang.reflect.Method;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -28,7 +26,7 @@ final class KeyInjector implements InputRelay.Phone {
         return t;
     });
     /** 누르고 있는 키의 누른 때 (길게 누르기를 안드로이드가 이것으로 잰다). worker 만 */
-    private final Map<Integer, Long> downAt = new HashMap<>();
+    private final DownTimes downTimes = new DownTimes();
     private Object manager;
     private Method inject;
 
@@ -38,9 +36,7 @@ final class KeyInjector implements InputRelay.Phone {
     }
 
     private void send(int code, boolean down, int repeat, long now) {
-        if (down && repeat == 0) downAt.put(code, now);
-        Long since = down ? downAt.get(code) : downAt.remove(code);
-        KeyEvent e = new KeyEvent(since == null ? now : since, now, down ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, code, repeat, 0,
+        KeyEvent e = new KeyEvent(downTimes.of(code, down, repeat, now), now, down ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, code, repeat, 0,
                 KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_FROM_SYSTEM, InputDevice.SOURCE_KEYBOARD);
         try {
             if (inject == null) find();

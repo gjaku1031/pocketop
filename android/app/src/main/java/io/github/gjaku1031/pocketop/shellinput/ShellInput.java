@@ -447,6 +447,9 @@ public final class ShellInput {
         if ((r == null || !r.key(s)) && s.down() && s.repeat() == 0) tally.noRoute++;
     }
 
+    /** 누르고 있는 미디어 키의 누른 때 (F-151) */
+    private final DownTimes downTimes = new DownTimes();
+
     /** 폰의 키를 돌려준다 ({@link PhoneKeys}): 볼륨과 미디어는 여기서, 나머지는 상주가 안드로이드에 넣는다 */
     private void phoneKey(KeyStroke s) {
         boolean first = s.down() && s.repeat() == 0;
@@ -457,7 +460,7 @@ public final class ShellInput {
         }
         if (first) tally.toPhone++;
         if (PhoneKeys.media(s.code())) {
-            audio.dispatchMediaKeyEvent(new KeyEvent(s.eventTime(), s.eventTime(), s.action(), s.code(), s.repeat()));
+            audio.dispatchMediaKeyEvent(new KeyEvent(downTimes.of(s.code(), s.down(), s.repeat(), s.eventTime()), s.eventTime(), s.action(), s.code(), s.repeat()));
             return;
         }
         // 볼륨: 누르고 있으면 계속, 음소거는 첫 누름에만
