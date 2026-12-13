@@ -80,7 +80,7 @@ What comes next is in the [product requirements](docs/PRD.md) (Korean).
 
 ## Extensions
 
-Open **Market** on the home screen to install, update and remove extensions: a Mac-style desktop, a dark theme, an app launcher, ssh machines, LibreOffice and others. Before anything is installed you see what it can do and are asked to allow it.
+Open **Market** on the home screen to install, update and remove extensions. For now the Official tab has just one, game streaming. Others are added once they have been tried out on a phone. Before anything is installed you see what it can do and are asked to allow it.
 
 An extension has the same access as the app, and the app can't hold it back. For the official list, a person has read the exact version you get. Extensions marked as not reviewed come straight from their authors; install those only if you trust the author.
 
