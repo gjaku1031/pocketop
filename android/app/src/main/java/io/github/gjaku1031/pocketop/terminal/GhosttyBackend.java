@@ -111,15 +111,13 @@ public class GhosttyBackend implements TerminalBackend {
         pfd = ParcelFileDescriptor.adoptFd(fd);
         out = new FileOutputStream(pfd.getFileDescriptor());
         final FileInputStream in = new FileInputStream(pfd.getFileDescriptor());
+        final Backlog backlog = new Backlog(main::post);
         Thread reader = new Thread(() -> {
             byte[] buf = new byte[16384];
             try {
                 int n;
-                while ((n = in.read(buf)) > 0) {
-                    final byte[] chunk = java.util.Arrays.copyOf(buf, n);
-                    main.post(() -> { if (gen == generation) feed(chunk); });
-                }
-            } catch (IOException ignored) { }
+                while ((n = in.read(buf)) > 0) backlog.pass(java.util.Arrays.copyOf(buf, n), chunk -> { if (gen == generation) feed(chunk); });
+            } catch (IOException | InterruptedException ignored) { }
         }, "deck-pty-read");
         reader.setDaemon(true);
         reader.start();
