@@ -41,6 +41,7 @@ public final class AndroidCrash {
     /** 스택은 기록의 앞쪽에 있고, 뒤는 메모리와 로그다 */
     private static final int TRACE_BYTES = 8 << 20;
 
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static AndroidCrash instance;
 
     /** 메인 프로세스에서만 */
