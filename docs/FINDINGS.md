@@ -218,10 +218,10 @@
 ### F-154. 켠 데스크탑이 검은 화면이고 저절로 풀리지 않는다 (KWin 이 GPU 를 못 얻음)
 - 증상: 모니터에 위 막대·바탕화면·터미널이 없다. 나중에 연 프로그램만 보이기도 하고, 내려도 그림이 남는다. 앱은 데스크탑이 떴다고 여긴다. 데스크탑을 껐다 켜면 낫는다. `files/gui/app.log` 에 `eglInitialize failed` / `EGL_NOT_INITIALIZED` / `Could not fulfill the requested compositing mode`, 컴포지터 로그에 KWin 의 창이 `memory buffer` 다 (정상이면 `dmabuf import`).
 - 원인: 앱은 게스트 프로그램을 띄울 때마다 가짜 GPU 장치의 파일(`/sys/dev/char/<번호>/device/uevent`)을 비우고 다시 썼다 (`LinuxRuntime.gpuBinds`). 그 짧은 틈에 KWin 이 그 파일을 읽으면 libdrm 이 장치를 모른다고 하고 EGL 이 열리지 않는다 (`DRI2: failed to get compatible render device`). 앱을 켠 직후가 위험하다: KWin 이 GPU 를 여는 때에 앱이 무선 디버깅 같은 게스트 명령을 잇달아 띄운다.
-- KWin 은 이때 끝내려고 하지만(`Exiting.`) 이벤트 루프가 돌기 전이라 끝나지 않고 소프트웨어 그리기로 물러난다. GPU 로 그리는 프로그램의 창은 그리지 못한다.
+- KWin 은 이때 끝내려고 하지만(`Exiting.`) 이벤트 루프가 돌기 전이라 끝나지 않고 소프트웨어 그리기로 물러난다. GPU 로 그리는 프로그램의 창은 그리지 못한다. KWin 이 GPU 로 그리면서 장치의 이름만 모르는 때(`No render node have been found`)도 화면은 검다: 파일을 쉬지 않고 다시 쓰며 네 번 켜니 세 번은 앞의 것, 한 번은 이것이었다.
 - 얼마나 (안드로이드 13, Adreno 650): 덮어 깐 뒤 열기에서 한 번 났고, 같은 방법으로 14번 더 해서는 나지 않았다. GPU 열기를 6,000번 되풀이하는 동안 앱이 게스트 명령을 400번 띄우면 2번 실패했다. 명령이 없으면 1,500번에 0번, 파일을 쉬지 않고 다시 쓰면 1,500번에 360번이다.
 - 대처: 내용이 같으면 쓰지 않고, 다르면 다른 이름으로 쓴 뒤 바꿔 넣는다 (`GuestFiles.put`).
-- 대처 (다른 까닭으로 못 얻을 때): `deck-kwin` 이 KWin 에 무엇으로 그리는지 물어 소프트웨어면 데스크탑을 한 번 끝낸다. 다시 띄우는 것은 `DesktopOwner` 다. 이어서 또 못 얻으면 그대로 둔다. 시험은 `tools/rootfs/kwin-death-test.sh`.
+- 대처 (다른 까닭으로 못 얻을 때): `deck-kwin` 이 KWin 에 무엇으로 그리는지 물어 소프트웨어면 데스크탑을 한 번 끝낸다. 다시 띄우는 것은 `DesktopOwner` 다. 이어서 또 못 얻으면 그대로 둔다. 장치의 이름만 모르는 때는 알아채지 못한다. 시험은 `tools/rootfs/kwin-death-test.sh`.
 - 조심: KWin 이 그리기를 정하기 전에 D-Bus 로 `compositingType` 을 물으면 KWin 이 죽는다 (6.6, 코드로 읽음). `active` 를 먼저 묻는다.
 
 <a id="f-110"></a>
