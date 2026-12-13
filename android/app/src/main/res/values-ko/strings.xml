@@ -63,6 +63,25 @@
     <!-- 명령이 거듭 실패해 멈춘 위젯 (#42) -->
     <string name="widget_stopped">멈춤 · 누르면 다시</string>
     <!-- 위젯 배치 화면 (#120) -->
+    <string name="themes_title">테마</string>
+    <string name="themes_sub">폰 화면과 데스크탑의 색, 배경, 위젯 배치를 한 번에 바꿔요</string>
+    <string name="themes_none">기본</string>
+    <string name="themes_none_sub">설정에서 고른 모습 그대로예요</string>
+    <string name="themes_off_sub">테마를 해제하고 입히기 전 모습으로 돌아가요</string>
+    <string name="themes_empty">설치된 테마가 없어요. 테마가 든 확장을 설치하면 여기에 나와요</string>
+    <string name="themes_gone">이 테마가 든 확장이 지금은 설치돼 있지 않아요</string>
+    <string name="themes_on">쓰는 중</string>
+    <string name="themes_putting_on">입히는 중…</string>
+    <string name="themes_taking_off">해제하는 중…</string>
+    <string name="themes_phone">폰 화면을 바꿔요</string>
+    <string name="themes_both">폰 화면과 데스크탑을 바꿔요</string>
+    <string name="themes_both_no_desktop">폰 화면을 바꿔요. 데스크탑을 설치하면 데스크탑도 바꿔요</string>
+    <string name="themes_desktop">데스크탑을 바꿔요</string>
+    <string name="themes_desktop_missing">데스크탑을 바꿔요. 먼저 데스크탑을 설치해야 해요</string>
+    <string name="themes_ask_title">입힌 뒤에 바뀐 것이 있어요</string>
+    <string name="themes_ask_restore">입히기 전으로 되돌리기</string>
+    <string name="themes_ask_keep">지금 그대로 두기</string>
+    <string name="settings_deck_color_theme">테마의 색 %1$s</string>
     <string name="widgets_title">위젯 배치</string>
     <string name="widgets_sub">폰 화면에 보일 위젯과 차례, 오른쪽 칸 끄기</string>
     <string name="widgets_side">오른쪽 칸</string>
@@ -1602,11 +1621,11 @@
     <string name="ext_note_packages_unknown">설치 전의 패키지 목록이 없어 패키지는 그대로 두었어요</string>
     <string name="theme_done">테마를 입혔어요</string>
     <string name="theme_failed">테마를 입히지 못했어요: %1$s</string>
-    <string name="theme_off_done">테마를 풀었어요</string>
-    <string name="theme_off_failed">테마를 풀지 못했어요: %1$s</string>
+    <string name="theme_off_done">테마를 해제했어요</string>
+    <string name="theme_off_failed">테마를 해제하지 못했어요: %1$s</string>
     <string name="theme_gone">그 테마를 담은 확장이 깔려 있지 않아요</string>
     <string name="theme_desktop_left">폰은 되돌렸지만 데스크탑은 아직 못 되돌렸어요 (%1$s). 다음에 Pocketop 을 켤 때 다시 해요</string>
-    <string name="theme_not_again">테마 %1$s 을(를) 다시 입히지 못해서 풀었어요: %2$s</string>
+    <string name="theme_not_again">테마 %1$s 을(를) 다시 입히지 못해서 해제했어요: %2$s</string>
     <string name="theme_note_revert">테마의 다시 읽기 스크립트가 실패했어요 (코드 %1$s). 데스크탑을 껐다 켜면 되돌린 모습이 보여요</string>
     <string name="theme_part_colors">폰 화면의 색</string>
     <string name="theme_part_font">폰 화면의 글꼴</string>

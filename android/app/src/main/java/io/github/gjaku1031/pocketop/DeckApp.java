@@ -108,6 +108,21 @@ public class DeckApp extends Application {
         return extensions;
     }
 
+    private io.github.gjaku1031.pocketop.extension.ThemeWork themeWork;
+
+    /** 화면에서 고른 테마를 입히고 벗기는 일 (#43). 메인 스레드에서 */
+    public io.github.gjaku1031.pocketop.extension.ThemeWork themeWork() {
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        if (themeWork == null) themeWork = new io.github.gjaku1031.pocketop.extension.ThemeWork(extensions(), r -> new Thread(r, "deck-theme").start(), main::post, r -> {
+            // 안 된 까닭과 알릴 줄은 몇 분 뒤에 올 수 있다: 다른 화면을 보고 있어도 남게 알림으로
+            if (!r.done() || !r.lines().isEmpty())
+                io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this).notices.post(io.github.gjaku1031.pocketop.notice.DeckRequest.act("theme", r.title(), String.join("\n", r.lines()),
+                        io.github.gjaku1031.pocketop.text.Texts.get(R.string.page_ok)), a -> { });
+            else { Session s = Session.ifMade(); if (s != null) s.headline().toast(PhoneHeadline.Toast.INFO, r.title()); }
+        });
+        return themeWork;
+    }
+
     private io.github.gjaku1031.pocketop.extension.Declared declared;
 
     /** 깔린 확장이 선언한 것 (#120). 아무 스레드에서 */

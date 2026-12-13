@@ -70,6 +70,9 @@ class PhoneDeck implements TileGrid.Listener {
     private final WidgetPage widgetPage;
     /** 마켓 페이지 (#38) */
     private final MarketPage marketPage;
+    private final ThemePage themePage;
+    /** 테마나 확장이 바뀌었다. 확장 목록을 읽은 스레드에서도 온다 */
+    private final Runnable themesChanged;
     /** 고르기 창: 설정의 고를 것, 주사율 목록 (#474). 바깥을 누르면 닫힌다 */
     private final FrameLayout pickPopup;
     private final LinearLayout pickRows;
@@ -217,6 +220,9 @@ class PhoneDeck implements TileGrid.Listener {
         pages.addView(widgetPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         marketPage = new MarketPage(act, iconFace, ((DeckApp) act.getApplication()).market(), pressed);
         pages.addView(marketPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        themePage = new ThemePage(act, this::pickTheme);
+        themesChanged = () -> h.post(() -> { if (themePage.view.getVisibility() == View.VISIBLE) themePage.draw(); });
+        pages.addView(themePage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         moonPage = new MoonlightPage(act, session, c -> command(c.command(), c::args, null, StreamMenu.quiet(c.command())));
         pages.addView(moonPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
@@ -382,6 +388,8 @@ class PhoneDeck implements TileGrid.Listener {
         if (p == Page.WIDGETS) widgetPage.draw();
         marketPage.view.setVisibility(p == Page.MARKET ? View.VISIBLE : View.GONE);
         if (p == Page.MARKET && anew) marketPage.opened();
+        themePage.view.setVisibility(p == Page.THEMES ? View.VISIBLE : View.GONE);
+        if (p == Page.THEMES) themePage.draw();
         back.setVisibility(p == Page.HOME ? View.GONE : View.VISIBLE);
         title.setText(PhoneDeckTiles.title(p));
         if (p == Page.LICENSE) buildLicense();
@@ -496,6 +504,7 @@ class PhoneDeck implements TileGrid.Listener {
             case REPORT: body = reportPage.describe(); break;
             case WIDGETS: body = widgetPage.describe(); break;
             case MARKET: body = marketPage.describe(); break;
+            case THEMES: body = themePage.describe(); break;
             default: body = "";
         }
         return title.getText() + " — " + body;
@@ -776,7 +785,7 @@ class PhoneDeck implements TileGrid.Listener {
         noticeClear.setText(Texts.get(R.string.notice_clear));
         widgets.relabel();
         drawn.renewAudio();
-        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT || tiles.page() == Page.WIDGETS) show(tiles.page());
+        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT || tiles.page() == Page.WIDGETS || tiles.page() == Page.THEMES) show(tiles.page());
     }
 
     private void pressSetting(SettingsPage.Row r) {
@@ -787,6 +796,7 @@ class PhoneDeck implements TileGrid.Listener {
             case LICENSES: show(Page.LICENSES); break;
             case REPORT: show(Page.REPORT); break;
             case WIDGETS: show(Page.WIDGETS); break;
+            case THEMES: show(Page.THEMES); break;
             case WIRELESS: act.toggleWireless(); break;
             case PERMISSIONS: act.startActivity(io.github.gjaku1031.pocketop.setup.SetupActivity.intent(act)); break;
             case UNBLOCK:
@@ -923,6 +933,17 @@ class PhoneDeck implements TileGrid.Listener {
         if (command != null && open) what.put(Texts.get(R.string.later_quit), () -> later.set(command, picked == null ? null : picked.toString()));
         if (waiting) what.put(Texts.get(R.string.later_cancel), later::clear);
         ask(r == null ? Texts.get(R.string.settings_ubuntu_restore) : r.label(), open ? Texts.get(R.string.ubuntu_closes) : null, what);
+    }
+
+    /** 테마를 골랐다. 입은 것을 벗겨야 하고 그 뒤에 바뀐 것이 있으면 묻는다 (규격 3.7, 기본은 되돌리기) */
+    private void pickTheme(ThemeRows.Row r) {
+        io.github.gjaku1031.pocketop.extension.ThemeWork work = ((DeckApp) act.getApplicationContext()).themeWork();
+        work.pick(r.key(), changed -> {
+            java.util.Map<String, Runnable> what = new java.util.LinkedHashMap<>();
+            what.put(Texts.get(R.string.themes_ask_restore), () -> work.go(r.key(), false));
+            what.put(Texts.get(R.string.themes_ask_keep), () -> work.go(r.key(), true));
+            ask(Texts.get(R.string.themes_ask_title), String.join("\n", changed), what);
+        });
     }
 
     /** 고를 것을 띄운다. 이름 → 할 일 */
@@ -1107,6 +1128,9 @@ class PhoneDeck implements TileGrid.Listener {
     void start() {
         started = true;
         widgets.start();
+        ((DeckApp) act.getApplicationContext()).themeWork().addObserver(themesChanged);
+        ((DeckApp) act.getApplicationContext()).declared().addObserver(themesChanged);
+        themesChanged.run();
         gather.start(this::redraw);
         ((DeckApp) act.getApplication()).market().glance();
         if (tiles.page() == Page.MOONLIGHT) moonPage.shown();
@@ -1116,6 +1140,8 @@ class PhoneDeck implements TileGrid.Listener {
     void stop() {
         started = false;
         widgets.stop();
+        ((DeckApp) act.getApplicationContext()).themeWork().removeObserver(themesChanged);
+        ((DeckApp) act.getApplicationContext()).declared().removeObserver(themesChanged);
         gather.stop();
     }
 }

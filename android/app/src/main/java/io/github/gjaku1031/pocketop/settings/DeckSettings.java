@@ -482,6 +482,9 @@ public final class DeckSettings {
     /** 배경 그림을 두는 폴더 */
     public static File wallpapers(Context c) { return new File(c.getFilesDir(), "wallpaper"); }
 
+    /** 입힌 테마의 기록 ({@code WornTheme}). 없으면 null */
+    public String theme() { return p.getString(THEME, null); }
+
     public WidgetLayout widgets() { return WidgetLayout.of(p.getString(WIDGETS, null)); }
     public void setWidgets(WidgetLayout v) { p.edit().putString(WIDGETS, v.save()).apply(); }
 

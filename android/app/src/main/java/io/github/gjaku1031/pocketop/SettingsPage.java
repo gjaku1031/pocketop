@@ -7,6 +7,7 @@ import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.ui.DeckColors;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -44,20 +45,21 @@ final class SettingsPage {
      * @param ubuntu   우분투 묶음의 값
      * @param keyboard 바깥 키보드에서 읽은 것
      * @param token    업데이트 토큰
+     * @param theme    지금 테마의 이름
      * @param monitor  모니터 요약. 폰 덱 상태 모으기가 끼운다 ({@link #monitor(MonitorSummary)})
      * @param extensions 확장이 더한 항목. 위와 같이 끼운다 ({@link #extensions(List)})
      */
     record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
-            SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token, MonitorSummary monitor, List<ExtensionSettings.Shown> extensions) {
-        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE, Keyboard.NONE, Token.NONE);
+            SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token, String theme, MonitorSummary monitor, List<ExtensionSettings.Shown> extensions) {
+        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE, Keyboard.NONE, Token.NONE, "");
 
         Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
-                SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token) {
-            this(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, MonitorSummary.NONE, List.of());
+                SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token, String theme) {
+            this(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, theme, MonitorSummary.NONE, List.of());
         }
 
-        Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, m, extensions); }
-        Values extensions(List<ExtensionSettings.Shown> e) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, monitor, e); }
+        Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, theme, m, extensions); }
+        Values extensions(List<ExtensionSettings.Shown> e) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, theme, monitor, e); }
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(DeckSettings.DEVELOPER)); }
     }
@@ -116,6 +118,7 @@ final class SettingsPage {
         List<Row> out = new ArrayList<>();
         switch (g) {
             case LOOK:
+                out.add(new Row(DeckSettings.THEME, Kind.OPEN, Texts.get(R.string.themes_title), v.theme, Texts.get(R.string.themes_sub), false));
                 out.add(pick(DeckSettings.DECK_COLOR, null, v));
                 out.add(new Row(DeckSettings.WIDGETS, Kind.OPEN, Texts.get(R.string.widgets_title), null, Texts.get(R.string.widgets_sub), false));
                 out.add(pick(DeckSettings.LANGUAGE, Texts.get(R.string.settings_language_sub), v));
@@ -247,6 +250,7 @@ final class SettingsPage {
         DeckSettings.Choice c = (DeckSettings.Choice) DeckSettings.item(key);
         String now = chosen(c, v), value = now;
         for (int n = 0; n < c.values.length; n++) if (c.values[n].equals(now)) value = c.label(n);
+        if (key.equals(DeckSettings.DECK_COLOR) && DeckColors.parse(now) != null) value = Texts.get(R.string.settings_deck_color_theme, now);   // 고를 것에 없는, 테마가 넣은 색
         return new Row(key, Kind.PICK, label, value, sub, false);
     }
 
@@ -285,7 +289,7 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, WIDGETS, SKIP, EXTENSION_ADD, WIRELESS, PERMISSIONS, GUIDE, UNBLOCK, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 확장이 더한 줄 ({@link ExtensionSettingPresses}) */ EXTENSION, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, WIDGETS, THEMES, SKIP, EXTENSION_ADD, WIRELESS, PERMISSIONS, GUIDE, UNBLOCK, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 확장이 더한 줄 ({@link ExtensionSettingPresses}) */ EXTENSION, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -304,6 +308,7 @@ final class SettingsPage {
             case LICENSES: return Press.of(Press.What.LICENSES);
             case REPORT: return Press.of(Press.What.REPORT);
             case DeckSettings.WIDGETS: return Press.of(Press.What.WIDGETS);
+            case DeckSettings.THEME: return Press.of(Press.What.THEMES);
             case SKIP: return Press.of(Press.What.SKIP);
             case EXTENSION_ADD: return Press.of(Press.What.EXTENSION_ADD);
             case FONT_FILE: case THEME_FILE: return new Press(Press.What.FILE, r.id, Map.of());

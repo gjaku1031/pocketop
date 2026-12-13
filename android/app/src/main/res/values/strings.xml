@@ -63,6 +63,25 @@
     <!-- 명령이 거듭 실패해 멈춘 위젯 (#42) -->
     <string name="widget_stopped">stopped · tap to retry</string>
     <!-- 위젯 배치 화면 (#120) -->
+    <string name="themes_title">Theme</string>
+    <string name="themes_sub">Changes the colors, wallpaper and widget layout of the phone screen and the desktop at once</string>
+    <string name="themes_none">Default</string>
+    <string name="themes_none_sub">Looks the way you set it in Settings</string>
+    <string name="themes_off_sub">Remove the theme and go back to how things looked before</string>
+    <string name="themes_empty">No themes installed. Extensions with themes will appear here once installed</string>
+    <string name="themes_gone">The extension with this theme is not installed right now</string>
+    <string name="themes_on">In use</string>
+    <string name="themes_putting_on">Applying…</string>
+    <string name="themes_taking_off">Removing…</string>
+    <string name="themes_phone">Changes the phone screen</string>
+    <string name="themes_both">Changes the phone screen and the desktop</string>
+    <string name="themes_both_no_desktop">Changes the phone screen. Also changes the desktop once it is installed</string>
+    <string name="themes_desktop">Changes the desktop</string>
+    <string name="themes_desktop_missing">Changes the desktop. The desktop needs to be installed first</string>
+    <string name="themes_ask_title">Some things changed after the theme was applied</string>
+    <string name="themes_ask_restore">Go back to before the theme</string>
+    <string name="themes_ask_keep">Leave them as they are now</string>
+    <string name="settings_deck_color_theme">Theme color %1$s</string>
     <string name="widgets_title">Widgets</string>
     <string name="widgets_sub">Which widgets the phone screen shows, their order, and the right column</string>
     <string name="widgets_side">Right column</string>

@@ -165,7 +165,10 @@ final class AndroidPhoneDeckSources {
                     io.github.gjaku1031.pocketop.guest.GuestInstall install = io.github.gjaku1031.pocketop.guest.GuestInstall.get(act);
                     io.github.gjaku1031.pocketop.guest.GuestInstall.Listener l = slow(h, c);
                     install.addListener(l);
+                    io.github.gjaku1031.pocketop.extension.Declared extensions = ((DeckApp) act.getApplicationContext()).declared();   // 테마의 이름
+                    extensions.addObserver(c);
                     return () -> {
+                        extensions.removeObserver(c);
                         AndroidNotices.of(act).skip.removeObserver(c);
                         updates.removeObserver(c);
                         UbuntuInfo.of(act).removeObserver(c);
@@ -230,7 +233,7 @@ final class AndroidPhoneDeckSources {
                 new SettingsPage.Keyboard(!io.github.gjaku1031.pocketop.capability.Capabilities.of(act).table()
                         .get(io.github.gjaku1031.pocketop.capability.Capability.KEYBOARD_LAYOUT).no(),
                         act.keyboardLayouts == null ? null : act.keyboardLayouts.detected()),
-                token(io.github.gjaku1031.pocketop.update.Updater.get(act)));
+                token(io.github.gjaku1031.pocketop.update.Updater.get(act)), ThemePage.now(act));
     }
 
     private static SettingsPage.Token token(io.github.gjaku1031.pocketop.update.Updater u) {

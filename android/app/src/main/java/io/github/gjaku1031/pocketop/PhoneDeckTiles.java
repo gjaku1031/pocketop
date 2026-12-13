@@ -23,7 +23,7 @@ import java.util.List;
  */
 final class PhoneDeckTiles {
     /** LICENSES 는 설정 안의 라이선스 목록, LICENSE 는 그 가운데 하나의 글 (#15), REPORT 는 문제 보고 (#29) */
-    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT, WIDGETS, MARKET }
+    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT, WIDGETS, MARKET, THEMES }
 
     static final String I_POWER = "\uf011", I_SOUND = "\uf028";
     /** 카메라·마이크와 빗금(골라서 끔): 머리줄과 같은 글리프 ({@link MediaInUse#glyph}, 사용자 12-06) */
@@ -59,7 +59,7 @@ final class PhoneDeckTiles {
     Page back() {
         switch (page) {
             case DESKTOP: case MOONLIGHT: case NOTICES: case SETTINGS: case MARKET: return Page.HOME;
-            case LICENSES: case REPORT: case WIDGETS: return Page.SETTINGS;
+            case LICENSES: case REPORT: case WIDGETS: case THEMES: return Page.SETTINGS;
             case LICENSE: return Page.LICENSES;
             case AUDIO: case MIC: case CAMERA: return Page.DESKTOP;
             default: return null;
@@ -85,6 +85,7 @@ final class PhoneDeckTiles {
             case REPORT: return Texts.get(R.string.settings_report);
             case WIDGETS: return Texts.get(R.string.widgets_title);
             case MARKET: return Texts.get(R.string.home_market);
+            case THEMES: return Texts.get(R.string.themes_title);
             default: return "Pocketop";
         }
     }

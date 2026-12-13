@@ -23,7 +23,7 @@ import java.util.Map;
 class SettingsPageTest {
     private static Values values(Map<String, ?> stored, boolean dev, boolean skip) { return values(stored, dev, skip, SettingsPage.Connection.NONE); }
 
-    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", "", c, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Keyboard.NONE, SettingsPage.Token.NONE); }
+    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", "", c, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Keyboard.NONE, SettingsPage.Token.NONE, "Mac light"); }
 
     private static Row row(String id, Values v) {
         for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) if (r.id().equals(id)) return r;
@@ -38,7 +38,7 @@ class SettingsPageTest {
 
     @Test void 예전_모양의_줄은_셋으로_나뉘어_빠짐없이_있다() {
         Values v = values(Map.of(), false, false);
-        assertEquals(List.of("deckColor", "widgets", "language"), ids(Group.LOOK, v));
+        assertEquals(List.of("theme", "deckColor", "widgets", "language"), ids(Group.LOOK, v));
         assertEquals(List.of("terminal_note", "phoneTextSize", "termTheme", "theme_import", "termFont", "hangulFont", "font_import", "lineHeight", "cellWidth", "cursorShape", "cursorBlink"),
                 ids(Group.TERMINAL, v));
         assertEquals(List.of("keyboardLayout", "hangulToggle", "mouseSpeed", "cursorScale"), ids(Group.INPUT, v));
@@ -82,6 +82,14 @@ class SettingsPageTest {
         assertEquals("28px", row(DeckSettings.PHONE_TEXT_SIZE, v).value());
         assertEquals(TermTheme.BUILT_IN.get(0).label(), row(DeckSettings.TERM_THEME, v).value(), "없는 테마면 실제로 쓰는 것");
         assertEquals(List.of("plum"), SettingsPage.options(DeckSettings.DECK_COLOR, v).stream().filter(SettingsPage.Option::on).map(SettingsPage.Option::value).toList());
+    }
+
+    @Test void 테마_줄은_지금_테마를_보이고_테마의_배경색은_고른_것과_가린다() {
+        Values v = values(Map.of(DeckSettings.DECK_COLOR, "#ececec"), false, false);
+        assertEquals("Mac light", row(DeckSettings.THEME, v).value());
+        assertEquals(SettingsPage.Press.What.THEMES, SettingsPage.press(row(DeckSettings.THEME, v)).what());
+        assertEquals("테마의 색 #ececec", row(DeckSettings.DECK_COLOR, v).value());
+        assertEquals(List.of(), SettingsPage.options(DeckSettings.DECK_COLOR, v).stream().filter(SettingsPage.Option::on).toList());
     }
 
     @Test void 글자_크기는_범위_끝에서_멈춘다() {
@@ -241,7 +249,7 @@ class SettingsPageTest {
     }
 
     private static Values keyboard(Map<String, ?> stored, SettingsPage.Keyboard k) {
-        return new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, k, SettingsPage.Token.NONE);
+        return new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, k, SettingsPage.Token.NONE, "Mac light");
     }
 
     @Test void 쓰지_않으면_페어링_줄이_없고_빠른_타일은_남는다() {
@@ -261,7 +269,7 @@ class SettingsPageTest {
     }
 
     private static Values token(SettingsPage.Token t) {
-        return new Values(Map.of(), TermTheme.BUILT_IN, false, false, "0.1", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Keyboard.NONE, t);
+        return new Values(Map.of(), TermTheme.BUILT_IN, false, false, "0.1", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Keyboard.NONE, t, "Mac light");
     }
 
     @Test void 토큰이_없으면_바로_넣고_있으면_다시_넣기와_지우기를_고른다() {
