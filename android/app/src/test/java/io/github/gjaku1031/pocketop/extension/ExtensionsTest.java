@@ -549,4 +549,47 @@ class ExtensionsTest {
         port.engine.put("plan-uninstall", "echo '{\"ok\": false, \"error\": {\"code\": \"not-installed\"}, \"notes\": []}'; exit 2");
         assertEquals("확장을 제거하지 못했어요: 설치돼 있지 않아요", remove(false).title());
     }
+
+    // ----- 테마 (규격 3.7) -----
+    private void themeInstalled(String version) {
+        Map<String, Object> m = manifest("look", version);
+        m.put("themes", Examples.array(Examples.object("id", "light", "name", Examples.object("en", "Light"),
+                "deck", Examples.object("font", "mono"), "desktop", Examples.object("apply", "apply.sh"))));
+        port.installed(m, "file");
+        port.phone.ubuntu = Fit.Ubuntu.DESKTOP;
+    }
+
+    @Test void 테마를_입히고_벗기는_것도_한_번에_하나인_일이다() throws Exception {
+        themeInstalled("1.0.0");
+        Extensions.Result r = extensions.wear("look/light", false);
+        assertTrue(r.done(), r.title());
+        assertEquals("mono", port.deck.get(io.github.gjaku1031.pocketop.settings.DeckSettings.DECK_FONT));
+        assertEquals(List.of("theme-on", "look", "light"), port.calls.get(0));
+        assertEquals(List.of(), extensions.planTheme());
+        assertTrue(extensions.undress(true).done());
+        assertEquals(List.of("theme-off", "--changed", "keep"), port.calls.get(port.calls.size() - 1));
+        assertTrue(port.deck.saved.isEmpty());
+        nothingLeft();
+    }
+
+    @Test void 데스크탑이_입지_못하면_폰_덱도_그대로다() throws Exception {
+        themeInstalled("1.0.0");
+        port.engine.put("theme-on", "echo '{\"ok\": false, \"error\": {\"code\": \"script-failed\", \"script\": \"apply\", \"exit\": 7}}'; exit 1");
+        assertFalse(extensions.wear("look/light", false).done());
+        assertTrue(port.deck.saved.isEmpty(), port.deck.saved.toString());
+        nothingLeft();
+    }
+
+    @Test void 입은_테마의_확장을_지우면_먼저_벗긴다() throws Exception {
+        themeInstalled("1.0.0");
+        assertTrue(extensions.wear("look/light", false).done());
+        File record = new File(port.guestHome(), ".local/state/pocketop/engine/records/look.json");
+        port.engine.put("uninstall", "rm '" + record + "'; echo '{\"ok\": true, \"result\": {\"id\": \"look\"}}'");
+        port.events.clear();
+        Extensions.Result r = extensions.remove("look", false, false, false);
+        assertTrue(r.done(), r.title());
+        assertTrue(port.events.indexOf("theme-off") < port.events.indexOf("uninstall"), port.events.toString());
+        assertTrue(port.deck.saved.isEmpty(), port.deck.saved.toString());
+        nothingLeft();
+    }
 }

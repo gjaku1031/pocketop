@@ -47,12 +47,14 @@ public final class AndroidExtensionPort implements Extensions.Port {
     private final Context app;
     private final Supplier<String> otherWork;
     private final Services services;
+    private final Themes.Phone deck;
 
     /** @param otherWork {@link Extensions.Port#otherWork} */
     public AndroidExtensionPort(Context app, Supplier<String> otherWork, Services services) {
         this.app = app.getApplicationContext();
         this.otherWork = otherWork;
         this.services = services;
+        deck = new AndroidThemePhone(this.app);
     }
 
     static Fit.Ubuntu ubuntu() {
@@ -175,6 +177,7 @@ public final class AndroidExtensionPort implements Extensions.Port {
     }
 
     @Override public Runnable hold(Collection<String> ids) { return services.hold(ids); }
+    @Override public Themes.Phone deck() { return deck; }
     @Override public boolean broken(String id) { return services.broken().contains(id); }
     @Override public boolean carried(AppFeatures.Feature f) { return ((DeckApp) app).features().installed(f); }
     @Override public void erase(AppFeatures.Feature f) { new Handler(Looper.getMainLooper()).post(() -> ((DeckApp) app).features().usersErased(f)); }

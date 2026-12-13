@@ -8,7 +8,6 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.DeckColors;
 import io.github.gjaku1031.pocketop.ui.DeckLook;
 import io.github.gjaku1031.pocketop.ui.Palette;
-import io.github.gjaku1031.pocketop.ui.Wallpaper;
 import io.github.gjaku1031.pocketop.widget.WidgetLayout;
 
 import java.io.File;
@@ -126,10 +125,12 @@ public final class DeckSettings {
     /** 알림을 끈 확장의 id 들. 꼴은 {@link #EXTENSIONS_BLOCKED} 와 같다. ITEMS 에 없다: 확장의 알림에서 끄고 설정 화면에서 켠다 */
     public static final String EXTENSIONS_MUTED = "extensionsMuted";
     /**
-     * 테마가 적은 폰 덱의 색({@link DeckColors#write} 의 글), 글꼴의 이름, 배경 그림의 이름({@link Wallpaper}) (#43). ITEMS 에 없다: 따로 고르는 화면이 없다.
+     * 테마가 적은 폰 덱의 색({@link DeckColors#write} 의 글), 글꼴의 이름, 배경 그림의 이름({@code ui.Wallpaper}) (#43). ITEMS 에 없다: 따로 고르는 화면이 없다.
      * 바탕색은 사람이 고르는 {@link #DECK_COLOR} 하나이고, 테마는 거기에 {@code #rrggbb} 를 적는다
      */
     public static final String DECK_COLORS = "deckColors", DECK_FONT = "deckFont", DECK_WALLPAPER = "deckWallpaper";
+    /** 입힌 테마의 기록 ({@code extension.WornTheme}, #43): 무엇을 입었고 입히기 전의 값이 무엇이었나. 쓰는 것은 {@code extension.Themes} 뿐이다 */
+    public static final String THEME = "theme";
     /** 홈 타일의 자리 ({@link HomeSlots}, #27). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
     public static final String HOME_TILES = "homeTiles";
     /** 데스크탑 페이지 타일의 자리 (#129). 홈과 같은 규칙이다 ({@link HomeSlots.Area}) */
@@ -316,7 +317,6 @@ public final class DeckSettings {
             switch (key) {
                 case TERM_THEME: case TERM_THEMES: case HOME_TILES: case DESKTOP_PAGE_TILES: case HOME_TILES_WIDE: case DESKTOP_PAGE_TILES_WIDE:
                 case EXTENSIONS_BLOCKED: case EXTENSIONS_MUTED: case WIDGETS: case SIDE_COLUMN: case GAME_STREAMING:
-                case DECK_COLORS: case DECK_FONT: case DECK_WALLPAPER:
                 case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
                     return String.class;
                 default: return null;
@@ -336,9 +336,6 @@ public final class DeckSettings {
             for (HomeSlots.Area a : HomeSlots.Area.values()) if (key.equals(a.key)) return HomeSlots.valid((String) v);
             if (key.equals(WIDGETS)) return WidgetLayout.valid((String) v);
             if (key.equals(GAME_STREAMING) || key.equals(SIDE_COLUMN)) return v.equals("on") || v.equals("off");
-            if (key.equals(DECK_COLORS)) return DeckColors.write(DeckColors.read((String) v)).equals(v);
-            if (key.equals(DECK_FONT)) return ((String) v).matches("[a-z0-9-]{1,40}");
-            if (key.equals(DECK_WALLPAPER)) return Wallpaper.valid((String) v);
             if (key.equals(DECK_COLOR) && DeckColors.parse((String) v) != null) return true;
             for (Item i : ITEMS) {
                 if (!i.key.equals(key)) continue;

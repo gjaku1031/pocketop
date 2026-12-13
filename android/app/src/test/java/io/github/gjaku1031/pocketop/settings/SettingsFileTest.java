@@ -188,13 +188,13 @@ class SettingsFileTest {
     }
 
     @Test
-    void 테마가_바꾼_폰_덱의_모습도_옮긴다() {
-        Map<String, Object> good = Map.of(DeckSettings.DECK_COLOR, "#ececec", DeckSettings.DECK_COLORS, "card=#ffffff text=#1d1d1f", DeckSettings.DECK_FONT, "mono",
-                DeckSettings.DECK_WALLPAPER, "1f7a0c9e-35a1-3c39-9a44-a1d3f1b1c0de.png");
-        SettingsFile.Checked c = SettingsFile.check(Map.of("deck", good), new LinkedHashMap<>(), DeckSettings.IMPORT_RULE);
-        assertEquals(good, c.accepted.get("deck"));
-        Map<String, Object> bad = Map.of(DeckSettings.DECK_COLOR, "#ecec", DeckSettings.DECK_COLORS, "card=white", DeckSettings.DECK_FONT, "../x", DeckSettings.DECK_WALLPAPER, "../font.ttf");
-        c = SettingsFile.check(Map.of("deck", bad), new LinkedHashMap<>(), DeckSettings.IMPORT_RULE);
-        assertEquals(4, c.rejected.size());
+    void 테마만_바꾸는_값은_옮기지_않는다() {
+        Map<String, Object> m = Map.of(DeckSettings.DECK_COLOR, "#ececec", DeckSettings.THEME, "{}", DeckSettings.DECK_COLORS, "card=#ffffff", DeckSettings.DECK_FONT, "mono",
+                DeckSettings.DECK_WALLPAPER, "x.png");
+        SettingsFile.Checked c = SettingsFile.check(Map.of("deck", m), new LinkedHashMap<>(), DeckSettings.IMPORT_RULE);
+        assertEquals(Map.of(DeckSettings.DECK_COLOR, "#ececec"), c.accepted.get("deck"));
+        c = SettingsFile.check(Map.of("deck", Map.of(DeckSettings.DECK_COLOR, "#ecec")), new LinkedHashMap<>(), DeckSettings.IMPORT_RULE);
+        assertEquals(1, c.rejected.size());
+        for (String key : new String[] {DeckSettings.THEME, DeckSettings.DECK_COLORS, DeckSettings.DECK_FONT, DeckSettings.DECK_WALLPAPER}) assertTrue(SettingsFile.deviceOnly("deck", key));
     }
 }

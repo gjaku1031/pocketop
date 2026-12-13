@@ -112,4 +112,13 @@ class WidgetLayoutTest {
         }
         assertTrue(WidgetLayout.valid("-example.hello-widgets/up-time,pocketop/clock"));
     }
+
+    @Test void 테마의_배치는_적은_위젯만_적은_차례로_켠다() {
+        WidgetLayout was = WidgetLayout.of("pocketop/clock,gone/x,-pocketop/usage");
+        WidgetLayout now = was.only(java.util.Map.of(Widget.Slot.DECK_SIDE, java.util.List.of("pocketop/usage", "not/here", "pocketop/clock")), BuiltinWidgets.ALL);
+        assertEquals("gone/x,pocketop/usage,pocketop/clock,-pocketop/battery,-pocketop/usage-detail", now.save());
+        assertEquals(was.save(), was.only(java.util.Map.of(), BuiltinWidgets.ALL).save());
+        assertTrue(WidgetLayout.of("a/b,-c/d,e/f").extendsFrom(WidgetLayout.of("a/b,-c/d")));
+        assertFalse(WidgetLayout.of("a/b,c/d,e/f").extendsFrom(WidgetLayout.of("a/b,-c/d")));
+    }
 }

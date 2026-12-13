@@ -1,8 +1,10 @@
 package io.github.gjaku1031.pocketop.ui;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -75,6 +77,14 @@ public final class DeckColors {
         if (c.get(Shade.BAR) != 0 && contrast(c.get(Shade.TEXT), c.get(Shade.BAR)) < READABLE) c.all.put(Shade.BAR, 0);
         for (Shade s : MARKS) if (!declared.containsKey(s.word) || ALARMS.contains(s)) c.mark(s);
         return c;
+    }
+
+    /** 테마가 적었지만 글이 읽히지 않아 {@link #of} 가 바꿔 쓰는 색의 이름 */
+    public static List<String> fixed(Map<String, Integer> declared, int background) {
+        DeckColors c = of(declared, background);
+        List<String> out = new ArrayList<>();
+        for (Shade s : List.of(Shade.TEXT, Shade.BAR, Shade.CARD, Shade.SELECTED)) if (declared.containsKey(s.word) && c.get(s) != declared.get(s.word)) out.add(s.word);
+        return out;
     }
 
     public int get(Shade s) { return all.get(s); }

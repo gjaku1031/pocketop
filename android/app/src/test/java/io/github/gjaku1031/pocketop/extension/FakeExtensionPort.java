@@ -34,6 +34,9 @@ public final class FakeExtensionPort implements Extensions.Port {
             "install", "echo '{\"ok\": true, \"result\": {\"id\": \"x\"}}'",
             "uninstall", "echo '{\"ok\": true, \"result\": {\"id\": \"x\"}}'",
             "plan-uninstall", "echo '{\"ok\": true, \"result\": {}}'",
+            "theme-on", "echo '{\"ok\": true, \"result\": {}}'",
+            "theme-changed", "echo '{\"ok\": true, \"result\": {\"changed\": []}}'",
+            "theme-off", "echo '{\"ok\": true, \"result\": {}}'",
             "recover", "echo '{\"ok\": true, \"result\": {\"recovered\": []}}'"));
     /** 부른 차례 */
     final List<List<String>> calls = Collections.synchronizedList(new ArrayList<>());
@@ -41,6 +44,7 @@ public final class FakeExtensionPort implements Extensions.Port {
     final List<String> events = Collections.synchronizedList(new ArrayList<>());
     /** 프로그램을 내리고 띄우는 쪽을 바꿔 끼운다 (ServicesTest) */
     Function<Collection<String>, Runnable> services = ids -> () -> { };
+    final FakeDeck deck = new FakeDeck();
     String other;
     int awake;
     /** 고장난 확장 */
@@ -159,6 +163,7 @@ public final class FakeExtensionPort implements Extensions.Port {
     @Override public void writeOwnedFiles() { }
     @Override public boolean carried(AppFeatures.Feature f) { return carried; }
     @Override public void erase(AppFeatures.Feature f) { events.add("erase " + f.id); }
+    @Override public Themes.Phone deck() { return deck; }
     @Override public boolean broken(String id) { return broken.contains(id); }
     @Override public Runnable awake() { awake++; return () -> awake--; }
     @Override public Runnable hold(Collection<String> ids) {

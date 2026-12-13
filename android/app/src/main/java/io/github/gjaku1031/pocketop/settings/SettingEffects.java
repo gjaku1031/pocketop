@@ -102,6 +102,7 @@ public final class SettingEffects {
         row(DeckSettings.EXTENSIONS_MUTED,    null,                  null);
         row(DeckSettings.WIDGETS,             null,                  null);
         row(DeckSettings.GAME_STREAMING,      Apps::gameStreaming,   null);
+        row(DeckSettings.THEME,               null,                  null);
         // 폰 덱(타일 자리·위젯·부제·설정 화면)은 표가 아니라 듣는 쪽({@link #addObserver}, 폰 덱 상태 모으기 #485)이 다시 그린다
     }
 

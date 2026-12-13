@@ -53,6 +53,7 @@ import java.util.stream.Stream;
  * 우분투가 바뀐 뒤 깔려 있던 것을 다시 까는 길({@link #again})도 같은 차례다: 모아서 한 번 묻고 하나씩 깐다.
  * 엔진의 {@code install} 을 부르는 자리는 {@link #allowed} 하나다. 묻지 않고 거기 닿는 길도 하나뿐이다: 공식 확장의, 권한이 늘지 않은 업데이트 (결정 19).
  * Claude 가 청한 제거({@link ByAgent})는 {@link #mustAsk(Removal, boolean, Records.Entry)} 가 그렇다고 하면 묻는다. Claude 가 청했고 묻지 않은 일은 Deck 알림에 남는다 (ADR-0055).
+ * 테마({@link Themes})를 입히고 벗기는 것도 여기의 일이다: 확장을 올리고 지우는 일과 겹치면 안 된다.
  * 폰의 것은 {@link Port} 뒤에 있어 안드로이드 없이 돈다 (단위 시험).
  */
 public final class Extensions {
@@ -88,6 +89,8 @@ public final class Extensions {
         boolean carried(AppFeatures.Feature f);
         /** 그 기능이 폰에 둔 데이터를 지운다 ({@link AppFeatures#usersErased}) */
         void erase(AppFeatures.Feature f);
+        /** 테마가 바꾸는 폰 덱의 것 */
+        Themes.Phone deck();
     }
 
     /** 의존을 찾는 길. 운영은 {@link CatalogOffers} */
@@ -101,7 +104,7 @@ public final class Extensions {
      *
      * @param dependents 이것이 꼭 있어야 해서 함께 지워야 하는 확장
      * @param orphans    의존으로 따라왔고 이제 아무도 기대지 않아 함께 지워질 확장
-     * @param changed    설치 뒤에 바뀐, 되돌릴지 물어야 하는 파일
+     * @param changed    설치 뒤에 바뀐, 되돌릴지 물어야 하는 파일. 그 테마를 입고 있으면 입힌 뒤에 바뀐 것도 ({@link Themes#changed})
      * @param data       '같이 지우기' 를 고르면 지워질 자리와, 앱 기능의 데이터
      */
     public record Removal(String id, List<String> dependents, List<String> orphans, List<String> changed, List<String> data) {
@@ -144,7 +147,8 @@ public final class Extensions {
         AGAIN(R.string.ext_again_done, R.string.ext_again_failed),
         REMOVE(R.string.ext_removed, R.string.ext_remove_failed),
         /** 우분투가 바뀐 뒤 여럿을 다시 (규격 5.4). 하나하나는 INSTALL 이나 AGAIN 이 된다 */
-        BACK(R.string.ext_back_done, R.string.ext_again_failed);
+        BACK(R.string.ext_back_done, R.string.ext_again_failed),
+        THEME_ON(R.string.theme_done, R.string.theme_failed), THEME_OFF(R.string.theme_off_done, R.string.theme_off_failed);
 
         @StringRes final int done, failed;
         Work(@StringRes int done, @StringRes int failed) { this.done = done; this.failed = failed; }
@@ -157,6 +161,7 @@ public final class Extensions {
     private final Notices notices;
     private final GuestEngine engine;
     private final PhoneRecords phone;
+    private final Themes themes;
     /** 아래 넷은 this 잠금 */
     private boolean busy, cancelled;
     /** 확인창의 답을 기다리는 스레드 */
@@ -177,6 +182,7 @@ public final class Extensions {
         this.notices = notices;
         this.engine = new GuestEngine(port);
         this.phone = new PhoneRecords(port.phone());
+        this.themes = new Themes(port.deck(), new Desktop(), this::themes);
     }
 
     // ================= 한 번에 하나 =================
@@ -461,8 +467,7 @@ public final class Extensions {
         for (Ready r : all) {
             try { phone.keep(r.digest, r.bundle.dir); } catch (IOException e) { Log.w(TAG, r.candidate.id() + " 의 묶음을 남겨 두지 못함: 우분투가 바뀌면 다시 받아야 한다", e); }
         }
-        Runnable up = port.hold(ids);
-        try {
+        return around(ids, false, () -> {
             GuestEngine.Answer a = engine(args.toArray(new String[0]));
             if (a.end() != GuestEngine.End.DONE) {
                 Result r = failed(a, id);
@@ -477,6 +482,24 @@ public final class Extensions {
             if (all.size() > 1) lines.add(Texts.get(R.string.ext_with_installed, String.join(", ", all.stream().filter(r -> r != root).map(r -> r.candidate.id()).collect(Collectors.toList()))));
             lines.addAll(EngineText.lines(a.json()));
             return new Result(true, Texts.get(work.done, Consent.name(root.candidate.manifest())), lines);
+        });
+    }
+
+    /** 그 확장들의 프로그램을 내리고 입힌 테마를 벗겨 둔 채로 엔진의 일을 한다. 끝나면, 됐든 안 됐든, 그때 깔려 있는 판의 것으로 되돌린다 */
+    private Result around(Collection<String> ids, boolean keepChanged, Task task) throws IOException, InterruptedException {
+        at(Stage.WORKING);
+        Runnable up = port.hold(ids);
+        try {
+            Themes.Held theme = themes.hold(ids, keepChanged);
+            List<String> lines = new ArrayList<>();
+            Result r;
+            try {
+                r = task.run();
+            } finally {
+                try { lines.addAll(theme.release()); } catch (IOException e) { Log.w(TAG, "벗겨 둔 테마를 되돌리지 못함. 다음에 다시 한다", e); }
+            }
+            lines.addAll(0, r.lines);
+            return new Result(r.done, r.title, lines);
         } finally {
             up.run();
         }
@@ -520,6 +543,13 @@ public final class Extensions {
     // ================= 제거 =================
     /** 제거하기 전에 사람에게 물을 것. 알 수 없으면 까닭을 {@link ShownFailure} 로 던진다 */
     public Removal planRemoval(String id) throws IOException, InterruptedException {
+        return asking(() -> onlyOnPhone(id) ? new Removal(id, List.of(), List.of(), List.of(), List.of()) : plan(id));
+    }
+
+    private interface Question<T> { T ask() throws IOException, InterruptedException; }
+
+    /** 묻기 전에 알아보는 일 하나의 처음과 끝 */
+    private <T> T asking(Question<T> q) throws IOException, InterruptedException {
         if (!begin()) throw new ShownFailure(Texts.get(R.string.ext_why_busy));
         try {
             at(Stage.GETTING);
@@ -527,21 +557,26 @@ public final class Extensions {
             if (other != null) throw new ShownFailure(Texts.get(R.string.ext_why_other_work, other));
             tell(settle());
             Files.createDirectories(port.work().toPath());
-            return onlyOnPhone(id) ? new Removal(id, List.of(), List.of(), List.of(), List.of()) : plan(id);
+            return q.ask();
         } finally {
             end();
         }
     }
 
+    /** 되돌릴 것이 없는 엔진 일이 안 된 까닭 */
+    private static String why(GuestEngine.Answer a) {
+        return a.end() == GuestEngine.End.LOST ? Texts.get(R.string.ext_why_lost) : a.end() == GuestEngine.End.BUSY ? Texts.get(R.string.ext_why_busy) : EngineText.reason(a.error());
+    }
+
     private Removal plan(String id) throws IOException, InterruptedException {
         if (port.device().ubuntu() == Fit.Ubuntu.NONE) throw new ShownFailure(Texts.get(R.string.ext_fit_ubuntu));   // settle 과 같은 까닭
         GuestEngine.Answer a = steady("plan-uninstall", id);
-        if (a.end() != GuestEngine.End.DONE) throw new ShownFailure(a.end() == GuestEngine.End.LOST ? Texts.get(R.string.ext_why_lost)
-                : a.end() == GuestEngine.End.BUSY ? Texts.get(R.string.ext_why_busy) : EngineText.reason(a.error()));
+        if (a.end() != GuestEngine.End.DONE) throw new ShownFailure(why(a));
         JSONObject r = a.result();
         List<String> data = new ArrayList<>(EngineText.strings(r, "data"));
         Removal plan = new Removal(id, EngineText.strings(r, "dependents"), EngineText.strings(r, "orphans"), EngineText.strings(r, "changed"), data);
         for (AppFeatures.Feature f : unused(plan.all())) data.add(f.data());
+        if (themes.wears(plan.all())) plan.changed.addAll(themes.changed());
         return plan;
     }
 
@@ -632,9 +667,7 @@ public final class Extensions {
         if (purge) args.add("--purge");
         if (dependents) args.add("--with-dependents");
         List<AppFeatures.Feature> unused = purge ? unused(plan.all()) : List.of();
-        at(Stage.WORKING);
-        Runnable up = port.hold(plan.all());
-        try {
+        return around(plan.all(), keepChanged, () -> {
             GuestEngine.Answer a = steady(args.toArray(new String[0]));
             if (a.end() != GuestEngine.End.DONE) {
                 Result r = failed(a, id);
@@ -651,9 +684,7 @@ public final class Extensions {
             if (!with.isEmpty()) lines.add(Texts.get(R.string.ext_with_removed, with));
             lines.addAll(EngineText.lines(a.json()));
             return new Result(true, Texts.get(work.done, name), lines);
-        } finally {
-            up.run();
-        }
+        });
     }
 
     /** 엔진의 기록. 파일을 읽는다 */
@@ -857,6 +888,58 @@ public final class Extensions {
         }
     }
 
+    // ================= 테마 (규격 3.7) =================
+    /** 깔려 있는 확장의 테마 모두. manifest 를 읽지 못하는 확장의 것은 뺀다 */
+    private List<Theme> themes() {
+        List<Theme> out = new ArrayList<>();
+        for (Records.Entry e : Records.read(port.guestHome()).values()) if (e.installed()) try {
+            out.addAll(Theme.of(manifest(e), new File(port.guestRoot(), e.dir())));
+        } catch (IOException bad) {
+            Log.w(TAG, "깔린 " + e.id() + " 의 manifest 를 읽지 못해 테마를 뺌", bad);
+        }
+        return out;
+    }
+
+    /** 벗기기 전에(다른 테마로 바꿀 때도) 사람에게 물을 것: 입힌 뒤에 바뀐 것. 비어 있으면 묻지 않는다. 알 수 없으면 까닭을 {@link ShownFailure} 로 던진다 */
+    public List<String> planTheme() throws IOException, InterruptedException { return asking(themes::changed); }
+
+    /**
+     * 테마를 입힌다. 메인 스레드에서 부르지 않는다
+     *
+     * @param theme {@link Theme#key}
+     * @param keep  입고 있던 테마를 벗길 때, 입힌 뒤에 바뀐 것은 그대로 둔다 ({@link #planTheme} 의 답)
+     */
+    public Result wear(String theme, boolean keep) { return one(Work.THEME_ON, null, () -> dress(() -> themes.wear(theme, keep))); }
+
+    /** 입은 테마를 벗긴다. 메인 스레드에서 부르지 않는다 */
+    public Result undress(boolean keep) { return one(Work.THEME_OFF, null, () -> dress(() -> themes.takeOff(keep))); }
+
+    private interface Dressing { List<String> run() throws IOException, InterruptedException; }
+
+    private Result dress(Dressing task) throws IOException, InterruptedException {
+        at(Stage.WORKING);
+        List<String> lines = new ArrayList<>(before);
+        lines.addAll(task.run());
+        return new Result(true, Texts.get(work.done), lines);
+    }
+
+    /** 엔진의 테마 명령. 그만둘 수 없다: 하다 만 데스크탑은 되돌리는 데도 같은 시간이 든다 */
+    private final class Desktop implements Themes.Desktop {
+        @Override public boolean ready() { return port.device().ubuntu() == Fit.Ubuntu.DESKTOP; }
+        @Override public List<String> on(Theme t) throws IOException, InterruptedException { return EngineText.lines(run("theme-on", t.ext(), t.id()).json()); }
+        @Override public List<String> changed() throws IOException, InterruptedException { return EngineText.strings(run("theme-changed").result(), "changed"); }
+        @Override public List<String> off(boolean keep) throws IOException, InterruptedException {
+            return EngineText.lines(run("theme-off", "--changed", keep ? "keep" : "restore").json());
+        }
+
+        private GuestEngine.Answer run(String... args) throws IOException, InterruptedException {
+            Files.createDirectories(port.work().toPath());
+            GuestEngine.Answer a = steady(args);
+            if (a.end() != GuestEngine.End.DONE) throw new ShownFailure(why(a));
+            return a;
+        }
+    }
+
     /** 깔린 확장의 이름. 읽지 못하면 id */
     private String name(Records.Entry e, String id) {
         if (e == null) return id;
@@ -878,7 +961,7 @@ public final class Extensions {
      * 돌려주는 값: 사람에게 알릴 줄. 한 일이 없으면 비어 있다
      */
     public List<String> recover() {
-        if (!Records.unfinished(port.guestHome()) && !unsettled() || !begin()) return List.of();
+        if (!unfinished() || !begin()) return List.of();
         try {
             if (port.otherWork() != null) return List.of();   // 잡은 뒤에 본다 (GuestInstall.start 와 같은 까닭): 앱이 뜰 때 끊긴 우분투 설치도 이어서 돈다. 그것이 끝나면 다시 불린다 (GuestInstall.Programs.workDone)
             return settle();
@@ -898,6 +981,15 @@ public final class Extensions {
      * 맞추지 못했거나(던진다) 우분투가 아직 없으면 엔진을 부르지 않는다
      */
     private List<String> settle() throws IOException, InterruptedException {
+        List<String> lines = new ArrayList<>(settleEngine());
+        // 테마는 확장이 다 정리된 뒤다: 그때 깔려 있는 것으로 다시 입힌다. 안 되더라도 다른 일을 막지 않고 다음에 다시 해 본다
+        try { lines.addAll(themes.settle()); } catch (IOException e) { Log.w(TAG, "끊긴 테마 일을 끝내지 못함", e); }
+        return lines;
+    }
+
+    private boolean unfinished() { return Records.unfinished(port.guestHome()) || unsettled() || themes.unfinished(); }
+
+    private List<String> settleEngine() throws IOException, InterruptedException {
         if (port.device().ubuntu() == Fit.Ubuntu.NONE) return List.of();
         boolean unsettled = unsettled();
         follow();
@@ -934,7 +1026,7 @@ public final class Extensions {
     public void debug(String command, Function<String, File> file, Consumer<String> answer) {
         String[] w = command.trim().split("\\s+");
         Set<String> rest = new HashSet<>(List.of(w).subList(Math.min(2, w.length), w.length));
-        switch (w.length < 2 && !w[0].matches("cancel|list|recover|again") ? "" : w[0]) {
+        switch (w.length < 2 && !w[0].matches("cancel|list|recover|again|theme") ? "" : w[0]) {
             case "again" -> later(() -> { Result r = again(); return r == null ? "다시 깔 것이 없거나 아직 답하지 않음. 고장: " + broken() : text(r); }, answer);
             case "cancel" -> answer.accept(cancel() ? "그만두기를 보냄" : "도는 것이 없음");
             case "list", "recover" -> later(() -> raw(w[0]), answer);
@@ -947,9 +1039,18 @@ public final class Extensions {
                 })), answer);
             }
             case "remove" -> later(() -> text(remove(w[1], rest.contains("with-dependents"), rest.contains("purge"), rest.contains("keep"))), answer);
+            case "theme" -> later(() -> w.length < 2 ? themesText() : text(w[1].equals("off") ? undress(rest.contains("keep")) : wear(w[1], rest.contains("keep"))), answer);
             default -> answer.accept("쓰는 법: install <게스트 경로의 tar.gz> [함께 깔 권하는 의존의 id…] (의존은 같은 폴더의 <id>.tar.gz)"
-                    + " · plan <id> · remove <id> [with-dependents] [purge] [keep] · services · cancel · list · recover · again");
+                    + " · plan <id> · remove <id> [with-dependents] [purge] [keep] · theme [<id>/<테마>|off] [keep] · services · cancel · list · recover · again");
         }
+    }
+
+    /** 깔려 있는 테마, 입은 것의 기록, 벗길 때 물을 것 */
+    @NotShown("디버그 인텐트의 답")
+    private String themesText() {
+        String asks;
+        try { asks = planTheme().toString(); } catch (IOException | InterruptedException e) { asks = FailureText.of(TAG, "theme", e); }
+        return themes().stream().map(Theme::key).collect(Collectors.toList()) + " 입음 " + port.deck().get(io.github.gjaku1031.pocketop.settings.DeckSettings.THEME) + " 바뀐 것 " + asks;
     }
 
     private static Offer offer(File tar) { return Offer.file(() -> Files.newInputStream(tar.toPath())); }

@@ -53,6 +53,27 @@ public final class WidgetLayout {
         return true;
     }
 
+    /**
+     * 그 자리마다 적은 위젯만 적은 차례로 켠 배치 (테마, 규격 3.7). 지금 없거나 그 자리의 것이 아닌 위젯은 건너뛴다. 적지 않은 자리는 그대로다
+     *
+     * @param places 자리 → 위젯의 id
+     */
+    public WidgetLayout only(Map<Widget.Slot, List<String>> places, Collection<Widget> all) {
+        Map<String, Boolean> m = new LinkedHashMap<>(order);
+        for (Widget w : all) if (places.containsKey(w.slot())) m.remove(w.id());
+        places.forEach((slot, ids) -> {
+            for (String id : ids) for (Widget w : all) if (w.id().equals(id) && w.slot() == slot) m.put(id, true);
+        });
+        for (Widget w : all) if (places.containsKey(w.slot())) m.putIfAbsent(w.id(), false);
+        return new WidgetLayout(m);
+    }
+
+    /** before 에서 하나도 바꾸지 않고 그 뒤에 더하기만 한 배치인가 */
+    public boolean extendsFrom(WidgetLayout before) {
+        List<Map.Entry<String, Boolean>> mine = new ArrayList<>(order.entrySet()), first = new ArrayList<>(before.order.entrySet());
+        return mine.size() >= first.size() && mine.subList(0, first.size()).equals(first);
+    }
+
     public String save() {
         List<String> out = new ArrayList<>();
         order.forEach((id, on) -> out.add(on ? id : "-" + id));
