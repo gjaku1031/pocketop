@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
  *     자리(아직 없는 마켓)는 내주지 않는다.</li>
  * </ul>
  * 저장하는 글({@link Area#key})은 칸 차례로 id 를 쉼표로 이은 것이고 빈칸은 빈 글이다. 값은 바꾸지 않고 새로 만든다.
- * 확장 타일(#40)의 이름은 {@code <확장>/<타일>} 이고, 깔 때 {@link #with} 한 것을 저장한다 ({@code ExtensionHome}): 저장하지 않으면
+ * 확장 타일(#40)의 이름은 {@code <확장>/<타일>} 이고, 확장 목록이 바뀔 때 {@link #with} 한 것을 저장한다 ({@code ExtensionHome}): 저장하지 않으면
  * 앞서 붙은 확장을 지울 때 뒤의 것이 당겨진다.
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
@@ -108,6 +108,14 @@ public final class HomeSlots {
     public HomeSlots with(Collection<String> ids) {
         List<String> s = new ArrayList<>(slots);
         for (String id : ids) if (!s.contains(id)) add(s, id, ids, area.free);
+        return new HomeSlots(area, s);
+    }
+
+    /** 앱의 타일 하나가 자리를 가진 배치. 어느 확장이 깔려 있는지 모르는 곳에서 쓴다: 누가 쥐었든 쥔 자리는 건드리지 않는다 */
+    HomeSlots and(String id) {
+        if (slots.contains(id)) return this;
+        List<String> s = new ArrayList<>(slots);
+        add(s, id, s, area.free);
         return new HomeSlots(area, s);
     }
 

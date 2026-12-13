@@ -16,6 +16,9 @@ import io.github.gjaku1031.pocketop.PhoneDeckTiles.Page;
 import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.extension.ExtensionPress;
+import io.github.gjaku1031.pocketop.extension.ExtensionRun;
+import io.github.gjaku1031.pocketop.extension.ExtensionTile;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -82,6 +85,8 @@ class PhoneDeck implements TileGrid.Listener {
     final PhoneWidgets widgets;
     /** 지금 페이지·페이지별 타일·누름 → 할 일 (#484) */
     private final PhoneDeckTiles tiles = new PhoneDeckTiles();
+    /** 확장의 타일과 위젯을 누른 뒤 (#40) */
+    final ExtensionPresses presses;
     private final Handler h = new Handler(Looper.getMainLooper());
     /** 마지막으로 그린 머리줄 토막: 같으면 다시 쓰지 않는다 */
     private List<PhoneHeadline.Part> shownHeadline;
@@ -146,7 +151,7 @@ class PhoneDeck implements TileGrid.Listener {
         LinearLayout.LayoutParams clearAt = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         clearAt.setMargins(24, 0, 0, 0);
         head.addView(noticeClear, clearAt);
-        widgets = new PhoneWidgets(act, session, iconFace);
+        widgets = new PhoneWidgets(act, session, iconFace, this::press);
         head.addView(widgets.top);
         main.addView(head);
 
@@ -163,7 +168,14 @@ class PhoneDeck implements TileGrid.Listener {
         row.addView(widgets.side, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
         home = grid(iconFace);
-        home.setMover((t, to) -> move(HomeSlots.Area.HOME, home, t, to));
+        home.setMover(new TileGrid.Mover() {
+            @Override public void onMove(TileGrid.Tile t, int to) { move(HomeSlots.Area.HOME, home, t, to); }
+            // 어느 확장의 것인지 (규격 3.5)
+            @Override public void onLift(TileGrid.Tile t) {
+                if (t.guest && t.source instanceof ExtensionTile e) act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.home_extension_from, e.from()));
+            }
+        });
+        home.setPictures(new ExtensionPictures(h, home::invalidate));
         desktop = grid(iconFace);
         desktop.setMover((t, to) -> move(HomeSlots.Area.DESKTOP, desktop, t, to));
         mic = grid(iconFace);
@@ -236,8 +248,9 @@ class PhoneDeck implements TileGrid.Listener {
         SettingsView.press(act, cableLink, TileGrid.PRESSED, () -> { closePopup(); showCableHelp(); });
         card.addView(cableLink, SettingsView.gap(act));
         popup = overlay(card, this::closePopup);
+        presses = new ExtensionPresses(extensionPort());
         // 메인 스레드면 바로 (예전처럼 계기 그 자리에서 그린다), 아니면 메인 Handler 로
-        gather = new PhoneDeckGather(AndroidPhoneDeckSources.of(act, session, h), tiles::page,
+        gather = new PhoneDeckGather(AndroidPhoneDeckSources.of(act, session, h, presses), tiles::page,
                 r -> { if (Looper.myLooper() == Looper.getMainLooper()) r.run(); else h.post(r); });
         show(Page.HOME);
     }
@@ -252,6 +265,31 @@ class PhoneDeck implements TileGrid.Listener {
         HomeSlots.Area area = page.when(act.settings.sideColumn());
         act.settings.setTiles(area, PhoneDeckTiles.moved(area, act.settings.tiles(area), g.tiles, t.id, to));
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(area.key);   // 바뀜으로 다시 그린다
+    }
+
+    private ExtensionPresses.Port extensionPort() {
+        io.github.gjaku1031.pocketop.extension.Actions actions = ((DeckApp) act.getApplication()).actions();
+        return new ExtensionPresses.Port() {
+            @Override public void background(ExtensionRun run, Runnable failed) { actions.press(run, () -> h.post(failed)); }
+            @Override public void terminal(ExtensionRun run, Runnable failed) {
+                // 명령을 짓는 데 게스트의 파일을 읽는다: 메인 스레드에서 하지 않는다
+                actions.terminal(run, pb -> h.post(() -> {
+                    if (act.isDestroyed()) return;
+                    if (pb == null && !session.commands.running().contains(run)) failed.run();
+                    else act.phoneTerminal.open(run, () -> act.newCommandTerminal(pb));
+                }));
+            }
+            @Override public void monitor(ExtensionRun run, String label) {
+                // 모니터가 없으면 띄울 곳이 없다: 프로그램을 기다리게 두지 않고 까닭을 보인다
+                String problem = gather.state().monitor.problem();
+                if (act.presentation == null && problem != null) showMonitorNotice(problem);
+                else session.apps().openProgram(run, label);
+            }
+            @Override public boolean desktopShown() { return act.presentation != null && session.apps().front() == MonitorApps.Front.DESKTOP; }
+            @Override public void tell(String text) { act.toast(PhoneHeadline.Toast.WARN, text); }
+            @Override public void later(long ms, Runnable r) { h.postDelayed(r, ms); }
+            @Override public void changed() { gather.tilesChanged(); }
+        };
     }
 
     private TileGrid grid(Typeface iconFace) {
@@ -540,9 +578,16 @@ class PhoneDeck implements TileGrid.Listener {
     }
 
     /** 타일 누름: 할 일은 {@link PhoneDeckTiles#press} 가 정하고, 여기서는 한다 */
-    @Override public void onTile(TileGrid.Tile t) {
-        PhoneDeckTiles.Action a = tiles.press(t);
+    @Override public void onTile(TileGrid.Tile t) { act(tiles.press(t), t.source instanceof ExtensionTile e ? e.press() : null); }
+
+    /** 확장의 위젯 누름 (#40) */
+    void press(ExtensionPress p) { act(PhoneDeckTiles.press(p), p); }
+
+    /** @param p 확장의 것을 눌렀으면 그 할 일, 아니면 null */
+    private void act(PhoneDeckTiles.Action a, ExtensionPress p) {
         switch (a.kind()) {
+            case EXTENSION: presses.press(p); break;
+            case CONNECTION_SETTINGS: settingsView.open(SettingsPage.Group.CONNECTION); show(Page.SETTINGS); break;
             case PHONE_TERMINAL: act.phoneTerminal.open(); break;
             case OPEN_APP: act.openApp(a.app()); show(a.page()); break;
             case PAGE: show(a.page()); break;

@@ -18,36 +18,42 @@ import java.util.Map;
  * @param from      보일 꼴로 다듬은 확장의 이름
  * @param id        타일의 id (확장 안에서)
  * @param glyph     아이콘 글리프, 그림이면 null
- * @param picture   아이콘 그림의 묶음 경로, 글리프면 null
+ * @param picture   아이콘 그림의 게스트 경로, 글리프면 null
  * @param sub       부제 (없으면 null)
- * @param action    누르면 할 일의 꼴
- * @param builtin   {@link Action#BUILTIN} 의 기능 이름, 아니면 null
- * @param inDesktop {@link Action#MONITOR} 인데 데스크탑이 떠 있으면 대신 돌 명령이 있다
+ * @param press     누르면 할 일
  * @param desktop   데스크탑까지 깔려 있어야 움직인다 (아니면 우분투만)
  */
-public record ExtensionTile(String ext, String from, String id, String glyph, String picture, String label, String sub, Action action, String builtin, boolean inDesktop,
-                            boolean desktop) {
-    public enum Action { /** 화면 없이 도는 게스트 명령 */ GUEST, /** 폰 터미널 */ TERMINAL, /** 모니터를 채우는 프로그램 하나 */ MONITOR, /** 앱에 든 기능 */ BUILTIN }
+public record ExtensionTile(String ext, String from, String id, String glyph, String picture, String label, String sub, ExtensionPress press, boolean desktop) {
+    /** 게임 스트리밍의 이름 (규격 3.5 의 builtin). 이 기능은 앱의 타일이 따로 있다 */
+    private static final String STREAMING = "game-streaming";
+
+    /** 깔린 확장이 홈에 붙일 타일 모두. 글은 기기 언어로 옮기므로 언어가 바뀌면 다시 부른다 */
+    public static List<ExtensionTile> all(Declared declared) {
+        List<ExtensionTile> out = new ArrayList<>();
+        for (Declared.Item i : declared.now()) for (ExtensionTile t : of(i.manifest(), i.name(), i.entry().dir())) if (!STREAMING.equals(t.press.builtin())) out.add(t);
+        return List.copyOf(out);
+    }
 
     /** 홈에서의 이름: 자리({@code HomeSlots})에 이것으로 남는다 */
     public String home() { return ext + "/" + id; }
 
     /** 우분투가 있어야 움직인다 (규격 3.2). 앱에 든 기능은 확장이 바라는 단계가 아니면 우분투 없이도 된다 */
-    public boolean ubuntu() { return desktop || action != Action.BUILTIN; }
+    public boolean ubuntu() { return desktop || press.how() != ExtensionPress.How.BUILTIN; }
 
-    /** @param from 다듬은 확장의 이름 */
-    static List<ExtensionTile> of(Manifest m, String from) {
+    /**
+     * @param from 다듬은 확장의 이름
+     * @param dir  설치 폴더 (게스트 경로)
+     */
+    static List<ExtensionTile> of(Manifest m, String from, String dir) {
         String language = Texts.locale().getLanguage();
         List<ExtensionTile> out = new ArrayList<>();
         for (Map<String, Object> t : m.items("tiles")) {
             String id = (String) t.get("id"), icon = (String) t.get("icon");
             boolean picture = icon != null && !icon.startsWith("nf:");
-            Map<String, Object> action = map(t.get("action")), monitor = map(action.get("monitor"));
             String sub = t.containsKey("sub") ? UntrustedText.name(localized(t.get("sub"), language), "") : "";
-            out.add(new ExtensionTile(m.id(), from, id, icon == null || picture ? null : glyph(icon), picture ? icon : null,
-                    UntrustedText.name(localized(t.get("label"), language), id), sub.isEmpty() ? null : sub,
-                    action.containsKey("guest") ? Action.GUEST : action.containsKey("terminal") ? Action.TERMINAL : action.containsKey("monitor") ? Action.MONITOR : Action.BUILTIN,
-                    (String) action.get("builtin"), monitor.containsKey("desktop"), m.ubuntu().equals("desktop")));
+            String label = UntrustedText.name(localized(t.get("label"), language), id);
+            out.add(new ExtensionTile(m.id(), from, id, icon == null || picture ? null : glyph(icon), picture ? dir + "/" + icon : null, label, sub.isEmpty() ? null : sub,
+                    ExtensionPress.of(m.id(), ExtensionRun.Kind.TILE, id, label, map(t.get("action"))), m.ubuntu().equals("desktop")));
         }
         return List.copyOf(out);
     }

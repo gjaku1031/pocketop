@@ -67,8 +67,8 @@ final class Session {
         /** herdr 의 터미널 알림의 시스템 알림 (진동 없이). 같은 key 의 알림은 하나로 묶는다 (새 것이 덮는다) */
         void notify(String title, String body, String key);
         /** 확장의 모니터 앱을 띄운다·내린다 (#40, {@link MonitorPrograms.Port}) */
-        void startProgram(String key, java.util.function.IntConsumer ended);
-        void stopProgram(String key);
+        void startProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.IntConsumer ended);
+        void stopProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run);
         /**
          * 머신의 herdr 에이전트 목록을 한 번 받는다 (#388, 머신 연결 {@link io.github.gjaku1031.pocketop.connect.MachineLink}).
          * machine 이 null 이면 마지막으로 붙은 머신 (알림이 어느 머신 것인지 모를 때: 터미널에 바로 온 OSC).
@@ -98,8 +98,8 @@ final class Session {
     private final PhoneHeadline headline = new PhoneHeadline(() -> System.nanoTime() / 1_000_000, this::headlineLater);
     /** 모니터 앱 module (#163): 지금 모니터 앱·Deck 이 데스크탑을 내린 까닭. 문라이트 adapter 는 이 세션의 스트림을 쓴다 */
     private final MonitorApps apps = new MonitorApps(new MoonlightApp(this::gameStreaming, this::moonlight, this::moonlightIfMade), new MonitorPrograms(new MonitorPrograms.Port() {
-        @Override public void start(String key, java.util.function.IntConsumer ended) { platform.startProgram(key, ended); }
-        @Override public void stop(String key) { platform.stopProgram(key); }
+        @Override public void start(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.IntConsumer ended) { platform.startProgram(run, ended); }
+        @Override public void stop(io.github.gjaku1031.pocketop.extension.ExtensionRun run) { platform.stopProgram(run); }
     }, () -> System.nanoTime() / 1_000_000));
     /** 게스트를 준비했다 ({@link Platform#prepareGuest}, 세션에 한 번과 새 rootfs 마다) */
     private boolean guestPrepared;

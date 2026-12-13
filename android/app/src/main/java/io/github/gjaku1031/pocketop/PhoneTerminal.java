@@ -74,24 +74,24 @@ final class PhoneTerminal {
 
     boolean isOpen() { return open; }
 
-    /** 열려 있는 확장의 프로그램 (#40): 타일의 홈 이름과 그 터미널. 로컬 셸이면 null */
-    private String commandKey;
+    /** 열려 있는 확장의 프로그램 (#40) 과 그 터미널. 로컬 셸이면 null */
+    private io.github.gjaku1031.pocketop.extension.ExtensionRun run;
     private TerminalBackend command;
 
     /** 지금 이 화면이 보이는 터미널 */
     private TerminalBackend local() { return command != null ? command : act.session == null ? null : act.session.local(); }
 
     // ================= 열기 · 닫기 =================
-    /** 확장의 프로그램을 이 화면에 연다. 닫아도 프로그램은 남고 같은 타일로 다시 연다 ({@link CommandTerminals}) */
-    void open(String key, java.util.function.Supplier<TerminalBackend> make) {
+    /** 확장의 프로그램을 이 화면에 연다. 닫아도 프로그램은 남고 같은 타일이나 위젯으로 다시 연다 ({@link CommandTerminals}) */
+    void open(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.Supplier<TerminalBackend> make) {
         if (open || act.session == null) return;
-        commandKey = key;
-        command = act.session.commands.open(key, make);
+        this.run = run;
+        command = act.session.commands.open(run, make);
         open();
     }
 
     /** 그 프로그램이 끝났다: 보고 있었으면 닫는다 */
-    void ended(String key) { if (open && key.equals(commandKey)) close(); }
+    void ended(io.github.gjaku1031.pocketop.extension.ExtensionRun run) { if (open && run.equals(this.run)) close(); }
 
     void open() {
         TerminalBackend b = local();
@@ -135,7 +135,7 @@ final class PhoneTerminal {
         TerminalBackend b = local();
         if (b != null) b.releaseView(termView);
         command = null;
-        commandKey = null;
+        run = null;
         Window win = act.getWindow();
         win.setSoftInputMode(savedSoftInput);
         win.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);

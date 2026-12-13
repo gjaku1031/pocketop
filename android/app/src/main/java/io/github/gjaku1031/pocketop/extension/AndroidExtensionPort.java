@@ -6,6 +6,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.util.Log;
 
 import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.DeckApp;
@@ -23,12 +24,15 @@ import io.github.gjaku1031.pocketop.text.GuestLanguage;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
 /** {@link Extensions} 의 폰 쪽: 게스트의 파이썬, 능력표, 깔린 우분투 */
@@ -36,6 +40,9 @@ public final class AndroidExtensionPort implements Extensions.Port {
     /** 규격 3.2 의 이름 → 능력표. 무선 디버깅은 능력이 아니라 페어링이라 따로 본다 */
     private static final Map<String, Capability> CAPABILITIES = Map.of("reference-display", Capability.MONITOR_PACING,
             "high-refresh-connect", Capability.PLUG_HZ, "key-grab", Capability.KEY_GRAB, "gpu-accel", Capability.GPU);
+
+    private static final String RUN_TAG = "DeckExtRun";
+    private static final int LOG_CHARS = 2000;
 
     private final Context app;
     private final Supplier<String> otherWork;
@@ -61,6 +68,57 @@ public final class AndroidExtensionPort implements Extensions.Port {
         Map<String, String> env = pb.environment();
         env.put("LANG", GuestLanguage.lang());   // 확장의 스크립트가 받는 언어. 엔진은 apt·dpkg 를 제 로캘로 돌린다
         phone(env);
+        return pb;
+    }
+
+    /**
+     * 엔진의 {@code run} 으로 확장의 프로그램 하나를 띄운다: 확장의 환경(규격 4.2)을 만드는 곳이 하나다. 끝나면 ended 에 끝 코드를 준다 (딴 스레드에서)
+     *
+     * @param mark 실행 표시. 엔진도 넣지만, 파이썬이 뜨는 동안에 내려도 찾을 수 있게 여기서도 넣는다
+     * @param more 더할 환경 변수
+     */
+    static void launch(Context app, List<String> args, String mark, Actions.Screen screen, Map<String, String> more, IntConsumer ended) throws IOException {
+        ProcessBuilder pb = run(args, mark, screen);
+        pb.environment().putAll(more);
+        // 프로그램의 출력은 엔진이 상태 폴더의 log/ 로 돌린다. 여기 남는 것은 그 전에 안 된 까닭뿐이다
+        File out = File.createTempFile("ext-run-", ".out", app.getCacheDir());
+        Process p;
+        try {
+            p = pb.redirectErrorStream(true).redirectInput(new File("/dev/null")).redirectOutput(out).start();
+        } catch (IOException e) {
+            Files.deleteIfExists(out.toPath());
+            throw e;
+        }
+        new Thread(() -> {
+            int code = -1;
+            try {
+                code = p.waitFor();
+                String text = new String(Files.readAllBytes(out.toPath()), StandardCharsets.UTF_8).strip();
+                if (!text.isEmpty()) Log.w(RUN_TAG, mark + ": " + text.substring(Math.max(0, text.length() - LOG_CHARS)));
+                Files.deleteIfExists(out.toPath());
+            } catch (IOException | InterruptedException e) {
+                Log.w(RUN_TAG, mark + " 의 끝을 보지 못함", e);
+            }
+            ended.accept(code);
+        }, "deck-ext-run").start();
+    }
+
+    /** 아직 띄우지 않은 {@link #launch} */
+    static ProcessBuilder run(List<String> args, String mark, Actions.Screen screen) throws IOException {
+        ProcessBuilder pb = engine(args);
+        Map<String, String> env = pb.environment();
+        env.put(MarkedProcesses.VARIABLE, mark);
+        if (screen != Actions.Screen.NONE) {
+            env.put("XDG_RUNTIME_DIR", "/run/deck");
+            env.put("XDG_SESSION_TYPE", "wayland");
+            env.put("WAYLAND_DISPLAY", screen == Actions.Screen.DESKTOP ? "wayland-1" : "wayland-0");
+            env.put("PULSE_SERVER", "unix:/run/deck/pulse-native");
+        }
+        if (screen == Actions.Screen.DESKTOP) {
+            env.put("XDG_CURRENT_DESKTOP", "KDE");
+            // 데스크탑이 뜰 때마다 달라진다 (guest/assets/linux/deck-desktop.sh 가 적는다)
+            env.put("DBUS_SESSION_BUS_ADDRESS", new String(Files.readAllBytes(LinuxRuntime.guestRun("deck-session-bus").toPath()), StandardCharsets.UTF_8).strip());
+        }
         return pb;
     }
 

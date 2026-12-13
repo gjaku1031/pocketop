@@ -111,8 +111,7 @@ public class DeckApp extends Application {
     public synchronized io.github.gjaku1031.pocketop.extension.Declared declared() {
         if (declared == null) {
             declared = io.github.gjaku1031.pocketop.extension.AndroidDeclaredPort.declared(this);
-            // 앱 기능을 쓰는 확장이 깔리거나 지워지면 그 기능도 켜지거나 꺼진다
-            declared.addObserver(() -> new android.os.Handler(android.os.Looper.getMainLooper()).post(this::featureUsersChanged));
+            declared.addObserver(() -> new android.os.Handler(android.os.Looper.getMainLooper()).post(this::extensionsChanged));
         }
         return declared;
     }
@@ -147,9 +146,21 @@ public class DeckApp extends Application {
     /** 아무 스레드에서 */
     public io.github.gjaku1031.pocketop.extension.AppFeatures features() { return features; }
 
-    private void featureUsersChanged() {
-        if (features.on(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature.GAME_STREAMING)) new io.github.gjaku1031.pocketop.settings.DeckSettings(this).placeStreamingTile();
+    /** 깔린 확장이 달라졌다: 앱 기능이 켜지거나 꺼졌을 수 있고 (#41), 새로 붙은 타일의 홈 자리를 저장한다 (#40) */
+    private void extensionsChanged() {
+        io.github.gjaku1031.pocketop.settings.DeckSettings settings = new io.github.gjaku1031.pocketop.settings.DeckSettings(this);
+        if (features.on(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature.GAME_STREAMING)) settings.placeStreamingTile();
+        ExtensionHome.placed(settings::tiles, io.github.gjaku1031.pocketop.extension.ExtensionTile.all(declared())).forEach(settings::setTiles);
         settingEffects().changed(io.github.gjaku1031.pocketop.settings.DeckSettings.GAME_STREAMING);
+        settingEffects().changed(io.github.gjaku1031.pocketop.settings.DeckSettings.HOME_TILES);
+    }
+
+    private io.github.gjaku1031.pocketop.extension.Actions actions;
+
+    /** 누르거나 값을 바꾸면 도는 확장의 프로그램 (#40). 아무 스레드에서 */
+    public synchronized io.github.gjaku1031.pocketop.extension.Actions actions() {
+        if (actions == null) actions = io.github.gjaku1031.pocketop.extension.AndroidActionsPort.actions(this, services());
+        return actions;
     }
 
     private io.github.gjaku1031.pocketop.extension.AskSocket asks;

@@ -271,6 +271,8 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         session.attach(this);
         session.apps().attach(appScreen, desktopApp);
         gui.onFrontShown = run -> session.apps().programShown(run);
+        session.apps().onProgramFailed(programFailed);
+        session.commands.listen(commandEnded, this::copy);
         DeckMcp.get(this).attach(this);   // MCP 의 백업·상태가 이 화면을 본다 (#302)
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(this).attach(settingScreen);   // 바뀐 설정을 이 화면에 바로 (#459)
         session.moonlight().setListener(streamListener);
@@ -381,6 +383,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         shellInput.detach(shellReceiver);   // 새 Activity 가 먼저 붙었으면 그대로 둔다
         // 세션은 끝내지 않는다: 떨어진다고만 알린다. 문라이트 스트림도 그대로 이어진다 (Surface 는 위에서 이미 돌려줬다)
         session.apps().detach(appScreen);
+        session.commands.unlisten(commandEnded);
         session.detach(this);
         DeckMcp.get(this).detach(this);
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(this).detach(settingScreen);
@@ -416,6 +419,13 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
 
     /** 모니터 앱을 바꾼다 (폰 타일·문라이트 페이지·디버그 gui "app …"). 바꾸는 일은 모니터 앱 module ({@link MonitorApps#open}) */
     void openApp(MonitorApp app) { session.apps().open(app); }
+
+    /** 확장의 프로그램이 폰 터미널에서 끝났다 (#40): 보고 있었으면 닫고, 뜨지 못한 것은 폰 덱이 보인다 */
+    private final CommandTerminals.Ended commandEnded = (run, failed) -> {
+        phoneTerminal.ended(run);
+        if (failed) deck.presses.failed(run);
+    };
+    private final java.util.function.Consumer<io.github.gjaku1031.pocketop.extension.ExtensionRun> programFailed = run -> deck.presses.failed(run);
 
     /**
      * 모니터 상태 글이 바뀌었을 수 있다 (모니터를 띄울 때마다, #464): 폰 덱 상태 모으기에 알린다. 모니터 상태 창·설정의 모니터 묶음의

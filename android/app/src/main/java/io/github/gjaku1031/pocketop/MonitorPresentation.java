@@ -354,7 +354,7 @@ public class MonitorPresentation extends Presentation {
         switch (session.apps().front()) {
             case MOONLIGHT: return "앞: 문라이트 · " + session.moonlight().status() + size;
             case DESKTOP: return "앞: 데스크탑" + size;
-            case PROGRAM: return "앞: 확장의 프로그램 " + session.apps().program() + size;
+            case PROGRAM: return "앞: 확장의 프로그램 " + session.apps().program().mark() + size;
             default: {
                 MonitorNotice n = session.apps().shownNotice();
                 return "앞: 안내 " + n.kind + " " + n.title + size;

@@ -507,6 +507,12 @@ public class GuiService extends Service {
         return sock.exists() && answers(sock);
     }
 
+    /** 모니터의 컴포지터가 떠 있다: 데스크탑 없이 프로그램을 바로 띄울 수 있다 (#40) */
+    public static boolean monitorListening() {
+        File sock = LinuxRuntime.guestRun("wayland-0");
+        return sock.exists() && answers(sock);
+    }
+
     /**
      * 그 Wayland 소켓의 컴포지터가 답하는지. 연결만 해 보면 안 된다 (#114): wayland-1 을 여는 것은 kwin_wayland_wrapper 라
      * KWin 이 뜨기 전이나 멈춘 뒤에도 연결은 된다

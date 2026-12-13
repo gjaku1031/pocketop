@@ -32,7 +32,10 @@ class MarkedProcessesTest {
     /** 엔진이 넣는 꼴과 앱이 찾는 꼴이 같다 */
     @Test void 표시는_엔진이_넣는_것과_같다() throws Exception {
         String engine = Files.readString(Path.of("../../guest/rootfs/usr/local/lib/deck/ext_engine.py"));
-        assertTrue(engine.contains(MarkedProcesses.VARIABLE + "=\"%s:%s/%s\" % (kind, ext_id, name)"));
+        assertTrue(engine.contains(MarkedProcesses.VARIABLE + "=\"%s:%s/%s\" % (\"%s-%s\" % (kind, how) if how else kind, ext_id, name)"));
+        assertEquals("tile-monitor:a.b/term", new ExtensionRun("a.b", ExtensionRun.Kind.TILE, "term", ExtensionRun.How.MONITOR).mark());
+        assertEquals("a.b", ExtensionRun.ext("tile-monitor:a.b/term"));
+        assertEquals("a.b", ExtensionRun.ext("service:a.b/run"));
         assertEquals("service:a.b/run", new Services.Key("a.b", Records.Program.Kind.SERVICE, "run").mark());
         for (Records.Program.Kind k : Records.Program.Kind.values()) assertTrue(engine.contains("\"" + k.word + "\":"), k.word);
     }

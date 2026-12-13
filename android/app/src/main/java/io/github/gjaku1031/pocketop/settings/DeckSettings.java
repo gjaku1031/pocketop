@@ -377,7 +377,7 @@ public final class DeckSettings {
         if (!wide.isEmpty()) e.putString(HOME_TILES_WIDE, withStreaming(HomeSlots.Area.HOME_WIDE, wide));
     }
 
-    private static String withStreaming(HomeSlots.Area area, String tiles) { return HomeSlots.of(area, tiles).with(List.of(STREAMING_TILE)).save(); }
+    private static String withStreaming(HomeSlots.Area area, String tiles) { return HomeSlots.of(area, tiles).and(STREAMING_TILE).save(); }
 
     /** 스위치가 아니라 다른 확장이 게임 스트리밍을 켰을 때도 타일의 자리를 적는다. 이미 있으면 그 자리다 */
     public void placeStreamingTile() {

@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.camera.CameraChoice;
 import io.github.gjaku1031.pocketop.camera.CameraList;
+import io.github.gjaku1031.pocketop.extension.ExtensionPress;
 import io.github.gjaku1031.pocketop.extension.ExtensionTile;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.MicChoice;
@@ -42,7 +43,7 @@ final class PhoneDeckTiles {
     /** 확장의 아이콘이 없거나 앱의 글꼴에 없을 때 (#40): nf-fa-puzzle_piece */
     static final String I_EXTENSION = "";
     /** 확장이 켤 수 있는 앱의 기능 (규격 3.5) */
-    static final String STREAMING = "game-streaming", TAILSCALE = "tailscale-guide";
+    private static final String STREAMING = "game-streaming", TAILSCALE = "tailscale-guide";
 
     /** 고르기 타일 id 머리: 마이크 장치, 카메라 장치 (뒤에 열쇠) */
     private static final String MIC_USE = "mic:use:", CAMERA_USE = "camera:use:";
@@ -154,17 +155,13 @@ final class PhoneDeckTiles {
         return hs;
     }
 
-    /** 확장이 붙인 타일 (#40, 규격 3.5). 앱에 든 기능의 타일은 앱의 것이라 확장 표시가 없고, 켜짐과 부제도 그 기능의 것이다 */
+    /** 확장이 붙인 타일 (#40, 규격 3.5). 앱에 든 기능의 타일은 앱의 것이라 확장 표시가 없다. 게임 스트리밍은 앱의 타일이 따로 있다 ({@link ExtensionTile#all}) */
     private static TileGrid.Tile extensionTile(ExtensionTile e, PhoneDeckState s) {
         TileGrid.Tile t = new TileGrid.Tile(e.home(), e.glyph() == null ? I_EXTENSION : e.glyph(), e.label());
         t.source = e;
         t.sub = e.sub();
-        t.guest = e.action() != ExtensionTile.Action.BUILTIN;
-        t.picture = e.picture() == null ? null : e.ext() + "/" + e.picture();
-        if (STREAMING.equals(e.builtin())) {
-            t.sub = s.moonLabel;
-            t.on = s.app == MonitorApp.MOONLIGHT;
-        }
+        t.guest = e.press().how() != ExtensionPress.How.BUILTIN;
+        t.picture = e.picture();
         String resting = e.resting(!s.headline.guest.unusable(), s.desktopUsable());
         if (resting != null) {
             t.sub = resting;
@@ -263,7 +260,7 @@ final class PhoneDeckTiles {
      * 고르기({@link Kind#PICK})는 설정 {@code key} 에 {@code value} 를 저장하고 설정 반영 표를 부른다
      */
     record Action(Kind kind, Page page, MonitorApp app, String key, String value) {
-        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, NOTICES, UBUNTU_SETTINGS, CONNECTION_SETTINGS, QUIT_DESKTOP, QUIT_DECK, /** 확장의 명령: key 가 타일의 홈 이름 */ EXTENSION }
+        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, NOTICES, UBUNTU_SETTINGS, CONNECTION_SETTINGS, QUIT_DESKTOP, QUIT_DECK, /** 확장의 명령 ({@link ExtensionPresses}) */ EXTENSION }
 
         /** 아무 일 없음 (모르는 타일) */
         static final Action NONE = of(Kind.NONE);
@@ -274,13 +271,18 @@ final class PhoneDeckTiles {
         static Action pick(String key, String value) { return new Action(Kind.PICK, null, null, key, value); }
     }
 
+    /** 확장의 타일이나 위젯을 누르면 할 일. 앱에 든 기능은 그 기능의 타일이나 설정이 있는 곳을 연다 */
+    static Action press(ExtensionPress p) {
+        if (p.how() != ExtensionPress.How.BUILTIN) return Action.of(Action.Kind.EXTENSION);
+        if (STREAMING.equals(p.builtin())) return Action.open(MonitorApp.MOONLIGHT, Page.MOONLIGHT);
+        return TAILSCALE.equals(p.builtin()) ? Action.of(Action.Kind.CONNECTION_SETTINGS) : Action.NONE;
+    }
+
     /** 그 타일을 누르면 할 일 */
     Action press(TileGrid.Tile t) {
         if (t.source instanceof ExtensionTile e) {
             if (t.dim) return Action.NONE;   // 까닭은 부제에 있다
-            if (STREAMING.equals(e.builtin())) return Action.open(MonitorApp.MOONLIGHT, Page.MOONLIGHT);
-            if (TAILSCALE.equals(e.builtin())) return Action.of(Action.Kind.CONNECTION_SETTINGS);
-            return e.builtin() == null ? new Action(Action.Kind.EXTENSION, null, null, e.home(), null) : Action.NONE;
+            return press(e.press());
         }
         switch (t.id) {
             case "phoneterm": return Action.of(Action.Kind.PHONE_TERMINAL);

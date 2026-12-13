@@ -37,8 +37,6 @@ public final class Services {
     static final int GIVE_UP = 5;
     /** startup 이 끝나야 하는 시간 (규격 3.9) */
     static final long STARTUP_MS = 30_000;
-    /** TERM 을 보내고 KILL 까지 (종료 타일의 DeckQuit.GUEST_GRACE_MS 와 같은 값), KILL 뒤에 기다리는 상한, 그동안 다시 보는 간격 */
-    static final long GRACE_MS = 3_000, KILL_MS = 2_000, LOOK_MS = 100;
 
     /** 프로그램 하나의 이름 */
     record Key(String ext, Records.Program.Kind kind, String name) {
@@ -57,7 +55,7 @@ public final class Services {
     }
 
     /** 폰의 것 (운영은 {@link AndroidServicesPort}, 시험은 가짜) */
-    interface Port {
+    interface Port extends MarkedProcesses.Phone {
         /** 엔진의 기록에 있는 확장 모두. 하다 만 것도 든다 */
         Map<String, Records.Entry> records();
         /** 설치 폴더가 제자리에 있다. 우분투를 다시 깔면 기록만 남고 (규격 5.4), 업데이트를 되돌리는 동안에도 새 판의 것은 이미 없다 */
@@ -67,12 +65,7 @@ public final class Services {
         boolean desktopUp();
         /** 띄운다. 끝나면 ended 에 끝 코드를 준다 (아무 스레드에서) */
         void start(Key key, boolean desktop, IntConsumer ended) throws IOException;
-        /** 표시가 이 조건에 맞는 프로세스들 */
-        List<Integer> marked(Predicate<String> mark);
-        void signal(int pid, boolean kill);
         long now();
-        /** 서비스 스레드에서 기다린다 */
-        void pause(long ms);
         /** 서비스 스레드에서, delay 뒤에 (0 이면 온 차례대로) */
         void post(long delay, Runnable r);
     }
@@ -103,6 +96,7 @@ public final class Services {
     private boolean on, desktop;
     /** 아무 스레드에서 읽는다 */
     private volatile Set<String> broken = Set.of();
+    private volatile Set<String> ready = Set.of();
     private volatile String described = "";
 
     /**
@@ -136,23 +130,29 @@ public final class Services {
     /** 우분투가 깔렸거나 바뀌었다: 떠 있어야 할 것을 다시 정한다 */
     public void refresh() { port.post(0, this::settle); }
 
-    /** 그 확장들의 것을 내린다. 다 내려가면 돌아온다. 돌려준 것을 부르면 그때 깔려 있는 대로 다시 띄운다 */
+    /**
+     * 그 확장들의 것을 내린다. 사람이 띄운 것({@link Actions})도 함께다: 설치 폴더가 바뀐다. 다 내려가면 돌아온다.
+     * 돌려준 것을 부르면 그때 깔려 있는 대로 다시 띄운다. 사람이 띄운 것은 사람이 다시 띄운다
+     */
     public Runnable hold(Collection<String> ids) {
         List<String> all = List.copyOf(ids);
-        return hold(() -> all.forEach(id -> held.merge(id, 1, Integer::sum)), () -> all.forEach(id -> held.computeIfPresent(id, (k, n) -> n > 1 ? n - 1 : null)));
+        return hold(mark -> all.contains(ExtensionRun.ext(mark)), () -> all.forEach(id -> held.merge(id, 1, Integer::sum)), () -> all.forEach(id -> held.computeIfPresent(id, (k, n) -> n > 1 ? n - 1 : null)));
     }
 
     /** 모두 내린다 (우분투를 갈아 끼우거나 백업하거나 데스크탑을 지울 때). 그동안 {@link #ubuntuOff} 가 없었으면 이미 돈 startup 은 다시 돌지 않는다 */
-    public Runnable holdAll() { return hold(() -> allHeld++, () -> allHeld--); }
+    public Runnable holdAll() { return hold(mark -> true, () -> allHeld++, () -> allHeld--); }
 
     /** 우분투의 프로그램을 모두 끝낸다 ({@code GuestInstall.stopGuest}). 이 뒤에 띄우는 것은 우분투가 새로 켜진 것이라 startup 도 다시 돈다 */
     public void ubuntuOff() { port.post(0, started::clear); }
 
-    private Runnable hold(Runnable take, Runnable give) {
+    private Runnable hold(Predicate<String> theirs, Runnable take, Runnable give) {
         CountDownLatch down = new CountDownLatch(1);
         port.post(0, () -> {
             take.run();
-            try { settle(); } finally { down.countDown(); }
+            try {
+                settle();
+                sweep(theirs);
+            } finally { down.countDown(); }
         });
         boolean interrupted = false;
         for (;;) {
@@ -170,19 +170,22 @@ public final class Services {
     /** 거듭 죽어 멈춘 프로그램이 있는 확장 (마켓의 '고장', 규격 5.5) */
     public Set<String> broken() { return broken; }
 
+    /** 그 확장의 프로그램을 지금 띄워도 된다: 우분투를 쓰고 있고, 깔려 있고, 내려 두지 않았고, 쉬지 않는다 */
+    public boolean ready(String ext) { return ready.contains(ext); }
+
     /** 디버그 명령의 답: 프로그램마다 한 줄 */
     @NotShown("디버그 인텐트의 답")
     public String describe() { return described.isEmpty() ? "없음" : described; }
 
     // ================= 무엇이 떠 있어야 하나 (아래는 모두 서비스 스레드) =================
-    private Map<Key, Records.Program> wanted(Map<String, Records.Entry> records) {
-        Map<Key, Records.Program> out = new LinkedHashMap<>();
-        if (!on || allHeld > 0) return out;
-        Fit.Ubuntu ubuntu = port.ubuntu();
-        for (Records.Entry e : records.values()) {
+    /** 프로그램을 띄워도 되는 확장 */
+    private List<Records.Entry> usable(Collection<Records.Entry> records) {
+        List<Records.Entry> out = new ArrayList<>();
+        Fit.Ubuntu ubuntu = !on || allHeld > 0 ? Fit.Ubuntu.NONE : port.ubuntu();
+        for (Records.Entry e : records) {
             if (!e.installed() || held.containsKey(e.id()) || ubuntu == Fit.Ubuntu.NONE || !port.placed(e)) continue;
             if (e.ubuntu().equals("desktop") && ubuntu != Fit.Ubuntu.DESKTOP) continue;   // 쉼 (규격 3.2)
-            for (Records.Program p : e.programs()) if (!p.desktop() || desktop) out.put(new Key(e.id(), p.kind(), p.id()), p);
+            out.add(e);
         }
         return out;
     }
@@ -190,7 +193,10 @@ public final class Services {
     /** 떠 있는 것을 떠 있어야 할 것에 맞춘다. 이미 맞는 것은 건드리지 않는다 */
     private void settle() {
         Map<String, Records.Entry> records = port.records();
-        Map<Key, Records.Program> want = wanted(records);
+        List<Records.Entry> usable = usable(records.values());
+        ready = usable.stream().map(Records.Entry::id).collect(Collectors.toSet());   // 내리기 전에: 내리는 사이에 새로 뜨지 않게
+        Map<Key, Records.Program> want = new LinkedHashMap<>();
+        for (Records.Entry e : usable) for (Records.Program p : e.programs()) if (!p.desktop() || desktop) want.put(new Key(e.id(), p.kind(), p.id()), p);
         stop(runs.values().stream().filter(r -> !r.program.equals(want.get(r.key))).collect(Collectors.toList()));
         // 지워진 확장의 것만 잊는다 (기록이 없다). 설치 폴더만 없는 것은 되돌리는 중일 수 있다
         started.entrySet().removeIf(s -> !on || s.getValue() && !desktop || !records.containsKey(s.getKey().ext()));
@@ -280,17 +286,7 @@ public final class Services {
         sweep(marks::contains);
     }
 
-    /** 표시가 맞는 프로세스 모두에 TERM, 잠깐 뒤에 남은 것은 KILL. 부모가 먼저 끝나도 표시는 환경에 남아 있어 찾는다 */
-    private void sweep(Predicate<String> mark) {
-        List<Integer> left = port.marked(mark);
-        for (int pid : left) port.signal(pid, false);
-        for (long t = 0; t < GRACE_MS + KILL_MS && !left.isEmpty(); t += LOOK_MS) {
-            port.pause(LOOK_MS);
-            left = port.marked(mark);
-            if (t >= GRACE_MS) for (int pid : left) port.signal(pid, true);
-        }
-        if (!left.isEmpty()) Log.w(TAG, "내리지 못한 프로세스 " + left.size() + "개");
-    }
+    private void sweep(Predicate<String> mark) { MarkedProcesses.end(port, mark); }
 
     @NotShown("디버그 인텐트의 답")
     private void tell() {

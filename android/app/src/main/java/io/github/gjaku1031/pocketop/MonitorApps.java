@@ -79,6 +79,9 @@ final class MonitorApps {
     /** Deck 이 일부러 데스크탑을 내린 까닭과 그 아래 글 (백업·다시 설치·데스크탑 끄기). 없으면 null */
     private Integer hold, holdHint;
 
+    /** 확장의 프로그램이 뜨지 못한 것을 듣는 화면 */
+    private java.util.function.Consumer<io.github.gjaku1031.pocketop.extension.ExtensionRun> failed = run -> { };
+
     MonitorApps(MoonlightApp moonlight, MonitorPrograms programs) {
         this.programs = programs;
         programs.listen(this::programEnded);
@@ -102,6 +105,7 @@ final class MonitorApps {
         if (this.screen != screen) return;
         this.screen = null;
         this.desktop = null;
+        failed = run -> { };
         adapters.remove(MonitorApp.DESKTOP);
         adapters.remove(MonitorApp.PROGRAM);
     }
@@ -133,18 +137,21 @@ final class MonitorApps {
     }
 
     /**
-     * 확장의 프로그램으로 (#40, 규격 3.5 의 monitor): 떠 있으면 앞으로, 아니면 띄운다. key 는 타일의 이름({@code <확장>/<타일>}).
+     * 확장의 프로그램으로 (#40, 규격 3.5 의 monitor): 떠 있으면 앞으로, 아니면 띄운다. label 은 뜨는 동안의 안내에 쓸 이름.
      * 백업·다시 설치 동안에는 열지 않는다: 게스트의 파일을 통째로 다루는 중이다
      */
-    void openProgram(String key, String label) {
+    void openProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run, String label) {
         if (hold != null && hold != MonitorNotice.QUIT) return;
-        programs.open(key, label);
+        programs.open(run, label);
         enter(MonitorApp.PROGRAM);
         settle();
     }
 
     /** 그 확장의 프로그램을 내린다 (지우거나 올릴 때). ext 가 null 이면 모두 */
     void stopPrograms(String ext) { programs.stop(ext); }
+
+    /** 붙은 화면이 듣는다. {@link #detach} 하면 끊긴다 */
+    void onProgramFailed(java.util.function.Consumer<io.github.gjaku1031.pocketop.extension.ExtensionRun> r) { failed = r; }
 
     /** 컴포지터가 그 실행 표시의 창이 떴다고 알렸다 (#40): 안내를 걷는다 */
     void programShown(String mark) {
@@ -154,8 +161,9 @@ final class MonitorApps {
     }
 
     /** 확장의 프로그램이 끝났다. 앞이었으면 데스크탑으로. 사람이 꺼 둔 데스크탑은 그대로 둔다: 데스크탑을 고른 것이 아니다 */
-    private void programEnded(String key, boolean failed) {
-        Log.i(TAG, "확장의 모니터 앱 " + key + (failed ? " 이 뜨지 못함" : " 이 끝남"));
+    private void programEnded(io.github.gjaku1031.pocketop.extension.ExtensionRun run, boolean notUp) {
+        Log.i(TAG, "확장의 모니터 앱 " + run.mark() + (notUp ? " 이 뜨지 못함" : " 이 끝남"));
+        if (notUp) failed.accept(run);
         if (app != MonitorApp.PROGRAM || programs.front() != null) {
             changed();
             return;
@@ -318,8 +326,8 @@ final class MonitorApps {
         return programs.shown() ? MonitorNotice.NONE : MonitorNotice.program(programs.label());
     }
 
-    /** 앞에 보이는 확장의 프로그램의 타일 이름. 없으면 null */
-    String program() { return app == MonitorApp.PROGRAM ? programs.front() : null; }
+    /** 앞에 보이는 확장의 프로그램. 없으면 null */
+    io.github.gjaku1031.pocketop.extension.ExtensionRun program() { return app == MonitorApp.PROGRAM ? programs.front() : null; }
 
     /** 데스크탑이 뜨지 않는다 (잇달아 죽어 멈췄거나 너무 오래 걸림): 우분투 데스크탑 타일이 다시 띄운다 (#114) */
     boolean desktopFailed() { return notice().kind == MonitorNotice.Kind.FAILED; }

@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
 
-/** 모니터 앱의 이름(디버그 인텐트·컴포지터에 넘기는 글자) (#48, 둘만 ADR-0031 결정 1) */
+/** 모니터 앱의 이름(디버그 인텐트·컴포지터에 넘기는 글자) (#48, 앱의 것은 둘만 ADR-0031 결정 1, 확장의 프로그램 #40) */
 class MonitorAppTest {
 
     @Test
@@ -23,8 +23,8 @@ class MonitorAppTest {
     }
 
     @Test
-    void 모니터_앱은_데스크탑과_문라이트_둘() {
-        assertEquals(2, MonitorApp.values().length);
+    void 모니터_앱은_데스크탑과_문라이트와_확장의_프로그램() {
+        assertEquals(java.util.List.of(MonitorApp.DESKTOP, MonitorApp.MOONLIGHT, MonitorApp.PROGRAM), java.util.List.of(MonitorApp.values()));
         for (MonitorApp a : MonitorApp.values()) {
             assertNotEquals(MonitorApp.OLD_BROWSER, a.id, a.name());
             assertNotEquals(MonitorApp.OLD_TERMINAL, a.id, a.name());

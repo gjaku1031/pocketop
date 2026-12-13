@@ -70,16 +70,19 @@ final class PhoneDeckGather {
     /** 모니터 (Display): 이름·해상도·걸 수 있는 주사율. 모니터가 없으면 원천이 null 을 낸다 */
     record Display(String name, int width, int height, List<Integer> rates) { }
 
+    /** 확장이 붙인 홈 타일 (#40) 과 그 가운데 방금 뜨지 못한 것 */
+    record Extensions(List<io.github.gjaku1031.pocketop.extension.ExtensionTile> tiles, java.util.Set<String> failed) { }
+
     /** 원천 전부 */
     record Sources(Source<Boolean> mcpWaiting, Source<Guest> guest, Source<Pacer> pacer, Source<Capture> capture,
                    Source<Moonlight> moonlight, Source<MediaInUse.Snapshot> media,
                    /* 머리줄 module 의 잠깐 알림·진행 글: 값은 그리는 쪽이 머리줄 module 에서 읽는다, 바뀜만 */ Source<?> toasts,
                    Source<MonitorApp> app, /* 데스크탑이 뜨지 않는다 (#114) */ Source<Boolean> desktopFailed, Source<Settings> settings, Source<Audio> audio,
                    Source<List<MicChoice.Entry>> mics, Source<List<CameraList.Entry>> cams,
-                   Source<Display> display, /* 도는 주사율 (#270) */ Source<Double> refreshHz, /* 꽂힌 것은 보이는데 모니터가 없다 (#143) */ Source<Boolean> cable, Source<Boolean> wireless, /* Deck 알림 (#16) */ Source<NoticeBoard> notices,
+                   Source<Display> display, /* 도는 주사율 (#270) */ Source<Double> refreshHz, /* 꽂힌 것은 보이는데 모니터가 없다 (#143) */ Source<Boolean> cable, Source<Boolean> wireless, /* Deck 알림 (#16) */ Source<NoticeBoard> notices, Source<Extensions> extensions,
                    /* 설정 페이지가 보일 때만 읽는다 (#15) */ Source<SettingsPage.Values> settingsPage, Source<MarketDesk.State> market) {
         List<Source<?>> all() {
-            return List.of(mcpWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, refreshHz, cable, wireless, notices, settingsPage, market);
+            return List.of(mcpWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, refreshHz, cable, wireless, notices, extensions, settingsPage, market);
         }
     }
 
@@ -144,6 +147,9 @@ final class PhoneDeckGather {
     /** 소리 출력 고름이 바뀌었다 (값은 소리 출력 원천이 읽는다) */
     void audioTargetChanged() { post(); }
 
+    /** 실패를 보이는 확장 타일이 바뀌었다 (#40, 값은 확장 타일 원천이 읽는다) */
+    void tilesChanged() { post(); }
+
     /** 화면이 다시 앞으로 왔다 (그새 우분투가 깔렸을 수 있다, #303) */
     void resumed() { post(); }
 
@@ -164,6 +170,7 @@ final class PhoneDeckGather {
         Pacer pacer = src.pacer.read();
         Audio audio = src.audio.read();
         MonitorSummary monitor = monitor(settings);
+        Extensions extensions = src.extensions.read();
         PhoneDeckState.Builder b = new PhoneDeckState.Builder()
                 .page(p)
                 .headline(headline(guest, capture, moon, pacer))
@@ -181,6 +188,7 @@ final class PhoneDeckGather {
                 .desktopTiles(settings.desktopTiles())
                 .notices(src.notices.read())
                 .market(src.market.read())
+                .extensions(extensions.tiles(), extensions.failed())
                 .settings(p == PhoneDeckTiles.Page.SETTINGS ? src.settingsPage.read().monitor(monitor) : null);
         for (PhoneDeckState.Output o : audio.outputs()) b.output(o.key, o.label);
         PhoneDeckState s = b.build();

@@ -416,7 +416,7 @@ class ServicesTest {
         long before = phone.now;
         Runnable up = services.hold(List.of("aa"));
         assertEquals(List.of("TERM service:aa/run", "TERM service:aa/run 자식", "KILL service:aa/run 자식"), phone.take(), "bb 는 그대로");
-        assertTrue(phone.now - before >= Services.GRACE_MS && phone.now - before < Services.GRACE_MS + Services.KILL_MS);
+        assertTrue(phone.now - before >= MarkedProcesses.GRACE_MS && phone.now - before < MarkedProcesses.GRACE_MS + MarkedProcesses.KILL_MS);
         services.refresh();
         phone.pass(60_000);
         assertEquals(List.of(), phone.take(), "놓을 때까지 띄우지 않는다");

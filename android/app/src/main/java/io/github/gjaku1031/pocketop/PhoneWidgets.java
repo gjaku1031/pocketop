@@ -18,6 +18,7 @@ import android.widget.TextView;
 import io.github.gjaku1031.pocketop.extension.AndroidExtensionPort;
 import io.github.gjaku1031.pocketop.extension.Declared;
 import io.github.gjaku1031.pocketop.extension.DeclaredWidgets;
+import io.github.gjaku1031.pocketop.extension.ExtensionPress;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
@@ -76,12 +77,15 @@ final class PhoneWidgets {
     /** 배치 화면: 놓인 것이나 값이 바뀔 때마다 부른다 */
     private Runnable onChange = () -> { };
     private Runnable beforeOff = () -> { };
+    private final Consumer<ExtensionPress> onTap;
     private final Declared extensions;
     /** 확장 목록을 읽은 스레드에서 온다 */
     private final Runnable declaredChanged;
     private final Consumer<String> changed = key -> { if (key.equals(DeckSettings.WIDGETS) || key.equals(DeckSettings.SIDE_COLUMN)) arrange(); };
 
-    PhoneWidgets(DeckActivity act, Session session, Typeface icons) {
+    /** @param onTap 확장이 적은 누름 */
+    PhoneWidgets(DeckActivity act, Session session, Typeface icons, Consumer<ExtensionPress> onTap) {
+        this.onTap = onTap;
         this.act = act;
         this.session = session;
         this.icons = icons;
@@ -302,10 +306,14 @@ final class PhoneWidgets {
 
     private static String stopped() { return Texts.get(R.string.widget_stopped); }
 
-    /** 누르면 멈춘 명령을 한 번 더 돌린다. 앱에 든 원천은 멈추지 않아 누를 것이 없다 */
+    /** 누르면 멈춘 명령을 한 번 더 돌리고, 멈추지 않았으면 확장이 적은 일을 한다 (규격 3.6 의 tap). 둘 다 없으면 누르지 못한다 */
     private View pressable(Widget w, View v) {
-        if (!(w.source() instanceof Widget.Command)) return v;
-        v.setOnClickListener(x -> { engine.retry(w.id()); act.recapture(); });
+        ExtensionPress tap = ExtensionPress.tap(extensions, w.id(), w.label() == null ? w.id() : w.label());
+        if (tap == null && !(w.source() instanceof Widget.Command)) return v;
+        v.setOnClickListener(x -> {
+            if (!engine.retry(w.id()) && tap != null) onTap.accept(tap);
+            act.recapture();
+        });
         v.setFocusable(false);
         return v;
     }

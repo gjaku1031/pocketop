@@ -86,8 +86,8 @@ class SessionTest {
         }
         int vibrations;
         @Override public void vibrate() { vibrations++; }
-        @Override public void startProgram(String key, java.util.function.IntConsumer ended) { }
-        @Override public void stopProgram(String key) { }
+        @Override public void startProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.IntConsumer ended) { }
+        @Override public void stopProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run) { }
 
         /** 붙은 머신 dev 의 목록으로 n 번째 읽기에 답한다 */
         void answer(int n, List<AgentList.Agent> agents) { answer(n, "dev", agents); }

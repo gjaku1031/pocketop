@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.extension;
 
+import android.util.Log;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryIteratorException;
@@ -15,10 +17,34 @@ import java.util.function.Predicate;
  * 환경에 남은 표시로 찾는다. 스스로 환경을 비우고 띄운 것은 찾지 못한다.
  */
 final class MarkedProcesses {
-    /** 엔진의 launch 와 {@link AndroidServicesPort} 가 넣는 변수 */
+    /** 엔진의 launch 와 {@link AndroidExtensionPort#launch} 가 넣는 변수 */
     static final String VARIABLE = "POCKETOP_RUN";
 
+    /** TERM 을 보내고 KILL 까지 (종료 타일의 DeckQuit.GUEST_GRACE_MS 와 같은 값), KILL 뒤에 기다리는 상한, 그동안 다시 보는 간격 */
+    static final long GRACE_MS = 3_000, KILL_MS = 2_000, LOOK_MS = 100;
+
+    /** 폰의 프로세스 */
+    interface Phone {
+        /** 표시가 이 조건에 맞는 프로세스들 */
+        List<Integer> marked(Predicate<String> mark);
+        void signal(int pid, boolean kill);
+        /** 부른 스레드에서 기다린다 */
+        void pause(long ms);
+    }
+
     private MarkedProcesses() { }
+
+    /** 표시가 맞는 프로세스 모두에 TERM, 잠깐 뒤에 남은 것은 KILL. 부모가 먼저 끝나도 표시는 환경에 남아 있어 찾는다. 다 내려가거나 상한이 지나면 돌아온다 */
+    static void end(Phone phone, Predicate<String> mark) {
+        List<Integer> left = phone.marked(mark);
+        for (int pid : left) phone.signal(pid, false);
+        for (long t = 0; t < GRACE_MS + KILL_MS && !left.isEmpty(); t += LOOK_MS) {
+            phone.pause(LOOK_MS);
+            left = phone.marked(mark);
+            if (t >= GRACE_MS) for (int pid : left) phone.signal(pid, true);
+        }
+        if (!left.isEmpty()) Log.w("DeckExtRun", "내리지 못한 프로세스 " + left.size() + "개");
+    }
 
     /** 표시의 값이 조건에 맞는 것의 pid. 읽을 수 없는 프로세스(남의 uid, 그새 끝남)는 건너뛴다 */
     static List<Integer> find(Path proc, Predicate<String> mark) {
