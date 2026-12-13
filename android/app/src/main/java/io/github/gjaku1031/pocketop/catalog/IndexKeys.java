@@ -13,5 +13,5 @@ final class IndexKeys {
     private IndexKeys() { }
 
     /** minisign 공개키의 둘째 줄 (base64) */
-    static final List<String> OFFICIAL = List.of();
+    static final List<String> OFFICIAL = List.of("RWRyzTSpEGSzXGQYeag1pCh0FskUAKVVB2imOdYKYdvcod144YUBXSet");
 }
