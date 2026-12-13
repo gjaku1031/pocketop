@@ -161,11 +161,15 @@ final class DeckMcp {
         if (offer != null) return;
         offer = new io.github.gjaku1031.pocketop.update.UpdateOffer(Updater.get(app), new io.github.gjaku1031.pocketop.update.UpdateOffer.Port() {
             @Override public boolean monitorOpen() { return DeckMcp.this.monitorOpen(); }
-            @Override public void ask(DeckRequest r, Consumer<Outcome> answer) { notices.post(r, a -> main.post(() -> answer.accept(a.outcome()))); }
+            @Override public void ask(DeckRequest r, Consumer<Outcome> answer) { DeckMcp.this.ask(r, answer); }
             @Override public void withdraw(String key) { notices.withdraw(key); }
             @Override public void failed(String text) { if (activity != null) activity.toast(PhoneHeadline.Toast.WARN, text); }
         });
+        new io.github.gjaku1031.pocketop.update.TokenOffer(Updater.get(app), this::ask);   // Updater 가 쥔다
     }
+
+    /** 알림에 세우고 답은 메인 스레드로 */
+    private void ask(DeckRequest r, Consumer<Outcome> answer) { notices.post(r, a -> main.post(() -> answer.accept(a.outcome()))); }
 
     private void fill(Commands commands) {
         commands.add(Command.of("deck_status", Texts.get(R.string.deck_status_title))
@@ -526,7 +530,7 @@ final class DeckMcp {
                 Long days = u.tokenDaysLeft();
                 return Texts.get(R.string.deck_update_installed, u.installedCode(), BuildConfig.VERSION_NAME) + "\n"
                         + Texts.get(R.string.deck_update_state, u.line()) + "\n"
-                        + Texts.get(R.string.deck_update_token, !u.hasToken() ? Texts.get(R.string.deck_token_no) : days == null ? Texts.get(R.string.deck_token_yes) : Texts.get(R.string.deck_token_days, days));
+                        + Texts.get(R.string.deck_update_token, !u.hasToken() ? Texts.get(R.string.deck_token_no) : u.tokenUnneeded() ? Texts.get(R.string.deck_token_unneeded) : days == null ? Texts.get(R.string.deck_token_yes) : Texts.get(R.string.deck_token_days, days));
             });
         }
 

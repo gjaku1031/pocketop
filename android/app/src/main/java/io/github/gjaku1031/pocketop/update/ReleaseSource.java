@@ -16,7 +16,10 @@ interface ReleaseSource {
 
     void clearToken();
 
-    /** 마지막 확인에서 본 토큰 만료 시각 (모르면 null) */
+    /** 토큰이 있는데 저장소가 공개돼 쓰지 않는다 (마지막 확인에서 본 것) */
+    boolean tokenUnneeded();
+
+    /** 마지막 확인에서 본 토큰 만료 시각 (모르거나 토큰을 쓰지 않으면 null) */
     Instant tokenExpiry();
 
     /** 고른 채널의 최신 릴리스를 읽고, 토큰을 썼으면 만료 시각도 적어 둔다 (뒷 스레드) */

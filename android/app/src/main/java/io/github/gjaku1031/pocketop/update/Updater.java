@@ -90,6 +90,9 @@ public final class Updater {
     /** 저장된 토큰이 있는지 (풀어 보지는 않는다, 메인 스레드용) */
     public boolean hasToken() { return source.hasToken(); }
 
+    /** 저장된 토큰이 있는데 저장소가 공개돼 더 쓰지 않는다 */
+    public boolean tokenUnneeded() { return source.tokenUnneeded(); }
+
     /** 시험용 debug 종류가 깔려 있다 ({@link Installed#devBuild}) */
     public boolean devBuild() { return installed().devBuild; }
 

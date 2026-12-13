@@ -23,7 +23,7 @@ import javax.crypto.spec.GCMParameterSpec;
 final class UpdateToken {
     private static final String TAG = "DeckUpdate";
     private static final String KEY_ALIAS = "deck-update-token";
-    private static final String IV = "token.iv", DATA = "token.data", EXPIRY = "token.expiry";
+    private static final String IV = "token.iv", DATA = "token.data", EXPIRY = "token.expiry", UNNEEDED = "token.unneeded";
 
     private final SharedPreferences p;
 
@@ -55,10 +55,15 @@ final class UpdateToken {
         // 새 토큰의 만료일은 다음 확인 때 GitHub 응답에서 다시 읽는다
         p.edit().putString(IV, Base64.encodeToString(c.getIV(), Base64.NO_WRAP))
                 .putString(DATA, Base64.encodeToString(data, Base64.NO_WRAP))
-                .remove(EXPIRY).apply();
+                .remove(EXPIRY).remove(UNNEEDED).apply();
     }
 
-    void clear() { p.edit().remove(IV).remove(DATA).remove(EXPIRY).apply(); }
+    void clear() { p.edit().remove(IV).remove(DATA).remove(EXPIRY).remove(UNNEEDED).apply(); }
+
+    /** 저장소가 공개돼 이 토큰을 쓰지 않는다 (마지막 확인에서 본 것) */
+    boolean unneeded() { return stored() && p.getBoolean(UNNEEDED, false); }
+
+    void setUnneeded(boolean yes) { if (yes != p.getBoolean(UNNEEDED, false)) p.edit().putBoolean(UNNEEDED, yes).apply(); }
 
     /** 마지막 확인에서 본 만료 시각 (모르면 null) */
     Instant expiry() {

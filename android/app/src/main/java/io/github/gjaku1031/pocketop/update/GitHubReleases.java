@@ -18,7 +18,8 @@ public final class GitHubReleases {
     static final String API = GitHubHttp.API;
     /** 앱의 저장소. 확장 목록도 여기서 받는다 */
     public static final String HOME = "https://github.com/gjaku1031/pocketop";
-    static final String REPO = API + "repos/" + HOME.substring("https://github.com/".length());
+    static final String NAME = HOME.substring("https://github.com/".length());
+    static final String REPO = API + "repos/" + NAME;
     /** 개발판: 최근 릴리스 목록에서 가장 큰 번호 (초안은 쓰기 권한 토큰에만 보인다) */
     static final String LIST = REPO + "/releases?per_page=30";
     /** 안정판: GitHub 의 latest. 개발판은 prerelease 라 여기 오지 않는다 (tools/ci/release.sh) */

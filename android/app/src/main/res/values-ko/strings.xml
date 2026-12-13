@@ -384,6 +384,8 @@
     <string name="update_token_clear_desc">저장된 GitHub 토큰을 지운다. 비공개 저장소면 그 뒤로 업데이트 확인이 \'토큰 필요\' 로 실패한다.</string>
     <string name="update_token_none">저장된 토큰이 없어요</string>
     <string name="update_token_cleared">토큰을 지웠어요</string>
+    <string name="token_unneeded_title">업데이트 토큰이 이제 필요 없어요</string>
+    <string name="token_unneeded_text">Pocketop 의 GitHub 저장소가 공개돼, 토큰 없이도 업데이트와 확장 목록을 받아요. 이 폰에 저장한 토큰을 지우고, GitHub 설정에서도 그 토큰을 폐기해 주세요.</string>
 
     <!-- 백업 명령의 설명과 답 (mcp/BackupCommands) -->
     <string name="backup_export_title">Pocketop 백업 내보내기</string>
@@ -673,6 +675,7 @@
     <string name="deck_update_state">상태: %1$s</string>
     <string name="deck_update_token">토큰: %1$s</string>
     <string name="deck_token_yes">있음</string>
+    <string name="deck_token_unneeded">있음, 저장소가 공개돼 필요 없음 (update_token_clear)</string>
     <string name="deck_token_days">있음, 만료까지 %1$d일</string>
     <string name="deck_token_no">없음 (update_token_set)</string>
     <string name="deck_check_slow">확인이 60초 안에 끝나지 않았어요. 지금까지: %1$s</string>
@@ -1025,6 +1028,7 @@
     <string name="settings_token_sub">GitHub 저장소가 비공개인 동안만 필요해요. 값은 이 폰에 암호화해 둬요</string>
     <string name="settings_token_none">넣지 않음</string>
     <string name="settings_token_set">넣었어요</string>
+    <string name="settings_token_unneeded">이제 필요 없어요. 지워도 돼요</string>
     <string name="settings_token_days">넣었어요 · %1$d일 남음</string>
     <string name="settings_token_again">다시 넣기</string>
     <string name="settings_token_clear">지우기</string>

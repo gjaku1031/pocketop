@@ -318,7 +318,7 @@ class SettingsPageTest {
         Row none = row("token", token(SettingsPage.Token.NONE));
         assertEquals("넣지 않음", none.value());
         assertEquals(SettingsPage.Press.command("update_token_set", Map.of()), SettingsPage.press(none));
-        Values v = token(new SettingsPage.Token(true, 12L, null));
+        Values v = token(new SettingsPage.Token(true, false, 12L, null));
         assertEquals("넣었어요 · 12일 남음", row("token", v).value());
         assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(row("token", v)).what());
         assertTrue(SettingsPage.actions("token"));
@@ -328,9 +328,15 @@ class SettingsPageTest {
     }
 
     @Test void 토큰_때문에_확인이_안_되면_그_까닭이_먼저_보인다() {
-        assertEquals("토큰 권한 없음", row("token", token(new SettingsPage.Token(true, 12L, "토큰 권한 없음"))).value());
-        assertEquals("토큰 만료", row("token", token(new SettingsPage.Token(true, -1L, null))).value());
-        assertEquals("넣었어요", row("token", token(new SettingsPage.Token(true, null, null))).value());
+        assertEquals("토큰 권한 없음", row("token", token(new SettingsPage.Token(true, false, 12L, "토큰 권한 없음"))).value());
+        assertEquals("토큰 만료", row("token", token(new SettingsPage.Token(true, false, -1L, null))).value());
+        assertEquals("넣었어요", row("token", token(new SettingsPage.Token(true, false, null, null))).value());
+    }
+
+    @Test void 저장소가_공개되면_토큰을_지워도_된다고_보인다() {
+        Values v = token(new SettingsPage.Token(true, true, null, null));
+        assertEquals("이제 필요 없어요. 지워도 돼요", row("token", v).value());
+        assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(row("token", v)).what());
     }
 
     @Test void 글꼴과_테마는_고르거나_파일로_가져온다() {

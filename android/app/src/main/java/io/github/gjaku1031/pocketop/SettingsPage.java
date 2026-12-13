@@ -66,11 +66,12 @@ final class SettingsPage {
 
     /**
      * 업데이트 토큰 줄이 읽는 것 (#31). 토큰의 값은 읽지 않는다.
+     * @param unneeded 저장소가 공개돼 쓰지 않는다
      * @param days    만료까지 남은 날 (모르면 null)
      * @param problem 마지막 확인이 토큰 때문에 안 된 까닭 (아니면 null)
      */
-    record Token(boolean stored, Long days, String problem) {
-        static final Token NONE = new Token(false, null, null);
+    record Token(boolean stored, boolean unneeded, Long days, String problem) {
+        static final Token NONE = new Token(false, false, null, null);
     }
 
     /**
@@ -258,6 +259,7 @@ final class SettingsPage {
     private static String token(Token t) {
         if (t.problem != null) return t.problem;
         if (!t.stored) return Texts.get(R.string.settings_token_none);
+        if (t.unneeded) return Texts.get(R.string.settings_token_unneeded);
         return t.days == null ? Texts.get(R.string.settings_token_set) : t.days < 0 ? Texts.get(R.string.upd_token_expired) : Texts.get(R.string.settings_token_days, t.days);
     }
 

@@ -83,6 +83,16 @@ class GitHubCatalogTest {
         assertEquals(List.of("/codeload/x -"), requests);
     }
 
+    @Test void 저장소가_토큰_없이_보이는지_묻는다() throws IOException {
+        String repo = "/repos/example/pocketop";
+        assertEquals(Boolean.FALSE, GitHubHttp.isPublic(base(), "example/pocketop"));
+        answers.put(repo, "200 OK");
+        assertEquals(Boolean.TRUE, GitHubHttp.isPublic(base(), "example/pocketop"));
+        answers.put(repo, "403 Forbidden\r\nx-ratelimit-remaining: 0");
+        assertNull(GitHubHttp.isPublic(base(), "example/pocketop"), "한도에 걸리면 모른다");
+        assertEquals(Collections.nCopies(3, repo + " -"), requests);
+    }
+
     @Test void 평문_주소로_넘기면_따라가지_않는다() {
         answers.put("/repos/example/pocketop/contents/x?ref=" + SHA, "302 Found\r\nLocation: http://192.0.2.1/x");
         fails(CatalogFailure.Reason.SERVER, () -> github().file(SHA, "x"));

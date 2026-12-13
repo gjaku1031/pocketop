@@ -27,6 +27,20 @@ public final class GitHubHttp {
         this.token = token;
     }
 
+    /**
+     * 저장소가 토큰 없이 보이는지 (공개). 요청 한도나 서버 오류처럼 알 수 없는 답이면 null.
+     * @param repo "주인/이름"
+     */
+    public static Boolean isPublic(String api, String repo) throws IOException {
+        HttpURLConnection c = new GitHubHttp(api, null).follow(api + "repos/" + repo, "application/vnd.github+json");
+        try {
+            int code = c.getResponseCode();
+            return code == 200 ? Boolean.TRUE : code == 404 ? Boolean.FALSE : null;
+        } finally {
+            c.disconnect();
+        }
+    }
+
     /** 리다이렉트는 따라가지 않는다 */
     public HttpURLConnection open(String url, String accept) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();

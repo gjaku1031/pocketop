@@ -384,6 +384,8 @@
     <string name="update_token_clear_desc">Delete the saved GitHub token. If the repository is private, update checks then fail because a token is needed.</string>
     <string name="update_token_none">There is no saved token</string>
     <string name="update_token_cleared">Token deleted</string>
+    <string name="token_unneeded_title">The update token is no longer needed</string>
+    <string name="token_unneeded_text">Pocketop’s GitHub repository is public now, so updates and the extension list work without a token. Remove the token saved on this phone, and revoke it in your GitHub settings too.</string>
 
     <!-- 백업 명령의 설명과 답 (mcp/BackupCommands) -->
     <string name="backup_export_title">Export Pocketop backup</string>
@@ -673,6 +675,7 @@
     <string name="deck_update_state">State: %1$s</string>
     <string name="deck_update_token">Token: %1$s</string>
     <string name="deck_token_yes">saved</string>
+    <string name="deck_token_unneeded">saved, no longer needed because the repository is public (update_token_clear)</string>
     <string name="deck_token_days">saved, days until it expires: %1$d</string>
     <string name="deck_token_no">none (update_token_set)</string>
     <string name="deck_check_slow">The check didn’t finish within 60 seconds. So far: %1$s</string>
@@ -1025,6 +1028,7 @@
     <string name="settings_token_sub">Needed only while the GitHub repository is private. The value is stored encrypted on this phone</string>
     <string name="settings_token_none">Not set</string>
     <string name="settings_token_set">Set</string>
+    <string name="settings_token_unneeded">No longer needed. You can remove it</string>
     <string name="settings_token_days">Set · %1$d days left</string>
     <string name="settings_token_again">Enter again</string>
     <string name="settings_token_clear">Remove</string>

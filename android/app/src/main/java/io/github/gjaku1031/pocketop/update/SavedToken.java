@@ -9,8 +9,9 @@ import android.content.Context;
 public final class SavedToken {
     private SavedToken() { }
 
-    /** 없거나 풀지 못하면 null. Keystore 를 쓰므로 뒷 스레드에서 */
+    /** 없거나 풀지 못하거나, 저장소가 공개돼 필요 없으면 null. Keystore 를 쓰므로 뒷 스레드에서 */
     public static String read(Context app) {
-        return new UpdateToken(app.getSharedPreferences("deck-update", Context.MODE_PRIVATE)).get();
+        UpdateToken t = new UpdateToken(app.getSharedPreferences("deck-update", Context.MODE_PRIVATE));
+        return t.unneeded() ? null : t.get();
     }
 }

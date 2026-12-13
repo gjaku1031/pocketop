@@ -334,7 +334,10 @@ class UpdaterTest {
         boolean token = true;
         @Override public boolean hasToken() { return token; }
         @Override public void saveToken(String token) { }
-        @Override public void clearToken() { }
+        /** 저장소가 공개됐다 */
+        boolean open;
+        @Override public boolean tokenUnneeded() { return token && open; }
+        @Override public void clearToken() { token = false; }
         @Override public Instant tokenExpiry() { return null; }
         @Override public Release latest() throws Exception {
             latestCalls++;
