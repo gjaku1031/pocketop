@@ -109,7 +109,7 @@ adb logcat -d -s Deck | grep -F ' → ' | tail -1
 | `gui "feature game-streaming"` | 앱에 실려 나오는 확장(게임 스트리밍)이 켜졌는지. `on`·`off` 는 마켓의 설치·지우기와 같은 길이고, `erase` 는 PC 목록·페어링 키·화질·기록까지 지운다 (PC 를 다시 페어링해야 한다) |
 | `gui "notice ask <종류>"` | 아무 일도 하지 않는 시험 요청을 줄에 세운다. 종류는 `act`(모니터에서 ⏎ 로 끝난다), `approve`·`secret`(모니터에는 "폰에서 …" 만), `show`(모니터에 안 뜬다). 끝은 `Deck` 의 `디버그 요청의 끝:` |
 
-**확장 깔아 보기** ([ADR-0041](adr/0041-extension-model-one-consent-gate.md)). 예제는 `extensions/examples/` 의 `hello` 와 `ssh`(폰 모달과 공유 시트) 다. `ext` 키와 건너뛰기는 debug 종류에만 있다: 안정판과 개발판은 개발자 옵션을 켜도 받지 않는다.
+**확장 깔아 보기** ([ADR-0041](adr/0041-extension-model-one-consent-gate.md)). 예제는 `extensions/examples/` 의 `hello`, `ssh`(폰 모달과 공유 시트), `water`(타일과 위젯) 다. `ext` 키와 건너뛰기는 debug 종류에만 있다: 안정판과 개발판은 개발자 옵션을 켜도 받지 않는다.
 
 ```bash
 tar -C extensions/examples -czf hello.tar.gz hello

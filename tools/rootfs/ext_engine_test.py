@@ -313,6 +313,8 @@ class EngineTest(EngineBase):
                     self.assertTrue(os.access("/opt/pocketop/bin/" + c, os.X_OK), c)
                 if m["id"] == "example.hello":
                     self.check_hello()
+                if m["id"] == "example.water":
+                    self.check_water()
                 engine("uninstall", m["id"], "--purge", check=0)
                 self.same(m["id"])
 
@@ -325,6 +327,21 @@ class EngineTest(EngineBase):
         self.assertEqual("Hello from Pocketop", sh("LANG=en_US.UTF-8 %s line" % hello).strip())
         self.assertEqual("Pocketop 에서 인사드려요", sh("LANG=ko_KR.UTF-8 %s line" % hello).strip())
         self.assertEqual("", sh("sh -c '. /etc/profile.d/hello-example.sh; echo -n' || true"), "터미널이 아니면 로그인이 조용하다")
+
+    def check_water(self):
+        """타일의 명령이 적은 것을 위젯의 명령이 막대의 값으로 낸다 (규격 3.6). 앱이 없어 refresh 가 안 되어도 잔은 적힌다"""
+        water = "/opt/pocketop/bin/water-example"
+
+        def today():
+            v = json.loads(sh([water, "today"]))
+            return v["text"], v["value"], v["tone"]
+        self.assertEqual(("0/8", 0, "normal"), today())
+        for _ in range(3):
+            sh([water, "add"])
+        self.assertEqual(("3/8", 0.375, "normal"), today())
+        for _ in range(6):
+            sh([water, "add"])
+        self.assertEqual(("9/8", 1, "ok"), today())
 
     # ----- 사용자가 고친 파일 -----
     def test_user_changed_files(self):

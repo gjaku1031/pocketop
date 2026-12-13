@@ -1,0 +1,117 @@
+# Pocketop extensions
+
+[한국어](README.ko.md)
+
+An extension is one folder: an `extension.json` (the manifest) that says what it does, and scripts that run inside Ubuntu. It cannot contain Android code.
+This page takes you from a first extension to the official list. Every manifest field is defined in the [extension spec](../docs/extension-spec.md) (Korean).
+
+**What the app does today.** It installs, updates and removes extensions. It runs `services` and `startup`, and answers `notify`, `confirm`, `secret` and `share` from `pocketop-ext`. Tiles, widgets, themes and settings are checked, and their commands are listed in the install dialog, but they are not put on screen.
+
+## Your first extension
+
+You need this repository, Python 3 and Linux. To install on a phone you also need adb and a debug build of the app that you built yourself.
+
+**1. Copy an example.** In [`examples/water`](examples/water) a tile and a widget share one command. It has no packages and no install script. From the top of the repository:
+
+```bash
+cp -r extensions/examples/water extensions/examples/tea
+cd extensions/examples/tea
+mv bin/water-example bin/tea
+sed -i 's/water-example/tea/g' extension.json bin/tea
+```
+
+**2. Make it yours.** In `extension.json`, change:
+
+- `id`: `<GitHub account>.<name>` in lower case (`alice.tea`). An id without a dot is only for the official list.
+- `name`, `summary`, `description`, `author`, `license`
+- the `label` and `icon` of the tile and the widget (`nf:` and a [Nerd Font](https://www.nerdfonts.com/cheat-sheet) code)
+
+`bin/tea` is an ordinary executable. A widget command prints its value once and ends within 2 seconds: one line of text, or one JSON object ([format](../docs/extension-spec.md#36-위젯-widgets)).
+
+**3. Check it.** Back at the top of the repository:
+
+```bash
+tools/ci/ext-manifest-check.py extensions/examples/tea
+tools/rootfs/ext-engine-test.sh -k installable_examples
+```
+
+The first checks the manifest and the files. The second installs and removes every extension in `extensions/examples/` in a throwaway Ubuntu, and fails if anything is different from before. It uses no network and replaces apt packages with empty ones, so check on a phone that the programs from your packages really run.
+
+**4. Install it on a phone.** The phone needs Ubuntu installed in the app, a screen lock, and [your own debug build](../CONTRIBUTING.md#빌드):
+
+```bash
+tar -C extensions/examples -czf tea.tar.gz tea
+adb push tea.tar.gz /sdcard/Download/
+tools/debug/gui.sh ext 'install /sdcard/Download/tea.tar.gz' --wait 600
+```
+
+Scroll the dialog on the phone to the end and allow it. Then:
+
+```bash
+tools/debug/gui.sh gui 'widget try bar 5 /opt/pocketop/bin/tea today'   # try the widget value on the phone deck; 'widget try off' takes it away
+tools/debug/gui.sh ext 'remove alice.tea'
+```
+
+Raise `version` before you install a changed copy. The [debugging guide](../docs/DEBUGGING.md) (Korean, "확장 깔아 보기") has the other commands and says where the logs are.
+
+## Examples
+
+| Example | What it shows |
+|---|---|
+| [`water`](examples/water) | A tile changes a value and a widget shows it as a bar. JSON widget output, the state folder |
+| [`hello`](examples/hello) | An apt package, declared files, an install script, a startup command, a tile that opens the phone terminal |
+| [`ssh`](examples/ssh) | Asking the person: a secret typed on the phone, the share sheet, data that must be kept |
+
+[`schema/examples`](schema/examples) has more manifests. Those are manifests only and cannot be installed.
+
+## The manifest
+
+Required: `apiVersion`, `id`, `name`, `summary`, `author`, `version`, `license`, `minAppVersion`, `platforms`, `needs`, `permissions`. Add the rest only when you use it.
+
+| To do this | Write this |
+|---|---|
+| Install apt packages | [`permissions.apt`](../docs/extension-spec.md#33-권한-permissions). Do not run `apt install` in a script |
+| Write files outside your own folders | [`permissions.files`](../docs/extension-spec.md#33-권한-permissions) and `install` |
+| Put a tile on the home screen | [`tiles`](../docs/extension-spec.md#35-타일-tiles) |
+| Show a value | [`widgets`](../docs/extension-spec.md#36-위젯-widgets) |
+| Keep a program running, or run one at start | [`services`, `startup`](../docs/extension-spec.md#39-자동-실행-services-startup) |
+| Offer a command in the person's shell | [`commands`](../docs/extension-spec.md#310-스크립트명령자산데이터) |
+| Ship files over 8 MiB | [`assets`](../docs/extension-spec.md#310-스크립트명령자산데이터) |
+| Ask or tell the person something | [`pocketop-ext`](../docs/extension-spec.md#43-앱에-부탁하기-pocketop-ext) |
+
+Point your editor at the [schema](schema/extension-v1.schema.json) for completion. Commands do not go through a shell: `~` and `&&` mean nothing unless you write `["sh", "-c", "…"]`.
+
+## Clean removal
+
+The engine puts back **what you declared**, so most extensions need no `uninstall`.
+
+- Declare a file you create as `own`, a few lines added to a file that may exist as `block`, and a file you replace as `restore` ([modes](../docs/extension-spec.md#33-권한-permissions)).
+- Keep your own values in `$POCKETOP_EXT_CONFIG` and `$POCKETOP_EXT_STATE`. The engine deletes them when the person chooses to delete the data too.
+- Declare anything else the person must not lose (generated keys, saved games) as `data`.
+- Write `install` so that it can run many times. Updates and reinstalls call it again.
+- Do not write the path of the install folder into a file. It changes with every version. Use `/opt/pocketop/bin/<command>` or `$POCKETOP_EXT_DIR`.
+
+## Getting on the official list
+
+The official list is [`index.json`](index.json) in this folder. Your extension stays in your own GitHub repository. The list holds only **the reviewed commit and the hash of its bundle**.
+
+1. Read the [review criteria](REVIEW.md). The license must be open source.
+2. Commit your extension to a public repository. The bundle is the top of the repository or a folder up to three levels down.
+3. In a checkout without untracked files, get the hash: `tools/ci/ext-manifest-check.py --digest <bundle folder>`
+4. Add an entry to `extensions` in `index.json`. Leave out `path` if the bundle is the top of the repository.
+
+   ```json
+   {
+     "id": "alice.tea",
+     "repository": "https://github.com/alice/pocketop-tea",
+     "path": "extensions/tea",
+     "version": "1.0.0",
+     "commit": "<40 characters>",
+     "sha256": "<the hash from step 3>"
+   }
+   ```
+
+5. Commit, then run `tools/ci/ext-index.py check --base origin/main`. CI runs the same check.
+6. Open a PR ([rules for commits and PRs](../CONTRIBUTING.md#커밋과-pr), Korean: sign off every commit with `git commit -s`). Say what the extension does, why it needs each permission, and what you saw on a phone. English is fine.
+
+A new version goes the same way: a PR that changes `version`, `commit` and `sha256`. If the repository or the id changes, use `replaces` ([list fields](../docs/extension-spec.md#목록)).

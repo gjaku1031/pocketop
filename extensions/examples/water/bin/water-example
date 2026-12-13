@@ -1,0 +1,21 @@
+#!/bin/sh
+# usage: water-example add      한 잔을 적는다 (타일)
+#        water-example today    오늘 마신 잔을 막대의 값으로 낸다 (위젯)
+set -eu
+goal=8
+state=${POCKETOP_EXT_STATE:?}   # 엔진과 /opt/pocketop/bin/water-example 이 채운다 (규격 4.2)
+glasses=$state/glasses          # 한 잔에 한 줄, 마신 날짜
+
+case ${1:-today} in
+  add)
+    mkdir -p "$state"
+    date +%F >> "$glasses"
+    # 300초를 기다리지 않고 위젯을 바로 다시 읽게 한다. 사람의 셸에서 부르면 앱이 받지 않지만 잔은 이미 적혔다
+    pocketop-ext refresh today || true ;;
+  today)
+    n=0
+    if [ -r "$glasses" ]; then n=$(grep -cx "$(date +%F)" "$glasses" || true); fi
+    if [ "$n" -ge "$goal" ]; then value=1 tone=ok; else value=$(printf '0.%03d' $((n * 1000 / goal))) tone=normal; fi
+    printf '{ "text": "%s/%s", "value": %s, "tone": "%s" }\n' "$n" "$goal" "$value" "$tone" ;;
+  *) echo 'usage: water-example add|today' >&2; exit 2 ;;
+esac
