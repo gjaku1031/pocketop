@@ -1,7 +1,7 @@
 #!/bin/bash
 # 카카오톡을 띄운다. 아직 없으면 카카오의 설치 창까지 데려간다: 받기 → 서명 확인 → 윈도우 환경 → 카카오의 설치 창.
 # 약관은 쓰는 사람이 그 창에서 읽고 답한다. 조용한 설치(/S)는 쓰지 않는다.
-#   kakaotalk          띄운다
+#   kakaotalk          띄운다. 이미 떠 있으면 창을 부른다
 #   kakaotalk setup    설치 파일을 새로 받아 설치 창을 다시 연다 (저절로 올라가다 고장 났을 때). 로그인과 대화는 남는다
 #   kakaotalk verify <파일>   그 파일이 카카오가 서명한 것인지만 본다
 set -uo pipefail
@@ -106,4 +106,4 @@ else
 fi
 finish; trap - EXIT
 exec 9>&-
-exec /opt/pocketop/bin/pocketop-wine run --korean --no-gpu "$folder" "$exe"
+exec /opt/pocketop/bin/pocketop-wine run --korean --no-gpu --tray "$folder" "$exe"

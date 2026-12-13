@@ -3,11 +3,13 @@
 
   pocketop-wine prepare [--korean] [--check] <폴더>                  윈도우 환경을 만들거나, Wine 의 판이 바뀌었으면 맞춘다. 맞으면 바로 끝난다.
                                                                      --check 를 주면 맞는지만 본다 (끝 코드 0 맞음 · 1 할 일 있음)
-  pocketop-wine run [--korean] [--no-gpu] <폴더> <프로그램> [인자…]  prepare 한 폴더에서 띄운다. 이 프로세스가 그 프로그램이 된다
+  pocketop-wine run [--korean] [--no-gpu] [--tray] <폴더> <프로그램> [인자…]
+                                                                     prepare 한 폴더에서 띄운다. 이 프로세스가 그 프로그램이 된다
   pocketop-wine stop <폴더>                                          그 폴더에서 도는 것을 모두 끝낸다
 
 --korean: 한국어 윈도우로 만들고, 한글이 들어가게 한다 (lib/hangul-keyboards.py). 글꼴 fonts-nanum 이 있어야 한다.
 --no-gpu: CPU 로 그린다.
+--tray: 프로그램의 트레이 아이콘을 KDE 의 트레이에 둔다 (lib/tray.py). 또 부르면 하나 더 띄우지 않고, 아이콘을 누른 것처럼 창을 부른다.
 """
 import filecmp
 import os
@@ -52,7 +54,7 @@ def settings(korean):
     """레지스트리에 넣을 것"""
     out = ["Windows Registry Editor Version 5.00", "",
            r"[HKEY_CURRENT_USER\Software\Wine\Drivers]", '"Graphics"="wayland"', "",
-           # Wayland 에서는 Wine 의 트레이가 작은 창으로 따로 떠 있다
+           # Wayland 에서는 Wine 의 트레이가 작은 창으로 따로 떠 있다: 끄고, 아이콘은 lib/tray.py 가 KDE 의 트레이에 둔다
            r"[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer]", '"NoTrayItemsDisplay"=dword:00000001', ""]
     if korean:
         out += [r"[HKEY_LOCAL_MACHINE\System\CurrentControlSet\Control\Nls\Language]", '"InstallLanguage"="0412"', '"Default"="0412"', "",
@@ -148,14 +150,15 @@ def stop(folder):
 
 def main(argv):
     do, rest, flags = (argv or [""])[0], argv[1:], set()
-    while rest and rest[0] in ("--korean", "--no-gpu", "--check"):
+    while rest and rest[0] in ("--korean", "--no-gpu", "--check", "--tray"):
         flags.add(rest.pop(0))
     if do not in ("prepare", "run", "stop") or len(rest) < (2 if do == "run" else 1):
         sys.stderr.write(__doc__)
         return 2
     folder = os.path.abspath(rest[0])
     if do == "run":
-        os.execvpe("wine", ["wine", *rest[1:]], environment(folder, flags))
+        command = ["python3", os.path.join(os.path.dirname(os.path.realpath(__file__)), "../lib/tray.py"), folder] if "--tray" in flags else ["wine"]
+        os.execvpe(command[0], command + rest[1:], environment(folder, flags))
     if do == "prepare":
         # 하다가 끝내라는 신호를 받으면 띄운 것까지 끝낸다. 다 했다는 표시가 없으므로 다음 prepare 가 이어서 맞춘다
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
