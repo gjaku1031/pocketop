@@ -382,6 +382,15 @@
 - 소켓을 쥔 프로세스가 있는지는 **데이터그램** 소켓으로 붙어 보면 안다: 없으면 `ECONNREFUSED`, 있으면 `EPROTOTYPE`. 스트림으로 붙어 보면 묶고 아직 `listen` 하지 않은 서버도 `ECONNREFUSED` 라 죽은 것과 구별되지 않는다.
 - 남은 것: 정적 Go 프로그램은 훅 대신 `gosys.c` 를 지나 아직 해시한 이름에 바로 묶는다. 거기서는 지우기도 해시한 이름에 닿지 않으므로, 긴 이름을 쓰는 Go 서버는 강제로 죽었을 때만이 아니라 얌전히 끝나도 파일이 남는다(코드로만 확인). `/tmp/.ctx_sock_*` 를 손으로 지워야 다시 열린다.
 
+<a id="f-168"></a>
+### F-168. 프롬프트와 파이썬의 현재 폴더가 폰의 긴 경로로 나온다
+- 증상: Konsole 의 프롬프트가 `~` 대신 `/data/user/0/…/files/linuxfs/home/ubuntu` 다. `env -u PWD bash -c pwd`, 파이썬의 `os.getcwd()` 도 같다 (v0.4.0 까지). 터미널이 `PWD` 를 넘기면 셸이 그 값을 믿어 드러나지 않는다.
+- 원인: 훅이 `realpath` 와 `/proc/self/cwd` 의 답에서는 rootfs 의 앞부분을 떼지만 `getcwd` 에서는 바인드한 폴더(`/sdcard` 등)만 바꿨다.
+- 대처: `getcwd`·`getwd`·`get_current_dir_name` 이 게스트 경로로 답한다 (`tools/hook-build/deck/getcwd.c`). 바인드한 폴더와 폰의 폴더(`/proc`)는 전과 같다.
+- **Bun 실행 파일(Claude Code)에는 긴 경로를 그대로 준다.** Claude Code 는 현재 폴더의 이름으로 지난 대화를 찾는다(`~/.claude/projects/<경로>`). 바꿔 보니 2.1.346 이 새 폴더를 만들어 지난 대화가 안 보인다. Claude 가 띄운 셸과 프로그램은 게스트 경로를 본다.
+- 긴 경로로 전에 만들어 둔 것은 계속 열린다 (git, venv, CMake 의 빌드 폴더로 확인). 다른 것 하나: 전에 만든 git worktree 를 이름으로 다루는 명령(`git worktree remove ../wt`)이 "is not a working tree" 다. `git worktree repair ../wt` 를 한 번 하면 된다.
+- 훅을 지나지 않는 시스템 콜로 물으면 여전히 긴 경로다. 정적 Go 프로그램은 `gosys.c` 가 게스트 경로로 바꾼다.
+
 ## 입력
 
 <a id="f-13"></a>

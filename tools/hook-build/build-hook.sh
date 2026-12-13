@@ -14,6 +14,7 @@
 #   deck/ghostty-pool.c 는 ghostty 1.3 이 머신에 처음 붙을 때 죽는 것(pocketop#150). 시험은 test/ghostty-pool-test.sh.
 #   deck/gettext.c 는 gettext 가 번역을 게스트에서 찾게 한다(pocketop#121). 시험은 test/gettext-test.sh.
 #   deck/long-sock.c 는 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다(pocketop#165). 시험은 test/long-sock-test.sh.
+#   deck/getcwd.c 는 현재 폴더를 게스트 경로로 답한다(pocketop#168). 시험은 test/getcwd-test.sh.
 #   deck/sysusers.c 는 systemd-sysusers 대신 게스트의 계정 만들기를 띄운다(pocketop#167). 시험은 test/sysusers-test.sh.
 set -euo pipefail
 dd=${1:?DroidDeck repo}; out=${2:?output .so}
