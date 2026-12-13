@@ -1,0 +1,29 @@
+# 맥 스타일 스타터가 더하는 KWin 기본값. 사용자의 ~/.config/kwinrc 에 같은 키가 있으면 그것이 이긴다.
+# ⌘ 만 눌렀다 떼어도 시작 메뉴를 열지 않는다
+[ModifierOnlyShortcuts]
+Meta=
+
+# 마우스를 흔들어도 커서가 커지지 않는다
+[Plugins]
+shakecursorEnabled=false
+
+# 화면 모서리와 가장자리에 마우스를 대도 아무 일이 없다 (9 = 없음). 창을 끌어 붙이는 것은 그대로다
+[ElectricBorders]
+Top=None
+TopRight=None
+Right=None
+BottomRight=None
+Bottom=None
+BottomLeft=None
+Left=None
+TopLeft=None
+
+[Effect-overview]
+BorderActivate=9
+BorderActivateAll=9
+BorderActivateClass=9
+
+[Effect-windowview]
+BorderActivate=9
+BorderActivateAll=9
+BorderActivateClass=9

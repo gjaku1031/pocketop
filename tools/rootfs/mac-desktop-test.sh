@@ -26,6 +26,10 @@ eq() { # eq <이름> <기대> <실제>
   if [[ $2 == "$3" ]]; then printf 'ok   %s\n' "$1"; else printf 'FAIL %s\n  기대: %q\n  실제: %q\n' "$1" "$2" "$3"; fail=1; fi
 }
 
+# 확장(extensions/, #145)에 같은 것이 있다: 예전 홈이 쓰는 앱 안의 것과 어긋나지 않게
+eq "확장 topbar-chips 의 위젯이 앱의 것과 같다" "" "$(diff -r "$plasmoid" "$root/extensions/topbar-chips/plasmoid" 2>&1)"
+eq "확장 starter-mac 의 테마가 앱의 것과 같다" "" "$(diff -r "$root/guest/rootfs/usr/share/plasma/desktoptheme/deck" "$root/extensions/starter-mac/theme" 2>&1)"
+
 id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["KPlugin"]["Id"])' "$plasmoid/metadata.json")
 eq "위젯 id = 폴더 이름" io.github.gjaku1031.pocketop.bar "$id"
 eq "배치 스크립트가 위젯 둘을 위 막대에 넣음" 2 "$(grep -c "addWidget(\"$id\")" "$layout")"

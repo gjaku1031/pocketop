@@ -297,8 +297,8 @@ class EngineTest(EngineBase):
                 self.same(m["id"])
 
     def test_installable_examples(self):
-        """깔 수 있는 예제 확장: 제 스크립트 그대로 깔고, 내놓은 명령을 사람의 셸에서 부르고, 지운다"""
-        paths = sorted(glob.glob(INSTALLABLE + "/*/extension.json"))
+        """깔 수 있는 예제 확장과 우리 확장: 제 스크립트 그대로 깔고, 내놓은 명령을 사람의 셸에서 부르고, 지운다"""
+        paths = sorted(glob.glob(INSTALLABLE + "/*/extension.json") + glob.glob(os.path.dirname(INSTALLABLE) + "/*/extension.json"))
         self.assertTrue(paths)
         for path in paths:
             m, b = load(path), os.path.dirname(path)
@@ -308,6 +308,8 @@ class EngineTest(EngineBase):
                 res = engine("install", b, "--digest", want, check=0)[1]["result"]
                 self.assertEqual([[], [], []], [res[k] for k in ("undeclaredFiles", "undeclaredPackages", "touched")], res)
                 for f in m["permissions"].get("files", []):
+                    if f.get("mode") == "restore":
+                        continue   # 데스크탑이 떠 있을 때만 바뀌는 파일 (starter-mac)
                     self.assertTrue(os.path.lexists(f["path"].replace("~", HOME, 1)), f)
                 for c in m.get("commands", []):
                     self.assertTrue(os.access("/opt/pocketop/bin/" + c, os.X_OK), c)

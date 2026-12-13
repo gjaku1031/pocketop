@@ -92,7 +92,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | `guest/rootfs/etc/droiddeck/` | DroidDeck `tools/ubuntu/proc/` (8개 모두 같음) | GPL-3.0 | 그대로 |
 | `guest/rootfs/usr/local/bin/sudo`, `pkexec` | DroidDeck `tools/ubuntu/overlay-runtime/`, 고침 | GPL-3.0 | 그대로 |
 | `guest/assets/linux/deck-desktop.sh` | DroidDeck 의 데스크탑 스크립트를 바탕으로 씀 | GPL-3.0 | 그대로 |
-| `guest/rootfs/usr/share/plasma/desktoptheme/deck/` | 패널 바탕(`panel-background.svg`)과 `colors` 는 KDE Breeze 것을 고침 | LGPL (파일 머리와 `metadata.json`) | 그대로 |
+| `guest/rootfs/usr/share/plasma/desktoptheme/deck/`, `extensions/starter-mac/theme/` (같은 것) | 패널 바탕(`panel-background.svg`)과 `colors` 는 KDE Breeze 것을 고침 | LGPL (파일 머리와 `metadata.json`) | 그대로 |
 | `guest/rootfs/usr/local/share/deck/desktop-overlay/` | DroidDeck 팩의 설정 두 개에서 모양을 Breeze Dark 로 바꿈 | GPL-3.0 | 그대로 |
 | `guest/rootfs/etc/apt/keyrings/packages.mozilla.org.asc` | Mozilla apt 저장소의 서명 공개키, `https://packages.mozilla.org/apt/repo-signing-key.gpg` (바이트 같음, 지문 `35BA A0B3 3E9E B396 F59C A838 C0BA 5CE6 DC63 15A3`) | 공개키라 따로 없음 | 그대로 |
 | 위젯·KWin 스크립트·그 밖의 `guest/` | 우리 것 | `metadata.json` 에 GPL-2.0-or-later, 나머지는 GPL-3.0 | 그대로 |

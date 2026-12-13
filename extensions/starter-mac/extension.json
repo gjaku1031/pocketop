@@ -1,0 +1,44 @@
+{
+  "$schema": "../schema/extension-v1.schema.json",
+  "apiVersion": 1,
+  "id": "starter-mac",
+  "name": { "en": "Mac-style starter", "ko": "맥 스타일 스타터" },
+  "summary": { "en": "A menu bar on top and a dock on the left", "ko": "위에는 메뉴 막대, 왼쪽에는 독" },
+  "description": {
+    "en": "Replaces the KDE panel with a menu bar (start menu, app menus, notifications, chips) and a dock that hides by itself. The icons pinned to your panel move to the dock. ⌘⌥D turns hiding on and off. Pressing ⌘ alone no longer opens the start menu, and the screen corners do nothing.\nThe layout is changed once. Anything you change afterwards stays. When you remove the starter, the panels go back to how they were before.",
+    "ko": "KDE 의 막대를 위 메뉴 막대(시작 메뉴, 앱의 메뉴, 알림, 칩)와 저절로 숨는 왼쪽 독으로 바꿉니다. 막대에 고정해 둔 아이콘은 독으로 옮깁니다. ⌘⌥D 로 독이 숨는 것을 켜고 끕니다. ⌘ 만 눌러도 시작 메뉴가 열리지 않고, 화면 모서리는 아무 일도 하지 않습니다.\n배치는 한 번만 바꿉니다. 그 뒤에 직접 바꾼 것은 그대로 둡니다. 지우면 막대가 깔기 전으로 돌아갑니다."
+  },
+  "icon": "nf:f108",
+  "author": { "name": "Pocketop maintainers" },
+  "version": "1.0.0",
+  "license": "GPL-3.0-only AND LGPL-2.0-or-later",
+  "minAppVersion": "0.3.0",
+  "platforms": ["arm64-v8a"],
+  "needs": { "ubuntu": "desktop" },
+  "permissions": {
+    "files": [
+      { "path": "~/.config/plasma-org.kde.plasma.desktop-appletsrc", "mode": "restore", "ifChanged": "restore" },
+      { "path": "~/.config/plasmashellrc", "mode": "restore", "ifChanged": "restore" },
+      { "path": "~/.config/plasmarc", "mode": "restore", "ifChanged": "restore" },
+      { "path": "~/.config/plasma-workspace/env/pocketop-starter-mac.sh" },
+      { "path": "~/.local/share/applications/pocketop-dock.desktop" },
+      { "path": "~/.local/share/plasma/desktoptheme/deck/" },
+      { "path": "/usr/local/share/pocketop-starter-mac/" }
+    ]
+  },
+  "depends": [{ "id": "topbar-chips", "version": "^1.0.0" }],
+  "conflicts": ["starter-windows"],
+  "settings": [
+    {
+      "id": "dock-autohide", "type": "toggle", "default": true,
+      "label": { "en": "Hide the dock", "ko": "독 자동 숨김" },
+      "sub": { "en": "Move the pointer to the left edge to show it", "ko": "마우스를 왼쪽 끝에 대면 나와요" },
+      "apply": ["starter-mac", "dock"]
+    }
+  ],
+  "startup": [{ "id": "layout", "cmd": ["starter-mac", "place"], "when": "desktop" }],
+  "install": "install.sh",
+  "uninstall": "uninstall.sh",
+  "reload": "reload.sh",
+  "commands": ["starter-mac"]
+}

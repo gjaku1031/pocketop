@@ -130,6 +130,10 @@ jobs:
       - name: 확장 manifest 검사 (스키마·예제)
         run: python3 tools/ci/ext-manifest-check.py --selftest
 
+      # 이 저장소가 내는 확장 (extensions/<이름>/). 진짜 Plasma 에 깔고 지우는 시험은 손으로: tools/rootfs/starter-test.sh
+      - name: 우리 확장의 manifest 검사
+        run: for m in extensions/*/extension.json; do python3 tools/ci/ext-manifest-check.py "${m%/*}" || exit 1; done
+
       # 확장 목록의 도구(#37, docs/adr/0042): 임시 저장소와 버릴 키로. 목록 검사·커뮤니티 색인 20초, 서명·올리기·키 준비 30초.
       # minisign 은 처음 한 번 받아 runner 사용자의 ~/.cache/pocketop 에 둔다. 목록 자체의 검사는 ext-index.yml
       - name: 확장 목록 도구 시험 (검사·색인)
