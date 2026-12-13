@@ -62,6 +62,7 @@ t_install() { run $T install ./install.sh && run $T install ./reload.sh; }
 t_remove() { run $T uninstall ./uninstall.sh
   rm -rf /root/.local/share/kwin/scripts/pocketop-desktop-terminal; rm -f /root/.local/share/applications/pocketop-terminal.desktop
   run $T uninstall ./reload.sh; }
+loaded() { qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded pocketop-desktop-terminal; }
 t_key() { key pocketop-terminal.desktop; }
 t_install; (run $T "" $T run > /out/terminal.log 2>&1 &)
 run $T "" $T setup
@@ -87,9 +88,12 @@ eq "꺼진 뒤 부르면 다시 뜨고, 처음 명령이 돈다" "a = b" "$(cat 
 eq "글꼴 크기" "font-size = 15" "$(grep font-size ~/.local/state/pocketop/ext/$T/ghostty.conf)"
 sleep 10; t_remove; sleep 14
 eq "켜진 채 지우기: 창·단축키·⌘V·바탕이 깔기 전으로" "a.other:up* /  / Meta+V / org.kde.image" "$(wins) / $(t_key) / $(paste_key) / $(wall)"
-eq "남은 것 없음" "false 0 0" "$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded pocketop-desktop-terminal) $(grep -c DeckDesktopTerm ~/.config/kglobalshortcutsrc) $(find ~/.local/state/pocketop/ext/$T -type f | wc -l)"
+eq "남은 것 없음" "false 0 0" "$(loaded) $(grep -c DeckDesktopTerm ~/.config/kglobalshortcutsrc) $(find ~/.local/state/pocketop/ext/$T -type f | wc -l)"
 t_install; run $T "" $T setup; sleep 14; eq "다시 깔기" "$ALT_T none org.kde.color 40,44,52" "$(t_key) $(paste_key) $(wall)"
-pkill ghostty; down; UP=0; t_remove; UP=1; up
+run $T update ./install.sh; run $T update ./reload.sh; a=$(loaded); run $T "" $T toggle
+pkill ghostty; down; up
+eq "올린 뒤에도, 다시 로그인해도 KWin 스크립트가 떠 있다" "true true $ALT_T" "$a $(loaded) $(t_key)"
+down; UP=0; t_remove; UP=1; up
 eq "꺼진 채 지우고 다시 켜기" " Meta+V org.kde.image 0" "$(t_key) $(paste_key) $(wall) $(grep -c DeckDesktopTerm ~/.config/kglobalshortcutsrc)"
 # 앱의 옛 손질이 있는 데스크탑
 mkdir -p /usr/local/lib/deck; printf '#!/bin/sh\n' > /usr/local/lib/deck/deck-desktop-term; chmod +x /usr/local/lib/deck/deck-desktop-term
@@ -98,6 +102,43 @@ t_install; run $T "" $T setup
 (run $T "" timeout 3 $T run > /dev/null 2>&1); sleep 1
 eq "옛 손질이 있으면: 창도 KWin 스크립트도 키도 더하지 않는다" "/no/none" "$(wins | grep -o deck.desktop-term)/$([ -e ~/.local/share/kwin/scripts/pocketop-desktop-terminal ] && echo yes || echo no)/$(grep -q X-KDE $APPS/pocketop-terminal.desktop && echo key || echo none)"
 t_remove; rm -f /root/.local/share/applications/deck-toggle-terminal.desktop /usr/local/lib/deck/deck-desktop-term
+
+# ---------- 2. 런처 ----------
+L=launcher ALT_1=134217777 ALT_F=134217798 ALT_COMMA=134217772 META_SPACE=268435488
+command_ $L
+l_install() { run $L install ./install.sh && run $L install ./reload.sh; sleep 3; }
+l_remove() { run $L uninstall ./uninstall.sh; run $L uninstall ./reload.sh; sleep 3; }
+l_set() { run $L "" env POCKETOP_SETTING="$1" POCKETOP_VALUE="$2" $L keys; sleep 3; }
+l_key() { key "pocketop-launcher-$1.desktop"; }
+press() { run $L "" $L press "$1"; }
+mv /opt/pocketop/bin/$T /tmp/   # 바탕 터미널 없이
+l_install
+eq "키: ⌘Space, Alt+1·T·F·,. 빈 칸은 없음" "$META_SPACE $ALT_1  $ALT_T $ALT_F $ALT_COMMA" "$(l_key search) $(l_key key-1) $(l_key key-2) $(l_key key-t) $(l_key key-f) $(l_key key-comma)"
+press key-f; until_ 20 has_win dolphin; eq "없으면 연다" "org.kde.dolphin:up*" "$(wins)"
+press key-f; eq "앞에 있으면 내린다" "org.kde.dolphin:down" "$(wins)"
+press key-comma; until_ 20 has_win systemsettings; press key-f; eq "뒤에 있으면 앞으로" "kdesystemsettings:up org.kde.dolphin:up*" "$(wins)"
+press key-comma; press key-comma; eq "실행 항목과 이름이 다른 창(시스템 설정)도 알아본다" "kdesystemsettings:down org.kde.dolphin:up*" "$(wins)"
+press key-t; until_ 20 has_win konsole; eq "바탕 터미널이 없으면 Konsole" 1 "$(wins | grep -c konsole:up)"
+a=$(LANG=ko_KR.UTF-8 python3 /ext/launcher/find-app.py "시스템 설정" | head -1)
+eq "한국어 이름, 일부만, 없는 앱" "systemsettings.desktop org.kde.konsole.desktop 1" "${a##*/} $(basename "$(python3 /ext/launcher/find-app.py konso | head -1)") $(python3 /ext/launcher/find-app.py 'no such app' > /dev/null; echo $?)"
+run $L "" $L search; until_ 10 pgrep -x krunner > /dev/null; sleep 2
+eq "⌘Space: KRunner 의 창" 1 "$(kjs 'workspace.stackingOrder.filter(w => w.resourceClass === "krunner").forEach(w => print("OUT", w.resourceClass));' | wc -l)"
+l_set key-f ""; a=$(l_key key-f); l_set key-f files; a="$a/$(l_key key-f)"; l_set search false
+eq "비우면 풀리고, 적으면 돌아온다. ⌘Space 끄기" "/$ALT_F/" "$a/$(l_key search)"
+l_remove; eq "지우면 풀린다" " / 0" "$(l_key key-1) $(l_key key-t)/ $(find $APPS -name 'pocketop-launcher-*' | wc -l)"
+# 바탕 터미널과 함께: 먼저 깐 것이 Alt+T 를 쥐고, 어느 쪽이든 바탕 터미널을 연다
+mv /tmp/$T /opt/pocketop/bin/
+t_install; run $T "" $T setup; l_install; sleep 2
+eq "바탕 터미널이 먼저면 런처는 Alt+T 를 놓지 않는다" "$ALT_T/" "$(t_key)/$(l_key key-t)"
+t_remove; run $L "" $L keys; sleep 3; a=$(l_key key-t); t_install; run $T "" $T setup; sleep 3
+eq "바탕 터미널이 없어지면 런처가 쥐고, 다시 깔아도 그대로" "$ALT_T/$ALT_T/" "$a/$(l_key key-t)/$(t_key)"
+pkill -x konsole; pkill -x dolphin; pkill -x systemsettings; sleep 1
+(run $T "" $T run > /dev/null 2>&1 &); until_ 20 has_win deck.desktop-term; (ghostty --gtk-single-instance=false --class=a.other > /dev/null 2>&1 &); until_ 15 has_win a.other
+press key-t; eq "런처의 Alt+T 가 바탕 터미널을 보인다" "a.other:down deck.desktop-term:up*" "$(wins)"
+t_remove; l_remove
+: > $APPS/deck-toggle-browser.desktop; l_install
+eq "옛 손질의 Alt+1·T·F·, 는 그대로 두고 ⌘Space 만" "$META_SPACE    " "$(l_key search) $(l_key key-1) $(l_key key-t) $(l_key key-f) $(l_key key-comma)"
+l_remove; rm -f /root/.local/share/applications/deck-toggle-browser.desktop
 
 echo "끝까지 돌았음"
 pkill -x plasmashell; pkill -x kwin_wayland

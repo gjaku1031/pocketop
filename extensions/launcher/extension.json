@@ -1,0 +1,219 @@
+{
+  "$schema": "../schema/extension-v1.schema.json",
+  "apiVersion": 1,
+  "id": "launcher",
+  "name": {
+    "en": "Launcher",
+    "ko": "런처"
+  },
+  "summary": {
+    "en": "⌘Space to search, Alt+key to open an app",
+    "ko": "⌘Space 로 찾고, Alt+키로 앱 열기"
+  },
+  "description": {
+    "en": "⌘Space opens the KDE search box (KRunner): apps, files, windows and commands.\nAlt+1 opens the browser, Alt+T the terminal, Alt+F files and Alt+, settings. If the app is already open it comes to the front, and if it's in front it's minimized. In the settings you can pair each key with another app: write its name as the start menu shows it, or leave it empty to turn the key off. Alt+2, Alt+3 and Alt+4 are free.\nA key that another extension or your older Pocketop desktop already uses stays with it.\nClaude Code started in a terminal or editor that was opened with these keys can't use Pocketop's tools (MCP), because extensions aren't allowed to. Open the app from the start menu or with ⌘Space when you need them.",
+    "ko": "⌘Space 는 KDE 의 검색창(KRunner)을 엽니다: 앱, 파일, 창, 명령을 찾습니다.\nAlt+1 은 브라우저, Alt+T 는 터미널, Alt+F 는 파일, Alt+, 는 설정을 엽니다. 이미 떠 있으면 앞으로 오고, 앞에 있으면 내려갑니다. 설정에서 키마다 다른 앱을 짝지을 수 있습니다: 시작 메뉴에 보이는 이름을 적고, 비우면 그 키를 끕니다. Alt+2·3·4 는 비어 있습니다.\n다른 확장이나 예전 Pocketop 데스크탑이 이미 쓰는 키는 그대로 둡니다.\n이 키로 연 터미널이나 편집기에서 띄운 Claude Code 는 Pocketop 의 도구(MCP)를 쓰지 못합니다. 확장이 띄운 프로그램에는 막혀 있습니다. 필요하면 시작 메뉴나 ⌘Space 로 여세요."
+  },
+  "icon": "nf:f002",
+  "author": {
+    "name": "Pocketop maintainers"
+  },
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
+  "minAppVersion": "0.3.0",
+  "platforms": [
+    "arm64-v8a"
+  ],
+  "needs": {
+    "ubuntu": "desktop"
+  },
+  "permissions": {
+    "files": [
+      {
+        "path": "~/.local/share/applications/pocketop-launcher-search.desktop"
+      },
+      {
+        "path": "~/.local/share/applications/pocketop-launcher-key-1.desktop"
+      },
+      {
+        "path": "~/.local/share/applications/pocketop-launcher-key-2.desktop"
+      },
+      {
+        "path": "~/.local/share/applications/pocketop-launcher-key-3.desktop"
+      },
+      {
+        "path": "~/.local/share/applications/pocketop-launcher-key-4.desktop"
+      },
+      {
+        "path": "~/.local/share/applications/pocketop-launcher-key-t.desktop"
+      },
+      {
+        "path": "~/.local/share/applications/pocketop-launcher-key-f.desktop"
+      },
+      {
+        "path": "~/.local/share/applications/pocketop-launcher-key-comma.desktop"
+      }
+    ]
+  },
+  "settings": [
+    {
+      "id": "search",
+      "type": "toggle",
+      "default": true,
+      "label": {
+        "en": "⌘Space to search",
+        "ko": "⌘Space 로 검색"
+      },
+      "sub": {
+        "en": "Opens the KDE search box",
+        "ko": "KDE 의 검색창을 열어요"
+      },
+      "apply": [
+        "launcher",
+        "keys"
+      ]
+    },
+    {
+      "id": "key-1",
+      "type": "text",
+      "default": "browser",
+      "maxLength": 80,
+      "label": {
+        "en": "Alt+1",
+        "ko": "Alt+1"
+      },
+      "sub": {
+        "en": "browser, terminal, files, settings or an app",
+        "ko": "browser·terminal·files·settings 나 앱 이름"
+      },
+      "apply": [
+        "launcher",
+        "keys"
+      ]
+    },
+    {
+      "id": "key-2",
+      "type": "text",
+      "default": "",
+      "maxLength": 80,
+      "label": {
+        "en": "Alt+2",
+        "ko": "Alt+2"
+      },
+      "sub": {
+        "en": "browser, terminal, files, settings or an app",
+        "ko": "browser·terminal·files·settings 나 앱 이름"
+      },
+      "apply": [
+        "launcher",
+        "keys"
+      ]
+    },
+    {
+      "id": "key-3",
+      "type": "text",
+      "default": "",
+      "maxLength": 80,
+      "label": {
+        "en": "Alt+3",
+        "ko": "Alt+3"
+      },
+      "sub": {
+        "en": "browser, terminal, files, settings or an app",
+        "ko": "browser·terminal·files·settings 나 앱 이름"
+      },
+      "apply": [
+        "launcher",
+        "keys"
+      ]
+    },
+    {
+      "id": "key-4",
+      "type": "text",
+      "default": "",
+      "maxLength": 80,
+      "label": {
+        "en": "Alt+4",
+        "ko": "Alt+4"
+      },
+      "sub": {
+        "en": "browser, terminal, files, settings or an app",
+        "ko": "browser·terminal·files·settings 나 앱 이름"
+      },
+      "apply": [
+        "launcher",
+        "keys"
+      ]
+    },
+    {
+      "id": "key-t",
+      "type": "text",
+      "default": "terminal",
+      "maxLength": 80,
+      "label": {
+        "en": "Alt+T",
+        "ko": "Alt+T"
+      },
+      "sub": {
+        "en": "browser, terminal, files, settings or an app",
+        "ko": "browser·terminal·files·settings 나 앱 이름"
+      },
+      "apply": [
+        "launcher",
+        "keys"
+      ]
+    },
+    {
+      "id": "key-f",
+      "type": "text",
+      "default": "files",
+      "maxLength": 80,
+      "label": {
+        "en": "Alt+F",
+        "ko": "Alt+F"
+      },
+      "sub": {
+        "en": "browser, terminal, files, settings or an app",
+        "ko": "browser·terminal·files·settings 나 앱 이름"
+      },
+      "apply": [
+        "launcher",
+        "keys"
+      ]
+    },
+    {
+      "id": "key-comma",
+      "type": "text",
+      "default": "settings",
+      "maxLength": 80,
+      "label": {
+        "en": "Alt+,",
+        "ko": "Alt+,"
+      },
+      "sub": {
+        "en": "browser, terminal, files, settings or an app",
+        "ko": "browser·terminal·files·settings 나 앱 이름"
+      },
+      "apply": [
+        "launcher",
+        "keys"
+      ]
+    }
+  ],
+  "startup": [
+    {
+      "id": "keys",
+      "cmd": [
+        "launcher",
+        "keys"
+      ],
+      "when": "desktop"
+    }
+  ],
+  "install": "install.sh",
+  "uninstall": "uninstall.sh",
+  "reload": "reload.sh",
+  "commands": [
+    "launcher"
+  ]
+}
