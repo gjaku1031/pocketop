@@ -89,6 +89,12 @@ class FirstValuesTest {
         assertEquals("on", streaming());
     }
 
+    @Test void 오른쪽_칸을_끈_적이_있으면_그때의_자리에도_적는다() {
+        stored.put(DeckSettings.HOME_TILES_WIDE, "ubuntu,phoneterm,notices,settings,deckquit,market,a/1");
+        decide(true);
+        assertEquals("ubuntu,phoneterm,notices,settings,deckquit,market,a/1,moonlight", stored.get(DeckSettings.HOME_TILES_WIDE));
+    }
+
     @Test void 옮겨_둔_게임_스트리밍_타일은_그_자리다() {
         stored.put(DeckSettings.HOME_TILES, "moonlight,ubuntu,monitor,notices,market,settings,deckquit,,phoneterm");
         decide(true);
@@ -110,9 +116,11 @@ class FirstValuesTest {
     }
 
     @Test void 설정_가져오기는_켬과_끔만_받는다() {
-        assertEquals(String.class, DeckSettings.IMPORT_RULE.type("deck", DeckSettings.GAME_STREAMING));
-        assertTrue(DeckSettings.IMPORT_RULE.valid("deck", DeckSettings.GAME_STREAMING, "off"));
-        assertFalse(DeckSettings.IMPORT_RULE.valid("deck", DeckSettings.GAME_STREAMING, "maybe"));
+        for (String key : List.of(DeckSettings.GAME_STREAMING, DeckSettings.SIDE_COLUMN)) {
+            assertEquals(String.class, DeckSettings.IMPORT_RULE.type("deck", key));
+            assertTrue(DeckSettings.IMPORT_RULE.valid("deck", key, "off"));
+            assertFalse(DeckSettings.IMPORT_RULE.valid("deck", key, "maybe"));
+        }
     }
 
     @Test void 설정_가져오기는_읽을_수_있는_배치만_받는다() {

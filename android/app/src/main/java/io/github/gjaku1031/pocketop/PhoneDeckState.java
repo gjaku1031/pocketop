@@ -78,6 +78,8 @@ final class PhoneDeckState {
     final MonitorSummary monitor;
     /** 무선 디버깅이 켜져 있음 (#499, 홈 타일 부제·흐림) */
     final boolean wireless;
+    /** 오른쪽 칸을 보인다 (#140). 아래 두 자리는 이에 맞는 것이다 ({@code HomeSlots.Area.when}) */
+    final boolean side;
     /** 저장된 홈 타일의 자리 ({@link io.github.gjaku1031.pocketop.settings.HomeSlots}, #27). 비었으면 처음 배치 */
     final String homeTiles;
     /** 저장된 데스크탑 페이지 타일의 자리 (#129) */
@@ -108,6 +110,7 @@ final class PhoneDeckState {
         cams = b.cams;
         monitor = b.monitor;
         wireless = b.wireless;
+        side = b.side;
         homeTiles = b.homeTiles;
         desktopTiles = b.desktopTiles;
         notices = b.notices;
@@ -142,6 +145,7 @@ final class PhoneDeckState {
         b.desktopInstalled = desktopInstalled; b.desktopFailed = desktopFailed; b.audioTarget = audioTarget; b.audioNow = audioNow; b.outputs = new ArrayList<>(outputs);
         b.micKey = micKey; b.cameraKey = cameraKey; b.orientation = orientation; b.mics = mics; b.cams = cams; b.monitor = monitor;
         b.wireless = wireless;
+        b.side = side;
         b.homeTiles = homeTiles;
         b.desktopTiles = desktopTiles;
         b.notices = notices;
@@ -164,7 +168,7 @@ final class PhoneDeckState {
         List<MicChoice.Entry> mics;
         List<CameraList.Entry> cams;
         MonitorSummary monitor = MonitorSummary.NONE;
-        boolean wireless = true;
+        boolean wireless = true, side = true;
         String homeTiles = "", desktopTiles = "";
         NoticeBoard notices = NoticeBoard.NONE;
         MarketDesk.State market = MarketDesk.State.NONE;
@@ -182,6 +186,7 @@ final class PhoneDeckState {
         Builder camera(String key, String orient, List<CameraList.Entry> list) { cameraKey = key; orientation = orient; cams = list; return this; }
         Builder monitor(MonitorSummary m) { monitor = m; return this; }
         Builder wireless(boolean on) { wireless = on; return this; }
+        Builder side(boolean on) { side = on; return this; }
         Builder homeTiles(String saved) { homeTiles = saved; return this; }
         Builder desktopTiles(String saved) { desktopTiles = saved; return this; }
         Builder notices(NoticeBoard n) { notices = n; return this; }

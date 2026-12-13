@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.widget;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 /** 앱의 기본 위젯 (결정 23). 값은 앱에 든 원천이 낸다 */
@@ -16,7 +18,30 @@ public final class BuiltinWidgets {
             side("usage", Widget.Shape.BARS, PHONE_USAGE),
             side("usage-detail", Widget.Shape.LIST, PHONE_USAGE));
 
+    /**
+     * 오른쪽 칸을 껐을 때만 있는 머리줄의 시계와 배터리 (#140). 전체 화면이라 안드로이드의 상태 줄이 안 보인다. 오른쪽 칸의 것과 다른 위젯이다:
+     * 여기서 꺼도 칸을 다시 켜면 앞의 모습 그대로다
+     */
+    public static final List<Widget> WITHOUT_SIDE = List.of(
+            new Widget(OWNER + "top-clock", Widget.Slot.DECK_TOP, Widget.Shape.TEXT, null, new Widget.Builtin(CLOCK)),
+            new Widget(OWNER + "top-battery", Widget.Slot.DECK_TOP, Widget.Shape.BATTERY, null, new Widget.Builtin(BATTERY)));
+
     private BuiltinWidgets() { }
+
+    /**
+     * 지금 놓을 수 있는 위젯 모두. 오른쪽 칸을 껐으면 그 칸의 위젯은 없다: 그리지도 값을 재지도 않는다 (#140)
+     *
+     * @param side 오른쪽 칸을 보인다
+     * @param more 앱의 것이 아닌 위젯
+     */
+    public static List<Widget> offered(boolean side, Collection<Widget> more) {
+        List<Widget> all = new ArrayList<>(ALL);
+        all.addAll(more);
+        if (side) return all;
+        all.removeIf(w -> w.slot() == Widget.Slot.DECK_SIDE);
+        all.addAll(WITHOUT_SIDE);
+        return all;
+    }
 
     private static Widget side(String name, Widget.Shape shape, String source) {
         return new Widget(OWNER + name, Widget.Slot.DECK_SIDE, shape, null, new Widget.Builtin(source));

@@ -64,8 +64,11 @@
     <string name="widget_stopped">멈춤 · 누르면 다시</string>
     <!-- 위젯 배치 화면 (#120) -->
     <string name="widgets_title">위젯 배치</string>
-    <string name="widgets_sub">폰 화면에 보일 위젯과 차례</string>
+    <string name="widgets_sub">폰 화면에 보일 위젯과 차례, 오른쪽 칸 끄기</string>
     <string name="widgets_side">오른쪽 칸</string>
+    <string name="widgets_side_show">오른쪽 칸 보이기</string>
+    <string name="widgets_side_on">끄면 왼쪽이 화면 전체를 쓰고, 타일이 한 줄에 더 들어가요</string>
+    <string name="widgets_side_off">켜면 보던 위젯과 타일 자리가 그대로 돌아와요. 꺼 둔 동안 이 칸의 위젯은 쉬어요</string>
     <string name="widgets_top">머리줄 오른쪽 끝</string>
     <string name="widgets_top_note">머리줄의 경고와 알림 글은 위젯이 아니라서 끌 수 없어요</string>
     <string name="widgets_top_empty">여기에 놓을 위젯이 없어요. 위젯이 든 확장을 설치하면 나와요</string>

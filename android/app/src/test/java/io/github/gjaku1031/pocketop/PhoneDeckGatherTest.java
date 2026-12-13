@@ -43,7 +43,7 @@ class PhoneDeckGatherTest {
     private final Fake<Object> toasts = new Fake<>(null);
     private final Fake<MonitorApp> app = new Fake<>(MonitorApp.DESKTOP);
     private final Fake<Boolean> desktopFailed = new Fake<>(false);
-    private final Fake<PhoneDeckGather.Settings> settings = new Fake<>(new PhoneDeckGather.Settings("builtin", "front", "landscape", 120, "", ""));
+    private final Fake<PhoneDeckGather.Settings> settings = new Fake<>(new PhoneDeckGather.Settings("builtin", "front", "landscape", 120, "", "", true));
     private final Fake<PhoneDeckGather.Audio> audio = new Fake<>(new PhoneDeckGather.Audio("auto", null, List.of()));
     private final Fake<List<io.github.gjaku1031.pocketop.media.MicChoice.Entry>> mics = new Fake<>(List.of());
     private final Fake<List<io.github.gjaku1031.pocketop.camera.CameraList.Entry>> cams = new Fake<>(List.of());
@@ -182,7 +182,7 @@ class PhoneDeckGatherTest {
         assertEquals(new MonitorSummary(null, 0, 0, 0, List.of(), 120, "모니터 깨어나는 중"), g.state().monitor);
         display.set(new PhoneDeckGather.Display("DELL S2725DC", 2560, 1440, List.of(60, 120)));
         hz.set(119.998);
-        settings.set(new PhoneDeckGather.Settings("builtin", "front", "landscape", 60, "", ""));
+        settings.set(new PhoneDeckGather.Settings("builtin", "front", "landscape", 60, "", "", true));
         g.monitorProblem(null);
         assertEquals(new MonitorSummary("DELL S2725DC", 2560, 1440, 119.998, List.of(60, 120), 60, null), g.monitor());
         assertEquals(g.monitor(), g.state().monitor, "묶음과 같은 요약 (주사율 창도 묶음을 거친다)");

@@ -54,6 +54,8 @@ public class TileGrid extends View {
     private Listener listener;
     /** null 이면 타일을 옮길 수 없는 격자 */
     private Mover mover;
+    /** 폰 덱의 오른쪽 칸을 껐다 (#140) */
+    private boolean wide;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), icon = new Paint(Paint.ANTI_ALIAS_FLAG),
             label = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<RectF> rects = new ArrayList<>();
@@ -77,6 +79,13 @@ public class TileGrid extends View {
 
     public void setListener(Listener l) { listener = l; }
     public void setMover(Mover m) { mover = m; }
+    /** 폰 덱의 오른쪽 칸을 껐으면 참: 타일의 크기는 그대로 두고 한 줄에 더 놓는다 */
+    public void setWide(boolean w) {
+        if (wide == w) return;
+        wide = w;
+        layoutTiles();
+        invalidate();
+    }
     /** 새 타일. 크기를 알면 자리도 바로 다시 잡는다: 다시 그리기 직후의 누름이 옛 자리(또는 빈 자리)에 맞지 않게 */
     public void set(List<Tile> t) { tiles.clear(); tiles.addAll(t); touch.tiles(ids()); layoutTiles(); requestLayout(); invalidate(); }
 
@@ -110,7 +119,14 @@ public class TileGrid extends View {
 
     private void layoutTiles() {
         rects.clear();
-        cells = TileLayout.place(tiles.size(), getWidth(), getHeight(), HomeSlots.COLUMNS, HomeSlots.ROWS);
+        int w = getWidth(), h = getHeight();
+        if (mover != null) {
+            int last = tiles.size();
+            while (last > 0 && tiles.get(last - 1).isBlank()) last--;
+            tiles.subList(last, tiles.size()).clear();
+            for (int n = TileLayout.cells(last, TileLayout.columns(w, h, HomeSlots.COLUMNS, HomeSlots.ROWS, wide), HomeSlots.ROWS); last < n; last++) tiles.add(Tile.blank());
+        }
+        cells = TileLayout.place(tiles.size(), w, h, HomeSlots.COLUMNS, HomeSlots.ROWS, wide);
         for (float[] r : cells)
             rects.add(new RectF(r[0], r[1], r[0] + r[2], r[1] + r[2]));
     }

@@ -180,7 +180,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 **클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다.
 
-**위젯** (`widget/`, [규격](extension-spec.md) 3.6, [ADR-0045](adr/0045-widgets-engine-parts-and-layout.md)): 폰 덱 오른쪽 칸과 머리줄 끝의 값. 앱의 것과 확장의 것이 같은 선언(`Widget`)이다.
+**위젯** (`widget/`, [규격](extension-spec.md) 3.6, [ADR-0045](adr/0045-widgets-engine-parts-and-layout.md)): 폰 덱 오른쪽 칸과 머리줄 끝의 값. 앱의 것과 확장의 것이 같은 선언(`Widget`)이다. 오른쪽 칸을 끄면(`DeckSettings.SIDE_COLUMN`) 그 칸의 위젯은 엔진에 넘어가지 않고, 타일 격자가 화면 전체를 쓴다(`TileLayout`, 자리는 `HomeSlots.Area` 의 다른 열쇠).
 
 ```
 DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets ─▶ WidgetRows ─▶ 뷰 (TextView · UsageView · GraphView · BatteryView)

@@ -6,26 +6,26 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 폰 덱 타일의 자리 (#27, 결정 58·84): 칸 번호 → 타일 id. 홈과 타일이 정해진 페이지({@link Area})가
- * 같은 규칙을 쓴다 (#129). 칸은 왼쪽 위부터 한 줄에 {@link #COLUMNS} 개씩 센다. 빈칸도 자리라서, 타일 하나가 생기거나 빠져도 나머지는 움직이지 않는다.
+ * 같은 규칙을 쓴다 (#129). 칸은 왼쪽 위부터 센다. 한 줄에 몇인지는 폰 덱 오른쪽 칸을 보일 때 {@link #COLUMNS}, 끄면 화면 폭이 정하고({@code ui.TileLayout}),
+ * 자리도 따로 기억한다 (#140). 빈칸도 자리라서, 타일 하나가 생기거나 빠져도 나머지는 움직이지 않는다.
  * <ul>
  * <li>지금 없는 타일(아직 없는 마켓, 지운 확장, 새 판이 더한 것을 옛 판이 읽을 때)도 자리를 쥐고 있고 화면에는 빈칸으로 보인다.
  *     돌아오면 그 자리에 다시 선다. 그 칸에 다른 타일을 놓으면 없는 타일의 자리는 놓은 타일이 있던 칸으로 간다.</li>
- * <li>처음 보는 타일은 셋째 줄부터 첫 빈칸에 선다 (확장 규격 3.5).</li>
+ * <li>처음 보는 타일은 셋째 줄부터 첫 빈칸에 선다. 오른쪽 칸을 껐으면 처음 배치의 타일 수만큼 지난 첫 빈칸이다 (확장 규격 3.5).</li>
  * </ul>
  * 저장하는 글({@link Area#key})은 칸 차례로 id 를 쉼표로 이은 것이고 빈칸은 빈 글이다. 값은 바꾸지 않고 새로 만든다.
  * 확장 타일(#40)은 깔 때 {@link #with} 한 것을 저장해야 한다: 저장하지 않으면 앞서 붙은 확장을 지울 때 뒤의 것이 당겨진다.
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
 public final class HomeSlots {
-    /** 한 줄의 타일 수 (결정 58). 타일이 있는 페이지는 목록이어도 모두 이 수다 (#129) */
+    /** 오른쪽 칸을 보일 때 한 줄의 타일 수 (결정 58). 타일이 있는 페이지는 목록이어도 모두 이 수다 (#129) */
     public static final int COLUMNS = 4;
     /** 타일이 적어도 보이는 줄 수: 끌어다 놓을 빈칸이 늘 있게 */
     public static final int ROWS = 3;
-    /** 처음 보는 타일이 설 수 있는 첫 칸 (셋째 줄) */
-    private static final int FREE = 2 * COLUMNS;
     /** 읽을 수 있는 칸 수의 한도 (손으로 고친 글 막기) */
     private static final int MAX = 400;
 
@@ -38,13 +38,30 @@ public final class HomeSlots {
 
     /** 타일이 정해진 페이지: 자리를 저장하는 설정과 처음 배치. 개수가 바뀌는 목록(마이크·카메라)은 자리를 기억하지 않아 여기에 없다 */
     public enum Area {
-        HOME(DeckSettings.HOME_TILES, FIRST),
-        DESKTOP(DeckSettings.DESKTOP_PAGE_TILES, List.of("home", "mouse", "keyboard", "audio", "mic", "camera", "desktopquit"));
+        HOME(DeckSettings.HOME_TILES, FIRST, 2 * COLUMNS),
+        DESKTOP(DeckSettings.DESKTOP_PAGE_TILES, List.of("home", "mouse", "keyboard", "audio", "mic", "camera", "desktopquit"), 2 * COLUMNS),
+        /** 오른쪽 칸을 껐을 때의 홈과 데스크탑 페이지 (#140). 저장된 것은 처음 끌 때 생긴다 ({@link #filled}) */
+        HOME_WIDE(DeckSettings.HOME_TILES_WIDE, HOME), DESKTOP_WIDE(DeckSettings.DESKTOP_PAGE_TILES_WIDE, DESKTOP);
 
         public final String key;
         private final List<String> first;
+        /** 처음 보는 타일이 설 수 있는 첫 칸 */
+        private final int free;
 
-        Area(String key, List<String> first) { this.key = key; this.first = first; }
+        Area(String key, List<String> first, int free) { this.key = key; this.first = first; this.free = free; }
+
+        /** 한 줄에 몇인지 모르므로 빈칸 없이 채우고, 처음 보는 타일은 앱의 타일들 뒤에 세운다 */
+        Area(String key, Area side) {
+            this.key = key;
+            first = side.first.stream().filter(id -> !id.isEmpty()).collect(Collectors.toList());
+            free = first.size();
+        }
+
+        /** 홈이나 데스크탑 페이지의 지금 쓸 자리. side = 오른쪽 칸을 보인다 */
+        public Area when(boolean side) {
+            boolean home = this == HOME || this == HOME_WIDE;
+            return side ? home ? HOME : DESKTOP : home ? HOME_WIDE : DESKTOP_WIDE;
+        }
     }
 
     private final Area area;
@@ -64,11 +81,14 @@ public final class HomeSlots {
         for (int i = 0; i < first.size(); i++) {
             String id = first.get(i);
             if (id.isEmpty() || s.contains(id)) continue;
-            if (i < s.size() && !s.get(i).isEmpty()) add(s, id);
+            if (i < s.size() && !s.get(i).isEmpty()) add(s, id, area.free);
             else put(s, i, id);
         }
         return new HomeSlots(area, s);
     }
+
+    /** 이 차례대로 빈칸 없이 채운 배치 (오른쪽 칸을 처음 끌 때) */
+    public static HomeSlots filled(Area area, Collection<String> ids) { return new HomeSlots(area, List.copyOf(ids)); }
 
     /** 저장할 수 있는 꼴: 칸이 한도 안이고 id 가 겹치지 않는다 */
     public static boolean valid(String saved) {
@@ -84,7 +104,7 @@ public final class HomeSlots {
     /** 이 타일들이 모두 자리를 가진 배치. 이미 자리가 있는 것은 그대로다 */
     public HomeSlots with(Collection<String> ids) {
         List<String> s = new ArrayList<>(slots);
-        for (String id : ids) if (!s.contains(id)) add(s, id);
+        for (String id : ids) if (!s.contains(id)) add(s, id, area.free);
         return new HomeSlots(area, s);
     }
 
@@ -99,20 +119,16 @@ public final class HomeSlots {
         return new HomeSlots(area, s);
     }
 
-    /** 화면에 보일 칸: 지금 있는 타일의 id, 없으면 빈 글. 줄을 꽉 채우고 적어도 {@link #ROWS} 줄이다. ids 는 모두 자리가 있어야 한다 ({@link #with}) */
+    /** 화면에 보일 칸: 지금 있는 타일의 id, 없으면 빈 글. 마지막 타일까지다: 그 뒤의 빈칸은 한 줄에 몇인지 아는 {@code ui.TileGrid} 가 채운다. ids 는 모두 자리가 있어야 한다 ({@link #with}) */
     public List<String> cells(Collection<String> ids) {
         List<String> out = new ArrayList<>();
-        int last = ROWS * COLUMNS - 1;
-        for (int i = 0; i < slots.size(); i++) if (ids.contains(slots.get(i))) last = Math.max(last, i);
-        for (int i = 0; i < (last / COLUMNS + 1) * COLUMNS; i++) {
-            String id = i < slots.size() ? slots.get(i) : "";
-            out.add(ids.contains(id) ? id : "");
-        }
+        for (String id : slots) out.add(ids.contains(id) ? id : "");
+        while (!out.isEmpty() && out.get(out.size() - 1).isEmpty()) out.remove(out.size() - 1);
         return out;
     }
 
-    private static void add(List<String> s, String id) {
-        int i = FREE;
+    private static void add(List<String> s, String id, int free) {
+        int i = free;
         while (i < s.size() && !s.get(i).isEmpty()) i++;
         put(s, i, id);
     }

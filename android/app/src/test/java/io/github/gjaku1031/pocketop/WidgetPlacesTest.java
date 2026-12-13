@@ -1,8 +1,11 @@
 package io.github.gjaku1031.pocketop;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
 import io.github.gjaku1031.pocketop.widget.Widget;
@@ -12,7 +15,6 @@ import io.github.gjaku1031.pocketop.widget.WidgetValue;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -24,10 +26,10 @@ class WidgetPlacesTest {
         return new Widget(id, slot, Widget.Shape.TEXT, label, new Widget.Command(List.of("x"), 5, Map.of()));
     }
 
-    private static List<WidgetPlaces.Place> places(List<WidgetEngine.Shown> shown, Widget... more) {
-        List<Widget> all = new ArrayList<>(BuiltinWidgets.ALL);
-        all.addAll(List.of(more));
-        return WidgetPlaces.of(WidgetLayout.FIRST, all, shown, Map.of("example.a", "디스크 보기"));
+    private static List<WidgetPlaces.Place> places(List<WidgetEngine.Shown> shown, Widget... more) { return places(true, shown, more); }
+
+    private static List<WidgetPlaces.Place> places(boolean column, List<WidgetEngine.Shown> shown, Widget... more) {
+        return WidgetPlaces.of(column, WidgetLayout.FIRST, BuiltinWidgets.offered(column, List.of(more)), shown, Map.of("example.a", "디스크 보기"));
     }
 
     @Test void 앱의_위젯은_모두_이름이_있고_끝에서는_더_못_옮긴다() {
@@ -45,6 +47,20 @@ class WidgetPlacesTest {
         assertNull(top.empty());
         assertEquals(1, top.rows().size());
         assertNotNull(top.note());
+    }
+
+    @Test void 오른쪽_칸은_칸째로_끄고_끄면_머리줄에_시계와_배터리가_온다() {
+        WidgetPlaces.Place side = places(List.of()).get(0);
+        assertEquals("오른쪽 칸 보이기", side.toggle().name());
+        assertTrue(side.toggle().on());
+        assertNull(places(List.of()).get(1).toggle(), "머리줄은 끌 수 없다");
+        List<WidgetPlaces.Place> off = places(false, List.of(), ext("example.a/disk", Widget.Slot.DECK_SIDE, null), ext("example.a/one", Widget.Slot.DECK_TOP, "하나"));
+        assertFalse(off.get(0).toggle().on());
+        assertNotEquals(side.toggle().sub(), off.get(0).toggle().sub());
+        assertEquals(List.of(), off.get(0).rows());
+        assertEquals(List.of("하나", "시계", "배터리"), off.get(1).rows().stream().map(WidgetPlaces.Row::name).toList());
+        assertTrue(off.get(1).rows().stream().allMatch(WidgetPlaces.Row::on));
+        assertNull(off.get(1).empty());
     }
 
     @Test void 확장의_위젯은_누구_것인지_보인다() {

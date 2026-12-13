@@ -92,14 +92,14 @@ final class PhoneDeckTiles {
 
     /** 묶음 하나로 모든 페이지의 타일을 짓는다 */
     static Tiles tiles(PhoneDeckState s) {
-        return new Tiles(placed(HomeSlots.Area.HOME, s.homeTiles, availableHomeTiles(s)),
-                placed(HomeSlots.Area.DESKTOP, s.desktopTiles, desktopTiles(s)),
+        return new Tiles(placed(HomeSlots.Area.HOME.when(s.side), s.homeTiles, availableHomeTiles(s)),
+                placed(HomeSlots.Area.DESKTOP.when(s.side), s.desktopTiles, desktopTiles(s)),
                 s.mics == null ? null : micTiles(s.mics, s.micKey),
                 s.cams == null ? null : cameraTiles(s.cams, s.cameraKey, s.orientation));
     }
 
     /**
-     * 지금 있는 타일을 저장된 자리에 놓고 나머지 칸은 빈칸으로 (#27, 결정 58). 처음 배치와 자리 규칙은 {@link HomeSlots}
+     * 지금 있는 타일을 저장된 자리에 놓고 그 사이의 칸은 빈칸으로 (#27, 결정 58). 처음 배치와 자리 규칙은 {@link HomeSlots}
      */
     private static List<TileGrid.Tile> placed(HomeSlots.Area area, String saved, List<TileGrid.Tile> available) {
         java.util.Map<String, TileGrid.Tile> now = new java.util.LinkedHashMap<>();
@@ -111,9 +111,16 @@ final class PhoneDeckTiles {
 
     /** 그린 타일 하나를 to 칸으로 옮긴 뒤 저장할 글 */
     static String moved(HomeSlots.Area area, String saved, List<TileGrid.Tile> shown, String id, int to) {
+        return HomeSlots.of(area, saved).with(ids(shown)).move(id, to).save();
+    }
+
+    /** 그린 타일을 그 차례대로 빈칸 없이 채운 자리 (오른쪽 칸을 처음 끌 때, #140) */
+    static String filled(HomeSlots.Area area, List<TileGrid.Tile> shown) { return HomeSlots.filled(area, ids(shown)).save(); }
+
+    private static List<String> ids(List<TileGrid.Tile> shown) {
         List<String> ids = new ArrayList<>();
         for (TileGrid.Tile t : shown) if (!t.isBlank()) ids.add(t.id);
-        return HomeSlots.of(area, saved).with(ids).move(id, to).save();
+        return ids;
     }
 
     /**

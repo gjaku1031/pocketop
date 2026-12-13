@@ -179,7 +179,7 @@ class SettingsFileTest {
     @Test
     void 타일의_자리도_옮기고_꼴이_틀리면_버린다() {
         for (HomeSlots.Area a : HomeSlots.Area.values()) {
-            String moved = HomeSlots.of(a, "").move(a == HomeSlots.Area.HOME ? "ubuntu" : "mouse", 3).save();
+            String moved = HomeSlots.of(a, "").move(a.when(true) == HomeSlots.Area.HOME ? "ubuntu" : "mouse", 3).save();
             assertEquals(Map.of(a.key, moved),
                     SettingsFile.check(deck(a.key, moved), new LinkedHashMap<>(), DeckSettings.IMPORT_RULE).accepted.get("deck"));
             assertFalse(SettingsFile.check(deck(a.key, "a,a"), new LinkedHashMap<>(), DeckSettings.IMPORT_RULE)

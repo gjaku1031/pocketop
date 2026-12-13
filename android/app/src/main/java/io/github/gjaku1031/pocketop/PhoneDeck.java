@@ -29,12 +29,12 @@ import java.util.List;
  * 사람이 알아야 하는 상태는 머리줄 오른쪽 글({@link PhoneHeadline})로 알리고, 알릴 것이 없으면 머리줄은 비어 있다 (#464).
  * 모니터 정보는 설정의 모니터 묶음(#134), 모니터 상태 글('외부 모니터 없음' 등)은 모니터 상태 창 (#464).
  * 모든 페이지에서 왼쪽 2/3 만 바뀌고, 오른쪽 1/3 은 위젯 칸({@link PhoneWidgets}, #42)으로 고정
- * (#32, #72, #283, ADR-0002. #464 에서 절반으로 넓혔다가 빈 곳이 많아 #477 에서 1/3 로 되돌림).
+ * (#32, #72, #283, ADR-0002. #464 에서 절반으로 넓혔다가 빈 곳이 많아 #477 에서 1/3 로 되돌림). 칸을 끄면 왼쪽이 화면 전체를 쓴다 (#140).
  */
 class PhoneDeck implements TileGrid.Listener {
     final DeckActivity act;
     private final Session session;
-    /** 폰 덱 전체: [왼쪽 2/3 | 오른쪽 1/3] 위에 모니터 상태 창이 덮인다 */
+    /** 폰 덱 전체: [왼쪽 2/3 | 오른쪽 1/3] 이나 왼쪽만, 그 위에 모니터 상태 창이 덮인다 */
     final FrameLayout root;
     final TextView title, status;
     /** 타일·머리줄 아이콘 글꼴 (#462: 터미널 글꼴과 무관하게 늘 내장 OpenMono Nerd, {@link DeckActivity#iconTypeface}) */
@@ -155,6 +155,7 @@ class PhoneDeck implements TileGrid.Listener {
         desktop.setMover((t, to) -> move(HomeSlots.Area.DESKTOP, desktop, t, to));
         mic = grid(iconFace);
         camera = grid(iconFace);
+        widgets.beforeOff(() -> { fill(HomeSlots.Area.HOME_WIDE, home); fill(HomeSlots.Area.DESKTOP_WIDE, desktop); });
         audioPage = new LinearLayout(act);
         audioPage.setOrientation(LinearLayout.HORIZONTAL);
         audioPage.setPadding(28, 8, 28, 20);
@@ -207,8 +208,14 @@ class PhoneDeck implements TileGrid.Listener {
         show(Page.HOME);
     }
 
+    /** 오른쪽 칸을 처음 끈다: 지금 보이는 차례대로 채운 자리를 저장한다. 그 뒤로는 켰을 때의 자리와 따로다 (#140) */
+    private void fill(HomeSlots.Area area, TileGrid g) {
+        if (act.settings.tiles(area).isEmpty()) act.settings.setTiles(area, PhoneDeckTiles.filled(area, g.tiles));
+    }
+
     /** 끌어 놓은 타일의 새 자리를 저장한다 */
-    private void move(HomeSlots.Area area, TileGrid g, TileGrid.Tile t, int to) {
+    private void move(HomeSlots.Area page, TileGrid g, TileGrid.Tile t, int to) {
+        HomeSlots.Area area = page.when(act.settings.sideColumn());
         act.settings.setTiles(area, PhoneDeckTiles.moved(area, act.settings.tiles(area), g.tiles, t.id, to));
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(area.key);   // 바뀜으로 다시 그린다
     }
@@ -449,6 +456,7 @@ class PhoneDeck implements TileGrid.Listener {
             if (s.moonLabel == null) { show(Page.HOME); return; }   // 보는 사이에 게임 스트리밍을 껐다 (#41)
             moonPage.refresh();
         }
+        for (TileGrid g : new TileGrid[]{home, desktop, mic, camera}) g.setWide(!s.side);
         drawn.draw(s);
         noticeClear.setVisibility(tiles.page() == Page.NOTICES && !s.notices.past().isEmpty() ? View.VISIBLE : View.GONE);
         RateWindow.View v = rates.changed(s.monitor);

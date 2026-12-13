@@ -11,7 +11,8 @@ import java.util.Set;
 /**
  * 위젯 배치: 어느 위젯을 켜고 어떤 차례로 보이는가. 자리({@link Widget.Slot})는 위젯이 정하므로 여기에 없다.
  * <ul>
- * <li>배치에 없는 확장의 위젯은 켜진 채 맨 끝에 붙는다 (규격 3.6). 배치에 없는 앱의 위젯은 꺼진 것이다: 업데이트가 새 위젯을 멋대로 켜지 않는다.</li>
+ * <li>배치에 없는 확장의 위젯은 켜진 채 맨 끝에 붙는다 (규격 3.6). 배치에 없는 앱의 위젯은 꺼진 것이다: 업데이트가 새 위젯을 멋대로 켜지 않는다.
+ *     오른쪽 칸을 끈 대신 나오는 것({@link BuiltinWidgets#WITHOUT_SIDE})은 켜진 것이다.</li>
  * <li>지금 없는 위젯(지운 확장)도 배치에 남는다. 다시 깔면 그 차례로 돌아온다. 홈 타일의 자리와 같은 규칙이다.</li>
  * </ul>
  * 저장하는 글은 차례대로 id 를 쉼표로 이은 것이고 꺼진 것은 앞에 {@code -} 가 붙는다. 값은 바꾸지 않고 새로 만든다.
@@ -71,7 +72,7 @@ public final class WidgetLayout {
     /** 배치에 없던 위젯까지 적은 배치. 바꾸기 전에 거친다: 보이던 차례에서 하나만 바뀌게 */
     public WidgetLayout with(Collection<Widget> all) {
         Map<String, Boolean> m = new LinkedHashMap<>(order);
-        for (Widget w : all) m.putIfAbsent(w.id(), !w.id().startsWith(BuiltinWidgets.OWNER));
+        for (Widget w : all) m.putIfAbsent(w.id(), !w.id().startsWith(BuiltinWidgets.OWNER) || BuiltinWidgets.WITHOUT_SIDE.contains(w));
         return new WidgetLayout(m);
     }
 

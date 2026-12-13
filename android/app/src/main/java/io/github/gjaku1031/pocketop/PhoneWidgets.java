@@ -54,7 +54,7 @@ import java.util.stream.Collectors;
  * 값을 언제 읽는지는 {@link WidgetEngine}, 앱에 든 원천은 {@link WidgetSources}. {@link PhoneDeck} 마다 하나, 메인 스레드 전용
  */
 final class PhoneWidgets {
-    /** 폰 덱 오른쪽 칸. 위젯이 많으면 넘친다: 스크롤로 */
+    /** 폰 덱 오른쪽 칸. 위젯이 많으면 넘친다: 스크롤로. 껐으면 ({@link DeckSettings#SIDE_COLUMN}) 자리를 차지하지 않는다 */
     final ScrollView side;
     /** 머리줄의 오른쪽 끝. 위젯이 없으면 자리를 차지하지 않는다 */
     final LinearLayout top;
@@ -75,10 +75,11 @@ final class PhoneWidgets {
     private List<Widget> placed = List.of();
     /** 배치 화면: 놓인 것이나 값이 바뀔 때마다 부른다 */
     private Runnable onChange = () -> { };
+    private Runnable beforeOff = () -> { };
     private final Declared extensions;
     /** 확장 목록을 읽은 스레드에서 온다 */
     private final Runnable declaredChanged;
-    private final Consumer<String> changed = key -> { if (key.equals(DeckSettings.WIDGETS)) arrange(); };
+    private final Consumer<String> changed = key -> { if (key.equals(DeckSettings.WIDGETS) || key.equals(DeckSettings.SIDE_COLUMN)) arrange(); };
 
     PhoneWidgets(DeckActivity act, Session session, Typeface icons) {
         this.act = act;
@@ -144,7 +145,17 @@ final class PhoneWidgets {
     // ================= 배치 화면 (#120) =================
     void onChange(Runnable r) { onChange = r; }
 
-    List<WidgetPlaces.Place> places() { return WidgetPlaces.of(act.settings.widgets(), all(), engine.shown(), owners); }
+    List<WidgetPlaces.Place> places() { return WidgetPlaces.of(act.settings.sideColumn(), act.settings.widgets(), all(), engine.shown(), owners); }
+
+    /** 오른쪽 칸을 끄기 바로 전에 부른다: 그때 보이는 타일로 껐을 때의 자리를 정하는 것은 폰 덱이다 */
+    void beforeOff(Runnable r) { beforeOff = r; }
+
+    /** 오른쪽 칸을 보이거나 끈다 (#140). 배치는 건드리지 않아 다시 켜면 그대로다 */
+    void showSide(boolean on) {
+        if (!on) beforeOff.run();
+        act.settings.setSideColumn(on);
+        SettingEffects.of(act).changed(DeckSettings.SIDE_COLUMN);
+    }
 
     void turn(String id, boolean on) { place(act.settings.widgets().with(all()).turn(id, on)); }
 
@@ -156,9 +167,9 @@ final class PhoneWidgets {
 
     /** 그릴 수 있는 위젯 모두 */
     private List<Widget> all() {
-        List<Widget> all = new ArrayList<>(BuiltinWidgets.ALL);
-        all.addAll(declared);
-        if (trial != null) all.add(trial);
+        List<Widget> more = new ArrayList<>(declared);
+        if (trial != null) more.add(trial);
+        List<Widget> all = BuiltinWidgets.offered(act.settings.sideColumn(), more);
         all.removeIf(w -> !WidgetRows.fits(w));
         return all;
     }
@@ -197,6 +208,7 @@ final class PhoneWidgets {
     private void arrange() {
         WidgetLayout layout = act.settings.widgets();
         List<Widget> all = all();
+        side.setVisibility(act.settings.sideColumn() ? View.VISIBLE : View.GONE);
         List<Widget> right = layout.shown(Widget.Slot.DECK_SIDE, all), head = layout.shown(Widget.Slot.DECK_TOP, all);
         List<Widget> now = new ArrayList<>(right);
         now.addAll(head);
@@ -300,7 +312,7 @@ final class PhoneWidgets {
 
     // ================= 디버그 =================
     @NotShown("디버그 인텐트의 답")
-    private static final String USAGE = "widget | widget first|before | widget on|off <id> | widget try [top] <모양> <초> <명령…> | widget try off";
+    private static final String USAGE = "widget | widget first|before | widget on|off <id> | widget side on|off | widget try [top] <모양> <초> <명령…> | widget try off";
 
     /** 디버그 {@code gui "widget …"}: 놓인 위젯과 값, 배치 바꾸기, 게스트 명령 하나를 위젯으로 끼워 보기 (확장 없이 실기에서) */
     @NotShown("디버그 인텐트의 답")
@@ -314,6 +326,10 @@ final class PhoneWidgets {
                 if (a.size() != 2 || !WidgetLayout.valid(a.get(1))) return "쓰는 법: " + USAGE;
                 place(act.settings.widgets().turn(a.get(1), a.get(0).equals("on")));
                 break;
+            case "side":
+                if (a.size() != 2 || !a.get(1).matches("on|off")) return "쓰는 법: " + USAGE;
+                showSide(a.get(1).equals("on"));
+                break;
             case "try":
                 try { trial = a.size() == 2 && a.get(1).equals("off") ? null : trial(a.subList(1, a.size())); }
                 catch (IllegalArgumentException | IndexOutOfBoundsException e) { return "쓰는 법: " + USAGE; }
@@ -321,7 +337,7 @@ final class PhoneWidgets {
                 break;
             default: return "쓰는 법: " + USAGE;
         }
-        return "우분투 " + (guestUp() ? "켜짐" : "꺼짐") + " — " + engine.shown().stream()
+        return "우분투 " + (guestUp() ? "켜짐" : "꺼짐") + ", 오른쪽 칸 " + (act.settings.sideColumn() ? "보임" : "꺼짐") + " — " + engine.shown().stream()
                 .map(s -> s.widget().id() + " " + s.widget().shape() + " '" + s.value().text() + "'" + (s.stopped() ? " 멈춤(" + s.why() + ")" : "")).collect(Collectors.joining(" | "));
     }
 

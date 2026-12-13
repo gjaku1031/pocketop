@@ -16,12 +16,16 @@ import java.util.Map;
  */
 final class WidgetPlaces {
     private static final Map<String, Integer> NAMES = Map.of("pocketop/clock", R.string.widget_clock, "pocketop/battery", R.string.widget_battery,
-            "pocketop/usage", R.string.widget_usage, "pocketop/usage-detail", R.string.widget_usage_detail);
+            "pocketop/usage", R.string.widget_usage, "pocketop/usage-detail", R.string.widget_usage_detail,
+            "pocketop/top-clock", R.string.widget_clock, "pocketop/top-battery", R.string.widget_battery);
 
     private WidgetPlaces() { }
 
-    /** 자리 하나. empty 는 위젯이 없을 때의 글이고 있으면 null */
-    record Place(String title, String note, String empty, List<Row> rows) { }
+    /** 자리 하나. empty 는 위젯이 없을 때의 글이고 있으면 null. toggle 은 자리째로 끌 수 없으면 null */
+    record Place(String title, String note, String empty, Toggle toggle, List<Row> rows) { }
+
+    /** 자리째로 보이거나 끄는 스위치 (#140) */
+    record Toggle(String name, String sub, boolean on) { }
 
     /**
      * 위젯 하나.
@@ -33,14 +37,16 @@ final class WidgetPlaces {
     record Row(String id, String name, String owner, boolean on, boolean up, boolean down, String why) { }
 
     /**
-     * @param all    놓을 수 있는 위젯 모두
+     * @param column 오른쪽 칸을 보인다
+     * @param all    놓을 수 있는 위젯 모두 ({@link BuiltinWidgets#offered})
      * @param shown  지금 도는 것
      * @param owners 확장의 id → 보일 이름
      */
-    static List<Place> of(WidgetLayout layout, List<Widget> all, List<WidgetEngine.Shown> shown, Map<String, String> owners) {
+    static List<Place> of(boolean column, WidgetLayout layout, List<Widget> all, List<WidgetEngine.Shown> shown, Map<String, String> owners) {
         List<Row> side = rows(layout.items(Widget.Slot.DECK_SIDE, all), shown, owners), top = rows(layout.items(Widget.Slot.DECK_TOP, all), shown, owners);
-        return List.of(new Place(Texts.get(R.string.widgets_side), null, null, side),
-                new Place(Texts.get(R.string.widgets_top), Texts.get(R.string.widgets_top_note), top.isEmpty() ? Texts.get(R.string.widgets_top_empty) : null, top));
+        Toggle toggle = new Toggle(Texts.get(R.string.widgets_side_show), Texts.get(column ? R.string.widgets_side_on : R.string.widgets_side_off), column);
+        return List.of(new Place(Texts.get(R.string.widgets_side), null, null, toggle, side),
+                new Place(Texts.get(R.string.widgets_top), Texts.get(R.string.widgets_top_note), top.isEmpty() ? Texts.get(R.string.widgets_top_empty) : null, null, top));
     }
 
     private static List<Row> rows(List<WidgetLayout.Item> items, List<WidgetEngine.Shown> shown, Map<String, String> owners) {

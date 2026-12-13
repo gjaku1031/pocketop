@@ -30,6 +30,22 @@ class WidgetLayoutTest {
         assertEquals(List.of("pocketop/clock", "pocketop/battery", "pocketop/usage", "pocketop/usage-detail"), side(WidgetLayout.BEFORE_WIDGETS, BuiltinWidgets.ALL));
     }
 
+    private static List<String> top(WidgetLayout l, List<Widget> all) { return l.shown(Widget.Slot.DECK_TOP, all).stream().map(Widget::id).toList(); }
+
+    @Test void 오른쪽_칸을_끄면_그_칸의_위젯은_놓이지_않고_머리줄에_시계와_배터리가_온다() {
+        Widget a = ext("example.a/one", Widget.Slot.DECK_SIDE), chip = ext("example.a/two", Widget.Slot.DECK_TOP);
+        List<Widget> on = BuiltinWidgets.offered(true, List.of(a, chip)), off = BuiltinWidgets.offered(false, List.of(a, chip));
+        WidgetLayout l = WidgetLayout.of("pocketop/battery,example.a/one,-pocketop/clock,pocketop/usage");
+        assertEquals(List.of(), side(l, off));
+        assertEquals(List.of("example.a/two", "pocketop/top-clock", "pocketop/top-battery"), top(l, off));
+        assertEquals(List.of("example.a/two"), top(l, on), "칸이 보이면 시계가 둘이 되지 않는다");
+        // 끈 동안 머리줄의 것을 끄고 옮겨도, 다시 켜면 칸은 앞과 같다
+        WidgetLayout changed = WidgetLayout.of(l.with(off).turn("pocketop/top-clock", false).move("pocketop/top-battery", -1, off).save());
+        assertEquals(List.of("example.a/two", "pocketop/top-battery"), top(changed, off));
+        assertEquals(side(l, on), side(changed, on));
+        assertEquals(List.of("pocketop/battery", "example.a/one", "pocketop/usage"), side(changed, on));
+    }
+
     @Test void 새로_깐_확장의_위젯은_제_자리_끝에_켜진_채_붙는다() {
         Widget a = ext("example.a/one", Widget.Slot.DECK_SIDE), top = ext("example.a/two", Widget.Slot.DECK_TOP);
         assertEquals(List.of("pocketop/clock", "pocketop/battery", "example.a/one"), side(WidgetLayout.FIRST, with(a, top)));

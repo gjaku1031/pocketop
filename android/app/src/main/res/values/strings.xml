@@ -64,8 +64,11 @@
     <string name="widget_stopped">stopped · tap to retry</string>
     <!-- 위젯 배치 화면 (#120) -->
     <string name="widgets_title">Widgets</string>
-    <string name="widgets_sub">Which widgets the phone screen shows, and their order</string>
+    <string name="widgets_sub">Which widgets the phone screen shows, their order, and the right column</string>
     <string name="widgets_side">Right column</string>
+    <string name="widgets_side_show">Show the right column</string>
+    <string name="widgets_side_on">Turn off to use the whole screen for the left side, with more tiles in a row</string>
+    <string name="widgets_side_off">Turn on to bring back your widgets and tile places as they were. Widgets in this column rest while it is off</string>
     <string name="widgets_top">Right end of the top line</string>
     <string name="widgets_top_note">Warnings and notices in the top line are not widgets and cannot be turned off</string>
     <string name="widgets_top_empty">No widgets go here yet. Extensions with widgets for this spot will appear once installed</string>

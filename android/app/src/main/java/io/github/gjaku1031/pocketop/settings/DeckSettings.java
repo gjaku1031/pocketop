@@ -123,6 +123,12 @@ public final class DeckSettings {
     public static final String HOME_TILES = "homeTiles";
     /** 데스크탑 페이지 타일의 자리 (#129). 홈과 같은 규칙이다 ({@link HomeSlots.Area}) */
     public static final String DESKTOP_PAGE_TILES = "desktopPageTiles";
+    /**
+     * 폰 덱의 오른쪽 칸 보이기 "on"/"off" (#140, 처음 값 켬). ITEMS 에 없다: 위젯 배치 화면에서 바꾸고, 처음 끌 때 그 화면이 타일의 자리도 정한다
+     */
+    public static final String SIDE_COLUMN = "sideColumn";
+    /** 오른쪽 칸을 껐을 때의 타일 자리 ({@link HomeSlots.Area#when}) */
+    public static final String HOME_TILES_WIDE = "homeTilesWide", DESKTOP_PAGE_TILES_WIDE = "desktopPageTilesWide";
     /** 폰 덱 위젯의 배치 ({@link WidgetLayout}, #42). ITEMS 에 없다. 없으면 생성자가 한 번 정해 적는다 */
     public static final String WIDGETS = "widgets";
     /**
@@ -288,7 +294,8 @@ public final class DeckSettings {
                 return String.class;
             }
             switch (key) {
-                case TERM_THEME: case TERM_THEMES: case HOME_TILES: case DESKTOP_PAGE_TILES: case EXTENSIONS_BLOCKED: case WIDGETS: case GAME_STREAMING:
+                case TERM_THEME: case TERM_THEMES: case HOME_TILES: case DESKTOP_PAGE_TILES: case HOME_TILES_WIDE: case DESKTOP_PAGE_TILES_WIDE:
+                case EXTENSIONS_BLOCKED: case WIDGETS: case SIDE_COLUMN: case GAME_STREAMING:
                 case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
                     return String.class;
                 default: return null;
@@ -305,9 +312,9 @@ public final class DeckSettings {
                 return io.github.gjaku1031.pocketop.moonlight.StreamSettings.valid(key.substring(4), s);
             }
             if (key.equals(EXTENSIONS_BLOCKED)) return ((String) v).matches("[a-z0-9. -]{0,4000}");
-            if (key.equals(HOME_TILES) || key.equals(DESKTOP_PAGE_TILES)) return HomeSlots.valid((String) v);
+            for (HomeSlots.Area a : HomeSlots.Area.values()) if (key.equals(a.key)) return HomeSlots.valid((String) v);
             if (key.equals(WIDGETS)) return WidgetLayout.valid((String) v);
-            if (key.equals(GAME_STREAMING)) return v.equals("on") || v.equals("off");
+            if (key.equals(GAME_STREAMING) || key.equals(SIDE_COLUMN)) return v.equals("on") || v.equals("off");
             for (Item i : ITEMS) {
                 if (!i.key.equals(key)) continue;
                 if (i instanceof Slider) {
@@ -353,28 +360,36 @@ public final class DeckSettings {
         SharedPreferences.Editor e = p.edit();
         if (widgets) e.putString(WIDGETS, (used ? WidgetLayout.BEFORE_WIDGETS : WidgetLayout.FIRST).save());
         if (home) e.putString(HOME_TILES, tiles);
-        if (streaming) streaming(tiles, e, used);
+        if (streaming) streaming(p, tiles, e, used);
         e.apply();
     }
 
     /** 켤 때 타일의 자리도 적는다: 적지 않으면 그 뒤에 깐 확장의 타일이 그 칸에 선다 */
-    private static void streaming(String tiles, SharedPreferences.Editor e, boolean on) {
+    private static void streaming(SharedPreferences p, String tiles, SharedPreferences.Editor e, boolean on) {
         e.putString(GAME_STREAMING, on ? "on" : "off");
-        if (on) e.putString(HOME_TILES, withStreaming(tiles));
+        if (on) placeStreaming(p, tiles, e);
     }
 
-    private static String withStreaming(String tiles) { return HomeSlots.of(tiles).with(List.of(STREAMING_TILE)).save(); }
+    /** 오른쪽 칸을 끈 적이 없으면 그때의 자리는 아직 없다: 처음 끌 때 홈의 차례대로 생긴다 */
+    private static void placeStreaming(SharedPreferences p, String tiles, SharedPreferences.Editor e) {
+        e.putString(HOME_TILES, withStreaming(HomeSlots.Area.HOME, tiles));
+        String wide = p.getString(HOME_TILES_WIDE, "");
+        if (!wide.isEmpty()) e.putString(HOME_TILES_WIDE, withStreaming(HomeSlots.Area.HOME_WIDE, wide));
+    }
+
+    private static String withStreaming(HomeSlots.Area area, String tiles) { return HomeSlots.of(area, tiles).with(List.of(STREAMING_TILE)).save(); }
 
     /** 스위치가 아니라 다른 확장이 게임 스트리밍을 켰을 때도 타일의 자리를 적는다. 이미 있으면 그 자리다 */
     public void placeStreamingTile() {
-        String was = p.getString(HOME_TILES, ""), now = withStreaming(was);
-        if (!now.equals(was)) p.edit().putString(HOME_TILES, now).apply();
+        SharedPreferences.Editor e = p.edit();
+        placeStreaming(p, p.getString(HOME_TILES, ""), e);
+        e.apply();
     }
 
     public boolean gameStreaming() { return "on".equals(p.getString(GAME_STREAMING, "off")); }
     public void setGameStreaming(boolean on) {
         SharedPreferences.Editor e = p.edit();
-        streaming(p.getString(HOME_TILES, ""), e, on);
+        streaming(p, p.getString(HOME_TILES, ""), e, on);
         e.apply();
     }
 
@@ -432,6 +447,10 @@ public final class DeckSettings {
     /** 저장된 타일 자리. 없으면 빈 글 = 처음 배치 */
     public String tiles(HomeSlots.Area a) { return p.getString(a.key, ""); }
     public void setTiles(HomeSlots.Area a, String v) { p.edit().putString(a.key, v).apply(); }
+
+    /** 폰 덱의 오른쪽 칸을 보인다 ({@link #SIDE_COLUMN}) */
+    public boolean sideColumn() { return !"off".equals(p.getString(SIDE_COLUMN, "on")); }
+    public void setSideColumn(boolean on) { p.edit().putString(SIDE_COLUMN, on ? "on" : "off").apply(); }
 
     public WidgetLayout widgets() { return WidgetLayout.of(p.getString(WIDGETS, null)); }
     public void setWidgets(WidgetLayout v) { p.edit().putString(WIDGETS, v.save()).apply(); }

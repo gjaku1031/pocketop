@@ -90,6 +90,9 @@ public final class SettingEffects {
         row(DeckSettings.AUTO_START,          null,                  null);   // 폰을 켤 때·감시 작업이 돌 때 읽는다
         row(DeckSettings.HOME_TILES,          null,                  null);
         row(DeckSettings.DESKTOP_PAGE_TILES,  null,                  null);
+        row(DeckSettings.HOME_TILES_WIDE,     null,                  null);
+        row(DeckSettings.DESKTOP_PAGE_TILES_WIDE, null,              null);
+        row(DeckSettings.SIDE_COLUMN,         null,                  null);
         row(DeckSettings.EXTENSION_ASKS,      null,                  null);   // 확장이 부탁할 때 읽는다
         row(DeckSettings.EXTENSIONS_BLOCKED,  null,                  null);
         row(DeckSettings.WIDGETS,             null,                  null);

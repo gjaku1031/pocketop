@@ -93,10 +93,13 @@ final class AndroidPhoneDeckSources {
                 // 바뀜은 위의 모니터 앱 원천이 같이 알린다 (MonitorApps.noticeChanged)
                 PhoneDeckGather.readOnly(() -> session.apps().desktopFailed()),
                 // 설정 반영 표를 거친 바뀜 (MCP·폰 타일·디버그·폰 터미널의 Ctrl +/− 글자 크기, #459). 키와 상관없이 다시 그린다
-                source(() -> new PhoneDeckGather.Settings(act.settings.micDevice(), act.settings.camera(),
-                        act.settings.getString(DeckSettings.CAMERA_ORIENTATION),
-                        io.github.gjaku1031.pocketop.capability.Capabilities.of(act).unsupported(DeckSettings.MONITOR_HZ) == null ? act.settings.monitorHz() : 0,
-                        act.settings.tiles(HomeSlots.Area.HOME), act.settings.tiles(HomeSlots.Area.DESKTOP)), c -> {
+                source(() -> {
+                    boolean side = act.settings.sideColumn();
+                    return new PhoneDeckGather.Settings(act.settings.micDevice(), act.settings.camera(),
+                            act.settings.getString(DeckSettings.CAMERA_ORIENTATION),
+                            io.github.gjaku1031.pocketop.capability.Capabilities.of(act).unsupported(DeckSettings.MONITOR_HZ) == null ? act.settings.monitorHz() : 0,
+                            act.settings.tiles(HomeSlots.Area.HOME.when(side)), act.settings.tiles(HomeSlots.Area.DESKTOP.when(side)), side);
+                }, c -> {
                     Consumer<String> o = key -> c.run();
                     SettingEffects.of(act).addObserver(o);
                     return () -> SettingEffects.of(act).removeObserver(o);

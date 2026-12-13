@@ -12,7 +12,7 @@ import io.github.gjaku1031.pocketop.ui.TileGrid;
 import java.util.List;
 
 /**
- * 위젯 배치 페이지 (#120): 자리마다 위젯을 켜고 끄고 차례를 바꾼다. 설정 안의 페이지다. 무엇을 보이는지는 {@link WidgetPlaces}, 하는 일은 {@link PhoneWidgets}.
+ * 위젯 배치 페이지 (#120): 자리마다 위젯을 켜고 끄고 차례를 바꾸고, 오른쪽 칸을 칸째로 끈다 (#140). 설정 안의 페이지다. 무엇을 보이는지는 {@link WidgetPlaces}, 하는 일은 {@link PhoneWidgets}.
  * 누르면 바로 옆의 오른쪽 칸과 머리줄이 바뀐다: 따로 저장하는 것이 없다
  */
 final class WidgetPage {
@@ -42,9 +42,18 @@ final class WidgetPage {
         for (WidgetPlaces.Place p : now) {
             list.addView(SettingsView.text(act, p.title(), 15, TileGrid.ACCENT, true), SettingsView.gap(act));
             if (p.note() != null) list.addView(SettingsView.text(act, p.note(), 13, TileGrid.SUB, false), SettingsView.gap(act));
+            if (p.toggle() != null) list.addView(toggle(p.toggle()), SettingsView.gap(act));
             if (p.empty() != null) list.addView(SettingsView.text(act, p.empty(), 15, TileGrid.TEXT, false), SettingsView.gap(act));
             for (WidgetPlaces.Row r : p.rows()) list.addView(row(r), SettingsView.gap(act));
         }
+    }
+
+    /** 오른쪽 칸 보이기 (#140) */
+    private View toggle(WidgetPlaces.Toggle t) {
+        LinearLayout texts = SettingsView.column(act);
+        texts.addView(SettingsView.text(act, t.name(), 17, TileGrid.TEXT, true));
+        texts.addView(SettingsView.text(act, t.sub(), 13, TileGrid.SUB, false));
+        return pressed(texts, t.on(), () -> widgets.showSide(!t.on()));
     }
 
     /** 줄을 누르면 켜고 끈다. 그 안의 단추: 다시 해 보기, 앞으로, 뒤로 */
@@ -58,16 +67,22 @@ final class WidgetPage {
             lp.width = LinearLayout.LayoutParams.WRAP_CONTENT;
             texts.addView(button(Texts.get(R.string.widgets_retry), 15, () -> widgets.retry(r.id())), lp);
         }
+        return pressed(texts, r.on(), () -> widgets.turn(r.id(), !r.on()),
+                arrow("↑", R.string.widgets_up, r.up(), () -> widgets.move(r.id(), -1)),
+                arrow("↓", R.string.widgets_down, r.down(), () -> widgets.move(r.id(), 1)));
+    }
+
+    /** 글과 단추들, 오른쪽 끝에 켬이나 끔. 줄을 누르면 turn */
+    private View pressed(View texts, boolean on, Runnable turn, View... buttons) {
         LinearLayout row = new LinearLayout(act);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        row.addView(arrow("↑", R.string.widgets_up, r.up(), () -> widgets.move(r.id(), -1)));
-        row.addView(arrow("↓", R.string.widgets_down, r.down(), () -> widgets.move(r.id(), 1)));
-        TextView side = SettingsView.text(act, Texts.get(r.on() ? R.string.settings_on : R.string.settings_off), 16, r.on() ? TileGrid.ON : TileGrid.SUB, true);
+        for (View b : buttons) row.addView(b);
+        TextView side = SettingsView.text(act, Texts.get(on ? R.string.settings_on : R.string.settings_off), 16, on ? TileGrid.ON : TileGrid.SUB, true);
         side.setGravity(Gravity.END);
         side.setMinEms(3);   // 켬과 끔의 너비가 달라도 화살표가 움직이지 않게
         row.addView(side);
-        SettingsView.press(act, row, TileGrid.TILE, () -> press(() -> widgets.turn(r.id(), !r.on())));
+        SettingsView.press(act, row, TileGrid.TILE, () -> press(turn));
         return row;
     }
 

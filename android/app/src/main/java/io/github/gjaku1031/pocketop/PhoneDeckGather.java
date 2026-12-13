@@ -63,8 +63,8 @@ final class PhoneDeckGather {
         /** 게임 스트리밍이 꺼져 있다 (#41): 타일도 머리줄 글도 없다 */
         static final Moonlight OFF = new Moonlight(null, false, false, false);
     }
-    /** 폰 덱이 읽는 설정: 고른 마이크·카메라·가로세로, 고른 주사율 (이 폰에서 안 되면 0), 홈과 데스크탑 페이지의 타일 자리 */
-    record Settings(String mic, String camera, String orientation, int monitorHz, String homeTiles, String desktopTiles) { }
+    /** 폰 덱이 읽는 설정: 고른 마이크·카메라·가로세로, 고른 주사율 (이 폰에서 안 되면 0), 홈과 데스크탑 페이지의 타일 자리, 오른쪽 칸 보이기 */
+    record Settings(String mic, String camera, String orientation, int monitorHz, String homeTiles, String desktopTiles, boolean side) { }
     /** 소리 출력: 고른 것("auto" 또는 장치 열쇠), 지금 실제로 나가는 곳의 이름(null = 시스템 기본), 고를 장치 (같은 열쇠는 하나만) */
     record Audio(String target, String now, List<PhoneDeckState.Output> outputs) { }
     /** 모니터 (Display): 이름·해상도·걸 수 있는 주사율. 모니터가 없으면 원천이 null 을 낸다 */
@@ -176,6 +176,7 @@ final class PhoneDeckGather {
                 .camera(settings.camera(), settings.orientation(), p == PhoneDeckTiles.Page.CAMERA ? src.cams.read() : null)
                 .monitor(monitor)
                 .wireless(src.wireless.read())
+                .side(settings.side())
                 .homeTiles(settings.homeTiles())
                 .desktopTiles(settings.desktopTiles())
                 .notices(src.notices.read())

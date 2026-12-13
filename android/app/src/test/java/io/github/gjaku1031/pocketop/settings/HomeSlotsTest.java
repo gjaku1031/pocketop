@@ -19,8 +19,12 @@ class HomeSlotsTest {
         return out;
     }
 
-    /** 저장된 글로 화면에 보일 칸 */
-    private static List<String> cells(String saved, List<String> ids) { return HomeSlots.of(saved).with(ids).cells(ids); }
+    /** 저장된 글로 화면에 보일 칸. 뒤의 빈칸은 화면처럼 세 줄까지 채운다 */
+    private static List<String> cells(String saved, List<String> ids) {
+        List<String> out = new ArrayList<>(HomeSlots.of(saved).with(ids).cells(ids));
+        while (out.size() < HomeSlots.ROWS * HomeSlots.COLUMNS) out.add("");
+        return out;
+    }
 
     @Test void 처음_배치에서_없는_마켓의_칸은_빈칸이다() {
         assertEquals(List.of("phoneterm", "ubuntu", "notices", "settings",
@@ -59,11 +63,38 @@ class HomeSlotsTest {
         assertEquals("new/one", cells(saved, with(three, "new/one")).get(12), "지금 없는 타일의 자리는 남에게 주지 않는다");
     }
 
-    @Test void 줄은_꽉_채우고_없는_타일만_있는_줄은_보이지_않는다() {
+    @Test void 마지막_타일_뒤의_없는_타일은_칸이_되지_않는다() {
         List<String> many = with(NOW, "a/1", "a/2", "a/3", "a/4");
         String saved = HomeSlots.of("").with(many).save();
-        assertEquals(16, cells(saved, many).size());
-        assertEquals(12, cells(saved, NOW).size());
+        assertEquals(13, HomeSlots.of(saved).cells(many).size());
+        assertEquals(9, HomeSlots.of(saved).cells(NOW).size());
+    }
+
+    // ================= 오른쪽 칸을 껐을 때 (#140) =================
+    private static List<String> wide(String saved, List<String> ids) { return HomeSlots.of(HomeSlots.Area.HOME_WIDE, saved).with(ids).cells(ids); }
+
+    @Test void 처음_끄면_지금_차례대로_빈칸_없이_채운다() {
+        assertEquals(NOW, wide(HomeSlots.filled(HomeSlots.Area.HOME_WIDE, NOW).save(), NOW));
+        assertEquals(List.of("phoneterm", "ubuntu", "notices", "settings", "deckquit", "market", "moonlight"), wide("", with(NOW, "market")), "저장된 것이 없으면 앱의 처음 차례");
+    }
+
+    @Test void 껐을_때_처음_보는_타일은_앱의_타일_뒤_첫_빈칸에_선다() {
+        List<String> all = with(NOW, "market", "a/1");
+        String saved = HomeSlots.filled(HomeSlots.Area.HOME_WIDE, with(NOW, "market")).save();
+        assertEquals("a/1", wide(saved, all).get(7));
+        String moved = HomeSlots.of(HomeSlots.Area.HOME_WIDE, saved).move("ubuntu", 20).save();
+        assertEquals("", wide(moved, all).get(1), "앞쪽에 비워 둔 칸은 그대로 둔다");
+        assertEquals("a/1", wide(moved, all).get(7));
+        assertEquals("ubuntu", wide(moved, all).get(20));
+    }
+
+    @Test void 자리는_칸을_켰을_때와_껐을_때_다른_열쇠에_둔다() {
+        assertEquals(4, java.util.Arrays.stream(HomeSlots.Area.values()).map(a -> a.key).distinct().count());
+        for (HomeSlots.Area a : HomeSlots.Area.values()) {
+            assertEquals(a, a.when(true).when(a == a.when(true)));
+            assertTrue(a.when(true) != a.when(false));
+        }
+        assertEquals(HomeSlots.Area.DESKTOP_WIDE, HomeSlots.Area.DESKTOP.when(false));
     }
 
     @Test void 저장한_뒤에_앱에_생긴_타일은_처음_배치의_칸이_비었으면_거기에() {

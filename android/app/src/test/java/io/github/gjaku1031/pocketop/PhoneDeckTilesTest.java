@@ -30,9 +30,9 @@ class PhoneDeckTilesTest {
     }
 
     // ================= 홈 (#27, 결정 58) =================
-    @Test void 홈은_한_줄에_넷이고_없는_타일의_칸은_빈칸이다() {
+    @Test void 홈에_없는_타일의_칸은_빈칸이다() {
         List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
-        assertEquals(List.of("phoneterm", "ubuntu", "notices", "settings", "deckquit", "market", "", "", "moonlight", "", "", ""), ids(home));
+        assertEquals(List.of("phoneterm", "ubuntu", "notices", "settings", "deckquit", "market", "", "", "moonlight"), ids(home));
         assertTrue(home.get(6).isBlank());
         assertTrue(home.get(1).on, "모니터 앱이 데스크탑이면 데스크탑 타일이 켜짐");
         assertFalse(tile(home, "moonlight").on);
@@ -48,6 +48,31 @@ class PhoneDeckTilesTest {
         List<TileGrid.Tile> again = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC").homeTiles(saved)).home();
         assertEquals(List.of("phoneterm", "ubuntu", "notices", "settings", "", "market", "", "", "moonlight", "", "", "deckquit"), ids(again));
         assertEquals(PhoneDeckTiles.Action.Kind.QUIT_DECK, press(again, "deckquit").kind());
+    }
+
+    /** 폰 덱이 하는 대로: 오른쪽 칸을 처음 끌 때 자리를 채우고, 옮긴 자리는 그때의 열쇠에 (#140) */
+    @Test void 오른쪽_칸을_끄고_켜도_자리는_앞과_같고_껐을_때_옮긴_자리도_따로_남는다() {
+        java.util.Map<String, String> stored = new java.util.HashMap<>();
+        java.util.function.Function<Boolean, List<TileGrid.Tile>> home = side -> tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC").side(side)
+                .homeTiles(stored.getOrDefault(HomeSlots.Area.HOME.when(side).key, ""))).home();
+        stored.put(DeckSettings.HOME_TILES, PhoneDeckTiles.moved(HomeSlots.Area.HOME, "", home.apply(true), "settings", 11));
+        List<String> before = ids(home.apply(true));
+        assertEquals(List.of("phoneterm", "ubuntu", "notices", "", "deckquit", "market", "", "", "moonlight", "", "", "settings"), before);
+
+        stored.put(DeckSettings.HOME_TILES_WIDE, PhoneDeckTiles.filled(HomeSlots.Area.HOME_WIDE, home.apply(true)));
+        assertEquals(List.of("phoneterm", "ubuntu", "notices", "deckquit", "market", "moonlight", "settings"), ids(home.apply(false)), "처음 끄면 지금 차례대로 빈칸 없이");
+        stored.put(DeckSettings.HOME_TILES_WIDE, PhoneDeckTiles.moved(HomeSlots.Area.HOME_WIDE, stored.get(DeckSettings.HOME_TILES_WIDE), home.apply(false), "deckquit", 20));
+
+        assertEquals(before, ids(home.apply(true)));
+        List<String> off = ids(home.apply(false));
+        assertEquals("deckquit", off.get(20));
+        assertEquals(List.of("phoneterm", "ubuntu", "notices", "", "market", "moonlight", "settings"), off.subList(0, 7));
+    }
+
+    @Test void 데스크탑_페이지도_칸을_끄면_그때의_자리를_쓴다() {
+        assertEquals(List.of("home", "mouse", "keyboard", "audio", "mic", "camera", "desktopquit"), ids(tiles(new PhoneDeckState.Builder().side(false)).desktop()));
+        String saved = PhoneDeckTiles.moved(HomeSlots.Area.DESKTOP_WIDE, "", tiles(new PhoneDeckState.Builder().side(false)).desktop(), "desktopquit", 13);
+        assertEquals("desktopquit", ids(tiles(new PhoneDeckState.Builder().side(false).desktopTiles(saved)).desktop()).get(13));
     }
 
     @Test void 마켓_타일은_마켓_페이지를_열고_뒤로는_홈이다() {
@@ -123,8 +148,7 @@ class PhoneDeckTilesTest {
     // ================= 데스크탑 페이지 (#293, #420) =================
     @Test void 데스크탑_페이지에는_한영_타일이_없다() {
         List<TileGrid.Tile> bs = tiles(new PhoneDeckState.Builder().capture(true, false)).desktop();
-        // 한 줄 넷, 셋째 줄은 옮길 빈칸 (#129)
-        assertEquals(List.of("home", "mouse", "keyboard", "audio", "mic", "camera", "desktopquit", "", "", "", "", ""), ids(bs));
+        assertEquals(List.of("home", "mouse", "keyboard", "audio", "mic", "camera", "desktopquit"), ids(bs));
         assertEquals("폰 마이크", bs.get(4).sub);
         assertEquals("전면 · 가로", bs.get(5).sub);
         for (TileGrid.Tile t : bs) assertFalse(t.label.equals("한글") || t.label.equals("영문"), t.label);
