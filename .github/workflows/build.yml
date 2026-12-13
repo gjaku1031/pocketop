@@ -116,6 +116,11 @@ jobs:
       - name: 프로세스 경계 검사 (다른 프로세스에서 메인 객체 부르지 않기)
         run: python3 tools/ci/process-check.py --selftest && python3 tools/ci/process-check.py
 
+      # 게스트 프로그램(#30): LinuxRuntime.process·argv 의 첫 인자가 실행 파일 목록에 없으면 실패 — ld.so 는 스크립트를 띄우지 못해 폰에서만 127 로 죽는다.
+      # 자체 시험 포함, 1초
+      - name: 게스트 프로그램 검사 (스크립트는 bash 로 부르기)
+        run: python3 tools/ci/guest-program-check.py --selftest && python3 tools/ci/guest-program-check.py
+
       # 안드로이드 판 검사(#20): 앱 코드가 SDK_INT 를 능력표(capability/) 밖에서 보면 실패. 자체 시험 포함, 1초
       - name: SDK_INT 검사 (판 검사는 능력표 안에만)
         run: python3 tools/ci/sdk-int-check.py --selftest && python3 tools/ci/sdk-int-check.py

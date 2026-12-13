@@ -14,6 +14,7 @@ import android.view.Surface;
 
 import com.droiddeck.launcher.wayland.WaylandCompositor;
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.guest.GuestFiles;
 import io.github.gjaku1031.pocketop.guest.GuestScripts;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.guest.TweakedHome;
@@ -24,6 +25,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 /**
  * 우분투 GUI 앱(데스크탑, KDE Plasma)을 모니터에 띄우는 서비스. 별도 프로세스(:wayland)에서
@@ -64,6 +66,8 @@ public class GuiService extends Service {
      * ({@code input.KeyboardLayout#xkb}). 아직 모르면 null: 게스트의 배열을 건드리지 않는다
      */
     private volatile String keyboardLayout;
+    /** 떠 있는 데스크탑에 배열을 넣는 일은 한 번에 하나: 잇달아 바꿀 때 앞의 것이 나중에 덮지 않게 */
+    private final Object layoutLock = new Object();
     /** 모니터의 앞 (#40): 확장의 모니터 앱의 실행 표시, 데스크탑이면 빈 글. 컴포지터가 그 표시를 가진 창만 보인다 */
     private volatile String front = "";
     /** 창이 떴다고 알린 앞. 박자 스레드만 쓴다 */
@@ -561,15 +565,19 @@ public class GuiService extends Service {
         Log.i(TAG, "키보드 배열 " + layout + (desktop.up() ? " → 떠 있는 데스크탑에 적용" : first ? "" : " (다음에 데스크탑을 띄울 때)"));
         if (!desktop.up()) return;
         new Thread(() -> {
-            try {
-                ProcessBuilder pb = LinuxRuntime.process("/usr/local/bin/deck-keyboard-layout", "--live", layout);
-                guestEnv(pb);
-                pb.redirectErrorStream(true);
-                pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(new File(getFilesDir(), "gui"), "cmd.log")));
-                int code = pb.start().waitFor();
-                if (code != 0) Log.w(TAG, "키보드 배열을 데스크탑에 넣지 못함: " + layout + " (종료 값 " + code + ", gui/cmd.log)");
-            } catch (Exception e) {
-                Log.w(TAG, "키보드 배열을 데스크탑에 넣지 못함: " + layout, e);
+            synchronized (layoutLock) {
+                if (!layout.equals(keyboardLayout)) return;   // 앞의 것을 기다리는 사이 또 바뀌었다: 마지막 값만 넣는다
+                try {
+                    ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "/usr/local/bin/deck-keyboard-layout", "--live", layout);
+                    guestEnv(pb);
+                    Process p = pb.redirectErrorStream(true).start();
+                    String out = new String(GuestFiles.readAll(p.getInputStream()), StandardCharsets.UTF_8).trim();
+                    int code = p.waitFor();
+                    if (code == 0) Log.i(TAG, "키보드 배열을 데스크탑에 넣음: " + layout);
+                    else Log.w(TAG, "키보드 배열을 데스크탑에 넣지 못함: " + layout + " (종료 값 " + code + ") " + out);
+                } catch (Exception e) {
+                    Log.w(TAG, "키보드 배열을 데스크탑에 넣지 못함: " + layout, e);
+                }
             }
         }, "deck-keyboard-layout").start();
     }

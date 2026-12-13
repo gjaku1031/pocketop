@@ -25,9 +25,9 @@ public final class GuestSsh {
 
     private GuestSsh() { }
 
-    /** 게스트에서 띄울 ssh 명령줄 */
+    /** 게스트에서 띄울 ssh 의 인자 */
     static String[] args(String host, String... remote) {
-        List<String> a = new ArrayList<>(Arrays.asList("/usr/bin/ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=" + CONNECT_TIMEOUT_S,
+        List<String> a = new ArrayList<>(Arrays.asList("-o", "BatchMode=yes", "-o", "ConnectTimeout=" + CONNECT_TIMEOUT_S,
                 "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=2", "-o", "LogLevel=ERROR", host));
         a.addAll(Arrays.asList(remote));
         return a.toArray(new String[0]);

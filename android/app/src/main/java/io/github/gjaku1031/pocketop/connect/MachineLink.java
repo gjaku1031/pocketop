@@ -267,8 +267,7 @@ public final class MachineLink {
         String[] remote = windows ? new String[]{"powershell", "-NoProfile", "-NonInteractive", "-NoLogo", "-Command", "-"}
                 : new String[]{"sh", "-s"};
         try {
-            String[] argv = GuestSsh.args(host, remote);
-            proc = LinuxRuntime.process(argv[0], java.util.Arrays.copyOfRange(argv, 1, argv.length)).start();
+            proc = LinuxRuntime.process("/usr/bin/ssh", GuestSsh.args(host, remote)).start();
         } catch (IOException | RuntimeException e) {
             Log.w(TAG, host + ": ssh 를 띄우지 못함", e);
             proc = null;

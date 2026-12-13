@@ -470,7 +470,10 @@ public final class LinuxRuntime {
 
     public static String hostHome() { return new File(root(), "home/" + USER).getPath(); }
 
-    /** 파이프로 쓰는 게스트 프로세스 (ssh 등) */
+    /**
+     * 파이프로 쓰는 게스트 프로세스 (ssh 등). program 은 실행 파일(ELF)만: ld.so 로 띄우므로 스크립트의 #! 를 읽지 못하고
+     * "invalid ELF header" 127 로 끝난다. 스크립트는 {@code process("/usr/bin/bash", 스크립트, …)} 로 부른다 (tools/ci/guest-program-check.py 가 본다)
+     */
     public static ProcessBuilder process(String program, String... args) {
         String name = program.substring(program.lastIndexOf('/') + 1);
         ProcessBuilder pb = new ProcessBuilder(argv(program, name, args));
