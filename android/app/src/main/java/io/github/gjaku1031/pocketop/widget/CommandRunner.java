@@ -3,6 +3,8 @@ package io.github.gjaku1031.pocketop.widget;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.widget.WidgetEngine.Failure;
+import io.github.gjaku1031.pocketop.widget.WidgetEngine.Outcome;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -35,6 +37,8 @@ public final class CommandRunner {
     static final String MARK = "POCKETOP_WIDGET_RUN";
     /** 죽이는 사이에 새로 갈라져 나온 것까지 잡게 되풀이하는 수 */
     private static final int SWEEPS = 5;
+    /** env 가 명령을 띄우지 못했을 때의 코드 (POSIX) */
+    private static final int NOT_RUNNABLE = 126, NOT_FOUND = 127;
 
     private static final ExecutorService IO = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "deck-widget");
@@ -62,11 +66,11 @@ public final class CommandRunner {
     }
 
     /** {@link WidgetEngine.Guest#run} 의 일 */
-    public Runnable run(Widget.Command command, Consumer<WidgetValue> done) {
+    public Runnable run(Widget.Command command, Consumer<Outcome> done) {
         Run r = new Run(MARK + "=" + marks.incrementAndGet());
         IO.execute(() -> {
-            WidgetValue v = r.read(command);
-            main.execute(() -> done.accept(v));
+            Outcome o = r.read(command);
+            main.execute(() -> done.accept(o));
         });
         return () -> { r.killed = true; IO.execute(r::sweep); };
     }
@@ -78,21 +82,23 @@ public final class CommandRunner {
 
         Run(String mark) { this.mark = mark; }
 
-        /** 값. 실패면 null 이고 까닭은 로그에 */
-        @NotShown("까닭은 로그에만")
-        WidgetValue read(Widget.Command command) {
+        /** 죽였으면 무엇을 돌려주든 엔진이 버린다 */
+        @NotShown("자세한 까닭은 로그에만")
+        Outcome read(Widget.Command command) {
             String name = command.argv().get(0);
+            Failure why = Failure.MISSING;
             try {
                 ProcessBuilder pb = launch.apply(command);
                 pb.environment().put(MARK, mark.substring(MARK.length() + 1));
                 pb.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
                 pb.redirectError(ProcessBuilder.Redirect.to(new File("/dev/null")));
-                if (killed) return null;
+                if (killed) return Outcome.failed(why);
                 process = pb.start();
                 if (killed) sweep();   // 띄우는 사이에 그만두라 했다: 그때의 sweep 은 이것을 못 봤다
                 String out = output(process.getInputStream());
                 int code = process.waitFor();
-                if (code == 0) return GuestOutput.parse(out);
+                why = code == 0 ? Failure.OUTPUT : code == NOT_RUNNABLE || code == NOT_FOUND ? Failure.MISSING : Failure.EXIT;
+                if (code == 0) return Outcome.of(GuestOutput.parse(out));
                 if (!killed) Log.w(TAG, "위젯 명령 " + name + " 실패: 코드 " + code);
             } catch (GuestOutput.Unreadable | IOException | RuntimeException e) {
                 if (!killed) Log.w(TAG, "위젯 명령 " + name + " 실패", e);
@@ -100,7 +106,7 @@ public final class CommandRunner {
                 Thread.currentThread().interrupt();
             }
             if (killed) Log.i(TAG, "위젯 명령 " + name + " 을 죽임 (시간 초과이거나 안 보임)");
-            return null;
+            return Outcome.failed(why);
         }
 
         /** 한도까지만 쥐고 나머지는 읽어 버린다: 읽지 않으면 명령이 쓰다 막혀 시간 초과가 된다 */

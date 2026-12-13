@@ -63,6 +63,26 @@
     <string name="usage_shell">Shell access: %1$s</string>
     <!-- 명령이 거듭 실패해 멈춘 위젯 (#42) -->
     <string name="widget_stopped">stopped · tap to retry</string>
+    <!-- 위젯 배치 화면 (#120) -->
+    <string name="widgets_title">Widgets</string>
+    <string name="widgets_sub">Which widgets the phone screen shows, and their order</string>
+    <string name="widgets_side">Right column</string>
+    <string name="widgets_top">Right end of the top line</string>
+    <string name="widgets_top_note">Warnings and notices in the top line are not widgets and cannot be turned off</string>
+    <string name="widgets_top_empty">No widgets go here yet. Extensions with widgets for this spot will appear once installed</string>
+    <string name="widget_clock">Clock</string>
+    <string name="widget_battery">Battery</string>
+    <string name="widget_usage">Phone usage bars</string>
+    <string name="widget_usage_detail">Temperature and streaming</string>
+    <!-- 이름은 제작자가 지은 것 -->
+    <string name="widgets_owner">Extension %1$s</string>
+    <string name="widgets_why_timeout">Stopped: the command did not finish within 2 seconds</string>
+    <string name="widgets_why_missing">Stopped: the command to run was not found</string>
+    <string name="widgets_why_exit">Stopped: the command kept failing</string>
+    <string name="widgets_why_output">Stopped: the command’s output could not be read</string>
+    <string name="widgets_retry">Try again</string>
+    <string name="widgets_up">Move up</string>
+    <string name="widgets_down">Move down</string>
 
     <!-- 셸 권한이 없는 까닭 (PhoneShell): usage_shell 뒤에 붙는다 -->
     <string name="shell_connecting">connecting</string>

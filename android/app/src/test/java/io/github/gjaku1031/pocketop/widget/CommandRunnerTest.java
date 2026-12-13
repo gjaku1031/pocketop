@@ -15,7 +15,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -24,7 +23,7 @@ import java.util.concurrent.TimeUnit;
 @EnabledOnOs(OS.LINUX)
 class CommandRunnerTest {
     @TempDir Path dir;
-    private final BlockingQueue<Optional<WidgetValue>> done = new LinkedBlockingQueue<>();
+    private final BlockingQueue<WidgetEngine.Outcome> done = new LinkedBlockingQueue<>();
     private final CommandRunner runner = new CommandRunner(c -> {
         ProcessBuilder pb = new ProcessBuilder(c.argv());
         pb.environment().putAll(c.env());
@@ -37,14 +36,16 @@ class CommandRunnerTest {
     }
 
     private Runnable bash(String script) {
-        return runner.run(new Widget.Command(List.of("bash", "-c", script), 5, Map.of("DIR", dir.toString())), v -> done.add(Optional.ofNullable(v)));
+        return runner.run(new Widget.Command(List.of("bash", "-c", script), 5, Map.of("DIR", dir.toString())), done::add);
     }
 
-    private WidgetValue value() throws InterruptedException {
-        Optional<WidgetValue> v = done.poll(10, TimeUnit.SECONDS);
-        assertTrue(v != null, "명령이 끝나지 않음");
-        return v.orElse(null);
+    private WidgetEngine.Outcome outcome() throws InterruptedException {
+        WidgetEngine.Outcome o = done.poll(10, TimeUnit.SECONDS);
+        assertTrue(o != null, "명령이 끝나지 않음");
+        return o;
     }
+
+    private WidgetValue value() throws InterruptedException { return outcome().value(); }
 
     /** 스크립트가 적어 둔 pid 들 */
     private List<Long> pids(int count) throws Exception {
@@ -68,17 +69,22 @@ class CommandRunnerTest {
     }
 
     @Test void 명령_뒤의_글자가_셸을_거치지_않는다() throws Exception {
-        runner.run(new Widget.Command(List.of("printf", "%s", "$HOME; ls"), 5, Map.of()), v -> done.add(Optional.ofNullable(v)));
+        runner.run(new Widget.Command(List.of("printf", "%s", "$HOME; ls"), 5, Map.of()), done::add);
         assertEquals("$HOME; ls", value().text());
     }
 
-    @Test void 실패한_코드와_없는_명령과_못_읽을_출력은_null() throws Exception {
+    @Test void 실패는_까닭을_가른다() throws Exception {
         bash("echo 값; exit 3");
-        assertNull(value());
+        assertEquals(WidgetEngine.Outcome.failed(WidgetEngine.Failure.EXIT), outcome());
         bash("echo '{\"value\": 7}'");
-        assertNull(value());
-        runner.run(new Widget.Command(List.of("/no/such/program"), 5, Map.of()), v -> done.add(Optional.ofNullable(v)));
-        assertNull(value());
+        assertEquals(WidgetEngine.Outcome.failed(WidgetEngine.Failure.OUTPUT), outcome());
+        bash("true");
+        assertEquals(WidgetEngine.Outcome.failed(WidgetEngine.Failure.OUTPUT), outcome());
+        // 앱은 env 를 거쳐 띄운다: 없는 명령은 env 의 코드로 안다
+        for (List<String> argv : List.of(List.of("/no/such/program"), List.of("env", "no-such-program"), List.of("env", dir.toString()))) {
+            runner.run(new Widget.Command(argv, 5, Map.of()), done::add);
+            assertEquals(WidgetEngine.Outcome.failed(WidgetEngine.Failure.MISSING), outcome(), argv.toString());
+        }
     }
 
     @Test void 한도를_넘는_출력도_막히지_않고_끝까지_돈다() throws Exception {

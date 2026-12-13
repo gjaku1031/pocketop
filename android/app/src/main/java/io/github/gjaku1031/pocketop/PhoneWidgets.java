@@ -64,11 +64,14 @@ final class PhoneWidgets {
     private final WidgetEngine engine;
     /** 놓인 위젯의 id → 그리기 */
     private final Map<String, Consumer<WidgetEngine.Shown>> views = new HashMap<>();
-    /** 확장이 선언한 위젯 */
+    /** 확장이 선언한 위젯과, 확장의 id → 보일 이름 */
     private List<Widget> declared = List.of();
+    private Map<String, String> owners = Map.of();
     /** 디버그 {@code gui "widget try …"} 로 끼운 것. 없으면 null */
     private Widget trial;
     private List<Widget> placed = List.of();
+    /** 배치 화면: 놓인 것이나 값이 바뀔 때마다 부른다 */
+    private Runnable onChange = () -> { };
     private final Consumer<String> changed = key -> { if (key.equals(DeckSettings.WIDGETS)) arrange(); };
 
     PhoneWidgets(DeckActivity act, Session session, Typeface icons) {
@@ -89,12 +92,16 @@ final class PhoneWidgets {
         CommandRunner runner = new CommandRunner(PhoneWidgets::launch, r -> h.post(r), Paths.get("/proc"), pid -> android.os.Process.sendSignal(pid, 9));
         engine = new WidgetEngine(sources.all(), new WidgetEngine.Guest() {
             @Override public boolean up() { return guestUp(); }
-            @Override public Runnable run(Widget.Command c, Consumer<WidgetValue> done) { return runner.run(c, done); }
+            @Override public Runnable run(Widget.Command c, Consumer<WidgetEngine.Outcome> done) { return runner.run(c, done); }
         }, (ms, r) -> {
             Runnable once = r::run;
             h.postDelayed(once, ms);
             return () -> h.removeCallbacks(once);
-        }, SystemClock::elapsedRealtime, s -> { Consumer<WidgetEngine.Shown> v = views.get(s.widget().id()); if (v != null) v.accept(s); });
+        }, SystemClock::elapsedRealtime, s -> {
+            Consumer<WidgetEngine.Shown> v = views.get(s.widget().id());
+            if (v != null) v.accept(s);
+            onChange.run();
+        });
         arrange();
     }
 
@@ -110,10 +117,33 @@ final class PhoneWidgets {
         engine.stop();
     }
 
-    /** 확장이 선언한 위젯이 바뀌었다 (#34: 깔거나 지운 뒤) */
-    void declare(List<Widget> widgets) {
+    /** 확장이 선언한 위젯이 바뀌었다. names 는 확장의 id → 보일 이름 */
+    void declare(List<Widget> widgets, Map<String, String> names) {
         declared = List.copyOf(widgets);
+        owners = Map.copyOf(names);
         arrange();
+    }
+
+    // ================= 배치 화면 (#120) =================
+    void onChange(Runnable r) { onChange = r; }
+
+    List<WidgetPlaces.Place> places() { return WidgetPlaces.of(act.settings.widgets(), all(), engine.shown(), owners); }
+
+    void turn(String id, boolean on) { place(act.settings.widgets().with(all()).turn(id, on)); }
+
+    /** @param dir -1 앞으로, 1 뒤로 */
+    void move(String id, int dir) { place(act.settings.widgets().move(id, dir, all())); }
+
+    /** 멈춘 위젯을 한 번 더 돌린다 */
+    void retry(String id) { engine.retry(id); }
+
+    /** 그릴 수 있는 위젯 모두 */
+    private List<Widget> all() {
+        List<Widget> all = new ArrayList<>(BuiltinWidgets.ALL);
+        all.addAll(declared);
+        if (trial != null) all.add(trial);
+        all.removeIf(w -> !WidgetRows.fits(w));
+        return all;
     }
 
     /** 언어가 바뀌었다 */
@@ -144,14 +174,11 @@ final class PhoneWidgets {
     // ================= 놓기 =================
     private void arrange() {
         WidgetLayout layout = act.settings.widgets();
-        List<Widget> all = new ArrayList<>(BuiltinWidgets.ALL);
-        all.addAll(declared);
-        if (trial != null) all.add(trial);
+        List<Widget> all = all();
         List<Widget> right = layout.shown(Widget.Slot.DECK_SIDE, all), head = layout.shown(Widget.Slot.DECK_TOP, all);
-        head.removeIf(w -> WidgetRows.wide(w.shape()));   // 머리줄은 한 줄이다 (규격 3.6: 막대·그래프·목록은 오른쪽 칸에만)
         List<Widget> now = new ArrayList<>(right);
         now.addAll(head);
-        if (now.equals(placed)) return;
+        if (now.equals(placed)) { onChange.run(); return; }   // 꺼진 것끼리의 차례는 여기 안 보이지만 배치 화면에는 보인다
         placed = now;
         views.clear();
         column.removeAllViews();
@@ -171,6 +198,7 @@ final class PhoneWidgets {
             top.addView(small(w, 13), lp);
         }
         engine.set(now);
+        onChange.run();
     }
 
     /** 글 하나와 그 끝의 작은 것들. 글이 없으면 작은 것들을 오른쪽 끝에 */
@@ -272,7 +300,7 @@ final class PhoneWidgets {
             default: return "쓰는 법: " + USAGE;
         }
         return "우분투 " + (guestUp() ? "켜짐" : "꺼짐") + " — " + engine.shown().stream()
-                .map(s -> s.widget().id() + " " + s.widget().shape() + " '" + s.value().text() + "'" + (s.stopped() ? " 멈춤" : "")).collect(Collectors.joining(" | "));
+                .map(s -> s.widget().id() + " " + s.widget().shape() + " '" + s.value().text() + "'" + (s.stopped() ? " 멈춤(" + s.why() + ")" : "")).collect(Collectors.joining(" | "));
     }
 
     private void place(WidgetLayout layout) {

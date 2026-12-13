@@ -44,10 +44,28 @@ public final class WidgetEngine {
         boolean up();
 
         /**
-         * 명령을 띄운다. 끝나면 done 을 한 번 부른다 (엔진의 스레드에서, 실패면 null).
+         * 명령을 띄운다. 끝나면 done 을 한 번 부른다 (엔진의 스레드에서).
          * 돌려준 것을 부르면 명령을 죽인다. 그 뒤의 done 은 엔진이 버린다
          */
-        Runnable run(Widget.Command command, Consumer<WidgetValue> done);
+        Runnable run(Widget.Command command, Consumer<Outcome> done);
+    }
+
+    /** 명령이 실패한 까닭 */
+    public enum Failure {
+        /** {@link #TIMEOUT_MS} 안에 끝나지 않음 */
+        TIMEOUT,
+        /** 그런 명령이 없거나 띄울 수 없음 */
+        MISSING,
+        /** 0 이 아닌 코드로 끝남 */
+        EXIT,
+        /** 낸 것이 비었거나 읽을 수 없음 */
+        OUTPUT
+    }
+
+    /** 명령 한 번의 끝: 값이나 까닭 가운데 하나 */
+    public record Outcome(WidgetValue value, Failure why) {
+        public static Outcome of(WidgetValue v) { return new Outcome(v, null); }
+        public static Outcome failed(Failure why) { return new Outcome(null, why); }
     }
 
     /** 늦춰 돌리기. 돌려준 것을 부르면 취소한다 */
@@ -59,15 +77,19 @@ public final class WidgetEngine {
      * 위젯 하나에 보일 것.
      *
      * @param history {@link Shape#GRAPH} 의 지난 값 (오래된 것부터). 다른 모양은 비었다
-     * @param stopped 거듭 실패해 멈췄다. value 는 마지막으로 읽은 값이다
+     * @param why     거듭 실패해 멈췄으면 마지막 실패의 까닭, 아니면 null. 멈췄을 때 value 는 마지막으로 읽은 값이다
      */
-    public record Shown(Widget widget, WidgetValue value, List<Float> history, boolean stopped) { }
+    public record Shown(Widget widget, WidgetValue value, List<Float> history, Failure why) {
+        public boolean stopped() { return why != null; }
+    }
 
     private static final class Cell {
         final Widget widget;
         WidgetValue value = WidgetValue.NONE;
         final ArrayDeque<Float> history = new ArrayDeque<>();
         int failures;
+        /** 마지막 실패의 까닭 */
+        Failure why;
         /** 마지막으로 띄운 때와, 다음에 띄울 때 */
         long startedAt = -MIN_EVERY_MS, nextAt;
         /** 기다리는 것을 취소하기. 없으면 null */
@@ -216,16 +238,16 @@ public final class WidgetEngine {
         c.nextAt = c.startedAt + c.command().everySec() * 1000L;
         boolean[] over = {false};
         Runnable[] kill = {null}, timeout = {null};
-        Consumer<WidgetValue> end = v -> {
+        Consumer<Outcome> end = o -> {
             if (over[0]) return;
             over[0] = true;
             timeout[0].run();
             running--;
             c.kill = null;
-            finished(c, v);
+            finished(c, o);
             pump();
         };
-        timeout[0] = timer.after(TIMEOUT_MS, () -> { kill[0].run(); end.accept(null); });
+        timeout[0] = timer.after(TIMEOUT_MS, () -> { kill[0].run(); end.accept(Outcome.failed(Failure.TIMEOUT)); });
         c.kill = () -> {
             over[0] = true;
             timeout[0].run();
@@ -237,12 +259,13 @@ public final class WidgetEngine {
         kill[0] = guest.run(c.command(), end);
     }
 
-    private void finished(Cell c, WidgetValue v) {
+    private void finished(Cell c, Outcome o) {
         if (!guest.up()) { checkGuest(); return; }   // 우분투가 꺼지며 같이 죽은 것은 명령의 탓이 아니다
-        if (v != null) {
+        if (o.why == null) {
             c.failures = 0;
-            got(c, v);
+            got(c, o.value);
         } else {
+            c.why = o.why;
             c.failures = Math.min(GIVE_UP, c.failures + 1);
             if (c.stopped()) show(c);
         }
@@ -268,5 +291,5 @@ public final class WidgetEngine {
 
     private void show(Cell c) { screen.show(shown(c)); }
 
-    private static Shown shown(Cell c) { return new Shown(c.widget, c.value, new ArrayList<>(c.history), c.stopped()); }
+    private static Shown shown(Cell c) { return new Shown(c.widget, c.value, new ArrayList<>(c.history), c.stopped() ? c.why : null); }
 }

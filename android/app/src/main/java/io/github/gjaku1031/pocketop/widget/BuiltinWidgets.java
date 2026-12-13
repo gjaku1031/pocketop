@@ -8,7 +8,7 @@ public final class BuiltinWidgets {
     public static final String CLOCK = "clock", BATTERY = "battery", PHONE_USAGE = "phone-usage";
 
     /** 앱의 위젯 id 앞머리. 확장의 id 가 될 수 없는 이름이다 (규격 3.1) */
-    static final String OWNER = "pocketop/";
+    public static final String OWNER = "pocketop/";
 
     public static final List<Widget> ALL = List.of(
             side("clock", Widget.Shape.TEXT, CLOCK),

@@ -42,13 +42,15 @@ class WidgetEngineTest {
         }
     }
 
+    private static final WidgetEngine.Outcome BAD = WidgetEngine.Outcome.failed(WidgetEngine.Failure.EXIT);
+
     /** 띄운 명령 하나 */
     private static final class Run {
         final String name;
         final long at;
-        final Consumer<WidgetValue> done;
+        final Consumer<WidgetEngine.Outcome> done;
         boolean killed;
-        Run(String name, long at, Consumer<WidgetValue> done) { this.name = name; this.at = at; this.done = done; }
+        Run(String name, long at, Consumer<WidgetEngine.Outcome> done) { this.name = name; this.at = at; this.done = done; }
     }
 
     private final Time time = new Time();
@@ -67,11 +69,11 @@ class WidgetEngineTest {
         return () -> closed++;
     }), new WidgetEngine.Guest() {
         @Override public boolean up() { return up; }
-        @Override public Runnable run(Widget.Command c, Consumer<WidgetValue> done) {
+        @Override public Runnable run(Widget.Command c, Consumer<WidgetEngine.Outcome> done) {
             assertTrue(up, "꺼진 우분투에 명령을 띄웠다");
             Run r = new Run(c.argv().get(0), time.now, done);
             runs.add(r);
-            if (at_once != null) done.accept(at_once);
+            if (at_once != null) done.accept(WidgetEngine.Outcome.of(at_once));
             return () -> r.killed = true;
         }
     }, time, () -> time.now, s -> screen.put(s.widget().id(), s));
@@ -116,7 +118,7 @@ class WidgetEngineTest {
         assertTrue(last().killed);
         time.pass(60_000);
         assertEquals(1, runs.size());
-        last().done.accept(WidgetValue.text("늦은 값"));
+        last().done.accept(WidgetEngine.Outcome.of(WidgetValue.text("늦은 값")));
         assertEquals("—", text("ext/a"), "죽인 명령의 답은 버린다");
     }
 
@@ -190,7 +192,7 @@ class WidgetEngineTest {
         assertFalse(last().killed);
         time.pass(1);
         assertTrue(last().killed);
-        last().done.accept(WidgetValue.text("늦음"));
+        last().done.accept(WidgetEngine.Outcome.of(WidgetValue.text("늦음")));
         assertEquals("—", text("ext/a"));
         time.pass(3_000);
         assertEquals(List.of(0L, 5_000L), starts());
@@ -199,12 +201,12 @@ class WidgetEngineTest {
     @Test void 거듭_실패하면_멈추고_누르면_한_번_더() {
         show(cmd("a", 5));
         time.pass(0);
-        last().done.accept(WidgetValue.text("좋음"));
+        last().done.accept(WidgetEngine.Outcome.of(WidgetValue.text("좋음")));
         for (int i = 0; i < WidgetEngine.GIVE_UP; i++) {
             assertFalse(screen.get("ext/a").stopped());
             assertFalse(engine.retry("ext/a"), "멈추지 않은 위젯은 누름을 먹지 않는다");
             time.pass(5_000);
-            last().done.accept(null);
+            last().done.accept(BAD);
         }
         assertTrue(screen.get("ext/a").stopped());
         assertEquals("좋음", text("ext/a"), "마지막 값은 남는다");
@@ -213,20 +215,34 @@ class WidgetEngineTest {
         assertEquals(before, runs.size(), "멈춘 뒤에는 돌지 않는다");
         assertTrue(engine.retry("ext/a"));
         assertEquals(before + 1, runs.size());
-        last().done.accept(null);
+        last().done.accept(BAD);
         time.pass(600_000);
         assertEquals(before + 1, runs.size(), "다시 실패하면 그대로 멈춰 있다");
         engine.retry("ext/a");
-        last().done.accept(WidgetValue.text("나음"));
+        last().done.accept(WidgetEngine.Outcome.of(WidgetValue.text("나음")));
         assertFalse(screen.get("ext/a").stopped());
         time.pass(5_000);
         assertEquals(before + 3, runs.size(), "나으면 다시 간격대로");
     }
 
+    @Test void 멈춘_까닭은_마지막_실패의_것() {
+        show(cmd("a", 5));
+        last().done.accept(BAD);
+        assertEquals(null, screen.get("ext/a") == null ? null : screen.get("ext/a").why(), "멈추기 전에는 까닭이 없다");
+        time.pass(20_000);   // 나머지는 끝나지 않는다
+        assertEquals(WidgetEngine.Failure.TIMEOUT, screen.get("ext/a").why());
+        engine.retry("ext/a");
+        last().done.accept(BAD);
+        assertEquals(WidgetEngine.Failure.EXIT, screen.get("ext/a").why(), "다시 해 본 까닭으로 바뀐다");
+        engine.retry("ext/a");
+        last().done.accept(WidgetEngine.Outcome.of(WidgetValue.text("나음")));
+        assertEquals(null, screen.get("ext/a").why());
+    }
+
     @Test void 사이에_성공하면_실패를_다시_센다() {
         show(cmd("a", 5));
         for (int i = 0; i < 10; i++) {
-            last().done.accept(i % 3 == 2 ? WidgetValue.text("좋음") : null);
+            last().done.accept(i % 3 == 2 ? WidgetEngine.Outcome.of(WidgetValue.text("좋음")) : BAD);
             time.pass(5_000);
         }
         assertFalse(screen.get("ext/a").stopped());
@@ -236,7 +252,7 @@ class WidgetEngineTest {
         show(cmd("a", 5));
         for (int i = 0; i < 5; i++) {
             up = false;
-            last().done.accept(null);
+            last().done.accept(BAD);
             up = true;
             time.pass(10_000);
         }
@@ -246,7 +262,7 @@ class WidgetEngineTest {
     @Test void 한_번에_둘까지만_돈다() {
         show(cmd("a", 60), cmd("b", 60), cmd("c", 60), cmd("d", 60));
         assertEquals(2, runs.size());
-        runs.get(0).done.accept(WidgetValue.text("x"));
+        runs.get(0).done.accept(WidgetEngine.Outcome.of(WidgetValue.text("x")));
         assertEquals(3, runs.size());
         time.pass(2_000);   // b·c 시간 초과 → d
         assertEquals(List.of("a", "b", "c", "d"), runs.stream().map(r -> r.name).toList());
@@ -285,7 +301,7 @@ class WidgetEngineTest {
     @Test void 그래프는_지난_값을_이어_간다() {
         show(cmd("g", 5, Widget.Shape.GRAPH));
         for (int i = 0; i < WidgetEngine.HISTORY + 5; i++) {
-            last().done.accept(WidgetValue.of("", i / 100f, null, WidgetValue.Tone.NORMAL));
+            last().done.accept(WidgetEngine.Outcome.of(WidgetValue.of("", i / 100f, null, WidgetValue.Tone.NORMAL)));
             time.pass(5_000);
         }
         List<Float> h = screen.get("ext/g").history();

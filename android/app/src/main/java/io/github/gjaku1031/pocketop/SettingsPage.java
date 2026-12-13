@@ -105,6 +105,7 @@ final class SettingsPage {
             case LOOK:
                 out.add(pick(DeckSettings.DECK_COLOR, null, v));
                 out.add(steps(DeckSettings.PHONE_TEXT_SIZE, Texts.get(R.string.settings_text_size), Texts.get(R.string.settings_text_size_sub), v));
+                out.add(new Row(DeckSettings.WIDGETS, Kind.OPEN, Texts.get(R.string.widgets_title), null, Texts.get(R.string.widgets_sub), false));
                 out.add(new Row(DeckSettings.TERM_THEME, Kind.PICK, Texts.get(R.string.settings_term_theme), theme(v).label(), null, false));
                 out.add(new Row(THEME_FILE, Kind.RUN, Texts.get(R.string.settings_theme_file), null, Texts.get(R.string.settings_theme_file_sub), false));
                 out.add(pick(DeckSettings.TERM_FONT, null, v));
@@ -239,7 +240,7 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, WIRELESS, TAILSCALE, PERMISSIONS, GUIDE, UNBLOCK, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, WIDGETS, SKIP, WIRELESS, TAILSCALE, PERMISSIONS, GUIDE, UNBLOCK, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -254,6 +255,7 @@ final class SettingsPage {
             case DeckSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
             case LICENSES: return Press.of(Press.What.LICENSES);
             case REPORT: return Press.of(Press.What.REPORT);
+            case DeckSettings.WIDGETS: return Press.of(Press.What.WIDGETS);
             case SKIP: return Press.of(Press.What.SKIP);
             case FONT_FILE: case THEME_FILE: return new Press(Press.What.FILE, r.id, Map.of());
             case TOKEN: return r.kind == Kind.PICK ? Press.of(Press.What.OPTIONS) : Press.command(TOKEN_SET, Map.of());

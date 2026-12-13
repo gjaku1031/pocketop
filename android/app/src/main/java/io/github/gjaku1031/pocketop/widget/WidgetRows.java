@@ -16,6 +16,9 @@ public final class WidgetRows {
     /** 한 줄을 다 쓰는 모양 */
     public static boolean wide(Shape s) { return s == Shape.BAR || s == Shape.BARS || s == Shape.LIST || s == Shape.GRAPH; }
 
+    /** 그 자리에 그릴 수 있나. 머리줄은 한 줄이라 막대·그래프·목록은 오른쪽 칸에만 (규격 3.6) */
+    public static boolean fits(Widget w) { return w.slot() != Widget.Slot.DECK_TOP || !wide(w.shape()); }
+
     /**
      * 오른쪽 칸의 줄 나누기. 아이콘·칩·배터리는 작아서 바로 앞 글 위젯의 줄 끝에 붙는다 (시계 줄 끝의 배터리). 앞이 글이 아니면 새 줄을 연다
      */

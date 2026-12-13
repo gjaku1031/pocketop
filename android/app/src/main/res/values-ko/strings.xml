@@ -63,6 +63,26 @@
     <string name="usage_shell">셸 권한: %1$s</string>
     <!-- 명령이 거듭 실패해 멈춘 위젯 (#42) -->
     <string name="widget_stopped">멈춤 · 누르면 다시</string>
+    <!-- 위젯 배치 화면 (#120) -->
+    <string name="widgets_title">위젯 배치</string>
+    <string name="widgets_sub">폰 화면에 보일 위젯과 차례</string>
+    <string name="widgets_side">오른쪽 칸</string>
+    <string name="widgets_top">머리줄 오른쪽 끝</string>
+    <string name="widgets_top_note">머리줄의 경고와 알림 글은 위젯이 아니라서 끌 수 없어요</string>
+    <string name="widgets_top_empty">여기에 놓을 위젯이 없어요. 위젯이 든 확장을 설치하면 나와요</string>
+    <string name="widget_clock">시계</string>
+    <string name="widget_battery">배터리</string>
+    <string name="widget_usage">폰 사용량 막대</string>
+    <string name="widget_usage_detail">온도와 스트리밍</string>
+    <!-- 이름은 제작자가 지은 것 -->
+    <string name="widgets_owner">확장 %1$s</string>
+    <string name="widgets_why_timeout">멈춤: 명령이 2초 안에 끝나지 않았어요</string>
+    <string name="widgets_why_missing">멈춤: 실행할 명령을 찾지 못했어요</string>
+    <string name="widgets_why_exit">멈춤: 명령이 거듭 실패했어요</string>
+    <string name="widgets_why_output">멈춤: 명령이 낸 값을 읽을 수 없었어요</string>
+    <string name="widgets_retry">다시 해 보기</string>
+    <string name="widgets_up">위로 옮기기</string>
+    <string name="widgets_down">아래로 옮기기</string>
 
     <!-- 셸 권한이 없는 까닭 (PhoneShell): usage_shell 뒤에 붙는다 -->
     <string name="shell_connecting">붙는 중</string>

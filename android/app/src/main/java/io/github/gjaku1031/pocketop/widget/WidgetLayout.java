@@ -65,13 +65,51 @@ public final class WidgetLayout {
         return new WidgetLayout(m);
     }
 
+    /** 배치 화면의 한 칸 */
+    public record Item(Widget widget, boolean on) { }
+
+    /** 배치에 없던 위젯까지 적은 배치. 바꾸기 전에 거친다: 보이던 차례에서 하나만 바뀌게 */
+    public WidgetLayout with(Collection<Widget> all) {
+        Map<String, Boolean> m = new LinkedHashMap<>(order);
+        for (Widget w : all) m.putIfAbsent(w.id(), !w.id().startsWith(BuiltinWidgets.OWNER));
+        return new WidgetLayout(m);
+    }
+
+    /** 그 자리의 위젯을 꺼진 것까지 차례대로 */
+    public List<Item> items(Widget.Slot slot, Collection<Widget> all) {
+        List<Item> out = new ArrayList<>();
+        with(all).order.forEach((id, on) -> {
+            for (Widget w : all) if (w.id().equals(id) && w.slot() == slot) out.add(new Item(w, on));
+        });
+        return out;
+    }
+
     /** 그 자리에 보일 위젯을 차례대로 */
     public List<Widget> shown(Widget.Slot slot, Collection<Widget> all) {
         List<Widget> out = new ArrayList<>();
-        order.forEach((id, on) -> {
-            if (on) for (Widget w : all) if (w.id().equals(id) && w.slot() == slot) out.add(w);
-        });
-        for (Widget w : all) if (w.slot() == slot && !order.containsKey(w.id()) && !w.id().startsWith(BuiltinWidgets.OWNER)) out.add(w);
+        for (Item i : items(slot, all)) if (i.on) out.add(i.widget);
         return out;
+    }
+
+    /**
+     * 같은 자리의 앞이나 뒤의 위젯과 차례를 바꾼 배치. 다른 자리의 것과 지금 없는 위젯은 제 차례를 지킨다. 끝이면 그대로
+     *
+     * @param dir -1 앞으로, 1 뒤로
+     */
+    public WidgetLayout move(String id, int dir, Collection<Widget> all) {
+        Widget.Slot slot = null;
+        for (Widget w : all) if (w.id().equals(id)) slot = w.slot();
+        if (slot == null) return this;
+        List<String> there = new ArrayList<>();
+        for (Item i : items(slot, all)) there.add(i.widget.id());
+        int to = there.indexOf(id) + dir;
+        if (to < 0 || to >= there.size()) return this;
+        String other = there.get(to);
+        Map<String, Boolean> before = with(all).order, m = new LinkedHashMap<>();
+        for (String k : before.keySet()) {
+            String now = k.equals(id) ? other : k.equals(other) ? id : k;
+            m.put(now, before.get(now));
+        }
+        return new WidgetLayout(m);
     }
 }

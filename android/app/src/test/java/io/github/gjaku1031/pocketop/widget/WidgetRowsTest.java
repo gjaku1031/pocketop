@@ -23,7 +23,7 @@ class WidgetRowsTest {
         return WidgetRows.of(List.of(ws)).stream().map(r -> String.join("+", r.stream().map(x -> x.id().substring(x.id().indexOf('/') + 1)).toList())).toList();
     }
 
-    private static WidgetEngine.Shown shown(Shape shape, WidgetValue v, boolean stopped) { return new WidgetEngine.Shown(w("a", shape), v, List.of(), stopped); }
+    private static WidgetEngine.Shown shown(Shape shape, WidgetValue v, boolean stopped) { return new WidgetEngine.Shown(w("a", shape), v, List.of(), stopped ? WidgetEngine.Failure.EXIT : null); }
 
     @Test void 쓰던_사람의_칸은_시계_줄_끝에_배터리_그_아래_막대와_줄() {
         assertEquals(List.of("clock+battery", "usage", "usage-detail"), rows(WidgetLayout.BEFORE_WIDGETS.shown(Widget.Slot.DECK_SIDE, BuiltinWidgets.ALL).toArray(new Widget[0])));
@@ -32,6 +32,14 @@ class WidgetRowsTest {
     @Test void 작은_것은_바로_앞_글_줄에_붙고_글이_없으면_저희끼리_모인다() {
         assertEquals(List.of("a+i+c", "b", "g", "d+e"), rows(w("a", Shape.TEXT), w("i", Shape.ICON), w("c", Shape.CHIP), w("b", Shape.TEXT), w("g", Shape.GRAPH),
                 w("d", Shape.CHIP), w("e", Shape.BATTERY)));
+    }
+
+    @Test void 머리줄에는_한_줄짜리만() {
+        for (Shape s : Shape.values()) {
+            assertTrue(WidgetRows.fits(w("a", s)));
+            Widget top = new Widget("ext/a", Widget.Slot.DECK_TOP, s, null, new Widget.Builtin("clock"));
+            assertEquals(!List.of(Shape.BAR, Shape.BARS, Shape.LIST, Shape.GRAPH).contains(s), WidgetRows.fits(top));
+        }
     }
 
     @Test void 막대를_내지_않은_명령은_값_하나가_막대_하나() {
