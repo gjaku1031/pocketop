@@ -71,6 +71,10 @@ jobs:
       - name: tools/usage 시험 (사용량 스크립트의 토큰 갱신)
         run: python3 tools/usage/test.py
 
+      # 크래시 보고를 받는 서버(#22): 127.0.0.1 의 빈 포트에 띄워 번호·30일 정리·413·429·지우기·깨진 JSON·gzip 폭탄·동시 요청을, 6초
+      - name: 보고 서버 시험 (server/report)
+        run: python3 server/report/report_server_test.py
+
       # versionCode 계산(#231): 날짜 → 분, 같은 분은 같은 번호, 이상한 시계는 거절
       - name: tools/ci/version-code.sh 자체 시험
         run: tools/ci/version-code.sh --selftest
