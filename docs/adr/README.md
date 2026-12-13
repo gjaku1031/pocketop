@@ -40,6 +40,7 @@
 | [0043](0043-setup-guide-chains-existing-parts.md) | 설치 가이드: 누구에게 뜨는지, 알림을 묻는 때 | 채택 |
 | [0044](0044-setup-guide-wireless-before-desktop.md) | 설치 가이드: 데스크탑 앞의 무선 디버깅, 자동 켜기 | 채택 |
 | [0045](0045-widgets-engine-parts-and-layout.md) | 위젯: 선언 하나, 시간 규칙은 엔진 하나, 머리줄의 경고는 위젯이 아님 | 채택 |
+| [0046](0046-extension-update-commit-and-services.md) | 확장의 업데이트와 서비스: "됐다" 는 파일 하나로, 띄울 것은 기록에서 | 채택 |
 | [0047](0047-problem-report-allowlist-and-preview.md) | 문제 보고: 적힌 것만 담고, 가리고, 보인 그대로 | 채택 |
 | [0048](0048-extension-asks-caller-from-process.md) | 확장의 부탁과 MCP 소켓: 누가 불렀는지는 프로세스의 조상에서 | 채택 |
 

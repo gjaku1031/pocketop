@@ -190,21 +190,31 @@ DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets
 - 폰 사용량은 폰 전체 CPU·GPU·표면 온도를 앱이 읽을 수 없어 셸 권한으로 읽는다 (`usage/UsageSampler`). 그 값을 쓰는 위젯이 보일 때만 돈다.
 - 확장이 선언한 위젯은 `PhoneWidgets.declare` 로 받는다. 아직 부르는 곳이 없다.
 
-**확장 엔진** (`/usr/local/lib/deck/ext_engine.py`, [규격](extension-spec.md) 5장, [ADR-0036](adr/0036-extension-engine-records-and-apt.md)): 확장을 깔고 지우는 일 가운데 우분투 안에서 하는 것. 하기 전에 기록부터 써서(`~/.local/state/pocketop/engine/`) 어디서 끊겨도 `recover` 가 되돌리거나 끝낸다. 누구 것인지 확실하지 않은 파일(패키지의 파일, 설치 뒤 바뀐 파일, 링크 너머)은 지우지 않고 답에 알린다. 답은 JSON 한 줄이고 사람에게 보일 글은 없다. 시험은 `tools/rootfs/ext-engine-test.sh` (버리는 우분투 컨테이너에서 진짜 apt 로).
+**확장 엔진** (`/usr/local/lib/deck/ext_engine.py`, [규격](extension-spec.md) 5장, [ADR-0036](adr/0036-extension-engine-records-and-apt.md)): 확장을 깔고 지우는 일 가운데 우분투 안에서 하는 것. 하기 전에 기록부터 써서(`~/.local/state/pocketop/engine/`) 어디서 끊겨도 `recover` 가 되돌리거나 끝낸다. 업데이트와 여럿을 한 번에 까는 일은 `commit.json` 을 쓰는 순간이 경계다: 그 전이면 모두 하기 전으로, 뒤면 끝까지 ([ADR-0046](adr/0046-extension-update-commit-and-services.md)). 누구 것인지 확실하지 않은 파일(패키지의 파일, 설치 뒤 바뀐 파일, 링크 너머)은 지우지 않고 답에 알린다. 답은 JSON 한 줄이고 사람에게 보일 글은 없다. 시험은 `tools/rootfs/ext-engine-test.sh` (버리는 우분투 컨테이너에서 진짜 apt 로).
 
-**확장 설치** (`extension/`, [ADR-0041](adr/0041-extension-model-one-consent-gate.md)): 묶음을 검사하고, 사람에게 묻고, 허용받은 것만 엔진에 넘긴다.
+**확장 설치와 업데이트** (`extension/`, [ADR-0041](adr/0041-extension-model-one-consent-gate.md)): 묶음을 검사하고, 함께 깔 것을 고르고, 사람에게 묻고, 허용받은 것만 엔진에 넘긴다.
+
+```
+tar.gz ─▶ BundleArchive·Bundle (files/ext-install 에 풀기, 해시) ─▶ ManifestReader (JSON·스키마·규칙) ─▶ Fit
+      ─▶ Dependencies (함께 깔거나 올릴 것마다 위를 다시) ─▶ 엔진 check
+      ─▶ Consent ─▶ Notices: 폰 모달과 잠금 확인 ─▶ 허용
+      ─▶ Services.hold ─▶ 엔진 install --digest ─▶ 놓기 ─▶ EngineText (결과의 글)
+```
+
+- 순서는 `Extensions` 가, 폰의 것(게스트의 파이썬, 능력표)은 `AndroidExtensionPort` 가 맡는다. 엔진의 `install` 을 부르는 자리는 `Extensions.allowed` 하나다. 다른 화면과 명령은 `Extensions.install` 을 부르고, 허용을 건너뛰는 길을 더하지 않는다. 묻지 않는 것은 권한이 늘지 않은 공식 업데이트뿐이다 (`Extensions.mustAsk`).
+- 깔린 확장은 엔진의 기록을 바로 읽어 안다 (`Records`). 쓰는 것은 엔진뿐이다. 제거는 `planRemoval` 로 물을 것을 받아 묻고 `remove` 를 부른다.
+- 확장이 쓴 글을 화면에 낼 때는 `UntrustedText` 를 거친다.
+- 앱의 파일의 자리는 `guest/GuestScripts` 의 표에 적는다. 확장이 그 경로를 선언하지 못하게 하는 목록(`guest-files.list`)이 거기서 나온다. 표 밖에서 게스트에 파일을 쓰면 그 파일은 지켜지지 않는다.
+- 아직 부르는 화면이 없다. 지금은 디버그 명령 `ext` 로 깐다 ([DEBUGGING](DEBUGGING.md#앱-디버그-인텐트)). 의존을 찾는 길(`Extensions.Source`)에 아래의 확장 목록을 잇는 일은 #38 이, 타일과 위젯을 붙이는 일은 #40·#42 가 한다.
 
 **확장의 부탁** (`extension/Asks`, [ADR-0048](adr/0048-extension-asks-caller-from-process.md)): `pocketop-ext` ─ `/run/deck/ext.sock` ─ `AskSocket` ─ `Asks` ─ `Notices`. 누가 불렀는지는 `GuestCaller` 가 프로세스의 조상에서 찾고, 잦기는 `AskLimit` 이 센다.
 
-```
-tar.gz ─▶ BundleArchive·Bundle (files/ext-install 에 풀기, 해시) ─▶ ManifestReader (JSON·스키마·규칙) ─▶ Fit ─▶ 엔진 check
-      ─▶ Consent ─▶ Notices: 폰 모달과 잠금 확인 ─▶ 허용 ─▶ 엔진 install --digest ─▶ EngineText (결과의 글)
-```
+**확장의 저절로 도는 프로그램** (`extension/Services`, 규격 3.9, [ADR-0046](adr/0046-extension-update-commit-and-services.md)): 게스트에 systemd 가 없어 앱이 띄우고 지켜보고 내린다.
 
-- 순서는 `Extensions` 가, 폰의 것(게스트의 파이썬, 능력표)은 `AndroidExtensionPort` 가 맡는다. 엔진의 `install` 을 부르는 자리는 `Extensions.allowed` 하나다. 다른 화면과 명령은 `Extensions.install` 을 부르고, 허용을 건너뛰는 길을 더하지 않는다.
-- 확장이 쓴 글을 화면에 낼 때는 `UntrustedText` 를 거친다.
-- 앱의 파일의 자리는 `guest/GuestScripts` 의 표에 적는다. 확장이 그 경로를 선언하지 못하게 하는 목록(`guest-files.list`)이 거기서 나온다. 표 밖에서 게스트에 파일을 쓰면 그 파일은 지켜지지 않는다.
-- 아직 부르는 화면이 없다. 지금은 디버그 명령 `ext` 로 깐다 ([DEBUGGING](DEBUGGING.md#앱-디버그-인텐트)). 타일·위젯·서비스를 붙이는 일은 #36·#40·#42 다.
+- `settle()` 이 기록에서 떠 있어야 할 것을 다시 정하고, 떠 있는 것을 거기에 맞춘다. 무슨 일이 있었는지는 묻지 않는다. 상태는 서비스 스레드(`deck-ext-services`) 하나만 만진다.
+- 부르는 곳: 앱이 뜰 때 끊긴 일을 정리한 뒤(`DeckService` → `on`), 종료 타일(`off`), 데스크탑이 뜨고 내려갈 때(`GuiClient` → `desktop`), 확장을 깔고 올리고 지울 때(`hold`), 우분투를 갈아 끼우거나 백업하거나 데스크탑을 지울 때(`holdAll`).
+- 우분투의 파일을 통째로 다루는 일을 새로 만들면 `holdAll` 로 감싼다. 서비스는 화면이 없어도 돌아서 `GuestUsers` 로는 내려가지 않는다.
+- 띄우는 것은 엔진의 `run` 이고(`AndroidServicesPort`), 내릴 프로세스는 환경의 `POCKETOP_RUN` 으로 찾는다(`MarkedProcesses`).
 
 **확장 목록** (`catalog/`, [규격](extension-spec.md) 2장, [ADR-0042](adr/0042-extension-index-signed-branch.md)): 마켓이 보일 공식·커뮤니티 목록을 받아 확인하고, 고른 확장의 묶음을 받는다. 게스트에는 아무것도 하지 않는다.
 
