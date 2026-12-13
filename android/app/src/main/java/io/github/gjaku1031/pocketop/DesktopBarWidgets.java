@@ -12,9 +12,9 @@ import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.ui.DeckPaint;
 import io.github.gjaku1031.pocketop.ui.WidgetChip;
+import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
 import io.github.gjaku1031.pocketop.widget.Widget;
 import io.github.gjaku1031.pocketop.widget.WidgetEngine;
-import io.github.gjaku1031.pocketop.widget.WidgetLayout;
 import io.github.gjaku1031.pocketop.widget.WidgetRows;
 
 import java.util.ArrayList;
@@ -27,6 +27,7 @@ import java.util.function.Consumer;
 /**
  * 확장이 데스크탑 막대에 낸 위젯 (규격 3.6 의 {@code desktop-bar-*}, #144): 막대가 보이는 동안만 값을 읽어 칩으로 만든다. 파일에 쓰는 것은 {@link DesktopBarFeed}.
  * 막대가 보인다 = 모니터 화면이 있고, 데스크탑이 앞이고, 우리 막대 위젯이 배치에 있다. 차례와 켬·끔은 폰 덱의 위젯과 같은 배치({@link DeckSettings#WIDGETS})다.
+ * 앱의 칩(연결·머신·사용량·카메라·마이크·시계, {@link BuiltinWidgets#BAR})도 같은 배치에서 켜고 끄고 옮긴다 (#159): 여기서는 차례만 낸다 ({@link #order}).
  * 앱에 든 원천은 폰 화면의 것이라 여기서는 "—" 로 보인다. 메인 스레드 전용
  */
 final class DesktopBarWidgets {
@@ -53,6 +54,8 @@ final class DesktopBarWidgets {
     private Context app;
     private Declared extensions;
     private boolean placed, queued;
+    /** 막대에 보일 것의 id 를 차례대로, 앱의 칩까지. 모니터 화면이 생기기 전에는 처음 값 */
+    private List<String> order = ids(BuiltinWidgets.BAR);
     private final Runnable look = this::look;
     /** 확장 목록을 읽은 스레드에서 온다 */
     private final Runnable declared = () -> h.post(this::arrange);
@@ -89,15 +92,17 @@ final class DesktopBarWidgets {
         if (host == null) return;
         List<Widget> all = DeclaredWidgets.of(extensions), now = new ArrayList<>();
         all.removeIf(w -> !w.slot().bar() || !WidgetRows.fits(w));
-        WidgetLayout layout = new DeckSettings(app).widgets();
-        for (Widget.Slot s : List.of(Widget.Slot.BAR_START, Widget.Slot.BAR_END)) now.addAll(layout.shown(s, all));
+        all.addAll(0, BuiltinWidgets.BAR);
+        now.addAll(new DeckSettings(app).widgets().bar(all));
+        order = ids(now);
+        now.removeAll(BuiltinWidgets.BAR);
         engine.set(now);
         changed();
         h.removeCallbacks(look);
         if (!now.isEmpty()) look();
     }
 
-    /** 보일 위젯이 있는 동안만 배치를 본다 */
+    /** 보일 확장의 위젯이 있는 동안만 배치를 본다 */
     private void look() {
         IO.execute(() -> {
             boolean p = DesktopBarWidget.placed();
@@ -117,6 +122,10 @@ final class DesktopBarWidgets {
         queued = true;
         h.post(() -> { queued = false; onChange.run(); });
     }
+
+    List<String> order() { return order; }
+
+    private static List<String> ids(List<Widget> widgets) { return widgets.stream().map(Widget::id).toList(); }
 
     List<WidgetChip> chips(DeckPaint measure) {
         List<WidgetChip> out = new ArrayList<>();

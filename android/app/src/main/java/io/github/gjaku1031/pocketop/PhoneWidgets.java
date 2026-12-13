@@ -121,13 +121,13 @@ final class PhoneWidgets {
     private void declare() {
         declared = DeclaredWidgets.of(extensions);
         owners = DeclaredWidgets.names(extensions);
-        if (!declared.isEmpty()) {
-            // 처음 본 차례를 적어 둔다: 나중에 깐 것이 먼저 깐 것의 앞에 서지 않게 (규격 3.6 "깔면 맨 끝에"). 보이는 것은 그대로라 알리지 않는다
-            List<Widget> all = new ArrayList<>(BuiltinWidgets.ALL);
-            all.addAll(declared);
-            WidgetLayout now = act.settings.widgets(), known = now.with(all);
-            if (!known.save().equals(now.save())) act.settings.setWidgets(known);
-        }
+        // 처음 본 차례를 적어 둔다: 나중에 깐 것이 먼저 깐 것의 앞에 서지 않게 (규격 3.6 "깔면 맨 끝에"). 막대의 칩도 적어 둔다: 테마를 입은 동안
+        // 사람이 끈 것을 '새로 생긴 것' 으로 보면 테마를 벗을 때 되돌아간다 (WidgetLayout.extendsFrom). 보이는 것은 그대로라 알리지 않는다
+        List<Widget> all = new ArrayList<>(BuiltinWidgets.ALL);
+        all.addAll(BuiltinWidgets.BAR);
+        all.addAll(declared);
+        WidgetLayout now = act.settings.widgets(), known = now.with(all);
+        if (!known.save().equals(now.save())) act.settings.setWidgets(known);
         arrange();
     }
 

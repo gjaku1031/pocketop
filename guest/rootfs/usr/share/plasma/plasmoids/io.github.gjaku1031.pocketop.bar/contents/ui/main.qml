@@ -2,7 +2,8 @@
  * Deck: 데스크탑 위 막대의 Deck 위젯 (#418, #421). 옛 모니터 상단 바와 같은 칩·창을 그린다. 막대에 둘을 둔다 (설정 part):
  *   connect = 왼쪽 끝, 시작 메뉴 다음: [연결: 붙은 머신 이름] → 누르면 연결 목록 창 (보기만, #412 ②: 줄을 눌러 붙지 않는다.
  *             머신은 바탕 터미널에서 이름을 쳐서 붙는다, #422)
- *   status  = 오른쪽 끝, 트레이 다음: [머신 CPU·RAM] [Claude 5h·7d] [시계] → 머신·사용량 칩은 누르면 상세 창
+ *   status  = 오른쪽 끝, 트레이 다음: [머신 CPU·RAM] [Claude 5h·7d] [카메라] [마이크] [시계] → 머신·사용량 칩은 누르면 상세 창.
+ *             카메라·마이크 칩은 쓰는 동안에만 온다. 칩의 차례와 켜고 끄기는 앱의 위젯 배치가 정하고, 여기서는 온 차례대로 그린다 (pocketop #159)
  *   확장의 칩(규격 3.6 의 desktop-bar-*, id 에 빗금)은 side 가 start 면 연결 칩 다음, end 면 머신 칩 앞. 누르면 제 창, 창이 없으면 앱에 알린다 (press)
  * 값은 Deck 앱이 /run/deck/deck-bar.json (v2) 에 쓴다 (원본 android ui/DesktopBar.java). 칩과 창은 모니터와 같은 그리기 코드가 적은
  * 그리기 목록이라 여기서는 자리를 셈하지 않고 그대로 그린다 (DeckOps). 글꼴은 Deck 이 게스트에 넣은 Pretendard (FontLoader).
@@ -82,10 +83,14 @@ PlasmoidItem {
                 + " (" + (bar && bar.days || "일월화수목금토")[d.getUTCDay()] + ")";
     }
 
+    /** 마지막으로 읽은 글 */
+    property string text: ""
     function load() {
         const x = new XMLHttpRequest();
         x.onreadystatechange = function () {
             if (x.readyState !== XMLHttpRequest.DONE) return;
+            if (x.responseText === root.text) return;   // 1초마다 읽으니 같은 글은 풀지 않는다
+            root.text = x.responseText;
             let b = null;
             try { b = JSON.parse(x.responseText); } catch (e) { b = null; }
             // 같은 글이면 넣지 않는다 (#421 B11: 다시 그리지 않게)
@@ -120,8 +125,8 @@ PlasmoidItem {
         holding = "";
     }
     Timer {
-        // 창이 열렸으면 1초, 아니면 5초
-        interval: root.openId ? 1000 : 5000
+        // 카메라·마이크 칩과 설정에서 바꾼 차례가 바로 보이게 1초
+        interval: 1000
         running: true
         repeat: true
         triggeredOnStart: true

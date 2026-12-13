@@ -33,6 +33,18 @@ layout() { js 'print(panels().map(function (p) {
   return p.location + ":" + p.widgets().map(function (w) { w.currentConfigGroup = ["General"]; return w.type === "io.github.gjaku1031.pocketop.bar" ? w.readConfig("part") : w.type; }).join(",");
 }).sort().reverse().join(" "))'; }
 dock() { js "panels().forEach(function (p) { if (p.location === 'left') { var t = p.widgets('org.kde.plasma.icontasks')[0]; t.currentConfigGroup = ['General']; print($1); } })"; }
+bar() { js 'panels().forEach(function (p) { if (p.location === "top") print(p.height); })'; }
+# 앱처럼 막대의 값을 쓴다: 칩마다 <id>:<색>, 폭 36. red·lime 칩의 왼쪽 끝 x (없으면 -)
+chips() { mkdir -p /run/deck; python3 - "$@" <<'PY'
+import json, os, sys, time
+chips = [{"id": i, "w": 36, "tip": None, "ops": [["r", 0, 4, 36, 30, 7, c]]} for i, c in (a.split(":") for a in sys.argv[1:])]
+with open("/run/deck/new", "w") as f:
+    json.dump({"at": int(time.time() * 1000), "v": 2, "zone": [0, 0, 0], "days": list("일월화수목금토"), "chips": chips, "panels": {}}, f)
+os.rename("/run/deck/new", "/run/deck/deck-bar.json")
+PY
+}
+at() { import -display :1 -window root "/out/$1.png"
+  for c in red lime; do x=$(convert "/out/$1.png" -fill black +opaque "$c" -fill white -opaque "$c" -format '%@' info: 2> /dev/null | sed -n 's/^[1-9][0-9]*x[0-9]*+\([0-9]*\)+.*/\1/p'); echo "${x:--}"; done | paste -sd' '; }
 save() { rm -rf /tmp/kept; mkdir /tmp/kept; for f in "${KEPT[@]}"; do [ -e ~/.config/"$f" ] && cp ~/.config/"$f" /tmp/kept/; done; }
 put_back() { for f in "${KEPT[@]}"; do if [ -e /tmp/kept/"$f" ]; then cp /tmp/kept/"$f" ~/.config/; else rm -f ~/.config/"$f"; fi; done; }
 install() { for e in topbar-chips starter-mac; do run $e install ./install.sh; run $e install ./reload.sh; done; run starter-mac install starter-mac place; }
@@ -55,10 +67,21 @@ run starter-mac install starter-mac dock toggle; a=$(dock p.hiding); sleep 1
 import -display :1 -window root /out/2-dock.png
 run starter-mac install starter-mac dock toggle; say toggled "$a $(dock p.hiding)"
 run starter-mac install env POCKETOP_SETTING=dock-autohide POCKETOP_VALUE=false starter-mac dock; say setting "$(dock p.hiding)"
+heights=$(bar)
+for h in 44 28; do
+  run starter-mac install env POCKETOP_SETTING=bar-height POCKETOP_VALUE=$h starter-mac bar; sleep 2; heights="$heights $(bar)"
+  import -display :1 -window root /out/2-bar-$h.png
+done
 run starter-mac install starter-mac place
 sleep 2; down; up; run starter-mac install starter-mac place
-say again "$(layout)"
+say again "$(layout)"; say height "$heights $(bar)"
 import -display :1 -window root /out/3-again.png
+# 칩은 온 차례대로, 2초 안에 (#159)
+chips clock:#313244; sleep 5; a=$(at 3-none)
+chips camera:#ff0000 mic:#00ff00 clock:#313244; sleep 2; read -r c m <<< "$(at 3-media)"
+chips mic:#00ff00 clock:#313244 camera:#ff0000; sleep 2; read -r c2 m2 <<< "$(at 3-order)"
+say media "$a / $((m - c)) / $((c2 - m2))"
+rm -r /run/deck
 uninstall
 say restored "$(for f in "${KEPT[@]}"; do cmp -s /tmp/kept/"$f" ~/.config/"$f" || { [ ! -e /tmp/kept/"$f" ] && [ ! -e ~/.config/"$f" ]; } || echo "$f"; done | grep . || echo same)"
 up; say after "$(layout)"

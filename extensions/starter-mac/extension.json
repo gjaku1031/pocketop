@@ -10,7 +10,7 @@
   },
   "icon": "nf:f108",
   "author": { "name": "Pocketop maintainers" },
-  "version": "1.0.1",
+  "version": "1.1.0",
   "license": "GPL-3.0-only AND LGPL-2.0-or-later",
   "minAppVersion": "0.3.0",
   "platforms": ["arm64-v8a"],
@@ -34,6 +34,12 @@
       "label": { "en": "Hide the dock", "ko": "독 자동 숨김" },
       "sub": { "en": "Move the pointer to the left edge to show it", "ko": "마우스를 왼쪽 끝에 대면 나와요" },
       "apply": ["starter-mac", "dock"]
+    },
+    {
+      "id": "bar-height", "type": "number", "min": 28, "max": 44, "step": 2, "default": 34,
+      "label": { "en": "Top bar height", "ko": "상단바 높이" },
+      "sub": { "en": "The chips keep their size", "ko": "칩의 크기는 그대로예요" },
+      "apply": ["starter-mac", "bar"]
     }
   ],
   "startup": [{ "id": "layout", "cmd": ["starter-mac", "place"], "when": "desktop" }],

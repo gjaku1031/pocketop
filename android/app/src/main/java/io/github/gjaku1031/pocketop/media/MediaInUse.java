@@ -11,8 +11,8 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * 게스트가 폰 카메라·마이크를 지금 쓰는지 (#420, 용어 '사용 중'). 폰 덱 머리줄 맨 앞({@code PhoneHeadline})이 보인다 (모니터에는 띄우지 않는다,
- * 사용자 12-06). 켜는 쪽이 실제로 장치를 연 동안만 켠다: 마이크는 {@link Mic}, 카메라는 {@code camera} 패키지.
+ * 게스트가 폰 카메라·마이크를 지금 쓰는지 (#420, 용어 '사용 중'). 폰 덱 머리줄 맨 앞({@code PhoneHeadline})과 데스크탑 막대의
+ * 칩({@code ui.DesktopBar}, 기획서 8.1, #159)이 보인다. 켜는 쪽이 실제로 장치를 연 동안만 켠다: 마이크는 {@link Mic}, 카메라는 {@code camera} 패키지.
  * <ul>
  * <li>{@link #set(Kind, boolean, String)}: 쓰기 시작·그만. app = 게스트에서 연 프로그램 이름 (예: "chrome", 모르면 null) —
  *     머리줄 '카메라 사용 중 · chrome'.</li>
@@ -180,11 +180,11 @@ public final class MediaInUse {
             this.cameraNote = cameraNote; this.micNote = micNote;
         }
 
-        boolean live(Kind k) { return k == Kind.CAMERA ? camera : mic; }
-        boolean off(Kind k) { return k == Kind.CAMERA ? cameraOff : micOff; }
-        String app(Kind k) { return k == Kind.CAMERA ? cameraApp : micApp; }
-        ShownText blocked(Kind k) { return k == Kind.CAMERA ? cameraBlocked : micBlocked; }
-        ShownText note(Kind k) { return k == Kind.CAMERA ? cameraNote : micNote; }
+        public boolean live(Kind k) { return k == Kind.CAMERA ? camera : mic; }
+        public boolean off(Kind k) { return k == Kind.CAMERA ? cameraOff : micOff; }
+        public String app(Kind k) { return k == Kind.CAMERA ? cameraApp : micApp; }
+        public ShownText blocked(Kind k) { return k == Kind.CAMERA ? cameraBlocked : micBlocked; }
+        public ShownText note(Kind k) { return k == Kind.CAMERA ? cameraNote : micNote; }
 
         /** k 쪽만 바꾼 값 */
         Snapshot with(Kind k, boolean live, boolean off, String app, ShownText blocked, ShownText note) {

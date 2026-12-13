@@ -1,5 +1,5 @@
 // 맥 스타일 배치: 위 = 메뉴 막대 [시작 메뉴][연결 칩][앱의 메뉴] … [알림][머신·사용량·시계 칩], 왼쪽 = 저절로 숨는 독. 다른 막대는 없앤다.
-// bin/starter-mac 이 plasmashell 의 evaluateScript 로 한 번 돌린다. 앞에 var AUTOHIDE, TERMINAL 을 붙인다. 끝에 찍는 한 낱말이 결과다.
+// bin/starter-mac 이 plasmashell 의 evaluateScript 로 한 번 돌린다. 앞에 var AUTOHIDE, HEIGHT, TERMINAL 을 붙인다. 끝에 찍는 한 낱말이 결과다.
 // 위 막대에 이미 Pocketop 위젯이 있으면(앱의 옛 손질을 쓰던 데스크탑, 직접 만든 막대) 손대지 않는다.
 var CHIPS = "io.github.gjaku1031.pocketop.bar";
 var UNCHOSEN = ["preferred://browser", "preferred://filemanager", "applications:systemsettings.desktop",
@@ -40,7 +40,7 @@ function place() {
     var bar = new Panel("org.kde.panel");
     bar.location = "top";
     bar.floating = false;
-    bar.height = 34;   // 칩을 그리는 높이 (위젯의 barH)
+    bar.height = HEIGHT;
     bar.addWidget("org.kde.plasma.kickoff");
     chips(bar, "connect");
     bar.addWidget("org.kde.plasma.appmenu");

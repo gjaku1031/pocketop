@@ -63,12 +63,13 @@ class WidgetPlacesTest {
         assertNull(off.get(1).empty());
     }
 
-    @Test void 데스크탑_막대의_자리는_낼_위젯이_있을_때만() {
-        assertEquals(2, places(List.of()).size());
-        List<WidgetPlaces.Place> all = places(List.of(), ext("example.a/one", Widget.Slot.BAR_END, null));
-        assertEquals(3, all.size());
-        assertEquals("데스크탑 막대 뒤쪽", all.get(2).title());
-        assertEquals(1, all.get(2).rows().size());
+    @Test void 데스크탑_막대에는_앱의_칩이_켜진_채_있고_확장의_칩이_끼어든다() {
+        List<WidgetPlaces.Place> all = places(List.of());
+        assertEquals(List.of("데스크탑 막대 앞쪽", "데스크탑 막대 뒤쪽"), all.subList(2, 4).stream().map(WidgetPlaces.Place::title).toList());
+        assertEquals(List.of("연결"), all.get(2).rows().stream().map(WidgetPlaces.Row::name).toList());
+        assertEquals(List.of("머신", "Claude 사용량", "카메라", "마이크", "시계"), all.get(3).rows().stream().map(WidgetPlaces.Row::name).toList());
+        for (WidgetPlaces.Row r : all.get(3).rows()) { assertTrue(r.on()); assertNull(r.owner()); }
+        assertEquals("하나", places(List.of(), ext("example.a/one", Widget.Slot.BAR_END, "하나")).get(3).rows().get(0).name());
     }
 
     @Test void 확장의_위젯은_누구_것인지_보인다() {

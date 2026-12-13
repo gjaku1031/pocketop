@@ -19,7 +19,7 @@ public record Widget(String id, Slot slot, Shape shape, String label, Source sou
         DECK_TOP,
         /** 데스크탑 막대의 앞쪽: 시작 메뉴 다음 */
         BAR_START,
-        /** 데스크탑 막대의 뒤쪽: 앱의 칩 앞 */
+        /** 데스크탑 막대의 뒤쪽: 앱의 머신·사용량·카메라·마이크·시계 칩이 있는 곳 */
         BAR_END;
 
         public boolean bar() { return this == BAR_START || this == BAR_END; }

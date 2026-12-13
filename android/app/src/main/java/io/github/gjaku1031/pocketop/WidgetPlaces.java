@@ -15,9 +15,12 @@ import java.util.Map;
  * 머리줄의 경고 글은 위젯이 아니라 여기에 없다 (ADR-0045 결정 8)
  */
 final class WidgetPlaces {
-    private static final Map<String, Integer> NAMES = Map.of("pocketop/clock", R.string.widget_clock, "pocketop/battery", R.string.widget_battery,
-            "pocketop/usage", R.string.widget_usage, "pocketop/usage-detail", R.string.widget_usage_detail,
-            "pocketop/top-clock", R.string.widget_clock, "pocketop/top-battery", R.string.widget_battery);
+    private static final Map<String, Integer> NAMES = Map.ofEntries(Map.entry("pocketop/clock", R.string.widget_clock), Map.entry("pocketop/battery", R.string.widget_battery),
+            Map.entry("pocketop/usage", R.string.widget_usage), Map.entry("pocketop/usage-detail", R.string.widget_usage_detail),
+            Map.entry("pocketop/top-clock", R.string.widget_clock), Map.entry("pocketop/top-battery", R.string.widget_battery),
+            Map.entry("pocketop/bar-connect", R.string.widget_bar_connect), Map.entry("pocketop/bar-machine", R.string.widget_bar_machine),
+            Map.entry("pocketop/bar-usage", R.string.widget_bar_usage), Map.entry("pocketop/bar-camera", R.string.widget_bar_camera),
+            Map.entry("pocketop/bar-mic", R.string.widget_bar_mic), Map.entry("pocketop/bar-clock", R.string.widget_clock));
 
     private WidgetPlaces() { }
 
@@ -47,11 +50,8 @@ final class WidgetPlaces {
         Toggle toggle = new Toggle(Texts.get(R.string.widgets_side_show), Texts.get(column ? R.string.widgets_side_on : R.string.widgets_side_off), column);
         List<Place> out = new ArrayList<>(List.of(new Place(Texts.get(R.string.widgets_side), null, null, toggle, side),
                 new Place(Texts.get(R.string.widgets_top), Texts.get(R.string.widgets_top_note), top.isEmpty() ? Texts.get(R.string.widgets_top_empty) : null, null, top)));
-        // 데스크탑 막대의 자리는 거기 낼 확장이 있을 때만
-        for (Widget.Slot s : List.of(Widget.Slot.BAR_START, Widget.Slot.BAR_END)) {
-            List<Row> bar = rows(layout.items(s, all), shown, owners);
-            if (!bar.isEmpty()) out.add(new Place(Texts.get(s == Widget.Slot.BAR_START ? R.string.widgets_bar_start : R.string.widgets_bar_end), Texts.get(R.string.widgets_bar_note), null, null, bar));
-        }
+        out.add(new Place(Texts.get(R.string.widgets_bar_start), Texts.get(R.string.widgets_bar_note), null, null, rows(layout.items(Widget.Slot.BAR_START, all), shown, owners)));
+        out.add(new Place(Texts.get(R.string.widgets_bar_end), Texts.get(R.string.widgets_bar_end_note), null, null, rows(layout.items(Widget.Slot.BAR_END, all), shown, owners)));
         return out;
     }
 

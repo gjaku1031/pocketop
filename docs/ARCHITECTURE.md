@@ -201,7 +201,7 @@ DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets
 앱에 든 원천 (WidgetSources: 시계 · 배터리 · 폰 사용량) ─▶ WidgetEngine ◀─ CommandRunner (게스트 명령) ─▶ GuestOutput
 ```
 
-- 데스크탑 막대의 확장 위젯은 엔진을 하나 더 둔 `DesktopBarWidgets` 가 읽고 `WidgetChip` → `DesktopBarFeed` 로 나간다. 게스트 명령을 띄우는 법은 폰 덱과 같다 (`GuestWidgets`).
+- 데스크탑 막대의 확장 위젯은 엔진을 하나 더 둔 `DesktopBarWidgets` 가 읽고 `WidgetChip` → `DesktopBarFeed` 로 나간다. 게스트 명령을 띄우는 법은 폰 덱과 같다 (`GuestWidgets`). 앱의 칩(연결·머신·사용량·카메라·마이크·시계)은 `ui/DesktopBar` 가 그리고, 켜고 끄기와 차례만 같은 배치에서 온다 (`BuiltinWidgets.BAR`).
 - 언제 읽고 멈추는지는 `WidgetEngine` 하나가 정한다. 안드로이드 클래스를 쓰지 않아 단위 시험이 시계를 손으로 돌린다.
 - 폰 사용량은 폰 전체 CPU·GPU·표면 온도를 앱이 읽을 수 없어 셸 권한으로 읽는다 (`usage/UsageSampler`). 그 값을 쓰는 위젯이 보일 때만 돈다.
 - 확장이 선언한 위젯은 `extension/Declared` 가 읽어 쥔 목록에서 온다 (`DeclaredWidgets` 가 엔진의 꼴로 옮긴다). 깔린 확장의 타일·위젯처럼 앱이 그리는 것은 모두 이 목록에서 읽는다.

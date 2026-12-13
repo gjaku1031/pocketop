@@ -193,6 +193,7 @@ public final class Extensions {
             @Override public List<Theme> themes() { return Theme.of(declared(), port.guestRoot()); }
             @Override public List<Widget> widgets() {
                 List<Widget> out = new ArrayList<>(BuiltinWidgets.ALL);
+                out.addAll(BuiltinWidgets.BAR);
                 out.addAll(DeclaredWidgets.of(declared()));
                 return out;
             }

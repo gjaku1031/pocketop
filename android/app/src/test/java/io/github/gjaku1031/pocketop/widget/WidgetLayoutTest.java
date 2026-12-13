@@ -121,4 +121,42 @@ class WidgetLayoutTest {
         assertTrue(WidgetLayout.of("a/b,-c/d,e/f").extendsFrom(WidgetLayout.of("a/b,-c/d")));
         assertFalse(WidgetLayout.of("a/b,c/d,e/f").extendsFrom(WidgetLayout.of("a/b,-c/d")));
     }
+
+    private static List<String> bar(WidgetLayout l, Widget... more) {
+        return l.bar(BuiltinWidgets.offered(true, List.of(more))).stream().map(w -> w.id().replace("pocketop/bar-", "")).toList();
+    }
+
+    @Test void 막대의_칩은_처음부터_켜져_있고_확장의_칩은_그_안쪽에_선다() {
+        Widget s1 = ext("example.a/s", Widget.Slot.BAR_START), e1 = ext("example.a/e", Widget.Slot.BAR_END), e2 = ext("example.b/e", Widget.Slot.BAR_END);
+        assertEquals(List.of("connect", "machine", "usage", "camera", "mic", "clock"), bar(WidgetLayout.FIRST));
+        List<String> want = List.of("connect", "example.a/s", "example.a/e", "example.b/e", "machine", "usage", "camera", "mic", "clock");
+        assertEquals(want, bar(WidgetLayout.FIRST, s1, e1, e2));
+        assertEquals(want, bar(WidgetLayout.of("example.a/s,pocketop/clock,example.a/e"), s1, e1, e2), "칩이 배치에 없던 판에서 올라왔다");
+        WidgetLayout known = WidgetLayout.FIRST.with(BuiltinWidgets.offered(true, List.of(s1, e1)));
+        assertEquals(want, bar(known, s1, e1, e2), "나중에 깐 것도 앱의 칩 앞");
+    }
+
+    @Test void 막대의_칩을_끄고_옮긴_것은_남는다() {
+        Widget e = ext("example.a/e", Widget.Slot.BAR_END);
+        List<Widget> all = BuiltinWidgets.offered(true, List.of(e));
+        WidgetLayout l = WidgetLayout.FIRST.with(all).turn("pocketop/bar-usage", false).move("pocketop/bar-clock", -1, all).move("example.a/e", 1, all);
+        assertEquals(List.of("connect", "machine", "example.a/e", "camera", "clock", "mic"), bar(WidgetLayout.of(l.save()), e));
+    }
+
+    @Test void 테마가_적지_않은_막대의_칩은_끄지_않는다() {
+        Widget s = ext("example.a/s", Widget.Slot.BAR_START), e = ext("example.a/e", Widget.Slot.BAR_END), e2 = ext("example.b/e", Widget.Slot.BAR_END);
+        List<Widget> all = BuiltinWidgets.offered(true, List.of(s, e, e2));
+        WidgetLayout was = WidgetLayout.FIRST.with(all).turn("pocketop/bar-mic", false);
+        WidgetLayout now = was.only(java.util.Map.of(Widget.Slot.BAR_START, List.of("example.a/s"), Widget.Slot.BAR_END, List.of("example.b/e", "pocketop/bar-clock")), all);
+        assertEquals(List.of("connect", "example.a/s", "example.b/e", "clock", "machine", "usage", "camera"), bar(now, s, e, e2));
+    }
+
+    @Test void 새_칩이_끼어든_것은_사람이_바꾼_것이_아니다() {
+        Widget e = ext("example.a/e", Widget.Slot.BAR_END);
+        WidgetLayout put = WidgetLayout.FIRST.with(BuiltinWidgets.offered(true, List.of())), now = put.with(BuiltinWidgets.offered(true, List.of(e)));
+        assertTrue(now.extendsFrom(put));
+        assertFalse(now.turn("pocketop/bar-clock", false).extendsFrom(put));
+        assertFalse(now.move("pocketop/bar-clock", -1, BuiltinWidgets.offered(true, List.of(e))).extendsFrom(put));
+        assertFalse(put.extendsFrom(now));
+    }
 }

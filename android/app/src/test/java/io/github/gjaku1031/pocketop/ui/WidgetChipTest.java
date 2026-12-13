@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.widget.GuestOutput;
 import io.github.gjaku1031.pocketop.widget.Widget;
 import io.github.gjaku1031.pocketop.widget.Widget.Shape;
@@ -87,8 +88,9 @@ class WidgetChipTest {
 
     @Test void 앱의_칩_사이에_자리와_함께_실린다() throws Exception {
         WidgetChip start = chip(Shape.CHIP, null, "{\"text\":\"dev\",\"detail\":{}}");
-        WidgetChip end = WidgetChip.of(DesktopBarTest.FAKE, shown(Slot.BAR_END, Shape.TEXT, null, null, null), true);
-        JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, "dev", false, null, null, "12:00", new long[3], new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE, List.of(start, end)));
+        WidgetChip e = WidgetChip.of(DesktopBarTest.FAKE, shown(Slot.BAR_END, Shape.TEXT, null, null, null), true);
+        WidgetChip end = new WidgetChip("ssh/other", e.start(), e.w(), e.ops(), e.press(), e.panel());
+        JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, "dev", false, null, null, "12:00", new long[3], new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE, MediaInUse.Snapshot.NONE, List.of("pocketop/bar-connect", start.id(), end.id(), "pocketop/bar-clock"), List.of(start, end)));
         JSONArray c = o.getJSONArray("chips");
         assertEquals("connect", c.getJSONObject(0).getString("id"));
         assertEquals("ssh/link start true", c.getJSONObject(1).getString("id") + " " + c.getJSONObject(1).getString("side") + " " + c.getJSONObject(1).getBoolean("press"));
@@ -98,7 +100,7 @@ class WidgetChipTest {
     }
 
     @Test void 앱이_머신을_보지_않으면_연결_칩이_없다() throws Exception {
-        JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, null, false, null, null, "12:00", new long[3], new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE, List.of()));
+        JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, null, false, null, null, "12:00", new long[3], new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE, MediaInUse.Snapshot.NONE, List.of("pocketop/bar-connect", "pocketop/bar-clock"), List.of()));
         assertEquals("clock", o.getJSONArray("chips").getJSONObject(0).getString("id"));
     }
 }

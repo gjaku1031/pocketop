@@ -83,7 +83,7 @@
     <string name="themes_ask_keep">지금 그대로 두기</string>
     <string name="settings_deck_color_theme">테마의 색 %1$s</string>
     <string name="widgets_title">위젯 배치</string>
-    <string name="widgets_sub">폰 화면에 보일 위젯과 차례, 오른쪽 칸 끄기</string>
+    <string name="widgets_sub">폰 화면과 데스크탑 막대에 보일 것과 차례, 오른쪽 칸 끄기</string>
     <string name="widgets_side">오른쪽 칸</string>
     <string name="widgets_side_show">오른쪽 칸 보이기</string>
     <string name="widgets_side_on">끄면 왼쪽이 화면 전체를 쓰고, 타일이 한 줄에 더 들어가요</string>
@@ -94,9 +94,15 @@
     <string name="widgets_bar_start">데스크탑 막대 앞쪽</string>
     <string name="widgets_bar_end">데스크탑 막대 뒤쪽</string>
     <string name="widgets_bar_note">데스크탑 막대에 Pocketop 상태 위젯이 있어야 보여요. 맥 스타일처럼 그것을 놓아 주는 확장을 쓰거나, 막대에 직접 더해 주세요</string>
+    <string name="widgets_bar_end_note">머신과 사용량은 값이 있을 때, 카메라와 마이크는 우분투의 앱이 쓰는 동안에만 보여요</string>
     <!-- 확장의 위젯이 데스크탑 막대에서 여는 창에 줄이 하나도 없을 때 -->
     <string name="bar_widget_empty">보일 것이 없음</string>
     <string name="widget_clock">시계</string>
+    <string name="widget_bar_connect">연결</string>
+    <string name="widget_bar_machine">머신</string>
+    <string name="widget_bar_usage">Claude 사용량</string>
+    <string name="widget_bar_camera">카메라</string>
+    <string name="widget_bar_mic">마이크</string>
     <string name="widget_battery">배터리</string>
     <string name="widget_usage">폰 사용량 막대</string>
     <string name="widget_usage_detail">온도와 스트리밍</string>
@@ -844,6 +850,10 @@
 
     <!-- 모니터의 막대와 펼친 창 (ui/MachineDetail, UsageDetail, ConnectDetail, DesktopBar, TopBarLine) -->
     <string name="bar_connect">연결</string>
+    <string name="bar_camera_live">카메라 사용 중</string>
+    <string name="bar_camera_off">카메라 꺼짐</string>
+    <string name="bar_mic_live">마이크 사용 중</string>
+    <string name="bar_mic_off">마이크 무음</string>
     <string name="bar_login">로그인 필요</string>
     <string name="bar_login_how">로그인 필요: claude /login</string>
     <string name="bar_loading">받는 중</string>

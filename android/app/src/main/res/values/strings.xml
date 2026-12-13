@@ -83,7 +83,7 @@
     <string name="themes_ask_keep">Leave them as they are now</string>
     <string name="settings_deck_color_theme">Theme color %1$s</string>
     <string name="widgets_title">Widgets</string>
-    <string name="widgets_sub">Which widgets the phone screen shows, their order, and the right column</string>
+    <string name="widgets_sub">What the phone screen and the desktop panel show, the order, and the right column</string>
     <string name="widgets_side">Right column</string>
     <string name="widgets_side_show">Show the right column</string>
     <string name="widgets_side_on">Turn off to use the whole screen for the left side, with more tiles in a row</string>
@@ -94,9 +94,15 @@
     <string name="widgets_bar_start">Desktop panel, start</string>
     <string name="widgets_bar_end">Desktop panel, end</string>
     <string name="widgets_bar_note">Shown only when the Pocketop status widget is on the desktop panel. Use an extension that puts it there, such as the Mac-style one, or add it to the panel yourself</string>
+    <string name="widgets_bar_end_note">Machine and usage show when there is a value. Camera and microphone show only while an app in Ubuntu uses them</string>
     <!-- 확장의 위젯이 데스크탑 막대에서 여는 창에 줄이 하나도 없을 때 -->
     <string name="bar_widget_empty">Nothing to show</string>
     <string name="widget_clock">Clock</string>
+    <string name="widget_bar_connect">Connection</string>
+    <string name="widget_bar_machine">Machine</string>
+    <string name="widget_bar_usage">Claude usage</string>
+    <string name="widget_bar_camera">Camera</string>
+    <string name="widget_bar_mic">Microphone</string>
     <string name="widget_battery">Battery</string>
     <string name="widget_usage">Phone usage bars</string>
     <string name="widget_usage_detail">Temperature and streaming</string>
@@ -844,6 +850,10 @@
 
     <!-- 모니터의 막대와 펼친 창 (ui/MachineDetail, UsageDetail, ConnectDetail, DesktopBar, TopBarLine) -->
     <string name="bar_connect">Connect</string>
+    <string name="bar_camera_live">Camera in use</string>
+    <string name="bar_camera_off">Camera off</string>
+    <string name="bar_mic_live">Microphone in use</string>
+    <string name="bar_mic_off">Microphone muted</string>
     <string name="bar_login">Login needed</string>
     <string name="bar_login_how">Login needed: claude /login</string>
     <string name="bar_loading">Loading</string>

@@ -1,11 +1,14 @@
 package io.github.gjaku1031.pocketop;
 
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 
 import io.github.gjaku1031.pocketop.connect.MachineCheck;
 import io.github.gjaku1031.pocketop.connect.MachineDirectory;
 import io.github.gjaku1031.pocketop.connect.MachineStats;
 import io.github.gjaku1031.pocketop.connect.MachineWatch;
+import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.ui.CanvasPaint;
 import io.github.gjaku1031.pocketop.ui.ConnectDetail;
@@ -20,7 +23,7 @@ import java.util.List;
 
 /**
  * 데스크탑 위 막대에 넘길 값 (ADR-0031 결정 5, #412 ② 에서 옛 모니터 상단 바의 칩·연결 창이 하던 값 모으기를 옮겼다).
- * 칩(연결·머신 CPU·RAM·Claude 사용량·시계)과 칩 아래 창 셋(연결 목록·머신 상세·사용량 상세)을 같은 그리기 코드로 적어
+ * 칩(연결·머신 CPU·RAM·Claude 사용량·카메라와 마이크 사용 중·시계)과 칩 아래 창 셋(연결 목록·머신 상세·사용량 상세)을 같은 그리기 코드로 적어
  * {@code /run/deck/deck-bar.json} 에 쓴다 ({@link DesktopBarFile}, 같은 값이면 다시 쓰지 않음). 위젯이 창을 열고 닫은 것은
  * {@link DesktopBarLink} 로 듣는다.
  * <p>
@@ -41,6 +44,7 @@ final class DesktopBarFeed {
     }
 
     private final Session session;
+    private final Handler main = new Handler(Looper.getMainLooper());
     /** 붙은 머신 (바탕 터미널·폰 터미널의 deck-herdr 가 적은 것) */
     final MachineWatch watch;
     /** 연결 목록의 머신들과 마지막 확인 값 */
@@ -54,6 +58,8 @@ final class DesktopBarFeed {
     private boolean started;
     /** 시간대 듣기를 그만두는 것 (started 인 동안) */
     private Runnable zoneOff;
+    /** 카메라·마이크를 열고 닫은 것 (#159). 바꾼 스레드에서 온다 */
+    private final Runnable media = () -> main.post(this::changed);
     /** 위젯에 열린 창 (connect·machine·usage, 확장의 위젯이면 그 id, 없으면 null) */
     private String open;
     /** 연결 창이 열린 동안의 줄 차례 (열 때 정한다, 닫혔으면 null) */
@@ -83,6 +89,7 @@ final class DesktopBarFeed {
         directory.start();
         link.start();
         zoneOff = TimeZoneWatch.on(app, this::zoneChanged);
+        MediaInUse.addObserver(media);
         changed();
     }
 
@@ -104,6 +111,7 @@ final class DesktopBarFeed {
         directory.stop();
         directory.setFast(false);
         zoneOff.run();
+        MediaInUse.removeObserver(media);
     }
 
     /** 위젯의 창이 열림·닫힘 ({@link DesktopBarLink}, 바뀔 때와 열린 동안 박자마다). which = connect·machine·usage 나 확장의 위젯 id, 닫히면 null */
@@ -124,7 +132,7 @@ final class DesktopBarFeed {
         changed();
     }
 
-    /** 값이 바뀜 (붙은 머신·머신 목록·사용량·확장의 칩): 위 막대 값을 다시 적는다. 같은 글이면 쓰지 않는다 */
+    /** 값이 바뀜 (붙은 머신·머신 목록·사용량·카메라와 마이크·확장의 칩·칩의 차례): 위 막대 값을 다시 적는다. 같은 글이면 쓰지 않는다 */
     void changed() {
         long now = System.currentTimeMillis(), el = SystemClock.elapsedRealtime();
         ClaudeUsage u = session.claudeUsage();
@@ -158,7 +166,8 @@ final class DesktopBarFeed {
             panels[2] = DesktopBar.panel(measure, UsageDetail.W, p -> UsageDetail.render(p, 0, 0, u, el), usageAt(u, now, el));
         }
         file.write(DesktopBar.body(measure, target, failing, TopBarLine.machine(target, stats, failing), TopBarLine.usage(u),
-                TopBarLine.clock(now), TopBarLine.zone(now), panels, anim(stats, failing), widgets.chips(measure)), now);
+                TopBarLine.clock(now), TopBarLine.zone(now), panels, anim(stats, failing), MediaInUse.now(),
+                widgets.order(), widgets.chips(measure)), now);
     }
 
     /**

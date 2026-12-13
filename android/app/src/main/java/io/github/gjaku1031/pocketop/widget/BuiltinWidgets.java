@@ -26,6 +26,13 @@ public final class BuiltinWidgets {
             new Widget(OWNER + "top-clock", Widget.Slot.DECK_TOP, Widget.Shape.TEXT, null, new Widget.Builtin(CLOCK)),
             new Widget(OWNER + "top-battery", Widget.Slot.DECK_TOP, Widget.Shape.BATTERY, null, new Widget.Builtin(BATTERY)));
 
+    /**
+     * 데스크탑 막대에 앱이 그리는 칩 (기획서 8.1, #159). 값과 모양은 {@code ui.DesktopBar} 가 내고 여기서는 켬·끔과 차례만 맡는다: 엔진에 넘기지 않는다.
+     * 원천의 이름은 확장이 쓸 수 있는 것이 아니다. 배치에 없으면 켜진 것이다: 업데이트 전의 막대가 그대로 보인다
+     */
+    public static final List<Widget> BAR = List.of(bar("connect", Widget.Slot.BAR_START), bar("machine", Widget.Slot.BAR_END), bar("usage", Widget.Slot.BAR_END),
+            bar("camera", Widget.Slot.BAR_END), bar("mic", Widget.Slot.BAR_END), bar("clock", Widget.Slot.BAR_END));
+
     private BuiltinWidgets() { }
 
     /**
@@ -36,11 +43,19 @@ public final class BuiltinWidgets {
      */
     public static List<Widget> offered(boolean side, Collection<Widget> more) {
         List<Widget> all = new ArrayList<>(ALL);
+        all.addAll(BAR);
         all.addAll(more);
         if (side) return all;
         all.removeIf(w -> w.slot() == Widget.Slot.DECK_SIDE);
         all.addAll(WITHOUT_SIDE);
         return all;
+    }
+
+    /** 막대 칩의 위젯 id. name = deck-bar.json 의 칩 id ({@code connect}, {@code machine}, …) */
+    public static String barId(String name) { return OWNER + "bar-" + name; }
+
+    private static Widget bar(String name, Widget.Slot slot) {
+        return new Widget(barId(name), slot, Widget.Shape.CHIP, null, new Widget.Builtin("bar-" + name));
     }
 
     private static Widget side(String name, Widget.Shape shape, String source) {

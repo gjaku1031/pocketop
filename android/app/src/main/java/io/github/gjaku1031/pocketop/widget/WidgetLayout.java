@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.widget;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,7 +13,8 @@ import java.util.Set;
  * 위젯 배치: 어느 위젯을 켜고 어떤 차례로 보이는가. 자리({@link Widget.Slot})는 위젯이 정하므로 여기에 없다.
  * <ul>
  * <li>배치에 없는 확장의 위젯은 켜진 채 맨 끝에 붙는다 (규격 3.6). 배치에 없는 앱의 위젯은 꺼진 것이다: 업데이트가 새 위젯을 멋대로 켜지 않는다.
- *     오른쪽 칸을 끈 대신 나오는 것({@link BuiltinWidgets#WITHOUT_SIDE})은 켜진 것이다.</li>
+ *     오른쪽 칸을 끈 대신 나오는 것({@link BuiltinWidgets#WITHOUT_SIDE})과 데스크탑 막대의 칩({@link BuiltinWidgets#BAR})은 켜진 것이다.</li>
+ * <li>데스크탑 막대에서는 앱의 칩이 바깥쪽에 선다: 새 확장의 칩은 앞쪽에서는 연결 칩 뒤, 뒤쪽에서는 앱의 칩들 앞에 붙는다.</li>
  * <li>지금 없는 위젯(지운 확장)도 배치에 남는다. 다시 깔면 그 차례로 돌아온다. 홈 타일의 자리와 같은 규칙이다.</li>
  * </ul>
  * 저장하는 글은 차례대로 id 를 쉼표로 이은 것이고 꺼진 것은 앞에 {@code -} 가 붙는다. 값은 바꾸지 않고 새로 만든다.
@@ -54,7 +56,8 @@ public final class WidgetLayout {
     }
 
     /**
-     * 그 자리마다 적은 위젯만 적은 차례로 켠 배치 (테마, 규격 3.7). 지금 없거나 그 자리의 것이 아닌 위젯은 건너뛴다. 적지 않은 자리는 그대로다
+     * 그 자리마다 적은 위젯만 적은 차례로 켠 배치 (테마, 규격 3.7). 지금 없거나 그 자리의 것이 아닌 위젯은 건너뛴다. 적지 않은 자리는 그대로다.
+     * 막대에서 테마가 적지 않은 앱의 칩은 끄지 않고 바깥쪽에 남긴다: 확장의 칩만 고른 테마가 시계를 없애지 않게
      *
      * @param places 자리 → 위젯의 id
      */
@@ -62,7 +65,11 @@ public final class WidgetLayout {
         Map<String, Boolean> m = new LinkedHashMap<>(order);
         for (Widget w : all) if (places.containsKey(w.slot())) m.remove(w.id());
         places.forEach((slot, ids) -> {
+            List<Item> chips = items(slot, all);
+            chips.removeIf(i -> !BuiltinWidgets.BAR.contains(i.widget) || ids.contains(i.widget.id()));
+            if (slot == Widget.Slot.BAR_START) for (Item i : chips) m.put(i.widget.id(), i.on);
             for (String id : ids) for (Widget w : all) if (w.id().equals(id) && w.slot() == slot) m.put(id, true);
+            if (slot != Widget.Slot.BAR_START) for (Item i : chips) m.put(i.widget.id(), i.on);
         });
         for (Widget w : all) if (places.containsKey(w.slot())) m.putIfAbsent(w.id(), false);
         return new WidgetLayout(m);
@@ -70,8 +77,11 @@ public final class WidgetLayout {
 
     /** before 에서 하나도 바꾸지 않고 그 뒤에 더하기만 한 배치인가 */
     public boolean extendsFrom(WidgetLayout before) {
-        List<Map.Entry<String, Boolean>> mine = new ArrayList<>(order.entrySet()), first = new ArrayList<>(before.order.entrySet());
-        return mine.size() >= first.size() && mine.subList(0, first.size()).equals(first);
+        // 막대의 새 칩은 중간에 끼어든다 (with): 앞의 것이 차례대로 다 있으면 된다
+        Iterator<Map.Entry<String, Boolean>> first = before.order.entrySet().iterator();
+        Map.Entry<String, Boolean> want = first.hasNext() ? first.next() : null;
+        for (Map.Entry<String, Boolean> e : order.entrySet()) if (e.equals(want)) want = first.hasNext() ? first.next() : null;
+        return want == null;
     }
 
     public String save() {
@@ -93,8 +103,37 @@ public final class WidgetLayout {
     /** 배치에 없던 위젯까지 적은 배치. 바꾸기 전에 거친다: 보이던 차례에서 하나만 바뀌게 */
     public WidgetLayout with(Collection<Widget> all) {
         Map<String, Boolean> m = new LinkedHashMap<>(order);
-        for (Widget w : all) m.putIfAbsent(w.id(), !w.id().startsWith(BuiltinWidgets.OWNER) || BuiltinWidgets.WITHOUT_SIDE.contains(w));
+        for (Widget w : all) {
+            if (m.containsKey(w.id())) continue;
+            String next = next(m, w, all);
+            Map<String, Boolean> after = new LinkedHashMap<>();
+            if (next != null) {
+                boolean past = false;
+                for (Map.Entry<String, Boolean> e : List.copyOf(m.entrySet())) {
+                    past |= e.getKey().equals(next);
+                    if (past) { after.put(e.getKey(), e.getValue()); m.remove(e.getKey()); }
+                }
+            }
+            m.put(w.id(), !w.id().startsWith(BuiltinWidgets.OWNER) || BuiltinWidgets.WITHOUT_SIDE.contains(w) || BuiltinWidgets.BAR.contains(w));
+            m.putAll(after);
+        }
         return new WidgetLayout(m);
+    }
+
+    /** 배치에 없던 w 가 바로 앞에 설 위젯의 id. 맨 끝에 붙으면 null */
+    private static String next(Map<String, Boolean> m, Widget w, Collection<Widget> all) {
+        boolean own = BuiltinWidgets.BAR.contains(w);
+        if (w.slot() != (own ? Widget.Slot.BAR_START : Widget.Slot.BAR_END)) return null;
+        for (String id : m.keySet())
+            for (Widget o : all) if (o.id().equals(id) && o.slot() == w.slot() && BuiltinWidgets.BAR.contains(o) != own) return id;
+        return null;
+    }
+
+    /** 데스크탑 막대에 보일 것을 앞쪽부터 차례대로 */
+    public List<Widget> bar(Collection<Widget> all) {
+        List<Widget> out = shown(Widget.Slot.BAR_START, all);
+        out.addAll(shown(Widget.Slot.BAR_END, all));
+        return out;
     }
 
     /** 그 자리의 위젯을 꺼진 것까지 차례대로 */

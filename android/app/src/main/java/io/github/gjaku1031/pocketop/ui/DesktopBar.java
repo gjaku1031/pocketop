@@ -1,30 +1,36 @@
 package io.github.gjaku1031.pocketop.ui;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
+import io.github.gjaku1031.pocketop.widget.Widget;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 데스크탑 위 막대(#418, #421)에 넘길 값: 칩과, 칩을 누르면 뜨는 창 셋(연결 목록·모니터링·사용량)의 그리기 목록.
  * 연결 창은 보기만 한다 (#412 ②, 사용자 12-07): 줄을 눌러 머신을 고르지 않아 누를 줄의 자리(rows·host)를 싣지 않는다.
  * Deck 이 게스트 {@code /run/deck/}{@value #FILE} (앱 files/.wayland-rt) 에 쓰고, 게스트 KDE 위 막대의 Deck 위젯 둘
- * (원본 {@code guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar}: 왼쪽 = 연결 칩, 오른쪽 = 머신·사용량·시계)이 읽는다.
+ * (원본 {@code guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar}: 왼쪽 = 연결 칩, 오른쪽 = 머신·사용량·카메라·마이크·시계)이 읽는다.
  * 칩과 창은 옛 모니터 상단 바와 같은 그리기 코드({@link TopBarPaint}, {@link ConnectDetail#render}, {@link MachineDetail#render}, {@link UsageDetail#render})를
  * {@link PaintOps} 로 받아 적은 것이라, 위젯은 자리를 셈하지 않고 그대로 그린다 (글꼴은 같은 Pretendard).
  * <pre>{"v":2, "at":쓴 때 ms,
  *  "bar":{"h":34, "gap":6, "bg":"#11111b", "line":"#181825"},              막대 높이·칩 사이·바탕·아래 1px 선
  *  "link":{"name":"dev"|null, "ok":bool},
- *  "chips":[{"id":"connect"|"machine"|"usage"|"clock", "w":너비, "ops":[…], "tip":글|null,
+ *  "chips":[{"id":"connect"|"machine"|"usage"|"camera"|"mic"|"clock", "w":너비, "ops":[…], "tip":글|null,
  *            "short":{"w","ops"}|null}, …],                                  short = 덧붙임 글을 뺀 모양 (좁을 때)
  *  확장의 칩(id 에 빗금) "side":"start"|"end", "press":bool                    자리와, 창이 없을 때 누르면 앱에 알릴지 ({@link WidgetChip})
  *  머신 칩 "anim":{"spin":bool}, 사용량 칩 "anim":{"working":bool}               아이콘 움직임 상태 (#429, {@link Anim})
  *  "panels":{"connect":{"w","h","ops","at"}, "machine":{…}, "usage":{…}}}  at = 그 값을 받은 때 (ms, 모르면 0)</pre>
- * 카메라·마이크 사용 중(#420)은 여기에 두지 않는다: 폰 머리줄에만 보인다 (사용자 12-06).
+ * 칩은 보일 차례대로 든다: 켜고 끄기와 차례는 설정의 위젯 배치가 정한다 ({@code widget.WidgetLayout}, #159).
+ * 카메라·마이크 칩은 게스트가 그것을 열어 둔 동안만 있다 (기획서 8.1 과 결정 80, #159). 폰 머리줄의 표시({@code PhoneHeadline})와 같은 값이고, 둘 다 보인다.
  * 칩 ops 는 칩 왼쪽 위가 (0,0), 창 ops 는 창 왼쪽 위가 (0,0) 이고 틀({@link Panel#frame})과 그림자를 담는다.
  * 안드로이드 API 를 쓰지 않는다 (DesktopBarTest, 글 재기는 붓을 받는다).
  */
@@ -95,16 +101,19 @@ public final class DesktopBar {
      */
     public static String json(DeckPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
                               PanelOps[] panels, long nowMs) {
-        return stamp(body(p, target, failing, machine, usage, clock, TopBarLine.zone(nowMs), panels, Anim.NONE, List.of()), nowMs);
+        return stamp(body(p, target, failing, machine, usage, clock, TopBarLine.zone(nowMs), panels, Anim.NONE, MediaInUse.Snapshot.NONE,
+                BuiltinWidgets.BAR.stream().map(Widget::id).toList(), List.of()), nowMs);
     }
 
     /**
      * {@link #json} 에서 쓴 때({@code "at"})만 뺀 글: 값이 같은지 이것으로 견준다 (DesktopBarFile, #421 B11).
-     * extra = 확장의 칩들 (차례대로, 앱의 연결 칩과 나머지 사이).
+     * media = 게스트가 카메라·마이크를 쓰는지. order = 보일 칩의 위젯 id 를 차례대로 ({@link BuiltinWidgets#BAR} 와 확장의 것): 여기 없는 칩은 그리지 않고 창도 싣지 않는다.
+     * extra = 확장의 칩들.
      * zone = 시계가 셈할 시간대 ({@link TopBarLine#zone}), days = 앱 언어의 요일. 창마다 값 시각 {@code at} 은 그대로 들어 있다 (그 값이 바뀌면 다른 글). anim = 아이콘 움직임 상태 (#429)
      */
     public static String body(DeckPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
-                              long[] zone, PanelOps[] panels, Anim anim, List<WidgetChip> extra) {
+                              long[] zone, PanelOps[] panels, Anim anim, MediaInUse.Snapshot media,
+                              List<String> order, List<WidgetChip> extra) {
         try {
             JSONObject o = new JSONObject();
             o.put("v", VERSION);
@@ -113,16 +122,20 @@ public final class DesktopBar {
             o.put("bar", new JSONObject().put("h", TopBarLayout.HEIGHT).put("gap", PaintOps.n(TopBarLayout.CHIP_GAP))
                     .put("bg", Palette.hex(Palette.CRUST)).put("line", Palette.hex(Palette.MANTLE)));
             o.put("link", new JSONObject().put("name", target == null ? JSONObject.NULL : target).put("ok", target != null && !failing));
+            Map<String, JSONObject> made = new HashMap<>();
+            if (target != null || panels[0] != null) made.put(BuiltinWidgets.barId("connect"), connectChip(p, target));
+            for (WidgetChip c : extra) made.put(c.id(), chip(c.id(), c.w(), c.ops(), null).put("side", c.start() ? "start" : "end").put("press", c.press()));
+            if (machine != null) made.put(BuiltinWidgets.barId("machine"), meterChip(p, "machine", machine).put("anim", new JSONObject().put("spin", anim.spin)));
+            if (usage != null) made.put(BuiltinWidgets.barId("usage"), meterChip(p, "usage", usage).put("anim", new JSONObject().put("working", anim.working)));
+            made.put(BuiltinWidgets.barId("camera"), mediaChip(p, "camera", MediaInUse.Kind.CAMERA, media));
+            made.put(BuiltinWidgets.barId("mic"), mediaChip(p, "mic", MediaInUse.Kind.MIC, media));
+            made.put(BuiltinWidgets.barId("clock"), clockChip(p, clock));
             JSONArray chips = new JSONArray();
-            if (target != null || panels[0] != null) chips.put(connectChip(p, target));
-            for (WidgetChip c : extra) chips.put(chip(c.id(), c.w(), c.ops(), null).put("side", c.start() ? "start" : "end").put("press", c.press()));
-            if (machine != null) chips.put(meterChip(p, "machine", machine).put("anim", new JSONObject().put("spin", anim.spin)));
-            if (usage != null) chips.put(meterChip(p, "usage", usage).put("anim", new JSONObject().put("working", anim.working)));
-            chips.put(clockChip(p, clock));
+            for (String id : order) if (made.get(id) != null) chips.put(made.get(id));
             o.put("chips", chips);
             JSONObject ps = new JSONObject();
             String[] ids = {"connect", "machine", "usage"};
-            for (int i = 0; i < ids.length && i < panels.length; i++) if (panels[i] != null) ps.put(ids[i], panel(panels[i]));
+            for (int i = 0; i < ids.length && i < panels.length; i++) if (panels[i] != null && order.contains(BuiltinWidgets.barId(ids[i]))) ps.put(ids[i], panel(panels[i]));
             for (WidgetChip c : extra) if (c.panel() != null) ps.put(c.id(), panel(c.panel()));
             o.put("panels", ps);
             return o.toString();
@@ -168,6 +181,25 @@ public final class DesktopBar {
         ops.clock((w - tw) / 2f, TopBarPaint.base(ops, TopBarLayout.TEXT, DeckPaint.Weight.MEDIUM), TopBarLayout.TEXT,
                 DeckPaint.Weight.MEDIUM, Palette.TEXT, false);
         return chip("clock", w, ops, null);
+    }
+
+    /**
+     * 카메라·마이크 칩: 아이콘 하나이고, 마우스를 대면 연 프로그램이 보인다. 색은 폰 머리줄과 같다: 켜짐 초록, 골라서 끔(빗금) 흰색, 막힘 노랑.
+     * 게스트가 열어 두지 않았으면 null
+     */
+    private static JSONObject mediaChip(DeckPaint p, String id, MediaInUse.Kind k, MediaInUse.Snapshot s) throws JSONException {
+        boolean off = s.off(k);
+        if (!off && !s.live(k)) return null;
+        boolean cam = k == MediaInUse.Kind.CAMERA;
+        PaintOps ops = new PaintOps(p);
+        float w = TopBarLayout.CHIP_MIN_W;
+        ops.fillRound(0, TopBarLayout.pillTop(), w, TopBarLayout.pillBottom(), TopBarLayout.RADIUS, Palette.SURFACE0);
+        ops.icon(MediaInUse.glyph(k, off), w / 2, TopBarLayout.HEIGHT / 2f, TopBarLayout.CHIP_TEXT,
+                s.blocked(k) != null ? Palette.YELLOW : off ? Palette.TEXT : Palette.GREEN);
+        String tip = Texts.get(off ? cam ? R.string.bar_camera_off : R.string.bar_mic_off : cam ? R.string.bar_camera_live : R.string.bar_mic_live);
+        if (s.app(k) != null) tip += " · " + s.app(k);
+        if (s.blocked(k) != null) tip = s.blocked(k).get();
+        return chip(id, w, ops, s.note(k) == null ? tip : tip + " · " + s.note(k).get());
     }
 
     private static JSONObject chip(String id, float w, PaintOps ops, String tip) throws JSONException {

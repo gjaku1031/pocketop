@@ -2,6 +2,7 @@
 # 맥 스타일 스타터. usage: starter-mac place        배치를 한 번 놓는다 (데스크탑이 뜰 때, startup)
 #                         starter-mac menu-key off|on   ⌘ 만 눌러 시작 메뉴가 열리는 것을 끈다, 되돌린다 (menu-key.sh)
 #                         starter-mac dock [toggle] 독의 자동 숨김을 설정값대로 맞춘다. toggle 은 뒤집는다 (⌘⌥D)
+#                         starter-mac bar           위 막대의 높이를 설정값대로 맞춘다
 set -uo pipefail
 PLACED=$POCKETOP_EXT_STATE/placed
 
@@ -12,15 +13,19 @@ if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -r "$bus" ]; then
 fi
 shell() { timeout 20 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
 
-# 독 자동 숨김의 설정값 (앱이 settings.json 에 쓴다, 없으면 켬). apply 로 불렸으면 새 값이 환경에 온다
-autohide() {
-  if [ "${POCKETOP_SETTING:-}" = dock-autohide ]; then echo "$POCKETOP_VALUE"; return; fi
+# 설정값 (앱이 settings.json 에 쓴다). apply 로 불렸으면 새 값이 환경에 온다. 값이 없거나 꼴이 다르면 처음 값
+setting() { # setting <항목> <처음 값, JSON>
+  if [ "${POCKETOP_SETTING:-}" = "$1" ]; then echo "$POCKETOP_VALUE"; return; fi
   python3 -c '
-import json, os
-try: v = json.load(open(os.environ["POCKETOP_EXT_CONFIG"] + "/settings.json")).get("dock-autohide", True)
-except (OSError, ValueError, AttributeError): v = True
-print("false" if v is False else "true")'
+import json, os, sys
+first = json.loads(sys.argv[2])
+try: v = json.load(open(os.environ["POCKETOP_EXT_CONFIG"] + "/settings.json")).get(sys.argv[1], first)
+except (OSError, ValueError, AttributeError): v = first
+print(json.dumps(v if type(v) is type(first) else first))' "$1" "$2"
 }
+autohide() { setting dock-autohide true; }
+# 처음 값은 칩을 그리는 높이 (위젯의 barH)
+height() { setting bar-height 34; }
 
 place() {
   [ -e "$PLACED" ] && return 0
@@ -38,7 +43,7 @@ place() {
   case $(kreadconfig6 --file plasmarc --group Theme --key name) in
     ''|default|breeze-dark) plasma-apply-desktoptheme deck ;;
   esac
-  out=$(shell "var AUTOHIDE = $(autohide), TERMINAL = \"$terminal\";
+  out=$(shell "var AUTOHIDE = $(autohide), HEIGHT = $(height), TERMINAL = \"$terminal\";
 $(cat "$POCKETOP_EXT_DIR/layout.js")")
   echo "배치: $out"
   case $out in placed*|kept*) mkdir -p "$POCKETOP_EXT_STATE" && : > "$PLACED" ;; *) return 1 ;; esac
@@ -54,9 +59,15 @@ dock() {
   case "${1:-}:$want" in toggle:true*) pocketop-ext set dock-autohide true ;; toggle:false*) pocketop-ext set dock-autohide false ;; esac || true
 }
 
+# 칩 위젯이 있는 위 막대만: 사람이 따로 만든 막대는 그대로 둔다
+bar() {
+  shell "panels().forEach(function (p) { if (p.location === \"top\" && p.widgets(\"io.github.gjaku1031.pocketop.bar\").length > 0) p.height = $(height); })"
+}
+
 case ${1:-} in
   place) place; rc=$?; "$POCKETOP_EXT_DIR/menu-key.sh" off; exit $rc ;;
   menu-key) exec "$POCKETOP_EXT_DIR/menu-key.sh" "${2:-}" ;;
   dock) dock "${2:-}" ;;
-  *) echo "usage: starter-mac place | menu-key off|on | dock [toggle]" >&2; exit 2 ;;
+  bar) bar ;;
+  *) echo "usage: starter-mac place | menu-key off|on | dock [toggle] | bar" >&2; exit 2 ;;
 esac
