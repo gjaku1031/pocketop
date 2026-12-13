@@ -2,6 +2,9 @@ package io.github.gjaku1031.pocketop.report;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -20,6 +23,14 @@ public final class Masked {
     /** @param v 개인 값. 줄바꿈과 값 안의 표시는 뺀다: 값이 표시 밖으로 새지 않게 */
     public static String of(Object v) {
         return OPEN + String.valueOf(v).replace(OPEN, ' ').replace(CLOSE, ' ').replace('\n', ' ').replace('\r', ' ') + CLOSE;
+    }
+
+    /** 그 줄에 두른 값들. 잘려서 닫히지 않은 것은 뺀다 */
+    static List<String> in(String line) {
+        List<String> out = new ArrayList<>();
+        Matcher m = MARKED.matcher(line);
+        while (m.find()) if (m.group().charAt(m.group().length() - 1) == CLOSE) out.add(m.group().substring(1, m.group().length() - 1));
+        return out;
     }
 
     /** 두른 값을 지운 줄 */

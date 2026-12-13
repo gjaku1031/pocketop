@@ -5,12 +5,9 @@ import android.app.ApplicationExitInfo;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
-import android.provider.Settings;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.BuildConfig;
@@ -19,7 +16,6 @@ import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.moonlight.AndroidStreamEngine;
-import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -32,13 +28,10 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** 이 폰에서 보고를 모으고 파일로 낸다 (#29). 뒷 스레드에서 부른다. 담는 것의 목록은 ADR-0047 */
 public final class AndroidReport {
@@ -60,10 +53,10 @@ public final class AndroidReport {
         List<Report.Section> s = new ArrayList<>();
         List<String> crash = exits(app);
         crash.addAll(logcat(LogPick::crash, "-b", "crash"));
-        s.add(new Report.Section(Texts.get(R.string.report_crash), crash));
-        s.add(new Report.Section(Texts.get(R.string.report_monitor), monitor));
-        s.add(new Report.Section(Texts.get(R.string.report_settings), Report.settings(app.getSharedPreferences("deck", Context.MODE_PRIVATE).getAll())));
-        s.add(new Report.Section(Texts.get(R.string.report_extensions), extensions));
+        s.add(Report.Section.facts(Texts.get(R.string.report_crash), crash));
+        s.add(Report.Section.facts(Texts.get(R.string.report_monitor), monitor));
+        s.add(Report.Section.facts(Texts.get(R.string.report_settings), Report.settings(app.getSharedPreferences("deck", Context.MODE_PRIVATE).getAll())));
+        s.add(Report.Section.facts(Texts.get(R.string.report_extensions), extensions));
         s.add(new Report.Section(Texts.get(R.string.report_app_log), logcat(LogPick::app, "-T", stamp(System.currentTimeMillis() - RECENT_MS))));
         List<String> stream = new ArrayList<>();
         for (File f : AndroidStreamEngine.recentLogs(files)) stream.addAll(GuestLogs.tail(f, STREAM_TAIL_BYTES, LogPick::stream));
@@ -114,39 +107,8 @@ public final class AndroidReport {
         return out;
     }
 
-    // ================= 이 폰이 아는 개인 값 =================
-    private static final Pattern SSH_VALUE = Pattern.compile("(?i)^\\s*(?:host|hostname|user|proxyjump)\\s*[= ]\\s*(.+)$");
-
-    static Redactor redactor(Context app) {
-        Collection<String> known = new ArrayList<>();
-        ContentResolver cr = app.getContentResolver();
-        known.add(Settings.Global.getString(cr, Settings.Global.DEVICE_NAME));
-        known.add(bluetoothName(cr));
-        // 사람이 이름을 바꾸지 않은 폰은 이름이 모델 번호다: 보고에는 모델이 있어야 한다
-        known.removeIf(Build.MODEL::equals);
-        SharedPreferences moon = app.getSharedPreferences("moonlight", Context.MODE_PRIVATE);
-        List<StreamPc> pcs = new ArrayList<>(StreamPc.decodeList(moon.getString("pcs", "[]")));
-        StreamPc one = StreamPc.fromJson(moon.getString("pc", "{}"));
-        if (one != null) pcs.add(one);
-        for (StreamPc pc : pcs) {
-            known.add(pc.name);
-            for (StreamPc.Endpoint e : pc.routes()) known.add(e.address);
-        }
-        for (String l : GuestLogs.tail(new File(home(), ".ssh/config"), 256 << 10, l -> true)) {
-            Matcher m = SSH_VALUE.matcher(l);
-            if (m.matches()) for (String w : m.group(1).split("[\\s,\"]+")) if (!w.matches(".*[*?!].*")) known.add(w);
-        }
-        known.addAll(GuestLogs.tail(new File(LinuxRuntime.root(), "etc/hostname"), 256, l -> true));
-        return new Redactor(known);
-    }
-
-    private static String bluetoothName(ContentResolver cr) {
-        try {
-            return Settings.Secure.getString(cr, "bluetooth_name");
-        } catch (SecurityException e) {
-            return null;   // 안드로이드 12 부터 막힌 판이 있다
-        }
-    }
+    /** 이 폰이 아는 이름으로 거르는 것. 문제 보고, 깊은 진단, 크래시 보고가 모두 이것을 쓴다 */
+    static Redactor redactor(Context app) { return KnownNames.redactor(AndroidNames.sources(app), KnownNames.WAIT_MS); }
 
     // ================= 파일로 =================
     /** 저장한 파일 */

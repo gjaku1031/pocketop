@@ -2,6 +2,8 @@ package io.github.gjaku1031.pocketop.text;
 
 import androidx.annotation.StringRes;
 
+import io.github.gjaku1031.pocketop.report.Masked;
+
 import java.util.List;
 
 /**
@@ -11,8 +13,11 @@ import java.util.List;
 public record ShownText(@StringRes int id, List<Object> args) {
     public static ShownText of(@StringRes int id, Object... args) { return new ShownText(id, List.of(args)); }
 
-    public String get() { return Texts.get(id, args.toArray()); }
+    /** 끼울 값이 기기의 이름(모니터 등)이다: 화면에는 그대로 보이고 로그에는 두른다 (#23). 글 하나가 화면과 로그에 같이 나간다 */
+    public record Name(String value) { }
 
-    /** 로그용: 지금 언어의 글 */
-    @Override public String toString() { return get(); }
+    public String get() { return Texts.get(id, args.stream().map(a -> a instanceof Name n ? n.value : a instanceof ShownText t ? t.get() : a).toArray()); }
+
+    /** 로그용: 지금 언어의 글. 기기의 이름은 두른다. 화면에 낼 글은 {@link #get} */
+    @Override public String toString() { return Texts.get(id, args.stream().map(a -> a instanceof Name n ? Masked.of(n.value) : a instanceof ShownText t ? t.toString() : a).toArray()); }
 }

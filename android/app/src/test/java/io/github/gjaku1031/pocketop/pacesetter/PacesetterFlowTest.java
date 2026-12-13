@@ -104,7 +104,21 @@ class PacesetterFlowTest {
         assertEquals(1, adb.starts);
         assertEquals(1, adb.stops);
         assertEquals(60.0, o.sfHz(), 0.001, "같은 화면 목록에서 읽은 모니터의 지금 모드 (#270)");
-        assertTrue(o.trace().contains("외부 화면: DELL S2725DC (" + MONITOR + ") · 지금 모드 2560x1440@60.0Hz"), o.trace().toString());
+        assertTrue(o.trace().contains("외부 화면: ⟦DELL S2725DC⟧ (" + MONITOR + ") · 지금 모드 2560x1440@60.0Hz"), o.trace().toString());
+    }
+
+    /** 로그는 크래시 보고로 나간다 (#23). 화면의 글에는 이름이 그대로 있다 */
+    @Test
+    void 모니터의_이름은_로그에만_두른다() {
+        for (boolean ignored : new boolean[]{false, true}) {
+            ports.last = 37123;
+            adb.respond = c -> ignored && c.endsWith("--scheduler") ? PhoneLink.Run.ok("") : phone(c);
+            PacesetterFlow.Outcome o = flow.apply();
+            assertEquals(ignored ? PacesetterStatus.IGNORED : PacesetterStatus.APPLIED, o.status());
+            assertTrue(o.detail().contains("DELL S2725DC") && !o.detail().contains("⟦"), o.detail());
+            for (String l : o.trace()) assertFalse(io.github.gjaku1031.pocketop.report.Masked.hide(l).contains("S2725DC"), l);
+            assertFalse(io.github.gjaku1031.pocketop.report.Masked.hide(o.text().toString()).contains("S2725DC"), o.text().toString());
+        }
     }
 
     @Test

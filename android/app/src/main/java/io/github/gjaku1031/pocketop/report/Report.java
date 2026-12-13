@@ -33,14 +33,28 @@ public final class Report {
     /** 가리기 전에 보는 한 줄의 상한 */
     private static final int RAW_CHARS = 4000;
 
-    /** 보고의 묶음 하나 */
-    public record Section(String title, List<String> lines) { }
+    /**
+     * 보고의 묶음 하나.
+     * @param log 로그다: 이 폰이 아는 이름을 다 모으지 못했으면({@link Redactor#complete}) 빼고 뺐다고 적는다
+     */
+    public record Section(String title, List<String> lines, boolean log) {
+        /** 로그 */
+        public Section(String title, List<String> lines) { this(title, lines, true); }
+        /** 우리가 고른 값만 적은 묶음 (모니터, 설정) */
+        static Section facts(String title, List<String> lines) { return new Section(title, lines, false); }
+    }
 
-    public static Report of(String summary, List<Section> sections, Redactor redactor) {
+    public static Report of(String summary, List<Section> sections, Redactor known) {
+        Redactor redactor = known;
+        for (Section s : sections) redactor = redactor.and(LogPick.names(s.lines));
         List<String> head = clean(List.of(summary.split("\n")), redactor), out = new ArrayList<>(head);
         for (Section s : sections) {
             out.add("");
             out.add("== " + redactor.clean(s.title) + " ==");
+            if (s.log && !redactor.complete() && !s.lines.isEmpty()) {
+                out.add(Texts.get(R.string.report_no_names));
+                continue;
+            }
             List<String> kept = clean(s.lines, redactor);
             int before = kept.size();
             kept = thin(kept);

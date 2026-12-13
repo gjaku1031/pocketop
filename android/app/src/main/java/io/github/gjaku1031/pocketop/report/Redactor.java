@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.report;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.Set;
@@ -72,19 +73,27 @@ public final class Redactor {
     private static final Pattern ERRNO = Pattern.compile("\\bE[A-Z]{3,14}\\b");
 
     private final Pattern known;
+    private final Collection<String> names;
+    private final boolean complete;
+
+    public Redactor(Collection<String> known) { this(known, true); }
 
     /**
-     * @param known 이 폰이 아는 개인 값 (기기·PC·머신의 이름과 주소, 저장된 토큰). 두 글자 이하와 흔한 말은 건너뛴다: 다른 글이 깨진다
+     * @param known    이 폰이 아는 개인 값 (기기·PC·머신의 이름과 주소, 저장된 토큰). 두 글자 이하와 흔한 말은 건너뛴다({@link #nobody}):
+     *                 다른 글이 깨진다
+     * @param complete 아는 값을 다 모았다. 아니면 보고는 로그를 뺀다 ({@link KnownNames})
      */
-    public Redactor(Collection<String> known) {
+    Redactor(Collection<String> known, boolean complete) {
+        this.names = known;
+        this.complete = complete;
         // 긴 것부터: 이름이 다른 이름의 일부일 수 있다
         Set<String> words = new TreeSet<>((a, b) -> a.length() != b.length() ? b.length() - a.length() : a.compareTo(b));
         for (String k : known) {
-            String w = k == null ? "" : k.trim().toLowerCase(Locale.ROOT);
-            if (w.length() > 2 && !COMMON.contains(w)) words.add(w);
+            String w = k == null ? "" : k.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+            if (!nobody(w)) words.add(w);
         }
         StringBuilder any = new StringBuilder();
-        for (String w : words) any.append(any.length() == 0 ? "" : "|").append(Pattern.quote(w));
+        for (String w : words) any.append(any.length() == 0 ? "" : "|").append(Pattern.quote(w).replace(" ", "\\E\\s+\\Q"));
         // 한글 조사가 바로 붙는다("집컴퓨터에"): 영문·숫자가 이어질 때만 다른 낱말로 본다
         // 기계 이름 뒤의 도메인까지 지운다: 이름만 지우면 뒤의 호스트 규칙이 "<가림>.도메인" 을 알아보지 못한다
         this.known = words.isEmpty() ? null : Pattern.compile("(?<![A-Za-z0-9])(?:" + any + ")(?![A-Za-z0-9])(?:\\.[A-Za-z0-9-]+)*", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -92,6 +101,34 @@ public final class Redactor {
 
     /** 아무도 가리키지 않는 이름 */
     private static final Set<String> COMMON = Set.of("root", "ubuntu", "user", "host", "localhost", "127.0.0.1", "0.0.0.0", "desktop", "deck", "pocketop", "git", "github.com");
+    /** 기기의 종류를 부르는 말. 이런 말로만 된 이름("HDMI 화면", "USB Keyboard")은 누구의 것도 아니고, 지우면 로그의 같은 말이 다 사라진다 */
+    private static final Set<String> KINDS = Set.of("monitor", "display", "screen", "tv", "hdmi", "dp", "displayport", "usb", "type", "c", "bluetooth", "bt", "ble", "wireless", "wired",
+            "external", "internal", "built", "in", "virtual", "default", "generic", "unknown", "null", "keyboard", "mouse", "touchpad", "trackpad", "gamepad", "controller", "receiver", "dongle",
+            "hub", "dock", "consumer", "system", "control", "audio", "sound", "speaker", "speakers", "headphone", "headphones", "headset", "earphone", "earphones", "earbuds", "mic", "microphone",
+            "camera", "webcam", "pnp", "hid", "device", "phone", "android", "pc", "computer", "server", "linux",
+            "모니터", "화면", "디스플레이", "내장", "외부", "무선", "유선", "블루투스", "키보드", "마우스", "스피커", "이어폰", "헤드폰", "헤드셋", "마이크", "카메라", "기기", "장치", "폰", "컴퓨터");
+
+    /** 지우지 않는 이름: 두 글자 이하(다른 글이 깨진다), 아무도 가리키지 않는 이름, 종류의 말과 숫자로만 된 이름 */
+    private static boolean nobody(String name) {
+        if (name.length() <= 2 || COMMON.contains(name)) return true;
+        boolean kind = false;
+        for (String w : name.split("[\\s_()/-]+")) {
+            if (KINDS.contains(w)) kind = true;
+            else if (!w.matches("[\\d.]*")) return false;
+        }
+        return kind;   // 숫자뿐인 것은 주소일 수 있다
+    }
+
+    /** 이 폰이 아는 이름을 다 알고 거른다. 아니면 로그에 이름이 남을 수 있다 */
+    boolean complete() { return complete; }
+
+    /** 이 이름들도 지운다 */
+    Redactor and(Collection<String> more) {
+        if (more.isEmpty()) return this;
+        Collection<String> all = new ArrayList<>(names);
+        all.addAll(more);
+        return new Redactor(all, complete);
+    }
 
     /** 한 줄 */
     public String clean(String line) {

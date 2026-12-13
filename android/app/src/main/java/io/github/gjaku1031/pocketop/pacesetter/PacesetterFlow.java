@@ -34,6 +34,7 @@ final class PacesetterFlow {
     record Outcome(PacesetterStatus status, ShownText text, List<String> trace, double sfHz) {
         Outcome(PacesetterStatus status, ShownText text, List<String> trace) { this(status, text, trace, 0); }
 
+        /** 화면에 보일 글. 로그에는 {@link #text} 를 적는다: 모니터의 이름을 두른다 */
         String detail() { return text.get(); }
     }
 
@@ -173,7 +174,7 @@ final class PacesetterFlow {
         if (d.failed()) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_no_displays, why(d)));
         SfDump.Display ext = SfDump.externalDisplay(d.out());
         if (ext == null) return done(t, PacesetterStatus.NO_MONITOR, ShownText.of(R.string.pacer_no_external));
-        Object name = ext.name().isEmpty() ? ShownText.of(R.string.pacer_monitor_name) : ext.name();
+        Object name = ext.name().isEmpty() ? ShownText.of(R.string.pacer_monitor_name) : new ShownText.Name(ext.name());
         ShownText target = ShownText.of(R.string.pacer_target, name, ext.idText());
         // 같은 덤프의 지금 모드: DisplayManager 는 경주로 120 에 붙은 모니터도 60 모드로 말한다 (F-39). 문라이트가 잰 박자를 믿는 근거
         SfDump.ActiveMode mode = SfDump.externalActiveMode(d.out());

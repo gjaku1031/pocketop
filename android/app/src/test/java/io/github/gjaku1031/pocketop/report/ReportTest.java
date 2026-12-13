@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -25,6 +27,19 @@ class ReportTest {
         assertFalse(r.text().contains("지어낸방송") || r.text().contains("two") || r.text().contains("192.0.2.4"), r.text());
         assertFalse(r.summary().contains("지어낸방송"));
         assertEquals(String.join("\n", r.lines()) + "\n", r.text());
+    }
+
+    @Test void 두르지_않고_적은_기기_이름도_지운다() {
+        Redactor r = new Redactor(List.of("FAKE U2799X"));
+        List<Report.Section> s = List.of(Report.Section.facts("모니터", List.of("FAKE U2799X 60Hz")), new Report.Section("로그", List.of("Fake U2799X 붙음",
+                "12-13 20:20:01.001  1  2 I DeckShellInput: ⟦Nobody Keys⟧ 키보드", "Nobody Keys 뗌")));
+        assertEquals(List.of("p", "", "== 모니터 ==", "<가림> 60Hz", "", "== 로그 ==", "<가림> 붙음", "12-13 20:20:01.001  1  2 I DeckShellInput: <가림> 키보드", "<가림> 뗌"), Report.of("p", s, r).lines());
+    }
+
+    @Test void 이름을_다_모으지_못했으면_로그를_빼고_뺐다고_적는다() {
+        List<Report.Section> s = List.of(Report.Section.facts("설정", List.of("monitorHz = 144")), new Report.Section("로그", List.of("지어낸 줄")), new Report.Section("빈 로그", List.of()));
+        assertEquals(List.of("p", "", "== 설정 ==", "monitorHz = 144", "", "== 로그 ==", Texts.get(R.string.report_no_names), "", "== 빈 로그 ==", Texts.get(R.string.report_nothing)),
+                Report.of("p", s, new Redactor(List.of(), false)).lines());
     }
 
     @Test void 긴_줄은_가린_뒤에_자른다() {

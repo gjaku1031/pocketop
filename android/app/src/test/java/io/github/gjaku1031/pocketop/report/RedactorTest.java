@@ -95,6 +95,17 @@ class RedactorTest {
     })
     void 진단할_글은_그대로(String line) { assertEquals(line, r.clean(line)); }
 
+    /** 기기의 종류만 말하는 이름까지 지우면 로그의 같은 말이 다 사라진다 */
+    @Test
+    void 짧거나_흔한_이름은_건너뛴다() {
+        Redactor common = new Redactor(List.of("TV", "봄", "HDMI 화면", "Built-in Screen", "USB Keyboard", "Bluetooth 5.0 Mouse", "이어폰", "null"));
+        String line = "HDMI 화면 TV, Built-in Screen, USB Keyboard, Bluetooth 5.0 Mouse, 이어폰, 봄, null";
+        assertEquals(line, common.clean(line));
+        Redactor own = new Redactor(List.of("FAKE TV", "지어낸 키보드", "Nobody's  Mouse"));
+        assertEquals("<가림> 켬, <가림>를 뗌, <가림>", own.clean("fake tv 켬, 지어낸 키보드를 뗌, Nobody's Mouse"));
+        assertEquals("<가림>", new Redactor(List.of("192.0.2.17")).clean("192.0.2.17"), "숫자뿐인 이름은 주소다");
+    }
+
     /** 번호는 지어낸 것이다 */
     @Test
     void 화면_번호는_지우되_같은_화면인지는_보인다() {

@@ -2,6 +2,8 @@ package io.github.gjaku1031.pocketop.report;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -58,6 +60,28 @@ public final class LogPick {
     static boolean beforeCrash(String line) { return app(line) && !periodic(line); }
 
     static boolean crash(String line) { return tagged(line, CRASH); }
+
+    /** 두른 값이 모니터나 키보드·마우스의 이름 그대로인 태그 */
+    private static final Set<String> NAMES = Set.of("DeckConnectRace", "DeckMonitor", "DeckPacesetter", "DeckPresentation", "DeckShellInput");
+    /** 소리 장치의 열쇠 "종류:이름" ({@code AudioOut.key}, {@code MicChoice.key}) */
+    private static final Pattern SOUND_KEY = Pattern.compile("\\[\\d+:(.+)]$");
+
+    /**
+     * 로그가 두른 값에서 얻는 기기의 이름. 보고를 만들 때 이미 뽑은 기기는 안드로이드가 이름을 주지 않는다(모니터를 뽑다 죽은 크래시):
+     * 한 줄이라도 둘렀으면 두르지 않은 줄에서도 지울 수 있다. 창의 제목과 명령은 흔한 말이 많아 얻지 않는다
+     */
+    static List<String> names(List<String> lines) {
+        List<String> out = new ArrayList<>();
+        for (String l : lines) {
+            if (!app(l)) continue;
+            for (String v : Masked.in(l)) {
+                Matcher m = SOUND_KEY.matcher(v);
+                if (m.find()) out.add(m.group(1));
+                else if (tagged(l, NAMES)) out.add(v);
+            }
+        }
+        return out;
+    }
 
     /** 안드로이드가 로그에 적은 네이티브 크래시에서 신호와 스택의 글만 (태그 DEBUG). 레지스터와 메모리의 줄이거나 다른 줄이면 null */
     static String nativeCrash(String line) {

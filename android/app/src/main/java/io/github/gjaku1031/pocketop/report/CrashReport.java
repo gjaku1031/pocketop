@@ -37,14 +37,16 @@ final class CrashReport {
      */
     record Facts(String channel, Map<String, Object> device, List<String> log) { }
 
-    static CrashReport of(Crash c, Facts f, Redactor r) throws JSONException {
+    /** 이 폰이 아는 이름을 다 모으지 못했으면({@link Redactor#complete}) 로그를 빼고 만든다: 사람이 보지 않고 나가는 글이다 */
+    static CrashReport of(Crash c, Facts f, Redactor known) throws JSONException {
+        Redactor r = known.and(LogPick.names(f.log));
         JSONObject app = new JSONObject().put("version", c.version().name()).put("code", c.version().code()).put("channel", f.channel);
         JSONObject device = new JSONObject();
         for (Map.Entry<String, Object> e : new LinkedHashMap<>(f.device).entrySet()) {
             Object v = e.getValue();
             if (v != null) device.put(e.getKey(), v instanceof String ? clean((String) v, r) : v);
         }
-        List<String> log = f.log.subList(Math.max(0, f.log.size() - LOG_LINES), f.log.size());
+        List<String> log = r.complete() ? f.log.subList(Math.max(0, f.log.size() - LOG_LINES), f.log.size()) : List.of();
         return new CrashReport(new JSONObject().put("schema", 1).put("kind", c.kind().id).put("time", Instant.ofEpochMilli(c.at()).truncatedTo(ChronoUnit.SECONDS).toString())
                 .put("app", app).put("device", device).put("process", clean(c.process().isEmpty() ? "main" : c.process(), r)).put("thread", clean(c.thread(), r))
                 .put("stack", clean(c.stack(), r)).put("log", String.join("\n", Report.clean(log, r)))).fit(MAX_BYTES);

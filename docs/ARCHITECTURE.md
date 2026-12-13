@@ -148,7 +148,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 ```
 
 - 화면은 `ReportPage` (설정 › 업데이트와 정보 › 문제 보고). 문제 보고를 앱이 스스로 보내는 길은 없다.
-- 새 로그 태그는 `LogPick.APP` 에 적어야 보고에 들어간다. 사람의 이름이나 기기 이름을 로그에 적을 때는 `Masked.of` 로 두른다 ([ADR-0047](adr/0047-problem-report-allowlist-and-preview.md)).
+- 새 로그 태그는 `LogPick.APP` 에 적어야 보고에 들어간다. 사람의 이름이나 기기 이름을 로그에 적을 때는 `Masked.of` 로, 화면에도 보이는 글이면 `ShownText.Name` 으로 두른다. 새 종류의 기기를 다루면 `AndroidNames` 에도 더한다: 보고를 만들 때 이 폰이 아는 이름을 한 번 더 지운다 ([ADR-0047](adr/0047-problem-report-allowlist-and-preview.md)).
 - 깊은 진단이 켜진 동안 모니터·도는 주사율·스트림 프레임을 10초마다 `DeckReport` 로 적고, 셸로는 1분마다 모은다. 남은 시간은 `DeepClock` 이 쥔다.
 
 **크래시 자동 보고** (#23, [ADR-0056](adr/0056-crash-reports-consent-and-stack-only.md))

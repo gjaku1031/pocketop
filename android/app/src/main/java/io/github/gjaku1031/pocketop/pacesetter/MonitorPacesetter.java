@@ -367,7 +367,7 @@ public final class MonitorPacesetter {
         return worker.submit(() -> {
             PacesetterFlow.Outcome o = flow.release();
             for (String line : o.trace()) Log.i(TAG, "  " + line);
-            return o.status() + ": " + o.detail();
+            return o.status() + ": " + o.text();
         });
     }
 
@@ -390,8 +390,8 @@ public final class MonitorPacesetter {
     private void connected(@NotShown("로그") String why, @NotShown("로그") String job, PacesetterFlow.Outcome o, PacesetterStatus held) {
         busy = false;
         for (String line : o.trace()) Log.i(TAG, "  " + line);
-        Log.i(TAG, why + " → " + job + " " + o.status() + ": " + o.detail());
-        if (o.status() == PacesetterStatus.NOT_PAIRED) lostPairing(o.detail());
+        Log.i(TAG, why + " → " + job + " " + o.status() + ": " + o.text());
+        if (o.status() == PacesetterStatus.NOT_PAIRED) lostPairing(o.text());
         if (offWhileBusy(held)) return;
         if (afterWork()) return;
         if (again != null) {
@@ -413,10 +413,10 @@ public final class MonitorPacesetter {
     private void finish(@NotShown("로그") Object why, PacesetterFlow.Outcome o) {
         busy = false;
         for (String line : o.trace()) Log.i(TAG, "  " + line);
-        Log.i(TAG, why + " → " + o.status() + ": " + o.detail());
+        Log.i(TAG, why + " → " + o.status() + ": " + o.text());
         PacesetterStatus s = o.status();
         if (s == PacesetterStatus.APPLIED || s == PacesetterStatus.IGNORED) record.keyAccepted();
-        if (s == PacesetterStatus.NOT_PAIRED) lostPairing(o.detail());
+        if (s == PacesetterStatus.NOT_PAIRED) lostPairing(o.text());
         if (s == PacesetterStatus.APPLIED) notices.withdraw(ASK_WIRELESS);
         // 도는 사이에 모니터를 뺐으면 기준 화면은 모니터가 아니다. 건 강제 지정은 SF 에 남는다 (#383): 뺄 때 줄 세운 풀기가 아래에서 푼다
         if (s == PacesetterStatus.APPLIED && !monitor()) s = PacesetterStatus.NO_MONITOR;
@@ -447,7 +447,7 @@ public final class MonitorPacesetter {
      * (머리줄은 NOT_PAIRED 로 '페어링이 풀렸어요'), Deck 알림으로 페어링을 묻는다 (그 뒤로는 모니터를 꽂을 때마다, {@link #apply}). 7일 adb 권한 시간 제한
      * ({@code adb_allowed_connection_time}) 으로 키가 빠진 것으로 본다
      */
-    private void lostPairing(String detail) {
+    private void lostPairing(ShownText detail) {
         if (!record.keyRejected()) return;
         Log.i(TAG, "페어링이 풀림: " + detail);
         noticePairingLost();
@@ -548,7 +548,7 @@ public final class MonitorPacesetter {
     private void paired(PacesetterFlow.Outcome o) {
         busy = false;
         for (String line : o.trace()) Log.i(TAG, "  " + line);
-        Log.i(TAG, "페어링 → " + o.status() + ": " + o.detail());
+        Log.i(TAG, "페어링 → " + o.status() + ": " + o.text());
         boolean ok = o.status() == PacesetterStatus.PAIRED;
         record.pairingEnded(ok);
         afterWork();   // 페어링하는 사이 모니터를 뺐으면 (#383). 아래 걸기는 풀기가 끝난 뒤로 줄을 선다(again)

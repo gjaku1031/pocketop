@@ -60,6 +60,8 @@ class CrashSenderTest {
     private Crash.App version = new Crash.App("0.3.0", 100);
     private final List<CrashSender.Exit> exits = new ArrayList<>();
     private List<String> log = List.of("12-13 20:20:01.001  1  2 I DeckGui : 컴포지터 시작");
+    private List<String> names = List.of("지어낸서재PC", "fakebox", "fakeuser");
+    private boolean knowsNames = true;
     private CrashBox box;
     private CrashSender sender;
 
@@ -115,7 +117,7 @@ class CrashSenderTest {
             d.put("gpu", null);
             return new CrashReport.Facts("stable", d, least ? List.of() : log);
         }
-        @Override public Redactor redactor() { return new Redactor(List.of("지어낸서재PC", "fakebox", "fakeuser")); }
+        @Override public Redactor redactor() { return new Redactor(names, knowsNames); }
     };
 
     /** 어디서 났는지가 다른 크래시 */
@@ -138,6 +140,36 @@ class CrashSenderTest {
             @Override public String trace() { return trace; }
             @Override public String log() { return "signal 6 (SIGABRT), code -1 (SI_QUEUE), fault addr --------\n"; }
         };
+    }
+
+    // ================= 기기의 이름 =================
+    @Test void 두르지_않고_적은_기기_이름도_지운다() throws Exception {
+        names = List.of("FAKE U2799X", "지어낸 이어폰", "Nobody Keys");
+        log = List.of("12-13 20:20:01.001  1  2 I DeckPacesetter:   외부 화면: FAKE U2799X (1) · 지금 모드 2560x1440@60.0Hz", "12-13 20:20:01.002  1  2 I DeckMic : 지어낸 이어폰으로 바꿈",
+                "12-13 20:20:01.003  1  2 I DeckShellInput: nobody keys 붙음");
+        javaCrash(10);
+        sender.look();
+        String sent = got.get(0).json().getString("log");
+        for (String n : names) assertFalse(sent.toLowerCase(Locale.ROOT).contains(n.toLowerCase(Locale.ROOT)), sent);
+        assertTrue(sent.contains("외부 화면: <가림> (1) · 지금 모드 2560x1440@60.0Hz"), sent);
+    }
+
+    /** 모니터를 뽑다 죽으면 다시 켰을 때 안드로이드가 그 이름을 주지 않는다 */
+    @Test void 이미_뽑은_기기의_이름은_로그가_두른_값에서_안다() throws Exception {
+        log = List.of("12-13 20:20:01.001  1  2 I DeckMonitor: 모니터 ⟦FAKE U2799X⟧ (2)", "12-13 20:20:01.002  1  2 I DeckAudio: 출력: ⟦블루투스 · 지어낸 이어폰 [8:지어낸 이어폰]⟧",
+                "12-13 20:20:01.003  1  2 I DroidDeckWayland: [window] opened \"⟦Dolphin⟧\"", "12-13 20:20:01.004  1  2 I DeckLayer: FAKE U2799X, 지어낸 이어폰, dolphin");
+        javaCrash(10);
+        sender.look();
+        String sent = got.get(0).json().getString("log");
+        assertTrue(sent.endsWith("DeckLayer: <가림>, <가림>, dolphin"), sent);
+    }
+
+    @Test void 이름을_다_모으지_못했으면_로그를_빼고_보낸다() throws Exception {
+        knowsNames = false;
+        javaCrash(10);
+        sender.look();
+        assertEquals("", got.get(0).json().getString("log"));
+        assertTrue(got.get(0).json().getString("stack").contains("Fake.java:10"));
     }
 
     // ================= 한 건이 한 건으로 =================
