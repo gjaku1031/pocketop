@@ -71,14 +71,21 @@ start "Chrome 없음"
 eq "Chrome 이 없으면 정책 파일도 빈 실행 항목도 없다" "" "$(find "$G/etc/opt/chrome" "$t/home/.local/share/applications" -type f)"
 eq "앱이 맞추는 파일에 /etc/opt/chrome 이 없다" "" "$(cd "$root" && git ls-files guest/rootfs/etc/opt)"
 
-# 가볍게 하기: 접근성·화면 효과는 처음 한 번만 끄는 기본값이다
+# 가볍게 하기: 상주 프로그램·접근성·화면 효과는 모두 처음 한 번만 끄는 기본값이다 (#144)
 light() { : > "$t/calls"; env PATH="$G/bin:$PATH" bash "$R/usr/local/sbin/deck-desktop-light" "$t/home"; }
 effects() { grep -cE 'AnimationDurationFactor|[a-z]Enabled false' "$t/calls"; }
 au=$t/home/.config/autostart
 rm -rf "${t:?}/home"; mkdir -p "$t/home"; light
 eq "가볍게: 처음에는 접근성·효과를 끈다" "yes yes yes" "$([ -e "$au/kaccess.desktop" ] && echo yes) $([ -e "$au/orca-autostart.desktop" ] && echo yes) $([ "$(effects)" -gt 5 ] && echo yes)"
-rm "$au/orca-autostart.desktop" "$au/kup-daemon.desktop"; light
-eq "가볍게: 다음부터 사용자가 켠 것을 끄지 않는다 (상주 프로그램은 끈다)" "no 0 yes" "$([ -e "$au/orca-autostart.desktop" ] && echo yes || echo no) $(effects) $([ -e "$au/kup-daemon.desktop" ] && echo yes)"
+kde=$au/org.kde.kdeconnect.daemon.desktop baloo=$t/home/.config/baloofilerc
+there() { [ -e "$1" ] && echo yes || echo no; }
+eq "가볍게: 처음에는 상주 프로그램과 파일 색인을 끈다" "yes yes 1" "$(there "$kde") $(there "$au/baloo_file.desktop") $(grep -c 'Indexing-Enabled false' "$t/calls")"
+printf '[Basic Settings]\nIndexing-Enabled=false\n' > "$baloo"   # 가짜 kwriteconfig6 은 적지 않는다
+rm "$au/orca-autostart.desktop"; printf '[Desktop Entry]\nName=KDE Connect\n' > "$kde"; light
+eq "가볍게: 다음부터 사용자가 켠 것을 끄지 않는다" "no 0 0 0" "$(there "$au/orca-autostart.desktop") $(effects) $(grep -c Hidden "$kde") $(grep -c Indexing "$t/calls")"
+eq "가볍게: 파일 색인은 끈 채로 둔다" yes "$(there "$au/baloo_file.desktop")"
+printf '[Basic Settings]\n' > "$baloo"; light
+eq "가볍게: 파일 검색을 켜면 가린 것을 걷는다" no "$(there "$au/baloo_file.desktop")"
 printf '[Keyboard]\nStickyKeys=true\n' > "$t/home/.config/kaccessrc"; light
 eq "가볍게: 시스템 설정에서 접근성을 켜면 가린 것을 걷는다" no "$([ -e "$au/kaccess.desktop" ] && echo yes || echo no)"
 rm "$t/home/.config/deck/desktop-light-defaults"; light

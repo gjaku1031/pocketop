@@ -1,7 +1,6 @@
 #!/bin/bash
 # Deck: 우분투 데스크탑을 가볍게 (#312). 폰 메모리를 Deck 에 몰아주려고 쓰지 않는 KDE 상주 프로그램의 자동 시작과 화면 효과를 끈다.
-# deck-desktop 이 데스크탑을 띄울 때마다 부른다. 상주 프로그램(OFF)은 손으로 켜 두어도 다음 시작에 다시 꺼진다.
-# 접근성(키보드 도움, 화면 낭독기)과 화면 효과는 처음 한 번만 끄는 기본값이다: 그 뒤로는 사용자가 정한 대로 둔다 (#25).
+# deck-desktop 이 데스크탑을 띄울 때마다 부르지만, 모두 처음 한 번만 끄는 기본값이다: 그 뒤로는 사용자가 정한 대로 둔다 (#25, #144).
 # 한 번 했다는 표시는 ~/.config/deck/desktop-light-defaults.
 # 여러 번 돌려도 된다. usage: deck-desktop-light [홈 폴더]  (없으면 $HOME)
 # Chrome 메모리 절약은 정책 파일 /etc/opt/chrome/policies/managed/deck-memory.json (deck-chrome 이 Chrome 을 띄울 때 넣는다).
@@ -18,8 +17,6 @@ OFF=(
   org.kde.kunifiedpush-distributor
   snap-userd-autostart
   baloo_file                    # 파일 색인
-)
-ONCE=(
   kaccess                       # 접근성 (고정 키 등)
   orca-autostart                # 화면 낭독기
 )
@@ -28,13 +25,15 @@ mkdir -p "$dir" "$home/.config/deck" || exit 1
 DONE=$home/.config/deck/desktop-light-defaults first=1
 # 예전 판은 켤 때마다 다 껐다: 그때의 흔적(늘 쓰던 가림 파일)이 있으면 이미 한 번 한 것이다. 값을 다시 쓰지 않는다
 if [ -e "$DONE" ] || [ -e "$dir/kup-daemon.desktop" ]; then first=; fi
-for n in "${OFF[@]}"; do hide "$n"; done
-if [ -n "$first" ]; then for n in "${ONCE[@]}"; do hide "$n"; done; fi
+if [ -n "$first" ]; then for n in "${OFF[@]}"; do hide "$n"; done; fi
 # 시스템 설정에서 접근성을 켜면 kaccessrc 에 적힌다. 화면 낭독기도 kaccess 가 띄우므로, 켠 사람에게는 우리가 가린 것을 걷는다
 if grep -qis '=true$' "$home/.config/kaccessrc" && grep -qsx 'Name=kaccess' "$dir/kaccess.desktop"; then rm -f "$dir/kaccess.desktop"; fi
 # 파일 색인은 자동 시작을 막아도 다른 KDE 프로그램이 깨울 수 있다: 색인 자체를 끈다 (balooctl6 disable 이 쓰는 값)
-if command -v kwriteconfig6 >/dev/null; then
+if [ -n "$first" ] && command -v kwriteconfig6 >/dev/null; then
   HOME=$home kwriteconfig6 --file baloofilerc --group 'Basic Settings' --key 'Indexing-Enabled' false
+# 그 값이 없어졌으면 사용자가 파일 검색을 켠 것이다 (켬이 KDE 의 기본값이라 true 를 적지 않고 지울 수 있다): 우리가 가린 자동 시작도 걷는다
+elif ! grep -qsx 'Indexing-Enabled=false' "$home/.config/baloofilerc" && grep -qsx 'Name=baloo_file' "$dir/baloo_file.desktop"; then
+  rm -f "$dir/baloo_file.desktop"
 fi
 # 화면 효과 끄기 (12-02 사용자), 처음 한 번: 창 애니메이션·흐림·투명 효과는 GPU·메모리를 쓴다. 창을 가장자리에 붙이는 타일링은 효과가 아니라 남는다
 if [ -n "$first" ] && command -v kwriteconfig6 >/dev/null; then
