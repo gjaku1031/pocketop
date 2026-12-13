@@ -72,6 +72,12 @@ public final class Redactor {
             + "OutOfMemoryError|UnsatisfiedLinkError|NoSuchMethodError|NoClassDefFoundError|AbstractMethodError|DeadObjectException)");
     private static final Pattern ERRNO = Pattern.compile("\\bE[A-Z]{3,14}\\b");
 
+    /**
+     * 네이티브 스택의 한 줄과 그 끝의 빌드 번호. 빌드 번호는 공개된 파일의 지문이라 개인 값이 아닌데, 앞이 여섯 숫자면 페어링 코드로, 길면 열쇠로 보였다 (#169).
+     * 줄 전체가 이 꼴일 때만 알아보고, 앞 열여섯 자만 남긴다. 줄의 나머지는 다른 줄과 똑같이 가린다
+     */
+    private static final Pattern FRAME_BUILD = Pattern.compile("((?:^|^\\d\\d-\\d\\d .* F DEBUG\\s*: )\\s*#\\d{2,3} pc [0-9a-f]{8,16}  ?\\S.*) \\(BuildId: ([0-9a-f]{16})[0-9a-f]{0,24}\\)");
+
     private final Pattern known;
     private final Collection<String> names;
     private final boolean complete;
@@ -134,6 +140,12 @@ public final class Redactor {
     public String clean(String line) {
         String s = Masked.hide(line.replace("\u0000", ""));
         if (known != null) s = known.matcher(s).replaceAll(HIDDEN);
+        Matcher frame = FRAME_BUILD.matcher(s);
+        return frame.matches() ? shapes(frame.group(1)) + " (BuildId: " + frame.group(2) + ")" : shapes(s);
+    }
+
+    /** 값의 꼴로 지운다 */
+    private static String shapes(String s) {
         s = exception(s);
         s = KEY_BLOCK.matcher(s).replaceAll(HIDDEN);
         s = KNOWN_TOKEN.matcher(s).replaceAll(HIDDEN);

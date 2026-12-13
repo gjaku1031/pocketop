@@ -67,6 +67,27 @@ class TombstoneTest {
         for (String l : Tombstone.read(tombstone("x")).split("\n")) assertEquals(l, r.clean(l));
     }
 
+    @Test void 빌드_번호는_숫자로_시작해도_남고_줄의_나머지는_가린다() {
+        Redactor r = new Redactor(List.of("fakebox"));
+        // 여섯 숫자, 전화번호, 모두 숫자, 글자로 시작하는 것
+        for (String id : List.of("123456a8376a7024", "01012345678abcde", "1234567890123456", "deadbeefcafe0123")) {
+            String l = "#03 pc 0000000000123456  libwaylandcomp.so (draw(int)+12) (BuildId: " + id + ")";
+            assertEquals(l, r.clean(l));
+        }
+        String log = "12-13 20:20:01.001  5000  5000 F DEBUG   :       #00 pc 00012345  /system/lib64/libc.so (abort+12) (BuildId: 123456a8376a7024";
+        assertEquals(log + ")", r.clean(log + "0123456789abcdef01234567)"), "로그의 긴 번호는 앞만");
+        assertEquals("#00 pc 0000000000001234  /root/<파일> (BuildId: 123456a8376a7024)", r.clean("#00 pc 0000000000001234  /root/a 123456 (BuildId: 123456a8376a7024)"));
+        assertEquals("#00 pc 0000000000001234  <가림>/a.so (x <가림>+1) (BuildId: 123456a8376a7024)",
+                r.clean("#00 pc 0000000000001234  fakebox/a.so (x 123456+1) (BuildId: 123456a8376a7024)"));
+    }
+
+    @Test void 스택_줄이_아니면_빌드_번호라고_적혀_있어도_가린다() {
+        Redactor r = new Redactor(List.of());
+        for (String l : List.of("BuildId: 123456a8376a7024", "토큰 (BuildId: 123456a8376a7024)", "12-13 20:20:01.001  1  2 I DeckGui : #00 pc 00001234  a (BuildId: 123456a8376a7024)",
+                "#00 pc 0000000000001234  a.so (BuildId: 123456a8376a7024) 뒤의 글", "#00 pc 0000000000001234  a.so (BuildId: 123456a8)"))
+            assertTrue(r.clean(l).contains("<가림>"), r.clean(l));
+    }
+
     @Test void 잘리거나_깨진_기록에서도_죽지_않는다() {
         byte[] all = tombstone("abort");
         for (int n = 0; n < all.length; n++) Tombstone.read(Arrays.copyOf(all, n));

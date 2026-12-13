@@ -17,7 +17,7 @@ final class Tombstone {
     // Tombstone 의 칸
     private static final int TID = 6, SIGNAL = 10, ABORT = 14, CAUSE = 15, THREADS = 16;
     private static final int FRAMES = 100, ABORT_CHARS = 400;
-    /** 빌드 번호는 앞만 적는다: 어느 빌드인지 가르기에 넉넉하고, 다 적으면 가리기가 열쇠로 본다 */
+    /** 빌드 번호는 앞만 적는다: 어느 빌드인지 가르기에 넉넉하다. 가리기가 알아보는 길이다 ({@link Redactor}) */
     private static final int BUILD_ID_CHARS = 16;
     /** 따옴표 안에는 프로그램이 다루던 값이 든다 */
     private static final Pattern QUOTED = Pattern.compile("\"[^\"]*(?:\"|$)|'[^']*(?:'|$)");
