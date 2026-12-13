@@ -295,7 +295,7 @@ public class GuideActivity extends Activity {
         }
         para(Texts.get(R.string.guide_ubuntu_space, size(GuestManifest.STAGE1_FREE), size(installer.freeBytes()), size(GuestManifest.STAGE1_DOWNLOAD)));
         if (look == UbuntuStep.SHORT)
-            warn(Texts.get(R.string.guide_ubuntu_short, size(GuestManifest.STAGE1_FREE - installer.freeBytes())));
+            warn(Texts.get(R.string.guide_ubuntu_short, size(UbuntuStep.more(GuestManifest.STAGE1_FREE, installer.freeBytes()))));
         pill(R.string.job_name_base, true, look == UbuntuStep.SHORT ? null : () -> start(job));
         para(Texts.get(R.string.guide_restore_text));
         pill(R.string.guide_restore, false, this::restore);
@@ -509,7 +509,7 @@ public class GuideActivity extends Activity {
         if (askingMetered && look != DesktopStep.SHORT) { askMetered(GuestManifest.desktopDownload(GuestLanguage.code()), GuestInstall.Job.DESKTOP); return; }
         long need = installer.desktopFree(), free = installer.freeBytes();
         para(Texts.get(R.string.guide_ubuntu_space, size(need), size(free), size(GuestManifest.desktopDownload(GuestLanguage.code()))));
-        if (look == DesktopStep.SHORT) warn(Texts.get(R.string.guide_ubuntu_short, size(need - free)));
+        if (look == DesktopStep.SHORT) warn(Texts.get(R.string.guide_ubuntu_short, size(UbuntuStep.more(need, free))));
         pill(look == DesktopStep.CONTINUE ? R.string.guide_ubuntu_continue : R.string.ubuntu_desktop_title, true,
                 look == DesktopStep.SHORT ? null : () -> start(GuestInstall.Job.DESKTOP));
     }

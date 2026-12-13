@@ -465,10 +465,10 @@ public final class GuestInstall {
 
     // ================= 1단계 =================
     private void base(JobRecord rec) throws IOException {
+        needFree(GuestManifest.STAGE1_FREE);
         boolean keepHome = rec.keepHome();
         File files = app.getFilesDir();
         File root = LinuxRuntime.root(), fresh = new File(files, NEW), old = new File(files, OLD);
-        needFree(GuestManifest.STAGE1_FREE);
         File tar = Fetch.file(downloads(), GuestManifest.BASE, ".tar.gz");
         fetch(GuestManifest.BASE, tar, ShownText.of(R.string.install_get_base));
 

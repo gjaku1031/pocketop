@@ -27,4 +27,12 @@ public enum UbuntuStep {
         if (exists) return BROKEN;
         return free < need ? SHORT : INSTALL;
     }
+
+    /** 더 비워야 하는 양 (바이트). 화면은 MB 나 0.1 GB 까지 보인다: 보인 만큼 비우면 되게 그 자리로 올린다 */
+    public static long more(long need, long free) {
+        long mb = (Math.max(0, need - free) + (1L << 20) - 1) >> 20;
+        if (mb < 1024) return mb << 20;
+        long tenths = (mb * 10 + 1023) / 1024;
+        return (tenths * 1024 + 9) / 10 << 20;
+    }
 }

@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.guest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,6 +11,7 @@ import android.content.Context;
 import android.content.ContextWrapper;
 
 import io.github.gjaku1031.pocketop.guest.GuestInstall.Job;
+import io.github.gjaku1031.pocketop.setup.UbuntuStep;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -127,5 +129,30 @@ class GuestInstallResumeTest {
         assertTrue(gi.freeBytes() < GuestManifest.STAGE1_FREE);
         assertTrue(gi.debug("free 많이").startsWith("쓰는 법"));
         assertEquals(100L << 20, gi.freeBytes());
+    }
+
+    /** 가이드의 단추는 막히지만 (UbuntuStepTest) 이어서 하기와 다시 설치는 다른 길로 온다: 일 자체도 받기 전에 멈춘다 (#24) */
+    @Test void 자리가_모자라면_아무것도_받지_않고_필요한_양을_말한다() throws IOException {
+        gi.debug("free 100");
+        assertEquals(UbuntuStep.SHORT, UbuntuStep.of(gi.running(), gi.replaces(), false, false, gi.freeBytes(), GuestManifest.STAGE1_FREE));
+        assertTrue(gi.start(Job.BASE, false));
+        started.remove(0).run();
+        assertFalse(gi.finishedOk());
+        assertTrue(gi.error().contains("700 MB 가 필요한데 100 MB"), gi.error());
+        assertFalse(new File(files, "guest-dl").exists());
+        assertFalse(gi.replaces(), "우분투 폴더를 만들지 않았다");
+        assertNull(work.now());
+
+        gi.debug("free off");
+        assertNotEquals(100L << 20, gi.freeBytes());
+    }
+
+    @Test void 자리가_모자란_다시_설치는_있는_우분투를_그대로_둔다() throws IOException {
+        put("linuxfs/home/ubuntu/work.txt");
+        gi.debug("free 100");
+        assertTrue(gi.start(Job.BASE, false));
+        started.remove(0).run();
+        assertTrue(gi.error().contains("700 MB"), gi.error());
+        assertTrue(new File(files, "linuxfs/home/ubuntu/work.txt").exists());
     }
 }
