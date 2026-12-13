@@ -86,7 +86,7 @@ def deb(name, depends="", postinst=None, version="9999:1.0", files=None, conffil
 def make_repo():
     os.makedirs(DEBS, exist_ok=True)
     names = {"pkt-solo", "pkt-user"}
-    for f in glob.glob(EXAMPLES + "/*/extension.json") + glob.glob(INSTALLABLE + "/*/extension.json"):
+    for f in glob.glob(EXAMPLES + "/*/extension.json") + glob.glob(INSTALLABLE + "/*/extension.json") + glob.glob(os.path.dirname(INSTALLABLE) + "/*/extension.json"):
         p = load(f).get("permissions", {})
         names.update(p.get("apt", []) + p.get("scriptPackages", []))
     for n in sorted(names):
@@ -305,7 +305,11 @@ class EngineTest(EngineBase):
             with self.subTest(example=m["id"]):
                 want = sh([sys.executable, os.path.join(REPO, "tools/ci/ext-manifest-check.py"), "--digest", b]).strip()
                 engine("check", b, check=0)
+                if m["id"] == "ssh":
+                    self.before_ssh()
                 res = engine("install", b, "--digest", want, check=0)[1]["result"]
+                if m["id"] == "ssh":
+                    sh(["/opt/pocketop/bin/pocketop-ssh", "add", "dev", "192.0.2.2", "me"])   # 머신을 더해야 ~/.ssh/config 에 블록이 생긴다
                 self.assertEqual([[], [], []], [res[k] for k in ("undeclaredFiles", "undeclaredPackages", "touched")], res)
                 for f in m["permissions"].get("files", []):
                     if f.get("mode") == "restore":
@@ -322,7 +326,25 @@ class EngineTest(EngineBase):
                 for t in m.get("themes", []):
                     self.check_theme(m["id"], t)
                 engine("uninstall", m["id"], "--purge", check=0)
+                if m["id"] == "ssh":
+                    self.after_ssh()
                 self.same(m["id"])
+
+    OWN_SSH = "Host mine\n  HostName 192.0.2.9\n"
+
+    def before_ssh(self):
+        """사람의 ssh 설정과 Claude 의 스킬 폴더가 이미 있는 홈"""
+        os.makedirs(HOME + "/.claude/skills")
+        os.makedirs(HOME + "/.ssh", mode=0o700)
+        with open(HOME + "/.ssh/config", "w") as f:
+            f.write(self.OWN_SSH)
+
+    def after_ssh(self):
+        """사람의 줄은 그대로이고, 우리 것은 남지 않는다 (rmdir 은 빈 폴더만 지운다)"""
+        self.assertEqual(self.OWN_SSH, read(HOME + "/.ssh/config"))
+        os.unlink(HOME + "/.ssh/config")
+        for d in ("/.ssh", "/.claude/skills", "/.claude"):
+            os.rmdir(HOME + d)
 
     def check_theme(self, ext, theme):
         """입혔다 해제하면 설정 파일이 입히기 전과 같다. KDE 의 도구는 여기 없어 진짜가 쓰는 파일을 대신 쓴다. 진짜로는 theme-plasma-test.sh 가 본다"""
