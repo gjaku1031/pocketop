@@ -61,6 +61,16 @@ class DesktopLifeTest {
         assertFalse(life.lost());
     }
 
+    @Test void 깔리기를_기다린_시간은_세지_않는다() {
+        life.surface(0);
+        life.installed(400_000);
+        assertEquals(10, life.startingMs(400_010));
+        life.cameUp();
+        life.installed(500_000);   // 떠 있는 동안 우분투 일이 끝났다
+        assertTrue(life.up());
+        assertEquals(0, life.startingMs(500_010));
+    }
+
     @Test void 화면이_없는_동안은_오래_걸리는_것으로_세지_않는다() {
         up();
         life.starting(0);

@@ -33,6 +33,9 @@ final class DesktopLife {
     /** Surface 를 거뒀다: 보일 곳이 없는 동안은 컴포지터도 다시 띄우지 않으니 '오래 걸림' 으로 세지 않는다 */
     void surfaceGone() { since = -1; }
 
+    /** 데스크탑이 막 깔렸다: 깔리기를 기다린 시간은 띄우는 데 걸린 시간이 아니다. 컴포지터의 '띄우는 중' 은 이보다 늦게 온다 */
+    void installed(long now) { if (since >= 0) since = now; }
+
     void starting(long now) {
         ended();
         gaveUp = false;
