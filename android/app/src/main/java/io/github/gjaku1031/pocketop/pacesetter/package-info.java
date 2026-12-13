@@ -6,13 +6,17 @@
  *     (안드로이드 없이, JVM 시험). 안드로이드 adapter 는 {@link io.github.gjaku1031.pocketop.pacesetter.MonitorFeed} (DisplayManager 리스너 하나,
  *     기준 화면 관찰자). Presentation 화면 조회와 '기준 화면 = 모니터' 판단은 여기 한 곳이다.</li>
  * <li>{@link io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter}: 언제 거는지(모니터 연결·무선 디버깅 켜짐·Deck 시작), 상태, 페어링·알림.</li>
- * <li>{@link io.github.gjaku1031.pocketop.pacesetter.PacesetterFlow}: 붙기·찾기·걸기·확인·풀기·페어링의 순서 (안드로이드 없이, JVM 시험).</li>
+ * <li>{@link io.github.gjaku1031.pocketop.pacesetter.PacesetterFlow}: 걸기·확인·풀기·페어링의 순서 (안드로이드 없이, JVM 시험).</li>
+ * <li>{@link io.github.gjaku1031.pocketop.pacesetter.PhoneLink}: 이 폰에 붙은 연결 하나를 모두가 나눠 쓴다 (#72): 붙기·찾기, 언제 끊을지 (안드로이드 없이,
+ *     JVM 시험). 기기 쪽은 {@link io.github.gjaku1031.pocketop.pacesetter.PhoneLinkFeed}.</li>
+ * <li>{@link io.github.gjaku1031.pocketop.pacesetter.KeyExpiry}: 페어링한 키가 7일 뒤에 풀리지 않게 0 을 넣는 때 (#72). 기기 쪽은
+ *     {@link io.github.gjaku1031.pocketop.pacesetter.AndroidKeyExpiry}.</li>
  * <li>{@link io.github.gjaku1031.pocketop.pacesetter.AdbCommands}·{@link io.github.gjaku1031.pocketop.pacesetter.SfDump}: adb 인자·출력, dumpsys SurfaceFlinger 읽기.</li>
  * <li>{@link io.github.gjaku1031.pocketop.pacesetter.GuestAdb}: 게스트 adb 실행 (유닉스 소켓 서버, 키는 files/pacesetter-adb), adb 설치.</li>
  * <li>{@link io.github.gjaku1031.pocketop.pacesetter.AdbPorts}: 무선 디버깅 포트 찾기. NsdManager 로 듣고
  *     ({@link io.github.gjaku1031.pocketop.pacesetter.ServiceSearch}), 들리지 않으면 127.0.0.1 을 훑는다
  *     ({@link io.github.gjaku1031.pocketop.pacesetter.LocalAdbd}, #101).</li>
- * <li>{@link io.github.gjaku1031.pocketop.pacesetter.PhoneShell}: 같은 길로 폰에서 오래 도는 셸 하나 (폰 사용량 패널 #283, 제 서버 shell.sock).</li>
+ * <li>{@link io.github.gjaku1031.pocketop.pacesetter.PhoneShell}: 같은 연결로 폰에서 오래 도는 셸 하나 (폰 사용량 패널 #283).</li>
  * <li>{@link io.github.gjaku1031.pocketop.pacesetter.ActualRefresh}: 모니터의 도는 주사율 (#408, F-39). 기준 화면·모니터의 모드·박자를 쥐고 값과 바뀜
  *     소식을 낸다 (안드로이드 없이, JVM 시험). 잴 때 쓰는 것: {@link io.github.gjaku1031.pocketop.pacesetter.BeatMeter}(박자 길이),
  *     {@link io.github.gjaku1031.pocketop.pacesetter.MonitorRate}(박자를 이름 주사율에 견주기). 안드로이드 adapter 는

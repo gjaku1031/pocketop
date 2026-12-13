@@ -227,6 +227,18 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 
 손으로 풀기: `adb shell sfdo reset-forced-pacesetter`.
 
+## 무선 디버깅 연결
+
+앱은 이 폰에 하나만 붙고, 모니터가 꽂힌 동안 끊지 않는다 ([F-153](FINDINGS.md#f-153)).
+
+| 볼 것 | 명령 | 뜻 |
+|---|---|---|
+| 붙고 끊은 때 | logcat `DeckPacesetter` 의 `무선 디버깅에 붙음`·`무선 디버깅 연결을 닫음` | 모니터를 꽂은 뒤 한 번 붙고, 뺀 뒤 30초쯤에 닫는다 |
+| 알림이 뜬 횟수 | `adb logcat -b events -d -v time -s notification_enqueue` 에서 `android,62,` 가 든 줄 | 62 가 "무선 디버깅 연결됨" 의 번호다 (AOSP 의 `NOTE_ADB_WIFI_ACTIVE`). 줄 끝의 `0` 은 새로 뜬 것이다 |
+| 키가 풀리는 시간 | `adb shell settings get global adb_allowed_connection_time` | `0` 이면 안 풀린다. 앱이 넣으면 `adb 키가 풀리는 시간 … → 0` 이 남는다 |
+
+개발 컴퓨터가 무선으로 붙어 있으면 그 키도 같은 모음에 든다. 모음이 비지 않으므로 앱이 붙었다 끊어도 알림이 뜨지 않는다: 알림을 셀 때는 USB 로 붙거나 떼어 두고 나중에 기록을 읽는다.
+
 ## 연결 순간 경주
 
 모니터가 60Hz 로 붙으면 `race "status"` 와 `DeckConnectRace` 를 본다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md)).

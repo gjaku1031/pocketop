@@ -81,6 +81,8 @@ public class DeckApp extends Application {
                 io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(DeckApp.this).useChanged();
                 io.github.gjaku1031.pocketop.shellinput.ShellInput.of(DeckApp.this).useChanged();
                 io.github.gjaku1031.pocketop.pacesetter.PhoneShell.useChanged();
+                io.github.gjaku1031.pocketop.pacesetter.PhoneLinkFeed.of(DeckApp.this).useChanged();
+                io.github.gjaku1031.pocketop.pacesetter.AndroidKeyExpiry.of(DeckApp.this).useChanged();
                 io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.of(DeckApp.this).useChanged();
             }
         });

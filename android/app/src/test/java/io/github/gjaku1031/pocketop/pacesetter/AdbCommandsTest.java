@@ -22,6 +22,7 @@ class AdbCommandsTest {
         assertEquals(List.of("-L", sock, "pair", "127.0.0.1:41235", "123456"), cmd.pair(41235, "123456"));
         assertEquals(List.of("-L", sock, "connect", "127.0.0.1:37123"), cmd.connect(37123));
         assertEquals(List.of("-L", sock, "-s", "127.0.0.1:37123", "wait-for-device"), cmd.waitForDevice(37123));
+        assertEquals(List.of("-L", sock, "-s", "127.0.0.1:37123", "get-state"), cmd.state(37123));
         assertEquals(List.of("-L", sock, "-s", "127.0.0.1:37123", "shell", "sfdo force-pacesetter 4616378849748030981"),
                 cmd.shell(37123, "sfdo force-pacesetter 4616378849748030981"));
     }
@@ -55,8 +56,16 @@ class AdbCommandsTest {
     void connect_시간_제한은_adb_안의_연결_기다림보다_짧다() {
         // adb 서버는 붙은 뒤 기기가 올라오기를 10초 기다리고, 못 오면 같은 '따옴표 없는' 글을 낸다.
         // 그보다 먼저 우리가 프로세스를 끊어야 그 글이 '기다리다 지침' 이 아니라 'adbd 가 끊음' 만 뜻한다
-        assertTrue(PacesetterFlow.CONNECT_MS < AdbCommands.ADB_WAIT_FOR_CONNECTION_MS,
-                PacesetterFlow.CONNECT_MS + " < " + AdbCommands.ADB_WAIT_FOR_CONNECTION_MS);
+        assertTrue(PhoneLink.CONNECT_MS < AdbCommands.ADB_WAIT_FOR_CONNECTION_MS,
+                PhoneLink.CONNECT_MS + " < " + AdbCommands.ADB_WAIT_FOR_CONNECTION_MS);
+    }
+
+    @Test
+    void 붙어_둔_연결이_살아_있는지는_get_state_의_답으로() {
+        assertTrue(AdbCommands.deviceUp("device\n"));
+        assertFalse(AdbCommands.deviceUp("offline\n"));
+        assertFalse(AdbCommands.deviceUp("error: device '127.0.0.1:37123' not found\n"));
+        assertFalse(AdbCommands.deviceUp(""));
     }
 
     @Test

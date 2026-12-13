@@ -115,7 +115,10 @@ public final class GuestInstall {
                     new Programs() {
                         @Override public Runnable hold() { return ((io.github.gjaku1031.pocketop.DeckApp) app).services().holdAll(); }
                         @Override public void changed() { ((io.github.gjaku1031.pocketop.DeckApp) app).services().refresh(); }
-                        @Override public void ubuntuOff() { ((io.github.gjaku1031.pocketop.DeckApp) app).services().ubuntuOff(); }
+                        @Override public void ubuntuOff() {
+                            ((io.github.gjaku1031.pocketop.DeckApp) app).services().ubuntuOff();
+                            io.github.gjaku1031.pocketop.pacesetter.PhoneLinkFeed.of(app).ubuntuOff();
+                        }
                         @Override public void workDone() { ((io.github.gjaku1031.pocketop.DeckApp) app).extensions().recoverAndTell(); }
                     });
             g.recoverInterruptedSwap();

@@ -11,7 +11,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.ContentObserver;
 import android.graphics.drawable.Icon;
-import android.net.nsd.NsdManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -33,7 +32,6 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.ShownText;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -117,9 +115,10 @@ public final class MonitorPacesetter {
         notices = AndroidNotices.of(app).notices;
         capabilities = Capabilities.of(app);
         capabilities.addObserver(() -> main.post(this::changed));   // 셸이 '안 됨' 을 알아내면 머리줄의 재촉을 거둔다
-        adb = new GuestAdb(new File(app.getFilesDir(), "pacesetter-adb"));
-        ports = new AdbPorts(app.getSystemService(NsdManager.class), prefs);
-        flow = new PacesetterFlow(adb.commands(), adb, ports);
+        PhoneLinkFeed phone = PhoneLinkFeed.of(app);
+        adb = phone.adb;
+        ports = phone.ports;
+        flow = new PacesetterFlow(phone.link);
         record = new PairingRecord(new PairingPrefs(prefs));
         status = off() == null ? PacesetterStatus.NO_MONITOR : off();
     }
@@ -455,7 +454,7 @@ public final class MonitorPacesetter {
     }
 
     /**
-     * 폰 셸({@link PhoneShell})이 붙다가 키를 거절당했다 (메인 스레드가 아니어도 된다). 그것만으로 '페어링함' 을 지우지 않고
+     * 폰 셸({@link PhoneShell}·{@link PhoneCommand})이 붙다가 키를 거절당했다 (메인 스레드가 아니어도 된다). 그것만으로 '페어링함' 을 지우지 않고
      * ({@link PairingRecord#shellRejected}) 이 일꾼이 직접 붙어 본다 ({@link PacesetterFlow#recheck}): 기준 화면이 걸려 있으면 다시 걸지 않고
      * 붙어만 보고(#481 U5), 아니면 모니터가 있으면 걸기, 없으면 남은 강제 지정 풀기. 그쪽이 NOT_PAIRED 를 보면 {@link #lostPairing}
      */

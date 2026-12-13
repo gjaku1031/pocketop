@@ -27,10 +27,10 @@ class PacesetterFlowTest {
     private static final String OK = "forcePacesetter: Operation successful!\n";
 
     /** 부른 adb 인자(소켓 뒤부터)를 적고, respond 가 답한다 */
-    static final class FakeAdb implements PacesetterFlow.Adb {
+    static final class FakeAdb implements PhoneLink.Adb {
         final List<String> calls = new ArrayList<>();
         final List<Long> pauses = new ArrayList<>();
-        Function<String, PacesetterFlow.Run> respond = c -> PacesetterFlow.Run.ok("");
+        Function<String, PhoneLink.Run> respond = c -> PhoneLink.Run.ok("");
         boolean serverUp, serverFails;
         int starts, stops;
 
@@ -39,7 +39,7 @@ class PacesetterFlowTest {
             if (serverFails) throw new ShownFailure("adb 서버가 5초 안에 뜨지 않았어요. 다시 해 주세요");   // GuestAdb 처럼 사용자 말로 (#288)
             serverUp = true;
         }
-        @Override public PacesetterFlow.Run run(List<String> args, long timeoutMs) {
+        @Override public PhoneLink.Run run(List<String> args, long timeoutMs) {
             assertTrue(serverUp, "서버가 떠 있을 때만 부른다");
             assertEquals(List.of("-L", "localfilesystem:" + SOCK), args.subList(0, 2));
             String c = String.join(" ", args.subList(2, args.size()));
@@ -47,12 +47,14 @@ class PacesetterFlowTest {
             return respond.apply(c);
         }
         @Override public void stopServer() { stops++; serverUp = false; }
+        @Override public boolean serverUp() { return serverUp; }
+        @Override public Process spawn(List<String> args) { throw new AssertionError("기준 화면은 오래 도는 셸을 쓰지 않는다"); }
         @Override public void pause(long ms) { pauses.add(ms); }
         final StringBuilder log = new StringBuilder();
         @Override public String serverLog() { return log.toString(); }
     }
 
-    static final class FakePorts implements PacesetterFlow.Ports {
+    static final class FakePorts implements PhoneLink.Ports {
         int last;
         List<Integer> found = List.of();
         int discovers, remembered;
@@ -66,17 +68,21 @@ class PacesetterFlowTest {
 
     private final FakeAdb adb = new FakeAdb();
     private final FakePorts ports = new FakePorts();
-    private final PacesetterFlow flow = new PacesetterFlow(new AdbCommands(SOCK), adb, ports);
+    /** 쥐지 않는 연결: 일이 끝나면 바로 닫는다 (나눠 쓰기는 PhoneLinkTest) */
+    private final PacesetterFlow flow = new PacesetterFlow(new PhoneLink(new AdbCommands(SOCK), adb, ports, new PhoneLink.Host() {
+        @Override public void later(long ms, Runnable r) { r.run(); }
+        @Override public void log(String line) { }
+    }));
 
     /** 37123 에서 도는 정상 폰: 걸면 모니터가 기준 화면이 된다 */
-    private PacesetterFlow.Run phone(String c) {
-        if (c.equals("connect 127.0.0.1:37123")) return PacesetterFlow.Run.ok("connected to 127.0.0.1:37123\n");
-        if (c.startsWith("connect ")) return PacesetterFlow.Run.ok("failed to connect to '" + c.substring(8) + "': Connection refused\n");
-        if (c.equals("-s 127.0.0.1:37123 wait-for-device")) return PacesetterFlow.Run.ok("");
-        if (c.endsWith("shell dumpsys SurfaceFlinger --displays")) return PacesetterFlow.Run.ok(DISPLAYS);
-        if (c.endsWith("shell sfdo force-pacesetter " + MONITOR)) return PacesetterFlow.Run.ok(OK);
-        if (c.endsWith("shell sfdo reset-forced-pacesetter")) return PacesetterFlow.Run.ok("resetForcedPacesetter: Operation successful!\n");
-        if (c.endsWith("shell dumpsys SurfaceFlinger --scheduler")) return PacesetterFlow.Run.ok(scheduler(MONITOR, MONITOR));
+    private PhoneLink.Run phone(String c) {
+        if (c.equals("connect 127.0.0.1:37123")) return PhoneLink.Run.ok("connected to 127.0.0.1:37123\n");
+        if (c.startsWith("connect ")) return PhoneLink.Run.ok("failed to connect to '" + c.substring(8) + "': Connection refused\n");
+        if (c.equals("-s 127.0.0.1:37123 wait-for-device")) return PhoneLink.Run.ok("");
+        if (c.endsWith("shell dumpsys SurfaceFlinger --displays")) return PhoneLink.Run.ok(DISPLAYS);
+        if (c.endsWith("shell sfdo force-pacesetter " + MONITOR)) return PhoneLink.Run.ok(OK);
+        if (c.endsWith("shell sfdo reset-forced-pacesetter")) return PhoneLink.Run.ok("resetForcedPacesetter: Operation successful!\n");
+        if (c.endsWith("shell dumpsys SurfaceFlinger --scheduler")) return PhoneLink.Run.ok(scheduler(MONITOR, MONITOR));
         throw new AssertionError("예상 밖 adb: " + c);
     }
 
@@ -107,7 +113,7 @@ class PacesetterFlowTest {
         ports.last = 37123;
         String won = DISPLAYS.replace("activeMode={id=0, hwcId=0, resolution=2560x1440, vsyncRate=60.00 Hz",
                 "activeMode={id=2, hwcId=2, resolution=2560x1440, vsyncRate=120.00 Hz");
-        adb.respond = c -> c.endsWith("--displays") ? PacesetterFlow.Run.ok(won) : phone(c);
+        adb.respond = c -> c.endsWith("--displays") ? PhoneLink.Run.ok(won) : phone(c);
         PacesetterFlow.Outcome o = flow.apply();
         assertEquals(PacesetterStatus.APPLIED, o.status());
         assertEquals(120.0, o.sfHz(), 0.001);
@@ -127,7 +133,7 @@ class PacesetterFlowTest {
     @Test
     void 인증에_실패하면_페어링_필요() {
         ports.last = 37123;
-        adb.respond = c -> PacesetterFlow.Run.ok("failed to authenticate to 127.0.0.1:37123\n");
+        adb.respond = c -> PhoneLink.Run.ok("failed to authenticate to 127.0.0.1:37123\n");
         PacesetterFlow.Outcome o = flow.apply();
         assertEquals(PacesetterStatus.NOT_PAIRED, o.status());
         assertEquals(0, ports.remembered);
@@ -137,8 +143,8 @@ class PacesetterFlowTest {
     @Test
     void 붙었지만_기기가_올라오지_않으면_페어링_필요() {
         ports.last = 37123;
-        adb.respond = c -> c.startsWith("connect") ? PacesetterFlow.Run.ok("connected to 127.0.0.1:37123\n")
-                : new PacesetterFlow.Run(-1, "", true);
+        adb.respond = c -> c.startsWith("connect") ? PhoneLink.Run.ok("connected to 127.0.0.1:37123\n")
+                : new PhoneLink.Run(-1, "", true);
         assertEquals(PacesetterStatus.NOT_PAIRED, flow.apply().status());
         assertFalse(adb.calls.stream().anyMatch(c -> c.contains("shell")));
     }
@@ -154,7 +160,7 @@ class PacesetterFlowTest {
     @Test
     void 찾은_포트에_붙지_못하면_그_포트를_말한다() {
         ports.found = List.of(34491);
-        adb.respond = c -> c.startsWith("connect") ? PacesetterFlow.Run.ok("failed to connect to '127.0.0.1:34491': Connection refused\n") : PacesetterFlow.Run.ok("");
+        adb.respond = c -> c.startsWith("connect") ? PhoneLink.Run.ok("failed to connect to '127.0.0.1:34491': Connection refused\n") : PhoneLink.Run.ok("");
         PacesetterFlow.Outcome o = flow.apply();
         assertEquals(PacesetterStatus.NO_PORT, o.status());
         assertEquals("포트 [34491] 는 찾았지만 붙지 못했어요", o.detail());
@@ -174,9 +180,8 @@ class PacesetterFlowTest {
     @Test
     void 적어_둔_옛_포트만_실패하면_포트가_없다고_한다() {
         ports.last = 37123;
-        adb.respond = c -> c.startsWith("connect") ? PacesetterFlow.Run.ok("failed to connect to '127.0.0.1:37123': Connection refused\n") : PacesetterFlow.Run.ok("");
+        adb.respond = c -> c.startsWith("connect") ? PhoneLink.Run.ok("failed to connect to '127.0.0.1:37123': Connection refused\n") : PhoneLink.Run.ok("");
         assertEquals("이 폰의 무선 디버깅 포트를 찾지 못했어요", flow.apply().detail());
-        assertFalse(flow.sawPort());
     }
 
     @Test
@@ -184,13 +189,13 @@ class PacesetterFlowTest {
         // #456 (12-07 실기): 마지막 포트 = 찾은 포트 44577 이 열려 있고 TCP 는 붙는데 Deck 키를 adbd 가 더는 믿지 않았다
         ports.last = 44577;
         ports.found = List.of(44577);
-        adb.respond = c -> c.startsWith("connect") ? PacesetterFlow.Run.ok("failed to connect to 127.0.0.1:44577\n") : PacesetterFlow.Run.ok("");
+        adb.respond = c -> c.startsWith("connect") ? PhoneLink.Run.ok("failed to connect to 127.0.0.1:44577\n") : PhoneLink.Run.ok("");
         PacesetterFlow.Outcome o = flow.apply();
         assertEquals(PacesetterStatus.NOT_PAIRED, o.status());
         assertTrue(o.detail().contains("페어링이 풀렸"), o.detail());
         assertEquals(-1, PacesetterFlow.retryDelay(o.status(), true, 0), "키를 모르는 동안은 다시 걸어도 같다");
         assertEquals(2, adb.calls.stream().filter(c -> c.equals("connect 127.0.0.1:44577")).count(), "1초 뒤 한 번 더 보고 확정");
-        assertTrue(adb.pauses.contains(PacesetterFlow.RECONNECT_PAUSE_MS), adb.pauses.toString());
+        assertTrue(adb.pauses.contains(PhoneLink.RECONNECT_PAUSE_MS), adb.pauses.toString());
     }
 
     /** adb 서버가 남기는 줄 (12-12, Debian adb 34.0.5 와 가짜 adbd) */
@@ -203,7 +208,7 @@ class PacesetterFlowTest {
         adb.respond = c -> {
             if (!c.equals("connect 127.0.0.1:37123") || n[0] == logs.length) return phone(c);
             adb.log.append(logs[n[0]++]);
-            return PacesetterFlow.Run.ok("failed to connect to 127.0.0.1:37123\n");
+            return PhoneLink.Run.ok("failed to connect to 127.0.0.1:37123\n");
         };
     }
 
@@ -215,21 +220,18 @@ class PacesetterFlowTest {
         ports.last = 37123;
         dropFirst(RACE, RACE, RACE, RACE);
         assertEquals(PacesetterStatus.APPLIED, flow.apply().status());
-        assertFalse(flow.sawNotPaired());
         assertEquals(5, connects());
-        assertFalse(adb.pauses.contains(PacesetterFlow.RECONNECT_PAUSE_MS), "경합은 짧게만 쉰다");
+        assertFalse(adb.pauses.contains(PhoneLink.RECONNECT_PAUSE_MS), "경합은 짧게만 쉰다");
     }
 
     @Test
     void 끝내_악수_전에_끊기면_페어링은_두고_나중에_다시_건다() {
         ports.last = 37123;
-        adb.respond = c -> { adb.log.append(RACE); return PacesetterFlow.Run.ok("failed to connect to 127.0.0.1:37123\n"); };
+        adb.respond = c -> { adb.log.append(RACE); return PhoneLink.Run.ok("failed to connect to 127.0.0.1:37123\n"); };
         PacesetterFlow.Outcome o = flow.apply();
         assertEquals(PacesetterStatus.NO_PORT, o.status());
-        assertFalse(flow.sawNotPaired());
-        assertTrue(flow.sawPort(), "포트를 못 찾은 것이 아니다");
         assertEquals("포트 [37123] 는 찾았지만 붙지 못했어요", o.detail());
-        assertEquals(PacesetterFlow.CONNECT_TRIES, connects());
+        assertEquals(PhoneLink.CONNECT_TRIES, connects());
         assertEquals(0, ports.discovers, "adbd 는 하나라 찾아도 같은 포트다");
         assertEquals(5_000, PacesetterFlow.retryDelay(o.status(), true, 0));
     }
@@ -257,12 +259,11 @@ class PacesetterFlowTest {
     void 붙은_뒤_기기가_안_올라와도_악수_전에_끊긴_것이면_페어링을_지우지_않는다() {
         ports.last = 37123;
         adb.respond = c -> {
-            if (c.startsWith("connect")) return PacesetterFlow.Run.ok("connected to 127.0.0.1:37123\n");
+            if (c.startsWith("connect")) return PhoneLink.Run.ok("connected to 127.0.0.1:37123\n");
             adb.log.append(RACE);
-            return new PacesetterFlow.Run(-1, "", true);
+            return new PhoneLink.Run(-1, "", true);
         };
         assertEquals(PacesetterStatus.NO_PORT, flow.apply().status());
-        assertFalse(flow.sawNotPaired());
     }
 
     @Test
@@ -281,8 +282,8 @@ class PacesetterFlowTest {
     void sfdo_가_없는_안드로이드면_모니터_없음이나_실패가_아니라_안_됨() {
         // #101: 안드로이드 13 실기에서 모니터가 꽂혀 있는데 '모니터 없음' 이었다
         ports.last = 37123;
-        adb.respond = c -> c.endsWith("--displays") ? PacesetterFlow.Run.ok(SfDumpTest.DISPLAYS_13)
-                : c.contains("sfdo") ? new PacesetterFlow.Run(127, "/system/bin/sh: sfdo: inaccessible or not found\n", false) : phone(c);
+        adb.respond = c -> c.endsWith("--displays") ? PhoneLink.Run.ok(SfDumpTest.DISPLAYS_13)
+                : c.contains("sfdo") ? new PhoneLink.Run(127, "/system/bin/sh: sfdo: inaccessible or not found\n", false) : phone(c);
         PacesetterFlow.Outcome o = flow.apply();
         assertEquals(PacesetterStatus.UNSUPPORTED, o.status());
         assertEquals("이 폰에서 안 됨", o.status().sub());
@@ -314,7 +315,7 @@ class PacesetterFlowTest {
     void 붙어만_보기는_키_거절이면_페어링이_풀림이고_셸은_쓰지_않는다() {
         ports.last = 44577;
         ports.found = List.of(44577);
-        adb.respond = c -> c.startsWith("connect") ? PacesetterFlow.Run.ok("failed to connect to 127.0.0.1:44577\n") : PacesetterFlow.Run.ok("");
+        adb.respond = c -> c.startsWith("connect") ? PhoneLink.Run.ok("failed to connect to 127.0.0.1:44577\n") : PhoneLink.Run.ok("");
         PacesetterFlow.Outcome o = flow.check();
         assertEquals(PacesetterStatus.NOT_PAIRED, o.status());
         assertFalse(adb.calls.stream().anyMatch(c -> c.contains("shell")), adb.calls.toString());
@@ -336,10 +337,9 @@ class PacesetterFlowTest {
         // 무선 디버깅이 꺼지는 순간: 처음엔 붙었다 끊기고, 1초 뒤엔 닫혀 있다. 페어링을 지우면 안 된다
         ports.last = 44577;
         int[] n = {0};
-        adb.respond = c -> !c.startsWith("connect") ? PacesetterFlow.Run.ok("")
-                : PacesetterFlow.Run.ok(n[0]++ == 0 ? "failed to connect to 127.0.0.1:44577\n" : "failed to connect to '127.0.0.1:44577': Connection refused\n");
+        adb.respond = c -> !c.startsWith("connect") ? PhoneLink.Run.ok("")
+                : PhoneLink.Run.ok(n[0]++ == 0 ? "failed to connect to 127.0.0.1:44577\n" : "failed to connect to '127.0.0.1:44577': Connection refused\n");
         assertEquals(PacesetterStatus.NO_PORT, flow.apply().status());
-        assertFalse(flow.sawNotPaired());
     }
 
     @Test
@@ -347,7 +347,7 @@ class PacesetterFlowTest {
         // adbd 재시작 직후
         ports.last = 37123;
         int[] n = {0};
-        adb.respond = c -> c.equals("connect 127.0.0.1:37123") && n[0]++ == 0 ? PacesetterFlow.Run.ok("failed to connect to 127.0.0.1:37123\n") : phone(c);
+        adb.respond = c -> c.equals("connect 127.0.0.1:37123") && n[0]++ == 0 ? PhoneLink.Run.ok("failed to connect to 127.0.0.1:37123\n") : phone(c);
         assertEquals(PacesetterStatus.APPLIED, flow.apply().status());
     }
 
@@ -365,7 +365,7 @@ class PacesetterFlowTest {
     @Test
     void SF_에_외부_화면이_없으면_걸지_않는다() {
         ports.last = 37123;
-        adb.respond = c -> c.endsWith("--displays") ? PacesetterFlow.Run.ok(DISPLAYS.substring(0, DISPLAYS.indexOf("Display " + MONITOR))) : phone(c);
+        adb.respond = c -> c.endsWith("--displays") ? PhoneLink.Run.ok(DISPLAYS.substring(0, DISPLAYS.indexOf("Display " + MONITOR))) : phone(c);
         assertEquals(PacesetterStatus.NO_MONITOR, flow.apply().status());
         assertFalse(adb.calls.stream().anyMatch(c -> c.contains("sfdo")));
     }
@@ -374,7 +374,7 @@ class PacesetterFlowTest {
     void sfdo_가_없으면_안_됨이고_service_call_은_하지_않는다() {
         // service call SurfaceFlingerAIDL 81 은 삼성이 메서드를 끼워 넣었으면 다른 메서드를 부른다
         ports.last = 37123;
-        adb.respond = c -> c.contains("sfdo") ? new PacesetterFlow.Run(127, "/system/bin/sh: sfdo: inaccessible or not found\n", false) : phone(c);
+        adb.respond = c -> c.contains("sfdo") ? new PhoneLink.Run(127, "/system/bin/sh: sfdo: inaccessible or not found\n", false) : phone(c);
         PacesetterFlow.Outcome o = flow.apply();
         assertEquals(PacesetterStatus.UNSUPPORTED, o.status());
         assertTrue(o.detail().contains("sfdo"), o.detail());
@@ -384,7 +384,7 @@ class PacesetterFlowTest {
     @Test
     void sfdo_가_거절하면_실패와_그_말() {
         ports.last = 37123;
-        adb.respond = c -> c.contains("sfdo") ? PacesetterFlow.Run.ok("forcePacesetter: Operation failed: Status(-8, EX_SERVICE_SPECIFIC)\n") : phone(c);
+        adb.respond = c -> c.contains("sfdo") ? PhoneLink.Run.ok("forcePacesetter: Operation failed: Status(-8, EX_SERVICE_SPECIFIC)\n") : phone(c);
         PacesetterFlow.Outcome o = flow.apply();
         assertEquals(PacesetterStatus.FAILED, o.status());
         assertTrue(o.detail().contains("Operation failed"), o.detail());
@@ -393,7 +393,7 @@ class PacesetterFlowTest {
     @Test
     void 걸었는데_기준이_그대로_폰이면_한_번_더_보고_무시됨() {
         ports.last = 37123;
-        adb.respond = c -> c.endsWith("--scheduler") ? PacesetterFlow.Run.ok(scheduler(PHONE, MONITOR)) : phone(c);
+        adb.respond = c -> c.endsWith("--scheduler") ? PhoneLink.Run.ok(scheduler(PHONE, MONITOR)) : phone(c);
         PacesetterFlow.Outcome o = flow.apply();
         assertEquals(PacesetterStatus.IGNORED, o.status());
         assertEquals(2, adb.calls.stream().filter(c -> c.endsWith("--scheduler")).count());
@@ -405,14 +405,14 @@ class PacesetterFlowTest {
     void 두번째_확인에서_모니터면_걸림() {
         ports.last = 37123;
         Deque<String> answers = new ArrayDeque<>(List.of(scheduler(PHONE, MONITOR), scheduler(MONITOR, MONITOR)));
-        adb.respond = c -> c.endsWith("--scheduler") ? PacesetterFlow.Run.ok(answers.pop()) : phone(c);
+        adb.respond = c -> c.endsWith("--scheduler") ? PhoneLink.Run.ok(answers.pop()) : phone(c);
         assertEquals(PacesetterStatus.APPLIED, flow.apply().status());
     }
 
     @Test
     void adb_가_오류를_내면_실패() {
         ports.last = 37123;
-        adb.respond = c -> c.endsWith("--displays") ? new PacesetterFlow.Run(1, "error: device offline\n", false) : phone(c);
+        adb.respond = c -> c.endsWith("--displays") ? new PhoneLink.Run(1, "error: device offline\n", false) : phone(c);
         PacesetterFlow.Outcome o = flow.apply();
         assertEquals(PacesetterStatus.FAILED, o.status());
         assertTrue(o.detail().contains("device offline"), o.detail());
@@ -431,7 +431,7 @@ class PacesetterFlowTest {
     @Test
     void 끄면_강제를_풀고_확인한다() {
         ports.last = 37123;
-        adb.respond = c -> c.endsWith("--scheduler") ? PacesetterFlow.Run.ok(scheduler(PHONE, "nullopt")) : phone(c);
+        adb.respond = c -> c.endsWith("--scheduler") ? PhoneLink.Run.ok(scheduler(PHONE, "nullopt")) : phone(c);
         PacesetterFlow.Outcome o = flow.reset();
         assertEquals(PacesetterStatus.OFF, o.status());
         assertTrue(adb.calls.contains("-s 127.0.0.1:37123 shell sfdo reset-forced-pacesetter"));
@@ -444,8 +444,8 @@ class PacesetterFlowTest {
         // #383: SF 는 화면이 빠져도 강제 지정을 지우지 않는다. Deck 이 건 것을 기억하지 않고 SF 를 읽어 정한다
         ports.last = 37123;
         adb.respond = c -> c.endsWith("--scheduler") && !adb.calls.contains("-s 127.0.0.1:37123 shell sfdo reset-forced-pacesetter")
-                ? PacesetterFlow.Run.ok(scheduler(MONITOR, MONITOR))
-                : c.endsWith("--scheduler") ? PacesetterFlow.Run.ok(scheduler(PHONE, "nullopt")) : phone(c);
+                ? PhoneLink.Run.ok(scheduler(MONITOR, MONITOR))
+                : c.endsWith("--scheduler") ? PhoneLink.Run.ok(scheduler(PHONE, "nullopt")) : phone(c);
         PacesetterFlow.Outcome o = flow.release();
         assertEquals(PacesetterStatus.OFF, o.status());
         assertTrue(adb.calls.contains("-s 127.0.0.1:37123 shell sfdo reset-forced-pacesetter"));
@@ -455,7 +455,7 @@ class PacesetterFlowTest {
     @Test
     void 모니터를_뺀_뒤_강제_지정이_없으면_건드리지_않는다() {
         ports.last = 37123;
-        adb.respond = c -> c.endsWith("--scheduler") ? PacesetterFlow.Run.ok(scheduler(PHONE, "nullopt")) : phone(c);
+        adb.respond = c -> c.endsWith("--scheduler") ? PhoneLink.Run.ok(scheduler(PHONE, "nullopt")) : phone(c);
         PacesetterFlow.Outcome o = flow.release();
         assertEquals(PacesetterStatus.OFF, o.status());
         assertFalse(adb.calls.stream().anyMatch(c -> c.contains("sfdo")), adb.calls.toString());
@@ -464,7 +464,7 @@ class PacesetterFlowTest {
 
     @Test
     void 페어링_성공_코드는_기록에_남기지_않는다() {
-        adb.respond = c -> PacesetterFlow.Run.ok("Successfully paired to 127.0.0.1:41235 [guid=adb-R5CX12345-AbCdEf]\n");
+        adb.respond = c -> PhoneLink.Run.ok("Successfully paired to 127.0.0.1:41235 [guid=adb-R5CX12345-AbCdEf]\n");
         PacesetterFlow.Outcome o = flow.pair(41235, "123456");
         assertEquals(PacesetterStatus.PAIRED, o.status());
         assertEquals(List.of("pair 127.0.0.1:41235 123456"), adb.calls);
@@ -474,7 +474,7 @@ class PacesetterFlowTest {
 
     @Test
     void 코드가_틀리면_페어링_필요와_이유() {
-        adb.respond = c -> PacesetterFlow.Run.ok("Failed: Wrong password or connection was dropped.\n");
+        adb.respond = c -> PhoneLink.Run.ok("Failed: Wrong password or connection was dropped.\n");
         PacesetterFlow.Outcome o = flow.pair(41235, "654321");
         assertEquals(PacesetterStatus.NOT_PAIRED, o.status());
         assertTrue(o.detail().contains("코드"), o.detail());
@@ -483,7 +483,7 @@ class PacesetterFlowTest {
     @Test
     void 페어링이_끊기면_adb_의_글_대신_할_일을_보이고_원문은_기록에() {
         // 12-13 S24U: 닫힌 페어링 창의 포트에 붙었을 때
-        adb.respond = c -> new PacesetterFlow.Run(1, "error: protocol fault (couldn't read status message): Success\n", false);
+        adb.respond = c -> new PhoneLink.Run(1, "error: protocol fault (couldn't read status message): Success\n", false);
         PacesetterFlow.Outcome o = flow.pair(41235, "123456");
         assertEquals(PacesetterStatus.NOT_PAIRED, o.status());
         assertFalse(o.detail().contains("protocol"), o.detail());

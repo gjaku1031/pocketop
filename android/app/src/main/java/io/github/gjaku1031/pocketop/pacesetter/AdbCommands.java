@@ -36,6 +36,7 @@ final class AdbCommands {
     List<String> pair(int port, String code) { return args("pair", serial(port), code); }
     List<String> connect(int port) { return args("connect", serial(port)); }
     List<String> waitForDevice(int port) { return args("-s", serial(port), "wait-for-device"); }
+    List<String> state(int port) { return args("-s", serial(port), "get-state"); }
     List<String> shell(int port, String command) { return args("-s", serial(port), "shell", command); }
 
     // ================= 출력 읽기 =================
@@ -48,7 +49,7 @@ final class AdbCommands {
     /**
      * adb 서버가 TCP 로 붙은 뒤 기기가 올라오기를 기다리는 시간 (adb 소스 transport.cpp register_socket_transport 의
      * {@code WaitForConnection(std::chrono::seconds(10))}). 이 안에 안 오면 adb 도 따옴표 없는 {@code failed to connect to %s} 를 낸다.
-     * 그래서 connect 를 이보다 짧게 끊어야({@link PacesetterFlow#CONNECT_MS}) 그 글이 'adbd 가 끊음' 만 뜻한다 (시험이 지킨다)
+     * 그래서 connect 를 이보다 짧게 끊어야({@link PhoneLink#CONNECT_MS}) 그 글이 'adbd 가 끊음' 만 뜻한다 (시험이 지킨다)
      */
     static final long ADB_WAIT_FOR_CONNECTION_MS = 10_000;
 
@@ -62,10 +63,10 @@ final class AdbCommands {
      *   <li>{@code failed to connect to 127.0.0.1:44577} — 따옴표·까닭 없음: TCP 는 붙었는데 그 뒤 TLS 에서 adbd 가 끊었다.
      *       무선 디버깅의 adbd 가 이 키를 더는 믿지 않을 때 이 꼴이다 (#456, F-47: 12-07 실기, 페어링 7일 뒤 키가 keystore 에서 빠짐.
      *       VM 에서 받기만 하고 끊는 TCP 서버에 붙여도 같은 글). DROPPED: 무선 디버깅이 꺼지는 순간·adbd 재시작도 이 꼴일 수 있어
-     *       adb 의 경합(#72)도 이 꼴이라, {@link PacesetterFlow} 가 서버의 기록({@link #drop})과 다시 보기로 가른다.</li>
+     *       adb 의 경합(F-47)도 이 꼴이라, {@link PhoneLink} 가 서버의 기록({@link #drop})과 다시 보기로 가른다.</li>
      * </ul>
      * adb 는 붙은 뒤 {@link #ADB_WAIT_FOR_CONNECTION_MS} 기다리다 지쳐도 따옴표 없는 꼴을 낸다. 그 전에 우리가 끊으므로
-     * ({@link PacesetterFlow#CONNECT_MS} 가 더 짧다) 그 경우는 시간 초과로 오고 이 글은 오지 않는다.
+     * ({@link PhoneLink#CONNECT_MS} 가 더 짧다) 그 경우는 시간 초과로 오고 이 글은 오지 않는다.
      */
     static Connect connect(String out) {
         if (out.contains("failed to authenticate")) return Connect.NOT_PAIRED;
@@ -83,13 +84,16 @@ final class AdbCommands {
     /**
      * adb 서버의 기록에서 끊긴 때를 읽는다 (adb 소스 tls/tls_connection.cpp 의 DoHandshake). 클라이언트의 글은 둘이 같다.
      * adbd 는 TLS 1.3 이라 이쪽 악수가 끝난 뒤에 키를 본다: 모르는 키면 서버가 {@code Post-handshake SSL_peek failed} 를 남긴다.
-     * adb 가 STLS 답보다 악수를 먼저 보내는 경합(#72)이면 adbd 가 바로 끊어 {@code Handshake failed in SSL_…} 다.
+     * adb 가 STLS 답보다 악수를 먼저 보내는 경합(F-47)이면 adbd 가 바로 끊어 {@code Handshake failed in SSL_…} 다.
      * 둘 다 Debian 34.0.5 와 가짜 adbd 로 봤다 (12-12)
      */
     static Drop drop(String serverLog) {
         if (serverLog.contains("Post-handshake SSL_peek failed")) return Drop.AFTER_HANDSHAKE;
         return serverLog.contains("Handshake failed in SSL_") ? Drop.IN_HANDSHAKE : Drop.UNKNOWN;
     }
+
+    /** get-state 의 답: 붙어서 셸을 쓸 수 있다. 끊겼으면 {@code offline} 이나 {@code error: device '…' not found} */
+    static boolean deviceUp(String out) { return tail(out, 1).equals("device"); }
 
     enum Pair { PAIRED, WRONG_CODE, FAILED }
 

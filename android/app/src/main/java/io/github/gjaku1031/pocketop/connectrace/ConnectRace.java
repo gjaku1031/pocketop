@@ -181,6 +181,7 @@ public final class ConnectRace {
             secureGrant.ran();
             boolean now = app.checkSelfPermission(io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
             Log.i(TAG, why + ": 무선 디버깅 끄기 권한(WRITE_SECURE_SETTINGS) pm grant → " + (now ? "받음" : "받지 못함: " + RaceShell.tail(r.out(), 2)));
+            if (now) io.github.gjaku1031.pocketop.pacesetter.AndroidKeyExpiry.of(app).look("설정 권한을 받음");
         });
     }
 

@@ -22,11 +22,11 @@ import java.util.concurrent.TimeUnit;
  * <li>adb 의 HOME 은 {@code files/pacesetter-adb}: 페어링 키({@code .android/adbkey})가 linuxfs 밖이고 Deck 백업의 앱 파일 담는 목록에도
  *   없어 백업에 들어가지 않고 (ADR-0023), 게스트에서 사용자가 쓰는 adb 와도 섞이지 않는다. 앱 files 폴더는 게스트에서도 같은 경로다
  *   ({@code LinuxRuntime.binds}).</li>
- * <li>서버는 거는 동안만 앞쪽에서 띄운다 ({@code server nodaemon}): 기본 길(fork 뒤 자기 실행 파일을 다시 exec)은
- *   게스트가 ld.so 로 뜨는 탓에 믿기 어렵고, 끝나면 확실히 내려야 한다 (소켓이 열린 동안은 셸 권한이 열려 있다).</li>
+ * <li>서버는 앞쪽에서 띄운다 ({@code server nodaemon}): 기본 길(fork 뒤 자기 실행 파일을 다시 exec)은
+ *   게스트가 ld.so 로 뜨는 탓에 믿기 어렵고, 내릴 때 확실히 내려야 한다 (소켓이 열린 동안은 셸 권한이 열려 있다). 언제까지 띄울지는 {@link PhoneLink} 가 정한다.</li>
  * </ul>
  */
-final class GuestAdb implements PacesetterFlow.Adb {
+final class GuestAdb implements PhoneLink.Adb {
     /** Debian adb 의 진짜 파일. /usr/bin/adb 는 이리로 가는 링크다: 설치 확인은 호스트에서 파일로 보므로 링크가 아닌 이 경로를 쓴다 */
     static final String ADB = "/usr/lib/android-sdk/platform-tools/adb";
     private static final long SERVER_UP_MS = 5_000, KILL_MS = 3_000;
@@ -38,15 +38,9 @@ final class GuestAdb implements PacesetterFlow.Adb {
     private Process server;
     private ByteArrayOutputStream serverLog = new ByteArrayOutputStream();
 
-    GuestAdb(File home) { this(home, "adb.sock"); }
-
-    /**
-     * socketName: 이 서버의 소켓 파일 이름 (home 안). 폰 셸({@link PhoneShell}, #283)은 걸기와 따로 제 서버를 띄운다:
-     * 걸기가 끝나며 제 서버를 내릴 때 오래 도는 셸이 같이 끊기지 않게. 페어링 키는 같은 home 이라 같이 쓴다
-     */
-    GuestAdb(File home, String socketName) {
+    GuestAdb(File home) {
         this.home = home;
-        this.socket = new File(home, socketName);
+        this.socket = new File(home, "adb.sock");
         this.cmd = new AdbCommands(socket.getPath());
     }
 
@@ -58,10 +52,14 @@ final class GuestAdb implements PacesetterFlow.Adb {
     /** 게스트에 adb 가 깔려 있다 */
     boolean installed() { return guest() && new File(LinuxRuntime.root(), ADB.substring(1)).isFile(); }
 
-    // ================= PacesetterFlow.Adb =================
+    // ================= PhoneLink.Adb =================
     @Override public void startServer() throws IOException {
         if (!home.isDirectory() && !home.mkdirs()) throw new ShownFailure(Texts.get(R.string.pacer_adb_home, home));
-        // 지난번에 죽은 서버의 소켓 파일이 남아 있으면 지운다 (adb 가 bind 하기 전에)
+        if (socket.exists()) {
+            // 앱 프로세스만 죽고 서버가 남았으면 먼저 내린다: 그 서버가 같은 키로 붙은 채면 폰이 연결을 둘로 세지 못한다 (PhoneLink)
+            exec(ADB, cmd.killServer(), KILL_MS, null);
+        }
+        // 남은 소켓 파일을 지운다 (adb 가 bind 하기 전에)
         if (socket.exists() && !socket.delete()) Log.w(MonitorPacesetter.TAG, "옛 소켓을 지우지 못함: " + socket);
         try {
             server = process(ADB, cmd.server()).start();
@@ -90,12 +88,13 @@ final class GuestAdb implements PacesetterFlow.Adb {
         pause(100);
     }
 
-    @Override public PacesetterFlow.Run run(List<String> args, long timeoutMs) {
+    @Override public PhoneLink.Run run(List<String> args, long timeoutMs) {
         return exec(ADB, args, timeoutMs, null);
     }
 
-    /** 오래 도는 adb 명령 하나 (폰 셸, #283): 출력은 부르는 쪽이 읽고, 끝낼 때 프로세스를 죽인다. 서버를 띄운 사이에만 */
-    Process spawn(List<String> args) throws IOException { return process(ADB, args).start(); }
+    @Override public boolean serverUp() { return server != null && server.isAlive(); }
+
+    @Override public Process spawn(List<String> args) throws IOException { return process(ADB, args).start(); }
 
     @Override public void stopServer() {
         if (server == null) return;
@@ -125,7 +124,7 @@ final class GuestAdb implements PacesetterFlow.Adb {
     String install() {
         List<String> install = List.of("-y", "--no-install-recommends",
                 "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "install", "adb");
-        PacesetterFlow.Run r = exec("/usr/bin/apt-get", install, TimeUnit.MINUTES.toMillis(10), "DEBIAN_FRONTEND=noninteractive");
+        PhoneLink.Run r = exec("/usr/bin/apt-get", install, TimeUnit.MINUTES.toMillis(10), "DEBIAN_FRONTEND=noninteractive");
         if (!installed() && r.out().contains("Unable to locate package")) {
             exec("/usr/bin/apt-get", List.of("update"), TimeUnit.MINUTES.toMillis(5), "DEBIAN_FRONTEND=noninteractive");
             r = exec("/usr/bin/apt-get", install, TimeUnit.MINUTES.toMillis(10), "DEBIAN_FRONTEND=noninteractive");
@@ -151,7 +150,7 @@ final class GuestAdb implements PacesetterFlow.Adb {
     }
 
     /** 게스트 프로그램 하나를 timeoutMs 안에 끝까지 돌린다 (시간을 넘기면 죽인다). env 는 "K=V" 하나 (null 가능) */
-    private PacesetterFlow.Run exec(String program, List<String> args, long timeoutMs, String env) {
+    private PhoneLink.Run exec(String program, List<String> args, long timeoutMs, String env) {
         ProcessBuilder pb = process(program, args);
         if (env != null) { int i = env.indexOf('='); pb.environment().put(env.substring(0, i), env.substring(i + 1)); }
         Process p;
@@ -159,7 +158,7 @@ final class GuestAdb implements PacesetterFlow.Adb {
             p = pb.start();
         } catch (IOException e) {
             Log.w(MonitorPacesetter.TAG, "게스트 " + program + " 실행 실패", e);
-            return new PacesetterFlow.Run(-1, Texts.get(R.string.pacer_guest_run, program.substring(program.lastIndexOf('/') + 1)), false);
+            return new PhoneLink.Run(-1, Texts.get(R.string.pacer_guest_run, program.substring(program.lastIndexOf('/') + 1)), false);
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Thread drain = drain(p.getInputStream(), out, "deck-adb-out");
@@ -172,7 +171,7 @@ final class GuestAdb implements PacesetterFlow.Adb {
         }
         if (!done) p.destroyForcibly();
         join(drain);
-        return new PacesetterFlow.Run(done ? p.exitValue() : -1, text(out), !done);
+        return new PhoneLink.Run(done ? p.exitValue() : -1, text(out), !done);
     }
 
     private static Thread drain(InputStream in, ByteArrayOutputStream out, String name) {

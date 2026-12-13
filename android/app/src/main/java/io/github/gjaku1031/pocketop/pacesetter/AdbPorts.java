@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * 무선 디버깅이 켜져 있어도 이 폰의 알림만 들리지 않을 때가 있다 (#101, 안드로이드 13 실기). 그때는 127.0.0.1 을 직접 훑는다 ({@link LocalAdbd}).
  * 뒷 스레드에서만 부른다 (몇 초 막힌다).
  */
-final class AdbPorts implements PacesetterFlow.Ports {
+final class AdbPorts implements PhoneLink.Ports {
     static final String CONNECT = "_adb-tls-connect._tcp", PAIRING = "_adb-tls-pairing._tcp";
     /** 이 폰의 것이 들릴 때까지 DISCOVER_MS 를 듣는다 */
     private static final long DISCOVER_MS = 4_000, RESOLVE_MS = 2_000;
@@ -50,7 +50,7 @@ final class AdbPorts implements PacesetterFlow.Ports {
     @Override public List<Integer> discover() {
         synchronized (SEARCH) {
             int known = last();
-            if (known > 0 && answers(known)) return List.of(known);   // 차례를 기다리는 사이 다른 쪽(폰 셸·걸기)이 찾았다
+            if (known > 0 && answers(known)) return List.of(known);   // 그 사이 다시 열렸다
             List<Integer> found = find(CONNECT);
             if (found.isEmpty()) found = scan();
             if (!found.isEmpty()) remember(found.get(0));
@@ -58,7 +58,7 @@ final class AdbPorts implements PacesetterFlow.Ports {
         }
     }
 
-    /** 찾은 결과는 바뀔 때만 남긴다 (#456): 걸기·폰 셸·한 번 셸이 각자 AdbPorts 를 만들어도 한 곳에서 견준다 */
+    /** 찾은 결과는 바뀔 때만 남긴다 (#456) */
     private static final DiscoveryLog LOG = new DiscoveryLog();
 
     /** 찾기는 프로세스에 하나씩: 안드로이드 14 전의 resolveService 는 앱에서 둘이 같이 부르면 하나가 실패한다 (FAILURE_ALREADY_ACTIVE) */

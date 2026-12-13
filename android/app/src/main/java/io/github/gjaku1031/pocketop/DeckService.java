@@ -76,6 +76,10 @@ public class DeckService extends Service {
         io.github.gjaku1031.pocketop.update.Updater.get(app).startPeriodic();
         // 기준 화면을 모니터로 (#242): 지금 모니터가 있으면 걸고, 그 뒤 꽂을 때마다. Activity 가 없어도 듣는다
         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app).start();
+        // 무선 디버깅 연결 하나를 모니터가 꽂힌 동안 쥔다 (#72): 일마다 새로 붙으면 안드로이드가 그때마다 알림을 띄운다
+        io.github.gjaku1031.pocketop.pacesetter.PhoneLinkFeed.of(app).follow(io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor());
+        // 페어링한 키가 7일 뒤에 풀리지 않게 (#72)
+        io.github.gjaku1031.pocketop.pacesetter.AndroidKeyExpiry.of(app).start();
         io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(app);   // 도는 주사율을 듣기 시작한다 (#408): 문라이트·데스크탑보다 먼저 재 둔다
         // 메인 프로세스만 죽었다 다시 떴으면 돌고 있는 데스크탑을 묶는다. 아래의 메모리 정리보다 먼저: 안 묶으면 그것이 데스크탑을 죽인다 (F-150)
         compositor = new io.github.gjaku1031.pocketop.gui.CompositorHold(app);
