@@ -69,7 +69,7 @@ run $T "" $T setup
 until_ 20 has_win deck.desktop-term
 eq "창: 최대화, 아래, 테두리 없음, 작업 표시줄에서 뺌" "3 true true true" \
   "$(kjs 'workspace.stackingOrder.filter(w => w.resourceClass === "deck.desktop-term").forEach(w => print("OUT", w.maximizeMode, w.keepBelow, w.noBorder, w.skipTaskbar));')"
-sleep 2; eq "Alt+T 등록, ⌘V 풀림, 단색 바탕" "$ALT_T none org.kde.color 40,44,52" "$(t_key) $(paste_key) $(wall)"
+sleep 2; eq "Alt+T 등록, ⌘V 풀림, 단색 바탕" "$ALT_T none org.kde.color #282c34" "$(t_key) $(paste_key) $(wall)"
 (ghostty --gtk-single-instance=false --class=a.other > /dev/null 2>&1 &); until_ 15 has_win a.other
 sleep 3; a=$(date +%s%3N); run $T "" $T toggle; b=$(($(date +%s%3N) - a))
 eq "부르면 다른 창이 내려간다" "a.other:down deck.desktop-term:up*" "$(wins)"
@@ -79,7 +79,7 @@ set_() { run $T "" env POCKETOP_SETTING="$1" POCKETOP_VALUE="$2" $T apply; sleep
 set_ key f12; a=$(t_key); set_ key none; a="$a/$(t_key)"; set_ key alt-t
 eq "단축키 바꾸기: F12, 없음, Alt+T" "$F12//$ALT_T" "$a/$(t_key)"
 pid=$(pgrep -f -- "--class=deck.desktop-term ")
-set_ color black; eq "색: 바탕도 같이, 터미널은 그대로 떠 있다" "org.kde.color 0,0,0 $pid" "$(wall) $(pgrep -f -- '--class=deck.desktop-term ')"
+set_ color black; eq "색: 바탕도 같이, 터미널은 그대로 떠 있다" "org.kde.color #000000 $pid" "$(wall) $(pgrep -f -- '--class=deck.desktop-term ')"
 # 첫 명령: 설정값에 따옴표와 = 가 있어도 그대로 돈다
 python3 -c 'import json; print(json.dumps({"command": "echo \"a = b\" > /tmp/first-ran; sleep 1", "font-size": 15}))' > ~/.config/pocketop/ext/$T/settings.json
 pkill -f -- '--class=deck.desktop-term '; sleep 3
@@ -89,7 +89,7 @@ eq "글꼴 크기" "font-size = 15" "$(grep font-size ~/.local/state/pocketop/ex
 sleep 10; t_remove; sleep 14
 eq "켜진 채 지우기: 창·단축키·⌘V·바탕이 깔기 전으로" "a.other:up* /  / Meta+V / org.kde.image" "$(wins) / $(t_key) / $(paste_key) / $(wall)"
 eq "남은 것 없음" "false 0 0" "$(loaded) $(grep -c DeckDesktopTerm ~/.config/kglobalshortcutsrc) $(find ~/.local/state/pocketop/ext/$T -type f | wc -l)"
-t_install; run $T "" $T setup; sleep 14; eq "다시 깔기" "$ALT_T none org.kde.color 40,44,52" "$(t_key) $(paste_key) $(wall)"
+t_install; run $T "" $T setup; sleep 14; eq "다시 깔기" "$ALT_T none org.kde.color #282c34" "$(t_key) $(paste_key) $(wall)"
 run $T update ./install.sh; run $T update ./reload.sh; a=$(loaded); run $T "" $T toggle
 pkill ghostty; down; up
 eq "올린 뒤에도, 다시 로그인해도 KWin 스크립트가 떠 있다" "true true $ALT_T" "$a $(loaded) $(t_key)"

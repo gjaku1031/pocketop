@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""데스크탑이 꺼져 있을 때 지우면: 배치 파일에서 우리가 놓은 단색 바탕을 앞의 그림으로. usage: wallpaper-file.py <r,g,b>
+"""데스크탑이 꺼져 있을 때 지우면: 배치 파일에서 우리가 놓은 단색 바탕을 앞의 그림으로. usage: wallpaper-file.py <#rrggbb>
 켜져 있을 때의 wallpaper.js 와 같은 규칙이다. 색이 우리 것 그대로인 바탕화면의 wallpaperplugin 한 줄만 고친다."""
 import os
 import re

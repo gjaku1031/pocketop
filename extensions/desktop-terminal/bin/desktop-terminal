@@ -117,9 +117,10 @@ sycoca() { # 앱 목록은 세션의 환경으로 만들어야 KDE 의 메뉴를
 
 # 바탕화면이 기본 그림이면 터미널과 같은 단색으로: 터미널이 다시 뜨는 사이에 그림이 비치지 않게. 그림의 설정은 그대로 두어 되돌릴 때 쓴다
 wallpaper() { # wallpaper <색> <앞에 놓은 색. 없으면 처음>
-  local rgb=$((16#${1:0:2})),$((16#${1:2:2})),$((16#${1:4:2}))
-  [ "$(plasma "var COLOR = \"$rgb\", BEFORE = \"${2:-}\";
-$(cat "$POCKETOP_EXT_DIR/wallpaper.js")")" = ok ] && echo "$rgb" > "$POCKETOP_EXT_STATE/wallpaper"
+  # KDE 는 r,g,b 로 적지만, 이미 단색인 바탕에 그 꼴로 다시 쓰면 까맣게 그린다. 이 꼴은 그리기도 하고 읽기도 한다
+  local color="#$1"
+  [ "$(plasma "var COLOR = \"$color\", BEFORE = \"${2:-}\";
+$(cat "$POCKETOP_EXT_DIR/wallpaper.js")")" = ok ] && echo "$color" > "$POCKETOP_EXT_STATE/wallpaper"
 }
 
 setup() {
