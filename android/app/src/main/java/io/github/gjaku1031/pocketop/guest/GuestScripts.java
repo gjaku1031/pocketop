@@ -19,6 +19,14 @@ public final class GuestScripts {
             new Script("deck-open", "usr/local/bin/deck-open"),
             new Script("deck-mcp", "usr/local/bin/deck-mcp"),
             new Script("pocketop-ext", "usr/local/bin/pocketop-ext"),
+            // 상단 바 Claude 사용량 (원본 tools/usage/claude-usage-store.py, usage/GuestClaudeUsage)
+            new Script("deck-claude-usage", "usr/local/lib/deck/claude-usage-store.py"));
+
+    /**
+     * 머신 붙기(herdr): 앱이 준비해 주던 홈에서만 우분투를 쓸 때마다 ({@link HerdrHome}, #144). 다른 홈에서는 우리가 넣은 것을 치운다.
+     * 새 우분투에서는 앱의 파일이 아니라서 확장이 같은 자리(명령 herdr)를 쓸 수 있다
+     */
+    static final List<Script> HERDR = List.of(
             // 모니터의 herdr TUI (#334): 껍데기와, 정적 herdr 가 훅 없이 부르는 ssh
             new Script("deck-herdr", "usr/local/bin/deck-herdr"),
             new Script("deck-herdr-ssh", "usr/local/lib/deck/herdr-bin/ssh"),
@@ -30,9 +38,7 @@ public final class GuestScripts {
             // herdr 패널 링크 Ctrl+클릭 → 게스트 deck-open → 모니터의 게스트 Chrome 새 탭 (#332, #355)
             new Script("deck-herdr-open", "usr/local/lib/deck/herdr-bin/xdg-open"),
             // 셸이 뜰 때마다 ~/.ssh/config 의 Host 이름마다 alias (~/.bashrc 의 Deck 블록이 읽는다, herdr/HerdrGuestText.ALIASES)
-            new Script("deck-herdr-aliases", "usr/local/lib/deck/herdr-aliases.sh"),
-            // 상단 바 Claude 사용량 (원본 tools/usage/claude-usage-store.py, usage/GuestClaudeUsage)
-            new Script("deck-claude-usage", "usr/local/lib/deck/claude-usage-store.py"));
+            new Script("deck-herdr-aliases", "usr/local/lib/deck/herdr-aliases.sh"));
 
     /** 컴포지터가 뜰 때마다 (gui/GuiService) */
     public static final List<Script> DESKTOP = List.of(

@@ -1,13 +1,11 @@
-Pocketop 은 폰(S24U) 한 대로 외부 모니터를 작업용 컴퓨터처럼 쓰는 안드로이드 앱이고, 이 서버는 그 Pocketop 의 설정·관리 도구다. 너(Claude)는 Pocketop 안의 우분투(게스트)에서 돌고 있다. 폰 화면에는 손으로 바로 누를 것(터미널·데스크탑·문라이트 열기, 마우스·키보드 잡기, 소리)과 설정 화면(모양, 우분투, 연결과 권한, 업데이트와 정보)이 있다. 이 도구들은 그 화면과 같은 일을 하고, 화면에 없는 것(패인 알림, 로그 읽기)도 한다.
+Pocketop 은 폰(S24U) 한 대로 외부 모니터를 작업용 컴퓨터처럼 쓰는 안드로이드 앱이고, 이 서버는 그 Pocketop 의 설정·관리 도구다. 너(Claude)는 Pocketop 안의 우분투(게스트)에서 돌고 있다. 폰 화면에는 손으로 바로 누를 것(터미널·데스크탑·문라이트 열기, 마우스·키보드 잡기, 소리)과 설정 화면(모양, 우분투, 연결과 권한, 업데이트와 정보)이 있다. 이 도구들은 그 화면과 같은 일을 하고, 화면에 없는 것(로그 읽기)도 한다.
 
 쓰는 법:
 - 먼저 deck_status 로 지금 상태를 본다. 자세한 절차는 스킬 deck:manage 에 있다 (스킬을 쓸 수 없으면 각 도구의 설명을 따른다).
 - 설정: settings_list 로 키·넣을 수 있는 값을 보고 settings_set, 되돌리기는 settings_reset.
-- 터미널 머신은 Pocketop 이 기록하지 않는다: 게스트 ~/.ssh/config 의 Host 를 적으면 게스트 셸에서 그 이름으로 herdr --remote 가 뜬다.
 - 로그: log_read (source = app · terminal · desktop · moonlight · update · pacesetter · mcp · ubuntu_install · desktop_apps · compositor).
 - 우분투: ubuntu_status · ubuntu_refresh · ubuntu_desktop_install · ubuntu_desktop_remove · chrome_install · ubuntu_replace · ubuntu_replace_stop. 업데이트: update_status · update_check · update_download · update_install.
 - 문라이트: moonlight_status · moonlight_set · moonlight_pair. 기준 화면: pacesetter_status · pacesetter_apply · pacesetter_pair.
-- 패인 알림: alerts_list (머신마다 패인과 꺼진 것) · alerts_mute · alerts_unmute (machine, pane; worker-* 처럼 묶기).
 - 확장: extension_list · extension_install · extension_remove. 사용자가 말한 확장만 다룬다. 설치할 확장이 커뮤니티 것이면 Pocketop 이 살펴보지 않은 것이라고 먼저 말한다.
 - 파일로: settings_export · settings_import · font_import · theme_import · backup_export · backup_import (path 는 게스트 경로, 폰 저장소는 /sdcard/…).
 

@@ -450,7 +450,7 @@
 
     <!-- 로그 명령의 설명과 답 (mcp/LogCommands) -->
     <string name="log_app">the whole Pocketop app (logcat)</string>
-    <string name="log_terminal">phone terminal, herdr setup and key routing</string>
+    <string name="log_terminal">phone terminal and key routing</string>
     <string name="log_desktop">Ubuntu desktop, compositor and sound (logcat)</string>
     <string name="log_moonlight">Game streaming (logcat, recent only)</string>
     <string name="log_moonlight_file">Game streaming log files (connections, 10-second stats, bad spells; last two days, the phone keeps 14)</string>
@@ -1051,7 +1051,7 @@
     <string name="install_files_put">Pocketop guest files: %1$d</string>
     <string name="install_no_hook">This Pocketop doesn’t include the guest hook (not an APK built by CI). Reinstall the APK from a release</string>
     <string name="install_swapping">Putting it in place</string>
-    <string name="install_users_stopped">Stopped the desktop, local shell and herdr</string>
+    <string name="install_users_stopped">Stopped the desktop and local shell</string>
     <string name="install_users_no_answer">%1$s (no answer: going on)</string>
     <string name="install_move_old_failed">Couldn’t move the current Ubuntu (it is unchanged)</string>
     <string name="install_put_failed">Couldn’t put the new Ubuntu in place (the old one was put back)</string>

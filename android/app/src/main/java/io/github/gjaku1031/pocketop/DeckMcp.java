@@ -120,8 +120,15 @@ final class DeckMcp {
     /** 지금 살아 있는 화면 (없으면 null). 메인 스레드에서만 읽고 쓴다 */
     private DeckActivity activity;
 
+    /**
+     * 머신 붙기(herdr)의 명령·안내글·스킬을 내놓는가 (#144): 앱이 그것을 준비해 주는 우분투에서만. 앱이 뜰 때 한 번 본다: 켜진 채 바뀌는 일은
+     * 초기화(없어진다)뿐이고, 백업을 가져오면 앱이 다시 뜬다
+     */
+    private final boolean herdr;
+
     private DeckMcp(Context app) {
         this.app = app;
+        herdr = LinuxRuntime.herdrHome();
         notices = AndroidNotices.of(app).notices;
         phone = new NoticePhone(notices);
         jobs = new Jobs(new File(app.getFilesDir(), "mcp"), work -> pool.execute(() -> {
@@ -134,7 +141,8 @@ final class DeckMcp {
             t.setDaemon(true);
             return t;
         }), pool);
-        McpServer server = new McpServer(commands, phone, skills(), BuildConfig.VERSION_NAME, text("mcp/instructions.md"),
+        McpServer server = new McpServer(commands, phone, skills(), BuildConfig.VERSION_NAME,
+                text("mcp/instructions.md") + (herdr ? text("mcp/instructions-herdr.md") : ""),
                 pool, (s, t) -> Log.w(TAG, s, t));
         socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"));
     }
@@ -172,7 +180,7 @@ final class DeckMcp {
         BackupCommands.add(commands, ((DeckApp) app).backups(), this::restartDeck, jobs, facts);
         MoonlightCommands.add(commands, new MoonlightPort());
         PacesetterCommands.add(commands, new PacesetterPort());
-        AlertCommands.add(commands, new AlertPort());
+        if (herdr) AlertCommands.add(commands, new AlertPort());
         DeveloperCommands.add(commands, this::developer);
         ExtensionCommands.add(commands, new AgentExtensions(((DeckApp) app).extensions(), () -> Catalogs.catalog(app).refresh(), e -> Catalogs.catalog(app).archive(e)));
     }
@@ -306,6 +314,7 @@ final class DeckMcp {
             String[] names = app.getAssets().list("mcp-skills");
             if (names == null) return out;
             for (String name : names) {
+                if (name.equals("herdr") && !herdr) continue;
                 Map<String, byte[]> files = new LinkedHashMap<>();
                 collect("mcp-skills/" + name, "", files);
                 if (files.containsKey("SKILL.md")) out.add(name, files);

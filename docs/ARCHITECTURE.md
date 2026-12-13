@@ -240,5 +240,5 @@ main 의 extensions/index.json ─▶ CI (ext-index.yml): manifest 끼우기·�
 아래는 지금 앱에 들어 있지만 확장이 된다 (기획서 7·8장). 새 코드가 여기에 기대지 않게 한다.
 
 - 데스크탑 손질 `deck-desktop-tweaks.sh` 전부: 바탕 터미널(`deck-desktop-term`), 데스크탑 위 막대(`ui/DesktopBar`, `DesktopBarFeed`), 맥 배치, 앱 토글 단축키
-- 터미널 머신과 herdr (`connect/`, `herdr/`, `guest/assets/linux/deck-herdr*`)
+- 터미널 머신과 herdr (`connect/`, `herdr/`, `guest/assets/linux/deck-herdr*`, 안내글 `assets/mcp/instructions-herdr.md`·`mcp-skills/herdr`). 새 우분투에는 넣지 않고, 앱이 준비해 주던 홈에서만 이어 간다 (`guest/HerdrHome`)
 - Claude 사용량 (`usage/GuestClaudeUsage`, `tools/usage`)

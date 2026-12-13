@@ -86,8 +86,16 @@ public final class LinuxRuntime {
         }
         syncTimeZone();
         for (GuestScripts.Script g : GuestScripts.BASE) installScript(r, g);
+        boolean herdr = herdrHome();
+        for (GuestScripts.Script g : GuestScripts.HERDR) {
+            if (herdr) installScript(r, g);
+            else removeScript(r, g);
+        }
         prepared = true;
     }
+
+    /** 앱이 머신 붙기(herdr)를 준비해 주는 우분투인가 ({@link HerdrHome}, #144). 파일을 읽는다. 우분투가 없으면 false */
+    public static boolean herdrHome() { return available() && HerdrHome.of(new File(hostHome())); }
 
     /** 우분투의 시간대 파일을 폰의 시간대로 ({@link GuestTimeZone}, #61). 우분투가 없으면 아무것도 하지 않는다 */
     public static synchronized void syncTimeZone() {
@@ -185,7 +193,7 @@ public final class LinuxRuntime {
     }
 
     /** 앱의 파일의 목록을 게스트에 쓴다 ({@link GuestFiles#writeOwned}). 확장을 깔기 전에 부른다 */
-    public static void writeOwnedFiles() throws IOException { GuestFiles.writeOwned(path -> app.getAssets().open(path), root()); }
+    public static void writeOwnedFiles() throws IOException { GuestFiles.writeOwned(path -> app.getAssets().open(path), root(), herdrHome()); }
 
     /**
      * 앱이 켤 때마다 최신으로 쓰는 게스트 프로그램 하나 ({@link GuestScripts#BASE}).
@@ -204,6 +212,17 @@ public final class LinuxRuntime {
             if (!tmp.renameTo(f)) throw new IOException("rename " + f);
         } catch (IOException e) {
             Log.w(TAG, name + " 설치 실패", e);
+        }
+    }
+
+    /** 앱이 넣었던 게스트 프로그램을 치운다. 내용이 우리 것과 같을 때만: 사용자나 확장이 같은 자리에 둔 것은 그대로 둔다 */
+    private static void removeScript(File r, GuestScripts.Script g) {
+        File f = new File(r, g.at());
+        if (!f.isFile()) return;
+        try (java.io.InputStream in = app.getAssets().open("linux/" + g.asset())) {
+            if (java.util.Arrays.equals(Files.readAllBytes(f.toPath()), readAll(in)) && !f.delete()) Log.w(TAG, g.at() + " 을 지우지 못함");
+        } catch (IOException e) {
+            Log.w(TAG, g.at() + " 치우기 실패", e);
         }
     }
 

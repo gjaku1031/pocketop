@@ -16,7 +16,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 /**
- * 게스트에서 herdr 를 쓸 준비 (ADR-0029 결정 1·5, #332). 세션이 처음 붙을 때·우분투가 새로 깔렸을 때 하고, 할 것이 없으면 파일을 읽기만 한다:
+ * 게스트에서 herdr 를 쓸 준비 (ADR-0029 결정 1·5, #332). 앱이 준비해 주던 홈에서만 한다: 새 우분투의 홈은 건드리지 않는다
+ * ({@link LinuxRuntime#herdrHome}, #144). 세션이 처음 붙을 때·우분투가 새로 깔렸을 때 하고, 할 것이 없으면 파일을 읽기만 한다:
  * <ol>
  * <li>게스트 ~/.local/bin/herdr 가 없으면 GitHub 릴리스 최신 안정판을 받는다 ({@link HerdrGuestText#RELEASE_URL}). 있으면 그대로:
  *     올리기는 사용자가 {@code herdr update} 로 한다.</li>
@@ -35,6 +36,7 @@ public final class GuestHerdr {
     public static void prepare() throws IOException {
         if (LinuxRuntime.context() == null || !LinuxRuntime.available())
             throw new IOException("우분투가 아직 설치되지 않았어요. 설정 > 우분투에서 설치해 주세요");
+        if (!LinuxRuntime.herdrHome()) return;
         File home = new File(LinuxRuntime.hostHome());
         rewrite(new File(home, ".config/herdr/config.toml"), HerdrGuestText::withTerminalToast, false, "herdr 설정에 터미널 알림 줄을 넣음");
         File ssh = new File(home, ".ssh/config");

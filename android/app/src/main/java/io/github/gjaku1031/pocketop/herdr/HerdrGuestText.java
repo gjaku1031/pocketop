@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.herdr;
 
+import io.github.gjaku1031.pocketop.guest.HerdrHome;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.ArrayList;
@@ -74,11 +75,11 @@ public final class HerdrGuestText {
     }
 
     // ================= ~/.bashrc: 머신 이름 alias =================
-    /** 이 판의 블록 표시 줄과, 잠깐 쓴 대상 이름 블록(2f288c1f 빌드, 지우기만 한다) */
+    /** 이 판의 블록 표시 줄과, 잠깐 쓴 대상 이름 블록(2f288c1f 빌드, 지우기만 한다). 첫 줄은 쓰던 홈인지 가르는 표시이기도 하다 ({@link HerdrHome}) */
     @NotShown("게스트 파일에 쓰는 표시 줄과 주석")
-    static final String BASH_START = "# >>> Deck: herdr alias (Deck 이 고쳐 씀) >>>", BASH_END = "# <<< Deck: herdr alias <<<";
+    static final String BASH_START = HerdrHome.BASH_START, BASH_END = "# <<< Deck: herdr alias <<<";
     @NotShown("게스트 파일에 쓰는 표시 줄과 주석")
-    static final String OLD_BASH_START = "# >>> Deck: herdr 대상", OLD_BASH_END = "# <<< Deck: herdr 대상";
+    static final String OLD_BASH_START = HerdrHome.OLD_BASH_START, OLD_BASH_END = "# <<< Deck: herdr 대상";
     /** 셸이 뜰 때마다 읽는 alias 만들기 (원본 guest/assets/linux/deck-herdr-aliases, 앱이 켤 때마다 쓴다) */
     public static final String ALIASES = "/usr/local/lib/deck/herdr-aliases.sh";
     /** 켜 둔 셸이 폰의 시간대를 따르게 (원본 guest/assets/linux/deck-timezone, #61) */

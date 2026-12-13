@@ -450,7 +450,7 @@
 
     <!-- 로그 명령의 설명과 답 (mcp/LogCommands) -->
     <string name="log_app">Pocketop 앱 전체 (logcat)</string>
-    <string name="log_terminal">폰 터미널·herdr 준비·키 갈래</string>
+    <string name="log_terminal">폰 터미널·키 갈래</string>
     <string name="log_desktop">우분투 데스크탑·컴포지터·소리 (logcat)</string>
     <string name="log_moonlight">게임 스트리밍 (logcat, 최근 것만)</string>
     <string name="log_moonlight_file">게임 스트리밍 기록 파일 (연결·10초 통계·나빠진 때, 최근 이틀. 폰에는 14일치가 있다)</string>
@@ -1051,7 +1051,7 @@
     <string name="install_files_put">Pocketop 게스트 파일 %1$d개</string>
     <string name="install_no_hook">이 Pocketop 에 게스트 훅이 들어 있지 않아요 (CI 가 만든 APK 가 아님). 릴리스의 APK 로 다시 깔아 주세요</string>
     <string name="install_swapping">제자리에 넣는 중</string>
-    <string name="install_users_stopped">데스크탑·로컬 셸·herdr 멈춤</string>
+    <string name="install_users_stopped">데스크탑·로컬 셸 멈춤</string>
     <string name="install_users_no_answer">%1$s (응답 없음: 그대로 진행)</string>
     <string name="install_move_old_failed">쓰던 우분투를 옮기지 못했어요 (쓰던 것은 그대로예요)</string>
     <string name="install_put_failed">새 우분투를 제자리에 넣지 못했어요 (쓰던 것은 되돌렸어요)</string>
