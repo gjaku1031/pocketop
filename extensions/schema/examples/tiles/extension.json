@@ -114,6 +114,12 @@
       },
       "default": "",
       "maxLength": 40
+    },
+    {
+      "id": "stream",
+      "type": "builtin",
+      "group": "connection",
+      "builtin": "game-streaming"
     }
   ],
   "install": "install.sh",

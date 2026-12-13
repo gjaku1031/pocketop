@@ -65,7 +65,7 @@ class FitTest {
     }
 
     @Test void 앱에_없는_기능을_켜는_확장은_깔리지_않는다() {
-        for (String name : List.of("game-streaming", "tailscale")) assertEquals("확장에 오류가 있어요", rest(Examples.one(name), FakeExtensionPort.OFFICIAL), name);
+        assertEquals("확장에 오류가 있어요", rest(Examples.one("game-streaming"), FakeExtensionPort.OFFICIAL));
         phone.builtins = Set.of("game-streaming");
         assertNull(rest(Examples.one("game-streaming"), FakeExtensionPort.OFFICIAL));
     }

@@ -68,7 +68,7 @@ class AppFeaturesTest {
         assertNull(carried(Examples.set(streaming(), "/tiles/-", Examples.object("id", "x", "icon", "nf:f233", "label", Examples.object("en", "X"),
                 "action", Examples.object("guest", Examples.array("true")))), FakeExtensionPort.OFFICIAL));
         assertNull(carried(Examples.set(streaming(), "/services", Examples.array(Examples.object("id", "x", "cmd", Examples.array("true"), "when", "base"))), FakeExtensionPort.OFFICIAL));
-        assertNull(carried(Examples.set(streaming(), "/settings", Examples.array(Examples.object("id", "x", "type", "builtin", "builtin", "tailscale-guide"))), FakeExtensionPort.OFFICIAL));
+        assertNull(carried(Examples.set(streaming(), "/settings", Examples.array(Examples.object("id", "x", "type", "builtin", "builtin", "another-feature"))), FakeExtensionPort.OFFICIAL));
         assertNull(carried(Examples.set(streaming(), "/depends", Examples.array(Examples.object("id", "ssh", "version", "^1.0.0"))), FakeExtensionPort.OFFICIAL));
         Map<String, Object> apt = Examples.set(streaming(), "/needs/ubuntu", "base");
         assertNull(carried(Examples.set(apt, "/permissions/apt", Examples.array("curl")), FakeExtensionPort.OFFICIAL));

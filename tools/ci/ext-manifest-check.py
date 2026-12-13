@@ -647,7 +647,7 @@ def selftest():
         examples[path.parent.name] = m
         if reference and not reference.is_valid(m):
             fail(f"예제 {path.parent.name}: jsonschema 는 틀리다고 함 ({[e.message for e in reference.iter_errors(m)][:3]})")
-    wanted = {"tiles", "widgets", "ssh", "starter-mac", "theme-mac", "game-streaming", "wallpaper", "tailscale"}
+    wanted = {"tiles", "widgets", "ssh", "starter-mac", "theme-mac", "game-streaming", "wallpaper"}
     if set(examples) != wanted:
         fail(f"예제가 다름: {sorted(set(examples) ^ wanted)}")
 
