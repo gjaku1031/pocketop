@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.guest;
 
+import io.github.gjaku1031.pocketop.extension.WornTheme;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 
 import java.util.Arrays;
@@ -27,7 +28,7 @@ final class ImportPrefs {
         for (Map.Entry<String, Map<String, Object>> file : from.entrySet()) {
             String store = file.getKey();
             if (OWN.contains(store) || !BackupPrefs.included(store)) continue;
-            for (Map.Entry<String, Object> e : file.getValue().entrySet()) {
+            for (Map.Entry<String, Object> e : (store.equals("deck") ? WornTheme.without(file.getValue()) : file.getValue()).entrySet()) {
                 String key = e.getKey();
                 if (DeckSettings.IMPORT_RULE.retired(store, key)) continue;
                 Object v = translate(store, key, e.getValue());

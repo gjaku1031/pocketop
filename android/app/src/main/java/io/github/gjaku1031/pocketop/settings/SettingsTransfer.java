@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.settings;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import io.github.gjaku1031.pocketop.extension.WornTheme;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 
 import java.util.LinkedHashMap;
@@ -20,6 +21,7 @@ public final class SettingsTransfer {
     public static String export(Context c) {
         Map<String, Map<String, ?>> stores = new LinkedHashMap<>();
         for (String st : SettingsFile.STORES) stores.put(st, c.getSharedPreferences(st, Context.MODE_PRIVATE).getAll());
+        stores.computeIfPresent("deck", (st, all) -> WornTheme.without(all));
         return SettingsFile.encode(stores);
     }
 

@@ -2,11 +2,15 @@ package io.github.gjaku1031.pocketop.extension;
 
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.widget.WidgetLayout;
+
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 
 /**
@@ -32,6 +36,28 @@ public record WornTheme(String theme, State state, boolean keep, boolean desktop
     WornTheme with(State s, boolean keep) { return new WornTheme(theme, s, keep, desktop, was, set); }
 
     String ext() { return theme.substring(0, theme.indexOf('/')); }
+
+    /** 입힌 뒤에 사람이 그 설정을 바꿨다. now 는 지금 값이고 저장된 적이 없으면 null */
+    boolean changed(String key, String now) {
+        String put = set.get(key);
+        // 확장을 더 깔면 앱이 그 위젯을 배치의 끝에 적는다. 사람이 바꾼 것이 아니다
+        return !Objects.equals(now, put) && !(key.equals(DeckSettings.WIDGETS) && now != null && WidgetLayout.of(now).extendsFrom(WidgetLayout.of(put)));
+    }
+
+    /**
+     * 설정 저장소의 값을 테마를 입지 않은 때의 것으로. 다른 기기나 다른 앱으로 옮길 때 쓴다: 거기에는 벗길 테마가 없어 테마의 색과 위젯 배치가 사람이 고른 것처럼 남는다.
+     * 입힌 뒤에 사람이 바꾼 값은 그대로 둔다
+     */
+    public static Map<String, Object> without(Map<String, ?> stored) {
+        Map<String, Object> out = new TreeMap<>(stored);
+        WornTheme w = stored.get(DeckSettings.THEME) instanceof String s ? read(s) : null;
+        if (w == null) return out;
+        out.remove(DeckSettings.THEME);
+        for (String k : w.set.keySet()) if (!w.changed(k, stored.get(k) instanceof String s ? s : null)) {
+            if (w.was.get(k) == null) out.remove(k); else out.put(k, w.was.get(k));
+        }
+        return out;
+    }
 
     public String write() {
         try {
