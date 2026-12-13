@@ -120,8 +120,8 @@ public final class Asks {
             Notices.Answer a = notices.ask(r.from(no, Texts.get(R.string.ask_block)), wait * 1000L);
             Outcome out = a.outcome();
             refused = out != Outcome.ALLOWED && out != Outcome.ENTERED;
-            // 부른 확장 모두: 남의 명령을 거쳐 물은 쪽도 사람이 막은 것이다
-            if (out == Outcome.BLOCKED) for (String c : callers) port.block(c);
+            // 부른 확장 모두: 남의 명령을 거쳐 물은 쪽도 사람이 막은 것이다. 깔린 것만: 조상의 환경에는 아무 글이나 넣을 수 있고, 저장된 목록에 꼴이 틀린 것이 들면 설정 가져오기가 목록을 통째로 버린다
+            if (out == Outcome.BLOCKED) for (String c : callers) if (port.name(c) != null) port.block(c);
             return switch (out) {
                 case ALLOWED -> new Reply(DONE);
                 case ENTERED -> new Reply(DONE, a.secret());
@@ -145,7 +145,7 @@ public final class Asks {
         lines.add(Texts.get(R.string.ask_id, callers.get(0)));
         for (String c : callers.subList(1, callers.size())) {
             String given = port.name(c);
-            lines.add(Texts.get(R.string.ask_via, given == null ? UntrustedText.name(c, "?") : shown(c, given)));
+            lines.add(Texts.get(R.string.ask_via, given == null ? Installed.word(c) : shown(c, given)));
         }
         lines.add(Texts.get(R.string.ask_theirs));
         return String.join("\n", lines) + "\n\n" + theirs;

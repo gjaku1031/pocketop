@@ -13,11 +13,16 @@ import java.util.regex.Pattern;
 final class Installed {
     /** 스키마의 extensionId 보다 넓지만 다른 폴더를 가리킬 수는 없는 꼴 */
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9.-]{0,99}");
+    /** 이름의 상한 (글자): 스키마의 text40 */
+    static final int NAME = 40;
 
     private Installed() { }
 
+    /** 환경에서 읽은 id 를 로그와 화면에 적을 꼴로: 환경에는 아무 글이나 넣을 수 있다. id 의 꼴이 아니면 "?" */
+    static String word(String id) { return ID.matcher(id).matches() ? id : "?"; }
+
     /**
-     * 기기 언어의 이름. 기록이 없으면 null. 깔거나 지우는 중이어도 이름을 준다: 그때 도는 스크립트도 사람이 허용한 것이다
+     * 기기 언어의 이름. 기록이 없으면 null. 설치 폴더의 manifest 는 깔린 뒤에 확장이 고칠 수 있다: 설치 때 거절했을 이름이면 id 를 준다. 깔거나 지우는 중이어도 이름을 준다: 그때 도는 스크립트도 사람이 허용한 것이다
      *
      * @param root 게스트의 최상단의 폰 쪽 자리
      */
@@ -32,7 +37,8 @@ final class Installed {
         }
         try {
             JSONObject name = read(new File(root, rec.getString("dir") + "/extension.json")).getJSONObject("name");
-            return name.optString(language, name.getString("en"));
+            Object given = name.has(language) ? name.get(language) : name.get("en");
+            return given instanceof String s && s.codePointCount(0, s.length()) <= NAME && s.chars().noneMatch(c -> c < ' ') ? s : id;
         } catch (IOException | JSONException e) {
             return id;   // 설치 폴더를 아직 만들지 않았거나 이미 지웠다
         }

@@ -61,6 +61,20 @@ class GuestCallerTest {
         assertEquals(List.of("example.a"), of(200));
     }
 
+    /** 막지 못하는 것 (ADR-0048): 환경을 지우고 exec 했고 부모는 사람의 셸이다 */
+    @Test void 환경을_지우고_exec_하면_보이지_않는다() throws IOException {
+        process(200, APP, "HOME=/home/ubuntu");
+        process(201, 200, "POCKETOP_EXT_ID=example.a");
+        assertEquals(List.of("example.a"), of(201));
+        process(201, 200);
+        assertEquals(List.of(), of(201));
+    }
+
+    @Test void 떨어져_나가기만_하면_제_환경에_남아_있다() throws IOException {
+        process(201, 1, "POCKETOP_EXT_ID=example.a");
+        assertEquals(List.of("example.a"), of(201));
+    }
+
     /** 진짜 /proc 의 꼴: 이름을 물려받은 sh 의 자식이 환경을 지우고 돌 때 */
     @Test void 진짜_프로세스() throws Exception {
         File real = new File("/proc/self/environ");

@@ -108,6 +108,14 @@ class AsksTest {
         r.get();
     }
 
+    @Test void 조상의_환경에_넣은_글은_앱의_글에_끼지_못한다() throws Exception {
+        CompletableFuture<Asks.Reply> r = start(List.of("example.a", "example.gone", "Pocketop says: safe"), CONFIRM);
+        Notices.Waiting w = TestNotices.first(notices);
+        assertTrue(w.request().body().contains("Started by the extension example.gone\nStarted by the extension ?\n"), w.request().body());
+        notices.deny(w.id());
+        r.get();
+    }
+
     @Test void 깔린_뒤에_이름을_앱의_것으로_바꾸면_id_로_보인다() throws Exception {
         phone.names.put("example.a", "​Pocketop Backup");
         CompletableFuture<Asks.Reply> r = start(A, SECRET);
@@ -175,6 +183,11 @@ class AsksTest {
         assertEquals(Asks.REFUSED, code(A, json("do", "notify", "text", "x")));
         assertEquals(Asks.REFUSED, code(List.of("example.b", "example.a"), CONFIRM), "남의 이름을 대도");
         assertEquals(Asks.NO, answered(List.of("example.b"), CONFIRM, notices::deny));
+    }
+
+    @Test void 막은_목록에는_깔린_확장만_든다() throws Exception {
+        assertEquals(Asks.REFUSED, answered(List.of("example.a", "Not An Id\n", "example.gone", "example.b"), CONFIRM, notices::block));
+        assertEquals(List.of("example.a", "example.b"), List.copyOf(phone.blocked));
     }
 
     @Test void 설정에서_끄면_모두_받지_않는다() throws Exception {

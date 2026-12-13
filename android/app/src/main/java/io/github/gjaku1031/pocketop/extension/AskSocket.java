@@ -16,6 +16,7 @@ import java.nio.CharBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 확장의 부탁이 들어오는 문: 게스트의 {@code /run/deck/ext.sock} (ADR-0048). MCP 와 다른 소켓이다 (결정 33).
@@ -40,6 +41,7 @@ public final class AskSocket {
     private void connection(LocalSocket s) throws IOException {
         // 부른 프로그램이 답을 기다리며 살아 있는 동안에 먼저 본다
         List<String> callers = GuestCaller.extensions(new File("/proc"), s.getPeerCredentials().getPid(), android.os.Process.myPid());
+        String who = callers.stream().map(Installed::word).collect(Collectors.joining(", "));
         InputStream in = s.getInputStream();
         s.setSoTimeout(READ_MS);
         String request = line(in);
@@ -48,10 +50,10 @@ public final class AskSocket {
         try (Waiter w = new Waiter(s, in)) {
             r = asks.answer(callers, request);
         } catch (InterruptedException e) {
-            Log.i(TAG, callers + " 의 부탁: 부른 쪽이 그만둠");
+            Log.i(TAG, who + " 의 부탁: 부른 쪽이 그만둠");
             return;
         }
-        Log.i(TAG, callers + " 의 부탁 → " + r.code());
+        Log.i(TAG, who + " 의 부탁 → " + r.code());
         OutputStream out = s.getOutputStream();
         out.write((r.code() + "\n").getBytes(StandardCharsets.US_ASCII));
         if (r.secret() != null) {

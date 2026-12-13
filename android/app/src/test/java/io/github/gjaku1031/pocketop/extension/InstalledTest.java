@@ -30,6 +30,16 @@ class InstalledTest {
         assertNull(name("example.b", "ko"));
     }
 
+    /** 깔린 뒤에 확장이 제 manifest 를 고친 것 */
+    @Test void 설치_때_거절했을_이름이면_id_로() throws IOException {
+        write("home/ubuntu/.local/state/pocketop/engine/records/example.a.json", "{\"id\": \"example.a\", \"state\": \"installed\", \"dir\": \"/opt/pocketop/ext/example.a/1.0.0\"}");
+        String longest = "😀".repeat(Installed.NAME);
+        for (String[] c : new String[][] {{"\"" + longest + "\"", longest}, {"\"" + longest + "x\"", "example.a"}, {"\"a\\nb\"", "example.a"}, {"3", "example.a"}, {"{}", "example.a"}, {"null", "example.a"}}) {
+            write("opt/pocketop/ext/example.a/1.0.0/extension.json", "{\"name\": {\"en\": \"Alpha\", \"ko\": " + c[0] + "}}");
+            assertEquals(c[1], name("example.a", "ko"), c[0]);
+        }
+    }
+
     @Test void 다른_폴더를_가리키는_id_는_없는_것이다() throws IOException {
         write("home/ubuntu/x.json", "{\"id\": \"../../../../../x\", \"dir\": \"/\"}");
         for (String id : new String[] {"../../../../../x", "", "/", "A", "a/b", "a\nb"}) assertNull(name(id, "en"), id);
