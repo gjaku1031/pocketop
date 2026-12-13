@@ -322,28 +322,37 @@ _, status = drain(master, pid)
 check(os.WIFEXITED(status) and os.WEXITSTATUS(status) == 128 + 1, "HUP 을 안쪽에 넘기고 129 로 끝난다: %r" % status)
 
 # 큰 붙여넣기 (#412 리뷰): 안쪽이 한동안 입력을 읽지 않고 출력만 내는 사이 바깥이 1.5MB 를 넣어도 멈추지 않는다.
-# 안쪽 pty 에 막히는 쓰기를 하면 거르개가 출력을 읽지 못해 안쪽 쓰기도 막혀 둘 다 섰다 (28KB 에서 멈춤)
-PASTE = 1_500_000
+# 안쪽 pty 에 막히는 쓰기를 하면 거르개가 출력을 읽지 못해 안쪽 쓰기도 막혀 둘 다 섰다 (28KB 에서 멈춤).
+# 차례는 시간이 아니라 본 것으로 정한다: 바쁜 기계에서는 거르개가 늦게 뜨고, 바깥이 raw 가 되기 전에 넣은 것은 버려진다.
+# 안쪽은 제 입력이 가득 찬 것을 본 뒤 1MB 를 더 내고 조금만 읽기를 세 번 한다. 첫 바퀴에는 커널 버퍼가 조각의 끝에서 딱 맞게 차
+# 막히는 쓰기가 드러나지 않을 때가 있다. 그 사이 거르개에 쌓인 것을 다음 바퀴에 한 번에 쓰면 늘 가운데서 막힌다
+PASTE, FULL, MORE = 1_500_000, 4000, 1_000_000   # FULL: raw 터미널이 쥐는 입력은 4095 바이트까지다
 BUSY = r'''
-import os, sys, time, tty
+import fcntl, os, struct, termios, tty
+def waiting():
+    return struct.unpack("i", fcntl.ioctl(0, termios.FIONREAD, b"\0" * 4))[0]
 tty.setraw(0)
-end = time.time() + 1.0
-while time.time() < end:
-    os.write(1, b"x" * 4096)
+os.write(1, b"UP")
 n = 0
+for _ in range(3):
+    while waiting() < %d:
+        os.write(1, b"x" * 4096)
+    for _ in range(%d // 4096):
+        os.write(1, b"x" * 4096)
+    n += len(os.read(0, 4096))
 while n < %d:
     d = os.read(0, 65536)
     if not d:
         break
     n += len(d)
 os.write(1, b"\r\nDONE %%d\r\n" %% n)
-''' % PASTE
+''' % (FULL, MORE, PASTE)
 
 
 def paste(timeout=20.0):
     pid, master = spawn([sys.executable, "-c", BUSY])
+    up = b"UP" in read_until(master, b"UP", timeout)   # 안쪽의 첫 출력은 거르개가 바깥을 raw 로 바꾼 뒤에 온다
     os.set_blocking(master, False)
-    time.sleep(0.5)   # 거르개가 바깥을 raw 로 바꿀 틈
     data = b"p" * PASTE
     sent, buf, t0 = 0, b"", time.monotonic()
     while time.monotonic() - t0 < timeout and b"DONE" not in buf:
@@ -355,7 +364,7 @@ def paste(timeout=20.0):
                 break
             if not got:
                 break
-            buf += got
+            buf = buf[-64:] + got
         if w:
             try:
                 sent += os.write(master, data[sent:sent + 65536])
@@ -365,6 +374,8 @@ def paste(timeout=20.0):
     os.kill(pid, 9)
     os.waitpid(pid, 0)
     os.close(master)
+    if b"DONE" not in buf:
+        return "안쪽이 뜸=%s, 넣은 것 %d" % (up, sent), took
     return buf[buf.find(b"DONE"):].split(b"\r")[0], took
 
 
