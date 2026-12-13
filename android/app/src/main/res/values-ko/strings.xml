@@ -774,6 +774,8 @@
     <!-- 데스크탑을 보일 수 없을 때의 모니터 안내 (MonitorNotice) -->
     <string name="notice_no_ubuntu">우분투가 없어요</string>
     <string name="notice_interrupted">우분투 설치가 끊겼어요</string>
+    <string name="notice_installing">우분투를 설치하는 중이에요</string>
+    <string name="notice_installing_hint">폰의 Pocketop 에서 설정 > 우분투를 열면 어디까지 됐는지 보여요</string>
     <string name="notice_no_desktop">데스크탑이 깔리지 않았어요</string>
     <string name="notice_failed">데스크탑이 뜨지 않아요</string>
     <string name="notice_stopped">데스크탑이 잇달아 꺼져서 멈췄어요</string>

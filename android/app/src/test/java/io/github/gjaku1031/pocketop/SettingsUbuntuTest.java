@@ -58,6 +58,13 @@ class SettingsUbuntuTest {
             for (Row r : SettingsUbuntu.rows(u)) assertFalse((r.id() + r.label()).toLowerCase(java.util.Locale.ROOT).contains("chrome"), r.id());
     }
 
+    @Test void 데스크탑을_까는_중에는_끊겼다고_하지_않는다() {
+        for (String doing : new String[]{null, "데스크탑 설치 · 푸는 중"}) {
+            Ubuntu u = new Ubuntu(true, "26.04", 1, false, true, false, true, doing, false, null, SIZE, "오늘", null);
+            assertEquals(doing == null ? "끊김 — 누르면 이어서" : null, row("ubuntu_desktop_install", u).value());
+        }
+    }
+
     @Test void 도는_일이_있으면_맨_위에_진행을_없으면_마지막_실패를() {
         Row first = SettingsUbuntu.rows(full(true, "우분투 갱신 · 받는 중 30%", "지난 실패", null)).get(0);
         assertEquals("우분투 갱신 · 받는 중 30%", first.value());

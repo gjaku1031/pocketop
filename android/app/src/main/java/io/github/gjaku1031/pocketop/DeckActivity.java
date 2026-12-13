@@ -80,6 +80,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
             io.github.gjaku1031.pocketop.guest.GuestState g = io.github.gjaku1031.pocketop.guest.GuestState.read();
             st.noUbuntu = !g.installed;
             st.ubuntuInterrupted = g.stage1Interrupted();
+            st.installing = io.github.gjaku1031.pocketop.guest.GuestInstall.get(DeckActivity.this).running();
             st.desktopInstalled = g.desktopUsable();
             st.desktopUp = gui.desktopUp();
             st.gaveUp = gui.desktopGaveUp();

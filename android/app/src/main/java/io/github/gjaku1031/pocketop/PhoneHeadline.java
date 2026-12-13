@@ -144,13 +144,17 @@ final class PhoneHeadline {
     enum Guest {
         /** 없음 (설치 전) */
         MISSING,
+        /** 지금 까는 중: 디스크의 표시만 보면 없거나 끊긴 것과 같다 (#169). 진행은 시스템 알림과 설정 › 우분투에 있어 머리줄에는 적지 않는다 */
+        INSTALLING,
         /** 1단계를 하다 끊김 */
         INTERRUPTED,
         /** 이 APK 가 새 게스트 판을 들고 옴 */
         REFRESH,
         OK;
 
-        static Guest of(GuestState g) {
+        /** @param installing 설치 일이 돌고 있다 ({@code GuestInstall.running}) */
+        static Guest of(GuestState g, boolean installing) {
+            if (installing && !g.stage1Done()) return INSTALLING;
             if (!g.installed) return MISSING;
             if (g.stage1Interrupted()) return INTERRUPTED;
             if (g.refreshNeeded()) return REFRESH;
@@ -158,7 +162,7 @@ final class PhoneHeadline {
         }
 
         /** 터미널·데스크탑을 띄울 우분투가 없다: 그 타일은 부제만 바꾸고 눌러도 아무 일 없다 */
-        boolean unusable() { return this == MISSING || this == INTERRUPTED; }
+        boolean unusable() { return this == MISSING || this == INSTALLING || this == INTERRUPTED; }
     }
 
     /** 머리줄이 읽는 값 한 벌 (디버그 {@code gui "headline …"} 가 가짜로 바꿔 끼운다) */

@@ -774,6 +774,8 @@
     <!-- 데스크탑을 보일 수 없을 때의 모니터 안내 (MonitorNotice) -->
     <string name="notice_no_ubuntu">Ubuntu isn’t installed</string>
     <string name="notice_interrupted">Ubuntu install was interrupted</string>
+    <string name="notice_installing">Installing Ubuntu</string>
+    <string name="notice_installing_hint">In Pocketop on the phone, open Settings > Ubuntu to see the progress</string>
     <string name="notice_no_desktop">The desktop isn’t installed</string>
     <string name="notice_failed">The desktop doesn’t start</string>
     <string name="notice_stopped">The desktop kept crashing, so it was stopped</string>

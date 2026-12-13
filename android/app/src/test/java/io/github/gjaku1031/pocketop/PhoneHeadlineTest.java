@@ -172,6 +172,9 @@ class PhoneHeadlineTest {
         assertTrue(Guest.INTERRUPTED.unusable());
         assertFalse(Guest.REFRESH.unusable());
         assertFalse(Guest.OK.unusable());
-        assertEquals(Guest.MISSING, Guest.of(io.github.gjaku1031.pocketop.guest.GuestState.read()), "시험에서는 설치 안 된 것으로 읽힌다");
+        assertEquals(Guest.MISSING, Guest.of(io.github.gjaku1031.pocketop.guest.GuestState.read(), false), "시험에서는 설치 안 된 것으로 읽힌다");
+        assertEquals(Guest.INSTALLING, Guest.of(io.github.gjaku1031.pocketop.guest.GuestState.read(), true));
+        assertTrue(Guest.INSTALLING.unusable());
+        assertEquals(List.of(), head.parts(new State(false, Guest.INSTALLING, PacesetterStatus.APPLIED, false)), "까는 중에는 끊겼다고 하지 않는다");
     }
 }

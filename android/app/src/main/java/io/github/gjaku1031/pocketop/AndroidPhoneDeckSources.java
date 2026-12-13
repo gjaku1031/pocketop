@@ -57,7 +57,7 @@ final class AndroidPhoneDeckSources {
                 // 우분투 상태는 파일을 읽는다 (#230). 설치 일이 시작되고 끝날 때, rootfs 가 들어갈 때 알린다 (#71)
                 source(() -> {
                     io.github.gjaku1031.pocketop.guest.GuestState g = io.github.gjaku1031.pocketop.guest.GuestState.read();
-                    return new PhoneDeckGather.Guest(PhoneHeadline.Guest.of(g), g.desktopUsable());
+                    return new PhoneDeckGather.Guest(PhoneHeadline.Guest.of(g, io.github.gjaku1031.pocketop.guest.GuestInstall.get(act).running()), g.desktopUsable());
                 }, c -> {
                     io.github.gjaku1031.pocketop.guest.GuestInstall install = io.github.gjaku1031.pocketop.guest.GuestInstall.get(act);
                     io.github.gjaku1031.pocketop.guest.GuestInstall.Listener l = install.onGuestChanged(c);

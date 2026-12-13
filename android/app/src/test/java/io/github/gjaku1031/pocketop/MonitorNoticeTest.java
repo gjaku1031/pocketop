@@ -50,6 +50,21 @@ class MonitorNoticeTest {
     }
 
     @Test
+    void 까는_중에는_없다거나_끊겼다고_하지_않는다() {
+        MonitorNotice.State s = new MonitorNotice.State();
+        s.installing = true;
+        s.ubuntuInterrupted = true;
+        assertEquals("우분투를 설치하는 중이에요", MonitorNotice.of(s).title);
+        s.ubuntuInterrupted = false;
+        s.noUbuntu = true;
+        assertEquals("우분투를 설치하는 중이에요", MonitorNotice.of(s).title);
+        s = installed();   // 쓰던 우분투를 갱신하는 동안은 데스크탑의 일을 그대로
+        s.desktopUp = true;
+        s.installing = true;
+        assertEquals(MonitorNotice.Kind.NONE, MonitorNotice.of(s).kind);
+    }
+
+    @Test
     void 데스크탑이_깔리지_않으면_설정의_우분투로() {
         MonitorNotice n = MonitorNotice.of(new MonitorNotice.State());
         assertEquals(MonitorNotice.Kind.NO_DESKTOP, n.kind);

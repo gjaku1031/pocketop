@@ -365,7 +365,7 @@ public final class GuestInstall {
     private String status() {
         GuestState g = GuestState.read();
         StringBuilder sb = new StringBuilder();
-        String missing = Texts.get(R.string.install_missing), cut = Texts.get(R.string.install_interrupted), oldWay = Texts.get(R.string.install_old_way);
+        String missing = Texts.get(R.string.install_missing), cut = Texts.get(active ? R.string.job_doing : R.string.install_interrupted), oldWay = Texts.get(R.string.install_old_way);
         sb.append(Texts.get(R.string.install_status, !g.installed ? missing : g.stage1Interrupted() ? cut : g.base == null ? oldWay : g.base,
                 g.rev, g.wantedRev, g.desktopDone() ? g.desktop : g.desktopInterrupted() ? cut : g.desktopUnpacked ? oldWay : missing));
         if (active) {
