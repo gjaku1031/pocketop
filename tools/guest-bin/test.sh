@@ -1,18 +1,19 @@
 #!/bin/bash
-# build.sh 가 만든 훅(guest/build/rootfs)의 동작 시험: tools/hook-build/test 의 rawtrap(#308)·readlink(#386)·camera(#420)·pidfd(#59)·qt-vfork(pocketop#122)·gettext(pocketop#121).
+# build.sh 가 만든 훅(guest/build/rootfs)의 동작 시험: tools/hook-build/test 의 rawtrap(#308)·readlink(#386)·camera(#420)·pidfd(#59)·qt-vfork(pocketop#122)·gettext(pocketop#121)과
+# 터미널이 죽은 자리를 남기는 것(guest/libdeckgpu/crash.c)의 crash(pocketop#150).
 # aarch64 리눅스면 그대로(4초), x86_64 면 cross-setup.sh 의 arm64 가상 머신(qemu-system, 진짜 arm64 커널)에서 돌린다 (1분쯤).
 # usage: tools/guest-bin/test.sh   시험 하나라도 실패하면 1
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
 hook=guest/build/rootfs/usr/lib/libddnatv-hook.so
 [ -f "$repo/$hook" ] || { echo "test.sh: $hook 이 없음 — tools/guest-bin/build.sh 먼저" >&2; exit 1; }
-run="rc=0; for t in rawtrap readlink camera pidfd qt-vfork gettext; do echo \"== \$t\"; bash tools/hook-build/test/\$t-test.sh $hook || rc=1; done; exit \$rc"
+run="rc=0; for t in rawtrap readlink camera pidfd qt-vfork gettext crash; do echo \"== \$t\"; bash tools/hook-build/test/\$t-test.sh $hook || rc=1; done; exit \$rc"
 if [ "$(uname -m)" = aarch64 ]; then cd "$repo"; exec bash -c "$run"; fi
 
 env=$("$here/cross-setup.sh")
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 printf '%s\n' "$run" > "$work/vm-run.sh"
-tar -cf "$work/in.tar" -C "$work" vm-run.sh -C "$repo" tools/hook-build "$hook"
+tar -cf "$work/in.tar" -C "$work" vm-run.sh -C "$repo" tools/hook-build guest/libdeckgpu "$hook"
 truncate -s %1M "$work/in.tar"   # 디스크로 붙이려면 512 바이트의 배수
 # snapshot=on: 디스크에 쓴 것은 버린다 (동시에 여럿이 같은 디스크로 떠도 된다)
 timeout 600 "$here/cross-run.sh" "$env/root" "$work" qemu-system-aarch64 -M virt -cpu cortex-a76 -accel tcg,thread=multi -smp 4 -m 2048 \

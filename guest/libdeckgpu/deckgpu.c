@@ -1,8 +1,10 @@
 /* Deck 게스트 GPU 보조 라이브러리 (LD_PRELOAD, deck-chrome·deck-desktop 이 붙인다).
  *  - drm.c (DroidDeck, GPL-3.0): KGSL fd 에 대한 drmPrime*Handle 흉내 (GEM 핸들이 없는 KGSL 에서 dmabuf 왕복)
  *  - drmGetVersion: KGSL 을 가짜 /dev/dri/renderD128 로 쓸 때 DRM_IOCTL_VERSION 이 실패해서
- *    Chrome 이 렌더 노드를 버리고 GPU 버퍼 대신 CPU 복사로 화면을 넘기던 것을 막는다. */
+ *    Chrome 이 렌더 노드를 버리고 GPU 버퍼 대신 CPU 복사로 화면을 넘기던 것을 막는다.
+ *  - crash.c: 터미널(ghostty)이 죽은 자리를 로그에. GPU 의 일은 아니지만 데스크탑의 프로그램에 이미 끼우는 것이 이것이다 (#150) */
 #include "drm.c"
+#include "crash.c"
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>

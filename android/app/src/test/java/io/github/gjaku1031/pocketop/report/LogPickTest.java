@@ -76,4 +76,19 @@ class LogPickTest {
         assertFalse(LogPick.desktop("지어낸 채팅 글"));
         assertFalse(LogPick.desktop("kwin_core: window caption 지어낸 문서"));
     }
+
+    /** 줄의 꼴은 tools/hook-build/test/crash-test.sh 가 지킨다 (#150) */
+    @Test
+    void 터미널이_죽은_자리는_데스크탑과_확장의_로그에서_그대로_담는다() {
+        String[] lines = {"deck-crash: ghostty 신호 11 (코드 1) 주소 0x7ba8443980, 스레드 renderer, 뜬 지 122초, UTC 09:07:52",
+                "deck-crash: #0 libgallium-26.2.4-1ubuntu1~26.04.1.so+0x12ab34", "deck-crash: #1 libstdc++.so.6+0x10", "deck-crash: #2 ?+0x7ba8443980", "deck-crash: 되짚은 스택"};
+        for (String l : lines) {
+            assertTrue(LogPick.desktop(l), l);
+            assertTrue(LogPick.guestCrash(l), l);
+            assertEquals(l, new Redactor(java.util.List.of()).clean(l));
+        }
+        // 확장의 프로그램이 적은 다른 글과 흉내 낸 줄
+        for (String l : new String[]{"지어낸 글", "deck-crash: 지어낸 글", "deck-crash: #0 지어낸 글+0x10", "x " + lines[0], lines[0] + " 지어낸 글"})
+            assertFalse(LogPick.guestCrash(l), l);
+    }
 }

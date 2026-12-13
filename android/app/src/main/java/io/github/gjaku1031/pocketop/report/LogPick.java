@@ -94,6 +94,12 @@ public final class LogPick {
     private static final Pattern DESKTOP = Pattern.compile("^(?:\\[[\\d., :]+\\]\\s*)?(?:kwin\\w*|plasmashell|deck-[\\w-]+|startplasma[\\w-]*|kscreen\\w*|ksplash\\w*|kded6|qt\\.qpa\\.\\S+|"
             + "org\\.kde\\.(?:kwin|plasma)\\S*|MESA(?:-\\w+)?|TU|libEGL|dbus-daemon|file:///usr/share/(?:plasma|kwin)\\S*)\\b");
 
+    /** 터미널이 죽은 자리 (저장소 guest/libdeckgpu/crash.c, #150). 우분투의 프로그램이 흉내 낼 수 있으니 우리가 적는 꼴만 */
+    static boolean guestCrash(String line) { return GUEST_CRASH.matcher(line).matches(); }
+
+    @NotShown("기록의 줄")
+    private static final Pattern GUEST_CRASH = Pattern.compile("deck-crash: (?:#\\d+ [\\w.+?~-]+\\+0x[0-9a-f]+|되짚은 스택|ghostty 신호 \\d+ \\(코드 -?\\d+\\) 주소 0x[0-9a-f]+, 스레드 [^,]{0,15}, 뜬 지 \\d+초, UTC [0-9:]{8})");
+
     /**
      * 문라이트의 날짜별 기록({@code moonlight/log/})에서 스트림이 나빠진 까닭과 연결의 길만 (#65). logcat 과 꼴이 다르다: 태그가 없고 수준 한 글자뿐이다.
      * 나머지(10초마다의 수)는 앱 로그의 최근 30분에 있다

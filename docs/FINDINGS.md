@@ -275,6 +275,13 @@
 - 대처: `MOZ_SHM_NO_SEALS=1` 로 예전 길(`shm_open`)을 쓰게 한다. `/usr/local/bin/firefox` 감싸개가 Firefox 에만 준다. `/usr/bin/firefox` 를 바로 부르면 그대로 죽는다.
 - 잃는 것: 봉인. Gecko 는 읽기 전용 fd 가 본래의 막는 길이고 봉인은 겹쳐 두는 방어라고 적는다. 탭의 샌드박스는 켜진 채다. 샌드박스를 끄는 변수로 풀지 않는다.
 
+<a id="f-155"></a>
+### F-155. 백업 뒤 처음 뜬 데스크탑에서 바탕 터미널(ghostty)이 세그폴트로 죽는다 (까닭 모름)
+- 증상: 머신에 붙은 지 몇 초 안에 종료 코드 139. 노트20(v0.2.0, 우분투의 ghostty 1.3.0)에서 이어서 두 번, 그 뒤 같은 데스크탑에서 12번, v0.3.0 시험판에서 백업 두 번 뒤의 13번에는 나오지 않았다 (2026-12-13).
+- 아는 것: 첫 번째의 바로 앞 로그에 `MESA: … zink: PERF WARNING! > 100 copy boxes` 가 두 줄 있으나, 멀쩡한 KRunner 도 같은 줄을 낸다. 옛 커널용으로 ghostty 의 코드를 고치는 훅(`tools/hook-build/deck/pidfd.c`)은 탭을 열고 닫을 때만 돌아 시점이 맞지 않는다.
+- 다음에 나면: 우분투의 프로그램은 안드로이드의 tombstone 을 남기지 않으므로 `guest/libdeckgpu/crash.c` 가 죽은 자리를 로그에 적는다. 문제 보고에 들어가고, 손으로는 `files/gui/app.log` 나 터미널 확장의 `~/.local/state/pocketop/ext/<확장>/log/` 에서 `deck-crash:` 를 찾는다.
+  `#0` 의 파일이 `libgallium`·`libvulkan_*` 면 GPU 드라이버, `ghostty` 면 ghostty 다. 함수 이름은 같은 판의 파일과 디버그 기호로 `addr2line -f -e <파일> <오프셋>`.
+
 ## 우분투 런타임
 
 <a id="f-08"></a>

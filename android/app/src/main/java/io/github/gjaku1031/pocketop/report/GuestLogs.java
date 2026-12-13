@@ -28,16 +28,27 @@ final class GuestLogs {
     static List<String> desktop(File files) { return tail(new File(files, "gui/app.log"), TAIL_BYTES, LogPick::desktop); }
     static List<String> compositor(File files) { return tail(new File(files, "gui/wayland.log"), TAIL_BYTES, LogPick::compositor); }
 
-    /** 확장 스크립트의 로그. 이름은 엔진이 정한 셋이다 */
+    /** 확장 스크립트의 로그. 이름은 엔진이 정한 셋이다. 확장이 띄운 프로그램의 로그에는 무엇이든 들 수 있어 터미널이 죽은 자리만 고른다 */
     static List<String> scripts(File home, List<Extension> extensions) {
         List<String> out = new ArrayList<>();
         for (Extension e : extensions) for (String which : new String[]{"install", "uninstall", "reload"}) {
-            List<String> lines = tail(new File(home, ".local/state/pocketop/ext/" + e.id + "/log/" + which + ".log"), SCRIPT_TAIL_BYTES, l -> true);
-            if (lines.isEmpty()) continue;
-            out.add("-- " + e.id + " " + which);
-            out.addAll(lines);
+            add(out, e, which, tail(log(home, e, which), SCRIPT_TAIL_BYTES, l -> true));
+        }
+        for (Extension e : extensions) {
+            File dir = log(home, e, "install").getParentFile();
+            if (dir != null && dir.isDirectory()) for (String name : names(dir)) {
+                if (name.matches("(?:service|startup|tile|widget|setting)-[a-z0-9-]{1,99}\\.log")) add(out, e, name.substring(0, name.length() - 4), tail(new File(dir, name), TAIL_BYTES, LogPick::guestCrash));
+            }
         }
         return out;
+    }
+
+    private static File log(File home, Extension e, String which) { return new File(home, ".local/state/pocketop/ext/" + e.id + "/log/" + which + ".log"); }
+
+    private static void add(List<String> out, Extension e, String which, List<String> lines) {
+        if (lines.isEmpty()) return;
+        out.add("-- " + e.id + " " + which);
+        out.addAll(lines);
     }
 
     /** 깔린 확장. 우분투의 폴더는 셸로 나열한다 (F-30) */
