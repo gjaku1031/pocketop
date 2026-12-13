@@ -2,7 +2,7 @@
 # 스타터 확장 시험 (#145): extensions/topbar-chips·starter-mac 을 컨테이너의 진짜 Plasma·KWin 에 깔고 지운다 (plasma-container/starter.sh).
 #  - 기본 막대가 위 막대와 왼쪽 독이 되고, 고정한 아이콘이 독으로 간다. 다시 로그인해도, 또 불러도 그대로다
 #  - 지우면 배치 파일이 깔기 전 사본과 같고 기본 막대가 돌아온다
-#  - 앱의 옛 손질을 쓰던 막대는 건드리지 않는다
+#  - 앱의 옛 손질을 쓰던 막대는 건드리지 않는다. 지운 뒤에 그 막대의 칩이 깨진 그림으로 남지 않는다 (F-157)
 #  - KWin 이 더한 기본값(모서리, 흔들기)을 읽는 길에 두고, ⌘⌥D 가 등록되고, 지우면 풀린다
 # 엔진이 하는 일(사본, 허락, 기록)은 ext-engine-test.sh 가 본다. 여기서는 시험이 사본을 뜨고 되돌린다.
 # usage: tools/rootfs/starter-test.sh   스크린샷과 로그는 끝에 알리는 폴더에. 이미지를 고르려면 DECK_PLASMA_IMAGE
@@ -33,6 +33,7 @@ eq "지우면 배치 파일이 깔기 전과 같다" "same" "$(v restored)"
 eq "지운 뒤의 막대 = 깔기 전" "$before" "$(v after)"
 eq "고정한 아이콘은 독으로 옮긴다" "applications:org.kde.dolphin.desktop,applications:org.kde.kate.desktop" "$(v pinned)"
 eq "Pocketop 위젯이 있는 위 막대는 그대로" "kept" "$(v legacy)"
+eq "옛 손질의 막대: 지운 뒤에도 칩이 그려지고 배치가 같다" "had drawn same" "$(v chips)"
 eq "KWin: 다음에 뜰 때 모서리·흔들기 끄기를 읽는다" "/ None/false" "$(v kwin)"
 eq "KWin: ⌘⌥D 가 등록되고 지우면 풀린다" "0 1 0" "$(v shortcut)"
 echo "스크린샷·로그: $out"

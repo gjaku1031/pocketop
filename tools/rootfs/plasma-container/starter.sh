@@ -39,7 +39,9 @@ install() { for e in topbar-chips starter-mac; do run $e install ./install.sh; r
 uninstall() { run starter-mac uninstall ./uninstall.sh; put_back
   rm -rf ~/.local/share/plasma/desktoptheme/deck ~/.config/plasma-workspace/env/pocketop-starter-mac.sh ~/.local/share/applications/pocketop-dock.desktop /usr/local/share/pocketop-starter-mac
   run starter-mac uninstall ./reload.sh
-  rm -rf ~/.local/share/plasma/plasmoids; }
+  "${@:-:}"   # 확장 둘을 지우는 사이에 할 일
+  rm -rf ~/.local/share/plasma/plasmoids
+  run topbar-chips uninstall ./reload.sh; }
 
 # 1. 빈 데스크탑
 up; down; save; up
@@ -70,6 +72,22 @@ install >> /out/install.log 2>&1; say pinned "$(dock 't.readConfig("launchers")'
 rm ~/.local/state/pocketop/ext/starter-mac/placed
 say legacy "$(run starter-mac install starter-mac place | sed -n 's/^배치: //p')"
 down; uninstall
+
+# 3-2. 그 막대의 칩은 확장을 지운 뒤에도 그려진다 (F-157): 같은 위젯이 /usr/share 에도 있다 (앱의 rootfs).
+# 스타터를 지우며 끝낸 plasmashell 이 다시 뜨는 도중에 홈의 파일이 지워지는 때를 만든다: 홈의 것을 고른 뒤, 읽기 전
+bar=io.github.gjaku1031.pocketop.bar
+mkdir -p /usr/share/plasma/plasmoids; cp -r /ext/topbar-chips/plasmoid /usr/share/plasma/plasmoids/$bar
+rm -rf ~/.config/plasma* ~/.local/state/pocketop; up
+js 'var p = new Panel; p.location = "top"; p.height = 34; ["connect", "status"].forEach(function (k) { var w = p.addWidget("'$bar'"); w.currentConfigGroup = ["General"]; w.writeConfig("part", k); });'
+part() { convert "/out/$1.png" -crop "$2x34+$3+0" +repage rgb:- | sha256sum; }   # part <그림> <폭> <x>
+sleep 12; import -display :1 -window root /out/5-chips.png; was=$(layout)
+run topbar-chips install ./install.sh; run starter-mac install ./install.sh; save
+rising() { setsid plasmashell --no-respawn >> /out/plasmashell.log 2>&1 & sleep 1; }
+uninstall rising; sleep 1; up; sleep 8
+import -display :1 -window root /out/6-chips-after.png
+# 시계는 바뀌니 왼쪽의 연결 칩으로 견준다. 깔기 전의 막대에 칩이 있기는 했는지도 본다 (빈 자리와 다르다)
+say chips "$([ "$(part 5-chips 60 100)" != "$(part 5-chips 60 900)" ] && echo had) $([ "$(part 5-chips 50 8)" = "$(part 6-chips-after 50 8)" ] && echo drawn || echo broken) $([ "$(layout)" = "$was" ] && echo same)"
+down
 
 # 4. KWin (화면 없이). 세션처럼 env 폴더의 스크립트를 읽고 띄운다
 kwin() { (for f in ~/.config/plasma-workspace/env/*.sh; do [ -e "$f" ] || continue
