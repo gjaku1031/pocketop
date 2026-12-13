@@ -37,8 +37,8 @@ sudo install -m 644 server/report/deploy/journald@pocketop-report.conf /etc/syst
 sudo install -m 644 server/report/deploy/pocketop-report.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now pocketop-report
-curl -fsS localhost:8722/healthz            # {"ok": true}
-ss -ltn 'sport = :8722'                     # 127.0.0.1:8722 하나여야 한다
+curl -fsS 127.0.0.2:8722/healthz            # {"ok": true}
+ss -ltn 'sport = :8722'                     # 127.0.0.2:8722 하나여야 한다
 ```
 
 로그는 `sudo journalctl --namespace=pocketop-report` 로 본다. 이 저널만 따로 50MB 까지다. 요청은 한 줄씩 적지 않고 10분마다 종류별 수를 적는다.
@@ -61,7 +61,7 @@ sudo apt-get update && sudo apt-get install cloudflared
 cloudflared --version
 ```
 
-**2. 터널 만들기.** 같은 셸에서 3~5 까지 한다. 토큰은 화면에 나오지 않고 파일로만 간다.
+**2. 터널 만들기.** 같은 셸에서 6번까지 한다. 토큰은 화면에 나오지 않고 파일로만 간다.
 
 ```bash
 : "${CLOUDFLARE_API_TOKEN:?먼저 저장소 밖 파일에서 읽어 둔다}"
@@ -81,7 +81,7 @@ cf "/accounts/$ACCOUNT_ID/cfd_tunnel/$TUNNEL_ID/token" | jq -erj .result | sudo 
 
 ```bash
 cf "/accounts/$ACCOUNT_ID/cfd_tunnel/$TUNNEL_ID/configurations" -X PUT --json '{"config":{"ingress":[
-  {"hostname":"report.maekr.cloud","service":"http://127.0.0.1:8722"},{"service":"http_status:404"}]}}' | jq .success
+  {"hostname":"report.maekr.cloud","service":"http://127.0.0.2:8722"},{"service":"http_status:404"}]}}' | jq .success
 ```
 
 **4. 터널 켜기**
@@ -93,14 +93,30 @@ sudo systemctl enable --now pocketop-report-tunnel
 cf "/accounts/$ACCOUNT_ID/cfd_tunnel/$TUNNEL_ID" | jq -r .result.status      # healthy
 ```
 
-**5. DNS 더하기. 이때부터 누구나 닿는다** (사람의 확인을 받고).
+**5. DNS 를 더하기 전에 볼 것.** 아래의 제한은 root 로 깔 때 처음 켜진다. 하나라도 다르면 DNS 를 더하지 않는다.
+
+```bash
+# 로그가 따로 둔 저널에만 가는지: 앞은 "보고를 받는다" 줄이 나오고, 뒤는 0
+sudo journalctl --namespace=pocketop-report --no-pager | grep '보고를 받는다'
+sudo grep -ac '보고를 받는다' /var/log/syslog
+# 제한 때문에 되풀이해 죽지 않는지: 둘 다 NRestarts=0, ActiveState=active. 띄우고 1분 뒤에 본다
+systemctl show pocketop-report pocketop-report-tunnel -p Id -p NRestarts -p ActiveState
+# 터널 유닛의 주소 제한이 듣는지: 같은 제한으로 보고 서버는 {"ok": true}, 127.0.0.1 의 ssh 는 SSH-2.0 으로 시작하는 인사말이 나오지 않아야 한다.
+# 마지막 줄은 제한 없이 같은 곳에 붙어 본 것이라 인사말이 나와야 한다 (나오지 않으면 이 확인이 뜻이 없다)
+limits=(-p "IPAddressAllow=127.0.0.2 127.0.0.53" -p IPAddressDeny=localhost)
+sudo systemd-run --quiet --wait --pipe "${limits[@]}" curl -sS -m 3 http://127.0.0.2:8722/healthz
+sudo systemd-run --quiet --wait --pipe "${limits[@]}" curl -sS -m 3 telnet://127.0.0.1:22
+curl -s -m 3 telnet://127.0.0.1:22 </dev/null | head -c 20
+```
+
+**6. DNS 더하기. 이때부터 누구나 닿는다** (사람의 확인을 받고).
 
 ```bash
 RECORD_ID=$(cf "/zones/$ZONE_ID/dns_records" --json "{\"type\":\"CNAME\",\"proxied\":true,\"name\":\"report.maekr.cloud\",\"content\":\"$TUNNEL_ID.cfargotunnel.com\"}" | jq -er .result.id)
 echo "ZONE_ID=$ZONE_ID ACCOUNT_ID=$ACCOUNT_ID TUNNEL_ID=$TUNNEL_ID RECORD_ID=$RECORD_ID" | sudo tee /etc/pocketop-report/ids   # 되돌릴 때 쓴다
 ```
 
-**6. 밖에서 확인**
+**7. 밖에서 확인**
 
 ```bash
 u=https://report.maekr.cloud
@@ -115,7 +131,7 @@ for _ in $(seq 31); do curl -s -o /dev/null -w '%{http_code} ' -X DELETE $u/v1/r
 - 429 가 나온 뒤 **다른 망**(폰의 데이터)에서 `DELETE` 가 404 면 손님마다 따로 세는 것이다. 거기서도 429 면 `--trust-proxy` 가 cloudflared 의 주소와 맞지 않아 모두를 한 손님으로 세고 있다.
 - 앱에서만 403 이면 Cloudflare 의 Browser Integrity Check 가 막은 것일 수 있다 (처음부터 켜져 있고, 흔하지 않은 User-Agent 를 막는다). 이 호스트 이름에만 끄는 Configuration Rule 을 만든다.
 
-**되돌리기.** 5번에서 적어 둔 번호의 레코드만 지운다. 이름으로 찾아 지우지 않는다: 같은 zone 을 다른 사이트가 함께 쓴다.
+**되돌리기.** 6번에서 적어 둔 번호의 레코드만 지운다. 이름으로 찾아 지우지 않는다: 같은 zone 을 다른 사이트가 함께 쓴다.
 
 ```bash
 # CLOUDFLARE_API_TOKEN 과 cf 는 2번처럼
@@ -134,4 +150,5 @@ sudo rm -r /var/lib/pocketop-report /etc/pocketop-report                # 받은
 - 횟수를 셀 때 `CF-Connecting-IP` 를 쓴다. 이 머리글은 누구나 지어낼 수 있어서 **바로 붙은 상대가 `--trust-proxy` 의 주소일 때만** 믿고, 아니면 붙은 상대의 주소로 센다. 아무것도 주지 않으면 믿는 곳이 없다.
 - `X-Forwarded-For` 는 보지 않는다. Cloudflare 가 손님이 보낸 값 뒤에 덧붙이므로 앞의 값은 지어낸 것일 수 있다.
 - 주소는 메모리에만 한 시간 남짓 있다. 저장소와 로그에는 주소도 보고 번호도 적지 않는다.
-- cloudflared 를 컨테이너나 다른 기계에 두면 `--trust-proxy` 와 `--listen` 을 그 주소로 바꾼다. 8722 를 바깥 망에 열지 않는다.
+- cloudflared 를 컨테이너나 다른 기계에 두면 `--trust-proxy` 와 `--listen` 을 그 주소로 바꾼다. 터널 유닛의 `IPAddressAllow` 도 함께. 8722 를 바깥 망에 열지 않는다.
+- IPv6 는 /64 를 한 손님으로 세고, 보내기는 /48 을 합쳐 한 번 더 센다(두 배까지). 회선 하나가 모두의 한 시간 몫(300건)을 다 쓰지 못하게 하려는 것이다.

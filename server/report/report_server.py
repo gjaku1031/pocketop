@@ -163,7 +163,8 @@ class RateLimit:
 
 
 def client_of(peer, cf_connecting_ip, trusted):
-    """횟수를 셀 손님. IPv6 는 한 집이 /64 를 통째로 쓰므로 그만큼 묶는다.
+    """횟수를 셀 (손님, 회선). IPv6 는 한 집이 /64 를 통째로 쓰므로 그만큼을 한 손님으로 묶는다.
+    회선 하나가 /64 를 여럿(/60, /56, 많으면 /48) 받기도 하므로 /48 을 회선으로 본다. IPv4 는 회선에 주소가 하나라 None.
 
     CF-Connecting-IP 는 Cloudflare 가 적지만 머리글은 누구나 보낼 수 있으므로, 바로 붙은 상대가 우리 cloudflared 일 때만 믿는다.
     X-Forwarded-For 는 보지 않는다: Cloudflare 가 손님이 보낸 값 뒤에 덧붙이므로 앞의 값을 지어낼 수 있다.
@@ -173,8 +174,8 @@ def client_of(peer, cf_connecting_ip, trusted):
         with contextlib.suppress(ValueError):
             address = _ip(cf_connecting_ip[0].strip())
     if address.version == 6:
-        return str(ipaddress.ip_network((int(address), 64), strict=False))
-    return str(address)
+        return tuple(str(ipaddress.ip_network((int(address), bits), strict=False)) for bits in (64, 48))
+    return str(address), None
 
 
 def _ip(text):
@@ -290,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/v1/reports":
                 route = path
                 self._only("POST")
-                self._count(self.server.posts)
+                self._count(self.server.posts, self.server.lines)
                 status, answer = 201, {"id": self._receive()}
             elif path.startswith("/v1/reports/"):
                 route = "/v1/reports/*"
@@ -319,9 +320,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.command not in methods:
             raise Refused(405, "method not allowed", Allow=", ".join(methods))
 
-    def _count(self, limit):
-        client = client_of(self.client_address[0], self.headers.get_all("CF-Connecting-IP", []), self.server.trusted)
-        if wait := limit.wait(client):
+    def _count(self, limit, line_limit=None):
+        client, line = client_of(self.client_address[0], self.headers.get_all("CF-Connecting-IP", []), self.server.trusted)
+        wait = limit.wait(client)
+        if not wait and line is not None and line_limit is not None:
+            wait = line_limit.wait(line)
+        if wait:
             raise Refused(429, "too many requests", Retry_After=wait)
 
     def _receive(self):
@@ -423,6 +427,8 @@ class Server(socketserver.ThreadingMixIn, HTTPServer):
                  saves_per_hour=SAVES_PER_HOUR, rate_clock=time.monotonic):
         self.store, self.trusted, self.deadline, self.housekeeping = store, trusted, deadline, housekeeping
         self.posts, self.deletes = RateLimit(per_hour, clock=rate_clock), RateLimit(per_hour, clock=rate_clock)
+        # 한 회선이 /64 를 바꿔 가며 모두의 몫(saves)을 다 써서 남을 막지 못하게
+        self.lines = RateLimit(per_hour * 2, clock=rate_clock)
         self.saves = RateLimit(saves_per_hour, clock=rate_clock)
         self._tally, self._tallying = Counter(), threading.Lock()
         self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
@@ -485,8 +491,8 @@ class Server(socketserver.ThreadingMixIn, HTTPServer):
             self._cleaned = time.monotonic()
         except sqlite3.Error as e:
             log(f"30일 지난 보고를 지우지 못했다: {type(e).__name__} {e}")
-        self.posts.forget_old()
-        self.deletes.forget_old()
+        for limit in (self.posts, self.deletes, self.lines):
+            limit.forget_old()
         self._log_tally()
 
     def healthy(self):
@@ -550,7 +556,7 @@ def main():
     run.add_argument("--listen", default="127.0.0.1:8722")
     run.add_argument("--trust-proxy", action="append", default=[], type=ipaddress.ip_network, metavar="CIDR",
                      help="이 주소에서 온 요청만 CF-Connecting-IP 를 믿는다 (cloudflared 가 붙는 주소, 여러 번 쓸 수 있다)")
-    run.add_argument("--per-hour", type=int, default=30, help="한 주소가 한 시간에 보내는 수 (지우기도 따로 이만큼)")
+    run.add_argument("--per-hour", type=int, default=30, help="한 주소가 한 시간에 보내는 수 (지우기도 따로 이만큼, IPv6 의 /48 은 보내기 두 배)")
     run.add_argument("--max-total-mb", type=int, default=512, help="모두 합친 크기의 상한. 넘으면 503")
     commands.add_parser("list", help="들어온 보고를 새것부터").add_argument("--limit", type=int, default=50)
     show = commands.add_parser("show", help="보고 하나")

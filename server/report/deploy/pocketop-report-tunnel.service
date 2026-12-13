@@ -13,8 +13,13 @@ ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel run --token-file %d/token
 LogNamespace=pocketop-report
 LogRateLimitIntervalSec=10min
 LogRateLimitBurst=200
-# 보낼 곳은 Cloudflare 쪽 설정이 정한다. 그것이 새도 안쪽 망으로는 이어지지 않게
-IPAddressDeny=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10 fc00::/7 fe80::/10
+# 보낼 곳은 Cloudflare 쪽 설정이 정한다. 그것이 새도 이 기계의 다른 서비스나 안쪽 망으로는 이어지지 않게 한다.
+# 허락이 거절을 이긴다: localhost 에서는 보고 서버(127.0.0.2)와 이름 풀이(systemd-resolved, 127.0.0.53)만
+IPAddressAllow=127.0.0.2 127.0.0.53
+IPAddressDeny=localhost 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10 fc00::/7 fe80::/10
+CPUQuota=100%
+MemoryMax=256M
+TasksMax=128
 Restart=always
 RestartSec=5
 NoNewPrivileges=yes

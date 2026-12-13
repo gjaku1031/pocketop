@@ -262,17 +262,29 @@ class Rate(ServerTest):
         # 같은 /64 는 한 손님
         self.assertEqual([ask(CF_Connecting_IP="2001:db8:0:1::1"), ask(CF_Connecting_IP="2001:db8:0:1:ffff::2"), ask(CF_Connecting_IP="2001:db8:0:2::1")], [201, 429, 201])
 
+    def test_one_line_cannot_use_up_everyones_share(self):
+        self.start(per_hour=30)
+        statuses = [self.post(report(), CF_Connecting_IP=f"2001:db8:0:{n % 10:x}::1")[0] for n in range(300)]
+        self.assertEqual((statuses.count(201), statuses.count(429)), (60, 240))
+        self.assertEqual(self.post(report(), CF_Connecting_IP="2001:db8:1::1")[0], 201)
+        self.assertEqual(self.post(report(), CF_Connecting_IP="192.0.2.1")[0], 201)
+        # 지우기는 모두의 몫이 없어 회선으로 세지 않는다
+        self.assertEqual(self.ask("DELETE", "/v1/reports/" + "0" * 26, headers={"CF-Connecting-IP": "2001:db8:0:1::1"})[0], 404)
+        self.rate_clock.now += 3600
+        self.assertEqual(self.post(report(), CF_Connecting_IP="2001:db8:0:1::1")[0], 201)
+
     def test_header_is_ignored_unless_the_proxy_is_trusted(self):
         self.start(per_hour=1, trusted=())
         self.assertEqual([self.post(report(), CF_Connecting_IP=f"192.0.2.{n}")[0] for n in (1, 2)], [201, 429])
 
     def test_client_of(self):
         of = lambda peer, *values: rs.client_of(peer, list(values), LOOPBACK)
-        self.assertEqual(of("127.0.0.1", "192.0.2.1"), "192.0.2.1")
-        self.assertEqual(of("::ffff:127.0.0.1", "::ffff:192.0.2.1"), "192.0.2.1")
+        self.assertEqual(of("127.0.0.1", "192.0.2.1"), ("192.0.2.1", None))
+        self.assertEqual(of("::ffff:127.0.0.1", "::ffff:192.0.2.1"), ("192.0.2.1", None))
+        self.assertEqual(of("127.0.0.1", "2001:db8:1:2:3::4"), ("2001:db8:1:2::/64", "2001:db8:1::/48"))
         for values in ((), ("거짓",), ("192.0.2.1", "192.0.2.2"), ("192.0.2.1, 192.0.2.2",)):
-            self.assertEqual(of("127.0.0.1", *values), "127.0.0.1")
-        self.assertEqual(of("198.51.100.7", "192.0.2.1"), "198.51.100.7")
+            self.assertEqual(of("127.0.0.1", *values), ("127.0.0.1", None))
+        self.assertEqual(of("198.51.100.7", "192.0.2.1"), ("198.51.100.7", None))
 
     def test_addresses_are_forgotten(self):
         clock = Clock(0)
