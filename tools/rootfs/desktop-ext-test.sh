@@ -1,9 +1,11 @@
 #!/bin/bash
 # 바탕 터미널과 런처 확장 시험 (#145): extensions/desktop-terminal·launcher 를 컨테이너의 진짜 Plasma·KWin·ghostty 에 깔고 지운다
 # (plasma-container/desktop-ext.sh, 화면 없는 KWin). 엔진이 하는 일(사본, 허락, 기록)은 ext-engine-test.sh 가 본다.
-# usage: tools/rootfs/desktop-ext-test.sh   로그는 끝에 알리는 폴더에. 처음에는 이미지를 만드느라 몇 분 걸린다
+# window 를 주면 터미널의 두 가지(보통 창, 바탕에 깔기)를 앱의 옛 손질과 확장에서 본다 (#151, plasma-container/term-window.sh).
+# usage: tools/rootfs/desktop-ext-test.sh [window]   로그는 끝에 알리는 폴더에. 처음에는 이미지를 만드느라 몇 분 걸린다
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
+case ${1:-} in '') script=desktop-ext ;; window) script=term-window ;; *) echo "usage: $0 [window]" >&2; exit 2 ;; esac
 here=$root/tools/rootfs/plasma-container
 command -v docker > /dev/null || { echo "FAIL docker 없음"; exit 1; }
 base=deck-plasma-test:$(sha256sum < "$here/Dockerfile" | cut -c1-12)
@@ -14,7 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ghostty libglib
 image=deck-desktop-ext-test:$(sha256sum <<< "$more" | cut -c1-12)
 docker image inspect "$image" > /dev/null 2>&1 || docker build -q -t "$image" - <<< "$more" > /dev/null || { echo "FAIL docker 이미지 만들기"; exit 1; }
 out=$(mktemp -d "${TMPDIR:-/tmp}/deck-desktop-ext-test.XXXXXX")
-timeout 900 docker run --rm --cap-add SYS_NICE -v "$root/extensions:/ext:ro" -v "$here:/deck:ro" -v "$out:/out" "$image" bash /deck/desktop-ext.sh > "$out/all.log" 2>&1
+timeout 900 docker run --rm --cap-add SYS_NICE -v "$root/extensions:/ext:ro" -v "$root/guest:/guest:ro" -v "$here:/deck:ro" -v "$out:/out" "$image" bash /deck/$script.sh > "$out/all.log" 2>&1
 grep -A2 -E '^(ok|FAIL) |^\(' "$out/all.log" | grep -E '^(ok|FAIL) |^\(|^  (기대|실제)'
 echo "로그: $out"
 grep -q '^끝까지 돌았음$' "$out/all.log" || { echo "FAIL 시험이 중간에 멈춤"; exit 1; }

@@ -1,19 +1,25 @@
 #!/bin/bash
-# 바탕 터미널. usage: desktop-terminal run              바탕 창을 띄우고 끝날 때까지 기다린다 (service, 앱이 다시 띄운다)
+# 데스크탑의 터미널. 설정 mode 가 window 면 보통 창, desktop 이면 바탕에 깔린 창이다 (#151)
+#              usage: desktop-terminal run              바탕 창을 띄우고 끝날 때까지 기다린다 (service, 앱이 다시 띄운다). 보통 창이면 띄우지 않고 설정이 바뀌기를 기다린다
 #                     desktop-terminal window           데스크탑 없이 모니터에 터미널만 (타일의 monitor)
-#                     desktop-terminal toggle           다른 창을 내리고 터미널을 보인다, 한 번 더면 내린 창을 되돌린다 (단축키, 독, 타일)
+#                     desktop-terminal toggle           단축키, 독, 타일. 바탕: 다른 창을 내리고 터미널을 보인다, 한 번 더면 내린 창을 되돌린다.
+#                                                       보통 창: 없으면 열고, 뒤에 있으면 앞으로, 앞에 있으면 내린다
+#                     desktop-terminal open             보통 창을 열고 끝날 때까지 기다린다 (toggle 이 뒤로 띄운다)
 #                     desktop-terminal setup            데스크탑이 뜰 때 (startup): 단축키, 바탕색, ⌘V
 #                     desktop-terminal apply            설정값을 떠 있는 터미널에 (설정의 apply)
 #                     desktop-terminal first            첫 탭이 도는 것: 고른 명령, 끝나면 셸
-#                     desktop-terminal undo             지울 때: 터미널을 끄고 바탕색과 ⌘V 를 되돌린다
+#                     desktop-terminal undo             지울 때: 바탕 터미널을 끄고 바탕색과 ⌘V 를 되돌린다
+# 바꿔도 떠 있는 터미널은 끄지 않는다: 그것이 닫힐 때까지는 그것의 방식으로 움직이고, 그 뒤부터 새 방식이다.
 # 창의 모양과 내린 창의 목록은 KWin 스크립트가 맡는다 (kwin/). 앱의 옛 손질을 쓰는 데스크탑에는 같은 것이 이미 있어 그것을 부르기만 한다.
 set -uo pipefail
 CLASS=deck.desktop-term   # KWin 스크립트와 같은 이름. 앱의 옛 손질의 것과도 같다
+WINDOW=pocketop.ghostty   # 보통 창의 이름. 앱의 옛 손질(deck-toggle)의 것과 같다. 실행 항목의 StartupWMClass 라 독의 아이콘에 붙는다
 KEY=DeckDesktopTerm       # KWin 스크립트가 내놓는 단축키 (키는 없다)
 APPS=$HOME/.local/share/applications
 ENTRY=$APPS/pocketop-terminal.desktop
 CONF=$POCKETOP_EXT_STATE/ghostty.conf
 RUN=${XDG_RUNTIME_DIR:-/run/deck}
+IDLE="sleep 1510000000"   # 보통 창일 때 run 이 기다리는 것. apply 가 이 글로 찾아 깨운다
 
 # 앱이 세션 밖에서 부르면 D-Bus 주소가 없다: 앱이 남긴 것을 쓴다
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -r "$RUN/deck-session-bus" ]; then
@@ -22,10 +28,11 @@ fi
 plasma() { timeout 10 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1" 2>/dev/null; }
 keys() { timeout 10 qdbus6 org.kde.kglobalaccel "$@" 2>/dev/null; }
 desktop_up() { [ "${POCKETOP_DESKTOP_UP:-0}" = 1 ]; }
-# 앱의 옛 손질이 바탕 터미널을 띄우는 데스크탑
+# 앱의 옛 손질이 있는 데스크탑: 터미널은 그것이 띄운다. 보통 창인지도 그쪽의 끔 파일(~/.config/deck/desktop-term-off)이 정한다
 legacy() { [ -e "$APPS/deck-toggle-terminal.desktop" ] && [ -x /usr/local/lib/deck/deck-desktop-term ]; }
-legacy_runs() { legacy && [ ! -e ~/.config/deck/desktop-term-off ]; }
 running() { pgrep -f -- "--class=$CLASS " > /dev/null; }
+# 보통 창의 ghostty 가 떠 있나 (open 이 잠금을 쥔다: 막 띄워 창이 아직 없는 때도 안다)
+window_running() { flock -n "$RUN/pocketop-terminal-window.lock" true 2> /dev/null; [ $? = 1 ]; }
 
 # 설정값 (앱이 settings.json 에 쓴다, 없으면 기본값). apply 로 불렸으면 새 값이 환경에 온다
 setting() { # setting <항목> <기본값>
@@ -36,6 +43,7 @@ try: v = json.load(open(os.environ["POCKETOP_EXT_CONFIG"] + "/settings.json")).g
 except (OSError, ValueError, AttributeError): v = sys.argv[2]
 print(str(v).replace("\n", " "))' "$1" "$2"
 }
+desktop_mode() { [ "$(setting mode window)" = desktop ]; }
 # 고른 색의 바탕. dark 는 ghostty 의 기본, light 는 아래 테마의 것
 background() { case $(setting color dark) in black) echo 000000 ;; light) echo ffffff ;; *) echo 282c34 ;; esac; }
 
@@ -57,24 +65,51 @@ write_conf() {
 # 이 확장의 값이 먼저, 사용자의 설정이 나중이라 사용자의 것이 이긴다 (ghostty 는 config-file 을 적힌 차례로 읽는다)
 terminal() { # terminal <class>
   write_conf
-  local args=("--class=$1" --gtk-single-instance=false --window-decoration=none --maximize=true --working-directory=home
+  local args=("--class=$1" --gtk-single-instance=false --working-directory=home
     --config-default-files=false "--config-file=$CONF" "--config-file=?$HOME/.config/ghostty/config" "--config-file=?$HOME/.config/ghostty/config.ghostty")
-  ghostty "${args[@]}" < /dev/null 9>&- &
+  if [ "$1" = $WINDOW ]; then
+    # 창이 없는데 ghostty 만 남으면 다시 열 수 없다: 사용자의 설정보다 뒤에 읽힌다
+    args+=(--keybind=super+n=new_window "--config-file=$POCKETOP_EXT_DIR/window.conf")
+  else
+    # 창은 하나다: 새 창을 여는 키를 삼킨다. unbind 로 풀면 키가 셸에 글자로 샌다
+    args+=(--window-decoration=none --maximize=true --keybind=super+n=ignore --keybind=ctrl+shift+n=ignore)
+  fi
+  ghostty "${args[@]}" < /dev/null 8>&- 9>&- &
   wait $!
 }
 
-run() {
-  if legacy_runs; then echo "앱의 바탕 터미널이 이미 있음: 띄우지 않는다"; exec sleep infinity; fi
-  # 창은 하나다. 잠금은 이 셸만 쥔다: 터미널 안에서 뒤로 간 프로그램(tmux 서버)이 물려받으면 터미널이 꺼진 뒤에도 풀리지 않는다
-  exec 9>> "$RUN/pocketop-desktop-terminal.lock"
-  flock 9
+session() {
   # 세션의 환경 (PATH, GPU, 언어, BROWSER): 터미널에서 띄운 프로그램이 시작 메뉴에서 띄운 것과 같게. 막 뜬 데스크탑에는 조금 뒤에 생긴다
   local i
   for i in $(seq 60); do [ -r "$RUN/deck-session-env" ] && break; sleep 0.25; done
   # shellcheck source=/dev/null
   [ -r "$RUN/deck-session-env" ] && . "$RUN/deck-session-env"
   export DECK_TERM=desktop SHELL=${SHELL:-/bin/bash}
+}
+
+run() { # run [once]   once: 바탕에 깔 때가 아니면 기다리지 않고 끝난다 (toggle 이 깨운 것)
+  if legacy; then echo "터미널은 앱의 옛 손질이 띄움: 띄우지 않는다"; exec sleep infinity; fi
+  # 창은 하나다. 잠금은 이 셸만 쥔다: 터미널 안에서 뒤로 간 프로그램(tmux 서버)이 물려받으면 터미널이 꺼진 뒤에도 풀리지 않는다
+  exec 9>> "$RUN/pocketop-desktop-terminal.lock"
+  while :; do
+    flock 9
+    if ! desktop_mode; then
+      flock -u 9
+      [ "${1:-}" != once ] || return 0
+      $IDLE 9>&-
+    elif window_running; then
+      flock -u 9; sleep 2   # 보통 창에서 하던 일이 끝난 뒤에 깐다
+    else break; fi
+  done
+  session
   terminal $CLASS
+}
+
+open() {
+  exec 8>> "$RUN/pocketop-terminal-window.lock"
+  flock -n 8 || return 0   # 막 여는 중
+  session
+  terminal $WINDOW
 }
 
 window() {
@@ -89,13 +124,25 @@ window() {
   terminal deck.monitor-term
 }
 
+# 시작 메뉴에서 연 ghostty 의 창. KWin 의 창 검색으로 후보를 받고 이름이 꼭 같은지 본다
+menu_window() {
+  local u
+  for u in $(gdbus call --session --dest org.kde.KWin --object-path /WindowsRunner --method org.kde.krunner1.Match ghostty | grep -o "'0_{[^}]*}'" | tr -d "'" | sed 's/^0_//'); do
+    gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.getWindowInfo "$u" | grep -q "'resourceClass': <'com.mitchellh.ghostty'>" && return 0
+  done
+  return 1
+}
+
 toggle() {
-  # 거듭 죽어 앱이 다시 띄우기를 멈췄으면 여기서 깨운다 (떠 있으면 잠금에서 기다리다 만다)
-  if ! legacy && ! running && flock -n "$RUN/pocketop-desktop-terminal.lock" true; then
-    setsid "$0" run > /dev/null 2>&1 < /dev/null &
-    return 0
-  fi
   if legacy; then exec /usr/local/bin/deck-toggle terminal; fi
+  if ! running && ! window_running; then
+    if desktop_mode; then
+      # 거듭 죽어 앱이 다시 띄우기를 멈췄으면 여기서 깨운다 (다른 run 이 막 띄우는 중이면 둔다)
+      if flock -n "$RUN/pocketop-desktop-terminal.lock" true; then setsid "$0" run once > /dev/null 2>&1 < /dev/null & fi
+      return 0
+    fi
+    if ! menu_window; then setsid "$0" open > /dev/null 2>&1 < /dev/null & return 0; fi
+  fi
   keys /component/kwin org.kde.kglobalaccel.Component.invokeShortcut $KEY default
 }
 
@@ -123,22 +170,37 @@ wallpaper() { # wallpaper <색> <앞에 놓은 색. 없으면 처음>
 $(cat "$POCKETOP_EXT_DIR/wallpaper.js")")" = ok ] && echo "$color" > "$POCKETOP_EXT_STATE/wallpaper"
 }
 
+unpaint() { # 우리가 놓은 바탕색을 거둔다
+  [ -e "$POCKETOP_EXT_STATE/wallpaper" ] || return 0
+  if ! desktop_up || [ "$(plasma "var COLOR = \"\", BEFORE = \"$(cat "$POCKETOP_EXT_STATE/wallpaper")\";
+$(cat "$POCKETOP_EXT_DIR/wallpaper.js")")" != ok ]; then
+    python3 "$POCKETOP_EXT_DIR/wallpaper-file.py" "$(cat "$POCKETOP_EXT_STATE/wallpaper")"
+  fi
+  rm -f "$POCKETOP_EXT_STATE/wallpaper"
+}
+# 바탕에 깔 때만 바탕색을 맞춘다. 보통 창이면 바탕에는 바탕화면만 보인다
+paint() {
+  if ! desktop_mode; then unpaint
+  elif [ ! -e "$POCKETOP_EXT_STATE/wallpaper" ]; then wallpaper "$(background)"; fi
+}
+
 setup() {
   legacy && return 0
   local i
   mkdir -p "$POCKETOP_EXT_STATE"
   entry && sycoca
   for i in $(seq 20); do [ "$(plasma 'print(desktops().length > 0)')" = true ] && break; [ "$i" = 20 ] && return 1; sleep 1; done
-  [ -e "$POCKETOP_EXT_STATE/wallpaper" ] || wallpaper "$(background)"
+  paint
   # ⌘V 는 KDE 의 클립보드 목록이 쥔다: 터미널의 붙여넣기로 가게 한 번 푼다. 그 뒤에 사람이 다시 정하면 그대로 둔다
   [ -e "$POCKETOP_EXT_STATE/paste-key" ] || { "$POCKETOP_EXT_DIR/paste-key.sh" off && : > "$POCKETOP_EXT_STATE/paste-key"; }
 }
 
 apply() {
   write_conf
-  pkill -USR2 -f -- "--class=deck\.(desktop|monitor)-term " || true   # ghostty 는 USR2 에 설정을 다시 읽는다
+  pkill -USR2 -f -- "--class=(deck\.(desktop|monitor)-term|pocketop\.ghostty) " || true   # ghostty 는 USR2 에 설정을 다시 읽는다
   desktop_up && ! legacy || return 0
   case ${POCKETOP_SETTING:-} in
+    mode) paint; pkill -f "$IDLE\$" ;;
     key)
       # KDE 는 이미 아는 항목의 키가 바뀐 것을 읽지 않는다: 없애고, 푼 것을 보고 (앱 목록을 만든 뒤 1~2초) 다시 놓는다
       rm -f "$ENTRY"; sycoca
@@ -157,22 +219,18 @@ first() {
 }
 
 undo() {
-  legacy || pkill -f -- "--class=$CLASS "
+  legacy || pkill -f -- "--class=$CLASS "   # 보통 창은 끄지 않는다: 사람이 연 것이다
   pkill -f -- '--class=deck.monitor-term '
-  if [ -e "$POCKETOP_EXT_STATE/wallpaper" ]; then
-    if ! desktop_up || [ "$(plasma "var COLOR = \"\", BEFORE = \"$(cat "$POCKETOP_EXT_STATE/wallpaper")\";
-$(cat "$POCKETOP_EXT_DIR/wallpaper.js")")" != ok ]; then
-      python3 "$POCKETOP_EXT_DIR/wallpaper-file.py" "$(cat "$POCKETOP_EXT_STATE/wallpaper")"
-    fi
-  fi
+  unpaint
   [ ! -e "$POCKETOP_EXT_STATE/paste-key" ] || "$POCKETOP_EXT_DIR/paste-key.sh" on
-  # KWin 이 적어 둔 우리 단축키의 이름. 켜져 있으면 reload.sh 가 KDE 에 청한다
-  desktop_up || ! command -v kwriteconfig6 > /dev/null || kwriteconfig6 --file kglobalshortcutsrc --group kwin --key $KEY --delete
-  rm -f "$POCKETOP_EXT_STATE/wallpaper" "$POCKETOP_EXT_STATE/paste-key" "$CONF" "$ENTRY"
+  # KWin 이 적어 둔 우리 단축키의 이름. 켜져 있으면 reload.sh 가 KDE 에 청한다. 옛 손질이 있으면 그것의 이름이다
+  legacy || desktop_up || ! command -v kwriteconfig6 > /dev/null || kwriteconfig6 --file kglobalshortcutsrc --group kwin --key $KEY --delete
+  rm -f "$POCKETOP_EXT_STATE/paste-key" "$CONF" "$ENTRY"
 }
 
 case ${1:-} in
-  run|window|toggle|setup|apply|first|undo) "$1" ;;
+  run) run "${2:-}" ;;
+  open|window|toggle|setup|apply|first|undo) "$1" ;;
   entry) entry || true ;;
-  *) echo "usage: desktop-terminal run | window | toggle | setup | apply | first | undo" >&2; exit 2 ;;
+  *) echo "usage: desktop-terminal run | open | window | toggle | setup | apply | first | undo" >&2; exit 2 ;;
 esac

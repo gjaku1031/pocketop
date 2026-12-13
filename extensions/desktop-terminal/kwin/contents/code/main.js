@@ -1,11 +1,13 @@
-// 바탕 터미널의 창 (KWin 스크립트). 앱의 옛 손질(guest/rootfs/usr/share/kwin/scripts/deck-desktop-term)에서 옮겼다.
+// 터미널의 창 (KWin 스크립트). 앱의 옛 손질(guest/rootfs/usr/share/kwin/scripts/deck-desktop-term)에서 옮겼다.
 // 바탕 터미널 = bin/desktop-terminal 이 띄우는 ghostty 창 하나 (class deck.desktop-term).
 // 옛 손질은 모양을 KWin 창 규칙(kwinrulesrc)으로 정했다. 여기서는 스크립트가 정한다: 사용자의 규칙 파일을 고치지 않고, 스크립트가 없어지면 함께 풀린다.
 //  - DeckDesktopTerm (desktop-terminal toggle): 다른 창을 내리고 바탕 터미널에 키보드를 준다.
 //    바탕 터미널이 앞이고 보이는 다른 창이 없으면, 내렸던 창을 되돌린다.
+//    바탕 터미널이 없으면 보통 창(WINDOWS)의 차례다: 앞에 있으면 내리고, 아니면 앞으로 가져온다. 여는 것은 bin/desktop-terminal 이 한다.
 // 단축키 없이 등록하고 bin/desktop-terminal 이 kglobalaccel invokeShortcut 으로 부른다: 키는 실행 항목이 쥔다 (설정에서 바꾸고, 지우면 풀린다).
 // 시험: tools/rootfs/desktop-term-test.sh (가짜 workspace 로 node 에서), starter-test.sh (진짜 KWin 에서)
 const CLASS = "deck.desktop-term";
+const WINDOWS = ["pocketop.ghostty", "com.mitchellh.ghostty"];   // 우리가 연 보통 창, 시작 메뉴에서 연 ghostty
 const FULL = 3;   // KWin 의 MaximizeFull
 
 function isTerm(w) { return (w.resourceClass || "").toLowerCase() === CLASS; }
@@ -39,9 +41,17 @@ function restore() {
     if (back.length) workspace.activeWindow = back[back.length - 1];
 }
 
+function toggleWindows() {
+    const ws = workspace.stackingOrder.filter((w) => w.normalWindow && WINDOWS.indexOf((w.resourceClass || "").toLowerCase()) >= 0);
+    if (!ws.length) return;
+    const down = ws.indexOf(workspace.activeWindow) >= 0 && !workspace.activeWindow.minimized;
+    ws.forEach((w) => { w.minimized = down; });
+    if (!down) workspace.activeWindow = ws[ws.length - 1];
+}
+
 function toggle() {
     const t = term();
-    if (!t) return;
+    if (!t) { toggleWindows(); return; }
     if (workspace.activeWindow === t && lowered.length && !visibleOthers().length) restore();
     else show(t);
 }
@@ -74,4 +84,4 @@ workspace.windowAdded.connect((w) => {
 // 스크립트를 나중에 읽었을 때 (확장을 올릴 때): 이미 떠 있는 창
 workspace.stackingOrder.forEach((w) => { if (isTerm(w)) { firstSeen = true; adopt(w); } });
 
-registerShortcut("DeckDesktopTerm", "Pocketop: show the desktop terminal, or bring the windows back", "", toggle);
+registerShortcut("DeckDesktopTerm", "Pocketop: show the terminal, or bring the windows back", "", toggle);

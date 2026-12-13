@@ -5,7 +5,8 @@
 name=pocketop-desktop-terminal main=$HOME/.local/share/kwin/scripts/pocketop-desktop-terminal/contents/code/main.js
 kwin() { timeout 10 qdbus6 org.kde.KWin "$@" 2>/dev/null; }
 kwin /Scripting org.kde.kwin.Scripting.unloadScript $name > /dev/null
-if [ "$POCKETOP_ACTION" = uninstall ] || [ "${POCKETOP_ROLLBACK:-}" = 1 ]; then
+# 앱의 옛 손질이 있으면 이 단축키는 그쪽 KWin 스크립트의 것이다: 풀면 Alt+T 가 듣지 않는다
+if { [ "$POCKETOP_ACTION" = uninstall ] || [ "${POCKETOP_ROLLBACK:-}" = 1 ]; } && [ ! -e "$HOME/.local/share/applications/deck-toggle-terminal.desktop" ]; then
   timeout 10 qdbus6 org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.unregister kwin DeckDesktopTerm > /dev/null 2>&1
 fi
 if [ -e "$main" ]; then
