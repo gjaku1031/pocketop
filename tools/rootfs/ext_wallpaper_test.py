@@ -6,10 +6,12 @@ import importlib.util
 import json
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 from unittest import mock
 
+sys.dont_write_bytecode = True   # 확장의 폴더에 무엇이 생기면 묶음 해시가 달라진다
 EXT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../extensions/wallpaper")
 
 
