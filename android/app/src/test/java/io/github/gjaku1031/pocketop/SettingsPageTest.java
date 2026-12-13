@@ -361,6 +361,14 @@ class SettingsPageTest {
         assertEquals(SettingsPage.Press.What.CRASHES, SettingsPage.press(row("crashes", values(Map.of(), false, false))).what());
     }
 
+    @Test void 크래시_보고를_켜는_자리_바로_위에_무엇을_보내는지_보인다() {
+        List<String> ids = SettingsPage.rows(SettingsPage.Group.ABOUT, values(Map.of(), false, false)).stream().map(Row::id).toList();
+        int note = ids.indexOf(SettingsPage.CRASH_NOTE);
+        assertTrue(note >= 0, ids.toString());
+        assertEquals(DeckSettings.CRASH_REPORTS, ids.get(note + 1));
+        assertTrue(row(SettingsPage.CRASH_NOTE, values(Map.of(), false, false)).label().startsWith("보내는 것: "));
+    }
+
     @Test void 설치_가이드를_다시_볼_수_있다() {
         assertEquals(SettingsPage.Press.What.GUIDE, SettingsPage.press(row("guide", values(Map.of(), false, false))).what());
     }

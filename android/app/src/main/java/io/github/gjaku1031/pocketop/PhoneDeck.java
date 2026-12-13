@@ -753,7 +753,16 @@ class PhoneDeck implements TileGrid.Listener {
         io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).notices.markRead();
     }
 
-    /** 지난 알림 페이지를 그 줄들로 새로 만든다 ({@link PhoneDeckPages} 가 줄이 바뀔 때만 부른다): 제목, 아래에 결과와 때, 오른쪽에 지우기 */
+    private void openFrom(io.github.gjaku1031.pocketop.notice.Notices.Opens to) {
+        switch (to) {
+            case CRASH_REPORTS:
+                settingsView.open(SettingsPage.Group.ABOUT, SettingsPage.CRASH_NOTE);
+                show(Page.SETTINGS);
+                break;
+        }
+    }
+
+    /** 지난 알림 페이지를 그 줄들로 새로 만든다 ({@link PhoneDeckPages} 가 줄이 바뀔 때만 부른다): 제목, 아래에 결과와 때, 오른쪽에 지우기. 여는 자리가 있는 줄은 누를 수 있다 */
     private void buildNotices(List<NoticeBoard.Row> rows) {
         noticePage.removeAllViews();
         if (rows.isEmpty()) noticePage.addView(label(io.github.gjaku1031.pocketop.text.Texts.get(R.string.notice_none), 18, TileGrid.SUB, false));
@@ -770,6 +779,11 @@ class PhoneDeck implements TileGrid.Listener {
                 words.addView(t);
             }
             line.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            if (r.past().opens() != null) {
+                SettingsView.press(act, line, TileGrid.TILE, () -> openFrom(r.past().opens()));
+                line.setPadding(0, 0, 0, 0);   // 여백은 글과 지우기가 저마다 갖고 있다
+                line.addView(label("›", 24, TileGrid.SUB, true));
+            }
             TextView remove = label("×", 24, TileGrid.SUB, true);
             remove.setGravity(Gravity.CENTER);
             remove.setContentDescription(Texts.get(R.string.notice_remove, r.title()));

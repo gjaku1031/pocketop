@@ -103,6 +103,8 @@ final class SettingsPage {
     /** 고를 것 하나 */
     record Option(String value, String label, boolean on) { }
 
+    /** 크래시 자동 보고가 무엇을 보내는지. 바로 아래가 켜는 스위치다 */
+    static final String CRASH_NOTE = "crash_note";
     private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", REPORT = "report", CRASHES = "crashes", UPDATE = "update", SKIP = "skip", EXTENSION_ADD = "extension_add",
             WIRELESS = "wireless", PAIR = "pair", PERMISSIONS = "permissions", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
             PACER_STATE = "pacesetter_state", TERMINAL_NOTE = "terminal_note", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution",
@@ -155,6 +157,7 @@ final class SettingsPage {
                 out.add(new Row(TOKEN, v.token.stored ? Kind.PICK : Kind.RUN, Texts.get(R.string.settings_token), token(v.token), Texts.get(R.string.settings_token_sub), false));
                 out.add(new Row(EXPORT, Kind.RUN, Texts.get(R.string.settings_export), null, Texts.get(R.string.settings_export_sub), false));
                 out.add(new Row(REPORT, Kind.OPEN, Texts.get(R.string.settings_report), null, Texts.get(R.string.settings_report_sub), false));
+                out.add(new Row(CRASH_NOTE, Kind.NOTE, Texts.get(R.string.crash_notice), null, null, false));
                 out.add(new Row(DeckSettings.CRASH_REPORTS, Kind.SWITCH, Texts.get(R.string.setting_crash_reports), null, Texts.get(R.string.setting_crash_reports_sub), Boolean.TRUE.equals(v.stored.get(DeckSettings.CRASH_REPORTS))));
                 out.add(new Row(CRASHES, Kind.OPEN, Texts.get(R.string.crashes_title), null, Texts.get(R.string.crashes_sub), false));
                 out.add(new Row(LICENSES, Kind.OPEN, Texts.get(R.string.settings_licenses), null, null, false));

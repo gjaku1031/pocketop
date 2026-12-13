@@ -160,6 +160,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 - 보내는 것은 메인 프로세스의 스레드 하나(`deck-crash`)다. 앱이 뜰 때와 한 시간마다 본다. 동의(`DeckSettings.CRASH_REPORTS`)가 꺼져 있으면 남은 것을 지운다.
 - 장부(`files/crash/state.json`)에 하루 한도와 보낸 보고의 번호가 있다. 화면은 `CrashPage`.
+- 쓰던 사람에게는 `CrashAsk` 가 지난 알림에 한 번 넣는다. 넣었다는 표시는 `files/crash/asked`.
 
 ## 게스트 우분투
 

@@ -287,6 +287,9 @@ public final class DeckSettings {
     /** {@link #CRASH_REPORTS}. 아무 스레드에서 */
     public static boolean crashReports(Context c) { return c.getSharedPreferences("deck", Context.MODE_PRIVATE).getBoolean(CRASH_REPORTS, false); }
 
+    /** 사람이 보낼지 말지를 고른 적이 있다 */
+    public static boolean crashReportsAnswered(Context c) { return c.getSharedPreferences("deck", Context.MODE_PRIVATE).contains(CRASH_REPORTS); }
+
     /** 화면에서 사람이 답했다. 저장한 뒤 {@link SettingEffects#changed} 를 부르는 것은 부른 쪽의 몫이다 */
     public static void setCrashReports(Context c, boolean on) { c.getSharedPreferences("deck", Context.MODE_PRIVATE).edit().putBoolean(CRASH_REPORTS, on).apply(); }
 

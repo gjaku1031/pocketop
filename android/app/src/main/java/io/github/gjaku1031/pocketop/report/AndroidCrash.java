@@ -12,7 +12,9 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
+import io.github.gjaku1031.pocketop.notice.AndroidNotices;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.setup.Guide;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.ByteArrayOutputStream;
@@ -93,11 +95,26 @@ public final class AndroidCrash {
     public synchronized void start() {
         if (started) return;
         started = true;
+        worker.execute(this::ask);
         worker.scheduleWithFixedDelay(this::look, 0, EVERY_MIN, TimeUnit.MINUTES);
     }
 
     /** 동의가 바뀌었다 */
-    public void changed() { worker.execute(this::look); }
+    public void changed() {
+        worker.execute(this::ask);
+        worker.execute(this::look);
+    }
+
+    private void ask() {
+        try {
+            new CrashAsk(new File(dir(app), "asked"), AndroidNotices.of(app).notices, new CrashAsk.Port() {
+                @Override public boolean answered() { return DeckSettings.crashReportsAnswered(app); }
+                @Override public boolean guided() { return Guide.of(app).pending(); }
+            }).look();
+        } catch (IOException e) {
+            Log.w(AndroidReport.TAG, "크래시 보고의 동의를 알리지 못함", e);
+        }
+    }
 
     private void look() {
         try {

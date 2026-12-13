@@ -6,6 +6,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -67,6 +68,20 @@ final class SettingsView {
         listScroll.scrollTo(0, 0);
     }
 
+    /** 그 묶음을 그 줄부터 보이게 편다. 화면에 놓인 뒤라야 줄의 자리를 안다 */
+    void open(Group g, String id) {
+        open(g);
+        listScroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                if (!listScroll.isShown()) return true;
+                listScroll.getViewTreeObserver().removeOnPreDrawListener(this);
+                View at = rows.find(id);
+                if (at != null) listScroll.scrollTo(0, at.getTop());
+                return true;
+            }
+        });
+    }
+
     /** 이 값으로 그린다 */
     void show(SettingsPage.Values v) {
         values = v;
@@ -113,6 +128,12 @@ final class SettingsView {
                 }
             }
             shown = rows;
+        }
+
+        /** 그 줄의 뷰. 없으면 null */
+        View find(String id) {
+            for (int i = 0; i < shown.size(); i++) if (shown.get(i).id().equals(id)) return cells.get(i).root;
+            return null;
         }
 
         private static boolean same(List<Row> a, List<Row> b) {
