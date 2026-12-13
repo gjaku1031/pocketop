@@ -26,7 +26,7 @@ public final class Report {
     /** 보고의 모든 줄 */
     public List<String> lines() { return lines; }
 
-    /** 묶음 하나에 담는 글의 상한. 넘으면 오래된 앞쪽을 자르고 자른 줄 수를 적는다 */
+    /** 묶음 하나에 담는 글의 상한. 넘으면 오래된 10초 줄({@link LogPick#periodic})부터, 그래도 넘으면 오래된 앞쪽을 빼고 뺀 줄 수를 적는다 */
     static final int SECTION_CHARS = 200 << 10;
     /** 한 줄의 상한 */
     static final int LINE_CHARS = 600;
@@ -42,6 +42,9 @@ public final class Report {
             out.add("");
             out.add("== " + redactor.clean(s.title) + " ==");
             List<String> kept = clean(s.lines, redactor);
+            int before = kept.size();
+            kept = thin(kept);
+            if (kept.size() < before) out.add(Texts.get(R.string.report_thinned, before - kept.size()));
             int from = kept.size(), chars = 0;
             while (from > 0 && (chars += kept.get(from - 1).length() + 1) <= SECTION_CHARS) from--;
             if (from > 0) out.add(Texts.get(R.string.report_cut, from));
@@ -49,6 +52,18 @@ public final class Report {
             out.addAll(kept.subList(from, kept.size()));
         }
         return new Report(String.join("\n", head), List.copyOf(out));
+    }
+
+    /** 상한을 넘는 만큼 오래된 10초 줄을 뺀다: 그 줄이 묶음을 다 채워 정작 일이 일어난 줄이 밀려나지 않게 */
+    private static List<String> thin(List<String> lines) {
+        int over = -SECTION_CHARS;
+        for (String l : lines) over += l.length() + 1;
+        List<String> out = new ArrayList<>();
+        for (String l : lines) {
+            if (over > 0 && LogPick.periodic(l)) over -= l.length() + 1;
+            else out.add(l);
+        }
+        return out;
     }
 
     /** 자르기는 가린 뒤에 한다: 먼저 자르면 값의 앞부분만 남아 꼴을 알아보지 못한다 */

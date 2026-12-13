@@ -74,7 +74,8 @@ public final class AndroidReport {
         s.add(new Report.Section(Texts.get(R.string.report_extension_log), GuestLogs.scripts(home, ext)));
         List<String> deep = DeepDiagnosis.of(app).collected();
         if (!deep.isEmpty()) s.add(new Report.Section(Texts.get(R.string.report_deep), deep));
-        String head = "Pocketop " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ", " + BuildConfig.BUILD_TYPE + ")\n" + Capabilities.of(app).report();
+        // 판 번호는 여섯 자리라 그냥 적으면 페어링 코드로 보고 지운다
+        String head = "Pocketop " + BuildConfig.VERSION_NAME + " (build-" + BuildConfig.VERSION_CODE + ", " + BuildConfig.BUILD_TYPE + ")\n" + Capabilities.of(app).report();
         return Report.of(head, s, redactor(app));
     }
 

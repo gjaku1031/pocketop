@@ -24,6 +24,7 @@
 #include "xdg-shell-server-protocol.h"
 #include "linux-dmabuf-v1-server-protocol.h"
 #include "monitor_pace.h" /* Deck: 모니터 박자 (#13, ADR-0019) */
+#include "masked_title.h" /* Deck: 로그의 창 제목을 두른다 (#29) */
 #include "pace_record.h" /* Deck: 박자 원시 기록에 내용 길의 시각을 더한다 (Pocketop #99) */
 #include "sc_layer.h"
 #include "ahb_swapchain.h"
@@ -772,7 +773,11 @@ static void describe(const struct surface *s, char *out, size_t size) {
     const struct surface *w = s;
     while (w->parent) w = w->parent;
     const char *prog = client_name(wl_resource_get_client(w->resource));
-    if (w->title && *w->title) snprintf(out, size, "\"%s\" (%s)", w->title, prog);
+    if (w->title && *w->title) {
+        char title[MASKED_TITLE_SIZE];
+        masked_title(w->title, title); /* Deck: 문제 보고에 제목이 실리지 않게 (#29, ADR-0047) */
+        snprintf(out, size, "\"%s\" (%s)", title, prog);
+    }
     else if (w->role == ROLE_DESKTOP) snprintf(out, size, "the desktop (%s)", prog);
     else snprintf(out, size, "window %#x (%s)", w->hwnd, prog);
 }

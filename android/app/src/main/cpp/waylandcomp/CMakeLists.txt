@@ -47,9 +47,10 @@ add_library(droiddeckwayland SHARED
         ../deckpace/monitor_clock.c
         ../deckpace/monitor_pace.c
         ../deckpace/pace_record.c
+        ../deckpace/masked_title.c # Deck: 로그의 창 제목 (#29)
 )
 # Deck: 우리 코드만 경고를 에러로 (ADR-0012 관문 2)
-set_source_files_properties(../deckpace/monitor_clock.c ../deckpace/monitor_pace.c ../deckpace/pace_record.c
+set_source_files_properties(../deckpace/monitor_clock.c ../deckpace/monitor_pace.c ../deckpace/pace_record.c ../deckpace/masked_title.c
         PROPERTIES COMPILE_OPTIONS "-Werror")
 target_compile_options(droiddeckwayland PRIVATE
         $<$<COMPILE_LANGUAGE:C>:-Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers>)

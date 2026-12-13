@@ -42,6 +42,11 @@ public final class Redactor {
     /** 삼성의 일련번호 */
     private static final Pattern SAMSUNG_SERIAL = Pattern.compile("\\bR(?=[0-9A-Z]*\\d)[0-9A-Z]{10}\\b");
 
+    /**
+     * SurfaceFlinger 의 화면 번호 (64비트 10진). 모니터의 모델에서 나온 값이라 그 모니터에 붙어 다닌다. 로그의 시각(부팅 뒤 나노초)은 16자리 아래다
+     */
+    private static final Pattern DISPLAY_ID = Pattern.compile("(?<![\\w.])\\d{17,20}(?!\\w|\\.\\d)");
+
     private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[A-Za-z][\\w.-]*");
     private static final Pattern PHONE = Pattern.compile("(?<![\\w.])(?:\\+\\d{1,3}[ -]?\\d{1,2}|01\\d)[ -]?\\d{3,4}[ -]?\\d{4}(?!\\d)");
     private static final Pattern URL = Pattern.compile("(?i)\\b([a-z][a-z0-9+.-]*://)([^\\s\"'<>/?#]+)([^\\s\"'<>]*)");
@@ -110,8 +115,23 @@ public final class Redactor {
         s = MAC.matcher(s).replaceAll(ADDRESS);
         s = IPV6.matcher(IPV4.matcher(s).replaceAll(ADDRESS)).replaceAll(ADDRESS);
         s = hosts(s);
+        s = displays(s);
         s = SIX_DIGITS.matcher(s).replaceAll(HIDDEN);
         return KEY.matcher(s).replaceAll(HIDDEN);
+    }
+
+    /**
+     * 같은 화면인지 서로 견줄 수 있게 짧은 이름을 준다. 나온 차례로 세지 않는다: 깊은 진단은 다른 때에 가려 파일로 남아 차례가 어긋난다.
+     * 네 자리만 남겨 원래 번호로 되돌릴 수 없다
+     */
+    private static String displays(String s) {
+        Matcher m = DISPLAY_ID.matcher(s);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            int h = m.group().hashCode();
+            m.appendReplacement(out, String.format(Locale.ROOT, "<화면 %04x>", (h ^ h >>> 16) & 0xffff));
+        }
+        return m.appendTail(out).toString();
     }
 
     private static String exception(String s) {

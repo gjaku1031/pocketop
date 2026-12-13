@@ -1389,6 +1389,7 @@
     <string name="report_not_saved">Couldn’t save the report</string>
     <string name="report_not_shared">There is no app to share the report with</string>
     <string name="report_cut">(%1$d earlier lines left out)</string>
+    <string name="report_thinned">(%1$d older 10-second lines left out)</string>
     <string name="report_nothing">(nothing)</string>
     <string name="report_other_value">(another value)</string>
     <string name="report_crash">Times the app stopped</string>

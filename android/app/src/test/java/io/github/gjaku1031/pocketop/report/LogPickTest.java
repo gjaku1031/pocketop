@@ -9,6 +9,13 @@ import org.junit.jupiter.api.Test;
 
 /** 보고에 어느 줄이 들어가는지 (#29): 적힌 것만 */
 class LogPickTest {
+    @Test void 십초마다_적는_줄을_안다() {
+        assertTrue(LogPick.periodic("12-13 08:40:37.775 26501 26565 I DroidDeckWayland: [pace] 최근 10초: 폰 박자 8.3212 ms"));
+        assertTrue(LogPick.periodic("12-13 08:40:59.204 32064 32119 I DroidDeckWayland: [stats] last 10 s: 37 frames on screen"));
+        assertFalse(LogPick.periodic("12-13 08:40:59.204 32064 32119 I DroidDeckWayland: [layer] display buffers: pid 7 renders"));
+        assertFalse(LogPick.periodic("12-13 08:40:59.204 32064 32119 I DeckGui : 최근 10초: 다른 태그"));
+    }
+
     private static String line(String tag, String text) { return "12-13 10:20:30.123  1234  1250 I " + tag + ": " + text; }
 
     @Test

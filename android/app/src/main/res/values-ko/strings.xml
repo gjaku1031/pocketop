@@ -1389,6 +1389,7 @@
     <string name="report_not_saved">보고를 저장하지 못했어요</string>
     <string name="report_not_shared">보고를 공유할 앱이 없어요</string>
     <string name="report_cut">(앞의 %1$d줄은 길어서 뺐어요)</string>
+    <string name="report_thinned">(10초마다 적는 줄 %1$d개는 길어서 뺐어요)</string>
     <string name="report_nothing">(없음)</string>
     <string name="report_other_value">(다른 값)</string>
     <string name="report_crash">앱이 꺼진 기록</string>

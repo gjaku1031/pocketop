@@ -2,6 +2,8 @@ package io.github.gjaku1031.pocketop.report;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -84,10 +86,30 @@ class RedactorTest {
             "java.lang.NullPointerException: Attempt to invoke virtual method 'int android.view.Display.getDisplayId()' on a null object reference",
             "file:///usr/share/plasma/shells/org.kde.plasma.desktop/contents/views/Panel.qml:12: TypeError",
             "받음 base.tar 123456 B",
+            "Pocketop 0.1.0-dev.498217+7d57d5c (build-498217, release)",
+            "dequeueTime=1234567890123456 Vsync Time 12345678901234",
             "#00 pc 00000000000abcde  /data/app/lib/arm64/libwaylandcomp.so (std::terminate()+12)",
             "vendor.display.config@2.0::IDisplayConfig",
     })
     void 진단할_글은_그대로(String line) { assertEquals(line, r.clean(line)); }
+
+    /** 번호는 지어낸 것이다 */
+    @Test
+    void 화면_번호는_지우되_같은_화면인지는_보인다() {
+        String a = "4600000000000000001", b = "4600000000000000002";
+        String one = r.clean("Display " + a + " HWC layers:"), name = one.substring(8, one.indexOf('>') + 1);
+        assertTrue(name.matches("<화면 [0-9a-f]{4}>"), one);
+        for (String l : List.of("외부 화면: FAKE OLED (%s) · 120Hz", "VSyncState={displayId=%s, count=2}", "uniqueName local:%s, 켜짐", "Display %s: active"))
+            assertEquals(l.formatted(name), new Redactor(List.of()).clean(l.formatted(a)), "다른 때에 가려도 이름이 같다");
+        assertNotEquals(one, r.clean("Display " + b + " HWC layers:"));
+        assertEquals(one, r.clean(one), "두 번 가려도 그대로다");
+    }
+
+    /** 컴포지터가 두른 창 제목 (cpp/deckpace/masked_title.c) */
+    @Test
+    void 창_제목은_지운다() {
+        assertEquals("I DroidDeckWayland: [window] opened \"<가림>\" (kate) 800x600", r.clean("I DroidDeckWayland: [window] opened \"⟦지어낸 글.txt⟧\" (kate) 800x600"));
+    }
 
     @Test
     void 예외의_errno_는_남는다() {

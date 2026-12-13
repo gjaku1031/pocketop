@@ -39,6 +39,21 @@ class ReportTest {
         assertTrue(r.lines().contains("끝줄"));
     }
 
+    @Test void 넘치면_10초_줄부터_뺀다() {
+        String every = "12-13 08:40:37.775  1 2 I DroidDeckWayland: [pace] 최근 10초: " + "y".repeat(400), event = "12-13 08:40:37.775  1 2 I DeckGui : 일 ";
+        List<String> log = new java.util.ArrayList<>();
+        for (int n = 0; n < 1000; n++) {
+            log.add(every + n);
+            if (n % 100 == 0) log.add(event + n);
+        }
+        List<String> r = Report.of("p", List.of(new Report.Section("s", log)), redactor).lines();
+        assertTrue(String.join("\n", r).length() < Report.SECTION_CHARS + 2000);
+        for (int n = 0; n < 1000; n += 100) assertTrue(r.contains(event + n), "일이 일어난 줄은 남는다: " + n);
+        assertTrue(r.contains(every + 999) && !r.contains(every + 0), "10초 줄은 새것이 남는다");
+        assertTrue(r.stream().filter(l -> l.startsWith(every)).count() > 300, "넘치는 만큼만 뺀다");
+        assertEquals(List.of(every + 1), Report.of("p", List.of(new Report.Section("s", List.of(every + 1))), redactor).lines().subList(3, 4), "넘치지 않으면 그대로");
+    }
+
     @Test void 설정은_표에_있는_값만() {
         List<String> s = Report.settings(Map.of(DeckSettings.MONITOR_HZ, "144", DeckSettings.MIC_DEVICE, "7:지어낸 이어폰", "machines", "지어낸 머신",
                 DeckSettings.TERM_THEMES, "지어낸 테마"));

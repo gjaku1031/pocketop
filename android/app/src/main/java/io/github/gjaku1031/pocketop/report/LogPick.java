@@ -103,6 +103,12 @@ public final class LogPick {
     @NotShown("기록의 줄머리")
     private static final Pattern STREAM = Pattern.compile("^\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3} [IWE] (?:나빠짐|스트림 길): ");
 
+    /** 컴포지터가 10초마다 적는 셈 (compositor.c, deckpace). 앱 로그의 거의 다를 차지한다 */
+    static boolean periodic(String line) { return PERIODIC.matcher(line).find(); }
+
+    @NotShown("기록의 줄머리")
+    private static final Pattern PERIODIC = Pattern.compile("DroidDeckWayland\\s*: \\[[\\w-]+\\] (?:last 10 s|최근 10초):");
+
     /** 컴포지터 로그 */
     static boolean compositor(String line) { return !PERSONAL.matcher(line).find(); }
 }

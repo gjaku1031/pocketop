@@ -58,6 +58,7 @@ final class ReportPage {
 
     private TextView button(Runnable r) {
         TextView t = SettingsView.text(act, "", 17, TileGrid.TEXT, true);
+        t.setGravity(android.view.Gravity.CENTER_VERTICAL);
         SettingsView.press(act, t, TileGrid.TILE, r);
         return t;
     }
