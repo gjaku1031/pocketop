@@ -1290,8 +1290,6 @@
     <string name="settings_ubuntu_cut">Interrupted — tap to resume</string>
     <string name="settings_ubuntu_desktop_sub">Downloads about 1.1 GB, about 3 minutes on a fast network</string>
     <string name="settings_ubuntu_desktop_remove_sub">Home and packages you installed are kept</string>
-    <string name="settings_ubuntu_chrome_on">Installed</string>
-    <string name="settings_ubuntu_chrome_sub">From Google, after you accept the terms</string>
     <string name="settings_ubuntu_backup">Back up</string>
     <string name="settings_ubuntu_backup_sub">Ubuntu and app settings in one encrypted file. The desktop closes meanwhile</string>
     <string name="settings_ubuntu_restore">Restore</string>

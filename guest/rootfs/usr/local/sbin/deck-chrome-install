@@ -1,6 +1,6 @@
 #!/bin/bash
 # Deck: Google Chrome 을 사용자가 직접 설치한다 (#230). usage: deck-chrome-install [--agreed]
-# --agreed: 앱이 폰 모달에서 약관을 보이고 동의를 받은 뒤 부른다 (설정 › 우분투, #17). 터미널에서는 여기서 묻는다.
+# --agreed: 앱이 폰 모달에서 약관을 보이고 동의를 받은 뒤 부른다 (명령 chrome_install). 터미널에서는 여기서 묻는다.
 # 앱은 Chrome 을 받아 주지 않는다 — Chrome 은 Google 의 약관에 동의한 사람이
 # Google 에서 직접 받는 프로그램이라, 약관을 보여 주고 사용자가 '예' 를 친 뒤에만 Google 서버에서 받는다.
 # 설치하면 Chrome 의 패키지가 Google 의 apt 저장소(/etc/apt/sources.list.d/google-chrome.sources)를 스스로 더해, 그 뒤로는 apt upgrade 로 올라간다.

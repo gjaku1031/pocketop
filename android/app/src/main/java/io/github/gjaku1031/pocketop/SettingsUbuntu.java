@@ -27,14 +27,14 @@ final class SettingsUbuntu {
      * @param lastBackup  "3일 전"
      * @param later       종료할 때 하기로 한 명령 (없으면 null)
      */
-    record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable, boolean chrome,
+    record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                   String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later) {
-        static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, false, null, false, null, null, "", null);
+        static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, null, false, null, null, "", null);
     }
 
     static final String REFRESH = "ubuntu_refresh", RESTORE = "backup_import";
     private static final String DOING = "ubuntu_doing", FAILED = "ubuntu_failed", STATE = "ubuntu_state", DESKTOP = "ubuntu_desktop_install",
-            DESKTOP_REMOVE = "ubuntu_desktop_remove", CHROME = "chrome_install", BACKUP = "backup_export", REPLACE = "ubuntu_replace",
+            DESKTOP_REMOVE = "ubuntu_desktop_remove", BACKUP = "backup_export", REPLACE = "ubuntu_replace",
             STOP = "ubuntu_replace_stop", INSTALL = "ubuntu_install", SIZE = "ubuntu_size";
 
     static List<Row> rows(Ubuntu u) {
@@ -52,10 +52,6 @@ final class SettingsUbuntu {
                 out.add(new Row(DESKTOP, Kind.RUN, Texts.get(R.string.ubuntu_desktop_title), u.desktop ? Texts.get(R.string.settings_ubuntu_cut) : null, Texts.get(R.string.settings_ubuntu_desktop_sub), false));
             if (u.desktopDone || u.desktopRemovable)
                 out.add(new Row(DESKTOP_REMOVE, Kind.RUN, Texts.get(R.string.ubuntu_desktop_remove_title), null, Texts.get(R.string.settings_ubuntu_desktop_remove_sub), false));
-            // 데스크탑이 없으면 누를 수 없고 까닭만 보인다
-            if (u.chrome) out.add(new Row(CHROME, Kind.INFO, "Chrome", Texts.get(R.string.settings_ubuntu_chrome_on), null, false));
-            else out.add(new Row(CHROME, u.desktopDone ? Kind.RUN : Kind.INFO, Texts.get(R.string.chrome_install_title), null,
-                    Texts.get(u.desktopDone ? R.string.settings_ubuntu_chrome_sub : R.string.chrome_needs_desktop), false));
         }
         out.add(new Row(BACKUP, Kind.RUN, Texts.get(R.string.settings_ubuntu_backup), Texts.get(R.string.ubuntu_last_backup, u.lastBackup), Texts.get(R.string.settings_ubuntu_backup_sub), false));
         out.add(new Row(RESTORE, Kind.RUN, Texts.get(R.string.settings_ubuntu_restore), later(u, RESTORE, null), Texts.get(R.string.settings_ubuntu_restore_sub), false));
@@ -74,7 +70,6 @@ final class SettingsUbuntu {
             case BACKUP: return Press.of(Press.What.BACKUP);
             case RESTORE: return Press.of(Press.What.RESTORE);
             case DESKTOP: case DESKTOP_REMOVE: case STOP: return Press.command(r.id(), Map.of());
-            case CHROME: return r.kind() == Kind.RUN ? Press.command(CHROME, Map.of()) : Press.of(Press.What.NONE);
             case INSTALL: return choose("true");
             default: return null;
         }
