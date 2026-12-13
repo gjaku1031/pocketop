@@ -111,7 +111,8 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
                 if (pointer && !root.hasPointerCapture()) root.requestPointerCapture();
             });
         }
-        @Override public void releasePointer() { root.releasePointerCapture(); }
+        /** 잡은 것은 뷰가 아니라 창이다. 폰 터미널이 열려 있으면 root 는 창에서 떨어져 있어 root 로는 놓지 못한다 (pocketop #162) */
+        @Override public void releasePointer() { getWindow().getDecorView().releasePointerCapture(); }
         @Override public void stopCircle(@NotShown("로그") String why) { mouse.stopCircle(why); }
         @Override public void flushText() { guiText.flush(); }
         @Override public void updateCursor() { mouse.updateCursor(); }
@@ -913,6 +914,15 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
 
     /** 폰 화면을 만진 뒤: 포커스가 다른 뷰로 가면 잡은 마우스 이벤트가 그 뷰로 가서 사라진다 → root 로 되돌린다 */
     void recapture() { capture.touched(); }
+
+    /**
+     * 잡은 마우스의 사건을 받은 뷰가 없으면 여기서 버린다 (pocketop #162, F-162): 안드로이드 14 까지는 남은 이동을 화살표 키로, 버튼을
+     * 가운데 키로 바꿔 넣어 폰 터미널의 셸이나 모니터 앱에 글자로 들어간다. 마우스를 놓으라고 한 뒤 늦게 온 사건도 여기로 온다
+     */
+    @Override
+    public boolean onTrackballEvent(android.view.MotionEvent e) {
+        return e.isFromSource(android.view.InputDevice.SOURCE_MOUSE_RELATIVE) || super.onTrackballEvent(e);
+    }
 
     void requestCapture() {
         root.post(() -> { root.requestFocus(); unbufferMouse(); root.requestPointerCapture(); });

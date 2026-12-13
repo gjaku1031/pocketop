@@ -97,7 +97,7 @@ final class InputCapture {
     /** 키 갈래 세기 (#391) 의 시각 (uptime ms) */
     private final java.util.function.LongSupplier clock;
     private boolean mouse = true, keyboard = true;
-    /** 폰 터미널이 열려 있음 (#101): 키는 모두 그쪽, 마우스 잡기는 닫을 때 되돌린다 */
+    /** 폰 터미널이 열려 있음 (#101): 키는 모두 그쪽, 마우스는 폰의 것이라 포인터를 잡지 않고 닫을 때 되돌린다 (pocketop #162) */
     private boolean phoneTerminal;
     /** 모니터 앱을 바꾼 단축키의 글자 키(Q)가 아직 눌려 있으면 그 키 번호, 아니면 KEYCODE_UNKNOWN (#85) */
     private int switchKey = KeyEvent.KEYCODE_UNKNOWN;
@@ -154,7 +154,7 @@ final class InputCapture {
         if (mouse) shell.lift(InputWire.MOUSE);
         mouse = !mouse;
         Log.i(TAG, "마우스 잡기 " + (mouse ? "켬" : "끔") + " (" + why.label + ")");
-        if (mouse) host.capturePointer();
+        if (mouse) capturePointer();
         else {
             host.stopCircle("마우스 잡기 끔");
             host.releasePointer();
@@ -213,7 +213,7 @@ final class InputCapture {
     /** 창 포커스가 바뀌었다 */
     void focus(boolean has) {
         if (has) {
-            if (mouse) host.capturePointer();
+            if (mouse) capturePointer();
             if (keyboard) keys.set(true);
         } else {
             if (!relayHolds) apps.releaseInput();   // 상주가 키보드를 쥐고 있으면 그대로 ({@link #paused} 와 같은 까닭)
@@ -222,10 +222,13 @@ final class InputCapture {
     }
 
     /** 폰 화면을 만진 뒤: 포커스가 다른 뷰로 가면 잡은 마우스 이벤트가 그 뷰로 가서 사라진다 → root 로 되돌린다 */
-    void touched() { host.refocus(mouse); }
+    void touched() { if (!phoneTerminal) host.refocus(mouse); }
 
     /** 모니터 화면을 새로 띄웠다: 마우스를 잡고 있으면 포인터를 다시 잡는다 */
-    void monitorShown() { if (mouse) host.capturePointer(); }
+    void monitorShown() { if (mouse) capturePointer(); }
+
+    /** 포인터를 잡는다. 폰 터미널이 열려 있으면 두었다가 닫을 때 잡는다 */
+    private void capturePointer() { if (!phoneTerminal) host.capturePointer(); }
 
     /** 모니터 화면이 떠 있는지가 바뀌었다 (띄우려 한 뒤와 닫은 뒤): 셸 길은 모니터 화면이 있을 때만 쥔다 */
     void monitor(boolean shown) {
@@ -236,13 +239,17 @@ final class InputCapture {
 
     /**
      * 폰 터미널이 열리거나 닫혔다 (#101 × #85): 열려 있는 동안 키·마우스는 폰 터미널 것이라 앱에 눌러 둔 것을 뗀다.
-     * 닫으면 마우스 잡기만 되돌린다 (폰 터미널 동안 풀린 포인터 캡처). 키보드 잡기·키 잡기는 그대로다
+     * 포인터 캡처는 창의 것이라 화면을 바꿔도 남으므로 열 때 푼다 (pocketop #162). 닫으면 마우스를 잡고 있었을 때만 다시 잡는다.
+     * 마우스 잡기(사용자가 고른 것)·키보드 잡기·키 잡기는 그대로다
      */
     void phoneTerminal(boolean open) {
         // 열기 전에: 셸 길로 눌러 둔 것의 뗌이 폰 터미널이 아니라 모니터 앱에 닿게
         if (open) shell.lift(InputWire.KEYBOARD | InputWire.MOUSE);
         phoneTerminal = open;
-        if (!open && mouse) host.capturePointer();
+        if (mouse) {
+            if (open) host.releasePointer();
+            else host.capturePointer();
+        }
         apps.releaseInput();
         tellShell();
     }

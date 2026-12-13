@@ -469,6 +469,13 @@
 - 대처: 글이 줄고 줄은 줄지 않게 자리를 나눈다 (`notice/SecretCard`). 바깥과 카드는 `setFocusable(false)`, 포커스가 어디 있든 글은 입력칸으로 보낸다 (`ModalRule.secretKey`).
 - 화면 키보드와 함께 뜨는 창을 새로 만들 때도 같다: 입력칸이 눌려 0 이 될 수 있는지, 바깥이 포커스를 받는지 본다.
 
+<a id="f-162"></a>
+### F-162. 폰 터미널에서 마우스를 움직이면 셸에 화살표 키가 들어간다
+- 증상 (Galaxy Note20 Ultra, Android 13): 폰 터미널에서 외부 마우스를 움직이면 `^[[C`·`^[[B` 가 쏟아진다. `dumpsys input` 의 Pointer Capture 는 켜져 있다.
+- 원인: 포인터 캡처는 뷰가 아니라 창의 것이라 `setContentView` 로 화면을 바꿔도 남는다. 새 화면에 받는 뷰가 없으면 안드로이드는 잡힌 마우스를 트랙볼로 보고 이동을 화살표 키로, 버튼을 가운데 키(`DPAD_CENTER`)로 바꾼다 (AOSP `ViewRootImpl` 의 `SyntheticInputStage`). 안드로이드 15 부터는 바꾸지 않는다: 글자는 안 들어가지만 마우스가 아무 데도 듣지 않는다.
+- 대처: 폰 터미널을 열 때 캡처를 풀고 닫을 때 다시 잡는다 (`InputCapture.phoneTerminal`). 떨어진 뷰의 `releasePointerCapture` 는 아무 일도 하지 않으므로 창의 decor view 로 푼다. 받은 뷰가 없는 사건은 `DeckActivity.onTrackballEvent` 가 버린다.
+- `DeckActivity` 의 화면을 통째로 바꾸는 것을 새로 만들면 같이 본다. Activity 나 포커스를 받는 창이 따로 뜨면 안드로이드가 캡처를 푼다.
+
 ## 소리·카메라·클립보드
 
 <a id="f-43"></a>

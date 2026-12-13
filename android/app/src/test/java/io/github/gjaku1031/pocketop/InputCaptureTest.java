@@ -87,7 +87,7 @@ class InputCaptureTest {
 
     @Test void 폰_터미널을_닫으면_마우스만_되돌린다() {
         capture.phoneTerminal(true);
-        assertEquals(List.of("release"), log, "열면 모니터 앱에 눌러 둔 것을 뗀다");
+        assertEquals(List.of("pointer off", "release"), log, "열면 포인터를 풀고 모니터 앱에 눌러 둔 것을 뗀다");
         log.clear();
         capture.paused();
         capture.resumed();
@@ -96,6 +96,26 @@ class InputCaptureTest {
         capture.phoneTerminal(false);
         assertEquals(List.of("pointer", "release"), log, "닫으면 포인터 캡처만 되돌린다: 키 잡기·키보드 잡기는 그대로");
         assertTrue(capture.mouse() && capture.keyboard());
+    }
+
+    /** 캡처가 남거나 다시 잡히면 마우스 이동이 셸에 화살표 키로 들어간다 (pocketop #162) */
+    @Test void 폰_터미널이_열려_있는_동안은_무슨_일이_있어도_포인터를_잡지_않는다() {
+        capture.phoneTerminal(true);
+        log.clear();
+        capture.touched();        // 폰 터미널 타일을 누른 뒤
+        capture.focus(false);     // 비밀값 창이나 글 창이 위에 떴다 닫힘
+        capture.focus(true);
+        capture.monitorShown();   // 모니터를 꽂음
+        capture.toggleMouse(InputCapture.Cause.SHORTCUT);
+        capture.toggleMouse(InputCapture.Cause.SHORTCUT);
+        assertFalse(log.contains("pointer") || log.contains("refocus pointer") || log.contains("refocus"), log.toString());
+        assertTrue(log.contains("keys on"), "키 잡기는 전처럼 되돌린다");
+        log.clear();
+        capture.phoneTerminal(false);
+        assertEquals(List.of("pointer", "release"), log, "닫으면 마우스가 모니터로 돌아간다");
+        log.clear();
+        capture.touched();
+        assertEquals(List.of("refocus pointer"), log);
     }
 
     @Test void 마우스를_놓은_채_폰_터미널을_닫으면_포인터를_잡지_않는다() {
@@ -361,7 +381,7 @@ class InputCaptureTest {
         shellOn();
         log.clear();
         capture.phoneTerminal(true);
-        assertEquals(List.of("lift " + (KEYBOARD | MOUSE), "release", "want 0"), log);
+        assertEquals(List.of("lift " + (KEYBOARD | MOUSE), "pointer off", "release", "want 0"), log);
         log.clear();
         capture.phoneTerminal(false);
         assertEquals(List.of("pointer", "release", "want " + (KEYBOARD | MOUSE)), log);
