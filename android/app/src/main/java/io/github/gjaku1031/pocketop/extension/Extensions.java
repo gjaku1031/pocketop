@@ -269,7 +269,7 @@ public final class Extensions {
             try {
                 return task.run();
             } finally {
-                follow();
+                try { follow(); } catch (IOException e) { Log.w(TAG, "폰의 확장 장부를 고치지 못함", e); }   // 하던 일은 된 것이다. 다음 일이 시작할 때 다시 맞춘다
             }
         } catch (BadManifestException e) {
             Log.w(TAG, "묶음이 규격에 맞지 않음", e);
@@ -495,6 +495,7 @@ public final class Extensions {
     }
 
     private Removal plan(String id) throws IOException, InterruptedException {
+        if (port.device().ubuntu() == Fit.Ubuntu.NONE) throw new ShownFailure(Texts.get(R.string.ext_fit_ubuntu));   // settle 과 같은 까닭
         GuestEngine.Answer a = steady("plan-uninstall", id);
         if (a.end() != GuestEngine.End.DONE) throw new ShownFailure(a.end() == GuestEngine.End.LOST ? Texts.get(R.string.ext_why_lost)
                 : a.end() == GuestEngine.End.BUSY ? Texts.get(R.string.ext_why_busy) : EngineText.reason(a.error()));
@@ -582,11 +583,11 @@ public final class Extensions {
         return phone.restored() || !Records.settled(port.guestRoot()) && !(records.isEmpty() && phone.read().isEmpty());
     }
 
-    /** 폰의 장부를 게스트의 기록에 맞춘다. 실패해도 하던 일은 된 것이다 */
-    private void follow() {
+    /** 폰의 장부를 게스트의 기록에 맞춘다. 우분투가 없으면 아직 맞출 것이 없다 */
+    private void follow() throws IOException {
         if (port.device().ubuntu() == Fit.Ubuntu.NONE) return;
         Map<String, Records.Entry> records = Records.read(port.guestHome());
-        try { phone.follow(records, fresh(records), this::placed); } catch (IOException e) { Log.w(TAG, "폰의 확장 장부를 고치지 못함", e); }
+        phone.follow(records, fresh(records), this::placed);
     }
 
     private boolean lost(String id) {
@@ -628,6 +629,8 @@ public final class Extensions {
         /** 데스크탑을 기다리는 것 · 다시 깔 수 없는 것 */
         private final Set<String> waiting = new HashSet<>(), bad = new HashSet<>();
         private final List<String> lines = new ArrayList<>(before);
+        /** 다시 깔기를 허용받았다 */
+        private boolean allowed;
 
         Result run() throws IOException, InterruptedException {
             due.values().removeIf(e -> !e.due());
@@ -650,6 +653,7 @@ public final class Extensions {
             Log.i(TAG, "다시 깔기 → " + answer);
             if (answer == Outcome.DENIED) for (String id : ids) phone.settled(List.of(id), !here(id));   // 가져온 우분투에 멀쩡히 있는 것은 고장이 아니다
             if (answer != Outcome.ALLOWED) return bad.isEmpty() && lines.isEmpty() ? null : result(0);
+            allowed = true;
             return install(order);
         }
 
@@ -666,16 +670,12 @@ public final class Extensions {
                 Result one;
                 try {
                     one = allowed(r, List.of(r), old, due.get(id).auto());
-                } catch (InterruptedException e) {   // 사람이 그만뒀다: 남은 것은 다시 묻지 않고 고장으로 둔다
+                } catch (InterruptedException e) {   // 사람이 그만뒀다: 남은 것은 다시 묻지 않는다
                     bad(id, Texts.get(R.string.ext_why_cancelled));
                     continue;
                 }
                 if (one.done) done++;
-                else {
-                    phone.settled(List.of(id), true);
-                    bad.add(id);
-                    lines.add(id + ": " + one.title);
-                }
+                else bad(id, one.title);
                 lines.addAll(one.lines);
             }
             return result(done);
@@ -694,22 +694,28 @@ public final class Extensions {
             });
         }
 
+        /** 다시 깔지 못한다. 가져온 우분투에 멀쩡히 있는 것은 고장이 아니라 그대로 쓰고, 허용받기 전이면 알릴 것도 없다 */
         private void bad(String id, String why) throws IOException {
+            boolean here = here(id);
             ready.remove(id);
+            phone.settled(List.of(id), !here);
+            if (here && !allowed) {
+                Log.i(TAG, id + " 은(는) 다시 깔 수 없지만 멀쩡해 그대로 씀: " + why);
+                return;
+            }
             bad.add(id);
             lines.add(id + ": " + why);
-            phone.settled(List.of(id), true);
         }
 
-        /** 게스트에 제대로 있다 */
+        /** 게스트에 제대로 있다. 깔다가 실패하면 바뀌므로 지금의 기록을 본다 */
         private boolean here(String id) {
-            Records.Entry e = records.get(id);
+            Records.Entry e = Records.read(port.guestHome()).get(id);
             return e != null && e.installed() && placed(e);
         }
 
         /** 꼭 있어야 하는데 없는 의존의 id. 없으면 null */
         private String missing(Ready r) {
-            for (Depend d : Depend.of(r.candidate.manifest())) if (!d.optional() && (bad.contains(d.id()) || !ready.containsKey(d.id()) && !here(d.id()))) return d.id();
+            for (Depend d : Depend.of(r.candidate.manifest())) if (!d.optional() && !ready.containsKey(d.id()) && !here(d.id())) return d.id();
             return null;
         }
 
@@ -795,10 +801,15 @@ public final class Extensions {
         }
     }
 
-    /** {@link #recover} 의 속. 안 됐으면 빈 것을 주고 다음에 다시 해 본다 */
+    /**
+     * {@link #recover} 의 속. 엔진이 안 됐으면 빈 것을 주고 다음에 다시 해 본다.
+     * 엔진은 처음 일할 때 이 우분투를 제 것으로 적고, 그 뒤에는 새 우분투인지 알 수 없다. 그래서 장부를 먼저 맞추고,
+     * 맞추지 못했거나(던진다) 우분투가 아직 없으면 엔진을 부르지 않는다
+     */
     private List<String> settle() throws IOException, InterruptedException {
+        if (port.device().ubuntu() == Fit.Ubuntu.NONE) return List.of();
         boolean unsettled = unsettled();
-        follow();   // 엔진이 이 우분투를 제 것으로 적기 전에: 그 뒤에는 새 우분투인지 알 수 없다
+        follow();
         if (!Records.unfinished(port.guestHome()) && !unsettled) return List.of();
         Runnable release = port.awake();
         Runnable up = port.hold(List.of());   // 내릴 것은 없다: 하다 만 확장의 프로그램은 떠 있지 않다. 끝나면 되살아난 것을 띄운다

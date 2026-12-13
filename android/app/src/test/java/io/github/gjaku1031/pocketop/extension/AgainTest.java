@@ -289,7 +289,138 @@ class AgainTest {
         assertEquals(Set.of("bb"), phone.read().keySet());
     }
 
+    // ================= 새 우분투와 장부를 놓치지 않기 =================
+    private Path list() { return port.phone().toPath().resolve(PhoneRecords.LIST); }
+
+    /** 전에 끊긴 일이 있다 */
+    private void unfinished() throws Exception {
+        Files.createDirectories(port.guestHome().toPath());
+        port.record(manifest("half"), "official", "installing");
+        assertTrue(Records.unfinished(port.guestHome()));
+    }
+
+    @Test void 장부에_적지_못하면_엔진을_부르지_않고_다음에_다시_묻는다() throws Exception {
+        install(manifest("aa"));
+        port.freshUbuntu(true);
+        Path block = Files.createDirectory(port.phone().toPath().resolve(PhoneRecords.LIST + ".new"));   // 쓰는 자리를 막는다
+        restart();
+        assertFalse(extensions.again().done());
+        extensions.recover();
+        assertThrows(java.io.IOException.class, () -> extensions.planRemoval("aa"));
+        assertFalse(extensions.remove("aa", false, false, false).done());
+        assertEquals(List.of(), port.calls);
+        Files.delete(block);
+        CompletableFuture<Extensions.Result> f = again();
+        allow();
+        assertTrue(get(f).done());
+    }
+
+    @Test void 우분투를_까는_중이면_끊긴_일도_제거도_엔진을_부르지_않는다() throws Exception {
+        install(manifest("aa"));
+        port.freshUbuntu(false);
+        unfinished();
+        port.phone.ubuntu = Fit.Ubuntu.NONE;
+        restart();
+        assertEquals(List.of(), extensions.recover());
+        assertEquals("우분투가 필요해요", assertThrows(ShownFailure.class, () -> extensions.planRemoval("half")).getMessage());
+        assertFalse(extensions.remove("half", false, false, false).done());
+        assertEquals(List.of(), port.calls);
+        port.phone.ubuntu = Fit.Ubuntu.BASE;
+        Trees.removeTree(port.guestHome());
+        CompletableFuture<Extensions.Result> f = again();
+        allow();
+        assertTrue(get(f).done());
+        assertEquals(1, installs().size());
+    }
+
+    @Test void 읽지_못한_장부는_덮지도_묶음을_치우지도_않는다() throws Exception {
+        install(manifest("aa"));
+        File bundle = phone.bundle(phone.read().get("aa").digest());
+        port.freshUbuntu(false);
+        Path kept = dir.resolve("kept-list");
+        Files.move(list(), kept);
+        Files.createDirectory(list());   // 있지만 읽히지 않는다
+        restart();
+        assertNull(extensions.again());
+        assertFalse(extensions.install(FakeExtensionPort.offer(manifest("bb"), FakeExtensionPort.OFFICIAL), Set.of(), (id, from) -> null).done());
+        assertEquals(List.of(), port.calls);
+        assertTrue(bundle.isDirectory());
+        Files.delete(list());
+        Files.move(kept, list());
+        CompletableFuture<Extensions.Result> f = again();
+        allow();
+        assertTrue(get(f).done());
+    }
+
+    @Test void 더_새_앱이_쓴_장부면_업데이트하라_하고_그대로_둔다() throws Exception {
+        install(manifest("aa"));
+        File bundle = phone.bundle(phone.read().get("aa").digest());
+        ledger("\"format\": 1", "\"format\": 2");
+        String was = Files.readString(list());
+        Extensions.Result r = extensions.remove("aa", false, false, false);
+        assertFalse(r.done());
+        assertTrue(r.title().contains("Pocketop 을 업데이트해야 해요"), r.title());
+        assertEquals(List.of(), port.calls);
+        assertEquals(was, Files.readString(list()));
+        assertTrue(bundle.isDirectory());
+    }
+
+    @Test void 깨진_장부는_치워_두고_게스트의_기록에서_다시_만든다() throws Exception {
+        install(manifest("aa"));
+        PhoneRecords.Entry before = phone.read().get("aa");
+        Files.writeString(list(), "{\"format\": 1, \"exten");
+        port.freshUbuntu(true);
+        restart();
+        CompletableFuture<Extensions.Result> f = again();
+        allow();
+        assertTrue(get(f).done());
+        assertEquals(before.digest(), installs().get(0).get(3), "남겨 둔 묶음 그대로다");
+        assertEquals("{\"format\": 1, \"exten", Files.readString(list().resolveSibling(PhoneRecords.SPOILED)));
+        assertEquals(Set.of("aa"), phone.read().keySet());
+    }
+
     // ================= 백업에서 가져온 뒤 (#35 의 완료 조건) =================
+    /** 묶음을 남겨 두지 않던 앱에서 깐 것처럼 */
+    private void forgetBundle(String id) throws Exception { Trees.removeTree(phone.bundle(phone.read().get(id).digest())); }
+
+    @Test void 복원한_우분투에_멀쩡한_것은_묶음이_없어도_고장이_아니고_알리지_않는다() throws Exception {
+        install(manifest("aa"));
+        forgetBundle("aa");
+        Files.createFile(port.phone().toPath().resolve(PhoneRecords.RESTORED));
+        restart();
+        assertNull(extensions.again());
+        assertTrue(notices.waiting().isEmpty());
+        assertTrue(extensions.broken().isEmpty());
+        assertTrue(installs().isEmpty());
+        port.calls.clear();
+        assertNull(extensions.again());
+        assertTrue(port.calls.isEmpty(), "한 번만 본다");
+    }
+
+    @Test void 묶음이_없는_멀쩡한_것에_기대는_확장은_다시_깐다() throws Exception {
+        install(manifest("zz"));
+        install(manifest("aa", "zz"));
+        forgetBundle("zz");
+        Files.createFile(port.phone().toPath().resolve(PhoneRecords.RESTORED));
+        restart();
+        CompletableFuture<Extensions.Result> f = again();
+        assertEquals("확장 1개를 다시 설치할까요?", TestNotices.first(notices).request().title());
+        allow();
+        assertTrue(get(f).done());
+        assertTrue(extensions.broken().isEmpty());
+    }
+
+    @Test void 허용한_뒤에_실패해도_되돌아온_것은_고장이_아니다() throws Exception {
+        install(manifest("aa"));
+        Files.createFile(port.phone().toPath().resolve(PhoneRecords.RESTORED));
+        port.engine.put("install", "echo '{\"ok\": false, \"error\": {\"code\": \"script-failed\", \"exit\": 3}}'; exit 1");
+        restart();
+        CompletableFuture<Extensions.Result> f = again();
+        allow();
+        assertEquals("확장 1개를 다시 설치하지 못했어요", get(f).title(), "허용한 일이 안 됐으면 알린다");
+        assertTrue(extensions.broken().isEmpty());
+    }
+
     private BackupTrip backup() throws Exception { return BackupTrip.export(port.files(), dir.resolve("backup-ubuntu")); }
 
     @Test void 백업하고_우분투를_다시_깔고_복원하면_한_번_묻고_둘_다_다시_깐다() throws Exception {

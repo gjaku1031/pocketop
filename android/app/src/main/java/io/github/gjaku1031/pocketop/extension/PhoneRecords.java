@@ -2,7 +2,10 @@ package io.github.gjaku1031.pocketop.extension;
 
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.Trees;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -12,6 +15,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Collection;
@@ -34,6 +38,8 @@ public final class PhoneRecords {
     /** filesDir 에서의 자리 */
     public static final String DIR = "extensions";
     static final String LIST = "extensions.json";
+    /** 내용이 깨진 목록을 치워 두는 이름 */
+    static final String SPOILED = LIST + ".bad";
     /** 방금 백업에서 우분투를 가져왔다는 표시. 백업에는 담지 않는다 */
     public static final String RESTORED = "restored";
     private static final String BUNDLES = "bundles";
@@ -61,14 +67,29 @@ public final class PhoneRecords {
     PhoneRecords(File dir) { this.dir = dir; }
 
     // ================= 목록 =================
-    /** id → 확장. 없거나 읽지 못하면 비어 있다 */
+    /** id → 확장. 보기만 하는 쪽의 것이라 없거나 읽지 못하면 비어 있다. 고쳐 쓰는 쪽은 {@link #load} */
     Map<String, Entry> read() {
-        Map<String, Entry> out = new TreeMap<>();
-        File f = new File(dir, LIST);
-        if (!f.exists()) return out;
         try {
-            JSONObject all = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
-            if (all.getInt("format") > FORMAT) throw new JSONException("더 새 앱이 쓴 꼴");
+            return load();
+        } catch (IOException e) {
+            Log.w(Extensions.TAG, "폰의 확장 장부를 읽지 못함", e);
+            return new TreeMap<>();
+        }
+    }
+
+    /** 내용이 깨져 다시 읽어도 같다 */
+    private static final class Spoiled extends IOException {
+        Spoiled(JSONException e) { super(e); }
+    }
+
+    /** 고쳐 쓰려고 읽는다. 없으면 비어 있고, 읽지 못하면 던진다: 못 읽은 것을 빈 것으로 알고 그 위에 쓰면 장부와 묶음을 잃는다 */
+    private Map<String, Entry> load() throws IOException {
+        Map<String, Entry> out = new TreeMap<>();
+        byte[] text;
+        try { text = Files.readAllBytes(new File(dir, LIST).toPath()); } catch (NoSuchFileException e) { return out; }
+        try {
+            JSONObject all = new JSONObject(new String(text, StandardCharsets.UTF_8));
+            if (all.getInt("format") > FORMAT) throw new ShownFailure(Texts.get(R.string.ext_fit_update));   // 더 새 앱이 썼다
             JSONArray a = all.getJSONArray("extensions");
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
@@ -77,9 +98,7 @@ public final class PhoneRecords {
                 if (ID.matcher(e.id).matches() && VERSION.matcher(e.version).matches() && (e.digest.isEmpty() || DIGEST.matcher(e.digest).matches())) out.put(e.id, e);
                 else Log.w(Extensions.TAG, "장부의 꼴이 아닌 확장을 건너뜀");
             }
-        } catch (IOException | JSONException e) {
-            Log.w(Extensions.TAG, "폰의 확장 장부를 읽지 못함", e);
-        }
+        } catch (JSONException e) { throw new Spoiled(e); }
         return out;
     }
 
@@ -98,13 +117,14 @@ public final class PhoneRecords {
     }
 
     /**
-     * 게스트의 기록에 맞춘다.
+     * 게스트의 기록에 맞춘다. 장부를 읽거나 쓰지 못하면 던지고 아무것도 치우지 않는다.
+     * 내용이 깨진 장부는 {@link #SPOILED} 로 치워 두고 게스트의 기록에서 다시 만든다: 그대로 두면 확장 일을 영영 못 한다.
      *
      * @param fresh  우분투가 새로 깔렸다: 설치 폴더가 없는 것과 기록째 없어진 것이 모두 다시 깔 것이다. 아니면 기록에 없는 것은 지워진 것이다
      * @param placed 설치 폴더가 제자리에 있는가
      */
     void follow(Map<String, Records.Entry> records, boolean fresh, Predicate<Records.Entry> placed) throws IOException {
-        Map<String, Entry> was = read(), now = new TreeMap<>();
+        Map<String, Entry> was = loadOrSetAside(), now = new TreeMap<>();
         boolean restored = restored();
         was.forEach((id, e) -> {
             if (!records.containsKey(id) && (fresh || restored || e.due || e.broken)) now.put(id, e.marked(e.due || fresh || restored, e.broken));
@@ -121,18 +141,28 @@ public final class PhoneRecords {
         });
         if (!now.equals(was)) write(now);
         Files.deleteIfExists(new File(dir, RESTORED).toPath());
-        prune(now.values());
+        try { prune(now.values()); } catch (IOException e) { Log.w(Extensions.TAG, "쓰지 않는 묶음을 치우지 못함", e); }   // 장부는 맞았다
+    }
+
+    private Map<String, Entry> loadOrSetAside() throws IOException {
+        try {
+            return load();
+        } catch (Spoiled e) {
+            Log.w(Extensions.TAG, "폰의 확장 장부가 깨져 " + SPOILED + " 로 치워 두고 다시 만듦", e);
+            Files.move(new File(dir, LIST).toPath(), new File(dir, SPOILED).toPath(), StandardCopyOption.REPLACE_EXISTING);
+            return new TreeMap<>();
+        }
     }
 
     /** 다시 깔지를 정했다: 다시 깔았거나(broken 거짓) 고장으로 둔다 */
     void settled(Collection<String> ids, boolean broken) throws IOException {
-        Map<String, Entry> all = read();
+        Map<String, Entry> all = load();
         for (String id : ids) all.computeIfPresent(id, (k, e) -> e.marked(false, broken));
         write(all);
     }
 
     void drop(Collection<String> ids) throws IOException {
-        Map<String, Entry> all = read();
+        Map<String, Entry> all = load();
         if (all.keySet().removeAll(Set.copyOf(ids))) write(all);
     }
 
