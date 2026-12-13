@@ -57,20 +57,20 @@ class AppFeaturesTest {
     private static Map<String, Object> streaming() { return Examples.one("game-streaming"); }
 
     @Test void 공식_목록의_게임_스트리밍만_스위치로_켠다() {
-        assertEquals(F, carried(streaming(), Origin.OFFICIAL));
+        assertEquals(F, carried(streaming(), FakeExtensionPort.OFFICIAL));
         assertNull(carried(streaming(), Origin.FILE));
-        assertNull(carried(Examples.set(streaming(), "/id", "example.game-streaming"), Origin.repository("example", "https://github.com/example/game-streaming")));
-        assertNull(carried(Examples.set(streaming(), "/id", "couch"), Origin.OFFICIAL), "그 기능을 쓰는 다른 확장은 엔진으로 간다");
-        assertNull(carried(Examples.one("ssh"), Origin.OFFICIAL));
+        assertNull(carried(Examples.set(streaming(), "/id", "example.game-streaming"), FakeExtensionPort.community("https://github.com/example/game-streaming")));
+        assertNull(carried(Examples.set(streaming(), "/id", "couch"), FakeExtensionPort.OFFICIAL), "그 기능을 쓰는 다른 확장은 엔진으로 간다");
+        assertNull(carried(Examples.one("ssh"), FakeExtensionPort.OFFICIAL));
     }
 
     @Test void 게스트에서_도는_것이_하나라도_있으면_스위치로_켜지_않는다() {
         assertNull(carried(Examples.set(streaming(), "/tiles/-", Examples.object("id", "x", "icon", "nf:f233", "label", Examples.object("en", "X"),
-                "action", Examples.object("guest", Examples.array("true")))), Origin.OFFICIAL));
-        assertNull(carried(Examples.set(streaming(), "/services", Examples.array(Examples.object("id", "x", "cmd", Examples.array("true"), "when", "base"))), Origin.OFFICIAL));
-        assertNull(carried(Examples.set(streaming(), "/settings", Examples.array(Examples.object("id", "x", "type", "builtin", "builtin", "tailscale-guide"))), Origin.OFFICIAL));
-        assertNull(carried(Examples.set(streaming(), "/depends", Examples.array(Examples.object("id", "ssh", "version", "^1.0.0"))), Origin.OFFICIAL));
+                "action", Examples.object("guest", Examples.array("true")))), FakeExtensionPort.OFFICIAL));
+        assertNull(carried(Examples.set(streaming(), "/services", Examples.array(Examples.object("id", "x", "cmd", Examples.array("true"), "when", "base"))), FakeExtensionPort.OFFICIAL));
+        assertNull(carried(Examples.set(streaming(), "/settings", Examples.array(Examples.object("id", "x", "type", "builtin", "builtin", "tailscale-guide"))), FakeExtensionPort.OFFICIAL));
+        assertNull(carried(Examples.set(streaming(), "/depends", Examples.array(Examples.object("id", "ssh", "version", "^1.0.0"))), FakeExtensionPort.OFFICIAL));
         Map<String, Object> apt = Examples.set(streaming(), "/needs/ubuntu", "base");
-        assertNull(carried(Examples.set(apt, "/permissions/apt", Examples.array("curl")), Origin.OFFICIAL));
+        assertNull(carried(Examples.set(apt, "/permissions/apt", Examples.array("curl")), FakeExtensionPort.OFFICIAL));
     }
 }
