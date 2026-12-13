@@ -60,7 +60,7 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
     private static long number(Map<String, Object> s, String key, long none) { return s.get(key) instanceof Number n ? n.longValue() : none; }
 
     /** {@link #text} 의 꼴로 온 글 → 값. 이 항목이 받을 수 없으면 null (규격 4.3 의 6) */
-    Object parse(String text) {
+    public Object parse(String text) {
         Object v = switch (type) {
             case TOGGLE -> text.equals("true") ? Boolean.TRUE : text.equals("false") ? Boolean.FALSE : null;
             case NUMBER -> text.matches("-?(0|[1-9][0-9]{0,6})") ? (Object) Long.valueOf(text) : null;

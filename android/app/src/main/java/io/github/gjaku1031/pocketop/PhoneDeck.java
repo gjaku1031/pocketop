@@ -520,7 +520,7 @@ class PhoneDeck implements TileGrid.Listener {
 
     // ================= 디버그 명령 (#483) =================
     /** 폰 덱이 디버그 등록표에 붙이는 낱말: 떨어져 있으면 등록표가 '폰 덱 없음' 으로 답한다 */
-    private static final String[] DEBUG_WORDS = {"usage", "headline", "toast", "page", "monitor", "notice", "widget"};
+    private static final String[] DEBUG_WORDS = {"usage", "headline", "toast", "page", "monitor", "notice", "widget", "extension"};
     /** 디버그 진행 글의 열쇠 ({@code gui "toast progress …"}·{@code gui "toast end"}, #461) */
     private static final String DEBUG_PROGRESS = "debug";
 
@@ -542,6 +542,13 @@ class PhoneDeck implements TileGrid.Listener {
             return (text == null ? "진행 글 끝" : "진행 글") + " — 머리줄: " + headlineText();
         }));
         d.attach("page", DebugWords.page(p -> { show(p); return pageText(); }));   // 그린 타일·줄 (실기 비교, #482)
+        d.attach("extension", DebugWords.extension(new DebugWords.ExtensionDeck() {
+            @Override public List<TileGrid.Tile> tiles() { return home.tiles.stream().filter(t -> t.source instanceof ExtensionTile).collect(java.util.stream.Collectors.toList()); }
+            @Override public void press(TileGrid.Tile t) { onTile(t); }
+            @Override public List<ExtensionSettings.Shown> settings() { return ((DeckApp) act.getApplication()).extensionSettings().now(); }
+            @Override public void press(ExtensionSettings.Shown s) { settingPresses.press(s); act.recapture(); }
+            @Override public void change(ExtensionSettings.Shown s, Object to) { changeSetting(s.item(), now -> to); }
+        }));
         d.attach("notice", sub -> {
             io.github.gjaku1031.pocketop.notice.AndroidNotices n = io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act);
             if (sub.equals("skip on") || sub.equals("skip off")) n.skip.set(sub.endsWith("on"));
@@ -821,17 +828,7 @@ class PhoneDeck implements TileGrid.Listener {
     }
 
     private final ExtensionSettingPresses settingPresses = new ExtensionSettingPresses(new ExtensionSettingPresses.Port() {
-        @Override public void change(ExtensionSetting s, UnaryOperator<Object> to) {
-            SETTING_WRITES.execute(() -> {
-                try {
-                    ((DeckApp) act.getApplication()).extensionSettings().change(s.ext(), s.id(), to);   // 바뀜으로 다시 그린다
-                } catch (java.io.IOException e) {
-                    android.util.Log.w("DeckExtension", "확장의 설정값을 적지 못함: " + s.ext() + "/" + s.id(), e);
-                    String why = io.github.gjaku1031.pocketop.failure.FailureText.text(e);
-                    h.post(() -> act.toast(PhoneHeadline.Toast.WARN, why));
-                }
-            });
-        }
+        @Override public void change(ExtensionSetting s, UnaryOperator<Object> to) { changeSetting(s, to); }
         @Override public void pick(String title, List<ExtensionSettingPresses.Choice> choices) {
             clearPick(title);
             for (ExtensionSettingPresses.Choice o : choices) {
@@ -860,6 +857,18 @@ class PhoneDeck implements TileGrid.Listener {
 
     /** 값은 누른 차례대로 쓴다 */
     private static final java.util.concurrent.ExecutorService SETTING_WRITES = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-extension-setting"));
+
+    private void changeSetting(ExtensionSetting s, UnaryOperator<Object> to) {
+        SETTING_WRITES.execute(() -> {
+            try {
+                ((DeckApp) act.getApplication()).extensionSettings().change(s.ext(), s.id(), to);   // 바뀜으로 다시 그린다
+            } catch (java.io.IOException e) {
+                android.util.Log.w("DeckExtension", "확장의 설정값을 적지 못함: " + s.ext() + "/" + s.id(), e);
+                String why = io.github.gjaku1031.pocketop.failure.FailureText.text(e);
+                h.post(() -> act.toast(PhoneHeadline.Toast.WARN, why));
+            }
+        });
+    }
 
     private void extensionSetting(SettingsPage.Row r, Consumer<ExtensionSettings.Shown> then) {
         ExtensionSettings.Shown s = SettingsExtensions.find(r, ((DeckApp) act.getApplication()).extensionSettings().now());
