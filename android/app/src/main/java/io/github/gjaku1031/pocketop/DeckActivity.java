@@ -267,7 +267,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         termTypeface = loadTypeface();
         capture.addObserver(cursor::update);   // 잡기가 바뀜: Deck 커서 보임 (폰 타일은 폰 덱 상태 모으기가 따로 듣는다)
         notices = io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this);
-        modal = new io.github.gjaku1031.pocketop.notice.PhoneModal(this, notices, capture::phoneSecret);
+        modal = new io.github.gjaku1031.pocketop.notice.PhoneModal(this, notices);
         buildPhoneUi();
 
         // 살아 있는 세션이 있으면 다시 붙고, 없으면 만든다. 순서는 Session.attach 가 정한다

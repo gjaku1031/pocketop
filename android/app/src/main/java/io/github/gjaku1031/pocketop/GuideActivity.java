@@ -115,7 +115,7 @@ public class GuideActivity extends Activity {
         now = again ? guide.steps().get(0) : guide.step();
         desk = ((DeckApp) getApplication()).market();
         monitor = MonitorFeed.of(this).monitor();
-        modal = new PhoneModal(this, AndroidNotices.of(this), up -> { });
+        modal = new PhoneModal(this, AndroidNotices.of(this));
         if (now == Guide.Step.EXTENSIONS) desk.opened();
         Log.i(DeckActivity.TAG, "설치 가이드: " + now + (again ? " (다시 보기)" : ""));
     }

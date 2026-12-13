@@ -12,6 +12,7 @@ import android.provider.Settings;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.shellinput.ShellInput;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /** 생체 확인 (결정 68): 지문·얼굴, 없거나 안 되면 화면 잠금의 PIN·패턴·비밀번호. 시스템이 그리는 창이라 앱이나 게스트가 흉내 내지 못한다 */
@@ -33,6 +34,7 @@ final class AndroidUnlock implements Notices.Gate {
     @Override public void unlock(DeckRequest r, Runnable ok) {
         cancel();
         CancellationSignal mine = showing = new CancellationSignal();
+        ShellInput.of(act).secret(this, true);   // 이 창에서 화면 잠금의 PIN 을 키보드로 칠 수 있다
         new BiometricPrompt.Builder(act)
                 .setTitle(Texts.get(R.string.notice_unlock_title))
                 .setSubtitle(r.title())
@@ -41,16 +43,29 @@ final class AndroidUnlock implements Notices.Gate {
                 .build()
                 .authenticate(mine, act.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                     @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                        ended(mine);
                         if (!mine.isCanceled()) ok.run();
                     }
-                    @Override public void onAuthenticationError(int code, CharSequence text) { Log.i(TAG, "생체 확인을 마치지 않음: " + code); }
+                    @Override public void onAuthenticationError(int code, CharSequence text) {
+                        ended(mine);
+                        Log.i(TAG, "생체 확인을 마치지 않음: " + code);
+                    }
                 });
+    }
+
+    /** 그 창이 끝났다. 이미 새 창이 떴으면 그 창의 것은 그대로 둔다 */
+    private void ended(CancellationSignal which) {
+        if (showing != which) return;
+        showing = null;
+        ShellInput.of(act).secret(this, false);
     }
 
     /** 떠 있는 확인 창을 닫는다 (요청이 끝났거나 화면이 닫힌다) */
     void cancel() {
-        if (showing != null) showing.cancel();
-        showing = null;
+        CancellationSignal open = showing;
+        if (open == null) return;
+        open.cancel();
+        ended(open);
     }
 
     /** 화면 잠금을 정하는 안드로이드 설정을 연다 */

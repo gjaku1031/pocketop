@@ -925,6 +925,7 @@
     <string name="input_keyboard_to_monitor">키보드만 모니터로 가요. 마우스는 폰으로 가요</string>
     <string name="input_to_phone">키보드와 마우스가 폰으로 가요 (Ctrl+Alt+Shift+K 로 바꾸기)</string>
     <string name="input_locked">폰 화면이 꺼졌거나 잠겨 있어 키보드와 마우스가 폰으로 가요</string>
+    <string name="input_secret">비밀번호나 비밀값을 넣는 창이 떠 있어 키보드와 마우스가 폰으로 가요</string>
     <string name="input_to_foreground">키보드와 마우스가 폰에 열린 앱으로 가요. 모니터에서 쓰려면 Pocketop 을 여세요</string>
     <string name="agent_channel">에이전트 알림</string>
     <string name="media_channel">카메라·마이크</string>

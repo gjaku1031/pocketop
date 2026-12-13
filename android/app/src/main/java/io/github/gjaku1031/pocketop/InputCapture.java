@@ -99,8 +99,6 @@ final class InputCapture {
     private boolean mouse = true, keyboard = true;
     /** 폰 터미널이 열려 있음 (#101): 키는 모두 그쪽, 마우스 잡기는 닫을 때 되돌린다 */
     private boolean phoneTerminal;
-    /** 폰의 비밀값 창이 떠 있다 (pocketop #155): 키보드와 마우스는 그 창의 것이다 */
-    private boolean phoneSecret;
     /** 모니터 앱을 바꾼 단축키의 글자 키(Q)가 아직 눌려 있으면 그 키 번호, 아니면 KEYCODE_UNKNOWN (#85) */
     private int switchKey = KeyEvent.KEYCODE_UNKNOWN;
     /** 모니터 모달이 떠 있다 (#19): 모니터 앱으로 가던 키와 마우스가 모달로 간다 */
@@ -250,18 +248,6 @@ final class InputCapture {
     }
 
     /**
-     * 폰의 비밀값 창이 뜨거나 닫혔다 (pocketop #155). 안드로이드의 길은 포커스를 따라 그 창으로 가지만 셸 길은 포커스를 보지 않는다:
-     * 쥔 채 두면 친 비밀값이 모니터 앱으로 간다. 잡기 자체는 그대로라 닫히면 다시 쥔다
-     */
-    void phoneSecret(boolean up) {
-        if (up == phoneSecret) return;
-        // 놓기 전에: 셸 길로 눌러 둔 것의 뗌이 모니터 앱에 닿게
-        if (up) shell.lift(InputWire.KEYBOARD | InputWire.MOUSE);
-        phoneSecret = up;
-        tellShell();
-    }
-
-    /**
      * 모니터 모달이 뜨거나 닫혔다 (#19, 결정 41): 떠 있는 동안 모니터 앱으로 가던 키와 마우스는 모달의 것이다.
      * 뜰 때 앱에 눌러 둔 키와 버튼을 뗀다: 그 뗌은 모달이 받아 앱에 가지 않고, 게스트는 뗌이 올 때까지 그 키를 되풀이한다.
      * 마우스 버튼은 뜰 때도 닫힐 때도, 갈 곳이 바뀌기 전에 뗀다
@@ -304,13 +290,13 @@ final class InputCapture {
     }
 
     /**
-     * 셸 길에 무엇을 쥘지 말한다: 모니터 화면이 떠 있고 폰 터미널과 비밀값 창이 닫혀 있을 때, 잡고 있는 종류만. 잡기·폰 터미널·모니터 화면이 바뀔
+     * 셸 길에 무엇을 쥘지 말한다: 모니터 화면이 떠 있고 폰 터미널이 닫혀 있을 때, 잡고 있는 종류만. 잡기·폰 터미널·모니터 화면이 바뀔
      * 때마다 부른다. 키보드를 놓은 동안에는 지켜보기만 하라고 한다: 그러지 않으면 다른 앱이 앞일 때 단축키로 다시 쥘 길이 없다
      */
     private void tellShell() {
         if (syncing) return;
         int kinds = 0;
-        if (monitorUp && !phoneTerminal && !phoneSecret) {
+        if (monitorUp && !phoneTerminal) {
             kinds = keyboard ? InputWire.KEYBOARD : InputWire.WATCH_KEYBOARD;
             if (mouse) kinds |= InputWire.MOUSE;
         }

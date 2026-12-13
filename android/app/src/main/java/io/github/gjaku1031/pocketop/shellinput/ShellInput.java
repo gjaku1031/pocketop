@@ -220,6 +220,19 @@ public final class ShellInput {
         relayChanged(InputClient.Chord.NONE);
     }
 
+    /**
+     * 비밀값을 받는 창이 떴다·닫혔다 ({@link HoldRule#secret}, 메인 스레드). 비밀값 칸이나 화면 잠금 확인을 띄우는 쪽은 어느 화면에서든 뜨기 전에 부른다.
+     *
+     * @param who 부른 쪽. 닫을 때도 같은 것
+     */
+    public void secret(Object who, boolean up) {
+        // 놓기 전에: 이 길로 눌러 둔 것의 뗌이 모니터 앱에 닿게
+        if (up) client.lift(InputWire.KEYBOARD | InputWire.MOUSE);
+        if (!rule.secret(who, up)) return;
+        client.want(rule.kinds());
+        relayChanged(InputClient.Chord.NONE);
+    }
+
     private final ContentObserver wirelessWatch = new ContentObserver(main) {
         @Override public void onChange(boolean self) {
             failed(null);   // 앞의 까닭은 바뀌기 전의 것이다
@@ -322,6 +335,7 @@ public final class ShellInput {
             case KEYBOARD_ONLY: return Texts.get(R.string.input_keyboard_to_monitor);
             case PHONE: return Texts.get(R.string.input_to_phone);
             case LOCKED: return Texts.get(R.string.input_locked);
+            case SECRET: return Texts.get(R.string.input_secret);
             case FOREGROUND: return Texts.get(R.string.input_to_foreground);
             default: return null;
         }

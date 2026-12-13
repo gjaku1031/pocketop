@@ -28,11 +28,11 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.shellinput.ShellInput;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
 
 import java.util.Arrays;
-import java.util.function.Consumer;
 
 /**
  * 폰 모달: 기다리는 요청을 폰 화면 가운데에 하나씩 띄운다. 폰 덱이 보이는 동안만 ({@link #start}·{@link #stop}). 메인 스레드.
@@ -55,14 +55,11 @@ public final class PhoneModal {
     private boolean started;
     private Dialog dialog;
     private EditText input;
-    /** 비밀값 창이 떴다(true)·닫혔다: 키와 마우스를 다른 길로 잡은 쪽이 놓게 */
-    private final Consumer<Boolean> secretUp;
     /** 건너뛰기가 켜졌다는 줄 (허용 요청에만) */
     private TextView skipView;
 
-    public PhoneModal(Activity act, AndroidNotices n, Consumer<Boolean> secretUp) {
+    public PhoneModal(Activity act, AndroidNotices n) {
         this.act = act;
-        this.secretUp = secretUp;
         this.notices = n.notices;
         this.skip = n.skip;
         this.unlock = new AndroidUnlock(act, skip);
@@ -179,7 +176,7 @@ public final class PhoneModal {
         SecretCard card = new SecretCard(act);
         card.fill(scroll, row, r.block() == null ? null : block(r.block(), id));
         dress(card);
-        secretUp.accept(true);   // 창이 뜨기 전에: 그 사이에 친 글이 모니터로 가지 않게
+        ShellInput.of(act).secret(this, true);   // 창이 뜨기 전에: 그 사이에 친 글이 모니터로 가지 않게
         open(card, true, false, this::later);
         Log.i(TAG, "폰 모달 " + r.kind() + ": " + r.title());
     }
@@ -394,7 +391,7 @@ public final class PhoneModal {
         option = null;
         if (dialog != null) dialog.dismiss();
         dialog = null;
-        if (secret) secretUp.accept(false);
+        if (secret) ShellInput.of(act).secret(this, false);
     }
 
     private int dp(float v) { return Math.round(v * act.getResources().getDisplayMetrics().density); }
