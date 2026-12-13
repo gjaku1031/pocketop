@@ -81,6 +81,13 @@
 - 남는 끊김은 늦게 나온 프레임이다. 늦음 받이를 늘리면 끊김이 줄고 지연이 는다.
 - **디코더의 입력 스레드에서 로그나 통계를 만들지 않는다.** 10초마다 한 장이 20~38ms 늦었다.
 
+<a id="f-145"></a>
+### F-145. Sunshine 은 소수 주사율 요청을 초당 장 수로 읽는다
+- 증상: 아직 겪지 않았다. 소스를 읽고 찾았다 (2026-12-13, 두 서버의 `master`). Sunshine 이 도는 PC 로는 시험한 적이 없다.
+- 원인: 상류(Artemis)는 소수 주사율을 mHz 정수로 바꿔 보낸다 (59.948 → `maxFPS` 59948). Apollo 는 1000 이 넘으면 1000 으로 나눈다. Sunshine 의 `rtsp.cpp` 는 그대로 `framerate` 에 넣고, `video.cpp` 는 한 장에 줄 버퍼를 `bitrate / framerate` 로 정한다. 모니터에서 잰 주사율은 거의 늘 소수라 기본 설정에서 걸린다.
+- 대처: Apollo 가 아니면 정수(60)를 요청하고 소수는 `clientRefreshRateX100`(5995)으로 알린다. Sunshine 은 이 값이 요청과 1% 안이면 그 주사율로 보낸다 (`StreamSettings.askedHz`·`clientRefreshX100`).
+- 남은 것: 이 칸을 읽지 않는 옛 Sunshine 은 정확히 60 으로 보낸다. 59.95Hz 모니터면 20초에 한 장을 버린다 ([F-22](#f-22) 의 원인 3).
+
 <a id="f-32"></a>
 ### F-32. S24U 의 디코더는 표준 저지연 키만으로는 QHD 한 장에 9ms 를 쓴다
 - 원인: 상류는 디코더가 `FEATURE_LowLatency` 를 알리면 `low-latency=1` 만 넣는다. `operating-rate` 가 없으면 퀄컴 디코더는 스트림 fps 에 맞는 속도로만 돈다.

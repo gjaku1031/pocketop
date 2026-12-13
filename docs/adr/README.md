@@ -26,7 +26,7 @@
 | [0027](0027-deck-mcp-server-in-app.md) | 앱 안의 MCP 서버 | 일부 대체 |
 | [0029](0029-monitor-is-herdr-tui.md) | 모니터 터미널 | 대체됨 |
 | [0030](0030-connect-race-resident-shell-process.md) | 꽂는 순간 120Hz | 채택 |
-| [0031](0031-monitor-is-desktop-and-moonlight.md) | 모니터 앱 둘 | 채택 |
+| [0031](0031-monitor-is-desktop-and-moonlight.md) | 모니터 앱과 그 사이의 전환 | 채택 |
 | [0033](0033-guest-binaries-same-ubuntu.md) | 게스트 바이너리를 빌드하는 우분투 판 | 채택 |
 | [0034](0034-deck-notices-phone-modal.md) | Deck 알림: 사람의 답은 폰 모달에서만 | 채택 |
 | [0035](0035-settings-screen-same-commands.md) | 설정 화면은 MCP 와 같은 명령을 부른다 | 채택 |
@@ -44,5 +44,6 @@
 | [0047](0047-problem-report-allowlist-and-preview.md) | 문제 보고: 적힌 것만 담고, 가리고, 보인 그대로 | 채택 |
 | [0048](0048-extension-asks-caller-from-process.md) | 확장의 부탁과 MCP 소켓: 누가 불렀는지는 프로세스의 조상에서 | 채택 |
 | [0053](0053-market-compares-desk-orders.md) | 마켓: 견준 한 장, 시킨 일은 하나, 깔 때는 지금 목록에서 다시 | 채택 |
+| [0054](0054-app-features-switch-in-app-settings.md) | 앱에 든 기능의 켜짐: 깔림은 앱 설정이 쥐고, 판정은 한 곳 | 채택 |
 
 새 ADR 은 빈 번호 가운데 가장 큰 것 다음을 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.

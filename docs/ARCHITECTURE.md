@@ -30,7 +30,7 @@
 - 모니터 창에 그리는 것은 모니터 안내, 모니터 모달, 구석 알림뿐이고 모두 떠 있는 동안만 뷰가 있다. 늘 보이는 것을 모니터 창에 더하지 않는다.
 - 게스트의 `/run/deck` 은 앱의 `files/.wayland-rt` 다. 소켓과 파이프가 여기 있다.
 
-**모니터 앱**(`MonitorApps`)은 데스크탑과 문라이트 중 무엇이 앞인지 정한다. 앱마다 다른 일은 `DesktopApp`·`MoonlightApp` 이 한다. 데스크탑을 보일 수 없으면 `MonitorNotice` 가 까닭을 정해 안내 화면을 띄운다. 백업이나 우분투 다시 깔기는 `MonitorApps.hold(까닭)` 으로 데스크탑을 내린다.
+**모니터 앱**(`MonitorApps`)은 데스크탑과 문라이트 중 무엇이 앞인지 정한다. 앱마다 다른 일은 `DesktopApp`·`MoonlightApp` 이 한다. Ctrl+Alt+Shift+Q 는 켜져 있는 다음 앱으로 간다. 켜져 있는지는 앱마다 답한다 (`Adapter.switchable`, [ADR-0031](adr/0031-monitor-is-desktop-and-moonlight.md)). 데스크탑을 보일 수 없으면 `MonitorNotice` 가 까닭을 정해 안내 화면을 띄운다. 백업이나 우분투 다시 깔기는 `MonitorApps.hold(까닭)` 으로 데스크탑을 내린다.
 
 ## 모니터와 주사율
 
@@ -54,7 +54,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 ```
 
 - `KeyRoute` 는 키를 어디로 보낼지만 정하는 순수 함수다. **규칙의 순서가 곧 뜻이다.** 폰 터미널이 열려 있으면 가장 먼저 받는다.
-- 데스크탑이 앞이면 볼륨·전원 말고는 모두 게스트로 간다. 스트리밍 중에 앱이 받는 것은 Ctrl+Alt+Shift+Q(끊고 데스크탑으로)와 K(잡기 바꿈)뿐이다.
+- 데스크탑이 앞이면 볼륨·전원 말고는 모두 게스트로 간다. 예외는 Ctrl+Alt+Shift+Q(다음 모니터 앱으로)인데, 갈 앱이 없으면 그것도 게스트로 간다. 스트리밍 중에 앱이 받는 것은 이 Q 와 K(잡기 바꿈)뿐이다.
 - ⌘ 조합과 Alt+Tab 은 삼성의 키 잡기(`AndroidKeyGrab`)로 받는다. 안드로이드의 공식 키 잡기는 쓰지 않는다 ([F-50](FINDINGS.md#f-50)).
 - 데스크탑에는 키의 자리만 보내고 글자는 게스트의 KWin 이 제 배열로 푼다. 그 배열은 `KeyboardLayoutWatch` 가 정해 `:wayland` 프로세스로 넘기고(`GuiLink` 가 연결될 때마다 Surface 보다 먼저), 게스트의 `deck-keyboard-layout` 이 KWin 설정에 쓴다. 설정에서 고른 값이 먼저고, 없으면 바깥 키보드에 안드로이드가 쓰는 배열을 글자로 읽어 알아낸다 (`input/KeyLocations`, `KeyboardLayoutMatch`, [ADR-0040](adr/0040-keyboard-layout-from-glyphs-kwin-only.md)). 폰 터미널·Deck 단축키·한글 조합은 안드로이드가 푼 키를 쓰고 스트림 PC 는 제 배열로 풀어, 이 배열과 무관하다.
 - 한글은 `input/HangulInput` 하나가 조합하고 내보낼 곳만 다르다 ([ADR-0008](adr/0008-desktop-hangul-deck-ime.md)). 스트리밍 중에는 Ctrl+Space 를 PC 의 한/영 키로 보내고 조합은 Windows 가 한다.
@@ -68,6 +68,8 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 상류 코드는 Gradle 모듈 `:moonlight`(`com.limelight`)에 있고, 고친 곳은 [UPSTREAM.md](../android/moonlight/UPSTREAM.md) 에 적는다.
 
+- 켜고 끄는 기능이다. 켜졌는지는 `extension.AppFeatures` 에만 묻는다 ([ADR-0054](adr/0054-app-features-switch-in-app-settings.md)). 꺼져 있으면 타일·페이지·전환·MCP·디버그의 시작시키는 길이 막힌다. 새 길을 만들면 여기에 묻게 한다.
+- Apollo 에만 되는 것(클립보드, 소수 주사율 [F-145](FINDINGS.md#f-145))은 `StreamPc.apollo` 로 가른다.
 - `MoonlightStream` 이 순서를, `AndroidStreamEngine` 이 상류 코드와 기기를 맡는다. 둘 다 세션에 있다.
 - 모니터 화면은 Surface 를 빌려줄 뿐이다. Surface 가 사라지면 연결은 두고 디코더만 내린다. 새 Surface 가 오면 디코더를 다시 만들고 IDR 을 청한다.
 - 다른 모니터 앱으로 가면 스트림만 끊는다. PC 세션은 남아 다시 붙으면 이어진다.
