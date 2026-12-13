@@ -176,7 +176,7 @@ public final class PhoneModal {
         SecretCard card = new SecretCard(act);
         card.fill(scroll, row, r.block() == null ? null : block(r.block(), id));
         dress(card);
-        ShellInput.of(act).secret(this, true);   // 창이 뜨기 전에: 그 사이에 친 글이 모니터로 가지 않게
+        ShellInput.of(act).typing(this, true);   // 창이 뜨기 전에: 그 사이에 친 글이 모니터로 가지 않게
         open(card, true, false, this::later);
         Log.i(TAG, "폰 모달 " + r.kind() + ": " + r.title());
     }
@@ -391,7 +391,7 @@ public final class PhoneModal {
         option = null;
         if (dialog != null) dialog.dismiss();
         dialog = null;
-        if (secret) ShellInput.of(act).secret(this, false);
+        if (secret) ShellInput.of(act).typing(this, false);
     }
 
     private int dp(float v) { return Math.round(v * act.getResources().getDisplayMetrics().density); }

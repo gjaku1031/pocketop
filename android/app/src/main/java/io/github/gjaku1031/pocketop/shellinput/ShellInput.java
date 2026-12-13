@@ -14,6 +14,7 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.ViewConfiguration;
 import android.widget.Toast;
 
@@ -221,17 +222,21 @@ public final class ShellInput {
     }
 
     /**
-     * 비밀값을 받는 창이 떴다·닫혔다 ({@link HoldRule#secret}, 메인 스레드). 비밀값 칸이나 화면 잠금 확인을 띄우는 쪽은 어느 화면에서든 뜨기 전에 부른다.
+     * 폰에 글이나 비밀번호를 받는 창이 떴다·닫혔다 ({@link HoldRule#typing}, 메인 스레드). 그런 창을 띄우는 쪽은 어느 화면에서든 뜨기 전에 부른다.
+     * 화면이 내려갈 때 스스로 닫지 않는 창이면 {@link #typing(View)} 를 쓴다.
      *
      * @param who 부른 쪽. 닫을 때도 같은 것
      */
-    public void secret(Object who, boolean up) {
+    public void typing(Object who, boolean up) {
         // 놓기 전에: 이 길로 눌러 둔 것의 뗌이 모니터 앱에 닿게
         if (up) client.lift(InputWire.KEYBOARD | InputWire.MOUSE);
-        if (!rule.secret(who, up)) return;
+        if (!rule.typing(who, up)) return;
         client.want(rule.kinds());
         relayChanged(InputClient.Chord.NONE);
     }
+
+    /** 글 칸 하나가 키보드를 받는 동안 ({@link FieldHold}). 칸의 창을 띄우기 바로 전에 한 번 부른다 */
+    public void typing(View field) { FieldHold.watch(field, up -> typing(field, up)); }
 
     private final ContentObserver wirelessWatch = new ContentObserver(main) {
         @Override public void onChange(boolean self) {
@@ -335,7 +340,7 @@ public final class ShellInput {
             case KEYBOARD_ONLY: return Texts.get(R.string.input_keyboard_to_monitor);
             case PHONE: return Texts.get(R.string.input_to_phone);
             case LOCKED: return Texts.get(R.string.input_locked);
-            case SECRET: return Texts.get(R.string.input_secret);
+            case TYPING: return Texts.get(R.string.input_typing);
             case FOREGROUND: return Texts.get(R.string.input_to_foreground);
             default: return null;
         }

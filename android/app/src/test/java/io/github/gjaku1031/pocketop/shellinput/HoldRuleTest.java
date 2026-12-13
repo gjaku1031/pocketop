@@ -51,35 +51,35 @@ class HoldRuleTest {
         assertEquals(Where.LOCKED, rule.where(true, true));
     }
 
-    @Test void 비밀값_창이_떠_있는_동안은_놓고_닫히면_바라던_대로_다시_쥔다() {
+    @Test void 글을_받는_창이_떠_있는_동안은_놓고_닫히면_바라던_대로_다시_쥔다() {
         rule.wanted(KEYS | MICE);
         Object modal = new Object();
-        assertTrue(rule.secret(modal, true));
-        assertEquals(0, rule.kinds(), "쥔 채 두면 친 비밀값이 모니터 앱으로 간다");
-        assertEquals(Where.SECRET, rule.where(true, true));
+        assertTrue(rule.typing(modal, true));
+        assertEquals(0, rule.kinds(), "쥔 채 두면 친 글과 비밀값이 모니터 앱으로 간다");
+        assertEquals(Where.TYPING, rule.where(true, true));
         rule.wanted(WATCH | MICE);
         assertEquals(0, rule.kinds(), "창이 떠 있는 동안 모니터 화면이 다시 바라도 쥐지 않는다");
-        assertTrue(rule.secret(modal, false));
+        assertTrue(rule.typing(modal, false));
         assertEquals(WATCH | MICE, rule.kinds());
-        assertFalse(rule.secret(modal, false), "두 번 닫아도 그대로다");
+        assertFalse(rule.typing(modal, false), "두 번 닫아도 그대로다");
     }
 
     @Test void 가이드의_창이_뜬_뒤_폰_덱이_제_창을_닫아도_놓은_채다() {
         rule.wanted(KEYS | MICE);
         Object deck = new Object(), guide = new Object();
-        rule.secret(deck, true);
-        assertFalse(rule.secret(guide, true), "화면이 바뀔 때는 새 화면이 먼저 뜨고 옛 화면이 나중에 내려간다");
-        assertFalse(rule.secret(deck, false));
+        rule.typing(deck, true);
+        assertFalse(rule.typing(guide, true), "화면이 바뀔 때는 새 화면이 먼저 뜨고 옛 화면이 나중에 내려간다");
+        assertFalse(rule.typing(deck, false));
         assertEquals(0, rule.kinds());
-        assertTrue(rule.secret(guide, false));
+        assertTrue(rule.typing(guide, false));
         assertEquals(KEYS | MICE, rule.kinds());
     }
 
-    @Test void 비밀값_창이_닫혀도_폰이_잠겨_있으면_쥐지_않는다() {
+    @Test void 글을_받는_창이_닫혀도_폰이_잠겨_있으면_쥐지_않는다() {
         rule.wanted(KEYS);
-        rule.secret(this, true);
+        rule.typing(this, true);
         rule.phone(true, true);
-        rule.secret(this, false);
+        rule.typing(this, false);
         assertEquals(0, rule.kinds());
         assertEquals(Where.LOCKED, rule.where(true, true));
     }
@@ -92,7 +92,7 @@ class HoldRuleTest {
         assertFalse(HoldRule.toast(Where.PHONE, Where.FOREGROUND, false), "이미 폰으로 가던 것이다");
         assertFalse(HoldRule.toast(Where.LOCKED, Where.MONITOR, false));
         assertFalse(HoldRule.toast(Where.MONITOR, Where.LOCKED, false));
-        assertFalse(HoldRule.toast(Where.MONITOR, Where.SECRET, false), "누르던 창 위에 토스트를 겹치지 않는다");
+        assertFalse(HoldRule.toast(Where.MONITOR, Where.TYPING, false), "누르던 창 위에 토스트를 겹치지 않는다");
         assertFalse(HoldRule.toast(Where.MONITOR, Where.NONE, true));
     }
 }

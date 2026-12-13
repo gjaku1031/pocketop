@@ -544,6 +544,7 @@ final class MoonlightPage {
         box.addView(e);
         ScrollView scroll = new ScrollView(act);
         scroll.addView(box);
+        io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act).typing(e);
         AlertDialog d = show(box(title).setView(scroll).setNegativeButton(Texts.get(R.string.page_cancel), null).setPositiveButton(yes, null));
         Runnable enter = () -> {
             String v = read.apply(e.getText().toString());

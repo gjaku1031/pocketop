@@ -8,7 +8,7 @@ import java.util.Set;
  * 모르는 순수한 값이다 (JVM 시험). 서비스와 함께 사는 {@link ShellInput} 이 하나 쥔다: Activity 가 바뀌어도 이어진다.
  * <p>
  * <b>폰 화면이 켜져 있고 잠기지 않았을 때만 쥔다</b> (#85 의 정한 것). 잠금 화면은 폰의 것이라 비밀번호를 키보드로 칠 수 있어야 하고,
- * 꺼진 화면은 키보드로 깨울 수 있어야 한다. 폰에 비밀값을 받는 창이 떠 있는 동안도 놓는다 ({@link #secret}).
+ * 꺼진 화면은 키보드로 깨울 수 있어야 한다. 폰에 글을 받는 창이 떠 있는 동안도 놓는다 ({@link #typing}).
  * 바란 종류는 그대로 적어 둔다: 풀리거나 닫히면 다시 쥔다.
  */
 final class HoldRule {
@@ -26,16 +26,16 @@ final class HoldRule {
         PHONE,
         /** 폰 화면이 꺼졌거나 잠겼다 */
         LOCKED,
-        /** 비밀값을 받는 창이 떠 있다 */
-        SECRET,
+        /** 폰에 글이나 비밀번호를 받는 창이 떠 있다 */
+        TYPING,
         /** 입력 상주에 붙지 못했다: 안드로이드가 주는 길이라 앞에 있는 앱으로 간다 */
         FOREGROUND
     }
 
     private int wanted;
     private boolean open = true;
-    /** 떠 있는 비밀값 창 (pocketop #155). 수가 아니라 누구인지 적는다: 화면이 바뀔 때 새 화면의 창이 뜬 뒤에 옛 화면이 제 것을 닫는다 */
-    private final Set<Object> secrets = new HashSet<>();
+    /** 글을 받고 있는 창 (pocketop #155). 수가 아니라 누구인지 적는다: 화면이 바뀔 때 새 화면의 창이 뜬 뒤에 옛 화면이 제 것을 닫는다 */
+    private final Set<Object> typing = new HashSet<>();
 
     /** 모니터 화면이 바란 종류 ({@link InputWire#HOLD} 의 비트, 0 = 없음) */
     void wanted(int kinds) { wanted = kinds; }
@@ -49,23 +49,23 @@ final class HoldRule {
     }
 
     /**
-     * 비밀값을 받는 창이 떴다·닫혔다. 떠 있는 동안 키보드와 마우스는 폰의 것이다: 이 길은 포커스를 보지 않아, 쥔 채 두면 친 비밀값이
-     * 모니터 앱으로 간다. 쥐어도 되는지가 바뀌었으면 true
+     * 폰에 글을 받는 창이 떴다·닫혔다. 떠 있는 동안 키보드와 마우스는 폰의 것이다: 이 길은 포커스를 보지 않아, 쥔 채 두면 친 글과
+     * 비밀값이 모니터 앱으로 간다. 쥐어도 되는지가 바뀌었으면 true
      */
-    boolean secret(Object who, boolean up) {
-        boolean was = secrets.isEmpty();
-        if (up) secrets.add(who); else secrets.remove(who);
-        return was != secrets.isEmpty();
+    boolean typing(Object who, boolean up) {
+        boolean was = typing.isEmpty();
+        if (up) typing.add(who); else typing.remove(who);
+        return was != typing.isEmpty();
     }
 
     /** 지금 쥘 종류 */
-    int kinds() { return open && secrets.isEmpty() ? wanted : 0; }
+    int kinds() { return open && typing.isEmpty() ? wanted : 0; }
 
     Where where(boolean on, boolean connected) {
         if (!on || wanted == 0) return Where.NONE;
         if (!connected) return Where.FOREGROUND;
         if (!open) return Where.LOCKED;
-        if (!secrets.isEmpty()) return Where.SECRET;
+        if (!typing.isEmpty()) return Where.TYPING;
         boolean keyboard = (wanted & InputWire.KEYBOARD) != 0, mouse = (wanted & InputWire.MOUSE) != 0;
         return keyboard ? mouse ? Where.MONITOR : Where.KEYBOARD_ONLY : mouse ? Where.MOUSE_ONLY : Where.PHONE;
     }

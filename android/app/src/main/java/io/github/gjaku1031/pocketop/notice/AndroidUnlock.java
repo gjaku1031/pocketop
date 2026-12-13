@@ -34,7 +34,7 @@ final class AndroidUnlock implements Notices.Gate {
     @Override public void unlock(DeckRequest r, Runnable ok) {
         cancel();
         CancellationSignal mine = showing = new CancellationSignal();
-        ShellInput.of(act).secret(this, true);   // 이 창에서 화면 잠금의 PIN 을 키보드로 칠 수 있다
+        ShellInput.of(act).typing(this, true);   // 이 창에서 화면 잠금의 PIN 을 키보드로 칠 수 있다
         new BiometricPrompt.Builder(act)
                 .setTitle(Texts.get(R.string.notice_unlock_title))
                 .setSubtitle(r.title())
@@ -57,7 +57,7 @@ final class AndroidUnlock implements Notices.Gate {
     private void ended(CancellationSignal which) {
         if (showing != which) return;
         showing = null;
-        ShellInput.of(act).secret(this, false);
+        ShellInput.of(act).typing(this, false);
     }
 
     /** 떠 있는 확인 창을 닫는다 (요청이 끝났거나 화면이 닫힌다) */
