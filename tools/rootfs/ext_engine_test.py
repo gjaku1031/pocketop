@@ -9,7 +9,7 @@
   pkt-solo, pkt-user               혼자인 패키지, 사람이 먼저 깔아 둔 패키지
   pkt-up 1.0 → 2.0 ← pkt-need      깔려 있던 패키지(1.0)를 올리게 만드는 패키지. 판마다 파일 이름이 다르다
   pkt-conf                         설정 파일이 든 패키지. 시험 전부터 설정만 남은 상태(rc)다
-  그리고 extensions/schema/examples 와 extensions/examples 의 manifest 가 적은 이름마다 빈 패키지 하나
+  그리고 extensions/schema/examples, extensions/examples, extensions 의 manifest 가 적은 이름마다 빈 패키지 하나
 
 모든 시험의 끝은 같다: 패키지 집합과 파일(경로·내용)이 시험 전과 같은가.
 떨어진 시험이 남긴 것은 치우고 다음 시험으로 간다 (EngineBase.clean): 하나가 떨어져 뒤의 시험이 줄줄이 떨어지면 까닭을 찾기 어렵다.

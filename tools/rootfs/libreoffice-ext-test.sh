@@ -1,0 +1,24 @@
+#!/bin/bash
+# LibreOffice 확장 시험 (#147): extensions/libreoffice 를 진짜 엔진으로, 우분투 저장소의 진짜 패키지로 깔고, 쓰고, 지운다.
+#  - 처음 켠 Writer·Calc·Impress 에 안내창 없이 한글이 쳐지고(deck-ime), 고쳐 저장한 것을 다시 열면 남아 있다
+#  - docx·xlsx·pptx 가 LibreOffice 로 열린다
+#  - 지우면 패키지와 파일과 기본 앱이 깔기 전과 같고 문서는 남는다
+# 네트워크를 쓴다 (약 150 MB). docker 가 있어야 해서 CI 에는 넣지 않았다. 10분쯤, 처음에는 이미지를 만드느라 몇 분 더.
+# usage: tools/rootfs/libreoffice-ext-test.sh   스크린샷과 로그는 끝에 알리는 폴더에
+set -uo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+here=$root/tools/rootfs/plasma-container
+command -v docker > /dev/null || { echo "FAIL docker 없음"; exit 1; }
+base=deck-plasma-test:$(sha256sum < "$here/Dockerfile" | cut -c1-12)
+docker image inspect "$base" > /dev/null 2>&1 || docker build -q -t "$base" - < "$here/Dockerfile" > /dev/null || { echo "FAIL docker 이미지 만들기"; exit 1; }
+# 게스트에는 있고 시험 이미지에는 없는 것
+more="FROM $base
+RUN apt-get update && apt-get install -y --no-install-recommends xdotool xdg-utils kde-cli-tools fonts-noto-cjk language-pack-ko ark kate okular && rm -rf /var/lib/apt/lists/*"
+image=deck-libreoffice-ext-test:$(sha256sum <<< "$more" | cut -c1-12)
+docker image inspect "$image" > /dev/null 2>&1 || docker build -q -t "$image" - <<< "$more" > /dev/null || { echo "FAIL docker 이미지 만들기"; exit 1; }
+out=$(mktemp -d "${TMPDIR:-/tmp}/deck-libreoffice-ext-test.XXXXXX")
+timeout 2400 docker run --rm --cap-add SYS_NICE -v "$root:/repo:ro" -v "$out:/out" "$image" python3 /repo/tools/rootfs/plasma-container/libreoffice.py > "$out/all.log" 2>&1
+grep -A2 -E '^(ok|FAIL) |^\(' "$out/all.log" | grep -E '^(ok|FAIL) |^\(|^  (기대|실제)'
+echo "스크린샷·로그: $out"
+grep -q '^끝까지 돌았음$' "$out/all.log" || { echo "FAIL 시험이 중간에 멈춤"; exit 1; }
+! grep -q '^FAIL ' "$out/all.log"
