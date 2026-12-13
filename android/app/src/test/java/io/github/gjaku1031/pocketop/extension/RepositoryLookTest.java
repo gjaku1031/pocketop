@@ -63,6 +63,13 @@ class RepositoryLookTest {
                 "list: 확장 규격에 맞지 않아요", "other: id 가 alice. 으로 시작해야 해요", "same: 확장 규격에 맞지 않아요"), r.notes());
     }
 
+    @Test void 너무_많으면_보지_않은_수를_말한다() throws Exception {
+        for (int i = 10; i < 33; i++) bundle("e" + i + "/", "alice.e" + i);
+        RepositoryLook r = look();
+        assertEquals(20, r.entries().size());
+        assertEquals(List.of("한 저장소에서 확장은 20개까지만 봐요. 3개는 보지 않았어요"), r.notes());
+    }
+
     @Test void 그만두면_멈춘다() {
         bundle("", "alice.top");
         TestCatalog list = new TestCatalog();

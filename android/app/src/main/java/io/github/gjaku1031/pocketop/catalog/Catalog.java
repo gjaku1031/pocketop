@@ -229,6 +229,12 @@ public final class Catalog {
         return view = view(view.communityRaw, view.problem);
     }
 
+    /** 주소로 더한 것을 모두 뺀다 */
+    public synchronized void forgetAdded() {
+        added = List.of();
+        view = view(view.communityRaw, view.problem);
+    }
+
     private View view(ExtensionList community, IOException problem) {
         return new View(signed == null ? null : signed.list, signed == null ? 0 : signed.at, community, added, stored.checkedAt, problem);
     }

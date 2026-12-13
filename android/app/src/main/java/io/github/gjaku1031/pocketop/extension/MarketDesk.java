@@ -170,7 +170,7 @@ public final class MarketDesk {
         boolean mine, stop;
         synchronized (this) {
             mine = job != null;
-            stop = stopping && s != null;
+            stop = mine && stopping && s != null;
         }
         if (stop) extensions.cancel();   // 일을 막 시작하려는 때에 온 그만두기: 그때는 그만둘 것이 아직 없었다
         if (s == null && !mine) look();   // MCP 나 디버그 명령이 깔거나 지웠다
@@ -246,6 +246,14 @@ public final class MarketDesk {
             Log.w(Extensions.TAG, from + " 을(를) 더하지 못함", e);
             return new Extensions.Result(false, Texts.get(R.string.market_add_failed, e instanceof BadManifestException ? Fit.BROKEN.get() : FailureText.text(e)), List.of());
         }
+    }
+
+    /** 개발자 옵션을 껐다: 주소로 더한 것을 커뮤니티 칸에서 뺀다 (결정 92). 깐 것은 남는다 */
+    public void forgetAdded() {
+        look.execute(() -> {
+            catalog.get().forgetAdded();
+            compare();
+        });
     }
 
     /** 지우기 전에 물을 것을 알아본다. 답은 {@link State#question} 으로 온다 */
@@ -334,10 +342,11 @@ public final class MarketDesk {
         work.execute(() -> {
             try {
                 task.run();
-            } catch (IOException | InterruptedException e) {   // 제거하기 전에 알아보다가. 나머지는 Extensions 가 글로 준다
+            } catch (IOException | InterruptedException e) {   // 제거하기 전에, 또는 여럿을 하는 사이에 깔린 것을 읽다가. 나머지는 Extensions 가 글로 준다
                 Log.w(Extensions.TAG, "마켓이 시킨 일을 하지 못함", e);
-                result(new Extensions.Result(false, Texts.get(R.string.ext_remove_failed, FailureText.text(e)), List.of()));
+                result(new Extensions.Result(false, Texts.get(act == Market.Act.REMOVE ? R.string.ext_remove_failed : act == Market.Act.UPDATE ? R.string.ext_update_failed : R.string.ext_failed, FailureText.text(e)), List.of()));
             } finally {
+                synchronized (this) { stopping = false; }   // 그만두기는 그 일의 것이다: 견주는 사이에 MCP 나 복원이 시작한 일까지 그만두지 않게
                 compare();
                 synchronized (this) { job = null; }
                 tell();

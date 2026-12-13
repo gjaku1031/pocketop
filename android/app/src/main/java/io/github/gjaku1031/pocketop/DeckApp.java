@@ -67,6 +67,9 @@ public class DeckApp extends Application {
                 if (settings().developer()) return;
                 io.github.gjaku1031.pocketop.notice.AndroidNotices.of(DeckApp.this).skip.set(false);
                 DebugFiles.clear(DeckApp.this);
+                io.github.gjaku1031.pocketop.extension.MarketDesk m;
+                synchronized (DeckApp.this) { m = market; }
+                if (m != null) m.forgetAdded();   // 아직 만들지 않았으면 더한 것도 없다
             }
             @Override public void gameStreaming() { Session s = Session.ifMade(); if (s != null) s.gameStreamingChanged(); }
             @Override public void updateChannel() { io.github.gjaku1031.pocketop.update.Updater.get(DeckApp.this).channelChanged(); }

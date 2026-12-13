@@ -1654,6 +1654,7 @@
     <string name="market_add_big">저장소가 너무 커요 (%1$d MB 까지)</string>
     <string name="market_add_owner">%1$s: id 가 %2$s. 으로 시작해야 해요</string>
     <string name="market_add_bad">%1$s: 확장 규격에 맞지 않아요</string>
+    <string name="market_add_many">한 저장소에서 확장은 %1$d개까지만 봐요. %2$d개는 보지 않았어요</string>
     <string name="market_add_hidden">%1$s: 공식 목록에 있거나 거기서 내려간 확장이라 더하지 않았어요</string>
     <string name="market_untagged">태그가 없어서 기본 브랜치의 마지막 커밋이에요 (%1$s)</string>
     <string name="market_list_changed">목록이 그새 바뀌어 %1$s 을(를) 설치하지 않았어요. 다시 골라 주세요</string>

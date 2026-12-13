@@ -261,6 +261,36 @@ class MarketDeskTest {
         assertFalse(port.commands().contains("install"));
     }
 
+    /** 마켓의 그만두기는 마켓이 시킨 그 일의 것이다: 뒤에 MCP 나 복원이 시킨 일까지 그만두지 않는다 */
+    @Test void 그만둔_뒤에_마켓_밖에서_시킨_설치는_그대로_한다() throws Exception {
+        official(ext("ssh", "1.0.0"));
+        open();
+        Extensions others = new Extensions(port, notices);
+        desk = new MarketDesk(() -> catalog, others, look, work, now::get);
+        Market m = shown();
+        desk.install(item(m, Tab.OFFICIAL, "ssh"), Set.of());
+        TestNotices.first(notices);
+        desk.cancel();
+        assertTrue(done().get(0).title().contains("그만뒀어요"));
+        java.util.concurrent.Future<Extensions.Result> outside = work.submit(() ->
+                others.install(new CatalogOffers(catalog.view(), catalog.view().official().get(0), catalog::archive), Set.of()));
+        until(() -> outside.isDone() || !notices.waiting().isEmpty());
+        assertFalse(outside.isDone(), () -> { try { return outside.get().title(); } catch (Exception e) { return e.toString(); } });
+        allow();
+        assertTrue(outside.get().done());
+    }
+
+    @Test void 개발자_옵션을_끄면_주소로_더한_것이_빠진다() throws Exception {
+        repositories.put("tools", FakeExtensionPort.archive(ext("alice.note", "1.0.0")));
+        open();
+        shown();
+        desk.add(ALICE);
+        done();
+        assertNotNull(item(desk.state().market(), Tab.COMMUNITY, "alice.note"));
+        desk.forgetAdded();
+        until(() -> item(desk.state().market(), Tab.COMMUNITY, "alice.note") == null);
+    }
+
     @Test void 시작하기_전에_그만둬도_깔지_않는다() throws Exception {
         official(ext("ssh", "1.0.0"));
         open();

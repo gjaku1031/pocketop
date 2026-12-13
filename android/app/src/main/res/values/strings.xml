@@ -1654,6 +1654,7 @@
     <string name="market_add_big">the repository is too big (up to %1$d MB)</string>
     <string name="market_add_owner">%1$s: the id must start with %2$s.</string>
     <string name="market_add_bad">%1$s: does not follow the extension spec</string>
+    <string name="market_add_many">Only the first %1$d extensions in a repository are checked. Skipped: %2$d</string>
     <string name="market_add_hidden">%1$s: not added because it is in the official list or was taken down from it</string>
     <string name="market_untagged">No version tag, so this is the last commit of the default branch (%1$s)</string>
     <string name="market_list_changed">The list changed in the meantime, so %1$s was not installed. Pick it again</string>

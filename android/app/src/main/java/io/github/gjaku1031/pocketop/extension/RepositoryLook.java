@@ -72,6 +72,10 @@ record RepositoryLook(List<ExtensionEntry> entries, List<String> notes) {
                     notes.add(Texts.get(R.string.market_add_bad, shown));
                 }
             }
+            if (folders.size() > MAX_BUNDLES) {
+                Log.w(Extensions.TAG, from + " 의 묶음 " + folders.size() + "개 가운데 " + MAX_BUNDLES + "개만 봄");
+                notes.add(Texts.get(R.string.market_add_many, MAX_BUNDLES, folders.size() - MAX_BUNDLES));
+            }
             return new RepositoryLook(List.copyOf(entries), List.copyOf(notes));
         } finally {
             Trees.removeTree(work);
