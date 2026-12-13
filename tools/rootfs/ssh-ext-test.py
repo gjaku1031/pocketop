@@ -96,6 +96,52 @@ class Copies(unittest.TestCase):
         self.assertEqual({s["id"]: s["default"] for s in m["settings"]}, {"session": "auto", "watch": False})
 
 
+class Shims(Case):
+    """훅 없이 도는 herdr 가 부르는 껍데기. 폰의 /system/bin 은 이 기계의 것으로, 게스트 ld.so 는 받은 것을 적는 가짜로 바꿔 돌린다"""
+
+    def setUp(self):
+        super().setUp()
+        self.root = os.path.join(HOME, "root")
+        self.shim = os.path.join(HOME, "shims/wl-paste")
+        real = {b: shutil.which(b) for b in ("timeout", "env")}
+        text = get(os.path.join(LIB, "herdr-bin/wl-paste"))
+        for b, at in real.items():
+            text = text.replace("/system/bin/%s " % b, at + " ")
+        put(self.shim, text.replace("#!/system/bin/sh", "#!/bin/sh"), 0o755)
+
+    def paste(self, loader, *args):
+        put(os.path.join(self.root, "usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1"), loader, 0o755)
+        # herdr 의 PATH: 껍데기, 폰의 것, 그리고 훅 밖에서는 없는 게스트의 자리. 첫 cat 이 걸리면 폰에서 훅과 부딪친다
+        put(os.path.join(HOME, "phone/cat"), "#!/bin/sh\necho phone-cat\n", 0o755)
+        env = {"DDNATV_ROOT": self.root, "PATH": "%s:%s:/nowhere" % (os.path.dirname(self.shim), os.path.join(HOME, "phone")), "WAYLAND_DISPLAY": "wayland-1"}
+        return subprocess.run([shutil.which("env"), "wl-paste", *args], env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+
+    def test_guest_wl_paste(self):
+        """게스트의 wl-paste 를 훅과 함께 띄우고, 그것이 부르는 cat 은 게스트의 PATH 로 찾는다. 그림의 바이트와 끝 코드가 그대로 온다"""
+        out = self.paste("""\
+            #!/bin/bash
+            [ "$LD_PRELOAD" = "$DDNATV_ROOT/usr/lib/libddnatv-hook.so" ] || exit 9
+            [ "$DDNATV_REAL_EXE" = "$DDNATV_ROOT/usr/bin/wl-paste" ] || exit 8
+            [ "$WAYLAND_DISPLAY $3 $4 $5" = "wayland-1 --argv0 wl-paste $DDNATV_ROOT/usr/bin/wl-paste" ] || exit 7
+            unset LD_PRELOAD
+            printf '\\211PNG\\r\\n\\0\\377%s' "${*:6}" | cat
+            exit 3
+            """, "--type", "image/png")
+        self.assertEqual((out.returncode, out.stdout), (3, b"\x89PNG\r\n\0\xff--type image/png"), out.stderr)
+
+    def test_does_not_hang(self):
+        """KWin 이 포커스를 주지 않으면 wl-paste 는 끝나지 않는다. 그동안 herdr 의 화면과 입력이 멈춘다"""
+        began = time.monotonic()
+        self.assertNotEqual(self.paste("#!/bin/bash\nexec sleep 30\n").returncode, 0)
+        self.assertLess(time.monotonic() - began, 5)
+
+    def test_copying_is_left_to_the_terminal(self):
+        """herdr 는 복사할 때 wl-copy·xclip·xsel 을 먼저 찾고, 하나도 없어야 터미널에 맡긴다 (OSC 52). 까닭은 lib/go 의 머리글"""
+        self.assertEqual(sorted(os.listdir(os.path.join(LIB, "herdr-bin"))), ["bash", "ssh", "wl-paste", "xdg-open"])
+        for f in os.listdir(os.path.join(LIB, "herdr-bin")):
+            self.assertTrue(os.access(os.path.join(LIB, "herdr-bin", f), os.X_OK), f)
+
+
 class Machines(Case):
     def m(self, name="dev", host="192.0.2.1", user="me", port="2222"):
         return {"name": name, "host": host, "user": user, "port": port}

@@ -8,7 +8,9 @@
 #
 # herdr 는 정적 링크 실행 파일이라 게스트 훅(LD_PRELOAD, 경로 바꾸기)이 실리지 않는다 (F-37):
 #  - 홈과 임시 폴더를 폰의 진짜 경로로 준다. 훅을 거치든 아니든 같은 파일이다.
-#  - herdr 가 부르는 ssh·bash·xdg-open 은 herdr-bin/ 의 껍데기가 게스트 ld.so 로 띄운다. 그래서 그 폴더를 PATH 맨 앞에 둔다.
+#  - herdr 가 부르는 ssh·bash·xdg-open·wl-paste 는 herdr-bin/ 의 껍데기가 게스트 ld.so 로 띄운다. 그래서 그 폴더를 PATH 맨 앞에 둔다.
+#    herdr 가 찾는 나머지는 일부러 두지 않았다. 복사의 wl-copy·xclip 은 없어야 herdr 가 터미널에 맡긴다(OSC 52): Konsole·ghostty·폰 터미널이
+#    모두 받고, 게스트의 wl-copy 는 창을 띄워 포커스를 빼앗는다. 읽기의 xclip 은 wl-paste 가 대신한다.
 #  - 훅은 띄우는 게스트 프로그램마다 LD_PRELOAD 를 다시 넣으므로, 안드로이드의 env 를 거쳐 훅 밖에서 띄운다.
 case ${DECK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
 t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
