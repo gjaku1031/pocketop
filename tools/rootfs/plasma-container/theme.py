@@ -11,6 +11,7 @@ import time
 HOME, RUN = "/root", "/tmp/xdg"
 ENGINE = "/repo/guest/rootfs/usr/local/lib/deck/ext_engine.py"
 CONFIG = HOME + "/.config"
+BREEZE = "BreezeDark"   # 시험을 시작하는 색 구성. 입히면 눈에 띄게 테마와 반대로 둔다 (main)
 # 떠 있는 plasmashell 이 제 때에 쓰는 것. 테마의 것이 아니다
 NOISE = ("plasmashellrc", "plasma-org.kde.plasma.desktop-appletsrc", "kactivitymanagerd", "kded5rc", "kded6rc", "session/", "pulse/")
 fail = 0
@@ -58,13 +59,26 @@ def shown():
     return panel() > 10
 
 
-def engine(up, *args):
+def environment(up):
     """앱이 부르는 그대로 (AndroidExtensionPort.engine): 세션 밖이라 화면도 D-Bus 주소도 없다. 주소는 엔진이 /run/deck/deck-session-bus 에서 읽는다"""
-    env = dict(HOME=HOME, PATH=os.environ["PATH"], LANG="C.UTF-8", POCKETOP_APP_VERSION="1.0.0", POCKETOP_UBUNTU="desktop", POCKETOP_DESKTOP_UP="1" if up else "0")
-    r = subprocess.run([sys.executable, ENGINE, *args], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    return dict(HOME=HOME, PATH=os.environ["PATH"], LANG="C.UTF-8", POCKETOP_APP_VERSION="1.0.0", POCKETOP_UBUNTU="desktop", POCKETOP_DESKTOP_UP="1" if up else "0")
+
+
+def engine(up, *args):
+    r = subprocess.run([sys.executable, ENGINE, *args], env=environment(up), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if r.returncode:
         sys.exit("FAIL 엔진 %s → %d\n%s\n%s" % (" ".join(args), r.returncode, r.stdout[-2000:], r.stderr[-2000:]))
     return json.loads(r.stdout.strip().split("\n")[-1])["result"]
+
+
+def light(theme):
+    """밝은 테마인가: 배경화면의 색으로 안다. 그림이면 밝은 것으로 친다"""
+    color = theme["desktop"].get("wallpaper", "")
+    return not color.startswith("#") or sum(bytes.fromhex(color[1:])) > 3 * 128
+
+
+def panel_is(bright):
+    return until(20, lambda: panel() > 180 if bright else panel() < 90)
 
 
 def wear(up, ext, theme, fresh=False):
@@ -74,15 +88,15 @@ def wear(up, ext, theme, fresh=False):
     now = files()
     changed = sorted(p for p in set(before) | set(now) if before.get(p) != now.get(p))
     eq(when + "바뀐 파일은 모두 files 에 적혀 있다", [], [p for p in changed if p not in theme["desktop"]["files"]])
-    if not fresh:   # 막 깐 KDE 는 처음부터 밝은 색이라 밝은 테마에는 할 일이 없을 수 있다
+    if not fresh or not light(theme):   # 막 깐 KDE 는 처음부터 밝은 색이라 밝은 테마에는 할 일이 없을 수 있다
         eq(when + "바뀐 것이 있다", True, bool(changed))
     if up:
-        eq(when + "패널이 바로 밝아진다", True, until(20, lambda: panel() > 180))
+        eq(when + "패널이 바로 테마의 밝기가 된다", True, panel_is(light(theme)))
         time.sleep(5)   # KDE 가 뒤늦게 쓰는 것이 있으면 사람이 고친 것으로 보인다
     eq(when + "입힌 뒤에 바뀐 것이 없다", [], engine(up, "theme-changed")["changed"])
     eq(when + "알릴 것 없이 해제된다", [], engine(up, "theme-off")["notes"])
     if up:
-        eq(when + "패널이 바로 어두워진다", True, until(20, lambda: panel() < 90))
+        eq(when + "패널이 바로 전의 밝기로 돌아온다", True, panel_is(not light(theme)))
         time.sleep(5)
     eq(when + "해제하면 파일이 전과 같다", before, files())
 
@@ -92,17 +106,20 @@ def js(script):
     return r.stdout.strip()
 
 
-def background():
-    """바탕화면 한가운데의 색 "r,g,b" """
+def background(want=""):
+    """바탕화면 한가운데의 색 "r,g,b". want 와 거의 같으면 want 그대로: 그림이 서서히 바뀐 뒤에 한 채널이 1 어긋난 채 남을 때가 있다"""
     subprocess.run(["import", "-window", "root", "/tmp/shot.png"], check=True, stderr=subprocess.DEVNULL)
     w = subprocess.run(["convert", "/tmp/shot.png", "-crop", "200x200+540+200", "-resize", "1x1!", "-depth", "8", "rgb:-"], check=True, stdout=subprocess.PIPE)
-    return "%d,%d,%d" % tuple(w.stdout[:3])
+    got = tuple(w.stdout[:3])
+    if want and all(abs(a - int(b)) <= 2 for a, b in zip(got, want.split(","))):
+        return want
+    return "%d,%d,%d" % got
 
 
 def becomes(color):
     """바탕이 그 색이 될 때까지. 마지막 색"""
-    until(20, lambda: background() == color)
-    return background()
+    until(20, lambda: background(color) == color)
+    return background(color)
 
 
 def plasmashell(up):
@@ -162,7 +179,58 @@ def wallpapers():
     js(PICK % (IMAGE, IMAGE, "Image", ""))
 
 
+def beside_starter(ext, theme):
+    """맥 스타일 스타터와 함께. 스타터는 막대의 배치와 모양을, 테마는 색과 배경화면을 바꾸는데 배치와 배경화면은 한 파일에 있다.
+    어느 것을 먼저 하고 어느 것을 먼저 그만두어도 남은 것은 그대로여야 한다. 데스크탑은 떠 있는 채로 불린다"""
+    conf = lambda file, group, key: subprocess.run(["kreadconfig6", "--file", file, "--group", group, "--key", key], check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+    scheme = lambda: conf("kdeglobals", "General", "ColorScheme") or "BreezeLight"   # KDE 는 기본값과 같으면 적지 않는다
+
+    def look(color):
+        """(막대들의 자리, 바탕의 색, KDE 의 색 구성, 막대의 테마)"""
+        return (js('print(panels().map(function (p) { return p.location; }).sort().join(" "))'), background(color), scheme(), conf("plasmarc", "Theme", "name"))
+
+    def check(name, want):
+        until(30, lambda: look(want[1]) == want)
+        eq("스타터와 함께: " + name, want, look(want[1]))
+
+    def starter(on):
+        if on:
+            for e in ("topbar-chips", "starter-mac"):
+                shutil.rmtree("/tmp/" + e, ignore_errors=True)
+                shutil.copytree("/repo/extensions/" + e, "/tmp/" + e)
+            engine(True, "install", "/tmp/topbar-chips", "--auto", "/tmp/starter-mac")
+            screen = {k: os.environ[k] for k in ("DISPLAY", "QT_QPA_PLATFORM", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")}   # 앱은 startup 을 데스크탑의 환경으로 띄운다
+            subprocess.run([sys.executable, ENGINE, "run", "starter-mac", "startup", "layout"], env=dict(environment(True), **screen), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            engine(True, "uninstall", "starter-mac", "--purge")   # 끝에 plasmashell 을 죽인다. 띄우는 것은 앱의 지킴이다
+            plasmashell(True)
+
+    subprocess.run(["convert", "-size", "1280x800", "xc:rgb(90,160,30)", "/tmp/mine.png"], check=True)
+    js(PICK % (IMAGE, IMAGE, "Image", "file:///tmp/mine.png"))
+    mine, worn, ours = "90,160,30", "%d,%d,%d" % tuple(bytes.fromhex(theme["desktop"]["wallpaper"][1:])), "BreezeLight" if light(theme) else "BreezeDark"
+    plain = ("bottom", mine, BREEZE, conf("plasmarc", "Theme", "name"))
+    check("처음", plain)
+    starter(True)
+    check("스타터만", ("left top", mine, BREEZE, "deck"))
+    engine(True, "theme-on", ext, theme["id"])
+    check("스타터 위에 테마", ("left top", worn, ours, "deck"))
+    subprocess.run(["import", "-window", "root", "/out/both.png"], stderr=subprocess.DEVNULL)
+    starter(False)
+    check("스타터만 지워도 테마는 그대로", ("bottom", worn, ours, plain[3]))
+    eq("스타터와 함께: 알릴 것 없이 해제된다", [], engine(True, "theme-off")["notes"])
+    check("다 그만두면 처음", plain)
+    engine(True, "theme-on", ext, theme["id"])
+    starter(True)
+    check("테마 위에 스타터", ("left top", worn, ours, "deck"))
+    engine(True, "theme-off")
+    check("테마만 해제해도 스타터는 그대로", ("left top", mine, BREEZE, "deck"))
+    starter(False)
+    check("스타터까지 지우면 처음", plain)
+    js(PICK % (IMAGE, IMAGE, "Image", ""))
+
+
 def main():
+    global BREEZE
     os.makedirs("/run/deck", exist_ok=True)
     with open("/run/deck/deck-session-bus", "w") as f:   # deck-desktop 이 하는 일
         f.write(os.environ["DBUS_SESSION_BUS_ADDRESS"] + "\n")
@@ -174,13 +242,14 @@ def main():
     engine(False, "install", "/tmp/ext", "--digest", digest)
     for t in themes:
         wear(False, m["id"], t, fresh=True)   # kdeglobals 도 없다
-    subprocess.run(["plasma-apply-colorscheme", "BreezeDark"], env=dict(os.environ, QT_QPA_PLATFORM="offscreen"), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    BREEZE = "BreezeDark" if light(themes[0]) else "BreezeLight"   # 입히면 눈에 띄게 테마와 반대로
+    subprocess.run(["plasma-apply-colorscheme", BREEZE], env=dict(os.environ, QT_QPA_PLATFORM="offscreen"), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for t in themes:
         wear(False, m["id"], t)
     before = files()
     engine(False, "theme-on", m["id"], themes[0]["id"])
     plasmashell(True)
-    eq("꺼진 채 입히고 켠 데스크탑은 밝은 색으로 뜬다", True, until(60, lambda: shown() and panel() > 180))
+    eq("꺼진 채 입히고 켠 데스크탑은 테마의 밝기로 뜬다", True, until(60, shown) and panel_is(light(themes[0])))
     engine(True, "theme-wallpaper")   # 앱이 데스크탑이 뜰 때 부른다. 처음 뜬 데스크탑이라 그 전에는 바탕화면이 없었다
     color = themes[0]["desktop"].get("wallpaper", "")
     if color.startswith("#"):
@@ -189,12 +258,14 @@ def main():
     time.sleep(5)
     eq("켜지면서 테마의 파일을 고치지 않는다", [], engine(True, "theme-changed")["changed"])
     eq("켜진 채 해제된다", [], engine(True, "theme-off")["notes"])
-    eq("패널이 바로 어두워진다", True, until(20, lambda: panel() < 90))
+    eq("패널이 바로 전의 밝기로 돌아온다", True, panel_is(not light(themes[0])))
     eq("배경화면이 바로 돌아온다", True, until(20, lambda: background() != color))   # 기본 그림은 색 구성이 밝은지 어두운지에 따라 다르다
     now = files()
     eq("입힐 때 꺼져 있었어도 파일이 전과 같다", before, {p: now.get(p) for p in before})
     for t in themes:
         wear(True, m["id"], t)
+    if themes[0]["desktop"].get("wallpaper", "").startswith("#"):
+        beside_starter(m["id"], themes[0])
     engine(True, "uninstall", m["id"], "--purge")
     wallpapers()
     sys.exit(fail)

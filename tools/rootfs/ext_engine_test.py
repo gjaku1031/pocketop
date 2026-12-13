@@ -472,7 +472,7 @@ class EngineTest(EngineBase):
         try:
             before = snapshot()[1]
             engine("theme-on", ext, theme["id"], check=0)
-            self.assertEqual("BreezeLight\n", read(HOME + "/.config/kdeglobals"))
+            self.assertRegex(read(HOME + "/.config/kdeglobals"), r"^Breeze(Light|Dark)\n$")
             self.assertEqual([], engine("theme-changed", check=0)[1]["result"]["changed"])
             self.assertEqual([], engine("theme-off", check=0)[1]["result"]["notes"])
             after = snapshot()[1]
