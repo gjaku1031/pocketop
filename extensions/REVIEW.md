@@ -43,10 +43,11 @@ A rejection names the rule it is about (`B2`).
 
 ## E. Clean removal
 
-- **E1.** It passes the engine test ([step 3 of the guide](README.md#your-first-extension)): after removal everything is as it was before.
+- **E1.** It passes the engine test ([step 3 of the guide](README.md#your-first-extension)): after removal everything is as it was before, except files declared as `keep`.
 - **E2.** What the person must not lose is declared as `data`.
 - **E3.** Running `install` twice gives the same result. When it fails, it ends with a non-zero code.
 - **E4.** The PR records that it was installed, used and removed on a phone (device, Android version).
+- **E5.** If a file stays after removal (`keep`), the `description` says which file stays and why. Only files that are useful to the person without the extension qualify: `keep` is not a way to skip putting things back or cleaning up. It is not used in places that run at login (`~/.bashrc`, `~/.config/autostart/` and so on).
 
 ## F. License and upkeep
 

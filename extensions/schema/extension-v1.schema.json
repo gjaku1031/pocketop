@@ -404,6 +404,15 @@
             "mode": { "const": "restore" },
             "ifChanged": { "enum": ["keep", "restore"] }
           }
+        },
+        {
+          "type": "object",
+          "required": ["path", "mode"],
+          "additionalProperties": false,
+          "properties": {
+            "path": { "$ref": "#/$defs/guestFile" },
+            "mode": { "const": "keep" }
+          }
         }
       ]
     },

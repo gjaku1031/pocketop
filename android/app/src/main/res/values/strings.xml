@@ -1555,6 +1555,7 @@
     <string name="ext_mode_own">creates it</string>
     <string name="ext_mode_block">adds its own lines only</string>
     <string name="ext_mode_restore">changes it, put back on removal</string>
+    <string name="ext_mode_keep">may create or change it, stays after removal</string>
     <string name="ext_login">Runs by itself at login</string>
     <string name="ext_cron">Runs by itself on a schedule (cron)</string>
     <string name="ext_apt_sources">Adds an apt repository</string>

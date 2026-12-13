@@ -64,6 +64,16 @@ class ConsentTest {
         assertEquals(want, lines(Manifest.map(StrictJson.parse(Files.readAllBytes(Path.of("../../extensions/examples/hello/extension.json"))))));
     }
 
+    /** 폰에서 견줄 것: 확장 ssh 가 사람이 herdr 를 쓰겠다고 할 때 만드는 두 파일은 지워도 남는다고 보인다 (ADR-0057) */
+    @Test void 지워도_남는_파일은_남는다고_보인다() throws Exception {
+        assertEquals(List.of("~/.bashrc — 확장의 줄만 넣어요", "~/.ssh/config — 확장의 줄만 넣어요",
+                "~/.config/herdr/config.toml — 만들거나 바꿀 수 있고, 확장을 지워도 남아요", "~/.local/bin/herdr — 만들거나 바꿀 수 있고, 확장을 지워도 남아요",
+                "~/.claude/skills/pocketop-ssh/ — 새로 만들어요"),
+                lines(Manifest.map(StrictJson.parse(Files.readAllBytes(Path.of("../../extensions/ssh/extension.json"))))).get("홈 폴더의 파일"));
+        Map<String, Object> login = Examples.set(Examples.one("ssh"), "/permissions/files/-", Examples.object("path", "~/.profile", "mode", "keep"));
+        assertEquals(List.of("~/.bashrc", "~/.profile"), lines(login).get("로그인할 때 자동으로 실행"), "자동 실행 자리는 방식과 상관없이 따로 보인다");
+    }
+
     @Test void 터미널에서_MCP_를_쓰는_것은_따로_눈에_띄게_보인다() {
         Map<String, Object> json = Examples.set(Examples.one("ssh"), "/permissions/mcp", "terminal");
         assertEquals(List.of("이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요"), lines(json).get("Pocketop 기능 (알림, 설정 등)"));
@@ -240,6 +250,8 @@ class ConsentTest {
         assertTrue(files("/usr/share/a", "/usr/share/ab"));
         assertTrue(files("/etc/b", "/etc/b, /etc/c"));
         assertTrue(files("~/.x block", "~/.x restore"), "방식이 달라짐");
+        assertTrue(files("~/.x restore", "~/.x keep"), "되돌린다던 파일이 남게 됨");
+        assertFalse(files("~/.x keep", "~/.x keep"));
         assertTrue(files("/usr/share/a/", "/usr/share/a/one restore"), "폴더 안이라도 방식이 다름");
     }
 }

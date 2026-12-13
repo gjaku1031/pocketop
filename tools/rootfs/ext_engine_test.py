@@ -316,6 +316,17 @@ class EngineBase(unittest.TestCase):
         self.assertEqual({}, diff, "파일이 시험 전과 다름 (전, 후) " + why)
         self.assertEqual([], engine("list", check=0)[1]["result"]["extensions"])
 
+    @staticmethod
+    def copies(*texts):
+        """엔진의 자리에 있는 사본 가운데 이 내용인 것"""
+        out = []
+        for d, _, names in os.walk(STATE + "/engine"):
+            for p in [os.path.join(d, n) for n in names]:
+                with open(p, "rb") as f:
+                    if f.read().decode("utf-8", "replace") in texts:
+                        out.append(p)
+        return out
+
     def installed(self, name):
         return self.status(name).startswith("ii")
 
@@ -496,9 +507,11 @@ class EngineTest(EngineBase):
                         self.assertEqual(toast, read(config))
                         b = ssh("1.0.2")
                         engine("install", b, check=0)
+                        self.assertEqual([], self.copies("herdr\n", toast))   # 28 MB 의 사본을 뜨지 않는다
                         write(config, edit, "a")
                         engine("install", b, "--digest", sh([sys.executable, os.path.join(REPO, "tools/ci/ext-manifest-check.py"), "--digest", b]).strip(), "--again", check=0)
-                        engine("uninstall", "ssh", *purge, check=0)
+                        res = engine("uninstall", "ssh", *purge, check=0)[1]["result"]
+                        self.assertEqual(([], []), (res["kept"], res["restored"]))
                         self.assertEqual((toast + edit, "herdr\n"), (read(config), read(binary)))
                         engine("install", ssh("1.0.2"), check=0)   # 이미 있는 채로 다시 깐다
                         engine("uninstall", "ssh", "--purge", check=0)
@@ -514,12 +527,69 @@ class EngineTest(EngineBase):
                         engine("uninstall", "ssh", "--purge", check=0)
                         self.assertFalse(os.path.exists(binary))
                         self.assertEqual(toast + edit, read(config))
-                        remove(STATE + "/engine/replaced")
+                        self.assertFalse(os.path.exists(STATE + "/engine/replaced"))
                         shutil.rmtree(os.path.dirname(config))
                         for d in (os.path.dirname(binary), HOME + "/.local"):
                             if os.path.isdir(d) and not os.listdir(d):
                                 os.rmdir(d)
                         self.same()
+
+    def test_kept_files_are_never_touched(self):
+        """지워도 남는 파일 (keep, ADR-0057): 이미 있던 것도 새로 생긴 것도 사본을 뜨지 않고, 실패해도 지워도 그대로 두고, 남긴 것을 따로 알리지도 않는다"""
+        old, new = HOME + "/.config/pkt-old", HOME + "/.config/pkt-dir/new"
+        files = [{"path": "~/.config/pkt-old", "mode": "keep"}, {"path": "~/.config/pkt-dir/new", "mode": "keep"}]
+        write = "echo changed > ~/.config/pkt-old; mkdir -p ~/.config/pkt-dir; "
+
+        def first():
+            with open(old, "w") as f:
+                f.write("mine\n")
+        try:
+            for ends, code in (("", 0), ("exit 1", 1)):
+                for purge in ([], ["--purge"]):
+                    with self.subTest(ends=ends, purge=purge), self.cleaned():
+                        first()
+                        b = bundle("t-keep", files=files, scripts={"install": write + "echo made > ~/.config/pkt-dir/new; " + ends})
+                        out = engine("install", b, check=code)[1]
+                        self.assertEqual([], self.copies("mine\n", "changed\n", "made\n"))
+                        if code == 0:
+                            res = out["result"]
+                            self.assertEqual(([], [], []), (res["undeclaredFiles"], res["touched"], res["notes"]))
+                            res = engine("uninstall", "t-keep", *purge, check=0)[1]["result"]
+                            self.assertEqual(([], [], [], []), (res["kept"], res["restored"], res["touched"], res["notes"]))
+                        else:
+                            self.assertEqual([], [n for n in out["error"].get("notes", []) + out.get("notes", []) if "path" in n])
+                        self.assertEqual(("changed\n", "made\n"), (read(old), read(new)))
+                        os.unlink(old)
+                        shutil.rmtree(os.path.dirname(new))
+                        remove(STATE + "/ext/t-keep")   # '같이 지우기' 없이 지우면 남는 로그
+                        self.same()
+            with self.cleaned():   # 파일이 생기지 않았거나 사람이 지웠으면 이 확장이 만든 빈 폴더는 남기지 않는다
+                first()
+                engine("install", bundle("t-keep", files=files, scripts={"install": write}), check=0)
+                engine("uninstall", "t-keep", "--purge", check=0)
+                os.unlink(old)
+                self.same()
+        finally:
+            remove(old)
+            remove(os.path.dirname(new))
+
+    def test_kept_files_of_two_extensions(self):
+        """같은 파일을 둘 다 keep 으로 선언하는 것은 된다. 되돌리거나 지우는 방식, 데이터와는 겹칠 수 없다: 남는다던 파일이 사라진다"""
+        keep = [{"path": "~/.config/pkt-k", "mode": "keep"}]
+        engine("install", bundle("t-keep", files=keep), check=0)
+        for kw in (dict(files=[{"path": "~/.config/pkt-k", "mode": "restore"}]), dict(files=[{"path": "~/.config/pkt-k", "mode": "block"}]),
+                   dict(files=[{"path": "~/.config/pkt-k"}]), dict(data=["~/.config/pkt-k"])):
+            with self.subTest(kw=kw):
+                err = engine("check", bundle("t-other", **kw), check=2)[1]["error"]
+                self.assertEqual(("path-overlap", "t-keep"), (err["code"], err["other"]))
+        engine("install", bundle("t-other", files=keep), check=0)
+        for i in ("t-other", "t-keep"):
+            engine("uninstall", i, "--purge", check=0)
+        for kw in (dict(files=[{"path": "~/.config/pkt-k", "mode": "restore"}]), dict(data=["~/.config/pkt-k"])):   # 반대 차례
+            engine("install", bundle("t-other", **kw), check=0)
+            self.assertEqual("path-overlap", engine("check", bundle("t-keep", files=keep), check=2)[1]["error"]["code"])
+            engine("uninstall", "t-other", "--purge", check=0)
+        self.same()
 
     def check_theme(self, ext, theme):
         """입혔다 해제하면 설정 파일이 입히기 전과 같다. KDE 의 도구는 여기 없어 진짜가 쓰는 파일을 대신 쓴다. 진짜로는 theme-plasma-test.sh 가 본다"""
@@ -1010,11 +1080,18 @@ class EngineTest(EngineBase):
                  ("path-forbidden", dict(files=[{"path": "/etc/"}])),
                  ("path-forbidden", dict(files=[{"path": "/tmp/x"}])),
                  ("path-forbidden", dict(files=[{"path": "/usr/share/pkt-link/x"}])),
+                 ("path-forbidden", dict(files=[{"path": "/etc/pkt-keep.conf", "mode": "keep"}])),   # 지워도 남는 파일은 홈에만
+                 ("path-forbidden", dict(files=[{"path": "~/pkt-out/x", "mode": "keep"}])),
+                 ("path-forbidden", dict(files=[{"path": "~/pkt-host", "mode": "keep"}])),
+                 ("mode-needs-file", dict(files=[{"path": "~/.pkt-keep/", "mode": "keep"}])),
+                 ("bad-manifest", dict(files=[{"path": "~/.pkt-keep", "mode": "forever"}])),
                  ("path-overlap", dict(files=[{"path": "/usr/share/pkt-owner/inner"}])),
                  ("path-overlap", dict(files=[{"path": "~/.bashrc", "mode": "restore"}])),
                  ("command-exists", dict(cmds=["ls"])),
                  ("command-exists", dict(cmds=["pkt-owner"])),
                  ("already-installed", dict(ext_id="t-owner"))]
+        os.symlink("/etc", HOME + "/pkt-out")   # 링크를 지나 홈 밖에 닿는 keep: 윗폴더가 링크, 파일 자체가 링크
+        os.symlink("/etc/hostname", HOME + "/pkt-host")
         os.symlink(STATE, "/usr/share/pkt-link")   # 링크를 지나 엔진의 자리에 닿는 경로
         try:
             for code, kw in cases:
@@ -1024,6 +1101,8 @@ class EngineTest(EngineBase):
                     self.assertEqual(code, engine("check", b, check=2)[1]["error"]["code"])   # 앱은 사람에게 묻기 전에 이것으로 본다
         finally:
             os.unlink("/usr/share/pkt-link")
+            os.unlink(HOME + "/pkt-out")
+            os.unlink(HOME + "/pkt-host")
         fine = bundle("t-fine", files=[{"path": "/usr/share/pkt-fine/"}], scripts={"install": "exit 1"}, cmds=["pkt-fine"])
         self.assertEqual({"extensions": [{"id": "t-fine", "version": "1.0.0"}]}, engine("check", fine, check=0)[1]["result"])
         self.assertEqual(mid, snapshot())

@@ -222,7 +222,12 @@ final class Consent {
         List<String> home = new ArrayList<>(), system = new ArrayList<>(), paths = new ArrayList<>();
         for (Map<String, Object> f : maps(m.permissions(), "files")) {
             String path = (String) f.get("path");
-            int mode = "block".equals(f.get("mode")) ? R.string.ext_mode_block : "restore".equals(f.get("mode")) ? R.string.ext_mode_restore : R.string.ext_mode_own;
+            int mode = switch ((String) f.getOrDefault("mode", "own")) {
+                case "block" -> R.string.ext_mode_block;
+                case "restore" -> R.string.ext_mode_restore;
+                case "keep" -> R.string.ext_mode_keep;
+                default -> R.string.ext_mode_own;
+            };
             (path.startsWith("~/") ? home : system).add(word(path) + " — " + Texts.get(mode));
             paths.add(path);
         }

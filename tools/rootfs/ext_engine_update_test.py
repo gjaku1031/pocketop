@@ -284,6 +284,52 @@ class UpdateTest(EngineBase):
         self.same()
 
     # ----- 같은 파일에 쌓인 확장들: 무엇을 어느 차례로 올리고 지워도 마지막에는 처음으로 -----
+    def test_update_to_and_from_keep(self):
+        """방식이 keep 으로 바뀌면 그때부터 사용자의 것이다: 옛 방식의 사본도 지울 권리도 새 판에 넘어오지 않는다 (ADR-0057). 실패하면 옛 판 그대로다"""
+        path = HOME + "/.config/pkt-keep"
+        ledger_file = STATE + "/engine/leftovers.json"
+
+        def ext(version, mode, text, tail=""):
+            files = [dict(path="~/.config/pkt-keep", mode=mode)] if mode else []
+            return bundle("t-k", version=version, files=files, scripts={"install": "echo %s > ~/.config/pkt-keep\n%s" % (text, tail)})
+
+        def over(text):
+            """지운 뒤에도 남아 있고, 엔진은 손을 뗐다"""
+            res = engine("uninstall", "t-k", "--purge", check=0)[1]["result"]
+            self.assertEqual(([], [], [], []), (res["kept"], res["restored"], res["touched"], res["notes"]))
+            self.assertEqual(text, read(path))
+            self.assertNotIn("t-k", load(ledger_file) if os.path.exists(ledger_file) else {})
+            os.unlink(path)
+            self.same()
+        for mode in ("own", "restore", "block", None):
+            with self.subTest(before=mode):
+                if mode == "restore":
+                    put(path, "mine\n")
+                engine("install", ext("1.0.0", mode, "old"), check=0)
+                before = world()
+                self.assertEqual("script-failed", engine("install", ext("1.1.0", "keep", "new", "exit 1"), check=1)[1]["error"]["code"])
+                if mode:
+                    self.unchanged(before)
+                engine("install", ext("1.1.0", "keep", "new"), check=0)
+                self.assertEqual([], self.copies("mine\n", "old\n", "new\n"))
+                over("new\n")
+        with self.subTest("지난 제거가 남긴 own 파일"):
+            engine("install", ext("1.0.0", "own", "old"), check=0)
+            put(path, "edited\n")
+            self.assertEqual(["changed"], [k["why"] for k in engine("uninstall", "t-k", check=0)[1]["result"]["kept"]])
+            engine("install", ext("1.1.0", "keep", "new"), check=0)
+            self.assertEqual([], self.copies("edited\n", "new\n"))
+            over("new\n")
+        with self.subTest("선언이 빠진 판"):
+            engine("install", ext("1.0.0", "keep", "old"), check=0)
+            engine("install", bundle("t-k", version="1.1.0"), check=0)
+            over("old\n")
+        with self.subTest("keep 이던 파일은 own 이 될 수 없고, restore 면 그때의 것이 설치 전이다"):
+            engine("install", ext("1.0.0", "keep", "old"), check=0)
+            self.assertEqual("own-exists", engine("check", ext("1.1.0", "own", "new"), check=2)[1]["error"]["code"])
+            engine("install", ext("1.1.0", "restore", "new"), check=0)
+            over("old\n")
+
     def test_update_in_a_stack(self):
         blk = HOME + "/.config/pkt-s-blk/rc"
         ids = {"a": "t-sa", "b": "t-sb"}

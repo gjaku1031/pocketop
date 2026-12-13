@@ -31,7 +31,7 @@ class ManifestReaderTest {
 
     @TestFactory Stream<DynamicTest> 틀린_예제는_그_규칙에_그_자리에서만_걸린다() {
         List<Map<String, Object>> cases = Manifest.maps(Examples.object("all", Examples.json("examples/invalid.json")), "all");
-        assertTrue(cases.size() >= 79, "틀린 예제가 줄었다: " + cases.size());
+        assertTrue(cases.size() >= 90, "틀린 예제가 줄었다: " + cases.size());
         return cases.stream().map(c -> DynamicTest.dynamicTest((String) c.get("name"), () -> {
             Map<String, Object> doc = Examples.one((String) c.get("base"));
             Manifest.map(c.get("set")).forEach((at, v) -> Examples.set(doc, at, v));

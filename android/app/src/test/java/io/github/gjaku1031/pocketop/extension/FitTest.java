@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,6 +51,15 @@ class FitTest {
         assertEquals("Pocketop 을 업데이트해야 해요", head(Examples.set(json, "/apiVersion", 2L)));
         assertEquals("Pocketop 을 업데이트해야 해요 (2.0.0 이상)", head(Examples.set(json, "/minAppVersion", "2.0.0")));
         assertEquals("확장이 오래됐어요. 이 Pocketop 은 더는 읽지 않는 형식이에요", head(Examples.set(Examples.one("ssh"), "/apiVersion", 0L)));
+    }
+
+    /** 파일 방식 keep 을 모르는 0.3.0: 전체를 읽기 전에 판에서 걸려, 모르는 방식을 아는 것처럼 다루지 않는다 (ADR-0057) */
+    @Test void 지워도_남는_파일을_선언한_확장은_옛_앱에서_업데이트를_청한다() throws Exception {
+        Map<String, Object> ssh = Manifest.map(StrictJson.parse(Files.readAllBytes(Path.of("../../extensions/ssh/extension.json"))));
+        phone.version = "0.3.0";
+        assertEquals("Pocketop 을 업데이트해야 해요 (0.4.0 이상)", head(ssh));
+        phone.version = "0.4.0-dev.1";
+        assertNull(head(ssh));
     }
 
     @Test void 공식_예제는_맞는_폰에_깔린다() {

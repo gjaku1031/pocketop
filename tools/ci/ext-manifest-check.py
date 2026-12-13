@@ -57,6 +57,8 @@ RULES = {
     "script-packages": "permissions.scriptPackages 는 install 이 있어야 하고 permissions.apt 와 겹칠 수 없음",
     "path-overlap": "선언한 경로가 서로 겹침",
     "reserved-path": "확장이 선언할 수 없는 경로",
+    "keep-in-home": "지워도 남는 파일(keep)은 홈(~/) 아래에만 선언할 수 있음",
+    "keep-app-version": "keep 을 쓰면 minAppVersion 이 0.4.0 이상이어야 함: 그 앞의 앱은 이 방식을 모른다",
     "setting-default": "설정 항목의 기본값·범위가 맞지 않음",
     "widget-every": "앱 내장 원천(builtin)의 위젯에는 every 를 쓸 수 없음",
     "layout-reference": "테마의 위젯 배치가 없는 위젯이나 의존하지 않는 확장을 가리킴",
@@ -72,6 +74,8 @@ RESERVED = ["/opt/pocketop", "~/.config/pocketop", "~/.local/state/pocketop",
 
 # KDE 가 막대 배치와 배경화면을 함께 두는 파일
 LAYOUT = "~/.config/plasma-org.kde.plasma.desktop-appletsrc"
+
+KEEP_SINCE = (0, 4, 0)   # 파일 방식 keep 을 아는 첫 앱
 
 
 class Problem(Exception):
@@ -406,6 +410,13 @@ def cross(m):
                 continue
             if overlap(path, other):
                 add(at, "path-overlap", f"{other_at} 의 {other} 와(과) 겹침")
+
+    for i, f in enumerate(perms.get("files", [])):
+        if f.get("mode") == "keep":
+            if not f["path"].startswith("~/"):
+                add(f"/permissions/files/{i}/path", "keep-in-home", RULES["keep-in-home"])
+            if tuple(int(n) for n in m["minAppVersion"].split(".")) < KEEP_SINCE:
+                add("/minAppVersion", "keep-app-version", RULES["keep-app-version"])
 
     wallpapers = 0
     for i, s in enumerate(m.get("settings", [])):

@@ -27,6 +27,9 @@ final class ManifestRules {
     /** KDE 가 막대 배치와 배경화면을 함께 두는 파일. 테마가 사본으로 되돌리면 입힌 뒤에 사람이 고친 막대까지 사라진다 (ADR-0051) */
     private static final String LAYOUT = "~/.config/plasma-org.kde.plasma.desktop-appletsrc";
 
+    /** 파일 방식 keep 을 아는 첫 앱. 그 앞의 앱이 "업데이트해야 해요" 로 답하려면 확장이 이 판을 적어야 한다 (규격 7장) */
+    private static final String KEEP_SINCE = "0.4.0";
+
     /** 선언한 경로 하나. theme 은 테마의 것일 때 그 차례, 아니면 -1 */
     private record Declared(String at, String path, int theme) { }
 
@@ -42,6 +45,7 @@ final class ManifestRules {
         r.others();
         r.ubuntu();
         r.paths();
+        r.keeps();
         r.settings();
         r.widgets();
         r.scripts();
@@ -112,6 +116,16 @@ final class ManifestRules {
                 if (d.theme >= 0 && o.theme >= 0 && d.theme != o.theme) continue;
                 if (covers(d.path, o.path) || covers(o.path, d.path)) add(d.at, "path-overlap", o.at + " 의 " + o.path + " 와(과) 겹침");
             }
+        }
+    }
+
+    /** 지워도 남는 파일 (ADR-0057): 홈에만, 이 방식을 아는 앱에만 */
+    private void keeps() {
+        List<Map<String, Object>> files = maps(m.permissions(), "files");
+        for (int i = 0; i < files.size(); i++) {
+            if (!"keep".equals(files.get(i).get("mode"))) continue;
+            if (!((String) files.get(i).get("path")).startsWith("~/")) add("/permissions/files/" + i + "/path", "keep-in-home", "지워도 남는 파일은 홈(~/) 아래에만");
+            if (Versions.compare((String) m.json().get("minAppVersion"), KEEP_SINCE) < 0) add("/minAppVersion", "keep-app-version", "keep 은 " + KEEP_SINCE + " 부터");
         }
     }
 

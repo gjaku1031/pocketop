@@ -1555,6 +1555,7 @@
     <string name="ext_mode_own">새로 만들어요</string>
     <string name="ext_mode_block">확장의 줄만 넣어요</string>
     <string name="ext_mode_restore">바꾸고, 지울 때 되돌려요</string>
+    <string name="ext_mode_keep">만들거나 바꿀 수 있고, 확장을 지워도 남아요</string>
     <string name="ext_login">로그인할 때 자동으로 실행</string>
     <string name="ext_cron">정해진 때에 자동으로 실행 (cron)</string>
     <string name="ext_apt_sources">apt 저장소 추가</string>
