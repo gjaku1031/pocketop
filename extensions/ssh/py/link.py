@@ -13,6 +13,9 @@ from paths import LIB
 AWAY, DENIED, NO_SHELL = "away", "denied", "no-shell"
 OPTIONS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=2", "-o", "LogLevel=ERROR"]
 
+# 거쳐 갈 서버에 붙는 ssh 는 BatchMode 를 물려받지 않는다: 그것이 묻는 것도 답 없이 실패하게 한다
+SILENT = {"SSH_ASKPASS": "/usr/bin/false", "SSH_ASKPASS_REQUIRE": "force"}
+
 
 class Failed(Exception):
     """args[0] 은 위의 까닭"""
@@ -51,7 +54,7 @@ class Link:
     def _open(self):
         self._close()
         self.left = b""
-        self.p = subprocess.Popen(["ssh"] + OPTIONS + [self.host, "sh -s"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.p = subprocess.Popen(["ssh"] + OPTIONS + [self.host, "sh -s"], env=dict(os.environ, **SILENT), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         os.set_blocking(self.p.stdout.fileno(), False)
         with open(os.path.join(LIB, "probe.sh"), encoding="utf-8") as f:
             script = f.read()

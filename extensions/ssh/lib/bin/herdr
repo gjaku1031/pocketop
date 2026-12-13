@@ -1,3 +1,4 @@
 #!/bin/sh
-# 우분투에서 herdr 라고 치면 이것이 뜬다: herdr 는 정적 실행 파일이라 ../go 의 채비 없이는 게스트의 파일을 찾지 못한다
+# 우분투에서 herdr 라고 치면 이것이 뜬다: herdr 는 정적 실행 파일이라 ../go 의 채비 없이는 게스트의 파일을 찾지 못한다.
+# 설치가 /usr/local/sbin 에 놓는다: 앱이 머신 붙기를 준비해 주던 우분투에서는 /usr/local/bin/herdr 가 앱의 것이라 거기에 둘 수 없다
 exec "${POCKETOP_SSH_LIB:-/usr/local/lib/pocketop-ssh}/go" --herdr "$@"

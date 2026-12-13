@@ -7,10 +7,15 @@ from paths import HOME, KEY, SSH_CONFIG
 from words import t
 
 START, END = "# >>> pocketop:ssh >>>", "# <<< pocketop:ssh <<<"
-# 셸에 그대로 쳐도 되는 이름 (lib/aliases.sh 와 같은 꼴)
+# 셸에 그대로 쳐도 되는 이름 (lib/go 가 받는 꼴)
 NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}")
 HOST = re.compile(r"[A-Za-z0-9_:][A-Za-z0-9_.:-]{0,252}")
 USER = re.compile(r"[^\s\"'#%\-=][^\s\"'#%=]{0,63}")
+# 거쳐 갈 서버 하나: [사용자@]이름이나 주소[:포트]. IPv6 는 대괄호로 감싼다. ssh 가 셸에 넘기는 글이라 셸에 뜻이 있는 글자는 받지 않는다
+JUMP = re.compile(r"(?:[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}@)?(\[[0-9A-Fa-f:]{2,45}\]|[A-Za-z0-9_][A-Za-z0-9_.-]{0,252})(?::[0-9]{1,5})?")
+# 머신 하나의 꼴이자 명령 add 의 차례
+EMPTY = {"name": "", "host": "", "user": "", "port": "", "jump": ""}
+WORDS = {"HostName": "host", "User": "user", "Port": "port", "ProxyJump": "jump"}
 
 
 class Bad(Exception):
@@ -50,15 +55,15 @@ def hosts(lines):
 
 
 def ours():
-    """우리 블록의 머신들: [{"name", "host", "user", "port"}]"""
+    """우리 블록의 머신들, EMPTY 의 꼴로"""
     out = []
     for line in split(read())[1] or ():
         word, _, value = line.strip().partition(" ")
         value = value.strip()
         if word == "Host" and NAME.fullmatch(value):
-            out.append({"name": value, "host": "", "user": "", "port": ""})
-        elif out and word in ("HostName", "User", "Port"):
-            out[-1][{"HostName": "host", "User": "user", "Port": "port"}[word]] = value
+            out.append(dict(EMPTY, name=value))
+        elif out and word in WORDS:
+            out[-1][WORDS[word]] = value
     return out
 
 
@@ -85,6 +90,28 @@ def check(m):
         raise Bad(t("포트는 1부터 65535 까지예요", "The port must be 1 to 65535"))
 
 
+def jumps(text):
+    """거쳐 갈 서버들의 이름이나 주소"""
+    return [g.group(1) for g in map(JUMP.fullmatch, text.split(",")) if g]
+
+
+def check_jump(m, others):
+    """거쳐 갈 서버: 꼴이 맞고, 따라가도 제자리로 돌아오지 않는다. ssh 는 돌아오는 길을 끝없이 따라가다 실패한다"""
+    if not m["jump"]:
+        return
+    if not all(JUMP.fullmatch(j) for j in m["jump"].split(",")):
+        raise Bad(t("거쳐 갈 서버는 목록의 이름이나 사용자@주소:포트 예요. 여럿이면 쉼표로 나누세요",
+                    "A jump server is a name from the list or user@address:port. Separate several with commas"))
+    via, seen, todo = {o["name"]: o["jump"] for o in others}, set(), jumps(m["jump"])
+    while todo:
+        name = todo.pop()
+        if name == m["name"]:
+            raise Bad(t("거쳐 가는 길이 %s (으)로 되돌아와요", "The jump servers lead back to %s") % name)
+        if name not in seen:
+            seen.add(name)
+            todo += jumps(via.get(name, ""))
+
+
 def render(machines):
     """블록의 글. 맨 끝의 Host * 는 블록 뒤에 오는 사람의 줄이 우리 마지막 머신의 것이 되지 않게 한다"""
     if not machines:
@@ -92,10 +119,10 @@ def render(machines):
     # 키를 적으면 ssh 가 기본 키를 보지 않는다: 이미 있는 기본 키도 함께 적는다
     keys = [KEY] + [os.path.join(HOME, ".ssh", k) for k in ("id_ed25519", "id_ecdsa", "id_rsa")]
     keys = ["~" + k[len(HOME):] for k in keys if os.path.exists(k)] if os.path.exists(KEY) else []
-    out = [START, t("# Pocketop 의 ssh 확장이 쓰는 줄이에요. 폰의 '머신' 에서 고치세요", "# Written by the Pocketop SSH extension. Edit these in Machines on the phone")]
+    out = [START, t("# Pocketop 의 서버 연결 확장이 쓰는 줄이에요. 폰의 '서버' 에서 고치세요", "# Written by Pocketop’s Server connections extension. Edit these in Servers on the phone")]
     for m in machines:
         out.append("Host " + m["name"])
-        for word, key in (("HostName", "host"), ("User", "user"), ("Port", "port")):
+        for word, key in WORDS.items():
             if m[key]:
                 out.append("  %s %s" % (word, m[key]))
         out += ["  IdentityFile " + k for k in keys]
@@ -126,9 +153,9 @@ def restore(saved):
         replace("".join(out) + text)
 
 
-def replace(text):
-    """~/.ssh/config 를 이 글로: 옆에 쓰고 바꾼다"""
-    path = os.path.realpath(SSH_CONFIG)   # 링크로 관리하는 설정이면 그 끝을 고친다
+def replace(text, path=SSH_CONFIG):
+    """파일을 이 글로: 옆에 쓰고 바꾼다"""
+    path = os.path.realpath(path)   # 링크로 관리하는 설정이면 그 끝을 고친다
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".config.")   # 0600 으로 생긴다
     try:
@@ -146,14 +173,22 @@ def put(m, old=None):
     """더하거나(old 없이) 고친다"""
     check(m)
     now = ours()
+    check_jump(m, [o for o in now if o["name"] != old])
     if m["name"] in theirs() or any(o["name"] == m["name"] and m["name"] != old for o in now):
         raise Bad(t("%s 은(는) 이미 있는 이름이에요", "%s already exists") % m["name"])
+    if old and old != m["name"]:   # 이것을 거쳐 가던 머신들도 새 이름으로
+        for o in now:
+            o["jump"] = ",".join(j[:g.start(1)] + m["name"] + j[g.end(1):] if g and g.group(1) == old else j
+                                 for j in o["jump"].split(",") for g in [JUMP.fullmatch(j)])
     write([m if o["name"] == old else o for o in now] + ([] if old else [m]))
 
 
 def drop(name):
     now = ours()
     if not any(o["name"] == name for o in now):
-        raise Bad(t("%s 은(는) 여기서 더한 머신이 아니에요. ~/.ssh/config 에서 직접 고치세요", "%s was not added here. Edit ~/.ssh/config yourself") % name
+        raise Bad(t("%s 은(는) 여기서 더한 서버가 아니에요. ~/.ssh/config 에서 직접 고치세요", "%s was not added here. Edit ~/.ssh/config yourself") % name
                   if name in theirs() else t("%s 이(가) 없어요", "There is no %s") % name)
+    through = [o["name"] for o in now if name in jumps(o["jump"])]
+    if through:
+        raise Bad(t("%s 을(를) 거쳐 가는 서버가 있어요: %s. 그 서버부터 고치세요", "Servers connect through %s: %s. Edit those first") % (name, ", ".join(through)))
     write([o for o in now if o["name"] != name])

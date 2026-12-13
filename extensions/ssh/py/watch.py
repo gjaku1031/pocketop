@@ -1,7 +1,7 @@
 """우분투가 켜져 있는 동안 떠 있는 서비스. 스스로 하는 일은 없고 부를 때만 움직인다:
 
 - 막대의 칩이 값을 물으면 (데스크탑이 보일 때만 묻는다) 지난 값을 바로 주고, 오래됐으면 뒤에서 새로 받는다.
-  붙은 머신은 사람이 이미 붙은 것이라 늘 본다. 붙지 않은 머신들에 로그인하는 것은 설정 '머신 지켜보기' 를 켰을 때만.
+  붙은 머신은 사람이 이미 붙은 것이라 늘 본다. 붙지 않은 머신들에 로그인하는 것은 설정 '서버 지켜보기' 를 켰을 때만.
 - 거르개(lib/herdr-pty)가 herdr 의 알림을 보내면 어느 패인인지 찾아 폰에 알린다.
 
 거르개와는 앱의 것(GuestAlerts)과 같은 약속을 쓴다: 한 줄 "<머신>\\t<제목>\\t<본문>", 같은 uid 끼리만."""
@@ -127,7 +127,7 @@ class Watch:
         return self.load_chip(host) if which == "load" else self.link_chip(host, hosts)
 
     def link_chip(self, host, hosts):
-        out = {"icon": "nf:f233", "text": t("머신", "Machines"), "tone": "muted"}
+        out = {"icon": "nf:f233", "text": t("안 붙음", "not connected"), "tone": "muted"}   # 앞에 위젯의 label '서버' 가 보인다
         if host == "@local":
             out.update(text="herdr", tone="normal")
         elif host:
@@ -151,7 +151,7 @@ class Watch:
             items.append(item)
         if not host:
             out["text"] = "%d/%d" % (up, len(hosts))
-        out["detail"] = {"title": t("머신", "Machines"), "items": items}
+        out["detail"] = {"title": t("서버", "Servers"), "items": items}
         return out
 
     def load_chip(self, host):

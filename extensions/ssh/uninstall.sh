@@ -5,10 +5,8 @@ start='# >>> pocketop:ssh >>>' end='# <<< pocketop:ssh <<<'
 cut_block() {
   # 끝 표시가 없으면 건드리지 않는다: 어디까지가 우리 줄인지 모른다
   if ! grep -qxF "$start" "$1" 2>/dev/null || ! grep -qxF "$end" "$1"; then return 0; fi
-  if [ -n "${2:-}" ]; then
-    sed -n "/^$start\$/,/^$end\$/p" "$1" > "$2.new"
-    mv -f "$2.new" "$2"
-  fi
+  sed -n "/^$start\$/,/^$end\$/p" "$1" > "$2.new"
+  mv -f "$2.new" "$2"
   # 옆에 쓰고 바꾼다: 쓰다 끊겨도 사람의 파일이 비지 않는다. 링크면 그 끝을 바꾸고, 권한은 cp 가 옮긴다
   real=$(realpath "$1")
   cp -p "$real" "$real.pocketop-new"
@@ -17,10 +15,11 @@ cut_block() {
 }
 mkdir -p "$POCKETOP_EXT_CONFIG"
 saved=$POCKETOP_EXT_CONFIG/machines
-# 블록이 없으면 사람이 머신을 다 뺀 것이니 지난번에 남긴 목록도 버린다. ~/.bashrc 의 줄이 아직 있을 때만 그렇게 보고 그 줄을 먼저 지운다:
+# 블록이 없으면 사람이 머신을 다 뺀 것이니 지난번에 남긴 목록도 버린다. 설치가 남긴 표시가 있을 때만 그렇게 보고 그 표시를 먼저 지운다:
 # 머신을 옮겨 적은 뒤 끊겨 다시 돌면 블록은 없고 목록은 방금 것이다
-if grep -qxF "$start" "$HOME/.bashrc" 2>/dev/null && ! grep -qxF "$start" "$HOME/.ssh/config" 2>/dev/null; then rm -f "$saved"; fi
-cut_block "$HOME/.bashrc"
+installed=$POCKETOP_EXT_STATE/installed
+if [ -e "$installed" ] && ! grep -qxF "$start" "$HOME/.ssh/config" 2>/dev/null; then rm -f "$saved"; fi
+rm -f "$installed"
 cut_block "$HOME/.ssh/config" "$saved"
 
 # 이 확장이 받은 그대로의 herdr 만 지운다. 사람이 올렸거나 스스로 깐 것은 남는다

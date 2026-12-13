@@ -2,15 +2,15 @@
   "$schema": "../schema/extension-v1.schema.json",
   "apiVersion": 1,
   "id": "ssh",
-  "name": { "en": "SSH machines", "ko": "ssh 머신" },
-  "summary": { "en": "Connect to machines by name, with keys, status chips and herdr notifications", "ko": "이름만 쳐서 머신에 붙기, 키, 상태 칩, herdr 알림" },
+  "name": { "en": "Server connections", "ko": "서버 연결" },
+  "summary": { "en": "See your server's status and herdr alerts, and manage servers on the phone", "ko": "붙은 서버의 상태와 herdr 알림을 보고, 폰에서 서버를 관리해요" },
   "description": {
-    "en": "Add the machines you ssh into on the phone, then type a machine's name in any Ubuntu shell to connect. Work continues in the machine's herdr or tmux session if it has one.\n\nOnly the Pocketop block in ~/.ssh/config is written; your own lines are left alone. Key passphrases are typed on the phone.\n\nWith a Pocketop widget on the desktop panel, chips show the connected machine and its CPU and memory, read over one SSH connection that stays open while you are connected. Logging in to every machine to show its status is off until you turn on \"Watch machines\".\n\nherdr (github.com/herdrdev/herdr) is downloaded only when you choose to use it, to ~/.local/bin/herdr. If ~/.config/herdr/config.toml says nothing about notifications yet, the two lines that send them to the phone ([ui.toast] delivery = \"terminal\") are added to it then. While you are connected with herdr, Ctrl+V sends a picture you copied in Ubuntu to the machine.\n\nBoth stay when you remove this extension: herdr works without it, and the settings file is yours to edit. If you choose to delete settings and data too, herdr is deleted when it is still the exact file this extension downloads. A herdr you updated or installed yourself stays, and so does the settings file.",
-    "ko": "ssh 로 붙는 머신을 폰에서 더하고, 우분투의 어느 셸에서든 이름만 쳐서 붙습니다. 머신에 herdr 나 tmux 가 있으면 하던 세션으로 이어집니다.\n\n~/.ssh/config 에서는 Pocketop 블록만 쓰고 직접 쓴 줄은 그대로 둡니다. 키의 암호는 폰에서 받습니다.\n\n데스크탑 막대에 Pocketop 위젯이 있으면 붙은 머신과 그 CPU·메모리를 칩으로 보입니다. 붙어 있는 동안 열어 두는 ssh 연결 하나로 읽습니다. 모든 머신에 로그인해 상태를 보는 것은 '머신 지켜보기' 를 켜기 전에는 하지 않습니다.\n\nherdr(github.com/herdrdev/herdr)는 쓰겠다고 할 때만 ~/.local/bin/herdr 에 받습니다. 그때 ~/.config/herdr/config.toml 에 알림을 정한 것이 없으면, 알림을 폰으로 보내는 두 줄([ui.toast] delivery = \"terminal\")을 더합니다. herdr 로 붙어 있을 때 Ctrl+V 를 누르면 우분투에서 복사해 둔 그림을 머신으로 보냅니다.\n\n확장을 지워도 이 둘은 남습니다. herdr 는 확장 없이도 쓰는 프로그램이고, 설정 파일은 직접 고쳐 쓰는 것이기 때문입니다. '설정과 데이터도 같이 지우기' 를 고르면 herdr 가 이 확장이 받는 파일 그대로일 때 지웁니다. 직접 올렸거나 깐 herdr 와 설정 파일은 그때도 남습니다."
+    "en": "With a Pocketop widget on the desktop panel, you see the server you are connected to and its CPU and memory, read over one SSH connection that stays open while you are connected. Logging in to every server to show its status is off until you turn on \"Watch servers\".\n\nWhen something finishes or needs you in herdr on a server, the phone notifies you. You can mute panes one by one.\n\nConnect from the Servers tile, or type goto and the server's name in a shell. Work continues in the server's herdr or tmux session if it has one. For a command of your own, add a line such as alias dev='goto dev' to ~/.bashrc.\n\nAdd servers on the phone, with a jump server if you need one, and make and share an SSH key. Only the Pocketop block in ~/.ssh/config is written; your own lines are left alone. Key passphrases are typed on the phone.\n\nWhile you are connected with herdr, Ctrl+V sends a picture you copied in Ubuntu to the server.\n\nherdr (github.com/herdrdev/herdr) is downloaded only when you choose to use it, to ~/.local/bin/herdr. If ~/.config/herdr/config.toml says nothing about notifications yet, the two lines that send them to the phone ([ui.toast] delivery = \"terminal\") are added to it then. Both stay when you remove this extension: herdr works without it, and the settings file is yours to edit. If you choose to delete settings and data too, herdr is deleted when it is still the exact file this extension downloads. A herdr you updated or installed yourself stays, and so does the settings file.\n\nIf typing just a server's name already connected you (this extension up to 1.0.2, or an Ubuntu that Pocketop set up for it), those names are written once to ~/.bashrc as your own aliases. After that this extension never touches that file, and the lines stay when you remove it.",
+    "ko": "데스크탑 막대에 Pocketop 위젯이 있으면 붙은 서버와 그 CPU·메모리를 보입니다. 붙어 있는 동안 열어 두는 ssh 연결 하나로 읽습니다. 모든 서버에 로그인해 상태를 보는 것은 '서버 지켜보기' 를 켜기 전에는 하지 않습니다.\n\n서버의 herdr 에서 일이 끝나거나 답을 기다리면 폰으로 알립니다. 패인마다 끌 수 있습니다.\n\n'서버' 타일에서 고르거나 셸에서 goto 뒤에 서버 이름을 쳐서 붙습니다. 서버에 herdr 나 tmux 가 있으면 하던 세션으로 이어집니다. 나만의 짧은 명령을 쓰려면 ~/.bashrc 에 alias dev='goto dev' 같은 줄을 더하세요.\n\n서버를 폰에서 더하고(거쳐 갈 서버도 정할 수 있습니다), ssh 키를 만들어 공개키를 내보냅니다. ~/.ssh/config 에서는 Pocketop 블록만 쓰고 직접 쓴 줄은 그대로 둡니다. 키의 암호는 폰에서 받습니다.\n\nherdr 로 붙어 있을 때 Ctrl+V 를 누르면 우분투에서 복사해 둔 그림을 서버로 보냅니다.\n\nherdr(github.com/herdrdev/herdr)는 쓰겠다고 할 때만 ~/.local/bin/herdr 에 받습니다. 그때 ~/.config/herdr/config.toml 에 알림을 정한 것이 없으면, 알림을 폰으로 보내는 두 줄([ui.toast] delivery = \"terminal\")을 더합니다. 확장을 지워도 이 둘은 남습니다. herdr 는 확장 없이도 쓰는 프로그램이고, 설정 파일은 직접 고쳐 쓰는 것이기 때문입니다. '설정과 데이터도 같이 지우기' 를 고르면 herdr 가 이 확장이 받는 파일 그대로일 때 지웁니다. 직접 올렸거나 깐 herdr 와 설정 파일은 그때도 남습니다.\n\n셸에 이름만 쳐서 붙던 우분투(이 확장의 1.0.2 까지, 또는 Pocketop 이 준비해 준 것)에서는 쓰던 이름들을 ~/.bashrc 에 내 alias 로 한 번 적어 둡니다. 그 뒤로 이 확장은 그 파일을 고치지 않고, 확장을 지워도 그 줄은 남습니다."
   },
   "icon": "nf:f233",
   "author": { "name": "Pocketop maintainers" },
-  "version": "1.0.2",
+  "version": "1.1.0",
   "license": "GPL-3.0-only",
   "minAppVersion": "0.4.0",
   "platforms": ["arm64-v8a"],
@@ -20,7 +20,8 @@
     "network": true,
     "files": [
       { "path": "/usr/local/lib/pocketop-ssh/" },
-      { "path": "~/.bashrc", "mode": "block" },
+      { "path": "/usr/local/bin/goto" },
+      { "path": "/usr/local/sbin/herdr" },
       { "path": "~/.ssh/config", "mode": "block" },
       { "path": "~/.config/herdr/config.toml", "mode": "keep" },
       { "path": "~/.local/bin/herdr", "mode": "keep" },
@@ -32,25 +33,25 @@
   "commands": ["pocketop-ssh"],
   "services": [{ "id": "watch", "cmd": ["pocketop-ssh", "watch"], "when": "base" }],
   "tiles": [
-    { "id": "machines", "icon": "nf:f233", "label": { "en": "Machines", "ko": "머신" }, "action": { "terminal": ["pocketop-ssh", "machines"] } }
+    { "id": "machines", "icon": "nf:f233", "label": { "en": "Servers", "ko": "서버" }, "action": { "terminal": ["pocketop-ssh", "machines"] } }
   ],
   "widgets": [
-    { "id": "link", "slot": "desktop-bar-start", "shape": "chip", "source": { "cmd": ["pocketop-ssh", "chip", "link"] }, "every": 10,
+    { "id": "link", "slot": "desktop-bar-start", "shape": "chip", "label": { "en": "Server", "ko": "서버" }, "source": { "cmd": ["pocketop-ssh", "chip", "link"] }, "every": 10,
       "tap": { "terminal": ["pocketop-ssh", "machines"] } },
-    { "id": "load", "slot": "desktop-bar-end", "shape": "bars", "source": { "cmd": ["pocketop-ssh", "chip", "load"] }, "every": 10 }
+    { "id": "load", "slot": "desktop-bar-end", "shape": "bars", "label": { "en": "Server load", "ko": "서버 상태" }, "source": { "cmd": ["pocketop-ssh", "chip", "load"] }, "every": 10 }
   ],
   "settings": [
     { "id": "session", "type": "choice", "label": { "en": "Session", "ko": "이어지는 세션" }, "group": "connection",
-      "sub": { "en": "What keeps running on the machine after you disconnect", "ko": "끊겨도 머신에서 계속 도는 것" },
+      "sub": { "en": "What keeps running on the server after you disconnect", "ko": "끊겨도 서버에서 계속 도는 것" },
       "choices": [
-        { "value": "auto", "label": { "en": "Whatever the machine has", "ko": "머신에 있는 것" } },
+        { "value": "auto", "label": { "en": "Whatever the server has", "ko": "서버에 있는 것" } },
         { "value": "herdr", "label": { "en": "herdr" } },
         { "value": "tmux", "label": { "en": "tmux" } },
         { "value": "plain", "label": { "en": "Plain ssh", "ko": "그냥 ssh" } }
       ],
       "default": "auto" },
-    { "id": "watch", "type": "toggle", "label": { "en": "Watch machines", "ko": "머신 지켜보기" }, "group": "connection",
-      "sub": { "en": "Log in to every machine every 45 seconds while you use the desktop", "ko": "데스크탑을 쓰는 동안 45초마다 모든 머신에 로그인해 상태를 봐요" },
+    { "id": "watch", "type": "toggle", "label": { "en": "Watch servers", "ko": "서버 지켜보기" }, "group": "connection",
+      "sub": { "en": "Log in to every server every 45 seconds while you use the desktop", "ko": "데스크탑을 쓰는 동안 45초마다 모든 서버에 로그인해 상태를 봐요" },
       "default": false }
   ],
   "data": ["~/.ssh/pocketop_ed25519", "~/.ssh/pocketop_ed25519.pub"]

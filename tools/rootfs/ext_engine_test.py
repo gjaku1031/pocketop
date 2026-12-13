@@ -537,6 +537,53 @@ class EngineTest(EngineBase):
                                 os.rmdir(d)
                         self.same()
 
+    def test_ssh_leaves_the_names_to_the_user(self):
+        """셸에 이름만 쳐서 붙던 홈 (확장 ssh 1.0.2 까지, 또는 앱): 이름들이 사람의 alias 로 ~/.bashrc 에 남는다. 선언하지 않은 파일이라 바꾼 것으로 알리고,
+        지울 때 그 줄을 건드리지 않는다. 남길 이름이 없으면 알릴 것도 없다"""
+        rc, conf, old_rc = HOME + "/.bashrc", HOME + "/.ssh/config", "# >>> pocketop:ssh >>>\n:\n# <<< pocketop:ssh <<<\n"
+
+        def old():
+            b = tempfile.mkdtemp(prefix="bundle-") + "/ssh"
+            shutil.copytree(REPO + "/extensions/ssh", b)
+            m = load(b + "/extension.json")
+            files = [f for f in m["permissions"]["files"] if not f["path"].startswith("/usr/local/") or f["path"].endswith("/")]
+            with open(b + "/extension.json", "w") as f:
+                json.dump(dict(m, version="1.0.2", permissions=dict(m["permissions"], files=files + [{"path": "~/.bashrc", "mode": "block"}])), f)
+            with open(b + "/install.sh", "w") as f:
+                f.write("#!/bin/sh\nset -e\nmkdir -p /usr/local/lib/pocketop-ssh\n: > /usr/local/lib/pocketop-ssh/aliases.sh\n"
+                        "grep -q pocketop:ssh ~/.bashrc || printf '%s' '" + old_rc + "' >> ~/.bashrc\n")
+            return b
+
+        def write(path, text):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as f:
+                f.write(text)
+
+        app = "# >>> Deck: herdr alias (Deck 이 고쳐 씀) >>>\n:\n# <<< Deck: herdr alias <<<\n"
+        for name, first, hosts in (("1.0.2", "a=1\n", "Host dev\n"), ("1.0.2 이름 없음", "a=1\n", ""), ("앱", "a=1\n" + app, "Host dev\n")):
+            with self.subTest(name), self.cleaned():
+                write(rc, first)
+                write(conf, hosts)
+                if name != "앱":
+                    engine("install", old(), check=0)
+                    self.assertEqual(first + old_rc, read(rc))
+                res = engine("install", REPO + "/extensions/ssh", check=0)[1]["result"]
+                now = read(rc)
+                self.assertEqual([rc] if hosts else [], res["touched"])
+                self.assertEqual([], res["undeclaredFiles"])
+                self.assertNotIn("pocketop:ssh", now)
+                self.assertFalse(os.path.exists("/usr/local/lib/pocketop-ssh/aliases.sh"))
+                if hosts:
+                    self.assertTrue(now.startswith(first) and "\n  alias dev='goto dev'\n" in now, now)
+                else:
+                    self.assertEqual(first, now)
+                said = engine("uninstall", "ssh", "--purge", check=0)[1]["result"]
+                self.assertEqual(([], []), (said["kept"], said["restored"]))
+                self.assertEqual((now, hosts), (read(rc), read(conf)))
+                os.unlink(rc)
+                shutil.rmtree(HOME + "/.ssh")
+                self.same()
+
     def test_kept_files_are_never_touched(self):
         """지워도 남는 파일 (keep, ADR-0057): 이미 있던 것도 새로 생긴 것도 사본을 뜨지 않고, 실패해도 지워도 그대로 두고, 남긴 것을 따로 알리지도 않는다"""
         old, new = HOME + "/.config/pkt-old", HOME + "/.config/pkt-dir/new"

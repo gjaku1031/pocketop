@@ -1,0 +1,116 @@
+#!/usr/bin/python3
+"""KWin 의 클립보드를 창 없이 읽는다 (#169): clip-read --type <MIME>. herdr-bin/wl-paste 가 부른다.
+
+KWin 6 은 ext_data_control 만 내주는데 게스트의 wl-clipboard 2.2.1 은 그것을 모른다. 그래서 wl-paste 는 작은 창을 띄워 포커스를 얻은 뒤
+읽고, 그동안 친 글자는 그 창으로 가 사라진다. herdr 는 Ctrl+V 한 번에 그림의 형식 여섯을 차례로 물어 창이 여섯 번 뜬다.
+여기서는 Wayland 의 선(wire)을 직접 말한다. 앱의 클립보드 다리(guest/assets/linux/deck-clip-bridge.py)와 같은 길이고, 한 번 읽는 데 드는 것만 있다.
+끝 코드: 0 읽음 · 1 그 형식이 없음 · 2 이 길로는 읽을 수 없음 (부른 쪽이 게스트의 wl-paste 로 돌아간다)."""
+import os
+import select
+import socket
+import struct
+import sys
+
+MANAGER = "ext_data_control_manager_v1"
+DISPLAY, REGISTRY, SYNC, SEAT, CONTROL, DEVICE, SYNC2 = range(1, 8)
+
+
+def words(*values):
+    return struct.pack("<%dI" % len(values), *values)
+
+
+def string(s):
+    b = s.encode() + b"\0"
+    return words(len(b)) + b + b"\0" * (-len(b) % 4)
+
+
+class Clip:
+    def __init__(self, path):
+        self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.s.connect(path)
+        self.buf = b""
+        self.globals, self.offers, self.selection = {}, {}, 0
+        self.send(DISPLAY, 1, words(REGISTRY))          # get_registry
+        self.sync(SYNC)
+
+    def send(self, obj, op, body, fds=()):
+        msg = words(obj, (8 + len(body)) << 16 | op) + body
+        if fds:
+            socket.send_fds(self.s, [msg], fds)
+        else:
+            self.s.sendall(msg)
+
+    def sync(self, callback):
+        """앞의 요청에 대한 답이 다 올 때까지"""
+        self.send(DISPLAY, 0, words(callback))
+        while not self.read(callback):
+            pass
+
+    def read(self, callback):
+        got = self.s.recv(65536)
+        if not got:
+            raise OSError("closed")
+        self.buf += got
+        done = False
+        while len(self.buf) >= 8:
+            obj, w = struct.unpack_from("<2I", self.buf)
+            size, op = w >> 16, w & 0xFFFF
+            if size < 8 or len(self.buf) < size:
+                break
+            body, self.buf = self.buf[8:size], self.buf[size:]
+            if obj == DISPLAY and op == 0:
+                raise OSError("protocol error")
+            if obj == callback:
+                done = True
+            elif obj == REGISTRY and op == 0:            # global(name, interface, version)
+                name, n = struct.unpack_from("<2I", body)
+                self.globals.setdefault(body[8:8 + n - 1].decode(), name)
+            elif obj == DEVICE and op == 0:              # data_offer
+                self.offers[struct.unpack("<I", body)[0]] = []
+            elif obj == DEVICE and op == 1:              # selection
+                self.selection = struct.unpack("<I", body)[0]
+            elif obj in self.offers and op == 0:         # offer(mime)
+                n = struct.unpack_from("<I", body)[0]
+                self.offers[obj].append(body[4:4 + n - 1].decode("utf-8", "replace"))
+        return done
+
+    def bind(self, interface, new):
+        self.send(REGISTRY, 0, words(self.globals[interface]) + string(interface) + words(1, new))
+
+    def paste(self, mime, out):
+        """클립보드에 그 형식이 있으면 out 에 쓴다"""
+        self.bind("wl_seat", SEAT)
+        self.bind(MANAGER, CONTROL)
+        self.send(CONTROL, 1, words(DEVICE, SEAT))       # get_data_device
+        self.sync(SYNC2)
+        if mime not in self.offers.get(self.selection, ()):
+            return False
+        r, w = os.pipe()
+        self.send(self.selection, 0, string(mime), [w])  # receive
+        os.close(w)
+        while select.select([r], [], [], 2)[0]:
+            got = os.read(r, 65536)
+            if not got:
+                return True
+            while got:
+                got = got[os.write(out, got):]
+        raise TimeoutError
+
+
+def main(argv):
+    if len(argv) != 2 or argv[0] != "--type":
+        return 2
+    try:
+        clip = Clip(os.path.join(os.environ["XDG_RUNTIME_DIR"], os.environ["WAYLAND_DISPLAY"]))   # 이름이 / 로 시작하면 그것이 자리다
+        if MANAGER not in clip.globals or "wl_seat" not in clip.globals:
+            return 2
+    except (OSError, KeyError):
+        return 2
+    try:
+        return 0 if clip.paste(argv[1], 1) else 1
+    except OSError:
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

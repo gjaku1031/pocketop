@@ -1,6 +1,6 @@
 #!/bin/sh
-# 머신에 붙는다: go <머신>. 우분투 안의 herdr 를 띄운다: go --herdr [인자…] (bin/herdr 가 부른다).
-# 셸에서 머신 이름을 치면 alias(aliases.sh)가 이것을 바로 부른다. 확장의 명령(/opt/pocketop/bin)을 거치지 않는 까닭: 사람이 제 셸에서
+# 머신에 붙는다: go <머신>. 사람은 goto <머신> 이라고 친다 (bin/goto). 우분투 안의 herdr 를 띄운다: go --herdr [인자…] (bin/herdr 가 부른다).
+# 둘을 확장의 명령(manifest 의 commands, /opt/pocketop/bin)으로 내놓지 않고 파일로 놓는 까닭: 사람이 제 셸에서
 # 띄우는 것이지 확장이 띄우는 것이 아니다. 거치면 우분투 안의 herdr 에서 사람이 쓰는 Claude 가 확장의 것으로 보여 MCP 가 막힌다.
 #
 # 이어지는 세션 (설정 session): 머신의 herdr · tmux · 그냥 ssh. auto 는 머신에 있는 것 가운데 이 차례로 고른다.
@@ -33,7 +33,7 @@ else
   target=${1:-}
   case $target in
     '' | -* | *[!A-Za-z0-9_.-]*)
-      t "사용법: go <머신 이름>" "usage: go <machine name>" >&2
+      t "사용법: goto <서버 이름>. 이름들은 pocketop-ssh list" "usage: goto <server name>. Names: pocketop-ssh list" >&2
       exit 2
       ;;
   esac
@@ -64,7 +64,8 @@ case $mode in
     mode=$(cat "$state/has/$target" 2>/dev/null)
     if [ -n "$mode" ]; then
       # 지난번에 본 것으로 바로 붙고, 바뀌었는지는 뒤에서 봐 다음에 쓴다
-      (has -o BatchMode=yes) </dev/null >/dev/null 2>&1 &
+      # 거쳐 갈 서버에 붙는 ssh 는 BatchMode 를 물려받지 않는다: 그것이 화면에 끼어들어 묻지 않게 askpass 도 바꾼다
+      (SSH_ASKPASS=/usr/bin/false && has -o BatchMode=yes) </dev/null >/dev/null 2>&1 &
     else
       has || exit 255
       mode=$(cat "$state/has/$target" 2>/dev/null)
@@ -145,6 +146,7 @@ if [ -n "$target" ]; then
       "To get notifications on the phone, add [ui.toast] delivery = \"terminal\" to ~/.config/herdr/config.toml on $target" >&2
   fi
   (
+    SSH_ASKPASS=/usr/bin/false
     if conf=$(timeout 10 ssh -o BatchMode=yes -o ConnectTimeout=8 -o LogLevel=ERROR "$target" 'cat ~/.config/herdr/config.toml 2>/dev/null || true' 2>/dev/null); then
       if printf '%s\n' "$conf" | awk '
         /^[[:space:]]*\[/ { sec = $0; gsub(/[[:space:]]/, "", sec) }

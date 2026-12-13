@@ -66,7 +66,7 @@ class ConsentTest {
 
     /** 폰에서 견줄 것: 확장 ssh 가 사람이 herdr 를 쓰겠다고 할 때 만드는 두 파일은 지워도 남는다고 보인다 (ADR-0057) */
     @Test void 지워도_남는_파일은_남는다고_보인다() throws Exception {
-        assertEquals(List.of("~/.bashrc — 확장의 줄만 넣어요", "~/.ssh/config — 확장의 줄만 넣어요",
+        assertEquals(List.of("~/.ssh/config — 확장의 줄만 넣어요",
                 "~/.config/herdr/config.toml — 만들거나 바꿀 수 있고, 확장을 지워도 남아요", "~/.local/bin/herdr — 만들거나 바꿀 수 있고, 확장을 지워도 남아요",
                 "~/.claude/skills/pocketop-ssh/ — 새로 만들어요"),
                 lines(Manifest.map(StrictJson.parse(Files.readAllBytes(Path.of("../../extensions/ssh/extension.json"))))).get("홈 폴더의 파일"));

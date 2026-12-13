@@ -13,24 +13,26 @@ from words import t  # noqa: E402
 
 def usage():
     return t("""사용법: pocketop-ssh <명령>
-  machines                              머신 목록 (더하기, 고치기, 키, 연결 시험)
-  list                                  머신 이름들
-  add <이름> <주소> [사용자] [포트]     머신 더하기 (~/.ssh/config 의 Pocketop 블록)
-  remove <이름>                         여기서 더한 머신 빼기
+  machines                              서버 목록 (더하기, 고치기, 키, 연결 시험)
+  list                                  서버 이름들
+  add <이름> <주소> [사용자] [포트] [거쳐 갈 서버]
+                                        서버 더하기 (~/.ssh/config 의 Pocketop 블록)
+  remove <이름>                         여기서 더한 서버 빼기
   test [이름…]                          연결 시험
   key                                   키가 없으면 만들고 공개키를 폰의 공유 시트로 내보내기
-  alerts <머신>                         그 머신의 herdr 패인과 폰 알림을 끈 이름들
-  mute|unmute <머신> <패인 이름>        그 패인의 폰 알림 끄기, 켜기 (* 는 아무 글자나)
-머신에 붙으려면 셸에서 그 이름만 치세요.""", """usage: pocketop-ssh <command>
-  machines                              the machine list (add, edit, key, connection test)
-  list                                  machine names
-  add <name> <address> [user] [port]    add a machine (the Pocketop block in ~/.ssh/config)
-  remove <name>                         remove a machine added here
+  alerts <서버>                         그 서버의 herdr 패인과 폰 알림을 끈 이름들
+  mute|unmute <서버> <패인 이름>        그 패인의 폰 알림 끄기, 켜기 (* 는 아무 글자나)
+서버에 붙으려면 셸에서 goto <이름> 이라고 치세요.""", """usage: pocketop-ssh <command>
+  machines                              the server list (add, edit, key, connection test)
+  list                                  server names
+  add <name> <address> [user] [port] [jump server]
+                                        add a server (the Pocketop block in ~/.ssh/config)
+  remove <name>                         remove a server added here
   test [name…]                          test connections
   key                                   make a key if there is none, then share the public key from the phone
-  alerts <machine>                      the machine’s herdr panes and the names muted on the phone
-  mute|unmute <machine> <pane name>     turn phone notifications for that pane off or on (* matches anything)
-To connect to a machine, type its name in a shell.""")
+  alerts <server>                       the server’s herdr panes and the names muted on the phone
+  mute|unmute <server> <pane name>      turn phone notifications for that pane off or on (* matches anything)
+To connect to a server, type goto <name> in a shell.""")
 
 
 def ask(text, default=""):
@@ -57,8 +59,8 @@ def one(link):
     except Failed as e:
         return e.args[0] == NO_SHELL, {
             AWAY: t("닿지 않아요: 주소와 네트워크를 확인하세요", "no answer: check the address and the network"),
-            DENIED: t("로그인이 안 돼요: 이름을 쳐서 한 번 붙어 보거나 공개키를 그 머신에 넣으세요",
-                      "login failed: connect once by typing its name, or put your public key on it"),
+            DENIED: t("로그인이 안 돼요: goto 로 한 번 붙어 보거나 공개키를 그 서버에 넣으세요",
+                      "login failed: connect once with goto, or put your public key on it"),
             NO_SHELL: t("로그인됐어요 (리눅스나 맥이 아니라 상태는 못 봐요)", "logged in (not Linux or macOS, so no status)")}[e.args[0]]
     finally:
         link.close()
@@ -87,9 +89,9 @@ def secret(prompt):
 def make_key():
     from paths import KEY
     if yes(t("키에 암호를 걸까요? 암호는 폰에 뜨는 창에서 받아요.\n"
-             "걸면 머신에 붙을 때마다 폰에서 묻고, 막대의 칩은 그 키로 머신의 상태를 볼 수 없어요",
+             "걸면 서버에 붙을 때마다 폰에서 묻고, 막대의 칩은 그 키로 서버의 상태를 볼 수 없어요",
              "Protect the key with a passphrase? You type it in a dialog on the phone.\n"
-             "With one, the phone asks every time you connect, and the panel chips cannot read machine status with this key")):
+             "With one, the phone asks every time you connect, and the panel chips cannot read server status with this key")):
         typed = []
         for title in (t("새 ssh 키의 암호", "Passphrase for the new SSH key"), t("같은 암호를 한 번 더", "The same passphrase again")):
             got = subprocess.run(["pocketop-ext", "secret", "--timeout", "120", "--title", title], stdout=subprocess.PIPE, text=True, check=False)
@@ -130,22 +132,28 @@ def copy_key(name):
     from paths import KEY
     if not os.path.exists(KEY) and not make_key():
         return
-    print(t("머신의 암호를 한 번 물어요", "It asks for the machine’s password once"), flush=True)
+    print(t("서버의 암호를 한 번 물어요", "It asks for the server’s password once"), flush=True)
     subprocess.run(["ssh-copy-id", "-i", KEY + ".pub", name], check=False)
 
 
 def edit(old=None):
     """물어서 머신 하나를 더하거나 고친다"""
     import machines
-    m = dict(old or {"name": "", "host": "", "user": "", "port": ""})
-    for field, label in (("name", t("이름 (셸에 칠 것)", "Name (what you type in a shell)")), ("host", t("주소", "Address")),
-                         ("user", t("사용자", "User")), ("port", t("포트 (비우면 22)", "Port (empty means 22)"))):
+    m = dict(old or machines.EMPTY)
+    others = [n for n in machines.every() if n != m["name"]]
+    via = t("거쳐 갈 서버: ", "Jump server: ") + (t("목록의 이름(%s)이나 사용자@주소", "a name from the list (%s) or user@address") % ", ".join(others) if others
+                                              else t("사용자@주소", "user@address")) + (t(", - 는 거치지 않음", ", - for none") if m["jump"] else t(" (비우면 바로 붙음)", " (empty means a direct connection)"))
+    for field, label in (("name", t("이름 (goto 뒤에 칠 것)", "Name (what you type after goto)")), ("host", t("주소", "Address")),
+                         ("user", t("사용자", "User")), ("port", t("포트 (비우면 22)", "Port (empty means 22)")), ("jump", via)):
         got = ask(label, m[field])
         if got is None:
             return
-        m[field] = got
+        m[field] = "" if field == "jump" and got == "-" else got
     machines.put(m, old and old["name"])
-    if old is None and yes(t("공개키를 이 머신에 넣을까요?", "Put your public key on this machine?")):
+    if any(h not in others for h in machines.jumps(m["jump"])):
+        print(t("거쳐 갈 서버에 Pocketop 의 키로 로그인하려면 그 서버도 목록에 더하고 이름으로 고르세요",
+                "To log in to the jump server with the Pocketop key, add it to the list too and pick it by name"))
+    if old is None and yes(t("공개키를 이 서버에 넣을까요?", "Put your public key on this server?")):
         copy_key(m["name"])
 
 
@@ -154,10 +162,10 @@ def menu():
     from paths import LIB
     while True:
         mine, names = {m["name"]: m for m in machines.ours()}, machines.every()
-        print("\n" + t("머신", "Machines"))
+        print("\n" + t("서버", "Servers"))
         for i, name in enumerate(names, 1):
             m = mine.get(name)
-            print("  %2d  %-16s %s" % (i, name, (m["user"] + "@" if m["user"] else "") + m["host"] + (":" + m["port"] if m["port"] else "") if m
+            print("  %2d  %-16s %s" % (i, name, (m["user"] + "@" if m["user"] else "") + m["host"] + (":" + m["port"] if m["port"] else "") + (t(" (%s 을(를) 거쳐)", " (via %s)") % m["jump"] if m["jump"] else "") if m
                                       else t("~/.ssh/config 에 직접 쓴 것", "from your own ~/.ssh/config")))
         print(t("  번호 붙기 · a 더하기 · e 고치기 · d 빼기 · c 공개키 넣기 · t 연결 시험 · k 공개키 내보내기 · q 끝",
                 "  number connect · a add · e edit · d remove · c copy key to it · t test · k share public key · q quit"))
@@ -184,7 +192,7 @@ def menu():
                 elif name in mine:
                     edit(mine[name])
                 else:
-                    print(t("직접 쓴 머신은 ~/.ssh/config 에서 고치세요", "Edit your own machines in ~/.ssh/config"))
+                    print(t("직접 쓴 서버는 ~/.ssh/config 에서 고치세요", "Edit your own servers in ~/.ssh/config"))
             elif got.isdigit() and 0 < int(got) <= len(names):
                 subprocess.run([os.path.join(LIB, "go"), names[int(got) - 1]], check=False)
         except machines.Bad as e:
@@ -259,8 +267,8 @@ def main(argv):
         if word == "list" and not rest:
             print("\n".join(machines.every()))
             return 0
-        if word == "add" and 2 <= len(rest) <= 4:
-            machines.put(dict(zip(("name", "host", "user", "port"), rest + ["", ""])))
+        if word == "add" and 2 <= len(rest) <= 5:
+            machines.put(dict(machines.EMPTY, **dict(zip(machines.EMPTY, rest))))
             return 0
         if word == "remove" and len(rest) == 1:
             machines.drop(rest[0])

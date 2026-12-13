@@ -2,6 +2,7 @@
 """확장 ssh (extensions/ssh) 시험 (#144). 게스트 없이 돈다: 빈 홈, 이 기계의 sh 로 이어 주는 가짜 ssh, 가짜 pocketop-ext.
 
 사용법: python3 tools/rootfs/ssh-ext-test.py"""
+import fcntl
 import filecmp
 import json
 import os
@@ -9,10 +10,12 @@ import pty
 import select
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import time
 import unittest
 
@@ -63,7 +66,7 @@ class Case(unittest.TestCase):
         # 머신 이름이 할 일을 정한다: away = 닿지 않음, denied = 로그인 안 됨, win = sh 가 없음, drop = 붙었다 끊김. 나머지는 이 기계의 sh
         put(os.path.join(BIN, "ssh"), """\
             #!/bin/bash
-            echo "$*" >> "$HOME/ssh.log"
+            echo "$*" >> "$HOME/ssh.log"; case "$*" in *BatchMode*) echo "$SSH_ASKPASS" >> "$HOME/ask.log" ;; esac
             while [ $# -gt 0 ]; do case $1 in -o) shift 2 ;; -t) shift ;; *) break ;; esac; done
             host=$1; shift
             case $host in
@@ -116,18 +119,32 @@ class Shims(Case):
         env = {"DDNATV_ROOT": self.root, "PATH": "%s:%s:/nowhere" % (os.path.dirname(self.shim), os.path.join(HOME, "phone")), "WAYLAND_DISPLAY": "wayland-1"}
         return subprocess.run([shutil.which("env"), "wl-paste", *args], env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
 
+    def test_reads_without_a_window_first(self):
+        """창을 띄우지 않는 clip-read 가 먼저다. 그것이 답하면 (읽음 0, 그 형식이 없음 1) 게스트의 wl-paste 는 뜨지 않는다 (#169)"""
+        for code in (0, 1):
+            out = self.paste("""\
+                #!/bin/bash
+                [ "$4 $5 $6 $7 $8" = "python3 $DDNATV_ROOT/usr/bin/python3 -I -S /usr/local/lib/pocketop-ssh/clip-read" ] || exit 9
+                [ "$DDNATV_REAL_EXE" = "$DDNATV_ROOT/usr/bin/python3" ] || exit 8
+                printf '\\211PNG%%s' "${*:9}"
+                exit %d
+                """ % code, "--type", "image/png")
+            self.assertEqual((out.returncode, out.stdout), (code, b"\x89PNG--type image/png"), out.stderr)
+
     def test_guest_wl_paste(self):
-        """게스트의 wl-paste 를 훅과 함께 띄우고, 그것이 부르는 cat 은 게스트의 PATH 로 찾는다. 그림의 바이트와 끝 코드가 그대로 온다"""
-        out = self.paste("""\
-            #!/bin/bash
-            [ "$LD_PRELOAD" = "$DDNATV_ROOT/usr/lib/libddnatv-hook.so" ] || exit 9
-            [ "$DDNATV_REAL_EXE" = "$DDNATV_ROOT/usr/bin/wl-paste" ] || exit 8
-            [ "$WAYLAND_DISPLAY $3 $4 $5" = "wayland-1 --argv0 wl-paste $DDNATV_ROOT/usr/bin/wl-paste" ] || exit 7
-            unset LD_PRELOAD
-            printf '\\211PNG\\r\\n\\0\\377%s' "${*:6}" | cat
-            exit 3
-            """, "--type", "image/png")
-        self.assertEqual((out.returncode, out.stdout), (3, b"\x89PNG\r\n\0\xff--type image/png"), out.stderr)
+        """그 길이 없으면 게스트의 wl-paste 를 훅과 함께 띄우고, 그것이 부르는 cat 은 게스트의 PATH 로 찾는다. 그림의 바이트와 끝 코드가 그대로 온다"""
+        for code in (2, 127):
+            out = self.paste("""\
+                #!/bin/bash
+                [ "$LD_PRELOAD" = "$DDNATV_ROOT/usr/lib/libddnatv-hook.so" ] || exit 9
+                [ "$4" = python3 ] && exit %d
+                [ "$DDNATV_REAL_EXE" = "$DDNATV_ROOT/usr/bin/wl-paste" ] || exit 8
+                [ "$WAYLAND_DISPLAY $3 $4 $5" = "wayland-1 --argv0 wl-paste $DDNATV_ROOT/usr/bin/wl-paste" ] || exit 7
+                unset LD_PRELOAD
+                printf '\\211PNG\\r\\n\\0\\377%%s' "${*:6}" | cat
+                exit 3
+                """ % code, "--type", "image/png")
+            self.assertEqual((out.returncode, out.stdout), (3, b"\x89PNG\r\n\0\xff--type image/png"), out.stderr)
 
     def test_does_not_hang(self):
         """KWin 이 포커스를 주지 않으면 wl-paste 는 끝나지 않는다. 그동안 herdr 의 화면과 입력이 멈춘다"""
@@ -142,9 +159,73 @@ class Shims(Case):
             self.assertTrue(os.access(os.path.join(LIB, "herdr-bin", f), os.X_OK), f)
 
 
+class ClipRead(Case):
+    """lib/clip-read: 진짜 KWin 대신, ext_data_control 로 그림 하나를 내주는 가짜 합성기와"""
+    IMAGE = bytes(range(256)) * 1000
+
+    def serve(self, server, manager):
+        s, _ = server.accept()
+        with s:
+            buf, fds, ids = b"", [], {}
+
+            def event(obj, op, body):
+                s.sendall(struct.pack("<2I", obj, (8 + len(body)) << 16 | op) + body)
+
+            def text(v):
+                b = v.encode() + b"\0"
+                return struct.pack("<I", len(b)) + b + b"\0" * (-len(b) % 4)
+            while True:
+                got, new, _, _ = socket.recv_fds(s, 65536, 4)
+                if not got:
+                    return
+                buf, fds = buf + got, fds + new
+                while len(buf) >= 8:
+                    obj, w = struct.unpack_from("<2I", buf)
+                    body, buf = buf[8:w >> 16], buf[w >> 16:]
+                    if obj == 1 and w & 0xFFFF == 1:
+                        for k, name in enumerate(("wl_seat", manager)):
+                            event(2, 0, struct.pack("<I", 10 + k) + text(name) + struct.pack("<I", 1))
+                    elif obj == 1:
+                        event(struct.unpack("<I", body)[0], 0, struct.pack("<I", 0))
+                    elif obj == 2:
+                        ids[struct.unpack("<I", body[-4:])[0]] = struct.unpack_from("<I", body)[0]
+                    elif ids.get(obj) == 11:   # get_data_device: 옛 선택 하나, 지금 선택 하나
+                        device = struct.unpack_from("<I", body)[0]
+                        for offer, mime in ((0xFF000001, "image/gif"), (0xFF000002, "image/png")):
+                            event(device, 0, struct.pack("<I", offer))
+                            event(offer, 0, text(mime))
+                            event(device, 1, struct.pack("<I", offer))
+                    elif obj == 0xFF000002:
+                        with os.fdopen(fds.pop(), "wb") as f:
+                            f.write(self.IMAGE)
+
+    def read(self, *args, manager="ext_data_control_manager_v1"):
+        with socket.socket(socket.AF_UNIX) as server:
+            path = os.path.join(HOME, "wayland-9")
+            if os.path.exists(path):
+                os.unlink(path)
+            server.bind(path)
+            server.listen()
+            threading.Thread(target=self.serve, args=(server, manager), daemon=True).start()
+            return subprocess.run([sys.executable, "-I", "-S", os.path.join(LIB, "clip-read"), *args], capture_output=True, timeout=10, check=False,
+                                  env={"XDG_RUNTIME_DIR": HOME, "WAYLAND_DISPLAY": "wayland-9"})
+
+    def test_read(self):
+        got = self.read("--type", "image/png")
+        self.assertEqual((got.returncode, got.stdout == self.IMAGE), (0, True), got.stderr)
+        self.assertEqual((self.read("--type", "image/gif").returncode), 1)   # 지난 선택의 형식이다
+
+    def test_hands_over(self):
+        """모르는 합성기와 모르는 인자는 게스트의 wl-paste 에 맡긴다 (2)"""
+        self.assertEqual(self.read("--type", "image/png", manager="zwlr_data_control_manager_v1").returncode, 2)
+        for args, env in ((["--type", "image/png"], {}), (["--list-types"], {"XDG_RUNTIME_DIR": HOME, "WAYLAND_DISPLAY": "none"}),
+                          (["--type", "image/png"], {"XDG_RUNTIME_DIR": HOME, "WAYLAND_DISPLAY": "none"})):
+            self.assertEqual(subprocess.run([sys.executable, "-I", "-S", os.path.join(LIB, "clip-read"), *args], env=env, capture_output=True, check=False).returncode, 2)
+
+
 class Machines(Case):
-    def m(self, name="dev", host="192.0.2.1", user="me", port="2222"):
-        return {"name": name, "host": host, "user": user, "port": port}
+    def m(self, name="dev", host="192.0.2.1", user="me", port="2222", **more):
+        return dict(machines.EMPTY, name=name, host=host, user=user, port=port, **more)
 
     def test_only_our_block_changes(self):
         mine = "ServerAliveInterval 60\n\n# 내 머신\nHost home h2 *.example.com\n  HostName 192.0.2.9\n"
@@ -176,6 +257,33 @@ class Machines(Case):
         self.assertIn("serveraliveinterval 61", g("home"))
         self.assertIn("user other", g("home"))
         self.assertNotIn("identityfile ~/.ssh/pocketop_ed25519", g("home"))
+
+    def test_jump(self):
+        """거쳐 갈 서버: 비우면 줄이 없고, 이름을 바꾸면 따라가고, 되돌아오는 길과 셸에 뜻이 있는 글자는 받지 않는다"""
+        put(paths.SSH_CONFIG, "Host home\n", 0o600)
+        machines.put(self.m())
+        self.assertNotIn("ProxyJump", get(paths.SSH_CONFIG))
+        for jump in ("home", "dev", "kim@192.0.2.5:2200", "home,kim@dev:22", "[2001:db8::1]:22"):
+            machines.put(self.m("lab", jump=jump))
+            self.assertEqual(machines.ours()[1], self.m("lab", jump=jump))
+            machines.drop("lab")
+        for bad in ("a b", "-oProxyCommand=x", "a;b", "$(x)", "a,", ",a", "a@b@c", "lab", "kim@lab:22", "a'b", "`x`", "a\nHost b", "[x]"):
+            with self.assertRaises(machines.Bad, msg=bad):
+                machines.put(self.m("lab", jump=bad))
+        machines.put(self.m("lab", jump="home,kim@dev:22"))
+        with self.assertRaises(machines.Bad):
+            machines.put(self.m(jump="lab"), old="dev")   # dev → lab → dev
+        with self.assertRaises(machines.Bad):
+            machines.drop("dev")
+        machines.put(self.m("box"), old="dev")
+        self.assertEqual(machines.ours(), [self.m("box"), self.m("lab", jump="home,kim@box:22")])
+
+    @unittest.skipUnless(os.path.exists("/usr/bin/ssh"), "ssh 가 없음")
+    def test_real_ssh_jumps(self):
+        machines.put(self.m())
+        machines.put(self.m("lab", jump="dev"))
+        out = subprocess.run(["/usr/bin/ssh", "-F", paths.SSH_CONFIG, "-G", "lab"], capture_output=True, text=True, check=True).stdout
+        self.assertIn("proxyjump dev", out)
 
     def test_refuses(self):
         put(paths.SSH_CONFIG, "Host home\n")
@@ -227,6 +335,7 @@ class Values(Case):
         self.assertEqual(l.ask("echo a; echo b; echo @end"), "a\nb")
         self.assertEqual(len(self.lines()), 1)
         l.close()
+        self.assertEqual(self.lines(os.path.join(HOME, "ask.log")), ["/usr/bin/false"])   # 거쳐 갈 서버의 ssh 도 묻지 못하게
 
 
 AGENTS = [("w1:p1", "워커", "idle", 5), ("w1:p2", "도우미", "idle", 9), ("w1:p3", "", "working", 2)]
@@ -358,6 +467,10 @@ class Service(Case):
 
     def test_sockets(self):
         """거르개가 하는 말과 칩의 명령이 하는 말, 진짜 소켓으로"""
+        # 소켓의 이름은 기계에 하나다: 같은 때 도는 다른 시험과 겹치지 않게 줄을 선다
+        turn = open("/tmp/pocketop-ssh-ext-test.lock", "a")
+        self.addCleanup(turn.close)
+        fcntl.flock(turn, fcntl.LOCK_EX)
         self.fake_herdr()
         settings(watch=False)
         p = subprocess.Popen([APP, "watch"])
@@ -375,7 +488,7 @@ class Service(Case):
         log = os.path.join(HOME, "ext.log")
         self.until(lambda: os.path.exists(log) and get(log).endswith("\n"))
         self.assertEqual(get(log), "notify|--title|도우미|--tag|dev w1:p2|--|끝남 · Main|\n")
-        self.assertEqual(json.loads(subprocess.run([APP, "chip", "link"], capture_output=True, check=True).stdout)["text"], "머신")
+        self.assertEqual(json.loads(subprocess.run([APP, "chip", "link"], capture_output=True, check=True).stdout)["text"], "안 붙음")
 
     def test_moved_home_keeps_its_ways(self):
         put(paths.MOVED, "")
@@ -438,8 +551,11 @@ class Go(Case):
         self.assertIn("herdr[--remote dev] dev iTerm.app id=none", out)
         self.assertIn("dev phone", out)
         self.assertEqual(os.listdir(paths.ATTACHED), [])
-        time.sleep(0.5)   # 뒤에서 본 것은 다음에 붙을 때 말한다
+        seen, end = os.path.join(paths.STATE, "delivery/dev"), time.monotonic() + 15   # 뒤에서 본 것은 다음에 붙을 때 말한다
+        while not self.lines(seen) and time.monotonic() < end:
+            time.sleep(0.05)
         self.assertIn('delivery = "terminal"', self.go("dev")[1])
+        self.assertEqual(set(self.lines(os.path.join(HOME, "ask.log"))), {"/usr/bin/false"})   # 뒤에서 보는 것은 묻지 않는다
 
     def test_herdr_by_name(self):
         self.local_herdr()
@@ -465,6 +581,15 @@ class Go(Case):
         os.unlink(os.path.join(HOME, "drops"))
         self.assertEqual(self.go("drop")[0], 255)   # 붙은 적이 없으면 되풀이하지 않는다
         self.assertEqual(get(os.path.join(HOME, "drops")), "1\n")
+
+    def test_goto(self):
+        """사람이 치는 명령. 확장의 환경을 거치지 않는다: 거치면 우분투 안의 herdr 에서 사람이 쓰는 Claude 의 MCP 가 막힌다 (ADR-0048)"""
+        settings(session="herdr")
+        self.local_herdr()
+        out = subprocess.run([os.path.join(LIB, "bin/goto"), "dev"], capture_output=True, text=True, check=True).stdout
+        self.assertIn("herdr[--remote dev] dev iTerm.app id=none", out)
+        no = subprocess.run([os.path.join(LIB, "bin/goto")], capture_output=True, text=True, check=False)
+        self.assertEqual((no.returncode, "goto <서버 이름>" in no.stderr), (2, True))
 
     def test_refuses_options(self):
         self.assertEqual(self.go("-oProxyCommand=x")[0], 2)
@@ -516,11 +641,15 @@ class Commands(Case):
 
     def test_menu(self):
         put(paths.SSH_CONFIG, "Host home\n")
-        out = self.run_app("machines", typed="\n".join("a,dev,192.0.2.1,me,,n,e,2,,192.0.2.7,,22,d,1,y,q,".split(","))).stdout
-        self.assertEqual(machines.ours(), [{"name": "dev", "host": "192.0.2.7", "user": "me", "port": "22"}])
+        out = self.run_app("machines", typed="\n".join("a,dev,192.0.2.1,me,,home,n,e,2,,192.0.2.7,,22,,a,lab,192.0.2.8,,,kim@192.0.2.5,n,e,3,,,,,-,d,1,y,q,".split(","))).stdout
+        self.assertEqual(machines.ours(), [{"name": "dev", "host": "192.0.2.7", "user": "me", "port": "22", "jump": "home"},
+                                            {"name": "lab", "host": "192.0.2.8", "user": "", "port": "", "jump": ""}])
         self.assertIn("me@192.0.2.1", out)
         self.assertIn("직접 고치세요", out)
-        self.assertEqual(self.run_app("list").stdout, "home\ndev\n")
+        self.assertIn("me@192.0.2.1 (home 을(를) 거쳐)", out)
+        self.assertIn("(kim@192.0.2.5 을(를) 거쳐)", out)
+        self.assertEqual(out.count("그 서버도 목록에 더하고"), 1)
+        self.assertEqual(self.run_app("list").stdout, "home\ndev\nlab\n")
 
     def test_add_test_remove(self):
         self.assertEqual(self.run_app("add", "dev", "192.0.2.1").returncode, 0)
@@ -530,6 +659,8 @@ class Commands(Case):
         self.assertEqual(self.run_app("test", "-oProxyCommand=x").returncode, 1)
         self.assertEqual(self.run_app("remove", "dev").returncode, 0)
         self.assertEqual(self.run_app("nope").returncode, 2)
+        self.assertEqual(self.run_app("add", "lab", "192.0.2.3", "", "", "kim@192.0.2.5").returncode, 0)
+        self.assertEqual(machines.ours(), [dict(machines.EMPTY, name="lab", host="192.0.2.3", jump="kim@192.0.2.5")])
 
     @unittest.skipUnless(shutil.which("ssh-keygen"), "ssh-keygen 이 없음")
     def test_key(self):
@@ -550,26 +681,25 @@ class Install(Case):
         box = os.path.join(HOME, "box")
         if not os.path.isdir(box):
             shutil.copytree(EXT, box, ignore=shutil.ignore_patterns("__pycache__"))
-            for f in ("install.sh", "lib/aliases.sh"):
-                put(os.path.join(box, f), get(os.path.join(box, f)).replace("/usr/local/lib/pocketop-ssh", HOME + "/lib"), 0o755)
+            put(os.path.join(box, "install.sh"), get(os.path.join(box, "install.sh")).replace("/usr/local/", HOME + "/usr/"), 0o755)
         dirs = {"POCKETOP_EXT_STATE": paths.STATE, "POCKETOP_EXT_CONFIG": os.path.dirname(paths.SETTINGS)}
         os.makedirs(dirs["POCKETOP_EXT_CONFIG"], exist_ok=True)
-        subprocess.run([os.path.join(box, name)], cwd=box, env=dict(os.environ, POCKETOP_ACTION="install", **dirs) | env, check=True)
+        subprocess.run([os.path.join(box, name)], cwd=box, env=dict(os.environ, POCKETOP_ACTION="install", POCKETOP_SSH_LIB=HOME + "/usr/lib/pocketop-ssh", **dirs) | env, check=True)
 
     def test_there_and_back(self):
         rc, conf = "alias ll='ls -l'", "Host home\n  User me\n"
         put(os.path.join(HOME, ".bashrc"), rc)
         put(paths.SSH_CONFIG, conf, 0o600)
         self.script("install.sh")
-        once = get(os.path.join(HOME, ".bashrc"))
         self.script("install.sh", POCKETOP_ACTION="update")
-        self.assertEqual(get(os.path.join(HOME, ".bashrc")), once)
         self.assertFalse(os.path.exists(paths.MOVED))
         self.assertFalse(os.path.exists(os.path.join(HOME, ".claude")))
-        self.assertTrue(os.access(os.path.join(HOME, "lib/herdr-bin/ssh"), os.X_OK))
-        machines.put({"name": "dev", "host": "192.0.2.1", "user": "", "port": ""})
+        self.assertTrue(os.access(os.path.join(HOME, "usr/lib/pocketop-ssh/herdr-bin/ssh"), os.X_OK))
+        for f in ("bin/goto", "sbin/herdr"):
+            self.assertTrue(os.access(os.path.join(HOME, "usr", f), os.X_OK), f)
+        machines.put(dict(machines.EMPTY, name="dev", host="192.0.2.1", jump="home"))
         self.script("uninstall.sh")
-        self.assertEqual((get(os.path.join(HOME, ".bashrc")), get(paths.SSH_CONFIG)), (rc + "\n", conf))
+        self.assertEqual((get(os.path.join(HOME, ".bashrc")), get(paths.SSH_CONFIG)), (rc, conf))   # 새로 깐 홈의 ~/.bashrc 는 건드리지 않는다
         self.assertEqual(os.stat(paths.SSH_CONFIG).st_mode & 0o777, 0o600)
         self.script("install.sh")
         self.assertEqual(machines.every(), ["home", "dev"])
@@ -577,8 +707,8 @@ class Install(Case):
     def test_the_persons_own_host_wins(self):
         """지우고 사람이 같은 이름을 직접 쓴 뒤 다시 깔면, 되살리는 것은 나머지뿐이다"""
         self.script("install.sh")
-        machines.put({"name": "dev", "host": "192.0.2.10", "user": "kim", "port": ""})
-        machines.put({"name": "lab", "host": "192.0.2.11", "user": "", "port": ""})
+        machines.put(dict(machines.EMPTY, name="dev", host="192.0.2.10", user="kim"))
+        machines.put(dict(machines.EMPTY, name="lab", host="192.0.2.11", user=""))
         self.script("uninstall.sh")
         put(paths.SSH_CONFIG, "Host dev\n  HostName 192.0.2.77\n", 0o600)
         self.script("install.sh")
@@ -590,7 +720,7 @@ class Install(Case):
 
     def test_a_removed_machine_stays_removed(self):
         self.script("install.sh")
-        machines.put({"name": "dev", "host": "192.0.2.10", "user": "kim", "port": ""})
+        machines.put(dict(machines.EMPTY, name="dev", host="192.0.2.10", user="kim"))
         self.script("uninstall.sh")
         self.script("install.sh")
         machines.drop("dev")
@@ -603,7 +733,7 @@ class Install(Case):
     def test_a_failed_install_loses_nothing(self):
         """되살린 뒤 설치가 실패하면 엔진이 ~/.ssh/config 를 되돌린다. 남긴 목록은 다음 설치가 또 쓴다. 제거가 끊겨 다시 돌아도 같다"""
         self.script("install.sh")
-        machines.put({"name": "dev", "host": "192.0.2.10", "user": "kim", "port": ""})
+        machines.put(dict(machines.EMPTY, name="dev", host="192.0.2.10", user="kim"))
         self.script("uninstall.sh")
         self.script("uninstall.sh")
         before = get(paths.SSH_CONFIG)
@@ -621,7 +751,7 @@ class Install(Case):
         os.symlink(os.path.join(real, "rc"), os.path.join(HOME, ".bashrc"))
         os.symlink(os.path.join(real, "conf"), paths.SSH_CONFIG)
         self.script("install.sh")
-        machines.put({"name": "dev", "host": "192.0.2.10", "user": "", "port": ""})
+        machines.put(dict(machines.EMPTY, name="dev", host="192.0.2.10", user=""))
         self.script("uninstall.sh")
         self.script("install.sh")
         self.assertEqual(machines.every(), ["home", "dev"])
@@ -630,13 +760,62 @@ class Install(Case):
         self.assertEqual({f: (get(os.path.join(real, f)), os.stat(os.path.join(real, f)).st_mode & 0o777) for f in os.listdir(real)},
                          {"rc": ("a=1\n", 0o640), "conf": ("Host home\n", 0o600)})
 
+    APP_RC = "# >>> Deck: herdr alias (Deck 이 고쳐 씀) >>>\nalias dev='deck-herdr dev'\nalias two='deck-herdr two'\n# <<< Deck: herdr alias <<<\n"
+    OLD_RC = "# >>> pocketop:ssh >>>\n[ -r /usr/local/lib/pocketop-ssh/aliases.sh ] && . /usr/local/lib/pocketop-ssh/aliases.sh\n# <<< pocketop:ssh <<<\n"
+
+    def shell(self, line):
+        """그 ~/.bashrc 를 읽은 셸에서 (goto 는 깔린 것)"""
+        env = dict(os.environ, PATH=HOME + "/usr/sbin:" + HOME + "/usr/bin:/usr/bin:/bin")
+        return subprocess.run(["bash", "--norc", "-c", "shopt -s expand_aliases; . ~/.bashrc; " + line], capture_output=True, text=True, check=False, env=env).stdout.splitlines()
+
     def test_moving_from_the_app(self):
-        put(os.path.join(HOME, ".bashrc"), "# >>> Deck: herdr alias (Deck 이 고쳐 씀) >>>\nalias dev='deck-herdr dev'\n# <<< Deck: herdr alias <<<\n")
-        put(paths.SSH_CONFIG, "Host dev ls *.x\nHost=two\n")
+        """앱이 만들어 주던 이름들이 사람의 alias 로 남는다. 앱은 제 블록만 거두고, 확장을 지워도 그 줄은 남되 걸리지 않는다"""
+        rc = os.path.join(HOME, ".bashrc")
+        put(rc, "alias mine='ssh mine'\nfn() { :; }\n" + self.APP_RC, 0o640)
+        put(paths.SSH_CONFIG, "Host dev ls *.x mine fn\nHost=two\n")
         self.script("install.sh")
+        self.script("install.sh")   # 끊겨 다시 돌아도 한 번만
         self.assertTrue(os.path.exists(paths.MOVED))
-        said = subprocess.run(["bash", "--norc", "-c", "shopt -s expand_aliases; . ~/.bashrc; alias; command -v herdr"], capture_output=True, text=True, check=True).stdout
-        self.assertEqual(said.splitlines(), ["alias dev='%s/lib/go dev'" % HOME, "alias two='%s/lib/go two'" % HOME, HOME + "/lib/bin/herdr"])
+        self.assertEqual(os.stat(rc).st_mode & 0o777, 0o640)
+        want = ["alias dev='goto dev'", "alias mine='ssh mine'", "alias two='goto two'"]
+        self.assertEqual(self.shell("alias; command -v herdr"), want + [HOME + "/usr/sbin/herdr"])
+        left = get(rc).replace(self.APP_RC, "")   # 앱이 하는 일 (GuestHerdr.withdraw)
+        put(rc, left)
+        self.assertEqual((self.shell("alias"), left.count("[pocketop-ssh]")), (want, 1))
+        self.script("install.sh", POCKETOP_ACTION="update")
+        self.script("uninstall.sh")
+        self.assertEqual(get(rc), left)
+        os.unlink(os.path.join(HOME, "usr/bin/goto"))   # 엔진이 지운다
+        self.assertEqual(self.shell("alias"), ["alias mine='ssh mine'"])
+
+    def test_updating_from_1_0_2(self):
+        """1.0.2 의 블록 자리에 사람의 alias 가 남는다. 앞뒤의 줄과 링크는 그대로다"""
+        rc, real = os.path.join(HOME, ".bashrc"), os.path.join(HOME, "dotfiles/rc")
+        put(real, "a=1\n" + self.OLD_RC + "alias two=mine\n")
+        os.symlink(real, rc)
+        put(paths.SSH_CONFIG, "Host dev ls two\n")
+        put(os.path.join(HOME, "usr/lib/pocketop-ssh/aliases.sh"), "")
+        self.script("install.sh", POCKETOP_ACTION="update")
+        self.script("install.sh", POCKETOP_ACTION="update")
+        self.assertFalse(os.path.exists(os.path.join(HOME, "usr/lib/pocketop-ssh/aliases.sh")))
+        self.assertTrue(os.path.islink(rc))
+        text = get(rc)
+        self.assertTrue(text.startswith("a=1\n# ") and text.endswith("\nif command -v goto >/dev/null; then\n  alias dev='goto dev'\nfi\nalias two=mine\n"), text)
+        self.assertEqual(self.shell("alias"), ["alias dev='goto dev'", "alias two='mine'"])
+        put(real, self.OLD_RC + "a=1\n")   # 남길 이름이 없다
+        put(paths.SSH_CONFIG, "")
+        self.script("install.sh", POCKETOP_ACTION="update")
+        self.assertEqual(get(rc), self.OLD_RC + "a=1\n")   # 엔진이 걷는다 (ext_engine_test.py)
+        self.script("install.sh")
+        self.assertEqual(get(rc), "a=1\n")
+
+    def test_updating_keeps_the_herdr_that_runs(self):
+        """~/.local/bin 이 PATH 의 앞인 홈: 1.0.2 는 채비 있는 herdr 를 그 앞에 두었다"""
+        rc, first = os.path.join(HOME, ".bashrc"), 'PATH="$HOME/.local/bin:$PATH"\n'
+        put(herdr.BINARY, "#!/bin/sh\n", 0o755)
+        put(rc, first + self.OLD_RC)
+        self.script("install.sh", POCKETOP_ACTION="update")
+        self.assertEqual(self.shell("command -v herdr"), [HOME + "/usr/lib/pocketop-ssh/bin/herdr"])
 
     def test_purge_takes_only_our_herdr(self):
         self.script("install.sh")
