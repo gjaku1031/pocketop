@@ -35,8 +35,8 @@ class ThemesTest {
         @Override public boolean ready() { return ready; }
         @Override public List<String> changed() { return changed; }
 
-        @Override public List<String> on(Theme t) throws IOException {
-            calls.add("on " + t.key());
+        @Override public List<String> on(Theme t, boolean again) throws IOException {
+            calls.add("on " + t.key() + (again ? " again" : ""));
             assertNull(on, "입힌 채로 또 입힘");
             if (t.id().equals(fails)) throw new IOException("apply 실패");
             on = t.key() + " " + t.version();

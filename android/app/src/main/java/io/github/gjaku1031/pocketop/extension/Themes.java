@@ -48,8 +48,12 @@ final class Themes {
     interface Desktop {
         /** 우분투 데스크탑이 깔려 있다. false 면 아래 것을 부르지 않는다 */
         boolean ready();
-        /** 입힌다. 실패하면 입히기 전으로 되돌린 뒤다. 알릴 줄을 돌려준다 */
-        List<String> on(Theme t) throws IOException, InterruptedException;
+        /**
+         * 입힌다. 실패하면 입히기 전으로 되돌린 뒤다. 알릴 줄을 돌려준다
+         *
+         * @param again 벗겨 둔 것을 다시 입힌다: 사람이 이 테마 위에 골라 둔 배경화면은 그대로 둔다
+         */
+        List<String> on(Theme t, boolean again) throws IOException, InterruptedException;
         /** 입힌 뒤에 바뀐 파일 */
         List<String> changed() throws IOException, InterruptedException;
         /** 벗긴다. 입힌 것이 없으면 아무 일도 하지 않는다. keep 이면 바뀐 파일은 그대로 둔다. 알릴 줄을 돌려준다 */
@@ -113,7 +117,7 @@ final class Themes {
             save(old == null ? new WornTheme(key, WornTheme.State.PUTTING, false, both, Map.of(), Map.of()) : old.with(WornTheme.State.AGAIN, false));
             try {
                 if (old != null) lines.addAll(desktop.off(keep));
-                if (both) lines.addAll(desktop.on(t));
+                if (both) lines.addAll(desktop.on(t, false));
             } catch (IOException | InterruptedException e) {
                 try { settle(); } catch (IOException | InterruptedException again) { e.addSuppressed(again); }
                 throw e;
@@ -192,7 +196,7 @@ final class Themes {
         Map<String, String> base = new TreeMap<>(w.was()), put = new TreeMap<>(), was = new TreeMap<>(), set;
         try {
             set = values(t, base);
-            if (both) lines.addAll(desktop.on(t));
+            if (both) lines.addAll(desktop.on(t, true));
         } catch (IOException e) {
             Log.w(TAG, "테마를 다시 입히지 못해 벗김", e);
             finish(null, undo(w, true));

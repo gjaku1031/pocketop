@@ -59,8 +59,8 @@ def shown():
 
 
 def engine(up, *args):
-    keep = ("DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "XDG_CURRENT_DESKTOP") if up else ()
-    env = dict({k: os.environ[k] for k in keep}, HOME=HOME, PATH=os.environ["PATH"], LANG="C.UTF-8", POCKETOP_APP_VERSION="1.0.0", POCKETOP_UBUNTU="desktop", POCKETOP_DESKTOP_UP="1" if up else "0")
+    """앱이 부르는 그대로 (AndroidExtensionPort.engine): 세션 밖이라 화면도 D-Bus 주소도 없다. 주소는 엔진이 /run/deck/deck-session-bus 에서 읽는다"""
+    env = dict(HOME=HOME, PATH=os.environ["PATH"], LANG="C.UTF-8", POCKETOP_APP_VERSION="1.0.0", POCKETOP_UBUNTU="desktop", POCKETOP_DESKTOP_UP="1" if up else "0")
     r = subprocess.run([sys.executable, ENGINE, *args], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if r.returncode:
         sys.exit("FAIL 엔진 %s → %d\n%s\n%s" % (" ".join(args), r.returncode, r.stdout[-2000:], r.stderr[-2000:]))
@@ -87,7 +87,85 @@ def wear(up, ext, theme, fresh=False):
     eq(when + "해제하면 파일이 전과 같다", before, files())
 
 
+def js(script):
+    r = subprocess.run(["qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", script], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    return r.stdout.strip()
+
+
+def background():
+    """바탕화면 한가운데의 색 "r,g,b" """
+    subprocess.run(["import", "-window", "root", "/tmp/shot.png"], check=True, stderr=subprocess.DEVNULL)
+    w = subprocess.run(["convert", "/tmp/shot.png", "-crop", "200x200+540+200", "-resize", "1x1!", "-depth", "8", "rgb:-"], check=True, stdout=subprocess.PIPE)
+    return "%d,%d,%d" % tuple(w.stdout[:3])
+
+
+def becomes(color):
+    """바탕이 그 색이 될 때까지. 마지막 색"""
+    until(20, lambda: background() == color)
+    return background()
+
+
+def plasmashell(up):
+    """앱의 지킴이처럼 띄우거나, 세션이 끝날 때처럼 끝낸다"""
+    if up:
+        subprocess.Popen(["plasmashell", "--no-respawn"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        until(60, lambda: js("print(desktops().length > 0)") == "true" and shown())
+        time.sleep(3)
+    else:
+        subprocess.run(["pkill", "-x", "plasmashell"])
+        until(20, lambda: subprocess.run(["pgrep", "-x", "plasmashell"], stdout=subprocess.DEVNULL).returncode)
+
+
+PICK = 'desktops().forEach(function (d) { d.wallpaperPlugin = "%s"; d.currentConfigGroup = ["Wallpaper", "%s", "General"]; d.writeConfig("%s", "%s"); });'
+IMAGE, COLOR = "org.kde.image", "org.kde.color"
+
+
+def wallpapers():
+    """배경화면 (규격 3.7): 그림과 색, 사람이 쓰던 것마다, 떠 있을 때와 꺼져 있을 때. 데스크탑은 떠 있는 채로 불린다"""
+    for name, color in (("sea", "rgb(10,60,120)"), ("cat", "rgb(200,120,40)")):
+        subprocess.run(["convert", "-size", "1280x800", "xc:" + color, "/tmp/%s.png" % name], check=True)
+    os.makedirs("/tmp/walls/theme")
+    shutil.copy("/tmp/sea.png", "/tmp/walls/theme/sea.png")
+    m = dict(apiVersion=1, id="example.walls", name=dict(en="Walls"), summary=dict(en="Walls"), author=dict(name="Example Author"), version="1.0.0", license="CC0-1.0",
+             minAppVersion="0.1.0", platforms=["arm64-v8a"], needs=dict(ubuntu="none"), permissions={},
+             themes=[dict(id="sea", name=dict(en="Sea"), desktop=dict(wallpaper="theme/sea.png")), dict(id="night", name=dict(en="Night"), desktop=dict(wallpaper="#282c34"))])
+    with open("/tmp/walls/extension.json", "w") as f:
+        json.dump(m, f)
+    engine(True, "install", "/tmp/walls")
+    sea, night, plain = "10,60,120", "40,44,52", background()
+    on, off = lambda t, *more: engine(True, "theme-on", "example.walls", t, *more), lambda: engine(True, "theme-off")
+
+    for what, plugin, key, value, color in (("기본 그림", IMAGE, "Image", "", plain), ("고른 그림", IMAGE, "Image", "file:///tmp/cat.png", "200,120,40"), ("고른 단색", COLOR, "Color", "90,20,90", "90,20,90")):
+        if value:
+            js(PICK % (plugin, plugin, key, value))
+        eq("바탕이 %s" % what, color, becomes(color))
+        eq("%s: 테마의 그림을 건다" % what, ([], sea), (on("sea")["notes"], becomes(sea)))
+        eq("%s: 다른 테마로 바꾸면 그 색" % what, ([], night), (on("night")["notes"], becomes(night)))
+        eq("%s: 해제하면 바로 돌아온다" % what, ([], color), (off()["notes"], becomes(color)))
+        on("sea")
+        plasmashell(False)
+        eq("%s: 꺼진 채 해제한다" % what, [], engine(False, "theme-off")["notes"])
+        plasmashell(True)
+        eq("%s: 켜면 돌아와 있다" % what, color, becomes(color))
+
+    on("sea")
+    js(PICK % (IMAGE, IMAGE, "Image", "file:///tmp/cat.png"))
+    js('panels()[0].addWidget("org.kde.plasma.analogclock")')
+    eq("테마 위에 고른 그림은 해제해도 그대로", ([], "200,120,40"), (off()["notes"], becomes("200,120,40")))
+    on("sea", "--again")
+    eq("확장을 올리고 다시 입혀도 그대로", "200,120,40", becomes("200,120,40"))
+    off()
+    eq("입은 동안 막대에 더한 위젯이 남아 있다", "true", js('print(panels()[0].widgets("org.kde.plasma.analogclock").length === 1)'))
+    on("sea")
+    engine(True, "uninstall", "example.walls", "--purge")
+    eq("입은 채 확장을 지워도 돌아온다", "200,120,40", becomes("200,120,40"))
+    js(PICK % (IMAGE, IMAGE, "Image", ""))
+
+
 def main():
+    os.makedirs("/run/deck", exist_ok=True)
+    with open("/run/deck/deck-session-bus", "w") as f:   # deck-desktop 이 하는 일
+        f.write(os.environ["DBUS_SESSION_BUS_ADDRESS"] + "\n")
     with open("/ext/extension.json") as f:
         m = json.load(f)
     themes = [t for t in m["themes"] if t.get("desktop")]
@@ -101,17 +179,24 @@ def main():
         wear(False, m["id"], t)
     before = files()
     engine(False, "theme-on", m["id"], themes[0]["id"])
-    subprocess.Popen(["plasmashell"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    plasmashell(True)
     eq("꺼진 채 입히고 켠 데스크탑은 밝은 색으로 뜬다", True, until(60, lambda: shown() and panel() > 180))
+    engine(True, "theme-wallpaper")   # 앱이 데스크탑이 뜰 때 부른다. 처음 뜬 데스크탑이라 그 전에는 바탕화면이 없었다
+    color = themes[0]["desktop"].get("wallpaper", "")
+    if color.startswith("#"):
+        color = "%d,%d,%d" % tuple(bytes.fromhex(color[1:]))
+        eq("처음 뜬 데스크탑에 배경화면이 걸린다", color, becomes(color))
     time.sleep(5)
     eq("켜지면서 테마의 파일을 고치지 않는다", [], engine(True, "theme-changed")["changed"])
     eq("켜진 채 해제된다", [], engine(True, "theme-off")["notes"])
     eq("패널이 바로 어두워진다", True, until(20, lambda: panel() < 90))
+    eq("배경화면이 바로 돌아온다", True, until(20, lambda: background() != color))   # 기본 그림은 색 구성이 밝은지 어두운지에 따라 다르다
     now = files()
     eq("입힐 때 꺼져 있었어도 파일이 전과 같다", before, {p: now.get(p) for p in before})
     for t in themes:
         wear(True, m["id"], t)
     engine(True, "uninstall", m["id"], "--purge")
+    wallpapers()
     sys.exit(fail)
 
 

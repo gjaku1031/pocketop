@@ -1627,6 +1627,7 @@
     <string name="theme_gone">The extension with that theme is not installed</string>
     <string name="theme_desktop_left">The phone is back to how it was, but the desktop is not yet (%1$s). Pocketop will try again the next time it starts</string>
     <string name="theme_not_again">Could not apply the theme %1$s again, so it was removed: %2$s</string>
+    <string name="theme_note_wallpaper">The desktop did not answer, so the wallpaper has not changed yet. Restart the desktop to see it</string>
     <string name="theme_note_revert">The reload script of the theme failed (code %1$s). Restart the desktop to see it the way it was</string>
     <string name="theme_part_colors">Colors on the phone</string>
     <string name="theme_part_font">Font on the phone</string>

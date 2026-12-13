@@ -605,6 +605,23 @@ class ExtensionsTest {
         nothingLeft();
     }
 
+    @Test void 미뤄_둔_배경화면은_데스크탑이_뜰_때_건다() throws Exception {
+        themeInstalled("1.0.0");
+        assertTrue(extensions.wear("look/light", false).done());
+        port.calls.clear();
+        Path worn = port.guestHome().toPath().resolve(".local/state/pocketop/engine/theme.json");
+        Files.createDirectories(worn.getParent());
+        for (String none : List.of("{}", "{\"wallpaper\": {\"waiting\": false}}", "깨진 글")) {
+            Files.writeString(worn, none);
+            extensions.desktopUp();
+        }
+        assertEquals(List.of(), port.commands(), "미룬 것이 없으면 엔진을 부르지 않는다");
+        Files.writeString(worn, "{\"wallpaper\": {\"waiting\": true}}");
+        extensions.desktopUp();
+        assertEquals(List.of("theme-wallpaper"), port.commands());
+        nothingLeft();
+    }
+
     @Test void 입은_테마의_확장을_지우면_먼저_벗긴다() throws Exception {
         themeInstalled("1.0.0");
         assertTrue(extensions.wear("look/light", false).done());

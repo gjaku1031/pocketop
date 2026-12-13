@@ -196,9 +196,15 @@
           },
           "desktop": {
             "type": "object",
-            "required": ["apply"],
+            "anyOf": [{ "required": ["apply"] }, { "required": ["wallpaper"] }],
             "additionalProperties": false,
             "properties": {
+              "wallpaper": {
+                "description": "데스크탑의 배경화면: 묶음의 그림(png·jpg) 이나 한 가지 색(#rrggbb). 거는 것도 되돌리는 것도 엔진이 한다",
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{6}|(?!.*(^|/)\\.\\.?(/|$))[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\\.(png|jpg|jpeg))$",
+                "maxLength": 200
+              },
               "apply": { "$ref": "#/$defs/bundlePath" },
               "revert": { "$ref": "#/$defs/bundlePath" },
               "files": {

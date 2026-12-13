@@ -28,6 +28,7 @@
         "font": "system"
       },
       "desktop": {
+        "wallpaper": "#e4ddcd",
         "apply": "theme/apply.sh",
         "revert": "theme/revert.sh",
         "files": ["~/.config/kdeglobals", "~/.config/gtkrc", "~/.config/gtkrc-2.0", "~/.config/Trolltech.conf"]

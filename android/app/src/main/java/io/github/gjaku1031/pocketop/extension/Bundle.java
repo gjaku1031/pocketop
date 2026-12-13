@@ -132,6 +132,8 @@ final class Bundle {
         for (int t = 0; t < themes.size(); t++) {
             for (String k : List.of("apply", "revert")) script(out, "/themes/" + t + "/desktop/" + k, map(themes.get(t).get("desktop")).get(k));
             image(out, "/themes/" + t + "/deck/wallpaper", map(themes.get(t).get("deck")).get("wallpaper"), assets, MAX_IMAGE, images);
+            String desktop = (String) map(themes.get(t).get("desktop")).get("wallpaper");
+            if (desktop != null && !desktop.startsWith("#")) image(out, "/themes/" + t + "/desktop/wallpaper", desktop, assets, MAX_IMAGE, images);
         }
         for (int s = 0; s < settings.size(); s++) {
             List<Map<String, Object>> choices = maps(settings.get(s), "choices");

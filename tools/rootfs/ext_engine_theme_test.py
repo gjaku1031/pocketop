@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """확장 엔진의 테마 시험 (#43, 규격 3.7). 부르는 법과 틀은 ext_engine_test.py 와 같다.
-모든 시험의 끝은 같다: 벗기고 확장을 지우면 파일(경로·내용)이 시험 전과 같은가."""
+모든 시험의 끝은 같다: 벗기고 확장을 지우면 파일(경로·내용)이 시험 전과 같은가.
+여기에는 KDE 가 없다: 배경화면은 데스크탑이 꺼져 있을 때의 길(파일)만 본다. 떠 있는 plasmashell 의 것은 theme-plasma-test.sh 가 본다."""
 import os
 import shutil
 
@@ -16,17 +17,21 @@ def painter(text, files=(PLASMA, GLOBALS, DEEP)):
     return "\n".join("mkdir -p \"$(dirname '%s')\"; echo '%s' > '%s'" % (p, text, p) for p in files)
 
 
-def themed(ext_id="example.look", themes=None, **more):
-    """테마를 담은 묶음. themes: {테마 id: (apply, revert, files)}"""
-    themes = themes or {"light": (painter("light"), 'echo "$POCKETOP_THEME $POCKETOP_DESKTOP_UP $(head -n1 %s)" >> /tmp/reverted' % PLASMA, [PLASMA, GLOBALS, DEEP])}
+def themed(ext_id="example.look", themes=None, wallpapers=None, **more):
+    """테마를 담은 묶음. themes: {테마 id: (apply, revert, files)}, wallpapers: {배경화면만 바꾸는 테마의 id: 그림이나 색}"""
+    themes = {} if wallpapers and not themes else themes or {"light": (painter("light"), 'echo "$POCKETOP_THEME $POCKETOP_DESKTOP_UP $(head -n1 %s)" >> /tmp/reverted' % PLASMA, [PLASMA, GLOBALS, DEEP])}
     decls = []
     for name, (apply, revert, files) in themes.items():
         desktop = dict(apply="theme/%s-apply.sh" % name, files=[f.replace(HOME, "~", 1) for f in files])
         if revert:
             desktop["revert"] = "theme/%s-revert.sh" % name
         decls.append(dict(id=name, name=dict(en=name), desktop=desktop))
+    decls += [dict(id=name, name=dict(en=name), desktop=dict(wallpaper=w)) for name, w in (wallpapers or {}).items()]
     b = bundle(ext_id, themes=decls, **more)
     os.makedirs(b + "/theme")
+    for w in (wallpapers or {}).values():
+        if not w.startswith("#"):
+            write(b + "/" + w, "picture")
     for name, (apply, revert, _) in themes.items():
         for which, body in (("apply", apply), ("revert", revert)):
             if body:
@@ -181,3 +186,155 @@ class ThemeTest(EngineBase):
         engine("uninstall", "example.look", "--purge", check=0)
         self.assertFalse(os.path.exists(CONFIG + "/ext/example.look"))
         self.gone()
+
+
+LAYOUT = HOME + "/.config/plasma-org.kde.plasma.desktop-appletsrc"
+PANEL = "[Containments][2]\nformfactor=2\nplugin=org.kde.panel\nwallpaperplugin=org.kde.image\n\n"
+TRAY = "[Containments][8]\nformfactor=0\nplugin=org.kde.plasma.private.systemtray\nwallpaperplugin=org.kde.image\n\n"
+END = "[ScreenMapping]\nscreenMapping=\n"
+
+
+def layout(plugin="org.kde.image", image=None, color=None, panel=PANEL):
+    """plasmashell 이 쓰는 배치 파일의 꼴: 바탕화면 하나, 막대, 트레이"""
+    out = "[ActionPlugins][0]\nRightButton;NoModifier=org.kde.contextmenu\n\n[Containments][1]\nformfactor=0\nplugin=org.kde.plasma.folder\nwallpaperplugin=%s\n\n" % plugin
+    if color is not None:
+        out += "[Containments][1][Wallpaper][org.kde.color][General]\nColor=%s\n\n" % color
+    if image is not None:
+        out += "[Containments][1][Wallpaper][org.kde.image][General]\nFillMode=1\nImage=%s\n\n" % image
+    return out + panel + TRAY + END
+
+
+class WallpaperTest(EngineBase):
+    def setUp(self):
+        self.addCleanup(lambda: os.path.exists(LAYOUT) and os.unlink(LAYOUT))
+        engine("install", themed(wallpapers={"sea": "theme/sea.jpg", "night": "#101418"}), check=0)
+        self.sea = "file:///opt/pocketop/ext/example.look/1.0.0/theme/sea.jpg"
+
+    def wear(self, theme="sea", *more, **kw):
+        return engine("theme-on", "example.look", theme, *more, check=0, **kw)[1]["result"]
+
+    def off(self, **kw):
+        res = engine("theme-off", check=0, **kw)[1]["result"]
+        self.assertEqual([], res["notes"])
+
+    def tearDown(self):
+        self.assertFalse(os.path.exists(STATE + "/engine/theme.json"))
+        if os.path.exists(LAYOUT):
+            os.unlink(LAYOUT)
+        engine("uninstall", "example.look", "--purge", check=0)
+        self.same()
+
+    def test_goes_back(self):
+        for name, before in {"기본 그림": layout(), "사람의 그림": layout(image="file:///home/ubuntu/내 사진/고양이 1.png"), "단색": layout("org.kde.color", color="1,2,3"),
+                             "슬라이드쇼, 안 쓰는 그림과 색도 남아 있다": layout("org.kde.slideshow", image="/a/b.png", color="40,44,52"),
+                             "KConfig 가 풀어 쓰는 글자": layout(image="\\\\sserver\\\\a\\tb\\s")}.items():
+            with self.subTest(name):
+                write(LAYOUT, before)
+                self.assertEqual([], self.wear()["notes"])
+                worn = read(LAYOUT)
+                self.assertIn("wallpaperplugin=org.kde.image\n\n", worn.split("[Containments][1]\n")[1])
+                self.assertEqual(1, worn.count("Image=" + self.sea + "\n"), "바탕화면에만 건다: 막대와 트레이에는 걸지 않는다")
+                self.wear("night")   # 다른 테마로 바꿔도 처음 것을 기억한다
+                self.assertNotIn(self.sea, read(LAYOUT))
+                self.assertIn("[Wallpaper][org.kde.color][General]\nColor=16,20,24\n", read(LAYOUT))
+                self.off()
+                self.assertEqual(before, read(LAYOUT))
+
+    def test_leaves_what_the_person_picked(self):
+        for name, pick in {"다른 그림": lambda t: t.replace(self.sea, "file:///cat.png"), "단색": lambda t: t.replace("folder\nwallpaperplugin=org.kde.image", "folder\nwallpaperplugin=org.kde.color")}.items():
+            with self.subTest(name):
+                write(LAYOUT, layout(image="file:///old.png"))
+                self.wear()
+                picked = pick(read(LAYOUT))
+                write(LAYOUT, picked)
+                self.off()
+                self.assertEqual(picked.replace(self.sea, "file:///old.png"), read(LAYOUT), "고른 것은 그대로, 안 보이는 값이라도 테마의 그림을 가리키지는 않는다")
+                # 확장을 올리면 앱이 벗겼다가 다시 입힌다: 그 위에 골라 둔 것을 덮지 않는다. 몇 번을 올려도
+                for _ in range(2):
+                    self.wear("sea", "--again")
+                    self.off()
+                self.assertEqual(picked.replace(self.sea, "file:///old.png"), read(LAYOUT))
+                self.wear()   # 사람이 테마를 다시 골랐다
+                self.assertIn(self.sea, read(LAYOUT))
+                self.off()
+                self.wear("sea", "--again")   # 바꾼 것이 없었으면 다시 건다
+                self.assertIn(self.sea, read(LAYOUT))
+                self.off()
+
+    def test_panels_changed_meanwhile_stay(self):
+        write(LAYOUT, layout())
+        self.wear()
+        write(LAYOUT, read(LAYOUT).replace(PANEL, PANEL + "[Containments][2][Applets][9]\nplugin=org.kde.plasma.analogclock\n\n"))
+        self.off()
+        self.assertEqual(layout(panel=PANEL + "[Containments][2][Applets][9]\nplugin=org.kde.plasma.analogclock\n\n"), read(LAYOUT))
+
+    def test_desktop_that_never_ran(self):
+        up = dict(POCKETOP_DESKTOP_UP="1", XDG_RUNTIME_DIR="/tmp/session")
+        os.makedirs("/tmp/session", exist_ok=True)
+        write("/tmp/session/deck-session-bus", "unix:path=/tmp/session/none\n")
+        self.assertEqual([], self.wear()["notes"])
+        self.assertFalse(os.path.exists(LAYOUT), "배치 파일을 먼저 만들면 plasmashell 이 막대를 만들지 않는다")
+        write(LAYOUT, layout())
+        engine("theme-wallpaper", check=0)   # 데스크탑이 꺼져 있다
+        self.assertEqual(layout(), read(LAYOUT))
+        res = engine("theme-wallpaper", env=up, check=0)[1]["result"]
+        self.assertIn(self.sea, read(LAYOUT))
+        self.assertEqual(["theme-wallpaper-later"], codes(res), "떠 있는데 plasmashell 에 닿지 못해 파일에만 적었다")
+        worn = read(LAYOUT)
+        engine("theme-wallpaper", env=up, check=0)
+        self.assertEqual(worn, read(LAYOUT))
+        self.off()
+        self.assertEqual(layout(), read(LAYOUT))
+        self.wear()
+        os.unlink(LAYOUT)
+        self.off()
+        self.assertFalse(os.path.exists(LAYOUT))
+
+    def test_does_not_come_back_with_an_extension(self):
+        """테마를 입은 채 깐 확장이 뜬 배치 파일의 사본에도 테마의 배경화면이 들어 있다"""
+        write(LAYOUT, layout(image="file:///old.png"))
+        self.wear()
+        engine("install", bundle("example.ext", files=[dict(path="~/.config/plasma-org.kde.plasma.desktop-appletsrc", mode="restore", ifChanged="restore")],
+                                 scripts=dict(install="sed -i s/org.kde.panel/example.dock/ '%s'" % LAYOUT)), check=0)
+        self.off()
+        self.assertEqual(layout(image="file:///old.png").replace("org.kde.panel", "example.dock"), read(LAYOUT))
+        engine("uninstall", "example.ext", "--purge", check=0)
+        self.assertEqual(layout(image="file:///old.png"), read(LAYOUT))
+
+    def test_interrupted(self):
+        write(LAYOUT, layout(image="file:///old.png"))
+        self.wear(env=None)
+        self.off()
+        for point in ("theme-recorded", "theme-applied", "theme-wallpaper", "theme-restored"):
+            with self.subTest(point):
+                die = dict(POCKETOP_ENGINE_DIE_AT=point)
+                if point == "theme-restored":
+                    self.wear()
+                    engine("theme-off", env=die, check=137)
+                else:
+                    engine("theme-on", "example.look", "sea", env=die, check=137)
+                self.off()
+                self.assertEqual(layout(image="file:///old.png"), read(LAYOUT))
+
+    def test_picture_missing(self):
+        os.unlink("/opt/pocketop/ext/example.look/1.0.0/theme/sea.jpg")
+        write(LAYOUT, layout())
+        self.assertEqual("bad-manifest", engine("theme-on", "example.look", "sea", check=2)[1]["error"]["code"])
+        self.assertEqual(layout(), read(LAYOUT))
+
+
+class SessionTest(EngineBase):
+    def test_scripts_reach_the_desktop(self):
+        """앱은 데스크탑 세션 밖에서 엔진을 부른다: 떠 있는 데스크탑의 D-Bus 주소는 엔진이 찾아 준다"""
+        os.makedirs("/tmp/session", exist_ok=True)
+        write("/tmp/session/deck-session-bus", "unix:path=/tmp/session/bus,guid=1\n")
+        say = 'echo "${DBUS_SESSION_BUS_ADDRESS:-none}" >> /tmp/said'
+        b = themed(themes={"light": (say, say, [])}, scripts=dict(install=say, reload=say, uninstall=say))
+        for up, bus in (("1", "unix:path=/tmp/session/bus,guid=1"), ("0", "none")):
+            with self.subTest(POCKETOP_DESKTOP_UP=up):
+                write("/tmp/said", "")
+                env = dict(POCKETOP_DESKTOP_UP=up, XDG_RUNTIME_DIR="/tmp/session")
+                for args in (("install", b), ("theme-on", "example.look", "light"), ("theme-off",), ("uninstall", "example.look", "--purge")):
+                    engine(*args, env=env, check=0)
+                self.assertEqual([bus] * 6, read("/tmp/said").split())
+        self.same()

@@ -59,6 +59,7 @@ RULES = {
     "setting-default": "설정 항목의 기본값·범위가 맞지 않음",
     "widget-every": "앱 내장 원천(builtin)의 위젯에는 every 를 쓸 수 없음",
     "layout-reference": "테마의 위젯 배치가 없는 위젯이나 의존하지 않는 확장을 가리킴",
+    "theme-layout": "테마는 막대 배치가 든 파일을 files 에 적을 수 없음: 되돌리면 입힌 뒤에 고친 막대까지 사라진다 (배경화면은 desktop.wallpaper)",
     "single-wallpaper": "폰 덱 배경에 묶인 설정 항목은 하나만",
     "script-in-bundle": "스크립트와 아이콘은 받은 자산(assets/)이 아니라 묶음 안의 파일이어야 함",
     "bundle": "묶음 폴더가 규격에 맞지 않음",
@@ -67,6 +68,9 @@ RULES = {
 # 엔진과 앱의 자리, 게스트에 없는 것처럼 다뤄야 하는 자리. 홈은 '~' 로만 쓴다 (/home·/root 로 쓰면 같은 파일이 두 이름을 가진다)
 RESERVED = ["/opt/pocketop", "~/.config/pocketop", "~/.local/state/pocketop",
             "/proc", "/sys", "/dev", "/run", "/tmp", "/sdcard", "/storage", "/data", "/mnt", "/home", "/root"]
+
+# KDE 가 막대 배치와 배경화면을 함께 두는 파일
+LAYOUT = "~/.config/plasma-org.kde.plasma.desktop-appletsrc"
 
 
 class Problem(Exception):
@@ -393,6 +397,8 @@ def cross(m):
         why = reserved(path)
         if why:
             add(at, "reserved-path", why)
+        if path == LAYOUT and at.startswith("/themes/"):
+            add(at, "theme-layout", RULES["theme-layout"])
         for other_at, other in declared[:i]:
             # 두 테마가 같은 파일을 적는 것은 된다: 한 번에 한 테마만 입는다
             if at.startswith("/themes/") and other_at.startswith("/themes/") and at.split("/")[2] != other_at.split("/")[2]:
@@ -543,8 +549,10 @@ def check_bundle(schema, folder):
         need += [(at, icon, False) for at, icon in icons if not icon.startswith("nf:")]
         for t, theme in enumerate(m.get("themes", [])):
             need += [(f"/themes/{t}/desktop/{k}", theme["desktop"][k], True) for k in ("apply", "revert") if k in theme.get("desktop", {})]
-            if "wallpaper" in theme.get("deck", {}):
-                need.append((f"/themes/{t}/deck/wallpaper", theme["deck"]["wallpaper"], False))
+            for part in ("deck", "desktop"):
+                picture = theme.get(part, {}).get("wallpaper")
+                if picture and not picture.startswith("#"):
+                    need.append((f"/themes/{t}/{part}/wallpaper", picture, False))
         for s, setting in enumerate(m.get("settings", [])):
             need += [(f"/settings/{s}/choices/{i}/image", c["image"], False) for i, c in enumerate(setting.get("choices", [])) if "image" in c]
         assets = {a["name"] for a in m.get("assets", [])}

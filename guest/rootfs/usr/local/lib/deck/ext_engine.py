@@ -16,9 +16,11 @@
   ext_engine.py run <id> <service|startup> <이름>    그 확장의 프로그램을 규격 4.2 의 환경으로 띄운다: 이 프로세스가 그 프로그램이 된다 (exec).
   ext_engine.py run <id> <tile|widget|setting> <이름> <꼴>   누르거나 값을 바꾸면 도는 명령. 꼴은 guest·terminal·monitor·desktop, 설정은 apply·run.
                                              앱이 부르고, 앱이 지켜보고 내린다 (3.9). 잠그지 않는다
-  ext_engine.py theme-on <id> <테마>         깔린 확장의 테마로 데스크탑을 바꾼다 (규격 3.7): files 의 사본을 뜨고 apply 를 돌린다. 실패하면 입히기 전으로. 입고 있던 것은 먼저 벗긴다
+  ext_engine.py theme-on <id> <테마> [--again]    깔린 확장의 테마로 데스크탑을 바꾼다 (규격 3.7): files 의 사본을 뜨고 apply 를 돌리고 배경화면을 건다. 실패하면 입히기 전으로.
+                                             입고 있던 것은 먼저 벗긴다. --again 은 벗겨 둔 테마를 다시 입히는 것: 사람이 그 위에 고른 배경화면은 그대로 둔다
   ext_engine.py theme-changed                입힌 뒤에 바뀐 파일: 벗기기 전에 사람에게 물을 것
   ext_engine.py theme-off [--changed restore|keep]    사본으로 되돌리고 revert 를 돌린다. 끊긴 것을 이어서 끝내는 길이기도 하다. 입은 것이 없으면 아무 일도 하지 않는다
+  ext_engine.py theme-wallpaper              데스크탑이 처음 떴다: 바탕화면이 아직 없어 미뤄 둔 테마의 배경화면을 건다. 미룬 것이 없으면 아무 일도 하지 않는다
   ext_engine.py recover                      끊긴 설치·업데이트는 되돌리고 끊긴 제거는 끝낸다 (앱이 우분투를 쓰기 전에)
   ext_engine.py list                         깔린 확장의 기록
   ext_engine.py protect <이름>               지금 깔린 패키지를 보호 목록 <이름> 으로 적는다 (엔진이 깐 것은 뺀다)
@@ -83,8 +85,11 @@ DPKG_NOISE = re.compile(r"^(/etc/ld\.so\.cache|/etc/alternatives/.*|/var/lib/.*|
                         r"|.*/__pycache__(/.*)?|.*\.pyc|/usr/share/mime/.*|.*/icon-theme\.cache|.*/mimeinfo\.cache"
                         r"|/usr/share/glib-2\.0/schemas/gschemas\.compiled|/usr/lib/locale/.*|/usr/share/info/dir(\.old)?)$")
 # 기다리는 한도(초). lock: 다른 apt·dpkg 가 쥔 잠금 (사람이 다른 터미널에서 apt 를 돌리는 중일 수 있다)
-TIMEOUT = {"install": 3600, "uninstall": 600, "reload": 60, "lock": 60, "theme-apply": 300, "theme-revert": 60}
+# plasmashell: 떠 있는 데스크탑의 plasmashell 이 답하기를. 사라지면 지킴이가 5초 안에 다시 띄우고 바탕화면은 그 뒤에 생긴다
+TIMEOUT = {"install": 3600, "uninstall": 600, "reload": 60, "lock": 60, "theme-apply": 300, "theme-revert": 60, "plasmashell": 20}
 THEME = "+theme"   # 입힌 테마의 기록이 확장의 id 자리에 쓰는 이름: 확장의 id 에는 + 가 없다
+# 벗긴 테마의 배경화면을 사람이 바꿔 둔 것이었다 {"ext", "theme"}: 그 테마를 다시 입힐 때(--again) 그 배경화면을 덮지 않는다
+OWN_WALLPAPER = os.path.join(ENG, "theme-own-wallpaper.json")
 REPLACED_DAYS = 30
 LOG_MAX = 1 << 20   # 서비스의 로그가 이보다 크면 다음에 띄울 때 한 벌(.old)만 남기고 새로 쓴다
 API = "1"
@@ -412,6 +417,131 @@ def die_at(point):
     """시험용: POCKETOP_ENGINE_DIE_AT 에 적힌 자리에서 전원이 나간 것처럼 죽는다"""
     if os.environ.get("POCKETOP_ENGINE_DIE_AT") == point:
         os._exit(137)
+
+
+# ---------- 떠 있는 데스크탑 ----------
+
+def session():
+    """떠 있는 데스크탑의 D-Bus 에 닿는 환경 변수. 떠 있지 않으면 비어 있다.
+    앱은 엔진을 세션 밖에서 부르므로 주소를 모른다: 데스크탑을 띄우는 deck-desktop 이 뜰 때마다 적어 두는 파일에서 읽는다"""
+    if os.environ.get("POCKETOP_DESKTOP_UP") != "1":
+        return {}
+    run_dir = os.environ.get("XDG_RUNTIME_DIR") or "/run/deck"
+    bus = os.environ.get("DBUS_SESSION_BUS_ADDRESS")
+    if not bus:
+        try:
+            with open(run_dir + "/deck-session-bus", encoding="utf-8") as f:
+                bus = f.read().strip()
+        except OSError:
+            pass
+    return dict(XDG_RUNTIME_DIR=run_dir, DBUS_SESSION_BUS_ADDRESS=bus) if bus else {}
+
+
+# ---------- 배경화면 (규격 3.7) ----------
+# KDE 는 배경화면을 막대 배치와 한 파일에 둔다. 그 파일의 사본으로 되돌리면 입힌 뒤에 사람이 막대에 더한 것까지 사라지고, 떠 있는 plasmashell 은 되돌린 것을
+# 다시 읽지 않는다. 그래서 바탕화면마다 두 값만 바꾼다: 그리는 플러그인과, 그 플러그인의 그림(또는 색). 되돌릴 때는 그 값이 아직 테마의 것인 바탕화면만.
+# 데스크탑이 떠 있으면 plasmashell 에 시키고, 꺼져 있으면 파일을 고친다. 두 길 모두 {바탕화면의 번호: [플러그인, 값]} 을 준다. 값이 없으면 빈 글이다.
+
+LAYOUT = os.path.join(HOME, ".config/plasma-org.kde.plasma.desktop-appletsrc")
+IMAGE, COLOR = "org.kde.image", "org.kde.color"
+# 앞에 var PICTURE(플러그인과 값의 이름), PUT(바꿀 바탕화면들) 을 붙인다
+WALLPAPER_JS = """
+var out = {};
+desktops().forEach(function (d) {
+    var put = PUT[d.id];
+    d.currentConfigGroup = ["Wallpaper", PICTURE.plugin, "General"];
+    if (put) {
+        d.writeConfig(PICTURE.key, put[1]);
+        d.wallpaperPlugin = put[0];
+    }
+    out[d.id] = [d.wallpaperPlugin, String(d.readConfig(PICTURE.key) || "")];
+});
+print(JSON.stringify(out));
+"""
+# 먼저 다른 플러그인으로 보내 둔다 (스크립트를 따로 돌려야 한다). 그 플러그인이 그리고 있는 채로 값을 쓰면 단색은 까맣게 되고, 값을 비워도 보던 그림이 남는다
+WALLPAPER_AWAY_JS = """
+desktops().forEach(function (d) {
+    var put = PUT[d.id];
+    if (put && d.wallpaperPlugin === PICTURE.plugin && (PICTURE.key === "Color" || !put[1]))
+        d.wallpaperPlugin = PICTURE.key === "Color" ? "org.kde.image" : "org.kde.color";
+});
+"""
+
+
+def live_desks(picture, put=None):
+    """떠 있는 plasmashell 의 바탕화면들. put 에 든 것은 그 값으로 바꾼다. 데스크탑이 꺼져 있거나 plasmashell 이 끝내 답하지 않으면 None"""
+    env = session()
+    if not env:
+        return None
+
+    def evaluate(js):
+        script = "var PICTURE = %s, PUT = %s;%s" % (json.dumps(picture), json.dumps(put or {}), js)
+        return subprocess.run(["qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", script], env=dict(os.environ, **env),
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=10).stdout
+    end = time.monotonic() + limit("plasmashell")
+    while True:
+        try:
+            if put:
+                evaluate(WALLPAPER_AWAY_JS)
+            out = json.loads(evaluate(WALLPAPER_JS))
+            if out:   # 막 떠서 배치를 다 읽지 않았으면 바탕화면이 없다
+                return out
+        except FileNotFoundError:
+            return None
+        except (OSError, subprocess.TimeoutExpired, ValueError):
+            pass
+        if time.monotonic() > end:
+            return None
+        time.sleep(1)
+
+
+def filed_desks(path, picture, put=None):
+    """배치 파일(KConfig)의 바탕화면들. put 에 든 것은 파일에 적는다"""
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape", newline="") as f:
+            text = f.read()
+    except FileNotFoundError:
+        return {}
+    groups = {}   # {머리줄: 머리줄부터 다음 머리줄 앞까지}. 이어 붙이면 처음 글이다
+    for g in re.split(r"(?m)^(?=\[)", text if text.endswith("\n") else text + "\n"):
+        head = g.partition("\n")[0]
+        groups[head] = groups.get(head, "") + g
+    out = {}
+    for head in list(groups):
+        m = re.fullmatch(r"\[Containments\]\[(\d+)\]", head)
+        if not m or kconfig_get(groups[head], "formfactor") != "0" or "systemtray" in kconfig_get(groups[head], "plugin"):
+            continue   # 막대와 트레이
+        config = "%s[Wallpaper][%s][General]" % (head, picture["plugin"])
+        want = (put or {}).get(m[1])
+        if want:
+            groups[head] = kconfig_set(groups[head], "wallpaperplugin", want[0])
+            group = kconfig_set(groups.get(config) or config + "\n", picture["key"], want[1])
+            if group.strip() != config:
+                groups[config] = group
+            else:
+                groups.pop(config, None)
+        out[m[1]] = [kconfig_get(groups[head], "wallpaperplugin") or IMAGE, kconfig_get(groups.get(config, ""), picture["key"])]
+    if put and "".join(groups.values()) != text:
+        rewrite(os.path.realpath(path), "".join(groups.values()))
+    return out
+
+
+def kconfig_get(group, key):
+    m = re.search(r"(?m)^%s=(.*)$" % key, group)
+    return re.sub(r"\\(.)", lambda e: {"s": " ", "t": "\t", "n": "\n", "r": "\r", "\\": "\\"}.get(e[1], e[0]), m[1]) if m else ""
+
+
+def kconfig_set(group, key, value):
+    """값이 비면 줄을 지운다"""
+    for a, b in (("\\", "\\\\"), ("\n", "\\n"), ("\t", "\\t"), ("\r", "\\r")):
+        value = value.replace(a, b)
+    value = re.sub(r"^ | $", r"\\s", value)
+    line = "%s=%s\n" % (key, value) if value else ""
+    out, n = re.subn(r"(?m)^%s=.*\n?" % key, lambda _: line, group, count=1)
+    if n:
+        return out
+    end = len(group.rstrip("\n")) + 1   # 묶음의 끝에 있는 빈 줄 앞
+    return group[:end].rstrip("\n") + "\n" + line + group[end:]
 
 
 # ---------- apt·dpkg ----------
@@ -768,7 +898,7 @@ class Engine:
         path = os.path.join(rec["dir"], name)
         if not os.path.isfile(path):
             return None
-        env = self.env(rec, action, **more)
+        env = self.env(rec, action, **session(), **more)
         for d in (env["POCKETOP_EXT_CONFIG"], env["POCKETOP_EXT_STATE"] + "/log"):
             os.makedirs(d, exist_ok=True)
         with open(os.path.join(env["POCKETOP_EXT_STATE"], "log", which + ".log"), "ab") as log:
@@ -2031,7 +2161,7 @@ class Engine:
             return None
         return self.script(dict(ext, scripts={"theme-" + which: rec["scripts"][which]}), "theme-" + which, None, POCKETOP_THEME=rec["theme"])
 
-    def theme_on(self, ext_id, theme_id):
+    def theme_on(self, ext_id, theme_id, again=False):
         ext = self.records().get(ext_id)
         if not ext or ext["state"] != "installed":
             raise Reject("not-installed")
@@ -2042,6 +2172,13 @@ class Engine:
         for name in scripts.values():
             if name.startswith("/") or ".." in name.split("/") or not os.access(os.path.join(ext["dir"], name), os.X_OK):
                 raise Reject("script-missing", name=name)
+        picture = desktop[0].get("wallpaper")
+        if picture and picture.startswith("#"):
+            picture = dict(plugin=COLOR, key="Color", value="%d,%d,%d" % tuple(bytes.fromhex(picture[1:])))
+        elif picture:
+            if ".." in picture.split("/") or not os.path.isfile(os.path.join(ext["dir"], picture)):
+                raise Reject("bad-manifest", name=picture)
+            picture = dict(plugin=IMAGE, key="Image", value="file://" + os.path.join(ext["dir"], picture))
         self.theme_off("restore")
         # 확장이 restore 로 선언한 파일과 같은 규칙이다: 자리를 보고, 남의 것과 겹치는지 보고, 같은 파일은 쌓는다
         files = [dict(path=p, mode="restore", ifChanged="restore") for p in desktop[0].get("files") or []]
@@ -2055,7 +2192,7 @@ class Engine:
             d["pre"] = self.keep(rec, n, real) if os.path.lexists(real) else None
         self.save(rec)
         die_at("theme-recorded")
-        rc = self.theme_script(rec, "apply")
+        rc = self.theme_script(rec, "apply") or 0   # 배경화면만 바꾸는 테마에는 apply 가 없다
         die_at("theme-applied")
         if rc != 0:
             log = self.log_tail(ext_id, "theme-apply")
@@ -2063,9 +2200,68 @@ class Engine:
             raise Failed("script-timeout" if rc == "timeout" else "script-failed", script="apply", exit=rc, log=log)
         for d in decls:
             d["sha"] = stamp(d["real"])
+        if picture:
+            # 다시 입히는데 사람이 이 테마 위에 다른 배경화면을 골라 두었다: 확장을 올렸다고 그것을 바꾸지 않는다
+            rec["wallpaper"] = dict(picture=picture, was={}, own=again and read_json(OWN_WALLPAPER) == dict(ext=ext_id, theme=theme_id))
+            if not rec["wallpaper"]["own"]:
+                self.hang(rec)
         rec["state"] = "installed"
         self.save(rec)
+        remove_path(OWN_WALLPAPER)
         return dict(id=ext_id, theme=theme_id, notes=self.notes)
+
+    def hang(self, rec):
+        """테마의 배경화면을 건다. 한 번도 뜨지 않은 데스크탑에는 바탕화면이 아직 없다: waiting 으로 적어 두고 처음 뜬 뒤에 건다 (theme-wallpaper)"""
+        w = rec["wallpaper"]
+        live = live_desks(w["picture"])
+        w["was"] = filed_desks(LAYOUT, w["picture"]) if live is None else live
+        w["waiting"] = not w["was"]
+        self.save(rec)   # 바꾸기 전에: 여기서 끊기면 무엇으로 되돌릴지 알아야 한다
+        die_at("theme-wallpaper")
+        put = {n: [w["picture"]["plugin"], w["picture"]["value"]] for n in w["was"]}
+        if put and (live is None or live_desks(w["picture"], put) is None):
+            filed_desks(LAYOUT, w["picture"], put)
+            if session():
+                self.note("theme-wallpaper-later")
+
+    def unhang(self, rec):
+        """걸었던 배경화면을 앞의 것으로. 사람이 그 사이에 바꾼 바탕화면은 그대로 둔다"""
+        w = rec.get("wallpaper")
+        if not w:
+            return
+        picture = w["picture"]
+
+        def back(now):
+            put = {}
+            for n, (plugin, value) in now.items():
+                if value == picture["value"]:   # 다른 플러그인을 골랐어도 테마의 그림을 가리키는 값은 남기지 않는다: 곧 없어질 파일이다
+                    was = w["was"].get(n, [IMAGE, ""])
+                    put[n] = [was[0] if plugin == picture["plugin"] else plugin, was[1]]
+            return put
+        live = live_desks(picture) if w["was"] else None
+        now = filed_desks(LAYOUT, picture) if live is None else live
+        if w["own"] or any(n in w["was"] and [plugin, value] != [picture["plugin"], picture["value"]] for n, (plugin, value) in now.items()):
+            write_json(OWN_WALLPAPER, dict(ext=rec["ext"], theme=rec["theme"]))
+        put = back(now)
+        if put and (live is None or live_desks(picture, put) is None):
+            filed_desks(LAYOUT, picture, put)
+            if session():
+                self.note("theme-wallpaper-later")
+        # 테마를 입은 동안 깐 확장이 배치 파일의 사본을 떴으면 거기에도 테마의 배경화면이 들어 있다: 그 확장을 지울 때 되살아나지 않게
+        for ext in self.records().values():
+            for d in ext["decls"]:
+                copy = self.blob(ext, d["pre"]["blob"]) if d.get("pre") and d["real"] == LAYOUT else None
+                put = back(filed_desks(copy, picture)) if copy and os.path.isfile(copy) and not os.path.islink(copy) else None
+                if put:
+                    filed_desks(copy, picture, put)
+                    d["pre"]["sha"] = stamp(copy)
+                    self.save(ext)
+
+    def desktop_came_up(self):
+        rec = self.worn()
+        if rec and rec["state"] == "installed" and rec.get("wallpaper", {}).get("waiting") and session():
+            self.hang(rec)
+        return dict(notes=self.notes)
 
     def theme_off(self, changed):
         """벗긴다. 고른 답을 먼저 적으므로 끊긴 뒤에 다시 부르면 같은 답으로 이어 간다"""
@@ -2081,6 +2277,7 @@ class Engine:
         report = rec["report"]
         self.remove_files(rec, report)
         die_at("theme-restored")
+        self.unhang(rec)
         rc = self.theme_script(rec, "revert")
         if rc not in (None, 0):
             self.note("theme-revert-failed", exit=rc)
@@ -2241,7 +2438,7 @@ def install_args(args):
 
 
 def main(argv):
-    if not argv or argv[0] not in ("check", "install", "plan-uninstall", "uninstall", "run", "theme-on", "theme-changed", "theme-off", "recover", "list", "protect"):
+    if not argv or argv[0] not in ("check", "install", "plan-uninstall", "uninstall", "run", "theme-on", "theme-changed", "theme-off", "theme-wallpaper", "recover", "list", "protect"):
         sys.stderr.write(__doc__)
         return 2
     cmd, args = argv[0], argv[1:]
@@ -2294,13 +2491,15 @@ def main(argv):
                 recovered = [r for r in recovered if r["id"] != args[0]]
             else:
                 result = eng.uninstall(args[0], purge="--purge" in opts, changed=changed, with_dependents="--with-dependents" in opts)
-        elif cmd == "theme-on" and len(args) == 2:
-            result = eng.theme_on(*args)
+        elif cmd == "theme-on" and (len(args) == 2 or args[2:] == ["--again"]):
+            result = eng.theme_on(args[0], args[1], again=len(args) == 3)
         elif cmd == "theme-changed" and not args:
             worn = eng.worn()
             result = dict(changed=eng.changed(worn) if worn and worn["state"] == "installed" else [])
         elif cmd == "theme-off" and (not args or args[0] == "--changed" and args[1:] in (["restore"], ["keep"])):
             result = eng.theme_off(args[1] if args else "restore")
+        elif cmd == "theme-wallpaper" and not args:
+            result = eng.desktop_came_up()
         elif cmd == "recover" and not args:
             result = eng.recover()
         elif cmd == "list" and not args:

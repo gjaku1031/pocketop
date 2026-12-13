@@ -98,6 +98,19 @@ final class Records {
         return read(guestHome).values().stream().anyMatch(e -> HALF.contains(e.state));
     }
 
+    /** 입힌 테마의 배경화면이 데스크탑이 처음 뜨기를 기다린다 (엔진의 theme.json) */
+    static boolean wallpaperWaits(File guestHome) {
+        File worn = new File(guestHome, ENGINE + "/theme.json");
+        if (!worn.exists()) return false;
+        try {
+            JSONObject w = new JSONObject(new String(Files.readAllBytes(worn.toPath()), StandardCharsets.UTF_8)).optJSONObject("wallpaper");
+            return w != null && w.optBoolean("waiting");
+        } catch (IOException | JSONException e) {
+            Log.w(Extensions.TAG, "입힌 테마의 기록을 읽지 못함", e);
+            return false;
+        }
+    }
+
     private static Entry entry(JSONObject r) throws JSONException {
         List<Program> programs = new ArrayList<>();
         for (JSONObject s : objects(r, "startup")) programs.add(program(Program.Kind.STARTUP, s));   // 한 번 도는 것을 먼저 띄운다. 차례뿐이고, 서비스는 그것이 끝나기를 기다리지 않는다 (규격 3.9)

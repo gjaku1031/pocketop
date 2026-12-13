@@ -989,6 +989,23 @@ public final class Extensions {
     /** 입은 테마를 벗긴다. 메인 스레드에서 부르지 않는다 */
     public Result undress(boolean keep) { return one(Work.THEME_OFF, null, () -> dress(() -> themes.takeOff(keep))); }
 
+    /**
+     * 데스크탑이 떴다. 한 번도 뜨지 않은 데스크탑에는 바탕화면이 없어 테마의 배경화면을 걸지 못했다: 이제 건다.
+     * 미룬 것이 없으면 엔진을 부르지 않고, 다른 일이 도는 중이면 데스크탑이 다음에 뜰 때 한다. 메인 스레드에서 부르지 않는다
+     */
+    public void desktopUp() {
+        if (!Records.wallpaperWaits(port.guestHome()) || !begin()) return;
+        try {
+            if (port.otherWork() == null) new Desktop().run("theme-wallpaper");
+        } catch (IOException e) {
+            Log.w(TAG, "테마의 배경화면을 걸지 못함", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            end();
+        }
+    }
+
     private interface Dressing { List<String> run() throws IOException, InterruptedException; }
 
     private Result dress(Dressing task) throws IOException, InterruptedException {
@@ -1001,7 +1018,9 @@ public final class Extensions {
     /** 엔진의 테마 명령. 그만둘 수 없다: 하다 만 데스크탑은 되돌리는 데도 같은 시간이 든다 */
     private final class Desktop implements Themes.Desktop {
         @Override public boolean ready() { return port.device().ubuntu() == Fit.Ubuntu.DESKTOP; }
-        @Override public List<String> on(Theme t) throws IOException, InterruptedException { return EngineText.lines(run("theme-on", t.ext(), t.id()).json()); }
+        @Override public List<String> on(Theme t, boolean again) throws IOException, InterruptedException {
+            return EngineText.lines((again ? run("theme-on", t.ext(), t.id(), "--again") : run("theme-on", t.ext(), t.id())).json());
+        }
         @Override public List<String> changed() throws IOException, InterruptedException { return EngineText.strings(run("theme-changed").result(), "changed"); }
         @Override public List<String> off(boolean keep) throws IOException, InterruptedException {
             return EngineText.lines(run("theme-off", "--changed", keep ? "keep" : "restore").json());

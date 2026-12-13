@@ -124,6 +124,7 @@ final class EngineText {
             case "package-restore-failed" -> group(out, R.string.ext_note_package_lost, n.optJSONArray("packages"));
             case "packages-unknown" -> out.add(Texts.get(R.string.ext_note_packages_unknown));
             case "reload-failed" -> out.add(Texts.get(R.string.ext_note_reload, n.optString("exit")));
+            case "theme-wallpaper-later" -> out.add(Texts.get(R.string.theme_note_wallpaper));
             case "theme-revert-failed" -> out.add(Texts.get(R.string.theme_note_revert, n.optString("exit")));
             case "uninstall-script-failed" -> out.add(Texts.get(R.string.ext_note_uninstall, n.optString("exit")));
             case "step-failed" -> out.add(Texts.get(R.string.ext_note_step));

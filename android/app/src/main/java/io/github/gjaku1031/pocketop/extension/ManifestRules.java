@@ -24,6 +24,8 @@ final class ManifestRules {
     private static final List<String> RESERVED = List.of("/opt/pocketop", "~/.config/pocketop", "~/.local/state/pocketop",
             "/proc", "/sys", "/dev", "/run", "/tmp", "/sdcard", "/storage", "/data", "/mnt", "/home", "/root");
     static final String ASSETS = "assets";
+    /** KDE 가 막대 배치와 배경화면을 함께 두는 파일. 테마가 사본으로 되돌리면 입힌 뒤에 사람이 고친 막대까지 사라진다 (ADR-0051) */
+    private static final String LAYOUT = "~/.config/plasma-org.kde.plasma.desktop-appletsrc";
 
     /** 선언한 경로 하나. theme 은 테마의 것일 때 그 차례, 아니면 -1 */
     private record Declared(String at, String path, int theme) { }
@@ -104,6 +106,7 @@ final class ManifestRules {
             Declared d = all.get(i);
             String why = reserved(d.path);
             if (why != null) add(d.at, "reserved-path", why);
+            if (d.theme >= 0 && d.path.equals(LAYOUT)) add(d.at, "theme-layout", "막대 배치가 든 파일. 배경화면은 desktop.wallpaper 로");
             for (Declared o : all.subList(0, i)) {
                 // 두 테마가 같은 파일을 적는 것은 된다: 한 번에 한 테마만 입는다
                 if (d.theme >= 0 && o.theme >= 0 && d.theme != o.theme) continue;

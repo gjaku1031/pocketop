@@ -37,6 +37,7 @@ public final class FakeExtensionPort implements Extensions.Port {
             "theme-on", "echo '{\"ok\": true, \"result\": {}}'",
             "theme-changed", "echo '{\"ok\": true, \"result\": {\"changed\": []}}'",
             "theme-off", "echo '{\"ok\": true, \"result\": {}}'",
+            "theme-wallpaper", "echo '{\"ok\": true, \"result\": {}}'",
             "recover", "echo '{\"ok\": true, \"result\": {\"recovered\": []}}'"));
     /** 부른 차례 */
     final List<List<String>> calls = Collections.synchronizedList(new ArrayList<>());

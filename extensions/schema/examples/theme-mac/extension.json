@@ -66,6 +66,7 @@
         }
       },
       "desktop": {
+        "wallpaper": "theme/desktop.jpg",
         "apply": "theme/apply.sh",
         "revert": "theme/reload.sh",
         "files": [

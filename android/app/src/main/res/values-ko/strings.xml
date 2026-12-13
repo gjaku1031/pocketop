@@ -1627,6 +1627,7 @@
     <string name="theme_gone">그 테마를 담은 확장이 깔려 있지 않아요</string>
     <string name="theme_desktop_left">폰은 되돌렸지만 데스크탑은 아직 못 되돌렸어요 (%1$s). 다음에 Pocketop 을 켤 때 다시 해요</string>
     <string name="theme_not_again">테마 %1$s 을(를) 다시 입히지 못해서 해제했어요: %2$s</string>
+    <string name="theme_note_wallpaper">데스크탑이 답하지 않아 배경화면을 바로 바꾸지 못했어요. 데스크탑을 껐다 켜면 바뀌어요</string>
     <string name="theme_note_revert">테마의 다시 읽기 스크립트가 실패했어요 (코드 %1$s). 데스크탑을 껐다 켜면 되돌린 모습이 보여요</string>
     <string name="theme_part_colors">폰 화면의 색</string>
     <string name="theme_part_font">폰 화면의 글꼴</string>
