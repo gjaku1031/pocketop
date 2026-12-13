@@ -11,6 +11,7 @@
 #   deck/camera.c + patches/deck-420-camera.patch 는 게스트 Chrome 의 웹캠이 되는 가짜 V4L2 장치 /dev/video0 (#420). 시험은 test/camera-test.sh.
 #   deck/pidfd.c 는 옛 커널의 ghostty(#59), deck/qt-vfork.c 는 옛 커널의 Qt(pocketop#122). 시험은 test/pidfd-test.sh, test/qt-vfork-test.sh.
 #   deck/gettext.c 는 gettext 가 번역을 게스트에서 찾게 한다(pocketop#121). 시험은 test/gettext-test.sh.
+#   deck/long-sock.c 는 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다(pocketop#165). 시험은 test/long-sock-test.sh.
 set -euo pipefail
 dd=${1:?DroidDeck repo}; out=${2:?output .so}
 here=$(cd "$(dirname "$0")" && pwd)

@@ -1,0 +1,102 @@
+Deck: 상류에 없는 Pocketop 의 고침 (pocketop#165). 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다: 강제로 죽은 뒤
+남은 소켓을 프로그램이 스스로 보고 지울 수 있다 (LibreOffice 가 말없이 안 열리던 것).
+코드와 까닭은 tools/hook-build/deck/long-sock.c 에 있고 build-hook.sh 가 hook/deck/long-sock.c 로 넣는다. 이 패치는 부르는 줄만 달고,
+그 코드가 대신하는 상류의 unlink_mapped_unix_socket 을 뺀다. 시험은 test/long-sock-test.sh.
+
+--- a/tools/nativeguest/ddnatv-hook.c
++++ b/tools/nativeguest/ddnatv-hook.c
+@@ -76,6 +76,7 @@
+ #include "hook/setup.c"
+ #include "hook/deck/camera.c" // Deck: 가짜 V4L2 카메라 /dev/video0, 파일은 tools/hook-build/deck/camera.c (#420)
+ #include "hook/files.c"
++#include "hook/deck/long-sock.c" // Deck: 긴 유닉스 소켓 이름도 제자리에 파일로 있게 한다 (pocketop#165)
+ #include "hook/fileops.c"
+ #include "hook/rawtrap.c" // Deck: Bun 이 직접 부르는 경로 시스템 콜의 덫 (이전 저장소 #308)
+ #include "hook/identity.c"
+--- a/tools/nativeguest/hook/fileops.c
++++ b/tools/nativeguest/hook/fileops.c
+@@ -113,7 +113,7 @@
+     if (!orig_unlink) orig_unlink = (int (*)(const char *))dlsym(RTLD_NEXT, "unlink");
+     char buf[PATH_MAX];
+     const char *target = rewrite_path(pathname, buf, sizeof(buf));
+-    unlink_mapped_unix_socket(target);
++    dsock_unlink_named(target); // Deck: pocketop#165
+     dev_t hl_dev = 0;
+     ino_t hl_ino = 0;
+     int hardlinked = lookup_emulated_hardlink_at(AT_FDCWD, target, &hl_dev, &hl_ino);
+@@ -124,7 +124,7 @@
+         ret = orig_unlink(target);
+     }
+     if (ret == 0 && hardlinked) unregister_emulated_hardlink(hl_dev, hl_ino);
+-    return ret;
++    return dsock_unlinked(target, ret); // Deck: pocketop#165
+ }
+ 
+ // Hook unlinkat
+@@ -138,7 +138,7 @@
+     ino_t hl_ino = 0;
+     int hardlinked = 0;
+     if (target) {
+-        unlink_mapped_unix_socket(target);
++        if (!(flags & AT_REMOVEDIR)) dsock_unlink_named(target); // Deck: pocketop#165
+         hardlinked = lookup_emulated_hardlink_at(dirfd, target, &hl_dev, &hl_ino);
+     }
+     int ret = orig_unlinkat ? orig_unlinkat(dirfd, target, flags) : -1;
+@@ -147,7 +147,7 @@
+         ret = orig_unlinkat(dirfd, target, flags);
+     }
+     if (ret == 0 && hardlinked) unregister_emulated_hardlink(hl_dev, hl_ino);
+-    return ret;
++    return flags & AT_REMOVEDIR ? ret : dsock_unlinked(target, ret); // Deck: pocketop#165
+ }
+ 
+ // Hook rmdir
+--- a/tools/nativeguest/hook/setup.c
++++ b/tools/nativeguest/hook/setup.c
+@@ -896,26 +896,4 @@
+     return out_buf;
+ }
+ 
+-static void unlink_mapped_unix_socket(const char *target) {
+-    if (!target) return;
+-    size_t t_len = strlen(target);
+-    if (t_len >= 107) {
+-        unsigned long long hash = 14695981039346656037ULL;
+-        for (const char *p = target; *p; p++) {
+-            hash ^= (unsigned char)(*p);
+-            hash *= 1099511628211ULL;
+-        }
+-        char short_path[PATH_MAX];
+-        init_ddnatv_hook();
+-        if (g_ddnatv_root[0] != '\0') {
+-            snprintf(short_path, sizeof(short_path), "%s/tmp/.ctx_sock_%016llx", g_ddnatv_root, hash);
+-        } else {
+-            snprintf(short_path, sizeof(short_path), "/tmp/.ctx_sock_%016llx", hash);
+-        }
+-        static int (*orig_unlink)(const char *) = NULL;
+-        if (!orig_unlink) orig_unlink = (int (*)(const char *))dlsym(RTLD_NEXT, "unlink");
+-        if (orig_unlink) orig_unlink(short_path);
+-    }
+-}
+-
+ #endif /* !DDNATV_HOST_TEST */
+--- a/tools/nativeguest/hook/sockets.c
++++ b/tools/nativeguest/hook/sockets.c
+@@ -114,6 +114,8 @@
+             char guest[sizeof(sun->sun_path) + 1];
+             copy_unix_path(sun, addrlen, guest);
+             rewrite_unix_socket_path(guest, mod_sun.sun_path, sizeof(mod_sun.sun_path));
++            int long_ret;
++            if (dsock_bind(sockfd, guest, &mod_sun, orig_bind, &long_ret)) return long_ret; // Deck: pocketop#165
+             return orig_bind ? orig_bind(sockfd, (struct sockaddr *)&mod_sun, sizeof(mod_sun)) : -1;
+         }
+     }
+@@ -146,6 +148,8 @@
+             char followed[PATH_MAX];
+             const char *path = guest[0] == '/' ? follow_guest_link(guest, followed, sizeof(followed)) : guest;
+             rewrite_unix_socket_path(path, mod_sun.sun_path, sizeof(mod_sun.sun_path));
++            int long_ret;
++            if (dsock_connect(sockfd, path, &mod_sun, orig_connect, &long_ret)) return long_ret; // Deck: pocketop#165
+             return orig_connect ? orig_connect(sockfd, (struct sockaddr *)&mod_sun, sizeof(mod_sun)) : -1;
+         }
+     }
