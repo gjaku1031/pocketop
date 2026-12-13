@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Desktop terminal
+Name[ko]=바탕 터미널
+Icon=com.mitchellh.ghostty
+Exec=/opt/pocketop/bin/desktop-terminal toggle
+Categories=System;TerminalEmulator;

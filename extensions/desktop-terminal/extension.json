@@ -1,0 +1,73 @@
+{
+  "$schema": "../schema/extension-v1.schema.json",
+  "apiVersion": 1,
+  "id": "desktop-terminal",
+  "name": { "en": "Desktop terminal", "ko": "바탕 터미널" },
+  "summary": { "en": "A terminal that fills the desktop, behind your windows", "ko": "창들 뒤에서 바탕을 채우는 터미널" },
+  "description": {
+    "en": "Keeps one Ghostty window on the desktop, behind your other windows. Alt+T shows it, and Alt+T again brings your windows back. If it closes, it opens again. Without the desktop, the tile opens just the terminal on the monitor.\n⌘C and ⌘V copy and paste. KDE uses ⌘V for its clipboard list, so that shortcut is turned off and comes back when you remove the extension. If the desktop still has its default picture, it changes to the color of the terminal, and that comes back too.\nYour own settings in ~/.config/ghostty/config win over the ones here.\nClaude Code started in this terminal can't use Pocketop's tools (MCP), because extensions aren't allowed to. Start it in the phone terminal or in Konsole when you need them.",
+    "ko": "Ghostty 창 하나를 다른 창들 뒤의 바탕에 둡니다. Alt+T 를 누르면 보이고, 한 번 더 누르면 창들이 돌아옵니다. 닫히면 다시 열립니다. 데스크탑이 없을 때 타일을 누르면 모니터에 터미널만 뜹니다.\n⌘C 와 ⌘V 로 복사하고 붙여 넣습니다. KDE 가 ⌘V 를 클립보드 목록에 쓰고 있어 그 단축키를 끄고, 확장을 지우면 되돌립니다. 바탕화면이 기본 그림이면 터미널과 같은 색으로 바꾸고, 이것도 지우면 되돌립니다.\n직접 쓴 ~/.config/ghostty/config 의 값이 여기의 설정보다 먼저입니다.\n이 터미널에서 띄운 Claude Code 는 Pocketop 의 도구(MCP)를 쓰지 못합니다. 확장이 띄운 프로그램에는 막혀 있습니다. 필요하면 폰 터미널이나 Konsole 에서 띄우세요."
+  },
+  "icon": "nf:f120",
+  "author": { "name": "Pocketop maintainers" },
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
+  "minAppVersion": "0.3.0",
+  "platforms": ["arm64-v8a"],
+  "needs": { "ubuntu": "base" },
+  "permissions": {
+    "apt": ["ghostty"],
+    "files": [
+      { "path": "~/.local/share/applications/pocketop-terminal.desktop" },
+      { "path": "~/.local/share/kwin/scripts/pocketop-desktop-terminal/" }
+    ]
+  },
+  "tiles": [
+    {
+      "id": "terminal", "icon": "nf:f120",
+      "label": { "en": "Desktop terminal", "ko": "바탕 터미널" },
+      "sub": { "en": "On the monitor", "ko": "모니터에 터미널" },
+      "action": { "monitor": { "cmd": ["desktop-terminal", "window"], "desktop": ["desktop-terminal", "toggle"] } }
+    }
+  ],
+  "settings": [
+    {
+      "id": "font-size", "type": "number", "min": 8, "max": 32, "default": 12,
+      "label": { "en": "Font size", "ko": "글꼴 크기" },
+      "apply": ["desktop-terminal", "apply"]
+    },
+    {
+      "id": "color", "type": "choice", "default": "dark",
+      "label": { "en": "Color", "ko": "색" },
+      "choices": [
+        { "value": "dark", "label": { "en": "Dark", "ko": "어둡게" } },
+        { "value": "black", "label": { "en": "Black", "ko": "검정" } },
+        { "value": "light", "label": { "en": "Light", "ko": "밝게" } }
+      ],
+      "apply": ["desktop-terminal", "apply"]
+    },
+    {
+      "id": "command", "type": "text", "default": "", "maxLength": 200,
+      "label": { "en": "First command", "ko": "처음 명령" },
+      "sub": { "en": "For example tmux. Used the next time it opens", "ko": "예: tmux. 다음에 열릴 때부터 써요" },
+      "apply": ["desktop-terminal", "apply"]
+    },
+    {
+      "id": "key", "type": "choice", "default": "alt-t",
+      "label": { "en": "Shortcut", "ko": "단축키" },
+      "choices": [
+        { "value": "alt-t", "label": { "en": "Alt+T", "ko": "Alt+T" } },
+        { "value": "meta-enter", "label": { "en": "⌘Enter", "ko": "⌘Enter" } },
+        { "value": "f12", "label": { "en": "F12", "ko": "F12" } },
+        { "value": "none", "label": { "en": "None", "ko": "없음" } }
+      ],
+      "apply": ["desktop-terminal", "apply"]
+    }
+  ],
+  "services": [{ "id": "window", "cmd": ["desktop-terminal", "run"], "when": "desktop", "restart": "always" }],
+  "startup": [{ "id": "setup", "cmd": ["desktop-terminal", "setup"], "when": "desktop" }],
+  "install": "install.sh",
+  "uninstall": "uninstall.sh",
+  "reload": "reload.sh",
+  "commands": ["desktop-terminal"]
+}

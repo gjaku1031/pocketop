@@ -130,7 +130,7 @@ jobs:
       - name: 확장 manifest 검사 (스키마·예제)
         run: python3 tools/ci/ext-manifest-check.py --selftest
 
-      # 이 저장소가 내는 확장 (extensions/<이름>/). 진짜 Plasma 에 깔고 지우는 시험은 손으로: tools/rootfs/starter-test.sh
+      # 이 저장소가 내는 확장 (extensions/<이름>/). 진짜 Plasma 에 깔고 지우는 시험은 손으로: tools/rootfs/starter-test.sh, desktop-ext-test.sh
       - name: 우리 확장의 manifest 검사
         run: for m in extensions/*/extension.json; do python3 tools/ci/ext-manifest-check.py "${m%/*}" || exit 1; done
 

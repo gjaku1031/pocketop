@@ -4,6 +4,7 @@
 #     끔 파일, 하나만 돎, 이미 떠 있는 바탕 터미널을 기다림.
 #  2. 'rules' 가 쓰는 KWin 창 규칙을 가짜 kwriteconfig6·kreadconfig6 으로: 값, 있던 규칙 목록에 한 번만 더함.
 #  3. KWin 스크립트(guest/rootfs/usr/share/kwin/scripts/deck-desktop-term)를 가짜 workspace 로 node 에서: 내리기·되돌리기·보이기, 처음 포커스.
+#  5. 확장 desktop-terminal 의 KWin 스크립트 (#145): 같은 내리기·되돌리기, 창 모양을 스크립트가 정하고 지킨다.
 #  4. 이어진 이름이 서로 맞는지: class, 단축키 이름(deck-toggle), 플러그인 id(deck-desktop-tweaks).
 # 진짜 데스크탑에서의 확인은 docs/DEBUGGING.md "바탕 터미널".
 # usage: tools/rootfs/desktop-term-test.sh
@@ -200,6 +201,36 @@ check(k.shown() === "t panel late", "그때 되돌리는 것은 마지막에 내
 const fixed = k.add(k.win("fixed", "x", { minimizable: false }));
 k.keys.DeckDesktopTerm.f();
 check(!fixed.minimized, "최소화할 수 없는 창은 건드리지 않는다");
+process.exit(bad);
+EOF
+
+node - "$ROOT/extensions/desktop-terminal/kwin/contents/code/main.js" <<'EOF' || fail=1
+const fs = require("fs"), vm = require("vm");
+let bad = 0;
+const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + "확장: " + what); if (!ok) bad = 1; };
+const sig = () => { const fns = []; return { connect: (f) => fns.push(f), emit: (...a) => fns.forEach((f) => f(...a)) }; };
+const ws = { stackingOrder: [], activeWindow: null, windowAdded: sig(), windowRemoved: sig() };
+const keys = {};
+const win = (cls) => ({ resourceClass: cls, normalWindow: true, minimized: false, minimizable: true, maximizeMode: 0, keepBelow: false,
+  minimizedChanged: sig(), keepBelowChanged: sig(), maximizedChanged: sig(), setMaximize(v, h) { this.maximizeMode = v && h ? 3 : 0; } });
+const add = (w) => { ws.stackingOrder.push(w); ws.windowAdded.emit(w); return w; };
+const placed = (w) => w.maximizeMode === 3 && w.noBorder && w.keepBelow && w.skipTaskbar && w.skipPager && w.skipSwitcher && !w.minimized;
+const first = win("deck.desktop-term");
+ws.stackingOrder.push(first);
+vm.runInNewContext(fs.readFileSync(process.argv[2], "utf8"), { workspace: ws, registerShortcut: (n, text, key, f) => { keys[n] = { key, f }; } });
+check(Object.keys(keys).join() === "DeckDesktopTerm" && keys.DeckDesktopTerm.key === "", "단축키 하나, 키 없음 (키는 실행 항목이 쥔다)");
+check(placed(first) && ws.activeWindow === null, "스크립트를 읽기 전에 떠 있던 터미널도 바탕에 붙이고, 키보드는 뺏지 않는다");
+first.minimized = true; first.minimizedChanged.emit();
+first.maximizeMode = 0; first.maximizedChanged.emit();
+first.keepBelow = false; first.keepBelowChanged.emit();
+check(placed(first), "내리거나 크기를 바꾸거나 위로 올려도 제자리로");
+const other = add(win("chrome"));
+check(other.maximizeMode === 0 && !other.keepBelow && !other.noBorder, "다른 창은 건드리지 않는다");
+ws.activeWindow = other;
+keys.DeckDesktopTerm.f();
+check(other.minimized && ws.activeWindow === first, "부르면 다른 창을 내리고 터미널에 키보드");
+keys.DeckDesktopTerm.f();
+check(!other.minimized && ws.activeWindow === other, "한 번 더: 되돌린다");
 process.exit(bad);
 EOF
 
