@@ -24,16 +24,18 @@ import java.util.stream.Stream;
 public final class AppFeatures {
     public enum Feature {
         /** PC 화면을 모니터로 ({@code moonlight} 패키지) */
-        GAME_STREAMING("game-streaming", R.string.feature_streaming, R.string.feature_streaming_about);
+        GAME_STREAMING("game-streaming", R.string.feature_streaming, R.string.feature_streaming_about, R.string.feature_streaming_data);
 
         /** manifest 의 {@code builtin} 에 적는 이름. 앱에 실려 나오는 확장의 id 도 이것이다 */
         public final String id;
-        @StringRes private final int title, about;
+        @StringRes private final int title, about, data;
 
-        Feature(String id, @StringRes int title, @StringRes int about) { this.id = id; this.title = title; this.about = about; }
+        Feature(String id, @StringRes int title, @StringRes int about, @StringRes int data) { this.id = id; this.title = title; this.about = about; this.data = data; }
 
         public String title() { return Texts.get(title); }
         public String about() { return Texts.get(about); }
+        /** '같이 지우기' 가 지우는 것 */
+        public String data() { return Texts.get(data); }
 
         /** 앱에 없는 기능이면 null */
         public static Feature of(String builtin) {
@@ -97,6 +99,9 @@ public final class AppFeatures {
         if (data) port.erase(f);
         return List.of();
     }
+
+    /** 그 기능을 쓰던 다른 확장을 '같이 지우기' 로 모두 지웠다 ({@link Extensions#remove}). 앱에 실려 나오는 확장이 깔려 있으면 남긴다. 메인 스레드 */
+    void usersErased(Feature f) { if (!port.switched(f)) port.erase(f); }
 
     /** 깔린 확장 가운데 그 기능을 가리키는 것의 이름 ({@link Port#users}). 조건이 사라져 쉬는 확장도 깔려 있는 것이다 */
     public static List<String> users(Declared declared, Feature f) {

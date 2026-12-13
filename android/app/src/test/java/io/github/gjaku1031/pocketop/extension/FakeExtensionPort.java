@@ -45,6 +45,8 @@ public final class FakeExtensionPort implements Extensions.Port {
     int awake;
     /** 고장난 확장 */
     Set<String> broken = Set.of();
+    /** 앱에 실려 나오는 확장이 깔려 있다 */
+    boolean carried;
 
     public FakeExtensionPort(File dir) { this.dir = dir; }
 
@@ -133,6 +135,8 @@ public final class FakeExtensionPort implements Extensions.Port {
     @Override public File guestHome() { return new File(dir, "home"); }
     @Override public String otherWork() { return other; }
     @Override public void writeOwnedFiles() { }
+    @Override public boolean carried(AppFeatures.Feature f) { return carried; }
+    @Override public void erase(AppFeatures.Feature f) { events.add("erase " + f.id); }
     @Override public boolean broken(String id) { return broken.contains(id); }
     @Override public Runnable awake() { awake++; return () -> awake--; }
     @Override public Runnable hold(Collection<String> ids) {

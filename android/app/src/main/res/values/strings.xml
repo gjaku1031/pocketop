@@ -397,6 +397,7 @@
     <!-- 문라이트 명령의 설명과 답 (mcp/MoonlightCommands, DeckMcp) -->
     <string name="feature_streaming">Game streaming (Moonlight compatible)</string>
     <string name="feature_streaming_about">Streams a PC running Sunshine or Apollo to the monitor. Built on Moonlight and Artemis, and included in Pocketop.</string>
+    <string name="feature_streaming_data">game streaming PCs, pairing keys, quality settings and logs</string>
     <string name="moon_cmd_off">Game streaming is off. Install “Game streaming” from the Market in Pocketop to turn it on</string>
     <string name="moon_cmd_status_title">Game streaming status</string>
     <string name="moon_cmd_status_desc">State of game streaming (connected or not), the paired streaming PCs and the selected one, and the current quality settings.</string>

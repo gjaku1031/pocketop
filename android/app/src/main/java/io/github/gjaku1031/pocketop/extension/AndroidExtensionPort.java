@@ -3,9 +3,12 @@ package io.github.gjaku1031.pocketop.extension;
 import android.content.Context;
 import android.graphics.BitmapFactory;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 
 import io.github.gjaku1031.pocketop.BuildConfig;
+import io.github.gjaku1031.pocketop.DeckApp;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.capability.Capability;
 import io.github.gjaku1031.pocketop.capability.Verdict;
@@ -114,4 +117,6 @@ public final class AndroidExtensionPort implements Extensions.Port {
 
     @Override public Runnable hold(Collection<String> ids) { return services.hold(ids); }
     @Override public boolean broken(String id) { return services.broken().contains(id); }
+    @Override public boolean carried(AppFeatures.Feature f) { return ((DeckApp) app).features().installed(f); }
+    @Override public void erase(AppFeatures.Feature f) { new Handler(Looper.getMainLooper()).post(() -> ((DeckApp) app).features().usersErased(f)); }
 }

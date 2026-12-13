@@ -79,6 +79,10 @@ public final class Extensions {
         Runnable hold(Collection<String> ids);
         /** 저절로 도는 프로그램이 거듭 죽어 멈춘 '고장' 인가 ({@link Services#broken}) */
         boolean broken(String id);
+        /** 앱에 실려 나오는 그 기능의 확장이 깔려 있나 ({@link AppFeatures#installed}) */
+        boolean carried(AppFeatures.Feature f);
+        /** 그 기능이 폰에 둔 데이터를 지운다 ({@link AppFeatures#usersErased}) */
+        void erase(AppFeatures.Feature f);
     }
 
     /** 의존을 찾는 길. 운영은 {@link CatalogOffers} */
@@ -93,7 +97,7 @@ public final class Extensions {
      * @param dependents 이것이 꼭 있어야 해서 함께 지워야 하는 확장
      * @param orphans    의존으로 따라왔고 이제 아무도 기대지 않아 함께 지워질 확장
      * @param changed    설치 뒤에 바뀐, 되돌릴지 물어야 하는 파일
-     * @param data       '같이 지우기' 를 고르면 지워질 자리
+     * @param data       '같이 지우기' 를 고르면 지워질 자리와, 앱 기능의 데이터
      */
     public record Removal(String id, List<String> dependents, List<String> orphans, List<String> changed, List<String> data) {
         /** 제거로 함께 지워질 것 모두 */
@@ -470,7 +474,26 @@ public final class Extensions {
         if (a.end() != GuestEngine.End.DONE) throw new ShownFailure(a.end() == GuestEngine.End.LOST ? Texts.get(R.string.ext_why_lost)
                 : a.end() == GuestEngine.End.BUSY ? Texts.get(R.string.ext_why_busy) : EngineText.reason(a.error()));
         JSONObject r = a.result();
-        return new Removal(id, EngineText.strings(r, "dependents"), EngineText.strings(r, "orphans"), EngineText.strings(r, "changed"), EngineText.strings(r, "data"));
+        List<String> data = new ArrayList<>(EngineText.strings(r, "data"));
+        Removal plan = new Removal(id, EngineText.strings(r, "dependents"), EngineText.strings(r, "orphans"), EngineText.strings(r, "changed"), data);
+        for (AppFeatures.Feature f : unused(plan.all())) data.add(f.data());
+        return plan;
+    }
+
+    /** 이것들을 지우면 아무도 쓰지 않게 되는 앱 기능. 남는 확장의 manifest 를 읽지 못하면 쓰는 것으로 친다 (규격 5.3: 확실하지 않으면 지우지 않는다) */
+    private List<AppFeatures.Feature> unused(Collection<String> removing) {
+        Set<String> gone = new HashSet<>(), kept = new HashSet<>();
+        for (Records.Entry e : Records.read(port.guestHome()).values()) {
+            boolean goes = removing.contains(e.id());
+            try {
+                (goes ? gone : kept).addAll(Fit.builtins(manifest(e)));
+            } catch (IOException bad) {
+                Log.w(TAG, e.id() + " 이 쓰는 앱 기능을 알 수 없음", bad);
+                if (!goes) return List.of();
+            }
+        }
+        gone.removeAll(kept);
+        return gone.stream().map(AppFeatures.Feature::of).filter(f -> f != null && !port.carried(f)).collect(Collectors.toList());
     }
 
     /**
@@ -486,6 +509,7 @@ public final class Extensions {
             Removal plan = plan(id);
             if (!dependents && !plan.dependents.isEmpty()) return refused(Texts.get(R.string.ext_why_needed, String.join(", ", plan.dependents)));
             String name = name(old, id);   // 지우면 읽을 곳이 없다
+            List<AppFeatures.Feature> unused = purge ? unused(plan.all()) : List.of();
             List<String> args = new ArrayList<>(List.of("uninstall", id, "--changed", keepChanged ? "keep" : "restore"));
             if (purge) args.add("--purge");
             if (dependents) args.add("--with-dependents");
@@ -496,8 +520,11 @@ public final class Extensions {
                 if (a.end() != GuestEngine.End.DONE) {
                     Result r = failed(a, id);
                     // 엔진이 도중에 꺼졌으면 recover 가 마저 지웠다
-                    return a.end() == GuestEngine.End.LOST && !Records.read(port.guestHome()).containsKey(id) ? new Result(true, Texts.get(work.done, name), r.lines) : r;
+                    if (a.end() != GuestEngine.End.LOST || Records.read(port.guestHome()).containsKey(id)) return r;
+                    unused.forEach(port::erase);
+                    return new Result(true, Texts.get(work.done, name), r.lines);
                 }
+                unused.forEach(port::erase);
                 List<String> lines = new ArrayList<>(before);
                 String with = EngineText.with(a.result());
                 if (!with.isEmpty()) lines.add(Texts.get(R.string.ext_with_removed, with));

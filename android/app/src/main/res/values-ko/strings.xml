@@ -397,6 +397,7 @@
     <!-- 문라이트 명령의 설명과 답 (mcp/MoonlightCommands, DeckMcp) -->
     <string name="feature_streaming">게임 스트리밍 (Moonlight 호환)</string>
     <string name="feature_streaming_about">Sunshine 이나 Apollo 가 도는 PC 의 화면을 모니터로 스트리밍해요. Moonlight 와 Artemis 를 바탕으로 만들었고, Pocketop 에 들어 있어요.</string>
+    <string name="feature_streaming_data">게임 스트리밍의 PC 목록·페어링 키·화질·기록</string>
     <string name="moon_cmd_off">게임 스트리밍이 꺼져 있어요. Pocketop 의 마켓에서 \'게임 스트리밍\' 을 설치하면 켜져요</string>
     <string name="moon_cmd_status_title">게임 스트리밍 상태</string>
     <string name="moon_cmd_status_desc">게임 스트리밍의 상태(붙음·끊김), 페어링한 스트림 PC 목록과 고른 PC, 화질 설정의 지금 값.</string>

@@ -513,6 +513,31 @@ class ExtensionsTest {
         nothingLeft();
     }
 
+    private static Map<String, Object> couch(String id) {
+        return Examples.set(manifest(id, "1.0.0"), "/settings", Examples.array(Examples.object("id", "pcs", "type", "builtin", "builtin", "game-streaming")));
+    }
+
+    @Test void 앱_기능을_쓰던_마지막_확장을_같이_지우기로_지우면_그_데이터도_지운다() throws Exception {
+        String data = "게임 스트리밍의 PC 목록·페어링 키·화질·기록";
+        port.installed(couch("aa"), "official");
+        port.installed(couch("bb"), "official");
+        assertEquals(List.of(), extensions.planRemoval("aa").data(), "아직 쓰는 확장이 있다");
+        remove(false);
+        assertFalse(port.events.contains("erase game-streaming"), port.events.toString());
+        Files.delete(port.guestHome().toPath().resolve(".local/state/pocketop/engine/records/bb.json"));
+        port.carried = true;
+        assertEquals(List.of(), extensions.planRemoval("aa").data(), "앱에 실려 나오는 확장이 켜 두었다");
+        port.carried = false;
+        assertEquals(List.of(data), extensions.planRemoval("aa").data());
+        extensions.remove("aa", false, false, false);
+        assertFalse(port.events.contains("erase game-streaming"), "같이 지우기를 고르지 않았다");
+        remove(false);
+        assertEquals(List.of("uninstall", "erase game-streaming", "up"), port.events.subList(port.events.size() - 3, port.events.size()));
+        port.installed(couch("bb"), "official");
+        Files.writeString(port.guestRoot().toPath().resolve("opt/pocketop/ext/bb/1.0.0/extension.json"), "{}");
+        assertEquals(List.of(), extensions.planRemoval("aa").data(), "남는 확장을 읽을 수 없으면 지우지 않는다");
+    }
+
     @Test void 제거가_끊기면_마저_지우고_된_것으로_알린다() throws Exception {
         port.installed(manifest("aa", "1.0.0"), "official");
         Path rec = port.guestHome().toPath().resolve(".local/state/pocketop/engine/records/aa.json");
