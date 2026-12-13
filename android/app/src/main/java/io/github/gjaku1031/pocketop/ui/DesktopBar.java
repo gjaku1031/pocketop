@@ -4,7 +4,6 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
-import io.github.gjaku1031.pocketop.widget.Widget;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -102,7 +101,7 @@ public final class DesktopBar {
     public static String json(DeckPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
                               PanelOps[] panels, long nowMs) {
         return stamp(body(p, target, failing, machine, usage, clock, TopBarLine.zone(nowMs), panels, Anim.NONE, MediaInUse.Snapshot.NONE,
-                BuiltinWidgets.BAR.stream().map(Widget::id).toList(), List.of()), nowMs);
+                BuiltinWidgets.ids(BuiltinWidgets.BAR), List.of()), nowMs);
     }
 
     /**

@@ -54,6 +54,13 @@ public final class BuiltinWidgets {
     /** 막대 칩의 위젯 id. name = deck-bar.json 의 칩 id ({@code connect}, {@code machine}, …) */
     public static String barId(String name) { return OWNER + "bar-" + name; }
 
+    /** 위젯의 id 를 차례대로 */
+    public static List<String> ids(Collection<Widget> widgets) {
+        List<String> out = new ArrayList<>();
+        for (Widget w : widgets) out.add(w.id());
+        return out;
+    }
+
     private static Widget bar(String name, Widget.Slot slot) {
         return new Widget(barId(name), slot, Widget.Shape.CHIP, null, new Widget.Builtin("bar-" + name));
     }

@@ -55,7 +55,7 @@ final class DesktopBarWidgets {
     private Declared extensions;
     private boolean placed, queued;
     /** 막대에 보일 것의 id 를 차례대로, 앱의 칩까지. 모니터 화면이 생기기 전에는 처음 값 */
-    private List<String> order = ids(BuiltinWidgets.BAR);
+    private List<String> order = BuiltinWidgets.ids(BuiltinWidgets.BAR);
     private final Runnable look = this::look;
     /** 확장 목록을 읽은 스레드에서 온다 */
     private final Runnable declared = () -> h.post(this::arrange);
@@ -94,7 +94,7 @@ final class DesktopBarWidgets {
         all.removeIf(w -> !w.slot().bar() || !WidgetRows.fits(w));
         all.addAll(0, BuiltinWidgets.BAR);
         now.addAll(new DeckSettings(app).widgets().bar(all));
-        order = ids(now);
+        order = BuiltinWidgets.ids(now);
         now.removeAll(BuiltinWidgets.BAR);
         engine.set(now);
         changed();
@@ -124,8 +124,6 @@ final class DesktopBarWidgets {
     }
 
     List<String> order() { return order; }
-
-    private static List<String> ids(List<Widget> widgets) { return widgets.stream().map(Widget::id).toList(); }
 
     List<WidgetChip> chips(DeckPaint measure) {
         List<WidgetChip> out = new ArrayList<>();
