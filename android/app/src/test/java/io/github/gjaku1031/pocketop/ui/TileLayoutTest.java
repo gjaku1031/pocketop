@@ -48,14 +48,6 @@ class TileLayoutTest {
         }
     }
 
-    @Test void 열을_정하지_않으면_가로로_들어가는_만큼_크기는_높이로() {
-        // 문라이트 페이지 위 잡기 띠: 한 줄, 타일 둘
-        float[][] r = TileLayout.place(2, W, 300, 0, 1);
-        float gap = TileLayout.gap(300);
-        assertEquals(300 - 2 * gap, r[0][2], 0.01);
-        assertEquals(r[0][1], r[1][1], 0.01);
-    }
-
     @Test void 크기를_모르면_자리_없음() {
         assertEquals(0, TileLayout.place(3, 0, 0, 4, 3).length);
     }

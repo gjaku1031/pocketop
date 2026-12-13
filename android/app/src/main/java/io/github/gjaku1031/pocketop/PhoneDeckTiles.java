@@ -89,14 +89,13 @@ final class PhoneDeckTiles {
 
     /**
      * 페이지별 타일. 마이크·카메라 페이지는 묶음이 그 목록을 담았을 때(그 페이지가 보일 때)만, 아니면 null
-     * @param moonCapture 문라이트 페이지 위 띠의 잡기 타일
      */
-    record Tiles(List<TileGrid.Tile> home, List<TileGrid.Tile> moonCapture, List<TileGrid.Tile> desktop,
+    record Tiles(List<TileGrid.Tile> home, List<TileGrid.Tile> desktop,
                  List<TileGrid.Tile> mic, List<TileGrid.Tile> camera) { }
 
     /** 묶음 하나로 모든 페이지의 타일을 짓는다 */
     static Tiles tiles(PhoneDeckState s) {
-        return new Tiles(placed(HomeSlots.Area.HOME, s.homeTiles, availableHomeTiles(s)), captureTiles(s.mouse, s.keyboard),
+        return new Tiles(placed(HomeSlots.Area.HOME, s.homeTiles, availableHomeTiles(s)),
                 placed(HomeSlots.Area.DESKTOP, s.desktopTiles, desktopTiles(s)),
                 s.mics == null ? null : micTiles(s.mics, s.micKey),
                 s.cams == null ? null : cameraTiles(s.cams, s.cameraKey, s.orientation));
@@ -148,17 +147,6 @@ final class PhoneDeckTiles {
     }
 
     /**
-     * 마우스 · 키보드 잡기 타일: 데스크탑 페이지와 문라이트 페이지 위 띠가 같이 쓴다 (#391, ADR-0026 결정 2). 잡기가 꺼지면 문라이트에서
-     * 되돌릴 길이 Ctrl+Alt+Shift+K 뿐이라, 다른 페이지의 키보드 타일을 찾아가야 했다
-     */
-    private static List<TileGrid.Tile> captureTiles(boolean mouseCapture, boolean keyboardCapture) {
-        List<TileGrid.Tile> ts = new ArrayList<>();
-        TileGrid.Tile t = new TileGrid.Tile("mouse", I_MOUSE, Texts.get(R.string.deck_mouse)); t.on = mouseCapture; t.sub = mouseCapture ? Texts.get(R.string.deck_captured) : Texts.get(R.string.deck_released); ts.add(t);
-        t = new TileGrid.Tile("keyboard", I_KEYBOARD, Texts.get(R.string.deck_keyboard)); t.on = keyboardCapture; t.sub = keyboardCapture ? Texts.get(R.string.deck_captured) : Texts.get(R.string.deck_released); ts.add(t);
-        return ts;
-    }
-
-    /**
      * 데스크탑 페이지 타일 (차례는 자리와 상관없다, {@link HomeSlots.Area#DESKTOP}): 홈 · 마우스 · 키보드 · 소리 · 마이크 · 카메라 · 데스크탑 끄기. 데스크탑 로그는 설정의 로그 내보내기와 MCP log_read 로.
      * 한/영 타일은 없다: 한/영은 단축키로 바꾼다 (#293).
      * 데스크탑 끄기는 남긴다 (메인 12-07, ADR-0031 결정 2): 끄면 모니터는 '데스크탑 꺼짐' 안내, 우분투 데스크탑 타일로 다시 띄운다.
@@ -169,14 +157,18 @@ final class PhoneDeckTiles {
         boolean micOff = MicChoice.MUTE.equals(s.micKey), cameraOff = CameraList.OFF.equals(s.cameraKey);
         List<TileGrid.Tile> bs = new ArrayList<>();
         bs.add(new TileGrid.Tile("home", I_HOME, Texts.get(R.string.deck_home)));
-        bs.addAll(captureTiles(s.mouse, s.keyboard));
-        TileGrid.Tile t = new TileGrid.Tile("audio", I_SOUND, Texts.get(R.string.deck_audio)); t.sub = s.audioNow == null ? Texts.get(R.string.deck_audio_default) : s.audioNow; bs.add(t);
+        TileGrid.Tile t = new TileGrid.Tile("mouse", I_MOUSE, Texts.get(R.string.deck_mouse)); t.on = s.mouse; t.sub = captured(s.mouse); bs.add(t);
+        t = new TileGrid.Tile("keyboard", I_KEYBOARD, Texts.get(R.string.deck_keyboard)); t.on = s.keyboard; t.sub = captured(s.keyboard); bs.add(t);
+        t = new TileGrid.Tile("audio", I_SOUND, Texts.get(R.string.deck_audio)); t.sub = s.audioNow == null ? Texts.get(R.string.deck_audio_default) : s.audioNow; bs.add(t);
         t = new TileGrid.Tile("mic", micOff ? I_MIC_OFF : I_MIC, Texts.get(R.string.deck_mic)); t.sub = micSub(s.micKey, s.headline.media.micNote != null); bs.add(t);
         t = new TileGrid.Tile("camera", cameraOff ? I_CAMERA_OFF : I_CAMERA, Texts.get(R.string.deck_camera));
         t.sub = cameraSub(s.cameraKey, s.orientation, s.headline.media.cameraNote != null); bs.add(t);
         bs.add(new TileGrid.Tile("desktopquit", I_POWER, Texts.get(R.string.deck_desktop_quit)));
         return bs;
     }
+
+    /** 마우스·키보드를 잡고 있는지. 문라이트 페이지의 단추도 이 말로 읽힌다 (#130) */
+    static String captured(boolean on) { return Texts.get(on ? R.string.deck_captured : R.string.deck_released); }
 
     /** 데스크탑 페이지 마이크 타일의 부제: 고른 것 ('폰 마이크', '무음', '블루투스 · Buds'). 빠져서 대신 쓰는 중이면 '… 없음 — 폰 마이크' */
     private static String micSub(String key, boolean fallback) {

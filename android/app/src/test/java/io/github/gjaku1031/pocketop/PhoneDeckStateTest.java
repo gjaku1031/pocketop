@@ -23,7 +23,6 @@ class PhoneDeckStateTest {
 
         @Override public void headline(PhoneHeadline.State s) { }
         @Override public void home(List<TileGrid.Tile> tiles) { home = tiles; }
-        @Override public void moonCapture(List<TileGrid.Tile> tiles) { }
         @Override public void desktop(List<TileGrid.Tile> tiles) { desktop = tiles; }
         @Override public void mic(List<TileGrid.Tile> tiles) { mic = tiles; }
         @Override public void camera(List<TileGrid.Tile> tiles) { camera = tiles; }

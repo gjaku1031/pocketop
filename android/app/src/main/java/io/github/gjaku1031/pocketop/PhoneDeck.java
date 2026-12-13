@@ -46,10 +46,6 @@ class PhoneDeck implements TileGrid.Listener {
     private final TileGrid mic;
     /** 웹캠 고르기 (#420): 열 수 있는 카메라 전부 + 끄기, 가로·세로 */
     private final TileGrid camera;
-    /** 문라이트 페이지 위 띠의 마우스·키보드 잡기 타일 (#391) */
-    private final TileGrid moonCapture;
-    /** 문라이트 페이지 = 잡기 타일 띠 + {@link MoonlightPage} */
-    private final LinearLayout moonBox;
     private final LinearLayout audioPage;
     /** 모니터 정보 페이지 (#464): ⓘ 모니터 타일로 연다 */
     private final LinearLayout monitorPage;
@@ -91,7 +87,6 @@ class PhoneDeck implements TileGrid.Listener {
     private final PhoneDeckPages drawn = new PhoneDeckPages(new PhoneDeckPages.Screen() {
         @Override public void headline(PhoneHeadline.State s) { refreshHeadline(s); }
         @Override public void home(List<TileGrid.Tile> tiles) { home.set(tiles); }
-        @Override public void moonCapture(List<TileGrid.Tile> tiles) { moonCapture.set(tiles); }
         @Override public void desktop(List<TileGrid.Tile> tiles) { desktop.set(tiles); }
         @Override public void mic(List<TileGrid.Tile> tiles) { mic.set(tiles); }
         @Override public void camera(List<TileGrid.Tile> tiles) { camera.set(tiles); }
@@ -185,16 +180,7 @@ class PhoneDeck implements TileGrid.Listener {
         marketPage = new MarketPage(act, iconFace, ((DeckApp) act.getApplication()).market());
         pages.addView(marketPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         moonPage = new MoonlightPage(act, session, c -> command(c.command(), c::args, null, StreamMenu.quiet(c.command())));
-        // 문라이트 페이지: 위에 잡기 타일 한 줄(다른 페이지 타일과 비슷한 크기), 아래 상태 띠·PC 카드 (#391)
-        moonBox = new LinearLayout(act);
-        moonBox.setOrientation(LinearLayout.VERTICAL);
-        moonCapture = new TileGrid(act, iconFace);
-        moonCapture.setFitRows(1);
-        moonCapture.setListener(this);
-        moonBox.addView(moonCapture, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                Math.round(MOON_CAPTURE_DP * act.getResources().getDisplayMetrics().density)));
-        moonBox.addView(moonPage.view, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        pages.addView(moonBox, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        pages.addView(moonPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         // 고르기 창: 설정의 고를 것, 주사율 목록 (#474). 줄은 띄울 때마다 채운다. 모니터 상태 창보다 먼저 달아 상태 창이 위에 뜨게
         LinearLayout pickCard = overlayCard("");
@@ -219,9 +205,6 @@ class PhoneDeck implements TileGrid.Listener {
         show(Page.HOME);
     }
 
-    /** 문라이트 페이지 잡기 타일 띠의 높이 (dp). 타일 ≈ 띠 높이 − 위아래 틈: 가로 폰 3줄 페이지의 타일(≈ 100dp)과 비슷하게 */
-    static final int MOON_CAPTURE_DP = 116;
-
     /** 끌어 놓은 타일의 새 자리를 저장한다 */
     private void move(HomeSlots.Area area, TileGrid g, TileGrid.Tile t, int to) {
         act.settings.setTiles(area, PhoneDeckTiles.moved(area, act.settings.tiles(area), g.tiles, t.id, to));
@@ -230,7 +213,6 @@ class PhoneDeck implements TileGrid.Listener {
 
     private TileGrid grid(Typeface iconFace) {
         TileGrid g = new TileGrid(act, iconFace);
-        g.setColumns(HomeSlots.COLUMNS);
         g.setListener(this);
         pages.addView(g, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         return g;
@@ -293,7 +275,7 @@ class PhoneDeck implements TileGrid.Listener {
         if (p == Page.AUDIO) drawn.renewAudio();   // 새로 열면 음량 글도 지금 값으로
         monitorScroll.setVisibility(p == Page.MONITOR ? View.VISIBLE : View.GONE);
         noticeScroll.setVisibility(p == Page.NOTICES ? View.VISIBLE : View.GONE);
-        moonBox.setVisibility(p == Page.MOONLIGHT ? View.VISIBLE : View.GONE);
+        moonPage.view.setVisibility(p == Page.MOONLIGHT ? View.VISIBLE : View.GONE);
         if (p == Page.MOONLIGHT) moonPage.shown();
         settingsView.view.setVisibility(p == Page.SETTINGS ? View.VISIBLE : View.GONE);
         if (p != Page.SETTINGS) pickPopup.setVisibility(View.GONE);
@@ -372,7 +354,7 @@ class PhoneDeck implements TileGrid.Listener {
             case DESKTOP: body = desktop.describe(); break;
             case MIC: body = mic.describe(); break;
             case CAMERA: body = camera.describe(); break;
-            case MOONLIGHT: body = moonCapture.describe(); break;
+            case MOONLIGHT: body = moonPage.describe(); break;
             case AUDIO: body = gather.state().audioRows().toString(); break;
             case MONITOR: body = gather.monitor().rows().toString(); break;
             case NOTICES: body = gather.state().notices.rows().toString(); break;

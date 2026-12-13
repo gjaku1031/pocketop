@@ -2,11 +2,7 @@ package io.github.gjaku1031.pocketop.ui;
 
 /**
  * 타일 격자의 자리 계산 ({@link TileGrid}, #464). 정사각형 타일을 줄마다 왼쪽부터 놓고 격자를 가로 가운데에 둔다.
- * <ul>
- * <li>열을 정하면(폰 덱 페이지는 모두 4, #129) 그 열로 줄을 바꾼다. 줄이 {@code fitRows} 보다 많아지면 타일을 줄여 다 들어가게 한다
- *     (카메라가 여럿 붙은 카메라 페이지). 너비에도 맞춘다.</li>
- * <li>열을 정하지 않으면(0) 세로로 {@code fitRows} 줄이 꼭 들어가는 크기로 두고, 가로로는 들어가는 만큼 (문라이트 페이지 위 잡기 띠).</li>
- * </ul>
+ * 크기는 세로로 {@code fitRows} 줄이 꼭 들어가고 너비에도 맞게. 줄이 그보다 많아지면 타일을 줄여 다 들어가게 한다 (카메라가 여럿 붙은 카메라 페이지).
  * 안드로이드 클래스를 쓰지 않는다 (JVM 시험).
  */
 public final class TileLayout {
@@ -17,28 +13,19 @@ public final class TileLayout {
 
     /**
      * 타일 n 개의 자리. 돌려주는 배열은 타일마다 {왼쪽, 위, 한 변}. 크기를 아직 모르면(0) 빈 배열.
-     * @param columns 한 줄의 타일 수 (0 이면 가로로 들어가는 만큼)
+     * @param columns 한 줄의 타일 수 
      * @param fitRows 세로로 꼭 들어가야 하는 줄 수 (타일 크기를 정한다)
      */
     public static float[][] place(int n, int w, int h, int columns, int fitRows) {
         if (n <= 0 || w <= 0 || h <= 0) return new float[0][];   // 아직 크기가 없다: 자리 없음
         float[][] out = new float[n][];
         float gap = gap(h);
-        int cols, rows;
-        float size;
-        if (columns > 0) {
-            cols = columns;
-            rows = Math.max(fitRows, (n + cols - 1) / cols);
-            size = Math.min((h - gap * (rows + 1)) / rows, (w - gap * (cols + 1)) / cols);
-        } else {
-            size = (h - gap * (fitRows + 1)) / fitRows;
-            cols = Math.max(1, (int) ((w - gap) / (size + gap)));
-        }
-        size = Math.max(1, size);
-        float gridW = size * cols + gap * (cols - 1);
+        int rows = Math.max(fitRows, (n + columns - 1) / columns);
+        float size = Math.max(1, Math.min((h - gap * (rows + 1)) / rows, (w - gap * (columns + 1)) / columns));
+        float gridW = size * columns + gap * (columns - 1);
         float x0 = (w - gridW) / 2f, y0 = gap;
         for (int i = 0; i < n; i++) {
-            int r = i / cols, c = i % cols;
+            int r = i / columns, c = i % columns;
             out[i] = new float[]{x0 + c * (size + gap), y0 + r * (size + gap), size};
         }
         return out;

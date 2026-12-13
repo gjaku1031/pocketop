@@ -123,22 +123,6 @@ class PhoneDeckTilesTest {
         assertFalse(ok.get(1).dim);
     }
 
-    // ================= 문라이트 페이지 (#391) =================
-    @Test void 문라이트_페이지에도_마우스_키보드_잡기_타일() {
-        // 잡기가 꺼지면 문라이트에서 되돌릴 길이 없었다 (#391): 데스크탑과 같은 타일
-        PhoneDeckTiles.Tiles ts = tiles(new PhoneDeckState.Builder().capture(true, false));
-        List<TileGrid.Tile> ms = ts.moonCapture();
-        assertEquals(List.of("mouse", "keyboard"), ids(ms));
-        assertTrue(ms.get(0).on);
-        assertEquals("잡음", ms.get(0).sub);
-        assertFalse(ms.get(1).on);
-        assertEquals("놓음", ms.get(1).sub);
-        assertEquals(ts.desktop().get(2).label, ms.get(1).label, "데스크탑 페이지의 키보드 타일과 같은 이름");
-        assertEquals(ts.desktop().get(2).icon, ms.get(1).icon);
-        assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.MOUSE), press(ms, "mouse"));
-        assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.KEYBOARD), press(ms, "keyboard"));
-    }
-
     // ================= 데스크탑 페이지 (#293, #420) =================
     @Test void 데스크탑_페이지에는_한영_타일이_없다() {
         List<TileGrid.Tile> bs = tiles(new PhoneDeckState.Builder().capture(true, false)).desktop();
@@ -173,6 +157,8 @@ class PhoneDeckTilesTest {
     @Test void 데스크탑_페이지_타일을_누르면() {
         List<TileGrid.Tile> bs = tiles(new PhoneDeckState.Builder()).desktop();
         assertEquals(PhoneDeckTiles.Action.page(PhoneDeckTiles.Page.HOME), press(bs, "home"), "폰 페이지만: 모니터 앱은 그대로 (#102)");
+        assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.MOUSE), press(bs, "mouse"));
+        assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.KEYBOARD), press(bs, "keyboard"));
         assertEquals(PhoneDeckTiles.Action.page(PhoneDeckTiles.Page.AUDIO), press(bs, "audio"));
         assertEquals(PhoneDeckTiles.Action.page(PhoneDeckTiles.Page.MIC), press(bs, "mic"), "마이크 타일은 고르는 페이지로 (고르기가 아니다)");
         assertEquals(PhoneDeckTiles.Action.page(PhoneDeckTiles.Page.CAMERA), press(bs, "camera"));
@@ -234,7 +220,7 @@ class PhoneDeckTilesTest {
         List<CameraList.Entry> c = CameraList.list(List.of(new CameraList.Cam("0", 1, 24), new CameraList.Cam("1", 0, 26)));
         PhoneDeckTiles.Tiles ts = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC").mic("usb", m).camera("usb", "landscape", c));
         List<TileGrid.Tile> all = new ArrayList<>();
-        all.addAll(ts.home()); all.addAll(ts.desktop()); all.addAll(ts.moonCapture()); all.addAll(ts.mic()); all.addAll(ts.camera());
+        all.addAll(ts.home()); all.addAll(ts.desktop()); all.addAll(ts.mic()); all.addAll(ts.camera());
         for (TileGrid.Tile t : all) if (!t.isBlank()) assertFalse(t.icon == null || t.icon.isEmpty(), t.id + " 아이콘이 비었다");
     }
 

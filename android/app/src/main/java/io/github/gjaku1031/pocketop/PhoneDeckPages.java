@@ -10,7 +10,7 @@ import java.util.List;
  * 타일은 {@link PhoneDeckTiles} 가 짓는다 (#484).
  * 다시 그리는 계기는 모두 {@link PhoneDeckGather 폰 덱 상태 모으기}의 '바뀌었다' 알림(과 페이지 바꿈) → {@code PhoneDeck.redraw} → 여기 {@link #draw} 한 길이다.
  * <ul>
- * <li>타일 페이지(홈·데스크탑·문라이트 잡기 띠)는 매번 새 타일로. 마이크·카메라 페이지는 그 목록을 담았을 때(보일 때)만.</li>
+ * <li>타일 페이지(홈·데스크탑)는 매번 새 타일로. 마이크·카메라 페이지는 그 목록을 담았을 때(보일 때)만.</li>
  * <li>오디오 출력 페이지는 보일 때, 줄 목록이 바뀔 때만 다시 만든다: 음량 막대를 끄는 중·스크롤 중에 뷰를 갈아 끼우지 않게.</li>
  * <li>모니터 정보 페이지(#464)도 보일 때, 줄이 바뀔 때만.</li>
  * </ul>
@@ -21,7 +21,6 @@ final class PhoneDeckPages {
     interface Screen {
         void headline(PhoneHeadline.State s);
         void home(List<TileGrid.Tile> tiles);
-        void moonCapture(List<TileGrid.Tile> tiles);
         void desktop(List<TileGrid.Tile> tiles);
         void mic(List<TileGrid.Tile> tiles);
         void camera(List<TileGrid.Tile> tiles);
@@ -53,7 +52,6 @@ final class PhoneDeckPages {
         screen.headline(s.headline);
         PhoneDeckTiles.Tiles t = PhoneDeckTiles.tiles(s);
         screen.home(t.home());
-        screen.moonCapture(t.moonCapture());
         screen.desktop(t.desktop());
         if (t.mic() != null) screen.mic(t.mic());
         if (t.camera() != null) screen.camera(t.camera());

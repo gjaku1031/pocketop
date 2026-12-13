@@ -11,6 +11,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 
+import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.ArrayList;
@@ -73,16 +74,9 @@ public class TileGrid extends View {
         stroke.setStyle(Paint.Style.STROKE);
     }
 
-    /** 세로로 꼭 들어가야 하는 줄 수 (타일 크기를 정한다). 보통 페이지는 3, 문라이트 페이지 위 띠는 1 (#391) */
-    private int fitRows = 3;
-    /** 한 줄의 타일 수 (0 = 가로로 들어가는 만큼). 폰 덱 페이지는 모두 {@code HomeSlots.COLUMNS} (#129) */
-    private int columns;
 
     public void setListener(Listener l) { listener = l; }
     public void setMover(Mover m) { mover = m; }
-    public void setFitRows(int rows) { fitRows = Math.max(1, rows); rects.clear(); requestLayout(); invalidate(); }
-    /** 열을 고정한다 ({@link TileLayout#place}): 줄이 fitRows 보다 많아지면 타일을 줄여 다 들어가게 */
-    public void setColumns(int cols) { columns = Math.max(0, cols); rects.clear(); requestLayout(); invalidate(); }
     /** 새 타일. 크기를 알면 자리도 바로 다시 잡는다: 다시 그리기 직후의 누름이 옛 자리(또는 빈 자리)에 맞지 않게 */
     public void set(List<Tile> t) { tiles.clear(); tiles.addAll(t); touch.tiles(ids()); layoutTiles(); requestLayout(); invalidate(); }
 
@@ -116,7 +110,7 @@ public class TileGrid extends View {
 
     private void layoutTiles() {
         rects.clear();
-        cells = TileLayout.place(tiles.size(), getWidth(), getHeight(), columns, fitRows);
+        cells = TileLayout.place(tiles.size(), getWidth(), getHeight(), HomeSlots.COLUMNS, HomeSlots.ROWS);
         for (float[] r : cells)
             rects.add(new RectF(r[0], r[1], r[0] + r[2], r[1] + r[2]));
     }

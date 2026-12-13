@@ -10,6 +10,10 @@ import android.graphics.drawable.RippleDrawable;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.text.InputType;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.TypefaceSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -26,6 +30,7 @@ import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
+import io.github.gjaku1031.pocketop.ui.WrapRow;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +41,7 @@ import java.util.List;
  * {@link StreamMenu} 가 정한다. 페어링은 누가 시작했든 ({@link MoonlightStream#pair}) 이 페이지에 PIN 이 뜬다 ({@link MoonlightStream#pairingPin}).
  * 연결 순서는 그대로 {@link MoonlightStream} 이 정한다.
  * <p>
- * 배치는 공식 Moonlight(Android) 를 따른다 (#282, 로고·아이콘·이름은 따르지 않음): 위에 지금 상태와 단추 띠, 그 아래 PC 카드 격자
+ * 배치는 공식 Moonlight(Android) 를 따른다 (#282, 로고·아이콘·이름은 따르지 않음): 위에 지금 상태와 단추 띠(마우스·키보드 잡기도 여기, #130), 그 아래 PC 카드 격자
  * (큰 PC 아이콘·이름·상태). 글씨는 16dp 이상(창 포함), 글·바탕 대비는 4.5:1 이상으로 맞췄다.
  */
 final class MoonlightPage {
@@ -57,7 +62,7 @@ final class MoonlightPage {
     private final Session session;
     final ScrollView view;
     private final LinearLayout list;
-    /** 스트림 상태가 바뀔 때 다시 그릴지 가르는 기억 (상태 + 글 + PIN + PC 수 + 고른 PC + 모니터 앱) */
+    /** 스트림 상태가 바뀔 때 다시 그릴지 가르는 기억 (상태 + 글 + PIN + PC 수 + 고른 PC + 모니터 앱 + 화질 + 잡기) */
     private String shown;
 
     /** 명령 코어를 부른다. 실패는 머리줄에 뜬다 */
@@ -81,14 +86,17 @@ final class MoonlightPage {
 
     void shown() { rebuild(); }
 
-    /** 스트림 상태가 바뀜 (DeckActivity 가 타일을 고칠 때 같이 부른다). 바뀐 것이 있을 때만 다시 그린다 */
+    /** 스트림 상태나 잡기가 바뀜 (폰 덱이 다시 그릴 때 부른다). 바뀐 것이 있을 때만 다시 그린다 */
     void refresh() { if (!key().equals(shown)) rebuild(); }
 
     private String key() {
         MoonlightStream s = stream();
         return s.state() + "|" + s.message() + "|" + s.pairingPin() + "|" + s.pcs().size() + "|" + (s.selected() == null ? "" : s.selected().uuid)
-                + "|" + session.monitorApp() + "|" + (s.selected() == null ? "" : endpoint(s.selected())) + "|" + StreamMenu.rows(s::setting);
+                + "|" + session.monitorApp() + "|" + (s.selected() == null ? "" : endpoint(s.selected())) + "|" + StreamMenu.rows(s::setting) + "|" + describe();
     }
+
+    /** 잡기 단추가 보이는 값: 다시 그릴지 가르고, 디버그 {@code gui page} 의 답이다 */
+    String describe() { return "mouse=" + act.capture.mouse() + " keyboard=" + act.capture.keyboard(); }
 
     void rebuild() {
         shown = key();
@@ -200,8 +208,8 @@ final class MoonlightPage {
             m.setPadding(0, dp(4), 0, 0);
             band.addView(m);
         }
-        LinearLayout row = new LinearLayout(act);
-        row.setGravity(Gravity.CENTER_VERTICAL);
+        WrapRow row = new WrapRow(act);
+        row.setGap(dp(12));
         for (Action a : actions(st, session.monitorApp(), sel != null)) {
             switch (a) {
                 case SHOW_ON_MONITOR: row.addView(button(Texts.get(R.string.page_show), Style.PRIMARY, this::showOnMonitor)); break;
@@ -209,11 +217,10 @@ final class MoonlightPage {
                 case DISCONNECT: row.addView(button(Texts.get(R.string.page_disconnect), Style.NORMAL, s::disconnect)); break;
             }
         }
-        if (row.getChildCount() > 0) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, dp(12), 0, 0);
-            band.addView(row, lp);
-        }
+        // 잡기가 꺼지면 되돌릴 길이 단축키뿐이라 이 페이지에도 둔다 (#391)
+        row.addView(toggle(PhoneDeckTiles.I_MOUSE, Texts.get(R.string.deck_mouse), act.capture.mouse(), () -> act.capture.toggleMouse(InputCapture.Cause.TILE)));
+        row.addView(toggle(PhoneDeckTiles.I_KEYBOARD, Texts.get(R.string.deck_keyboard), act.capture.keyboard(), () -> act.capture.toggleKeyboard(InputCapture.Cause.TILE)));
+        band.addView(row, wide(dp(12)));
         return band;
     }
 
@@ -343,16 +350,26 @@ final class MoonlightPage {
      */
     private TextView button(String label, Style style, Runnable r) {
         int fg = style == Style.PRIMARY ? Theme.CRUST : Theme.TEXT;
-        TextView b = text(label, T_BODY, fg, true);
+        TextView b = para(label, T_BODY, fg);   // 글자를 크게 쓰는 폰에서 줄보다 넓으면 자르지 않고 두 줄로
+        b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(dp(52));
         b.setPadding(dp(20), 0, dp(20), 0);
         b.setBackground(ripple(style == Style.PRIMARY ? round(Theme.GREEN, 0) : round(Theme.SURFACE0, 0)));
         b.setFocusable(false);
         b.setOnClickListener(v -> { r.run(); act.recapture(); });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, dp(12), 0);
-        b.setLayoutParams(lp);
+        return b;
+    }
+
+    /** 켬/끔 단추: 아이콘과 이름. 켜짐은 타일처럼 초록 테두리와 초록 아이콘이다 (#130) */
+    private TextView toggle(String icon, String name, boolean on, Runnable r) {
+        TextView b = button(name, Style.NORMAL, r);
+        SpannableString s = new SpannableString(icon + "  " + name);
+        s.setSpan(new TypefaceSpan(act.iconTypeface()), 0, icon.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new ForegroundColorSpan(on ? Theme.GREEN : Theme.SUBTEXT0), 0, icon.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        b.setText(s);
+        b.setContentDescription(name + ", " + PhoneDeckTiles.captured(on));
+        b.setBackground(ripple(round(Theme.SURFACE0, on ? Theme.GREEN : 0)));
         return b;
     }
 
