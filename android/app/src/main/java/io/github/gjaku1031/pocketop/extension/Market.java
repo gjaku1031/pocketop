@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * 마켓이 보일 것 (#38, ADR-0053): 받은 목록과 깔린 확장의 기록을 견준 한 장. 바뀌지 않는다.
@@ -80,6 +81,8 @@ public final class Market {
         final Manifest manifest;
         /** 깔려 있는 것 가운데 함께 쓸 수 없는 것 */
         final List<String> conflicts;
+        /** 앱에 실려 나오는 확장이면 그 기능: 깔기와 지우기가 앱의 스위치다 (ADR-0054). 아니면 null */
+        public final AppFeatures.Feature feature;
         private final Records.Entry record;
 
         private Item(String id, Read shown, boolean official, Records.Entry record, Mark mark, String why, List<Act> acts, ExtensionEntry entry, List<String> conflicts) {
@@ -98,6 +101,33 @@ public final class Market {
             this.entry = entry;
             this.recommended = entry == null ? null : entry.recommended;
             this.conflicts = List.copyOf(conflicts);
+            this.feature = null;
+        }
+
+        /**
+         * 앱에 실려 나오는 확장.
+         *
+         * @param installed 깔려 있으면 앱의 판 (앱과 함께 나온다), 아니면 null
+         * @param users     이 기능을 쓰는 깔린 확장의 이름. 있으면 지울 수 없다
+         */
+        private Item(AppFeatures.Feature f, String installed, List<String> users) {
+            id = f.id;
+            name = f.title();
+            summary = f.about();
+            author = "Pocketop";
+            icon = f.icon;
+            official = true;
+            this.installed = installed;
+            mark = installed == null ? Mark.NONE : Mark.INSTALLED;
+            boolean held = installed != null && !users.isEmpty();
+            why = held ? Texts.get(R.string.market_feature_used, String.join(", ", users)) : null;
+            acts = held ? List.of() : List.of(installed == null ? Act.INSTALL : Act.REMOVE);
+            recommended = ExtensionEntry.Recommended.CHECKED;   // 받을 것이 없고, 결정 51·93 이 고른 채로 권한다
+            entry = null;
+            manifest = null;
+            conflicts = List.of();
+            feature = f;
+            record = null;
         }
 
         /** 상세에 보일 판: 깔거나 올리면 될 판이고, 깔린 것뿐이면 그 판 */
@@ -144,8 +174,11 @@ public final class Market {
         device = port.device();
         records = Records.read(port.guestHome());
         for (Records.Entry r : records.values()) placed.put(r.id(), placed(r));
-        items = Map.of(Tab.OFFICIAL, listed(view.official()), Tab.COMMUNITY, listed(view.community()),
-                Tab.INSTALLED, records.values().stream().map(r -> installed(r, entry(r))).collect(Collectors.toList()));
+        List<Item> carried = Stream.of(AppFeatures.Feature.values()).map(f -> new Item(f, port.carried(f) ? device.appVersion() : null, users(f))).collect(Collectors.toList());
+        // 앱에 실려 나오는 것이 공식 칸의 맨 앞이다. 공식 목록에 같은 id 가 있으면 숨긴다: 그것을 까는 길은 앱의 스위치 하나다
+        items = Map.of(Tab.OFFICIAL, Stream.concat(carried.stream(), listed(view.official()).stream().filter(i -> AppFeatures.Feature.of(i.id) == null)).collect(Collectors.toList()),
+                Tab.COMMUNITY, listed(view.community()),
+                Tab.INSTALLED, Stream.concat(carried.stream().filter(i -> i.installed != null), records.values().stream().map(r -> installed(r, entry(r)))).collect(Collectors.toList()));
     }
 
     /** 그 칸의 확장. 차례는 목록의 차례다 */
@@ -169,6 +202,11 @@ public final class Market {
     public IOException problem() { return view.problem; }
 
     // ================= 견주기 =================
+    /** 그 기능을 쓰는 깔린 확장의 이름 ({@link AppFeatures#users} 와 같은 규칙) */
+    private List<String> users(AppFeatures.Feature f) {
+        return records.keySet().stream().map(placed::get).filter(r -> r.manifest != null && Fit.builtins(r.manifest).contains(f.id)).map(Read::name).collect(Collectors.toList());
+    }
+
     private List<Item> listed(List<ExtensionEntry> entries) {
         return entries.stream().map(e -> {
             Records.Entry r = records.get(e.id);
@@ -242,6 +280,7 @@ public final class Market {
     /** 확장의 이름. 깔린 것도 목록에 있는 것도 아니면 id */
     String name(String id) {
         if (placed.containsKey(id)) return placed.get(id).name;
+        if (AppFeatures.Feature.of(id) != null) return AppFeatures.Feature.of(id).title();
         for (List<ExtensionEntry> list : List.of(view.official(), view.community())) for (ExtensionEntry e : list) if (e.id.equals(id)) return read(e).name;
         return id;
     }
@@ -285,6 +324,7 @@ public final class Market {
 
     // ================= 상세 =================
     public Detail detail(Item i) {
+        if (i.feature != null) return new Detail(i, null, List.of(Texts.get(R.string.market_author, i.author), Texts.get(R.string.market_source_app)), "", List.of(), List.of());
         Manifest m = i.manifest;
         String warning = i.mark == Mark.GONE ? Texts.get(R.string.market_gone, i.why) : i.official ? null : unchecked(i);
         List<String> facts = new ArrayList<>();

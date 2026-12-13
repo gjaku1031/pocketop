@@ -121,9 +121,9 @@ public class DeckApp extends Application {
 
     /** 마켓에서 시킨 일 (#38). 아무 스레드에서 */
     synchronized io.github.gjaku1031.pocketop.extension.MarketDesk market() {
-        if (market == null) market = new io.github.gjaku1031.pocketop.extension.MarketDesk(() -> io.github.gjaku1031.pocketop.catalog.Catalogs.catalog(this), extensions(),
+        if (market == null) market = new io.github.gjaku1031.pocketop.extension.MarketDesk(() -> io.github.gjaku1031.pocketop.catalog.Catalogs.catalog(this), extensions(), features,
                 java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-market-list")),
-                java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-market")), System::currentTimeMillis);
+                java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-market")), new android.os.Handler(android.os.Looper.getMainLooper())::post, System::currentTimeMillis);
         return market;
     }
 

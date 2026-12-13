@@ -170,7 +170,7 @@ final class MarketPage {
     }
 
     private View row(Market.Item i) {
-        boolean grey = i.acts.isEmpty();   // 깔 수 없다: 회색에 까닭 한 줄 (규격 3.2)
+        boolean grey = i.acts.isEmpty() && i.installed == null;   // 깔 수 없다: 회색에 까닭 한 줄 (규격 3.2)
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
         TextView icon = text(i.icon != null && glyphs.hasGlyph(i.icon) ? i.icon : I_DEFAULT, 24, grey ? TileGrid.SUB : TileGrid.ACCENT, false);

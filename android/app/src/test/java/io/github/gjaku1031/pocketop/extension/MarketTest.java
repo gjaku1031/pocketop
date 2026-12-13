@@ -61,6 +61,26 @@ class MarketTest {
         assertNull(m.find(Tab.INSTALLED, "alice.note"));
     }
 
+    @Test void 앱에_든_게임_스트리밍이_공식_칸의_맨_앞이고_목록의_같은_것은_숨긴다() throws Exception {
+        official(ext("ssh", "1.0.0")).official(ext("game-streaming", "9.0.0"));
+        Market m = market();
+        assertEquals(List.of("game-streaming", "ssh"), m.items(Tab.OFFICIAL).stream().map(i -> i.id).toList());
+        check(m.find(Tab.OFFICIAL, "game-streaming"), Mark.NONE, null, Act.INSTALL);
+        assertNull(m.find(Tab.INSTALLED, "game-streaming"));
+        assertEquals(List.of(), m.detail(m.find(Tab.OFFICIAL, "game-streaming")).groups());
+        port.carried = true;
+        check(market().find(Tab.INSTALLED, "game-streaming"), Mark.INSTALLED, null, Act.REMOVE);
+    }
+
+    @Test void 게임_스트리밍을_쓰는_확장이_있으면_지우지_못하고_누가_쓰는지_보인다() throws Exception {
+        Map<String, Object> couch = Examples.set(ext("couch", "1.0.0"), "/settings", Examples.array(Examples.object("id", "x", "type", "builtin", "builtin", "game-streaming")));
+        port.installed(couch, "official");
+        port.carried = true;
+        Market.Item i = market().find(Tab.INSTALLED, "game-streaming");
+        assertEquals(List.of(), i.acts);
+        assertTrue(i.why.contains("couch"), i.why);
+    }
+
     @Test void 높은_판이_오르면_업데이트고_낮은_판은_아니다() throws Exception {
         official(ext("ssh", "1.10.0")).official(ext("old", "1.0.0")).community(ext("alice.note", "2.0.0"));
         port.installed(ext("ssh", "1.9.0"), "official");

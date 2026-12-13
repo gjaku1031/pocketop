@@ -46,7 +46,7 @@ public final class FakeExtensionPort implements Extensions.Port {
     /** 고장난 확장 */
     Set<String> broken = Set.of();
     /** 앱에 실려 나오는 확장이 깔려 있다 */
-    boolean carried;
+    public boolean carried;
 
     public FakeExtensionPort(File dir) { this.dir = dir; }
 

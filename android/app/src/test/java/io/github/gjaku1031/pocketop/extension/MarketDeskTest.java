@@ -48,15 +48,27 @@ class MarketDeskTest {
     /** 지나간 단계 */
     private final Set<Extensions.Stage> stages = Collections.synchronizedSet(new LinkedHashSet<>());
     private FakeExtensionPort port;
+    /** 게임 스트리밍을 쓰는 다른 확장의 이름 */
+    private List<String> streaming = List.of();
     private Catalog catalog;
     private MarketDesk desk;
 
     private MarketDesk open() throws Exception {
         port = new FakeExtensionPort(dir.resolve("phone").toFile());
         catalog = list.catalog(dir.resolve("lists").toFile(), List.of(list.key()), r -> repositories.get(r.name).open(), now::get);
-        desk = new MarketDesk(() -> catalog, new Extensions(port, notices), look, work, now::get);
+        desk = new MarketDesk(() -> catalog, new Extensions(port, notices), features(), look, work, Runnable::run, now::get);
         desk.watch(() -> { MarketDesk.Job j = desk.state().job(); if (j != null && j.stage() != null) stages.add(j.stage()); });
         return desk;
+    }
+
+    /** 앱 설정의 스위치 대신 가짜 폰의 값을 켜고 끈다 */
+    private AppFeatures features() {
+        return new AppFeatures(new AppFeatures.Port() {
+            @Override public boolean switched(AppFeatures.Feature f) { return port.carried; }
+            @Override public void turn(AppFeatures.Feature f, boolean on) { port.carried = on; }
+            @Override public List<String> users(AppFeatures.Feature f) { return streaming; }
+            @Override public void erase(AppFeatures.Feature f) { port.erase(f); }
+        });
     }
 
     @AfterEach void stop() {
@@ -266,7 +278,7 @@ class MarketDeskTest {
         official(ext("ssh", "1.0.0"));
         open();
         Extensions others = new Extensions(port, notices);
-        desk = new MarketDesk(() -> catalog, others, look, work, now::get);
+        desk = new MarketDesk(() -> catalog, others, features(), look, work, Runnable::run, now::get);
         Market m = shown();
         desk.install(item(m, Tab.OFFICIAL, "ssh"), Set.of());
         TestNotices.first(notices);
@@ -289,6 +301,41 @@ class MarketDeskTest {
         assertNotNull(item(desk.state().market(), Tab.COMMUNITY, "alice.note"));
         desk.forgetAdded();
         until(() -> item(desk.state().market(), Tab.COMMUNITY, "alice.note") == null);
+    }
+
+    /** 앱에 든 게임 스트리밍 (ADR-0054): 목록이 비어도 있고, 우분투를 건드리지 않고 스위치만 바꾼다 */
+    @Test void 게임_스트리밍은_스위치로_깔고_지운다() throws Exception {
+        open();
+        Market m = shown();
+        desk.installAll(m, List.of(item(m, Tab.OFFICIAL, "game-streaming")));
+        assertTrue(done().get(0).done());
+        assertTrue(port.carried);
+        m = desk.state().market();
+        assertNotNull(item(m, Tab.INSTALLED, "game-streaming"));
+        desk.askRemoval(m, item(m, Tab.INSTALLED, "game-streaming"));
+        done();
+        MarketDesk.Question q = desk.state().question();
+        assertTrue(q.data(), "PC 목록과 페어링 키를 같이 지울지 묻는다");
+        desk.remove(q, true, false);
+        assertTrue(done().get(0).done());
+        assertFalse(port.carried);
+        assertNull(item(desk.state().market(), Tab.INSTALLED, "game-streaming"));
+        assertEquals(List.of(), port.commands());
+        assertEquals(List.of(), notices.waiting());
+    }
+
+    @Test void 묻는_사이에_쓰는_확장이_생기면_게임_스트리밍을_지우지_않는다() throws Exception {
+        open();
+        port.carried = true;
+        Market m = shown();
+        desk.askRemoval(m, item(m, Tab.INSTALLED, "game-streaming"));
+        done();
+        streaming = List.of("Couch");
+        desk.remove(desk.state().question(), false, false);
+        Extensions.Result r = done().get(0);
+        assertFalse(r.done());
+        assertTrue(r.title().contains("Couch"), r.title());
+        assertTrue(port.carried);
     }
 
     @Test void 시작하기_전에_그만둬도_깔지_않는다() throws Exception {
@@ -404,7 +451,7 @@ class MarketDeskTest {
     @Test void 마켓이_시키지_않은_일이_끝나도_다시_견준다() throws Exception {
         open();
         Extensions others = new Extensions(port, notices);
-        desk = new MarketDesk(() -> catalog, others, look, work, now::get);
+        desk = new MarketDesk(() -> catalog, others, features(), look, work, Runnable::run, now::get);
         assertNull(item(shown(), Tab.INSTALLED, "ssh"));
         port.installed(ext("ssh", "1.0.0"), "official");
         others.remove("ssh", false, false, false);

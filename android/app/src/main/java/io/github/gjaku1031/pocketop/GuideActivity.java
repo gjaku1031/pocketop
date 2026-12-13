@@ -518,9 +518,13 @@ public class GuideActivity extends Activity {
         } else if (s.busy()) para(Texts.get(R.string.market_busy));
         boolean free = !s.busy() && other == null;
         List<Market.Item> starters = m == null ? List.of() : ExtensionPicks.starters(m), others = m == null ? List.of() : ExtensionPicks.others(m);
-        if (starters.isEmpty() && others.isEmpty())
-            para(m == null || s.refreshing() ? Texts.get(R.string.market_refreshing) : m.problem() != null ? FailureText.text(m.problem()) : Texts.get(R.string.guide_extensions_none));
-        else if (other != null) warn(Texts.get(R.string.ext_why_other_work, other));
+        // 목록에서 온 것이 없으면 까닭을 말한다. 앱에 실려 나오는 것은 목록을 못 받아도 있다
+        if (starters.isEmpty() && others.stream().allMatch(i -> i.feature != null)) {
+            if (m == null || s.refreshing()) para(Texts.get(R.string.market_refreshing));
+            else if (m.problem() != null) para(FailureText.text(m.problem()));
+            else if (others.isEmpty()) para(Texts.get(R.string.guide_extensions_none));
+        }
+        if (other != null && !(starters.isEmpty() && others.isEmpty())) warn(Texts.get(R.string.ext_why_other_work, other));
         if (!starters.isEmpty()) {
             body(views.heading(Texts.get(R.string.guide_starters)));
             para(Texts.get(R.string.guide_starters_text));

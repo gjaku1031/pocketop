@@ -1623,6 +1623,8 @@
     <string name="market_version_installed">Version: %1$s (installed)</string>
     <string name="market_version_update">Version: %1$s installed, %2$s available</string>
     <string name="market_source_official">Official list · only the reviewed commit is installed · %1$s</string>
+    <string name="market_source_app">Comes with Pocketop. Turns on and off with nothing to download.</string>
+    <string name="market_feature_used">Can\'t be removed while these extensions use it: %1$s</string>
     <string name="market_source">Repository: %1$s</string>
     <string name="market_license">License: %1$s</string>
     <string name="market_needs_ubuntu">Needs Ubuntu</string>

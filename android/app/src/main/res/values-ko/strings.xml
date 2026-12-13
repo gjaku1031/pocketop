@@ -1623,6 +1623,8 @@
     <string name="market_version_installed">판: %1$s (설치됨)</string>
     <string name="market_version_update">판: %1$s 설치됨, 새 판 %2$s</string>
     <string name="market_source_official">공식 목록 · 살펴본 그 커밋만 설치돼요 · %1$s</string>
+    <string name="market_source_app">Pocketop 에 들어 있어요. 받을 것 없이 바로 켜고 꺼요.</string>
+    <string name="market_feature_used">이 기능을 쓰는 확장이 있어서 제거할 수 없어요: %1$s</string>
     <string name="market_source">저장소: %1$s</string>
     <string name="market_license">라이선스: %1$s</string>
     <string name="market_needs_ubuntu">우분투가 필요해요</string>
