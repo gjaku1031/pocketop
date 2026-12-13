@@ -90,9 +90,10 @@ class FitTest {
         assertNull(rest(json, FakeExtensionPort.OFFICIAL), "의존은 Dependencies 가 푼다");
     }
 
-    @Test void 우분투가_없으면_우분투_없이_깔리는_확장도_아직_받지_않는다() {
+    @Test void 우분투가_없어도_되는_확장은_우분투_없이_깔린다() {
         phone.ubuntu = Fit.Ubuntu.NONE;
-        assertEquals("우분투가 필요해요", rest(Examples.one("theme-mac"), FakeExtensionPort.OFFICIAL));
+        assertNull(rest(Examples.one("theme-mac"), FakeExtensionPort.OFFICIAL));
+        assertEquals("우분투가 필요해요", rest(Examples.set(Examples.one("theme-mac"), "/needs/ubuntu", "base"), FakeExtensionPort.OFFICIAL));
     }
 
     @Test void 따로_받을_파일이_있는_확장은_아직_받지_않는다() {

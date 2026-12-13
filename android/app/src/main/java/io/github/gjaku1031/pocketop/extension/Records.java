@@ -45,15 +45,29 @@ final class Records {
      *
      * @param origin {@link Origin#text}
      * @param digest 깔 때 허용받은 묶음의 해시 ({@link Bundle#digest}). 모르면 null
-     * @param dir    설치 폴더 (게스트 경로)
+     * @param dir    설치 폴더 (게스트 경로, {@link #onPhone} 이면 폰의 경로)
      * @param ubuntu 있어야 하는 우분투 단계: none·base·desktop
      * @param auto   의존으로 따라왔다
      */
     record Entry(String id, String version, String state, String origin, String digest, String dir, String ubuntu, boolean auto, List<Depend> depends, List<String> conflicts, List<Program> programs) {
-        boolean installed() { return state.equals("installed"); }
+        boolean installed() { return state.equals("installed") || onPhone(); }
+        /** 우분투 없이 폰의 묶음에서 쓴다 ({@link PhoneRecords#alone}). 엔진은 모르는 state 다. 게스트의 명령은 돌지 않는다 */
+        boolean onPhone() { return state.equals(PHONE); }
+        /** 묶음의 파일이 있는 폴더 (폰의 경로) */
+        File folder(File guestRoot) { return onPhone() ? new File(dir) : new File(guestRoot, dir); }
     }
 
+    private static final String PHONE = "phone";
+
     private Records() { }
+
+    /** 우분투 없이 폰에 둔 확장을 같은 꼴로. 엔진이 적어 주는 것은 묶음의 manifest 에서 읽는다 */
+    static Entry phone(PhoneRecords.Entry e, File bundle) throws IOException {
+        try {
+            JSONObject m = new JSONObject(new String(Files.readAllBytes(new File(bundle, Bundle.MANIFEST).toPath()), StandardCharsets.UTF_8));
+            return new Entry(e.id(), e.version(), PHONE, e.origin(), e.digest(), bundle.getPath(), e.ubuntu(), e.auto(), depends(m), conflicts(m), List.of());
+        } catch (JSONException x) { throw new IOException(x); }
+    }
 
     /** 기록이 있는 폴더 */
     static File folder(File guestHome) { return new File(guestHome, ENGINE + "/records"); }
@@ -84,16 +98,24 @@ final class Records {
     }
 
     private static Entry entry(JSONObject r) throws JSONException {
-        List<Depend> depends = new ArrayList<>();
-        for (JSONObject d : objects(r, "depends")) depends.add(new Depend(d.getString("id"), d.getString("version"), d.optBoolean("optional")));
-        List<String> conflicts = new ArrayList<>();
-        JSONArray c = r.optJSONArray("conflicts");
-        for (int i = 0; c != null && i < c.length(); i++) conflicts.add(c.getString(i));
         List<Program> programs = new ArrayList<>();
         for (JSONObject s : objects(r, "startup")) programs.add(program(Program.Kind.STARTUP, s));   // 한 번 도는 것을 먼저 띄운다. 차례뿐이고, 서비스는 그것이 끝나기를 기다리지 않는다 (규격 3.9)
         for (JSONObject s : objects(r, "services")) programs.add(program(Program.Kind.SERVICE, s));
         return new Entry(r.getString("id"), r.getString("version"), r.getString("state"), r.isNull("origin") ? Origin.FILE.text() : r.getString("origin"),
-                r.isNull("digest") ? null : r.getString("digest"), r.getString("dir"), r.optString("ubuntu", "base"), r.optBoolean("auto"), List.copyOf(depends), List.copyOf(conflicts), List.copyOf(programs));
+                r.isNull("digest") ? null : r.getString("digest"), r.getString("dir"), r.optString("ubuntu", "base"), r.optBoolean("auto"), depends(r), conflicts(r), List.copyOf(programs));
+    }
+
+    private static List<Depend> depends(JSONObject r) throws JSONException {
+        List<Depend> out = new ArrayList<>();
+        for (JSONObject d : objects(r, "depends")) out.add(new Depend(d.getString("id"), d.getString("version"), d.optBoolean("optional")));
+        return List.copyOf(out);
+    }
+
+    private static List<String> conflicts(JSONObject r) throws JSONException {
+        List<String> out = new ArrayList<>();
+        JSONArray c = r.optJSONArray("conflicts");
+        for (int i = 0; c != null && i < c.length(); i++) out.add(c.getString(i));
+        return List.copyOf(out);
     }
 
     private static Program program(Program.Kind kind, JSONObject s) throws JSONException {

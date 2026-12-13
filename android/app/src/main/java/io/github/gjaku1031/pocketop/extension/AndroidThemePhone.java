@@ -9,12 +9,9 @@ import android.os.Looper;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.ui.Wallpaper;
-import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
-import io.github.gjaku1031.pocketop.widget.Widget;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -43,5 +40,4 @@ final class AndroidThemePhone implements Themes.Phone {
 
     @Override public String wallpaper(File image) throws IOException { return Wallpaper.keep(DeckSettings.wallpapers(app), image); }
     @Override public void sweep(Set<String> wallpapers) { Wallpaper.keepOnly(DeckSettings.wallpapers(app), wallpapers); }
-    @Override public Collection<Widget> widgets() { return BuiltinWidgets.ALL; }
 }

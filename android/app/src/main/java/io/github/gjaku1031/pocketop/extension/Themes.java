@@ -21,7 +21,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -43,8 +42,6 @@ final class Themes {
         String wallpaper(File image) throws IOException;
         /** 그 이름들 밖의 배경 그림을 치운다 */
         void sweep(Set<String> wallpapers);
-        /** 지금 폰 덱에 놓을 수 있는 위젯 모두 */
-        Collection<Widget> widgets();
     }
 
     /** 데스크탑의 것 (엔진). 안 되면 까닭을 {@code ShownFailure} 로 던진다 */
@@ -59,8 +56,12 @@ final class Themes {
         List<String> off(boolean keep) throws IOException, InterruptedException;
     }
 
-    /** 깔려 있는 테마 모두. 부를 때마다 새로 읽는다 */
-    interface Installed { List<Theme> read() throws IOException; }
+    /** 깔려 있는 확장의 것. 부를 때마다 새로 읽는다: 확장을 막 올린 뒤에도 부른다 */
+    interface Installed {
+        List<Theme> themes() throws IOException;
+        /** 폰 덱에 놓을 수 있는 위젯 모두 (앱의 것도) */
+        Collection<Widget> widgets() throws IOException;
+    }
 
     private static final String TAG = "DeckTheme";
 
@@ -210,7 +211,7 @@ final class Themes {
 
     // ================= 폰 덱의 값 =================
     private Theme find(String key) throws IOException {
-        for (Theme t : installed.read()) if (t.key().equals(key)) return t;
+        for (Theme t : installed.themes()) if (t.key().equals(key)) return t;
         return null;
     }
 
@@ -224,7 +225,7 @@ final class Themes {
         if (t.font() != null) out.put(DeckSettings.DECK_FONT, t.font());
         if (t.wallpaper() != null) out.put(DeckSettings.DECK_WALLPAPER, phone.wallpaper(t.wallpaper()));
         if (!t.widgets().isEmpty())
-            out.put(DeckSettings.WIDGETS, WidgetLayout.of(base.containsKey(DeckSettings.WIDGETS) ? base.get(DeckSettings.WIDGETS) : phone.get(DeckSettings.WIDGETS)).only(t.widgets(), phone.widgets()).save());
+            out.put(DeckSettings.WIDGETS, WidgetLayout.of(base.containsKey(DeckSettings.WIDGETS) ? base.get(DeckSettings.WIDGETS) : phone.get(DeckSettings.WIDGETS)).only(t.widgets(), installed.widgets()).save());
         if (!t.colors().isEmpty()) {
             String name = base.containsKey(DeckSettings.DECK_COLOR) ? base.get(DeckSettings.DECK_COLOR) : phone.get(DeckSettings.DECK_COLOR);
             List<String> fixed = DeckColors.fixed(colors, back != null ? back : Palette.deck(name == null ? "" : name));
@@ -233,12 +234,7 @@ final class Themes {
         return out;
     }
 
-    /** 입힌 뒤에 사람이 바꿨다 */
-    private boolean changed(WornTheme w, String k) {
-        String now = phone.get(k), set = w.set().get(k);
-        // 확장을 더 깔면 앱이 그 위젯을 배치의 끝에 적는다. 사람이 바꾼 것이 아니다
-        return !Objects.equals(now, set) && !(k.equals(DeckSettings.WIDGETS) && now != null && WidgetLayout.of(now).extendsFrom(WidgetLayout.of(set)));
-    }
+    private boolean changed(WornTheme w, String k) { return w.changed(k, phone.get(k)); }
 
     /** 벗길 때 적을 값 */
     private Map<String, String> undo(WornTheme w, boolean keep) {

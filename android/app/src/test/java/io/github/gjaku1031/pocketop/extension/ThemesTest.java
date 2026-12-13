@@ -54,7 +54,10 @@ class ThemesTest {
     private final FakeDeck phone = new FakeDeck();
     private final FakeDesktop desktop = new FakeDesktop();
     private final List<Theme> installed = new ArrayList<>();
-    private final Themes themes = new Themes(phone, desktop, () -> installed);
+    private final Themes themes = new Themes(phone, desktop, new Themes.Installed() {
+        @Override public List<Theme> themes() { return installed; }
+        @Override public java.util.Collection<Widget> widgets() { return io.github.gjaku1031.pocketop.widget.BuiltinWidgets.ALL; }
+    });
     private Map<String, String> before;
 
     private static Theme light(String version, int card) {
@@ -82,6 +85,19 @@ class ThemesTest {
     }
 
     private WornTheme worn() { return WornTheme.read(phone.get(DeckSettings.THEME)); }
+
+    @Test void 다른_기기로_옮길_값은_입기_전의_것이다() throws Exception {
+        assertEquals(before, WornTheme.without(phone.saved), "입은 것이 없으면 그대로");
+        themes.wear("theme-mac/light", false);
+        assertEquals(before, WornTheme.without(phone.saved));
+        phone.saved.put(DeckSettings.DECK_COLOR, "plum");
+        Map<String, Object> mine = new TreeMap<>(before);
+        mine.put(DeckSettings.DECK_COLOR, "plum");
+        assertEquals(mine, WornTheme.without(phone.saved), "입힌 뒤에 사람이 고른 것");
+        phone.saved.remove(DeckSettings.WIDGETS);
+        mine.remove(DeckSettings.WIDGETS);
+        assertEquals(mine, WornTheme.without(phone.saved));
+    }
 
     /** 끊긴 자리를 흉내 낸다: 기록만 그 상태로 */
     private void cut(WornTheme w) { phone.saved.put(DeckSettings.THEME, w.write()); }

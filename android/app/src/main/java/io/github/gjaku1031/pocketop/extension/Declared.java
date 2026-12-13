@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * 깔려 있는 확장이 선언한 것 (규격 3장): 타일·위젯처럼 앱이 그리는 것은 모두 여기서 읽는다. 읽은 목록을 쥐고 있어 {@link #now} 는 아무 스레드에서나 바로 답한다.
+ * 깔려 있는 확장이 선언한 것 (규격 3장): 타일·위젯·테마처럼 앱이 그리는 것은 모두 여기서 읽는다. 읽은 목록을 쥐고 있어 {@link #now} 는 아무 스레드에서나 바로 답한다.
  * <p>
  * 설치 폴더의 manifest 는 깔린 뒤에 게스트의 프로그램이 고칠 수 있다. 그래서 깔 때와 같은 검사를 다시 지나고 기록과 id·판이 같은 것만 낸다.
  * 그 안에서 명령을 바꿔 치는 것까지는 막지 못한다: 같은 계정의 프로그램이 이미 무엇이든 돌릴 수 있다 (규격 8장).
@@ -22,7 +22,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class Declared {
     /** 폰의 것. {@link #refresh} 를 부른 스레드에서 부른다 */
     interface Port {
-        /** 엔진의 기록에 있는 확장 모두 */
+        /** 깔린 확장 모두 ({@link PhoneRecords#with}) */
         Map<String, Records.Entry> records();
         Fit.Ubuntu ubuntu();
         /** 게스트 최상단의 폰 쪽 자리 */
@@ -48,6 +48,8 @@ public final class Declared {
 
     Declared(Port port) { this.port = port; }
 
+    File guestRoot() { return port.guestRoot(); }
+
     /** 마지막으로 읽은 것, id 의 차례 */
     List<Item> now() { return now; }
 
@@ -60,11 +62,19 @@ public final class Declared {
      * 끝난 뒤에 부른다. 도중의 목록에는 잠깐 빠진 것이 있어 타일과 위젯이 사라졌다 돌아온다
      */
     public synchronized void refresh() {
+        List<Item> read = read(port);
+        if (read.equals(now)) return;
+        now = List.copyOf(read);
+        for (Runnable r : observers) r.run();
+    }
+
+    /** 지금 깔려 있는 것을 바로 읽는다 */
+    static List<Item> read(Port port) {
         List<Item> read = new ArrayList<>();
         ManifestReader reader = null;
         Fit.Ubuntu ubuntu = port.ubuntu();
         for (Records.Entry e : port.records().values()) {
-            File folder = new File(port.guestRoot(), e.dir());
+            File folder = e.folder(port.guestRoot());
             if (!e.installed() || !folder.isDirectory()) continue;   // 우분투를 다시 깔면 기록만 남는다 (규격 5.4)
             try {
                 if (reader == null) reader = new ManifestReader(port.schema());
@@ -72,11 +82,9 @@ public final class Declared {
                 if (!m.id().equals(e.id()) || !m.version().equals(e.version())) throw new BadManifestException("identity", m.id() + " " + m.version());
                 read.add(new Item(e, m, e.ubuntu().equals("desktop") && ubuntu != Fit.Ubuntu.DESKTOP));
             } catch (IOException bad) {
-                Log.w(Extensions.TAG, "깔린 " + e.id() + " 의 manifest 를 쓸 수 없어 그 타일과 위젯을 뺌", bad);
+                Log.w(Extensions.TAG, "깔린 " + e.id() + " 의 manifest 를 쓸 수 없어 그 타일·위젯·테마를 뺌", bad);
             }
         }
-        if (read.equals(now)) return;
-        now = List.copyOf(read);
-        for (Runnable r : observers) r.run();
+        return read;
     }
 }

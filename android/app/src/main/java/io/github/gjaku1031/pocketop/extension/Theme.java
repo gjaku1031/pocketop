@@ -25,7 +25,19 @@ public record Theme(String ext, String id, String version, String label, Map<Str
     /** 설정 화면과 기록이 테마를 가리키는 글 */
     public String key() { return ext + "/" + id; }
 
-    /** @param folder 설치 폴더의 폰 쪽 자리 */
+    /** 폰 덱도 바꾼다 */
+    public boolean deck() { return !colors.isEmpty() || font != null || wallpaper != null || !widgets.isEmpty(); }
+
+    /** 깔린 확장의 테마 모두 */
+    public static List<Theme> of(Declared declared) { return of(declared.now(), declared.guestRoot()); }
+
+    static List<Theme> of(List<Declared.Item> items, File guestRoot) {
+        List<Theme> out = new ArrayList<>();
+        for (Declared.Item i : items) out.addAll(of(i.manifest(), i.entry().folder(guestRoot)));
+        return out;
+    }
+
+    /** @param folder 묶음의 파일이 있는 폴더 (폰의 경로) */
     static List<Theme> of(Manifest m, File folder) {
         List<Theme> out = new ArrayList<>();
         String language = Texts.locale().getLanguage();

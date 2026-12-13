@@ -105,14 +105,14 @@ public final class AgentExtensions implements ExtensionCommands.Port {
             Catalog.View v = catalog.get();
             ExtensionEntry e = find(v, id);
             if (e == null) return new Extensions.Result(false, Texts.get(R.string.extension_unknown), v.problem == null ? List.of() : List.of(FailureText.text(v.problem)));
-            return extensions.install(by, new CatalogOffers(v, e, repositories), recommended && !extensions.records().containsKey(id) ? recommended(e) : Set.of());   // 올릴 때는 사람이 따로 지운 것을 되살리지 않는다
+            return extensions.install(by, new CatalogOffers(v, e, repositories), recommended && !extensions.installed().containsKey(id) ? recommended(e) : Set.of());   // 올릴 때는 사람이 따로 지운 것을 되살리지 않는다
         });
     }
 
     @Override public Extensions.Result remove(String id, boolean dependents, boolean purge, Supplier<Runnable> asking) {
         if (AppFeatures.Feature.of(id) != null) return new Extensions.Result(false, Texts.get(R.string.extension_feature_phone), List.of());
         // 엔진에 낱말로 넘어간다: 깔린 것의 id 가 아니면 부르지 않는다
-        if (!extensions.records().containsKey(id)) return new Extensions.Result(false, Texts.get(R.string.ext_remove_failed, Texts.get(R.string.ext_why_not_installed)), List.of());
+        if (!extensions.installed().containsKey(id)) return new Extensions.Result(false, Texts.get(R.string.ext_remove_failed, Texts.get(R.string.ext_why_not_installed)), List.of());
         return run(asking, by -> extensions.remove(by, id, dependents, purge));
     }
 

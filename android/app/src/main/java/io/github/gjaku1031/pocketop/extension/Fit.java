@@ -61,8 +61,7 @@ final class Fit {
     static ShownText phone(Manifest m, Device d) {
         if (!d.builtins().containsAll(builtins(m))) return BROKEN;
         if (strings(m.json(), "platforms").stream().noneMatch(d.abis()::contains)) return ShownText.of(R.string.ext_fit_device);
-        // 우분투 없이 깔리는 확장도 지금은 우분투에 푼다: 앱 쪽의 자리는 #35 가 만든다
-        if (d.ubuntu() == Ubuntu.NONE) return ShownText.of(R.string.ext_fit_ubuntu);
+        if (d.ubuntu() == Ubuntu.NONE && !m.ubuntu().equals("none")) return ShownText.of(R.string.ext_fit_ubuntu);
         if (m.ubuntu().equals("desktop") && d.ubuntu() != Ubuntu.DESKTOP) return ShownText.of(R.string.ext_fit_desktop);
         for (String c : strings(m.json(), "capabilities"))
             if (!d.has(c)) return c.equals("wireless-debugging") ? ShownText.of(R.string.ext_fit_wireless) : ShownText.of(R.string.ext_fit_capability, c);

@@ -30,7 +30,7 @@ import java.util.stream.Stream;
 
 /**
  * 폰에 두는 확장의 장부 ({@code files/extensions/}, 규격 5.4, ADR-0052): 깔린 확장의 목록({@link #LIST})과 깔 때 쓴 묶음의 사본.
- * 무엇이 깔렸는지를 정하는 것은 게스트의 기록({@link Records})이고 여기는 그 사본이다. 우분투가 바뀌어 기록이 없어지거나 어긋난 때만
+ * 무엇이 깔렸는지를 정하는 것은 게스트의 기록({@link Records})이고 여기는 그 사본이다. 우분투 없이 깔린 것만 여기가 원본이다 ({@link #alone}). 우분투가 바뀌어 기록이 없어지거나 어긋난 때만
  * 여기 것이 앞선다: 그때 {@link Entry#due} 를 켜 두면 {@link Extensions#again} 이 묻고 다시 깐다. 폴더째 백업에 든다 (guest/BackupEntries).
  * 쓰는 것은 확장 일을 잡은 스레드뿐이고, 읽기는 아무 데서나 된다. 안드로이드 화면을 쓰지 않는다 (단위 시험).
  */
@@ -165,6 +165,37 @@ public final class PhoneRecords {
         Map<String, Entry> all = load();
         if (all.keySet().removeAll(Set.copyOf(ids))) write(all);
     }
+
+    // ================= 우분투 없이 깔린 것 =================
+    /**
+     * 깔린 확장 모두: 게스트의 기록에, 게스트에는 없고 여기의 묶음만으로 쓰는 것을 더한다 (규격 3.2 의 none, ADR-0051).
+     * 우분투가 생긴 뒤에도 그리로 옮길 때까지는 여기 것을 쓴다: 입은 테마가 그동안 사라지지 않는다
+     */
+    Map<String, Records.Entry> with(Map<String, Records.Entry> guest) {
+        Map<String, Records.Entry> out = alone(guest);
+        out.putAll(guest);
+        return out;
+    }
+
+    /** 게스트에는 없고 여기의 묶음만으로 쓰는 것 */
+    Map<String, Records.Entry> alone(Map<String, Records.Entry> guest) {
+        Map<String, Records.Entry> out = new TreeMap<>();
+        for (Entry e : read().values()) {
+            if (guest.containsKey(e.id) || !e.ubuntu.equals("none") || e.digest.isEmpty() || !bundle(e.digest).isDirectory()) continue;
+            try { out.put(e.id, Records.phone(e, bundle(e.digest))); } catch (IOException x) { Log.w(Extensions.TAG, e.id + " 의 묶음을 읽지 못함", x); }
+        }
+        return out;
+    }
+
+    /** 우분투 없이 깔았다. 묶음은 {@link #keep} 으로 먼저 넣는다. 내용이 깨진 장부는 {@link #follow} 처럼 치워 둔다 */
+    void place(Collection<Entry> added) throws IOException {
+        Map<String, Entry> all = loadOrSetAside();
+        for (Entry e : added) all.put(e.id, e);
+        write(all);
+    }
+
+    /** 장부에 없는 묶음을 치운다 */
+    void tidy() throws IOException { prune(load().values()); }
 
     // ================= 백업에서 가져온 뒤 =================
     boolean restored() { return new File(dir, RESTORED).exists(); }

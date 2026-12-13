@@ -592,4 +592,32 @@ class ExtensionsTest {
         assertTrue(port.deck.saved.isEmpty(), port.deck.saved.toString());
         nothingLeft();
     }
+
+    @Test void 끊긴_테마_일은_앱이_뜰_때_확장을_다_정리한_뒤에_끝낸다() throws Exception {
+        themeInstalled("1.0.0");
+        assertTrue(extensions.wear("look/light", false).done());
+        Map<String, String> worn = new java.util.TreeMap<>(port.deck.saved);
+        // 확장을 올리려고 벗겨 둔 채 꺼졌고, 확장의 일도 하다 말았다
+        WornTheme w = WornTheme.read(port.deck.get("theme"));
+        port.deck.saved.put("theme", w.with(WornTheme.State.AGAIN, false).write());
+        Files.writeString(port.guestHome().toPath().resolve(".local/state/pocketop/engine/commit.json"), "{}");
+        port.engine.put("recover", "rm '" + port.guestHome() + "/.local/state/pocketop/engine/commit.json'; echo '{\"ok\": true, \"result\": {\"recovered\": []}}'");
+        port.calls.clear();
+        assertEquals(List.of(), new Extensions(port, notices).recover());
+        assertEquals(List.of("recover", "theme-off", "theme-on"), port.commands());
+        assertEquals(worn, port.deck.saved, "입고 있던 그대로");
+        port.calls.clear();
+        assertEquals(List.of(), extensions.recover());
+        assertEquals(List.of(), port.commands(), "끝난 뒤에는 엔진을 부르지 않는다");
+        // 처음 입히다 꺼졌으면 입히기 전으로. 엔진이 안 되면 그대로 두고 다음에 다시
+        port.deck.saved.clear();
+        port.deck.saved.put("theme", new WornTheme("look/light", WornTheme.State.PUTTING, false, true, Map.of(), Map.of()).write());
+        String off = port.engine.put("theme-off", "kill -9 $$");
+        extensions.recover();
+        assertFalse(port.deck.saved.isEmpty());
+        port.engine.put("theme-off", off);
+        extensions.recover();
+        assertTrue(port.deck.saved.isEmpty(), port.deck.saved.toString());
+        nothingLeft();
+    }
 }

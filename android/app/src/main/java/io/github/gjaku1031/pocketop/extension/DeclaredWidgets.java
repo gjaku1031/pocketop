@@ -18,7 +18,7 @@ public final class DeclaredWidgets {
             "desktop-bar-start", Widget.Slot.BAR_START, "desktop-bar-end", Widget.Slot.BAR_END);
     /** every 를 적지 않았을 때 (초) */
     private static final long EVERY = 30;
-    /** 앱에 없는 원천의 이름: 쉬는 확장의 위젯은 명령을 돌리지 않고 "—" 로 남는다 */
+    /** 앱에 없는 원천의 이름: 쉬는 확장의 위젯과 우분투 없이 깔린 확장의 명령 위젯은 명령을 돌리지 않고 "—" 로 남는다 */
     private static final Widget.Source RESTS = new Widget.Builtin("");
 
     /** 확장의 명령에만 있는 변수: 설치 폴더 (게스트 경로) */
@@ -27,9 +27,11 @@ public final class DeclaredWidgets {
     private DeclaredWidgets() { }
 
     /** 앱이 그리는 자리의 것만. 데스크탑 바탕의 자리는 아직 그리지 않는다 */
-    public static List<Widget> of(Declared declared) {
+    public static List<Widget> of(Declared declared) { return of(declared.now()); }
+
+    static List<Widget> of(List<Declared.Item> items) {
         List<Widget> out = new ArrayList<>();
-        for (Declared.Item i : declared.now()) for (Map<String, Object> w : i.manifest().items("widgets")) {
+        for (Declared.Item i : items) for (Map<String, Object> w : i.manifest().items("widgets")) {
             Widget.Slot slot = SLOTS.get((String) w.get("slot"));
             if (slot == null) continue;
             String id = (String) w.get("id");
@@ -49,6 +51,7 @@ public final class DeclaredWidgets {
     private static Widget.Source source(Records.Entry e, Map<String, Object> w) {
         Map<String, Object> source = map(w.get("source"));
         if (source.containsKey("builtin")) return new Widget.Builtin((String) source.get("builtin"));
+        if (e.onPhone()) return RESTS;   // 명령은 우분투에서 돈다
         return new Widget.Command(strings(source, "cmd"), ((Long) w.getOrDefault("every", EVERY)).intValue(), env(e));
     }
 

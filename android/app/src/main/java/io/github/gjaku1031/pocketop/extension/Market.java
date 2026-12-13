@@ -182,7 +182,7 @@ public final class Market {
         this.busy = busy;
         reader = new ManifestReader(port.schema());
         device = port.device();
-        records = Records.read(port.guestHome());
+        records = new PhoneRecords(port.phone()).with(Records.read(port.guestHome()));   // 우분투 없이 폰에 둔 것도 깔린 것이다
         for (PhoneRecords.Entry e : lost) this.lost.put(e.id(), e);
         for (Records.Entry r : records.values()) placed.put(r.id(), placed(r));
         List<Item> carried = Stream.of(AppFeatures.Feature.values()).map(f -> new Item(f, port.carried(f) ? device.appVersion() : null, users(f))).collect(Collectors.toList());
@@ -265,7 +265,7 @@ public final class Market {
         List<Act> acts = new ArrayList<>(List.of(Act.REMOVE));
         if (standing.kind == Catalog.Standing.Kind.REMOVED)
             return new Item(r.id(), now, r.origin(), r.version(), Mark.GONE, UntrustedText.prose(local(standing.removed.reason)), acts, null, List.of());
-        boolean half = !r.installed() && !busy, gone = lost.containsKey(r.id()), broken = half || gone || port.broken(r.id());
+        boolean half = !r.installed() && !busy, off = lost.containsKey(r.id()), unmoved = off && r.onPhone(), gone = off && !unmoved, broken = half || gone || port.broken(r.id());
         // 이름이 바뀐 것(next 의 id 가 다름)은 아직 잇지 못한다: 엔진에는 다른 확장이라 올리지 않고 하나 더 깐다
         boolean higher = standing.kind == Catalog.Standing.Kind.UPDATE && standing.next.id.equals(r.id()) && !half;
         boolean same = !half && !higher && e != null && e.version.toString().equals(r.version()), asIs = same && e.sha256.equals(r.digest());
@@ -274,8 +274,8 @@ public final class Market {
         Read next = higher ? read(standing.next) : moved ? read(e) : null;
         boolean fits = next != null && next.why == null, update = higher && fits;
         if (update) acts.add(0, Act.UPDATE);
-        else if (moved && fits || broken && asIs) acts.add(0, Act.AGAIN);
-        String why = half ? Texts.get(R.string.ext_undo_later) : gone ? Texts.get(R.string.market_lost) : broken ? Texts.get(R.string.market_broken) : now.why != null ? now.why : higher && !update ? Texts.get(R.string.market_update_waits, next.why) : null;
+        else if (moved && fits || (broken || unmoved) && asIs) acts.add(0, Act.AGAIN);
+        String why = half ? Texts.get(R.string.ext_undo_later) : gone ? Texts.get(R.string.market_lost) : broken ? Texts.get(R.string.market_broken) : unmoved ? Texts.get(R.string.market_unmoved) : now.why != null ? now.why : higher && !update ? Texts.get(R.string.market_update_waits, next.why) : null;
         Mark mark = broken ? Mark.BROKEN : now.why != null ? Mark.RESTING : update ? Mark.UPDATE : Mark.INSTALLED;
         return new Item(r.id(), fits ? next : now, r.origin(), r.version(), mark, why, acts, update ? standing.next : e, List.of());
     }
@@ -314,7 +314,7 @@ public final class Market {
 
     private Read placed(Records.Entry r) {
         try {
-            return read(Files.readAllBytes(new File(port.guestRoot(), r.dir() + "/" + Bundle.MANIFEST).toPath()), r.id());
+            return read(Files.readAllBytes(new File(r.folder(port.guestRoot()), Bundle.MANIFEST).toPath()), r.id());
         } catch (IOException e) {
             Log.w(Extensions.TAG, "깔린 " + r.id() + " 의 manifest 를 읽지 못함", e);
             return new Read(null, r.id(), null);   // 까는 중이거나 우분투가 바뀌었다. 무엇이 문제인지는 기록의 상태가 말한다

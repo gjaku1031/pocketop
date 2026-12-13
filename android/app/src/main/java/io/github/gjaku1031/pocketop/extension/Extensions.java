@@ -18,6 +18,8 @@ import io.github.gjaku1031.pocketop.notice.Outcome;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.ShownText;
 import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
+import io.github.gjaku1031.pocketop.widget.Widget;
 
 import org.json.JSONObject;
 
@@ -36,6 +38,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -182,7 +185,14 @@ public final class Extensions {
         this.notices = notices;
         this.engine = new GuestEngine(port);
         this.phone = new PhoneRecords(port.phone());
-        this.themes = new Themes(port.deck(), new Desktop(), this::themes);
+        this.themes = new Themes(port.deck(), new Desktop(), new Themes.Installed() {
+            @Override public List<Theme> themes() { return Theme.of(declared(), port.guestRoot()); }
+            @Override public List<Widget> widgets() {
+                List<Widget> out = new ArrayList<>(BuiltinWidgets.ALL);
+                out.addAll(DeclaredWidgets.of(declared()));
+                return out;
+            }
+        });
     }
 
     // ================= 한 번에 하나 =================
@@ -346,7 +356,9 @@ public final class Extensions {
 
     private Result run(Offer offer, Set<String> optional, Source source) throws IOException, InterruptedException {
         checkCancelled();
-        Map<String, Records.Entry> installed = Records.read(port.guestHome());
+        boolean bare = bare();
+        // 우분투가 있으면 게스트의 것만 본다: 폰에만 있는 의존은 이번에 게스트에도 깐다
+        Map<String, Records.Entry> installed = bare ? installed() : Records.read(port.guestHome());
         Map<String, Ready> ready = new HashMap<>();
         Ready root = ready(offer, 0);
         String id = root.candidate.id();
@@ -379,11 +391,13 @@ public final class Extensions {
                 throw new ShownFailure(Texts.get(R.string.ext_dep_misfit, other, e.why.get()), e);
             }
         }).stream().map(c -> ready.get(c.id())).collect(Collectors.toList());
-        port.writeOwnedFiles();
-        GuestEngine.Answer free = engine(Stream.concat(Stream.of("check"), all.stream().flatMap(r -> Stream.concat(Stream.of(r.bundle.dir.getPath()), again(r, root)))).toArray(String[]::new));
-        checkCancelled();   // 그만두기가 엔진을 껐으면 답이 없다: 안드로이드가 끈 것과 가린다
-        if (free.end() == GuestEngine.End.LOST) return refused(Texts.get(R.string.ext_why_lost));   // 아직 바꾼 것이 없다
-        if (free.end() != GuestEngine.End.DONE) return failed(free, id);
+        if (!bare) {
+            port.writeOwnedFiles();
+            GuestEngine.Answer free = engine(Stream.concat(Stream.of("check"), all.stream().flatMap(r -> Stream.concat(Stream.of(r.bundle.dir.getPath()), again(r, root)))).toArray(String[]::new));
+            checkCancelled();   // 그만두기가 엔진을 껐으면 답이 없다: 안드로이드가 끈 것과 가린다
+            if (free.end() == GuestEngine.End.LOST) return refused(Texts.get(R.string.ext_why_lost));   // 아직 바꾼 것이 없다
+            if (free.end() != GuestEngine.End.DONE) return failed(free, id);
+        }
         boolean others = by != null && all.size() > 1;   // Claude 는 확장 하나를 말했는데 다른 것까지 멈추고 바뀐다
         if (!others && all.stream().noneMatch(r -> mustAsk(r, installed.get(r.candidate.id())))) {
             Log.i(TAG, "권한이 늘지 않은 공식 업데이트라 묻지 않음: " + id + " " + root.candidate.version());
@@ -456,6 +470,7 @@ public final class Extensions {
     /** 사람이 허용했다: 여기서만 게스트를 바꾼다. all 은 의존이 먼저다. old 는 고른 확장의 하기 전 기록, 새로 깔면 null. auto 면 root 도 의존으로 따라왔던 것이다 */
     private Result allowed(Ready root, List<Ready> all, Records.Entry old, boolean auto) throws IOException, InterruptedException {
         String id = root.candidate.id();
+        if (bare()) return shelve(root, all);
         List<String> args = new ArrayList<>(List.of("install"));
         for (Ready r : all) {
             args.addAll(List.of(r.bundle.dir.getPath(), "--digest", r.digest, "--origin", r.candidate.origin().text()));
@@ -479,8 +494,38 @@ public final class Extensions {
             }
             phone.settled(ids, false);
             List<String> lines = new ArrayList<>(before);
-            if (all.size() > 1) lines.add(Texts.get(R.string.ext_with_installed, String.join(", ", all.stream().filter(r -> r != root).map(r -> r.candidate.id()).collect(Collectors.toList()))));
+            with(root, all, lines);
             lines.addAll(EngineText.lines(a.json()));
+            return new Result(true, Texts.get(work.done, Consent.name(root.candidate.manifest())), lines);
+        });
+    }
+
+    private static void with(Ready root, List<Ready> all, List<String> lines) {
+        if (all.size() > 1) lines.add(Texts.get(R.string.ext_with_installed, String.join(", ", all.stream().filter(r -> r != root).map(r -> r.candidate.id()).collect(Collectors.toList()))));
+    }
+
+    /** 우분투가 없다: {@code needs.ubuntu} 가 none 인 확장만 깔 수 있고 ({@link Fit}), 깔린 것은 폰에 둔 묶음이다 */
+    private boolean bare() { return port.device().ubuntu() == Fit.Ubuntu.NONE; }
+
+    /**
+     * 우분투 없는 폰에 깐다 (규격 3.2 의 none, ADR-0051): 허용받은 묶음을 폰에 두고 장부에 적는 것이 전부다. 도는 것이 없어 실패할 것도 되돌릴 것도 없다.
+     * 우분투가 생기면 {@link #again} 이 묻고 그리로 옮긴다
+     */
+    private Result shelve(Ready root, List<Ready> all) throws IOException, InterruptedException {
+        Map<String, Records.Entry> was = installed();
+        List<String> ids = all.stream().map(r -> r.candidate.id()).collect(Collectors.toList());
+        return around(ids, false, () -> {
+            List<PhoneRecords.Entry> added = new ArrayList<>();
+            for (Ready r : all) {
+                Manifest m = r.candidate.manifest();
+                Records.Entry old = was.get(m.id());
+                phone.keep(r.digest, r.bundle.dir);
+                if (!Bundle.open(phone.bundle(r.digest)).digest().equals(r.digest)) return refused(Texts.get(R.string.ext_why_changed));   // 엔진이 하는 확인과 같다 (ADR-0041 결정 5)
+                added.add(new PhoneRecords.Entry(m.id(), m.version(), r.candidate.origin().text(), r.digest, old == null ? r != root : old.auto(), m.ubuntu(), false, false));
+            }
+            phone.place(added);
+            List<String> lines = new ArrayList<>(before);
+            with(root, all, lines);
             return new Result(true, Texts.get(work.done, Consent.name(root.candidate.manifest())), lines);
         });
     }
@@ -543,7 +588,7 @@ public final class Extensions {
     // ================= 제거 =================
     /** 제거하기 전에 사람에게 물을 것. 알 수 없으면 까닭을 {@link ShownFailure} 로 던진다 */
     public Removal planRemoval(String id) throws IOException, InterruptedException {
-        return asking(() -> onlyOnPhone(id) ? new Removal(id, List.of(), List.of(), List.of(), List.of()) : plan(id));
+        return asking(() -> plan(id));
     }
 
     private interface Question<T> { T ask() throws IOException, InterruptedException; }
@@ -569,21 +614,37 @@ public final class Extensions {
     }
 
     private Removal plan(String id) throws IOException, InterruptedException {
-        if (port.device().ubuntu() == Fit.Ubuntu.NONE) throw new ShownFailure(Texts.get(R.string.ext_fit_ubuntu));   // settle 과 같은 까닭
+        Removal plan = onlyOnPhone(id) ? phonePlan(id) : enginePlan(id);
+        for (AppFeatures.Feature f : unused(plan.all())) plan.data.add(f.data());
+        if (themes.wears(plan.all())) plan.changed.addAll(themes.changed());
+        return plan;
+    }
+
+    /** 폰에만 있는 확장. 함께 지울 것은 엔진의 {@code group} 과 같은 규칙으로 고른다 (결정 21) */
+    private Removal phonePlan(String id) {
+        Map<String, Records.Entry> left = phone.alone(Records.read(port.guestHome()));
+        left.remove(id);
+        List<String> dependents = new ArrayList<>(), orphans = new ArrayList<>();
+        for (Records.Entry e; (e = first(left, x -> x.depends().stream().anyMatch(d -> !d.optional() && (d.id().equals(id) || dependents.contains(d.id()))))) != null; left.remove(e.id())) dependents.add(e.id());
+        // 권할 뿐인 의존도 기대는 것으로 친다
+        for (Records.Entry e; (e = first(left, x -> x.auto() && left.values().stream().noneMatch(o -> o.depends().stream().anyMatch(d -> d.id().equals(x.id()))))) != null; left.remove(e.id())) orphans.add(e.id());
+        return new Removal(id, dependents, orphans, new ArrayList<>(), new ArrayList<>());
+    }
+
+    private static Records.Entry first(Map<String, Records.Entry> all, Predicate<Records.Entry> p) { return all.values().stream().filter(p).findFirst().orElse(null); }
+
+    private Removal enginePlan(String id) throws IOException, InterruptedException {
+        if (bare()) throw new ShownFailure(Texts.get(R.string.ext_fit_ubuntu));   // settle 과 같은 까닭
         GuestEngine.Answer a = steady("plan-uninstall", id);
         if (a.end() != GuestEngine.End.DONE) throw new ShownFailure(why(a));
         JSONObject r = a.result();
-        List<String> data = new ArrayList<>(EngineText.strings(r, "data"));
-        Removal plan = new Removal(id, EngineText.strings(r, "dependents"), EngineText.strings(r, "orphans"), EngineText.strings(r, "changed"), data);
-        for (AppFeatures.Feature f : unused(plan.all())) data.add(f.data());
-        if (themes.wears(plan.all())) plan.changed.addAll(themes.changed());
-        return plan;
+        return new Removal(id, EngineText.strings(r, "dependents"), EngineText.strings(r, "orphans"), EngineText.strings(r, "changed"), new ArrayList<>(EngineText.strings(r, "data")));
     }
 
     /** 이것들을 지우면 아무도 쓰지 않게 되는 앱 기능. 남는 확장의 manifest 를 읽지 못하면 쓰는 것으로 친다 (규격 5.3: 확실하지 않으면 지우지 않는다) */
     private List<AppFeatures.Feature> unused(Collection<String> removing) {
         Set<String> gone = new HashSet<>(), kept = new HashSet<>();
-        for (Records.Entry e : Records.read(port.guestHome()).values()) {
+        for (Records.Entry e : installed().values()) {
             boolean goes = removing.contains(e.id());
             try {
                 (goes ? gone : kept).addAll(Fit.builtins(manifest(e)));
@@ -605,13 +666,9 @@ public final class Extensions {
      */
     public Result remove(String id, boolean dependents, boolean purge, boolean keepChanged) {
         return one(Work.REMOVE, null, () -> {
-            if (onlyOnPhone(id)) {
-                phone.drop(List.of(id));
-                return new Result(true, Texts.get(work.done, id), before);
-            }
             Removal plan = plan(id);
             if (!dependents && !plan.dependents.isEmpty()) return needed(plan);
-            return uninstall(plan, name(Records.read(port.guestHome()).get(id), id), dependents, purge, keepChanged);
+            return uninstall(plan, name(installed().get(id), id), dependents, purge, keepChanged);
         });
     }
 
@@ -623,7 +680,7 @@ public final class Extensions {
         return one(Work.REMOVE, agent, () -> {
             Removal plan = plan(id);
             if (!dependents && !plan.dependents.isEmpty()) return needed(plan);
-            Records.Entry old = Records.read(port.guestHome()).get(id);
+            Records.Entry old = installed().get(id);
             if (old == null) return refused(Texts.get(R.string.ext_why_not_installed));
             String name = name(old, id);
             checkCancelled();
@@ -663,10 +720,17 @@ public final class Extensions {
     /** 물을 것을 다 물었다: 여기서만 지운다. name 은 지우면 읽을 곳이 없어 미리 받는다 */
     private Result uninstall(Removal plan, String name, boolean dependents, boolean purge, boolean keepChanged) throws IOException, InterruptedException {
         String id = plan.id;
+        List<AppFeatures.Feature> unused = purge ? unused(plan.all()) : List.of();
+        if (onlyOnPhone(id)) return around(plan.all(), keepChanged, () -> {
+            phone.drop(plan.all());
+            unused.forEach(port::erase);
+            List<String> lines = new ArrayList<>(before);
+            if (plan.all().size() > 1) lines.add(Texts.get(R.string.ext_with_removed, String.join(", ", plan.all().subList(1, plan.all().size()))));
+            return new Result(true, Texts.get(work.done, name), lines);
+        });
         List<String> args = new ArrayList<>(List.of("uninstall", id, "--changed", keepChanged ? "keep" : "restore"));
         if (purge) args.add("--purge");
         if (dependents) args.add("--with-dependents");
-        List<AppFeatures.Feature> unused = purge ? unused(plan.all()) : List.of();
         return around(plan.all(), keepChanged, () -> {
             GuestEngine.Answer a = steady(args.toArray(new String[0]));
             if (a.end() != GuestEngine.End.DONE) {
@@ -687,8 +751,8 @@ public final class Extensions {
         });
     }
 
-    /** 엔진의 기록. 파일을 읽는다 */
-    Map<String, Records.Entry> records() { return Records.read(port.guestHome()); }
+    /** 깔린 것 모두. 우분투 없이 폰에만 있는 것도 든다. 파일을 읽는다 */
+    Map<String, Records.Entry> installed() { return phone.with(Records.read(port.guestHome())); }
 
     // ================= 우분투가 바뀐 뒤 =================
     /** 우분투가 새로 깔렸다: 엔진이 일한 적이 없고, 기록에 있는 확장의 설치 폴더가 하나도 없다. 우분투가 없으면 아직 모른다 */
@@ -705,9 +769,12 @@ public final class Extensions {
         return phone.restored() || !Records.settled(port.guestRoot()) && !(records.isEmpty() && phone.read().isEmpty());
     }
 
-    /** 폰의 장부를 게스트의 기록에 맞춘다. 우분투가 없으면 아직 맞출 것이 없다 */
+    /** 폰의 장부를 게스트의 기록에 맞춘다. 우분투가 없으면 맞출 것이 없고, 바뀐 판의 옛 묶음만 치운다 */
     private void follow() throws IOException {
-        if (port.device().ubuntu() == Fit.Ubuntu.NONE) return;
+        if (bare()) {
+            try { phone.tidy(); } catch (IOException e) { Log.w(TAG, "쓰지 않는 묶음을 치우지 못함", e); }
+            return;
+        }
         Map<String, Records.Entry> records = Records.read(port.guestHome());
         phone.follow(records, fresh(records), this::placed);
     }
@@ -717,7 +784,7 @@ public final class Extensions {
         return e != null && (e.due() || e.broken());
     }
 
-    /** 우분투와 함께 기록까지 없어진 확장: 지울 것은 폰의 장부뿐이다 */
+    /** 우분투 없이 깔렸거나, 우분투와 함께 기록까지 없어진 확장: 지울 것은 폰의 것뿐이다 */
     private boolean onlyOnPhone(String id) { return phone.read().containsKey(id) && !Records.read(port.guestHome()).containsKey(id); }
 
     /** 우분투가 바뀐 뒤 다시 깔지 않았거나 못 깐 확장: id → 판 (규격 5.5 의 '고장'). 게스트에 기록이 없는 것도 든다. 마켓은 {@link #market} 이 같은 것을 준다 */
@@ -889,15 +956,14 @@ public final class Extensions {
     }
 
     // ================= 테마 (규격 3.7) =================
-    /** 깔려 있는 확장의 테마 모두. manifest 를 읽지 못하는 확장의 것은 뺀다 */
-    private List<Theme> themes() {
-        List<Theme> out = new ArrayList<>();
-        for (Records.Entry e : Records.read(port.guestHome()).values()) if (e.installed()) try {
-            out.addAll(Theme.of(manifest(e), new File(port.guestRoot(), e.dir())));
-        } catch (IOException bad) {
-            Log.w(TAG, "깔린 " + e.id() + " 의 manifest 를 읽지 못해 테마를 뺌", bad);
-        }
-        return out;
+    /** 깔린 것이 선언한 것. 앱이 쥔 목록({@link Declared#now})은 일이 다 끝난 뒤에야 바뀌어 여기서는 새로 읽는다 */
+    private List<Declared.Item> declared() {
+        return Declared.read(new Declared.Port() {
+            @Override public Map<String, Records.Entry> records() { return installed(); }
+            @Override public Fit.Ubuntu ubuntu() { return port.device().ubuntu(); }
+            @Override public File guestRoot() { return port.guestRoot(); }
+            @Override public byte[] schema() throws IOException { return port.schema(); }
+        });
     }
 
     /** 벗기기 전에(다른 테마로 바꿀 때도) 사람에게 물을 것: 입힌 뒤에 바뀐 것. 비어 있으면 묻지 않는다. 알 수 없으면 까닭을 {@link ShownFailure} 로 던진다 */
@@ -952,7 +1018,7 @@ public final class Extensions {
 
     /** 깔린 확장의 manifest */
     private Manifest manifest(Records.Entry e) throws IOException {
-        return new ManifestReader(port.schema()).full(StrictJson.parse(Files.readAllBytes(new File(port.guestRoot(), e.dir() + "/" + Bundle.MANIFEST).toPath())));
+        return new ManifestReader(port.schema()).full(StrictJson.parse(Files.readAllBytes(new File(e.folder(port.guestRoot()), Bundle.MANIFEST).toPath())));
     }
 
     // ================= 끊긴 뒤 =================
@@ -990,7 +1056,7 @@ public final class Extensions {
     private boolean unfinished() { return Records.unfinished(port.guestHome()) || unsettled() || themes.unfinished(); }
 
     private List<String> settleEngine() throws IOException, InterruptedException {
-        if (port.device().ubuntu() == Fit.Ubuntu.NONE) return List.of();
+        if (bare()) return List.of();
         boolean unsettled = unsettled();
         follow();
         if (!Records.unfinished(port.guestHome()) && !unsettled) return List.of();
@@ -1050,7 +1116,7 @@ public final class Extensions {
     private String themesText() {
         String asks;
         try { asks = planTheme().toString(); } catch (IOException | InterruptedException e) { asks = FailureText.of(TAG, "theme", e); }
-        return themes().stream().map(Theme::key).collect(Collectors.toList()) + " 입음 " + port.deck().get(io.github.gjaku1031.pocketop.settings.DeckSettings.THEME) + " 바뀐 것 " + asks;
+        return Theme.of(declared(), port.guestRoot()).stream().map(Theme::key).collect(Collectors.toList()) + " 입음 " + port.deck().get(io.github.gjaku1031.pocketop.settings.DeckSettings.THEME) + " 바뀐 것 " + asks;
     }
 
     private static Offer offer(File tar) { return Offer.file(() -> Files.newInputStream(tar.toPath())); }
