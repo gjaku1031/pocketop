@@ -4,7 +4,7 @@ import android.util.Log;
 
 /**
  * 모니터 앱 module (#163): 지금 모니터 앱과 그 앞이 무엇인지를 쥔다. 바깥은 '이 앱으로 바꿔라'({@link #open})와
- * '앞이 무엇인가'({@link #front})만 안다. 앱마다 다른 켜고 끄기·키·마우스는 adapter 둘({@link DesktopApp}, {@link MoonlightApp})이,
+ * '앞이 무엇인가'({@link #front})만 안다. 앱마다 다른 켜고 끄기·키·마우스는 앱마다의 {@link Adapter}({@link DesktopApp}, {@link MoonlightApp})가,
  * 데스크탑을 보일 수 없는 동안의 모니터 안내({@link MonitorNotice})는 이 module 의 상태(Deck 이 내린 까닭 + 데스크탑 adapter 가 읽은 상태)다.
  * <p>
  * 세션에 하나 (Activity 보다 오래 산다). 문라이트 adapter 는 세션의 스트림을 쓰므로 늘 있고, 데스크탑 adapter 와 화면 쪽
@@ -31,6 +31,10 @@ final class MonitorApps {
         void leave();
         /** 이 앱 몫의 키 갈래({@link KeyRoute.Kind#GUI}·{@code STREAM}·{@code STREAM_HANGUL}). 제 갈래가 아니면 false */
         boolean key(KeyRoute.Kind kind, Key k);
+        /** 켜져 있어 전환({@link #switchNext})이 갈 수 있다. 데스크탑에는 묻지 않는다: 늘 갈 수 있다 */
+        boolean switchable();
+        /** 진짜 뗌이 오지 않을 때 이 앱에 눌러 둔 것을 뗀다 ({@link MonitorApps#releaseInput}). 앞이 아니어도 부른다 */
+        void releaseInput();
         /** 앞일 때 마우스가 갈 컴포지터 (데스크탑) */
         default io.github.gjaku1031.pocketop.gui.GuiClient gui() { return null; }
         /** 앞일 때 마우스가 갈 스트림 PC (문라이트) */
@@ -56,7 +60,8 @@ final class MonitorApps {
         void afterSwitch();
     }
 
-    private final MoonlightApp moonlight;
+    /** 모니터 앱마다의 adapter. 데스크탑은 화면이 붙어 있을 때만 있다 ({@link #attach}) */
+    private final java.util.Map<MonitorApp, Adapter> adapters = new java.util.EnumMap<>(MonitorApp.class);
     private DesktopApp desktop;
     private Screen screen;
     /** 모니터 앱·내린 까닭이 바뀜을 듣는 쪽 (폰 덱 상태 모으기, 폰 덱이 보이는 동안만 #485). 메인 스레드 */
@@ -66,13 +71,14 @@ final class MonitorApps {
     /** Deck 이 일부러 데스크탑을 내린 까닭과 그 아래 글 (백업·다시 설치·데스크탑 끄기). 없으면 null */
     private Integer hold, holdHint;
 
-    MonitorApps(MoonlightApp moonlight) { this.moonlight = moonlight; }
+    MonitorApps(MoonlightApp moonlight) { adapters.put(MonitorApp.MOONLIGHT, moonlight); }
 
     // ================= 붙기 =================
     /** Activity 가 붙는다: 그 Activity 의 컴포지터를 쓰는 데스크탑 adapter 와 화면 쪽 */
     void attach(Screen screen, DesktopApp desktop) {
         this.screen = screen;
         this.desktop = desktop;
+        adapters.put(MonitorApp.DESKTOP, desktop);
     }
 
     /** 그 화면이 떨어진다 (그새 다른 Activity 가 붙었으면 그대로) */
@@ -80,6 +86,7 @@ final class MonitorApps {
         if (this.screen != screen) return;
         this.screen = null;
         this.desktop = null;
+        adapters.remove(MonitorApp.DESKTOP);
     }
 
     /** 모니터 앱이나 내린 까닭이 바뀌면 r 을 부른다 (폰 타일·머리줄) */
@@ -97,11 +104,11 @@ final class MonitorApps {
     void open(MonitorApp to) {
         if (screen != null) screen.beforeSwitch();
         if (to != app) {
-            Adapter from = adapter(app);
+            Adapter from = adapters.get(app);
             if (from != null) from.leave();
         }
         app = to;
-        Adapter now = adapter(to);
+        Adapter now = adapters.get(to);
         if (now != null) now.enter();
         if (to == MonitorApp.DESKTOP && hold != null && hold == MonitorNotice.QUIT) setHold(null, null);
         else if (to == MonitorApp.DESKTOP && desktop != null && desktopFailed()) desktop.restart();
@@ -113,13 +120,27 @@ final class MonitorApps {
     /** 데스크탑이 앞이 아니면 데스크탑으로 (게스트가 주소를 열었다, {@code ChromeOpen.Port}) */
     void showDesktop() { if (app != MonitorApp.DESKTOP) open(MonitorApp.DESKTOP); }
 
+    /** 전환이 갈 앱: {@link MonitorApp} 에 적힌 차례로 지금 앱 다음의 켜진 것. 없으면 null */
+    private MonitorApp next() {
+        MonitorApp[] all = MonitorApp.values();
+        for (int i = 1; i < all.length; i++) {
+            MonitorApp a = all[(app.ordinal() + i) % all.length];
+            Adapter to = adapters.get(a);
+            if (a == MonitorApp.DESKTOP || to != null && to.switchable()) return a;
+        }
+        return null;
+    }
+
     /**
-     * 문라이트의 Ctrl+Alt+Shift+Q: 연결만 끊고(PC 세션·가상 화면은 남는다, #15 정한 것 7) 데스크탑으로 (ADR-0031 결정 1).
+     * Ctrl+Alt+Shift+Q: 다음 모니터 앱으로 (ADR-0031 결정 1). 떠나는 앱이 제 것을 거둔다: 문라이트는 연결만 끊고 PC 세션·가상 화면은
+     * 남는다 (#15 정한 것 7). 갈 곳이 없으면 아무 일도 없다.
      * 키보드·마우스를 다시 잡는 일은 입력 잡기 module 이 한다 ({@link InputCapture#route}, #352)
      */
-    void streamDisconnect() {
-        Log.i(TAG, "문라이트 단축키 Q → 끊고 모니터 앱 " + MonitorApp.DESKTOP.id + " 로");
-        open(MonitorApp.DESKTOP);
+    void switchNext() {
+        MonitorApp to = next();
+        if (to == null) return;
+        Log.i(TAG, "단축키 Q → 모니터 앱 " + to.id + " 로");
+        open(to);
     }
 
     // ================= Deck 이 데스크탑을 내림 (모니터 안내) =================
@@ -162,11 +183,12 @@ final class MonitorApps {
     void fillRoute(KeyRoute.Input in) {
         in.guiApp = app == MonitorApp.DESKTOP;
         in.moonlightApp = app == MonitorApp.MOONLIGHT;
+        in.canSwitch = next() != null;
     }
 
     /** 앱 몫의 키 갈래를 지금 앱의 adapter 로. 늘 먹는다 */
     boolean key(KeyRoute.Kind kind, Key k) {
-        Adapter a = adapter(app);
+        Adapter a = adapters.get(app);
         if (a != null) a.key(kind, k);
         return true;
     }
@@ -178,15 +200,14 @@ final class MonitorApps {
      * 스트림 PC 의 키·버튼 (#85·#352, 문라이트 adapter): 스트림을 만든 적이 없으면 아무 일도 없다
      */
     void releaseInput() {
-        if (desktop != null) desktop.releaseKeys();
-        moonlight.releasePcKeys();
+        for (Adapter a : adapters.values()) a.releaseInput();
     }
 
     /** 마우스가 갈 컴포지터: 데스크탑이 앞일 때만 */
-    io.github.gjaku1031.pocketop.gui.GuiClient gui() { Adapter a = adapter(app); return a == null ? null : a.gui(); }
+    io.github.gjaku1031.pocketop.gui.GuiClient gui() { Adapter a = adapters.get(app); return a == null ? null : a.gui(); }
 
     /** 마우스가 갈 스트림 PC: 문라이트일 때만 */
-    io.github.gjaku1031.pocketop.moonlight.StreamInput stream() { Adapter a = adapter(app); return a == null ? null : a.stream(); }
+    io.github.gjaku1031.pocketop.moonlight.StreamInput stream() { Adapter a = adapters.get(app); return a == null ? null : a.stream(); }
 
     // ================= 읽기 =================
     MonitorApp app() { return app; }
@@ -217,6 +238,4 @@ final class MonitorApps {
 
     /** Deck 이 일부러 데스크탑을 내린 까닭 (없으면 null) */
     Integer hold() { return hold; }
-
-    private Adapter adapter(MonitorApp a) { return a == MonitorApp.MOONLIGHT ? moonlight : desktop; }
 }

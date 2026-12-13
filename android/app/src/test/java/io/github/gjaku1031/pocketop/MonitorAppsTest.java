@@ -105,7 +105,7 @@ class MonitorAppsTest {
         apps.open(MonitorApp.MOONLIGHT);
         log.clear();
 
-        apps.streamDisconnect();
+        apps.switchNext();
 
         assertEquals(MonitorApp.DESKTOP, apps.app());
         assertEquals(MonitorApps.Front.DESKTOP, apps.front());
@@ -121,7 +121,7 @@ class MonitorAppsTest {
         stream();
         apps.open(MonitorApp.MOONLIGHT);
         apps.open(MonitorApp.MOONLIGHT);
-        apps.streamDisconnect();
+        apps.switchNext();
         assertEquals(MonitorApp.DESKTOP, apps.app());
     }
 
@@ -378,7 +378,7 @@ class MonitorAppsTest {
         assertEquals(MonitorApp.MOONLIGHT, apps.app());
 
         apps.attach(screen, new DesktopApp(compositor, text));
-        apps.streamDisconnect();
+        apps.switchNext();
         assertEquals(MonitorApp.DESKTOP, apps.app());
         assertTrue(log.contains("apply DESKTOP"), "다음 화면이 데스크탑을 보인다");
     }

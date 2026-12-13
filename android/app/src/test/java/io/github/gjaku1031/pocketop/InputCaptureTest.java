@@ -31,8 +31,8 @@ class InputCaptureTest {
     };
     private final InputCapture.Apps apps = new InputCapture.Apps() {
         @Override public void releaseInput() { log.add("release"); }
-        @Override public void fillRoute(KeyRoute.Input in) { in.moonlightApp = moonlight; in.guiApp = !moonlight; }
-        @Override public void streamDisconnect() { log.add("disconnect"); moonlight = false; pcCursor = false; }
+        @Override public void fillRoute(KeyRoute.Input in) { in.moonlightApp = moonlight; in.guiApp = !moonlight; in.canSwitch = moonlight; }
+        @Override public void switchNext() { log.add("disconnect"); moonlight = false; pcCursor = false; }
         @Override public boolean pcCursor() { return pcCursor; }
         @Override public String appId() { return moonlight ? "moonlight" : "desktop"; }
     };
@@ -120,7 +120,7 @@ class InputCaptureTest {
         log.clear();
 
         KeyRoute.Input q = ctrlAltShift(down(KeyEvent.KEYCODE_Q));
-        assertEquals(KeyRoute.Kind.STREAM_DISCONNECT, capture.route(q).kind);
+        assertEquals(KeyRoute.Kind.SWITCH_APP, capture.route(q).kind);
         assertEquals("disconnect", log.get(0), "먼저 끊고 데스크탑으로");
         assertTrue(capture.mouse() && capture.keyboard(), "데스크탑에서는 둘 다 잡은 채 시작한다");
         assertTrue(log.contains("keys on") && log.contains("pointer"));
@@ -443,7 +443,7 @@ class InputCaptureTest {
         relayHolds();
         userReleased();
         log.clear();
-        assertEquals(KeyRoute.Kind.STREAM_DISCONNECT, capture.route(ctrlAltShift(down(KeyEvent.KEYCODE_Q))).kind);
+        assertEquals(KeyRoute.Kind.SWITCH_APP, capture.route(ctrlAltShift(down(KeyEvent.KEYCODE_Q))).kind);
         assertTrue(capture.keyboard() && capture.mouse());
         assertEquals("want " + (KEYBOARD | MOUSE), log.stream().filter(l -> l.startsWith("want")).reduce((a, b) -> b).get());
     }

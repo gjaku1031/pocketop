@@ -8,7 +8,7 @@ import io.github.gjaku1031.pocketop.shellinput.InputWire;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
- * 입력 잡기 module (#352): 키보드·마우스 잡기, 문라이트를 끊고 나온 키, 키 갈래({@link KeyRoute}), 키 잡기({@link KeyGrab}),
+ * 입력 잡기 module (#352): 키보드·마우스 잡기, 모니터 앱을 바꾼 단축키, 키 갈래({@link KeyRoute}), 키 잡기({@link KeyGrab}),
  * Deck 커서 보임 규칙을 쥔다. 바깥은 사건만 알린다: 잡아라·놓아라({@link #grab}·{@link #toggleMouse}·{@link #toggleKeyboard}),
  * 쉰다·돌아왔다({@link #paused}·{@link #resumed}), 포커스({@link #focus}), 폰 터미널 열림·닫힘({@link #phoneTerminal}),
  * 키 하나({@link #route}). 안드로이드 쪽(포인터 캡처·unbuffered 받기·키 잡기)은 port({@link Host}, {@link KeyGrab}) 뒤다 (JVM 시험).
@@ -56,8 +56,8 @@ final class InputCapture {
         void releaseInput();
         /** 키 갈래 판단에 지금 모니터 앱을 적는다 ({@link MonitorApps#fillRoute}) */
         void fillRoute(KeyRoute.Input in);
-        /** 문라이트 Ctrl+Alt+Shift+Q: 연결만 끊고 데스크탑으로 ({@link MonitorApps#streamDisconnect}) */
-        void streamDisconnect();
+        /** Ctrl+Alt+Shift+Q: 다음 모니터 앱으로 ({@link MonitorApps#switchNext}) */
+        void switchNext();
         /** 문라이트이고 보이는 커서가 영상 속 PC 커서다 ({@code StreamInput.deckCursor()} 가 false, #400) */
         boolean pcCursor();
         /** 로그에 붙일 지금 모니터 앱 */
@@ -99,8 +99,8 @@ final class InputCapture {
     private boolean mouse = true, keyboard = true;
     /** 폰 터미널이 열려 있음 (#101): 키는 모두 그쪽, 마우스 잡기는 닫을 때 되돌린다 */
     private boolean phoneTerminal;
-    /** 문라이트를 끊고 나온 단축키의 글자 키(Q)가 아직 눌려 있으면 그 키 번호, 아니면 KEYCODE_UNKNOWN (#85) */
-    private int streamExitKey = KeyEvent.KEYCODE_UNKNOWN;
+    /** 모니터 앱을 바꾼 단축키의 글자 키(Q)가 아직 눌려 있으면 그 키 번호, 아니면 KEYCODE_UNKNOWN (#85) */
+    private int switchKey = KeyEvent.KEYCODE_UNKNOWN;
     /** 모니터 모달이 떠 있다 (#19): 모니터 앱으로 가던 키와 마우스가 모달로 간다 */
     private boolean monitorModal;
     /** 모니터 모달이 삼킨 키 가운데 아직 눌려 있는 것: 모달이 닫힌 뒤의 반복과 뗌도 먹는다 */
@@ -311,10 +311,10 @@ final class InputCapture {
     KeyRoute.Route route(KeyRoute.Input in) {
         int k = in.key;
         boolean first = in.down() && in.repeat == 0;
-        // 문라이트를 끊고 나온 Q: 새로 누르면(뗌을 놓쳤다) 잊고, 아니면 뗄 때까지 KeyRoute 가 먹는다
-        if (k == streamExitKey && first) streamExitKey = KeyEvent.KEYCODE_UNKNOWN;
-        in.heldSinceStreamExit = streamExitKey != KeyEvent.KEYCODE_UNKNOWN && k == streamExitKey;
-        if (in.heldSinceStreamExit && in.action == KeyEvent.ACTION_UP) streamExitKey = KeyEvent.KEYCODE_UNKNOWN;
+        // 모니터 앱을 바꾼 Q: 새로 누르면(뗌을 놓쳤다) 잊고, 아니면 뗄 때까지 KeyRoute 가 먹는다
+        if (k == switchKey && first) switchKey = KeyEvent.KEYCODE_UNKNOWN;
+        in.heldSinceSwitch = switchKey != KeyEvent.KEYCODE_UNKNOWN && k == switchKey;
+        if (in.heldSinceSwitch && in.action == KeyEvent.ACTION_UP) switchKey = KeyEvent.KEYCODE_UNKNOWN;
         // 모니터 모달이 삼킨 키 (#19): 모달이 닫힌 뒤에도 눌려 있으면 뗄 때까지 KeyRoute 가 먹는다. 새로 누르면(뗌을 놓쳤다) 잊는다
         if (first) modalKeys.remove(k);
         in.monitorModal = monitorModal;
@@ -333,10 +333,10 @@ final class InputCapture {
             case TOGGLE_KEYBOARD: if (!relaySees || in.virtualKeyboard) toggleKeyboard(Cause.SHORTCUT); break;
             case TOGGLE_MOUSE: toggleMouse(Cause.SHORTCUT); break;
             case STREAM_GRAB: if (!relaySees || in.virtualKeyboard) toggleBoth(Cause.SHORTCUT); break;
-            case STREAM_DISCONNECT:
-                streamExitKey = k;   // 누르고 있는 Q 의 반복이 돌아간 데스크탑에 글자로 들어가지 않게
-                apps.streamDisconnect();
-                // K 로 놓은 채 나왔어도 데스크탑에서는 키보드·마우스를 잡은 상태로 시작한다
+            case SWITCH_APP:
+                switchKey = k;   // 누르고 있는 Q 의 반복이 바꾼 앱에 글자로 들어가지 않게
+                apps.switchNext();
+                // K 로 놓은 채 나왔어도 바꾼 앱에서는 키보드·마우스를 잡은 상태로 시작한다
                 grab(Cause.AUTO);
                 break;
             default: break;

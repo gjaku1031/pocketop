@@ -47,8 +47,11 @@ final class MoonlightApp implements MonitorApps.Adapter {
 
     @Override public io.github.gjaku1031.pocketop.moonlight.StreamInput stream() { return stream.get().input(); }
 
+    /** 전환은 문라이트에서 나가기만 한다 */
+    @Override public boolean switchable() { return false; }
+
     /** 스트림 PC 에 눌러 둔 키·버튼을 뗀다. 스트림을 만든 적이 없으면 아무 일도 없다 (여기서 만들지 않는다) */
-    void releasePcKeys() {
+    @Override public void releaseInput() {
         MoonlightStream s = made.get();
         if (s != null) s.input().releaseAll();
     }

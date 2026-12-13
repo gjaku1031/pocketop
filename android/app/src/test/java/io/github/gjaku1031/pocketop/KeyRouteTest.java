@@ -92,6 +92,7 @@ class KeyRouteTest {
         KeyRoute.Input in = key(code);
         in.guiApp = false;
         in.moonlightApp = true;
+        in.canSwitch = true;
         return in;
     }
 
@@ -115,7 +116,7 @@ class KeyRouteTest {
     private static KeyRoute.Input cas(KeyRoute.Input in) { in.ctrl = in.alt = in.shift = true; return in; }
 
     @Test void 문라이트에서_Ctrl_Alt_Shift_Q_K_는_Deck_이_받는다() {
-        assertEquals("STREAM_DISCONNECT", route(cas(moon(KeyEvent.KEYCODE_Q))));
+        assertEquals("SWITCH_APP", route(cas(moon(KeyEvent.KEYCODE_Q))));
         assertEquals("STREAM", route(cas(moon(KeyEvent.KEYCODE_M))), "마우스 모드 전환(M)은 #400 에서 걷어냈다: PC 로");
         assertEquals("STREAM_GRAB", route(cas(moon(KeyEvent.KEYCODE_K))), "문라이트의 K 는 키보드·마우스를 함께");
         // 뗌은 PC 쪽으로 넘긴다: 수식키보다 먼저 눌러 PC 에 눌려 있던 Q 라면 떼야 한다 (누른 적 없는 키의 뗌은 StreamInput 이 버린다)
@@ -139,7 +140,7 @@ class KeyRouteTest {
         assertEquals("STREAM_GRAB", route(k), "놓은 뒤 다시 잡을 길");
         KeyRoute.Input q = cas(moon(KeyEvent.KEYCODE_Q));
         q.keyboardCapture = false;
-        assertEquals("STREAM_DISCONNECT", route(q));
+        assertEquals("SWITCH_APP", route(q));
     }
 
     @Test void 문라이트에서_Ctrl_Space_는_PC_의_한영_키가_되고_Space_는_가지_않는다() {
@@ -167,11 +168,20 @@ class KeyRouteTest {
         assertEquals("STREAM", route(in), "Ctrl+Win+Space");
     }
 
+    @Test void 데스크탑의_Ctrl_Alt_Shift_Q_는_갈_앱이_있을_때만_Deck_이_받는다() {
+        KeyRoute.Input q = cas(key(KeyEvent.KEYCODE_Q));
+        assertEquals("GUI", route(q), "갈 곳이 없으면 다른 조합처럼 게스트로");
+        q.canSwitch = true;
+        assertEquals("SWITCH_APP", route(q));
+        q.repeat = 1;
+        assertEquals("CONSUME", route(q), "누르고 있어도 한 번만");
+    }
+
     @Test void 문라이트를_나온_Q_는_뗄_때까지_먹는다() {
         // Ctrl+Alt+Shift+Q 로 데스크탑에 돌아온 뒤에도 Q 를 누르고 있으면 반복이 온다: 데스크탑에 q 가 들어가면 안 된다
         KeyRoute.Input rep = cas(key(KeyEvent.KEYCODE_Q));
         rep.repeat = 3;
-        rep.heldSinceStreamExit = true;
+        rep.heldSinceSwitch = true;
         assertEquals("CONSUME", route(rep));
         assertEquals("CONSUME", route(up(rep)));
         KeyRoute.Input other = key(KeyEvent.KEYCODE_Q);
@@ -250,7 +260,7 @@ class KeyRouteTest {
         assertEquals("PHONE_TERMINAL", route(up(win)), "뗌도");
         KeyRoute.Input held = cas(moon(KeyEvent.KEYCODE_Q));
         held.phoneTerminal = true;
-        held.heldSinceStreamExit = true;
+        held.heldSinceSwitch = true;
         assertEquals("PHONE_TERMINAL", route(held));
         KeyRoute.Input plus = ctrl(moon(KeyEvent.KEYCODE_EQUALS));
         plus.phoneTerminal = true;
@@ -262,7 +272,7 @@ class KeyRouteTest {
 
     @Test void 폰_터미널이_닫혀_있으면_문라이트_갈래는_그대로다() {
         assertEquals("STREAM", route(moon(KeyEvent.KEYCODE_A)));
-        assertEquals("STREAM_DISCONNECT", route(cas(moon(KeyEvent.KEYCODE_Q))));
+        assertEquals("SWITCH_APP", route(cas(moon(KeyEvent.KEYCODE_Q))));
         assertEquals("STREAM", route(ctrl(moon(KeyEvent.KEYCODE_EQUALS))), "문라이트에서 Ctrl+= 는 Pocketop 의 글자 크기가 아니라 PC 로");
     }
 
@@ -298,7 +308,7 @@ class KeyRouteTest {
     // ================= 모니터 모달 (#19) =================
     private static KeyRoute.Input modal(KeyRoute.Input in) { in.monitorModal = true; return in; }
 
-    private static KeyRoute.Input moon(KeyRoute.Input in) { in.guiApp = false; in.moonlightApp = true; return in; }
+    private static KeyRoute.Input moon(KeyRoute.Input in) { in.guiApp = false; in.moonlightApp = true; in.canSwitch = true; return in; }
 
     @Test void 모니터_모달이_떠_있으면_데스크탑으로_갈_키는_모두_모달로() {
         for (int k : new int[]{KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_F2, KeyEvent.KEYCODE_SHIFT_LEFT,
@@ -329,7 +339,7 @@ class KeyRouteTest {
         assertEquals("TOGGLE_KEYBOARD", route(k));
         KeyRoute.Input q = modal(moon(shift(ctrl(key(KeyEvent.KEYCODE_Q)))));
         q.alt = true;
-        assertEquals("STREAM_DISCONNECT", route(q));
+        assertEquals("SWITCH_APP", route(q));
     }
 
     @Test void 키보드를_놓았으면_모니터_모달이_떠_있어도_키는_안드로이드로() {

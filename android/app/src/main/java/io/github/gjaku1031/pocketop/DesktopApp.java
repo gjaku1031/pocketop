@@ -35,7 +35,9 @@ final class DesktopApp implements MonitorApps.Adapter {
 
     @Override public void enter() { }
 
-    @Override public void leave() { releaseKeys(); }
+    @Override public void leave() { releaseInput(); }
+
+    @Override public boolean switchable() { return true; }
 
     /**
      * 데스크탑: 물리 키보드의 스캔코드를 그대로 컴포지터로 (반복은 게스트가 한다).
@@ -74,7 +76,7 @@ final class DesktopApp implements MonitorApps.Adapter {
     @Override public io.github.gjaku1031.pocketop.gui.GuiClient gui() { return compositor.client(); }
 
     /** 조합 중 글자를 확정하고 데스크탑에 누른 채 남은 키를 뗀다 */
-    void releaseKeys() {
+    @Override public void releaseInput() {
         text.flush();
         for (int sc : keysDown) compositor.key(sc, false);
         keysDown.clear();
@@ -83,7 +85,7 @@ final class DesktopApp implements MonitorApps.Adapter {
     /** Deck 이 데스크탑을 내리기 전: 조합 중 글자는 버리고 눌린 키를 뗀다 */
     void down() {
         text.discard();
-        releaseKeys();
+        releaseInput();
     }
 
     /** 컴포지터를 내린다 */

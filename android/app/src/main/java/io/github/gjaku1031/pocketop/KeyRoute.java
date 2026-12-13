@@ -31,8 +31,8 @@ final class KeyRoute {
         STREAM,
         /** 문라이트 Ctrl+Space: PC 에 한/영 키 */
         STREAM_HANGUL,
-        /** 문라이트 Ctrl+Alt+Shift+Q: 연결을 끊고 문라이트 전 모니터 앱으로 */
-        STREAM_DISCONNECT,
+        /** Ctrl+Alt+Shift+Q: 다음 모니터 앱으로 ({@link MonitorApps#switchNext}) */
+        SWITCH_APP,
         /** 문라이트 Ctrl+Alt+Shift+K: 키보드·마우스를 함께 놓기/잡기 (놓은 상태에서도) */
         STREAM_GRAB,
         /** Ctrl + / − / 0: 폰 터미널 글자 크기 ({@link #textDelta}) */
@@ -70,8 +70,8 @@ final class KeyRoute {
         boolean mouseSource;
         /** 마우스를 잡고 있는지 (포인터 캡처: 마우스 버튼은 MouseController 가 받는다) */
         boolean mouseCapture;
-        /** 문라이트를 끊고 나온 단축키의 글자 키(Q)가 그 뒤로 아직 눌려 있다 */
-        boolean heldSinceStreamExit;
+        /** 모니터 앱을 바꾼 단축키의 글자 키(Q)가 그 뒤로 아직 눌려 있다 */
+        boolean heldSinceSwitch;
         /** 모니터 모달이 떠 있다 (#19, 결정 41) */
         boolean monitorModal;
         /** 모니터 모달이 삼킨 키가 모달이 닫힌 뒤에도 아직 눌려 있다 */
@@ -85,6 +85,8 @@ final class KeyRoute {
         boolean guiApp;
         /** 모니터 앱이 문라이트 */
         boolean moonlightApp;
+        /** 전환이 갈 다른 모니터 앱이 있다 */
+        boolean canSwitch;
 
         boolean down() { return action == KeyEvent.ACTION_DOWN; }
         boolean firstDown() { return down() && repeat == 0; }
@@ -105,25 +107,24 @@ final class KeyRoute {
         // 키보드 잡기를 놓았어도 SYSTEM(안드로이드 뒤로)으로 가면 Deck 이 빠진다.
         // 마우스를 놓았으면 폰 화면의 마우스라 안드로이드 뒤로 그대로
         if (in.mouseSource && in.mouseCapture && (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_FORWARD)) return to(Kind.CONSUME);
-        // 문라이트를 Ctrl+Alt+Shift+Q 로 나온 뒤 아직 눌린 Q: 반복이 돌아간 데스크탑에 글자로 들어가지 않게 뗄 때까지 먹는다 (#85)
-        if (in.heldSinceStreamExit) return to(Kind.CONSUME);
+        // Ctrl+Alt+Shift+Q 로 모니터 앱을 바꾼 뒤 아직 눌린 Q: 반복이 그 앱에 글자로 들어가지 않게 뗄 때까지 먹는다 (#85)
+        if (in.heldSinceSwitch) return to(Kind.CONSUME);
         // 모니터 모달에 답한 ⏎ 를 누르고 있다 (#19): 모달이 닫힌 뒤의 반복과 뗌이 모니터 앱에 가지 않게 뗄 때까지 먹는다
         if (in.heldSinceModal) return to(Kind.CONSUME);
-        // 문라이트의 Deck 단축키 (#85): Q 끊기, K 키보드·마우스 잡기. 아래 잡기 토글보다 먼저 — 같은 K 가 문라이트에서는 뜻이 다르다.
+        // 모니터 앱 전환. 갈 곳이 없으면 다른 조합처럼 지금 앱으로 간다
+        if (in.canSwitch && in.ctrl && in.alt && in.shift && in.down() && k == KeyEvent.KEYCODE_Q) return to(in.firstDown() ? Kind.SWITCH_APP : Kind.CONSUME);
+        // 문라이트의 Deck 단축키 (#85): K 키보드·마우스 잡기. 아래 잡기 토글보다 먼저 — 같은 K 가 문라이트에서는 뜻이 다르다.
         // M(마우스 절대 ↔ 상대)은 #400 에서 걷어냈다 (상대 모드 하나): 문라이트에서는 다른 조합처럼 PC 로 간다.
         // 누름만 Deck 이 받는다. 뗌은 아래로 흘려 PC 쪽에 맡긴다: 수식키보다 먼저 눌러 PC 에 눌려 있던 키라면 떼야 한다
-        if (in.moonlightApp && in.ctrl && in.alt && in.shift && in.down()
-                && (k == KeyEvent.KEYCODE_Q || k == KeyEvent.KEYCODE_K)) {
-            if (!in.firstDown()) return to(Kind.CONSUME);
-            return to(k == KeyEvent.KEYCODE_Q ? Kind.STREAM_DISCONNECT : Kind.STREAM_GRAB);
-        }
+        if (in.moonlightApp && in.ctrl && in.alt && in.shift && in.down() && k == KeyEvent.KEYCODE_K)
+            return to(in.firstDown() ? Kind.STREAM_GRAB : Kind.CONSUME);
         if (!in.moonlightApp && in.ctrl && in.alt && in.shift && (k == KeyEvent.KEYCODE_K || k == KeyEvent.KEYCODE_M)) {
             if (!in.firstDown()) return to(Kind.CONSUME);
             return to(k == KeyEvent.KEYCODE_K ? Kind.TOGGLE_KEYBOARD : Kind.TOGGLE_MOUSE);
         }
         if (!in.keyboardCapture) return to(Kind.SYSTEM);
         // 모니터 모달 (#19, 결정 41): 떠 있는 동안 모니터 앱으로 갈 키는 모두 모달이 받는다. 게스트와 스트림 PC 에는 하나도 가지 않는다.
-        // 위의 Deck 단축키(잡기 바꿈, 문라이트 끊기)는 그대로다: 모달이 떠 있어도 키보드를 폰으로 돌릴 수 있어야 한다.
+        // 위의 Deck 단축키(잡기 바꿈, 모니터 앱 전환)는 그대로다: 모달이 떠 있어도 키보드를 폰으로 돌릴 수 있어야 한다.
         // 키보드를 놓았으면 키는 폰 것이라 모달도 받지 않는다 (폰 모달로 답한다)
         if (in.monitorModal) return to(systemKey(k) ? Kind.SYSTEM : Kind.MONITOR_MODAL);
         // 문라이트: 스트림 PC 로 (Win, Alt+Tab 까지, #15 정한 것 6). Deck 의 Cmd 단축키·한글 조합은 쓰지 않는다.

@@ -117,7 +117,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     }, new InputCapture.Apps() {
         @Override public void releaseInput() { session.apps().releaseInput(); }
         @Override public void fillRoute(KeyRoute.Input in) { session.apps().fillRoute(in); }
-        @Override public void streamDisconnect() { session.apps().streamDisconnect(); }
+        @Override public void switchNext() { session.apps().switchNext(); }
         @Override public boolean pcCursor() {
             io.github.gjaku1031.pocketop.moonlight.StreamInput s = session.apps().stream();   // 문라이트일 때만 있다
             return s != null && !s.deckCursor();
