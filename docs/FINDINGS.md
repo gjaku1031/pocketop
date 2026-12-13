@@ -535,6 +535,16 @@ Plasma 6.6 을 컨테이너(X11)에서 띄워 쟀다 (2026-12-13, `tools/rootfs/
 - 하나 더: 되돌린 `kdeglobals` 에 색이 전혀 없으면(색을 고른 적 없는 KDE) KWin 은 알림을 듣고 다시 읽지만 다시 그리지 않는다 (`DecorationPalette::update` 가 `changed` 를 내지 않고 끝난다).
 - 대처: 테마의 `revert.sh` 가 그 알림을 보내고 이어서 `KWin.reconfigure` 를 부른다. 둘 다 있어야 하고 차례도 이대로다. `dbus-send` 는 적지 않으면 신호를 보내므로 `--type=method_call` 을 준다. 시험은 `tools/rootfs/theme-plasma-test.sh` 의 "제목줄" 줄.
 
+<a id="f-167"></a>
+### F-167. 데스크탑 없는 우분투에서 dbus 를 쓰는 패키지가 설치되지 않고, 그 뒤의 apt 도 모두 실패한다
+- 증상: 우분투를 홈만 남기고 다시 설치한 뒤 "확장을 다시 설치할까요?" 를 허용하면 실패한다 (v0.4.0, 노트20). 터미널만 쓰는 우분투에 `ghostty` 를 까는 확장을 처음 깔아도 같다. 데스크탑이 있으면 나지 않는다.
+- 원인은 둘이다.
+  - 상류의 훅이 `systemd-sysusers` 의 실행을 이름으로 가로채 아무것도 하지 않고 0 으로 끝낸다 (`hook/exec.c`). dbus 는 설치하며 이것으로 만든 `messagebus` 를 바로 다음에 쓴다. 데스크탑 팩은 계정을 들고 와서 드러나지 않았다.
+  - 엔진의 되돌리기가 딸려 온 패키지를 하나도 치우지 못한다. dbus 가 끌고 온 `systemd-sysv` 에 Protected 표시가 있어, apt 가 `--allow-remove-essential` 없이는 purge 전체를 거절한다. 반쯤 깔린 dbus 가 남아 다음 확장의 apt 까지 실패한다. 성공한 설치를 제거할 때도 패키지가 남았다.
+- 대처: 훅이 게스트의 `/usr/local/lib/deck/sysusers` 를 대신 띄운다 (`tools/hook-build/deck/sysusers.c`). 진짜 `systemd-sysusers` 는 이 서버의 게스트에서는 되지만, SELinux 처럼 폰에서만 막히는 것을 지나므로 쓰지 않는다. 엔진은 그 옵션을 주고, 반쯤 깔린 것이 있으면 계정을 만들고 마저 설정한 뒤에 깐다: 옛 앱이 망가뜨려 둔 우분투도 풀린다.
+- `systemd-tmpfiles`·`start-stop-daemon`·`mandb` 같은 것은 지금도 아무것도 하지 않고 0 으로 끝난다. 패키지 설치가 "없는 파일" 로 실패하면 여기부터 본다.
+- 이것은 폰 없이 재현된다: 공식 base 를 풀고 훅과 게스트 파일을 얹어, 앱이 띄우는 방식(ld.so, `LD_PRELOAD`, `DDNATV_ROOT`, root 가 아닌 uid)으로 컨테이너에서 돌린다.
+
 <a id="f-157"></a>
 ### F-157. 확장을 지우면 데스크탑 위 막대의 칩이 깨진 그림으로 남는다
 - 증상: 앱의 옛 손질을 쓰는 데스크탑에서 맥 스타일 스타터를 지우면 위 막대의 칩 자리에 깨진 그림(초록 언덕)이 남는다. 데스크탑을 껐다 켜면 돌아온다.
