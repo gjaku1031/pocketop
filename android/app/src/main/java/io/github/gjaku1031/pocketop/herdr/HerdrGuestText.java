@@ -97,11 +97,14 @@ public final class HerdrGuestText {
      * 표시 줄 사이만 Deck 것이고 파일 끝에 둔다. 잠깐 쓴 대상 이름 블록은 지운다
      */
     public static String withAliasBlock(String old) {
-        String rest = cutBlock(cutBlock(old, OLD_BASH_START, OLD_BASH_END), BASH_START, BASH_END);
+        String rest = withoutAliasBlock(old);
         if (!rest.isEmpty() && !rest.endsWith("\n")) rest += "\n";
         String now = rest + BASH_BLOCK;
         return now.equals(old) ? old : now;
     }
+
+    /** 우리 블록을 뺀 글: 머신 붙기를 확장으로 옮긴 홈 ({@link GuestHerdr#withdraw}) */
+    public static String withoutAliasBlock(String old) { return cutBlock(cutBlock(old, OLD_BASH_START, OLD_BASH_END), BASH_START, BASH_END); }
 
     /** 처음 표시로 시작하는 줄부터 끝 표시로 시작하는 줄까지 지운 글 (끝 표시가 없으면 처음 줄만) */
     private static String cutBlock(String text, String start, String end) {

@@ -4,6 +4,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import io.github.gjaku1031.pocketop.guest.DesktopBarWidget;
+import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -38,7 +39,7 @@ public final class MachineDirectory {
     private final Runnable changed;
     private List<String> hosts = Collections.emptyList();
     private final Map<String, MachineCheck.Info> last = new HashMap<>();
-    private boolean running, fast, busy;
+    private boolean running, fast, busy, on;
 
     /** changed = 목록이나 값이 바뀜 (메인 스레드) */
     public MachineDirectory(Runnable changed) { this.changed = changed; }
@@ -65,6 +66,9 @@ public final class MachineDirectory {
         if (!on) IO.execute(MachineLink::closeUnkept);   // 창이 닫힘: 붙은 머신 밖의 연결은 닫는다 (#377)
     }
 
+    /** 앱이 머신들을 보는 우분투인가. 새 우분투와 확장 ssh 로 옮긴 우분투에서는 앱이 로그인하지 않고 연결 칩도 없다 (#144) */
+    public boolean on() { return on; }
+
     /** 지금 아는 머신들 (~/.ssh/config 차례, 상한 {@link #MAX_HOSTS} 넘는 것 포함) */
     public List<String> hosts() { return hosts; }
 
@@ -76,9 +80,10 @@ public final class MachineDirectory {
         busy = true;
         boolean open = fast;
         IO.execute(() -> {
-            List<String> hs = open || DesktopBarWidget.placed() ? MachineCheck.hosts() : Collections.emptyList();
+            boolean ours = LinuxRuntime.herdrHome();
+            List<String> hs = ours && (open || DesktopBarWidget.placed()) ? MachineCheck.hosts() : Collections.emptyList();
             main.post(() -> {
-                if (!hs.equals(hosts)) { hosts = hs; changed.run(); }
+                if (!hs.equals(hosts) || on != ours) { hosts = hs; on = ours; changed.run(); }
             });
             List<String> shown = hs.size() > MAX_HOSTS ? new ArrayList<>(hs.subList(0, MAX_HOSTS)) : hs;
             CountDownLatch done = new CountDownLatch(shown.size());

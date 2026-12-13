@@ -106,6 +106,7 @@ public class DeckService extends Service {
             ((DeckApp) app).extensions().recoverAndTell();
             ((DeckApp) app).services().on();
             ((DeckApp) app).extensionsAgain();   // 우분투가 바뀌었으면 묻는다 (#35)
+            ((DeckApp) app).lookSshMove();
         }, "deck-resume-cut").start();
         ((DeckApp) app).listenExtensions();   // 확장의 부탁 (#70): 게스트의 pocketop-ext 가 /run/deck/ext.sock 으로 붙는다
         // 게스트 웹캠 (#420): 게스트 /dev/video0 이 붙는 /run/deck/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다
@@ -176,6 +177,7 @@ public class DeckService extends Service {
         startForeground(NOTICE, build(now()), mediaTypes());
         if (intent != null && ACTION_MEDIA.equals(intent.getAction())) {
             ((DeckApp) getApplication()).extensionsAgain();   // 화면이 보일 때마다 이 길로 온다: 전에 답이 없었던 물음도 여기서 다시 묻는다
+            ((DeckApp) getApplication()).lookSshMove();
             if (!keepAwakeSet) setKeepAwake("on".equals(new io.github.gjaku1031.pocketop.settings.DeckSettings(this).getString(io.github.gjaku1031.pocketop.settings.DeckSettings.KEEP_AWAKE)));
         } else {
             setKeepAwake(intent == null || intent.getBooleanExtra("keepAwake", true));

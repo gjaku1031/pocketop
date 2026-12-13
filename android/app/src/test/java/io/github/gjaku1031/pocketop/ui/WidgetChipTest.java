@@ -88,12 +88,17 @@ class WidgetChipTest {
     @Test void 앱의_칩_사이에_자리와_함께_실린다() throws Exception {
         WidgetChip start = chip(Shape.CHIP, null, "{\"text\":\"dev\",\"detail\":{}}");
         WidgetChip end = WidgetChip.of(DesktopBarTest.FAKE, shown(Slot.BAR_END, Shape.TEXT, null, null, null), true);
-        JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, null, false, null, null, "12:00", new long[3], new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE, List.of(start, end)));
+        JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, "dev", false, null, null, "12:00", new long[3], new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE, List.of(start, end)));
         JSONArray c = o.getJSONArray("chips");
         assertEquals("connect", c.getJSONObject(0).getString("id"));
         assertEquals("ssh/link start true", c.getJSONObject(1).getString("id") + " " + c.getJSONObject(1).getString("side") + " " + c.getJSONObject(1).getBoolean("press"));
         assertEquals("end true", c.getJSONObject(2).getString("side") + " " + c.getJSONObject(2).getBoolean("press"));
         assertEquals("clock", c.getJSONObject(3).getString("id"));
         assertTrue(o.getJSONObject("panels").has("ssh/link"));
+    }
+
+    @Test void 앱이_머신을_보지_않으면_연결_칩이_없다() throws Exception {
+        JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, null, false, null, null, "12:00", new long[3], new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE, List.of()));
+        assertEquals("clock", o.getJSONArray("chips").getJSONObject(0).getString("id"));
     }
 }

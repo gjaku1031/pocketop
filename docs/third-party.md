@@ -107,7 +107,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | 데스크탑 팩 `ubuntu-r1-rc7` | Droid-Deck/DroidDeck-Components | 묶음은 GPL-3.0, 안의 패키지는 저마다 (아래) | 아래 표 |
 | 고친 KWin 과 Mesa (`+droiddeck1`) | 같은 릴리스. 소스는 우분투 소스 패키지와 DroidDeck `tools/ubuntu/patches/` | GPL-2.0-or-later, MIT 등 | 그대로 |
 | DD-Turnip v1.4.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
-| herdr | herdrdev/herdr 의 최신 릴리스 | Apache-2.0 | 그대로 |
+| herdr | herdrdev/herdr 의 릴리스. 확장 ssh 는 v0.9.5 를 sha256 으로 고정하고 쓰겠다고 할 때만 받는다 (`extensions/ssh/py/herdr.py`). 예전 판이 준비한 우분투는 앱이 최신 것을 받는다 | Apache-2.0 | 그대로 |
 | Firefox 와 한국어 언어팩 | Mozilla 의 apt 저장소 (`deck-firefox-install`). 고치지 않은 공식 판 | MPL-2.0. 이름과 로고는 Mozilla 의 상표 | 그대로 |
 | Google Chrome | Google. 사용자가 약관에 동의해야 받는다 | 오픈소스 아님 | 그대로 (우리가 싣지 않음) |
 

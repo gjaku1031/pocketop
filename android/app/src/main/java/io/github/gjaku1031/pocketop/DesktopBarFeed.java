@@ -144,6 +144,10 @@ final class DesktopBarFeed {
             connectKey = ck;
             panels[0] = DesktopBar.panel(measure, ConnectDetail.W, p -> ConnectDetail.render(p, 0, 0, rows, hidden, checked), checked);
         }
+        if (!directory.on()) {   // 확장의 것이거나 없는 것이다 (#144)
+            panels[0] = null;
+            connectKey = null;
+        }
         Object[] mk = {target, stats, failing, statsAt};
         if (!java.util.Arrays.equals(mk, machineKey)) {   // stats 는 받을 때마다 새 객체 (같은 객체 = 같은 값)
             machineKey = mk;

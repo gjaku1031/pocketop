@@ -173,6 +173,7 @@ public class DeckApp extends Application {
         ExtensionHome.placed(settings::tiles, io.github.gjaku1031.pocketop.extension.ExtensionTile.all(declared())).forEach(settings::setTiles);
         settingEffects().changed(io.github.gjaku1031.pocketop.settings.DeckSettings.GAME_STREAMING);
         settingEffects().changed(io.github.gjaku1031.pocketop.settings.DeckSettings.HOME_TILES);
+        lookSshMove();
     }
 
     private io.github.gjaku1031.pocketop.extension.Actions actions;
@@ -232,6 +233,25 @@ public class DeckApp extends Application {
             askQueued.set(false);
             extensions().againAndTell();
         });
+    }
+
+    private io.github.gjaku1031.pocketop.extension.SshMove sshMove;
+
+    /** 쓰던 우분투의 머신 붙기를 확장으로 옮길 때인지 본다 (#144) */
+    synchronized void lookSshMove() {
+        if (sshMove == null) sshMove = new io.github.gjaku1031.pocketop.extension.SshMove(new io.github.gjaku1031.pocketop.extension.SshMove.Port() {
+            @Override public boolean ours() { return io.github.gjaku1031.pocketop.guest.LinuxRuntime.herdrHome(); }
+            @Override public boolean answered() { return io.github.gjaku1031.pocketop.settings.DeckSettings.sshMoveAnswered(DeckApp.this); }
+            @Override public void keepAnswered() { io.github.gjaku1031.pocketop.settings.DeckSettings.keepSshMoveAnswered(DeckApp.this); }
+            @Override public io.github.gjaku1031.pocketop.extension.CatalogOffers offer() {
+                io.github.gjaku1031.pocketop.catalog.Catalog c = io.github.gjaku1031.pocketop.catalog.Catalogs.catalog(DeckApp.this);
+                io.github.gjaku1031.pocketop.catalog.Catalog.View v = c.view();
+                for (io.github.gjaku1031.pocketop.catalog.ExtensionEntry e : v.official()) if (e.id.equals(io.github.gjaku1031.pocketop.extension.SshMove.ID)) return new io.github.gjaku1031.pocketop.extension.CatalogOffers(v, e, c::archive);
+                return null;
+            }
+            @Override public void withdraw() throws java.io.IOException { io.github.gjaku1031.pocketop.herdr.GuestHerdr.withdraw(); }
+        }, extensions(), io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this).notices, java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-ssh-move")));
+        sshMove.look();
     }
 
     /** 우분투를 통째로 다루는 일(우분투 설치, 백업)이 돌고 있으면 그 이름. 그동안 확장을 깔지 않는다: 우분투를 갈아 끼우거나 홈을 옮긴다 */

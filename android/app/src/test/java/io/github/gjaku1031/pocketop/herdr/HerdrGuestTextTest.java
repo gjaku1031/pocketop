@@ -80,4 +80,11 @@ class HerdrGuestTextTest {
     @Test void 받는_곳은_최신_안정판_linux_aarch64() {
         assertEquals("https://github.com/herdrdev/herdr/releases/latest/download/herdr-linux-aarch64", HerdrGuestText.RELEASE_URL);
     }
+
+    @Test void 확장에_넘기면_우리_블록만_빠진다() {
+        assertEquals("export A=1\n", HerdrGuestText.withoutAliasBlock(HerdrGuestText.withAliasBlock("export A=1")));
+        String ext = "# >>> pocketop:ssh >>>\nx\n# <<< pocketop:ssh <<<\n";
+        assertEquals("a\n" + ext, HerdrGuestText.withoutAliasBlock("a\n" + HerdrGuestText.BASH_BLOCK + ext));
+        assertEquals("a", HerdrGuestText.withoutAliasBlock("a"));
+    }
 }

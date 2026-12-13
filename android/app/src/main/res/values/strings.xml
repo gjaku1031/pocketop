@@ -799,6 +799,10 @@
     <string name="page_card_connect">Tap to connect</string>
     <string name="page_card_selected">Selected PC</string>
     <string name="page_card_select">Tap to select</string>
+    <string name="ssh_move_title">Connecting to machines is now an extension</string>
+    <string name="ssh_move_body">Connecting to machines by name, the machine chips on the panel and herdr notifications are moving to the “SSH machines” extension. What you use now carries over, and you can add and edit machines on the phone.\n\nYou can also keep things as they are and install it later from the Market.</string>
+    <string name="ssh_move_yes">Move</string>
+    <string name="ssh_move_no">Keep as is</string>
     <string name="page_ok">OK</string>
     <string name="page_cancel">Cancel</string>
     <string name="page_add_pc">Add PC</string>

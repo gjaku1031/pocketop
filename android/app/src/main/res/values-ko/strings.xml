@@ -799,6 +799,10 @@
     <string name="page_card_connect">눌러서 연결</string>
     <string name="page_card_selected">고른 PC</string>
     <string name="page_card_select">눌러서 고르기</string>
+    <string name="ssh_move_title">머신 붙기가 확장으로 나왔어요</string>
+    <string name="ssh_move_body">이름만 쳐서 머신에 붙기, 막대의 머신 칩, herdr 알림이 \'ssh 머신\' 확장으로 옮겨 가요. 지금 쓰는 것은 그대로 이어지고, 머신을 폰에서 더하고 고칠 수 있게 돼요.\n\n옮기지 않아도 지금처럼 쓸 수 있어요. 나중에 마켓에서 깔아도 돼요.</string>
+    <string name="ssh_move_yes">옮기기</string>
+    <string name="ssh_move_no">지금처럼 쓰기</string>
     <string name="page_ok">확인</string>
     <string name="page_cancel">취소</string>
     <string name="page_add_pc">PC 추가</string>

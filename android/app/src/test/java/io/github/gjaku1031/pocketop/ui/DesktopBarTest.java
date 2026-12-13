@@ -35,7 +35,7 @@ class DesktopBarTest {
         DesktopBar.PanelOps m = DesktopBar.panel(FAKE, MachineDetail.W,
                 p -> MachineDetail.render(p, 0, 0, target, MachineStats.parse(MachineStatsTest.SAMPLE), false, 1796469000000L), 1796469000000L);
         return new JSONObject(DesktopBar.json(FAKE, target, false, machine, usage, "12.06 17:13 (일)",
-                new DesktopBar.PanelOps[]{null, m, null}, 5));
+                new DesktopBar.PanelOps[]{DesktopBar.panel(FAKE, ConnectDetail.W, p -> ConnectDetail.render(p, 0, 0, List.of(), 0, 0), 0), m, null}, 5));
     }
 
     private static List<String> ids(JSONObject o) throws Exception {
@@ -141,7 +141,7 @@ class DesktopBarTest {
         assertEquals("#1e1e2e", ops.getJSONArray(1).getString(6));
         assertEquals("[\"s\",0,0,360," + PaintOps.n((float) p.getDouble("h")) + ",12,1.5,\"#45475a\"]", ops.getJSONArray(2).toString());
         assertTrue(texts(ops).containsAll(List.of("dev", "CPU", "메모리")));
-        assertFalse(bar("dev", null, null).getJSONObject("panels").has("connect"), "그린 것이 없으면 그 창은 싣지 않는다");
+        assertFalse(bar("dev", null, null).getJSONObject("panels").has("usage"), "그린 것이 없으면 그 창은 싣지 않는다");
     }
 
     @Test
