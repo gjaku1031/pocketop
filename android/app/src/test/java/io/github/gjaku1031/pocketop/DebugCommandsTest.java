@@ -93,7 +93,8 @@ class DebugCommandsTest {
         debug.attach("page", DebugWords.page(p -> { did.add("page " + p); return "가짜 페이지"; }));
         debug.attach("capture", DebugWords.capture(() -> did.add("capture keyboard"), () -> did.add("capture mouse"), () -> "가짜 잡기"));
         debug.attach("monitor", DebugWords.monitor(() -> { did.add("monitor"); return "앞: 데스크탑"; },
-                t -> { did.add("notice " + t); return "가짜 창"; }, () -> { did.add("rates"); return "가짜 목록"; }));
+                t -> { did.add("notice " + t); return "가짜 창"; }, () -> { did.add("rates"); return "가짜 목록"; },
+                () -> { did.add("help"); return "가짜 안내"; }));
         debug.attach("desktop-bar", c -> { did.add("desktop-bar " + c); return "데스크탑 막대"; });
         debug.attach("clip", c -> { did.add("clip " + c); return "표시"; });
         debug.attach("camera", DebugWords.camera(n -> { did.add("camera use" + n); return "카메라: 1"; }, () -> { did.add("camera status"); return "카메라: 꺼짐"; }));
@@ -303,9 +304,15 @@ class DebugCommandsTest {
     void monitor_rates_는_주사율_목록_창() {
         assertEquals("gui monitor → 가짜 목록", debug.run("gui", "monitor rates"));
         assertEquals(List.of("rates"), did);
-        assertEquals("gui monitor → 쓰는 법: monitor | monitor notice [글] | monitor rates", debug.run("gui", "monitor rates x"),
+        assertEquals("gui monitor → 쓰는 법: monitor | monitor notice [글] | monitor rates | monitor help", debug.run("gui", "monitor rates x"),
                 "뒤에 글이 더 붙으면 쓰는 법");
-        assertEquals("gui monitor → 쓰는 법: monitor | monitor notice [글] | monitor rates", debug.run("gui", "monitor what"));
+        assertEquals("gui monitor → 쓰는 법: monitor | monitor notice [글] | monitor rates | monitor help", debug.run("gui", "monitor what"));
+    }
+
+    @Test
+    void monitor_help_는_케이블_안내_창() {
+        assertEquals("gui monitor → 가짜 안내", debug.run("gui", "monitor help"));
+        assertEquals(List.of("help"), did);
     }
 
     @Test

@@ -698,6 +698,18 @@
     <string name="monitor_waking">Monitor is waking up</string>
     <string name="monitor_retrying">Trying the monitor again…</string>
     <string name="monitor_show_failed">Couldn’t show anything on the monitor (check the cable)</string>
+
+    <!-- 케이블 안내: 모니터가 안 잡힐 때 확인할 차례 (CableHelp, #143) -->
+    <string name="cable_help">Monitor not showing up?</string>
+    <string name="cable_help_plugged">Something is plugged in, but no monitor shows up</string>
+    <string name="cable_help_video">Check that the cable carries video</string>
+    <string name="cable_help_video_text">Charging cables and USB 2.0 cables don’t work. Even a cable that charges at 100W may not carry video. Look for “video output” or “DP Alt Mode” in the product description.</string>
+    <string name="cable_help_input">Check the monitor’s power and input</string>
+    <string name="cable_help_input_text">The monitor must be on, with its input set to the USB-C or HDMI port you plugged into.</string>
+    <string name="cable_help_replug">Unplug the cable and plug it back in</string>
+    <string name="cable_help_replug_text">If nothing changes, flip the USB-C plug over.</string>
+    <string name="cable_help_other">Try another cable or another monitor</string>
+    <string name="cable_help_other_text">An HDMI monitor needs a USB-C to HDMI adapter that carries video.</string>
     <string name="deck_no_font_file">The font file is missing. Add one with “Import font file” in Settings > Phone terminal</string>
     <string name="deck_quitting">Closing Pocketop…</string>
     <string name="deck_quit_blocked">Busy: %1$s — tap again when it’s done</string>
@@ -1405,6 +1417,7 @@
     <string name="guide_pair_tap_code">Enter the 6-digit code</string>
     <string name="guide_pair_again">Show the notification again</string>
     <string name="guide_desktop_intro">The screen you use on a monitor like a computer (KDE Plasma). Firefox is included.</string>
+    <string name="guide_cable">A monitor needs a USB-C cable that carries video. Look for “video output” or “DP Alt Mode” in the product description. Charging cables don’t work.</string>
     <string name="guide_desktop_ready">The desktop is ready. Plug in a monitor and tap the “Ubuntu desktop” tile on the home screen.</string>
     <string name="guide_desktop_blocked">Without wireless debugging, Android closes the desktop\'s programs.</string>
     <string name="guide_desktop_to_wireless">Go to the wireless debugging step</string>

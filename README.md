@@ -25,6 +25,7 @@ For ssh or game streaming, the phone and your computer have to reach each other.
 
 - Android 11 or later, arm64
 - USB-C display output on the phone, and a monitor
+- A USB-C cable that carries video: look for "video output" or "DP Alt Mode" in the product description, charging cables don't work. For an HDMI monitor, a USB-C to HDMI adapter that carries video
 - A few GB of free storage for Ubuntu and the desktop
 - Wireless debugging for the 120 Hz and frame pacing features
 

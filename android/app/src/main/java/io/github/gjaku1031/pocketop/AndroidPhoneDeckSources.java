@@ -132,6 +132,7 @@ final class AndroidPhoneDeckSources {
                     r.listen(c);
                     return () -> r.unlisten(c);
                 }),
+                new Cable(act, h),
                 // 무선 디버깅 (#499): 타일·개발자 옵션·시스템 어느 쪽이 바꿔도. 쓰기 설정(#18)의 바뀜은 위 설정 원천이 알린다
                 source(() -> DeckSettings.wirelessUse(act) && WirelessDebugging.on(act), c -> {
                     android.database.ContentObserver o = new android.database.ContentObserver(h) {
@@ -161,6 +162,39 @@ final class AndroidPhoneDeckSources {
                     };
                 }),
                 source(market::state, market::watch));
+    }
+
+    /** 꽂힌 것은 보이는데 모니터가 없는지 (#143). 폰 덱이 보이는 동안만 센다 */
+    private static final class Cable implements Source<Boolean> {
+        private final DeckActivity act;
+        private final MonitorShow.Timer timer;
+        /** 안 보이는 동안에는 null */
+        private CableHelp help;
+
+        Cable(DeckActivity act, Handler h) {
+            this.act = act;
+            timer = new MonitorShow.Timer() {
+                @Override public void post(Runnable r, long ms) { h.postDelayed(r, ms); }
+                @Override public void remove(Runnable r) { h.removeCallbacks(r); }
+            };
+        }
+
+        @Override public Boolean read() { return help != null && help.late(); }
+
+        @Override public Runnable watch(Runnable changed) {
+            io.github.gjaku1031.pocketop.pacesetter.Monitor m = MonitorFeed.of(act).monitor();
+            CableHelp now = help = new CableHelp(timer, changed);
+            boolean[] plugged = {false};
+            Runnable look = () -> now.seen(m.connected(), plugged[0]);
+            Runnable unplug = UsbPlug.watch(act, p -> { plugged[0] = p; look.run(); });
+            m.listen(look);
+            return () -> {
+                unplug.run();
+                m.unlisten(look);
+                now.stop();
+                help = null;
+            };
+        }
     }
 
     /** 설치의 진행은 받는 바이트와 로그 줄마다 온다: 반 초에 한 번만 */

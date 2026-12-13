@@ -70,6 +70,11 @@ class PhoneDeck implements TileGrid.Listener {
     private final FrameLayout popup;
     private final TextView popupText, popupTitle;
     private final MonitorStatusPopup popupRule = new MonitorStatusPopup();
+    /** 케이블 안내 (#143): 페이지 맨 위의 줄, 누르면 뜨는 창, 그 창 맨 위의 '꽂은 것은 보이는데' */
+    private final TextView cableBar, cablePlugged;
+    private final FrameLayout cablePopup;
+    private final TextView cableTitle;
+    private final LinearLayout cableSteps;
     /** 문라이트 페이지 (#229) */
     final MoonlightPage moonPage;
     /** 오른쪽 칸과 머리줄 끝의 위젯 (#42) */
@@ -144,6 +149,13 @@ class PhoneDeck implements TileGrid.Listener {
         head.addView(widgets.top);
         main.addView(head);
 
+        cableBar = SettingsView.text(act, "", 16, TileGrid.TEXT, true);
+        cableBar.setGravity(Gravity.CENTER_VERTICAL);
+        SettingsView.press(act, cableBar, TileGrid.TILE, () -> { showCableHelp(); act.recapture(); });
+        LinearLayout.LayoutParams cableAt = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cableAt.setMargins(28, 6, 28, 6);
+        main.addView(cableBar, cableAt);
+
         pages = new FrameLayout(act);
         main.addView(pages, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -194,6 +206,20 @@ class PhoneDeck implements TileGrid.Listener {
         pickScroll.addView(pickRows);
         pickCard.addView(pickScroll, new LinearLayout.LayoutParams(Math.round(260 * act.getResources().getDisplayMetrics().density), LinearLayout.LayoutParams.WRAP_CONTENT));
         pickPopup = overlay(pickCard, this::closePick);
+        // 케이블 안내 창 (#143): 글이 길어 화면만큼 넓히고, 넘치면 굴린다
+        LinearLayout cableCard = overlayCard("");
+        cableTitle = (TextView) cableCard.getChildAt(0);
+        LinearLayout cableBody = SettingsView.column(act);
+        cablePlugged = SettingsView.text(act, "", 17, TileGrid.WARN, true);
+        cableBody.addView(cablePlugged, SettingsView.gap(act));
+        cableSteps = SettingsView.column(act);
+        cableBody.addView(cableSteps);
+        ScrollView cableScroll = new ScrollView(act);
+        cableScroll.setFocusable(false);
+        cableScroll.addView(cableBody);
+        android.util.DisplayMetrics dm = act.getResources().getDisplayMetrics();
+        cableCard.addView(cableScroll, new LinearLayout.LayoutParams(Math.round(Math.min(520 * dm.density, dm.widthPixels * 0.8f)), LinearLayout.LayoutParams.WRAP_CONTENT));
+        cablePopup = overlay(cableCard, this::closeCableHelp);
         // 모니터 상태 창 (#464 결정 9): 폰 덱 전체를 흐리게 덮고 가운데 카드. 바깥(흐린 곳)을 누르면 닫힌다 (#474: 안내 글 없이)
         LinearLayout card = overlayCard(MonitorSummary.title());
         popupTitle = (TextView) card.getChildAt(0);
@@ -287,6 +313,7 @@ class PhoneDeck implements TileGrid.Listener {
         if (p == Page.MOONLIGHT) moonPage.shown();
         settingsView.view.setVisibility(p == Page.SETTINGS ? View.VISIBLE : View.GONE);
         if (p != Page.SETTINGS) hidePick();
+        if (!CableHelp.on(p)) cablePopup.setVisibility(View.GONE);
         licensesScroll.setVisibility(p == Page.LICENSES ? View.VISIBLE : View.GONE);
         if (p == Page.LICENSES) buildLicenses();
         licenseScroll.setVisibility(p == Page.LICENSE ? View.VISIBLE : View.GONE);
@@ -308,9 +335,10 @@ class PhoneDeck implements TileGrid.Listener {
         if (to != null) show(to);
     }
 
-    /** 뒤로 키: 모니터 상태 창·고르기 창이 떠 있으면 창부터 닫는다 */
+    /** 뒤로 키: 모니터 상태 창·케이블 안내 창·고르기 창이 떠 있으면 창부터 닫는다 */
     boolean onBackKey() {
         if (popup.getVisibility() == View.VISIBLE) { closePopup(); return true; }
+        if (cablePopup.getVisibility() == View.VISIBLE) { closeCableHelp(); return true; }
         if (pickPopup.getVisibility() == View.VISIBLE) { closePick(); return true; }
         if (tiles.back() == null) return false;
         back();
@@ -321,6 +349,40 @@ class PhoneDeck implements TileGrid.Listener {
     private void closePopup() {
         popupRule.dismissed();
         popup.setVisibility(View.GONE);
+        act.recapture();
+    }
+
+    // ================= 케이블 안내 (#143) =================
+    /** 확인할 차례를 보이는 창을 띄운다. 모니터가 잡히면 {@link #drawCableHelp} 가 닫는다. 답은 디버그 {@code gui "monitor help"} 의 것 */
+    @NotShown("디버그 인텐트의 답")
+    private String showCableHelp() {
+        MonitorSummary m = gather.monitor();
+        if (m.connected()) return "모니터가 있어 케이블 안내를 띄우지 않음";
+        cableTitle.setText(Texts.get(R.string.cable_help));
+        cablePlugged.setText(Texts.get(R.string.cable_help_plugged));
+        cableSteps.removeAllViews();
+        int n = 0;
+        for (CableHelp.Step s : CableHelp.steps()) {
+            TextView t = SettingsView.text(act, ++n + ". " + s.title(), 17, TileGrid.TEXT, true);
+            t.setPadding(0, 18, 0, 4);
+            cableSteps.addView(t);
+            cableSteps.addView(SettingsView.text(act, s.text(), 16, TileGrid.TEXT, false));
+        }
+        cablePopup.setVisibility(View.VISIBLE);
+        drawCableHelp(m);
+        return "케이블 안내: 꽂힌 것이 보임=" + m.plugged();
+    }
+
+    private void drawCableHelp(MonitorSummary m) {
+        String bar = CableHelp.bar(tiles.page(), m);
+        cableBar.setVisibility(bar == null ? View.GONE : View.VISIBLE);
+        if (bar != null) cableBar.setText(bar);
+        cablePlugged.setVisibility(m.plugged() ? View.VISIBLE : View.GONE);
+        if (m.connected()) cablePopup.setVisibility(View.GONE);
+    }
+
+    private void closeCableHelp() {
+        cablePopup.setVisibility(View.GONE);
         act.recapture();
     }
 
@@ -427,7 +489,7 @@ class PhoneDeck implements TileGrid.Listener {
                     + " past=" + gather.state().notices.rows();
         });
         d.attach("monitor", DebugWords.monitor(() -> act.presentation == null ? "모니터 화면 없음" : act.presentation.state(),
-                this::showMonitorNotice, this::showRates));
+                this::showMonitorNotice, this::showRates, this::showCableHelp));
     }
 
     /** 붙인 낱말을 뗀다 (Activity 가 떠날 때) */
@@ -459,6 +521,7 @@ class PhoneDeck implements TileGrid.Listener {
         for (TileGrid g : new TileGrid[]{home, desktop, mic, camera}) g.setWide(!s.side);
         drawn.draw(s);
         noticeClear.setVisibility(tiles.page() == Page.NOTICES && !s.notices.past().isEmpty() ? View.VISIBLE : View.GONE);
+        drawCableHelp(s.monitor);
         RateWindow.View v = rates.changed(s.monitor);
         if (v != null) buildRates(v);
         apply(popupRule.changed(s.monitor.problem()));   // 규칙이 같은 글은 거른다 (디버그로 띄운 창은 문제가 없으면 다음 그리기에 닫힌다, 예전처럼)
@@ -664,6 +727,7 @@ class PhoneDeck implements TileGrid.Listener {
                 break;
             case GUIDE: act.showGuide(); break;
             case RATES: showRates(); break;
+            case CABLE_HELP: showCableHelp(); break;
             case REFRESH: nowOrLater(r, SettingsUbuntu.REFRESH, null); break;
             case FILE: act.pickFile(p.command()); break;
             case BACKUP: if (free()) act.pickBackup(false); break;

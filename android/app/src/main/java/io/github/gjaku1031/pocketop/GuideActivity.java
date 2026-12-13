@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -29,6 +30,8 @@ import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.media.MediaPermission;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;
 import io.github.gjaku1031.pocketop.notice.PhoneModal;
+import io.github.gjaku1031.pocketop.pacesetter.Monitor;
+import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant;
@@ -86,6 +89,11 @@ public class GuideActivity extends Activity {
     private String otherDrawn;
     private Runnable unwatch;
     private PhoneModal modal;
+    /** 데스크탑 단계의 케이블 글 (#143). 다른 단계면 null */
+    private TextView cable;
+    private Monitor monitor;
+    /** 모니터를 꽂으면 그 자리에서 사라진다. 줄 하나만 바꾼다: 통째로 다시 그리면 누르던 단추가 사라진다 */
+    private final Runnable monitorLook = () -> { if (cable != null) cable.setVisibility(monitor.connected() ? View.GONE : View.VISIBLE); };
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable redraw = this::progressed;
@@ -106,6 +114,7 @@ public class GuideActivity extends Activity {
         again = !guide.pending();
         now = again ? guide.steps().get(0) : guide.step();
         desk = ((DeckApp) getApplication()).market();
+        monitor = MonitorFeed.of(this).monitor();
         modal = new PhoneModal(this, AndroidNotices.of(this));
         if (now == Guide.Step.EXTENSIONS) desk.opened();
         Log.i(DeckActivity.TAG, "설치 가이드: " + now + (again ? " (다시 보기)" : ""));
@@ -115,6 +124,7 @@ public class GuideActivity extends Activity {
         super.onStart();
         installer.addListener(installing);
         SettingEffects.of(this).addObserver(settings);
+        monitor.listen(monitorLook);
         unwatch = desk.watch(() -> { main.removeCallbacks(marketLook); main.post(marketLook); });
         askHere();
     }
@@ -127,6 +137,7 @@ public class GuideActivity extends Activity {
         main.removeCallbacks(marketLook);
         modal.stop();
         SettingEffects.of(this).removeObserver(settings);
+        monitor.unlisten(monitorLook);
         super.onStop();
     }
 
@@ -189,6 +200,7 @@ public class GuideActivity extends Activity {
         page.buttons().removeAllViews();
         doing = null;
         bar = null;
+        cable = null;
         main.removeCallbacks(lookAgain);
         List<Guide.Step> steps = guide.steps();
         page.title().setText(Texts.get(R.string.guide_title, steps.indexOf(now) + 1, steps.size(), title(now)));
@@ -470,6 +482,9 @@ public class GuideActivity extends Activity {
     private void desktop() {
         DesktopStep look = desktopLook();
         para(Texts.get(R.string.guide_desktop_intro));
+        cable = views.para(Texts.get(R.string.guide_cable));
+        body(cable);
+        monitorLook.run();
         switch (look) {
             case WORKING: working(); return;
             case READY:
@@ -582,7 +597,7 @@ public class GuideActivity extends Activity {
 
     private static GuideViews.Line line(int text, int tap) { return new GuideViews.Line(Texts.get(text), Texts.get(tap)); }
 
-    private void body(android.view.View v) { page.body().addView(v); }
+    private void body(View v) { page.body().addView(v); }
 
     private void warn(String s) { body(views.text(s, 15, Theme.YELLOW, true)); }
 

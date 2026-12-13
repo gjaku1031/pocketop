@@ -94,6 +94,7 @@ adb logcat -d -s Deck | grep -F ' → ' | tail -1
 | 명령 | 하는 일 |
 |---|---|
 | `gui "monitor"` | 모니터에 무엇이 떠 있는지 한 줄 |
+| `gui "monitor help"` | 폰에 케이블 안내 창을 띄운다 (모니터가 없을 때만) |
 | `gui "page home"` | 그 페이지로 가서 그린 타일을 칸 차례로. 홈의 빈칸은 `(빈칸)`, 알림 타일의 강조색과 배지는 `강조·배지 3` |
 | `gui "page market"` | 마켓을 열고 답한다: 칸, 확장마다 `id\|상태\|할 수 있는 일\|까닭`, 하는 일, 묻고 있는 것, 지난 결과. 목록을 받는 중이면 앞서 받아 둔 것이니 조금 뒤 한 번 더 부른다 |
 | `gui "guest status"` | 우분투가 어디까지 깔렸는지. `guest reinstall` 은 홈을 두고 다시 깐다. **`reinstall wipe` 는 홈까지 지운다**. `guest free 100` 은 남은 자리가 100 MB 인 척한다 (`guest free off` 나 앱이 다시 뜰 때까지) |

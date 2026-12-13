@@ -49,11 +49,12 @@ class PhoneDeckGatherTest {
     private final Fake<List<io.github.gjaku1031.pocketop.camera.CameraList.Entry>> cams = new Fake<>(List.of());
     private final Fake<PhoneDeckGather.Display> display = new Fake<>(null);
     private final Fake<Double> hz = new Fake<>(0.0);
+    private final Fake<Boolean> cable = new Fake<>(false);
     private final Fake<Boolean> wireless = new Fake<>(true);
     private final Fake<NoticeBoard> notices = new Fake<>(NoticeBoard.NONE);
     private final Fake<SettingsPage.Values> settingsPage = new Fake<>(SettingsPage.Values.NONE);
     private final Fake<io.github.gjaku1031.pocketop.extension.MarketDesk.State> market = new Fake<>(io.github.gjaku1031.pocketop.extension.MarketDesk.State.NONE);
-    private final List<Fake<?>> all = List.of(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, hz, wireless, notices, settingsPage, market);
+    private final List<Fake<?>> all = List.of(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, hz, cable, wireless, notices, settingsPage, market);
 
     private PhoneDeckTiles.Page page = PhoneDeckTiles.Page.HOME;
     /** 메인 스레드로 넘긴 일 (시험이 돌린다) */
@@ -62,7 +63,7 @@ class PhoneDeckGatherTest {
 
     private PhoneDeckGather gather() {
         PhoneDeckGather.Sources s = new PhoneDeckGather.Sources(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings,
-                audio, mics, cams, display, hz, wireless, notices, settingsPage, market);
+                audio, mics, cams, display, hz, cable, wireless, notices, settingsPage, market);
         return new PhoneDeckGather(s, () -> page, posted::add);
     }
 
@@ -186,6 +187,18 @@ class PhoneDeckGatherTest {
         g.monitorProblem(null);
         assertEquals(new MonitorSummary("DELL S2725DC", 2560, 1440, 119.998, List.of(60, 120), 60, null), g.monitor());
         assertEquals(g.monitor(), g.state().monitor, "묶음과 같은 요약 (주사율 창도 묶음을 거친다)");
+    }
+
+    @Test void 꽂힌_것이_보인다는_값은_모니터가_없을_때만_담는다() {
+        PhoneDeckGather g = gather();
+        g.start(() -> changes++);
+        changes = 0;
+        cable.set(true);
+        runMain();
+        assertEquals(1, changes);
+        assertTrue(g.state().monitor.plugged());
+        display.set(new PhoneDeckGather.Display("DELL", 2560, 1440, List.of(60)));
+        assertEquals(false, g.state().monitor.plugged());
     }
 
     @Test void 소리_출력은_원천의_고른_것_지금_나가는_곳_장치() {

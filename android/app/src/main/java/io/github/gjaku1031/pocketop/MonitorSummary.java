@@ -19,8 +19,9 @@ import java.util.TreeSet;
  * @param rates         걸 수 있는 주사율 (지금 해상도의 모드와 그 대체 주사율, 정수 Hz, 오름차순)
  * @param picked        고른 주사율 (설정 {@code monitorHz}, 다음에 꽂을 때 건다). 이 폰에서 고를 수 없으면 0 (능력표)
  * @param problem       모니터 상태 글 ('외부 모니터 없음'·'모니터 깨어나는 중' 등, 모니터 상태 창이 띄우는 것). 문제가 없으면 null
+ * @param plugged       USB-C 에 꽂힌 것은 보이는데 모니터가 한참 없다 ({@link CableHelp#late}, #143). 모니터가 있으면 false
  */
-record MonitorSummary(String name, int width, int height, double hz, List<Integer> rates, int picked, String problem) {
+record MonitorSummary(String name, int width, int height, double hz, List<Integer> rates, int picked, String problem, boolean plugged) {
     /** 주사율 목록 창의 한 줄 (#474): 지금 도는 것이면 current, 고른 것이면 picked (#31) */
     record Rate(int hz, boolean current, boolean picked) {
         String text() { return hz + "Hz"; }
@@ -34,6 +35,10 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
 
     /** 모니터를 아직 모를 때 (묶음의 기본값) */
     static final MonitorSummary NONE = new MonitorSummary(null, 0, 0, 0, List.of(), 0, null);
+
+    MonitorSummary(String name, int width, int height, double hz, List<Integer> rates, int picked, String problem) {
+        this(name, width, height, hz, rates, picked, problem, false);
+    }
 
     MonitorSummary {
         rates = List.copyOf(rates);

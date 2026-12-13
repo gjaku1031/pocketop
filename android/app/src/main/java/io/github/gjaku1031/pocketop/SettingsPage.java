@@ -97,7 +97,7 @@ final class SettingsPage {
 
     private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", REPORT = "report", UPDATE = "update", SKIP = "skip", EXTENSION_ADD = "extension_add",
             WIRELESS = "wireless", PAIR = "pair", PERMISSIONS = "permissions", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
-            PACER_STATE = "pacesetter_state", TERMINAL_NOTE = "terminal_note", MONITOR_STATE = "monitor_state", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution",
+            PACER_STATE = "pacesetter_state", TERMINAL_NOTE = "terminal_note", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution",
             /** 파일을 골라 부르는 줄: 줄의 이름이 곧 명령이다 */
             FONT_FILE = "font_import", THEME_FILE = "theme_import";
     /** 파일을 하나 골라 부르는 명령들 */
@@ -161,6 +161,7 @@ final class SettingsPage {
         MonitorSummary m = v.monitor;
         Connection c = v.connection;
         if (m.problem() != null) out.add(new Row(MONITOR_STATE, Kind.PROBLEM, Texts.get(R.string.monitor_state), m.problem(), null, false));
+        if (!m.connected()) out.add(new Row(CABLE_HELP, Kind.OPEN, Texts.get(R.string.cable_help), null, m.plugged() ? Texts.get(R.string.cable_help_plugged) : null, false));
         out.add(new Row(MONITOR_NAME, Kind.INFO, Texts.get(R.string.monitor_name), m.connected() ? m.name() : Texts.get(R.string.monitor_not_connected), null, false));
         if (m.connected()) {
             out.add(new Row(MONITOR_RESOLUTION, Kind.INFO, Texts.get(R.string.monitor_resolution), m.resolution(), null, false));
@@ -275,7 +276,7 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, WIDGETS, SKIP, EXTENSION_ADD, WIRELESS, PERMISSIONS, GUIDE, UNBLOCK, /** 주사율 창 */ RATES, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, WIDGETS, SKIP, EXTENSION_ADD, WIRELESS, PERMISSIONS, GUIDE, UNBLOCK, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -287,6 +288,7 @@ final class SettingsPage {
         switch (r.id) {
             case UPDATE: return Press.command(UPDATE_COMMAND, Map.of());
             case DeckSettings.MONITOR_HZ: return Press.of(Press.What.RATES);
+            case CABLE_HELP: return Press.of(Press.What.CABLE_HELP);
             case EXPORT: return Press.command("log_export", Map.of());
             case DeckSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
             case LICENSES: return Press.of(Press.What.LICENSES);

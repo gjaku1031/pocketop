@@ -40,6 +40,7 @@ DisplayManager ─┐
 ```
 
 - "모니터가 꽂혔나, 기준 화면이 모니터인가" 는 `pacesetter/Monitor` 한 곳만 판단한다. 다른 곳에서 화면 목록을 따로 묻지 않는다.
+- **케이블 안내** (`CableHelp`): 안드로이드는 케이블의 종류도 영상이 되는지도 알려 주지 않는다. 그래서 판정하지 않고, 외부 화면이 없으면 모니터를 쓰는 화면(데스크탑·게임 스트리밍 페이지, 설정의 모니터 묶음)에 확인할 차례를 둔다. USB-C 에 꽂힌 것이 보이는지(`UsbPlug`)는 충전기와 가르지 못해 글만 바꾸고 창이나 알림을 스스로 띄우지 않는다.
 - **기준 화면 걸기** (`MonitorPacesetter` → `PacesetterFlow` → `GuestAdb`): 게스트의 adb 가 이 폰의 무선 디버깅에 붙어 `sfdo force-pacesetter` 를 부른다. 모니터가 빠지면 푼다 ([ADR-0025](adr/0025-monitor-pacesetter-guest-adb.md)).
 - **도는 주사율** (`ActualRefresh`): 모니터가 실제로 도는 Hz 는 이 값 하나다. `Display` 가 말하는 값은 틀릴 수 있다 ([F-39](FINDINGS.md#f-39)). 기준 화면이 모니터일 때 잰 박자가 모드나 SF 가 확인한 주사율과 1% 안이면 그 박자를 쓴다. 스트리밍 요청, 게스트 KWin, 지연 기록이 모두 이것을 본다.
 - **메모리 정리** (`memory/MemoryKeeper`): 모니터가 꽂히고 10초 뒤, 그 뒤 30분마다 셸 권한으로 `am kill-all` 을 한 번 부른다. 쉬는 앱만 내린다. 데스크탑이 쉬는 앱으로 보이지 않게, 화면 없이 되살아난 세션 서비스는 `:wayland` 를 묶어 둔다 (`gui/CompositorHold`, [F-150](FINDINGS.md#f-150)).

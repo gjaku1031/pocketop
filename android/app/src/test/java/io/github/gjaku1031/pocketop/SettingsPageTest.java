@@ -145,18 +145,29 @@ class SettingsPageTest {
 
     @Test void 모니터가_없어도_모니터_묶음은_멀쩡하다() {
         Values v = values(Map.of(), false, false, PAIRED);
-        assertEquals(List.of("monitor_name", DeckSettings.PACESETTER, "pacesetter_again", DeckSettings.MONITOR_NOTICES), monitorRows(v));
+        assertEquals(List.of("cable_help", "monitor_name", DeckSettings.PACESETTER, "pacesetter_again", DeckSettings.MONITOR_NOTICES), monitorRows(v));
         assertEquals("연결된 모니터 없음", row("monitor_name", v).value());
+    }
+
+    @Test void 모니터가_없을_때만_케이블_안내_줄이_있다() {
+        Values v = values(Map.of(), false, false, PAIRED);
+        Row r = row("cable_help", v);
+        assertEquals("모니터가 안 보여요?", r.label());
+        assertEquals(null, r.sub());
+        assertEquals(SettingsPage.Press.What.CABLE_HELP, SettingsPage.press(r).what());
+        Row plugged = row("cable_help", v.monitor(new MonitorSummary(null, 0, 0, 0, List.of(), 120, null, true)));
+        assertEquals("꽂은 것은 보이는데 모니터가 안 보여요", plugged.sub());
+        assertEquals(null, row("cable_help", v.monitor(dell(120, 120))));
     }
 
     @Test void 기준_화면의_지금은_켜고_끄는_줄이_없거나_다시_걸_수_없어도_보인다() {
         Values notUsed = values(Map.of(DeckSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(false, Pairing.PAIRED, List.of(), PacesetterStatus.NOT_USED));
-        assertEquals(List.of("monitor_name", "pacesetter_state", DeckSettings.MONITOR_NOTICES), monitorRows(notUsed));
+        assertEquals(List.of("cable_help", "monitor_name", "pacesetter_state", DeckSettings.MONITOR_NOTICES), monitorRows(notUsed));
         assertTrue(row("pacesetter_state", notUsed).sub().contains("무선 디버깅 쓰기"), "무엇을 하면 되는지");
         Values notPaired = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.NONE, List.of(), PacesetterStatus.NOT_PAIRED));
-        assertEquals(List.of("monitor_name", DeckSettings.PACESETTER, "pacesetter_state", DeckSettings.MONITOR_NOTICES), monitorRows(notPaired));
+        assertEquals(List.of("cable_help", "monitor_name", DeckSettings.PACESETTER, "pacesetter_state", DeckSettings.MONITOR_NOTICES), monitorRows(notPaired));
         Values off = values(Map.of(DeckSettings.PACESETTER, "off"), false, false, PAIRED);
-        assertEquals(List.of("monitor_name", DeckSettings.PACESETTER, DeckSettings.MONITOR_NOTICES), monitorRows(off), "끈 것은 스위치가 말한다");
+        assertEquals(List.of("cable_help", "monitor_name", DeckSettings.PACESETTER, DeckSettings.MONITOR_NOTICES), monitorRows(off), "끈 것은 스위치가 말한다");
     }
 
     @Test void 한_줄은_한_묶음에만_있다() {

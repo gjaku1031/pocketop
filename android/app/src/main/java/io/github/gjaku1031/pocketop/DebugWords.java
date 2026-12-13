@@ -359,17 +359,18 @@ final class DebugWords {
 
     /**
      * 모니터 화면 한 줄 (#337 폰 관문). monitor notice [글] = 폰 덱의 모니터 상태 창을 그 글로 (#464, 빈 글이면 '외부 모니터 없음'),
-     * monitor rates = 폰 덱의 주사율 목록 창 (#474)
+     * monitor rates = 폰 덱의 주사율 목록 창 (#474), monitor help = 폰 덱의 케이블 안내 창 (#143)
      */
-    static Word monitor(Supplier<String> state, Function<String, String> notice, Supplier<String> rates) {
+    static Word monitor(Supplier<String> state, Function<String, String> notice, Supplier<String> rates, Supplier<String> help) {
         return rest -> {
             String[] a = rest.split("\\s+");
             if (a.length == 1 && a[0].equals("rates")) return rates.get();
+            if (a.length == 1 && a[0].equals("help")) return help.get();
             if (a[0].equals("notice")) {
                 String t = afterFirst(rest);
                 return notice.apply(t.isEmpty() ? "외부 모니터 없음" : t);
             }
-            return rest.isEmpty() ? state.get() : "쓰는 법: monitor | monitor notice [글] | monitor rates";
+            return rest.isEmpty() ? state.get() : "쓰는 법: monitor | monitor notice [글] | monitor rates | monitor help";
         };
     }
 
