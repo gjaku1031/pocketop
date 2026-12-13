@@ -130,6 +130,13 @@ public final class HomeSlots {
         return new HomeSlots(area, s);
     }
 
+    /** 아주 지운 타일의 자리를 빈칸으로. 나머지는 움직이지 않는다 */
+    public HomeSlots without(String id) {
+        List<String> s = new ArrayList<>(slots);
+        s.replaceAll(x -> x.equals(id) ? "" : x);
+        return new HomeSlots(area, s);
+    }
+
     /** 화면에 보일 칸: 지금 있는 타일의 id, 없으면 빈 글. 마지막 타일까지다: 그 뒤의 빈칸은 한 줄에 몇인지 아는 {@code ui.TileGrid} 가 채운다. ids 는 모두 자리가 있어야 한다 ({@link #with}) */
     public List<String> cells(Collection<String> ids) {
         List<String> out = new ArrayList<>();

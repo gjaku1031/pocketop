@@ -31,6 +31,8 @@ final class ProgramApp implements MonitorApps.Adapter {
 
     @Override public boolean key(KeyRoute.Kind kind, MonitorApps.Key k) { return desktop.key(kind, k); }
 
+    @Override public boolean strike(io.github.gjaku1031.pocketop.favourite.Shortcut s, io.github.gjaku1031.pocketop.input.KeyboardLayout layout) { return desktop.strike(s, layout); }
+
     /** 데스크탑의 adapter 가 같은 컴포지터에 눌러 둔 것을 뗀다 */
     @Override public void releaseInput() { }
 

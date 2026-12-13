@@ -170,6 +170,32 @@ public final class StreamInput {
         pressAgain(held);
     }
 
+    /** 앱이 만든 누름의 장치: 진짜 키보드가 아니다 */
+    private static final int NO_DEVICE = -1;
+
+    /**
+     * 즐겨찾기 타일의 단축키 (#157): 리눅스 키 번호를 차례로 누르고 거꾸로 뗀다. 쥐고 있던 키는 한/영과 같이 잠깐 뗀다.
+     * PC 에 붙어 있지 않거나 PC 로 보낼 수 없는 키면 false
+     */
+    public boolean strike(List<Integer> scans) {
+        if (pc == null) return false;
+        List<int[]> held = liftKeys();
+        int bits = 0;
+        boolean sent = true;
+        for (int scan : scans) {
+            int keyCode = io.github.gjaku1031.pocketop.shellinput.EvdevKeys.keyCode(scan);
+            bits |= modifierBit(keyCode);
+            sent &= engine.sendKey(keyCode, scan, NO_DEVICE, true, bits);
+        }
+        for (int i = scans.size() - 1; i >= 0; i--) {
+            int keyCode = io.github.gjaku1031.pocketop.shellinput.EvdevKeys.keyCode(scans.get(i));
+            bits &= ~modifierBit(keyCode);
+            engine.sendKey(keyCode, scans.get(i), NO_DEVICE, false, bits);
+        }
+        pressAgain(held);
+        return sent;
+    }
+
     // ================= 마우스 =================
     /**
      * Deck 마우스가 모니터의 (x, y) 에 있다 (left·top·width·height 는 영상이 그려진 사각형, 모니터 좌표). PC 로는 보내지 않고

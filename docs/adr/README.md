@@ -51,5 +51,6 @@
 | [0055](0055-agent-extension-requests.md) | Claude 가 청한 확장 일: 물을지는 확장 쪽이, 묻지 않은 일은 알림에 | 채택 |
 | [0056](0056-crash-reports-consent-and-stack-only.md) | 크래시 자동 보고: 사람이 켠 동의, 스택만, 하루 한도 | 채택 |
 | [0057](0057-files-that-stay-after-removal.md) | 확장을 지워도 남는 파일: 따로 선언하고, 엔진은 손대지 않는다 | 채택 |
+| [0058](0058-favourite-tiles-written-on-the-phone.md) | 즐겨찾기 타일: 쓰는 길은 폰의 화면 하나, 할 일은 앱이 알고 우분투의 일은 스크립트 하나 | 채택 |
 
 새 ADR 은 빈 번호 가운데 가장 큰 것 다음을 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.

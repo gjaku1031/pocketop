@@ -77,6 +77,15 @@ final class DesktopApp implements MonitorApps.Adapter {
         return true;
     }
 
+    /** 쥐고 있던 키를 먼저 뗀다: 남은 수식키가 섞이면 다른 단축키가 된다 */
+    @Override public boolean strike(io.github.gjaku1031.pocketop.favourite.Shortcut s, io.github.gjaku1031.pocketop.input.KeyboardLayout layout) {
+        releaseInput();
+        java.util.List<Integer> scans = s.scans(layout);
+        for (int sc : scans) compositor.key(sc, true);
+        for (int i = scans.size() - 1; i >= 0; i--) compositor.key(scans.get(i), false);
+        return true;
+    }
+
     @Override public io.github.gjaku1031.pocketop.gui.GuiClient gui() { return compositor.client(); }
 
     /** 조합 중 글자를 확정하고 데스크탑에 누른 채 남은 키를 뗀다 */

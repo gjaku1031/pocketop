@@ -1848,4 +1848,43 @@
     <string name="extension_unknown">There is no such extension in the list. Check the id with extension_list</string>
     <string name="extension_feature">comes with Pocketop</string>
     <string name="extension_feature_phone">This feature comes with Pocketop and can\'t be changed here. Ask the user to install or remove it in the market on the phone</string>
+
+    <!-- 즐겨찾기 타일 (FavouriteDesk, favourite/) -->
+    <string name="favourite_add">Make a tile</string>
+    <string name="favourite_app">Open an app</string>
+    <string name="favourite_keys">Send a shortcut</string>
+    <string name="favourite_command">Run a command</string>
+    <string name="favourite_pc">Stream a PC</string>
+    <string name="favourite_added">Press and hold to move it. Let go in place to edit it.</string>
+    <string name="favourite_full">The home screen can\'t hold more tiles</string>
+    <string name="favourite_unusable">Couldn\'t make a tile from this</string>
+    <string name="favourite_apps_loading">Getting the apps…</string>
+    <string name="favourite_apps_none">No apps on the desktop yet. Install some in Ubuntu first.</string>
+    <string name="favourite_name">Tile name</string>
+    <string name="favourite_name_hint">Any name</string>
+    <string name="favourite_keys_sub">The tile presses these keys on the monitor. Join them with +. Win is Meta.</string>
+    <string name="favourite_command_sub">Runs in Ubuntu as you. Output isn\'t shown, so use the phone terminal for commands that ask questions.</string>
+    <string name="favourite_edit_name">Change the name</string>
+    <string name="favourite_edit_keys">Change the shortcut</string>
+    <string name="favourite_edit_command">Change the command</string>
+    <string name="favourite_edit_icon">Change the icon</string>
+    <string name="favourite_icon_first">Original icon</string>
+    <string name="favourite_remove">Remove</string>
+    <string name="favourite_opening">Opening</string>
+    <string name="favourite_running">Running</string>
+    <string name="favourite_running_now">Still running</string>
+    <string name="favourite_stop">Stop it</string>
+    <string name="favourite_failed">%1$s: %2$s</string>
+    <string name="favourite_no_ubuntu">No Ubuntu</string>
+    <string name="favourite_desktop_missing">No desktop installed</string>
+    <string name="favourite_no_desktop">The desktop isn\'t up. Turn it on with the Ubuntu desktop tile.</string>
+    <string name="favourite_app_gone">This app is gone from Ubuntu</string>
+    <string name="favourite_app_not_started">Couldn\'t start the app</string>
+    <string name="favourite_app_no_window">Started, but no window yet</string>
+    <string name="favourite_keys_nowhere">Nothing on the monitor to receive it</string>
+    <string name="favourite_command_missing">Command not found</string>
+    <string name="favourite_command_denied">Can\'t run this command</string>
+    <string name="favourite_command_code">Failed (exit code %1$d)</string>
+    <string name="favourite_streaming_off">Game streaming is off</string>
+    <string name="favourite_pc_gone">This PC isn\'t paired</string>
 </resources>

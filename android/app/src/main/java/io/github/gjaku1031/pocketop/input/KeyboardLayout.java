@@ -83,4 +83,25 @@ public enum KeyboardLayout {
 
     /** 자리마다 찍히는 글자: 기본·Shift·AltGr ({@link KeyboardGlyphs}) */
     String[] glyphs() { return KeyboardGlyphs.of(id); }
+
+    /** 글자 표의 자리 차례대로의 리눅스 키 번호 ({@link KeyLocations#SLOTS} 와 같은 차례): 숫자 줄, 글자 줄 셋. 역슬래시의 자리는 표에 없다 */
+    private static int scanAt(int slot) {
+        if (slot == 0) return 41;
+        if (slot <= 12) return slot + 1;
+        if (slot <= 24) return slot + 3;
+        return slot <= 35 ? slot + 5 : slot + 8;
+    }
+
+    /** 이 배열에서 그 글자가 찍히는 자리의 리눅스 키 번호. 수식키 없이 찍히는 것이 먼저고, Shift 로 찍히는 것이 다음이다 (프랑스 배열의 숫자). 없으면 0 */
+    public int scan(char c) {
+        String[] g = glyphs();
+        for (int i = 0; i < 2; i++) {
+            int slot = c == KeyboardGlyphs.NONE || c == KeyboardGlyphs.DEAD ? -1 : g[i].indexOf(c);
+            if (slot >= 0) return scanAt(slot);
+        }
+        return 0;
+    }
+
+    /** 이 배열에서 그 글자는 Shift 를 눌러야 찍힌다 */
+    public boolean shifted(char c) { return glyphs()[0].indexOf(c) < 0 && glyphs()[1].indexOf(c) >= 0; }
 }

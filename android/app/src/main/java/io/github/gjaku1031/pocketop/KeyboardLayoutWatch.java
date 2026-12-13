@@ -96,6 +96,9 @@ final class KeyboardLayoutWatch {
     /** 안드로이드의 배열에서 알아낸 것. 모르면 null */
     KeyboardLayout detected() { return detected; }
 
+    /** 데스크탑에 알린 배열 */
+    KeyboardLayout effective() { return KeyboardLayout.effective(settings.getString(DeckSettings.KEYBOARD_LAYOUT), detected); }
+
     /** 디버그 {@code gui "keyboard"}: 지금 다시 읽고 답한다 */
     @NotShown("디버그 인텐트의 답")
     String describe() {

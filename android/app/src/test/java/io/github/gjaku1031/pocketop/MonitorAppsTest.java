@@ -443,4 +443,37 @@ class MonitorAppsTest {
         if (stream == null) stream = new MoonlightStream(engine, engine, engine.refresh.rate);
         stream.surfaceReady("모니터", null, 2560, 1440);
     }
+
+    // ================= 즐겨찾기의 단축키 (#157) =================
+    private static final io.github.gjaku1031.pocketop.favourite.Shortcut KEYS = io.github.gjaku1031.pocketop.favourite.Shortcut.parse("Ctrl+Z");
+
+    @Test
+    void 단축키는_데스크탑의_배열로_치고_쥐고_있던_키를_먼저_뗀다() {
+        apps.key(KeyRoute.Kind.GUI, guiKey(56, true));
+        log.clear();
+
+        assertTrue(apps.strike(KEYS, io.github.gjaku1031.pocketop.input.KeyboardLayout.DE));
+
+        assertEquals(List.of("gui key 56 ↑", "gui key 29 ↓", "gui key 21 ↓", "gui key 21 ↑", "gui key 29 ↑"), log);
+    }
+
+    @Test
+    void 모니터에_안내가_떠_있으면_단축키를_보내지_않는다() {
+        compositor.up = false;
+        compositor.gaveUp = true;
+        assertFalse(apps.strike(KEYS, io.github.gjaku1031.pocketop.input.KeyboardLayout.US));
+        assertEquals(List.of(), log);
+    }
+
+    @Test
+    void 스트리밍이_앞이면_단축키는_PC_로_간다() {
+        stream();
+        apps.open(MonitorApp.MOONLIGHT);
+        assertFalse(apps.strike(KEYS, io.github.gjaku1031.pocketop.input.KeyboardLayout.DE), "아직 영상이 오지 않는다");
+        engine.events.started();
+        engine.log.clear();
+        assertTrue(apps.strike(KEYS, io.github.gjaku1031.pocketop.input.KeyboardLayout.DE));
+        // KEYCODE_CTRL_LEFT 113, KEYCODE_Z 54: PC 로는 글자를 보낸다
+        assertEquals(List.of("key 113 ↓ mod=2", "key 54 ↓ mod=2", "key 54 ↑ mod=2", "key 113 ↑"), engine.log);
+    }
 }

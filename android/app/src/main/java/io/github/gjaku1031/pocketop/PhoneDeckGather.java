@@ -2,6 +2,8 @@ package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.camera.CameraList;
 import io.github.gjaku1031.pocketop.extension.MarketDesk;
+import io.github.gjaku1031.pocketop.favourite.FavouriteRuns;
+import io.github.gjaku1031.pocketop.favourite.Favourites;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.MicChoice;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
@@ -73,16 +75,21 @@ final class PhoneDeckGather {
     /** 확장이 붙인 홈 타일 (#40), 그 가운데 방금 뜨지 못한 것, 확장이 더한 설정 항목 */
     record Extensions(List<io.github.gjaku1031.pocketop.extension.ExtensionTile> tiles, java.util.Set<String> failed, List<io.github.gjaku1031.pocketop.extension.ExtensionSettings.Shown> settings) { }
 
+    /** 즐겨찾기 타일 (#157): 목록, 누른 뒤의 일, 페어링한 PC (게임 스트리밍이 꺼졌으면 null) */
+    record Mine(Favourites list, FavouriteRuns.State runs, java.util.Set<String> pcs) {
+        static final Mine NONE = new Mine(Favourites.of(""), FavouriteRuns.State.NONE, null);
+    }
+
     /** 원천 전부 */
     record Sources(Source<Boolean> mcpWaiting, Source<Guest> guest, Source<Pacer> pacer, Source<Capture> capture,
                    Source<Moonlight> moonlight, Source<MediaInUse.Snapshot> media,
                    /* 머리줄 module 의 잠깐 알림·진행 글: 값은 그리는 쪽이 머리줄 module 에서 읽는다, 바뀜만 */ Source<?> toasts,
                    Source<MonitorApp> app, /* 데스크탑이 뜨지 않는다 (#114) */ Source<Boolean> desktopFailed, Source<Settings> settings, Source<Audio> audio,
                    Source<List<MicChoice.Entry>> mics, Source<List<CameraList.Entry>> cams,
-                   Source<Display> display, /* 도는 주사율 (#270) */ Source<Double> refreshHz, /* 꽂힌 것은 보이는데 모니터가 없다 (#143) */ Source<Boolean> cable, Source<Boolean> wireless, /* Deck 알림 (#16) */ Source<NoticeBoard> notices, Source<Extensions> extensions,
+                   Source<Display> display, /* 도는 주사율 (#270) */ Source<Double> refreshHz, /* 꽂힌 것은 보이는데 모니터가 없다 (#143) */ Source<Boolean> cable, Source<Boolean> wireless, /* Deck 알림 (#16) */ Source<NoticeBoard> notices, Source<Extensions> extensions, Source<Mine> mine,
                    /* 설정 페이지가 보일 때만 읽는다 (#15) */ Source<SettingsPage.Values> settingsPage, Source<MarketDesk.State> market) {
         List<Source<?>> all() {
-            return List.of(mcpWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, refreshHz, cable, wireless, notices, extensions, settingsPage, market);
+            return List.of(mcpWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, refreshHz, cable, wireless, notices, extensions, mine, settingsPage, market);
         }
     }
 
@@ -191,6 +198,7 @@ final class PhoneDeckGather {
                 .desktopTiles(settings.desktopTiles())
                 .notices(src.notices.read())
                 .market(src.market.read())
+                .mine(src.mine.read())
                 .extensions(extensions.tiles(), extensions.failed(), extensions.settings())
                 .settings(p == PhoneDeckTiles.Page.SETTINGS ? src.settingsPage.read().monitor(monitor).extensions(extensions.settings()) : null);
         for (PhoneDeckState.Output o : audio.outputs()) b.output(o.key, o.label);

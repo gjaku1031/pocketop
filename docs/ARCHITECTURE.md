@@ -207,6 +207,19 @@ DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets
 - 확장이 선언한 위젯은 `extension/Declared` 가 읽어 쥔 목록에서 온다 (`DeclaredWidgets` 가 엔진의 꼴로 옮긴다). 깔린 확장의 타일·위젯처럼 앱이 그리는 것은 모두 이 목록에서 읽는다.
 - 켜고 끄고 차례를 바꾸는 화면은 설정 › 모양 › 위젯 배치다 (`WidgetPage`, 보일 것은 `WidgetPlaces`). 멈춘 위젯의 까닭과 다시 해 보기도 거기 있다.
 
+**즐겨찾기 타일** (`favourite/`, [ADR-0058](adr/0058-favourite-tiles-written-on-the-phone.md)): 쓰는 사람이 홈의 빈칸에 만든 타일.
+
+```
+빈칸 누름·제자리에 놓음 (TileGrid.Adder · Mover.onStay) ─▶ FavouriteDesk ─▶ DeckSettings.FAVOURITES (Favourites) + HomeSlots
+타일 누름 ─▶ FavouriteDesk ─┬ 단축키 ─▶ MonitorApps.strike ─▶ 앞의 모니터 앱 (DesktopApp · ProgramApp · MoonlightApp)
+                            ├ PC ─▶ MoonlightStream.select
+                            └ 앱 · 명령 ─▶ FavouriteRuns (도는 중, 안 된 까닭) ─▶ AndroidFavouritePort ─▶ 게스트 pocketop-favourite.py
+```
+
+- 목록을 쓰는 자리는 `FavouriteDesk` 하나로 둔다. 다른 길(MCP, 확장, 디버그)을 더하지 않는다: 명령을 담은 값이다.
+- `FavouriteRuns` 는 `DeckApp` 이 쥔다. 폰 덱이 다시 세워져도 도는 중과 까닭이 남는다.
+- 시험은 `tools/rootfs/favourite-test.py` (가짜 KWin 으로).
+
 **확장 엔진** (`/usr/local/lib/deck/ext_engine.py`, [규격](extension-spec.md) 5장, [ADR-0036](adr/0036-extension-engine-records-and-apt.md)): 확장을 깔고 지우는 일 가운데 우분투 안에서 하는 것. 하기 전에 기록부터 써서(`~/.local/state/pocketop/engine/`) 어디서 끊겨도 `recover` 가 되돌리거나 끝낸다. 업데이트와 여럿을 한 번에 까는 일은 `commit.json` 을 쓰는 순간이 경계다: 그 전이면 모두 하기 전으로, 뒤면 끝까지 ([ADR-0046](adr/0046-extension-update-commit-and-services.md)). 누구 것인지 확실하지 않은 파일(패키지의 파일, 설치 뒤 바뀐 파일, 링크 너머)은 지우지 않고 답에 알린다. 답은 JSON 한 줄이고 사람에게 보일 글은 없다. 시험은 `tools/rootfs/ext-engine-test.sh` (버리는 우분투 컨테이너에서 진짜 apt 로).
 
 **확장 설치와 업데이트** (`extension/`, [ADR-0041](adr/0041-extension-model-one-consent-gate.md)): 묶음을 검사하고, 함께 깔 것을 고르고, 사람에게 묻고, 허용받은 것만 엔진에 넘긴다.

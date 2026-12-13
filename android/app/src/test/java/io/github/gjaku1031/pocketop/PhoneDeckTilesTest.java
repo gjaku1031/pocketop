@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.gjaku1031.pocketop.camera.CameraList;
 import io.github.gjaku1031.pocketop.extension.ExtensionPress;
 import io.github.gjaku1031.pocketop.extension.ExtensionTile;
+import io.github.gjaku1031.pocketop.favourite.Favourite;
+import io.github.gjaku1031.pocketop.favourite.FavouriteRuns;
+import io.github.gjaku1031.pocketop.favourite.Favourites;
 import io.github.gjaku1031.pocketop.media.MicChoice;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;
@@ -376,5 +379,64 @@ class PhoneDeckTilesTest {
         List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().headline(new PhoneHeadline.State(false, PhoneHeadline.Guest.MISSING,
                 io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false)).wireless(false)).home();
         assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.UBUNTU_SETTINGS), press(home, "ubuntu"));
+    }
+
+    // ================= 즐겨찾기 타일 (#157) =================
+    private static final Favourite KEYS = new Favourite(1, Favourite.Kind.KEYS, "정리", "Ctrl+Shift+I", "", "");
+    private static final Favourite APP = new Favourite(2, Favourite.Kind.APP, "파일", "org.kde.dolphin", "", "/a.png");
+    private static final Favourite COMMAND = new Favourite(3, Favourite.Kind.COMMAND, "백업", "backup --all", "\uf005", "");
+    private static final Favourite PC = new Favourite(4, Favourite.Kind.PC, "집PC", "uuid", "", "");
+
+    private static PhoneDeckGather.Mine mine(FavouriteRuns.State runs, java.util.Set<String> pcs) {
+        return new PhoneDeckGather.Mine(Favourites.of("").with(KEYS).with(APP).with(COMMAND).with(PC), runs, pcs);
+    }
+
+    @Test void 즐겨찾기_타일은_홈에_서고_누르면_그_타일의_할_일이다() {
+        List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().mine(mine(FavouriteRuns.State.NONE, java.util.Set.of("uuid")))).home();
+        assertEquals("Ctrl+Shift+I", tile(home, "fav:1").sub);
+        assertEquals("/a.png", tile(home, "fav:2").picture);
+        assertEquals("\uf005", tile(home, "fav:3").icon);
+        assertEquals(null, tile(home, "fav:3").sub, "명령의 글은 타일에 보이지 않는다");
+        for (int i = 1; i <= 4; i++) {
+            assertFalse(tile(home, "fav:" + i).dim);
+            assertFalse(tile(home, "fav:" + i).guest, "확장 표시는 남의 것에만");
+            PhoneDeckTiles.Action a = press(home, "fav:" + i);
+            assertEquals(PhoneDeckTiles.Action.Kind.FAVOURITE, a.kind());
+            assertEquals("fav:" + i, a.key());
+        }
+    }
+
+    @Test void 즐겨찾기_타일은_도는_중과_안_된_까닭과_할_수_없는_까닭을_보인다() {
+        FavouriteRuns.State runs = new FavouriteRuns.State(java.util.Set.of("fav:3"), java.util.Map.of("fav:2", "앱이 없음"));
+        List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().mine(mine(runs, null))).home();
+        assertTrue(tile(home, "fav:3").on);
+        assertEquals("앱이 없음", tile(home, "fav:2").sub);
+        assertTrue(tile(home, "fav:2").alert);
+        assertTrue(tile(home, "fav:4").dim, "게임 스트리밍이 꺼졌다");
+        assertTrue(tile(tiles(new PhoneDeckState.Builder().mine(mine(FavouriteRuns.State.NONE, java.util.Set.of()))).home(), "fav:4").dim, "PC 를 지웠다");
+        home = tiles(new PhoneDeckState.Builder().desktopInstalled(false).mine(mine(FavouriteRuns.State.NONE, null))).home();
+        assertTrue(tile(home, "fav:2").dim);
+        assertFalse(tile(home, "fav:3").dim, "명령은 데스크탑 없이도 돈다");
+    }
+
+    @Test void 새_타일은_누른_빈칸에_서고_지우면_그_칸만_빈다() {
+        java.util.Map<HomeSlots.Area, String> stored = new java.util.EnumMap<>(HomeSlots.Area.class);
+        java.util.function.Function<HomeSlots.Area, String> saved = a -> stored.getOrDefault(a, "");
+        List<TileGrid.Tile> shown = tiles(new PhoneDeckState.Builder()).home();
+        java.util.Map<HomeSlots.Area, String> first = PhoneDeckTiles.added(saved, true, shown, "fav:1", 7);
+        assertEquals(java.util.Set.of(HomeSlots.Area.HOME), first.keySet(), "오른쪽 칸을 끈 적이 없다");
+        stored.putAll(first);
+        assertEquals("phoneterm,ubuntu,notices,settings,deckquit,market,,fav:1,", stored.get(HomeSlots.Area.HOME));
+
+        stored.put(HomeSlots.Area.HOME_WIDE, "phoneterm,ubuntu,notices,settings,deckquit,market,fav:1");
+        shown = tiles(new PhoneDeckState.Builder().side(false).homeTiles(stored.get(HomeSlots.Area.HOME_WIDE))
+                .mine(new PhoneDeckGather.Mine(Favourites.of("").with(KEYS), FavouriteRuns.State.NONE, null))).home();
+        stored.putAll(PhoneDeckTiles.added(saved, false, shown, "fav:2", 10));
+        assertEquals("phoneterm,ubuntu,notices,settings,deckquit,market,fav:1,,,,fav:2", stored.get(HomeSlots.Area.HOME_WIDE));
+        assertEquals("phoneterm,ubuntu,notices,settings,deckquit,market,,fav:1,fav:2", stored.get(HomeSlots.Area.HOME), "보이지 않는 쪽에도 자리를 정해 둔다");
+
+        stored.putAll(PhoneDeckTiles.removed(saved, "fav:1"));
+        assertEquals("phoneterm,ubuntu,notices,settings,deckquit,market,,,fav:2", stored.get(HomeSlots.Area.HOME));
+        assertEquals("phoneterm,ubuntu,notices,settings,deckquit,market,,,,,fav:2", stored.get(HomeSlots.Area.HOME_WIDE));
     }
 }

@@ -197,4 +197,16 @@ class SettingsFileTest {
         assertEquals(1, c.rejected.size());
         for (String key : new String[] {DeckSettings.THEME, DeckSettings.DECK_COLORS, DeckSettings.DECK_FONT, DeckSettings.DECK_WALLPAPER, DeckSettings.DECK_WALLPAPERS}) assertTrue(SettingsFile.deviceOnly("deck", key));
     }
+
+    @Test
+    void 즐겨찾기_타일은_설정_파일로_오가지_않는다() {
+        // 명령을 담는다: 게스트의 프로그램도 부르는 MCP settings_import 로 만들 수 있으면 안 된다 (#157, ADR-0058)
+        String tiles = "[{\"no\":1,\"kind\":\"command\",\"name\":\"a\",\"value\":\"ls\"}]";
+        SettingsFile.Checked c = SettingsFile.check(deck(DeckSettings.FAVOURITES, tiles), new LinkedHashMap<>(), DeckSettings.IMPORT_RULE);
+        assertTrue(c.accepted.getOrDefault("deck", Map.of()).isEmpty());
+        Map<String, Map<String, ?>> now = new LinkedHashMap<>();
+        now.put("deck", Map.of(DeckSettings.FAVOURITES, tiles));
+        assertFalse(SettingsFile.encode(now).contains(DeckSettings.FAVOURITES));
+        assertTrue(SettingsFile.deviceOnly("deck", DeckSettings.FAVOURITES), "가져올 때 지금 것을 지우지도 않는다");
+    }
 }

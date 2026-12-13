@@ -1,0 +1,84 @@
+package io.github.gjaku1031.pocketop.favourite;
+
+import androidx.annotation.StringRes;
+
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+/**
+ * 즐겨찾기 타일 하나 (#157, 결정 64): 쓰는 사람이 홈의 빈칸에 만든 것.
+ * 값은 바꾸지 않고 새로 만든다. 안드로이드 클래스를 쓰지 않는다 (단위 시험).
+ *
+ * @param no      타일의 이름({@link #id})에 쓰는 번호. 한 사람의 목록 안에서 겹치지 않는다
+ * @param value   앱은 실행 항목의 id, 단축키는 {@link Shortcut#text}, 명령은 적은 글 그대로, PC 는 페어링 기록의 uuid
+ * @param icon    고른 글리프 한 글자. 고르지 않았으면 빈 글
+ * @param picture 앱이 제 아이콘으로 쓰는 그림의 게스트 경로. 없으면 빈 글
+ */
+public record Favourite(int no, Kind kind, String name, String value, String icon, String picture) {
+    /** 저장하는 말은 바꾸지 않는다 */
+    public enum Kind {
+        APP("app", "\uf2d0", R.string.favourite_app), KEYS("keys", "\uf11c", R.string.favourite_keys),
+        COMMAND("command", "\uf120", R.string.favourite_command), PC("pc", "\uf108", R.string.favourite_pc);
+
+        final String word;
+        /** 고르지 않았을 때의 글리프 */
+        public final String glyph;
+        @StringRes private final int label;
+
+        Kind(String word, String glyph, int label) { this.word = word; this.glyph = glyph; this.label = label; }
+
+        public String label() { return Texts.get(label); }
+
+        static Kind of(String word) {
+            for (Kind k : values()) if (k.word.equals(word)) return k;
+            return null;
+        }
+    }
+
+    /** 타일 id 의 머리. {@code settings.HomeSlots} 가 받는 글자만 쓴다 */
+    private static final String HEAD = "fav:";
+    public static final int MAX_NAME = 40, MAX_COMMAND = 2000;
+    private static final int MAX_VALUE = 200, MAX_PATH = 1000;
+
+    public String id() { return HEAD + no; }
+
+    public static boolean mine(String id) { return id.startsWith(HEAD); }
+
+    public String glyph() { return icon.isEmpty() ? kind.glyph : icon; }
+
+    public Favourite renamed(String to) { return new Favourite(no, kind, to, value, icon, picture); }
+    public Favourite valued(String to) { return new Favourite(no, kind, name, to, icon, picture); }
+    public Favourite drawn(String glyph) { return new Favourite(no, kind, name, value, glyph, picture); }
+
+    /** 쓸 수 있는 이름으로 다듬는다: 보이지 않는 글자를 빼고 길이를 줄인다. 남는 것이 없으면 null */
+    public static String name(String typed) {
+        StringBuilder b = new StringBuilder();
+        typed.codePoints().filter(Favourite::shown).limit(MAX_NAME).forEach(b::appendCodePoint);
+        String s = b.toString().strip();
+        return s.isEmpty() ? null : s;
+    }
+
+    private static boolean shown(int c) {
+        int type = Character.getType(c);
+        return type != Character.CONTROL && type != Character.FORMAT && type != Character.SURROGATE
+                && type != Character.LINE_SEPARATOR && type != Character.PARAGRAPH_SEPARATOR;
+    }
+
+    /** 적은 명령. 비었거나 너무 길면 null */
+    public static String command(String typed) {
+        String s = typed.strip();
+        return s.isEmpty() || s.length() > MAX_COMMAND || s.indexOf('\0') >= 0 ? null : s;
+    }
+
+    /** 저장할 수 있는 꼴인가. 다른 앱의 백업에서 온 것도 이것으로 거른다 */
+    public boolean valid() {
+        if (no < 1 || no > 99_999 || !name.equals(name(name))) return false;
+        if (icon.length() > 2 || icon.codePointCount(0, icon.length()) > 1) return false;
+        if (!picture.isEmpty() && (!picture.startsWith("/") || picture.length() > MAX_PATH || picture.contains("/../") || picture.indexOf('\0') >= 0)) return false;
+        switch (kind) {
+            case KEYS: { Shortcut s = Shortcut.parse(value); return s != null && s.text().equals(value); }
+            case COMMAND: return value.equals(command(value));
+            default: return !value.isEmpty() && value.length() <= MAX_VALUE && value.indexOf('/') < 0 && value.codePoints().allMatch(Favourite::shown) && !value.startsWith("-");
+        }
+    }
+}

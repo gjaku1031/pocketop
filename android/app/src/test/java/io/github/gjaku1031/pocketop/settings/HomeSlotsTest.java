@@ -157,4 +157,12 @@ class HomeSlotsTest {
         assertEquals(first, HomeSlots.of("").move("ubuntu", -1).save());
         assertEquals(first, HomeSlots.of("").move("ubuntu", 1).save());
     }
+
+    @Test void 지운_타일의_칸은_빈칸이_되고_나머지는_그대로다() {
+        HomeSlots s = HomeSlots.of("").with(List.of("fav:1", "fav:2")).move("fav:1", 7);
+        assertEquals("phoneterm,ubuntu,notices,settings,deckquit,market,,fav:1,,fav:2", s.save());
+        assertEquals("phoneterm,ubuntu,notices,settings,deckquit,market,,,,fav:2", s.without("fav:1").save());
+        assertEquals(s.save(), s.without("nope").save());
+        assertTrue(HomeSlots.valid(s.save()));
+    }
 }

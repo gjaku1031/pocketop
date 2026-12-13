@@ -39,6 +39,8 @@ final class MonitorApps {
         boolean switchable();
         /** 진짜 뗌이 오지 않을 때 이 앱에 눌러 둔 것을 뗀다 ({@link MonitorApps#releaseInput}). 앞이 아니어도 부른다 */
         void releaseInput();
+        /** 단축키 하나를 치고 뗀다 (즐겨찾기 타일, #157). 지금 받을 곳이 없으면 false. layout 은 데스크탑이 자리를 푸는 배열 */
+        default boolean strike(io.github.gjaku1031.pocketop.favourite.Shortcut s, io.github.gjaku1031.pocketop.input.KeyboardLayout layout) { return false; }
         /** 이 모니터 앱 안의 다음 것으로 (확장의 프로그램이 여럿). 더 없으면 false: 전환이 다음 모니터 앱으로 간다 */
         default boolean step() { return false; }
         /** 앞일 때 마우스가 갈 컴포지터 (데스크탑, 확장의 프로그램) */
@@ -296,6 +298,12 @@ final class MonitorApps {
      */
     void releaseInput() {
         for (Adapter a : adapters.values()) a.releaseInput();
+    }
+
+    /** 모니터의 앞에 단축키를 친다 (#157). 안내가 떠 있거나 PC 에 붙어 있지 않으면 아무것도 보내지 않고 false */
+    boolean strike(io.github.gjaku1031.pocketop.favourite.Shortcut s, io.github.gjaku1031.pocketop.input.KeyboardLayout layout) {
+        Adapter a = adapters.get(app);
+        return a != null && front() != Front.NOTICE && a.strike(s, layout);
     }
 
     /** 마우스가 갈 컴포지터: 데스크탑이 앞일 때만 */

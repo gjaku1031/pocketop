@@ -14,6 +14,7 @@ import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.PhoneDeckTiles.Page;
 import io.github.gjaku1031.pocketop.catalog.Repository;
+import io.github.gjaku1031.pocketop.favourite.Favourite;
 import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.extension.ExtensionPress;
@@ -79,6 +80,7 @@ class PhoneDeck implements TileGrid.Listener {
     private final FrameLayout pickPopup;
     private final LinearLayout pickRows;
     private final TextView pickTitle;
+    private int picks;
     /** 고르기 창이 주사율 창일 때 무엇을 보이는지 (#133) */
     private final RateWindow rates = new RateWindow();
     /** 모니터 상태 창 (#464 결정 9): 바깥을 누르면 닫힌다. 창 글 */
@@ -99,6 +101,8 @@ class PhoneDeck implements TileGrid.Listener {
     private final PhoneDeckTiles tiles = new PhoneDeckTiles();
     /** 확장의 타일과 위젯을 누른 뒤 (#40) */
     final ExtensionPresses presses;
+    /** 쓰는 사람이 만든 타일 (#157) */
+    private final FavouriteDesk favourites;
     private final Handler h = new Handler(Looper.getMainLooper());
     /** 마지막으로 그린 머리줄 토막: 같으면 다시 쓰지 않는다 */
     private List<PhoneHeadline.Part> shownHeadline;
@@ -194,7 +198,13 @@ class PhoneDeck implements TileGrid.Listener {
             @Override public void onLift(TileGrid.Tile t) {
                 if (t.guest && t.source instanceof ExtensionTile e) act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.home_extension_from, e.from()));
             }
+            @Override public void onStay(TileGrid.Tile t) {
+                if (t.source instanceof Favourite f) favourites.edit(f);
+                act.recapture();
+            }
         });
+        favourites = new FavouriteDesk(this, session, iconFace);
+        home.setAdder(cell -> { favourites.add(cell); act.recapture(); });
         home.setPictures(new ExtensionPictures(h, home::invalidate));
         desktop = grid(iconFace);
         desktop.setMover((t, to) -> move(HomeSlots.Area.DESKTOP, desktop, t, to));
@@ -389,7 +399,7 @@ class PhoneDeck implements TileGrid.Listener {
         moonPage.view.setVisibility(p == Page.MOONLIGHT ? View.VISIBLE : View.GONE);
         if (p == Page.MOONLIGHT) moonPage.shown();
         settingsView.view.setVisibility(p == Page.SETTINGS ? View.VISIBLE : View.GONE);
-        if (p != Page.SETTINGS) hidePick();
+        if (p != Page.SETTINGS) hidePick();   // 즐겨찾기의 창도 다른 페이지로 가면 닫힌다
         if (!CableHelp.on(p)) cablePopup.setVisibility(View.GONE);
         licensesScroll.setVisibility(p == Page.LICENSES ? View.VISIBLE : View.GONE);
         if (p == Page.LICENSES) buildLicenses();
@@ -631,6 +641,7 @@ class PhoneDeck implements TileGrid.Listener {
     private void act(PhoneDeckTiles.Action a, ExtensionPress p) {
         switch (a.kind()) {
             case EXTENSION: presses.press(p); break;
+            case FAVOURITE: favourites.press(a.key()); break;
             case PHONE_TERMINAL: act.phoneTerminal.open(); break;
             case OPEN_APP: act.openApp(a.app()); show(a.page()); break;
             case PAGE: show(a.page()); break;
@@ -1013,7 +1024,7 @@ class PhoneDeck implements TileGrid.Listener {
     }
 
     /** 고를 것을 띄운다. 이름 → 할 일 */
-    private void ask(String title, String text, java.util.Map<String, Runnable> what) {
+    void ask(String title, String text, java.util.Map<String, Runnable> what) {
         clearPick(title);
         if (text != null) pickRows.addView(SettingsView.text(act, text, 15, TileGrid.SUB, false), SettingsView.gap(act));
         what.forEach((name, r) -> {
@@ -1024,6 +1035,19 @@ class PhoneDeck implements TileGrid.Listener {
         });
         pickPopup.setVisibility(View.VISIBLE);
     }
+
+    /** 고르기 창에 이 뷰를 띄운다 (아이콘 고르기) */
+    void pick(String title, View body) {
+        clearPick(title);
+        pickRows.addView(body, SettingsView.gap(act));
+        pickPopup.setVisibility(View.VISIBLE);
+    }
+
+    /** 고르기 창이 바뀐 횟수: 늦게 온 답이 그새 닫히거나 다른 것이 된 창을 덮지 않게 */
+    int picks() { return picks; }
+
+    /** 홈에 그린 타일 */
+    List<TileGrid.Tile> homeTiles() { return home.tiles; }
 
     private void showPick(SettingsPage.Row r) {
         // 지금 값이 아니라 할 일을 고르는 줄
@@ -1049,18 +1073,20 @@ class PhoneDeck implements TileGrid.Listener {
         pickPopup.setVisibility(View.VISIBLE);
     }
 
-    private void closePick() {
+    void closePick() {
         hidePick();
         act.recapture();
     }
 
     private void hidePick() {
+        picks++;
         rates.close();
         pickPopup.setVisibility(View.GONE);
     }
 
     /** 고르기 창을 이 제목의 빈 창으로 */
     private void clearPick(String title) {
+        picks++;
         rates.close();
         pickTitle.setText(title);
         pickRows.removeAllViews();

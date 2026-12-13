@@ -1,0 +1,248 @@
+package io.github.gjaku1031.pocketop;
+
+import android.graphics.Typeface;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.view.Gravity;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort;
+import io.github.gjaku1031.pocketop.favourite.Favourite;
+import io.github.gjaku1031.pocketop.favourite.FavouriteRuns;
+import io.github.gjaku1031.pocketop.favourite.Favourites;
+import io.github.gjaku1031.pocketop.favourite.Shortcut;
+import io.github.gjaku1031.pocketop.moonlight.StreamPc;
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.HomeSlots;
+import io.github.gjaku1031.pocketop.settings.SettingEffects;
+import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.ui.TileGrid;
+
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
+
+/**
+ * 즐겨찾기 타일을 만들고 고치고 누르는 폰의 화면 (#157, ADR-0058).
+ * 목록을 쓰는 자리는 이 클래스 하나다: 명령을 담은 타일을 사람이 폰에서 적은 것만 있게 하려고, MCP·확장·디버그 인텐트에는 쓰는 길을 두지 않는다.
+ */
+final class FavouriteDesk {
+    /** 고를 글리프. 앱에 든 Nerd 글꼴의 Font Awesome 것이다 */
+    private static final String[] GLYPHS = {
+            "\uf005", "\uf004", "\uf0e7", "\uf015", "\uf002", "\uf0ac", "\uf0e0", "\uf086", "\uf001", "\uf008",
+            "\uf03e", "\uf030", "\uf07b", "\uf15b", "\uf040", "\uf02d", "\uf073", "\uf0ae", "\uf121", "\uf120",
+            "\uf126", "\uf188", "\uf1c0", "\uf233", "\uf0c2", "\uf019", "\uf0ad", "\uf013", "\uf023", "\uf11b",
+            "\uf04b", "\uf028", "\uf11c", "\uf2d0", "\uf108"};
+    private static final int GLYPH_COLUMNS = 5;
+
+    private final PhoneDeck deck;
+    private final DeckActivity act;
+    private final Session session;
+    private final Typeface iconFace;
+
+    FavouriteDesk(PhoneDeck deck, Session session, Typeface iconFace) {
+        this.deck = deck;
+        this.act = deck.act;
+        this.session = session;
+        this.iconFace = iconFace;
+    }
+
+    /** 페어링한 PC 의 uuid. 게임 스트리밍이 꺼졌으면 null */
+    static Set<String> pcs(Session session) {
+        if (!session.gameStreaming()) return null;
+        Set<String> out = new HashSet<>();
+        for (StreamPc p : session.moonlight().pcs()) out.add(p.uuid);
+        return out;
+    }
+
+    private DeckApp app() { return (DeckApp) act.getApplication(); }
+    private FavouriteRuns runs() { return app().favourites(); }
+
+    // ================= 만들기 =================
+    /** 홈의 빈칸을 눌렀다: 무엇을 만들지 고른다 */
+    void add(int cell) {
+        if (act.settings.favourites().full()) { warn(Texts.get(R.string.favourite_full)); return; }
+        Map<String, Runnable> what = new LinkedHashMap<>();
+        what.put(Favourite.Kind.APP.label(), () -> addApp(cell));
+        what.put(Favourite.Kind.KEYS.label(), () -> keys("", keys -> name(keys, n -> create(cell, Favourite.Kind.KEYS, n, keys, ""))));
+        what.put(Favourite.Kind.COMMAND.label(), () -> command("", c -> name(firstWord(c), n -> create(cell, Favourite.Kind.COMMAND, n, c, ""))));
+        if (session.gameStreaming() && !session.moonlight().pcs().isEmpty()) what.put(Favourite.Kind.PC.label(), () -> addPc(cell));
+        deck.ask(Texts.get(R.string.favourite_add), null, what);
+    }
+
+    /** 앱 목록은 우분투가 읽어 준다 (1초쯤). 그새 창을 닫았으면 띄우지 않는다 */
+    private void addApp(int cell) {
+        deck.ask(Favourite.Kind.APP.label(), Texts.get(R.string.favourite_apps_loading), Map.of());
+        int mine = deck.picks();
+        app().favouritePort().apps((apps, why) -> {
+            if (act.isDestroyed() || deck.picks() != mine) return;
+            if (apps == null || apps.isEmpty()) {
+                deck.ask(Favourite.Kind.APP.label(), why != null ? why : Texts.get(R.string.favourite_apps_none), Map.of());
+                return;
+            }
+            Map<String, Runnable> what = new LinkedHashMap<>();
+            for (AndroidFavouritePort.App a : apps) {
+                String shown = what.containsKey(a.name()) ? a.name() + " (" + a.id() + ")" : a.name();   // 이름이 같은 앱이 둘일 수 있다
+                what.put(shown, () -> create(cell, Favourite.Kind.APP, a.name(), a.id(), a.picture()));
+            }
+            deck.ask(Favourite.Kind.APP.label(), null, what);
+        });
+    }
+
+    private void addPc(int cell) {
+        Map<String, Runnable> what = new LinkedHashMap<>();
+        for (StreamPc p : session.moonlight().pcs()) {
+            String name = Favourite.name(p.name);
+            String tile = name == null ? Favourite.Kind.PC.label() : name;
+            what.put(what.containsKey(tile) ? tile + " (" + p.uuid + ")" : tile, () -> create(cell, Favourite.Kind.PC, tile, p.uuid, ""));
+        }
+        deck.ask(Favourite.Kind.PC.label(), null, what);
+    }
+
+    private void create(int cell, Favourite.Kind kind, String name, String value, String picture) {
+        Favourites all = act.settings.favourites();
+        Favourite f = new Favourite(all.next(), kind, name, value, "", picture);
+        if (!f.valid() || all.full()) { warn(Texts.get(R.string.favourite_unusable)); return; }
+        place(PhoneDeckTiles.added(act.settings::tiles, act.settings.sideColumn(), deck.homeTiles(), f.id(), cell));
+        save(all.with(f));
+        act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.favourite_added));
+    }
+
+    // ================= 고치기 =================
+    /** 꾹 눌러 제자리에 놓았다 */
+    void edit(Favourite f) {
+        Map<String, Runnable> what = new LinkedHashMap<>();
+        what.put(Texts.get(R.string.favourite_edit_name), () -> name(f.name(), n -> change(f.renamed(n))));
+        if (f.kind() == Favourite.Kind.KEYS) what.put(Texts.get(R.string.favourite_edit_keys), () -> keys(f.value(), v -> change((f.name().equals(f.value()) ? f.renamed(v) : f).valued(v))));   // 이름을 따로 짓지 않았으면 이름도 따라간다
+        if (f.kind() == Favourite.Kind.COMMAND) what.put(Texts.get(R.string.favourite_edit_command), () -> command(f.value(), v -> change(f.valued(v))));
+        what.put(Texts.get(R.string.favourite_edit_icon), () -> icon(f));
+        what.put(Texts.get(R.string.favourite_remove), () -> remove(f));
+        boolean written = f.kind() == Favourite.Kind.KEYS || f.kind() == Favourite.Kind.COMMAND;
+        deck.ask(f.name(), written ? f.value() : null, what);
+    }
+
+    private void change(Favourite to) {
+        Favourite was = act.settings.favourites().find(to.id());
+        if (was == null || !to.valid()) return;
+        save(act.settings.favourites().replaced(to));
+        if (!was.value().equals(to.value()) && !runs().running(to.id())) runs().forget(to.id());   // 앞의 할 일이 안 된 까닭이다
+    }
+
+    private void remove(Favourite f) {
+        place(PhoneDeckTiles.removed(act.settings::tiles, f.id()));
+        save(act.settings.favourites().without(f.id()));
+        runs().forget(f.id());
+    }
+
+    private void icon(Favourite f) {
+        LinearLayout all = SettingsView.column(act);
+        LinearLayout row = null;
+        for (int i = 0; i < GLYPHS.length; i++) {
+            String g = GLYPHS[i];
+            if (i % GLYPH_COLUMNS == 0) all.addView(row = new LinearLayout(act), SettingsView.gap(act));
+            TextView t = SettingsView.text(act, g, 24, g.equals(f.glyph()) ? TileGrid.ON : TileGrid.ACCENT, false);
+            t.setTypeface(iconFace);
+            t.setGravity(Gravity.CENTER);
+            SettingsView.press(act, t, TileGrid.TILE, () -> { deck.closePick(); change(f.drawn(g)); });
+            t.setPadding(0, t.getPaddingTop(), 0, t.getPaddingBottom());   // 다섯이 한 줄에 들게
+            row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        TextView first = SettingsView.text(act, Texts.get(R.string.favourite_icon_first), 17, TileGrid.TEXT, true);
+        first.setGravity(Gravity.CENTER_VERTICAL);
+        SettingsView.press(act, first, TileGrid.TILE, () -> { deck.closePick(); change(f.drawn("")); });
+        all.addView(first, SettingsView.gap(act));
+        deck.pick(Texts.get(R.string.favourite_edit_icon), all);
+    }
+
+    private void place(Map<HomeSlots.Area, String> slots) { slots.forEach(act.settings::setTiles); }
+
+    private void save(Favourites all) {
+        act.settings.setFavourites(all);
+        SettingEffects.of(act).changed(DeckSettings.FAVOURITES);   // 바뀜으로 다시 그린다 (자리도 같이 읽힌다)
+    }
+
+    // ================= 글 받기 =================
+    private void name(String now, Consumer<String> done) {
+        type(Texts.get(R.string.favourite_name), null, Texts.get(R.string.favourite_name_hint), Favourite::name, Favourite.MAX_NAME, now, done);
+    }
+
+    private void keys(String now, Consumer<String> done) {
+        type(Favourite.Kind.KEYS.label(), Texts.get(R.string.favourite_keys_sub), Shortcut.EXAMPLE, text -> {
+            Shortcut s = Shortcut.parse(text);
+            return s == null ? null : s.text();
+        }, Favourite.MAX_NAME, now, done);
+    }
+
+    private void command(String now, Consumer<String> done) {
+        type(Favourite.Kind.COMMAND.label(), Texts.get(R.string.favourite_command_sub), "firefox https://example.com", Favourite::command, Favourite.MAX_COMMAND, now, done);
+    }
+
+    private void type(String title, String text, String hint, UnaryOperator<String> read, int max, String now, Consumer<String> done) {
+        deck.moonPage.type(title, text, hint, Texts.get(R.string.page_ok), read, done, (EditText e) -> {
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            e.setFilters(new InputFilter[] {new InputFilter.LengthFilter(max)});
+            e.setText(now);
+            e.selectAll();
+        });
+    }
+
+    /** 명령의 첫 낱말에서 폴더를 뗀 것: 이름 칸에 먼저 넣어 둔다 */
+    private static String firstWord(String command) {
+        String w = command.split("\\s+")[0];
+        return w.substring(w.lastIndexOf('/') + 1);
+    }
+
+    // ================= 누르기 =================
+    /** 만든 타일을 눌렀다. 그새 지워졌으면 아무 일 없다 */
+    void press(String id) {
+        Favourite f = act.settings.favourites().find(id);
+        if (f == null) return;
+        PhoneDeckState s = deck.gather.state();
+        String resting = PhoneDeckTiles.resting(f, s);
+        if (resting != null) { app().favouritePort().tell(Texts.get(R.string.favourite_failed, f.name(), resting)); return; }
+        switch (f.kind()) {
+            case APP: open(f); break;
+            case KEYS: strike(f, s); break;
+            case COMMAND:
+                if (runs().running(id)) deck.ask(f.name(), Texts.get(R.string.favourite_running_now), Map.of(Texts.get(R.string.favourite_stop), () -> runs().stop(id)));
+                else runs().command(f);
+                break;
+            case PC: stream(f); break;
+        }
+    }
+
+    /** 스트리밍이 앞이면 데스크탑을 앞으로 부른다. 데스크탑이 꺼져 있으면 부르지 않는다: 하던 스트리밍만 끊긴다 */
+    private void open(Favourite f) {
+        if (runs().running(f.id())) return;
+        if (session.apps().notice().kind != MonitorNotice.Kind.NONE) { runs().failed(f, Texts.get(R.string.favourite_no_desktop)); return; }
+        boolean away = session.apps().front() != MonitorApps.Front.DESKTOP;
+        session.apps().showDesktop();
+        runs().open(f, away);
+    }
+
+    private void strike(Favourite f, PhoneDeckState s) {
+        Shortcut keys = Shortcut.parse(f.value());
+        String problem = act.presentation != null ? null : s.monitor.problem() != null ? s.monitor.problem() : Texts.get(R.string.favourite_keys_nowhere);
+        if (problem == null && !session.apps().strike(keys, act.keyboardLayouts.effective())) problem = Texts.get(R.string.favourite_keys_nowhere);
+        if (problem == null) runs().worked(f);
+        else runs().failed(f, problem);
+    }
+
+    /** 그 PC 를 고르고 스트리밍을 앞으로: 게임 스트리밍 페이지에서 PC 카드를 누르고 타일을 누른 것과 같다. 붙지 못한 까닭은 그 페이지가 보인다 */
+    private void stream(Favourite f) {
+        for (StreamPc p : session.moonlight().pcs()) {
+            if (!p.uuid.equals(f.value())) continue;
+            session.moonlight().select(p);
+            act.openApp(MonitorApp.MOONLIGHT);
+            deck.show(PhoneDeckTiles.Page.MOONLIGHT);
+            return;
+        }
+    }
+
+    private void warn(String text) { act.toast(PhoneHeadline.Toast.WARN, text); }
+}

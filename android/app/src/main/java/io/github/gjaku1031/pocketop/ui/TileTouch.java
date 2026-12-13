@@ -25,7 +25,7 @@ final class TileTouch {
     /** 이 격자를 누르고 있는 손가락 (없으면 -1) */
     int finger() { return finger; }
 
-    /** 첫 손가락이 닿음. id 는 그 자리의 타일, 빈칸이면 null */
+    /** 첫 손가락이 닿음. id 는 그 자리의 타일(눌리는 빈칸은 격자가 지은 이름), 눌리지 않는 자리면 null */
     void down(int finger, String id) {
         this.finger = finger;
         pressed = id;

@@ -19,6 +19,8 @@ public final class GuestScripts {
             new Script("deck-open", "usr/local/bin/deck-open"),
             new Script("deck-mcp", "usr/local/bin/deck-mcp"),
             new Script("pocketop-ext", "usr/local/bin/pocketop-ext"),
+            // 즐겨찾기 타일의 앱 목록·앱 열기·명령 (#157, favourite/AndroidFavouritePort)
+            new Script("pocketop-favourite.py", "usr/local/lib/deck/pocketop-favourite.py"),
             // 상단 바 Claude 사용량 (원본 tools/usage/claude-usage-store.py, usage/GuestClaudeUsage)
             new Script("deck-claude-usage", "usr/local/lib/deck/claude-usage-store.py"));
 

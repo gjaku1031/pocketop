@@ -47,4 +47,10 @@ class ImportPrefsTest {
         assertEquals(Map.of("moonlight", Map.of("uniqueId", "0123456789abcdef")), p.kept);
         assertEquals(List.of("moonlight/모르는것"), p.left);
     }
+
+    @Test void 즐겨찾기_타일은_읽히는_것만_옮긴다() {
+        String tiles = "[{\"no\":1,\"kind\":\"keys\",\"name\":\"a\",\"value\":\"Ctrl+A\"}]";
+        assertEquals(Map.of("deck", Map.of("favourites", tiles)), of("deck", Map.of("favourites", tiles)).kept);
+        assertEquals(List.of("deck/favourites"), of("deck", Map.of("favourites", "깨짐")).left);
+    }
 }

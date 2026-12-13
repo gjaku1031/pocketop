@@ -45,6 +45,7 @@ final class AndroidPhoneDeckSources {
         MonitorPacesetter pacer = MonitorPacesetter.of(act);
         io.github.gjaku1031.pocketop.extension.Declared declared = ((DeckApp) act.getApplication()).declared();
         io.github.gjaku1031.pocketop.extension.ExtensionSettings settings = ((DeckApp) act.getApplication()).extensionSettings();
+        io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites = ((DeckApp) act.getApplication()).favourites();
         AudioManager am = (AudioManager) act.getSystemService(android.content.Context.AUDIO_SERVICE);
         io.github.gjaku1031.pocketop.extension.MarketDesk market = ((DeckApp) act.getApplication()).market();
         return new PhoneDeckGather.Sources(
@@ -155,6 +156,11 @@ final class AndroidPhoneDeckSources {
                         declared.removeObserver(c);
                         settings.removeObserver(c);
                     };
+                }),
+                // 즐겨찾기 타일 (#157). 목록의 바뀜은 위 설정 원천이, PC 의 바뀜은 위 문라이트 원천이 알린다
+                source(() -> new PhoneDeckGather.Mine(act.settings.favourites(), favourites.state(), FavouriteDesk.pcs(session)), c -> {
+                    favourites.addObserver(c);
+                    return () -> favourites.removeObserver(c);
                 }),
                 // 설정 페이지 (#15). 저장된 값의 바뀜은 위 설정 원천이, 기준 화면은 위 기준 화면 원천이 알린다: 여기는 저장하지 않는 건너뛰기와 우분투 일 (#17), 업데이트 상태와 토큰 (#28, #31)
                 source(() -> settingsPage(act), c -> {

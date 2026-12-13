@@ -656,5 +656,24 @@ class StreamInputTest {
     void 영상_사각형을_모르면_보내지_않는다() {
         assertNull(StreamInput.absolute(10f, 10f, 0, 0, 0, 0));
     }
-}
 
+    // ================= 즐겨찾기의 단축키 (#157) =================
+    @Test
+    void 단축키는_차례로_누르고_거꾸로_떼고_쥐고_있던_수식키는_돌려놓는다() {
+        streaming();
+        down(CTRL_LEFT, StreamInput.MOD_CTRL);
+        engine.log.clear();
+
+        assertTrue(input.strike(List.of(42, 23)));   // Shift+I
+
+        assertEquals(List.of("key 113 ↑", "key 59 ↓ mod=1", "key 37 ↓ mod=1", "key 37 ↑ mod=1", "key 59 ↑", "key 113 ↓ mod=2"), engine.log);
+    }
+
+    @Test
+    void PC_에_붙어_있지_않으면_단축키를_보내지_않고_알린다() {
+        assertFalse(input.strike(List.of(23)));
+        streaming();
+        engine.untranslatable.add(37);
+        assertFalse(input.strike(List.of(23)), "PC 로 보낼 수 없는 키");
+    }
+}

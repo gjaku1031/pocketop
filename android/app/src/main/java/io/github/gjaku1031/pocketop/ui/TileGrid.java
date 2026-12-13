@@ -95,7 +95,12 @@ public class TileGrid extends View {
         void onMove(Tile t, int to);
         /** 꾹 눌러 들었다. 아직 놓지 않았다 */
         default void onLift(Tile t) { }
+        /** 꾹 눌러 들었다가 제자리에 놓았다 */
+        default void onStay(Tile t) { }
     }
+
+    /** 빈칸을 짧게 누름 (즐겨찾기 타일 만들기, #157). cell 은 칸 번호 */
+    public interface Adder { void onAdd(int cell); }
 
     /** {@link Tile#picture} 의 그림. 그릴 때마다 부르므로 바로 답한다. 없거나 아직 읽지 못했으면 null */
     public interface Pictures { android.graphics.Bitmap get(String name); }
@@ -104,6 +109,8 @@ public class TileGrid extends View {
     private Listener listener;
     /** null 이면 타일을 옮길 수 없는 격자 */
     private Mover mover;
+    /** null 이면 빈칸은 눌리지 않고 아무것도 그리지 않는다 */
+    private Adder adder;
     /** 폰 덱의 오른쪽 칸을 껐다 (#140) */
     private boolean wide;
     private Pictures pictures = name -> null;
@@ -136,6 +143,7 @@ public class TileGrid extends View {
 
     public void setListener(Listener l) { listener = l; }
     public void setMover(Mover m) { mover = m; }
+    public void setAdder(Adder a) { adder = a; }
     /** 폰 덱의 오른쪽 칸을 껐으면 참: 타일의 크기는 그대로 두고 한 줄에 더 놓는다 */
     public void setWide(boolean w) {
         if (wide == w) return;
@@ -145,15 +153,24 @@ public class TileGrid extends View {
     }
     public void setPictures(Pictures p) { pictures = p; }
     /** 새 타일. 크기를 알면 자리도 바로 다시 잡는다: 다시 그리기 직후의 누름이 옛 자리(또는 빈 자리)에 맞지 않게 */
-    public void set(List<Tile> t) { tiles.clear(); tiles.addAll(t); touch.tiles(ids()); layoutTiles(); requestLayout(); invalidate(); }
+    public void set(List<Tile> t) { tiles.clear(); tiles.addAll(t); layoutTiles(); touch.tiles(ids()); requestLayout(); invalidate(); }
 
     /** 지금 그린 타일을 글로 (디버그 {@code gui page} 의 답: 실기에서 페이지마다 떠 견준다, #482). 캔버스에 그려서 uiautomator 로는 안 보인다 */
     public String describe() { return describe(tiles); }
 
     private List<String> ids() {
         List<String> out = new ArrayList<>();
-        for (Tile t : tiles) out.add(t.id);
+        for (int i = 0; i < tiles.size(); i++) out.add(touched(i));
         return out;
+    }
+
+    /** 눌리는 빈칸의 이름 머리. 뒤에 칸 번호가 붙는다. 타일의 id 에 없는 글자다 */
+    private static final String SPOT = "+";
+
+    /** 그 칸이 눌렸을 때 {@link TileTouch} 에 줄 이름. 눌리지 않는 빈칸이면 null */
+    private String touched(int i) {
+        Tile t = tiles.get(i);
+        return !t.isBlank() ? t.id : adder != null ? SPOT + i : null;
     }
 
     /** 타일마다 'id|아이콘 코드포인트(U+XXXX)|이름|부제|켜짐·흐림·강조·배지' 를 ' ; ' 로 잇는다. 없는 값은 '-', 빈칸은 '(빈칸)'. 아이콘은 글리프가 빠지면 글로 잡히게 코드포인트로 */
@@ -291,6 +308,21 @@ public class TileGrid extends View {
         c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, rad, rad, stroke);
     }
 
+    /** 눌리는 빈칸: 타일보다 옅은 + 하나. 타일이 아니라 자리로 보이게 바탕은 누르는 동안에만 */
+    private void drawSpot(Canvas c, RectF r, boolean pressed) {
+        float s = r.width(), arm = s * 0.07f;
+        if (pressed) {
+            fill.setColor(PRESSED);
+            c.drawRoundRect(r, s * 0.16f, s * 0.16f, fill);
+        }
+        stroke.setColor(SUB);
+        stroke.setAlpha(pressed ? 255 : 110);
+        stroke.setStrokeWidth(Math.max(LINE, s * 0.018f));
+        c.drawLine(r.centerX() - arm, r.centerY(), r.centerX() + arm, r.centerY(), stroke);
+        c.drawLine(r.centerX(), r.centerY() - arm, r.centerX(), r.centerY() + arm, stroke);
+        stroke.setAlpha(255);
+    }
+
     /** 든 타일이 놓일 칸 (격자 밖이면 -1: 제자리로) */
     private int target() { return TileLayout.nearest(cells, fingerX - gripX, fingerY - gripY); }
 
@@ -308,6 +340,7 @@ public class TileGrid extends View {
                 drawSlot(c, r, SUB);
             } else if (t.isBlank()) {
                 if (up != null) drawSlot(c, r, PRESSED);
+                else if (adder != null) drawSpot(c, r, touched(i).equals(touch.pressed()));
             } else {
                 redraw = sooner(redraw, drawTile(c, t, r, t.id.equals(touch.pressed()) ? PRESSED : TILE, now));
             }
@@ -331,8 +364,8 @@ public class TileGrid extends View {
     }
 
     private String idAt(float x, float y) {
-        int i = hit(x, y);
-        return i < 0 ? null : tiles.get(i).id;
+        for (int i = 0; i < rects.size() && i < tiles.size(); i++) if (rects.get(i).contains(x, y)) return touched(i);
+        return null;
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
@@ -342,7 +375,7 @@ public class TileGrid extends View {
                 fingerY = e.getY();
                 touch.down(e.getPointerId(0), idAt(fingerX, fingerY));
                 removeCallbacks(lift);
-                if (mover != null && touch.pressed() != null) postDelayed(lift, ViewConfiguration.getLongPressTimeout());
+                if (mover != null && hit(fingerX, fingerY) >= 0) postDelayed(lift, ViewConfiguration.getLongPressTimeout());
                 invalidate();
                 return true;
             case MotionEvent.ACTION_MOVE: {
@@ -361,8 +394,10 @@ public class TileGrid extends View {
                 int to = touch.lifted() == null ? -1 : target();
                 TileTouch.End end = touch.up(idAt(e.getX(), e.getY()));
                 release();
-                if (end.press() != null && listener != null) { performClick(); listener.onTile(tile(end.press())); }
+                if (end.press() != null && end.press().startsWith(SPOT)) { performClick(); adder.onAdd(Integer.parseInt(end.press().substring(SPOT.length()))); }
+                else if (end.press() != null && listener != null) { performClick(); listener.onTile(tile(end.press())); }
                 else if (end.drop() != null && to >= 0 && !tiles.get(to).id.equals(end.drop())) mover.onMove(tile(end.drop()), to);
+                else if (end.drop() != null && to >= 0) mover.onStay(tile(end.drop()));
                 return true;
             }
             case MotionEvent.ACTION_CANCEL: release(); return true;

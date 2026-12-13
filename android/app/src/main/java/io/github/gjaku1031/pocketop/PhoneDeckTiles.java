@@ -5,6 +5,7 @@ import io.github.gjaku1031.pocketop.camera.CameraList;
 import io.github.gjaku1031.pocketop.extension.AppFeatures;
 import io.github.gjaku1031.pocketop.extension.ExtensionPress;
 import io.github.gjaku1031.pocketop.extension.ExtensionTile;
+import io.github.gjaku1031.pocketop.favourite.Favourite;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.MicChoice;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
@@ -153,7 +154,73 @@ final class PhoneDeckTiles {
         t = new TileGrid.Tile("market", I_MARKET, Texts.get(R.string.home_market)); t.sub = MarketWords.tileSub(s.market); t.alert = MarketWords.alert(s.market); hs.add(t);   // #38, 결정 9
         hs.add(new TileGrid.Tile("settings", I_GEAR, Texts.get(R.string.home_settings)));   // #15, ADR-0035
         for (ExtensionTile e : s.extensionTiles) hs.add(extensionTile(e, s));
+        for (Favourite f : s.mine.list().all()) hs.add(favouriteTile(f, s));
         return hs;
+    }
+
+    /**
+     * 쓰는 사람이 만든 타일 (#157, 결정 64). 지금 할 수 없으면 부제에 까닭을 적고 흐리게. 흐려도 눌린다: 누르면 같은 까닭을 머리줄로 알린다.
+     * 앱의 타일과 같은 테두리다: 점선은 남이 만든 것의 표시다
+     */
+    private static TileGrid.Tile favouriteTile(Favourite f, PhoneDeckState s) {
+        TileGrid.Tile t = new TileGrid.Tile(f.id(), f.glyph(), f.name());
+        t.source = f;
+        if (f.icon().isEmpty() && !f.picture().isEmpty()) t.picture = f.picture();
+        String resting = resting(f, s);
+        if (s.mine.runs().running().contains(f.id())) {
+            t.on = true;
+            t.sub = Texts.get(f.kind() == Favourite.Kind.APP ? R.string.favourite_opening : R.string.favourite_running);
+        } else if (resting != null) {
+            t.sub = resting;
+            t.dim = true;
+        } else if (s.mine.runs().failed().containsKey(f.id())) {
+            t.sub = s.mine.runs().failed().get(f.id());
+            t.alert = true;
+        } else if (f.kind() == Favourite.Kind.KEYS && !f.name().equals(f.value())) {
+            t.sub = f.value();
+        } else if (f.kind() == Favourite.Kind.PC) {
+            t.sub = Texts.get(R.string.home_moonlight);
+        }
+        return t;
+    }
+
+    /** 이 타일이 지금 할 수 없는 까닭. 할 수 있으면 null. 모니터에 달린 것(단축키가 갈 곳)은 누를 때 본다 */
+    static String resting(Favourite f, PhoneDeckState s) {
+        switch (f.kind()) {
+            case APP:
+                if (s.headline.guest.unusable()) return Texts.get(R.string.favourite_no_ubuntu);
+                return s.desktopUsable() ? null : Texts.get(R.string.favourite_desktop_missing);
+            case COMMAND: return s.headline.guest.unusable() ? Texts.get(R.string.favourite_no_ubuntu) : null;
+            case PC:
+                if (s.mine.pcs() == null) return Texts.get(R.string.favourite_streaming_off);
+                return s.mine.pcs().contains(f.value()) ? null : Texts.get(R.string.favourite_pc_gone);
+            default: return null;
+        }
+    }
+
+    /**
+     * 새 타일이 cell 칸에 선 홈의 자리들 (저장할 것만). 오른쪽 칸을 켰을 때와 껐을 때의 자리는 따로다: 다른 쪽에도 자리를 정해 둔다.
+     * 그러지 않으면 먼저 만든 타일을 지울 때 뒤의 것이 당겨진다. 껐을 때의 자리는 끈 적이 있을 때만 있다 ({@link ExtensionHome})
+     * @param shown 지금 그린 홈의 타일
+     */
+    static java.util.Map<HomeSlots.Area, String> added(java.util.function.Function<HomeSlots.Area, String> saved, boolean side, List<TileGrid.Tile> shown, String id, int cell) {
+        List<String> all = ids(shown);
+        all.add(id);
+        java.util.Map<HomeSlots.Area, String> out = new java.util.EnumMap<>(HomeSlots.Area.class);
+        for (HomeSlots.Area a : new HomeSlots.Area[]{HomeSlots.Area.HOME, HomeSlots.Area.HOME_WIDE}) {
+            if (a == HomeSlots.Area.HOME_WIDE && saved.apply(a).isEmpty()) continue;
+            HomeSlots s = HomeSlots.of(a, saved.apply(a)).with(all);
+            out.put(a, (a == HomeSlots.Area.HOME.when(side) ? s.move(id, cell) : s).save());
+        }
+        return out;
+    }
+
+    /** 지운 타일의 자리를 비운 홈의 자리들 (저장할 것만) */
+    static java.util.Map<HomeSlots.Area, String> removed(java.util.function.Function<HomeSlots.Area, String> saved, String id) {
+        java.util.Map<HomeSlots.Area, String> out = new java.util.EnumMap<>(HomeSlots.Area.class);
+        for (HomeSlots.Area a : new HomeSlots.Area[]{HomeSlots.Area.HOME, HomeSlots.Area.HOME_WIDE})
+            if (!saved.apply(a).isEmpty()) out.put(a, HomeSlots.of(a, saved.apply(a)).without(id).save());
+        return out;
     }
 
     /** 확장이 붙인 타일 (#40, 규격 3.5). 앱에 든 기능의 타일은 앱의 것이라 확장 표시가 없다. 게임 스트리밍은 앱의 타일이 따로 있다 ({@link ExtensionTile#all}) */
@@ -258,10 +325,10 @@ final class PhoneDeckTiles {
     // ================= 누름 → 할 일 =================
     /**
      * 타일을 누르면 할 일. 하는 쪽은 {@code PhoneDeck}: 페이지 옮기기는 그 페이지를 보이고, 앱 열기는 모니터 앱을 바꾼 뒤 그 페이지,
-     * 고르기({@link Kind#PICK})는 설정 {@code key} 에 {@code value} 를 저장하고 설정 반영 표를 부른다
+     * 고르기({@link Kind#PICK})는 설정 {@code key} 에 {@code value} 를 저장하고 설정 반영 표를 부른다. 즐겨찾기는 {@code key} 가 타일의 id 다
      */
     record Action(Kind kind, Page page, MonitorApp app, String key, String value) {
-        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, NOTICES, UBUNTU_SETTINGS, QUIT_DESKTOP, QUIT_DECK, /** 확장의 명령 ({@link ExtensionPresses}) */ EXTENSION }
+        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, NOTICES, UBUNTU_SETTINGS, QUIT_DESKTOP, QUIT_DECK, /** 확장의 명령 ({@link ExtensionPresses}) */ EXTENSION, /** 쓰는 사람이 만든 타일 ({@link FavouriteDesk}) */ FAVOURITE }
 
         /** 아무 일 없음 (모르는 타일) */
         static final Action NONE = of(Kind.NONE);
@@ -287,6 +354,7 @@ final class PhoneDeckTiles {
             if (t.dim) return Action.NONE;   // 까닭은 부제에 있다
             return press(e.press());
         }
+        if (t.source instanceof Favourite) return new Action(Action.Kind.FAVOURITE, null, null, t.id, null);
         switch (t.id) {
             case "phoneterm": return Action.of(Action.Kind.PHONE_TERMINAL);
             // 우분투·데스크탑 없음: 설치하는 곳으로 (#110)

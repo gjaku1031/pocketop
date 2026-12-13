@@ -197,6 +197,21 @@ public class DeckApp extends Application {
         return actions;
     }
 
+    private io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort favouritePort;
+    private io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites;
+
+    /** 즐겨찾기 타일이 우분투에서 하는 일 (#157). 메인 스레드에서 */
+    io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort favouritePort() {
+        if (favouritePort == null) favouritePort = new io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort(text -> toast(PhoneHeadline.Toast.WARN, text));
+        return favouritePort;
+    }
+
+    /** 즐겨찾기 타일을 누른 뒤 (#157). 메인 스레드에서 */
+    io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites() {
+        if (favourites == null) favourites = new io.github.gjaku1031.pocketop.favourite.FavouriteRuns(favouritePort());
+        return favourites;
+    }
+
     private io.github.gjaku1031.pocketop.extension.ExtensionSettings extensionSettings;
 
     /** 확장이 설정 화면에 더한 항목과 값 (#40). 아무 스레드에서 */

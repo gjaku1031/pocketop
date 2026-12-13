@@ -49,6 +49,11 @@ final class MoonlightApp implements MonitorApps.Adapter {
         }
     }
 
+    /** PC 로는 글자가 그대로 가므로 데스크탑의 배열과 상관없다 ({@code Shortcut}) */
+    @Override public boolean strike(io.github.gjaku1031.pocketop.favourite.Shortcut s, io.github.gjaku1031.pocketop.input.KeyboardLayout layout) {
+        return stream.get().input().strike(s.scans(io.github.gjaku1031.pocketop.input.KeyboardLayout.US));
+    }
+
     @Override public io.github.gjaku1031.pocketop.moonlight.StreamInput stream() { return stream.get().input(); }
 
     @Override public boolean usable() { return on.getAsBoolean(); }

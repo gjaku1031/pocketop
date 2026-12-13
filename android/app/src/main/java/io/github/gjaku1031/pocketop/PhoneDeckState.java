@@ -93,6 +93,8 @@ final class PhoneDeckState {
     final Set<String> failedTiles;
     /** 깔린 확장이 더한 설정 항목 (마켓의 확장 화면. 설정 페이지의 것은 {@link #settings} 에도 있다) */
     final List<ExtensionSettings.Shown> extensionSettings;
+    /** 쓰는 사람이 만든 타일 (#157) */
+    final PhoneDeckGather.Mine mine;
     /** Deck 알림 (#16) */
     final NoticeBoard notices;
     /** 마켓 (#38): 홈 타일의 업데이트 수와 마켓 페이지 */
@@ -125,6 +127,7 @@ final class PhoneDeckState {
         extensionTiles = b.extensionTiles;
         failedTiles = b.failedTiles;
         extensionSettings = b.extensionSettings;
+        mine = b.mine;
         notices = b.notices;
         market = b.market;
         settings = b.settings;
@@ -163,6 +166,7 @@ final class PhoneDeckState {
         b.extensionTiles = extensionTiles;
         b.failedTiles = failedTiles;
         b.extensionSettings = extensionSettings;
+        b.mine = mine;
         b.notices = notices;
         b.market = market;
         b.settings = settings;
@@ -188,6 +192,7 @@ final class PhoneDeckState {
         List<ExtensionTile> extensionTiles = List.of();
         Set<String> failedTiles = Set.of();
         List<ExtensionSettings.Shown> extensionSettings = List.of();
+        PhoneDeckGather.Mine mine = PhoneDeckGather.Mine.NONE;
         NoticeBoard notices = NoticeBoard.NONE;
         MarketDesk.State market = MarketDesk.State.NONE;
         SettingsPage.Values settings;
@@ -208,6 +213,7 @@ final class PhoneDeckState {
         Builder homeTiles(String saved) { homeTiles = saved; return this; }
         Builder desktopTiles(String saved) { desktopTiles = saved; return this; }
         Builder extensions(List<ExtensionTile> tiles, Set<String> failed, List<ExtensionSettings.Shown> settings) { extensionTiles = tiles; failedTiles = failed; extensionSettings = settings; return this; }
+        Builder mine(PhoneDeckGather.Mine m) { mine = m; return this; }
         Builder notices(NoticeBoard n) { notices = n; return this; }
         Builder market(MarketDesk.State m) { market = m; return this; }
         Builder settings(SettingsPage.Values v) { settings = v; return this; }

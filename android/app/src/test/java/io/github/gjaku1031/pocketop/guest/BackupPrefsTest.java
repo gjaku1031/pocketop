@@ -77,4 +77,9 @@ class BackupPrefsTest {
         assertThrows(IOException.class, () -> BackupPrefs.fromJson("{\"deck\":{\"k\":{\"q\":1}}}"), "모르는 종류");
         assertThrows(IOException.class, () -> BackupPrefs.fromJson("이건 JSON 아님"));
     }
+
+    @Test void 즐겨찾기_타일은_백업에_들고_돌아온다() throws Exception {
+        Map<String, Object> deck = Map.of("favourites", "[{\"no\":1,\"kind\":\"command\",\"name\":\"a\",\"value\":\"echo \\\"b\\\"\"}]", "homeTiles", "ubuntu,fav:1");
+        assertEquals(deck, BackupPrefs.replaced("deck", BackupPrefs.fromJson(BackupPrefs.toJson(Map.of("deck", deck))).get("deck"), Map.of()));
+    }
 }

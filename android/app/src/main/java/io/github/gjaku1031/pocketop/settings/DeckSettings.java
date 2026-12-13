@@ -162,6 +162,11 @@ public final class DeckSettings {
      * 없으면 생성자가 한 번 정해 적는다. 켜졌는지는 이 값이 아니라 {@code extension.AppFeatures} 에 묻는다
      */
     public static final String GAME_STREAMING = "gameStreaming";
+    /**
+     * 즐겨찾기 타일의 목록 ({@code favourite.Favourites}, #157, ADR-0058). ITEMS 에 없고 설정 파일로도 오가지 않는다({@link SettingsFile#DEVICE_ONLY}):
+     * 명령을 담으므로, 만들고 고치는 길은 폰의 화면뿐이다. 사람이 폰에서 허용하는 전체 백업에는 든다
+     */
+    public static final String FAVOURITES = "favourites";
     /** 게임 스트리밍의 홈 타일. 저장된 자리({@link #HOME_TILES})에 남는 이름이라 바꾸면 자리가 끊긴다 */
     public static final String STREAMING_TILE = "moonlight";
 
@@ -347,7 +352,7 @@ public final class DeckSettings {
             }
             switch (key) {
                 case TERM_THEME: case TERM_THEMES: case HOME_TILES: case DESKTOP_PAGE_TILES: case HOME_TILES_WIDE: case DESKTOP_PAGE_TILES_WIDE:
-                case EXTENSIONS_BLOCKED: case EXTENSIONS_MUTED: case WIDGETS: case SIDE_COLUMN: case GAME_STREAMING:
+                case EXTENSIONS_BLOCKED: case EXTENSIONS_MUTED: case WIDGETS: case SIDE_COLUMN: case GAME_STREAMING: case FAVOURITES:
                 case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
                     return String.class;
                 default: return null;
@@ -365,6 +370,7 @@ public final class DeckSettings {
             }
             if (key.equals(EXTENSIONS_BLOCKED) || key.equals(EXTENSIONS_MUTED)) return ((String) v).matches("[a-z0-9. -]{0,4000}");
             for (HomeSlots.Area a : HomeSlots.Area.values()) if (key.equals(a.key)) return HomeSlots.valid((String) v);
+            if (key.equals(FAVOURITES)) return io.github.gjaku1031.pocketop.favourite.Favourites.valid((String) v);
             if (key.equals(WIDGETS)) return WidgetLayout.valid((String) v);
             if (key.equals(GAME_STREAMING) || key.equals(SIDE_COLUMN)) return v.equals("on") || v.equals("off");
             if (key.equals(DECK_COLOR) && DeckColors.parse((String) v) != null) return true;
@@ -496,6 +502,10 @@ public final class DeckSettings {
     /** 저장된 타일 자리. 없으면 빈 글 = 처음 배치 */
     public String tiles(HomeSlots.Area a) { return p.getString(a.key, ""); }
     public void setTiles(HomeSlots.Area a, String v) { p.edit().putString(a.key, v).apply(); }
+
+    /** 즐겨찾기 타일의 목록 ({@link #FAVOURITES}) */
+    public io.github.gjaku1031.pocketop.favourite.Favourites favourites() { return io.github.gjaku1031.pocketop.favourite.Favourites.of(p.getString(FAVOURITES, "")); }
+    public void setFavourites(io.github.gjaku1031.pocketop.favourite.Favourites f) { p.edit().putString(FAVOURITES, f.save()).apply(); }
 
     /** 폰 덱의 오른쪽 칸을 보인다 ({@link #SIDE_COLUMN}) */
     public boolean sideColumn() { return !"off".equals(p.getString(SIDE_COLUMN, "on")); }
