@@ -210,7 +210,7 @@ class EngineBase(unittest.TestCase):
         for path, text in ((HOME + "/.bashrc", "# bashrc\nalias ll='ls -l'\n"), (HOME + "/.config/plasmarc", "[Theme]\nname=default\n")):
             with open(path, "w") as f:
                 f.write(text)
-        engine("list", check=0)
+        engine("recover", check=0)   # 엔진이 이 우분투에 남기는 표시까지 처음 모습에 든다
         cls.base = snapshot()
 
     def same(self, why=""):

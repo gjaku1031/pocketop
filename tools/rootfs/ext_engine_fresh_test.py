@@ -1,0 +1,129 @@
+"""확장 엔진: 홈을 남기고 우분투만 새로 깐 뒤의 시험 (#35, 규격 5.4, ADR-0052). ext_engine_test.py 와 같은 컨테이너에서 이어 돈다.
+
+기록은 홈에 있어 남고, 설치 폴더·패키지·홈 밖의 파일은 없다. 다시 깔면 처음부터 깐 것과 같고, 지우면 새 우분투와 홈의 처음 모습으로 돌아가야 한다.
+"""
+import json
+import os
+import shutil
+
+from ext_engine_test import HOME, STATE, EngineBase, block, bundle, engine, load, read, sh
+from ext_engine_update_test import BASHRC, BASHRC_TEXT, PLASMA, PLASMA_TEXT, PUT_BLOCK, die_in_script, digest, killed, listed, put
+
+SETTLED = "/var/lib/deck/ext-engine"
+ETC, OWN, MINE = "/etc/pkt-fresh.conf", "/usr/local/share/pkt-fresh", HOME + "/.config/t-fresh.conf"
+
+
+def ext(ext_id="t-fresh", more="", **manifest):
+    """홈의 줄 묶음·통째 바꿈·제 파일, 홈 밖의 통째 바꿈·제 폴더, 패키지, 명령"""
+    files = [dict(path="~/.bashrc", mode="block"), dict(path="~/.config/plasmarc", mode="restore"), dict(path="~/.config/t-fresh.conf"),
+             dict(path=ETC, mode="restore"), dict(path=OWN + "/")]
+    script = PUT_BLOCK + ("put_block ~/.bashrc %s new\necho ours > ~/.config/plasmarc\n[ -e ~/.config/t-fresh.conf ] || echo first > ~/.config/t-fresh.conf\n"
+                          "echo ours > %s\nmkdir -p %s\necho x > %s/x\n" % (ext_id, ETC, OWN, OWN)) + more
+    return bundle(ext_id, files=files, scripts={"install": script}, cmds=["t-fresh-cmd"],
+                  permissions=dict(apt=["pkt-solo"]), **manifest)
+
+
+class FreshUbuntuTest(EngineBase):
+    def setUp(self):
+        put(ETC, "old ubuntu\n")
+
+    def tearDown(self):
+        if os.path.exists(ETC):
+            os.unlink(ETC)
+        self.same()
+
+    def fresh(self):
+        """우분투 '다시 설치' (홈 유지): 엔진을 거치지 않고 홈 밖을 처음 모습으로. 패키지는 base 에 든 것만 남는다"""
+        sh("DEBIAN_FRONTEND=noninteractive apt-get purge -y pkt-solo || true")
+        for p in ("/opt/pocketop", OWN):
+            shutil.rmtree(p, ignore_errors=True)
+        for p in (SETTLED, "/etc/apt/apt.conf.d/72pocketop-ext"):
+            if os.path.exists(p):
+                os.unlink(p)
+        put(ETC, "new ubuntu\n")
+
+    def home_is_first(self):
+        self.assertEqual((BASHRC_TEXT, PLASMA_TEXT), (read(BASHRC), read(PLASMA)))
+        self.assertFalse(os.path.exists(MINE))
+
+    def test_again_then_remove(self):
+        b = ext()
+        engine("install", b, check=0)
+        self.fresh()
+        self.assertEqual(["1.0.0"], list(listed().values()), "기록은 홈에 남아 있다")
+        res = engine("install", b, "--digest", digest(b), "--again", check=0)[1]["result"]
+        self.assertEqual(["pkt-solo"], [p for p in res["packages"] if p == "pkt-solo"])
+        self.assertTrue(self.installed("pkt-solo"))
+        self.assertEqual(("ours\n", "ours\n", BASHRC_TEXT + block("t-fresh", "new")), (read(ETC), read(PLASMA), read(BASHRC)))
+        self.assertTrue(sh("/opt/pocketop/bin/t-fresh-cmd").startswith("t-fresh /opt/pocketop/ext/t-fresh/"))
+        engine("uninstall", "t-fresh", "--purge", check=0)
+        self.home_is_first()
+        self.assertEqual("new ubuntu\n", read(ETC), "홈 밖은 새 우분투의 것이 '설치 전' 이다")
+        self.assertFalse(self.installed("pkt-solo"))
+
+    def test_remove_without_again(self):
+        """다시 깔지 않고 지운다: 새 우분투의 것은 하나도 건드리지 않고 홈만 처음으로"""
+        engine("install", ext(), check=0)
+        self.fresh()
+        put(OWN + "/x", "x\n")   # 새 우분투에 원래 든 같은 이름의 파일
+        sh("apt-get install -y pkt-solo; apt-mark auto pkt-solo")   # 새 우분투에 원래 든 패키지
+        engine("uninstall", "t-fresh", "--purge", check=0)
+        self.home_is_first()
+        self.assertEqual(("new ubuntu\n", "x\n"), (read(ETC), read(OWN + "/x")))
+        self.assertTrue(self.installed("pkt-solo"))
+        sh("apt-get purge -y pkt-solo")
+        shutil.rmtree(OWN)
+
+    def test_home_edits_stay(self):
+        """홈의 파일을 그 사이에 사람이 고쳤으면 덮지 않는 규칙은 그대로다"""
+        b = ext()
+        engine("install", b, check=0)
+        put(MINE, "edited\n")
+        put(BASHRC, "alias mine=1\n", "a")
+        self.fresh()
+        engine("install", b, "--again", check=0)
+        self.assertEqual("edited\n", read(MINE))
+        out = engine("uninstall", "t-fresh", "--purge", check=0)[1]["result"]
+        self.assertEqual([MINE], [k["path"] for k in out["kept"]])
+        self.assertEqual(BASHRC_TEXT + "alias mine=1\n", read(BASHRC))
+        put(BASHRC, BASHRC_TEXT)
+        os.unlink(MINE)
+        left = load(STATE + "/engine/leftovers.json")
+        left.pop("t-fresh", None)
+        put(STATE + "/engine/leftovers.json", json.dumps(left))
+
+    def test_failed_again_keeps_the_record(self):
+        good = ext()
+        engine("install", good, check=0)
+        self.fresh()
+        bad = ext(more="exit 7\n")
+        self.assertEqual("script-failed", engine("install", bad, "--again", check=1)[1]["error"]["code"])
+        self.assertEqual({"t-fresh": "1.0.0"}, listed())
+        self.assertEqual(("new ubuntu\n", False, False), (read(ETC), os.path.exists(OWN), os.path.exists("/opt/pocketop")))
+        self.assertEqual("ours\n", read(PLASMA), "홈은 하기 전 그대로")
+        engine("install", good, "--again", check=0)
+        engine("uninstall", "t-fresh", "--purge", check=0)
+        self.home_is_first()
+
+    def test_interrupted_before_the_new_ubuntu(self):
+        """까는 중에 끊긴 채로 우분투를 새로 깔았다: 옛 패키지 목록을 믿고 새 우분투의 패키지를 지우면 안 된다"""
+        b = die_in_script(ext())
+        killed("install", b)
+        self.fresh()
+        sh("apt-get install -y pkt-solo; apt-mark auto pkt-solo")
+        out = engine("recover", check=0)[1]["result"]["recovered"]
+        self.assertEqual(["rolled-back"], [r["now"] for r in out])
+        self.assertTrue(self.installed("pkt-solo"))
+        self.home_is_first()
+        self.assertEqual("new ubuntu\n", read(ETC))
+        sh("apt-get purge -y pkt-solo")
+
+    def test_ubuntu_from_before_the_mark(self):
+        """표시를 남기지 않던 엔진이 깐 우분투: 설치 폴더가 있으면 새 우분투가 아니다"""
+        engine("install", ext(), check=0)
+        before = load(STATE + "/engine/records/t-fresh.json")
+        os.unlink(SETTLED)
+        engine("recover", check=0)
+        self.assertEqual(before, load(STATE + "/engine/records/t-fresh.json"))
+        engine("uninstall", "t-fresh", "--purge", check=0)
+        self.assertEqual("old ubuntu\n", read(ETC))

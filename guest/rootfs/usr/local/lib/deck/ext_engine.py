@@ -62,6 +62,8 @@ OPT = "/opt/pocketop"
 BIN = OPT + "/bin"
 PROTECT_DIR = "/var/lib/deck/protected.d"
 GUEST_FILES = "/usr/local/share/deck/guest-files.list"
+# 이 우분투에서 엔진이 일한 적이 있다는 표시. 홈 밖에 두므로 홈을 남긴 '다시 설치' 뒤에는 없다 (Engine.settle_in). 앱도 본다 (extension/Records)
+SETTLED = "/var/lib/deck/ext-engine"
 APT_KEEP = "/etc/apt/apt.conf.d/72pocketop-ext"
 PSEUDO = ("/proc", "/sys", "/dev", "/run", "/tmp", "/sdcard", "/storage", "/data", "/mnt")
 ENGINE_PLACES = (OPT, CONFIG, STATE)
@@ -671,6 +673,58 @@ class Engine:
                 return f.read()[-2000:]
         except OSError:
             return ""
+
+    # 우분투가 새것으로 바뀐 뒤 (규격 5.4, ADR-0052)
+    def settle_in(self):
+        """홈은 그대로인데 우분투가 새로 깔렸으면 기록에서 홈 밖의 것을 잊는다. 어떤 일이든 하기 전에 부른다.
+        기록은 홈에 있어 남았지만 그것이 말하는 패키지와 홈 밖의 파일은 옛 우분투와 함께 없어졌다. 그대로 믿으면 새 우분투에 원래 든 패키지를
+        확장이 깐 것으로 알고 지우고, 새 우분투의 파일을 옛 사본으로 덮는다. 확장은 설치 폴더가 없는 채로 남는다: 다시 깔거나 지우는 것은 사람이 고른다"""
+        if os.path.exists(SETTLED):
+            return
+        recs = self.records()
+        # 표시를 남기지 않던 엔진이 깐 우분투일 수 있다: 설치 폴더가 하나라도 있으면 그 우분투다
+        if recs and not [r for r in recs.values() if os.path.isdir(r["dir"])]:
+            for rec in recs.values():
+                for r in (rec, rec.get("old"), rec.get("gone")):
+                    if r:
+                        self.forget_outside(r)
+                self.save(rec)
+            pool = Pool()
+            pool.pkgs, pool.conf = {}, set()
+            pool.save()
+            left = read_json(os.path.join(ENG, "leftovers.json"), {})
+            for ext_id, x in list(left.items()):
+                left[ext_id] = {k: [p for p in x.get(k, []) if under(p, HOME)] for k in ("files", "dirs")}
+                if not any(left[ext_id].values()):
+                    del left[ext_id]
+            write_json(os.path.join(ENG, "leftovers.json"), left)
+        write_json(SETTLED, {})   # 맨 뒤에: 그 전에 끊기면 처음부터 다시 한다 (여러 번 해도 같다)
+
+    @staticmethod
+    def forget_outside(rec):
+        """기록 하나에서 홈 밖의 파일과 패키지를 뺀다. 홈 안의 것과 그 사본은 그대로다: 거기에는 아직 확장이 쓴 것이 있다"""
+        def home(paths):
+            return [p for p in paths if under(p, HOME)]
+        stay = [n for n, d in enumerate(rec.get("decls", [])) if all(under(p, HOME) for p in spots(d))]
+        at = {n: k for k, n in enumerate(stay)}
+        rec["decls"] = [rec["decls"][n] for n in stay]   # 사본의 이름은 pre 에 있어 차례가 바뀌어도 된다
+        for d in rec["decls"]:
+            for k in ("made", "hadDirs"):
+                if k in d:
+                    d[k] = home(d[k])
+        files = {p: f for p, f in rec.get("files", {}).items() if under(p, HOME) and ("decl" not in f or f["decl"] in at)}
+        rec["files"] = {p: dict(f, decl=at[f["decl"]]) if "decl" in f else f for p, f in files.items()}
+        for k in ("hold", "left"):
+            if k in rec:
+                rec[k] = {p: v for p, v in rec[k].items() if under(p, HOME)}
+        for k in ("dirs", "touched", "dataMade", "heldDirs", "madeDirs"):
+            if k in rec:
+                rec[k] = home(rec[k])
+        if "settled" in rec:
+            rec["settled"] = [at[n] for n in rec["settled"] if n in at]
+        rec.update(packages=[], undeclaredPackages=[])
+        for k in ("before", "conf", "hand", "scan", "wanted"):   # 옛 우분투의 패키지 목록: 없으면 되돌리기가 패키지를 하나도 지우지 않는다
+            rec.pop(k, None)
 
     # 스크립트
     def env(self, rec, action, **more):
@@ -1348,6 +1402,7 @@ class Engine:
                 self.reload(old, "update", rollback=True, prev=old["version"])
             self.save(old)   # 옛 기록이 다시 이 확장의 기록이다. 여기까지 왔으면 되돌리기는 끝났다
             remove_path(self.slot(rec))
+            prune_dirs(rec.get("madeDirs", []))   # 우분투가 새로 깔려 옛 판의 설치 폴더도 없던 때
             return
         remove_path(self.slot(rec))
         # 확장의 설정·상태 폴더: 이번 설치로 생긴 것이면 통째로, 지난 설치의 것이 남아 있었으면 그대로 둔다 (그 안에서 무엇이 바뀌었는지는 모른다)
@@ -2091,6 +2146,8 @@ def main(argv):
         return code
 
     try:
+        if cmd not in ("list", "protect"):
+            eng.settle_in()
         if cmd in ("check", "install", "uninstall") and (
                 os.path.exists(COMMIT) or os.path.exists(REMOVAL) or any(r["state"] != "installed" for r in eng.records().values())):
             recovered = eng.recover()["recovered"]   # 끊긴 일이 남아 있으면 그것부터
