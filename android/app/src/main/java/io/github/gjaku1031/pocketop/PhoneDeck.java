@@ -103,8 +103,6 @@ class PhoneDeck implements TileGrid.Listener {
     });
     PhoneDeck(DeckActivity act, Session session, Typeface iconFace) {
         this.iconFace = iconFace;
-        // 홈 문라이트 타일의 문라이트 로고 (#318): 한 번 읽는다
-        if (PhoneDeckTiles.moonLogo == null) PhoneDeckTiles.moonLogo = android.graphics.BitmapFactory.decodeResource(act.getResources(), R.drawable.moonlight_logo);
         this.act = act;
         this.session = session;
         // root = [왼쪽 2/3: 머리줄 + 페이지] [오른쪽 1/3: 위젯 칸] (#477 사용자 12-09: #464 의 절반은 빈 곳이 많아 되돌림, 모든 페이지).

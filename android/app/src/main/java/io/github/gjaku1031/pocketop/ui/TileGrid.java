@@ -30,8 +30,6 @@ public class TileGrid extends View {
         public boolean on;           // 켜짐 표시 (초록 테두리·아이콘)
         public boolean dim;          // 눌러도 아무 일 없음 (우분투 없음, 고른 장치가 빠짐)
         public String sub;           // 라벨 아래 작은 글씨
-        /** 글자 아이콘 대신 그릴 그림 (흰 선 그림, 타일 색으로 칠한다 — 문라이트 로고 #318). 그림은 가운데 절반쯤에 그려져 있다고 본다 */
-        public android.graphics.Bitmap image;
         /** 아이콘 색 (0 = 기본 {@link #ACCENT}·켜짐·흐림 색). 종료 타일의 빨간 전원 (#496) */
         public int color;
         /** 사용자가 답할 것이 있음: 테두리·아이콘·배지가 {@link #WARN} (#27) */
@@ -56,14 +54,7 @@ public class TileGrid extends View {
     /** null 이면 타일을 옮길 수 없는 격자 */
     private Mover mover;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), icon = new Paint(Paint.ANTI_ALIAS_FLAG),
-            label = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG),
-            tint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final RectF imgDst = new RectF();
-    private int tintColor;
-
-    private static android.graphics.ColorFilter tintFilter(int color) {
-        return new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN);
-    }
+            label = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<RectF> rects = new ArrayList<>();
     private float[][] cells = new float[0][];
     private final TileTouch touch = new TileTouch();
@@ -182,18 +173,7 @@ public class TileGrid extends View {
         icon.setColor(fg);
         icon.setTextSize(s * 0.36f);
         float cy = r.top + s * 0.50f;
-        if (t.image != null) {
-            // 로고 그림은 둘레에 여백이 있어(가운데 약 절반) 글자 아이콘과 같은 크기로 보이게 키워 그린다
-            float half = s * 0.30f;
-            if (tintColor != fg || tint.getColorFilter() == null) {   // 색이 바뀔 때만 새로 (그리기 중 할당 줄임, lint DrawAllocation)
-                tintColor = fg;
-                tint.setColorFilter(tintFilter(fg));
-            }
-            imgDst.set(r.centerX() - half, r.top + s * 0.37f - half, r.centerX() + half, r.top + s * 0.37f + half);
-            c.drawBitmap(t.image, null, imgDst, tint);
-        } else {
-            c.drawText(t.icon, r.centerX(), cy, icon);
-        }
+        c.drawText(t.icon, r.centerX(), cy, icon);
         label.setColor(t.dim ? SUB : TEXT);
         label.setTextSize(s * 0.105f);
         long redraw = drawLine(c, t.label, r, r.top + s * 0.74f, now);

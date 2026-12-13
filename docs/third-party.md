@@ -18,7 +18,6 @@ Pocketop 에 들어 있거나 설치할 때 폰이 받는 남의 것의 목록�
 | 무엇 | 까닭 | 할 수 있는 일 |
 |---|---|---|
 | OpenSSL 1.1.1q (`android/moonlight/.../openssl/`) | OpenSSL·SSLeay 라이선스에는 광고 조항이 있다. FSF 는 이 라이선스가 GPL 과 맞지 않는다고 본다. 문라이트의 `LICENSE.txt` 에서 OpenSSL 예외 글을 찾지 못했다 | 3.x(Apache-2.0)로 바꾼다. 기획서 17장에 이미 정해져 있다 |
-| 문라이트 로고 (`android/app/src/main/res/drawable-nodpi/moonlight_logo.png`) | 파일은 GPL-3.0 이지만 남의 앱을 나타내는 그림이다 | 새 아이콘으로 바꾼다 (결정 74) |
 
 ### 확인 필요
 
@@ -52,7 +51,6 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | 경로 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
 | `android/app/src/main/res/drawable/ic_launcher_*.xml` | 이 앱을 위해 만든 벡터 그림 | GPL-3.0 (우리 것) | 그대로. 공개 직전에 아이콘을 다시 정한다 |
-| `android/app/src/main/res/drawable-nodpi/moonlight_logo.png` | Artemis `c5cf27f4` 의 `mipmap-xxxhdpi/ic_launcher_foreground.png` (바이트 같음) | GPL-3.0 | **뺄 후보** |
 | 타일·머리줄 아이콘 | 위 OpenMono Nerd 의 글리프 | 위와 같음 | 그대로 |
 | `.../ui/Palette.java`, `.../terminal/TermTheme.java` 의 색 값 | Catppuccin, Dracula, Solarized, Gruvbox | 넷 다 상류 저장소가 MIT (Gruvbox 는 README 에 MIT/X11) | 그대로 |
 

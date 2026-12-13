@@ -114,6 +114,3 @@ moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본
 2. 위 표의 커밋과 새 커밋 사이를 본다: `git diff <표의 커밋>..HEAD -- <상류 경로>` (enet·nanors 는 common-c 의 서브모듈 안에서).
 3. **그대로**인 파일은 덮어쓴다. **고침**인 파일은 상류 diff 를 손으로 옮긴다 — 고친 곳은 `Deck:` 주석으로 찾는다 (`grep -rn "Deck:" android/moonlight/src`).
 4. 이 문서의 커밋·날짜·상태와 `upstream/sources.toml` 의 `imported`·`local_mods` 를 함께 고친다.
-
-## 앱 쪽에 가져온 것
-- `android/app/src/main/res/drawable-nodpi/moonlight_logo.png`: moonlight-android `app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png` (GPLv3) 그대로. 폰 홈 문라이트 타일 아이콘 (#318)

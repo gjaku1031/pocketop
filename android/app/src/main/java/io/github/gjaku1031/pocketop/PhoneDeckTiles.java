@@ -43,9 +43,6 @@ final class PhoneDeckTiles {
     /** 한 줄의 타일 수 (#464, 사용자 12-08 '한 줄에 셋'): 줄이 늘면 타일을 줄여 다 들어가게. 홈만 {@link HomeSlots#COLUMNS} 다 */
     static final int COLUMNS = 3;
 
-    /** 홈 문라이트 타일의 문라이트 로고 (#318). {@code PhoneDeck} 이 한 번 읽는다 — 단위 시험에서는 null 이라 글자 아이콘으로 그린다 */
-    static android.graphics.Bitmap moonLogo;
-
     /** 고르기 타일 id 머리: 마이크 장치, 카메라 장치 (뒤에 열쇠) */
     private static final String MIC_USE = "mic:use:", CAMERA_USE = "camera:use:";
 
@@ -138,7 +135,7 @@ final class PhoneDeckTiles {
         else if (s.desktopFailed) { t.sub = Texts.get(R.string.home_desktop_failed); t.alert = true; }   // 모니터의 '멈췄어요' 안내와 같은 할 일 (#114)
         else if (!s.wireless) t.sub = Texts.get(R.string.home_desktop_wireless);   // 알리기만 한다: 이미 깐 데스크탑은 그대로 열린다 (결정 69)
         hs.add(t);
-        if (s.moonLabel != null) { t = new TileGrid.Tile(DeckSettings.STREAMING_TILE, I_MOON, Texts.get(R.string.home_moonlight)); t.sub = s.moonLabel; t.on = s.app == MonitorApp.MOONLIGHT; t.image = moonLogo; hs.add(t); }   // 누르면 모니터에 띄우고 폰은 문라이트 페이지 (#229)
+        if (s.moonLabel != null) { t = new TileGrid.Tile(DeckSettings.STREAMING_TILE, I_MOON, Texts.get(R.string.home_moonlight)); t.sub = s.moonLabel; t.on = s.app == MonitorApp.MOONLIGHT; hs.add(t); }   // 누르면 모니터에 띄우고 폰은 문라이트 페이지 (#229)
         // ⓘ 모니터 (#464 사용자 12-09). 정보 보기용이라 '손으로 누를 것만' 원칙의 예외 (ADR-0026). 누르면 모니터 정보 페이지
         t = new TileGrid.Tile("monitor", I_INFO, MonitorSummary.title()); t.sub = s.monitor.tileSub(); hs.add(t);
         // 종료 타일 (#496 사용자 12-09). 데스크탑 페이지의 '데스크탑 끄기'(같은 아이콘)와

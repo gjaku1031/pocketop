@@ -11,7 +11,7 @@
     <string name="home_desktop_not_installed">데스크탑 없음 — 누르면 설치로</string>
     <string name="home_desktop_failed">멈춤 — 눌러서 다시 띄우기</string>
     <string name="home_desktop_wireless">무선 디버깅 필요</string>
-    <string name="home_moonlight">문라이트</string>
+    <string name="home_moonlight">게임 스트리밍</string>
     <string name="home_wireless">무선 디버깅</string>
     <string name="home_wireless_on">켜짐</string>
     <string name="home_wireless_off">꺼짐</string>
@@ -174,7 +174,7 @@
     <string name="stream_conversion">PC 가 화면을 변환하지 못했어요</string>
     <string name="stream_dropped">연결이 끊겼어요 (망이 끊겼거나 PC 가 끊었어요)</string>
     <string name="stream_app_no_id">PC 가 알려 준 \'%1$s\' 앱에 ID 가 없어 띄울 수 없어요</string>
-    <string name="stream_app_missing">PC 의 Apollo 에 \'%1$s\' 앱이 없어요 (있는 앱: %2$s). 폰 덱 문라이트 페이지의 \'띄울 앱\' 에서 고르세요</string>
+    <string name="stream_app_missing">PC 에 \'%1$s\' 앱이 없어요 (있는 앱: %2$s). 폰 덱 게임 스트리밍 페이지의 \'띄울 앱\' 에서 고르세요</string>
     <string name="stream_apps_none">없음</string>
     <string name="pair_wrong_pin">PIN 이 달라요</string>
     <string name="pair_busy">다른 기기가 페어링하는 중이에요</string>
@@ -190,7 +190,7 @@
     <string name="moon_no_pc_pair">스트림 PC 가 없어요. 먼저 페어링하세요</string>
     <string name="moon_other_pc">페어링한 PC 가 아니에요: %1$s (지금 PC: %2$s)</string>
     <string name="moon_already">이미 %1$s</string>
-    <string name="moon_not_in_front">모니터 앱이 문라이트가 아니에요</string>
+    <string name="moon_not_in_front">모니터 앱이 게임 스트리밍이 아니에요</string>
     <string name="moon_waiting_monitor">모니터를 기다리는 중</string>
     <string name="moon_measuring">모니터 주사율을 재는 중</string>
     <string name="moon_connecting_to">%1$s 에 연결 중</string>
@@ -262,7 +262,7 @@
     <string name="token_waiting">폰에서 토큰 입력을 기다려요</string>
     <string name="token_missing">토큰을 받지 못했어요 (폰에서 넣지 않았거나 %1$d분이 지났어요)</string>
     <string name="backup_waiting">폰에서 백업 비밀번호를 기다려요</string>
-    <string name="backup_export_desc">설정·앱 파일(문라이트 페어링 키 등)·우분투 전체를 비밀번호로 암호화한 파일 하나로 폰의 다운로드/Pocketop 폴더에 내보낸다 (게스트에서는 /sdcard/Download/Pocketop/). 몇 분 걸리고 우분투 데스크탑은 꺼진다. 비밀번호는 여기 인자로 받지 않는다: 폰의 Pocketop 에 뜬 입력 창에 사용자가 두 번 넣는다.</string>
+    <string name="backup_export_desc">설정·앱 파일(게임 스트리밍 페어링 키 등)·우분투 전체를 비밀번호로 암호화한 파일 하나로 폰의 다운로드/Pocketop 폴더에 내보낸다 (게스트에서는 /sdcard/Download/Pocketop/). 몇 분 걸리고 우분투 데스크탑은 꺼진다. 비밀번호는 여기 인자로 받지 않는다: 폰의 Pocketop 에 뜬 입력 창에 사용자가 두 번 넣는다.</string>
     <string name="backup_import_desc">Pocketop 백업 파일(.deckbak)에서 설정·앱 파일·우분투를 가져온다: 지금 우분투와 설정이 백업의 것으로 바뀌고 Pocketop 이 다시 뜬다. 끝까지 풀어 확인한 뒤에야 바꾸므로 실패하면 지금 것이 그대로 남는다. 비밀번호는 폰의 Pocketop 에 뜬 입력 창으로 받는다.</string>
     <string name="update_install_desc">받아 둔 새 Pocketop 판을 설치한다. 폰에 시스템 설치 확인 창이 뜨고(안 뜨면 폰의 Pocketop 을 열어 \'설치\' 를 누른다) 사용자가 \'업데이트\' 를 눌러야 한다. 설치되면 Pocketop 이 다시 떠 터미널·데스크탑 세션이 끊긴다. 먼저 사용자에게 그 사실을 알린다.</string>
 
@@ -377,7 +377,7 @@
 
     <!-- 파일로 주고받는 명령의 설명과 답 (mcp/FileCommands) -->
     <string name="file_settings_export_title">설정 내보내기</string>
-    <string name="file_settings_export_desc">Pocketop 설정과 문라이트 설정(화질·페어링한 PC 기록)을 JSON 파일 하나로 쓴다 (토큰·ssh 키는 담지 않는다). path 는 게스트 경로 (폰 저장소는 /sdcard/…).</string>
+    <string name="file_settings_export_desc">Pocketop 설정과 게임 스트리밍 설정(화질·페어링한 PC 기록)을 JSON 파일 하나로 쓴다 (토큰·ssh 키는 담지 않는다). path 는 게스트 경로 (폰 저장소는 /sdcard/…).</string>
     <string name="file_settings_export_arg">쓸 파일의 게스트 경로 (예: ~/deck-settings.json)</string>
     <string name="file_settings_exported">설정을 내보냈어요: %1$s (%2$d 바이트)</string>
     <string name="file_settings_import_title">설정 가져오기</string>
@@ -398,17 +398,17 @@
     <string name="feature_streaming">게임 스트리밍 (Moonlight 호환)</string>
     <string name="feature_streaming_about">Sunshine 이나 Apollo 가 도는 PC 의 화면을 모니터로 스트리밍해요. Moonlight 와 Artemis 를 바탕으로 만들었고, Pocketop 에 들어 있어요.</string>
     <string name="moon_cmd_off">게임 스트리밍이 꺼져 있어요. Pocketop 의 마켓에서 \'게임 스트리밍\' 을 설치하면 켜져요</string>
-    <string name="moon_cmd_status_title">문라이트 상태</string>
-    <string name="moon_cmd_status_desc">문라이트 스트림의 상태(붙음·끊김), 페어링한 스트림 PC 목록과 고른 PC, 화질 설정의 지금 값.</string>
+    <string name="moon_cmd_status_title">게임 스트리밍 상태</string>
+    <string name="moon_cmd_status_desc">게임 스트리밍의 상태(붙음·끊김), 페어링한 스트림 PC 목록과 고른 PC, 화질 설정의 지금 값.</string>
     <string name="moon_cmd_status">%1$s\n\n스트림 PC:\n%2$s\n\n화질 설정 (moonlight_set):\n%3$s</string>
     <string name="moon_cmd_default">(기본)</string>
-    <string name="moon_cmd_set_title">문라이트 화질 바꾸기</string>
-    <string name="moon_cmd_set_desc">문라이트 화질 설정 하나를 바꾼다 (해상도 res, fps, 비트레이트 bitrate, 코덱 codec 등 — 키와 넣을 수 있는 값은 moonlight_status). value 를 비우면 기본값으로. 다음 연결부터 적용된다.</string>
+    <string name="moon_cmd_set_title">게임 스트리밍 화질 바꾸기</string>
+    <string name="moon_cmd_set_desc">게임 스트리밍 화질 설정 하나를 바꾼다 (해상도 res, fps, 비트레이트 bitrate, 코덱 codec 등 — 키와 넣을 수 있는 값은 moonlight_status). value 를 비우면 기본값으로. 다음 연결부터 적용된다.</string>
     <string name="moon_cmd_set_key">설정 키 (moonlight_status 의 화질 설정)</string>
     <string name="moon_cmd_set_value">새 값 (비우면 기본값)</string>
     <string name="moon_cmd_unknown_key">모르는 화질 설정: %1$s — 있는 키: %2$s</string>
     <string name="moon_cmd_bad_value">%1$s 에 넣을 수 없는 값: %2$s — %3$s</string>
-    <string name="moon_cmd_changed">문라이트 %1$s: %2$s → %3$s (다음 연결부터)</string>
+    <string name="moon_cmd_changed">게임 스트리밍 %1$s: %2$s → %3$s (다음 연결부터)</string>
     <string name="moon_cmd_address_title">스트림 PC 주소</string>
     <string name="moon_cmd_address_desc">고른 스트림 PC 의 주소들을 보거나 바꾼다. action: list(지금 주소들) · add(다른 주소 더하기: 같은 PC 의 tailnet 주소 등) · remove(더한 주소 빼기) · set(처음 주소 바꾸기, 끊은 뒤에).</string>
     <string name="moon_cmd_address_action">할 일</string>
@@ -424,7 +424,7 @@
     <string name="moon_cmd_quit_title">PC 세션 끝내기</string>
     <string name="moon_cmd_quit_desc">고른 스트림 PC 에서 돌고 있는 스트림 세션(PC 의 앱)을 끝낸다. 스트림에 붙어 있으면 먼저 끊긴다.</string>
     <string name="moon_cmd_pair_title">스트림 PC 페어링</string>
-    <string name="moon_cmd_pair_desc">스트림 PC(Apollo·Sunshine)와 페어링한다. Pocketop 이 PIN 을 만들어 이 도구의 진행 글과 폰 문라이트 페이지에 보인다: 사용자가 PC 의 웹 화면(https://&lt;PC>:47990 → PIN)에 그 PIN 을 넣을 때까지 5분 기다린다. 사용자에게 PIN 을 알려 준다.</string>
+    <string name="moon_cmd_pair_desc">스트림 PC(Apollo·Sunshine)와 페어링한다. Pocketop 이 PIN 을 만들어 이 도구의 진행 글과 폰의 게임 스트리밍 페이지에 보인다: 사용자가 PC 의 웹 화면(https://&lt;PC>:47990 → PIN)에 그 PIN 을 넣을 때까지 5분 기다린다. 사용자에게 PIN 을 알려 준다.</string>
     <string name="moon_cmd_pair_arg">스트림 PC 주소[:포트] (IP·이름)</string>
     <string name="moon_cmd_pair_enter">PC 의 Apollo·Sunshine 웹 화면(https://%1$s:47990 → PIN)에 PIN %2$s 을 넣으세요. 5분 기다려요</string>
     <string name="moon_cmd_pair_stopped">페어링을 그만뒀어요</string>
@@ -445,8 +445,8 @@
     <string name="log_app">Pocketop 앱 전체 (logcat)</string>
     <string name="log_terminal">폰 터미널·herdr 준비·키 갈래</string>
     <string name="log_desktop">우분투 데스크탑·컴포지터·소리 (logcat)</string>
-    <string name="log_moonlight">문라이트 스트림 (logcat, 최근 것만)</string>
-    <string name="log_moonlight_file">문라이트 기록 파일 (연결·10초 통계·나빠진 때, 최근 이틀. 폰에는 14일치가 있다)</string>
+    <string name="log_moonlight">게임 스트리밍 (logcat, 최근 것만)</string>
+    <string name="log_moonlight_file">게임 스트리밍 기록 파일 (연결·10초 통계·나빠진 때, 최근 이틀. 폰에는 14일치가 있다)</string>
     <string name="log_update">Pocketop 업데이트</string>
     <string name="log_pacesetter">기준 화면</string>
     <string name="log_mcp">MCP 서버·명령</string>
@@ -495,7 +495,7 @@
     <string name="set_set_key">설정 키</string>
     <string name="set_set_value">새 값 (숫자는 숫자 그대로, 선택 항목은 값 이름)</string>
     <string name="set_reset_title">설정 기본값으로</string>
-    <string name="set_reset_desc">Pocketop 설정을 기본값으로 되돌린다. key 를 주면 그 설정만, 안 주면 모든 설정을 (문라이트 PC 는 그대로).</string>
+    <string name="set_reset_desc">Pocketop 설정을 기본값으로 되돌린다. key 를 주면 그 설정만, 안 주면 모든 설정을 (게임 스트리밍의 PC 는 그대로).</string>
     <string name="set_reset_key">설정 키 (비우면 전부)</string>
     <string name="set_reset_one">%1$s (%2$s): %3$s → 기본값 %4$s</string>
     <string name="set_reset_nothing">모든 설정이 이미 기본값이에요</string>
@@ -618,13 +618,13 @@
 
     <!-- deck_status 와 MCP 명령의 답 (DeckMcp) -->
     <string name="deck_status_title">Pocketop 상태</string>
-    <string name="deck_status_desc">Pocketop 전체 상태 한눈에: 판, 모니터 앱, 우분투, 업데이트, 기준 화면, 문라이트, 사람의 답을 기다리는 일, 마지막으로 예약한 일의 결과. 무엇이든 하기 전에 먼저 부르면 좋다.</string>
+    <string name="deck_status_desc">Pocketop 전체 상태 한눈에: 판, 모니터 앱, 우분투, 업데이트, 기준 화면, 게임 스트리밍, 사람의 답을 기다리는 일, 마지막으로 예약한 일의 결과. 무엇이든 하기 전에 먼저 부르면 좋다.</string>
     <string name="deck_none">없음</string>
     <string name="deck_monitor_app">모니터 앱: %1$s</string>
     <string name="deck_screen_closed">(폰 화면은 닫혀 있음)</string>
     <string name="deck_ubuntu">우분투: %1$s</string>
     <string name="deck_update">업데이트: %1$s</string>
-    <string name="deck_moonlight">문라이트: %1$s</string>
+    <string name="deck_moonlight">게임 스트리밍: %1$s</string>
     <string name="deck_waiting">사람의 답을 기다리는 일: %1$s</string>
     <string name="deck_last_job">마지막 예약한 일: %1$s</string>
     <string name="deck_file_missing">파일이 없어요: %1$s (게스트 경로로 적어 주세요. 폰 저장소는 /sdcard/…)</string>
@@ -740,7 +740,7 @@
     <string name="page_none">PC 없음</string>
     <string name="page_hint_pair">\'PC 추가\' 를 눌러 PC 를 페어링하세요.</string>
     <string name="page_hint_connect">\'연결\' 을 누르면 고른 PC 에 붙어요.</string>
-    <string name="page_hint_show">\'모니터에 띄우기\' 를 누르면 모니터가 문라이트로 바뀌고 고른 PC 에 붙어요.</string>
+    <string name="page_hint_show">\'모니터에 띄우기\' 를 누르면 모니터가 게임 스트리밍으로 바뀌고 고른 PC 에 붙어요.</string>
     <string name="page_card_connecting">연결 중…</string>
     <string name="page_card_connect">눌러서 연결</string>
     <string name="page_card_selected">고른 PC</string>
@@ -908,7 +908,7 @@
 
     <!-- 게스트가 연 주소 (web/ChromeOpen 은 폰 덱 머리줄, web/GuestOpen 은 게스트 터미널의 deck-open 이 보인다) -->
     <string name="web_refused">브라우저에 열 수 없는 주소: %1$s</string>
-    <string name="web_opened_behind">브라우저에 엶: %1$s (문라이트를 끊으면 보임)</string>
+    <string name="web_opened_behind">브라우저에 엶: %1$s (게임 스트리밍을 끊으면 보임)</string>
     <string name="web_denied">거절</string>
     <string name="web_too_long">너무 김 (%1$d 바이트 넘음)</string>
     <string name="web_no_address">주소가 없음</string>

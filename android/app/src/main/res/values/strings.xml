@@ -11,7 +11,7 @@
     <string name="home_desktop_not_installed">No desktop — tap to install</string>
     <string name="home_desktop_failed">Stopped — tap to restart</string>
     <string name="home_desktop_wireless">Needs wireless debugging</string>
-    <string name="home_moonlight">Moonlight</string>
+    <string name="home_moonlight">Game streaming</string>
     <string name="home_wireless">Wireless debugging</string>
     <string name="home_wireless_on">On</string>
     <string name="home_wireless_off">Off</string>
@@ -174,7 +174,7 @@
     <string name="stream_conversion">The PC couldn’t convert its screen</string>
     <string name="stream_dropped">The connection was lost (the network dropped or the PC disconnected)</string>
     <string name="stream_app_no_id">The PC listed “%1$s” without an ID, so it can’t be launched</string>
-    <string name="stream_app_missing">Apollo on the PC has no app “%1$s” (available: %2$s). Choose one under “App to launch” on the Moonlight page</string>
+    <string name="stream_app_missing">The PC has no app “%1$s” (available: %2$s). Choose one under “App to launch” on the Game streaming page</string>
     <string name="stream_apps_none">none</string>
     <string name="pair_wrong_pin">Wrong PIN</string>
     <string name="pair_busy">Another device is pairing</string>
@@ -190,7 +190,7 @@
     <string name="moon_no_pc_pair">No streaming PC. Pair one first</string>
     <string name="moon_other_pc">Not the paired PC: %1$s (current PC: %2$s)</string>
     <string name="moon_already">Already %1$s</string>
-    <string name="moon_not_in_front">Moonlight isn’t the app on the monitor</string>
+    <string name="moon_not_in_front">Game streaming isn’t the app on the monitor</string>
     <string name="moon_waiting_monitor">Waiting for the monitor</string>
     <string name="moon_measuring">Measuring the monitor’s refresh rate</string>
     <string name="moon_connecting_to">Connecting to %1$s</string>
@@ -262,7 +262,7 @@
     <string name="token_waiting">Waiting for the token on the phone</string>
     <string name="token_missing">No token received (not entered on the phone, or the %1$d-minute limit passed)</string>
     <string name="backup_waiting">Waiting for the backup password on the phone</string>
-    <string name="backup_export_desc">Export settings, app files (Moonlight pairing keys and so on) and all of Ubuntu as one password-encrypted file in Download/Pocketop on the phone (/sdcard/Download/Pocketop/ in the guest). Takes a few minutes and closes the Ubuntu desktop. Never pass the password as an argument: the user enters it twice in a window in Pocketop on the phone.</string>
+    <string name="backup_export_desc">Export settings, app files (game streaming pairing keys and so on) and all of Ubuntu as one password-encrypted file in Download/Pocketop on the phone (/sdcard/Download/Pocketop/ in the guest). Takes a few minutes and closes the Ubuntu desktop. Never pass the password as an argument: the user enters it twice in a window in Pocketop on the phone.</string>
     <string name="backup_import_desc">Import settings, app files and Ubuntu from a Pocketop backup file (.deckbak): the current Ubuntu and settings are replaced and Pocketop restarts. Nothing is replaced until the whole file has been unpacked and checked, so a failure leaves everything as it was. The user enters the password in a window in Pocketop on the phone.</string>
     <string name="update_install_desc">Install the downloaded Pocketop version. The Android install prompt opens on the phone (if it does not, open Pocketop on the phone and tap Install) and the user must tap Update. Installing restarts Pocketop and ends terminal and desktop sessions: tell the user first.</string>
 
@@ -377,7 +377,7 @@
 
     <!-- 파일로 주고받는 명령의 설명과 답 (mcp/FileCommands) -->
     <string name="file_settings_export_title">Export settings</string>
-    <string name="file_settings_export_desc">Write Pocketop settings and Moonlight settings (quality and paired PCs) to one JSON file (tokens and ssh keys are not included). path is a guest path (phone storage is /sdcard/…).</string>
+    <string name="file_settings_export_desc">Write Pocketop settings and game streaming settings (quality and paired PCs) to one JSON file (tokens and ssh keys are not included). path is a guest path (phone storage is /sdcard/…).</string>
     <string name="file_settings_export_arg">Guest path of the file to write (for example ~/deck-settings.json)</string>
     <string name="file_settings_exported">Settings exported: %1$s (size in bytes: %2$d)</string>
     <string name="file_settings_import_title">Import settings</string>
@@ -398,17 +398,17 @@
     <string name="feature_streaming">Game streaming (Moonlight compatible)</string>
     <string name="feature_streaming_about">Streams a PC running Sunshine or Apollo to the monitor. Built on Moonlight and Artemis, and included in Pocketop.</string>
     <string name="moon_cmd_off">Game streaming is off. Install “Game streaming” from the Market in Pocketop to turn it on</string>
-    <string name="moon_cmd_status_title">Moonlight status</string>
-    <string name="moon_cmd_status_desc">State of the Moonlight stream (connected or not), the paired streaming PCs and the selected one, and the current quality settings.</string>
+    <string name="moon_cmd_status_title">Game streaming status</string>
+    <string name="moon_cmd_status_desc">State of game streaming (connected or not), the paired streaming PCs and the selected one, and the current quality settings.</string>
     <string name="moon_cmd_status">%1$s\n\nStreaming PCs:\n%2$s\n\nQuality settings (moonlight_set):\n%3$s</string>
     <string name="moon_cmd_default">(default)</string>
-    <string name="moon_cmd_set_title">Change Moonlight quality</string>
-    <string name="moon_cmd_set_desc">Change one Moonlight quality setting (res, fps, bitrate, codec and so on — see moonlight_status for keys and allowed values). Leave value empty for the default. Applies from the next connection.</string>
+    <string name="moon_cmd_set_title">Change game streaming quality</string>
+    <string name="moon_cmd_set_desc">Change one game streaming quality setting (res, fps, bitrate, codec and so on — see moonlight_status for keys and allowed values). Leave value empty for the default. Applies from the next connection.</string>
     <string name="moon_cmd_set_key">Setting key (quality settings in moonlight_status)</string>
     <string name="moon_cmd_set_value">New value (default if empty)</string>
     <string name="moon_cmd_unknown_key">Unknown quality setting: %1$s — available keys: %2$s</string>
     <string name="moon_cmd_bad_value">Value not allowed for %1$s: %2$s — %3$s</string>
-    <string name="moon_cmd_changed">Moonlight %1$s: %2$s → %3$s (from the next connection)</string>
+    <string name="moon_cmd_changed">Game streaming %1$s: %2$s → %3$s (from the next connection)</string>
     <string name="moon_cmd_address_title">Streaming PC addresses</string>
     <string name="moon_cmd_address_desc">Show or change the addresses of the selected streaming PC. action: list (current addresses) · add (another address, such as the same PC’s tailnet address) · remove (an added address) · set (change the first address, after disconnecting).</string>
     <string name="moon_cmd_address_action">What to do</string>
@@ -424,7 +424,7 @@
     <string name="moon_cmd_quit_title">End PC session</string>
     <string name="moon_cmd_quit_desc">End the stream session (the app on the PC) running on the selected streaming PC. If the stream is connected, it is disconnected first.</string>
     <string name="moon_cmd_pair_title">Pair streaming PC</string>
-    <string name="moon_cmd_pair_desc">Pair with a streaming PC (Apollo or Sunshine). Pocketop makes a PIN and shows it in this tool’s progress and on the phone’s Moonlight page, then waits 5 minutes for the user to enter it in the PC’s web page (https://&lt;PC>:47990 → PIN). Tell the user the PIN.</string>
+    <string name="moon_cmd_pair_desc">Pair with a streaming PC (Apollo or Sunshine). Pocketop makes a PIN and shows it in this tool’s progress and on the phone’s Game streaming page, then waits 5 minutes for the user to enter it in the PC’s web page (https://&lt;PC>:47990 → PIN). Tell the user the PIN.</string>
     <string name="moon_cmd_pair_arg">Streaming PC address[:port] (IP or name)</string>
     <string name="moon_cmd_pair_enter">Enter PIN %2$s in Apollo’s or Sunshine’s web page on the PC (https://%1$s:47990 → PIN). Waiting 5 minutes</string>
     <string name="moon_cmd_pair_stopped">Pairing cancelled</string>
@@ -445,8 +445,8 @@
     <string name="log_app">the whole Pocketop app (logcat)</string>
     <string name="log_terminal">phone terminal, herdr setup and key routing</string>
     <string name="log_desktop">Ubuntu desktop, compositor and sound (logcat)</string>
-    <string name="log_moonlight">Moonlight stream (logcat, recent only)</string>
-    <string name="log_moonlight_file">Moonlight log files (connections, 10-second stats, bad spells; last two days, the phone keeps 14)</string>
+    <string name="log_moonlight">Game streaming (logcat, recent only)</string>
+    <string name="log_moonlight_file">Game streaming log files (connections, 10-second stats, bad spells; last two days, the phone keeps 14)</string>
     <string name="log_update">Pocketop updates</string>
     <string name="log_pacesetter">reference display</string>
     <string name="log_mcp">MCP server and commands</string>
@@ -495,7 +495,7 @@
     <string name="set_set_key">Setting key</string>
     <string name="set_set_value">New value (numbers as they are, choices by value name)</string>
     <string name="set_reset_title">Reset settings</string>
-    <string name="set_reset_desc">Put Pocketop settings back to their defaults: only the given key, or every setting if no key is given (Moonlight PCs are kept).</string>
+    <string name="set_reset_desc">Put Pocketop settings back to their defaults: only the given key, or every setting if no key is given (game streaming PCs are kept).</string>
     <string name="set_reset_key">Setting key (all settings if empty)</string>
     <string name="set_reset_one">%1$s (%2$s): %3$s → default %4$s</string>
     <string name="set_reset_nothing">Every setting is already at its default</string>
@@ -618,13 +618,13 @@
 
     <!-- deck_status 와 MCP 명령의 답 (DeckMcp) -->
     <string name="deck_status_title">Pocketop status</string>
-    <string name="deck_status_desc">Everything about Pocketop at a glance: version, monitor app, Ubuntu, updates, reference display, Moonlight, anything waiting for the user, and the result of the last scheduled job. Good to call before doing anything else.</string>
+    <string name="deck_status_desc">Everything about Pocketop at a glance: version, monitor app, Ubuntu, updates, reference display, game streaming, anything waiting for the user, and the result of the last scheduled job. Good to call before doing anything else.</string>
     <string name="deck_none">none</string>
     <string name="deck_monitor_app">Monitor app: %1$s</string>
     <string name="deck_screen_closed">(the phone screen is closed)</string>
     <string name="deck_ubuntu">Ubuntu: %1$s</string>
     <string name="deck_update">Update: %1$s</string>
-    <string name="deck_moonlight">Moonlight: %1$s</string>
+    <string name="deck_moonlight">Game streaming: %1$s</string>
     <string name="deck_waiting">Waiting for the user: %1$s</string>
     <string name="deck_last_job">Last scheduled job: %1$s</string>
     <string name="deck_file_missing">File not found: %1$s (use a guest path; phone storage is /sdcard/…)</string>
@@ -740,7 +740,7 @@
     <string name="page_none">No PC</string>
     <string name="page_hint_pair">Tap “Add PC” to pair a PC.</string>
     <string name="page_hint_connect">Tap “Connect” to connect to the selected PC.</string>
-    <string name="page_hint_show">Tap “Show on monitor” to switch the monitor to Moonlight and connect to the selected PC.</string>
+    <string name="page_hint_show">Tap “Show on monitor” to switch the monitor to game streaming and connect to the selected PC.</string>
     <string name="page_card_connecting">Connecting…</string>
     <string name="page_card_connect">Tap to connect</string>
     <string name="page_card_selected">Selected PC</string>
@@ -908,7 +908,7 @@
 
     <!-- 게스트가 연 주소 (web/ChromeOpen 은 폰 덱 머리줄, web/GuestOpen 은 게스트 터미널의 deck-open 이 보인다) -->
     <string name="web_refused">The browser can’t open this address: %1$s</string>
-    <string name="web_opened_behind">Opened in the browser: %1$s (shown when Moonlight is disconnected)</string>
+    <string name="web_opened_behind">Opened in the browser: %1$s (shown when game streaming is disconnected)</string>
     <string name="web_denied">Denied</string>
     <string name="web_too_long">Too long (over %1$d bytes)</string>
     <string name="web_no_address">No address</string>
