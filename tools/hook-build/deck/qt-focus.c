@@ -10,7 +10,8 @@
 // Qt 가 줄에 넣은 것과 견주게 되면 이 파일과 패치를 지운다 (함수 이름이 바뀌면 저절로 아무 일도 안 한다). 시험은 test/qt-focus-test.sh.
 
 #if !defined(DDNATV_HOST_TEST) && defined(__aarch64__)
-static int g_dqf_leaving = 0;   // "포커스 없음" 을 줄에 넣었고 풀린 것을 아직 못 보았다. Qt 는 둘 다 화면 스레드에서 부른다
+// "포커스 없음" 을 줄에 넣었고 풀린 것을 아직 못 보았으면, 그것을 넣은 handleWaylandSync 의 자리. 아니면 0. Qt 는 모두 화면 스레드에서 부른다
+static uintptr_t g_dqf_sync = 0, g_dqf_sync_end = 0;
 
 // Qt 는 플러그인의 딸린 것으로 늦게 올라와 RTLD_NEXT 에 안 보일 수 있다. 부른 쪽이 이미 올린 것만 찾는다
 static void *dqf_real(const char *name) {
@@ -26,25 +27,29 @@ static void *dqf_real(const char *name) {
 }
 
 // void QWindowSystemInterface::handleFocusWindowChanged<QWindowSystemInterface::DefaultDelivery>(QWindow *, Qt::FocusReason)
-#define DQF_CHANGED _ZN22QWindowSystemInterface24handleFocusWindowChangedINS_15DefaultDeliveryEEEvP7QWindowN2Qt11FocusReasonE
-__attribute__((visibility("default"))) void DQF_CHANGED(void *window, int reason) {
+__attribute__((visibility("default"))) void
+_ZN22QWindowSystemInterface24handleFocusWindowChangedINS_15DefaultDeliveryEEEvP7QWindowN2Qt11FocusReasonE(void *window, int reason) {
     static void (*real)(void *, int) = NULL;
-    if (!real) real = (void (*)(void *, int))dqf_real("_ZN22QWindowSystemInterface24handleFocusWindowChangedINS_15DefaultDeliveryEEEvP7QWindowN2Qt11FocusReasonE");
-    if (!real) return;
-    g_dqf_leaving = window == NULL;
-    real(window, reason);
+    if (!real) real = (void (*)(void *, int))dqf_real(__func__);
+    g_dqf_sync = 0;
+    Dl_info at;
+    const ElfW(Sym) *sym = NULL;
+    if (!window && dladdr1(__builtin_return_address(0), &at, (void **)&sym, RTLD_DL_SYMENT) && at.dli_sname && sym
+        && !strcmp(at.dli_sname, "_ZN15QtWaylandClient15QWaylandDisplay17handleWaylandSyncEv")) {
+        g_dqf_sync = (uintptr_t)at.dli_saddr;
+        g_dqf_sync_end = g_dqf_sync + sym->st_size;
+    }
+    if (real) real(window, reason);
 }
 
 // QWindow *QGuiApplication::focusWindow()
 __attribute__((visibility("default"))) void *_ZN15QGuiApplication11focusWindowEv(void) {
     static void *(*real)(void) = NULL;
-    if (!real) real = (void *(*)(void))dqf_real("_ZN15QGuiApplication11focusWindowEv");
+    if (!real) real = (void *(*)(void))dqf_real(__func__);
     void *window = real ? real() : NULL;
-    if (!g_dqf_leaving) return window;
-    if (!window) { g_dqf_leaving = 0; return NULL; }
-    Dl_info at;
-    if (dladdr(__builtin_return_address(0), &at) && at.dli_sname
-        && !strcmp(at.dli_sname, "_ZN15QtWaylandClient15QWaylandDisplay17handleWaylandSyncEv")) return NULL;
-    return window;
+    if (!g_dqf_sync) return window;
+    if (!window) g_dqf_sync = 0;   // 풀렸다
+    uintptr_t from = (uintptr_t)__builtin_return_address(0);
+    return g_dqf_sync && from >= g_dqf_sync && from < g_dqf_sync_end ? NULL : window;
 }
 #endif

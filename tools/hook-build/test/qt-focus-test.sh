@@ -1,7 +1,7 @@
 #!/bin/bash
 # 숨었다 바로 다시 뜬 창의 포커스를 Qt 가 놓치지 않게 하는 훅의 고침 시험 (deck/qt-focus.c, patches/deck-147-qt-focus.patch, pocketop#147).
 # Qt 대신 이름과 차례가 같은 작은 라이브러리 둘을 쓴다 (qt-focus-gui.c, qt-focus-wayland.c). 임시 rootfs 는 qt-vfork-test.sh 와 같다.
-# 진짜 Qt 에 이 이름들이 있는지는 보지 못한다: 게스트의 Qt 가 오르면 훅을 만들어 두고 tools/rootfs/libreoffice-ext-test.sh 로 본다
+# 진짜 Qt 에 이 이름들이 있는지는 보지 못한다: 게스트의 Qt 가 오르면 tools/rootfs/libreoffice-ext-test.sh 로 본다
 # usage: tools/hook-build/test/qt-focus-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)
 set -euo pipefail
 hook=$(realpath "${1:?libddnatv-hook.so}")
@@ -19,7 +19,7 @@ for v in 5 6; do
   gui=libQt${v}Gui.so.$v wl=libQt${v}WaylandClient.so.$v
   printf 'Qt_%s { global: *; };\n' $v > "$t/qt.map"
   gcc -O2 -shared -fPIC -Wl,-soname,$gui -Wl,--version-script="$t/qt.map" -o "$lib/$gui" "$here/qt-focus-gui.c"
-  gcc -O2 -shared -fPIC -Wl,-soname,$wl -o "$lib/$wl" "$here/qt-focus-wayland.c" "$lib/$gui"
+  gcc -O2 -fno-optimize-sibling-calls -shared -fPIC -Wl,-soname,$wl -o "$lib/$wl" "$here/qt-focus-wayland.c" "$lib/$gui"
 done
 gcc -O2 -o "$root/usr/bin/qt-focus-test" "$here/qt-focus-test.c"
 

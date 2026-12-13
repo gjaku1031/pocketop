@@ -8,4 +8,4 @@ void _ZN15QtWaylandClient15QWaylandDisplay17handleWaylandSyncEv(void *self) {
     if (active_window != _ZN15QGuiApplication11focusWindowEv()) CHANGED(active_window, 7);
 }
 // 같은 라이브러리의 다른 자리가 묻는 지금 포커스 (입력기 쪽이 그렇다)
-void *ask_focus(void) { void *w = _ZN15QGuiApplication11focusWindowEv(); __asm__ volatile(""); return w; }
+void *ask_focus(void) { return _ZN15QGuiApplication11focusWindowEv(); }
