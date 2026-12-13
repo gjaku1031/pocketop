@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.guest.BackupTrip;
+import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.TestNotices;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +24,8 @@ import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.IntConsumer;
 import java.util.function.Predicate;
 
@@ -488,6 +492,91 @@ class ServicesTest {
         assertTrue(r.done(), r.title());
         assertEquals(Set.of(), services.broken());
         assertEquals(List.of("start service:aa/run"), phone.take(), "업데이트처럼 startup 은 다시 돌지 않는다");
+    }
+
+    // ================= 우분투가 바뀐 뒤 묻는 동안 (#35) =================
+    private final Notices notices = TestNotices.make();
+
+    /** 깔아 장부와 묶음까지 남긴 뒤 켠다 */
+    private void kept() throws Exception {
+        Map<String, Object> m = manifest("aa", "1.0.0", List.of("run base"), List.of("once base"));
+        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> new Extensions(port, notices).install(FakeExtensionPort.offer(m, FakeExtensionPort.OFFICIAL), Set.of(), (id, from) -> null));
+        TestNotices.first(notices);
+        port.installed(m, "official");
+        AgainTest.allow(notices);
+        assertTrue(f.get(20, TimeUnit.SECONDS).done());
+        services.on();
+        phone.exit("startup:aa/once", 0);
+        phone.take();
+    }
+
+    /** 앱이 죽고 다시 떴다: 앞 앱이 내려 둔 것도, 돌린 startup 도 모른다. DeckService 의 차례로 */
+    private Extensions reborn() throws Exception {
+        BackupTrip.reopen(port.files());
+        services = new Services(phone);
+        port.services = services::hold;
+        Extensions e = new Extensions(port, notices);
+        e.recover();
+        services.on();
+        return e;
+    }
+
+    private CompletableFuture<Extensions.Result> asked(Extensions e) throws Exception {
+        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(e::again);
+        TestNotices.first(notices);
+        return f;
+    }
+
+    @Test void 가져온_뒤에는_앱이_다시_뜰_때까지_내린_채이고_다시_깔아도_한_벌씩이다() throws Exception {
+        kept();
+        BackupTrip backup = BackupTrip.export(port.files(), dir.resolve("backup-ubuntu"));
+        services.holdAll();   // BackupRunner: 됐으면 놓지 않는다
+        assertEquals(List.of("TERM service:aa/run"), phone.take());
+        backup.swap(port.files());
+        BackupTrip.finish(port.files());
+        Extensions before = new Extensions(port, notices);
+        CompletableFuture<Extensions.Result> f = asked(before);   // 앱이 다시 뜨기 전에 화면이 보여 먼저 물었다
+        before.cancel();
+        f.get(20, TimeUnit.SECONDS);
+        assertEquals(List.of(), phone.take(), "곧 죽을 앱이 띄우면 두 벌이 된다");
+
+        Extensions now = reborn();
+        assertEquals(List.of("start startup:aa/once", "start service:aa/run"), phone.take());
+        phone.exit("startup:aa/once", 0);
+        f = asked(now);
+        assertEquals(List.of(), phone.take(), "묻는 동안은 그대로 돈다");
+        AgainTest.allow(notices);
+        assertTrue(f.get(20, TimeUnit.SECONDS).done());
+        assertEquals(List.of("TERM service:aa/run", "start service:aa/run"), phone.take(), "startup 은 또 돌지 않는다");
+        assertEquals(1, phone.alive.size());
+    }
+
+    @Test void 가져온_뒤_거절하면_도는_것을_건드리지_않는다() throws Exception {
+        kept();
+        BackupTrip backup = BackupTrip.export(port.files(), dir.resolve("backup-ubuntu"));
+        services.holdAll();
+        backup.swap(port.files());
+        BackupTrip.finish(port.files());
+        Extensions now = reborn();
+        phone.take();
+        CompletableFuture<Extensions.Result> f = asked(now);
+        notices.deny(TestNotices.first(notices).id());
+        f.get(20, TimeUnit.SECONDS);
+        assertEquals(List.of(), phone.take());
+    }
+
+    @Test void 우분투를_다시_깔면_허용한_뒤에야_한_벌_뜬다() throws Exception {
+        kept();
+        Runnable back = services.holdAll();   // GuestInstall
+        port.freshUbuntu(true);
+        back.run();
+        assertEquals(List.of("TERM service:aa/run"), phone.take());
+        CompletableFuture<Extensions.Result> f = asked(new Extensions(port, notices));
+        assertEquals(List.of(), phone.take());
+        port.engine.put("install", "mkdir -p '" + port.guestRoot() + "/opt/pocketop/ext/aa/1.0.0'; echo '{\"ok\": true, \"result\": {\"id\": \"aa\"}}'");
+        AgainTest.allow(notices);
+        assertTrue(f.get(20, TimeUnit.SECONDS).done());
+        assertEquals(List.of("start startup:aa/once", "start service:aa/run"), phone.take());
     }
 
     @Test void 제거하면_내려간_채로_남는다() {

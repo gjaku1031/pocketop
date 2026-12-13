@@ -4,9 +4,9 @@ import io.github.gjaku1031.pocketop.catalog.ExtensionEntry;
 import io.github.gjaku1031.pocketop.catalog.Repository;
 
 /**
- * 묶음이 온 곳 (출처, 규격 3.1). 패키지 밖에서는 만들 수도 볼 수도 없다. 앱에서 이것을 얻는 길은 {@link Offer#receive} 하나다: 받은 것이 목록이 말한 그 묶음일 때만 목록의 출처가 된다.
+ * 묶음이 온 곳 (출처, 규격 3.1). 패키지 밖에서는 만들 수도 볼 수도 없다. 앱에서 이것을 얻는 길은 {@link Offer} 의 둘이다: 받은 것이 목록이 말한 그 묶음일 때({@link Offer#receive}), 남겨 둔 것이 장부에 적힌 그 묶음일 때({@link Offer#kept}).
  *
- * @param repository 확장의 저장소. 파일이면 null
+ * @param repository 확장의 저장소. 파일이거나, 공식인데 장부에서 읽은 것이면 null
  */
 record Origin(Kind kind, Repository repository) {
     enum Kind {
@@ -24,6 +24,18 @@ record Origin(Kind kind, Repository repository) {
 
     static Origin of(ExtensionEntry e) { return new Origin(e.official ? Kind.OFFICIAL : Kind.REPOSITORY, e.repository); }
 
+    /**
+     * 장부에 적힌 {@link #text} 를 도로 읽는다. {@link Offer#kept} 만 부른다. 공식이면 저장소는 모른다 (null).
+     *
+     * @return 꼴이 아니면 null
+     */
+    static Origin recorded(String text) {
+        if (text.equals(OFFICIAL_TEXT)) return new Origin(Kind.OFFICIAL, null);
+        if (text.equals(FILE.text())) return FILE;
+        Repository from = Repository.of(text);
+        return from == null ? null : new Origin(Kind.REPOSITORY, from);
+    }
+
     /** 엔진의 기록에 남는 글 (ext_engine.py 의 --origin) */
     String text() { return kind == Kind.OFFICIAL ? OFFICIAL_TEXT : kind == Kind.FILE ? "file" : repository.toString(); }
 
@@ -32,7 +44,7 @@ record Origin(Kind kind, Repository repository) {
      *
      * @param installed 깔린 확장의 기록에 있는 {@link #text}
      */
-    boolean continues(String installed) { return text().equalsIgnoreCase(installed) || kind == Kind.OFFICIAL && installed.equalsIgnoreCase(repository.toString()); }
+    boolean continues(String installed) { return text().equalsIgnoreCase(installed) || kind == Kind.OFFICIAL && repository != null && installed.equalsIgnoreCase(repository.toString()); }
 
     /** 그 항목의 묶음을 받으면 {@link #continues} 일 것인가. 받기 전의 항목으로는 출처를 만들지 않고 이것만 답한다 (마켓의 표시) */
     static boolean continues(ExtensionEntry e, String installed) { return of(e).continues(installed); }

@@ -1566,6 +1566,12 @@
     <string name="ext_note_uninstall">확장의 제거 스크립트가 실패했어요 (코드 %1$s)</string>
     <string name="ext_note_step">제거하다 마치지 못한 것이 있어요</string>
     <string name="ext_recovered_title">끊긴 확장 일을 정리했어요</string>
+    <string name="ext_back_title">확장 %1$d개를 다시 설치할까요?</string>
+    <string name="ext_back_body">우분투가 바뀌었어요. 전에 설치한 확장을 그때의 판 그대로 다시 설치해요. 거절하면 없어진 확장은 고장으로 남고, 나중에 하나씩 다시 설치하거나 제거할 수 있어요.</string>
+    <string name="ext_back_done">확장 %1$d개를 다시 설치했어요</string>
+    <string name="ext_back_failed">확장 %1$d개를 다시 설치하지 못했어요</string>
+    <string name="ext_back_no_bundle">전에 설치한 판의 파일이 폰에 남아 있지 않아요. 새로 받아 설치해 주세요</string>
+    <string name="ext_back_needs">이 확장에 필요한 확장이 없어요: %1$s</string>
     <string name="ext_recovered_install">설치가 끊겨 설치 전으로 되돌렸어요: %1$s %2$s</string>
     <string name="ext_recovered_update">업데이트가 끊겨 전에 쓰던 판으로 되돌렸어요: %1$s %2$s</string>
     <string name="ext_recovered_installed">끊긴 설치를 마저 끝냈어요: %1$s %2$s</string>

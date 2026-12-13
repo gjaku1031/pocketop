@@ -47,8 +47,9 @@ final class Records {
      * @param digest 깔 때 허용받은 묶음의 해시 ({@link Bundle#digest}). 모르면 null
      * @param dir    설치 폴더 (게스트 경로)
      * @param ubuntu 있어야 하는 우분투 단계: none·base·desktop
+     * @param auto   의존으로 따라왔다
      */
-    record Entry(String id, String version, String state, String origin, String digest, String dir, String ubuntu, List<Depend> depends, List<String> conflicts, List<Program> programs) {
+    record Entry(String id, String version, String state, String origin, String digest, String dir, String ubuntu, boolean auto, List<Depend> depends, List<String> conflicts, List<Program> programs) {
         boolean installed() { return state.equals("installed"); }
     }
 
@@ -56,6 +57,9 @@ final class Records {
 
     /** 기록이 있는 폴더 */
     static File folder(File guestHome) { return new File(guestHome, ENGINE + "/records"); }
+
+    /** 엔진이 일한 적이 있는 우분투인가 (ext_engine.py 의 SETTLED). 홈 밖이라 우분투를 새로 깔면 없다 */
+    static boolean settled(File guestRoot) { return new File(guestRoot, "var/lib/deck/ext-engine").exists(); }
 
     /** id → 기록. 하다 만 것도 든다. 읽지 못한 기록은 뺀다 */
     static Map<String, Entry> read(File guestHome) {
@@ -89,7 +93,7 @@ final class Records {
         for (JSONObject s : objects(r, "startup")) programs.add(program(Program.Kind.STARTUP, s));   // 한 번 도는 것을 먼저 띄운다. 차례뿐이고, 서비스는 그것이 끝나기를 기다리지 않는다 (규격 3.9)
         for (JSONObject s : objects(r, "services")) programs.add(program(Program.Kind.SERVICE, s));
         return new Entry(r.getString("id"), r.getString("version"), r.getString("state"), r.isNull("origin") ? Origin.FILE.text() : r.getString("origin"),
-                r.isNull("digest") ? null : r.getString("digest"), r.getString("dir"), r.optString("ubuntu", "base"), List.copyOf(depends), List.copyOf(conflicts), List.copyOf(programs));
+                r.isNull("digest") ? null : r.getString("digest"), r.getString("dir"), r.optString("ubuntu", "base"), r.optBoolean("auto"), List.copyOf(depends), List.copyOf(conflicts), List.copyOf(programs));
     }
 
     private static Program program(Program.Kind kind, JSONObject s) throws JSONException {

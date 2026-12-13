@@ -1,10 +1,12 @@
 package io.github.gjaku1031.pocketop.guest;
 
+import io.github.gjaku1031.pocketop.extension.PhoneRecords;
+
 /**
  * Deck 백업(tar) 안의 이름 규칙 (#231). 내보낼 때와 가져올 때 같은 규칙을 쓴다.
  * <ul>
  * <li>{@code linuxfs/…}: 게스트 우분투 (filesDir/linuxfs, 홈의 ~/.ssh 키 포함)</li>
- * <li>{@code files/…}: 앱 파일 중 {@link #APP_KEEP} 에 적은 것만 (filesDir 기준, 문라이트 페어링 키 moonlight/client.*, 글꼴)</li>
+ * <li>{@code files/…}: 앱 파일 중 {@link #APP_KEEP} 에 적은 것만 (filesDir 기준, 문라이트 페어링 키 moonlight/client.*, 글꼴, 확장의 장부와 묶음)</li>
  * <li>{@link #PREFS}: 앱 설정 전부 ({@link BackupPrefs}), {@link #MANIFEST}: 형식 판·만든 앱</li>
  * </ul>
  * 백업 파일은 남이 만든 것일 수 있으므로, 거슬러 올라가는 이름이나 정해진 자리 밖 이름은 null (건너뜀).
@@ -16,9 +18,9 @@ public final class BackupEntries {
     public static final String PREFS = "deck/prefs.json", MANIFEST = "deck/manifest.json";
 
     /** filesDir 바로 아래에서 앱 파일로 담는 것 (폴더면 그 아래 전부) */
-    static final String[] APP_KEEP = {"moonlight", "font.ttf"};
+    static final String[] APP_KEEP = {"moonlight", "font.ttf", PhoneRecords.DIR};
     /** 그 안에서도 담지 않는 것 (filesDir 기준, / 로 끝나면 폴더째): 문라이트 프레임 기록(디버그)과 날짜별 기록 (#65) */
-    static final String[] RUNTIME_FILES = {"moonlight/frames.csv", "moonlight/log/"};
+    static final String[] RUNTIME_FILES = {"moonlight/frames.csv", "moonlight/log/", PhoneRecords.DIR + "/" + PhoneRecords.RESTORED};
 
     public enum Kind { GUEST, APP_FILE, PREFS, MANIFEST }
 

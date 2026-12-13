@@ -270,7 +270,7 @@ class ExtensionsTest {
     }
 
     @Test void 켤_때_하다_만_것이_있을_때만_엔진을_부른다() throws Exception {
-        Path records = dir.resolve("home/.local/state/pocketop/engine/records");
+        Path records = port.guestHome().toPath().resolve(".local/state/pocketop/engine/records");
         assertTrue(extensions.recover().isEmpty());
         port.installed(manifest("a.b", "1.0.0"), "file");
         port.record(manifest("a.c", "1.0.0"), "file", "half-updated");   // 더 새 엔진의 것
@@ -307,7 +307,7 @@ class ExtensionsTest {
 
     @Test void 여럿을_다루던_장부만_남아도_끝낸다() throws Exception {
         port.installed(manifest("a.b", "1.0.0"), "file");
-        Path engine = dir.resolve("home/.local/state/pocketop/engine");
+        Path engine = port.guestHome().toPath().resolve(".local/state/pocketop/engine");
         for (String ledger : List.of("commit.json", "removal.json")) {
             Files.writeString(engine.resolve(ledger), "{}");
             port.calls.clear();

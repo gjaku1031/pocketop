@@ -629,6 +629,7 @@ public final class Backup {
         boolean done = false;
         try {
             if (guest) ImportSwap.swap(files, stage, install::stopGuest);
+            else ImportSwap.extensionsOnly(files, stage);
             if (appFiles) moveInto(new File(stage, BackupEntries.APP_FILES), files);
             if (table != null) applyPrefs(c, table.kept, false);
             else if (prefs != null) applyPrefs(c, prefs, true);
@@ -650,6 +651,7 @@ public final class Backup {
         deleteTree(stage);
         p.on(Texts.get(R.string.backup_imported_line, what, count, mb(bytes)));
         deleteTree(new File(files, ImportSwap.OLD));
+        deleteTree(new File(files, ImportSwap.OLD_EXTENSIONS));
         return note;
     }
 

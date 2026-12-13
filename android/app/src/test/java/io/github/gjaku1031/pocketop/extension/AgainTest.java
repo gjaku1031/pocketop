@@ -1,0 +1,402 @@
+package io.github.gjaku1031.pocketop.extension;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.guest.BackupTrip;
+import io.github.gjaku1031.pocketop.guest.Trees;
+import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.Notices;
+import io.github.gjaku1031.pocketop.notice.TestNotices;
+import io.github.gjaku1031.pocketop.notice.UnlockSkip;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+
+/** 우분투를 다시 깔거나 복원한 뒤 깔려 있던 확장을 다시 까는 차례 (#35, 규격 5.4) */
+@Timeout(30)
+class AgainTest {
+    @TempDir Path dir;
+    private FakeExtensionPort port;
+    private final Notices notices = TestNotices.make();
+    private Extensions extensions;
+    private PhoneRecords phone;
+
+    @BeforeEach void make() {
+        port = new FakeExtensionPort(dir.toFile());
+        phone = new PhoneRecords(port.phone());
+        extensions = new Extensions(port, notices);
+    }
+
+    private static Map<String, Object> manifest(String id, String... depends) {
+        Map<String, Object> m = FakeExtensionPort.manifest(id, "1.0.0");
+        if (depends.length > 0) m.put("depends", java.util.Arrays.stream(depends).map(d -> (Object) Examples.object("id", d, "version", "^1.0.0")).toList());
+        return m;
+    }
+
+    /** 허용을 지나 깐다. 가짜 엔진은 기록을 쓰지 않으므로 대신 적는다 */
+    private void install(Map<String, Object> m) throws Exception {
+        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> extensions.install(FakeExtensionPort.offer(m, FakeExtensionPort.OFFICIAL), Set.of(), (id, from) -> null));
+        while (notices.waiting().isEmpty()) Thread.sleep(2);
+        port.installed(m, "official");   // 엔진이 끝나기 전에 있어야 앱이 장부에 옮긴다
+        allow();
+        assertTrue(f.get(20, TimeUnit.SECONDS).done());
+        port.calls.clear();
+    }
+
+    private void allow() throws InterruptedException { allow(notices); }
+
+    static void allow(Notices notices) throws InterruptedException {
+        UnlockSkip skip = new UnlockSkip(true);
+        skip.set(true);
+        assertEquals(Notices.Allow.DONE, notices.allow(TestNotices.first(notices).id(), TestNotices.locked(skip)));
+    }
+
+    /** 묻거나 끝날 때까지 기다린다: 묻지 않고 끝났으면 그 까닭을 보인다 */
+    private CompletableFuture<Extensions.Result> again() throws Exception {
+        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(extensions::again);
+        while (notices.waiting().isEmpty() && !f.isDone()) Thread.sleep(2);
+        assertFalse(f.isDone(), () -> "묻지 않고 끝남: " + f.join() + " " + port.calls + " " + phone.read());
+        return f;
+    }
+    private static Extensions.Result get(CompletableFuture<Extensions.Result> f) throws Exception { return f.get(20, TimeUnit.SECONDS); }
+    private List<List<String>> installs() { return port.calls.stream().filter(c -> c.get(0).equals("install")).toList(); }
+
+    private void restart() { extensions = new Extensions(port, notices); }
+
+    @Test void 우분투가_그대로면_묻지_않는다() throws Exception {
+        install(manifest("aa"));
+        assertNull(extensions.again());
+        assertTrue(port.calls.isEmpty(), "엔진도 부르지 않는다");
+    }
+
+    @Test void 홈까지_지우고_다시_깔면_한_번_묻고_의존부터_그_묶음_그대로_깐다() throws Exception {
+        install(manifest("zz"));
+        install(manifest("aa", "zz"));
+        Map<String, PhoneRecords.Entry> before = phone.read();
+        assertEquals(Set.of("aa", "zz"), before.keySet());
+        port.freshUbuntu(false);
+        restart();
+        CompletableFuture<Extensions.Result> f = again();
+        DeckRequest asked = TestNotices.first(notices).request();
+        assertEquals(DeckRequest.Kind.APPROVE, asked.kind());
+        assertEquals("확장 2개를 다시 설치할까요?", asked.title());
+        assertTrue(installs().isEmpty(), "허용하기 전에는 깔지 않는다");
+        allow();
+        Extensions.Result r = get(f);
+        assertTrue(r.done(), r.toString());
+        assertEquals("확장 2개를 다시 설치했어요", r.title());
+        assertEquals(List.of(before.get("zz").digest(), before.get("aa").digest()), installs().stream().map(c -> c.get(3)).toList());
+        assertFalse(installs().get(0).contains("--again"), "기록이 없으니 새로 까는 것이다");
+        assertTrue(extensions.broken().isEmpty());
+    }
+
+    @Test void 홈을_남기면_같은_판을_다시_까는_것이다() throws Exception {
+        install(manifest("aa"));
+        port.freshUbuntu(true);
+        CompletableFuture<Extensions.Result> f = again();
+        allow();
+        assertTrue(get(f).done());
+        assertTrue(installs().get(0).contains("--again"));
+        assertNull(extensions.again(), "한 번만 묻는다");
+    }
+
+    @Test void 복원한_뒤에는_멀쩡해도_한_번_묻고_거절하면_그대로_쓴다() throws Exception {
+        install(manifest("aa"));
+        Files.createFile(port.phone().toPath().resolve(PhoneRecords.RESTORED));
+        restart();
+        CompletableFuture<Extensions.Result> f = again();
+        notices.deny(TestNotices.first(notices).id());
+        assertNull(get(f));
+        assertTrue(installs().isEmpty());
+        assertTrue(extensions.broken().isEmpty(), "가져온 우분투에 있는 것은 고장이 아니다");
+        assertNull(extensions.again());
+    }
+
+    @Test void 거절하면_없어진_것은_고장이고_제거할_수_있다() throws Exception {
+        install(manifest("aa"));
+        port.freshUbuntu(false);
+        CompletableFuture<Extensions.Result> f = again();
+        notices.deny(TestNotices.first(notices).id());
+        assertNull(get(f));
+        assertEquals(Map.of("aa", "1.0.0"), extensions.broken());
+        assertNull(extensions.again(), "다시 묻지 않는다");
+        assertEquals(List.of(), extensions.planRemoval("aa").data());
+        assertTrue(extensions.remove("aa", false, false, false).done());
+        assertTrue(extensions.broken().isEmpty());
+        assertFalse(port.commands().contains("uninstall"), "게스트에는 지울 것이 없다");
+    }
+
+    @Test void 하나가_안_되면_그것과_거기_기대는_것만_고장이다() throws Exception {
+        install(manifest("bad"));
+        install(manifest("needs", "bad"));
+        install(manifest("good"));
+        port.freshUbuntu(false);
+        // 첫 설치(bad)만 실패한다
+        String once = dir.resolve("failed-once").toString();
+        port.engine.put("install", "if [ -e '" + once + "' ]; then echo '{\"ok\": true, \"result\": {}}'; else : > '" + once
+                + "'; echo '{\"ok\": false, \"error\": {\"code\": \"script-failed\", \"exit\": 3}}'; exit 1; fi");
+        CompletableFuture<Extensions.Result> f = again();
+        allow();
+        Extensions.Result r = get(f);
+        assertEquals("확장 2개를 다시 설치하지 못했어요", r.title());
+        assertEquals(Set.of("bad", "needs"), extensions.broken().keySet());
+        assertEquals(2, installs().size());
+        assertTrue(r.lines().contains("needs: 이 확장에 필요한 확장이 없어요: bad"), r.toString());
+    }
+
+    @Test void 남겨_둔_묶음이_바뀌었으면_묻지도_깔지도_않고_고장이다() throws Exception {
+        install(manifest("aa"));
+        File kept = phone.bundle(phone.read().get("aa").digest());
+        Files.writeString(kept.toPath().resolve("more"), "x");
+        port.freshUbuntu(false);
+        Extensions.Result r = extensions.again();
+        assertFalse(r.done());
+        assertTrue(notices.waiting().isEmpty());
+        assertEquals(Set.of("aa"), extensions.broken().keySet());
+        assertTrue(installs().isEmpty());
+    }
+
+    /** 장부의 한 값만 바꾼다 */
+    private void ledger(String from, String to) throws Exception {
+        Path list = port.phone().toPath().resolve(PhoneRecords.LIST);
+        String was = Files.readString(list), now = was.replace(from, to);
+        assertFalse(was.equals(now), was);
+        Files.writeString(list, now);
+    }
+
+    @Test void 장부의_판이나_출처가_묶음과_안_맞으면_묻지_않고_고장이다() throws Exception {
+        for (String[] change : new String[][] {{"1.0.0", "1.0.1"}, {"\"official\"", "\"http://example.com/x\""}}) {
+            install(manifest("aa"));
+            port.freshUbuntu(false);
+            ledger(change[0], change[1]);
+            assertFalse(extensions.again().done(), change[1]);
+            assertTrue(notices.waiting().isEmpty());
+            assertEquals(Set.of("aa"), extensions.broken().keySet());
+            assertTrue(installs().isEmpty());
+            assertTrue(extensions.remove("aa", false, false, false).done());
+        }
+    }
+
+    @Test void 남겨_둔_묶음은_해시가_장부와_같을_때만_적힌_출처를_얻는다() throws Exception {
+        Map<String, Object> m = manifest("aa");
+        port.installed(m, "official");
+        Bundle bundle = Bundle.open(new File(port.guestRoot(), "opt/pocketop/ext/aa/1.0.0"));
+        for (String origin : List.of("official", "file", "https://github.com/example/tiles"))
+            assertEquals(origin, Offer.kept(bundle, entry(origin, bundle.digest())).origin().text());
+        for (PhoneRecords.Entry e : List.of(entry("official", "0".repeat(64)), entry("official", ""), entry("https://example.com/a/b", bundle.digest()), entry("", bundle.digest())))
+            assertThrows(ShownFailure.class, () -> Offer.kept(bundle, e), e.toString());
+    }
+    private static PhoneRecords.Entry entry(String origin, String digest) { return new PhoneRecords.Entry("aa", "1.0.0", origin, digest, false, "base", true, false); }
+
+    @Test void 데스크탑을_지운_것은_우분투가_바뀐_것이_아니다() throws Exception {
+        port.phone.ubuntu = Fit.Ubuntu.DESKTOP;
+        Map<String, Object> desk = manifest("desk");
+        desk.put("needs", Examples.object("ubuntu", "desktop"));
+        install(desk);
+        port.phone.ubuntu = Fit.Ubuntu.BASE;
+        restart();
+        assertNull(extensions.again());
+        assertTrue(extensions.broken().isEmpty(), "쉬는 것이지 고장이 아니다");
+        port.phone.ubuntu = Fit.Ubuntu.DESKTOP;
+        assertNull(extensions.again(), "데스크탑을 다시 깔면 그대로 돈다");
+    }
+
+    @Test void 엔진이_안_된다는_것은_빼고_묻는다() throws Exception {
+        install(manifest("aa"));
+        install(manifest("bb"));
+        port.freshUbuntu(false);
+        String once = dir.resolve("checked-once").toString();
+        port.engine.put("check", "if [ -e '" + once + "' ]; then echo '{\"ok\": true, \"result\": {}}'; else : > '" + once
+                + "'; echo '{\"ok\": false, \"error\": {\"code\": \"own-exists\", \"path\": \"/x\", \"ext\": \"aa\"}}'; exit 2; fi");
+        CompletableFuture<Extensions.Result> f = again();
+        assertEquals("확장 1개를 다시 설치할까요?", TestNotices.first(notices).request().title());
+        allow();
+        assertEquals("확장 1개를 다시 설치하지 못했어요", get(f).title());
+        assertEquals(Set.of("aa"), extensions.broken().keySet());
+        assertEquals(1, installs().size());
+    }
+
+    @Test void 데스크탑이_있어야_하는_것은_깔린_뒤에_묻는다() throws Exception {
+        port.phone.ubuntu = Fit.Ubuntu.DESKTOP;
+        Map<String, Object> desk = manifest("desk");
+        desk.put("needs", Examples.object("ubuntu", "desktop"));
+        install(desk);
+        install(manifest("aa", "desk"));
+        port.freshUbuntu(false);
+        port.phone.ubuntu = Fit.Ubuntu.NONE;
+        assertNull(extensions.again(), "우분투를 까는 중에는 아무것도 정하지 않는다");
+        assertTrue(phone.read().values().stream().noneMatch(PhoneRecords.Entry::due));
+        port.phone.ubuntu = Fit.Ubuntu.BASE;
+        assertNull(extensions.again());
+        assertEquals(2, phone.read().values().stream().filter(PhoneRecords.Entry::due).count());
+        port.phone.ubuntu = Fit.Ubuntu.DESKTOP;
+        CompletableFuture<Extensions.Result> f = again();
+        allow();
+        assertEquals("확장 2개를 다시 설치했어요", get(f).title());
+    }
+
+    @Test void 답이_없거나_그만두면_다음에_다시_묻는다() throws Exception {
+        install(manifest("aa"));
+        port.freshUbuntu(false);
+        CompletableFuture<Extensions.Result> f = again();
+        TestNotices.first(notices);
+        extensions.cancel();
+        get(f);
+        assertTrue(extensions.broken().isEmpty());
+        restart();
+        f = again();
+        allow();
+        assertTrue(get(f).done());
+    }
+
+    @Test void 고장으로_둔_확장은_하나씩_다시_설치할_수_있다() throws Exception {
+        Map<String, Object> m = manifest("aa");
+        install(m);
+        port.freshUbuntu(true);
+        CompletableFuture<Extensions.Result> f = again();
+        notices.deny(TestNotices.first(notices).id());
+        get(f);
+        f = CompletableFuture.supplyAsync(() -> extensions.install(FakeExtensionPort.offer(m, FakeExtensionPort.OFFICIAL), Set.of(), (id, from) -> null));
+        allow();   // 깔린 것의 manifest 를 읽을 수 없어 공식이어도 묻는다
+        assertTrue(get(f).done());
+        assertTrue(installs().get(0).contains("--again"));
+        assertTrue(extensions.broken().isEmpty());
+    }
+
+    @Test void 장부의_값이_꼴이_아니면_건너뛴다() throws Exception {
+        Files.createDirectories(port.phone().toPath());
+        Files.writeString(port.phone().toPath().resolve(PhoneRecords.LIST), """
+                {"format": 1, "extensions": [
+                 {"id": "../x", "version": "1.0.0", "origin": "official", "digest": ""},
+                 {"id": "aa", "version": "1.0.0", "origin": "official", "digest": "../../moonlight"},
+                 {"id": "bb", "version": "1.0.0", "origin": "official", "digest": ""}]}""");
+        assertEquals(Set.of("bb"), phone.read().keySet());
+    }
+
+    // ================= 백업에서 가져온 뒤 (#35 의 완료 조건) =================
+    private BackupTrip backup() throws Exception { return BackupTrip.export(port.files(), dir.resolve("backup-ubuntu")); }
+
+    @Test void 백업하고_우분투를_다시_깔고_복원하면_한_번_묻고_둘_다_다시_깐다() throws Exception {
+        install(manifest("zz"));
+        install(manifest("aa", "zz"));
+        BackupTrip backup = backup();
+        Map<String, PhoneRecords.Entry> before = phone.read();
+        port.freshUbuntu(false);
+        Trees.removeTree(port.phone());   // 앱도 새로 깔았다: 묶음은 백업에서만 온다
+        backup.swap(port.files());
+        BackupTrip.finish(port.files());
+        restart();
+        CompletableFuture<Extensions.Result> f = again();
+        assertEquals("확장 2개를 다시 설치할까요?", TestNotices.first(notices).request().title());
+        allow();
+        assertEquals("확장 2개를 다시 설치했어요", get(f).title());
+        assertEquals(List.of(before.get("zz").digest(), before.get("aa").digest()), installs().stream().map(c -> c.get(3)).toList());
+        assertTrue(installs().stream().allMatch(c -> c.contains("--again")), "복원한 우분투에 기록이 있다");
+        assertNull(extensions.again(), "한 번만 묻는다");
+    }
+
+    @Test void 복원이_끊기면_장부도_묶음도_전의_것이고_묻지_않는다() throws Exception {
+        install(manifest("aa"));
+        BackupTrip backup = backup();
+        install(manifest("bb"));
+        Map<String, PhoneRecords.Entry> before = phone.read();
+        backup.swap(port.files());
+        assertEquals(Set.of("aa"), phone.read().keySet());
+        BackupTrip.reopen(port.files());   // 설정을 넣기 전에 앱이 죽고 다시 떴다
+        restart();
+        assertEquals(before, phone.read());
+        assertTrue(phone.bundle(before.get("bb").digest()).isDirectory());
+        assertNull(extensions.again());
+        assertTrue(port.calls.isEmpty());
+        assertTrue(extensions.broken().isEmpty());
+    }
+
+    @Test void 복원을_끝내고_앱이_죽어도_다음에_묻는다() throws Exception {
+        install(manifest("aa"));
+        BackupTrip backup = backup();
+        backup.swap(port.files());
+        BackupTrip.finish(port.files());
+        restart();
+        CompletableFuture<Extensions.Result> f = again();
+        extensions.cancel();
+        get(f);
+        restart();
+        f = again();
+        allow();
+        assertTrue(get(f).done());
+    }
+
+    @Test void 장부가_없는_백업이면_지금_것은_버리고_가져온_우분투의_기록을_따른다() throws Exception {
+        install(manifest("aa"));
+        File kept = new File(dir.toFile(), "kept");
+        assertTrue(port.phone().renameTo(kept));
+        BackupTrip backup = backup();   // 장부를 두지 않던 앱의 백업
+        assertTrue(kept.renameTo(port.phone()));
+        install(manifest("bb"));
+        backup.swap(port.files());
+        BackupTrip.finish(port.files());
+        assertTrue(phone.read().isEmpty());
+        restart();
+        extensions.recover();
+        assertEquals(Set.of("aa"), phone.read().keySet());
+    }
+
+    @Test void 우분투가_없는_폰에_가져와도_둘_다_묻는다() throws Exception {
+        install(manifest("aa"));
+        BackupTrip backup = backup();
+        Trees.removeTree(port.files());
+        Files.createDirectories(port.files().toPath());
+        backup.swap(port.files());
+        BackupTrip.finish(port.files());
+        restart();
+        CompletableFuture<Extensions.Result> f = again();
+        allow();
+        assertTrue(get(f).done());
+    }
+
+    @Test void 우분투_없는_백업은_우분투를_깐_뒤에_묻는다() throws Exception {
+        install(manifest("aa"));
+        Trees.removeTree(port.guestRoot());
+        port.phone.ubuntu = Fit.Ubuntu.NONE;
+        BackupTrip backup = backup();
+        Trees.removeTree(port.phone());
+        backup.swap(port.files());
+        restart();
+        assertEquals(Set.of("aa"), phone.read().keySet());
+        assertNull(extensions.again(), "우분투가 없으면 아직 묻지 않는다");
+        port.freshUbuntu(false);
+        port.phone.ubuntu = Fit.Ubuntu.BASE;
+        CompletableFuture<Extensions.Result> f = again();
+        allow();
+        assertTrue(get(f).done());
+        assertFalse(installs().get(0).contains("--again"));
+    }
+
+    @Test void 우분투가_있는데_우분투_없는_백업을_가져오면_장부는_그대로다() throws Exception {
+        install(manifest("aa"));
+        Path ubuntu = dir.resolve("aside");
+        Files.move(port.guestRoot().toPath(), ubuntu);
+        BackupTrip backup = backup();
+        Files.move(ubuntu, port.guestRoot().toPath());
+        install(manifest("bb"));
+        backup.swap(port.files());
+        assertEquals(Set.of("aa", "bb"), phone.read().keySet());
+        assertNull(extensions.again());
+    }
+}

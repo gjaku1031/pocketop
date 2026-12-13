@@ -1566,6 +1566,12 @@
     <string name="ext_note_uninstall">The uninstall script of the extension failed (code %1$s)</string>
     <string name="ext_note_step">Part of the removal could not be finished</string>
     <string name="ext_recovered_title">Cleaned up an interrupted extension task</string>
+    <string name="ext_back_title">Reinstall your extensions (%1$d)?</string>
+    <string name="ext_back_body">Ubuntu has been replaced. The extensions you had will be installed again at the same versions. If you deny, the missing ones stay marked as broken and you can reinstall or remove them one by one later.</string>
+    <string name="ext_back_done">Extensions reinstalled: %1$d</string>
+    <string name="ext_back_failed">Extensions that could not be reinstalled: %1$d</string>
+    <string name="ext_back_no_bundle">The files of the version you had are no longer on the phone. Please download and install it again</string>
+    <string name="ext_back_needs">An extension it needs is missing: %1$s</string>
     <string name="ext_recovered_install">The install was cut off and has been undone: %1$s %2$s</string>
     <string name="ext_recovered_update">The update was cut off and the version from before is back: %1$s %2$s</string>
     <string name="ext_recovered_installed">Finished an install that was cut off: %1$s %2$s</string>

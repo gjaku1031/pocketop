@@ -103,6 +103,18 @@ final class Consent {
                 warning == null ? about : about + "\n" + warning, new DeckRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups));
     }
 
+    /** 우분투가 바뀐 뒤 깔려 있던 것을 다시 깔지 한 번에 묻는다 (규격 5.4). 하나씩 깔 때와 같이 권한과 명령을 모두 보인다 */
+    static DeckRequest again(List<Item> all) {
+        List<DeckRequest.Group> groups = new ArrayList<>();
+        for (Item i : all) {
+            groups.add(head(i));
+            groups.addAll(groups(i.manifest));
+        }
+        String about = Texts.get(R.string.ext_back_body), warning = all.stream().map(Item::warning).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        return DeckRequest.approve(Texts.get(R.string.ext_back_title, all.size()), warning == null ? about : about + "\n" + warning,
+                new DeckRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups));
+    }
+
     private static DeckRequest.Group head(Item i) {
         return new DeckRequest.Group(i.name(), i.warning() == null ? List.of(i.about()) : List.of(i.about(), i.warning()), i.warning() != null);
     }

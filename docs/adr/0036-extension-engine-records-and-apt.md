@@ -9,6 +9,7 @@
 ## 기록
 
 - 자리는 홈의 `~/.local/state/pocketop/engine/` 이다: 확장마다 `records/<id>.json`, 설치 전 사본 `backup/<id>/`, 치워 둔 판 `replaced/`, 엔진이 깐 패키지 `packages.json`.
+- 홈 밖에는 이 우분투에서 엔진이 일한 적이 있다는 표시 `/var/lib/deck/ext-engine` 하나만 둔다. 홈을 남긴 다시 설치를 이것으로 안다 ([ADR-0052](0052-extensions-return-after-ubuntu-changes.md)).
 - **하기 전에 먼저 쓴다.** 설치는 사본을 뜨고 기록을 `installing` 으로 쓴 뒤에 시작하고, 끝나면 `installed` 로 고친다. 제거는 사람이 고른 것(같이 지우기, 바뀐 파일을 되돌릴지)과 함께 `removing` 으로 쓰고, 단계를 마칠 때마다 적는다.
 - 그래서 어디서 죽어도 `recover` 가 안다: `installing` 은 되돌리고 `removing` 은 이어서 끝낸다. 되돌리기와 제거의 단계는 여러 번 해도 같은 결과다. 업데이트와 여럿을 한 번에 다룰 때의 state 와 장부(`commit.json`, `removal.json`)는 [ADR-0046](0046-extension-update-commit-and-services.md).
 - 기록의 state 가 엔진이 아는 것이 아니면 건드리지 않는다. 더 새 엔진이 쓴 기록을 옛 엔진이 만난 것이라 되돌릴지 끝낼지 알 수 없다. `recover` 는 그 확장을 `unknown` 으로 알리고, 그 확장의 제거는 거절한다.

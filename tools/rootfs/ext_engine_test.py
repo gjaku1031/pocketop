@@ -557,7 +557,9 @@ class EngineTest(EngineBase):
         seen = "/tmp/pkt-service"
         b = bundle("t-service", cmds=["pkt-service"], services=[{"id": "loop", "cmd": ["pkt-service", "a b"], "when": "base"}])
         with open(b + "/bin/pkt-service", "w") as f:
-            f.write("#!/bin/sh\n{ echo \"arg=$1\"; env; grep -E 'Sig(Blk|Ign)' /proc/$$/status; } > %s.new\nmv %s.new %s\nexec sleep 120\n" % (seen, seen, seen))
+            # grep 으로 읽으면 셸이 그것을 띄우느라 신호를 잠깐 다 막아 둔 때를 볼 수 있다 (셋에 한 번): 셸이 스스로 읽는다
+            f.write("#!/bin/sh\n{ echo \"arg=$1\"; env; while read -r k v; do case $k in SigBlk:|SigIgn:) echo \"$k$v\";; esac; done < /proc/$$/status; } > %s.new\n"
+                    "mv %s.new %s\nexec sleep 120\n" % (seen, seen, seen))
         engine("install", b, check=0)
         p = subprocess.Popen([sys.executable, ENGINE, "run", "t-service", "service", "loop"], env=dict(os.environ, HOME=HOME, SECRET="x"), preexec_fn=like_the_phone)
         self.appears(seen)

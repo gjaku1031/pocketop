@@ -105,6 +105,7 @@ public class DeckService extends Service {
             DeckMcp.get(app).resumeCut();
             ((DeckApp) app).extensions().recoverAndTell();
             ((DeckApp) app).services().on();
+            ((DeckApp) app).extensionsAgain();   // 우분투가 바뀌었으면 묻는다 (#35)
         }, "deck-resume-cut").start();
         ((DeckApp) app).listenExtensions();   // 확장의 부탁 (#70): 게스트의 pocketop-ext 가 /run/deck/ext.sock 으로 붙는다
         // 게스트 웹캠 (#420): 게스트 /dev/video0 이 붙는 /run/deck/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다
@@ -116,6 +117,13 @@ public class DeckService extends Service {
         GuestInstall.get(app).addListener(jobListener);
         GuestWork.PROCESS.addObserver(workListener);
         workListener.run();   // 이 서비스를 띄운 일은 이미 시작됐을 수 있다 (keepAlive)
+        // 우분투를 다 깔았을 때 화면이 이미 보이고 있을 수 있다. 이어서 시작하는 일이 있으면 그것이 먼저라 잠깐 뒤에 본다
+        GuestInstall guest = GuestInstall.get(app);
+        guestJob = () -> {
+            boolean now = guest.running();
+            if (guestRunning.getAndSet(now) && !now) main.postDelayed(((DeckApp) app)::extensionsAgain, 5000);
+        };
+        guest.addListener(guestJob);
         // 켜 둔 우분투 셸도 폰의 시간대를 따르게 (#61)
         zoneOff = TimeZoneWatch.on(app, () -> new Thread(io.github.gjaku1031.pocketop.guest.LinuxRuntime::syncTimeZone, "deck-timezone").start());
     }
@@ -167,6 +175,7 @@ public class DeckService extends Service {
         if (GuestWork.PROCESS.now() == null && intent != null && ACTION_MEDIA.equals(intent.getAction())) seen = true;   // 화면이 보일 때마다 이 길로 온다
         startForeground(NOTICE, build(now()), mediaTypes());
         if (intent != null && ACTION_MEDIA.equals(intent.getAction())) {
+            ((DeckApp) getApplication()).extensionsAgain();   // 화면이 보일 때마다 이 길로 온다: 전에 답이 없었던 물음도 여기서 다시 묻는다
             if (!keepAwakeSet) setKeepAwake("on".equals(new io.github.gjaku1031.pocketop.settings.DeckSettings(this).getString(io.github.gjaku1031.pocketop.settings.DeckSettings.KEEP_AWAKE)));
         } else {
             setKeepAwake(intent == null || intent.getBooleanExtra("keepAwake", true));
@@ -204,6 +213,9 @@ public class DeckService extends Service {
 
     /** 화면 없이 되살아난 동안 컴포지터를 붙잡는 것 (F-150) */
     private io.github.gjaku1031.pocketop.gui.CompositorHold compositor;
+    private final java.util.concurrent.atomic.AtomicBoolean guestRunning = new java.util.concurrent.atomic.AtomicBoolean();
+    private io.github.gjaku1031.pocketop.guest.GuestInstall.Listener guestJob;
+
     /** 시간대 듣기를 그만두는 것 */
     private Runnable zoneOff;
 
@@ -213,6 +225,7 @@ public class DeckService extends Service {
         io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this).unwatchNotice(noticeChanged);
         GuestInstall.get(this).removeListener(jobListener);
         GuestWork.PROCESS.removeObserver(workListener);
+        if (guestJob != null) GuestInstall.get(this).removeListener(guestJob);
         main.removeCallbacksAndMessages(null);
         if (zoneOff != null) { zoneOff.run(); zoneOff = null; }
         io.github.gjaku1031.pocketop.update.Updater.get(this).stopPeriodic();

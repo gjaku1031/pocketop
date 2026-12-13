@@ -48,7 +48,26 @@ public final class FakeExtensionPort implements Extensions.Port {
     /** 앱에 실려 나오는 확장이 깔려 있다 */
     public boolean carried;
 
-    public FakeExtensionPort(File dir) { this.dir = dir; }
+    public FakeExtensionPort(File dir) {
+        this.dir = dir;
+        try {
+            Files.createDirectories(mark().getParent());
+            Files.createFile(mark());
+        } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+
+    /** 엔진이 일한 적이 있는 우분투라는 표시 ({@link Records#settled}) */
+    private Path mark() { return guestRoot().toPath().resolve("var/lib/deck/ext-engine"); }
+
+    /** 우분투를 새로 깔았다. 홈을 남기면 기록도 남는다. 엔진의 recover 가 새 우분투를 제 것으로 적는다 */
+    void freshUbuntu(boolean keepHome) throws IOException {
+        Path kept = dir.toPath().resolve("kept-home");
+        if (keepHome) Files.move(guestHome().toPath(), kept);
+        io.github.gjaku1031.pocketop.guest.Trees.removeTree(guestRoot());
+        Files.createDirectories(guestRoot().toPath());
+        if (keepHome) Files.move(kept, guestHome().toPath());
+        engine.put("recover", "mkdir -p '" + mark().getParent() + "'; : > '" + mark() + "'; echo '{\"ok\": true, \"result\": {\"recovered\": []}}'");
+    }
 
     public List<String> commands() { synchronized (calls) { return calls.stream().map(c -> c.get(0)).toList(); } }
 
@@ -131,8 +150,11 @@ public final class FakeExtensionPort implements Extensions.Port {
     @Override public Fit.Device device() { return phone; }
     @Override public Bundle.Images images() { return f -> null; }
     @Override public File work() { return new File(dir, "work/a"); }
-    @Override public File guestRoot() { return new File(dir, "root"); }
-    @Override public File guestHome() { return new File(dir, "home"); }
+    /** 앱의 filesDir. 안의 자리도 앱과 같다: 백업이 이것을 담고 바꾼다 */
+    File files() { return new File(dir, "files"); }
+    @Override public File phone() { return new File(files(), PhoneRecords.DIR); }
+    @Override public File guestRoot() { return new File(files(), "linuxfs"); }
+    @Override public File guestHome() { return new File(guestRoot(), "root"); }
     @Override public String otherWork() { return other; }
     @Override public void writeOwnedFiles() { }
     @Override public boolean carried(AppFeatures.Feature f) { return carried; }

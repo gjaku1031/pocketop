@@ -1,6 +1,9 @@
 package io.github.gjaku1031.pocketop.extension;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.catalog.ExtensionEntry;
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
 import java.io.IOException;
@@ -9,7 +12,7 @@ import java.util.function.BooleanSupplier;
 
 /**
  * 받을 수 있는 묶음 하나: 어디서 받고, 받은 것이 무엇이어야 하나.
- * 출처는 여기서 꺼낼 수 없다. {@link #receive} 가 받은 것의 묶음 해시를 목록과 견준 뒤에 {@link Received} 에 담아 준다: 확인창의 "공식" 도, 묻지 않는 업데이트도,
+ * 출처는 여기서 꺼낼 수 없다. {@link #receive} 가 받은 것의 묶음 해시를 목록과 (깔 때 남겨 둔 것은 {@link #kept} 가 장부와) 견준 뒤에 {@link Received} 에 담아 준다: 확인창의 "공식" 도, 묻지 않는 업데이트도,
  * 엔진의 기록도 그 출처에서 나오므로 해시가 다른 것은 어디에서도 공식이 되지 못한다 (ADR-0041 결정 5).
  */
 final class Offer {
@@ -55,6 +58,16 @@ final class Offer {
 
     /** 태그 없는 저장소의 끝 커밋이라, 판 번호가 같아도 깔린 것과 내용이 다를 수 있다 ({@link ExtensionEntry#untagged}) */
     boolean untagged() { return listed != null && listed.untagged(); }
+
+    /**
+     * 깔 때 남겨 둔 묶음 (규격 5.4). 장부의 해시와 같을 때만 장부에 적힌 출처를 얻는다: 깔 때 {@link #receive} 가 준 그 출처다. 아니면 던진다.
+     */
+    static Received kept(Bundle bundle, PhoneRecords.Entry e) throws IOException {
+        String digest = bundle.digest();
+        Origin from = digest.equals(e.digest()) ? Origin.recorded(e.origin()) : null;
+        if (from == null) throw new ShownFailure(Texts.get(R.string.ext_back_no_bundle));
+        return new Received(bundle, digest, from);
+    }
 
     /** 해시는 맞아도 목록이 말한 것과 다른 확장이거나 다른 판이면 던진다: 사람은 목록의 이름과 판을 보고 골랐다 */
     void confirm(ManifestReader.Head head) throws IOException { if (listed != null) listed.confirmManifest(head.id(), head.version()); }

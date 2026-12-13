@@ -394,7 +394,7 @@ class MarketDeskTest {
         MarketDesk.Question q = desk.state().question();
         assertEquals("⁨windows⁩ 을(를) 제거하고 ⁨mac⁩ 을(를) 설치할까요?", q.title());
         // 엔진이 지우면 기록도 없어진다
-        port.services = ids -> () -> { if (ids.contains("windows")) dir.resolve("phone/home/.local/state/pocketop/engine/records/windows.json").toFile().delete(); };
+        port.services = ids -> () -> { if (ids.contains("windows")) new java.io.File(port.guestHome(), ".local/state/pocketop/engine/records/windows.json").delete(); };
         desk.remove(q, false, false);
         allow();
         assertEquals(List.of(true, true), done().stream().map(Extensions.Result::done).toList());

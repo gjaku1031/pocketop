@@ -44,7 +44,7 @@ class DependenciesTest {
     private void installed(String... all) { for (String t : all) installedFrom("official", t); }
     private void installedFrom(String origin, String text) {
         Candidate c = candidate(text, FakeExtensionPort.OFFICIAL);
-        installed.put(c.id(), new Records.Entry(c.id(), c.version(), "installed", origin, null, "/opt/x", "base", Depend.of(c.manifest()),
+        installed.put(c.id(), new Records.Entry(c.id(), c.version(), "installed", origin, null, "/opt/x", "base", false, Depend.of(c.manifest()),
                 Manifest.strings(c.manifest().json(), "conflicts"), List.of()));
     }
 

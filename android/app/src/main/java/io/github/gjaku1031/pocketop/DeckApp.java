@@ -171,6 +171,18 @@ public class DeckApp extends Application {
         asks.start();
     }
 
+    private final java.util.concurrent.ExecutorService asksAgain = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-extension-again"));
+    private final java.util.concurrent.atomic.AtomicBoolean askQueued = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** 우분투가 바뀌었으면 깔려 있던 확장을 다시 깔지 묻는다 (#35). 물을 것이 없으면 파일만 보고 끝난다. 여러 번 불러도 줄에는 하나만 선다 */
+    void extensionsAgain() {
+        if (!askQueued.compareAndSet(false, true)) return;
+        asksAgain.execute(() -> {
+            askQueued.set(false);
+            extensions().againAndTell();
+        });
+    }
+
     /** 우분투를 통째로 다루는 일(우분투 설치, 백업)이 돌고 있으면 그 이름. 그동안 확장을 깔지 않는다: 우분투를 갈아 끼우거나 홈을 옮긴다 */
     String guestWork() {
         if (io.github.gjaku1031.pocketop.guest.GuestInstall.get(this).running()) return io.github.gjaku1031.pocketop.text.Texts.get(R.string.deck_quit_ubuntu);

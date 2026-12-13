@@ -84,6 +84,27 @@ class BackupSwapTest {
         assertFalse(new File(files, "linuxfs.import-swap").exists());
     }
 
+    @Test void 확장_장부를_바꾸는_사이에_끊겨도_우분투와_함께_돌아온다() throws IOException {
+        put("linuxfs.old/etc/a", "지금");
+        put("linuxfs/etc/a", "백업");
+        put("extensions.old/extensions.json", "지금");   // 예전 장부를 치운 직후
+        put("linuxfs.import-swap", "had");
+        assertTrue(ImportSwap.undo(files));
+        assertEquals("지금", read("linuxfs/etc/a"));
+        assertEquals("지금", read("extensions/extensions.json"));
+        assertFalse(new File(files, "extensions.old").exists());
+    }
+
+    @Test void 되돌리다_다시_끊겨도_이어서_돌아온다() throws IOException {
+        put("linuxfs/etc/a", "지금");   // 우분투는 이미 돌아왔다
+        put("extensions/extensions.json", "백업");
+        put("extensions.old/extensions.json", "지금");
+        put("linuxfs.import-swap", "had");
+        ImportSwap.undo(files);
+        assertEquals("지금", read("linuxfs/etc/a"));
+        assertEquals("지금", read("extensions/extensions.json"));
+    }
+
     @Test void 표시가_없던_판에서_끊긴_것도_돌아온다() throws IOException {
         put("linuxfs.old/etc/a", "지금");
         assertTrue(ImportSwap.undo(files));
@@ -105,7 +126,7 @@ class BackupSwapTest {
         assertFalse(ImportSwap.undo(files));
         assertEquals("백업", read("linuxfs/etc/a"));
         for (File f : ImportSwap.sweep(files)) Trees.removeTree(f);
-        assertEquals(List.of("linuxfs"), List.of(files.list()));
+        assertEquals(java.util.Set.of("linuxfs", "extensions"), java.util.Set.of(files.list()));
     }
 
     @Test void 우분투가_없던_앱은_끊기면_없던_대로다() throws IOException {

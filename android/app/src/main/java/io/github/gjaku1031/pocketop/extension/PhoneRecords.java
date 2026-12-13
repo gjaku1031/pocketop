@@ -1,0 +1,181 @@
+package io.github.gjaku1031.pocketop.extension;
+
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.guest.Trees;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * 폰에 두는 확장의 장부 ({@code files/extensions/}, 규격 5.4, ADR-0052): 깔린 확장의 목록({@link #LIST})과 깔 때 쓴 묶음의 사본.
+ * 무엇이 깔렸는지를 정하는 것은 게스트의 기록({@link Records})이고 여기는 그 사본이다. 우분투가 바뀌어 기록이 없어지거나 어긋난 때만
+ * 여기 것이 앞선다: 그때 {@link Entry#due} 를 켜 두면 {@link Extensions#again} 이 묻고 다시 깐다. 폴더째 백업에 든다 (guest/BackupEntries).
+ * 쓰는 것은 확장 일을 잡은 스레드뿐이고, 읽기는 아무 데서나 된다. 안드로이드 화면을 쓰지 않는다 (단위 시험).
+ */
+public final class PhoneRecords {
+    /** filesDir 에서의 자리 */
+    public static final String DIR = "extensions";
+    static final String LIST = "extensions.json";
+    /** 방금 백업에서 우분투를 가져왔다는 표시. 백업에는 담지 않는다 */
+    public static final String RESTORED = "restored";
+    private static final String BUNDLES = "bundles";
+    private static final int FORMAT = 1;
+    /** 백업은 남이 만든 것일 수 있다: 폴더 이름이나 엔진의 인자가 되는 값은 꼴을 본다 */
+    private static final Pattern ID = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*(\\.[a-z0-9]+(-[a-z0-9]+)*)?"), VERSION = Pattern.compile("\\d+\\.\\d+\\.\\d+"),
+            DIGEST = Pattern.compile("[0-9a-f]{64}");
+
+    /**
+     * 깔린(깔려 있던) 확장 하나.
+     *
+     * @param origin {@link Origin#text}
+     * @param digest 깔 때 허용받은 묶음의 해시. 모르면 빈 글
+     * @param auto   의존으로 따라왔다
+     * @param ubuntu 있어야 하는 우분투 단계
+     * @param due    우분투가 바뀌어 다시 깔지 물어야 한다
+     * @param broken 다시 깔지 않았거나 못 깔았다 (규격 5.5 의 '고장')
+     */
+    record Entry(String id, String version, String origin, String digest, boolean auto, String ubuntu, boolean due, boolean broken) {
+        Entry marked(boolean due, boolean broken) { return new Entry(id, version, origin, digest, auto, ubuntu, due, broken); }
+    }
+
+    private final File dir;
+
+    PhoneRecords(File dir) { this.dir = dir; }
+
+    // ================= 목록 =================
+    /** id → 확장. 없거나 읽지 못하면 비어 있다 */
+    Map<String, Entry> read() {
+        Map<String, Entry> out = new TreeMap<>();
+        File f = new File(dir, LIST);
+        if (!f.exists()) return out;
+        try {
+            JSONObject all = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+            if (all.getInt("format") > FORMAT) throw new JSONException("더 새 앱이 쓴 꼴");
+            JSONArray a = all.getJSONArray("extensions");
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                Entry e = new Entry(o.getString("id"), o.getString("version"), o.getString("origin"), o.optString("digest"), o.optBoolean("auto"),
+                        o.optString("ubuntu", "base"), o.optBoolean("due"), o.optBoolean("broken"));
+                if (ID.matcher(e.id).matches() && VERSION.matcher(e.version).matches() && (e.digest.isEmpty() || DIGEST.matcher(e.digest).matches())) out.put(e.id, e);
+                else Log.w(Extensions.TAG, "장부의 꼴이 아닌 확장을 건너뜀");
+            }
+        } catch (IOException | JSONException e) {
+            Log.w(Extensions.TAG, "폰의 확장 장부를 읽지 못함", e);
+        }
+        return out;
+    }
+
+    private void write(Map<String, Entry> all) throws IOException {
+        if (all.isEmpty() && !new File(dir, LIST).exists()) return;
+        try {
+            JSONArray a = new JSONArray();
+            for (Entry e : all.values())
+                a.put(new JSONObject().put("id", e.id).put("version", e.version).put("origin", e.origin).put("digest", e.digest).put("auto", e.auto)
+                        .put("ubuntu", e.ubuntu).put("due", e.due).put("broken", e.broken));
+            Path to = new File(dir, LIST).toPath(), tmp = new File(dir, LIST + ".new").toPath();
+            Files.createDirectories(dir.toPath());
+            Files.write(tmp, new JSONObject().put("format", FORMAT).put("extensions", a).toString(1).getBytes(StandardCharsets.UTF_8));
+            Files.move(tmp, to, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (JSONException e) { throw new IOException(e); }
+    }
+
+    /**
+     * 게스트의 기록에 맞춘다.
+     *
+     * @param fresh  우분투가 새로 깔렸다: 설치 폴더가 없는 것과 기록째 없어진 것이 모두 다시 깔 것이다. 아니면 기록에 없는 것은 지워진 것이다
+     * @param placed 설치 폴더가 제자리에 있는가
+     */
+    void follow(Map<String, Records.Entry> records, boolean fresh, Predicate<Records.Entry> placed) throws IOException {
+        Map<String, Entry> was = read(), now = new TreeMap<>();
+        boolean restored = restored();
+        was.forEach((id, e) -> {
+            if (!records.containsKey(id) && (fresh || restored || e.due || e.broken)) now.put(id, e.marked(e.due || fresh || restored, e.broken));
+        });
+        records.forEach((id, r) -> {
+            Entry old = was.get(id);
+            if (!r.installed()) {   // 더 새 엔진이 하다 만 것: 아는 만큼만 둔다
+                if (old != null) now.put(id, old);
+                return;
+            }
+            String digest = r.digest() == null ? "" : r.digest();
+            boolean same = old != null && old.version.equals(r.version()) && old.digest.equals(digest);
+            now.put(id, new Entry(id, r.version(), r.origin(), digest, r.auto(), r.ubuntu(), restored || fresh && !placed.test(r) || same && old.due, same && old.broken));
+        });
+        if (!now.equals(was)) write(now);
+        Files.deleteIfExists(new File(dir, RESTORED).toPath());
+        prune(now.values());
+    }
+
+    /** 다시 깔지를 정했다: 다시 깔았거나(broken 거짓) 고장으로 둔다 */
+    void settled(Collection<String> ids, boolean broken) throws IOException {
+        Map<String, Entry> all = read();
+        for (String id : ids) all.computeIfPresent(id, (k, e) -> e.marked(false, broken));
+        write(all);
+    }
+
+    void drop(Collection<String> ids) throws IOException {
+        Map<String, Entry> all = read();
+        if (all.keySet().removeAll(Set.copyOf(ids))) write(all);
+    }
+
+    // ================= 백업에서 가져온 뒤 =================
+    boolean restored() { return new File(dir, RESTORED).exists(); }
+
+    /**
+     * 풀어 둔 백업의 장부에 표시를 남긴다: 우분투와 함께 제자리에 들어가면 ({@code guest/ImportSwap}) 다음에 뜬 앱이 다시 깔지 묻는다.
+     * 장부가 들지 않은 백업이면 빈 장부로 둔다: 가져온 우분투의 기록에서 다시 만든다.
+     *
+     * @param dir 풀어 둔 백업의 {@link #DIR}
+     */
+    public static void markRestored(File dir) throws IOException {
+        if (!new File(dir, LIST).isFile()) Trees.removeTree(dir);
+        Files.createDirectories(dir.toPath());
+        Files.write(new File(dir, RESTORED).toPath(), new byte[0]);
+    }
+
+    // ================= 묶음의 사본 =================
+    /** 깔 때 쓴 묶음의 사본. 있는지, 그 묶음 그대로인지는 쓰는 쪽이 해시로 본다 */
+    File bundle(String digest) { return new File(dir, BUNDLES + "/" + digest); }
+
+    /** 묶음을 남겨 둔다. 같은 판을 망 없이 그대로 다시 깔 수 있게 */
+    void keep(String digest, File from) throws IOException {
+        File to = bundle(digest), tmp = new File(dir, BUNDLES + "/.new");
+        if (to.equals(from)) return;   // 이 사본으로 다시 까는 중이다
+        Trees.removeTree(tmp);
+        Files.createDirectories(tmp.toPath());
+        List<Path> all;
+        try (Stream<Path> s = Files.walk(from.toPath())) { all = s.collect(Collectors.toList()); }
+        for (Path p : all) {
+            Path t = tmp.toPath().resolve(from.toPath().relativize(p).toString());
+            if (Files.isDirectory(p)) Files.createDirectories(t);
+            else Files.copy(p, t, StandardCopyOption.COPY_ATTRIBUTES);   // 실행 권한까지 묶음 해시에 든다
+        }
+        Trees.removeTree(to);
+        Files.move(tmp.toPath(), to.toPath());
+    }
+
+    /** 장부에 없는 묶음을 치운다 */
+    private void prune(Collection<Entry> all) throws IOException {
+        Set<String> used = all.stream().map(Entry::digest).collect(Collectors.toSet());
+        File[] kept = new File(dir, BUNDLES).listFiles();
+        if (kept != null) for (File f : kept) if (!used.contains(f.getName())) Trees.removeTree(f);
+    }
+}
