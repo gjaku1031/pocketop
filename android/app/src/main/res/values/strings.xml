@@ -400,6 +400,7 @@
     <!-- 문라이트 명령의 설명과 답 (mcp/MoonlightCommands, DeckMcp) -->
     <string name="feature_streaming">Game streaming (Moonlight compatible)</string>
     <string name="feature_streaming_about">Streams a PC running Sunshine or Apollo to the monitor. Built on Moonlight and Artemis, and included in Pocketop.</string>
+    <string name="feature_streaming_needs">Apollo on your PC</string>
     <string name="feature_streaming_data">game streaming PCs, pairing keys, quality settings and logs</string>
     <string name="moon_cmd_off">Game streaming is off. Install “Game streaming” from the Market in Pocketop to turn it on</string>
     <string name="moon_cmd_status_title">Game streaming status</string>
@@ -732,7 +733,16 @@
 
     <!-- 문라이트 페이지 (MoonlightPage) -->
     <string name="page_pcs">Streaming PCs</string>
-    <string name="page_no_pc">No paired PC. Install Apollo (recommended) or Sunshine on the PC, then tap “Add PC” below — the PIN to enter on the PC appears here in large digits.</string>
+    <string name="page_guide_install">Install Apollo on the PC</string>
+    <string name="page_guide_install_text">Open the address below in a browser on the PC, then download and install the .exe file of the version marked “Latest”. Sunshine works too.</string>
+    <string name="page_copy_address">Copy address</string>
+    <string name="page_address_copied">Address copied</string>
+    <string name="page_guide_setup">Set it up on the PC</string>
+    <string name="page_guide_setup_text">In a browser on that PC, open https://localhost:47990 and create a username and password. If the browser warns that the site is not secure, continue anyway. Apollo uses a certificate it made itself, which causes the warning.</string>
+    <string name="page_guide_add">Add the PC on the phone</string>
+    <string name="page_guide_add_text">Tap “Add PC” and enter the PC’s address. A PIN appears at the top of this page. Open “PIN” in the Apollo web page on the PC and enter it there. To find the PC’s address, run ipconfig in Command Prompt and look for the IPv4 address.</string>
+    <string name="page_guide_trouble">If it doesn’t work</string>
+    <string name="page_guide_trouble_text">• Check that the PC is on and not asleep.\n• Check that the phone and the PC are on the same router or the same VPN.\n• Check that Windows Firewall is not blocking Apollo.</string>
     <string name="page_pin">Enter this PIN on the PC</string>
     <string name="page_show">Show on monitor</string>
     <string name="page_connect">Connect</string>
@@ -742,7 +752,7 @@
     <string name="page_connected">Connected</string>
     <string name="page_not_connected">Not connected</string>
     <string name="page_none">No PC</string>
-    <string name="page_hint_pair">Tap “Add PC” to pair a PC.</string>
+    <string name="page_hint_pair">Follow the steps below to prepare a PC, then tap “Add PC”.</string>
     <string name="page_hint_connect">Tap “Connect” to connect to the selected PC.</string>
     <string name="page_hint_show">Tap “Show on monitor” to switch the monitor to game streaming and connect to the selected PC.</string>
     <string name="page_card_connecting">Connecting…</string>
@@ -1637,6 +1647,7 @@
     <string name="market_feature_used">Can\'t be removed while these extensions use it: %1$s</string>
     <string name="market_source">Repository: %1$s</string>
     <string name="market_license">License: %1$s</string>
+    <string name="market_needs">Needs: %1$s</string>
     <string name="market_needs_ubuntu">Needs Ubuntu</string>
     <string name="market_needs_desktop">Needs the Ubuntu desktop</string>
     <string name="market_depends">Requires: %1$s</string>

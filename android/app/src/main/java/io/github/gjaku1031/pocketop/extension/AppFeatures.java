@@ -24,18 +24,20 @@ import java.util.stream.Stream;
 public final class AppFeatures {
     public enum Feature {
         /** PC 화면을 모니터로 ({@code moonlight} 패키지) */
-        GAME_STREAMING("game-streaming", "\uf11b", R.string.feature_streaming, R.string.feature_streaming_about, R.string.feature_streaming_data);
+        GAME_STREAMING("game-streaming", "\uf11b", R.string.feature_streaming, R.string.feature_streaming_about, R.string.feature_streaming_needs, R.string.feature_streaming_data);
 
         /** manifest 의 {@code builtin} 에 적는 이름. 앱에 실려 나오는 확장의 id 도 이것이다 */
         public final String id;
         /** 앱의 아이콘 글꼴의 글자 */
         final String icon;
-        @StringRes private final int title, about, data;
+        @StringRes private final int title, about, needs, data;
 
-        Feature(String id, String icon, @StringRes int title, @StringRes int about, @StringRes int data) { this.id = id; this.icon = icon; this.title = title; this.about = about; this.data = data; }
+        Feature(String id, String icon, @StringRes int title, @StringRes int about, @StringRes int needs, @StringRes int data) { this.id = id; this.icon = icon; this.title = title; this.about = about; this.needs = needs; this.data = data; }
 
         public String title() { return Texts.get(title); }
         public String about() { return Texts.get(about); }
+        /** 앱과 폰 말고 필요한 것 */
+        public String needs() { return Texts.get(needs); }
         /** '같이 지우기' 가 지우는 것 */
         public String data() { return Texts.get(data); }
 

@@ -69,6 +69,8 @@ class MarketTest {
         check(m.find(Tab.OFFICIAL, "game-streaming"), Mark.NONE, null, Act.INSTALL);
         assertNull(m.find(Tab.INSTALLED, "game-streaming"));
         assertEquals(List.of(), m.detail(m.find(Tab.OFFICIAL, "game-streaming")).groups());
+        assertEquals(List.of("제작자: Pocketop", "Pocketop 에 들어 있어요. 받을 것 없이 바로 켜고 꺼요.", "필요한 것: PC 에 Apollo 가 필요해요"),
+                m.detail(m.find(Tab.OFFICIAL, "game-streaming")).facts());
         port.carried = true;
         check(market().find(Tab.INSTALLED, "game-streaming"), Mark.INSTALLED, null, Act.REMOVE);
     }

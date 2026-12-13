@@ -999,7 +999,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     /** 모니터 모달의 마우스 쪽 (#19): 떠 있는 동안 왼쪽 버튼이 모달의 버튼을 누른다 */
     private final MouseController.Modal modalPointer = (x, y, down) -> { if (presentation != null) presentation.modal.pointer(x, y, down); };
     @Override public MouseController.Modal modal() { return capture.monitorModal() ? modalPointer : null; }
-    /** 폰 터미널의 복사 (OSC 52) */
+    /** 폰 터미널의 복사 (OSC 52)와 게임 스트리밍 안내의 '주소 복사' (#138) */
     void copy(String text) {
         // 폰 클립보드에 넣는 길은 ClipboardHub 하나 ('복사했어요' 팝업을 숨기는 표시, #407)
         if (clips != null) clips.copy(text);

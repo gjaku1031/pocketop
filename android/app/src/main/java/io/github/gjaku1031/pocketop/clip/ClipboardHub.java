@@ -101,10 +101,10 @@ public final class ClipboardHub {
         stream.pullClipboard();
     }
 
-    /** 폰 터미널의 복사(OSC 52)를 폰 클립보드에 (DeckActivity.copy). 바뀜 알림으로 데스크탑·PC 에도 간다 */
+    /** 폰에서 복사한 글(폰 터미널의 OSC 52, 안내의 주소)을 폰 클립보드에 (DeckActivity.copy). 바뀜 알림으로 데스크탑·PC 에도 간다 */
     public void copy(String text) {
         if (text == null || text.isEmpty()) return;
-        put(text, "터미널 → 폰 클립보드");
+        put(text, "폰 화면 → 폰 클립보드");
     }
 
     /**

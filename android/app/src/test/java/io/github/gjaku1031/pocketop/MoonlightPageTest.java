@@ -65,7 +65,21 @@ class MoonlightPageTest {
     @Test
     void PC_가_없으면_이_페이지의_PC_추가를_가리킨다() {
         assertTrue(MoonlightPage.idleHint(State.IDLE, false, MonitorApp.MOONLIGHT).contains("'PC 추가'"));
-        assertTrue(MoonlightPage.noPc().contains("'PC 추가'"));
-        assertTrue(MoonlightPage.noPc().contains("PIN"));
+    }
+
+    @Test
+    void PC_가_없으면_Apollo_를_까는_것부터_네_단계를_보인다() {
+        List<MoonlightPage.Step> g = MoonlightPage.guide(false);
+        assertEquals(List.of("PC 에 Apollo 깔기", "PC 에서 처음 설정하기", "폰에서 PC 추가하기", "안 될 때"), g.stream().map(MoonlightPage.Step::title).toList());
+        assertEquals("https://github.com/ClassicOldSong/Apollo/releases", g.get(0).url());
+        assertTrue(g.get(0).text().contains("Sunshine"));
+        assertTrue(g.get(1).text().contains("https://localhost:47990"));
+        assertEquals(List.of(false, false, true, false), g.stream().map(MoonlightPage.Step::addPc).toList(), "'PC 추가' 단추는 셋째 단계에만");
+        assertTrue(g.get(2).text().contains("PIN"));
+    }
+
+    @Test
+    void PC_가_하나라도_있으면_안내가_없다() {
+        assertEquals(List.of(), MoonlightPage.guide(true));
     }
 }

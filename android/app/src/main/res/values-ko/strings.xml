@@ -400,6 +400,7 @@
     <!-- 문라이트 명령의 설명과 답 (mcp/MoonlightCommands, DeckMcp) -->
     <string name="feature_streaming">게임 스트리밍 (Moonlight 호환)</string>
     <string name="feature_streaming_about">Sunshine 이나 Apollo 가 도는 PC 의 화면을 모니터로 스트리밍해요. Moonlight 와 Artemis 를 바탕으로 만들었고, Pocketop 에 들어 있어요.</string>
+    <string name="feature_streaming_needs">PC 에 Apollo 가 필요해요</string>
     <string name="feature_streaming_data">게임 스트리밍의 PC 목록·페어링 키·화질·기록</string>
     <string name="moon_cmd_off">게임 스트리밍이 꺼져 있어요. Pocketop 의 마켓에서 \'게임 스트리밍\' 을 설치하면 켜져요</string>
     <string name="moon_cmd_status_title">게임 스트리밍 상태</string>
@@ -732,7 +733,16 @@
 
     <!-- 문라이트 페이지 (MoonlightPage) -->
     <string name="page_pcs">스트림 PC</string>
-    <string name="page_no_pc">페어링한 PC 가 없어요. PC 에 Apollo(권장) 나 Sunshine 을 깐 뒤 아래 \'PC 추가\' 를 누르세요 — PC 에 넣을 PIN 이 여기 크게 떠요.</string>
+    <string name="page_guide_install">PC 에 Apollo 깔기</string>
+    <string name="page_guide_install_text">PC 의 브라우저에서 아래 주소를 열고, \'Latest\' 표시가 있는 판의 .exe 파일을 받아 설치하세요. Sunshine 을 써도 돼요.</string>
+    <string name="page_copy_address">주소 복사</string>
+    <string name="page_address_copied">주소를 복사했어요</string>
+    <string name="page_guide_setup">PC 에서 처음 설정하기</string>
+    <string name="page_guide_setup_text">설치한 PC 의 브라우저에서 https://localhost:47990 을 열고 아이디와 비밀번호를 만드세요. 안전하지 않은 사이트라는 경고가 떠도 계속하면 돼요. Apollo 가 스스로 만든 인증서를 써서 뜨는 경고예요.</string>
+    <string name="page_guide_add">폰에서 PC 추가하기</string>
+    <string name="page_guide_add_text">\'PC 추가\' 를 눌러 PC 의 주소를 넣으면 이 페이지 맨 위에 PIN 이 떠요. PC 의 Apollo 웹 화면에서 \'PIN\' 메뉴를 열고 그 PIN 을 넣으세요. PC 의 주소는 명령 프롬프트에서 ipconfig 를 실행하면 나오는 IPv4 주소예요.</string>
+    <string name="page_guide_trouble">안 될 때</string>
+    <string name="page_guide_trouble_text">• PC 가 켜져 있고 절전 상태가 아닌지 보세요.\n• 폰과 PC 가 같은 공유기나 같은 VPN 에 연결돼 있는지 보세요.\n• Windows 방화벽이 Apollo 를 막고 있지 않은지 보세요.</string>
     <string name="page_pin">PC 에서 이 PIN 을 넣으세요</string>
     <string name="page_show">모니터에 띄우기</string>
     <string name="page_connect">연결</string>
@@ -742,7 +752,7 @@
     <string name="page_connected">연결됨</string>
     <string name="page_not_connected">연결 안 됨</string>
     <string name="page_none">PC 없음</string>
-    <string name="page_hint_pair">\'PC 추가\' 를 눌러 PC 를 페어링하세요.</string>
+    <string name="page_hint_pair">아래 차례대로 PC 를 준비하고 \'PC 추가\' 를 누르세요.</string>
     <string name="page_hint_connect">\'연결\' 을 누르면 고른 PC 에 붙어요.</string>
     <string name="page_hint_show">\'모니터에 띄우기\' 를 누르면 모니터가 게임 스트리밍으로 바뀌고 고른 PC 에 붙어요.</string>
     <string name="page_card_connecting">연결 중…</string>
@@ -1637,6 +1647,7 @@
     <string name="market_feature_used">이 기능을 쓰는 확장이 있어서 제거할 수 없어요: %1$s</string>
     <string name="market_source">저장소: %1$s</string>
     <string name="market_license">라이선스: %1$s</string>
+    <string name="market_needs">필요한 것: %1$s</string>
     <string name="market_needs_ubuntu">우분투가 필요해요</string>
     <string name="market_needs_desktop">우분투 데스크탑이 필요해요</string>
     <string name="market_depends">함께 있어야 하는 확장: %1$s</string>

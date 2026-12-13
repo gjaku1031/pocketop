@@ -348,7 +348,7 @@ public final class Market {
 
     // ================= 상세 =================
     public Detail detail(Item i) {
-        if (i.feature != null) return new Detail(i, null, List.of(Texts.get(R.string.market_author, i.author), Texts.get(R.string.market_source_app)), "", List.of(), List.of());
+        if (i.feature != null) return new Detail(i, null, List.of(Texts.get(R.string.market_author, i.author), Texts.get(R.string.market_source_app), Texts.get(R.string.market_needs, i.feature.needs())), "", List.of(), List.of());
         Manifest m = i.manifest;
         String warning = i.mark == Mark.GONE ? Texts.get(R.string.market_gone, i.why) : i.official ? null : unchecked(i);
         List<String> facts = new ArrayList<>();

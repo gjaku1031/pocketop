@@ -37,7 +37,7 @@ import java.util.List;
 
 /**
  * 폰 덱의 문라이트 페이지 (#229, ADR-0016 "문라이트 페이지는 폰 덱"): 페어링한 PC 고르기 · 붙기 · 끊기, 페어링 중이면 PC 에 넣을 PIN 을 크게,
- * 그 아래 PC 추가와 고른 PC 의 관리·화질 (#31). 관리와 화질은 MCP 와 같은 명령을 부르고 ({@link Commander}, ADR-0035) 무엇을 보이는지는
+ * 그 아래 PC 추가와 고른 PC 의 관리·화질 (#31). 페어링한 PC 가 없으면 PC 에 Apollo 를 까는 것부터의 안내 ({@link #guide}). 관리와 화질은 MCP 와 같은 명령을 부르고 ({@link Commander}, ADR-0035) 무엇을 보이는지는
  * {@link StreamMenu} 가 정한다. 페어링은 누가 시작했든 ({@link MoonlightStream#pair}) 이 페이지에 PIN 이 뜬다 ({@link MoonlightStream#pairingPin}).
  * 연결 순서는 그대로 {@link MoonlightStream} 이 정한다.
  * <p>
@@ -55,6 +55,12 @@ final class MoonlightPage {
      */
     static final float T_SMALL = 16, T_BODY = 18, T_NAME = 20, T_STATE = 22, T_ICON = 52, T_PIN = 64;
 
+    /** PC 의 브라우저에서 열 주소: Apollo 의 README 가 권하는 받는 곳 (#138, 2026-12-13 확인) */
+    static final String APOLLO_URL = "https://github.com/ClassicOldSong/Apollo/releases";
+
+    /** 처음 쓰는 사람의 안내 한 단계 (#138). url 은 글로 보이고 복사할 주소, addPc 면 'PC 추가' 단추가 붙는다 */
+    record Step(String title, String text, String url, boolean addPc) { }
+
     /** 상태 띠의 단추. 보일 것은 {@link #actions} 가 정한다 */
     enum Action { SHOW_ON_MONITOR, CONNECT, DISCONNECT }
 
@@ -64,6 +70,8 @@ final class MoonlightPage {
     private final LinearLayout list;
     /** 스트림 상태가 바뀔 때 다시 그릴지 가르는 기억 (상태 + 글 + PIN + PC 수 + 고른 PC + 모니터 앱 + 화질 + 잡기) */
     private String shown;
+    /** 마지막으로 그린 PIN. 새로 뜨면 맨 위로 올린다 */
+    private String shownPin;
 
     /** 명령 코어를 부른다. 실패는 머리줄에 뜬다 */
     interface Commander { void run(StreamMenu.Call call); }
@@ -106,15 +114,18 @@ final class MoonlightPage {
         list.addView(statusBand(s, sel), wide(0));
         String pin = s.pairingPin();
         if (pin != null) list.addView(pinCard(pin, s.message()), wide(dp(14)));
+        // 'PC 추가' 는 안내의 셋째 단계나 PC 목록 아래라 거기서 누르면 맨 위의 PIN 이 화면 밖이다
+        if (pin != null && !pin.equals(shownPin)) view.scrollTo(0, 0);
+        shownPin = pin;
 
         // ----- 스트림 PC: 공식 Moonlight 의 PC 목록처럼 큰 카드 격자. 페어링한 PC 만 -----
         list.addView(section(Texts.get(R.string.page_pcs), null), wide(dp(18)));
         List<View> cards = new ArrayList<>();
         for (StreamPc p : s.pcs()) cards.add(pairedCard(s, p, sel != null && sel.uuid.equals(p.uuid)));
         grid(cards);
-        if (s.pcs().isEmpty())
-            list.addView(note(noPc()), wide(dp(10)));
-        list.addView(row(Texts.get(R.string.page_add_pc), null, this::addPc), wide(dp(12)));
+        List<Step> guide = guide(!s.pcs().isEmpty());
+        for (int i = 0; i < guide.size(); i++) list.addView(stepCard(i + 1, guide.get(i)), wide(dp(10)));
+        if (guide.isEmpty()) list.addView(row(Texts.get(R.string.page_add_pc), null, this::addPc), wide(dp(12)));
 
         if (sel != null) {
             list.addView(section(sel.name, null), wide(dp(18)));
@@ -130,8 +141,36 @@ final class MoonlightPage {
         for (StreamMenu.Row r : StreamMenu.rows(s::setting)) list.addView(row(r.label(), r.value(), () -> pickQuality(r.key())), wide(dp(8)));
     }
 
-    /** 페어링한 PC 가 없을 때 */
-    static String noPc() { return Texts.get(R.string.page_no_pc); }
+    // ================= 처음 쓰는 사람의 안내 (#138) =================
+    /** 페어링한 PC 가 없을 때 차례대로 보일 것. 하나라도 있으면 비어 있다. 앱은 안내만 하고 PC 에 무엇을 깔지 않는다 */
+    static List<Step> guide(boolean hasPc) {
+        if (hasPc) return List.of();
+        return List.of(
+                new Step(Texts.get(R.string.page_guide_install), Texts.get(R.string.page_guide_install_text), APOLLO_URL, false),
+                new Step(Texts.get(R.string.page_guide_setup), Texts.get(R.string.page_guide_setup_text), null, false),
+                new Step(Texts.get(R.string.page_guide_add), Texts.get(R.string.page_guide_add_text), null, true),
+                new Step(Texts.get(R.string.page_guide_trouble), Texts.get(R.string.page_guide_trouble_text), null, false));
+    }
+
+    private View stepCard(int number, Step step) {
+        LinearLayout c = new LinearLayout(act);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(18), dp(14), dp(18), dp(16));
+        c.setBackground(round(Theme.BASE, 0));
+        TextView title = para(number + ". " + step.title(), T_BODY, Theme.TEXT);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        c.addView(title);
+        c.addView(para(step.text(), T_SMALL, Theme.SUBTEXT0), wide(dp(6)));
+        if (step.url() != null) c.addView(para(step.url(), T_SMALL, Theme.GREEN), wide(dp(8)));
+        WrapRow buttons = new WrapRow(act);
+        if (step.url() != null) buttons.addView(button(Texts.get(R.string.page_copy_address), Style.NORMAL, () -> {
+            act.copy(step.url());
+            act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.page_address_copied));
+        }));
+        if (step.addPc()) buttons.addView(button(Texts.get(R.string.page_add_pc), Style.PRIMARY, this::addPc));
+        if (buttons.getChildCount() > 0) c.addView(buttons, wide(dp(12)));
+        return c;
+    }
 
     // ================= PC 추가·관리, 화질 (#31) =================
     private void addPc() {
@@ -385,8 +424,6 @@ final class MoonlightPage {
         }
         return r;
     }
-
-    private TextView note(String s) { return para(s, T_SMALL, Theme.SUBTEXT0); }
 
     private TextView text(String s, float v, int color, boolean bold) {
         TextView t = PhoneDeck.label(act, s, v, color, bold);
