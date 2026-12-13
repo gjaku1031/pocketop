@@ -1,5 +1,6 @@
 #!/bin/bash
 # 맥 스타일 스타터. usage: starter-mac place        배치를 한 번 놓는다 (데스크탑이 뜰 때, startup)
+#                         starter-mac menu-key off|on   ⌘ 만 눌러 시작 메뉴가 열리는 것을 끈다, 되돌린다 (menu-key.sh)
 #                         starter-mac dock [toggle] 독의 자동 숨김을 설정값대로 맞춘다. toggle 은 뒤집는다 (⌘⌥D)
 set -uo pipefail
 PLACED=$POCKETOP_EXT_STATE/placed
@@ -54,7 +55,8 @@ dock() {
 }
 
 case ${1:-} in
-  place) place ;;
+  place) place; rc=$?; "$POCKETOP_EXT_DIR/menu-key.sh" off; exit $rc ;;
+  menu-key) exec "$POCKETOP_EXT_DIR/menu-key.sh" "${2:-}" ;;
   dock) dock "${2:-}" ;;
-  *) echo "usage: starter-mac place | dock [toggle]" >&2; exit 2 ;;
+  *) echo "usage: starter-mac place | menu-key off|on | dock [toggle]" >&2; exit 2 ;;
 esac

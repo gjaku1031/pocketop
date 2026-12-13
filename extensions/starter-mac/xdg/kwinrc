@@ -1,8 +1,4 @@
 # 맥 스타일 스타터가 더하는 KWin 기본값. 사용자의 ~/.config/kwinrc 에 같은 키가 있으면 그것이 이긴다.
-# ⌘ 만 눌렀다 떼어도 시작 메뉴를 열지 않는다
-[ModifierOnlyShortcuts]
-Meta=
-
 # 마우스를 흔들어도 커서가 커지지 않는다
 [Plugins]
 shakecursorEnabled=false
