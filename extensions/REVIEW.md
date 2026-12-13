@@ -17,6 +17,11 @@ A rejection names the rule it is about (`B2`).
 
 - **B1.** The code is readable. No minified code, no text that is decoded and run (`eval` of base64), no invisible characters.
 - **B2.** Anything downloaded and run is pinned: the sha256 of an `assets` entry, or a sha256 written in the script. No `curl … | sh`, no "latest" URLs, no programs that update themselves.
+  Exception: someone else's program whose makers offer only the newest version at a fixed address, or which updates itself, is allowed when **all** of the following hold. The exception is only for extensions on the official list, not for community extensions. It does not cover what the program runs on (such as Wine), which is still pinned by sha256.
+  1. The person's own device downloads it straight from the makers' official address. It is not in the bundle and not copied to another place.
+  2. The signer and the issuer of the downloaded file are checked, and the file is not run if they differ.
+  3. The `description` says that the version is not pinned and that the program updates itself. So does a dialog that the extension shows before downloading (the app's install dialog does not show text written by the author).
+  4. The person accepts the terms in the program's own window. The extension does not press the button for them or skip the terms with a silent install.
 - **B3.** For a compiled program, the source commit and the way to rebuild it are public.
 - **B4.** Another apt repository must be the official one of the program's makers. Its signing key is in the bundle and is limited to that repository with `signed-by`. No `trusted=yes`.
 - **B5.** The bundle has no `.git` and nothing shaped like a git repository (`HEAD`, `config`, `objects`, `refs`). Running git in such a folder lets someone else's settings run commands.

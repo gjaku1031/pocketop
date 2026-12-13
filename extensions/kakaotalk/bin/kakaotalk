@@ -39,7 +39,7 @@ close() { [ ${#progress[@]} -eq 0 ] || qdbus6 "${progress[@]}" close > /dev/null
 finish() { close; [ -z "$work" ] || rm -rf "${work:?}"; }
 fail() { close; echo "kakaotalk: $1" >&2; kdialog --title "$title" --error "$1"; exit 1; }
 
-# 늘 새 판이라 해시를 적어 둘 수 없다. 대신 DigiCert 가 확인한 '카카오'의 서명인지 본다. 인증서는 바뀌므로 지문은 적지 않는다.
+# 늘 새 판이라 해시를 적어 둘 수 없다 (심사 기준 B2 의 예외, extensions/REVIEW.ko.md). 대신 DigiCert 가 확인한 '카카오'의 서명인지 본다. 인증서는 바뀌므로 지문은 적지 않는다.
 verify() { # verify <파일>
   local said signer issuer
   said=$(osslsigncode verify -CAfile /etc/ssl/certs/ca-certificates.crt -TSA-CAfile /etc/ssl/certs/ca-certificates.crt -in "$1" 2>&1) || return 1
@@ -55,12 +55,18 @@ setup() {
   kdialog --title "$title" --yes-label "$(t 받기 Download)" --no-label "$(t 취소 Cancel)" --yesno "$(t \
 "카카오의 공식 서버에서 카카오톡 PC 판(약 91MB)을 받아 설치 창을 열까요?
 
+받은 파일에 카카오의 서명이 없으면 실행하지 않아요.
 약관은 이어서 뜨는 카카오의 설치 창에서 직접 읽고 동의해요. 준비에 몇 분 걸려요.
-카카오는 리눅스를 지원하지 않아서, 카카오톡이 업데이트된 뒤에 안 될 수 있어요." \
+
+버전은 고정되어 있지 않아요. 지금 카카오가 주는 버전을 받고, 그 뒤로는 카카오톡이 스스로 업데이트해요.
+카카오는 리눅스를 지원하지 않아서, 업데이트된 뒤에 안 될 수 있어요." \
 "Download KakaoTalk for Windows (about 91 MB) from Kakao’s official server and open its installer?
 
+If the file isn’t signed by Kakao, it won’t be run.
 You read and accept the terms yourself in Kakao’s installer, which opens next. Getting ready takes a few minutes.
-Kakao doesn’t support Linux, so KakaoTalk may stop working after it updates.")" || return 1
+
+The version isn’t pinned: you get the one Kakao offers now, and after that KakaoTalk updates itself.
+Kakao doesn’t support Linux, so it may stop working after an update.")" || return 1
   free=$(df -Pm "$HOME" | awk 'NR == 2 { print $4 }')
   [ "$free" -ge $NEED ] || fail "$(t "빈자리가 모자라요: ${NEED}MB 가 있어야 하는데 ${free}MB 남았어요." "Not enough space: ${NEED} MB needed, ${free} MB free.")"
   mkdir -p "${POCKETOP_EXT_STATE:?}"
