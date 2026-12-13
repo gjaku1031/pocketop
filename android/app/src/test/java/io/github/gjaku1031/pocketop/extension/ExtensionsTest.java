@@ -311,6 +311,50 @@ class ExtensionsTest {
         assertEquals(List.of(), port.events);
     }
 
+    @Test void 고장난_확장은_같은_판을_다시_깐다() throws Exception {
+        port.installed(manifest("aa", "1.0.0", "bb ^1.0.0"), "official");
+        port.installed(manifest("bb", "1.0.0"), "official");
+        port.broken = Set.of("aa");
+        Extensions.Result r = get(start(official(manifest("aa", "1.0.0", "bb ^1.0.0"))));
+        assertTrue(r.done(), r.title());
+        assertEquals("확장 \u2068aa\u2069 을(를) 다시 설치했어요", r.title());
+        assertEquals(List.of("check", "hold aa", "install", "up"), port.events);
+        assertEquals("--again", port.calls.get(0).get(2));
+        assertEquals("--again", port.calls.get(1).get(port.calls.get(1).size() - 1));
+        assertEquals("확장을 업데이트하지 못했어요: 이미 설치돼 있어요 (1.0.0)", get(start(official(manifest("bb", "1.0.0")))).title(), "멀쩡한 것은 그대로 거절한다");
+        assertEquals("확장을 다시 설치하지 못했어요: 설치된 것과 판 번호는 같은데 내용이 달라요 (1.0.0). 바꾸려면 먼저 제거해 주세요",
+                get(start(official(manifest("aa", "1.0.0")))).title(), "같은 판 번호로 내용만 바꾼 것 (규격 2장)");
+        port.installed(manifest("aa", "1.1.0"), "official");
+        assertEquals("확장을 업데이트하지 못했어요: 더 높은 판이 이미 설치돼 있어요 (1.1.0)", get(start(official(manifest("aa", "1.0.0")))).title(), "고장나도 낮은 판으로는 가지 않는다");
+        nothingLeft();
+    }
+
+    @Test void 다시_깔_때도_묻는_규칙은_업데이트와_같다() throws Exception {
+        port.installed(manifest("aa", "1.0.0"), "file");
+        port.broken = Set.of("aa");
+        CompletableFuture<Extensions.Result> f = start(FakeExtensionPort.offer(manifest("aa", "1.0.0"), Origin.FILE));
+        DeckRequest asked = TestNotices.first(notices).request();
+        assertEquals("확장 \u2068aa\u2069 을(를) 다시 설치할까요?", asked.title());
+        assertEquals("aa · 1.0.0", asked.list().about());
+        notices.deny(TestNotices.first(notices).id());
+        assertEquals("확장을 다시 설치하지 못했어요: 허용하지 않았어요", get(f).title());
+        assertEquals(List.of("check"), port.events);
+    }
+
+    /** 판이 같아 판만 보면 되돌린 것을 된 것으로 안다 */
+    @Test void 다시_깔다_꺼지면_설치_폴더로_됐는지_가린다() throws Exception {
+        port.installed(manifest("aa", "1.0.0"), "official");
+        port.broken = Set.of("aa");
+        port.engine.put("install", "kill -9 $$");
+        port.engine.put("recover", "echo '{\"ok\": true, \"result\": {\"recovered\": [{\"id\": \"aa\", \"version\": \"1.0.0\", \"was\": \"updating\", \"now\": \"kept\", \"notes\": []}]}}'");
+        Extensions.Result r = get(start(official(manifest("aa", "1.0.0"))));
+        assertFalse(r.done(), r.title());
+        assertEquals(List.of("업데이트가 끊겨 전에 쓰던 판으로 되돌렸어요: aa 1.0.0"), r.lines());
+        Path rec = port.guestHome().toPath().resolve(".local/state/pocketop/engine/records/aa.json");
+        port.engine.put("install", "sed -i 's/aa\\(.\\{1,2\\}\\)1.0.0\"/aa\\11.0.0+\"/' '" + rec + "'; kill -9 $$");
+        assertTrue(get(start(official(manifest("aa", "1.0.0")))).done());
+    }
+
     @Test void 업데이트가_실패하면_옛_판이라고_알리고_프로그램을_다시_띄운다() throws Exception {
         port.installed(manifest("aa", "1.0.0"), "official");
         port.engine.put("install", "echo '{\"ok\": false, \"error\": {\"code\": \"script-failed\", \"exit\": 3, \"ext\": \"aa\"}, \"notes\": []}'; exit 1");

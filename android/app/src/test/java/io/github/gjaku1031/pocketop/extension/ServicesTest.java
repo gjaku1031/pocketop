@@ -11,7 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -52,7 +54,8 @@ class ServicesTest {
         private final List<Runnable> queue = new ArrayList<>();
         private boolean working;
 
-        @Override public synchronized Map<String, Records.Entry> installed() { return Records.read(guest.guestHome()); }
+        @Override public synchronized Map<String, Records.Entry> records() { return Records.read(guest.guestHome()); }
+        @Override public boolean placed(Records.Entry e) { return new File(guest.guestRoot(), e.dir()).isDirectory(); }
         @Override public Fit.Ubuntu ubuntu() { return ubuntu; }
         @Override public boolean desktopUp() { return desktopUp; }
 
@@ -188,7 +191,7 @@ class ServicesTest {
         assertEquals(List.of("TERM service:aa/run 자식", "TERM service:gone/x 자식", "start service:aa/run"), phone.take());
     }
 
-    @Test void 하다_만_것과_조건이_사라진_것은_띄우지_않는다() {
+    @Test void 하다_만_것과_조건이_사라진_것은_띄우지_않는다() throws Exception {
         port.record(manifest("aa", "1.0.0", List.of("run base"), List.of()), "official", "updating");
         Map<String, Object> desktop = manifest("bb", "1.0.0", List.of("run base"), List.of());
         desktop.put("needs", Examples.object("ubuntu", "desktop"));
@@ -203,6 +206,15 @@ class ServicesTest {
         phone.ubuntu = Fit.Ubuntu.DESKTOP;
         services.refresh();
         assertEquals(List.of("start service:bb/run"), phone.take());
+        removeFolder("bb", "1.0.0");   // 우분투를 다시 깔면 기록만 남는다
+        services.refresh();
+        assertEquals(List.of("TERM service:bb/run"), phone.take());
+    }
+
+    private void removeFolder(String id, String version) throws IOException {
+        Path folder = port.guestRoot().toPath().resolve("opt/pocketop/ext/" + id + "/" + version);
+        Files.delete(folder.resolve("extension.json"));
+        Files.delete(folder);
     }
 
     // ================= 죽으면 =================
@@ -316,6 +328,28 @@ class ServicesTest {
         assertEquals(List.of("start startup:aa/quick", "start startup:aa/slow", "start startup:aa/fails"), phone.take(), "우분투가 꺼졌다 켜진 것과 같다");
     }
 
+    /** 엔진은 새 판의 설치 폴더를 지우고, 옛 판의 reload 를 돌리고(1분까지), 그다음에 기록을 옛 판으로 돌린다 */
+    @Test void 되돌리는_동안_데스크탑이_떠도_이미_돈_startup_을_잊지_않는다() throws Exception {
+        installed("aa", List.of("run base"), List.of("once base"));
+        services.on();
+        phone.exit("startup:aa/once", 0);
+        Runnable up = services.hold(List.of("aa"));
+        phone.take();
+        port.record(manifest("aa", "1.1.0", List.of("run base"), List.of("once base")), "official", "updating");
+        removeFolder("aa", "1.1.0");
+        services.desktop(true);
+        services.desktop(false);
+        assertEquals(List.of(), phone.take());
+        installed("aa", List.of("run base"), List.of("once base"));
+        up.run();
+        assertEquals(List.of("start service:aa/run"), phone.take());
+        Files.delete(Path.of(record()));   // 지운 것은 잊는다: 새로 깔면 다시 돈다
+        services.refresh();
+        installed("aa", List.of(), List.of("once base"));
+        services.refresh();
+        assertEquals(List.of("TERM service:aa/run", "start startup:aa/once"), phone.take());
+    }
+
     // ================= 내리기 =================
     @Test void 낳은_것까지_TERM_하고_남으면_KILL_한다() {
         installed("aa", List.of("run base"), List.of());
@@ -370,7 +404,7 @@ class ServicesTest {
     }
 
     @Test void 업데이트가_되면_새_판의_서비스가_뜬다() throws Exception {
-        Extensions.Result r = update("sed -i -e 's/1\\.0\\.0/1.1.0/g' -e 's/\"old\"/\"new\"/g' '" + record() + "'; echo '{\"ok\": true, \"result\": {\"id\": \"aa\"}}'");
+        Extensions.Result r = update("mkdir '" + port.guestRoot() + "/opt/pocketop/ext/aa/1.1.0'; sed -i -e 's/1\\.0\\.0/1.1.0/g' -e 's/\"old\"/\"new\"/g' '" + record() + "'; echo '{\"ok\": true, \"result\": {\"id\": \"aa\"}}'");
         assertTrue(r.done(), r.title());
         assertEquals(List.of("TERM startup:aa/once", "TERM service:aa/old", "start service:aa/new"), phone.take());
     }
@@ -384,6 +418,24 @@ class ServicesTest {
                 + "'; echo '{\"ok\": true, \"result\": {\"recovered\": [{\"id\": \"aa\", \"version\": \"1.0.0\", \"was\": \"updating\", \"now\": \"kept\", \"notes\": []}]}}'");
         assertEquals(List.of("업데이트가 끊겨 전에 쓰던 판으로 되돌렸어요: aa 1.0.0"), new Extensions(port, TestNotices.make()).recover());
         assertEquals(List.of("start service:aa/old"), phone.take());
+    }
+
+    @Test void 고장난_확장은_같은_판을_다시_깔_수_있고_그러면_다시_띄운다() throws Exception {
+        installed("aa", List.of("run base"), List.of("once base"));
+        services.on();
+        phone.exit("startup:aa/once", 0);
+        for (int i = 0; i < Services.GIVE_UP; i++) {
+            phone.exit("service:aa/run", 1);
+            phone.pass(Services.MAX_DELAY_MS);
+        }
+        port.broken = services.broken();
+        assertEquals(Set.of("aa"), port.broken);
+        phone.take();
+        Extensions.Result r = new Extensions(port, TestNotices.make())
+                .install(FakeExtensionPort.offer(manifest("aa", "1.0.0", List.of("run base"), List.of("once base")), Origin.OFFICIAL), Set.of(), (id, from) -> null);
+        assertTrue(r.done(), r.title());
+        assertEquals(Set.of(), services.broken());
+        assertEquals(List.of("start service:aa/run"), phone.take(), "업데이트처럼 startup 은 다시 돌지 않는다");
     }
 
     @Test void 제거하면_내려간_채로_남는다() {

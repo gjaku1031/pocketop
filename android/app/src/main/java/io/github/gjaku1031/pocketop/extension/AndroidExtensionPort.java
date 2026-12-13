@@ -108,4 +108,5 @@ public final class AndroidExtensionPort implements Extensions.Port {
     }
 
     @Override public Runnable hold(Collection<String> ids) { return services.hold(ids); }
+    @Override public boolean broken(String id) { return services.broken().contains(id); }
 }

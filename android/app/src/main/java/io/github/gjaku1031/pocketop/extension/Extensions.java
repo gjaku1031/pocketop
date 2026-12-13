@@ -74,6 +74,8 @@ public final class Extensions {
         Runnable awake();
         /** 그 확장들의 저절로 도는 프로그램을 내린다. 다 내려가면 돌아온다. 돌려준 것을 부르면 그때 깔려 있는 대로 다시 띄운다 ({@link Services#hold}) */
         Runnable hold(Collection<String> ids);
+        /** 저절로 도는 프로그램이 거듭 죽어 멈춘 '고장' 인가 ({@link Services#broken}) */
+        boolean broken(String id);
     }
 
     /** 묶음이 든 tar.gz. 연 쪽이 닫는다 */
@@ -111,7 +113,10 @@ public final class Extensions {
 
     /** 지금 하는 일의 글 */
     private enum Work {
-        INSTALL(R.string.ext_done, R.string.ext_failed), UPDATE(R.string.ext_updated, R.string.ext_update_failed), REMOVE(R.string.ext_removed, R.string.ext_remove_failed);
+        INSTALL(R.string.ext_done, R.string.ext_failed), UPDATE(R.string.ext_updated, R.string.ext_update_failed),
+        /** 고장난 확장을 깔려 있는 그 묶음으로 다시 (규격 5.5). 엔진에는 같은 판으로의 업데이트다 */
+        AGAIN(R.string.ext_again_done, R.string.ext_again_failed),
+        REMOVE(R.string.ext_removed, R.string.ext_remove_failed);
 
         @StringRes final int done, failed;
         Work(@StringRes int done, @StringRes int failed) { this.done = done; this.failed = failed; }
@@ -241,7 +246,7 @@ public final class Extensions {
 
     // ================= 설치와 업데이트 =================
     /**
-     * 묻고 깐다. 같은 id 의 낮은 판이 깔려 있으면 올린다. 다 끝날 때까지 돌아오지 않는다: 메인 스레드에서 부르지 않는다
+     * 묻고 깐다. 같은 id 의 낮은 판이 깔려 있으면 올리고, 깔려 있는 그 묶음이 고장나 있으면 다시 깐다. 다 끝날 때까지 돌아오지 않는다: 메인 스레드에서 부르지 않는다
      *
      * @param optional 권하는 의존 가운데 사람이 함께 고른 것의 id
      * @param source   의존을 찾는 길
@@ -258,7 +263,11 @@ public final class Extensions {
         if (old != null) {
             work = Work.UPDATE;
             int c = Versions.compare(root.candidate.version(), old.version());
-            if (c <= 0) return refused(Texts.get(c == 0 ? R.string.ext_why_installed : R.string.ext_why_older, old.version()));
+            if (c == 0 && port.broken(id)) {
+                work = Work.AGAIN;
+                // 같은 판 번호로 내용만 바꾼 것은 받지 않는다 (규격 2장)
+                if (!root.digest.equals(old.digest())) return refused(Texts.get(R.string.ext_why_other_bundle, old.version()));
+            } else if (c <= 0) return refused(Texts.get(c == 0 ? R.string.ext_why_installed : R.string.ext_why_older, old.version()));
         }
         List<Ready> all = Dependencies.resolve(root.candidate, optional, installed, (other, from) -> {
             checkCancelled();
@@ -276,18 +285,18 @@ public final class Extensions {
             }
         }).stream().map(c -> ready.get(c.id())).collect(Collectors.toList());
         port.writeOwnedFiles();
-        GuestEngine.Answer free = engine(Stream.concat(Stream.of("check"), all.stream().map(r -> r.bundle.dir.getPath())).toArray(String[]::new));
+        GuestEngine.Answer free = engine(Stream.concat(Stream.of("check"), all.stream().flatMap(r -> Stream.concat(Stream.of(r.bundle.dir.getPath()), again(r, root)))).toArray(String[]::new));
         checkCancelled();   // 그만두기가 엔진을 껐으면 답이 없다: 안드로이드가 끈 것과 가린다
         if (free.end() == GuestEngine.End.LOST) return refused(Texts.get(R.string.ext_why_lost));   // 아직 바꾼 것이 없다
         if (free.end() != GuestEngine.End.DONE) return failed(free, id);
         if (all.stream().noneMatch(r -> mustAsk(r, installed.get(r.candidate.id())))) {
             Log.i(TAG, "권한이 늘지 않은 공식 업데이트라 묻지 않음: " + id + " " + root.candidate.version());
-            return allowed(root, all);
+            return allowed(root, all, old);
         }
         Log.i(TAG, "확인을 기다림: " + id + " " + root.candidate.version() + " " + root.digest + (all.size() > 1 ? " 외 " + (all.size() - 1) : ""));
         Outcome answer = ask(Consent.request(item(root, installed), all.stream().filter(r -> r != root).map(r -> item(r, installed)).collect(Collectors.toList())));
         Log.i(TAG, id + " 확인 → " + answer);
-        return answer == Outcome.ALLOWED ? allowed(root, all) : refused(switch (answer) {
+        return answer == Outcome.ALLOWED ? allowed(root, all, old) : refused(switch (answer) {
             case NO_LOCK -> Texts.get(R.string.notice_no_lock_text);
             case EXPIRED -> Texts.get(R.string.ext_why_expired);
             case DENIED -> Texts.get(R.string.ext_why_denied);
@@ -340,13 +349,17 @@ public final class Extensions {
         }
     }
 
-    /** 사람이 허용했다: 여기서만 게스트를 바꾼다. all 은 의존이 먼저다 */
-    private Result allowed(Ready root, List<Ready> all) throws IOException, InterruptedException {
+    /** 엔진에 주는, 깔려 있는 것과 같은 판이어도 된다는 말. 사람이 고른 확장에만 한다 */
+    private Stream<String> again(Ready r, Ready root) { return r == root && work == Work.AGAIN ? Stream.of("--again") : Stream.empty(); }
+
+    /** 사람이 허용했다: 여기서만 게스트를 바꾼다. all 은 의존이 먼저다. old 는 고른 확장의 하기 전 기록, 새로 깔면 null */
+    private Result allowed(Ready root, List<Ready> all, Records.Entry old) throws IOException, InterruptedException {
         String id = root.candidate.id();
         List<String> args = new ArrayList<>(List.of("install"));
         for (Ready r : all) {
             args.addAll(List.of(r.bundle.dir.getPath(), "--digest", r.digest, "--origin", r.candidate.origin().text()));
             if (r != root) args.add("--auto");   // 이미 깔린 것을 올릴 때는 엔진이 전의 표시를 지킨다
+            again(r, root).forEach(args::add);
         }
         Runnable release = port.awake();
         Runnable up = port.hold(all.stream().map(r -> r.candidate.id()).collect(Collectors.toList()));
@@ -355,8 +368,8 @@ public final class Extensions {
             if (a.end() != GuestEngine.End.DONE) {
                 Result r = failed(a, id);
                 Records.Entry now = Records.read(port.guestHome()).get(id);
-                // 다 놓인 뒤에 꺼진 것은 recover 가 앞으로 끝냈다: 된 일을 안 됐다고 하지 않는다
-                if (a.end() != GuestEngine.End.LOST || now == null || !now.installed() || !now.version().equals(root.candidate.version())) return r;
+                // 다 놓인 뒤에 꺼진 것은 recover 가 앞으로 끝냈다: 된 일을 안 됐다고 하지 않는다. 다시 깐 것은 판이 같아서 설치 폴더로 가린다
+                if (a.end() != GuestEngine.End.LOST || now == null || !now.installed() || !now.version().equals(root.candidate.version()) || old != null && now.dir().equals(old.dir())) return r;
                 return new Result(true, Texts.get(work.done, Consent.name(root.candidate.manifest())), r.lines);
             }
             List<String> lines = new ArrayList<>(before);
@@ -388,7 +401,7 @@ public final class Extensions {
             }
         }
         // 제거는 되돌리지 않는다. 하다가 그만둔 것은 다음에 끝낸다 (규격 5.3)
-        if (a.end() == GuestEngine.End.FAILED) lines.add(Texts.get(work == Work.REMOVE ? R.string.ext_undo_later : work == Work.UPDATE ? R.string.ext_update_undone : R.string.ext_undone));
+        if (a.end() == GuestEngine.End.FAILED) lines.add(Texts.get(work == Work.REMOVE ? R.string.ext_undo_later : work == Work.INSTALL ? R.string.ext_undone : R.string.ext_update_undone));
         lines.addAll(EngineText.lines(a.json()));
         return new Result(false, Texts.get(work.failed, why), lines);
     }

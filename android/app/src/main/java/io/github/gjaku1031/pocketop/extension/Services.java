@@ -58,8 +58,10 @@ public final class Services {
 
     /** 폰의 것 (운영은 {@link AndroidServicesPort}, 시험은 가짜) */
     interface Port {
-        /** 설치 폴더까지 제자리에 있는 확장들. 우분투를 다시 깔면 기록만 남는다 (규격 5.4) */
-        Map<String, Records.Entry> installed();
+        /** 엔진의 기록에 있는 확장 모두. 하다 만 것도 든다 */
+        Map<String, Records.Entry> records();
+        /** 설치 폴더가 제자리에 있다. 우분투를 다시 깔면 기록만 남고 (규격 5.4), 업데이트를 되돌리는 동안에도 새 판의 것은 이미 없다 */
+        boolean placed(Records.Entry e);
         Fit.Ubuntu ubuntu();
         /** 데스크탑이 지금 떠 있나 */
         boolean desktopUp();
@@ -160,12 +162,12 @@ public final class Services {
     public String describe() { return described.isEmpty() ? "없음" : described; }
 
     // ================= 무엇이 떠 있어야 하나 (아래는 모두 서비스 스레드) =================
-    private Map<Key, Records.Program> wanted(Map<String, Records.Entry> installed) {
+    private Map<Key, Records.Program> wanted(Map<String, Records.Entry> records) {
         Map<Key, Records.Program> out = new LinkedHashMap<>();
         if (!on || allHeld > 0) return out;
         Fit.Ubuntu ubuntu = port.ubuntu();
-        for (Records.Entry e : installed.values()) {
-            if (!e.installed() || held.containsKey(e.id()) || ubuntu == Fit.Ubuntu.NONE) continue;
+        for (Records.Entry e : records.values()) {
+            if (!e.installed() || held.containsKey(e.id()) || ubuntu == Fit.Ubuntu.NONE || !port.placed(e)) continue;
             if (e.ubuntu().equals("desktop") && ubuntu != Fit.Ubuntu.DESKTOP) continue;   // 쉼 (규격 3.2)
             for (Records.Program p : e.programs()) if (!p.desktop() || desktop) out.put(new Key(e.id(), p.kind(), p.id()), p);
         }
@@ -174,11 +176,12 @@ public final class Services {
 
     /** 떠 있는 것을 떠 있어야 할 것에 맞춘다. 이미 맞는 것은 건드리지 않는다 */
     private void settle() {
-        Map<String, Records.Entry> installed = port.installed();
-        Map<Key, Records.Program> want = wanted(installed);
+        Map<String, Records.Entry> records = port.records();
+        Map<Key, Records.Program> want = wanted(records);
         stop(runs.values().stream().filter(r -> !r.program.equals(want.get(r.key))).collect(Collectors.toList()));
         boolean ubuntuOff = !on || allHeld > 0;
-        started.entrySet().removeIf(s -> ubuntuOff || s.getValue() && !desktop || !installed.containsKey(s.getKey().ext()));
+        // 지워진 확장의 것만 잊는다 (기록이 없다). 설치 폴더만 없는 것은 되돌리는 중일 수 있다
+        started.entrySet().removeIf(s -> ubuntuOff || s.getValue() && !desktop || !records.containsKey(s.getKey().ext()));
         want.forEach((key, p) -> {
             if (runs.containsKey(key) || p.kind() == Records.Program.Kind.STARTUP && started.put(key, p.desktop()) != null) return;
             Run r = new Run(key, p);

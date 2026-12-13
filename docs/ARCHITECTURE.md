@@ -201,7 +201,7 @@ tar.gz ─▶ BundleArchive·Bundle (files/ext-install 에 풀기, 해시) ─�
       ─▶ Services.hold ─▶ 엔진 install --digest ─▶ 놓기 ─▶ EngineText (결과의 글)
 ```
 
-- 순서는 `Extensions` 가, 폰의 것(게스트의 파이썬, 능력표)은 `AndroidExtensionPort` 가 맡는다. 엔진의 `install` 을 부르는 자리는 `Extensions.allowed` 하나다. 다른 화면과 명령은 `Extensions.install` 을 부르고, 허용을 건너뛰는 길을 더하지 않는다. 묻지 않는 것은 권한이 늘지 않은 공식 업데이트뿐이다 (`Extensions.mustAsk`).
+- 순서는 `Extensions` 가, 폰의 것(게스트의 파이썬, 능력표)은 `AndroidExtensionPort` 가 맡는다. 엔진의 `install` 을 부르는 자리는 `Extensions.allowed` 하나다. 다른 화면과 명령은 `Extensions.install` 을 부르고, 허용을 건너뛰는 길을 더하지 않는다. 묻지 않는 것은 권한이 늘지 않은 공식 업데이트뿐이다 (`Extensions.mustAsk`). 고장난 확장의 다시 설치는 같은 판으로의 업데이트다.
 - 깔린 확장은 엔진의 기록을 바로 읽어 안다 (`Records`). 쓰는 것은 엔진뿐이다. 제거는 `planRemoval` 로 물을 것을 받아 묻고 `remove` 를 부른다.
 - 확장이 쓴 글을 화면에 낼 때는 `UntrustedText` 를 거친다.
 - 앱의 파일의 자리는 `guest/GuestScripts` 의 표에 적는다. 확장이 그 경로를 선언하지 못하게 하는 목록(`guest-files.list`)이 거기서 나온다. 표 밖에서 게스트에 파일을 쓰면 그 파일은 지켜지지 않는다.

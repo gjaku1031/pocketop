@@ -33,9 +33,11 @@ final class Consent {
      * @param before 깔려 있는 판. 새로 깔면 null
      */
     record Item(Manifest manifest, Origin from, String before) {
+        /** 고장난 확장의 같은 판을 다시 깐다 (규격 5.5) */
+        private boolean again() { return manifest.version().equals(before); }
         private String name() { return UntrustedText.name(Manifest.localized(manifest.json().get("name"), Texts.locale().getLanguage()), manifest.id()); }
         private String about() {
-            return before == null ? Texts.get(R.string.ext_install_body, manifest.id(), manifest.version()) : Texts.get(R.string.ext_update_body, manifest.id(), before, manifest.version());
+            return before == null || again() ? Texts.get(R.string.ext_install_body, manifest.id(), manifest.version()) : Texts.get(R.string.ext_update_body, manifest.id(), before, manifest.version());
         }
         /** 확인 안 된 확장의 경고. 공식이면 null */
         private String warning() {
@@ -97,7 +99,7 @@ final class Consent {
             }
         }
         String about = root.about(), warning = root.warning();
-        return DeckRequest.approve(Texts.get(root.before == null ? R.string.ext_install_title : R.string.ext_update_title, root.name()),
+        return DeckRequest.approve(Texts.get(root.before == null ? R.string.ext_install_title : root.again() ? R.string.ext_again_title : R.string.ext_update_title, root.name()),
                 warning == null ? about : about + "\n" + warning, new DeckRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups));
     }
 

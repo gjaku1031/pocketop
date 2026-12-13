@@ -4,12 +4,13 @@
 받기·검사·확인(규격 5.1 의 1~3)과 타일·서비스 붙이기(10)는 앱의 일이다. 여기는 우분투 안에서 하는 일이다:
 깔기 전 상태 적어 두기, 설치 폴더, apt, 스크립트, 기록, 지우기, 실패하거나 끊긴 뒤의 되돌리기.
 
-  ext_engine.py check <묶음 폴더>…           규격 5.1 의 2 가운데 게스트에서만 아는 것 (깔린 것·있는 파일과 겹치는지). 앱이 사람에게 묻기 전에 부른다
-  ext_engine.py install <묶음 폴더> [--digest <묶음 해시>] [--origin <출처>] [--auto] [<묶음 폴더> …]
+  ext_engine.py check <묶음 폴더> [--again]…  규격 5.1 의 2 가운데 게스트에서만 아는 것 (깔린 것·있는 파일과 겹치는지). 앱이 사람에게 묻기 전에 부른다
+  ext_engine.py install <묶음 폴더> [--digest <묶음 해시>] [--origin <출처>] [--auto] [--again] [<묶음 폴더> …]
                                              규격 5.1 의 5~9 와 명령 내놓기. 같은 id 의 낮은 판이 깔려 있으면 업데이트다 (5.2). 여럿이면 적은 차례로 (의존이 먼저),
                                              통째로 되거나 안 된다: 하나라도 실패하면 모두 하기 전으로 되돌린다.
                                              해시를 주면 설치 폴더에 복사된 것이 그 묶음일 때만 깐다: 앱은 사람이 허용한 묶음의 해시를 늘 준다.
-                                             --auto 는 의존으로 따라온 것: 아무도 기대지 않게 되면 같이 지운다
+                                             --auto 는 의존으로 따라온 것: 아무도 기대지 않게 되면 같이 지운다.
+                                             --again 은 고장난 확장을 다시 까는 것 (5.5): 깔려 있는 것과 같은 판이어도 업데이트처럼 올린다
   ext_engine.py plan-uninstall <id>          지우기 전에 사람에게 물을 것 (기대는 확장, 바뀐 파일, 데이터)과 같이 지워질 것
   ext_engine.py uninstall <id> [--purge] [--changed restore|keep] [--with-dependents]    규격 5.3 의 3~8
   ext_engine.py run <id> <service|startup> <이름>    그 확장의 프로그램을 규격 4.2 의 환경으로 띄운다: 이 프로세스가 그 프로그램이 된다 (exec).
@@ -76,6 +77,12 @@ TIMEOUT = {"install": 3600, "uninstall": 600, "reload": 60, "lock": 60}
 REPLACED_DAYS = 30
 LOG_MAX = 1 << 20   # 서비스의 로그가 이보다 크면 다음에 띄울 때 한 벌(.old)만 남기고 새로 쓴다
 API = "1"
+# 로그의 글은 앱의 언어로 (#12): 앱이 DECK_LANG 을 넘기고, 없으면 LANG. 확장을 만드는 사람이 읽는다
+KO = next((v for v in map(os.environ.get, ("DECK_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
+
+
+def t(ko, en):
+    return ko if KO else en
 
 
 class Reject(Exception):
@@ -140,6 +147,11 @@ def resolved(path):
     """링크를 풀어 본 경로 (마지막 칸은 풀지 않는다: 파일 자체가 링크여도 그 자리에 쓴다)"""
     p = path.rstrip("/")
     return os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p)) + ("/" if path.endswith("/") else "")
+
+
+def beside(name, taken):
+    """taken 과 겹치지 않는 이름. 같은 판을 다시 깔아도 옛 설치 폴더와 옛 사본이 제자리에 있어야 되돌릴 수 있다. + 는 id 와 판에 쓸 수 없는 글자다"""
+    return name + "+" if name == taken else name
 
 
 def clash(a, a_folder, b, b_folder):
@@ -694,7 +706,7 @@ class Engine:
                 p = subprocess.Popen([path], cwd=rec["dir"], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                                      start_new_session=True)
             except OSError as e:
-                log.write(("실행하지 못함: %s\n" % e).encode())
+                log.write((t("실행하지 못함: %s\n", "could not run: %s\n") % e).encode())
                 return 126
             self.child = p
             try:
@@ -731,14 +743,14 @@ class Engine:
             self.note("reload-failed", exit=rc)
 
     # ----- 설치 -----
-    def check(self, m, bundle, others, old=None):
-        """바꾸기 전에 보는 것 (규격 5.1 의 2 가운데 게스트에서만 알 수 있는 것). old: 올리려는 확장의 지금 기록 (others 에는 없다)
+    def check(self, m, bundle, others, old=None, again=False):
+        """바꾸기 전에 보는 것 (규격 5.1 의 2 가운데 게스트에서만 알 수 있는 것). old: 올리려는 확장의 지금 기록 (others 에는 없다). again: 같은 판이어도 된다
         → (선언 [{path, real, far, mode, ifChanged, folder}], 데이터 [{path, real}])"""
         ext_id = m["id"]
         if (not isinstance(ext_id, str) or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)?", ext_id)
                 or not re.fullmatch(r"\d+\.\d+\.\d+", str(m.get("version", "")))):
             raise Reject("bad-manifest")
-        if old and number(m["version"]) <= number(old["version"]):   # 낮은 판으로는 가지 않는다 (규격 5.2)
+        if old and number(m["version"]) <= number(old["version"]) and not (again and m["version"] == old["version"]):   # 낮은 판으로는 가지 않는다 (규격 5.2)
             raise Reject("already-installed" if m["version"] == old["version"] else "older-version", version=old["version"])
         # 앱이 스키마로 이미 본 것이지만, 엔진이 이 이름으로 파일을 쓰고 돌리므로 여기서도 본다
         if [n for n in m.get("commands") or [] if not isinstance(n, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", n)]:
@@ -840,21 +852,22 @@ class Engine:
                 out[p] = None if f.get("kept") else f["sha"]
         return out
 
-    def fits(self, bundles):
-        """깔아 보지 않고 거절할 것만 본다: 이 차례로 깔 묶음들. 묻는 동안 달라질 수 있어 install 이 다시 본다"""
+    def fits(self, items):
+        """깔아 보지 않고 거절할 것만 본다: 이 차례로 깔 묶음들 (install 의 items). 묻는 동안 달라질 수 있어 install 이 다시 본다"""
         recs, out = self.records(), []
-        for bundle in bundles:
+        for bundle, opts in items:
+            bundle = os.path.abspath(bundle)
             m = self.manifest(bundle)
             old = recs.pop(m["id"], None)
             with about(m["id"]):
-                decls, datas = self.check(m, bundle, recs, old)
+                decls, datas = self.check(m, bundle, recs, old, opts.get("again"))
             recs[m["id"]] = dict(id=m["id"], version=m["version"], decls=decls, data=datas, commands=list(m.get("commands") or []))   # 뒤의 것이 이것과 겹치는지
             out.append(dict(id=m["id"], version=m["version"], **({"prev": old["version"]} if old else {})))
         return dict(extensions=out)
 
     # ----- 설치와 업데이트 -----
     def install(self, items):
-        """items: [(묶음 폴더, {"digest": 사람이 허용한 묶음의 해시, "origin": 출처, "auto": 의존으로 따라왔는가})…] 의존이 먼저다.
+        """items: [(묶음 폴더, {"digest": 사람이 허용한 묶음의 해시, "origin": 출처, "auto": 의존으로 따라왔는가, "again": 같은 판이어도 되는가})…] 의존이 먼저다.
         요청 하나가 통째로 되거나 안 된다 (규격 5.1, 5.2): 확장마다 되돌릴 수 있는 채로 놓고(place), 다 놓이면 commit 이 한 번에 된 것으로 적는다"""
         placed = []
         try:
@@ -886,11 +899,11 @@ class Engine:
         others = self.records()
         seq = 1 + max([r.get("seq", 0) for r in others.values()] + [0])
         old = others.pop(m["id"], None)
-        decls, datas = self.check(m, bundle, others, old)
+        decls, datas = self.check(m, bundle, others, old, opts.get("again"))
         perms = m.get("permissions") or {}
         ext_id = m["id"]
         rec = dict(id=ext_id, version=m["version"], state="updating" if old else "installing", seq=seq,
-                   dir="%s/ext/%s/%s" % (OPT, ext_id, m["version"]), decls=decls, files={}, dirs=[], touched=[],
+                   dir=beside("%s/ext/%s/%s" % (OPT, ext_id, m["version"]), (old or {}).get("dir")), decls=decls, files={}, dirs=[], touched=[],
                    scripts={k: m[k] for k in ("install", "uninstall", "reload") if m.get(k)}, commands=list(m.get("commands") or []),
                    data=datas, apt=list(perms.get("apt") or []),
                    scriptPackages=list(perms.get("scriptPackages") or []), before={}, packages=[], undeclaredPackages=[],
@@ -899,7 +912,7 @@ class Engine:
                    origin=opts.get("origin"), digest=opts.get("digest"), ubuntu=(m.get("needs") or {}).get("ubuntu", "base"),
                    services=list(m.get("services") or []), startup=list(m.get("startup") or []), notes=[])
         if old:
-            rec.update(old=old, slot="%s+%s" % (ext_id, m["version"]))   # + 는 id 에 쓸 수 없는 글자다
+            rec.update(old=old, slot=beside("%s+%s" % (ext_id, m["version"]), old.get("slot")))
         try:
             self.prepare(rec, old)
         except BaseException:   # 기록을 쓰기 전: 바꾼 것은 뜨다 만 사본뿐이다
@@ -2005,7 +2018,7 @@ def launch(ext_id, kind, name):
     argv = item[0]["cmd"]
     program = shutil.which(argv[0], path=env["PATH"])   # 이 프로세스의 PATH 가 아니라 확장의 것에서
     if not program:
-        os.write(log, ("명령을 찾지 못함: %s\n" % argv[0]).encode())
+        os.write(log, (t("명령을 찾지 못함: %s\n", "command not found: %s\n") % argv[0]).encode())
         return 127
     if os.getpid() != os.getsid(0):
         os.setsid()
@@ -2031,14 +2044,14 @@ def protect(name):
 
 
 def install_args(args):
-    """install 의 인자 → [(묶음 폴더, 옵션)…]"""
+    """install 과 check 의 인자 → [(묶음 폴더, 옵션)…]"""
     items, rest = [], list(args)
     while rest:
         a = rest.pop(0)
         if not a.startswith("--"):
             items.append((a, {}))
-        elif items and a == "--auto":
-            items[-1][1]["auto"] = True
+        elif items and a in ("--auto", "--again"):
+            items[-1][1][a[2:]] = True
         elif items and a in ("--digest", "--origin") and rest and a[2:] not in items[-1][1]:
             items[-1][1][a[2:]] = rest.pop(0)
         else:
@@ -2082,7 +2095,7 @@ def main(argv):
                 os.path.exists(COMMIT) or os.path.exists(REMOVAL) or any(r["state"] != "installed" for r in eng.records().values())):
             recovered = eng.recover()["recovered"]   # 끊긴 일이 남아 있으면 그것부터
         if cmd == "check" and args:
-            result = eng.fits([os.path.abspath(a) for a in args])
+            result = eng.fits(install_args(args))
         elif cmd == "install" and args:
             result = eng.install(install_args(args))
         elif cmd == "plan-uninstall" and len(args) == 1:

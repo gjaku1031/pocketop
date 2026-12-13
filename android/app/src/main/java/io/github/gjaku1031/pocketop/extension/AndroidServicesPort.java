@@ -30,12 +30,8 @@ public final class AndroidServicesPort implements Services.Port {
 
     public AndroidServicesPort(Context app) { this.app = app.getApplicationContext(); }
 
-    @Override public Map<String, Records.Entry> installed() {
-        Map<String, Records.Entry> all = Records.read(new File(LinuxRuntime.hostHome()));
-        all.values().removeIf(e -> !new File(LinuxRuntime.root(), e.dir()).isDirectory());
-        return all;
-    }
-
+    @Override public Map<String, Records.Entry> records() { return Records.read(new File(LinuxRuntime.hostHome())); }
+    @Override public boolean placed(Records.Entry e) { return new File(LinuxRuntime.root(), e.dir()).isDirectory(); }
     @Override public Fit.Ubuntu ubuntu() { return AndroidExtensionPort.ubuntu(); }
     @Override public boolean desktopUp() { return GuiService.desktopListening(); }
 

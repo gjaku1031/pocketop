@@ -1408,6 +1408,7 @@
     <string name="ext_install_body">%1$s · %2$s</string>
     <string name="ext_update_title">Update the extension %1$s?</string>
     <string name="ext_update_body">%1$s · %2$s → %3$s</string>
+    <string name="ext_again_title">Reinstall the extension %1$s?</string>
     <string name="ext_unchecked">Not reviewed: Pocketop has not checked this extension. Repository owner: %1$s</string>
     <string name="ext_unchecked_file">Not reviewed: this extension was loaded from a file. Pocketop has not checked it</string>
     <string name="ext_full_access">An extension gets everything Pocketop can do, including the phone shell if wireless debugging is paired. The list below is what its author declared. Pocketop can not enforce it.</string>
@@ -1475,11 +1476,13 @@
     <!-- 확장을 까는 일의 끝과 알림 (extension/Extensions, EngineText) -->
     <string name="ext_done">Installed the extension %1$s</string>
     <string name="ext_updated">Updated the extension %1$s</string>
+    <string name="ext_again_done">Reinstalled the extension %1$s</string>
     <string name="ext_removed">Removed the extension %1$s</string>
     <string name="ext_with_installed">Also installed or updated: %1$s</string>
     <string name="ext_with_removed">Also removed: %1$s</string>
     <string name="ext_failed">Could not install the extension: %1$s</string>
     <string name="ext_update_failed">Could not update the extension: %1$s</string>
+    <string name="ext_again_failed">Could not reinstall the extension: %1$s</string>
     <string name="ext_remove_failed">Could not remove the extension: %1$s</string>
     <string name="ext_undone">Ubuntu is back to how it was before</string>
     <string name="ext_update_undone">The version from before is back</string>
@@ -1493,6 +1496,7 @@
     <string name="ext_why_lost">Android stopped the installer in Ubuntu. Try again</string>
     <string name="ext_why_installed">It is already installed (%1$s)</string>
     <string name="ext_why_older">A newer version is already installed (%1$s)</string>
+    <string name="ext_why_other_bundle">It has the same version number as the installed one (%1$s) but different contents. Remove that one first</string>
     <string name="ext_why_not_installed">It is not installed</string>
     <string name="ext_why_needed">Other extensions need it: %1$s</string>
     <string name="ext_why_command">The terminal already has a command with that name: %1$s</string>

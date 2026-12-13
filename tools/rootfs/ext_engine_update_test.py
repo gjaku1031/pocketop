@@ -326,6 +326,50 @@ class UpdateTest(EngineBase):
         engine("uninstall", "t-r", "--purge", check=0)
         self.same()
 
+    # ----- 고장난 확장을 같은 판으로 다시 깐다 (규격 5.5): 업데이트와 같은 길이고, 옛 설치 폴더·사본과 이름이 겹치지 않아야 되돌릴 수 있다 -----
+    def test_install_again(self):
+        self.originals()
+        engine("install", self.old(), check=0)
+        first = world(books=False)
+        said()
+        low = bundle("t-u", version="0.9.0", scripts={"install": "true"})
+        for cmd in ("check", "install"):
+            self.assertEqual("already-installed", engine(cmd, self.old(), check=2)[1]["error"]["code"])
+            self.assertEqual("older-version", engine(cmd, low, "--again", check=2)[1]["error"]["code"])
+        for k, folder in ((1, "1.0.0+"), (2, "1.0.0")):   # 두 번이면 설치 폴더의 이름까지 처음과 같다
+            with self.subTest(again=k):
+                before = world()
+                for tail, code in (("exit 3", "script-failed"), ("apt-get purge -y pkt-app >/dev/null", "package-removed")):
+                    b = self.old()
+                    put(b + "/install.sh", "echo s > /etc/pkt-u.conf; rm -rf /usr/share/pkt-u-old\n" + tail + "\n", "a")
+                    self.assertEqual(code, engine("install", b, "--again", check=1)[1]["error"]["code"])
+                    self.unchanged(before, code)
+                for point in ("recorded", "copied", "script", "commands"):
+                    engine("install", self.old(), "--again", env={"POCKETOP_ENGINE_DIE_AT": point}, check=137)
+                    self.assertEqual([("1.0.0", "kept")], [(r["version"], r["now"]) for r in engine("recover", check=0)[1]["result"]["recovered"]])
+                    self.unchanged(before, point)
+                said()
+                # 고장: 확장의 파일이 사라지고 설치 폴더가 상했다
+                os.unlink("/etc/pkt-u.conf")
+                shutil.rmtree(load(STATE + "/engine/records/t-u.json")["dir"] + "/bin")
+                b = self.old()
+                self.assertEqual([{"id": "t-u", "version": "1.0.0", "prev": "1.0.0"}], engine("check", b, "--again", check=0)[1]["result"]["extensions"])
+                if k == 1:
+                    res = engine("install", b, "--digest", digest(b), "--origin", "official", "--again", check=0)[1]["result"]
+                else:   # 다 놓인 뒤에 끊기면 새로 깐 것으로 끝낸다
+                    engine("install", b, "--digest", digest(b), "--origin", "official", "--again", env={"POCKETOP_ENGINE_DIE_AT": "switch-packages"}, check=137)
+                    res = engine("recover", check=0)[1]["result"]["recovered"][0]
+                    self.assertEqual("updated", res["now"])
+                self.assertEqual(("1.0.0", "1.0.0", [], []), tuple(res[x] for x in ("version", "prev", "kept", "restored")))
+                self.assertEqual(["install 1.0.0 update 1.0.0 0", "reload 1.0.0 update 1.0.0 0"], said())
+                self.assertEqual("t-u /opt/pocketop/ext/t-u/" + folder, sh(["/opt/pocketop/bin/pkt-u"]).strip())
+                self.assertEqual([folder], os.listdir("/opt/pocketop/ext/t-u"))
+                self.assertEqual(1, len(os.listdir(STATE + "/engine/backup")))
+        after = world(books=False)
+        self.assertEqual({}, {k: (first.get(k), after.get(k)) for k in set(first) | set(after) if first.get(k) != after.get(k)}, "(처음 깐 것, 두 번 다시 깐 것)")
+        engine("uninstall", "t-u", "--purge", check=0)
+        self.clean()
+
     # ----- 여럿을 한 번에 -----
     @staticmethod
     def pair(version="1.0.0", tail="", **dep):

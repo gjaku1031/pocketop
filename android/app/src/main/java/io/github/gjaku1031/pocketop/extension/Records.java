@@ -44,10 +44,11 @@ final class Records {
      * 깔린 확장 하나.
      *
      * @param origin {@link Origin#text}
+     * @param digest 깔 때 허용받은 묶음의 해시 ({@link Bundle#digest}). 모르면 null
      * @param dir    설치 폴더 (게스트 경로)
      * @param ubuntu 있어야 하는 우분투 단계: none·base·desktop
      */
-    record Entry(String id, String version, String state, String origin, String dir, String ubuntu, List<Depend> depends, List<String> conflicts, List<Program> programs) {
+    record Entry(String id, String version, String state, String origin, String digest, String dir, String ubuntu, List<Depend> depends, List<String> conflicts, List<Program> programs) {
         boolean installed() { return state.equals("installed"); }
     }
 
@@ -85,10 +86,10 @@ final class Records {
         JSONArray c = r.optJSONArray("conflicts");
         for (int i = 0; c != null && i < c.length(); i++) conflicts.add(c.getString(i));
         List<Program> programs = new ArrayList<>();
-        for (JSONObject s : objects(r, "startup")) programs.add(program(Program.Kind.STARTUP, s));   // 한 번 도는 것이 먼저다: 띄워 둘 것이 쓸 것을 마련해 둘 수 있다
+        for (JSONObject s : objects(r, "startup")) programs.add(program(Program.Kind.STARTUP, s));   // 한 번 도는 것을 먼저 띄운다. 차례뿐이고, 서비스는 그것이 끝나기를 기다리지 않는다 (규격 3.9)
         for (JSONObject s : objects(r, "services")) programs.add(program(Program.Kind.SERVICE, s));
         return new Entry(r.getString("id"), r.getString("version"), r.getString("state"), r.isNull("origin") ? Origin.FILE.text() : r.getString("origin"),
-                r.getString("dir"), r.optString("ubuntu", "base"), List.copyOf(depends), List.copyOf(conflicts), List.copyOf(programs));
+                r.isNull("digest") ? null : r.getString("digest"), r.getString("dir"), r.optString("ubuntu", "base"), List.copyOf(depends), List.copyOf(conflicts), List.copyOf(programs));
     }
 
     private static Program program(Program.Kind kind, JSONObject s) throws JSONException {

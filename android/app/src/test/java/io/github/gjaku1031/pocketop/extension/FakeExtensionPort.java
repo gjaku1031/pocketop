@@ -18,6 +18,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.zip.GZIPOutputStream;
 
@@ -40,6 +41,8 @@ public final class FakeExtensionPort implements Extensions.Port {
     Function<Collection<String>, Runnable> services = ids -> () -> { };
     String other;
     int awake;
+    /** 고장난 확장 */
+    Set<String> broken = Set.of();
 
     public FakeExtensionPort(File dir) { this.dir = dir; }
 
@@ -80,6 +83,7 @@ public final class FakeExtensionPort implements Extensions.Port {
             Files.writeString(dir.resolve("extension.json"), new JSONObject(json).toString());
             Files.createDirectories(records);
             JSONObject rec = new JSONObject().put("id", id).put("version", json.get("version")).put("state", state).put("origin", origin).put("dir", folder)
+                    .put("digest", Bundle.open(dir.toFile()).digest())
                     .put("ubuntu", ((Map<?, ?>) json.get("needs")).get("ubuntu"));
             for (String k : List.of("depends", "conflicts", "services", "startup")) rec.put(k, new JSONArray((List<?>) json.getOrDefault(k, List.of())));
             Files.writeString(records.resolve(id + ".json"), rec.toString());
@@ -106,6 +110,7 @@ public final class FakeExtensionPort implements Extensions.Port {
     @Override public File guestHome() { return new File(dir, "home"); }
     @Override public String otherWork() { return other; }
     @Override public void writeOwnedFiles() { }
+    @Override public boolean broken(String id) { return broken.contains(id); }
     @Override public Runnable awake() { awake++; return () -> awake--; }
     @Override public Runnable hold(Collection<String> ids) {
         Runnable up = services.apply(ids);
