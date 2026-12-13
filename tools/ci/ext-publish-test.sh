@@ -16,7 +16,8 @@ KEYS=android/app/src/main/java/io/github/gjaku1031/pocketop/catalog/IndexKeys.ja
 HOME_URL=$(sed -n 's/^HOME = "\(.*\)".*/\1/p' tools/ci/ext-index.py)
 bad=0
 ok() { echo "ok: $1"; }
-fail() { echo "실패: $1"; bad=1; }
+# 실패하면 도구의 마지막 출력도 남긴다: CI 에서 한 번만 떨어지면 다시 볼 길이 없다 (키는 모두 버릴 것이다)
+fail() { echo "실패: $1"; bad=1; [ ! -s "$tmp/log" ] || sed 's/^/  | /' "$tmp/log"; }
 check() { local what=$1; shift; if "$@"; then ok "$what"; else fail "$what"; fi; }
 
 # ---------- 저장소: 목록 도구와, 이 저장소에 있는 확장 하나 ----------
@@ -93,6 +94,9 @@ check "내용이 그대로면 올리지 않는다" test "$(tip)" = "$first"
 before=$(stamp ours)
 RESIGN=1 publish ours
 check "RESIGN 이면 다시 서명하고, 때는 늘 앞으로 간다" test "$(stamp ours)" -gt "$before"
+# 비밀번호 없는 키면 minisign 은 비밀번호를 읽지 않고 끝난다. 쓰는 쪽이 늦어 파이프가 끊겨도 서명은 된 것이다.
+# 파이프(64 KB)에 다 들어가지 않는 글을 주면 늘 끊긴다
+if RESIGN=1 publish ours "$(printf 'x%.0s' {1..100000})."; then ok "비밀번호를 읽지 않는 키로도 올린다"; else fail "비밀번호를 읽지 않는 키로도 올린다"; fi
 
 # 앞날의 때로 서명된 목록이 올라가 있어도 (시계가 앞서던 runner) 그보다 뒤로 서명한다
 put() { # <제목>: $tmp/put 의 파일들을 브랜치에 얹는다
@@ -123,8 +127,7 @@ check "남의 키로 서명된 목록의 manifest 는 쓰지 않는다" test "$(
 
 now=$(tip)
 extension 1.2.0
-if publish other; then fail "앱이 모르는 키면 실패"; else ok "앱이 모르는 키면 실패"; fi
-check "까닭을 적는다" said "앱이 이 키를 모른다"
+if publish other; then fail "앱이 모르는 키면 실패"; else check "앱이 모르는 키면 실패하고 까닭을 적는다" said "앱이 이 키를 모른다"; fi
 check "올리지 않았다" test "$(tip)" = "$now"
 
 # 키 바꾸기 (ADR-0042): 앱이 둘 다 알 때 새 키로

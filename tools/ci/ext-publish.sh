@@ -122,8 +122,9 @@ write_index() {
   # 앱은 이미 본 것보다 앞선 때에 서명된 목록을 거절한다. 시계가 뒤로 간 runner 에서도 늘 앞으로 가게
   stamp=$(date +%s)
   if [ "$stamp" -le "$before" ]; then stamp=$((before + 1)); fi
-  printf '%s\n' "$password" | "$minisign" -S -s <(printf '%s\n' "$key") -m "$work/new/$INDEX" -x "$work/new/$SIGNATURE" \
-    -c 'Pocketop extension index' -t "timestamp:$stamp"$'\t''file:index.json' > /dev/null || die "서명하지 못함 (비밀키나 비밀번호가 틀림)"
+  # 비밀번호를 파이프로 주지 않는다: 비밀번호 없는 키면 minisign 이 읽지 않고 끝나, 늦게 쓴 쪽의 실패(pipefail)가 서명의 실패로 보인다
+  "$minisign" -S -s <(printf '%s\n' "$key") -m "$work/new/$INDEX" -x "$work/new/$SIGNATURE" \
+    -c 'Pocketop extension index' -t "timestamp:$stamp"$'\t''file:index.json' < <(printf '%s\n' "$password") > /dev/null || die "서명하지 못함 (비밀키나 비밀번호가 틀림)"
   verify "$work/new/$INDEX" "$work/new/$SIGNATURE" > /dev/null || die "앱이 이 키를 모른다: 공개키가 $KEYS 에 없음. 올리지 않았다"
   push "공식 확장 목록: main $(git rev-parse --short HEAD)" "$INDEX" "$SIGNATURE"
   echo "공식 목록을 올렸다 (서명한 때 $stamp)"
