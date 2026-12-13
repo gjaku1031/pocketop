@@ -188,7 +188,8 @@ DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets
 
 - 언제 읽고 멈추는지는 `WidgetEngine` 하나가 정한다. 안드로이드 클래스를 쓰지 않아 단위 시험이 시계를 손으로 돌린다.
 - 폰 사용량은 폰 전체 CPU·GPU·표면 온도를 앱이 읽을 수 없어 셸 권한으로 읽는다 (`usage/UsageSampler`). 그 값을 쓰는 위젯이 보일 때만 돈다.
-- 확장이 선언한 위젯은 `PhoneWidgets.declare` 로 받는다. 아직 부르는 곳이 없다.
+- 확장이 선언한 위젯은 `extension/Declared` 가 읽어 쥔 목록에서 온다 (`DeclaredWidgets` 가 엔진의 꼴로 옮긴다). 깔린 확장의 타일·위젯처럼 앱이 그리는 것은 모두 이 목록에서 읽는다.
+- 켜고 끄고 차례를 바꾸는 화면은 설정 › 모양 › 위젯 배치다 (`WidgetPage`, 보일 것은 `WidgetPlaces`). 멈춘 위젯의 까닭과 다시 해 보기도 거기 있다.
 
 **확장 엔진** (`/usr/local/lib/deck/ext_engine.py`, [규격](extension-spec.md) 5장, [ADR-0036](adr/0036-extension-engine-records-and-apt.md)): 확장을 깔고 지우는 일 가운데 우분투 안에서 하는 것. 하기 전에 기록부터 써서(`~/.local/state/pocketop/engine/`) 어디서 끊겨도 `recover` 가 되돌리거나 끝낸다. 업데이트와 여럿을 한 번에 까는 일은 `commit.json` 을 쓰는 순간이 경계다: 그 전이면 모두 하기 전으로, 뒤면 끝까지 ([ADR-0046](adr/0046-extension-update-commit-and-services.md)). 누구 것인지 확실하지 않은 파일(패키지의 파일, 설치 뒤 바뀐 파일, 링크 너머)은 지우지 않고 답에 알린다. 답은 JSON 한 줄이고 사람에게 보일 글은 없다. 시험은 `tools/rootfs/ext-engine-test.sh` (버리는 우분투 컨테이너에서 진짜 apt 로).
 
