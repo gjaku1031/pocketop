@@ -87,7 +87,7 @@ adb logcat -d -s Deck | grep -F ' → ' | tail -1
 | `deck` | MCP 와 같은 명령. 목록은 `deck "help"` | `mcp.Commands` |
 | `race` | 연결 순간 경주: `status`, `on [Hz] [폴링us]`, `off` | `connectrace/RaceShell` |
 | `web`, `font`, `mouse` | 주소 열기, 폰 터미널 글꼴, 커서 옮기기 | `DeckDebugWords` |
-| `ext` | 확장: `install <게스트 경로의 tar.gz> [함께 깔 권하는 의존의 id…]`, `plan <id>`, `remove <id> [with-dependents] [purge] [keep]`, `services`, `cancel`, `list`, `recover`, `again`(우분투가 바뀌었으면 다시 깔지 묻기). 끝나야 답한다 | `Extensions.debug`, `services` 는 `DeckDebugWords` |
+| `ext` | 확장: `install <게스트 경로의 tar.gz> [함께 깔 권하는 의존의 id…]`, `plan <id>`, `remove <id> [with-dependents] [purge] [keep]`, `services`, `cancel`, `list`, `recover`, `again`(우분투가 바뀌었으면 다시 깔지 묻기), `theme [<id>/<테마>\|off] [keep]`(테마를 입히고 해제하기. 말이 없으면 지금 것과 있는 것). 끝나야 답한다 | `Extensions.debug`, `services` 는 `DeckDebugWords` |
 
 자주 쓰는 것:
 

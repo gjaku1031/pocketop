@@ -226,6 +226,11 @@ DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets
 - 우분투의 파일을 통째로 다루는 일을 새로 만들면 `holdAll` 로 감싼다. 서비스는 화면이 없어도 돌아서 `GuestUsers` 로는 내려가지 않는다.
 - 띄우는 것은 엔진의 `run` 이고(`AndroidServicesPort`), 내릴 프로세스는 환경의 `POCKETOP_RUN` 으로 찾는다(`MarkedProcesses`).
 
+**테마** (`extension/Themes`, 규격 3.7, [ADR-0051](adr/0051-themes-phone-values-desktop-copies.md)): 폰 덱의 값은 `Themes` 가, 데스크탑의 것은 엔진이 바꾸고 되돌린다.
+- 부르는 곳은 `Extensions` 뿐이다 (`wear`·`undress`, 확장을 올리고 지우는 `around`). 입은 것과 입기 전의 값은 `WornTheme` 하나에 있다.
+- 화면의 색은 `ui/DeckColors` 에서 꺼낸다. 읽히지 않는 색을 고치는 것도 여기다. 새 화면에 `Palette` 의 색을 바로 쓰면 테마를 따르지 않는다.
+- 데스크탑이 뜨면 `GuiClient` 가 `Extensions.desktopUp` 을 부른다: 처음 뜰 때까지 미룬 배경화면을 건다.
+
 **확장의 타일과 설정** (`extension/Actions`·`ExtensionSettings`, 규격 3.5·3.8, [ADR-0050](adr/0050-extension-actions-and-settings.md)): 사람이 누르거나 값을 바꾸면 도는 것.
 - 누름은 `ExtensionRun` 하나로 온다. 홈 타일과 위젯은 `ExtensionPresses`, 설정 줄은 `ExtensionSettingPresses` 가 `Actions` 에 넘긴다.
 - 설정값은 화면도 `pocketop-ext get·set` 도 `ExtensionSettings` 를 지난다. 줄은 `SettingsExtensions` 가 만들어 설정 화면과 마켓의 확장 화면에 같이 쓴다.

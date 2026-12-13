@@ -463,3 +463,13 @@
 - 원인: 설명이 달린(annotated) 태그는 제 번호가 따로 있다. 토큰이 없는 요청은 주소마다 한 시간에 60번이다 (`x-ratelimit-limit: 60`. 2026-12-13, 공개 저장소로 확인).
 - 대처: `GET /repos/<소유자>/<이름>/tags` 의 `commit.sha` 는 커밋으로 풀린 것이다. 판이 높은 것부터 100개씩 오지만 판이 아닌 태그가 섞이므로 장을 넘겨 가며 본다. 기본 브랜치의 끝은 이름을 몰라도 `/commits/HEAD` 가 준다.
   이름이 바뀐 저장소는 301 로 `/repositories/<번호>/…` 에 넘겨 주니 따라간다. 주소로 확장 하나를 더하고 까는 데 서너 번 묻는다 (`GitHubCatalog`).
+
+<a id="f-152"></a>
+### F-152. KDE 의 설정 파일을 되돌려도 떠 있는 데스크탑은 그대로다
+Plasma 6.6 을 컨테이너(X11)에서 띄워 쟀다 (2026-12-13, `tools/rootfs/theme-plasma-test.sh`).
+- 색: `plasma-apply-colorscheme` 은 `kdeglobals` 말고도 `gtkrc`·`gtkrc-2.0`·`Trolltech.conf` 를 쓴다. 되돌린 뒤 `KGlobalSettings.notifyChange int32:0 int32:0` 신호를 보내면 바로 다시 읽는다. 이 도구들은 화면에 붙지 못하면 죽으므로(코드 134) `QT_QPA_PLATFORM=offscreen` 으로 부른다.
+- 배경화면: 막대의 배치와 한 파일(`~/.config/plasma-org.kde.plasma.desktop-appletsrc`)에 있다. 파일을 되돌려도, 위의 신호를 보내도 바뀌지 않고 plasmashell 을 다시 띄워야 바뀐다. 통째로 되돌리면 그 사이 막대에 더한 위젯도 사라진다.
+- 떠 있을 때 배경화면을 바꾸는 길은 D-Bus 의 `org.kde.PlasmaShell.evaluateScript` 다. 이때 두 가지를 조심한다.
+  - 그림의 값을 빈 글로만 쓰면 보던 그림이 남는다. 종류(`wallpaperPlugin`)를 다른 것으로 바꿨다가 돌려놓으면 기본 그림이 보인다.
+  - 이미 단색인 바탕에 색을 `r,g,b` 로 다시 쓰면 **까맣게** 그린다. 설정값은 맞게 적혀 있어 값만 보는 시험은 잡지 못한다. 한 스크립트 안에서 종류를 바꿨다 돌려놓아도 까맣다. `#rrggbb` 로 쓰거나, 종류를 바꾸는 스크립트를 따로 먼저 부른다.
+- `plasma-apply-wallpaperimage` 는 데스크탑이 꺼져 있으면 실패한다. 한 번도 뜨지 않은 데스크탑에는 배치 파일이 없다.

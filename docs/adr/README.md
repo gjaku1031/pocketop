@@ -44,6 +44,7 @@
 | [0047](0047-problem-report-allowlist-and-preview.md) | 문제 보고: 적힌 것만 담고, 가리고, 보인 그대로 | 채택 |
 | [0048](0048-extension-asks-caller-from-process.md) | 확장의 부탁과 MCP 소켓: 누가 불렀는지는 프로세스의 조상에서 | 채택 |
 | [0050](0050-extension-actions-and-settings.md) | 확장의 타일과 설정: 명령은 엔진의 기록에서, 값은 게스트 파일 하나, apply 는 끝날 때까지 남긴다 | 채택 |
+| [0051](0051-themes-phone-values-desktop-copies.md) | 테마: 폰 덱은 값으로, 데스크탑은 파일의 사본으로, 배경화면은 바탕화면마다의 값으로 되돌린다 | 채택 |
 | [0052](0052-extensions-return-after-ubuntu-changes.md) | 우분투가 바뀐 뒤의 확장: 장부와 묶음을 폰에 두고, 한 번 묻고 그 판 그대로 다시 깐다 | 채택 |
 | [0053](0053-market-compares-desk-orders.md) | 마켓: 견준 한 장, 시킨 일은 하나, 깔 때는 지금 목록에서 다시 | 채택 |
 | [0054](0054-app-features-switch-in-app-settings.md) | 앱에 든 기능의 켜짐: 깔림은 앱 설정이 쥐고, 판정은 한 곳 | 채택 |
