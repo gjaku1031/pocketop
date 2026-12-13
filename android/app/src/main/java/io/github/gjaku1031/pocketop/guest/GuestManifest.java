@@ -13,7 +13,7 @@ public final class GuestManifest {
     public static final class Pin {
         public final String name, url, sha256;
         public final long size;
-        Pin(String name, String url, String sha256, long size) { this.name = name; this.url = url; this.sha256 = sha256; this.size = size; }
+        public Pin(String name, String url, String sha256, long size) { this.name = name; this.url = url; this.sha256 = sha256; this.size = size; }
     }
 
     // 1단계: Canonical 공식 Ubuntu base (cdimage.ubuntu.com, SHA256SUMS.gpg 서명 확인: 2026-11-30)

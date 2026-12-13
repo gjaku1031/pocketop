@@ -353,6 +353,215 @@ class WallpaperTest(EngineBase):
         self.assertEqual(layout(), read(LAYOUT))
 
 
+class ExtensionWallpaperTest(EngineBase):
+    """확장의 설정에서 고른 그림 (규격 3.8 의 desktop, ADR-0060): 테마와 같은 규칙으로 걸고 되돌린다"""
+    PICTURES = HOME + "/.config/pocketop/ext/%s/images/picture/"
+
+    def setUp(self):
+        self.addCleanup(lambda: os.path.exists(LAYOUT) and os.unlink(LAYOUT))
+        self.first = layout(image="file:///old.png")
+        write(LAYOUT, self.first)
+        for e in ("example.wall", "example.other"):
+            self.add(e)
+        engine("install", themed(wallpapers={"sea": "theme/sea.jpg", "night": "#101418"}), check=0)
+        self.sea = "file:///opt/pocketop/ext/example.look/1.0.0/theme/sea.jpg"
+
+    def tearDown(self):
+        self.gone()
+        self.same()
+
+    def gone(self):
+        for e in ("example.wall", "example.other", "example.look"):
+            if [x for x in engine("list", check=0)[1]["result"]["extensions"] if x["id"] == e]:
+                engine("theme-off", check=0)
+                engine("uninstall", e, "--purge", check=0)
+        self.assertFalse(os.path.exists(STATE + "/engine/wallpapers.json"))
+        if os.path.exists(LAYOUT):
+            os.unlink(LAYOUT)
+
+    def add(self, ext):
+        """깔고, 앱이 하듯 고른 그림을 그 설정 폴더에 둔다"""
+        engine("install", bundle(ext, needs={"ubuntu": "none"}), check=0)
+        os.makedirs(self.PICTURES % ext, exist_ok=True)
+        for n in "ab":
+            write(self.PICTURES % ext + n + ".jpg", n)
+
+    def put(self, name, *more, ext="example.wall", **kw):
+        kw.setdefault("check", 0)
+        return engine("wallpaper", ext, *([self.PICTURES % ext + name + ".jpg"] if name else []), *more, **kw)[1]
+
+    def shows(self, name, ext="example.wall"):
+        self.assertEqual(layout(image="file://" + self.PICTURES % ext + name + ".jpg"), read(LAYOUT))
+
+    def test_goes_back(self):
+        for before in (layout(), self.first, layout("org.kde.color", color="1,2,3"), layout("org.kde.slideshow", image="/a/b.png", color="40,44,52")):
+            for how in ("거둠", "지움"):
+                with self.subTest(how, before=before[:300]):
+                    write(LAYOUT, before)
+                    self.put("a", "--latest")
+                    self.assertIn(self.PICTURES % "example.wall" + "a.jpg", read(LAYOUT))
+                    self.put("b", "--latest")
+                    self.put("a")
+                    self.assertEqual(1, read(LAYOUT).count("Image="))
+                    if how == "거둠":
+                        self.put(None)
+                    else:
+                        engine("uninstall", "example.wall", "--purge", check=0)
+                        self.add("example.wall")
+                    self.assertEqual(before, read(LAYOUT))
+
+    def test_the_person_and_the_turn(self):
+        """확장이 스스로 넘기는 것은 제 그림이 걸린 자리에서만, 사람이 고른 것은 어디서든"""
+        self.put("a", "--latest")
+        mine = read(LAYOUT).replace("file://" + self.PICTURES % "example.wall" + "a.jpg", "file:///cat.png")
+        write(LAYOUT, mine)
+        self.put("b")
+        self.assertEqual(mine, read(LAYOUT))
+        self.put("b", "--latest")
+        self.shows("b")
+        self.put(None)
+        self.assertEqual(mine, read(LAYOUT), "바로 앞에 사람이 고른 것으로")
+
+    def test_with_a_theme(self):
+        for theme, worn in (("sea", layout(image=self.sea)), ("night", None)):
+            for first_off in ("wall", "theme"):
+                for order in ("wall", "theme"):   # 먼저 건 것
+                    with self.subTest(theme=theme, order=order, first_off=first_off):
+                        write(LAYOUT, self.first)
+                        for x in (order, "theme" if order == "wall" else "wall"):
+                            if x == "wall":
+                                self.put("a", "--latest")
+                            else:
+                                engine("theme-on", "example.look", theme, check=0)
+                        if order == "theme":
+                            self.put("b")   # 테마 위에서 넘긴다
+                            self.assertIn("b.jpg", read(LAYOUT))
+                        else:
+                            seen = read(LAYOUT)
+                            self.put("b")   # 테마 밑에서 넘긴다: 보이는 것은 그대로
+                            self.assertEqual(seen if theme == "sea" else seen.replace("a.jpg", "b.jpg"), read(LAYOUT))
+                        if first_off == "wall":
+                            self.put(None)
+                            if worn:
+                                self.assertEqual(worn, read(LAYOUT))
+                            else:
+                                self.assertIn("folder\nwallpaperplugin=org.kde.color", read(LAYOUT))
+                            engine("theme-off", check=0)
+                        else:
+                            engine("theme-off", check=0)
+                            self.shows("b")
+                            self.put(None)
+                        self.assertEqual(self.first, read(LAYOUT))
+
+    def test_theme_updated_below(self):
+        """테마 위에 확장의 그림이 걸린 채 테마를 올린다: 그림은 그대로고, 거두면 테마의 것이 나온다"""
+        engine("theme-on", "example.look", "sea", check=0)
+        self.put("a", "--latest")
+        for _ in range(2):
+            engine("theme-off", check=0)
+            self.shows("a")
+            engine("theme-on", "example.look", "sea", "--again", check=0)
+            self.shows("a")
+        self.put(None)
+        self.assertEqual(layout(image=self.sea), read(LAYOUT))
+        engine("theme-off", check=0)
+        self.assertEqual(self.first, read(LAYOUT))
+
+    def test_two_extensions(self):
+        for out in (("example.wall", "example.other"), ("example.other", "example.wall")):
+            with self.subTest(out):
+                self.put("a", "--latest")
+                self.put("a", "--latest", ext="example.other")
+                self.put(None, ext=out[0])
+                self.shows("a", ext=out[1])
+                self.put(None, ext=out[1])
+                self.assertEqual(self.first, read(LAYOUT))
+        self.put("a", "--latest")
+        self.put("a", "--latest", ext="example.other")
+        self.put("b", "--latest")   # 밑에 있던 것을 다시 골랐다
+        self.shows("b")
+        self.put(None)
+        self.shows("a", ext="example.other")
+        self.put(None, ext="example.other")
+        self.assertEqual(self.first, read(LAYOUT))
+
+    def test_an_extension_that_changes_the_layout(self):
+        dock = bundle("example.ext", files=[dict(path="~/.config/plasma-org.kde.plasma.desktop-appletsrc", mode="restore", ifChanged="restore")],
+                      scripts=dict(install="sed -i s/org.kde.panel/example.dock/ '%s'" % LAYOUT))
+        with self.subTest("그림이 걸린 채 깔았다: 거둔 뒤에 그 확장을 지워도 그림은 되살아나지 않는다"):
+            self.put("a", "--latest")
+            engine("install", dock, check=0)
+            self.put("b")
+            self.put(None)
+            engine("uninstall", "example.ext", "--purge", check=0)
+            self.assertEqual(self.first, read(LAYOUT))
+        with self.subTest("그 확장 위에 테마와 그림을 걸었다: 지워도 그림은 남고, 밑의 것도 차례로 나온다"):
+            engine("install", dock, check=0)
+            write(LAYOUT, read(LAYOUT).replace("file:///old.png", "file:///mine.png"))
+            engine("theme-on", "example.look", "sea", check=0)
+            self.put("a", "--latest")
+            engine("uninstall", "example.ext", "--purge", check=0)
+            self.shows("a")
+            self.put(None)
+            self.assertEqual(layout(image=self.sea), read(LAYOUT))
+            engine("theme-off", check=0)
+            self.assertEqual(self.first, read(LAYOUT))
+        shutil.rmtree(STATE + "/engine/replaced", ignore_errors=True)
+
+    def test_desktop_that_never_ran(self):
+        up = dict(POCKETOP_DESKTOP_UP="1", XDG_RUNTIME_DIR="/tmp/session")
+        os.makedirs("/tmp/session", exist_ok=True)
+        write("/tmp/session/deck-session-bus", "unix:path=/tmp/session/none\n")
+        for order in (("theme", "wall"), ("wall", "theme")):
+            with self.subTest(order):
+                os.unlink(LAYOUT)
+                for x in order:
+                    if x == "theme":
+                        engine("theme-on", "example.look", "sea", check=0)
+                    else:
+                        self.put("a", "--latest")
+                        self.put("b")
+                self.assertFalse(os.path.exists(LAYOUT))
+                write(LAYOUT, self.first)
+                engine("theme-wallpaper", env=up, check=0)
+                if order[-1] == "wall":
+                    self.shows("b")
+                    self.put(None)
+                self.assertEqual(layout(image=self.sea), read(LAYOUT))
+                engine("theme-off", check=0)
+                self.put(None)
+                self.assertEqual(self.first, read(LAYOUT))
+
+    def test_interrupted(self):
+        for point in ("wallpaper", "wallpaper-swap", "wallpaper-down"):
+            for then in ("다시", "지움"):
+                with self.subTest(point, then=then):
+                    write(LAYOUT, self.first)
+                    if point != "wallpaper":
+                        self.put("a", "--latest")
+                    args = {"wallpaper": ("a", "--latest"), "wallpaper-swap": ("b",), "wallpaper-down": (None,)}[point]
+                    self.put(*args, env=dict(POCKETOP_ENGINE_DIE_AT=point), check=137)
+                    if then == "다시":
+                        self.put(*args)
+                        if args[0]:
+                            self.shows(args[0])
+                        self.put(None)
+                    else:
+                        engine("uninstall", "example.wall", "--purge", check=0)
+                        self.add("example.wall")
+                    self.assertEqual(self.first, read(LAYOUT))
+
+    def test_only_its_own_pictures(self):
+        write("/tmp/x.jpg", "x")
+        for path in ("/tmp/x.jpg", self.PICTURES % "example.other" + "a.jpg", self.PICTURES % "example.wall" + "../../../../example.other/images/picture/a.jpg", self.PICTURES % "example.wall" + "none.jpg"):
+            with self.subTest(path):
+                self.assertEqual("bad-name", engine("wallpaper", "example.wall", path, "--latest", check=2)[1]["error"]["code"])
+        self.assertEqual("not-installed", engine("wallpaper", "example.none", "/tmp/x.jpg", check=2)[1]["error"]["code"])
+        self.assertEqual("usage", engine("wallpaper", "example.wall", self.PICTURES % "example.wall" + "a.jpg", "--first", check=2)[1]["error"]["code"])
+        self.assertEqual(self.first, read(LAYOUT))
+        os.unlink("/tmp/x.jpg")
+
+
 class SessionTest(EngineBase):
     def test_scripts_reach_the_desktop(self):
         """앱은 데스크탑 세션 밖에서 엔진을 부른다: 떠 있는 데스크탑의 D-Bus 주소는 엔진이 찾아 준다"""

@@ -163,6 +163,11 @@ public final class FakeExtensionPort implements Extensions.Port {
     @Override public File work() { return new File(dir, "work/a"); }
     /** 앱의 filesDir. 안의 자리도 앱과 같다: 백업이 이것을 담고 바꾼다 */
     File files() { return new File(dir, "files"); }
+    /** 자산을 받는 길 (AssetsTest) */
+    Assets.Source source = (pin, to, stop) -> { throw new IOException("망 없음"); };
+    long free = 1L << 40;
+    @Override public Assets.Source assets() { return (pin, to, stop) -> { events.add("get " + pin.name); source.download(pin, to, stop); }; }
+    @Override public long free() { return free; }
     @Override public File phone() { return new File(files(), PhoneRecords.DIR); }
     @Override public File guestRoot() { return new File(files(), "linuxfs"); }
     @Override public File guestHome() { return new File(guestRoot(), "root"); }

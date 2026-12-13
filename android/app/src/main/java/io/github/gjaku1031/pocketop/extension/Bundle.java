@@ -21,10 +21,9 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 
@@ -60,12 +59,18 @@ final class Bundle {
     }
 
     /** 폴더를 훑는다. 링크·장치, 못 쓰는 이름, 상한을 넘은 것이 있으면 거절한다 */
-    static Bundle open(File dir) throws IOException {
+    static Bundle open(File dir) throws IOException { return open(dir, false); }
+
+    /** 폰에 남겨 둔 묶음. 우분투 없이 깐 것이면 받은 자산이 곁({@code assets/})에 있다: 묶음의 것이 아니라 해시에 들지 않는다 ({@link PhoneRecords#keep}) */
+    static Bundle kept(File dir) throws IOException { return open(dir, true); }
+
+    private static Bundle open(File dir, boolean assets) throws IOException {
         Path root = dir.toPath();
         TreeMap<String, Boolean> files = new TreeMap<>();
         long[] total = {0};
         Files.walkFileTree(root, new SimpleFileVisitor<>() {
             @Override public FileVisitResult preVisitDirectory(Path d, BasicFileAttributes a) throws IOException {
+                if (assets && root.relativize(d).toString().equals(ManifestRules.ASSETS)) return FileVisitResult.SKIP_SUBTREE;
                 if (!d.equals(root)) checkName(root.relativize(d).toString());
                 return FileVisitResult.CONTINUE;
             }
@@ -87,9 +92,14 @@ final class Bundle {
     /** 묶음 기준 경로로 쓸 수 있나. 압축 파일에 적힌 글도 이것을 지난 뒤에만 경로가 된다: "..", 빈 이름, "/" 로 시작하는 것이 여기서 걸린다. 준 것을 그대로 돌려준다 */
     static String checkName(String rel) throws BadManifestException {
         String[] parts = rel.split("/", -1);
-        for (String p : parts) if (!NAME.matcher(p).matches() || p.equals(".") || p.equals("..")) throw bad(rel + ": 이름에 쓸 수 있는 글자는 영문·숫자·_ . -");
+        for (String p : parts) checkFileName(p);
         if (parts[0].equals(ManifestRules.ASSETS)) throw bad("assets 는 받은 자산이 놓이는 자리라 묶음에 둘 수 없음");
         return rel;
+    }
+
+    /** 경로의 한 칸으로 쓸 수 있는 이름인가 */
+    static void checkFileName(String p) throws BadManifestException {
+        if (!NAME.matcher(p).matches() || p.equals(".") || p.equals("..")) throw bad(p + ": 이름에 쓸 수 있는 글자는 영문·숫자·_ . -");
     }
 
     static BadManifestException notFile(String rel) { return bad(rel + ": 보통 파일이 아님 (링크·장치는 넣을 수 없다)"); }
@@ -109,20 +119,27 @@ final class Bundle {
         return sha256(all.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    private static String sha256(byte[] b) {
+    static String sha256(byte[] b) {
         try {
-            StringBuilder hex = new StringBuilder();
-            for (byte x : MessageDigest.getInstance("SHA-256").digest(b)) hex.append(Character.forDigit(x >> 4 & 15, 16)).append(Character.forDigit(x & 15, 16));
-            return hex.toString();
+            return hex(MessageDigest.getInstance("SHA-256").digest(b));
         } catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
+
+    static String hex(byte[] b) {
+        StringBuilder hex = new StringBuilder();
+        for (byte x : b) hex.append(Character.forDigit(x >> 4 & 15, 16)).append(Character.forDigit(x & 15, 16));
+        return hex.toString();
     }
 
     // ================= manifest 가 가리키는 파일 =================
     /** 비어 있으면 맞다 */
-    List<Problem> check(Manifest m, Images images) throws IOException {
+    List<Problem> check(Manifest m, Images images) throws IOException { return check(m, null, images); }
+
+    /** @param received 자산을 받아 둔 폴더. 아직 받지 않았으면 null: 그림으로 쓰는 자산이 정말 그릴 수 있는 그림인지는 받은 뒤에 한 번 더 본다 */
+    List<Problem> check(Manifest m, File received, Images images) throws IOException {
         List<Problem> out = new ArrayList<>();
-        Set<String> assets = new HashSet<>();
-        for (Map<String, Object> a : m.items("assets")) assets.add((String) a.get("name"));
+        Map<String, File> assets = new HashMap<>();
+        for (Map<String, Object> a : m.items("assets")) assets.put((String) a.get("name"), received == null ? null : new File(received, (String) a.get("name")));
         for (String k : List.of("install", "uninstall", "reload")) script(out, "/" + k, m.json().get(k));
         List<String> commands = strings(m.json(), "commands");
         for (int i = 0; i < commands.size(); i++) script(out, "/commands/" + i, "bin/" + commands.get(i));
@@ -153,19 +170,19 @@ final class Bundle {
     }
 
     private void icon(List<Problem> out, String at, Object icon, Images images) throws IOException {
-        if (icon != null && !((String) icon).startsWith("nf:")) image(out, at, icon, Set.of(), MAX_ICON, images);
+        if (icon != null && !((String) icon).startsWith("nf:")) image(out, at, icon, Map.of(), MAX_ICON, images);
     }
 
-    private void image(List<Problem> out, String at, Object path, Set<String> assets, int limit, Images images) throws IOException {
+    private void image(List<Problem> out, String at, Object path, Map<String, File> assets, int limit, Images images) throws IOException {
         if (path == null) return;
         String rel = (String) path;
-        if (ManifestRules.isAsset(rel)) {   // 받은 자산: 받은 뒤에 본다
-            if (!assets.contains(rel.substring(ManifestRules.ASSETS.length() + 1)))
-                out.add(new Problem(at, "bundle", rel + ": assets 에 그 이름이 없음"));
-            return;
-        }
-        if (!has(out, at, rel)) return;
         File f = new File(dir, rel);
+        if (ManifestRules.isAsset(rel)) {
+            String name = rel.substring(ManifestRules.ASSETS.length() + 1);
+            if (!assets.containsKey(name)) out.add(new Problem(at, "bundle", rel + ": assets 에 그 이름이 없음"));
+            f = assets.get(name);
+            if (f == null) return;
+        } else if (!has(out, at, rel)) return;
         int[] size = rel.endsWith(".png") ? pngSize(f) : images.size(f);
         if (size == null) out.add(new Problem(at, "bundle", rel + ": 그림이 아님"));
         else if (size[0] <= 0 || size[1] <= 0 || size[0] > limit || size[1] > limit)

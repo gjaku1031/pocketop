@@ -29,6 +29,8 @@ final class ManifestRules {
 
     /** 파일 방식 keep 을 아는 첫 앱. 그 앞의 앱이 "업데이트해야 해요" 로 답하려면 확장이 이 판을 적어야 한다 (규격 7장) */
     private static final String KEEP_SINCE = "0.4.0";
+    /** 설정 항목의 {@code desktop} 을 아는 첫 앱 */
+    private static final String DESKTOP_SINCE = "0.5.0";
 
     /**
      * 확장을 지운 뒤에도 남으면 위험한 자리. 저절로 도는 자리({@link Consent#selfStarting})에 더해 본다: 누가 들어올 수 있는지(ssh, gpg), 다른 프로그램이 뜰 때
@@ -194,6 +196,8 @@ final class ManifestRules {
                 case "image": {
                     List<Object> images = column(s, "image");
                     if (new HashSet<>(images).size() != images.size()) add(at + "/choices", "setting-default", "같은 image 가 두 번");
+                    if (s.containsKey("desktop") && Versions.compare((String) m.json().get("minAppVersion"), DESKTOP_SINCE) < 0)
+                        add("/minAppVersion", "desktop-app-version", "설정 항목의 desktop 은 " + DESKTOP_SINCE + " 부터");
                     if (!s.containsKey("deck")) break;
                     if (wallpaper) add(at + "/deck", "single-wallpaper", "폰 덱 배경 항목이 둘");
                     wallpaper = true;

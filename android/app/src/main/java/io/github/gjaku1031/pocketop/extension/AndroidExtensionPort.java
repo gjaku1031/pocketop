@@ -6,6 +6,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.StatFs;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.BuildConfig;
@@ -14,6 +15,7 @@ import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.capability.Capability;
 import io.github.gjaku1031.pocketop.capability.Verdict;
 import io.github.gjaku1031.pocketop.guest.Backup;
+import io.github.gjaku1031.pocketop.guest.Fetch;
 import io.github.gjaku1031.pocketop.guest.GuestFiles;
 import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
@@ -43,6 +45,8 @@ public final class AndroidExtensionPort implements Extensions.Port {
 
     private static final String RUN_TAG = "DeckExtRun";
     private static final int LOG_CHARS = 2000;
+    /** 자산을 받다 끊긴 뒤 다시 붙기까지. 거듭하면 그만큼씩 는다 */
+    private static final long RETRY_MS = 2_000;
 
     private final Context app;
     private final Supplier<String> otherWork;
@@ -165,6 +169,8 @@ public final class AndroidExtensionPort implements Extensions.Port {
 
     /** files 는 게스트에서도 같은 경로다 ({@link LinuxRuntime} 의 binds) */
     @Override public File work() { return new File(app.getFilesDir(), "ext-install"); }
+    @Override public Assets.Source assets() { return (pin, to, stop) -> Fetch.download(pin, to, null, stop, RETRY_MS); }
+    @Override public long free() { return new StatFs(app.getFilesDir().getPath()).getAvailableBytes(); }
     @Override public File phone() { return new File(app.getFilesDir(), PhoneRecords.DIR); }
     @Override public File guestRoot() { return LinuxRuntime.root(); }
     @Override public File guestHome() { return new File(LinuxRuntime.hostHome()); }

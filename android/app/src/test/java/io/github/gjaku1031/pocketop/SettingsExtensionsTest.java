@@ -23,7 +23,7 @@ import java.util.function.UnaryOperator;
 class SettingsExtensionsTest {
     private static Shown item(String ext, String id, Type type, ExtensionSetting.Group group, Object value) {
         List<ExtensionSetting.Choice> choices = type == Type.CHOICE ? List.of(new ExtensionSetting.Choice("a", "하나"), new ExtensionSetting.Choice("b", "둘")) : List.of();
-        return new Shown(new ExtensionSetting(ext, "예제", id, type, "이름 " + id, "도움말", group, choices, value, 0, 9, 2, 20, true, false, type == Type.BUILTIN ? "game-streaming" : null), value, false);
+        return new Shown(new ExtensionSetting(ext, "예제", id, type, "이름 " + id, "도움말", group, choices, value, 0, 9, 2, 20, true, false, false, type == Type.BUILTIN ? "game-streaming" : null), value, false);
     }
 
     private static final Shown HIDE = item("a.b", "hide", Type.TOGGLE, ExtensionSetting.Group.LOOK, true), HEIGHT = item("a.b", "height", Type.NUMBER, null, 4L),
@@ -62,7 +62,7 @@ class SettingsExtensionsTest {
 
     private static Shown picture(String value) {
         return new Shown(new ExtensionSetting("a.b", "예제", "picture", Type.IMAGE, "그림", null, ExtensionSetting.Group.LOOK,
-                List.of(new ExtensionSetting.Choice("in/dawn.png", "새벽"), new ExtensionSetting.Choice("night.png", "밤")), "", 0, 0, 1, 0, true, false, null), value, false);
+                List.of(new ExtensionSetting.Choice("in/dawn.png", "새벽"), new ExtensionSetting.Choice("night.png", "밤")), "", 0, 0, 1, 0, true, false, false, null), value, false);
     }
 
     @Test void 그림_줄은_고른_것을_보인다() {

@@ -563,6 +563,7 @@
               }
             },
             "deck": { "enum": ["wallpaper"] },
+            "desktop": { "enum": ["wallpaper"] },
             "apply": { "$ref": "#/$defs/argv" }
           }
         },

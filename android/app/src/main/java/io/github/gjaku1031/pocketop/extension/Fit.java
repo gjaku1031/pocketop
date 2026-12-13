@@ -73,7 +73,7 @@ final class Fit {
         if (m.ubuntu().equals("desktop") && d.ubuntu() != Ubuntu.DESKTOP) return ShownText.of(R.string.ext_fit_desktop);
         for (String c : strings(m.json(), "capabilities"))
             if (!d.has(c)) return c.equals("wireless-debugging") ? ShownText.of(R.string.ext_fit_wireless) : ShownText.of(R.string.ext_fit_capability, c);
-        return m.items("assets").isEmpty() ? null : ShownText.of(R.string.ext_fit_assets);
+        return null;
     }
 
     /** manifest 나 묶음이 틀렸다 */

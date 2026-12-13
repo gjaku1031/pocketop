@@ -41,9 +41,20 @@ public final class ExtensionSettings {
         void pending(Set<String> keys);
         /** 그림을 마련해 둘 앱의 폴더. 게스트의 폴더와 같은 파일 시스템이다 */
         File scratch();
+        /**
+         * 모니터 바탕화면에 그림을 걸거나 거둔다 (엔진의 {@code wallpaper}). 다른 엔진 일이 돌면 조금 기다린다
+         *
+         * @param image  게스트 경로. 빈 글이면 거둔다
+         * @param latest 사람이 지금 골랐다: 맨 위에 건다
+         * @param ended  엔진의 끝 코드. 끝을 보지 못했으면 -1
+         */
+        void hang(String ext, String image, boolean latest, IntConsumer ended);
         /** 폰의 그림을 우분투의 프로그램이 읽을 수 있는 jpg 로 적는다 */
         void jpeg(String uri, File to) throws IOException;
     }
+
+    /** {@link Port#pending} 에서 바탕화면의 배경을 가리키는 이름. 항목의 id 에는 + 가 없다 */
+    private static final String DESKTOP = "+wallpaper";
 
     /** 새 값을 정한다 */
     private interface Next { Object of(Object now) throws IOException; }
@@ -112,9 +123,15 @@ public final class ExtensionSettings {
     private void changed(String ext, String id) {
         tell();
         apply(ext, id);
+        wallpapers(ext, id, true);
+    }
+
+    /** 그 항목이 배경이면 폰 덱과 모니터에 건다 */
+    private void wallpapers(String ext, String id, boolean chosen) {
         ExtensionSetting s = find(ext, id);
-        if (s == null || !s.deck()) return;   // 그새 지워졌으면 settled 가 뺀다
-        synchronized (wallpapers) { wallpaper(ext, true); }
+        if (s == null) return;   // 그새 지워졌으면 settled 가 뺀다
+        if (s.desktop()) hang(ext);
+        if (s.deck()) synchronized (wallpapers) { wallpaper(ext, chosen); }
     }
 
     /**
@@ -124,11 +141,17 @@ public final class ExtensionSettings {
      * @return 바꾸지 못했으면 false: 그새 지웠거나, 앱이 막 떠서 아직 깔린 것을 읽지 않았다
      */
     public boolean choose(String ext, String id, String image) throws IOException {
+        if (!candidate(ext, id, image, true)) return false;
+        changed(ext, id);
+        return true;
+    }
+
+    private boolean candidate(String ext, String id, String image, boolean person) throws IOException {
         Declared.Item i = item(ext);
         ExtensionSetting s = find(ext, id);
         if (i == null || s == null || s.choices().stream().noneMatch(c -> c.value().equals(image))) return false;
         File from = GuestFiles.unlinked(i.entry().folder(declared.guestRoot()), image);
-        return picture(s, ExtensionSetting.pictureName(image), to -> Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING));
+        return picture(s, ExtensionSetting.pictureName(image), to -> Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING), person);
     }
 
     /**
@@ -139,11 +162,13 @@ public final class ExtensionSettings {
      */
     public boolean photo(String ext, String id, String uri) throws IOException {
         ExtensionSetting s = find(ext, id);
-        return s != null && picture(s, ExtensionSetting.PHOTO + UUID.randomUUID() + ".jpg", to -> port.jpeg(uri, to));
+        if (s == null || !picture(s, ExtensionSetting.PHOTO + UUID.randomUUID() + ".jpg", to -> port.jpeg(uri, to), true)) return false;
+        changed(ext, id);
+        return true;
     }
 
     /** 그림을 읽고 줄이는 오랜 일은 잠금 밖에서 한다: 화면이 그동안에도 값을 읽는다 ({@link #now}) */
-    private boolean picture(ExtensionSetting s, String name, Painter painter) throws IOException {
+    private boolean picture(ExtensionSetting s, String name, Painter painter, boolean person) throws IOException {
         if (s.type() != ExtensionSetting.Type.IMAGE) return false;
         Path ready = Files.createTempFile(port.scratch().toPath(), "picture", null);
         try {
@@ -151,12 +176,13 @@ public final class ExtensionSettings {
             if (s.deck()) wallpapers.look(ready.toFile());
             // 폰에 둔 것도 값은 우분투로 옮긴 뒤의 경로다 (adopt)
             String home = "/" + declared.guestRoot().toPath().relativize(guest.home.toPath()) + "/";
-            if (!write(s.ext(), s.id(), now -> home + store(s.ext()).keep(s, ready, name, (String) now), true)) return false;
+            return write(s.ext(), s.id(), now -> {
+                if (!person && !s.candidate(now)) return null;   // 그사이 사람이 폰의 그림이나 '없음' 을 골랐다
+                return home + store(s.ext()).keep(s, ready, name, List.of((String) now, Records.wallpaper(guest.home, s.ext())));
+            }, person);
         } finally {
             Files.deleteIfExists(ready);
         }
-        changed(s.ext(), s.id());
-        return true;
     }
 
     // ================= 확장 (pocketop-ext, 규격 4.3) =================
@@ -166,11 +192,15 @@ public final class ExtensionSettings {
         return s == null || !s.valued() ? null : ExtensionSetting.text(store(ext).read(ext, items(ext)).get(id));
     }
 
-    /** 확장이 제 값을 바꾼다. apply 는 돌지 않는다. 받을 수 없으면 false: 그림은 앱이 옮겨 둔 것만 값이 되므로 여기서는 받지 않는다 */
+    /**
+     * 확장이 제 값을 바꾼다. apply 는 돌지 않는다. 받을 수 없으면 false. 그림은 사람이 제 후보 가운데 하나를 골라 둔 동안에만, 다른 후보(묶음 기준 경로)로:
+     * 사람이 고른 폰의 그림이나 '없음' 을 확장이 바꾸지 못한다. 배경에 묶인 항목이면 그 그림이 보이던 자리에서만 바뀐다
+     */
     boolean set(String ext, String id, String text) throws IOException {
         ExtensionSetting s = find(ext, id);
-        if (s == null || s.type() == ExtensionSetting.Type.IMAGE || !write(ext, id, now -> s.parse(text), false)) return false;
+        if (s == null || !(s.type() == ExtensionSetting.Type.IMAGE ? candidate(ext, id, text, false) : write(ext, id, now -> s.parse(text), false))) return false;
         tell();
+        wallpapers(ext, id, false);
         return true;
     }
 
@@ -185,6 +215,11 @@ public final class ExtensionSettings {
         if (person && s.command()) {
             String key = ext + "/" + id;
             pend(key, true);
+            running.computeIfPresent(key, (k, again) -> true);
+        }
+        if (s.desktop()) {
+            String key = ext + "/" + DESKTOP;
+            if (person) pend(key, true);
             running.computeIfPresent(key, (k, again) -> true);
         }
         return true;
@@ -223,7 +258,10 @@ public final class ExtensionSettings {
             values.clear();
             for (Declared.Item i : declared.now()) {
                 List<ExtensionSetting> items = items(i);
-                for (ExtensionSetting s : items) if (s.valued() && s.command()) known.add(i.id() + "/" + s.id());
+                for (ExtensionSetting s : items) {
+                    if (s.valued() && s.command()) known.add(i.id() + "/" + s.id());
+                    if (s.desktop()) known.add(i.id() + "/" + DESKTOP);
+                }
                 try {
                     if (!i.entry().onPhone()) adopt(i.id(), items);
                     store(i).fill(i.id(), items);
@@ -233,12 +271,13 @@ public final class ExtensionSettings {
                 values.put(i.id(), store(i).read(i.id(), items));
             }
             for (String key : port.pending()) {
-                if (known.contains(key)) due.add(key);
+                if (known.contains(key)) { if (!key.endsWith("/" + DESKTOP)) due.add(key); }
                 else pend(key, false);   // 지운 확장이나 없어진 항목
             }
         }
         tell();
         for (String key : due) apply(key.substring(0, key.indexOf('/')), key.substring(key.indexOf('/') + 1));
+        for (Declared.Item i : declared.now()) if (!i.entry().onPhone()) hang(i.id());
         synchronized (wallpapers) {
             Set<String> all = new TreeSet<>(wallpapers.sources().keySet());
             for (Declared.Item i : declared.now()) all.add(i.id());
@@ -255,7 +294,7 @@ public final class ExtensionSettings {
             String value = (String) phone.read(ext, items).get(s.id());
             File image = phone.picture(s, value);
             if (!image.isFile()) continue;
-            guest.keep(s, image.toPath(), image.getName(), (String) guest.read(ext, items).get(s.id()));
+            guest.keep(s, image.toPath(), image.getName(), List.of((String) guest.read(ext, items).get(s.id())));
             guest.write(ext, items, s.id(), value);
         }
         phone.remove(ext);
@@ -285,6 +324,40 @@ public final class ExtensionSettings {
         } catch (IOException e) {
             Log.w(Extensions.TAG, ext + " 의 그림을 폰 덱의 배경으로 하지 못함", e);   // 다음에 다시 해 본다
         }
+    }
+
+    // ================= 모니터 바탕화면의 배경 =================
+    /**
+     * 그 확장의 배경을 지금 값에 맞춘다 (규격 3.8 의 desktop). 무엇이 걸려 있는지는 엔진의 장부가 안다: 우분투를 다시 깔았거나, 거는 사이에 앱이 죽었거나,
+     * 새 판이 항목을 더하거나 뺐어도 이것 하나로 맞는다. 사람이 고른 것은 거기에 더해 맨 위로 올린다 ({@link Port#pending})
+     */
+    private void hang(String ext) {
+        String key = ext + "/" + DESKTOP, value = "";
+        boolean latest;
+        synchronized (this) {
+            if (running.containsKey(key) || !port.ready(ext) || !declared.desktop()) return;
+            Map<String, Object> all = store(ext).read(ext, items(ext));
+            for (ExtensionSetting s : items(ext)) if (s.desktop() && !all.get(s.id()).equals("")) value = (String) all.get(s.id());   // 뒤의 항목이 앞의 것보다 먼저다
+            latest = port.pending().contains(key) && !value.isEmpty();
+            if (!latest && value.equals(Records.wallpaper(guest.home, ext))) {
+                pend(key, false);
+                return;
+            }
+            running.put(key, false);
+        }
+        port.hang(ext, value, latest, code -> hung(ext, code));
+    }
+
+    private void hung(String ext, int code) {
+        String key = ext + "/" + DESKTOP;
+        boolean again, failed;
+        synchronized (this) {
+            again = running.remove(key);
+            failed = code == 1 || code == 2;   // 엔진이 하지 못했다고 답했다. 다른 일이 돌고 있었거나 꺼졌으면 사람이 고른 것임을 잊지 않고 다음에 다시 한다
+            if (!again && (code == 0 || failed)) pend(key, false);
+        }
+        if (again) hang(ext);
+        else if (failed) items(ext).stream().filter(ExtensionSetting::desktop).findFirst().ifPresent(this.failed);
     }
 
     private void apply(String ext, String id) {

@@ -20,9 +20,10 @@ import java.util.Map;
  * @param def     기본값 (action·builtin 은 null)
  * @param command 값을 바꾸거나(apply) 누르면(run) 도는 게스트 명령이 있다
  * @param deck    고른 그림이 폰 덱 배경도 된다
+ * @param desktop 고른 그림이 모니터 바탕화면의 배경도 된다
  */
 public record ExtensionSetting(String ext, String from, String id, Type type, String label, String sub, Group group, List<Choice> choices, Object def,
-                               long min, long max, long step, int maxLength, boolean command, boolean deck, String builtin) {
+                               long min, long max, long step, int maxLength, boolean command, boolean deck, boolean desktop, String builtin) {
     public enum Type { TOGGLE, CHOICE, NUMBER, TEXT, IMAGE, ACTION, BUILTIN }
 
     public enum Group { LOOK, UBUNTU, CONNECTION }
@@ -43,6 +44,9 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
 
     /** 그 값은 이 후보를 고른 것인가 */
     public boolean picked(Object value, Choice image) { return name(value).equals(pictureName(image.value)); }
+
+    /** 묶음의 사진을 골라 둔 값이다. 사람이 고르지 않았거나 ('없음') 폰의 그림을 골랐으면 아니다 */
+    boolean candidate(Object value) { return choices.stream().anyMatch(c -> picked(value, c)); }
 
     static String name(Object path) { return ((String) path).substring(((String) path).lastIndexOf('/') + 1); }
 
@@ -67,7 +71,7 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
                     sub.isEmpty() ? null : sub, s.containsKey("group") ? Group.valueOf(((String) s.get("group")).toUpperCase(java.util.Locale.ROOT)) : null,
                     List.copyOf(choices), type == Type.IMAGE ? "" : s.get("default"),
                     number(s, "min", 0), number(s, "max", 0), number(s, "step", 1), (int) number(s, "maxLength", MAX_TEXT),
-                    s.containsKey("apply") || s.containsKey("run"), s.containsKey("deck"), (String) s.get("builtin")));
+                    s.containsKey("apply") || s.containsKey("run"), s.containsKey("deck"), s.containsKey("desktop"), (String) s.get("builtin")));
         }
         return List.copyOf(out);
     }

@@ -32,6 +32,8 @@ public final class Fetch {
 
     /** 진전 없이 이어서 실패해도 되는 횟수 (조금이라도 받았으면 다시 센다) */
     static final int RETRIES = 5;
+    /** 받는 중인 파일의 이름 꼬리 */
+    public static final String PART = ".part";
     private static final int CONNECT_MS = 20_000, READ_MS = 30_000;
 
     public interface Progress {
@@ -84,7 +86,7 @@ public final class Fetch {
         }
         File dir = dest.getParentFile();
         if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new IOException("폴더를 만들지 못함: " + dir);
-        File part = new File(dest.getPath() + ".part");
+        File part = new File(dest.getPath() + PART);
         if (part.length() > pin.size) delete(part);   // 고정값보다 크면 다른 판의 찌꺼기다
         int failures = 0;
         while (part.length() < pin.size) {

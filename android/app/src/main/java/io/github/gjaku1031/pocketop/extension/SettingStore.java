@@ -96,20 +96,20 @@ final class SettingStore {
     }
 
     /**
-     * 마련해 둔 그림을 확장이 읽을 자리로 옮긴다. 그 항목의 그림은 이것과 앞의 것만 남긴다: 앞의 것은 확장이 아직 읽고 있을 수 있다
+     * 마련해 둔 그림을 확장이 읽을 자리로 옮긴다. 그 항목의 그림은 이것과 쓰고 있는 것만 남긴다: 앞의 것은 확장이 아직 읽고 있을 수 있다
      *
      * @param ready 같은 파일 시스템의 임시 파일
-     * @param now   지금 값 (없으면 빈 글)
+     * @param used  아직 쓰고 있는 값들: 지금 값과, 바탕화면에 걸려 있는 것 (없으면 빈 글)
      * @return 홈 기준 경로
      */
-    synchronized String keep(ExtensionSetting s, Path ready, String name, String now) throws IOException {
+    synchronized String keep(ExtensionSetting s, Path ready, String name, List<String> used) throws IOException {
         Path dir = folder(s.ext()).toPath().resolve(s.pictures()), to = dir.resolve(name);
         Files.createDirectories(dir);
         Files.move(ready, to, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         String path = home.toPath().relativize(to).toString();
         if (Files.isSymbolicLink(dir)) return path;   // 사람이 제 사진 폴더로 이어 두었으면 그 안의 것은 우리 것이 아니다
         try (DirectoryStream<Path> all = Files.newDirectoryStream(dir)) {
-            for (Path p : all) if (!p.equals(to) && !now.endsWith("/" + p.getFileName()) && Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)) Files.delete(p);
+            for (Path p : all) if (!p.equals(to) && used.stream().noneMatch(v -> v.endsWith("/" + p.getFileName())) && Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)) Files.delete(p);
         }
         return path;
     }

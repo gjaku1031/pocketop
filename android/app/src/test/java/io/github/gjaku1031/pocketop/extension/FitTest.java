@@ -114,7 +114,5 @@ class FitTest {
         assertEquals("우분투가 필요해요", rest(Examples.set(Examples.one("theme-mac"), "/needs/ubuntu", "base"), FakeExtensionPort.OFFICIAL));
     }
 
-    @Test void 따로_받을_파일이_있는_확장은_아직_받지_않는다() {
-        assertEquals("파일을 따로 받는 확장은 아직 설치할 수 없어요", rest(Examples.one("wallpaper"), FakeExtensionPort.OFFICIAL));
-    }
+    @Test void 따로_받을_파일이_있는_확장도_된다() { assertNull(rest(Examples.one("wallpaper"), FakeExtensionPort.OFFICIAL)); }
 }

@@ -49,7 +49,7 @@ final class EngineText {
             case "script-failed" -> Texts.get(R.string.ext_why_script, error.optString("exit"));
             case "script-timeout" -> Texts.get(R.string.ext_why_timeout);
             case "cancelled" -> Texts.get(R.string.ext_why_cancelled);
-            case "bundle-changed" -> Texts.get(R.string.ext_why_changed);
+            case "bundle-changed", "asset-changed" -> Texts.get(R.string.ext_why_changed);
             case "unknown-state" -> Texts.get(R.string.ext_why_unknown_state);
             case "not-installed" -> Texts.get(R.string.ext_why_not_installed);
             default -> FailureText.Reason.OTHER.text();   // engine-error, usage, bad-name: 앱이나 엔진의 잘못이라 사람이 할 일이 없다

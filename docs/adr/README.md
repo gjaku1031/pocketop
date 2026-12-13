@@ -52,5 +52,7 @@
 | [0056](0056-crash-reports-consent-and-stack-only.md) | 크래시 자동 보고: 사람이 켠 동의, 스택만, 하루 한도 | 채택 |
 | [0057](0057-files-that-stay-after-removal.md) | 확장을 지워도 남는 파일: 따로 선언하고, 엔진은 손대지 않는다 | 채택 |
 | [0058](0058-favourite-tiles-written-on-the-phone.md) | 즐겨찾기 타일: 쓰는 길은 폰의 화면 하나, 할 일은 앱이 알고 우분투의 일은 스크립트 하나 | 채택 |
+| [0059](0059-extension-assets-after-consent.md) | 확장이 따로 받는 파일: 허용한 뒤에 앱이 받고, 앱과 엔진이 저마다 견준다 | 채택 |
+| [0060](0060-extension-desktop-wallpaper-by-engine.md) | 확장이 거는 모니터 배경: 선언하면 엔진이 걸고, 걷을 때 앞의 것으로 | 채택 |
 
 새 ADR 은 빈 번호 가운데 가장 큰 것 다음을 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.

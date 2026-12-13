@@ -319,7 +319,7 @@ class Forge:
 INERT = {"$schema", "apiVersion", "id", "name", "summary", "description", "icon", "author", "homepage", "version", "license", "minAppVersion",
          "platforms", "needs", "capabilities", "permissions", "depends", "conflicts", "themes", "settings", "assets", "data"}
 INERT_IN = {"themes": {"id", "name", "deck"},
-            "settings": {"id", "type", "label", "sub", "group", "choices", "default", "min", "max", "step", "maxLength", "deck"}}
+            "settings": {"id", "type", "label", "sub", "group", "choices", "default", "min", "max", "step", "maxLength", "deck", "desktop"}}
 
 
 def running(manifest):

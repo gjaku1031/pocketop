@@ -35,6 +35,10 @@ class ExtensionSettingsTest {
     private final List<String> applied = new ArrayList<>(), failed = new ArrayList<>();
     private final Map<String, IntConsumer> running = new HashMap<>();
     private Set<String> pending = new TreeSet<>();
+    /** 엔진에 청한 것 */
+    private final List<String> hung = new ArrayList<>();
+    private IntConsumer hanging;
+    private Fit.Ubuntu ubuntu = Fit.Ubuntu.DESKTOP;
     private boolean ready = true;
     private int told;
     private Declared declared;
@@ -49,9 +53,10 @@ class ExtensionSettingsTest {
     /** 앱이 새로 뜬 것과 같다: 폰의 목록과 게스트의 파일만 남는다 */
     private void fresh() {
         running.clear();
+        hanging = null;
         declared = new Declared(new Declared.Port() {
             @Override public Map<String, Records.Entry> records() { return records; }
-            @Override public Fit.Ubuntu ubuntu() { return Fit.Ubuntu.DESKTOP; }
+            @Override public Fit.Ubuntu ubuntu() { return ubuntu; }
             @Override public File guestRoot() { return root; }
             @Override public byte[] schema() { return Examples.bytes("extension-v1.schema.json"); }
         });
@@ -60,6 +65,15 @@ class ExtensionSettingsTest {
             @Override public void apply(ExtensionRun run, String value, IntConsumer ended) {
                 applied.add(run.mark() + "=" + value);
                 assertNull(running.put(run.id(), ended), "같은 항목의 apply 는 겹치지 않는다");
+            }
+            @Override public void hang(String ext, String image, boolean latest, IntConsumer ended) {
+                assertNull(hanging, "배경을 거는 일은 겹치지 않는다");
+                hung.add(name(image) + (latest ? " latest" : ""));
+                hanging = code -> {
+                    hanging = null;
+                    if (code == 0) engine(image);
+                    ended.accept(code);
+                };
             }
             @Override public Set<String> pending() { return pending; }
             @Override public void pending(Set<String> keys) { pending = keys; }
@@ -75,7 +89,7 @@ class ExtensionSettingsTest {
 
     private void install(String version, List<Map<String, Object>> items) throws Exception {
         Map<String, Object> m = new HashMap<>(Map.of("apiVersion", 1L, "id", EXT, "name", Map.of("en", "Dock"), "summary", Map.of("en", "x"), "description", Map.of("en", "x"),
-                "author", Map.of("name", "x"), "version", version, "license", "MIT", "minAppVersion", "0.1.0", "platforms", List.of("arm64-v8a")));
+                "author", Map.of("name", "x"), "version", version, "license", "MIT", "minAppVersion", "0.5.0", "platforms", List.of("arm64-v8a")));
         m.put("needs", Map.of("ubuntu", "base"));
         m.put("permissions", Map.of());
         m.put("settings", items);
@@ -312,6 +326,128 @@ class ExtensionSettingsTest {
         assertTrue(settings.photo(EXT, "picture", "하나"));
         assertEquals("하나", picture());
         assertEquals("가족", Files.readString(mine.resolve("family.jpg")));
+    }
+
+    // ================= 모니터 바탕화면의 배경 (규격 3.8 의 desktop, ADR-0060) =================
+    private static final Map<String, Object> BOTH = Map.of("id", "both", "type", "image", "label", Map.of("en", "Both"), "deck", "wallpaper", "desktop", "wallpaper",
+            "choices", List.of(Map.of("image", "in/dawn.png"), Map.of("image", "in/dusk.png")));
+    private static final Map<String, Object> SCREEN = Map.of("id", "screen", "type", "image", "label", Map.of("en", "Screen"), "desktop", "wallpaper", "choices", List.of(Map.of("image", "in/dawn.png")));
+
+    private static String name(String path) { return path.substring(path.lastIndexOf('/') + 1); }
+
+    /** 엔진이 걸고 적는 장부 */
+    private void engine(String image) {
+        try {
+            Path book = Files.createDirectories(home().toPath().resolve(".local/state/pocketop/engine")).resolve("wallpapers.json");
+            if (image.isEmpty()) Files.deleteIfExists(book);
+            else Files.writeString(book, new JSONObject(Map.of(EXT, Map.of("value", "file://" + image, "waiting", false))).toString());
+        } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+
+    private void both() throws Exception {
+        install("1.1.0", List.of(BOTH, SCREEN));
+        bundle("in/dawn.png", "새벽");
+        bundle("in/dusk.png", "저녁");
+    }
+
+    @Test void 한_번_고르면_폰과_모니터에_함께_걸리고_모니터만_다르게도_된다() throws Exception {
+        both();
+        assertTrue(settings.choose(EXT, "both", "in/dawn.png"));
+        assertEquals(List.of("in+dawn.png latest"), hung);
+        assertEquals("kept-in+dawn.png", seen());
+        hanging.accept(0);
+        assertEquals(Set.of(), pending);
+        settings.photo(EXT, "screen", "하나");
+        hanging.accept(0);
+        assertTrue(hung.get(1).matches("photo-.*latest"), hung.toString());
+        assertEquals("kept-in+dawn.png", seen(), "폰은 그대로");
+        settled();
+        assertEquals(2, hung.size(), "맞으면 다시 걸지 않는다");
+        change("screen", "");
+        hanging.accept(0);
+        change("both", "");
+        hanging.accept(0);
+        assertEquals(List.of("in+dawn.png latest", ""), hung.subList(2, 4));
+        assertNull(seen());
+        assertEquals(List.of(), failed);
+    }
+
+    @Test void 거는_사이에_또_고르거나_앱이_죽어도_마지막에_고른_것이_걸린다() throws Exception {
+        both();
+        settings.choose(EXT, "both", "in/dawn.png");
+        settings.choose(EXT, "both", "in/dusk.png");
+        assertEquals(1, hung.size());
+        hanging.accept(0);
+        assertEquals("in+dusk.png latest", hung.get(1));
+        fresh();   // 끝을 보지 못했다
+        settled();
+        assertEquals("in+dusk.png latest", hung.get(2));
+        hanging.accept(3);   // 다른 엔진 일이 돈다
+        assertEquals(3, hung.size());
+        settled();
+        hanging.accept(0);
+        assertEquals(4, hung.size());
+        assertEquals(Set.of(), pending);
+        settings.choose(EXT, "both", "in/dawn.png");
+        hanging.accept(1);
+        assertEquals(List.of("both"), failed);
+        assertEquals(Set.of(), pending);
+    }
+
+    @Test void 데스크탑이_없거나_쉬는_동안_고른_것은_쓸_수_있게_된_뒤에_걸린다() throws Exception {
+        both();
+        ubuntu = Fit.Ubuntu.BASE;
+        settings.choose(EXT, "both", "in/dawn.png");
+        assertEquals("kept-in+dawn.png", seen());
+        ubuntu = Fit.Ubuntu.DESKTOP;
+        ready = false;
+        settled();
+        assertEquals(List.of(), hung);
+        ready = true;
+        settled();
+        assertEquals(List.of("in+dawn.png latest"), hung);
+        hanging.accept(0);
+        engine("");   // 우분투를 처음부터 다시 깔아 엔진의 장부가 없다
+        settled();
+        assertEquals("in+dawn.png", hung.get(1));
+        hanging.accept(0);
+        install("1.2.0", List.of(HIDE));
+        assertEquals("", hung.get(2), "새 판에 그 항목이 없다");
+    }
+
+    @Test void 확장은_사람이_제_사진을_골라_둔_동안에만_다음_사진으로_넘긴다() throws Exception {
+        both();
+        assertFalse(settings.set(EXT, "both", "in/dusk.png"), "사람이 아무것도 고르지 않았다");
+        settings.choose(EXT, "both", "in/dawn.png");
+        hanging.accept(0);
+        turns.set(WallpaperTurns.THEME, "x", new File("theme.png"), true, Map.of());
+        assertTrue(settings.set(EXT, "both", "in/dusk.png"));
+        assertEquals("in+dusk.png", hung.get(1), "맨 위로 올리지 않는다");
+        hanging.accept(0);
+        assertEquals("kept-theme.png", seen(), "그 위에 고른 것은 그대로");
+        assertTrue(settings.get(EXT, "both").endsWith("/in+dusk.png"));
+        for (String bad : List.of("", "in/none.png", settings.get(EXT, "both"), "/etc/passwd")) assertFalse(settings.set(EXT, "both", bad), bad);
+        settings.photo(EXT, "both", "하나");
+        hanging.accept(0);
+        assertFalse(settings.set(EXT, "both", "in/dusk.png"), "사람이 폰의 그림을 골랐다");
+        change("both", "");
+        hanging.accept(0);
+        assertFalse(settings.set(EXT, "both", "in/dusk.png"), "'없음' 을 골랐다");
+        assertEquals(4, hung.size());
+    }
+
+    @Test void 걸려_있는_그림의_파일은_지우지_않는다() throws Exception {
+        both();
+        settings.choose(EXT, "both", "in/dawn.png");
+        hanging.accept(0);
+        ready = false;   // 우분투를 쓰지 않는 동안 거듭 고른다
+        for (String photo : List.of("하나", "둘", "셋")) settings.photo(EXT, "both", photo);
+        assertTrue(Files.exists(file().getParent().resolve("images/both/in+dawn.png")));
+        ready = true;
+        settled();
+        hanging.accept(0);
+        settings.photo(EXT, "both", "넷");
+        assertFalse(Files.exists(file().getParent().resolve("images/both/in+dawn.png")));
     }
 
     // ================= 폰 덱의 배경 (규격 3.8 의 deck, 6장) =================

@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.ColorSpace;
 import android.graphics.ImageDecoder;
 import android.net.Uri;
+import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
@@ -16,6 +17,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
@@ -48,6 +51,25 @@ public final class AndroidSettingsPort implements ExtensionSettings.Port {
 
     @Override public boolean ready(String ext) { return services.ready(ext); }
     @Override public void apply(ExtensionRun run, String value, IntConsumer ended) { actions.apply(run, value, ended); }
+    @Override public void hang(String ext, String image, boolean latest, IntConsumer ended) {
+        List<String> args = new ArrayList<>(List.of("wallpaper", ext));
+        if (!image.isEmpty()) args.add(image);
+        if (latest) args.add("--latest");
+        new Thread(() -> {
+            int code = -1;
+            File out = null;
+            try {
+                out = File.createTempFile("wallpaper-", ".out", app.getCacheDir());
+                code = new GuestEngine((a, to) -> AndroidExtensionPort.engine(a).redirectErrorStream(true).redirectInput(new File("/dev/null")).redirectOutput(to).start())
+                        .run(out, p -> { }, args.toArray(new String[0])).end().ordinal();
+            } catch (IOException | InterruptedException e) {
+                Log.w(Extensions.TAG, ext + " 의 배경화면을 걸지 못함", e);
+            } finally {
+                if (out != null && !out.delete()) Log.w(Extensions.TAG, "엔진의 출력을 지우지 못함");
+            }
+            ended.accept(code);
+        }, "deck-wallpaper").start();
+    }
     @Override public Set<String> pending() { return new TreeSet<>(prefs.getStringSet(PENDING, Set.of())); }
     @Override public void pending(Set<String> keys) { prefs.edit().putStringSet(PENDING, keys).apply(); }
     @Override public File scratch() { return app.getCacheDir(); }

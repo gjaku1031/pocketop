@@ -1189,6 +1189,63 @@ class EngineTest(EngineBase):
             self.assertEqual("usage", engine("install", b, *bad, check=2)[1]["error"]["code"])
         self.same()
 
+    def test_assets(self):
+        """앱이 받아 둔 자산 (규격 3.10): manifest 에 적힌 것만, 적힌 그것일 때만 놓이고, 아니면 스크립트가 돌기 전에 깔기 전으로 돌아간다"""
+        marker, got = "/tmp/pkt-asset-ran", tempfile.mkdtemp(prefix="assets-")
+        data = {"a.bin": os.urandom(3 << 20), "a.bin.part": b"small\n"}
+
+        def put():
+            remove(got)
+            os.mkdir(got)
+            for name, body in data.items():
+                with open(os.path.join(got, name), "wb") as f:
+                    f.write(body)
+        put()
+        decl = [{"name": n, "url": "https://example.com/" + n, "size": len(d), "sha256": hashlib.sha256(d).hexdigest()} for n, d in data.items()]
+        b = bundle("t-asset", assets=decl, scripts={"install": "cat \"$POCKETOP_EXT_DIR/assets/a.bin.part\" > %s" % marker})
+        want = sh([sys.executable, os.path.join(REPO, "tools/ci/ext-manifest-check.py"), "--digest", b]).strip()
+        with open(got + "/not-declared", "w") as f:
+            f.write("x")
+        engine("install", b, "--digest", want, "--assets", got, check=0)
+        self.assertEqual("small\n", read(marker))
+        os.unlink(marker)
+        self.assertEqual(sorted(data), sorted(os.listdir("/opt/pocketop/ext/t-asset/1.0.0/assets")))
+        engine("uninstall", "t-asset", "--purge", check=0)
+        self.same("깔았다 지움")
+
+        def swap(body=None, link=None, pipe=False):
+            os.unlink(got + "/a.bin")
+            if body is not None:
+                with open(got + "/a.bin", "wb") as f:
+                    f.write(body)
+            elif link:
+                os.symlink(link, got + "/a.bin")
+            elif pipe:
+                os.mkfifo(got + "/a.bin")
+        whole = data["a.bin"]
+        with open(b + "/../same.bin", "wb") as f:   # 내용은 맞지만 링크로만 닿는다
+            f.write(whole)
+        for why, change in (("한 바이트 다름", {"body": whole[:-1] + bytes([whole[-1] ^ 1])}), ("받다 끊김", {"body": whole[:1 << 20]}), ("더 큼", {"body": whole + b"x"}),
+                            ("없음", {}), ("링크", {"link": os.path.realpath(b + "/../same.bin")}), ("파이프", {"pipe": True})):
+            with self.subTest(asset=why):
+                put()
+                swap(**change)
+                self.assertEqual("asset-changed", engine("install", b, "--digest", want, "--assets", got, check=1)[1]["error"]["code"])
+                self.assertFalse(os.path.exists(marker), "자산이 다른데 스크립트가 돌았다")
+                self.same(why)
+        os.unlink(os.path.realpath(b + "/../same.bin"))
+        self.assertEqual("asset-changed", engine("install", b, "--digest", want, check=1)[1]["error"]["code"])   # 앱이 자산을 주지 않았다
+        put()
+        engine("install", b, "--digest", want, "--assets", got, env={"POCKETOP_ENGINE_DIE_AT": "assets"}, check=137)
+        engine("recover", check=0)
+        self.assertFalse(os.path.exists(marker))
+        self.same("놓다 끊김")
+        for name in ("../evil", "a/b", "..", ".hid", "/etc/evil"):   # 앱이 거르지만 엔진도 믿지 않는다
+            with self.subTest(name=name):
+                bad = bundle("t-asset", assets=[dict(decl[0], name=name)])
+                self.assertEqual("bad-manifest", engine("install", bad, "--assets", got, check=2)[1]["error"]["code"])
+        self.same()
+
     def test_no_script_runs_before_the_digest_is_checked(self):
         """허용한 것과 다른 묶음은 되돌릴 때의 reload 도 돌지 않는다. 확인하기 전에 끊겼을 때도 같다 (PR #118 리뷰)"""
         marker = "/tmp/pkt-unchecked-ran"

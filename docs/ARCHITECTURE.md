@@ -255,6 +255,8 @@ DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets
 - 부르는 곳은 `Extensions` 뿐이다 (`wear`·`undress`, 확장을 올리고 지우는 `around`). 입은 것과 입기 전의 값은 `WornTheme` 하나에 있다.
 - 화면의 색은 `ui/DeckColors` 에서 꺼낸다. 읽히지 않는 색을 고치는 것도 여기다. 새 화면에 `Palette` 의 색을 바로 쓰면 테마를 따르지 않는다.
 - 데스크탑이 뜨면 `GuiClient` 가 `Extensions.desktopUp` 을 부른다: 처음 뜰 때까지 미룬 배경화면을 건다.
+- 확장의 `image` 항목에서 고른 모니터 배경은 `ExtensionSettings` 가 엔진의 `wallpaper` 로 건다. 걸린 것은 엔진의 장부 `wallpapers.json` 에 있고, 앱은 값과 견주어 다르면 다시 청한다 ([ADR-0060](adr/0060-extension-desktop-wallpaper-by-engine.md)).
+- 확장의 자산은 `Assets` 가 허용받은 뒤 `Fetch` 로 앱의 임시 폴더에 받고, 엔진이 `--assets` 로 넘겨받아 놓는다 ([ADR-0059](adr/0059-extension-assets-after-consent.md)).
 
 **확장의 타일과 설정** (`extension/Actions`·`ExtensionSettings`, 규격 3.5·3.8, [ADR-0050](adr/0050-extension-actions-and-settings.md)): 사람이 누르거나 값을 바꾸면 도는 것.
 - 누름은 `ExtensionRun` 하나로 온다. 홈 타일과 위젯은 `ExtensionPresses`, 설정 줄은 `ExtensionSettingPresses` 가 `Actions` 에 넘긴다.

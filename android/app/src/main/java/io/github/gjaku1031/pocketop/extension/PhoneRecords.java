@@ -218,8 +218,22 @@ public final class PhoneRecords {
     /** 깔 때 쓴 묶음의 사본. 있는지, 그 묶음 그대로인지는 쓰는 쪽이 해시로 본다 */
     File bundle(String digest) { return new File(dir, BUNDLES + "/" + digest); }
 
-    /** 묶음을 남겨 둔다. 같은 판을 망 없이 그대로 다시 깔 수 있게 */
-    void keep(String digest, File from) throws IOException {
+    /** 그 묶음의 자산을 두는 자리 (규격 3.10). 우분투 없이 깐 것만 있다 */
+    File assets(String digest) { return new File(bundle(digest), ManifestRules.ASSETS); }
+
+    /** 우분투에 놓였다: 거기 있는 큰 파일을 폰에 한 벌 더 두지 않는다 */
+    void dropAssets(String digest) {
+        try { Trees.removeTree(assets(digest)); } catch (IOException e) { Log.w(Extensions.TAG, "폰에 둔 자산을 지우지 못함", e); }
+    }
+
+    /** 사본에 자산을 함께 넣는 일 */
+    interface Adding { void into(File assets) throws IOException; }
+
+    /** 묶음을 남겨 둔다. 같은 판을 그대로 다시 깔 수 있게. 자산은 들지 않는다: 폰에도 백업에도 큰 파일이 두 벌이 된다 */
+    void keep(String digest, File from) throws IOException { keep(digest, from, null); }
+
+    /** @param assets 자산까지 여기서 쓰는 것이면 그것을 넣는 일. 다 넣은 뒤에 한 번에 제자리로 간다. 없으면 null */
+    void keep(String digest, File from, Adding assets) throws IOException {
         File to = bundle(digest), tmp = new File(dir, BUNDLES + "/.new");
         if (to.equals(from)) return;   // 이 사본으로 다시 까는 중이다
         Trees.removeTree(tmp);
@@ -231,6 +245,7 @@ public final class PhoneRecords {
             if (Files.isDirectory(p)) Files.createDirectories(t);
             else Files.copy(p, t, StandardCopyOption.COPY_ATTRIBUTES);   // 실행 권한까지 묶음 해시에 든다
         }
+        if (assets != null) assets.into(new File(tmp, ManifestRules.ASSETS));
         Trees.removeTree(to);
         Files.move(tmp.toPath(), to.toPath());
     }

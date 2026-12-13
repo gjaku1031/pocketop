@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -23,6 +24,7 @@ import java.util.TreeMap;
 final class Records {
     /** 게스트 홈에서의 자리 */
     private static final String ENGINE = ".local/state/pocketop/engine";
+    private static final String FILE = "file://";
     /** 하다 만 일의 state. 엔진이 모르는 것은 세지 않는다: 엔진도 건드리지 않아 부를 때마다 그대로다 */
     private static final Set<String> HALF = Set.of("installing", "updating", "switching", "removing");
 
@@ -98,17 +100,33 @@ final class Records {
         return read(guestHome).values().stream().anyMatch(e -> HALF.contains(e.state));
     }
 
-    /** 입힌 테마의 배경화면이 데스크탑이 처음 뜨기를 기다린다 (엔진의 theme.json) */
+    /** 테마나 확장의 배경화면이 데스크탑이 처음 뜨기를 기다린다 */
     static boolean wallpaperWaits(File guestHome) {
-        File worn = new File(guestHome, ENGINE + "/theme.json");
-        if (!worn.exists()) return false;
-        try {
-            JSONObject w = new JSONObject(new String(Files.readAllBytes(worn.toPath()), StandardCharsets.UTF_8)).optJSONObject("wallpaper");
-            return w != null && w.optBoolean("waiting");
-        } catch (IOException | JSONException e) {
-            Log.w(Extensions.TAG, "입힌 테마의 기록을 읽지 못함", e);
-            return false;
+        JSONObject worn = engine(guestHome, "theme.json").optJSONObject("wallpaper"), hung = engine(guestHome, "wallpapers.json");
+        boolean waits = worn != null && worn.optBoolean("waiting");
+        for (Iterator<String> ext = hung.keys(); ext.hasNext(); ) {
+            JSONObject w = hung.optJSONObject(ext.next());
+            waits |= w != null && w.optBoolean("waiting");
         }
+        return waits;
+    }
+
+    /** 그 확장이 모니터 바탕화면에 건 그림의 게스트 경로 (규격 3.8 의 desktop). 건 것이 없으면 빈 글 */
+    static String wallpaper(File guestHome, String ext) {
+        JSONObject w = engine(guestHome, "wallpapers.json").optJSONObject(ext);
+        String value = w == null ? "" : w.optString("value");
+        return value.startsWith(FILE) ? value.substring(FILE.length()) : "";
+    }
+
+    /** 엔진의 장부 파일 하나. 없거나 읽지 못하면 빈 객체 */
+    private static JSONObject engine(File guestHome, String name) {
+        File f = new File(guestHome, ENGINE + "/" + name);
+        try {
+            if (f.exists()) return new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+        } catch (IOException | JSONException e) {
+            Log.w(Extensions.TAG, "엔진의 장부를 읽지 못함: " + name, e);
+        }
+        return new JSONObject();
     }
 
     private static Entry entry(JSONObject r) throws JSONException {

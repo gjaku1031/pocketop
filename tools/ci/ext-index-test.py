@@ -303,7 +303,7 @@ class 라이선스(unittest.TestCase):
         self.assertEqual([], tool.running(manifest(
             "note", **{"$schema": "x", "x-memo": argv}, description=say, icon="a.png", homepage="https://example.com", capabilities=["gpu-accel"], conflicts=["b"],
             permissions={"network": False, "apt": []}, tiles=[], depends=[{"id": "b", "version": "^1.0.0"}], themes=[theme], data=["~/a"],
-            settings=[setting, {"id": "b", "type": "image", "label": say, "group": "look", "choices": [{"image": "a.png"}], "deck": "wallpaper"}],
+            settings=[setting, {"id": "b", "type": "image", "label": say, "group": "look", "choices": [{"image": "a.png"}], "deck": "wallpaper", "desktop": "wallpaper"}],
             assets=[{"name": "a.jpg", "url": "https://example.com/a.jpg", "sha256": "a" * 64, "size": 1}])))
 
     def test_규격의_모든_항목이_둘_가운데_하나다(self):

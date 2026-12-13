@@ -176,7 +176,47 @@ def wallpapers():
     on("sea")
     engine(True, "uninstall", "example.walls", "--purge")
     eq("입은 채 확장을 지워도 돌아온다", "200,120,40", becomes("200,120,40"))
+    extension_wallpaper(on, off, sea, night)
     js(PICK % (IMAGE, IMAGE, "Image", ""))
+
+
+def extension_wallpaper(on, off, sea, night):
+    """배경화면 확장의 설정에서 고른 사진 (규격 3.8 의 desktop, ADR-0060). 고른 것을 설정 폴더에 옮기는 것은 앱이 한다"""
+    engine(True, "install", "/repo/extensions/wallpaper")
+    engine(True, "install", "/tmp/walls")
+    folder, cat = CONFIG + "/pocketop/ext/wallpaper/images/picture/", "200,120,40"
+    os.makedirs(folder)
+    colors = {}
+    for n in ("fog", "peaks"):
+        shutil.copy("/repo/extensions/wallpaper/pictures/%s.jpg" % n, folder + "pictures+%s.jpg" % n)
+        # KDE 가 이 화면에 맞춰 채운 것과 같은 자리의 색
+        w = subprocess.run(["convert", folder + "pictures+%s.jpg" % n, "-resize", "1280x800^", "-gravity", "center", "-extent", "1280x800", "+repage", "-gravity", "NorthWest", "-crop", "200x200+540+200", "-resize", "1x1!", "-depth", "8", "rgb:-"], check=True, stdout=subprocess.PIPE)
+        colors[n] = "%d,%d,%d" % tuple(w.stdout[:3])
+    pick = lambda n, *more, up=True: engine(up, "wallpaper", "wallpaper", folder + "pictures+%s.jpg" % n, *more)["notes"]
+
+    start = time.time()
+    notes, got = pick("fog", "--latest"), becomes(colors["fog"])
+    print("     사진을 고르고 화면이 다 바뀌기까지 %.1f초 (이 컨테이너에서)" % (time.time() - start))
+    eq("확장의 사진을 건다", ([], colors["fog"]), (notes, got))
+    eq("다음 사진으로 넘긴다", ([], colors["peaks"]), (pick("peaks"), becomes(colors["peaks"])))
+    eq("그 위에 색 테마를 입힌다", night, (on("night"), becomes(night))[1])
+    pick("fog")
+    time.sleep(3)
+    eq("테마 밑에서 넘기면 보이는 것은 그대로", night, background(night))
+    eq("테마를 해제하면 넘긴 사진", colors["fog"], (off(), becomes(colors["fog"]))[1])
+    on("sea")
+    engine(True, "wallpaper", "wallpaper")
+    eq("밑에 깔린 사진을 거두면 테마는 그대로", sea, becomes(sea))
+    eq("테마까지 해제하면 처음", cat, (off(), becomes(cat))[1])
+    pick("fog", "--latest")
+    plasmashell(False)
+    eq("꺼진 채 바꾼다", [], pick("peaks", "--latest", up=False))
+    plasmashell(True)
+    eq("켜면 바꾼 사진", colors["peaks"], becomes(colors["peaks"]))
+    subprocess.run(["import", "-window", "root", "/out/wallpaper.png"], stderr=subprocess.DEVNULL)
+    engine(True, "uninstall", "wallpaper", "--purge")
+    eq("확장을 지우면 바로 처음", cat, becomes(cat))
+    engine(True, "uninstall", "example.walls", "--purge")
 
 
 def beside_starter(ext, theme):

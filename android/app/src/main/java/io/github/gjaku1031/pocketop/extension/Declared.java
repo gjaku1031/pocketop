@@ -49,6 +49,8 @@ public final class Declared {
     Declared(Port port) { this.port = port; }
 
     File guestRoot() { return port.guestRoot(); }
+    /** 모니터 바탕화면이 있는 우분투다 */
+    boolean desktop() { return port.ubuntu() == Fit.Ubuntu.DESKTOP; }
 
     /** 마지막으로 읽은 것, id 의 차례 */
     List<Item> now() { return now; }

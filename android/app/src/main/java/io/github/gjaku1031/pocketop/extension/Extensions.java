@@ -10,6 +10,7 @@ import io.github.gjaku1031.pocketop.catalog.CatalogFailure;
 import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.guest.Fetch;
 import io.github.gjaku1031.pocketop.guest.GuestCaller;
 import io.github.gjaku1031.pocketop.guest.Trees;
 import io.github.gjaku1031.pocketop.mcp.Phone;
@@ -73,6 +74,10 @@ public final class Extensions {
         Bundle.Images images();
         /** 풀고 검사하는 동안 쓰는 앱의 폴더. 게스트에서도 같은 경로로 보여야 한다 */
         File work();
+        /** 확장이 묶음 밖에서 받는 파일의 길 ({@link Assets}) */
+        Assets.Source assets();
+        /** 앱과 게스트가 쓸 수 있는 빈자리 (바이트) */
+        long free();
         /** 폰의 장부와 묶음의 사본을 두는 앱의 폴더 ({@link PhoneRecords}). 게스트에서도 같은 경로로 보여야 한다 */
         File phone();
         /** 게스트 최상단의 폰 쪽 자리 */
@@ -403,6 +408,7 @@ public final class Extensions {
             if (free.end() == GuestEngine.End.LOST) return refused(Texts.get(R.string.ext_why_lost));   // 아직 바꾼 것이 없다
             if (free.end() != GuestEngine.End.DONE) return failed(free, id);
         }
+        Assets.needRoom(all.stream().mapToLong(r -> Assets.room(r.candidate.manifest())).sum(), port.free());   // 허용받고 나서 자리가 없다고 하지 않는다
         boolean others = by != null && all.size() > 1;   // Claude 는 확장 하나를 말했는데 다른 것까지 멈추고 바뀐다
         boolean consent = others || all.stream().anyMatch(r -> mustAsk(r, installed.get(r.candidate.id())));
         List<String> open = port.open(all.stream().map(r -> r.candidate.id()).collect(Collectors.toList()))
@@ -485,10 +491,12 @@ public final class Extensions {
     /** 사람이 허용했다: 여기서만 게스트를 바꾼다. all 은 의존이 먼저다. old 는 고른 확장의 하기 전 기록, 새로 깔면 null. auto 면 root 도 의존으로 따라왔던 것이다 */
     private Result allowed(Ready root, List<Ready> all, Records.Entry old, boolean auto) throws IOException, InterruptedException {
         String id = root.candidate.id();
-        if (bare()) return shelve(root, all);
+        Map<String, File> assets = assets(all);
+        if (bare()) return shelve(root, all, assets);
         List<String> args = new ArrayList<>(List.of("install"));
         for (Ready r : all) {
             args.addAll(List.of(r.bundle.dir.getPath(), "--digest", r.digest, "--origin", r.candidate.origin().text()));
+            if (assets.containsKey(r.candidate.id())) args.addAll(List.of("--assets", assets.get(r.candidate.id()).getPath()));
             if (r != root || auto) args.add("--auto");   // 이미 깔린 것을 올릴 때는 엔진이 전의 표시를 지킨다
             again(r, root).forEach(args::add);
         }
@@ -508,11 +516,46 @@ public final class Extensions {
                 return new Result(true, Texts.get(work.done, Consent.name(root.candidate.manifest())), r.lines);
             }
             phone.settled(ids, false);
+            for (Ready r : all) phone.dropAssets(r.digest);
             List<String> lines = new ArrayList<>(before);
             with(root, all, lines);
             lines.addAll(EngineText.lines(a.json()));
             return new Result(true, Texts.get(work.done, Consent.name(root.candidate.manifest())), lines);
         });
+    }
+
+    /** 자산을 받지 못했다: 아직 아무것도 바꾸지 않았다 */
+    private static final class NotReceived extends IOException {
+        NotReceived(IOException e) { super(e); }
+    }
+
+    /**
+     * 허용받은 것들의 자산을 앱의 폴더에 받는다 (규격 3.10): 확장 id → 폴더. 아직 바꾼 것이 없어 안 되면 던지기만 하면 된다: 받던 것은 일이 끝날 때 지워진다 */
+    private Map<String, File> assets(List<Ready> all) throws IOException, InterruptedException {
+        Map<String, File> out = new HashMap<>();
+        Map<String, Records.Entry> installed = installed();
+        for (Ready r : all) {
+            Manifest m = r.candidate.manifest();
+            if (!Assets.any(m)) continue;
+            at(Stage.GETTING);
+            List<File> have = new ArrayList<>(List.of(phone.assets(r.digest)));
+            Records.Entry old = installed.get(m.id());
+            if (old != null) have.add(new File(old.folder(port.guestRoot()), ManifestRules.ASSETS));
+            File into = new File(port.work(), "assets-" + m.id());
+            try {
+                Assets.needRoom(Assets.room(m), port.free());
+                Assets.receive(m, into, new File(port.work(), "asset"), have, port.assets(), this::cancelled);
+                checkCancelled();
+                List<Problem> problems = r.bundle.check(m, into, port.images());
+                if (!problems.isEmpty()) throw new ShownFailure(Fit.BROKEN.get(), new BadManifestException(problems));
+            } catch (Fetch.Cancelled | BundleArchive.Stopped e) {
+                throw new InterruptedException("그만둠");
+            } catch (IOException e) {
+                throw new NotReceived(e);
+            }
+            out.put(m.id(), into);
+        }
+        return out;
     }
 
     private static void with(Ready root, List<Ready> all, List<String> lines) {
@@ -526,7 +569,7 @@ public final class Extensions {
      * 우분투 없는 폰에 깐다 (규격 3.2 의 none, ADR-0051): 허용받은 묶음을 폰에 두고 장부에 적는 것이 전부다. 도는 것이 없어 실패할 것도 되돌릴 것도 없다.
      * 우분투가 생기면 {@link #again} 이 묻고 그리로 옮긴다
      */
-    private Result shelve(Ready root, List<Ready> all) throws IOException, InterruptedException {
+    private Result shelve(Ready root, List<Ready> all, Map<String, File> assets) throws IOException, InterruptedException {
         Map<String, Records.Entry> was = installed();
         List<String> ids = all.stream().map(r -> r.candidate.id()).collect(Collectors.toList());
         return around(ids, false, () -> {
@@ -534,8 +577,9 @@ public final class Extensions {
             for (Ready r : all) {
                 Manifest m = r.candidate.manifest();
                 Records.Entry old = was.get(m.id());
-                phone.keep(r.digest, r.bundle.dir);
-                if (!Bundle.open(phone.bundle(r.digest)).digest().equals(r.digest)) return refused(Texts.get(R.string.ext_why_changed));   // 엔진이 하는 확인과 같다 (ADR-0041 결정 5)
+                File got = assets.get(m.id());
+                phone.keep(r.digest, r.bundle.dir, got == null ? null : to -> Assets.place(m, got, to));
+                if (!Bundle.kept(phone.bundle(r.digest)).digest().equals(r.digest)) return refused(Texts.get(R.string.ext_why_changed));   // 엔진이 하는 확인과 같다 (ADR-0041 결정 5)
                 added.add(new PhoneRecords.Entry(m.id(), m.version(), r.candidate.origin().text(), r.digest, old == null ? r != root : old.auto(), m.ubuntu(), false, false));
             }
             phone.place(added);
@@ -792,7 +836,7 @@ public final class Extensions {
 
     /** 깔 때 허락받은 manifest: 남겨 둔 묶음의 것이고, 해시가 장부와 다르면 던진다. 설치 폴더의 것은 깔린 뒤에 고칠 수 있다 */
     private Manifest allowedManifest(PhoneRecords.Entry kept) throws IOException {
-        Bundle bundle = Offer.kept(Bundle.open(phone.bundle(kept.digest())), kept).bundle();
+        Bundle bundle = Offer.kept(Bundle.kept(phone.bundle(kept.digest())), kept).bundle();
         Manifest m = new ManifestReader(port.schema()).full(StrictJson.parse(bundle.manifest()));
         if (!m.id().equals(kept.id())) throw new IOException("남겨 둔 묶음이 다른 확장의 것: " + m.id());
         return m;
@@ -912,6 +956,10 @@ public final class Extensions {
                 } catch (InterruptedException e) {   // 사람이 그만뒀다: 남은 것은 다시 묻지 않는다
                     bad(id, Texts.get(R.string.ext_why_cancelled));
                     continue;
+                } catch (NotReceived e) {   // 바꾼 것이 없다. 나머지는 깐다
+                    Log.w(TAG, id + " 의 자산을 받지 못함", e);
+                    bad(id, FailureText.text(e));
+                    continue;
                 }
                 if (one.done) done++;
                 else bad(id, one.title);
@@ -928,7 +976,7 @@ public final class Extensions {
         private Ready open(PhoneRecords.Entry e) throws IOException {
             File dir = phone.bundle(e.digest());
             if (e.digest().isEmpty() || !dir.isDirectory()) throw new ShownFailure(Texts.get(R.string.ext_back_no_bundle));
-            return ready(Offer.kept(Bundle.open(dir), e), head -> {
+            return ready(Offer.kept(Bundle.kept(dir), e), head -> {
                 if (!head.id().equals(e.id()) || !head.version().equals(e.version())) throw new ShownFailure(Texts.get(R.string.ext_back_no_bundle));
             });
         }

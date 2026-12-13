@@ -724,7 +724,7 @@ class DebugCommandsTest {
     }
 
     private static Shown setting(String id, ExtensionSetting.Type type, Object value) {
-        return new Shown(new ExtensionSetting("a.b", "예제", id, type, id, null, null, List.of(), value, 5, 20, 5, 20, true, false, null), value, false);
+        return new Shown(new ExtensionSetting("a.b", "예제", id, type, id, null, null, List.of(), value, 5, 20, 5, 20, true, false, false, null), value, false);
     }
 
     @Test

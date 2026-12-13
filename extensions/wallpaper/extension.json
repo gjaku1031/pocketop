@@ -1,0 +1,75 @@
+{
+  "$schema": "../schema/extension-v1.schema.json",
+  "apiVersion": 1,
+  "id": "wallpaper",
+  "name": { "en": "Wallpapers", "ko": "배경화면" },
+  "summary": { "en": "One photo for the phone deck and the monitor", "ko": "폰 덱과 모니터에 함께 거는 배경 사진" },
+  "description": {
+    "en": "Pick one of eight photos or any picture on your phone, and both screens change together. The deck shows it darkened so that the tiles stay readable. You can give the monitor a different one, or let the photos take turns. Removing the extension brings back the background you had before.",
+    "ko": "사진 여덟 장이나 폰에 있는 그림 가운데 하나를 고르면 두 화면이 함께 바뀝니다. 폰 덱에는 타일이 잘 보이게 어둡게 깔립니다. 모니터만 다른 것으로 하거나, 시간마다 다음 사진으로 넘어가게 할 수도 있습니다. 지우면 앞의 배경으로 돌아갑니다."
+  },
+  "icon": "nf:f03e",
+  "author": { "name": "Pocketop maintainers" },
+  "version": "1.0.0",
+  "license": "GPL-3.0-only AND CC0-1.0",
+  "minAppVersion": "0.5.0",
+  "platforms": ["arm64-v8a"],
+  "needs": { "ubuntu": "none" },
+  "permissions": {},
+  "settings": [
+    {
+      "id": "picture",
+      "type": "image",
+      "group": "look",
+      "label": { "en": "Wallpaper", "ko": "배경 사진" },
+      "sub": { "en": "For the phone deck and the monitor", "ko": "폰 덱과 모니터에 함께 깔려요" },
+      "choices": [
+        { "image": "pictures/fog.jpg", "label": { "en": "Foggy forest", "ko": "안개 낀 숲" } },
+        { "image": "pictures/peaks.jpg", "label": { "en": "Peaks at dusk", "ko": "해 질 녘 산봉우리" } },
+        { "image": "pictures/waves.jpg", "label": { "en": "Waves", "ko": "물결" } },
+        { "image": "pictures/stars.jpg", "label": { "en": "Starry fjord", "ko": "별 뜬 피오르" } },
+        { "image": "pictures/aurora.jpg", "label": { "en": "River under the aurora", "ko": "오로라 아래 강" } },
+        { "image": "pictures/valley.jpg", "label": { "en": "Blue valley", "ko": "푸른 골짜기" } },
+        { "image": "pictures/ridge.jpg", "label": { "en": "Green ridge", "ko": "초록 능선" } },
+        { "image": "pictures/dunes.jpg", "label": { "en": "Black and white dunes", "ko": "흑백 모래 언덕" } }
+      ],
+      "deck": "wallpaper",
+      "desktop": "wallpaper"
+    },
+    {
+      "id": "monitor",
+      "type": "image",
+      "group": "look",
+      "label": { "en": "Monitor only", "ko": "모니터만 다르게" },
+      "sub": { "en": "Leave empty to use the same one", "ko": "고르지 않으면 위와 같은 사진이에요" },
+      "choices": [
+        { "image": "pictures/fog.jpg", "label": { "en": "Foggy forest", "ko": "안개 낀 숲" } },
+        { "image": "pictures/peaks.jpg", "label": { "en": "Peaks at dusk", "ko": "해 질 녘 산봉우리" } },
+        { "image": "pictures/waves.jpg", "label": { "en": "Waves", "ko": "물결" } },
+        { "image": "pictures/stars.jpg", "label": { "en": "Starry fjord", "ko": "별 뜬 피오르" } },
+        { "image": "pictures/aurora.jpg", "label": { "en": "River under the aurora", "ko": "오로라 아래 강" } },
+        { "image": "pictures/valley.jpg", "label": { "en": "Blue valley", "ko": "푸른 골짜기" } },
+        { "image": "pictures/ridge.jpg", "label": { "en": "Green ridge", "ko": "초록 능선" } },
+        { "image": "pictures/dunes.jpg", "label": { "en": "Black and white dunes", "ko": "흑백 모래 언덕" } }
+      ],
+      "desktop": "wallpaper"
+    },
+    {
+      "id": "rotate",
+      "type": "choice",
+      "group": "look",
+      "label": { "en": "Change photos", "ko": "사진 돌리기" },
+      "sub": { "en": "Only for the photos above, not your own pictures", "ko": "내 사진을 골랐으면 그대로 있어요" },
+      "choices": [
+        { "value": "never", "label": { "en": "Off", "ko": "안 함" } },
+        { "value": "half-hour", "label": { "en": "Every 30 minutes", "ko": "30분마다" } },
+        { "value": "hour", "label": { "en": "Every hour", "ko": "1시간마다" } },
+        { "value": "day", "label": { "en": "Every day", "ko": "하루마다" } }
+      ],
+      "default": "never"
+    }
+  ],
+  "services": [
+    { "id": "rotate", "cmd": ["wallpaper-rotate"], "when": "base", "restart": "on-failure" }
+  ]
+}

@@ -1611,7 +1611,6 @@
     <string name="ext_fit_desktop">Needs the desktop</string>
     <string name="ext_fit_capability">Does not work on this device: %1$s</string>
     <string name="ext_fit_wireless">Needs wireless debugging. Turn it on in developer options and pair it with Pocketop</string>
-    <string name="ext_fit_assets">Extensions with separate downloads can not be installed yet</string>
     <string name="ext_fit_carried">It comes with Pocketop, so it is not installed separately</string>
     <string name="ext_fit_official">It asks for something only official extensions can have: Pocketop features in its terminal</string>
     <string name="ext_dep_missing">Could not find an extension that %1$s needs: %2$s (%3$s)</string>
