@@ -120,7 +120,7 @@ final class DesktopBarWidgets {
 
     List<WidgetChip> chips(DeckPaint measure) {
         List<WidgetChip> out = new ArrayList<>();
-        for (WidgetEngine.Shown s : engine.shown()) out.add(WidgetChip.of(measure, s, tap(s.widget()) != null));
+        for (WidgetEngine.Shown s : engine.shown()) if (s.stopped() || !s.value().hidden()) out.add(WidgetChip.of(measure, s, tap(s.widget()) != null));
         return out;
     }
 

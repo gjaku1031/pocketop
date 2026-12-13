@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.widget;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -63,6 +64,12 @@ class GuestOutputTest {
         assertEquals(new WidgetValue.Line("줄0", "50%", Tone.BAD, "덧", Tone.MUTED), v.lines().get(0));
         assertEquals("50%", v.bars().get(3).text());
         assertEquals(0.5f, v.bars().get(3).total());
+    }
+
+    @Test void 지금은_보일_것이_없다() {
+        assertTrue(ok("{\"hidden\":true,\"text\":\"a\"}").hidden());
+        assertFalse(ok("{\"hidden\":false,\"text\":\"a\"}").hidden());
+        assertFalse(ok("{\"text\":\"a\"}").hidden());
     }
 
     @Test void 창의_내용은_detail_에() {

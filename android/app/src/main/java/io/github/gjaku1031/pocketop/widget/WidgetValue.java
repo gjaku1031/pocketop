@@ -40,10 +40,15 @@ public record WidgetValue(String text, float value, String icon, Tone tone, List
     /** 아직 모르거나 낼 수 없는 값 (우분투가 꺼짐, 앱이 모르는 원천) */
     public static final WidgetValue NONE = new WidgetValue(DASH, Float.NaN, null, Tone.MUTED, List.of(), List.of(), null, null);
 
+    /** 지금은 보일 것이 없다 (규격 3.6 의 {@code hidden}): 데스크탑 막대에서 칩이 빠진다. 다른 자리에서는 빈 글 */
+    public static final WidgetValue HIDDEN = of("", Float.NaN, null, Tone.MUTED);
+
     public WidgetValue {
         bars = List.copyOf(bars);
         lines = List.copyOf(lines);
     }
+
+    public boolean hidden() { return this == HIDDEN; }
 
     public static WidgetValue text(String text) { return of(text, Float.NaN, null, Tone.NORMAL); }
 

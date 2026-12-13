@@ -42,6 +42,7 @@ public final class GuestOutput {
         }
         try {
             JSONObject o = new JSONObject(s);
+            if (Boolean.TRUE.equals(o.opt("hidden"))) return WidgetValue.HIDDEN;
             List<Bar> bars = new ArrayList<>();
             List<Line> lines = new ArrayList<>();
             for (Item i : items(o)) {
