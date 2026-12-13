@@ -36,6 +36,7 @@ def environment(folder, flags):
     env.setdefault("WINEDEBUG", "-all")
     # winemenubuilder: 메뉴와 바탕화면에 바로가기를 흩뿌리지 않게. mscoree·mshtml: 없는 .NET 과 브라우저를 받겠냐고 묻지 않게
     env["WINEDLLOVERRIDES"] = "winemenubuilder.exe=d;mscoree,mshtml="
+    env["FEX_APP_CONFIG_LOCATION"] = os.path.join(folder, "fex-emu", "")   # x86 번역기가 ~/.config 에 빈 폴더를 남기지 않게
     env.pop("DISPLAY", None)   # Wayland 로만. X11 창에는 우리 입력기의 한글이 들어가지 않는다 (ADR-0008)
     if "--korean" in flags:
         env.update(LC_ALL="ko_KR.UTF-8", XKB_CONFIG_ROOT=HANGUL)
