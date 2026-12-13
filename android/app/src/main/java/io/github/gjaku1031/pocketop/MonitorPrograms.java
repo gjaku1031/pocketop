@@ -98,12 +98,11 @@ final class MonitorPrograms {
     /** 모니터가 다른 앱으로 갔다: 다음에 전환으로 돌아오면 처음 것부터 */
     void rest() { front = null; }
 
-    /** 그 확장의 것을 내린다 (지우거나 올릴 때). ext 가 null 이면 모두 (백업, 다시 설치) */
-    void stop(String ext) {
+    /** 모두 내린다 (백업, 다시 설치). 확장을 지우거나 올릴 때 도는 것은 {@code Services.hold} 가 프로세스째 끝내므로 저절로 빠진다 */
+    void stopAll() {
+        front = null;
         for (ExtensionRun run : new ArrayList<>(live.keySet())) {
-            if (ext != null && !run.ext().equals(ext)) continue;
             live.remove(run);
-            if (run.equals(front)) front = null;
             port.stop(run);
             ended.ended(run, false);
         }

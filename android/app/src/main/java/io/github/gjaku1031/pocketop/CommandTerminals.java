@@ -63,12 +63,14 @@ final class CommandTerminals {
     /** 살아 있는 것 모두에 (글자 크기, 글꼴) */
     void each(Consumer<TerminalBackend> f) { live.values().forEach(f); }
 
-    /** 그 확장의 것을 내린다 (지우거나 올릴 때). ext 가 null 이면 모두 (우분투를 갈아 끼울 때) */
-    void stop(String ext) {
-        for (ExtensionRun run : Set.copyOf(live.keySet())) {
-            if (ext != null && !run.ext().equals(ext)) continue;
-            live.remove(run).finish();
-            ended.ended(run, false);
-        }
+    /** 내린다. 확장을 지우거나 올릴 때 도는 것은 {@code Services.hold} 가 프로세스째 끝내므로 저절로 빠진다: 이것은 그 앞뒤로 늦게 뜬 것의 몫이다 */
+    void stop(ExtensionRun run) {
+        TerminalBackend b = live.remove(run);
+        if (b == null) return;
+        b.finish();
+        ended.ended(run, false);
     }
+
+    /** 모두 내린다 (우분투를 갈아 끼울 때) */
+    void stopAll() { Set.copyOf(live.keySet()).forEach(this::stop); }
 }

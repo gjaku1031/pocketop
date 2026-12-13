@@ -1,8 +1,9 @@
 package io.github.gjaku1031.pocketop.extension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -23,13 +24,14 @@ class ActionsTest {
         final List<String> log = new ArrayList<>();
         /** 떠 있는 것: 실행 표시 → 끝난 소식을 받을 곳 */
         final Map<String, IntConsumer> up = new HashMap<>();
-        boolean ready = true, desktop, monitor, broken;
+        long turn = 1;
+        boolean desktop, monitor, broken;
         /** 띄우는 순간에 할 일 */
         Runnable onStart = () -> { };
         long now;
         int count;
 
-        @Override public boolean ready(String ext) { return ready; }
+        @Override public long turn(String ext) { return turn; }
         @Override public boolean desktopUp() { return desktop; }
         @Override public boolean monitorUp() { return monitor; }
         @Override public void start(ExtensionRun run, Actions.Screen screen, Map<String, String> more, IntConsumer ended) throws IOException {
@@ -106,24 +108,36 @@ class ActionsTest {
     }
 
     @Test void 확장을_쓸_수_없는_동안에는_띄우지_않는다() {
-        phone.ready = false;
+        phone.turn = 0;
         actions.press(GUEST, () -> told.add("실패"));
         actions.monitor(MONITOR, told::add);
         actions.terminal(GUEST, pb -> assertNull(pb));
         phone.pass(0);
         assertEquals(List.of(), phone.log);
-        assertEquals(List.of("실패", Actions.NEVER), told);
-        phone.ready = true;
-        actions.terminal(GUEST, pb -> { assertNotNull(pb); told.add("명령"); });
+        assertEquals(List.of("실패", Actions.HELD), told);
+    }
+
+    @Test void 폰_터미널을_여는_사이에_확장을_내렸으면_연_쪽이_안다() {
+        List<Actions.Terminal> got = new ArrayList<>();
+        actions.terminal(GUEST, got::add);
         phone.pass(0);
-        assertEquals("명령", told.get(2));
+        assertEquals(List.of(GUEST.mark()), got.get(0).command().command());
+        assertFalse(got.get(0).held().getAsBoolean());
+        phone.turn = 0;
+        assertTrue(got.get(0).held().getAsBoolean());
+        phone.turn = 2;
+        assertTrue(got.get(0).held().getAsBoolean(), "내렸다가 벌써 놓았어도 명령은 옛 판의 것이다");
     }
 
     @Test void 띄우는_사이에_확장을_내리기_시작했으면_도로_내린다() {
-        phone.onStart = () -> phone.ready = false;
-        actions.press(GUEST, () -> { });
-        phone.pass(0);
-        assertEquals(List.of("start tile-guest:a.b/x NONE", "TERM tile-guest:a.b/x"), phone.log);
+        for (long then : new long[] {0, 5}) {   // 5: 내렸다가 벌써 놓았다
+            phone.turn = 1;
+            phone.onStart = () -> phone.turn = then;
+            actions.press(GUEST, () -> { });
+            phone.pass(0);
+            assertEquals(List.of("start tile-guest:a.b/x NONE", "TERM tile-guest:a.b/x"), phone.log);
+            phone.log.clear();
+        }
     }
 
     // ================= 모니터 =================
@@ -165,6 +179,20 @@ class ActionsTest {
         phone.pass(Actions.APPLY_MS + 1_000);
         assertEquals(List.of("start setting-apply:a.b/x NONE {POCKETOP_VALUE=1}", "TERM setting-apply:a.b/x"), phone.log);
         assertEquals(List.of(143), told);
+    }
+
+    @Test void 우리가_내린_것은_소식이_늦게_와도_프로그램의_실패와_다르다() {
+        for (int code : new int[] {143, 0}) {   // 0: TERM 을 받고 스스로 잘 끝내는 프로그램
+            actions.apply(APPLY, "1", told::add);
+            phone.pass(0);
+            phone.turn++;   // 내렸고, 소식이 오기 전에 벌써 놓았다
+            phone.end(APPLY, code);
+        }
+        assertEquals(List.of(Actions.HELD, Actions.HELD), told);
+        phone.broken = true;
+        actions.apply(APPLY, "1", told::add);
+        phone.pass(0);
+        assertEquals(Actions.NEVER, told.get(2), "띄우지 못한 것은 내린 것이 아니다: 곧바로 다시 해도 같다");
     }
 
     @Test void 앞_apply_의_제한_시간이_뒤_것을_내리지_않는다() {

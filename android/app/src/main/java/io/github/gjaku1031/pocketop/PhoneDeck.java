@@ -289,10 +289,11 @@ class PhoneDeck implements TileGrid.Listener {
             @Override public void background(ExtensionRun run, Runnable failed) { actions.press(run, () -> h.post(failed)); }
             @Override public void terminal(ExtensionRun run, Runnable failed) {
                 // 명령을 짓는 데 게스트의 파일을 읽는다: 메인 스레드에서 하지 않는다
-                actions.terminal(run, pb -> h.post(() -> {
+                actions.terminal(run, t -> h.post(() -> {
                     if (act.isDestroyed()) return;
-                    if (pb == null && !session.commands.running().contains(run)) failed.run();
-                    else act.phoneTerminal.open(run, () -> act.newCommandTerminal(pb));
+                    if (t == null && !session.commands.running().contains(run)) { failed.run(); return; }
+                    act.phoneTerminal.open(run, () -> act.newCommandTerminal(t.command()));
+                    if (t != null && t.held().getAsBoolean()) { session.commands.stop(run); failed.run(); }   // 여는 사이에 확장을 올리거나 지우기 시작했다
                 }));
             }
             @Override public void monitor(ExtensionRun run, String label) {

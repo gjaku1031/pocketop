@@ -51,6 +51,7 @@ final class Records {
      */
     record Entry(String id, String version, String state, String origin, String digest, String dir, String ubuntu, boolean auto, List<Depend> depends, List<String> conflicts, List<Program> programs) {
         boolean installed() { return state.equals("installed") || onPhone(); }
+        boolean removing() { return state.equals("removing"); }
         /** 우분투 없이 폰의 묶음에서 쓴다 ({@link PhoneRecords#alone}). 엔진은 모르는 state 다. 게스트의 명령은 돌지 않는다 */
         boolean onPhone() { return state.equals(PHONE); }
         /** 묶음의 파일이 있는 폴더 (폰의 경로) */

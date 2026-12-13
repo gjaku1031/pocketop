@@ -80,7 +80,7 @@ public final class ExtensionSettings {
     }
 
     /**
-     * 사람이 값을 바꿨다: 저장하고, apply 가 있으면 돌린다. 받을 수 없는 값이거나 그새 지워진 항목이면 아무 일도 없다
+     * 사람이 값을 바꿨다: 저장하고, apply 가 있으면 돌린다. 받을 수 없는 값이거나 지웠거나 지우는 중인 확장이면 아무 일도 없다
      *
      * @param to 지금 값 → 새 값. 화면에 보이던 값에서 셈하면 ＋ 를 잇달아 누를 때 한 칸을 잃는다
      */
@@ -107,7 +107,7 @@ public final class ExtensionSettings {
 
     private synchronized boolean write(String ext, String id, UnaryOperator<Object> to, boolean person) throws IOException {
         ExtensionSetting s = find(ext, id);
-        if (s == null || !s.valued()) return false;
+        if (s == null || !s.valued() || declared.gone(ext)) return false;   // 지운 설정 폴더를 다시 만들지 않는다
         Object value = to.apply(store.read(ext, items(ext)).get(id));
         if (!s.valid(value)) return false;
         store.write(ext, items(ext), id, value);
@@ -181,9 +181,9 @@ public final class ExtensionSettings {
         boolean again, done;
         ExtensionSetting s;
         synchronized (this) {
-            again = running.remove(key);
-            // 도는 사이에 확장을 올리거나 우분투를 끄느라 내린 것은 실패가 아니다: 남겨 두면 다시 쓸 수 있을 때 돈다
-            done = !again && (code == 0 || code != Actions.NEVER && port.ready(ext));
+            // 도는 사이에 확장을 올리거나 우분투를 끄느라 내린 것은 실패가 아니다. 벌써 다시 쓸 수 있으면 지금 돌고, 아니면 그때 돈다
+            again = running.remove(key) || code == Actions.HELD;
+            done = !again && code != Actions.NEVER;
             if (done) pend(key, false);
             s = find(ext, id);
         }

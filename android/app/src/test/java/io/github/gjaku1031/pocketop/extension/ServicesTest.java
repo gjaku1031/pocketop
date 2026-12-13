@@ -406,6 +406,25 @@ class ServicesTest {
         assertEquals(List.of("TERM service:aa/run", "start startup:aa/once"), phone.take());
     }
 
+    @Test void 내렸다_놓으면_차례의_번호가_달라진다() throws Exception {
+        installed("aa", List.of("run base"), List.of());
+        installed("bb", List.of("run base"), List.of());
+        assertEquals(0, services.turn("aa"), "아직 켜지 않았다");
+        services.on();
+        long aa = services.turn("aa"), bb = services.turn("bb");
+        assertTrue(aa != 0 && services.ready("aa"));
+        services.refresh();
+        assertEquals(aa, services.turn("aa"));
+        Runnable up = services.hold(List.of("aa"));
+        assertEquals(0, services.turn("aa"));
+        assertFalse(services.ready("aa"));
+        up.run();
+        assertTrue(services.turn("aa") != 0 && services.turn("aa") != aa);
+        assertEquals(bb, services.turn("bb"), "내리지 않은 것은 그대로");
+        services.holdAll().run();
+        assertTrue(services.turn("bb") != bb);
+    }
+
     // ================= 내리기 =================
     @Test void 낳은_것까지_TERM_하고_남으면_KILL_한다() {
         installed("aa", List.of("run base"), List.of());

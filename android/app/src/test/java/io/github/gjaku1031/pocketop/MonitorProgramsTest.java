@@ -96,15 +96,13 @@ class MonitorProgramsTest {
         assertEquals(GAME, programs.front(), "나가기 전까지 앞은 그대로다");
     }
 
-    @Test void 확장을_지우거나_올릴_때_그_확장의_것만_내린다() {
+    @Test void 모두_내리면_끝을_한_번씩만_알리고_앞인_것이_없다() {
         programs.open(TERM, "터미널");
         programs.open(OTHER, "터미널");
         log.clear();
-        programs.stop("org.example.a");
+        programs.stopAll();
         ends.get(TERM).accept(143);
-        assertEquals(List.of("stop " + TERM.mark(), "ended " + TERM.mark()), log, "내린 것의 끝은 한 번만 알린다");
-        assertEquals(OTHER, programs.front());
-        programs.stop(null);
+        assertEquals(List.of("stop " + TERM.mark(), "ended " + TERM.mark(), "stop " + OTHER.mark(), "ended " + OTHER.mark()), log);
         assertTrue(programs.isEmpty());
         assertNull(programs.front());
     }

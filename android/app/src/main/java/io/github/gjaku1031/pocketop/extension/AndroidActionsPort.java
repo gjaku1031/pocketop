@@ -29,7 +29,7 @@ public final class AndroidActionsPort implements Actions.Port {
 
     public static Actions actions(Context app, Services services) { return new Actions(new AndroidActionsPort(app, services)); }
 
-    @Override public boolean ready(String ext) { return services.ready(ext); }
+    @Override public long turn(String ext) { return services.turn(ext); }
     @Override public boolean desktopUp() { return GuiService.desktopListening(); }
     @Override public boolean monitorUp() { return GuiService.monitorListening(); }
 

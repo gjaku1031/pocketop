@@ -259,8 +259,8 @@ final class Session {
     void stopGuest() {
         guestStopped = true;
         if (local != null) local.finish();
-        commands.stop(null);   // 다시 띄우지 않는다: 사람이 타일을 다시 누른다
-        apps.stopPrograms(null);
+        commands.stopAll();   // 다시 띄우지 않는다: 사람이 타일을 다시 누른다
+        apps.stopPrograms();
         Log.i(TAG, "게스트 멈춤: 로컬 터미널");
     }
 

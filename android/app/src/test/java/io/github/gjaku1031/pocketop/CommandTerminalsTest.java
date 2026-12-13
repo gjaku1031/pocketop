@@ -61,14 +61,17 @@ class CommandTerminalsTest {
         assertEquals(List.of("a.b/top 실패", "a.b/one"), told);
     }
 
-    @Test void 확장을_지우거나_올릴_때_그_확장의_것만_내린다() {
+    @Test void 하나나_모두를_내린다() {
         Terminal a = open("a.b/top");
+        open("a.b/ssh");
         open("a.bc/top");
-        terminals.stop("a.b");
-        assertEquals(Set.of("a.bc/top"), running());
+        terminals.stop(run("a.b/top"));
+        terminals.stop(run("a.b/top"));
+        assertEquals(Set.of("a.b/ssh", "a.bc/top"), running());
         a.listener.onSessionEnded(-1);
         assertEquals(List.of("a.b/top"), told, "내린 것의 끝은 한 번만 알린다");
-        terminals.stop(null);
+        terminals.stopAll();
         assertEquals(Set.of(), running());
+        assertEquals(3, told.size());
     }
 }

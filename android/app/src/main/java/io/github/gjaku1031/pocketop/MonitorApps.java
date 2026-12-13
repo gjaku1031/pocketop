@@ -147,8 +147,8 @@ final class MonitorApps {
         settle();
     }
 
-    /** 그 확장의 프로그램을 내린다 (지우거나 올릴 때). ext 가 null 이면 모두 */
-    void stopPrograms(String ext) { programs.stop(ext); }
+    /** 확장의 프로그램을 모두 내린다 */
+    void stopPrograms() { programs.stopAll(); }
 
     /** 붙은 화면이 듣는다. {@link #detach} 하면 끊긴다 */
     void onProgramFailed(java.util.function.Consumer<io.github.gjaku1031.pocketop.extension.ExtensionRun> r) { failed = r; }
@@ -240,7 +240,7 @@ final class MonitorApps {
      */
     void hold(int why, Integer hint) {
         setHold(why, hint);
-        if (why != MonitorNotice.QUIT) programs.stop(null);
+        if (why != MonitorNotice.QUIT) programs.stopAll();
         if (desktop != null) desktop.down();
         if (screen != null) screen.applyFront();
         if (desktop != null && programs.isEmpty()) desktop.quit();

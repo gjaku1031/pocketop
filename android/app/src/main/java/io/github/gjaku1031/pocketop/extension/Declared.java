@@ -53,6 +53,15 @@ public final class Declared {
     /** 마지막으로 읽은 것, id 의 차례 */
     List<Item> now() { return now; }
 
+    /**
+     * 그 확장을 지웠거나 지우는 중인가. {@link #now} 는 그 일이 끝나야 달라지므로 기록을 바로 읽는다 (메인 스레드에서 부르지 않는다).
+     * 엔진은 지운다고 먼저 적고 설정과 데이터는 맨 나중에 지운다 (ext_engine.py 의 remove_one): 아니라고 답한 바로 뒤에 쓴 것은 함께 지워진다
+     */
+    boolean gone(String id) {
+        Records.Entry e = port.records().get(id);
+        return e == null || e.removing();
+    }
+
     /** 목록이 달라지면 부른다. 읽은 스레드에서 부르므로 화면의 일은 메인으로 넘긴다 */
     public void addObserver(Runnable r) { observers.add(r); }
     public void removeObserver(Runnable r) { observers.remove(r); }

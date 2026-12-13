@@ -171,6 +171,40 @@ class ExtensionSettingsTest {
         assertEquals("", settings.get(EXT, "picture"));
     }
 
+    /** 엔진이 지우는 중이라고 적어 두었다. Services 가 놓을 때까지 목록은 그대로다 */
+    private void removing() {
+        Records.Entry e = records.get(EXT);
+        records.put(EXT, new Records.Entry(EXT, e.version(), "removing", e.origin(), null, e.dir(), "base", false, List.of(), List.of(), List.of()));
+        ready = false;
+    }
+
+    @Test void 지우는_동안이나_지운_뒤에는_값을_쓰지_않는다() throws Exception {
+        removing();
+        for (int i = 0; i < 2; i++) {
+            assertEquals(4, settings.now().size(), "아직 놓지 않아 줄은 보인다");
+            change("hide", true);
+            change("height", 8L);
+            assertFalse(settings.set(EXT, "height", "8"));
+            assertEquals(i == 0, Files.exists(file()), "지운 설정 폴더를 다시 만들지 않는다");
+            Files.deleteIfExists(file());   // 엔진이 '같이 지우기' 로 지웠다
+            Files.deleteIfExists(file().getParent());
+            records.remove(EXT);
+        }
+        assertEquals(Set.of(), pending);
+        assertEquals(List.of(), applied);
+    }
+
+    @Test void 올리는_동안_바꾼_값은_남고_끝나면_돈다() throws Exception {
+        Records.Entry e = records.get(EXT);
+        records.put(EXT, new Records.Entry(EXT, e.version(), "updating", e.origin(), null, e.dir(), "base", false, List.of(), List.of(), List.of()));
+        ready = false;
+        change("height", 8L);
+        ready = true;
+        install("1.1.0", List.of(number(5, 9)));
+        assertEquals(8L, value("height"));
+        assertEquals(List.of("setting-apply:" + EXT + "/height=8"), applied);
+    }
+
     @Test void 업데이트로_범위가_바뀌면_맞지_않는_값은_기본값이_된다() throws Exception {
         change("height", 9L);
         end("height", 0);
@@ -226,8 +260,9 @@ class ExtensionSettingsTest {
     @Test void 도는_사이에_내려지거나_앱이_죽으면_다시_돈다() throws Exception {
         change("height", 8L);
         ready = false;
-        end("height", 143);   // 확장을 올리느라 내렸다
+        end("height", Actions.HELD);   // 확장을 올리느라 내렸다
         assertEquals(List.of(), failed);
+        assertEquals(1, applied.size());
         ready = true;
         settled();
         assertEquals(2, applied.size());
@@ -236,6 +271,26 @@ class ExtensionSettingsTest {
         assertEquals(3, applied.size());
         end("height", 0);
         assertEquals(Set.of(), pending);
+    }
+
+    @Test void 내린_소식이_놓은_뒤에_오면_그때_바로_다시_돈다() throws Exception {
+        change("height", 8L);
+        settled();   // 올리기가 소식보다 먼저 끝났다
+        assertEquals(1, applied.size(), "아직 도는 줄 안다");
+        end("height", Actions.HELD);
+        assertEquals(List.of(), failed);
+        assertEquals(2, applied.size());
+        end("height", 0);
+        assertEquals(Set.of(), pending);
+    }
+
+    @Test void 띄우지_못했으면_남겨_두고_다음에_한다() throws Exception {
+        change("height", 8L);
+        end("height", Actions.NEVER);
+        assertEquals(1, applied.size(), "곧바로 다시 하면 끝없이 돈다");
+        assertEquals(List.of(), failed);
+        settled();
+        assertEquals(2, applied.size());
     }
 
     @Test void 지운_확장의_미룬_것은_잊는다() throws Exception {

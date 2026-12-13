@@ -5,6 +5,7 @@ import android.util.Log;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
@@ -24,16 +25,16 @@ public final class Actions {
     static final long APPLY_MS = 30_000;
     /** 모니터에 컴포지터가 뜨기를 기다리는 상한과 그동안 다시 보는 간격. 모니터가 있으면 1초 안에 뜬다 */
     static final long SCREEN_MS = 10_000, LOOK_MS = 200;
-    /** 띄우지 못했을 때 프로그램의 끝 코드 대신 주는 것 */
-    static final int NEVER = -1;
+    /** 프로그램의 끝 코드 대신 주는 것: 띄우지 못했다, 확장을 내려 두었거나 도는 사이에 내렸다 ({@link Services#hold}) */
+    static final int NEVER = -1, HELD = -2;
 
     /** 프로그램이 창을 열 곳 */
     enum Screen { NONE, /** 떠 있는 데스크탑 */ DESKTOP, /** 데스크탑 없이 모니터 전체 */ MONITOR }
 
     /** 폰의 것 (운영은 {@link AndroidActionsPort}, 시험은 가짜) */
     interface Port extends MarkedProcesses.Phone {
-        /** 그 확장의 명령을 띄워도 되나 ({@link Services#ready}) */
-        boolean ready(String ext);
+        /** 그 확장의 명령을 띄워도 되는 차례. 띄울 수 없으면 0 ({@link Services#turn}) */
+        long turn(String ext);
         boolean desktopUp();
         /** 모니터의 컴포지터가 받는다 */
         boolean monitorUp();
@@ -64,7 +65,7 @@ public final class Actions {
         });
     }
 
-    /** 모니터를 채우는 프로그램으로 띄운다. 모니터의 컴포지터가 뜨기를 기다린다. 끝나면 (띄우지 못했으면 {@link #NEVER}) ended */
+    /** 모니터를 채우는 프로그램으로 띄운다. 모니터의 컴포지터가 뜨기를 기다린다. 끝나면 ended */
     public void monitor(ExtensionRun run, IntConsumer ended) {
         port.post(0, () -> {
             waiting.put(run, ended);
@@ -74,7 +75,7 @@ public final class Actions {
 
     private void monitor(ExtensionRun run, long until, IntConsumer ended) {
         if (waiting.get(run) != ended) return;   // 그새 내렸다: 내린 쪽은 끝난 소식을 기다리지 않는다
-        boolean missing = port.ready(run.ext()) && !port.monitorUp();
+        boolean missing = port.turn(run.ext()) != 0 && !port.monitorUp();
         if (missing && port.now() < until) {
             port.post(LOOK_MS, () -> monitor(run, until, ended));
             return;
@@ -88,16 +89,24 @@ public final class Actions {
         }
     }
 
-    /** 폰 터미널에 이을 명령. 지금 띄울 수 없으면 null 을 준다 */
-    public void terminal(ExtensionRun run, Consumer<ProcessBuilder> then) {
+    /**
+     * 폰 터미널에 이을 명령.
+     *
+     * @param held 지은 뒤에 그 확장을 내렸나. 띄우는 쪽이 띄운 바로 뒤에 묻고, 그렇다면 닫는다: 내리는 쪽이 훑을 때는 아직 없었다
+     */
+    public record Terminal(ProcessBuilder command, BooleanSupplier held) { }
+
+    /** 지금 띄울 수 없으면 null 을 준다 */
+    public void terminal(ExtensionRun run, Consumer<Terminal> then) {
         port.post(0, () -> {
-            ProcessBuilder pb = null;
+            Terminal t = null;
+            long turn = port.turn(run.ext());
             try {
-                if (port.ready(run.ext())) pb = port.terminal(run);
+                if (turn != 0) t = new Terminal(port.terminal(run), () -> port.turn(run.ext()) != turn);
             } catch (IOException e) {
                 Log.w(TAG, "명령을 짓지 못함: " + run.mark(), e);
             }
-            then.accept(pb);
+            then.accept(t);
         });
     }
 
@@ -113,16 +122,21 @@ public final class Actions {
     private void end(ExtensionRun run) { MarkedProcesses.end(port, run.mark()::equals); }
 
     private void start(ExtensionRun run, Screen screen, Map<String, String> more, IntConsumer ended) {
-        IntConsumer told = code -> port.post(0, () -> ended.accept(code));
-        if (!port.ready(run.ext())) {
+        long turn = port.turn(run.ext());
+        // 내린 프로그램의 끝 코드는 그 프로그램의 것이 아니다 (TERM 을 받고 0 으로 끝나는 것도 있다)
+        IntConsumer told = code -> {
+            int end = code != NEVER && port.turn(run.ext()) != turn ? HELD : code;
+            port.post(0, () -> ended.accept(end));
+        };
+        if (turn == 0) {
             Log.i(TAG, "지금은 띄우지 않음: " + run.mark());
-            told.accept(NEVER);
+            told.accept(HELD);
             return;
         }
         try {
             port.start(run, screen, more, told);
             Log.i(TAG, "띄움: " + run.mark());
-            if (!port.ready(run.ext())) end(run);   // 띄우는 사이에 확장을 올리거나 지우기 시작했다: 그쪽이 내릴 때는 아직 없었다
+            if (port.turn(run.ext()) != turn) end(run);   // 띄우는 사이에 확장을 올리거나 지우기 시작했다: 그쪽이 내릴 때는 아직 없었다
         } catch (IOException e) {
             Log.w(TAG, "띄우지 못함: " + run.mark(), e);
             told.accept(NEVER);
@@ -130,7 +144,7 @@ public final class Actions {
     }
 
     // ================= 설정값 (규격 3.8) =================
-    /** 바뀐 값을 준다. 끝나면 끝 코드, 띄우지 못했으면 {@link #NEVER}. 30초를 넘기면 내린다. 겹치지 않게 부르는 것은 {@link ExtensionSettings} 의 몫이다 */
+    /** 바뀐 값을 준다. 끝나면 끝 코드나 {@link #NEVER}, {@link #HELD}. 30초를 넘기면 내린다. 겹치지 않게 부르는 것은 {@link ExtensionSettings} 의 몫이다 */
     void apply(ExtensionRun run, String value, IntConsumer ended) {
         boolean[] done = {false};
         port.post(0, () -> start(run, port.desktopUp() ? Screen.DESKTOP : Screen.NONE, Map.of("POCKETOP_VALUE", value), code -> {
