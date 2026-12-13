@@ -60,6 +60,9 @@ same() {
   else echo "FAIL $1 (< 짧은 이름, > 긴 이름)"; diff "$t/short" "$t/long" | sed 's/^/     | /' || true; fail=1; fi
 }
 same "긴 이름도 짧은 이름과 같은 결과"
+mkdir "$t/d"; "$root/usr/bin/long-sock-test" same "$t/d" s > "$t/bare" 2>&1 || true
+if cmp -s "$t/bare" "$t/long"; then echo "ok   훅 없이 돌린 것과도 같은 결과"
+else echo "FAIL 훅 없이 돌린 것과도 같은 결과 (< 훅 없음, > 훅)"; diff "$t/bare" "$t/long" | sed 's/^/     | /' || true; fail=1; fi
 before=("$t/android-filter"); same "안드로이드 앱의 seccomp 필터 아래에서도"; before=()
 left=$(find "$root/tmp" -mindepth 1 ! -name .ctx_sock_lock)
 if [ -z "$left" ]; then echo "ok   끝나면 /tmp 에 남는 것이 없다"; else echo "FAIL /tmp 에 남은 것: $left"; fail=1; fi

@@ -41,6 +41,22 @@ static int do_connect(int type, const char *path) {
     saved = errno; close(fd); errno = saved;
     return ret;
 }
+// how: 0 sendto, 1 sendmsg, 2 sendmsg 에 보낸 쪽의 신원도 (훅이 다른 까닭으로 고쳐 쓰는 메시지와 겹친다)
+static int send_to(int fd, const char *path, int how) {
+    struct sockaddr_un a = name_of(path);
+    if (how == 0) return (int)sendto(fd, "hi", 2, 0, (struct sockaddr *)&a, sizeof(a));
+    char ctrl[CMSG_SPACE(sizeof(struct ucred))] __attribute__((aligned(8))) = {0};
+    struct iovec iov = { "hey", 3 };
+    struct msghdr m = { .msg_name = &a, .msg_namelen = sizeof(a), .msg_iov = &iov, .msg_iovlen = 1 };
+    if (how == 2) {
+        m.msg_control = ctrl; m.msg_controllen = sizeof(ctrl);
+        struct cmsghdr *c = CMSG_FIRSTHDR(&m);
+        c->cmsg_level = SOL_SOCKET; c->cmsg_type = SCM_CREDENTIALS; c->cmsg_len = CMSG_LEN(sizeof(struct ucred));
+        struct ucred me = { getpid(), getuid(), getgid() };
+        memcpy(CMSG_DATA(c), &me, sizeof(me));
+    }
+    return (int)sendmsg(fd, &m, 0);
+}
 static int serve(const char *path) { // 묶고 듣는다. 실패하면 -1
     int fd = sock(SOCK_STREAM), saved;
     if (do_bind(fd, path) == 0 && listen(fd, 64) == 0) return fd;
@@ -169,6 +185,33 @@ static int same(const char *dir, const char *base) {
     printf("묶기: %s, 붙기: %s\n", err(do_bind(fd, path)), err(do_connect(SOCK_DGRAM, path)));
     close(fd);
     printf("닫은 뒤 붙기: %s, 지우기: %s\n", err(do_connect(SOCK_DGRAM, path)), err(unlink(path)));
+
+    printf("# 붙지 않고 보내기 (sendto, sendmsg) 와 받은 주소로 답하기\n");
+    printf("없는 곳에: %s, %s\n", err(send_to(sock(SOCK_DGRAM), path, 0)), err(send_to(sock(SOCK_DGRAM), path, 1)));
+    fd = sock(SOCK_DGRAM); fd2 = sock(SOCK_DGRAM);
+    int on = 1; setsockopt(fd, SOL_SOCKET, SO_PASSCRED, &on, sizeof(on));
+    printf("묶기: %s, %s\n", err(do_bind(fd, path)), err(do_bind(fd2, other)));
+    for (int how = 0; how < 3; how++) {
+        char got[8] = ""; struct sockaddr_un from = {0}; len = sizeof(from);
+        printf("보내기 %d: %s", how, err(send_to(fd2, path, how)));
+        printf(", 받기: %s", err((int)recvfrom(fd, got, sizeof(got) - 1, MSG_DONTWAIT, (struct sockaddr *)&from, &len)));
+        printf(" '%s', 답하기: %s", got, err((int)sendto(fd, "re", 2, 0, (struct sockaddr *)&from, len)));
+        printf(", 답 받기: %s\n", err((int)recv(fd2, got, sizeof(got), MSG_DONTWAIT)));
+    }
+    int before = dup(fd); close(before);
+    for (int i = 0; i < 50; i++) { send_to(fd2, path, i % 3); recv(fd, &on, sizeof(on), MSG_DONTWAIT); }
+    int after = dup(fd); close(after);
+    printf("열어 둔 파일이 늘지 않음: %s\n", before == after ? "예" : "아니오");
+    close(fd);
+    printf("닫은 뒤: %s, %s\n", err(send_to(fd2, path, 0)), err(send_to(fd2, path, 1)));
+    char link_name[300]; snprintf(link_name, sizeof(link_name), "%s/l", dir);
+    unlink(path); fd = sock(SOCK_DGRAM); do_bind(fd, path);
+    printf("링크로: %s, %s\n", err(symlink(path, link_name)), err(send_to(fd2, link_name, 0)));
+    struct sockaddr_un hidden = { .sun_family = AF_UNIX }; // 이름이 \0 으로 시작하는 소켓은 그대로
+    snprintf(hidden.sun_path + 1, sizeof(hidden.sun_path) - 1, "deck-166-%d", (int)getpid());
+    int fd3 = sock(SOCK_DGRAM); bind(fd3, (struct sockaddr *)&hidden, sizeof(hidden));
+    printf("파일이 아닌 이름으로: %s\n", err((int)sendto(fd2, "x", 1, 0, (struct sockaddr *)&hidden, sizeof(hidden))));
+    close(fd); close(fd2); close(fd3); unlink(link_name); unlink(path); unlink(other);
     show_dir(dir);
     return 0;
 }

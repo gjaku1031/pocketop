@@ -1,0 +1,201 @@
+Deck: 상류에 없는 Pocketop 의 고침 (pocketop#166). 정적 Go 프로그램에 넣는 코드(gosys.c)의 유닉스 소켓.
+- 긴 이름의 서버가 강제로 죽으면 해시한 이름에 소켓이 남아 다시 묶지 못했다: 쥔 프로세스가 없으면 치우고 묶는다. 훅과 같은 잠금을 쓴다.
+- sendto·sendmsg 의 받는 쪽이 유닉스 소켓의 경로일 때도 게스트 경로로 본다.
+상류가 gosys.c 를 바꾸면 GOSYS_VERSION 이 상류의 것보다 크게 맞춘다. 시험은 test/gosys-sock-test.sh.
+
+--- a/tools/nativeguest/gosys/gosys.c
++++ b/tools/nativeguest/gosys/gosys.c
+@@ -12,6 +12,12 @@
+ // the program the paths it expects from getcwd and /proc/self/exe, and starts Ubuntu programs
+ // through the rootfs's dynamic linker and env, which then go through the hook.
+ 
++// Deck (pocketop#166): 작게 컴파일한다. 이 코드는 프로그램 파일의 빈칸에 들어가므로, 상류의 것(9216바이트)보다 커지면 빈칸이 모자라
++// 고치지 못하는 Go 프로그램이 생긴다 (ddnatv-hook.c 가 빌드 때 크기를 본다).
++// 스택은 고루틴의 것이다. Go 가 남겨 두는 800바이트에서 Syscall6 까지 많아야 256바이트를 쓰고(go1.26 의 -debugnosplit), 이 코드는
++// 256바이트를 쓴다(상류는 224). 큰 것은 스택이 아니라 슬롯에 둔다
++#pragma GCC optimize("Os")
++
+ #include "gosys_abi.h"
+ 
+ typedef int64_t i64;
+@@ -41,6 +47,7 @@
+     NR_SETREUID = 145, NR_SETUID = 146, NR_SETRESUID = 147, NR_GETRESUID = 148, NR_SETRESGID = 149,
+     NR_GETRESGID = 150, NR_SETGROUPS = 159, NR_GETUID = 174, NR_GETEUID = 175, NR_GETGID = 176,
+     NR_GETEGID = 177,
++    NR_FCNTL = 25, NR_CLOSE = 57, NR_NANOSLEEP = 101, NR_SOCKET = 198, NR_SENDTO = 206, NR_SENDMSG = 211, // Deck: pocketop#166
+ };
+ 
+ __attribute__((section(".hdr"), used))
+@@ -277,16 +284,65 @@
+     }
+ }
+ 
+-// bind() and connect() of a Unix socket with a path: mapped like hook/setup.c does, and hashed
++// Deck (pocketop#166): 해시한 이름에 묶기. 강제로 죽은 서버가 남긴 소켓이면 치우고 다시 묶는다. 프로그램은 제 이름만 알아 스스로
++// 지우지 못한다. 잠금과 죽었는지 보는 법은 훅과 같다 (hook/deck/long-sock.c): 훅이 실린 프로그램도 같은 이름에 묶기 때문이다.
++// full 은 제 이름의 진짜 경로, room 은 쓸 수 있는 빈자리 (SLOT_ENV)
++static __attribute__((noinline)) i64 bind_hashed(const struct gosys_hdr *h, i64 fd, const char *sun, i64 sun_len, const char *full, u64 hash, char *room) {
++    // 제 이름에 파일이 있으면 (훅이 실린 프로그램의 소켓은 거기 있다) 커널의 답과 같다
++    if (sc(NR_NEWFSTATAT, AT_FDCWD, (i64)full, (i64)room, 0x100 /* AT_SYMLINK_NOFOLLOW */, 0, 0) == 0) return -98; // EADDRINUSE
++    u64 n = h->root_len;
++    mcopy(room, h->root, n);
++    mcopy(room + n, "/tmp/.ctx_sock_lock", 20);
++    i64 lock = sc(NR_OPENAT, AT_FDCWD, (i64)room, 02100102 /* O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC */, 0600, 0, 0);
++    struct flock { u16 type, whence; i64 start, len; int pid; } *fl = (struct flock *)(room + 1024);
++    i64 *wait = (i64 *)(room + 1088);
++    fl->type = 1; // F_WRLCK
++    fl->whence = 0;
++    fl->start = (i64)(hash >> 2);
++    fl->len = 1;
++    fl->pid = 0;
++    wait[0] = 0;
++    wait[1] = 1000000; // 1ms
++    i64 r = lock;
++    for (int i = 0; lock >= 0 && i < 1000; i++) {
++        r = sc(NR_FCNTL, lock, 37 /* F_OFD_SETLK */, (i64)fl, 0, 0, 0);
++        if (r != -11 /* EAGAIN */) break;
++        sc(NR_NANOSLEEP, (i64)wait, 0, 0, 0, 0, 0);
++    }
++    if (r == -11) { // 다른 프로세스가 놓지 않는다: 훅과 같은 답
++        sc(NR_CLOSE, lock, 0, 0, 0, 0, 0);
++        return -98;
++    }
++    int locked = r >= 0;
++    r = sc(NR_BIND, fd, (i64)sun, sun_len, 0, 0, 0);
++    if (r == -98 && locked) {
++        i64 probe = sc(NR_SOCKET, 1 /* AF_UNIX */, 02000002 /* SOCK_DGRAM | SOCK_CLOEXEC */, 0, 0, 0, 0);
++        i64 dead = sc(NR_CONNECT, probe, (i64)sun, sun_len, 0, 0, 0);
++        sc(NR_CLOSE, probe, 0, 0, 0, 0, 0);
++        // ECONNREFUSED: 쥔 프로세스가 없다. ENOENT: 훅이 둔 링크인데 제 이름의 파일은 지워졌다
++        if (dead == -111 || dead == -2) {
++            sc(NR_UNLINKAT, AT_FDCWD, (i64)(sun + 2), 0, 0, 0, 0);
++            r = sc(NR_BIND, fd, (i64)sun, sun_len, 0, 0, 0);
++        }
++    }
++    if (lock >= 0) {
++        fl->type = 2; // F_UNLCK: 그 사이 생긴 자식이 fd 를 물려받았어도 풀리게
++        sc(NR_FCNTL, lock, 37, (i64)fl, 0, 0, 0);
++        sc(NR_CLOSE, lock, 0, 0, 0, 0, 0);
++    }
++    return r;
++}
++
++// The address of a Unix socket with a path: mapped like hook/setup.c does, and hashed
+ // into /tmp when it does not fit the 108 bytes of sun_path (the same name, so a Go server and a
+-// program using the C library find each other)
+-static i64 with_sockaddr(const struct gosys_hdr *h, u32 *held, i64 nr, i64 a0, i64 a1, i64 a2) {
+-    const unsigned char *sa = (const unsigned char *)a1;
+-    if (!sa || a2 < 4 || a2 > 128 || sa[0] != 1 /* AF_UNIX */ || sa[1] != 0 || sa[2] != '/')
+-        return sc(nr, a0, a1, a2, 0, 0, 0);
++// program using the C library find each other).
++// Deck (pocketop#166): bind·connect 만이 아니라 sendto(a[4])·sendmsg(msghdr 의 첫 칸)도. at 은 주소의 자리, 그다음이 길이
++static __attribute__((noinline)) i64 with_sockaddr(const struct gosys_hdr *h, u32 *held, i64 nr, i64 *a, i64 *at) {
++    const unsigned char *sa = (const unsigned char *)at[0];
++    u64 len = (u32)at[1];
+     char *slot = take_slot(h, held);
+     char *orig = slot + SLOT_PATH_A;
+-    u64 max = (u64)a2 - 2;
++    u64 max = len - 2;
+     if (max > 108) max = 108;
+     mcopy(orig, (const char *)sa + 2, max);
+     orig[max] = '\0';
+@@ -295,22 +351,34 @@
+     char *out = slot + SLOT_ARGV;
+     out[0] = 1;
+     out[1] = 0;
++    u64 n = h->root_len;
++    u64 hash = 14695981039346656037ULL;
+     if (rl < 108) {
+         mcopy(out + 2, rw, rl + 1);
+-        return sc(nr, a0, (i64)out, (i64)(2 + rl + 1), 0, 0, 0);
+-    }
+-    u64 hash = 14695981039346656037ULL;
+-    for (const char *p = rw; *p; p++) {
+-        hash ^= (unsigned char)*p;
+-        hash *= 1099511628211ULL;
+-    }
+-    u64 n = h->root_len;
+-    if (n + 5 + 11 + 16 + 1 > 108) return sc(nr, a0, a1, a2, 0, 0, 0);
+-    mcopy(out + 2, h->root, n);
+-    mcopy(out + 2 + n, "/tmp/.ctx_sock_", 15);
+-    put_hex16(out + 2 + n + 15, hash);
+-    out[2 + n + 15 + 16] = '\0';
+-    return sc(nr, a0, (i64)out, (i64)(2 + n + 15 + 16 + 1), 0, 0, 0);
++        at[1] = (i64)(2 + rl + 1);
++    } else {
++        for (const char *p = rw; *p; p++) {
++            hash ^= (unsigned char)*p;
++            hash *= 1099511628211ULL;
++        }
++        if (n + 5 + 11 + 16 + 1 > 108) goto call;
++        mcopy(out + 2, h->root, n);
++        mcopy(out + 2 + n, "/tmp/.ctx_sock_", 15);
++        put_hex16(out + 2 + n + 15, hash);
++        out[2 + n + 15 + 16] = '\0';
++        at[1] = (i64)(2 + n + 15 + 16 + 1);
++    }
++    at[0] = (i64)out;
++    if (nr == NR_BIND && rl >= 108) return bind_hashed(h, a[0], out, a[2], rw, hash, slot + SLOT_ENV);
++call:
++    return sc(nr, a[0], a[1], a[2], a[3], a[4], a[5]);
++}
++
++// Deck: at 이 유닉스 소켓의 절대 경로인가 (인터넷 주소를 보내는 흔한 호출은 여기서 끝난다)
++static inline int unix_path(const i64 *at) {
++    const unsigned char *sa = (const unsigned char *)at[0];
++    u32 len = (u32)at[1];
++    return sa && len >= 4 && len <= 128 && sa[0] == 1 /* AF_UNIX */ && sa[1] == 0 && sa[2] == '/';
+ }
+ 
+ // ---- Starting programs -------------------------------------------------------------------
+@@ -461,7 +529,7 @@
+     case NR_INOTIFY_ADD_WATCH: case NR_CHDIR: case NR_CHROOT: case NR_STATFS: case NR_TRUNCATE:
+     case NR_SETXATTR: case NR_LSETXATTR: case NR_GETXATTR: case NR_LGETXATTR: case NR_LISTXATTR:
+     case NR_LLISTXATTR: case NR_REMOVEXATTR: case NR_LREMOVEXATTR: case NR_RENAMEAT: case NR_RENAMEAT2:
+-    case NR_LINKAT: case NR_SYMLINKAT: case NR_GETCWD: case NR_BIND: case NR_CONNECT: case NR_EXECVE:
++    case NR_LINKAT: case NR_SYMLINKAT: case NR_GETCWD: case NR_BIND: case NR_CONNECT: case NR_SENDTO: case NR_SENDMSG: case NR_EXECVE:
+     case NR_GETUID: case NR_GETEUID: case NR_GETGID: case NR_GETEGID: case NR_GETRESUID: case NR_GETRESGID:
+     case NR_SETUID: case NR_SETGID: case NR_SETREUID: case NR_SETREGID: case NR_SETRESUID: case NR_SETRESGID:
+     case NR_SETGROUPS:
+@@ -497,8 +565,18 @@
+         if (r == 0) *(u32 *)a0 = *(u32 *)a1 = *(u32 *)a2 = 0;
+         return r;
+     }
+-    case NR_BIND: case NR_CONNECT:
+-        return with_sockaddr(h, held, nr, a0, a1, a2);
++    case NR_BIND: case NR_CONNECT: case NR_SENDTO: {
++        i64 *at = nr == NR_SENDTO ? a + 4 : a + 1;
++        return unix_path(at) ? with_sockaddr(h, held, nr, a, at) : sc(nr, a0, a1, a2, a3, a4, a5);
++    }
++    case NR_SENDMSG: {
++        const i64 *msg = (const i64 *)a1; // struct msghdr: 이름, 이름의 길이, 그 밖의 다섯
++        if (!msg || !unix_path(msg)) return sc(nr, a0, a1, a2, a3, a4, a5);
++        i64 *mod = (i64 *)(take_slot(h, held) + SLOT_ENV); // with_sockaddr 도 이 고루틴의 같은 슬롯을 쓴다
++        for (int i = 0; i < 7; i++) mod[i] = msg[i];
++        a[1] = (i64)mod;
++        return with_sockaddr(h, held, nr, a, mod);
++    }
+     case NR_EXECVE: {
+         // Counted while it is on its way: when it works it does not return (see execs_on_their_way)
+         u32 *count = execs_on_their_way(h);
+--- a/tools/nativeguest/gosys/gosys_abi.h
++++ b/tools/nativeguest/gosys/gosys_abi.h
+@@ -15,7 +15,7 @@
+ #include <stdint.h>
+ 
+ #ifndef GOSYS_VERSION
+-#define GOSYS_VERSION 4u  // raised when the code or its header changes: patched programs are patched again
++#define GOSYS_VERSION 5u /* Deck: 상류의 4 에 pocketop#166 을 더함 */  // raised when the code or its header changes: patched programs are patched again
+ #endif
+ 
+ // The scratch memory for rewritten paths: a small state area and 64 slots, in zero-filled memory the
+--- a/tools/nativeguest/ddnatv-hook.c
++++ b/tools/nativeguest/ddnatv-hook.c
+@@ -64,6 +64,7 @@
+ #include "gosys/gosys_abi.h"
+ #include "gosys/gosys_blob.h"
+ #define DDNATV_HAVE_GOSYS 1
++_Static_assert(GOSYS_BLOB_SIZE <= 9216, "Deck: larger than upstream's, some Go programs have no room for it (pocketop#166)");
+ #endif
+ #endif
+ 

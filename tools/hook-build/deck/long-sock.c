@@ -166,27 +166,61 @@ static int dsock_bind(int sockfd, const char *guest, const struct sockaddr_un *h
     return 1;
 }
 
-// connect(): 이름이 길고 제 이름에 파일이 있으면 답을 ret 에 주고 1. guest 는 링크를 따라간 이름
-static int dsock_connect(int sockfd, const char *guest, const struct sockaddr_un *hashed,
-                         int (*orig_connect)(int, const struct sockaddr *, socklen_t), int *ret) {
-    if (!orig_connect || guest[0] != '/' || !dsock_is_hashed(hashed->sun_path, strnlen(hashed->sun_path, DSOCK_SUN_MAX))) return 0;
+// 이름이 길고 제 이름에 파일이 있으면, 그 파일을 열어 to 를 /proc/self/fd/N 으로 채우고 연 fd 를 준다. 아니면 -1 (그때는 hashed 를 쓴다).
+// guest 는 링크를 따라간 이름, hashed 는 rewrite_unix_socket_path 가 바꾼 이름
+static int dsock_open(const char *guest, const char *hashed, struct sockaddr_un *to) {
+    if (guest[0] != '/' || !dsock_is_hashed(hashed, strnlen(hashed, DSOCK_SUN_MAX))) return -1;
     char buf[PATH_MAX];
     const char *full = rewrite_path(guest, buf, sizeof(buf));
-    if (strlen(full) < DSOCK_SUN_MAX) return 0;
+    if (strlen(full) < DSOCK_SUN_MAX) return -1;
     int saved = errno;
     int fd = (int)call_orig_syscall(SYS_openat, AT_FDCWD, (unsigned long)full, O_PATH | O_CLOEXEC, 0, 0, 0);
-    if (fd < 0) {
-        errno = saved;
-        return 0;
-    }
-    struct sockaddr_un to;
-    memset(&to, 0, sizeof(to));
-    to.sun_family = AF_UNIX;
-    snprintf(to.sun_path, sizeof(to.sun_path), "/proc/self/fd/%d", fd);
-    *ret = orig_connect(sockfd, (struct sockaddr *)&to, sizeof(to));
-    saved = errno;
+    errno = saved;
+    if (fd < 0) return -1;
+    memset(to, 0, sizeof(*to));
+    to->sun_family = AF_UNIX;
+    snprintf(to->sun_path, sizeof(to->sun_path), "/proc/self/fd/%d", fd);
+    return fd;
+}
+
+static void dsock_done(int fd) {
+    if (fd < 0) return;
+    int saved = errno;
     dsock_close(fd);
     errno = saved;
+}
+
+// connect(): 이름이 길고 제 이름에 파일이 있으면 답을 ret 에 주고 1
+static int dsock_connect(int sockfd, const char *guest, const struct sockaddr_un *hashed,
+                         int (*orig_connect)(int, const struct sockaddr *, socklen_t), int *ret) {
+    struct sockaddr_un to;
+    int fd = orig_connect ? dsock_open(guest, hashed->sun_path, &to) : -1;
+    if (fd < 0) return 0;
+    *ret = orig_connect(sockfd, (struct sockaddr *)&to, sizeof(to));
+    dsock_done(fd);
+    return 1;
+}
+
+// sendto()·sendmsg() 의 받는 쪽이 유닉스 소켓의 경로면 connect 와 같이 바꿔 to 에 넣고 1 (pocketop#166).
+// 상류는 이 둘의 이름을 바꾸지 않아 짧은 이름도 ENOENT 였다. 보낸 뒤 dsock_done(*fd).
+// recvfrom 이 알려 준 보낸 쪽의 이름은 rootfs 가 붙은 진짜 경로이고, rewrite_path 가 그대로 두므로 답장도 된다
+static int dsock_dest(const void *addr, socklen_t addrlen, struct sockaddr_un *to, int *fd) {
+    const struct sockaddr_un *sun = addr;
+    const size_t head = offsetof(struct sockaddr_un, sun_path);
+    if (!addr || addrlen <= head || sun->sun_family != AF_UNIX || sun->sun_path[0] == '\0') return 0;
+    char guest[DSOCK_SUN_MAX + 1], followed[PATH_MAX];
+    size_t max = addrlen - head < DSOCK_SUN_MAX ? addrlen - head : DSOCK_SUN_MAX;
+    memcpy(guest, sun->sun_path, max);
+    guest[max] = '\0';
+    const char *path = guest[0] == '/' ? follow_guest_link(guest, followed, sizeof(followed)) : guest;
+    char name[DSOCK_SUN_MAX] = "";
+    rewrite_unix_socket_path(path, name, sizeof(name));
+    *fd = dsock_open(path, name, to);
+    if (*fd < 0) {
+        memset(to, 0, sizeof(*to));
+        to->sun_family = AF_UNIX;
+        memcpy(to->sun_path, name, sizeof(name));
+    }
     return 1;
 }
 
