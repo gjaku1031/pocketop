@@ -286,7 +286,7 @@
 ### F-156. Alt+1 을 눌러도 브라우저가 뜨지 않고 `kstart` 가 남는다
 - 증상: 브라우저 창이 없을 때 Alt+1 을 누르면 아무 일도 없다. 누를 때마다 끝나지 않는 `kstart` 가 하나씩 늘어난다. 주소를 열 때는 `xdg-open` 이라 괜찮다.
 - 원인: Plasma 6.6 의 `kstart --application` 은 `.desktop` 을 뗀 이름만 안다. 붙이면 `No such service ""` 를 내고, 띄우지도 끝나지도 않는다. 없는 프로그램의 이름을 줘도 같다. `xdg-mime` 의 답에는 `.desktop` 이 붙어 있다.
-- 대처: `deck-browser` 가 이름에서 `.desktop` 을 떼고, 30초 안에 끝나지 않은 `kstart` 를 `KILL` 로 치운다 (되면 1초 안에 끝난다. `TERM` 은 F-61 때문에 듣지 않는다). 시험은 `tools/rootfs/browser-test.sh` (진짜 `kstart`)와 `desktop-default-test.sh`.
+- 대처: `deck-browser` 가 이름에서 `.desktop` 을 떼고, 30초 안에 끝나지 않은 `kstart` 를 `KILL` 로 치운다 (되면 1초 안에 끝난다. 앱이 부르면 `TERM` 이 막혀 있다, F-61). 시험은 `tools/rootfs/browser-test.sh` (진짜 `kstart`)와 `desktop-default-test.sh`.
 
 ## 우분투 런타임
 

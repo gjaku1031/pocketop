@@ -155,7 +155,7 @@ K
 chmod +x "$G/bin/kstart"
 sed 's/-s KILL 30 /-s KILL 1 /' "$A/deck-browser.sh" > "$t/browser"   # 기다리는 시간만 줄인다
 eq "deck-browser: kstart 를 기다리는 시간이 정해져 있다" 1 "$(grep -c -- '-s KILL 1 kstart' "$t/browser")"
-# 게스트의 데스크탑처럼 TERM 이 막힌 채 부른다 (F-61)
+# 앱이 부를 때처럼 TERM 이 막힌 채 (F-61)
 blocked='import os, signal, sys; signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGTERM]); os.execvp(sys.argv[1], sys.argv[1:])'
 opens() { # opens <xdg-mime 의 답>: 띄운 이름, 그리고 5초 뒤에도 kstart 가 있으면 '남음'
   local p; rm -f "$t/stuck"; printf '#!/bin/bash\necho "%s"\n' "$1" > "$G/bin/xdg-mime"; chmod +x "$G/bin/xdg-mime"

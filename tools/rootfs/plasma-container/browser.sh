@@ -4,7 +4,7 @@ set -u
 export HOME=/root XDG_RUNTIME_DIR=/run/deck LANG=C.UTF-8 QT_QPA_PLATFORM=wayland
 if [ "${1:-}" != in ]; then
   mkdir -p "$XDG_RUNTIME_DIR" ~/.config; chmod 700 "$XDG_RUNTIME_DIR"
-  # 폰에서는 SIGTERM 이 막힌 채 데스크탑이 뜬다 (F-61)
+  # 앱이 띄운 것은 SIGTERM 이 막혀 있다 (F-61)
   exec python3 -c 'import os, signal, sys; signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGTERM]); os.execvp(sys.argv[1], sys.argv[1:])' \
     dbus-run-session -- bash "$0" in
 fi
