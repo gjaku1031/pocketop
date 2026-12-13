@@ -108,6 +108,51 @@ class MarketTest {
         assertEquals(Mark.BROKEN, m.find(Tab.INSTALLED, "ssh").mark);
     }
 
+    private static Map<String, Object> hello(String version) {
+        Map<String, Object> m = ext("alice.hello", version);
+        m.put("name", Examples.object("en", "Hello", "ko", "안녕"));
+        return m;
+    }
+
+    /** 깔 때 폰에 남기는 묶음 ({@link PhoneRecords#keep}) */
+    private void kept(Map<String, Object> m) throws Exception {
+        Path from = java.nio.file.Files.createDirectories(dir.resolve("from"));
+        java.nio.file.Files.writeString(from.resolve("extension.json"), new org.json.JSONObject(m).toString());
+        new PhoneRecords(port.phone()).keep(SHA, from.toFile());
+    }
+
+    @Test void 고장_난_것도_폰에_남긴_묶음의_이름으로_보인다() throws Exception {
+        kept(hello("1.0.0"));
+        lost = List.of(lost("alice.hello", "file"));
+        Market m = market();
+        assertEquals("⁨안녕⁩", m.find(Tab.INSTALLED, "alice.hello").name);
+        assertEquals("⁨안녕⁩", m.name("alice.hello"), "지울지 묻는 글도");
+        check(m.find(Tab.INSTALLED, "alice.hello"), Mark.BROKEN, "우분투가 바뀐 뒤 다시 설치되지 않았어요", Act.REMOVE);
+    }
+
+    @Test void 고장_난_것의_묶음이_없으면_목록의_이름이고_그것도_없으면_id_다() throws Exception {
+        lost = List.of(lost("alice.hello", ALICE));
+        assertEquals("alice.hello", market().find(Tab.INSTALLED, "alice.hello").name);
+        community(hello("1.0.0"));
+        assertEquals("⁨안녕⁩", market().find(Tab.INSTALLED, "alice.hello").name);
+        lost = List.of(lost("alice.hello", "file"));
+        assertEquals("alice.hello", market().find(Tab.INSTALLED, "alice.hello").name, "다른 곳에서 받은 같은 id 의 이름은 쓰지 않는다");
+    }
+
+    /** 홈은 남고 우분투만 새로 깔렸거나, 설치 폴더가 망가졌다 */
+    @Test void 기록은_있는데_설치_폴더를_읽지_못해도_이름이_보인다() throws Exception {
+        community(hello("1.0.0"));
+        port.installed(hello("1.0.0"), ALICE);
+        Path manifest = port.guestRoot().toPath().resolve("opt/pocketop/ext/alice.hello/1.0.0/extension.json");
+        java.nio.file.Files.writeString(manifest, "{");
+        assertEquals("⁨안녕⁩", market().find(Tab.INSTALLED, "alice.hello").name);
+        java.nio.file.Files.delete(manifest);
+        lost = List.of(lost("alice.hello", ALICE));
+        Market.Item i = market().find(Tab.INSTALLED, "alice.hello");
+        assertEquals("⁨안녕⁩", i.name);
+        assertEquals(Mark.BROKEN, i.mark);
+    }
+
     @Test void 높은_판이_오르면_업데이트고_낮은_판은_아니다() throws Exception {
         official(ext("ssh", "1.10.0")).official(ext("old", "1.0.0")).community(ext("alice.note", "2.0.0"));
         port.installed(ext("ssh", "1.9.0"), "official");

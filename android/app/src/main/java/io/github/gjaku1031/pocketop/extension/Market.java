@@ -252,7 +252,7 @@ public final class Market {
      * @param e 그것을 잇는 목록의 항목. 없으면 null
      */
     private Item gone(PhoneRecords.Entry l, ExtensionEntry e) {
-        Read next = e == null ? new Read(null, l.id(), null) : read(e);
+        Read next = named(e == null ? new Read(null, l.id(), null) : read(e), l.id(), l.origin(), l.digest());
         List<Act> acts = new ArrayList<>(List.of(Act.REMOVE));
         if (e != null && next.why == null && conflicts(next.manifest).isEmpty()) acts.add(0, Act.AGAIN);
         return new Item(l.id(), next, l.origin(), l.version(), Mark.BROKEN, Texts.get(R.string.market_lost), acts, e, List.of());
@@ -301,9 +301,11 @@ public final class Market {
         return records.values().stream().filter(r -> !r.id().equals(m.id()) && (mine.contains(r.id()) || r.conflicts().contains(m.id()))).map(Records.Entry::id).collect(Collectors.toList());
     }
 
-    /** 확장의 이름. 깔린 것도 목록에 있는 것도 아니면 id */
+    /** 확장의 이름. 깔린(깔려 있던) 것도 목록에 있는 것도 아니면 id */
     String name(String id) {
         if (placed.containsKey(id)) return placed.get(id).name;
+        PhoneRecords.Entry l = lost.get(id);
+        if (l != null) return named(new Read(null, id, null), id, l.origin(), l.digest()).name;
         if (AppFeatures.Feature.of(id) != null) return AppFeatures.Feature.of(id).title();
         for (List<ExtensionEntry> list : List.of(view.official(), view.community())) for (ExtensionEntry e : list) if (e.id.equals(id)) return read(e).name;
         return id;
@@ -312,13 +314,31 @@ public final class Market {
     // ================= 읽기 =================
     private Read read(ExtensionEntry e) { return read(e.manifest.toString().getBytes(StandardCharsets.UTF_8), e.id); }
 
-    private Read placed(Records.Entry r) {
+    private Read placed(Records.Entry r) { return named(inPlace(r), r.id(), r.origin(), r.digest()); }
+
+    private Read inPlace(Records.Entry r) {
         try {
             return read(Files.readAllBytes(new File(r.folder(port.guestRoot()), Bundle.MANIFEST).toPath()), r.id());
         } catch (IOException e) {
             Log.w(Extensions.TAG, "깔린 " + r.id() + " 의 manifest 를 읽지 못함", e);
             return new Read(null, r.id(), null);   // 까는 중이거나 우분투가 바뀌었다. 무엇이 문제인지는 기록의 상태가 말한다
         }
+    }
+
+    /**
+     * 이름을 읽지 못한 것에 아는 이름을 준다: 깔 때 폰에 남긴 묶음의 것, 없으면 그것을 잇는 목록의 것. 둘 다 없으면 id 그대로다.
+     * 이름만 준다: 나머지는 지금 있는 것이 아니다
+     */
+    private Read named(Read r, String id, String origin, String digest) {
+        if (r.manifest != null || !r.name.equals(id)) return r;
+        String name = id;
+        if (digest != null && !digest.isEmpty()) {
+            try {
+                name = read(Files.readAllBytes(new File(new PhoneRecords(port.phone()).bundle(digest), Bundle.MANIFEST).toPath()), id).name;
+            } catch (IOException e) { Log.i(Extensions.TAG, id + " 의 묶음이 폰에 없음"); }
+        }
+        ExtensionEntry e = name.equals(id) ? entry(id, origin) : null;
+        return new Read(null, e == null ? name : read(e).name, r.why);
     }
 
     private Read read(byte[] json, String id) {
