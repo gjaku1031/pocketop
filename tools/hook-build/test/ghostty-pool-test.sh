@@ -29,8 +29,9 @@ build none "" -DNONE
 cp "$root/usr/bin/ghostty" "$root/usr/bin/other"
 # SPLIT 이 정말 두 쪽에 걸치는가: 첫 자리와 끝 자리의 쪽이 달라야 한다
 split=$(objdump -d "$root/split/ghostty" | sed -n 's/^ *\([0-9a-f]*\):.*lsl\tx9, x8, #1$/\1/p')
-[ "$(wc -l <<< "$split")" = 4 ] && [ "$(( 0x$(head -1 <<< "$split") >> 12 ))" != "$(( 0x$(tail -1 <<< "$split") >> 12 ))" ] ||
-  { echo "시험 프로그램의 네 자리가 두 쪽에 걸치지 않음: $split" >&2; exit 1; }
+if [ "$(wc -l <<< "$split")" != 4 ] || [ "$(( 0x$(head -1 <<< "$split") >> 12 ))" = "$(( 0x$(tail -1 <<< "$split") >> 12 ))" ]; then
+  echo "시험 프로그램의 네 자리가 두 쪽에 걸치지 않음: $split" >&2; exit 1
+fi
 # 쪽 바꿔 끼우기(mremap)를 커널이 거절하는 곳
 cat > "$t/deny.c" <<'C'
 #include <errno.h>
