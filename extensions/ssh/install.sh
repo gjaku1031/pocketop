@@ -23,16 +23,11 @@ if ! grep -qxF "$start" "$rc" 2>/dev/null; then
   printf '%s\n' "$start" "[ -r $lib/aliases.sh ] && . $lib/aliases.sh" "$end" >> "$rc"
 fi
 
-# 지난번에 지우며 남긴 머신들
+# 지난번에 지우며 남긴 머신들. 새로 깔 때만이다: 업데이트 때 블록이 없으면 사람이 다 뺀 것이다.
+# 남긴 파일은 여기서 지우지 않는다: 이 설치가 실패하면 엔진이 ~/.ssh/config 를 되돌려 목록이 어디에도 없게 된다. uninstall.sh 가 치운다
 saved=$POCKETOP_EXT_CONFIG/machines
-if [ -s "$saved" ] && ! grep -qxF "$start" "$HOME/.ssh/config" 2>/dev/null; then
-  mkdir -p "$HOME/.ssh"
-  chmod 700 "$HOME/.ssh"
-  touch "$HOME/.ssh/config"
-  cp "$HOME/.ssh/config" "$saved.old"
-  cat "$saved" "$saved.old" > "$HOME/.ssh/config"
-  chmod 600 "$HOME/.ssh/config"
-  rm -f "$saved.old"
+if [ "$POCKETOP_ACTION" = install ] && [ -s "$saved" ]; then
+  python3 -B -c 'import sys; sys.path.insert(0, "py"); import machines; machines.restore(sys.argv[1])' "$saved"
 fi
 
 # Claude 를 쓰는 사람에게: 패인별 알림을 끄는 법

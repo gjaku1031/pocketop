@@ -105,7 +105,29 @@ def render(machines):
 def write(machines):
     """블록을 바꾼다. 블록은 맨 앞이다: ssh 는 먼저 나온 값을 쓰므로 사람의 Host * 뒤에 있으면 User 같은 것이 밀린다"""
     before, _, after = split(read())
-    text = render(machines) + before + after
+    replace(render(machines) + before + after)
+
+
+def restore(saved):
+    """지우며 남긴 블록(파일 saved)을 다시 넣는다 (install.sh). 블록이 맨 앞이라 이기므로, 그 사이에 사람이 직접 쓴 이름은 뺀다"""
+    text = read()
+    if any(l.strip() == START for l in text.splitlines()):
+        return
+    with open(saved, encoding="utf-8", errors="surrogateescape") as f:
+        lines = f.read().splitlines(keepends=True)
+    taken, out, keep = theirs(), [], True
+    for line in lines:
+        names = hosts([line])
+        if names or line.lower().split()[:1] == ["host"] or line.strip() == END:
+            keep = not any(n in taken for n in names)
+        if keep:
+            out.append(line)
+    if hosts(out):
+        replace("".join(out) + text)
+
+
+def replace(text):
+    """~/.ssh/config 를 이 글로: 옆에 쓰고 바꾼다"""
     path = os.path.realpath(SSH_CONFIG)   # 링크로 관리하는 설정이면 그 끝을 고친다
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".config.")   # 0600 으로 생긴다

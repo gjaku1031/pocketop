@@ -175,7 +175,8 @@ class Watch:
         tag, found = machine or "herdr", None
         # 하나씩: 같은 스페이스의 두 알림이 같은 패인을 가리키지 않게
         with self.alert_lock:
-            if machine and alerts.is_agent(title, body):
+            # 이름은 소켓으로 온 글이다: "-" 로 시작하면 ssh 의 옵션이 된다
+            if machines.NAME.fullmatch(machine) and alerts.is_agent(title, body):
                 try:
                     found = alerts.find(title, body, alerts.agents(self.link(machine).ask("deck_agents", 5.0))[0], self.told)
                 except Failed:

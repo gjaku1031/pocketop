@@ -1,8 +1,17 @@
 #!/bin/sh
 # ssh 가 무엇을 물을 때 부른다 (lib/go 가 SSH_ASKPASS 로 준다). 키의 암호는 폰에서만 받고 (기획서 8.5),
-# 머신의 암호와 처음 보는 머신인지 묻는 것은 ssh 가 스스로 물을 때처럼 이 터미널에서 받는다
+# 머신의 암호와 처음 보는 머신인지 묻는 것은 ssh 가 스스로 물을 때처럼 이 터미널에서 받는다.
+# 폰으로 보내는 것은 ssh 가 짓는 그 글로 시작할 때뿐이다: 머신이 보낸 물음에는 ssh 가 "(사용자@머신) " 을 앞에 붙인다 (OpenSSH 8.5 부터).
+# 그것까지 폰에 '키의 암호' 로 띄우면 머신이 키의 암호를 받아 낼 수 있다
 case $1 in
-  *assphrase*) exec "${POCKETOP_SSH_APP:-/opt/pocketop/bin/pocketop-ssh}" secret "$1" ;;
+  "Enter passphrase for key "*)
+    "${POCKETOP_SSH_APP:-/opt/pocketop/bin/pocketop-ssh}" secret "$1" && exit 0
+    case ${DECK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in
+      ko*) echo "폰에서 키의 암호를 받지 못해 이 키로는 로그인하지 않아요" ;;
+      *) echo "No passphrase came from the phone, so this key is not used" ;;
+    esac >&2
+    exit 1
+    ;;
 esac
 (: < /dev/tty) 2>/dev/null || exit 1
 printf '%s' "$1" > /dev/tty

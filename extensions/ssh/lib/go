@@ -104,6 +104,7 @@ if [ "$mode" != herdr ]; then
     fi
     rc=$?
     if [ $rc -ne 255 ]; then break; fi
+    # POCKETOP_SSH_LINKED 는 시험용이다 (열 초를 기다리지 않게). 간격은 16초까지 늘어 60번이면 15분에서 25분이다: 폰이 잠깐 끊긴 것은 넘기고, 꺼진 머신은 놓아준다
     if [ $(($(date +%s) - began)) -ge "${POCKETOP_SSH_LINKED:-10}" ]; then
       wait=1 tries=1
     elif [ $tries -eq 0 ] || [ $tries -ge 60 ]; then

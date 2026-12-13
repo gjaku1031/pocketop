@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # 셸에서 머신 이름만 쳐도 붙게 한다. ~/.bashrc 의 우리 줄이 셸이 뜰 때마다 읽으므로, 머신을 더한 뒤 새 셸에서 바로 된다.
 # ~/.ssh/config 의 Host 이름마다 alias 를 만든다. 건너뛰는 것: 와일드카드, 셸에 칠 수 없는 이름, 이미 있는 명령의 이름.
-# 앱이 만들던 alias(deck-herdr …)는 바꿔 쓴다: 앱에서 이 확장으로 옮기는 사이에는 둘 다 있다
+# 앱이 만들던 alias(deck-herdr …)는 바꿔 쓴다: 앱에서 이 확장으로 옮기는 사이에는 둘 다 있다.
+# 앱이 그 alias 를 더는 만들지 않게 되면 (guest/assets/linux 의 deck-herdr 를 거둘 때) 아래의 deck-herdr 예외도 지운다
 __pocketop_ssh_aliases() {
   local lib=/usr/local/lib/pocketop-ssh line kw rest name
   local -a names

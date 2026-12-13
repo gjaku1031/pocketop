@@ -295,6 +295,9 @@ class Service(Case):
         self.w.alert("away", "claude finished", "Main · 1")   # 머신을 못 읽어도 알림은 잃지 않는다
         self.assertEqual(self.said, [("도우미", "끝남 · Main", "dev w1:p2"), ("워커", "끝남 · Main", "dev w1:p1"), ("build", "ok", "dev"),
                                      ("claude finished", "Main · 1", "herdr"), ("claude finished", "Main · 1", "away")])
+        before = self.lines()
+        self.w.alert("-oProxyCommand=x", "claude finished", "Main · 1")   # 이름이 아닌 것은 ssh 에 넘기지 않는다
+        self.assertEqual((len(self.said), self.lines()), (6, before))
 
     def test_mute_on_the_machine(self):
         self.fake_herdr()
@@ -426,7 +429,14 @@ class Go(Case):
         said = subprocess.run([ask, "Enter passphrase for key '~/.ssh/pocketop_ed25519': "], capture_output=True, text=True, check=True, start_new_session=True).stdout
         self.assertEqual(said, "from-phone\n")
         self.assertIn("secret|--timeout|120|--title|ssh 키의 암호: pocketop_ed25519|", get(os.path.join(HOME, "ext.log")))
-        self.assertEqual(subprocess.run([ask, "u@dev's password: "], check=False, start_new_session=True).returncode, 1)   # 터미널이 없다
+        put(os.path.join(BIN, "pocketop-ext"), '#!/bin/sh\necho "$*" >> "$HOME/refused.log"; exit 3\n', 0o755)
+        no = subprocess.run([ask, "Enter passphrase for key 'k': "], capture_output=True, text=True, check=False, start_new_session=True)
+        self.assertEqual((no.returncode, no.stdout, "로그인하지 않아요" in no.stderr), (1, "", True))
+        # 나머지는 터미널로 가고, 여기에는 터미널이 없다. 앞의 (사용자@머신) 은 머신이 보낸 물음에 ssh 가 붙이는 것이다:
+        # 폰의 '키의 암호' 창에 뜨면 머신이 키의 암호를 받아 낼 수 있다
+        for asked in ("kim@dev's password: ", "(kim@dev) Enter passphrase for key '/home/ubuntu/.ssh/id_ed25519': ", "(kim@dev) Passphrase: ", "Passphrase: "):
+            self.assertEqual(subprocess.run([ask, asked], check=False, start_new_session=True).returncode, 1, asked)
+        self.assertEqual(len(self.lines(os.path.join(HOME, "refused.log"))), 1)
 
 
 class Herdr(Case):
@@ -517,6 +527,62 @@ class Install(Case):
         self.assertEqual(os.stat(paths.SSH_CONFIG).st_mode & 0o777, 0o600)
         self.script("install.sh")
         self.assertEqual(machines.every(), ["home", "dev"])
+
+    def test_the_persons_own_host_wins(self):
+        """지우고 사람이 같은 이름을 직접 쓴 뒤 다시 깔면, 되살리는 것은 나머지뿐이다"""
+        self.script("install.sh")
+        machines.put({"name": "dev", "host": "192.0.2.10", "user": "kim", "port": ""})
+        machines.put({"name": "lab", "host": "192.0.2.11", "user": "", "port": ""})
+        self.script("uninstall.sh")
+        put(paths.SSH_CONFIG, "Host dev\n  HostName 192.0.2.77\n", 0o600)
+        self.script("install.sh")
+        self.assertEqual((machines.theirs(), [m["name"] for m in machines.ours()]), (["dev"], ["lab"]))
+        self.script("uninstall.sh")
+        put(paths.SSH_CONFIG, "Host dev lab\n  HostName 192.0.2.77\n", 0o600)
+        self.script("install.sh")
+        self.assertEqual(get(paths.SSH_CONFIG), "Host dev lab\n  HostName 192.0.2.77\n")
+
+    def test_a_removed_machine_stays_removed(self):
+        self.script("install.sh")
+        machines.put({"name": "dev", "host": "192.0.2.10", "user": "kim", "port": ""})
+        self.script("uninstall.sh")
+        self.script("install.sh")
+        machines.drop("dev")
+        self.script("install.sh", POCKETOP_ACTION="update")
+        self.assertEqual(machines.every(), [])
+        self.script("uninstall.sh")
+        self.script("install.sh")
+        self.assertEqual(machines.every(), [])
+
+    def test_a_failed_install_loses_nothing(self):
+        """되살린 뒤 설치가 실패하면 엔진이 ~/.ssh/config 를 되돌린다. 남긴 목록은 다음 설치가 또 쓴다. 제거가 끊겨 다시 돌아도 같다"""
+        self.script("install.sh")
+        machines.put({"name": "dev", "host": "192.0.2.10", "user": "kim", "port": ""})
+        self.script("uninstall.sh")
+        self.script("uninstall.sh")
+        before = get(paths.SSH_CONFIG)
+        self.script("install.sh")
+        put(paths.SSH_CONFIG, before, 0o600)
+        self.script("install.sh")
+        self.assertEqual(machines.every(), ["dev"])
+
+    def test_files_behind_links(self):
+        """~/.bashrc 와 ~/.ssh/config 를 링크로 관리하는 홈: 링크와 권한이 그대로이고 옆에 쓰던 파일이 남지 않는다"""
+        real = os.path.join(HOME, "dotfiles")
+        put(os.path.join(real, "rc"), "a=1\n", 0o640)
+        put(os.path.join(real, "conf"), "Host home\n", 0o600)
+        os.makedirs(os.path.dirname(paths.SSH_CONFIG))
+        os.symlink(os.path.join(real, "rc"), os.path.join(HOME, ".bashrc"))
+        os.symlink(os.path.join(real, "conf"), paths.SSH_CONFIG)
+        self.script("install.sh")
+        machines.put({"name": "dev", "host": "192.0.2.10", "user": "", "port": ""})
+        self.script("uninstall.sh")
+        self.script("install.sh")
+        self.assertEqual(machines.every(), ["home", "dev"])
+        self.script("uninstall.sh")
+        self.assertTrue(os.path.islink(os.path.join(HOME, ".bashrc")) and os.path.islink(paths.SSH_CONFIG))
+        self.assertEqual({f: (get(os.path.join(real, f)), os.stat(os.path.join(real, f)).st_mode & 0o777) for f in os.listdir(real)},
+                         {"rc": ("a=1\n", 0o640), "conf": ("Host home\n", 0o600)})
 
     def test_moving_from_the_app(self):
         put(os.path.join(HOME, ".bashrc"), "# >>> Deck: herdr alias (Deck 이 고쳐 씀) >>>\nalias dev='deck-herdr dev'\n# <<< Deck: herdr alias <<<\n")
