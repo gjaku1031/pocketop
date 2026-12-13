@@ -1,0 +1,100 @@
+package io.github.gjaku1031.pocketop.extension;
+
+import static io.github.gjaku1031.pocketop.extension.Manifest.localized;
+
+import io.github.gjaku1031.pocketop.text.Texts;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 깔린 확장이 설정 화면에 더한 항목 하나 (규격 3.8). 값이 이 항목의 것인지는 여기서만 정한다: 화면, 게스트의 {@code pocketop-ext set},
+ * 파일에 있던 값이 모두 {@link #parse} 나 {@link #valid} 를 지난다. 도는 명령(argv)은 담지 않는다 ({@link ExtensionTile} 과 같은 까닭).
+ * 값은 Boolean(toggle)·Long(number)·String(choice·text·image) 이다.
+ *
+ * @param from    보일 꼴로 다듬은 확장의 이름
+ * @param group   설정의 어느 묶음에도 보이나, 확장의 화면에만이면 null
+ * @param choices 고를 것: choice 는 값과 이름, image 는 묶음 안의 그림과 이름
+ * @param def     기본값 (action·builtin 은 null)
+ * @param command 값을 바꾸거나(apply) 누르면(run) 도는 게스트 명령이 있다
+ * @param deck    고른 그림이 폰 덱 배경도 된다
+ */
+public record ExtensionSetting(String ext, String from, String id, Type type, String label, String sub, Group group, List<Choice> choices, Object def,
+                               long min, long max, long step, int maxLength, boolean command, boolean deck, String builtin) {
+    public enum Type { TOGGLE, CHOICE, NUMBER, TEXT, IMAGE, ACTION, BUILTIN }
+
+    public enum Group { LOOK, UBUNTU, CONNECTION }
+
+    /** 글의 길이의 상한: 스키마와 같다 */
+    private static final int MAX_TEXT = 256;
+
+    public record Choice(String value, String label) { }
+
+    /** 값이 있는 항목이다 */
+    public boolean valued() { return type != Type.ACTION && type != Type.BUILTIN; }
+
+    /** @param from 다듬은 확장의 이름 */
+    static List<ExtensionSetting> of(Manifest m, String from) {
+        String language = Texts.locale().getLanguage();
+        List<ExtensionSetting> out = new ArrayList<>();
+        for (Map<String, Object> s : m.items("settings")) {
+            String id = (String) s.get("id");
+            Type type = Type.valueOf(((String) s.get("type")).toUpperCase(java.util.Locale.ROOT));
+            List<Choice> choices = new ArrayList<>();
+            for (Map<String, Object> c : Manifest.maps(s, "choices")) {
+                String value = (String) (type == Type.IMAGE ? c.get("image") : c.get("value"));
+                String plain = value.substring(value.lastIndexOf('/') + 1);
+                choices.add(new Choice(value, c.containsKey("label") ? UntrustedText.name(localized(c.get("label"), language), plain) : plain));
+            }
+            String sub = s.containsKey("sub") ? UntrustedText.name(localized(s.get("sub"), language), "") : "";
+            out.add(new ExtensionSetting(m.id(), from, id, type, s.containsKey("label") ? UntrustedText.name(localized(s.get("label"), language), id) : id,
+                    sub.isEmpty() ? null : sub, s.containsKey("group") ? Group.valueOf(((String) s.get("group")).toUpperCase(java.util.Locale.ROOT)) : null,
+                    List.copyOf(choices), type == Type.IMAGE ? "" : s.get("default"),
+                    number(s, "min", 0), number(s, "max", 0), number(s, "step", 1), (int) number(s, "maxLength", MAX_TEXT),
+                    s.containsKey("apply") || s.containsKey("run"), s.containsKey("deck"), (String) s.get("builtin")));
+        }
+        return List.copyOf(out);
+    }
+
+    private static long number(Map<String, Object> s, String key, long none) { return s.get(key) instanceof Number n ? n.longValue() : none; }
+
+    /** {@link #text} 의 꼴로 온 글 → 값. 이 항목이 받을 수 없으면 null (규격 4.3 의 6) */
+    Object parse(String text) {
+        Object v = switch (type) {
+            case TOGGLE -> text.equals("true") ? Boolean.TRUE : text.equals("false") ? Boolean.FALSE : null;
+            case NUMBER -> text.matches("-?(0|[1-9][0-9]{0,6})") ? (Object) Long.valueOf(text) : null;
+            case CHOICE, TEXT, IMAGE -> text;
+            default -> null;
+        };
+        return valid(v) ? v : null;
+    }
+
+    /** 이 항목에 저장할 수 있는 값인가. 파일의 값은 확장이 고쳤을 수 있고, 업데이트로 항목의 범위가 달라졌을 수도 있다 */
+    boolean valid(Object v) {
+        return switch (type) {
+            case TOGGLE -> v instanceof Boolean;
+            case NUMBER -> v instanceof Long n && n >= min && n <= max && (n - min) % step == 0;
+            case CHOICE -> choices.stream().anyMatch(c -> c.value.equals(v));
+            case TEXT -> v instanceof String s && s.codePointCount(0, s.length()) <= maxLength && s.chars().noneMatch(c -> c < ' ');
+            case IMAGE -> v instanceof String s && (s.isEmpty() || s.startsWith("/") && s.chars().noneMatch(c -> c < ' '));
+            default -> false;
+        };
+    }
+
+    /** 확장에 주는 꼴: {@code pocketop-ext get} 의 출력과 {@code POCKETOP_VALUE} */
+    static String text(Object value) { return String.valueOf(value); }
+
+    /** 한 칸 옮긴 값 (dir -1·1). 끝이면 그 자리다 */
+    public long step(long now, int dir) { return Math.max(min, Math.min(max - (max - min) % step, now + dir * step)); }
+
+    /** 화면에 보일 지금 값. 켬·끔은 스위치가 보이므로 null */
+    public String shown(Object value) {
+        return switch (type) {
+            case NUMBER, TEXT -> type == Type.TEXT ? UntrustedText.name((String) value, "") : text(value);
+            case CHOICE -> choices.stream().filter(c -> c.value.equals(value)).map(Choice::label).findFirst().orElse("");
+            case IMAGE -> ((String) value).substring(((String) value).lastIndexOf('/') + 1);
+            default -> null;
+        };
+    }
+}
