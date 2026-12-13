@@ -110,6 +110,8 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | herdr | herdrdev/herdr 의 릴리스. 확장 ssh 는 v0.9.5 를 sha256 으로 고정하고 쓰겠다고 할 때만 받는다 (`extensions/ssh/py/herdr.py`). 예전 판이 준비한 우분투는 앱이 최신 것을 받는다 | Apache-2.0 | 그대로 |
 | Firefox 와 한국어 언어팩 | Mozilla 의 apt 저장소 (`deck-firefox-install`). 고치지 않은 공식 판 | MPL-2.0. 이름과 로고는 Mozilla 의 상표 | 그대로 |
 | Google Chrome | Google. 사용자가 약관에 동의해야 받는다 | 오픈소스 아님 | 그대로 (우리가 싣지 않음) |
+| Hangover 11.16 (확장 `wine`) | [AndreRH/hangover](https://github.com/AndreRH/hangover) 의 Release, sha256 고정 (`extensions/wine/install.sh`). 폰에서 디버그 정보와 개발 파일만 빼고 다시 묶어 깐다 | Wine·Hangover LGPL-2.1-or-later, FEX·Box64 MIT | 그대로 (우리가 싣지 않음) |
+| 카카오톡 PC 판 (확장 `kakaotalk`) | 카카오의 공식 주소. 늘 새 판이라 해시 대신 카카오의 서명을 확인한다 (`extensions/kakaotalk/bin/kakaotalk`). 사용자가 카카오의 설치 창에서 약관에 동의해야 깔린다 | 오픈소스 아님. 이름은 카카오의 상표 | 그대로 (우리가 싣지 않음) |
 
 ### 데스크탑 팩의 자산
 

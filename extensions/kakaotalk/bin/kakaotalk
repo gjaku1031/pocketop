@@ -12,12 +12,13 @@ folder=$HOME/.local/share/kakaotalk
 exe="$folder/drive_c/Program Files/Kakao/KakaoTalk/KakaoTalk.exe"
 NEED=1800   # MB. 윈도우 환경을 만드는 동안 잠깐 드는 자리
 title=$(t 카카오톡 KakaoTalk)
-wine=/opt/pocketop/bin/pocketop-wine   # 확장 'wine' 의 명령
+# 확장 'wine' 의 명령. 잠금(9)은 물려주지 않는다: 설치 창이 띄운 카카오톡이 쥐고 있으면 메뉴에서 다시 열 수 없다
+wine() { /opt/pocketop/bin/pocketop-wine "$@" 9>&-; }
 
 progress=() work=''
 step() { # step <글>: 진행 창의 글. 사람이 '취소' 를 눌러 창이 없어졌으면 여기서 그만둔다
   if [ ${#progress[@]} -eq 0 ]; then
-    read -ra progress < <(kdialog --title "$title" --progressbar "$1" 0)
+    read -ra progress < <(kdialog --title "$title" --progressbar "$1" 0 9>&-)
   else
     qdbus6 "${progress[@]}" setLabelText "$1" > /dev/null 2>&1 || exit 0
   fi
@@ -60,14 +61,14 @@ Kakao doesn’t support Linux, so KakaoTalk may stop working after it updates.")
     fail "$(t "받은 파일에서 카카오의 서명을 확인하지 못해 설치하지 않았어요. 파일은 지웠어요." "Couldn’t confirm Kakao’s signature on the downloaded file, so it wasn’t installed. The file was deleted.")"
   prepare
   close
-  "$wine" stop "$folder"
-  "$wine" run --korean --no-gpu "$folder" "$work/KakaoTalk_Setup.exe"
+  wine stop "$folder"
+  wine run --korean --no-gpu "$folder" "$work/KakaoTalk_Setup.exe"
   [ -e "$exe" ]   # 약관에 동의하지 않았거나 설치 창을 닫았으면 여기서 끝난다
 }
 
 prepare() {
   step "$(t "윈도우 환경을 준비하는 중 (1~3분)" "Preparing the Windows environment (1–3 minutes)")"
-  "$wine" prepare --korean "$folder" || fail "$(t "윈도우 환경을 준비하지 못했어요." "Couldn’t prepare the Windows environment.")"
+  wine prepare --korean "$folder" || fail "$(t "윈도우 환경을 준비하지 못했어요." "Couldn’t prepare the Windows environment.")"
 }
 
 case ${1:-} in
@@ -83,8 +84,8 @@ if [ ! -e "$exe" ] || [ "${1:-}" = setup ]; then
   setup || exit 0
 else
   # Wine 의 판이 바뀐 뒤 처음 열 때만 오래 걸린다. 그때만 진행 창을 보인다
-  "$wine" prepare --check --korean "$folder" || prepare
+  wine prepare --check --korean "$folder" || prepare
 fi
 finish; trap - EXIT
 exec 9>&-
-exec "$wine" run --korean --no-gpu "$folder" "$exe"
+exec /opt/pocketop/bin/pocketop-wine run --korean --no-gpu "$folder" "$exe"

@@ -12,6 +12,7 @@
 import filecmp
 import os
 import shutil
+import struct
 import subprocess
 import sys
 
@@ -55,9 +56,10 @@ def settings(korean):
         out += [r"[HKEY_LOCAL_MACHINE\System\CurrentControlSet\Control\Nls\Language]", '"InstallLanguage"="0412"', '"Default"="0412"', "",
                 r"[HKEY_LOCAL_MACHINE\Software\Microsoft\Windows NT\CurrentVersion\FontSubstitutes]"]
         out += ['"%s"="NanumGothic"' % f for f in ("MS Shell Dlg", "MS Shell Dlg 2", "Gulim", "Tahoma", "Malgun Gothic", "맑은 고딕", "굴림")] + [""]
-        # Tahoma 는 Wine 에 든 글꼴이라 위의 바꿈이 듣지 않는다. 창 제목이 이것이고 한글이 없다: 없는 글자만 나눔고딕에서 가져온다
-        link = ",".join("%02x" % b for b in "NanumGothic.ttf,NanumGothic\0\0".encode("utf-16-le"))
-        out += [r"[HKEY_LOCAL_MACHINE\Software\Microsoft\Windows NT\CurrentVersion\FontLink\SystemLink]", '"Tahoma"=hex(7):' + link, ""]
+        # 창 제목과 메뉴는 Wine 에 든 Tahoma 로 그리는데 한글이 없다 (있는 글꼴이라 위의 바꿈이 듣지 않는다): LOGFONTW 로 글꼴을 준다
+        font = struct.pack("<5i8B64s", -12, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, "NanumGothic".encode("utf-16-le"))
+        out += [r"[HKEY_CURRENT_USER\Control Panel\Desktop\WindowMetrics]"]
+        out += ['"%s"=hex:%s' % (f, font.hex(",")) for f in ("CaptionFont", "SmCaptionFont", "MenuFont", "StatusFont", "MessageFont")] + [""]
     return "\r\n".join(out)
 
 
@@ -70,10 +72,15 @@ def builtin(folder):
                 yield os.path.join(d, f), os.path.join(BUILTIN, arch, f)
 
 
-def wine(env, *args, limit=900):
+def wine(env, fresh, *args, limit=900):
     if subprocess.run(["wine", *args], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=limit).returncode:
         fail(t("Wine 이 실패했어요: ", "Wine failed: ") + " ".join(args))
-    subprocess.run(["wineserver", "-w"], env=env, timeout=limit)
+    # 새 폴더면 뒷정리가 끝나기를 기다린다. 쓰던 폴더면 기다리지 않고 끝낸다: 윈도우가 켜질 때 뜨게 해 둔 프로그램(카카오톡)이
+    # 같이 떠서 스스로 끝나지 않는다. 끝낼 때 wineserver 가 레지스트리를 적는다
+    if fresh:
+        subprocess.run(["wineserver", "-w"], env=env, timeout=limit)
+    else:
+        stop(env["WINEPREFIX"])
 
 
 def prepare(folder, flags):
@@ -82,7 +89,7 @@ def prepare(folder, flags):
         fail(t("Wine 이 깔려 있지 않아요", "Wine isn’t installed"))
     version = subprocess.run(["wine", "--version"], stdout=subprocess.PIPE, text=True, check=True).stdout.strip()
     # 맨 앞의 수는 settings() 의 판이다: 고치면 올린다
-    want = "2 %s %d %s\n" % (version, os.stat(INF).st_mtime, korean)
+    want = "3 %s %d %s\n" % (version, os.stat(INF).st_mtime, korean)
     stamp = os.path.join(folder, STAMP)
     if os.path.exists(stamp):
         with open(stamp, encoding="utf-8") as f:
@@ -95,15 +102,19 @@ def prepare(folder, flags):
     if not fresh:
         stop(folder)
     os.makedirs(folder, exist_ok=True)
-    # 링크를 남긴 채 맞추면 Wine 이 링크 너머 패키지의 파일에 쓴다
-    for p, _ in list(builtin(folder)):
+    # 링크를 남긴 채 맞추면 Wine 이 링크 너머 패키지의 파일에 쓴다. 없으면 Wine 이 뜨지 못하므로 지금 판의 것으로 채워 둔다
+    for p, source in list(builtin(folder)):
         if os.path.islink(p):
-            os.unlink(p)
-    wine(env, "wineboot", "-i" if fresh else "-u")
+            if os.path.isfile(source):
+                shutil.copy2(source, p + ".new")
+                os.replace(p + ".new", p)
+            else:
+                os.unlink(p)
+    wine(env, fresh, "wineboot", "-i" if fresh else "-u")
     reg = os.path.join(folder, "pocketop.reg")
     with open(reg, "w", encoding="utf-16", newline="") as f:
         f.write(settings(korean))
-    wine(env, "regedit", "/S", reg)
+    wine(env, fresh, "regedit", "/S", reg)
     os.unlink(reg)
     # Wine 은 제 파일을 폴더마다 통째로 복사한다 (수백 MB). 패키지의 것과 똑같은 것은 링크로 바꾼다
     for p, source in list(builtin(folder)):

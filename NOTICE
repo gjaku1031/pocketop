@@ -89,3 +89,8 @@ Downloaded by the phone during setup, not part of this repository or the app
   Mozilla Firefox comes unmodified from Mozilla's apt repository (MPL-2.0).
   Firefox is a trademark of the Mozilla Foundation.
   Google Chrome is installed only if the user accepts Google's terms.
+  The "wine" extension downloads Hangover (Wine, LGPL-2.1-or-later; FEX and
+  Box64, MIT) from its GitHub releases.
+  The "kakaotalk" extension downloads KakaoTalk from Kakao, and the user
+  accepts Kakao's terms in its installer. KakaoTalk is a trademark of Kakao
+  Corp.; the extension is unofficial.
