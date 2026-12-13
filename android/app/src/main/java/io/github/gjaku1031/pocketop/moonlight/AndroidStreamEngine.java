@@ -902,8 +902,8 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                     // 소수 주사율(모니터에서 잰 59.951)이면 상류가 mHz 정수로 바꿔 보낸다: 가상 디스플레이·캡처·인코더가 그 주사율로
                     // 돈다 (#217. StreamSettings.refreshMilliHz, 디코더 setup 의 1000 넘는 주사율 반올림).
                     // PC 세션에 이어 붙으면(resume) Apollo 는 가상 디스플레이를 다시 만들지 않아 예전 주사율 그대로다 (checkStreamRate)
-                    .setLaunchRefreshRate(settings.refreshMilliHz / 1000f)
-                    .setRefreshRate(settings.refreshMilliHz / 1000f)
+                    .setLaunchRefreshRate(settings.askedHz(pc.apollo))
+                    .setRefreshRate(settings.askedHz(pc.apollo))
                     // Apollo 가 요청한 해상도·주사율의 가상 디스플레이를 만들어 거기서 보낸다 (#15 정한 것 3)
                     .setVirtualDisplay(true)
                     .setResolutionScaleFactor(100)
@@ -917,7 +917,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                     .setRemoteConfiguration(route.local ? StreamConfiguration.STREAM_CFG_LOCAL : StreamConfiguration.STREAM_CFG_REMOTE)
                     .setSupportedVideoFormats(formats)
                     .setAttachedGamepadMask(0)                                     // 게임패드는 #86
-                    .setClientRefreshRateX100(StreamSettings.clientRefreshX100(monitorHz, settings.fps))
+                    .setClientRefreshRateX100(settings.clientRefreshX100(pc.apollo, monitorHz))
                     .setAudioConfiguration(MoonBridge.AUDIO_CONFIGURATION_STEREO)
                     .setColorSpace(d.getPreferredColorSpace())
                     .setColorRange(d.getPreferredColorRange())

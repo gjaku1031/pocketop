@@ -273,6 +273,23 @@ class StreamSettingsTest {
         assertEquals(12000, StreamSettings.clientRefreshX100(0f, 120), "모르면 스트림 fps");
     }
 
+    @Test
+    void 소수_주사율은_Apollo_에만_그대로_요청하고_다른_서버에는_정수와_백_배_값으로() {
+        store.setSetting(StreamSettings.KEY_FPS, "59.948");
+        StreamSettings s = StreamSettings.from(store, 2560, 1440);
+        assertEquals(59.948f, s.askedHz(true), 0.0001f);
+        assertEquals(6000, s.clientRefreshX100(true, 59.951f));
+        assertEquals(60f, s.askedHz(false), "소수면 상류가 59948 로 보내고 Sunshine 은 초당 59948장으로 읽는다");
+        assertEquals(5995, s.clientRefreshX100(false, 59.951f));
+    }
+
+    @Test
+    void 다른_서버에_알리는_주사율은_요청과_같은_갈래다() {
+        store.setSetting(StreamSettings.KEY_FPS, "60");
+        StreamSettings s = StreamSettings.from(store, 2560, 1440);
+        assertEquals(6000, s.clientRefreshX100(false, 119.998f), "120Hz 모니터에서 60 을 골랐다: 1% 밖이면 Sunshine 이 버린다");
+    }
+
     /** 박자를 도는 주사율 module 과 같이 이름 주사율에 견준 뒤 적을 글로 (#408: 견주기는 {@link MonitorRate}, 적을 글은 ActualRefresh.measuredFps) */
     private static String fps(long beatNs, float modeHz, float[] alternativeHz, double sfHz) {
         return io.github.gjaku1031.pocketop.pacesetter.ActualRefresh.measuredFps(beatNs, MonitorRate.nominalHz(beatNs, modeHz, alternativeHz, sfHz));

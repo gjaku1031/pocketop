@@ -268,6 +268,15 @@ public final class StreamSettings {
         return Math.round(monitorHz > 0 ? monitorHz : fps) * 100;
     }
 
+    /**
+     * 그 서버에 요청할 주사율 (Hz). 상류는 소수를 mHz 정수(59948)로 바꿔 보내는데 그렇게 읽는 것은 Apollo 뿐이다. Sunshine 은 그대로
+     * 초당 59948장으로 읽어 한 장에 줄 비트가 거의 없어진다 (F-145). 그래서 다른 서버에는 정수를 보내고 소수는 {@link #clientRefreshX100(boolean, float)} 로 알린다
+     */
+    float askedHz(boolean apollo) { return apollo ? refreshMilliHz / 1000f : fps; }
+
+    /** 그 서버에 알릴 클라이언트 주사율 (Hz × 100). Sunshine 은 요청한 정수와 1% 안이면 이 값으로 보낸다 (F-145). Apollo 는 {@link #clientRefreshX100(float, int)} */
+    int clientRefreshX100(boolean apollo, float monitorHz) { return apollo ? clientRefreshX100(monitorHz, fps) : Math.round(refreshMilliHz / 10f); }
+
     @NotShown("로그와 디버그 답의 한 줄")
     @Override public String toString() {
         String hz = refreshMilliHz % 1000 == 0 ? String.valueOf(fps) : String.format(java.util.Locale.US, "%.3f", refreshMilliHz / 1000.0);
