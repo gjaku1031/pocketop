@@ -774,9 +774,20 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         openPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_FILE + SettingsPage.FILE_COMMANDS.indexOf(command));
     }
 
-    /** 확장의 설정에 쓸 그림을 폰의 갤러리에서 고른다 (#40) */
+    /**
+     * 확장의 설정에 쓸 그림을 폰의 갤러리에서 고른다 (#40): 안드로이드의 사진 선택기로, 없는 폰이면 파일 창으로 (#158). 파일 창은 앞서 쓴
+     * 폴더로 열려서 사진이 하나도 없을 수 있다. 둘 다 권한이 필요 없다. 고른 주소는 곧 못 쓰게 되어도 된다: 받자마자 사본을 만든다
+     * ({@code extension.ExtensionSettings#photo})
+     */
+    @android.annotation.SuppressLint({"InlinedApi", "NewApi"})   // 판을 보지 않고 띄워 본다: 안드로이드 11·12 에도 시스템 업데이트로 들어온 폰이 있다
     void pickPhoto(String ext, String id) {
         photoFor = new String[] {ext, id};
+        try {
+            startActivityForResult(new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*"), PICK_PHOTO);
+            return;
+        } catch (android.content.ActivityNotFoundException e) {
+            Log.i(TAG, "사진 선택기가 없어 파일 창으로 고른다");
+        }
         openPicker(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PICK_PHOTO);
     }
 
