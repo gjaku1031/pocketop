@@ -17,4 +17,7 @@ fi
 unset BROWSER   # xdg-open 이 이 스크립트를 다시 부르지 않게
 [ $# -gt 0 ] && exec xdg-open "$1"
 D=$(xdg-mime query default x-scheme-handler/https 2>/dev/null)
-exec kstart --application "${D:-firefox.desktop}"
+D=${D%.desktop}
+# kstart 는 이름에 .desktop 이 붙거나 그런 프로그램이 없으면 아무것도 띄우지 않고 끝나지도 않는다 (Plasma 6.6, F-118). 되면 1초 안에 끝난다.
+# 끝나지 않으면 kstart 만 치운다: --foreground 가 없으면 막 뜬 브라우저까지 죽고, 게스트에서는 TERM 이 막혀 있어 듣지 않는다 (F-61)
+exec timeout --foreground -s KILL 30 kstart --application "${D:-firefox}"
