@@ -34,7 +34,7 @@ class SettingEffectsTest {
         @Override public void hangulFont() { did.add("화면:hangulFont"); }
         @Override public void look() { did.add("화면:look"); }
         @Override public void hangulToggle() { did.add("화면:hangulToggle"); }
-        @Override public void deckColor() { did.add("화면:deckColor"); }
+        @Override public void deckLook() { did.add("화면:deckLook"); }
         @Override public void language() { did.add("화면:language"); }
         @Override public void monitorNotices() { did.add("화면:monitorNotices"); }
         @Override public void keyboardLayout() { did.add("화면:keyboardLayout"); }
@@ -84,7 +84,7 @@ class SettingEffectsTest {
             @Override public void phoneTextSize() { } @Override public void spacing() { } @Override public void cursorScale() { }
             @Override public void mouseSpeed() { } @Override public void termFont() { } @Override public void hangulFont() { }
             @Override public void look() { } @Override public void hangulToggle() { }
-            @Override public void deckColor() { } @Override public void language() { } @Override public void monitorNotices() { } @Override public void keyboardLayout() { }
+            @Override public void deckLook() { } @Override public void language() { } @Override public void monitorNotices() { } @Override public void keyboardLayout() { }
         });
         e.changed(DeckSettings.MOUSE_SPEED);
         assertEquals(List.of("화면:mouseSpeed"), did);

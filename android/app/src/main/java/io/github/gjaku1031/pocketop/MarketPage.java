@@ -97,6 +97,16 @@ final class MarketPage {
         show(desk.state(), settings);   // 받는 중에 다시 열면 상태가 그대로라 아무도 그리지 않는다: 앞에 고른 확장이 남아 보인다
     }
 
+    /** 새로 세운 폰 덱의 페이지가 앞의 페이지에서 보던 것을 잇는다 (#43). 그리기는 바로 뒤의 {@link #show} 가 한다 */
+    void succeed(MarketPage old) {
+        tab = old.tab;
+        picked = old.picked;
+        dropped.addAll(old.dropped);
+        asked = old.asked;
+        purge = old.purge;
+        keep = old.keep;
+    }
+
     /** 연 다음에: 개발자 옵션에서 넣은 주소의 저장소를 커뮤니티 칸에 더하고 그 칸을 보인다 (결정 92). 다른 일을 하는 중이라 못 하면 false */
     boolean add(Repository from) {
         tab = Market.Tab.COMMUNITY;

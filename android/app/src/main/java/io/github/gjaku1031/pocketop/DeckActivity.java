@@ -167,7 +167,9 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     io.github.gjaku1031.pocketop.notice.PhoneModal modal;
     private final Handler main = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
+    /** 폰 화면의 바탕. 포커스와 잡은 포인터를 쥐므로 Activity 가 사는 동안 하나다. 폰 덱은 그 안에 있다 */
     private android.widget.FrameLayout root;
+    private io.github.gjaku1031.pocketop.ui.DeckLook look;
     DeckSettings settings;
     private Typeface termTypeface;
     private boolean customFont;
@@ -393,15 +395,45 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
 
     // ================= 폰 UI =================
     void buildPhoneUi() {
+        look = settings.deckLook();
+        look.wear();
         deck = new PhoneDeck(this, session, iconTypeface());
-        root = deck.root;
+        root = new android.widget.FrameLayout(this);
+        root.addView(deck.root);
         root.setFocusable(true);
         root.setFocusableInTouchMode(true);
         // 포커스를 쥔 root 위에 안드로이드 기본 포커스 강조(반투명 흰 막)가 폰 덱 전체에 덮여 남색이 회색으로 보였다 (#487, F-49)
         root.setDefaultFocusHighlightEnabled(false);
         root.setOnCapturedPointerListener((v, ev) -> { mouse.onCapturedEvent(ev); return true; });
-        setContentView(root);
+        showDeck();
         deck.showStartPage();
+    }
+
+    /** 폰 화면에 폰 덱을 보인다 (처음, 폰 터미널을 닫을 때) */
+    void showDeck() { setContentView(root); }
+
+    /** 지금 폰 덱의 모습 (#43) */
+    io.github.gjaku1031.pocketop.ui.DeckLook look() { return look; }
+
+    /**
+     * 설정의 모습이 지금 폰 덱과 다르면 바꾼다. 색과 글꼴은 뷰를 만들 때 정해지므로 폰 덱을 새로 세운다.
+     * 포커스와 잡은 포인터는 바깥의 root 가 쥐고 있어 키보드·마우스 잡기가 풀리지 않는다
+     */
+    private void dress() {
+        io.github.gjaku1031.pocketop.ui.DeckLook now = settings.deckLook(), was = look;
+        if (now.equals(was)) return;
+        look = now;
+        now.wear();
+        if (now.sameViews(was)) { deck.paint(); return; }
+        PhoneDeck old = deck;
+        old.detachDebug(debug);
+        deck = new PhoneDeck(this, session, iconTypeface());
+        root.removeAllViews();
+        root.addView(deck.root);
+        deck.succeed(old);
+        deck.attachDebug(debug);
+        recapture();
+        Log.i(TAG, "폰 덱을 새 모습으로 다시 세움");
     }
 
     /** 폰 전체화면 (상태·내비게이션 바 숨김, 스와이프하면 잠깐 보임) */
@@ -601,7 +633,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         @Override public void hangulFont() { reloadFonts(); }
         @Override public void look() { applyLook(true); }
         @Override public void hangulToggle() { applyHangulToggle(); }
-        @Override public void deckColor() { deck.paint(); }
+        @Override public void deckLook() { dress(); }
         @Override public void monitorNotices() { if (presentation != null) presentation.modal.settingChanged(); }
         @Override public void keyboardLayout() { keyboardLayouts.look(KeyboardLayoutWatch.Why.SETTING); }
         @Override public void language() {

@@ -28,7 +28,7 @@ public final class DeckColors {
         TEXT("text", Palette.TEXT), SUBTEXT("subtext", 0xFF7F849C),
         /** 긴 설명 글 */
         NOTE("subtext", Palette.SUBTEXT0),
-        ACCENT("accent", Palette.BLUE), LINK("link", Palette.BLUE), OK("ok", Palette.GREEN),
+        ACCENT("accent", Palette.BLUE), OK("ok", Palette.GREEN),
         /** 사용자가 할 일이 있음 */
         WARN("warn", 0xFFFAB387),
         /** 기다리는 중, 값이 높음 */
@@ -48,7 +48,9 @@ public final class DeckColors {
     /** 표시 색(켜짐, 경고, 흐린 글)이 묻히지 않을 만큼 */
     static final double VISIBLE = 2.5;
 
-    private static final Shade[] MARKS = {Shade.SUBTEXT, Shade.NOTE, Shade.ACCENT, Shade.LINK, Shade.OK, Shade.WARN, Shade.CAUTION, Shade.BAD, Shade.SPECIAL};
+    /** 배경 그림은 글이 읽히더라도 이만큼은 가라앉힌다 (기획서 8.7) */
+    private static final float VEIL = 0.5f;
+    private static final Shade[] MARKS = {Shade.SUBTEXT, Shade.NOTE, Shade.ACCENT, Shade.OK, Shade.WARN, Shade.CAUTION, Shade.BAD, Shade.SPECIAL};
 
     /** 알리는 색은 테마가 적은 것도 보이게 고친다: 마켓의 "확인하지 않은 확장" 같은 글을 테마가 숨길 수 있으면 안 된다 */
     private static final Set<Shade> ALARMS = EnumSet.of(Shade.WARN, Shade.CAUTION, Shade.BAD);
@@ -92,6 +94,30 @@ public final class DeckColors {
     /** 강조색으로 칠한 자리(배지, 큰 단추) 위의 글: 어두운 글과 흰 글 가운데 더 잘 읽히는 것 */
     public static int ink(int fill) { return contrast(Palette.CRUST, fill) >= contrast(0xFFFFFFFF, fill) ? Palette.CRUST : 0xFFFFFFFF; }
 
+    /**
+     * 배경 그림에 바탕색을 덮는 정도 (0~1). 그림 위의 글이 바탕색 위에서만큼은 읽히게 하되, 적어도 {@link #VEIL} 은 덮는다
+     *
+     * @param low  그림의 색마다 가장 작은 값을 모은 것. 그림의 모든 점은 low 와 high 사이에 있다
+     * @param high 색마다 가장 큰 값
+     */
+    float veil(int low, int high) {
+        float f = VEIL;
+        while (f < 1 && !readableOn(mix(low, get(Shade.BACKGROUND), f), mix(high, get(Shade.BACKGROUND), f))) f += 0.05f;
+        return Math.min(f, 1);
+    }
+
+    private boolean readableOn(int low, int high) {
+        if (!apart(get(Shade.TEXT), low, high, READABLE_ON_BACKGROUND)) return false;
+        for (Shade s : MARKS) if (!apart(get(s), low, high, Math.min(VISIBLE, contrast(get(s), get(Shade.BACKGROUND))))) return false;
+        return true;
+    }
+
+    /** low 와 high 사이의 어느 색과도 명암비가 least 를 넘는가 */
+    private static boolean apart(int c, int low, int high, double least) {
+        double l = luminance(c);
+        return !(l > luminance(low) && l < luminance(high)) && Math.min(contrast(c, low), contrast(c, high)) >= least;
+    }
+
     static int mix(int a, int b, float f) {
         int out = 0xFF;
         for (int shift = 16; shift >= 0; shift -= 8) out = out << 8 | Math.round((a >> shift & 0xFF) * (1 - f) + (b >> shift & 0xFF) * f);
@@ -131,6 +157,11 @@ public final class DeckColors {
         StringBuilder b = new StringBuilder();
         colors.forEach((name, c) -> b.append(b.length() == 0 ? "" : " ").append(name).append('=').append(Palette.hex(c)));
         return b.toString();
+    }
+
+    boolean sameButBackground(DeckColors o) {
+        for (Shade s : Shade.values()) if (s != Shade.BACKGROUND && get(s) != o.get(s)) return false;
+        return true;
     }
 
     @Override public boolean equals(Object o) { return o instanceof DeckColors && ((DeckColors) o).all.equals(all); }

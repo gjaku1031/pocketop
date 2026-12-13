@@ -144,6 +144,9 @@ final class PhoneDeckGather {
         post();
     }
 
+    /** 마지막으로 들은 모니터 상태 글 */
+    String monitorProblem() { return monitorProblem; }
+
     /** 소리 출력 고름이 바뀌었다 (값은 소리 출력 원천이 읽는다) */
     void audioTargetChanged() { post(); }
 

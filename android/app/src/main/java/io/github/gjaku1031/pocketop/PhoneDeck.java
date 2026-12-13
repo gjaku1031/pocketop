@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop;
 
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
@@ -24,7 +24,10 @@ import io.github.gjaku1031.pocketop.extension.ExtensionTile;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.ui.DeckColors;
+import io.github.gjaku1031.pocketop.ui.DeckLook;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
+import io.github.gjaku1031.pocketop.ui.Wallpaper;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -76,7 +79,7 @@ class PhoneDeck implements TileGrid.Listener {
     /** 모니터 상태 창 (#464 결정 9): 바깥을 누르면 닫힌다. 창 글 */
     private final FrameLayout popup;
     private final TextView popupText, popupTitle;
-    private final MonitorStatusPopup popupRule = new MonitorStatusPopup();
+    private MonitorStatusPopup popupRule = new MonitorStatusPopup();
     /** 케이블 안내 (#143): 페이지 맨 위의 줄, 누르면 뜨는 창, 그 창 맨 위의 '꽂은 것은 보이는데' */
     private final TextView cableBar, cablePlugged;
     private final FrameLayout cablePopup;
@@ -353,7 +356,10 @@ class PhoneDeck implements TileGrid.Listener {
         show(p);
     }
 
-    void show(Page p) {
+    void show(Page p) { show(p, true); }
+
+    /** @param anew 새로 연다. 아니면 보던 것을 잇는다 ({@link #succeed}) */
+    private void show(Page p, boolean anew) {
         tiles.go(p);
         home.setVisibility(p == Page.HOME ? View.VISIBLE : View.GONE);
         desktop.setVisibility(p == Page.DESKTOP ? View.VISIBLE : View.GONE);
@@ -375,7 +381,7 @@ class PhoneDeck implements TileGrid.Listener {
         widgetPage.view.setVisibility(p == Page.WIDGETS ? View.VISIBLE : View.GONE);
         if (p == Page.WIDGETS) widgetPage.draw();
         marketPage.view.setVisibility(p == Page.MARKET ? View.VISIBLE : View.GONE);
-        if (p == Page.MARKET) marketPage.opened();
+        if (p == Page.MARKET && anew) marketPage.opened();
         back.setVisibility(p == Page.HOME ? View.GONE : View.VISIBLE);
         title.setText(PhoneDeckTiles.title(p));
         if (p == Page.LICENSE) buildLicense();
@@ -617,12 +623,7 @@ class PhoneDeck implements TileGrid.Listener {
         act.recapture();
     }
 
-    private static GradientDrawable round(int color) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(18);
-        return d;
-    }
+    private static android.graphics.drawable.Drawable round(int color) { return TileGrid.card(color, 18); }
 
     // ================= 소리 (왼쪽: 출력 장치, 오른쪽: 음량) =================
     android.media.AudioManager audioManager() { return (android.media.AudioManager) act.getSystemService(android.content.Context.AUDIO_SERVICE); }
@@ -761,8 +762,12 @@ class PhoneDeck implements TileGrid.Listener {
         return s;
     }
 
-    /** 고른 배경색을 칠한다. 타일 페이지는 바탕을 칠하지 않아 이 색이 비친다 */
-    void paint() { root.getChildAt(0).setBackgroundColor(io.github.gjaku1031.pocketop.ui.Palette.deck(act.settings.getString(DeckSettings.DECK_COLOR))); }
+    /** 바탕을 칠한다: 배경 그림이 있으면 그림, 없으면 고른 배경색. 타일 페이지는 바탕을 칠하지 않아 이것이 비친다 */
+    void paint() {
+        DeckLook look = act.look();
+        Wallpaper picture = Wallpaper.open(DeckSettings.wallpapers(act), look.wallpaper(), look.colors());
+        root.getChildAt(0).setBackground(picture != null ? picture : new ColorDrawable(look.colors().get(DeckColors.Shade.BACKGROUND)));
+    }
 
     /** 언어가 바뀌었다: 한 번 적고 두는 글을 고친다. 나머지는 바로 뒤의 다시 그리기가 고친다 */
     void relabel() {
@@ -1080,8 +1085,27 @@ class PhoneDeck implements TileGrid.Listener {
     }
 
     // ================= 보임 =================
+    private boolean started;
+
+    /** 모습이 바뀌어 새로 세운 폰 덱이 앞의 폰 덱에서 보이던 것을 잇는다. 앞의 것은 멈추고 다시 쓰지 않는다 */
+    void succeed(PhoneDeck old) {
+        boolean shown = old.started;
+        if (shown) old.stop();
+        license = old.license;
+        settingsView.open(old.settingsView.group());
+        gather.monitorProblem(old.gather.monitorProblem());
+        // 같은 문제를 새로 생긴 것처럼 다시 띄우지 않는다. 떠 있던 창은 그대로 떠 있다
+        popupRule = old.popupRule;
+        if (popupRule.shown() != null) apply(MonitorStatusPopup.Act.SHOW);
+        marketPage.succeed(old.marketPage);   // 입던 테마를 마켓에서 지우면 이 페이지에서 새로 세워진다
+        show(old.tiles.page(), false);
+        if (old.cablePopup.getVisibility() == View.VISIBLE) showCableHelp();   // show 가 닫은 뒤에
+        if (shown) start();
+    }
+
     /** Activity 가 보이기 시작할 때: 위젯을 돌리기 시작, 폰 덱 상태 구독 (멈춘 동안 바뀐 것을 바로 그린다) */
     void start() {
+        started = true;
         widgets.start();
         gather.start(this::redraw);
         ((DeckApp) act.getApplication()).market().glance();
@@ -1090,6 +1114,7 @@ class PhoneDeck implements TileGrid.Listener {
 
     /** Activity 가 안 보일 때: 듣기와 위젯을 멈춘다 (뒤에서 다시 그리지 않게, 옛 Activity 가 붙잡히지 않게, 셸 권한을 닫게) */
     void stop() {
+        started = false;
         widgets.stop();
         gather.stop();
     }

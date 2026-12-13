@@ -186,4 +186,15 @@ class SettingsFileTest {
                     .accepted.getOrDefault("deck", Map.of()).containsKey(a.key));
         }
     }
+
+    @Test
+    void 테마가_바꾼_폰_덱의_모습도_옮긴다() {
+        Map<String, Object> good = Map.of(DeckSettings.DECK_COLOR, "#ececec", DeckSettings.DECK_COLORS, "card=#ffffff text=#1d1d1f", DeckSettings.DECK_FONT, "mono",
+                DeckSettings.DECK_WALLPAPER, "1f7a0c9e-35a1-3c39-9a44-a1d3f1b1c0de.png");
+        SettingsFile.Checked c = SettingsFile.check(Map.of("deck", good), new LinkedHashMap<>(), DeckSettings.IMPORT_RULE);
+        assertEquals(good, c.accepted.get("deck"));
+        Map<String, Object> bad = Map.of(DeckSettings.DECK_COLOR, "#ecec", DeckSettings.DECK_COLORS, "card=white", DeckSettings.DECK_FONT, "../x", DeckSettings.DECK_WALLPAPER, "../font.ttf");
+        c = SettingsFile.check(Map.of("deck", bad), new LinkedHashMap<>(), DeckSettings.IMPORT_RULE);
+        assertEquals(4, c.rejected.size());
+    }
 }

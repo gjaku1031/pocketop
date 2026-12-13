@@ -3,7 +3,6 @@ package io.github.gjaku1031.pocketop;
 import android.app.AlertDialog;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -563,16 +562,15 @@ final class MoonlightPage {
         return lp;
     }
 
-    /** 둥근 바탕. stroke 가 0 이 아니면 그 색 3dp 테두리 */
+    /** 카드 바탕. stroke 가 0 이 아니면 그 색 3dp 테두리 */
     private GradientDrawable round(int fill, int stroke) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(fill);
-        d.setCornerRadius(dp(16));
+        GradientDrawable d = TileGrid.card(fill, dp(16));
         if (stroke != 0) d.setStroke(dp(3), stroke);
         return d;
     }
 
-    private static ColorStateList press() { return ColorStateList.valueOf(Color.argb(60, 255, 255, 255)); }
+    /** 카드의 글과 같은 쪽의 색: 밝은 카드에서는 어두워진다 */
+    private static ColorStateList press() { return ColorStateList.valueOf(DeckColors.ink(TileGrid.TILE) & 0xFFFFFF | 60 << 24); }
 
     /** 누르는 동안 밝아지는 물결 (타일의 눌림처럼 손끝에 답한다). content 가 불투명한 바탕일 때 */
     private static Drawable ripple(Drawable content) { return new RippleDrawable(press(), content, null); }

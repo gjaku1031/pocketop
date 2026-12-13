@@ -143,7 +143,7 @@ final class PhoneTerminal {
         root = null; host = null; termView = null; preedit = null;
         Log.i(TAG, "닫힘" + (full ? "" : " (Activity 끝)"));
         if (!full) return;
-        act.setContentView(act.deck.root);
+        act.showDeck();
         act.deck.show(PhoneDeckTiles.Page.HOME);
         act.capture.phoneTerminal(false);   // 폰 터미널 동안 풀린 마우스 잡기를 되돌린다
     }

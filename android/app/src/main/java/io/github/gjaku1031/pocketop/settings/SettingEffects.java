@@ -39,7 +39,8 @@ public final class SettingEffects {
         void hangulFont();
         void look();
         void hangulToggle();
-        void deckColor();
+        /** 폰 덱의 색·글꼴·배경 그림 */
+        void deckLook();
         void language();
         /** 모니터에서도 알림 받기 (#19): 끄면 떠 있는 모니터 모달과 구석 알림을 닫고, 켜면 기다리는 요청을 띄운다 */
         void monitorNotices();
@@ -82,7 +83,10 @@ public final class SettingEffects {
         row(DeckSettings.MIC_DEVICE,          Apps::mic,             null);
         row(DeckSettings.CAMERA_FACING,       Apps::camera,          null);
         row(DeckSettings.CAMERA_ORIENTATION,  Apps::camera,          null);
-        row(DeckSettings.DECK_COLOR,          null,                  Screen::deckColor);
+        row(DeckSettings.DECK_COLOR,          null,                  Screen::deckLook);
+        row(DeckSettings.DECK_COLORS,         null,                  Screen::deckLook);
+        row(DeckSettings.DECK_FONT,           null,                  Screen::deckLook);
+        row(DeckSettings.DECK_WALLPAPER,      null,                  Screen::deckLook);
         row(DeckSettings.LANGUAGE,            Apps::language,        Screen::language);
         row(DeckSettings.DEVELOPER,           Apps::developer,       null);
         row(DeckSettings.WIRELESS_USE,        Apps::wirelessUse,     null);

@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
@@ -27,7 +28,10 @@ public class TileGrid extends View {
             /** 사용자가 할 일이 있음 (주황): 폰 머리줄의 알릴 것 */
             WARN, CAUTION, BAD, SPECIAL,
             /** 타일 아이콘 기본 색 */
-            ACCENT, LINK;
+            ACCENT;
+
+    /** 테두리의 가장 가는 굵기 (px) */
+    private static final int LINE = 3;
 
     static { wear(DeckColors.of(Map.of(), Palette.CRUST)); }
 
@@ -48,7 +52,15 @@ public class TileGrid extends View {
         BAD = c.get(DeckColors.Shade.BAD);
         SPECIAL = c.get(DeckColors.Shade.SPECIAL);
         ACCENT = c.get(DeckColors.Shade.ACCENT);
-        LINK = c.get(DeckColors.Shade.LINK);
+    }
+
+    /** 폰 덱의 카드 바탕. 테마에 테두리 색이 있으면 타일처럼 두른다 */
+    public static GradientDrawable card(int color, float radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        if (BORDER != 0) d.setStroke(LINE, BORDER);
+        return d;
     }
 
     public static class Tile {
@@ -223,7 +235,7 @@ public class TileGrid extends View {
         c.drawRoundRect(r, rad, rad, fill);
         if (t.on || t.alert || BORDER != 0) {
             stroke.setColor(t.alert ? WARN : t.on ? ON : BORDER);
-            stroke.setStrokeWidth(Math.max(3, s * 0.025f));
+            stroke.setStrokeWidth(Math.max(LINE, s * 0.025f));
             c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, rad, rad, stroke);
         }
         if (t.guest && !t.on && !t.alert) {
@@ -275,7 +287,7 @@ public class TileGrid extends View {
     private void drawSlot(Canvas c, RectF r, int color) {
         float s = r.width(), rad = s * 0.16f;
         stroke.setColor(color);
-        stroke.setStrokeWidth(Math.max(3, s * 0.025f));
+        stroke.setStrokeWidth(Math.max(LINE, s * 0.025f));
         c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, rad, rad, stroke);
     }
 

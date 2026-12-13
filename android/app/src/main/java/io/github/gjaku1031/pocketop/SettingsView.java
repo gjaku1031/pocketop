@@ -2,7 +2,7 @@ package io.github.gjaku1031.pocketop;
 
 import android.content.Context;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.view.View;
@@ -57,6 +57,8 @@ final class SettingsView {
         lp.setMarginStart(dp(10));
         view.addView(listScroll, lp);
     }
+
+    Group group() { return group; }
 
     /** 그 묶음을 편다. 줄이 없는 묶음이면 {@link #show} 가 첫 묶음으로 바꾼다 */
     void open(Group g) {
@@ -279,12 +281,7 @@ final class SettingsView {
         v.setMinimumWidth(dp(c, TOUCH));
     }
 
-    private static GradientDrawable round(Context c, int color) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(dp(c, 8));
-        return d;
-    }
+    private static Drawable round(Context c, int color) { return TileGrid.card(color, dp(c, 8)); }
 
     private int dp(float v) { return dp(c, v); }
 
