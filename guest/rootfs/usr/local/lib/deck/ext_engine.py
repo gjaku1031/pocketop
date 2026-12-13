@@ -16,6 +16,9 @@
   ext_engine.py run <id> <service|startup> <이름>    그 확장의 프로그램을 규격 4.2 의 환경으로 띄운다: 이 프로세스가 그 프로그램이 된다 (exec).
   ext_engine.py run <id> <tile|widget|setting> <이름> <꼴>   누르거나 값을 바꾸면 도는 명령. 꼴은 guest·terminal·monitor·desktop, 설정은 apply·run.
                                              앱이 부르고, 앱이 지켜보고 내린다 (3.9). 잠그지 않는다
+  ext_engine.py theme-on <id> <테마>         깔린 확장의 테마로 데스크탑을 바꾼다 (규격 3.7): files 의 사본을 뜨고 apply 를 돌린다. 실패하면 입히기 전으로. 입고 있던 것은 먼저 벗긴다
+  ext_engine.py theme-changed                입힌 뒤에 바뀐 파일: 벗기기 전에 사람에게 물을 것
+  ext_engine.py theme-off [--changed restore|keep]    사본으로 되돌리고 revert 를 돌린다. 끊긴 것을 이어서 끝내는 길이기도 하다. 입은 것이 없으면 아무 일도 하지 않는다
   ext_engine.py recover                      끊긴 설치·업데이트는 되돌리고 끊긴 제거는 끝낸다 (앱이 우분투를 쓰기 전에)
   ext_engine.py list                         깔린 확장의 기록
   ext_engine.py protect <이름>               지금 깔린 패키지를 보호 목록 <이름> 으로 적는다 (엔진이 깐 것은 뺀다)
@@ -32,6 +35,8 @@ recovered 는 이 일을 하기 전에 끊긴 일을 되돌리거나 끝낸 것�
   updating    올리는 중. 옛 기록이 old 에 통째로 있다. 끊기면 옛 판으로 되돌린다
   switching   새 판이 다 놓였고 옛 판에만 있던 것을 치우는 중 (commit.json 이 있다). 되돌리지 않고 끝낸다 (제거처럼 멈추지 않는다)
   removing    지우는 중. 끊기면 끝낸다
+입힌 테마의 기록은 theme.json 하나다 (Engine.worn). 확장의 기록과 같은 꼴이라 사본·되돌리기·쌓인 사본을 같은 코드가 다루지만, 확장이 아니므로
+records() 에도 recover 에도 들지 않는다: 끊긴 테마 일을 어떻게 할지는 폰 덱의 것과 함께 앱이 정한다 (ADR-0051).
 요청 하나에 여럿이면 commit.json 을 쓰는 순간이 "됐다" 이고, 여럿 지우기는 removal.json 에 적고 시작한다 (ADR-0046).
 
 홈을 남기고 우분투만 새로 깔았으면 기록에서 홈 밖의 것(패키지·파일)을 먼저 잊는다 (settle_in, ADR-0052).
@@ -78,7 +83,8 @@ DPKG_NOISE = re.compile(r"^(/etc/ld\.so\.cache|/etc/alternatives/.*|/var/lib/.*|
                         r"|.*/__pycache__(/.*)?|.*\.pyc|/usr/share/mime/.*|.*/icon-theme\.cache|.*/mimeinfo\.cache"
                         r"|/usr/share/glib-2\.0/schemas/gschemas\.compiled|/usr/lib/locale/.*|/usr/share/info/dir(\.old)?)$")
 # 기다리는 한도(초). lock: 다른 apt·dpkg 가 쥔 잠금 (사람이 다른 터미널에서 apt 를 돌리는 중일 수 있다)
-TIMEOUT = {"install": 3600, "uninstall": 600, "reload": 60, "lock": 60}
+TIMEOUT = {"install": 3600, "uninstall": 600, "reload": 60, "lock": 60, "theme-apply": 300, "theme-revert": 60}
+THEME = "+theme"   # 입힌 테마의 기록이 확장의 id 자리에 쓰는 이름: 확장의 id 에는 + 가 없다
 REPLACED_DAYS = 30
 LOG_MAX = 1 << 20   # 서비스의 로그가 이보다 크면 다음에 띄울 때 한 벌(.old)만 남기고 새로 쓴다
 API = "1"
@@ -641,7 +647,11 @@ class Engine:
 
     # 기록
     def rec_path(self, ext_id):
-        return os.path.join(ENG, "records", ext_id + ".json")
+        return os.path.join(ENG, "theme.json" if ext_id == THEME else "records/%s.json" % ext_id)
+
+    def worn(self):
+        """입힌 테마의 기록. 없으면 None"""
+        return read_json(self.rec_path(THEME))
 
     def records(self):
         out = {}
@@ -656,6 +666,10 @@ class Engine:
         if self.host is not None and rec is self.host.get("gone"):
             rec = self.host
         write_json(self.rec_path(rec["id"]), rec)
+
+    def next_seq(self):
+        """놓는 차례: 같은 파일을 여럿이 바꿨을 때 누가 위인가"""
+        return 1 + max([r.get("seq", 0) for r in [*self.records().values(), self.worn() or {}]] + [0])
 
     @staticmethod
     def slot(rec):
@@ -757,7 +771,7 @@ class Engine:
         for d in (env["POCKETOP_EXT_CONFIG"], env["POCKETOP_EXT_STATE"] + "/log"):
             os.makedirs(d, exist_ok=True)
         with open(os.path.join(env["POCKETOP_EXT_STATE"], "log", which + ".log"), "ab") as log:
-            log.write(("== %s %s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), which, action)).encode())
+            log.write(("== %s %s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), which, action or env.get("POCKETOP_THEME", ""))).encode())
             log.flush()
             try:
                 p = subprocess.Popen([path], cwd=rec["dir"], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
@@ -927,6 +941,7 @@ class Engine:
         """items: [(묶음 폴더, {"digest": 사람이 허용한 묶음의 해시, "origin": 출처, "auto": 의존으로 따라왔는가, "again": 같은 판이어도 되는가})…] 의존이 먼저다.
         요청 하나가 통째로 되거나 안 된다 (규격 5.1, 5.2): 확장마다 되돌릴 수 있는 채로 놓고(place), 다 놓이면 commit 이 한 번에 된 것으로 적는다"""
         placed = []
+        self.bare([self.manifest(b)["id"] for b, _ in items], "restore")
         try:
             cancellable(True)   # 여기서부터 다 놓일 때까지 그만둘 수 있다
             for bundle, opts in items:
@@ -954,7 +969,7 @@ class Engine:
     def place(self, bundle, m, opts, placed):
         """묶음 하나를 되돌릴 수 있는 채로 놓는다. 적어 둘 것을 다 모으면 기록을 placed 에 넣는다: 그때부터 되돌리기는 부른 쪽의 일이다"""
         others = self.records()
-        seq = 1 + max([r.get("seq", 0) for r in others.values()] + [0])
+        seq = self.next_seq()
         old = others.pop(m["id"], None)
         decls, datas = self.check(m, bundle, others, old, opts.get("again"))
         perms = m.get("permissions") or {}
@@ -1569,7 +1584,7 @@ class Engine:
         """두 판이 모두 선언한 파일 위에 다른 확장이 쌓여 있으면 그 확장에 처음 사본을 물려준다 (규격 6장). 올린 확장은 맨 위로 갔다 (inherit).
         그 확장도 같은 요청에서 이 확장보다 나중에 올라갔으면 물려받을 것은 그 옛 판이다: 제 차례에 그것을 다시 건넨다"""
         now = {d["real"].rstrip("/") for d in rec["decls"] if d["mode"] != "own"}
-        hosts = {r["id"]: r for r in self.records().values() if r["id"] != rec["id"]}
+        hosts = {r["id"]: r for r in [*self.records().values(), *filter(None, [self.worn()])] if r["id"] != rec["id"]}
         stack = sorted((h["old"] if h.get("old") and h["seq"] > rec["seq"] else h for h in hosts.values()), key=lambda h: h.get("seq", 0))
         for n, d in enumerate(old["decls"]):
             if d["mode"] != "own" and d["real"].rstrip("/") in now:
@@ -1626,10 +1641,11 @@ class Engine:
                       and d["real"] not in later and stamp(d["real"]) != d.get("sha"))
 
     def later(self, rec):
-        """이 확장이 선언한 파일(restore·block)을 같은 방식으로 나중에 선언한 확장 가운데 가장 먼저 깔린 것 {경로: 그 확장의 기록} (규격 6장 "쌓인 사본")"""
+        """이 확장이 선언한 파일(restore·block)을 같은 방식으로 나중에 선언한 확장 가운데 가장 먼저 깔린 것 {경로: 그 확장의 기록} (규격 6장 "쌓인 사본").
+        입힌 테마도 그 가운데 하나다"""
         out = {}
         mine = {d["real"]: d["mode"] for d in rec["decls"] if d["mode"] in ("restore", "block")}
-        for other in sorted(self.records().values(), key=lambda r: r.get("seq", 0)):
+        for other in sorted([*self.records().values(), *filter(None, [self.worn()])], key=lambda r: r.get("seq", 0)):
             if other["id"] != rec["id"] and other.get("seq", 0) > rec.get("seq", 0):
                 for d in other["decls"]:
                     if mine.get(d["real"]) == d["mode"] and d["real"] not in out:
@@ -1696,6 +1712,7 @@ class Engine:
     def uninstall(self, ext_id, purge=False, changed="restore", with_dependents=False):
         """확장 하나와 함께 지울 것들. 하려는 것을 먼저 적으므로 (removal.json) 끊겨도 남은 것까지 같은 답으로 지운다"""
         _, ids = self.group(ext_id, with_dependents)
+        self.bare(ids, changed)
         write_json(REMOVAL, dict(ids=ids, done=[], purge=bool(purge), changed=changed))
         done = {r["id"]: r for r in self.removal()}
         return dict(done.pop(ext_id), **({"with": [done[i] for i in ids if i in done]} if done else {}))
@@ -2005,6 +2022,78 @@ class Engine:
         self.pool.save()
 
     # ----- 끊긴 뒤 -----
+    # ----- 테마 (규격 3.7, ADR-0051) -----
+    def theme_script(self, rec, which):
+        """apply 나 revert 를 그 확장의 환경으로. 확장이 이미 없으면 돌릴 것도 없다"""
+        ext = self.records().get(rec["ext"])
+        if not ext or not rec["scripts"].get(which):
+            return None
+        return self.script(dict(ext, scripts={"theme-" + which: rec["scripts"][which]}), "theme-" + which, None, POCKETOP_THEME=rec["theme"])
+
+    def theme_on(self, ext_id, theme_id):
+        ext = self.records().get(ext_id)
+        if not ext or ext["state"] != "installed":
+            raise Reject("not-installed")
+        desktop = [x.get("desktop") for x in self.manifest(ext["dir"]).get("themes") or [] if x.get("id") == theme_id]
+        if not desktop or not desktop[0]:
+            raise Reject("bad-manifest")
+        scripts = {k: desktop[0][k] for k in ("apply", "revert") if desktop[0].get(k)}
+        for name in scripts.values():
+            if name.startswith("/") or ".." in name.split("/") or not os.access(os.path.join(ext["dir"], name), os.X_OK):
+                raise Reject("script-missing", name=name)
+        self.theme_off("restore")
+        # 확장이 restore 로 선언한 파일과 같은 규칙이다: 자리를 보고, 남의 것과 겹치는지 보고, 같은 파일은 쌓는다
+        files = [dict(path=p, mode="restore", ifChanged="restore") for p in desktop[0].get("files") or []]
+        decls, _ = self.check(dict(id=ext_id, version=ext["version"], permissions=dict(files=files)), ext["dir"], self.records())
+        rec = dict(id=THEME, ext=ext_id, theme=theme_id, version=ext["version"], state="installing", seq=self.next_seq(), dir=ext["dir"], decls=decls,
+                   files={}, dirs=[], data=[], scripts=scripts)
+        remove_path(self.slot(rec))
+        for n, d in enumerate(decls):
+            real = d["real"].rstrip("/")
+            d["made"] = missing_parents(real)
+            d["pre"] = self.keep(rec, n, real) if os.path.lexists(real) else None
+        self.save(rec)
+        die_at("theme-recorded")
+        rc = self.theme_script(rec, "apply")
+        die_at("theme-applied")
+        if rc != 0:
+            log = self.log_tail(ext_id, "theme-apply")
+            self.theme_off("restore")
+            raise Failed("script-timeout" if rc == "timeout" else "script-failed", script="apply", exit=rc, log=log)
+        for d in decls:
+            d["sha"] = stamp(d["real"])
+        rec["state"] = "installed"
+        self.save(rec)
+        return dict(id=ext_id, theme=theme_id, notes=self.notes)
+
+    def theme_off(self, changed):
+        """벗긴다. 고른 답을 먼저 적으므로 끊긴 뒤에 다시 부르면 같은 답으로 이어 간다"""
+        rec = self.worn()
+        if rec is None:
+            return dict(notes=self.notes)
+        if rec["state"] != "removing":
+            if rec["state"] == "installing":   # 입히다 말았다: 지금 있는 것은 apply 가 쓰다 만 것이다. 사람이 고친 판으로 치워 두지 않는다
+                for d in rec["decls"]:
+                    d["sha"] = stamp(d["real"])
+            rec.update(state="removing", changedChoice=changed, settled=[], report=dict(kept=[], restored=[], removed=[]))
+            self.save(rec)
+        report = rec["report"]
+        self.remove_files(rec, report)
+        die_at("theme-restored")
+        rc = self.theme_script(rec, "revert")
+        if rc not in (None, 0):
+            self.note("theme-revert-failed", exit=rc)
+        remove_path(self.slot(rec))
+        remove_path(self.rec_path(THEME))
+        self.sweep()
+        return dict(id=rec["ext"], theme=rec["theme"], kept=report["kept"], restored=report["restored"], replacedDays=REPLACED_DAYS, notes=self.notes)
+
+    def bare(self, ids, changed):
+        """이 확장들을 만지기 전에 그 테마를 벗긴다. 앱이 먼저 벗기므로 (규격 5.2, 5.3) 보통은 할 일이 없다: 앱의 기록과 어긋났을 때를 위한 것이다"""
+        rec = self.worn()
+        if rec and rec["ext"] in ids:
+            self.theme_off(changed)
+
     def recover(self):
         """끊긴 일마다 {id, version, was, now, notes, …}. now:
           rolled-back   끊긴 설치를 깔기 전으로 · kept 끊긴 업데이트를 옛 판 그대로 (version 이 옛 판이다)
@@ -2032,7 +2121,7 @@ class Engine:
                     out.append(dict(id=ext_id, version=rec["version"], was=state, now="unknown", notes=[]))
         d = os.path.join(ENG, "backup")
         recs = self.records()
-        mine = {os.path.basename(self.slot(r)) for r in recs.values()}
+        mine = {os.path.basename(self.slot(r)) for r in [*recs.values(), *filter(None, [self.worn()])]}
         for name in os.listdir(d) if os.path.isdir(d) else []:   # 기록을 쓰기 전에 죽어 남은 사본. 모르는 state 의 확장의 것은 무엇이 쓰이는지 모른다
             ext_id = name.split("+")[0]
             if name not in mine and (ext_id not in recs or recs[ext_id]["state"] == "installed"):
@@ -2151,7 +2240,7 @@ def install_args(args):
 
 
 def main(argv):
-    if not argv or argv[0] not in ("check", "install", "plan-uninstall", "uninstall", "run", "recover", "list", "protect"):
+    if not argv or argv[0] not in ("check", "install", "plan-uninstall", "uninstall", "run", "theme-on", "theme-changed", "theme-off", "recover", "list", "protect"):
         sys.stderr.write(__doc__)
         return 2
     cmd, args = argv[0], argv[1:]
@@ -2204,6 +2293,13 @@ def main(argv):
                 recovered = [r for r in recovered if r["id"] != args[0]]
             else:
                 result = eng.uninstall(args[0], purge="--purge" in opts, changed=changed, with_dependents="--with-dependents" in opts)
+        elif cmd == "theme-on" and len(args) == 2:
+            result = eng.theme_on(*args)
+        elif cmd == "theme-changed" and not args:
+            worn = eng.worn()
+            result = dict(changed=eng.changed(worn) if worn and worn["state"] == "installed" else [])
+        elif cmd == "theme-off" and (not args or args[0] == "--changed" and args[1:] in (["restore"], ["keep"])):
+            result = eng.theme_off(args[1] if args else "restore")
         elif cmd == "recover" and not args:
             result = eng.recover()
         elif cmd == "list" and not args:
