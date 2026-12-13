@@ -12,6 +12,7 @@
 import filecmp
 import os
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -156,7 +157,13 @@ def main(argv):
     if do == "run":
         os.execvpe("wine", ["wine", *rest[1:]], environment(folder, flags))
     if do == "prepare":
-        return prepare(folder, flags)
+        # 하다가 끝내라는 신호를 받으면 띄운 것까지 끝낸다. 다 했다는 표시가 없으므로 다음 prepare 가 이어서 맞춘다
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+        try:
+            return prepare(folder, flags)
+        except SystemExit:
+            stop(folder)
+            raise
     stop(folder)
     return 0
 
