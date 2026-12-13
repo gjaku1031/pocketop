@@ -29,7 +29,7 @@ import java.util.List;
  * 사람이 알아야 하는 상태는 머리줄 오른쪽 글({@link PhoneHeadline})로 알리고, 알릴 것이 없으면 머리줄은 비어 있다 (#464).
  * 모니터 정보는 홈의 ⓘ 모니터 타일 → 모니터 정보 페이지, 모니터 상태 글('외부 모니터 없음' 등)은 모니터 상태 창 (#464).
  * 모든 페이지에서 왼쪽 2/3 만 바뀌고, 오른쪽 1/3 은 위젯 칸({@link PhoneWidgets}, #42)으로 고정
- * (#32, #72, #283, ADR-0002. #464 에서 절반으로 넓혔다가 빈 곳이 많아 #477 에서 1/3 로 되돌림, 타일은 한 줄에 셋).
+ * (#32, #72, #283, ADR-0002. #464 에서 절반으로 넓혔다가 빈 곳이 많아 #477 에서 1/3 로 되돌림).
  */
 class PhoneDeck implements TileGrid.Listener {
     final DeckActivity act;
@@ -145,12 +145,9 @@ class PhoneDeck implements TileGrid.Listener {
         row.addView(widgets.side, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
         home = grid(iconFace);
-        home.setColumns(HomeSlots.COLUMNS);
-        home.setMover((t, to) -> {
-            act.settings.setHomeTiles(PhoneDeckTiles.moved(act.settings.homeTiles(), home.tiles, t.id, to));
-            io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(DeckSettings.HOME_TILES);   // 바뀜으로 다시 그린다
-        });
+        home.setMover((t, to) -> move(HomeSlots.Area.HOME, home, t, to));
         desktop = grid(iconFace);
+        desktop.setMover((t, to) -> move(HomeSlots.Area.DESKTOP, desktop, t, to));
         mic = grid(iconFace);
         camera = grid(iconFace);
         audioPage = new LinearLayout(act);
@@ -225,9 +222,15 @@ class PhoneDeck implements TileGrid.Listener {
     /** 문라이트 페이지 잡기 타일 띠의 높이 (dp). 타일 ≈ 띠 높이 − 위아래 틈: 가로 폰 3줄 페이지의 타일(≈ 100dp)과 비슷하게 */
     static final int MOON_CAPTURE_DP = 116;
 
+    /** 끌어 놓은 타일의 새 자리를 저장한다 */
+    private void move(HomeSlots.Area area, TileGrid g, TileGrid.Tile t, int to) {
+        act.settings.setTiles(area, PhoneDeckTiles.moved(area, act.settings.tiles(area), g.tiles, t.id, to));
+        io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(area.key);   // 바뀜으로 다시 그린다
+    }
+
     private TileGrid grid(Typeface iconFace) {
         TileGrid g = new TileGrid(act, iconFace);
-        g.setColumns(PhoneDeckTiles.COLUMNS);
+        g.setColumns(HomeSlots.COLUMNS);
         g.setListener(this);
         pages.addView(g, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         return g;

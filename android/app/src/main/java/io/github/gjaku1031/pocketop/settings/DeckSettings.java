@@ -121,6 +121,8 @@ public final class DeckSettings {
     public static final String EXTENSIONS_BLOCKED = "extensionsBlocked";
     /** 홈 타일의 자리 ({@link HomeSlots}, #27). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
     public static final String HOME_TILES = "homeTiles";
+    /** 데스크탑 페이지 타일의 자리 (#129). 홈과 같은 규칙이다 ({@link HomeSlots.Area}) */
+    public static final String DESKTOP_PAGE_TILES = "desktopPageTiles";
     /** 폰 덱 위젯의 배치 ({@link WidgetLayout}, #42). ITEMS 에 없다. 없으면 생성자가 한 번 정해 적는다 */
     public static final String WIDGETS = "widgets";
     /**
@@ -286,7 +288,7 @@ public final class DeckSettings {
                 return String.class;
             }
             switch (key) {
-                case TERM_THEME: case TERM_THEMES: case HOME_TILES: case EXTENSIONS_BLOCKED: case WIDGETS: case GAME_STREAMING:
+                case TERM_THEME: case TERM_THEMES: case HOME_TILES: case DESKTOP_PAGE_TILES: case EXTENSIONS_BLOCKED: case WIDGETS: case GAME_STREAMING:
                 case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
                     return String.class;
                 default: return null;
@@ -303,7 +305,7 @@ public final class DeckSettings {
                 return io.github.gjaku1031.pocketop.moonlight.StreamSettings.valid(key.substring(4), s);
             }
             if (key.equals(EXTENSIONS_BLOCKED)) return ((String) v).matches("[a-z0-9. -]{0,4000}");
-            if (key.equals(HOME_TILES)) return HomeSlots.valid((String) v);
+            if (key.equals(HOME_TILES) || key.equals(DESKTOP_PAGE_TILES)) return HomeSlots.valid((String) v);
             if (key.equals(WIDGETS)) return WidgetLayout.valid((String) v);
             if (key.equals(GAME_STREAMING)) return v.equals("on") || v.equals("off");
             for (Item i : ITEMS) {
@@ -421,8 +423,9 @@ public final class DeckSettings {
     }
     public void setTermTheme(String name) { p.edit().putString(TERM_THEME, name).apply(); }
 
-    public String homeTiles() { return p.getString(HOME_TILES, ""); }
-    public void setHomeTiles(String v) { p.edit().putString(HOME_TILES, v).apply(); }
+    /** 저장된 타일 자리. 없으면 빈 글 = 처음 배치 */
+    public String tiles(HomeSlots.Area a) { return p.getString(a.key, ""); }
+    public void setTiles(HomeSlots.Area a, String v) { p.edit().putString(a.key, v).apply(); }
 
     public WidgetLayout widgets() { return WidgetLayout.of(p.getString(WIDGETS, null)); }
     public void setWidgets(WidgetLayout v) { p.edit().putString(WIDGETS, v.save()).apply(); }

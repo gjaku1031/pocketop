@@ -80,6 +80,8 @@ final class PhoneDeckState {
     final boolean wireless;
     /** 저장된 홈 타일의 자리 ({@link io.github.gjaku1031.pocketop.settings.HomeSlots}, #27). 비었으면 처음 배치 */
     final String homeTiles;
+    /** 저장된 데스크탑 페이지 타일의 자리 (#129) */
+    final String desktopTiles;
     /** Deck 알림 (#16) */
     final NoticeBoard notices;
     /** 마켓 (#38): 홈 타일의 업데이트 수와 마켓 페이지 */
@@ -107,6 +109,7 @@ final class PhoneDeckState {
         monitor = b.monitor;
         wireless = b.wireless;
         homeTiles = b.homeTiles;
+        desktopTiles = b.desktopTiles;
         notices = b.notices;
         market = b.market;
         settings = b.settings;
@@ -142,6 +145,7 @@ final class PhoneDeckState {
         b.micKey = micKey; b.cameraKey = cameraKey; b.orientation = orientation; b.mics = mics; b.cams = cams; b.monitor = monitor;
         b.wireless = wireless;
         b.homeTiles = homeTiles;
+        b.desktopTiles = desktopTiles;
         b.notices = notices;
         b.market = market;
         b.settings = settings;
@@ -163,7 +167,7 @@ final class PhoneDeckState {
         List<CameraList.Entry> cams;
         MonitorSummary monitor = MonitorSummary.NONE;
         boolean wireless = true;
-        String homeTiles = "";
+        String homeTiles = "", desktopTiles = "";
         NoticeBoard notices = NoticeBoard.NONE;
         MarketDesk.State market = MarketDesk.State.NONE;
         SettingsPage.Values settings;
@@ -181,6 +185,7 @@ final class PhoneDeckState {
         Builder monitor(MonitorSummary m) { monitor = m; return this; }
         Builder wireless(boolean on) { wireless = on; return this; }
         Builder homeTiles(String saved) { homeTiles = saved; return this; }
+        Builder desktopTiles(String saved) { desktopTiles = saved; return this; }
         Builder notices(NoticeBoard n) { notices = n; return this; }
         Builder market(MarketDesk.State m) { market = m; return this; }
         Builder settings(SettingsPage.Values v) { settings = v; return this; }

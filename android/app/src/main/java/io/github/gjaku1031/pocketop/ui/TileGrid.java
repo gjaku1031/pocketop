@@ -75,7 +75,7 @@ public class TileGrid extends View {
 
     /** 세로로 꼭 들어가야 하는 줄 수 (타일 크기를 정한다). 보통 페이지는 3, 문라이트 페이지 위 띠는 1 (#391) */
     private int fitRows = 3;
-    /** 한 줄의 타일 수 (0 = 가로로 들어가는 만큼). 폰 덱 페이지는 3 (#464, 사용자 12-08 '한 줄에 셋') */
+    /** 한 줄의 타일 수 (0 = 가로로 들어가는 만큼). 폰 덱 페이지는 모두 {@code HomeSlots.COLUMNS} (#129) */
     private int columns;
 
     public void setListener(Listener l) { listener = l; }

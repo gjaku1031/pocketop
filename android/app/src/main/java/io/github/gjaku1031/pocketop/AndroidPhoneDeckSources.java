@@ -14,6 +14,7 @@ import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 
@@ -95,7 +96,7 @@ final class AndroidPhoneDeckSources {
                 source(() -> new PhoneDeckGather.Settings(act.settings.micDevice(), act.settings.camera(),
                         act.settings.getString(DeckSettings.CAMERA_ORIENTATION), act.settings.phoneTextSize(),
                         io.github.gjaku1031.pocketop.capability.Capabilities.of(act).unsupported(DeckSettings.MONITOR_HZ) == null ? act.settings.monitorHz() : 0,
-                        act.settings.homeTiles()), c -> {
+                        act.settings.tiles(HomeSlots.Area.HOME), act.settings.tiles(HomeSlots.Area.DESKTOP)), c -> {
                     Consumer<String> o = key -> c.run();
                     SettingEffects.of(act).addObserver(o);
                     return () -> SettingEffects.of(act).removeObserver(o);

@@ -8,19 +8,19 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 홈 타일의 자리 (#27, 결정 58·84): 칸 번호 → 타일 id. 칸은 왼쪽 위부터 한 줄에 {@link #COLUMNS} 개씩 센다. 빈칸도 자리라서,
- * 타일 하나가 생기거나 빠져도 나머지는 움직이지 않는다.
+ * 폰 덱 타일의 자리 (#27, 결정 58·84): 칸 번호 → 타일 id. 홈과 타일이 정해진 페이지({@link Area})가
+ * 같은 규칙을 쓴다 (#129). 칸은 왼쪽 위부터 한 줄에 {@link #COLUMNS} 개씩 센다. 빈칸도 자리라서, 타일 하나가 생기거나 빠져도 나머지는 움직이지 않는다.
  * <ul>
  * <li>지금 없는 타일(아직 없는 마켓, 지운 확장, 새 판이 더한 것을 옛 판이 읽을 때)도 자리를 쥐고 있고 화면에는 빈칸으로 보인다.
  *     돌아오면 그 자리에 다시 선다. 그 칸에 다른 타일을 놓으면 없는 타일의 자리는 놓은 타일이 있던 칸으로 간다.</li>
  * <li>처음 보는 타일은 셋째 줄부터 첫 빈칸에 선다 (확장 규격 3.5).</li>
  * </ul>
- * 저장하는 글({@link DeckSettings#HOME_TILES})은 칸 차례로 id 를 쉼표로 이은 것이고 빈칸은 빈 글이다. 값은 바꾸지 않고 새로 만든다.
+ * 저장하는 글({@link Area#key})은 칸 차례로 id 를 쉼표로 이은 것이고 빈칸은 빈 글이다. 값은 바꾸지 않고 새로 만든다.
  * 확장 타일(#40)은 깔 때 {@link #with} 한 것을 저장해야 한다: 저장하지 않으면 앞서 붙은 확장을 지울 때 뒤의 것이 당겨진다.
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
 public final class HomeSlots {
-    /** 한 줄의 타일 수 (결정 58) */
+    /** 한 줄의 타일 수 (결정 58). 타일이 있는 페이지는 목록이어도 모두 이 수다 (#129) */
     public static final int COLUMNS = 4;
     /** 타일이 적어도 보이는 줄 수: 끌어다 놓을 빈칸이 늘 있게 */
     public static final int ROWS = 3;
@@ -34,21 +34,37 @@ public final class HomeSlots {
             "phoneterm", "ubuntu", "monitor", "notices",
             "market", "settings", "deckquit", "");
 
+    /** 타일이 정해진 페이지: 자리를 저장하는 설정과 처음 배치. 개수가 바뀌는 목록(마이크·카메라)은 자리를 기억하지 않아 여기에 없다 */
+    public enum Area {
+        HOME(DeckSettings.HOME_TILES, FIRST),
+        DESKTOP(DeckSettings.DESKTOP_PAGE_TILES, List.of("home", "mouse", "keyboard", "audio", "mic", "camera", "desktopquit"));
+
+        public final String key;
+        private final List<String> first;
+
+        Area(String key, List<String> first) { this.key = key; this.first = first; }
+    }
+
+    private final Area area;
     private final List<String> slots;
 
-    private HomeSlots(List<String> slots) { this.slots = slots; }
+    private HomeSlots(Area area, List<String> slots) { this.area = area; this.slots = slots; }
+
+    /** 홈의 자리 */
+    public static HomeSlots of(String saved) { return of(Area.HOME, saved); }
 
     /** 저장된 글의 자리. 비었거나 꼴이 틀리면 처음 배치. 저장한 뒤에 앱에 생긴 타일은 처음 배치의 칸이 비었으면 거기에 선다 */
-    public static HomeSlots of(String saved) {
-        if (saved == null || saved.isEmpty() || !valid(saved)) return new HomeSlots(FIRST);
+    public static HomeSlots of(Area area, String saved) {
+        List<String> first = area.first;
+        if (saved == null || saved.isEmpty() || !valid(saved)) return new HomeSlots(area, first);
         List<String> s = new ArrayList<>(Arrays.asList(saved.split(",", -1)));
-        for (int i = 0; i < FIRST.size(); i++) {
-            String id = FIRST.get(i);
+        for (int i = 0; i < first.size(); i++) {
+            String id = first.get(i);
             if (id.isEmpty() || s.contains(id)) continue;
             if (i < s.size() && !s.get(i).isEmpty()) add(s, id);
             else put(s, i, id);
         }
-        return new HomeSlots(s);
+        return new HomeSlots(area, s);
     }
 
     /** 저장할 수 있는 꼴: 칸이 한도 안이고 id 가 겹치지 않는다 */
@@ -66,7 +82,7 @@ public final class HomeSlots {
     public HomeSlots with(Collection<String> ids) {
         List<String> s = new ArrayList<>(slots);
         for (String id : ids) if (!s.contains(id)) add(s, id);
-        return new HomeSlots(s);
+        return new HomeSlots(area, s);
     }
 
     /** 타일을 그 칸으로 옮긴다. 그 칸에 있던 것과 자리를 맞바꾼다 (나머지가 밀리지 않게) */
@@ -77,7 +93,7 @@ public final class HomeSlots {
         String there = to < s.size() ? s.get(to) : "";
         put(s, to, id);
         s.set(from, there);
-        return new HomeSlots(s);
+        return new HomeSlots(area, s);
     }
 
     /** 화면에 보일 칸: 지금 있는 타일의 id, 없으면 빈 글. 줄을 꽉 채우고 적어도 {@link #ROWS} 줄이다. ids 는 모두 자리가 있어야 한다 ({@link #with}) */

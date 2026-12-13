@@ -40,8 +40,6 @@ final class PhoneDeckTiles {
     static final String I_MARKET = "\udb81\udcdc";
     /** 무선 디버깅 타일 (#499): 켜짐 md-access-point-network, 꺼짐 md-access-point-network-off (내장 Nerd 글꼴) */
     static final String I_WIRELESS = "\udb80\udc02", I_WIRELESS_OFF = "\udb82\udfe1";
-    /** 한 줄의 타일 수 (#464, 사용자 12-08 '한 줄에 셋'): 줄이 늘면 타일을 줄여 다 들어가게. 홈만 {@link HomeSlots#COLUMNS} 다 */
-    static final int COLUMNS = 3;
 
     /** 고르기 타일 id 머리: 마이크 장치, 카메라 장치 (뒤에 열쇠) */
     private static final String MIC_USE = "mic:use:", CAMERA_USE = "camera:use:";
@@ -98,27 +96,28 @@ final class PhoneDeckTiles {
 
     /** 묶음 하나로 모든 페이지의 타일을 짓는다 */
     static Tiles tiles(PhoneDeckState s) {
-        return new Tiles(homeTiles(s), captureTiles(s.mouse, s.keyboard), desktopTiles(s),
+        return new Tiles(placed(HomeSlots.Area.HOME, s.homeTiles, availableHomeTiles(s)), captureTiles(s.mouse, s.keyboard),
+                placed(HomeSlots.Area.DESKTOP, s.desktopTiles, desktopTiles(s)),
                 s.mics == null ? null : micTiles(s.mics, s.micKey),
                 s.cams == null ? null : cameraTiles(s.cams, s.cameraKey, s.orientation));
     }
 
     /**
-     * 홈: 지금 있는 타일을 저장된 자리에 놓고 나머지 칸은 빈칸으로 (#27, 결정 58). 처음 배치와 자리 규칙은 {@link HomeSlots}
+     * 지금 있는 타일을 저장된 자리에 놓고 나머지 칸은 빈칸으로 (#27, 결정 58). 처음 배치와 자리 규칙은 {@link HomeSlots}
      */
-    private static List<TileGrid.Tile> homeTiles(PhoneDeckState s) {
+    private static List<TileGrid.Tile> placed(HomeSlots.Area area, String saved, List<TileGrid.Tile> available) {
         java.util.Map<String, TileGrid.Tile> now = new java.util.LinkedHashMap<>();
-        for (TileGrid.Tile t : availableHomeTiles(s)) now.put(t.id, t);
+        for (TileGrid.Tile t : available) now.put(t.id, t);
         List<TileGrid.Tile> out = new ArrayList<>();
-        for (String id : HomeSlots.of(s.homeTiles).with(now.keySet()).cells(now.keySet())) out.add(id.isEmpty() ? TileGrid.Tile.blank() : now.get(id));
+        for (String id : HomeSlots.of(area, saved).with(now.keySet()).cells(now.keySet())) out.add(id.isEmpty() ? TileGrid.Tile.blank() : now.get(id));
         return out;
     }
 
-    /** 홈에 그린 타일 하나를 to 칸으로 옮긴 뒤 저장할 글 */
-    static String moved(String saved, List<TileGrid.Tile> home, String id, int to) {
+    /** 그린 타일 하나를 to 칸으로 옮긴 뒤 저장할 글 */
+    static String moved(HomeSlots.Area area, String saved, List<TileGrid.Tile> shown, String id, int to) {
         List<String> ids = new ArrayList<>();
-        for (TileGrid.Tile t : home) if (!t.isBlank()) ids.add(t.id);
-        return HomeSlots.of(saved).with(ids).move(id, to).save();
+        for (TileGrid.Tile t : shown) if (!t.isBlank()) ids.add(t.id);
+        return HomeSlots.of(area, saved).with(ids).move(id, to).save();
     }
 
     /**
@@ -160,7 +159,7 @@ final class PhoneDeckTiles {
     }
 
     /**
-     * 데스크탑 페이지 타일: 홈 · 마우스 · 키보드 · 소리 · 마이크 · 카메라 · 데스크탑 끄기. 데스크탑 로그는 설정의 로그 내보내기와 MCP log_read 로.
+     * 데스크탑 페이지 타일 (차례는 자리와 상관없다, {@link HomeSlots.Area#DESKTOP}): 홈 · 마우스 · 키보드 · 소리 · 마이크 · 카메라 · 데스크탑 끄기. 데스크탑 로그는 설정의 로그 내보내기와 MCP log_read 로.
      * 한/영 타일은 없다: 한/영은 단축키로 바꾼다 (#293).
      * 데스크탑 끄기는 남긴다 (메인 12-07, ADR-0031 결정 2): 끄면 모니터는 '데스크탑 꺼짐' 안내, 우분투 데스크탑 타일로 다시 띄운다.
      * 마이크·카메라(#420)는 게스트 Chrome 화상회의의 마이크·웹캠이라 데스크탑 페이지에 따로 둔다 (사용자 12-06): 누르면 고르는 페이지,

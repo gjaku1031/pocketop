@@ -73,6 +73,14 @@ class HomeSlotsTest {
         assertEquals("phoneterm", cells("ubuntu", NOW).get(8));
     }
 
+    @Test void 업데이트_전에_저장한_홈의_배치는_그대로다() {
+        // v0.1.0 이 저장한 글 (#129: 페이지의 자리는 다른 열쇠에 둔다)
+        String old = "ubuntu,phoneterm,monitor,,market,settings,deckquit,notices,,moonlight";
+        assertEquals("homeTiles", HomeSlots.Area.HOME.key);
+        assertEquals(old, HomeSlots.of(HomeSlots.Area.HOME, old).with(NOW).save());
+        assertEquals(List.of("ubuntu", "phoneterm", "monitor", "", "", "settings", "deckquit", "notices", "", "moonlight", "", ""), cells(old, NOW));
+    }
+
     @Test void 꼴이_틀린_글은_처음_배치로() {
         for (String bad : new String[]{"ubuntu,ubuntu", "한글", "a b", ",".repeat(1000)}) {
             assertFalse(HomeSlots.valid(bad), bad);

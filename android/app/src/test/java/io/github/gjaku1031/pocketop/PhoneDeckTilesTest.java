@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.gjaku1031.pocketop.camera.CameraList;
 import io.github.gjaku1031.pocketop.media.MicChoice;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 import org.junit.jupiter.api.Test;
@@ -46,7 +47,7 @@ class PhoneDeckTilesTest {
 
     @Test void 옮긴_자리를_저장해_다시_그리면_그대로다() {
         List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
-        String saved = PhoneDeckTiles.moved("", home, "deckquit", 11);
+        String saved = PhoneDeckTiles.moved(HomeSlots.Area.HOME, "", home, "deckquit", 11);
         List<TileGrid.Tile> again = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC").homeTiles(saved)).home();
         assertEquals(List.of("phoneterm", "ubuntu", "monitor", "notices", "market", "settings", "", "", "moonlight", "", "", "deckquit"), ids(again));
         assertEquals(PhoneDeckTiles.Action.Kind.QUIT_DECK, press(again, "deckquit").kind());
@@ -76,7 +77,7 @@ class PhoneDeckTilesTest {
         assertEquals("종료", quit.label);
         assertEquals(PhoneDeckTiles.I_POWER, quit.icon);
         assertEquals(io.github.gjaku1031.pocketop.ui.Theme.RED, quit.color);
-        TileGrid.Tile desktopQuit = ts.desktop().get(6);
+        TileGrid.Tile desktopQuit = tile(ts.desktop(), "desktopquit");
         assertEquals(PhoneDeckTiles.I_POWER, desktopQuit.icon);
         assertEquals(0, desktopQuit.color, "데스크탑 끄기는 기본 색");
         // 우분투가 없어도 끌 수 있다 (Deck 프로세스·알림은 있다)
@@ -141,9 +142,8 @@ class PhoneDeckTilesTest {
     // ================= 데스크탑 페이지 (#293, #420) =================
     @Test void 데스크탑_페이지에는_한영_타일이_없다() {
         List<TileGrid.Tile> bs = tiles(new PhoneDeckState.Builder().capture(true, false)).desktop();
-        // 한 줄 셋 (#464): [홈 마우스 키보드][소리 마이크 카메라][데스크탑 끄기] — 역할이 비슷한 소리·마이크·카메라가 한 줄
-        assertEquals(List.of("home", "mouse", "keyboard", "audio", "mic", "camera", "desktopquit"), ids(bs));
-        assertEquals(List.of("audio", "mic", "camera"), ids(bs.subList(PhoneDeckTiles.COLUMNS, 2 * PhoneDeckTiles.COLUMNS)));
+        // 한 줄 넷, 셋째 줄은 옮길 빈칸 (#129)
+        assertEquals(List.of("home", "mouse", "keyboard", "audio", "mic", "camera", "desktopquit", "", "", "", "", ""), ids(bs));
         assertEquals("폰 마이크", bs.get(4).sub);
         assertEquals("전면 · 가로", bs.get(5).sub);
         for (TileGrid.Tile t : bs) assertFalse(t.label.equals("한글") || t.label.equals("영문"), t.label);
@@ -158,6 +158,16 @@ class PhoneDeckTilesTest {
         assertEquals("무음", off.get(4).sub);
         assertEquals(PhoneDeckTiles.I_CAMERA_OFF, off.get(5).icon, "끄기를 고르면 빗금 카메라");
         assertEquals("끔", off.get(5).sub, "끄기는 방향 없이");
+    }
+
+    @Test void 데스크탑_페이지의_타일을_옮기면_다시_그려도_그_자리이고_다른_페이지는_그대로() {
+        List<TileGrid.Tile> before = tiles(new PhoneDeckState.Builder()).desktop();
+        String saved = PhoneDeckTiles.moved(HomeSlots.Area.DESKTOP, "", before, "desktopquit", 11);
+        saved = PhoneDeckTiles.moved(HomeSlots.Area.DESKTOP, saved, before, "mouse", 0);
+        PhoneDeckTiles.Tiles ts = tiles(new PhoneDeckState.Builder().desktopTiles(saved));
+        assertEquals(List.of("mouse", "home", "keyboard", "audio", "mic", "camera", "", "", "", "", "", "desktopquit"), ids(ts.desktop()));
+        assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.QUIT_DESKTOP), press(ts.desktop(), "desktopquit"));
+        assertEquals(ids(tiles(new PhoneDeckState.Builder()).home()), ids(ts.home()));
     }
 
     @Test void 데스크탑_페이지_타일을_누르면() {
