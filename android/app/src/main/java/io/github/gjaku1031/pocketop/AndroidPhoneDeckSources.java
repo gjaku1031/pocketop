@@ -44,6 +44,7 @@ final class AndroidPhoneDeckSources {
     static PhoneDeckGather.Sources of(DeckActivity act, Session session, Handler h, ExtensionPresses presses) {
         MonitorPacesetter pacer = MonitorPacesetter.of(act);
         io.github.gjaku1031.pocketop.extension.Declared declared = ((DeckApp) act.getApplication()).declared();
+        io.github.gjaku1031.pocketop.extension.ExtensionSettings settings = ((DeckApp) act.getApplication()).extensionSettings();
         AudioManager am = (AudioManager) act.getSystemService(android.content.Context.AUDIO_SERVICE);
         io.github.gjaku1031.pocketop.extension.MarketDesk market = ((DeckApp) act.getApplication()).market();
         return new PhoneDeckGather.Sources(
@@ -146,10 +147,14 @@ final class AndroidPhoneDeckSources {
                     AndroidNotices.of(act).notices.addObserver(c);
                     return () -> AndroidNotices.of(act).notices.removeObserver(c);
                 }),
-                // 확장이 붙인 타일 (#40). 방금 뜨지 못한 것의 바뀜은 폰 덱이 알린다 (PhoneDeckGather.tilesChanged)
-                source(() -> new PhoneDeckGather.Extensions(io.github.gjaku1031.pocketop.extension.ExtensionTile.all(declared), presses.failed()), c -> {
+                // 확장이 붙인 타일과 설정 항목 (#40). 방금 뜨지 못한 것의 바뀜은 폰 덱이 알린다 (PhoneDeckGather.tilesChanged)
+                source(() -> new PhoneDeckGather.Extensions(io.github.gjaku1031.pocketop.extension.ExtensionTile.all(declared), presses.failed(), settings.now()), c -> {
                     declared.addObserver(c);
-                    return () -> declared.removeObserver(c);
+                    settings.addObserver(c);
+                    return () -> {
+                        declared.removeObserver(c);
+                        settings.removeObserver(c);
+                    };
                 }),
                 // 설정 페이지 (#15). 저장된 값의 바뀜은 위 설정 원천이, 기준 화면은 위 기준 화면 원천이 알린다: 여기는 저장하지 않는 건너뛰기와 우분투 일 (#17), 업데이트 상태와 토큰 (#28, #31)
                 source(() -> settingsPage(act), c -> {

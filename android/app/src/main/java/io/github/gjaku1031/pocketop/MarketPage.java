@@ -10,6 +10,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.catalog.Repository;
+import io.github.gjaku1031.pocketop.extension.ExtensionSettings;
 import io.github.gjaku1031.pocketop.extension.Extensions;
 import io.github.gjaku1031.pocketop.extension.Market;
 import io.github.gjaku1031.pocketop.extension.MarketDesk;
@@ -51,12 +52,16 @@ final class MarketPage {
     private MarketDesk.Question asked;
     private boolean purge, keep;
     private MarketDesk.State shown = MarketDesk.State.NONE;
+    private List<ExtensionSettings.Shown> settings = List.of();
+    /** 고른 확장의 설정 항목 (#40) */
+    private final SettingsView.Rows settingRows;
 
-    MarketPage(Context c, Typeface iconFace, MarketDesk desk) {
+    MarketPage(Context c, Typeface iconFace, MarketDesk desk, SettingsView.Listener pressed) {
         this.c = c;
         this.iconFace = iconFace;
         this.desk = desk;
         glyphs.setTypeface(iconFace);
+        settingRows = new SettingsView.Rows(c, iconFace, pressed);
         view = SettingsView.column(c);
         view.setPadding(dp(10), dp(3), dp(10), dp(8));
         tabs = new LinearLayout(c);
@@ -90,20 +95,27 @@ final class MarketPage {
         picked = null;
         dropped.clear();
         desk.opened();
-        show(desk.state());   // 받는 중에 다시 열면 상태가 그대로라 아무도 그리지 않는다: 앞에 고른 확장이 남아 보인다
+        show(desk.state(), settings);   // 받는 중에 다시 열면 상태가 그대로라 아무도 그리지 않는다: 앞에 고른 확장이 남아 보인다
     }
 
     /** 연 다음에: 개발자 옵션에서 넣은 주소의 저장소를 커뮤니티 칸에 더하고 그 칸을 보인다 (결정 92). 다른 일을 하는 중이라 못 하면 false */
     boolean add(Repository from) {
         tab = Market.Tab.COMMUNITY;
         boolean begun = desk.add(from);
-        show(desk.state());
+        show(desk.state(), settings);
         return begun;
     }
 
     /** 이것으로 그린다 */
-    void show(MarketDesk.State s) {
+    void show(MarketDesk.State s, List<ExtensionSettings.Shown> all) {
+        boolean same = s.equals(shown);
         shown = s;
+        settings = all;
+        List<SettingsPage.Row> rows = picked == null ? List.of() : SettingsExtensions.of(picked, all);
+        if (same && !rows.isEmpty() && settingRows.view.getParent() != null) {   // 설정값만 바뀌었다: ＋ 를 잇달아 누르는 사이에 화면을 갈아 끼우지 않는다
+            settingRows.show(rows);
+            return;
+        }
         if (s.question() != asked) {
             asked = s.question();
             purge = keep = false;
@@ -228,6 +240,12 @@ final class MarketPage {
         LinearLayout acts = new LinearLayout(c);
         for (Market.Act a : i.acts) acts.addView(act(MarketWords.act(a), a == Market.Act.REMOVE ? Theme.RED : TileGrid.ON, () -> press(a, d)), side(acts.getChildCount() > 0));
         detail.addView(acts, SettingsView.gap(c));
+        List<SettingsPage.Row> rows = i.installed == null ? List.of() : SettingsExtensions.of(i.id, settings);
+        if (!rows.isEmpty()) {
+            add(Texts.get(R.string.home_settings), 14, TileGrid.SUB, true);
+            settingRows.show(rows);
+            detail.addView(settingRows.view);
+        }
         for (String f : d.facts()) add(f, 13, TileGrid.SUB, false);
         if (!d.description().isEmpty()) add(d.description(), 14, TileGrid.TEXT, false);
         if (d.groups().isEmpty()) return;
@@ -295,6 +313,6 @@ final class MarketPage {
     @NotShown("디버그 인텐트의 답")
     String describe() {
         String items = shown.market() == null ? "(아직)" : shown.market().items(tab).stream().map(i -> i.id + "|" + i.mark + "|" + i.acts + (i.why == null ? "" : "|" + i.why)).collect(Collectors.joining(" "));
-        return tab + " " + items + " 고른 것=" + picked + " 일=" + shown.job() + " 물음=" + (asked == null ? null : asked.title() + asked.lines()) + " 결과=" + shown.results();
+        return tab + " " + items + " 고른 것=" + picked + " 일=" + shown.job() + " 물음=" + (asked == null ? null : asked.title() + asked.lines()) + " 결과=" + shown.results() + " 설정=" + (picked == null ? List.of() : SettingsExtensions.of(picked, settings));
     }
 }

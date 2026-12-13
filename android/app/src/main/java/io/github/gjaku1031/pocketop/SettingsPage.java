@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop;
 
+import io.github.gjaku1031.pocketop.extension.ExtensionSettings;
 import io.github.gjaku1031.pocketop.input.KeyboardLayout;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
@@ -44,17 +45,19 @@ final class SettingsPage {
      * @param keyboard 바깥 키보드에서 읽은 것
      * @param token    업데이트 토큰
      * @param monitor  모니터 요약. 폰 덱 상태 모으기가 끼운다 ({@link #monitor(MonitorSummary)})
+     * @param extensions 확장이 더한 항목. 위와 같이 끼운다 ({@link #extensions(List)})
      */
     record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
-            SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token, MonitorSummary monitor) {
+            SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token, MonitorSummary monitor, List<ExtensionSettings.Shown> extensions) {
         static final Values NONE = new Values(Map.of(), List.of(), false, false, "", "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE, Keyboard.NONE, Token.NONE);
 
         Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
                 SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token) {
-            this(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, MonitorSummary.NONE);
+            this(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, MonitorSummary.NONE, List.of());
         }
 
-        Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, m); }
+        Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, m, extensions); }
+        Values extensions(List<ExtensionSettings.Shown> e) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, monitor, e); }
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(DeckSettings.DEVELOPER)); }
     }
@@ -135,7 +138,7 @@ final class SettingsPage {
                 out.add(pick(DeckSettings.HANGUL_TOGGLE, null, v));
                 for (String key : List.of(DeckSettings.MOUSE_SPEED, DeckSettings.CURSOR_SCALE)) out.add(steps(key, slider(key).label(), v));
                 break;
-            case UBUNTU: return SettingsUbuntu.rows(v.ubuntu);
+            case UBUNTU: out.addAll(SettingsUbuntu.rows(v.ubuntu)); break;
             case MONITOR: monitor(out, v); break;
             case CONNECTION: connection(out, v); break;
             case ABOUT:
@@ -154,6 +157,7 @@ final class SettingsPage {
                 break;
             default: break;
         }
+        out.addAll(SettingsExtensions.in(g, v.extensions));
         return out;
     }
 
@@ -276,13 +280,14 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, WIDGETS, SKIP, EXTENSION_ADD, WIRELESS, PERMISSIONS, GUIDE, UNBLOCK, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, WIDGETS, SKIP, EXTENSION_ADD, WIRELESS, PERMISSIONS, GUIDE, UNBLOCK, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 확장이 더한 줄 ({@link ExtensionSettingPresses}) */ EXTENSION, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
     }
 
     static Press press(Row r) {
+        if (SettingsExtensions.mine(r)) return Press.of(Press.What.EXTENSION);
         Press ubuntu = SettingsUbuntu.press(r);
         if (ubuntu != null) return ubuntu;
         switch (r.id) {

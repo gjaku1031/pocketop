@@ -37,25 +37,20 @@ final class SettingsView {
 
     final LinearLayout view;
     private final Context c;
-    private final Typeface iconFace;
-    private final Listener listener;
-    private final LinearLayout tabs, list;
+    private final LinearLayout tabs;
+    private final Rows rows;
     private final ScrollView listScroll;
     private Group group = Group.LOOK;
     private SettingsPage.Values values = SettingsPage.Values.NONE;
-    private List<Row> shown = List.of();
-    private final List<Cell> cells = new ArrayList<>();
 
     SettingsView(Context c, Typeface iconFace, Listener listener) {
         this.c = c;
-        this.iconFace = iconFace;
-        this.listener = listener;
         view = new LinearLayout(c);
         view.setOrientation(LinearLayout.HORIZONTAL);
         view.setPadding(dp(10), dp(3), dp(10), dp(8));
         tabs = column();
-        list = column();
-        listScroll = scroll(list);
+        rows = new Rows(c, iconFace, listener);
+        listScroll = scroll(rows.view);
         view.addView(scroll(tabs), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 3f));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 7f);
         lp.setMarginStart(dp(10));
@@ -81,54 +76,78 @@ final class SettingsView {
             press(t, g == group ? TileGrid.PRESSED : TileGrid.TILE, () -> { if (g != group) open(g); });
             tabs.addView(t, gap());
         }
-        List<Row> rows = SettingsPage.rows(group, v);
-        // 같은 줄들이면 글만 고친다: 뷰를 갈아 끼우면 잇달아 누르던 ＋ 의 누름이 사라지고 스크롤이 튄다
-        if (same(rows, shown)) for (int i = 0; i < rows.size(); i++) cells.get(i).set(rows.get(i));
-        else {
-            list.removeAllViews();
-            cells.clear();
-            for (Row r : rows) {
-                Cell cell = new Cell(r);
-                cells.add(cell);
-                list.addView(cell.root, r.kind() == Kind.TILE ? tile() : gap());
+        rows.show(SettingsPage.rows(group, v));
+    }
+
+    /** 설정 줄의 목록. 마켓의 확장 화면도 쓴다 (#40) */
+    static final class Rows {
+        final LinearLayout view;
+        private final Context c;
+        private final Typeface iconFace;
+        private final Listener listener;
+        private final List<Cell> cells = new ArrayList<>();
+        List<Row> shown = List.of();
+
+        Rows(Context c, Typeface iconFace, Listener listener) {
+            this.c = c;
+            this.iconFace = iconFace;
+            this.listener = listener;
+            view = column(c);
+        }
+
+        void show(List<Row> rows) {
+            // 같은 줄들이면 글만 고친다: 뷰를 갈아 끼우면 잇달아 누르던 ＋ 의 누름이 사라지고 스크롤이 튄다
+            if (same(rows, shown)) for (int i = 0; i < rows.size(); i++) cells.get(i).set(rows.get(i));
+            else {
+                view.removeAllViews();
+                cells.clear();
+                for (Row r : rows) {
+                    Cell cell = new Cell(c, iconFace, listener, r);
+                    cells.add(cell);
+                    LinearLayout.LayoutParams lp = gap(c);
+                    if (r.kind() == Kind.TILE) lp.width = LinearLayout.LayoutParams.WRAP_CONTENT;
+                    view.addView(cell.root, lp);
+                }
             }
+            shown = rows;
         }
-        shown = rows;
-    }
 
-    private LinearLayout.LayoutParams tile() {
-        LinearLayout.LayoutParams lp = gap();
-        lp.width = LinearLayout.LayoutParams.WRAP_CONTENT;
-        return lp;
-    }
-
-    private static boolean same(List<Row> a, List<Row> b) {
-        if (a.size() != b.size()) return false;
-        for (int i = 0; i < a.size(); i++) {
-            Row x = a.get(i), y = b.get(i);
-            // 이름이 다르면 언어가 바뀐 것이다: 버튼의 읽기용 이름도 새로 적게 다시 만든다
-            if (!x.id().equals(y.id()) || x.kind() != y.kind() || !x.label().equals(y.label())) return false;
+        private static boolean same(List<Row> a, List<Row> b) {
+            if (a.size() != b.size()) return false;
+            for (int i = 0; i < a.size(); i++) {
+                Row x = a.get(i), y = b.get(i);
+                // 이름이 다르면 언어가 바뀐 것이다: 버튼의 읽기용 이름도 새로 적게 다시 만든다
+                if (!x.id().equals(y.id()) || x.kind() != y.kind() || !x.label().equals(y.label())) return false;
+            }
+            return true;
         }
-        return true;
     }
 
     /** 지금 보이는 것 (디버그 {@code gui "page settings"}) */
-    String describe() { return group + " " + shown; }
+    String describe() { return group + " " + rows.shown; }
 
     /** 줄 하나: [이름, 값, 설명 | 오른쪽에 － ＋ 나 켬·끔이나 › 나 단추] */
-    private final class Cell {
-        final LinearLayout root = new LinearLayout(c);
-        private final TextView label = text("", 17, TileGrid.TEXT, true), value = text("", 15, TileGrid.ACCENT, true), sub = text("", 13, TileGrid.SUB, false);
-        private final TextView side = text("", 16, TileGrid.SUB, true);
+    private static final class Cell {
+        final LinearLayout root;
+        private final Context c;
+        private final Listener listener;
+        private final TextView label, value, sub, side;
         /** {@link Kind#TILE} 의 아이콘 (다른 줄이면 null) */
         private TextView icon;
         private Row row;
 
-        Cell(Row r) {
+        Cell(Context c, Typeface iconFace, Listener listener, Row r) {
+            this.c = c;
+            this.listener = listener;
+            root = new LinearLayout(c);
+            label = text(c, "", 17, TileGrid.TEXT, true);
+            value = text(c, "", 15, TileGrid.ACCENT, true);
+            sub = text(c, "", 13, TileGrid.SUB, false);
+            side = text(c, "", 16, TileGrid.SUB, true);
             root.setGravity(Gravity.CENTER_VERTICAL);
-            LinearLayout texts = column();
+            LinearLayout texts = column(c);
             if (r.kind() == Kind.TILE) {
-                icon = text("", 34, TileGrid.ACCENT, false);
+                icon = text(c, "", 34, TileGrid.ACCENT, false);
                 icon.setTypeface(iconFace);
                 texts.setGravity(Gravity.CENTER_HORIZONTAL);
                 texts.addView(icon);
@@ -144,11 +163,11 @@ final class SettingsView {
                 root.addView(stepper("＋", R.string.settings_more, 1));
             } else if (icon == null) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-                lp.setMarginStart(dp(10));
+                lp.setMarginStart(dp(c, 10));
                 if (r.kind() == Kind.CHANGE || r.kind() == Kind.VIEW) {
                     // 모양만 단추다: 누름은 줄 전체가 받는다
                     side.setBackground(round(c, TileGrid.PRESSED));
-                    side.setPadding(dp(12), dp(8), dp(12), dp(8));
+                    side.setPadding(dp(c, 12), dp(c, 8), dp(c, 12), dp(c, 8));
                     side.setTextColor(TileGrid.TEXT);
                 }
                 root.addView(side, lp);
@@ -158,21 +177,21 @@ final class SettingsView {
                 label.setTextSize(14);
                 label.setTextColor(TileGrid.SUB);
                 label.setTypeface(Typeface.DEFAULT);
-                root.setPadding(dp(14), dp(4), dp(14), dp(4));
-            } else if (r.kind() == Kind.STEP || r.kind() == Kind.INFO || r.kind() == Kind.PROBLEM) plain(root);
-            else press(root, TileGrid.TILE, () -> listener.press(row));
-            if (icon != null) { root.setMinimumWidth(dp(TILE)); root.setMinimumHeight(dp(TILE)); }
+                root.setPadding(dp(c, 14), dp(c, 4), dp(c, 14), dp(c, 4));
+            } else if (r.kind() == Kind.STEP || r.kind() == Kind.INFO || r.kind() == Kind.PROBLEM) plain(c, root);
+            else press(c, root, TileGrid.TILE, () -> listener.press(row));
+            if (icon != null) { root.setMinimumWidth(dp(c, TILE)); root.setMinimumHeight(dp(c, TILE)); }
             if (r.kind() == Kind.PROBLEM) value.setTextColor(TileGrid.WARN);
             set(r);
         }
 
         private View stepper(String sign, int name, int dir) {
-            TextView b = text(sign, 24, TileGrid.TEXT, true);
+            TextView b = text(c, sign, 24, TileGrid.TEXT, true);
             b.setGravity(Gravity.CENTER);
             b.setContentDescription(Texts.get(name));
-            press(b, TileGrid.PRESSED, () -> listener.step(row, dir));
+            press(c, b, TileGrid.PRESSED, () -> listener.step(row, dir));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMarginStart(dp(8));
+            lp.setMarginStart(dp(c, 8));
             b.setLayoutParams(lp);
             return b;
         }
@@ -248,7 +267,7 @@ final class SettingsView {
         v.setFocusable(false);   // 포커스를 가져가면 잡은 마우스가 풀린다
     }
 
-    private void plain(View v) {
+    private static void plain(Context c, View v) {
         v.setBackground(round(c, TileGrid.TILE));
         size(c, v);
     }

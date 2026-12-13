@@ -24,13 +24,10 @@ import java.util.Map;
  * @param desktop   데스크탑까지 깔려 있어야 움직인다 (아니면 우분투만)
  */
 public record ExtensionTile(String ext, String from, String id, String glyph, String picture, String label, String sub, ExtensionPress press, boolean desktop) {
-    /** 게임 스트리밍의 이름 (규격 3.5 의 builtin). 이 기능은 앱의 타일이 따로 있다 */
-    private static final String STREAMING = "game-streaming";
-
-    /** 깔린 확장이 홈에 붙일 타일 모두. 글은 기기 언어로 옮기므로 언어가 바뀌면 다시 부른다 */
+    /** 깔린 확장이 홈에 붙일 타일 모두. 앱에 든 기능을 켜는 것은 뺀다: 그 기능의 타일은 앱의 것 하나다. 글은 기기 언어로 옮기므로 언어가 바뀌면 다시 부른다 */
     public static List<ExtensionTile> all(Declared declared) {
         List<ExtensionTile> out = new ArrayList<>();
-        for (Declared.Item i : declared.now()) for (ExtensionTile t : of(i.manifest(), i.name(), i.entry().dir())) if (!STREAMING.equals(t.press.builtin())) out.add(t);
+        for (Declared.Item i : declared.now()) for (ExtensionTile t : of(i.manifest(), i.name(), i.entry().dir())) if (t.press.how() != ExtensionPress.How.BUILTIN) out.add(t);
         return List.copyOf(out);
     }
 

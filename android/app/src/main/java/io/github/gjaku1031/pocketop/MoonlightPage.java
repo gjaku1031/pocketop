@@ -498,6 +498,11 @@ final class MoonlightPage {
      * @param read 넣은 글을 쓸 값으로, 쓸 수 없으면 null
      */
     void type(String title, String text, String hint, String yes, java.util.function.UnaryOperator<String> read, java.util.function.Consumer<String> done) {
+        type(title, text, hint, yes, read, done, e -> { });
+    }
+
+    /** @param setup 글 칸을 더 맞춘다 (처음 글, 자판의 종류, 길이) */
+    void type(String title, String text, String hint, String yes, java.util.function.UnaryOperator<String> read, java.util.function.Consumer<String> done, java.util.function.Consumer<EditText> setup) {
         LinearLayout box = new LinearLayout(act);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(24), dp(6), dp(24), dp(6));
@@ -512,6 +517,7 @@ final class MoonlightPage {
         // 가로로 쥔 폰에서 키보드가 화면을 다 덮는 입력 화면으로 바뀌면 설명이 안 보인다
         e.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         size(e, T_BODY);
+        setup.accept(e);
         box.addView(e);
         ScrollView scroll = new ScrollView(act);
         scroll.addView(box);

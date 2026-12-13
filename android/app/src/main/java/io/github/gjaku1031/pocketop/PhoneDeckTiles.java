@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.camera.CameraChoice;
 import io.github.gjaku1031.pocketop.camera.CameraList;
+import io.github.gjaku1031.pocketop.extension.AppFeatures;
 import io.github.gjaku1031.pocketop.extension.ExtensionPress;
 import io.github.gjaku1031.pocketop.extension.ExtensionTile;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
@@ -41,9 +42,7 @@ final class PhoneDeckTiles {
     /** 무선 디버깅 타일 (#499): 켜짐 md-access-point-network, 꺼짐 md-access-point-network-off (내장 Nerd 글꼴) */
     static final String I_WIRELESS = "\udb80\udc02", I_WIRELESS_OFF = "\udb82\udfe1";
     /** 확장의 아이콘이 없거나 앱의 글꼴에 없을 때 (#40): nf-fa-puzzle_piece */
-    static final String I_EXTENSION = "";
-    /** 확장이 켤 수 있는 앱의 기능 (규격 3.5) */
-    private static final String STREAMING = "game-streaming", TAILSCALE = "tailscale-guide";
+    static final String I_EXTENSION = "\uf12e";
 
     /** 고르기 타일 id 머리: 마이크 장치, 카메라 장치 (뒤에 열쇠) */
     private static final String MIC_USE = "mic:use:", CAMERA_USE = "camera:use:";
@@ -260,7 +259,7 @@ final class PhoneDeckTiles {
      * 고르기({@link Kind#PICK})는 설정 {@code key} 에 {@code value} 를 저장하고 설정 반영 표를 부른다
      */
     record Action(Kind kind, Page page, MonitorApp app, String key, String value) {
-        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, NOTICES, UBUNTU_SETTINGS, CONNECTION_SETTINGS, QUIT_DESKTOP, QUIT_DECK, /** 확장의 명령 ({@link ExtensionPresses}) */ EXTENSION }
+        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, NOTICES, UBUNTU_SETTINGS, QUIT_DESKTOP, QUIT_DECK, /** 확장의 명령 ({@link ExtensionPresses}) */ EXTENSION }
 
         /** 아무 일 없음 (모르는 타일) */
         static final Action NONE = of(Kind.NONE);
@@ -271,12 +270,14 @@ final class PhoneDeckTiles {
         static Action pick(String key, String value) { return new Action(Kind.PICK, null, null, key, value); }
     }
 
-    /** 확장의 타일이나 위젯을 누르면 할 일. 앱에 든 기능은 그 기능의 타일이나 설정이 있는 곳을 연다 */
+    /** 확장의 타일이나 위젯을 누르면 할 일. 앱에 든 기능은 그 기능의 타일과 같다 */
     static Action press(ExtensionPress p) {
         if (p.how() != ExtensionPress.How.BUILTIN) return Action.of(Action.Kind.EXTENSION);
-        if (STREAMING.equals(p.builtin())) return Action.open(MonitorApp.MOONLIGHT, Page.MOONLIGHT);
-        return TAILSCALE.equals(p.builtin()) ? Action.of(Action.Kind.CONNECTION_SETTINGS) : Action.NONE;
+        return page(p.builtin()) == null ? Action.NONE : Action.open(MonitorApp.MOONLIGHT, Page.MOONLIGHT);   // 기능은 게임 스트리밍 하나다
     }
+
+    /** 앱에 든 기능의 화면 (규격 3.5·3.8 의 builtin). 없는 기능이면 null */
+    static Page page(String builtin) { return AppFeatures.Feature.of(builtin) == AppFeatures.Feature.GAME_STREAMING ? Page.MOONLIGHT : null; }
 
     /** 그 타일을 누르면 할 일 */
     Action press(TileGrid.Tile t) {

@@ -70,8 +70,8 @@ final class PhoneDeckGather {
     /** 모니터 (Display): 이름·해상도·걸 수 있는 주사율. 모니터가 없으면 원천이 null 을 낸다 */
     record Display(String name, int width, int height, List<Integer> rates) { }
 
-    /** 확장이 붙인 홈 타일 (#40) 과 그 가운데 방금 뜨지 못한 것 */
-    record Extensions(List<io.github.gjaku1031.pocketop.extension.ExtensionTile> tiles, java.util.Set<String> failed) { }
+    /** 확장이 붙인 홈 타일 (#40), 그 가운데 방금 뜨지 못한 것, 확장이 더한 설정 항목 */
+    record Extensions(List<io.github.gjaku1031.pocketop.extension.ExtensionTile> tiles, java.util.Set<String> failed, List<io.github.gjaku1031.pocketop.extension.ExtensionSettings.Shown> settings) { }
 
     /** 원천 전부 */
     record Sources(Source<Boolean> mcpWaiting, Source<Guest> guest, Source<Pacer> pacer, Source<Capture> capture,
@@ -188,8 +188,8 @@ final class PhoneDeckGather {
                 .desktopTiles(settings.desktopTiles())
                 .notices(src.notices.read())
                 .market(src.market.read())
-                .extensions(extensions.tiles(), extensions.failed())
-                .settings(p == PhoneDeckTiles.Page.SETTINGS ? src.settingsPage.read().monitor(monitor) : null);
+                .extensions(extensions.tiles(), extensions.failed(), extensions.settings())
+                .settings(p == PhoneDeckTiles.Page.SETTINGS ? src.settingsPage.read().monitor(monitor).extensions(extensions.settings()) : null);
         for (PhoneDeckState.Output o : audio.outputs()) b.output(o.key, o.label);
         PhoneDeckState s = b.build();
         return fake != null ? s.withHeadline(fake) : s;

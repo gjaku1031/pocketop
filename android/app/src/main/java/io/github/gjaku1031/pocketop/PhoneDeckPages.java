@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop;
 
+import io.github.gjaku1031.pocketop.extension.ExtensionSettings;
 import io.github.gjaku1031.pocketop.extension.MarketDesk;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
@@ -27,8 +28,8 @@ final class PhoneDeckPages {
         void audio(List<PhoneDeckState.AudioRow> rows);
         /** 지난 알림 페이지를 이 줄들로 새로 만든다 (#16) */
         void notices(List<NoticeBoard.Row> rows);
-        /** 마켓 페이지를 이것으로 그린다 (#38) */
-        void market(MarketDesk.State s);
+        /** 마켓 페이지를 이것으로 그린다 (#38). settings 는 깔린 확장의 설정 항목 (#40) */
+        void market(MarketDesk.State s, List<ExtensionSettings.Shown> settings);
         /** 설정 페이지를 이 값으로 그린다 (#15) */
         void settings(SettingsPage.Values v);
     }
@@ -40,6 +41,7 @@ final class PhoneDeckPages {
     private List<NoticeBoard.Row> noticesShown;
     /** 마켓 페이지를 마지막으로 그린 것 */
     private MarketDesk.State marketShown;
+    private List<ExtensionSettings.Shown> marketSettings;
 
     PhoneDeckPages(Screen screen) { this.screen = screen; }
 
@@ -64,9 +66,10 @@ final class PhoneDeckPages {
                 screen.notices(rows);
             }
         }
-        if (s.page == PhoneDeckTiles.Page.MARKET && !s.market.equals(marketShown)) {
+        if (s.page == PhoneDeckTiles.Page.MARKET && !(s.market.equals(marketShown) && s.extensionSettings.equals(marketSettings))) {
             marketShown = s.market;
-            screen.market(s.market);
+            marketSettings = s.extensionSettings;
+            screen.market(s.market, s.extensionSettings);
         }
         if (s.settings != null) screen.settings(s.settings);
     }

@@ -18,6 +18,8 @@ import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.extension.ExtensionPress;
 import io.github.gjaku1031.pocketop.extension.ExtensionRun;
+import io.github.gjaku1031.pocketop.extension.ExtensionSetting;
+import io.github.gjaku1031.pocketop.extension.ExtensionSettings;
 import io.github.gjaku1031.pocketop.extension.ExtensionTile;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -25,6 +27,8 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * 폰 = 스트림덱, 손으로 바로 누를 것만 (#303, ADR-0026). 화면: 홈(기능 타일 셋, ADR-0031 결정 8, 둘째 줄 종료) → 앱 화면(그 앱의 타일).
@@ -104,7 +108,7 @@ class PhoneDeck implements TileGrid.Listener {
         @Override public void camera(List<TileGrid.Tile> tiles) { camera.set(tiles); }
         @Override public void audio(List<PhoneDeckState.AudioRow> rows) { buildAudio(rows); }
         @Override public void notices(List<NoticeBoard.Row> rows) { buildNotices(rows); }
-        @Override public void market(io.github.gjaku1031.pocketop.extension.MarketDesk.State s) { marketPage.show(s); }
+        @Override public void market(io.github.gjaku1031.pocketop.extension.MarketDesk.State s, List<ExtensionSettings.Shown> settings) { marketPage.show(s, settings); }
         @Override public void settings(SettingsPage.Values v) { settingsView.show(v); }
     });
     PhoneDeck(DeckActivity act, Session session, Typeface iconFace) {
@@ -192,12 +196,14 @@ class PhoneDeck implements TileGrid.Listener {
         noticeScroll.setFocusable(false);
         noticeScroll.addView(noticePage);
         pages.addView(noticeScroll, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        settingsView = new SettingsView(act, iconFace, new SettingsView.Listener() {
+        SettingsView.Listener pressed = new SettingsView.Listener() {
             @Override public void press(SettingsPage.Row r) { pressSetting(r); }
             @Override public void step(SettingsPage.Row r, int dir) {
-                command(SettingsPage.SET, () -> SettingsPage.step(r.id(), dir, AndroidPhoneDeckSources.settingsPage(act)));
+                if (SettingsExtensions.mine(r)) extensionSetting(r, s -> settingPresses.step(s, dir));
+                else command(SettingsPage.SET, () -> SettingsPage.step(r.id(), dir, AndroidPhoneDeckSources.settingsPage(act)));
             }
-        });
+        };
+        settingsView = new SettingsView(act, iconFace, pressed);
         pages.addView(settingsView.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         licensesScroll = emptyScroll();
         licenseScroll = emptyScroll();
@@ -205,7 +211,7 @@ class PhoneDeck implements TileGrid.Listener {
         pages.addView(reportPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         widgetPage = new WidgetPage(act, widgets);
         pages.addView(widgetPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        marketPage = new MarketPage(act, iconFace, ((DeckApp) act.getApplication()).market());
+        marketPage = new MarketPage(act, iconFace, ((DeckApp) act.getApplication()).market(), pressed);
         pages.addView(marketPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         moonPage = new MoonlightPage(act, session, c -> command(c.command(), c::args, null, StreamMenu.quiet(c.command())));
         pages.addView(moonPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -587,7 +593,6 @@ class PhoneDeck implements TileGrid.Listener {
     private void act(PhoneDeckTiles.Action a, ExtensionPress p) {
         switch (a.kind()) {
             case EXTENSION: presses.press(p); break;
-            case CONNECTION_SETTINGS: settingsView.open(SettingsPage.Group.CONNECTION); show(Page.SETTINGS); break;
             case PHONE_TERMINAL: act.phoneTerminal.open(); break;
             case OPEN_APP: act.openApp(a.app()); show(a.page()); break;
             case PAGE: show(a.page()); break;
@@ -792,9 +797,57 @@ class PhoneDeck implements TileGrid.Listener {
                 if (QuitLater.of(act).command() != null) nowOrLater(r, null, null); else if (free()) act.pickBackup(true);
                 break;
             case EXTENSION_ADD: askRepository(); break;
+            case EXTENSION: extensionSetting(r, settingPresses::press); break;
             case SKIP: io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).skip.set(!r.on()); break;
             default: break;
         }
+        act.recapture();
+    }
+
+    private final ExtensionSettingPresses settingPresses = new ExtensionSettingPresses(new ExtensionSettingPresses.Port() {
+        @Override public void change(ExtensionSetting s, UnaryOperator<Object> to) {
+            SETTING_WRITES.execute(() -> {
+                try {
+                    ((DeckApp) act.getApplication()).extensionSettings().change(s.ext(), s.id(), to);   // 바뀜으로 다시 그린다
+                } catch (java.io.IOException e) {
+                    android.util.Log.w("DeckExtension", "확장의 설정값을 적지 못함: " + s.ext() + "/" + s.id(), e);
+                    String why = io.github.gjaku1031.pocketop.failure.FailureText.text(e);
+                    h.post(() -> act.toast(PhoneHeadline.Toast.WARN, why));
+                }
+            });
+        }
+        @Override public void pick(String title, List<ExtensionSettingPresses.Choice> choices) {
+            clearPick(title);
+            for (ExtensionSettingPresses.Choice o : choices) {
+                TextView t = SettingsView.text(act, (o.on() ? "● " : "○ ") + o.label(), 17, o.on() ? TileGrid.ON : TileGrid.TEXT, true);
+                t.setGravity(Gravity.CENTER_VERTICAL);
+                SettingsView.press(act, t, TileGrid.TILE, () -> { closePick(); o.then().run(); });
+                pickRows.addView(t, SettingsView.gap(act));
+            }
+            pickPopup.setVisibility(View.VISIBLE);
+        }
+        @Override public void type(ExtensionSetting s, String now, Consumer<String> done) {
+            moonPage.type(s.label(), s.sub(), "", Texts.get(R.string.page_ok), text -> s.accepts(text) ? text : null, done, e -> {
+                e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                e.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(s.maxLength())});
+                e.setText(now);
+                e.setSelection(e.length());
+            });
+        }
+        @Override public void run(ExtensionRun run, Runnable failed) { ((DeckApp) act.getApplication()).actions().press(run, () -> h.post(failed)); }
+        @Override public void open(String builtin) {
+            PhoneDeckTiles.Page p = PhoneDeckTiles.page(builtin);
+            if (p != null) show(p);
+        }
+        @Override public void tell(String text) { act.toast(PhoneHeadline.Toast.WARN, text); }
+    });
+
+    /** 값은 누른 차례대로 쓴다 */
+    private static final java.util.concurrent.ExecutorService SETTING_WRITES = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-extension-setting"));
+
+    private void extensionSetting(SettingsPage.Row r, Consumer<ExtensionSettings.Shown> then) {
+        ExtensionSettings.Shown s = SettingsExtensions.find(r, ((DeckApp) act.getApplication()).extensionSettings().now());
+        if (s != null) then.accept(s);
         act.recapture();
     }
 

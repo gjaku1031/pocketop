@@ -52,7 +52,7 @@ class PhoneDeckGatherTest {
     private final Fake<Boolean> cable = new Fake<>(false);
     private final Fake<Boolean> wireless = new Fake<>(true);
     private final Fake<NoticeBoard> notices = new Fake<>(NoticeBoard.NONE);
-    private final Fake<PhoneDeckGather.Extensions> extensions = new Fake<>(new PhoneDeckGather.Extensions(List.of(), java.util.Set.of()));
+    private final Fake<PhoneDeckGather.Extensions> extensions = new Fake<>(new PhoneDeckGather.Extensions(List.of(), java.util.Set.of(), List.of()));
     private final Fake<SettingsPage.Values> settingsPage = new Fake<>(SettingsPage.Values.NONE);
     private final Fake<io.github.gjaku1031.pocketop.extension.MarketDesk.State> market = new Fake<>(io.github.gjaku1031.pocketop.extension.MarketDesk.State.NONE);
     private final List<Fake<?>> all = List.of(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, hz, cable, wireless, notices, extensions, settingsPage, market);

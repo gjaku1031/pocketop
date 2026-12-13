@@ -27,7 +27,7 @@ class PhoneDeckStateTest {
         @Override public void camera(List<TileGrid.Tile> tiles) { camera = tiles; }
         @Override public void audio(List<PhoneDeckState.AudioRow> rows) { audioBuilt.add(rows); }
         @Override public void notices(List<NoticeBoard.Row> rows) { }
-        @Override public void market(io.github.gjaku1031.pocketop.extension.MarketDesk.State s) { marketDrawn++; }
+        @Override public void market(io.github.gjaku1031.pocketop.extension.MarketDesk.State s, List<io.github.gjaku1031.pocketop.extension.ExtensionSettings.Shown> settings) { marketDrawn++; }
         @Override public void settings(SettingsPage.Values v) { }
     }
 

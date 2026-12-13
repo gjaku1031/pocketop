@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.camera.CameraList;
+import io.github.gjaku1031.pocketop.extension.ExtensionSettings;
 import io.github.gjaku1031.pocketop.extension.ExtensionTile;
 import io.github.gjaku1031.pocketop.extension.MarketDesk;
 import io.github.gjaku1031.pocketop.media.MicChoice;
@@ -90,6 +91,8 @@ final class PhoneDeckState {
     final List<ExtensionTile> extensionTiles;
     /** 방금 눌렀는데 뜨자마자 실패한 확장 타일의 홈 이름. 잠깐 뒤에 빠진다 */
     final Set<String> failedTiles;
+    /** 깔린 확장이 더한 설정 항목 (마켓의 확장 화면. 설정 페이지의 것은 {@link #settings} 에도 있다) */
+    final List<ExtensionSettings.Shown> extensionSettings;
     /** Deck 알림 (#16) */
     final NoticeBoard notices;
     /** 마켓 (#38): 홈 타일의 업데이트 수와 마켓 페이지 */
@@ -121,6 +124,7 @@ final class PhoneDeckState {
         desktopTiles = b.desktopTiles;
         extensionTiles = b.extensionTiles;
         failedTiles = b.failedTiles;
+        extensionSettings = b.extensionSettings;
         notices = b.notices;
         market = b.market;
         settings = b.settings;
@@ -158,6 +162,7 @@ final class PhoneDeckState {
         b.desktopTiles = desktopTiles;
         b.extensionTiles = extensionTiles;
         b.failedTiles = failedTiles;
+        b.extensionSettings = extensionSettings;
         b.notices = notices;
         b.market = market;
         b.settings = settings;
@@ -182,6 +187,7 @@ final class PhoneDeckState {
         String homeTiles = "", desktopTiles = "";
         List<ExtensionTile> extensionTiles = List.of();
         Set<String> failedTiles = Set.of();
+        List<ExtensionSettings.Shown> extensionSettings = List.of();
         NoticeBoard notices = NoticeBoard.NONE;
         MarketDesk.State market = MarketDesk.State.NONE;
         SettingsPage.Values settings;
@@ -201,7 +207,7 @@ final class PhoneDeckState {
         Builder side(boolean on) { side = on; return this; }
         Builder homeTiles(String saved) { homeTiles = saved; return this; }
         Builder desktopTiles(String saved) { desktopTiles = saved; return this; }
-        Builder extensions(List<ExtensionTile> tiles, Set<String> failed) { extensionTiles = tiles; failedTiles = failed; return this; }
+        Builder extensions(List<ExtensionTile> tiles, Set<String> failed, List<ExtensionSettings.Shown> settings) { extensionTiles = tiles; failedTiles = failed; extensionSettings = settings; return this; }
         Builder notices(NoticeBoard n) { notices = n; return this; }
         Builder market(MarketDesk.State m) { market = m; return this; }
         Builder settings(SettingsPage.Values v) { settings = v; return this; }

@@ -126,7 +126,7 @@ class PhoneDeckTilesTest {
 
     @Test void 확장_타일은_셋째_줄부터_붙고_확장_표시를_단다() {
         List<ExtensionTile> two = List.of(extension("note", ExtensionPress.How.GUEST, null, false), extension("top", ExtensionPress.How.TERMINAL, null, false));
-        List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC").extensions(two, java.util.Set.of())).home();
+        List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC").extensions(two, java.util.Set.of(), List.of())).home();
         assertEquals(List.of("moonlight", "a.b/note", "a.b/top"), ids(home).subList(8, home.size()));
         TileGrid.Tile t = tile(home, "a.b/note");
         assertTrue(t.guest);
@@ -136,23 +136,19 @@ class PhoneDeckTilesTest {
         assertEquals(PhoneDeckTiles.Action.Kind.EXTENSION, press(home, "a.b/note").kind());
     }
 
-    @Test void 앱에_든_기능의_타일은_앱의_것이다() {
-        List<ExtensionTile> one = List.of(extension("vpn", ExtensionPress.How.BUILTIN, "tailscale-guide", false));
-        List<TileGrid.Tile> home = tiles(noGuest(PhoneHeadline.Guest.MISSING).app(MonitorApp.DESKTOP, "PC").extensions(one, java.util.Set.of())).home();
-        TileGrid.Tile t = tile(home, "a.b/vpn");
-        assertFalse(t.guest, "확장 표시를 달지 않는다");
-        assertFalse(t.dim, "우분투가 없어도 된다");
-        assertEquals(PhoneDeckTiles.Action.Kind.CONNECTION_SETTINGS, press(home, "a.b/vpn").kind());
-        assertEquals(press(home, "moonlight"), PhoneDeckTiles.press(extension("w", ExtensionPress.How.BUILTIN, "game-streaming", false).press()), "위젯의 누름도 앱의 타일과 같다");
+    @Test void 앱에_든_기능을_누르면_그_기능의_타일과_같다() {
+        List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
+        assertEquals(press(home, "moonlight"), PhoneDeckTiles.press(extension("w", ExtensionPress.How.BUILTIN, "game-streaming", false).press()));
+        assertEquals(PhoneDeckTiles.Action.NONE, PhoneDeckTiles.press(extension("w", ExtensionPress.How.BUILTIN, "no-such", false).press()));
     }
 
     @Test void 조건이_없으면_까닭을_보이고_눌리지_않는다() {
         List<ExtensionTile> two = List.of(extension("note", ExtensionPress.How.GUEST, null, false), extension("bar", ExtensionPress.How.GUEST, null, true));
-        List<TileGrid.Tile> none = tiles(noGuest(PhoneHeadline.Guest.MISSING).extensions(two, java.util.Set.of())).home();
+        List<TileGrid.Tile> none = tiles(noGuest(PhoneHeadline.Guest.MISSING).extensions(two, java.util.Set.of(), List.of())).home();
         assertEquals("우분투가 필요해요", tile(none, "a.b/note").sub);
         assertTrue(tile(none, "a.b/note").dim);
         assertEquals(PhoneDeckTiles.Action.NONE, press(none, "a.b/note"));
-        List<TileGrid.Tile> base = tiles(noGuest(PhoneHeadline.Guest.OK).extensions(two, java.util.Set.of())).home();
+        List<TileGrid.Tile> base = tiles(noGuest(PhoneHeadline.Guest.OK).extensions(two, java.util.Set.of(), List.of())).home();
         assertFalse(tile(base, "a.b/note").dim);
         assertEquals("데스크탑이 필요해요", tile(base, "a.b/bar").sub);
         assertEquals(PhoneDeckTiles.Action.NONE, press(base, "a.b/bar"));
@@ -160,7 +156,7 @@ class PhoneDeckTilesTest {
 
     @Test void 뜨자마자_실패한_타일은_잠깐_알리고_다시_눌린다() {
         List<ExtensionTile> one = List.of(extension("note", ExtensionPress.How.GUEST, null, false));
-        TileGrid.Tile t = tile(tiles(new PhoneDeckState.Builder().extensions(one, java.util.Set.of("a.b/note"))).home(), "a.b/note");
+        TileGrid.Tile t = tile(tiles(new PhoneDeckState.Builder().extensions(one, java.util.Set.of("a.b/note"), List.of())).home(), "a.b/note");
         assertEquals("실행하지 못했어요", t.sub);
         assertTrue(t.alert);
         assertFalse(t.dim);
