@@ -513,7 +513,7 @@ class ServicesTest {
     /** 앱이 죽고 다시 떴다: 앞 앱이 내려 둔 것도, 돌린 startup 도 모른다. DeckService 의 차례로 */
     private Extensions reborn() throws Exception {
         BackupTrip.reopen(port.files());
-        services = new Services(phone);
+        services = new Services(phone, () -> settled++);
         port.services = services::hold;
         Extensions e = new Extensions(port, notices);
         e.recover();
@@ -568,6 +568,7 @@ class ServicesTest {
     @Test void 우분투를_다시_깔면_허용한_뒤에야_한_벌_뜬다() throws Exception {
         kept();
         Runnable back = services.holdAll();   // GuestInstall
+        services.ubuntuOff();   // GuestInstall.stopGuest
         port.freshUbuntu(true);
         back.run();
         assertEquals(List.of("TERM service:aa/run"), phone.take());
