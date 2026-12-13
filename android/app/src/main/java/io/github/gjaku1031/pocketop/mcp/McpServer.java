@@ -300,7 +300,7 @@ public final class McpServer {
         JSONArray a = new JSONArray();
         for (Command c : commands.all()) {
             String d = c.description();
-            if (c.isDangerous()) d += Texts.get(R.string.ask_danger_mark);
+            if (c.isDangerous() && !c.isAskingItself()) d += Texts.get(R.string.ask_danger_mark);
             if (c.run() == Command.Run.SCHEDULED) d += " " + Texts.get(R.string.mcp_tag_scheduled);
             a.put(new JSONObject().put("name", c.name).put("title", c.title).put("description", d).put("inputSchema", c.inputSchema())
                     .put("annotations", new JSONObject().put("title", c.title).put("readOnlyHint", c.isReadOnly())

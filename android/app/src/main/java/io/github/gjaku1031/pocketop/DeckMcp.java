@@ -6,9 +6,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.catalog.Catalogs;
 import io.github.gjaku1031.pocketop.connect.MachineAlerts;
 import io.github.gjaku1031.pocketop.connect.MachineCheck;
 import io.github.gjaku1031.pocketop.connect.MachineLink;
+import io.github.gjaku1031.pocketop.extension.AgentExtensions;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
@@ -18,6 +20,7 @@ import io.github.gjaku1031.pocketop.mcp.BackupCommands;
 import io.github.gjaku1031.pocketop.mcp.Command;
 import io.github.gjaku1031.pocketop.mcp.Commands;
 import io.github.gjaku1031.pocketop.mcp.DeveloperCommands;
+import io.github.gjaku1031.pocketop.mcp.ExtensionCommands;
 import io.github.gjaku1031.pocketop.mcp.FileCommands;
 import io.github.gjaku1031.pocketop.mcp.GuestCommands;
 import io.github.gjaku1031.pocketop.mcp.GuestPath;
@@ -171,6 +174,7 @@ final class DeckMcp {
         PacesetterCommands.add(commands, new PacesetterPort());
         AlertCommands.add(commands, new AlertPort());
         DeveloperCommands.add(commands, this::developer);
+        ExtensionCommands.add(commands, new AgentExtensions(((DeckApp) app).extensions(), () -> Catalogs.catalog(app).refresh(), e -> Catalogs.catalog(app).archive(e)));
     }
 
     /** 소켓을 연다. 여러 번 불러도 된다. 게스트의 MCP 클라이언트에는 사용자가 /usr/local/bin/deck-mcp 를 stdio 서버로 넣는다 */

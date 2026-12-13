@@ -18,6 +18,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -136,6 +137,7 @@ public final class PhoneModal {
             card.addView(skipView = text(Texts.get(R.string.notice_skip_on), 15, Theme.YELLOW, true));
             showSkip();
         }
+        if (r.option() != null) card.addView(option = option(r.option()));
         LinearLayout buttons = buttons(card);
         // 비밀값 칸은 버튼과 한 줄에: 가로로 쥔 폰에서 키보드가 뜨면 남는 높이가 170dp 남짓이라, 따로 두면 버튼이 눌려 안 보인다 (노트20)
         if (secret) buttons.addView(input = input(r.big(), id), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2f));
@@ -173,7 +175,7 @@ public final class PhoneModal {
     }
 
     private void allow(long id) {
-        if (notices.allow(id, unlock) != Notices.Allow.NO_LOCK) return;
+        if (notices.allow(id, unlock, option != null && option.isChecked()) != Notices.Allow.NO_LOCK) return;
         // 이미 거절했다 (결정 86). 다시 시키면 되게 화면 잠금부터 정하게 한다
         rule.guide(SystemClock.uptimeMillis());
         close();
@@ -185,6 +187,21 @@ public final class PhoneModal {
         button(buttons, Texts.get(R.string.notice_button_close), false, done);
         button(buttons, Texts.get(R.string.notice_button_settings), true, () -> { done.run(); unlock.openLockSettings(); });
         open(card, false, false, done);
+    }
+
+    /** 허용과 함께 고를 것 ({@link DeckRequest#option}) */
+    private CheckBox option;
+
+    private CheckBox option(String label) {
+        CheckBox b = new CheckBox(act);
+        b.setText(label);
+        b.setTextSize(15);
+        b.setTextColor(Theme.TEXT);
+        b.setTypeface(Theme.UI);
+        b.setButtonTintList(android.content.res.ColorStateList.valueOf(Theme.BLUE));
+        b.setMinHeight(dp(44));
+        b.setFilterTouchesWhenObscured(true);
+        return b;
     }
 
     // ================= 끝까지 보아야 하는 목록 =================
@@ -314,6 +331,7 @@ public final class PhoneModal {
         skipView = null;
         listView = null;
         allowButton = null;
+        option = null;
         if (dialog != null) dialog.dismiss();
         dialog = null;
     }

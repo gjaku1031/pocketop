@@ -48,7 +48,7 @@ public final class Command {
     public final String title;
     private String description = "";
     private final List<Param> params = new ArrayList<>();
-    private boolean dangerous, readOnly, inTurn;
+    private boolean dangerous, asksItself, readOnly, inTurn;
     private Run run = Run.NOW;
     private Body body;
     private Say check, warning;
@@ -75,6 +75,11 @@ public final class Command {
 
     /** 폰 모달에서 '허용' 을 눌러야 도는 명령 (#301: 초기화·백업·토큰 지우기·우분투 교체) */
     public Command dangerous() { dangerous = true; return this; }
+    /**
+     * 위험한 명령인데 물을지와 무엇을 물을지가 하다 보아야 나온다 (확장, ADR-0055): 허용은 몸통이 부르는 쪽이 제 확인창으로 받는다.
+     * 코어는 묻지 않고 도구 설명에 [위험] 을 붙이지도 않는다. 언제 묻는지는 명령의 설명에 적는다
+     */
+    public Command asksItself() { dangerous = true; asksItself = true; return this; }
     /** 아무것도 바꾸지 않는 명령 (MCP readOnlyHint) */
     public Command readOnly() { readOnly = true; return this; }
     /** 설정을 바꾸는 명령: 화면과 MCP 에서 같이 와도 하나씩 돈다 ({@link Commands#run}). 사람을 기다리는 일은 몸통에서 하지 않는다 */
@@ -90,6 +95,7 @@ public final class Command {
     public String description() { return description; }
     public List<Param> params() { return Collections.unmodifiableList(params); }
     public boolean isDangerous() { return dangerous; }
+    public boolean isAskingItself() { return asksItself; }
     public boolean isInTurn() { return inTurn; }
     public boolean isReadOnly() { return readOnly; }
     public Run run() { return run; }

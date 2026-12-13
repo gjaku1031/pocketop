@@ -52,6 +52,7 @@ import java.util.stream.Stream;
  * </ol>
  * 우분투가 바뀐 뒤 깔려 있던 것을 다시 까는 길({@link #again})도 같은 차례다: 모아서 한 번 묻고 하나씩 깐다.
  * 엔진의 {@code install} 을 부르는 자리는 {@link #allowed} 하나다. 묻지 않고 거기 닿는 길도 하나뿐이다: 공식 확장의, 권한이 늘지 않은 업데이트 (결정 19).
+ * Claude 가 청한 제거({@link ByAgent})는 {@link #mustAsk(Removal, boolean, Records.Entry)} 가 그렇다고 하면 묻는다. Claude 가 청했고 묻지 않은 일은 Deck 알림에 남는다 (ADR-0055).
  * 폰의 것은 {@link Port} 뒤에 있어 안드로이드 없이 돈다 (단위 시험).
  */
 public final class Extensions {
@@ -126,6 +127,16 @@ public final class Extensions {
         WORKING
     }
 
+    /** 사람이 화면에서 누른 것이 아니라 Claude 가 청한 일 하나 (ADR-0055) */
+    static final class ByAgent {
+        /** 확인창을 띄울 때 부른다. 돌려준 것은 답이 온 뒤에 */
+        private final Supplier<Runnable> asking;
+        /** 청한 쪽이 그만뒀다. Extensions 의 잠금 */
+        private boolean stopped;
+
+        ByAgent(Supplier<Runnable> asking) { this.asking = asking; }
+    }
+
     /** 지금 하는 일의 글 */
     private enum Work {
         INSTALL(R.string.ext_done, R.string.ext_failed), UPDATE(R.string.ext_updated, R.string.ext_update_failed),
@@ -156,6 +167,8 @@ public final class Extensions {
     private volatile Runnable onStage = () -> { };
     /** 아래 둘은 일하는 스레드만 */
     private Work work;
+    /** 이번 일을 청한 것이 Claude 면 그 일, 사람이면 null. 쓰는 것은 일하는 스레드, 읽는 것은 잠금 안에서도 */
+    private ByAgent by;
     /** 이번 일을 시작하며 정리한, 전에 끊긴 일의 알림 */
     private List<String> before = List.of();
 
@@ -167,16 +180,19 @@ public final class Extensions {
     }
 
     // ================= 한 번에 하나 =================
-    private synchronized boolean begin() {
+    private boolean begin() { return begin(null); }
+
+    private synchronized boolean begin(ByAgent agent) {
         if (busy) return false;
         busy = true;
-        cancelled = false;
+        by = agent;
+        cancelled = agent != null && agent.stopped;
         return true;
     }
 
     private void end() {
         clean();
-        synchronized (this) { busy = false; }
+        synchronized (this) { busy = false; by = null; }
         at(null);
     }
 
@@ -210,25 +226,44 @@ public final class Extensions {
         return true;
     }
 
+    /** 청한 쪽이 그만뒀다. 그 일이 아직 시작하지 않았으면 시작하자마자 그만두고, 남의 일이 돌고 있으면 건드리지 않는다 */
+    synchronized void cancel(ByAgent agent) {
+        agent.stopped = true;
+        if (by == agent) cancel();
+    }
+
     private synchronized boolean cancelled() { return cancelled; }
 
     private synchronized void checkCancelled() throws InterruptedException { if (cancelled) throw new InterruptedException("그만둠"); }
 
     /** 묻고 답을 기다린다 */
-    private Outcome ask(DeckRequest r) throws InterruptedException {
+    private Notices.Answer ask(DeckRequest r) throws InterruptedException {
         synchronized (this) {
             checkCancelled();
             asking = Thread.currentThread();
         }
         at(Stage.ASKING);
+        Runnable answered = () -> { };
         try {
-            return notices.ask(r, WAIT_MS).outcome();
+            if (by != null) answered = by.asking.get();
+            return notices.ask(r, WAIT_MS);
         } finally {
+            answered.run();
             synchronized (this) {
                 asking = null;
                 Thread.interrupted();   // 답과 같은 때에 온 그만두기: cancelled 로 남아 있다
             }
         }
+    }
+
+    /** 허용이 아닌 답의 까닭 */
+    private static String why(Outcome answer) {
+        return switch (answer) {
+            case NO_LOCK -> Texts.get(R.string.notice_no_lock_text);
+            case EXPIRED -> Texts.get(R.string.ext_why_expired);
+            case DENIED -> Texts.get(R.string.ext_why_denied);
+            default -> Texts.get(R.string.ext_why_cancelled);
+        };
     }
 
     /** 그만둘 수 있는 엔진 일 */
@@ -254,8 +289,8 @@ public final class Extensions {
     private interface Task { Result run() throws IOException, InterruptedException; }
 
     /** 일 하나의 처음과 끝. 여기서 새는 예외는 모두 글이 된다 */
-    private Result one(Work what, Task task) {
-        if (!begin()) return new Result(false, Texts.get(what.failed, Texts.get(R.string.ext_why_busy)), List.of());
+    private Result one(Work what, ByAgent agent, Task task) {
+        if (!begin(agent)) return new Result(false, Texts.get(what.failed, Texts.get(R.string.ext_why_busy)), List.of());
         Runnable release = port.awake();   // 받는 동안과 답을 기다리는 동안도: 화면이 꺼지면 받기가 끊기고, 기다림의 끝도 오지 않는다
         work = what;
         before = List.of();
@@ -294,11 +329,17 @@ public final class Extensions {
      *
      * @param optional 권하는 의존 가운데 사람이 함께 고른 것의 id
      */
-    public Result install(CatalogOffers choice, Set<String> optional) { return install(choice.root(), optional, choice); }
+    public Result install(CatalogOffers choice, Set<String> optional) { return install(null, choice, optional); }
 
-    Result install(Offer offer, Set<String> optional, Source source) { return one(Work.INSTALL, () -> run(offer, optional, source)); }
+    /** {@link #install(CatalogOffers, Set)}  과 같되 Claude 가 청한 것 */
+    Result install(ByAgent agent, CatalogOffers choice, Set<String> optional) { return install(agent, choice.root(), optional, choice); }
+
+    Result install(Offer offer, Set<String> optional, Source source) { return install(null, offer, optional, source); }
+
+    private Result install(ByAgent agent, Offer offer, Set<String> optional, Source source) { return one(Work.INSTALL, agent, () -> run(offer, optional, source)); }
 
     private Result run(Offer offer, Set<String> optional, Source source) throws IOException, InterruptedException {
+        checkCancelled();
         Map<String, Records.Entry> installed = Records.read(port.guestHome());
         Map<String, Ready> ready = new HashMap<>();
         Ready root = ready(offer, 0);
@@ -337,19 +378,15 @@ public final class Extensions {
         checkCancelled();   // 그만두기가 엔진을 껐으면 답이 없다: 안드로이드가 끈 것과 가린다
         if (free.end() == GuestEngine.End.LOST) return refused(Texts.get(R.string.ext_why_lost));   // 아직 바꾼 것이 없다
         if (free.end() != GuestEngine.End.DONE) return failed(free, id);
-        if (all.stream().noneMatch(r -> mustAsk(r, installed.get(r.candidate.id())))) {
+        boolean others = by != null && all.size() > 1;   // Claude 는 확장 하나를 말했는데 다른 것까지 멈추고 바뀐다
+        if (!others && all.stream().noneMatch(r -> mustAsk(r, installed.get(r.candidate.id())))) {
             Log.i(TAG, "권한이 늘지 않은 공식 업데이트라 묻지 않음: " + id + " " + root.candidate.version());
-            return allowed(root, all, old, false);
+            return tell(allowed(root, all, old, false));
         }
         Log.i(TAG, "확인을 기다림: " + id + " " + root.candidate.version() + " " + root.digest + (all.size() > 1 ? " 외 " + (all.size() - 1) : ""));
-        Outcome answer = ask(Consent.request(item(root, installed), all.stream().filter(r -> r != root).map(r -> item(r, installed)).collect(Collectors.toList())));
+        Outcome answer = ask(Consent.request(item(root, installed), all.stream().filter(r -> r != root).map(r -> item(r, installed)).collect(Collectors.toList()), by != null)).outcome();
         Log.i(TAG, id + " 확인 → " + answer);
-        return answer == Outcome.ALLOWED ? allowed(root, all, old, false) : refused(switch (answer) {
-            case NO_LOCK -> Texts.get(R.string.notice_no_lock_text);
-            case EXPIRED -> Texts.get(R.string.ext_why_expired);
-            case DENIED -> Texts.get(R.string.ext_why_denied);
-            default -> Texts.get(R.string.ext_why_cancelled);
-        });
+        return answer == Outcome.ALLOWED ? allowed(root, all, old, false) : refused(why(answer));
     }
 
     /** 묶음은 멀쩡하지만 이 폰에 안 맞음 */
@@ -525,50 +562,102 @@ public final class Extensions {
     }
 
     /**
-     * 지운다 (규격 5.3). 물을 것은 부르는 쪽이 {@link #planRemoval} 로 이미 물었다. 메인 스레드에서 부르지 않는다
+     * 지운다 (규격 5.3). 물을 것은 부르는 쪽이 {@link #planRemoval} 로 이미 물었다: 사람이 화면에서 누른 일만 이리 온다. 메인 스레드에서 부르지 않는다
      *
      * @param dependents  이것이 꼭 있어야 하는 확장도 함께. false 인데 그런 확장이 있으면 거절한다
      * @param purge       설정·상태·데이터도 지운다 ('같이 지우기')
      * @param keepChanged 설치 뒤에 바뀐 파일을 되돌리지 않고 지금 그대로 둔다
      */
     public Result remove(String id, boolean dependents, boolean purge, boolean keepChanged) {
-        return one(Work.REMOVE, () -> {
+        return one(Work.REMOVE, null, () -> {
             if (onlyOnPhone(id)) {
                 phone.drop(List.of(id));
                 return new Result(true, Texts.get(work.done, id), before);
             }
-            Records.Entry old = Records.read(port.guestHome()).get(id);
             Removal plan = plan(id);
-            if (!dependents && !plan.dependents.isEmpty()) return refused(Texts.get(R.string.ext_why_needed, String.join(", ", plan.dependents)));
-            String name = name(old, id);   // 지우면 읽을 곳이 없다
-            List<AppFeatures.Feature> unused = purge ? unused(plan.all()) : List.of();
-            List<String> args = new ArrayList<>(List.of("uninstall", id, "--changed", keepChanged ? "keep" : "restore"));
-            if (purge) args.add("--purge");
-            if (dependents) args.add("--with-dependents");
-            at(Stage.WORKING);
-            Runnable up = port.hold(plan.all());
-            try {
-                GuestEngine.Answer a = steady(args.toArray(new String[0]));
-                if (a.end() != GuestEngine.End.DONE) {
-                    Result r = failed(a, id);
-                    // 엔진이 도중에 꺼졌으면 recover 가 마저 지웠다
-                    if (a.end() != GuestEngine.End.LOST || Records.read(port.guestHome()).containsKey(id)) return r;
-                    phone.drop(plan.all());
-                    unused.forEach(port::erase);
-                    return new Result(true, Texts.get(work.done, name), r.lines);
-                }
-                phone.drop(plan.all());
-                unused.forEach(port::erase);
-                List<String> lines = new ArrayList<>(before);
-                String with = EngineText.with(a.result());
-                if (!with.isEmpty()) lines.add(Texts.get(R.string.ext_with_removed, with));
-                lines.addAll(EngineText.lines(a.json()));
-                return new Result(true, Texts.get(work.done, name), lines);
-            } finally {
-                up.run();
-            }
+            if (!dependents && !plan.dependents.isEmpty()) return needed(plan);
+            return uninstall(plan, name(Records.read(port.guestHome()).get(id), id), dependents, purge, keepChanged);
         });
     }
+
+    /**
+     * Claude 가 청한 제거. 물어야 하는 것이면 지워질 것을 확인창에 다 보이고 허용받은 뒤에만 지운다. 묻는 동안 일의 자리를 놓지 않으므로 보인 것과 지우는 것이 같다.
+     * 바뀐 파일을 되돌릴지는 사람이 그 창에서 고른다 (규격 3.3). 나머지는 {@link #remove} 와 같다
+     */
+    Result remove(ByAgent agent, String id, boolean dependents, boolean purge) {
+        return one(Work.REMOVE, agent, () -> {
+            Removal plan = plan(id);
+            if (!dependents && !plan.dependents.isEmpty()) return needed(plan);
+            Records.Entry old = Records.read(port.guestHome()).get(id);
+            if (old == null) return refused(Texts.get(R.string.ext_why_not_installed));
+            String name = name(old, id);
+            checkCancelled();
+            if (!mustAsk(plan, purge, old)) {
+                Log.i(TAG, "데이터를 남기는 공식 확장의 제거라 묻지 않음: " + id);
+                return tell(uninstall(plan, name, false, false, false));
+            }
+            Log.i(TAG, "제거 확인을 기다림: " + plan.all() + (purge ? " 데이터까지" : ""));
+            Notices.Answer answer = ask(Consent.removal(plan, name, old.version(), purge));
+            Log.i(TAG, id + " 제거 확인 → " + answer.outcome());
+            if (answer.outcome() != Outcome.ALLOWED) return refused(why(answer.outcome()));
+            checkCancelled();   // 허용과 같은 때에 온 그만두기
+            Result r = uninstall(plan, name, dependents, purge, answer.option());
+            if (!r.done || plan.changed.isEmpty()) return r;
+            List<String> lines = new ArrayList<>(r.lines);
+            lines.add(Texts.get(answer.option() ? R.string.ext_removal_kept : R.string.ext_removal_restored));
+            return new Result(true, r.title, lines);
+        });
+    }
+
+    /**
+     * Claude 가 청한 제거를 물어야 하나. 데이터까지 지우는 것은 묻는다 (결정 36). 청한 확장 하나만 깨끗이 없어지는 것이 아니면 그것도 묻는다:
+     * 다른 확장이 함께 지워지거나, 바뀐 파일을 어떻게 할지 골라야 하거나 (규격 5.3 의 1), 공식이 아니라 다시 깔 때 같은 것을 받는다고 할 수 없는 것
+     */
+    private static boolean mustAsk(Removal plan, boolean purge, Records.Entry old) {
+        return purge || plan.all().size() > 1 || !plan.changed.isEmpty() || !old.origin().equals(Origin.OFFICIAL_TEXT);
+    }
+
+    /** Claude 가 청해 묻지 않고 한 일을 지난 알림에 남긴다: 사람이 누르지 않은 일이라 알 길이 이것뿐이다. 사람이 한 일이면 아무 일 없다 */
+    private Result tell(Result r) {
+        if (by != null) notices.tell(Texts.get(R.string.ext_told_agent, r.title));
+        return r;
+    }
+
+    private Result needed(Removal plan) { return refused(Texts.get(R.string.ext_why_needed, String.join(", ", plan.dependents))); }
+
+    /** 물을 것을 다 물었다: 여기서만 지운다. name 은 지우면 읽을 곳이 없어 미리 받는다 */
+    private Result uninstall(Removal plan, String name, boolean dependents, boolean purge, boolean keepChanged) throws IOException, InterruptedException {
+        String id = plan.id;
+        List<String> args = new ArrayList<>(List.of("uninstall", id, "--changed", keepChanged ? "keep" : "restore"));
+        if (purge) args.add("--purge");
+        if (dependents) args.add("--with-dependents");
+        List<AppFeatures.Feature> unused = purge ? unused(plan.all()) : List.of();
+        at(Stage.WORKING);
+        Runnable up = port.hold(plan.all());
+        try {
+            GuestEngine.Answer a = steady(args.toArray(new String[0]));
+            if (a.end() != GuestEngine.End.DONE) {
+                Result r = failed(a, id);
+                // 엔진이 도중에 꺼졌으면 recover 가 마저 지웠다
+                if (a.end() != GuestEngine.End.LOST || Records.read(port.guestHome()).containsKey(id)) return r;
+                phone.drop(plan.all());
+                unused.forEach(port::erase);
+                return new Result(true, Texts.get(work.done, name), r.lines);
+            }
+            phone.drop(plan.all());
+            unused.forEach(port::erase);
+            List<String> lines = new ArrayList<>(before);
+            String with = EngineText.with(a.result());
+            if (!with.isEmpty()) lines.add(Texts.get(R.string.ext_with_removed, with));
+            lines.addAll(EngineText.lines(a.json()));
+            return new Result(true, Texts.get(work.done, name), lines);
+        } finally {
+            up.run();
+        }
+    }
+
+    /** 엔진의 기록. 파일을 읽는다 */
+    Map<String, Records.Entry> records() { return Records.read(port.guestHome()); }
 
     // ================= 우분투가 바뀐 뒤 =================
     /** 우분투가 새로 깔렸다: 엔진이 일한 적이 없고, 기록에 있는 확장의 설치 폴더가 하나도 없다. 우분투가 없으면 아직 모른다 */
@@ -613,7 +702,7 @@ public final class Extensions {
      */
     public Result again() {
         if (!unsettled() && phone.read().values().stream().noneMatch(PhoneRecords.Entry::due) || busy() || port.otherWork() != null) return null;
-        return one(Work.BACK, () -> new Back().run());
+        return one(Work.BACK, null, () -> new Back().run());
     }
 
     public void againAndTell() {
@@ -651,7 +740,7 @@ public final class Extensions {
             if (order.isEmpty()) return bad.isEmpty() && lines.isEmpty() ? null : result(0);
             List<String> ids = order.stream().map(r -> r.candidate.id()).collect(Collectors.toList());
             Log.i(TAG, "우분투가 바뀌어 다시 깔지 물음: " + ids);
-            Outcome answer = ask(Consent.again(order.stream().map(r -> item(r, Map.of())).collect(Collectors.toList())));
+            Outcome answer = ask(Consent.again(order.stream().map(r -> item(r, Map.of())).collect(Collectors.toList()))).outcome();
             Log.i(TAG, "다시 깔기 → " + answer);
             if (answer == Outcome.DENIED) for (String id : ids) phone.settled(List.of(id), !here(id));   // 가져온 우분투에 멀쩡히 있는 것은 고장이 아니다
             if (answer != Outcome.ALLOWED) return bad.isEmpty() && lines.isEmpty() ? null : result(0);

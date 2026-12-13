@@ -61,6 +61,7 @@ class McpEnglishTest {
         PacesetterCommands.add(cs, null);
         AlertCommands.add(cs, null);
         DeveloperCommands.add(cs, on -> { });
+        ExtensionCommands.add(cs, null);
         assertTrue(cs.all().size() > 25);
         for (Command c : cs.all()) {
             noHangul(c.title);

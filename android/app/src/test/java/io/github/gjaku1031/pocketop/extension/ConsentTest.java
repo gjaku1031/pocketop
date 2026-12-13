@@ -22,7 +22,7 @@ import java.util.TreeSet;
 class ConsentTest {
     private static final Origin COMMUNITY = FakeExtensionPort.community("https://github.com/example/tiles");
 
-    private static DeckRequest request(Manifest m, Origin from) { return Consent.request(new Consent.Item(m, from, null), List.of()); }
+    private static DeckRequest request(Manifest m, Origin from) { return Consent.request(new Consent.Item(m, from, null), List.of(), false); }
 
     private static Map<String, List<String>> lines(Map<String, Object> json) {
         Map<String, List<String>> out = new LinkedHashMap<>();
@@ -174,7 +174,7 @@ class ConsentTest {
     // ================= 업데이트와 여럿 =================
     @Test void 여럿이면_확장마다_머리를_두고_확인_안_된_것을_가린다() {
         Manifest a = Examples.manifest(Examples.one("ssh")), b = Examples.manifest(Examples.one("widgets"));
-        DeckRequest r = Consent.request(new Consent.Item(a, FakeExtensionPort.OFFICIAL, "0.9.0"), List.of(new Consent.Item(b, COMMUNITY, null)));
+        DeckRequest r = Consent.request(new Consent.Item(a, FakeExtensionPort.OFFICIAL, "0.9.0"), List.of(new Consent.Item(b, COMMUNITY, null)), false);
         assertTrue(r.title().endsWith("을(를) 업데이트할까요?"), r.title());
         assertEquals("ssh · 0.9.0 → " + a.version(), r.list().about());
         List<DeckRequest.Group> groups = r.list().groups();

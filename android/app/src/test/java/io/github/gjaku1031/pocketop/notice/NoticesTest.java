@@ -50,6 +50,18 @@ class NoticesTest {
 
     private Outcome last() { return notices.past().get(0).outcome(); }
 
+    /** 누른 때에 고른 것이 잠금 확인 뒤까지 간다. 묻지 않은 것은 골랐다고 하지 않는다 */
+    @Test void 허용과_함께_고른_것이_묻는_쪽에_간다() {
+        List<Notices.Answer> got = new ArrayList<>();
+        FakeGate gate = new FakeGate();
+        for (String option : new String[]{"그대로 두기", null}) for (boolean chosen : new boolean[]{true, false}) {
+            notices.allow(notices.post(DeckRequest.approve("제목", "글", null, option), got::add), gate, chosen);
+            gate.ok.run();
+        }
+        assertEquals(List.of(true, false, false, false), got.stream().map(Notices.Answer::option).toList());
+        assertTrue(got.stream().allMatch(a -> a.outcome() == Outcome.ALLOWED));
+    }
+
     // ================= MCP 의 위험한 명령이 사람의 답까지 =================
     private int ran;
     private final Commands commands = new Commands().add(Command.of("wipe", "다 지우기").dangerous().body(c -> { ran++; return Reply.ok("지웠어요"); }));
@@ -221,7 +233,7 @@ class NoticesTest {
         assertEquals("hunter2-secret", new String(got.get()));
         assertEquals(Outcome.ENTERED, last());
         assertFalse(disk.text.contains("hunter2"), disk.text);
-        assertFalse(new Notices.Answer(Outcome.ENTERED, "hunter2".toCharArray()).toString().contains("hunter2"));
+        assertFalse(new Notices.Answer(Outcome.ENTERED, "hunter2".toCharArray(), false).toString().contains("hunter2"));
     }
 
     @Test void 끝난_요청에_넣은_비밀값은_지운다() {

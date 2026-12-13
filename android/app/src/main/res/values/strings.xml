@@ -1676,4 +1676,44 @@
     <string name="market_remove_changed">Files changed since the install. They go back to how they were before it: %1$s</string>
     <string name="market_remove_purge">Delete settings and data too</string>
     <string name="market_remove_keep">Leave the changed files as they are</string>
+
+    <!-- Claude 가 청한 확장 일 (extension/Consent, Extensions, #39) -->
+    <string name="ext_by_agent">Requested by Claude</string>
+    <string name="ext_told_agent">Requested by Claude: %1$s</string>
+    <string name="ext_removal_title">Remove the extension %1$s?</string>
+    <string name="ext_removal_always">This deletes the files and packages the extension installed and runs its uninstall script, if it has one.</string>
+    <string name="ext_removal_purge">Its settings and data are deleted too. This can not be undone</string>
+    <string name="ext_removal_this">Extension to remove</string>
+    <string name="ext_removal_dependents">Extensions removed too because they need it</string>
+    <string name="ext_removal_orphans">Extensions removed too because nothing uses them any more</string>
+    <string name="ext_removal_data">Settings and data to delete</string>
+    <string name="ext_removal_data_kept">Settings and data to keep</string>
+    <string name="ext_removal_changed">Files changed since the installation (put back as they were before it)</string>
+    <string name="ext_removal_keep">Leave the changed files as they are now</string>
+    <string name="ext_removal_kept">The changed files were left as they are, as chosen on the phone</string>
+    <string name="ext_removal_restored">The changed files were put back as they were before the installation, as chosen on the phone</string>
+
+    <!-- 확장 명령의 설명과 답 (mcp/ExtensionCommands, extension/AgentExtensions) -->
+    <string name="extension_list_title">List extensions</string>
+    <string name="extension_list_desc">Shows the installed extensions and the official and community extensions that can be installed. Community extensions are not reviewed by Pocketop, so only their id and repository are shown.</string>
+    <string name="extension_query">Word to search for. Everything if omitted</string>
+    <string name="extension_install_title">Install an extension</string>
+    <string name="extension_install_desc">Installs an extension from the list, or updates it to the listed version if it is already installed. [Dangerous: a new installation, an update that asks for more permissions, or a community extension runs only after the user taps \'Allow\' in Pocketop on the phone and confirms with a fingerprint or the screen lock. Tell the user to look at the phone.]</string>
+    <string name="extension_remove_title">Remove an extension</string>
+    <string name="extension_remove_desc">Removes an installed extension. Its settings and data are deleted only with purge. [Dangerous: if data is deleted, other extensions are removed too, files changed since the installation, or the extension is not official, it runs only after the user taps \'Allow\' in Pocketop on the phone and confirms with a fingerprint or the screen lock. Tell the user to look at the phone.] The user chooses on the phone whether changed files are put back.</string>
+    <string name="extension_id">Extension id, as shown by extension_list</string>
+    <string name="extension_recommended">Also install the extensions its author recommends (default true)</string>
+    <string name="extension_dependents">Also remove the extensions that need this one (default false: nothing is removed if there are any)</string>
+    <string name="extension_purge">Also delete its settings and data (default false). Only when the user clearly wants it</string>
+    <string name="extension_list_installed">Installed extensions:</string>
+    <string name="extension_list_official">Official list:</string>
+    <string name="extension_list_community">Community list (not reviewed):</string>
+    <string name="extension_list_more">%1$d more. Narrow it down with query</string>
+    <string name="extension_installed">installed</string>
+    <string name="extension_official">official</string>
+    <string name="extension_update">update available (%1$s)</string>
+    <string name="extension_broken">broken</string>
+    <string name="extension_unknown">There is no such extension in the list. Check the id with extension_list</string>
+    <string name="extension_feature">comes with Pocketop</string>
+    <string name="extension_feature_phone">This feature comes with Pocketop and can\'t be changed here. Ask the user to install or remove it in the market on the phone</string>
 </resources>

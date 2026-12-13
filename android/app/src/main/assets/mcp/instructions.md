@@ -8,6 +8,7 @@ Pocketop 은 폰(S24U) 한 대로 외부 모니터를 작업용 컴퓨터처럼 
 - 우분투: ubuntu_status · ubuntu_refresh · ubuntu_desktop_install · ubuntu_desktop_remove · chrome_install · ubuntu_replace · ubuntu_replace_stop. 업데이트: update_status · update_check · update_download · update_install.
 - 문라이트: moonlight_status · moonlight_set · moonlight_pair. 기준 화면: pacesetter_status · pacesetter_apply · pacesetter_pair.
 - 패인 알림: alerts_list (머신마다 패인과 꺼진 것) · alerts_mute · alerts_unmute (machine, pane; worker-* 처럼 묶기).
+- 확장: extension_list · extension_install · extension_remove. 사용자가 말한 확장만 다룬다. 설치할 확장이 커뮤니티 것이면 Pocketop 이 살펴보지 않은 것이라고 먼저 말한다.
 - 파일로: settings_export · settings_import · font_import · theme_import · backup_export · backup_import (path 는 게스트 경로, 폰 저장소는 /sdcard/…).
 
 사람의 손이 필요한 일:

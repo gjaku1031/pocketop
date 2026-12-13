@@ -88,8 +88,9 @@ final class Consent {
      *
      * @param root 사람이 고른 확장
      * @param with 함께 깔거나 올릴 것. 있으면 확장마다 머리 묶음을 하나 두어 어느 줄이 누구 것인지 가른다
+     * @param agent 사람이 화면에서 고른 것이 아니라 Claude 가 청했다
      */
-    static DeckRequest request(Item root, List<Item> with) {
+    static DeckRequest request(Item root, List<Item> with, boolean agent) {
         List<DeckRequest.Group> groups = new ArrayList<>(groups(root.manifest));
         if (!with.isEmpty()) {
             groups.add(0, head(root));
@@ -98,7 +99,7 @@ final class Consent {
                 groups.addAll(groups(i.manifest));
             }
         }
-        String about = root.about(), warning = root.warning();
+        String about = about(root.about(), agent), warning = root.warning();
         return DeckRequest.approve(Texts.get(root.before == null ? R.string.ext_install_title : root.again() ? R.string.ext_again_title : R.string.ext_update_title, root.name()),
                 warning == null ? about : about + "\n" + warning, new DeckRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups));
     }
@@ -113,6 +114,32 @@ final class Consent {
         String about = Texts.get(R.string.ext_back_body), warning = all.stream().map(Item::warning).filter(java.util.Objects::nonNull).findFirst().orElse(null);
         return DeckRequest.approve(Texts.get(R.string.ext_back_title, all.size()), warning == null ? about : about + "\n" + warning,
                 new DeckRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups));
+    }
+
+    /** 제목 아래의 줄. 사람이 시키지 않은 확인창이 뜬 까닭을 알게 한다 */
+    private static String about(String what, boolean agent) { return agent ? what + "\n" + Texts.get(R.string.ext_by_agent) : what; }
+
+    /**
+     * Claude 가 청한 제거의 요청 (규격 5.3 의 1). 바뀐 파일을 어떻게 할지는 여기서 사람이 고른다 ({@link DeckRequest#option})
+     *
+     * @param version 깔린 판
+     * @param purge   설정과 데이터도 지운다
+     */
+    static DeckRequest removal(Extensions.Removal r, String name, String version, boolean purge) {
+        List<DeckRequest.Group> groups = new ArrayList<>();
+        group(groups, R.string.ext_removal_dependents, r.dependents(), true);
+        group(groups, R.string.ext_removal_orphans, r.orphans(), false);
+        group(groups, purge ? R.string.ext_removal_data : R.string.ext_removal_data_kept, r.data(), purge);
+        group(groups, R.string.ext_removal_changed, r.changed(), true);
+        // 묶음이 없으면 폰 모달이 "제작자가 밝힌 권한이 없어요" 를 보인다: 무엇을 지우는지는 늘 한 줄 있다
+        groups.add(0, new DeckRequest.Group(Texts.get(R.string.ext_removal_this), List.of(r.id() + " " + version), false));
+        String about = about(Texts.get(R.string.ext_install_body, r.id(), version), true);
+        return DeckRequest.approve(Texts.get(R.string.ext_removal_title, name), about, new DeckRequest.Checklist(about, purge ? Texts.get(R.string.ext_removal_purge) : null,
+                Texts.get(R.string.ext_removal_always), groups), r.changed().isEmpty() ? null : Texts.get(R.string.ext_removal_keep));
+    }
+
+    private static void group(List<DeckRequest.Group> to, @StringRes int title, List<String> names, boolean loud) {
+        if (!names.isEmpty()) to.add(new DeckRequest.Group(Texts.get(title), names.stream().map(UntrustedText::word).collect(Collectors.toList()), loud));
     }
 
     private static DeckRequest.Group head(Item i) {

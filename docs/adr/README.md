@@ -46,5 +46,6 @@
 | [0052](0052-extensions-return-after-ubuntu-changes.md) | 우분투가 바뀐 뒤의 확장: 장부와 묶음을 폰에 두고, 한 번 묻고 그 판 그대로 다시 깐다 | 채택 |
 | [0053](0053-market-compares-desk-orders.md) | 마켓: 견준 한 장, 시킨 일은 하나, 깔 때는 지금 목록에서 다시 | 채택 |
 | [0054](0054-app-features-switch-in-app-settings.md) | 앱에 든 기능의 켜짐: 깔림은 앱 설정이 쥐고, 판정은 한 곳 | 채택 |
+| [0055](0055-agent-extension-requests.md) | Claude 가 청한 확장 일: 물을지는 확장 쪽이, 묻지 않은 일은 알림에 | 채택 |
 
 새 ADR 은 빈 번호 가운데 가장 큰 것 다음을 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.

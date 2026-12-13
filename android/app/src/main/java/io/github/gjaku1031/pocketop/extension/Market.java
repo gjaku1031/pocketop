@@ -85,7 +85,7 @@ public final class Market {
         /** 앱에 실려 나오는 확장이면 그 기능: 깔기와 지우기가 앱의 스위치다 (ADR-0054). 아니면 null */
         public final AppFeatures.Feature feature;
         /** 깔린 것의 출처 ({@link Origin#text}). 깔려 있지 않으면 null */
-        private final String origin;
+        final String origin;
 
         /** 깔린 것이나, 깔려 있다가 우분투와 함께 없어진 것 */
         private Item(String id, Read shown, String origin, String installed, Mark mark, String why, List<Act> acts, ExtensionEntry entry, List<String> conflicts) {

@@ -26,8 +26,13 @@ public final class Notices {
     /** 지난 알림 한 줄 */
     public record Past(long at, String title, Outcome outcome) { }
 
-    /** 요청의 끝. secret 은 {@link Outcome#ENTERED} 일 때만 있고, 받은 쪽이 다 쓰고 지운다 */
-    public record Answer(Outcome outcome, char[] secret) {
+    /**
+     * 요청의 끝.
+     *
+     * @param secret {@link Outcome#ENTERED} 일 때만 있고, 받은 쪽이 다 쓰고 지운다
+     * @param option 허용하면서 {@link DeckRequest#option} 을 골랐다
+     */
+    public record Answer(Outcome outcome, char[] secret, boolean option) {
         // 레코드의 기본 toString 은 값을 그대로 적지는 않지만, 로그에 실수로 남을 길을 두지 않는다
         @Override public String toString() { return "Answer[" + outcome + "]"; }
     }
@@ -105,23 +110,29 @@ public final class Notices {
     }
 
     // ================= 답하기 (모달) =================
-    /** 허용·하기를 눌렀다. 위험한 일이면 문을 지나야 끝난다 */
-    public Allow allow(long id, Gate gate) {
+    public Allow allow(long id, Gate gate) { return allow(id, gate, false); }
+
+    /**
+     * 허용·하기를 눌렀다. 위험한 일이면 문을 지나야 끝난다
+     *
+     * @param option 누른 때에 {@link DeckRequest#option} 이 골라져 있었나
+     */
+    public Allow allow(long id, Gate gate, boolean option) {
         DeckRequest r = request(id);
         if (r == null) return Allow.GONE;
         switch (r.kind()) {
-            case ACT: return done(id);
+            case ACT: return done(id, false);
             case APPROVE: break;
             default: throw new IllegalArgumentException(r.kind().name());
         }
         // 건너뛰기보다 먼저: 화면 잠금 없는 폰은 어느 길로도 허용하지 못한다
         if (!gate.secure()) return finish(id, Outcome.NO_LOCK, null) ? Allow.NO_LOCK : Allow.GONE;
-        if (gate.skip()) return done(id);
-        gate.unlock(r, () -> finish(id, Outcome.ALLOWED, null));
+        if (gate.skip()) return done(id, option);
+        gate.unlock(r, () -> finish(id, Outcome.ALLOWED, null, option));
         return Allow.UNLOCKING;
     }
 
-    private Allow done(long id) { return finish(id, Outcome.ALLOWED, null) ? Allow.DONE : Allow.GONE; }
+    private Allow done(long id, boolean option) { return finish(id, Outcome.ALLOWED, null, option) ? Allow.DONE : Allow.GONE; }
 
     /**
      * 모니터 모달의 '하기' (#19, ADR-0038): {@link DeckRequest.Kind#ACT} 만 끝낸다. 생체 확인을 지나야 하는 허용과 비밀값은
@@ -155,7 +166,9 @@ public final class Notices {
     }
 
     /** 요청을 끝낸다. 먼저 끝낸 쪽만 true */
-    private boolean finish(long id, Outcome out, char[] secret) {
+    private boolean finish(long id, Outcome out, char[] secret) { return finish(id, out, secret, false); }
+
+    private boolean finish(long id, Outcome out, char[] secret, boolean option) {
         Entry e = null;
         synchronized (this) {
             for (int i = 0; i < waiting.size(); i++) if (waiting.get(i).id == id) { e = waiting.remove(i); break; }
@@ -163,7 +176,7 @@ public final class Notices {
             if (e != null && (blocks(e.request) || out != Outcome.WITHDRAWN)) past.set(id, clock.getAsLong(), e.request.title(), out);
         }
         if (e == null) { wipe(secret); return false; }
-        e.onAnswer.accept(new Answer(out, secret));
+        e.onAnswer.accept(new Answer(out, secret, option && e.request.option() != null));
         changed();
         return true;
     }

@@ -74,7 +74,7 @@ public final class Commands {
             if (missing != null) return Reply.fail(Texts.get(R.string.cmd_missing, c.usage(), missing));
             String why = c.check() == null ? null : c.check().text(call);
             if (why != null) return Reply.fail(why);
-            if (c.isDangerous()) {
+            if (c.isDangerous() && !c.isAskingItself()) {
                 call.progress(Texts.get(R.string.ask_waiting, c.title));
                 if (!call.io().approveOnPhone(c.title, approvalText(call)))
                     return Reply.fail(Texts.get(R.string.ask_denied, c.title, Phone.WAIT_MINUTES));
