@@ -100,19 +100,21 @@ final class DesktopOwner implements Runnable {
                 synchronized (this) { missing = false; }
                 port.state(GuiService.DESKTOP_STARTING);
                 port.sweep();
+                int code = -1;   // 띄우지 못했다
                 try {
                     Process p = port.start();
                     boolean late;
                     synchronized (this) { running = p; late = quitting || stopping; }
                     if (late) p.destroy();   // 띄우는 사이에 끝내라고 했다: quit·stop 은 이 프로세스를 못 봤다
                     else port.started(p);
-                    Log.i(GuiService.TAG, "데스크탑 종료 " + p.waitFor());
+                    code = p.waitFor();
+                    Log.i(GuiService.TAG, "데스크탑 종료 " + code);
                 } catch (InterruptedException e) {
                     throw e;
                 } catch (Exception e) {
                     Log.e(GuiService.TAG, "데스크탑 실행 실패", e);
                 }
-                ended();
+                ended(code);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -127,10 +129,12 @@ final class DesktopOwner implements Runnable {
         return !quitting;
     }
 
-    private void ended() throws InterruptedException {
-        boolean again, stopped;
+    private void ended(int code) throws InterruptedException {
+        boolean again, stopped, loggedOut;
         synchronized (this) {
             running = null;
+            // 사람이 시작 메뉴에서 로그아웃했다 (#169): 떠 있던 세션이 0 으로 끝난다. KWin 이 죽은 것은 deck-kwin 이 신호로 끝내 143 이다 (F-61, kwin-death-test)
+            loggedOut = up && code == 0;
             up = false;
             stopped = stopping && !quitting;
             if (stopped) missing = false;   // 그새 다시 띄우라고 했으면 바로 띄운다
@@ -141,7 +145,7 @@ final class DesktopOwner implements Runnable {
         }
         synchronized (this) {
             if (quitting || !surface) return;   // 볼 화면이 없다: 실패로 세지 않고 다음 Surface 를 기다린다
-            again = restarts.ended(port.now());
+            again = loggedOut || restarts.ended(port.now());
             gaveUp = !again;
         }
         if (!again) {

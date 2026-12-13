@@ -22,11 +22,12 @@ import org.junit.jupiter.api.Test;
 class DesktopOwnerTest {
     private static final class FakeProcess extends Process {
         final CountDownLatch end = new CountDownLatch(1);
+        volatile int code = 137;
         @Override public OutputStream getOutputStream() { return null; }
         @Override public InputStream getInputStream() { return null; }
         @Override public InputStream getErrorStream() { return null; }
-        @Override public int waitFor() throws InterruptedException { end.await(); return 137; }
-        @Override public int exitValue() { if (isAlive()) throw new IllegalThreadStateException(); return 137; }
+        @Override public int waitFor() throws InterruptedException { end.await(); return code; }
+        @Override public int exitValue() { if (isAlive()) throw new IllegalThreadStateException(); return code; }
         @Override public boolean isAlive() { return end.getCount() > 0; }
         @Override public void destroy() { end.countDown(); }
     }
@@ -124,6 +125,36 @@ class DesktopOwnerTest {
         port.none();
         owner.surface(true);
         port.next();
+    }
+
+    /** #169: 시작 메뉴에서 로그아웃 → 다시 켜짐을 잇달아 해도 '잇달아 꺼져서 멈췄어요' 가 아니다 */
+    @Test void 사람이_로그아웃한_것은_죽은_것으로_세지_않는다() throws Exception {
+        thread.start();
+        owner.surface(true);
+        for (int i = 0; i < 5; i++) logOut(port.next());
+        port.kill(port.next());   // 로그아웃이 앞의 죽음을 지우지도 않는다
+        logOut(port.next());
+        assertFalse(port.states.contains(GuiService.DESKTOP_GAVE_UP));
+        port.kill(port.next());
+        port.await(GuiService.DESKTOP_GAVE_UP);
+        port.none();
+    }
+
+    private void logOut(FakeProcess p) {
+        assertTrue(owner.cameUp(p));
+        p.code = 0;
+        port.kill(p);
+    }
+
+    @Test void 뜨지도_못하고_끝난_것은_0_이어도_센다() throws Exception {
+        thread.start();
+        owner.surface(true);
+        for (int i = 0; i < 2; i++) {
+            FakeProcess p = port.next();
+            p.code = 0;
+            port.kill(p);
+        }
+        port.await(GuiService.DESKTOP_GAVE_UP);
     }
 
     @Test void 데스크탑만_내리면_남은_것을_치우고_다시_바랄_때까지_띄우지_않는다() throws Exception {
