@@ -1623,7 +1623,6 @@
     <string name="market_again">다시 설치</string>
     <string name="market_remove">제거</string>
     <string name="market_cancel">그만두기</string>
-    <string name="market_close">닫기</string>
     <string name="market_busy">다른 확장 일이 진행 중이에요</string>
     <string name="market_job">%1$s · %2$s</string>
     <string name="market_job_many">%1$s (%2$d/%3$d) · %4$s</string>

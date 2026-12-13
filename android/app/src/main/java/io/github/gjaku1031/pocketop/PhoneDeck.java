@@ -62,6 +62,8 @@ class PhoneDeck implements TileGrid.Listener {
     private Legal.Doc license;
     private final ReportPage reportPage;
     private final WidgetPage widgetPage;
+    /** 마켓 페이지 (#38) */
+    private final MarketPage marketPage;
     /** 고르기 창: 설정의 고를 것, 모니터 정보 페이지의 주사율 목록 (#474). 바깥을 누르면 닫힌다 */
     private final FrameLayout pickPopup;
     private final LinearLayout pickRows;
@@ -95,6 +97,7 @@ class PhoneDeck implements TileGrid.Listener {
         @Override public void audio(List<PhoneDeckState.AudioRow> rows) { buildAudio(rows); }
         @Override public void monitorInfo(List<MonitorSummary.Row> rows) { buildMonitorInfo(rows); }
         @Override public void notices(List<NoticeBoard.Row> rows) { buildNotices(rows); }
+        @Override public void market(io.github.gjaku1031.pocketop.extension.MarketDesk.State s) { marketPage.show(s); }
         @Override public void settings(SettingsPage.Values v) { settingsView.show(v); }
     });
     PhoneDeck(DeckActivity act, Session session, Typeface iconFace) {
@@ -183,6 +186,8 @@ class PhoneDeck implements TileGrid.Listener {
         pages.addView(reportPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         widgetPage = new WidgetPage(act, widgets);
         pages.addView(widgetPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        marketPage = new MarketPage(act, iconFace, ((DeckApp) act.getApplication()).market());
+        pages.addView(marketPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         moonPage = new MoonlightPage(act, session, c -> command(c.command(), c::args, null, StreamMenu.quiet(c.command())));
         // 문라이트 페이지: 위에 잡기 타일 한 줄(다른 페이지 타일과 비슷한 크기), 아래 상태 띠·PC 카드 (#391)
         moonBox = new LinearLayout(act);
@@ -297,6 +302,8 @@ class PhoneDeck implements TileGrid.Listener {
         if (p == Page.REPORT) reportPage.shown();
         widgetPage.view.setVisibility(p == Page.WIDGETS ? View.VISIBLE : View.GONE);
         if (p == Page.WIDGETS) widgetPage.draw();
+        marketPage.view.setVisibility(p == Page.MARKET ? View.VISIBLE : View.GONE);
+        if (p == Page.MARKET) marketPage.opened();
         back.setVisibility(p == Page.HOME ? View.GONE : View.VISIBLE);
         title.setText(PhoneDeckTiles.title(p));
         if (p == Page.LICENSE) buildLicense();
@@ -372,6 +379,7 @@ class PhoneDeck implements TileGrid.Listener {
             case LICENSE: body = String.valueOf(license); break;
             case REPORT: body = reportPage.describe(); break;
             case WIDGETS: body = widgetPage.describe(); break;
+            case MARKET: body = marketPage.describe(); break;
             default: body = "";
         }
         return title.getText() + " — " + body;
@@ -884,6 +892,7 @@ class PhoneDeck implements TileGrid.Listener {
     void start() {
         widgets.start();
         gather.start(this::redraw);
+        ((DeckApp) act.getApplication()).market().glance();
         if (tiles.page() == Page.MOONLIGHT) moonPage.shown();
     }
 

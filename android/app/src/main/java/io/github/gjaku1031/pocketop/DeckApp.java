@@ -109,6 +109,16 @@ public class DeckApp extends Application {
         return declared;
     }
 
+    private io.github.gjaku1031.pocketop.extension.MarketDesk market;
+
+    /** 마켓에서 시킨 일 (#38). 아무 스레드에서 */
+    synchronized io.github.gjaku1031.pocketop.extension.MarketDesk market() {
+        if (market == null) market = new io.github.gjaku1031.pocketop.extension.MarketDesk(() -> io.github.gjaku1031.pocketop.catalog.Catalogs.catalog(this), extensions(),
+                java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-market-list")),
+                java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-market")), System::currentTimeMillis);
+        return market;
+    }
+
     private io.github.gjaku1031.pocketop.extension.AskSocket asks;
 
     /** 확장의 부탁을 받는 소켓 (#70, ADR-0048). 여러 번 불러도 하나다 */

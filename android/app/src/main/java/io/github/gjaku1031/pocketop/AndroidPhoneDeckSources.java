@@ -43,6 +43,7 @@ final class AndroidPhoneDeckSources {
     static PhoneDeckGather.Sources of(DeckActivity act, Session session, Handler h) {
         MonitorPacesetter pacer = MonitorPacesetter.of(act);
         AudioManager am = (AudioManager) act.getSystemService(android.content.Context.AUDIO_SERVICE);
+        io.github.gjaku1031.pocketop.extension.MarketDesk market = ((DeckApp) act.getApplication()).market();
         return new PhoneDeckGather.Sources(
                 // Claude 가 사람 답을 기다리는지: 폰 모달의 허용·입력, Claude Code 창의 확인 (#302)
                 source(() -> io.github.gjaku1031.pocketop.mcp.McpStatus.waiting() != null, c -> {
@@ -150,7 +151,8 @@ final class AndroidPhoneDeckSources {
                         UbuntuInfo.of(act).removeObserver(c);
                         install.removeListener(l);
                     };
-                }));
+                }),
+                source(market::state, market::watch));
     }
 
     /** Tailscale 앱을 여는 인텐트, 깔려 있지 않으면 null */

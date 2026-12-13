@@ -19,6 +19,7 @@ class PhoneDeckStateTest {
         final List<List<PhoneDeckState.AudioRow>> audioBuilt = new ArrayList<>();
         final List<List<MonitorSummary.Row>> monitorBuilt = new ArrayList<>();
         List<TileGrid.Tile> home, desktop, mic, camera;
+        int marketDrawn;
 
         @Override public void headline(PhoneHeadline.State s) { }
         @Override public void home(List<TileGrid.Tile> tiles) { home = tiles; }
@@ -29,6 +30,7 @@ class PhoneDeckStateTest {
         @Override public void audio(List<PhoneDeckState.AudioRow> rows) { audioBuilt.add(rows); }
         @Override public void monitorInfo(List<MonitorSummary.Row> rows) { monitorBuilt.add(rows); }
         @Override public void notices(List<NoticeBoard.Row> rows) { }
+        @Override public void market(io.github.gjaku1031.pocketop.extension.MarketDesk.State s) { marketDrawn++; }
         @Override public void settings(SettingsPage.Values v) { }
     }
 
@@ -50,6 +52,19 @@ class PhoneDeckStateTest {
         assertEquals(1, screen.monitorBuilt.size(), "줄이 그대로면 다시 만들지 않는다");
         pages.draw(on.monitor(dell(59.951)).build());
         assertEquals(2, screen.monitorBuilt.size(), "주사율이 바뀌면 다시");
+    }
+
+    @Test void 마켓_페이지는_보일_때_바뀐_것만_그린다() {
+        FakeScreen screen = new FakeScreen();
+        PhoneDeckPages pages = new PhoneDeckPages(screen);
+        pages.draw(new PhoneDeckState.Builder().build());
+        assertEquals(0, screen.marketDrawn);
+        PhoneDeckState.Builder on = new PhoneDeckState.Builder().page(PhoneDeckTiles.Page.MARKET);
+        pages.draw(on.build());
+        pages.draw(on.capture(false, false).build());
+        assertEquals(1, screen.marketDrawn, "다른 것이 바뀌었을 때 뷰를 갈아 끼우면 누르던 것이 사라진다");
+        pages.draw(on.market(new io.github.gjaku1031.pocketop.extension.MarketDesk.State(null, true, false, null, null, List.of())).build());
+        assertEquals(2, screen.marketDrawn);
     }
 
     private static PhoneDeckState.Builder audioPage() {

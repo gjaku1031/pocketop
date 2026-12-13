@@ -31,8 +31,8 @@ class PhoneDeckTilesTest {
     // ================= 홈 (#27, 결정 58) =================
     @Test void 홈은_한_줄에_넷이고_없는_타일의_칸은_빈칸이다() {
         List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
-        assertEquals(List.of("phoneterm", "ubuntu", "monitor", "notices", "", "settings", "deckquit", "", "moonlight", "", "", ""), ids(home));
-        assertTrue(home.get(4).isBlank(), "마켓 자리");
+        assertEquals(List.of("phoneterm", "ubuntu", "monitor", "notices", "market", "settings", "deckquit", "", "moonlight", "", "", ""), ids(home));
+        assertTrue(home.get(7).isBlank());
         assertEquals("모니터", home.get(2).label);
         assertEquals("없음", home.get(2).sub, "모니터가 없으면 부제 '없음'");
         assertEquals(PhoneDeckTiles.I_INFO, home.get(2).icon);
@@ -47,8 +47,17 @@ class PhoneDeckTilesTest {
         List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder()).home();
         String saved = PhoneDeckTiles.moved("", home, "deckquit", 11);
         List<TileGrid.Tile> again = tiles(new PhoneDeckState.Builder().homeTiles(saved)).home();
-        assertEquals(List.of("phoneterm", "ubuntu", "monitor", "notices", "", "settings", "", "", "moonlight", "", "", "deckquit"), ids(again));
+        assertEquals(List.of("phoneterm", "ubuntu", "monitor", "notices", "market", "settings", "", "", "moonlight", "", "", "deckquit"), ids(again));
         assertEquals(PhoneDeckTiles.Action.Kind.QUIT_DECK, press(again, "deckquit").kind());
+    }
+
+    @Test void 마켓_타일은_마켓_페이지를_열고_뒤로는_홈이다() {
+        List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder()).home();
+        assertEquals("마켓", tile(home, "market").label);
+        assertEquals(PhoneDeckTiles.Page.MARKET, press(home, "market").page());
+        PhoneDeckTiles t = new PhoneDeckTiles();
+        t.go(PhoneDeckTiles.Page.MARKET);
+        assertEquals(PhoneDeckTiles.Page.HOME, t.back());
     }
 
     @Test void 멈춘_데스크탑은_타일이_알리고_누르면_다시_띄운다() {

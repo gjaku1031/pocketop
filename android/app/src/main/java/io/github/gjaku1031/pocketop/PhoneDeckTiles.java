@@ -20,7 +20,7 @@ import java.util.List;
  */
 final class PhoneDeckTiles {
     /** LICENSES 는 설정 안의 라이선스 목록, LICENSE 는 그 가운데 하나의 글 (#15), REPORT 는 문제 보고 (#29) */
-    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, MONITOR, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT, WIDGETS }
+    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, MONITOR, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT, WIDGETS, MARKET }
 
     static final String I_POWER = "\uf011", I_SOUND = "\uf028";
     /** 카메라·마이크와 빗금(골라서 끔): 머리줄과 같은 글리프 ({@link MediaInUse#glyph}, 사용자 12-06) */
@@ -36,6 +36,8 @@ final class PhoneDeckTiles {
     static final String I_BELL = "\uf0f3";
     /** 설정 타일 (#15): nf-fa-gear */
     static final String I_GEAR = "\uf013";
+    /** 마켓 타일 (#38): nf-md-store */
+    static final String I_MARKET = "\udb81\udcdc";
     /** 무선 디버깅 타일 (#499): 켜짐 md-access-point-network, 꺼짐 md-access-point-network-off (내장 Nerd 글꼴) */
     static final String I_WIRELESS = "\udb80\udc02", I_WIRELESS_OFF = "\udb82\udfe1";
     /** 한 줄의 타일 수 (#464, 사용자 12-08 '한 줄에 셋'): 줄이 늘면 타일을 줄여 다 들어가게. 홈만 {@link HomeSlots#COLUMNS} 다 */
@@ -58,7 +60,7 @@ final class PhoneDeckTiles {
     /** 뒤로 갈 페이지: 소리·마이크·카메라는 데스크탑, 데스크탑·문라이트·모니터 정보는 홈. 홈이면 null */
     Page back() {
         switch (page) {
-            case DESKTOP: case MOONLIGHT: case MONITOR: case NOTICES: case SETTINGS: return Page.HOME;
+            case DESKTOP: case MOONLIGHT: case MONITOR: case NOTICES: case SETTINGS: case MARKET: return Page.HOME;
             case LICENSES: case REPORT: case WIDGETS: return Page.SETTINGS;
             case LICENSE: return Page.LICENSES;
             case AUDIO: case MIC: case CAMERA: return Page.DESKTOP;
@@ -85,6 +87,7 @@ final class PhoneDeckTiles {
             case LICENSES: case LICENSE: return Texts.get(R.string.settings_licenses);
             case REPORT: return Texts.get(R.string.settings_report);
             case WIDGETS: return Texts.get(R.string.widgets_title);
+            case MARKET: return Texts.get(R.string.home_market);
             default: return "Pocketop";
         }
     }
@@ -122,7 +125,7 @@ final class PhoneDeckTiles {
     }
 
     /**
-     * 홈에 놓을 수 있는 타일. 차례는 자리와 상관없다. 마켓은 화면이 생길 때(③) 더한다: 자리는 {@link HomeSlots} 가 비워 두었다.
+     * 홈에 놓을 수 있는 타일. 차례는 자리와 상관없다 (자리는 {@link HomeSlots}).
      * 우분투가 없으면 데스크탑 타일은 부제로 알리고 흐리게 (#303)
      */
     private static List<TileGrid.Tile> availableHomeTiles(PhoneDeckState s) {
@@ -143,6 +146,7 @@ final class PhoneDeckTiles {
         t = new TileGrid.Tile("deckquit", I_POWER, Texts.get(R.string.home_quit)); t.color = io.github.gjaku1031.pocketop.ui.Theme.RED; hs.add(t);
         // 알림 타일 (#16, 결정 41): 안 읽은 수 배지, 답을 기다리는 요청이 있으면 강조색
         t = new TileGrid.Tile("notices", I_BELL, Texts.get(R.string.home_notices)); t.sub = s.notices.tileSub(); t.badge = s.notices.badge(); t.alert = s.notices.waiting() > 0; hs.add(t);
+        t = new TileGrid.Tile("market", I_MARKET, Texts.get(R.string.home_market)); t.sub = MarketWords.tileSub(s.market); t.alert = MarketWords.alert(s.market); hs.add(t);   // #38, 결정 9
         hs.add(new TileGrid.Tile("settings", I_GEAR, Texts.get(R.string.home_settings)));   // #15, ADR-0035
         return hs;
     }
@@ -267,6 +271,7 @@ final class PhoneDeckTiles {
             case "camera": return Action.page(Page.CAMERA);
             case "monitor": return Action.page(Page.MONITOR);
             case "settings": return Action.page(Page.SETTINGS);
+            case "market": return Action.page(Page.MARKET);
             case "home": return Action.page(Page.HOME);   // 폰 페이지만: 모니터 앱은 그대로 (대기 화면 없음, #102)
             case "mouse": return Action.of(Action.Kind.MOUSE);
             case "keyboard": return Action.of(Action.Kind.KEYBOARD);

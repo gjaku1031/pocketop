@@ -52,7 +52,8 @@ class PhoneDeckGatherTest {
     private final Fake<Boolean> wireless = new Fake<>(true);
     private final Fake<NoticeBoard> notices = new Fake<>(NoticeBoard.NONE);
     private final Fake<SettingsPage.Values> settingsPage = new Fake<>(SettingsPage.Values.NONE);
-    private final List<Fake<?>> all = List.of(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, hz, wireless, notices, settingsPage);
+    private final Fake<io.github.gjaku1031.pocketop.extension.MarketDesk.State> market = new Fake<>(io.github.gjaku1031.pocketop.extension.MarketDesk.State.NONE);
+    private final List<Fake<?>> all = List.of(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, hz, wireless, notices, settingsPage, market);
 
     private PhoneDeckTiles.Page page = PhoneDeckTiles.Page.HOME;
     /** 메인 스레드로 넘긴 일 (시험이 돌린다) */
@@ -61,7 +62,7 @@ class PhoneDeckGatherTest {
 
     private PhoneDeckGather gather() {
         PhoneDeckGather.Sources s = new PhoneDeckGather.Sources(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings,
-                audio, mics, cams, display, hz, wireless, notices, settingsPage);
+                audio, mics, cams, display, hz, wireless, notices, settingsPage, market);
         return new PhoneDeckGather(s, () -> page, posted::add);
     }
 

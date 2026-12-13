@@ -1623,7 +1623,6 @@
     <string name="market_again">Reinstall</string>
     <string name="market_remove">Remove</string>
     <string name="market_cancel">Cancel</string>
-    <string name="market_close">Close</string>
     <string name="market_busy">Another extension task is running</string>
     <string name="market_job">%1$s · %2$s</string>
     <string name="market_job_many">%1$s (%2$d/%3$d) · %4$s</string>

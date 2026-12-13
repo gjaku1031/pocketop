@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop;
 
+import io.github.gjaku1031.pocketop.extension.MarketDesk;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 import java.util.List;
@@ -30,6 +31,8 @@ final class PhoneDeckPages {
         void monitorInfo(List<MonitorSummary.Row> rows);
         /** 지난 알림 페이지를 이 줄들로 새로 만든다 (#16) */
         void notices(List<NoticeBoard.Row> rows);
+        /** 마켓 페이지를 이것으로 그린다 (#38) */
+        void market(MarketDesk.State s);
         /** 설정 페이지를 이 값으로 그린다 (#15) */
         void settings(SettingsPage.Values v);
     }
@@ -41,6 +44,8 @@ final class PhoneDeckPages {
     private List<MonitorSummary.Row> monitorShown;
     /** 지난 알림 페이지를 마지막으로 만든 줄들 */
     private List<NoticeBoard.Row> noticesShown;
+    /** 마켓 페이지를 마지막으로 그린 것 */
+    private MarketDesk.State marketShown;
 
     PhoneDeckPages(Screen screen) { this.screen = screen; }
 
@@ -72,6 +77,10 @@ final class PhoneDeckPages {
                 noticesShown = rows;
                 screen.notices(rows);
             }
+        }
+        if (s.page == PhoneDeckTiles.Page.MARKET && !s.market.equals(marketShown)) {
+            marketShown = s.market;
+            screen.market(s.market);
         }
         if (s.settings != null) screen.settings(s.settings);
     }

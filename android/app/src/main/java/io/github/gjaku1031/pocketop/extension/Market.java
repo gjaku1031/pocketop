@@ -64,6 +64,8 @@ public final class Market {
         public final String summary, author;
         /** 공식 목록의 것이거나 거기서 깔았다 */
         public final boolean official;
+        /** 앱의 아이콘 글꼴의 글자. 없거나 그림 파일이면 null: 그림은 묶음 안에 있어 깔기 전에는 없다 */
+        public final String icon;
         /** 깔려 있는 판. 깔려 있지 않으면 null */
         public final String installed;
         public final Mark mark;
@@ -84,6 +86,7 @@ public final class Market {
             this.name = shown.name;
             this.summary = manifest == null ? "" : UntrustedText.name(local(manifest.json().get("summary")), "");
             this.author = manifest == null ? "" : UntrustedText.name((String) Manifest.map(manifest.json().get("author")).get("name"), "");
+            this.icon = manifest != null && manifest.json().get("icon") instanceof String s && s.startsWith("nf:") ? Character.toString(Integer.parseInt(s.substring(3), 16)) : null;
             this.official = official;
             this.record = record;
             this.installed = record == null ? null : record.version();
@@ -94,8 +97,8 @@ public final class Market {
             this.conflicts = List.copyOf(conflicts);
         }
 
-        /** 상세에 보일 판 */
-        String version() { return manifest != null ? manifest.version() : entry != null ? entry.version.toString() : installed; }
+        /** 상세에 보일 판: 깔거나 올리면 될 판이고, 깔린 것뿐이면 그 판 */
+        public String version() { return manifest != null ? manifest.version() : entry != null ? entry.version.toString() : installed; }
     }
 
     /** 함께 깔기를 권하는 확장 하나 (규격 3.4 optional) */

@@ -203,6 +203,7 @@ DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets
 ```
 
 - 순서는 `Extensions` 가, 폰의 것(게스트의 파이썬, 능력표)은 `AndroidExtensionPort` 가 맡는다. 엔진의 `install` 을 부르는 자리는 `Extensions.allowed` 하나다. 다른 화면과 명령은 `Extensions.install` 을 부르고, 허용을 건너뛰는 길을 더하지 않는다. 묻지 않는 것은 권한이 늘지 않은 공식 업데이트뿐이다 (`Extensions.mustAsk`). 고장난 확장의 다시 설치는 같은 판으로의 업데이트다.
+- 마켓(#38): 확장마다의 상태와 할 수 있는 일은 `Market` 이 목록(`Catalog.View`)과 깔린 것의 기록(`Records`)을 견주어 정한다. 시킨 일은 `MarketDesk` 가 프로세스에 하나로 쥐니 화면이 닫혀도 이어진다. 폰 덱의 `MarketPage` 는 그것을 그리기만 한다. 까는 때에는 고른 항목을 지금 목록에서 id 와 해시로 다시 찾는다: 그새 내려간 확장을 깔지 않게.
 - 깔린 확장은 엔진의 기록을 바로 읽어 안다 (`Records`). 쓰는 것은 엔진뿐이다. 제거는 `planRemoval` 로 물을 것을 받아 묻고 `remove` 를 부른다.
 - 확장이 쓴 글을 화면에 낼 때는 `UntrustedText` 를 거친다.
 - 앱의 파일의 자리는 `guest/GuestScripts` 의 표에 적는다. 확장이 그 경로를 선언하지 못하게 하는 목록(`guest-files.list`)이 거기서 나온다. 표 밖에서 게스트에 파일을 쓰면 그 파일은 지켜지지 않는다.

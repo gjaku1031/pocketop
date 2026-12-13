@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.camera.CameraList;
+import io.github.gjaku1031.pocketop.extension.MarketDesk;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.MicChoice;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
@@ -73,9 +74,9 @@ final class PhoneDeckGather {
                    Source<MonitorApp> app, /* 데스크탑이 뜨지 않는다 (#114) */ Source<Boolean> desktopFailed, Source<Settings> settings, Source<Audio> audio,
                    Source<List<MicChoice.Entry>> mics, Source<List<CameraList.Entry>> cams,
                    Source<Display> display, /* 도는 주사율 (#270) */ Source<Double> refreshHz, Source<Boolean> wireless, /* Deck 알림 (#16) */ Source<NoticeBoard> notices,
-                   /* 설정 페이지가 보일 때만 읽는다 (#15) */ Source<SettingsPage.Values> settingsPage) {
+                   /* 설정 페이지가 보일 때만 읽는다 (#15) */ Source<SettingsPage.Values> settingsPage, Source<MarketDesk.State> market) {
         List<Source<?>> all() {
-            return List.of(mcpWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, refreshHz, wireless, notices, settingsPage);
+            return List.of(mcpWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, refreshHz, wireless, notices, settingsPage, market);
         }
     }
 
@@ -173,6 +174,7 @@ final class PhoneDeckGather {
                 .wireless(src.wireless.read())
                 .homeTiles(settings.homeTiles())
                 .notices(src.notices.read())
+                .market(src.market.read())
                 .settings(p == PhoneDeckTiles.Page.SETTINGS ? src.settingsPage.read() : null);
         for (PhoneDeckState.Output o : audio.outputs()) b.output(o.key, o.label);
         PhoneDeckState s = b.build();

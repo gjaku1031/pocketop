@@ -58,7 +58,10 @@ public final class MarketDesk {
      * @param busy       확장 일이 돌고 있다: 마켓이 시킨 것이 아닐 수도 있다 (그러면 job 이 null)
      * @param results    마지막에 시킨 일의 끝. 하나 시켰으면 하나
      */
-    public record State(Market market, boolean refreshing, boolean busy, Job job, Question question, List<Extensions.Result> results) { }
+    public record State(Market market, boolean refreshing, boolean busy, Job job, Question question, List<Extensions.Result> results) {
+        /** 아직 아무것도 보지 않았다 */
+        public static final State NONE = new State(null, false, false, null, null, List.of());
+    }
 
     private final Supplier<Catalog> catalog;
     private final Extensions extensions;
@@ -232,9 +235,13 @@ public final class MarketDesk {
     private static String names(Market seen, List<String> ids) { return ids.stream().map(seen::name).collect(Collectors.joining(", ")); }
     private static String words(List<String> paths) { return paths.stream().map(UntrustedText::word).collect(Collectors.joining(", ")); }
 
-    /** 지우기를 그만둔다 */
+    /** 묻던 것을 그만두고 지난 결과를 치운다 */
     public void dismiss() {
-        synchronized (this) { question = null; }
+        synchronized (this) {
+            if (question == null && (results.isEmpty() || job != null)) return;
+            question = null;
+            if (job == null) results = List.of();
+        }
         tell();
     }
 

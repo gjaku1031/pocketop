@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.camera.CameraList;
+import io.github.gjaku1031.pocketop.extension.MarketDesk;
 import io.github.gjaku1031.pocketop.media.MicChoice;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -81,6 +82,8 @@ final class PhoneDeckState {
     final String homeTiles;
     /** Deck 알림 (#16) */
     final NoticeBoard notices;
+    /** 마켓 (#38): 홈 타일의 업데이트 수와 마켓 페이지 */
+    final MarketDesk.State market;
     /** 설정 페이지가 보일 때만: 그 페이지가 읽는 값. 아니면 null (#15) */
     final SettingsPage.Values settings;
 
@@ -105,6 +108,7 @@ final class PhoneDeckState {
         wireless = b.wireless;
         homeTiles = b.homeTiles;
         notices = b.notices;
+        market = b.market;
         settings = b.settings;
     }
 
@@ -139,6 +143,7 @@ final class PhoneDeckState {
         b.wireless = wireless;
         b.homeTiles = homeTiles;
         b.notices = notices;
+        b.market = market;
         b.settings = settings;
         return b;
     }
@@ -160,6 +165,7 @@ final class PhoneDeckState {
         boolean wireless = true;
         String homeTiles = "";
         NoticeBoard notices = NoticeBoard.NONE;
+        MarketDesk.State market = MarketDesk.State.NONE;
         SettingsPage.Values settings;
 
         Builder page(PhoneDeckTiles.Page p) { page = p; return this; }
@@ -176,6 +182,7 @@ final class PhoneDeckState {
         Builder wireless(boolean on) { wireless = on; return this; }
         Builder homeTiles(String saved) { homeTiles = saved; return this; }
         Builder notices(NoticeBoard n) { notices = n; return this; }
+        Builder market(MarketDesk.State m) { market = m; return this; }
         Builder settings(SettingsPage.Values v) { settings = v; return this; }
 
         PhoneDeckState build() { return new PhoneDeckState(this); }
