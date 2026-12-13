@@ -31,7 +31,44 @@ class SettingsPageTest {
     }
 
     @Test void 줄이_있는_묶음만_보인다() {
-        assertEquals(List.of(Group.LOOK, Group.MONITOR, Group.UBUNTU, Group.CONNECTION, Group.ABOUT), SettingsPage.groups(values(Map.of(), false, false)));
+        assertEquals(List.of(Group.LOOK, Group.TERMINAL, Group.INPUT, Group.MONITOR, Group.UBUNTU, Group.CONNECTION, Group.ABOUT), SettingsPage.groups(values(Map.of(), false, false)));
+    }
+
+    private static List<String> ids(Group g, Values v) { return SettingsPage.rows(g, v).stream().map(Row::id).toList(); }
+
+    @Test void 예전_모양의_줄은_셋으로_나뉘어_빠짐없이_있다() {
+        Values v = values(Map.of(), false, false);
+        assertEquals(List.of("deckColor", "widgets", "language"), ids(Group.LOOK, v));
+        assertEquals(List.of("terminal_note", "phoneTextSize", "termTheme", "theme_import", "termFont", "hangulFont", "font_import", "lineHeight", "cellWidth", "cursorShape", "cursorBlink"),
+                ids(Group.TERMINAL, v));
+        assertEquals(List.of("keyboardLayout", "hangulToggle", "mouseSpeed", "cursorScale"), ids(Group.INPUT, v));
+    }
+
+    @Test void 폰_터미널의_줄은_이름에_터미널을_되풀이하지_않고_첫머리가_어느_터미널인지_말한다() {
+        for (String lang : List.of("ko", "en")) {
+            TestTexts.use(lang);
+            List<Row> rows = SettingsPage.rows(Group.TERMINAL, values(Map.of(), false, false));
+            assertEquals(SettingsPage.Kind.NOTE, rows.get(0).kind());
+            assertEquals(SettingsPage.Press.What.NONE, SettingsPage.press(rows.get(0)).what());
+            for (Row r : rows.subList(1, rows.size())) assertFalse(r.label().matches("(?i).*(터미널|terminal).*"), r.label());
+        }
+    }
+
+    /** 저장 열쇠와 값은 글 그대로 적는다: 상수를 쓰면 열쇠가 바뀌어도 이 시험이 모른다 */
+    @Test void 묶음을_나누기_앞에_고른_값이_그대로_보인다() {
+        TermTheme theme = TermTheme.BUILT_IN.get(1);
+        Values v = values(Map.of("phoneTextSize", 28, "termTheme", theme.name, "termFont", "d2coding", "hangulFont", "system", "mouseSpeed", 2.5f,
+                "cursorScale", 1.5f, "cursorShape", "bar", "keyboardLayout", "de", "deckColor", "plum", "language", "en"), false, false);
+        assertEquals("28px", row("phoneTextSize", v).value());
+        assertEquals(theme.label(), row("termTheme", v).value());
+        assertEquals("D2Coding", row("termFont", v).value());
+        assertEquals("폰 시스템", row("hangulFont", v).value());
+        assertEquals("2.5×", row("mouseSpeed", v).value());
+        assertEquals("1.5×", row("cursorScale", v).value());
+        assertEquals("막대", row("cursorShape", v).value());
+        assertEquals("독일어", row("keyboardLayout", v).value());
+        assertEquals("짙은 자주", row("deckColor", v).value());
+        assertEquals("English", row("language", v).value());
     }
 
     @Test void 저장된_값을_보이고_없으면_기본값() {

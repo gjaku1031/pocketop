@@ -153,7 +153,14 @@ final class SettingsView {
                 }
                 root.addView(side, lp);
             }
-            if (r.kind() == Kind.STEP || r.kind() == Kind.INFO || r.kind() == Kind.PROBLEM) plain(root); else press(root, TileGrid.TILE, () -> listener.press(row));
+            if (r.kind() == Kind.NOTE) {
+                // 칸을 그리지 않는다: 설정 항목처럼 보이면 누르려 한다
+                label.setTextSize(14);
+                label.setTextColor(TileGrid.SUB);
+                label.setTypeface(Typeface.DEFAULT);
+                root.setPadding(dp(14), dp(4), dp(14), dp(4));
+            } else if (r.kind() == Kind.STEP || r.kind() == Kind.INFO || r.kind() == Kind.PROBLEM) plain(root);
+            else press(root, TileGrid.TILE, () -> listener.press(row));
             if (icon != null) { root.setMinimumWidth(dp(TILE)); root.setMinimumHeight(dp(TILE)); }
             if (r.kind() == Kind.PROBLEM) value.setTextColor(TileGrid.WARN);
             set(r);

@@ -22,7 +22,8 @@ final class SettingsPage {
 
     /** 왼쪽의 묶음 (기획서 3.2). 우분투의 줄은 {@link SettingsUbuntu} */
     enum Group {
-        LOOK(R.string.settings_group_look), MONITOR(R.string.monitor_title), UBUNTU(R.string.settings_group_ubuntu),
+        LOOK(R.string.settings_group_look), TERMINAL(R.string.home_phone_terminal), INPUT(R.string.settings_group_input),
+        MONITOR(R.string.monitor_title), UBUNTU(R.string.settings_group_ubuntu),
         CONNECTION(R.string.settings_group_connection), ABOUT(R.string.settings_group_about);
 
         private final int title;
@@ -85,7 +86,7 @@ final class SettingsPage {
         static final Keyboard NONE = new Keyboard(false, null);
     }
 
-    enum Kind { /** 홈과 같은 타일: 누르면 바로 뒤집는다 (결정 66) */ TILE, /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO, /** 보기만, 값이 문제를 알린다 */ PROBLEM,
+    enum Kind { /** 홈과 같은 타일: 누르면 바로 뒤집는다 (결정 66) */ TILE, /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO, /** 보기만, 값이 문제를 알린다 */ PROBLEM, /** 묶음을 설명하는 글 한 줄 (label) */ NOTE,
         /** 값 옆의 '변경 ▾' 단추: 값만으로는 바꿀 수 있는 줄인지 모른다 (#133) */ CHANGE, /** 값 옆의 '목록 보기' 단추: 고르지는 못한다 */ VIEW }
 
     /** @param value 지금 값 (없으면 null), sub 작은 설명 (없으면 null), on 스위치가 켜졌는지 */
@@ -96,7 +97,7 @@ final class SettingsPage {
 
     private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", REPORT = "report", UPDATE = "update", SKIP = "skip", EXTENSION_ADD = "extension_add",
             WIRELESS = "wireless", PAIR = "pair", PERMISSIONS = "permissions", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
-            PACER_STATE = "pacesetter_state", MONITOR_STATE = "monitor_state", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution",
+            PACER_STATE = "pacesetter_state", TERMINAL_NOTE = "terminal_note", MONITOR_STATE = "monitor_state", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution",
             /** 파일을 골라 부르는 줄: 줄의 이름이 곧 명령이다 */
             FONT_FILE = "font_import", THEME_FILE = "theme_import";
     /** 파일을 하나 골라 부르는 명령들 */
@@ -113,19 +114,26 @@ final class SettingsPage {
         switch (g) {
             case LOOK:
                 out.add(pick(DeckSettings.DECK_COLOR, null, v));
-                out.add(steps(DeckSettings.PHONE_TEXT_SIZE, Texts.get(R.string.settings_text_size), Texts.get(R.string.settings_text_size_sub), v));
                 out.add(new Row(DeckSettings.WIDGETS, Kind.OPEN, Texts.get(R.string.widgets_title), null, Texts.get(R.string.widgets_sub), false));
+                out.add(pick(DeckSettings.LANGUAGE, Texts.get(R.string.settings_language_sub), v));
+                break;
+            case TERMINAL:
+                // 명령의 답은 묶음 없이 읽혀 "터미널 글꼴" 이라 하고, 여기서는 묶음이 말하므로 뗀다 (#137)
+                out.add(new Row(TERMINAL_NOTE, Kind.NOTE, Texts.get(R.string.settings_terminal_note), null, null, false));
+                out.add(steps(DeckSettings.PHONE_TEXT_SIZE, Texts.get(R.string.settings_text_size), v));
                 out.add(new Row(DeckSettings.TERM_THEME, Kind.PICK, Texts.get(R.string.settings_term_theme), theme(v).label(), null, false));
                 out.add(new Row(THEME_FILE, Kind.RUN, Texts.get(R.string.settings_theme_file), null, Texts.get(R.string.settings_theme_file_sub), false));
-                out.add(pick(DeckSettings.TERM_FONT, null, v));
-                out.add(pick(DeckSettings.HANGUL_FONT, null, v));
+                out.add(pick(DeckSettings.TERM_FONT, Texts.get(R.string.settings_term_font), null, v));
+                out.add(pick(DeckSettings.HANGUL_FONT, Texts.get(R.string.settings_hangul_font), null, v));
                 out.add(new Row(FONT_FILE, Kind.RUN, Texts.get(R.string.settings_font_file), null, Texts.get(R.string.settings_font_file_sub), false));
-                for (String key : List.of(DeckSettings.LINE_HEIGHT, DeckSettings.CELL_WIDTH)) out.add(steps(key, slider(key).label(), null, v));
-                for (String key : List.of(DeckSettings.CURSOR_SHAPE, DeckSettings.CURSOR_BLINK)) out.add(pick(key, null, v));
-                out.add(pick(DeckSettings.LANGUAGE, Texts.get(R.string.settings_language_sub), v));
+                for (String key : List.of(DeckSettings.LINE_HEIGHT, DeckSettings.CELL_WIDTH)) out.add(steps(key, slider(key).label(), v));
+                out.add(pick(DeckSettings.CURSOR_SHAPE, Texts.get(R.string.settings_cursor_shape), null, v));
+                out.add(pick(DeckSettings.CURSOR_BLINK, Texts.get(R.string.settings_cursor_blink), null, v));
+                break;
+            case INPUT:
                 out.add(keyboardLayout(v));
                 out.add(pick(DeckSettings.HANGUL_TOGGLE, null, v));
-                for (String key : List.of(DeckSettings.MOUSE_SPEED, DeckSettings.CURSOR_SCALE)) out.add(steps(key, slider(key).label(), null, v));
+                for (String key : List.of(DeckSettings.MOUSE_SPEED, DeckSettings.CURSOR_SCALE)) out.add(steps(key, slider(key).label(), v));
                 break;
             case UBUNTU: return SettingsUbuntu.rows(v.ubuntu);
             case MONITOR: monitor(out, v); break;
@@ -221,13 +229,15 @@ final class SettingsPage {
     }
 
     /** － 와 ＋ 로 바꾸는 줄 */
-    private static Row steps(String key, String label, String sub, Values v) { return new Row(key, Kind.STEP, label, slider(key).format(number(key, v)), sub, false); }
+    private static Row steps(String key, String label, Values v) { return new Row(key, Kind.STEP, label, slider(key).format(number(key, v)), null, false); }
 
-    private static Row pick(String key, String sub, Values v) {
+    private static Row pick(String key, String sub, Values v) { return pick(key, DeckSettings.item(key).label(), sub, v); }
+
+    private static Row pick(String key, String label, String sub, Values v) {
         DeckSettings.Choice c = (DeckSettings.Choice) DeckSettings.item(key);
-        String now = chosen(c, v), label = now;
-        for (int n = 0; n < c.values.length; n++) if (c.values[n].equals(now)) label = c.label(n);
-        return new Row(key, Kind.PICK, c.label(), label, sub, false);
+        String now = chosen(c, v), value = now;
+        for (int n = 0; n < c.values.length; n++) if (c.values[n].equals(now)) value = c.label(n);
+        return new Row(key, Kind.PICK, label, value, sub, false);
     }
 
     private static String chosen(DeckSettings.Choice c, Values v) {
