@@ -8,8 +8,10 @@ hook=$(realpath "${1:?libddnatv-hook.so}")
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(uname -m)" = aarch64 ] || { echo "aarch64 리눅스에서만 돈다 (지금: $(uname -m))" >&2; exit 1; }
 
-held=(); mnt=
-t=$(mktemp -d); trap 'for p in "${held[@]}"; do kill -KILL "$p" 2>/dev/null || true; done; rm -rf "$t" ${mnt:+"$mnt"}' EXIT
+held=(); mnt=; pid=   # pid 는 held 가 채운다 (printf -v)
+t=$(mktemp -d)
+cleanup() { local p; for p in "${held[@]}"; do kill -KILL "$p" 2>/dev/null || true; done; rm -rf "$t" ${mnt:+"$mnt"}; }
+trap cleanup EXIT
 pad=$t/; while [ ${#pad} -lt 50 ]; do pad+=p; done
 root=$pad/root; lib=$root/usr/lib/aarch64-linux-gnu
 [ ${#root} = 55 ] || { echo "rootfs 경로가 55자가 아니다: ${#root}자 $root" >&2; exit 1; }
