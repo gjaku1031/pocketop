@@ -86,7 +86,7 @@
 
 ### 목록
 
-마켓의 두 칸은 목록 파일 둘이다 (결정 85). 앱은 앱 저장소의 `ext-index` 브랜치에서 받는다. 까닭은 [ADR-0042](adr/0042-extension-index-signed-branch.md).
+마켓의 공식·커뮤니티 칸은 목록 파일 둘이다 (결정 85). 앱은 앱 저장소의 `ext-index` 브랜치에서 받는다. 까닭은 [ADR-0042](adr/0042-extension-index-signed-branch.md).
 
 **공식 목록**의 원본은 main 의 [`extensions/index.json`](../extensions/index.json) 이고 PR 로 고친다. 꼴은 [`index-v1.schema.json`](../extensions/schema/index-v1.schema.json) 이다.
 
