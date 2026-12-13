@@ -20,7 +20,7 @@ import java.util.TreeSet;
 
 /** 확인창은 manifest 에 적힌 권한과 명령을 빠짐없이 보인다 (규격 3.3) */
 class ConsentTest {
-    private static final Origin COMMUNITY = Origin.repository("example", "https://github.com/example/tiles");
+    private static final Origin COMMUNITY = FakeExtensionPort.community("https://github.com/example/tiles");
 
     private static DeckRequest request(Manifest m, Origin from) { return Consent.request(new Consent.Item(m, from, null), List.of()); }
 
@@ -140,7 +140,7 @@ class ConsentTest {
 
     @Test void 제작자가_쓴_설명은_넣지_않는다() {
         for (Map<String, Object> json : Examples.all().values()) {
-            DeckRequest r = request(Examples.manifest(json), Origin.OFFICIAL);
+            DeckRequest r = request(Examples.manifest(json), FakeExtensionPort.OFFICIAL);
             String all = r.body() + r.list();
             List<String> written = new ArrayList<>();
             for (String field : List.of("summary", "description")) for (Object t : Manifest.map(json.get(field)).values()) written.add((String) t);
@@ -151,7 +151,7 @@ class ConsentTest {
 
     @Test void 확인_안_된_확장은_경고와_소유자를_보인다() {
         Manifest m = Examples.manifest(Examples.one("widgets"));
-        DeckRequest official = request(m, Origin.OFFICIAL), community = request(m, COMMUNITY), file = request(m, Origin.FILE);
+        DeckRequest official = request(m, FakeExtensionPort.OFFICIAL), community = request(m, COMMUNITY), file = request(m, Origin.FILE);
         assertEquals(DeckRequest.Kind.APPROVE, official.kind());
         assertEquals("확장 \u2068위젯 예제\u2069 을(를) 설치할까요?", official.title());
         assertEquals("example.hello-widgets · 1.0.0", official.body());
@@ -174,7 +174,7 @@ class ConsentTest {
     // ================= 업데이트와 여럿 =================
     @Test void 여럿이면_확장마다_머리를_두고_확인_안_된_것을_가린다() {
         Manifest a = Examples.manifest(Examples.one("ssh")), b = Examples.manifest(Examples.one("widgets"));
-        DeckRequest r = Consent.request(new Consent.Item(a, Origin.OFFICIAL, "0.9.0"), List.of(new Consent.Item(b, COMMUNITY, null)));
+        DeckRequest r = Consent.request(new Consent.Item(a, FakeExtensionPort.OFFICIAL, "0.9.0"), List.of(new Consent.Item(b, COMMUNITY, null)));
         assertTrue(r.title().endsWith("을(를) 업데이트할까요?"), r.title());
         assertEquals("ssh · 0.9.0 → " + a.version(), r.list().about());
         List<DeckRequest.Group> groups = r.list().groups();

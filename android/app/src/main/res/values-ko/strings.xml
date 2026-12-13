@@ -1049,8 +1049,7 @@
     <string name="catalog_rolled_back">받은 확장 목록이 마지막 것보다 옛것이라 쓰지 않았어요</string>
     <string name="catalog_format">이 판의 Pocketop 은 확장 목록을 읽지 못해요. Pocketop 을 업데이트해 주세요</string>
     <string name="catalog_gone">이 확장을 저장소에서 더는 받을 수 없어요</string>
-    <string name="catalog_digest">받은 확장이 목록의 것과 달라서 버렸어요</string>
-    <string name="catalog_bundle">받은 확장이 Pocketop 이 깔 수 있는 꼴이 아니라서 버렸어요</string>
+    <string name="catalog_mismatch">받은 확장이 목록의 것과 달라서 버렸어요</string>
 
     <!-- 백업 (guest/Backup*): 진행 줄과 실패 -->
     <string name="backup_busy">다른 백업이 아직 돌고 있어요. 끝난 뒤에 다시 불러 주세요</string>

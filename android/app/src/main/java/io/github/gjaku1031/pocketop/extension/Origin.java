@@ -1,12 +1,14 @@
 package io.github.gjaku1031.pocketop.extension;
 
+import io.github.gjaku1031.pocketop.catalog.ExtensionEntry;
+import io.github.gjaku1031.pocketop.catalog.Repository;
+
 /**
- * 묶음이 온 곳 (출처, 규격 3.1).
+ * 묶음이 온 곳 (출처, 규격 3.1). 앱에서 이것을 얻는 길은 {@link Offer#receive} 하나다: 받은 것이 목록이 말한 그 묶음일 때만 목록의 출처가 된다.
  *
- * @param owner      {@link Kind#REPOSITORY} 일 때 저장소의 소유자. 그 밖에는 null
- * @param repository 저장소의 주소. 공식 목록의 것이면 목록에 적힌 저장소이고 모르면 null, 파일이면 null
+ * @param repository 확장의 저장소. 파일이면 null
  */
-public record Origin(Kind kind, String owner, String repository) {
+public record Origin(Kind kind, Repository repository) {
     enum Kind {
         /** 서명된 공식 목록 */
         OFFICIAL,
@@ -16,20 +18,19 @@ public record Origin(Kind kind, String owner, String repository) {
         FILE
     }
 
-    static final Origin OFFICIAL = official(null), FILE = new Origin(Kind.FILE, null, null);
+    static final Origin FILE = new Origin(Kind.FILE, null);
 
-    static Origin official(String repository) { return new Origin(Kind.OFFICIAL, null, repository); }
-    static Origin repository(String owner, String url) { return new Origin(Kind.REPOSITORY, owner, url); }
+    static Origin of(ExtensionEntry e) { return new Origin(e.official ? Kind.OFFICIAL : Kind.REPOSITORY, e.repository); }
 
     /** 엔진의 기록에 남는 글 (ext_engine.py 의 --origin) */
-    String text() { return kind == Kind.OFFICIAL ? "official" : kind == Kind.FILE ? "file" : repository; }
+    String text() { return kind == Kind.OFFICIAL ? "official" : kind == Kind.FILE ? "file" : repository.toString(); }
 
     /**
      * 깔린 확장을 이 출처의 같은 id 가 이어도 되나. 목록 밖에서 깐 것이 같은 저장소 그대로 공식 목록에 오른 때만 출처가 바뀐다 (결정 85).
      *
      * @param installed 깔린 확장의 기록에 있는 {@link #text}
      */
-    boolean continues(String installed) { return text().equalsIgnoreCase(installed) || kind == Kind.OFFICIAL && installed.equalsIgnoreCase(repository); }
+    boolean continues(String installed) { return text().equalsIgnoreCase(installed) || kind == Kind.OFFICIAL && installed.equalsIgnoreCase(repository.toString()); }
 
     /** 여기서 온 확장이 의존으로 데려와도 되는 출처인가 (규격 3.4 "어디서 찾나"). 확인하지 않은 저장소가 다른 확인하지 않은 저장소를 끌어오지 못하게 */
     boolean mayBring(Origin other) { return other.kind == Kind.OFFICIAL || other.text().equalsIgnoreCase(text()); }

@@ -13,7 +13,7 @@ ext-index 브랜치 ─ extensions/index.json       항목마다 그 커밋의 m
                  ─ extensions/community.json   6시간마다 ext-publish.sh read community → write community
    │
    ▼  앱 (catalog/): 브랜치의 끝 커밋 → 파일 셋 → 서명 확인 → 캐시
-BundleFetch: 고정한 커밋의 tarball → 묶음 해시가 같을 때만
+앱 (extension/Offer): 고정한 커밋의 tarball → 묶음 해시가 같을 때만 이 목록의 것
 ```
 
 ## 왜 다른 브랜치인가
@@ -101,6 +101,6 @@ CC0-1.0·CC-BY-4.0·CC-BY-SA-4.0 은 OSI 의 것이 아니지만 배경 그림�
 
 ## 시험
 
-- 앱: `CatalogTest`(서명이 틀리면 거절하고 캐시), `BundleFetchTest`(해시가 다르면 거절하고 지움), `MinisignTest`(진짜 minisign 의 서명).
+- 앱: `CatalogTest`(서명이 틀리면 거절하고 캐시), `OfferTest`(해시가 다르면 거절), `MinisignTest`(진짜 minisign 의 서명).
 - 도구: `tools/ci/ext-index-test.py`(임시 저장소를 GitHub 처럼), `tools/ci/ext-publish-test.sh`(버릴 키로 서명·올리기·키 바꾸기·키 준비).
 - 비공개인 동안의 토큰은 [ADR-0013](0013-update-token-pasted-on-phone.md) 의 것을 같이 쓴다. 앱 저장소에만 싣고 남의 저장소에는 싣지 않는다 (`GitHubCatalogTest`).

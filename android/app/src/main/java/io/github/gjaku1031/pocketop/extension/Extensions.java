@@ -5,6 +5,7 @@ import android.util.Log;
 import androidx.annotation.StringRes;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.catalog.CatalogFailure;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.Trees;
@@ -20,7 +21,6 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -39,7 +39,7 @@ import java.util.stream.Stream;
 /**
  * 확장을 깔고, 올리고, 지우는 차례 (규격 5장, ADR-0041·0046). 프로세스에 하나이고 일도 한 번에 하나다.
  * <ol>
- * <li>묶음을 앱의 폴더에 풀고 검사한다. 아직 게스트에 풀지 않는다.</li>
+ * <li>묶음을 앱의 폴더에 받아 목록의 해시와 견주고 검사한다 ({@link Offer}). 아직 게스트에 풀지 않는다.</li>
  * <li>이 폰에 맞는지({@link Fit}), 함께 깔거나 올릴 것이 무엇인지({@link Dependencies}), 깔린 것과 겹치지 않는지(엔진의 {@code check}) 본다.
  *     여기까지는 바꾼 것이 없다.</li>
  * <li>폰 모달로 묻는다({@link Consent}). 허용은 {@link Notices#allow} 하나라 생체 확인을 지난다.</li>
@@ -78,14 +78,8 @@ public final class Extensions {
         boolean broken(String id);
     }
 
-    /** 묶음이 든 tar.gz. 연 쪽이 닫는다 */
-    public interface Archive { InputStream open() throws IOException; }
-
-    /** 받을 수 있는 묶음 하나 */
-    public record Offer(Archive archive, Origin from) { }
-
-    /** 의존을 찾는 길. 목록(#37)을 잇는 것은 마켓(#38)이다 */
-    public interface Source {
+    /** 의존을 찾는 길. 운영은 {@link CatalogOffers} */
+    interface Source {
         /** {@link Dependencies.Finder#find} 와 같은 약속. 없으면 null */
         Offer find(String id, Origin from) throws IOException;
     }
@@ -122,7 +116,7 @@ public final class Extensions {
         Work(@StringRes int done, @StringRes int failed) { this.done = done; this.failed = failed; }
     }
 
-    /** 풀고 검사를 마친 묶음 하나. 이 뒤에 바뀐 파일은 엔진이 digest 와 견주어 알아챈다. manifest 는 그 해시에 든 바이트에서 읽은 것이다 */
+    /** 풀고 검사를 마친 묶음 하나. 이 뒤에 바뀐 파일은 엔진이 digest 와 견주어 알아챈다. manifest 는 그 해시에 든 바이트에서, 출처는 그 해시를 목록과 견주어 나온 것이다 */
     private record Ready(Dependencies.Candidate candidate, Bundle bundle, String digest) { }
 
     private final Port port;
@@ -176,6 +170,8 @@ public final class Extensions {
         if (asking != null) asking.interrupt();
         return true;
     }
+
+    private synchronized boolean cancelled() { return cancelled; }
 
     private synchronized void checkCancelled() throws InterruptedException { if (cancelled) throw new InterruptedException("그만둠"); }
 
@@ -246,12 +242,14 @@ public final class Extensions {
 
     // ================= 설치와 업데이트 =================
     /**
-     * 묻고 깐다. 같은 id 의 낮은 판이 깔려 있으면 올리고, 깔려 있는 그 묶음이 고장나 있으면 다시 깐다. 다 끝날 때까지 돌아오지 않는다: 메인 스레드에서 부르지 않는다
+     * 목록에서 고른 것을 받아 묻고 깐다. 같은 id 의 낮은 판이 깔려 있으면 올리고, 깔려 있는 그 묶음이 고장나 있으면 다시 깐다.
+     * 다 끝날 때까지 돌아오지 않는다: 메인 스레드에서 부르지 않는다
      *
      * @param optional 권하는 의존 가운데 사람이 함께 고른 것의 id
-     * @param source   의존을 찾는 길
      */
-    public Result install(Offer offer, Set<String> optional, Source source) { return one(Work.INSTALL, () -> run(offer, optional, source)); }
+    public Result install(CatalogOffers choice, Set<String> optional) { return install(choice.root(), optional, choice); }
+
+    Result install(Offer offer, Set<String> optional, Source source) { return one(Work.INSTALL, () -> run(offer, optional, source)); }
 
     private Result run(Offer offer, Set<String> optional, Source source) throws IOException, InterruptedException {
         Map<String, Records.Entry> installed = Records.read(port.guestHome());
@@ -280,6 +278,8 @@ public final class Extensions {
             } catch (BadManifestException e) {
                 Log.w(TAG, other + " 의 묶음이 규격에 맞지 않음", e);
                 throw new ShownFailure(Texts.get(R.string.ext_dep_misfit, other, Fit.BROKEN.get()), e);
+            } catch (CatalogFailure e) {
+                throw new ShownFailure(Texts.get(R.string.ext_dep_misfit, other, FailureText.text(e)), e);
             } catch (Misfit e) {
                 throw new ShownFailure(Texts.get(R.string.ext_dep_misfit, other, e.why.get()), e);
             }
@@ -310,17 +310,18 @@ public final class Extensions {
         Misfit(ShownText why) { super(why.get()); this.why = why; }
     }
 
-    /** 묶음 하나를 풀고 검사한다 */
+    /** 묶음 하나를 받아 검사한다. 목록의 것은 해시가 맞은 뒤에만 읽는다 */
     private Ready ready(Offer offer, int n) throws IOException, InterruptedException {
         File into = new File(port.work(), "bundle-" + n);
         Files.createDirectories(into.toPath());
-        Bundle bundle;
-        try (InputStream in = offer.archive.open()) { bundle = Bundle.open(BundleArchive.unpack(in, into)); }
+        Offer.Received got;
+        try { got = offer.receive(into, this::cancelled); } catch (BundleArchive.Stopped e) { throw new InterruptedException("그만둠"); }
         checkCancelled();
-        String digest = bundle.digest();
+        Bundle bundle = got.bundle();
         ManifestReader reader = new ManifestReader(port.schema());
         Object json = StrictJson.parse(bundle.manifest());
         ManifestReader.Head head = reader.head(json);
+        offer.confirm(head);
         Fit.Device device = port.device();
         if (!Fit.readable(device.appVersion())) Log.w(TAG, "앱의 판 " + device.appVersion() + " 을 읽을 수 없어 minAppVersion " + head.minAppVersion() + " 을 보지 않음");
         ShownText misfit = Fit.head(head, device);
@@ -328,9 +329,9 @@ public final class Extensions {
         Manifest m = reader.full(json);
         List<Problem> problems = bundle.check(m, port.images());
         if (!problems.isEmpty()) throw new BadManifestException(problems);
-        misfit = Fit.rest(m, offer.from, device);
+        misfit = Fit.rest(m, got.origin(), device);
         if (misfit != null) throw new Misfit(misfit);
-        return new Ready(new Dependencies.Candidate(m, offer.from), bundle, digest);
+        return new Ready(new Dependencies.Candidate(m, got.origin()), bundle, got.digest());
     }
 
     private static Consent.Item item(Ready r, Map<String, Records.Entry> installed) {
@@ -527,7 +528,7 @@ public final class Extensions {
 
     // ================= 디버그 =================
     /**
-     * 디버그 인텐트 {@code ext} (docs/DEBUGGING.md). 마켓(#38)이 생기기 전에 실기로 시험하는 길이다. 설치는 여기서도 확인창을 지난다.
+     * 디버그 인텐트 {@code ext} (docs/DEBUGGING.md). 목록에 올리지 않은 묶음을 실기로 시험하는 길이다. 설치는 여기서도 확인창을 지난다.
      * 명령 코어에 두지 않는 까닭: 거기 두면 저절로 MCP 도구가 된다
      *
      * @param file 게스트 경로 → 폰의 파일
@@ -553,7 +554,7 @@ public final class Extensions {
         }
     }
 
-    private static Offer offer(File tar) { return new Offer(() -> Files.newInputStream(tar.toPath()), Origin.FILE); }
+    private static Offer offer(File tar) { return Offer.file(() -> Files.newInputStream(tar.toPath())); }
 
     @NotShown("디버그 인텐트의 답")
     private static String text(Result r) { return (r.done ? "" : "실패: ") + r.title + (r.lines.isEmpty() ? "" : " | " + String.join(" | ", r.lines)); }

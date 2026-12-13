@@ -2,22 +2,16 @@ package io.github.gjaku1031.pocketop.extension;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.guest.TarBuilder;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -27,7 +21,6 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.zip.GZIPOutputStream;
 
 /** 묶음 검사와 해시: 검사 도구의 --selftest 가 보는 것과 같은 것을 앱에서도 (규격 2장) */
 class BundleTest {
@@ -167,36 +160,5 @@ class BundleTest {
             assertEquals(List.of(), b.check(m, NO_IMAGES), example.getName());
             assertNull(Fit.rest(m, Origin.FILE, phone), example.getName());
         }
-    }
-
-    // ================= 압축 =================
-    private static InputStream gz(byte[] tar) throws IOException {
-        ByteArrayOutputStream b = new ByteArrayOutputStream();
-        try (GZIPOutputStream z = new GZIPOutputStream(b)) { z.write(tar); }
-        return new ByteArrayInputStream(b.toByteArray());
-    }
-
-    @Test void 맨_위나_폴더_하나에_든_묶음을_푼다() throws IOException {
-        File flat = dir.resolve("flat").toFile(), nested = dir.resolve("nested").toFile();
-        assertEquals(flat, BundleArchive.unpack(gz(new TarBuilder().file("extension.json", 0644, "{}").file("bin/a", 0755, "").bytes()), flat));
-        assertTrue(new File(flat, "bin/a").canExecute());
-        File got = BundleArchive.unpack(gz(new TarBuilder().dir("hello-1.0/", 0755).file("hello-1.0/extension.json", 0644, "{}").bytes()), nested);
-        assertEquals(new File(nested, "hello-1.0"), got);
-        assertEquals("{}", new String(Bundle.open(got).manifest(), StandardCharsets.UTF_8));
-    }
-
-    @Test void 밖으로_나가거나_링크가_든_압축은_받지_않는다() throws IOException {
-        assertThrows(IOException.class, () -> BundleArchive.unpack(gz(new TarBuilder().file("../evil", 0644, "x").bytes()), dir.resolve("a").toFile()));
-        assertFalse(Files.exists(dir.resolve("evil")));
-        File linked = BundleArchive.unpack(gz(new TarBuilder().file("extension.json", 0644, "{}").symlink("bin", "/etc").bytes()), dir.resolve("b").toFile());
-        assertThrows(BadManifestException.class, () -> Bundle.open(linked));
-        File hard = BundleArchive.unpack(gz(new TarBuilder().file("extension.json", 0644, "{}").hardlink("copy", "extension.json").bytes()), dir.resolve("c").toFile());
-        assertThrows(BadManifestException.class, () -> Bundle.open(hard));
-    }
-
-    @Test void 작게_압축된_큰_파일은_다_풀기_전에_멈춘다() throws IOException {
-        InputStream bomb = gz(new TarBuilder().file("extension.json", 0644, "{}").file("zeros", 0644, "\0".repeat((int) BundleArchive.MAX_TAR + 1)).bytes());
-        assertTrue(bomb.available() < 100_000);
-        assertThrows(BadManifestException.class, () -> BundleArchive.unpack(bomb, dir.resolve("bomb").toFile()));
     }
 }

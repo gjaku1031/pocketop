@@ -1,0 +1,39 @@
+package io.github.gjaku1031.pocketop.extension;
+
+import io.github.gjaku1031.pocketop.catalog.Catalog;
+import io.github.gjaku1031.pocketop.catalog.ExtensionEntry;
+
+import java.io.IOException;
+import java.io.InputStream;
+
+/**
+ * 사람이 목록에서 고른 확장 하나와, 그것의 의존을 찾는 길 (규격 3.4 "어디서 찾나"). 고를 때 본 목록에서만 찾는다: 까는 동안 새 목록이 와도 섞이지 않는다.
+ */
+public final class CatalogOffers implements Extensions.Source {
+    /** 항목의 저장소를 고정한 커밋에서 묶은 tar.gz ({@link Catalog#archive}). 연 쪽이 닫는다 */
+    public interface Repositories { InputStream archive(ExtensionEntry e) throws IOException; }
+
+    private final Catalog.View view;
+    private final ExtensionEntry root;
+    private final Repositories repositories;
+
+    /** @param root view 의 항목 */
+    public CatalogOffers(Catalog.View view, ExtensionEntry root, Repositories repositories) {
+        this.view = view;
+        this.root = root;
+        this.repositories = repositories;
+    }
+
+    Offer root() { return offer(root); }
+
+    private Offer offer(ExtensionEntry e) { return Offer.listed(e, () -> repositories.archive(e)); }
+
+    @Override public Offer find(String id, Origin from) {
+        for (ExtensionEntry e : view.official()) if (e.id.equals(id)) return offer(e);
+        // 목록 밖의 것은 사람이 고른 것과 같은 저장소의 같은 커밋에 있을 때만. 공식 확장이 바라는 것은 공식 목록에만 있어야 한다
+        if (from.kind() == Origin.Kind.REPOSITORY && !root.official)
+            for (ExtensionEntry e : view.community())
+                if (e.id.equals(id) && e.repository.equals(root.repository) && e.commit.equals(root.commit)) return offer(e);
+        return null;
+    }
+}

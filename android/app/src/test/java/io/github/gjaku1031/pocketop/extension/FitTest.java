@@ -27,7 +27,7 @@ class FitTest {
 
     private final Phone phone = new Phone();
 
-    private static Origin community(String owner) { return Origin.repository(owner, "https://github.com/" + owner + "/tiles"); }
+    private static Origin community(String owner) { return FakeExtensionPort.community("https://github.com/" + owner + "/tiles"); }
 
     private String head(Map<String, Object> json) throws BadManifestException {
         var why = Fit.head(Examples.reader().head(json), phone);
@@ -52,9 +52,9 @@ class FitTest {
     }
 
     @Test void 공식_예제는_맞는_폰에_깔린다() {
-        assertNull(rest(Examples.one("ssh"), Origin.OFFICIAL));
+        assertNull(rest(Examples.one("ssh"), FakeExtensionPort.OFFICIAL));
         assertNull(rest(Examples.one("widgets"), community("Example")), "소유자는 소문자로 견준다");
-        assertNull(rest(Examples.one("theme-mac"), Origin.OFFICIAL));
+        assertNull(rest(Examples.one("theme-mac"), FakeExtensionPort.OFFICIAL));
     }
 
     @Test void 목록_밖의_저장소는_소유자의_이름표만_쓴다() {
@@ -65,9 +65,9 @@ class FitTest {
     }
 
     @Test void 앱에_없는_기능을_켜는_확장은_깔리지_않는다() {
-        for (String name : List.of("game-streaming", "tailscale")) assertEquals("확장에 오류가 있어요", rest(Examples.one(name), Origin.OFFICIAL), name);
+        for (String name : List.of("game-streaming", "tailscale")) assertEquals("확장에 오류가 있어요", rest(Examples.one(name), FakeExtensionPort.OFFICIAL), name);
         phone.builtins = Set.of("game-streaming");
-        assertNull(rest(Examples.one("game-streaming"), Origin.OFFICIAL));
+        assertNull(rest(Examples.one("game-streaming"), FakeExtensionPort.OFFICIAL));
     }
 
     @Test void 까닭은_표의_차례로_하나다() {
@@ -75,27 +75,27 @@ class FitTest {
         Examples.set(json, "/settings/-", Examples.object("id", "feature", "type", "builtin", "builtin", "game-streaming"));
         phone.abis = List.of("x86_64");
         phone.ubuntu = Fit.Ubuntu.NONE;
-        assertEquals("확장에 오류가 있어요", rest(json, Origin.OFFICIAL));
+        assertEquals("확장에 오류가 있어요", rest(json, FakeExtensionPort.OFFICIAL));
         phone.builtins = Set.of("game-streaming");
-        assertEquals("이 기기에서는 안 돼요", rest(json, Origin.OFFICIAL));
+        assertEquals("이 기기에서는 안 돼요", rest(json, FakeExtensionPort.OFFICIAL));
         phone.abis = List.of("arm64-v8a");
-        assertEquals("우분투가 필요해요", rest(json, Origin.OFFICIAL));
+        assertEquals("우분투가 필요해요", rest(json, FakeExtensionPort.OFFICIAL));
         phone.ubuntu = Fit.Ubuntu.BASE;
-        assertEquals("데스크탑이 필요해요", rest(json, Origin.OFFICIAL));
+        assertEquals("데스크탑이 필요해요", rest(json, FakeExtensionPort.OFFICIAL));
         phone.ubuntu = Fit.Ubuntu.DESKTOP;
-        assertEquals("이 기기에서는 안 돼요: key-grab", rest(json, Origin.OFFICIAL));
+        assertEquals("이 기기에서는 안 돼요: key-grab", rest(json, FakeExtensionPort.OFFICIAL));
         phone.capabilities = Set.of("key-grab");
-        assertEquals("무선 디버깅이 필요해요. 개발자 옵션에서 켜고 Pocketop 과 페어링해 주세요", rest(json, Origin.OFFICIAL));
+        assertEquals("무선 디버깅이 필요해요. 개발자 옵션에서 켜고 Pocketop 과 페어링해 주세요", rest(json, FakeExtensionPort.OFFICIAL));
         phone.capabilities = Set.of("key-grab", "wireless-debugging");
-        assertNull(rest(json, Origin.OFFICIAL), "의존은 Dependencies 가 푼다");
+        assertNull(rest(json, FakeExtensionPort.OFFICIAL), "의존은 Dependencies 가 푼다");
     }
 
     @Test void 우분투가_없으면_우분투_없이_깔리는_확장도_아직_받지_않는다() {
         phone.ubuntu = Fit.Ubuntu.NONE;
-        assertEquals("우분투가 필요해요", rest(Examples.one("theme-mac"), Origin.OFFICIAL));
+        assertEquals("우분투가 필요해요", rest(Examples.one("theme-mac"), FakeExtensionPort.OFFICIAL));
     }
 
     @Test void 따로_받을_파일이_있는_확장은_아직_받지_않는다() {
-        assertEquals("파일을 따로 받는 확장은 아직 설치할 수 없어요", rest(Examples.one("wallpaper"), Origin.OFFICIAL));
+        assertEquals("파일을 따로 받는 확장은 아직 설치할 수 없어요", rest(Examples.one("wallpaper"), FakeExtensionPort.OFFICIAL));
     }
 }

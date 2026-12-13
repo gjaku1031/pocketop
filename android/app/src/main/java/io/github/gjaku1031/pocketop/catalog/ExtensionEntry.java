@@ -84,5 +84,16 @@ public final class ExtensionEntry {
         return false;
     }
 
+    /** 받은 것이 이 항목의 묶음인가. 아니면 던진다: 이것을 지나지 않은 묶음은 이 항목의 것이라고(공식이라고) 하지 않는다 */
+    public void confirmDigest(String digest) throws CatalogFailure {
+        if (!sha256.equals(digest)) throw new CatalogFailure(CatalogFailure.Reason.MISMATCH, this + ": 묶음 해시 " + digest + ", 목록은 " + sha256);
+    }
+
+    /** 해시가 맞은 묶음의 manifest 가 이 항목의 확장과 판인가. 아니면 던진다 */
+    public void confirmManifest(String manifestId, String manifestVersion) throws CatalogFailure {
+        if (!id.equals(manifestId) || !version.toString().equals(manifestVersion))
+            throw new CatalogFailure(CatalogFailure.Reason.MISMATCH, "extension.json 의 id·version 이 목록과 다름: " + manifestId + " " + manifestVersion + ", 목록은 " + this);
+    }
+
     @Override public String toString() { return id + " " + version + (official ? "" : " (community)"); }
 }

@@ -1,41 +1,92 @@
 package io.github.gjaku1031.pocketop.extension;
 
-import io.github.gjaku1031.pocketop.guest.TarExtract;
+import io.github.gjaku1031.pocketop.guest.TarReader;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
+import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.function.BooleanSupplier;
 import java.util.zip.GZIPInputStream;
 
 /**
- * 묶음 하나가 든 tar.gz 를 푼다. 푼 것이 묶음의 규칙에 맞는지(링크, 이름, 크기)는 {@link Bundle#open} 이 본다.
- * TODO(#38): 목록의 묶음을 받는 쪽(#37 의 BundleFetch)도 풀기와 해시를 따로 한다. 둘을 하나로 합친다
+ * tar.gz 에서 묶음 폴더 하나를 푼다. 묶음이 앱에 들어오는 길은 이것뿐이다: 목록의 것(GitHub 이 저장소를 통째로 묶어 준 것)도, 디버그 명령으로 넣은 파일도.
+ * 흘려보내며 그 폴더의 보통 파일만 쓴다. 링크는 만들지 않고 이름은 경로로 쓰기 전에 보므로, 폴더 밖에는 빈 폴더 하나도 생기지 않는다.
  */
+@NotShown("틀린 곳을 적는 로그")
 final class BundleArchive {
-    /** 푼 tar 의 상한: 묶음의 상한에 파일마다 붙는 머리(머리·pax·채움, 넉넉히 4 KiB)를 더한 것. 작게 압축한 큰 파일이 폰을 채우지 못하게 */
-    static final long MAX_TAR = Bundle.MAX_BYTES + Bundle.MAX_FILES * 4096L;
+    /** 풀어 읽는 양의 상한. 저장소에는 묶음 밖의 것도 들어 있어 묶음의 상한보다 크다. 작은 압축 파일이 끝없이 풀릴 때 멈추려는 것이다 */
+    static final long MAX_ARCHIVE = 1L << 30;
+
+    /** 사람이 그만둬 받기를 멈췄다 */
+    static final class Stopped extends IOException {
+        Stopped() { super("받기를 멈춤"); }
+    }
 
     private BundleArchive() { }
 
     /**
-     * @param into 비어 있는 앱 폴더
-     * @return 묶음 폴더: into, 또는 그 안의 하나뿐인 폴더 (GitHub 이 만드는 압축 파일과 {@code tar czf x.tgz <폴더>} 의 꼴)
+     * @param path    압축 파일의 맨 위 폴더에서 묶음 폴더까지. 맨 위 폴더가 묶음이면 ""
+     * @param into    비어 있는 앱 폴더. 묶음 폴더가 된다
+     * @param stopped 읽을 때마다 묻는다. 참이면 {@link Stopped}
      */
-    static File unpack(InputStream gz, File into) throws IOException {
-        TarExtract.extract(new Limited(new GZIPInputStream(gz)), into, false, null, null);
-        if (new File(into, Bundle.MANIFEST).exists()) return into;
-        File[] all = into.listFiles();
-        return all != null && all.length == 1 && all[0].isDirectory() ? all[0] : into;
+    static Bundle unpack(InputStream gz, String path, File into, BooleanSupplier stopped) throws IOException { return unpack(gz, path, into, stopped, MAX_ARCHIVE); }
+
+    static Bundle unpack(InputStream gz, String path, File into, BooleanSupplier stopped, long max) throws IOException {
+        TarReader tar = new TarReader(new Watched(new GZIPInputStream(new BufferedInputStream(gz)), stopped, max));
+        String prefix = path.isEmpty() ? "" : path + "/";
+        int files = 0;
+        long size = 0;
+        byte[] buf = new byte[1 << 16];
+        for (TarReader.Entry e; (e = tar.next()) != null; ) {
+            // 맨 위 폴더는 묶은 쪽이 붙인 것이다: GitHub 은 <소유자>-<이름>-<커밋>/, 손으로 묶은 것은 폴더의 이름이나 "./"
+            int top = e.name.indexOf('/');
+            String name = top < 0 ? "" : e.name.substring(top + 1);
+            if (e.isDir() || name.isEmpty() || !name.startsWith(prefix)) continue;
+            String rel = Bundle.checkName(name.substring(prefix.length()));
+            if (!e.isFile()) throw Bundle.notFile(rel);
+            if (++files > Bundle.MAX_FILES) throw Bundle.tooMany();
+            if (e.size > Bundle.MAX_BYTES - size) throw Bundle.tooBig();   // 더한 뒤에 보면 tar 에 적힌 큰 수가 넘친다
+            size += e.size;
+            Path to = new File(into, rel).toPath();
+            try {
+                Files.createDirectories(to.getParent());
+                try (OutputStream out = Files.newOutputStream(to, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                    for (int n; (n = tar.read(buf, 0, buf.length)) >= 0; ) out.write(buf, 0, n);
+                }
+            } catch (FileAlreadyExistsException x) {
+                throw new BadManifestException("bundle", rel + ": 같은 이름이 두 번 있거나, 파일과 폴더의 이름이 같음");
+            }
+            Files.setPosixFilePermissions(to, PosixFilePermissions.fromString((e.mode & 0100) != 0 ? "rwxr-xr-x" : "rw-r--r--"));
+        }
+        if (files == 0) throw new BadManifestException("bundle", "압축 파일의 맨 위 폴더 아래에 묶음 폴더가 없음: '" + path + "'");
+        return Bundle.open(into);
     }
 
-    private static final class Limited extends FilterInputStream {
-        private long left = MAX_TAR;
+    /** 푼 양을 세고, 그만뒀는지 묻는다. 항목 사이에서만 보면 큰 파일을 건너뛰거나 끝없는 헤더를 읽는 동안 멈추지 못한다 */
+    private static final class Watched extends FilterInputStream {
+        private final BooleanSupplier stopped;
+        private final long max;
+        private long left;
 
-        Limited(InputStream in) { super(in); }
+        Watched(InputStream in, BooleanSupplier stopped, long max) {
+            super(in);
+            this.stopped = stopped;
+            this.max = max;
+            left = max;
+        }
 
         private int count(int n) throws IOException {
-            if (n > 0 && (left -= n) < 0) throw new BadManifestException("bundle", "풀면 " + MAX_TAR + " 바이트가 넘음");
+            if (stopped.getAsBoolean()) throw new Stopped();
+            if (n > 0 && (left -= n) < 0) throw new BadManifestException("bundle", "풀면 " + max + " 바이트가 넘음");
             return n;
         }
 

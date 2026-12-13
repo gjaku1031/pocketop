@@ -1,0 +1,58 @@
+package io.github.gjaku1031.pocketop.extension;
+
+import io.github.gjaku1031.pocketop.catalog.ExtensionEntry;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.function.BooleanSupplier;
+
+/**
+ * 받을 수 있는 묶음 하나: 어디서 받고, 받은 것이 무엇이어야 하나.
+ * 출처는 여기서 꺼낼 수 없다. {@link #receive} 가 받은 것의 묶음 해시를 목록과 견준 뒤에 {@link Received} 에 담아 준다: 확인창의 "공식" 도, 묻지 않는 업데이트도,
+ * 엔진의 기록도 그 출처에서 나오므로 해시가 다른 것은 어디에서도 공식이 되지 못한다 (ADR-0041 결정 5).
+ */
+final class Offer {
+    /** 묶음이 든 tar.gz. 연 쪽이 닫는다 */
+    interface Archive { InputStream open() throws IOException; }
+
+    /**
+     * 받아서 푼 묶음. 이 뒤에 바뀐 파일은 엔진이 digest 와 견주어 알아챈다.
+     *
+     * @param digest 푼 것의 묶음 해시. 목록의 것이면 목록의 해시와 같다
+     */
+    record Received(Bundle bundle, String digest, Origin origin) { }
+
+    private final Archive archive;
+    /** 목록의 항목. 파일이면 null */
+    private final ExtensionEntry listed;
+
+    private Offer(Archive archive, ExtensionEntry listed) {
+        this.archive = archive;
+        this.listed = listed;
+    }
+
+    /** @param archive 그 항목의 저장소를 고정한 커밋에서 통째로 묶은 것 */
+    static Offer listed(ExtensionEntry e, Archive archive) { return new Offer(archive, e); }
+
+    /** 디버그 명령으로 넣은 파일: 견줄 것이 없어 늘 확인 안 된 것이다 */
+    static Offer file(Archive archive) { return new Offer(archive, null); }
+
+    /**
+     * 받아서 풀고, 목록이 말한 그 묶음인지 본다. 아니면 던진다.
+     *
+     * @param into    비어 있는 앱 폴더. 묶음 폴더가 된다
+     * @param stopped 사람이 그만뒀나. 받는 동안 묻는다 ({@link BundleArchive.Stopped})
+     */
+    Received receive(File into, BooleanSupplier stopped) throws IOException {
+        Bundle bundle;
+        try (InputStream in = archive.open()) { bundle = BundleArchive.unpack(in, listed == null ? "" : listed.path, into, stopped); }
+        String digest = bundle.digest();
+        if (listed == null) return new Received(bundle, digest, Origin.FILE);
+        listed.confirmDigest(digest);
+        return new Received(bundle, digest, Origin.of(listed));
+    }
+
+    /** 해시는 맞아도 목록이 말한 것과 다른 확장이거나 다른 판이면 던진다: 사람은 목록의 이름과 판을 보고 골랐다 */
+    void confirm(ManifestReader.Head head) throws IOException { if (listed != null) listed.confirmManifest(head.id(), head.version()); }
+}

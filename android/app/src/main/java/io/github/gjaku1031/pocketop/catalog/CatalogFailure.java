@@ -24,10 +24,8 @@ public final class CatalogFailure extends ShownFailure {
         FORMAT(R.string.catalog_format),
         /** 목록이 가리키는 커밋을 받을 수 없다 */
         GONE(R.string.catalog_gone),
-        /** 받은 묶음의 해시가 목록과 다르다 */
-        DIGEST(R.string.catalog_digest),
-        /** 묶음이 규격에 맞지 않는다 (링크, 크기, 이름, id·판이 목록과 다름) */
-        BUNDLE(R.string.catalog_bundle);
+        /** 받은 묶음이 목록의 그것이 아니다: 해시나, 해시는 맞아도 id·판이 다르다 */
+        MISMATCH(R.string.catalog_mismatch);
 
         private final int text;
         Reason(int text) { this.text = text; }

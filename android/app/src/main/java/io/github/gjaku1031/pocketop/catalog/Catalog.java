@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.catalog;
 import android.util.Log;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.security.SignatureException;
 import java.util.ArrayList;
 import java.util.List;
@@ -183,6 +184,9 @@ public final class Catalog {
         }
         return view = view(community, problem);
     }
+
+    /** 항목의 저장소를 고정한 커밋에서 통째로 묶은 tar.gz (뒷 스레드에서, 부르는 쪽이 닫는다). 확인되지 않은 것이다: 묶음 해시는 푸는 쪽(extension/Offer)이 견준다 */
+    public InputStream archive(ExtensionEntry e) throws IOException { return source.archive(e.repository, e.commit); }
 
     private View view(ExtensionList community, IOException problem) {
         return new View(signed == null ? null : signed.list, signed == null ? 0 : signed.at, community, stored.checkedAt, problem);

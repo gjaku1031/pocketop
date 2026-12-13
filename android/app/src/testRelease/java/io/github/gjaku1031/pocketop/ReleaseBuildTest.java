@@ -18,7 +18,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -39,7 +38,7 @@ class ReleaseBuildTest {
         Extensions extensions = new Extensions(port, notices);
         UnlockSkip skip = UnlockSkip.ofThisBuild();
         skip.set(true);
-        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> extensions.install(FakeExtensionPort.offer(), Set.of(), (other, from) -> null));
+        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> FakeExtensionPort.install(extensions));
         long id = TestNotices.first(notices).id();
         assertEquals(Notices.Allow.UNLOCKING, notices.allow(id, TestNotices.locked(skip)), "허용을 눌러도 잠금 확인을 기다린다");
         assertEquals(1, notices.waiting().size());

@@ -66,31 +66,35 @@ final class Bundle {
         long[] total = {0};
         Files.walkFileTree(root, new SimpleFileVisitor<>() {
             @Override public FileVisitResult preVisitDirectory(Path d, BasicFileAttributes a) throws IOException {
-                if (!d.equals(root)) name(d);
+                if (!d.equals(root)) checkName(root.relativize(d).toString());
                 return FileVisitResult.CONTINUE;
             }
 
             @Override public FileVisitResult visitFile(Path f, BasicFileAttributes a) throws IOException {
-                String rel = name(f);
-                if (!a.isRegularFile()) throw bad(rel + ": 보통 파일이 아님 (링크·장치는 넣을 수 없다)");
+                String rel = checkName(root.relativize(f).toString());
+                if (!a.isRegularFile()) throw notFile(rel);
                 total[0] += a.size();
                 files.put(rel, Files.getPosixFilePermissions(f).contains(PosixFilePermission.OWNER_EXECUTE));
-                if (files.size() > MAX_FILES) throw bad("파일은 " + MAX_FILES + " 개까지");
-                if (total[0] > MAX_BYTES) throw bad("묶음은 " + MAX_BYTES + " 바이트까지 (큰 파일은 assets 로)");
+                if (files.size() > MAX_FILES) throw tooMany();
+                if (total[0] > MAX_BYTES) throw tooBig();
                 return FileVisitResult.CONTINUE;
-            }
-
-            private String name(Path p) throws BadManifestException {
-                String rel = root.relativize(p).toString(), last = p.getFileName().toString();
-                if (!NAME.matcher(last).matches()) throw bad(rel + ": 이름에 쓸 수 있는 글자는 영문·숫자·_ . -");
-                if (rel.equals(ManifestRules.ASSETS)) throw bad("assets/ 는 받은 자산이 놓이는 자리라 묶음에 둘 수 없음");
-                return rel;
             }
         });
         if (!files.containsKey(MANIFEST)) throw bad(MANIFEST + " 이 없음");
         return new Bundle(dir, files);
     }
 
+    /** 묶음 기준 경로로 쓸 수 있나. 압축 파일에 적힌 글도 이것을 지난 뒤에만 경로가 된다: "..", 빈 이름, "/" 로 시작하는 것이 여기서 걸린다. 준 것을 그대로 돌려준다 */
+    static String checkName(String rel) throws BadManifestException {
+        String[] parts = rel.split("/", -1);
+        for (String p : parts) if (!NAME.matcher(p).matches() || p.equals(".") || p.equals("..")) throw bad(rel + ": 이름에 쓸 수 있는 글자는 영문·숫자·_ . -");
+        if (parts[0].equals(ManifestRules.ASSETS)) throw bad("assets 는 받은 자산이 놓이는 자리라 묶음에 둘 수 없음");
+        return rel;
+    }
+
+    static BadManifestException notFile(String rel) { return bad(rel + ": 보통 파일이 아님 (링크·장치는 넣을 수 없다)"); }
+    static BadManifestException tooMany() { return bad("파일은 " + MAX_FILES + " 개까지"); }
+    static BadManifestException tooBig() { return bad("묶음은 " + MAX_BYTES + " 바이트까지 (큰 파일은 assets 로)"); }
     private static BadManifestException bad(String text) { return new BadManifestException("bundle", text); }
 
     byte[] manifest() { return manifest; }

@@ -120,6 +120,7 @@ tools/debug/gui.sh ext 'install /sdcard/Download/hello.tar.gz' --wait 600   # �
 - 앱 쪽의 차례는 `DeckExtension` 태그에 남는다 (`확인을 기다림`, `엔진 install → 0 DONE`). 설치 스크립트의 출력은 게스트의 `~/.local/state/pocketop/ext/<id>/log/` 에 있다.
 - 업데이트: `version` 을 올려 묶은 tar.gz 를 같은 명령으로 넣는다. 파일로 넣은 것은 확인 안 된 확장이라 올릴 때마다 묻는다.
 - 의존이 있으면 그 묶음을 같은 폴더에 `<id>.tar.gz` 로 둔다.
+- tar 의 맨 위에는 폴더가 하나 있어야 한다 (위의 명령이나 `tar -C <묶음> -czf x.tar.gz .`). GitHub 이 저장소를 묶어 주는 꼴과 같고, 푸는 코드도 하나다.
 - 깐 것 보기: `ext 'list'`. 지우기: `ext 'plan example.hello'` 로 함께 지워질 것과 물을 것을 보고 `ext 'remove example.hello'`. `purge` 는 설정과 데이터까지, `keep` 은 바뀐 파일을 되돌리지 않고. 폰 터미널에서 엔진을 바로 부르지 않는다: 그 확장의 서비스가 뜬 채로 지워진다.
 - 저절로 도는 프로그램: `ext 'services'` 가 하나에 한 칸씩 `service:<id>/<이름> RUNNING 1번째` 로 답한다 (`WAITING` 다시 띄우기를 기다림, `ENDED` 끝남, `BROKEN` 거듭 죽어 멈춤). 띄우고 끝난 때와 끝 코드는 `DeckExtRun` 태그에, 프로그램의 출력은 위의 `log/` 에 `service-<이름>.log` 로 남는다.
 - 명령은 `/opt/pocketop/bin/hello-example` 로 부른다.

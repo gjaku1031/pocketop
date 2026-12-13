@@ -196,7 +196,7 @@ DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets
 **확장 설치와 업데이트** (`extension/`, [ADR-0041](adr/0041-extension-model-one-consent-gate.md)): 묶음을 검사하고, 함께 깔 것을 고르고, 사람에게 묻고, 허용받은 것만 엔진에 넘긴다.
 
 ```
-tar.gz ─▶ BundleArchive·Bundle (files/ext-install 에 풀기, 해시) ─▶ ManifestReader (JSON·스키마·규칙) ─▶ Fit
+목록의 항목 ─▶ CatalogOffers ─▶ Offer: BundleArchive·Bundle (files/ext-install 에 풀기, 해시를 목록과 견주기 = 출처) ─▶ ManifestReader (JSON·스키마·규칙) ─▶ Fit
       ─▶ Dependencies (함께 깔거나 올릴 것마다 위를 다시) ─▶ 엔진 check
       ─▶ Consent ─▶ Notices: 폰 모달과 잠금 확인 ─▶ 허용
       ─▶ Services.hold ─▶ 엔진 install --digest ─▶ 놓기 ─▶ EngineText (결과의 글)
@@ -206,7 +206,7 @@ tar.gz ─▶ BundleArchive·Bundle (files/ext-install 에 풀기, 해시) ─�
 - 깔린 확장은 엔진의 기록을 바로 읽어 안다 (`Records`). 쓰는 것은 엔진뿐이다. 제거는 `planRemoval` 로 물을 것을 받아 묻고 `remove` 를 부른다.
 - 확장이 쓴 글을 화면에 낼 때는 `UntrustedText` 를 거친다.
 - 앱의 파일의 자리는 `guest/GuestScripts` 의 표에 적는다. 확장이 그 경로를 선언하지 못하게 하는 목록(`guest-files.list`)이 거기서 나온다. 표 밖에서 게스트에 파일을 쓰면 그 파일은 지켜지지 않는다.
-- 아직 부르는 화면이 없다. 지금은 디버그 명령 `ext` 로 깐다 ([DEBUGGING](DEBUGGING.md#앱-디버그-인텐트)). 의존을 찾는 길(`Extensions.Source`)에 아래의 확장 목록을 잇는 일은 #38 이, 타일과 위젯을 붙이는 일은 #40·#42 가 한다.
+- 아직 부르는 화면이 없다. 지금은 디버그 명령 `ext` 로 깐다 ([DEBUGGING](DEBUGGING.md#앱-디버그-인텐트)). 목록에서 까는 화면(마켓)은 #38, 타일과 위젯을 붙이는 일은 #40·#42 가 잇는다.
 
 **확장의 부탁** (`extension/Asks`, [ADR-0048](adr/0048-extension-asks-caller-from-process.md)): `pocketop-ext` ─ `/run/deck/ext.sock` ─ `AskSocket` ─ `Asks` ─ `Notices`. 누가 불렀는지는 `GuestCaller` 가 프로세스의 조상에서 찾고, 잦기는 `AskLimit` 이 센다.
 
@@ -219,15 +219,15 @@ tar.gz ─▶ BundleArchive·Bundle (files/ext-install 에 풀기, 해시) ─�
 - 우분투의 파일을 통째로 다루는 일을 새로 만들면 `holdAll` 로 감싼다. 서비스는 화면이 없어도 돌아서 `GuestUsers` 로는 내려가지 않는다.
 - 띄우는 것은 엔진의 `run` 이고(`AndroidServicesPort`), 내릴 프로세스는 환경의 `POCKETOP_RUN` 으로 찾는다(`MarkedProcesses`).
 
-**확장 목록** (`catalog/`, [규격](extension-spec.md) 2장, [ADR-0042](adr/0042-extension-index-signed-branch.md)): 마켓이 보일 공식·커뮤니티 목록을 받아 확인하고, 고른 확장의 묶음을 받는다. 게스트에는 아무것도 하지 않는다.
+**확장 목록** (`catalog/`, [규격](extension-spec.md) 2장, [ADR-0042](adr/0042-extension-index-signed-branch.md)): 마켓이 보일 공식·커뮤니티 목록을 받아 확인하고, 항목의 저장소를 받는 길을 준다. 게스트에는 아무것도 하지 않는다.
 
 ```
 main 의 extensions/index.json ─▶ CI (ext-index.yml): manifest 끼우기·서명 ─▶ ext-index 브랜치 ─▶ Catalog ─▶ 캐시 files/catalog/lists
-고른 항목 ─▶ BundleFetch: 고정한 커밋의 tarball ─▶ 묶음 해시가 같으면 files/catalog/bundles/<해시>
+고른 항목 ─▶ Catalog.archive: 고정한 커밋의 tarball ─▶ extension/Offer (풀기와 해시는 설치 쪽이 한다)
 ```
 
 - 확인되지 않은 공식 목록은 쓰지 않는다. 마지막으로 확인된 것을 계속 쓰고 까닭을 `Catalog.View.problem` 에 남긴다.
-- 화면(마켓)과 설치 쪽이 부르는 일은 아직 잇지 않았다 (#38).
+- `extension` 이 여기를 부르고, 여기는 `extension` 을 모른다.
 
 ## 확장으로 나갈 것
 

@@ -4,7 +4,8 @@
  * 우분투 안에서 깔고 올리고 지우는 일은 엔진({@code /usr/local/lib/deck/ext_engine.py})이 한다.
  * <ul>
  * <li>{@link io.github.gjaku1031.pocketop.extension.Extensions}: 깔고 올리고 지우는 차례. 밖에서 부르는 것은 이것과 {@code Services} 둘이다. 폰의 것은 {@link io.github.gjaku1031.pocketop.extension.AndroidExtensionPort}.</li>
- * <li>{@link io.github.gjaku1031.pocketop.extension.BundleArchive} → {@link io.github.gjaku1031.pocketop.extension.Bundle}: 묶음을 풀고 검사하고 해시를 낸다.</li>
+ * <li>{@link io.github.gjaku1031.pocketop.extension.CatalogOffers} → {@link io.github.gjaku1031.pocketop.extension.Offer}: 목록(catalog)에서 고른 것과 그 의존. 받은 것의 해시가 목록과 같을 때만 출처를 준다.</li>
+ * <li>{@link io.github.gjaku1031.pocketop.extension.BundleArchive} → {@link io.github.gjaku1031.pocketop.extension.Bundle}: 묶음을 풀고 검사하고 해시를 낸다. 묶음을 푸는 곳은 여기뿐이다.</li>
  * <li>{@link io.github.gjaku1031.pocketop.extension.ManifestReader}: {@link io.github.gjaku1031.pocketop.extension.StrictJson}
  *     → {@link io.github.gjaku1031.pocketop.extension.ManifestSchema} → {@link io.github.gjaku1031.pocketop.extension.ManifestRules} 의 세 겹 검사.
  *     {@code tools/ci/ext-manifest-check.py} 와 같은 답을 낸다 (같은 예제로 시험한다).</li>

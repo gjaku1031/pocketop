@@ -441,7 +441,7 @@ class ServicesTest {
         port.engine.put("install", install);
         Extensions extensions = new Extensions(port, TestNotices.make());
         Map<String, Object> next = manifest("aa", "1.1.0", List.of("old base"), List.of("once base"));
-        return extensions.install(FakeExtensionPort.offer(next, Origin.OFFICIAL), Set.of(), (id, from) -> null);
+        return extensions.install(FakeExtensionPort.offer(next, FakeExtensionPort.OFFICIAL), Set.of(), (id, from) -> null);
     }
 
     private String record() { return port.guestHome().toPath().resolve(".local/state/pocketop/engine/records/aa.json").toString(); }
@@ -484,7 +484,7 @@ class ServicesTest {
         assertEquals(Set.of("aa"), port.broken);
         phone.take();
         Extensions.Result r = new Extensions(port, TestNotices.make())
-                .install(FakeExtensionPort.offer(manifest("aa", "1.0.0", List.of("run base"), List.of("once base")), Origin.OFFICIAL), Set.of(), (id, from) -> null);
+                .install(FakeExtensionPort.offer(manifest("aa", "1.0.0", List.of("run base"), List.of("once base")), FakeExtensionPort.OFFICIAL), Set.of(), (id, from) -> null);
         assertTrue(r.done(), r.title());
         assertEquals(Set.of(), services.broken());
         assertEquals(List.of("start service:aa/run"), phone.take(), "업데이트처럼 startup 은 다시 돌지 않는다");

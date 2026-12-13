@@ -1049,8 +1049,7 @@
     <string name="catalog_rolled_back">The extension list received is older than the last one, so it wasn’t used</string>
     <string name="catalog_format">This version of Pocketop can’t read the extension list. Update Pocketop</string>
     <string name="catalog_gone">This extension can no longer be downloaded from its repository</string>
-    <string name="catalog_digest">The downloaded extension differs from the one in the list, so it was discarded</string>
-    <string name="catalog_bundle">The downloaded extension isn’t in a form Pocketop can install, so it was discarded</string>
+    <string name="catalog_mismatch">The downloaded extension differs from the one in the list, so it was discarded</string>
 
     <!-- 백업 (guest/Backup*): 진행 줄과 실패 -->
     <string name="backup_busy">Another backup is still running. Call this again when it’s done</string>

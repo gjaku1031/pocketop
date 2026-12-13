@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import io.github.gjaku1031.pocketop.extension.Dependencies.Candidate;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 
+import io.github.gjaku1031.pocketop.catalog.Repository;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -36,17 +38,17 @@ class DependenciesTest {
         return new Candidate(new Manifest(Examples.object("id", id[0], "version", id[1], "depends", depends, "conflicts", conflicts)), from);
     }
 
-    private void listed(String... all) { for (String t : all) listed(t, Origin.OFFICIAL); }
+    private void listed(String... all) { for (String t : all) listed(t, FakeExtensionPort.OFFICIAL); }
     private void listed(String text, Origin from) { Candidate c = candidate(text, from); list.put(c.id(), c); }
 
     private void installed(String... all) { for (String t : all) installedFrom("official", t); }
     private void installedFrom(String origin, String text) {
-        Candidate c = candidate(text, Origin.OFFICIAL);
+        Candidate c = candidate(text, FakeExtensionPort.OFFICIAL);
         installed.put(c.id(), new Records.Entry(c.id(), c.version(), "installed", origin, null, "/opt/x", "base", Depend.of(c.manifest()),
                 Manifest.strings(c.manifest().json(), "conflicts"), List.of()));
     }
 
-    private String plan(String root) throws Exception { return plan(root, Origin.OFFICIAL); }
+    private String plan(String root) throws Exception { return plan(root, FakeExtensionPort.OFFICIAL); }
     private String plan(String root, Origin from) throws Exception {
         List<Candidate> out = Dependencies.resolve(candidate(root, from), optional, installed, (id, asker) -> { asked.add(id); return list.get(id); });
         return String.join(", ", out.stream().map(c -> c.id() + " " + c.version()).toList());
@@ -156,15 +158,15 @@ class DependenciesTest {
         installedFrom(url, "example.a 1.0.0");
         String other = "example.a 이(가) 이미 다른 곳에서 받아 설치돼 있어요. 그것을 먼저 제거해 주세요";
         assertEquals(other, refused("example.a 1.1.0"));
-        assertEquals("example.a 1.1.0", plan("example.a 1.1.0", Origin.repository("Example", "https://github.com/Example/Tiles")));
-        assertEquals("example.a 1.1.0", plan("example.a 1.1.0", Origin.official(url)), "같은 저장소 그대로 공식 목록에 올랐다 (결정 85)");
+        assertEquals("example.a 1.1.0", plan("example.a 1.1.0", FakeExtensionPort.community("https://github.com/Example/Tiles")));
+        assertEquals("example.a 1.1.0", plan("example.a 1.1.0", new Origin(Origin.Kind.OFFICIAL, Repository.of(url))), "같은 저장소 그대로 공식 목록에 올랐다 (결정 85)");
         installedFrom("file", "b 1.0.0");
         listed("b 2.0.0");
         assertEquals("b 이(가) 이미 다른 곳에서 받아 설치돼 있어요. 그것을 먼저 제거해 주세요", refused("a 1.0.0: b ^2.0.0"));
     }
 
     @Test void 확인하지_않은_저장소가_다른_저장소를_끌어오지_못한다() throws Exception {
-        Origin mine = Origin.repository("example", "https://github.com/example/a"), others = Origin.repository("example", "https://github.com/example/b");
+        Origin mine = FakeExtensionPort.community("https://github.com/example/a"), others = FakeExtensionPort.community("https://github.com/example/b");
         listed("example.b 1.0.0", mine);
         assertEquals("example.b 1.0.0, example.a 1.0.0", plan("example.a 1.0.0: example.b *", mine));
         assertThrows(ShownFailure.class, () -> plan("a 1.0.0: example.b *"), "공식 확장은 공식 목록에서만");

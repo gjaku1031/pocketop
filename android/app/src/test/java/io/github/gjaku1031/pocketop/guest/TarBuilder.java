@@ -5,7 +5,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
-/** 시험용 tar 만들기 (ustar). TarReader 가 읽는 종류를 손으로 짓는다 (TarExtract·catalog/BundleFetch 시험도 쓴다) */
+/** 시험용 tar 만들기 (ustar). TarReader 가 읽는 종류를 손으로 짓는다 (TarExtract·extension/BundleArchive 시험도 쓴다) */
 public final class TarBuilder {
     private final ByteArrayOutputStream out = new ByteArrayOutputStream();
 

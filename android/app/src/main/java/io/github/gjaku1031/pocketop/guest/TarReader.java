@@ -9,7 +9,7 @@ import java.util.Map;
 
 /**
  * tar 스트림을 항목 하나씩 읽는다 (ustar, pax 확장 헤더, GNU 긴 이름). 압축은 부르는 쪽이 푼다.
- * 여기는 형식만 안다: 어디에 무엇으로 쓸지는 쓰는 쪽이 정한다 (우분투는 {@link TarExtract}, 확장 묶음은 catalog/BundleFetch).
+ * 여기는 형식만 안다: 어디에 무엇으로 쓸지는 쓰는 쪽이 정한다 (우분투는 {@link TarExtract}, 확장 묶음은 extension/BundleArchive).
  * 헤더의 체크섬이 틀리거나 끝 표시(빈 블록) 없이 끝나면 예외다: 잘린 tar 를 다 읽은 것으로 보지 않는다.
  */
 public final class TarReader {

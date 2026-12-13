@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.catalog.Catalog;
+import io.github.gjaku1031.pocketop.catalog.TestCatalog;
 import io.github.gjaku1031.pocketop.guest.TarBuilder;
 import io.github.gjaku1031.pocketop.notice.DeckRequest;
 import io.github.gjaku1031.pocketop.notice.Notices;
@@ -42,11 +44,11 @@ class ExtensionsTest {
     private CompletableFuture<Extensions.Result> start() { return start(FakeExtensionPort.offer()); }
 
     /** 의존은 list 에서 찾는다 */
-    private CompletableFuture<Extensions.Result> start(Extensions.Offer offer) {
+    private CompletableFuture<Extensions.Result> start(Offer offer) {
         return CompletableFuture.supplyAsync(() -> extensions.install(offer, optional, (id, from) -> list.get(id)));
     }
 
-    private final Map<String, Extensions.Offer> list = new HashMap<>();
+    private final Map<String, Offer> list = new HashMap<>();
     private Set<String> optional = Set.of();
 
     /** 의존을 적은 manifest: "b ^1.0.0" */
@@ -58,7 +60,7 @@ class ExtensionsTest {
         return m;
     }
 
-    private static Extensions.Offer official(Map<String, Object> json) { return FakeExtensionPort.offer(json, Origin.OFFICIAL); }
+    private static Offer official(Map<String, Object> json) { return FakeExtensionPort.offer(json, FakeExtensionPort.OFFICIAL); }
 
     private static Extensions.Result get(CompletableFuture<Extensions.Result> f) throws Exception { return f.get(20, TimeUnit.SECONDS); }
 
@@ -93,6 +95,56 @@ class ExtensionsTest {
         nothingLeft();
     }
 
+    /** 서명된 목록 → 받은 묶음의 해시 → 확인창 → 엔진까지 한 해시로 이어진다 */
+    @Test void 목록에서_고르면_목록의_해시가_엔진까지_간다() throws Exception {
+        Map<String, Object> ssh = manifest("ssh", "1.0.0", "chips ^1.0.0"), chips = manifest("chips", "1.0.0"), note = manifest("alice.note", "1.0.0", "chips ^1.0.0");
+        String home = "https://github.com/example/pocketop", alice = "https://github.com/alice/note", commit = "a".repeat(40);
+        Map<String, Offer.Archive> repositories = new HashMap<>(Map.of("ssh", FakeExtensionPort.archive(ssh), "chips", FakeExtensionPort.archive(chips), "alice.note", FakeExtensionPort.archive(note)));
+        String s = FakeExtensionPort.digest(repositories.get("ssh")), c = FakeExtensionPort.digest(repositories.get("chips")), n = FakeExtensionPort.digest(repositories.get("alice.note"));
+        Catalog.View v = new TestCatalog().official(ssh, home, "", commit, s).official(chips, home, "", commit, c).community(note, alice, "", commit, n).received(dir.resolve("lists").toFile());
+        CatalogOffers.Repositories source = e -> repositories.get(e.id).open();
+
+        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> extensions.install(new CatalogOffers(v, v.official().get(0), source), Set.of()));
+        assertFalse(TestNotices.first(notices).request().body().contains("확인 안 됨"));
+        allow();
+        assertTrue(get(f).done());
+        List<String> args = port.calls.get(1);
+        assertEquals(List.of("--digest", c, "--origin", "official", "--auto"), args.subList(2, 7), "의존이 먼저다");
+        assertEquals(List.of("--digest", s, "--origin", "official"), args.subList(8, 12));
+
+        port.calls.clear();
+        f = CompletableFuture.supplyAsync(() -> extensions.install(new CatalogOffers(v, v.community().get(0), source), Set.of()));
+        assertTrue(TestNotices.first(notices).request().body().contains("확인 안 됨"));
+        allow();
+        assertTrue(get(f).done());
+        assertEquals(List.of("--digest", n, "--origin", alice), port.calls.get(1).subList(8, 12));
+
+        // 저장소가 목록의 것이 아닌 묶음을 준다: 고른 것이든 의존이든 묻지도 않고 엔진에도 닿지 않는다
+        port.calls.clear();
+        repositories.put("chips", FakeExtensionPort.archive(manifest("chips", "1.0.0", "evil *")));
+        f = CompletableFuture.supplyAsync(() -> extensions.install(new CatalogOffers(v, v.official().get(0), source), Set.of()));
+        assertEquals("확장을 설치하지 못했어요: 함께 설치할 chips: 받은 확장이 목록의 것과 달라서 버렸어요", get(f).title());
+        f = CompletableFuture.supplyAsync(() -> extensions.install(new CatalogOffers(v, v.official().get(1), source), Set.of()));
+        assertEquals("확장을 설치하지 못했어요: 받은 확장이 목록의 것과 달라서 버렸어요", get(f).title());
+        assertEquals(List.of(), port.commands());
+        nothingLeft();
+    }
+
+    @Test void 받는_동안_그만두면_그만뒀다고_한다() throws Exception {
+        Offer whole = official(manifest("aa", "1.0.0"));
+        Offer.Archive archive = FakeExtensionPort.archive(manifest("aa", "1.0.0"));
+        CompletableFuture<Extensions.Result> f = start(Offer.file(() -> {
+            assertTrue(extensions.cancel());
+            return archive.open();
+        }));
+        assertEquals("확장을 설치하지 못했어요: 그만뒀어요", get(f).title());
+        assertEquals(List.of(), port.commands());
+        nothingLeft();
+        f = start(whole);
+        allow();
+        assertTrue(get(f).done());
+    }
+
     @Test void 거절하면_깔지_않는다() throws Exception {
         CompletableFuture<Extensions.Result> f = start();
         notices.deny(TestNotices.first(notices).id());
@@ -122,7 +174,7 @@ class ExtensionsTest {
         assertEquals("확장을 설치하지 못했어요: 백업 중이에요. 끝난 뒤에 다시 해 주세요", get(start()).title());
         port.other = null;
         assertEquals("확장을 설치하지 못했어요: 확장에 오류가 있어요",
-                get(start(new Extensions.Offer(FakeExtensionPort.archive(new TarBuilder().file("extension.json", 0644, "{}")), Origin.FILE))).title());
+                get(start(Offer.file(FakeExtensionPort.archive(new TarBuilder().file("x/extension.json", 0644, "{}"))))).title());
         assertEquals(List.of(), port.commands(), "엔진에 닿지 않는다");
         port.engine.put("check", "echo '{\"ok\": false, \"error\": {\"code\": \"already-installed\", \"version\": \"0.9.0\"}, \"notes\": []}'; exit 2");
         assertEquals("확장을 설치하지 못했어요: 이미 설치돼 있어요 (0.9.0)", get(start()).title());
@@ -274,7 +326,7 @@ class ExtensionsTest {
         port.phone.ubuntu = Fit.Ubuntu.BASE;
         list.put("bb", official(desktop));
         assertEquals("확장을 설치하지 못했어요: 함께 설치할 bb: 데스크탑이 필요해요", get(start(official(manifest("aa", "1.0.0", "bb *")))).title());
-        list.put("bb", new Extensions.Offer(FakeExtensionPort.archive(new TarBuilder().file("extension.json", 0644, "{}")), Origin.OFFICIAL));
+        list.put("bb", Offer.file(FakeExtensionPort.archive(new TarBuilder().file("x/extension.json", 0644, "{}"))));
         assertEquals("확장을 설치하지 못했어요: 함께 설치할 bb: 확장에 오류가 있어요", get(start(official(manifest("aa", "1.0.0", "bb *")))).title());
         assertEquals(List.of(), port.commands(), "엔진에 닿지 않는다");
         nothingLeft();

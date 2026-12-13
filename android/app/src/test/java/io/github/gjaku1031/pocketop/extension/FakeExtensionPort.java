@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.extension;
 
+import io.github.gjaku1031.pocketop.catalog.Repository;
+import io.github.gjaku1031.pocketop.catalog.TestCatalog;
 import io.github.gjaku1031.pocketop.guest.TarBuilder;
 
 import org.json.JSONArray;
@@ -48,21 +50,42 @@ public final class FakeExtensionPort implements Extensions.Port {
 
     public List<String> commands() { synchronized (calls) { return calls.stream().map(c -> c.get(0)).toList(); } }
 
+    /** 목록의 출처. 앱에서는 {@link Offer#receive} 만 만들 수 있다 */
+    static final Origin OFFICIAL = new Origin(Origin.Kind.OFFICIAL, Repository.of("https://github.com/example/pocketop"));
+    static Origin community(String url) { return new Origin(Origin.Kind.REPOSITORY, Repository.of(url)); }
+
     /** 규격 1장의 가장 작은 확장을 담은 tar.gz (파일이 manifest 하나뿐이다) */
-    public static Extensions.Archive example() {
-        return archive(new TarBuilder().file("extension.json", 0644, """
+    static Offer.Archive example() {
+        return archive(new TarBuilder().file("top/extension.json", 0644, """
                 {"apiVersion": 1, "id": "example.top", "name": {"en": "Processes", "ko": "프로세스"}, "summary": {"en": "Open htop"},
                  "author": {"name": "Example Author"}, "version": "1.0.0", "license": "MIT", "minAppVersion": "1.0.0",
                  "platforms": ["arm64-v8a"], "needs": {"ubuntu": "base"}, "permissions": {"apt": ["htop"]},
                  "tiles": [{"id": "top", "icon": "nf:f080", "label": {"en": "Processes"}, "action": {"terminal": ["htop"]}}]}"""));
     }
 
-    /** 아무것도 묻지 않는 설치: 의존이 없는 묶음 하나 */
-    public static Extensions.Offer offer() { return new Extensions.Offer(example(), Origin.FILE); }
+    /** 파일로 넣은, 의존이 없는 묶음 하나 */
+    static Offer offer() { return Offer.file(example()); }
 
-    /** 그 manifest 하나만 든 묶음 */
-    static Extensions.Offer offer(Map<String, Object> json, Origin from) {
-        return new Extensions.Offer(archive(new TarBuilder().file("extension.json", 0644, new JSONObject(json).toString())), from);
+    /** 다른 패키지의 시험이 그것을 깐다 */
+    public static Extensions.Result install(Extensions extensions) { return extensions.install(offer(), Set.of(), (id, from) -> null); }
+
+    /** 그 manifest 하나만 든 저장소 */
+    static Offer.Archive archive(Map<String, Object> json) { return archive(new TarBuilder().file("example-tiles-aaaaaaa/extension.json", 0644, new JSONObject(json).toString())); }
+
+    /** 그 manifest 하나만 든 묶음. 목록의 출처면 목록이 그 묶음의 해시를 안다 */
+    static Offer offer(Map<String, Object> json, Origin from) {
+        Offer.Archive archive = archive(json);
+        if (from == Origin.FILE) return Offer.file(archive);
+        try {
+            return Offer.listed(TestCatalog.entry(from.kind() == Origin.Kind.OFFICIAL, json, from.repository().toString(), "", digest(archive)), archive);
+        } catch (JSONException e) { throw new IllegalStateException(e); }
+    }
+
+    /** 저장소의 맨 위가 묶음일 때의 묶음 해시. 셈이 규격대로인지는 BundleTest 와 OfferTest 가 본다 */
+    static String digest(Offer.Archive archive) {
+        try {
+            return Offer.file(archive).receive(Files.createTempDirectory("bundle").toFile(), () -> false).digest();
+        } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
     }
 
     /** 가장 작은 확장의 manifest */
@@ -90,7 +113,7 @@ public final class FakeExtensionPort implements Extensions.Port {
         } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
     }
 
-    static Extensions.Archive archive(TarBuilder tar) {
+    static Offer.Archive archive(TarBuilder tar) {
         ByteArrayOutputStream gz = new ByteArrayOutputStream();
         try (GZIPOutputStream out = new GZIPOutputStream(gz)) { tar.stream().transferTo(out); } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
         return () -> new ByteArrayInputStream(gz.toByteArray());

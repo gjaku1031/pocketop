@@ -9,7 +9,6 @@ import io.github.gjaku1031.pocketop.text.ShownText;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -69,9 +68,7 @@ final class Fit {
     static final ShownText BROKEN = ShownText.of(R.string.ext_fit_broken);
 
     /** 목록 밖의 저장소는 {@code <소유자>.<이름>} 만 쓴다 (규격 3.1): 남의 확장이나 공식 확장인 척하지 못하게 */
-    private static boolean owned(String id, Origin from) {
-        return from.kind() != Origin.Kind.REPOSITORY || id.startsWith(from.owner().toLowerCase(Locale.ROOT) + ".");
-    }
+    private static boolean owned(String id, Origin from) { return from.kind() != Origin.Kind.REPOSITORY || from.repository().mayOwn(id); }
 
     /** 확장이 켜려는 앱 기능. 위젯의 원천은 아니다: 모르는 원천은 "—" 로 보일 뿐이다 (규격 3.6) */
     private static List<String> builtins(Manifest m) {

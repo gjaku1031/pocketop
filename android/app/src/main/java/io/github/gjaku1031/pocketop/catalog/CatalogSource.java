@@ -5,7 +5,7 @@ import java.io.InputStream;
 
 /**
  * 목록과 묶음이 오는 곳. 운영은 {@link GitHubCatalog}, 시험은 가짜. 모두 망을 쓰므로 뒷 스레드에서 부른다.
- * 여기서 온 것은 무엇이든 믿지 않는다: 확인은 {@link Catalog} 와 {@link BundleFetch} 가 한다.
+ * 여기서 온 것은 무엇이든 믿지 않는다: 목록은 {@link Catalog} 가, 묶음은 설치 쪽(extension/Offer)이 확인한다.
  */
 interface CatalogSource {
     /** 지금 올라와 있는 목록의 커밋. 파일 셋을 한 시점의 것으로 받고, 바뀐 것이 없으면 받지 않으려고 먼저 묻는다 */
