@@ -5,7 +5,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 src=$PWD
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+done=
+# 감싸지 않은 명령이 실패하면 set -e 가 말없이 끝낸다. 그때도 어디까지 왔는지와 까닭이 남게
+trap '[ -n "$done" ] || { echo "실패: 도중에 멈춤 (마지막 ok 의 다음)"; log; }; rm -rf "$tmp"' EXIT
 minisign=$(tools/ci/minisign.sh)
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
@@ -17,7 +19,8 @@ HOME_URL=$(sed -n 's/^HOME = "\(.*\)".*/\1/p' tools/ci/ext-index.py)
 bad=0
 ok() { echo "ok: $1"; }
 # 실패하면 도구의 마지막 출력도 남긴다: CI 에서 한 번만 떨어지면 다시 볼 길이 없다 (키는 모두 버릴 것이다)
-fail() { echo "실패: $1"; bad=1; [ ! -s "$tmp/log" ] || sed 's/^/  | /' "$tmp/log"; }
+log() { [ ! -s "$tmp/log" ] || sed 's/^/  | /' "$tmp/log"; }
+fail() { echo "실패: $1"; bad=1; log; }
 check() { local what=$1; shift; if "$@"; then ok "$what"; else fail "$what"; fi; }
 
 # ---------- 저장소: 목록 도구와, 이 저장소에 있는 확장 하나 ----------
@@ -142,7 +145,7 @@ check "때는 옛 키의 서명보다 뒤다" test "$(stamp other)" -gt "$before
 now=$(tip)
 sed -i 's/"sha256":"[0-9a-f]*"/"sha256":"'"$(printf 'e%.0s' {1..64})"'"/' "$INDEX"
 save "틀린 해시"
-if publish other; then fail "묶음 해시가 틀린 목록이면 실패"; else ok "묶음 해시가 틀린 목록이면 실패"; fi
+if publish other; then fail "묶음 해시가 틀린 목록이면 실패"; else check "묶음 해시가 틀린 목록이면 실패하고 까닭을 적는다" said "묶음의 해시"; fi
 check "올리지 않았다" test "$(tip)" = "$now"
 git revert --no-edit HEAD > /dev/null
 git push -q origin main
@@ -255,5 +258,6 @@ check "만든 키로 서명한 목록이 확인된다" test -n "$(comment made)"
 check "비밀값이 로그에 없다" test -z "$(grep -F -f "$backup/pocketop-index.password" -f <(sed -n 2p "$backup/pocketop-index.key") "$tmp/log")"
 
 cd "$src"
+done=1
 [ "$bad" = 0 ] && echo "모두 통과"
 exit "$bad"
