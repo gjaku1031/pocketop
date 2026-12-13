@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -83,9 +84,15 @@ public final class Market {
         final List<String> conflicts;
         /** 앱에 실려 나오는 확장이면 그 기능: 깔기와 지우기가 앱의 스위치다 (ADR-0054). 아니면 null */
         public final AppFeatures.Feature feature;
-        private final Records.Entry record;
+        /** 깔린 것의 출처 ({@link Origin#text}). 깔려 있지 않으면 null */
+        private final String origin;
 
-        private Item(String id, Read shown, boolean official, Records.Entry record, Mark mark, String why, List<Act> acts, ExtensionEntry entry, List<String> conflicts) {
+        /** 깔린 것이나, 깔려 있다가 우분투와 함께 없어진 것 */
+        private Item(String id, Read shown, String origin, String installed, Mark mark, String why, List<Act> acts, ExtensionEntry entry, List<String> conflicts) {
+            this(id, shown, origin.equals(Origin.OFFICIAL_TEXT), origin, installed, mark, why, acts, entry, conflicts);
+        }
+
+        private Item(String id, Read shown, boolean official, String origin, String installed, Mark mark, String why, List<Act> acts, ExtensionEntry entry, List<String> conflicts) {
             this.id = id;
             this.manifest = shown.manifest;
             this.name = shown.name;
@@ -93,8 +100,8 @@ public final class Market {
             this.author = manifest == null ? "" : UntrustedText.name((String) Manifest.map(manifest.json().get("author")).get("name"), "");
             this.icon = manifest != null && manifest.json().get("icon") instanceof String s && s.startsWith("nf:") ? Character.toString(Integer.parseInt(s.substring(3), 16)) : null;
             this.official = official;
-            this.record = record;
-            this.installed = record == null ? null : record.version();
+            this.origin = origin;
+            this.installed = installed;
             this.mark = mark;
             this.why = why;
             this.acts = List.copyOf(acts);
@@ -127,7 +134,7 @@ public final class Market {
             manifest = null;
             conflicts = List.of();
             feature = f;
-            record = null;
+            origin = null;
         }
 
         /** 상세에 보일 판: 깔거나 올리면 될 판이고, 깔린 것뿐이면 그 판 */
@@ -157,6 +164,8 @@ public final class Market {
     private final Fit.Device device;
     private final boolean busy;
     private final Map<String, Records.Entry> records;
+    /** 우분투가 바뀐 뒤 다시 깔지 않았거나 못 깐 것 (규격 5.4). 게스트에 기록이 없는 것도 든다 */
+    private final Map<String, PhoneRecords.Entry> lost = new TreeMap<>();
     /** 깔린 확장의 manifest */
     private final Map<String, Read> placed = new HashMap<>();
     private final Map<Tab, List<Item>> items;
@@ -164,21 +173,24 @@ public final class Market {
     /**
      * 파일과 기기를 읽으므로 뒷 스레드에서.
      *
+     * @param lost 폰의 장부에서 '고장' 인 것
      * @param busy 확장 일이 돌고 있다: 그동안 하다 만 기록은 고장이 아니다
      */
-    Market(Catalog.View view, Extensions.Port port, boolean busy) throws IOException {
+    Market(Catalog.View view, Extensions.Port port, List<PhoneRecords.Entry> lost, boolean busy) throws IOException {
         this.view = view;
         this.port = port;
         this.busy = busy;
         reader = new ManifestReader(port.schema());
         device = port.device();
         records = Records.read(port.guestHome());
+        for (PhoneRecords.Entry e : lost) this.lost.put(e.id(), e);
         for (Records.Entry r : records.values()) placed.put(r.id(), placed(r));
         List<Item> carried = Stream.of(AppFeatures.Feature.values()).map(f -> new Item(f, port.carried(f) ? device.appVersion() : null, users(f))).collect(Collectors.toList());
         // 앱에 실려 나오는 것이 공식 칸의 맨 앞이다. 공식 목록에 같은 id 가 있으면 숨긴다: 그것을 까는 길은 앱의 스위치 하나다
         items = Map.of(Tab.OFFICIAL, Stream.concat(carried.stream(), listed(view.official()).stream().filter(i -> AppFeatures.Feature.of(i.id) == null)).collect(Collectors.toList()),
                 Tab.COMMUNITY, listed(view.community()),
-                Tab.INSTALLED, Stream.concat(carried.stream().filter(i -> i.installed != null), records.values().stream().map(r -> installed(r, entry(r)))).collect(Collectors.toList()));
+                Tab.INSTALLED, Stream.of(carried.stream().filter(i -> i.installed != null), records.values().stream().map(r -> installed(r, entry(r.id(), r.origin()))),
+                        this.lost.values().stream().filter(e -> !records.containsKey(e.id())).map(e -> gone(e, entry(e.id(), e.origin())))).flatMap(s -> s).collect(Collectors.toList()));
     }
 
     /** 그 칸의 확장. 차례는 목록의 차례다 */
@@ -210,7 +222,8 @@ public final class Market {
     private List<Item> listed(List<ExtensionEntry> entries) {
         return entries.stream().map(e -> {
             Records.Entry r = records.get(e.id);
-            return r != null && Origin.continues(e, r.origin()) ? installed(r, e) : missing(e, r);
+            PhoneRecords.Entry l = r == null ? lost.get(e.id) : null;
+            return r != null && Origin.continues(e, r.origin()) ? installed(r, e) : l != null && Origin.continues(e, l.origin()) ? gone(l, e) : missing(e, r);
         }).collect(Collectors.toList());
     }
 
@@ -230,18 +243,29 @@ public final class Market {
             why = Texts.get(R.string.market_conflict, conflicts.stream().map(this::name).collect(Collectors.joining(", ")));
             if (conflicts.size() == 1) acts.add(Act.SWAP);   // 여럿이면 저마다 물을 것이 달라 하나씩 지우게 한다
         }
-        return new Item(e.id, read, e.official, null, Mark.NONE, why, acts, e, conflicts);
+        return new Item(e.id, read, e.official, null, null, Mark.NONE, why, acts, e, conflicts);
+    }
+
+    /**
+     * 우분투와 함께 기록까지 없어졌는데 다시 깔지 않은 것: 지울 것은 폰의 장부뿐이고, 목록에 있으면 목록의 판으로 다시 깐다.
+     *
+     * @param e 그것을 잇는 목록의 항목. 없으면 null
+     */
+    private Item gone(PhoneRecords.Entry l, ExtensionEntry e) {
+        Read next = e == null ? new Read(null, l.id(), null) : read(e);
+        List<Act> acts = new ArrayList<>(List.of(Act.REMOVE));
+        if (e != null && next.why == null && conflicts(next.manifest).isEmpty()) acts.add(0, Act.AGAIN);
+        return new Item(l.id(), next, l.origin(), l.version(), Mark.BROKEN, Texts.get(R.string.market_lost), acts, e, List.of());
     }
 
     /** @param e 그것을 잇는 목록의 항목. 없으면 null */
     private Item installed(Records.Entry r, ExtensionEntry e) {
         Read now = placed.get(r.id());
         Catalog.Standing standing = standing(r);
-        boolean official = r.origin().equals(Origin.OFFICIAL_TEXT);
         List<Act> acts = new ArrayList<>(List.of(Act.REMOVE));
         if (standing.kind == Catalog.Standing.Kind.REMOVED)
-            return new Item(r.id(), now, official, r, Mark.GONE, UntrustedText.prose(local(standing.removed.reason)), acts, null, List.of());
-        boolean half = !r.installed() && !busy, broken = half || port.broken(r.id());
+            return new Item(r.id(), now, r.origin(), r.version(), Mark.GONE, UntrustedText.prose(local(standing.removed.reason)), acts, null, List.of());
+        boolean half = !r.installed() && !busy, gone = lost.containsKey(r.id()), broken = half || gone || port.broken(r.id());
         // 이름이 바뀐 것(next 의 id 가 다름)은 아직 잇지 못한다: 엔진에는 다른 확장이라 올리지 않고 하나 더 깐다
         boolean higher = standing.kind == Catalog.Standing.Kind.UPDATE && standing.next.id.equals(r.id()) && !half;
         boolean same = !half && !higher && e != null && e.version.toString().equals(r.version()), asIs = same && e.sha256.equals(r.digest());
@@ -251,9 +275,9 @@ public final class Market {
         boolean fits = next != null && next.why == null, update = higher && fits;
         if (update) acts.add(0, Act.UPDATE);
         else if (moved && fits || broken && asIs) acts.add(0, Act.AGAIN);
-        String why = half ? Texts.get(R.string.ext_undo_later) : broken ? Texts.get(R.string.market_broken) : now.why != null ? now.why : higher && !update ? Texts.get(R.string.market_update_waits, next.why) : null;
+        String why = half ? Texts.get(R.string.ext_undo_later) : gone ? Texts.get(R.string.market_lost) : broken ? Texts.get(R.string.market_broken) : now.why != null ? now.why : higher && !update ? Texts.get(R.string.market_update_waits, next.why) : null;
         Mark mark = broken ? Mark.BROKEN : now.why != null ? Mark.RESTING : update ? Mark.UPDATE : Mark.INSTALLED;
-        return new Item(r.id(), fits ? next : now, official, r, mark, why, acts, update ? standing.next : e, List.of());
+        return new Item(r.id(), fits ? next : now, r.origin(), r.version(), mark, why, acts, update ? standing.next : e, List.of());
     }
 
     /** 깔린 것과 목록의 사이. 파일로 넣은 것은 어느 목록의 것도 아니다 */
@@ -265,9 +289,9 @@ public final class Market {
     }
 
     /** 깔린 것을 잇는 목록의 항목. 없으면 null */
-    private ExtensionEntry entry(Records.Entry r) {
+    private ExtensionEntry entry(String id, String origin) {
         for (List<ExtensionEntry> list : List.of(view.official(), view.community()))
-            for (ExtensionEntry e : list) if (e.id.equals(r.id()) && Origin.continues(e, r.origin())) return e;
+            for (ExtensionEntry e : list) if (e.id.equals(id) && Origin.continues(e, origin)) return e;
         return null;
     }
 
@@ -358,7 +382,7 @@ public final class Market {
     private boolean listed(String id, ExtensionEntry root) { return root != null && new CatalogOffers(view, root, e -> { throw new IOException("마켓은 받지 않는다"); }).has(id); }
 
     private static String unchecked(Item i) {
-        Repository from = i.entry != null ? i.entry.repository : Repository.of(i.record.origin());
+        Repository from = i.entry != null ? i.entry.repository : Repository.of(i.origin);
         return from == null ? Texts.get(R.string.ext_unchecked_file) : Texts.get(R.string.ext_unchecked, UntrustedText.word(from.owner));
     }
 }

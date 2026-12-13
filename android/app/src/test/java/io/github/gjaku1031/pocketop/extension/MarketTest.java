@@ -29,6 +29,7 @@ class MarketTest {
     private FakeExtensionPort port;
     private final TestCatalog list = new TestCatalog();
     private boolean busy;
+    private List<PhoneRecords.Entry> lost = List.of();
     private int caches;
 
     @BeforeEach void make() { port = new FakeExtensionPort(dir.resolve("phone").toFile()); }
@@ -41,7 +42,7 @@ class MarketTest {
     private Market market() throws Exception {
         Catalog.View v = list.received(dir.resolve("list" + caches++).toFile());
         assertNull(v.problem);
-        return new Market(v, port, busy);
+        return new Market(v, port, lost, busy);
     }
 
     private static void check(Market.Item i, Mark mark, String why, Act... acts) {
@@ -79,6 +80,30 @@ class MarketTest {
         Market.Item i = market().find(Tab.INSTALLED, "game-streaming");
         assertEquals(List.of(), i.acts);
         assertTrue(i.why.contains("couch"), i.why);
+    }
+
+    private static PhoneRecords.Entry lost(String id, String origin) { return new PhoneRecords.Entry(id, "1.0.0", origin, SHA, false, "base", false, true); }
+
+    /** 우분투를 다시 깐 뒤 거절했거나 못 깐 것 (규격 5.4·5.5) */
+    @Test void 다시_깔지_못한_것은_기록이_없어도_고장으로_보이고_다시_깔거나_지운다() throws Exception {
+        official(ext("ssh", "1.2.0"));
+        lost = List.of(lost("alice.note", ALICE), lost("ssh", "official"));
+        Market m = market();
+        check(m.find(Tab.OFFICIAL, "ssh"), Mark.BROKEN, "우분투가 바뀐 뒤 다시 설치되지 않았어요", Act.AGAIN, Act.REMOVE);
+        check(m.find(Tab.INSTALLED, "ssh"), Mark.BROKEN, "우분투가 바뀐 뒤 다시 설치되지 않았어요", Act.AGAIN, Act.REMOVE);
+        check(m.find(Tab.INSTALLED, "alice.note"), Mark.BROKEN, "우분투가 바뀐 뒤 다시 설치되지 않았어요", Act.REMOVE);
+        assertFalse(m.find(Tab.INSTALLED, "alice.note").official);
+        assertNotNull(m.detail(m.find(Tab.INSTALLED, "alice.note")).warning(), "확인 안 됨 은 그대로 말한다");
+        assertEquals(List.of(), m.updates());
+    }
+
+    @Test void 홈에_기록이_남은_것도_다시_깔지_못했으면_고장이다() throws Exception {
+        official(ext("ssh", "1.0.0"));
+        port.installed(ext("ssh", "1.0.0"), "official");
+        lost = List.of(lost("ssh", "official"));
+        Market m = market();
+        assertEquals(1, m.items(Tab.INSTALLED).size());
+        assertEquals(Mark.BROKEN, m.find(Tab.INSTALLED, "ssh").mark);
     }
 
     @Test void 높은_판이_오르면_업데이트고_낮은_판은_아니다() throws Exception {

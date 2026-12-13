@@ -470,7 +470,9 @@ public final class Extensions {
     }
 
     /** 이 목록과 지금 깔린 것을 견준 것. 파일을 읽으므로 메인 스레드에서 부르지 않는다 */
-    public Market market(Catalog.View view) throws IOException { return new Market(view, port, busy()); }
+    public Market market(Catalog.View view) throws IOException { 
+        return new Market(view, port, phone.read().values().stream().filter(PhoneRecords.Entry::broken).collect(Collectors.toList()), busy());
+    }
 
     /** 개발자 옵션에서 넣은 주소의 저장소에 어떤 확장이 있나 (결정 92). 깔지는 않는다: 깔 때 {@link #install} 이 다시 받아 처음부터 본다 */
     RepositoryLook look(Catalog from, Repository r, BooleanSupplier stopped) throws IOException {
@@ -598,7 +600,7 @@ public final class Extensions {
     /** 우분투와 함께 기록까지 없어진 확장: 지울 것은 폰의 장부뿐이다 */
     private boolean onlyOnPhone(String id) { return phone.read().containsKey(id) && !Records.read(port.guestHome()).containsKey(id); }
 
-    /** 우분투가 바뀐 뒤 다시 깔지 않았거나 못 깐 확장: id → 판 (규격 5.5 의 '고장'). 게스트에 기록이 없는 것도 든다 */
+    /** 우분투가 바뀐 뒤 다시 깔지 않았거나 못 깐 확장: id → 판 (규격 5.5 의 '고장'). 게스트에 기록이 없는 것도 든다. 마켓은 {@link #market} 이 같은 것을 준다 */
     public Map<String, String> broken() {
         return phone.read().values().stream().filter(PhoneRecords.Entry::broken).collect(Collectors.toMap(PhoneRecords.Entry::id, PhoneRecords.Entry::version));
     }

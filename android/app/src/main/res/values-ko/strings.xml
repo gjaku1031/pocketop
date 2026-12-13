@@ -1623,6 +1623,7 @@
     <string name="market_conflict">%1$s 와(과) 함께 쓸 수 없어요</string>
     <string name="market_update_waits">새 판은 아직 설치할 수 없어요: %1$s</string>
     <string name="market_broken">이 확장의 프로그램이 거듭 꺼져서 멈췄어요</string>
+    <string name="market_lost">우분투가 바뀐 뒤 다시 설치되지 않았어요</string>
     <string name="market_gone">목록에서 내려간 확장이에요. 제거하는 것이 좋아요. 까닭: %1$s</string>
     <string name="market_author">제작자: %1$s</string>
     <string name="market_version">판: %1$s</string>
