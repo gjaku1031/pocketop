@@ -12,7 +12,9 @@
   그리고 extensions/schema/examples 와 extensions/examples 의 manifest 가 적은 이름마다 빈 패키지 하나
 
 모든 시험의 끝은 같다: 패키지 집합과 파일(경로·내용)이 시험 전과 같은가.
+떨어진 시험이 남긴 것은 치우고 다음 시험으로 간다 (EngineBase.clean): 하나가 떨어져 뒤의 시험이 줄줄이 떨어지면 까닭을 찾기 어렵다.
 """
+import contextlib
 import glob
 import hashlib
 import json
@@ -24,6 +26,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 import unittest
 
 sys.dont_write_bytecode = True
@@ -38,6 +41,8 @@ CONFIG = HOME + "/.config/pocketop"
 # 견주지 않는 곳: 가짜 파일 시스템, apt·dpkg 의 장부와 캐시, 시험 자료, 엔진의 장부
 SKIP = ("/proc", "/sys", "/dev", "/run", "/tmp", "/var/cache", "/var/log", "/var/lib/apt", "/var/lib/dpkg", "/etc/ld.so.cache",
         REPO, DEBS, STATE + "/engine", HOME + "/.cache")
+# 떨어진 시험을 치울 때 내용까지 되돌리는 곳. 그 밖의 파일은 패키지의 것이라 apt 가 되돌린다
+KEPT = (HOME, "/etc", "/opt", "/usr/local", "/var/lib/deck")
 SHELLS = (CONFIG, CONFIG + "/ext", STATE, STATE + "/ext", HOME + "/.config", HOME + "/.local", HOME + "/.local/state")
 
 
@@ -139,6 +144,28 @@ def snapshot():
     return pkgs, files
 
 
+def descendants():
+    """이 시험이 띄운 프로세스와 그 자손"""
+    kids = {}
+    for stat in glob.glob("/proc/[0-9]*/stat"):
+        with contextlib.suppress(OSError):   # 그 사이 끝난 것
+            pid, rest = read(stat).split(" ", 1)
+            kids.setdefault(int(rest.rsplit(")", 1)[1].split()[1]), []).append(int(pid))
+    found, stack = [], [os.getpid()]
+    while stack:
+        new = kids.get(stack.pop(), [])
+        found += new
+        stack += new
+    return found
+
+
+def remove(path):
+    if os.path.isdir(path) and not os.path.islink(path):
+        shutil.rmtree(path)
+    elif os.path.lexists(path):
+        os.unlink(path)
+
+
 def like_the_phone():
     """앱이 띄운 프로세스는 이 넷이 막힌 채 뜨고 자식도 그것을 물려받는다 (#114, 폰에서 잰 SigBlk 5204). 막힌 신호는 처리기를 달아도 오지 않는다"""
     signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGPIPE, signal.SIGUSR1, signal.SIGQUIT})
@@ -203,15 +230,84 @@ class EngineBase(unittest.TestCase):
             sys.exit("버리는 컨테이너 안에서 root 로만 돈다. tools/rootfs/ext-engine-test.sh 로 부른다")
         make_repo()
         os.makedirs(HOME + "/.config", exist_ok=True)
-        sh("apt-get install -y pkt-user pkt-up=9999:1.0 pkt-conf")
-        with open("/etc/pkt-conf.conf", "w") as f:
-            f.write("mine\n")
-        sh("apt-get remove -y pkt-conf")   # 설정만 남긴다 (rc)
+        cls.first_packages()
         for path, text in ((HOME + "/.bashrc", "# bashrc\nalias ll='ls -l'\n"), (HOME + "/.config/plasmarc", "[Theme]\nname=default\n")):
             with open(path, "w") as f:
                 f.write(text)
         engine("recover", check=0)   # 엔진이 이 우분투에 남기는 표시까지 처음 모습에 든다
         cls.base = snapshot()
+        cls.kept = {}
+        for p, was in cls.base[1].items():
+            if was != "dir" and not was.startswith("link:") and p.startswith(tuple(d + "/" for d in KEPT)):
+                with open(p, "rb") as f:
+                    cls.kept[p] = (os.stat(p).st_mode & 0o7777, f.read())
+        cls.books = tempfile.mkdtemp(prefix="books-") + "/engine"   # 엔진의 장부. snapshot 이 견주지 않는 곳이라 따로 둔다
+        shutil.copytree(STATE + "/engine", cls.books, symlinks=True)
+
+    @staticmethod
+    def first_packages():
+        """사람이 깐 패키지 둘과, 설정만 남은 것 하나 (rc)"""
+        sh("apt-get install -y --allow-downgrades --reinstall pkt-user pkt-up=9999:1.0 pkt-conf")
+        with open("/etc/pkt-conf.conf", "w") as f:
+            f.write("mine\n")
+        sh("apt-get remove -y pkt-conf")
+
+    # ----- 떨어진 시험 치우기 -----
+    def run(self, result=None):
+        tmp, bad = set(os.listdir("/tmp")), len(result.failures) + len(result.errors)
+        super().run(result)
+        if len(result.failures) + len(result.errors) > bad:
+            self.clean(tmp)
+        return result
+
+    @contextlib.contextmanager
+    def cleaned(self):
+        """저마다 처음 모습에서 시작하는 subTest 들: 하나가 떨어져도 다음 것은 제 까닭으로만 떨어진다"""
+        tmp = set(os.listdir("/tmp"))
+        try:
+            yield
+        except Exception:
+            self.clean(tmp)
+            raise
+
+    def clean(self, tmp):
+        """처음 모습으로 되돌린다. 떨어진 까닭이 엔진일 수 있어 엔진을 부르지 않는다. tmp: 시험 전에 /tmp 에 있던 이름"""
+        try:
+            for pid in descendants():
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(pid, signal.SIGKILL)
+            sh("dpkg --configure -a", check=False)
+            new = sorted({line.split()[0] for line in snapshot()[0] if line} - {line.split()[0] for line in self.base[0] if line})
+            if new:
+                sh(["dpkg", "--purge", "--force-all", *new], check=False)
+            self.first_files()   # apt 의 설정이 먼저 제 모습이어야 한다
+            self.first_packages()
+            self.first_files()
+            remove(STATE + "/engine")
+            shutil.copytree(self.books, STATE + "/engine", symlinks=True)
+            for name in set(os.listdir("/tmp")) - tmp:
+                remove("/tmp/" + name)
+            self.same("(떨어진 시험을 치운 뒤)")
+        except Exception:   # 치우지 못해도 시험은 잇는다. 뒤의 시험이 이것 때문에 떨어질 수 있음을 남긴다
+            print("\n떨어진 시험을 다 치우지 못함. 아래의 실패는 이것 때문일 수 있다:\n" + traceback.format_exc(), file=sys.stderr)
+
+    def first_files(self):
+        base, now = self.base[1], snapshot()[1]
+        for p in sorted(now):
+            if now[p] != base.get(p) and (p not in base or p in self.kept or "dir" in (now[p], base[p]) or now[p].startswith("link:")):
+                remove(p)
+        for p in sorted(base):   # 폴더가 그 안의 것보다 먼저다
+            if os.path.lexists(p):
+                continue
+            if base[p] == "dir":
+                os.makedirs(p)
+            elif base[p].startswith("link:"):
+                os.symlink(base[p][5:], p)
+            elif p in self.kept:
+                os.makedirs(os.path.dirname(p), exist_ok=True)   # SHELLS 의 폴더는 base 에 없다
+                with open(p, "wb") as f:
+                    f.write(self.kept[p][1])
+                os.chmod(p, self.kept[p][0])
 
     def same(self, why=""):
         pkgs, files = snapshot()
@@ -254,7 +350,7 @@ class EngineTest(EngineBase):
     def test_examples(self):
         for path in sorted(glob.glob(EXAMPLES + "/*/extension.json")):
             m = load(path)
-            with self.subTest(example=m["id"]):
+            with self.subTest(example=m["id"]), self.cleaned():
                 perms = m.get("permissions", {})
                 lines = ["apt-get install -y %s >/dev/null" % n for n in perms.get("scriptPackages", [])]
                 for f in perms.get("files", []):
@@ -296,13 +392,32 @@ class EngineTest(EngineBase):
                     shutil.rmtree(CONFIG + "/ext/" + m["id"], ignore_errors=True)
                 self.same(m["id"])
 
+    def test_clean_after_a_failure(self):
+        """떨어진 시험이 남길 만한 것을 한꺼번에 남기고 치운다: 깔다 만 패키지, 올라간 판, 깨진 장부, 바뀌고 지워진 파일, 잠금을 쥔 프로세스"""
+        tmp = set(os.listdir("/tmp"))
+        engine("install", bundle("t-left", files=[{"path": "/etc/pkt-left.conf"}], scripts={"install": "echo x > /etc/pkt-left.conf"},
+                                 permissions={"apt": ["pkt-app"]}, cmds=["pkt-left"]), check=0)
+        sh("apt-get install -y pkt-need pkt-bad", check=False)
+        self.assertEqual((False, "9999:2.0"), (self.installed("pkt-bad"), self.status("pkt-up").split()[-1]))
+        sh("apt-get purge -y pkt-conf; echo '{' > %s/engine/commit.json; echo x > %s/.bashrc; rm -r %s/.config /usr/share/pkt-user/marker" % (STATE, HOME, HOME))
+        os.rename("/opt/pocketop/bin", "/opt/pocketop/moved")
+        os.symlink("/nowhere", "/opt/pocketop/bin")
+        lock = subprocess.Popen([sys.executable, "-c", "import fcntl, time\nf = open('/var/lib/dpkg/lock-frontend', 'w'); fcntl.lockf(f, fcntl.LOCK_EX); print(flush=True); time.sleep(600)"],
+                                stdout=subprocess.PIPE, start_new_session=True)
+        lock.stdout.readline()
+        self.clean(tmp)
+        self.same()
+        self.assertEqual((-signal.SIGKILL, "9999:1.0"), (lock.wait(), self.status("pkt-up").split()[-1]))
+        lock.stdout.close()
+        self.assertEqual(tmp, set(os.listdir("/tmp")))
+
     def test_installable_examples(self):
         """깔 수 있는 예제 확장과 우리 확장: 제 스크립트 그대로 깔고, 내놓은 명령을 사람의 셸에서 부르고, 지운다"""
         paths = sorted(glob.glob(INSTALLABLE + "/*/extension.json") + glob.glob(os.path.dirname(INSTALLABLE) + "/*/extension.json"))
         self.assertTrue(paths)
         for path in paths:
             m, b = load(path), os.path.dirname(path)
-            with self.subTest(example=m["id"]):
+            with self.subTest(example=m["id"]), self.cleaned():
                 want = sh([sys.executable, os.path.join(REPO, "tools/ci/ext-manifest-check.py"), "--digest", b]).strip()
                 engine("check", b, check=0)
                 if m["id"] == "ssh":
