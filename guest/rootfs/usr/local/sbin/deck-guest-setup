@@ -52,6 +52,10 @@ mkdir -p "$home"
 for f in /etc/skel/.bashrc /etc/skel/.profile /etc/skel/.bash_logout; do
   [ -e "$home/${f##*/}" ] || cp "$f" "$home/"
 done
+# 켜 둔 셸이 폰의 시간대를 따르게 (#61). 홈의 파일이 아니라 대화형 bash 가 모두 읽는 자리에 (#144). 예전 홈은 ~/.bashrc 의 Deck 블록도 읽는다: 두 번 읽어도 같다.
+# 환경 변수 PS0 으로 주면 안 된다: 로그인 셸에서 systemd 가 PS0 에 제 함수를 덧붙이고, 안에서 연 셸은 그 함수 없이 PS0 만 물려받아 명령마다 오류를 낸다
+tz=/usr/local/lib/deck/timezone.sh
+grep -qsF "$tz" /etc/bash.bashrc || printf '\n%s\n%s\n' '# Pocketop: open shells follow the phone time zone' "[ -r $tz ] && . $tz" >> /etc/bash.bashrc
 apt-get clean
 mkdir -p /var/lib/deck
 cp /usr/local/share/deck/guest-rev /var/lib/deck/guest-rev

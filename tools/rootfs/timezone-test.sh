@@ -1,6 +1,7 @@
 #!/bin/bash
 # 우분투와 데스크탑의 시계가 폰의 시간대를 따르는지 (#61). 폰 없이 1초.
-#  1. 켜 둔 셸: guest/assets/linux/deck-timezone 을 읽은 대화형 bash 안에서 시간대 파일을 바꾸고 바로 다음 `date` 를 본다 (bash 5.3 이상만)
+#  1. 켜 둔 셸: guest/assets/linux/deck-timezone 을 읽은 대화형 bash 안에서 시간대 파일을 바꾸고 바로 다음 `date` 를 본다 (bash 5.3 이상만).
+#     새 홈은 deck-guest-setup 이 /etc/bash.bashrc 에 넣는 줄로, 예전 홈은 ~/.bashrc 의 블록까지 겹쳐서도
 #  2. 데스크탑 위젯의 시계: main.qml 의 clock() 을 node 로 돌린다 (여름 시간이 바뀌는 분 포함)
 # usage: tools/rootfs/timezone-test.sh   하나라도 틀리면 1
 set -uo pipefail
@@ -28,6 +29,26 @@ if [ "$(bash -c 'echo $((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))')" -ge 503 
   rm "$f"
   eq "파일이 없으면 받은 대로" "20:10" "$(shell TZ=Asia/Seoul DECK_TZ=Asia/Seoul -- "$when")"
   eq "사용자의 PS0 을 지우지 않는다" "yes" "$(shell PS0=mine -- "[[ \$PS0 == *mine ]] && echo yes" | sed 's/mine//g')"
+
+  # 새 홈: 준비 스크립트의 그 줄을 빈 bash.bashrc 에 두 번 돌리고, 그 파일만 읽은 셸에서 본다
+  # shellcheck disable=SC2016  # 스크립트의 글자 그대로 찾는다
+  sed -n '/^tz=/p;/^grep -qsF "$tz"/p' "$root/guest/rootfs/usr/local/sbin/deck-guest-setup" |
+    sed "s|/etc/bash.bashrc|$t/bashrc|g; s|/usr/local/lib/deck/timezone.sh|$root/guest/assets/linux/deck-timezone|" > "$t/setup"
+  # shellcheck disable=SC2016  # 우분투의 /etc/bash.bashrc 첫 줄 그대로
+  echo '[ -z "${PS1-}" ] && return' > "$t/bashrc"; bash "$t/setup"; bash "$t/setup"
+  eq "준비 스크립트를 다시 돌려도 줄은 하나" 1 "$(grep -c '^\[ -r ' "$t/bashrc")"
+  # new <줄…>: 새 홈의 셸에 줄을 하나씩 친다. 오류 줄이 있으면 그것도
+  new() {
+    printf '%s\n' "$@" | env -u PS0 TZ=Asia/Seoul DECK_TZ=Asia/Seoul DECK_TIMEZONE_FILE="$f" bash --noprofile --rcfile "$t/bashrc" -i 2> "$t/err" | paste -sd' ' -
+    grep -E 'not found|No such file|bad substitution' "$t/err"
+  }
+  echo Asia/Seoul > "$f"
+  eq "새 홈: 바로 다음 명령부터 따라가고 되돌아온다" "20:10 06:10 20:10" "$(new "$when" "echo America/New_York > $f" "$when" "echo Asia/Seoul > $f" "$when")"
+  eq "예전 홈: 블록이 한 번 더 읽어도 같다" "20:10 06:10" "$(new ". $root/guest/assets/linux/deck-timezone" "$when" "echo America/New_York > $f" "$when")"
+  echo Asia/Seoul > "$f"
+  # shellcheck disable=SC2016  # 안쪽 셸이 푼다
+  eq "새 홈: 앞 명령의 결과(\$?·\$_·PIPESTATUS)를 건드리지 않는다" "1 a 1 0" "$(new false 'echo $?' 'true a' 'echo $_' 'false | true' 'echo ${PIPESTATUS[@]}')"
+  eq "새 홈: PS0 을 자식에게 넘기지 않는다 (함수 없는 셸에서 명령마다 오류)" 0 "$(new "env | grep -c ^PS0=")"
 else
   echo "건너뜀: 켜 둔 셸 (bash 5.3 이 없음, 우분투 26.04 의 것이 5.3)"
 fi
