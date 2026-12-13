@@ -1113,7 +1113,7 @@ class MoonlightStreamTest {
 
     // ================= 와이파이 쉼 (#305) =================
     @Test
-    void 와이파이_쉼을_보면_머리줄_글을_켜고_마지막으로_본_뒤_5분에_끈다() {
+    void 와이파이_쉼을_보면_머리줄_글을_켜고_마지막으로_본_뒤_1분에_끈다() {
         int[] changes = {0};
         stream.setListener(() -> changes[0]++);
         streaming();
@@ -1122,11 +1122,11 @@ class MoonlightStreamTest {
         engine.events.wifiNap();
         assertTrue(stream.wifiNapping());
         assertEquals(1, changes[0], "켤 때 듣는 쪽(폰 머리줄)을 부른다");
-        engine.run(60_000);
+        engine.run(10_000);
         engine.events.wifiNap();   // 쉼이 이어져 10초마다 다시 온다: 이미 켜져 있으니 부르지 않는다
         assertEquals(1, changes[0]);
-        engine.run(WifiNap.SHOW_MS - 1_000);
-        assertTrue(stream.wifiNapping(), "처음 본 뒤 5분이 지났어도 마지막으로 본 뒤로는 아직");
+        engine.run(59_000);
+        assertTrue(stream.wifiNapping(), "처음 본 뒤 1분이 지났어도 마지막으로 본 뒤로는 아직");
         assertEquals(1, changes[0], "처음 걸어 둔 끄기는 아직 보이므로 부르지 않는다");
         engine.run(2_000);
         assertFalse(stream.wifiNapping());
@@ -1138,7 +1138,7 @@ class MoonlightStreamTest {
         streaming();
         engine.events.wifiNap();
         stream.disconnect();
-        assertTrue(stream.wifiNapping(), "끊김이 잦아 사용자가 끊은 뒤에도 까닭이 보인다");
+        assertTrue(stream.wifiNapping(), "끊김이 잦아 사용자가 끊은 뒤에도 할 일이 보인다");
         engine.run(WifiNap.SHOW_MS + 1_000);
         assertFalse(stream.wifiNapping());
     }
@@ -1187,7 +1187,9 @@ class MoonlightStreamTest {
         engine.events.vpnLoss();
         assertTrue(stream.vpnLosing());
         assertEquals(1, changes[0]);
-        engine.run(WifiNap.SHOW_MS + 1_000);
+        engine.run(5 * 60_000 - 1_000);
+        assertTrue(stream.vpnLosing(), "연결마다 한 번만 알리므로 와이파이 쉼의 1분보다 길다");
+        engine.run(2_000);
         assertFalse(stream.vpnLosing());
         assertEquals(2, changes[0], "끌 때도 폰 머리줄을 부른다");
         MoonlightStream.Events old = engine.events;

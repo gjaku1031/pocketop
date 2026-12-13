@@ -105,13 +105,17 @@ class WifiNapTest {
         assertNull(w.see(new ArrayList<>()));
     }
 
-    @Test void 머리줄은_마지막으로_본_뒤_5분() {
-        WifiNap.Notice n = new WifiNap.Notice();
+    @Test void 머리줄은_마지막으로_본_뒤_1분() {
+        assertEquals(60_000, WifiNap.SHOW_MS);
+        WifiNap.Notice n = new WifiNap.Notice(WifiNap.SHOW_MS);
         assertFalse(n.showing(0));
         long t = 1_000_000_000L;
         n.seen(t);
         assertTrue(n.showing(t));
-        assertTrue(n.showing(t + WifiNap.SHOW_MS - 1));
-        assertFalse(n.showing(t + WifiNap.SHOW_MS));
+        assertTrue(n.showing(t + 59_999));
+        assertFalse(n.showing(t + 60_000));
+        n.seen(t + 50_000);
+        assertTrue(n.showing(t + 109_999), "그사이 또 봤으면 그때부터 1분");
+        assertFalse(n.showing(t + 110_000));
     }
 }

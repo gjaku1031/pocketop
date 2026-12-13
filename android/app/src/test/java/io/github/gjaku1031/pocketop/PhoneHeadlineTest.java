@@ -19,7 +19,7 @@ import java.util.List;
 /** 폰 홈 머리줄 상태 글 고르기 (#303): 사람이 알아야 하는 상태만, 급한 것부터 */
 class PhoneHeadlineTest {
     private static final String CLAUDE_WAITING = "Claude 가 입력을 기다려요", KEYBOARD_OFF = "키보드 잡기 꺼짐",
-            WIFI_NAP = "LTE 때문에 와이파이가 쉬어요 — 모바일 데이터 끄기", VPN_LOSS = "VPN 을 지나 영상이 끊겨요 — VPN 앱에서 집 주소 빼기·우회 허용", WIRELESS_OFF = "무선 디버깅 꺼짐 — 켜고 다시 꽂으면 120Hz";
+            WIFI_NAP = "와이파이가 잠깐씩 멈춰요 — 모바일 데이터를 꺼 보세요", VPN_LOSS = "VPN 을 지나 영상이 끊겨요 — VPN 앱에서 집 주소 빼기·우회 허용", WIRELESS_OFF = "무선 디버깅 꺼짐 — 켜고 다시 꽂으면 120Hz";
 
     /** 잠깐 알림·알릴 것 없을 때 글이 없는 머리줄 module */
     private final PhoneHeadline head = new PhoneHeadline(() -> 0, (ms, r) -> { });
@@ -96,9 +96,9 @@ class PhoneHeadlineTest {
     }
 
     @Test void 와이파이_쉼은_키보드_잡기_다음() {
-        // #305: 사용자 12-06 의 글을 한 줄에 들게 줄인 것. 지금 보는 영상이 끊기는 까닭이라 우분투·기준 화면보다 앞
-        assertEquals("LTE 때문에 와이파이가 쉬어요 — 모바일 데이터 끄기", head.text(quiet().wifiNap(true, true)));
-        assertEquals("LTE 때문에 와이파이가 쉬어요 — 공유기 5GHz 채널 바꾸기", head.text(quiet().wifiNap(true, false)), "이미 꺼 둔 모바일 데이터를 끄라고 하지 않는다 (#65)");
+        // #305: 지금 보는 영상이 끊기는 까닭이라 우분투·기준 화면보다 앞. 글은 증상과 해 볼 일만 (사용자 12-13)
+        assertEquals("와이파이가 잠깐씩 멈춰요 — 모바일 데이터를 꺼 보세요", head.text(quiet().wifiNap(true, true)));
+        assertEquals("와이파이가 잠깐씩 멈춰요 — 공유기의 5GHz 채널을 바꿔 보세요", head.text(quiet().wifiNap(true, false)), "이미 꺼 둔 모바일 데이터를 끄라고 하지 않는다 (#65)");
         assertNull(head.text(quiet().wifiNap(false, true)));
         List<String> ls = lines(new State(true, Guest.MISSING, PacesetterStatus.APPLIED, false).wifiNap(true, true).keyboardOff(true));
         assertEquals(List.of(CLAUDE_WAITING, KEYBOARD_OFF, WIFI_NAP, "우분투 없음 — 설정 > 우분투에서 설치"), ls,

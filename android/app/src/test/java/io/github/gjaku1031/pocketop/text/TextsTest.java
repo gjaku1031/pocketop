@@ -51,6 +51,12 @@ class TextsTest {
         TestTexts.all("en").forEach((name, s) -> assertFalse(s.matches("(?s).*[ㄱ-ㅎㅏ-ㅣ가-힣].*"), name + ": " + s));
     }
 
+    /** 앱은 통신 방식을 재지 않고, 5G 를 쓰는 사람에게도 맞지 않는 말이다. 화면에는 '모바일 통신'·'모바일 데이터' 로 쓴다 */
+    @Test void 화면의_글에_LTE_가_없다() {
+        for (String language : new String[]{"en", "ko"})
+            TestTexts.all(language).forEach((name, s) -> assertFalse(s.matches("(?s).*(?<![A-Za-z])LTE(?![A-Za-z]).*"), language + " " + name + ": " + s));
+    }
+
     private static List<String> slots(String s) {
         List<String> out = new ArrayList<>();
         Matcher m = Pattern.compile("%\\d+\\$[,.\\d]*[a-z]").matcher(s);

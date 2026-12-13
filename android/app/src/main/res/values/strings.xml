@@ -30,8 +30,8 @@
     <!-- 머리줄의 알릴 것 (PhoneHeadline) -->
     <string name="headline_claude_waiting">Claude is waiting for input</string>
     <string name="headline_keyboard_off">Keyboard capture off</string>
-    <string name="headline_wifi_nap">LTE is making Wi-Fi nap — turn off mobile data</string>
-    <string name="headline_wifi_nap_data_off">LTE is making Wi-Fi nap — change the router’s 5 GHz channel</string>
+    <string name="headline_wifi_nap">Wi-Fi keeps pausing — try turning off mobile data</string>
+    <string name="headline_wifi_nap_data_off">Wi-Fi keeps pausing — try changing the router’s 5 GHz channel</string>
     <string name="headline_vpn_loss">The VPN is making the stream stutter — exclude home addresses or allow bypass in the VPN app</string>
     <string name="headline_wireless_off">Wireless debugging off — turn it on and replug for 120Hz</string>
     <string name="headline_guest_missing">No Ubuntu — install it in Settings > Ubuntu</string>

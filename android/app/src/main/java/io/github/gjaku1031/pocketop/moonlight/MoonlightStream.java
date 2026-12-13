@@ -245,9 +245,9 @@ public final class MoonlightStream {
     /** PC 세션을 다시 띄울지의 기억과 판정 (#270·#389·#406). 여기서는 답대로 실행만 한다 ({@link #act}) */
     private final RelaunchDecision decision;
     /** 와이파이 쉼을 머리줄에 띄울지 (#305). 연결이 바뀌어도 잊지 않는다 ({@link WifiNap.Notice}) */
-    private final WifiNap.Notice nap = new WifiNap.Notice();
-    /** VPN 탓 손실을 머리줄에 띄울지 (#64). 와이파이 쉼과 같은 동안 둔다 */
-    private final WifiNap.Notice vpn = new WifiNap.Notice();
+    private final WifiNap.Notice nap = new WifiNap.Notice(WifiNap.SHOW_MS);
+    /** VPN 탓 손실을 머리줄에 띄울지 (#64) */
+    private final WifiNap.Notice vpn = new WifiNap.Notice(VpnLoss.SHOW_MS);
     /** 지금 붙었거나 붙는 중인 PC */
     private StreamPc pc;
     /** 페어링·연결을 새로 시작하거나 버릴 때마다 올린다. 옛 콜백은 번호가 달라 버려진다 */
@@ -309,7 +309,7 @@ public final class MoonlightStream {
     /** 와이파이 쉼 글의 할 일: 모바일 데이터가 켜져 있었으면 true (끄기), 아니면 false (공유기 채널 바꾸기) */
     public boolean napMobileData() { return nap.mobileData(); }
 
-    /** 폰 머리줄에 VPN 탓 손실 글을 띄운다 (#64): 알린 지 {@value WifiNap#SHOW_MS}ms 안. 나머지는 {@link #wifiNapping} 과 같다 */
+    /** 폰 머리줄에 VPN 탓 손실 글을 띄운다 (#64): 알린 지 {@value VpnLoss#SHOW_MS}ms 안. 나머지는 {@link #wifiNapping} 과 같다 */
     public boolean vpnLosing() { return vpn.showing(engine.elapsedMs()); }
 
     /** 폰 덱 타일의 작은 글씨 */
@@ -734,7 +734,7 @@ public final class MoonlightStream {
             case "vpnloss": {
                 if (a.length > 1 && a[1].equals("seen")) vpnSeen();
                 else if (a.length > 1) return "쓰는 법: vpnloss [seen]";
-                return "VPN 탓 손실 머리줄 글: " + (vpnLosing() ? "떠 있음 (" + WifiNap.SHOW_MS / 60_000 + "분 안에 봄)" : "없음");
+                return "VPN 탓 손실 머리줄 글: " + (vpnLosing() ? "떠 있음 (" + VpnLoss.SHOW_MS / 60_000 + "분 안에 봄)" : "없음");
             }
             default: return "모르는 명령: " + a[0] + " (pair·connect·address·disconnect·quit·status·stats·frames·set·monitor·input·pccursor·pccheck·wifinap·vpnloss)";
         }
@@ -879,10 +879,10 @@ public final class MoonlightStream {
         if (!was) changed();
     }
 
-    /** VPN 탓 손실을 머리줄에 띄우고 {@value WifiNap#SHOW_MS}ms 뒤에 끈다 (#64) */
+    /** VPN 탓 손실을 머리줄에 띄우고 {@value VpnLoss#SHOW_MS}ms 뒤에 끈다 (#64) */
     private void vpnSeen() {
         vpn.seen(engine.elapsedMs());
-        engine.later(WifiNap.SHOW_MS, () -> { if (!vpnLosing()) changed(); });
+        engine.later(VpnLoss.SHOW_MS, () -> { if (!vpnLosing()) changed(); });
         changed();
     }
 

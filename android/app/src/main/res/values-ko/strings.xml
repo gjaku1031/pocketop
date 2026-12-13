@@ -30,8 +30,8 @@
     <!-- 머리줄의 알릴 것 (PhoneHeadline) -->
     <string name="headline_claude_waiting">Claude 가 입력을 기다려요</string>
     <string name="headline_keyboard_off">키보드 잡기 꺼짐</string>
-    <string name="headline_wifi_nap">LTE 때문에 와이파이가 쉬어요 — 모바일 데이터 끄기</string>
-    <string name="headline_wifi_nap_data_off">LTE 때문에 와이파이가 쉬어요 — 공유기 5GHz 채널 바꾸기</string>
+    <string name="headline_wifi_nap">와이파이가 잠깐씩 멈춰요 — 모바일 데이터를 꺼 보세요</string>
+    <string name="headline_wifi_nap_data_off">와이파이가 잠깐씩 멈춰요 — 공유기의 5GHz 채널을 바꿔 보세요</string>
     <string name="headline_vpn_loss">VPN 을 지나 영상이 끊겨요 — VPN 앱에서 집 주소 빼기·우회 허용</string>
     <string name="headline_wireless_off">무선 디버깅 꺼짐 — 켜고 다시 꽂으면 120Hz</string>
     <string name="headline_guest_missing">우분투 없음 — 설정 > 우분투에서 설치</string>

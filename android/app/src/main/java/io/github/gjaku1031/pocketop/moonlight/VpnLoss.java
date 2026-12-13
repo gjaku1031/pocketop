@@ -15,6 +15,8 @@ final class VpnLoss {
     private VpnLoss() { }
 
     static final int WINDOW_MINUTES = 15, LOSSES = 3;
+    /** 머리줄 글을 두는 시간 (ms). 연결마다 한 번만 알리므로, 영상을 보다 폰을 볼 때 아직 남아 있을 만큼 */
+    static final long SHOW_MS = 5 * 60_000;
 
     /** 연결 하나를 보는 눈 (통계 스레드만 쓴다). 10초마다 부른다 */
     static final class Watch {

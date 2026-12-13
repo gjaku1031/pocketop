@@ -15,6 +15,7 @@ import java.util.Locale;
  * ({@link #holes}, 받음 구멍)가 {@value #BEAT_MIN_MS}~{@value #BEAT_MAX_MS}ms 간격으로 {@value #RUN}번 이상 잇달아 온다
  * ({@link #napRun}). 펌웨어의 2000TU(2.048초) 타이머로 보이는 박자다 (F-36: 12-02 ping 실측 간격 2.05~2.29초, 멈춤 0.22~0.31초).
  * 글의 할 일은 모바일 데이터가 켜져 있으면 그것을 끄기, 꺼져 있으면 공유기 채널 바꾸기다 (#65: 꺼 두어도 통화·문자로 LTE 가 붙을 때 쉰다).
+ * 여기서 보는 것은 멈춤의 박자뿐이고 그 순간의 까닭은 재지 않는다. 그래서 화면의 글은 증상과 해 볼 일만 말하고 LTE 탓이라고 하지 않는다.
  * <ul>
  * <li>PC 도 쉰 자리(멈춘 화면·드문 갱신: PC 간격이 받음 간격의 절반을 넘음)는 구멍이 아니다.
  * <li>한 번뿐인 멈춤(남의 앱의 훑기 1.6초, 망 혼잡)은 박자가 없어 알리지 않는다.
@@ -43,10 +44,10 @@ final class WifiNap {
     /** 10초마다 보는 최근 프레임의 길이 (초): 박자 넷(6초 남짓)을 품고, 68초 칸 전부를 복사하지 않게 ({@link FrameTrace#netHoles}) */
     static final int WINDOW_SECONDS = 15;
     /**
-     * 마지막으로 본 뒤 머리줄 글을 두는 시간 (ms). LTE 묶음은 3~10분에 한 번 붙는다 (F-36): 영상을 보다 끊김을 느끼고 폰을 볼 때
-     * 아직 남아 있을 만큼. 모바일 데이터를 끄면 그만큼 뒤에 사라진다
+     * 마지막으로 본 뒤 머리줄 글을 두는 시간 (ms). 멈춤이 그쳤는데 글이 남아 있으면 지금도 멈추는 것으로 읽힌다 (사용자 12-13).
+     * 10초마다 보므로 마지막 멈춤부터는 길어야 1분 10초다
      */
-    static final long SHOW_MS = 5 * 60_000;
+    static final long SHOW_MS = 60_000;
 
     // ================= 받음 구멍 =================
     /** 받음 구멍 하나: 앞 프레임을 받은 시각과 다음 프레임까지 빈 길이 */
@@ -145,16 +146,23 @@ final class WifiNap {
     }
 
     // ================= 메인 스레드: 머리줄 =================
-    /** 머리줄에 글을 둘지 (메인 스레드). 연결이 바뀌거나 끊겨도 잊지 않는다: 끊김이 잦아 사용자가 끊은 뒤에도 까닭이 보이게 */
+    /**
+     * 머리줄에 글을 둘지 (메인 스레드). 연결이 바뀌거나 끊겨도 잊지 않는다: 끊김이 잦아 사용자가 끊은 뒤에도 할 일이 보이게.
+     * VPN 탓 손실({@link VpnLoss})도 이것을 쓴다
+     */
     static final class Notice {
+        private final long showMs;
         private long seenMs;
         private boolean seen;
         /** 마지막으로 봤을 때 모바일 데이터가 켜져 있었다 */
         private boolean mobileData;
 
+        /** @param showMs 마지막으로 본 뒤 글을 두는 시간 (ms) */
+        Notice(long showMs) { this.showMs = showMs; }
+
         /**
          * 와이파이 쉼을 봤다. nowMs 는 깊은 잠에도 흐르는 시계 ({@link MoonlightStream.Engine#elapsedMs}, 운영 SystemClock.elapsedRealtime):
-         * 폰이 잠든 동안 멈추는 시계면 깨어난 뒤에도 5분이 남는다
+         * 폰이 잠든 동안 멈추는 시계면 깨어난 뒤에도 글이 남는다
          */
         void seen(long nowMs) {
             seen = true;
@@ -168,7 +176,7 @@ final class WifiNap {
 
         boolean mobileData() { return mobileData; }
 
-        /** 머리줄에 글을 둔다: 마지막으로 본 지 {@link #SHOW_MS} 안 */
-        boolean showing(long nowMs) { return seen && nowMs - seenMs < SHOW_MS; }
+        /** 머리줄에 글을 둔다: 마지막으로 본 지 showMs 안 */
+        boolean showing(long nowMs) { return seen && nowMs - seenMs < showMs; }
     }
 }

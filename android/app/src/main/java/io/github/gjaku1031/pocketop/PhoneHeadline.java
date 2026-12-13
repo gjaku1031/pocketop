@@ -335,7 +335,7 @@ final class PhoneHeadline {
 
     /**
      * 카메라·마이크 밖의 알림 글들 (급한 차례). 키보드 잡기 꺼짐(#391)과 와이파이 쉼(#305)은 폰 머리줄에만: 모니터에는 띄우지 않는다 (사용자 12-06).
-     * 와이파이 쉼은 마지막으로 본 뒤 5분 남고 ({@code moonlight.WifiNap.SHOW_MS}), 글은 머리줄 한 줄에 들게 줄인 것이다 (#416 리뷰)
+     * 와이파이 쉼은 마지막으로 본 뒤 1분 남는다 ({@code moonlight.WifiNap.SHOW_MS})
      */
     private static List<String> others(State s) {
         List<String> out = new ArrayList<>();
