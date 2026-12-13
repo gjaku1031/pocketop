@@ -26,12 +26,12 @@ final class MarketWords {
         });
     }
 
-    /** 깔린 확장의 상태. 깔려 있지 않으면 null */
-    static String mark(Market.Item i) {
-        return switch (i.mark) {
+    /** 깔린 확장의 짧은 상태. 판 번호는 상세에 있다. 깔려 있지 않으면 null */
+    static String mark(Market.Mark m) {
+        return switch (m) {
             case NONE -> null;
-            case INSTALLED -> Texts.get(R.string.market_mark_installed, i.installed);
-            case UPDATE -> Texts.get(R.string.market_mark_update, i.installed, i.version());
+            case INSTALLED -> Texts.get(R.string.market_mark_installed);
+            case UPDATE -> Texts.get(R.string.market_mark_update);
             case RESTING -> Texts.get(R.string.market_mark_resting);
             case BROKEN -> Texts.get(R.string.market_mark_broken);
             case GONE -> Texts.get(R.string.market_mark_gone);

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import io.github.gjaku1031.pocketop.extension.Extensions.Stage;
 import io.github.gjaku1031.pocketop.extension.Market.Act;
+import io.github.gjaku1031.pocketop.extension.Market.Mark;
 import io.github.gjaku1031.pocketop.extension.MarketDesk;
 
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,13 @@ class MarketWordsTest {
         assertEquals("ssh · 설치하는 중", MarketWords.job(new MarketDesk.Job(Act.AGAIN, "ssh", 1, 1, Stage.WORKING)));
         assertEquals("ssh · 제거하는 중", MarketWords.job(new MarketDesk.Job(Act.REMOVE, "ssh", 1, 1, Stage.WORKING)));
         assertEquals("ssh (2/3) · 업데이트하는 중", MarketWords.job(new MarketDesk.Job(Act.UPDATE, "ssh", 2, 3, Stage.WORKING)));
+    }
+
+    @Test void 목록의_상태는_판_번호_없이_짧다() {
+        assertNull(MarketWords.mark(Mark.NONE));
+        assertEquals("설치됨", MarketWords.mark(Mark.INSTALLED));
+        assertEquals("업데이트 있음", MarketWords.mark(Mark.UPDATE));
+        assertEquals("고장", MarketWords.mark(Mark.BROKEN));
     }
 
     @Test void 홈_타일은_내려간_확장을_업데이트보다_먼저_알린다() {

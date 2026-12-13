@@ -70,6 +70,8 @@ final class PhoneWidgets {
     /** 배치 화면: 놓인 것이나 값이 바뀔 때마다 부른다 */
     private Runnable onChange = () -> { };
     private Runnable beforeOff = () -> { };
+    /** 지금 페이지가 화면 너비를 다 쓴다 (마켓, #170) */
+    private boolean wholeWidth;
     private final Consumer<ExtensionPress> onTap;
     private final Declared extensions;
     /** 확장 목록을 읽은 스레드에서 온다 */
@@ -152,6 +154,18 @@ final class PhoneWidgets {
         SettingEffects.of(act).changed(DeckSettings.SIDE_COLUMN);
     }
 
+    /**
+     * 이 페이지가 보이는 동안 오른쪽 칸을 비켜 준다 (#170): 칸을 껐을 때와 같은 모습이고, 머리줄에 작은 시계와 배터리가 나온다.
+     * 설정과 배치는 건드리지 않는다: 위젯 배치 화면과 타일의 자리는 그대로다
+     */
+    void wholeWidth(boolean on) {
+        if (on == wholeWidth) return;
+        wholeWidth = on;
+        arrange();
+    }
+
+    private boolean sideShown() { return act.settings.sideColumn() && !wholeWidth; }
+
     void turn(String id, boolean on) { place(act.settings.widgets().with(all()).turn(id, on)); }
 
     /** @param dir -1 앞으로, 1 뒤로 */
@@ -160,11 +174,14 @@ final class PhoneWidgets {
     /** 멈춘 위젯을 한 번 더 돌린다 */
     void retry(String id) { if (!engine.retry(id)) bar().retry(id); }
 
+    /** 배치에 놓을 수 있는 위젯 모두. 잠깐 비켜 준 것({@link #wholeWidth})은 배치와 상관없다 */
+    private List<Widget> all() { return all(act.settings.sideColumn()); }
+
     /** 그릴 수 있는 위젯 모두 */
-    private List<Widget> all() {
+    private List<Widget> all(boolean column) {
         List<Widget> more = new ArrayList<>(declared);
         if (trial != null) more.add(trial);
-        List<Widget> all = BuiltinWidgets.offered(act.settings.sideColumn(), more);
+        List<Widget> all = BuiltinWidgets.offered(column, more);
         all.removeIf(w -> !WidgetRows.fits(w));
         return all;
     }
@@ -186,8 +203,8 @@ final class PhoneWidgets {
     // ================= 놓기 =================
     private void arrange() {
         WidgetLayout layout = act.settings.widgets();
-        List<Widget> all = all();
-        side.setVisibility(act.settings.sideColumn() ? View.VISIBLE : View.GONE);
+        List<Widget> all = all(sideShown());
+        side.setVisibility(sideShown() ? View.VISIBLE : View.GONE);
         List<Widget> right = layout.shown(Widget.Slot.DECK_SIDE, all), head = layout.shown(Widget.Slot.DECK_TOP, all);
         List<Widget> now = new ArrayList<>(right);
         now.addAll(head);
@@ -320,7 +337,7 @@ final class PhoneWidgets {
                 break;
             default: return "쓰는 법: " + USAGE;
         }
-        return "우분투 " + (guestUp() ? "켜짐" : "꺼짐") + ", 오른쪽 칸 " + (act.settings.sideColumn() ? "보임" : "꺼짐") + " — " + engine.shown().stream()
+        return "우분투 " + (guestUp() ? "켜짐" : "꺼짐") + ", 오른쪽 칸 " + (sideShown() ? "보임" : act.settings.sideColumn() ? "비켜 줌" : "꺼짐") + " — " + engine.shown().stream()
                 .map(s -> s.widget().id() + " " + s.widget().shape() + " '" + s.value().text() + "'" + (s.stopped() ? " 멈춤(" + s.why() + ")" : "")).collect(Collectors.joining(" | "));
     }
 

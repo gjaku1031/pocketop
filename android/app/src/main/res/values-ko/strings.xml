@@ -436,6 +436,7 @@
 
     <!-- 문라이트 명령의 설명과 답 (mcp/MoonlightCommands, DeckMcp) -->
     <string name="feature_streaming">게임 스트리밍 (Moonlight 호환)</string>
+    <string name="feature_streaming_summary">PC 화면을 모니터로</string>
     <string name="feature_streaming_about">Sunshine 이나 Apollo 가 도는 PC 의 화면을 모니터로 스트리밍해요. Moonlight 와 Artemis 를 바탕으로 만들었고, Pocketop 에 들어 있어요.</string>
     <string name="feature_streaming_needs">PC 에 Apollo 가 필요해요</string>
     <string name="feature_streaming_data">게임 스트리밍의 PC 목록·페어링 키·화질·기록</string>
@@ -1742,8 +1743,8 @@
     <string name="market_community_note">누구나 올릴 수 있는 목록이에요. Pocketop 이 살펴보지 않았어요.</string>
     <string name="market_pick">목록에서 확장을 골라 주세요</string>
     <string name="market_update_all">모두 업데이트 (%1$d)</string>
-    <string name="market_mark_installed">설치됨 %1$s</string>
-    <string name="market_mark_update">● 업데이트 %1$s → %2$s</string>
+    <string name="market_mark_installed">설치됨</string>
+    <string name="market_mark_update">업데이트 있음</string>
     <string name="market_mark_resting">쉬는 중</string>
     <string name="market_mark_broken">고장</string>
     <string name="market_mark_gone">목록에서 내려감</string>

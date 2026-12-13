@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop;
 import android.content.Context;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -26,7 +27,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 마켓 페이지의 뷰 (#38): 위에 칸, 왼쪽에 목록, 오른쪽에 고른 확장. 무엇을 보이고 무엇을 누를 수 있는지는 {@link Market} 이, 누른 뒤의 일은 {@link MarketDesk} 가 정한다.
+ * 마켓 페이지의 뷰 (#38): 위에 칸, 왼쪽에 목록, 오른쪽에 고른 확장. 목록의 칸은 이름·상태·소개 한 줄뿐이고 제작자와 판과 긴 설명은 고른 뒤에 보인다 (#170).
+ * 무엇을 보이고 무엇을 누를 수 있는지는 {@link Market} 이, 누른 뒤의 일은 {@link MarketDesk} 가 정한다.
  * 허용을 묻는 창은 여기에 없다: 폰 모달이 이 페이지 위에 뜬다 ({@link Extensions}).
  * 모양은 설정 화면의 것을 같이 쓴다 ({@link SettingsView}).
  */
@@ -190,6 +192,28 @@ final class MarketPage {
         for (Market.Item i : items) list.addView(row(i), SettingsView.gap(c));
     }
 
+    /** 이름과 그 뒤의 상태. 나란히 놓을 너비가 없으면 (큰 글자, 긴 이름) 상태를 아랫줄로 내린다: 어느 쪽도 자르지 않는다 */
+    private static final class NameLine extends LinearLayout {
+        NameLine(Context c) { super(c); }
+
+        /** @param gap 앞의 것과의 사이. 아랫줄로 내려가면 쓰지 않는다 */
+        void add(TextView mark, int gap) {
+            getChildAt(getChildCount() - 1).setPadding(0, 0, gap, 0);
+            addView(mark);
+        }
+
+        @Override protected void onMeasure(int width, int height) {
+            int want = 0, any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            for (int i = 0; i < getChildCount(); i++) {
+                getChildAt(i).measure(any, any);
+                want += getChildAt(i).getMeasuredWidth();
+            }
+            boolean fits = MeasureSpec.getMode(width) == MeasureSpec.UNSPECIFIED || want <= MeasureSpec.getSize(width);
+            setOrientation(fits ? HORIZONTAL : VERTICAL);
+            super.onMeasure(width, height);
+        }
+    }
+
     private View row(Market.Item i) {
         boolean grey = i.acts.isEmpty() && i.installed == null;   // 깔 수 없다: 회색에 까닭 한 줄 (규격 3.2)
         LinearLayout row = new LinearLayout(c);
@@ -199,13 +223,19 @@ final class MarketPage {
         icon.setPadding(0, 0, dp(12), 0);
         row.addView(icon);
         LinearLayout texts = SettingsView.column(c);
-        texts.addView(text(i.name, 16, grey ? TileGrid.SUB : TileGrid.TEXT, true));
-        if (!i.summary.isEmpty()) texts.addView(text(i.summary, 13, TileGrid.SUB, false));
-        if (!i.author.isEmpty()) texts.addView(text(Texts.get(R.string.market_author, i.author), 12, TileGrid.SUB, false));
-        if (!i.official) texts.addView(text(Texts.get(R.string.market_mark_unchecked), 12, TileGrid.BAD, true));
-        String mark = MarketWords.mark(i);
-        if (mark != null) texts.addView(text(mark, 13, color(i.mark), true));
-        if (i.why != null && i.mark != Market.Mark.GONE) texts.addView(text(i.why, 12, TileGrid.WARN, false));
+        NameLine name = new NameLine(c);
+        name.addView(text(i.name, 16, grey ? TileGrid.SUB : TileGrid.TEXT, true));
+        if (!i.official) name.add(text(Texts.get(R.string.market_mark_unchecked), 13, TileGrid.BAD, true), dp(8));
+        String mark = MarketWords.mark(i.mark);
+        if (mark != null) name.add(text(mark, 13, color(i.mark), true), dp(8));
+        texts.addView(name);
+        String about = grey && i.why != null ? i.why : i.summary;
+        if (!about.isEmpty()) {
+            TextView line = text(about, 13, grey ? TileGrid.WARN : TileGrid.SUB, false);
+            line.setSingleLine();
+            line.setEllipsize(TextUtils.TruncateAt.END);   // 나머지는 누르면 상세에 있다
+            texts.addView(line);
+        }
         row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         SettingsView.press(c, row, i.id.equals(picked) ? TileGrid.PRESSED : TileGrid.TILE, () -> pick(i.id));
         return row;
@@ -249,6 +279,7 @@ final class MarketPage {
         LinearLayout acts = new LinearLayout(c);
         for (Market.Act a : i.acts) acts.addView(act(MarketWords.act(a), a == Market.Act.REMOVE ? TileGrid.BAD : TileGrid.ON, () -> press(a, d)), side(acts.getChildCount() > 0));
         detail.addView(acts, SettingsView.gap(c));
+        if (!d.description().isEmpty()) add(d.description(), 14, TileGrid.TEXT, false);
         List<SettingsPage.Row> rows = i.installed == null ? List.of() : SettingsExtensions.of(i.id, settings);
         if (!rows.isEmpty()) {
             add(Texts.get(R.string.home_settings), 14, TileGrid.SUB, true);
@@ -256,7 +287,6 @@ final class MarketPage {
             detail.addView(settingRows.view);
         }
         for (String f : d.facts()) add(f, 13, TileGrid.SUB, false);
-        if (!d.description().isEmpty()) add(d.description(), 14, TileGrid.TEXT, false);
         if (d.groups().isEmpty()) return;
         add(Texts.get(R.string.market_declared), 13, TileGrid.SUB, false);
         for (DeckRequest.Group g : d.groups()) {

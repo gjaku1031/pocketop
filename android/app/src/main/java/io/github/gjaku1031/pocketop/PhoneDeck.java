@@ -41,7 +41,7 @@ import java.util.function.UnaryOperator;
  * 사람이 알아야 하는 상태는 머리줄 오른쪽 글({@link PhoneHeadline})로 알리고, 알릴 것이 없으면 머리줄은 비어 있다 (#464).
  * 모니터 정보는 설정의 모니터 묶음(#134), 모니터 상태 글('외부 모니터 없음' 등)은 모니터 상태 창 (#464).
  * 모든 페이지에서 왼쪽 2/3 만 바뀌고, 오른쪽 1/3 은 위젯 칸({@link PhoneWidgets}, #42)으로 고정
- * (#32, #72, #283, ADR-0002. #464 에서 절반으로 넓혔다가 빈 곳이 많아 #477 에서 1/3 로 되돌림). 칸을 끄면 왼쪽이 화면 전체를 쓴다 (#140).
+ * (#32, #72, #283, ADR-0002. #464 에서 절반으로 넓혔다가 빈 곳이 많아 #477 에서 1/3 로 되돌림). 칸을 끄면 왼쪽이 화면 전체를 쓴다 (#140). 마켓은 칸을 켰어도 전체를 쓴다 (#170).
  */
 class PhoneDeck implements TileGrid.Listener {
     final DeckActivity act;
@@ -389,6 +389,7 @@ class PhoneDeck implements TileGrid.Listener {
     /** @param anew 새로 연다. 아니면 보던 것을 잇는다 ({@link #succeed}) */
     private void show(Page p, boolean anew) {
         tiles.go(p);
+        widgets.wholeWidth(p == Page.MARKET);   // 목록과 상세가 나란히 선다 (#170)
         home.setVisibility(p == Page.HOME ? View.VISIBLE : View.GONE);
         desktop.setVisibility(p == Page.DESKTOP ? View.VISIBLE : View.GONE);
         mic.setVisibility(p == Page.MIC ? View.VISIBLE : View.GONE);

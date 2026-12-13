@@ -24,17 +24,20 @@ import java.util.stream.Stream;
 public final class AppFeatures {
     public enum Feature {
         /** PC 화면을 모니터로 ({@code moonlight} 패키지) */
-        GAME_STREAMING("game-streaming", "\uf11b", R.string.feature_streaming, R.string.feature_streaming_about, R.string.feature_streaming_needs, R.string.feature_streaming_data);
+        GAME_STREAMING("game-streaming", "\uf11b", R.string.feature_streaming, R.string.feature_streaming_summary, R.string.feature_streaming_about, R.string.feature_streaming_needs, R.string.feature_streaming_data);
 
         /** manifest 의 {@code builtin} 에 적는 이름. 앱에 실려 나오는 확장의 id 도 이것이다 */
         public final String id;
         /** 앱의 아이콘 글꼴의 글자 */
         final String icon;
-        @StringRes private final int title, about, needs, data;
+        @StringRes private final int title, summary, about, needs, data;
 
-        Feature(String id, String icon, @StringRes int title, @StringRes int about, @StringRes int needs, @StringRes int data) { this.id = id; this.icon = icon; this.title = title; this.about = about; this.needs = needs; this.data = data; }
+        Feature(String id, String icon, @StringRes int title, @StringRes int summary, @StringRes int about, @StringRes int needs, @StringRes int data) { this.id = id; this.icon = icon; this.title = title; this.summary = summary; this.about = about; this.needs = needs; this.data = data; }
 
         public String title() { return Texts.get(title); }
+        /** 목록의 한 줄 */
+        public String summary() { return Texts.get(summary); }
+        /** 상세의 설명 */
         public String about() { return Texts.get(about); }
         /** 앱과 폰 말고 필요한 것 */
         public String needs() { return Texts.get(needs); }

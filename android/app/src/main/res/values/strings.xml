@@ -436,6 +436,7 @@
 
     <!-- 문라이트 명령의 설명과 답 (mcp/MoonlightCommands, DeckMcp) -->
     <string name="feature_streaming">Game streaming (Moonlight compatible)</string>
+    <string name="feature_streaming_summary">Stream your PC to the monitor</string>
     <string name="feature_streaming_about">Streams a PC running Sunshine or Apollo to the monitor. Built on Moonlight and Artemis, and included in Pocketop.</string>
     <string name="feature_streaming_needs">Apollo on your PC</string>
     <string name="feature_streaming_data">game streaming PCs, pairing keys, quality settings and logs</string>
@@ -1742,8 +1743,8 @@
     <string name="market_community_note">Anyone can be listed here. Pocketop has not checked these.</string>
     <string name="market_pick">Pick an extension from the list</string>
     <string name="market_update_all">Update all (%1$d)</string>
-    <string name="market_mark_installed">Installed %1$s</string>
-    <string name="market_mark_update">● Update %1$s → %2$s</string>
+    <string name="market_mark_installed">Installed</string>
+    <string name="market_mark_update">Update available</string>
     <string name="market_mark_resting">Paused</string>
     <string name="market_mark_broken">Broken</string>
     <string name="market_mark_gone">Withdrawn</string>

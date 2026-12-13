@@ -570,7 +570,7 @@ public class GuideActivity extends Activity {
 
     /** 권하는 확장 하나: 고르는 단추, 한 줄 설명, 깔 수 없으면 까닭 */
     private void offer(Market.Item i, boolean free) {
-        String name = i.installed == null ? i.name : i.name + " · " + Texts.get(R.string.market_mark_installed, i.installed);
+        String name = i.installed == null ? i.name : i.name + " · " + Texts.get(R.string.market_mark_installed);
         pick(name, picks.on(i), free && ExtensionPicks.can(i) ? () -> { picks.press(i); draw(); } : null);
         if (!i.summary.isEmpty()) para(i.summary);
         if (i.installed == null && i.why != null) para(i.why);

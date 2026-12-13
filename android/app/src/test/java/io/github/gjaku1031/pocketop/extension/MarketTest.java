@@ -309,6 +309,16 @@ class MarketTest {
         assertTrue(market.detail(i).warning().startsWith("확인 안 됨"));
     }
 
+    @Test void 앱에_든_기능은_목록에_한_줄만_보이고_판과_설명은_상세에_있다() throws Exception {
+        port.carried = true;
+        Market m = market();
+        Market.Item i = m.find(Tab.INSTALLED, "game-streaming");
+        assertEquals("PC 화면을 모니터로", i.summary);
+        Market.Detail d = m.detail(i);
+        assertTrue(d.description().contains("Moonlight"), "바탕으로 한 것의 이름은 상세에 남는다 (결정 74)");
+        assertTrue(d.facts().contains("판: " + i.installed + " (설치됨)"), d.facts().toString());
+    }
+
     @Test void 예제_확장의_상세에는_확인창과_같은_줄이_보인다() throws Exception {
         Map<String, Object> ssh = Examples.one("ssh");
         official(ssh);
