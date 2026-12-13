@@ -1,5 +1,5 @@
 #!/bin/bash
-# 확장 엔진 시험 (#33, #36, #35, #43): 버리는 우분투 26.04 컨테이너에서 진짜 apt·dpkg 로 깔고 올리고 지워 본다 (같은 폴더의 ext_engine_*test.py, 15분쯤).
+# 확장 엔진 시험 (#33, #36, #35, #43): 버리는 우분투 26.04 컨테이너에서 진짜 apt·dpkg 로 깔고 올리고 지워 본다 (같은 폴더의 ext_engine_*test.py, 15분쯤). wine·kakaotalk 확장의 스크립트 시험(ext_wine_test.py)도 같이 돈다.
 # 컨테이너는 사용자 네임스페이스 + chroot 다 (sudo·Docker 없이, tools/guest-bin/cross-run.sh). 게스트처럼 계정이 root 하나뿐이다.
 # 사용자 네임스페이스를 막아 둔 기계에서는 docker 로 돈다. 아키텍처는 이 기계의 것이다 (aarch64 면 게스트와 같은 arm64, CI 의 x64 runner 면 amd64).
 # 처음 한 번은 우분투 base 를 받아 python3 을 깐다 (~/.cache/pocketop-ext-test/<이 파일의 해시>/, 150 MB, 1분쯤). 시험 자체는 네트워크를 쓰지 않는다.
@@ -7,7 +7,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
 # PATH 는 앱이 게스트의 명령에 주는 것과 같다 (LinuxRuntime.PATH). 정하지 않으면 docker 와 cross-run.sh 가 저마다 다른 것을 준다: 뒤의 것에는 /usr/local/bin 이 없다
-run=(env PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin PYTHONPATH=/repo/tools/rootfs PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v "$@" ext_engine_test ext_engine_update_test ext_engine_fresh_test ext_engine_theme_test)
+run=(env PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin PYTHONPATH=/repo/tools/rootfs PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v "$@" ext_engine_test ext_engine_update_test ext_engine_fresh_test ext_engine_theme_test ext_wine_test)
 if ! unshare --user --map-root-user true 2> /dev/null; then
   command -v docker > /dev/null || { echo "ext-engine-test.sh: 사용자 네임스페이스도 docker 도 쓸 수 없음" >&2; exit 1; }
   # shellcheck disable=SC2016  # 컨테이너 안의 셸에서 풀린다

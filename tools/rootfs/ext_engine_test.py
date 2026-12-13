@@ -417,6 +417,8 @@ class EngineTest(EngineBase):
         self.assertTrue(paths)
         for path in paths:
             m, b = load(path), os.path.dirname(path)
+            if m["permissions"].get("scriptPackages"):
+                continue   # 스크립트가 우분투 저장소 밖에서 받는다: 네트워크가 없는 여기서는 깔 수 없다 (wine 은 ext_wine_test.py)
             with self.subTest(example=m["id"]), self.cleaned():
                 want = sh([sys.executable, os.path.join(REPO, "tools/ci/ext-manifest-check.py"), "--digest", b]).strip()
                 engine("check", b, check=0)

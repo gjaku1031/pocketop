@@ -1,0 +1,28 @@
+{
+  "$schema": "../schema/extension-v1.schema.json",
+  "apiVersion": 1,
+  "id": "wine",
+  "name": { "en": "Wine for Windows apps", "ko": "윈도우 프로그램 바탕 (Wine)" },
+  "summary": { "en": "Lets other extensions run Windows programs", "ko": "다른 확장이 윈도우 프로그램을 돌릴 때 쓰는 바탕" },
+  "description": {
+    "en": "Installs Hangover, a Wine for ARM phones that also runs x86 programs. On its own it adds nothing to the home screen or the app menu: extensions such as KakaoTalk use it.\n\nSize: downloads about 310 MB, takes up about 800 MB once installed, and needs 1.5 GB free while installing.\n\nIt is downloaded from Hangover’s official GitHub release (Wine and Hangover LGPL-2.1, FEX and Box64 MIT) and checked against a known SHA-256. Debug information is stripped before installing; the code is not changed. It can’t be installed together with Ubuntu’s own wine package.",
+    "ko": "ARM 폰에서 x86 윈도우 프로그램까지 돌리는 Wine 인 Hangover 를 깝니다. 이것만으로는 홈이나 앱 메뉴에 생기는 것이 없고, 카카오톡 같은 확장이 씁니다.\n\n크기: 약 310MB 를 받고, 깔리면 약 800MB 입니다. 까는 동안 빈자리 1.5GB 가 있어야 합니다.\n\nHangover 의 공식 GitHub Release 에서 받아(Wine·Hangover LGPL-2.1, FEX·Box64 MIT) 적어 둔 SHA-256 과 맞는지 봅니다. 깔기 전에 디버그 정보만 빼고 코드는 바꾸지 않습니다. 우분투의 wine 패키지와는 같이 깔 수 없습니다."
+  },
+  "icon": "nf:f17a",
+  "author": { "name": "Pocketop maintainers" },
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
+  "minAppVersion": "0.3.0",
+  "platforms": ["arm64-v8a"],
+  "needs": { "ubuntu": "desktop" },
+  "permissions": {
+    "apt": ["curl", "libdbus-1-3", "libfontconfig1", "libfreetype6", "libgnutls30t64", "xkb-data"],
+    "scriptPackages": ["hangover-libarm64ecfex", "hangover-libwow64fex", "hangover-wine", "hangover-wowbox64"],
+    "network": true,
+    "files": [
+      { "path": "/usr/local/share/pocketop-wine/" }
+    ]
+  },
+  "install": "install.sh",
+  "commands": ["pocketop-wine"]
+}

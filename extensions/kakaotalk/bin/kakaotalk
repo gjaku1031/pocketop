@@ -1,0 +1,90 @@
+#!/bin/bash
+# 카카오톡을 띄운다. 아직 없으면 카카오의 설치 창까지 데려간다: 받기 → 서명 확인 → 윈도우 환경 → 카카오의 설치 창.
+# 약관은 쓰는 사람이 그 창에서 읽고 답한다. 조용한 설치(/S)는 쓰지 않는다.
+#   kakaotalk          띄운다
+#   kakaotalk setup    설치 파일을 새로 받아 설치 창을 다시 연다 (저절로 올라가다 고장 났을 때). 로그인과 대화는 남는다
+#   kakaotalk verify <파일>   그 파일이 카카오가 서명한 것인지만 본다
+set -uo pipefail
+case ${DECK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
+t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+URL=https://app-pc.kakaocdn.net/talk/win32/x64/KakaoTalk_Setup.exe
+folder=$HOME/.local/share/kakaotalk
+exe="$folder/drive_c/Program Files/Kakao/KakaoTalk/KakaoTalk.exe"
+NEED=1800   # MB. 윈도우 환경을 만드는 동안 잠깐 드는 자리
+title=$(t 카카오톡 KakaoTalk)
+wine=/opt/pocketop/bin/pocketop-wine   # 확장 'wine' 의 명령
+
+progress=() work=''
+step() { # step <글>: 진행 창의 글. 사람이 '취소' 를 눌러 창이 없어졌으면 여기서 그만둔다
+  if [ ${#progress[@]} -eq 0 ]; then
+    read -ra progress < <(kdialog --title "$title" --progressbar "$1" 0)
+  else
+    qdbus6 "${progress[@]}" setLabelText "$1" > /dev/null 2>&1 || exit 0
+  fi
+}
+close() { [ ${#progress[@]} -eq 0 ] || qdbus6 "${progress[@]}" close > /dev/null 2>&1; progress=(); }
+finish() { close; [ -z "$work" ] || rm -rf "${work:?}"; }
+fail() { close; echo "kakaotalk: $1" >&2; kdialog --title "$title" --error "$1"; exit 1; }
+
+# 늘 새 판이라 해시를 적어 둘 수 없다. 대신 DigiCert 가 확인한 '카카오'의 서명인지 본다. 인증서는 바뀌므로 지문은 적지 않는다.
+verify() { # verify <파일>
+  local said signer issuer
+  said=$(osslsigncode verify -CAfile /etc/ssl/certs/ca-certificates.crt -TSA-CAfile /etc/ssl/certs/ca-certificates.crt -in "$1" 2>&1) || return 1
+  # 파일에 서명한 사람은 첫 "Signer's certificate:" 바로 아래의 것이다. 그 뒤에는 시각 도장과 윗인증서가 나온다
+  signer=$(awk '/^Signer.s certificate:/ { on = 1 } on && /Subject:/ { sub(/^[ \t]*Subject: */, ""); print; exit }' <<< "$said")
+  issuer=$(awk '/^Signer.s certificate:/ { on = 1 } on && /Issuer *:/ { sub(/^[ \t]*Issuer *: */, ""); print; exit }' <<< "$said")
+  case $signer in "CN=Kakao Corp.,O=Kakao Corp.,"*",C=KR") ;; *) return 1 ;; esac
+  case $issuer in "CN=DigiCert "*",O=DigiCert\\, Inc.,C=US") ;; *) return 1 ;; esac
+}
+
+setup() {
+  local free
+  kdialog --title "$title" --yes-label "$(t 받기 Download)" --no-label "$(t 취소 Cancel)" --yesno "$(t \
+"카카오의 공식 서버에서 카카오톡 PC 판(약 91MB)을 받아 설치 창을 열까요?
+
+약관은 이어서 뜨는 카카오의 설치 창에서 직접 읽고 동의해요. 준비에 몇 분 걸려요.
+카카오는 리눅스를 지원하지 않아서, 카카오톡이 업데이트된 뒤에 안 될 수 있어요." \
+"Download KakaoTalk for Windows (about 91 MB) from Kakao’s official server and open its installer?
+
+You read and accept the terms yourself in Kakao’s installer, which opens next. Getting ready takes a few minutes.
+Kakao doesn’t support Linux, so KakaoTalk may stop working after it updates.")" || return 1
+  free=$(df -Pm "$HOME" | awk 'NR == 2 { print $4 }')
+  [ "$free" -ge $NEED ] || fail "$(t "빈자리가 모자라요: ${NEED}MB 가 있어야 하는데 ${free}MB 남았어요." "Not enough space: ${NEED} MB needed, ${free} MB free.")"
+  mkdir -p "${POCKETOP_EXT_STATE:?}"
+  work=$(mktemp -d "$POCKETOP_EXT_STATE/setup.XXXXXX")
+  step "$(t "카카오톡 설치 파일을 받는 중 (약 91MB)" "Downloading the KakaoTalk installer (about 91 MB)")"
+  curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' -o "$work/KakaoTalk_Setup.exe" "$URL" ||
+    fail "$(t "설치 파일을 받지 못했어요. 네트워크를 확인하고 다시 열어 주세요." "Couldn’t download the installer. Check the network and open KakaoTalk again.")"
+  step "$(t "카카오의 서명을 확인하는 중" "Checking Kakao’s signature")"
+  verify "$work/KakaoTalk_Setup.exe" ||
+    fail "$(t "받은 파일에서 카카오의 서명을 확인하지 못해 설치하지 않았어요. 파일은 지웠어요." "Couldn’t confirm Kakao’s signature on the downloaded file, so it wasn’t installed. The file was deleted.")"
+  prepare
+  close
+  "$wine" stop "$folder"
+  "$wine" run --korean --no-gpu "$folder" "$work/KakaoTalk_Setup.exe"
+  [ -e "$exe" ]   # 약관에 동의하지 않았거나 설치 창을 닫았으면 여기서 끝난다
+}
+
+prepare() {
+  step "$(t "윈도우 환경을 준비하는 중 (1~3분)" "Preparing the Windows environment (1–3 minutes)")"
+  "$wine" prepare --korean "$folder" || fail "$(t "윈도우 환경을 준비하지 못했어요." "Couldn’t prepare the Windows environment.")"
+}
+
+case ${1:-} in
+  '' | setup) ;;
+  verify) verify "${2:?}"; exit ;;
+  *) echo "usage: kakaotalk [setup | verify <file>]" >&2; exit 2 ;;
+esac
+mkdir -p "$folder"
+exec 9> "$folder/.pocketop-lock"
+if ! flock -n 9; then exit 0; fi   # 준비하는 동안 또 눌렀다
+trap finish EXIT
+if [ ! -e "$exe" ] || [ "${1:-}" = setup ]; then
+  setup || exit 0
+else
+  # Wine 의 판이 바뀐 뒤 처음 열 때만 오래 걸린다. 그때만 진행 창을 보인다
+  "$wine" prepare --check --korean "$folder" || prepare
+fi
+finish; trap - EXIT
+exec 9>&-
+exec "$wine" run --korean --no-gpu "$folder" "$exe"
