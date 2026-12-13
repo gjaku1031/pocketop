@@ -5,7 +5,7 @@
 An extension is one folder: an `extension.json` (the manifest) that says what it does, and scripts that run inside Ubuntu. It cannot contain Android code.
 This page takes you from a first extension to the official list. Every manifest field is defined in the [extension spec](../docs/extension-spec.md) (Korean).
 
-**What the app does today.** It installs, updates and removes extensions from the market. It runs `services` and `startup`, answers `notify`, `confirm`, `secret` and `share` from `pocketop-ext`, and shows widgets on the phone deck and on the desktop panel (Settings › Appearance › Widgets). Tiles, themes and settings are checked, and their commands are listed in the install dialog, but they are not put on screen.
+**What the app does today.** It installs, updates and removes extensions from the market. It runs `services` and `startup`, answers `pocketop-ext`, and shows widgets on the phone deck and on the desktop panel (Settings › Appearance › Widgets). Tiles go on the home screen. Settings appear on the extension's page in the market, and also in a settings group if you name one in `group`. `image` settings and themes are checked but not put on screen yet.
 
 ## Your first extension
 
@@ -50,10 +50,11 @@ adb push tea.tar.gz /sdcard/Download/
 tools/debug/gui.sh ext 'install /sdcard/Download/tea.tar.gz' --wait 600
 ```
 
-Either way, scroll the dialog on the phone to the end and allow it. The widget is listed in Settings › Appearance › Widgets. With a debug build you can also run:
+Either way, scroll the dialog on the phone to the end and allow it. The tile takes the first free place on the home screen. The widget is listed in Settings › Appearance › Widgets. With a debug build you can also run:
 
 ```bash
 tools/debug/gui.sh gui 'widget try bar 5 /opt/pocketop/bin/tea today'   # try a widget command on the phone deck, installed or not; 'widget try off' takes it away
+tools/debug/gui.sh gui 'extension tile alice.tea/drink'   # press a tile; 'extension' alone lists every tile and setting
 tools/debug/gui.sh ext 'remove alice.tea'
 ```
 
@@ -65,6 +66,7 @@ Raise `version` before you install a changed copy from a file. The [debugging gu
 |---|---|
 | [`water`](examples/water) | A tile changes a value and a widget shows it as a bar. JSON widget output, the state folder |
 | [`hello`](examples/hello) | An apt package, declared files, an install script, a startup command, a tile that opens the phone terminal |
+| [`notes`](examples/notes) | The four tile actions (in the background, in the phone terminal, on the monitor, a feature of the app) and settings. Reading a setting, `apply` |
 | [`ssh`](examples/ssh) | Asking the person: a secret typed on the phone, the share sheet, data that must be kept |
 | [`paper`](examples/paper) | A theme: changes the phone and the KDE desktop together and puts both back when removed. The phone part works without Ubuntu |
 

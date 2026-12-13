@@ -11,7 +11,7 @@
   "author": { "name": "Example Author", "url": "https://example.com" },
   "version": "1.0.0",
   "license": "GPL-3.0-only",
-  "minAppVersion": "0.1.0",
+  "minAppVersion": "0.3.0",
   "platforms": ["arm64-v8a"],
   "needs": { "ubuntu": "base" },
   "permissions": {},

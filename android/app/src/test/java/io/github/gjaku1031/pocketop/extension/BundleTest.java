@@ -145,12 +145,13 @@ class BundleTest {
         refused();
     }
 
-    /** extensions/examples 의 확장은 우분투만 깔린 폰에 그대로 깔린다 (규격 9장). 판은 처음 공개하는 판 */
+    /** extensions/examples 의 확장은 우분투만 깔린 폰에 그대로 깔린다 (규격 9장). 판은 타일과 설정이 화면에 붙은 첫 판 */
     @Test void 깔_수_있는_예제_확장은_모두_통과한다() throws Exception {
         File[] examples = new File("../../extensions/examples").listFiles(File::isDirectory);
         assertTrue(examples != null && examples.length > 0);
         FitTest.Phone phone = new FitTest.Phone();
-        phone.version = "0.1.0";
+        phone.version = "0.3.0";
+        phone.builtins = AppFeatures.Feature.ids();
         phone.ubuntu = Fit.Ubuntu.BASE;
         for (File example : examples) {
             Bundle b = Bundle.open(example);

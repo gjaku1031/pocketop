@@ -5,7 +5,7 @@
 확장은 폴더 하나다. 무엇을 하는지 적은 `extension.json`(manifest)과 우분투 안에서 도는 스크립트가 든다. 안드로이드 코드는 넣을 수 없다.
 여기서는 첫 확장을 만들어 공식 목록에 올리기까지를 다룬다. 항목 하나하나의 뜻은 [확장 규격](../docs/extension-spec.md)에 있다.
 
-**지금 앱이 하는 일.** 마켓에서 확장을 깔고, 올리고, 지운다. `services` 와 `startup` 을 띄우고, `pocketop-ext` 의 `notify`·`confirm`·`secret`·`share` 에 답하고, 위젯을 폰 덱과 데스크탑 막대에 보인다 (설정 › 모양 › 위젯 배치). 타일·테마·설정 항목은 검사하고 그 명령을 설치 확인창에 보이지만, 화면에 붙이지는 않는다.
+**지금 앱이 하는 일.** 마켓에서 확장을 깔고, 올리고, 지운다. `services` 와 `startup` 을 띄우고, `pocketop-ext` 에 답하고, 위젯을 폰 덱과 데스크탑 막대에 보인다 (설정 › 모양 › 위젯 배치). 타일은 홈에 붙고, 설정 항목은 마켓의 그 확장 화면과 `group` 을 적은 설정의 묶음에 보인다. `image` 항목과 테마는 검사만 하고 아직 화면에 붙이지 않는다.
 
 ## 첫 확장
 
@@ -50,10 +50,11 @@ adb push tea.tar.gz /sdcard/Download/
 tools/debug/gui.sh ext 'install /sdcard/Download/tea.tar.gz' --wait 600
 ```
 
-어느 길이든 폰에 뜬 확인창을 끝까지 내려 허용한다. 위젯은 설정 › 모양 › 위젯 배치에 나온다. debug 앱에서는 이것도 된다:
+어느 길이든 폰에 뜬 확인창을 끝까지 내려 허용한다. 타일은 홈의 빈칸에 붙고, 위젯은 설정 › 모양 › 위젯 배치에 나온다. debug 앱에서는 이것도 된다:
 
 ```bash
 tools/debug/gui.sh gui 'widget try bar 5 /opt/pocketop/bin/tea today'   # 깔지 않은 위젯 명령도 폰 덱에 끼워 본다. 'widget try off' 로 뺀다
+tools/debug/gui.sh gui 'extension tile alice.tea/drink'   # 홈의 타일을 누른다. 'extension' 만 치면 타일과 설정을 모두 보인다
 tools/debug/gui.sh ext 'remove alice.tea'
 ```
 
@@ -65,6 +66,7 @@ tools/debug/gui.sh ext 'remove alice.tea'
 |---|---|
 | [`water`](examples/water) | 타일이 값을 바꾸고 위젯이 막대로 보인다. 위젯의 JSON 출력, 상태 폴더 |
 | [`hello`](examples/hello) | apt 패키지, 선언한 파일, 설치 스크립트, 켜질 때 도는 명령, 폰 터미널을 여는 타일 |
+| [`notes`](examples/notes) | 타일의 네 동작(화면 없이, 폰 터미널, 모니터, 앱에 든 기능)과 설정 항목. 설정값 읽기, `apply` |
 | [`ssh`](examples/ssh) | 사람에게 묻기: 폰에서 비밀값 받기, 공유 시트, 남겨야 하는 데이터 |
 | [`paper`](examples/paper) | 테마: 폰의 색과 KDE 데스크탑의 색을 함께 바꾸고, 해제하면 되돌린다. 우분투가 없어도 폰 부분은 쓴다 |
 

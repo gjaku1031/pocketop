@@ -317,6 +317,8 @@ class EngineTest(EngineBase):
                     self.check_hello()
                 if m["id"] == "example.water":
                     self.check_water()
+                if m["id"] == "example.notes":
+                    self.check_notes()
                 for t in m.get("themes", []):
                     self.check_theme(m["id"], t)
                 engine("uninstall", m["id"], "--purge", check=0)
@@ -349,6 +351,29 @@ class EngineTest(EngineBase):
         self.assertEqual("Hello from Pocketop", sh("LANG=en_US.UTF-8 %s line" % hello).strip())
         self.assertEqual("Pocketop 에서 인사드려요", sh("LANG=ko_KR.UTF-8 %s line" % hello).strip())
         self.assertEqual("", sh("sh -c '. /etc/profile.d/hello-example.sh; echo -n' || true"), "터미널이 아니면 로그인이 조용하다")
+
+    def check_notes(self):
+        """설정이 적는 꼴을 바꾸고, apply 와 단추의 명령이 듣는다. 앱에 닿지 못하면 manifest 의 기본값으로 적는다"""
+        notes, kept = "/opt/pocketop/bin/notes-example", STATE + "/ext/example.notes/notes"
+        sh("LANG=ko_KR.UTF-8 %s mark" % notes)
+        self.assertRegex(read(kept), r"^\d\d:\d\d 시각을 적음\n$")
+        app = "/usr/local/bin/pocketop-ext"   # 앱 대신 설정값을 답한다
+        self.assertFalse(os.path.lexists(app))
+        with open(app, "w") as f:
+            f.write('#!/bin/sh\n[ "$1" = get ] || exit 5\ncase $2 in stamp) echo none ;; prefix) echo "*" ;; tell) echo false ;; keep) echo 5 ;; esac\n')
+        os.chmod(app, 0o755)
+        try:
+            out = sh("printf '%%s\\n' a 'b  c' d e f '' | LANG=en_US.UTF-8 setsid %s write" % notes)
+        finally:
+            os.remove(app)
+        self.assertEqual("* a|* b  c|* d|* e|* f", read(kept).strip().replace("\n", "|"), "keep 를 넘은 첫 줄은 지워졌다")
+        self.assertIn("Enter to close", out)
+        for _ in range(2):
+            sh("POCKETOP_SETTING=keep POCKETOP_VALUE=2 %s trim" % notes)
+            self.assertEqual("* e\n* f\n", read(kept))
+        sh([notes, "clear"])
+        self.assertFalse(os.path.exists(kept))
+        sh([notes, "trim"])   # 지운 뒤에도 실패가 아니다
 
     def check_water(self):
         """타일의 명령이 적은 것을 위젯의 명령이 막대의 값으로 낸다 (규격 3.6). 앱이 없어 refresh 가 안 되어도 잔은 적힌다"""
@@ -607,6 +632,7 @@ class EngineTest(EngineBase):
         self.assertEqual(("t-service", "1.0.0", "a b", "service:t-service/loop"), tuple(got[k] for k in ("POCKETOP_EXT_ID", "POCKETOP_EXT_VERSION", "arg", "POCKETOP_RUN")))
         self.assertNotIn("POCKETOP_ACTION", got)   # 스크립트에만
         self.assertNotIn("SECRET", got)
+        self.assertEqual(("Asia/Seoul", "Asia/Seoul"), (got["TZ"], got["DECK_TZ"]))
         self.assertEqual([0, 0], [int(got[k].strip(), 16) for k in ("SigBlk", "SigIgn")])
         p.send_signal(signal.SIGTERM)
         self.assertEqual(-signal.SIGTERM, p.wait(10))
@@ -632,7 +658,6 @@ class EngineTest(EngineBase):
             f.write("#!/bin/sh\n{ echo \"arg=$1\"; echo \"sid=$(ps -o sid= -p $$ 2>/dev/null || cut -d' ' -f6 /proc/$$/stat)\"; env; } > %s\necho to-the-screen\n" % seen)
         engine("install", b, check=0)
 
-        self.assertEqual(("Asia/Seoul", "Asia/Seoul"), (got["TZ"], got["DECK_TZ"]))
         def press(*args, **more):
             p = subprocess.run([sys.executable, ENGINE, "run", "t-action", *args], env=dict(os.environ, HOME=HOME, **more), capture_output=True, text=True, timeout=20)
             got = dict(x.split("=", 1) for x in read(seen).splitlines() if "=" in x) if os.path.exists(seen) else {}
@@ -652,6 +677,8 @@ class EngineTest(EngineBase):
             self.assertEqual(mine, got["sid"].strip() == str(os.getsid(0)))
         self.assertIn("to-the-screen", read(HOME + "/.local/state/pocketop/ext/t-action/log/tile-note.log"))
 
+        for zone in ("Asia/Seoul", "America/New_York"):   # 폰의 시간대를 바꾸면 다음에 뜨는 것부터 새 값이다
+            self.assertEqual(zone, press("tile", "note", "guest", TZ=zone)[1]["TZ"])
         p, got = press("setting", "size", "apply", POCKETOP_VALUE="7")
         self.assertEqual(("size", "7", "apply"), tuple(got[k] for k in ("POCKETOP_SETTING", "POCKETOP_VALUE", "arg")))
         p, got = press("tile", "gone", "terminal")
@@ -677,8 +704,6 @@ class EngineTest(EngineBase):
         self.assertEqual("ext\nuser edit\n", read(res["restored"][0]["replaced"]))
         self.assertEqual("original\n", read(asked))
         os.unlink(asked)
-        for zone in ("Asia/Seoul", "America/New_York"):   # 폰의 시간대를 바꾸면 다음에 뜨는 것부터 새 값이다
-            self.assertEqual(zone, press("tile", "note", "guest", TZ=zone)[1]["TZ"])
         self.same()
 
     # ----- 패키지: 같이 쓰는 것, 사람이 따로 깐 것 -----
