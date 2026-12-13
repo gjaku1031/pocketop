@@ -27,6 +27,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.DeckColors;
 import io.github.gjaku1031.pocketop.ui.DeckLook;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
+import io.github.gjaku1031.pocketop.ui.TileLayout;
 import io.github.gjaku1031.pocketop.ui.Wallpaper;
 
 import java.util.List;
@@ -137,12 +138,19 @@ class PhoneDeck implements TileGrid.Listener {
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(28, 18, 28, 6);
         head.setBackgroundColor(TileGrid.BAR);
+        head.setBaselineAligned(false);
         back = label("‹", 26, TileGrid.TEXT, true);
         back.setPadding(4, 0, 24, 0);
         back.setOnClickListener(v -> back());
         head.addView(back);
         title = label("Pocketop", 20, TileGrid.TEXT, true);
+        // 머리줄의 높이는 어느 페이지에서나 제목 한 줄이다: 높아지면 타일이 작아져 홈과 달라진다 (#129)
+        title.setFallbackLineSpacing(false);   // 한글 제목도 영문 제목과 같은 높이
         head.addView(title);
+        back.measure(0, 0);
+        title.measure(0, 0);
+        LinearLayout.LayoutParams backAt = (LinearLayout.LayoutParams) back.getLayoutParams();
+        backAt.topMargin = backAt.bottomMargin = TileLayout.tuck(back.getMeasuredHeight(), title.getMeasuredHeight());
         status = label("", 13, TileGrid.SUB, false);
         status.setGravity(Gravity.END);
         // 넘치면 타일 글처럼 옆으로 흐른다 (#464 결정 11, 예전엔 뒤가 잘렸다). 흐르기는 TextView 가 선택됐을 때만 돈다

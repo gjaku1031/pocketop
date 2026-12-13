@@ -48,6 +48,17 @@ class TileLayoutTest {
         }
     }
 
+    /** 노트20 가로에서 홈 283, 데스크탑 페이지 277 이었다: '‹' 가 있는 머리줄이 그만큼 높았다 */
+    @Test void 뒤로_단추가_있는_페이지의_타일도_홈과_같은_크기다() {
+        int screen = 1080, title = 62;
+        float home = TileLayout.place(12, 1544, screen - title, 4, 3, false)[0][2];
+        for (int back : new int[]{40, 62, 63, 80, 81}) {
+            int head = Math.max(title, back + 2 * TileLayout.tuck(back, title));
+            assertEquals(home, TileLayout.place(12, 1544, screen - head, 4, 3, false)[0][2], "단추 높이 " + back);
+            assertTrue(TileLayout.tuck(back, title) <= 0, "낮은 것을 벌리지 않는다");
+        }
+    }
+
     /** 오른쪽 칸을 끈 화면 (머리줄을 뺀 높이): 긴 폰, 조금 짧은 폰, 16:9, 접는 폰의 안쪽 */
     private static final int[][] SCREENS = {{3120, 1290}, {3088, 1290}, {2340, 960}, {1920, 960}, {2208, 1700}};
 

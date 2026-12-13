@@ -55,6 +55,9 @@ public final class TileLayout {
         return out;
     }
 
+    /** 머리줄에서 제목보다 높은 것의 위아래 바깥 여백 (0 이하): 이만큼 겹쳐 두면 그것이 있어도 머리줄이 제목의 높이다. 그래야 어느 페이지에서나 타일이 같은 크기다 (#129) */
+    public static int tuck(int height, int title) { return -Math.max(0, (height - title + 1) / 2); }
+
     /** 끌던 타일의 가운데 (x, y) 를 놓을 칸: 가운데가 가장 가까운 칸. 타일 한 변보다 멀면 (격자 밖) -1 */
     static int nearest(float[][] cells, float x, float y) {
         int best = -1;
