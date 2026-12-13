@@ -606,6 +606,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         @Override public void keyboardLayout() { keyboardLayouts.look(KeyboardLayoutWatch.Why.SETTING); }
         @Override public void language() {
             deck.relabel();
+            phoneTerminal.relabel();
             session.apps().refreshNotice();   // 모니터 안내 글
         }
     };

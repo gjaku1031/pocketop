@@ -62,7 +62,7 @@ final class PhoneTerminal {
     private Host host;
     private View termView;
     private Preedit preedit;
-    private TextView hangulKey, ctrlKey;
+    private TextView homeKey, hangulKey, ctrlKey;
 
     PhoneTerminal(DeckActivity act) {
         this.act = act;
@@ -150,6 +150,13 @@ final class PhoneTerminal {
 
     /** 한/영이 바뀌었다 (타일·Ctrl+Space 어느 쪽이든) */
     void onHangulChanged() { refreshKeys(); if (preedit != null) preedit.invalidate(); }
+
+    /** 언어가 바뀌었다: 열려 있으면 아래 줄의 글을 고친다 (닫혀 있으면 열 때 새로 만든다) */
+    void relabel() {
+        if (!open) return;
+        homeKey.setText(Texts.get(R.string.deck_terminal_home));
+        refreshKeys();
+    }
 
     // ================= 키 =================
     /** 열려 있으면 키는 모두 여기(로컬 터미널)로 ({@link KeyRoute} 의 PHONE_TERMINAL. 볼륨·전원·홈은 거기서 안드로이드로 갔다) */
@@ -266,7 +273,8 @@ final class PhoneTerminal {
         // 폰 키보드에 없는 키 (키보드 바로 위에 붙는다). 세로로 들면 두 줄: 윗줄이 홈~Ctrl, 아랫줄이 화살표와 키보드
         KeyRows keys = new KeyRows(act);
         keys.setBackgroundColor(TileGrid.BG);
-        keys.addView(keyButton(Texts.get(R.string.deck_terminal_home), this::close));
+        homeKey = keyButton(Texts.get(R.string.deck_terminal_home), this::close);
+        keys.addView(homeKey);
         hangulKey = keyButton("", () -> act.hangul.toggle());
         keys.addView(hangulKey);
         keys.addView(keyButton("Esc", () -> toolbarKey(KeyEvent.KEYCODE_ESCAPE)));
