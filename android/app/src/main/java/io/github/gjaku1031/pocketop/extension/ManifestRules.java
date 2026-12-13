@@ -33,6 +33,8 @@ final class ManifestRules {
     private static final String DESKTOP_SINCE = "0.5.0";
     /** 데스크탑 바탕의 위젯을 그리고 {@code widgetLayout} 을 아는 첫 앱 */
     private static final String WIDGETS_SINCE = "0.5.0";
+    /** 설정 종류 keys 를 아는 첫 앱 */
+    private static final String KEYS_SINCE = "0.5.0";
 
     /**
      * 확장을 지운 뒤에도 남으면 위험한 자리. 저절로 도는 자리({@link Consent#selfStarting})에 더해 본다: 누가 들어올 수 있는지(ssh, gpg), 다른 프로그램이 뜰 때
@@ -189,6 +191,10 @@ final class ManifestRules {
                     else if ((def - min) % (Long) s.getOrDefault("step", 1L) != 0) add(at + "/default", "setting-default", "기본값이 step 에 맞지 않음");
                     break;
                 }
+                case "keys":
+                    if (KeyPairs.of((String) s.get("default")) == null) add(at + "/default", "setting-default", "같은 키가 두 번이거나 짝지을 수 없는 키");
+                    if (Versions.compare((String) m.json().get("minAppVersion"), KEYS_SINCE) < 0) add("/minAppVersion", "keys-app-version", "설정 종류 keys 는 " + KEYS_SINCE + " 부터");
+                    break;
                 case "text": {
                     String def = (String) s.get("default");
                     if (def.codePointCount(0, def.length()) > (Long) s.getOrDefault("maxLength", 256L))

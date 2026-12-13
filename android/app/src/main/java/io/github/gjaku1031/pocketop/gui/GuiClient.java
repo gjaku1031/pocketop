@@ -39,8 +39,8 @@ public class GuiClient implements GuiCommands {
     private GuestCursor cursor;
     /** {@link #cursor()} 가 바뀌었을 때 (메인 스레드) */
     public Runnable onCursor;
-    /** 데스크탑에서 복사한 글 (#87, 메인 스레드). 없으면 버린다 */
-    public java.util.function.Consumer<String> onGuestClipboard;
+    /** 데스크탑에서 복사한 글과, 복사한 앱이 비밀로 표시했는지 (#87, #160, 메인 스레드). 없으면 버린다 */
+    public java.util.function.BiConsumer<String, Boolean> onGuestClipboard;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     /**
@@ -53,9 +53,10 @@ public class GuiClient implements GuiCommands {
                 byte[] utf8 = data.createByteArray();
                 if (utf8 == null) return true;
                 String text = new String(utf8, java.nio.charset.StandardCharsets.UTF_8);
+                boolean secret = data.readInt() != 0;
                 main.post(() -> {
                     link.guestCopied(text);
-                    if (onGuestClipboard != null) onGuestClipboard.accept(text);
+                    if (onGuestClipboard != null) onGuestClipboard.accept(text, secret);
                 });
                 return true;
             }

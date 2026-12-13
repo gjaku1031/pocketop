@@ -676,4 +676,18 @@ class StreamInputTest {
         engine.untranslatable.add(37);
         assertFalse(input.strike(List.of(23)), "PC 로 보낼 수 없는 키");
     }
+
+    // ================= 검색창 (#160) =================
+    @Test
+    void 검색창을_열기_앞에_눌린_Win_을_Ctrl_로_가린다() {
+        streaming();
+        input.key(META_LEFT, 125, 3, true, 0, StreamInput.MOD_META);
+        engine.log.clear();
+        input.coverModifiers();
+        assertEquals(List.of("key 113 ↓ mod=10", "key 113 ↑ mod=8"), engine.log, "Ctrl 2, Win 8");
+        input.releaseAll();
+        engine.log.clear();
+        input.coverModifiers();
+        assertEquals(List.of(), engine.log);
+    }
 }

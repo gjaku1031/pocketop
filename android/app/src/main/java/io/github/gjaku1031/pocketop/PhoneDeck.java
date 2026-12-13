@@ -71,6 +71,7 @@ class PhoneDeck implements TileGrid.Listener {
     private final ReportPage reportPage;
     private final CrashPage crashPage;
     private final WidgetPage widgetPage;
+    private final SearchPage searchPage;
     /** 마켓 페이지 (#38) */
     private final MarketPage marketPage;
     private final ThemePage themePage;
@@ -103,6 +104,7 @@ class PhoneDeck implements TileGrid.Listener {
     final ExtensionPresses presses;
     /** 쓰는 사람이 만든 타일 (#157) */
     private final FavouriteDesk favourites;
+    private final KeyPairDesk keyPairs;
     private final Handler h = new Handler(Looper.getMainLooper());
     /** 마지막으로 그린 머리줄 토막: 같으면 다시 쓰지 않는다 */
     private List<PhoneHeadline.Part> shownHeadline;
@@ -204,6 +206,7 @@ class PhoneDeck implements TileGrid.Listener {
             }
         });
         favourites = new FavouriteDesk(this, session, iconFace);
+        keyPairs = new KeyPairDesk(this);
         home.setAdder(cell -> { favourites.add(cell); act.recapture(); });
         home.setPictures(new ExtensionPictures(h, home::invalidate));
         desktop = grid(iconFace);
@@ -239,6 +242,8 @@ class PhoneDeck implements TileGrid.Listener {
         pages.addView(reportPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         widgetPage = new WidgetPage(act, widgets);
         pages.addView(widgetPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        searchPage = new SearchPage(act, this);
+        pages.addView(searchPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         marketPage = new MarketPage(act, iconFace, ((DeckApp) act.getApplication()).market(), pressed, () -> new DeckSettings(act).developer(), this::askExtensionFile);
         pages.addView(marketPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         themePage = new ThemePage(act, this::pickTheme);
@@ -411,6 +416,8 @@ class PhoneDeck implements TileGrid.Listener {
         if (p == Page.CRASHES) crashPage.shown();
         widgetPage.view.setVisibility(p == Page.WIDGETS ? View.VISIBLE : View.GONE);
         if (p == Page.WIDGETS) widgetPage.draw();
+        searchPage.view.setVisibility(p == Page.SEARCH ? View.VISIBLE : View.GONE);
+        if (p == Page.SEARCH) searchPage.draw();
         marketPage.view.setVisibility(p == Page.MARKET ? View.VISIBLE : View.GONE);
         if (p == Page.MARKET && anew) marketPage.opened();
         themePage.view.setVisibility(p == Page.THEMES ? View.VISIBLE : View.GONE);
@@ -529,6 +536,7 @@ class PhoneDeck implements TileGrid.Listener {
             case REPORT: body = reportPage.describe(); break;
             case CRASHES: body = crashPage.describe(); break;
             case WIDGETS: body = widgetPage.describe(); break;
+            case SEARCH: body = searchPage.describe(); break;
             case MARKET: body = marketPage.describe(); break;
             case THEMES: body = themePage.describe(); break;
             default: body = "";
@@ -637,6 +645,9 @@ class PhoneDeck implements TileGrid.Listener {
 
     /** 확장의 위젯 누름 (#40) */
     void press(ExtensionPress p) { act(PhoneDeckTiles.press(p), p); }
+
+    /** 즐겨찾기 타일을 누른 것과 같다 (모니터의 검색창) */
+    void favourite(String id) { favourites.press(id); }
 
     /** @param p 확장의 것을 눌렀으면 그 할 일, 아니면 null */
     private void act(PhoneDeckTiles.Action a, ExtensionPress p) {
@@ -833,7 +844,7 @@ class PhoneDeck implements TileGrid.Listener {
         noticeClear.setText(Texts.get(R.string.notice_clear));
         widgets.relabel();
         drawn.renewAudio();
-        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT || tiles.page() == Page.CRASHES || tiles.page() == Page.WIDGETS || tiles.page() == Page.THEMES) show(tiles.page());
+        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT || tiles.page() == Page.CRASHES || tiles.page() == Page.WIDGETS || tiles.page() == Page.SEARCH || tiles.page() == Page.THEMES) show(tiles.page());
     }
 
     private void pressSetting(SettingsPage.Row r) {
@@ -895,6 +906,7 @@ class PhoneDeck implements TileGrid.Listener {
                 e.setSelection(e.length());
             });
         }
+        @Override public void pairs(ExtensionSetting s, String now) { keyPairs.open(s, now); }
         @Override public void run(ExtensionRun run, Runnable failed) { ((DeckApp) act.getApplication()).actions().press(run, () -> h.post(failed)); }
         @Override public void open(String builtin) {
             PhoneDeckTiles.Page p = PhoneDeckTiles.page(builtin);
@@ -906,7 +918,7 @@ class PhoneDeck implements TileGrid.Listener {
     /** 값은 누른 차례대로 쓴다 */
     private static final java.util.concurrent.ExecutorService SETTING_WRITES = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-extension-setting"));
 
-    private void changeSetting(ExtensionSetting s, UnaryOperator<Object> to) {
+    void changeSetting(ExtensionSetting s, UnaryOperator<Object> to) {
         SETTING_WRITES.execute(() -> {
             try {
                 ((DeckApp) act.getApplication()).extensionSettings().change(s.ext(), s.id(), to);   // 바뀜으로 다시 그린다

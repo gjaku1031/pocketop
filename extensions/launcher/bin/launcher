@@ -1,14 +1,13 @@
 #!/bin/bash
-# 런처. usage: launcher search     검색창(KRunner)을 열고 닫는다 (⌘Space)
-#              launcher press <칸>  그 키에 짝지은 앱을 연다. 앞에 있으면 내린다. 칸은 아래 SLOTS
-#              launcher keys        설정값대로 단축키를 맞춘다 (설정의 apply, 데스크탑이 뜰 때)
-#              launcher entries     실행 항목만 쓴다 (install)
+# 런처의 단축키. 검색창은 앱이 그린다 (manifest 의 search-box).
+# usage: launcher open <앱>  앱을 연다. 떠 있으면 앞으로, 앞에 있으면 내린다. 앱은 실행 항목의 id 나 browser·terminal·files·settings
+#        launcher keys       설정의 짝대로 단축키를 맞춘다 (설정의 apply, 데스크탑이 뜰 때)
+#        launcher entries    실행 항목만 쓴다 (install)
 set -uo pipefail
 APPS=$HOME/.local/share/applications
 RUN=${XDG_RUNTIME_DIR:-/run/deck}
-# 칸(설정의 id)과 키와 기본값
-# shellcheck disable=SC2054  # 쉼표는 키의 이름이다
-SLOTS=(search:Meta+Space:true key-1:Alt+1:browser key-2:Alt+2: key-3:Alt+3: key-4:Alt+4: key-t:Alt+T:terminal key-f:Alt+F:files key-comma:Alt+,:settings)
+DEFAULT=$'Alt+1=browser\nAlt+T=terminal\nAlt+F=files\nAlt+,=settings'   # manifest 의 기본값과 같다
+FILES=16   # manifest 의 files 에 적은 실행 항목의 수
 
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -r "$RUN/deck-session-bus" ]; then
   DBUS_SESSION_BUS_ADDRESS=$(cat "$RUN/deck-session-bus"); export DBUS_SESSION_BUS_ADDRESS
@@ -16,42 +15,67 @@ fi
 bus() { local to=$1 path=$2; shift 2; timeout 10 gdbus call --session --dest "$to" --object-path "$path" --method "$@"; }
 kwin() { bus org.kde.KWin "$@"; }
 
-# 설정값 (앱이 settings.json 에 쓴다, 없으면 기본값). apply 로 불렸으면 새 값이 환경에 온다
-setting() { # setting <항목> <기본값>
-  if [ "${POCKETOP_SETTING:-}" = "$1" ]; then printf '%s\n' "$POCKETOP_VALUE"; return; fi
+# 짝들, 한 줄에 <키>=<앱> (앱이 꼴을 보고 settings.json 에 쓴다, 없으면 기본값). apply 로 불렸으면 새 값이 환경에 온다
+pairs() {
+  if [ "${POCKETOP_SETTING:-}" = keys ]; then printf '%s\n' "$POCKETOP_VALUE"; return; fi
   python3 -c '
 import json, os, sys
-try: v = json.load(open(os.environ["POCKETOP_EXT_CONFIG"] + "/settings.json")).get(sys.argv[1], sys.argv[2])
-except (OSError, ValueError, AttributeError): v = sys.argv[2]
-print(("true" if v else "false") if isinstance(v, bool) else str(v).strip().replace("\n", " "))' "$1" "$2"
+try: v = json.load(open(os.environ["POCKETOP_EXT_CONFIG"] + "/settings.json")).get("keys")
+except (OSError, ValueError, AttributeError): v = None
+print(v if isinstance(v, str) else sys.argv[1])' "$DEFAULT"
 }
-default_of() { local s; for s in "${SLOTS[@]}"; do [ "${s%%:*}" = "$1" ] && { echo "${s##*:}"; return; }; done; return 1; }
 
-# 다른 것이 이미 쥔 키인가: 앱의 옛 손질(Alt+1·T·F·,)이나 다른 확장(터미널의 Alt+T). 같은 키를 둘이 쥐면 나중 것이 빈 키로 굳는다
+# KDE 가 읽는 키의 이름. KDE 는 쉼표로 키를 나눈다
+kde_key() {
+  local mods=${1%"${1##*+}"} key=${1##*+}
+  case $key in Enter) key=Return ;; PageUp) key=PgUp ;; PageDown) key=PgDown ;; Insert) key=Ins ;; Delete) key=Del ;; ,) key='\,' ;; esac
+  printf '%s%s' "$mods" "$key"
+}
+
+# 다른 것이 이미 쥔 키인가: 앱의 옛 손질(Alt+1·T·F·,)이나 다른 확장(바탕 터미널의 Alt+T). 같은 키를 둘이 쥐면 나중 것이 빈 키로 굳는다
 taken() {
   case $1 in Alt+1|Alt+T|Alt+F|Alt+,) [ -e "$APPS/deck-toggle-browser.desktop" ] && return 0 ;; esac
-  grep -lFx "X-KDE-Shortcuts=$1" "$APPS"/*.desktop 2>/dev/null | grep -qv '/pocketop-launcher-[a-z0-9-]*\.desktop$'
+  grep -lFx "X-KDE-Shortcuts=$(kde_key "$1")" "$APPS"/*.desktop 2>/dev/null | grep -qv '/pocketop-launcher-key-[0-9]*\.desktop$'
 }
 
-# 칸마다 실행 항목 하나. 쓰지 않는 칸은 키 없이 둔다. 바뀐 것이 있으면 0, 키를 잃은 항목은 DROPPED 에
+# 짝마다 실행 항목 하나. 같은 키는 늘 같은 파일에 둔다: KDE 는 단축키를 파일 이름으로 기억해, 키가 파일을 옮겨 다니면 빈 키로 굳는다.
+# 남는 파일은 키 없이 둔다. 바뀐 것이 있으면 0, 쥐고 있던 키를 잃은 항목은 DROPPED 에
 DROPPED=()
 entries() {
-  local s id key value file changed=1
+  local n line key app file old changed=1
+  local -A wanted=() at=()
+  local -a order=()
   DROPPED=()
   mkdir -p "$APPS"
-  for s in "${SLOTS[@]}"; do
-    id=${s%%:*} key=${s#*:} key=${key%:*} value=$(setting "$id" "${s##*:}") file=$APPS/pocketop-launcher-$id.desktop
+  while IFS= read -r line; do
+    key=${line%=*} app=${line##*=}
+    [ -n "$key" ] && [ -n "$app" ] && [ -z "${wanted[$key]:-}" ] || continue
+    wanted[$key]=$app; order+=("$key")
+  done < <(pairs)
+  for ((n = 1; n <= FILES; n++)); do
+    key=$(sed -n 's/^X-Pocketop-Key=//p' "$APPS/pocketop-launcher-key-$n.desktop" 2>/dev/null)
+    if [ -n "$key" ] && [ -n "${wanted[$key]:-}" ]; then at[$n]=$key; wanted[$key]+=" placed"; fi
+  done
+  n=1
+  for key in ${order[@]+"${order[@]}"}; do
+    case ${wanted[$key]} in *" placed") continue ;; esac
+    while [ -n "${at[$n]:-}" ]; do n=$((n + 1)); done
+    [ "$n" -le "$FILES" ] || break
+    at[$n]=$key
+  done
+  for ((n = 1; n <= FILES; n++)); do
+    file=$APPS/pocketop-launcher-key-$n.desktop key=${at[$n]:-}
     {
       printf '[Desktop Entry]\nType=Application\nNoDisplay=true\n'
-      if [ "$id" = search ]; then printf 'Name=Search\nName[ko]=검색\nExec=/opt/pocketop/bin/launcher search\n'
-      else printf 'Name=Open with %s\nName[ko]=%s 로 열기\nExec=/opt/pocketop/bin/launcher press %s\n' "$key" "$key" "$id"; fi
-      if [ -n "$value" ] && [ "$value" != false ] && ! taken "$key"; then
-        # KDE 는 쉼표로 키를 나눈다
-        printf 'X-KDE-Shortcuts=%s\n' "${key/%,/\\,}"
+      if [ -z "$key" ]; then printf 'Name=Free key\nName[ko]=빈 키\nExec=true\n'
+      else
+        printf 'Name=Open with %s\nName[ko]=%s 로 열기\nExec=/opt/pocketop/bin/launcher open %s\nX-Pocketop-Key=%s\n' "$key" "$key" "${wanted[$key]% placed}" "$key"
+        taken "$key" || printf 'X-KDE-Shortcuts=%s\n' "$(kde_key "$key")"
       fi
     } > "$file.new"
     if cmp -s "$file.new" "$file"; then rm "$file.new"; continue; fi
-    if grep -qs '^X-KDE-Shortcuts=' "$file" && ! grep -q '^X-KDE-Shortcuts=' "$file.new"; then DROPPED+=("$file"); fi
+    old=$(grep -s '^X-KDE-Shortcuts=' "$file")
+    if [ -n "$old" ] && ! grep -qFx "$old" "$file.new"; then DROPPED+=("$file"); fi
     mv "$file.new" "$file"; changed=0
   done
   return $changed
@@ -90,16 +114,13 @@ has_window() { # has_window <찾을 글> <이름(소문자)…>
 }
 
 press() {
-  local id=$1 app asked found q entry classes js n script
-  app=$(setting "$id" "$(default_of "$id")")
-  [ -n "$app" ] || return 0
-  asked=$app
-  case ${app,,} in
+  local app=$1 asked=$1 found q entry classes js n script
+  case $app in
     browser)
       # xdg-mime 은 KDE 의 설정 파일까지 봐야 답이 맞다
       app=$(XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 xdg-mime query default x-scheme-handler/https 2>/dev/null) ;;
     terminal)
-      # 터미널 확장이 있으면 그것이 터미널이다: 제 창들의 앞뒤를 스스로 바꾼다
+      # 바탕 터미널 확장이 있으면 그것이 터미널이다: 제 창들의 앞뒤를 스스로 바꾼다
       if [ -x /opt/pocketop/bin/desktop-terminal ]; then exec /opt/pocketop/bin/desktop-terminal toggle; fi
       app=org.kde.konsole ;;
     files) app=org.kde.dolphin ;;
@@ -124,9 +145,8 @@ press() {
 }
 
 case ${1:-} in
-  search) bus org.kde.krunner /App org.kde.krunner.App.toggleDisplay > /dev/null ;;
-  press) default_of "${2:-}" > /dev/null || { echo "launcher: 없는 칸: ${2:-}" >&2; exit 2; }; press "$2" ;;
+  open) [ -n "${2:-}" ] || { echo "launcher: 앱을 적지 않았다" >&2; exit 2; }; press "$2" ;;
   keys) keys ;;
   entries) entries || true ;;
-  *) echo "usage: launcher search | press <slot> | keys | entries" >&2; exit 2 ;;
+  *) echo "usage: launcher open <app> | keys | entries" >&2; exit 2 ;;
 esac

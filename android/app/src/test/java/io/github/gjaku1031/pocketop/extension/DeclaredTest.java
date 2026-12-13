@@ -176,4 +176,15 @@ class DeclaredTest {
         assertEquals("/home/ubuntu/.config/pocketop/ext/" + ID, env.get("POCKETOP_EXT_CONFIG"));
         assertEquals("/home/ubuntu/.local/state/pocketop/ext/" + ID, env.get("POCKETOP_EXT_STATE"));
     }
+
+    @Test void 검색창은_설치_폴더를_고쳐_적어도_공식_확장만_켠다() throws IOException {
+        Map<String, Object> m = Examples.set(Examples.one("widgets"), "/settings", Examples.array(Examples.object("id", "s", "type", "builtin", "builtin", "search-box")));
+        manifest(m, ID, "1.0.0");
+        for (Map.Entry<String, Integer> e : Map.of("official", 1, "file", 1, "https://github.com/example/hello", 0, "", 0).entrySet()) {
+            Files.writeString(home.resolve(".local/state/pocketop/engine/records/" + ID + ".json"),
+                    new JSONObject(Map.of("id", ID, "version", "1.0.0", "state", "installed", "dir", dir(ID, "1.0.0"), "ubuntu", "base", "origin", e.getKey())).toString());
+            declared.refresh();
+            assertEquals(e.getValue(), AppFeatures.users(declared, AppFeatures.Feature.SEARCH_BOX).size(), e.getKey());
+        }
+    }
 }

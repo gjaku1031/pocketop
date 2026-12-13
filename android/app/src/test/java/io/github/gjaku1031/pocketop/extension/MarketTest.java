@@ -280,7 +280,7 @@ class MarketTest {
         note.put("permissions", mcp);
         Market m = official(term).community(note).market();
         check(m.find(Tab.OFFICIAL, "term"), Mark.NONE, null, Act.INSTALL);
-        check(m.find(Tab.COMMUNITY, "alice.note"), Mark.NONE, "공식 확장만 받을 수 있는 권한을 요구해요: 터미널에서 Pocketop 기능 쓰기");
+        check(m.find(Tab.COMMUNITY, "alice.note"), Mark.NONE, "공식 확장만 받을 수 있는 권한을 요구해요: 터미널에서 Pocketop 기능 쓰기나 모니터 검색창");
     }
 
     /** 우분투 없는 폰에서 테마(none)가 권하는 스타터(desktop)를 고른 채로 두면 테마까지 거절된다 */

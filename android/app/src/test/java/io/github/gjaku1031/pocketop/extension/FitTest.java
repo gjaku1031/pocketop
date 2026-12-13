@@ -76,7 +76,7 @@ class FitTest {
     }
 
     @Test void 터미널의_MCP_는_공식_확장만_청한다() {
-        String why = "공식 확장만 받을 수 있는 권한을 요구해요: 터미널에서 Pocketop 기능 쓰기";
+        String why = "공식 확장만 받을 수 있는 권한을 요구해요: 터미널에서 Pocketop 기능 쓰기나 모니터 검색창";
         assertNull(rest(Examples.set(Examples.one("ssh"), "/permissions/mcp", "terminal"), FakeExtensionPort.OFFICIAL));
         assertNull(rest(Examples.set(Examples.one("ssh"), "/permissions/mcp", "terminal"), Origin.FILE), "디버그로는 깔리지만 MCP 는 안 된다 (AgainTest)");
         assertEquals(why, rest(Examples.set(Examples.one("widgets"), "/permissions/mcp", "terminal"), community("example")));
@@ -115,4 +115,11 @@ class FitTest {
     }
 
     @Test void 따로_받을_파일이_있는_확장도_된다() { assertNull(rest(Examples.one("wallpaper"), FakeExtensionPort.OFFICIAL)); }
+
+    @Test void 검색창은_공식_확장만_켠다() {
+        phone.builtins = Set.of("search-box");
+        Map<String, Object> m = Examples.set(Examples.one("widgets"), "/settings", Examples.array(Examples.object("id", "s", "type", "builtin", "builtin", "search-box")));
+        assertEquals("공식 확장만 받을 수 있는 권한을 요구해요: 터미널에서 Pocketop 기능 쓰기나 모니터 검색창", rest(m, community("example")));
+        assertNull(rest(m, Origin.FILE));
+    }
 }

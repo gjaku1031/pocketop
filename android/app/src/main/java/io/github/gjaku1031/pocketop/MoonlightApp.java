@@ -66,4 +66,9 @@ final class MoonlightApp implements MonitorApps.Adapter {
         MoonlightStream s = made.get();
         if (s != null) s.input().releaseAll();
     }
+
+    @Override public void coverModifiers() {
+        MoonlightStream s = made.get();
+        if (s != null) s.input().coverModifiers();
+    }
 }

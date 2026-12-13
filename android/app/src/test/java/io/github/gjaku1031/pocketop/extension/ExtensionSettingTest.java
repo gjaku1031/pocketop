@@ -30,6 +30,7 @@ class ExtensionSettingTest {
                 Map.of("id", "height", "type", "number", "label", Map.of("en", "Height"), "default", 30L, "min", 20L, "max", 45L, "step", 10L),
                 Map.of("id", "prefix", "type", "text", "label", Map.of("en", "Prefix"), "default", "", "maxLength", 5L),
                 Map.of("id", "picture", "type", "image", "label", Map.of("en", "Picture"), "choices", List.of(Map.of("image", "pictures/dawn.png", "label", Map.of("en", "Dawn")), Map.of("image", "night.jpg"), Map.of("image", "photo-sea.jpg", "label", Map.of("en", "Sea")))),
+                Map.of("id", "keys", "type", "keys", "label", Map.of("en", "Keys"), "default", "Alt+N=files"),
                 Map.of("id", "now", "type", "action", "label", Map.of("en", "Now"), "run", List.of("now")),
                 Map.of("id", "card", "type", "builtin", "builtin", "game-streaming")));
         return settings(json);
@@ -58,6 +59,10 @@ class ExtensionSettingTest {
         assertEquals("한글 다섯", one("prefix").parse("한글 다섯"));
         for (String bad : List.of("여섯 글자임", "a\nb")) assertNull(one("prefix").parse(bad), bad);
         assertNull(one("now").parse("true"), "값이 없는 항목");
+        assertEquals("Alt+N=files\nF9=org.kde.kate", one("keys").parse("Alt+N=files\nF9=org.kde.kate"));
+        for (String bad : List.of("N=files", "Alt+N=sh -c id", "Alt+N=files\nAlt+N=x")) assertNull(one("keys").parse(bad), bad);
+        assertEquals("Alt+N, F9", one("keys").shown("Alt+N=files\nF9=org.kde.kate"));
+        assertEquals("없음", one("keys").shown(""));
     }
 
     private static final String PICTURES = "/home/ubuntu/.config/pocketop/ext/" + one("picture").ext() + "/images/picture/";
@@ -92,7 +97,7 @@ class ExtensionSettingTest {
     @Test void 값은_파일_하나에_있고_확장이_고친_것은_다시_본다(@TempDir File home) throws Exception {
         SettingStore store = new SettingStore(home);
         List<ExtensionSetting> items = all();
-        assertEquals(Map.of("dock", true, "shell", "bash", "height", 30L, "prefix", "", "picture", ""), store.read("a.b", items), "파일이 없으면 기본값");
+        assertEquals(Map.of("dock", true, "shell", "bash", "height", 30L, "prefix", "", "picture", "", "keys", "Alt+N=files"), store.read("a.b", items), "파일이 없으면 기본값");
         store.write("a.b", items, "height", 40L);
         Path f = home.toPath().resolve(".config/pocketop/ext/a.b/settings.json");
         JSONObject written = new JSONObject(Files.readString(f));
@@ -100,7 +105,7 @@ class ExtensionSettingTest {
         assertEquals("bash", written.getString("shell"), "고르지 않은 것도 기본값으로 적혀 있다");
         assertFalse(written.has("now"));
         Files.writeString(f, "{\"dock\":\"yes\",\"shell\":\"zsh\",\"height\":7,\"prefix\":[1],\"picture\":\"/etc/passwd\",\"gone\":1}", StandardCharsets.UTF_8);
-        assertEquals(Map.of("dock", true, "shell", "zsh", "height", 30L, "prefix", "", "picture", ""), store.read("a.b", items));
+        assertEquals(Map.of("dock", true, "shell", "zsh", "height", 30L, "prefix", "", "picture", "", "keys", "Alt+N=files"), store.read("a.b", items));
         store.fill("a.b", items);
         assertFalse(new JSONObject(Files.readString(f)).has("gone"), "없어진 항목의 값은 버린다");
         Files.writeString(f, "{반쯤", StandardCharsets.UTF_8);

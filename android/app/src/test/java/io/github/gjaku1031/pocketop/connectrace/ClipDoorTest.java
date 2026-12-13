@@ -20,10 +20,12 @@ import java.util.concurrent.TimeUnit;
 /** 클립보드 문 (#407): 토큰을 아는 쪽끼리만 글이 오가고, 상주는 받은 글을 넣기만 한다 */
 class ClipDoorTest {
     private final List<String> put = new ArrayList<>();
-    private final ClipDoor.Setter setter = t -> { put.add(t); return null; };
+    private final ClipDoor.Setter setter = (t, secret) -> { put.add(t + (secret ? " (비밀)" : "")); return null; };
 
     /** 127.0.0.1 에서 상주 한 연결과 Deck 한 번 보내기를 맞붙인다. [Deck 쪽 답, 상주 쪽 결과] */
-    private String[] exchange(String serverToken, String clientToken, String text, ClipDoor.Setter s) throws Exception {
+    private String[] exchange(String serverToken, String clientToken, String text, ClipDoor.Setter s) throws Exception { return exchange(serverToken, clientToken, text, false, s); }
+
+    private String[] exchange(String serverToken, String clientToken, String text, boolean secret, ClipDoor.Setter s) throws Exception {
         try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             CompletableFuture<String> server = CompletableFuture.supplyAsync(() -> {
                 try (Socket c = ss.accept()) {
@@ -34,7 +36,7 @@ class ClipDoorTest {
             String client;
             try (Socket c = new Socket(InetAddress.getLoopbackAddress(), ss.getLocalPort())) {
                 c.setSoTimeout(3000);
-                client = ClipDoor.send(c.getInputStream(), c.getOutputStream(), clientToken, text);
+                client = ClipDoor.send(c.getInputStream(), c.getOutputStream(), clientToken, text, secret);
             } catch (IOException e) { client = "IOException " + e.getMessage(); }
             return new String[]{client, server.get(5, TimeUnit.SECONDS)};
         }
@@ -48,6 +50,12 @@ class ClipDoorTest {
         assertEquals(List.of("한글 😀 line\nend"), put);
     }
 
+    @Test void 비밀이라는_표시도_간다() throws Exception {
+        String token = DoorAuth.newToken();
+        assertNull(exchange(token, token, "암호", true, setter)[0]);
+        assertEquals(List.of("암호 (비밀)"), put);
+    }
+
     @Test void 토큰을_모르는_앱은_넣지_못한다() throws Exception {
         String[] r = exchange(DoorAuth.newToken(), DoorAuth.newToken(), "남의 글", setter);
         assertEquals("거절: 토큰이 맞지 않음", r[1]);
@@ -57,7 +65,7 @@ class ClipDoorTest {
 
     @Test void 상주가_넣지_못하면_까닭이_Deck_에_온다() throws Exception {
         String token = DoorAuth.newToken();
-        String[] r = exchange(token, token, "글", t -> "setPrimaryClip 이 SecurityException 를 던짐");
+        String[] r = exchange(token, token, "글", (t, secret) -> "setPrimaryClip 이 SecurityException 를 던짐");
         assertEquals("상주가 넣지 못함: setPrimaryClip 이 SecurityException 를 던짐", r[0]);
     }
 
@@ -67,7 +75,7 @@ class ClipDoorTest {
         java.io.ByteArrayOutputStream sent = new java.io.ByteArrayOutputStream();
         InputStream fake = new java.io.ByteArrayInputStream(
                 ("DECKCLIP1 00112233445566778899aabbccddeeff\n" + "0".repeat(64) + "\n").getBytes("UTF-8"));
-        String r = ClipDoor.send(fake, sent, token, "비밀번호");
+        String r = ClipDoor.send(fake, sent, token, "비밀번호", true);
         assertTrue(r.startsWith("상주를 확인하지 못함"), r);
         assertEquals(1, sent.toString("UTF-8").split("\n").length, "nonce·증명 한 줄만 보냈다");
         assertTrue(!sent.toString("UTF-8").contains("비밀번호"));
@@ -75,7 +83,7 @@ class ClipDoorTest {
 
     @Test void 상주가_아닌_것이_답하면_멈춘다() throws IOException {
         OutputStream sink = new java.io.ByteArrayOutputStream();
-        String r = ClipDoor.send(new java.io.ByteArrayInputStream("HTTP/1.1 400\n".getBytes("UTF-8")), sink, "t", "글");
+        String r = ClipDoor.send(new java.io.ByteArrayInputStream("HTTP/1.1 400\n".getBytes("UTF-8")), sink, "t", "글", false);
         assertEquals("상주가 아닌 것이 답함", r);
     }
 
@@ -173,7 +181,7 @@ class ClipDoorTest {
 
     @Test void 너무_큰_글은_문을_쓰지_않는다() throws IOException {
         String big = "a".repeat(ClipDoor.MAX_BYTES + 1);
-        String r = ClipDoor.send(new java.io.ByteArrayInputStream(new byte[0]), new java.io.ByteArrayOutputStream(), "t", big);
+        String r = ClipDoor.send(new java.io.ByteArrayInputStream(new byte[0]), new java.io.ByteArrayOutputStream(), "t", big, false);
         assertTrue(r.startsWith("글이 커서"), r);
     }
 }

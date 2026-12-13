@@ -102,6 +102,7 @@ class SettingsExtensionsTest {
         @Override public void photo(ExtensionSetting s) { did.add(s.id() + "<갤러리"); }
         @Override public void pick(String title, List<ExtensionSettingPresses.Choice> c) { choices = c; }
         @Override public void type(ExtensionSetting s, String now, Consumer<String> done) { done.accept(now + "y"); }
+        @Override public void pairs(ExtensionSetting s, String now) { did.add(s.id() + "=" + now); }
         @Override public void run(ExtensionRun run, Runnable f) { did.add(run.mark()); failed = f; }
         @Override public void open(String builtin) { did.add(builtin); }
         @Override public void tell(String text) { did.add(text); }

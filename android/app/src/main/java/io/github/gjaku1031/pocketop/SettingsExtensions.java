@@ -47,7 +47,7 @@ final class SettingsExtensions {
         Kind kind = switch (i.type()) {
             case TOGGLE -> Kind.SWITCH;
             case NUMBER -> Kind.STEP;
-            case CHOICE, TEXT, IMAGE -> Kind.PICK;
+            case CHOICE, TEXT, IMAGE, KEYS -> Kind.PICK;
             case ACTION -> Kind.RUN;
             case BUILTIN -> Kind.OPEN;
         };

@@ -171,7 +171,8 @@ public final class WaylandCompositor {
     }
 
     public interface ClipboardListener {
-        void onGuestClipboardText(String text);
+        /** Deck: secret = 복사한 앱이 비밀로 표시했다 (Pocketop #160) */
+        void onGuestClipboardText(String text, boolean secret);
     }
 
     private static volatile ClipboardListener clipboardListener;
@@ -185,9 +186,9 @@ public final class WaylandCompositor {
     }
 
     @SuppressWarnings("unused")
-    static void onClipboardText(byte[] utf8) {
+    static void onClipboardText(byte[] utf8, boolean secret) {
         ClipboardListener l = clipboardListener;
-        if (l != null && utf8 != null) l.onGuestClipboardText(new String(utf8, java.nio.charset.StandardCharsets.UTF_8));
+        if (l != null && utf8 != null) l.onGuestClipboardText(new String(utf8, java.nio.charset.StandardCharsets.UTF_8), secret);
     }
 
     public interface TextInputListener {

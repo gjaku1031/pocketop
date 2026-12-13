@@ -12,7 +12,7 @@ import java.util.Map;
 /**
  * 깔린 확장이 설정 화면에 더한 항목 하나 (규격 3.8). 값이 이 항목의 것인지는 여기서만 정한다: 화면, 게스트의 {@code pocketop-ext set},
  * 파일에 있던 값이 모두 {@link #parse} 나 {@link #valid} 를 지난다. 도는 명령(argv)은 담지 않는다 ({@link ExtensionTile} 과 같은 까닭).
- * 값은 Boolean(toggle)·Long(number)·String(choice·text·image) 이다.
+ * 값은 Boolean(toggle)·Long(number)·String(choice·text·image·keys) 이다.
  *
  * @param from    보일 꼴로 다듬은 확장의 이름
  * @param group   설정의 어느 묶음에도 보이나, 확장의 화면에만이면 null
@@ -24,7 +24,7 @@ import java.util.Map;
  */
 public record ExtensionSetting(String ext, String from, String id, Type type, String label, String sub, Group group, List<Choice> choices, Object def,
                                long min, long max, long step, int maxLength, boolean command, boolean deck, boolean desktop, String builtin) {
-    public enum Type { TOGGLE, CHOICE, NUMBER, TEXT, IMAGE, ACTION, BUILTIN }
+    public enum Type { TOGGLE, CHOICE, NUMBER, TEXT, IMAGE, /** 단축키와 앱의 짝 ({@link KeyPairs}) */ KEYS, ACTION, BUILTIN }
 
     public enum Group { LOOK, UBUNTU, CONNECTION }
 
@@ -83,7 +83,7 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
         Object v = switch (type) {
             case TOGGLE -> text.equals("true") ? Boolean.TRUE : text.equals("false") ? Boolean.FALSE : null;
             case NUMBER -> text.matches("-?(0|[1-9][0-9]{0,6})") ? (Object) Long.valueOf(text) : null;
-            case CHOICE, TEXT, IMAGE -> text;
+            case CHOICE, TEXT, IMAGE, KEYS -> text;
             default -> null;
         };
         return valid(v) ? v : null;
@@ -99,6 +99,7 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
             case NUMBER -> v instanceof Long n && n >= min && n <= max && (n - min) % step == 0;
             case CHOICE -> choices.stream().anyMatch(c -> c.value.equals(v));
             case TEXT -> v instanceof String s && s.codePointCount(0, s.length()) <= maxLength && s.chars().noneMatch(c -> c < ' ');
+            case KEYS -> v instanceof String s && KeyPairs.of(s) != null;
             case IMAGE -> v instanceof String s && (s.isEmpty() || s.startsWith("/") && s.chars().noneMatch(c -> c < ' ') && s.endsWith("/" + SettingStore.CONFIGS + "/" + ext + "/" + pictures() + "/" + name(s))
                     && name(s).matches("[A-Za-z0-9_.+-]+\\.(png|jpg|jpeg|webp)"));
             default -> false;
@@ -116,6 +117,10 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
         return switch (type) {
             case NUMBER, TEXT -> type == Type.TEXT ? UntrustedText.name((String) value, "") : text(value);
             case CHOICE -> choices.stream().filter(c -> c.value.equals(value)).map(Choice::label).findFirst().orElse("");
+            case KEYS -> {
+                List<KeyPairs.Pair> all = KeyPairs.of((String) value).all();
+                yield all.isEmpty() ? Texts.get(R.string.setting_keys_none) : all.stream().map(KeyPairs.Pair::key).collect(java.util.stream.Collectors.joining(", "));
+            }
             // 후보를 먼저 본다: 후보의 이름도 photo- 로 시작할 수 있다. 새 판에서 없어진 후보의 그림도 남아 있어 이름으로 보인다
             case IMAGE -> value.equals("") ? Texts.get(R.string.setting_picture_none) : choices.stream().filter(c -> picked(value, c)).map(Choice::label).findFirst()
                     .orElseGet(() -> name(value).startsWith(PHOTO) ? Texts.get(R.string.setting_picture_photo) : name(value));

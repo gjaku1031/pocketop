@@ -25,6 +25,7 @@ class SettingEffectsTest {
         @Override public void wirelessUse() { did.add("wirelessUse"); }
         @Override public void shellInput() { did.add("shellInput"); }
         @Override public void gameStreaming() { did.add("gameStreaming"); }
+        @Override public void clipHistory() { did.add("clipHistory"); }
     };
 
     private final SettingEffects.Screen screen = new SettingEffects.Screen() {
@@ -40,6 +41,7 @@ class SettingEffectsTest {
         @Override public void language() { did.add("화면:language"); }
         @Override public void monitorNotices() { did.add("화면:monitorNotices"); }
         @Override public void keyboardLayout() { did.add("화면:keyboardLayout"); }
+        @Override public void search() { did.add("화면:search"); }
     };
 
     @Test void 화면이_없어도_카메라_방향을_바꾸면_찍는_쪽에_반영한다() {
@@ -92,7 +94,7 @@ class SettingEffectsTest {
             @Override public void phoneTextSize() { } @Override public void spacing() { } @Override public void cursorScale() { }
             @Override public void mouseSpeed() { } @Override public void termFont() { } @Override public void hangulFont() { }
             @Override public void look() { } @Override public void hangulToggle() { }
-            @Override public void deckLook() { } @Override public void language() { } @Override public void monitorNotices() { } @Override public void keyboardLayout() { }
+            @Override public void deckLook() { } @Override public void language() { } @Override public void monitorNotices() { } @Override public void keyboardLayout() { } @Override public void search() { }
         });
         e.changed(DeckSettings.MOUSE_SPEED);
         assertEquals(List.of("화면:mouseSpeed"), did);
@@ -105,7 +107,7 @@ class SettingEffectsTest {
         if (!SettingEffects.keys().contains(DeckSettings.TERM_THEME)) missing.add(DeckSettings.TERM_THEME);
         assertEquals(List.of(), missing);
         for (String k : SettingEffects.keys()) {
-            if (List.of(DeckSettings.AUTO_START, DeckSettings.HOME_TILES, DeckSettings.DESKTOP_PAGE_TILES, DeckSettings.HOME_TILES_WIDE, DeckSettings.DESKTOP_PAGE_TILES_WIDE, DeckSettings.FAVOURITES, DeckSettings.SIDE_COLUMN, DeckSettings.EXTENSION_ASKS, DeckSettings.EXTENSIONS_BLOCKED, DeckSettings.EXTENSIONS_MUTED, DeckSettings.WIDGETS, DeckSettings.WIDGET_PRESETS, DeckSettings.THEME, DeckSettings.DECK_WALLPAPERS).contains(k)) continue;   // 바꿀 때 할 일이 없다: 폰을 켤 때, 듣는 쪽(폰 덱)이 다시 그릴 때 읽는다
+            if (List.of(DeckSettings.AUTO_START, DeckSettings.HOME_TILES, DeckSettings.DESKTOP_PAGE_TILES, DeckSettings.HOME_TILES_WIDE, DeckSettings.DESKTOP_PAGE_TILES_WIDE, DeckSettings.FAVOURITES, DeckSettings.SIDE_COLUMN, DeckSettings.SEARCH_FIND, DeckSettings.EXTENSION_ASKS, DeckSettings.EXTENSIONS_BLOCKED, DeckSettings.EXTENSIONS_MUTED, DeckSettings.WIDGETS, DeckSettings.WIDGET_PRESETS, DeckSettings.THEME, DeckSettings.DECK_WALLPAPERS).contains(k)) continue;   // 바꿀 때 할 일이 없다: 폰을 켤 때, 듣는 쪽(폰 덱)이 다시 그릴 때 읽는다
             did.clear();
             SettingEffects e = new SettingEffects(apps);
             e.attach(screen);

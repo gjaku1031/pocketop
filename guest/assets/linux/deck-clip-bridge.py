@@ -26,7 +26,9 @@ import time
 
 MAX = 1 << 20
 MARK = "application/x-deck-clip-bridge"
-# 읽을 때 고르는 순서이자 다리가 내는 글 MIME (뒤에 MARK)
+# 복사한 앱이 비밀로 표시했다는 MIME (KeePassXC, Chrome 의 비밀번호 복사). 받는 쪽이 기록에 담지 않게 함께 옮긴다 (#160)
+SECRET = "x-kde-passwordManagerHint"
+# 읽을 때 고르는 순서이자 다리가 내는 글 MIME (뒤에 MARK, 비밀이면 SECRET 도)
 TEXT = ("text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "TEXT", "STRING")
 READ_TIMEOUT = 3.0
 MANAGERS = ("ext_data_control_manager_v1", "zwlr_data_control_manager_v1")
@@ -93,24 +95,24 @@ def pick_text(mimes):
 
 
 class Bridge:
-    """옮길지 정하는 부분 (소켓과 따로라 시험한다). put(to, data) 가 실제로 넣는다."""
+    """옮길지 정하는 부분 (소켓과 따로라 시험한다). put(to, data, secret) 이 실제로 넣는다."""
 
     def __init__(self, put):
         self.put = put
         self.last = None
 
-    def text(self, src, dst, data):
+    def text(self, src, dst, data, secret=False):
         if not data:
             return False
         if len(data) > MAX:
             log(f"{src} → {dst}: {MAX}바이트 넘어 건너뜀")
             return False
-        h = hashlib.sha256(data).digest()
+        h = hashlib.sha256(data).digest(), secret  # 같은 글이라도 비밀 표시가 달라지면 다시 알린다
         if h == self.last:
             return False
         self.last = h
-        self.put(dst, data)
-        log(f"{src} → {dst}: {len(data)}바이트")
+        self.put(dst, data, secret)
+        log(f"{src} → {dst}: {len(data)}바이트" + (" [secret]" if secret else ""))
         return True
 
 
@@ -223,7 +225,7 @@ class Conn:
         self.req(oid, 1, "")  # offer.destroy
 
     def serve(self, sid, mime, fd):
-        data = self.payloads.get(sid, b"") if mime != MARK else b""
+        data = b"" if mime == MARK else b"secret" if mime == SECRET else self.payloads.get(sid, b"")
 
         def write():
             try:
@@ -237,6 +239,10 @@ class Conn:
     def ours(self):
         """지금 선택이 다리가 낸 것(MARK)인가"""
         return bool(self.selection) and MARK in self.offers.get(self.selection, ())
+
+    def secret(self):
+        """지금 선택을 복사한 앱이 비밀로 표시했는가"""
+        return bool(self.selection) and SECRET in self.offers.get(self.selection, ())
 
     def read_selection(self):
         """지금 선택의 글 (바이트). 다리가 낸 것·글 아님·시간 넘김이면 None. 상한을 넘으면 MAX+1 바이트까지."""
@@ -264,10 +270,10 @@ class Conn:
         finally:
             os.close(r)
 
-    def set_text(self, data):
+    def set_text(self, data, secret=False):
         sid = self.new("source")
         self.req(self.mgr, 0, "n", sid)  # create_data_source
-        for m in TEXT + (MARK,):
+        for m in TEXT + (MARK,) + ((SECRET,) if secret else ()):
             self.req(sid, 0, "s", m)  # source.offer
         self.payloads[sid] = data
         self.req(self.device, 0, "o", sid)  # set_selection (앞 source 는 cancelled 로 치운다)
@@ -300,13 +306,14 @@ def main():
         log(f"다리 안 놓음: {e}")
         return 0
     conns = {outer.name: outer, inner.name: inner}
-    bridge = Bridge(lambda dst, data: conns[dst].set_text(data))
+    bridge = Bridge(lambda dst, data, secret: conns[dst].set_text(data, secret))
 
     def changed(c):
         other = inner if c is outer else outer
+        secret = c.secret()  # 읽는 동안 선택이 바뀔 수 있다: 먼저 본다
         data = c.read_selection()
         if data is not None:
-            bridge.text(c.name, other.name, data)
+            bridge.text(c.name, other.name, data, secret)
         elif not c.ours():
             # 글이 아닌 것(그림)을 복사했거나 선택이 비었다: 같은 글을 다시 복사해도 옮기게 기억을 지운다 (12-05 리뷰)
             bridge.last = None

@@ -6,9 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
-import android.util.DisplayMetrics;
 import android.util.Log;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -17,6 +15,7 @@ import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.ui.MonitorDraw;
 import io.github.gjaku1031.pocketop.ui.Theme;
 
 /**
@@ -49,6 +48,7 @@ public final class MonitorModal {
     public final FrameLayout layer;
 
     private final Context ctx;
+    private final MonitorDraw draw;
     private final Notices notices;
     private final Host host;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -71,6 +71,7 @@ public final class MonitorModal {
     /** @param monitor 모니터 화면의 Context (크기를 그 화면에서 읽는다) */
     public MonitorModal(Context monitor, AndroidNotices n, Host host) {
         this.ctx = monitor;
+        this.draw = new MonitorDraw(monitor);
         this.notices = n.notices;
         this.host = host;
         layer = new FrameLayout(monitor);
@@ -265,21 +266,9 @@ public final class MonitorModal {
     }
 
     // ================= 그리기 =================
-    /** 1440 줄 모니터에서의 px 을 이 모니터의 px 로: 해상도가 달라도 화면에서 같은 크기로 보인다 */
-    private int px(float v) {
-        DisplayMetrics m = ctx.getResources().getDisplayMetrics();
-        return Math.round(v * Math.min(m.widthPixels, m.heightPixels) / 1440f);
-    }
+    private int px(float v) { return draw.px(v); }
 
-    private TextView text(String s, float size, int color, boolean bold) {
-        TextView t = new TextView(ctx);
-        t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(size));
-        t.setTextColor(color);
-        t.setTypeface(bold ? Theme.UI_BOLD : Theme.UI);
-        t.setPadding(0, px(6), 0, px(6));
-        return t;
-    }
+    private TextView text(String s, float size, int color, boolean bold) { return draw.text(s, size, color, bold); }
 
     private TextView button(LinearLayout row, String label, boolean main) {
         TextView b = text(label, 24, main ? Theme.CRUST : Theme.TEXT, true);
@@ -293,11 +282,5 @@ public final class MonitorModal {
     }
 
     /** @param stroke 테두리 색. 0 이면 없다 */
-    private GradientDrawable round(int color, int stroke) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(px(20));
-        if (stroke != 0) d.setStroke(Math.max(1, px(2)), stroke);
-        return d;
-    }
+    private GradientDrawable round(int color, int stroke) { return draw.round(color, stroke); }
 }

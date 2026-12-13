@@ -200,12 +200,14 @@ def main():
     check("pick_text: 다리 표지면 None", B.pick_text(["text/plain", B.MARK]) is None)
     check("pick_text: 글 없으면 None", B.pick_text(["image/png"]) is None)
     puts = []
-    br = B.Bridge(lambda d, x: puts.append((d, x)))
+    br = B.Bridge(lambda d, x, secret: puts.append((d, x, secret)))
     br.text("a", "b", b"x")
     br.text("b", "a", b"x")
     br.text("a", "b", b"")
     br.text("a", "b", b"y" * (B.MAX + 1))
-    check("Bridge: 같은 글·빈 글·상한 넘음은 건너뜀", puts == [("b", b"x")])
+    check("Bridge: 같은 글·빈 글·상한 넘음은 건너뜀", puts == [("b", b"x", False)])
+    br.text("a", "b", b"x", True)
+    check("Bridge: 같은 글이 비밀로 다시 오면 알린다", puts[-1] == ("b", b"x", True))
 
     tmp = tempfile.mkdtemp()
     outer = FakeComp(os.path.join(tmp, "wayland-0"), "zwlr_data_control_manager_v1")
@@ -233,6 +235,13 @@ def main():
         time.sleep(0.4)
         check("같은 글을 다른 이가 다시 내도 건너뜀", not outer.owner_is_bridge())
 
+        # 비밀번호 관리자의 표시가 바깥 선택에도 붙는다 (#160)
+        check("표시 없는 글에는 비밀 MIME 이 없음", B.SECRET not in inner.read()[1])
+        inner.set_text(b"hunter2", mimes=("text/plain;charset=utf-8", "text/plain", B.SECRET))
+        check("비밀 표시도 함께 옮김", until(lambda: outer.owner_is_bridge() and outer.read()[0] == b"hunter2") and B.SECRET in outer.read()[1])
+        outer.set_text(b"phone 3")
+        until(lambda: inner.owner_is_bridge() and inner.read()[0] == b"phone 3")
+
         inner.set_text(b"\x89PNG", mimes=("image/png",))
         time.sleep(0.3)
         check("글 아닌 선택은 안 옮김", not outer.owner_is_bridge())
@@ -257,7 +266,7 @@ def main():
             p.kill()
         err = p.communicate()[1]
         outer.close()
-    check("로그에 글 내용 없음", "폰 글" not in err and "from kde" not in err and "phone 2" not in err)
+    check("로그에 글 내용 없음", "폰 글" not in err and "from kde" not in err and "phone 2" not in err and "hunter2" not in err)
     if fail:
         print(err, file=sys.stderr)
     return fail

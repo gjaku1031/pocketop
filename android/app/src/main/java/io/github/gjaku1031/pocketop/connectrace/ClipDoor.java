@@ -14,7 +14,8 @@ import java.nio.charset.StandardCharsets;
  * <p>
  * 문은 127.0.0.1 TCP 이고, 상대의 uid·토큰·시한으로 지킨다 ({@link DoorAuth}). 서로 확인한 뒤의 말:
  * <ol>
- * <li>Deck → {@code <바이트 수>} 줄과 UTF-8 글</li>
+ * <li>Deck → {@code <바이트 수>} 줄과 UTF-8 글. 비밀로 표시된 글이면 {@code <바이트 수> secret} (#160). 이 말을 모르는 앞 판의 상주는 거절하고,
+ *     Deck 은 앱 이름으로 넣는다</li>
  * <li>상주 → {@code ok} 또는 {@code err <까닭>}</li>
  * </ol>
  * <p>
@@ -25,11 +26,14 @@ public final class ClipDoor {
     /** 상주가 문의 포트를 적는 파일 (셸만 쓰는 폴더, 앱이 읽을 수 있게 0644) */
     public static final String PORT_FILE = "/data/local/tmp/pocketop-clip.port";
     static final String HELLO = "DECKCLIP1";
+    private static final String SECRET = " secret";
+    /** {@code ClipDescription.EXTRA_IS_SENSITIVE} (안드로이드 13 부터 이름이 있고, 앞 판에서는 아무 뜻이 없다) */
+    public static final String SENSITIVE = "android.content.extra.IS_SENSITIVE";
     /** 받는 글의 상한 (UTF-8 바이트). 클립보드 Binder 한도보다 넉넉하다: 넘으면 Deck 이 문을 쓰지 않는다 */
     public static final int MAX_BYTES = 2 * 1024 * 1024;
 
     /** 상주 쪽: 받은 글을 클립보드에 넣는다. 넣었으면 null, 아니면 까닭 */
-    public interface Setter { String set(String text); }
+    public interface Setter { String set(String text, boolean secret); }
 
     private ClipDoor() { }
 
@@ -43,23 +47,25 @@ public final class ClipDoor {
         if (no != null) return "거절: 형식이 틀림";
         authed.run();
         int n;
-        try { n = Integer.parseInt(DoorAuth.readLine(in)); }
+        String size = DoorAuth.readLine(in);
+        boolean secret = size.endsWith(SECRET);
+        try { n = Integer.parseInt(secret ? size.substring(0, size.length() - SECRET.length()) : size); }
         catch (NumberFormatException e) { DoorAuth.writeLine(out, "err 길이가 숫자가 아님"); return "거절: 길이가 숫자가 아님"; }
         if (n < 0 || n > MAX_BYTES) { DoorAuth.writeLine(out, "err 너무 큼"); return "거절: " + n + "바이트"; }
         byte[] b = readExactly(in, n);
-        String why = setter.set(new String(b, StandardCharsets.UTF_8));
+        String why = setter.set(new String(b, StandardCharsets.UTF_8), secret);
         DoorAuth.writeLine(out, why == null ? "ok" : "err " + why.replace('\n', ' '));
         return why == null ? "넣음 " + n + "바이트" : "넣지 못함 (" + why + ")";
     }
 
     /** Deck 쪽: 글 하나를 넘긴다. 상주가 넣었으면 null, 아니면 까닭 한 줄 */
-    public static String send(InputStream in, OutputStream out, String token, String text) throws IOException {
+    public static String send(InputStream in, OutputStream out, String token, String text, boolean secret) throws IOException {
         byte[] b = text.getBytes(StandardCharsets.UTF_8);
         if (b.length > MAX_BYTES) return "글이 커서 (" + b.length + "바이트) 문을 쓰지 않음";
         DoorAuth.Refusal no = DoorAuth.join(in, out, token, HELLO, "");
         if (no == DoorAuth.Refusal.NOT_DOOR) return "상주가 아닌 것이 답함";
         if (no != null) return "상주를 확인하지 못함 (토큰이 다르거나 다른 것이 포트를 잡음)";
-        DoorAuth.writeLine(out, String.valueOf(b.length));
+        DoorAuth.writeLine(out, b.length + (secret ? SECRET : ""));
         out.write(b);
         out.flush();
         String r = DoorAuth.readLine(in);

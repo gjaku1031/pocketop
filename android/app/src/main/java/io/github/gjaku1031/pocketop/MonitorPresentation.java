@@ -35,6 +35,8 @@ public class MonitorPresentation extends Presentation {
     android.view.SurfaceView moonView;
     /** 모니터 모달과 구석 알림 (#19, ADR-0038): 기다리는 요청의 줄은 폰 모달과 같은 것이다 */
     io.github.gjaku1031.pocketop.notice.MonitorModal modal;
+    /** 검색창 (#160, ADR-0061). 런처 확장이 깔려 있을 때만 열린다 */
+    io.github.gjaku1031.pocketop.search.SearchBox search;
     private FrameLayout root;
     /** Deck 커서 module (Activity 의 것): 이 화면은 상태만 알린다 */
     private final DeckCursor<android.view.SurfaceView> cursor;
@@ -121,6 +123,17 @@ public class MonitorPresentation extends Presentation {
                     }
                     @Override public boolean focused() { return act.hasWindowFocus(); }
                 });
+        search = new io.github.gjaku1031.pocketop.search.SearchBox(getContext(), act.iconTypeface(), new io.github.gjaku1031.pocketop.search.SearchModel(act.searchDesk), act.searchText,
+                new io.github.gjaku1031.pocketop.search.SearchBox.Host() {
+                    @Override public void shown(boolean up) {
+                        act.capture.searchBox(up);
+                        sendScreen();
+                    }
+                    @Override public io.github.gjaku1031.pocketop.input.KeyboardLayout layout() { return act.keyboardLayouts.effective(); }
+                    @Override public String note() { return act.searchDesk.note(); }
+                });
+        // 검색창은 모달 아래다: 답을 기다리는 것이 가려지면 안 된다
+        root.addView(search.layer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(modal.layer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         overlay = new OverlayView(getContext(), cursor);
         root.addView(overlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -316,8 +329,8 @@ public class MonitorPresentation extends Presentation {
     /** 커서 module 에 앞 화면과 덮임을 알린다 (#443). 모니터 앱·상태 글 화면이 바뀔 때 */
     private void sendScreen() {
         if (closed) return;
-        // 모니터 모달이 떠 있으면 상태 글 화면이 덮은 것과 같다: 화살표를 모달 위(오버레이)에 그린다
-        cursor.screen(shownScreen(), idle.getVisibility() == View.VISIBLE || modal.up(), session.monitorApp() != MonitorApp.MOONLIGHT);
+        // 모니터 모달이나 검색창이 떠 있으면 상태 글 화면이 덮은 것과 같다: 화살표를 모달 위(오버레이)에 그린다
+        cursor.screen(shownScreen(), idle.getVisibility() == View.VISIBLE || modal.up() || search.up(), session.monitorApp() != MonitorApp.MOONLIGHT);
         sendLayout();
     }
 
@@ -353,7 +366,7 @@ public class MonitorPresentation extends Presentation {
      */
     @NotShown("디버그 인텐트의 답")
     String state() {
-        String size = " · 화면 w=" + overlay.getWidth() + " h=" + overlay.getHeight();
+        String size = " · 화면 w=" + overlay.getWidth() + " h=" + overlay.getHeight() + " · 검색창 " + search.state();
         switch (session.apps().front()) {
             case MOONLIGHT: return "앞: 문라이트 · " + session.moonlight().status() + size;
             case DESKTOP: return "앞: 데스크탑" + size;
@@ -370,6 +383,7 @@ public class MonitorPresentation extends Presentation {
         DesktopBarFeed.of(session).stop();
         root.removeCallbacks(recheckNotice);
         session.headline().removeObserver(onHeadline);
+        search.close();
         modal.stop();   // 떠 있었으면 키와 마우스를 모니터 앱으로 돌려준다
         closed = true;
         cursor.unbind();

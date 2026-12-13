@@ -24,6 +24,8 @@ final class ExtensionSettingPresses {
         void pick(String title, List<Choice> choices);
         /** 글을 받는다. 길이를 넘긴 글은 받지 않는다 */
         void type(ExtensionSetting s, String now, Consumer<String> done);
+        /** 단축키와 앱의 짝을 고친다 */
+        void pairs(ExtensionSetting s, String now);
         /** 화면 없이 띄운다 */
         void run(ExtensionRun run, Runnable failed);
         /** 앱에 든 기능의 화면을 연다 */
@@ -48,6 +50,7 @@ final class ExtensionSettingPresses {
                 port.pick(i.label(), out);
             }
             case TEXT -> port.type(i, (String) s.value(), text -> port.change(i, now -> text));
+            case KEYS -> port.pairs(i, (String) s.value());
             case ACTION -> port.run(new ExtensionRun(i.ext(), ExtensionRun.Kind.SETTING, i.id(), ExtensionRun.How.RUN), () -> port.tell(i.label() + ": " + Texts.get(R.string.home_extension_failed)));
             case BUILTIN -> port.open(i.builtin());
             case IMAGE -> {

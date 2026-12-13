@@ -31,6 +31,8 @@ public final class SettingEffects {
         void crashReports();
         /** 게임 스트리밍을 깔거나 지웠다 (#41): 꺼졌으면 하던 스트리밍을 멈춘다 */
         void gameStreaming();
+        /** 클립보드 기록 (#160): 꺼졌거나 검색창을 쓰지 않게 되면 담은 것을 바로 비운다 */
+        void clipHistory();
     }
 
     /** 화면(DeckActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
@@ -50,6 +52,8 @@ public final class SettingEffects {
         void monitorNotices();
         /** 키보드 배열 (#30): 다시 정해 게스트 데스크탑에 알린다. 화면이 없으면 데스크탑도 없어 다음에 뜰 때 읽는다 */
         void keyboardLayout();
+        /** 검색창 (#160): 여는 키를 다시 읽는다. 쓰지 않게 되었으면 열린 것을 닫는다 */
+        void search();
     }
 
     /**
@@ -110,6 +114,10 @@ public final class SettingEffects {
         row(DeckSettings.WIDGETS,             null,                  null);
         row(DeckSettings.WIDGET_PRESETS,      null,                  null);
         row(DeckSettings.GAME_STREAMING,      Apps::gameStreaming,   null);
+        row(DeckSettings.SEARCH_BOX,          Apps::clipHistory,     Screen::search);
+        row(DeckSettings.SEARCH_KEY,          null,                  Screen::search);
+        row(DeckSettings.SEARCH_FIND,         null,                  null);   // 검색창을 열 때 읽는다
+        row(DeckSettings.CLIP_HISTORY,        Apps::clipHistory,     null);
         row(DeckSettings.THEME,               null,                  null);
         row(DeckSettings.DECK_WALLPAPERS,     null,                  null);
         // 폰 덱(타일 자리·위젯·부제·설정 화면)은 표가 아니라 듣는 쪽({@link #addObserver}, 폰 덱 상태 모으기 #485)이 다시 그린다

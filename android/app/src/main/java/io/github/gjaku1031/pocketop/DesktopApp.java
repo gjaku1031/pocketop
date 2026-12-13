@@ -95,6 +95,17 @@ final class DesktopApp implements MonitorApps.Adapter {
         keysDown.clear();
     }
 
+    private static final int LEFT_CTRL = 29, RIGHT_CTRL = 97;
+    /** Alt 둘과 ⌘ 둘의 스캔코드 */
+    private static final java.util.Set<Integer> LONELY = java.util.Set.of(56, 100, 125, 126);
+
+    /** Ctrl 이 눌려 있으면 이미 혼자가 아니다 */
+    @Override public void coverModifiers() {
+        if (java.util.Collections.disjoint(keysDown, LONELY) || keysDown.contains(LEFT_CTRL) || keysDown.contains(RIGHT_CTRL)) return;
+        compositor.key(LEFT_CTRL, true);
+        compositor.key(LEFT_CTRL, false);
+    }
+
     /** Deck 이 데스크탑을 내리기 전: 조합 중 글자는 버리고 눌린 키를 뗀다 */
     void down() {
         text.discard();

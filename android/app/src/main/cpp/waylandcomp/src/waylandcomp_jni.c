@@ -96,7 +96,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
                                                           "(ILjava/lang/String;)V");
             if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); g_on_game_program = NULL; }
             g_on_pointer_lock = (*env)->GetStaticMethodID(env, g_compositor_cls, "onPointerLock", "(ZII)V");
-            g_on_clipboard = (*env)->GetStaticMethodID(env, g_compositor_cls, "onClipboardText", "([B)V");
+            g_on_clipboard = (*env)->GetStaticMethodID(env, g_compositor_cls, "onClipboardText", "([BZ)V"); /* Deck: 비밀 표시 (Pocketop #160) */
             g_on_text_input = (*env)->GetStaticMethodID(env, g_compositor_cls, "onTextInput",
                                                         "(ZLjava/lang/String;IIII)V");
             g_on_overlay_planes = (*env)->GetStaticMethodID(env, g_compositor_cls, "onOverlayPlanes", "(I)V");
@@ -197,13 +197,13 @@ void droiddeck_on_pointer_lock(int locked, int x, int y) {
     if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
 }
 
-void droiddeck_on_clipboard_text(const char *utf8, int len) {
+void droiddeck_on_clipboard_text(const char *utf8, int len, int secret) { /* Deck: 비밀 표시 (Pocketop #160) */
     JNIEnv *env;
     if (!g_compositor_cls || !g_on_clipboard || !(env = thread_env())) return;
     jbyteArray arr = (*env)->NewByteArray(env, len);
     if (!arr) { (*env)->ExceptionClear(env); return; }
     (*env)->SetByteArrayRegion(env, arr, 0, len, (const jbyte *)utf8);
-    (*env)->CallStaticVoidMethod(env, g_compositor_cls, g_on_clipboard, arr);
+    (*env)->CallStaticVoidMethod(env, g_compositor_cls, g_on_clipboard, arr, (jboolean)(secret != 0));
     if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
     (*env)->DeleteLocalRef(env, arr);
 }

@@ -24,7 +24,7 @@ import java.util.List;
  */
 final class PhoneDeckTiles {
     /** LICENSES 는 설정 안의 라이선스 목록, LICENSE 는 그 가운데 하나의 글 (#15), REPORT 는 문제 보고 (#29), CRASHES 는 보낸 크래시 보고 (#23) */
-    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT, CRASHES, WIDGETS, MARKET, THEMES }
+    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT, CRASHES, WIDGETS, MARKET, THEMES, /** 모니터의 검색창 (#160) */ SEARCH }
 
     static final String I_POWER = "\uf011", I_SOUND = "\uf028";
     /** 카메라·마이크와 빗금(골라서 끔): 머리줄과 같은 글리프 ({@link MediaInUse#glyph}, 사용자 12-06) */
@@ -60,7 +60,7 @@ final class PhoneDeckTiles {
     Page back() {
         switch (page) {
             case DESKTOP: case MOONLIGHT: case NOTICES: case SETTINGS: case MARKET: return Page.HOME;
-            case LICENSES: case REPORT: case CRASHES: case WIDGETS: case THEMES: return Page.SETTINGS;
+            case LICENSES: case REPORT: case CRASHES: case WIDGETS: case THEMES: case SEARCH: return Page.SETTINGS;
             case LICENSE: return Page.LICENSES;
             case AUDIO: case MIC: case CAMERA: return Page.DESKTOP;
             default: return null;
@@ -86,6 +86,7 @@ final class PhoneDeckTiles {
             case REPORT: return Texts.get(R.string.settings_report);
             case CRASHES: return Texts.get(R.string.crashes_title);
             case WIDGETS: return Texts.get(R.string.widgets_title);
+            case SEARCH: return AppFeatures.Feature.SEARCH_BOX.title();
             case MARKET: return Texts.get(R.string.home_market);
             case THEMES: return Texts.get(R.string.themes_title);
             default: return "Pocketop";
@@ -342,11 +343,15 @@ final class PhoneDeckTiles {
     /** 확장의 타일이나 위젯을 누르면 할 일. 앱에 든 기능은 그 기능의 타일과 같다 */
     static Action press(ExtensionPress p) {
         if (p.how() != ExtensionPress.How.BUILTIN) return Action.of(Action.Kind.EXTENSION);
-        return page(p.builtin()) == null ? Action.NONE : Action.open(MonitorApp.MOONLIGHT, Page.MOONLIGHT);   // 기능은 게임 스트리밍 하나다
+        Page to = page(p.builtin());
+        return to == null ? Action.NONE : to == Page.MOONLIGHT ? Action.open(MonitorApp.MOONLIGHT, to) : Action.page(to);
     }
 
     /** 앱에 든 기능의 화면 (규격 3.5·3.8 의 builtin). 없는 기능이면 null */
-    static Page page(String builtin) { return AppFeatures.Feature.of(builtin) == AppFeatures.Feature.GAME_STREAMING ? Page.MOONLIGHT : null; }
+    static Page page(String builtin) {
+        AppFeatures.Feature f = AppFeatures.Feature.of(builtin);
+        return f == null ? null : f == AppFeatures.Feature.SEARCH_BOX ? Page.SEARCH : Page.MOONLIGHT;
+    }
 
     /** 그 타일을 누르면 할 일 */
     Action press(TileGrid.Tile t) {

@@ -209,4 +209,12 @@ class SettingsFileTest {
         assertFalse(SettingsFile.encode(now).contains(DeckSettings.FAVOURITES));
         assertTrue(SettingsFile.deviceOnly("deck", DeckSettings.FAVOURITES), "가져올 때 지금 것을 지우지도 않는다");
     }
+
+    @Test void 클립보드_기록은_파일로_켜지_못하고_검색창의_값은_꼴을_본다() {
+        assertTrue(SettingsFile.deviceOnly("deck", DeckSettings.CLIP_HISTORY));
+        Map<String, Object> bad = Map.of(DeckSettings.SEARCH_KEY, "a", DeckSettings.SEARCH_BOX, "maybe", DeckSettings.SEARCH_FIND, "apps;rm");
+        Map<String, Object> good = Map.of(DeckSettings.SEARCH_KEY, "Alt+Space", DeckSettings.SEARCH_BOX, "off", DeckSettings.SEARCH_FIND, "apps calc");
+        bad.forEach((k, v) -> assertFalse(DeckSettings.IMPORT_RULE.valid("deck", k, v), k));
+        good.forEach((k, v) -> assertTrue(DeckSettings.IMPORT_RULE.valid("deck", k, v), k));
+    }
 }

@@ -294,13 +294,14 @@ public class GuiService extends Service {
      * 데스크탑에서 복사한 글을 메인 프로세스로 (#87). 컴포지터 스레드에서 불린다. 받는 곳은 커서 그림과 같은 Binder (연결마다 새로).
      * 글 내용은 로그에 쓰지 않는다
      */
-    private void sendGuestClipboard(String text) {
+    private void sendGuestClipboard(String text, boolean secret) {
         IBinder to = cursorWatcher;
         if (to == null || text == null) { Log.w(TAG, "데스크탑 복사: 받을 메인 프로세스가 없어 버림"); return; }
         byte[] utf8 = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         Parcel d = Parcel.obtain();
         try {
             d.writeByteArray(utf8);
+            d.writeInt(secret ? 1 : 0);
             to.transact(T_GUEST_CLIPBOARD, d, null, IBinder.FLAG_ONEWAY);
         } catch (Exception e) {   // 큰 글이면 TransactionTooLargeException (oneway 버퍼 한도)
             Log.w(TAG, "데스크탑 복사 " + utf8.length + "바이트를 메인 프로세스에 넘기지 못함: " + e.getClass().getSimpleName());

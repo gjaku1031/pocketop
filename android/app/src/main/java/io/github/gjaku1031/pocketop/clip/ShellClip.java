@@ -27,7 +27,7 @@ final class ShellClip {
     ShellClip(Supplier<String> token) { this.token = token; }
 
     /** 넣었으면 null, 아니면 까닭 한 줄 */
-    String put(String text) {
+    String put(String text, boolean secret) {
         int port;
         try {
             port = Integer.parseInt(new String(Files.readAllBytes(Paths.get(ClipDoor.PORT_FILE)), StandardCharsets.UTF_8).trim());
@@ -37,7 +37,7 @@ final class ShellClip {
         try (Socket s = new Socket()) {
             s.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), CONNECT_MS);
             s.setSoTimeout(READ_MS);
-            return ClipDoor.send(s.getInputStream(), s.getOutputStream(), token.get(), text);
+            return ClipDoor.send(s.getInputStream(), s.getOutputStream(), token.get(), text, secret);
         } catch (IOException | RuntimeException e) {
             // 상주가 죽어 포트가 닫혔다(ConnectException) 등. 예외 글에는 주소만 있지만 이름만 쓴다
             return "상주에 닿지 못함 (" + e.getClass().getSimpleName() + ")";

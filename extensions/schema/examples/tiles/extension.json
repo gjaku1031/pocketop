@@ -116,6 +116,15 @@
       "maxLength": 40
     },
     {
+      "id": "shortcuts",
+      "type": "keys",
+      "label": {
+        "en": "App shortcuts",
+        "ko": "앱 단축키"
+      },
+      "default": "Alt+N=org.kde.kate\nF9=terminal"
+    },
+    {
       "id": "stream",
       "type": "builtin",
       "group": "connection",

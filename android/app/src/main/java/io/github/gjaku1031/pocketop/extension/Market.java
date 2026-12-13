@@ -189,9 +189,9 @@ public final class Market {
         records = new PhoneRecords(port.phone()).with(Records.read(port.guestHome()));   // 우분투 없이 폰에 둔 것도 깔린 것이다
         for (PhoneRecords.Entry e : lost) this.lost.put(e.id(), e);
         for (Records.Entry r : records.values()) placed.put(r.id(), placed(r));
-        List<Item> carried = Stream.of(AppFeatures.Feature.values()).map(f -> new Item(f, port.carried(f) ? device.appVersion() : null, users(f))).collect(Collectors.toList());
+        List<Item> carried = Stream.of(AppFeatures.Feature.values()).filter(AppFeatures.Feature::carried).map(f -> new Item(f, port.carried(f) ? device.appVersion() : null, users(f))).collect(Collectors.toList());
         // 앱에 실려 나오는 것이 공식 칸의 맨 앞이다. 공식 목록에 같은 id 가 있으면 숨긴다: 그것을 까는 길은 앱의 스위치 하나다
-        items = Map.of(Tab.OFFICIAL, Stream.concat(carried.stream(), listed(view.official()).stream().filter(i -> AppFeatures.Feature.of(i.id) == null)).collect(Collectors.toList()),
+        items = Map.of(Tab.OFFICIAL, Stream.concat(carried.stream(), listed(view.official()).stream().filter(i -> AppFeatures.Feature.carried(i.id) == null)).collect(Collectors.toList()),
                 Tab.COMMUNITY, listed(view.community()),
                 Tab.INSTALLED, Stream.of(carried.stream().filter(i -> i.installed != null), records.values().stream().map(r -> installed(r, entry(r.id(), r.origin()))),
                         this.lost.values().stream().filter(e -> !records.containsKey(e.id())).map(e -> gone(e, entry(e.id(), e.origin())))).flatMap(s -> s).collect(Collectors.toList()));
@@ -327,7 +327,7 @@ public final class Market {
         if (placed.containsKey(id)) return placed.get(id).name;
         PhoneRecords.Entry l = lost.get(id);
         if (l != null) return named(new Read(null, id, null), id, l.origin(), l.digest()).name;
-        if (AppFeatures.Feature.of(id) != null) return AppFeatures.Feature.of(id).title();
+        if (AppFeatures.Feature.carried(id) != null) return AppFeatures.Feature.carried(id).title();
         for (List<ExtensionEntry> list : List.of(view.official(), view.community())) for (ExtensionEntry e : list) if (e.id.equals(id)) return read(e).name;
         return id;
     }

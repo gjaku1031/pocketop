@@ -34,12 +34,13 @@ final class ShellClipboard implements ClipDoor.Setter {
     private Object clipboard;
     private Method set;
 
-    @Override public String set(String text) {
+    @Override public String set(String text, boolean secret) {
         try {
             if (set == null) find();
             ClipData clip = ClipData.newPlainText(LABEL, text);
             PersistableBundle extras = new PersistableBundle();
             extras.putBoolean(SUPPRESS, true);
+            if (secret) extras.putBoolean(ClipDoor.SENSITIVE, true);
             clip.getDescription().setExtras(extras);
             int user = android.os.Process.myUid() / 100_000;   // 셸은 사용자 0 (UserHandle.getUserId 와 같은 셈)
             switch (set.getParameterCount()) {

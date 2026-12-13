@@ -15,6 +15,7 @@ class ClipRelayTest {
     static final class FakeOut implements ClipRelay.Out {
         final List<String> sent = new ArrayList<>();
         final List<String> logs = new ArrayList<>();
+        final List<String> copied = new ArrayList<>();
         /** 스트림 중인가 (PC 에 보낼 수 있나) */
         boolean streaming;
         /** 데스크탑 보내기가 실패한다 (너무 큰 글이 Binder 한도에 걸림 등, #371) */
@@ -34,8 +35,9 @@ class ClipRelayTest {
             if (to == ClipRelay.Side.PC && pcLater) pcPending.add(delivered);
             else delivered.run();
         }
-        @Override public void toPhone(String text) {
-            sent.add("PHONE " + text);
+        @Override public void copied(String text, boolean secret) { copied.add(text + (secret ? " (비밀)" : "")); }
+        @Override public void toPhone(String text, boolean secret) {
+            sent.add("PHONE " + text + (secret ? " (비밀)" : ""));
             if (phoneLater) { phonePending.add(text); return; }
             land(text);
         }
@@ -281,5 +283,28 @@ class ClipRelayTest {
             int want = s.equals("\ud800") ? 3 : s.getBytes(StandardCharsets.UTF_8).length;
             assertEquals(want, ClipRelay.utf8Length(s), s);
         }
+    }
+
+    // ================= 클립보드 기록에 알리기와 비밀 표시 (#160) =================
+    @Test void 새_복사만_한_번씩_알린다() {
+        relay.phoneChanged("처음부터 있던 글");
+        assertEquals(List.of(), out.copied, "앱이 켜질 때 들어 있던 글은 새 복사가 아니다");
+        relay.phoneChanged("폰");
+        relay.fromDesktop("데스크탑");
+        relay.phoneChanged("데스크탑");
+        assertEquals(List.of("폰", "데스크탑"), out.copied);
+    }
+
+    @Test void 비밀이라는_표시를_폰까지_나른다() {
+        relay.fromDesktop("암호", true);
+        assertEquals("PHONE 암호 (비밀)", out.sent.get(0));
+        assertEquals(List.of("암호 (비밀)"), out.copied);
+        assertTrue(out.logs.stream().noneMatch(l -> l.contains("암호")));
+    }
+
+    @Test void 검색창에서_고른_글은_세_곳에_모두_간다() {
+        out.streaming = true;
+        relay.fromDeck("42");
+        assertEquals(List.of("DESKTOP 42", "PC 42", "PHONE 42"), out.sent.stream().sorted().toList());
     }
 }

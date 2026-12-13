@@ -553,6 +553,20 @@
         },
         {
           "type": "object",
+          "required": ["id", "type", "label", "default"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/name" },
+            "type": { "const": "keys" },
+            "label": { "$ref": "#/$defs/text24" },
+            "sub": { "$ref": "#/$defs/text80" },
+            "group": { "$ref": "#/$defs/settingGroup" },
+            "default": { "$ref": "#/$defs/keyPairs" },
+            "apply": { "$ref": "#/$defs/argv" }
+          }
+        },
+        {
+          "type": "object",
           "required": ["id", "type", "label"],
           "additionalProperties": false,
           "properties": {
@@ -605,6 +619,11 @@
           }
         }
       ]
+    },
+    "keyPairs": {
+      "description": "한 줄에 하나씩 <키>=<앱>, 열여섯까지 (빈 글 = 없음)",
+      "type": "string",
+      "pattern": "^((Ctrl\\+)?(Shift\\+)?(Alt\\+)?(Meta\\+)?([A-Z0-9,./;'\\[\\]=`-]|F[1-9]|F1[0-2]|Esc|Backspace|Tab|Enter|Space|Print|Home|End|Up|Down|Left|Right|PageUp|PageDown|Insert|Delete)=[A-Za-z0-9][A-Za-z0-9._@+-]{0,127}(\\n(Ctrl\\+)?(Shift\\+)?(Alt\\+)?(Meta\\+)?([A-Z0-9,./;'\\[\\]=`-]|F[1-9]|F1[0-2]|Esc|Backspace|Tab|Enter|Space|Print|Home|End|Up|Down|Left|Right|PageUp|PageDown|Insert|Delete)=[A-Za-z0-9][A-Za-z0-9._@+-]{0,127}){0,15})?$"
     },
     "settingGroup": { "enum": ["look", "ubuntu", "connection"] }
   }

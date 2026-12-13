@@ -54,6 +54,7 @@
 | [0058](0058-favourite-tiles-written-on-the-phone.md) | 즐겨찾기 타일: 쓰는 길은 폰의 화면 하나, 할 일은 앱이 알고 우분투의 일은 스크립트 하나 | 채택 |
 | [0059](0059-extension-assets-after-consent.md) | 확장이 따로 받는 파일: 허용한 뒤에 앱이 받고, 앱과 엔진이 저마다 견준다 | 채택 |
 | [0060](0060-extension-desktop-wallpaper-by-engine.md) | 확장이 거는 모니터 배경: 선언하면 엔진이 걸고, 걷을 때 앞의 것으로 | 채택 |
+| [0061](0061-search-box-app-feature-for-official.md) | 모니터 검색창: 앱에 든 기능이고 공식 확장만 켠다, 키는 앱이 가로채고 클립보드 기록은 메모리에만 | 채택 |
 | [0062](0062-widget-pack-and-desktop-cards.md) | 위젯 묶음은 깔 때 한 번 배치를 바꾸고, 바탕 위 위젯은 막대와 같은 길로 그린다 | 채택 |
 
 새 ADR 은 빈 번호 가운데 가장 큰 것 다음을 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.

@@ -60,10 +60,13 @@ final class Fit {
     }
 
     /**
-     * 목록 밖의 확장이 공식 확장만 청할 수 있는 권한을 청하나. 파일에서 깐 것은 받는다: 목록에 올리기 전에 폰에서 써 볼 수 있게.
+     * 목록 밖의 확장이 공식 확장만 청할 수 있는 권한이나 앱 기능을 청하나. 파일에서 깐 것은 받는다: 목록에 올리기 전에 폰에서 써 볼 수 있게.
      * 그 터미널에서도 MCP 는 되지 않는다 ({@link Extensions#mayUseMcp} 는 공식만 받는다)
      */
-    static ShownText trusted(Manifest m, boolean outside) { return m.mcp() != null && outside ? ShownText.of(R.string.ext_fit_official) : null; }
+    static ShownText trusted(Manifest m, boolean outside) {
+        boolean asks = m.mcp() != null || builtins(m).stream().map(AppFeatures.Feature::of).anyMatch(f -> f != null && f.official());
+        return asks && outside ? ShownText.of(R.string.ext_fit_official) : null;
+    }
 
     /** {@link #rest} 에서 출처를 뺀 것: 아직 받지 않은 목록의 항목이나 이미 깔린 것이 이 폰에 맞나 */
     static ShownText phone(Manifest m, Device d) {

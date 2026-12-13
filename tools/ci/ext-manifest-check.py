@@ -66,6 +66,7 @@ RULES = {
     "theme-layout": "테마는 막대 배치가 든 파일을 files 에 적을 수 없음: 되돌리면 입힌 뒤에 고친 막대까지 사라진다 (배경화면은 desktop.wallpaper)",
     "desktop-app-version": "설정 항목에 desktop 을 쓰면 minAppVersion 이 0.5.0 이상이어야 함: 그 앞의 앱은 이 항목을 모른다",
     "widgets-app-version": "데스크탑 바탕의 위젯(slot desktop)이나 widgetLayout 을 쓰면 minAppVersion 이 0.5.0 이상이어야 함: 그 앞의 앱은 이것을 모른다",
+    "keys-app-version": "설정 종류 keys 를 쓰면 minAppVersion 이 0.5.0 이상이어야 함: 그 앞의 앱은 이 종류를 모른다",
     "single-wallpaper": "폰 덱 배경에 묶인 설정 항목은 하나만",
     "script-in-bundle": "스크립트와 아이콘은 받은 자산(assets/)이 아니라 묶음 안의 파일이어야 함",
     "bundle": "묶음 폴더가 규격에 맞지 않음",
@@ -81,6 +82,7 @@ LAYOUT = "~/.config/plasma-org.kde.plasma.desktop-appletsrc"
 KEEP_SINCE = (0, 4, 0)   # 파일 방식 keep 을 아는 첫 앱
 DESKTOP_SINCE = (0, 5, 0)   # 설정 항목의 desktop 을 아는 첫 앱
 WIDGETS_SINCE = (0, 5, 0)   # 바탕의 위젯을 그리고 widgetLayout 을 아는 첫 앱
+KEYS_SINCE = (0, 5, 0)      # 설정 종류 keys 를 아는 첫 앱
 # keep 으로 둘 수 없는 자리. 첫 묶음은 앱의 Consent.LOGIN(확인창에 "로그인할 때 자동으로 실행" 으로 보이는 자리)의 홈 안의 것, 둘째는 ManifestRules.KEEP_NEVER 다.
 # 한쪽만 고치면 이 도구의 --selftest 나 ManifestReaderTest 가 걸린다 (둘 다 examples/keep-never.json 을 읽는다)
 KEEP_NEVER = ["~/.bashrc", "~/.bash_aliases", "~/.bash_profile", "~/.bash_login", "~/.bash_logout", "~/.profile", "~/.zshrc", "~/.zshenv",
@@ -452,6 +454,14 @@ def cross(m):
         elif s["type"] == "text":
             if len(s["default"]) > s.get("maxLength", 256):
                 add(f"{at}/default", "setting-default", "기본값이 maxLength 보다 김")
+        elif s["type"] == "keys":
+            keys = [line.rpartition("=")[0] for line in s["default"].split("\n") if line]
+            if len(set(keys)) != len(keys):
+                add(f"{at}/default", "setting-default", "같은 키가 두 번")
+            if any(not re.match(r"(Shift\+)?F\d|.*(Ctrl|Alt|Meta)\+", k) for k in keys):
+                add(f"{at}/default", "setting-default", "Ctrl·Alt·Meta 가 없는 키는 F1~F12 만")
+            if tuple(int(n) for n in m["minAppVersion"].split(".")) < KEYS_SINCE:
+                add("/minAppVersion", "keys-app-version", RULES["keys-app-version"])
         elif s["type"] == "image":
             images = [c["image"] for c in s.get("choices", [])]
             if len(set(images)) != len(images):
@@ -743,7 +753,7 @@ def selftest():
     if set(examples) != wanted:
         fail(f"예제가 다름: {sorted(set(examples) ^ wanted)}")
 
-    # 예제가 규격의 갈래를 다 지나가는지: 동작 넷, 위젯 모양 다섯, 파일 방식 셋, 설정 종류 일곱, 우분투 단계 셋
+    # 예제가 규격의 갈래를 다 지나가는지: 동작 넷, 위젯 모양 다섯, 파일 방식 셋, 설정 종류 여덟, 우분투 단계 셋
     seen = {"action": set(), "shape": set(), "mode": set(), "setting": set(), "source": set(), "ubuntu": set()}
     for m in examples.values():
         seen["ubuntu"].add(m["needs"]["ubuntu"])
@@ -754,7 +764,7 @@ def selftest():
         seen["mode"] |= {f.get("mode", "own") for f in m["permissions"].get("files", [])}
         seen["setting"] |= {s["type"] for s in m.get("settings", [])}
     want = {"action": {"guest", "terminal", "monitor", "builtin"}, "shape": {"text", "bar", "icon", "graph", "chip", "bars", "list"},
-            "mode": {"own", "block", "restore"}, "setting": {"toggle", "choice", "number", "text", "image", "action", "builtin"},
+            "mode": {"own", "block", "restore"}, "setting": {"toggle", "choice", "number", "text", "image", "keys", "action", "builtin"},
             "source": {"cmd", "builtin"}, "ubuntu": {"none", "base", "desktop"}}
     for k in want:
         if not want[k] <= seen[k]:

@@ -68,6 +68,27 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     io.github.gjaku1031.pocketop.clip.ClipboardHub clips;
     /** 데스크탑으로 내보내는 조합 (폰 터미널 것과 따로) */
     final HangulInput.Composition guiText = hangul.open(new GuiText());
+    /** 모니터의 검색창이 찾는 것과 하는 일 (#160). 화면은 모니터 화면의 것이다 */
+    SearchDesk searchDesk;
+    /** 검색창으로 내보내는 조합. 한/영 상태는 데스크탑과 하나다 */
+    final HangulInput.Composition searchText = hangul.open(new HangulInput.Output() {
+        @Override public void commit(String text) { if (presentation != null) presentation.search.commit(text); }
+        @Override public void preedit(String composing) { if (presentation != null) presentation.search.preedit(composing); }
+    });
+    /** 검색창을 여닫는 키. 검색창을 쓰지 않으면 null */
+    private io.github.gjaku1031.pocketop.favourite.Shortcut searchKey;
+
+    private void readSearchKey() {
+        searchKey = ((DeckApp) getApplication()).searchBox() ? io.github.gjaku1031.pocketop.favourite.Shortcut.parse(settings.searchKey()) : null;
+        if (searchKey == null && presentation != null) presentation.search.close();
+    }
+
+    private void toggleSearch() {
+        if (presentation == null) return;
+        if (!presentation.search.up()) searchDesk.opening();
+        presentation.search.toggle();
+    }
+
     /** 데스크탑 모니터 앱의 adapter (#163): 이 Activity 의 컴포지터 연결로 키를 보내고 떠날 때 뗀다. 붙는 곳은 세션의 모니터 앱 module */
     private final DesktopApp desktopApp = new DesktopApp(new DesktopApp.Compositor() {
         @Override public void key(int scan, boolean down) { gui.key(scan, down); }
@@ -117,9 +138,11 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         @Override public void stopCircle(@NotShown("로그") String why) { mouse.stopCircle(why); }
         @Override public void flushText() { guiText.flush(); }
         @Override public void updateCursor() { mouse.updateCursor(); }
+        @Override public void closeSearch() { if (presentation != null) presentation.search.close(); }
         @Override public void liftMouse() { mouse.retarget(); }
     }, new InputCapture.Apps() {
         @Override public void releaseInput() { session.apps().releaseInput(); }
+        @Override public void coverModifiers() { session.apps().coverModifiers(); }
         @Override public void fillRoute(KeyRoute.Input in) { session.apps().fillRoute(in); }
         @Override public void switchNext() { session.apps().switchNext(); }
         @Override public boolean pcCursor() {
@@ -281,7 +304,9 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         DeckMcp.get(this).attach(this);   // MCP 의 백업·상태가 이 화면을 본다 (#302)
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(this).attach(settingScreen);   // 바뀐 설정을 이 화면에 바로 (#459)
         session.moonlight().setListener(streamListener);
-        clips = new io.github.gjaku1031.pocketop.clip.ClipboardHub(this, gui, session.moonlight());
+        clips = new io.github.gjaku1031.pocketop.clip.ClipboardHub(this, gui, session.moonlight(), ((DeckApp) getApplication()).clipHistory());
+        searchDesk = new SearchDesk(this, session, () -> { if (presentation != null) presentation.search.refresh(); });
+        readSearchKey();
         clips.start();
         monitor = io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(this);
         tellPacesetter();   // 지금 상태를 한 번: 관찰자는 바뀔 때만 불린다
@@ -638,6 +663,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         @Override public void hangulToggle() { applyHangulToggle(); }
         @Override public void deckLook() { dress(); }
         @Override public void monitorNotices() { if (presentation != null) presentation.modal.settingChanged(); }
+        @Override public void search() { readSearchKey(); }
         @Override public void keyboardLayout() { keyboardLayouts.look(KeyboardLayoutWatch.Why.SETTING); }
         @Override public void language() {
             deck.relabel();
@@ -1065,6 +1091,8 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         in.modifierKey = s.modifier();
         in.mouseSource = s.mouseSource();
         in.hangulToggle = hk.isToggle();
+        in.searchKey = searchKey != null && presentation != null && down && !s.modifier() && searchKey.pressed(s.scan() > 0 ? s.scan() : io.github.gjaku1031.pocketop.shellinput.EvdevKeys.scan(k),
+                s.ctrl(), s.shift(), s.alt(), s.meta(), s.scan() > 0 ? keyboardLayouts.effective() : io.github.gjaku1031.pocketop.input.KeyboardLayout.US);
         KeyRoute.Route r = capture.route(in);
         // Cmd 조합·F2 는 어디로 갔는지 info 로 남긴다: 폰 관문(tools/phone-gate, #26)이 ⌘ 조합이 데스크탑(GUI)·PC(STREAM)까지
         // 갔는지 (아니면 CONSUME·SYSTEM 으로 샜는지) 이 줄로 본다. Ctrl 조합은 잦아 debug 그대로
@@ -1088,6 +1116,8 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
                 if (down && presentation != null)
                     presentation.modal.key(k, !(in.ctrl || in.alt || in.shift || in.meta), s.repeat() == 0, s.eventTime());
                 return null;
+            case SEARCH_TOGGLE: toggleSearch(); return null;
+            case SEARCH: if (presentation != null) presentation.search.key(s, hk); return null;
             // 먹기만 한다. 잡기 토글·문라이트 K·Q 는 입력 잡기 module 이 이미 했다
             default: return null;
         }
@@ -1107,7 +1137,9 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     }
     /** 모니터 모달의 마우스 쪽 (#19): 떠 있는 동안 왼쪽 버튼이 모달의 버튼을 누른다 */
     private final MouseController.Modal modalPointer = (x, y, down) -> { if (presentation != null) presentation.modal.pointer(x, y, down); };
-    @Override public MouseController.Modal modal() { return capture.monitorModal() ? modalPointer : null; }
+    /** 검색창의 마우스 쪽 (#160) */
+    private final MouseController.Modal searchPointer = (x, y, down) -> { if (presentation != null) presentation.search.pointer(x, y, down); };
+    @Override public MouseController.Modal modal() { return capture.monitorModal() ? modalPointer : capture.searchBox() ? searchPointer : null; }
     /** 폰 터미널의 복사 (OSC 52)와 게임 스트리밍 안내의 '주소 복사' (#138) */
     void copy(String text) {
         // 폰 클립보드에 넣는 길은 ClipboardHub 하나 ('복사했어요' 팝업을 숨기는 표시, #407)

@@ -24,7 +24,9 @@ import java.util.stream.Stream;
 public final class AppFeatures {
     public enum Feature {
         /** PC 화면을 모니터로 ({@code moonlight} 패키지) */
-        GAME_STREAMING("game-streaming", "\uf11b", R.string.feature_streaming, R.string.feature_streaming_summary, R.string.feature_streaming_about, R.string.feature_streaming_needs, R.string.feature_streaming_data);
+        GAME_STREAMING("game-streaming", "\uf11b", R.string.feature_streaming, R.string.feature_streaming_summary, R.string.feature_streaming_about, R.string.feature_streaming_needs, R.string.feature_streaming_data),
+        /** 모니터의 검색창 ({@code search} 패키지, ADR-0061). 이것만 켜는 실린 확장은 없다: 런처 확장이 깔려 있는 동안 켜진다 */
+        SEARCH_BOX("search-box", "\uf002", R.string.feature_search, R.string.feature_search_summary, R.string.feature_search_about, R.string.feature_search_needs, R.string.feature_search_data);
 
         /** manifest 의 {@code builtin} 에 적는 이름. 앱에 실려 나오는 확장의 id 도 이것이다 */
         public final String id;
@@ -33,6 +35,12 @@ public final class AppFeatures {
         @StringRes private final int title, summary, about, needs, data;
 
         Feature(String id, String icon, @StringRes int title, @StringRes int summary, @StringRes int about, @StringRes int needs, @StringRes int data) { this.id = id; this.icon = icon; this.title = title; this.summary = summary; this.about = about; this.needs = needs; this.data = data; }
+
+        /** 앱에 이것만의 확장이 실려 나와 마켓에서 깔고 지운다 */
+        public boolean carried() { return this == GAME_STREAMING; }
+
+        /** 공식 목록의 확장만 켤 수 있다: 켜져 있는 동안 모니터의 키를 가로채고, 우분투 밖의 화면 위에 그린다 */
+        boolean official() { return this == SEARCH_BOX; }
 
         public String title() { return Texts.get(title); }
         /** 목록의 한 줄 */
@@ -48,6 +56,12 @@ public final class AppFeatures {
         public static Feature of(String builtin) {
             for (Feature f : values()) if (f.id.equals(builtin)) return f;
             return null;
+        }
+
+        /** id 가 앱에 실려 나오는 확장의 것이면 그 기능, 아니면 null */
+        public static Feature carried(String id) {
+            Feature f = of(id);
+            return f != null && f.carried() ? f : null;
         }
 
         /** 앱에 든 기능의 이름 모두 ({@link Fit.Device#builtins}) */
@@ -112,7 +126,14 @@ public final class AppFeatures {
 
     /** 깔린 확장 가운데 그 기능을 가리키는 것의 이름 ({@link Port#users}). 조건이 사라져 쉬는 확장도 깔려 있는 것이다 */
     public static List<String> users(Declared declared, Feature f) {
-        return declared.now().stream().filter(i -> Fit.builtins(i.manifest()).contains(f.id)).map(Declared.Item::name).collect(Collectors.toList());
+        // 설치 폴더의 manifest 는 깔린 뒤에 확장이 고칠 수 있다: 공식 확장만 켜는 기능은 켤 때마다 출처를 다시 본다
+        return declared.now().stream().filter(i -> Fit.builtins(i.manifest()).contains(f.id) && (!f.official() || inside(i.entry().origin()))).map(Declared.Item::name).collect(Collectors.toList());
+    }
+
+    /** 공식 목록에서 왔거나 디버그 명령으로 넣은 파일이다 ({@link Fit#trusted} 와 같은 선) */
+    private static boolean inside(String origin) {
+        Origin from = origin == null ? null : Origin.recorded(origin);
+        return from != null && from.kind() != Origin.Kind.REPOSITORY;
     }
 
     /**
@@ -120,7 +141,7 @@ public final class AppFeatures {
      * 나머지는 null: {@link Extensions} 로 간다. 게스트에서 도는 것이 하나라도 있으면 스위치로 켜지지 않는다
      */
     static Feature carried(Manifest m, Origin from) {
-        Feature f = from.kind() == Origin.Kind.OFFICIAL ? Feature.of(m.id()) : null;
+        Feature f = from.kind() == Origin.Kind.OFFICIAL ? Feature.carried(m.id()) : null;
         if (f == null || !m.ubuntu().equals("none")) return null;
         for (Map.Entry<String, Object> e : m.json().entrySet()) if (!HARMLESS.contains(e.getKey()) && !empty(e.getValue())) return null;
         for (Object p : m.permissions().values()) if (!(p instanceof Boolean) && !empty(p)) return null;   // apt, scriptPackages, files

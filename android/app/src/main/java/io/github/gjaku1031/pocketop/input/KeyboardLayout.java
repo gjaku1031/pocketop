@@ -102,6 +102,16 @@ public enum KeyboardLayout {
         return 0;
     }
 
+    /** 이 배열에서 그 자리({@link #scanAt} 의 키 번호)에 찍히는 글자. 없거나 죽은 키면 0 */
+    public char glyph(int scan, boolean shift) {
+        for (int slot = 0; slot < KeyboardGlyphs.SLOTS; slot++) {
+            if (scanAt(slot) != scan) continue;
+            char c = glyphs()[shift ? 1 : 0].charAt(slot);
+            return c == KeyboardGlyphs.NONE || c == KeyboardGlyphs.DEAD ? 0 : c;
+        }
+        return 0;
+    }
+
     /** 이 배열에서 그 글자는 Shift 를 눌러야 찍힌다 */
     public boolean shifted(char c) { return glyphs()[0].indexOf(c) < 0 && glyphs()[1].indexOf(c) >= 0; }
 }

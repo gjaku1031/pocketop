@@ -28,14 +28,17 @@ class InputCaptureTest {
         @Override public void flushText() { log.add("flush"); }
         @Override public void updateCursor() { mouse.updateCursor(); }
         @Override public void liftMouse() { log.add("lift mouse"); }
+        @Override public void closeSearch() { log.add("close search"); closeSearchBox(); }
     };
     private final InputCapture.Apps apps = new InputCapture.Apps() {
         @Override public void releaseInput() { log.add("release"); }
+        @Override public void coverModifiers() { log.add("cover"); }
         @Override public void fillRoute(KeyRoute.Input in) { in.moonlightApp = moonlight; in.guiApp = !moonlight; in.canSwitch = () -> moonlight; }
         @Override public void switchNext() { log.add("disconnect"); moonlight = false; pcCursor = false; }
         @Override public boolean pcCursor() { return pcCursor; }
         @Override public String appId() { return moonlight ? "moonlight" : "desktop"; }
     };
+    private void closeSearchBox() { capture.searchBox(false); }
     private final KeyGrab keys = new KeyGrab() {
         @Override public String name() { return "가짜"; }
         @Override public void set(boolean on) { log.add("keys " + (on ? "on" : "off")); }
@@ -492,5 +495,52 @@ class InputCaptureTest {
         capture.shellState(true, false, io.github.gjaku1031.pocketop.shellinput.InputClient.Chord.NONE);   // 그 말로 상주가 지켜보게 됐다
         assertTrue(capture.mouse(), "타일로 키보드만 놓은 것을 문라이트의 K(둘 다 놓기)로 읽지 않는다");
         assertEquals(List.of(), log);
+    }
+
+    // ================= 검색창 (#160) =================
+    private static KeyRoute.Input open(KeyRoute.Input in) { in.meta = true; in.searchKey = true; return in; }
+
+    @Test void 검색창을_열면_눌린_수식키를_가린_뒤_모두_떼고_키는_검색창으로_간다() {
+        capture.route(down(KeyEvent.KEYCODE_META_LEFT));
+        assertEquals(KeyRoute.Kind.SEARCH_TOGGLE, capture.route(open(down(KeyEvent.KEYCODE_SPACE))).kind);
+        log.clear();
+        capture.searchBox(true);
+        assertEquals(List.of("lift mouse", "cover", "release", "changed"), log);
+        assertEquals(KeyRoute.Kind.CONSUME, capture.route(up(KeyEvent.KEYCODE_SPACE)).kind, "연 빈칸의 뗌은 어디에도 가지 않는다");
+        assertEquals(KeyRoute.Kind.SEARCH, capture.route(up(KeyEvent.KEYCODE_META_LEFT)).kind);
+        assertEquals(KeyRoute.Kind.SEARCH, capture.route(down(KeyEvent.KEYCODE_A)).kind);
+        log.clear();
+        capture.searchBox(false);
+        assertEquals(List.of("lift mouse", "changed"), log);
+    }
+
+    @Test void 검색창에서_누른_키는_닫힌_뒤에도_뗄_때까지_먹는다() {
+        capture.searchBox(true);
+        capture.route(down(KeyEvent.KEYCODE_ENTER));
+        capture.searchBox(false);
+        assertEquals(KeyRoute.Kind.CONSUME, capture.route(repeat(KeyEvent.KEYCODE_ENTER)).kind);
+        assertEquals(KeyRoute.Kind.CONSUME, capture.route(up(KeyEvent.KEYCODE_ENTER)).kind);
+        assertEquals(KeyRoute.Kind.GUI, capture.route(down(KeyEvent.KEYCODE_ENTER)).kind);
+    }
+
+    @Test void 키가_오지_않게_되면_검색창을_닫는다() {
+        for (Runnable away : List.<Runnable>of(capture::paused, () -> capture.focus(false), () -> capture.phoneTerminal(true), () -> capture.toggleKeyboard(InputCapture.Cause.TILE))) {
+            capture.resumed();
+            capture.focus(true);
+            capture.phoneTerminal(false);
+            if (!capture.keyboard()) capture.toggleKeyboard(InputCapture.Cause.TILE);
+            capture.searchBox(true);
+            away.run();
+            assertFalse(capture.searchBox());
+        }
+    }
+
+    @Test void 검색창_위에_모달이_떴다_닫히면_다시_검색창이다() {
+        capture.searchBox(true);
+        capture.monitorModal(true);
+        assertEquals(KeyRoute.Kind.MONITOR_MODAL, capture.route(down(KeyEvent.KEYCODE_ENTER)).kind);
+        capture.monitorModal(false);
+        assertEquals(KeyRoute.Kind.CONSUME, capture.route(up(KeyEvent.KEYCODE_ENTER)).kind, "모달에 답한 Enter 가 검색창에 가지 않는다");
+        assertEquals(KeyRoute.Kind.SEARCH, capture.route(down(KeyEvent.KEYCODE_A)).kind);
     }
 }
