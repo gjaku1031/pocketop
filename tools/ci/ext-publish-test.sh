@@ -1,5 +1,5 @@
 #!/bin/bash
-# tools/ci/ext-publish.sh 와 ext-key.sh 의 시험 (#37). 쓰는 법: bash tools/ci/ext-publish-test.sh
+# tools/ci/ext-publish.sh, ext-pass.sh, ext-key.sh 의 시험 (#37). 쓰는 법: bash tools/ci/ext-publish-test.sh
 # 임시 폴더의 저장소와 그 origin, 버릴 키, 가짜 gh 로 돌린다. GitHub 에는 아무것도 쓰지 않는다. minisign 만 처음 한 번 받는다.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -28,7 +28,7 @@ repo=$tmp/repo
 git init -q --bare "$tmp/origin.git"
 git init -q -b main "$repo"
 mkdir -p "$repo/$(dirname "$KEYS")" "$repo/tools/ci" "$repo/extensions"
-cp tools/ci/{ext-index.py,ext-manifest-check.py,ext-publish.sh,ext-key.sh,minisign.sh,osi-licenses.txt} "$repo/tools/ci/"
+cp tools/ci/{ext-index.py,ext-manifest-check.py,ext-publish.sh,ext-pass.sh,ext-key.sh,minisign.sh,osi-licenses.txt} "$repo/tools/ci/"
 cp -r extensions/schema "$repo/extensions/"
 cd "$repo"
 git remote add origin "$tmp/origin.git"
@@ -55,8 +55,14 @@ extension() { # <판>: 확장을 고쳐 main 에 넣고, 그 커밋을 목록에
 extension 1.0.0
 
 read_side() { tools/ci/ext-publish.sh read index "$tmp/fetched.json" > "$tmp/log" 2>&1; }
+pass() { # <파일>: 워크플로처럼 output 의 한 줄과 환경 변수로 넘겨 제자리에 푼다
+  tools/ci/ext-pass.sh pack "$1" > "$tmp/output" 2> "$tmp/log" || return 1
+  rm "$1"
+  EXT_LIST=$(sed -n 's/^list=//p' "$tmp/output") tools/ci/ext-pass.sh unpack "$1" 2> "$tmp/log"
+}
 publish() { # [키] [비밀번호] → 출력은 $tmp/log. 읽는 쪽과 올리는 쪽을 차례로
   read_side || return 1
+  pass "$tmp/fetched.json" || return 1
   write_side "$@"
 }
 write_side() {
@@ -79,6 +85,31 @@ comment() { # 올라간 서명을 <키> 로 확인하고 그 글을 낸다
 stamp() { comment "$1" | sed 's/^timestamp:\([0-9]*\).*/\1/'; }
 # shellcheck disable=SC2317,SC2329
 said() { grep -qF -- "$1" "$tmp/log"; }
+
+# ---------- 읽는 job 에서 올리는 job 으로 넘기기 ----------
+unpack() { EXT_LIST=$1 tools/ci/ext-pass.sh unpack "$tmp/unpacked" 2> "$tmp/log"; }
+# shellcheck disable=SC2016  # 셸이 펼칠 만한 글을 그대로 넘긴다
+printf '{"글":"$(id) `id` ${{ x }}\\n"}\n\n' > "$tmp/sent"
+cp "$tmp/sent" "$tmp/sent.copy"
+check "넘긴 글이 바이트까지 같다" pass "$tmp/sent"
+check "같다" cmp -s "$tmp/sent" "$tmp/sent.copy"
+check "output 은 안전한 글자로 된 한 줄이다" test "$(grep -cE '^list=[A-Za-z0-9+/=]+$' "$tmp/output") $(wc -l < "$tmp/output")" = "1 1"
+head -c 97000 /dev/urandom > "$tmp/sent"
+check "상한에 가까운 것도 환경 변수 하나로 넘어간다" pass "$tmp/sent"
+head -c 98000 /dev/urandom > "$tmp/sent"
+if pass "$tmp/sent"; then fail "상한을 넘으면 실패"; else check "상한을 넘으면 실패하고 까닭을 적는다" said "목록이 커서 넘기지 못함"; fi
+check "그때는 output 을 내지 않는다" test ! -s "$tmp/output"
+: > "$tmp/sent"
+if pass "$tmp/sent"; then fail "빈 파일은 넘기지 않는다"; else check "빈 파일은 넘기지 않는다" said "비었음"; fi
+if unpack ""; then fail "받은 것이 없으면 실패"; else check "받은 것이 없으면 실패" said "받은 목록이 없음"; fi
+# shellcheck disable=SC2016  # 펼치지 않은 글을 준다
+if unpack '$(id)'; then fail "base64 가 아니면 실패"; else check "base64 가 아니면 실패" said "base64 가 아님"; fi
+if unpack "$(gzip -c "$tmp/sent.copy" | head -c 30 | base64 -w 0)"; then fail "잘린 것은 실패"; else check "잘린 것은 실패" said "풀지 못함"; fi
+if unpack "$(head -c $((65 << 20)) /dev/zero | gzip -9c | base64 -w 0)"; then fail "풀면 너무 큰 것은 실패"; else check "풀면 너무 큰 것은 실패" said "풀지 못함"; fi
+check "실패하면 파일을 내지 않는다" test ! -e "$tmp/unpacked"
+# run 의 글에 식을 끼우면 넘어온 글이 셸의 명령이 된다
+check "워크플로의 run 에 식을 끼우지 않는다" test -z "$(grep -E '^ *(- )?run:.*\$\{\{' "$src/.github/workflows/ext-index.yml")"
+check "워크플로가 아티팩트를 쓰지 않는다" test -z "$(grep -E 'uses: .*artifact' "$src/.github/workflows/ext-index.yml")"
 
 # ---------- 공식 목록 ----------
 check "키가 없으면 만들어 보기만 하고 초록" publish
@@ -174,6 +205,7 @@ SH
 chmod +x "$tmp/bin/python3"
 community() {
   PATH=$tmp/bin:$PATH tools/ci/ext-publish.sh read community "$tmp/made.json" > "$tmp/log" 2>&1 || return 1
+  pass "$tmp/made.json" || return 1
   tools/ci/ext-publish.sh write community "$tmp/made.json" > "$tmp/log" 2>&1
 }
 community_list() { # <판>: 커뮤니티 목록 하나

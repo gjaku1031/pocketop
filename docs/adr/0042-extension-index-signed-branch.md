@@ -69,6 +69,8 @@ Release 자산으로 올리는 길은 버렸다: 목록이 바뀔 때마다 Rele
 | 도는 곳 | 늘 GitHub 의 일회용 runner. 비공개인 동안에도 self-hosted 에서 돌지 않는다 | 다른 워크플로와 같다 |
 | 하는 일 | 남의 저장소를 받아 파일 하나를 낸다 | 그 파일을 다시 보고 올린다. 남의 저장소에 닿지 않는다 |
 
+파일은 아티팩트가 아니라 job 의 output 으로 넘긴다 (`tools/ci/ext-pass.sh`, gzip+base64). 계정의 아티팩트 저장 한도가 차서 목록이 나가지 못한 적이 있다 (2026-12-13). 받는 쪽은 환경 변수로만 받는다: `run` 의 글에 끼워 넣으면 넘어온 글이 서명 키를 쥔 셸의 명령이 된다. 줄인 글이 13만 글자를 넘으면 읽는 job 이 실패하고 올라가 있는 목록이 그대로 남는다. 커뮤니티 확장이 많아져 여기에 닿으면 나눠 넘긴다.
+
 올리는 쪽은 읽는 쪽을 믿지 않는다.
 
 - **공식 목록**: 읽는 쪽은 새 항목마다 묶음의 파일 목록(묶음 해시를 낸 글)과 `extension.json` 의 글을 넘긴다. 사람이 고정한 `sha256` 이 파일 목록을, 파일 목록이 `extension.json` 을 정하므로 바꿔 넘긴 것은 서명되지 않는다.
@@ -102,5 +104,5 @@ CC0-1.0·CC-BY-4.0·CC-BY-SA-4.0 은 OSI 의 것이 아니지만 배경 그림�
 ## 시험
 
 - 앱: `CatalogTest`(서명이 틀리면 거절하고 캐시), `OfferTest`(해시가 다르면 거절), `MinisignTest`(진짜 minisign 의 서명).
-- 도구: `tools/ci/ext-index-test.py`(임시 저장소를 GitHub 처럼), `tools/ci/ext-publish-test.sh`(버릴 키로 서명·올리기·키 바꾸기·키 준비).
+- 도구: `tools/ci/ext-index-test.py`(임시 저장소를 GitHub 처럼), `tools/ci/ext-publish-test.sh`(job 사이에 넘기기, 버릴 키로 서명·올리기·키 바꾸기·키 준비).
 - 비공개인 동안의 토큰은 [ADR-0013](0013-update-token-pasted-on-phone.md) 의 것을 같이 쓴다. 앱 저장소에만 싣고 남의 저장소에는 싣지 않는다 (`GitHubCatalogTest`).
