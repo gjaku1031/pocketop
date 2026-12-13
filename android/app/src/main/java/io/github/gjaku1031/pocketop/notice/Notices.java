@@ -211,4 +211,18 @@ public final class Notices {
         synchronized (this) { any = past.read(); }
         if (any) changed();
     }
+
+    /** 지난 알림을 모두 비운다 (#132). 기다리는 요청은 그대로 기다린다 */
+    public void clearPast() {
+        boolean any;
+        synchronized (this) { any = past.clear(); }
+        if (any) changed();
+    }
+
+    /** 지난 알림 하나를 지운다 (#132). 그새 사라졌으면 아무 일 없다 */
+    public void removePast(Past p) {
+        boolean any;
+        synchronized (this) { any = past.remove(p); }
+        if (any) changed();
+    }
 }

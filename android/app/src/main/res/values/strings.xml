@@ -213,7 +213,10 @@
     <string name="home_notices_waiting">Waiting: %1$d</string>
     <string name="home_notices_unread">Unread: %1$d</string>
     <string name="home_notices_none">Nothing new</string>
-    <string name="notice_none">No past notifications</string>
+    <string name="notice_none">No notifications</string>
+    <string name="notice_clear">Clear all</string>
+    <string name="notice_cleared">Cleared</string>
+    <string name="notice_remove">Remove “%1$s”</string>
     <string name="notice_channel">Requests waiting for you</string>
     <string name="notice_system_title">Pocketop: requests waiting for you: %1$d</string>
     <string name="notice_waiting">Waiting</string>

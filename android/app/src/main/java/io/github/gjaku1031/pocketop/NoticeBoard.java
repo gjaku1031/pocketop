@@ -19,8 +19,8 @@ record NoticeBoard(int waiting, int unread, List<Notices.Past> past) {
 
     static NoticeBoard of(Notices n) { return new NoticeBoard(n.waiting().size(), n.unread(), n.past()); }
 
-    /** 지난 알림 한 줄: 제목, 결과와 때 */
-    record Row(String title, String sub) { }
+    /** 지난 알림 한 줄: 제목, 결과와 때, 지울 때 건넬 것 */
+    record Row(String title, String sub, Notices.Past past) { }
 
     String tileSub() {
         if (waiting > 0) return Texts.get(R.string.home_notices_waiting, waiting);
@@ -36,7 +36,7 @@ record NoticeBoard(int waiting, int unread, List<Notices.Past> past) {
     List<Row> rows() {
         DateFormat f = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Texts.locale());
         List<Row> out = new ArrayList<>();
-        for (Notices.Past p : past) out.add(new Row(p.title(), Texts.get(p.outcome().label) + " · " + f.format(new Date(p.at()))));
+        for (Notices.Past p : past) out.add(new Row(p.title(), Texts.get(p.outcome().label) + " · " + f.format(new Date(p.at())), p));
         return out;
     }
 }

@@ -53,6 +53,8 @@ class PhoneDeck implements TileGrid.Listener {
     /** 지난 알림 페이지 (#16): 알림 타일로 연다 */
     private final LinearLayout noticePage;
     private final ScrollView noticeScroll;
+    /** 지난 알림 페이지의 머리줄 끝 '모두 비우기' (#132): 지울 것이 있을 때만 */
+    private final TextView noticeClear;
     /** 설정 페이지 (#15) 와 그 안의 라이선스 목록·글 */
     private final SettingsView settingsView;
     private final ScrollView licensesScroll, licenseScroll;
@@ -130,6 +132,16 @@ class PhoneDeck implements TileGrid.Listener {
         status.setSelected(true);
         status.setPadding(24, 0, 0, 0);
         head.addView(status, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        noticeClear = label(Texts.get(R.string.notice_clear), 16, TileGrid.TEXT, true);
+        noticeClear.setGravity(Gravity.CENTER);
+        SettingsView.press(act, noticeClear, TileGrid.TILE, () -> {
+            io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).notices.clearPast();   // 바뀜으로 다시 그린다
+            act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.notice_cleared));
+            act.recapture();
+        });
+        LinearLayout.LayoutParams clearAt = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        clearAt.setMargins(24, 0, 0, 0);
+        head.addView(noticeClear, clearAt);
         widgets = new PhoneWidgets(act, session, iconFace);
         head.addView(widgets.top);
         main.addView(head);
@@ -450,6 +462,7 @@ class PhoneDeck implements TileGrid.Listener {
             moonPage.refresh();
         }
         drawn.draw(s);
+        noticeClear.setVisibility(tiles.page() == Page.NOTICES && !s.notices.past().isEmpty() ? View.VISIBLE : View.GONE);
         apply(popupRule.changed(s.monitor.problem()));   // 규칙이 같은 글은 거른다 (디버그로 띄운 창은 문제가 없으면 다음 그리기에 닫힌다, 예전처럼)
     }
 
@@ -604,17 +617,31 @@ class PhoneDeck implements TileGrid.Listener {
         io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).notices.markRead();
     }
 
-    /** 지난 알림 페이지를 그 줄들로 새로 만든다 ({@link PhoneDeckPages} 가 줄이 바뀔 때만 부른다): 제목, 아래에 결과와 때 */
+    /** 지난 알림 페이지를 그 줄들로 새로 만든다 ({@link PhoneDeckPages} 가 줄이 바뀔 때만 부른다): 제목, 아래에 결과와 때, 오른쪽에 지우기 */
     private void buildNotices(List<NoticeBoard.Row> rows) {
         noticePage.removeAllViews();
         if (rows.isEmpty()) noticePage.addView(label(io.github.gjaku1031.pocketop.text.Texts.get(R.string.notice_none), 18, TileGrid.SUB, false));
         for (NoticeBoard.Row r : rows) {
             LinearLayout line = new LinearLayout(act);
-            line.setOrientation(LinearLayout.VERTICAL);
-            line.setPadding(28, 14, 28, 14);
+            line.setGravity(Gravity.CENTER_VERTICAL);
             line.setBackground(round(TileGrid.TILE));
-            line.addView(label(r.title(), 18, TileGrid.TEXT, true));
-            line.addView(label(r.sub(), 13, TileGrid.SUB, false));
+            LinearLayout words = new LinearLayout(act);
+            words.setOrientation(LinearLayout.VERTICAL);
+            words.setPadding(28, 14, 0, 14);
+            for (TextView t : new TextView[]{label(r.title(), 18, TileGrid.TEXT, true), label(r.sub(), 13, TileGrid.SUB, false)}) {
+                t.setSingleLine(false);
+                t.setEllipsize(null);
+                words.addView(t);
+            }
+            line.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            TextView remove = label("×", 24, TileGrid.SUB, true);
+            remove.setGravity(Gravity.CENTER);
+            remove.setContentDescription(Texts.get(R.string.notice_remove, r.title()));
+            SettingsView.press(act, remove, TileGrid.TILE, () -> {
+                io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).notices.removePast(r.past());
+                act.recapture();
+            });
+            line.addView(remove);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, 10, 0, 0);
             noticePage.addView(line, lp);
@@ -637,6 +664,7 @@ class PhoneDeck implements TileGrid.Listener {
     void relabel() {
         title.setText(PhoneDeckTiles.title(tiles.page()));
         popupTitle.setText(MonitorSummary.title());
+        noticeClear.setText(Texts.get(R.string.notice_clear));
         widgets.relabel();
         drawn.renewAudio();
         if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT || tiles.page() == Page.WIDGETS) show(tiles.page());

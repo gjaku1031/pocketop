@@ -99,10 +99,30 @@ final class PastNotices {
         return true;
     }
 
+    /** 끝난 것을 모두 지운다. 기다리는 요청의 줄은 남긴다: 끝나면 그 결과가 거기 적히고, 앱이 꺼지면 거절로 남아야 한다 */
+    boolean clear() {
+        if (!rows.removeIf(r -> r.outcome != Outcome.WAITING)) return false;
+        save();
+        return true;
+    }
+
+    /** 끝난 것 하나를 지운다. 번호는 저장하지 않아 보이는 값으로 찾는다: 값이 같은 줄은 어느 것을 지워도 같다 */
+    boolean remove(Notices.Past p) {
+        for (Row r : rows) {
+            if (r.outcome == Outcome.WAITING || !past(r).equals(p)) continue;
+            rows.remove(r);
+            save();
+            return true;
+        }
+        return false;
+    }
+
+    private static Notices.Past past(Row r) { return new Notices.Past(r.at, r.title, r.outcome); }
+
     /** 끝난 것만 (기다리는 것은 모달이 보인다) */
     List<Notices.Past> list() {
         List<Notices.Past> out = new ArrayList<>();
-        for (Row r : rows) if (r.outcome != Outcome.WAITING) out.add(new Notices.Past(r.at, r.title, r.outcome));
+        for (Row r : rows) if (r.outcome != Outcome.WAITING) out.add(past(r));
         return out;
     }
 

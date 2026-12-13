@@ -213,7 +213,10 @@
     <string name="home_notices_waiting">기다리는 요청 %1$d개</string>
     <string name="home_notices_unread">안 읽음 %1$d</string>
     <string name="home_notices_none">새 알림 없음</string>
-    <string name="notice_none">지난 알림이 없어요</string>
+    <string name="notice_none">알림이 없어요</string>
+    <string name="notice_clear">모두 비우기</string>
+    <string name="notice_cleared">비웠어요</string>
+    <string name="notice_remove">\'%1$s\' 지우기</string>
     <string name="notice_channel">답을 기다리는 요청</string>
     <string name="notice_system_title">Pocketop: 기다리는 요청 %1$d개</string>
     <string name="notice_waiting">기다리는 중</string>

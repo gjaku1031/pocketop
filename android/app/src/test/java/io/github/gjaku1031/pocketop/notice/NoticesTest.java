@@ -20,6 +20,8 @@ import java.util.concurrent.CompletableFuture;
 class NoticesTest {
     private static final class Disk implements PastNotices.Store {
         String text;
+        Disk() { }
+        Disk(String text) { this.text = text; }
         @Override public String load() { return text; }
         @Override public void save(String t) { text = t; }
     }
@@ -270,6 +272,42 @@ class NoticesTest {
         for (int i = 0; i < PastNotices.MAX + 5; i++) { now = i; notices.deny(notices.post(DeckRequest.approve("t" + i, ""), a -> { })); }
         assertEquals(PastNotices.MAX, notices.past().size());
         assertEquals("t" + (PastNotices.MAX + 4), notices.past().get(0).title());
+    }
+
+    @Test void 비워도_기다리는_요청은_남고_답도_그대로_받는다() {
+        List<Outcome> got = new ArrayList<>();
+        long approve = notices.post(DeckRequest.approve("허용할 일", ""), a -> got.add(a.outcome()));
+        notices.post(DeckRequest.act("i", "설치", "", "설치"), a -> got.add(a.outcome()));
+        notices.tell("확장의 알림");
+        notices.deny(notices.post(DeckRequest.approve("끝난 일", ""), a -> { }));
+        int[] changes = {0};
+        notices.addObserver(() -> changes[0]++);
+        notices.clearPast();
+        assertEquals(1, changes[0]);
+        assertTrue(notices.past().isEmpty());
+        assertEquals(0, notices.unread());
+        assertEquals(2, notices.waiting().size());
+        assertEquals(List.of(), got, "비우기가 허용이나 거절이 되지 않는다");
+        // 기다리던 채로 앱이 꺼지면 그것만 거절로 남는다
+        assertEquals(List.of("허용할 일"), new Notices(() -> now, new Disk(disk.text)).past().stream().map(Notices.Past::title).toList());
+        notices.clearPast();
+        assertEquals(1, changes[0], "지울 것이 없으면 바뀜도 없다");
+        notices.deny(approve);
+        assertEquals(List.of(Outcome.DENIED), got);
+        assertEquals("허용할 일", notices.past().get(0).title());
+        notices.clearPast();
+        assertTrue(new Notices(() -> now, disk).past().isEmpty(), "다시 떠도 돌아오지 않는다");
+    }
+
+    @Test void 하나만_지우면_나머지와_안_읽은_수가_맞고_다시_떠도_그대로다() {
+        for (String t : List.of("a", "b", "c")) notices.tell(t);
+        notices = new Notices(() -> now, disk);   // 저장에서 읽은 줄에는 번호가 없다
+        Notices.Past b = notices.past().get(1);
+        notices.removePast(b);
+        notices.removePast(b);   // 빠르게 두 번 눌렀다
+        assertEquals(List.of("c", "a"), notices.past().stream().map(Notices.Past::title).toList());
+        assertEquals(2, notices.unread());
+        assertEquals(2, new Notices(() -> now, disk).past().size());
     }
 
     @Test void 깨진_파일이면_빈_목록으로_시작한다() {
