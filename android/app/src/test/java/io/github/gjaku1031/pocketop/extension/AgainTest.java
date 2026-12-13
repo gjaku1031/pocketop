@@ -127,6 +127,20 @@ class AgainTest {
         assertFalse(mcp("term"));
     }
 
+    @Test void 설치_폴더의_manifest_를_고쳐도_늘어난_권한은_다시_묻는다() throws Exception {
+        install(manifest("term"));
+        Map<String, Object> next = terminal("term");
+        next.put("version", "1.1.0");
+        // 이미 허락받은 것처럼 설치 폴더의 것만 고친다: 기록의 해시는 그대로다
+        Files.writeString(port.guestRoot().toPath().resolve("opt/pocketop/ext/term/1.0.0/extension.json"), new org.json.JSONObject(terminal("term")).toString());
+        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> extensions.install(FakeExtensionPort.offer(next, FakeExtensionPort.OFFICIAL), Set.of(), (id, from) -> null));
+        while (notices.waiting().isEmpty() && !f.isDone()) Thread.sleep(2);
+        assertFalse(f.isDone(), "묻지 않고 끝남");
+        notices.deny(TestNotices.first(notices).id());
+        assertFalse(get(f).done());
+        assertTrue(installs().isEmpty());
+    }
+
     @Test void 우분투가_그대로면_묻지_않는다() throws Exception {
         install(manifest("aa"));
         assertNull(extensions.again());

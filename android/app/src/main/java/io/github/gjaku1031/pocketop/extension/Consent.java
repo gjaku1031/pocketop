@@ -55,10 +55,11 @@ final class Consent {
         boolean touched(String path) { return paths.stream().anyMatch(s -> ManifestRules.covers(s, path) || ManifestRules.covers(path, s)); }
     }
 
-    /** 셸·로그인·데스크탑이 뜰 때 저절로 읽거나 돌리는 자리 */
+    /** 셸·로그인·데스크탑·터미널이 뜰 때 저절로 읽거나 돌리는 자리 */
     private static final Spot LOGIN = new Spot(R.string.ext_login, List.of("~/.bashrc", "~/.bash_aliases", "~/.bash_profile", "~/.bash_login", "~/.bash_logout", "~/.profile",
             "~/.zshrc", "~/.zshenv", "~/.zprofile", "~/.zlogin", "~/.config/fish", "~/.xprofile", "~/.xsessionrc", "~/.xinitrc", "~/.pam_environment",
             "~/.config/autostart", "~/.config/autostart-scripts", "~/.config/environment.d", "~/.config/plasma-workspace/env", "~/.config/plasma-workspace/shutdown",
+            "~/.config/ghostty/config", "~/.config/ghostty/config.ghostty",
             "/etc/profile", "/etc/profile.d", "/etc/bash.bashrc", "/etc/environment", "/etc/environment.d", "/etc/zsh", "/etc/fish",
             "/etc/xdg/autostart", "/etc/xdg/plasma-workspace", "/etc/X11/Xsession.d", "/etc/ld.so.preload"));
     /** 때가 되면 도는 명령을 두는 자리 */

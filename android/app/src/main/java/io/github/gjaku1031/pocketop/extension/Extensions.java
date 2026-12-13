@@ -462,13 +462,18 @@ public final class Extensions {
         return new Consent.Item(r.candidate.manifest(), r.candidate.origin(), old == null ? null : old.version());
     }
 
-    /** 새로 까는 것, 확인 안 된 것(결정 72), 권한이 늘어난 것은 묻는다. 옛 판의 권한을 알 수 없으면 늘어난 것이다 */
+    /**
+     * 새로 까는 것, 확인 안 된 것(결정 72), 권한이 늘어난 것은 묻는다. 옛 판의 권한은 깔 때 남겨 둔 묶음에서 읽고, 알 수 없으면 늘어난 것이다.
+     * 우분투가 바뀐 뒤 아직 다시 깔지 않은 것도 묻는다: 남겨 둔 묶음이 백업에서 왔을 수 있다
+     */
     private boolean mustAsk(Ready r, Records.Entry old) {
         if (old == null || r.candidate.origin().kind() != Origin.Kind.OFFICIAL) return true;
+        PhoneRecords.Entry kept = phone.read().get(old.id());
+        if (kept == null || kept.due() || kept.broken()) return true;
         try {
-            return Consent.grown(manifest(old), r.candidate.manifest());
+            return Consent.grown(allowedManifest(kept), r.candidate.manifest());
         } catch (IOException e) {
-            Log.w(TAG, "깔린 " + old.id() + " 의 manifest 를 읽지 못해 다시 물음", e);
+            Log.w(TAG, old.id() + " 의 남겨 둔 묶음을 읽지 못해 다시 물음", e);
             return true;
         }
     }
@@ -777,14 +782,19 @@ public final class Extensions {
         PhoneRecords.Entry kept = ledger.get(t.extension());
         if (!official(records.get(t.extension()), kept)) return false;
         try {
-            // 깔 때 허락받은 묶음의 manifest 로 정한다: 설치 폴더의 것은 깔린 뒤에 고칠 수 있다
-            Bundle bundle = Offer.kept(Bundle.open(phone.bundle(kept.digest())), kept).bundle();
-            Manifest m = new ManifestReader(port.schema()).full(StrictJson.parse(bundle.manifest()));
-            return m.id().equals(t.extension()) && Manifest.TERMINAL.equals(m.mcp());
+            return Manifest.TERMINAL.equals(allowedManifest(kept).mcp());
         } catch (IOException e) {
             Log.w(TAG, t.extension() + " 의 남겨 둔 묶음을 읽지 못해 그 터미널에서는 MCP 를 막음", e);
             return false;
         }
+    }
+
+    /** 깔 때 허락받은 manifest: 남겨 둔 묶음의 것이고, 해시가 장부와 다르면 던진다. 설치 폴더의 것은 깔린 뒤에 고칠 수 있다 */
+    private Manifest allowedManifest(PhoneRecords.Entry kept) throws IOException {
+        Bundle bundle = Offer.kept(Bundle.open(phone.bundle(kept.digest())), kept).bundle();
+        Manifest m = new ManifestReader(port.schema()).full(StrictJson.parse(bundle.manifest()));
+        if (!m.id().equals(kept.id())) throw new IOException("남겨 둔 묶음이 다른 확장의 것: " + m.id());
+        return m;
     }
 
     /** 공식 목록에서 깐 것이 깔려 있다. 게스트의 기록과 폰의 장부가 같은 묶음을 말해야 한다 */

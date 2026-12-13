@@ -422,7 +422,8 @@ class ExtensionsTest {
         notices.deny(TestNotices.first(notices).id());
         assertFalse(get(f).done(), "목록 밖은 올릴 때마다 (결정 72)");
 
-        Files.writeString(port.guestRoot().toPath().resolve("opt/pocketop/ext/aa/1.0.0/extension.json"), "{");
+        PhoneRecords phone = new PhoneRecords(port.phone());
+        Files.writeString(phone.bundle(phone.read().get("aa").digest()).toPath().resolve("extension.json"), "{");
         f = start(official(manifest("aa", "1.1.0")));
         notices.deny(TestNotices.first(notices).id());
         assertFalse(get(f).done(), "옛 권한을 모르면 는 것으로 친다");

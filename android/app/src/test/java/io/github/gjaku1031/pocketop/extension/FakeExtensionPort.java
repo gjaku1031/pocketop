@@ -123,8 +123,12 @@ public final class FakeExtensionPort implements Extensions.Port {
                 "platforms", Examples.array("arm64-v8a"), "needs", Examples.object("ubuntu", "base"), "permissions", Examples.object());
     }
 
-    /** 엔진이 깔아 둔 것처럼 적는다 */
-    public void installed(Map<String, Object> json, String origin) { record(json, origin, "installed"); }
+    /** 깔아 둔 것처럼 적는다: 엔진의 기록과, 앱이 폰에 남긴 묶음 */
+    public void installed(Map<String, Object> json, String origin) {
+        record(json, origin, "installed");
+        File from = new File(guestRoot(), "opt/pocketop/ext/" + json.get("id") + "/" + json.get("version"));
+        try { new PhoneRecords(phone()).keep(Bundle.open(from).digest(), from); } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
 
     void record(Map<String, Object> json, String origin, String state) {
         try {

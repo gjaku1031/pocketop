@@ -105,7 +105,8 @@ class ConsentTest {
     }
 
     @Test void 저절로_도는_자리와_apt_와_sudo_의_설정은_품는_폴더로_적어도_드러난다() {
-        for (String path : List.of("/etc/profile.d/x.sh", "/etc/profile.d/", "/etc/xdg/", "~/.config/fish/conf.d/a.fish", "~/.profile", "~/.bash_aliases", "/etc/ld.so.preload"))
+        for (String path : List.of("/etc/profile.d/x.sh", "/etc/profile.d/", "/etc/xdg/", "~/.config/fish/conf.d/a.fish", "~/.profile", "~/.bash_aliases", "/etc/ld.so.preload",
+                "~/.config/ghostty/config", "~/.config/ghostty/config.ghostty", "~/.config/ghostty/"))
             assertTrue(lines(file(path)).containsKey("로그인할 때 자동으로 실행"), path);
         for (String path : List.of("/etc/apt/sources.list.d/a.list", "/etc/apt/keyrings/a.gpg", "/etc/apt/trusted.gpg.d/"))
             assertTrue(lines(file(path)).containsKey("apt 저장소 추가"), path);

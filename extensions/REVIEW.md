@@ -39,7 +39,7 @@ A rejection names the rule it is about (`B2`).
 - **D2.** It does not use `adb` to press buttons in the dialogs of Pocketop or the system.
 - **D3.** `pocketop-ext secret` asks only for a value that the extension itself uses. It never pretends to ask for the password of the app, the phone or another service.
 - **D4.** It does not leave a secret in command arguments, logs or files that anyone can read.
-- **D5.** If it asks for `permissions.mcp`: opening a terminal is its job, and only what the person types, or wrote in its settings, runs inside. It does not run commands of its own choice in there, and offers no way (arguments, sockets, D-Bus) for another program to pass one in.
+- **D5.** If it asks for `permissions.mcp`: opening a terminal is its job, and only what the person types, or wrote in its settings, runs inside. It does not run commands of its own choice in there, and has no feature (arguments, sockets, D-Bus) that takes a command from another program and runs it. The app refuses extensions that call while leaving their name. That is not a boundary against extensions that hide it (changing the environment, editing config files), so such a path existing is not by itself a reason to reject ([ADR-0048](../docs/adr/0048-extension-asks-caller-from-process.md), in Korean).
 
 ## E. Clean removal
 
