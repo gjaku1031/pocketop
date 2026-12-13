@@ -47,6 +47,8 @@ public final class FakeExtensionPort implements Extensions.Port {
     final FakeDeck deck = new FakeDeck();
     String other;
     int awake;
+    /** 사람이 연 프로그램이 도는 확장 */
+    Set<String> open = Set.of();
     /** 고장난 확장 */
     Set<String> broken = Set.of();
     /** 앱에 실려 나오는 확장이 깔려 있다 */
@@ -164,6 +166,7 @@ public final class FakeExtensionPort implements Extensions.Port {
     @Override public boolean carried(AppFeatures.Feature f) { return carried; }
     @Override public void erase(AppFeatures.Feature f) { events.add("erase " + f.id); }
     @Override public Themes.Phone deck() { return deck; }
+    @Override public List<String> open(Collection<String> ids) { return ids.stream().filter(open::contains).toList(); }
     @Override public boolean broken(String id) { return broken.contains(id); }
     @Override public Runnable awake() { awake++; return () -> awake--; }
     @Override public Runnable hold(Collection<String> ids) {

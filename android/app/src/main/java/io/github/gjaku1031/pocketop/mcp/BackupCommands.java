@@ -24,7 +24,7 @@ public final class BackupCommands {
     private static String lost(Call call, UbuntuFacts facts) {
         String picked = call.picked(), path = call.str("path");
         String name = picked != null ? facts.fileName(picked) : path.isEmpty() ? Texts.get(R.string.backup_newest) : path;
-        return Texts.get(R.string.backup_import_warn, name, facts.lastBackup()) + (facts.desktopOpen() ? "\n" + Texts.get(R.string.ubuntu_closes) : "");
+        return Texts.get(R.string.backup_import_warn, name, facts.lastBackup()) + (facts.monitorOpen() ? "\n" + Texts.get(R.string.ubuntu_closes) : "");
     }
 
     /** @param restartDeck 가져온 설정·우분투로 Deck 을 다시 띄운다. 돌아왔으면 다시 띄우지 않은 것이다 (종료하면서 한 복원) */

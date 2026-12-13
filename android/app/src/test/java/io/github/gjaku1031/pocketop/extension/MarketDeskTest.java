@@ -355,12 +355,13 @@ class MarketDeskTest {
         open();
         for (String id : List.of("ssh", "chips")) port.installed(ext(id, "1.0.0"), "official");
         port.engine.put("plan-uninstall", "echo '{\"ok\": true, \"result\": {\"orphans\": [\"chips\"], \"data\": [\"~/.local/share/ssh\"]}}'");
+        port.open = java.util.Set.of("chips", "other");
         Market m = shown();
         desk.askRemoval(m, item(m, Tab.INSTALLED, "ssh"));
         until(() -> desk.state().question() != null && !desk.state().busy());
         MarketDesk.Question q = desk.state().question();
         assertEquals("⁨ssh⁩ 을(를) 제거할까요?", q.title());
-        assertEquals(List.of("이 확장과 함께 온 확장도 제거돼요: ⁨chips⁩", "설정과 데이터가 있는 자리: ~/.local/share/ssh"), q.lines());
+        assertEquals(List.of("⁨chips⁩ 에서 연 프로그램이 닫혀요.", "이 확장과 함께 온 확장도 제거돼요: ⁨chips⁩", "설정과 데이터가 있는 자리: ~/.local/share/ssh"), q.lines());
         assertTrue(q.data());
         assertFalse(q.changed());
         assertFalse(port.commands().contains("uninstall"), "묻기만 했다");

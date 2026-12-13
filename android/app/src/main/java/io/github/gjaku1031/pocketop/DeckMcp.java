@@ -151,8 +151,8 @@ final class DeckMcp {
     /** 세션이 시작되면 하나 ({@link #start}). 메인 스레드 */
     private io.github.gjaku1031.pocketop.update.UpdateOffer offer;
 
-    /** 화면이 붙어 있고 데스크탑이 떠 있다 (화면이 없으면 컴포지터도 놓는다). 메인 스레드 */
-    private boolean desktopUp() { return activity != null && activity.gui.desktopUp(); }
+    /** {@link DeckActivity#monitorOpen}. 화면이 없으면 컴포지터도 놓아 열린 것이 없다. 메인 스레드 */
+    private boolean monitorOpen() { return activity != null && activity.monitorOpen(); }
 
     /** 종료 타일이 깔 업데이트가 받아져 있다. 메인 스레드 */
     boolean updateAtQuit() { return offer != null && offer.readyAtQuit(); }
@@ -160,7 +160,7 @@ final class DeckMcp {
     private void offerUpdates() {
         if (offer != null) return;
         offer = new io.github.gjaku1031.pocketop.update.UpdateOffer(Updater.get(app), new io.github.gjaku1031.pocketop.update.UpdateOffer.Port() {
-            @Override public boolean desktopUp() { return DeckMcp.this.desktopUp(); }
+            @Override public boolean monitorOpen() { return DeckMcp.this.monitorOpen(); }
             @Override public void ask(DeckRequest r, Consumer<Outcome> answer) { notices.post(r, a -> main.post(() -> answer.accept(a.outcome()))); }
             @Override public void withdraw(String key) { notices.withdraw(key); }
             @Override public void failed(String text) { if (activity != null) activity.toast(PhoneHeadline.Toast.WARN, text); }
@@ -557,7 +557,7 @@ final class DeckMcp {
 
         @Override public void askInstall(int version) {
             String text = Texts.get(R.string.notice_install_text);
-            if (onMain(DeckMcp.this::desktopUp)) text += "\n\n" + Texts.get(R.string.update_closes_programs);
+            if (onMain(DeckMcp.this::monitorOpen)) text += "\n\n" + Texts.get(R.string.update_closes_programs);
             notices.post(DeckRequest.act(ASK_INSTALL, Texts.get(R.string.notice_install_title, version), text,
                     Texts.get(R.string.notice_install_yes)), a -> { if (a.outcome() == Outcome.ALLOWED) main.post(() -> up().reopenInstall(app)); });
         }
@@ -583,7 +583,7 @@ final class DeckMcp {
         @Override public String lastBackup() {
             return io.github.gjaku1031.pocketop.guest.LastBackup.text(io.github.gjaku1031.pocketop.guest.LastBackup.at(app), System.currentTimeMillis(), java.time.ZoneId.systemDefault());
         }
-        @Override public boolean desktopOpen() { return onMain(() -> activity != null && activity.desktopOpen()); }
+        @Override public boolean monitorOpen() { return onMain(DeckMcp.this::monitorOpen); }
         @Override public String fileName(String picked) { return io.github.gjaku1031.pocketop.guest.Backup.displayName(app, android.net.Uri.parse(picked)); }
     };
 

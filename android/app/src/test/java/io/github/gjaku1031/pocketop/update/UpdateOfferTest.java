@@ -27,12 +27,12 @@ class UpdateOfferTest {
     private UpdateOffer offer;
 
     private static final class FakePort implements UpdateOffer.Port {
-        boolean desktop;
+        boolean open;
         final List<DeckRequest> asked = new ArrayList<>();
         final List<String> failed = new ArrayList<>();
         Consumer<Outcome> answer;
 
-        @Override public boolean desktopUp() { return desktop; }
+        @Override public boolean monitorOpen() { return open; }
         @Override public void ask(DeckRequest r, Consumer<Outcome> a) { asked.add(r); answer = a; }
         @Override public void withdraw(String key) { answer = null; }
         @Override public void failed(String text) { failed.add(text); }
@@ -101,7 +101,7 @@ class UpdateOfferTest {
 
     @Test
     void 데스크탑이_떠_있으면_닫힌다고_알리고_나중에는_종료_때다() {
-        port.desktop = true;
+        port.open = true;
         check();
         assertTrue(port.asked.get(0).body().contains("모니터에서 연 프로그램이 닫혀요"));
         assertEquals("나중에(종료 때)", port.asked.get(0).no());
@@ -117,7 +117,7 @@ class UpdateOfferTest {
     @Test
     void 묻는_사이에_데스크탑이_뜨면_닫힌다고_알리고_다시_묻는다() {
         check();
-        port.desktop = true;
+        port.open = true;
         answer(Outcome.ALLOWED);
 
         assertEquals(2, port.asked.size());

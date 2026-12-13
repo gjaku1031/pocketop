@@ -268,6 +268,19 @@ class AgentExtensionsTest {
         nothingLeft();
     }
 
+    @Test void 열어_둔_프로그램이_닫히는_제거는_묻는다() throws Exception {
+        port.installed(manifest("ssh", "1.0.0"), "official");
+        plan("");
+        port.open = java.util.Set.of("ssh");
+        FutureTask<Reply> f = call("extension remove ssh");
+        DeckRequest asked = TestNotices.first(notices).request();
+        assertTrue(asked.list().about().contains("에서 연 프로그램이 닫혀요."), asked.list().about());
+        notices.deny(TestNotices.first(notices).id());
+        assertTrue(get(f).error);
+        assertEquals(List.of("plan-uninstall"), port.commands());
+        nothingLeft();
+    }
+
     @Test void 커뮤니티_것이나_함께_지워지는_것이_있으면_묻는다() throws Exception {
         port.installed(manifest("ssh", "1.0.0"), "official");
         port.installed(manifest("alice.note", "1.0.0"), ALICE);

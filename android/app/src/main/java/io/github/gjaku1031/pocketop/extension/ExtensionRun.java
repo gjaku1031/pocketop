@@ -25,6 +25,9 @@ public record ExtensionRun(String ext, Kind kind, String id, How how) {
     /** 엔진의 인자 */
     List<String> args() { return List.of("run", ext, kind.word, id, how.word); }
 
+    /** 사람이 타일이나 위젯으로 연 프로그램의 실행 표시인가. 설정값을 입히는 것과 저절로 도는 것은 아니다 */
+    static boolean opened(String mark) { return mark.startsWith(Kind.TILE.word + "-") || mark.startsWith(Kind.WIDGET.word + "-"); }
+
     /** 실행 표시 (서비스의 것도) 의 확장 */
     static String ext(String mark) { return mark.substring(mark.indexOf(':') + 1, Math.max(mark.indexOf(':') + 1, mark.lastIndexOf('/'))); }
 }

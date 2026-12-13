@@ -15,7 +15,7 @@ final class Fakes {
 
     static final UbuntuFacts FACTS = new UbuntuFacts() {
         @Override public String lastBackup() { return "3일 전"; }
-        @Override public boolean desktopOpen() { return true; }
+        @Override public boolean monitorOpen() { return true; }
         @Override public String fileName(String picked) { return "고른.deckbak"; }
     };
 

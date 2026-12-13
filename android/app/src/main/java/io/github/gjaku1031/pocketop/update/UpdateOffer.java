@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 
 /**
  * 새 버전을 Deck 알림으로 묻는다 (#28, 결정 71): 설치 / 나중에. 설치를 누르면 받아서 시스템 설치 확인 창까지 간다.
- * 데스크탑이 떠 있으면 "모니터에서 연 프로그램이 닫혀요" 를 보이고, 나중에는 '나중에(종료 때)' 가 된다: 받아 두고 종료 타일이 설치한다.
+ * 데스크탑이나 확장의 프로그램이 모니터에 떠 있으면 "모니터에서 연 프로그램이 닫혀요" 를 보이고, 나중에는 '나중에(종료 때)' 가 된다: 받아 두고 종료 타일이 설치한다.
  * <p>
  * 미룬 판은 앱이 다시 뜰 때까지, 또는 사람이 '업데이트 확인' 을 누를 때까지 다시 묻지 않는다. 폰에서 시험하는 debug 종류에는
  * 확인을 눌렀을 때만 묻는다 ({@link Installed#devBuild}). 메인 스레드 전용, 안드로이드 API 를 쓰지 않는다.
@@ -17,8 +17,8 @@ import java.util.function.Consumer;
 public final class UpdateOffer {
     /** 바깥 일. 운영은 DeckMcp */
     public interface Port {
-        /** 우분투 데스크탑이 떠 있다. 그 안의 창 하나하나는 앱이 모른다 (KWin 이 화면 한 장으로 준다) */
-        boolean desktopUp();
+        /** 우분투 데스크탑이나 확장의 프로그램이 모니터에 떠 있다. 데스크탑 안의 창 하나하나는 앱이 모른다 (KWin 이 화면 한 장으로 준다) */
+        boolean monitorOpen();
         /** 알림에 세운다. 답은 메인 스레드로 */
         void ask(DeckRequest r, Consumer<Outcome> answer);
         void withdraw(String key);
@@ -100,12 +100,12 @@ public final class UpdateOffer {
     }
 
     private void ask(Release r) {
-        boolean desktop = port.desktopUp();
+        boolean open = port.monitorOpen();
         asked = r.versionCode;
         String text = Texts.get(R.string.update_offer_text);
-        if (desktop) text += "\n\n" + Texts.get(R.string.update_closes_programs);
+        if (open) text += "\n\n" + Texts.get(R.string.update_closes_programs);
         port.ask(DeckRequest.act(KEY, Texts.get(R.string.update_offer_title, r.label()), text, Texts.get(R.string.notice_install_yes),
-                desktop ? Texts.get(R.string.update_later_quit) : null), o -> answered(r, desktop, o));
+                open ? Texts.get(R.string.update_later_quit) : null), o -> answered(r, open, o));
     }
 
     private void answered(Release r, boolean warned, Outcome o) {
@@ -119,8 +119,8 @@ public final class UpdateOffer {
             changed();
             return;
         }
-        // 묻는 사이에 데스크탑이 떴다: 닫힌다는 것을 보이고 다시 묻는다
-        if (!warned && port.desktopUp()) { ask(r); return; }
+        // 묻는 사이에 무엇이 떴다: 닫힌다는 것을 보이고 다시 묻는다
+        if (!warned && port.monitorOpen()) { ask(r); return; }
         going = r.versionCode;
         installing = false;
         changed();

@@ -1756,6 +1756,7 @@
 
     <!-- Claude 가 청한 확장 일 (extension/Consent, Extensions, #39) -->
     <string name="ext_by_agent">Requested by Claude</string>
+    <string name="ext_closes">Programs opened from %1$s will close.</string>
     <string name="ext_told_agent">Requested by Claude: %1$s</string>
     <string name="ext_removal_title">Remove the extension %1$s?</string>
     <string name="ext_removal_always">This deletes the files and packages the extension installed and runs its uninstall script, if it has one.</string>

@@ -178,6 +178,9 @@ public final class AndroidExtensionPort implements Extensions.Port {
 
     @Override public Runnable hold(Collection<String> ids) { return services.hold(ids); }
     @Override public Themes.Phone deck() { return deck; }
+    @Override public List<String> open(Collection<String> ids) {
+        return ids.stream().filter(id -> !MarkedProcesses.find(java.nio.file.Paths.get("/proc"), m -> ExtensionRun.opened(m) && ExtensionRun.ext(m).equals(id)).isEmpty()).collect(java.util.stream.Collectors.toList());
+    }
     @Override public boolean broken(String id) { return services.broken().contains(id); }
     @Override public boolean carried(AppFeatures.Feature f) { return ((DeckApp) app).features().installed(f); }
     @Override public void erase(AppFeatures.Feature f) { new Handler(Looper.getMainLooper()).post(() -> ((DeckApp) app).features().usersErased(f)); }

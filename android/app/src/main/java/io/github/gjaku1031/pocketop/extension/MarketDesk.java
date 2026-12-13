@@ -45,7 +45,7 @@ public final class MarketDesk {
     /**
      * 지우기 전에 사람에게 묻는 것 (규격 5.3 의 1).
      *
-     * @param lines   함께 지워지는 것, 남거나 되돌릴 파일
+     * @param lines   닫힐 프로그램, 함께 지워지는 것, 남거나 되돌릴 파일
      * @param data    '같이 지우기' 를 물어야 한다
      * @param changed 바뀐 파일을 되돌릴지 물어야 한다
      * @param then    지운 뒤에 깔 것 ('그것을 지우고 설치'). 없으면 null
@@ -271,7 +271,7 @@ public final class MarketDesk {
     public void askRemoval(Market seen, Market.Item item) {
         if (item.feature == null) ask(seen, item.id, null, Set.of());
         else begin(Market.Act.REMOVE, item.name, 1, () -> {
-            Question q = question(seen, new Extensions.Removal(item.id, List.of(), List.of(), List.of(), List.of(item.feature.data())), null, Set.of(), item.feature);
+            Question q = question(seen, new Extensions.Removal(item.id, List.of(), List.of(), List.of(), List.of(item.feature.data()), List.of()), null, Set.of(), item.feature);
             synchronized (this) { question = q; }
         });
     }
@@ -288,6 +288,7 @@ public final class MarketDesk {
 
     private static Question question(Market seen, Extensions.Removal p, Market.Item then, Set<String> optional, AppFeatures.Feature feature) {
         List<String> lines = new ArrayList<>();
+        if (!p.open().isEmpty()) lines.add(Texts.get(R.string.ext_closes, names(seen, p.open())));
         if (!p.dependents().isEmpty()) lines.add(Texts.get(R.string.market_remove_dependents, names(seen, p.dependents())));
         if (!p.orphans().isEmpty()) lines.add(Texts.get(R.string.market_remove_orphans, names(seen, p.orphans())));
         if (!p.data().isEmpty()) lines.add(Texts.get(R.string.market_remove_data, words(p.data())));

@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.extension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,8 @@ class MarkedProcessesTest {
         assertEquals("tile-monitor:a.b/term", new ExtensionRun("a.b", ExtensionRun.Kind.TILE, "term", ExtensionRun.How.MONITOR).mark());
         assertEquals("a.b", ExtensionRun.ext("tile-monitor:a.b/term"));
         assertEquals("a.b", ExtensionRun.ext("service:a.b/run"));
+        for (ExtensionRun.Kind k : ExtensionRun.Kind.values()) assertEquals(k != ExtensionRun.Kind.SETTING, ExtensionRun.opened(new ExtensionRun("a.b", k, "x", ExtensionRun.How.GUEST).mark()), k.name());
+        assertFalse(ExtensionRun.opened("service:a.b/run"));
         assertEquals("service:a.b/run", new Services.Key("a.b", Records.Program.Kind.SERVICE, "run").mark());
         for (Records.Program.Kind k : Records.Program.Kind.values()) assertTrue(engine.contains("\"" + k.word + "\":"), k.word);
     }

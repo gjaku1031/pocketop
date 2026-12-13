@@ -1756,6 +1756,7 @@
 
     <!-- Claude 가 청한 확장 일 (extension/Consent, Extensions, #39) -->
     <string name="ext_by_agent">Claude 가 부탁한 일이에요</string>
+    <string name="ext_closes">%1$s 에서 연 프로그램이 닫혀요.</string>
     <string name="ext_told_agent">Claude 가 부탁한 일: %1$s</string>
     <string name="ext_removal_title">확장 %1$s 을(를) 제거할까요?</string>
     <string name="ext_removal_always">확장이 설치한 파일과 패키지를 지우고, 확장의 제거 스크립트가 있으면 실행해요.</string>

@@ -755,8 +755,11 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         return blocked;
     }
 
-    /** 데스크탑이 떠 있다 (모니터에서 연 프로그램이 있을 수 있다, 결정 71). 메인 스레드 */
+    /** 데스크탑이 떠 있다. 메인 스레드 */
     boolean desktopOpen() { return session.apps().hold() == null && gui.desktopUp(); }
+
+    /** 모니터에서 연 프로그램이 있을 수 있다 (결정 71): 앱이나 우분투를 통째로 내리면 닫힌다. 데스크탑 안의 창 하나하나는 앱이 모른다. 메인 스레드 */
+    boolean monitorOpen() { return desktopOpen() || session.apps().programsOpen(); }
 
     private static final int GUIDE = 70, PICK_BACKUP = 71, PICK_RESTORE = 72, /** 여기부터 명령마다 하나 */ PICK_FILE = 73;
 

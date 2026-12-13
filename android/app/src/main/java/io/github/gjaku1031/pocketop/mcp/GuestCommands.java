@@ -130,7 +130,7 @@ public final class GuestCommands {
         return busy == null ? null : Texts.get(R.string.ubuntu_work_busy, busy);
     }
 
-    private static String closes(UbuntuFacts facts) { return facts.desktopOpen() ? "\n" + Texts.get(R.string.ubuntu_closes) : ""; }
+    private static String closes(UbuntuFacts facts) { return facts.monitorOpen() ? "\n" + Texts.get(R.string.ubuntu_closes) : ""; }
 
     /** 예약한 일에서: 시작하지 못했으면(refused) 그 까닭으로 실패하고, 시작했으면 끝날 때까지 진행을 적는다 */
     private static String finish(Port port, Jobs.Job job, String refused) throws ShownFailure, InterruptedException {

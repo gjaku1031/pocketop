@@ -383,6 +383,31 @@ class ExtensionsTest {
         nothingLeft();
     }
 
+    @Test void 열어_둔_프로그램이_닫히면_그것만_묻는다() throws Exception {
+        port.installed(manifest("aa", "1.0.0"), "official");
+        port.open = Set.of("aa");
+        CompletableFuture<Extensions.Result> f = start(official(manifest("aa", "1.1.0")));
+        DeckRequest asked = TestNotices.first(notices).request();
+        assertEquals(DeckRequest.Kind.ACT, asked.kind(), "허용받을 것이 늘지 않았다: 목록도 생체 확인도 없다");
+        assertEquals("확장 \u2068aa\u2069 을(를) 업데이트할까요?", asked.title());
+        assertEquals("aa · 1.0.0 → 1.1.0\n\u2068aa\u2069 에서 연 프로그램이 닫혀요.", asked.body());
+        notices.deny(TestNotices.first(notices).id());
+        assertFalse(get(f).done());
+        assertEquals(List.of("check"), port.events, "묻는 동안과 거절한 뒤에도 프로그램은 그대로다");
+        f = start(official(manifest("aa", "1.1.0")));
+        TestNotices.first(notices);
+        AgainTest.allow(notices);
+        assertTrue(get(f).done());
+
+        f = start(official(Examples.set(manifest("aa", "1.2.0"), "/permissions/network", true)));
+        asked = TestNotices.first(notices).request();
+        assertEquals(DeckRequest.Kind.APPROVE, asked.kind());
+        assertTrue(asked.list().about().endsWith("닫혀요."), asked.list().about());
+        notices.deny(TestNotices.first(notices).id());
+        assertFalse(get(f).done());
+        nothingLeft();
+    }
+
     @Test void 권한이_늘거나_확인_안_된_업데이트는_다시_묻는다() throws Exception {
         port.installed(manifest("aa", "1.0.0"), "official");
         CompletableFuture<Extensions.Result> f = start(official(Examples.set(manifest("aa", "1.1.0"), "/permissions/network", true)));

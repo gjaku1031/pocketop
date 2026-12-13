@@ -928,12 +928,13 @@ class PhoneDeck implements TileGrid.Listener {
     }
 
     /**
-     * 데스크탑이 닫히는 일: 데스크탑이 떠 있으면 지금 할지 종료할 때 할지 묻는다 (결정 71). 이미 미룬 일이 있으면 그것을 그만둘 수도 있다
+     * 모니터에서 연 프로그램이 닫히는 일: 열린 것이 있으면 지금 할지 종료할 때 할지 묻는다 (결정 71). 이미 미룬 일이 있으면 그것을 그만둘 수도 있다
      * @param command 할 일. null 이면 미룬 것을 어떻게 할지만 묻는다
      */
     private void nowOrLater(SettingsPage.Row r, String command, android.net.Uri picked) {
         QuitLater later = QuitLater.of(act);
-        boolean open = act.desktopOpen(), waiting = later.command() != null;
+        // 갱신은 떠 있는 데스크탑을 내리고 할 뿐이고, 복원은 우분투의 프로그램을 모두 끝낸다
+        boolean open = SettingsUbuntu.REFRESH.equals(command) ? act.desktopOpen() : act.monitorOpen(), waiting = later.command() != null;
         if (command != null && !free()) return;
         Runnable now = command == null ? () -> act.pickBackup(true)
                 : () -> command(command, () -> command.equals(SettingsUbuntu.REFRESH) ? SettingsUbuntu.refresh(act.desktopOpen()) : java.util.Map.of(), picked);

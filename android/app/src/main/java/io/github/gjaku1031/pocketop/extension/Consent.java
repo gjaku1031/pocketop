@@ -88,9 +88,10 @@ final class Consent {
      *
      * @param root 사람이 고른 확장
      * @param with 함께 깔거나 올릴 것. 있으면 확장마다 머리 묶음을 하나 두어 어느 줄이 누구 것인지 가른다
+     * @param open 사람이 연 프로그램이 닫힐 확장의 이름
      * @param agent 사람이 화면에서 고른 것이 아니라 Claude 가 청했다
      */
-    static DeckRequest request(Item root, List<Item> with, boolean agent) {
+    static DeckRequest request(Item root, List<Item> with, List<String> open, boolean agent) {
         List<DeckRequest.Group> groups = new ArrayList<>(groups(root.manifest));
         if (!with.isEmpty()) {
             groups.add(0, head(root));
@@ -99,9 +100,15 @@ final class Consent {
                 groups.addAll(groups(i.manifest));
             }
         }
-        String about = about(root.about(), agent), warning = root.warning();
-        return DeckRequest.approve(Texts.get(root.before == null ? R.string.ext_install_title : root.again() ? R.string.ext_again_title : R.string.ext_update_title, root.name()),
-                warning == null ? about : about + "\n" + warning, new DeckRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups));
+        String about = about(root.about(), open, agent), warning = root.warning();
+        return DeckRequest.approve(title(root), warning == null ? about : about + "\n" + warning, new DeckRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups));
+    }
+
+    private static String title(Item i) { return Texts.get(i.before == null ? R.string.ext_install_title : i.again() ? R.string.ext_again_title : R.string.ext_update_title, i.name()); }
+
+    /** 새로 허용받을 것은 없지만 열어 둔 프로그램이 닫히는 업데이트 (결정 71) */
+    static DeckRequest closing(Item root, List<String> open, boolean agent) {
+        return DeckRequest.act("ext-closing", title(root), about(root.about(), open, agent), Texts.get(root.again() ? R.string.market_again : R.string.market_update));
     }
 
     /** 우분투가 바뀐 뒤 깔려 있던 것을 다시 깔지 한 번에 묻는다 (규격 5.4). 하나씩 깔 때와 같이 권한과 명령을 모두 보인다 */
@@ -116,8 +123,11 @@ final class Consent {
                 new DeckRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups));
     }
 
-    /** 제목 아래의 줄. 사람이 시키지 않은 확인창이 뜬 까닭을 알게 한다 */
-    private static String about(String what, boolean agent) { return agent ? what + "\n" + Texts.get(R.string.ext_by_agent) : what; }
+    /** 제목 아래의 줄. 사람이 시키지 않은 확인창이 뜬 까닭과, 닫힐 프로그램이 있는 것을 알게 한다 */
+    private static String about(String what, List<String> open, boolean agent) {
+        if (agent) what += "\n" + Texts.get(R.string.ext_by_agent);
+        return open.isEmpty() ? what : what + "\n" + Texts.get(R.string.ext_closes, String.join(", ", open));
+    }
 
     /**
      * Claude 가 청한 제거의 요청 (규격 5.3 의 1). 바뀐 파일을 어떻게 할지는 여기서 사람이 고른다 ({@link DeckRequest#option})
@@ -133,7 +143,7 @@ final class Consent {
         group(groups, R.string.ext_removal_changed, r.changed(), true);
         // 묶음이 없으면 폰 모달이 "제작자가 밝힌 권한이 없어요" 를 보인다: 무엇을 지우는지는 늘 한 줄 있다
         groups.add(0, new DeckRequest.Group(Texts.get(R.string.ext_removal_this), List.of(r.id() + " " + version), false));
-        String about = about(Texts.get(R.string.ext_install_body, r.id(), version), true);
+        String about = about(Texts.get(R.string.ext_install_body, r.id(), version), r.open().stream().map(o -> o.equals(r.id()) ? name : word(o)).collect(Collectors.toList()), true);
         return DeckRequest.approve(Texts.get(R.string.ext_removal_title, name), about, new DeckRequest.Checklist(about, purge ? Texts.get(R.string.ext_removal_purge) : null,
                 Texts.get(R.string.ext_removal_always), groups), r.changed().isEmpty() ? null : Texts.get(R.string.ext_removal_keep));
     }

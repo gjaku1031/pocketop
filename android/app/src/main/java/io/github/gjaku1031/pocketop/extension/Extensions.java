@@ -86,6 +86,8 @@ public final class Extensions {
         Runnable awake();
         /** 그 확장들의 저절로 도는 프로그램을 내린다. 다 내려가면 돌아온다. 돌려준 것을 부르면 그때 깔려 있는 대로 다시 띄운다 ({@link Services#hold}) */
         Runnable hold(Collection<String> ids);
+        /** 그 가운데 사람이 타일이나 위젯으로 연 프로그램이 돌고 있는 확장: 올리거나 지우면 닫힌다 (결정 71) */
+        List<String> open(Collection<String> ids);
         /** 저절로 도는 프로그램이 거듭 죽어 멈춘 '고장' 인가 ({@link Services#broken}) */
         boolean broken(String id);
         /** 앱에 실려 나오는 그 기능의 확장이 깔려 있나 ({@link AppFeatures#installed}) */
@@ -109,8 +111,9 @@ public final class Extensions {
      * @param orphans    의존으로 따라왔고 이제 아무도 기대지 않아 함께 지워질 확장
      * @param changed    설치 뒤에 바뀐, 되돌릴지 물어야 하는 파일. 그 테마를 입고 있으면 입힌 뒤에 바뀐 것도 ({@link Themes#changed})
      * @param data       '같이 지우기' 를 고르면 지워질 자리와, 앱 기능의 데이터
+     * @param open       사람이 연 프로그램이 돌고 있어 그것이 닫힐 확장
      */
-    public record Removal(String id, List<String> dependents, List<String> orphans, List<String> changed, List<String> data) {
+    public record Removal(String id, List<String> dependents, List<String> orphans, List<String> changed, List<String> data, List<String> open) {
         /** 제거로 함께 지워질 것 모두 */
         List<String> all() {
             List<String> out = new ArrayList<>(List.of(id));
@@ -399,12 +402,17 @@ public final class Extensions {
             if (free.end() != GuestEngine.End.DONE) return failed(free, id);
         }
         boolean others = by != null && all.size() > 1;   // Claude 는 확장 하나를 말했는데 다른 것까지 멈추고 바뀐다
-        if (!others && all.stream().noneMatch(r -> mustAsk(r, installed.get(r.candidate.id())))) {
+        boolean consent = others || all.stream().anyMatch(r -> mustAsk(r, installed.get(r.candidate.id())));
+        List<String> open = port.open(all.stream().map(r -> r.candidate.id()).collect(Collectors.toList()))
+                .stream().map(o -> Consent.name(ready.get(o).candidate.manifest())).collect(Collectors.toList());
+        if (!consent && open.isEmpty()) {
             Log.i(TAG, "권한이 늘지 않은 공식 업데이트라 묻지 않음: " + id + " " + root.candidate.version());
             return tell(allowed(root, all, old, false));
         }
-        Log.i(TAG, "확인을 기다림: " + id + " " + root.candidate.version() + " " + root.digest + (all.size() > 1 ? " 외 " + (all.size() - 1) : ""));
-        Outcome answer = ask(Consent.request(item(root, installed), all.stream().filter(r -> r != root).map(r -> item(r, installed)).collect(Collectors.toList()), by != null)).outcome();
+        Log.i(TAG, "확인을 기다림: " + id + " " + root.candidate.version() + " " + root.digest + (all.size() > 1 ? " 외 " + (all.size() - 1) : "") + (open.isEmpty() ? "" : ", 닫히는 프로그램 있음"));
+        // 허용받을 것이 없으면 닫힌다는 것만 묻는다: 이미 허용한 목록을 생체 확인까지 다시 시키지 않는다
+        Outcome answer = ask(!consent ? Consent.closing(item(root, installed), open, by != null)
+                : Consent.request(item(root, installed), all.stream().filter(r -> r != root).map(r -> item(r, installed)).collect(Collectors.toList()), open, by != null)).outcome();
         Log.i(TAG, id + " 확인 → " + answer);
         return answer == Outcome.ALLOWED ? allowed(root, all, old, false) : refused(why(answer));
     }
@@ -617,6 +625,7 @@ public final class Extensions {
         Removal plan = onlyOnPhone(id) ? phonePlan(id) : enginePlan(id);
         for (AppFeatures.Feature f : unused(plan.all())) plan.data.add(f.data());
         if (themes.wears(plan.all())) plan.changed.addAll(themes.changed());
+        plan.open.addAll(port.open(plan.all()));
         return plan;
     }
 
@@ -628,7 +637,7 @@ public final class Extensions {
         for (Records.Entry e; (e = first(left, x -> x.depends().stream().anyMatch(d -> !d.optional() && (d.id().equals(id) || dependents.contains(d.id()))))) != null; left.remove(e.id())) dependents.add(e.id());
         // 권할 뿐인 의존도 기대는 것으로 친다
         for (Records.Entry e; (e = first(left, x -> x.auto() && left.values().stream().noneMatch(o -> o.depends().stream().anyMatch(d -> d.id().equals(x.id()))))) != null; left.remove(e.id())) orphans.add(e.id());
-        return new Removal(id, dependents, orphans, new ArrayList<>(), new ArrayList<>());
+        return new Removal(id, dependents, orphans, new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
     }
 
     private static Records.Entry first(Map<String, Records.Entry> all, Predicate<Records.Entry> p) { return all.values().stream().filter(p).findFirst().orElse(null); }
@@ -638,7 +647,7 @@ public final class Extensions {
         GuestEngine.Answer a = steady("plan-uninstall", id);
         if (a.end() != GuestEngine.End.DONE) throw new ShownFailure(why(a));
         JSONObject r = a.result();
-        return new Removal(id, EngineText.strings(r, "dependents"), EngineText.strings(r, "orphans"), EngineText.strings(r, "changed"), new ArrayList<>(EngineText.strings(r, "data")));
+        return new Removal(id, EngineText.strings(r, "dependents"), EngineText.strings(r, "orphans"), EngineText.strings(r, "changed"), new ArrayList<>(EngineText.strings(r, "data")), new ArrayList<>());
     }
 
     /** 이것들을 지우면 아무도 쓰지 않게 되는 앱 기능. 남는 확장의 manifest 를 읽지 못하면 쓰는 것으로 친다 (규격 5.3: 확실하지 않으면 지우지 않는다) */
@@ -703,10 +712,10 @@ public final class Extensions {
 
     /**
      * Claude 가 청한 제거를 물어야 하나. 데이터까지 지우는 것은 묻는다 (결정 36). 청한 확장 하나만 깨끗이 없어지는 것이 아니면 그것도 묻는다:
-     * 다른 확장이 함께 지워지거나, 바뀐 파일을 어떻게 할지 골라야 하거나 (규격 5.3 의 1), 공식이 아니라 다시 깔 때 같은 것을 받는다고 할 수 없는 것
+     * 다른 확장이 함께 지워지거나, 바뀐 파일을 어떻게 할지 골라야 하거나 (규격 5.3 의 1), 열어 둔 프로그램이 닫히거나, 공식이 아니라 다시 깔 때 같은 것을 받는다고 할 수 없는 것
      */
     private static boolean mustAsk(Removal plan, boolean purge, Records.Entry old) {
-        return purge || plan.all().size() > 1 || !plan.changed.isEmpty() || !old.origin().equals(Origin.OFFICIAL_TEXT);
+        return purge || plan.all().size() > 1 || !plan.changed.isEmpty() || !plan.open.isEmpty() || !old.origin().equals(Origin.OFFICIAL_TEXT);
     }
 
     /** Claude 가 청해 묻지 않고 한 일을 지난 알림에 남긴다: 사람이 누르지 않은 일이라 알 길이 이것뿐이다. 사람이 한 일이면 아무 일 없다 */

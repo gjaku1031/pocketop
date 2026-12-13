@@ -147,6 +147,9 @@ final class MonitorApps {
         settle();
     }
 
+    /** 확장의 프로그램이 떠 있다. 데스크탑을 꺼 둔 채로도 뜬다 */
+    boolean programsOpen() { return !programs.isEmpty(); }
+
     /** 확장의 프로그램을 모두 내린다 */
     void stopPrograms() { programs.stopAll(); }
 
