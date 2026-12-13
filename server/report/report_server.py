@@ -4,7 +4,7 @@
   report_server.py --db 파일 serve          받기 (기본 127.0.0.1:8722)
   report_server.py --db 파일 list           들어온 보고를 새것부터
   report_server.py --db 파일 show <번호>    보고 하나. --raw 는 받은 JSON 그대로
-  report_server.py --db 파일 delete <번호>  지우기
+  report_server.py --db 파일 delete <번호>  지우기 (여러 개도 된다)
   report_server.py --db 파일 purge          30일 지난 것 지우기 (serve 가 스스로 하는 일을 지금 한 번)
 
 손님의 주소는 횟수를 셀 때만 메모리에 둔다. 저장하거나 로그에 적지 않는다. 보고 번호를 알면 지울 수 있으므로 번호도 로그에 적지 않는다.
@@ -27,13 +27,15 @@ import time
 import traceback
 import unicodedata
 import zlib
-from collections import OrderedDict, deque
+from collections import Counter, OrderedDict, deque
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 MAX_BODY = 512 * 1024           # 푼 것과 받은 것 모두
+MAX_DEPTH = 20                  # 규약의 칸은 두 겹이다. 깊이 겹치면 펴서 보일 때 글이 깊이의 제곱으로 늘고, 아주 깊으면 읽지도 못한다
 KEEP_SECONDS = 30 * 24 * 3600
 HOUSEKEEPING_SECONDS = 600      # 30일 지난 보고와 한 시간 지난 주소를 이 간격으로 지운다
 RATE_WINDOW = 3600
+SAVES_PER_HOUR = 300            # 모든 손님을 합쳐. 주소를 바꿔 가며 보내도 저장소가 금방 차지 않게
 MAX_CLIENTS = 50_000            # 횟수를 세는 주소의 상한: 주소를 바꿔 가며 보내도 메모리가 늘지 않게
 MAX_CONNECTIONS = 32
 READ_TIMEOUT = 10               # 한 번 읽기를 기다리는 초
@@ -110,9 +112,9 @@ class Store:
         return zlib.decompress(row[0]) if row else None
 
     def newest(self, limit):
+        """(번호, 받은 때). 본문은 하나씩 get 으로 읽는다: 한꺼번에 풀면 수백 MB 가 될 수 있다"""
         with self._open() as db:
-            rows = db.execute("SELECT id, received, body FROM reports ORDER BY received DESC, rowid DESC LIMIT ?", (limit,)).fetchall()
-        return [(id_, received, zlib.decompress(body)) for id_, received, body in rows]
+            return db.execute("SELECT id, received FROM reports ORDER BY received DESC, rowid DESC LIMIT ?", (limit,)).fetchall()
 
     def has_room(self):
         with self._open() as db:
@@ -194,6 +196,16 @@ def gunzip(data):
     return out
 
 
+def too_deep(value):
+    """재귀 없이 한 겹씩 내려간다. 상한까지만 보므로 얼마나 깊든 하는 일이 같다"""
+    level = [value]
+    for _ in range(MAX_DEPTH):
+        level = [child for v in level for child in (v.values() if isinstance(v, dict) else v) if isinstance(child, (dict, list))]
+        if not level:
+            return False
+    return True
+
+
 _parsing = threading.Lock()   # 512KB 의 JSON 도 풀면 수십 MB 가 될 수 있어 한 번에 하나만 읽는다
 
 
@@ -208,6 +220,8 @@ def check_report(body):
             raise Refused(400, "body is not UTF-8 JSON") from None
         if not isinstance(report, dict):
             raise Refused(400, "body must be a JSON object")
+        if too_deep(report):
+            raise Refused(400, f"JSON is nested deeper than {MAX_DEPTH} levels")
         # true == 1 이라 꼴까지 본다
         if type(report.get("schema")) is not int or report["schema"] != 1:
             raise Refused(400, "schema must be 1")
@@ -262,7 +276,6 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def _serve(self):
-        started = time.monotonic()
         path = self.path.split("?", 1)[0]
         route = "?"   # 로그에 적을 길. 손님이 보낸 글을 그대로 적지 않는다
         self.unread = "Content-Length" in self.headers or "Transfer-Encoding" in self.headers
@@ -292,13 +305,13 @@ class Handler(BaseHTTPRequestHandler):
         except Refused as e:
             status, answer, headers = e.status, {"error": e.why}, e.headers
         except StoreFull:
-            log("저장소가 찼다: 새 보고를 받지 않는다")
+            self.server.tally("저장소가 차서 받지 않음")
             status, answer, headers = 503, {"error": "storage is full"}, {"Retry-After": str(RETRY_BUSY)}
         except sqlite3.Error as e:
-            log(f"저장소 오류: {type(e).__name__} {e}")
+            self.server.tally(f"저장소 오류 {type(e).__name__} {e}")
             status, answer, headers = 503, {"error": "storage is not available"}, {"Retry-After": str(RETRY_BUSY)}
         self._answer(status, answer, headers)
-        log(f"{self.command} {route} {status} {(time.monotonic() - started) * 1000:.0f}ms")
+        self.server.tally(f"{self.command} {route} {status}")
 
     do_GET = do_HEAD = do_POST = do_DELETE = do_PUT = do_PATCH = do_OPTIONS = _serve
 
@@ -322,6 +335,8 @@ class Handler(BaseHTTPRequestHandler):
         if encoding == "gzip":
             body = gunzip(body)
         check_report(body)
+        if wait := self.server.saves.wait("모두"):
+            raise Refused(503, "too many reports from everyone", Retry_After=wait)
         return self.server.store.add(body)
 
     def _body(self):
@@ -394,7 +409,7 @@ class Handler(BaseHTTPRequestHandler):
         """요청 줄이나 머리글이 깨졌을 때 http.server 가 부른다"""
         self.unread = True
         self._answer(code, {"error": "bad request"}, {})
-        log(f"? ? {code}")
+        self.server.tally(f"깨진 요청 {code}")
 
     def log_message(self, format, *args):
         pass   # 기본 로그는 손님의 주소와 요청 줄(번호)을 적는다
@@ -404,15 +419,19 @@ class Server(socketserver.ThreadingMixIn, HTTPServer):
     daemon_threads = False      # 끌 때 받던 보고를 마저 받는다 (길어야 deadline)
     request_queue_size = 128
 
-    def __init__(self, address, store, *, trusted=(), per_hour=30, deadline=REQUEST_DEADLINE, housekeeping=HOUSEKEEPING_SECONDS, rate_clock=time.monotonic):
+    def __init__(self, address, store, *, trusted=(), per_hour=30, deadline=REQUEST_DEADLINE, housekeeping=HOUSEKEEPING_SECONDS,
+                 saves_per_hour=SAVES_PER_HOUR, rate_clock=time.monotonic):
         self.store, self.trusted, self.deadline, self.housekeeping = store, trusted, deadline, housekeeping
         self.posts, self.deletes = RateLimit(per_hour, clock=rate_clock), RateLimit(per_hour, clock=rate_clock)
+        self.saves = RateLimit(saves_per_hour, clock=rate_clock)
+        self._tally, self._tallying = Counter(), threading.Lock()
         self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
         self._stopping = threading.Event()
         self._cleaned = time.monotonic()
         if ":" in address[0]:
             self.address_family = socket.AF_INET6
         super().__init__(address, Handler)
+        self._clean()   # 꺼져 있던 사이에 30일이 지난 것부터
         self._keeper = threading.Thread(target=self._keep_house, name="housekeeping", daemon=True)
         self._keeper.start()
 
@@ -434,25 +453,41 @@ class Server(socketserver.ThreadingMixIn, HTTPServer):
         finally:
             self._slots.release()
 
+    def tally(self, what):
+        """요청마다 한 줄씩 적으면 바깥 사람이 이 기계의 로그를 채울 수 있다. 세어 두었다가 청소할 때 한 줄로 적는다.
+        what 은 우리가 정한 글이어야 한다: 손님이 보낸 글을 넣으면 종류가 끝없이 는다. 이번에 처음이면 참"""
+        with self._tallying:
+            self._tally[what] += 1
+            return self._tally[what] == 1
+
+    def _log_tally(self):
+        with self._tallying:
+            counted, self._tally = self._tally, Counter()
+        if counted:
+            log("요청: " + ", ".join(f"{what} {n}건" for what, n in sorted(counted.items())))
+
     def handle_error(self, request, client_address):
         error = sys.exc_info()[1]
         if isinstance(error, (ConnectionError, TimeoutError)):
             return   # 손님이 끊었다
         # 기본 구현은 손님의 주소를 적는다. 예외의 글에도 받은 값이 실릴 수 있어 종류와 자리만 적는다
-        log(f"요청을 다루다 실패: {type(error).__name__}\n" + "".join(traceback.format_tb(error.__traceback__)))
+        if self.tally(f"다루다 실패 {type(error).__name__}"):
+            log(f"요청을 다루다 실패: {type(error).__name__}\n" + "".join(traceback.format_tb(error.__traceback__)))
 
     def _keep_house(self):
-        while True:
-            try:
-                if gone := self.store.purge():
-                    log(f"30일 지난 보고 {gone}건을 지웠다")
-                self._cleaned = time.monotonic()
-            except sqlite3.Error as e:
-                log(f"30일 지난 보고를 지우지 못했다: {type(e).__name__} {e}")
-            self.posts.forget_old()
-            self.deletes.forget_old()
-            if self._stopping.wait(self.housekeeping):
-                return
+        while not self._stopping.wait(self.housekeeping):
+            self._clean()
+
+    def _clean(self):
+        try:
+            if gone := self.store.purge():
+                log(f"30일 지난 보고 {gone}건을 지웠다")
+            self._cleaned = time.monotonic()
+        except sqlite3.Error as e:
+            log(f"30일 지난 보고를 지우지 못했다: {type(e).__name__} {e}")
+        self.posts.forget_old()
+        self.deletes.forget_old()
+        self._log_tally()
 
     def healthy(self):
         """받을 자리가 있고, 30일 지우기가 멈추지 않았는지"""
@@ -462,23 +497,35 @@ class Server(socketserver.ThreadingMixIn, HTTPServer):
         self._stopping.set()
         super().server_close()
         self._keeper.join()
+        self._log_tally()
 
 
 def printable(text, keep="\n\t"):
     """남이 보낸 글이 터미널을 조종하지 못하게 제어 글자와 방향 글자를 \\x 꼴로 바꾼다"""
-    return "".join(c if c in keep or unicodedata.category(c)[0] != "C" else c.encode("unicode_escape").decode() for c in text)
+    def shown(match):
+        c = match[0]
+        return c if c in keep or unicodedata.category(c)[0] != "C" else c.encode("unicode_escape").decode()
+    return re.sub(r"[^ -~]", shown, text)
+
+
+def opened(body):
+    """저장된 보고를 편다. 받을 때 걸렀어도 다시 본다: 상한이 생기기 전이나 손으로 넣은 것에 명령이 죽지 않게"""
+    report = json.loads(body)
+    if too_deep(report):
+        raise ValueError("깊이 겹친 JSON")
+    return report
 
 
 def summary(body):
-    report = json.loads(body)
+    report = opened(body)
     app, device = report["app"], report["device"]
     first = report["stack"].strip().split("\n", 1)[0]
-    said = [report["kind"], app.get("version", "?"), app.get("channel", "?"), device.get("model", "?"), device.get("android", "?"), first[:100]]
-    return "  ".join(printable(str(s), keep="") for s in said)
+    said = [report["kind"], app.get("version"), app.get("channel"), device.get("model"), device.get("android")]
+    return "  ".join(printable(s[:40] if isinstance(s, str) else "?", keep="") for s in said) + "  " + printable(first[:100], keep="")
 
 
 def full_text(body):
-    report = json.loads(body)
+    report = opened(body)
     texts = {name: report.pop(name) for name in ("stack", "log")}
     parts = [json.dumps(report, ensure_ascii=False, indent=2)] + [f"== {name} ==\n{text}" for name, text in texts.items()]
     return printable("\n\n".join(parts))
@@ -509,7 +556,7 @@ def main():
     show = commands.add_parser("show", help="보고 하나")
     show.add_argument("id")
     show.add_argument("--raw", action="store_true", help="받은 JSON 그대로 (파일로 받을 때)")
-    commands.add_parser("delete", help="보고 하나를 지운다").add_argument("id")
+    commands.add_parser("delete", help="보고를 지운다").add_argument("ids", nargs="+", metavar="id")
     commands.add_parser("purge", help="30일 지난 보고를 지운다")
     args = parser.parse_args()
 
@@ -520,14 +567,22 @@ def main():
         sys.exit(f"없는 파일: {args.db}")
     store = Store(args.db)
     if args.command == "list":
-        for id_, received, body in store.newest(args.limit):
-            print(id_, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(received)), summary(body), sep="  ")
+        for id_, received in store.newest(args.limit):
+            try:
+                body = store.get(id_)
+                if body is None:
+                    continue   # 그 사이에 지워졌다
+                said = summary(body)
+            except Exception as e:   # 무엇이 틀린 보고든 번호는 보여야 지울 수 있고, 다음 보고도 보인다
+                said = f"(읽지 못함: {type(e).__name__})"
+            print(id_, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(received)), said, sep="  ")
     elif args.command == "purge":
         print(f"{store.purge()}건을 지웠다")
     elif args.command == "delete":
-        if not store.delete(args.id):
-            sys.exit("없는 번호")
-        print("지웠다")
+        gone = sum(map(store.delete, args.ids))
+        print(f"{gone}건을 지웠다")
+        if gone < len(args.ids):
+            sys.exit(f"없는 번호 {len(args.ids) - gone}개")
     else:
         body = store.get(args.id)
         if body is None:
@@ -535,7 +590,11 @@ def main():
         if args.raw:
             sys.stdout.buffer.write(body)
         else:
-            print(full_text(body))
+            try:
+                text = full_text(body)
+            except (ValueError, RecursionError) as e:
+                sys.exit(f"펴 보일 수 없는 보고: {type(e).__name__}. 받은 그대로는 --raw 로 파일에 받는다")
+            print(text)
 
 
 if __name__ == "__main__":

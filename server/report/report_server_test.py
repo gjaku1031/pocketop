@@ -11,6 +11,7 @@ import ipaddress
 import json
 import random
 import re
+import resource
 import signal
 import socket
 import sqlite3
@@ -31,12 +32,23 @@ sys.path.insert(0, str(HERE))
 import report_server as rs  # noqa: E402
 
 DAY = 24 * 3600
+# 깊이 겹친 보고를 펴는 명령이 쓸 수 있는 메모리. 코드가 틀려도 돌리는 기계의 메모리를 다 쓰지 않게 묶는다
+COMMAND_MEMORY = 256 << 20
 LOOPBACK = (ipaddress.ip_network("127.0.0.0/8"),)
 
 
 def report(**more):
     return {"schema": 1, "kind": "java", "time": "2026-12-13T11:22:33Z", "app": {"version": "0.3.0"}, "device": {"model": "SM-X000"},
             "stack": "java.lang.IllegalStateException\n\tat a.B.c", "log": "", **more}
+
+
+def nested(depth):
+    return [] if depth == 1 else [nested(depth - 1)]
+
+
+def deep(depth):
+    """app.version 이 그만큼 겹친 보고. json.dumps 는 이만큼 겹친 것을 쓰지 못해 글로 잇는다"""
+    return json.dumps(report()).encode().replace(b'"version": "0.3.0"', b'"version": ' + b"[" * depth + b"]" * depth)
 
 
 def sized(size):
@@ -152,7 +164,7 @@ class Receiving(ServerTest):
             "너무 긴 수": good.replace(b'"schema": 1', b'"schema": 1, "x": ' + b"9" * 10_000),
             "다른 schema": report(schema=2), "schema 가 true": report(schema=True), "모르는 kind": report(kind="anr"), "kind 가 배열": report(kind=[]),
             "app 이 글": report(app="0.3.0"), "device 가 null": report(device=None), "stack 이 배열": report(stack=[]), "빈 time": report(time=" "),
-            "log 없음": without_log,
+            "log 없음": without_log, "21겹": report(extra=nested(20)), "app 안이 2만 겹": deep(20_000), "5만 겹": deep(50_000),
         }
         for name, body in bad.items():
             with self.subTest(name):
@@ -160,6 +172,10 @@ class Receiving(ServerTest):
                 self.assertEqual((status, list(answer)), (400, ["error"]))
         self.assertEqual(self.count(), 0)
         self.assertNotIn("실패", self.logged.getvalue())
+
+    def test_twenty_levels_are_accepted(self):
+        self.start()
+        self.assertEqual(self.post(report(extra=nested(19)))[0], 201)
 
     def test_content_type_must_be_json(self):
         self.start()
@@ -274,10 +290,45 @@ class Rate(ServerTest):
         self.ask("DELETE", f"/v1/reports/{id_}", headers={"CF-Connecting-IP": "192.0.2.77"})
         self.ask("GET", "/192.0.2.77")
         self.raw(b"192.0.2.77 broken\r\n\r\n")
+        self.server._log_tally()
         kept = b"".join(p.read_bytes() for p in Path(self.folder.name).iterdir()) + self.logged.getvalue().encode()
-        self.assertIn(b"/v1/reports 201", kept)
+        self.assertIn("POST /v1/reports 201 1건".encode(), kept)
         for secret in (b"192.0.2.77", b"127.0.0.1", id_.encode()):
             self.assertNotIn(secret, kept)
+
+
+    def test_log_does_not_grow_with_requests(self):
+        self.start(per_hour=3)
+        for n in range(50):
+            self.ask("GET", "/healthz")
+            self.ask("GET", f"/{n}")
+            self.ask("PUT", "/v1/reports")
+            self.post(b"x")
+            self.raw(b"broken %d\r\n\r\n" % n)
+        self.assertEqual(self.logged.getvalue(), "")
+        self.server._log_tally()
+        self.server._log_tally()
+        lines = self.logged.getvalue().splitlines()
+        self.assertEqual(len(lines), 1)
+        for said in ("GET /healthz 200 50건", "GET ? 404 50건", "PUT /v1/reports 405 50건", "POST /v1/reports 400 3건", "POST /v1/reports 429 47건", "깨진 요청 400 50건"):
+            self.assertIn(said, lines[0])
+
+    def test_failures_are_logged_once_with_their_place(self):
+        self.start()
+        self.server.healthy = lambda: 1 // 0
+        for _ in range(5):
+            with self.assertRaises((http.client.HTTPException, OSError)):
+                self.ask("GET", "/healthz")
+        self.server._log_tally()
+        self.assertEqual(self.logged.getvalue().count("요청을 다루다 실패: ZeroDivisionError"), 1)
+        self.assertIn("다루다 실패 ZeroDivisionError 5건", self.logged.getvalue())
+
+    def test_everyone_together_has_a_limit(self):
+        self.start(saves_per_hour=2)
+        self.assertEqual([self.post(report(), CF_Connecting_IP=f"192.0.2.{n}")[0] for n in range(3)], [201, 201, 503])
+        self.assertEqual(self.post(b"x")[0], 400)
+        self.rate_clock.now += 3600
+        self.assertEqual(self.post(report())[0], 201)
 
 
 class Deleting(ServerTest):
@@ -329,9 +380,6 @@ class Deleting(ServerTest):
         store.add(json.dumps(report()).encode())
         self.clock.now += 31 * DAY
         self.start()
-        end = time.monotonic() + 10
-        while self.count() and time.monotonic() < end:
-            time.sleep(0.02)
         self.assertEqual(self.count(), 0)
 
 
@@ -442,7 +490,7 @@ class Commands(unittest.TestCase):
                     self.assertFalse(set(out) & set("\x1b\x9b‮"))
                 self.assertEqual(json.loads(run("show", id_, "--raw").stdout), evil)
                 self.assertEqual(run("purge").stdout, "0건을 지웠다\n")
-                self.assertEqual(run("delete", id_).returncode, 0)
+                self.assertEqual(run("delete", id_).stdout, "1건을 지웠다\n")
                 self.assertNotEqual(run("delete", id_).returncode, 0)
                 self.assertNotEqual(run("show", id_).returncode, 0)
             finally:
@@ -450,6 +498,38 @@ class Commands(unittest.TestCase):
                 out, _ = server.communicate(timeout=40)
             self.assertEqual(server.returncode, 0)
             self.assertIn("끝냈다", out)
+
+    def test_unreadable_reports_do_not_stop_the_commands(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "reports.db"
+            store = rs.Store(db)
+            # 받을 때의 검사를 거치지 않고 바로 넣는다
+            bad = {name: store.add(body) for name, body in {"2만 겹": deep(20_000), "5만 겹": deep(50_000), "JSON 아님": b"x", "칸 없음": b"{}"}.items()}
+            bad["깨진 압축"] = store.add(b"{}")
+            with contextlib.closing(sqlite3.connect(db)) as raw, raw:
+                raw.execute("UPDATE reports SET body = x'00' WHERE id = ?", (bad["깨진 압축"],))
+            long = store.add(json.dumps(report(app={"version": "9" * 400_000, "channel": {"a": 1}})).encode())
+            wide = store.add(sized(400_000).replace(b'"log": "' + b"a" * 300_000, b'"x": ' + b"[" * 18 + b"0," * 149_000 + b"0" + b"]" * 18 + b', "log": "'))
+
+            def run(*args):
+                return subprocess.run([sys.executable, "-B", str(HERE / "report_server.py"), "--db", str(db), *args], capture_output=True, text=True,
+                                      encoding="utf-8", timeout=60, preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_DATA, (COMMAND_MEMORY, COMMAND_MEMORY)))
+            listed = run("list")
+            self.assertEqual((listed.returncode, listed.stderr), (0, ""))
+            lines = {line.split()[0]: line for line in listed.stdout.splitlines()}
+            self.assertEqual(set(lines), {*bad.values(), long, wide})
+            for name, id_ in bad.items():
+                with self.subTest(name):
+                    self.assertIn("읽지 못함", lines[id_])
+            self.assertLess(len(lines[long]), 300)
+            for name in ("2만 겹", "5만 겹"):
+                shown = run("show", bad[name])
+                self.assertNotEqual(shown.returncode, 0)
+                self.assertIn("펴 보일 수 없는 보고", shown.stderr)
+                self.assertNotIn("Traceback", shown.stderr)
+                self.assertEqual(len(run("show", bad[name], "--raw").stdout), len(deep(20_000 if name == "2만 겹" else 50_000)))
+            self.assertEqual(run("show", wide).returncode, 0)   # 받아 주는 것 가운데 펴면 가장 긴 꼴
+            self.assertEqual(run("delete", *bad.values()).stdout, "5건을 지웠다\n")
 
 
 if __name__ == "__main__":

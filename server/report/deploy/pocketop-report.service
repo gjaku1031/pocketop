@@ -6,6 +6,10 @@ Description=Pocketop 보고 서버
 User=pocketop-report
 StateDirectory=pocketop-report
 StateDirectoryMode=0700
+# 바깥 요청이 이 기계의 로그를 밀어내지 못하게 저널을 따로 두고(크기는 journald@pocketop-report.conf) 줄 수도 묶는다
+LogNamespace=pocketop-report
+LogRateLimitIntervalSec=10min
+LogRateLimitBurst=200
 # 8722 는 이 기계 안에서만 열린다. 바깥 손님은 같은 기계의 cloudflared 를 거쳐 오므로 127.0.0.1 의 CF-Connecting-IP 만 믿는다
 ExecStart=/usr/bin/python3 -I /opt/pocketop-report/report_server.py --db %S/pocketop-report/reports.db serve --listen 127.0.0.1:8722 --trust-proxy 127.0.0.1/32
 Restart=always
@@ -40,6 +44,8 @@ MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
+# 받기만 하고 어디에도 붙지 않는다: 이 기계의 다른 서비스(localhost)에도
+SystemCallFilter=~connect:EPERM
 UMask=0077
 
 [Install]

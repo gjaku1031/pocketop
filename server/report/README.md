@@ -18,10 +18,12 @@ report() { sudo -u pocketop-report python3 -I /opt/pocketop-report/report_server
 report list                 # 새것부터: 번호, 받은 때, 종류, 앱 판, 기기, 스택의 첫 줄
 report show <번호>          # 스택과 로그를 펴서. 터미널을 조종하는 글자는 바꿔 보인다
 report show <번호> --raw    # 받은 JSON 그대로. 파일로 받을 때만 쓴다
-report delete <번호>
+report delete <번호>...
+report delete $(report list --limit 1000 | awk '/쓰레기의 표시/ {print $1}')   # 여러 건을 한 번에
 ```
 
 - `reports.db` 를 백업에 넣지 않는다. 넣으면 30일 뒤 지운다는 약속이 백업에서 깨진다.
+- `list` 에 `(읽지 못함)` 으로 나오는 것은 깨졌거나 너무 깊이 겹친 보고다. 번호로 지운다.
 - 모두 합쳐 512MB 가 차면 새 보고를 503 으로 거절한다 (`--max-total-mb`). 오래된 것을 밀어내지 않는 것은, 누가 쓰레기를 부어 진짜 보고를 지우지 못하게 하려는 것이다.
 
 ## 띄우기
@@ -31,12 +33,16 @@ report delete <번호>
 ```bash
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin pocketop-report
 sudo install -D -m 644 server/report/report_server.py /opt/pocketop-report/report_server.py
+sudo install -m 644 server/report/deploy/journald@pocketop-report.conf /etc/systemd/     # 유닛보다 먼저
 sudo install -m 644 server/report/deploy/pocketop-report.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now pocketop-report
 curl -fsS localhost:8722/healthz            # {"ok": true}
 ss -ltn 'sport = :8722'                     # 127.0.0.1:8722 하나여야 한다
 ```
+
+로그는 `sudo journalctl --namespace=pocketop-report` 로 본다. 이 저널만 따로 50MB 까지다. 요청은 한 줄씩 적지 않고 10분마다 종류별 수를 적는다.
+`/var/log/syslog` 에 `요청:` 줄이 보이면 위의 저널 설정이 빠진 것이다.
 
 새 판으로 바꿀 때는 `install` 로 `report_server.py` 를 다시 놓고 `sudo systemctl restart pocketop-report`.
 
@@ -90,7 +96,8 @@ cf "/accounts/$ACCOUNT_ID/cfd_tunnel/$TUNNEL_ID" | jq -r .result.status      # h
 **5. DNS 더하기. 이때부터 누구나 닿는다** (사람의 확인을 받고).
 
 ```bash
-cf "/zones/$ZONE_ID/dns_records" --json "{\"type\":\"CNAME\",\"proxied\":true,\"name\":\"report.maekr.cloud\",\"content\":\"$TUNNEL_ID.cfargotunnel.com\"}" | jq .success
+RECORD_ID=$(cf "/zones/$ZONE_ID/dns_records" --json "{\"type\":\"CNAME\",\"proxied\":true,\"name\":\"report.maekr.cloud\",\"content\":\"$TUNNEL_ID.cfargotunnel.com\"}" | jq -er .result.id)
+echo "ZONE_ID=$ZONE_ID ACCOUNT_ID=$ACCOUNT_ID TUNNEL_ID=$TUNNEL_ID RECORD_ID=$RECORD_ID" | sudo tee /etc/pocketop-report/ids   # 되돌릴 때 쓴다
 ```
 
 **6. 밖에서 확인**
@@ -108,7 +115,19 @@ for _ in $(seq 31); do curl -s -o /dev/null -w '%{http_code} ' -X DELETE $u/v1/r
 - 429 가 나온 뒤 **다른 망**(폰의 데이터)에서 `DELETE` 가 404 면 손님마다 따로 세는 것이다. 거기서도 429 면 `--trust-proxy` 가 cloudflared 의 주소와 맞지 않아 모두를 한 손님으로 세고 있다.
 - 앱에서만 403 이면 Cloudflare 의 Browser Integrity Check 가 막은 것일 수 있다 (처음부터 켜져 있고, 흔하지 않은 User-Agent 를 막는다). 이 호스트 이름에만 끄는 Configuration Rule 을 만든다.
 
-**되돌리기**: DNS 레코드를 지우면 바로 닿지 않는다. 그다음 `sudo systemctl disable --now pocketop-report-tunnel pocketop-report`, 터널 지우기, `/var/lib/pocketop-report` 지우기.
+**되돌리기.** 5번에서 적어 둔 번호의 레코드만 지운다. 이름으로 찾아 지우지 않는다: 같은 zone 을 다른 사이트가 함께 쓴다.
+
+```bash
+# CLOUDFLARE_API_TOKEN 과 cf 는 2번처럼
+eval "$(sudo cat /etc/pocketop-report/ids)"
+: "${RECORD_ID:?}" "${TUNNEL_ID:?}"
+cf "/zones/$ZONE_ID/dns_records/$RECORD_ID" | jq -r .result.name        # report.maekr.cloud 인지 보고
+cf "/zones/$ZONE_ID/dns_records/$RECORD_ID" -X DELETE | jq .success     # 이때부터 닿지 않는다
+sudo systemctl disable --now pocketop-report-tunnel
+cf "/accounts/$ACCOUNT_ID/cfd_tunnel/$TUNNEL_ID" -X DELETE | jq .success
+sudo systemctl disable --now pocketop-report
+sudo rm -r /var/lib/pocketop-report /etc/pocketop-report                # 받은 보고와 터널 토큰
+```
 
 ## 손님의 주소
 

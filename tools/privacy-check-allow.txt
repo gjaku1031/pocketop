@@ -18,6 +18,9 @@ email \bnoreply@github\.com\b
 home (?:/|%2[Ff])home(?:\\*/|%2[Ff])ubuntu(?![\w-]|\.\w)
 home -home-ubuntu(?=-)
 
+# 이메일이 아니라 systemd 저널 이름 공간의 설정 파일 이름 (server/report/deploy, #22)
+email \bjournald@pocketop-report\.conf\b
+
 # 기기를 가리키지 않는 주소: 루프백, 모든 주소, 넷마스크
 ipv4 \b127\.\d+\.\d+\.\d+\b
 ipv4 \b0\.0\.0\.0\b
