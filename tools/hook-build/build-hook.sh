@@ -10,6 +10,7 @@
 #   deck/*.c 는 상류에 없는 Deck 의 새 파일: 사본의 hook/deck/ 에 넣고, deck-*.patch 가 부르는 줄만 단다 (#420 T3).
 #   deck/camera.c + patches/deck-420-camera.patch 는 게스트 Chrome 의 웹캠이 되는 가짜 V4L2 장치 /dev/video0 (#420). 시험은 test/camera-test.sh.
 #   deck/pidfd.c 는 옛 커널의 ghostty(#59), deck/qt-vfork.c 는 옛 커널의 Qt(pocketop#122). 시험은 test/pidfd-test.sh, test/qt-vfork-test.sh.
+#   deck/qt-focus.c 는 숨었다 바로 다시 뜬 창의 포커스를 Qt 가 놓쳐 한글만 안 쳐지는 것(pocketop#147). 시험은 test/qt-focus-test.sh.
 #   deck/ghostty-pool.c 는 ghostty 1.3 이 머신에 처음 붙을 때 죽는 것(pocketop#150). 시험은 test/ghostty-pool-test.sh.
 #   deck/gettext.c 는 gettext 가 번역을 게스트에서 찾게 한다(pocketop#121). 시험은 test/gettext-test.sh.
 #   deck/long-sock.c 는 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다(pocketop#165). 시험은 test/long-sock-test.sh.

@@ -14,6 +14,7 @@ import unicodedata
 import zipfile
 
 HOME, RUN, DOCS = "/root", "/tmp/xdg", "/root/문서"
+HOOK = "/repo/guest/build/rootfs/usr/lib/libddnatv-hook.so"   # 있으면 폰처럼 LibreOffice 에 얹는다 (pocketop#147)
 ENGINE = "/repo/guest/rootfs/usr/local/lib/deck/ext_engine.py"
 PROFILE = HOME + "/.config/libreoffice"
 OOXML = "application/vnd.openxmlformats-officedocument."
@@ -163,7 +164,8 @@ def first_run(name, file, program, write):
     path = DOCS + "/" + file
     shutil.rmtree(PROFILE, ignore_errors=True)
     before = os.stat(path).st_mtime_ns
-    subprocess.Popen(["kde-open", path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    env = dict(os.environ, LD_PRELOAD=HOOK) if os.path.exists(HOOK) else None
+    subprocess.Popen(["kde-open", path], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     opened(path)
     shot(name + "-1-연-뒤")
     eq(name + ": 파일만 열어도 " + program, True, "--" + program in sh("pgrep", "-af", "soffice.bin"))
@@ -220,6 +222,7 @@ def main():
                                 env=dict(env, KWIN_COMPOSE="Q"), stdout=log, stderr=log)
     eq("KWin 과 입력기가 떴다", True, until(40, lambda: os.path.exists(RUN + "/deck-ime.sock")) and True)
     sh("kbuildsycoca6")
+    print("(게스트 훅 %s)" % ("있음" if os.path.exists(HOOK) else "없음: 한글이 가끔 빠질 수 있다"), flush=True)
     engine("recover")
     packages, files = snapshot()
     old = sizes()

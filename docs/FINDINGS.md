@@ -486,6 +486,14 @@
 - 대처: 글이 줄고 줄은 줄지 않게 자리를 나눈다 (`notice/SecretCard`). 바깥과 카드는 `setFocusable(false)`, 포커스가 어디 있든 글은 입력칸으로 보낸다 (`ModalRule.secretKey`).
 - 화면 키보드와 함께 뜨는 창을 새로 만들 때도 같다: 입력칸이 눌려 0 이 될 수 있는지, 바깥이 포커스를 받는지 본다.
 
+<a id="f-159"></a>
+### F-159. 파일을 연 LibreOffice 에 한글만 안 들어가고 영문·숫자·빈칸은 들어간다
+- 증상 (Galaxy Note20 Ultra, 우분투 26.04, Qt 6.10.2): xlsx 를 열고 바로 한글을 치면 열 번에 한 번쯤 한글만 사라진다. CPU 가 바쁠수록 잦다. 다른 창에 갔다 오거나, 작업 표시줄에서 내렸다 올리거나, 앱 메뉴를 여닫으면 풀린다. 같은 창의 다른 자리를 눌러서는 풀리지 않는다.
+- 원인: Qt 의 결함이다 (2026-12 의 dev 도 견주기는 그대로). 입력기와 KWin 은 글을 제대로 보낸다. LibreOffice 는 파일을 열 때 아이콘을 맞추려고 보이는 창을 숨겼다 바로 띄워 포커스가 '없음 → 같은 창' 으로 잇달아 바뀐다. Qt 는 바뀐 것을 줄에 넣어 나중에 푸는데, 넣을지는 줄이 풀리기 전의 지금 포커스와 견줘 정한다 (`QWaylandDisplay::handleWaylandSync`). '없음' 이 줄에 있는 채로 같은 창이 돌아오면 바뀐 것이 없다고 보고 버린다. 그다음 '없음' 만 풀려 포커스 창이 빈다.
+- 6.10.1 까지는 Wayland 의 사건을 받을 때마다 줄도 비워 가려져 있었다. 6.10.2 가 그 한 줄을 뺐다 (qtbase `44b6b62d83`). 창을 숨겼다 바로 띄우는 다른 Qt 프로그램도 걸릴 수 있다.
+- 대처: 훅이 Qt 의 함수 둘을 받아, '없음' 이 아직 줄에 있으면 그 견주기에만 지금 포커스를 '없음' 으로 답한다 (`tools/hook-build/deck/qt-focus.c`). LibreOffice 의 설정(`--nologo`, `ForceFocusAndToFront`)으로는 막지 못한다.
+- 확인하는 법: `QT_LOGGING_RULES=qt.qpa.input.methods=true WAYLAND_DEBUG=1` 로 띄운다. 마지막 `wl_keyboard.enter` 뒤에 `text_input` 의 `enable` 이 안 나가면 이것이다. 코어 하나로 묶은 컨테이너에서는 거의 늘 난다 (`CPUSET=0 tools/rootfs/libreoffice-ext-test.sh`).
+
 <a id="f-162"></a>
 ### F-162. 폰 터미널에서 마우스를 움직이면 셸에 화살표 키가 들어간다
 - 증상 (Galaxy Note20 Ultra, Android 13): 폰 터미널에서 외부 마우스를 움직이면 `^[[C`·`^[[B` 가 쏟아진다. `dumpsys input` 의 Pointer Capture 는 켜져 있다.
