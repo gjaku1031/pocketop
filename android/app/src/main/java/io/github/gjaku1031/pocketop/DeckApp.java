@@ -89,7 +89,7 @@ public class DeckApp extends Application {
 
     /** 확장의 저절로 도는 프로그램 (#36). 아무 스레드에서 */
     public synchronized io.github.gjaku1031.pocketop.extension.Services services() {
-        if (services == null) services = new io.github.gjaku1031.pocketop.extension.Services(new io.github.gjaku1031.pocketop.extension.AndroidServicesPort(this));
+        if (services == null) services = new io.github.gjaku1031.pocketop.extension.Services(new io.github.gjaku1031.pocketop.extension.AndroidServicesPort(this), declared()::refresh);
         return services;
     }
 
@@ -99,6 +99,14 @@ public class DeckApp extends Application {
                 new io.github.gjaku1031.pocketop.extension.AndroidExtensionPort(this, this::guestWork, services()),
                 io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this).notices);
         return extensions;
+    }
+
+    private io.github.gjaku1031.pocketop.extension.Declared declared;
+
+    /** 깔린 확장이 선언한 것 (#120). 아무 스레드에서 */
+    public synchronized io.github.gjaku1031.pocketop.extension.Declared declared() {
+        if (declared == null) declared = io.github.gjaku1031.pocketop.extension.AndroidDeclaredPort.declared(this);
+        return declared;
     }
 
     private io.github.gjaku1031.pocketop.extension.AskSocket asks;

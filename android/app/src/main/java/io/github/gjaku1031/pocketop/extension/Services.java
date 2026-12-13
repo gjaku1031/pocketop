@@ -92,6 +92,7 @@ public final class Services {
     }
 
     private final Port port;
+    private final Runnable settled;
     /** 아래는 서비스 스레드만 */
     private final Map<Key, Run> runs = new LinkedHashMap<>();
     /** 이번에 이미 돈 startup → 데스크탑의 것인가. 업데이트로 내렸다 띄워도 다시 돌리지 않는다 */
@@ -104,7 +105,14 @@ public final class Services {
     private volatile Set<String> broken = Set.of();
     private volatile String described = "";
 
-    public Services(Port port) { this.port = port; }
+    /**
+     * @param settled 깔린 것이 달라졌을 수 있다 ({@link Declared#refresh}). 서비스 스레드에서 부른다. 내려 둔 것이 있는 동안, 곧 깔거나 지우거나
+     *                우분투를 갈아 끼우는 도중에는 부르지 않고 끝난 뒤에 한 번 부른다
+     */
+    public Services(Port port, Runnable settled) {
+        this.port = port;
+        this.settled = settled;
+    }
 
     // ================= 밖에서 (아무 스레드) =================
     /** 우분투를 쓰기 시작했다 (앱이 떴다). 지난 앱이 죽으며 남긴 것부터 치운다: 그대로 두면 두 벌이 된다 */
@@ -193,6 +201,7 @@ public final class Services {
             launch(r);
         });
         tell();
+        if (on && allHeld == 0 && held.isEmpty()) settled.run();
     }
 
     // ================= 띄우고 지켜보기 =================

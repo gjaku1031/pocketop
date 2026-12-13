@@ -125,12 +125,29 @@ class ServicesTest {
     private final Phone phone = new Phone();
     private FakeExtensionPort port;
     private Services services;
+    /** 깔린 것을 다시 읽으라고 한 횟수 */
+    private int settled;
 
     @BeforeEach void make() {
         port = new FakeExtensionPort(dir.toFile());
         phone.guest = port;
-        services = new Services(phone);
+        services = new Services(phone, () -> settled++);
         port.services = services::hold;
+    }
+
+    @Test void 깔린_것을_다시_읽는_것은_일이_다_끝난_뒤_한_번() {
+        services.refresh();
+        assertEquals(0, settled, "끊긴 일을 정리하기 전에는 읽지 않는다");
+        services.on();
+        assertEquals(1, settled);
+        Runnable one = services.hold(List.of("example.a")), all = services.holdAll();
+        services.desktop(true);
+        one.run();
+        assertEquals(1, settled, "하나라도 내려 둔 동안에는 읽지 않는다");
+        all.run();
+        assertEquals(2, settled);
+        services.off();
+        assertEquals(2, settled);
     }
 
     private static Map<String, Object> program(String id, String when, String restart) {

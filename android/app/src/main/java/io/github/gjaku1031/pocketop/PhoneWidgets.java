@@ -15,6 +15,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import io.github.gjaku1031.pocketop.extension.AndroidExtensionPort;
+import io.github.gjaku1031.pocketop.extension.Declared;
+import io.github.gjaku1031.pocketop.extension.DeclaredWidgets;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
@@ -72,6 +75,9 @@ final class PhoneWidgets {
     private List<Widget> placed = List.of();
     /** 배치 화면: 놓인 것이나 값이 바뀔 때마다 부른다 */
     private Runnable onChange = () -> { };
+    private final Declared extensions;
+    /** 확장 목록을 읽은 스레드에서 온다 */
+    private final Runnable declaredChanged;
     private final Consumer<String> changed = key -> { if (key.equals(DeckSettings.WIDGETS)) arrange(); };
 
     PhoneWidgets(DeckActivity act, Session session, Typeface icons) {
@@ -79,6 +85,8 @@ final class PhoneWidgets {
         this.session = session;
         this.icons = icons;
         Handler h = new Handler(Looper.getMainLooper());
+        extensions = ((DeckApp) act.getApplicationContext()).declared();
+        declaredChanged = () -> h.post(this::declare);
         column = new LinearLayout(act);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(0, 18, 28, 20);
@@ -102,25 +110,34 @@ final class PhoneWidgets {
             if (v != null) v.accept(s);
             onChange.run();
         });
-        arrange();
+        declare();
     }
 
     /** 폰 덱이 보인다. 안 보이는 동안 바뀐 배치도 여기서 따라간다 */
     void start() {
         SettingEffects.of(act).addObserver(changed);
-        arrange();
+        extensions.addObserver(declaredChanged);
+        declare();
         engine.start();
     }
 
     void stop() {
         SettingEffects.of(act).removeObserver(changed);
+        extensions.removeObserver(declaredChanged);
         engine.stop();
     }
 
-    /** 확장이 선언한 위젯이 바뀌었다. names 는 확장의 id → 보일 이름 */
-    void declare(List<Widget> widgets, Map<String, String> names) {
-        declared = List.copyOf(widgets);
-        owners = Map.copyOf(names);
+    /** 확장이 선언한 위젯을 다시 놓는다 */
+    private void declare() {
+        declared = DeclaredWidgets.of(extensions);
+        owners = DeclaredWidgets.names(extensions);
+        if (!declared.isEmpty()) {
+            // 처음 본 차례를 적어 둔다: 나중에 깐 것이 먼저 깐 것의 앞에 서지 않게 (규격 3.6 "깔면 맨 끝에"). 보이는 것은 그대로라 알리지 않는다
+            List<Widget> all = new ArrayList<>(BuiltinWidgets.ALL);
+            all.addAll(declared);
+            WidgetLayout now = act.settings.widgets(), known = now.with(all);
+            if (!known.save().equals(now.save())) act.settings.setWidgets(known);
+        }
         arrange();
     }
 
@@ -149,6 +166,7 @@ final class PhoneWidgets {
     /** 언어가 바뀌었다 */
     void relabel() {
         sources.tick();
+        declare();   // 위젯의 이름도 기기 언어다
         for (WidgetEngine.Shown s : engine.shown()) views.get(s.widget().id()).accept(s);
     }
 
@@ -165,9 +183,13 @@ final class PhoneWidgets {
 
     /** env 를 거쳐 띄운다: PATH 에서 이름을 찾고, 스크립트의 첫 줄(#!)을 읽는 것은 우분투 안에서 해야 한다 */
     private static ProcessBuilder launch(Widget.Command c) {
-        ProcessBuilder pb = LinuxRuntime.process("/usr/bin/env", c.argv().toArray(new String[0]));
+        List<String> args = new ArrayList<>(c.argv());
+        String folder = c.env().get(DeclaredWidgets.FOLDER);
+        if (folder != null) args.addAll(0, List.of("-C", folder));   // 확장의 프로그램은 설치 폴더에서 돈다 (규격 4.2)
+        ProcessBuilder pb = LinuxRuntime.process("/usr/bin/env", args.toArray(new String[0]));
         pb.environment().put("LANG", GuestLanguage.lang());   // 위젯의 글은 사람이 본다
         pb.environment().putAll(c.env());
+        if (folder != null) AndroidExtensionPort.phone(pb.environment());
         return pb;
     }
 

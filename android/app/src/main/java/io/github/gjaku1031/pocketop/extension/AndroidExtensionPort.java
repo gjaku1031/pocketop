@@ -57,10 +57,15 @@ public final class AndroidExtensionPort implements Extensions.Port {
         ProcessBuilder pb = LinuxRuntime.process("/usr/bin/python3", all.toArray(new String[0]));
         Map<String, String> env = pb.environment();
         env.put("LANG", GuestLanguage.lang());   // 확장의 스크립트가 받는 언어. 엔진은 apt·dpkg 를 제 로캘로 돌린다
+        phone(env);
+        return pb;
+    }
+
+    /** 규격 4.2 의 환경 가운데 폰만 아는 것 */
+    public static void phone(Map<String, String> env) {
         env.put("POCKETOP_APP_VERSION", BuildConfig.VERSION_NAME);
         env.put("POCKETOP_UBUNTU", ubuntu().name().toLowerCase(Locale.ROOT));
         env.put("POCKETOP_DESKTOP_UP", GuiService.desktopListening() ? "1" : "0");
-        return pb;
     }
 
     @Override public Process start(List<String> args, File out) throws IOException {
