@@ -702,7 +702,12 @@ def apt(*args):
 
 
 def dpkg_configure():
-    """끊긴 dpkg 가 풀다 만 패키지를 마저 설정한다 (그러지 않으면 apt 가 아무 일도 하지 않는다). 다른 apt·dpkg 가 잠금을 쥐고 있으면 1분까지 기다린다"""
+    """끊긴 dpkg 가 풀다 만 패키지를 마저 설정한다 (그러지 않으면 apt 가 아무 일도 하지 않는다). 다른 apt·dpkg 가 잠금을 쥐고 있으면 1분까지 기다린다.
+    옛 앱에서는 패키지의 계정이 만들어지지 않아 설정이 실패한 채 남았다 (#167): 계정부터 만든다"""
+    try:
+        run(["systemd-sysusers"])
+    except OSError:   # 그 프로그램이 없는 게스트에는 만들 계정도 없다
+        pass
     end = time.monotonic() + limit("lock")
     while True:
         r = run(["dpkg", "--configure", "-a"])
@@ -1348,6 +1353,8 @@ class Engine:
         die_at("checked")
         # 7 apt: 엔진이 깐다. 아무것도 지우지 않게 --no-remove
         if rec["apt"]:
+            if [n for n, (_, st) in dpkg_status().items() if st not in "inc"]:
+                dpkg_configure()   # 앞의 일이 반쯤 깔아 둔 것이 있으면 이 확장의 apt 까지 실패한다
             rc, out = apt("install", "--no-remove", *rec["apt"])
             die_at("apt")
             if rc != 0:
@@ -1712,9 +1719,10 @@ class Engine:
             want -= drop
         if want:
             soft = {n for n in want if n in conf or n in self.pool.conf}
-            rc, out = apt("remove" if soft else "purge", *sorted(want))
+            # apt 는 Protected 표시가 있는 것(systemd-sysv)이 하나만 섞여도 모두 거절한다 (#167). 깔기 전부터 있던 것은 위에서 다 뺐다
+            rc, out = apt("remove" if soft else "purge", "--allow-remove-essential", *sorted(want))
             if rc == 0 and want - soft and soft:
-                rc, out = apt("purge", *sorted(want - soft))
+                rc, out = apt("purge", "--allow-remove-essential", *sorted(want - soft))
             if rc != 0:
                 left = [n for n in want if n in packages()]
                 for n in left:

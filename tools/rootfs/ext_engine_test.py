@@ -64,7 +64,7 @@ def sh(cmd, check=True, **kw):
     return r.stdout
 
 
-def deb(name, depends="", postinst=None, version="9999:1.0", files=None, conffiles=(), fname=None):
+def deb(name, depends="", postinst=None, version="9999:1.0", files=None, conffiles=(), fname=None, control=""):
     """시험용 패키지를 짓는다. 판이 높은 까닭: 진짜 패키지의 Breaks(< 판)에 걸리지 않게. files: {경로: 내용} (없으면 marker 하나)"""
     d = tempfile.mkdtemp()
     os.makedirs(d + "/DEBIAN")
@@ -73,7 +73,7 @@ def deb(name, depends="", postinst=None, version="9999:1.0", files=None, conffil
         with open(d + path, "w") as f:
             f.write(text)
     with open(d + "/DEBIAN/control", "w") as f:
-        f.write("Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: Test <test@example.com>\nDescription: test package\n" % (name, version))
+        f.write("Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: Test <test@example.com>\nDescription: test package\n%s" % (name, version, control))
         if depends:
             f.write("Depends: %s\n" % depends)
     if conffiles:
@@ -100,6 +100,9 @@ def make_repo():
     deb("pkt-app", depends="pkt-lib")
     deb("pkt-other", depends="pkt-lib")
     deb("pkt-bad", postinst="exit 1")
+    deb("pkt-protected", depends="pkt-lib", control="Protected: yes\n")   # systemd-sysv 처럼
+    deb("pkt-brings", depends="pkt-protected")
+    deb("pkt-account", postinst="test -e /tmp/pkt-account")   # dbus 처럼 계정이 있어야 설정되는 것
     deb("pkt-slow", postinst="touch /tmp/pkt-slow-started; sleep 5")
     for v in ("1", "2"):   # 판이 든 이름의 파일(libfoo.so.1.2 처럼)과, 판마다 내용만 다른 파일
         deb("pkt-up", version="9999:%s.0" % v, fname="pkt-up_" + v,
@@ -828,6 +831,36 @@ class EngineTest(EngineBase):
                    scripts={"install": "exit 0"})
         rc, out = engine("install", b, check=1)
         self.assertEqual("apt-failed", out["error"]["code"])
+        self.same()
+
+    # 딸려 온 것에 Protected 표시가 있어도 치운다 (#167): apt 는 하나만 섞여도 purge 전체를 거절한다
+    def test_protected_package(self):
+        rc, out = engine("install", bundle("t-prot", permissions={"apt": ["pkt-brings", "pkt-bad"]}), check=1)
+        self.assertEqual(("apt-failed", []), (out["error"]["code"], codes(out)))
+        self.same()
+        engine("install", bundle("t-prot", permissions={"apt": ["pkt-brings"]}), check=0)
+        rc, out = engine("uninstall", "t-prot", "--purge", check=0)
+        self.assertEqual([], codes(out))
+        self.same()
+
+    # 옛 앱이 계정을 만들지 못해 반쯤 깔아 둔 패키지 (#167): 계정을 만들고 마저 설정한 뒤에 깐다
+    def test_half_installed_package_does_not_stop_the_next(self):
+        sysusers = "/usr/local/bin/systemd-sysusers"
+        try:
+            sh("apt-get install -y pkt-account", check=False)
+            self.assertIn("install ok half-configured", sh(["dpkg-query", "-W", "-f", "${Status}", "pkt-account"]))
+            with open(sysusers, "w") as f:
+                f.write("#!/bin/sh\ntouch /tmp/pkt-account\n")
+            os.chmod(sysusers, 0o755)
+            engine("install", bundle("t-next", permissions={"apt": ["pkt-solo"]}), check=0)
+            self.assertTrue(self.installed("pkt-account"))
+            engine("uninstall", "t-next", "--purge", check=0)
+            self.assertTrue(self.installed("pkt-account"))   # 확장이 깐 것이 아니다
+        finally:
+            for p in (sysusers, "/tmp/pkt-account"):
+                if os.path.exists(p):
+                    os.unlink(p)
+            sh("apt-get purge -y pkt-account")
         self.same()
 
     def test_script_failure_and_timeout(self):
