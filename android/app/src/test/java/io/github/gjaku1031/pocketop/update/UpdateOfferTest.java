@@ -180,4 +180,33 @@ class UpdateOfferTest {
         assertNull(port.answer);
         assertEquals(1, installer.sessions.size());
     }
+
+    private static String listed(String tag, int code) {
+        return "{\"tag_name\":\"" + tag + "\",\"prerelease\":" + tag.startsWith("build-") + ",\"body\":\"versionCode: " + code + "\",\"assets\":[{\"name\":\"deck-" + code
+                + ".apk\",\"size\":1,\"url\":\"https://api.github.com/repos/someone/pocketop/releases/assets/" + code + "\"}]}";
+    }
+
+    /** 폰의 조건 그대로 (#28): 개발판이 깔린 폰에 새 build-N 이 나온다 → 알림 → 설치 → 판이 오른 뒤에는 묻지 않는다 */
+    @Test
+    void 개발판_채널은_새_build_N_을_묻고_깐_뒤에는_조용하다() throws UpdateFailure {
+        String before = listed("v0.2.0", 48) + "," + listed("build-41", 41);
+        source.latest = Release.pick("[" + before + "]");
+        check();
+        assertEquals(0, port.asked.size(), "깔린 것이 가장 새 개발판이다. 번호가 더 큰 안정판은 다른 채널의 것이다");
+
+        source.latest = Release.pick("[" + listed("build-52", 52) + "," + before + "]");
+        check();   // 다음 주기 확인
+        assertEquals(1, port.asked.size());
+        answer(Outcome.ALLOWED);
+        assertEquals(1, installer.sessions.size());
+        assertTrue(source.apks.contains(52));
+
+        // 덮어 깔려 앱이 새로 떴다
+        installer.installed = new Installed(52, false);
+        updater = new Updater(source, installer, runner);
+        offer = new UpdateOffer(updater, port);
+        check();
+        assertEquals(1, port.asked.size());
+        assertEquals(UpdateState.Phase.LATEST, updater.state().phase);
+    }
 }
