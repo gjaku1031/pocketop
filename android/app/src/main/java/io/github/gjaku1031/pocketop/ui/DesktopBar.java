@@ -29,7 +29,7 @@ import java.util.Map;
  *  머신 칩 "anim":{"spin":bool}, 사용량 칩 "anim":{"working":bool}               아이콘 움직임 상태 (#429, {@link Anim})
  *  "panels":{"connect":{"w","h","ops","at"}, "machine":{…}, "usage":{…}}}  at = 그 값을 받은 때 (ms, 모르면 0)</pre>
  * 칩은 보일 차례대로 든다: 켜고 끄기와 차례는 설정의 위젯 배치가 정한다 ({@code widget.WidgetLayout}, #159).
- * 카메라·마이크 칩은 게스트가 그것을 열어 둔 동안만 있다 (기획서 8.1 과 결정 80, #159). 폰 머리줄의 표시({@code PhoneHeadline})와 같은 값이고, 둘 다 보인다.
+ * 카메라·마이크 칩은 게스트가 그것을 열어 둔 동안만 있다 (기획서 8.1, #159). 폰 머리줄의 표시({@code PhoneHeadline})와 같은 값이고, 둘 다 보인다.
  * 칩 ops 는 칩 왼쪽 위가 (0,0), 창 ops 는 창 왼쪽 위가 (0,0) 이고 틀({@link Panel#frame})과 그림자를 담는다.
  * 안드로이드 API 를 쓰지 않는다 (DesktopBarTest, 글 재기는 붓을 받는다).
  */
