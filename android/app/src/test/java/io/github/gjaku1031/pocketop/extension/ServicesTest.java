@@ -325,7 +325,42 @@ class ServicesTest {
         services.hold(List.of("aa")).run();
         assertEquals(List.of("TERM startup:aa/quick 자식"), phone.take(), "남긴 것은 서비스처럼 정리하고, 업데이트로 다시 돌지 않는다");
         services.holdAll().run();
-        assertEquals(List.of("start startup:aa/quick", "start startup:aa/slow", "start startup:aa/fails"), phone.take(), "우분투가 꺼졌다 켜진 것과 같다");
+        assertEquals(List.of(), phone.take(), "백업 내보내기와 데스크탑 지우기: 우분투는 꺼진 적이 없다");
+        Runnable up = services.holdAll();
+        services.ubuntuOff();
+        assertEquals(List.of(), phone.take());
+        up.run();
+        assertEquals(List.of("start startup:aa/quick", "start startup:aa/slow", "start startup:aa/fails"), phone.take(), "우분투가 꺼졌다 켜졌다");
+    }
+
+    @Test void 모두_내렸다_놓으면_서비스는_다시_뜨고_데스크탑이_없어진_확장의_것은_안_뜬다() {
+        installed("aa", List.of("run base"), List.of("once base"));
+        installed("bb", List.of("bar desktop"), List.of("layout desktop"));
+        services.on();
+        services.desktop(true);
+        phone.take();
+        Runnable up = services.holdAll();
+        assertEquals(Set.of("TERM startup:aa/once", "TERM service:aa/run", "TERM startup:bb/layout", "TERM service:bb/bar"), Set.copyOf(phone.take()));
+        services.refresh();
+        assertEquals(List.of(), phone.take(), "놓을 때까지 띄우지 않는다");
+        services.desktop(false);
+        up.run();
+        assertEquals(List.of("start service:aa/run"), phone.take());
+        services.desktop(true);
+        assertEquals(Set.of("start startup:bb/layout desktop", "start service:bb/bar desktop"), Set.copyOf(phone.take()), "데스크탑은 꺼졌다 켜졌다");
+    }
+
+    /** 메인 프로세스만 죽었다 다시 뜸 (F-150): 화면이 붙기 전에는 데스크탑이 떠 있다고 말해 주는 것이 없다 */
+    @Test void 켤_때_데스크탑이_이미_떠_있으면_남은_것을_치우고_한_벌_띄운다() {
+        installed("aa", List.of("bar desktop"), List.of());
+        phone.child("service:aa/bar");
+        phone.desktopUp = true;
+        services.on();
+        assertEquals(List.of("TERM service:aa/bar 자식", "start service:aa/bar desktop"), phone.take());
+        services.desktop(true);
+        assertEquals(List.of(), phone.take(), "화면이 붙어도 그대로");
+        services.desktop(false);
+        assertEquals(List.of("TERM service:aa/bar"), phone.take());
     }
 
     /** 엔진은 새 판의 설치 폴더를 지우고, 옛 판의 reload 를 돌리고(1분까지), 그다음에 기록을 옛 판으로 돌린다 */

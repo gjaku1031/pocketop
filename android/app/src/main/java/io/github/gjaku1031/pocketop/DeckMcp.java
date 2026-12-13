@@ -177,15 +177,17 @@ final class DeckMcp {
     void start() {
         main.post(this::offerUpdates);
         socket.start();
-        pool.execute(() -> {
-            // 지난 프로세스가 예약한 일의 끝 (업데이트 설치·가져오기는 Deck 을 다시 띄운다): 폰 머리줄과 deck_status 에
-            String done = jobs.load(BuildConfig.VERSION_CODE);
-            if (done != null) announceLater(done);
-            // 앞 프로세스가 하다 죽은 우분투 일 (#17): 설치는 이어서 하고, 백업과 아직 바꾸기 전이던 다시 설치는 안 됐다고 알린다
-            if (io.github.gjaku1031.pocketop.guest.LastBackup.interrupted(app)) ((DeckApp) app).backups().interrupted();
-            String cut = GuestInstall.get(app).resume();
-            if (cut != null) announceLater(cut);
-        });
+    }
+
+    /** 앞 프로세스가 남긴 일. 앱이 뜰 때 한 번, 뒷 스레드에서. 이어서 할 우분투 일이 있으면 돌아올 때는 이미 시작돼 있다 */
+    void resumeCut() {
+        // 지난 프로세스가 예약한 일의 끝 (업데이트 설치·가져오기는 Deck 을 다시 띄운다): 폰 머리줄과 deck_status 에
+        String done = jobs.load(BuildConfig.VERSION_CODE);
+        if (done != null) announceLater(done);
+        // 앞 프로세스가 하다 죽은 우분투 일 (#17): 설치는 이어서 하고, 백업과 아직 바꾸기 전이던 다시 설치는 안 됐다고 알린다
+        if (io.github.gjaku1031.pocketop.guest.LastBackup.interrupted(app)) ((DeckApp) app).backups().interrupted();
+        String cut = GuestInstall.get(app).resume();
+        if (cut != null) announceLater(cut);
     }
 
     /** 예약했거나 도는 일의 제목 (#301 {@link Jobs#running}), 없으면 null. 종료 타일이 그동안 끄지 않는다 (#496) */

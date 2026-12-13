@@ -211,6 +211,27 @@ class ExtensionsTest {
         assertEquals("설치가 끊겨 설치 전으로 되돌렸어요: a.e 1.0.0", TestNotices.first(notices).request().body());
     }
 
+    @Test void 우분투_일이_도는_동안은_미루고_끝난_뒤에_되돌린다() {
+        port.record(manifest("a.b", "1.0.0"), "file", "installing");
+        port.other = "우분투 설치";
+        extensions.recoverAndTell();
+        assertEquals(List.of(), port.commands());
+        port.other = null;
+        extensions.recoverAndTell();
+        assertEquals(List.of("recover"), port.commands());
+    }
+
+    @Test void 디버그도_우분투_일이_도는_동안은_엔진을_부르지_않는다() throws Exception {
+        port.other = "백업";
+        for (String command : List.of("recover", "list", "plan a.b")) {
+            CompletableFuture<String> answer = new CompletableFuture<>();
+            extensions.debug(command, path -> null, answer::complete);
+            assertEquals("백업 중이에요. 끝난 뒤에 다시 해 주세요", answer.get(10, java.util.concurrent.TimeUnit.SECONDS), command);
+        }
+        assertEquals(List.of(), port.commands());
+        assertFalse(extensions.busy());
+    }
+
     @Test void 여럿을_다루던_장부만_남아도_끝낸다() throws Exception {
         port.installed(manifest("a.b", "1.0.0"), "file");
         Path engine = dir.resolve("home/.local/state/pocketop/engine");

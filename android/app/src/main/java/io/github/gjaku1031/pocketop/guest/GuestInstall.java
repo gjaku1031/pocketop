@@ -96,6 +96,10 @@ public final class GuestInstall {
         Runnable hold();
         /** 우분투가 깔렸거나 단계가 바뀌었다 */
         void changed();
+        /** 우분투의 프로그램을 모두 끝낸다 ({@link #stopGuest}): 다시 띄우면 우분투가 새로 켜진 것이다 */
+        void ubuntuOff();
+        /** 우분투 일이 끝나 자리가 비었다: 그동안 미룬 일(끊긴 확장 일)을 한다 */
+        void workDone();
     }
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (get 이 getApplicationContext 로 바꿔 넣는다)
@@ -111,6 +115,8 @@ public final class GuestInstall {
                     new Programs() {
                         @Override public Runnable hold() { return ((io.github.gjaku1031.pocketop.DeckApp) app).services().holdAll(); }
                         @Override public void changed() { ((io.github.gjaku1031.pocketop.DeckApp) app).services().refresh(); }
+                        @Override public void ubuntuOff() { ((io.github.gjaku1031.pocketop.DeckApp) app).services().ubuntuOff(); }
+                        @Override public void workDone() { ((io.github.gjaku1031.pocketop.DeckApp) app).extensions().recoverAndTell(); }
                     });
             g.recoverInterruptedSwap();
             g.recoverInterruptedImport();
@@ -268,7 +274,9 @@ public final class GuestInstall {
         if (left.job() == Job.BASE && !swapping && hasRootfs(files)) return giveUp(left, R.string.install_cut_before_swap);
         if (left.tries() >= JobRecord.MAX_TRIES) return giveUp(left, R.string.install_gave_up);
         Log.i(TAG, "끊긴 일을 이어서: " + left + (swapping ? " (바꿔 넣는 중이었음)" : ""));
-        start(new JobRecord(left.job() == Job.BASE && swapping ? Job.REFRESH : left.job(), left.keepHome(), left.tries() + 1));
+        // 그새 사람이 다른 일을 시작했으면 기록이 남아 다음에 앱이 뜰 때 다시 본다
+        if (!start(new JobRecord(left.job() == Job.BASE && swapping ? Job.REFRESH : left.job(), left.keepHome(), left.tries() + 1)))
+            Log.w(TAG, "다른 일이 돌고 있어 끊긴 일을 지금은 잇지 못함: " + left);
         return null;
     }
 
@@ -437,6 +445,7 @@ public final class GuestInstall {
             work.free();
             changed();
             back.run();
+            programs.workDone();
         }
     }
 
@@ -535,6 +544,7 @@ public final class GuestInstall {
      * 짝은 {@link #resumeGuest} (던졌을 때도 부른다)
      */
     void stopGuest(File root) throws IOException {
+        programs.ubuntuOff();
         onMain(GuestUsers::stop, Texts.get(R.string.install_users_stopped));
         try {
             java.util.Set<Integer> left = new GuestStop(java.nio.file.Paths.get("/proc"), root, android.os.Process::sendSignal, Thread::sleep).await();

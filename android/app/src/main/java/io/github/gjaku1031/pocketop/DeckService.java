@@ -96,13 +96,15 @@ public class DeckService extends Service {
         // 깊은 진단 (#29): 앞 프로세스가 켜 두고 죽었으면 남은 시간만큼 잇는다
         io.github.gjaku1031.pocketop.report.DeepDiagnosis.of(app).follow(() -> io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor().describe()
                 + " | " + io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(app).describe() + " | " + Session.get(app).moonlight().debug("frames"));
-        // 앱이나 폰이 꺼져 끊긴 확장 설치가 있으면 되돌린다 (#34). 없으면 기록만 보고 끝난다
+        // 앞 프로세스가 하다 죽은 일을 차례로 잇는다 (#127). 우분투 일이 먼저다: 확장을 되돌리려면 우분투와 dpkg 가 성해야 한다.
+        // 우분투 일이 이어졌으면 확장 일(#34)은 여기서 물러나고 우분투 일이 끝날 때 한다 (GuestInstall.Programs.workDone)
         // 그다음에 확장의 서비스를 띄운다 (#36): 되돌린 뒤라야 어느 판의 것을 띄울지 안다
         new Thread(() -> {
             GuestInstall.get(app);   // 끊긴 다시 설치나 가져오기가 바꾸다 만 우분투를 먼저 제자리로 돌린다
+            DeckMcp.get(app).resumeCut();
             ((DeckApp) app).extensions().recoverAndTell();
             ((DeckApp) app).services().on();
-        }, "deck-extension-recover").start();
+        }, "deck-resume-cut").start();
         ((DeckApp) app).listenExtensions();   // 확장의 부탁 (#70): 게스트의 pocketop-ext 가 /run/deck/ext.sock 으로 붙는다
         // 게스트 웹캠 (#420): 게스트 /dev/video0 이 붙는 /run/deck/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다
         io.github.gjaku1031.pocketop.camera.CameraFeed.get(app).start();

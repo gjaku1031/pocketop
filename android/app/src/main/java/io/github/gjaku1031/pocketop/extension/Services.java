@@ -63,7 +63,7 @@ public final class Services {
         /** 설치 폴더가 제자리에 있다. 우분투를 다시 깔면 기록만 남고 (규격 5.4), 업데이트를 되돌리는 동안에도 새 판의 것은 이미 없다 */
         boolean placed(Records.Entry e);
         Fit.Ubuntu ubuntu();
-        /** 데스크탑이 지금 떠 있나 */
+        /** 데스크탑이 지금 떠 있나. 멈춘 데스크탑이면 답을 잠깐 기다린다 */
         boolean desktopUp();
         /** 띄운다. 끝나면 ended 에 끝 코드를 준다 (아무 스레드에서) */
         void start(Key key, boolean desktop, IntConsumer ended) throws IOException;
@@ -113,6 +113,8 @@ public final class Services {
             if (on) return;
             on = true;
             sweep(mark -> true);
+            // 메인 프로세스만 다시 떴으면 데스크탑은 돌고 있고, 떴다는 말(desktop)은 화면이 붙어야 온다 (F-150)
+            if (port.desktopUp()) desktop = true;
             settle();
         });
     }
@@ -132,8 +134,11 @@ public final class Services {
         return hold(() -> all.forEach(id -> held.merge(id, 1, Integer::sum)), () -> all.forEach(id -> held.computeIfPresent(id, (k, n) -> n > 1 ? n - 1 : null)));
     }
 
-    /** 모두 내린다 (우분투를 갈아 끼우거나 백업할 때). 우분투가 꺼졌다 켜지는 것과 같아서 startup 도 다시 돈다 */
+    /** 모두 내린다 (우분투를 갈아 끼우거나 백업하거나 데스크탑을 지울 때). 그동안 {@link #ubuntuOff} 가 없었으면 이미 돈 startup 은 다시 돌지 않는다 */
     public Runnable holdAll() { return hold(() -> allHeld++, () -> allHeld--); }
+
+    /** 우분투의 프로그램을 모두 끝낸다 ({@code GuestInstall.stopGuest}). 이 뒤에 띄우는 것은 우분투가 새로 켜진 것이라 startup 도 다시 돈다 */
+    public void ubuntuOff() { port.post(0, started::clear); }
 
     private Runnable hold(Runnable take, Runnable give) {
         CountDownLatch down = new CountDownLatch(1);
@@ -179,9 +184,8 @@ public final class Services {
         Map<String, Records.Entry> records = port.records();
         Map<Key, Records.Program> want = wanted(records);
         stop(runs.values().stream().filter(r -> !r.program.equals(want.get(r.key))).collect(Collectors.toList()));
-        boolean ubuntuOff = !on || allHeld > 0;
         // 지워진 확장의 것만 잊는다 (기록이 없다). 설치 폴더만 없는 것은 되돌리는 중일 수 있다
-        started.entrySet().removeIf(s -> ubuntuOff || s.getValue() && !desktop || !records.containsKey(s.getKey().ext()));
+        started.entrySet().removeIf(s -> !on || s.getValue() && !desktop || !records.containsKey(s.getKey().ext()));
         want.forEach((key, p) -> {
             if (runs.containsKey(key) || p.kind() == Records.Program.Kind.STARTUP && started.put(key, p.desktop()) != null) return;
             Run r = new Run(key, p);

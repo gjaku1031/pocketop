@@ -212,7 +212,9 @@ tar.gz ─▶ BundleArchive·Bundle (files/ext-install 에 풀기, 해시) ─�
 **확장의 저절로 도는 프로그램** (`extension/Services`, 규격 3.9, [ADR-0046](adr/0046-extension-update-commit-and-services.md)): 게스트에 systemd 가 없어 앱이 띄우고 지켜보고 내린다.
 
 - `settle()` 이 기록에서 떠 있어야 할 것을 다시 정하고, 떠 있는 것을 거기에 맞춘다. 무슨 일이 있었는지는 묻지 않는다. 상태는 서비스 스레드(`deck-ext-services`) 하나만 만진다.
-- 부르는 곳: 앱이 뜰 때 끊긴 일을 정리한 뒤(`DeckService` → `on`), 종료 타일(`off`), 데스크탑이 뜨고 내려갈 때(`GuiClient` → `desktop`), 확장을 깔고 올리고 지울 때(`hold`), 우분투를 갈아 끼우거나 백업하거나 데스크탑을 지울 때(`holdAll`).
+- 부르는 곳: 앱이 뜰 때 끊긴 일을 정리한 뒤(`DeckService` → `on`), 종료 타일(`off`), 데스크탑이 뜨고 내려갈 때(`GuiClient` → `desktop`), 확장을 깔고 올리고 지울 때(`hold`), 우분투를 갈아 끼우거나 백업하거나 데스크탑을 지울 때(`holdAll`), 우분투의 프로그램을 모두 끝낼 때(`GuestInstall.stopGuest` → `ubuntuOff`. 이때만 startup 이 다시 돈다).
+- 앱이 뜰 때 끊긴 일은 우분투 일, 확장 일의 차례로 잇는다 (`DeckService`). 우분투 일이 이어졌으면 확장 일은 그것이 끝난 뒤에 한다 (`GuestInstall.Programs.workDone`).
+- 켤 때(`on`) 데스크탑이 이미 떠 있는지는 직접 물어본다. 메인 프로세스만 다시 뜨면 화면이 붙기 전에는 `GuiClient` 가 말해 주지 않는다 ([F-150](FINDINGS.md#f-150)).
 - 우분투의 파일을 통째로 다루는 일을 새로 만들면 `holdAll` 로 감싼다. 서비스는 화면이 없어도 돌아서 `GuestUsers` 로는 내려가지 않는다.
 - 띄우는 것은 엔진의 `run` 이고(`AndroidServicesPort`), 내릴 프로세스는 환경의 `POCKETOP_RUN` 으로 찾는다(`MarkedProcesses`).
 

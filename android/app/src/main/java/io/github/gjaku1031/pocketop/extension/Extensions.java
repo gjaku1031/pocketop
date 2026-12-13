@@ -489,7 +489,7 @@ public final class Extensions {
     public List<String> recover() {
         if (!Records.unfinished(port.guestHome()) || !begin()) return List.of();
         try {
-            if (port.otherWork() != null) return List.of();   // 잡은 뒤에 본다 (GuestInstall.start 와 같은 까닭): 앱이 뜰 때 끊긴 우분투 설치도 이어서 돈다
+            if (port.otherWork() != null) return List.of();   // 잡은 뒤에 본다 (GuestInstall.start 와 같은 까닭): 앱이 뜰 때 끊긴 우분투 설치도 이어서 돈다. 그것이 끝나면 다시 불린다 (GuestInstall.Programs.workDone)
             return settle();
         } catch (IOException e) {
             Log.w(TAG, "끊긴 확장 일을 되돌리지 못함", e);
@@ -564,6 +564,8 @@ public final class Extensions {
     private String raw(String... command) {
         if (!begin()) return Texts.get(R.string.ext_why_busy);
         try {
+            String other = port.otherWork();   // 잡은 뒤에 본다 (recover 와 같은 까닭)
+            if (other != null) return Texts.get(R.string.ext_why_other_work, other);
             Files.createDirectories(port.work().toPath());
             GuestEngine.Answer a = steady(command);
             return a.end() + " " + a.json();
