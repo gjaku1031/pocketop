@@ -72,5 +72,4 @@ Pocketop 의 설정·관리는 폰 화면(홈의 '설정' 타일, 문라이트 �
 `log_read source=<종류> [lines] [grep]`. 종류: `app`, `terminal`, `desktop`, `moonlight`, `update`, `pacesetter`, `mcp`, `ubuntu_install`, `desktop_apps`, `compositor`. 파일 하나로 받으려면 `log_export`.
 
 ## MCP 가 닿지 않을 때
-게스트가 망가져 이 도구들을 부를 수 없으면 개발 VM 에서 같은 명령을 디버그 인텐트로 보낸다:
-`adb shell am start -n io.github.gjaku1031.pocketop/.DeckActivity --es deck "settings reset"` (답은 logcat 태그 `Deck` 의 `deck settings → …` 줄).
+우분투가 망가져 이 도구들을 부를 수 없으면 사용자가 폰에서 한다: 폰의 Pocketop 에서 설정 › 우분투 › '우분투 다시 설치' 에서 '홈만 남기기'. 홈의 파일은 남고 사용자가 깐 패키지는 없어진다.
