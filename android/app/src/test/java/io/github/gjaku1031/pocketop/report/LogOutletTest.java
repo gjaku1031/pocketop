@@ -70,7 +70,7 @@ class LogOutletTest {
     @Test void 서버로_보내는_길은_크래시_보고_하나다() throws IOException {
         assertEquals(Set.of("ReportServer.java"), having(Pattern.quote(ReportServer.ADDRESS)));
         assertEquals(Set.of("AndroidCrash.java"), having("new ReportServer\\("));
-        assertTrue(Files.readString(SRC.resolve("report/CrashSender.java")).contains("server.send(r.bytes())"));
+        assertTrue(Files.readString(SRC.resolve("report/CrashSender.java")).contains("server.send(r.bytes(), "));
     }
 
     @Test void 네이티브_크래시의_기록을_여는_곳은_스택만_꺼낸다() throws IOException {

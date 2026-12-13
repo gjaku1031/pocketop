@@ -34,8 +34,13 @@ final class ReportServer {
      */
     record Answer(int status, String id, long retryAfter) { }
 
-    /** @throws IOException 서버에 닿지 못했다: 받았는지 알 수 없다 */
-    Answer send(byte[] json) throws IOException {
+    interface Before { void run() throws IOException; }
+
+    /**
+     * @param before 서버에 붙은 뒤, 보고를 보내기 바로 앞에. 여기까지 오지 않았으면 서버는 받지 않았다
+     * @throws IOException 서버에 닿지 못했거나 답이 끊겼다. before 를 부른 뒤면 받았는지 알 수 없다
+     */
+    Answer send(byte[] json, Before before) throws IOException {
         ByteArrayOutputStream packed = new ByteArrayOutputStream();
         try (OutputStream out = new GZIPOutputStream(packed)) { out.write(json); }
         HttpURLConnection c = open("/v1/reports", "POST");
@@ -44,6 +49,8 @@ final class ReportServer {
             c.setFixedLengthStreamingMode(packed.size());
             c.setRequestProperty("Content-Type", "application/json");
             c.setRequestProperty("Content-Encoding", "gzip");
+            c.connect();
+            before.run();
             try (OutputStream out = c.getOutputStream()) { packed.writeTo(out); }
             int status = c.getResponseCode();
             return new Answer(status, status == 201 ? id(c) : null, c.getHeaderFieldLong("Retry-After", -1));

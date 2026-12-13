@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 남은 크래시를 보고로 만들어 보낸다 (#23, ADR-0056). 동의가 꺼져 있으면 폰에 남은 것을 지우기만 한다.
@@ -26,6 +27,9 @@ final class CrashSender {
     static final long TRACE_WAIT = 60_000;
     /** 서버가 때를 말하지 않으면, 그리고 너무 먼 때를 말하면 */
     private static final long WAIT = 3_600_000, WAIT_MOST = DAY;
+
+    /** 앞단(Cloudflare)이 서버의 답을 듣지 못했다는 답: 서버는 받았을 수 있다 */
+    private static final Set<Integer> UNSURE = Set.of(504, 520, 524);
 
     /** 안드로이드가 적어 둔 네이티브 크래시 하나 */
     interface Exit {
@@ -137,6 +141,11 @@ final class CrashSender {
         for (File f : box.waiting()) {
             if (now < s.after && s.after - now <= WAIT_MOST) return;   // 시계가 뒤로 갔으면 기다리지 않는다
             if (!port.agreed()) return;   // 보내는 사이에 껐다: 다음에 볼 때 지운다
+            if (CrashBox.tries(f) >= CrashBox.SENDS) {
+                Log.w(AndroidReport.TAG, "크래시 보고를 버림: " + CrashBox.SENDS + "번 보냈지만 답을 듣지 못함");
+                f.delete();
+                continue;
+            }
             CrashReport r;
             try {
                 r = CrashBox.open(f);
@@ -146,11 +155,12 @@ final class CrashSender {
                 continue;
             }
             ReportServer.Answer a;
+            File sent = CrashBox.next(f);   // 보내기 앞에 센다: 서버가 받은 뒤 답을 적기 전에 앱이 죽으면 켤 때마다 또 간다
             try {
-                a = server.send(r.bytes());
-                if (a.status() == 413) a = server.send(r.fit(CrashReport.SMALL_BYTES).bytes());
+                a = server.send(r.bytes(), () -> CrashBox.move(f, sent));
+                if (a.status() == 413) a = server.send(r.fit(CrashReport.SMALL_BYTES).bytes(), () -> { });
             } catch (JSONException e) {
-                f.delete();
+                sent.delete();
                 continue;
             } catch (IOException e) {
                 Log.w(AndroidReport.TAG, "크래시 보고를 보내지 못함, 나중에 다시", e);
@@ -158,13 +168,14 @@ final class CrashSender {
             }
             Log.i(AndroidReport.TAG, "크래시 보고의 답: " + a.status());
             if (a.status() == 429 || a.status() >= 500) {
+                if (!UNSURE.contains(a.status())) CrashBox.move(sent, f);   // 받지 않았다고 했다: 세지 않는다
                 s.after = now + (a.retryAfter() < 0 ? WAIT : Math.min(WAIT_MOST, a.retryAfter() * 1000));
                 box.save(s);
                 return;
             }
             if (a.status() == 201 && a.id() != null) s.sent.add(new SentCrash(a.id(), r.kind(), r.at(), now));
             box.save(s);   // 번호를 적은 뒤에 지운다: 번호를 잃으면 다시 알 길이 없다
-            f.delete();
+            sent.delete();
         }
     }
 

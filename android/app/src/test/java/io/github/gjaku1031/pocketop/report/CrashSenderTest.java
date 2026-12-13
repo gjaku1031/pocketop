@@ -46,7 +46,9 @@ class CrashSenderTest {
         }
     }
     private final List<Got> got = new CopyOnWriteArrayList<>();
-    /** 다음 답들 ("상태" 나 "상태 Retry-After"). 비면 201 */
+    /** 서버가 보고를 받은 때마다, 폰에 남아 있던 보고들의 적힌 횟수 */
+    private final List<Integer> triesWhenGot = new CopyOnWriteArrayList<>();
+    /** 다음 답들 ("상태" 나 "상태 Retry-After"). "cut" 은 받고 끊는다. 비면 201 */
     private final Deque<String> answers = new ArrayDeque<>();
 
     // 이 폰
@@ -83,8 +85,10 @@ class CrashSenderTest {
         for (String l; !(l = line(in)).isEmpty(); ) h.put(l.substring(0, l.indexOf(':')).toLowerCase(Locale.ROOT), l.substring(l.indexOf(':') + 1).trim());
         byte[] body = new byte[Integer.parseInt(h.getOrDefault("content-length", "0"))];
         in.readFully(body);
+        if (first.startsWith("POST")) for (java.io.File f : box.waiting()) triesWhenGot.add(CrashBox.tries(f));
         got.add(new Got(first, h, body));
         String[] a = (answers.isEmpty() ? first.startsWith("DELETE") ? "204" : "201" : answers.poll()).split(" ");
+        if (a[0].equals("cut")) return;   // 받고 나서 답이 끊겼다
         String json = a[0].equals("201") ? "{\"id\":\"" + ID + "\"}" : "";
         s.getOutputStream().write(("HTTP/1.1 " + a[0] + " x\r\n" + (a.length > 1 ? "Retry-After: " + a[1] + "\r\n" : "") + (a[0].equals("204") ? "" : "Content-Length: " + json.length() + "\r\n")
                 + "Connection: close\r\n\r\n" + json).getBytes(StandardCharsets.ISO_8859_1));
@@ -306,6 +310,55 @@ class CrashSenderTest {
         sender.look();
         assertEquals(1, got.size());
         assertEquals(0, sender.mine().waiting());
+    }
+
+    @Test void 받은_뒤_답을_듣지_못하면_세_번까지만_보낸다() throws Exception {
+        for (int n = 0; n < 10; n++) answers.add("cut");
+        javaCrash(10);
+        for (int n = 0; n < 10; n++) sender.look();
+        assertEquals(CrashBox.SENDS, got.size());
+        assertEquals(0, sender.mine().waiting());
+    }
+
+    @Test void 서버가_받을_때는_이미_횟수가_적혀_있다() throws Exception {
+        javaCrash(10);
+        sender.look();
+        assertEquals(List.of(1), triesWhenGot, "그 뒤 어디서 죽어도 다음에 켰을 때 센 채다");
+    }
+
+    @Test void 한_번_끊겨도_다음에_받으면_번호가_남는다() throws Exception {
+        answers.add("cut");
+        javaCrash(10);
+        sender.look();
+        assertEquals(1, sender.mine().waiting());
+        sender.look();
+        assertEquals(2, got.size());
+        assertEquals(1, sender.mine().sent().size());
+        assertEquals(0, sender.mine().waiting());
+    }
+
+    @Test void 닿지_못했거나_서버가_받지_않았다고_한_것은_세지_않는다() throws Exception {
+        CrashSender away = new CrashSender(box, new ReportServer("http://127.0.0.1:1"), port);
+        javaCrash(10);
+        for (int n = 0; n < 10; n++) away.look();
+        for (int n = 0; n < 10; n++) {
+            answers.add("503");
+            sender.look();
+            now += 2 * HOUR;
+        }
+        sender.look();
+        assertEquals(11, got.size());
+        assertEquals(1, sender.mine().sent().size());
+    }
+
+    @Test void 앞단이_답을_듣지_못했다는_것은_센다() throws Exception {
+        javaCrash(10);
+        for (int n = 0; n < 10; n++) {
+            answers.add("524");
+            sender.look();
+            now += 2 * HOUR;
+        }
+        assertEquals(CrashBox.SENDS, got.size());
     }
 
     @Test void 너무_잦다고_하면_말한_때까지_기다린다() throws Exception {

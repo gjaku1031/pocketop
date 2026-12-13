@@ -25,6 +25,9 @@ final class CrashBox {
     /** 기록 하나로 보고를 만들어 보는 횟수. 마지막에는 꼭 있어야 할 것만 담는다 ({@link CrashSender}) */
     static final int TRIES = 3;
 
+    /** 답을 듣지 못한 채 보고 하나를 보내는 횟수. 서버는 받았을 수 있다: 거듭 보내면 같은 보고가 쌓이고 그 번호는 아무도 모른다 */
+    static final int SENDS = 3;
+
     private final File raw, out, state;
 
     CrashBox(File dir) {
@@ -56,13 +59,13 @@ final class CrashBox {
      * @return 더 해 보지 않거나 읽을 수 없으면 지우고 null
      */
     Raw take(File f) throws IOException {
-        int dot = f.getName().indexOf('.'), tries = dot < 0 ? 0 : Integer.parseInt(f.getName().substring(dot + 1));
+        int tries = tries(f);
         if (tries >= TRIES) {
             f.delete();
             return null;
         }
-        File now = new File(raw, (dot < 0 ? f.getName() : f.getName().substring(0, dot)) + "." + (tries + 1));
-        Files.move(f.toPath(), now.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        File now = next(f);
+        move(f, now);
         try {
             return new Raw(now, Crash.read(read(now)), tries + 1 == TRIES);
         } catch (JSONException | IllegalArgumentException e) {   // 쓰다가 끊긴 기록
@@ -141,6 +144,20 @@ final class CrashBox {
     }
 
     // ================= 파일 =================
+    /** 몇 번 해 보았는지는 이름 끝에 있다: "때-이름" 은 처음, "때-이름.2" 는 두 번 */
+    static int tries(File f) {
+        int dot = f.getName().indexOf('.');
+        return dot < 0 ? 0 : Integer.parseInt(f.getName().substring(dot + 1));
+    }
+
+    /** 한 번 더 해 본 이름 */
+    static File next(File f) {
+        int dot = f.getName().indexOf('.');
+        return new File(f.getParentFile(), (dot < 0 ? f.getName() : f.getName().substring(0, dot)) + "." + (tries(f) + 1));
+    }
+
+    static void move(File from, File to) throws IOException { Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
+
     /** 이름 앞이 때라 이름의 차례가 때의 차례다. 쓰다 만 것은 빼고 */
     private static List<File> files(File dir) {
         File[] all = dir.listFiles((d, name) -> !name.endsWith(".tmp"));
@@ -156,6 +173,6 @@ final class CrashBox {
         Files.createDirectories(f.getParentFile().toPath());
         File tmp = new File(f.getPath() + ".tmp");
         Files.write(tmp.toPath(), text.getBytes(StandardCharsets.UTF_8));
-        Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        move(tmp, f);
     }
 }
