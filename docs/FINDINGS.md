@@ -292,11 +292,15 @@
 
 <a id="f-115"></a>
 ### F-115. 한국어 폰인데 새로 깐 데스크탑의 글이 영어로 나온다
-- 원인: 공식 Ubuntu base 의 `/etc/dpkg/dpkg.cfg.d/excludes` 가 `/usr/share/locale/*/LC_MESSAGES/*.mo` 를 뺀다. 데스크탑 팩에도 KDE 의 `.mo` 가 없다. `LANG`·`LANGUAGE` 와 로캘은 맞다.
+- 원인이 둘이다. 하나만 풀면 그대로 영어다.
+- 원인 1 (번역 파일이 없다): 공식 Ubuntu base 의 `/etc/dpkg/dpkg.cfg.d/excludes` 가 `/usr/share/locale/*/LC_MESSAGES/*.mo` 를 뺀다. 데스크탑 팩에도 KDE 의 `.mo` 가 없다. `LANG`·`LANGUAGE` 와 로캘은 맞다.
   KDE 의 번역은 language-pack 이 아니라 각 패키지의 deb 안에 있다. language-pack 만 깔아서는 KDE 글이 바뀌지 않는다.
-- 대처: `deck-desktop-install` 이 한국어로 새로 깔 때 `path-include` 를 더하고(`dpkg.cfg.d/pocketop-lang`, 뒤의 `apt upgrade` 에도 남는다), 깔린 패키지의 deb 를 다시 받아 한국어 `.mo` 만 꺼낸다. 빠진 파일은 dpkg 의 파일 목록(`info/*.list`)으로 안다: 뺀 파일도 거기 적힌다.
+- 원인 2 (있어도 못 찾는다): glibc 는 `.mo` 를 안쪽의 open 으로 열어 훅을 지나지 않는다. `/usr/share/locale` 을 안드로이드의 루트에서 찾으므로 gettext 를 쓰는 모든 프로그램이 영어다. 노트20 에서 `bindtextdomain` 에 진짜 경로를 주면 한국어가 나오는 것으로 확인했다.
+  훅이 없는 컨테이너에서는 드러나지 않는다: 폰과 다른 점이 훅인 시험은 훅을 얹고 돌린다.
+- 대처 1: `deck-desktop-install` 이 한국어로 새로 깔 때 `path-include` 를 더하고(`dpkg.cfg.d/pocketop-lang`, 뒤의 `apt upgrade` 에도 남는다), 깔린 패키지의 deb 를 다시 받아 한국어 `.mo` 만 꺼낸다. 빠진 파일은 dpkg 의 파일 목록(`info/*.list`)으로 안다: 뺀 파일도 거기 적힌다.
 - 수치 (컨테이너, rc7 팩): 138 MB 를 더 받는다. 영어면 0.
-- 이미 깔린 데스크탑은 바꾸지 않는다.
+  이미 깔린 데스크탑은 바꾸지 않는다.
+- 대처 2: 훅이 `bindtextdomain`·`textdomain` 을 받아 게스트 폴더의 진짜 자리를 glibc 에 준다 (`tools/hook-build/deck/gettext.c`). 우분투의 glibc 가 따로 보는 `/usr/share/locale-langpack`(GTK, coreutils 의 번역)도 맞춘다. 훅은 앱과 함께 바뀌므로 번역 파일이 이미 있는 우분투에는 앱 업데이트만으로 먹는다.
 
 <a id="f-30"></a>
 ### F-30. 우분투 파일을 Java 로 훑으면 앱이 통째로 죽는다

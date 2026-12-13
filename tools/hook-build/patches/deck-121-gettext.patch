@@ -1,0 +1,12 @@
+Deck: 상류에 없는 Deck 의 고침 (pocketop#121). 게스트 프로그램의 gettext 가 번역을 게스트에서 찾게 한다 (한국어로 깐 데스크탑의 글이 영어).
+코드와 까닭은 tools/hook-build/deck/gettext.c 에 있고 build-hook.sh 가 hook/deck/gettext.c 로 넣는다. 이 패치는 넣는 줄만 단다.
+시험은 test/gettext-test.sh.
+
+--- a/tools/nativeguest/ddnatv-hook.c
++++ b/tools/nativeguest/ddnatv-hook.c
+@@ -78,4 +78,5 @@
+ #include "hook/exec_probe.c"
+ #include "hook/static_programs.c"
++#include "hook/deck/gettext.c" // Deck: gettext 가 번역을 게스트에서 찾게 (pocketop#121)
+ #include "hook/go_programs.c"
+ #include "hook/exec.c"
