@@ -20,7 +20,12 @@ DroidDeck (https://github.com/Droid-Deck/DroidDeck) - GPL-3.0, modified
   under the Apache License 2.0 (licenses/Apache-2.0.txt).
   Screen effect shaders adapted by DroidDeck from AMD FidelityFX, NVIDIA Image
   Scaling and Qualcomm Snapdragon GSR: see
-  android/app/src/main/cpp/shaders/THIRD_PARTY_NOTICES.txt.
+  android/app/src/main/cpp/shaders/THIRD_PARTY_NOTICES.txt. They reached
+  DroidDeck through Bannerlator (https://github.com/The412Banner/Bannerlator).
+  The FXAA, CRT, color, toon and NTSC shaders come from Winlator and its
+  coffincolors fork, MIT, Copyright (c) 2023 BrunoSX (licenses/winlator.txt).
+  The HDR shader follows FakeHDR from SweetFX, MIT, Copyright (c) 2014
+  CeeJayDK (licenses/sweetfx.txt).
 
 Artemis (https://github.com/ClassicOldSong/moonlight-android) and
 moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c)
@@ -34,14 +39,17 @@ moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c)
 libadrenotools and linkernsbypass - BSD-2-Clause
   Copyright (c) 2021, Billy Laws
 
-libwayland-server and Wayland protocols - MIT (licenses/wayland.txt; the
+libwayland-server 1.26.0 and Wayland protocols - MIT (licenses/wayland.txt; the
   protocol files carry their own notices)
 libffi - MIT (licenses/libffi.txt)
-Mesa Turnip Vulkan driver - MIT (licenses/mesa-MIT.txt)
+Mesa Turnip Vulkan driver, built by K11MCH1 (AdrenoToolsDrivers v25.0.0_r8)
+  - MIT (licenses/mesa-MIT.txt)
 
 libghostty-vt from Ghostty (https://github.com/ghostty-org/ghostty) - MIT
   Copyright (c) 2024 Mitchell Hashimoto, Ghostty contributors
-  It contains Wuffs (Apache-2.0 or MIT, licenses/wuffs.txt).
+  It contains Wuffs (Apache-2.0 or MIT, licenses/wuffs.txt), uucode (MIT, with
+  Unicode data under Unicode-3.0, licenses/uucode.txt) and translate-c (MIT,
+  licenses/translate-c.txt).
 expo-libghostty (https://github.com/arcboxlabs/expo-libghostty) - MIT
   Copyright (c) 2026 ArcBox, Inc. (licenses/expo-libghostty.txt)
   The terminal bridge (deckvt.cpp) follows its snapshot format and key mapping.

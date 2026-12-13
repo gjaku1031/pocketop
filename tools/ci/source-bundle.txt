@@ -9,6 +9,18 @@ file 65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1 https://do
 # android/third_party/ghostty-vt/UPSTREAM.md 의 표와 같은 순서
 git ghostty https://github.com/ghostty-org/ghostty.git 573c4a21e02311ae87844af26b6a7a179f82858e 7e87c995ddfc67c57adbb91c9a8ac77696c9dafc dd63f6986ebfa7e4c9fc9de0673f0df7fdd79b5f 9f5ca91112c9775dd7e6f288ee23b77c8b5ecaff dadd9bd857a4c75e795b4fc2d4b10d56c4ab38b9
 
+# libghostty-vt.a 에 들어가는 Zig 의존성과, 짓는 데 쓰는 aro (docs/third-party.md)
+file 9e574f5b72c07f426eb31e2604860f22ba0fc5f9ccb44ef44e3212a5e9001828 https://deps.files.ghostty.org/uucode-1fb73433bba5d93366c57f23ff2e9d7939746500.tar.gz
+file 17877d346f7988651d6c62e45b2e3b05c86809a6442c5e34612374b2a9719a1c https://deps.files.ghostty.org/wuffs-7411f488fe2e2c205c3d3b3d28638b7356522930.tar.gz
+file e344433bcce14759529e58ea600e67d7c39846b1775b122f88db7cb4dad58591 https://deps.files.ghostty.org/translate_c-02ff0c523fb92a38939b04d0145c4a9602a74d56.tar.gz
+file cbe70387fdec7ba9bdaea4c28f1ea4a09a771eec03fd8165bff1f9ae9f604daa https://deps.files.ghostty.org/aro-d0c8c4d9c55daa7ef6e40cf0f630a5b5e900989b.tar.gz
+
+# jniLibs 와 graphics_driver 의 미리 빌드한 것 (docs/third-party.md). libffi 의 판은 추정이다.
+# Mesa 의 파일은 GitLab 이 그때그때 묶는 것이라 해시가 바뀔 수 있다. 받기가 깨지면 git 줄로 바꾼다
+file 64176eaa46e4969903e286f8e5ef8331affc17fdf03ac9b58381d2b23162b7a3 https://gitlab.freedesktop.org/wayland/wayland/-/releases/1.26.0/downloads/wayland-1.26.0.tar.xz
+file 138607dee268bdecf374adf9144c00e839e38541f75f24a1fcf18b78fda48b2d https://github.com/libffi/libffi/releases/download/v3.4.7/libffi-3.4.7.tar.gz
+file 8085db5e2216636a6decf467cb36a2db886019b060bc0232c4837ae11e69108a https://gitlab.freedesktop.org/mesa/mesa/-/archive/365cd04375baeb8c607c1a49e85e9a364e193a08/mesa-365cd04375baeb8c607c1a49e85e9a364e193a08.tar.gz
+
 # build.gradle 의 의존성과 그것이 끌고 오는 것
 file d91a769a4140e542cddbac4e67fcf279299614e8bfd53bd23b85e60c2861341c https://repo1.maven.org/maven2/com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0-sources.jar
 file 870a42a7b468af8fd24d67b7b62e5861aab398c56f15a80b10642e7001564e2f https://repo1.maven.org/maven2/com/squareup/okio/okio-jvm/3.6.0/okio-jvm-3.6.0-sources.jar
