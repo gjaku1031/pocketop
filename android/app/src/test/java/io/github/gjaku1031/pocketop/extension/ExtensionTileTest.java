@@ -46,4 +46,12 @@ class ExtensionTileTest {
         assertEquals("데스크탑이 필요해요", desktop.resting(true, false));
         assertNull(desktop.resting(true, true));
     }
+
+    @Test void 폰에만_있는_확장의_명령_타일은_우분투가_있어도_쉰다() {
+        List<ExtensionTile> tiles = ExtensionTile.of(Examples.manifest(Examples.one("tiles")), "예제", "/opt/a").stream().map(ExtensionTile::onPhone).toList();
+        assertEquals("우분투가 필요해요", tiles.get(0).resting(false, false));
+        assertEquals("우분투에 설치되지 않았어요", tiles.get(0).resting(true, true));
+        assertNull(tiles.get(3).resting(false, false), "앱에 든 기능은 폰에서 된다");
+        for (ExtensionTile t : tiles) assertNull(t.picture(), "그림의 자리는 게스트의 설치 폴더다");
+    }
 }

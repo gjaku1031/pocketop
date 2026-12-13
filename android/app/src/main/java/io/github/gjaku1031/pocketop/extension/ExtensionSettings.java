@@ -74,7 +74,7 @@ public final class ExtensionSettings {
         List<Shown> out = new ArrayList<>();
         for (Declared.Item i : declared.now()) {
             Map<String, Object> v = values.getOrDefault(i.id(), Map.of());
-            for (ExtensionSetting s : ExtensionSetting.of(i.manifest(), i.name())) out.add(new Shown(s, v.getOrDefault(s.id(), s.def()), i.rests()));
+            for (ExtensionSetting s : items(i)) out.add(new Shown(s, v.getOrDefault(s.id(), s.def()), i.rests()));
         }
         return List.copyOf(out);
     }
@@ -120,8 +120,17 @@ public final class ExtensionSettings {
         return true;
     }
 
+    /**
+     * 폰에만 있는 확장의 것은 앱에 든 기능을 여는 줄뿐이다: 값의 원본은 게스트의 파일이고 그것을 읽을 프로그램도 거기서 돈다.
+     * 우분투가 없는 폰에서 값을 쓰면 우분투의 홈이 먼저 생겨, 나중에 깔 때 옛 홈으로 안다 ({@code GuestInstall.moveHome})
+     */
+    private static List<ExtensionSetting> items(Declared.Item i) {
+        List<ExtensionSetting> all = ExtensionSetting.of(i.manifest(), i.name());
+        return i.entry().onPhone() ? all.stream().filter(s -> s.type() == ExtensionSetting.Type.BUILTIN).collect(java.util.stream.Collectors.toList()) : all;
+    }
+
     private List<ExtensionSetting> items(String ext) {
-        for (Declared.Item i : declared.now()) if (i.id().equals(ext)) return ExtensionSetting.of(i.manifest(), i.name());
+        for (Declared.Item i : declared.now()) if (i.id().equals(ext)) return items(i);
         return List.of();
     }
 
@@ -138,7 +147,7 @@ public final class ExtensionSettings {
             Set<String> known = new TreeSet<>();
             values.clear();
             for (Declared.Item i : declared.now()) {
-                List<ExtensionSetting> items = ExtensionSetting.of(i.manifest(), i.name());
+                List<ExtensionSetting> items = items(i);
                 for (ExtensionSetting s : items) if (s.valued() && s.command()) known.add(i.id() + "/" + s.id());
                 try {
                     store.fill(i.id(), items);

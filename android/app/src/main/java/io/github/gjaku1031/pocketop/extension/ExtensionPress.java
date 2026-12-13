@@ -20,10 +20,13 @@ public record ExtensionPress(String ext, ExtensionRun.Kind kind, String id, Stri
         return new ExtensionPress(ext, kind, id, label, how, (String) action.get("builtin"), map(action.get("monitor")).containsKey("desktop"));
     }
 
-    /** 위젯을 누르면 할 일. 위젯이 없거나 tap 을 적지 않았으면 null. 쉬는 확장의 것도 null 이다 (규격 3.2) */
+    /** 위젯을 누르면 할 일. 위젯이 없거나 tap 을 적지 않았으면 null. 쉬는 확장의 것과, 폰에만 있는 확장의 명령도 null 이다 (규격 3.2) */
     public static ExtensionPress tap(Declared declared, String widget, String label) {
         for (Declared.Item i : declared.now()) if (!i.rests() && widget.startsWith(i.id() + "/")) for (Map<String, Object> w : i.manifest().items("widgets")) {
-            if (widget.equals(i.id() + "/" + w.get("id")) && w.containsKey("tap")) return of(i.id(), ExtensionRun.Kind.WIDGET, (String) w.get("id"), label, map(w.get("tap")));
+            if (widget.equals(i.id() + "/" + w.get("id")) && w.containsKey("tap")) {
+                ExtensionPress p = of(i.id(), ExtensionRun.Kind.WIDGET, (String) w.get("id"), label, map(w.get("tap")));
+                return i.entry().onPhone() && p.how() != How.BUILTIN ? null : p;
+            }
         }
         return null;
     }

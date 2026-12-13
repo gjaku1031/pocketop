@@ -977,6 +977,7 @@
     <string name="home_extension_failed">Couldn’t start</string>
     <string name="settings_extension_from">Extension · %1$s</string>
     <string name="settings_extension_failed">Saved, but the extension %1$s couldn’t apply “%2$s”</string>
+    <string name="home_extension_unmoved">Not installed in Ubuntu</string>
     <string name="home_extension_from">From the extension %1$s</string>
     <string name="settings_group_look">Appearance</string>
     <string name="settings_group_input">Keyboard and mouse</string>

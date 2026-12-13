@@ -22,12 +22,20 @@ import java.util.Map;
  * @param sub       부제 (없으면 null)
  * @param press     누르면 할 일
  * @param desktop   데스크탑까지 깔려 있어야 움직인다 (아니면 우분투만)
+ * @param phone     확장이 폰에만 있다 ({@link Records.Entry#onPhone}): 우분투가 있어도 명령은 돌지 않는다
  */
-public record ExtensionTile(String ext, String from, String id, String glyph, String picture, String label, String sub, ExtensionPress press, boolean desktop) {
+public record ExtensionTile(String ext, String from, String id, String glyph, String picture, String label, String sub, ExtensionPress press, boolean desktop, boolean phone) {
+    public ExtensionTile(String ext, String from, String id, String glyph, String picture, String label, String sub, ExtensionPress press, boolean desktop) {
+        this(ext, from, id, glyph, picture, label, sub, press, desktop, false);
+    }
+
+    /** 폰에만 있는 확장의 것으로. 그림은 게스트의 설치 폴더에서 읽으므로 기본 아이콘을 쓴다 */
+    ExtensionTile onPhone() { return new ExtensionTile(ext, from, id, glyph, null, label, sub, press, desktop, true); }
+
     /** 깔린 확장이 홈에 붙일 타일 모두. 앱에 든 기능을 켜는 것은 뺀다: 그 기능의 타일은 앱의 것 하나다. 글은 기기 언어로 옮기므로 언어가 바뀌면 다시 부른다 */
     public static List<ExtensionTile> all(Declared declared) {
         List<ExtensionTile> out = new ArrayList<>();
-        for (Declared.Item i : declared.now()) for (ExtensionTile t : of(i.manifest(), i.name(), i.entry().dir())) if (t.press.how() != ExtensionPress.How.BUILTIN) out.add(t);
+        for (Declared.Item i : declared.now()) for (ExtensionTile t : of(i.manifest(), i.name(), i.entry().dir())) if (t.press.how() != ExtensionPress.How.BUILTIN) out.add(i.entry().onPhone() ? t.onPhone() : t);
         return List.copyOf(out);
     }
 
@@ -64,6 +72,7 @@ public record ExtensionTile(String ext, String from, String id, String glyph, St
     /** 움직일 수 없는 까닭, 움직이면 null */
     public String resting(boolean hasUbuntu, boolean hasDesktop) {
         if (ubuntu() && !hasUbuntu) return Texts.get(R.string.ext_fit_ubuntu);
+        if (ubuntu() && phone) return Texts.get(R.string.home_extension_unmoved);
         return desktop && !hasDesktop ? Texts.get(R.string.ext_fit_desktop) : null;
     }
 }

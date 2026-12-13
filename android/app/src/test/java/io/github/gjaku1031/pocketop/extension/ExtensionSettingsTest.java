@@ -98,6 +98,31 @@ class ExtensionSettingsTest {
 
     private void change(String id, Object value) throws Exception { settings.change(EXT, id, now -> value); }
 
+    // ================= 폰에만 있는 확장 (#43) =================
+    /** 같은 확장이 우분투 없이 폰에만 있다 */
+    private void onPhone() throws Exception {
+        Records.Entry e = records.get(EXT);
+        File bundle = new File(root, "phone/" + EXT);
+        Files.createDirectories(bundle.toPath());
+        Files.copy(new File(root, e.dir() + "/" + Bundle.MANIFEST).toPath(), new File(bundle, Bundle.MANIFEST).toPath());
+        records.put(EXT, new Records.Entry(EXT, e.version(), "phone", "file", null, bundle.getPath(), "none", false, List.of(), List.of(), List.of()));
+        Files.delete(file());
+        Files.delete(file().getParent());
+        settled();
+    }
+
+    @Test void 폰에만_있는_확장의_설정은_우분투로_옮길_때까지_없다() throws Exception {
+        onPhone();
+        assertEquals(List.of(), settings.now(), "값을 읽을 프로그램도, 명령이 돌 우분투도 없다");
+        change("height", 7L);
+        assertFalse(settings.set(EXT, "height", "7"));
+        assertFalse(Files.exists(file().getParent()), "없는 우분투의 홈을 만들면 나중에 설치가 그것을 옛 홈으로 안다");
+        assertEquals(Set.of(), pending);
+        install("1.0.0", List.of(number(5, 9), HIDE, PICTURE, RUN));
+        assertEquals(5L, value("height"));
+        assertTrue(Files.exists(file()));
+    }
+
     // ================= 값 =================
     @Test void 깔리면_확장이_읽을_파일에_기본값이_있다() throws Exception {
         JSONObject o = new JSONObject(Files.readString(file()));
