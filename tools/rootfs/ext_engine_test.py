@@ -1153,6 +1153,31 @@ class EngineTest(EngineBase):
             f.write("# bashrc\nalias ll='ls -l'\n")
         self.same()
 
+    # 설치하는 사이에 데스크탑과 훅이 스스로 쓴 것은 확장이 한 일이 아니다 (#169). 바로 옆의 것은 그대로 센다
+    def test_files_the_desktop_writes_by_itself(self):
+        state, hook = HOME + "/.local/state", "/var/lib/ddnatv"
+        os.makedirs(hook)
+        for p in (state + "/kickerstaterc", state + "/my-tool", hook + "/hardlinks"):
+            sh("echo before > " + p)
+        try:
+            write = "echo x >> ~/.local/state/kickerstaterc; echo x > ~/.local/state/dolphinstaterc; echo x >> /var/lib/ddnatv/hardlinks\n"
+            res = engine("install", bundle("t-kde", scripts={"install": write + "echo x >> ~/.local/state/my-tool"}), check=0)[1]["result"]
+            self.assertEqual(([], [state + "/my-tool"]), (res["undeclaredFiles"], res["touched"]))
+            # 앞 판의 엔진이 적어 둔 기록
+            at = STATE + "/engine/records/t-kde.json"
+            with open(at) as f:
+                rec = json.load(f)
+            rec["touched"] += [state + "/kickerstaterc", hook + "/hardlinks"]
+            with open(at, "w") as f:
+                json.dump(rec, f)
+            res = engine("uninstall", "t-kde", "--purge", check=0)[1]["result"]
+            self.assertEqual(([], [state + "/my-tool"]), (res["kept"], res["touched"]))
+        finally:
+            for n in ("kickerstaterc", "dolphinstaterc", "my-tool"):
+                remove(state + "/" + n)
+            remove(hook)
+        self.same()
+
     # ----- 거절: 바꾼 것 없이 -----
     def test_rejects(self):
         engine("install", bundle("t-owner", files=[{"path": "/usr/share/pkt-owner/"}, {"path": "~/.bashrc", "mode": "block"}],

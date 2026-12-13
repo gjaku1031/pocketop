@@ -89,6 +89,10 @@ SCAN_SKIP = PSEUDO + ("/var/lib/dpkg", "/var/lib/apt", "/var/cache", "/var/log",
 DPKG_NOISE = re.compile(r"^(/etc/ld\.so\.cache|/etc/alternatives/.*|/var/lib/.*|/etc/(passwd|group|shadow|gshadow|subuid|subgid)-?"
                         r"|.*/__pycache__(/.*)?|.*\.pyc|/usr/share/mime/.*|.*/icon-theme\.cache|.*/mimeinfo\.cache"
                         r"|/usr/share/glib-2\.0/schemas/gschemas\.compiled|/usr/lib/locale/.*|/usr/share/info/dir(\.old)?)$")
+# 떠 있는 데스크탑과 이 우분투의 바탕이 아무 때나 스스로 쓰는 자리 (#169): 설치와 때가 겹쳤을 뿐이라 확장의 것으로 세지 않는다.
+#   KDE 프로그램이 창의 크기나 방금 깔린 앱을 적는 상태 파일(KConfig 의 <프로그램>staterc. 설정은 ~/.config 에 따로 있어 그대로 센다),
+#   하드 링크를 흉내 내는 훅의 장부(tools/hook-build)
+SELF_WRITTEN = re.compile("^(" + re.escape(HOME) + r"/\.local/state/[^/]+staterc(\.lock)?|/var/lib/ddnatv(/.*)?)$")
 # 기다리는 한도(초). lock: 다른 apt·dpkg 가 쥔 잠금 (사람이 다른 터미널에서 apt 를 돌리는 중일 수 있다)
 # plasmashell: 떠 있는 데스크탑의 plasmashell 이 답하기를. 사라지면 지킴이가 5초 안에 다시 띄우고 바탕화면은 그 뒤에 생긴다
 TIMEOUT = {"install": 3600, "uninstall": 600, "reload": 60, "lock": 60, "theme-apply": 300, "theme-revert": 60, "plasmashell": 20, "busy": 10}
@@ -1453,7 +1457,7 @@ class Engine:
         """선언 밖에 쓴 것으로 세는 경로인가를 답하는 함수 (규격 5.1 "세지 않는 것"). 패키지의 파일인지는 따로 본다 (dpkg_files)"""
         mine = [s for d in declared(rec) for s in [d["real"]] + spots(d)[1:]] + self.homes(rec["id"]) + [d["real"] for d in rec["data"]]
         noisy = (rec.get("scan") or {}).get("dpkg")
-        return lambda p: not any(under(p, x) for x in mine) and not (noisy and DPKG_NOISE.match(p))
+        return lambda p: not any(under(p, x) for x in mine) and not SELF_WRITTEN.match(p) and not (noisy and DPKG_NOISE.match(p))
 
     def strays(self, rec, owned):
         """스크립트 동안 선언 밖에 새로 생긴 경로 가운데 확장의 것으로 치는 것 → [(경로, 홈 아래인가, 폴더인가)].
@@ -1477,6 +1481,11 @@ class Engine:
                     altered.add(place.of(line[line.index(" /") + 1:]))
         out = {p for p in scanned.get("touched", []) if p not in owned and counts(p)}
         return out | {p for p in mine if owned[p].split(":")[0] not in moved or p in altered}
+
+    @staticmethod
+    def told_touched(rec):
+        """설치 때 적어 둔 touched. 앞 판의 엔진이 저절로 쓰이는 자리까지 적어 둔 기록이 있다 (#169)"""
+        return [p for p in rec.get("touched", []) if not SELF_WRITTEN.match(p)]
 
     def record_files(self, rec):
         """선언한 경로에 생긴 파일과 지문, 선언 밖에 새로 생긴 파일. 패키지의 파일은 어디에 있든 적지 않는다"""
@@ -1511,7 +1520,7 @@ class Engine:
         again = set((rec.get("scan") or {}).get("touched", []))
         for p, f in carried.items():
             files[p] = dict(f, sha=digest(p)) if p in again else f
-        rec["touched"] = sorted((set(old.get("touched", [])) | self.touched(rec, owned)) - set(carried) - kept_files(rec))
+        rec["touched"] = sorted((set(self.told_touched(old)) | self.touched(rec, owned)) - set(carried) - kept_files(rec))
         rec["files"], rec["dirs"] = files, sorted(p for p in set(dirs) if p not in owned)
 
     def record_packages(self, rec):
@@ -1986,7 +1995,7 @@ class Engine:
             write_json(os.path.join(ENG, "leftovers.json"), left)
         remove_path(self.rec_path(ext_id))
         self.sweep()
-        return dict(id=ext_id, version=rec["version"], kept=report["kept"], restored=report["restored"], touched=rec.get("touched", []),
+        return dict(id=ext_id, version=rec["version"], kept=report["kept"], restored=report["restored"], touched=self.told_touched(rec),
                     replacedDays=REPLACED_DAYS, notes=self.notes)
 
     def aside(self, ext_id, path, src, far=None):
