@@ -182,6 +182,10 @@ jobs:
       - name: guest desktop_pack.py 시험
         run: python3 tools/rootfs/desktop_pack_test.py
 
+      # 패키지가 청하는 시스템 계정을 만드는 게스트 프로그램(#167): 임시 폴더의 passwd·group 으로, 1초
+      - name: guest sysusers 시험
+        run: python3 tools/rootfs/sysusers_test.py
+
       # 데스크탑 맥 배치(#418): 위젯·값 파일 이름이 맞는지, 배치 스크립트를 가짜 Plasma API 로, 위젯 QML 이 읽히는지(#422, qmllint), 1초 (runner 에서 처음 한 번은 qmllint 받기로 1~2분).
       # 배치 스크립트는 node 로 돌린다: runner 마다 node 가 있다고 기대하지 않아 setup-node 로 갖춘다 (CI 에서 node 가 없으면 시험이 실패한다)
       - uses: actions/setup-node@v4

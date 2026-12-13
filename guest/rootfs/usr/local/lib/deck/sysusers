@@ -1,0 +1,175 @@
+#!/usr/bin/python3
+"""Pocketop: 패키지가 청하는 시스템 계정을 만든다 (#167). systemd-sysusers 를 부르면 훅이 이것을 대신 띄운다 (tools/hook-build/deck/sysusers.c).
+
+상류의 훅은 systemd-sysusers 를 아무것도 하지 않고 성공으로 끝낸다. 그러면 dbus 처럼 계정을 쓰는 패키지의 설치가 그다음 줄에서 실패한다.
+진짜 것을 되살리지 않는 까닭: SELinux·감사 로그처럼 안드로이드의 앱에서 막히는 것을 여럿 지난다. 게스트에 필요한 것은 두 파일의 줄뿐이다.
+
+sysusers.d(5) 가운데 u·g·m 을 한다. 있는 이름은 그대로 두고, 번호가 이미 쓰이면 다른 번호를 준다. r(번호의 범위)은 보지 않는다.
+비밀번호 파일(shadow)은 쓰지 않는다: 이 계정들로는 로그인하지 않는다.
+
+  systemd-sysusers [--root=폴더] [이름.conf | /경로 | - | --inline 줄…]   아무것도 안 주면 모든 sysusers.d
+"""
+import fcntl
+import os
+import shlex
+import sys
+import time
+
+DIRS = ("etc/sysusers.d", "run/sysusers.d", "usr/local/lib/sysusers.d", "usr/lib/sysusers.d")   # 앞의 것이 이긴다
+
+
+def lines_of(path):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return f.read().splitlines()
+
+
+def configs(root, names):
+    """읽을 설정의 줄 모두"""
+    if not names:
+        found = {}
+        for d in reversed(DIRS):
+            d = os.path.join(root, d)
+            for n in os.listdir(d) if os.path.isdir(d) else []:
+                if n.endswith(".conf"):
+                    found[n] = os.path.join(d, n)
+        return [line for n in sorted(found) for line in lines_of(found[n])]
+    out = []
+    for n in names:
+        if n == "-":
+            out += sys.stdin.read().splitlines()
+            continue
+        path = n if "/" in n else next((p for p in (os.path.join(root, d, n) for d in DIRS) if os.path.isfile(p)), None)
+        if path is None:
+            raise FileNotFoundError(n)
+        out += lines_of(path)
+    return out
+
+
+class Accounts:
+    def __init__(self, root):
+        self.passwd, self.group = os.path.join(root, "etc/passwd"), os.path.join(root, "etc/group")
+        self.users, self.groups = lines_of(self.passwd), lines_of(self.group)
+        self.had = (list(self.users), list(self.groups))
+
+    @staticmethod
+    def names(lines):
+        return {line.split(":")[0] for line in lines}
+
+    @staticmethod
+    def ids(lines):
+        return {line.split(":")[2] for line in lines if line.count(":") >= 2}
+
+    def number(self, taken, *wants):
+        """wants 가운데 taken 에 없는 첫 번호. 없으면 999 부터 내려가며 두 파일 어디에도 없는 번호"""
+        for n in wants:
+            if n.isdigit() and n not in taken:
+                return n
+        used = self.ids(self.users) | self.ids(self.groups)
+        for n in range(999, 99, -1):
+            if str(n) not in used:
+                return str(n)
+        raise OSError("no free id")
+
+    def add_group(self, name, want=""):
+        if name not in self.names(self.groups):
+            self.groups.append("%s:x:%s:" % (name, self.number(self.ids(self.groups), want)))
+
+    def gid(self, name):
+        return next(line.split(":")[2] for line in self.groups if line.split(":")[0] == name)
+
+    def add_user(self, name, want="", gecos="", home="/", shell="/usr/sbin/nologin"):
+        if name in self.names(self.users):
+            return
+        uid, _, gid = want.partition(":")
+        if gid.isdigit():
+            pass
+        elif gid:
+            self.add_group(gid)
+            gid = self.gid(gid)
+        else:
+            self.add_group(name, uid)
+            gid = self.gid(name)
+        uid = self.number(self.ids(self.users), uid, gid)
+        self.users.append(":".join((name, "x", uid, gid, gecos, home, shell)))
+
+    def join(self, user, group):
+        self.add_group(group)
+        self.add_user(user)
+        for i, line in enumerate(self.groups):
+            cell = line.split(":")
+            if cell[0] == group:
+                members = [m for m in cell[3].split(",") if m] if len(cell) > 3 else []
+                if user not in members:
+                    self.groups[i] = ":".join([*cell[:3], ",".join([*members, user])])
+                return
+
+    def save(self):
+        for path, lines, had in ((self.group, self.groups, self.had[1]), (self.passwd, self.users, self.had[0])):
+            if lines != had:
+                tmp = path + ".deck-new"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    f.write("".join(line + "\n" for line in lines))
+                os.chmod(tmp, 0o644)
+                os.replace(tmp, path)
+
+
+def apply(accounts, line):
+    cell = shlex.split(line, comments=True)
+    if not cell:
+        return
+    kind, name, rest = cell[0].rstrip("!-+=~^$"), cell[1], ["" if c == "-" else c for c in cell[2:]] + [""] * 4
+    if kind == "r":
+        return
+    if [c for c in (name, *rest) if ":" in c and c != rest[0] or "\n" in c or "%" in c]:
+        raise ValueError("unsupported character")
+    if kind == "u":
+        accounts.add_user(name, rest[0] if not rest[0].startswith("/") else "", rest[1], rest[2] or "/", rest[3] or "/usr/sbin/nologin")
+    elif kind == "g":
+        accounts.add_group(name, rest[0])
+    elif kind == "m" and rest[0]:
+        accounts.join(name, rest[0])
+    else:
+        raise ValueError("unsupported line")
+
+
+def main(args):
+    root, names, inline = "/", [], False
+    while args:
+        a = args.pop(0)
+        if a == "--root" and args:
+            root = args.pop(0)
+        elif a.startswith("--root="):
+            root = a[7:]
+        elif a == "--inline":
+            inline = True
+        elif a in ("--help", "-h", "--version", "--cat-config", "--tldr", "--dry-run") or a.startswith("--image"):
+            return 0   # 바꾸는 것이 없다
+        elif not a.startswith("--"):
+            names.append(a)
+    lines = names if inline else configs(root, names)
+    with open(os.path.join(root, "etc/.pwd.lock"), "a") as lock:   # lckpwdf(3) 과 같은 잠금: adduser·useradd 와 겹치지 않게
+        end = time.monotonic() + 15
+        while True:
+            try:
+                fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() > end:
+                    raise
+                time.sleep(0.2)
+        accounts = Accounts(root)
+        for line in lines:
+            try:
+                apply(accounts, line)
+            except (ValueError, IndexError) as e:   # 한 줄 때문에 나머지 계정을 잃지 않는다
+                print("sysusers: %s: %r" % (line, e), file=sys.stderr)
+        accounts.save()
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except OSError as e:
+        print("sysusers: %s" % e, file=sys.stderr)
+        sys.exit(1)

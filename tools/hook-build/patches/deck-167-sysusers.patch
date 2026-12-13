@@ -1,0 +1,32 @@
+Deck: 상류에 없는 Pocketop 의 고침 (pocketop#167). 상류가 아무것도 하지 않고 성공으로 끝내는 systemd-sysusers 대신 게스트의
+/usr/local/lib/deck/sysusers 를 띄운다: 패키지가 청하는 시스템 계정이 생긴다.
+코드와 까닭은 tools/hook-build/deck/sysusers.c 에 있고 build-hook.sh 가 hook/deck/sysusers.c 로 넣는다. 이 패치는 부르는 줄만 단다.
+시험은 test/sysusers-test.sh.
+
+--- a/tools/nativeguest/ddnatv-hook.c
++++ b/tools/nativeguest/ddnatv-hook.c
+@@ -82,5 +82,6 @@
+ #include "hook/exec_probe.c"
+ #include "hook/static_programs.c"
+ #include "hook/go_programs.c"
++#include "hook/deck/sysusers.c" // Deck: 패키지가 청하는 시스템 계정을 만든다 (pocketop#167)
+ #include "hook/exec.c"
+ #include "hook/net.c"
+--- a/tools/nativeguest/hook/exec.c
++++ b/tools/nativeguest/hook/exec.c
+@@ -380,6 +380,7 @@
+     const char *caller_path = filename;
+     char abs_buf[PATH_MAX];
+     filename = absolutize_exec_path(filename, abs_buf, sizeof(abs_buf));
++    if (dsysusers_path(filename) != filename) caller_path = filename = DSYSUSERS; // Deck: pocketop#167
+ 
+     char buf[PATH_MAX];
+     const char *target = rewrite_path(filename, buf, sizeof(buf));
+@@ -902,6 +903,7 @@
+     const char *caller_path = path;
+     char abs_buf[PATH_MAX];
+     path = absolutize_exec_path(path, abs_buf, sizeof(abs_buf));
++    if (dsysusers_path(path) != path) caller_path = path = DSYSUSERS; // Deck: pocketop#167
+ 
+     char buf[PATH_MAX];
+     const char *target = rewrite_path(path, buf, sizeof(buf));
