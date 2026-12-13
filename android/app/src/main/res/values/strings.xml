@@ -710,6 +710,7 @@
     <string name="cable_help_replug_text">If nothing changes, flip the USB-C plug over.</string>
     <string name="cable_help_other">Try another cable or another monitor</string>
     <string name="cable_help_other_text">An HDMI monitor needs a USB-C to HDMI adapter that carries video.</string>
+    <string name="cable_help_phone">Some phones can’t output video. Check your phone’s specifications.</string>
     <string name="deck_no_font_file">The font file is missing. Add one with “Import font file” in Settings > Phone terminal</string>
     <string name="deck_quitting">Closing Pocketop…</string>
     <string name="deck_quit_blocked">Busy: %1$s — tap again when it’s done</string>

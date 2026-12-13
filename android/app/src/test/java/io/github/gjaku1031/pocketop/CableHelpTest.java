@@ -91,6 +91,12 @@ class CableHelpTest {
         for (Page p : Page.values()) if (p != Page.DESKTOP && p != Page.MOONLIGHT) assertNull(CableHelp.bar(p, none(true)), p.name());
     }
 
+    @Test void 모니터_상태_창의_단추는_모니터가_없을_때만_있다() {
+        assertEquals("모니터가 안 보여요?  ›", CableHelp.link(none(false)));
+        assertEquals("모니터가 안 보여요?  ›", CableHelp.link(none(true)));
+        assertNull(CableHelp.link(new MonitorSummary("DELL", 2560, 1440, 0, List.of(60), 120, "모니터 깨어나는 중")), "잡혔는데 케이블을 보라고 하지 않는다");
+    }
+
     @Test void 무선_충전은_꽂은_것이_아니다() {
         assertFalse(UsbPlug.seen(0, false, false));
         assertFalse(UsbPlug.seen(4, false, false), "BATTERY_PLUGGED_WIRELESS");

@@ -59,7 +59,7 @@ final class CableHelp {
     }
 
     // ================= 보일 것 =================
-    /** 모니터를 쓰려는 화면: 안내 창이 떠 있을 수 있는 페이지 */
+    /** 모니터를 쓰려는 화면. 이 밖의 페이지로 옮기면 안내 창을 닫는다 */
     static boolean on(PhoneDeckTiles.Page p) {
         return p == PhoneDeckTiles.Page.DESKTOP || p == PhoneDeckTiles.Page.MOONLIGHT || p == PhoneDeckTiles.Page.SETTINGS;
     }
@@ -69,6 +69,9 @@ final class CableHelp {
         if (!on(p) || p == PhoneDeckTiles.Page.SETTINGS || m.connected()) return null;
         return Texts.get(m.plugged() ? R.string.cable_help_plugged : R.string.cable_help) + "  ›";
     }
+
+    /** 모니터 상태 창에서 안내로 가는 단추의 글. 모니터가 있는 문제(깨어나는 중, 띄우지 못함)면 null */
+    static String link(MonitorSummary m) { return m.connected() ? null : Texts.get(R.string.cable_help) + "  ›"; }
 
     /** 확인할 차례 */
     static List<Step> steps() {

@@ -73,7 +73,8 @@ class PhoneDeck implements TileGrid.Listener {
     /** 케이블 안내 (#143): 페이지 맨 위의 줄, 누르면 뜨는 창, 그 창 맨 위의 '꽂은 것은 보이는데' */
     private final TextView cableBar, cablePlugged;
     private final FrameLayout cablePopup;
-    private final TextView cableTitle;
+    /** cableNote 는 차례 끝의 작은 글, cableLink 는 모니터 상태 창에서 안내로 가는 단추 */
+    private final TextView cableTitle, cableNote, cableLink;
     private final LinearLayout cableSteps;
     /** 문라이트 페이지 (#229) */
     final MoonlightPage moonPage;
@@ -214,6 +215,9 @@ class PhoneDeck implements TileGrid.Listener {
         cableBody.addView(cablePlugged, SettingsView.gap(act));
         cableSteps = SettingsView.column(act);
         cableBody.addView(cableSteps);
+        cableNote = SettingsView.text(act, "", 14, TileGrid.SUB, false);
+        cableNote.setPadding(0, 24, 0, 0);
+        cableBody.addView(cableNote);
         ScrollView cableScroll = new ScrollView(act);
         cableScroll.setFocusable(false);
         cableScroll.addView(cableBody);
@@ -227,6 +231,10 @@ class PhoneDeck implements TileGrid.Listener {
         popupText.setSingleLine(false);
         popupText.setPadding(0, 12, 0, 12);
         card.addView(popupText);
+        cableLink = SettingsView.text(act, "", 16, TileGrid.TEXT, true);
+        cableLink.setGravity(Gravity.CENTER_VERTICAL);
+        SettingsView.press(act, cableLink, TileGrid.PRESSED, () -> { closePopup(); showCableHelp(); });
+        card.addView(cableLink, SettingsView.gap(act));
         popup = overlay(card, this::closePopup);
         // 메인 스레드면 바로 (예전처럼 계기 그 자리에서 그린다), 아니면 메인 Handler 로
         gather = new PhoneDeckGather(AndroidPhoneDeckSources.of(act, session, h), tiles::page,
@@ -360,6 +368,7 @@ class PhoneDeck implements TileGrid.Listener {
         if (m.connected()) return "모니터가 있어 케이블 안내를 띄우지 않음";
         cableTitle.setText(Texts.get(R.string.cable_help));
         cablePlugged.setText(Texts.get(R.string.cable_help_plugged));
+        cableNote.setText(Texts.get(R.string.cable_help_phone));
         cableSteps.removeAllViews();
         int n = 0;
         for (CableHelp.Step s : CableHelp.steps()) {
@@ -377,6 +386,9 @@ class PhoneDeck implements TileGrid.Listener {
         String bar = CableHelp.bar(tiles.page(), m);
         cableBar.setVisibility(bar == null ? View.GONE : View.VISIBLE);
         if (bar != null) cableBar.setText(bar);
+        String link = CableHelp.link(m);
+        cableLink.setVisibility(link == null ? View.GONE : View.VISIBLE);
+        if (link != null) cableLink.setText(link);
         cablePlugged.setVisibility(m.plugged() ? View.VISIBLE : View.GONE);
         if (m.connected()) cablePopup.setVisibility(View.GONE);
     }

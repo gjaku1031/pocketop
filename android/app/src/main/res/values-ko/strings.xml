@@ -710,6 +710,7 @@
     <string name="cable_help_replug_text">그대로면 USB-C 를 뒤집어 꽂아 보세요.</string>
     <string name="cable_help_other">다른 케이블이나 다른 모니터로 해 보세요</string>
     <string name="cable_help_other_text">HDMI 모니터에는 영상이 되는 USB-C → HDMI 어댑터가 필요해요.</string>
+    <string name="cable_help_phone">영상 출력이 안 되는 폰도 있어요. 폰 사양에서 확인해 보세요.</string>
     <string name="deck_no_font_file">글꼴 파일이 없어요. 설정 > 폰 터미널의 \'글꼴 파일 가져오기\' 로 넣어 주세요</string>
     <string name="deck_quitting">Pocketop 끄는 중…</string>
     <string name="deck_quit_blocked">%1$s 중이에요 — 끝나면 다시 눌러 주세요</string>
