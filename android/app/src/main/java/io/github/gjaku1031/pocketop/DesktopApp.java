@@ -13,6 +13,10 @@ final class DesktopApp implements MonitorApps.Adapter {
         void quit();
         /** 컴포지터 프로세스째 새로 띄운다 (#114) */
         void restart();
+        /** 컴포지터가 보일 것 (#40): 확장의 프로그램의 실행 표시, 데스크탑이면 빈 글 */
+        void front(String run);
+        /** 데스크탑을 바라나 (#40). false 면 컴포지터는 두고 데스크탑만 내린다 */
+        void desktopWanted(boolean on);
         /** 마우스가 갈 곳 (시험에서는 null) */
         io.github.gjaku1031.pocketop.gui.GuiClient client();
         /** 모니터 안내를 정할 데스크탑 상태: 우분투·데스크탑 설치, 데스크탑이 떴는지·포기했는지·띄운 지 얼마, Chrome 여는 중 */
@@ -90,6 +94,10 @@ final class DesktopApp implements MonitorApps.Adapter {
 
     /** 컴포지터를 내린다 */
     void quit() { compositor.quit(); }
+
+    void front(String run) { compositor.front(run); }
+
+    void wanted(boolean on) { compositor.desktopWanted(on); }
 
     /** 뜨지 않는 데스크탑을 컴포지터째 다시 띄운다 */
     void restart() { compositor.restart(); }

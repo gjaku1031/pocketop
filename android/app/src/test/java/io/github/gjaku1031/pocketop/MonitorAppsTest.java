@@ -41,6 +41,8 @@ class MonitorAppsTest {
         @Override public void key(int scan, boolean down) { log.add("gui key " + scan + (down ? " ↓" : " ↑")); }
         @Override public void quit() { log.add("gui quit"); }
         @Override public void restart() { log.add("gui restart"); }
+        @Override public void front(String run) { }
+        @Override public void desktopWanted(boolean on) { }
         @Override public io.github.gjaku1031.pocketop.gui.GuiClient client() { return null; }
         @Override public void readNotice(MonitorNotice.State st) {
             st.noUbuntu = !installed;
@@ -71,7 +73,7 @@ class MonitorAppsTest {
         apps = new MonitorApps(new MoonlightApp(() -> streaming, () -> {
             if (stream == null) stream = new MoonlightStream(engine, engine, engine.refresh.rate);
             return stream;
-        }, () -> stream));
+        }, () -> stream), new MonitorPrograms(null, () -> 0));
         apps.attach(screen, new DesktopApp(compositor, text));
         apps.addObserver(tiles);
     }
@@ -85,7 +87,7 @@ class MonitorAppsTest {
     void 처음엔_데스크탑이_앞이다() {
         assertEquals(MonitorApp.DESKTOP, apps.app());
         assertEquals(MonitorApps.Front.DESKTOP, apps.front());
-        assertTrue(apps.desktopSurface());
+        assertTrue(apps.guiSurface());
         assertFalse(apps.streamSurface());
     }
 
@@ -190,7 +192,7 @@ class MonitorAppsTest {
         assertEquals(MonitorApps.Front.NOTICE, apps.front());
         assertEquals(MonitorNotice.Kind.STARTING, apps.notice().kind);
         assertEquals("데스크탑 띄우는 중", apps.notice().title);
-        assertTrue(apps.desktopSurface(), "안내가 덮어도 Surface 는 넘긴다: 그래야 컴포지터가 데스크탑을 띄운다");
+        assertTrue(apps.guiSurface(), "안내가 덮어도 Surface 는 넘긴다: 그래야 컴포지터가 데스크탑을 띄운다");
 
         compositor.up = true;
         assertEquals(MonitorApps.Front.DESKTOP, apps.front());
@@ -328,15 +330,15 @@ class MonitorAppsTest {
         apps.hold(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.EXPORT.hold, null);
 
         assertEquals(List.of("gui key 29 ↑", "apply NOTICE", "gui quit", "tiles"), log, "키 떼기 → Surface 거두기 → 컴포지터 내리기");
-        assertFalse(apps.desktopSurface());
+        assertFalse(apps.guiSurface());
         assertEquals(MonitorNotice.Kind.HELD, apps.notice().kind);
         assertEquals(Texts.get(MonitorNotice.HELD_HINT), apps.notice().message);
 
         apps.release(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.IMPORT.hold);   // 다른 까닭이면 풀지 않는다
-        assertFalse(apps.desktopSurface());
+        assertFalse(apps.guiSurface());
 
         apps.release(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.EXPORT.hold);
-        assertTrue(apps.desktopSurface());
+        assertTrue(apps.guiSurface());
         assertEquals(MonitorApps.Front.DESKTOP, apps.front());
     }
 
@@ -359,7 +361,7 @@ class MonitorAppsTest {
 
         apps.open(MonitorApp.DESKTOP);
         assertNull(apps.hold());
-        assertTrue(apps.desktopSurface());
+        assertTrue(apps.guiSurface());
 
         apps.hold(DeckActivity.REINSTALL_HOLD, null);
         apps.open(MonitorApp.DESKTOP);

@@ -75,6 +75,7 @@ final class AndroidDeckQuit implements DeckQuit.Device {
             case MOONLIGHT: return moonlight();
             case DESKTOP:
                 return onMain(() -> {
+                    act.session.apps().stopPrograms(null);   // 먼저: 남아 있으면 데스크탑 끄기가 컴포지터를 두고 데스크탑만 내린다
                     act.quitDesktop();          // 데스크탑 끄기 타일과 같은 길: 컴포지터가 데스크탑을 내리고 제 프로세스를 내린다
                     act.session.stopGuest();    // 로컬 터미널(폰 터미널)의 셸: 다시 뜨지 않게 멈춘다
                     ((DeckApp) app).services().off();   // 확장의 서비스: 아래의 SIGTERM 에 끝난 것을 다시 띄우지 않게

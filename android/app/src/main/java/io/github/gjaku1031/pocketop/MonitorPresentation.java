@@ -255,7 +255,7 @@ public class MonitorPresentation extends Presentation {
      */
     void applyApp() {
         MonitorApps apps = session.apps();
-        boolean gui = apps.desktopSurface(), moon = apps.streamSurface();
+        boolean gui = apps.guiSurface(), moon = apps.streamSurface();
         if (gui) act.gui.bind();
         guiView.setVisibility(gui ? View.VISIBLE : View.GONE);
         // 문라이트인 동안은 늘 보이게 둔다: 스트림은 Surface 가 있어야 연결을 시작한다
@@ -277,7 +277,7 @@ public class MonitorPresentation extends Presentation {
             idle.progress = false;
         } else {
             // 모니터 안내 (#412 ②, ADR-0031 결정 3): 데스크탑을 보일 수 없으면 까닭과 할 일. 뜨면 바로 데스크탑
-            MonitorNotice n = session.apps().notice();
+            MonitorNotice n = session.apps().shownNotice();
             if (n.kind != lastNotice) {
                 android.util.Log.i("DeckPresentation", "모니터 안내: " + n);
                 lastNotice = n.kind;
@@ -285,7 +285,8 @@ public class MonitorPresentation extends Presentation {
                 session.apps().noticeChanged();
             }
             idle.setVisibility(n.kind == MonitorNotice.Kind.NONE ? View.GONE : View.VISIBLE);
-            idle.icon = n.kind == MonitorNotice.Kind.CHROME ? io.github.gjaku1031.pocketop.ui.Theme.I_GLOBE : PhoneDeckTiles.I_UBUNTU;
+            idle.icon = n.kind == MonitorNotice.Kind.CHROME ? io.github.gjaku1031.pocketop.ui.Theme.I_GLOBE
+                    : n.kind == MonitorNotice.Kind.PROGRAM ? PhoneDeckTiles.I_EXTENSION : PhoneDeckTiles.I_UBUNTU;
             idle.title = n.title; idle.message = n.message; idle.progress = n.progress();
             // '띄우는 중'은 90초가 지나면 '뜨지 않음' 으로 바뀐다: 그때 다시 정한다
             root.removeCallbacks(recheckNotice);
@@ -313,7 +314,7 @@ public class MonitorPresentation extends Presentation {
     private void sendScreen() {
         if (closed) return;
         // 모니터 모달이 떠 있으면 상태 글 화면이 덮은 것과 같다: 화살표를 모달 위(오버레이)에 그린다
-        cursor.screen(shownScreen(), idle.getVisibility() == View.VISIBLE || modal.up(), session.monitorApp() == MonitorApp.DESKTOP);
+        cursor.screen(shownScreen(), idle.getVisibility() == View.VISIBLE || modal.up(), session.monitorApp() != MonitorApp.MOONLIGHT);
         sendLayout();
     }
 
@@ -353,8 +354,9 @@ public class MonitorPresentation extends Presentation {
         switch (session.apps().front()) {
             case MOONLIGHT: return "앞: 문라이트 · " + session.moonlight().status() + size;
             case DESKTOP: return "앞: 데스크탑" + size;
+            case PROGRAM: return "앞: 확장의 프로그램 " + session.apps().program() + size;
             default: {
-                MonitorNotice n = session.apps().notice();
+                MonitorNotice n = session.apps().shownNotice();
                 return "앞: 안내 " + n.kind + " " + n.title + size;
             }
         }

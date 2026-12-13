@@ -734,6 +734,7 @@
     <string name="notice_restarting_phone">The desktop closed unexpectedly and is restarting. Programs that were open have closed</string>
     <string name="notice_stopped_phone">The desktop stopped. Tap the Ubuntu desktop tile to start it again</string>
     <string name="notice_chrome">Opening the browser</string>
+    <string name="notice_program">Starting %1$s</string>
     <string name="notice_held_hint">The desktop comes back when it’s done</string>
     <string name="notice_quit">Desktop closed</string>
     <string name="notice_quit_hint">Open it again with the Ubuntu desktop tile on the phone</string>

@@ -734,6 +734,7 @@
     <string name="notice_restarting_phone">데스크탑이 꺼져서 다시 띄우고 있어요. 열려 있던 프로그램은 닫혔어요</string>
     <string name="notice_stopped_phone">데스크탑이 멈췄어요. 우분투 데스크탑 타일을 누르면 다시 띄워요</string>
     <string name="notice_chrome">브라우저 여는 중</string>
+    <string name="notice_program">%1$s 띄우는 중</string>
     <string name="notice_held_hint">끝나면 데스크탑을 다시 띄워요</string>
     <string name="notice_quit">데스크탑 꺼짐</string>
     <string name="notice_quit_hint">폰의 우분투 데스크탑 타일로 다시 띄워요</string>

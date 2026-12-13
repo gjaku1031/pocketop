@@ -73,6 +73,8 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         @Override public void key(int scan, boolean down) { gui.key(scan, down); }
         @Override public void quit() { gui.quit(); }
         @Override public void restart() { gui.restartDesktop(); }
+        @Override public void front(String run) { gui.front(run); }
+        @Override public void desktopWanted(boolean on) { gui.desktopWanted(on); }
         @Override public io.github.gjaku1031.pocketop.gui.GuiClient client() { return gui; }
         @Override public void readNotice(MonitorNotice.State st) {
             io.github.gjaku1031.pocketop.guest.GuestState g = io.github.gjaku1031.pocketop.guest.GuestState.read();
@@ -268,6 +270,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         // 살아 있는 세션이 있으면 다시 붙고, 없으면 만든다. 순서는 Session.attach 가 정한다
         session.attach(this);
         session.apps().attach(appScreen, desktopApp);
+        gui.onFrontShown = run -> session.apps().programShown(run);
         DeckMcp.get(this).attach(this);   // MCP 의 백업·상태가 이 화면을 본다 (#302)
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(this).attach(settingScreen);   // 바뀐 설정을 이 화면에 바로 (#459)
         session.moonlight().setListener(streamListener);

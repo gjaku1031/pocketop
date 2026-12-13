@@ -28,7 +28,9 @@ final class MonitorNotice {
         /** (c) 깔렸는데 뜨지 않음: 90초를 넘거나 잇달아 끝남. 우분투 데스크탑 타일을 누르면 컴포지터째 다시 띄운다 (#114) */
         FAILED,
         /** 데스크탑은 떴고 게스트 Chrome 을 앞으로 가져오는 중 (#355) */
-        CHROME
+        CHROME,
+        /** 확장의 프로그램이 아직 창을 띄우지 않았다 (#40) */
+        PROGRAM
     }
 
     /** 안내 하나를 정할 때의 상태 */
@@ -68,8 +70,11 @@ final class MonitorNotice {
 
     static final MonitorNotice NONE = new MonitorNotice(Kind.NONE, "", "");
 
+    /** 확장의 프로그램을 띄우는 중 (#40). name 은 그 타일의 이름 */
+    static MonitorNotice program(String name) { return new MonitorNotice(Kind.PROGRAM, Texts.get(R.string.notice_program, name), ""); }
+
     /** 진행 표시를 돌린다 (띄우는 중·Chrome 여는 중) */
-    boolean progress() { return kind == Kind.STARTING || kind == Kind.CHROME; }
+    boolean progress() { return kind == Kind.STARTING || kind == Kind.CHROME || kind == Kind.PROGRAM; }
 
     static MonitorNotice of(State s) {
         if (s.held != null) return new MonitorNotice(Kind.HELD, Texts.get(s.held), Texts.get(s.heldHint != null ? s.heldHint : HELD_HINT));

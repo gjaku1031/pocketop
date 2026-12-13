@@ -66,6 +66,9 @@ final class Session {
         void vibrate();
         /** herdr 의 터미널 알림의 시스템 알림 (진동 없이). 같은 key 의 알림은 하나로 묶는다 (새 것이 덮는다) */
         void notify(String title, String body, String key);
+        /** 확장의 모니터 앱을 띄운다·내린다 (#40, {@link MonitorPrograms.Port}) */
+        void startProgram(String key, java.util.function.IntConsumer ended);
+        void stopProgram(String key);
         /**
          * 머신의 herdr 에이전트 목록을 한 번 받는다 (#388, 머신 연결 {@link io.github.gjaku1031.pocketop.connect.MachineLink}).
          * machine 이 null 이면 마지막으로 붙은 머신 (알림이 어느 머신 것인지 모를 때: 터미널에 바로 온 OSC).
@@ -94,7 +97,10 @@ final class Session {
     /** 머리줄 module (#461): 화면이 없어도 잠깐 알림을 온 때부터 센다. 단조 시계, 사라질 때 다시 그리기는 메인 스레드 예약 */
     private final PhoneHeadline headline = new PhoneHeadline(() -> System.nanoTime() / 1_000_000, this::headlineLater);
     /** 모니터 앱 module (#163): 지금 모니터 앱·Deck 이 데스크탑을 내린 까닭. 문라이트 adapter 는 이 세션의 스트림을 쓴다 */
-    private final MonitorApps apps = new MonitorApps(new MoonlightApp(this::gameStreaming, this::moonlight, this::moonlightIfMade));
+    private final MonitorApps apps = new MonitorApps(new MoonlightApp(this::gameStreaming, this::moonlight, this::moonlightIfMade), new MonitorPrograms(new MonitorPrograms.Port() {
+        @Override public void start(String key, java.util.function.IntConsumer ended) { platform.startProgram(key, ended); }
+        @Override public void stop(String key) { platform.stopProgram(key); }
+    }, () -> System.nanoTime() / 1_000_000));
     /** 게스트를 준비했다 ({@link Platform#prepareGuest}, 세션에 한 번과 새 rootfs 마다) */
     private boolean guestPrepared;
     private MoonlightStream moonlight;
@@ -254,6 +260,7 @@ final class Session {
         guestStopped = true;
         if (local != null) local.finish();
         commands.stop(null);   // 다시 띄우지 않는다: 사람이 타일을 다시 누른다
+        apps.stopPrograms(null);
         Log.i(TAG, "게스트 멈춤: 로컬 터미널");
     }
 

@@ -89,6 +89,14 @@ final class AndroidSessionPlatform implements Session.Platform {
         } catch (Exception e) { Log.w(Session.TAG, "진동 실패", e); }
     }
 
+    /** 엔진의 {@code run} 이 타일의 명령을 모른다 (#40: #36 의 엔진 위에서 잇는다) */
+    @Override public void startProgram(String key, java.util.function.IntConsumer ended) {
+        Log.w(DeckActivity.TAG, "확장의 모니터 앱 " + key + ": 띄우는 길이 아직 없음");
+        ended.accept(127);
+    }
+
+    @Override public void stopProgram(String key) { }
+
     /** herdr 의 터미널 알림의 시스템 알림. 같은 key 의 알림은 하나로 (새 것이 덮는다, 패인을 찾았으면 key = "머신 pane_id" #388) */
     @Override public void notify(String title, String body, String key) {
         try {
