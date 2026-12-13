@@ -3,6 +3,7 @@
 #  - 처음 켠 Writer·Calc·Impress 에 안내창 없이 한글이 쳐지고(deck-ime), 고쳐 저장한 것을 다시 열면 남아 있다
 #  - docx·xlsx·pptx 가 LibreOffice 로 열린다
 #  - 지우면 패키지와 파일과 기본 앱이 깔기 전과 같고 문서는 남는다
+# Calc 의 '친 것이 남아 있다' 는 가끔 떨어진다 (12-13 에 열다섯 번 가운데 한 번, 첫 실행이 아니어도): 글자가 LibreOffice 까지 갔는데 그 안에서 버려진다.
 # 네트워크를 쓴다 (약 150 MB). docker 가 있어야 해서 CI 에는 넣지 않았다. 10분쯤, 처음에는 이미지를 만드느라 몇 분 더.
 # usage: tools/rootfs/libreoffice-ext-test.sh   스크린샷과 로그는 끝에 알리는 폴더에
 set -uo pipefail
