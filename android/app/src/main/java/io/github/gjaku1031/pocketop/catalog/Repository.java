@@ -22,6 +22,12 @@ public final class Repository {
         return new Repository(m.group(1), m.group(2));
     }
 
+    /** 사람이 넣은 주소. 브라우저에서 베낀 것의 꼬리(/, .git)와 빠진 https:// 는 봐준다. GitHub 저장소의 주소가 아니면 null */
+    public static Repository typed(String text) {
+        String s = text.trim().replaceFirst("/+$", "").replaceFirst("\\.git$", "");
+        return of(s.replaceFirst("(?i)^(https://)?(www\\.)?github\\.com/", "https://github.com/"));
+    }
+
     /** 이 저장소에서 온 목록 밖 확장의 id 로 맞는지: {@code <소유자>.<이름>} (규격 3.1 "id"). 공식을 사칭하지 못하게 */
     public boolean mayOwn(String id) { return id.startsWith(owner.toLowerCase(Locale.ROOT) + "."); }
 

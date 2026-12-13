@@ -13,6 +13,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.PhoneDeckTiles.Page;
+import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;
@@ -677,10 +678,20 @@ class PhoneDeck implements TileGrid.Listener {
             case RESTORE:
                 if (QuitLater.of(act).command() != null) nowOrLater(r, null, null); else if (free()) act.pickBackup(true);
                 break;
+            case EXTENSION_ADD: askRepository(); break;
             case SKIP: io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).skip.set(!r.on()); break;
             default: break;
         }
         act.recapture();
+    }
+
+    /** 저장소 주소로 확장 추가 (결정 92): 마켓의 커뮤니티 칸에 더하고 거기를 보인다. 까는 것은 거기서 고른 뒤다 */
+    private void askRepository() {
+        moonPage.type(Texts.get(R.string.settings_extension_add), Texts.get(R.string.settings_extension_add_sub), "https://github.com/example/extension", Texts.get(R.string.settings_extension_add_yes),
+                text -> Repository.typed(text) == null ? null : text, text -> {
+                    show(Page.MARKET);
+                    if (!marketPage.add(Repository.typed(text))) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.market_busy));
+                });
     }
 
     private void openTailscale() { if (!AndroidPhoneDeckSources.openTailscale(act)) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.settings_no_browser)); }

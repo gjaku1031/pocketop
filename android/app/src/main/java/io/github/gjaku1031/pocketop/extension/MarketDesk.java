@@ -5,6 +5,7 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.catalog.Catalog;
 import io.github.gjaku1031.pocketop.catalog.ExtensionEntry;
+import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -67,6 +68,8 @@ public final class MarketDesk {
     private final Extensions extensions;
     private final Executor look, work;
     private final LongSupplier now;
+    /** {@link #compare} 의 잠금 */
+    private final Object comparing = new Object();
     private final List<Runnable> watchers = new CopyOnWriteArrayList<>();
     /** 아래는 this 잠금 */
     private Market market;
@@ -119,7 +122,7 @@ public final class MarketDesk {
         look.execute(() -> {
             boolean first;
             synchronized (this) { first = market == null; }
-            if (first) compare(catalog.get().view());
+            if (first) compare();
             // 시계를 뒤로 돌린 폰에서는 마지막 확인이 앞날일 수 있다
             long last = Math.max(catalog.get().view().checkedAt, tried), ago = now.getAsLong() - last;
             if (ago >= PERIOD_MS || ago < 0) refresh();
@@ -127,7 +130,7 @@ public final class MarketDesk {
     }
 
     /** 깔린 것이 바뀌었을 수 있다 */
-    private void look() { look.execute(() -> compare(catalog.get().view())); }
+    private void look() { look.execute(this::compare); }
 
     /** 목록을 새로 받는다. 받는 중이면 아무것도 하지 않는다 */
     public void refresh() {
@@ -139,7 +142,8 @@ public final class MarketDesk {
         look.execute(() -> {
             tried = now.getAsLong();
             try {
-                compare(catalog.get().refresh());
+                catalog.get().refresh();
+                compare();
             } finally {
                 synchronized (this) { refreshing = false; }
                 tell();
@@ -147,12 +151,15 @@ public final class MarketDesk {
         });
     }
 
-    private void compare(Catalog.View view) {
-        try {
-            Market m = extensions.market(view);
-            synchronized (this) { market = m; }
-        } catch (IOException e) {
-            Log.e(Extensions.TAG, "앱에 든 스키마를 읽지 못해 마켓을 보이지 못함", e);
+    /** 두 스레드에서 부른다. 한 번에 하나씩, 그때의 목록으로: 앞서 읽은 목록으로 견준 것이 나중에 온 것을 덮지 않게 */
+    private void compare() {
+        synchronized (comparing) {
+            try {
+                Market m = extensions.market(catalog.get().view());
+                synchronized (this) { market = m; }
+            } catch (IOException e) {
+                Log.e(Extensions.TAG, "앱에 든 스키마를 읽지 못해 마켓을 보이지 못함", e);
+            }
         }
         tell();
     }
@@ -211,6 +218,34 @@ public final class MarketDesk {
                 result(take(left, act == Market.Act.INSTALL ? m.detail(left).choices().stream().map(Market.Choice::id).collect(Collectors.toSet()) : Set.of()));
             }
         });
+    }
+
+    /**
+     * 개발자 옵션에서 넣은 주소의 저장소를 살펴 커뮤니티 칸에 더한다 (결정 92). 깔지는 않는다: 고르고 묻고 까는 길은 다른 확장과 같다.
+     *
+     * @return 다른 일을 시켜 둔 동안이라 하지 않았으면 false
+     */
+    public boolean add(Repository from) { return begin(Market.Act.INSTALL, from.owner + "/" + from.name, 1, () -> result(added(from))); }
+
+    private Extensions.Result added(Repository from) {
+        try {
+            RepositoryLook found = extensions.look(catalog.get(), from, () -> { synchronized (this) { return stopping; } });
+            List<ExtensionEntry> community = catalog.get().add(from, found.entries()).community();
+            List<String> lines = new ArrayList<>();
+            int shown = 0;
+            for (ExtensionEntry e : found.entries()) {
+                boolean in = community.contains(e);   // 공식 목록에 있거나 거기서 내린 id 는 커뮤니티 칸에 나오지 않는다
+                if (in) shown++;
+                lines.add(in ? e.id + " " + e.version : Texts.get(R.string.market_add_hidden, e.id));
+            }
+            lines.addAll(found.notes());
+            return new Extensions.Result(shown > 0, shown > 0 ? Texts.get(R.string.market_add_done, shown) : Texts.get(R.string.market_add_failed, Texts.get(R.string.market_add_unusable)), lines);
+        } catch (BundleArchive.Stopped e) {
+            return new Extensions.Result(false, Texts.get(R.string.market_add_failed, Texts.get(R.string.ext_why_cancelled)), List.of());
+        } catch (IOException e) {
+            Log.w(Extensions.TAG, from + " 을(를) 더하지 못함", e);
+            return new Extensions.Result(false, Texts.get(R.string.market_add_failed, e instanceof BadManifestException ? Fit.BROKEN.get() : FailureText.text(e)), List.of());
+        }
     }
 
     /** 지우기 전에 물을 것을 알아본다. 답은 {@link State#question} 으로 온다 */
@@ -287,9 +322,9 @@ public final class MarketDesk {
     private interface Task { void run() throws IOException, InterruptedException; }
 
     /** 일 하나의 처음과 끝. 끝나면 깔린 것을 다시 견준 다음에 일이 없어진다: 끝났다면서 '설치' 가 그대로 보이지 않게 */
-    private void begin(Market.Act act, String name, int of, Task task) {
+    private boolean begin(Market.Act act, String name, int of, Task task) {
         synchronized (this) {
-            if (job != null) return;
+            if (job != null) return false;
             job = new Job(act, name, 1, of, null);
             stopping = false;
             question = null;
@@ -303,11 +338,12 @@ public final class MarketDesk {
                 Log.w(Extensions.TAG, "마켓이 시킨 일을 하지 못함", e);
                 result(new Extensions.Result(false, Texts.get(R.string.ext_remove_failed, FailureText.text(e)), List.of()));
             } finally {
-                compare(catalog.get().view());
+                compare();
                 synchronized (this) { job = null; }
                 tell();
             }
         });
+        return true;
     }
 
     private void result(Extensions.Result r) {

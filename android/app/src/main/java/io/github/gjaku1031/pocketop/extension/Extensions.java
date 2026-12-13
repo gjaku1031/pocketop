@@ -7,6 +7,7 @@ import androidx.annotation.StringRes;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.catalog.Catalog;
 import io.github.gjaku1031.pocketop.catalog.CatalogFailure;
+import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.Trees;
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -119,7 +121,7 @@ public final class Extensions {
     /** 지금 하는 일의 글 */
     private enum Work {
         INSTALL(R.string.ext_done, R.string.ext_failed), UPDATE(R.string.ext_updated, R.string.ext_update_failed),
-        /** 고장난 확장을 깔려 있는 그 묶음으로 다시 (규격 5.5). 엔진에는 같은 판으로의 업데이트다 */
+        /** 고장난 확장을 깔려 있는 그 묶음으로 다시 (규격 5.5), 또는 태그 없는 저장소의 새 끝 커밋으로. 엔진에는 같은 판으로의 업데이트다 */
         AGAIN(R.string.ext_again_done, R.string.ext_again_failed),
         REMOVE(R.string.ext_removed, R.string.ext_remove_failed);
 
@@ -290,10 +292,11 @@ public final class Extensions {
         if (old != null) {
             work = Work.UPDATE;
             int c = Versions.compare(root.candidate.version(), old.version());
-            if (c == 0 && port.broken(id)) {
+            boolean same = root.digest.equals(old.digest());
+            if (c == 0 && (port.broken(id) || !same && offer.untagged())) {
                 work = Work.AGAIN;
-                // 같은 판 번호로 내용만 바꾼 것은 받지 않는다 (규격 2장)
-                if (!root.digest.equals(old.digest())) return refused(Texts.get(R.string.ext_why_other_bundle, old.version()));
+                // 같은 판 번호로 내용만 바꾼 것은 받지 않는다. 태그 없는 저장소를 사람이 주소로 다시 더한 때만 다르다 (규격 2장)
+                if (!same && !offer.untagged()) return refused(Texts.get(R.string.ext_why_other_bundle, old.version()));
             } else if (c <= 0) return refused(Texts.get(c == 0 ? R.string.ext_why_installed : R.string.ext_why_older, old.version()));
         }
         List<Ready> all = Dependencies.resolve(root.candidate, optional, installed, (other, from) -> {
@@ -437,6 +440,12 @@ public final class Extensions {
 
     /** 이 목록과 지금 깔린 것을 견준 것. 파일을 읽으므로 메인 스레드에서 부르지 않는다 */
     public Market market(Catalog.View view) throws IOException { return new Market(view, port, busy()); }
+
+    /** 개발자 옵션에서 넣은 주소의 저장소에 어떤 확장이 있나 (결정 92). 깔지는 않는다: 깔 때 {@link #install} 이 다시 받아 처음부터 본다 */
+    RepositoryLook look(Catalog from, Repository r, BooleanSupplier stopped) throws IOException {
+        Runnable release = port.awake();
+        try { return RepositoryLook.at(from, r, new File(port.work() + "-look"), stopped); } finally { release.run(); }
+    }
 
     // ================= 제거 =================
     /** 제거하기 전에 사람에게 물을 것. 알 수 없으면 까닭을 {@link ShownFailure} 로 던진다 */

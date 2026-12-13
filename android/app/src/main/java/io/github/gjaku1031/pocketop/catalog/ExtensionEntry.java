@@ -46,7 +46,7 @@ public final class ExtensionEntry {
     public final String commit;
     /** 묶음 해시 (규격 2장) */
     public final String sha256;
-    /** 커뮤니티: 그 커밋을 가리키던 태그. 공식은 null */
+    /** 커뮤니티: 그 커밋을 가리키던 태그. 공식은 null, {@link #untagged} 면 "" */
     public final String tag;
     /** 그 커밋의 extension.json. 고치지 않는다 */
     public final JSONObject manifest;
@@ -88,7 +88,24 @@ public final class ExtensionEntry {
     }
 
     /** @throws JSONException 빠지거나 꼴이 틀림. 글은 로그용이다 */
-    static ExtensionEntry parse(JSONObject o, boolean official) throws JSONException { return new ExtensionEntry(o, official); }
+    static ExtensionEntry parse(JSONObject o, boolean official) throws JSONException {
+        ExtensionEntry e = new ExtensionEntry(o, official);
+        if (e.untagged()) throw new JSONException("tag 가 빔");
+        return e;
+    }
+
+    /**
+     * 개발자 옵션에서 주소로 더한 저장소의 확장 하나 (결정 92). 커뮤니티 목록의 항목과 같은 검사를 지나고, 같은 "확인 안 됨" 이다.
+     *
+     * @throws JSONException 빠지거나 꼴이 틀림. 글은 로그용이다
+     */
+    public static ExtensionEntry added(Repository from, String path, Catalog.Pin pin, String sha256, JSONObject manifest) throws JSONException {
+        return new ExtensionEntry(new JSONObject().put("id", manifest.getString("id")).put("version", manifest.getString("version")).put("repository", from.toString())
+                .put("path", path).put("commit", pin.commit()).put("sha256", sha256).put("tag", pin.tag() == null ? "" : pin.tag()).put("manifest", manifest), false);
+    }
+
+    /** 태그가 없는 저장소의 기본 브랜치 끝이다: 판 번호가 같아도 내용이 바뀌어 있을 수 있다 (규격 2장). 주소로 더한 것에만 있다 */
+    public boolean untagged() { return !official && tag.isEmpty(); }
 
     private static String match(Pattern form, String value, String what) throws JSONException {
         if (!form.matcher(value).matches()) throw new JSONException(what + " 의 꼴이 아님");

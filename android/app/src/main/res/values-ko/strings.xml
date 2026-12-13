@@ -956,6 +956,9 @@
     <string name="settings_licenses">라이선스와 고지</string>
     <string name="settings_developer">개발자 옵션</string>
     <string name="settings_developer_sub">고치고 시험할 때 쓰는 기능을 열어요. 켜 둔 동안 adb 로 붙은 컴퓨터와 이 폰의 다른 앱이 Pocketop 을 움직일 수 있어요. 켤 때 본인 확인을 해요</string>
+    <string name="settings_extension_add">저장소 주소로 확장 추가</string>
+    <string name="settings_extension_add_sub">GitHub 저장소의 확장을 마켓의 커뮤니티 칸에 더해요. Pocketop 이 살펴보지 않은 확장이고, 앱이 다시 뜨면 칸에서 빠져요</string>
+    <string name="settings_extension_add_yes">찾아보기</string>
     <string name="settings_skip">생체 확인 건너뛰기</string>
     <string name="settings_skip_sub">시험용 빌드만. 앱이 다시 뜨면 꺼져요</string>
     <string name="settings_wireless_use_on">데스크탑의 프로그램이 저절로 꺼지지 않게 하고, 모니터를 고주사율과 기준 화면으로 쓰는 데 필요해요. 폰을 다시 켜면 꺼지는 무선 디버깅도 Pocketop 이 다시 켜요.</string>
@@ -1048,6 +1051,7 @@
     <string name="catalog_signature">새 확장 목록이 Pocketop 이 서명한 것이 아니라 쓰지 않았어요</string>
     <string name="catalog_rolled_back">받은 확장 목록이 마지막 것보다 옛것이라 쓰지 않았어요</string>
     <string name="catalog_format">이 판의 Pocketop 은 확장 목록을 읽지 못해요. Pocketop 을 업데이트해 주세요</string>
+    <string name="catalog_no_repository">저장소를 찾지 못했어요. 주소를 확인해 주세요. 비공개 저장소는 쓸 수 없어요</string>
     <string name="catalog_gone">이 확장을 저장소에서 더는 받을 수 없어요</string>
     <string name="catalog_mismatch">받은 확장이 목록의 것과 달라서 버렸어요</string>
 
@@ -1638,6 +1642,15 @@
     <string name="market_stage_installing">설치하는 중</string>
     <string name="market_stage_updating">업데이트하는 중</string>
     <string name="market_stage_removing">제거하는 중</string>
+    <string name="market_add_done">저장소의 확장 %1$d개를 커뮤니티 칸에 더했어요</string>
+    <string name="market_add_failed">저장소의 확장을 더하지 못했어요: %1$s</string>
+    <string name="market_add_none">세 단계 안의 폴더에 extension.json 이 없어요</string>
+    <string name="market_add_unusable">쓸 수 있는 확장이 없어요</string>
+    <string name="market_add_big">저장소가 너무 커요 (%1$d MB 까지)</string>
+    <string name="market_add_owner">%1$s: id 가 %2$s. 으로 시작해야 해요</string>
+    <string name="market_add_bad">%1$s: 확장 규격에 맞지 않아요</string>
+    <string name="market_add_hidden">%1$s: 공식 목록에 있거나 거기서 내려간 확장이라 더하지 않았어요</string>
+    <string name="market_untagged">태그가 없어서 기본 브랜치의 마지막 커밋이에요 (%1$s)</string>
     <string name="market_list_changed">목록이 그새 바뀌어 %1$s 을(를) 설치하지 않았어요. 다시 골라 주세요</string>
     <string name="market_remove_title">%1$s 을(를) 제거할까요?</string>
     <string name="market_swap_title">%1$s 을(를) 제거하고 %2$s 을(를) 설치할까요?</string>

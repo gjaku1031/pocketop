@@ -956,6 +956,9 @@
     <string name="settings_licenses">Licenses and notices</string>
     <string name="settings_developer">Developer options</string>
     <string name="settings_developer_sub">Opens features for fixing and testing. While this is on, a computer connected with adb and other apps on this phone can control Pocketop. Turning it on asks you to confirm it is you</string>
+    <string name="settings_extension_add">Add an extension by repository address</string>
+    <string name="settings_extension_add_sub">Adds the extensions in a GitHub repository to the market\'s Community tab. Pocketop has not reviewed them, and they leave the tab when the app restarts</string>
+    <string name="settings_extension_add_yes">Look</string>
     <string name="settings_skip">Skip the fingerprint check</string>
     <string name="settings_skip_sub">Test builds only. Turns off when the app restarts</string>
     <string name="settings_wireless_use_on">Needed for the Ubuntu desktop to run without programs being closed, for high refresh rates, and to make the monitor the reference display. Pocketop turns wireless debugging back on after the phone restarts.</string>
@@ -1048,6 +1051,7 @@
     <string name="catalog_signature">The new extension list isn’t signed by Pocketop, so it wasn’t used</string>
     <string name="catalog_rolled_back">The extension list received is older than the last one, so it wasn’t used</string>
     <string name="catalog_format">This version of Pocketop can’t read the extension list. Update Pocketop</string>
+    <string name="catalog_no_repository">The repository was not found. Check the address. Private repositories can’t be used</string>
     <string name="catalog_gone">This extension can no longer be downloaded from its repository</string>
     <string name="catalog_mismatch">The downloaded extension differs from the one in the list, so it was discarded</string>
 
@@ -1638,6 +1642,15 @@
     <string name="market_stage_installing">installing</string>
     <string name="market_stage_updating">updating</string>
     <string name="market_stage_removing">removing</string>
+    <string name="market_add_done">Added to the Community tab from the repository: %1$d</string>
+    <string name="market_add_failed">Could not add extensions from the repository: %1$s</string>
+    <string name="market_add_none">there is no extension.json within three folder levels</string>
+    <string name="market_add_unusable">it has no extension that can be used</string>
+    <string name="market_add_big">the repository is too big (up to %1$d MB)</string>
+    <string name="market_add_owner">%1$s: the id must start with %2$s.</string>
+    <string name="market_add_bad">%1$s: does not follow the extension spec</string>
+    <string name="market_add_hidden">%1$s: not added because it is in the official list or was taken down from it</string>
+    <string name="market_untagged">No version tag, so this is the last commit of the default branch (%1$s)</string>
     <string name="market_list_changed">The list changed in the meantime, so %1$s was not installed. Pick it again</string>
     <string name="market_remove_title">Remove %1$s?</string>
     <string name="market_swap_title">Remove %1$s and install %2$s?</string>

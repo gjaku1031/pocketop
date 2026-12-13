@@ -98,6 +98,29 @@ class GitHubCatalogTest {
 
     @Test void 없는_파일은_null_이다() throws IOException { assertNull(github().file(SHA, "extensions/community.json")); }
 
+    /** 태그는 이름 차례로 와서 높은 판이 뒷장에 있을 수 있다 */
+    @Test void 태그는_끝_장까지_토큰_없이_읽는다() throws IOException {
+        String path = "/repos/alice/note/tags?per_page=100&page=";
+        body = "[" + String.join(",", Collections.nCopies(100, "{\"name\": \"v1.0.0\", \"commit\": {\"sha\": \"" + SHA + "\"}}")) + "]";
+        answers.put(path + 1, "200 OK");
+        fails(CatalogFailure.Reason.NO_REPOSITORY, () -> github().tags(OTHER));
+        assertEquals(List.of(path + "1 -", path + "2 -"), requests);
+        body = "[{\"name\": \"v1.0.0\", \"commit\": {\"sha\": \"" + SHA + "\"}}]";
+        assertEquals(Map.of("v1.0.0", SHA), github().tags(OTHER));
+        assertEquals(3, requests.size(), "덜 찬 장이 끝이다");
+        body = "{}";
+        fails(CatalogFailure.Reason.SERVER, () -> github().tags(OTHER));
+    }
+
+    @Test void 기본_브랜치의_끝을_묻는다() throws IOException {
+        fails(CatalogFailure.Reason.NO_REPOSITORY, () -> github().tip(OTHER));
+        answers.put("/repos/alice/note/commits/HEAD", "409 Conflict");
+        fails(CatalogFailure.Reason.NO_REPOSITORY, () -> github().tip(OTHER));
+        body = SHA + "\n";
+        answers.put("/repos/alice/note/commits/HEAD", "200 OK");
+        assertEquals(SHA, github().tip(OTHER));
+    }
+
     @Test void 응답마다_까닭을_나눈다() {
         String head = "/repos/example/pocketop/commits/ext-index", tar = "/repos/alice/note/tarball/" + SHA;
         Map<String, CatalogFailure.Reason> want = new HashMap<>();

@@ -24,6 +24,8 @@ public final class CatalogFailure extends ShownFailure {
         FORMAT(R.string.catalog_format),
         /** 목록이 가리키는 커밋을 받을 수 없다 */
         GONE(R.string.catalog_gone),
+        /** 사람이 넣은 주소에 볼 수 있는 저장소가 없다 */
+        NO_REPOSITORY(R.string.catalog_no_repository),
         /** 받은 묶음이 목록의 그것이 아니다: 해시나, 해시는 맞아도 id·판이 다르다 */
         MISMATCH(R.string.catalog_mismatch);
 

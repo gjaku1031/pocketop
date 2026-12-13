@@ -43,5 +43,6 @@
 | [0046](0046-extension-update-commit-and-services.md) | 확장의 업데이트와 서비스: "됐다" 는 파일 하나로, 띄울 것은 기록에서 | 채택 |
 | [0047](0047-problem-report-allowlist-and-preview.md) | 문제 보고: 적힌 것만 담고, 가리고, 보인 그대로 | 채택 |
 | [0048](0048-extension-asks-caller-from-process.md) | 확장의 부탁과 MCP 소켓: 누가 불렀는지는 프로세스의 조상에서 | 채택 |
+| [0053](0053-market-compares-desk-orders.md) | 마켓: 견준 한 장, 시킨 일은 하나, 깔 때는 지금 목록에서 다시 | 채택 |
 
 새 ADR 은 빈 번호 가운데 가장 큰 것 다음을 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.

@@ -3,7 +3,9 @@
  * 깔린 확장의 저절로 도는 프로그램을 띄우고 지켜보고 내린다 (#36, ADR-0046).
  * 우분투 안에서 깔고 올리고 지우는 일은 엔진({@code /usr/local/lib/deck/ext_engine.py})이 한다.
  * <ul>
- * <li>{@link io.github.gjaku1031.pocketop.extension.Extensions}: 깔고 올리고 지우는 차례. 밖에서 부르는 것은 이것과 {@code Services} 둘이다. 폰의 것은 {@link io.github.gjaku1031.pocketop.extension.AndroidExtensionPort}.</li>
+ * <li>{@link io.github.gjaku1031.pocketop.extension.Extensions}: 깔고 올리고 지우는 차례. 화면은 {@code MarketDesk} 를 거쳐 부른다. 폰의 것은 {@link io.github.gjaku1031.pocketop.extension.AndroidExtensionPort}.</li>
+ * <li>{@link io.github.gjaku1031.pocketop.extension.MarketDesk}: 마켓과 설치 가이드가 시킨 일 (#38, ADR-0053). 무엇을 보이고 무엇을 할 수 있는지는 {@link io.github.gjaku1031.pocketop.extension.Market}.</li>
+ * <li>{@code RepositoryLook}: 개발자 옵션에서 넣은 주소의 저장소에서 확장을 찾아 커뮤니티 목록의 항목과 같은 꼴로 만든다.</li>
  * <li>{@link io.github.gjaku1031.pocketop.extension.CatalogOffers} → {@link io.github.gjaku1031.pocketop.extension.Offer}: 목록(catalog)에서 고른 것과 그 의존. 받은 것의 해시가 목록과 같을 때만 출처를 준다.</li>
  * <li>{@link io.github.gjaku1031.pocketop.extension.BundleArchive} → {@link io.github.gjaku1031.pocketop.extension.Bundle}: 묶음을 풀고 검사하고 해시를 낸다. 묶음을 푸는 곳은 여기뿐이다.</li>
  * <li>{@link io.github.gjaku1031.pocketop.extension.ManifestReader}: {@link io.github.gjaku1031.pocketop.extension.StrictJson}

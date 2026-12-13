@@ -53,6 +53,9 @@ final class Offer {
         return new Received(bundle, digest, Origin.of(listed));
     }
 
+    /** 태그 없는 저장소의 끝 커밋이라, 판 번호가 같아도 깔린 것과 내용이 다를 수 있다 ({@link ExtensionEntry#untagged}) */
+    boolean untagged() { return listed != null && listed.untagged(); }
+
     /** 해시는 맞아도 목록이 말한 것과 다른 확장이거나 다른 판이면 던진다: 사람은 목록의 이름과 판을 보고 골랐다 */
     void confirm(ManifestReader.Head head) throws IOException { if (listed != null) listed.confirmManifest(head.id(), head.version()); }
 }

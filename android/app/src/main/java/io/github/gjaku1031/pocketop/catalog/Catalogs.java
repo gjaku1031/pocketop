@@ -35,6 +35,8 @@ public final class Catalogs {
             private GitHubCatalog now() { return new GitHubCatalog(GitHubHttp.API, home, SavedToken.read(app)); }
             @Override public String head() throws IOException { return now().head(); }
             @Override public byte[] file(String commit, String name) throws IOException { return now().file(commit, name); }
+            @Override public java.util.Map<String, String> tags(Repository r) throws IOException { return now().tags(r); }
+            @Override public String tip(Repository r) throws IOException { return now().tip(r); }
             @Override public InputStream archive(Repository r, String commit) throws IOException { return now().archive(r, commit); }
         };
     }

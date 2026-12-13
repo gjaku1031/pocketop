@@ -52,7 +52,7 @@ public final class Market {
         /** 함께 쓸 수 없는 깔린 확장을 지우고 깐다 (규격 3.4) */
         SWAP,
         UPDATE,
-        /** 고장난 것을 깔려 있는 그 묶음으로 다시 (규격 5.5) */
+        /** 고장난 것을 깔려 있는 그 묶음으로 다시 (규격 5.5). 태그 없는 저장소의 것이면 새 끝 커밋으로 (규격 2장) */
         AGAIN,
         REMOVE
     }
@@ -206,13 +206,16 @@ public final class Market {
         boolean half = !r.installed() && !busy, broken = half || port.broken(r.id());
         // 이름이 바뀐 것(next 의 id 가 다름)은 아직 잇지 못한다: 엔진에는 다른 확장이라 올리지 않고 하나 더 깐다
         boolean higher = standing.kind == Catalog.Standing.Kind.UPDATE && standing.next.id.equals(r.id()) && !half;
-        Read next = higher ? read(standing.next) : null;
-        boolean update = higher && next.why == null;
+        boolean same = !half && !higher && e != null && e.version.toString().equals(r.version()), asIs = same && e.sha256.equals(r.digest());
+        // 태그 없는 저장소를 주소로 다시 더했다: 판 번호가 같아도 그때의 끝 커밋으로 바꾼다 (규격 2장)
+        boolean moved = same && !asIs && e.untagged();
+        Read next = higher ? read(standing.next) : moved ? read(e) : null;
+        boolean fits = next != null && next.why == null, update = higher && fits;
         if (update) acts.add(0, Act.UPDATE);
-        else if (broken && !half && e != null && e.version.toString().equals(r.version()) && e.sha256.equals(r.digest())) acts.add(0, Act.AGAIN);
+        else if (moved && fits || broken && asIs) acts.add(0, Act.AGAIN);
         String why = half ? Texts.get(R.string.ext_undo_later) : broken ? Texts.get(R.string.market_broken) : now.why != null ? now.why : higher && !update ? Texts.get(R.string.market_update_waits, next.why) : null;
         Mark mark = broken ? Mark.BROKEN : now.why != null ? Mark.RESTING : update ? Mark.UPDATE : Mark.INSTALLED;
-        return new Item(r.id(), update ? next : now, official, r, mark, why, acts, update ? standing.next : e, List.of());
+        return new Item(r.id(), fits ? next : now, official, r, mark, why, acts, update ? standing.next : e, List.of());
     }
 
     /** 깔린 것과 목록의 사이. 파일로 넣은 것은 어느 목록의 것도 아니다 */
@@ -289,6 +292,7 @@ public final class Market {
         facts.add(i.installed == null ? Texts.get(R.string.market_version, i.version())
                 : i.installed.equals(i.version()) ? Texts.get(R.string.market_version_installed, i.installed) : Texts.get(R.string.market_version_update, i.installed, i.version()));
         if (i.entry != null) facts.add(Texts.get(i.official ? R.string.market_source_official : R.string.market_source, UntrustedText.word(i.entry.repository.toString())));
+        if (i.entry != null && i.entry.untagged()) facts.add(Texts.get(R.string.market_untagged, i.entry.commit.substring(0, 7)));
         if (m == null) return new Detail(i, warning, facts, "", List.of(), List.of());
         facts.add(Texts.get(R.string.market_license, UntrustedText.name((String) m.json().get("license"), "—")));
         if (!m.ubuntu().equals("none")) facts.add(Texts.get(m.ubuntu().equals("desktop") ? R.string.market_needs_desktop : R.string.market_needs_ubuntu));

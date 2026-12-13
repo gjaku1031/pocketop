@@ -14,6 +14,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.zip.GZIPInputStream;
 
@@ -70,6 +73,25 @@ final class BundleArchive {
         if (files == 0) throw new BadManifestException("bundle", "압축 파일의 맨 위 폴더 아래에 묶음 폴더가 없음: '" + path + "'");
         return Bundle.open(into);
     }
+
+    /** 묶음 폴더들: 맨 위("")나 세 단계 안에서 extension.json 이 있는 곳. 묶음 안에 든 것은 보지 않는다 (규격 2장. tools/ci/ext-index.py 의 bundles 와 같은 답을 낸다) */
+    static List<String> folders(InputStream gz, BooleanSupplier stopped) throws IOException {
+        TarReader tar = new TarReader(new Watched(new GZIPInputStream(new BufferedInputStream(gz)), stopped, MAX_ARCHIVE));
+        List<String> found = new ArrayList<>();
+        for (TarReader.Entry e; (e = tar.next()) != null; ) {
+            int top = e.name.indexOf('/');
+            String name = e.name.substring(top + 1);
+            if (top < 0 || !e.isFile() || !("/" + name).endsWith("/" + Bundle.MANIFEST)) continue;
+            String folder = name.substring(0, Math.max(0, name.length() - Bundle.MANIFEST.length() - 1));
+            if (depth(folder) <= 3) found.add(folder);
+        }
+        found.sort(Comparator.comparingInt(BundleArchive::depth).thenComparing(Comparator.naturalOrder()));
+        List<String> out = new ArrayList<>();
+        for (String f : found) if (out.stream().noneMatch(o -> o.isEmpty() || f.equals(o) || f.startsWith(o + "/"))) out.add(f);
+        return out;
+    }
+
+    private static int depth(String folder) { return folder.isEmpty() ? 0 : folder.split("/", -1).length; }
 
     /** 푼 양을 세고, 그만뒀는지 묻는다. 항목 사이에서만 보면 큰 파일을 건너뛰거나 끝없는 헤더를 읽는 동안 멈추지 못한다 */
     private static final class Watched extends FilterInputStream {

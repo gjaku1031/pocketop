@@ -9,6 +9,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.extension.Extensions;
 import io.github.gjaku1031.pocketop.extension.Market;
 import io.github.gjaku1031.pocketop.extension.MarketDesk;
@@ -90,6 +91,14 @@ final class MarketPage {
         dropped.clear();
         desk.opened();
         show(desk.state());   // 받는 중에 다시 열면 상태가 그대로라 아무도 그리지 않는다: 앞에 고른 확장이 남아 보인다
+    }
+
+    /** 연 다음에: 개발자 옵션에서 넣은 주소의 저장소를 커뮤니티 칸에 더하고 그 칸을 보인다 (결정 92). 다른 일을 하는 중이라 못 하면 false */
+    boolean add(Repository from) {
+        tab = Market.Tab.COMMUNITY;
+        boolean begun = desk.add(from);
+        show(desk.state());
+        return begun;
     }
 
     /** 이것으로 그린다 */

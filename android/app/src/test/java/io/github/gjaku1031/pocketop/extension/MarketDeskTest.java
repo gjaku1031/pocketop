@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.catalog.Catalog;
+import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.catalog.TestCatalog;
 import io.github.gjaku1031.pocketop.extension.Market.Act;
 import io.github.gjaku1031.pocketop.extension.Market.Tab;
+import io.github.gjaku1031.pocketop.guest.TarBuilder;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.TestNotices;
 import io.github.gjaku1031.pocketop.notice.UnlockSkip;
@@ -110,6 +112,84 @@ class MarketDeskTest {
         assertEquals(Market.Mark.INSTALLED, item(desk.state().market(), Tab.OFFICIAL, "ssh").mark, "끝났을 때는 이미 다시 견준 뒤다");
         desk.opened();
         assertEquals(List.of(), desk.state().results(), "다시 열면 지난 결과는 치운다");
+    }
+
+    private static final Repository ALICE = Repository.of("https://github.com/alice/tools");
+
+    /** 개발자 옵션의 주소 추가 (결정 92): 더하기는 보이게만 하고, 깔 때는 빨간 "확인 안 됨" 으로 묻는 보통 길을 지난다 */
+    @Test void 주소로_더한_것도_확인_안_됨으로_묻고_깐다() throws Exception {
+        repositories.put("tools", FakeExtensionPort.archive(ext("alice.note", "1.0.0")));
+        open();
+        shown();
+        assertTrue(desk.add(ALICE));
+        assertEquals(List.of(new Extensions.Result(true, "저장소의 확장 1개를 커뮤니티 칸에 더했어요", List.of("alice.note 1.0.0"))), done());
+        assertEquals(List.of(), port.commands(), "더하는 것은 우분투를 건드리지 않는다");
+        Market m = desk.state().market();
+        Market.Item i = item(m, Tab.COMMUNITY, "alice.note");
+        assertFalse(i.official);
+        assertEquals(List.of(Act.INSTALL), i.acts);
+        assertTrue(m.detail(i).facts().contains("태그가 없어서 기본 브랜치의 마지막 커밋이에요 (fffffff)"));
+
+        desk.install(i, Set.of());
+        assertTrue(TestNotices.first(notices).request().list().warning().contains("alice"));
+        assertFalse(port.commands().contains("install"));
+        allow();
+        assertTrue(done().get(0).done());
+        assertTrue(port.calls.stream().anyMatch(c -> c.get(0).equals("install") && c.contains("https://github.com/alice/tools")));
+    }
+
+    /** 규격 2장: 태그 없는 저장소는 판 번호를 올리지 않고 고친 것도 사람이 다시 더하면 받는다. 태그가 있으면 아니다 */
+    @Test void 태그_없는_저장소를_다시_더하면_같은_판도_바꿀_수_있다() throws Exception {
+        Map<String, Object> changed = ext("alice.note", "1.0.0");
+        changed.put("license", "Apache-2.0");
+        repositories.put("tools", FakeExtensionPort.archive(changed));
+        open();
+        port.installed(ext("alice.note", "1.0.0"), ALICE.toString());
+        shown();
+        desk.add(ALICE);
+        done();
+        Market.Item i = item(desk.state().market(), Tab.INSTALLED, "alice.note");
+        assertEquals(List.of(Act.AGAIN, Act.REMOVE), i.acts);
+        assertTrue(desk.state().market().detail(i).facts().contains("라이선스: \u2068Apache-2.0\u2069"), "바꿀 것을 보인다");
+        desk.install(i, Set.of());
+        allow();
+        assertEquals("확장 \u2068alice.note\u2069 을(를) 다시 설치했어요", done().get(0).title());
+
+        list.tags.put("v1.0.0", "a".repeat(40));
+        desk.add(ALICE);
+        done();
+        assertEquals(List.of(Act.REMOVE), item(desk.state().market(), Tab.INSTALLED, "alice.note").acts);
+    }
+
+    @Test void 주소로_더한_뒤에_저장소가_바뀌면_깔지_않는다() throws Exception {
+        repositories.put("tools", FakeExtensionPort.archive(ext("alice.note", "1.0.0")));
+        open();
+        shown();
+        desk.add(ALICE);
+        done();
+        repositories.put("tools", FakeExtensionPort.archive(ext("alice.note", "1.0.1")));
+        desk.install(item(desk.state().market(), Tab.COMMUNITY, "alice.note"), Set.of());
+        assertTrue(done().get(0).title().contains("목록의 것과 달라서"));
+        assertEquals(List.of(), port.commands());
+    }
+
+    @Test void 못_더한_까닭을_말한다() throws Exception {
+        official(ext("alice.star", "1.0.0"));
+        repositories.put("tools", FakeExtensionPort.archive(new TarBuilder().file("top/README.md", 0644, "x")));
+        open();
+        shown();
+        desk.add(ALICE);
+        assertEquals("저장소의 확장을 더하지 못했어요: 세 단계 안의 폴더에 extension.json 이 없어요", done().get(0).title());
+        repositories.put("tools", FakeExtensionPort.archive(ext("alice.star", "2.0.0")));
+        desk.add(ALICE);
+        assertEquals(List.of(new Extensions.Result(false, "저장소의 확장을 더하지 못했어요: 쓸 수 있는 확장이 없어요", List.of("alice.star: 공식 목록에 있거나 거기서 내려간 확장이라 더하지 않았어요"))), done());
+        repositories.put("tools", () -> { throw new java.io.IOException("끊김"); });
+        desk.add(ALICE);
+        assertFalse(done().get(0).done());
+        repositories.put("tools", () -> { desk.cancel(); return FakeExtensionPort.archive(ext("alice.note", "1.0.0")).open(); });
+        desk.add(ALICE);
+        assertEquals("저장소의 확장을 더하지 못했어요: 그만뒀어요", done().get(0).title());
+        assertEquals(List.of(), desk.state().market().items(Tab.COMMUNITY));
     }
 
     @Test void 모두_업데이트는_하나가_안_돼도_나머지를_한다() throws Exception {

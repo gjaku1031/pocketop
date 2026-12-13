@@ -16,6 +16,9 @@ public final class TestCatalog {
     private final TestSigner ci;
     private final List<JSONObject> official = new ArrayList<>(), community = new ArrayList<>(), removed = new ArrayList<>();
 
+    /** 목록 밖 저장소의 태그 → 커밋 */
+    public final Map<String, String> tags = new java.util.HashMap<>();
+
     public TestCatalog() { this(new TestSigner(1)); }
     TestCatalog(TestSigner ci) { this.ci = ci; }
 
@@ -81,6 +84,8 @@ public final class TestCatalog {
                     return name.equals(Catalog.INDEX) ? index : name.equals(Catalog.SIGNATURE) ? ci.index(index, at) : list(community);
                 } catch (JSONException e) { throw new IllegalStateException(e); }
             }
+            @Override public Map<String, String> tags(Repository r) { return tags; }
+            @Override public String tip(Repository r) { return "f".repeat(40); }
             @Override public InputStream archive(Repository r, String commit) throws java.io.IOException { return archives.open(r); }
         };
     }

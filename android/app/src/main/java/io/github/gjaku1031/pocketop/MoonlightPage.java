@@ -439,11 +439,11 @@ final class MoonlightPage {
     }
 
     /**
-     * 글 한 줄을 받는 창. 쓸 수 없는 글이면 창을 닫지 않고 칸에 알린다.
+     * 글 한 줄을 받는 창 (설정의 확장 주소도 쓴다). 쓸 수 없는 글이면 창을 닫지 않고 칸에 알린다.
      * @param text 설명 (없으면 null)
      * @param read 넣은 글을 쓸 값으로, 쓸 수 없으면 null
      */
-    private void type(String title, String text, String hint, String yes, java.util.function.UnaryOperator<String> read, java.util.function.Consumer<String> done) {
+    void type(String title, String text, String hint, String yes, java.util.function.UnaryOperator<String> read, java.util.function.Consumer<String> done) {
         LinearLayout box = new LinearLayout(act);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(24), dp(6), dp(24), dp(6));

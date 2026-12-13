@@ -3,12 +3,17 @@ package io.github.gjaku1031.pocketop.catalog;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.update.GitHubHttp;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+
 import java.io.ByteArrayOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * {@link CatalogSource} 의 운영 adapter: GitHub REST.
@@ -19,6 +24,8 @@ final class GitHubCatalog implements CatalogSource {
     static final String BRANCH = "ext-index";
     /** 목록 파일 하나의 상한. manifest 가 함께 들어 확장 하나에 수십 KB 일 수 있다 */
     private static final int MAX_FILE = 16 << 20;
+    /** 판이 아닌 태그가 섞여, 가장 높은 판이 첫 장에 있다는 보장이 없다 (F-140). 천 개까지 본다 */
+    private static final int PAGE = 100, TAG_PAGES = 10;
 
     private final String api;
     private final Repository home;
@@ -54,6 +61,40 @@ final class GitHubCatalog implements CatalogSource {
             int code = c.getResponseCode();
             if (code == 404) return null;
             check(c, code, true);
+            return readAll(c.getInputStream(), MAX_FILE);
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    @Override public Map<String, String> tags(Repository repository) throws IOException {
+        Map<String, String> out = new HashMap<>();
+        for (int page = 1; page <= TAG_PAGES; page++) {
+            JSONArray tags;
+            try {
+                tags = new JSONArray(new String(ask(repository, "/tags?per_page=" + PAGE + "&page=" + page, "application/vnd.github+json"), StandardCharsets.UTF_8));
+                for (int i = 0; i < tags.length(); i++) out.put(tags.getJSONObject(i).getString("name"), tags.getJSONObject(i).getJSONObject("commit").getString("sha"));
+            } catch (JSONException e) {
+                throw new CatalogFailure(CatalogFailure.Reason.SERVER, "태그 목록이 아닌 답", e);
+            }
+            if (tags.length() < PAGE) break;
+        }
+        return out;
+    }
+
+    @Override public String tip(Repository repository) throws IOException {
+        return new String(ask(repository, "/commits/HEAD", "application/vnd.github.sha"), StandardCharsets.US_ASCII).trim();
+    }
+
+    /** 사람이 넣은 주소의 저장소에 묻는다. 이름이 바뀐 저장소면 GitHub 이 새 자리로 넘겨준다 */
+    private byte[] ask(Repository repository, String what, String accept) throws IOException {
+        boolean mine = repository.equals(home);
+        HttpURLConnection c = follow(mine ? own : others, repo(repository) + what, accept);
+        try {
+            int code = c.getResponseCode();
+            // 409 는 커밋이 하나도 없는 저장소다
+            if (code == 404 || code == 409) throw new CatalogFailure(CatalogFailure.Reason.NO_REPOSITORY, repository + what + " (" + code + ")");
+            check(c, code, mine);
             return readAll(c.getInputStream(), MAX_FILE);
         } finally {
             c.disconnect();

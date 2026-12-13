@@ -75,6 +75,9 @@ class SettingsPageTest {
         assertEquals(null, row("skip", values(Map.of(), true, false)));
         assertEquals(null, row("skip", values(Map.of(DeckSettings.DEVELOPER, true), false, false)));
         Row r = row("skip", values(Map.of(DeckSettings.DEVELOPER, true), true, true));
+        // 확장을 저장소 주소로 더하는 것은 정식판에도 있지만 개발자 옵션 안에만 (결정 92)
+        assertEquals(null, row("extension_add", values(Map.of(), true, false)));
+        assertEquals(SettingsPage.Press.What.EXTENSION_ADD, SettingsPage.press(row("extension_add", values(Map.of(DeckSettings.DEVELOPER, true), false, false))).what());
         assertTrue(r.on());
         assertEquals(SettingsPage.Press.What.SKIP, SettingsPage.press(r).what());
     }
