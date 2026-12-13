@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.notice;
 
+import android.view.KeyEvent;
+
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -58,6 +60,34 @@ final class ModalRule {
      * 창이 뜬 줄 모르고 이어 친 글의 Enter 가 답이 되지 않게
      */
     void typed(long at) { since = Math.max(since, at); }
+
+    /** 비밀값 창에 온 키로 할 일: 버림, 안드로이드에 그대로, 입력칸에 포커스를 준 뒤 그대로, 넣은 글을 건넴 */
+    enum SecretKey { DROP, PASS, TO_FIELD, ENTER }
+
+    /** 비밀값 창에서 포커스가 있는 곳 */
+    enum SecretFocus { FIELD, BUTTON, NONE }
+
+    /**
+     * 비밀값 창에 온 물리 키보드의 키 (pocketop #155). 글은 포커스가 어디 있든 입력칸으로 가고, Enter 는 '입력' 이다 (빈 칸이면 부른 쪽이 아무 일도 하지 않는다).
+     * Tab 으로 고른 버튼 위의 Enter 는 그 버튼의 것이다.
+     * <p>
+     * 창이 바뀐 직후에 온 키는 버리고, 그 키부터 다시 {@link #GUARD_MS} 를 센다 ({@link #typed}): 터미널에 글을 치던 중에 창이 뜨면
+     * 손을 멈출 때까지의 글과 Enter 가 비밀값으로 나가지 않는다. Enter 는 뗄 때 받는다: 누를 때 받으면 창이 닫힌 뒤의 뗌이 뒤의 창으로 간다
+     *
+     * @param system 안드로이드의 키 (뒤로, 볼륨 등. {@link KeyEvent#isSystem})
+     * @param glyph  글자를 내는 키 (띄어쓰기는 아니다)
+     */
+    SecretKey secretKey(int code, int action, boolean canceled, boolean system, boolean glyph, SecretFocus focus, long downAt, long at) {
+        if (!takes(downAt)) {
+            if (action == KeyEvent.ACTION_DOWN && !system) typed(at);
+            return SecretKey.DROP;
+        }
+        if (system) return SecretKey.PASS;
+        boolean enter = code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        if (focus == SecretFocus.BUTTON) return glyph ? SecretKey.TO_FIELD : SecretKey.PASS;
+        if (enter) return action == KeyEvent.ACTION_UP && !canceled ? SecretKey.ENTER : SecretKey.DROP;
+        return focus == SecretFocus.NONE ? SecretKey.TO_FIELD : SecretKey.PASS;
+    }
 
     /** 목록을 더 보아야 한다: 허용을 받지 않는다 */
     boolean unread() { return unread; }

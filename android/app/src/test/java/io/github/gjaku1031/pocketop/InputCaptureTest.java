@@ -367,6 +367,21 @@ class InputCaptureTest {
         assertEquals(List.of("pointer", "release", "want " + (KEYBOARD | MOUSE)), log);
     }
 
+    @Test void 폰의_비밀값_창이_떠_있는_동안_셸_길은_키보드를_쥐지_않는다() {
+        shellOn();
+        relayHolds();
+        log.clear();
+        capture.phoneSecret(true);
+        assertEquals(List.of("lift " + (KEYBOARD | MOUSE), "want 0"), log, "쥔 채 두면 친 비밀값이 모니터 앱으로 간다");
+        log.clear();
+        capture.toggleMouse(InputCapture.Cause.TILE);
+        capture.toggleMouse(InputCapture.Cause.TILE);
+        assertFalse(log.stream().anyMatch(l -> l.startsWith("want ") && !l.equals("want 0")), "창이 떠 있는 동안 잡기를 바꿔도 쥐지 않는다");
+        log.clear();
+        capture.phoneSecret(false);
+        assertEquals(List.of("want " + (KEYBOARD | MOUSE)), log, "닫히면 잡기는 그대로라 다시 쥔다");
+    }
+
     @Test void 상주가_단축키로_놓았다고_알리면_데스크탑은_키보드만_놓고_계속_지켜보게_한다() {
         shellOn();
         relayHolds();

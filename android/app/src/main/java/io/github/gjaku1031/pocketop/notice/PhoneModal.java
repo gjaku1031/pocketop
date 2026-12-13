@@ -12,8 +12,10 @@ import android.text.Editable;
 import android.text.InputType;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
@@ -30,6 +32,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
 
 import java.util.Arrays;
+import java.util.function.Consumer;
 
 /**
  * 폰 모달: 기다리는 요청을 폰 화면 가운데에 하나씩 띄운다. 폰 덱이 보이는 동안만 ({@link #start}·{@link #stop}). 메인 스레드.
@@ -52,11 +55,14 @@ public final class PhoneModal {
     private boolean started;
     private Dialog dialog;
     private EditText input;
+    /** 비밀값 창이 떴다(true)·닫혔다: 키와 마우스를 다른 길로 잡은 쪽이 놓게 */
+    private final Consumer<Boolean> secretUp;
     /** 건너뛰기가 켜졌다는 줄 (허용 요청에만) */
     private TextView skipView;
 
-    public PhoneModal(Activity act, AndroidNotices n) {
+    public PhoneModal(Activity act, AndroidNotices n, Consumer<Boolean> secretUp) {
         this.act = act;
+        this.secretUp = secretUp;
         this.notices = n.notices;
         this.skip = n.skip;
         this.unlock = new AndroidUnlock(act, skip);
@@ -113,13 +119,11 @@ public final class PhoneModal {
 
     private void show() {
         DeckRequest r = rule.shown().waiting().request();
+        if (r.kind() == DeckRequest.Kind.SECRET) { showSecret(r, rule.shown().waiting().id()); return; }
         long id = rule.shown().waiting().id();
         LinearLayout card = card();
-        LinearLayout head = new LinearLayout(act);
         boolean listed = r.list() != null;
-        head.addView(text(r.title(), listed ? 18 : 20, Theme.TEXT, true), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        head.addView(countView = text(count(), 13, Theme.SUBTEXT0, false));
-        card.addView(head);
+        card.addView(head(r, listed ? 18 : 20));
         if (listed) list(card, r.list());
         else {
             TextView body = text(r.body(), 15, Theme.SUBTEXT0, false);
@@ -131,25 +135,19 @@ public final class PhoneModal {
             code.setGravity(Gravity.CENTER);
             card.addView(code);
         }
-        boolean secret = r.kind() == DeckRequest.Kind.SECRET;
         if (r.kind() == DeckRequest.Kind.APPROVE) {
             card.addView(skipView = text(Texts.get(R.string.notice_skip_on), 15, Theme.YELLOW, true));
             showSkip();
         }
         if (r.option() != null) card.addView(option = option(r.option()));
         LinearLayout buttons = buttons(card);
-        // 비밀값 칸은 버튼과 한 줄에: 가로로 쥔 폰에서 키보드가 뜨면 남는 높이가 170dp 남짓이라, 따로 두면 버튼이 눌려 안 보인다 (노트20)
-        if (secret) buttons.addView(input = input(r.big(), id), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2f));
         switch (r.kind()) {
             case APPROVE:
                 button(buttons, Texts.get(R.string.notice_button_deny), false, () -> notices.deny(id));
                 allowButton = button(buttons, Texts.get(R.string.notice_button_allow), true, () -> { if (rule.unread()) page(); else allow(id); });
                 showUnread();
                 break;
-            case SECRET:
-                button(buttons, Texts.get(R.string.notice_button_stop), false, () -> notices.deny(id));
-                button(buttons, Texts.get(R.string.notice_button_enter), true, () -> enter(id));
-                break;
+            case SECRET: break;   // showSecret
             case SHOW:
                 button(buttons, Texts.get(R.string.notice_button_stop), false, () -> notices.deny(id));
                 break;
@@ -158,19 +156,54 @@ public final class PhoneModal {
                 button(buttons, r.yes(), true, () -> allow(id));
                 break;
         }
-        if (r.block() != null) {
-            TextView block = text(r.block(), 13, Theme.SUBTEXT0, false);
-            block.setGravity(Gravity.CENTER);
-            block.setPadding(dp(8), dp(12), dp(8), dp(4));
-            block.setFilterTouchesWhenObscured(true);
-            block.setOnClickListener(v -> notices.block(id));
-            card.addView(block);
-        }
-        open(card, secret, listed, () -> {
-            rule.later(notices.waiting());
-            close();
-        });
+        if (r.block() != null) card.addView(block(r.block(), id));
+        open(card, false, listed, this::later);
         Log.i(TAG, "폰 모달 " + r.kind() + ": " + r.title());
+    }
+
+    /** 비밀값 창. 화면 키보드가 늘 같이 떠 자리가 좁다: 글을 한데 모아 줄이고 입력칸과 버튼은 그대로 둔다 ({@link SecretCard}) */
+    private void showSecret(DeckRequest r, long id) {
+        LinearLayout words = new LinearLayout(act);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(head(r, 20));
+        words.addView(text(r.body(), 15, Theme.SUBTEXT0, false));
+        ScrollView scroll = new ScrollView(act);
+        scroll.setScrollbarFadingEnabled(false);   // 아래에 더 있다는 것이 보이게
+        scroll.setFocusable(false);   // 글을 치는 포커스를 가져가지 않게
+        scroll.addView(words);
+        // 비밀값 칸은 버튼과 한 줄에: 가로로 쥔 폰에서 키보드가 뜨면 남는 높이가 156dp 다 (노트20)
+        LinearLayout row = row();
+        row.addView(input = input(r.big(), id), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2f));
+        button(row, Texts.get(R.string.notice_button_stop), false, () -> notices.deny(id));
+        button(row, Texts.get(R.string.notice_button_enter), true, () -> enter(id));
+        SecretCard card = new SecretCard(act);
+        card.fill(scroll, row, r.block() == null ? null : block(r.block(), id));
+        dress(card);
+        secretUp.accept(true);   // 창이 뜨기 전에: 그 사이에 친 글이 모니터로 가지 않게
+        open(card, true, false, this::later);
+        Log.i(TAG, "폰 모달 " + r.kind() + ": " + r.title());
+    }
+
+    private void later() {
+        rule.later(notices.waiting());
+        close();
+    }
+
+    /** 제목과 몇 번째인지 */
+    private LinearLayout head(DeckRequest r, float sp) {
+        LinearLayout head = new LinearLayout(act);
+        head.addView(text(r.title(), sp, Theme.TEXT, true), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(countView = text(count(), 13, Theme.SUBTEXT0, false));
+        return head;
+    }
+
+    private TextView block(String label, long id) {
+        TextView block = text(label, 13, Theme.SUBTEXT0, false);
+        block.setGravity(Gravity.CENTER);
+        block.setPadding(dp(8), dp(12), dp(8), dp(4));
+        block.setFilterTouchesWhenObscured(true);
+        block.setOnClickListener(v -> notices.block(id));
+        return block;
     }
 
     private void allow(long id) {
@@ -266,9 +299,23 @@ public final class PhoneModal {
         // 자동 완성 서비스가 저장할지 묻지 않게, 화면 상태에 담기지 않게
         e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         e.setSaveEnabled(false);
-        // 화면 키보드의 '완료' 만 (ev 가 없다). 물리 키보드의 Enter 로는 넣지 않는다: 터미널에 글을 치던 중에 창이 뜨면 그 글과 Enter 가 이 칸으로 온다
-        e.setOnEditorActionListener((v, action, ev) -> { if (ev == null) enter(id); return true; });
+        e.setFocusedByDefault(true);
+        // 화면 키보드의 '완료' 만 (ev 가 없다). 물리 키보드의 Enter 는 secretKey 가 먼저 받는다
+        e.setOnEditorActionListener((v, action, ev) -> { if (ev == null && rule.takes(SystemClock.uptimeMillis())) enter(id); return true; });
         return e;
+    }
+
+    /** 비밀값 창에 온 키 ({@link ModalRule#secretKey}). 먹었으면 true */
+    private boolean secretKey(KeyEvent e) {
+        if (input == null) return true;   // 닫히는 창에 남은 키
+        View at = dialog.getCurrentFocus();
+        ModalRule.SecretFocus focus = at == input ? ModalRule.SecretFocus.FIELD : at == null ? ModalRule.SecretFocus.NONE : ModalRule.SecretFocus.BUTTON;
+        switch (rule.secretKey(e.getKeyCode(), e.getAction(), e.isCanceled(), e.isSystem(), e.isPrintingKey(), focus, e.getDownTime(), e.getEventTime())) {
+            case DROP: return true;
+            case ENTER: enter(rule.shown().waiting().id()); return true;
+            case TO_FIELD: input.requestFocus(); return false;
+            default: return false;
+        }
     }
 
     private void enter(long id) {
@@ -290,7 +337,7 @@ public final class PhoneModal {
     }
 
     // ================= 창 =================
-    private void open(LinearLayout card, boolean secret, boolean wide, Runnable onOutside) {
+    private void open(ViewGroup card, boolean secret, boolean wide, Runnable onOutside) {
         dialog = new Dialog(act);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         // 창은 화면 전체고 카드는 그 가운데다. 포커스를 받지 않는 창은 제 바깥 누름을 뒤의 창에 넘겨, 카드만 한 창이면 뒤의 타일이 같이 눌린다
@@ -301,16 +348,29 @@ public final class PhoneModal {
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) early = !rule.takes(e.getDownTime());
                 return early || super.dispatchTouchEvent(e);
             }
+
+            /** 키보드 앱(IME)보다 먼저: 치던 글의 나머지를 그쪽이 조합해 칸에 넣지 않게 */
+            @Override public boolean dispatchKeyEventPreIme(KeyEvent e) {
+                return secret && !rule.takes(e.getDownTime()) && secretKey(e) || super.dispatchKeyEventPreIme(e);
+            }
+
+            /** 창이 떠 있는 채 폰을 돌리면 폭이 바뀐다: 가로의 폭 그대로면 세로에서 버튼이 화면 밖이다 */
+            @Override protected void onMeasure(int w, int h) {
+                // 목록은 넓게: 가로로 쥔 폰은 높이가 360dp 남짓이라, 줄이 덜 접혀야 목록 자리가 남는다
+                card.getLayoutParams().width = Math.max(0, Math.min(dp(wide ? 760 : 520), View.MeasureSpec.getSize(w) - dp(32)));
+                super.onMeasure(w, h);
+            }
         };
         all.setBackgroundColor(0x99000000);
         all.setOnClickListener(v -> onOutside.run());
         card.setClickable(true);
-        // 목록은 넓게: 가로로 쥔 폰은 높이가 360dp 남짓이라, 줄이 덜 접혀야 목록 자리가 남는다
-        int width = Math.min(dp(wide ? 760 : 520), act.getResources().getDisplayMetrics().widthPixels - dp(32));
-        all.addView(card, new FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        // 누를 수 있는 뷰는 저절로 포커스도 받는다. 바깥이 포커스를 가지면 물리 키보드의 Enter 가 바깥을 누른 것이 되어 창이 닫힌다 (pocketop #155)
+        all.setFocusable(false);
+        card.setFocusable(false);
+        all.addView(card, new FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         dialog.setContentView(all);
         dialog.setOnCancelListener(d -> onOutside.run());   // 비밀값 창의 뒤로 키
-        dialog.setOnKeyListener((d, code, e) -> !rule.takes(e.getDownTime()));
+        dialog.setOnKeyListener((d, code, e) -> secret ? secretKey(e) : !rule.takes(e.getDownTime()));
         Window w = dialog.getWindow();
         w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         if (secret) {
@@ -326,6 +386,7 @@ public final class PhoneModal {
         // 비밀값 창이 띄운 키보드는 창이 닫혀도 남아 폰 화면 아래를 가리고, 뒤로 키로도 내려가지 않는다 (노트20)
         if (input != null) act.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(input.getWindowToken(), 0);
         wipeInput();
+        boolean secret = input != null;
         input = null;
         skipView = null;
         listView = null;
@@ -333,6 +394,7 @@ public final class PhoneModal {
         option = null;
         if (dialog != null) dialog.dismiss();
         dialog = null;
+        if (secret) secretUp.accept(false);
     }
 
     private int dp(float v) { return Math.round(v * act.getResources().getDisplayMetrics().density); }
@@ -340,9 +402,13 @@ public final class PhoneModal {
     private LinearLayout card() {
         LinearLayout c = new LinearLayout(act);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(22), dp(18), dp(22), dp(16));
-        c.setBackground(round(Theme.BASE));   // 폰 덱의 색(TileGrid)이 아니다: 테마가 허용 확인창을 바꾸면 안 된다 (#43)
+        dress(c);
         return c;
+    }
+
+    private void dress(View card) {
+        card.setPadding(dp(22), dp(18), dp(22), dp(16));
+        card.setBackground(round(Theme.BASE));   // 폰 덱의 색(TileGrid)이 아니다: 테마가 허용 확인창을 바꾸면 안 된다 (#43)
     }
 
     private ScrollView scroll(View v) {
@@ -364,9 +430,14 @@ public final class PhoneModal {
         return t;
     }
 
-    private LinearLayout buttons(LinearLayout card) {
+    private LinearLayout row() {
         LinearLayout row = new LinearLayout(act);
         row.setPadding(0, dp(12), 0, 0);
+        return row;
+    }
+
+    private LinearLayout buttons(LinearLayout card) {
+        LinearLayout row = row();
         card.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         return row;
     }
