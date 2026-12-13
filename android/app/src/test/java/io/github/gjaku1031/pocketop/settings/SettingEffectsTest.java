@@ -22,6 +22,7 @@ class SettingEffectsTest {
         @Override public void developer() { did.add("developer"); }
         @Override public void updateChannel() { did.add("updateChannel"); }
         @Override public void wirelessUse() { did.add("wirelessUse"); }
+        @Override public void shellInput() { did.add("shellInput"); }
         @Override public void gameStreaming() { did.add("gameStreaming"); }
     };
 
@@ -74,6 +75,12 @@ class SettingEffectsTest {
         e.removeObserver(deck);
         e.changed(DeckSettings.PHONE_TEXT_SIZE);
         assertEquals(List.of(), did);
+    }
+
+    @Test void 다른_앱을_열어도_모니터로는_화면이_없어도_반영한다() {
+        // 설정 화면·MCP·디버그가 모두 이 표를 지난다 (#85)
+        new SettingEffects(apps).changed(DeckSettings.SHELL_INPUT);
+        assertEquals(List.of("shellInput"), did);
     }
 
     @Test void 떼는_화면이_다른_화면이면_그대로() {

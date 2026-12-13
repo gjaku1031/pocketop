@@ -77,8 +77,11 @@ final class SettingsPage {
      * 연결과 권한 묶음이 읽는 것 (#18).
      * @param wireless  폰의 무선 디버깅이 켜져 있다 (Deck 이 쓰기로 했는지와 따로)
      * @param missing   아직 허용하지 않은 권한의 이름
+     * @param inputFailure 켜 둔 '다른 앱을 열어도 모니터로' 가 되지 않는 까닭 ({@code shellinput.ShellInput#failure}). 없으면 null
      */
-    record Connection(boolean wireless, Pairing pairing, List<String> missing, PacesetterStatus pacesetter) {
+    record Connection(boolean wireless, Pairing pairing, List<String> missing, PacesetterStatus pacesetter, String inputFailure) {
+        Connection(boolean wireless, Pairing pairing, List<String> missing, PacesetterStatus pacesetter) { this(wireless, pairing, missing, pacesetter, null); }
+
         static final Connection NONE = new Connection(false, Pairing.NONE, List.of(), PacesetterStatus.OFF);
     }
 
@@ -140,6 +143,7 @@ final class SettingsPage {
                 out.add(keyboardLayout(v));
                 out.add(pick(DeckSettings.HANGUL_TOGGLE, null, v));
                 for (String key : List.of(DeckSettings.MOUSE_SPEED, DeckSettings.CURSOR_SCALE)) out.add(steps(key, slider(key).label(), v));
+                out.add(shellInput(v));
                 break;
             case UBUNTU: out.addAll(SettingsUbuntu.rows(v.ubuntu)); break;
             case MONITOR: monitor(out, v); break;
@@ -185,6 +189,23 @@ final class SettingsPage {
             out.add(new Row(PACER_STATE, Kind.INFO, Texts.get(R.string.monitor_pacesetter), c.pacesetter.sub(), c.pacesetter.message(), false));
         Row notices = toggle(DeckSettings.MONITOR_NOTICES, v);
         out.add(new Row(notices.id, notices.kind, notices.label, null, Texts.get(R.string.settings_monitor_notices_sub), notices.on));
+    }
+
+    /** 쓸 수 없어도 켜고 끌 수 있다: 까닭이 풀리면 저절로 된다 */
+    private static Row shellInput(Values v) {
+        Row r = toggle(DeckSettings.SHELL_INPUT, v);
+        String why = shellInputUnable(v, r.on);
+        return new Row(r.id, r.kind, r.label, null, why == null ? Texts.get(R.string.settings_shell_input_sub) : Texts.get(R.string.settings_shell_input_unable, why), r.on);
+    }
+
+    /** 입력 상주를 띄울 수 없는 까닭 (null = 쓸 수 있다). 차례는 {@code pacesetter.PhoneShell} 이 붙기 전에 보는 것과 같다: 먼저 풀 것이 먼저다 */
+    private static String shellInputUnable(Values v, boolean on) {
+        Connection c = v.connection;
+        if (!toggle(DeckSettings.WIRELESS_USE, v).on) return Texts.get(R.string.shell_not_used);
+        if (!v.ubuntu.installed()) return Texts.get(R.string.pacer_todo_guest);
+        if (c.pairing != Pairing.PAIRED) return Texts.get(R.string.pacer_todo_pair);
+        if (!c.wireless) return Texts.get(R.string.pacer_todo_wireless);
+        return on ? c.inputFailure : null;
     }
 
     private static void connection(List<Row> out, Values v) {
@@ -314,7 +335,7 @@ final class SettingsPage {
             case FONT_FILE: case THEME_FILE: return new Press(Press.What.FILE, r.id, Map.of());
             case TOKEN: return r.kind == Kind.PICK ? Press.of(Press.What.OPTIONS) : Press.command(TOKEN_SET, Map.of());
             case PACER_AGAIN: return Press.command(PACER_COMMAND, Map.of());
-            case DeckSettings.WIRELESS_USE: case DeckSettings.AUTO_START: case DeckSettings.MONITOR_NOTICES: case DeckSettings.PACESETTER: case DeckSettings.KEEP_AWAKE: case DeckSettings.EXTENSION_ASKS: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
+            case DeckSettings.WIRELESS_USE: case DeckSettings.AUTO_START: case DeckSettings.MONITOR_NOTICES: case DeckSettings.PACESETTER: case DeckSettings.KEEP_AWAKE: case DeckSettings.EXTENSION_ASKS: case DeckSettings.SHELL_INPUT: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
             case DeckSettings.EXTENSIONS_BLOCKED: case DeckSettings.EXTENSIONS_MUTED: return Press.of(Press.What.UNBLOCK);
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());
             case WIRELESS: return Press.of(Press.What.WIRELESS);

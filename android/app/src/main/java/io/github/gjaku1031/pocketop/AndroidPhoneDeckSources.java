@@ -167,7 +167,10 @@ final class AndroidPhoneDeckSources {
                     install.addListener(l);
                     io.github.gjaku1031.pocketop.extension.Declared extensions = ((DeckApp) act.getApplicationContext()).declared();   // 테마의 이름
                     extensions.addObserver(c);
+                    io.github.gjaku1031.pocketop.shellinput.ShellInput input = io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act);
+                    input.watchNotice(c);
                     return () -> {
+                        input.unwatchNotice(c);
                         extensions.removeObserver(c);
                         AndroidNotices.of(act).skip.removeObserver(c);
                         updates.removeObserver(c);
@@ -228,7 +231,8 @@ final class AndroidPhoneDeckSources {
                 skip.devBuild(), skip.on(), BuildConfig.VERSION_NAME, io.github.gjaku1031.pocketop.update.Updater.get(act).line(),
                 new SettingsPage.Connection(WirelessDebugging.on(act), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).pairing(),
                         io.github.gjaku1031.pocketop.setup.SetupActivity.missingNames(act),
-                        io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).status()),
+                        io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).status(),
+                        io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act).failure()),
                 UbuntuInfo.of(act).read(),
                 new SettingsPage.Keyboard(!io.github.gjaku1031.pocketop.capability.Capabilities.of(act).table()
                         .get(io.github.gjaku1031.pocketop.capability.Capability.KEYBOARD_LAYOUT).no(),

@@ -24,6 +24,8 @@ public final class SettingEffects {
         void language();
         void developer();
         void wirelessUse();
+        /** 다른 앱을 열어도 모니터로 (#85): 입력 상주를 띄우거나 내린다 */
+        void shellInput();
         void updateChannel();
         /** 게임 스트리밍을 깔거나 지웠다 (#41): 꺼졌으면 하던 스트리밍을 멈춘다 */
         void gameStreaming();
@@ -90,6 +92,7 @@ public final class SettingEffects {
         row(DeckSettings.LANGUAGE,            Apps::language,        Screen::language);
         row(DeckSettings.DEVELOPER,           Apps::developer,       null);
         row(DeckSettings.WIRELESS_USE,        Apps::wirelessUse,     null);
+        row(DeckSettings.SHELL_INPUT,         Apps::shellInput,      null);
         row(DeckSettings.UPDATE_CHANNEL,      Apps::updateChannel,   null);
         row(DeckSettings.AUTO_START,          null,                  null);   // 폰을 켤 때·감시 작업이 돌 때 읽는다
         row(DeckSettings.HOME_TILES,          null,                  null);

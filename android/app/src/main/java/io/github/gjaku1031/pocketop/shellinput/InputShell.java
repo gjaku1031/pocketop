@@ -34,6 +34,12 @@ final class InputShell {
     /** 셸의 작은따옴표 글 (APK 경로에는 ~·= 가 든다) */
     static String quote(String s) { return "'" + s.replace("'", "'\\''") + "'"; }
 
+    /** 셸 출력의 상태 줄이 상주가 떠 있다고 하나 */
+    static boolean running(String out) {
+        String line = statusLine(out);
+        return line != null && line.startsWith(ShellInputMain.RUNNING);
+    }
+
     /** 셸 출력에서 상태 줄({@link ShellInputMain#STATUS_HEAD} 뒤)을 꺼낸다. 없으면 null (app_process 가 못 떴다) */
     static String statusLine(String out) {
         String found = null;

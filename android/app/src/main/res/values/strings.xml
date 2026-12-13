@@ -1355,6 +1355,10 @@
     <string name="settings_keyboard_layout_following">Following Android · %1$s</string>
     <string name="settings_keyboard_layout_sub">The letters typed on the Ubuntu desktop. It follows the physical keyboard layout in Android settings; a layout picked here comes first.</string>
     <string name="settings_keyboard_layout_sub_manual">The letters typed on the Ubuntu desktop. This phone cannot read the layout from Android (needs Android 13), so pick it here unless your keyboard is US or Korean.</string>
+    <string name="setting_shell_input">Stay on the monitor when another app is open</string>
+    <string name="settings_shell_input_sub">The keyboard and mouse keep working on the monitor while another app is open on the phone. To send the keyboard to the phone, press Ctrl+Alt+Shift+K. They go to the phone when it is locked or its screen is off.</string>
+    <string name="settings_shell_input_unable">Not available now: %1$s</string>
+    <string name="shell_input_not_started">the program that reads the input didn’t start — turn this off and on</string>
     <string name="keyboard_layout_auto">Follow Android</string>
     <string name="keyboard_layout_us">English (US) · Korean</string>
     <string name="keyboard_layout_us_intl">English (US, international)</string>

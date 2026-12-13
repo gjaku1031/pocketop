@@ -22,9 +22,11 @@ import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
 import io.github.gjaku1031.pocketop.input.KeyLocations;
 import io.github.gjaku1031.pocketop.input.KeyStroke;
+import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -42,8 +44,8 @@ import java.util.concurrent.Executors;
  * Activity 가 내는 것은 모니터 화면에 딸린 둘뿐이다 ({@link Receiver}): 키와 마우스의 입구, 잡고 있는 종류. 모니터 화면(Presentation)이
  * Activity 의 창이라, Activity 가 없으면 모니터에 받을 것도 없다: 그때는 놓아 폰으로 보낸다.
  * <p>
- * <b>기본은 끔이다.</b> 설정 화면에 내놓지 않고 디버그 명령 {@code gui "shellinput on|off|status|stats|stats reset"} 으로만 켠다
- * (docs/DEBUGGING.md). 꺼 두었거나 상주에 붙지 못하면 아무 일도 하지 않는다: 입력은 지금처럼 안드로이드가 주는 길로 온다.
+ * <b>기본은 끔이다.</b> 설정 '다른 앱을 열어도 모니터로'({@link DeckSettings#SHELL_INPUT})로 켜고, 디버그 명령
+ * {@code gui "shellinput on|off|status|stats|stats reset"} (docs/DEBUGGING.md)도 같은 값을 바꾼다. 꺼 두었거나 상주에 붙지 못하면 아무 일도 하지 않는다: 입력은 지금처럼 안드로이드가 주는 길로 온다.
  * <p>
  * 켜 둔 동안 상주가 떠 있게 한다: Pocketop 시작, 무선 디버깅이 켜질 때, 쥘 것이 있는데 붙지 못할 때 (셸은 {@value #LAUNCH_GAP_MS}ms 에
  * 한 번까지). 붙어 있는 동안 메인 스레드의 시계가 1초마다 살아 있다고 말한다: 메인이 멈추면 그 말도 멈춰 상주가 장치를 놓는다.
@@ -57,9 +59,9 @@ import java.util.concurrent.Executors;
 public final class ShellInput {
     /** 상주의 태그와 같다: 앱 쪽과 셸 쪽의 줄을 한 번에 본다 */
     public static final String TAG = InputRelay.TAG;
-    /** 이 기기의 것: 켬 여부와 입력 문의 토큰 */
+    /** 이 기기의 것: 입력 문의 토큰 */
     static final String PREFS = "deck-shell-input";
-    private static final String ON = "on", TOKEN = "token";
+    private static final String TOKEN = "token";
     /** Pocketop 이 뜬 뒤·무선 디버깅이 켜진 뒤(adbd 가 포트를 열기까지) 기다렸다 띄운다. 연결 순간 경주의 셸과 겹치지 않게 조금 뒤다 */
     private static final long START_MS = 5_000, WIRELESS_MS = 5_000, SHELL_MS = 20_000;
     private static final long ALIVE_MS = 1_000;
@@ -121,6 +123,8 @@ public final class ShellInput {
     /** Pocketop 종료 ({@link #stopForQuit}): 이 뒤로는 띄우지도 붙지도 않는다. 아무 스레드에서 읽는다 */
     private volatile boolean quitting;
     private long retryMs = RETRY_MS, lastLaunchMs = -LAUNCH_GAP_MS, lastWakeMs = -WAKE_EVERY_MS;
+    /** 마지막 띄우기가 안 된 까닭, 사용자에게 보일 글 (됐거나 아직 모르면 null). 설정 화면이 아무 스레드에서 읽는다 */
+    private volatile String failure;
     private String lastClosed = "붙은 적 없음", lastLaunch = "띄운 적 없음";
 
     @SuppressWarnings("deprecation")   // 화면을 켜 두는 wake lock: 다른 앱이 앞일 때는 창의 깃발(FLAG_KEEP_SCREEN_ON)로 할 수 없다
@@ -154,7 +158,7 @@ public final class ShellInput {
     }
 
     /** 켜 두었나 (기본 끔) */
-    public boolean on() { return prefs.getBoolean(ON, false); }
+    public boolean on() { return DeckSettings.shellInput(app); }
 
     /**
      * 입력 문의 토큰. 없으면 만든다. 상주는 시작 인자로 받는다: 토큰이 바뀌면 인자가 달라져 다음에 띄울 때 새 상주가 옛것을 갈아 치운다.
@@ -173,12 +177,23 @@ public final class ShellInput {
 
     private String apk() { return app.getApplicationInfo().sourceDir; }
 
+    /** 켜 두었는데 되지 않는 까닭 (되거나 아직 모르면 null). 아무 스레드에서. 바뀌면 {@link #watchNotice} 로 알린다 */
+    public String failure() { return failure; }
+
+    private void failed(String why) {
+        if (java.util.Objects.equals(why, failure)) return;
+        failure = why;
+        for (Runnable r : noticeWatchers) r.run();
+    }
+
     // ================= 듣기 =================
     /** DeckService 가 시작할 때 (여러 번 불러도 한 번, 메인 스레드). 꺼 두었으면 듣기만 하고, 전에 띄운 상주가 남았으면 내린다 */
     public void start() {
         if (started) return;
         started = true;
         WirelessDebugging.watch(app, wirelessWatch);
+        // 페어링 전에 켜 두었으면 셸에 닿지 못했다
+        MonitorPacesetter.of(app).onPaired(() -> launch("페어링함", true));
         IntentFilter phone = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         phone.addAction(Intent.ACTION_SCREEN_ON);
         phone.addAction(Intent.ACTION_USER_PRESENT);
@@ -207,9 +222,24 @@ public final class ShellInput {
 
     private final ContentObserver wirelessWatch = new ContentObserver(main) {
         @Override public void onChange(boolean self) {
+            failed(null);   // 앞의 까닭은 바뀌기 전의 것이다
             if (on() && WirelessDebugging.on(app)) main.postDelayed(() -> launch("무선 디버깅 켜짐", true), WIRELESS_MS);
         }
     };
+
+    /** 설정 '다른 앱을 열어도 모니터로' 가 바뀌었다 (설정 화면·MCP·디버그, 메인 스레드). 켜면 상주를 띄워 붙고, 끄면 내린다 */
+    public void switched() {
+        tell();
+        if (on()) {
+            retryMs = RETRY_MS;
+            connect();   // 이미 떠 있으면 바로 붙는다
+            launch("켬", true);
+            return;
+        }
+        failed(null);
+        // 토큰이 없으면 띄운 적이 없거나 이미 내렸다 (stopRelay)
+        if (prefs.contains(TOKEN)) stopRelay("끔", false);
+    }
 
     /**
      * 설정 '무선 디버깅 쓰기' 가 바뀌었다 (메인 스레드). 끄면 상주를 내린다: 셸 uid 라 두면 앱이 붙지 않아도 계속 돈다.
@@ -217,6 +247,7 @@ public final class ShellInput {
      */
     public void useChanged() {
         if (!on()) return;
+        failed(null);
         if (DeckSettings.wirelessUse(app)) launch("무선 디버깅 쓰기", true);
         else stopRelay("무선 디버깅 쓰지 않음", true);
     }
@@ -278,7 +309,7 @@ public final class ShellInput {
     }
 
     // ================= 어디로 가는지 알리기 =================
-    /** 알림 글이 바뀌면 r 을 부른다 (메인 스레드) */
+    /** 알림 글({@link #notice})이나 되지 않는 까닭({@link #failure})이 바뀌면 r 을 부른다 (메인 스레드) */
     public void watchNotice(Runnable r) { noticeWatchers.add(r); }
 
     public void unwatchNotice(Runnable r) { noticeWatchers.remove(r); }
@@ -316,11 +347,14 @@ public final class ShellInput {
         int uid = android.os.Process.myUid();
         worker.execute(() -> {
             if (!on() || quitting) return;   // 줄 서 있는 사이 껐다
-            String line = why + " → " + statusLine(PhoneCommand.run(app, InputShell.launch(apk, token(), uid), SHELL_MS));
+            PhoneCommand.Result done = PhoneCommand.run(app, InputShell.launch(apk, token(), uid), SHELL_MS);
+            String line = why + " → " + statusLine(done);
+            String unable = !done.ran() ? done.why() : InputShell.running(done.out()) ? null : Texts.get(R.string.shell_input_not_started);
             main.post(() -> {
                 // 못 띄우는 동안 같은 줄이 쌓이지 않게: 바뀔 때만 남긴다
                 if (!line.equals(lastLaunch)) Log.i(TAG, "입력 상주 확인: " + line);
                 lastLaunch = line;
+                if (on()) failed(client.connected() ? null : unable);
                 connect();
             });
         });
@@ -374,6 +408,7 @@ public final class ShellInput {
             if (l != link) return;
             retryMs = RETRY_MS;
             Log.i(TAG, "입력 상주에 붙음");
+            failed(null);
             client.attached();
             main.removeCallbacks(alive);
             main.postDelayed(alive, ALIVE_MS);
@@ -481,16 +516,10 @@ public final class ShellInput {
         String[] a = rest.trim().split("\\s+");
         switch (a[0]) {
             case "on":
-                prefs.edit().putBoolean(ON, true).apply();
-                tell();
-                retryMs = RETRY_MS;
-                connect();   // 이미 떠 있으면 바로 붙는다
-                launch("디버그 on", true);
+                choose("on");
                 return "켬: 입력 상주를 띄우는 중 (몇 초 뒤 shellinput status)";
             case "off":
-                prefs.edit().putBoolean(ON, false).apply();
-                tell();
-                stopRelay("디버그 off", false);
+                choose("off");
                 return "끔: 입력 상주를 내림 (입력은 안드로이드가 주는 길로)";
             case "status":
                 return status();
@@ -510,6 +539,12 @@ public final class ShellInput {
             default:
                 return "쓰는 법: shellinput on|off|status|stats [reset]";
         }
+    }
+
+    /** 설정 화면의 스위치와 같은 값, 같은 길 ({@link #switched}) */
+    private void choose(String value) {
+        new DeckSettings(app).setString(DeckSettings.SHELL_INPUT, value);
+        SettingEffects.of(app).changed(DeckSettings.SHELL_INPUT);
     }
 
     private String status() {

@@ -41,7 +41,7 @@ class SettingsPageTest {
         assertEquals(List.of("theme", "deckColor", "widgets", "language"), ids(Group.LOOK, v));
         assertEquals(List.of("terminal_note", "phoneTextSize", "termTheme", "theme_import", "termFont", "hangulFont", "font_import", "lineHeight", "cellWidth", "cursorShape", "cursorBlink"),
                 ids(Group.TERMINAL, v));
-        assertEquals(List.of("keyboardLayout", "hangulToggle", "mouseSpeed", "cursorScale"), ids(Group.INPUT, v));
+        assertEquals(List.of("keyboardLayout", "hangulToggle", "mouseSpeed", "cursorScale", "shellInput"), ids(Group.INPUT, v));
     }
 
     @Test void 폰_터미널의_줄은_이름에_터미널을_되풀이하지_않고_첫머리가_어느_터미널인지_말한다() {
@@ -250,6 +250,48 @@ class SettingsPageTest {
 
     private static Values keyboard(Map<String, ?> stored, SettingsPage.Keyboard k) {
         return new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, k, SettingsPage.Token.NONE, "Mac light");
+    }
+
+    private static final SettingsUbuntu.Ubuntu UBUNTU = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null);
+
+    private static Row shellInput(Map<String, ?> stored, SettingsUbuntu.Ubuntu u, boolean wireless, Pairing p, String failure) {
+        return row("shellInput", new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", "",
+                new SettingsPage.Connection(wireless, p, List.of(), PacesetterStatus.APPLIED, failure), u, SettingsPage.Keyboard.NONE, SettingsPage.Token.NONE, "Mac light"));
+    }
+
+    @Test void 다른_앱을_열어도_모니터로는_처음에_꺼져_있고_누르면_뒤집는다() {
+        Row off = shellInput(Map.of(), UBUNTU, true, Pairing.PAIRED, null);
+        assertEquals(SettingsPage.Kind.SWITCH, off.kind());
+        assertEquals("다른 앱을 열어도 모니터로", off.label());
+        assertFalse(off.on());
+        assertFalse(off.sub().contains("지금은 쓸 수 없어요"), off.sub());
+        assertEquals("settings_set", SettingsPage.press(off).command());
+        assertEquals(Map.of("key", "shellInput", "value", "on"), SettingsPage.press(off).args());
+        Row on = shellInput(Map.of("shellInput", "on"), UBUNTU, true, Pairing.PAIRED, null);
+        assertTrue(on.on());
+        assertEquals(off.sub(), on.sub());
+        assertEquals(Map.of("key", "shellInput", "value", "off"), SettingsPage.press(on).args());
+    }
+
+    @Test void 다른_앱을_열어도_모니터로를_쓸_수_없으면_까닭을_보이고_그래도_켜고_끈다() {
+        String head = "지금은 쓸 수 없어요: ";
+        for (String now : List.of("on", "off")) {
+            Map<String, ?> stored = Map.of("shellInput", now);
+            assertEquals(head + "설정에서 '무선 디버깅 쓰기' 를 껐어요",
+                    shellInput(Map.of("shellInput", now, "wirelessDebugging", "off"), UBUNTU, true, Pairing.PAIRED, null).sub());
+            assertEquals(head + "우분투가 있어야 해요", shellInput(stored, SettingsUbuntu.Ubuntu.NONE, false, Pairing.NONE, null).sub());
+            for (Pairing p : List.of(Pairing.NONE, Pairing.LOST))
+                assertEquals(head + "설정 > 연결과 권한에서 페어링", shellInput(stored, UBUNTU, false, p, null).sub());
+            Row off = shellInput(stored, UBUNTU, false, Pairing.PAIRED, null);
+            assertEquals(head + "무선 디버깅을 켜 주세요", off.sub());
+            assertEquals(now.equals("on"), off.on(), "쓸 수 없어도 고른 값을 보인다");
+            assertEquals(SettingsPage.Press.What.COMMAND, SettingsPage.press(off).what());
+        }
+    }
+
+    @Test void 켰는데_상주가_뜨지_않으면_그_까닭을_보인다() {
+        assertEquals("지금은 쓸 수 없어요: 뜨지 않음", shellInput(Map.of("shellInput", "on"), UBUNTU, true, Pairing.PAIRED, "뜨지 않음").sub());
+        assertFalse(shellInput(Map.of(), UBUNTU, true, Pairing.PAIRED, "뜨지 않음").sub().contains("뜨지 않음"), "꺼 두었으면 띄우지 않는다");
     }
 
     @Test void 쓰지_않으면_페어링_줄이_없고_빠른_타일은_남는다() {

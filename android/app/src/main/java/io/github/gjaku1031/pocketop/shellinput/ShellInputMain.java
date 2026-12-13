@@ -50,6 +50,8 @@ public final class ShellInputMain {
     public static final String RUN = "run", STOP = "stop", STATUS = "status";
     /** status·stop 이 내는 한 줄의 머리 (앱이 app_process 의 다른 출력과 가려 읽는다) */
     public static final String STATUS_HEAD = "입력 상주 상태: ";
+    /** 떠 있으면 그 뒤가 이렇게 시작한다 ({@link InputShell#running}) */
+    static final String RUNNING = "입력 상주 pid ";
     private static final String MAIN = ShellInputMain.class.getName();
     /** 문에 붙은 쪽이 서로 확인을 마칠 때까지의 시한 (느린 쪽이 문을 붙잡지 못하게) */
     private static final int DOOR_AUTH_MS = 1_000;
@@ -381,7 +383,7 @@ public final class ShellInputMain {
         if (all.isEmpty()) return "입력 상주 없음";
         List<String> parts = new ArrayList<>();
         // 인자(토큰이 있다)는 찍지 않는다
-        for (Residents.Proc p : all) parts.add("입력 상주 pid " + p.pid());
+        for (Residents.Proc p : all) parts.add(RUNNING + p.pid());
         int port = DoorAuth.readPort(InputDoor.PORT_FILE);
         parts.add(port < 0 ? "문의 포트 모름" : "문 127.0.0.1:" + port);
         return String.join(" · ", parts);

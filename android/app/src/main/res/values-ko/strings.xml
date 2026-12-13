@@ -1355,6 +1355,10 @@
     <string name="settings_keyboard_layout_following">안드로이드 설정 따름 · %1$s</string>
     <string name="settings_keyboard_layout_sub">우분투 데스크탑에서 찍히는 글자예요. 안드로이드 설정의 물리 키보드 배열을 따르고, 여기서 고르면 그 값이 먼저예요.</string>
     <string name="settings_keyboard_layout_sub_manual">우분투 데스크탑에서 찍히는 글자예요. 이 폰은 안드로이드의 배열을 읽을 수 없어요(안드로이드 13 부터). 미국·한국 배열이 아니면 여기서 골라 주세요.</string>
+    <string name="setting_shell_input">다른 앱을 열어도 모니터로</string>
+    <string name="settings_shell_input_sub">폰에서 다른 앱을 열어도 키보드와 마우스를 모니터에서 계속 써요. 키보드를 폰으로 보내려면 Ctrl+Alt+Shift+K 를 누르세요. 폰이 잠기거나 화면이 꺼지면 폰으로 가요.</string>
+    <string name="settings_shell_input_unable">지금은 쓸 수 없어요: %1$s</string>
+    <string name="shell_input_not_started">입력을 읽는 프로그램이 뜨지 않았어요. 스위치를 껐다 켜 주세요</string>
     <string name="keyboard_layout_auto">안드로이드 설정 따름</string>
     <string name="keyboard_layout_us">영어 (미국) · 한국어</string>
     <string name="keyboard_layout_us_intl">영어 (미국, 국제)</string>

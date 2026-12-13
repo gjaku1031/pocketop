@@ -74,6 +74,7 @@ public class DeckApp extends Application {
             }
             @Override public void gameStreaming() { Session s = Session.ifMade(); if (s != null) s.gameStreamingChanged(); }
             @Override public void updateChannel() { io.github.gjaku1031.pocketop.update.Updater.get(DeckApp.this).channelChanged(); }
+            @Override public void shellInput() { io.github.gjaku1031.pocketop.shellinput.ShellInput.of(DeckApp.this).switched(); }
             // 무선 디버깅 쓰기 (#18): 붙은 것을 치우거나 다시 붙는다. 되풀이로 붙는 다른 일(메모리 정리 등)은 붙을 때마다 값을 읽는다
             @Override public void wirelessUse() {
                 DeckApp.this.pacesetter().useChanged();

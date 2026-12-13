@@ -118,6 +118,11 @@ public final class DeckSettings {
     public static final String DEVELOPER = "developer";
     /** 업데이트 채널 "stable"/"dev" (#28, ADR-0039). 처음은 안정판. 읽는 쪽은 {@code update.Channel#of} */
     public static final String UPDATE_CHANNEL = "updateChannel";
+    /**
+     * 다른 앱을 열어도 모니터로 "on"/"off" (#85, ADR-0037, 기본 끔): 바깥 키보드와 마우스를 셸에서 읽는다 ({@code shellinput.ShellInput}).
+     * 디버그 명령 {@code gui "shellinput on|off"} 도 이 값을 바꾼다
+     */
+    public static final String SHELL_INPUT = "shellInput";
     /** 확장의 요청 받기 "on"/"off" (#70, ADR-0048, 기본 켬): 끄면 확장이 폰 모달·알림·공유 시트를 부탁해도 받지 않는다 */
     public static final String EXTENSION_ASKS = "extensionAsks";
     /** 요청을 받지 않기로 한 확장의 id 들, 빈칸으로 이어서. ITEMS 에 없다: 확장의 모달에서 막고 설정 화면에서 푼다 */
@@ -236,6 +241,7 @@ public final class DeckSettings {
             new Choice(LANGUAGE, R.string.settings_language, new String[]{"auto", "en", "ko"},
                     new Object[]{R.string.settings_language_auto, Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH), Locale.KOREAN.getDisplayLanguage(Locale.KOREAN)}, "auto"),
             keyboardLayouts(),
+            new Choice(SHELL_INPUT, R.string.setting_shell_input, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
             new Choice(WIRELESS_USE, R.string.setting_wireless_use, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(AUTO_START, R.string.setting_auto_start, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(UPDATE_CHANNEL, R.string.settings_channel, new String[]{"stable", "dev"},
@@ -262,6 +268,9 @@ public final class DeckSettings {
 
     /** {@link #WIRELESS_USE}. 아무 스레드에서 */
     public static boolean wirelessUse(Context c) { return switchedOn(c, WIRELESS_USE); }
+
+    /** {@link #SHELL_INPUT}. 아무 스레드에서 */
+    public static boolean shellInput(Context c) { return switchedOn(c, SHELL_INPUT); }
 
     /** {@link #AUTO_START} */
     public static boolean autoStart(Context c) { return switchedOn(c, AUTO_START); }
