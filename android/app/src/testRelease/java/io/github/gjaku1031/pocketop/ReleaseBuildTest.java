@@ -18,6 +18,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -38,13 +39,13 @@ class ReleaseBuildTest {
         Extensions extensions = new Extensions(port, notices);
         UnlockSkip skip = UnlockSkip.ofThisBuild();
         skip.set(true);
-        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> extensions.install(FakeExtensionPort.example(), FakeExtensionPort.FILE));
+        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> extensions.install(FakeExtensionPort.offer(), Set.of(), (other, from) -> null));
         long id = TestNotices.first(notices).id();
         assertEquals(Notices.Allow.UNLOCKING, notices.allow(id, TestNotices.locked(skip)), "허용을 눌러도 잠금 확인을 기다린다");
         assertEquals(1, notices.waiting().size());
         assertEquals(List.of("check"), port.commands());
         notices.deny(id);
-        assertFalse(f.get(20, TimeUnit.SECONDS).installed());
+        assertFalse(f.get(20, TimeUnit.SECONDS).done());
         assertEquals(List.of("check"), port.commands(), "설치가 시작됨");
     }
 
