@@ -26,7 +26,7 @@ moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본
 
 본가 common-c 의 시각 API 가 바뀌어(`receiveTimeMs`·`enqueueTimeMs`·`presentationTimeMs` → `…Us`, 시계도 `CLOCK_MONOTONIC` → 라이브러리가 처음 잰 때부터의 `CLOCK_MONOTONIC_RAW`) JNI 다리와 Java 쪽을 함께 맞췄다 (아래 표의 `callbacks.c`·`MoonBridge.java`·`VideoDecoderRenderer.java`·`MediaCodecDecoderRenderer.java`). 본가 moonlight-android 의 같은 일(`0dc4c4fe` "Update moonlight-common-c")을 따랐고, 시계를 옮기는 곳만 다르다.
 
-상류 감시(`tools/upstream`, ADR-0015)는 [`upstream/sources.toml`](../../upstream/sources.toml) 의 `Artemis`·`moonlight-common-c`(Artemis 갈래, 두 커밋의 출처)·`moonlight-common-c-upstream`(본가, 바탕)·`enet` 네 항목으로 위 표의 저장소를 본다. nanors 는 따로 항목을 두지 않고 본가 항목의 `nanors` 매핑(서브모듈 commit 이 바뀌면 걸림)으로 본다. 그 항목의 `imported`·`local_mods`·경로 매핑은 이 문서의 표와 같아야 한다 — 한쪽을 고치면 다른 쪽도 고친다.
+상류 감시는 이 저장소에 없다. 이전 비공개 저장소의 `tools/upstream` 이 하고, 그 저장소의 `upstream/sources.toml` 의 `Artemis`·`moonlight-common-c`(Artemis 갈래, 두 커밋의 출처)·`moonlight-common-c-upstream`(본가, 바탕)·`enet` 네 항목으로 위 표의 저장소를 본다. nanors 는 따로 항목을 두지 않고 본가 항목의 `nanors` 매핑(서브모듈 commit 이 바뀌면 걸림)으로 본다. 그 항목의 `imported`·`local_mods`·경로 매핑은 이 문서의 표와 같아야 한다 — 한쪽을 고치면 다른 쪽도 고친다.
 
 ## 파일 대응
 

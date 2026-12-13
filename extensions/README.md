@@ -26,7 +26,16 @@ sed -i 's/water-example/tea/g' extension.json bin/tea
 - `name`, `summary`, `description`, `author`, `license`
 - the `label` and `icon` of the tile and the widget (`nf:` and a [Nerd Font](https://www.nerdfonts.com/cheat-sheet) code)
 
-`bin/tea` is an ordinary executable. A widget command prints its value once and ends within 2 seconds: one line of text, or one JSON object ([format](../docs/extension-spec.md#36-위젯-widgets)).
+Put the full text of your license in the bundle as `LICENSE`. The official list requires it.
+
+`bin/tea` is an ordinary executable. A widget command prints its value once and ends within 2 seconds: one line of text, or one JSON object ([format](../docs/extension-spec.md#36-위젯-widgets)). You can run it on your computer first. Only give it a state folder, as the engine would:
+
+```bash
+export POCKETOP_EXT_STATE=$(mktemp -d)
+bin/tea add; bin/tea today
+```
+
+`pocketop-ext`, which asks the app for things, does not exist on your computer, so you will see "not found". It works on the phone.
 
 **3. Check it.** Back at the top of the repository:
 
@@ -82,13 +91,15 @@ Required: `apiVersion`, `id`, `name`, `summary`, `author`, `version`, `license`,
 | Install apt packages | [`permissions.apt`](../docs/extension-spec.md#33-권한-permissions). Do not run `apt install` in a script |
 | Write files outside your own folders | [`permissions.files`](../docs/extension-spec.md#33-권한-permissions) and `install` |
 | Put a tile on the home screen | [`tiles`](../docs/extension-spec.md#35-타일-tiles) |
+| Let the person choose a value | [`settings`](../docs/extension-spec.md#38-설정-항목-settings). Scripts read it from `$POCKETOP_EXT_CONFIG/settings.json` |
+| Change the colours and background of the phone and desktop | [`themes`](../docs/extension-spec.md#37-테마-themes) |
 | Show a value | [`widgets`](../docs/extension-spec.md#36-위젯-widgets) |
 | Keep a program running, or run one at start | [`services`, `startup`](../docs/extension-spec.md#39-자동-실행-services-startup) |
 | Offer a command in the person's shell | [`commands`](../docs/extension-spec.md#310-스크립트명령자산데이터) |
 | Ship files over 8 MiB | [`assets`](../docs/extension-spec.md#310-스크립트명령자산데이터) |
 | Ask or tell the person something | [`pocketop-ext`](../docs/extension-spec.md#43-앱에-부탁하기-pocketop-ext) |
 
-Point your editor at the [schema](schema/extension-v1.schema.json) for completion. Commands do not go through a shell: `~` and `&&` mean nothing unless you write `["sh", "-c", "…"]`.
+Point your editor at the [schema](schema/extension-v1.schema.json) for completion. `$schema` in the examples is a path inside this repository: when you move the folder to your own, change it to `https://github.com/gjaku1031/pocketop/raw/main/extensions/schema/extension-v1.schema.json` or delete it. The app does not read it. Commands do not go through a shell: `~` and `&&` mean nothing unless you write `["sh", "-c", "…"]`.
 
 ## Clean removal
 

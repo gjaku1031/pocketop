@@ -26,7 +26,16 @@ sed -i 's/water-example/tea/g' extension.json bin/tea
 - `name`, `summary`, `description`, `author`, `license`
 - 타일과 위젯의 `label` 과 `icon` (`nf:` 뒤에 [Nerd Font](https://www.nerdfonts.com/cheat-sheet) 코드)
 
-`bin/tea` 는 평범한 실행 파일이다. 위젯의 명령은 값을 한 번 쓰고 2초 안에 끝나야 한다: 글 한 줄이나 JSON 하나 ([꼴](../docs/extension-spec.md#36-위젯-widgets)).
+라이선스 원문을 `LICENSE` 로 묶음에 넣는다. 공식 목록에 올리려면 있어야 한다.
+
+`bin/tea` 는 평범한 실행 파일이다. 위젯의 명령은 값을 한 번 쓰고 2초 안에 끝나야 한다: 글 한 줄이나 JSON 하나 ([꼴](../docs/extension-spec.md#36-위젯-widgets)). 깔기 전에 컴퓨터에서 먼저 돌려 볼 수 있다. 엔진이 주는 상태 폴더만 대신 넣어 준다:
+
+```bash
+export POCKETOP_EXT_STATE=$(mktemp -d)
+bin/tea add; bin/tea today
+```
+
+앱에 부탁하는 `pocketop-ext` 는 컴퓨터에 없어 "not found" 가 나온다. 폰에서는 된다.
 
 **3. 검사한다.** 다시 저장소 맨 위에서:
 
@@ -82,13 +91,15 @@ tools/debug/gui.sh ext 'remove alice.tea'
 | apt 패키지 깔기 | [`permissions.apt`](../docs/extension-spec.md#33-권한-permissions). 스크립트에서 `apt install` 하지 않는다 |
 | 제 폴더 밖에 파일 쓰기 | [`permissions.files`](../docs/extension-spec.md#33-권한-permissions) 와 `install` |
 | 홈에 타일 | [`tiles`](../docs/extension-spec.md#35-타일-tiles) |
+| 사람이 고르는 값 | [`settings`](../docs/extension-spec.md#38-설정-항목-settings). 스크립트는 `$POCKETOP_EXT_CONFIG/settings.json` 에서 읽는다 |
+| 폰과 데스크탑의 색·배경 | [`themes`](../docs/extension-spec.md#37-테마-themes) |
 | 값 보이기 | [`widgets`](../docs/extension-spec.md#36-위젯-widgets) |
 | 프로그램을 띄워 두기, 켜질 때 한 번 돌리기 | [`services`, `startup`](../docs/extension-spec.md#39-자동-실행-services-startup) |
 | 사용자의 셸에 명령 내놓기 | [`commands`](../docs/extension-spec.md#310-스크립트명령자산데이터) |
 | 8 MiB 를 넘는 파일 | [`assets`](../docs/extension-spec.md#310-스크립트명령자산데이터) |
 | 사람에게 묻고 알리기 | [`pocketop-ext`](../docs/extension-spec.md#43-앱에-부탁하기-pocketop-ext) |
 
-편집기에 [스키마](schema/extension-v1.schema.json)를 걸면 항목이 자동으로 완성된다. 명령은 셸을 거치지 않는다: `["sh", "-c", "…"]` 로 적지 않으면 `~` 와 `&&` 는 풀리지 않는다.
+편집기에 [스키마](schema/extension-v1.schema.json)를 걸면 항목이 자동으로 완성된다. 예제의 `$schema` 는 이 저장소 안의 상대 경로라, 폴더를 내 저장소로 옮기면 `https://github.com/gjaku1031/pocketop/raw/main/extensions/schema/extension-v1.schema.json` 으로 바꾸거나 지운다. 앱은 이 값을 읽지 않는다. 명령은 셸을 거치지 않는다: `["sh", "-c", "…"]` 로 적지 않으면 `~` 와 `&&` 는 풀리지 않는다.
 
 ## 깨끗이 지워지게
 
