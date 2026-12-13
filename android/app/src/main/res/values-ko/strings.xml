@@ -1084,7 +1084,7 @@
     <string name="fetch_http">서버가 파일을 주지 않았어요 (HTTP %1$d). 잠시 뒤 다시 해 주세요</string>
     <string name="fetch_too_big">받는 파일이 예상보다 커요 (다른 파일일 수 있어요)</string>
     <string name="fetch_dropped">받는 중에 연결이 끊겼어요</string>
-    <string name="catalog_token">GitHub 토큰이 없거나 맞지 않아 확장 목록을 읽지 못해요. 업데이트 토큰을 확인해 주세요</string>
+    <string name="catalog_token">GitHub 토큰이 없거나 맞지 않아 확장 목록을 읽지 못해요. 설정 > 업데이트와 정보의 \'업데이트 토큰\' 에 넣어 주세요</string>
     <string name="catalog_rate_limited">GitHub 이 요청을 잠시 막았어요. 조금 뒤에 다시 해 주세요</string>
     <string name="catalog_server">GitHub 이 오류를 돌려줬어요. 잠시 뒤 다시 해 주세요</string>
     <string name="catalog_not_published">아직 올라온 확장 목록이 없어요</string>
@@ -1380,7 +1380,7 @@
     <string name="guide_ubuntu_intro">Canonical 의 공식 우분투를 받아 이 폰에 맞게 고쳐요. 터미널과 데스크탑이 모두 이 안에서 돌아요.</string>
     <string name="guide_ubuntu_space">필요한 자리 %1$s · 남은 자리 %2$s · 받는 양 약 %3$s</string>
     <string name="guide_ubuntu_short">자리가 모자라요. %1$s 를 더 비운 뒤 돌아와 주세요.</string>
-    <string name="guide_ubuntu_ready">우분투가 준비됐어요. 홈의 터미널 타일로 바로 쓸 수 있어요. 데스크탑은 뒤의 단계에서 깔아요.</string>
+    <string name="guide_ubuntu_ready">우분투가 준비됐어요. 홈의 \'폰 터미널\' 타일로 바로 쓸 수 있어요. 데스크탑은 뒤의 단계에서 깔아요.</string>
     <string name="guide_ubuntu_failed">끝내지 못했어요: %1$s</string>
     <string name="guide_ubuntu_cut">우분투는 받았는데 마무리가 끊겼어요. 남은 것만 이어서 해요.</string>
     <string name="guide_ubuntu_continue">이어서 설치</string>

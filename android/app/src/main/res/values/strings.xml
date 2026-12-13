@@ -1084,7 +1084,7 @@
     <string name="fetch_http">The server didn’t provide the file (HTTP %1$d). Try again in a moment</string>
     <string name="fetch_too_big">The file is larger than expected (it may be a different file)</string>
     <string name="fetch_dropped">The connection was lost during the download</string>
-    <string name="catalog_token">The GitHub token is missing or doesn’t work, so the extension list can’t be read. Check the update token</string>
+    <string name="catalog_token">The GitHub token is missing or doesn’t work, so the extension list can’t be read. Enter it under “Update token” in Settings > Updates and about</string>
     <string name="catalog_rate_limited">GitHub is limiting requests. Try again in a while</string>
     <string name="catalog_server">GitHub returned an error. Try again in a moment</string>
     <string name="catalog_not_published">No extension list has been published yet</string>
@@ -1380,7 +1380,7 @@
     <string name="guide_ubuntu_intro">Downloads the official Ubuntu from Canonical and adapts it to this phone. The terminal and the desktop both run inside it.</string>
     <string name="guide_ubuntu_space">Needs %1$s · %2$s free · downloads about %3$s</string>
     <string name="guide_ubuntu_short">Not enough space. Free up %1$s more, then come back.</string>
-    <string name="guide_ubuntu_ready">Ubuntu is ready. Open it from the Terminal tile on the home screen. The desktop comes in a later step.</string>
+    <string name="guide_ubuntu_ready">Ubuntu is ready. Open it from the “Phone terminal” tile on the home screen. The desktop comes in a later step.</string>
     <string name="guide_ubuntu_failed">Could not finish: %1$s</string>
     <string name="guide_ubuntu_cut">Ubuntu is in place, but the last part was interrupted. Only the rest will run.</string>
     <string name="guide_ubuntu_continue">Continue installing</string>
