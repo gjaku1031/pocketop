@@ -1,0 +1,18 @@
+#!/bin/sh
+# ssh 가 무엇을 물을 때 부른다 (lib/go 가 SSH_ASKPASS 로 준다). 키의 암호는 폰에서만 받고 (기획서 8.5),
+# 머신의 암호와 처음 보는 머신인지 묻는 것은 ssh 가 스스로 물을 때처럼 이 터미널에서 받는다
+case $1 in
+  *assphrase*) exec "${POCKETOP_SSH_APP:-/opt/pocketop/bin/pocketop-ssh}" secret "$1" ;;
+esac
+(: < /dev/tty) 2>/dev/null || exit 1
+printf '%s' "$1" > /dev/tty
+case $1 in
+  *yes/no*) ;;
+  *)
+    trap 'stty echo < /dev/tty; echo > /dev/tty' EXIT
+    trap 'exit 130' INT TERM HUP
+    stty -echo < /dev/tty
+    ;;
+esac
+IFS= read -r line < /dev/tty || exit 1
+printf '%s\n' "$line"

@@ -1,0 +1,175 @@
+#!/bin/sh
+# 머신에 붙는다: go <머신>. 우분투 안의 herdr 를 띄운다: go --herdr [인자…] (bin/herdr 가 부른다).
+# 셸에서 머신 이름을 치면 alias(aliases.sh)가 이것을 바로 부른다. 확장의 명령(/opt/pocketop/bin)을 거치지 않는 까닭: 사람이 제 셸에서
+# 띄우는 것이지 확장이 띄우는 것이 아니다. 거치면 우분투 안의 herdr 에서 사람이 쓰는 Claude 가 확장의 것으로 보여 MCP 가 막힌다.
+#
+# 이어지는 세션 (설정 session): 머신의 herdr · tmux · 그냥 ssh. auto 는 머신에 있는 것 가운데 이 차례로 고른다.
+# tmux 와 ssh 는 끊기면 다시 붙는다. herdr 는 셸로 돌아온다 (스스로 다시 띄우지 않는다, ADR-0029).
+#
+# herdr 는 정적 링크 실행 파일이라 게스트 훅(LD_PRELOAD, 경로 바꾸기)이 실리지 않는다 (F-37):
+#  - 홈과 임시 폴더를 폰의 진짜 경로로 준다. 훅을 거치든 아니든 같은 파일이다.
+#  - herdr 가 부르는 ssh·bash·xdg-open 은 herdr-bin/ 의 껍데기가 게스트 ld.so 로 띄운다. 그래서 그 폴더를 PATH 맨 앞에 둔다.
+#  - 훅은 띄우는 게스트 프로그램마다 LD_PRELOAD 를 다시 넣으므로, 안드로이드의 env 를 거쳐 훅 밖에서 띄운다.
+case ${DECK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
+t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+
+lib=${POCKETOP_SSH_LIB:-/usr/local/lib/pocketop-ssh}
+app=${POCKETOP_SSH_APP:-/opt/pocketop/bin/pocketop-ssh}
+home=${HOME:-/home/ubuntu}
+state=$home/.local/state/pocketop/ext/ssh
+herdr=$home/.local/bin/herdr
+
+if [ "${1:-}" = --herdr ]; then
+  shift
+  mode=herdr target='' me=''
+  if [ "${1:-}" = --remote ] && [ -n "${2:-}" ]; then
+    target=$2 me=$2
+  elif [ $# -eq 0 ] || [ "$1" = --session ] || { [ "$1" = session ] && [ "${2:-}" = attach ]; }; then
+    me=@local
+  fi
+else
+  target=${1:-}
+  case $target in
+    '' | -* | *[!A-Za-z0-9_.-]*)
+      t "사용법: go <머신 이름>" "usage: go <machine name>" >&2
+      exit 2
+      ;;
+  esac
+  me=$target
+  mode=$(sed -n 's/.*"session" *: *"\([a-z]*\)".*/\1/p' "$home/.config/pocketop/ext/ssh/settings.json" 2>/dev/null)
+  set -- --remote "$target"
+fi
+
+# ssh 가 묻는 것: 키의 암호는 폰에서, 나머지는 이 터미널에서 (askpass)
+SSH_ASKPASS=$lib/askpass SSH_ASKPASS_REQUIRE=force
+export SSH_ASKPASS SSH_ASKPASS_REQUIRE
+
+# 머신에 있는 것: herdr · tmux · plain. 로그인 셸이 무엇이든 되게 sh 에 맡긴다. Windows 처럼 sh 가 없으면 plain
+# shellcheck disable=SC2016  # 머신의 sh 가 푼다
+look='exec sh -c '\''PATH=$PATH:$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin; for c in herdr tmux; do command -v $c >/dev/null && { echo pocketop:$c; exit; }; done; echo pocketop:plain'\'''
+has() {   # has [ssh 의 옵션…] → 본 것을 다음을 위해 적어 둔다
+  if out=$(ssh -o ConnectTimeout=8 "$@" "$target" "$look" 2>&1) || [ $? -ne 255 ]; then :; else
+    printf '%s\n' "$out" >&2
+    return 255
+  fi
+  got=$(printf '%s\n' "$out" | sed -n 's/^pocketop:\([a-z]*\).*/\1/p' | head -n 1)
+  mkdir -p "$state/has" && printf '%s\n' "${got:-plain}" > "$state/has/$target"
+}
+
+case $mode in
+  herdr | tmux | plain) ;;
+  *)
+    mode=$(cat "$state/has/$target" 2>/dev/null)
+    if [ -n "$mode" ]; then
+      # 지난번에 본 것으로 바로 붙고, 바뀌었는지는 뒤에서 봐 다음에 쓴다
+      (has -o BatchMode=yes) </dev/null >/dev/null 2>&1 &
+    else
+      has || exit 255
+      mode=$(cat "$state/has/$target" 2>/dev/null)
+    fi
+    auto=1
+    ;;
+esac
+if [ "$mode" = herdr ] && [ ! -x "$herdr" ]; then
+  if [ -t 0 ] && [ -t 1 ]; then "$app" herdr; fi
+  if [ ! -x "$herdr" ]; then
+    if [ -z "${auto:-}" ]; then
+      t "우분투에 herdr 가 없어요" "herdr is not installed in Ubuntu" >&2
+      exit 127
+    fi
+    mode=plain
+  fi
+fi
+
+# 붙은 동안 표시를 남긴다: 막대의 칩이 어느 머신의 값을 보일지 안다 (py/paths.attached)
+mark=
+unmark() { if [ -n "$mark" ]; then rm -f "$mark"; fi; mark=; }
+if [ -n "$me" ] && mkdir -p "$state/attached" 2>/dev/null; then
+  mark=$state/attached/$$
+  printf '%s %s\n' "$me" "${DECK_TERM:-unknown}" > "$mark" 2>/dev/null || mark=
+fi
+
+if [ "$mode" != herdr ]; then
+  # 그냥 ssh 와 tmux. 붙은 적이 있는데 연결이 끊겼으면(255) 다시 붙는다. Ctrl+C 로 그만둔다
+  trap 'unmark; exit 130' INT TERM HUP
+  # shellcheck disable=SC2016  # 머신의 sh 가 푼다
+  tmux='exec sh -c '\''PATH=$PATH:/usr/local/bin:/opt/homebrew/bin; export PATH; exec tmux new-session -A -s pocketop'\'''
+  wait=1 tries=0
+  while :; do
+    began=$(date +%s)
+    if [ "$mode" = tmux ]; then
+      ssh -o ConnectTimeout=8 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -t "$target" "$tmux"
+    else
+      ssh -o ConnectTimeout=8 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$target"
+    fi
+    rc=$?
+    if [ $rc -ne 255 ]; then break; fi
+    if [ $(($(date +%s) - began)) -ge "${POCKETOP_SSH_LINKED:-10}" ]; then
+      wait=1 tries=1
+    elif [ $tries -eq 0 ] || [ $tries -ge 60 ]; then
+      break   # 열 초를 못 넘긴 첫 번째는 붙은 적이 없는 것이다: 틀린 주소나 암호로 되풀이하지 않는다
+    else
+      tries=$((tries + 1))
+    fi
+    t "$target 와 연결이 끊겼어요. ${wait}초 뒤 다시 붙어요 (그만두려면 Ctrl+C)" "Lost the connection to $target. Reconnecting in ${wait}s (Ctrl+C to stop)" >&2
+    sleep "$wait"
+    if [ $wait -lt 10 ]; then wait=$((wait * 2)); fi
+  done
+  unmark
+  exit "$rc"
+fi
+
+# ---- herdr ----
+# 바깥 터미널을 iTerm.app 이라고 알린다: herdr 는 아는 터미널에만 알림(OSC 9)을 내고, ghostty 라고 하면 그리기와 키 입력 방식까지 바꾼다.
+# 알림은 거르개(herdr-pty)가 빼내 이 확장의 서비스에 보낸다 (py/watch.py)
+TERM_PROGRAM=iTerm.app DECK_HERDR_TARGET=$target DECK_ALERT_SOCKET=@pocketop-ssh
+export TERM_PROGRAM DECK_HERDR_TARGET DECK_ALERT_SOCKET
+
+# kill 이나 끊김으로 herdr 가 스스로 정리하지 못하고 끝나면 키보드·마우스 방식이 남아 셸에 글자가 샌다. 한 번 더 보내도 해롭지 않다.
+# 대체 화면은 ?1047l 로 나간다: ?1049l 은 저장한 커서 자리로 돌아가 herdr 가 남긴 글 위에 프롬프트를 덮어 쓴다
+restore() {
+  if [ -n "$me" ] && [ -t 1 ]; then
+    printf '\033[=0;1u\033[<99u\033[>4;0m\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1047l\033[?25h'
+  fi
+  unmark
+}
+
+# 알림을 터미널로 낼지는 머신의 herdr 설정이 정한다. 읽기만 하고, 없으면 다음에 붙을 때 한 줄로 알린다 (머신의 설정은 고치지 않는다)
+if [ -n "$target" ]; then
+  seen=$state/delivery/$target
+  if [ "$(cat "$seen" 2>/dev/null)" = missing ]; then
+    t "폰 알림을 받으려면 $target 의 ~/.config/herdr/config.toml 에 [ui.toast] delivery = \"terminal\" 을 넣으세요" \
+      "To get notifications on the phone, add [ui.toast] delivery = \"terminal\" to ~/.config/herdr/config.toml on $target" >&2
+  fi
+  (
+    if conf=$(timeout 10 ssh -o BatchMode=yes -o ConnectTimeout=8 -o LogLevel=ERROR "$target" 'cat ~/.config/herdr/config.toml 2>/dev/null || true' 2>/dev/null); then
+      if printf '%s\n' "$conf" | awk '
+        /^[[:space:]]*\[/ { sec = $0; gsub(/[[:space:]]/, "", sec) }
+        sec == "[ui.toast]" && /^[[:space:]]*delivery[[:space:]]*=[[:space:]]*"terminal"/ { found = 1 }
+        END { exit !found }'; then r=ok; else r=missing; fi
+      mkdir -p "${seen%/*}" && printf '%s\n' "$r" > "$seen"
+    fi
+  ) </dev/null >/dev/null 2>&1 &
+fi
+
+root=${DDNATV_ROOT:-}
+if [ -n "$root" ]; then
+  case $home in "$root"/*) ;; *) home=$root$home ;; esac
+  set -- /system/bin/env -u LD_PRELOAD -u DDNATV_REAL_EXE -u GLIBC_TUNABLES DDNATV_ROOT="$root" HOME="$home" TMPDIR="$root/tmp" \
+    PATH="$root$lib/herdr-bin:/system/bin:$PATH" SHELL="$root$lib/herdr-bin/bash" "$home/.local/bin/herdr" "$@"
+else
+  set -- "$herdr" "$@"
+fi
+# herdr 의 화면(머신에 붙기, 우분투 안의 세션)만 거른다. `herdr pane …` 같은 명령은 그대로 띄운다
+if [ -z "$me" ]; then exec "$@"; fi
+if [ -t 0 ] && [ -t 1 ] && command -v python3 >/dev/null 2>&1; then set -- python3 "$lib/herdr-pty" "$@"; fi
+trap restore EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 131' QUIT
+trap 'exit 143' TERM
+"$@"
+rc=$?
+restore
+trap - EXIT
+exit $rc

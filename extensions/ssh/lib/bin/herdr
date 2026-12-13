@@ -1,0 +1,3 @@
+#!/bin/sh
+# 우분투에서 herdr 라고 치면 이것이 뜬다: herdr 는 정적 실행 파일이라 ../go 의 채비 없이는 게스트의 파일을 찾지 못한다
+exec "${POCKETOP_SSH_LIB:-/usr/local/lib/pocketop-ssh}/go" --herdr "$@"

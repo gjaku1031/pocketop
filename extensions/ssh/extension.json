@@ -1,0 +1,55 @@
+{
+  "$schema": "../schema/extension-v1.schema.json",
+  "apiVersion": 1,
+  "id": "ssh",
+  "name": { "en": "SSH machines", "ko": "ssh 머신" },
+  "summary": { "en": "Connect to machines by name, with keys, status chips and herdr notifications", "ko": "이름만 쳐서 머신에 붙기, 키, 상태 칩, herdr 알림" },
+  "description": {
+    "en": "Add the machines you ssh into on the phone, then type a machine's name in any Ubuntu shell to connect. Work continues in the machine's herdr or tmux session if it has one.\n\nOnly the Pocketop block in ~/.ssh/config is written; your own lines are left alone. Key passphrases are typed on the phone.\n\nWith a Pocketop widget on the desktop panel, chips show the connected machine and its CPU and memory, read over one SSH connection that stays open while you are connected. Logging in to every machine to show its status is off until you turn on \"Watch machines\".\n\nherdr (github.com/herdrdev/herdr) is downloaded only when you choose to use it.",
+    "ko": "ssh 로 붙는 머신을 폰에서 더하고, 우분투의 어느 셸에서든 이름만 쳐서 붙습니다. 머신에 herdr 나 tmux 가 있으면 하던 세션으로 이어집니다.\n\n~/.ssh/config 에서는 Pocketop 블록만 쓰고 직접 쓴 줄은 그대로 둡니다. 키의 암호는 폰에서 받습니다.\n\n데스크탑 막대에 Pocketop 위젯이 있으면 붙은 머신과 그 CPU·메모리를 칩으로 보입니다. 붙어 있는 동안 열어 두는 ssh 연결 하나로 읽습니다. 모든 머신에 로그인해 상태를 보는 것은 '머신 지켜보기' 를 켜기 전에는 하지 않습니다.\n\nherdr(github.com/herdrdev/herdr)는 쓰겠다고 할 때만 받습니다."
+  },
+  "icon": "nf:f233",
+  "author": { "name": "Pocketop maintainers" },
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
+  "minAppVersion": "0.3.0",
+  "platforms": ["arm64-v8a"],
+  "needs": { "ubuntu": "base" },
+  "permissions": {
+    "apt": ["openssh-client", "ca-certificates"],
+    "network": true,
+    "files": [
+      { "path": "/usr/local/lib/pocketop-ssh/" },
+      { "path": "~/.bashrc", "mode": "block" },
+      { "path": "~/.ssh/config", "mode": "block" },
+      { "path": "~/.claude/skills/pocketop-ssh/" }
+    ]
+  },
+  "install": "install.sh",
+  "uninstall": "uninstall.sh",
+  "commands": ["pocketop-ssh"],
+  "services": [{ "id": "watch", "cmd": ["pocketop-ssh", "watch"], "when": "base" }],
+  "tiles": [
+    { "id": "machines", "icon": "nf:f233", "label": { "en": "Machines", "ko": "머신" }, "action": { "terminal": ["pocketop-ssh", "machines"] } }
+  ],
+  "widgets": [
+    { "id": "link", "slot": "desktop-bar-start", "shape": "chip", "source": { "cmd": ["pocketop-ssh", "chip", "link"] }, "every": 10,
+      "tap": { "terminal": ["pocketop-ssh", "machines"] } },
+    { "id": "load", "slot": "desktop-bar-end", "shape": "bars", "source": { "cmd": ["pocketop-ssh", "chip", "load"] }, "every": 10 }
+  ],
+  "settings": [
+    { "id": "session", "type": "choice", "label": { "en": "Session", "ko": "이어지는 세션" }, "group": "connection",
+      "sub": { "en": "What keeps running on the machine after you disconnect", "ko": "끊겨도 머신에서 계속 도는 것" },
+      "choices": [
+        { "value": "auto", "label": { "en": "Whatever the machine has", "ko": "머신에 있는 것" } },
+        { "value": "herdr", "label": { "en": "herdr" } },
+        { "value": "tmux", "label": { "en": "tmux" } },
+        { "value": "plain", "label": { "en": "Plain ssh", "ko": "그냥 ssh" } }
+      ],
+      "default": "auto" },
+    { "id": "watch", "type": "toggle", "label": { "en": "Watch machines", "ko": "머신 지켜보기" }, "group": "connection",
+      "sub": { "en": "Log in to every machine every 45 seconds while you use the desktop", "ko": "데스크탑을 쓰는 동안 45초마다 모든 머신에 로그인해 상태를 봐요" },
+      "default": false }
+  ],
+  "data": ["~/.ssh/pocketop_ed25519", "~/.ssh/pocketop_ed25519.pub"]
+}
