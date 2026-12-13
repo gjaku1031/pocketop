@@ -322,6 +322,8 @@ class EngineBase(unittest.TestCase):
         out = []
         for d, _, names in os.walk(STATE + "/engine"):
             for p in [os.path.join(d, n) for n in names]:
+                if os.path.islink(p):   # 링크의 끝은 사본이 아니다. 끝의 사본은 따로 있다
+                    continue
                 with open(p, "rb") as f:
                     if f.read().decode("utf-8", "replace") in texts:
                         out.append(p)
@@ -498,6 +500,7 @@ class EngineTest(EngineBase):
             write(binary, "herdr\n")
             sh([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import herdr; herdr.terminal_toast()", REPO + "/extensions/ssh/py"])
 
+        remove(STATE + "/engine/replaced")   # 앞의 시험이 치워 둔 판
         for first, declared in (("1.0.1", True), ("1.0.0", False)):
             for edit in ("", "\n[theme]\nname = 1\n"):
                 for purge in ([], ["--purge"]):
