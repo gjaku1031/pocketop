@@ -530,7 +530,9 @@ public final class Extensions {
     }
 
     /**
-     * 허용받은 것들의 자산을 앱의 폴더에 받는다 (규격 3.10): 확장 id → 폴더. 아직 바꾼 것이 없어 안 되면 던지기만 하면 된다: 받던 것은 일이 끝날 때 지워진다 */
+     * 허용받은 것들의 자산을 앱의 폴더에 받는다 (규격 3.10): 확장 id → 폴더.
+     * 아직 바꾼 것이 없어 안 되면 던지기만 하면 된다: 받던 것은 일이 끝날 때 지워진다
+     */
     private Map<String, File> assets(List<Ready> all) throws IOException, InterruptedException {
         Map<String, File> out = new HashMap<>();
         Map<String, Records.Entry> installed = installed();

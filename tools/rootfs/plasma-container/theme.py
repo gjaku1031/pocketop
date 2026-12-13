@@ -194,10 +194,7 @@ def extension_wallpaper(on, off, sea, night):
         colors[n] = "%d,%d,%d" % tuple(w.stdout[:3])
     pick = lambda n, *more, up=True: engine(up, "wallpaper", "wallpaper", folder + "pictures+%s.jpg" % n, *more)["notes"]
 
-    start = time.time()
-    notes, got = pick("fog", "--latest"), becomes(colors["fog"])
-    print("     사진을 고르고 화면이 다 바뀌기까지 %.1f초 (이 컨테이너에서)" % (time.time() - start))
-    eq("확장의 사진을 건다", ([], colors["fog"]), (notes, got))
+    eq("확장의 사진을 건다", ([], colors["fog"]), (pick("fog", "--latest"), becomes(colors["fog"])))
     eq("다음 사진으로 넘긴다", ([], colors["peaks"]), (pick("peaks"), becomes(colors["peaks"])))
     eq("그 위에 색 테마를 입힌다", night, (on("night"), becomes(night))[1])
     pick("fog")

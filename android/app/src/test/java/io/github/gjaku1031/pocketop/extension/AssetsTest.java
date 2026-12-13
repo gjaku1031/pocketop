@@ -264,7 +264,7 @@ class AssetsTest {
         port.events.clear();
         // 우분투가 생겨 그리로 옮긴다: 다시 받지 않는다
         CompletableFuture<Extensions.Result> f = again();
-        port.installed(manifest("none"), "file");
+        port.record(manifest("none"), "file", "installed");   // 엔진은 기록만 적는다: 폰의 사본은 앱의 것이다
         allow();
         f.get(30, TimeUnit.SECONDS);
         assertTrue(port.commands().contains("install"));
