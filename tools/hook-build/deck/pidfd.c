@@ -178,13 +178,14 @@ static int dpidfd_text_cb(struct dl_phdr_info *info, size_t size, void *data) {
     return 1; // 첫 항목 = 주 실행 파일만
 }
 
-// 그 쪽의 사본(익명)을 만들어 고친 뒤 제자리에 바꿔 끼운다. 아직 스레드가 하나다 (생성자)
+// page 부터 size 바이트(한 쪽이나 이어진 여러 쪽)의 사본(익명)을 만들어 고친 뒤 제자리에 한 번에 바꿔 끼운다: 다 바뀌거나 하나도 안 바뀐다.
+// 아직 스레드가 하나다 (생성자)
 static int dpidfd_patch_page(uintptr_t page, size_t size, const uintptr_t *sites, const uint32_t *brks, int n) {
     char *copy = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (copy == MAP_FAILED) return -1;
     memcpy(copy, (const void *)page, size);
     for (int i = 0; i < n; i++)
-        if ((sites[i] & ~(uintptr_t)(size - 1)) == page) memcpy(copy + (sites[i] - page), &brks[i], 4);
+        if (sites[i] - page < size) memcpy(copy + (sites[i] - page), &brks[i], 4);
     __builtin___clear_cache(copy, copy + size);
     if (mprotect(copy, size, PROT_READ | PROT_EXEC) != 0 ||
         mremap(copy, size, size, MREMAP_MAYMOVE | MREMAP_FIXED, (void *)page) == MAP_FAILED) {
@@ -193,18 +194,6 @@ static int dpidfd_patch_page(uintptr_t page, size_t size, const uintptr_t *sites
     }
     __builtin___clear_cache((char *)page, (char *)page + size);
     return 0;
-}
-
-// sites(주소 차례)의 명령을 insns 로 바꾼다. 쪽마다 한 번 (deck/ghostty-pool.c 도 쓴다)
-static int dpidfd_patch(const uintptr_t *sites, const uint32_t *insns, int n) {
-    size_t size = (size_t)sysconf(_SC_PAGESIZE);
-    int ret = 0;
-    for (int i = 0; i < n; i++) {
-        uintptr_t page = sites[i] & ~(uintptr_t)(size - 1);
-        if (i && (sites[i - 1] & ~(uintptr_t)(size - 1)) == page) continue; // 앞 자리와 같은 쪽은 이미 했다
-        if (dpidfd_patch_page(page, size, sites, insns, n) != 0) ret = -1;
-    }
-    return ret;
 }
 
 static int dpidfd_kernel_knows(void) {
@@ -244,8 +233,13 @@ __attribute__((constructor(105))) static void dpidfd_init(void) {
     sa.sa_flags = SA_SIGINFO | SA_RESTART;
     sigemptyset(&sa.sa_mask);
     if (sigaction(SIGTRAP, &sa, &g_pidfd_old_trap) != 0) goto out;
-    if (dpidfd_patch(sites, brks, n) != 0)
-        fprintf(stderr, "ddnatv: ghostty 의 pidfd 호출을 바꾸지 못함: %s (#59)\n", strerror(errno));
+    size_t size = (size_t)sysconf(_SC_PAGESIZE);
+    for (int i = 0; i < n; i++) {
+        uintptr_t page = sites[i] & ~(uintptr_t)(size - 1);
+        if (i && (sites[i - 1] & ~(uintptr_t)(size - 1)) == page) continue; // 앞 자리와 같은 쪽은 이미 했다 (자리는 주소 차례)
+        if (dpidfd_patch_page(page, size, sites, brks, n) != 0)
+            fprintf(stderr, "ddnatv: ghostty 의 pidfd 호출을 바꾸지 못함: %s (#59)\n", strerror(errno));
+    }
 out:
     errno = saved_errno;
 }
