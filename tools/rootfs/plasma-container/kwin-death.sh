@@ -14,14 +14,16 @@ for _ in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/wayland-0" ] && break; sleep 0.1;
 blocked='import os, signal, sys; signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGTERM]); os.execvp(sys.argv[1], sys.argv[1:])'
 start() { WAYLAND_DISPLAY=wayland-0 python3 -c "$blocked" deck-desktop 1280 720 > "/tmp/$1.log" 2>&1 & top=$!; }
 inner() { pgrep -f '^/usr/bin/kwin_wayland --wayland-fd'; }
+# 켜진 때부터의 ms. 시간은 모두 이것으로 잰다: 벽시계(date, SECONDS)는 재는 사이에 맞춰지면 뒤로 간다 (걸린 시간이 -464ms 로 나온 적이 있다)
+now() { local s; read -r s _ < /proc/uptime; echo "${s/./}0"; }
 # until_ <초> <명령…>
-until_() { local end=$((SECONDS + $1)); shift; until "$@" > /dev/null 2>&1; do (( SECONDS < end )) || return 1; sleep 0.1; done; }
+until_() { local end=$(($(now) + $1 * 1000)); shift; until "$@" > /dev/null 2>&1; do (( $(now) < end )) || return 1; sleep 0.1; done; }
 answers() { python3 /repo/tools/rootfs/plasma-container/wl-answers.py "$XDG_RUNTIME_DIR/wayland-1"; }
 gone() { ! kill -0 "$top"; }
 # ended <열쇠> <초>: 맨 위가 그 안에 끝나면 그 종료 값, 아니면 stuck. 부른 때부터 걸린 시간은 '<열쇠>_ms=' 로
 ended() {
-  local t0 ms; t0=$(date +%s%N)
-  if until_ "$2" gone; then ms=$((($(date +%s%N) - t0) / 1000000)); wait "$top"; echo "$1=$?"; echo "$1_ms=$ms"; else echo "$1=stuck"; fi
+  local t0 ms; t0=$(now)
+  if until_ "$2" gone; then ms=$(($(now) - t0)); wait "$top"; echo "$1=$?"; echo "$1_ms=$ms"; else echo "$1=stuck"; fi
 }
 # Qt 가 컴포지터에 이어질 때만 만드는 스레드. 앱의 DesktopLeftovers 가 보는 이름과 같다 (DesktopLeftoversTest 가 견준다)
 QT_WAYLAND_THREAD=WaylandEventThr
