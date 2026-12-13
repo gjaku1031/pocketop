@@ -28,6 +28,12 @@ class McpGuideTest {
         assertTrue(read("mcp-skills/herdr/SKILL.md").contains("alerts_mute"));
     }
 
+    /** 어느 폰에서나 같은 글이다 */
+    @Test void 개발자의_기기_이름이_없다() throws IOException {
+        for (String path : new String[]{"mcp/instructions.md", "mcp/instructions-herdr.md", "mcp-skills/manage/SKILL.md", "mcp-skills/herdr/SKILL.md"})
+            assertFalse(read(path).contains("S24U"), path);
+    }
+
     @Test void 스킬은_모두_읽힌다() throws IOException {
         String[] names = new File(ASSETS, "mcp-skills").list();
         Skills skills = new Skills();
