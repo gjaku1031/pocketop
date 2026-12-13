@@ -119,5 +119,5 @@ printf 'declare -x DBUS_SESSION_BUS_ADDRESS="x"\ndeclare -x XDG_CONFIG_DIRS="/�
 eq "deck-browser: 세션 환경으로 열고 BROWSER 는 비운다" "https://example.com/?a=1&b=2 BROWSER=없음 DIRS=/세션 W=wayland-1" \
   "$(env -i PATH="$G/bin:$PATH" XDG_RUNTIME_DIR="$G/run" BROWSER=/usr/local/bin/deck-open WAYLAND_DISPLAY=wayland-0 bash "$A/deck-browser.sh" 'https://example.com/?a=1&b=2' 2>&1)"
 eq "deck-browser 가 기다리는 파일을 지킴이가 남긴다" 1 "$(grep -c '^E=${XDG_RUNTIME_DIR:-/run/deck}/deck-session-env$' "$A/deck-plasmashell-keeper.sh")"
-eq "앱이 넣는 스크립트에 deck-browser·deck-desktop-tweaks 가 있다" 1 "$(grep -c '"deck-browser", "deck-toggle", "deck-plasmashell-keeper", "deck-desktop-tweaks"' "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/gui/GuiService.java")"
+eq "앱이 넣는 스크립트에 deck-browser·deck-desktop-tweaks 가 있다" 2 "$(grep -cE 'new Script\("(deck-browser|deck-desktop-tweaks)\.sh", "usr/local/bin/\1"\)' "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestScripts.java")"
 exit $fail
