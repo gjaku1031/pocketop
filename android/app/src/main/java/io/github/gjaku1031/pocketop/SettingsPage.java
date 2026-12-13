@@ -70,11 +70,10 @@ final class SettingsPage {
     /**
      * 연결과 권한 묶음이 읽는 것 (#18).
      * @param wireless  폰의 무선 디버깅이 켜져 있다 (Deck 이 쓰기로 했는지와 따로)
-     * @param tailscale Tailscale 앱이 깔려 있다
      * @param missing   아직 허용하지 않은 권한의 이름
      */
-    record Connection(boolean wireless, Pairing pairing, boolean tailscale, List<String> missing, PacesetterStatus pacesetter) {
-        static final Connection NONE = new Connection(false, Pairing.NONE, false, List.of(), PacesetterStatus.OFF);
+    record Connection(boolean wireless, Pairing pairing, List<String> missing, PacesetterStatus pacesetter) {
+        static final Connection NONE = new Connection(false, Pairing.NONE, List.of(), PacesetterStatus.OFF);
     }
 
     /**
@@ -96,7 +95,7 @@ final class SettingsPage {
     record Option(String value, String label, boolean on) { }
 
     private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", REPORT = "report", UPDATE = "update", SKIP = "skip", EXTENSION_ADD = "extension_add",
-            WIRELESS = "wireless", PAIR = "pair", TAILSCALE = "tailscale", PERMISSIONS = "permissions", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
+            WIRELESS = "wireless", PAIR = "pair", PERMISSIONS = "permissions", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
             PACER_STATE = "pacesetter_state", MONITOR_STATE = "monitor_state", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution",
             /** 파일을 골라 부르는 줄: 줄의 이름이 곧 명령이다 */
             FONT_FILE = "font_import", THEME_FILE = "theme_import";
@@ -182,8 +181,6 @@ final class SettingsPage {
             int now = c.pairing == Pairing.PAIRED ? R.string.settings_pair_done : c.pairing == Pairing.LOST ? R.string.settings_pair_lost : R.string.settings_pair_none;
             out.add(new Row(PAIR, Kind.RUN, Texts.get(R.string.settings_pair), Texts.get(now), Texts.get(R.string.settings_pair_sub), false));
         }
-        out.add(new Row(TAILSCALE, Kind.OPEN, "Tailscale", Texts.get(c.tailscale ? R.string.settings_tailscale_installed : R.string.settings_tailscale_missing),
-                Texts.get(R.string.settings_tailscale_sub), false));
         Row auto = toggle(DeckSettings.AUTO_START, v);
         out.add(new Row(auto.id, auto.kind, auto.label, null, Texts.get(R.string.settings_auto_start_sub), auto.on));
         Row awake = toggle(DeckSettings.KEEP_AWAKE, v);
@@ -268,7 +265,7 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, WIDGETS, SKIP, EXTENSION_ADD, WIRELESS, TAILSCALE, PERMISSIONS, GUIDE, UNBLOCK, /** 주사율 창 */ RATES, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, WIDGETS, SKIP, EXTENSION_ADD, WIRELESS, PERMISSIONS, GUIDE, UNBLOCK, /** 주사율 창 */ RATES, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -294,7 +291,6 @@ final class SettingsPage {
             case DeckSettings.EXTENSIONS_BLOCKED: return Press.of(Press.What.UNBLOCK);
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());
             case WIRELESS: return Press.of(Press.What.WIRELESS);
-            case TAILSCALE: return Press.of(Press.What.TAILSCALE);
             case PERMISSIONS: return Press.of(Press.What.PERMISSIONS);
             case GUIDE: return Press.of(Press.What.GUIDE);
             default: return Press.of(r.kind == Kind.PICK ? Press.What.OPTIONS : Press.What.NONE);

@@ -17,6 +17,10 @@
 
 앞으로 할 일은 [기획서](docs/PRD.md) 에 있다.
 
+## 집 밖에서 쓰기
+
+ssh 로 내 컴퓨터에 붙거나 게임 스트리밍을 하려면 폰과 그 컴퓨터가 서로 닿아야 한다. 집 밖에서는 VPN 앱으로 둘을 같은 망에 넣는다. 예를 들어 [Tailscale](https://tailscale.com/download) 을 폰과 컴퓨터에 깔고 같은 계정으로 로그인한 뒤, Tailscale 이 준 주소로 붙는다. Pocketop 에서 켤 것은 없고, 다른 VPN 도 된다.
+
 ## 필요한 것
 
 - Android 11 이상, arm64

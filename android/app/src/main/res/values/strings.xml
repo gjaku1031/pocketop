@@ -986,10 +986,6 @@
     <string name="settings_pair_sub">Opens Developer options. With Wi-Fi on, go to Wireless debugging > “Pair device with pairing code” and enter the 6-digit code in Pocketop’s notification. If Developer options isn’t there, tap “Build number” 7 times in the phone’s software information first.</string>
     <string name="settings_pacesetter_sub">Reduces stutter and delay on the monitor. It switches each time you plug in a monitor and returns to the phone when you unplug it</string>
     <string name="settings_pacesetter_again">Set reference display again</string>
-    <string name="settings_tailscale_installed">Installed</string>
-    <string name="settings_tailscale_missing">Not installed</string>
-    <string name="settings_tailscale_sub">Connects this phone to your own computers from anywhere. Useful for ssh and game streaming away from home. Optional.</string>
-    <string name="settings_no_browser">No app can open the download page</string>
     <string name="settings_auto_start_sub">Starts Pocketop when the phone restarts or Pocketop is updated. When off, it runs only after you open it.</string>
     <string name="settings_keep_awake_sub">If off, work in the terminal may slow down or stop while the phone screen is off. It uses less battery</string>
     <string name="settings_monitor_notices_sub">Requests appear in the middle of the monitor and brief notices in its corner. Allowing still happens on the phone. When off, they appear only on the phone.</string>
@@ -1406,9 +1402,7 @@
     <string name="guide_desktop_to_wireless">Go to the wireless debugging step</string>
     <string name="guide_desktop_later">You can also install it later in Settings › Ubuntu.</string>
     <string name="guide_extras">Good to have</string>
-    <string name="guide_extras_intro">These are optional. You can find them any time in Settings › Connections and permissions.</string>
-    <string name="guide_tailscale_open">Open Tailscale</string>
-    <string name="guide_tailscale_get">Open the Tailscale download page</string>
+    <string name="guide_extras_intro">This is optional. You can change it any time in Settings › Connections and permissions.</string>
     <string name="guide_extensions">Recommended extensions</string>
     <string name="guide_extensions_intro">Extensions add features to Pocketop. Before each one is installed, you see what it can do and are asked to allow it.</string>
     <string name="guide_extensions_none">There are no recommended extensions right now.</string>

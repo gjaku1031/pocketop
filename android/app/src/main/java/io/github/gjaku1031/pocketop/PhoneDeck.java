@@ -649,7 +649,6 @@ class PhoneDeck implements TileGrid.Listener {
             case REPORT: show(Page.REPORT); break;
             case WIDGETS: show(Page.WIDGETS); break;
             case WIRELESS: act.toggleWireless(); break;
-            case TAILSCALE: openTailscale(); break;
             case PERMISSIONS: act.startActivity(io.github.gjaku1031.pocketop.setup.SetupActivity.intent(act)); break;
             case UNBLOCK:
                 DeckSettings.blockExtension(act, null);
@@ -678,8 +677,6 @@ class PhoneDeck implements TileGrid.Listener {
                     if (!marketPage.add(Repository.typed(text))) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.market_busy));
                 });
     }
-
-    private void openTailscale() { if (!AndroidPhoneDeckSources.openTailscale(act)) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.settings_no_browser)); }
 
     /** 설정 화면의 누름을 명령 코어로. 값이 바뀐 것은 줄에 보이니 답은 알릴 것이 있을 때만 머리줄에 */
     private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args) { command(name, args, null); }

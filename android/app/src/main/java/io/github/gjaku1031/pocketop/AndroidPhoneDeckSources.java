@@ -160,22 +160,6 @@ final class AndroidPhoneDeckSources {
                 source(market::state, market::watch));
     }
 
-    /** Tailscale 앱을 여는 인텐트, 깔려 있지 않으면 null */
-    static android.content.Intent tailscale(android.content.Context c) { return c.getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn"); }
-
-    /** Tailscale 앱을, 없으면 받는 곳을 연다. 열 앱이 없으면 false */
-    static boolean openTailscale(android.content.Context c) {
-        android.content.Intent i = tailscale(c);
-        if (i == null) i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://tailscale.com/download/android"));
-        try {
-            c.startActivity(i);
-            return true;
-        } catch (android.content.ActivityNotFoundException e) {
-            android.util.Log.w(DeckActivity.TAG, "Tailscale 을 열 앱이 없음", e);
-            return false;
-        }
-    }
-
     /** 설치의 진행은 받는 바이트와 로그 줄마다 온다: 반 초에 한 번만 */
     private static io.github.gjaku1031.pocketop.guest.GuestInstall.Listener slow(Handler h, Runnable c) {
         java.util.concurrent.atomic.AtomicBoolean waiting = new java.util.concurrent.atomic.AtomicBoolean();
@@ -192,7 +176,7 @@ final class AndroidPhoneDeckSources {
         return new SettingsPage.Values(act.getSharedPreferences("deck", android.content.Context.MODE_PRIVATE).getAll(), themes,
                 skip.devBuild(), skip.on(), BuildConfig.VERSION_NAME, io.github.gjaku1031.pocketop.update.Updater.get(act).line(),
                 new SettingsPage.Connection(WirelessDebugging.on(act), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).pairing(),
-                        tailscale(act) != null, io.github.gjaku1031.pocketop.setup.SetupActivity.missingNames(act),
+                        io.github.gjaku1031.pocketop.setup.SetupActivity.missingNames(act),
                         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).status()),
                 UbuntuInfo.of(act).read(),
                 new SettingsPage.Keyboard(!io.github.gjaku1031.pocketop.capability.Capabilities.of(act).table()

@@ -560,10 +560,6 @@ public class GuideActivity extends Activity {
     /** 안내만 한다: 여기서 켜고 끄는 것은 없다 */
     private void extras() {
         para(Texts.get(R.string.guide_extras_intro));
-        card("Tailscale", AndroidPhoneDeckSources.tailscale(this) != null ? R.string.settings_tailscale_installed : R.string.settings_tailscale_missing, R.string.settings_tailscale_sub);
-        pill(AndroidPhoneDeckSources.tailscale(this) != null ? R.string.guide_tailscale_open : R.string.guide_tailscale_get, false, () -> {
-            if (!AndroidPhoneDeckSources.openTailscale(this)) warn(Texts.get(R.string.settings_no_browser));
-        });
         card(Texts.get(R.string.setting_auto_start), DeckSettings.autoStart(this) ? R.string.home_wireless_on : R.string.home_wireless_off, R.string.settings_auto_start_sub);
         nextButton(R.string.guide_finish);
     }

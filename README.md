@@ -17,6 +17,10 @@ Plug a monitor into your Android phone and work on it like a computer: an Ubuntu
 
 What comes next is in the [product requirements](docs/PRD.md) (Korean).
 
+## Away from home
+
+For ssh or game streaming, the phone and your computer have to reach each other. Away from home, put both on the same network with a VPN app. For example, install [Tailscale](https://tailscale.com/download) on the phone and the computer, sign in to the same account, and connect to the address Tailscale gives you. There is nothing to turn on in Pocketop, and other VPNs work too.
+
 ## What you need
 
 - Android 11 or later, arm64

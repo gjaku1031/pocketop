@@ -986,10 +986,6 @@
     <string name="settings_pair_sub">개발자 옵션이 열려요. 와이파이를 켠 채 무선 디버깅 > \'페어링 코드로 기기 페어링\' 을 열고 6자리 코드를 Pocketop 알림에 넣어 주세요. 개발자 옵션이 없으면 먼저 폰의 소프트웨어 정보에서 \'빌드번호\' 를 7번 누르세요.</string>
     <string name="settings_pacesetter_sub">모니터 쪽의 끊김과 지연이 줄어요. 모니터를 꽂을 때마다 바꾸고, 뽑으면 폰으로 돌아가요</string>
     <string name="settings_pacesetter_again">기준 화면 다시 걸기</string>
-    <string name="settings_tailscale_installed">깔려 있어요</string>
-    <string name="settings_tailscale_missing">안 깔려 있어요</string>
-    <string name="settings_tailscale_sub">밖에서도 이 폰과 내 컴퓨터를 이어 줘요. 집 밖에서 ssh 나 게임 스트리밍을 할 때 좋아요. 없어도 돼요.</string>
-    <string name="settings_no_browser">받는 곳을 열 앱이 없어요</string>
     <string name="settings_auto_start_sub">폰을 다시 켜거나 Pocketop 을 업데이트하면 스스로 떠요. 끄면 앱을 열 때만 돌아요.</string>
     <string name="settings_keep_awake_sub">끄면 폰 화면이 꺼진 동안 터미널의 일이 느려지거나 멈출 수 있어요. 배터리는 덜 써요</string>
     <string name="settings_monitor_notices_sub">요청은 모니터 가운데에, 잠깐 알림은 구석에 떠요. 허용은 폰에서만 해요. 끄면 폰에만 떠요.</string>
@@ -1406,9 +1402,7 @@
     <string name="guide_desktop_to_wireless">무선 디버깅 단계로</string>
     <string name="guide_desktop_later">나중에 설정 › 우분투에서도 깔 수 있어요.</string>
     <string name="guide_extras">해 두면 좋은 것</string>
-    <string name="guide_extras_intro">없어도 돼요. 설정 › 연결과 권한에서 언제든 볼 수 있어요.</string>
-    <string name="guide_tailscale_open">Tailscale 열기</string>
-    <string name="guide_tailscale_get">Tailscale 받는 곳 열기</string>
+    <string name="guide_extras_intro">없어도 돼요. 설정 › 연결과 권한에서 언제든 바꿀 수 있어요.</string>
     <string name="guide_extensions">추천 확장</string>
     <string name="guide_extensions_intro">확장으로 Pocketop 에 기능을 더할 수 있어요. 설치하기 전에 확장마다 무엇을 할 수 있는지 보이고 허용을 물어요.</string>
     <string name="guide_extensions_none">지금 추천하는 확장이 없어요.</string>
