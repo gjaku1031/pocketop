@@ -3,6 +3,8 @@ package io.github.gjaku1031.pocketop.connect;
 import android.os.Handler;
 import android.os.Looper;
 
+import io.github.gjaku1031.pocketop.guest.DesktopBarWidget;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -17,6 +19,7 @@ import java.util.concurrent.TimeUnit;
  * 연결 창의 머신 목록과 마지막 확인 값 (#372, 사용자 12-05: 창을 열 때 새로 재며 느리게 펼쳐지지 않게).
  * 뒤에서 {@link #SLOW_MS}마다 게스트 ~/.ssh/config 의 머신을 모두 확인해 두고({@link MachineCheck#check}, 붙여 둔 ssh 위에서),
  * 창이 열려 있는 동안은 {@link #FAST_MS}마다. 창은 마지막 값을 바로 그린다. 시작·멈춤·읽기는 메인 스레드에서.
+ * 값을 보일 위 막대가 데스크탑에 없으면 확인하지 않는다: 사용자의 서버에 까닭 없이 로그인 기록을 쌓지 않는다 (#144).
  * 창이 닫혀 있을 때의 확인은 붙은 머신 밖의 연결을 끝나면 닫는다 ({@link MachineLink#closeAfterCheck}, #377).
  */
 public final class MachineDirectory {
@@ -73,7 +76,7 @@ public final class MachineDirectory {
         busy = true;
         boolean open = fast;
         IO.execute(() -> {
-            List<String> hs = MachineCheck.hosts();
+            List<String> hs = open || DesktopBarWidget.placed() ? MachineCheck.hosts() : Collections.emptyList();
             main.post(() -> {
                 if (!hs.equals(hosts)) { hosts = hs; changed.run(); }
             });

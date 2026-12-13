@@ -5,6 +5,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.guest.DesktopBarWidget;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
@@ -28,6 +29,7 @@ import java.util.function.Consumer;
  * 게스트에도 Claude Code 가 로그인돼 있어(~/.claude/.credentials.json) 사용량 스크립트를 게스트에서 30초마다 돌린다.
  * 스크립트 원본은 저장소 tools/usage/claude-usage-store.py: 빌드가 assets/linux/deck-claude-usage 로 묶고
  * 앱이 켤 때마다 게스트 {@link #SCRIPT} 에 쓴다 ({@code guest.LinuxRuntime}). 받은 값은 메인 스레드에서 넘긴다.
+ * 값을 보일 위 막대가 데스크탑에 없으면 돌리지 않는다: 스크립트는 api.anthropic.com 에 묻고, 만료된 로그인을 갱신해 사용자의 파일을 고쳐 쓴다 (#144).
  */
 public final class GuestClaudeUsage {
     static final String TAG = "DeckUsage";
@@ -70,6 +72,7 @@ public final class GuestClaudeUsage {
     private void poll() {
         String out = null, why = null;
         if (LinuxRuntime.context() == null || !LinuxRuntime.available()) why = "우분투 없음";
+        else if (!DesktopBarWidget.placed()) return;
         else {
             try { out = run(); }
             catch (IOException | RuntimeException e) {
