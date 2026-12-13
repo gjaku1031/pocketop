@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.function.Predicate;
 
 /**
  * MCP 서버의 문: 유닉스 소켓 {@code files/.wayland-rt/mcp.sock} = 게스트의 {@code /run/deck/mcp.sock} (#301, ADR-0027).
@@ -29,12 +30,14 @@ public final class McpSocket {
 
     private final McpServer server;
     private final File token;
-    private final McpAuth auth = new McpAuth();
+    private final McpAuth auth;
     private final GuestSocket socket;
     private boolean started;
 
-    public McpSocket(McpServer server, File path) {
+    /** @param granted 확장이 띄운 것이지만 써도 되나. 확장이 띄운 프로그램이 붙을 때만 묻는다 */
+    public McpSocket(McpServer server, File path, Predicate<GuestCaller.Callers> granted) {
         this.server = server;
+        auth = new McpAuth(granted);
         token = new File(path.getParentFile(), "mcp.token");
         socket = new GuestSocket(TAG, path, this::connection);
     }
@@ -60,7 +63,7 @@ public final class McpSocket {
             OutputStream out = s.getOutputStream();
             BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8), 65536);
             s.setSoTimeout(HELLO_MS);
-            McpAuth.Answer a = auth.check(readLine(in), () -> GuestCaller.extensions(new File("/proc"), pid, android.os.Process.myPid()));
+            McpAuth.Answer a = auth.check(readLine(in), () -> GuestCaller.callers(new File("/proc"), pid, android.os.Process.myPid()));
             if (a.unknown() != null) Log.w(TAG, "누가 띄웠는지 읽지 못함 (토큰은 맞음)", a.unknown());
             send(out, a.line());
             if (!a.ok()) {

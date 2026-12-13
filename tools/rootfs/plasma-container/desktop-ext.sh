@@ -85,6 +85,9 @@ python3 -c 'import json; print(json.dumps({"command": "echo \"a = b\" > /tmp/fir
 pkill -f -- '--class=deck.desktop-term '; sleep 3
 run $T "" $T toggle; until_ 15 test -s /tmp/first-ran
 eq "꺼진 뒤 부르면 다시 뜨고, 처음 명령이 돈다" "a = b" "$(cat /tmp/first-ran 2>&1)"
+# 앱이 터미널 안을 알아보는 근거 (guest/GuestCaller): ghostty 에는 터미널이 없고 확장의 id 가 있고, 그 아래의 셸만 터미널(pty) 안에 있다
+pid=$(pgrep -f -- '--class=deck.desktop-term ' | head -1) a=$(pgrep -P "$pid" | head -1)
+eq "ghostty 는 터미널 밖, 그 셸은 안" "? pts/ 1" "$(ps -o tty= -p "$pid" | tr -d ' ') $(ps -o tty= -p "$a" | tr -d '0-9 ') $(tr '\0' '\n' < "/proc/$pid/environ" | grep -cx "POCKETOP_EXT_ID=$T")"
 eq "글꼴 크기" "font-size = 15" "$(grep font-size ~/.local/state/pocketop/ext/$T/ghostty.conf)"
 sleep 10; t_remove; sleep 14
 eq "켜진 채 지우기: 창·단축키·⌘V·바탕이 깔기 전으로" "a.other:up* /  / Meta+V / org.kde.image" "$(wins) / $(t_key) / $(paste_key) / $(wall)"

@@ -10,6 +10,7 @@ import io.github.gjaku1031.pocketop.catalog.CatalogFailure;
 import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.guest.GuestCaller;
 import io.github.gjaku1031.pocketop.guest.Trees;
 import io.github.gjaku1031.pocketop.mcp.Phone;
 import io.github.gjaku1031.pocketop.notice.DeckRequest;
@@ -762,6 +763,35 @@ public final class Extensions {
 
     /** 깔린 것 모두. 우분투 없이 폰에만 있는 것도 든다. 파일을 읽는다 */
     Map<String, Records.Entry> installed() { return phone.with(Records.read(port.guestHome())); }
+
+    /**
+     * 확장이 띄운 프로그램이지만 MCP 를 써도 되나 (#148, ADR-0048): 확장이 연 터미널 안에서 사람이 띄웠고, 그 확장이 깔 때 허락받았고,
+     * 터미널을 열게 한 다른 확장도 모두 공식이다 (런처의 단축키). 파일을 읽고 해시를 낸다
+     */
+    public boolean mayUseMcp(GuestCaller.Callers by) {
+        GuestCaller.Terminal t = by.terminal();
+        if (t == null) return false;
+        Map<String, Records.Entry> records = Records.read(port.guestHome());
+        Map<String, PhoneRecords.Entry> ledger = phone.read();
+        for (String id : t.openedBy()) if (!official(records.get(id), ledger.get(id))) return false;
+        PhoneRecords.Entry kept = ledger.get(t.extension());
+        if (!official(records.get(t.extension()), kept)) return false;
+        try {
+            // 깔 때 허락받은 묶음의 manifest 로 정한다: 설치 폴더의 것은 깔린 뒤에 고칠 수 있다
+            Bundle bundle = Offer.kept(Bundle.open(phone.bundle(kept.digest())), kept).bundle();
+            Manifest m = new ManifestReader(port.schema()).full(StrictJson.parse(bundle.manifest()));
+            return m.id().equals(t.extension()) && Manifest.TERMINAL.equals(m.mcp());
+        } catch (IOException e) {
+            Log.w(TAG, t.extension() + " 의 남겨 둔 묶음을 읽지 못해 그 터미널에서는 MCP 를 막음", e);
+            return false;
+        }
+    }
+
+    /** 공식 목록에서 깐 것이 깔려 있다. 게스트의 기록과 폰의 장부가 같은 묶음을 말해야 한다 */
+    private static boolean official(Records.Entry now, PhoneRecords.Entry kept) {
+        return now != null && kept != null && now.state().equals("installed") && now.origin().equals(Origin.OFFICIAL_TEXT) && kept.origin().equals(Origin.OFFICIAL_TEXT)
+                && now.digest() != null && now.digest().equals(kept.digest());
+    }
 
     // ================= 우분투가 바뀐 뒤 =================
     /** 우분투가 새로 깔렸다: 엔진이 일한 적이 없고, 기록에 있는 확장의 설치 폴더가 하나도 없다. 우분투가 없으면 아직 모른다 */

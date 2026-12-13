@@ -265,6 +265,16 @@ class MarketTest {
         assertTrue(d.facts().contains("함께 있어야 하는 확장: ⁨chips⁩"), d.facts().toString());
     }
 
+    @Test void 터미널의_MCP_를_청하는_목록_밖_확장은_받기_전에_까닭을_보인다() throws Exception {
+        Object mcp = Examples.object("mcp", "terminal");
+        Map<String, Object> term = ext("term", "1.0.0"), note = ext("alice.note", "1.0.0");
+        term.put("permissions", mcp);
+        note.put("permissions", mcp);
+        Market m = official(term).community(note).market();
+        check(m.find(Tab.OFFICIAL, "term"), Mark.NONE, null, Act.INSTALL);
+        check(m.find(Tab.COMMUNITY, "alice.note"), Mark.NONE, "공식 확장만 받을 수 있는 권한을 요구해요: 터미널에서 Pocketop 기능 쓰기");
+    }
+
     @Test void 제작자가_쓴_글은_다른_글의_차례를_바꾸지_못한다() throws Exception {
         Map<String, Object> m = ext("alice.note", "1.0.0");
         m.put("summary", Examples.object("en", "x‮kcehc"));

@@ -144,7 +144,7 @@ final class DeckMcp {
         McpServer server = new McpServer(commands, phone, skills(), BuildConfig.VERSION_NAME,
                 text("mcp/instructions.md") + (herdr ? text("mcp/instructions-herdr.md") : ""),
                 pool, (s, t) -> Log.w(TAG, s, t));
-        socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"));
+        socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"), by -> ((DeckApp) app).extensions().mayUseMcp(by));
     }
 
     // ================= 새 버전 묻기 (#28) =================

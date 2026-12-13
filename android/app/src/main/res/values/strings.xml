@@ -1527,6 +1527,8 @@
     <string name="ext_camera">Camera</string>
     <string name="ext_microphone">Microphone</string>
     <string name="ext_adb">Phone shell (wireless debugging)</string>
+    <string name="ext_mcp">Pocketop features (such as notifications and settings)</string>
+    <string name="ext_mcp_terminal">Programs you open in this terminal can use Pocketop features</string>
     <string name="ext_home_files">Files in the home folder</string>
     <string name="ext_system_files">System files</string>
     <string name="ext_mode_own">creates it</string>
@@ -1574,6 +1576,7 @@
     <string name="ext_fit_wireless">Needs wireless debugging. Turn it on in developer options and pair it with Pocketop</string>
     <string name="ext_fit_assets">Extensions with separate downloads can not be installed yet</string>
     <string name="ext_fit_carried">It comes with Pocketop, so it is not installed separately</string>
+    <string name="ext_fit_official">It asks for something only official extensions can have: Pocketop features in its terminal</string>
     <string name="ext_dep_missing">Could not find an extension that %1$s needs: %2$s (%3$s)</string>
     <string name="ext_dep_range">%1$s needs %2$s in version %3$s, but the version here would be %4$s</string>
     <string name="ext_dep_cycle">These extensions need each other in a circle: %1$s</string>

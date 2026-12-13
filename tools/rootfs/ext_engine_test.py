@@ -758,6 +758,28 @@ class EngineTest(EngineBase):
         self.assertEqual(["0" * 16] * 4, blocked)   # 설치, 그 reload, 제거, 그 reload
         self.same()
 
+    def test_command_keeps_who_called_it(self):
+        """내놓은 명령은 확장의 id 를 제 것으로 바꾸지만 부른 확장은 POCKETOP_EXT_BY 에 남는다: 앱이 그것으로 가린다 (guest/GuestCaller, ADR-0048)"""
+        for n in ("t-one", "t-two"):
+            b = bundle(n, cmds=["pkt-" + n])
+            with open("%s/bin/pkt-%s" % (b, n), "w") as f:
+                f.write('#!/bin/sh\nif [ $# = 0 ]; then echo "$POCKETOP_EXT_ID by $POCKETOP_EXT_BY"; else exec "$@"; fi\n')
+            engine("install", b, check=0)
+        one, two = "/opt/pocketop/bin/pkt-t-one", "/opt/pocketop/bin/pkt-t-two"
+        env = {k: v for k, v in os.environ.items() if not k.startswith("POCKETOP_")}
+
+        def said(*argv, **more):
+            return subprocess.run(argv, env=dict(env, **more), capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual("t-one by", said(one))   # 사람의 셸
+        self.assertEqual("t-one by", said(one, POCKETOP_EXT_ID="t-one"))   # 제 프로그램
+        self.assertEqual("t-one by example.b", said(one, POCKETOP_EXT_ID="example.b"))
+        self.assertEqual("t-two by t-one", said(one, two))
+        self.assertEqual("t-one by example.b t-one t-two", said(one, two, one, POCKETOP_EXT_ID="example.b"))
+        self.assertEqual("t-one by a*b $(x)", said(one, POCKETOP_EXT_ID="$(x)", POCKETOP_EXT_BY="a*b"))   # 글로만 다룬다
+        for n in ("t-one", "t-two"):
+            engine("uninstall", n, "--purge", check=0)
+        self.same()
+
     def test_run_a_service(self):
         """서비스는 확장의 환경으로 뜨고 (규격 4.2), 앱이 띄운 그 프로세스가 곧 서비스라 SIGTERM 하나로 내려간다"""
         seen = "/tmp/pkt-service"

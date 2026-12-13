@@ -507,6 +507,8 @@ class Checker:
         owner = owner[0].lower()
         if "." not in e["id"] or e["id"].split(".")[0] != owner:
             errors.append(f"id 가 {e['id']}: 목록 밖 확장은 {owner}.<이름> 이어야 함")
+        if e["manifest"]["permissions"].get("mcp"):   # 앱도 깔 때 거절한다 (extension/Fit)
+            errors.append("permissions/mcp 는 공식 목록의 확장만 적을 수 있음")
         errors += [f"manifest 의 {k} 이(가) 항목과 다름" for k in ("id", "version") if e["manifest"][k] != e[k]]
         if not isinstance(e["tag"], str) or len(e["tag"]) > 33 or not VERSION_TAG.match("refs/tags/" + e["tag"]):
             errors.append("판 번호 꼴의 태그가 아님")

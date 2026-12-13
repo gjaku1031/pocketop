@@ -13,6 +13,10 @@ record Manifest(Map<String, Object> json) {
     /** 우분투 단계: none·base·desktop */
     String ubuntu() { return (String) map(json.get("needs")).get("ubuntu"); }
     Map<String, Object> permissions() { return map(json.get("permissions")); }
+    /** 사람이 이 확장의 어디에서 띄운 프로그램이 MCP 를 쓰나 (규격 3.3). 안 쓰면 null. 공식 확장만 청한다 ({@link Fit#trusted}) */
+    String mcp() { return (String) permissions().get("mcp"); }
+    /** {@link #mcp} 의 값: 이 확장이 연 터미널 안 */
+    static final String TERMINAL = "terminal";
     /** 객체의 배열인 맨 위 항목 (tiles, widgets, …). 없으면 빈 목록 */
     List<Map<String, Object>> items(String field) { return maps(json, field); }
 

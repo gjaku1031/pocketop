@@ -262,6 +262,7 @@
 | `network` | 참·거짓 | 네트워크를 쓴다 |
 | `camera`, `microphone` | 참·거짓 | 카메라·마이크를 쓴다. 앱은 이 둘을 게스트 전체 단위로만 끈다 (결정 33) |
 | `adb` | 참·거짓 | 무선 디버깅으로 폰 셸을 쓴다 |
+| `mcp` | `terminal` | **공식 목록의 확장만.** 이 확장이 연 터미널 안에서 사람이 띄운 프로그램(Claude Code 등)이 Pocketop 의 MCP 를 쓴다. 확장의 서비스·위젯·타일의 명령에는 열리지 않는다 ([ADR-0048](adr/0048-extension-asks-caller-from-process.md) 결정 8). 목록 밖 확장이 적으면 설치를 거절한다 |
 | `scriptPackages` | 패키지 이름들 | 설치 스크립트가 우분투 저장소 밖에서 가져와 까는 패키지 (공식 deb, 다른 apt 저장소). `install` 이 있어야 적을 수 있다 |
 | `files` | 파일 선언들 | 확장이 자기 폴더 밖에 만들거나 고치는 게스트 경로. 아래 |
 
@@ -308,6 +309,7 @@
 | `permissions.apt` | apt 설치: 패키지 이름들 |
 | `permissions.scriptPackages` | 스크립트가 설치 (우분투 저장소 밖): 패키지 이름들 |
 | `network`·`camera`·`microphone`·`adb` | 네트워크 · 카메라 · 마이크 · 폰 셸(무선 디버깅) |
+| `mcp` | Pocketop 기능 (알림, 설정 등): 이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요 |
 | `files` 의 `~/…` | 홈 폴더: 경로 (방식) |
 | `files` 의 그 밖 | 시스템 파일: 경로 (방식) |
 | `files` 가 셸·로그인·데스크탑의 자동 실행 자리(`~/.bashrc`, `~/.bash_aliases`, `~/.profile`, `/etc/profile.d/`, `~/.config/autostart/`, `/etc/xdg/autostart/` 등)에 닿음 | 로그인할 때 자동으로 실행 |
@@ -636,6 +638,7 @@ KDE(Plasma 6.6)에서 잰 것이다. 색을 바꾸는 테마는 예제 [`paper`]
 | 변수 | 값 | 언제 |
 |---|---|---|
 | `POCKETOP_EXT_ID`, `POCKETOP_EXT_VERSION` | 확장의 id 와 판 | 늘 |
+| `POCKETOP_EXT_BY` | 이 명령을 부른 다른 확장의 id 들 (빈칸으로 나눔) | 다른 확장의 프로그램이 `commands` 의 명령을 불렀을 때 |
 | `POCKETOP_EXT_DIR`, `POCKETOP_EXT_CONFIG`, `POCKETOP_EXT_STATE` | 설치·설정·상태 폴더 | 늘 |
 | `POCKETOP_API`, `POCKETOP_APP_VERSION` | 규격의 판(`1`), 앱의 판 | 늘 |
 | `POCKETOP_UBUNTU` | 깔린 단계 `base`·`desktop` | 늘 |
@@ -653,9 +656,9 @@ KDE(Plasma 6.6)에서 잰 것이다. 색을 바꾸는 테마는 예제 [`paper`]
 | `DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR` | 떠 있는 데스크탑의 D-Bus 에 닿는 값. 설정을 다시 읽으라고 알릴 때 쓴다 | 데스크탑이 떠 있을 때의 설치·제거·`reload` 스크립트, 테마의 `apply`·`revert` |
 | 데스크탑 세션의 변수 (`WAYLAND_DISPLAY` 등) | | `when: desktop`, `monitor`, 데스크탑이 떠 있을 때의 `guest`·`tap` |
 
-**확장의 환경에는 MCP 의 것을 넣지 않는다** (결정 33, 기술 4차). 확장은 MCP 소켓에 붙어서는 안 된다. 소켓은 토큰을 받고, 앱은 확장이 띄운 프로그램이면 토큰이 맞아도 거절한다 ([ADR-0048](adr/0048-extension-asks-caller-from-process.md)). 같은 계정이라 일부러 피하는 것까지 막지는 못한다 ([8장](#8-나쁜-확장이-하려-들-일)). 확장이 연 터미널에서 사람이 띄운 Claude Code 도 같은 까닭으로 MCP 를 쓰지 못한다.
+**확장의 환경에는 MCP 의 것을 넣지 않는다** (결정 33, 기술 4차). 확장은 MCP 소켓에 붙어서는 안 된다. 소켓은 토큰을 받고, 앱은 확장이 띄운 프로그램이면 토큰이 맞아도 거절한다 ([ADR-0048](adr/0048-extension-asks-caller-from-process.md)). 같은 계정이라 일부러 피하는 것까지 막지는 못한다 ([8장](#8-나쁜-확장이-하려-들-일)). 확장이 연 터미널에서 사람이 띄운 Claude Code 도 같은 까닭으로 MCP 를 쓰지 못한다. `permissions.mcp` 를 허락받은 공식 확장의 터미널만 예외다 ([3.3](#33-권한-permissions)).
 
-`commands` 로 내놓은 명령을 사용자가 셸에서 치면 앞의 세 줄(id·판, 폴더, 규격·앱 판)이 채워진 채로 돈다.
+`commands` 로 내놓은 명령을 사용자가 셸에서 치면 id·판, 폴더, 규격의 판이 채워진 채로 돈다.
 
 ### 4.3 앱에 부탁하기: pocketop-ext
 

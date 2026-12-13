@@ -1326,6 +1326,8 @@ class Engine:
             os.makedirs(BIN, exist_ok=True)
             with open(os.path.join(BIN, name), "w", encoding="utf-8") as f:
                 f.write("#!/bin/sh\n# Written by the Pocketop extension engine: a command of the extension named below\n%s" % command_mark(rec["id"]))
+                # 부른 확장을 남긴다: 아래에서 id 를 제 것으로 바꾸고 exec 하면 앱이 조상에서 찾지 못한다 (guest/GuestCaller)
+                f.write("""case " %s ${POCKETOP_EXT_BY:-} " in *" ${POCKETOP_EXT_ID:-%s} "*) ;; *) export POCKETOP_EXT_BY="${POCKETOP_EXT_BY:+$POCKETOP_EXT_BY }$POCKETOP_EXT_ID" ;; esac\n""" % (rec["id"], rec["id"]))
                 for k in ("POCKETOP_EXT_ID", "POCKETOP_EXT_VERSION", "POCKETOP_EXT_DIR", "POCKETOP_EXT_CONFIG", "POCKETOP_EXT_STATE", "POCKETOP_API"):
                     f.write("export %s='%s'\n" % (k, self.env(rec, "")[k]))
                 f.write("exec '%s/bin/%s' \"$@\"\n" % (rec["dir"], name))

@@ -312,13 +312,13 @@ public final class Market {
     }
 
     // ================= 읽기 =================
-    private Read read(ExtensionEntry e) { return read(e.manifest.toString().getBytes(StandardCharsets.UTF_8), e.id); }
+    private Read read(ExtensionEntry e) { return read(e.manifest.toString().getBytes(StandardCharsets.UTF_8), e.id, !e.official); }
 
     private Read placed(Records.Entry r) { return named(inPlace(r), r.id(), r.origin(), r.digest()); }
 
     private Read inPlace(Records.Entry r) {
         try {
-            return read(Files.readAllBytes(new File(r.folder(port.guestRoot()), Bundle.MANIFEST).toPath()), r.id());
+            return read(Files.readAllBytes(new File(r.folder(port.guestRoot()), Bundle.MANIFEST).toPath()), r.id(), Repository.of(r.origin()) != null);
         } catch (IOException e) {
             Log.w(Extensions.TAG, "깔린 " + r.id() + " 의 manifest 를 읽지 못함", e);
             return new Read(null, r.id(), null);   // 까는 중이거나 우분투가 바뀌었다. 무엇이 문제인지는 기록의 상태가 말한다
@@ -334,14 +334,14 @@ public final class Market {
         String name = id;
         if (digest != null && !digest.isEmpty()) {
             try {
-                name = read(Files.readAllBytes(new File(new PhoneRecords(port.phone()).bundle(digest), Bundle.MANIFEST).toPath()), id).name;
+                name = read(Files.readAllBytes(new File(new PhoneRecords(port.phone()).bundle(digest), Bundle.MANIFEST).toPath()), id, Repository.of(origin) != null).name;
             } catch (IOException e) { Log.i(Extensions.TAG, id + " 의 묶음이 폰에 없음"); }
         }
         ExtensionEntry e = name.equals(id) ? entry(id, origin) : null;
         return new Read(null, e == null ? name : read(e).name, r.why);
     }
 
-    private Read read(byte[] json, String id) {
+    private Read read(byte[] json, String id, boolean outside) {
         String name = id;
         try {
             Object o = StrictJson.parse(json);
@@ -350,7 +350,8 @@ public final class Market {
             ShownText misfit = Fit.head(head, device);
             if (misfit != null) return new Read(null, name, misfit.get());
             Manifest m = reader.full(o);
-            misfit = Fit.phone(m, device);
+            misfit = Fit.trusted(m, outside);
+            if (misfit == null) misfit = Fit.phone(m, device);
             return new Read(m, name, misfit == null ? null : misfit.get());
         } catch (BadManifestException e) {
             Log.w(Extensions.TAG, id + " 의 manifest 가 규격에 맞지 않음", e);

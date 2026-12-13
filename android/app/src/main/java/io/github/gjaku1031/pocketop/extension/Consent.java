@@ -209,6 +209,7 @@ final class Consent {
         if (Boolean.TRUE.equals(p.get("microphone"))) uses.add(Texts.get(R.string.ext_microphone));
         if (Boolean.TRUE.equals(p.get("adb"))) uses.add(Texts.get(R.string.ext_adb));
         add(R.string.ext_uses, uses, false);
+        add(R.string.ext_mcp, m.mcp() == null ? List.of() : List.of(Texts.get(R.string.ext_mcp_terminal)), true);
     }
 
     /** 사람이 받을 크기: 1 MB 아래는 KB 로 올림 */

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.BackupTrip;
+import io.github.gjaku1031.pocketop.guest.GuestCaller;
 import io.github.gjaku1031.pocketop.guest.Trees;
 import io.github.gjaku1031.pocketop.notice.DeckRequest;
 import io.github.gjaku1031.pocketop.notice.Notices;
@@ -78,6 +79,53 @@ class AgainTest {
     private List<List<String>> installs() { return port.calls.stream().filter(c -> c.get(0).equals("install")).toList(); }
 
     private void restart() { extensions = new Extensions(port, notices); }
+
+    // ================= 터미널의 MCP (#148) =================
+    private static Map<String, Object> terminal(String id) {
+        Map<String, Object> m = manifest(id);
+        m.put("permissions", Examples.object("mcp", "terminal"));
+        return m;
+    }
+
+    private boolean mcp(String id, String... openedBy) { return extensions.mayUseMcp(new GuestCaller.Callers(List.of(id), new GuestCaller.Terminal(id, List.of(openedBy)))); }
+
+    @Test void 공식_확장이_열게_한_터미널에서만_쓴다() throws Exception {
+        install(terminal("term"));
+        install(manifest("launcher"));
+        port.installed(manifest("example.b"), "https://github.com/example/b");
+        assertTrue(mcp("term", "launcher"));
+        assertFalse(mcp("term", "example.b"));
+        assertFalse(mcp("term", "launcher", "example.b"));
+        assertFalse(mcp("term", "none"));
+        assertFalse(mcp("launcher", "term"), "허락은 터미널의 확장이 받은 것이어야 한다");
+    }
+
+    @Test void 허락받고_깐_공식_확장만_터미널에서_MCP_를_쓴다() throws Exception {
+        install(terminal("term"));
+        install(manifest("other"));
+        assertTrue(mcp("term"));
+        assertFalse(extensions.mayUseMcp(new GuestCaller.Callers(List.of("term"), null)), "그 확장의 서비스");
+        for (String id : List.of("other", "none", "../term", "")) assertFalse(mcp(id), id);
+    }
+
+    @Test void 깔린_뒤에_고친_manifest_는_보지_않는다() throws Exception {
+        install(manifest("other"));
+        port.installed(terminal("other"), "official");   // 설치 폴더와 기록이 바뀌었다: 장부의 해시와 다르다
+        assertFalse(mcp("other"));
+        install(terminal("term"));
+        Files.writeString(phone.bundle(phone.read().get("term").digest()).toPath().resolve("more"), "x");
+        assertFalse(mcp("term"), "남겨 둔 묶음이 그 묶음이 아니다");
+    }
+
+    @Test void 장부나_기록의_출처가_공식이_아니면_쓰지_못한다() throws Exception {
+        install(terminal("term"));
+        ledger("\"official\"", "\"file\"");
+        assertFalse(mcp("term"));
+        ledger("\"file\"", "\"official\"");
+        assertTrue(mcp("term"));
+        port.installed(terminal("term"), "https://github.com/example/tiles");
+        assertFalse(mcp("term"));
+    }
 
     @Test void 우분투가_그대로면_묻지_않는다() throws Exception {
         install(manifest("aa"));

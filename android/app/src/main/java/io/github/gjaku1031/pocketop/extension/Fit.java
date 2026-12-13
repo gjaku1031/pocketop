@@ -54,8 +54,16 @@ final class Fit {
 
     /** 표의 3~6. 3 의 "규격에 맞지 않음" 은 읽는 쪽이 {@link #BROKEN} 으로 답하고, 7(의존과 출처)은 {@link Dependencies} 가 본다 */
     static ShownText rest(Manifest m, Origin from, Device d) {
-        return owned(m.id(), from) ? phone(m, d) : BROKEN;
+        if (!owned(m.id(), from)) return BROKEN;
+        ShownText untrusted = trusted(m, from.kind() == Origin.Kind.REPOSITORY);
+        return untrusted != null ? untrusted : phone(m, d);
     }
+
+    /**
+     * 목록 밖의 확장이 공식 확장만 청할 수 있는 권한을 청하나. 디버그 명령으로 넣은 파일은 깔린다: 목록에 올리기 전에 폰에서 써 볼 수 있게.
+     * 그 터미널에서도 MCP 는 되지 않는다 ({@link Extensions#mayUseMcp} 는 공식만 받는다)
+     */
+    static ShownText trusted(Manifest m, boolean outside) { return m.mcp() != null && outside ? ShownText.of(R.string.ext_fit_official) : null; }
 
     /** {@link #rest} 에서 출처를 뺀 것: 아직 받지 않은 목록의 항목이나 이미 깔린 것이 이 폰에 맞나 */
     static ShownText phone(Manifest m, Device d) {

@@ -16,6 +16,7 @@
   {"name": "license-empty", "base": "ssh", "set": {"/license": ""}, "rule": "schema", "at": "/license"},
   {"name": "platforms-empty", "base": "ssh", "set": {"/platforms": []}, "rule": "schema", "at": "/platforms"},
   {"name": "needs-unknown-stage", "base": "ssh", "set": {"/needs/ubuntu": "wine"}, "rule": "schema", "at": "/needs/ubuntu"},
+  {"name": "mcp-elsewhere", "base": "ssh", "set": {"/permissions/mcp": "service"}, "rule": "schema", "at": "/permissions/mcp"},
   {"name": "apt-with-version", "base": "ssh", "set": {"/permissions/apt/0": "openssh-client=1:9.6"}, "rule": "schema", "at": "/permissions/apt/0"},
   {"name": "path-dotdot", "base": "ssh", "set": {"/permissions/files/0/path": "~/.ssh/../.bashrc"}, "rule": "schema", "at": "/permissions/files/0"},
   {"name": "path-dotdot-after-line-separator", "base": "ssh", "set": {"/permissions/files/0/path": "~/a\u2028/../.bashrc"}, "rule": "schema", "at": "/permissions/files/0"},

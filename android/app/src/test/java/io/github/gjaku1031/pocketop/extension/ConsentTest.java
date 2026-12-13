@@ -64,6 +64,13 @@ class ConsentTest {
         assertEquals(want, lines(Manifest.map(StrictJson.parse(Files.readAllBytes(Path.of("../../extensions/examples/hello/extension.json"))))));
     }
 
+    @Test void 터미널에서_MCP_를_쓰는_것은_따로_눈에_띄게_보인다() {
+        Map<String, Object> json = Examples.set(Examples.one("ssh"), "/permissions/mcp", "terminal");
+        assertEquals(List.of("이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요"), lines(json).get("Pocketop 기능 (알림, 설정 등)"));
+        assertTrue(loud(json).contains("Pocketop 기능 (알림, 설정 등)"));
+        assertNull(lines(Examples.one("ssh")).get("Pocketop 기능 (알림, 설정 등)"));
+    }
+
     @Test void 파일과_스크립트와_시작할_때_도는_명령() {
         Map<String, List<String>> got = lines(Examples.one("starter-mac"));
         assertEquals(List.of("/usr/share/plasma/desktoptheme/pocketop/ — 새로 만들어요"), got.get("시스템 파일"));
@@ -200,6 +207,7 @@ class ConsentTest {
     @Test void 확인창에_없던_것이_생기면_늘어난_것이다() {
         assertTrue(grown("ssh", "/permissions/apt/-", "curl"), "패키지");
         assertTrue(grown("ssh", "/permissions/microphone", true), "쓰는 것");
+        assertTrue(grown("ssh", "/permissions/mcp", "terminal"), "터미널의 MCP");
         assertTrue(grown("widgets", "/widgets/0/source", Examples.object("cmd", Examples.array("other"))), "저절로 도는 명령");
         assertTrue(grown("starter-mac", "/startup/0/cmd/0", "starter-mac-apply2"), "명령은 한 글자만 달라도");
         assertTrue(grown("starter-mac", "/services", Examples.array(Examples.object("id", "x", "cmd", Examples.array("x"), "when", "base"))), "서비스");
