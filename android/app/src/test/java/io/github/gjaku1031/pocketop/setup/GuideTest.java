@@ -67,14 +67,14 @@ class GuideTest {
         assertTrue(guide().pending(), "가이드는 그대로 이어진다");
     }
 
-    @Test void 보낼_곳이_없는_크래시_동의는_건너뛴다() {
-        assertEquals(List.of(Step.DEVICE, Step.PERMISSIONS, Step.UBUNTU, Step.DEX, Step.WIRELESS, Step.DESKTOP, Step.EXTENSIONS, Step.EXTRAS), guide().steps());
-        assertEquals(Step.UBUNTU, guide().after(Step.PERMISSIONS));
-        assertEquals(Step.PERMISSIONS, guide().before(Step.UBUNTU));
+    @Test void 크래시_동의는_권한_다음이다() {
+        assertEquals(List.of(Step.DEVICE, Step.PERMISSIONS, Step.CRASH_REPORT, Step.UBUNTU, Step.DEX, Step.WIRELESS, Step.DESKTOP, Step.EXTENSIONS, Step.EXTRAS), guide().steps());
+        assertEquals(Step.CRASH_REPORT, guide().after(Step.PERMISSIONS));
+        assertEquals(Step.CRASH_REPORT, guide().before(Step.UBUNTU));
         assertNull(guide().after(Step.EXTRAS));
         assertNull(guide().before(Step.DEVICE));
-        saved.put("step", "CRASH_REPORT");
-        assertEquals(Step.DEVICE, guide().step(), "건너뛰는 단계나 모르는 단계가 적혀 있으면 처음부터");
+        saved.put("step", "없는 단계");
+        assertEquals(Step.DEVICE, guide().step(), "모르는 단계가 적혀 있으면 처음부터");
     }
 
     @Test void DeX_가_없는_폰에는_그_단계가_없다() {

@@ -8,7 +8,9 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -96,6 +98,21 @@ public final class Capabilities {
         if (Api.android12()) sb.append(" · SoC ").append(Build.SOC_MANUFACTURER).append(' ').append(Build.SOC_MODEL);
         sb.append(" · ").append(Texts.get(confirmed() ? R.string.capability_confirmed : R.string.capability_unconfirmed));
         return sb.append('\n').append(table().text()).toString();
+    }
+
+    /** 크래시 보고의 device 칸 (docs/report-api.md). 모르는 것은 null */
+    public Map<String, Object> device() {
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("manufacturer", Build.MANUFACTURER);
+        d.put("model", Build.MODEL);
+        d.put("android", Build.VERSION.RELEASE);
+        d.put("sdk", Build.VERSION.SDK_INT);
+        d.put("one_ui", oneUi());
+        d.put("soc", Api.android12() ? Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL : null);
+        String gpu = GpuName.read();
+        d.put("gpu", gpu.isEmpty() ? null : gpu);
+        d.put("capabilities", table().text());
+        return d;
     }
 
     /** 삼성이 {@code Build.VERSION} 에 더한 값: 140100 = 5.1 */

@@ -51,6 +51,18 @@ class LogOutletTest {
     }
 
     @Test void 보고는_가리기를_거쳐서만_만들어진다() {
+        for (Constructor<?> c : CrashReport.class.getDeclaredConstructors()) assertTrue(Modifier.isPrivate(c.getModifiers()), c.toString());
         for (Constructor<?> c : Report.class.getDeclaredConstructors()) assertTrue(Modifier.isPrivate(c.getModifiers()), c.toString());
+    }
+
+    @Test void 서버로_보내는_길은_크래시_보고_하나다() throws IOException {
+        assertEquals(Set.of("ReportServer.java"), having(Pattern.quote(ReportServer.ADDRESS)));
+        assertEquals(Set.of("AndroidCrash.java"), having("new ReportServer\\("));
+        assertTrue(Files.readString(SRC.resolve("report/CrashSender.java")).contains("server.send(r.bytes())"));
+    }
+
+    @Test void 네이티브_크래시의_기록을_여는_곳은_스택만_꺼낸다() throws IOException {
+        assertEquals(Set.of("AndroidCrash.java"), having("\\.getTraceInputStream\\("));
+        assertTrue(Files.readString(SRC.resolve("report/AndroidCrash.java")).contains("return Tombstone.read(all.toByteArray());"));
     }
 }

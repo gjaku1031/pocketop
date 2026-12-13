@@ -15,4 +15,8 @@
         <domain includeSubdomains="true">github.com</domain>
         <domain includeSubdomains="true">githubusercontent.com</domain>
     </domain-config>
+    <!-- 크래시 보고 (#23) -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">report.maekr.cloud</domain>
+    </domain-config>
 </network-security-config>

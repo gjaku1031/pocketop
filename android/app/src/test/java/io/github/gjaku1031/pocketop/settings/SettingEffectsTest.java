@@ -20,6 +20,7 @@ class SettingEffectsTest {
         @Override public void camera() { did.add("camera"); }
         @Override public void language() { did.add("language"); }
         @Override public void developer() { did.add("developer"); }
+        @Override public void crashReports() { did.add("crashReports"); }
         @Override public void updateChannel() { did.add("updateChannel"); }
         @Override public void wirelessUse() { did.add("wirelessUse"); }
         @Override public void shellInput() { did.add("shellInput"); }

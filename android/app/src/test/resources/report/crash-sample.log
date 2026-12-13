@@ -1,0 +1,19 @@
+12-13 20:20:01.001  4321  4330 I DeckGui : 컴포지터 시작 2560x1440 120, 박자 off
+12-13 20:20:02.002  4321  4330 I DeckMonitor: 모니터 연결됨 119.88Hz
+12-13 20:20:03.003  4321  4330 I DeckMoonlight: 붙음 192.0.2.17:47989 (지어낸서재PC)
+12-13 20:20:04.004  4321  4330 I DeckMoonlight: 길 2001:db8::17 → stream.example.com
+12-13 20:20:05.005  4321  4330 W DeckLinux: ssh fakebox 에 붙지 못함: fakeuser@fakebox.example.com Permission denied
+12-13 20:20:06.006  4321  4330 I DeckLinux: HostName 198.51.100.9 User fakeuser
+12-13 20:20:07.007  4321  4330 I DeckUpdate: 토큰 github_pat_11FAKEFAKE0123456789_fakefakefake 저장
+12-13 20:20:08.008  4321  4330 I DeckUpdate: Authorization: Bearer fakebearer.fakebearer
+12-13 20:20:09.009  4321  4330 I DeckService: 와이파이 SSID: "FakeHomeWifi" BSSID 주소 없음
+12-13 20:20:10.010  4321  4330 I DeckPacesetter: adb pair 127.0.0.1:37123 048213
+12-13 20:20:11.011  4321  4330 I DeckClip: 클립보드 → 게스트: 지어낸붙여넣기
+12-13 20:20:12.012  4321  4330 I DeckKeys: 키 KEYCODE_F 지어낸친글자
+12-13 20:20:13.013  4321  4330 I Deck    : 지어낸친글자 를 넣음
+12-13 20:20:14.014  4321  4330 I DeckGhostty: $ fakecommand --password fakepass
+12-13 20:20:15.015  4321  4330 I DeckNotice: 지어낸알림제목
+12-13 20:20:16.016  4321  4330 I DeckMic : 고름: ⟦지어낸이어폰⟧ 켬
+12-13 20:20:17.017  4321  4330 W DeckLinux: 열지 못함 /home/ubuntu/지어낸문서.txt
+12-13 20:20:18.018  4321  4330 I DroidDeckWayland: [stats] last 10 s: 1199 frames
+12-13 20:20:19.019  4321  4330 W DeckGui : 컴포지터가 끊김

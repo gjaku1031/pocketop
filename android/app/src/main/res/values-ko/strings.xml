@@ -1414,8 +1414,10 @@
     <string name="guide_home">홈으로</string>
     <string name="guide_finish">시작하기</string>
     <string name="guide_permissions_intro">하나씩 허용해 주세요. 허용하지 않아도 넘어갈 수 있고, 나중에 설정 › 연결과 권한에서 바꿀 수 있어요.</string>
-    <string name="guide_crash">문제 보고</string>
-    <string name="guide_crash_text">앱이 멈추면 무엇이 잘못됐는지 자동으로 보낼까요? IP 와 기기 이름은 가리고 보내요.</string>
+    <string name="guide_crash">크래시 보고</string>
+    <string name="guide_crash_text">앱이 갑자기 꺼지면 무엇이 잘못됐는지 자동으로 보낼까요? 고치는 데 쓰고, 사용 통계는 모으지 않아요. 설정에서 언제든 바꿀 수 있어요.</string>
+    <string name="guide_crash_yes">보내기</string>
+    <string name="guide_crash_no">안 보냄</string>
     <string name="guide_ubuntu_intro">Canonical 의 공식 우분투를 받아 이 폰에 맞게 고쳐요. 터미널과 데스크탑이 모두 이 안에서 돌아요.</string>
     <string name="guide_ubuntu_space">필요한 자리 %1$s · 남은 자리 %2$s · 받는 양 약 %3$s</string>
     <string name="guide_ubuntu_short">자리가 모자라요. %1$s 를 더 비운 뒤 돌아와 주세요.</string>
@@ -1509,6 +1511,20 @@
     <string name="report_compositor_log">모니터 화면 로그</string>
     <string name="report_extension_log">확장 스크립트 로그</string>
     <string name="report_deep">깊은 진단</string>
+
+    <!-- 크래시 자동 보고 (#23) -->
+    <string name="crash_notice">보내는 것: 앱이 꺼진 코드의 자리, 앱과 안드로이드의 판, 기기 모델과 능력표, 꺼지기 전의 앱 로그. IP·호스트·머신·사용자 이름은 가리고, 친 글자와 클립보드와 파일은 담지 않아요.\n보고는 Cloudflare 를 거쳐 메인테이너 서버로 가요.\n30일 뒤 지워져요. 보고마다 번호가 붙고, 설정 › 업데이트와 정보 › \'보낸 크래시 보고\' 에서 바로 지울 수 있어요.</string>
+    <string name="setting_crash_reports">크래시 자동 보고</string>
+    <string name="setting_crash_reports_sub">앱이 갑자기 꺼지면 까닭을 메인테이너에게 보내요. 개인 정보는 가려요</string>
+    <string name="crashes_title">보낸 크래시 보고</string>
+    <string name="crashes_sub">보고 번호를 보고 서버에서 지워요</string>
+    <string name="crashes_number_note">보고 번호를 아는 사람은 누구나 그 보고를 지울 수 있어요. 내용을 볼 수는 없어요.</string>
+    <string name="crashes_none">보낸 보고가 없어요</string>
+    <string name="crashes_waiting">아직 보내지 못한 보고: %1$d</string>
+    <string name="crashes_number">보고 번호 %1$s</string>
+    <string name="crashes_delete">지우기</string>
+    <string name="crashes_deleted">보고를 서버에서 지웠어요</string>
+    <string name="crashes_not_deleted">보고를 지우지 못했어요. 인터넷 연결을 보고 잠시 뒤 다시 눌러 주세요</string>
 
     <!-- 확장 설치 확인창 (#34, extension/Consent) -->
     <string name="ext_install_title">확장 %1$s 을(를) 설치할까요?</string>

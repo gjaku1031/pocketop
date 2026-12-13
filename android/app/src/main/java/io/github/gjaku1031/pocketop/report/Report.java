@@ -67,7 +67,7 @@ public final class Report {
     }
 
     /** 자르기는 가린 뒤에 한다: 먼저 자르면 값의 앞부분만 남아 꼴을 알아보지 못한다 */
-    private static List<String> clean(List<String> lines, Redactor redactor) {
+    static List<String> clean(List<String> lines, Redactor redactor) {
         List<String> out = new ArrayList<>();
         for (String l : lines) {
             // 파일 하나가 줄바꿈 없이 이어지기도 한다. 낱말 사이에서 잘라 값의 조각이 남지 않게 한다

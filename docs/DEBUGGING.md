@@ -99,6 +99,7 @@ adb logcat -d -s Deck | grep -F ' → ' | tail -1
 | `gui "page market"` | 마켓을 열고 답한다: 칸, 확장마다 `id\|상태\|할 수 있는 일\|까닭`, 하는 일, 묻고 있는 것, 지난 결과. 목록을 받는 중이면 앞서 받아 둔 것이니 조금 뒤 한 번 더 부른다 |
 | `gui "guest status"` | 우분투가 어디까지 깔렸는지. `guest reinstall` 은 홈을 두고 다시 깐다. **`reinstall wipe` 는 홈까지 지운다**. `guest free 100` 은 남은 자리가 100 MB 인 척한다 (`guest free off` 나 앱이 다시 뜰 때까지) |
 | `gui "guide"` | 설치 가이드가 어디까지 갔는지 (`step=UBUNTU pending=true …`). `guide open` 은 지금 띄우고, `guide reset` 은 다음에 앱을 열 때 처음부터 뜨게 한다 (우분투가 있으면 그래도 뜨지 않는다). 다른 디버그 명령을 보내면 떠 있던 가이드가 닫히니 그 뒤에 `guide open` 으로 다시 띄운다 |
+| `gui "crash"` | 크래시 자동 보고: 동의, 기다리는 보고, 오늘 만든 보고, 보낸 보고의 수와 보낼 곳. `crash java` 와 `crash native` 는 **앱을 죽인다**. `crash look` 은 한 시간을 기다리지 않고 지금 본다. `crash server http://127.0.0.1:<포트>` 는 로컬 서버로 보내고 `off` 로 되돌린다 (debug 종류만, 컴퓨터의 서버는 `adb reverse tcp:<포트> tcp:<포트>`). 하는 일은 로그 태그 `DeckReport`. 같은 크래시는 하루에 한 건이다 |
 | `deck "settings reset"` | 게스트가 망가져 MCP 가 안 될 때 설정 되돌리기 |
 | `moon "stats"`, `moon "monitor"` | 스트리밍 통계, 잰 모니터 주사율 |
 | `gui "capture"` | 키보드·마우스 잡기 상태 |

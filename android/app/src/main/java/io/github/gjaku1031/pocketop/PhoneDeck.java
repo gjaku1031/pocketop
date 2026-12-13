@@ -68,6 +68,7 @@ class PhoneDeck implements TileGrid.Listener {
     private final ScrollView licensesScroll, licenseScroll;
     private Legal.Doc license;
     private final ReportPage reportPage;
+    private final CrashPage crashPage;
     private final WidgetPage widgetPage;
     /** 마켓 페이지 (#38) */
     private final MarketPage marketPage;
@@ -223,6 +224,8 @@ class PhoneDeck implements TileGrid.Listener {
         licensesScroll = emptyScroll();
         licenseScroll = emptyScroll();
         reportPage = new ReportPage(act);
+        ScrollView crashes = emptyScroll();
+        crashPage = new CrashPage(act, crashes);
         pages.addView(reportPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         widgetPage = new WidgetPage(act, widgets);
         pages.addView(widgetPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -393,6 +396,8 @@ class PhoneDeck implements TileGrid.Listener {
         licenseScroll.setVisibility(p == Page.LICENSE ? View.VISIBLE : View.GONE);
         reportPage.view.setVisibility(p == Page.REPORT ? View.VISIBLE : View.GONE);
         if (p == Page.REPORT) reportPage.shown();
+        crashPage.view.setVisibility(p == Page.CRASHES ? View.VISIBLE : View.GONE);
+        if (p == Page.CRASHES) crashPage.shown();
         widgetPage.view.setVisibility(p == Page.WIDGETS ? View.VISIBLE : View.GONE);
         if (p == Page.WIDGETS) widgetPage.draw();
         marketPage.view.setVisibility(p == Page.MARKET ? View.VISIBLE : View.GONE);
@@ -511,6 +516,7 @@ class PhoneDeck implements TileGrid.Listener {
             case LICENSES: body = legal().toString(); break;
             case LICENSE: body = String.valueOf(license); break;
             case REPORT: body = reportPage.describe(); break;
+            case CRASHES: body = crashPage.describe(); break;
             case WIDGETS: body = widgetPage.describe(); break;
             case MARKET: body = marketPage.describe(); break;
             case THEMES: body = themePage.describe(); break;
@@ -801,7 +807,7 @@ class PhoneDeck implements TileGrid.Listener {
         noticeClear.setText(Texts.get(R.string.notice_clear));
         widgets.relabel();
         drawn.renewAudio();
-        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT || tiles.page() == Page.WIDGETS || tiles.page() == Page.THEMES) show(tiles.page());
+        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT || tiles.page() == Page.CRASHES || tiles.page() == Page.WIDGETS || tiles.page() == Page.THEMES) show(tiles.page());
     }
 
     private void pressSetting(SettingsPage.Row r) {
@@ -811,6 +817,11 @@ class PhoneDeck implements TileGrid.Listener {
             case OPTIONS: showPick(r); break;
             case LICENSES: show(Page.LICENSES); break;
             case REPORT: show(Page.REPORT); break;
+            case CRASH_REPORTS:
+                DeckSettings.setCrashReports(act, !r.on());
+                io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(DeckSettings.CRASH_REPORTS);   // 바뀜으로 다시 그린다
+                break;
+            case CRASHES: show(Page.CRASHES); break;
             case WIDGETS: show(Page.WIDGETS); break;
             case THEMES: show(Page.THEMES); break;
             case WIRELESS: act.toggleWireless(); break;

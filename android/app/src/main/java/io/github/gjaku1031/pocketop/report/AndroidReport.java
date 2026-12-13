@@ -88,7 +88,7 @@ public final class AndroidReport {
     static String stamp(long at) { return new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(new Date(at)); }
 
     /** 이 앱의 logcat (다른 uid 의 줄은 앱에 오지 않는다) */
-    private static List<String> logcat(Predicate<String> pick, String... more) {
+    static List<String> logcat(Predicate<String> pick, String... more) {
         List<String> cmd = new ArrayList<>(List.of("logcat", "-d", "-v", "threadtime")), out = new ArrayList<>();
         cmd.addAll(List.of(more));
         try {
@@ -104,7 +104,7 @@ public final class AndroidReport {
 
     /**
      * 우리 프로세스들이 끝난 까닭. 안드로이드가 적은 설명과 종류만 담는다.
-     * 네이티브 크래시의 기록(getTraceInputStream)에는 메모리의 글이 들어 있어 읽지 않는다
+     * 네이티브 크래시의 기록(getTraceInputStream)에는 메모리의 글이 들어 있다. 스택만 꺼내는 일은 {@link Tombstone} 이 한다
      */
     private static List<String> exits(Context app) {
         List<String> out = new ArrayList<>();

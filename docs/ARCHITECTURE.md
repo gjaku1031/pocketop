@@ -147,9 +147,19 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 무선 디버깅(셸): 시스템 logcat · SurfaceFlinger ─▶ 같은 고르기와 가리기 ─▶ files/report/deep.log ─▲
 ```
 
-- 화면은 `ReportPage` (설정 › 업데이트와 정보 › 문제 보고). 앱이 스스로 보내는 길은 없다.
+- 화면은 `ReportPage` (설정 › 업데이트와 정보 › 문제 보고). 문제 보고를 앱이 스스로 보내는 길은 없다.
 - 새 로그 태그는 `LogPick.APP` 에 적어야 보고에 들어간다. 사람의 이름이나 기기 이름을 로그에 적을 때는 `Masked.of` 로 두른다 ([ADR-0047](adr/0047-problem-report-allowlist-and-preview.md)).
 - 깊은 진단이 켜진 동안 모니터·도는 주사율·스트림 프레임을 10초마다 `DeckReport` 로 적고, 셸로는 1분마다 모은다. 남은 시간은 `DeepClock` 이 쥔다.
+
+**크래시 자동 보고** (#23, [ADR-0056](adr/0056-crash-reports-consent-and-stack-only.md))
+
+```
+죽는 순간 (프로세스마다)  잡히지 않은 예외 ─▶ CrashText ─▶ files/crash/raw ─┐
+안드로이드가 적은 것      ApplicationExitInfo 의 네이티브 기록 ─▶ Tombstone ─┴▶ CrashSender ─▶ LogPick·Redactor ─▶ CrashReport ─▶ files/crash/out ─▶ ReportServer
+```
+
+- 보내는 것은 메인 프로세스의 스레드 하나(`deck-crash`)다. 앱이 뜰 때와 한 시간마다 본다. 동의(`DeckSettings.CRASH_REPORTS`)가 꺼져 있으면 남은 것을 지운다.
+- 장부(`files/crash/state.json`)에 하루 한도와 보낸 보고의 번호가 있다. 화면은 `CrashPage`.
 
 ## 게스트 우분투
 

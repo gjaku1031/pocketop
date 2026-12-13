@@ -169,7 +169,7 @@ class SettingsFileTest {
     @Test
     void 파일로는_개발자_옵션을_켤_수_없다() {
         Map<String, Map<String, Object>> file = new LinkedHashMap<>();
-        file.put("deck", new LinkedHashMap<>(Map.of(DeckSettings.DEVELOPER, true, DeckSettings.LANGUAGE, "en")));
+        file.put("deck", new LinkedHashMap<>(Map.of(DeckSettings.DEVELOPER, true, DeckSettings.CRASH_REPORTS, true, DeckSettings.LANGUAGE, "en")));
         Map<String, Map<String, ?>> now = new LinkedHashMap<>();
         now.put("deck", Map.of(DeckSettings.DEVELOPER, false));
         assertEquals(Map.of(DeckSettings.LANGUAGE, "en"), SettingsFile.check(file, now, DeckSettings.IMPORT_RULE).accepted.get("deck"));

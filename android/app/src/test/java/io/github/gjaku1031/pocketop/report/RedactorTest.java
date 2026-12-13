@@ -49,6 +49,8 @@ class RedactorTest {
             "전화 010-0000-1234 | 1234",
             "서재컴퓨터에 붙음 | 서재",
             "host MyBox up | MyBox",
+            "ssh mybox.example.com 거절 | example",
+            "nobody@mybox.corp.example.net: 거절 | corp",
             "블루투스 Buds of Nobody 연결 | Nobody",
             "열지 못함 /home/ubuntu/문서/지어낸 계약서.pdf | 계약서",
             "open '/storage/emulated/0/Download/지어낸 사진.jpg' | 사진",

@@ -22,10 +22,12 @@ public class DeckApp extends Application {
 
     @Override public void onCreate() {
         super.onCreate();
+        io.github.gjaku1031.pocketop.report.AndroidCrash.watch(this);   // 무엇보다 먼저: 아래에서 죽은 것도 남게 (#23)
         io.github.gjaku1031.pocketop.text.Texts.init(this, io.github.gjaku1031.pocketop.settings.DeckSettings.language(this));   // 글을 꺼내는 다른 것보다 먼저
         new io.github.gjaku1031.pocketop.settings.DeckSettings(this);   // 쓰던 사람인지를 정한다: 이 앱이 파일을 남기기 전에 (firstValues)
         LinuxRuntime.init(this);
         io.github.gjaku1031.pocketop.ui.Fonts.init(getAssets());   // Theme 글꼴보다 먼저
+        if (getPackageName().equals(getProcessName())) io.github.gjaku1031.pocketop.report.AndroidCrash.of(this).start();
     }
 
     /** 메인 스레드에서 ({@code MonitorFeed.of}) */
@@ -73,6 +75,7 @@ public class DeckApp extends Application {
                 if (m != null) m.forgetAdded();   // 아직 만들지 않았으면 더한 것도 없다
             }
             @Override public void gameStreaming() { Session s = Session.ifMade(); if (s != null) s.gameStreamingChanged(); }
+            @Override public void crashReports() { io.github.gjaku1031.pocketop.report.AndroidCrash.of(DeckApp.this).changed(); }
             @Override public void updateChannel() { io.github.gjaku1031.pocketop.update.Updater.get(DeckApp.this).channelChanged(); }
             @Override public void shellInput() { io.github.gjaku1031.pocketop.shellinput.ShellInput.of(DeckApp.this).switched(); }
             // 무선 디버깅 쓰기 (#18): 붙은 것을 치우거나 다시 붙는다. 되풀이로 붙는 다른 일(메모리 정리 등)은 붙을 때마다 값을 읽는다

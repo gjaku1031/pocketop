@@ -64,6 +64,8 @@ final class DeckDebugWords {
             else if (c.equals("open")) a.showGuide();
             return g.toString();
         });
+        // 크래시 자동 보고 (#23): crash java | native | look | status | server <주소>
+        d.attach("crash", c -> io.github.gjaku1031.pocketop.report.AndroidCrash.of(a).debug(c));
         d.attach("move", DebugWords.move(a.gui));
         DebugWords.Point point = (x, y) -> {
             a.mouse.pointAt(x, y);   // 보임은 입력 잡기 module 의 규칙대로 (#281·#352)

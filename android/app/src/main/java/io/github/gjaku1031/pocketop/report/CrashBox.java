@@ -1,0 +1,142 @@
+package io.github.gjaku1031.pocketop.report;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * 크래시 보고가 폰에 남기는 파일 (#23): {@code raw/} 는 죽는 순간의 기록(가리기 전), {@code out/} 은 보낼 보고(가린 뒤), {@code state.json} 은 장부.
+ * {@link #keep} 은 우리 프로세스 어디서나, 나머지는 메인 프로세스의 한 스레드에서만 부른다. 백업에 담지 않는다.
+ * 안드로이드 API 를 쓰지 않는다 (단위 시험).
+ */
+final class CrashBox {
+    /** 앱이 뜨자마자 거듭 죽을 때 쌓이는 기록의 상한 */
+    static final int RAW = 5;
+
+    private final File raw, out, state;
+
+    CrashBox(File dir) {
+        raw = new File(dir, "raw");
+        out = new File(dir, "out");
+        state = new File(dir, "state.json");
+    }
+
+    // ================= 죽는 순간 =================
+    /** 죽어 가는 프로세스에서. 파일 하나만 쓴다 */
+    void keep(Crash c, int pid) throws IOException, JSONException {
+        if (files(raw).size() >= RAW) return;
+        write(new File(raw, c.at() + "-" + pid), c.save());
+    }
+
+    /** 남은 기록을 꺼내며 지운다. 다 쓴 뒤에 지우면, 읽다가 죽는 기록 하나가 앱을 켤 때마다 다시 죽인다 */
+    List<Crash> takeRaw() {
+        List<Crash> all = new ArrayList<>();
+        for (File f : files(raw)) {
+            try {
+                all.add(Crash.read(read(f)));
+            } catch (IOException | JSONException | IllegalArgumentException e) {
+                // 쓰다가 끊긴 기록
+            } finally {
+                f.delete();
+            }
+        }
+        return all;
+    }
+
+    // ================= 보낼 보고 =================
+    void put(CrashReport r, String signature) throws IOException { write(new File(out, r.at() + "-" + signature), r.text()); }
+
+    /** 보낼 보고 파일. 오래된 것부터 */
+    List<File> waiting() { return files(out); }
+
+    static CrashReport open(File f) throws IOException {
+        try {
+            return CrashReport.saved(read(f));
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /** 폰에 남은 기록과 보낼 보고를 모두 지운다 */
+    void clear() {
+        for (File d : new File[]{raw, out}) for (File f : files(d)) f.delete();
+    }
+
+    // ================= 장부 =================
+    /** 만든 보고의 서명과 때 */
+    record Made(String signature, long at) { }
+
+    static final class State {
+        /** 지난번에 볼 때 동의가 켜져 있었다 */
+        boolean on;
+        /** 이때까지의 네이티브 크래시는 보았다 */
+        long seen;
+        /** 서버가 이때까지 보내지 말라고 했다 */
+        long after;
+        /** 지난번에 돌던 앱의 판. 업데이트 앞에 죽은 것은 그 판의 크래시다 */
+        Crash.App version;
+        final List<Made> made = new ArrayList<>();
+        final List<SentCrash> sent = new ArrayList<>();
+    }
+
+    State state() {
+        State s = new State();
+        try {
+            JSONObject o = new JSONObject(read(state));
+            s.on = o.getBoolean("on");
+            s.seen = o.getLong("seen");
+            s.after = o.getLong("after");
+            s.version = o.has("app") ? Crash.App.of(o.getJSONObject("app")) : null;
+            JSONArray made = o.getJSONArray("made"), sent = o.getJSONArray("sent");
+            for (int n = 0; n < made.length(); n++) s.made.add(new Made(made.getJSONObject(n).getString("signature"), made.getJSONObject(n).getLong("at")));
+            for (int n = 0; n < sent.length(); n++) {
+                JSONObject e = sent.getJSONObject(n);
+                s.sent.add(new SentCrash(e.getString("id"), e.getString("kind"), e.getLong("at"), e.getLong("sent")));
+            }
+            return s;
+        } catch (IOException | JSONException e) {
+            return new State();   // 처음이거나 깨졌다: 동의가 꺼져 있던 것으로 보아 지난 크래시를 보내지 않는다
+        }
+    }
+
+    void save(State s) throws IOException {
+        try {
+            JSONArray made = new JSONArray(), sent = new JSONArray();
+            for (Made m : s.made) made.put(new JSONObject().put("signature", m.signature).put("at", m.at));
+            for (SentCrash e : s.sent) sent.put(new JSONObject().put("id", e.id()).put("kind", e.kind()).put("at", e.at()).put("sent", e.sent()));
+            JSONObject o = new JSONObject().put("on", s.on).put("seen", s.seen).put("after", s.after).put("made", made).put("sent", sent);
+            if (s.version != null) o.put("app", s.version.json());
+            write(state, o.toString());
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
+    // ================= 파일 =================
+    /** 이름 앞이 때라 이름의 차례가 때의 차례다. 쓰다 만 것은 빼고 */
+    private static List<File> files(File dir) {
+        File[] all = dir.listFiles((d, name) -> !name.endsWith(".tmp"));
+        if (all == null) return List.of();
+        Arrays.sort(all);
+        return Arrays.asList(all);
+    }
+
+    private static String read(File f) throws IOException { return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8); }
+
+    /** 반쯤 쓴 파일을 남기지 않는다 */
+    private static void write(File f, String text) throws IOException {
+        Files.createDirectories(f.getParentFile().toPath());
+        File tmp = new File(f.getPath() + ".tmp");
+        Files.write(tmp.toPath(), text.getBytes(StandardCharsets.UTF_8));
+        Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    }
+}

@@ -214,7 +214,9 @@ public class GuideActivity extends Activity {
                 break;
             case CRASH_REPORT:
                 para(Texts.get(R.string.guide_crash_text));
-                nextButton(R.string.guide_next);
+                para(Texts.get(R.string.crash_notice));
+                button(Texts.get(R.string.guide_crash_no), Theme.SURFACE0, Theme.TEXT, () -> answerCrash(false));
+                button(Texts.get(R.string.guide_crash_yes), Theme.BLUE, Theme.CRUST, () -> answerCrash(true));
                 break;
             case UBUNTU: ubuntu(); break;
             case DEX: dex(); break;
@@ -237,6 +239,12 @@ public class GuideActivity extends Activity {
             case EXTRAS: return Texts.get(R.string.guide_extras);
             default: return Texts.get(R.string.settings_group_ubuntu);
         }
+    }
+
+    private void answerCrash(boolean send) {
+        DeckSettings.setCrashReports(this, send);
+        SettingEffects.of(this).changed(DeckSettings.CRASH_REPORTS);
+        next();
     }
 
     private void device(LinearLayout body) {

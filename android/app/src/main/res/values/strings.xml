@@ -1414,8 +1414,10 @@
     <string name="guide_home">Go to home</string>
     <string name="guide_finish">Start using Pocketop</string>
     <string name="guide_permissions_intro">Allow these one at a time. You can continue without them and change them later in Settings › Connections and permissions.</string>
-    <string name="guide_crash">Problem reports</string>
-    <string name="guide_crash_text">Send a report automatically when the app crashes? IP addresses and device names are hidden first.</string>
+    <string name="guide_crash">Crash reports</string>
+    <string name="guide_crash_text">If the app crashes, send what went wrong automatically? It is used only to fix the app, and no usage statistics are collected. You can change this any time in Settings.</string>
+    <string name="guide_crash_yes">Send</string>
+    <string name="guide_crash_no">Don\'t send</string>
     <string name="guide_ubuntu_intro">Downloads the official Ubuntu from Canonical and adapts it to this phone. The terminal and the desktop both run inside it.</string>
     <string name="guide_ubuntu_space">Needs %1$s · %2$s free · downloads about %3$s</string>
     <string name="guide_ubuntu_short">Not enough space. Free up %1$s more, then come back.</string>
@@ -1509,6 +1511,20 @@
     <string name="report_compositor_log">Monitor display log</string>
     <string name="report_extension_log">Extension script logs</string>
     <string name="report_deep">Deep diagnosis</string>
+
+    <!-- 크래시 자동 보고 (#23) -->
+    <string name="crash_notice">What is sent: where in the code the app crashed, the app and Android versions, the device model and what it supports, and the app log from just before. IP addresses and host, machine and user names are hidden. What you type, your clipboard and your files are never included.\nReports go through Cloudflare to the maintainer\'s server.\nThey are deleted after 30 days. Each one gets a number, and you can delete it right away in Settings › Updates and about › “Sent crash reports”.</string>
+    <string name="setting_crash_reports">Automatic crash reports</string>
+    <string name="setting_crash_reports_sub">Tells the maintainer why the app crashed. Personal details are hidden</string>
+    <string name="crashes_title">Sent crash reports</string>
+    <string name="crashes_sub">See the report numbers and delete them from the server</string>
+    <string name="crashes_number_note">Anyone who knows a report number can delete that report. They cannot read it.</string>
+    <string name="crashes_none">No reports sent</string>
+    <string name="crashes_waiting">Reports not sent yet: %1$d</string>
+    <string name="crashes_number">Report number %1$s</string>
+    <string name="crashes_delete">Delete</string>
+    <string name="crashes_deleted">The report was deleted from the server</string>
+    <string name="crashes_not_deleted">The report could not be deleted. Check your internet connection and try again in a moment</string>
 
     <!-- 확장 설치 확인창 (#34, extension/Consent) -->
     <string name="ext_install_title">Install the extension %1$s?</string>

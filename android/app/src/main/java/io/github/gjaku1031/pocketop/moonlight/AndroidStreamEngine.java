@@ -19,12 +19,6 @@ import android.net.NetworkCapabilities;
 import android.net.RouteInfo;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
-import android.opengl.EGL14;
-import android.opengl.EGLConfig;
-import android.opengl.EGLContext;
-import android.opengl.EGLDisplay;
-import android.opengl.EGLSurface;
-import android.opengl.GLES20;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -189,7 +183,6 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     private AndroidCryptoProvider crypto;
     /** 키 변환 표. 처음 키를 보낼 때 만든다 (메인 스레드) */
     private StreamKeys keys;
-    private String glRenderer;
     private WifiManager.WifiLock lowLatencyLock;
     private WifiManager.MulticastLock multicastLock;
 
@@ -1491,42 +1484,8 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     }
 
     // ================= GL 렌더러 이름 =================
-    /**
-     * GPU 이름(GL_RENDERER, 예: "Adreno (TM) 750"). 상류 MediaCodecHelper 가 디코더 허용 목록을 정할 때 본다.
-     * 상류는 첫 화면의 GLSurfaceView 에서 얻는데, Deck 은 화면 없는 1x1 pbuffer 로 한 번 읽는다 (일꾼 스레드).
-     */
-    private synchronized String glRenderer() {
-        if (glRenderer != null) return glRenderer;
-        String name = "";
-        try {
-            EGLDisplay display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
-            int[] version = new int[2];
-            if (EGL14.eglInitialize(display, version, 0, version, 1)) {
-                EGLConfig[] configs = new EGLConfig[1];
-                int[] count = new int[1];
-                int[] want = {EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT, EGL14.EGL_NONE};
-                if (EGL14.eglChooseConfig(display, want, 0, configs, 0, 1, count, 0) && count[0] > 0) {
-                    EGLContext context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT,
-                            new int[]{EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE}, 0);
-                    EGLSurface pbuffer = EGL14.eglCreatePbufferSurface(display, configs[0],
-                            new int[]{EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE}, 0);
-                    if (EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)) {
-                        String s = GLES20.glGetString(GLES20.GL_RENDERER);
-                        if (s != null) name = s;
-                    }
-                    EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
-                    EGL14.eglDestroySurface(display, pbuffer);
-                    EGL14.eglDestroyContext(display, context);
-                    // eglTerminate 는 부르지 않는다: 기본 디스플레이는 이 프로세스의 화면 그리기(HWUI)와 함께 쓴다
-                }
-            }
-        } catch (RuntimeException e) {
-            warn("GL 렌더러 이름을 읽지 못함", e);
-        }
-        info("GL 렌더러: " + name);
-        glRenderer = name;
-        return name;
-    }
+    /** 상류 MediaCodecHelper 가 디코더 허용 목록을 정할 때 본다. 상류는 첫 화면의 GLSurfaceView 에서 얻는다 (일꾼 스레드) */
+    private String glRenderer() { return io.github.gjaku1031.pocketop.capability.GpuName.read(); }
 
     // ================= 저장 =================
     /** 스트림 PC 와 화질 설정을 SharedPreferences("moonlight")에 둔다. PC 인증서는 공개 정보라 암호화하지 않는다 */

@@ -45,9 +45,29 @@ public final class LogPick {
         return m.matches() ? m.group(1) : null;
     }
 
+    /** 때가 그 사이인지. 해가 바뀌는 사이(from 이 to 보다 뒤)면 어느 한쪽이면 된다 */
+    static boolean between(String time, String from, String to) {
+        if (time == null) return false;
+        boolean after = time.compareTo(from) >= 0, before = time.compareTo(to) <= 0;
+        return from.compareTo(to) <= 0 ? after && before : after || before;
+    }
+
     static boolean app(String line) { return tagged(line, APP); }
 
+    /** 크래시 보고의 "직전 앱 로그" 에 담을 줄. 열 초마다의 줄은 뺀다: 몇백 줄뿐이다 */
+    static boolean beforeCrash(String line) { return app(line) && !periodic(line); }
+
     static boolean crash(String line) { return tagged(line, CRASH); }
+
+    /** 안드로이드가 로그에 적은 네이티브 크래시에서 신호와 스택의 글만 (태그 DEBUG). 레지스터와 메모리의 줄이거나 다른 줄이면 null */
+    static String nativeCrash(String line) {
+        Matcher m = LINE.matcher(line);
+        if (!m.matches() || !m.group(2).equals("DEBUG")) return null;
+        String text = m.group(3).trim();
+        return NATIVE.matcher(text).find() ? text : null;
+    }
+
+    private static final Pattern NATIVE = Pattern.compile("^(?:signal \\d+ \\(|#\\d+ pc )");
 
     private static boolean tagged(String line, Set<String> tags) {
         Matcher m = LINE.matcher(line);

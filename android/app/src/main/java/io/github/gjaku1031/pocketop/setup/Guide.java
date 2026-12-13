@@ -17,21 +17,18 @@ import java.util.function.BooleanSupplier;
 public final class Guide {
     /** 보이는 차례대로 */
     public enum Step {
-        DEVICE(true),
-        PERMISSIONS(true),
-        /** 보낼 곳이 아직 없다 (#22·#23): 아무것도 보내지 않으면서 묻지 않게 건너뛴다 */
-        CRASH_REPORT(false),
-        UBUNTU(true),
+        DEVICE,
+        PERMISSIONS,
+        /** 크래시 자동 보고의 동의 (#23) */
+        CRASH_REPORT,
+        UBUNTU,
         /** 삼성 DeX 가 있는 폰에서만 */
-        DEX(true),
-        WIRELESS(true),
-        DESKTOP(true),
+        DEX,
+        WIRELESS,
+        DESKTOP,
         /** 추천 확장 (결정 51·93, #38) */
-        EXTENSIONS(true),
-        EXTRAS(true);
-
-        private final boolean ready;
-        Step(boolean ready) { this.ready = ready; }
+        EXTENSIONS,
+        EXTRAS
     }
 
     /** 적어 두는 곳. 없는 키는 null */
@@ -81,7 +78,7 @@ public final class Guide {
     /** 이 폰에서 보일 단계 */
     public List<Step> steps() {
         List<Step> out = new ArrayList<>();
-        for (Step s : Step.values()) if (s.ready && (s != Step.DEX || dex.getAsBoolean())) out.add(s);
+        for (Step s : Step.values()) if (s != Step.DEX || dex.getAsBoolean()) out.add(s);
         return out;
     }
 

@@ -86,7 +86,8 @@ public final class Redactor {
         StringBuilder any = new StringBuilder();
         for (String w : words) any.append(any.length() == 0 ? "" : "|").append(Pattern.quote(w));
         // 한글 조사가 바로 붙는다("집컴퓨터에"): 영문·숫자가 이어질 때만 다른 낱말로 본다
-        this.known = words.isEmpty() ? null : Pattern.compile("(?<![A-Za-z0-9])(?:" + any + ")(?![A-Za-z0-9])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        // 기계 이름 뒤의 도메인까지 지운다: 이름만 지우면 뒤의 호스트 규칙이 "<가림>.도메인" 을 알아보지 못한다
+        this.known = words.isEmpty() ? null : Pattern.compile("(?<![A-Za-z0-9])(?:" + any + ")(?![A-Za-z0-9])(?:\\.[A-Za-z0-9-]+)*", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     }
 
     /** 아무도 가리키지 않는 이름 */
@@ -133,6 +134,9 @@ public final class Redactor {
         }
         return m.appendTail(out).toString();
     }
+
+    /** 이 이름의 예외는 뒤의 글을 가릴 수 있다 */
+    static boolean knowsException(String name) { return EXCEPTION.matcher(name + ": x").matches(); }
 
     private static String exception(String s) {
         Matcher m = EXCEPTION.matcher(s);

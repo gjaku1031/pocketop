@@ -26,3 +26,5 @@ android/app/src/main/java/io/github/gjaku1031/pocketop/clip/ShellClip.java: retu
 android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java: return "setPrimaryClip 이 " + c.getClass().getSimpleName() + " 를 던짐";
 # #407: 위와 같다 (로그 한 줄)
 android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java: return "IClipboard 를 찾지 못함 (" + e.getClass().getSimpleName() + ")";
+# 크래시 보고 (#23): 폰의 파일에만 적고, 나가기 전에 report.Redactor 가 예외의 글을 지운다
+android/app/src/main/java/io/github/gjaku1031/pocketop/report/CrashText.java: sb.append(head(t.getClass().getName(), t.getMessage())).append('\n');

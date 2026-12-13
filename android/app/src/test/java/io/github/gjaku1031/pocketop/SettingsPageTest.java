@@ -352,6 +352,15 @@ class SettingsPageTest {
         assertEquals(null, row(DeckSettings.PACESETTER, values(Map.of(DeckSettings.WIRELESS_USE, "off"), false, false, paired)));
     }
 
+    @Test void 크래시_보고는_꺼진_채_시작하고_명령이_아니라_화면이_켠다() {
+        Row off = row(DeckSettings.CRASH_REPORTS, values(Map.of(), false, false));
+        assertFalse(off.on());
+        assertTrue(row(DeckSettings.CRASH_REPORTS, values(Map.of(DeckSettings.CRASH_REPORTS, true), false, false)).on());
+        assertEquals(SettingsPage.Press.of(SettingsPage.Press.What.CRASH_REPORTS), SettingsPage.press(off));
+        assertFalse(io.github.gjaku1031.pocketop.mcp.SettingsCommands.keys().contains(DeckSettings.CRASH_REPORTS), "에이전트가 사람 대신 동의하지 못한다");
+        assertEquals(SettingsPage.Press.What.CRASHES, SettingsPage.press(row("crashes", values(Map.of(), false, false))).what());
+    }
+
     @Test void 설치_가이드를_다시_볼_수_있다() {
         assertEquals(SettingsPage.Press.What.GUIDE, SettingsPage.press(row("guide", values(Map.of(), false, false))).what());
     }

@@ -116,6 +116,11 @@ public final class DeckSettings {
      * 명령 {@code developer_on} 만 바꾼다
      */
     public static final String DEVELOPER = "developer";
+    /**
+     * 크래시 자동 보고에 동의했다 (참·거짓, #23, 기본 끔). ITEMS 에 없다: 폰 밖으로 보내는 동의라 사람이 화면(설정, 설치 가이드)에서만 켠다.
+     * {@code settings_set} 과 설정 가져오기는 바꾸지 못한다 (ADR-0056)
+     */
+    public static final String CRASH_REPORTS = "crashReports";
     /** 업데이트 채널 "stable"/"dev" (#28, ADR-0039). 처음은 안정판. 읽는 쪽은 {@code update.Channel#of} */
     public static final String UPDATE_CHANNEL = "updateChannel";
     /**
@@ -278,6 +283,12 @@ public final class DeckSettings {
 
     /** {@link #AUTO_START} */
     public static boolean autoStart(Context c) { return switchedOn(c, AUTO_START); }
+
+    /** {@link #CRASH_REPORTS}. 아무 스레드에서 */
+    public static boolean crashReports(Context c) { return c.getSharedPreferences("deck", Context.MODE_PRIVATE).getBoolean(CRASH_REPORTS, false); }
+
+    /** 화면에서 사람이 답했다. 저장한 뒤 {@link SettingEffects#changed} 를 부르는 것은 부른 쪽의 몫이다 */
+    public static void setCrashReports(Context c, boolean on) { c.getSharedPreferences("deck", Context.MODE_PRIVATE).edit().putBoolean(CRASH_REPORTS, on).apply(); }
 
     /** {@link #EXTENSION_ASKS}. 아무 스레드에서 */
     public static boolean extensionAsks(Context c) { return switchedOn(c, EXTENSION_ASKS); }
