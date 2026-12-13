@@ -17,8 +17,9 @@ public final class CatalogOffers implements Extensions.Source {
     private final ExtensionEntry root;
     private final Repositories repositories;
 
-    /** @param root view 의 항목 */
+    /** @param root view 의 항목. 다른 목록의 것이면 던진다: 옛 목록의 항목을 쥐고 있던 화면이 그새 내린 확장을 깔지 못하게 */
     public CatalogOffers(Catalog.View view, ExtensionEntry root, Repositories repositories) {
+        if (!view.official().contains(root) && !view.community().contains(root)) throw new IllegalArgumentException("이 목록의 항목이 아님: " + root);
         this.view = view;
         this.root = root;
         this.repositories = repositories;

@@ -4,11 +4,11 @@ import io.github.gjaku1031.pocketop.catalog.ExtensionEntry;
 import io.github.gjaku1031.pocketop.catalog.Repository;
 
 /**
- * 묶음이 온 곳 (출처, 규격 3.1). 앱에서 이것을 얻는 길은 {@link Offer#receive} 하나다: 받은 것이 목록이 말한 그 묶음일 때만 목록의 출처가 된다.
+ * 묶음이 온 곳 (출처, 규격 3.1). 패키지 밖에서는 만들 수도 볼 수도 없다. 앱에서 이것을 얻는 길은 {@link Offer#receive} 하나다: 받은 것이 목록이 말한 그 묶음일 때만 목록의 출처가 된다.
  *
  * @param repository 확장의 저장소. 파일이면 null
  */
-public record Origin(Kind kind, Repository repository) {
+record Origin(Kind kind, Repository repository) {
     enum Kind {
         /** 서명된 공식 목록 */
         OFFICIAL,

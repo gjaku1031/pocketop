@@ -216,6 +216,7 @@ public final class Extensions {
     /** 일 하나의 처음과 끝. 여기서 새는 예외는 모두 글이 된다 */
     private Result one(Work what, Task task) {
         if (!begin()) return new Result(false, Texts.get(what.failed, Texts.get(R.string.ext_why_busy)), List.of());
+        Runnable release = port.awake();   // 받는 동안과 답을 기다리는 동안도: 화면이 꺼지면 받기가 끊기고, 기다림의 끝도 오지 않는다
         work = what;
         before = List.of();
         try {
@@ -234,6 +235,7 @@ public final class Extensions {
             Log.w(TAG, "확장 일 실패", e);
             return refused(FailureText.text(e));
         } finally {
+            release.run();
             end();
         }
     }
@@ -362,7 +364,6 @@ public final class Extensions {
             if (r != root) args.add("--auto");   // 이미 깔린 것을 올릴 때는 엔진이 전의 표시를 지킨다
             again(r, root).forEach(args::add);
         }
-        Runnable release = port.awake();
         Runnable up = port.hold(all.stream().map(r -> r.candidate.id()).collect(Collectors.toList()));
         try {
             GuestEngine.Answer a = engine(args.toArray(new String[0]));
@@ -379,7 +380,6 @@ public final class Extensions {
             return new Result(true, Texts.get(work.done, Consent.name(root.candidate.manifest())), lines);
         } finally {
             up.run();
-            release.run();
         }
     }
 
@@ -446,7 +446,6 @@ public final class Extensions {
             List<String> args = new ArrayList<>(List.of("uninstall", id, "--changed", keepChanged ? "keep" : "restore"));
             if (purge) args.add("--purge");
             if (dependents) args.add("--with-dependents");
-            Runnable release = port.awake();
             Runnable up = port.hold(plan.all());
             try {
                 GuestEngine.Answer a = steady(args.toArray(new String[0]));
@@ -462,7 +461,6 @@ public final class Extensions {
                 return new Result(true, Texts.get(work.done, name), lines);
             } finally {
                 up.run();
-                release.run();
             }
         });
     }

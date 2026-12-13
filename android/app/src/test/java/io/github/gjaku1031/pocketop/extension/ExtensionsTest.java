@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.extension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.catalog.Catalog;
@@ -96,6 +97,26 @@ class ExtensionsTest {
     }
 
     /** 서명된 목록 → 받은 묶음의 해시 → 확인창 → 엔진까지 한 해시로 이어진다 */
+    /** 화면이 꺼져도 받기가 끊기지 않고, 답이 없으면 제때 끝난다 */
+    @Test void 받는_동안에도_깨워_둔다() throws Exception {
+        List<Integer> awake = new ArrayList<>();
+        Offer.Archive archive = FakeExtensionPort.example();
+        CompletableFuture<Extensions.Result> f = start(Offer.file(() -> { awake.add(port.awake); return archive.open(); }));
+        TestNotices.first(notices);
+        assertEquals(1, port.awake);
+        allow();
+        assertTrue(get(f).done());
+        assertEquals(List.of(1), awake);
+        assertEquals(0, port.awake);
+    }
+
+    @Test void 다른_목록의_항목으로는_깔_수_없다() throws Exception {
+        TestCatalog list = new TestCatalog().official(manifest("ssh", "1.0.0"), "https://github.com/example/pocketop", "", "a".repeat(40), "b".repeat(64));
+        Catalog.View old = list.received(dir.resolve("a").toFile()), now = list.received(dir.resolve("b").toFile());
+        new CatalogOffers(now, now.official().get(0), e -> null);
+        assertThrows(IllegalArgumentException.class, () -> new CatalogOffers(now, old.official().get(0), e -> null));
+    }
+
     @Test void 목록에서_고르면_목록의_해시가_엔진까지_간다() throws Exception {
         Map<String, Object> ssh = manifest("ssh", "1.0.0", "chips ^1.0.0"), chips = manifest("chips", "1.0.0"), note = manifest("alice.note", "1.0.0", "chips ^1.0.0");
         String home = "https://github.com/example/pocketop", alice = "https://github.com/alice/note", commit = "a".repeat(40);
