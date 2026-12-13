@@ -101,6 +101,47 @@ def wear(up, ext, theme, fresh=False):
     eq(when + "해제하면 파일이 전과 같다", before, files())
 
 
+def titles(ext, themes):
+    """창 제목줄: KWin 이 그리고, 색을 제가 쥐고 있다 (F-163). KWin 을 다른 Xvfb 안에 띄운다. 처음의 색이 파일에 있을 때와 없을 때(색을 고른 적 없는 KDE)를 본다"""
+    subprocess.Popen(["Xvfb", ":2", "-screen", "0", "1280x800x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    until(10, lambda: os.path.exists("/tmp/.X11-unix/X2"))
+    env = {k: v for k, v in os.environ.items() if k != "QT_QPA_PLATFORM"}
+    kwin = subprocess.Popen(["kwin_wayland", "--x11-display", ":2", "--width", "1280", "--height", "800", "--socket", "wayland-5", "--no-lockscreen"],
+                            env=dict(env, DISPLAY=":2", KWIN_COMPOSE="Q"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    until(20, lambda: os.path.exists(RUN + "/wayland-5"))
+    window = subprocess.Popen(["konsole"], env=dict(env, WAYLAND_DISPLAY="wayland-5", QT_QPA_PLATFORM="wayland"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def title():
+        """제목줄의 밝기 0~255. 창이 없으면 -1. 창은 까만 바탕의 가운데에 뜬다: 가운데 조금 왼쪽의 세로줄에서 처음으로 까맣지 않은 곳의 10픽셀 아래 (글과 단추를 비킨다)"""
+        subprocess.run(["import", "-display", ":2", "-window", "root", "/tmp/title.png"], check=True, stderr=subprocess.DEVNULL)
+        rows = subprocess.run(["convert", "/tmp/title.png", "-crop", "1x800+400+0", "-colorspace", "Gray", "-depth", "8", "gray:-"], check=True, stdout=subprocess.PIPE).stdout
+        top = next((y for y, v in enumerate(rows) if v > 10), None)
+        return -1 if top is None or top + 10 >= len(rows) else rows[top + 10]
+
+    def title_is(bright):
+        """그 밝기가 되어 그대로 있다"""
+        ok = lambda: title() > 180 if bright else 10 < title() < 90
+        return bool(until(20, ok)) and (time.sleep(2) or ok())
+
+    eq("제목줄: 창이 떴다", True, until(30, lambda: title() > 10))
+    starts = [("색을 고른 KDE", BREEZE)] + ([("색을 고른 적 없는 KDE", None)] if not light(themes[0]) else [])   # 고르지 않으면 밝다
+    for what, scheme in starts:
+        for c in ("BreezeClassic", BREEZE):   # 다른 것을 거친다: 막 깐 KDE 에 밝은 색을 고르면 이미 그 색이라며 파일에 적지 않는다
+            subprocess.run(["plasma-apply-colorscheme", c], env=dict(os.environ, QT_QPA_PLATFORM="offscreen"), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if not scheme:
+            os.unlink(CONFIG + "/kdeglobals")
+        for t in themes:
+            name = "제목줄, %s, 테마 %s: " % (what, t["id"])
+            eq(name + "처음", True, title_is(not light(t)))
+            engine(True, "theme-on", ext, t["id"])
+            eq(name + "입히면 바로 테마의 밝기", True, title_is(light(t)))
+            eq(name + "알릴 것 없이 해제된다", [], engine(True, "theme-off")["notes"])
+            eq(name + "해제하면 바로 돌아온다", True, title_is(not light(t)))
+    for p in (window, kwin):
+        p.terminate()
+        p.wait()
+
+
 def js(script):
     r = subprocess.run(["qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", script], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     return r.stdout.strip()
@@ -303,6 +344,7 @@ def main():
         wear(True, m["id"], t)
     if themes[0]["desktop"].get("wallpaper", "").startswith("#"):
         beside_starter(m["id"], themes[0])
+    titles(m["id"], themes)
     engine(True, "uninstall", m["id"], "--purge")
     wallpapers()
     sys.exit(fail)

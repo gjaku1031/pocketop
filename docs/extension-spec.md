@@ -515,7 +515,7 @@ KDE(Plasma 6.6)에서 잰 것이다. 색을 바꾸는 테마는 예제 [`paper`]
 | `plasma-apply-desktoptheme <Plasma 스타일>` | `~/.config/plasmarc` |
 
 - 이 도구들은 화면에 붙지 못하면 죽는다. `apply` 에서 `QT_QPA_PLATFORM=offscreen` 으로 부른다.
-- 떠 있는 데스크탑은 되돌린 파일을 스스로 다시 읽지 않는다. 색은 `revert` 에서 `dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0` 으로 알린다.
+- 떠 있는 데스크탑은 되돌린 파일을 스스로 다시 읽지 않는다. 색은 `revert` 에서 셋으로 알린다: 앱과 막대, 창 제목줄을 그리는 KWin, KWin 이 다시 그리게 하는 것. `paper` 의 [`revert.sh`](../extensions/examples/paper/theme/revert.sh) 를 그대로 쓴다. 앞의 하나만 보내면 제목줄이 테마의 색으로 남는다 ([F-163](FINDINGS.md#f-163)).
 
 **입히고 해제하는 규칙** (결정 39)
 

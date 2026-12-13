@@ -511,12 +511,19 @@
 <a id="f-152"></a>
 ### F-152. KDE 의 설정 파일을 되돌려도 떠 있는 데스크탑은 그대로다
 Plasma 6.6 을 컨테이너(X11)에서 띄워 쟀다 (2026-12-13, `tools/rootfs/theme-plasma-test.sh`).
-- 색: `plasma-apply-colorscheme` 은 `kdeglobals` 말고도 `gtkrc`·`gtkrc-2.0`·`Trolltech.conf` 를 쓴다. 되돌린 뒤 `KGlobalSettings.notifyChange int32:0 int32:0` 신호를 보내면 바로 다시 읽는다. 이 도구들은 화면에 붙지 못하면 죽으므로(코드 134) `QT_QPA_PLATFORM=offscreen` 으로 부른다.
+- 색: `plasma-apply-colorscheme` 은 `kdeglobals` 말고도 `gtkrc`·`gtkrc-2.0`·`Trolltech.conf` 를 쓴다. 되돌린 뒤 `KGlobalSettings.notifyChange int32:0 int32:0` 신호를 보내면 앱과 막대가 바로 다시 읽는다 (창 제목줄은 아니다: F-163). 이 도구들은 화면에 붙지 못하면 죽으므로(코드 134) `QT_QPA_PLATFORM=offscreen` 으로 부른다.
 - 배경화면: 막대의 배치와 한 파일(`~/.config/plasma-org.kde.plasma.desktop-appletsrc`)에 있다. 파일을 되돌려도, 위의 신호를 보내도 바뀌지 않고 plasmashell 을 다시 띄워야 바뀐다. 통째로 되돌리면 그 사이 막대에 더한 위젯도 사라진다.
 - 떠 있을 때 배경화면을 바꾸는 길은 D-Bus 의 `org.kde.PlasmaShell.evaluateScript` 다. 이때 두 가지를 조심한다.
   - 그림의 값을 빈 글로만 쓰면 보던 그림이 남는다. 종류(`wallpaperPlugin`)를 다른 것으로 바꿨다가 돌려놓으면 기본 그림이 보인다.
   - 이미 단색인 바탕에 색을 `r,g,b` 로 다시 쓰면 **까맣게** 그린다. 설정값은 맞게 적혀 있어 값만 보는 시험은 잡지 못한다. 한 스크립트 안에서 종류를 바꿨다 돌려놓아도 까맣다. `#rrggbb` 로 쓰거나, 종류를 바꾸는 스크립트를 따로 먼저 부른다.
 - `plasma-apply-wallpaperimage` 는 데스크탑이 꺼져 있으면 실패한다. 한 번도 뜨지 않은 데스크탑에는 배치 파일이 없다.
+
+<a id="f-163"></a>
+### F-163. 테마를 해제해도 창 제목줄만 테마의 색으로 남는다
+- 증상: KDE 가 밝은 색일 때 어두운 테마를 입혔다 해제하면 앱과 막대는 밝아지는데 제목줄은 어둡다 (Galaxy Note20 Ultra, 컨테이너의 KWin 6.6.7).
+- 원인: 제목줄의 색은 KWin 이 `kdeglobals` 에서 읽어 쥐고 있고, KConfig 의 알림(`/kdeglobals` 의 `org.kde.kconfig.notify.ConfigChanged`)이 올 때만 다시 읽는다. 입힐 때는 `plasma-apply-colorscheme` 이 그 알림도 보내지만, 파일을 사본으로 되돌릴 때는 아무도 보내지 않는다. `KGlobalSettings.notifyChange` 는 KWin 이 듣지 않고, `KWin.reconfigure` 만으로는 이 값을 다시 읽지 않는다.
+- 하나 더: 되돌린 `kdeglobals` 에 색이 전혀 없으면(색을 고른 적 없는 KDE) KWin 은 알림을 듣고 다시 읽지만 다시 그리지 않는다 (`DecorationPalette::update` 가 `changed` 를 내지 않고 끝난다).
+- 대처: 테마의 `revert.sh` 가 그 알림을 보내고 이어서 `KWin.reconfigure` 를 부른다. 둘 다 있어야 하고 차례도 이대로다. `dbus-send` 는 적지 않으면 신호를 보내므로 `--type=method_call` 을 준다. 시험은 `tools/rootfs/theme-plasma-test.sh` 의 "제목줄" 줄.
 
 <a id="f-157"></a>
 ### F-157. 확장을 지우면 데스크탑 위 막대의 칩이 깨진 그림으로 남는다
