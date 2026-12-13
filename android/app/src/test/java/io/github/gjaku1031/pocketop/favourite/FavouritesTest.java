@@ -67,4 +67,31 @@ class FavouritesTest {
         assertEquals("\uf005", KEYS.glyph());
         assertEquals(Favourite.Kind.KEYS.glyph, KEYS.drawn("").glyph());
     }
+
+    private static Favourite made(Favourite.Kind kind, String value) { return new Favourite(1, kind, Favourite.autoName(kind, value), value, "", ""); }
+
+    @Test void 저절로_붙은_이름은_할_일을_바꾸면_따라간다() {
+        Favourite c = made(Favourite.Kind.COMMAND, "/usr/bin/rsync -a ~/a ~/b");
+        assertEquals("rsync", c.name());
+        c = c.valued("~/bin/backup.sh --all");
+        assertEquals("backup.sh", c.name());
+        assertEquals("touch", c.valued("touch ~/x").name(), "두 번째로 바꿔도 따라간다");
+        assertEquals("rsync", made(Favourite.Kind.COMMAND, "rsync -a").valued("rsync -b").name());
+        assertEquals("Meta", made(Favourite.Kind.KEYS, "Ctrl+A").valued("Meta").name());
+        Favourite longName = made(Favourite.Kind.COMMAND, "a".repeat(60));
+        assertEquals("ls", longName.valued("ls").name(), "길어서 잘린 이름도 저절로 붙은 것이다");
+    }
+
+    @Test void 사람이_적은_이름은_할_일을_바꿔도_그대로다() {
+        assertEquals("백업", COMMAND.valued("ls").name());
+        assertEquals("정리", KEYS.valued("Meta").name());
+        assertEquals("내 것", made(Favourite.Kind.COMMAND, "ls").renamed("내 것").valued("pwd").name());
+    }
+
+    @Test void 새_할_일에서_이름을_지을_수_없으면_앞의_이름이_남는다() {
+        assertNull(Favourite.autoName(Favourite.Kind.COMMAND, "/opt/ x"));
+        Favourite f = made(Favourite.Kind.COMMAND, "ls").valued("/opt/ x");
+        assertEquals("ls", f.name());
+        assertTrue(f.valid());
+    }
 }

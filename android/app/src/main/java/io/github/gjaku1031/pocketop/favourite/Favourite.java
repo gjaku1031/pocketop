@@ -47,8 +47,20 @@ public record Favourite(int no, Kind kind, String name, String value, String ico
     public String glyph() { return icon.isEmpty() ? kind.glyph : icon; }
 
     public Favourite renamed(String to) { return new Favourite(no, kind, to, value, icon, picture); }
-    public Favourite valued(String to) { return new Favourite(no, kind, name, to, icon, picture); }
+    /** 할 일을 바꾼다. 앞의 할 일에서 저절로 붙은 이름이면 이름도 새것을 따라가고, 사람이 적은 이름은 그대로다 */
+    public Favourite valued(String to) {
+        String now = name.equals(autoName(kind, value)) ? autoName(kind, to) : null;
+        return new Favourite(no, kind, now == null ? name : now, to, icon, picture);
+    }
     public Favourite drawn(String glyph) { return new Favourite(no, kind, name, value, glyph, picture); }
+
+    /** 이름 칸에 먼저 넣어 두는 이름: 단축키는 그 키, 명령은 첫 낱말에서 폴더를 뗀 것. 지을 수 없으면 null (앱과 PC 의 이름은 목록에서 온다) */
+    public static String autoName(Kind kind, String value) {
+        if (kind == Kind.KEYS) return name(value);
+        if (kind != Kind.COMMAND) return null;
+        String w = value.split("\\s+")[0];
+        return name(w.substring(w.lastIndexOf('/') + 1));
+    }
 
     /** 쓸 수 있는 이름으로 다듬는다: 보이지 않는 글자를 빼고 길이를 줄인다. 남는 것이 없으면 null */
     public static String name(String typed) {

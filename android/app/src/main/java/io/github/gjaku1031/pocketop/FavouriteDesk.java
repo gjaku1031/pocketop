@@ -69,8 +69,8 @@ final class FavouriteDesk {
         if (act.settings.favourites().full()) { warn(Texts.get(R.string.favourite_full)); return; }
         Map<String, Runnable> what = new LinkedHashMap<>();
         what.put(Favourite.Kind.APP.label(), () -> addApp(cell));
-        what.put(Favourite.Kind.KEYS.label(), () -> keys("", keys -> name(keys, n -> create(cell, Favourite.Kind.KEYS, n, keys, ""))));
-        what.put(Favourite.Kind.COMMAND.label(), () -> command("", c -> name(firstWord(c), n -> create(cell, Favourite.Kind.COMMAND, n, c, ""))));
+        what.put(Favourite.Kind.KEYS.label(), () -> keys("", keys -> name(auto(Favourite.Kind.KEYS, keys), n -> create(cell, Favourite.Kind.KEYS, n, keys, ""))));
+        what.put(Favourite.Kind.COMMAND.label(), () -> command("", c -> name(auto(Favourite.Kind.COMMAND, c), n -> create(cell, Favourite.Kind.COMMAND, n, c, ""))));
         if (session.gameStreaming() && !session.moonlight().pcs().isEmpty()) what.put(Favourite.Kind.PC.label(), () -> addPc(cell));
         deck.ask(Texts.get(R.string.favourite_add), null, what);
     }
@@ -118,7 +118,7 @@ final class FavouriteDesk {
     void edit(Favourite f) {
         Map<String, Runnable> what = new LinkedHashMap<>();
         what.put(Texts.get(R.string.favourite_edit_name), () -> name(f.name(), n -> change(f.renamed(n))));
-        if (f.kind() == Favourite.Kind.KEYS) what.put(Texts.get(R.string.favourite_edit_keys), () -> keys(f.value(), v -> change((f.name().equals(f.value()) ? f.renamed(v) : f).valued(v))));   // 이름을 따로 짓지 않았으면 이름도 따라간다
+        if (f.kind() == Favourite.Kind.KEYS) what.put(Texts.get(R.string.favourite_edit_keys), () -> keys(f.value(), v -> change(f.valued(v))));
         if (f.kind() == Favourite.Kind.COMMAND) what.put(Texts.get(R.string.favourite_edit_command), () -> command(f.value(), v -> change(f.valued(v))));
         what.put(Texts.get(R.string.favourite_edit_icon), () -> icon(f));
         what.put(Texts.get(R.string.favourite_remove), () -> remove(f));
@@ -191,10 +191,9 @@ final class FavouriteDesk {
         });
     }
 
-    /** 명령의 첫 낱말에서 폴더를 뗀 것: 이름 칸에 먼저 넣어 둔다 */
-    private static String firstWord(String command) {
-        String w = command.split("\\s+")[0];
-        return w.substring(w.lastIndexOf('/') + 1);
+    private static String auto(Favourite.Kind kind, String value) {
+        String n = Favourite.autoName(kind, value);
+        return n == null ? "" : n;
     }
 
     // ================= 누르기 =================
