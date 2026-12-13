@@ -353,11 +353,14 @@ public final class DeckSettings {
         }
     };
 
+    /** 게스트의 /run/deck 이 되는 폴더 (filesDir 안). 어느 판이든 상주 서비스가 처음 뜰 때 만든다 ({@code mcp.McpSocket}) */
+    static final String RUN_DIR = ".wayland-rt";
+
     private final SharedPreferences p;
 
     public DeckSettings(Context c) {
         p = c.getSharedPreferences("deck", Context.MODE_PRIVATE);
-        firstValues(p, () -> updated(c));
+        firstValues(p, c.getFilesDir());
         migrateTextSize(p);
         // 없앤 키가 저장소에 남아 내보내기에 실려 다니지 않게
         for (String key : RETIRED) if (p.contains(key)) p.edit().remove(key).apply();
@@ -370,13 +373,15 @@ public final class DeckSettings {
      * <li>홈 타일 (#134): 쓰던 사람은 모니터 타일이 있던 때의 자리. 처음 깐 사람은 빈 글 = {@link HomeSlots} 의 처음 배치.</li>
      * <li>게임 스트리밍 (#41): 쓰던 사람은 켜진 채 제자리에, 처음 깐 사람은 깔지 않은 채.</li>
      * </ul>
-     * 설정이 하나라도 저장돼 있거나 앱이 업데이트된 적이 있으면 쓰던 사람이다. 한 번 정해 적어야 한다: 나중에 보면 누구나 쓰던 사람이다.
-     * 그래서 다른 설정보다 먼저, 이 저장소를 여는 생성자에서 셋을 함께 한다. 이 값들이 없던 때의 백업을 복원해도 이리로 와서 그때의 모습이 된다
+     * 앞 판이 남긴 것이 있으면 쓰던 사람이다: 저장된 설정 하나, 또는 {@link #RUN_DIR}. 설정을 바꾼 적이 없어도 v0.1.0 부터는 위젯 배치가 적혀 있고,
+     * 그 앞의 판은 폴더만 남긴다. 설치 시각은 보지 않는다: 앱 데이터를 지운 사람은 처음 깐 사람인데 시각은 남는다.
+     * 한 번 정해 적어야 한다: 나중에 보면 누구나 쓰던 사람이다. 그래서 {@code DeckApp} 이 이 앱이 폴더를 만들기 전에 저장소를 열고,
+     * 생성자가 다른 설정보다 먼저 셋을 함께 정한다. 이 값들이 없던 때의 백업을 복원해도 이리로 와서 그때의 모습이 된다
      */
-    static void firstValues(SharedPreferences p, java.util.function.BooleanSupplier updated) {
+    static void firstValues(SharedPreferences p, File files) {
         boolean widgets = !p.contains(WIDGETS), home = !p.contains(HOME_TILES), streaming = !p.contains(GAME_STREAMING);
         if (!widgets && !home && !streaming) return;
-        boolean used = !p.getAll().isEmpty() || updated.getAsBoolean();
+        boolean used = !p.getAll().isEmpty() || new File(files, RUN_DIR).isDirectory();
         String tiles = !home ? p.getString(HOME_TILES, "") : used ? HomeSlots.HOME_WITH_MONITOR : "";
         // 한 번에 적는다: 나눠 적으면 그 사이에 이 저장소를 연 다른 스레드가 처음 깐 사람을 쓰던 사람으로 본다
         SharedPreferences.Editor e = p.edit();
@@ -413,15 +418,6 @@ public final class DeckSettings {
         SharedPreferences.Editor e = p.edit();
         streaming(p, p.getString(HOME_TILES, ""), e, on);
         e.apply();
-    }
-
-    private static boolean updated(Context c) {
-        try {
-            android.content.pm.PackageInfo i = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
-            return i.firstInstallTime != i.lastUpdateTime;
-        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
-            throw new IllegalStateException(e);   // 제 패키지다
-        }
     }
 
     public static Item item(String key) {

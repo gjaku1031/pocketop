@@ -23,6 +23,7 @@ public class DeckApp extends Application {
     @Override public void onCreate() {
         super.onCreate();
         io.github.gjaku1031.pocketop.text.Texts.init(this, io.github.gjaku1031.pocketop.settings.DeckSettings.language(this));   // 글을 꺼내는 다른 것보다 먼저
+        new io.github.gjaku1031.pocketop.settings.DeckSettings(this);   // 쓰던 사람인지를 정한다: 이 앱이 파일을 남기기 전에 (firstValues)
         LinuxRuntime.init(this);
         io.github.gjaku1031.pocketop.ui.Fonts.init(getAssets());   // Theme 글꼴보다 먼저
     }

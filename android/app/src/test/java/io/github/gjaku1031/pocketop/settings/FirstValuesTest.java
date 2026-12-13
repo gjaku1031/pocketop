@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import android.content.SharedPreferences;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.List;
@@ -17,8 +19,12 @@ import java.util.Map;
 class FirstValuesTest {
     private static final String FIRST = "pocketop/clock,pocketop/battery", BEFORE = FIRST + ",pocketop/usage,pocketop/usage-detail";
     private final Map<String, Object> stored = new HashMap<>();
+    @TempDir File files;
 
-    private String decide(boolean updated) {
+    /** @param left 앞 판이 남긴 폴더가 있다 */
+    private String decide(boolean left) {
+        File run = new File(files, ".wayland-rt");
+        assertTrue(left ? run.isDirectory() || run.mkdir() : !run.exists() || run.delete());
         ClassLoader l = getClass().getClassLoader();
         Object edit = Proxy.newProxyInstance(l, new Class<?>[]{SharedPreferences.Editor.class}, (self, m, a) -> {
             if (m.getName().equals("putString")) stored.put((String) a[0], a[1]);
@@ -30,7 +36,7 @@ class FirstValuesTest {
             case "getString" -> stored.getOrDefault((String) a[0], a[1]);
             case "edit" -> edit;
             default -> throw new UnsupportedOperationException(m.getName());
-        }), () -> updated);
+        }), files);
         return (String) stored.get(DeckSettings.WIDGETS);
     }
 
@@ -41,7 +47,44 @@ class FirstValuesTest {
         assertEquals(BEFORE, decide(false));
     }
 
-    @Test void 설정을_바꾼_적이_없어도_업데이트했으면_쓰던_사람() { assertEquals(BEFORE, decide(true)); }
+    /** v0.1.0 앞의 판은 설정에 아무것도 적지 않았다 */
+    @Test void 저장된_설정이_없어도_앞_판의_폴더가_있으면_쓰던_사람() { assertEquals(BEFORE, decide(true)); }
+
+    /** v0.1.0 은 위젯 배치만 적었다 */
+    @Test void 설정을_바꾼_적_없이_v0_1_0_을_쓰던_사람은_그대로다() {
+        for (String widgets : List.of(FIRST, BEFORE)) for (boolean left : new boolean[]{true, false}) {
+            stored.clear();
+            stored.put(DeckSettings.WIDGETS, widgets);
+            assertEquals(widgets, decide(left));
+            assertEquals("on", streaming());
+            HomeSlots home = HomeSlots.of((String) stored.get(DeckSettings.HOME_TILES)), was = HomeSlots.of(HomeSlots.HOME_WITH_MONITOR);
+            assertEquals(was.and("moonlight").save(), home.save());
+        }
+    }
+
+    /** v0.2.0 은 셋을 모두 적었다: 처음 깐 사람의 것도, 쓰던 사람의 것도 */
+    @Test void v0_2_0_이_정한_것은_다시_정하지_않는다() {
+        for (String streaming : List.of("off", "on")) {
+            stored.clear();
+            stored.put(DeckSettings.WIDGETS, FIRST);
+            stored.put(DeckSettings.HOME_TILES, streaming.equals("on") ? HomeSlots.HOME_WITH_MONITOR : "");
+            stored.put(DeckSettings.GAME_STREAMING, streaming);
+            Map<String, Object> before = new HashMap<>(stored);
+            decide(true);
+            assertEquals(before, stored);
+        }
+    }
+
+    @Test void 앱_데이터를_지우면_처음_깐_사람() {
+        decide(true);
+        stored.clear();
+        assertEquals(FIRST, decide(false));
+        assertEquals("", stored.get(DeckSettings.HOME_TILES));
+        assertEquals("off", streaming());
+        Map<String, Object> decided = new HashMap<>(stored);
+        decide(true);   // 이 앱이 폴더를 만든 뒤 다시 켠다
+        assertEquals(decided, stored);
+    }
 
     @Test void 한_번_정하면_그_뒤_업데이트해도_바뀌지_않는다() {
         decide(false);
