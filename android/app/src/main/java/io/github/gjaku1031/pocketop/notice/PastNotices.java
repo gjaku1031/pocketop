@@ -95,6 +95,12 @@ final class PastNotices {
         add(id, at, title, outcome);
     }
 
+    /** 그 요청의 결과. 목록에 없으면 null */
+    Outcome outcome(long id) {
+        for (Row r : rows) if (r.id == id) return r.outcome;
+        return null;
+    }
+
     int unread() {
         int n = 0;
         for (Row r : rows) if (r.unread) n++;

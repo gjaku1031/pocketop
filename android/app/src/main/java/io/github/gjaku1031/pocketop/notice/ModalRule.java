@@ -32,6 +32,8 @@ final class ModalRule {
     private long since;
     /** 끝까지 보아야 하는 목록({@link DeckRequest#list})의 끝이 아직 보이지 않았다 */
     private boolean unread;
+    /** 이 비밀값 창에서 키를 버린 적이 있다 */
+    private boolean discarded;
 
     /** 지금 보이는 요청. 없으면 null */
     Shown shown() { return shown; }
@@ -46,6 +48,7 @@ final class ModalRule {
         shown = next;
         if (same) return Act.COUNT;
         since = now;
+        discarded = false;
         unread = next != null && next.waiting().request().list() != null;
         return Act.SWAP;
     }
@@ -74,20 +77,31 @@ final class ModalRule {
      * 창이 바뀐 직후에 온 키는 버리고, 그 키부터 다시 {@link #GUARD_MS} 를 센다 ({@link #typed}): 터미널에 글을 치던 중에 창이 뜨면
      * 손을 멈출 때까지의 글과 Enter 가 비밀값으로 나가지 않는다. Enter 는 뗄 때 받는다: 누를 때 받으면 창이 닫힌 뒤의 뗌이 뒤의 창으로 간다
      *
+     * 키를 버린 적이 있는 창에서는 키보드로 '입력' 을 할 수 없다 ({@link #discarded}): 모니터에서 글이 사라진 것을 본 사람은 잠깐 멈췄다가
+     * 같은 줄을 다시 치기 쉽다. 그 줄의 Enter 가 답이 되지 않게, 창을 보고 '입력' 단추를 눌러야 한다
+     *
      * @param system 안드로이드의 키 (뒤로, 볼륨 등. {@link KeyEvent#isSystem})
      * @param glyph  글자를 내는 키 (띄어쓰기는 아니다)
      */
     SecretKey secretKey(int code, int action, boolean canceled, boolean system, boolean glyph, SecretFocus focus, long downAt, long at) {
         if (!takes(downAt)) {
-            if (action == KeyEvent.ACTION_DOWN && !system) typed(at);
+            if (action == KeyEvent.ACTION_DOWN && !system) {
+                typed(at);
+                discarded = true;
+            }
             return SecretKey.DROP;
         }
         if (system) return SecretKey.PASS;
         boolean enter = code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        boolean press = enter || code == KeyEvent.KEYCODE_SPACE || code == KeyEvent.KEYCODE_DPAD_CENTER;
+        if (discarded && (enter || press && focus == SecretFocus.BUTTON)) return SecretKey.DROP;
         if (focus == SecretFocus.BUTTON) return glyph ? SecretKey.TO_FIELD : SecretKey.PASS;
         if (enter) return action == KeyEvent.ACTION_UP && !canceled ? SecretKey.ENTER : SecretKey.DROP;
         return focus == SecretFocus.NONE ? SecretKey.TO_FIELD : SecretKey.PASS;
     }
+
+    /** 이 비밀값 창에서 치던 글을 버렸다: 답은 '입력' 단추로만 받는다 */
+    boolean discarded() { return discarded; }
 
     /** 목록을 더 보아야 한다: 허용을 받지 않는다 */
     boolean unread() { return unread; }

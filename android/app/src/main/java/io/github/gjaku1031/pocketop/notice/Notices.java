@@ -67,6 +67,13 @@ public final class Notices {
     private final List<Entry> waiting = new ArrayList<>();
     private final List<Runnable> observers = new CopyOnWriteArrayList<>();
     private long ids;
+    /** 비밀값을 치고 있는 요청과 마지막으로 친 때 ({@link #steady}). 창은 하나라 하나만 적는다 */
+    private long typedId, typedAt;
+
+    /** 치던 손이 이만큼(ms) 멈추면 다 친 것으로 본다. 다음 글자를 떠올리거나 찾는 틈보다 길다 */
+    static final long TYPING_MS = 10_000;
+    /** 치는 동안이라도 시한을 이만큼(ms)까지만 넘긴다: 묻는 프로그램이 끝없이 기다리지 않게 */
+    static final long STRETCH_MS = 60_000;
 
     Notices(LongSupplier clock, PastNotices.Store store) {
         this.clock = clock;
@@ -95,13 +102,19 @@ public final class Notices {
     /** 명령이 답을 기다리는 종류 */
     private static boolean blocks(DeckRequest r) { return r.kind() == DeckRequest.Kind.APPROVE || r.kind() == DeckRequest.Kind.SECRET; }
 
-    /** 묻고 답을 기다린다. 시간이 넘으면 {@link Outcome#EXPIRED}. 기다리는 스레드를 멈추면 요청도 거둔다 */
+    /**
+     * 묻고 답을 기다린다. 시간이 넘으면 {@link Outcome#EXPIRED}. 비밀값을 치는 동안에는 시한이 지나도 조금 더 기다린다 ({@link #stretch}).
+     * 기다리는 스레드를 멈추면 요청도 거둔다
+     */
     public Answer ask(DeckRequest r, long ms) throws InterruptedException {
         BlockingQueue<Answer> box = new ArrayBlockingQueue<>(1);
         long id = post(r, box::offer);
         try {
-            Answer a = box.poll(ms, TimeUnit.MILLISECONDS);
-            if (a != null) return a;
+            long until = steady() + ms;
+            for (long left = ms; left > 0; left = stretch(id, until)) {
+                Answer a = box.poll(left, TimeUnit.MILLISECONDS);
+                if (a != null) return a;
+            }
             finish(id, Outcome.EXPIRED, null);
             return box.take();   // 바로 앞에 사람의 답이 들어왔으면 그 답이다
         } catch (InterruptedException e) {
@@ -110,6 +123,19 @@ public final class Notices {
             throw e;
         }
     }
+
+    private static long steady() { return System.nanoTime() / 1_000_000; }
+
+    /** 그 요청의 비밀값 칸에 글이 들어왔다 */
+    public synchronized void typed(long id) {
+        typedId = id;
+        typedAt = steady();
+    }
+
+    private synchronized long stretch(long id, long until) { return typedId == id ? stretch(steady(), until, typedAt) : 0; }
+
+    /** 시한(until)이 지난 지금 더 기다릴 시간. 0 이하면 끝낸다 */
+    static long stretch(long now, long until, long typedAt) { return Math.min(typedAt + TYPING_MS, until + STRETCH_MS) - now; }
 
     /** 그 열쇠의 요청을 거둔다 (일이 끝났거나 물을 까닭이 없어졌다). 없으면 아무 일 없다 */
     public void withdraw(String key) {
@@ -213,6 +239,12 @@ public final class Notices {
     private static void wipe(char[] c) { if (c != null) Arrays.fill(c, '\0'); }
 
     // ================= 보기 =================
+    /** 그 요청이 어떻게 끝났는지. 아직 기다리거나 적어 둔 것이 없으면 null */
+    public synchronized Outcome outcome(long id) {
+        Outcome o = past.outcome(id);
+        return o == Outcome.WAITING ? null : o;
+    }
+
     /** 온 차례 */
     public synchronized List<Waiting> waiting() {
         List<Waiting> out = new ArrayList<>();

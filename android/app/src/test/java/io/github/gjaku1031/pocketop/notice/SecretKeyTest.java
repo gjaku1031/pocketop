@@ -1,6 +1,8 @@
 package io.github.gjaku1031.pocketop.notice;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import android.view.KeyEvent;
 
@@ -61,7 +63,28 @@ class SecretKeyTest {
         assertEquals(SecretKey.DROP, key(ENTER, UP, SecretFocus.FIELD, t), "그 줄의 Enter 로 확장에 글이 가지 않는다");
         t += GUARD;
         assertEquals(SecretKey.PASS, key(A, DOWN, SecretFocus.FIELD, t), "손을 멈춘 뒤에 친 것은 비밀값이다");
-        assertEquals(SecretKey.ENTER, key(ENTER, UP, SecretFocus.FIELD, t + 10));
+        assertEquals(SecretKey.DROP, key(ENTER, UP, SecretFocus.FIELD, t + 10), "글을 버린 창은 키보드의 Enter 를 받지 않는다");
+    }
+
+    @Test void 글을_버린_창은_입력_단추로만_보내고_새_창은_다시_받는다() {
+        key(A, DOWN, SecretFocus.FIELD, UP_AT + 100);
+        assertTrue(rule.discarded());
+        long t = UP_AT + 5_000;
+        assertEquals(SecretKey.PASS, key(A, DOWN, SecretFocus.FIELD, t), "멈췄다가 다시 친 글은 칸에 들어간다");
+        assertEquals(SecretKey.PASS, key(KeyEvent.KEYCODE_SPACE, DOWN, SecretFocus.FIELD, t));
+        for (SecretFocus f : SecretFocus.values()) assertEquals(SecretKey.DROP, key(ENTER, UP, f, t), "Tab 으로 고른 단추 위라도 " + f);
+        assertEquals(SecretKey.DROP, key(KeyEvent.KEYCODE_SPACE, DOWN, SecretFocus.BUTTON, t), "셸에 치던 줄의 Tab 과 띄어쓰기");
+
+        notices.deny(notices.waiting().get(0).id());
+        notices.post(DeckRequest.secret("다음", "", "비밀값"), a -> { });
+        rule.update(notices.waiting(), t);
+        assertFalse(rule.discarded());
+        assertEquals(SecretKey.ENTER, key(ENTER, UP, SecretFocus.FIELD, t + GUARD));
+    }
+
+    @Test void 창이_뜨기_전에_누른_키의_뗌은_버린_글이_아니다() {
+        key(ENTER, UP, SecretFocus.FIELD, UP_AT - 50);
+        assertFalse(rule.discarded(), "명령을 친 Enter 를 떼는 사이에 창이 떴다");
     }
 
     @Test void 뒤로_키는_안드로이드에_그대로_가고_기다림을_늘리지_않는다() {

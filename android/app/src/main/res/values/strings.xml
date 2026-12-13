@@ -267,6 +267,9 @@
     <string name="notice_no_lock_text">Set up a screen lock to allow this. Add a PIN or fingerprint on the phone, then try again</string>
     <string name="notice_skip_on">Test build: the fingerprint check is off. Allow runs this right away</string>
     <string name="notice_secret_text">The value stays inside Pocketop. Claude can’t see it.</string>
+    <string name="notice_secret_discarded">Dropped what you were typing. Type it again, then tap “Enter”.</string>
+    <string name="notice_secret_expired">Time ran out, so the secret window closed. What you typed was erased.</string>
+    <string name="notice_secret_gone">The request ended, so the secret window closed. What you typed was erased.</string>
     <string name="notice_monitor_ok">OK</string>
     <string name="notice_monitor_confirm">Confirm on the phone</string>
     <string name="notice_monitor_enter">Enter it on the phone</string>

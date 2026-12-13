@@ -267,6 +267,9 @@
     <string name="notice_no_lock_text">화면 잠금을 설정해야 허용할 수 있어요. 폰에 PIN 이나 지문을 설정한 뒤 다시 해 주세요</string>
     <string name="notice_skip_on">시험용 빌드: 생체 확인을 건너뛰는 중이에요. \'허용\' 을 누르면 바로 실행돼요</string>
     <string name="notice_secret_text">값은 Pocketop 안에서만 쓰고 Claude 는 볼 수 없어요.</string>
+    <string name="notice_secret_discarded">치던 글을 버렸어요. 처음부터 다시 넣고 \'입력\' 단추를 눌러 주세요</string>
+    <string name="notice_secret_expired">시간이 지나 비밀값 창을 닫았어요. 넣던 글은 지웠어요</string>
+    <string name="notice_secret_gone">요청이 끝나 비밀값 창을 닫았어요. 넣던 글은 지웠어요</string>
     <string name="notice_monitor_ok">확인</string>
     <string name="notice_monitor_confirm">폰에서 확인하세요</string>
     <string name="notice_monitor_enter">폰에서 입력하세요</string>

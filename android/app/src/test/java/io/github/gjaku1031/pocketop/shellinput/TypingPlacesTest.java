@@ -24,7 +24,7 @@ class TypingPlacesTest {
     private static final Pattern FIELD = Pattern.compile("new (EditText|SearchView|AutoCompleteTextView|MultiAutoCompleteTextView)\\(|extends (EditText|SearchView|AutoCompleteTextView)\\b"
             + "|BiometricPrompt\\.Builder\\(|createConfirmDeviceCredentialIntent\\(");
     /** 놓으라는 말: 칸을 맡기거나, 뜰 때 부르거나 */
-    private static final Pattern LETS_GO = Pattern.compile("ShellInput\\.of\\(act\\)\\.typing\\((this, true|\\w+)\\)");
+    private static final Pattern LETS_GO = Pattern.compile("ShellInput\\.of\\(act\\)\\.typing\\((this, true|PhoneModal\\.this, phone|\\w+)\\)");
     /** 스스로 글을 받는 뷰 (글 칸이 아닌 것) */
     private static final Pattern EDITOR = Pattern.compile("boolean onCheckIsTextEditor\\(");
 
@@ -48,6 +48,8 @@ class TypingPlacesTest {
         assertEquals(List.of("AndroidUnlock.java", "MoonlightPage.java", "PhoneModal.java"), List.copyOf(found.keySet()));
         found.forEach((name, text) -> {
             assertEquals(count(FIELD, text), count(LETS_GO, text), name + ": 글을 받는 자리마다 한 번씩 놓아야 한다");
+            // 비밀값 창은 notice.SecretStay 가 여닫힘을 맡는다 (SecretStayTest)
+            if (text.contains("new SecretStay(")) assertTrue(text.contains("stay.opening()") && text.contains("stay.closed()"), name);
             if (text.contains(".typing(this, true)")) assertTrue(text.contains(".typing(this, false)"), name + " 이 닫힐 때 돌려주지 않는다");
         });
     }

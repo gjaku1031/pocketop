@@ -327,6 +327,34 @@ class NoticesTest {
         assertTrue(new Notices(() -> now, disk).past().isEmpty());
     }
 
+    // ================= 비밀값을 치는 동안 (pocketop #155) =================
+    @Test void 치는_동안은_시한을_넘겨_기다리되_상한이_있다() {
+        long until = 100_000, idle = Notices.TYPING_MS, most = Notices.STRETCH_MS;
+        assertEquals(idle - 1_000, Notices.stretch(until, until, until - 1_000), "마지막 글자부터 센다");
+        assertTrue(Notices.stretch(until, until, until - idle) <= 0, "손을 멈춘 지 오래면 그대로 끝난다");
+        assertEquals(1, Notices.stretch(until + most - 1, until, until + most - 1), "계속 쳐도 상한까지만");
+        assertTrue(Notices.stretch(until + most, until, until + most) <= 0);
+    }
+
+    @Test void 치던_비밀값은_시한이_지나도_받는다() throws Exception {
+        java.util.concurrent.FutureTask<Notices.Answer> asking = new java.util.concurrent.FutureTask<>(() -> notices.ask(DeckRequest.secret("암호", "", ""), 300));
+        new Thread(asking).start();
+        while (notices.waiting().isEmpty()) Thread.sleep(1);
+        long id = notices.waiting().get(0).id();
+        notices.typed(id);
+        Thread.sleep(600);
+        assertNull(notices.outcome(id), "아직 기다린다");
+        assertTrue(notices.enter(id, "abc".toCharArray()));
+        assertEquals("abc", new String(asking.get().secret()));
+        assertEquals(Outcome.ENTERED, notices.outcome(id));
+    }
+
+    @Test void 치지_않은_비밀값_요청은_시한에_끝난다() throws Exception {
+        long other = notices.post(DeckRequest.secret("다른 것", "", ""), a -> { });
+        notices.typed(other);
+        assertEquals(Outcome.EXPIRED, notices.ask(DeckRequest.secret("암호", "", ""), 20).outcome());
+    }
+
     // ================= 모달에 보일 것 =================
     private final ModalRule rule = new ModalRule();
 

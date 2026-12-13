@@ -9,7 +9,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.text.Editable;
+import android.text.InputFilter;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -26,6 +28,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.shellinput.ShellInput;
@@ -55,6 +58,18 @@ public final class PhoneModal {
     private boolean started;
     private Dialog dialog;
     private EditText input;
+    /** 비밀값 창에서 치던 글을 버렸다는 줄 */
+    private TextView discardedView;
+    /** 비밀값 창의 요청과, 사람이 거기에 답했는지 (답 없이 끝난 요청은 저절로 끝난 것이다) */
+    private long secretId;
+    private boolean answered;
+    private final Runnable look = () -> this.stay.look(SystemClock.uptimeMillis());
+    private final SecretStay stay = new SecretStay(new SecretStay.Port() {
+        @Override public void keep(boolean phone) { ShellInput.of(act).typing(PhoneModal.this, phone); }
+        @Override public void wake(long ms) { main.postDelayed(look, ms); }
+        @Override public void sleep() { main.removeCallbacks(look); }
+        @Override public void done() { close(); refresh(); }
+    });
     /** 건너뛰기가 켜졌다는 줄 (허용 요청에만) */
     private TextView skipView;
 
@@ -85,6 +100,7 @@ public final class PhoneModal {
     /** 지금 보이는 것 한 줄 (디버그) */
     public String state() {
         ModalRule.Shown s = rule.shown();
+        if (stay.ending()) return "SECRET ENDING";
         return rule.guiding() ? "NO_LOCK" : s == null ? "-" : s.waiting().request().kind() + " " + s.at() + "/" + s.total();
     }
 
@@ -96,7 +112,8 @@ public final class PhoneModal {
     }
 
     private void refresh() {
-        if (!started) return;
+        if (!started || stay.ending()) return;   // 다 버리고 닫힌 뒤에 다시 온다
+        if (input != null && !answered && notices.waiting().stream().noneMatch(w -> w.id() == secretId)) { vanished(); return; }
         switch (rule.update(notices.waiting(), SystemClock.uptimeMillis())) {
             case KEEP: break;
             case COUNT: countView.setText(count()); break;
@@ -162,6 +179,10 @@ public final class PhoneModal {
     private void showSecret(DeckRequest r, long id) {
         LinearLayout words = new LinearLayout(act);
         words.setOrientation(LinearLayout.VERTICAL);
+        secretId = id;
+        answered = false;
+        words.addView(discardedView = text(Texts.get(R.string.notice_secret_discarded), 13, Theme.YELLOW, true));   // 자리가 좁아도 보이게 맨 위에
+        discardedView.setVisibility(View.GONE);
         words.addView(head(r, 20));
         words.addView(text(r.body(), 15, Theme.SUBTEXT0, false));
         ScrollView scroll = new ScrollView(act);
@@ -171,14 +192,28 @@ public final class PhoneModal {
         // 비밀값 칸은 버튼과 한 줄에: 가로로 쥔 폰에서 키보드가 뜨면 남는 높이가 156dp 다 (노트20)
         LinearLayout row = row();
         row.addView(input = input(r.big(), id), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2f));
-        button(row, Texts.get(R.string.notice_button_stop), false, () -> notices.deny(id));
+        button(row, Texts.get(R.string.notice_button_stop), false, () -> { answered = true; notices.deny(id); });
         button(row, Texts.get(R.string.notice_button_enter), true, () -> enter(id));
         SecretCard card = new SecretCard(act);
         card.fill(scroll, row, r.block() == null ? null : block(r.block(), id));
         dress(card);
-        ShellInput.of(act).typing(this, true);   // 창이 뜨기 전에: 그 사이에 친 글이 모니터로 가지 않게
+        stay.opening();   // 창이 뜨기 전에: 그 사이에 친 글이 모니터로 가지 않게
         open(card, true, false, this::later);
         Log.i(TAG, "폰 모달 " + r.kind() + ": " + r.title());
+    }
+
+    /**
+     * 사람이 답하지 않았는데 비밀값 요청이 끝났다 (시간이 넘음, 묻던 쪽이 그만둠). 창은 그대로 두고 칸만 비운다: 이어 치는 글과 Enter 를 이 창이
+     * 받아 버리고, 손을 멈추면 닫는다 ({@link SecretStay})
+     */
+    private void vanished() {
+        act.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(input.getWindowToken(), 0);
+        wipeInput();
+        input.setFilters(new InputFilter[] {(s, from, to, d, at, end) -> ""});   // 화면 키보드가 내려가기 전에 넣는 글도
+        boolean expired = notices.outcome(secretId) == Outcome.EXPIRED;
+        Toast.makeText(act, Texts.get(expired ? R.string.notice_secret_expired : R.string.notice_secret_gone), Toast.LENGTH_LONG).show();
+        Log.i(TAG, "비밀값 요청이 저절로 끝남" + (expired ? " (시간이 넘음)" : "") + ": 손을 멈추면 닫는다");
+        stay.vanished(SystemClock.uptimeMillis());
     }
 
     private void later() {
@@ -199,7 +234,7 @@ public final class PhoneModal {
         block.setGravity(Gravity.CENTER);
         block.setPadding(dp(8), dp(12), dp(8), dp(4));
         block.setFilterTouchesWhenObscured(true);
-        block.setOnClickListener(v -> notices.block(id));
+        block.setOnClickListener(v -> { answered = true; notices.block(id); });
         return block;
     }
 
@@ -297,19 +332,31 @@ public final class PhoneModal {
         e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         e.setSaveEnabled(false);
         e.setFocusedByDefault(true);
+        // 치는 동안에는 시간이 넘어도 닫지 않게
+        e.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int at, int n, int after) { }
+            @Override public void onTextChanged(CharSequence s, int at, int before, int n) { }
+            @Override public void afterTextChanged(Editable s) { if (s.length() > 0) notices.typed(id); }
+        });
         // 화면 키보드의 '완료' 만 (ev 가 없다). 물리 키보드의 Enter 는 secretKey 가 먼저 받는다
-        e.setOnEditorActionListener((v, action, ev) -> { if (ev == null && rule.takes(SystemClock.uptimeMillis())) enter(id); return true; });
+        e.setOnEditorActionListener((v, action, ev) -> { if (ev == null && rule.takes(SystemClock.uptimeMillis()) && !rule.discarded()) enter(id); return true; });
         return e;
     }
 
     /** 비밀값 창에 온 키 ({@link ModalRule#secretKey}). 먹었으면 true */
     private boolean secretKey(KeyEvent e) {
         if (input == null) return true;   // 닫히는 창에 남은 키
+        if (stay.ending()) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN) stay.pressed(e.getEventTime());
+            return true;
+        }
         View at = dialog.getCurrentFocus();
         ModalRule.SecretFocus focus = at == input ? ModalRule.SecretFocus.FIELD : at == null ? ModalRule.SecretFocus.NONE : ModalRule.SecretFocus.BUTTON;
-        switch (rule.secretKey(e.getKeyCode(), e.getAction(), e.isCanceled(), e.isSystem(), e.isPrintingKey(), focus, e.getDownTime(), e.getEventTime())) {
+        ModalRule.SecretKey what = rule.secretKey(e.getKeyCode(), e.getAction(), e.isCanceled(), e.isSystem(), e.isPrintingKey(), focus, e.getDownTime(), e.getEventTime());
+        if (rule.discarded()) discardedView.setVisibility(View.VISIBLE);
+        switch (what) {
             case DROP: return true;
-            case ENTER: enter(rule.shown().waiting().id()); return true;
+            case ENTER: enter(secretId); return true;
             case TO_FIELD: input.requestFocus(); return false;
             default: return false;
         }
@@ -321,7 +368,7 @@ public final class PhoneModal {
         char[] c = new char[t.length()];
         t.getChars(0, c.length, c, 0);
         wipeInput();
-        notices.enter(id, c);
+        answered = notices.enter(id, c);   // 바로 앞에 시간이 넘었으면 받지 않는다: 저절로 끝난 것이다
     }
 
     private void wipeInput() {
@@ -342,13 +389,17 @@ public final class PhoneModal {
             private boolean early;
 
             @Override public boolean dispatchTouchEvent(MotionEvent e) {
+                if (secret && stay.ending()) {   // 내려가는 화면 키보드를 마저 누른 손가락이 뒤의 타일을 누르지 않게
+                    stay.pressed(e.getEventTime());
+                    return true;
+                }
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) early = !rule.takes(e.getDownTime());
                 return early || super.dispatchTouchEvent(e);
             }
 
             /** 키보드 앱(IME)보다 먼저: 치던 글의 나머지를 그쪽이 조합해 칸에 넣지 않게 */
             @Override public boolean dispatchKeyEventPreIme(KeyEvent e) {
-                return secret && !rule.takes(e.getDownTime()) && secretKey(e) || super.dispatchKeyEventPreIme(e);
+                return secret && (stay.ending() || !rule.takes(e.getDownTime())) && secretKey(e) || super.dispatchKeyEventPreIme(e);
             }
 
             /** 창이 떠 있는 채 폰을 돌리면 폭이 바뀐다: 가로의 폭 그대로면 세로에서 버튼이 화면 밖이다 */
@@ -383,15 +434,15 @@ public final class PhoneModal {
         // 비밀값 창이 띄운 키보드는 창이 닫혀도 남아 폰 화면 아래를 가리고, 뒤로 키로도 내려가지 않는다 (노트20)
         if (input != null) act.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(input.getWindowToken(), 0);
         wipeInput();
-        boolean secret = input != null;
         input = null;
+        discardedView = null;
         skipView = null;
         listView = null;
         allowButton = null;
         option = null;
         if (dialog != null) dialog.dismiss();
         dialog = null;
-        if (secret) ShellInput.of(act).typing(this, false);
+        stay.closed();
     }
 
     private int dp(float v) { return Math.round(v * act.getResources().getDisplayMetrics().density); }
