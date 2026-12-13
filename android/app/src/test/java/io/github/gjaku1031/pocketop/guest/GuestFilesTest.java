@@ -138,4 +138,26 @@ class GuestFilesTest {
         for (String name : new File("../../guest/assets/linux").list())
             if (!name.equals("deck-machine-probe")) assertTrue(table.contains(name), name);   // 붙은 머신으로 보내는 것이라 게스트에 넣지 않는다
     }
+
+    /** 앱은 게스트 프로그램을 띄울 때마다 가짜 GPU 장치 파일을 둔다. 그때 다른 프로그램이 빈 파일을 읽으면 GPU 를 못 찾는다 (F-154) */
+    @Test void 거듭_두어도_읽는_쪽은_늘_온전한_내용을_본다() throws Exception {
+        byte[] a = "DRIVER=kgsl-3d0\n".getBytes(StandardCharsets.UTF_8), b = "DRIVER=kgsl-3d1\n".getBytes(StandardCharsets.UTF_8);
+        File f = new File(root(), "uevent");
+        GuestFiles.put(f, a);
+        java.nio.file.attribute.FileTime old = java.nio.file.attribute.FileTime.fromMillis(1_000_000);
+        Files.setLastModifiedTime(f.toPath(), old);
+        GuestFiles.put(f, a);
+        assertEquals(old, Files.getLastModifiedTime(f.toPath()), "같은 내용이면 건드리지 않는다");
+        java.util.concurrent.atomic.AtomicReference<Exception> failed = new java.util.concurrent.atomic.AtomicReference<>();
+        Thread writer = new Thread(() -> {
+            try { for (int i = 0; i < 2_000; i++) GuestFiles.put(f, i % 2 == 0 ? b : a); } catch (IOException e) { failed.set(e); }
+        });
+        writer.start();
+        while (writer.isAlive()) {
+            byte[] got = Files.readAllBytes(f.toPath());
+            assertTrue(Arrays.equals(got, a) || Arrays.equals(got, b), "덜 쓰인 파일: " + got.length + "바이트");
+        }
+        assertEquals(null, failed.get());
+        assertEquals(List.of("uevent"), Arrays.asList(root().list()));
+    }
 }

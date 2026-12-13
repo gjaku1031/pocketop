@@ -174,7 +174,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 사용자가 고칠 수 있는 자리는 `~/.config/deck/` 이다: `chrome-flags`, `desktop-env`(환경 변수), `desktop-software`(KDE 를 소프트웨어로), `desktop-no-gpu`.
 
-**데스크탑** (`deck-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이 죽으면 `deck-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `deck-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Firefox, Konsole 이다 (결정 60·93).
+**데스크탑** (`deck-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이 죽으면 `deck-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `deck-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). KWin 이 GPU 를 못 얻었을 때도 한 번 그렇게 한다 ([F-154](FINDINGS.md#f-154)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Firefox, Konsole 이다 (결정 60·93).
 
 **손질** (`deck-desktop-tweaks.sh`): 맥 배치, 상단바, 패널 테마, ghostty 와 바탕 터미널, 앱 토글 단축키. 예전 데스크탑을 쓰던 홈에서만 `deck-desktop` 이 읽는다. 가르는 것은 두 스크립트에 같은 글로 있는 `tweaks_wanted` 이고, 켜 둔 표시는 `~/.config/deck/desktop-tweaks` 다. 깐 쪽의 표시는 `var/lib/deck/desktop-installed` 의 `look=` 이다. 패널 배치 스크립트(`usr/local/share/deck/desktop-tweaks/updates/*.js`)는 손질을 켰을 때만 Plasma 의 갱신 폴더에 넣고, Plasma 가 사용자마다 한 번만 돌린다. 배치를 또 바꾸려면 새 이름의 스크립트를 더한다.
 

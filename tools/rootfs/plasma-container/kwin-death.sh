@@ -79,4 +79,10 @@ sweep
 # 끄기: 앱은 맨 위에 SIGTERM 을 보내고(GuiService.quit) 남은 것을 치운다
 start fifth; until_ 60 answers; until_ 30 pgrep -x plasmashell; sleep 3
 kill "$top"; ended quit_end 10; sleep 1; echo "quit_log=$(grep -c 'KWin 이 끝나' /tmp/fifth.log)"; sweep
-[ -z "${SHOW:-}" ] || tail -n 25 /tmp/first.log /tmp/app.log /tmp/fourth.log
+# GPU 를 바랐는데 얻지 못함 (F-154): 한 번은 데스크탑을 끝내 앱이 다시 띄우게 하고, 이어서 또 그러면 그대로 둔다. 컨테이너에는 GPU 가 없어 늘 얻지 못한다
+rm ~/.config/deck/desktop-no-gpu
+start sixth; ended nogpu_end 40; echo "nogpu_log=$(grep -c 'GPU 를 얻지 못해 데스크탑을 다시 띄움' /tmp/sixth.log)"; sweep
+kept() { grep -q '이번에도 GPU 를 얻지 못함' /tmp/seventh.log; }
+start seventh; until_ 40 kept; sleep 2
+echo "nogpu_again=$(if kept && ! gone && answers; then echo kept; else echo no; fi)"; kill "$top"; until_ 5 gone; sweep
+[ -z "${SHOW:-}" ] || tail -n 25 /tmp/first.log /tmp/app.log /tmp/fourth.log /tmp/sixth.log /tmp/seventh.log

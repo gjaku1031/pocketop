@@ -6,6 +6,7 @@
 #  - 멈춘 KWin 은 소켓이 열려 있어도 답하지 않는다: 앱이 '떴다' 로 보지 않는다 (GuiService.answers)
 #  - 죽은 지 1초 안에 끝난다: 그래야 모니터가 안내 없이 검게 남지 않는다. 폰처럼 SIGTERM 이 막힌 채 띄워서 잰다
 #  - 로그아웃과 끄기는 죽은 것으로 보지 않는다
+#  - KWin 이 GPU 를 얻지 못하면 데스크탑을 한 번만 끝낸다 (F-154)
 # 컨테이너는 게스트와 같은 우분투 26.04 이고, ext-engine-test.sh 처럼 사용자 네임스페이스 + chroot 다 (CI runner 에는 docker 가 없다).
 # 처음 한 번은 우분투 base 와 Plasma 를 받아 ~/.cache/pocketop-kwin-test/<이 파일의 해시>/ 에 둔다 (몇 분). 시험은 1분쯤.
 # 사용자 네임스페이스를 막아 둔 기계에서는 docker 로, plasma-container-test.sh 와 같은 이미지에서 돈다.
@@ -97,5 +98,8 @@ eq "로그아웃을 KWin 의 죽음으로 보지 않는다" logout_log 0
 eq "끄기(SIGTERM): 맨 위가 바로 끝난다" quit_end 143
 within "앱의 끄기가 3초 기다림에 걸리지 않는다" quit_end_ms 1000
 eq "끄기를 KWin 의 죽음으로 보지 않는다" quit_log 0
+eq "KWin 이 GPU 를 얻지 못함: 데스크탑이 끝난다 (앱이 다시 띄운다)" nogpu_end 143
+eq "그 까닭을 로그에 남긴다" nogpu_log 1
+eq "다시 띄워도 얻지 못하면 그대로 둔다: 돌고 돌지 않는다" nogpu_again kept
 (( ! fail )) || printf '%s\n' "$out" | tail -30
 exit $fail

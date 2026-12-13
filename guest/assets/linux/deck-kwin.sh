@@ -15,4 +15,22 @@ fi
 # KWin 이 죽으면 KCrash 가 충돌 보고 창(drkonqi)을 띄우고 그 창이 닫힐 때까지 KWin 을 붙잡는다. 창을 그릴 데스크탑은 이미 없어 영영 끝나지 않고,
 # 래퍼는 죽은 줄도 모른다. 이 값이 있으면 KCrash 가 끼어들지 않는다
 export KDE_DEBUG=1
+# GPU 를 바랐는데 얻지 못한 KWin 은 끝나지 않고 소프트웨어 그리기로 물러나, GPU 로 그리는 위 막대·바탕화면·터미널이 안 보이는 검은 화면이 된다 (F-154).
+# 그때는 데스크탑을 한 번 다시 띄운다. 이어서 또 얻지 못하면 그대로 둔다: GPU 가 안 되는 폰에서 돌고 돌지 않게. 한 번 얻으면 처음부터 다시 센다
+retried=$XDG_RUNTIME_DIR/deck-kwin-gpu-retried
+kwin_says() { timeout 2 dbus-send --session --print-reply=literal --dest=org.kde.KWin /Compositor org.freedesktop.DBus.Properties.Get string:org.kde.kwin.Compositing "string:$1" 2> /dev/null; }
+check_gpu() {
+  # active 가 먼저다: 그리기를 정하기 전의 KWin 에 종류를 물으면 KWin 이 죽는다
+  for _ in $(seq 60); do case $(kwin_says active) in *true*) break ;; esac; sleep 0.5; done
+  case $(kwin_says compositingType) in
+    *gl*) rm -f "$retried" ;;
+    *qpainter*)
+      if [ -e "$retried" ]; then echo "[deck] KWin 이 이번에도 GPU 를 얻지 못함: 그대로 둠"
+      else : > "$retried"; echo "[deck] KWin 이 GPU 를 얻지 못해 데스크탑을 다시 띄움"; kill "$top"; fi ;;
+  esac
+}
+if [ "${KWIN_COMPOSE:-}" = O2 ]; then
+  [ ! -e "$retried" ] || echo "[deck] 앞 데스크탑의 KWin 이 GPU 를 얻지 못해 다시 띄운 것"
+  (check_gpu &)   # 괄호: KWin 의 자식으로 남지 않게
+fi
 exec /usr/bin/kwin_wayland "$@"

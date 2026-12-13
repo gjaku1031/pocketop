@@ -371,8 +371,9 @@ public final class LinuxRuntime {
             dri.mkdirs();
             drm.mkdirs();
             new File(dri, node).createNewFile();
-            Files.write(new File(drm, "dev").toPath(), (mm + "\n").getBytes(StandardCharsets.UTF_8));
-            Files.write(new File(device, "uevent").toPath(), "DRIVER=kgsl-3d0\nMODALIAS=platform:kgsl-3d0\n".getBytes(StandardCharsets.UTF_8));
+            // 여기는 게스트 프로그램을 띄울 때마다 지난다. 늘 새로 쓰면 다른 프로그램이 그새 빈 파일을 읽고 GPU 를 못 찾는다 (F-154)
+            GuestFiles.put(new File(drm, "dev"), (mm + "\n").getBytes(StandardCharsets.UTF_8));
+            GuestFiles.put(new File(device, "uevent"), "DRIVER=kgsl-3d0\nMODALIAS=platform:kgsl-3d0\n".getBytes(StandardCharsets.UTF_8));
             File subsystem = new File(device, "subsystem"), driver = new File(device, "driver");
             if (!Files.isSymbolicLink(subsystem.toPath())) android.system.Os.symlink("/sys/bus/platform", subsystem.getPath());
             if (!Files.isSymbolicLink(driver.toPath())) android.system.Os.symlink("/sys/bus/platform/drivers/msm_drm", driver.getPath());

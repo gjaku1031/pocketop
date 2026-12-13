@@ -117,7 +117,20 @@ public final class GuestFiles {
         if (!tmp.renameTo(f)) throw new IOException("바꿔 넣지 못함: " + OWNED);
     }
 
-    /** {@code InputStream.readAllBytes} 는 안드로이드 13 부터다 */
+    /**
+     * 파일을 이 내용으로 둔다. 같으면 건드리지 않고, 다르면 다른 이름으로 쓴 뒤 바꿔 넣는다: 같은 때 읽는 쪽이 비었거나 덜 쓰인 파일을 보지 않는다.
+     * 두 프로세스(메인·:wayland)가 같이 불러도 된다
+     */
+    static void put(File f, byte[] want) throws IOException {
+        if (f.isFile() && Arrays.equals(Files.readAllBytes(f.toPath()), want)) return;
+        File tmp = new File(f.getParentFile(), "." + f.getName() + ".deck-new." + Long.toHexString(System.nanoTime()));
+        Files.write(tmp.toPath(), want);
+        if (!tmp.renameTo(f)) {
+            tmp.delete();
+            throw new IOException("바꿔 넣지 못함: " + f.getName());
+        }
+    }
+
     /** 게스트 경로의 폰 쪽 자리. 게스트 최상단 안에 링크가 있으면 거절한다: 최상단까지의 길에는 안드로이드의 링크가 있을 수 있다 */
     public static File unlinked(File root, String path) throws IOException {
         File f = new File(root, path);
@@ -125,6 +138,7 @@ public final class GuestFiles {
         return f;
     }
 
+    /** {@code InputStream.readAllBytes} 는 안드로이드 13 부터다 */
     public static byte[] readAll(InputStream in) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];
