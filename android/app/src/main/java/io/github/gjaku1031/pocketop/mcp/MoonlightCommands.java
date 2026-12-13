@@ -4,6 +4,7 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * 문라이트 명령 (#301 기능 표 "문라이트 화질·주소·PC 추가/지우기/세션 끝내기·페어링 → MCP").
@@ -12,6 +13,8 @@ import java.util.Map;
 public final class MoonlightCommands {
     /** 문라이트 스트림. 운영은 Session 의 MoonlightStream (메인 스레드) */
     public interface Port {
+        /** 게임 스트리밍이 켜졌나 (#41). 꺼져 있으면 명령은 켜는 법만 답한다 */
+        boolean on();
         /** 상태 한 줄 (붙음·끊김·페어링 중, 고른 PC) */
         String status();
         /** 화질 설정: 키 → {지금 값(없으면 ""), 설명·넣을 수 있는 값} */
@@ -36,8 +39,9 @@ public final class MoonlightCommands {
 
     private MoonlightCommands() { }
 
-    public static void add(Commands cs, Port port) {
-        cs.add(Command.of("moonlight_status", Texts.get(R.string.moon_cmd_status_title))
+    public static void add(Commands all, Port port) {
+        Consumer<Command> cs = c -> all.add(c.check(call -> port.on() ? null : Texts.get(R.string.moon_cmd_off)));
+        cs.accept(Command.of("moonlight_status", Texts.get(R.string.moon_cmd_status_title))
                 .desc(Texts.get(R.string.moon_cmd_status_desc))
                 .readOnly()
                 .body(call -> {
@@ -48,20 +52,20 @@ public final class MoonlightCommands {
                     }
                     return Reply.ok(Texts.get(R.string.moon_cmd_status, port.status(), port.pcs(), sb.toString().trim()));
                 }));
-        cs.add(Command.of("moonlight_set", Texts.get(R.string.moon_cmd_set_title))
+        cs.accept(Command.of("moonlight_set", Texts.get(R.string.moon_cmd_set_title))
                 .desc(Texts.get(R.string.moon_cmd_set_desc))
                 .str("key", Texts.get(R.string.moon_cmd_set_key))
                 .optStr("value", Texts.get(R.string.moon_cmd_set_value))
                 .body(call -> {
                     String key = call.str("key"), value = call.str("value");
-                    Map<String, String[]> all = port.settings();
-                    if (!all.containsKey(key)) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_unknown_key, key, String.join(", ", all.keySet())));
-                    String before = all.get(key)[0];
-                    if (!port.set(key, value)) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_bad_value, key, value, all.get(key)[1]));
+                    Map<String, String[]> keys = port.settings();
+                    if (!keys.containsKey(key)) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_unknown_key, key, String.join(", ", keys.keySet())));
+                    String before = keys.get(key)[0];
+                    if (!port.set(key, value)) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_bad_value, key, value, keys.get(key)[1]));
                     return Reply.ok(Texts.get(R.string.moon_cmd_changed, key,
                             before.isEmpty() ? Texts.get(R.string.moon_cmd_default) : before, value.isEmpty() ? Texts.get(R.string.moon_cmd_default) : value));
                 }));
-        cs.add(Command.of("moonlight_address", Texts.get(R.string.moon_cmd_address_title))
+        cs.accept(Command.of("moonlight_address", Texts.get(R.string.moon_cmd_address_title))
                 .desc(Texts.get(R.string.moon_cmd_address_desc))
                 .choice("action", Texts.get(R.string.moon_cmd_address_action), true, "list", "add", "remove", "set")
                 .optStr("address", Texts.get(R.string.moon_cmd_address_arg))
@@ -77,7 +81,7 @@ public final class MoonlightCommands {
                         default: throw new Call.BadArgs(Texts.get(R.string.moon_cmd_unknown_action, a));
                     }
                 }));
-        cs.add(Command.of("moonlight_pc_remove", Texts.get(R.string.moon_cmd_remove_title))
+        cs.accept(Command.of("moonlight_pc_remove", Texts.get(R.string.moon_cmd_remove_title))
                 .desc(Texts.get(R.string.moon_cmd_remove_desc))
                 .str("pc", Texts.get(R.string.moon_cmd_remove_arg))
                 .body(call -> {
@@ -85,10 +89,10 @@ public final class MoonlightCommands {
                     if (r == null) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_unknown_pc, call.str("pc"), port.pcs()));
                     return Reply.ok(r);
                 }));
-        cs.add(Command.of("moonlight_session_quit", Texts.get(R.string.moon_cmd_quit_title))
+        cs.accept(Command.of("moonlight_session_quit", Texts.get(R.string.moon_cmd_quit_title))
                 .desc(Texts.get(R.string.moon_cmd_quit_desc))
                 .body(call -> Reply.ok(port.command("quit"))));
-        cs.add(Command.of("moonlight_pair", Texts.get(R.string.moon_cmd_pair_title))
+        cs.accept(Command.of("moonlight_pair", Texts.get(R.string.moon_cmd_pair_title))
                 .desc(Texts.get(R.string.moon_cmd_pair_desc))
                 .str("address", Texts.get(R.string.moon_cmd_pair_arg))
                 .task()

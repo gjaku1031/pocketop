@@ -22,6 +22,7 @@ class SettingEffectsTest {
         @Override public void developer() { did.add("developer"); }
         @Override public void updateChannel() { did.add("updateChannel"); }
         @Override public void wirelessUse() { did.add("wirelessUse"); }
+        @Override public void gameStreaming() { did.add("gameStreaming"); }
     };
 
     private final SettingEffects.Screen screen = new SettingEffects.Screen() {

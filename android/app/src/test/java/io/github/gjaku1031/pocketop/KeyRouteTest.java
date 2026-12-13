@@ -92,7 +92,7 @@ class KeyRouteTest {
         KeyRoute.Input in = key(code);
         in.guiApp = false;
         in.moonlightApp = true;
-        in.canSwitch = true;
+        in.canSwitch = () -> true;
         return in;
     }
 
@@ -171,7 +171,7 @@ class KeyRouteTest {
     @Test void 데스크탑의_Ctrl_Alt_Shift_Q_는_갈_앱이_있을_때만_Deck_이_받는다() {
         KeyRoute.Input q = cas(key(KeyEvent.KEYCODE_Q));
         assertEquals("GUI", route(q), "갈 곳이 없으면 다른 조합처럼 게스트로");
-        q.canSwitch = true;
+        q.canSwitch = () -> true;
         assertEquals("SWITCH_APP", route(q));
         q.repeat = 1;
         assertEquals("CONSUME", route(q), "누르고 있어도 한 번만");
@@ -308,7 +308,7 @@ class KeyRouteTest {
     // ================= 모니터 모달 (#19) =================
     private static KeyRoute.Input modal(KeyRoute.Input in) { in.monitorModal = true; return in; }
 
-    private static KeyRoute.Input moon(KeyRoute.Input in) { in.guiApp = false; in.moonlightApp = true; in.canSwitch = true; return in; }
+    private static KeyRoute.Input moon(KeyRoute.Input in) { in.guiApp = false; in.moonlightApp = true; in.canSwitch = () -> true; return in; }
 
     @Test void 모니터_모달이_떠_있으면_데스크탑으로_갈_키는_모두_모달로() {
         for (int k : new int[]{KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_F2, KeyEvent.KEYCODE_SHIFT_LEFT,

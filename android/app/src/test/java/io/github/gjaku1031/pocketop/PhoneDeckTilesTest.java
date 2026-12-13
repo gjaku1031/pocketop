@@ -41,12 +41,13 @@ class PhoneDeckTilesTest {
         assertEquals("PC", tile(home, "moonlight").sub);
         for (TileGrid.Tile t : home) assertFalse(t.dim, t.id);
         assertTrue(tile(tiles(new PhoneDeckState.Builder().app(MonitorApp.MOONLIGHT, "PC")).home(), "moonlight").on);
+        assertTrue(tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, null)).home().stream().noneMatch(t -> "moonlight".equals(t.id)), "게임 스트리밍이 꺼져 있다 (#41)");
     }
 
     @Test void 옮긴_자리를_저장해_다시_그리면_그대로다() {
-        List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder()).home();
+        List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
         String saved = PhoneDeckTiles.moved("", home, "deckquit", 11);
-        List<TileGrid.Tile> again = tiles(new PhoneDeckState.Builder().homeTiles(saved)).home();
+        List<TileGrid.Tile> again = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC").homeTiles(saved)).home();
         assertEquals(List.of("phoneterm", "ubuntu", "monitor", "notices", "market", "settings", "", "", "moonlight", "", "", "deckquit"), ids(again));
         assertEquals(PhoneDeckTiles.Action.Kind.QUIT_DECK, press(again, "deckquit").kind());
     }
@@ -302,7 +303,7 @@ class PhoneDeckTilesTest {
     }
 
     @Test void 홈_타일을_누르면_앱을_띄우고_그_페이지로() {
-        List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder()).home();
+        List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
         assertEquals(PhoneDeckTiles.Action.open(MonitorApp.DESKTOP, PhoneDeckTiles.Page.DESKTOP), press(home, "ubuntu"));
         assertEquals(PhoneDeckTiles.Action.open(MonitorApp.MOONLIGHT, PhoneDeckTiles.Page.MOONLIGHT), press(home, "moonlight"));
         assertEquals(PhoneDeckTiles.Action.page(PhoneDeckTiles.Page.MONITOR), press(home, "monitor"));

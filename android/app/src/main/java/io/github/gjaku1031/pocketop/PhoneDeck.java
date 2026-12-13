@@ -461,8 +461,11 @@ class PhoneDeck implements TileGrid.Listener {
      * 모니터 상태 글이 바뀌었으면 모니터 상태 창도. 부르는 곳은 둘: 모으기의 '바뀌었다' 알림, 이 폰 덱이 페이지를 바꿀 때
      */
     private void redraw() {
-        if (tiles.page() == Page.MOONLIGHT) moonPage.refresh();
         PhoneDeckState s = gather.state();
+        if (tiles.page() == Page.MOONLIGHT) {
+            if (s.moonLabel == null) { show(Page.HOME); return; }   // 보는 사이에 게임 스트리밍을 껐다 (#41)
+            moonPage.refresh();
+        }
         drawn.draw(s);
         apply(popupRule.changed(s.monitor.problem()));   // 규칙이 같은 글은 거른다 (디버그로 띄운 창은 문제가 없으면 다음 그리기에 닫힌다, 예전처럼)
     }

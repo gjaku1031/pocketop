@@ -335,7 +335,7 @@ final class DeckMcp {
             sb.append(Texts.get(R.string.deck_update, Updater.get(app).line())).append('\n');
             MonitorPacesetter p = MonitorPacesetter.of(app);
             sb.append(Texts.get(R.string.pace_line, p.status().sub())).append(p.detail().isEmpty() ? "" : " — " + p.detail()).append('\n');
-            sb.append(Texts.get(R.string.deck_moonlight, s.moonlight().status())).append('\n');
+            sb.append(Texts.get(R.string.deck_moonlight, s.gameStreaming() ? s.moonlight().status() : Texts.get(R.string.setting_off))).append('\n');
             String w = McpStatus.waiting(), j = McpStatus.lastJob();
             sb.append(Texts.get(R.string.deck_waiting, w == null ? Texts.get(R.string.deck_none) : w)).append('\n');
             sb.append(Texts.get(R.string.deck_last_job, j == null ? Texts.get(R.string.deck_none) : j));
@@ -666,6 +666,8 @@ final class DeckMcp {
         private static final String SHOW_PIN = "moonlight-pin";
 
         private MoonlightStream moon() { return session().moonlight(); }
+
+        @Override public boolean on() { return onMain(() -> session().gameStreaming()); }
 
         @Override public String status() { return onMain(() -> moon().status()); }
 

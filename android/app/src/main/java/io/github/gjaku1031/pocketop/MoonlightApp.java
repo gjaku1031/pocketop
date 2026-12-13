@@ -14,7 +14,11 @@ final class MoonlightApp implements MonitorApps.Adapter {
     /** 만들어 둔 스트림만 (없으면 null, 여기서 만들지 않는다) */
     private final java.util.function.Supplier<MoonlightStream> made;
 
-    MoonlightApp(java.util.function.Supplier<MoonlightStream> stream, java.util.function.Supplier<MoonlightStream> made) {
+    /** 게임 스트리밍이 켜졌나 ({@code extension.AppFeatures}) */
+    private final java.util.function.BooleanSupplier on;
+
+    MoonlightApp(java.util.function.BooleanSupplier on, java.util.function.Supplier<MoonlightStream> stream, java.util.function.Supplier<MoonlightStream> made) {
+        this.on = on;
         this.stream = stream;
         this.made = made;
     }
@@ -47,8 +51,10 @@ final class MoonlightApp implements MonitorApps.Adapter {
 
     @Override public io.github.gjaku1031.pocketop.moonlight.StreamInput stream() { return stream.get().input(); }
 
-    /** 전환은 문라이트에서 나가기만 한다 */
-    @Override public boolean switchable() { return false; }
+    @Override public boolean usable() { return on.getAsBoolean(); }
+
+    /** 붙을 PC 가 없으면 전환이 'PC 없음' 글로 데려갈 뿐이라 건너뛴다 */
+    @Override public boolean switchable() { return usable() && stream.get().selected() != null; }
 
     /** 스트림 PC 에 눌러 둔 키·버튼을 뗀다. 스트림을 만든 적이 없으면 아무 일도 없다 (여기서 만들지 않는다) */
     @Override public void releaseInput() {

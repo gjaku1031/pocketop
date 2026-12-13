@@ -85,8 +85,8 @@ final class KeyRoute {
         boolean guiApp;
         /** 모니터 앱이 문라이트 */
         boolean moonlightApp;
-        /** 전환이 갈 다른 모니터 앱이 있다 */
-        boolean canSwitch;
+        /** 전환이 갈 다른 모니터 앱이 있다. 저장된 PC 를 읽는 값이라 그 단축키일 때만 묻는다 */
+        java.util.function.BooleanSupplier canSwitch = () -> false;
 
         boolean down() { return action == KeyEvent.ACTION_DOWN; }
         boolean firstDown() { return down() && repeat == 0; }
@@ -112,7 +112,7 @@ final class KeyRoute {
         // 모니터 모달에 답한 ⏎ 를 누르고 있다 (#19): 모달이 닫힌 뒤의 반복과 뗌이 모니터 앱에 가지 않게 뗄 때까지 먹는다
         if (in.heldSinceModal) return to(Kind.CONSUME);
         // 모니터 앱 전환. 갈 곳이 없으면 다른 조합처럼 지금 앱으로 간다
-        if (in.canSwitch && in.ctrl && in.alt && in.shift && in.down() && k == KeyEvent.KEYCODE_Q) return to(in.firstDown() ? Kind.SWITCH_APP : Kind.CONSUME);
+        if (k == KeyEvent.KEYCODE_Q && in.ctrl && in.alt && in.shift && in.down() && in.canSwitch.getAsBoolean()) return to(in.firstDown() ? Kind.SWITCH_APP : Kind.CONSUME);
         // 문라이트의 Deck 단축키 (#85): K 키보드·마우스 잡기. 아래 잡기 토글보다 먼저 — 같은 K 가 문라이트에서는 뜻이 다르다.
         // M(마우스 절대 ↔ 상대)은 #400 에서 걷어냈다 (상대 모드 하나): 문라이트에서는 다른 조합처럼 PC 로 간다.
         // 누름만 Deck 이 받는다. 뗌은 아래로 흘려 PC 쪽에 맡긴다: 수식키보다 먼저 눌러 PC 에 눌려 있던 키라면 떼야 한다

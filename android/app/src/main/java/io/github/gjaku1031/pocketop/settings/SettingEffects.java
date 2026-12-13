@@ -25,6 +25,8 @@ public final class SettingEffects {
         void developer();
         void wirelessUse();
         void updateChannel();
+        /** 게임 스트리밍을 깔거나 지웠다 (#41): 꺼졌으면 하던 스트리밍을 멈춘다 */
+        void gameStreaming();
     }
 
     /** 화면(DeckActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
@@ -90,6 +92,7 @@ public final class SettingEffects {
         row(DeckSettings.EXTENSION_ASKS,      null,                  null);   // 확장이 부탁할 때 읽는다
         row(DeckSettings.EXTENSIONS_BLOCKED,  null,                  null);
         row(DeckSettings.WIDGETS,             null,                  null);
+        row(DeckSettings.GAME_STREAMING,      Apps::gameStreaming,   null);
         // 폰 덱(타일 자리·위젯·부제·모니터 정보의 글자 크기)은 표가 아니라 듣는 쪽({@link #addObserver}, 폰 덱 상태 모으기 #485)이 다시 그린다
     }
 

@@ -31,7 +31,7 @@ class InputCaptureTest {
     };
     private final InputCapture.Apps apps = new InputCapture.Apps() {
         @Override public void releaseInput() { log.add("release"); }
-        @Override public void fillRoute(KeyRoute.Input in) { in.moonlightApp = moonlight; in.guiApp = !moonlight; in.canSwitch = moonlight; }
+        @Override public void fillRoute(KeyRoute.Input in) { in.moonlightApp = moonlight; in.guiApp = !moonlight; in.canSwitch = () -> moonlight; }
         @Override public void switchNext() { log.add("disconnect"); moonlight = false; pcCursor = false; }
         @Override public boolean pcCursor() { return pcCursor; }
         @Override public String appId() { return moonlight ? "moonlight" : "desktop"; }

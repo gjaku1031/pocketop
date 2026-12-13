@@ -61,12 +61,14 @@ class MonitorAppsTest {
     });
     private final FakeStreamEngine engine = new FakeStreamEngine();
     private MoonlightStream stream;
+    /** 게임 스트리밍이 켜졌다 (#41) */
+    private boolean streaming = true;
     private MonitorApps apps;
 
     @BeforeEach
     void setUp() {
         engine.pc = FakeStreamEngine.pc("집PC", "192.0.2.10");
-        apps = new MonitorApps(new MoonlightApp(() -> {
+        apps = new MonitorApps(new MoonlightApp(() -> streaming, () -> {
             if (stream == null) stream = new MoonlightStream(engine, engine, engine.refresh.rate);
             return stream;
         }, () -> stream));
@@ -113,6 +115,57 @@ class MonitorAppsTest {
         assertEquals("disconnect", engine.log.get(engine.log.size() - 1));
         assertEquals(List.of("before", "apply DESKTOP", "tiles", "after"), log, "입력 다시 잡기는 입력 잡기 module 몫 (InputCaptureTest)");
         assertNull(apps.stream(), "데스크탑에서는 마우스가 스트림 PC 로 가지 않는다");
+    }
+
+    @Test
+    void 데스크탑의_Q_는_마지막_스트림_PC_로_가고_다시_누르면_돌아온다() {
+        stream();
+        apps.switchNext();
+        assertEquals(MonitorApp.MOONLIGHT, apps.app());
+        assertEquals(MoonlightStream.State.CONNECTING, stream.state());
+        apps.switchNext();
+        assertEquals(MonitorApp.DESKTOP, apps.app());
+    }
+
+    @Test
+    void 붙을_PC_가_없거나_스트리밍이_꺼져_있으면_데스크탑의_Q_는_갈_곳이_없다() {
+        stream();
+        assertTrue(canSwitch());
+        streaming = false;
+        assertFalse(canSwitch());
+        streaming = true;
+        engine.pc = null;
+        assertFalse(canSwitch());
+        apps.switchNext();
+        assertEquals(MonitorApp.DESKTOP, apps.app());
+        assertEquals(List.of(), log);
+    }
+
+    private boolean canSwitch() {
+        KeyRoute.Input in = new KeyRoute.Input();
+        apps.fillRoute(in);
+        return in.canSwitch.getAsBoolean();
+    }
+
+    @Test
+    void 스트리밍을_끄면_연결을_끊고_데스크탑으로_가고_켜기_전에는_열리지_않는다() {
+        stream();
+        apps.open(MonitorApp.MOONLIGHT);
+        apps.turnedOff();
+        assertEquals(MonitorApp.MOONLIGHT, apps.app(), "켜져 있으면 그대로");
+
+        streaming = false;
+        apps.turnedOff();
+        assertEquals(MonitorApp.DESKTOP, apps.app());
+        assertEquals(MoonlightStream.State.IDLE, stream.state());
+        log.clear();
+        apps.open(MonitorApp.MOONLIGHT);
+        assertEquals(MonitorApp.DESKTOP, apps.app());
+        assertEquals(List.of(), log);
+
+        streaming = true;
+        apps.open(MonitorApp.MOONLIGHT);
+        assertEquals(MonitorApp.MOONLIGHT, apps.app());
     }
 
     @Test

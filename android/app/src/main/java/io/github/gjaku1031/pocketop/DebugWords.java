@@ -13,6 +13,7 @@ import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.function.BiFunction;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
@@ -68,10 +69,31 @@ final class DebugWords {
     }
 
     /** moon: {@link MoonlightStream#debug}. 화면에 PIN 안내·영상이 보여야 하는 명령은 모니터 앱부터 문라이트로 */
-    static Word moon(Supplier<MonitorApp> app, Consumer<MonitorApp> open, Function<String, String> moon) {
+    static Word moon(java.util.function.BooleanSupplier on, Supplier<MonitorApp> app, Consumer<MonitorApp> open, Function<String, String> moon) {
         return c -> {
+            if (!on.getAsBoolean()) return "실패: 게임 스트리밍이 꺼져 있다 (" + FEATURE_USAGE + ")";
             if (MoonlightStream.opensMonitorApp(c) && app.get() != MonitorApp.MOONLIGHT) open.accept(MonitorApp.MOONLIGHT);
             return moon.apply(c);
+        };
+    }
+
+    static final String FEATURE_USAGE = "feature game-streaming [on|off|erase]";
+
+    /** feature: 앱에 실려 나오는 확장을 깔고 지운다 (#41). 마켓의 단추와 같은 길이다. erase 는 '같이 지우기'. 인자가 없으면 지금 상태 */
+    static Word feature(io.github.gjaku1031.pocketop.extension.AppFeatures features) {
+        return c -> {
+            String[] a = c.trim().split("\\s+");
+            io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f = io.github.gjaku1031.pocketop.extension.AppFeatures.Feature.of(a[0]);
+            if (f == null || a.length > 2) return "쓰는 법: " + FEATURE_USAGE;
+            List<String> users = List.of();
+            switch (a.length == 1 ? "" : a[1]) {
+                case "": break;
+                case "on": features.install(f); break;
+                case "off": users = features.remove(f, false); break;
+                case "erase": users = features.remove(f, true); break;
+                default: return "쓰는 법: " + FEATURE_USAGE;
+            }
+            return f.id + ": " + (features.on(f) ? "켜짐" : "꺼짐") + (users.isEmpty() ? "" : " — 쓰는 확장이 있어 지우지 않음: " + String.join(", ", users));
         };
     }
 

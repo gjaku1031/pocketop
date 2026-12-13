@@ -68,6 +68,7 @@ public class DeckApp extends Application {
                 io.github.gjaku1031.pocketop.notice.AndroidNotices.of(DeckApp.this).skip.set(false);
                 DebugFiles.clear(DeckApp.this);
             }
+            @Override public void gameStreaming() { Session s = Session.ifMade(); if (s != null) s.gameStreamingChanged(); }
             @Override public void updateChannel() { io.github.gjaku1031.pocketop.update.Updater.get(DeckApp.this).channelChanged(); }
             // 무선 디버깅 쓰기 (#18): 붙은 것을 치우거나 다시 붙는다. 되풀이로 붙는 다른 일(메모리 정리 등)은 붙을 때마다 값을 읽는다
             @Override public void wirelessUse() {
@@ -118,6 +119,27 @@ public class DeckApp extends Application {
                 java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-market")), System::currentTimeMillis);
         return market;
     }
+
+    /** 앱에 든 기능의 스위치 (#41). 값은 설정에 있어 쥘 것이 없다 */
+    private final io.github.gjaku1031.pocketop.extension.AppFeatures features = new io.github.gjaku1031.pocketop.extension.AppFeatures(new io.github.gjaku1031.pocketop.extension.AppFeatures.Port() {
+        // 기능은 게임 스트리밍 하나다. 둘째가 생기면 여기서 가른다
+        private io.github.gjaku1031.pocketop.settings.DeckSettings settings;
+        private synchronized io.github.gjaku1031.pocketop.settings.DeckSettings settings() {
+            if (settings == null) settings = new io.github.gjaku1031.pocketop.settings.DeckSettings(DeckApp.this);
+            return settings;
+        }
+        @Override public boolean switched(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f) { return settings().gameStreaming(); }
+        @Override public void turn(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f, boolean on) {
+            settings().setGameStreaming(on);
+            settingEffects().changed(io.github.gjaku1031.pocketop.settings.DeckSettings.GAME_STREAMING);
+        }
+        // 확장은 아직 앱 기능을 가리킬 수 없다 (AndroidExtensionPort 의 builtins)
+        @Override public java.util.List<String> users(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f) { return java.util.List.of(); }
+        @Override public void erase(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f) { Session.get(DeckApp.this).moonlight().erase(); }
+    });
+
+    /** 아무 스레드에서 */
+    public io.github.gjaku1031.pocketop.extension.AppFeatures features() { return features; }
 
     private io.github.gjaku1031.pocketop.extension.AskSocket asks;
 

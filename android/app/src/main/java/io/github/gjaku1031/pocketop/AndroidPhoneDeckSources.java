@@ -69,7 +69,7 @@ final class AndroidPhoneDeckSources {
                     act.capture.addObserver(c);
                     return () -> act.capture.removeObserver(c);
                 }),
-                source(() -> new PhoneDeckGather.Moonlight(session.moonlight().label(), session.moonlight().wifiNapping(),
+                source(() -> !session.gameStreaming() ? PhoneDeckGather.Moonlight.OFF : new PhoneDeckGather.Moonlight(session.moonlight().label(), session.moonlight().wifiNapping(),
                         session.moonlight().napMobileData(), session.moonlight().vpnLosing()), c -> {
                     io.github.gjaku1031.pocketop.moonlight.MoonlightStream m = session.moonlight();
                     m.addListener(c);

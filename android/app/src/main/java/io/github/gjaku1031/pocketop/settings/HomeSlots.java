@@ -29,11 +29,10 @@ public final class HomeSlots {
     /** 읽을 수 있는 칸 수의 한도 (손으로 고친 글 막기) */
     private static final int MAX = 400;
 
-    /** 처음 배치 (결정 58). 게임 스트리밍은 확장이 될 때까지 셋째 줄에 둔다 (결정 95). 저장된 글에 남는 이름이라 id 를 바꾸면 자리가 끊긴다 */
+    /** 처음 배치 (결정 58). 저장된 글에 남는 이름이라 id 를 바꾸면 자리가 끊긴다 */
     private static final List<String> FIRST = List.of(
             "phoneterm", "ubuntu", "monitor", "notices",
-            "market", "settings", "deckquit", "",
-            "moonlight");
+            "market", "settings", "deckquit", "");
 
     private final List<String> slots;
 

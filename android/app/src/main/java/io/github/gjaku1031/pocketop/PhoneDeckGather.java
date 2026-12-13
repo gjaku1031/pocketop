@@ -59,7 +59,10 @@ final class PhoneDeckGather {
     /** 마우스·키보드 잡기 */
     record Capture(boolean mouse, boolean keyboard) { }
     /** 문라이트: 홈 타일 부제, 와이파이 쉼 (#305), VPN 탓 손실 (#64) */
-    record Moonlight(String label, boolean wifiNap, boolean napMobileData, boolean vpnLoss) { }
+    record Moonlight(String label, boolean wifiNap, boolean napMobileData, boolean vpnLoss) {
+        /** 게임 스트리밍이 꺼져 있다 (#41): 타일도 머리줄 글도 없다 */
+        static final Moonlight OFF = new Moonlight(null, false, false, false);
+    }
     /** 폰 덱이 읽는 설정: 고른 마이크·카메라·가로세로, 폰 터미널 글자 크기와 고른 주사율 (모니터 정보 페이지, 주사율은 이 폰에서 안 되면 0), 홈 타일의 자리 */
     record Settings(String mic, String camera, String orientation, int phoneTextSize, int monitorHz, String homeTiles) { }
     /** 소리 출력: 고른 것("auto" 또는 장치 열쇠), 지금 실제로 나가는 곳의 이름(null = 시스템 기본), 고를 장치 (같은 열쇠는 하나만) */

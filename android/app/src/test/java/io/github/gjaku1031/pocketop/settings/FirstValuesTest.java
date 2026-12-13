@@ -10,10 +10,11 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
-/** 위젯 배치를 처음 정하기 (#42): 쓰던 사람의 오른쪽 칸은 업데이트 뒤에도 그대로, 처음 깐 사람은 시계·배터리만 */
-class FirstWidgetsTest {
+/** 사람마다 다른 처음 값 (#42·#41): 쓰던 사람의 오른쪽 칸과 게임 스트리밍은 업데이트 뒤에도 그대로, 처음 깐 사람은 시계·배터리만이고 게임 스트리밍은 깔리지 않았다 */
+class FirstValuesTest {
     private static final String FIRST = "pocketop/clock,pocketop/battery", BEFORE = FIRST + ",pocketop/usage,pocketop/usage-detail";
     private final Map<String, Object> stored = new HashMap<>();
 
@@ -23,9 +24,10 @@ class FirstWidgetsTest {
             if (m.getName().equals("putString")) stored.put((String) a[0], a[1]);
             return m.getReturnType() == SharedPreferences.Editor.class ? self : null;
         });
-        DeckSettings.firstWidgets((SharedPreferences) Proxy.newProxyInstance(l, new Class<?>[]{SharedPreferences.class}, (self, m, a) -> switch (m.getName()) {
+        DeckSettings.firstValues((SharedPreferences) Proxy.newProxyInstance(l, new Class<?>[]{SharedPreferences.class}, (self, m, a) -> switch (m.getName()) {
             case "contains" -> stored.containsKey((String) a[0]);
             case "getAll" -> stored;
+            case "getString" -> stored.getOrDefault((String) a[0], a[1]);
             case "edit" -> edit;
             default -> throw new UnsupportedOperationException(m.getName());
         }), () -> updated);
@@ -45,6 +47,40 @@ class FirstWidgetsTest {
         decide(false);
         stored.put(DeckSettings.LANGUAGE, "ko");
         assertEquals(FIRST, decide(true));
+    }
+
+    private String streaming() { return (String) stored.get(DeckSettings.GAME_STREAMING); }
+
+    @Test void 게임_스트리밍은_쓰던_사람에게_켜진_채_제자리에_있다() {
+        decide(true);
+        assertEquals("on", streaming());
+        assertEquals("moonlight", HomeSlots.of((String) stored.get(DeckSettings.HOME_TILES)).cells(List.of("moonlight")).get(8));
+    }
+
+    @Test void 옮겨_둔_게임_스트리밍_타일은_그_자리다() {
+        stored.put(DeckSettings.HOME_TILES, "moonlight,ubuntu,monitor,notices,market,settings,deckquit,,phoneterm");
+        decide(true);
+        assertEquals("moonlight,ubuntu,monitor,notices,market,settings,deckquit,,phoneterm", stored.get(DeckSettings.HOME_TILES));
+    }
+
+    @Test void 위젯이_먼저_생긴_판을_쓰던_사람도_게임_스트리밍이_켜져_있다() {
+        stored.put(DeckSettings.WIDGETS, FIRST);
+        assertEquals(FIRST, decide(false));
+        assertEquals("on", streaming());
+    }
+
+    @Test void 처음_깐_사람에게는_게임_스트리밍이_깔려_있지_않고_업데이트해도_그대로다() {
+        decide(false);
+        assertEquals("off", streaming());
+        assertFalse(stored.containsKey(DeckSettings.HOME_TILES));
+        decide(true);
+        assertEquals("off", streaming());
+    }
+
+    @Test void 설정_가져오기는_켬과_끔만_받는다() {
+        assertEquals(String.class, DeckSettings.IMPORT_RULE.type("deck", DeckSettings.GAME_STREAMING));
+        assertTrue(DeckSettings.IMPORT_RULE.valid("deck", DeckSettings.GAME_STREAMING, "off"));
+        assertFalse(DeckSettings.IMPORT_RULE.valid("deck", DeckSettings.GAME_STREAMING, "maybe"));
     }
 
     @Test void 설정_가져오기는_읽을_수_있는_배치만_받는다() {

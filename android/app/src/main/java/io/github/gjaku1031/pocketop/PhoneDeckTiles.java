@@ -138,7 +138,7 @@ final class PhoneDeckTiles {
         else if (s.desktopFailed) { t.sub = Texts.get(R.string.home_desktop_failed); t.alert = true; }   // 모니터의 '멈췄어요' 안내와 같은 할 일 (#114)
         else if (!s.wireless) t.sub = Texts.get(R.string.home_desktop_wireless);   // 알리기만 한다: 이미 깐 데스크탑은 그대로 열린다 (결정 69)
         hs.add(t);
-        t = new TileGrid.Tile("moonlight", I_MOON, Texts.get(R.string.home_moonlight)); t.sub = s.moonLabel; t.on = s.app == MonitorApp.MOONLIGHT; t.image = moonLogo; hs.add(t);   // 누르면 모니터에 띄우고 폰은 문라이트 페이지 (#229)
+        if (s.moonLabel != null) { t = new TileGrid.Tile(DeckSettings.STREAMING_TILE, I_MOON, Texts.get(R.string.home_moonlight)); t.sub = s.moonLabel; t.on = s.app == MonitorApp.MOONLIGHT; t.image = moonLogo; hs.add(t); }   // 누르면 모니터에 띄우고 폰은 문라이트 페이지 (#229)
         // ⓘ 모니터 (#464 사용자 12-09). 정보 보기용이라 '손으로 누를 것만' 원칙의 예외 (ADR-0026). 누르면 모니터 정보 페이지
         t = new TileGrid.Tile("monitor", I_INFO, MonitorSummary.title()); t.sub = s.monitor.tileSub(); hs.add(t);
         // 종료 타일 (#496 사용자 12-09). 데스크탑 페이지의 '데스크탑 끄기'(같은 아이콘)와
@@ -262,7 +262,7 @@ final class PhoneDeckTiles {
             case "phoneterm": return Action.of(Action.Kind.PHONE_TERMINAL);
             // 우분투·데스크탑 없음: 설치하는 곳으로 (#110)
             case "ubuntu": return t.dim ? Action.of(Action.Kind.UBUNTU_SETTINGS) : Action.open(MonitorApp.DESKTOP, Page.DESKTOP);
-            case "moonlight": return Action.open(MonitorApp.MOONLIGHT, Page.MOONLIGHT);   // 모니터에 띄우고 폰은 문라이트 페이지 (#229)
+            case DeckSettings.STREAMING_TILE: return Action.open(MonitorApp.MOONLIGHT, Page.MOONLIGHT);   // 모니터에 띄우고 폰은 문라이트 페이지 (#229)
             case "desktopquit": return Action.of(Action.Kind.QUIT_DESKTOP);
             case "deckquit": return Action.of(Action.Kind.QUIT_DECK);   // 확인 없이 바로 (#496)
             case "notices": return Action.of(Action.Kind.NOTICES);   // 기다리는 요청이 있는지는 하는 쪽이 본다: 그새 왔거나 끝났을 수 있다

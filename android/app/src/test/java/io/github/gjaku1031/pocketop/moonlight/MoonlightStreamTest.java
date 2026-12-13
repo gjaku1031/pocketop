@@ -37,6 +37,29 @@ class MoonlightStreamTest {
         engine.log.clear();
     }
 
+    // ================= 같이 지우기 (#41) =================
+    @Test
+    void 지우면_끊고_PC_와_화질과_키를_지운다() {
+        streaming();
+        stream.setSetting(StreamSettings.KEY_FPS, "60");
+        engine.log.clear();
+        stream.erase();
+        assertEquals(List.of("disconnect", "erase"), engine.connectionLog());
+        assertEquals(MoonlightStream.State.IDLE, stream.state());
+        assertEquals(List.of(), stream.pcs());
+        assertNull(stream.setting(StreamSettings.KEY_FPS));
+    }
+
+    @Test
+    void 지운_뒤에_늦게_온_페어링은_적지_않는다() {
+        stream.pair("192.0.2.10", "1234");
+        MoonlightStream.PairResult late = engine.pairResult;
+        stream.erase();
+        assertTrue(engine.log.contains("cancel pair"));
+        late.paired(FakeStreamEngine.pc("집PC", "192.0.2.10"));
+        assertEquals(List.of(), stream.pcs(), "그 페어링의 키는 지워졌다");
+    }
+
     // ================= 클립보드 (#87) =================
     @Test
     void 클립보드는_영상이_오는_동안에만_PC_로_가고_붙을_때마다_알린다() {

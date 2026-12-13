@@ -223,6 +223,8 @@ public final class FakeStreamEngine implements MoonlightStream.Engine, Moonlight
         return null;
     }
 
+    @Override public void erase() { log.add("erase"); }
+    @Override public void clear() { pc = null; values.clear(); }
     @Override public StreamPc lastPc() { return pc; }
     @Override public void savePc(StreamPc p) { pc = p; }
     @Override public void removePc(String uuid) { if (pc != null && pc.uuid.equals(uuid)) pc = null; }

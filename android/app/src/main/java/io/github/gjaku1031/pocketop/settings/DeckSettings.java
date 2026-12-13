@@ -123,6 +123,13 @@ public final class DeckSettings {
     public static final String HOME_TILES = "homeTiles";
     /** 폰 덱 위젯의 배치 ({@link WidgetLayout}, #42). ITEMS 에 없다. 없으면 생성자가 한 번 정해 적는다 */
     public static final String WIDGETS = "widgets";
+    /**
+     * 앱에 실려 나오는 확장 '게임 스트리밍' 이 깔렸는지 "on"/"off" (#41, ADR-0054). ITEMS 에 없다: 확장이라 마켓에서 깔고 지운다.
+     * 없으면 생성자가 한 번 정해 적는다. 켜졌는지는 이 값이 아니라 {@code extension.AppFeatures} 에 묻는다
+     */
+    public static final String GAME_STREAMING = "gameStreaming";
+    /** 게임 스트리밍의 홈 타일. 저장된 자리({@link #HOME_TILES})에 남는 이름이라 바꾸면 자리가 끊긴다 */
+    public static final String STREAMING_TILE = "moonlight";
 
     public abstract static class Item {
         public final String key;
@@ -279,7 +286,7 @@ public final class DeckSettings {
                 return String.class;
             }
             switch (key) {
-                case TERM_THEME: case TERM_THEMES: case HOME_TILES: case EXTENSIONS_BLOCKED: case WIDGETS:
+                case TERM_THEME: case TERM_THEMES: case HOME_TILES: case EXTENSIONS_BLOCKED: case WIDGETS: case GAME_STREAMING:
                 case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
                     return String.class;
                 default: return null;
@@ -298,6 +305,7 @@ public final class DeckSettings {
             if (key.equals(EXTENSIONS_BLOCKED)) return ((String) v).matches("[a-z0-9. -]{0,4000}");
             if (key.equals(HOME_TILES)) return HomeSlots.valid((String) v);
             if (key.equals(WIDGETS)) return WidgetLayout.valid((String) v);
+            if (key.equals(GAME_STREAMING)) return v.equals("on") || v.equals("off");
             for (Item i : ITEMS) {
                 if (!i.key.equals(key)) continue;
                 if (i instanceof Slider) {
@@ -318,21 +326,40 @@ public final class DeckSettings {
 
     public DeckSettings(Context c) {
         p = c.getSharedPreferences("deck", Context.MODE_PRIVATE);
-        firstWidgets(p, () -> updated(c));
+        firstValues(p, () -> updated(c));
         migrateTextSize(p);
         // 없앤 키가 저장소에 남아 내보내기에 실려 다니지 않게
         for (String key : RETIRED) if (p.contains(key)) p.edit().remove(key).apply();
     }
 
     /**
-     * 위젯 배치를 처음 정한다 (#42). 이미 쓰던 사람은 위젯이 생기기 전의 오른쪽 칸 그대로, 처음 깐 사람은 시계·배터리만 (결정 23).
+     * 처음 값이 사람마다 다른 설정을 한 번 정해 적는다. 이미 쓰던 사람에게는 업데이트 앞과 같은 모습이다: 오른쪽 칸은 위젯이 생기기 전
+     * 그대로(#42), 게임 스트리밍은 켜진 채 제자리에(#41). 처음 깐 사람은 시계·배터리만(결정 23), 게임 스트리밍은 깔지 않은 채.
      * 설정이 하나라도 저장돼 있거나 앱이 업데이트된 적이 있으면 쓰던 사람이다. 한 번 정해 적어야 한다: 나중에 보면 누구나 쓰던 사람이다.
-     * 그래서 다른 설정보다 먼저, 이 저장소를 여는 생성자에서 한다. 위젯이 없던 때의 백업을 복원해도 이리로 와서 그때의 모습이 된다
+     * 그래서 다른 설정보다 먼저, 이 저장소를 여는 생성자에서 한다. 이 값들이 없던 때의 백업을 복원해도 이리로 와서 그때의 모습이 된다
      */
-    static void firstWidgets(SharedPreferences p, java.util.function.BooleanSupplier updated) {
-        if (p.contains(WIDGETS)) return;
+    static void firstValues(SharedPreferences p, java.util.function.BooleanSupplier updated) {
+        boolean widgets = !p.contains(WIDGETS), streaming = !p.contains(GAME_STREAMING);
+        if (!widgets && !streaming) return;
         boolean used = !p.getAll().isEmpty() || updated.getAsBoolean();
-        p.edit().putString(WIDGETS, (used ? WidgetLayout.BEFORE_WIDGETS : WidgetLayout.FIRST).save()).apply();
+        // 한 번에 적는다: 나눠 적으면 그 사이에 이 저장소를 연 다른 스레드가 처음 깐 사람을 쓰던 사람으로 본다
+        SharedPreferences.Editor e = p.edit();
+        if (widgets) e.putString(WIDGETS, (used ? WidgetLayout.BEFORE_WIDGETS : WidgetLayout.FIRST).save());
+        if (streaming) streaming(p, e, used);
+        e.apply();
+    }
+
+    /** 켤 때 타일의 자리도 적는다: 적지 않으면 그 뒤에 깐 확장의 타일이 그 칸에 선다 */
+    private static void streaming(SharedPreferences p, SharedPreferences.Editor e, boolean on) {
+        e.putString(GAME_STREAMING, on ? "on" : "off");
+        if (on) e.putString(HOME_TILES, HomeSlots.of(p.getString(HOME_TILES, "")).with(List.of(STREAMING_TILE)).save());
+    }
+
+    public boolean gameStreaming() { return "on".equals(p.getString(GAME_STREAMING, "off")); }
+    public void setGameStreaming(boolean on) {
+        SharedPreferences.Editor e = p.edit();
+        streaming(p, e, on);
+        e.apply();
     }
 
     private static boolean updated(Context c) {

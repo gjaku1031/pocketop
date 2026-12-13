@@ -56,7 +56,7 @@ final class PhoneDeckState {
     final PhoneDeckTiles.Page page;
     final PhoneHeadline.State headline;
     final MonitorApp app;
-    /** 홈 문라이트 타일 부제 */
+    /** 게임 스트리밍 타일의 부제. 꺼져 있으면 null */
     final String moonLabel;
     final boolean mouse, keyboard;
     /** 우분투에 데스크탑이 깔려 있음 ({@code GuestState.desktopUsable}) */
