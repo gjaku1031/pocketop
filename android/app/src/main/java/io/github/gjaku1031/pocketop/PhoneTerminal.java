@@ -9,7 +9,9 @@ import android.graphics.Insets;
 import android.graphics.Paint;
 import android.os.SystemClock;
 import android.text.InputType;
+import android.util.DisplayMetrics;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyCharacterMap;
@@ -17,6 +19,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -32,6 +35,7 @@ import io.github.gjaku1031.pocketop.input.HangulInput;
 import io.github.gjaku1031.pocketop.input.HangulKeys;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
 import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.ui.KeyRows;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 /**
@@ -89,7 +93,8 @@ final class PhoneTerminal {
         // 창은 시스템 바 밑까지 그린다(immersive) → 키보드 높이는 insets 로 받아 직접 줄인다 (applyInsets)
         win.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         savedOrientation = act.getRequestedOrientation();
-        act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER);   // 가로·세로 둘 다
+        // 폰을 돌린 대로 가로·세로 (#139). FULL_USER 는 자동 회전이 꺼져 있으면 잠긴 방향에 머문다
+        act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
         refreshKeys();
         host.requestFocus();
         // 하드웨어 키보드가 있으면 폰 키보드를 띄우지 않는다: IME 를 끈 창 그대로라 Ctrl+Space 등을 Deck 이 받는다 (⌨ 로만 띄움)
@@ -240,8 +245,8 @@ final class PhoneTerminal {
         host.addView(preedit, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(host, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        // 폰 키보드에 없는 키 한 줄 (키보드 바로 위에 붙는다)
-        LinearLayout keys = new LinearLayout(act);
+        // 폰 키보드에 없는 키 (키보드 바로 위에 붙는다). 세로로 들면 두 줄: 윗줄이 홈~Ctrl, 아랫줄이 화살표와 키보드
+        KeyRows keys = new KeyRows(act);
         keys.setBackgroundColor(TileGrid.BG);
         keys.addView(keyButton(Texts.get(R.string.deck_terminal_home), this::close));
         hangulKey = keyButton("", () -> act.hangul.toggle());
@@ -268,15 +273,14 @@ final class PhoneTerminal {
     private TextView keyButton(String label, Runnable r) {
         TextView t = new TextView(act);
         t.setText(label);
-        t.setTextSize(16);
+        // 16sp. 폰의 글자 크기를 크게 둔 사람에게도 세로의 다섯 칸에서 글이 잘리지 않게 20dp 까지만
+        DisplayMetrics dm = act.getResources().getDisplayMetrics();
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.min(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16, dm), 20 * dm.density));
         t.setTextColor(TileGrid.TEXT);
         t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
-        int pad = Math.round(8 * act.getResources().getDisplayMetrics().density);   // 8dp
-        t.setPadding(0, pad, 0, pad);
         t.setFocusable(false);   // 터미널 칸이 포커스(키보드)를 잃지 않게
         t.setOnClickListener(v -> r.run());
-        t.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         return t;
     }
 
@@ -419,8 +423,9 @@ final class PhoneTerminal {
     }
 
     /** 조합 중 글자 (커서 자리, 2칸 폭). 모니터의 OverlayView 와 같은 모양 */
-    private final class Preedit extends View {
+    private final class Preedit extends View implements ViewTreeObserver.OnPreDrawListener {
         private final Paint bg = new Paint(), text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int drawnCol = -1, drawnRow = -1;
 
         Preedit(Context c) {
             super(c);
@@ -430,10 +435,26 @@ final class PhoneTerminal {
             setFocusable(false);
         }
 
+        @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); getViewTreeObserver().addOnPreDrawListener(this); }
+
+        @Override protected void onDetachedFromWindow() { getViewTreeObserver().removeOnPreDrawListener(this); super.onDetachedFromWindow(); }
+
+        /** 조합 중에 커서가 옮겨 가면 따라간다: 폰을 돌리면 줄·칸 수가 바뀌고 셸이 프롬프트를 다시 그린다 (#139) */
+        @Override public boolean onPreDraw() {
+            TerminalBackend b = local();
+            if (b != null && !composing().isEmpty() && (b.cursorCol() != drawnCol || b.cursorRow() != drawnRow)) invalidate();
+            return true;
+        }
+
+        private String composing() { return comp.isComposing() ? comp.composing() : imeComposing; }
+
         @Override protected void onDraw(Canvas c) {
             TerminalBackend b = local();
-            String s = comp.isComposing() ? comp.composing() : imeComposing;
-            if (b == null || s.isEmpty() || b.topRow() != 0) return;
+            String s = composing();
+            if (b == null || s.isEmpty()) return;
+            drawnCol = b.cursorCol();
+            drawnRow = b.cursorRow();
+            if (b.topRow() != 0) return;
             float cw = b.cellWidth();
             int lh = b.lineHeight();
             text.setTextSize(lh * 0.8f);
