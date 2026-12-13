@@ -48,8 +48,8 @@
           "subtext": "#6e6e73",
           "text": "#1d1d1f",
           "accent": "#0a84ff",
-          "ok": "#30d158",
-          "warn": "#ff9f0a",
+          "ok": "#248a3d",
+          "warn": "#b25000",
           "bad": "#ff453a"
         },
         "font": "system",

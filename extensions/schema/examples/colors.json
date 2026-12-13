@@ -1,0 +1,15 @@
+[
+  { "name": "다 읽힌다", "colors": { "background": "#f4f1ea", "bar": "#ebe6da", "card": "#ffffff", "selected": "#dbe6f4", "text": "#2b2a27", "subtext": "#6b675e", "accent": "#2f6db5", "ok": "#2e7d4f", "warn": "#a65a00", "bad": "#b3372f", "special": "#7a4fa3" }, "fixed": [], "faint": [] },
+  { "name": "보지 않는 색", "colors": { "background": "#11111b", "border": "#11111b", "link": "#11111b" }, "fixed": [], "faint": [] },
+  { "name": "바탕을 적지 않으면 처음 바탕과 견준다", "colors": { "text": "#1d1d1f" }, "fixed": ["text"], "faint": [] },
+  { "name": "타일을 적지 않으면 처음 타일과 견준다", "colors": { "accent": "#595959" }, "fixed": [], "faint": ["accent"] },
+  { "name": "적지 않은 색은 앱이 바꿔도 알리지 않는다", "colors": { "background": "#ececec" }, "fixed": [], "faint": [] },
+  { "name": "글의 문턱 바로 위", "colors": { "background": "#ffffff", "text": "#767676" }, "fixed": [], "faint": [] },
+  { "name": "글의 문턱 바로 아래", "colors": { "background": "#ffffff", "text": "#777777" }, "fixed": ["text"], "faint": [] },
+  { "name": "어두운 타일 위의 어두운 글", "colors": { "background": "#ececec", "text": "#1d1d1f", "card": "#1e1e2e", "selected": "#45475a", "bar": "#000000" }, "fixed": ["card", "selected", "bar"], "faint": [] },
+  { "name": "글을 바꾸면 맞던 타일이 어긋난다", "colors": { "background": "#000000", "text": "#1d1d1f", "card": "#ffffff", "bar": "#ffffff" }, "fixed": ["text", "card", "bar"], "faint": [] },
+  { "name": "흰 타일에 묻히는 알림", "colors": { "background": "#ececec", "text": "#1d1d1f", "card": "#ffffff", "warn": "#ff9f0a", "bad": "#ffd6d6" }, "fixed": ["warn", "bad"], "faint": [] },
+  { "name": "흰 타일에 묻히는 나머지", "colors": { "background": "#ececec", "text": "#1d1d1f", "card": "#ffffff", "subtext": "#c8c8c8", "accent": "#ffd60a", "ok": "#30d158", "special": "#f0d0ff" }, "fixed": [], "faint": ["subtext", "accent", "ok", "special"] },
+  { "name": "바탕에서는 보이고, 앱이 새로 만드는 타일에서는 흐리다", "colors": { "background": "#ececec", "text": "#1d1d1f", "subtext": "#939393" }, "fixed": [], "faint": ["subtext"] },
+  { "name": "타일에서는 보이고 바탕에서는 흐리다", "colors": { "background": "#8a8a8a", "text": "#000000", "card": "#ffffff", "accent": "#6a6a6a" }, "fixed": [], "faint": ["accent"] }
+]

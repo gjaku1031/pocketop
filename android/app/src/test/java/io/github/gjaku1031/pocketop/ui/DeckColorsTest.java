@@ -7,12 +7,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.ui.DeckColors.Shade;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 class DeckColorsTest {
     private static final int WHITE = 0xFFFFFFFF, INK = 0xFF1D1D1F, LIGHT = 0xFFECECEC;
@@ -76,6 +84,31 @@ class DeckColorsTest {
                 assertTrue(DeckColors.contrast(c.get(s), LIGHT) >= DeckColors.VISIBLE, s.name());
             }
         }
+    }
+
+    /** 확장을 만드는 사람에게 미리 알리는 도구(tools/ci/ext-manifest-check.py)와 같은 답을 낸다 */
+    @Test void 검사_도구와_같은_색을_바꾸고_같은_색을_흐리다고_본다() throws Exception {
+        JSONArray rows = new JSONArray(Files.readString(Path.of("../../extensions/schema/examples/colors.json")));
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.getJSONObject(i), colors = row.getJSONObject("colors");
+            Map<String, Integer> declared = new HashMap<>();
+            for (Iterator<String> names = colors.keys(); names.hasNext(); ) { String name = names.next(); declared.put(name, DeckColors.parse(colors.getString(name))); }
+            Integer back = declared.remove("background");
+            int background = back == null ? Palette.CRUST : back;
+            DeckColors c = DeckColors.of(declared, background);
+            Set<String> faint = new HashSet<>();
+            for (Shade s : List.of(Shade.SUBTEXT, Shade.ACCENT, Shade.OK, Shade.SPECIAL))
+                if (declared.containsKey(s.word) && Math.min(DeckColors.contrast(c.get(s), c.get(Shade.CARD)), DeckColors.contrast(c.get(s), background)) < DeckColors.VISIBLE) faint.add(s.word);
+            assertEquals(words(row, "fixed"), Set.copyOf(DeckColors.fixed(declared, background)), row.getString("name"));
+            assertEquals(words(row, "faint"), faint, row.getString("name"));
+        }
+    }
+
+    private static Set<String> words(JSONObject row, String key) throws JSONException {
+        Set<String> out = new HashSet<>();
+        JSONArray a = row.getJSONArray(key);
+        for (int i = 0; i < a.length(); i++) out.add(a.getString(i));
+        return out;
     }
 
     @Test void 처음_강조색_위의_글은_지금처럼_어둡다() {

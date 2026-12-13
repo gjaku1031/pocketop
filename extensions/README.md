@@ -35,7 +35,7 @@ tools/ci/ext-manifest-check.py extensions/examples/tea
 tools/rootfs/ext-engine-test.sh -k installable_examples
 ```
 
-The first checks the manifest and the files. The second installs and removes every extension in `extensions/examples/` in a throwaway Ubuntu, and fails if anything is different from before. It uses no network and replaces apt packages with empty ones, so check on a phone that the programs from your packages really run.
+The first checks the manifest and the files. For a theme it also lists, marked "참고" (note), the colours the app would replace and the ones that are hard to see. The second installs and removes every extension in `extensions/examples/` in a throwaway Ubuntu, and fails if anything is different from before. It uses no network and replaces apt packages with empty ones, so check on a phone that the programs from your packages really run.
 
 **4. Install it on a phone.** The phone needs Ubuntu installed in the app and a screen lock. There are two ways.
 

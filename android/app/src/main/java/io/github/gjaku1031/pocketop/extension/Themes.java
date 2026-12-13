@@ -233,7 +233,7 @@ final class Themes {
         if (!t.colors().isEmpty()) {
             String name = base.containsKey(DeckSettings.DECK_COLOR) ? base.get(DeckSettings.DECK_COLOR) : phone.get(DeckSettings.DECK_COLOR);
             List<String> fixed = DeckColors.fixed(colors, back != null ? back : Palette.deck(name == null ? "" : name));
-            if (!fixed.isEmpty()) Log.w(TAG, t.key() + " 의 색 " + fixed + " 은 글이 읽히지 않아 앱이 바꿔 쓴다 (규격 3.7)");
+            if (!fixed.isEmpty()) Log.w(TAG, t.key() + " 의 색 " + fixed + " 은 읽히지 않아 앱이 바꿔 쓴다 (규격 3.7)");
         }
         return out;
     }

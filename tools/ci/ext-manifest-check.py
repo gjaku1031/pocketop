@@ -7,6 +7,7 @@
   3) 스키마가 못 잡는 규칙 (아래 RULES): 이름·경로가 겹침, 우분투 없이 깔리는 확장의 제한, 설정 기본값 등
 묶음 폴더를 주면 manifest 가 가리키는 파일이 있는지·링크가 없는지·크기까지 보고 묶음 해시를 찍는다.
 폴더에 있는 파일을 모두 세므로, 커밋의 해시를 내려면 추적하지 않는 파일이 없는 작업 폴더에서 돌린다.
+테마의 색 가운데 앱이 바꿔 쓸 것과 잘 안 보이는 것은 "참고" 로 알린다. 틀린 것은 아니다.
 
 여러 확장이 있어야 알 수 있는 것(의존을 풀 수 있는지·순환·두 확장이 같은 파일을 씀)과
 기기가 있어야 알 수 있는 것(게스트 파일과 겹침·이미 있는 폴더)은 여기서 보지 않는다: 앱의 확장 엔진이 설치 전에 본다.
@@ -476,6 +477,57 @@ def check_value(schema, m):
     return [(at, "schema", msg) for at, msg in schema.check(m)] or cross(m)
 
 
+# ---------- 테마의 색 (규격 3.7) ----------
+# 규칙과 처음 색은 앱의 ui/DeckColors 와 같다. 한쪽만 고치면 이 도구의 --selftest 나 DeckColorsTest 가 걸린다 (둘 다 examples/colors.json 을 읽는다)
+READABLE, READABLE_ON_BACKGROUND, VISIBLE = 3, 4.5, 2.5
+DECK = {"background": "#11111b", "text": "#cdd6f4", "card": "#1e1e2e"}
+
+
+def rgb(color):
+    return tuple(bytes.fromhex(color[1:]))
+
+
+def contrast(a, b):
+    """WCAG 2 의 명암비 1~21"""
+    def luminance(c):
+        r, g, b = (v / 255 / 12.92 if v / 255 <= 0.04045 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in c)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    x, y = luminance(a), luminance(b)
+    return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+
+
+def color_notes(colors):
+    """테마가 적은 색에서 (앱이 바꿔 쓰는 것, 그대로 쓰지만 잘 안 보이는 것). 둘 다 {이름: 글}"""
+    get = lambda name: rgb(colors.get(name, DECK[name]))
+    fixed, faint = {}, {}
+    back, text, card = get("background"), get("text"), get("card")
+    if (c := contrast(text, back)) < READABLE_ON_BACKGROUND:
+        fixed["text"] = f"바탕 위에서 읽히지 않아 앱이 흰색이나 검은색으로 바꾼다 (명암비 {c:.2f}, {READABLE_ON_BACKGROUND} 이상)"
+        text = max((255, 255, 255), (0, 0, 0), key=lambda ink: contrast(ink, back))
+    for name in ("card", "selected", "bar"):
+        if name in colors and (c := contrast(text, rgb(colors[name]))) < READABLE:
+            does = "칠하지 않는다" if name == "bar" else "다른 색으로 바꾼다"
+            fixed[name] = f"그 위의 글이 읽히지 않아 앱이 {does} (명암비 {c:.2f}, {READABLE} 이상)"
+    if contrast(text, card) < READABLE:
+        card = tuple(round(b * 0.94 + t * 0.06) for b, t in zip(back, text))
+    for name in ("warn", "bad", "subtext", "accent", "ok", "special"):
+        if name in colors and (c := min(contrast(rgb(colors[name]), on) for on in (card, back))) < VISIBLE:
+            if name in ("warn", "bad"):
+                fixed[name] = f"알림이 묻혀 앱이 더 잘 보이는 색으로 바꾼다 (타일이나 바탕과의 명암비 {c:.2f}, {VISIBLE} 이상)"
+            else:
+                faint[name] = f"앱이 그대로 쓰지만 잘 안 보인다 (타일이나 바탕과의 명암비 {c:.2f}, {VISIBLE} 이상이 좋다)"
+    return {k: v for k, v in fixed.items() if k in colors}, faint
+
+
+def notes(m):
+    """[(자리, 글)]. 틀린 것은 아니지만 만든 사람이 알아야 하는 것"""
+    out = []
+    for t, theme in enumerate(m.get("themes", [])):
+        for found in color_notes(theme.get("deck", {}).get("colors", {})):
+            out += [(f"/themes/{t}/deck/colors/{name}", text) for name, text in found.items()]
+    return out
+
+
 # ---------- 묶음 ----------
 def bundle_files(folder):
     """[(상대 경로, 실행 파일인가)] 와 문제들. 폴더에 있는 그대로 센다: 맨 위의 .git 만 빼고, 추적하지 않는 파일도.
@@ -705,6 +757,16 @@ def selftest():
     if missing:
         fail(f"틀린 예제가 없는 규칙: {sorted(missing)}")
 
+    # 테마의 색: 앱과 같은 답인지, 그리고 우리가 내놓는 테마에는 알릴 것이 없는지
+    colors = load(EXAMPLES / "colors.json")
+    for row in colors:
+        got = [sorted(found) for found in color_notes(row["colors"])]
+        if got != [sorted(row["fixed"]), sorted(row["faint"])]:
+            fail(f"색 '{row['name']}': 바꿀 색·흐린 색이 {row['fixed']}·{row['faint']} 이어야 하는데 {got}")
+    for path in sorted(p for d in (EXAMPLES, INSTALLABLE, INSTALLABLE.parent) for p in d.glob(f"*/{MANIFEST}")):
+        for at, text in notes(load(path)):
+            fail(f"{path.relative_to(ROOT)}: {at}: {text}")
+
     # 파일 겹: BOM, 같은 키, UTF-8, NaN
     with tempfile.TemporaryDirectory() as tmp:
         good = json.dumps(examples.get("widgets", {}), ensure_ascii=False).encode()
@@ -830,7 +892,7 @@ def selftest():
         print("FAIL", f)
     if failures:
         return 1
-    print(f"ok: 예제 {len(examples)}, 틀린 예제 {len(cases)}, 판 범위 {len(ranges)} 줄"
+    print(f"ok: 예제 {len(examples)}, 틀린 예제 {len(cases)}, 판 범위 {len(ranges)} 줄, 색 {len(colors)}"
           + ("" if reference else " (jsonschema 가 없어 견주기는 건너뜀)")
           + ("" if fields is not None else f" ({SPEC.name} 가 없어 필드 표 견주기는 건너뜀)"))
     return 0
@@ -861,7 +923,10 @@ def main(argv):
             print(f"{target}: {at}: {msg} [{rule}]")
         if errors:
             bad += 1
-        elif os.path.isdir(target):
+            continue
+        for at, msg in notes(load(Path(target) / MANIFEST if os.path.isdir(target) else target)):
+            print(f"{target}: {at}: 참고: {msg}")
+        if os.path.isdir(target):
             print(f"{target}: ok, 묶음 해시 {value}")
         else:
             print(f"{target}: ok")

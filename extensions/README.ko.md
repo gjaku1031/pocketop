@@ -35,7 +35,7 @@ tools/ci/ext-manifest-check.py extensions/examples/tea
 tools/rootfs/ext-engine-test.sh -k installable_examples
 ```
 
-앞의 것은 manifest 와 파일을 본다. 뒤의 것은 `extensions/examples/` 의 확장을 모두 버리는 우분투에 깔았다 지우고, 깔기 전과 달라진 것이 있으면 실패한다. 네트워크는 쓰지 않고 apt 패키지는 빈 것으로 대신하므로, 패키지의 프로그램이 정말 도는지는 폰에서 본다.
+앞의 것은 manifest 와 파일을 본다. 테마라면 앱이 바꿔 쓸 색과 흐린 색도 "참고" 로 알린다. 뒤의 것은 `extensions/examples/` 의 확장을 모두 버리는 우분투에 깔았다 지우고, 깔기 전과 달라진 것이 있으면 실패한다. 네트워크는 쓰지 않고 apt 패키지는 빈 것으로 대신하므로, 패키지의 프로그램이 정말 도는지는 폰에서 본다.
 
 **4. 폰에 깐다.** 폰에는 우분투가 깔려 있고 화면 잠금이 있어야 한다. 길은 둘이다.
 
