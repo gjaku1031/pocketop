@@ -38,8 +38,13 @@ public final class DexWatch {
     /** DeX 가 지금 켜져 있다 */
     public static boolean on(Context c) { return SamsungDex.on(c); }
 
-    /** DeX 설정 화면을 여는 공개된 길이 없어 설정의 첫 화면을 연다. 어디로 들어가는지는 부르는 쪽의 글이 말한다 */
-    public static Intent settings() { return new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }
+    /**
+     * DeX 설정 화면을 여는 공개된 길이 없어 설정의 첫 화면을 연다. 어디로 들어가는지는 부르는 쪽의 글이 말한다.
+     * 남아 있던 설정 창은 비운다: 안 비우면 첫 화면이 아니라 그 창의 마지막 화면이 나온다
+     */
+    public static Intent settings() {
+        return new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+    }
 
     /** {@code DeckService} 가 시작할 때 (여러 번 불러도 한 번). DeX 가 없는 폰에서는 아무것도 듣지 않는다 */
     public static void start(Context c) {

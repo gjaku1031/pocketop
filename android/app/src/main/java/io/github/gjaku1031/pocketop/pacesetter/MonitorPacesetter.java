@@ -623,11 +623,14 @@ public final class MonitorPacesetter {
         return true;
     }
 
-    /** 개발자 옵션의 무선 디버깅 줄로 (삼성은 강조 키를 무시할 수 있다: 그래도 개발자 옵션은 열린다) */
+    /**
+     * 개발자 옵션의 무선 디버깅 줄로 (삼성은 강조 키를 무시할 수 있다: 그래도 개발자 옵션은 열린다).
+     * 설정 앱의 창이 남아 있으면 안드로이드는 새 화면을 열지 않고 그 창을 앞으로만 가져온다: 비우고 연다
+     */
     public static Intent wirelessDebuggingIntent() {
         return new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
                 .putExtra(":settings:fragment_args_key", "toggle_adb_wireless")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
     }
 
     public void openWirelessDebugging() {

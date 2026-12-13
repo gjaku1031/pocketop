@@ -545,7 +545,7 @@
     <string name="pacer_installing">installing adb</string>
     <string name="pacer_installing_text">Installing adb in Ubuntu (only once).</string>
     <string name="pacer_pairing">waiting for the code</string>
-    <string name="pacer_pairing_text">Keep Developer options > Wireless debugging > “Pair device with pairing code” open, pull down the notifications and enter the 6-digit code in the Pocketop notification.</string>
+    <string name="pacer_pairing_text">Keep Developer options > Wireless debugging > “Pair device with pairing code” open, pull down the notifications and enter the 6-digit code in the Pocketop notification. If you don\'t see “Enter code”, expand the notification.</string>
     <string name="pacer_paired">paired</string>
     <string name="pacer_paired_text">Paired. If a monitor is connected, it is set right away.</string>
     <string name="pacer_wireless_off">wireless debugging off</string>
@@ -1355,7 +1355,7 @@
     <string name="guide_developer_build">Build number</string>
     <string name="guide_developer_tap">Tap 7 times</string>
     <string name="guide_developer_open">Open About phone</string>
-    <string name="guide_pair_text">Connect to Wi-Fi and press “Pairing” below to open Developer options. The code changes if you close its window or switch apps, so keep it open, pull down the notifications, enter the code there, then come back here.</string>
+    <string name="guide_pair_text">Connect to Wi-Fi and press “Pairing” below to open Developer options. The code changes if you close its window or switch apps, so keep it open, pull down the notifications, enter the code there, then come back here. If you don\'t see “Enter code”, expand the notification.</string>
     <string name="guide_pair_tap_on">Tap the name, turn on</string>
     <string name="guide_pair_row">Pair device with pairing code</string>
     <string name="guide_pair_notice">Notifications › Pocketop wireless debugging pairing</string>

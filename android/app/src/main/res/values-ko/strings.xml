@@ -545,7 +545,7 @@
     <string name="pacer_installing">adb 설치 중</string>
     <string name="pacer_installing_text">우분투에 adb 를 설치하고 있어요 (한 번만).</string>
     <string name="pacer_pairing">코드 기다림</string>
-    <string name="pacer_pairing_text">개발자 옵션 > 무선 디버깅 > \'페어링 코드로 기기 페어링\' 을 연 채로, 알림을 내려 Pocketop 알림의 \'코드 입력\' 에 6자리 코드를 넣어 주세요.</string>
+    <string name="pacer_pairing_text">개발자 옵션 > 무선 디버깅 > \'페어링 코드로 기기 페어링\' 을 연 채로, 알림을 내려 Pocketop 알림의 \'코드 입력\' 에 6자리 코드를 넣어 주세요. \'코드 입력\' 이 안 보이면 알림을 펼치세요.</string>
     <string name="pacer_paired">페어링됨</string>
     <string name="pacer_paired_text">페어링했어요. 모니터가 꽂혀 있으면 바로 걸어요.</string>
     <string name="pacer_wireless_off">무선 디버깅 꺼짐</string>
@@ -1193,7 +1193,7 @@
     <string name="capability_why_layouts">Android 13 이상이에요</string>
     <string name="capability_why_no_layouts">Android 13 부터 돼요</string>
     <string name="notice_dex_title">DeX 가 모니터를 가져갔어요</string>
-    <string name="notice_dex_text">DeX 가 모니터를 쓰는 동안에는 Pocketop 이 데스크탑을 띄울 수 없어요. DeX 를 끄고, 설정 › 연결된 기기 › 삼성 DeX 에서 자동 시작도 꺼 주세요.</string>
+    <string name="notice_dex_text">DeX 가 모니터를 쓰는 동안에는 Pocketop 이 데스크탑을 띄울 수 없어요. DeX 를 끄고, 설정 › 기기 간 연결(또는 연결된 기기) › Samsung DeX 에서 자동 시작도 꺼 주세요.</string>
 
     <!-- 설정의 우분투 묶음과 그 명령 (SettingsUbuntu, mcp/GuestCommands·BackupCommands, #17) -->
     <string name="backup_picked">고른 파일</string>
@@ -1337,9 +1337,9 @@
     <string name="guide_dex">DeX 끄기</string>
     <string name="guide_dex_intro">모니터를 꽂을 때 삼성 DeX 가 저절로 시작하면 DeX 가 모니터를 가져가서 Pocketop 이 쓸 수 없어요. DeX 자동 시작을 꺼 주세요.</string>
     <string name="guide_dex_on">지금 DeX 가 켜져 있어요. 먼저 DeX 를 꺼 주세요.</string>
-    <string name="guide_dex_devices">설정 › 연결된 기기</string>
-    <string name="guide_dex_row">삼성 DeX</string>
-    <string name="guide_dex_auto">HDMI 를 연결하면 자동 시작</string>
+    <string name="guide_dex_devices">설정 › 기기 간 연결 (또는 연결된 기기)</string>
+    <string name="guide_dex_row">Samsung DeX</string>
+    <string name="guide_dex_auto">HDMI가 연결되면 자동으로 시작</string>
     <string name="guide_dex_done">껐는지는 Pocketop 이 읽을 수 없어요. 이미 껐으면 다음으로 넘어가세요. 나중에 DeX 가 모니터를 가져가면 알려 드려요.</string>
     <string name="guide_wireless_intro">안드로이드는 앱이 프로그램을 많이 띄우면 몇 개를 저절로 꺼요. 무선 디버깅으로 이 한도를 풀어야 데스크탑이 꺼지지 않아요. 모니터를 고주사율로 쓰는 데도 필요해요.</string>
     <string name="guide_wireless_notices">페어링 코드는 Pocketop 알림에 넣어요. 지금은 알림이 꺼져 있으니 먼저 켜 주세요.</string>
@@ -1355,7 +1355,7 @@
     <string name="guide_developer_build">빌드번호</string>
     <string name="guide_developer_tap">7번 누르기</string>
     <string name="guide_developer_open">휴대전화 정보 열기</string>
-    <string name="guide_pair_text">와이파이에 붙은 채로 아래 \'페어링\' 을 누르면 개발자 옵션이 열려요. 코드 창을 닫거나 다른 앱으로 가면 코드가 바뀌니, 창을 띄운 채 알림을 내려 코드를 넣고 이 화면으로 돌아와 주세요.</string>
+    <string name="guide_pair_text">와이파이에 붙은 채로 아래 \'페어링\' 을 누르면 개발자 옵션이 열려요. 코드 창을 닫거나 다른 앱으로 가면 코드가 바뀌니, 창을 띄운 채 알림을 내려 코드를 넣고 이 화면으로 돌아와 주세요. \'코드 입력\' 이 안 보이면 알림을 펼치세요.</string>
     <string name="guide_pair_tap_on">글자를 눌러 들어가 켜기</string>
     <string name="guide_pair_row">페어링 코드로 기기 페어링</string>
     <string name="guide_pair_notice">알림 › Pocketop 무선 디버깅 페어링</string>
