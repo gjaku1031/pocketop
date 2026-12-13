@@ -16,7 +16,7 @@ import java.util.Objects;
  * <li>머리줄 값({@link PhoneHeadline.State})을 품는다. 카메라·마이크 사용 중({@code MediaInUse.Snapshot})은 그 안에 통째로 있다.</li>
  * <li>디버그 가짜 머리줄은 {@link #withHeadline} 한 길로 바꿔 끼운다.</li>
  * <li>Camera2 를 묻는 카메라 목록·마이크 장치 목록은 그 페이지가 보일 때만 담는다 (없으면 null).</li>
- * <li>모니터 요약({@link MonitorSummary}, #464): 홈 ⓘ 모니터 타일과 모니터 정보 페이지. 사용량·배터리는 묶음 밖에서 따로 그린다 ({@code UsagePanel}).</li>
+ * <li>모니터 요약({@link MonitorSummary}, #464): 설정의 모니터 묶음과 모니터 상태 창. 사용량·배터리는 묶음 밖에서 따로 그린다 ({@code UsagePanel}).</li>
  * </ul>
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
@@ -127,8 +127,6 @@ final class PhoneDeckState {
     /** 데스크탑 타일로 띄울 수 있는가 */
     boolean desktopUsable() { return !headline.guest.unusable() && desktopInstalled; }
 
-    /** 모니터 정보 페이지의 줄 (#464) */
-    List<MonitorSummary.Row> monitorRows() { return monitor.rows(); }
 
     /** 오디오 출력 페이지의 줄: 맨 위 자동(지금 나가는 곳), 그 아래 출력 장치. 고른 줄이 켜짐 */
     List<AudioRow> audioRows() {

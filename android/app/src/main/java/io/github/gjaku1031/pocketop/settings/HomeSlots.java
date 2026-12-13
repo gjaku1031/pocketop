@@ -31,8 +31,10 @@ public final class HomeSlots {
 
     /** 처음 배치 (결정 58). 저장된 글에 남는 이름이라 id 를 바꾸면 자리가 끊긴다 */
     private static final List<String> FIRST = List.of(
-            "phoneterm", "ubuntu", "monitor", "notices",
-            "market", "settings", "deckquit", "");
+            "phoneterm", "ubuntu", "notices", "settings",
+            "deckquit", "market", "", "");
+    /** 모니터 타일이 있던 때의 처음 배치 (#134). 그때부터 쓰던 사람의 타일은 움직이지 않고 그 자리는 빈칸이 된다 ({@link DeckSettings#firstValues}) */
+    static final String HOME_WITH_MONITOR = "phoneterm,ubuntu,monitor,notices,market,settings,deckquit,,moonlight";
 
     /** 타일이 정해진 페이지: 자리를 저장하는 설정과 처음 배치. 개수가 바뀌는 목록(마이크·카메라)은 자리를 기억하지 않아 여기에 없다 */
     public enum Area {
@@ -55,9 +57,10 @@ public final class HomeSlots {
 
     /** 저장된 글의 자리. 비었거나 꼴이 틀리면 처음 배치. 저장한 뒤에 앱에 생긴 타일은 처음 배치의 칸이 비었으면 거기에 선다 */
     public static HomeSlots of(Area area, String saved) {
-        List<String> first = area.first;
-        if (saved == null || saved.isEmpty() || !valid(saved)) return new HomeSlots(area, first);
+        if (saved == null || saved.isEmpty() || !valid(saved)) return new HomeSlots(area, area.first);
         List<String> s = new ArrayList<>(Arrays.asList(saved.split(",", -1)));
+        // 글에 없는 타일은 그 글을 저장하던 때의 처음 자리에 서야 업데이트로 움직이지 않는다
+        List<String> first = area == Area.HOME && s.contains("monitor") ? Arrays.asList(HOME_WITH_MONITOR.split(",", -1)) : area.first;
         for (int i = 0; i < first.size(); i++) {
             String id = first.get(i);
             if (id.isEmpty() || s.contains(id)) continue;

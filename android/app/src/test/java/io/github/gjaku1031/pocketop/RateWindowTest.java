@@ -6,8 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
-
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -18,11 +16,11 @@ class RateWindowTest {
     private final RateWindow window = new RateWindow();
 
     private static MonitorSummary dell(double hz, int picked) {
-        return new MonitorSummary("DELL", 2560, 1440, hz, RATES, picked, 16, PacesetterStatus.APPLIED, null);
+        return new MonitorSummary("DELL", 2560, 1440, hz, RATES, picked, null);
     }
 
     private static MonitorSummary none(int picked) {
-        return new MonitorSummary(null, 0, 0, 0, List.of(), picked, 16, PacesetterStatus.NO_MONITOR, "모니터 분리됨 (세션 유지)");
+        return new MonitorSummary(null, 0, 0, 0, List.of(), picked, "모니터 분리됨 (세션 유지)");
     }
 
     private static List<Integer> current(RateWindow.View v) { return v.rates().stream().filter(MonitorSummary.Rate::current).map(MonitorSummary.Rate::hz).toList(); }
@@ -64,7 +62,7 @@ class RateWindowTest {
 
     @Test void 목록에_없던_도는_값도_뽑은_동안_줄로_남는다() {
         // Display 가 알리는 모드에 144 가 없는 채 144 로 돈다 (F-39)
-        MonitorSummary odd = new MonitorSummary("DELL", 2560, 1440, 144, List.of(60, 120), 144, 16, PacesetterStatus.APPLIED, null);
+        MonitorSummary odd = new MonitorSummary("DELL", 2560, 1440, 144, List.of(60, 120), 144, null);
         window.open(odd);
         RateWindow.View v = window.changed(none(144));
         assertEquals(RATES, all(v));
@@ -74,7 +72,7 @@ class RateWindowTest {
     @Test void 다른_모니터를_꽂으면_그_모니터의_목록이다() {
         window.open(dell(120, 144));
         window.changed(none(144));
-        RateWindow.View v = window.changed(new MonitorSummary("LG", 1920, 1080, 60, List.of(60), 144, 16, PacesetterStatus.APPLIED, null));
+        RateWindow.View v = window.changed(new MonitorSummary("LG", 1920, 1080, 60, List.of(60), 144, null));
         assertEquals(List.of(60), all(v));
         assertTrue(v.pickMissing());
     }

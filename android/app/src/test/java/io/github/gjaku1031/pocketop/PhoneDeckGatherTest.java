@@ -43,7 +43,7 @@ class PhoneDeckGatherTest {
     private final Fake<Object> toasts = new Fake<>(null);
     private final Fake<MonitorApp> app = new Fake<>(MonitorApp.DESKTOP);
     private final Fake<Boolean> desktopFailed = new Fake<>(false);
-    private final Fake<PhoneDeckGather.Settings> settings = new Fake<>(new PhoneDeckGather.Settings("builtin", "front", "landscape", 16, 120, "", ""));
+    private final Fake<PhoneDeckGather.Settings> settings = new Fake<>(new PhoneDeckGather.Settings("builtin", "front", "landscape", 120, "", ""));
     private final Fake<PhoneDeckGather.Audio> audio = new Fake<>(new PhoneDeckGather.Audio("auto", null, List.of()));
     private final Fake<List<io.github.gjaku1031.pocketop.media.MicChoice.Entry>> mics = new Fake<>(List.of());
     private final Fake<List<io.github.gjaku1031.pocketop.camera.CameraList.Entry>> cams = new Fake<>(List.of());
@@ -176,23 +176,16 @@ class PhoneDeckGatherTest {
         assertTrue(h.pairingLost);
     }
 
-    @Test void 모니터_요약은_모니터_도는_주사율_글자_크기_기준_화면_상태_글로() {
+    @Test void 모니터_요약은_모니터_도는_주사율_고른_값_상태_글로() {
         PhoneDeckGather g = gather();
         g.monitorProblem("모니터 깨어나는 중");
-        MonitorSummary none = g.state().monitor;
-        assertEquals("없음", none.tileSub());
-        assertEquals(16, none.phoneTextSize());
-        assertEquals("모니터 깨어나는 중", none.problem());
+        assertEquals(new MonitorSummary(null, 0, 0, 0, List.of(), 120, "모니터 깨어나는 중"), g.state().monitor);
         display.set(new PhoneDeckGather.Display("DELL S2725DC", 2560, 1440, List.of(60, 120)));
         hz.set(119.998);
-        settings.set(new PhoneDeckGather.Settings("builtin", "front", "landscape", 28, 120, "", ""));
+        settings.set(new PhoneDeckGather.Settings("builtin", "front", "landscape", 60, "", ""));
         g.monitorProblem(null);
-        MonitorSummary dell = g.monitor();
-        assertEquals("DELL · 120Hz", dell.tileSub());
-        assertEquals(28, dell.phoneTextSize());
-        assertEquals(PacesetterStatus.APPLIED, dell.pacer());
-        assertNull(dell.problem());
-        assertEquals("DELL · 120Hz", g.state().monitor.tileSub(), "묶음과 같은 요약 (주사율 목록 창도 묶음을 거친다)");
+        assertEquals(new MonitorSummary("DELL S2725DC", 2560, 1440, 119.998, List.of(60, 120), 60, null), g.monitor());
+        assertEquals(g.monitor(), g.state().monitor, "묶음과 같은 요약 (주사율 창도 묶음을 거친다)");
     }
 
     @Test void 소리_출력은_원천의_고른_것_지금_나가는_곳_장치() {

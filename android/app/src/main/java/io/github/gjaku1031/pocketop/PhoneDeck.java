@@ -24,10 +24,10 @@ import io.github.gjaku1031.pocketop.ui.TileGrid;
 import java.util.List;
 
 /**
- * 폰 = 스트림덱, 손으로 바로 누를 것만 (#303, ADR-0026). 화면: 홈(기능 타일 셋, ADR-0031 결정 8, 둘째 줄 ⓘ 모니터·종료) → 앱 화면(그 앱의 타일).
+ * 폰 = 스트림덱, 손으로 바로 누를 것만 (#303, ADR-0026). 화면: 홈(기능 타일 셋, ADR-0031 결정 8, 둘째 줄 종료) → 앱 화면(그 앱의 타일).
  * 앱 타일을 누르면 그 앱이 모니터에 뜨고, 폰은 그 앱 전용 타일로 바뀐다. 페이지별 타일과 누름 → 할 일은 {@link PhoneDeckTiles}, 이 클래스는 뷰와 할 일 하기. 설정·관리는 설정 페이지와 MCP 가 같은 명령으로 하고(ADR-0035),
  * 사람이 알아야 하는 상태는 머리줄 오른쪽 글({@link PhoneHeadline})로 알리고, 알릴 것이 없으면 머리줄은 비어 있다 (#464).
- * 모니터 정보는 홈의 ⓘ 모니터 타일 → 모니터 정보 페이지, 모니터 상태 글('외부 모니터 없음' 등)은 모니터 상태 창 (#464).
+ * 모니터 정보는 설정의 모니터 묶음(#134), 모니터 상태 글('외부 모니터 없음' 등)은 모니터 상태 창 (#464).
  * 모든 페이지에서 왼쪽 2/3 만 바뀌고, 오른쪽 1/3 은 위젯 칸({@link PhoneWidgets}, #42)으로 고정
  * (#32, #72, #283, ADR-0002. #464 에서 절반으로 넓혔다가 빈 곳이 많아 #477 에서 1/3 로 되돌림).
  */
@@ -47,9 +47,6 @@ class PhoneDeck implements TileGrid.Listener {
     /** 웹캠 고르기 (#420): 열 수 있는 카메라 전부 + 끄기, 가로·세로 */
     private final TileGrid camera;
     private final LinearLayout audioPage;
-    /** 모니터 정보 페이지 (#464): ⓘ 모니터 타일로 연다 */
-    private final LinearLayout monitorPage;
-    private final ScrollView monitorScroll;
     /** 지난 알림 페이지 (#16): 알림 타일로 연다 */
     private final LinearLayout noticePage;
     private final ScrollView noticeScroll;
@@ -63,7 +60,7 @@ class PhoneDeck implements TileGrid.Listener {
     private final WidgetPage widgetPage;
     /** 마켓 페이지 (#38) */
     private final MarketPage marketPage;
-    /** 고르기 창: 설정의 고를 것, 모니터 정보 페이지의 주사율 목록 (#474). 바깥을 누르면 닫힌다 */
+    /** 고르기 창: 설정의 고를 것, 주사율 목록 (#474). 바깥을 누르면 닫힌다 */
     private final FrameLayout pickPopup;
     private final LinearLayout pickRows;
     private final TextView pickTitle;
@@ -95,7 +92,6 @@ class PhoneDeck implements TileGrid.Listener {
         @Override public void mic(List<TileGrid.Tile> tiles) { mic.set(tiles); }
         @Override public void camera(List<TileGrid.Tile> tiles) { camera.set(tiles); }
         @Override public void audio(List<PhoneDeckState.AudioRow> rows) { buildAudio(rows); }
-        @Override public void monitorInfo(List<MonitorSummary.Row> rows) { buildMonitorInfo(rows); }
         @Override public void notices(List<NoticeBoard.Row> rows) { buildNotices(rows); }
         @Override public void market(io.github.gjaku1031.pocketop.extension.MarketDesk.State s) { marketPage.show(s); }
         @Override public void settings(SettingsPage.Values v) { settingsView.show(v); }
@@ -163,14 +159,6 @@ class PhoneDeck implements TileGrid.Listener {
         audioPage.setOrientation(LinearLayout.HORIZONTAL);
         audioPage.setPadding(28, 8, 28, 20);
         pages.addView(audioPage, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        monitorPage = new LinearLayout(act);
-        monitorPage.setOrientation(LinearLayout.VERTICAL);
-        monitorPage.setPadding(28, 8, 28, 20);
-        // 줄이 많거나 글자가 크면 넘친다: 스크롤로
-        monitorScroll = new ScrollView(act);
-        monitorScroll.setFocusable(false);
-        monitorScroll.addView(monitorPage);
-        pages.addView(monitorScroll, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         noticePage = new LinearLayout(act);
         noticePage.setOrientation(LinearLayout.VERTICAL);
         noticePage.setPadding(28, 8, 28, 20);
@@ -287,7 +275,6 @@ class PhoneDeck implements TileGrid.Listener {
         camera.setVisibility(p == Page.CAMERA ? View.VISIBLE : View.GONE);
         audioPage.setVisibility(p == Page.AUDIO ? View.VISIBLE : View.GONE);
         if (p == Page.AUDIO) drawn.renewAudio();   // 새로 열면 음량 글도 지금 값으로
-        monitorScroll.setVisibility(p == Page.MONITOR ? View.VISIBLE : View.GONE);
         noticeScroll.setVisibility(p == Page.NOTICES ? View.VISIBLE : View.GONE);
         moonPage.view.setVisibility(p == Page.MOONLIGHT ? View.VISIBLE : View.GONE);
         if (p == Page.MOONLIGHT) moonPage.shown();
@@ -359,7 +346,7 @@ class PhoneDeck implements TileGrid.Listener {
 
     /**
      * 디버그 {@code gui page} 의 답: 머리줄 제목과 보이는 페이지에 그린 것. 타일 페이지는 타일마다 'id|아이콘 U+XXXX|이름|부제|켜짐·흐림'
-     * ({@link TileGrid#describe}), 소리·모니터 정보 페이지는 줄. 실기에서 페이지마다 떠 바꾸기 전후를 견준다 (#482 T25)
+     * ({@link TileGrid#describe}), 소리 페이지는 줄. 실기에서 페이지마다 떠 바꾸기 전후를 견준다 (#482 T25)
      */
     String pageText() {
         String body;
@@ -370,7 +357,6 @@ class PhoneDeck implements TileGrid.Listener {
             case CAMERA: body = camera.describe(); break;
             case MOONLIGHT: body = moonPage.describe(); break;
             case AUDIO: body = gather.state().audioRows().toString(); break;
-            case MONITOR: body = gather.monitor().rows().toString(); break;
             case NOTICES: body = gather.state().notices.rows().toString(); break;
             case SETTINGS: body = settingsView.describe(); break;
             case LICENSES: body = legal().toString(); break;
@@ -591,26 +577,6 @@ class PhoneDeck implements TileGrid.Listener {
         vol.addView(btns, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         audioPage.addView(vol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
         show.run();
-    }
-
-    // ================= 모니터 정보 페이지 · 모니터 상태 창 (#464) =================
-    /** 모니터 정보 페이지를 그 줄들로 새로 만든다 ({@link PhoneDeckPages} 가 줄이 바뀔 때만 부른다): 이름 · 값 한 줄씩 */
-    private void buildMonitorInfo(List<MonitorSummary.Row> rows) {
-        monitorPage.removeAllViews();
-        for (MonitorSummary.Row r : rows) {
-            LinearLayout line = new LinearLayout(act);
-            line.setOrientation(LinearLayout.VERTICAL);
-            line.setPadding(28, 14, 28, 14);
-            line.setBackground(round(TileGrid.TILE));
-            line.addView(label(r.label(), 13, TileGrid.SUB, true));
-            TextView v = label(r.value(), 18, r.kind() == MonitorSummary.Row.Kind.PROBLEM ? TileGrid.WARN : TileGrid.TEXT, true);
-            v.setSingleLine(false);
-            line.addView(v);
-            if (r.kind() == MonitorSummary.Row.Kind.RATES) line.setOnClickListener(x -> showRates());
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 10, 0, 0);
-            monitorPage.addView(line, lp);
-        }
     }
 
     // ================= 알림 (#16) =================

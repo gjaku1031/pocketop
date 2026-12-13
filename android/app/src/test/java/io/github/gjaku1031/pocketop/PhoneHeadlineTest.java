@@ -58,7 +58,8 @@ class PhoneHeadlineTest {
         String t = head.text(new State(false, Guest.OK, PacesetterStatus.NO_PORT, true));
         assertEquals("기준 화면이 모니터가 아니에요 — 무선 디버깅을 껐다 켜 주세요", t);
         for (PacesetterStatus p : PacesetterStatus.values()) assertNotNull(PhoneHeadline.pacerTodo(p), p.name());
-        assertTrue(PhoneHeadline.pacerTodo(PacesetterStatus.FAILED).startsWith("설정 > 연결과 권한"));
+        assertTrue(PhoneHeadline.pacerTodo(PacesetterStatus.FAILED).startsWith("설정 > 모니터"));
+        assertTrue(PhoneHeadline.pacerTodo(PacesetterStatus.OFF).startsWith("설정 > 모니터"), "켜고 끄는 줄과 다시 걸기가 있는 묶음 (#134)");
     }
 
     @Test void 무선_디버깅이_꺼진_채_모니터를_꽂으면_켜고_다시_꽂으라고() {

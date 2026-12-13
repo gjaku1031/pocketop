@@ -13,7 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** 사람마다 다른 처음 값 (#42·#41): 쓰던 사람의 오른쪽 칸과 게임 스트리밍은 업데이트 뒤에도 그대로, 처음 깐 사람은 시계·배터리만이고 게임 스트리밍은 깔리지 않았다 */
+/** 사람마다 다른 처음 값 (#42·#41·#134): 쓰던 사람의 오른쪽 칸·홈 타일의 자리·게임 스트리밍은 업데이트 뒤에도 그대로, 처음 깐 사람은 시계·배터리만이고 게임 스트리밍은 깔리지 않았다 */
 class FirstValuesTest {
     private static final String FIRST = "pocketop/clock,pocketop/battery", BEFORE = FIRST + ",pocketop/usage,pocketop/usage-detail";
     private final Map<String, Object> stored = new HashMap<>();
@@ -47,6 +47,26 @@ class FirstValuesTest {
         decide(false);
         stored.put(DeckSettings.LANGUAGE, "ko");
         assertEquals(FIRST, decide(true));
+    }
+
+    @Test void 홈의_처음_배치는_처음_깐_사람에게만_바뀐다() {
+        decide(false);
+        assertEquals("", stored.get(DeckSettings.HOME_TILES), "처음 깐 사람은 지금의 처음 배치");
+        decide(true);
+        assertEquals("", stored.get(DeckSettings.HOME_TILES), "그 뒤 업데이트해도");
+        stored.clear();
+        decide(true);
+        assertEquals(HomeSlots.HOME_WITH_MONITOR, stored.get(DeckSettings.HOME_TILES), "타일을 옮긴 적이 없어도 업데이트했으면 보던 자리 그대로");
+        stored.put(DeckSettings.HOME_TILES, "ubuntu,phoneterm,monitor");
+        decide(true);
+        assertEquals("ubuntu,phoneterm,monitor", stored.get(DeckSettings.HOME_TILES), "옮긴 사람의 것은 건드리지 않는다");
+    }
+
+    @Test void 위젯은_정했고_홈은_정한_적이_없으면_쓰던_사람() {
+        stored.put(DeckSettings.WIDGETS, FIRST);
+        decide(false);
+        assertEquals(FIRST, stored.get(DeckSettings.WIDGETS));
+        assertEquals(HomeSlots.HOME_WITH_MONITOR, stored.get(DeckSettings.HOME_TILES));
     }
 
     private String streaming() { return (String) stored.get(DeckSettings.GAME_STREAMING); }
@@ -84,7 +104,7 @@ class FirstValuesTest {
     @Test void 처음_깐_사람에게는_게임_스트리밍이_깔려_있지_않고_업데이트해도_그대로다() {
         decide(false);
         assertEquals("off", streaming());
-        assertFalse(stored.containsKey(DeckSettings.HOME_TILES));
+        assertEquals("", stored.get(DeckSettings.HOME_TILES));
         decide(true);
         assertEquals("off", streaming());
     }

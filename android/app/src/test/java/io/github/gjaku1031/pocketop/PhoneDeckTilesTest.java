@@ -32,11 +32,8 @@ class PhoneDeckTilesTest {
     // ================= 홈 (#27, 결정 58) =================
     @Test void 홈은_한_줄에_넷이고_없는_타일의_칸은_빈칸이다() {
         List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
-        assertEquals(List.of("phoneterm", "ubuntu", "monitor", "notices", "market", "settings", "deckquit", "", "moonlight", "", "", ""), ids(home));
-        assertTrue(home.get(7).isBlank());
-        assertEquals("모니터", home.get(2).label);
-        assertEquals("없음", home.get(2).sub, "모니터가 없으면 부제 '없음'");
-        assertEquals(PhoneDeckTiles.I_INFO, home.get(2).icon);
+        assertEquals(List.of("phoneterm", "ubuntu", "notices", "settings", "deckquit", "market", "", "", "moonlight", "", "", ""), ids(home));
+        assertTrue(home.get(6).isBlank());
         assertTrue(home.get(1).on, "모니터 앱이 데스크탑이면 데스크탑 타일이 켜짐");
         assertFalse(tile(home, "moonlight").on);
         assertEquals("PC", tile(home, "moonlight").sub);
@@ -49,7 +46,7 @@ class PhoneDeckTilesTest {
         List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
         String saved = PhoneDeckTiles.moved(HomeSlots.Area.HOME, "", home, "deckquit", 11);
         List<TileGrid.Tile> again = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC").homeTiles(saved)).home();
-        assertEquals(List.of("phoneterm", "ubuntu", "monitor", "notices", "market", "settings", "", "", "moonlight", "", "", "deckquit"), ids(again));
+        assertEquals(List.of("phoneterm", "ubuntu", "notices", "settings", "", "market", "", "", "moonlight", "", "", "deckquit"), ids(again));
         assertEquals(PhoneDeckTiles.Action.Kind.QUIT_DECK, press(again, "deckquit").kind());
     }
 
@@ -232,7 +229,6 @@ class PhoneDeckTilesTest {
         assertEquals(0xF245, PhoneDeckTiles.I_MOUSE.codePointAt(0));
         assertEquals(0xF11C, PhoneDeckTiles.I_KEYBOARD.codePointAt(0));
         assertEquals(0xF011, PhoneDeckTiles.I_POWER.codePointAt(0));
-        assertEquals(0xF02FD, PhoneDeckTiles.I_INFO.codePointAt(0));
         assertEquals(0xF0002, PhoneDeckTiles.I_WIRELESS.codePointAt(0));
     }
 
@@ -282,12 +278,11 @@ class PhoneDeckTilesTest {
             assertEquals(p, deck.page());
             assertEquals(PhoneDeckTiles.Page.DESKTOP, deck.back(), p.name());
         }
-        for (PhoneDeckTiles.Page p : new PhoneDeckTiles.Page[]{PhoneDeckTiles.Page.DESKTOP, PhoneDeckTiles.Page.MOONLIGHT, PhoneDeckTiles.Page.MONITOR}) {
+        for (PhoneDeckTiles.Page p : new PhoneDeckTiles.Page[]{PhoneDeckTiles.Page.DESKTOP, PhoneDeckTiles.Page.MOONLIGHT}) {
             deck.go(p);
             assertEquals(PhoneDeckTiles.Page.HOME, deck.back(), p.name());
         }
         assertEquals("우분투 데스크탑", PhoneDeckTiles.title(PhoneDeckTiles.Page.DESKTOP));
-        assertEquals("모니터", PhoneDeckTiles.title(PhoneDeckTiles.Page.MONITOR));
         assertEquals("Pocketop", PhoneDeckTiles.title(PhoneDeckTiles.Page.HOME));
     }
 
@@ -302,7 +297,6 @@ class PhoneDeckTilesTest {
         List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
         assertEquals(PhoneDeckTiles.Action.open(MonitorApp.DESKTOP, PhoneDeckTiles.Page.DESKTOP), press(home, "ubuntu"));
         assertEquals(PhoneDeckTiles.Action.open(MonitorApp.MOONLIGHT, PhoneDeckTiles.Page.MOONLIGHT), press(home, "moonlight"));
-        assertEquals(PhoneDeckTiles.Action.page(PhoneDeckTiles.Page.MONITOR), press(home, "monitor"));
         assertEquals(PhoneDeckTiles.Action.page(PhoneDeckTiles.Page.SETTINGS), press(home, "settings"));
         assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.PHONE_TERMINAL), press(home, "phoneterm"));
         assertEquals(PhoneDeckTiles.Action.of(PhoneDeckTiles.Action.Kind.QUIT_DECK), press(home, "deckquit"));

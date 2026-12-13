@@ -42,7 +42,7 @@ final class SettingsPage {
      * @param ubuntu   우분투 묶음의 값
      * @param keyboard 바깥 키보드에서 읽은 것
      * @param token    업데이트 토큰
-     * @param monitor  모니터 요약. 폰 덱 상태 모으기가 끼운다 ({@link #monitor(MonitorSummary)}): 홈과 같은 값을 본다
+     * @param monitor  모니터 요약. 폰 덱 상태 모으기가 끼운다 ({@link #monitor(MonitorSummary)})
      */
     record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
             SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token, MonitorSummary monitor) {
@@ -86,7 +86,7 @@ final class SettingsPage {
         static final Keyboard NONE = new Keyboard(false, null);
     }
 
-    enum Kind { /** 홈과 같은 타일: 누르면 바로 뒤집는다 (결정 66) */ TILE, /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO,
+    enum Kind { /** 홈과 같은 타일: 누르면 바로 뒤집는다 (결정 66) */ TILE, /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO, /** 보기만, 값이 문제를 알린다 */ PROBLEM,
         /** 값 옆의 '변경 ▾' 단추: 값만으로는 바꿀 수 있는 줄인지 모른다 (#133) */ CHANGE, /** 값 옆의 '목록 보기' 단추: 고르지는 못한다 */ VIEW }
 
     /** @param value 지금 값 (없으면 null), sub 작은 설명 (없으면 null), on 스위치가 켜졌는지 */
@@ -97,6 +97,7 @@ final class SettingsPage {
 
     private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", REPORT = "report", UPDATE = "update", SKIP = "skip", EXTENSION_ADD = "extension_add",
             WIRELESS = "wireless", PAIR = "pair", TAILSCALE = "tailscale", PERMISSIONS = "permissions", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
+            PACER_STATE = "pacesetter_state", MONITOR_STATE = "monitor_state", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution",
             /** 파일을 골라 부르는 줄: 줄의 이름이 곧 명령이다 */
             FONT_FILE = "font_import", THEME_FILE = "theme_import";
     /** 파일을 하나 골라 부르는 명령들 */
@@ -128,7 +129,7 @@ final class SettingsPage {
                 for (String key : List.of(DeckSettings.MOUSE_SPEED, DeckSettings.CURSOR_SCALE)) out.add(steps(key, slider(key).label(), null, v));
                 break;
             case UBUNTU: return SettingsUbuntu.rows(v.ubuntu);
-            case MONITOR: monitor(out, v.monitor); break;
+            case MONITOR: monitor(out, v); break;
             case CONNECTION: connection(out, v); break;
             case ABOUT:
                 out.add(new Row(VERSION, Kind.INFO, Texts.get(R.string.settings_version), v.version, null, false));
@@ -149,10 +150,26 @@ final class SettingsPage {
         return out;
     }
 
-    private static void monitor(List<Row> out, MonitorSummary m) {
-        if (m.connected())
+    private static void monitor(List<Row> out, Values v) {
+        MonitorSummary m = v.monitor;
+        Connection c = v.connection;
+        if (m.problem() != null) out.add(new Row(MONITOR_STATE, Kind.PROBLEM, Texts.get(R.string.monitor_state), m.problem(), null, false));
+        out.add(new Row(MONITOR_NAME, Kind.INFO, Texts.get(R.string.monitor_name), m.connected() ? m.name() : Texts.get(R.string.monitor_not_connected), null, false));
+        if (m.connected()) {
+            out.add(new Row(MONITOR_RESOLUTION, Kind.INFO, Texts.get(R.string.monitor_resolution), m.resolution(), null, false));
             out.add(new Row(DeckSettings.MONITOR_HZ, m.canPick() ? Kind.CHANGE : Kind.VIEW, MonitorSummary.rateLabel(), m.rateText(),
                     m.pickWaits() ? Texts.get(R.string.monitor_rate_note) : null, false));
+        }
+        // 기준 화면: 무선 디버깅을 쓰지 않으면 켜고 끌 것이 없고, 페어링 전에는 다시 걸어도 걸리지 않는다. 그때도 지금 상태와 할 일은 보인다
+        boolean use = toggle(DeckSettings.WIRELESS_USE, v).on;
+        Row pacer = toggle(DeckSettings.PACESETTER, v);
+        if (use) out.add(new Row(pacer.id, pacer.kind, pacer.label, null, Texts.get(R.string.settings_pacesetter_sub), pacer.on));
+        if (use && pacer.on && c.pairing == Pairing.PAIRED)
+            out.add(new Row(PACER_AGAIN, Kind.RUN, Texts.get(R.string.settings_pacesetter_again), c.pacesetter.sub(), c.pacesetter.message(), false));
+        else if (!use || pacer.on)
+            out.add(new Row(PACER_STATE, Kind.INFO, Texts.get(R.string.monitor_pacesetter), c.pacesetter.sub(), c.pacesetter.message(), false));
+        Row notices = toggle(DeckSettings.MONITOR_NOTICES, v);
+        out.add(new Row(notices.id, notices.kind, notices.label, null, Texts.get(R.string.settings_monitor_notices_sub), notices.on));
     }
 
     private static void connection(List<Row> out, Values v) {
@@ -164,11 +181,6 @@ final class SettingsPage {
         if (use.on) {
             int now = c.pairing == Pairing.PAIRED ? R.string.settings_pair_done : c.pairing == Pairing.LOST ? R.string.settings_pair_lost : R.string.settings_pair_none;
             out.add(new Row(PAIR, Kind.RUN, Texts.get(R.string.settings_pair), Texts.get(now), Texts.get(R.string.settings_pair_sub), false));
-            Row pacer = toggle(DeckSettings.PACESETTER, v);
-            out.add(new Row(pacer.id, pacer.kind, pacer.label, null, Texts.get(R.string.settings_pacesetter_sub), pacer.on));
-            // 페어링 전에는 다시 걸어도 걸리지 않는다: 할 일은 위의 페어링 줄에 있다
-            if (pacer.on && c.pairing == Pairing.PAIRED)
-                out.add(new Row(PACER_AGAIN, Kind.RUN, Texts.get(R.string.settings_pacesetter_again), c.pacesetter.sub(), c.pacesetter.message(), false));
         }
         out.add(new Row(TAILSCALE, Kind.OPEN, "Tailscale", Texts.get(c.tailscale ? R.string.settings_tailscale_installed : R.string.settings_tailscale_missing),
                 Texts.get(R.string.settings_tailscale_sub), false));
@@ -176,8 +188,6 @@ final class SettingsPage {
         out.add(new Row(auto.id, auto.kind, auto.label, null, Texts.get(R.string.settings_auto_start_sub), auto.on));
         Row awake = toggle(DeckSettings.KEEP_AWAKE, v);
         out.add(new Row(awake.id, awake.kind, awake.label, null, Texts.get(R.string.settings_keep_awake_sub), awake.on));
-        Row notices = toggle(DeckSettings.MONITOR_NOTICES, v);
-        out.add(new Row(notices.id, notices.kind, notices.label, null, Texts.get(R.string.settings_monitor_notices_sub), notices.on));
         Row asks = toggle(DeckSettings.EXTENSION_ASKS, v);
         out.add(new Row(asks.id, asks.kind, asks.label, null, Texts.get(R.string.settings_extension_asks_sub), asks.on));
         Object blocked = v.stored.get(DeckSettings.EXTENSIONS_BLOCKED);

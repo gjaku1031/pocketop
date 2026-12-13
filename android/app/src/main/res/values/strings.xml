@@ -17,9 +17,8 @@
     <string name="home_wireless_off">Off</string>
     <string name="home_quit">Quit</string>
 
-    <!-- 홈 모니터 타일의 이름과 부제 (MonitorSummary). 이름은 모니터 정보 페이지와 모니터 상태 창의 제목이기도 하다 -->
+    <!-- 설정의 모니터 묶음 이름이자 모니터 상태 창의 제목 (MonitorSummary) -->
     <string name="monitor_title">Monitor</string>
-    <string name="monitor_none">None</string>
 
     <!-- 홈 문라이트 타일의 부제, 문라이트가 붙어 있지 않을 때 (MoonlightStream.label) -->
     <string name="moonlight_pairing">Pairing</string>
@@ -43,11 +42,11 @@
     <string name="pacer_todo_port">turn wireless debugging off and on</string>
     <string name="pacer_todo_code">enter the pairing code in the notification</string>
     <string name="pacer_todo_pair">pair in Settings > Connections and permissions</string>
-    <string name="pacer_todo_on">turn it on in Settings > Connections and permissions</string>
+    <string name="pacer_todo_on">turn it on in Settings > Monitor</string>
     <string name="pacer_todo_guest">Ubuntu is required</string>
     <string name="pacer_why_guest">Ubuntu installed</string>
     <string name="pacer_todo_working">switching now</string>
-    <string name="pacer_todo_retry">set it again in Settings > Connections and permissions</string>
+    <string name="pacer_todo_retry">set it again in Settings > Monitor</string>
 
     <!-- 오른쪽 칸의 폰 사용량 (UsageRows). 막대 이름은 막대 안에 숫자와 같이 들어가야 해서 짧게 -->
     <string name="usage_memory">RAM</string>
@@ -681,15 +680,15 @@
     <string name="deck_input_hangul">KO</string>
     <string name="deck_input_latin">EN</string>
 
-    <!-- 모니터 정보 페이지 (MonitorSummary)와 모니터 상태 글 (DeckActivity) -->
+    <!-- 설정의 모니터 묶음 (SettingsPage)과 모니터 상태 글 (DeckActivity) -->
     <string name="monitor_rate">Refresh rate</string>
     <string name="monitor_rate_waits">%1$s · %2$s after you replug the cable</string>
     <string name="monitor_rate_note">Changes the next time you plug the monitor in. Anything other than 60Hz needs wireless debugging.</string>
     <string name="monitor_rate_missing">This monitor doesn’t offer the %1$s you picked, so it runs as connected.</string>
     <string name="monitor_state">Status</string>
     <string name="monitor_name">Name</string>
+    <string name="monitor_not_connected">No monitor connected</string>
     <string name="monitor_resolution">Resolution</string>
-    <string name="monitor_phone_text">Phone terminal text size</string>
     <string name="monitor_pacesetter">Reference display</string>
     <string name="monitor_unplugged">Monitor unplugged (session kept)</string>
     <string name="monitor_not_found">No external monitor</string>

@@ -153,8 +153,9 @@ final class SettingsView {
                 }
                 root.addView(side, lp);
             }
-            if (r.kind() == Kind.STEP || r.kind() == Kind.INFO) plain(root); else press(root, TileGrid.TILE, () -> listener.press(row));
+            if (r.kind() == Kind.STEP || r.kind() == Kind.INFO || r.kind() == Kind.PROBLEM) plain(root); else press(root, TileGrid.TILE, () -> listener.press(row));
             if (icon != null) { root.setMinimumWidth(dp(TILE)); root.setMinimumHeight(dp(TILE)); }
+            if (r.kind() == Kind.PROBLEM) value.setTextColor(TileGrid.WARN);
             set(r);
         }
 

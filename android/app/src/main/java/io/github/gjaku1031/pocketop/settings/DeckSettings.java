@@ -52,7 +52,7 @@ public final class DeckSettings {
      * ADR-0030 개정). 60 이 아니면 모니터를 꽂는 순간 연결 순간 경주로 그 주사율의 모드를 건다 (셸 uid 의 상주, 무선 디버깅이 켜져 있어야
      * 한다). 모니터가 그 주사율(±1Hz)의 모드를 내놓지 않으면 걸지 않고 선호 모드로 붙는다 (상주 로그·{@code race status} 한 줄).
      * 60 이면 상주를 내린다: 모니터는 연결 순간의 모드(EDID 선호, 60)대로 붙는다 (F-01). 다음에 꽂을 때부터 바뀐다.
-     * ITEMS 의 선택 항목이다. 사람은 ⓘ 모니터 페이지의 주사율 줄에서 고른다: 모니터가 알리는 값만 보인다 (#31). 읽기는 {@link #monitorHz}
+     * ITEMS 의 선택 항목이다. 사람은 설정의 모니터 묶음에서 고른다: 모니터가 알리는 값만 보인다 (#31). 읽기는 {@link #monitorHz}
      */
     public static final String MONITOR_HZ = "monitorHz";
     /**
@@ -335,40 +335,46 @@ public final class DeckSettings {
     }
 
     /**
-     * 처음 값이 사람마다 다른 설정을 한 번 정해 적는다. 이미 쓰던 사람에게는 업데이트 앞과 같은 모습이다: 오른쪽 칸은 위젯이 생기기 전
-     * 그대로(#42), 게임 스트리밍은 켜진 채 제자리에(#41). 처음 깐 사람은 시계·배터리만(결정 23), 게임 스트리밍은 깔지 않은 채.
+     * 처음 값이 사람마다 다른 설정을 한 번 정해 적는다. 이미 쓰던 사람에게는 업데이트 앞과 같은 모습이다.
+     * <ul>
+     * <li>위젯 (#42): 쓰던 사람은 위젯이 생기기 전의 오른쪽 칸, 처음 깐 사람은 시계·배터리만 (결정 23).</li>
+     * <li>홈 타일 (#134): 쓰던 사람은 모니터 타일이 있던 때의 자리. 처음 깐 사람은 빈 글 = {@link HomeSlots} 의 처음 배치.</li>
+     * <li>게임 스트리밍 (#41): 쓰던 사람은 켜진 채 제자리에, 처음 깐 사람은 깔지 않은 채.</li>
+     * </ul>
      * 설정이 하나라도 저장돼 있거나 앱이 업데이트된 적이 있으면 쓰던 사람이다. 한 번 정해 적어야 한다: 나중에 보면 누구나 쓰던 사람이다.
-     * 그래서 다른 설정보다 먼저, 이 저장소를 여는 생성자에서 한다. 이 값들이 없던 때의 백업을 복원해도 이리로 와서 그때의 모습이 된다
+     * 그래서 다른 설정보다 먼저, 이 저장소를 여는 생성자에서 셋을 함께 한다. 이 값들이 없던 때의 백업을 복원해도 이리로 와서 그때의 모습이 된다
      */
     static void firstValues(SharedPreferences p, java.util.function.BooleanSupplier updated) {
-        boolean widgets = !p.contains(WIDGETS), streaming = !p.contains(GAME_STREAMING);
-        if (!widgets && !streaming) return;
+        boolean widgets = !p.contains(WIDGETS), home = !p.contains(HOME_TILES), streaming = !p.contains(GAME_STREAMING);
+        if (!widgets && !home && !streaming) return;
         boolean used = !p.getAll().isEmpty() || updated.getAsBoolean();
+        String tiles = !home ? p.getString(HOME_TILES, "") : used ? HomeSlots.HOME_WITH_MONITOR : "";
         // 한 번에 적는다: 나눠 적으면 그 사이에 이 저장소를 연 다른 스레드가 처음 깐 사람을 쓰던 사람으로 본다
         SharedPreferences.Editor e = p.edit();
         if (widgets) e.putString(WIDGETS, (used ? WidgetLayout.BEFORE_WIDGETS : WidgetLayout.FIRST).save());
-        if (streaming) streaming(p, e, used);
+        if (home) e.putString(HOME_TILES, tiles);
+        if (streaming) streaming(tiles, e, used);
         e.apply();
     }
 
     /** 켤 때 타일의 자리도 적는다: 적지 않으면 그 뒤에 깐 확장의 타일이 그 칸에 선다 */
-    private static void streaming(SharedPreferences p, SharedPreferences.Editor e, boolean on) {
+    private static void streaming(String tiles, SharedPreferences.Editor e, boolean on) {
         e.putString(GAME_STREAMING, on ? "on" : "off");
-        if (on) e.putString(HOME_TILES, withStreaming(p));
+        if (on) e.putString(HOME_TILES, withStreaming(tiles));
     }
 
-    private static String withStreaming(SharedPreferences p) { return HomeSlots.of(p.getString(HOME_TILES, "")).with(List.of(STREAMING_TILE)).save(); }
+    private static String withStreaming(String tiles) { return HomeSlots.of(tiles).with(List.of(STREAMING_TILE)).save(); }
 
     /** 스위치가 아니라 다른 확장이 게임 스트리밍을 켰을 때도 타일의 자리를 적는다. 이미 있으면 그 자리다 */
     public void placeStreamingTile() {
-        String now = withStreaming(p);
-        if (!now.equals(p.getString(HOME_TILES, ""))) p.edit().putString(HOME_TILES, now).apply();
+        String was = p.getString(HOME_TILES, ""), now = withStreaming(was);
+        if (!now.equals(was)) p.edit().putString(HOME_TILES, now).apply();
     }
 
     public boolean gameStreaming() { return "on".equals(p.getString(GAME_STREAMING, "off")); }
     public void setGameStreaming(boolean on) {
         SharedPreferences.Editor e = p.edit();
-        streaming(p, e, on);
+        streaming(p.getString(HOME_TILES, ""), e, on);
         e.apply();
     }
 

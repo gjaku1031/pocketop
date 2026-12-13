@@ -31,7 +31,7 @@ class SettingsPageTest {
     }
 
     @Test void 줄이_있는_묶음만_보인다() {
-        assertEquals(List.of(Group.LOOK, Group.UBUNTU, Group.CONNECTION, Group.ABOUT), SettingsPage.groups(values(Map.of(), false, false)));
+        assertEquals(List.of(Group.LOOK, Group.MONITOR, Group.UBUNTU, Group.CONNECTION, Group.ABOUT), SettingsPage.groups(values(Map.of(), false, false)));
     }
 
     @Test void 저장된_값을_보이고_없으면_기본값() {
@@ -71,7 +71,7 @@ class SettingsPageTest {
     }
 
     private static MonitorSummary dell(double hz, int picked) {
-        return new MonitorSummary("DELL S2725DC", 2560, 1440, hz, List.of(60, 120, 144), picked, 16, PacesetterStatus.APPLIED, null);
+        return new MonitorSummary("DELL S2725DC", 2560, 1440, hz, List.of(60, 120, 144), picked, null);
     }
 
     @Test void 주사율_줄은_바꿀_수_있다는_것과_할_일을_보인다() {
@@ -91,8 +91,42 @@ class SettingsPageTest {
         assertEquals(SettingsPage.Press.What.RATES, SettingsPage.press(r).what());
     }
 
-    @Test void 모니터가_없으면_주사율_줄도_없다() {
-        assertEquals(null, row(DeckSettings.MONITOR_HZ, values(Map.of(), false, false)));
+    private static final SettingsPage.Connection PAIRED = new SettingsPage.Connection(true, Pairing.PAIRED, false, List.of(), PacesetterStatus.APPLIED);
+
+    private static List<String> monitorRows(Values v) { return SettingsPage.rows(Group.MONITOR, v).stream().map(Row::id).toList(); }
+
+    @Test void 모니터_묶음은_정보와_주사율과_기준_화면과_알림이다() {
+        Values v = values(Map.of(), false, false, PAIRED).monitor(dell(119.998, 120));
+        assertEquals(List.of("monitor_name", "monitor_resolution", DeckSettings.MONITOR_HZ, DeckSettings.PACESETTER, "pacesetter_again", DeckSettings.MONITOR_NOTICES), monitorRows(v));
+        assertEquals("DELL S2725DC", row("monitor_name", v).value());
+        assertEquals("2560×1440", row("monitor_resolution", v).value());
+        Values waking = v.monitor(new MonitorSummary("DELL", 2560, 1440, 0, List.of(60), 60, "모니터 깨어나는 중"));
+        Row state = SettingsPage.rows(Group.MONITOR, waking).get(0);
+        assertEquals("모니터 깨어나는 중", state.value());
+        assertEquals(SettingsPage.Kind.PROBLEM, state.kind());
+    }
+
+    @Test void 모니터가_없어도_모니터_묶음은_멀쩡하다() {
+        Values v = values(Map.of(), false, false, PAIRED);
+        assertEquals(List.of("monitor_name", DeckSettings.PACESETTER, "pacesetter_again", DeckSettings.MONITOR_NOTICES), monitorRows(v));
+        assertEquals("연결된 모니터 없음", row("monitor_name", v).value());
+    }
+
+    @Test void 기준_화면의_지금은_켜고_끄는_줄이_없거나_다시_걸_수_없어도_보인다() {
+        Values notUsed = values(Map.of(DeckSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(false, Pairing.PAIRED, false, List.of(), PacesetterStatus.NOT_USED));
+        assertEquals(List.of("monitor_name", "pacesetter_state", DeckSettings.MONITOR_NOTICES), monitorRows(notUsed));
+        assertTrue(row("pacesetter_state", notUsed).sub().contains("무선 디버깅 쓰기"), "무엇을 하면 되는지");
+        Values notPaired = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.NONE, false, List.of(), PacesetterStatus.NOT_PAIRED));
+        assertEquals(List.of("monitor_name", DeckSettings.PACESETTER, "pacesetter_state", DeckSettings.MONITOR_NOTICES), monitorRows(notPaired));
+        Values off = values(Map.of(DeckSettings.PACESETTER, "off"), false, false, PAIRED);
+        assertEquals(List.of("monitor_name", DeckSettings.PACESETTER, DeckSettings.MONITOR_NOTICES), monitorRows(off), "끈 것은 스위치가 말한다");
+    }
+
+    @Test void 한_줄은_한_묶음에만_있다() {
+        Values v = values(Map.of(DeckSettings.DEVELOPER, true), true, true, PAIRED).monitor(dell(120, 144));
+        List<String> ids = new java.util.ArrayList<>();
+        for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) ids.add(r.id());
+        assertEquals(new java.util.HashSet<>(ids).size(), ids.size(), ids.toString());
     }
 
     @Test void 건너뛰기는_개발판에서_개발자_옵션을_켰을_때만() {

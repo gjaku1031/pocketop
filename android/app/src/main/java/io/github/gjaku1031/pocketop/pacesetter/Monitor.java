@@ -9,7 +9,7 @@ import java.util.Objects;
 /**
  * 모니터 module (#353): 모니터가 꽂혔는지·어느 화면인지·기준 화면이 모니터인지를 앱 수명 동안 쥐고, 바뀔 때만 알린다.
  * 모니터를 묻는 곳은 여기 하나다 — 기준 화면 일꾼({@link MonitorPacesetter}), 도는 주사율({@link ActualRefreshFeed}),
- * 메모리 몰아주기, 컴포지터·문라이트 엔진, 폰 머리줄, Activity 의 모니터 화면(과 폰 덱 ⓘ 모니터 타일의 모니터 요약)이 모두 이것을 구독하거나 읽는다.
+ * 메모리 몰아주기, 컴포지터·문라이트 엔진, 폰 머리줄, Activity 의 모니터 화면(과 폰 덱 설정의 모니터 요약)이 모두 이것을 구독하거나 읽는다.
  * <p>
  * 안드로이드 없이 돈다 (JVM 시험): 화면 목록은 {@link Displays} 로 받고, 안드로이드 쪽 adapter 는 {@link MonitorFeed}
  * (DisplayManager 리스너 하나, 기준 화면 관찰자). 메인 스레드 전용.

@@ -17,7 +17,6 @@ class PhoneDeckStateTest {
     /** 그린 것을 적어 두는 가짜 화면 */
     private static final class FakeScreen implements PhoneDeckPages.Screen {
         final List<List<PhoneDeckState.AudioRow>> audioBuilt = new ArrayList<>();
-        final List<List<MonitorSummary.Row>> monitorBuilt = new ArrayList<>();
         List<TileGrid.Tile> home, desktop, mic, camera;
         int marketDrawn;
 
@@ -27,30 +26,9 @@ class PhoneDeckStateTest {
         @Override public void mic(List<TileGrid.Tile> tiles) { mic = tiles; }
         @Override public void camera(List<TileGrid.Tile> tiles) { camera = tiles; }
         @Override public void audio(List<PhoneDeckState.AudioRow> rows) { audioBuilt.add(rows); }
-        @Override public void monitorInfo(List<MonitorSummary.Row> rows) { monitorBuilt.add(rows); }
         @Override public void notices(List<NoticeBoard.Row> rows) { }
         @Override public void market(io.github.gjaku1031.pocketop.extension.MarketDesk.State s) { marketDrawn++; }
         @Override public void settings(SettingsPage.Values v) { }
-    }
-
-    private static MonitorSummary dell(double hz) {
-        return new MonitorSummary("DELL S2725DC", 2560, 1440, hz, List.of(60, 120), 120, 16,
-                io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, null);
-    }
-
-    @Test void 묶음의_모니터_요약으로_모니터_타일과_정보_페이지를_그린다() {
-        // #464: 모니터 정보는 머리줄 글이 아니라 홈 ⓘ 타일과 모니터 정보 페이지. 페이지는 보일 때, 줄이 바뀔 때만 다시 만든다
-        FakeScreen screen = new FakeScreen();
-        PhoneDeckPages pages = new PhoneDeckPages(screen);
-        pages.draw(new PhoneDeckState.Builder().monitor(dell(119.998)).build());
-        assertEquals("DELL · 120Hz", screen.home.get(2).sub);
-        assertEquals(0, screen.monitorBuilt.size(), "정보 페이지가 안 보이면 만들지 않는다");
-        PhoneDeckState.Builder on = new PhoneDeckState.Builder().page(PhoneDeckTiles.Page.MONITOR).monitor(dell(119.998));
-        pages.draw(on.build());
-        pages.draw(on.capture(false, false).build());
-        assertEquals(1, screen.monitorBuilt.size(), "줄이 그대로면 다시 만들지 않는다");
-        pages.draw(on.monitor(dell(59.951)).build());
-        assertEquals(2, screen.monitorBuilt.size(), "주사율이 바뀌면 다시");
     }
 
     @Test void 마켓_페이지는_보일_때_바뀐_것만_그린다() {

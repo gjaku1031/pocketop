@@ -1,6 +1,5 @@
 package io.github.gjaku1031.pocketop;
 
-import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -10,8 +9,7 @@ import java.util.Locale;
 import java.util.TreeSet;
 
 /**
- * 모니터 요약 (#464, 폰 덱 상태 묶음에 든다): 홈의 ⓘ 모니터 타일 부제와 모니터 정보 페이지의 줄을 이 값 하나로 그린다.
- * 예전엔 머리줄이 알릴 것이 없을 때 '16px · 모니터 DELL S2725DC 2560x1440' 을 회색으로 띄웠다 (사용자 12-08: 투박하다 → 타일로).
+ * 모니터 요약 (#464, 폰 덱 상태 묶음에 든다): 설정의 모니터 묶음({@link SettingsPage})과 주사율 창({@link RateWindow})이 이 값 하나를 본다.
  * 안드로이드 클래스를 쓰지 않는다 (JVM 시험).
  *
  * @param name          모니터 이름 ({@code Display.getName}). 모니터가 없으면 null
@@ -20,21 +18,9 @@ import java.util.TreeSet;
  * @param hz            도는 주사율 (#270 {@code ActualRefresh.hz}): Display 모드 값은 120Hz 로 도는 모니터를 60Hz 로 알린다 (F-39). 모르면 0
  * @param rates         걸 수 있는 주사율 (지금 해상도의 모드와 그 대체 주사율, 정수 Hz, 오름차순)
  * @param picked        고른 주사율 (설정 {@code monitorHz}, 다음에 꽂을 때 건다). 이 폰에서 고를 수 없으면 0 (능력표)
- * @param phoneTextSize 폰 터미널 글자 크기 px (설정 {@code phoneTextSize}: 모니터 값이 아니라 이름을 바로 써서 보인다)
- * @param pacer         기준 화면 상태
  * @param problem       모니터 상태 글 ('외부 모니터 없음'·'모니터 깨어나는 중' 등, 모니터 상태 창이 띄우는 것). 문제가 없으면 null
  */
-record MonitorSummary(String name, int width, int height, double hz, List<Integer> rates, int picked, int phoneTextSize,
-                      PacesetterStatus pacer, String problem) {
-    /**
-     * 모니터 정보 페이지의 한 줄. 그리는 쪽은 줄 이름 글이 아니라 종류로 고른다: 문제 글(상태)은 주황, 주사율 줄은 누르면 주사율 목록 창 (#474)
-     */
-    record Row(String label, String value, Kind kind) {
-        enum Kind { PLAIN, PROBLEM, RATES }
-
-        Row(String label, String value) { this(label, value, Kind.PLAIN); }
-    }
-
+record MonitorSummary(String name, int width, int height, double hz, List<Integer> rates, int picked, String problem) {
     /** 주사율 목록 창의 한 줄 (#474): 지금 도는 것이면 current, 고른 것이면 picked (#31) */
     record Rate(int hz, boolean current, boolean picked) {
         String text() { return hz + "Hz"; }
@@ -43,11 +29,11 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
         boolean settable() { return ((DeckSettings.Choice) DeckSettings.item(DeckSettings.MONITOR_HZ)).pick(String.valueOf(hz)) != null; }
     }
 
-    /** 모니터 정보 페이지에서 누르면 주사율 목록 창을 띄우는 줄 (#474), 그 창의 제목 */
+    /** 누르면 주사율 목록 창을 띄우는 줄 (#474), 그 창의 제목 */
     static String rateLabel() { return Texts.get(R.string.monitor_rate); }
 
     /** 모니터를 아직 모를 때 (묶음의 기본값) */
-    static final MonitorSummary NONE = new MonitorSummary(null, 0, 0, 0, List.of(), 0, 0, PacesetterStatus.NO_MONITOR, null);
+    static final MonitorSummary NONE = new MonitorSummary(null, 0, 0, 0, List.of(), 0, null);
 
     MonitorSummary {
         rates = List.copyOf(rates);
@@ -55,34 +41,10 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
 
     boolean connected() { return name != null; }
 
-    /** ⓘ 타일 이름 (사용자 12-09). 모니터 정보 페이지와 모니터 상태 창의 제목이기도 하다 */
+    /** 설정의 묶음 이름이자 모니터 상태 창의 제목 */
     static String title() { return Texts.get(R.string.monitor_title); }
 
-    /**
-     * ⓘ 타일 부제: 이름 앞 낱말 · 지금 도는 주사율 ('DELL · 120Hz', 사용자 12-09). 주사율을 모르면 이름만, 모니터가 없으면 '없음'
-     */
-    String tileSub() {
-        if (!connected()) return Texts.get(R.string.monitor_none);
-        String first = name.trim().isEmpty() ? title() : name.trim().split("\\s+")[0];
-        return hz > 0 ? first + " · " + hzText(hz) : first;
-    }
-
-    /**
-     * 모니터 정보 페이지의 줄 (사용자 12-09): 상태(문제가 있을 때만), 이름, 해상도, 주사율(도는 값, 누르면 목록 #474. 고른 것이 도는 것과 다르면 같이 #31), 폰 터미널 글자 크기, 기준 화면.
-     * 모니터가 없으면 이름 '없음' 과 글자 크기·기준 화면만
-     */
-    List<Row> rows() {
-        List<Row> out = new ArrayList<>();
-        if (problem != null) out.add(new Row(Texts.get(R.string.monitor_state), problem, Row.Kind.PROBLEM));
-        out.add(new Row(Texts.get(R.string.monitor_name), connected() ? name : Texts.get(R.string.monitor_none)));
-        if (connected()) {
-            out.add(new Row(Texts.get(R.string.monitor_resolution), width > 0 && height > 0 ? width + "×" + height : "—"));
-            out.add(new Row(rateLabel(), rateText(), Row.Kind.RATES));
-        }
-        out.add(new Row(Texts.get(R.string.monitor_phone_text), phoneTextSize + "px"));
-        out.add(new Row(Texts.get(R.string.monitor_pacesetter), pacer.sub()));
-        return out;
-    }
+    String resolution() { return width > 0 && height > 0 ? width + "×" + height : "—"; }
 
     /** 도는 주사율. 고른 값이 아직 안 걸렸으면 무엇을 하면 되는지도 (#133) */
     String rateText() {

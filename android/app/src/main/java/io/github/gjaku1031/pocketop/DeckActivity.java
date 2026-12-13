@@ -339,7 +339,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
      * 경주로 120Hz 에 붙은 모니터는 박자를 잰 뒤에야 120 이 된다 (그 전에는 모드의 60). GuiLink 가 같은 값은 거르고, Surface 를 넘긴 뒤에만 보낸다
      */
     private final Runnable refreshObserver = () -> {
-        gui.monitorRefresh((float) io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(this).hz());   // ⓘ 모니터 타일 부제는 폰 덱 상태 모으기가 따로 듣는다
+        gui.monitorRefresh((float) io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(this).hz());   // 설정의 주사율 줄은 폰 덱 상태 모으기가 따로 듣는다
     };
 
     /** 컴포지터(:wayland)에 기준 화면이 모니터인지 알린다 (#342). GuiLink 가 같은 값은 거른다 */
@@ -415,7 +415,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     void openApp(MonitorApp app) { session.apps().open(app); }
 
     /**
-     * 모니터 상태 글이 바뀌었을 수 있다 (모니터를 띄울 때마다, #464): 폰 덱 상태 모으기에 알린다. 모니터 상태 창·모니터 정보 페이지의
+     * 모니터 상태 글이 바뀌었을 수 있다 (모니터를 띄울 때마다, #464): 폰 덱 상태 모으기에 알린다. 모니터 상태 창·설정의 모니터 묶음의
      * '상태' 줄이 그 값으로 그린다. problem = 지금 상태 글, 모니터에 띄웠으면 null
      */
     private void tellMonitorProblem(String problem) {
@@ -460,7 +460,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     /** 폰 터미널 글자 크기 설정이 바뀜 (MCP settings set phoneTextSize, Ctrl + / − / 0): 살아 있는 폰 터미널에 */
     void applyPhoneTextSize() {
         int px = settings.phoneTextSize();
-        applyToLocal(b -> b.setTextSize(px));   // 모니터 정보 페이지의 글자 크기 줄은 설정 반영 표를 듣는 폰 덱 상태 모으기가 고친다
+        applyToLocal(b -> b.setTextSize(px));
     }
 
     /** 살아 있는 폰 터미널(로컬 터미널)에 설정을 바로 (#229) */
@@ -1028,7 +1028,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
             // 폰 관문이 센다: 모니터를 빼고 꽂으면 한 줄 (#353)
             Log.i(MonitorPresentation.TAG, "모니터 화면 만듦: " + d.getName() + " (" + d.getDisplayId() + ")");
             showRetries = 0;
-            problem = null;   // 이름·해상도는 ⓘ 모니터 타일·모니터 정보 페이지가 Display 에서 바로 읽는다 (#464)
+            problem = null;   // 이름·해상도는 설정의 모니터 묶음이 Display 에서 바로 읽는다 (#464)
         } catch (Exception ex) {
             presentation = null;
             Log.w(TAG, "Presentation 실패 (" + showRetries + "): " + ex);

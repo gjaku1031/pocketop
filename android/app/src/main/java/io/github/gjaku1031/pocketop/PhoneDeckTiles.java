@@ -20,7 +20,7 @@ import java.util.List;
  */
 final class PhoneDeckTiles {
     /** LICENSES 는 설정 안의 라이선스 목록, LICENSE 는 그 가운데 하나의 글 (#15), REPORT 는 문제 보고 (#29) */
-    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, MONITOR, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT, WIDGETS, MARKET }
+    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT, WIDGETS, MARKET }
 
     static final String I_POWER = "\uf011", I_SOUND = "\uf028";
     /** 카메라·마이크와 빗금(골라서 끔): 머리줄과 같은 글리프 ({@link MediaInUse#glyph}, 사용자 12-06) */
@@ -30,8 +30,6 @@ final class PhoneDeckTiles {
             I_MIC_OFF = MediaInUse.glyph(MediaInUse.Kind.MIC, true);
     static final String I_UBUNTU = "\uf31b", I_MOON = "\uf11b",
             I_HOME = "\uf015", I_MOUSE = "\uf245", I_KEYBOARD = "\uf11c";
-    /** ⓘ 모니터 타일 (#464): nf-md-information_outline */
-    static final String I_INFO = "\udb80\udefd";
     /** 알림 타일 (#16): nf-fa-bell */
     static final String I_BELL = "\uf0f3";
     /** 설정 타일 (#15): nf-fa-gear */
@@ -52,10 +50,10 @@ final class PhoneDeckTiles {
     /** 그 페이지를 보인다 (뷰는 {@code PhoneDeck.show} 가 바꾼다) */
     void go(Page p) { page = p; }
 
-    /** 뒤로 갈 페이지: 소리·마이크·카메라는 데스크탑, 데스크탑·문라이트·모니터 정보는 홈. 홈이면 null */
+    /** 뒤로 갈 페이지: 소리·마이크·카메라는 데스크탑, 데스크탑·문라이트는 홈. 홈이면 null */
     Page back() {
         switch (page) {
-            case DESKTOP: case MOONLIGHT: case MONITOR: case NOTICES: case SETTINGS: case MARKET: return Page.HOME;
+            case DESKTOP: case MOONLIGHT: case NOTICES: case SETTINGS: case MARKET: return Page.HOME;
             case LICENSES: case REPORT: case WIDGETS: return Page.SETTINGS;
             case LICENSE: return Page.LICENSES;
             case AUDIO: case MIC: case CAMERA: return Page.DESKTOP;
@@ -76,7 +74,6 @@ final class PhoneDeckTiles {
             case MIC: return Texts.get(R.string.deck_mic);
             case CAMERA: return Texts.get(R.string.deck_camera);
             case MOONLIGHT: return Texts.get(R.string.home_moonlight);
-            case MONITOR: return MonitorSummary.title();
             case NOTICES: return Texts.get(R.string.home_notices);
             case SETTINGS: return Texts.get(R.string.home_settings);
             case LICENSES: case LICENSE: return Texts.get(R.string.settings_licenses);
@@ -134,8 +131,6 @@ final class PhoneDeckTiles {
         else if (!s.wireless) t.sub = Texts.get(R.string.home_desktop_wireless);   // 알리기만 한다: 이미 깐 데스크탑은 그대로 열린다 (결정 69)
         hs.add(t);
         if (s.moonLabel != null) { t = new TileGrid.Tile(DeckSettings.STREAMING_TILE, I_MOON, Texts.get(R.string.home_moonlight)); t.sub = s.moonLabel; t.on = s.app == MonitorApp.MOONLIGHT; hs.add(t); }   // 누르면 모니터에 띄우고 폰은 문라이트 페이지 (#229)
-        // ⓘ 모니터 (#464 사용자 12-09). 정보 보기용이라 '손으로 누를 것만' 원칙의 예외 (ADR-0026). 누르면 모니터 정보 페이지
-        t = new TileGrid.Tile("monitor", I_INFO, MonitorSummary.title()); t.sub = s.monitor.tileSub(); hs.add(t);
         // 종료 타일 (#496 사용자 12-09). 데스크탑 페이지의 '데스크탑 끄기'(같은 아이콘)와
         // 빨간색으로 가른다. 누르면 확인 없이 Deck 을 통째로 끈다 (DeckQuit). 우분투가 없어도 끌 수 있다
         t = new TileGrid.Tile("deckquit", I_POWER, Texts.get(R.string.home_quit)); t.color = io.github.gjaku1031.pocketop.ui.Theme.RED; hs.add(t);
@@ -257,7 +252,6 @@ final class PhoneDeckTiles {
             case "audio": return Action.page(Page.AUDIO);
             case "mic": return Action.page(Page.MIC);
             case "camera": return Action.page(Page.CAMERA);
-            case "monitor": return Action.page(Page.MONITOR);
             case "settings": return Action.page(Page.SETTINGS);
             case "market": return Action.page(Page.MARKET);
             case "home": return Action.page(Page.HOME);   // 폰 페이지만: 모니터 앱은 그대로 (대기 화면 없음, #102)

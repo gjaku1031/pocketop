@@ -17,9 +17,8 @@
     <string name="home_wireless_off">꺼짐</string>
     <string name="home_quit">종료</string>
 
-    <!-- 홈 모니터 타일의 이름과 부제 (MonitorSummary). 이름은 모니터 정보 페이지와 모니터 상태 창의 제목이기도 하다 -->
+    <!-- 설정의 모니터 묶음 이름이자 모니터 상태 창의 제목 (MonitorSummary) -->
     <string name="monitor_title">모니터</string>
-    <string name="monitor_none">없음</string>
 
     <!-- 홈 문라이트 타일의 부제, 문라이트가 붙어 있지 않을 때 (MoonlightStream.label) -->
     <string name="moonlight_pairing">페어링 중</string>
@@ -43,11 +42,11 @@
     <string name="pacer_todo_port">무선 디버깅을 껐다 켜 주세요</string>
     <string name="pacer_todo_code">알림에 페어링 코드를 넣어 주세요</string>
     <string name="pacer_todo_pair">설정 > 연결과 권한에서 페어링</string>
-    <string name="pacer_todo_on">설정 > 연결과 권한에서 켜 주세요</string>
+    <string name="pacer_todo_on">설정 > 모니터에서 켜 주세요</string>
     <string name="pacer_todo_guest">우분투가 있어야 해요</string>
     <string name="pacer_why_guest">우분투가 깔림</string>
     <string name="pacer_todo_working">바꾸는 중</string>
-    <string name="pacer_todo_retry">설정 > 연결과 권한에서 다시 걸어 주세요</string>
+    <string name="pacer_todo_retry">설정 > 모니터에서 다시 걸어 주세요</string>
 
     <!-- 오른쪽 칸의 폰 사용량 (UsageRows). 막대 이름은 막대 안에 숫자와 같이 들어가야 해서 짧게 -->
     <string name="usage_memory">메모리</string>
@@ -681,15 +680,15 @@
     <string name="deck_input_hangul">한</string>
     <string name="deck_input_latin">영</string>
 
-    <!-- 모니터 정보 페이지 (MonitorSummary)와 모니터 상태 글 (DeckActivity) -->
+    <!-- 설정의 모니터 묶음 (SettingsPage)과 모니터 상태 글 (DeckActivity) -->
     <string name="monitor_rate">주사율</string>
     <string name="monitor_rate_waits">%1$s · 케이블을 다시 꽂으면 %2$s</string>
     <string name="monitor_rate_note">다음에 모니터를 꽂을 때부터 바뀌어요. 60Hz 가 아니면 무선 디버깅을 써야 걸려요.</string>
     <string name="monitor_rate_missing">고른 %1$s 는 이 모니터에 없어 꽂힌 그대로 써요.</string>
     <string name="monitor_state">상태</string>
     <string name="monitor_name">이름</string>
+    <string name="monitor_not_connected">연결된 모니터 없음</string>
     <string name="monitor_resolution">해상도</string>
-    <string name="monitor_phone_text">폰 터미널 글자 크기</string>
     <string name="monitor_pacesetter">기준 화면</string>
     <string name="monitor_unplugged">모니터 분리됨 (세션 유지)</string>
     <string name="monitor_not_found">외부 모니터 없음</string>
