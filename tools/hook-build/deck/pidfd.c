@@ -195,6 +195,18 @@ static int dpidfd_patch_page(uintptr_t page, size_t size, const uintptr_t *sites
     return 0;
 }
 
+// sites(주소 차례)의 명령을 insns 로 바꾼다. 쪽마다 한 번 (deck/ghostty-pool.c 도 쓴다)
+static int dpidfd_patch(const uintptr_t *sites, const uint32_t *insns, int n) {
+    size_t size = (size_t)sysconf(_SC_PAGESIZE);
+    int ret = 0;
+    for (int i = 0; i < n; i++) {
+        uintptr_t page = sites[i] & ~(uintptr_t)(size - 1);
+        if (i && (sites[i - 1] & ~(uintptr_t)(size - 1)) == page) continue; // 앞 자리와 같은 쪽은 이미 했다
+        if (dpidfd_patch_page(page, size, sites, insns, n) != 0) ret = -1;
+    }
+    return ret;
+}
+
 static int dpidfd_kernel_knows(void) {
     long fd = libc_syscall(DPIDFD_NR_OPEN, (long)getpid(), (long)O_NONBLOCK); // PIDFD_NONBLOCK == O_NONBLOCK
     if (fd < 0) return 0;
@@ -232,13 +244,8 @@ __attribute__((constructor(105))) static void dpidfd_init(void) {
     sa.sa_flags = SA_SIGINFO | SA_RESTART;
     sigemptyset(&sa.sa_mask);
     if (sigaction(SIGTRAP, &sa, &g_pidfd_old_trap) != 0) goto out;
-    size_t size = (size_t)sysconf(_SC_PAGESIZE);
-    for (int i = 0; i < n; i++) {
-        uintptr_t page = sites[i] & ~(uintptr_t)(size - 1);
-        if (i && (sites[i - 1] & ~(uintptr_t)(size - 1)) == page) continue; // 앞 자리와 같은 쪽은 이미 했다 (자리는 주소 차례)
-        if (dpidfd_patch_page(page, size, sites, brks, n) != 0)
-            fprintf(stderr, "ddnatv: ghostty 의 pidfd 호출을 바꾸지 못함: %s (#59)\n", strerror(errno));
-    }
+    if (dpidfd_patch(sites, brks, n) != 0)
+        fprintf(stderr, "ddnatv: ghostty 의 pidfd 호출을 바꾸지 못함: %s (#59)\n", strerror(errno));
 out:
     errno = saved_errno;
 }

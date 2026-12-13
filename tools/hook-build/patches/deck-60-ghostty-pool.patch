@@ -1,0 +1,11 @@
+Deck: 상류에 없는 Deck 의 고침 (pocketop#150). ghostty 1.3 이 머신의 herdr 에 처음 붙을 때 드물게 죽는 것을 막는다.
+코드와 까닭은 tools/hook-build/deck/ghostty-pool.c 에 있고 build-hook.sh 가 hook/deck/ghostty-pool.c 로 넣는다. 이 패치는 넣는 줄만 단다 (deck-59-pidfd.patch 뒤).
+시험은 test/ghostty-pool-test.sh.
+
+--- a/tools/nativeguest/ddnatv-hook.c
++++ b/tools/nativeguest/ddnatv-hook.c
+@@ -87,3 +87,4 @@
+ #include "hook/posix_shm.c"
+ #include "hook/deck/pidfd.c" // Deck: 옛 커널에서 ghostty 의 pidfd 호출을 대신 답한다 (#59)
++#include "hook/deck/ghostty-pool.c" // Deck: ghostty 의 쓰기 칸을 늘리는 셈을 바로잡는다 (pocketop#150)
+ 
