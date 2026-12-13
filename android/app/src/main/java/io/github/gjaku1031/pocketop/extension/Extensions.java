@@ -526,7 +526,7 @@ public final class Extensions {
 
     /** 자산을 받지 못했다: 아직 아무것도 바꾸지 않았다 */
     private static final class NotReceived extends IOException {
-        NotReceived(IOException e) { super(e); }
+        NotReceived(IOException e) { super(null, e); }   // 글은 까닭의 것
     }
 
     /**

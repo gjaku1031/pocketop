@@ -48,6 +48,8 @@ class AssetsTest {
     private final Map<String, byte[]> web = new ConcurrentHashMap<>();
     /** 한 번 이을 때 보내고 끊는 양 */
     private volatile int cut = Integer.MAX_VALUE;
+    /** 여기부터는 이어도 보내지 않는다 */
+    private volatile int wall = Integer.MAX_VALUE;
     private ServerSocket server;
 
     private final byte[] big = bytes(1, 300_000), small = bytes(2, 10);
@@ -86,7 +88,7 @@ class AssetsTest {
         String status = data == null ? "404 Not Found" : from > 0 ? "206 Partial Content\r\nContent-Range: bytes " + from + "-" + (data.length - 1) + "/" + data.length : "200 OK";
         head.writeBytes(("HTTP/1.1 " + status + "\r\nConnection: close\r\nContent-Length: " + (data == null ? 0 : data.length - from) + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         s.getOutputStream().write(head.toByteArray());
-        if (data != null) s.getOutputStream().write(data, from, Math.min(cut, data.length - from));
+        if (data != null) s.getOutputStream().write(data, from, Math.max(0, Math.min(Math.min(cut, wall - from), data.length - from)));
     }
 
     private Map<String, Object> manifest(String ubuntu) {
@@ -116,6 +118,17 @@ class AssetsTest {
         assertFalse(f.isDone(), () -> "묻지 않고 끝남: " + f.join());
         allow();
         return f.get(30, TimeUnit.SECONDS);
+    }
+
+    /** 우분투가 새로 깔렸다. 묻고 있는 일을 준다 */
+    private CompletableFuture<Extensions.Result> again() throws Exception {
+        port.freshUbuntu(false);
+        port.phone.ubuntu = Fit.Ubuntu.BASE;
+        extensions = new Extensions(port, notices);
+        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(extensions::again);
+        while (notices.waiting().isEmpty() && !f.isDone()) Thread.sleep(2);
+        assertFalse(f.isDone(), () -> "묻지 않고 끝남: " + f.join());
+        return f;
     }
 
     private void allow() throws InterruptedException {
@@ -167,7 +180,7 @@ class AssetsTest {
     }
 
     @Test void 중간에_끊겨_다시_이어지지_않으면_남는_것_없이_실패한다() throws Exception {
-        cut = 1000;   // 이을 때마다 조금씩만: 정해진 횟수로는 다 받지 못한다
+        wall = 200_000;
         assertFalse(install(manifest("base")).done());
         nothingLeft();
         web.remove("/big");
@@ -211,26 +224,37 @@ class AssetsTest {
         assertEquals(e.digest(), Bundle.kept(e.folder(port.guestRoot())).digest(), "자산은 묶음의 해시에 들지 않는다");
         assertFalse(port.work().exists());
 
-        // 같은 것을 다시 깔면 둔 것을 쓴다. 둔 것이 상했으면 다시 받는다
+        // 새 판에 같은 자산이 있으면 둔 것을 쓴다. 둔 것이 상했으면 다시 받는다
         port.events.clear();
         Files.write(assets.resolve("x.part"), bytes(9, small.length));
-        assertTrue(install(manifest("none")).done());
+        Map<String, Object> next = manifest("none");
+        next.put("version", "1.1.0");
+        r = install(next);
+        assertTrue(r.done(), r.title());
         assertEquals(List.of("get x.part"), port.events.stream().filter(s -> s.startsWith("get")).toList());
-        assertArrayEquals(small, Files.readAllBytes(assets.resolve("x.part")));
+        e = new PhoneRecords(port.phone()).alone(Map.of()).get("look");
+        assertEquals("1.1.0", e.version());
+        assertArrayEquals(small, Files.readAllBytes(e.folder(port.guestRoot()).toPath().resolve("assets/x.part")));
+        assertFalse(Files.exists(assets), "앞 판의 자산이 남음");
     }
 
     @Test void 다시_깔_때_자산을_받지_못한_확장은_까닭을_알리고_나머지는_깐다() throws Exception {
         assertTrue(install(manifest("none")).done());
+        Map<String, Object> other = FakeExtensionPort.manifest("other", "1.0.0");
+        other.put("needs", Examples.object("ubuntu", "none"));
+        assertTrue(install(other).done());
         Records.Entry e = new PhoneRecords(port.phone()).alone(Map.of()).get("look");
         io.github.gjaku1031.pocketop.guest.Trees.removeTree(new File(e.folder(port.guestRoot()), "assets"));
         web.clear();
-        port.phone.ubuntu = Fit.Ubuntu.BASE;
-        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(extensions::again);
-        while (notices.waiting().isEmpty() && !f.isDone()) Thread.sleep(2);
-        assertFalse(f.isDone(), () -> "묻지 않고 끝남: " + f.join());
+        CompletableFuture<Extensions.Result> f = again();
+        port.installed(other, "file");
         allow();
-        assertFalse(f.get(30, TimeUnit.SECONDS).done());
-        assertFalse(port.commands().contains("install"));
+        Extensions.Result r = f.get(30, TimeUnit.SECONDS);
+        assertFalse(r.done());
+        assertEquals(1, r.lines().size(), r.toString());
+        assertTrue(r.lines().get(0).startsWith("look: "), r.toString());
+        assertEquals(Map.of("look", "1.0.0"), extensions.broken());
+        assertEquals(1, port.commands().stream().filter("install"::equals).count(), "나머지는 깐다");
         assertFalse(port.work().exists());
     }
 
@@ -239,10 +263,7 @@ class AssetsTest {
         String digest = new PhoneRecords(port.phone()).read().get("look").digest();
         port.events.clear();
         // 우분투가 생겨 그리로 옮긴다: 다시 받지 않는다
-        port.phone.ubuntu = Fit.Ubuntu.BASE;
-        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(extensions::again);
-        while (notices.waiting().isEmpty() && !f.isDone()) Thread.sleep(2);
-        assertFalse(f.isDone(), () -> "묻지 않고 끝남: " + f.join());
+        CompletableFuture<Extensions.Result> f = again();
         port.installed(manifest("none"), "file");
         allow();
         f.get(30, TimeUnit.SECONDS);
