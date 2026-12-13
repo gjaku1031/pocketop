@@ -22,13 +22,18 @@ mo() { # mo <게스트 폴더> <domain> <원문> <번역>
 }
 
 fail=0
+langs=(LANGUAGE=ko:en)   # 데스크탑은 LANGUAGE 도 받는다. 폰 터미널은 LANG 만 받는다: 아래에서 비운다
+# guest <LANG> <프로그램> [인자…]   게스트에서 돌린다
+guest() {
+  (cd "$root/usr/share" && env -i PATH=/usr/bin:/bin HOME=/root TMPDIR=/tmp LANG="$1" "${langs[@]}" \
+    DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root/usr/bin/$2" \
+    LD_PRELOAD="$root/usr/lib/libddnatv-hook.so" GLIBC_TUNABLES=glibc.pthread.rseq=0 \
+    "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 "$2" "$root/usr/bin/$2" "${@:3}" 2>&1)
+}
 # check <이름> <LANG> <어떻게> <폴더> <바라는 글>
 check() {
   local out rc=0
-  out=$(cd "$root/usr/share" && env -i PATH=/usr/bin:/bin HOME=/root TMPDIR=/tmp LANG="$2" LANGUAGE=ko:en \
-    DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root/usr/bin/gettext-test" \
-    LD_PRELOAD="$root/usr/lib/libddnatv-hook.so" GLIBC_TUNABLES=glibc.pthread.rseq=0 \
-    "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 gettext-test "$root/usr/bin/gettext-test" "${@:3}" 2>&1) || rc=$?
+  out=$(guest "$2" gettext-test "${@:3}") || rc=$?
   if [ "$rc" = 0 ]; then echo "ok   $1"; else echo "FAIL $1: 종료 $rc"; printf '%s\n' "$out" | sed 's/^/     | /'; fail=1; fi
 }
 main=/usr/share/locale pack=/usr/share/locale-langpack K=ko_KR.UTF-8
@@ -38,6 +43,19 @@ check "dgettext (라이브러리)" $K dgettext $main "안녕"
 check "폴더를 정하지 않고 textdomain 만" $K unbound - "안녕"
 check "상대 경로" $K bind locale "안녕"
 check "번역을 쓰지 않는 로캘이면 원문" C bind $main hello
+check "폴더를 번갈아 바꿔도 메모리가 늘지 않음" $K switch $main "안녕"
+# gettext 명령(셸 스크립트의 글): 폴더를 정하지 않고 dcgettext 만 부른다. 진짜 명령(gettext-base)은 이 기계에 있을 때만 더 돌린다
+check "gettext 명령이 하는 대로" $K command - "안녕"
+tool() { # tool <이름> <바라는 글> [변수=값]
+  local got; got=$(langs+=("${@:3}"); guest $K gettext -d decktest hello) || true
+  if [ "$got" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: 받은 글 '$got', 바라는 글 '$2'"; fail=1; fi
+}
+if [ -x /usr/bin/gettext ]; then
+  cp /usr/bin/gettext "$root/usr/bin/"
+  mo /opt/mine/locale decktest hello "제 폴더"
+  tool "gettext 명령" "안녕"
+  tool "gettext 명령에 TEXTDOMAINDIR 을 주면 그 폴더" "제 폴더" TEXTDOMAINDIR=/opt/mine/locale
+else echo "건너뜀: 진짜 gettext 명령이 이 기계에 없음 (gettext-base)"; fi
 mo $pack decktest hello "언어팩"
 check "둘 다 있으면 준 폴더의 것" $K bind $main "안녕"
 rm "$root$main/ko/LC_MESSAGES/decktest.mo"
@@ -47,5 +65,12 @@ mo /opt/app/locale decktest hello "딴 폴더"
 check "딴 폴더" $K bind /opt/app/locale "딴 폴더"
 mo $pack libc "No such file or directory" "그런 파일이 없음"
 check "glibc 자신의 글 (strerror)" $K strerror - "그런 파일이 없음"
+# 폰 터미널의 환경: ko_KR.UTF-8 에서 ko 로 줄여 가며 찾는 길만 탄다
+langs=()
+check "LANGUAGE 없이: 언어팩" $K bind $main "언어팩"
+check "LANGUAGE 없이: textdomain 만" $K unbound - "언어팩"
+check "LANGUAGE 없이: strerror" $K strerror - "그런 파일이 없음"
+mo $main decktest hello "안녕"
+check "LANGUAGE 없이: 준 폴더" $K bind $main "안녕"
 if [ "$fail" != 0 ]; then echo "gettext-test: 실패" >&2; exit 1; fi
 echo "gettext-test: 모두 통과"

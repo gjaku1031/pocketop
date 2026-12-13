@@ -3,8 +3,10 @@
 //        gettext-test mo <파일> <원문> <번역>      번역 하나가 든 .mo 를 만든다 (msgfmt 가 없는 기계에서도 돌게)
 #include <libintl.h>
 #include <locale.h>
+#include <malloc.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int make_mo(const char *file, const char *id, const char *str) {
@@ -36,11 +38,27 @@ int main(int argc, char **argv) {
     } else if (!strcmp(how, "dgettext")) {   // 라이브러리의 길 (KI18n, GTK)
         bindtextdomain("decktest", dir);
         got = dgettext("decktest", "hello");
+    } else if (!strcmp(how, "switch")) {   // 폴더를 번갈아 바꾼다 (언어가 여럿인 KDE): 답은 늘 지금 폴더, 메모리는 늘지 않는다
+        const char *dirs[] = { "/opt/none/locale", dir };
+        char *first[2] = { bindtextdomain("decktest", dirs[0]), bindtextdomain("decktest", dirs[1]) };
+        size_t before = mallinfo2().uordblks;
+        for (int i = 0; i < 20000; i++) {
+            char *r = bindtextdomain("decktest", dirs[i % 2]), *asked = bindtextdomain("decktest", NULL);
+            if (!r || !asked || strcmp(r, dirs[i % 2]) || strcmp(asked, dirs[i % 2])) { printf("%d번째 답이 지금 폴더가 아님\n", i); return 1; }
+        }
+        size_t after = mallinfo2().uordblks;
+        if (after > before + 4096) { printf("번갈아 바꾸니 %zu 바이트가 늘었다\n", after - before); return 1; }
+        if (strcmp(first[0], dirs[0]) || strcmp(first[1], dirs[1])) { puts("처음에 받은 답이 바뀌었다"); return 1; }
+        got = dgettext("decktest", "hello");
     } else if (!strcmp(how, "unbound")) {   // 폴더를 주지 않으면 glibc 안에 박힌 /usr/share/locale
         char *r = bindtextdomain("decktest", NULL);
         if (!r || strcmp(r, "/usr/share/locale")) { printf("주지 않았을 때의 답이 다름: %s\n", r ? r : "NULL"); return 1; }
         textdomain("decktest");
         got = gettext("hello");
+    } else if (!strcmp(how, "command")) {   // gettext 명령이 하는 대로: TEXTDOMAINDIR 이 있을 때만 폴더를 정한다
+        const char *env = getenv("TEXTDOMAINDIR");
+        if (env && env[0]) bindtextdomain("decktest", env);
+        got = dcgettext("decktest", "hello", LC_MESSAGES);
     } else if (!strcmp(how, "strerror")) {   // glibc 자신의 글 (libc.mo)
         got = strerror(2);
     } else return 2;

@@ -5,7 +5,8 @@
 //   번역 파일이 깔려 있어도 모든 글이 영어다 (로캘과 gconv 는 LOCPATH·GCONV_PATH 로 이미 풀었는데 gettext 에는 그런 변수가 없다).
 // 어떻게: 번역 폴더를 정하는 함수(bindtextdomain)를 받아 게스트 폴더의 진짜 자리를 glibc 에 준다. 부른 쪽에는 준 이름 그대로 답한다.
 //   - 폴더를 정하지 않은 domain 은 glibc 안에 박힌 /usr/share/locale 을 쓴다: textdomain 이 부를 때 정해 준다.
-//     정하지도 textdomain 하지도 않고 dgettext 만 부르는 domain 은 남는다 (그런 프로그램은 찾지 못했다).
+//     정하지도 textdomain 하지도 않고 dgettext 만 부르는 domain 은 남는다. 셸 스크립트가 쓰는 gettext 명령이 그렇다:
+//     TEXTDOMAINDIR 이 있으면 그 폴더를 정하므로, 시작할 때 이 변수에 기본 폴더를 넣어 준다 (있으면 그대로).
 //   - glibc 자신의 글(strerror 등, domain "libc")은 시작할 때 정한다.
 //   - 우분투의 glibc 는 폴더에 .mo 가 없으면 /usr/share/locale-langpack 을 본다 (language-pack 이 거기 깐다: GTK, coreutils …).
 //     그 이름도 박혀 있으므로, 쓸 말의 .mo 가 거기에만 있으면 처음부터 그 폴더를 준다.
@@ -15,8 +16,9 @@
 #define DGT_DEFAULT "/usr/share/locale"
 #define DGT_LANGPACK "/usr/share/locale-langpack"
 
-// 부른 쪽이 준 폴더 이름: 물으면(dir == NULL) 이것으로 답한다. 답한 글은 부른 쪽이 들고 있으므로 놓아주지 않는다
-struct dgt_bound { struct dgt_bound *next; char *dir; char domain[]; };
+// 부른 쪽이 준 폴더 이름: 물으면(dir == NULL) 이것으로 답한다. 답한 글은 부른 쪽이 들고 있으므로 놓아주지 않는다.
+// 같은 domain 이 여럿이면 앞의 것이 지금 폴더다. 전에 준 폴더를 다시 주면 있던 것을 앞으로 옮긴다 (번갈아 바꿔도 늘지 않는다)
+struct dgt_bound { struct dgt_bound *next; char *dir; char domain[]; };   // dir 은 domain 바로 뒤에 있다
 static struct dgt_bound *g_dgt_bound = NULL;
 static pthread_mutex_t g_dgt_lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -33,27 +35,26 @@ static char *dgt_named(const char *domain) {
 
 // 준 이름을 적어 두고 그 사본을 준다. 자리가 없으면 NULL
 static char *dgt_name(const char *domain, const char *dir) {
-    struct dgt_bound *b = g_dgt_bound;
-    while (b && strcmp(b->domain, domain)) b = b->next;
-    if (b && !strcmp(b->dir, dir)) return b->dir;
-    char *copy = strdup(dir);
-    if (!copy) return NULL;
-    if (!b) {
-        size_t len = strlen(domain) + 1;
-        b = malloc(sizeof(*b) + len);
-        if (!b) { free(copy); return NULL; }
-        memcpy(b->domain, domain, len);
-        b->next = g_dgt_bound;
-        g_dgt_bound = b;
+    struct dgt_bound **at = &g_dgt_bound, *b;
+    while ((b = *at) && (strcmp(b->domain, domain) || strcmp(b->dir, dir))) at = &b->next;
+    if (b) {
+        *at = b->next;
+    } else {
+        size_t domain_size = strlen(domain) + 1, dir_size = strlen(dir) + 1;
+        b = malloc(sizeof(*b) + domain_size + dir_size);
+        if (!b) return NULL;
+        memcpy(b->domain, domain, domain_size);
+        b->dir = memcpy(b->domain + domain_size, dir, dir_size);
     }
-    b->dir = copy;
-    return copy;
+    b->next = g_dgt_bound;
+    g_dgt_bound = b;
+    return b->dir;
 }
 
 static int dgt_has(const char *host, const char *lang, size_t len, const char *domain) {
     char path[PATH_MAX];
     if (snprintf(path, sizeof(path), "%s/%.*s/LC_MESSAGES/%s.mo", host, (int)len, lang, domain) >= (int)sizeof(path)) return 0;
-    return syscall(__NR_faccessat, AT_FDCWD, path, R_OK) == 0;   // 이미 진짜 경로다
+    return syscall(__NR_faccessat, AT_FDCWD, path, R_OK) == 0;   // 진짜 경로라 훅의 syscall 을 다시 지나도 그대로다
 }
 
 // glibc 처럼 ko_KR.UTF-8 → ko_KR → ko 로 줄여 가며 본다
@@ -134,12 +135,13 @@ __attribute__((visibility("default"))) char *textdomain(const char *domain) {
     return real(domain);
 }
 
-// glibc 자신의 글. 번역이 없는 로캘이면 아무것도 하지 않는다 (모든 프로그램이 시작할 때 지난다)
+// glibc 자신의 글과 gettext 명령의 폴더. 번역이 없는 로캘이면 파일을 찾지 않는다 (모든 프로그램이 시작할 때 지난다)
 __attribute__((constructor)) static void dgt_libc(void) {
     char host[PATH_MAX], pack[PATH_MAX];
     int found, saved = errno;
     init_ddnatv_hook();
     if (g_ddnatv_root[0] != '\0') {
+        setenv("TEXTDOMAINDIR", DGT_DEFAULT, 0);
         const char *place = dgt_host("libc", DGT_DEFAULT, host, pack, &found);
         if (found && dgt_real()) dgt_real()("libc", place);
     }

@@ -301,6 +301,7 @@
 - 수치 (컨테이너, rc7 팩): 138 MB 를 더 받는다. 영어면 0.
   이미 깔린 데스크탑은 바꾸지 않는다.
 - 대처 2: 훅이 `bindtextdomain`·`textdomain` 을 받아 게스트 폴더의 진짜 자리를 glibc 에 준다 (`tools/hook-build/deck/gettext.c`). 우분투의 glibc 가 따로 보는 `/usr/share/locale-langpack`(GTK, coreutils 의 번역)도 맞춘다. 훅은 앱과 함께 바뀌므로 번역 파일이 이미 있는 우분투에는 앱 업데이트만으로 먹는다.
+  폴더를 정하지 않고 번역만 찾는 프로그램에는 이것이 닿지 않는다. 셸 스크립트가 쓰는 `gettext` 명령이 그렇다. 이 명령은 `TEXTDOMAINDIR` 이 있으면 폴더를 정하므로 훅이 시작할 때 이 변수에 `/usr/share/locale` 을 넣어 준다. 이 변수를 보지 않으면서 `dgettext` 만 부르는 프로그램은 영어로 남는다 (아직 만나지 못했다).
 
 <a id="f-30"></a>
 ### F-30. 우분투 파일을 Java 로 훑으면 앱이 통째로 죽는다
