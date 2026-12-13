@@ -100,8 +100,9 @@ For ssh or game streaming, the phone and your computer have to reach each other.
 
 ## Privacy
 
-Pocketop sends no usage statistics. Automatic crash reports are planned; they will be sent only if you agree.
+Pocketop sends no usage statistics. Automatic crash reports are off, and are sent only if you agree.
 
+- **Automatic crash reports:** if you turn them on, Pocketop sends the maintainer's server (through Cloudflare) where in the code the app crashed, details of the app and the device, and the app log from just before. Addresses and names are hidden on the phone before anything is sent. Reports are deleted after 30 days, and you can delete yours from the app before that. Turn this on or off any time in **Settings › Updates and about › Automatic crash reports**.
 - **What it connects to by itself:** GitHub, for updates, the extension list and parts of the desktop, and the package servers of Ubuntu and Mozilla (Firefox). They see your IP address, as with any download.
 - **Camera and microphone** turn on only while a program in Ubuntu uses them, and go only to that program.
 - **Claude usage chip:** if you install the "Top bar chips" extension and place that chip, Pocketop uses the Claude Code login in your Ubuntu to ask Anthropic how much of your limit is left. Without the chip it does not.
