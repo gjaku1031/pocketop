@@ -32,19 +32,19 @@ class MonitorProgramsTest {
         programs.open(GAME, "게임");
         programs.open(TERM, "터미널");
         assertEquals(List.of("start " + TERM, "start " + GAME), log);
-        assertEquals("tile:" + TERM, programs.mark());
+        assertEquals("tile-monitor:" + TERM, programs.mark());
         assertEquals("터미널", programs.label());
     }
 
     @Test void 창이_떴다는_소식은_그_프로그램의_것이다() {
         programs.open(TERM, "터미널");
         programs.open(GAME, "게임");
-        assertTrue(programs.shown("tile:" + TERM), "앞이 바뀐 뒤에 온 늦은 소식");
+        assertTrue(programs.shown("tile-monitor:" + TERM), "앞이 바뀐 뒤에 온 늦은 소식");
         assertFalse(programs.shown());
-        assertTrue(programs.shown("tile:" + GAME));
+        assertTrue(programs.shown("tile-monitor:" + GAME));
         assertTrue(programs.shown());
-        assertFalse(programs.shown("tile:" + GAME), "달라진 것이 없다");
-        assertFalse(programs.shown("tile:org.example.gone/x"));
+        assertFalse(programs.shown("tile-monitor:" + GAME), "달라진 것이 없다");
+        assertFalse(programs.shown("tile-monitor:org.example.gone/x"));
     }
 
     @Test void 끝나면_빠지고_늦은_끝은_새로_뜬_것을_건드리지_않는다() {

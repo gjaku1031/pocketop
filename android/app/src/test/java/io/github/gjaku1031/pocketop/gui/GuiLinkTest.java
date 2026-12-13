@@ -76,12 +76,12 @@ class GuiLinkTest {
     @Test
     void 확장의_모니터_앱과_데스크탑을_바라나는_Surface_보다_먼저_가고_다시_연결될_때도_보낸다() {
         link.desktopWanted(false);
-        link.front("tile:org.example.a/term");
+        link.front("tile-monitor:org.example.a/term");
         link.setSurface("S", 1920, 1080, 60, 60);
         FakeWire w = new FakeWire();
         link.connected(w);
-        assertEquals(List.of("audio auto", "front tile:org.example.a/term", "desktop 0 0", "surface S 1920x1080"), w.sent);
-        link.front("tile:org.example.a/term");
+        assertEquals(List.of("audio auto", "front tile-monitor:org.example.a/term", "desktop 0 0", "surface S 1920x1080"), w.sent);
+        link.front("tile-monitor:org.example.a/term");
         link.desktopWanted(false);
         assertEquals(4, w.sent.size(), "같은 값은 보내지 않는다");
         link.front("");

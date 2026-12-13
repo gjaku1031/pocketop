@@ -62,12 +62,12 @@ class ProgramAppTest {
     @Test void 띄우면_창이_뜰_때까지_안내가_덮고_뜨면_걷힌다() {
         apps.openProgram(TERM, "터미널");
         assertEquals(MonitorApp.PROGRAM, apps.app());
-        assertEquals("tile:" + TERM, front);
+        assertEquals("tile-monitor:" + TERM, front);
         assertTrue(apps.guiSurface());
         assertEquals(MonitorApps.Front.NOTICE, apps.front());
         assertEquals("터미널 띄우는 중", apps.shownNotice().title);
         log.clear();
-        apps.programShown("tile:" + TERM);
+        apps.programShown("tile-monitor:" + TERM);
         assertEquals(List.of("apply PROGRAM"), log);
         assertEquals(MonitorNotice.Kind.NONE, apps.shownNotice().kind);
         assertEquals(TERM, apps.program());
@@ -81,11 +81,11 @@ class ProgramAppTest {
         key(29, true);
         log.clear();
         apps.openProgram(GAME, "게임");
-        assertEquals("key 29 ↑ → tile:" + TERM, log.get(0));
+        assertEquals("key 29 ↑ → tile-monitor:" + TERM, log.get(0));
         key(30, true);
         log.clear();
         apps.open(MonitorApp.DESKTOP);
-        assertEquals("key 30 ↑ → tile:" + GAME, log.get(0));
+        assertEquals("key 30 ↑ → tile-monitor:" + GAME, log.get(0));
         assertEquals("", front);
     }
 
@@ -101,7 +101,7 @@ class ProgramAppTest {
             apps.switchNext();
             seen.add(apps.app() + " " + front);
         }
-        assertEquals(List.of("PROGRAM tile:" + TERM, "PROGRAM tile:" + GAME, "DESKTOP ", "PROGRAM tile:" + TERM), seen);
+        assertEquals(List.of("PROGRAM tile-monitor:" + TERM, "PROGRAM tile-monitor:" + GAME, "DESKTOP ", "PROGRAM tile-monitor:" + TERM), seen);
     }
 
     @Test void 끝나면_데스크탑으로_가고_뒤에서_끝난_것은_앞을_바꾸지_않는다() {
@@ -173,7 +173,7 @@ class ProgramAppTest {
         front = "";
         wanted = true;
         apps.attach(screen, desktop);
-        assertEquals("tile:" + TERM, front);
+        assertEquals("tile-monitor:" + TERM, front);
         assertFalse(wanted);
     }
 

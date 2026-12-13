@@ -593,6 +593,50 @@ class EngineTest(EngineBase):
         engine("uninstall", "t-service", "--purge", check=0)
         self.same()
 
+    def test_run_what_the_user_presses(self):
+        """타일·위젯·설정의 명령은 허락받은 때의 기록에서 나온다: 깔린 뒤 설치 폴더의 manifest 를 고쳐도 바뀌지 않는다 (규격 3.5·3.6·3.8)"""
+        seen = "/tmp/pkt-action"
+        label = {"en": "x", "ko": "x"}
+        b = bundle("t-action", cmds=["pkt-action"], tiles=[
+            {"id": "note", "icon": "nf:f249", "label": label, "action": {"guest": ["pkt-action", "note"]}},
+            {"id": "top", "icon": "nf:f249", "label": label, "action": {"terminal": ["pkt-action", "top"]}},
+            {"id": "view", "icon": "nf:f249", "label": label, "action": {"monitor": {"cmd": ["pkt-action", "view"], "desktop": ["pkt-action", "window"]}}},
+            {"id": "gone", "icon": "nf:f249", "label": label, "action": {"terminal": ["pkt-no-such"]}}],
+            widgets=[{"id": "disk", "type": "value", "label": label, "source": {"cmd": ["true"]}, "every": 60, "tap": {"guest": ["pkt-action", "tap"]}}],
+            settings=[{"id": "size", "type": "number", "label": label, "min": 1, "max": 9, "default": 2, "apply": ["pkt-action", "apply"]},
+                      {"id": "clear", "type": "action", "label": label, "run": ["pkt-action", "run"]}])
+        with open(b + "/bin/pkt-action", "w") as f:
+            f.write("#!/bin/sh\n{ echo \"arg=$1\"; echo \"sid=$(ps -o sid= -p $$ 2>/dev/null || cut -d' ' -f6 /proc/$$/stat)\"; env; } > %s\necho to-the-screen\n" % seen)
+        engine("install", b, check=0)
+
+        def press(*args, **more):
+            p = subprocess.run([sys.executable, ENGINE, "run", "t-action", *args], env=dict(os.environ, HOME=HOME, **more), capture_output=True, text=True, timeout=20)
+            got = dict(x.split("=", 1) for x in read(seen).splitlines() if "=" in x) if os.path.exists(seen) else {}
+            if got:
+                os.unlink(seen)
+            return p, got
+
+        with open("/opt/pocketop/ext/t-action/1.0.0/extension.json", "w") as f:
+            f.write("{}")
+        for args, arg in ((("tile", "note", "guest"), "note"), (("tile", "top", "terminal"), "top"), (("tile", "view", "monitor"), "view"),
+                          (("tile", "view", "desktop"), "window"), (("widget", "disk", "guest"), "tap"), (("setting", "clear", "run"), "run")):
+            p, got = press(*args, TERM="xterm-256color")
+            self.assertEqual((0, arg, "%s-%s:t-action/%s" % (args[0], args[2], args[1])), (p.returncode, got["arg"], got["POCKETOP_RUN"]))
+            self.assertNotIn("POCKETOP_SETTING", got)
+            mine = args[2] == "terminal"   # 폰 터미널의 화면과 세션을 그대로 쓴다. 나머지는 로그로, 새 세션에서
+            self.assertEqual("to-the-screen\n" if mine else "", p.stdout)
+            self.assertEqual(mine, got["sid"].strip() == str(os.getsid(0)))
+        self.assertIn("to-the-screen", read(HOME + "/.local/state/pocketop/ext/t-action/log/tile-note.log"))
+
+        p, got = press("setting", "size", "apply", POCKETOP_VALUE="7")
+        self.assertEqual(("size", "7", "apply"), tuple(got[k] for k in ("POCKETOP_SETTING", "POCKETOP_VALUE", "arg")))
+        p, got = press("tile", "gone", "terminal")
+        self.assertEqual((127, True), (p.returncode, "pkt-no-such" in p.stderr))
+        for wrong in (("tile", "note"), ("tile", "note", "terminal"), ("tile", "none", "guest"), ("setting", "size", "run"), ("service", "note", "guest")):
+            self.assertEqual(2, press(*wrong)[0].returncode, wrong)
+        engine("uninstall", "t-action", "--purge", check=0)
+        self.same()
+
     def test_interrupted_uninstall_keeps_its_report(self):
         asked = HOME + "/.config/pkt-asked2"
         with open(asked, "w") as f:

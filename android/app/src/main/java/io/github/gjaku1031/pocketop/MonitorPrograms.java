@@ -31,6 +31,9 @@ final class MonitorPrograms {
         Program(String label, long since) { this.label = label; this.since = since; }
     }
 
+    /** 실행 표시의 앞부분. 같은 타일이 데스크탑에 띄운 창(tile-desktop)과 갈린다 */
+    private static final String MARK = "tile-monitor:";
+
     private final Port port;
     private final LongSupplier clock;
     private final Map<String, Program> live = new LinkedHashMap<>();
@@ -67,7 +70,7 @@ final class MonitorPrograms {
     /** 앞인 프로그램의 실행 표시 (ext_engine.py 의 POCKETOP_RUN). 없으면 빈 글 */
     String mark() { return front == null ? "" : mark(front); }
 
-    static String mark(String key) { return "tile:" + key; }
+    static String mark(String key) { return MARK + key; }
 
     /** 앞인 프로그램의 이름 (안내에). 없으면 빈 글 */
     String label() { Program p = live.get(front); return p == null ? "" : p.label; }
@@ -77,7 +80,7 @@ final class MonitorPrograms {
 
     /** 컴포지터가 그 실행 표시의 창이 떴다고 알렸다. 달라졌으면 true */
     boolean shown(String mark) {
-        Program p = live.get(mark.startsWith("tile:") ? mark.substring(5) : mark);
+        Program p = live.get(mark.startsWith(MARK) ? mark.substring(MARK.length()) : mark);
         if (p == null || p.shown) return false;
         return p.shown = true;
     }

@@ -14,6 +14,7 @@
   ext_engine.py plan-uninstall <id>          지우기 전에 사람에게 물을 것 (기대는 확장, 바뀐 파일, 데이터)과 같이 지워질 것
   ext_engine.py uninstall <id> [--purge] [--changed restore|keep] [--with-dependents]    규격 5.3 의 3~8
   ext_engine.py run <id> <service|startup> <이름>    그 확장의 프로그램을 규격 4.2 의 환경으로 띄운다: 이 프로세스가 그 프로그램이 된다 (exec).
+  ext_engine.py run <id> <tile|widget|setting> <이름> <꼴>   누르거나 값을 바꾸면 도는 명령. 꼴은 guest·terminal·monitor·desktop, 설정은 apply·run.
                                              앱이 부르고, 앱이 지켜보고 내린다 (3.9). 잠그지 않는다
   ext_engine.py recover                      끊긴 설치·업데이트는 되돌리고 끊긴 제거는 끝낸다 (앱이 우분투를 쓰기 전에)
   ext_engine.py list                         깔린 확장의 기록
@@ -731,7 +732,7 @@ class Engine:
     # 스크립트
     def env(self, rec, action, **more):
         keep = ("HOME", "LANG", "POCKETOP_APP_VERSION", "POCKETOP_UBUNTU", "POCKETOP_DESKTOP_UP", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR",
-                "DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE")
+                "DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE", "PULSE_SERVER", "TERM", "COLORTERM")
         env = {k: os.environ[k] for k in keep if k in os.environ}
         env.setdefault("HOME", HOME)
         env.setdefault("POCKETOP_DESKTOP_UP", "0")
@@ -966,7 +967,7 @@ class Engine:
                    # 앱이 읽는 것: 의존 풀기(규격 3.4), 출처(3.1), 자동 실행(3.9)
                    depends=list(m.get("depends") or []), conflicts=list(m.get("conflicts") or []), auto=bool((old or opts).get("auto")),
                    origin=opts.get("origin"), digest=opts.get("digest"), ubuntu=(m.get("needs") or {}).get("ubuntu", "base"),
-                   services=list(m.get("services") or []), startup=list(m.get("startup") or []), notes=[])
+                   services=list(m.get("services") or []), startup=list(m.get("startup") or []), actions=actions(m), notes=[])
         if old:
             rec.update(old=old, slot=beside("%s+%s" % (ext_id, m["version"]), old.get("slot")))
         try:
@@ -2053,35 +2054,68 @@ class Engine:
                     undeclaredFiles=sorted(p for p, f in rec["files"].items() if f["mode"] == "undeclared"), notes=self.notes)
 
 
-def launch(ext_id, kind, name):
+def actions(m):
+    """누르거나 값을 바꾸면 도는 명령 (규격 3.5·3.6·3.8): 종류 → 이름 → 꼴 → argv. 사람이 허락한 것이 이것이다: 나중에 설치 폴더의 manifest 를
+    고쳐도 도는 명령은 바뀌지 않는다"""
+    got = {"tile": {}, "widget": {}, "setting": {}}
+    for kind, items, key in (("tile", "tiles", "action"), ("widget", "widgets", "tap")):
+        for x in m.get(items) or []:
+            act = x.get(key) or {}
+            argvs = {how: act[how] for how in ("guest", "terminal") if how in act}
+            argvs.update({how: act["monitor"][k] for how, k in (("monitor", "cmd"), ("desktop", "desktop")) if k in act.get("monitor", {})})
+            if argvs:
+                got[kind][x["id"]] = argvs
+    for x in m.get("settings") or []:
+        argvs = {how: x[how] for how in ("apply", "run") if how in x}
+        if argvs:
+            got["setting"][x["id"]] = argvs
+    return got
+
+
+def launch(ext_id, kind, name, how=None):
     """확장의 프로그램 하나를 그 환경으로 (규격 3.9, 4.2). 이 프로세스가 그 프로그램이 된다: 앱이 쥔 프로세스가 곧 그것이라 끝난 코드를 그대로 안다.
-    스스로 새 세션이 되고 POCKETOP_RUN 을 물려준다: 앱이 내릴 때 그것이 낳은 것까지 이 표시로 찾는다"""
+    스스로 새 세션이 되고 POCKETOP_RUN 을 물려준다: 앱이 내릴 때 그것이 낳은 것까지 이 표시로 찾는다.
+    terminal 은 폰 터미널이 준 화면과 세션을 그대로 쓴다: 까닭도 로그가 아니라 그 화면에 적는다"""
     eng = Engine()
     rec = eng.records().get(ext_id)
     if not rec or rec["state"] != "installed":
         raise Reject("not-installed")
-    item = [x for x in rec.get({"service": "services", "startup": "startup"}.get(kind, ""), []) if x["id"] == name]
-    if not item:
+    if how:
+        argv = rec.get("actions", {}).get(kind, {}).get(name, {}).get(how)
+    else:
+        argv = next((x["cmd"] for x in rec.get({"service": "services", "startup": "startup"}.get(kind, ""), []) if x["id"] == name), None)
+    if not argv:
         raise Reject("usage")
-    env = eng.env(rec, None, POCKETOP_RUN="%s:%s/%s" % (kind, ext_id, name))
+    env = eng.env(rec, None, POCKETOP_RUN="%s:%s/%s" % ("%s-%s" % (kind, how) if how else kind, ext_id, name))
+    if how == "apply":
+        env.update(POCKETOP_SETTING=name, POCKETOP_VALUE=os.environ.get("POCKETOP_VALUE", ""))
     for d in (env["POCKETOP_EXT_CONFIG"], env["POCKETOP_EXT_STATE"] + "/log"):
         os.makedirs(d, exist_ok=True)
+    program = shutil.which(argv[0], path=env["PATH"])   # 이 프로세스의 PATH 가 아니라 확장의 것에서
+    missing = t("명령을 찾지 못함: %s\n", "command not found: %s\n") % argv[0]
+    os.chdir(rec["dir"])
+    if how == "terminal":
+        if not program:
+            sys.stderr.write(missing)
+            return 127
+        become(program, argv, env)
     path = os.path.join(env["POCKETOP_EXT_STATE"], "log", "%s-%s.log" % (kind, name))
     if os.path.exists(path) and os.path.getsize(path) > LOG_MAX:
         os.replace(path, path + ".old")
     log = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_CLOEXEC, 0o644)
     os.write(log, ("== %s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), rec["version"])).encode())
-    os.chdir(rec["dir"])
-    argv = item[0]["cmd"]
-    program = shutil.which(argv[0], path=env["PATH"])   # 이 프로세스의 PATH 가 아니라 확장의 것에서
     if not program:
-        os.write(log, (t("명령을 찾지 못함: %s\n", "command not found: %s\n") % argv[0]).encode())
+        os.write(log, missing.encode())
         return 127
     if os.getpid() != os.getsid(0):
         os.setsid()
     null = os.open(os.devnull, os.O_RDONLY)
     for fd, to in ((null, 0), (log, 1), (log, 2)):
         os.dup2(fd, to)
+    become(program, argv, env)
+
+
+def become(program, argv, env):
     # exec 는 막힘과 무시를 그대로 물려준다: 막힌 SIGTERM 이면 앱이 내릴 수 없고, 파이썬이 무시로 바꿔 둔 SIGPIPE 면 파이프가 끊겨도 끝나지 않는다
     for sig in (signal.SIGPIPE, signal.SIGXFSZ):
         signal.signal(sig, signal.SIG_DFL)
@@ -2123,7 +2157,7 @@ def main(argv):
     cmd, args = argv[0], argv[1:]
     if cmd == "run":   # 잠그지 않는다: 서비스는 다른 확장을 까는 동안에도 돈다
         try:
-            return launch(*args) if len(args) == 3 else 2
+            return launch(*args) if len(args) == (4 if args[1:2] and args[1] in ("tile", "widget", "setting") else 3) else 2
         except Reject as e:
             print(json.dumps(dict(ok=False, error=dict(code=e.code, **e.args_))))
             return 2
