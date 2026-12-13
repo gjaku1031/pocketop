@@ -951,6 +951,8 @@
     <!-- 설정 화면 (#15) -->
     <string name="home_settings">설정</string>
     <string name="home_extension_failed">실행하지 못했어요</string>
+    <string name="settings_extension_from">확장 · %1$s</string>
+    <string name="settings_extension_failed">값은 저장했지만 확장 %1$s 이(가) “%2$s” 을(를) 적용하지 못했어요</string>
     <string name="home_extension_from">확장 %1$s 의 타일이에요</string>
     <string name="settings_group_look">모양</string>
     <string name="settings_group_input">키보드와 마우스</string>

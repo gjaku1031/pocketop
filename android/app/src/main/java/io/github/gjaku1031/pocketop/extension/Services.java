@@ -100,8 +100,9 @@ public final class Services {
     private volatile String described = "";
 
     /**
-     * @param settled 깔린 것이 달라졌을 수 있다 ({@link Declared#refresh}). 서비스 스레드에서 부른다. 내려 둔 것이 있는 동안, 곧 깔거나 지우거나
-     *                우분투를 갈아 끼우는 도중에는 부르지 않고 끝난 뒤에 한 번 부른다
+     * @param settled 깔린 것이 달라졌을 수 있다 ({@link Declared#refresh}, {@link ExtensionSettings#settled}). 서비스 스레드에서, 새 프로그램을
+     *                띄우기 앞에 부른다: 프로그램이 뜨자마자 제 설정값을 읽는다. 내려 둔 것이 있는 동안, 곧 깔거나 지우거나 우분투를 갈아
+     *                끼우는 도중에는 부르지 않고 끝난 뒤에 한 번 부른다
      */
     public Services(Port port, Runnable settled) {
         this.port = port;
@@ -200,6 +201,7 @@ public final class Services {
         stop(runs.values().stream().filter(r -> !r.program.equals(want.get(r.key))).collect(Collectors.toList()));
         // 지워진 확장의 것만 잊는다 (기록이 없다). 설치 폴더만 없는 것은 되돌리는 중일 수 있다
         started.entrySet().removeIf(s -> !on || s.getValue() && !desktop || !records.containsKey(s.getKey().ext()));
+        if (on && allHeld == 0 && held.isEmpty()) settled.run();
         want.forEach((key, p) -> {
             if (runs.containsKey(key) || p.kind() == Records.Program.Kind.STARTUP && started.put(key, p.desktop()) != null) return;
             Run r = new Run(key, p);
@@ -207,7 +209,6 @@ public final class Services {
             launch(r);
         });
         tell();
-        if (on && allHeld == 0 && held.isEmpty()) settled.run();
     }
 
     // ================= 띄우고 지켜보기 =================

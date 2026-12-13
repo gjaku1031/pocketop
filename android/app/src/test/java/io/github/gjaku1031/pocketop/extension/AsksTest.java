@@ -36,6 +36,12 @@ class AsksTest {
         @Override public void block(String id) { blocked.add(id); }
         @Override public void toast(String text) { toasts.add(text); }
         @Override public boolean share(String title, String text) { shared.add(title + "|" + text); return shares; }
+        final Map<String, String> settings = new HashMap<>(Map.of("example.a/size", "3", "example.b/size", "7"));
+        @Override public String setting(String ext, String id) { return settings.get(ext + "/" + id); }
+        @Override public boolean set(String ext, String id, String value) throws java.io.IOException {
+            if (value.equals("disk full")) throw new java.io.IOException("시험");
+            return settings.containsKey(ext + "/" + id) && value.matches("[0-9]") && settings.put(ext + "/" + id, value) != null;
+        }
     }
 
     private static final List<String> A = List.of("example.a");
@@ -139,7 +145,7 @@ class AsksTest {
         assertTrue(w.request().body().startsWith("What you enter is given to the extension ⁨Alpha⁩"), w.request().body());
         assertFalse(notices.act(w.id()), "모니터에서는 넣지 못한다");
         assertTrue(notices.enter(w.id(), "hunter22".toCharArray()));
-        assertEquals("hunter22", new String(r.get().secret()));
+        assertEquals("hunter22", new String(r.get().out()));
         assertFalse((r.get() + " " + notices.past()).contains("hunter22"));
         assertFalse(notices.past().toString().contains("Passphrase"), "확장이 쓴 글도");
     }
@@ -166,13 +172,34 @@ class AsksTest {
     }
 
     @Test void 모르는_명령과_틀린_값() throws Exception {
-        for (String what : List.of("get", "set", "refresh", "approve", "")) assertEquals(Asks.UNKNOWN, code(A, json("do", what)), what);
+        for (String what : List.of("refresh", "approve", "")) assertEquals(Asks.UNKNOWN, code(A, json("do", what)), what);
         for (String bad : List.of("", "[]", "{", json("do", "confirm"), json("do", "confirm", "title", "  "), json("do", "confirm", "title", "​"),
                 json("do", "confirm", "title", "a\nb"), json("do", "confirm", "title", 3), json("do", "confirm", "title", "x".repeat(Asks.TITLE + 1)),
                 json("do", "confirm", "title", "a", "body", "x".repeat(Asks.TEXT + 1)), json("do", "notify"), json("do", "share", "text", "x".repeat(Asks.SHARED + 1)),
                 json("do", "confirm", "title", "a", "timeout", 4), json("do", "confirm", "title", "a", "timeout", 601)))
             assertEquals(Asks.BAD, code(A, bad), bad);
         assertTrue(notices.waiting().isEmpty());
+    }
+
+    // ================= 설정값 =================
+    @Test void 제_설정값만_읽고_바꾼다() throws Exception {
+        Asks.Reply r = asks.answer(List.of("example.a", "example.b"), json("do", "get", "setting", "size"));
+        assertEquals(Asks.DONE, r.code());
+        assertEquals("3", new String(r.out()), "가까운 쪽의 것");
+        assertEquals(Asks.DONE, code(A, json("do", "set", "setting", "size", "value", "5")));
+        assertEquals(Map.of("example.a/size", "5", "example.b/size", "7"), phone.settings);
+        for (String bad : List.of(json("do", "get", "setting", "none"), json("do", "get"), json("do", "set", "setting", "size", "value", "55"), json("do", "set", "setting", "size")))
+            assertEquals(Asks.BAD, code(A, bad), bad);
+        assertEquals(Asks.FAILED, code(A, json("do", "set", "setting", "size", "value", "disk full")));
+        assertEquals(Asks.REFUSED, code(List.of("example.gone"), json("do", "get", "setting", "size")));
+    }
+
+    @Test void 요청을_막아도_설정값은_쓴다() throws Exception {
+        phone.on = false;
+        phone.blocked.add("example.a");
+        assertEquals(Asks.DONE, code(A, json("do", "get", "setting", "size")));
+        assertEquals(Asks.DONE, code(A, json("do", "set", "setting", "size", "value", "4")));
+        assertEquals(Asks.REFUSED, code(A, json("do", "notify", "text", "x")));
     }
 
     // ================= 받지 않기 =================

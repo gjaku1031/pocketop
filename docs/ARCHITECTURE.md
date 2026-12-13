@@ -225,6 +225,11 @@ DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets
 - 우분투의 파일을 통째로 다루는 일을 새로 만들면 `holdAll` 로 감싼다. 서비스는 화면이 없어도 돌아서 `GuestUsers` 로는 내려가지 않는다.
 - 띄우는 것은 엔진의 `run` 이고(`AndroidServicesPort`), 내릴 프로세스는 환경의 `POCKETOP_RUN` 으로 찾는다(`MarkedProcesses`).
 
+**확장의 타일과 설정** (`extension/Actions`·`ExtensionSettings`, 규격 3.5·3.8, [ADR-0050](adr/0050-extension-actions-and-settings.md)): 사람이 누르거나 값을 바꾸면 도는 것.
+- 누름은 `ExtensionRun` 하나로 온다. 홈 타일과 위젯은 `ExtensionPresses`, 설정 줄은 `ExtensionSettingPresses` 가 `Actions` 에 넘긴다.
+- 설정값은 화면도 `pocketop-ext get·set` 도 `ExtensionSettings` 를 지난다. 줄은 `SettingsExtensions` 가 만들어 설정 화면과 마켓의 확장 화면에 같이 쓴다.
+- 미룬 `apply` 는 `Services` 가 프로그램을 띄우기 바로 앞에서 부르는 `ExtensionSettings.settled` 가 돌린다.
+
 **확장 목록** (`catalog/`, [규격](extension-spec.md) 2장, [ADR-0042](adr/0042-extension-index-signed-branch.md)): 마켓이 보일 공식·커뮤니티 목록을 받아 확인하고, 항목의 저장소를 받는 길을 준다. 게스트에는 아무것도 하지 않는다.
 
 ```

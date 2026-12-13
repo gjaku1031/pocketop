@@ -76,7 +76,7 @@ def main():
     except (OSError, ValueError) as e:
         say(t("Pocketop 에 닿지 못함 (%s)", "can’t reach Pocketop (%s)") % e)
         return LOST
-    if code == 0 and request["do"] == "secret":
+    if code == 0 and request["do"] in ("secret", "get"):
         sys.stdout.buffer.write(value + b"\n")
         sys.stdout.buffer.flush()
     elif code == 3:
@@ -85,7 +85,8 @@ def main():
     elif code == 4:
         say(t("이 판의 Pocketop 에 없는 명령", "this version of Pocketop doesn’t have this command"))
     elif code == BAD:
-        say(t("잘못된 값: 글이 비었거나 너무 길거나, --timeout 이 5~600 밖", "bad value: empty or too long text, or --timeout outside 5–600"))
+        say(t("잘못된 값: 글이 비었거나 너무 길거나, --timeout 이 5~600 밖이거나, 없는 설정이거나, 그 설정이 받지 않는 값",
+              "bad value: empty or too long text, --timeout outside 5–600, an unknown setting, or a value the setting doesn’t accept"))
     return code
 
 

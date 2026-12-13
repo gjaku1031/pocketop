@@ -30,7 +30,7 @@ class ExtensionSettingTest {
                 Map.of("id", "height", "type", "number", "label", Map.of("en", "Height"), "default", 30L, "min", 20L, "max", 45L, "step", 10L),
                 Map.of("id", "prefix", "type", "text", "label", Map.of("en", "Prefix"), "default", "", "maxLength", 5L),
                 Map.of("id", "now", "type", "action", "label", Map.of("en", "Now"), "run", List.of("now")),
-                Map.of("id", "card", "type", "builtin", "builtin", "tailscale-guide")));
+                Map.of("id", "card", "type", "builtin", "builtin", "game-streaming")));
         return settings(json);
     }
 

@@ -9,19 +9,22 @@ import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.function.Consumer;
 
 /** {@link Asks} 의 폰 쪽 */
 public final class AndroidAskPort implements Asks.Port {
     private final Context app;
     private final Consumer<String> toast, blocked;
+    private final ExtensionSettings settings;
 
     /**
      * @param toast   폰 머리줄의 잠깐 알림
      * @param blocked 이 확장의 요청을 받지 않기로 저장한다
      */
-    public AndroidAskPort(Context app, Consumer<String> toast, Consumer<String> blocked) {
+    public AndroidAskPort(Context app, ExtensionSettings settings, Consumer<String> toast, Consumer<String> blocked) {
         this.app = app.getApplicationContext();
+        this.settings = settings;
         this.toast = toast;
         this.blocked = blocked;
     }
@@ -31,6 +34,9 @@ public final class AndroidAskPort implements Asks.Port {
     @Override public boolean blocked(String id) { return DeckSettings.extensionsBlocked(app).contains(id); }
     @Override public void block(String id) { blocked.accept(id); }
     @Override public void toast(String text) { toast.accept(text); }
+
+    @Override public String setting(String ext, String id) { return settings.get(ext, id); }
+    @Override public boolean set(String ext, String id, String value) throws IOException { return settings.set(ext, id, value); }
 
     @Override public boolean share(String title, String text) {
         Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);

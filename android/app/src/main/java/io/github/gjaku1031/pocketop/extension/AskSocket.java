@@ -56,9 +56,9 @@ public final class AskSocket {
         Log.i(TAG, who + " 의 부탁 → " + r.code());
         OutputStream out = s.getOutputStream();
         out.write((r.code() + "\n").getBytes(StandardCharsets.US_ASCII));
-        if (r.secret() != null) {
-            ByteBuffer b = StandardCharsets.UTF_8.encode(CharBuffer.wrap(r.secret()));
-            Arrays.fill(r.secret(), '\0');
+        if (r.out() != null) {
+            ByteBuffer b = StandardCharsets.UTF_8.encode(CharBuffer.wrap(r.out()));
+            Arrays.fill(r.out(), '\0');
             try { out.write(b.array(), 0, b.limit()); } finally { Arrays.fill(b.array(), (byte) 0); }
         }
         out.flush();

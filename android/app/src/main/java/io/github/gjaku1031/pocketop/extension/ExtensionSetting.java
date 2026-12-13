@@ -70,6 +70,9 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
         return valid(v) ? v : null;
     }
 
+    /** 사람이 친 글을 값으로 받을 수 있나 */
+    public boolean accepts(String text) { return parse(text) != null; }
+
     /** 이 항목에 저장할 수 있는 값인가. 파일의 값은 확장이 고쳤을 수 있고, 업데이트로 항목의 범위가 달라졌을 수도 있다 */
     boolean valid(Object v) {
         return switch (type) {

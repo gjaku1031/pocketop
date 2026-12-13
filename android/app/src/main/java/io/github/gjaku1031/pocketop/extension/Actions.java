@@ -46,16 +46,9 @@ public final class Actions {
         void post(long delay, Runnable r);
     }
 
-    /** 설정 항목 하나의 apply. 도는 동안 값이 또 바뀌면 끝난 뒤에 마지막 값으로 한 번만 더 돈다 */
-    private static final class Applying {
-        String next;
-        Runnable failed;
-    }
-
     private final Port port;
     /** 컴포지터를 기다리는 모니터 앱과 그것을 띄워 달라고 한 쪽. 기다리는 사이에 내리면 띄우지 않는다 */
     private final Map<ExtensionRun, IntConsumer> waiting = new HashMap<>();
-    private final Map<ExtensionRun, Applying> applying = new HashMap<>();
 
     Actions(Port port) { this.port = port; }
 
@@ -137,37 +130,14 @@ public final class Actions {
     }
 
     // ================= 설정값 (규격 3.8) =================
-    /**
-     * 값이 바뀌었으니 apply 를 돌린다. 지금 띄울 수 없는 때인지는 부르는 쪽이 먼저 본다 (그때는 미룬다)
-     *
-     * @param failed 30초 안에 0 으로 끝나지 않았다
-     */
-    void apply(ExtensionRun run, String value, Runnable failed) {
-        port.post(0, () -> {
-            Applying now = applying.get(run);
-            if (now == null) {
-                now = new Applying();
-                applying.put(run, now);
-                now.failed = failed;
-                apply(run, now, value);
-            } else {
-                now.next = value;
-                now.failed = failed;
-            }
-        });
-    }
-
-    private void apply(ExtensionRun run, Applying now, String value) {
+    /** 바뀐 값을 준다. 끝나면 끝 코드, 띄우지 못했으면 {@link #NEVER}. 30초를 넘기면 내린다. 겹치지 않게 부르는 것은 {@link ExtensionSettings} 의 몫이다 */
+    void apply(ExtensionRun run, String value, IntConsumer ended) {
         boolean[] done = {false};
-        start(run, port.desktopUp() ? Screen.DESKTOP : Screen.NONE, Map.of("POCKETOP_VALUE", value), code -> {
+        port.post(0, () -> start(run, port.desktopUp() ? Screen.DESKTOP : Screen.NONE, Map.of("POCKETOP_VALUE", value), code -> {
             done[0] = true;
             Log.i(TAG, "끝남: " + run.mark() + " 코드 " + code);
-            String next = now.next;
-            now.next = null;
-            if (next != null) { apply(run, now, next); return; }
-            applying.remove(run);
-            if (code != 0) now.failed.run();
-        });
+            ended.accept(code);
+        }));
         port.post(APPLY_MS, () -> {
             if (done[0]) return;
             Log.w(TAG, run.mark() + " 이(가) " + APPLY_MS / 1000 + "초 안에 끝나지 않아 내림");

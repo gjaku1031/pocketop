@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.extension;
 
+import android.util.Log;
+
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.notice.DeckRequest;
 import io.github.gjaku1031.pocketop.notice.Notices;
@@ -9,12 +11,13 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
- * 확장의 부탁 (게스트 명령 {@code pocketop-ext}, 규격 4.3, ADR-0048): 예·아니오, 비밀값, 공유 시트, 알림.
+ * 확장의 부탁 (게스트 명령 {@code pocketop-ext}, 규격 4.3, ADR-0048): 예·아니오, 비밀값, 공유 시트, 알림, 제 설정값.
  * <ul>
  * <li>누가 부르는지는 부르는 쪽의 말이 아니라 프로세스의 조상에서 온다 ({@link io.github.gjaku1031.pocketop.guest.GuestCaller}).
  *     깔린 확장이 아니면 받지 않는다.</li>
@@ -37,13 +40,17 @@ public final class Asks {
         void toast(String text);
         /** 폰의 공유 시트. 열지 못했으면 false */
         boolean share(String title, String text);
+        /** {@link ExtensionSettings#get} */
+        String setting(String ext, String id);
+        /** {@link ExtensionSettings#set} */
+        boolean set(String ext, String id, String value) throws IOException;
     }
 
     /** 끝 코드 (규격 4.3 의 표). 5(앱에 닿지 못함)는 게스트의 명령이 낸다 */
     static final int DONE = 0, NO = 1, EXPIRED = 2, REFUSED = 3, UNKNOWN = 4, FAILED = 5, BAD = 6;
 
-    /** secret 은 값을 받았을 때만. 받은 쪽이 쓰고 지운다 */
-    record Reply(int code, char[] secret) {
+    /** out 은 부른 쪽의 표준 출력에 낼 글 (비밀값, 설정값). 없으면 null. 받은 쪽이 쓰고 지운다 */
+    record Reply(int code, char[] out) {
         Reply(int code) { this(code, null); }
         @Override public String toString() { return "Reply[" + code + "]"; }
     }
@@ -72,9 +79,11 @@ public final class Asks {
      * @param callers 부른 프로그램을 띄운 확장들, 가까운 것부터
      */
     Reply answer(List<String> callers, String request) throws InterruptedException {
-        if (callers.isEmpty() || !port.on()) return new Reply(REFUSED);
-        String id = callers.get(0), given = port.name(id);
+        String id = callers.isEmpty() ? null : callers.get(0), given = id == null ? null : port.name(id);
         if (given == null) return new Reply(REFUSED);
+        Reply value = value(id, request);
+        if (value != null) return value;
+        if (!port.on()) return new Reply(REFUSED);
         for (String c : callers) if (port.blocked(c)) return new Reply(REFUSED);
         String name = shown(id, given);
         try {
@@ -108,6 +117,23 @@ public final class Asks {
             }
         } catch (JSONException | BadRequest e) {
             return new Reply(BAD);   // 까닭에 확장의 글이 들 수 있어 로그에 적지 않는다
+        }
+    }
+
+    /** 제 설정값 읽기와 쓰기. 아니면 null. 사람에게 가는 것이 없으므로 요청을 막아 두었어도 된다: 알림이 싫어 막은 확장이 고장 나지 않는다 */
+    private Reply value(String ext, String request) {
+        try {
+            JSONObject o = new JSONObject(request);
+            String what = o.optString("do");
+            if (!what.equals("get") && !what.equals("set")) return null;
+            if (what.equals("set")) return new Reply(port.set(ext, o.getString("setting"), o.getString("value")) ? DONE : BAD);
+            String value = port.setting(ext, o.getString("setting"));
+            return value == null ? new Reply(BAD) : new Reply(DONE, value.toCharArray());
+        } catch (JSONException e) {
+            return new Reply(BAD);
+        } catch (IOException e) {
+            Log.w("DeckExtension", Installed.word(ext) + " 의 설정값을 적지 못함", e);
+            return new Reply(FAILED);
         }
     }
 

@@ -93,7 +93,10 @@ public class DeckApp extends Application {
 
     /** 확장의 저절로 도는 프로그램 (#36). 아무 스레드에서 */
     public synchronized io.github.gjaku1031.pocketop.extension.Services services() {
-        if (services == null) services = new io.github.gjaku1031.pocketop.extension.Services(new io.github.gjaku1031.pocketop.extension.AndroidServicesPort(this), declared()::refresh);
+        if (services == null) services = new io.github.gjaku1031.pocketop.extension.Services(new io.github.gjaku1031.pocketop.extension.AndroidServicesPort(this), () -> {
+            declared().refresh();
+            extensionSettings().settled();
+        });
         return services;
     }
 
@@ -163,6 +166,20 @@ public class DeckApp extends Application {
         return actions;
     }
 
+    private io.github.gjaku1031.pocketop.extension.ExtensionSettings extensionSettings;
+
+    /** 확장이 설정 화면에 더한 항목과 값 (#40). 아무 스레드에서 */
+    public synchronized io.github.gjaku1031.pocketop.extension.ExtensionSettings extensionSettings() {
+        if (extensionSettings == null) extensionSettings = io.github.gjaku1031.pocketop.extension.AndroidSettingsPort.settings(this, declared(), services(), actions(),
+                s -> toast(PhoneHeadline.Toast.WARN, io.github.gjaku1031.pocketop.text.Texts.get(R.string.settings_extension_failed, s.from(), s.label())));
+        return extensionSettings;
+    }
+
+    /** 폰 머리줄의 잠깐 알림. 아무 스레드에서. 화면이 뜬 적이 없으면 보일 곳이 없다 */
+    private void toast(PhoneHeadline.Toast kind, String text) {
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { Session s = Session.ifMade(); if (s != null) s.headline().toast(kind, text); });
+    }
+
     private io.github.gjaku1031.pocketop.extension.AskSocket asks;
 
     /** 확장의 부탁을 받는 소켓 (#70, ADR-0048). 여러 번 불러도 하나다 */
@@ -170,9 +187,8 @@ public class DeckApp extends Application {
         if (asks != null) return;
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         asks = new io.github.gjaku1031.pocketop.extension.AskSocket(new io.github.gjaku1031.pocketop.extension.Asks(
-                new io.github.gjaku1031.pocketop.extension.AndroidAskPort(this,
-                        // 로그에 적지 않는다: 확장이 쓴 글이다. 머리줄은 세션이 있을 때만, 메인 스레드에서
-                        text -> main.post(() -> { Session s = Session.ifMade(); if (s != null) s.headline().toast(PhoneHeadline.Toast.INFO, text); }),
+                new io.github.gjaku1031.pocketop.extension.AndroidAskPort(this, extensionSettings(),
+                        text -> toast(PhoneHeadline.Toast.INFO, text),   // 로그에 적지 않는다: 확장이 쓴 글이다
                         id -> {
                             io.github.gjaku1031.pocketop.settings.DeckSettings.blockExtension(this, id);
                             main.post(() -> settingEffects().changed(io.github.gjaku1031.pocketop.settings.DeckSettings.EXTENSIONS_BLOCKED));

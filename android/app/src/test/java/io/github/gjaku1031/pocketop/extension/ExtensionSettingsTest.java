@@ -1,0 +1,224 @@
+package io.github.gjaku1031.pocketop.extension;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.json.JSONObject;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.function.IntConsumer;
+
+/** 깔린 확장의 설정 항목, 값, 미룬 apply (#40, 규격 3.8·4.3) */
+class ExtensionSettingsTest {
+    private static final String EXT = "example.dock";
+
+    @TempDir File root;
+    private final Map<String, Records.Entry> records = new TreeMap<>();
+    private final List<String> applied = new ArrayList<>(), failed = new ArrayList<>();
+    private final Map<String, IntConsumer> running = new HashMap<>();
+    private Set<String> pending = new TreeSet<>();
+    private boolean ready = true;
+    private int told;
+    private Declared declared;
+    private ExtensionSettings settings;
+
+    private File home() { return new File(root, "home/x"); }
+    private Path file() { return home().toPath().resolve(".config/pocketop/ext/" + EXT + "/settings.json"); }
+
+    /** 앱이 새로 뜬 것과 같다: 폰의 목록과 게스트의 파일만 남는다 */
+    private void fresh() {
+        running.clear();
+        declared = new Declared(new Declared.Port() {
+            @Override public Map<String, Records.Entry> records() { return records; }
+            @Override public Fit.Ubuntu ubuntu() { return Fit.Ubuntu.DESKTOP; }
+            @Override public File guestRoot() { return root; }
+            @Override public byte[] schema() { return Examples.bytes("extension-v1.schema.json"); }
+        });
+        settings = new ExtensionSettings(declared, new SettingStore(home()), new ExtensionSettings.Port() {
+            @Override public boolean ready(String ext) { return ready; }
+            @Override public void apply(ExtensionRun run, String value, IntConsumer ended) {
+                applied.add(run.mark() + "=" + value);
+                assertNull(running.put(run.id(), ended), "같은 항목의 apply 는 겹치지 않는다");
+            }
+            @Override public Set<String> pending() { return pending; }
+            @Override public void pending(Set<String> keys) { pending = keys; }
+        }, s -> failed.add(s.id()));
+        settings.addObserver(() -> told++);
+    }
+
+    private void install(String version, List<Map<String, Object>> items) throws Exception {
+        Map<String, Object> m = new HashMap<>(Map.of("apiVersion", 1L, "id", EXT, "name", Map.of("en", "Dock"), "summary", Map.of("en", "x"), "description", Map.of("en", "x"),
+                "author", Map.of("name", "x"), "version", version, "license", "MIT", "minAppVersion", "0.1.0", "platforms", List.of("arm64-v8a")));
+        m.put("needs", Map.of("ubuntu", "base"));
+        m.put("permissions", Map.of());
+        m.put("settings", items);
+        String dir = "/opt/pocketop/ext/" + EXT + "/" + version;
+        Path folder = Files.createDirectories(new File(root, dir).toPath());
+        Files.writeString(folder.resolve(Bundle.MANIFEST), new JSONObject(m).toString(), StandardCharsets.UTF_8);
+        records.put(EXT, new Records.Entry(EXT, version, "installed", "file", null, dir, "base", false, List.of(), List.of(), List.of()));
+        settled();
+    }
+
+    /** Services 가 부르는 차례 */
+    private void settled() {
+        declared.refresh();
+        settings.settled();
+    }
+
+    private static Map<String, Object> number(long def, long max) {
+        return Map.of("id", "height", "type", "number", "label", Map.of("en", "Height"), "min", 1L, "max", max, "default", def, "apply", List.of("dock"));
+    }
+
+    private static final Map<String, Object> HIDE = Map.of("id", "hide", "type", "toggle", "label", Map.of("en", "Hide"), "default", false, "group", "look"),
+            PICTURE = Map.of("id", "picture", "type", "image", "label", Map.of("en", "Picture")), RUN = Map.of("id", "reset", "type", "action", "label", Map.of("en", "Reset"), "run", List.of("dock"));
+
+    private void end(String id, int code) { running.remove(id).accept(code); }
+
+    @BeforeEach void dock() throws Exception {
+        fresh();
+        install("1.0.0", List.of(number(5, 9), HIDE, PICTURE, RUN));
+    }
+
+    private Object value(String id) { return settings.now().stream().filter(s -> s.item().id().equals(id)).findFirst().orElseThrow().value(); }
+
+    private void change(String id, Object value) throws Exception { settings.change(EXT, id, now -> value); }
+
+    // ================= 값 =================
+    @Test void 깔리면_확장이_읽을_파일에_기본값이_있다() throws Exception {
+        JSONObject o = new JSONObject(Files.readString(file()));
+        assertEquals(5, o.getInt("height"));
+        assertFalse(o.getBoolean("hide"));
+        assertEquals("", o.getString("picture"));
+        assertEquals(List.of(), applied, "기본값을 넣는 것은 확장의 install 의 몫이다");
+        long at = Files.getLastModifiedTime(file()).toMillis();
+        Files.setLastModifiedTime(file(), java.nio.file.attribute.FileTime.fromMillis(at - 60_000));
+        settled();
+        assertEquals(at - 60_000, Files.getLastModifiedTime(file()).toMillis(), "같으면 다시 쓰지 않는다");
+    }
+
+    @Test void 화면에서_바꾸면_저장하고_apply_가_돈다() throws Exception {
+        told = 0;
+        change("height", 7L);
+        change("hide", true);
+        assertEquals(7L, value("height"));
+        assertEquals("7", settings.get(EXT, "height"));
+        assertEquals(List.of("setting-apply:" + EXT + "/height=7"), applied, "apply 를 적지 않은 항목은 값만");
+        assertEquals(2, told);
+        end("height", 0);
+        assertEquals(Set.of(), pending);
+        change("height", 70L);
+        change("gone", true);
+        assertEquals("7", settings.get(EXT, "height"), "받을 수 없는 값");
+        assertEquals(1, applied.size());
+    }
+
+    @Test void 새_값은_화면이_아니라_저장된_값에서_셈한다() throws Exception {
+        for (int i = 0; i < 2; i++) settings.change(EXT, "height", now -> (Long) now + 1);
+        assertEquals(7L, value("height"));
+        settings.change(EXT, "reset", now -> { throw new AssertionError("값이 없는 항목"); });
+    }
+
+    @Test void 확장이_바꾼_값에는_apply_가_돌지_않는다() throws Exception {
+        assertTrue(settings.set(EXT, "height", "3"));
+        assertEquals(3L, value("height"));
+        assertEquals(List.of(), applied);
+        assertEquals(Set.of(), pending);
+        for (String[] bad : new String[][] {{"height", "30"}, {"height", "x"}, {"none", "1"}, {"picture", "/etc/passwd"}, {"reset", "true"}})
+            assertFalse(settings.set(EXT, bad[0], bad[1]), bad[0]);
+        assertFalse(settings.set("example.other", "height", "3"));
+        assertNull(settings.get(EXT, "reset"), "값이 없는 항목");
+        assertNull(settings.get(EXT, "none"));
+        assertEquals("", settings.get(EXT, "picture"));
+    }
+
+    @Test void 업데이트로_범위가_바뀌면_맞지_않는_값은_기본값이_된다() throws Exception {
+        change("height", 9L);
+        end("height", 0);
+        install("1.1.0", List.of(number(2, 4)));
+        assertEquals(2L, value("height"));
+        assertEquals(1, new JSONObject(Files.readString(file())).length(), "없어진 항목의 값은 버린다");
+    }
+
+    // ================= apply =================
+    @Test void 도는_동안_바뀐_값은_마지막_것으로_한_번만_더_돈다() throws Exception {
+        for (long v : new long[] {1, 2, 3}) change("height", v);
+        end("height", 1);   // 앞 값의 실패는 뒤 값이 덮는다
+        end("height", 0);
+        assertEquals(List.of("setting-apply:" + EXT + "/height=1", "setting-apply:" + EXT + "/height=3"), applied);
+        assertEquals(List.of(), failed);
+        assertEquals(Set.of(), pending);
+    }
+
+    @Test void 확장이_apply_안에서_제_값을_고쳐도_다시_돌지_않는다() throws Exception {
+        change("height", 8L);
+        settings.set(EXT, "height", "6");
+        end("height", 0);
+        assertEquals(1, applied.size());
+        assertEquals(6L, value("height"));
+    }
+
+    @Test void 실패하면_값은_두고_한_번_알린다() throws Exception {
+        change("height", 8L);
+        end("height", 143);
+        assertEquals(List.of("height"), failed);
+        assertEquals(8L, value("height"));
+        settled();
+        assertEquals(1, applied.size(), "실패한 것을 거듭 돌리지 않는다");
+    }
+
+    @Test void 쓸_수_없을_때_바꾼_것은_쓸_수_있게_되면_마지막_값으로_한_번_돈다() throws Exception {
+        ready = false;
+        change("height", 8L);
+        change("height", 9L);
+        assertEquals(List.of(), applied);
+        fresh();   // 앱이 다시 떠도
+        settled();
+        assertEquals(List.of(), applied, "아직 쓸 수 없다");
+        ready = true;
+        settled();
+        settled();
+        assertEquals(List.of("setting-apply:" + EXT + "/height=9"), applied);
+        end("height", 0);
+        settled();
+        assertEquals(1, applied.size());
+    }
+
+    @Test void 도는_사이에_내려지거나_앱이_죽으면_다시_돈다() throws Exception {
+        change("height", 8L);
+        ready = false;
+        end("height", 143);   // 확장을 올리느라 내렸다
+        assertEquals(List.of(), failed);
+        ready = true;
+        settled();
+        assertEquals(2, applied.size());
+        fresh();   // 끝난 소식을 받기 전에 앱이 죽었다
+        settled();
+        assertEquals(3, applied.size());
+        end("height", 0);
+        assertEquals(Set.of(), pending);
+    }
+
+    @Test void 지운_확장의_미룬_것은_잊는다() throws Exception {
+        ready = false;
+        change("height", 8L);
+        records.clear();
+        settled();
+        assertEquals(Set.of(), pending);
+        assertEquals(List.of(), settings.now());
+    }
+}

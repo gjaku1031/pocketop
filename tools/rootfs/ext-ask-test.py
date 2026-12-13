@@ -149,17 +149,22 @@ class Ask(AskCase):
         return r.returncode, r.stdout
 
     def test_부탁의_꼴과_끝_코드(self):
-        self.app(b"0\n", b"1\n", b"0\np\xc3\xa4ss \n x", b"2\n", b"0\n", b"3\n", b"4\n")
+        self.app(b"0\n", b"1\n", b"0\np\xc3\xa4ss \n x", b"2\n", b"0\n", b"3\n", b"0\ntmux", b"0\n", b"0\n", b"6\n", b"4\n")
         self.assertEqual((0, b""), self.ext("notify", "--title", "a", "b"))
         self.assertEqual((1, b""), self.ext("confirm", "--title", "a", "--body", "b", "--timeout", "5"))
         self.assertEqual((0, b"p\xc3\xa4ss \n x\n"), self.ext("secret", "--title", "a"))
         self.assertEqual((2, b""), self.ext("secret", "--title", "a"))
         self.assertEqual((0, b""), self.ext("share", "ssh-ed25519 AAAA"))
         self.assertEqual((3, b""), self.ext("notify", "b"))
-        self.assertEqual((4, b""), self.ext("get", "session"))
+        self.assertEqual((0, b"tmux\n"), self.ext("get", "session"))
+        self.assertEqual((0, b"\n"), self.ext("get", "picture"))
+        self.assertEqual((0, b""), self.ext("set", "session", "ssh"))
+        self.assertEqual((6, b""), self.ext("set", "session", "telnet"))
+        self.assertEqual((4, b""), self.ext("refresh", "disk"))
         self.assertEqual([{"do": "notify", "title": "a", "text": "b"}, {"do": "confirm", "title": "a", "body": "b", "timeout": 5},
                           {"do": "secret", "title": "a"}, {"do": "secret", "title": "a"}, {"do": "share", "text": "ssh-ed25519 AAAA"},
-                          {"do": "notify", "text": "b"}, {"do": "get", "setting": "session"}], self.got)
+                          {"do": "notify", "text": "b"}, {"do": "get", "setting": "session"}, {"do": "get", "setting": "picture"},
+                          {"do": "set", "setting": "session", "value": "ssh"}, {"do": "set", "setting": "session", "value": "telnet"}, {"do": "refresh", "widget": "disk"}], self.got)
 
     def test_잘못_부르면_앱에_닿지_않고_6(self):
         for args in ((), ("nope",), ("confirm",), ("secret",), ("notify",), ("confirm", "--title", "a", "--timeout", "x")):

@@ -28,7 +28,7 @@
 
 ## 결과
 - 확장의 터미널에서 띄운 Claude Code 는 MCP 를 쓰지 못한다 ([F-100](../FINDINGS.md#f-100)).
-- `get`·`set`(#40)과 `refresh`(#42)는 끝 코드 4 로 답한다. 설정과 위젯이 생기면 `Asks.answer` 에 더한다.
+- `refresh`(#42)는 끝 코드 4 로 답한다. 생기면 `Asks.answer` 에 더한다. `get`·`set` 은 막기와 잦기 세기를 지나지 않는다 ([ADR-0050](0050-extension-actions-and-settings.md) 결정 7).
 - 확장을 띄우는 새 길(타일, 위젯, 서비스)은 규격 4.2 의 환경을 주어야 한다. `POCKETOP_EXT_ID` 가 없으면 그 확장은 부탁하지 못하고, MCP 는 막히지 않는다.
 - 공유하는 글에 든 안 보이는 글자는 모달에서는 빠지지만 나가는 글에는 남는다.
 - 예제는 `extensions/examples/ssh/`, 시험은 `AsksTest`·`McpAuthTest`·`GuestCallerTest` 와 `tools/rootfs/ext-ask-test.py`.

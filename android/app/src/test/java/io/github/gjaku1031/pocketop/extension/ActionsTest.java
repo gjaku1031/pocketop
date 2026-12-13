@@ -160,19 +160,21 @@ class ActionsTest {
     }
 
     // ================= 설정값 =================
-    @Test void 도는_동안_바뀐_값은_마지막_것으로_한_번만_더_돈다() {
-        for (String v : List.of("1", "2", "3")) actions.apply(APPLY, v, () -> told.add("실패"));
-        phone.pass(0);
-        phone.end(APPLY, 1);   // 앞 값의 실패는 뒤 값이 덮는다
-        phone.end(APPLY, 0);
-        assertEquals(List.of("start setting-apply:a.b/x NONE {POCKETOP_VALUE=1}", "start setting-apply:a.b/x NONE {POCKETOP_VALUE=3}"), phone.log);
-        assertEquals(List.of(), told);
-    }
-
-    @Test void 끝나지_않는_apply_는_내리고_실패로_친다() {
-        actions.apply(APPLY, "1", () -> told.add("실패"));
+    @Test void 끝나지_않는_apply_는_내린다() {
+        actions.apply(APPLY, "1", told::add);
         phone.pass(Actions.APPLY_MS + 1_000);
         assertEquals(List.of("start setting-apply:a.b/x NONE {POCKETOP_VALUE=1}", "TERM setting-apply:a.b/x"), phone.log);
-        assertEquals(List.of("실패"), told);
+        assertEquals(List.of(143), told);
+    }
+
+    @Test void 앞_apply_의_제한_시간이_뒤_것을_내리지_않는다() {
+        actions.apply(APPLY, "1", told::add);
+        phone.pass(1_000);
+        phone.end(APPLY, 0);
+        phone.pass(Actions.APPLY_MS - 2_000);
+        actions.apply(APPLY, "2", told::add);
+        phone.pass(5_000);
+        assertEquals(List.of(0), told);
+        assertEquals(2, phone.log.size());
     }
 }
