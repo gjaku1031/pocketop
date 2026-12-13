@@ -68,6 +68,14 @@ public class GhosttyBackend implements TerminalBackend {
 
     public void setShellEnv(String... kv) { shellEnv = kv.clone(); }
 
+    /** 셸 대신 돌릴 게스트 프로그램 (#40): 로더까지 붙은 argv 와 환경 전부. start 전에 */
+    private String[] program, programEnv;
+
+    public void setProgram(ProcessBuilder pb) {
+        program = pb.command().toArray(new String[0]);
+        programEnv = pb.environment().entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).toArray(String[]::new);
+    }
+
     public GhosttyBackend(Listener listener, int textSize) {
         this.listener = listener;
         this.textSize = textSize;
@@ -87,7 +95,9 @@ public class GhosttyBackend implements TerminalBackend {
         final int gen = ++generation;
         int[] pidOut = new int[1];
         inGuest = io.github.gjaku1031.pocketop.guest.LinuxRuntime.available();
-        if (inGuest) {
+        if (program != null) {
+            fd = Pty.create(program[0], io.github.gjaku1031.pocketop.guest.LinuxRuntime.hostHome(), program, programEnv, pidOut, rows, cols, cellW, cellH);
+        } else if (inGuest) {
             // 내장 우분투의 bash (로그인 셸)
             String[] argv = io.github.gjaku1031.pocketop.guest.LinuxRuntime.argv("/usr/bin/bash", "-bash");
             fd = Pty.create(argv[0], io.github.gjaku1031.pocketop.guest.LinuxRuntime.hostHome(), argv,
@@ -117,7 +127,7 @@ public class GhosttyBackend implements TerminalBackend {
         Thread waiter = new Thread(() -> {
             int code = Pty.waitFor(myPid);
             Log.i(TAG, "shell exit " + code);
-            main.post(() -> { if (gen == generation) { inGuest = false; listener.onSessionEnded(); } });
+            main.post(() -> { if (gen == generation) { inGuest = false; listener.onSessionEnded(code); } });
         }, "deck-pty-wait");
         waiter.setDaemon(true);
         waiter.start();

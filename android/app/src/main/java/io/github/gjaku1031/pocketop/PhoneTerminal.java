@@ -74,9 +74,25 @@ final class PhoneTerminal {
 
     boolean isOpen() { return open; }
 
-    private TerminalBackend local() { return act.session == null ? null : act.session.local(); }
+    /** 열려 있는 확장의 프로그램 (#40): 타일의 홈 이름과 그 터미널. 로컬 셸이면 null */
+    private String commandKey;
+    private TerminalBackend command;
+
+    /** 지금 이 화면이 보이는 터미널 */
+    private TerminalBackend local() { return command != null ? command : act.session == null ? null : act.session.local(); }
 
     // ================= 열기 · 닫기 =================
+    /** 확장의 프로그램을 이 화면에 연다. 닫아도 프로그램은 남고 같은 타일로 다시 연다 ({@link CommandTerminals}) */
+    void open(String key, java.util.function.Supplier<TerminalBackend> make) {
+        if (open || act.session == null) return;
+        commandKey = key;
+        command = act.session.commands.open(key, make);
+        open();
+    }
+
+    /** 그 프로그램이 끝났다: 보고 있었으면 닫는다 */
+    void ended(String key) { if (open && key.equals(commandKey)) close(); }
+
     void open() {
         TerminalBackend b = local();
         if (open || b == null) return;
@@ -118,6 +134,8 @@ final class PhoneTerminal {
         hideKeyboard();
         TerminalBackend b = local();
         if (b != null) b.releaseView(termView);
+        command = null;
+        commandKey = null;
         Window win = act.getWindow();
         win.setSoftInputMode(savedSoftInput);
         win.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);

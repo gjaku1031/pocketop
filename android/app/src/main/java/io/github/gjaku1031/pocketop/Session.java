@@ -80,6 +80,8 @@ final class Session {
     private final java.util.Set<String> told = new java.util.LinkedHashSet<>();
     private static final int TOLD_MAX = 32;
     private TerminalBackend local;
+    /** 폰 터미널에서 도는 확장의 프로그램들 (#40) */
+    final CommandTerminals commands = new CommandTerminals(() -> System.nanoTime() / 1_000_000);
     /** 위 막대의 Claude 사용량 (아직 못 받았으면 null) */
     private ClaudeUsage usage;
     private boolean usageStarted;
@@ -251,6 +253,7 @@ final class Session {
     void stopGuest() {
         guestStopped = true;
         if (local != null) local.finish();
+        commands.stop(null);   // 다시 띄우지 않는다: 사람이 타일을 다시 누른다
         Log.i(TAG, "게스트 멈춤: 로컬 터미널");
     }
 

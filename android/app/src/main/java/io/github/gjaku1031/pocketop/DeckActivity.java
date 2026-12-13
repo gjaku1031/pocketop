@@ -466,6 +466,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     /** 살아 있는 폰 터미널(로컬 터미널)에 설정을 바로 (#229) */
     private void applyToLocal(java.util.function.Consumer<TerminalBackend> f) {
         if (session.local() != null) f.accept(session.local());
+        session.commands.each(f);
     }
 
     // ================= 설정 / 엔진 =================
@@ -476,6 +477,14 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         // deck-herdr 가 붙은 herdr 표시에 적는다: 위 막대는 여기서 붙은 머신도 본다 (#377·#412)
         b.setShellEnv("DECK_TERM=" + io.github.gjaku1031.pocketop.connect.HerdrTarget.PHONE);
         Log.i(TAG, "로컬 터미널 새로 만듦 (ghostty)");
+        return b;
+    }
+
+    /** 확장의 프로그램을 돌릴 터미널 (#40). 아직 띄우지 않는다 */
+    TerminalBackend newCommandTerminal(ProcessBuilder program) {
+        GhosttyBackend b = new GhosttyBackend(this, settings.phoneTextSize());
+        configure(b);
+        b.setProgram(program);
         return b;
     }
 

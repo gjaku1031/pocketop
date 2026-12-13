@@ -18,6 +18,8 @@ public interface TerminalBackend {
 
     interface Listener {
         void onSessionEnded();
+        /** 끝 코드를 아는 쪽이 부른다 (죽인 신호면 음수이거나 128 넘는 값). 따로 쓰지 않으면 위와 같다 */
+        default void onSessionEnded(int code) { onSessionEnded(); }
         void onCopyRequested(String text);
         /**
          * 프로그램이 데스크탑 알림을 냈다 (OSC 9·777, libghostty-vt 가 읽음). title 은 없으면 "" (OSC 9 는 본문만 있다).
