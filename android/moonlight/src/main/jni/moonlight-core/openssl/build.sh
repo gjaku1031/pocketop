@@ -60,6 +60,8 @@ step() {   # <이름> <명령…>
 jobs=$(getconf _NPROCESSORS_ONLN)
 step Configure perl ./Configure ${target[@]+"${target[@]}"} --prefix=/usr/local --openssldir=/usr/local/ssl --libdir=lib \
   no-shared no-module no-dso no-engine no-autoload-config no-tests no-apps no-docs -fPIC
+# 짓는 사이 컴퓨터의 시계가 뒤로 가면 방금 만든 Makefile 이 configdata.pm 보다 낡아 보이고, make 는 그것을 다시 만든 뒤 일부러 실패한다
+touch -r configdata.pm Makefile
 step "make build_generated" make -j"$jobs" build_generated
 step "make libcrypto.a" make -j"$jobs" libcrypto.a
 for leak in "$work" ${ndk:+"$ndk"}; do
