@@ -1,0 +1,15 @@
+Mac-style starter for Pocketop
+Copyright the Pocketop maintainers. GPL-3.0-only, see LICENSE.
+
+theme/ - LGPL-2.0-or-later, see theme/LICENSE
+  Based on the Breeze and Breeze Dark Plasma themes of KDE's libplasma
+  (src/desktoptheme/, https://invent.kde.org/plasma/libplasma),
+  by the KDE Visual Design Group and the KDE contributors.
+  Changed by the Pocketop maintainers:
+    widgets/panel-background.svg   unpacked from the Breeze .svgz; the north-*
+                                   elements for the top bar added (2026-12-06)
+    colors                         from Breeze Dark; the text colour of
+                                   [Colors:Window] changed (2026-12-09)
+    plasmarc                       from Breeze Dark, unchanged except for a
+                                   comment (2026-12-06)
+    metadata.json                  written for this theme

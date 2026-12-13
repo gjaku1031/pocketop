@@ -159,7 +159,7 @@ Third-party code in this repository. Every file and asset, with versions and ope
 | `android/moonlight/` | Artemis and moonlight-common-c, with enet, nanors, OpenSSL 3.5 (built from source) and opus | GPL-3.0; MIT, MIT, Apache-2.0, BSD. See [UPSTREAM.md](android/moonlight/UPSTREAM.md) |
 | `android/third_party/ghostty-vt/` | [Ghostty](https://github.com/ghostty-org/ghostty) libghostty-vt | MIT. See [UPSTREAM.md](android/third_party/ghostty-vt/UPSTREAM.md) |
 | `android/app/src/main/cpp/deckvt.cpp` (snapshot format and key mapping) | [expo-libghostty](https://github.com/arcboxlabs/expo-libghostty) | MIT |
-| `guest/rootfs/usr/share/plasma/desktoptheme/deck/`, `extensions/starter-mac/theme/` | KDE Breeze, modified | LGPL |
+| `guest/rootfs/usr/share/plasma/desktoptheme/deck/`, `extensions/starter-mac/theme/` | KDE Breeze, modified | LGPL-2.0-or-later (`LICENSE` in each folder) |
 | `android/app/src/main/assets/fonts/` | OpenMono Nerd, D2Coding, Pretendard, Noto Sans Symbols | OFL-1.1, icons in OpenMono Nerd under several licenses (`OFL-*` and `LICENSE-*` files in the folder) |
 
 The app also packs OkHttp, Okio, Kotlin, AndroidX Annotation (Apache-2.0), Bouncy Castle (MIT-style) and JCodec (BSD-2-Clause).
