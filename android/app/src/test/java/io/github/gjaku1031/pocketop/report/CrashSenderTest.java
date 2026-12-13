@@ -312,6 +312,22 @@ class CrashSenderTest {
         assertEquals(0, sender.mine().waiting());
     }
 
+    @Test void 서버를_아직_열지_않아_이름이_없어도_조용히_넘어간다() throws Exception {
+        CrashSender closed = new CrashSender(box, new ReportServer("https://report.invalid"), port);   // .invalid 는 어디에도 없는 이름이다 (RFC 2606)
+        for (int day = 0; day < 40; day++) {
+            javaCrash(day);
+            for (int n = 0; n < 3; n++) assertFalse(closed.look());   // 던지지 않는다
+            now += DAY;
+        }
+        int waiting = closed.mine().waiting();
+        assertTrue(waiting > 0 && waiting <= 32, "30일이 지난 것은 버려 끝없이 쌓이지 않는다: " + waiting);
+        assertEquals(0, closed.mine().sent().size());
+        sender.look();   // 서버가 열렸다
+        assertEquals(0, sender.mine().waiting());
+        assertEquals(got.size(), sender.mine().sent().size());
+        assertTrue(got.size() >= 28, "기다리던 것이 간다: " + got.size());
+    }
+
     @Test void 받은_뒤_답을_듣지_못하면_세_번까지만_보낸다() throws Exception {
         for (int n = 0; n < 10; n++) answers.add("cut");
         javaCrash(10);
