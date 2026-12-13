@@ -63,6 +63,8 @@
   {"name": "theme-desktop-nothing-to-do", "base": "theme-mac", "set": {"/themes/0/desktop": {"files": ["~/.config/kdeglobals"]}}, "rule": "schema", "at": "/themes/0/desktop"},
   {"name": "theme-layout-file", "base": "theme-mac", "set": {"/themes/0/desktop/files/0": "~/.config/plasma-org.kde.plasma.desktop-appletsrc"}, "rule": "theme-layout", "at": "/themes/0/desktop/files/0"},
   {"name": "keep-system-file", "base": "ssh", "set": {"/permissions/files/0": {"path": "/etc/hello.conf", "mode": "keep"}}, "rule": "keep-in-home", "at": "/permissions/files/0/path"},
+  {"name": "keep-login-file", "base": "ssh", "set": {"/permissions/files/1": {"path": "~/.profile", "mode": "keep"}}, "rule": "keep-place", "at": "/permissions/files/1/path"},
+  {"name": "keep-ssh-keys", "base": "ssh", "set": {"/permissions/files/1": {"path": "~/.ssh/authorized_keys", "mode": "keep"}}, "rule": "keep-place", "at": "/permissions/files/1/path"},
   {"name": "keep-folder", "base": "ssh", "set": {"/permissions/files/0": {"path": "~/.hello/", "mode": "keep"}}, "rule": "schema", "at": "/permissions/files/0"},
   {"name": "keep-old-app", "base": "ssh", "set": {"/permissions/files/0": {"path": "~/.hello.conf", "mode": "keep"}, "/minAppVersion": "0.3.9"}, "rule": "keep-app-version", "at": "/minAppVersion"},
   {"name": "keep-is-also-data", "base": "tiles", "set": {"/permissions/files/0": {"path": "~/.hello.conf", "mode": "keep"}, "/data/0": "~/.hello.conf"}, "rule": "path-overlap", "at": "/data/0"},

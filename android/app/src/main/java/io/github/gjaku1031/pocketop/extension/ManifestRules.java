@@ -30,6 +30,13 @@ final class ManifestRules {
     /** 파일 방식 keep 을 아는 첫 앱. 그 앞의 앱이 "업데이트해야 해요" 로 답하려면 확장이 이 판을 적어야 한다 (규격 7장) */
     private static final String KEEP_SINCE = "0.4.0";
 
+    /**
+     * 확장을 지운 뒤에도 남으면 위험한 자리. 저절로 도는 자리({@link Consent#selfStarting})에 더해 본다: 누가 들어올 수 있는지(ssh, gpg), 다른 프로그램이 뜰 때
+     * 명령을 읽는 곳(git, Claude Code, tmux, 파이썬), 데스크탑이 불러오는 코드(KWin, Plasma). 검사 도구의 KEEP_NEVER 와 같다: 두 시험이 keep-never.json 을 읽는다
+     */
+    private static final List<String> KEEP_NEVER = List.of("~/.ssh", "~/.gnupg", "~/.gitconfig", "~/.config/git", "~/.claude", "~/.claude.json", "~/.tmux.conf", "~/.config/tmux",
+            "~/.config/systemd", "~/.local/share/dbus-1", "~/.local/share/kwin", "~/.local/share/plasma", "~/.local/lib");
+
     /** 선언한 경로 하나. theme 은 테마의 것일 때 그 차례, 아니면 -1 */
     private record Declared(String at, String path, int theme) { }
 
@@ -125,8 +132,20 @@ final class ManifestRules {
         for (int i = 0; i < files.size(); i++) {
             if (!"keep".equals(files.get(i).get("mode"))) continue;
             if (!((String) files.get(i).get("path")).startsWith("~/")) add("/permissions/files/" + i + "/path", "keep-in-home", "지워도 남는 파일은 홈(~/) 아래에만");
+            else if (neverKeeps((String) files.get(i).get("path"))) add("/permissions/files/" + i + "/path", "keep-place", "지운 뒤에도 남으면 저절로 돌거나 길을 열어 두는 자리");
             if (Versions.compare((String) m.json().get("minAppVersion"), KEEP_SINCE) < 0) add("/minAppVersion", "keep-app-version", "keep 은 " + KEEP_SINCE + " 부터");
         }
+    }
+
+    static boolean neverKeeps(String path) {
+        return keepNever().stream().anyMatch(p -> covers(p, path) || covers(path, p));
+    }
+
+    /** keep 으로 둘 수 없는 홈 안의 자리 모두 */
+    static List<String> keepNever() {
+        List<String> out = new ArrayList<>(KEEP_NEVER);
+        for (String p : Consent.selfStarting()) if (p.startsWith("~/")) out.add(p);
+        return out;
     }
 
     private static String bare(String path) { return path.endsWith("/") ? path.substring(0, path.length() - 1) : path; }

@@ -58,6 +58,7 @@ RULES = {
     "path-overlap": "선언한 경로가 서로 겹침",
     "reserved-path": "확장이 선언할 수 없는 경로",
     "keep-in-home": "지워도 남는 파일(keep)은 홈(~/) 아래에만 선언할 수 있음",
+    "keep-place": "지워도 남는 파일(keep)은 저절로 도는 자리나 남으면 위험한 자리(~/.bashrc, ~/.config/autostart, ~/.ssh 등)에 둘 수 없음",
     "keep-app-version": "keep 을 쓰면 minAppVersion 이 0.4.0 이상이어야 함: 그 앞의 앱은 이 방식을 모른다",
     "setting-default": "설정 항목의 기본값·범위가 맞지 않음",
     "widget-every": "앱 내장 원천(builtin)의 위젯에는 every 를 쓸 수 없음",
@@ -76,6 +77,14 @@ RESERVED = ["/opt/pocketop", "~/.config/pocketop", "~/.local/state/pocketop",
 LAYOUT = "~/.config/plasma-org.kde.plasma.desktop-appletsrc"
 
 KEEP_SINCE = (0, 4, 0)   # 파일 방식 keep 을 아는 첫 앱
+# keep 으로 둘 수 없는 자리. 첫 묶음은 앱의 Consent.LOGIN(확인창에 "로그인할 때 자동으로 실행" 으로 보이는 자리)의 홈 안의 것, 둘째는 ManifestRules.KEEP_NEVER 다.
+# 한쪽만 고치면 이 도구의 --selftest 나 ManifestReaderTest 가 걸린다 (둘 다 examples/keep-never.json 을 읽는다)
+KEEP_NEVER = ["~/.bashrc", "~/.bash_aliases", "~/.bash_profile", "~/.bash_login", "~/.bash_logout", "~/.profile", "~/.zshrc", "~/.zshenv",
+              "~/.zprofile", "~/.zlogin", "~/.config/fish", "~/.xprofile", "~/.xsessionrc", "~/.xinitrc", "~/.pam_environment",
+              "~/.config/autostart", "~/.config/autostart-scripts", "~/.config/environment.d", "~/.config/plasma-workspace/env",
+              "~/.config/plasma-workspace/shutdown", "~/.config/ghostty/config", "~/.config/ghostty/config.ghostty",
+              "~/.ssh", "~/.gnupg", "~/.gitconfig", "~/.config/git", "~/.claude", "~/.claude.json", "~/.tmux.conf", "~/.config/tmux",
+              "~/.config/systemd", "~/.local/share/dbus-1", "~/.local/share/kwin", "~/.local/share/plasma", "~/.local/lib"]
 
 
 class Problem(Exception):
@@ -415,6 +424,8 @@ def cross(m):
         if f.get("mode") == "keep":
             if not f["path"].startswith("~/"):
                 add(f"/permissions/files/{i}/path", "keep-in-home", RULES["keep-in-home"])
+            elif any(overlap(f["path"], p) for p in KEEP_NEVER):
+                add(f"/permissions/files/{i}/path", "keep-place", RULES["keep-place"])
             if tuple(int(n) for n in m["minAppVersion"].split(".")) < KEEP_SINCE:
                 add("/minAppVersion", "keep-app-version", RULES["keep-app-version"])
 
@@ -767,6 +778,10 @@ def selftest():
     missing = set(RULES) - rules_hit - {"file", "bundle"}
     if missing:
         fail(f"틀린 예제가 없는 규칙: {sorted(missing)}")
+
+    never = load(EXAMPLES / "keep-never.json")
+    if sorted(never) != sorted(KEEP_NEVER):
+        fail(f"keep-never.json 과 KEEP_NEVER 가 다름: {sorted(set(never) ^ set(KEEP_NEVER))}")
 
     # 테마의 색: 앱과 같은 답인지, 그리고 우리가 내놓는 테마에는 알릴 것이 없는지
     colors = load(EXAMPLES / "colors.json")

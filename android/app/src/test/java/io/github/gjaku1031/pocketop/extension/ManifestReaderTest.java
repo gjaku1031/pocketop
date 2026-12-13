@@ -43,6 +43,19 @@ class ManifestReaderTest {
         }));
     }
 
+    /** 지운 확장의 코드가 계속 도는 길이 되는 자리 (ADR-0057). 확인창이 자동 실행이라 보이는 자리에 하나를 더하면 여기서 걸려 검사 도구도 같이 고치게 된다 */
+    @Test void 저절로_도는_자리와_위험한_자리에는_지워도_남는_파일을_둘_수_없다() {
+        List<String> never = new ArrayList<>();
+        for (Object p : (List<?>) Examples.json("examples/keep-never.json")) never.add((String) p);
+        for (String path : never) for (String file : List.of(path, path + "/one")) {
+            Map<String, Object> json = Examples.set(Examples.remove(Examples.one("ssh"), "/data"), "/permissions/files", List.of(Examples.object("path", file, "mode", "keep")));
+            assertEquals(List.of("keep-place"), assertThrows(BadManifestException.class, () -> reader.full(json), file).problems.stream().map(Problem::rule).toList(), file);
+        }
+        assertEquals(new java.util.TreeSet<>(never), new java.util.TreeSet<>(ManifestRules.keepNever()));
+        for (String fine : List.of("~/.local/bin/herdr", "~/.config/herdr/config.toml", "~/.sshx", "~/.config/autostarted"))
+            assertFalse(ManifestRules.neverKeeps(fine), fine);
+    }
+
     @Test void 판을_가르는_항목만_먼저_읽는다() throws Exception {
         Map<String, Object> future = Examples.object("apiVersion", 7L, "id", "ssh", "name", Examples.object("en", "Machines"), "version", "9.0.0",
                 "minAppVersion", "4.2.0", "permissions", "꼴이 바뀐 항목", "새 항목", List.of());

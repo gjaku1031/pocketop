@@ -62,6 +62,9 @@ final class Consent {
             "~/.config/ghostty/config", "~/.config/ghostty/config.ghostty",
             "/etc/profile", "/etc/profile.d", "/etc/bash.bashrc", "/etc/environment", "/etc/environment.d", "/etc/zsh", "/etc/fish",
             "/etc/xdg/autostart", "/etc/xdg/plasma-workspace", "/etc/X11/Xsession.d", "/etc/ld.so.preload"));
+    /** 저절로 읽히거나 도는 자리 */
+    static List<String> selfStarting() { return LOGIN.paths; }
+
     /** 때가 되면 도는 명령을 두는 자리 */
     private static final Spot CRON = new Spot(R.string.ext_cron, List.of("/etc/crontab", "/etc/anacrontab", "/etc/cron.d", "/etc/cron.hourly",
             "/etc/cron.daily", "/etc/cron.weekly", "/etc/cron.monthly", "/var/spool/cron"));

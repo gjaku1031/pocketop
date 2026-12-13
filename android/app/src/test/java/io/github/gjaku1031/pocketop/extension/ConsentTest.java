@@ -70,8 +70,6 @@ class ConsentTest {
                 "~/.config/herdr/config.toml — 만들거나 바꿀 수 있고, 확장을 지워도 남아요", "~/.local/bin/herdr — 만들거나 바꿀 수 있고, 확장을 지워도 남아요",
                 "~/.claude/skills/pocketop-ssh/ — 새로 만들어요"),
                 lines(Manifest.map(StrictJson.parse(Files.readAllBytes(Path.of("../../extensions/ssh/extension.json"))))).get("홈 폴더의 파일"));
-        Map<String, Object> login = Examples.set(Examples.one("ssh"), "/permissions/files/-", Examples.object("path", "~/.profile", "mode", "keep"));
-        assertEquals(List.of("~/.bashrc", "~/.profile"), lines(login).get("로그인할 때 자동으로 실행"), "자동 실행 자리는 방식과 상관없이 따로 보인다");
     }
 
     @Test void 터미널에서_MCP_를_쓰는_것은_따로_눈에_띄게_보인다() {

@@ -106,7 +106,7 @@ tools/debug/gui.sh ext 'remove alice.tea'
 엔진은 **선언한 것**을 깔기 전으로 되돌린다. 그래서 대부분의 확장에는 `uninstall` 이 필요 없다.
 
 - 새로 만드는 파일은 `own`, 이미 있을 수 있는 파일에 몇 줄을 더하면 `block`, 통째로 바꾸면 `restore` 로 선언한다 ([방식](../docs/extension-spec.md#33-권한-permissions)).
-- 확장을 지워도 일부러 남기는 홈의 파일(사람이 받겠다고 한 프로그램, 이어서 고쳐 쓰는 설정)은 `keep` 으로 선언한다. 확인창에 "확장을 지워도 남아요" 로 보이고, 엔진은 되돌리지도 지우지도 않는다. 까닭을 `description` 에 적고 `minAppVersion` 을 `0.4.0` 이상으로 한다.
+- 확장을 지워도 일부러 남기는 홈의 파일(사람이 받겠다고 한 프로그램, 이어서 고쳐 쓰는 설정)은 `keep` 으로 선언한다. 확인창에 "확장을 지워도 남아요" 로 보이고, 엔진은 되돌리지도 지우지도 않는다. 저절로 도는 자리와 `~/.ssh` 같은 [위험한 자리](schema/examples/keep-never.json)에는 쓸 수 없다. 까닭을 `description` 에 적고 `minAppVersion` 을 `0.4.0` 이상으로 한다.
 - 확장의 값은 `$POCKETOP_EXT_CONFIG` 와 `$POCKETOP_EXT_STATE` 에 둔다. 사람이 '같이 지우기' 를 고를 때 엔진이 지운다.
 - 그 밖에 사람이 잃으면 안 되는 것(만든 키, 세이브)은 `data` 로 선언한다.
 - `install` 은 여러 번 돌아도 되게 쓴다. 업데이트와 다시 깔기에도 불린다.

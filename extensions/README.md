@@ -106,7 +106,7 @@ Point your editor at the [schema](schema/extension-v1.schema.json) for completio
 The engine puts back **what you declared**, so most extensions need no `uninstall`.
 
 - Declare a file you create as `own`, a few lines added to a file that may exist as `block`, and a file you replace as `restore` ([modes](../docs/extension-spec.md#33-권한-permissions)).
-- Declare a file in the home folder that is meant to stay after removal (a program the person chose to download, settings they go on editing) as `keep`. The install dialog says it "stays after removal", and the engine neither puts it back nor deletes it. Say why in the `description`, and set `minAppVersion` to `0.4.0` or higher.
+- Declare a file in the home folder that is meant to stay after removal (a program the person chose to download, settings they go on editing) as `keep`. The install dialog says it "stays after removal", and the engine neither puts it back nor deletes it. It cannot be used in places that start by themselves or are [unsafe to leave behind](schema/examples/keep-never.json), such as `~/.ssh`. Say why in the `description`, and set `minAppVersion` to `0.4.0` or higher.
 - Keep your own values in `$POCKETOP_EXT_CONFIG` and `$POCKETOP_EXT_STATE`. The engine deletes them when the person chooses to delete the data too.
 - Declare anything else the person must not lose (generated keys, saved games) as `data`.
 - Write `install` so that it can run many times. Updates and reinstalls call it again.
