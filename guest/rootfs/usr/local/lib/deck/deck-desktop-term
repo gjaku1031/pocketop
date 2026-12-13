@@ -4,7 +4,7 @@
 # usage: deck-desktop-term          지킴이 (deck-desktop 이 쓰는 세션 autostart, deck-toggle terminal = Alt+T·독이 멈춘 지킴이를 다시 깨운다)
 #        deck-desktop-term rules    KWin 창 규칙만 쓰고 끝 (deck-desktop 이 KWin 을 띄우기 전에)
 #  - 하나만 돈다 (잠금). 이미 그 class 의 ghostty 가 떠 있으면(지킴이만 죽었다 다시 뜸) 그것이 끝나기를 기다린다: 창은 늘 하나.
-#  - ~/.config/deck/desktop-term-off 가 있으면 띄우지 않고 끝난다 (다시 띄우기 전에도 본다).
+#  - ~/.config/deck/desktop-term-off 가 있으면 띄우지 않고 끝난다 (다시 띄우기 전에도 본다). 그때 터미널은 보통 창이고 deck-toggle 이 연다 (pocketop #151).
 #  - 1분 안에 3번 끝나면 멈추고 로그를 남긴다 (ghostty 가 뜨자마자 죽는 고장에서 끝없이 돌지 않게).
 # 창 모양은 KWin 창 규칙(deck-desktop 이 kwinrulesrc 에), 보이기·되돌리기는 KWin 스크립트 deck-desktop-term 이 한다.
 # 시험: tools/rootfs/desktop-term-test.sh (가짜 ghostty 로)

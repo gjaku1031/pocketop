@@ -44,7 +44,7 @@ for t in browser:Alt+1 terminal:Alt+T files:Alt+F 'settings:Alt+,' dock:Meta+Alt
 done
 # 바탕 터미널 (#422, 사용자 12-07: ghostty 는 바탕의 창 하나, 탭·분할만): 지킴이 /usr/local/lib/deck/deck-desktop-term 이 띄우고 다시 띄운다.
 # 창 모양은 KWin 창 규칙(KWin 이 뜨기 전에 쓴다), 보이기·되돌리기는 KWin 에 늘 떠 있는 스크립트 deck-desktop-term (guest/rootfs/usr/share/kwin/scripts).
-# 끄려면 ~/.config/deck/desktop-term-off
+# 바탕에 깔지 않고 보통 창으로 쓰려면 ~/.config/deck/desktop-term-off 를 만든다 (pocketop #151): 떠 있는 것을 닫은 뒤부터 deck-toggle 이 연다
 DT=/usr/local/lib/deck/deck-desktop-term
 if [ -x $DT ] && command -v ghostty >/dev/null; then
   $DT rules
@@ -52,8 +52,9 @@ if [ -x $DT ] && command -v ghostty >/dev/null; then
   mkdir -p ~/.config/autostart
   printf '[Desktop Entry]\nType=Application\nName=Pocketop 바탕 터미널\nExec=%s\nNoDisplay=true\n' $DT > ~/.config/autostart/deck-desktop-term.desktop
   # 독의 터미널 아이콘: ghostty 를 새로 띄우지 않고(새 창이 생긴다) 바탕 터미널을 보인다 = Alt+T 와 같은 deck-toggle terminal.
+  # StartupWMClass 는 보통 창의 이름이다 (deck-toggle 의 TERM_CLASS): 창이 독의 이 아이콘에 붙는다.
   # 위 항목을 이름·아이콘이 있는 것으로 다시 쓰고, 독(작업 표시줄)에 고정된 ghostty 를 이 항목으로 바꾼다
-  printf '[Desktop Entry]\nType=Application\nName=터미널\nIcon=com.mitchellh.ghostty\nExec=/usr/local/bin/deck-toggle terminal\nNoDisplay=true\n' > "$A/deck-toggle-terminal.desktop"
+  printf '[Desktop Entry]\nType=Application\nName=터미널\nIcon=com.mitchellh.ghostty\nExec=/usr/local/bin/deck-toggle terminal\nStartupWMClass=pocketop.ghostty\nNoDisplay=true\n' > "$A/deck-toggle-terminal.desktop"
   sed -i "s#applications:$GT#applications:deck-toggle-terminal.desktop#g" ~/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null
 fi
 # 맥 배치(#418): 위 메뉴 막대·왼쪽 독은 Plasma 갱신 스크립트 deck-mac-layout.js 가 사용자마다 한 번 만든다 (guest/rootfs, APK 가 맞춤).

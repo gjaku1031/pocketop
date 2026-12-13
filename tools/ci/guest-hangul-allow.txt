@@ -32,7 +32,7 @@ guest/assets/linux/deck-kwin.sh	[deck] KWin 이 끝나 데스크탑을 끝냄
 # --- 기본에서 빠져 확장으로 나갈 것 (#25: 맥 배치·상단바·패널 테마·ghostty 와 바탕 터미널·앱 토글). 확장으로 옮길 때 두 언어로
 guest/assets/linux/deck-desktop-tweaks.sh	[Desktop Entry]\nType=Application\nName=Pocketop 바탕 터미널\nExec=%s\nNoDisplay=true\n
 guest/assets/linux/deck-desktop-tweaks.sh	[Desktop Entry]\nType=Application\nName=Pocketop 토글: %s\nExec=/usr/local/bin/deck-toggle %s\nNoDisplay=true\n
-guest/assets/linux/deck-desktop-tweaks.sh	[Desktop Entry]\nType=Application\nName=터미널\nIcon=com.mitchellh.ghostty\nExec=/usr/local/bin/deck-toggle terminal\nNoDisplay=true\n
+guest/assets/linux/deck-desktop-tweaks.sh	[Desktop Entry]\nType=Application\nName=터미널\nIcon=com.mitchellh.ghostty\nExec=/usr/local/bin/deck-toggle terminal\nStartupWMClass=pocketop.ghostty\nNoDisplay=true\n
 guest/assets/linux/deck-desktop-tweaks.sh	\n# Pocketop 기본값 (#412): 알림은 폰으로만, ⌘C·⌘V. 이 줄이 읽는 값이 이 파일의 같은 키를 이깁니다: 빼거나 바꾸려면 이 줄을 지우세요\nconfig-file = ?%s\n
 guest/assets/linux/deck-layout-dedupe.py	[deck] 두 벌로 저장된 배치를 하나로: 
 guest/assets/linux/deck-layout-dedupe.py	위젯 

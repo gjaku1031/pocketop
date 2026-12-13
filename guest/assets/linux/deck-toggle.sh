@@ -4,8 +4,10 @@
 #   dock: 왼쪽 독의 자동 숨김을 켜고 끈다 (⌘⌥D, 맥처럼, #427)
 #   front: 토글하지 않고 늘 앞으로 + 최대화 (게스트가 연 주소를 보일 때 앱이 데스크탑 밖에서 부른다, #355)
 #   browser: KDE 의 기본 브라우저 (#25). 띄우는 것은 deck-browser
-#   terminal: 바탕 터미널 (#422, Alt+T·독의 터미널 아이콘). 다른 창을 내리고 바탕 터미널을 보인다, 한 번 더면 내린 창을 되돌린다.
-#     terminal front = 늘 보이기만
+#   terminal: ghostty (Alt+T·독의 터미널 아이콘). 두 가지다 (pocketop #151):
+#     바탕에 깔기 (#422): 다른 창을 내리고 바탕 터미널을 보인다, 한 번 더면 내린 창을 되돌린다. terminal front = 늘 보이기만
+#     보통 창 (~/.config/deck/desktop-term-off 가 있으면): 브라우저·파일과 같다. 없으면 열고, 뒤에 있으면 앞으로, 앞에 있으면 내린다
+#     바꿔도 떠 있는 터미널은 그대로다: 그것이 닫힐 때까지는 그것의 방식으로 움직인다
 # 데스크탑 밖(Deck)에서 부르면 세션 D-Bus 주소가 없다: deck-desktop 이 남긴 것을 쓴다
 if [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && [ -r "${XDG_RUNTIME_DIR:-/run/deck}/deck-session-bus" ]; then
   DBUS_SESSION_BUS_ADDRESS=$(cat "${XDG_RUNTIME_DIR:-/run/deck}/deck-session-bus"); export DBUS_SESSION_BUS_ADDRESS
@@ -16,7 +18,12 @@ if [ "$1" = dock ]; then
     'panels().forEach(function (p) { if (p.location == "left") p.hiding = (p.hiding == "autohide") ? "none" : "autohide" })' >/dev/null
   exit
 fi
-if [ "$1" = terminal ] && command -v ghostty >/dev/null; then
+RUN=${XDG_RUNTIME_DIR:-/run/deck}
+# 보통 창의 이름(app id). 바탕 터미널의 deck.desktop-term 과 달라야 KWin 의 창 규칙과 스크립트가 손대지 않는다. 독의 항목(deck-desktop-tweaks)의 StartupWMClass 와 같다
+TERM_CLASS=pocketop.ghostty TERM_LOCK=$RUN/deck-term-window.lock
+term_open() { flock -n "$TERM_LOCK" true 2>/dev/null; [ $? = 1 ]; }   # 보통 창의 ghostty 가 떠 있나 (막 띄워 창이 아직 없는 때도)
+desk_open() { local p; p=$(cat "$RUN/deck-desktop-term.pid" 2>/dev/null) && [[ $p =~ ^[0-9]+$ ]] && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q -- '--class=deck.desktop-term '; }   # 지킴이의 alive 와 같다
+if [ "$1" = terminal ] && command -v ghostty >/dev/null && { desk_open || { [ ! -e ~/.config/deck/desktop-term-off ] && ! term_open; }; }; then
   # 창은 늘 하나라 띄우지 않는다: 지킴이가 띄운다. 멈춘 지킴이(1분 안에 3번 끝남)는 여기서 다시 깨운다 (하나만 돌고, 끔 파일이 있으면 곧 끝남)
   setsid /usr/local/lib/deck/deck-desktop-term >/dev/null 2>&1 < /dev/null &
   # 내린 창 목록은 KWin 에 늘 떠 있는 스크립트 deck-desktop-term 이 쥔다: 그 단축키(키 없음)를 부른다
@@ -29,7 +36,15 @@ case $1 in
     # xdg-mime 은 KDE 의 설정 파일까지 봐야 답이 맞다: 앱이 부를 때는 이 표시가 없다
     APP=$(XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 xdg-mime query default x-scheme-handler/https 2>/dev/null); APP=${APP%.desktop}; APP=${APP:-firefox}
     Q=${APP##*.}; Q=${Q#google-}; CMD=(/usr/local/bin/deck-browser) ;;
-  terminal) APP=org.kde.konsole        Q=konsole         CMD=(konsole) ;;
+  terminal)
+    if command -v ghostty >/dev/null; then
+      # 시작 메뉴에서 연 ghostty 도 터미널이다. flock -o: 잠금은 flock 만 쥔다 (터미널 안에서 뒤로 간 tmux 서버가 물려받으면 풀리지 않는다)
+      # ⌘N 은 새 창, ⌘K 는 무시 (ghostty 기본은 'k' 로 찍힌다, #439)
+      export DECK_TERM=desktop
+      APP="com.mitchellh.ghostty|$TERM_CLASS" Q=ghostty
+      CMD=(flock -n -o "$TERM_LOCK" ghostty "--class=$TERM_CLASS" --gtk-single-instance=false --quit-after-last-window-closed=true
+        --working-directory=home --keybind=super+n=new_window --keybind=super+k=ignore)
+    else APP=org.kde.konsole Q=konsole CMD=(konsole); fi ;;
   files)    APP=org.kde.dolphin        Q=dolphin         CMD=(dolphin) ;;
   settings) APP=systemsettings         Q=systemsettings  CMD=(systemsettings) ;;
   *) echo "usage: $0 browser|terminal|files|settings [front] | dock" >&2; exit 2 ;;
@@ -41,7 +56,7 @@ kw() { gdbus call --session --dest org.kde.KWin "$@"; }
 has_window() {
   local u
   for u in $(kw --object-path /WindowsRunner --method org.kde.krunner1.Match "$Q" | grep -o "'0_{[^}]*}'" | tr -d "'" | sed 's/^0_//'); do
-    kw --object-path /KWin --method org.kde.KWin.getWindowInfo "$u" | grep -qiE "'(desktopFile|resourceClass)': <'$APP'>" && return 0
+    kw --object-path /KWin --method org.kde.KWin.getWindowInfo "$u" | grep -qiE "'(desktopFile|resourceClass)': <'($APP)'>" && return 0
   done
   return 1
 }
@@ -59,9 +74,9 @@ fi
 JS=$(mktemp /tmp/deck-toggle.XXXXXX.js); N=deck-toggle-$$
 cat > "$JS" <<J
 (function () {
-  const app = "$APP".toLowerCase(), front = "$FRONT" === "1";
+  const apps = "$APP".toLowerCase().split("|"), front = "$FRONT" === "1";
   const ws = workspace.stackingOrder.filter(w => w.normalWindow && !w.skipTaskbar &&
-    ((w.desktopFileName || "").toLowerCase() === app || (w.resourceClass || "").toLowerCase() === app));
+    (apps.includes((w.desktopFileName || "").toLowerCase()) || apps.includes((w.resourceClass || "").toLowerCase())));
   if (!ws.length) return;
   const top = ws[ws.length - 1], act = workspace.activeWindow;
   if (!front && act && ws.indexOf(act) >= 0 && !act.minimized) { ws.forEach(w => { w.minimized = true; }); return; }
