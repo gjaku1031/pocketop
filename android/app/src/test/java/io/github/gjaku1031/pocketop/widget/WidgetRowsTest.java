@@ -39,6 +39,8 @@ class WidgetRowsTest {
             assertTrue(WidgetRows.fits(w("a", s)));
             Widget top = new Widget("ext/a", Widget.Slot.DECK_TOP, s, null, new Widget.Builtin("clock"));
             assertEquals(!List.of(Shape.BAR, Shape.BARS, Shape.LIST, Shape.GRAPH).contains(s), WidgetRows.fits(top));
+            for (Widget.Slot bar : List.of(Widget.Slot.BAR_START, Widget.Slot.BAR_END))
+                assertEquals(s != Shape.LIST && s != Shape.GRAPH, WidgetRows.fits(new Widget("ext/a", bar, s, null, new Widget.Builtin("clock"))), "데스크탑 막대에는 짧은 막대까지");
         }
     }
 

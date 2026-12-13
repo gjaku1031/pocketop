@@ -63,6 +63,14 @@ class WidgetPlacesTest {
         assertNull(off.get(1).empty());
     }
 
+    @Test void 데스크탑_막대의_자리는_낼_위젯이_있을_때만() {
+        assertEquals(2, places(List.of()).size());
+        List<WidgetPlaces.Place> all = places(List.of(), ext("example.a/one", Widget.Slot.BAR_END, null));
+        assertEquals(3, all.size());
+        assertEquals("데스크탑 막대 뒤쪽", all.get(2).title());
+        assertEquals(1, all.get(2).rows().size());
+    }
+
     @Test void 확장의_위젯은_누구_것인지_보인다() {
         List<WidgetPlaces.Row> side = places(List.of(), ext("example.a/disk", Widget.Slot.DECK_SIDE, "디스크"), ext("example.b/load", Widget.Slot.DECK_SIDE, null)).get(0).rows();
         WidgetPlaces.Row a = side.get(4), b = side.get(5);

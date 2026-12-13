@@ -41,7 +41,6 @@ guest/assets/linux/deck-toggle.sh	// front: 보통 창(탭바·주소줄)을 화
 guest/assets/linux/deck-toggle.sh	deck-toggle: $1 창이 뜨지 않음
 guest/rootfs/usr/local/lib/deck/deck-bar-say	deck-bar-say: Pocketop 에 닿지 못함 (
 guest/rootfs/usr/local/lib/deck/deck-bar-say	deck-bar-say: Pocketop 에 닿지 못함 (
-guest/rootfs/usr/local/lib/deck/deck-bar-say	usage: deck-bar-say open <connect|machine|usage> [번호] | close
 guest/rootfs/usr/local/lib/deck/deck-desktop-term	${WINDOW_S}초 안에 ${LIMIT}번 끝나 다시 띄우지 않음 (Alt+T 나 독의 터미널 아이콘으로 다시 깨운다)
 guest/rootfs/usr/local/lib/deck/deck-desktop-term	Pocketop 바탕 터미널 (#422)
 guest/rootfs/usr/local/lib/deck/deck-desktop-term	[deck] 바탕 터미널: $*

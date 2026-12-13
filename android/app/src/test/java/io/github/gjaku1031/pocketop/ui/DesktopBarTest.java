@@ -25,6 +25,7 @@ class DesktopBarTest {
         @Override public float measure(String s, float size, Weight w) { return s.length() * size * 0.5f; }
         @Override public float ascent(float size, Weight w) { return -0.9f * size; }
         @Override public float descent(float size, Weight w) { return 0.25f * size; }
+        @Override public float[][] icon(String glyph, float size) { return new float[][]{{-size / 2, 0, 0, -size / 2, size / 2, 0}}; }
     };
 
     static final ClaudeUsage USAGE = new ClaudeUsage(List.of(new ClaudeUsage.Limit("claude", "5h", 41.6, -1),
@@ -176,13 +177,13 @@ class DesktopBarTest {
 
     @Test
     void 쓴_때만_다른_값은_같은_글_파일에는_맨_앞에_쓴_때() throws Exception {
-        String a = DesktopBar.body(FAKE, "dev", false, null, null, "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE);
-        String b = DesktopBar.body(FAKE, "dev", false, null, null, "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE);
+        String a = DesktopBar.body(FAKE, "dev", false, null, null, "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE, List.of());
+        String b = DesktopBar.body(FAKE, "dev", false, null, null, "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE, List.of());
         assertEquals(a, b, "DesktopBarFile 은 이 글로 견준다 (B11)");
         assertFalse(new JSONObject(a).has("at"));
         assertEquals("[32400000,0,32400000]", new JSONObject(a).getJSONArray("zone").toString(), "위젯의 시계가 셈할 시간대 (#61)");
         assertFalse(a.equals(DesktopBar.body(FAKE, "dev", false, null, null, "12.06 17:13 (일)", new long[]{-18_000_000, 0, 0},
-                new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE)), "시간대가 바뀌면 새로 쓴다");
+                new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE, List.of())), "시간대가 바뀌면 새로 쓴다");
         JSONObject f = new JSONObject(DesktopBar.stamp(a, 1796469000123L));
         assertEquals(1796469000123L, f.getLong("at"));
         assertEquals(2, f.getInt("v"));
@@ -223,13 +224,13 @@ class DesktopBarTest {
     void 아이콘_움직임_상태는_칩마다_anim() throws Exception {
         MachineStats s = MachineStats.parse(MachineStatsTest.SAMPLE);
         JSONObject o = new JSONObject(DesktopBar.body(FAKE, "dev", false, TopBarLine.machine("dev", s, false), TopBarLine.usage(USAGE),
-                "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[3], DesktopBar.Anim.of(65, true)));
+                "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[3], DesktopBar.Anim.of(65, true), List.of()));
         assertTrue(chip(o, "machine").getJSONObject("anim").getBoolean("spin"), "65% ≥ 30%");
         assertTrue(chip(o, "usage").getJSONObject("anim").getBoolean("working"));
         assertFalse(chip(o, "connect").has("anim"));
         assertFalse(chip(o, "clock").has("anim"));
         JSONObject still = new JSONObject(DesktopBar.body(FAKE, "dev", false, TopBarLine.machine("dev", s, false), TopBarLine.usage(USAGE),
-                "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE));
+                "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE, List.of()));
         assertFalse(chip(still, "machine").getJSONObject("anim").getBoolean("spin"));
         assertFalse(chip(still, "usage").getJSONObject("anim").getBoolean("working"));
     }

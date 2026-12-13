@@ -64,4 +64,13 @@ class GuestOutputTest {
         assertEquals("50%", v.bars().get(3).text());
         assertEquals(0.5f, v.bars().get(3).total());
     }
+
+    @Test void 창의_내용은_detail_에() {
+        assertNull(ok("{\"text\":\"a\"}").detail());
+        WidgetValue.Detail d = ok("{\"detail\":{\"title\":\"Machines\",\"items\":[{\"label\":\"dev\",\"text\":\"12ms\",\"tone\":\"ok\",\"note\":\"x\"},{\"value\":0.5}]}}").detail();
+        assertEquals("Machines", d.title());
+        assertEquals(new WidgetValue.Item("dev", Float.NaN, "12ms", Tone.OK, "x"), d.items().get(0));
+        assertEquals(new WidgetValue.Item("", 0.5f, "50%", Tone.NORMAL, ""), d.items().get(1));
+        for (String s : new String[]{"{\"detail\":[]}", "{\"detail\":\"x\"}", "{\"detail\":{\"items\":[{\"value\":2}]}}"}) bad(s);
+    }
 }

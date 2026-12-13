@@ -93,7 +93,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         @Override public void beforeSwitch() { mouse.stopCircle("모니터 앱 바꿈"); }
         @Override public void applyFront() { if (presentation != null) presentation.applyApp(); }
         @Override public void afterSwitch() {
-            DesktopBarFeed.of(session).changed();   // 위 막대 아이콘은 데스크탑이 앞일 때만 움직인다 (#429)
+            DesktopBarFeed.of(session).frontChanged();
             cursor.update();
         }
     };

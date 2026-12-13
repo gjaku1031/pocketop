@@ -90,7 +90,10 @@ public class MonitorPresentation extends Presentation {
 
         root = new FrameLayout(getContext());
         // 위 막대 값: 모니터 화면이 있는 동안 붙은 머신·머신 목록을 들여다본다 (ADR-0031 결정 5)
-        DesktopBarFeed.of(session).start(getContext().getApplicationContext());
+        DesktopBarFeed.of(session).start(getContext().getApplicationContext(), new DesktopBarWidgets.Host() {
+            @Override public boolean desktopUp() { return act.desktopOpen(); }
+            @Override public void tap(io.github.gjaku1031.pocketop.extension.ExtensionPress p) { act.deck.press(p); }
+        });
         // 문라이트 영상과 데스크탑 화면은 상태 글 화면(idle)보다 아래에 둔다: SurfaceView 는 자기 자리에 구멍을 뚫어, 먼저 그린 것을 지운다
         moonView = newMoonView();
         root.addView(moonView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

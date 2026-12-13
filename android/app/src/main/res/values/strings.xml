@@ -72,6 +72,11 @@
     <string name="widgets_top">Right end of the top line</string>
     <string name="widgets_top_note">Warnings and notices in the top line are not widgets and cannot be turned off</string>
     <string name="widgets_top_empty">No widgets go here yet. Extensions with widgets for this spot will appear once installed</string>
+    <string name="widgets_bar_start">Desktop panel, start</string>
+    <string name="widgets_bar_end">Desktop panel, end</string>
+    <string name="widgets_bar_note">Shown only when the Pocketop status widget is on the desktop panel. Use an extension that puts it there, such as the Mac-style one, or add it to the panel yourself</string>
+    <!-- 확장의 위젯이 데스크탑 막대에서 여는 창에 줄이 하나도 없을 때 -->
+    <string name="bar_widget_empty">Nothing to show</string>
     <string name="widget_clock">Clock</string>
     <string name="widget_battery">Battery</string>
     <string name="widget_usage">Phone usage bars</string>

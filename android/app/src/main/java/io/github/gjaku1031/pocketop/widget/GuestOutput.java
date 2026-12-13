@@ -2,6 +2,8 @@ package io.github.gjaku1031.pocketop.widget;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.widget.WidgetValue.Bar;
+import io.github.gjaku1031.pocketop.widget.WidgetValue.Detail;
+import io.github.gjaku1031.pocketop.widget.WidgetValue.Item;
 import io.github.gjaku1031.pocketop.widget.WidgetValue.Line;
 import io.github.gjaku1031.pocketop.widget.WidgetValue.Tone;
 
@@ -42,20 +44,30 @@ public final class GuestOutput {
             JSONObject o = new JSONObject(s);
             List<Bar> bars = new ArrayList<>();
             List<Line> lines = new ArrayList<>();
-            JSONArray items = array(o, "items");
-            for (int i = 0; items != null && i < Math.min(items.length(), MAX_LINES); i++) {
-                JSONObject item = items.getJSONObject(i);
-                Tone tone = tone(item);
-                float value = value(item);
-                String label = text(item, "label"), text = text(item, "text");
-                if (bars.size() < MAX_BARS) bars.add(new Bar(label, value, Float.NaN, shown(text, value), tone));
-                lines.add(new Line(label, shown(text, value), tone, text(item, "note"), Tone.MUTED));
+            for (Item i : items(o)) {
+                if (bars.size() < MAX_BARS) bars.add(new Bar(i.label(), i.value(), Float.NaN, i.text(), i.tone()));
+                lines.add(new Line(i.label(), i.text(), i.tone(), i.note(), Tone.MUTED));
             }
             float value = value(o);
-            return new WidgetValue(shown(text(o, "text"), value), value, icon(o), tone(o), bars, lines, null);
+            Object d = o.opt("detail");
+            if (d != null && !(d instanceof JSONObject)) throw new Unreadable("detail 이 객체가 아님");
+            return new WidgetValue(shown(text(o, "text"), value), value, icon(o), tone(o), bars, lines, null,
+                    d == null ? null : new Detail(text((JSONObject) d, "title"), items((JSONObject) d)));
         } catch (JSONException e) {
             throw new Unreadable("JSON 이 아님");
         }
+    }
+
+    @NotShown("까닭은 로그에만")
+    private static List<Item> items(JSONObject o) throws Unreadable, JSONException {
+        List<Item> out = new ArrayList<>();
+        JSONArray items = array(o, "items");
+        for (int i = 0; items != null && i < Math.min(items.length(), MAX_LINES); i++) {
+            JSONObject item = items.getJSONObject(i);
+            float value = value(item);
+            out.add(new Item(text(item, "label"), value, shown(text(item, "text"), value), tone(item), text(item, "note")));
+        }
+        return out;
     }
 
     /** 글이 없으면 값을 퍼센트로, 둘 다 없으면 줄표 */

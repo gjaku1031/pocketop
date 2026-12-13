@@ -7,6 +7,8 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.List;
+
 /**
  * 데스크탑 위 막대(#418, #421)에 넘길 값: 칩과, 칩을 누르면 뜨는 창 셋(연결 목록·모니터링·사용량)의 그리기 목록.
  * 연결 창은 보기만 한다 (#412 ②, 사용자 12-07): 줄을 눌러 머신을 고르지 않아 누를 줄의 자리(rows·host)를 싣지 않는다.
@@ -19,6 +21,7 @@ import org.json.JSONObject;
  *  "link":{"name":"dev"|null, "ok":bool},
  *  "chips":[{"id":"connect"|"machine"|"usage"|"clock", "w":너비, "ops":[…], "tip":글|null,
  *            "short":{"w","ops"}|null}, …],                                  short = 덧붙임 글을 뺀 모양 (좁을 때)
+ *  확장의 칩(id 에 빗금) "side":"start"|"end", "press":bool                    자리와, 창이 없을 때 누르면 앱에 알릴지 ({@link WidgetChip})
  *  머신 칩 "anim":{"spin":bool}, 사용량 칩 "anim":{"working":bool}               아이콘 움직임 상태 (#429, {@link Anim})
  *  "panels":{"connect":{"w","h","ops","at"}, "machine":{…}, "usage":{…}}}  at = 그 값을 받은 때 (ms, 모르면 0)</pre>
  * 카메라·마이크 사용 중(#420)은 여기에 두지 않는다: 폰 머리줄에만 보인다 (사용자 12-06).
@@ -92,15 +95,16 @@ public final class DesktopBar {
      */
     public static String json(DeckPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
                               PanelOps[] panels, long nowMs) {
-        return stamp(body(p, target, failing, machine, usage, clock, TopBarLine.zone(nowMs), panels, Anim.NONE), nowMs);
+        return stamp(body(p, target, failing, machine, usage, clock, TopBarLine.zone(nowMs), panels, Anim.NONE, List.of()), nowMs);
     }
 
     /**
      * {@link #json} 에서 쓴 때({@code "at"})만 뺀 글: 값이 같은지 이것으로 견준다 (DesktopBarFile, #421 B11).
+     * extra = 확장의 칩들 (차례대로, 앱의 연결 칩과 나머지 사이).
      * zone = 시계가 셈할 시간대 ({@link TopBarLine#zone}), days = 앱 언어의 요일. 창마다 값 시각 {@code at} 은 그대로 들어 있다 (그 값이 바뀌면 다른 글). anim = 아이콘 움직임 상태 (#429)
      */
     public static String body(DeckPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
-                              long[] zone, PanelOps[] panels, Anim anim) {
+                              long[] zone, PanelOps[] panels, Anim anim, List<WidgetChip> extra) {
         try {
             JSONObject o = new JSONObject();
             o.put("v", VERSION);
@@ -111,6 +115,7 @@ public final class DesktopBar {
             o.put("link", new JSONObject().put("name", target == null ? JSONObject.NULL : target).put("ok", target != null && !failing));
             JSONArray chips = new JSONArray();
             chips.put(connectChip(p, target));
+            for (WidgetChip c : extra) chips.put(chip(c.id(), c.w(), c.ops(), null).put("side", c.start() ? "start" : "end").put("press", c.press()));
             if (machine != null) chips.put(meterChip(p, "machine", machine).put("anim", new JSONObject().put("spin", anim.spin)));
             if (usage != null) chips.put(meterChip(p, "usage", usage).put("anim", new JSONObject().put("working", anim.working)));
             chips.put(clockChip(p, clock));
@@ -118,6 +123,7 @@ public final class DesktopBar {
             JSONObject ps = new JSONObject();
             String[] ids = {"connect", "machine", "usage"};
             for (int i = 0; i < ids.length && i < panels.length; i++) if (panels[i] != null) ps.put(ids[i], panel(panels[i]));
+            for (WidgetChip c : extra) if (c.panel() != null) ps.put(c.id(), panel(c.panel()));
             o.put("panels", ps);
             return o.toString();
         } catch (JSONException e) {

@@ -45,8 +45,14 @@ final class WidgetPlaces {
     static List<Place> of(boolean column, WidgetLayout layout, List<Widget> all, List<WidgetEngine.Shown> shown, Map<String, String> owners) {
         List<Row> side = rows(layout.items(Widget.Slot.DECK_SIDE, all), shown, owners), top = rows(layout.items(Widget.Slot.DECK_TOP, all), shown, owners);
         Toggle toggle = new Toggle(Texts.get(R.string.widgets_side_show), Texts.get(column ? R.string.widgets_side_on : R.string.widgets_side_off), column);
-        return List.of(new Place(Texts.get(R.string.widgets_side), null, null, toggle, side),
-                new Place(Texts.get(R.string.widgets_top), Texts.get(R.string.widgets_top_note), top.isEmpty() ? Texts.get(R.string.widgets_top_empty) : null, null, top));
+        List<Place> out = new ArrayList<>(List.of(new Place(Texts.get(R.string.widgets_side), null, null, toggle, side),
+                new Place(Texts.get(R.string.widgets_top), Texts.get(R.string.widgets_top_note), top.isEmpty() ? Texts.get(R.string.widgets_top_empty) : null, null, top)));
+        // 데스크탑 막대의 자리는 거기 낼 확장이 있을 때만
+        for (Widget.Slot s : List.of(Widget.Slot.BAR_START, Widget.Slot.BAR_END)) {
+            List<Row> bar = rows(layout.items(s, all), shown, owners);
+            if (!bar.isEmpty()) out.add(new Place(Texts.get(s == Widget.Slot.BAR_START ? R.string.widgets_bar_start : R.string.widgets_bar_end), Texts.get(R.string.widgets_bar_note), null, null, bar));
+        }
+        return out;
     }
 
     private static List<Row> rows(List<WidgetLayout.Item> items, List<WidgetEngine.Shown> shown, Map<String, String> owners) {

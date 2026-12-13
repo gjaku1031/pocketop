@@ -72,6 +72,11 @@
     <string name="widgets_top">머리줄 오른쪽 끝</string>
     <string name="widgets_top_note">머리줄의 경고와 알림 글은 위젯이 아니라서 끌 수 없어요</string>
     <string name="widgets_top_empty">여기에 놓을 위젯이 없어요. 위젯이 든 확장을 설치하면 나와요</string>
+    <string name="widgets_bar_start">데스크탑 막대 앞쪽</string>
+    <string name="widgets_bar_end">데스크탑 막대 뒤쪽</string>
+    <string name="widgets_bar_note">데스크탑 막대에 Pocketop 상태 위젯이 있어야 보여요. 맥 스타일처럼 그것을 놓아 주는 확장을 쓰거나, 막대에 직접 더해 주세요</string>
+    <!-- 확장의 위젯이 데스크탑 막대에서 여는 창에 줄이 하나도 없을 때 -->
+    <string name="bar_widget_empty">보일 것이 없음</string>
     <string name="widget_clock">시계</string>
     <string name="widget_battery">배터리</string>
     <string name="widget_usage">폰 사용량 막대</string>

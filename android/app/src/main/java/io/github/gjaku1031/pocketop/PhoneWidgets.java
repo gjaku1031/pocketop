@@ -3,7 +3,6 @@ package io.github.gjaku1031.pocketop;
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -15,16 +14,12 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import io.github.gjaku1031.pocketop.extension.AndroidExtensionPort;
 import io.github.gjaku1031.pocketop.extension.Declared;
 import io.github.gjaku1031.pocketop.extension.DeclaredWidgets;
 import io.github.gjaku1031.pocketop.extension.ExtensionPress;
-import io.github.gjaku1031.pocketop.guest.GuestWork;
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
-import io.github.gjaku1031.pocketop.text.GuestLanguage;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.BatteryView;
@@ -33,14 +28,12 @@ import io.github.gjaku1031.pocketop.ui.TileGrid;
 import io.github.gjaku1031.pocketop.ui.UsageView;
 import io.github.gjaku1031.pocketop.usage.BatteryBadge;
 import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
-import io.github.gjaku1031.pocketop.widget.CommandRunner;
 import io.github.gjaku1031.pocketop.widget.Widget;
 import io.github.gjaku1031.pocketop.widget.WidgetEngine;
 import io.github.gjaku1031.pocketop.widget.WidgetLayout;
 import io.github.gjaku1031.pocketop.widget.WidgetRows;
 import io.github.gjaku1031.pocketop.widget.WidgetValue;
 
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -102,15 +95,7 @@ final class PhoneWidgets {
         top = new LinearLayout(act);
         top.setGravity(Gravity.CENTER_VERTICAL);
         sources = new WidgetSources(act, session, h);
-        CommandRunner runner = new CommandRunner(PhoneWidgets::launch, r -> h.post(r), Paths.get("/proc"), pid -> android.os.Process.sendSignal(pid, 9));
-        engine = new WidgetEngine(sources.all(), new WidgetEngine.Guest() {
-            @Override public boolean up() { return guestUp(); }
-            @Override public Runnable run(Widget.Command c, Consumer<WidgetEngine.Outcome> done) { return runner.run(c, done); }
-        }, (ms, r) -> {
-            Runnable once = r::run;
-            h.postDelayed(once, ms);
-            return () -> h.removeCallbacks(once);
-        }, SystemClock::elapsedRealtime, s -> {
+        engine = GuestWidgets.engine(h, sources.all(), this::guestUp, s -> {
             Consumer<WidgetEngine.Shown> v = views.get(s.widget().id());
             if (v != null) v.accept(s);
             onChange.run();
@@ -149,7 +134,13 @@ final class PhoneWidgets {
     // ================= 배치 화면 (#120) =================
     void onChange(Runnable r) { onChange = r; }
 
-    List<WidgetPlaces.Place> places() { return WidgetPlaces.of(act.settings.sideColumn(), act.settings.widgets(), all(), engine.shown(), owners); }
+    List<WidgetPlaces.Place> places() {
+        List<WidgetEngine.Shown> shown = new ArrayList<>(engine.shown());
+        shown.addAll(bar().shown());
+        return WidgetPlaces.of(act.settings.sideColumn(), act.settings.widgets(), all(), shown, owners);
+    }
+
+    private DesktopBarWidgets bar() { return DesktopBarFeed.of(session).widgets; }
 
     /** 오른쪽 칸을 끄기 바로 전에 부른다: 그때 보이는 타일로 껐을 때의 자리를 정하는 것은 폰 덱이다 */
     void beforeOff(Runnable r) { beforeOff = r; }
@@ -167,7 +158,7 @@ final class PhoneWidgets {
     void move(String id, int dir) { place(act.settings.widgets().move(id, dir, all())); }
 
     /** 멈춘 위젯을 한 번 더 돌린다 */
-    void retry(String id) { engine.retry(id); }
+    void retry(String id) { if (!engine.retry(id)) bar().retry(id); }
 
     /** 그릴 수 있는 위젯 모두 */
     private List<Widget> all() {
@@ -186,26 +177,10 @@ final class PhoneWidgets {
     }
 
     // ================= 게스트 =================
-    /**
-     * 우분투가 켜져 있나: 데스크탑이 떠 있거나 폰 터미널의 셸이 우분투에서 돈다. 우분투를 통째로 만지는 중(설치·복원·백업)이면 꺼진 것으로 친다:
-     * 그 일은 우분투의 프로세스가 다 끝나기를 기다린다
-     */
+    /** 우분투가 켜져 있나: 데스크탑이 떠 있거나 폰 터미널의 셸이 우분투에서 돈다 */
     private boolean guestUp() {
-        if (GuestWork.PROCESS.now() != null || !LinuxRuntime.available()) return false;
         TerminalBackend terminal = session.local();
         return act.desktopOpen() || terminal != null && terminal.inGuest();
-    }
-
-    /** env 를 거쳐 띄운다: PATH 에서 이름을 찾고, 스크립트의 첫 줄(#!)을 읽는 것은 우분투 안에서 해야 한다 */
-    private static ProcessBuilder launch(Widget.Command c) {
-        List<String> args = new ArrayList<>(c.argv());
-        String folder = c.env().get(DeclaredWidgets.FOLDER);
-        if (folder != null) args.addAll(0, List.of("-C", folder));   // 확장의 프로그램은 설치 폴더에서 돈다 (규격 4.2)
-        ProcessBuilder pb = LinuxRuntime.process("/usr/bin/env", args.toArray(new String[0]));
-        pb.environment().put("LANG", GuestLanguage.lang());   // 위젯의 글은 사람이 본다
-        pb.environment().putAll(c.env());
-        if (folder != null) AndroidExtensionPort.phone(pb.environment());
-        return pb;
     }
 
     // ================= 놓기 =================

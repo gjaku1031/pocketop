@@ -47,12 +47,14 @@ final class DesktopBarFeed {
     private final MachineDirectory directory;
     private final DesktopBarFile file = new DesktopBarFile();
     private final DesktopBarLink link;
+    /** 확장이 낸 칩 */
+    final DesktopBarWidgets widgets;
     /** 글을 재는 붓 (그리지 않음) */
     private final CanvasPaint measure = new CanvasPaint();
     private boolean started;
     /** 시간대 듣기를 그만두는 것 (started 인 동안) */
     private Runnable zoneOff;
-    /** 위젯에 열린 창 (connect·machine·usage, 없으면 null) */
+    /** 위젯에 열린 창 (connect·machine·usage, 확장의 위젯이면 그 id, 없으면 null) */
     private String open;
     /** 연결 창이 열린 동안의 줄 차례 (열 때 정한다, 닫혔으면 null) */
     private List<String> connectOrder;
@@ -68,11 +70,13 @@ final class DesktopBarFeed {
         // 위 막대가 보이는 동안만 붙은 머신을 들여다본다: 문라이트 때는 보일 곳이 없다
         watch = new MachineWatch(() -> session.monitorApp() == MonitorApp.DESKTOP, this::changed);
         directory = new MachineDirectory(this::changed);
-        link = new DesktopBarLink(this::panel);
+        widgets = new DesktopBarWidgets(session, this::changed);
+        link = new DesktopBarLink(this::panel, widgets::press);
     }
 
     /** 모니터 화면이 생김: 들여다보기를 시작하고 위젯의 창 소식을 듣는다 */
-    void start(android.content.Context app) {
+    void start(android.content.Context app, DesktopBarWidgets.Host host) {
+        widgets.start(app, host);
         if (started) return;
         started = true;
         watch.start();
@@ -94,6 +98,7 @@ final class DesktopBarFeed {
     void stop() {
         if (!started) return;
         started = false;
+        widgets.stop();
         watch.stop();
         watch.setFast(false);
         directory.stop();
@@ -101,7 +106,7 @@ final class DesktopBarFeed {
         zoneOff.run();
     }
 
-    /** 위젯의 창이 열림·닫힘 ({@link DesktopBarLink}, 바뀔 때와 열린 동안 박자마다). which = connect·machine·usage, 닫히면 null */
+    /** 위젯의 창이 열림·닫힘 ({@link DesktopBarLink}, 바뀔 때와 열린 동안 박자마다). which = connect·machine·usage 나 확장의 위젯 id, 닫히면 null */
     private void panel(String which) {
         if (!java.util.Objects.equals(which, open)) {
             open = which;
@@ -113,7 +118,13 @@ final class DesktopBarFeed {
         changed();
     }
 
-    /** 값이 바뀜 (붙은 머신·머신 목록·사용량·모니터 앱): 위 막대 값을 다시 적는다. 같은 글이면 쓰지 않는다 */
+    /** 모니터 앱이 바뀜: 데스크탑이 앞일 때만 아이콘이 움직이고(#429) 확장의 칩을 읽는다 */
+    void frontChanged() {
+        widgets.sync();
+        changed();
+    }
+
+    /** 값이 바뀜 (붙은 머신·머신 목록·사용량·확장의 칩): 위 막대 값을 다시 적는다. 같은 글이면 쓰지 않는다 */
     void changed() {
         long now = System.currentTimeMillis(), el = SystemClock.elapsedRealtime();
         ClaudeUsage u = session.claudeUsage();
@@ -143,7 +154,7 @@ final class DesktopBarFeed {
             panels[2] = DesktopBar.panel(measure, UsageDetail.W, p -> UsageDetail.render(p, 0, 0, u, el), usageAt(u, now, el));
         }
         file.write(DesktopBar.body(measure, target, failing, TopBarLine.machine(target, stats, failing), TopBarLine.usage(u),
-                TopBarLine.clock(now), TopBarLine.zone(now), panels, anim(stats, failing)), now);
+                TopBarLine.clock(now), TopBarLine.zone(now), panels, anim(stats, failing), widgets.chips(measure)), now);
     }
 
     /**

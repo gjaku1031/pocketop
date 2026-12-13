@@ -166,11 +166,15 @@ public final class WidgetEngine {
         for (Cell c : cells.values()) halt(c);
     }
 
-    /** 사람이 위젯을 눌렀다. 멈춘 위젯이면 한 번 다시 돌리고 true */
+    /** 사람이 위젯을 눌렀다. 멈춘 위젯이면 한 번 다시 돌리고 true. 안 보이는 자리의 것은 다음에 보일 때 돈다 */
     public boolean retry(String id) {
         Cell c = cells.get(id);
         if (c == null || !c.stopped()) return false;
-        if (guestUp && c.kill == null) enqueue(c);
+        if (!visible) {
+            c.failures = 0;
+            c.soon();
+            show(c);
+        } else if (guestUp && c.kill == null) enqueue(c);
         return true;
     }
 

@@ -3,6 +3,7 @@
  *   connect = 왼쪽 끝, 시작 메뉴 다음: [연결: 붙은 머신 이름] → 누르면 연결 목록 창 (보기만, #412 ②: 줄을 눌러 붙지 않는다.
  *             머신은 바탕 터미널에서 이름을 쳐서 붙는다, #422)
  *   status  = 오른쪽 끝, 트레이 다음: [머신 CPU·RAM] [Claude 5h·7d] [시계] → 머신·사용량 칩은 누르면 상세 창
+ *   확장의 칩(규격 3.6 의 desktop-bar-*, id 에 빗금)은 side 가 start 면 연결 칩 다음, end 면 머신 칩 앞. 누르면 제 창, 창이 없으면 앱에 알린다 (press)
  * 값은 Deck 앱이 /run/deck/deck-bar.json (v2) 에 쓴다 (원본 android ui/DesktopBar.java). 칩과 창은 모니터와 같은 그리기 코드가 적은
  * 그리기 목록이라 여기서는 자리를 셈하지 않고 그대로 그린다 (DeckOps). 글꼴은 Deck 이 게스트에 넣은 Pretendard (FontLoader).
  * 파일 읽기(XMLHttpRequest file://)는 deck-desktop 이 켠 QML_XHR_ALLOW_FILE_READ=1 이 있어야 된다.
@@ -28,7 +29,7 @@ PlasmoidItem {
     /** Deck 이 쓴 값 (없거나 깨졌으면 null) */
     property var bar: null
     property double now: Date.now()
-    /** 열린 창 (connect·machine·usage, 없으면 "") */
+    /** 열린 창 (connect·machine·usage·확장의 위젯 id, 없으면 "") */
     property string openId: ""
     /** 방금 닫힌 창과 그 때: 같은 칩을 다시 눌러 닫을 때, 바깥 클릭으로 먼저 닫힌 창을 다시 열지 않게 */
     property string closedId: ""
@@ -89,6 +90,7 @@ PlasmoidItem {
             try { b = JSON.parse(x.responseText); } catch (e) { b = null; }
             // 같은 글이면 넣지 않는다 (#421 B11: 다시 그리지 않게)
             if (b && b.v === 2 && (!root.bar || b.at !== root.bar.at)) { root.bar = b; root.clockText = root.clock(Date.now()); }
+            if (root.openId && root.bar && !root.bar.panels[root.openId]) popup.visible = false;   // 확장이 지워졌거나 창을 더 내지 않는다
         };
         x.open("GET", root.source);
         x.send();
@@ -138,16 +140,17 @@ PlasmoidItem {
     function toggle(id, chip) {
         if (openId === id) { popup.visible = false; return; }
         if (closedId === id && Date.now() - closedAt < 400) return;   // 바깥 클릭으로 방금 닫힌 그 창
-        if (!bar || !bar.panels || !bar.panels[id]) return;
+        if (!bar || !bar.panels) return;
+        if (!bar.panels[id]) { if (id.indexOf("/") > 0) tell("press " + id); return; }
         // 다른 창으로 바꿈: 옛 창은 close 없이 닫는다 (새 open 이 Deck 에서 옛 주인을 끊는다. close 를 보내면 따로 뜬 프로세스라
         // 새 open 보다 늦게 닿아 새 창을 닫을 수 있다)
         if (openId) { switching = true; popup.visible = false; switching = false; }
         const p = bar.panels[id];
         const g = chip.mapToGlobal(0, 0);
-        // 옛 모니터 상단 바처럼: 연결 창은 칩 왼쪽 끝에(왼쪽 위젯), 상세 창은 칩 오른쪽 끝에 맞춘다 (그 아래 4px).
+        // 옛 모니터 상단 바처럼: 왼쪽 위젯의 창은 칩 왼쪽 끝에, 상세 창은 칩 오른쪽 끝에 맞춘다 (그 아래 4px).
         // 좌표는 논리 픽셀 (KDE 배율을 바꾸면 막대·칩·창이 함께 커진다). 화면 오른쪽·왼쪽 끝을 넘으면 안쪽으로 당긴다 (창 틀 그림자 +4 포함)
         const sx = chip.Screen.virtualX, sw = chip.Screen.width;
-        const want = id === "connect" ? g.x : g.x + chip.width - p.w;
+        const want = connectPart ? g.x : g.x + chip.width - p.w;
         popup.x = Math.round(Math.max(sx, Math.min(want, sx + sw - (p.w + 4))));
         popup.y = Math.round(g.y + chip.height + 4);
         openId = id;
@@ -177,17 +180,19 @@ PlasmoidItem {
      * 1280 폭에서 칩이 다 들어가고(머신·사용량·시계), 그보다 좁으면 B10 차례로 뺀다
      */
     readonly property real statusShare: 0.6
-    /** 이 위젯이 그리는 칩들 (값의 차례). 좁으면 덧붙임 글 → 사용량 → 머신 차례로 뺀다 (#421 B10): 연결·시계는 늘 */
-    readonly property var chips: !bar ? [] : bar.chips.filter(c => connectPart ? c.id === "connect" : c.id !== "connect")
+    /** 왼쪽 칩들의 몫: 확장의 칩이 전역 메뉴를 밀어내지 않게. 연결 칩은 넘쳐도 남는다 */
+    readonly property real connectShare: 0.25
+    /** 이 위젯이 그리는 칩들 (값의 차례). 좁으면 덧붙임 글 → 확장의 칩(뒤의 것부터) → 사용량 → 머신 차례로 뺀다 (#421 B10): 연결·시계는 늘 */
+    readonly property var chips: !bar ? [] : bar.chips.filter(c => connectPart === (c.id === "connect" || c.side === "start"))
     function chipsWidth(list) { return Math.ceil(list.reduce((s, c) => s + c.w, 0) + chipGap * Math.max(0, list.length - 1) + (connectPart ? 0 : edge)); }
     /** 폭 avail 에 드는 칩들: 합은 한 번 세고 뺄 때마다 그 칩 몫만 덜어낸다 */
     function fit(avail) {
-        let use = chips.map(c => ({ id: c.id, w: c.w, ops: c.ops, tip: c.tip, anim: c.anim }));
+        let use = chips.map(c => ({ id: c.id, w: c.w, ops: c.ops, tip: c.tip, anim: c.anim, press: c.press }));
         let total = chipsWidth(use);
         if (total <= avail) return use;
-        use = chips.map(c => c.short ? { id: c.id, w: c.short.w, ops: c.short.ops, tip: c.tip, anim: c.anim } : { id: c.id, w: c.w, ops: c.ops, tip: c.tip, anim: c.anim });
+        use = chips.map(c => c.short ? { id: c.id, w: c.short.w, ops: c.short.ops, tip: c.tip, anim: c.anim } : { id: c.id, w: c.w, ops: c.ops, tip: c.tip, anim: c.anim, press: c.press });
         total = chipsWidth(use);
-        for (const id of ["usage", "machine"]) {
+        for (const id of chips.filter(c => c.side).map(c => c.id).reverse().concat(["usage", "machine"])) {
             if (total <= avail) break;
             const c = use.find(c => c.id === id);
             if (!c) continue;
@@ -201,7 +206,7 @@ PlasmoidItem {
         id: strip
         // 얼마나 보일지는 화면 폭으로 정하고 패널에는 그 폭을 그대로 요구한다: 패널이 몇 px 만 줄여도 칩 하나가 통째로 빠지지 않게
         // Screen.width 는 논리 픽셀이고 모니터를 바꿔 꽂으면 바뀐다: 그때 B10 숨김 차례를 새 폭으로 다시 고르고, 열린 창은 닫는다 (자리가 옛 화면 기준)
-        readonly property var shown: root.fit(Screen.width * root.statusShare)
+        readonly property var shown: root.fit(Screen.width * (root.connectPart ? root.connectShare : root.statusShare))
         readonly property real screenWidth: Screen.width
         onScreenWidthChanged: popup.visible = false
         Layout.preferredWidth: root.bar ? root.chipsWidth(shown) : empty.width + (root.connectPart ? 0 : root.edge)
@@ -253,7 +258,7 @@ PlasmoidItem {
                     required property int index
                     readonly property string json: JSON.stringify(strip.shown[index] || {})
                     readonly property var modelData: JSON.parse(json)
-                    readonly property bool opens: modelData.id === "connect" || modelData.id === "machine" || modelData.id === "usage"
+                    readonly property bool opens: modelData.id === "connect" || modelData.id === "machine" || modelData.id === "usage" || modelData.press === true
                     width: modelData.w
                     height: root.barH
                     DeckOps {

@@ -118,7 +118,8 @@ say=$root/guest/rootfs/usr/local/lib/deck/deck-bar-say
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 eq "deck-bar-say: 머신 고르기(connect <머신>)는 없다 (2)" 2 "$(python3 "$say" connect dev 2>/dev/null; echo $?)"
 eq "deck-bar-say: 모르는 창은 거절 (2)" 2 "$(XDG_RUNTIME_DIR=$tmp python3 "$say" open pick 2>/dev/null; echo $?)"
-eq "main.qml 은 연결 칩을 누르면 창을 연다 (연결·머신·사용량 칩)" 1 "$(grep -c 'readonly property bool opens: modelData.id === "connect" || modelData.id === "machine" || modelData.id === "usage"$' "$qml/main.qml")"
+eq "deck-bar-say: 확장의 위젯 id 가 아니면 누름도 거절 (2)" 2 "$(XDG_RUNTIME_DIR=$tmp python3 "$say" press 'a/b;c' 2>/dev/null; echo $?)"
+eq "main.qml 은 연결 칩을 누르면 창을 연다 (연결·머신·사용량 칩, 확장의 칩은 누를 것이 있을 때)" 1 "$(grep -c 'readonly property bool opens: modelData.id === "connect" || modelData.id === "machine" || modelData.id === "usage" || modelData.press === true$' "$qml/main.qml")"
 eq "main.qml·DeckPopup 에 고르기(hover·rows·pick)가 없다" 0 "$(grep -cE 'hover|\.rows|pick\(|"connect " *\+' "$qml/main.qml" "$qml/DeckPopup.qml" | awk -F: '{s+=$2} END {print s}')"
 eq "Java 위젯 소식 받기가 open connect 를 받는다" 1 "$(grep -c '"connect"' "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/DesktopBarLink.java")"
 # 바탕 터미널(데스크탑 ghostty)에서 붙은 머신을 Deck 이 받는지 (#412·#422): 지킴이가 주는 DECK_TERM = HerdrTarget.DESKTOP, parse 가 desktop 줄을 받음
@@ -135,6 +136,20 @@ PY
 for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -S $tmp/deck-bar.sock ]] && break; sleep 0.1; done
 start=$SECONDS; XDG_RUNTIME_DIR=$tmp timeout 10 python3 "$say" open connect 7; rc=$?; wait
 eq "deck-bar-say open: 연결 칩을 누르면 'open connect' 를 보내고 Deck 이 끊으면 끝남 (0)" "open connect 0 yes" "$(cat "$tmp/server.out") $rc $( (( SECONDS - start < 8 )) && echo yes)"
+
+# 확장의 칩 (#144): main.qml 의 고르기(chips·fit)를 그대로 떼어 node 로 돌린다
+if command -v node > /dev/null; then
+  got=$(node - "$qml/main.qml" <<'JS'
+const src = require("fs").readFileSync(process.argv[2], "utf8");
+const filter = /readonly property var chips: !bar \? \[\] : (.*)$/m.exec(src)[1];
+const take = name => { const i = src.indexOf("    function " + name + "("); const end = src.indexOf("\n    }\n", i), line = src.indexOf("\n", i); return src.slice(i, name === "chipsWidth" ? line : end + 6); };
+const bar = { chips: [["connect", 50], ["a/x", 40, "start"], ["a/y", 40, "end"], ["b/z", 40, "end"], ["machine", 60], ["usage", 60], ["clock", 50]].map(([id, w, side]) => ({ id, w, side })) };
+const run = (connectPart, avail) => new Function("bar", "connectPart", "chipGap", "edge", "avail", "const chips = " + filter + ";" + take("chipsWidth") + take("fit") + "return fit(avail).map(c => c.id).join(',');")(bar, connectPart, 6, 10, avail);
+console.log([run(true, 400), run(true, 60), run(false, 900), run(false, 280), run(false, 200), run(false, 10)].join(" "));
+JS
+)
+  eq "확장의 칩은 제자리에 서고, 좁으면 앱의 칩보다 먼저 빠진다" "connect,a/x connect a/y,b/z,machine,usage,clock a/y,machine,usage,clock machine,usage,clock clock" "$got"
+fi
 
 # 트레이에 알림만 (#486): 트레이를 다는 스크립트마다 notifyOnly 를 옮겨 적었다 (loadTemplate 으로 한 벌만 둘 수도 있지만 같음 시험이 더 싸다)
 fn() { sed -n '/^ \* 트레이에 알림만/,/^}$/p' "$1"; }

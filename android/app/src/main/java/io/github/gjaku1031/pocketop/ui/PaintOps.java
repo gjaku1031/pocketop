@@ -72,6 +72,14 @@ public final class PaintOps implements DeckPaint {
         ops.put(new JSONArray().put("p").put(all).put(n(dx)).put(n(dy)).put(n(scale)).put(color(color)));
     }
 
+    @Override public float[][] icon(String glyph, float size) { return measure.icon(glyph, size); }
+
+    /** 아이콘 글리프 하나, 가운데가 (cx, cy). 게스트에는 아이콘 글꼴이 없어 윤곽을 다각형으로 보낸다 */
+    public void icon(String glyph, float cx, float cy, float size, int color) {
+        float[][] shape = icon(glyph, size);
+        if (shape.length > 0) polygons(shape, cx, cy, 1, color);
+    }
+
     /** {@link #since} 의 셈 */
     public enum Since { AGO, LEFT }
 

@@ -18,6 +18,9 @@ public interface DeckPaint {
     float ascent(float size, Weight w);
     float descent(float size, Weight w);
 
+    /** 아이콘 글리프의 윤곽: 크기 size 로 그렸을 때의 꼭짓점 {x,y,…} 들, 가운데가 (0,0). 글꼴에 없으면 빈 배열 */
+    float[][] icon(String glyph, float size);
+
     /** 높이 h 칸의 세로 가운데에 놓는 글의 기준선 (옛 모니터 상단 바의 base()) */
     default float middle(float h, float size, Weight w) { return (h - ascent(size, w) - descent(size, w)) / 2f; }
 

@@ -25,6 +25,8 @@ import java.util.function.Consumer;
  * <ul>
  * <li>{@code open <connect|machine|usage>}: 창을 연 위젯이 띄운 deck-bar-say 가 연결을 쥔 채 5초마다 보낸다 ('살아 있음').
  *     그 연결이 창의 주인이다. 주인이 바뀌거나(다른 창) 닫히면 Deck 이 옛 연결을 끊어 그 프로세스가 끝난다.</li>
+ * <li>{@code open <확장의 위젯 id>}: 확장의 칩이 연 창 (#144). 값은 확장이 적은 간격대로 온다.</li>
+ * <li>{@code press <확장의 위젯 id>}: 창이 없는 확장의 칩을 눌렀다 (짧은 연결).</li>
  * <li>{@code close}: 닫힘 (짧은 연결).</li>
  * </ul>
  * 주인 연결이 끊기거나 {@value #LEASE_MS}ms 동안 소식이 없으면 닫힌 것으로 본다 (plasmashell 이 죽어도 빠른 갱신이 남지 않게).
@@ -42,8 +44,10 @@ final class DesktopBarLink {
     static final int MAX_CONN = 8;
     private static final int MAX = 256;
 
-    /** 메인 스레드: 열린 창 (connect·machine·usage, 닫히면 null). 바뀔 때와 열린 동안 박자마다 */
+    /** 메인 스레드: 열린 창 (connect·machine·usage 나 확장의 위젯 id, 닫히면 null). 바뀔 때와 열린 동안 박자마다 */
     private final Consumer<String> panel;
+    /** 메인 스레드: 눌린 확장의 위젯 */
+    private final Consumer<String> pressed;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final java.util.concurrent.atomic.AtomicInteger conns = new java.util.concurrent.atomic.AtomicInteger();
     private Thread thread;
@@ -54,7 +58,10 @@ final class DesktopBarLink {
     private LocalSocket owner;
     private long heardAt;
 
-    DesktopBarLink(Consumer<String> panel) { this.panel = panel; }
+    DesktopBarLink(Consumer<String> panel, Consumer<String> pressed) {
+        this.panel = panel;
+        this.pressed = pressed;
+    }
 
     synchronized void start() {
         if (thread != null || LinuxRuntime.context() == null) return;
@@ -126,10 +133,11 @@ final class DesktopBarLink {
     /** 메인 스레드: 받은 한 줄 */
     private void heard(String line, LocalSocket from) {
         String want = null;
+        if (line.startsWith("press ")) { pressed.accept(line.substring(6).trim()); return; }
         if (line.startsWith("open ")) {
             want = line.substring(5).trim();
             // 연결 창은 보기만 한다 (#412 ②): 여는 것만 받고, 머신 고르기 같은 말은 없다
-            if (!want.equals("connect") && !want.equals("machine") && !want.equals("usage")) { Log.w(TAG, "모르는 창: " + want); return; }
+            if (!want.equals("connect") && !want.equals("machine") && !want.equals("usage") && want.indexOf('/') < 0) { Log.w(TAG, "모르는 창: " + want); return; }
         } else if (!line.equals("close")) { Log.w(TAG, "모르는 말: " + line); return; }
         heardAt = SystemClock.elapsedRealtime();
         if (want != null && from == owner && want.equals(open)) return;   // 살아 있음

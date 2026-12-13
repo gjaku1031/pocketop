@@ -225,6 +225,24 @@ class WidgetEngineTest {
         assertEquals(before + 3, runs.size(), "나으면 다시 간격대로");
     }
 
+    @Test void 안_보이는_동안_누르면_다시_보일_때_돈다() {
+        show(cmd("a", 5));
+        time.pass(0);
+        for (int i = 0; i < WidgetEngine.GIVE_UP; i++) {
+            last().done.accept(BAD);
+            time.pass(5_000);
+        }
+        engine.stop();
+        int before = runs.size();
+        assertTrue(engine.retry("ext/a"));
+        time.pass(60_000);
+        assertEquals(before, runs.size());
+        assertFalse(screen.get("ext/a").stopped());
+        engine.start();
+        time.pass(0);
+        assertEquals(before + 1, runs.size());
+    }
+
     @Test void 멈춘_까닭은_마지막_실패의_것() {
         show(cmd("a", 5));
         last().done.accept(BAD);

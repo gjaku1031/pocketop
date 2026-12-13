@@ -80,7 +80,7 @@ final class WidgetSources {
         if (battery == null || b == null) return;
         BatteryBadge badge = BatteryBadge.of(b.pct(), b.charge());
         battery.accept(!badge.visible() ? WidgetValue.NONE : new WidgetValue(badge.number() + "%", badge.level(), null,
-                badge.low() ? WidgetValue.Tone.BAD : WidgetValue.Tone.NORMAL, List.of(), List.of(), badge));
+                badge.low() ? WidgetValue.Tone.BAD : WidgetValue.Tone.NORMAL, List.of(), List.of(), badge, null));
     }
 
     // ================= 폰 사용량 =================

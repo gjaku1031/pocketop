@@ -13,8 +13,9 @@ import java.util.List;
  * @param bars  {@code BARS} 의 막대
  * @param lines {@code LIST} 의 줄
  * @param badge {@code BATTERY} 의 그림, 없으면 null
+ * @param detail 데스크탑 막대에서 누르면 뜨는 창, 없으면 null
  */
-public record WidgetValue(String text, float value, String icon, Tone tone, List<Bar> bars, List<Line> lines, BatteryBadge badge) {
+public record WidgetValue(String text, float value, String icon, Tone tone, List<Bar> bars, List<Line> lines, BatteryBadge badge, Detail detail) {
     /** 색의 뜻. 이름은 규격의 {@code tone} 과 같다 */
     public enum Tone { NORMAL, MUTED, OK, WARN, BAD }
 
@@ -27,9 +28,17 @@ public record WidgetValue(String text, float value, String icon, Tone tone, List
     /** 한 줄. value 는 이름 뒤의 주된 글, note 는 그 뒤의 덧붙임. 이름이 빈 줄은 안내다 (작게) */
     public record Line(String label, String value, Tone valueTone, String note, Tone noteTone) { }
 
+    /** 창의 내용. title 은 적지 않았으면 빈 글 */
+    public record Detail(String title, List<Item> items) {
+        public Detail { items = List.copyOf(items); }
+    }
+
+    /** 창의 한 줄. value 는 0~1, 막대가 없으면 NaN. label 과 note 는 빈 글일 수 있다 */
+    public record Item(String label, float value, String text, Tone tone, String note) { }
+
     public static final String DASH = "—";
     /** 아직 모르거나 낼 수 없는 값 (우분투가 꺼짐, 앱이 모르는 원천) */
-    public static final WidgetValue NONE = new WidgetValue(DASH, Float.NaN, null, Tone.MUTED, List.of(), List.of(), null);
+    public static final WidgetValue NONE = new WidgetValue(DASH, Float.NaN, null, Tone.MUTED, List.of(), List.of(), null, null);
 
     public WidgetValue {
         bars = List.copyOf(bars);
@@ -39,10 +48,10 @@ public record WidgetValue(String text, float value, String icon, Tone tone, List
     public static WidgetValue text(String text) { return of(text, Float.NaN, null, Tone.NORMAL); }
 
     public static WidgetValue of(String text, float value, String icon, Tone tone) {
-        return new WidgetValue(text, value, icon, tone, List.of(), List.of(), null);
+        return new WidgetValue(text, value, icon, tone, List.of(), List.of(), null, null);
     }
 
     public static WidgetValue panel(List<Bar> bars, List<Line> lines) {
-        return new WidgetValue("", Float.NaN, null, Tone.NORMAL, bars, lines, null);
+        return new WidgetValue("", Float.NaN, null, Tone.NORMAL, bars, lines, null, null);
     }
 }

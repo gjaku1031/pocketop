@@ -11,12 +11,18 @@ import java.util.Map;
  * @param label  모양 옆에 붙는 이름 (기기 언어). 없으면 null
  */
 public record Widget(String id, Slot slot, Shape shape, String label, Source source) {
-    /** 앱이 그리는 자리. 데스크탑의 자리는 아직 그리지 않는다 (규격 3.6) */
+    /** 앱이 그리는 자리. 데스크탑 바탕({@code desktop})은 아직 그리지 않는다 (규격 3.6) */
     public enum Slot {
         /** 폰 덱 오른쪽 칸 */
         DECK_SIDE,
         /** 폰 덱 머리줄의 오른쪽 끝 */
-        DECK_TOP
+        DECK_TOP,
+        /** 데스크탑 막대의 앞쪽: 시작 메뉴 다음 */
+        BAR_START,
+        /** 데스크탑 막대의 뒤쪽: 앱의 칩 앞 */
+        BAR_END;
+
+        public boolean bar() { return this == BAR_START || this == BAR_END; }
     }
 
     public enum Shape {
