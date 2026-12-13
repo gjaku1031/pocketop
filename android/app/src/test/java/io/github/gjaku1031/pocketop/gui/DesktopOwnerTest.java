@@ -126,6 +126,43 @@ class DesktopOwnerTest {
         port.next();
     }
 
+    @Test void 데스크탑만_내리면_남은_것을_치우고_다시_바랄_때까지_띄우지_않는다() throws Exception {
+        thread.start();
+        owner.surface(true);
+        FakeProcess first = port.next();
+        assertEquals(first, owner.stop());
+        port.kill(first);
+        port.none();
+        assertEquals(List.of("치움", "띄움", "치움"), port.order);
+        owner.surface(true);
+        port.next();
+        assertEquals(1, port.most.get());
+    }
+
+    @Test void 띄우는_사이에_내리라고_하면_뜬_것을_바로_끝낸다() throws Exception {
+        port.gate = new CountDownLatch(1);
+        thread.start();
+        owner.surface(true);
+        while (port.starts.get() == 0) Thread.sleep(5);
+        assertNull(owner.stop());
+        port.gate.countDown();
+        port.none();
+        assertFalse(owner.running());
+    }
+
+    @Test void 일부러_내린_것은_실패로_세지_않는다() throws Exception {
+        thread.start();
+        for (int i = 0; i < 4; i++) {   // 실패라면 두 번에 그만둔다
+            owner.surface(true);
+            FakeProcess p = port.next();
+            owner.stop();
+            owner.surface(true);   // 끝나기 전에 다시 바랐다
+            port.kill(p);
+        }
+        port.next();
+        assertFalse(port.states.contains(GuiService.DESKTOP_GAVE_UP));
+    }
+
     @Test void 깔리기_전에는_시도하지_않고_깔리면_바로_띄운다() throws Exception {
         port.usable = false;
         thread.start();

@@ -337,6 +337,10 @@ public final class WaylandCompositor {
 
     public static native void nativeResetFirstFrame();
 
+    // Deck: (Pocketop #40) 모니터의 앞: 확장의 모니터 앱의 실행 표시(POCKETOP_RUN), 빈 글이면 데스크탑. 둘째는 지금 앞인 것, 그 창이 아직 없으면 빈 글
+    public static native void nativeDeckFront(String run);
+    public static native String nativeDeckFrontShown();
+
 
     public static final int HDR_MODE_OFF = 0, HDR_MODE_ON = 1, HDR_MODE_FORCE = 2, HDR_MODE_TONEMAP = 3;
 

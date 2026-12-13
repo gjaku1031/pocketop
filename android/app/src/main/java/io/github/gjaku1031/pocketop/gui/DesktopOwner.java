@@ -33,6 +33,8 @@ final class DesktopOwner implements Runnable {
 
     // 아래는 모두 this 를 쥐고
     private boolean surface, quitting, gaveUp, up;
+    /** 떠 있거나 띄우는 중인 것을 일부러 내린다 ({@link #stop}): 그 끝은 실패가 아니다 */
+    private boolean stopping;
     /** 설치되지 않은 것을 보았다: 다음 알림까지 다시 보지 않는다 */
     private boolean missing;
     private Process running;
@@ -66,6 +68,16 @@ final class DesktopOwner implements Runnable {
         return running;
     }
 
+    /**
+     * 데스크탑만 내린다 (#40): 컴포지터와 그 위에 뜬 확장의 모니터 앱은 남는다. 다음 {@link #surface} 알림까지 다시 띄우지 않는다.
+     * 떠 있는 데스크탑을 준다 (없으면 null): 부른 쪽이 끝내고, 남은 프로세스는 주인 스레드가 치운다 (새로 띄우는 것과 겹치지 않게)
+     */
+    synchronized Process stop() {
+        surface = false;
+        stopping = true;
+        return running;
+    }
+
     synchronized boolean running() { return running != null && running.isAlive(); }
 
     /** 데스크탑이 떠서 받고 있다 */
@@ -91,8 +103,8 @@ final class DesktopOwner implements Runnable {
                 try {
                     Process p = port.start();
                     boolean late;
-                    synchronized (this) { running = p; late = quitting; }
-                    if (late) p.destroy();   // 띄우는 사이에 끝내라고 했다: quit 은 이 프로세스를 못 봤다
+                    synchronized (this) { running = p; late = quitting || stopping; }
+                    if (late) p.destroy();   // 띄우는 사이에 끝내라고 했다: quit·stop 은 이 프로세스를 못 봤다
                     else port.started(p);
                     Log.i(GuiService.TAG, "데스크탑 종료 " + p.waitFor());
                 } catch (InterruptedException e) {
@@ -111,14 +123,23 @@ final class DesktopOwner implements Runnable {
     private synchronized boolean awaitWanted() throws InterruptedException {
         while (!quitting && (!surface || gaveUp || missing)) wait();
         missing = true;
+        stopping = false;
         return !quitting;
     }
 
     private void ended() throws InterruptedException {
-        boolean again;
+        boolean again, stopped;
         synchronized (this) {
             running = null;
             up = false;
+            stopped = stopping && !quitting;
+            if (stopped) missing = false;   // 그새 다시 띄우라고 했으면 바로 띄운다
+        }
+        if (stopped) {
+            port.sweep();
+            return;
+        }
+        synchronized (this) {
             if (quitting || !surface) return;   // 볼 화면이 없다: 실패로 세지 않고 다음 Surface 를 기다린다
             again = restarts.ended(port.now());
             gaveUp = !again;

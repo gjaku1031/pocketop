@@ -43,6 +43,8 @@ extern void droiddeck_stream_set(int on);
 extern void droiddeck_stream_frame(AHardwareBuffer *ahb);
 extern unsigned droiddeck_stream_frames(void);
 extern void droiddeck_wayland_output_resized(void);
+extern void deck_wayland_set_front(const char *run);
+extern void deck_wayland_front_shown(char *out, size_t size);
 extern void droiddeck_wayland_set_output_refresh_rate(int mhz);
 extern void droiddeck_wayland_set_panel_rates(const int *rates, int count);
 extern volatile int g_fps_limit;
@@ -526,6 +528,22 @@ Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeSetOutputSize(JNIEnv
     g_output_w = w > 0 ? w : 0;
     g_output_h = h > 0 ? h : 0;
     vkp_cardboard_set_render_height(h);
+}
+
+/* Deck: (Pocketop #40) 모니터의 앞을 데스크탑과 확장의 모니터 앱 사이에서 바꾼다 */
+JNIEXPORT void JNICALL
+Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeDeckFront(JNIEnv *env, jclass clazz, jstring run) {
+    const char *r = (*env)->GetStringUTFChars(env, run, NULL);
+    if (!r) return;
+    deck_wayland_set_front(r);
+    (*env)->ReleaseStringUTFChars(env, run, r);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeDeckFrontShown(JNIEnv *env, jclass clazz) {
+    char run[160];
+    deck_wayland_front_shown(run, sizeof(run));
+    return (*env)->NewStringUTF(env, run);
 }
 
 JNIEXPORT void JNICALL

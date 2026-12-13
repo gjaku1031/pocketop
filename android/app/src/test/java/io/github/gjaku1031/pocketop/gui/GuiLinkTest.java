@@ -40,6 +40,8 @@ class GuiLinkTest {
                 case GuiService.T_PACESETTER: return "pacesetter";
                 case GuiService.T_CLIPBOARD: return "clipboard";
                 case GuiService.T_KEYBOARD_LAYOUT: return "keyboard";
+                case GuiService.T_FRONT: return "front";
+                case GuiService.T_DESKTOP: return "desktop";
                 default: return "code" + code;
             }
         }
@@ -69,6 +71,26 @@ class GuiLinkTest {
         link.connected(w2);
         assertEquals(List.of("audio auto", "pacesetter 1 0"), w.sent);
         assertEquals(List.of("audio auto", "pacesetter 1 0"), w2.sent);
+    }
+
+    @Test
+    void 확장의_모니터_앱과_데스크탑을_바라나는_Surface_보다_먼저_가고_다시_연결될_때도_보낸다() {
+        link.desktopWanted(false);
+        link.front("tile:org.example.a/term");
+        link.setSurface("S", 1920, 1080, 60, 60);
+        FakeWire w = new FakeWire();
+        link.connected(w);
+        assertEquals(List.of("audio auto", "front tile:org.example.a/term", "desktop 0 0", "surface S 1920x1080"), w.sent);
+        link.front("tile:org.example.a/term");
+        link.desktopWanted(false);
+        assertEquals(4, w.sent.size(), "같은 값은 보내지 않는다");
+        link.front("");
+        link.desktopWanted(true);
+        assertEquals(List.of("front ", "desktop 1 0"), w.sent.subList(4, 6));
+        link.disconnected();
+        FakeWire w2 = new FakeWire();
+        link.connected(w2);
+        assertEquals(List.of("audio auto"), w2.sent, "처음 값이면 보낼 것이 없다: 새로 붙은 서비스도 그 값에서 시작한다");
     }
 
     @Test

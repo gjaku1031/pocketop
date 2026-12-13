@@ -32,12 +32,13 @@ import java.io.OutputStream;
  */
 public class GuiService extends Service {
     static final String TAG = "DeckGui";
-    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기, #153)
+    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21, T_FRONT = 22, T_DESKTOP = 23;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기, #153)
     /**
      * 메인 프로세스의 받는 쪽 Binder({@link GuiClient}) 에 보내는 것: 게스트 커서 그림 (#314),
-     * 데스크탑에서 복사한 글 (#87, UTF-8 바이트), Chrome 앞으로 끝남 (#355), 데스크탑 상태 (#412 ②, {@link #DESKTOP_UP} 등)
+     * 데스크탑에서 복사한 글 (#87, UTF-8 바이트), Chrome 앞으로 끝남 (#355), 데스크탑 상태 (#412 ②, {@link #DESKTOP_UP} 등),
+     * 앞으로 낸 확장의 모니터 앱이 창을 띄웠다 (#40, 그 실행 표시)
      */
-    static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_CHROME_SHOWN = 3, T_DESKTOP_STATE = 4;
+    static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_CHROME_SHOWN = 3, T_DESKTOP_STATE = 4, T_FRONT_SHOWN = 5;
     /**
      * {@link #T_DESKTOP_STATE} 의 값: 데스크탑이 떴다(중첩 KWin 이 wayland-1 에서 받는다), 띄우는 중(처음이든 끝나서 다시든),
      * 잇달아 끝나 그만 띄움 ({@link DesktopRestarts}). 모니터 안내(MonitorNotice)가 읽는다
@@ -53,7 +54,7 @@ public class GuiService extends Service {
     /** 데스크탑을 띄우고 지키는 곳은 여기 하나다 (pocketop #47) */
     private final DesktopOwner desktop = new DesktopOwner(new GuestDesktop(), RELAUNCH_DELAY_MS);
     private Thread desktopThread;
-    /** 아래 둘은 데스크탑 주인 스레드만 만든다 (startPulse) */
+    /** 아래 둘은 {@link #startPulse} 만 만든다 */
     private volatile Process pulse;
     private volatile AudioOut audio;
     private volatile String audioTarget = AudioOut.AUTO;
@@ -62,6 +63,12 @@ public class GuiService extends Service {
      * ({@code input.KeyboardLayout#xkb}). 아직 모르면 null: 게스트의 배열을 건드리지 않는다
      */
     private volatile String keyboardLayout;
+    /** 모니터의 앞 (#40): 확장의 모니터 앱의 실행 표시, 데스크탑이면 빈 글. 컴포지터가 그 표시를 가진 창만 보인다 */
+    private volatile String front = "";
+    /** 창이 떴다고 알린 앞. 박자 스레드만 쓴다 */
+    private String frontTold = "";
+    /** 데스크탑을 바라나 (#40), Surface 를 쥐고 있나. lock */
+    private boolean desktopWanted = true, attached;
     /** 컴포지터 박자를 어디서 받을지 (#13, ADR-0019). 디버그 명령으로 바꾸고 이 프로세스의 설정 파일에 남는다 */
     private PaceSetting pace;
     private float outHz;
@@ -100,6 +107,9 @@ public class GuiService extends Service {
                     case T_CURSOR_WATCH: {
                         cursorWatcher = data.readStrongBinder();
                         cursorResend = true;
+                        // 새로 붙은 메인은 앞과 데스크탑을 처음 값으로 안다 (#40). 다르면 이 뒤에 오는 원하는 상태가 바꾼다 (GuiLink)
+                        setFront("");
+                        setDesktopWanted(true);
                         // 메인 프로세스가 새로 붙었다 (다시 떴을 수 있다): 이미 뜬 데스크탑이면 알린다. 안 뜬 것은 뜰 때 알린다
                         if (desktop.up()) sendDesktopState(DESKTOP_UP);
                         return true;
@@ -111,13 +121,20 @@ public class GuiService extends Service {
                     case T_CLIPBOARD: setClipboard(data.readString()); return true;
                     case T_KEYBOARD_LAYOUT: setKeyboardLayout(data.readString()); return true;
                     case T_AUDIO: { String t = data.readString(); audioTarget = t; AudioOut a = audio; if (a != null) a.setTarget(t); return true; }
+                    case T_FRONT: setFront(data.readString()); return true;
+                    case T_DESKTOP: setDesktopWanted(data.readInt() != 0); return true;
                     case T_COMMIT: {
+                        if (!front.isEmpty()) { WaylandCompositor.textInputCommit(data.readString()); return true; }
                         // 한글은 데스크탑 안 deck-ime 로 (ADR-0008). 컴포지터 text-input 으로 넣던 것은 없앤 브라우저 타일 길 (#153)
                         imeSend('C', data.readString());
                         return true;
                     }
                     case T_PREEDIT: {
                         String t = data.readString();
+                        if (!front.isEmpty()) {   // 확장의 모니터 앱은 KWin 밖이라 deck-ime 가 닿지 않는다: 컴포지터의 text-input 으로
+                            WaylandCompositor.textInputPreedit(t == null ? "" : t, t == null ? 0 : t.getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
+                            return true;
+                        }
                         imeSend('P', t == null ? "" : t);
                         return true;
                     }
@@ -201,12 +218,63 @@ public class GuiService extends Service {
                 // 모니터 모드가 바뀌었으면 모니터 시계를 처음부터 다시 잰다
                 if (hz.wantedHz != outHz) { outHz = hz.wantedHz; applyPace(); }
             }
-            desktop.surface(true);   // 새 Surface 는 새 기회: 그만뒀던 데스크탑도 다시 띄운다 (모니터를 다시 꽂음, 데스크탑 타일)
+            attached = true;
+            if (!front.isEmpty()) soundForProgram();
+            if (desktopWanted) desktop.surface(true);   // 새 Surface 는 새 기회: 그만뒀던 데스크탑도 다시 띄운다 (모니터를 다시 꽂음, 데스크탑 타일)
             if (desktopThread == null) {
                 desktopThread = new Thread(desktop, "deck-gui-desktop");
                 desktopThread.start();
             }
         }
+    }
+
+    /** 모니터의 앞을 바꾼다 (#40). 데스크탑 없이 뜨는 프로그램도 소리를 내야 하므로 소리 서버도 띄운다 */
+    private void setFront(String run) {
+        front = run == null ? "" : run;
+        WaylandCompositor.nativeDeckFront(front);
+        synchronized (lock) { if (attached && !front.isEmpty()) soundForProgram(); }
+    }
+
+    private void soundForProgram() { new Thread(this::startPulse, "deck-gui-sound").start(); }
+
+    /** 데스크탑을 바라나 (#40). 바라지 않으면 떠 있는 데스크탑을 내린다. 컴포지터는 남는다 */
+    private void setDesktopWanted(boolean on) {
+        synchronized (lock) {
+            if (on == desktopWanted) return;
+            desktopWanted = on;
+            if (on) {
+                if (attached) desktop.surface(true);
+                return;
+            }
+        }
+        Log.i(TAG, "데스크탑만 내림");
+        Process p = desktop.stop();
+        if (p != null) new Thread(() -> {
+            try { end(p); } catch (InterruptedException ignored) { }
+        }, "deck-gui-desktop-stop").start();
+    }
+
+    /** 끝내 달라고 하고, 3초 뒤에도 있으면 죽인다 */
+    private static void end(Process p) throws InterruptedException {
+        p.destroy();
+        if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
+    }
+
+    /** 앞으로 낸 프로그램의 창이 떴으면 메인 프로세스에 한 번 알린다 (#40): 모니터의 '띄우는 중' 안내를 걷는다. 박자 스레드 */
+    private void sendFrontShown() {
+        if (front.isEmpty()) { frontTold = ""; return; }
+        String shown = WaylandCompositor.nativeDeckFrontShown();
+        if (shown.equals(frontTold)) return;
+        IBinder to = cursorWatcher;
+        if (to == null) return;
+        Parcel d = Parcel.obtain();
+        try {
+            d.writeString(shown);
+            if (shown.isEmpty() || to.transact(T_FRONT_SHOWN, d, null, IBinder.FLAG_ONEWAY)) frontTold = shown;
+        } catch (Exception e) {   // 메인 프로세스가 죽었다: 새로 붙은 쪽은 앞을 처음부터 다시 정한다
+            Log.w(TAG, "앞의 창 알림 실패", e);
+            if (cursorWatcher == to) cursorWatcher = null;
+        } finally { d.recycle(); }
     }
 
     /** 폰 클립보드 글을 데스크탑 클립보드로 (#87). 같은 글 거르기는 메인의 ClipRelay 와 컴포지터(wl_clipboard.c)가 한다 */
@@ -499,6 +567,7 @@ public class GuiService extends Service {
 
     private void detach() {
         synchronized (lock) {
+            attached = false;
             desktop.surface(false);
             if (!started) return;
             WaylandCompositor.nativeSetSurface(null);
@@ -526,6 +595,7 @@ public class GuiService extends Service {
                         WaylandCompositor.nativeFrameTimeline(line.getExpectedPresentationTimeNanos(), line.getDeadlineNanos(), 0L);
                         WaylandCompositor.nativeVsync(data.getFrameTimeNanos());
                         sendGuestCursor();
+                        sendFrontShown();
                         ch.postVsyncCallback(this);
                     }
                 });
@@ -535,6 +605,7 @@ public class GuiService extends Service {
                 @Override public void doFrame(long t) {
                     WaylandCompositor.nativeVsync(t);
                     sendGuestCursor();
+                    sendFrontShown();
                     ch.postFrameCallback(this);
                 }
             });
@@ -596,7 +667,7 @@ public class GuiService extends Service {
     private static final String PULSE_HEAD = "# Pocketop: 게스트 소리 → 파이프 → 앱(AudioTrack) → 고른 스피커\n";
 
     /** 게스트 PulseAudio: 소리를 /run/deck/audio.fifo 로 → AudioOut 이 재생, 폰 마이크는 메인 프로세스의 media.Mic → /run/deck/mic.fifo → 소스 deck_mic (#420) */
-    private void startPulse() {
+    private synchronized void startPulse() {
         Process old = pulse;
         if (old != null && old.isAlive()) return;
         try {
@@ -725,10 +796,7 @@ public class GuiService extends Service {
             try {
                 Process sound = pulse;
                 if (sound != null) sound.destroy();
-                if (p != null && p.isAlive()) {
-                    p.destroy();
-                    if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
-                }
+                if (p != null && p.isAlive()) end(p);
                 sweepDesktop();   // 세션 맨 위만 끝나고 남은 것: 이 프로세스가 없어지면 치울 곳이 없다
             } catch (InterruptedException ignored) { }
             android.os.Process.killProcess(android.os.Process.myPid());

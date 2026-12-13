@@ -175,6 +175,22 @@ static void wl_log_to_session(const char *fmt, va_list ap) {
     droiddeck_log("program", "libwayland: %s", line);
 }
 
+/* Deck: (Pocketop #40) 환경에서 실행 표시를 읽는다. 환경은 물려받으므로 확장의 프로그램이 다시 띄운 것도 같은 표시를 갖는다 */
+static void deck_read_run(pid_t pid, char *out, size_t size) {
+    static const char key[] = "POCKETOP_RUN=";
+    char path[64], *line = NULL;
+    size_t cap = 0;
+    ssize_t n;
+    FILE *f;
+    out[0] = 0;
+    snprintf(path, sizeof(path), "/proc/%d/environ", (int)pid);
+    if (!(f = fopen(path, "re"))) return;
+    while ((n = getdelim(&line, &cap, 0, f)) > 0)
+        if (!strncmp(line, key, sizeof(key) - 1)) { snprintf(out, size, "%s", line + sizeof(key) - 1); break; }
+    free(line);
+    fclose(f);
+}
+
 static void on_client_created(struct wl_listener *l, void *data) {
     struct wl_client *client = data;
     struct client_info *ci = calloc(1, sizeof(*ci));
@@ -197,6 +213,7 @@ static void on_client_created(struct wl_listener *l, void *data) {
         }
         close(fd);
     }
+    deck_read_run(ci->pid, ci->run, sizeof(ci->run));
     ci->destroy.notify = on_client_destroyed;
     wl_client_add_destroy_listener(client, &ci->destroy);
     ci->next = g_clients;
@@ -794,6 +811,38 @@ static struct surface *toplevel_by_hwnd(uint32_t hwnd) {
     return NULL;
 }
 
+/* Deck: (Pocketop #40) 모니터의 앞. 확장의 모니터 앱은 데스크탑(중첩 KWin)과 같은 이 컴포지터에 붙고, 그 가운데 하나만 보인다.
+ * 빈 글이면 데스크탑, 아니면 그 실행 표시를 가진 프로그램. 앞이 아닌 것은 그리지 않고 입력도 주지 않는다: 창이 화면보다 작거나
+ * 바탕이 비치는 프로그램 뒤로 데스크탑이 보이지 않고, 앞인 프로그램의 창이 아직 없을 때 친 글자가 안 보이는 데스크탑에 들어가지 않는다.
+ * g_deck_front 는 컴포지터 스레드만 바꾼다 (다른 스레드는 잠그고 읽는다). 앱이 바라는 값은 g_deck_front_want 로 건너온다 */
+static char g_deck_front[160];
+static pthread_mutex_t g_deck_front_lock = PTHREAD_MUTEX_INITIALIZER;
+static char g_deck_front_want[160];
+static atomic_int g_deck_front_shown;
+
+static int deck_behind(const struct surface *s) {
+    const struct client_info *ci = client_info_of(wl_resource_get_client(s->resource));
+    return strcmp(ci ? ci->run : "", g_deck_front) != 0;
+}
+
+/* 앞인 쪽의 창을 차례를 지켜 맨 위로 모으고, 뒤로 간 창이 쥔 키를 앞으로 옮긴다. 앞의 맨 위 창을 준다 (없으면 NULL) */
+static struct surface *deck_apply_front(void) {
+    struct surface *s, *tmp, *top = NULL;
+    struct wl_list front;
+    wl_list_init(&front);
+    wl_list_for_each_safe(s, tmp, &g_toplevels, toplevel_link) {
+        if (deck_behind(s)) continue;
+        wl_list_remove(&s->toplevel_link);
+        wl_list_insert(front.prev, &s->toplevel_link);
+        if (!(s->xdg_popup && !s->popup_grab)) top = s;
+    }
+    wl_list_insert_list(g_toplevels.prev, &front);
+    if (g_key_target && deck_behind(g_key_target)) g_key_target = top;
+    if (g_ime_click && deck_behind(g_ime_click)) g_ime_click = NULL;
+    atomic_store(&g_deck_front_shown, top != NULL);
+    return top;
+}
+
 static void raise_kept_on_top(void);
 
 static void apply_zorder(void) {
@@ -830,6 +879,7 @@ static void map_toplevel(struct surface *s) {
     raise_kept_on_top();
     if (!g_desktop && !(s->xdg_popup && !s->popup_grab)) g_key_target = s;
     apply_zorder();
+    deck_apply_front();   /* Deck: 뒤에서 뜬 창이 앞을 덮거나 키를 가져가지 않게 */
     publish_query_state();
 }
 
@@ -844,6 +894,7 @@ static void unmap_toplevel(struct surface *s) {
     wl_list_remove(&s->toplevel_link);
     wl_list_init(&s->toplevel_link);
     if (g_ime_click == s) g_ime_click = NULL;
+    deck_apply_front();
     droiddeck_text_input_refocus();
 }
 
@@ -2731,6 +2782,7 @@ static struct surface *ahb_layer_only_candidate(int scene_w, int scene_h) {
     int w, h;
     if (wl_list_empty(&g_toplevels)) return NULL;
     s = wl_container_of(g_toplevels.prev, s, toplevel_link);
+    if (deck_behind(s)) return NULL;
     if (!s->dmabuf_buf || s->dmabuf_buf->img || !ahb_swapchain_has_ahb(s->dmabuf_buf)) return NULL;
     if ((g_desktop && !s->placed) || s->x != 0 || s->y != 0 || s->src_set || s->dst_set) return NULL;
     if (!wl_list_empty(&s->children)) return NULL;
@@ -3066,6 +3118,7 @@ static void render_scene(void) {
     if (g_desktop && !g_hide_shell) add_tree(&dl, g_desktop, 0, 0, 0);
     wl_list_for_each(s, &g_toplevels, toplevel_link) {
         if (g_desktop && !s->placed) continue;
+        if (deck_behind(s)) continue;
         if (g_hide_shell && !strcmp(client_name(wl_resource_get_client(s->resource)), "explorer.exe")) continue;
         add_tree(&dl, s, s->placed ? s->x : 0, s->placed ? s->y : 0, 0);
     }
@@ -3598,6 +3651,7 @@ static struct surface *toplevel_at(double x, double y) {
     struct surface *s;
     wl_list_for_each_reverse(s, &g_toplevels, toplevel_link) {
         int w, h, sx = s->placed ? s->x : 0, sy = s->placed ? s->y : 0;
+        if (deck_behind(s)) continue;
         surface_size(s, &w, &h);
         if (x >= sx && y >= sy && x < sx + w && y < sy + h) return s;
     }
@@ -3854,6 +3908,7 @@ static void constraint_activate(struct constraint *k) {
     char name[160];
     int ox, oy;
     if (k->active || k->defunct || !k->surface || !k->pointer) return;
+    if (deck_behind(k->surface)) return;   /* Deck: 안 보이는 창은 마우스를 묶지 못한다 */
     if (g_active_constraint && g_active_constraint != k)
         constraint_end(g_active_constraint, 1, "replaced by a newer request");
     k->active = 1;
@@ -4615,7 +4670,7 @@ static void key_event(uint32_t evdev, int pressed) {
     if (!target) target = g_desktop;
     if (!target) {
         struct surface *s;
-        wl_list_for_each_reverse(s, &g_toplevels, toplevel_link) { target = s; break; }
+        wl_list_for_each_reverse(s, &g_toplevels, toplevel_link) if (!deck_behind(s)) { target = s; break; }
     }
     if (!target) return;
     struct wl_client *client = wl_resource_get_client(target->resource);
@@ -4651,6 +4706,29 @@ static void output_resized(void) {
     wl_display_flush_clients(g_display);
 }
 
+/* Deck: (Pocketop #40) 앱이 정한 앞으로 바꾼다. 마우스를 묶어 둔 창(게임)이 뒤로 가면 풀어 준다: 돌아와 포인터가 들어가면 다시 묶인다.
+ * 키 초점은 첫 글자를 기다리지 않고 바로 준다: 프로그램이 초점 없는 모양(빈 커서)으로 떠 있지 않게 */
+static void deck_take_front(void) {
+    struct surface *top;
+    pthread_mutex_lock(&g_deck_front_lock);
+    const int same = !strcmp(g_deck_front, g_deck_front_want);
+    memcpy(g_deck_front, g_deck_front_want, sizeof(g_deck_front));
+    if (!same) atomic_store(&g_deck_front_shown, 0);
+    pthread_mutex_unlock(&g_deck_front_lock);
+    if (same) return;
+    droiddeck_log("window", "in front: %s", g_deck_front[0] ? g_deck_front : "the desktop");
+    if (g_active_constraint && g_active_constraint->surface && deck_behind(g_active_constraint->surface))
+        constraint_end(g_active_constraint, 1, "another app came to the front");
+    if (g_grab && deck_behind(g_grab)) g_grab = g_grab_hit = NULL;
+    top = deck_apply_front();
+    if (g_ptr_known) pointer_event(g_ptr_x, g_ptr_y, 0, 0);
+    if (top && keyboard_for(wl_resource_get_client(top->resource))) keyboard_focus(top->resource);
+    droiddeck_text_input_refocus();
+    publish_query_state();
+    schedule_render();
+    wl_display_flush_clients(g_display);
+}
+
 static int on_input_readable(int fd, uint32_t mask, void *data) {
     struct input_msg m;
     int vsync = 0;
@@ -4676,6 +4754,7 @@ static int on_input_readable(int fd, uint32_t mask, void *data) {
         case 20: stream_take(); break;
         case 21: if (!m.p1) stream_forget_all(); schedule_render(); break;
         case 22: schedule_render(); break;
+        case 23: deck_take_front(); break;
         default: deliver_pointer(&m); break;
         }
     }
@@ -4778,6 +4857,24 @@ void droiddeck_wayland_send_scene_input(int type, int a, int b) {
     (void)n;
 }
 
+/* Deck: (Pocketop #40) 앞으로 낼 프로그램의 실행 표시, 빈 글이면 데스크탑 */
+void deck_wayland_set_front(const char *run) {
+    pthread_mutex_lock(&g_deck_front_lock);
+    snprintf(g_deck_front_want, sizeof(g_deck_front_want), "%s", run);
+    pthread_mutex_unlock(&g_deck_front_lock);
+    if (g_input_pipe[1] < 0) return;
+    struct input_msg m = { 23, 0, 0, 0, 0 };
+    ssize_t n = write(g_input_pipe[1], &m, sizeof(m));
+    (void)n;
+}
+
+/* Deck: 지금 앞인 것의 실행 표시. 그 창이 아직 없으면 빈 글. 다른 스레드에서 부른다 */
+void deck_wayland_front_shown(char *out, size_t size) {
+    pthread_mutex_lock(&g_deck_front_lock);
+    snprintf(out, size, "%s", atomic_load(&g_deck_front_shown) ? g_deck_front : "");
+    pthread_mutex_unlock(&g_deck_front_lock);
+}
+
 void droiddeck_wayland_set_cursor_composite(int on) {
     const int want = on ? 1 : 0;
     if (atomic_exchange(&g_cursor_composite_want, want) == want) return;
@@ -4799,7 +4896,7 @@ struct wl_resource *droiddeck_ime_target(void) {
     if (g_ime_click && g_ime_click->mapped) return g_ime_click->resource;
     struct wl_client *shell = g_desktop ? wl_resource_get_client(g_desktop->resource) : NULL;
     wl_list_for_each_reverse(s, &g_toplevels, toplevel_link)
-        if (!shell || wl_resource_get_client(s->resource) != shell) return s->resource;
+        if (!deck_behind(s) && (!shell || wl_resource_get_client(s->resource) != shell)) return s->resource;
     return NULL;
 }
 
@@ -5059,6 +5156,10 @@ int droiddeck_wayland_run(void) {
     } else {
         WLOGE("input pipe creation failed");
     }
+    /* Deck: 파이프가 생기기 전에 정해진 앞. 생긴 뒤의 것은 메시지로 온다 */
+    pthread_mutex_lock(&g_deck_front_lock);
+    memcpy(g_deck_front, g_deck_front_want, sizeof(g_deck_front));
+    pthread_mutex_unlock(&g_deck_front_lock);
     start_test_input(wl_display_get_event_loop(display));
     if ((g_stats_timer = wl_event_loop_add_timer(wl_display_get_event_loop(display), on_stats_timer, NULL)))
         wl_event_source_timer_update(g_stats_timer, 10000);

@@ -60,7 +60,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 
 | 경로 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
-| `android/app/src/main/cpp/waylandcomp/` | DroidDeck. 117개 가운데 108개는 상류 판과 바이트가 같고 7개를 고쳤다. `src/gpuload_busy.h`·`gpuload_ring.h` 는 상류의 `tools/gpuload/src/` 것 | GPL-3.0. `protocols/` 와 `generated/` 는 파일 머리의 MIT 계열 | 그대로 |
+| `android/app/src/main/cpp/waylandcomp/` | DroidDeck. 117개 가운데 107개는 상류 판과 바이트가 같고 8개를 고쳤다. `src/gpuload_busy.h`·`gpuload_ring.h` 는 상류의 `tools/gpuload/src/` 것 | GPL-3.0. `protocols/` 와 `generated/` 는 파일 머리의 MIT 계열 | 그대로 |
 | `android/app/src/main/java/com/droiddeck/` | DroidDeck, 고침 | GPL-3.0 | 그대로 |
 | `.../pocketop/childlimit/ChildProcessLimit.java` | DroidDeck `31c9fed1c` 의 `core/PhantomProcessLimit.kt` 에서 명령과 판정을 Java 로 옮김 | GPL-3.0 | 그대로 |
 | `android/app/src/main/cpp/shaders/` | DroidDeck (상류 `d40c962b3` 과 같음). FSR·CAS 는 AMD, NIS 는 NVIDIA, SGSR 은 Qualcomm 의 코드를 옮긴 것 | GPL-3.0. AMD·NVIDIA 는 MIT, Qualcomm 은 BSD-3-Clause | **확인 필요** (위 표) |
