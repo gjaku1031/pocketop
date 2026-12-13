@@ -2,7 +2,9 @@ package io.github.gjaku1031.pocketop;
 
 import android.app.AlertDialog;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -12,8 +14,7 @@ import android.util.TypedValue;
 import android.text.InputType;
 import android.text.SpannableString;
 import android.text.Spanned;
-import android.text.style.ForegroundColorSpan;
-import android.text.style.TypefaceSpan;
+import android.text.style.ReplacementSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -404,8 +405,7 @@ final class MoonlightPage {
     private TextView toggle(String icon, String name, boolean on, Runnable r) {
         TextView b = button(name, Style.NORMAL, r);
         SpannableString s = new SpannableString(icon + "  " + name);
-        s.setSpan(new TypefaceSpan(act.iconTypeface()), 0, icon.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        s.setSpan(new ForegroundColorSpan(on ? Theme.GREEN : Theme.SUBTEXT0), 0, icon.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new IconSpan(act.iconTypeface(), on ? Theme.GREEN : Theme.SUBTEXT0), 0, icon.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         b.setText(s);
         b.setContentDescription(name + ", " + PhoneDeckTiles.captured(on));
         b.setBackground(ripple(round(Theme.SURFACE0, on ? Theme.GREEN : 0)));
@@ -423,6 +423,27 @@ final class MoonlightPage {
             r.addView(a, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         }
         return r;
+    }
+
+    /**
+     * 글 안의 아이콘 하나. 줄의 높이는 건드리지 않는다: TypefaceSpan 으로 넣으면 아이콘 글꼴의 위아래 폭이 줄에 더해져
+     * 글이 옆 단추의 글보다 위로 올라간다
+     */
+    private static final class IconSpan extends ReplacementSpan {
+        private final Typeface face;
+        private final int color;
+
+        IconSpan(Typeface face, int color) { this.face = face; this.color = color; }
+
+        private Paint with(Paint p) {
+            Paint icon = new Paint(p);
+            icon.setTypeface(face);
+            icon.setColor(color);
+            return icon;
+        }
+
+        @Override public int getSize(Paint p, CharSequence s, int start, int end, Paint.FontMetricsInt fm) { return Math.round(with(p).measureText(s, start, end)); }
+        @Override public void draw(Canvas c, CharSequence s, int start, int end, float x, int top, int y, int bottom, Paint p) { c.drawText(s, start, end, x, y, with(p)); }
     }
 
     private TextView text(String s, float v, int color, boolean bold) {
