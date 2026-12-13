@@ -66,6 +66,7 @@ Raise `version` before you install a changed copy from a file. The [debugging gu
 | [`water`](examples/water) | A tile changes a value and a widget shows it as a bar. JSON widget output, the state folder |
 | [`hello`](examples/hello) | An apt package, declared files, an install script, a startup command, a tile that opens the phone terminal |
 | [`ssh`](examples/ssh) | Asking the person: a secret typed on the phone, the share sheet, data that must be kept |
+| [`paper`](examples/paper) | A theme: changes the phone and the KDE desktop together and puts both back when removed. The phone part works without Ubuntu |
 
 [`schema/examples`](schema/examples) has more manifests. Those are manifests only and cannot be installed.
 

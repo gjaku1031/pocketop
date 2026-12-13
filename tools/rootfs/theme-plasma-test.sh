@@ -1,0 +1,18 @@
+#!/bin/bash
+# 예제 테마를 진짜 엔진과 진짜 Plasma 로 입혔다 해제한다 (#43, 규격 3.7). ext_engine_theme_test.py 는 KDE 없이 엔진만 본다.
+#  - 데스크탑이 떠 있을 때와 꺼져 있을 때 모두, 해제하면 홈의 파일이 입히기 전과 같다
+#  - 입힐 때 바뀐 파일은 테마의 files 에 다 적혀 있다 (적지 않은 것은 되돌아가지 않는다)
+#  - 떠 있는 데스크탑은 입힐 때도 해제할 때도 바로 새 색으로 그린다
+# 이미지는 plasma-container-test.sh 와 같다 (plasma-container/Dockerfile, 없으면 몇 분 걸려 만든다).
+# usage: tools/rootfs/theme-plasma-test.sh [테마 확장 폴더, 기본 extensions/examples/paper]
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+here=$root/tools/rootfs/plasma-container
+ext=$(cd "${1:-$root/extensions/examples/paper}" && pwd)
+command -v docker > /dev/null || { echo "FAIL docker 없음"; exit 1; }
+image=${DECK_PLASMA_IMAGE:-deck-plasma-test:$(sha256sum < "$here/Dockerfile" | cut -c1-12)}
+if ! docker image inspect "$image" > /dev/null 2>&1; then
+  echo "… docker 이미지 $image 만드는 중 (ubuntu:26.04 + Plasma, 몇 분)"
+  docker build -q -t "$image" - < "$here/Dockerfile" > /dev/null || { echo "FAIL docker 이미지 만들기"; exit 1; }
+fi
+exec docker run --rm -v "$root:/repo:ro" -v "$ext:/ext:ro" "$image" python3 /repo/tools/rootfs/plasma-container/theme.py

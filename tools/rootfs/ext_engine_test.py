@@ -317,8 +317,28 @@ class EngineTest(EngineBase):
                     self.check_hello()
                 if m["id"] == "example.water":
                     self.check_water()
+                for t in m.get("themes", []):
+                    self.check_theme(m["id"], t)
                 engine("uninstall", m["id"], "--purge", check=0)
                 self.same(m["id"])
+
+    def check_theme(self, ext, theme):
+        """입혔다 해제하면 설정 파일이 입히기 전과 같다. KDE 의 도구는 여기 없어 진짜가 쓰는 파일을 대신 쓴다. 진짜로는 theme-plasma-test.sh 가 본다"""
+        tool = "/usr/local/bin/plasma-apply-colorscheme"
+        with open(tool, "w") as f:
+            f.write('#!/bin/sh\nset -eu\n[ "$QT_QPA_PLATFORM" = offscreen ]\ncd ~/.config; for f in kdeglobals gtkrc gtkrc-2.0 Trolltech.conf; do echo "$1" > $f; done\n')
+        os.chmod(tool, 0o755)
+        try:
+            before = snapshot()[1]
+            engine("theme-on", ext, theme["id"], check=0)
+            self.assertEqual("BreezeLight\n", read(HOME + "/.config/kdeglobals"))
+            self.assertEqual([], engine("theme-changed", check=0)[1]["result"]["changed"])
+            self.assertEqual([], engine("theme-off", check=0)[1]["result"]["notes"])
+            after = snapshot()[1]
+            # 확장의 설정 폴더는 엔진이 스크립트를 돌릴 때 만든다 (규격 4.2). --purge 가 지우고 same() 이 그것까지 본다
+            self.assertEqual([], [p for p in set(before) | set(after) if p.startswith(HOME + "/.config/") and not p.startswith(CONFIG) and before.get(p) != after.get(p)])
+        finally:
+            os.unlink(tool)
 
     def check_hello(self):
         """위젯의 값은 켜질 때 도는 명령이 적은 때이고, 인사말은 기기의 언어를 따른다"""

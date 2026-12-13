@@ -1,0 +1,37 @@
+{
+  "$schema": "../../schema/extension-v1.schema.json",
+  "apiVersion": 1,
+  "id": "example.paper",
+  "name": { "en": "Paper", "ko": "종이" },
+  "summary": { "en": "Light colours for the phone and the desktop", "ko": "폰 화면과 데스크탑을 밝은 종이 색으로" },
+  "description": {
+    "en": "One theme that changes the phone and the KDE desktop together. Removing the theme puts both back the way they were. On a phone without Ubuntu it changes the phone only.",
+    "ko": "폰 화면과 KDE 데스크탑을 함께 바꾸는 테마입니다. 테마를 해제하면 둘 다 전과 같아집니다. 우분투가 없는 폰에서는 폰 화면만 바꿉니다."
+  },
+  "author": { "name": "Example Author", "url": "https://example.com" },
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
+  "minAppVersion": "0.1.0",
+  "platforms": ["arm64-v8a"],
+  "needs": { "ubuntu": "none" },
+  "permissions": {},
+  "themes": [
+    {
+      "id": "paper",
+      "name": { "en": "Paper", "ko": "종이" },
+      "deck": {
+        "colors": {
+          "background": "#f4f1ea", "bar": "#ebe6da", "card": "#ffffff", "selected": "#dbe6f4", "border": "#d8d2c4",
+          "text": "#2b2a27", "subtext": "#6b675e", "accent": "#2f6db5", "link": "#2f6db5",
+          "ok": "#2e7d4f", "warn": "#a65a00", "bad": "#b3372f", "special": "#7a4fa3"
+        },
+        "font": "system"
+      },
+      "desktop": {
+        "apply": "theme/apply.sh",
+        "revert": "theme/revert.sh",
+        "files": ["~/.config/kdeglobals", "~/.config/gtkrc", "~/.config/gtkrc-2.0", "~/.config/Trolltech.conf"]
+      }
+    }
+  ]
+}

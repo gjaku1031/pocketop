@@ -66,6 +66,7 @@ tools/debug/gui.sh ext 'remove alice.tea'
 | [`water`](examples/water) | 타일이 값을 바꾸고 위젯이 막대로 보인다. 위젯의 JSON 출력, 상태 폴더 |
 | [`hello`](examples/hello) | apt 패키지, 선언한 파일, 설치 스크립트, 켜질 때 도는 명령, 폰 터미널을 여는 타일 |
 | [`ssh`](examples/ssh) | 사람에게 묻기: 폰에서 비밀값 받기, 공유 시트, 남겨야 하는 데이터 |
+| [`paper`](examples/paper) | 테마: 폰의 색과 KDE 데스크탑의 색을 함께 바꾸고, 해제하면 되돌린다. 우분투가 없어도 폰 부분은 쓴다 |
 
 깔 수는 없고 manifest 만 있는 예제는 [`schema/examples`](schema/examples) 에 더 있다.
 
