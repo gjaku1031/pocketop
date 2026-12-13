@@ -44,7 +44,7 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
     /** 그 값은 이 후보를 고른 것인가 */
     public boolean picked(Object value, Choice image) { return name(value).equals(pictureName(image.value)); }
 
-    private static String name(Object path) { return ((String) path).substring(((String) path).lastIndexOf('/') + 1); }
+    static String name(Object path) { return ((String) path).substring(((String) path).lastIndexOf('/') + 1); }
 
     /** 값이 있는 항목이다 */
     public boolean valued() { return type != Type.ACTION && type != Type.BUILTIN; }

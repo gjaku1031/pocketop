@@ -38,9 +38,12 @@ class ExtensionSettingsTest {
     private boolean ready = true;
     private int told;
     private Declared declared;
+    private final FakeDeck deck = new FakeDeck();
+    private final WallpaperTurns turns = new WallpaperTurns(deck);
     private ExtensionSettings settings;
 
     private File home() { return new File(root, "home/x"); }
+    private File phoneHome() { return new File(root, "phone/home"); }
     private Path file() { return home().toPath().resolve(".config/pocketop/ext/" + EXT + "/settings.json"); }
 
     /** 앱이 새로 뜬 것과 같다: 폰의 목록과 게스트의 파일만 남는다 */
@@ -52,7 +55,7 @@ class ExtensionSettingsTest {
             @Override public File guestRoot() { return root; }
             @Override public byte[] schema() { return Examples.bytes("extension-v1.schema.json"); }
         });
-        settings = new ExtensionSettings(declared, new SettingStore(home()), new ExtensionSettings.Port() {
+        settings = new ExtensionSettings(declared, new SettingStore(home()), new SettingStore(phoneHome()), turns, new ExtensionSettings.Port() {
             @Override public boolean ready(String ext) { return ready; }
             @Override public void apply(ExtensionRun run, String value, IntConsumer ended) {
                 applied.add(run.mark() + "=" + value);
@@ -309,6 +312,95 @@ class ExtensionSettingsTest {
         assertTrue(settings.photo(EXT, "picture", "하나"));
         assertEquals("하나", picture());
         assertEquals("가족", Files.readString(mine.resolve("family.jpg")));
+    }
+
+    // ================= 폰 덱의 배경 (규격 3.8 의 deck, 6장) =================
+    private static final Map<String, Object> WALL = Map.of("id", "wall", "type", "image", "label", Map.of("en", "Wall"), "choices", List.of(Map.of("image", "in/dawn.png")), "deck", "wallpaper", "apply", List.of("dock"));
+
+    private String seen() { return deck.get(io.github.gjaku1031.pocketop.settings.DeckSettings.DECK_WALLPAPER); }
+
+    @Test void 고른_그림이_폰_덱의_배경도_되고_지우면_앞의_것으로_돌아간다() throws Exception {
+        turns.set(WallpaperTurns.THEME, "", new File("theme.png"), true, Map.of());
+        install("1.1.0", List.of(WALL, PICTURE));
+        assertEquals("kept-theme.png", seen());
+        bundle("in/dawn.png", "새벽");
+        assertTrue(settings.choose(EXT, "wall", "in/dawn.png"));
+        assertEquals("kept-in+dawn.png", seen());
+        settings.photo(EXT, "picture", "하나");
+        assertEquals("kept-in+dawn.png", seen(), "deck 을 적지 않은 항목은 배경과 상관없다");
+        change("wall", "");
+        assertEquals("kept-theme.png", seen());
+        settings.choose(EXT, "wall", "in/dawn.png");
+        removing();
+        settled();
+        records.remove(EXT);
+        settled();
+        assertEquals("kept-theme.png", seen());
+        assertEquals(Set.of("kept-theme.png"), deck.pictures);
+    }
+
+    @Test void 배경은_값이_달라졌을_때만_다시_맞춘다() throws Exception {
+        install("1.1.0", List.of(WALL));
+        bundle("in/dawn.png", "새벽");
+        settings.choose(EXT, "wall", "in/dawn.png");
+        Map<String, String> before = new HashMap<>(deck.saved);
+        Records.Entry e = records.get(EXT);
+        File folder = new File(root, e.dir()), aside = new File(root, "aside");
+        assertTrue(folder.renameTo(aside));
+        settled();
+        assertEquals(List.of(), settings.now());
+        assertEquals(before, deck.saved, "우분투를 다시 까는 동안에는 기록만 있다: 배경은 그대로");
+        assertTrue(aside.renameTo(folder));
+        deck.saved.clear();   // 앱의 설정만 잃었다
+        settled();
+        assertEquals("kept-in+dawn.png", seen());
+        install("1.2.0", List.of(HIDE));
+        assertNull(seen(), "새 판에 그 항목이 없다");
+    }
+
+    @Test void 배경으로_쓸_수_없는_그림은_값도_바꾸지_않는다() throws Exception {
+        install("1.1.0", List.of(WALL));
+        deck.unreadable = true;
+        bundle("in/dawn.png", "깨짐");
+        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> settings.choose(EXT, "wall", "in/dawn.png"));
+        assertEquals("", value("wall"));
+        assertNull(seen());
+        assertEquals(List.of(), applied);
+    }
+
+    @Test void 우분투가_없는_폰에서도_배경을_고르고_우분투로_옮겨도_그대로다() throws Exception {
+        install("1.1.0", List.of(WALL, HIDE));
+        bundle("in/dawn.png", "새벽");
+        onPhone();
+        assertEquals(List.of("wall"), settings.now().stream().map(s -> s.item().id()).toList());
+        Files.createDirectories(new File(root, "phone/" + EXT + "/in").toPath());
+        Files.writeString(new File(root, "phone/" + EXT + "/in/dawn.png").toPath(), "새벽");
+        ready = false;
+        assertTrue(settings.choose(EXT, "wall", "in/dawn.png"));
+        assertEquals("kept-in+dawn.png", seen());
+        assertFalse(Files.exists(file().getParent()), "우분투의 홈을 만들지 않는다");
+        fresh();
+        settled();
+        ExtensionSettings.Shown wall = settings.now().get(0);
+        assertTrue(wall.item().picked(wall.value(), wall.item().choices().get(0)), "앱이 다시 떠도 고른 것을 안다");
+        ready = true;
+        install("1.1.0", List.of(WALL, HIDE));
+        assertEquals("새벽", Files.readString(new File(root, (String) value("wall")).toPath()), "그림이 확장이 읽을 자리로 왔다");
+        assertEquals("kept-in+dawn.png", seen());
+        assertEquals(List.of("setting-apply:" + EXT + "/wall=" + value("wall")), applied, "미룬 apply 는 우분투에서 돈다");
+        assertFalse(new File(phoneHome(), SettingStore.CONFIGS + "/" + EXT).exists());
+    }
+
+    @Test void 폰에서_지운_확장은_폰에_둔_그림도_없어진다() throws Exception {
+        install("1.1.0", List.of(WALL));
+        onPhone();
+        settings.photo(EXT, "wall", "하나");
+        assertTrue(new File(phoneHome(), SettingStore.CONFIGS + "/" + EXT).exists());
+        records.remove(EXT);
+        settled();
+        assertFalse(new File(phoneHome(), SettingStore.CONFIGS + "/" + EXT).exists());
+        assertEquals(Map.of(), deck.saved);
+        assertEquals(Set.of(), deck.pictures);
     }
 
     // ================= apply =================

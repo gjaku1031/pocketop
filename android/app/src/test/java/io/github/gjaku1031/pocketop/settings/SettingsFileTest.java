@@ -195,6 +195,6 @@ class SettingsFileTest {
         assertEquals(Map.of(DeckSettings.DECK_COLOR, "#ececec"), c.accepted.get("deck"));
         c = SettingsFile.check(Map.of("deck", Map.of(DeckSettings.DECK_COLOR, "#ecec")), new LinkedHashMap<>(), DeckSettings.IMPORT_RULE);
         assertEquals(1, c.rejected.size());
-        for (String key : new String[] {DeckSettings.THEME, DeckSettings.DECK_COLORS, DeckSettings.DECK_FONT, DeckSettings.DECK_WALLPAPER}) assertTrue(SettingsFile.deviceOnly("deck", key));
+        for (String key : new String[] {DeckSettings.THEME, DeckSettings.DECK_COLORS, DeckSettings.DECK_FONT, DeckSettings.DECK_WALLPAPER, DeckSettings.DECK_WALLPAPERS}) assertTrue(SettingsFile.deviceOnly("deck", key));
     }
 }

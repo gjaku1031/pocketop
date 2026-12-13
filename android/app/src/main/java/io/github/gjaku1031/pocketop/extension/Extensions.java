@@ -1144,7 +1144,8 @@ public final class Extensions {
     private String themesText() {
         String asks;
         try { asks = planTheme().toString(); } catch (IOException | InterruptedException e) { asks = FailureText.of(TAG, "theme", e); }
-        return Theme.of(declared(), port.guestRoot()).stream().map(Theme::key).collect(Collectors.toList()) + " 입음 " + port.deck().get(io.github.gjaku1031.pocketop.settings.DeckSettings.THEME) + " 바뀐 것 " + asks;
+        return Theme.of(declared(), port.guestRoot()).stream().map(Theme::key).collect(Collectors.toList()) + " 입음 " + port.deck().get(io.github.gjaku1031.pocketop.settings.DeckSettings.THEME) + " 바뀐 것 " + asks
+                + " 배경의 차례 " + port.deck().get(io.github.gjaku1031.pocketop.settings.DeckSettings.DECK_WALLPAPERS);
     }
 
     private static Offer offer(File tar) { return Offer.file(() -> Files.newInputStream(tar.toPath())); }

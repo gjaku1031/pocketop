@@ -134,6 +134,8 @@ public final class DeckSettings {
      * 바탕색은 사람이 고르는 {@link #DECK_COLOR} 하나이고, 테마는 거기에 {@code #rrggbb} 를 적는다
      */
     public static final String DECK_COLORS = "deckColors", DECK_FONT = "deckFont", DECK_WALLPAPER = "deckWallpaper";
+    /** 배경 그림을 정한 테마와 확장들의 차례 ({@code extension.WallpaperTurns}, #40). {@link #DECK_WALLPAPER} 는 그 맨 뒤의 그림이고, 둘 다 거기서만 쓴다 */
+    public static final String DECK_WALLPAPERS = "deckWallpapers";
     /** 입힌 테마의 기록 ({@code extension.WornTheme}, #43): 무엇을 입었고 입히기 전의 값이 무엇이었나. 쓰는 것은 {@code extension.Themes} 뿐이다 */
     public static final String THEME = "theme";
     /** 확장 ssh 를 권해서 답을 받았다 (#144, {@code extension.SshMove}): "yes". ITEMS 에 없다 */

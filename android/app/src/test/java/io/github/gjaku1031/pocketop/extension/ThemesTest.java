@@ -88,6 +88,8 @@ class ThemesTest {
 
     @Test void 다른_기기로_옮길_값은_입기_전의_것이다() throws Exception {
         assertEquals(before, WornTheme.without(phone.saved), "입은 것이 없으면 그대로");
+        new WallpaperTurns(phone).set("sky", "/one.png", new File("one.png"), true, Map.of());
+        assertEquals(before, WornTheme.without(phone.saved), "배경 그림은 이 기기에 있다");
         themes.wear("theme-mac/light", false);
         assertEquals(before, WornTheme.without(phone.saved));
         phone.saved.put(DeckSettings.DECK_COLOR, "plum");
@@ -203,6 +205,27 @@ class ThemesTest {
         assertEquals("serif", phone.get(DeckSettings.DECK_FONT));
         themes.takeOff(false);
         asBefore();
+    }
+
+    @Test void 확장이_고른_배경은_테마를_입고_벗어도_제_차례에_남는다() throws Exception {
+        WallpaperTurns turns = new WallpaperTurns(phone);
+        turns.set("sky", "/one.png", new File("one.png"), true, Map.of());
+        before = new TreeMap<>(phone.saved);
+        themes.wear("theme-mac/light", false);
+        assertEquals("kept-deck.png", phone.get(DeckSettings.DECK_WALLPAPER), "나중에 입힌 테마의 것");
+        themes.takeOff(false);
+        assertEquals(before, phone.saved);
+
+        themes.wear("theme-mac/light", false);
+        turns.set("sky", "/two.png", new File("two.png"), true, Map.of());
+        assertEquals(List.of(), themes.changed(), "배경은 차례대로 돌아가니 묻지 않는다");
+        Themes.Held held = themes.hold(List.of("theme-mac"), false);
+        installed.set(0, light("1.1.0", 0xFFF0F0F0));
+        held.release();
+        assertEquals("kept-two.png", phone.get(DeckSettings.DECK_WALLPAPER), "새 판을 다시 입혀도 사람이 고른 것을 가리지 않는다");
+        themes.wear("theme-mac/night", false);
+        assertEquals(Map.of("sky", "/two.png"), turns.sources(), "배경이 없는 테마로 바꿈");
+        assertEquals("kept-two.png", phone.get(DeckSettings.DECK_WALLPAPER));
     }
 
     @Test void 확장이_없어지면_벗는다() throws Exception {

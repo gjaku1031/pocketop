@@ -16,13 +16,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** {@link Themes} 가 바꾸는 폰 덱의 것: 설정 저장소와 배경 그림의 폴더 */
-final class AndroidThemePhone implements Themes.Phone {
+/** {@link Themes} 와 {@link WallpaperTurns} 가 바꾸는 폰 덱의 것: 설정 저장소와 배경 그림의 폴더. 둘이 같은 것을 써야 한다: 배경의 차례를 고치는 잠금이 이것이다. {@code DeckApp} 이 쥔다 */
+public final class AndroidThemePhone implements Themes.Phone {
     private final Context app;
     private final SharedPreferences settings;
 
-    AndroidThemePhone(Context app) {
-        this.app = app;
+    public AndroidThemePhone(Context app) {
+        this.app = app.getApplicationContext();
         settings = app.getSharedPreferences("deck", Context.MODE_PRIVATE);
     }
 

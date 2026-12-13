@@ -11,12 +11,14 @@ import java.util.TreeSet;
 final class FakeDeck implements Themes.Phone {
     final Map<String, String> saved = new TreeMap<>();
     final Set<String> pictures = new TreeSet<>();
+    /** 어떤 그림도 읽지 못한다 */
+    boolean unreadable;
 
     @Override public String get(String key) { return saved.get(key); }
     @Override public void put(Map<String, String> values) { values.forEach((k, v) -> { if (v == null) saved.remove(k); else saved.put(k, v); }); }
 
     @Override public String wallpaper(File image) throws IOException {
-        if (image.getName().startsWith("broken")) throw new IOException("그림이 아님");
+        if (unreadable || image.getName().startsWith("broken")) throw new IOException("그림이 아님");
         pictures.add("kept-" + image.getName());
         return "kept-" + image.getName();
     }

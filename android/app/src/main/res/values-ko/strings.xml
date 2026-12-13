@@ -1645,7 +1645,6 @@
     <string name="theme_note_revert">테마의 다시 읽기 스크립트가 실패했어요 (코드 %1$s). 데스크탑을 껐다 켜면 되돌린 모습이 보여요</string>
     <string name="theme_part_colors">폰 화면의 색</string>
     <string name="theme_part_font">폰 화면의 글꼴</string>
-    <string name="theme_part_wallpaper">폰 화면의 배경 그림</string>
     <string name="theme_part_widgets">위젯 배치</string>
     <string name="ext_note_reload">확장의 다시 읽기 스크립트가 실패했어요 (코드 %1$s)</string>
     <string name="ext_note_uninstall">확장의 제거 스크립트가 실패했어요 (코드 %1$s)</string>

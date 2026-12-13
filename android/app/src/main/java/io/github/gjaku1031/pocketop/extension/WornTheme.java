@@ -50,6 +50,7 @@ public record WornTheme(String theme, State state, boolean keep, boolean desktop
      */
     public static Map<String, Object> without(Map<String, ?> stored) {
         Map<String, Object> out = new TreeMap<>(stored);
+        WallpaperTurns.forget(out);
         WornTheme w = stored.get(DeckSettings.THEME) instanceof String s ? read(s) : null;
         if (w == null) return out;
         out.remove(DeckSettings.THEME);

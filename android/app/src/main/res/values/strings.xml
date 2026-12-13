@@ -1645,7 +1645,6 @@
     <string name="theme_note_revert">The reload script of the theme failed (code %1$s). Restart the desktop to see it the way it was</string>
     <string name="theme_part_colors">Colors on the phone</string>
     <string name="theme_part_font">Font on the phone</string>
-    <string name="theme_part_wallpaper">Wallpaper on the phone</string>
     <string name="theme_part_widgets">Widget layout</string>
     <string name="ext_note_reload">The reload script of the extension failed (code %1$s)</string>
     <string name="ext_note_uninstall">The uninstall script of the extension failed (code %1$s)</string>

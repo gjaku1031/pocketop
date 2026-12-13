@@ -43,6 +43,8 @@ public final class PhoneRecords {
     /** 방금 백업에서 우분투를 가져왔다는 표시. 백업에는 담지 않는다 */
     public static final String RESTORED = "restored";
     private static final String BUNDLES = "bundles";
+    /** 우분투 없이 깔린 확장의 설정값이 게스트의 홈과 같은 꼴로 있는 자리 ({@link SettingStore}). 폴더째 백업에 들게 여기 둔다 */
+    static final String HOME = "home";
     private static final int FORMAT = 1;
     /** 백업은 남이 만든 것일 수 있다: 폴더 이름이나 엔진의 인자가 되는 값은 꼴을 본다 */
     private static final Pattern ID = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*(\\.[a-z0-9]+(-[a-z0-9]+)*)?"), VERSION = Pattern.compile("\\d+\\.\\d+\\.\\d+"),

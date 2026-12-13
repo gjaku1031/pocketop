@@ -2,6 +2,8 @@ package io.github.gjaku1031.pocketop.extension;
 
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.guest.Trees;
+
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -29,13 +31,27 @@ final class SettingStore {
     /** 항목 32개에 글 256자씩이면 넉넉한 크기. 넘으면 확장이 고친 것이다 */
     private static final long MAX = 256 * 1024;
 
-    private final File configs;
+    /** 폰 쪽 자리 */
+    final File home;
 
-    /** @param guestHome 게스트 홈의 폰 쪽 자리 */
-    SettingStore(File guestHome) { configs = new File(guestHome, CONFIGS); }
+    /** @param home 게스트 홈의 폰 쪽 자리. 우분투 없이 깔린 확장의 것이면 {@link PhoneRecords#HOME} */
+    SettingStore(File home) { this.home = home; }
 
     /** 확장의 설정 폴더 (폰 쪽 자리) */
-    File folder(String ext) { return new File(configs, ext); }
+    File folder(String ext) { return new File(home, CONFIGS + "/" + ext); }
+
+    /** 설정 폴더가 있는 확장 */
+    List<String> all() {
+        String[] names = new File(home, CONFIGS).list();
+        return names == null ? List.of() : List.of(names);
+    }
+
+    void remove(String ext) {
+        try { Trees.removeTree(folder(ext)); } catch (IOException e) { Log.w(Extensions.TAG, ext + " 의 설정을 지우지 못함", e); }
+    }
+
+    /** 그 값이 가리키는 그림 (폰 쪽 자리) */
+    File picture(ExtensionSetting s, String value) { return new File(folder(s.ext()), s.pictures() + "/" + ExtensionSetting.name(value)); }
 
     /** 항목 id → 값. 값이 있는 항목은 모두 든다 */
     synchronized Map<String, Object> read(String ext, List<ExtensionSetting> items) { return checked(stored(ext), items); }
@@ -84,17 +100,18 @@ final class SettingStore {
      *
      * @param ready 같은 파일 시스템의 임시 파일
      * @param now   지금 값 (없으면 빈 글)
-     * @return 옮긴 파일
+     * @return 홈 기준 경로
      */
-    synchronized File picture(ExtensionSetting s, Path ready, String name, String now) throws IOException {
+    synchronized String keep(ExtensionSetting s, Path ready, String name, String now) throws IOException {
         Path dir = folder(s.ext()).toPath().resolve(s.pictures()), to = dir.resolve(name);
         Files.createDirectories(dir);
         Files.move(ready, to, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        if (Files.isSymbolicLink(dir)) return to.toFile();   // 사람이 제 사진 폴더로 이어 두었으면 그 안의 것은 우리 것이 아니다
+        String path = home.toPath().relativize(to).toString();
+        if (Files.isSymbolicLink(dir)) return path;   // 사람이 제 사진 폴더로 이어 두었으면 그 안의 것은 우리 것이 아니다
         try (DirectoryStream<Path> all = Files.newDirectoryStream(dir)) {
             for (Path p : all) if (!p.equals(to) && !now.endsWith("/" + p.getFileName()) && Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)) Files.delete(p);
         }
-        return to.toFile();
+        return path;
     }
 
     /** 다 쓴 뒤에 바꿔 끼운다: 확장이 반쯤 쓰인 것을 읽지 않고, 그 이름이 링크면 링크를 따라가지 않고 갈아 끼운다 */

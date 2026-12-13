@@ -61,7 +61,10 @@ public final class ExtensionSettings {
     }
 
     private final Declared declared;
-    private final SettingStore store;
+    /** 게스트의 홈과, 우분투 없이 깔린 확장의 것 */
+    private final SettingStore guest, phone;
+    /** 폰 덱의 배경. 값을 읽고 차례에 적는 동안 이 잠금을 잡는다. this 를 쥔 채 잡지 않는다: 그림을 줄이는 동안에도 화면은 값을 읽는다 */
+    private final WallpaperTurns wallpapers;
     private final Port port;
     private final Consumer<ExtensionSetting> failed;
     private final List<Runnable> observers = new CopyOnWriteArrayList<>();
@@ -70,9 +73,11 @@ public final class ExtensionSettings {
     private final Map<String, Map<String, Object>> values = new HashMap<>();
 
     /** @param failed 값은 저장됐지만 apply 가 30초 안에 0 으로 끝나지 않았다 (아무 스레드에서) */
-    ExtensionSettings(Declared declared, SettingStore store, Port port, Consumer<ExtensionSetting> failed) {
+    ExtensionSettings(Declared declared, SettingStore guest, SettingStore phone, WallpaperTurns wallpapers, Port port, Consumer<ExtensionSetting> failed) {
         this.declared = declared;
-        this.store = store;
+        this.guest = guest;
+        this.phone = phone;
+        this.wallpapers = wallpapers;
         this.port = port;
         this.failed = failed;
     }
@@ -100,9 +105,16 @@ public final class ExtensionSettings {
      * @param to 지금 값 → 새 값. 화면에 보이던 값에서 셈하면 ＋ 를 잇달아 누를 때 한 칸을 잃는다
      */
     public void change(String ext, String id, UnaryOperator<Object> to) throws IOException {
-        if (!write(ext, id, to::apply, true)) return;
+        if (write(ext, id, to::apply, true)) changed(ext, id);
+    }
+
+    /** 사람이 바꾼 값이 저장됐다 */
+    private void changed(String ext, String id) {
         tell();
         apply(ext, id);
+        ExtensionSetting s = find(ext, id);
+        if (s == null || !s.deck()) return;   // 그새 지워졌으면 settled 가 뺀다
+        synchronized (wallpapers) { wallpaper(ext, true); }
     }
 
     /**
@@ -115,7 +127,7 @@ public final class ExtensionSettings {
         Declared.Item i = item(ext);
         ExtensionSetting s = find(ext, id);
         if (i == null || s == null || s.choices().stream().noneMatch(c -> c.value().equals(image))) return false;
-        File from = GuestFiles.unlinked(declared.guestRoot(), i.entry().dir() + "/" + image);
+        File from = GuestFiles.unlinked(i.entry().folder(declared.guestRoot()), image);
         return picture(s, ExtensionSetting.pictureName(image), to -> Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING));
     }
 
@@ -136,12 +148,14 @@ public final class ExtensionSettings {
         Path ready = Files.createTempFile(port.scratch().toPath(), "picture", null);
         try {
             painter.paint(ready.toFile());
-            if (!write(s.ext(), s.id(), now -> "/" + declared.guestRoot().toPath().relativize(store.picture(s, ready, name, (String) now).toPath()), true)) return false;
+            if (s.deck()) wallpapers.look(ready.toFile());
+            // 폰에 둔 것도 값은 우분투로 옮긴 뒤의 경로다 (adopt)
+            String home = "/" + declared.guestRoot().toPath().relativize(guest.home.toPath()) + "/";
+            if (!write(s.ext(), s.id(), now -> home + store(s.ext()).keep(s, ready, name, (String) now), true)) return false;
         } finally {
             Files.deleteIfExists(ready);
         }
-        tell();
-        apply(s.ext(), s.id());
+        changed(s.ext(), s.id());
         return true;
     }
 
@@ -149,7 +163,7 @@ public final class ExtensionSettings {
     /** 확장에 줄 꼴의 값. 그런 항목이 없거나 값이 없는 종류면 null */
     synchronized String get(String ext, String id) {
         ExtensionSetting s = find(ext, id);
-        return s == null || !s.valued() ? null : ExtensionSetting.text(store.read(ext, items(ext)).get(id));
+        return s == null || !s.valued() ? null : ExtensionSetting.text(store(ext).read(ext, items(ext)).get(id));
     }
 
     /** 확장이 제 값을 바꾼다. apply 는 돌지 않는다. 받을 수 없으면 false: 그림은 앱이 옮겨 둔 것만 값이 되므로 여기서는 받지 않는다 */
@@ -163,6 +177,7 @@ public final class ExtensionSettings {
     private synchronized boolean write(String ext, String id, Next to, boolean person) throws IOException {
         ExtensionSetting s = find(ext, id);
         if (s == null || !s.valued() || declared.gone(ext)) return false;   // 지운 설정 폴더를 다시 만들지 않는다
+        SettingStore store = store(ext);
         Object value = to.of(store.read(ext, items(ext)).get(id));
         if (!s.valid(value)) return false;
         store.write(ext, items(ext), id, value);
@@ -176,18 +191,21 @@ public final class ExtensionSettings {
     }
 
     /**
-     * 폰에만 있는 확장의 것은 앱에 든 기능을 여는 줄뿐이다: 값의 원본은 게스트의 파일이고 그것을 읽을 프로그램도 거기서 돈다.
-     * 우분투가 없는 폰에서 값을 쓰면 우분투의 홈이 먼저 생겨, 나중에 깔 때 옛 홈으로 안다 ({@code GuestInstall.moveHome})
+     * 폰에만 있는 확장의 것은 앱이 쓰는 것뿐이다: 앱에 든 기능을 여는 줄과 폰 덱의 배경. 나머지는 값을 읽을 프로그램이 게스트에서 돈다
      */
     private static List<ExtensionSetting> items(Declared.Item i) {
         List<ExtensionSetting> all = ExtensionSetting.of(i.manifest(), i.name());
-        return i.entry().onPhone() ? all.stream().filter(s -> s.type() == ExtensionSetting.Type.BUILTIN).collect(java.util.stream.Collectors.toList()) : all;
+        return i.entry().onPhone() ? all.stream().filter(s -> s.type() == ExtensionSetting.Type.BUILTIN || s.deck()).collect(java.util.stream.Collectors.toList()) : all;
     }
 
     private List<ExtensionSetting> items(String ext) {
         Declared.Item i = item(ext);
         return i == null ? List.of() : items(i);
     }
+
+    /** 우분투가 없는 폰에서 게스트의 홈에 값을 쓰면 우분투의 홈이 먼저 생겨, 나중에 깔 때 옛 홈으로 안다 ({@code GuestInstall.moveHome}) */
+    private SettingStore store(Declared.Item i) { return i != null && i.entry().onPhone() ? phone : guest; }
+    private SettingStore store(String ext) { return store(item(ext)); }
 
     private Declared.Item item(String ext) { return declared.now().stream().filter(i -> i.id().equals(ext)).findFirst().orElse(null); }
 
@@ -196,7 +214,7 @@ public final class ExtensionSettings {
     // ================= apply =================
     /**
      * 깔린 것이 달라졌을 수 있고, 확장을 쓸 수 있다 ({@link Services} 가 프로그램을 띄우기 바로 앞에서 부른다): 확장이 읽을 파일에 모든 항목의
-     * 값이 있게 하고, 미룬 apply 를 돌린다
+     * 값이 있게 하고, 미룬 apply 를 돌리고, 폰 덱의 배경을 값에 맞춘다
      */
     public void settled() {
         List<String> due = new ArrayList<>();
@@ -207,11 +225,12 @@ public final class ExtensionSettings {
                 List<ExtensionSetting> items = items(i);
                 for (ExtensionSetting s : items) if (s.valued() && s.command()) known.add(i.id() + "/" + s.id());
                 try {
-                    store.fill(i.id(), items);
+                    if (!i.entry().onPhone()) adopt(i.id(), items);
+                    store(i).fill(i.id(), items);
                 } catch (IOException e) {
                     Log.w(Extensions.TAG, i.id() + " 의 설정값을 적지 못함", e);
                 }
-                values.put(i.id(), store.read(i.id(), items));
+                values.put(i.id(), store(i).read(i.id(), items));
             }
             for (String key : port.pending()) {
                 if (known.contains(key)) due.add(key);
@@ -220,6 +239,52 @@ public final class ExtensionSettings {
         }
         tell();
         for (String key : due) apply(key.substring(0, key.indexOf('/')), key.substring(key.indexOf('/') + 1));
+        synchronized (wallpapers) {
+            Set<String> all = new TreeSet<>(wallpapers.sources().keySet());
+            for (Declared.Item i : declared.now()) all.add(i.id());
+            all.remove(WallpaperTurns.THEME);
+            for (String ext : all) wallpaper(ext, false);
+        }
+        for (String ext : phone.all()) if (declared.gone(ext)) phone.remove(ext);
+    }
+
+    /** 우분투로 옮겨진 확장: 폰에 두었던 그림을 가져온다. 다른 값은 폰에 없다 */
+    private void adopt(String ext, List<ExtensionSetting> items) throws IOException {
+        if (!phone.folder(ext).exists()) return;
+        for (ExtensionSetting s : items) if (s.deck()) {
+            String value = (String) phone.read(ext, items).get(s.id());
+            File image = phone.picture(s, value);
+            if (!image.isFile()) continue;
+            guest.keep(s, image.toPath(), image.getName(), (String) guest.read(ext, items).get(s.id()));
+            guest.write(ext, items, s.id(), value);
+        }
+        phone.remove(ext);
+    }
+
+    // ================= 폰 덱의 배경 =================
+    /**
+     * 그 확장의 배경을 지금 값에 맞춘다 (규격 3.8 의 deck). wallpapers 의 잠금을 쥐고 부른다
+     *
+     * @param chosen 사람이 지금 골랐다
+     */
+    private void wallpaper(String ext, boolean chosen) {
+        String value = "";
+        File image = null;
+        synchronized (this) {
+            Declared.Item i = item(ext);
+            // 목록에 없어도 기록이 있으면 곧 돌아온다 (우분투를 다시 까는 중)
+            if (i == null && !declared.gone(ext)) return;
+            if (i != null) for (ExtensionSetting s : items(i)) if (s.deck()) {
+                value = (String) store(i).read(ext, items(i)).get(s.id());
+                if (!value.isEmpty()) image = store(i).picture(s, value);
+            }
+        }
+        if (!chosen && value.equals(wallpapers.sources().getOrDefault(ext, ""))) return;
+        try {
+            wallpapers.set(ext, value, image, chosen, Map.of());
+        } catch (IOException e) {
+            Log.w(Extensions.TAG, ext + " 의 그림을 폰 덱의 배경으로 하지 못함", e);   // 다음에 다시 해 본다
+        }
     }
 
     private void apply(String ext, String id) {
@@ -228,7 +293,7 @@ public final class ExtensionSettings {
             ExtensionSetting s = find(ext, id);
             if (s == null || running.containsKey(key) || !port.pending().contains(key) || !port.ready(ext)) return;
             running.put(key, false);
-            value = ExtensionSetting.text(store.read(ext, items(ext)).get(id));
+            value = ExtensionSetting.text(store(ext).read(ext, items(ext)).get(id));
         }
         port.apply(new ExtensionRun(ext, ExtensionRun.Kind.SETTING, id, ExtensionRun.How.APPLY), value, code -> ended(ext, id, code));
     }

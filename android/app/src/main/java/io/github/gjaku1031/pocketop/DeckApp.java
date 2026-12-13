@@ -102,10 +102,18 @@ public class DeckApp extends Application {
         return services;
     }
 
+    private io.github.gjaku1031.pocketop.extension.AndroidThemePhone deckPhone;
+
+    /** 테마와 확장의 설정이 함께 바꾸는 폰 덱의 것 (#43, #40) */
+    private synchronized io.github.gjaku1031.pocketop.extension.AndroidThemePhone deckPhone() {
+        if (deckPhone == null) deckPhone = new io.github.gjaku1031.pocketop.extension.AndroidThemePhone(this);
+        return deckPhone;
+    }
+
     /** 확장을 까는 일 (#34). 아무 스레드에서 */
     public synchronized io.github.gjaku1031.pocketop.extension.Extensions extensions() {
         if (extensions == null) extensions = new io.github.gjaku1031.pocketop.extension.Extensions(
-                new io.github.gjaku1031.pocketop.extension.AndroidExtensionPort(this, this::guestWork, services()),
+                new io.github.gjaku1031.pocketop.extension.AndroidExtensionPort(this, this::guestWork, services(), deckPhone()),
                 io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this).notices);
         return extensions;
     }
@@ -188,7 +196,7 @@ public class DeckApp extends Application {
 
     /** 확장이 설정 화면에 더한 항목과 값 (#40). 아무 스레드에서 */
     public synchronized io.github.gjaku1031.pocketop.extension.ExtensionSettings extensionSettings() {
-        if (extensionSettings == null) extensionSettings = io.github.gjaku1031.pocketop.extension.AndroidSettingsPort.settings(this, declared(), services(), actions(),
+        if (extensionSettings == null) extensionSettings = io.github.gjaku1031.pocketop.extension.AndroidSettingsPort.settings(this, declared(), services(), actions(), deckPhone(),
                 s -> toast(PhoneHeadline.Toast.WARN, io.github.gjaku1031.pocketop.text.Texts.get(R.string.settings_extension_failed, s.from(), s.label())));
         return extensionSettings;
     }

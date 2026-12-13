@@ -15,9 +15,7 @@ import io.github.gjaku1031.pocketop.widget.WidgetLayout;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,7 +25,7 @@ import java.util.TreeMap;
 /**
  * 테마를 입히고 벗긴다 (규격 3.7, ADR-0051). 한 번에 하나만 입는다. 폰 덱의 것은 여기가, 데스크탑의 것은 엔진이 바꾸고 되돌린다.
  * <p>
- * 폰 덱의 값과 {@link WornTheme 기록}은 한 번에 적힌다. 데스크탑은 그럴 수 없어서, 만지기 전에 하려는 일을 기록에 먼저 적는다.
+ * 폰 덱의 값과 {@link WornTheme 기록}은 한 번에 적힌다. 배경은 확장도 바꾸므로 값이 아니라 차례로 넣고 뺀다 ({@link WallpaperTurns}). 데스크탑은 그럴 수 없어서, 만지기 전에 하려는 일을 기록에 먼저 적는다.
  * 끊기면 {@link #settle} 이 그것을 보고 하기 전으로 돌리거나 끝낸다.
  * {@link Extensions} 의 일 하나 안에서만 부른다: 확장을 깔거나 지우는 일과 겹치지 않는다.
  */
@@ -70,11 +68,13 @@ final class Themes {
     private static final String TAG = "DeckTheme";
 
     private final Phone phone;
+    private final WallpaperTurns wallpapers;
     private final Desktop desktop;
     private final Installed installed;
 
     Themes(Phone phone, Desktop desktop, Installed installed) {
         this.phone = phone;
+        this.wallpapers = new WallpaperTurns(phone);
         this.desktop = desktop;
         this.installed = installed;
     }
@@ -91,7 +91,6 @@ final class Themes {
             String label = Texts.get(switch (k) {
                 case DeckSettings.DECK_COLOR, DeckSettings.DECK_COLORS -> R.string.theme_part_colors;
                 case DeckSettings.DECK_FONT -> R.string.theme_part_font;
-                case DeckSettings.DECK_WALLPAPER -> R.string.theme_part_wallpaper;
                 default -> R.string.theme_part_widgets;
             });
             if (!out.contains(label)) out.add(label);
@@ -126,7 +125,7 @@ final class Themes {
         Map<String, String> was = new TreeMap<>(), put = new TreeMap<>(base);
         for (String k : set.keySet()) was.put(k, base.containsKey(k) ? base.get(k) : phone.get(k));
         put.putAll(set);
-        finish(new WornTheme(key, WornTheme.State.ON, false, both, was, set), put);
+        finish(new WornTheme(key, WornTheme.State.ON, false, both, was, set), put, t.wallpaper(), true);
         Log.i(TAG, key + " 를 입힘" + (both ? "" : " (폰 덱만)"));
         return lines;
     }
@@ -137,7 +136,7 @@ final class Themes {
         WornTheme w = worn();
         if (w == null) return lines;
         boolean both = w.desktop() && desktop.ready();
-        finish(both ? new WornTheme(w.theme(), WornTheme.State.TAKING, keep, true, Map.of(), Map.of()) : null, undo(w, keep));
+        finish(both ? new WornTheme(w.theme(), WornTheme.State.TAKING, keep, true, Map.of(), Map.of()) : null, undo(w, keep), null, false);
         Log.i(TAG, w.theme() + " 를 벗김" + (both ? "" : " (폰 덱만)"));
         if (both) try {
             lines.addAll(desktop.off(keep));
@@ -189,7 +188,7 @@ final class Themes {
         List<String> lines = new ArrayList<>(w.desktop() && desktop.ready() ? desktop.off(w.keep()) : List.of());
         Theme t = w.state() == WornTheme.State.AGAIN ? find(w.theme()) : null;
         if (t == null) {
-            finish(null, undo(w, w.keep()));
+            finish(null, undo(w, w.keep()), null, false);
             return lines;
         }
         boolean both = t.desktop() && desktop.ready();
@@ -199,7 +198,7 @@ final class Themes {
             if (both) lines.addAll(desktop.on(t, true));
         } catch (IOException e) {
             Log.w(TAG, "테마를 다시 입히지 못해 벗김", e);
-            finish(null, undo(w, true));
+            finish(null, undo(w, true), null, false);
             lines.add(Texts.get(R.string.theme_not_again, t.label(), FailureText.text(e)));
             return lines;
         }
@@ -209,7 +208,7 @@ final class Themes {
             was.put(k, base.containsKey(k) ? base.get(k) : phone.get(k));
             if (!w.set().containsKey(k) || !changed(w, k)) put.put(k, set.get(k));
         }
-        finish(new WornTheme(t.key(), WornTheme.State.ON, false, both, was, set), put);
+        finish(new WornTheme(t.key(), WornTheme.State.ON, false, both, was, set), put, t.wallpaper(), false);
         return lines;
     }
 
@@ -227,7 +226,7 @@ final class Themes {
         if (back != null) out.put(DeckSettings.DECK_COLOR, Palette.hex(back));
         if (!colors.isEmpty()) out.put(DeckSettings.DECK_COLORS, DeckColors.write(colors));
         if (t.font() != null) out.put(DeckSettings.DECK_FONT, t.font());
-        if (t.wallpaper() != null) out.put(DeckSettings.DECK_WALLPAPER, phone.wallpaper(t.wallpaper()));
+        if (t.wallpaper() != null) phone.wallpaper(t.wallpaper());   // 넣는 것은 finish 다. 읽지 못하는 그림인지만 먼저 본다
         if (!t.widgets().isEmpty())
             out.put(DeckSettings.WIDGETS, WidgetLayout.of(base.containsKey(DeckSettings.WIDGETS) ? base.get(DeckSettings.WIDGETS) : phone.get(DeckSettings.WIDGETS)).only(t.widgets(), installed.widgets()).save());
         if (!t.colors().isEmpty()) {
@@ -248,17 +247,20 @@ final class Themes {
     }
 
     // ================= 적기 =================
-    private void save(WornTheme w) throws IOException { finish(w, Map.of()); }
+    private void save(WornTheme w) throws IOException { phone.put(with(new TreeMap<>(), w)); }
 
-    /** 폰 덱의 값과 기록을 한 번에 적고, 이제 쓰지 않는 그림을 치운다 */
-    private void finish(WornTheme w, Map<String, String> values) throws IOException {
-        Map<String, String> all = new TreeMap<>(values);
-        all.put(DeckSettings.THEME, w == null ? null : w.write());
-        phone.put(all);
-        Set<String> used = new HashSet<>();
-        used.add(phone.get(DeckSettings.DECK_WALLPAPER));
-        if (w != null) used.addAll(Arrays.asList(w.was().get(DeckSettings.DECK_WALLPAPER), w.set().get(DeckSettings.DECK_WALLPAPER)));
-        used.remove(null);
-        phone.sweep(used);
+    /**
+     * 폰 덱의 값과 기록을 한 번에 적는다
+     *
+     * @param wallpaper 테마의 배경. 없거나 벗겼으면 null
+     * @param chosen    사람이 지금 골랐다 ({@link WallpaperTurns#set})
+     */
+    private void finish(WornTheme w, Map<String, String> values, File wallpaper, boolean chosen) throws IOException {
+        wallpapers.set(WallpaperTurns.THEME, "", wallpaper, chosen, with(new TreeMap<>(values), w));
+    }
+
+    private static Map<String, String> with(Map<String, String> values, WornTheme w) {
+        values.put(DeckSettings.THEME, w == null ? null : w.write());
+        return values;
     }
 }

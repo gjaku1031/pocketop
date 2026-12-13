@@ -50,11 +50,11 @@ public final class AndroidExtensionPort implements Extensions.Port {
     private final Themes.Phone deck;
 
     /** @param otherWork {@link Extensions.Port#otherWork} */
-    public AndroidExtensionPort(Context app, Supplier<String> otherWork, Services services) {
+    public AndroidExtensionPort(Context app, Supplier<String> otherWork, Services services, AndroidThemePhone deck) {
         this.app = app.getApplicationContext();
         this.otherWork = otherWork;
         this.services = services;
-        deck = new AndroidThemePhone(this.app);
+        this.deck = deck;
     }
 
     static Fit.Ubuntu ubuntu() {
