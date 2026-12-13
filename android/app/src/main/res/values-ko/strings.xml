@@ -981,6 +981,12 @@
     <string name="home_extension_failed">실행하지 못했어요</string>
     <string name="settings_extension_from">확장 · %1$s</string>
     <string name="settings_extension_failed">값은 저장했지만 확장 %1$s 이(가) “%2$s” 을(를) 적용하지 못했어요</string>
+    <string name="setting_picture_none">고르지 않음</string>
+    <string name="setting_picture_pick">갤러리에서 고르기</string>
+    <string name="setting_picture_photo">갤러리에서 고른 그림</string>
+    <string name="setting_picture_failed">그림을 바꾸지 못했어요</string>
+    <string name="setting_picture_again">그림을 바꾸지 못했어요. 다시 골라 주세요</string>
+    <string name="setting_picture_bad">읽을 수 없는 그림이에요. 다른 것을 골라 주세요</string>
     <string name="home_extension_unmoved">우분투에 설치되지 않았어요</string>
     <string name="home_extension_from">확장 %1$s 의 타일이에요</string>
     <string name="settings_group_look">모양</string>

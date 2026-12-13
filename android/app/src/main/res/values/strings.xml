@@ -981,6 +981,12 @@
     <string name="home_extension_failed">Couldn’t start</string>
     <string name="settings_extension_from">Extension · %1$s</string>
     <string name="settings_extension_failed">Saved, but the extension %1$s couldn’t apply “%2$s”</string>
+    <string name="setting_picture_none">None</string>
+    <string name="setting_picture_pick">Choose from gallery</string>
+    <string name="setting_picture_photo">From your gallery</string>
+    <string name="setting_picture_failed">Couldn’t change the picture</string>
+    <string name="setting_picture_again">Couldn’t change the picture. Choose it again</string>
+    <string name="setting_picture_bad">This picture can’t be read. Choose another one</string>
     <string name="home_extension_unmoved">Not installed in Ubuntu</string>
     <string name="home_extension_from">From the extension %1$s</string>
     <string name="settings_group_look">Appearance</string>

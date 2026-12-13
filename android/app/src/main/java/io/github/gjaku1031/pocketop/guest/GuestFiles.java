@@ -118,6 +118,13 @@ public final class GuestFiles {
     }
 
     /** {@code InputStream.readAllBytes} 는 안드로이드 13 부터다 */
+    /** 게스트 경로의 폰 쪽 자리. 게스트 최상단 안에 링크가 있으면 거절한다: 최상단까지의 길에는 안드로이드의 링크가 있을 수 있다 */
+    public static File unlinked(File root, String path) throws IOException {
+        File f = new File(root, path);
+        if (!f.getCanonicalPath().equals(new File(root.getCanonicalFile(), path).getPath())) throw new IOException("링크: " + path);
+        return f;
+    }
+
     public static byte[] readAll(InputStream in) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];

@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,7 +28,9 @@ import java.util.function.IntConsumer;
 class ExtensionSettingsTest {
     private static final String EXT = "example.dock";
 
-    @TempDir File root;
+    @TempDir File root, scratch;
+    /** 그림을 줄이는 동안 일어나는 일 */
+    private Runnable during = () -> { };
     private final Map<String, Records.Entry> records = new TreeMap<>();
     private final List<String> applied = new ArrayList<>(), failed = new ArrayList<>();
     private final Map<String, IntConsumer> running = new HashMap<>();
@@ -57,6 +60,12 @@ class ExtensionSettingsTest {
             }
             @Override public Set<String> pending() { return pending; }
             @Override public void pending(Set<String> keys) { pending = keys; }
+            @Override public File scratch() { return scratch; }
+            @Override public void jpeg(String uri, File to) throws IOException {
+                during.run();
+                if (uri.isEmpty()) throw new IOException("읽지 못함");
+                Files.writeString(to.toPath(), uri);
+            }
         }, s -> failed.add(s.id()));
         settings.addObserver(() -> told++);
     }
@@ -85,7 +94,7 @@ class ExtensionSettingsTest {
     }
 
     private static final Map<String, Object> HIDE = Map.of("id", "hide", "type", "toggle", "label", Map.of("en", "Hide"), "default", false, "group", "look"),
-            PICTURE = Map.of("id", "picture", "type", "image", "label", Map.of("en", "Picture")), RUN = Map.of("id", "reset", "type", "action", "label", Map.of("en", "Reset"), "run", List.of("dock"));
+            PICTURE = Map.of("id", "picture", "type", "image", "label", Map.of("en", "Picture"), "choices", List.of(Map.of("image", "assets/dawn.jpg"), Map.of("image", "night.png")), "apply", List.of("dock")), RUN = Map.of("id", "reset", "type", "action", "label", Map.of("en", "Reset"), "run", List.of("dock"));
 
     private void end(String id, int code) { running.remove(id).accept(code); }
 
@@ -211,6 +220,95 @@ class ExtensionSettingsTest {
         install("1.1.0", List.of(number(2, 4)));
         assertEquals(2L, value("height"));
         assertEquals(1, new JSONObject(Files.readString(file())).length(), "없어진 항목의 값은 버린다");
+    }
+
+    // ================= 그림 =================
+    private List<String> pictures() throws IOException {
+        Path dir = file().getParent().resolve("images/picture");
+        if (!Files.exists(dir)) return List.of();
+        try (var all = Files.list(dir)) { return all.map(p -> p.getFileName().toString()).sorted().toList(); }
+    }
+
+    /** 게스트 경로의 값이 가리키는 파일의 내용 */
+    private String picture() throws IOException { return Files.readString(new File(root, (String) value("picture")).toPath()); }
+
+    private void bundle(String image, String content) throws IOException {
+        Path p = new File(root, records.get(EXT).dir()).toPath().resolve(image);
+        Files.createDirectories(p.getParent());
+        Files.writeString(p, content);
+    }
+
+    @Test void 후보를_고르면_설정_폴더에_옮긴_것이_값이_된다() throws Exception {
+        bundle("assets/dawn.jpg", "새벽");
+        assertTrue(settings.choose(EXT, "picture", "assets/dawn.jpg"));
+        String path = "/" + root.toPath().relativize(file().getParent()) + "/images/picture/assets+dawn.jpg";
+        assertEquals(path, value("picture"));
+        assertEquals("새벽", picture());
+        assertEquals(List.of("setting-apply:" + EXT + "/picture=" + path), applied);
+        assertEquals(path, settings.get(EXT, "picture"));
+        assertEquals(0, scratch.list().length);
+        install("1.1.0", List.of(number(5, 9), PICTURE));
+        assertEquals("새벽", picture(), "설치 폴더가 바뀌어도 남는다");
+    }
+
+    @Test void 폰의_그림을_고르면_지금_것과_앞의_것만_남는다() throws Exception {
+        for (String photo : List.of("하나", "둘", "셋")) {
+            assertTrue(settings.photo(EXT, "picture", photo));
+            assertEquals(photo, picture());
+            end("picture", 0);
+        }
+        assertEquals(2, pictures().size(), "앞의 것은 확장이 아직 읽고 있을 수 있다");
+        assertEquals(3, Set.copyOf(applied).size(), "고를 때마다 경로가 다르다");
+        change("picture", "");
+        assertEquals("", settings.get(EXT, "picture"));
+        assertTrue(applied.get(3).endsWith("picture="));
+        assertTrue(settings.photo(EXT, "picture", "넷"));
+        assertEquals(1, pictures().size());
+        assertEquals(0, scratch.list().length);
+    }
+
+    @Test void 읽지_못한_그림은_지금_값을_바꾸지_않는다() throws Exception {
+        settings.photo(EXT, "picture", "하나");
+        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> settings.photo(EXT, "picture", ""));
+        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> settings.choose(EXT, "picture", "night.png"), "묶음에서 사라진 후보");
+        assertEquals("하나", picture());
+        assertEquals(1, pictures().size());
+        assertEquals(0, scratch.list().length);
+    }
+
+    @Test void 후보가_아니거나_링크_너머의_것은_옮기지_않는다() throws Exception {
+        bundle("secret.png", "후보가 아님");
+        for (String bad : List.of("secret.png", "../secret.png", "")) assertFalse(settings.choose(EXT, "picture", bad), bad);
+        for (String other : List.of("height", "none")) {
+            assertFalse(settings.choose(EXT, other, "night.png"));
+            assertFalse(settings.photo(EXT, other, "하나"));
+        }
+        assertFalse(settings.photo("example.other", "picture", "하나"));
+        Files.writeString(scratch.toPath().resolve("app"), "앱의 것");
+        Files.createSymbolicLink(new File(root, records.get(EXT).dir() + "/night.png").toPath(), scratch.toPath().resolve("app"));
+        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> settings.choose(EXT, "picture", "night.png"));
+        assertEquals(List.of(), pictures());
+        assertEquals("", value("picture"));
+    }
+
+    @Test void 그림을_줄이는_사이에_확장을_지우면_폴더를_다시_만들지_않는다() throws Exception {
+        during = () -> {
+            removing();
+            assertEquals(4, settings.now().size(), "줄이는 동안에도 화면은 값을 읽는다");
+        };
+        assertFalse(settings.photo(EXT, "picture", "하나"));
+        assertEquals(List.of(), pictures());
+        assertEquals(0, scratch.list().length);
+    }
+
+    @Test void 그림의_자리를_제_폴더로_이어_두었으면_그_안의_것을_지우지_않는다() throws Exception {
+        Path mine = Files.createDirectories(home().toPath().resolve("Pictures")), images = file().getParent().resolve("images");
+        Files.writeString(mine.resolve("family.jpg"), "가족");
+        Files.createDirectories(images);
+        Files.createSymbolicLink(images.resolve("picture"), mine);
+        assertTrue(settings.photo(EXT, "picture", "하나"));
+        assertEquals("하나", picture());
+        assertEquals("가족", Files.readString(mine.resolve("family.jpg")));
     }
 
     // ================= apply =================

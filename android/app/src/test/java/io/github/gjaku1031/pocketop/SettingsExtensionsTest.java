@@ -60,10 +60,26 @@ class SettingsExtensionsTest {
         assertEquals("4", SettingsExtensions.of("a.b", ALL).get(1).value());
     }
 
-    @Test void 그림_항목은_고르는_길이_생길_때까지_보이지_않는다() {
-        Shown picture = item("a.b", "picture", Type.IMAGE, ExtensionSetting.Group.LOOK, "");
-        assertEquals(List.of(), SettingsExtensions.of("a.b", List.of(picture)));
-        assertEquals(List.of(), SettingsExtensions.in(Group.LOOK, List.of(picture)));
+    private static Shown picture(String value) {
+        return new Shown(new ExtensionSetting("a.b", "예제", "picture", Type.IMAGE, "그림", null, ExtensionSetting.Group.LOOK,
+                List.of(new ExtensionSetting.Choice("in/dawn.png", "새벽"), new ExtensionSetting.Choice("night.png", "밤")), "", 0, 0, 1, 0, true, false, null), value, false);
+    }
+
+    @Test void 그림_줄은_고른_것을_보인다() {
+        Row r = SettingsExtensions.in(Group.LOOK, List.of(picture("/x/night.png"))).get(0);
+        assertEquals(Kind.PICK, r.kind());
+        assertEquals("밤", r.value());
+        assertEquals("고르지 않음", SettingsExtensions.of("a.b", List.of(picture(""))).get(0).value());
+    }
+
+    @Test void 그림은_후보와_갤러리와_고르지_않음에서_고른다() {
+        for (String[] c : new String[][] {{"", "고르지 않음"}, {"/x/in+dawn.png", "새벽"}, {"/x/photo-1.jpg", "갤러리에서 고르기"}, {"/x/gone.png", "갤러리에서 고르기"}}) {
+            presses.press(picture(c[0]));
+            assertEquals(List.of("새벽", "밤", "갤러리에서 고르기", "고르지 않음"), choices.stream().map(ExtensionSettingPresses.Choice::label).toList());
+            assertEquals(List.of(c[1]), choices.stream().filter(ExtensionSettingPresses.Choice::on).map(ExtensionSettingPresses.Choice::label).toList(), c[0]);
+        }
+        for (ExtensionSettingPresses.Choice c : choices) c.then().run();
+        assertEquals(List.of("picture<in/dawn.png", "picture<night.png", "picture<갤러리", "picture="), did);
     }
 
     @Test void 쉬는_확장의_줄은_까닭을_보인다() {
@@ -81,7 +97,9 @@ class SettingsExtensionsTest {
     private List<ExtensionSettingPresses.Choice> choices;
     private Runnable failed;
     private final ExtensionSettingPresses presses = new ExtensionSettingPresses(new ExtensionSettingPresses.Port() {
-        @Override public void change(ExtensionSetting s, UnaryOperator<Object> to) { did.add(s.id() + "=" + to.apply(ALL.stream().filter(x -> x.item().equals(s)).findFirst().orElseThrow().value())); }
+        @Override public void change(ExtensionSetting s, UnaryOperator<Object> to) { did.add(s.id() + "=" + to.apply(ALL.stream().filter(x -> x.item().equals(s)).findFirst().map(Shown::value).orElse(null))); }
+        @Override public void choose(ExtensionSetting s, String image) { did.add(s.id() + "<" + image); }
+        @Override public void photo(ExtensionSetting s) { did.add(s.id() + "<갤러리"); }
         @Override public void pick(String title, List<ExtensionSettingPresses.Choice> c) { choices = c; }
         @Override public void type(ExtensionSetting s, String now, Consumer<String> done) { done.accept(now + "y"); }
         @Override public void run(ExtensionRun run, Runnable f) { did.add(run.mark()); failed = f; }

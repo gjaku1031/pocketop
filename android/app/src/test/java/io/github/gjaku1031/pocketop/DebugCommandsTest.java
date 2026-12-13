@@ -711,12 +711,13 @@ class DebugCommandsTest {
                 debug.run("gui", "extension"), "친 글은 로그에 남기지 않는다");
         assertEquals("gui extension → 누름: a.b/mark", debug.run("gui", "extension tile a.b/mark"));
         assertEquals("gui extension → 누름: a.b/clear", debug.run("gui", "extension setting a.b/clear"));
+        assertEquals("gui extension → 누름: a.b/picture", debug.run("gui", "extension setting a.b/picture"), "고르기 창");
         assertEquals("gui extension → 바꿈: a.b/keep", debug.run("gui", "extension setting a.b/keep 15"));
         assertEquals("gui extension → 바꿈: a.b/prefix", debug.run("gui", "extension setting a.b/prefix 두 낱말"));
-        assertEquals(List.of("tile a.b/mark", "setting a.b/clear", "change a.b/keep 15 Long", "change a.b/prefix 두 낱말 String"), did);
+        assertEquals(List.of("tile a.b/mark", "setting a.b/clear", "setting a.b/picture", "change a.b/keep 15 Long", "change a.b/prefix 두 낱말 String"), did);
         did.clear();
         assertEquals("gui extension → 누르지 않음: a.b/rests 은 쉰다 (데스크탑이 필요해요)", debug.run("gui", "extension tile a.b/rests"));
-        for (String bad : List.of("tile a.b/none", "setting a.b/none", "setting a.b/keep 99", "setting a.b/keep", "setting a.b/clear 1", "setting a.b/picture /etc/passwd", "setting a.b/picture"))
+        for (String bad : List.of("tile a.b/none", "setting a.b/none", "setting a.b/keep 99", "setting a.b/keep", "setting a.b/clear 1", "setting a.b/picture /etc/passwd"))
             assertTrue(debug.run("gui", "extension " + bad).startsWith("gui extension → 모르는 값: "), bad);
         for (String bad : List.of("tile", "tile a b", "setting", "hello")) assertEquals("gui extension → 쓰는 법: " + DebugWords.EXTENSION_USAGE, debug.run("gui", "extension " + bad), bad);
         assertEquals(List.of(), did);

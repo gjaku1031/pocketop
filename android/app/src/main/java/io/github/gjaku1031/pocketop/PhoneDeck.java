@@ -838,6 +838,8 @@ class PhoneDeck implements TileGrid.Listener {
 
     private final ExtensionSettingPresses settingPresses = new ExtensionSettingPresses(new ExtensionSettingPresses.Port() {
         @Override public void change(ExtensionSetting s, UnaryOperator<Object> to) { changeSetting(s, to); }
+        @Override public void choose(ExtensionSetting s, String image) { changePicture(s.ext() + "/" + s.id(), all -> all.choose(s.ext(), s.id(), image)); }
+        @Override public void photo(ExtensionSetting s) { act.pickPhoto(s.ext(), s.id()); }
         @Override public void pick(String title, List<ExtensionSettingPresses.Choice> choices) {
             clearPick(title);
             for (ExtensionSettingPresses.Choice o : choices) {
@@ -878,6 +880,26 @@ class PhoneDeck implements TileGrid.Listener {
             }
         });
     }
+
+    private interface PictureChange { boolean in(ExtensionSettings all) throws java.io.IOException; }
+
+    private void changePicture(String name, PictureChange change) {
+        SETTING_WRITES.execute(() -> {
+            String why;
+            try {
+                if (change.in(((DeckApp) act.getApplication()).extensionSettings())) return;
+                why = Texts.get(R.string.setting_picture_again);
+            } catch (java.io.IOException e) {
+                why = io.github.gjaku1031.pocketop.failure.FailureText.of("DeckExtension", Texts.get(R.string.setting_picture_failed), e);
+            }
+            String text = why;
+            android.util.Log.w("DeckExtension", "그림을 바꾸지 못함: " + name);
+            h.post(() -> act.toast(PhoneHeadline.Toast.WARN, text));
+        });
+    }
+
+    /** 확장의 설정에 쓸 그림을 갤러리에서 골랐다 */
+    void pickedPhoto(String ext, String id, android.net.Uri photo) { changePicture(ext + "/" + id, all -> all.photo(ext, id, photo.toString())); }
 
     private void extensionSetting(SettingsPage.Row r, Consumer<ExtensionSettings.Shown> then) {
         ExtensionSettings.Shown s = SettingsExtensions.find(r, ((DeckApp) act.getApplication()).extensionSettings().now());

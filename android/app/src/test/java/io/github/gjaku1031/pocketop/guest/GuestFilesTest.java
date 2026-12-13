@@ -45,6 +45,19 @@ class GuestFilesTest {
         assets.put("rootfs/" + LinuxRuntime.HOOK, hook);
     }
 
+    @Test void 게스트_안의_링크는_따라가지_않고_최상단까지의_링크는_괜찮다() throws IOException {
+        put("guest/opt/a.png", "그림");
+        put("app/secret", "앱의 것");
+        Files.createSymbolicLink(tmp.resolve("guest/opt/link.png"), tmp.resolve("app/secret"));
+        Files.createSymbolicLink(tmp.resolve("guest/dir"), tmp.resolve("app"));
+        Files.createSymbolicLink(tmp.resolve("data"), tmp.resolve("guest"));
+        for (String root : List.of("guest", "data")) {
+            File r = new File(root(), root);
+            assertEquals(new File(r, "opt/a.png"), GuestFiles.unlinked(r, "/opt/a.png"));
+            for (String bad : List.of("/opt/link.png", "/dir/secret", "/../app/secret")) assertThrows(IOException.class, () -> GuestFiles.unlinked(r, bad), bad);
+        }
+    }
+
     @Test void 없는_파일을_권한과_함께_넣는다() throws IOException {
         apk("hook-1");
         List<String> changed = GuestFiles.sync(source, root(), null);

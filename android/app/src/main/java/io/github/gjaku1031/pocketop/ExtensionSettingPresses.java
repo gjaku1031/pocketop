@@ -16,6 +16,10 @@ final class ExtensionSettingPresses {
     interface Port {
         /** 값을 바꾼다 ({@code ExtensionSettings.change}). 파일을 쓰므로 딴 스레드에서 */
         void change(ExtensionSetting s, UnaryOperator<Object> to);
+        /** 확장의 후보를 값으로 한다 ({@code ExtensionSettings.choose}). 딴 스레드에서 */
+        void choose(ExtensionSetting s, String image);
+        /** 폰의 그림을 고르러 간다 */
+        void photo(ExtensionSetting s);
         /** 고를 것을 띄운다 */
         void pick(String title, List<Choice> choices);
         /** 글을 받는다. 길이를 넘긴 글은 받지 않는다 */
@@ -46,7 +50,15 @@ final class ExtensionSettingPresses {
             case TEXT -> port.type(i, (String) s.value(), text -> port.change(i, now -> text));
             case ACTION -> port.run(new ExtensionRun(i.ext(), ExtensionRun.Kind.SETTING, i.id(), ExtensionRun.How.RUN), () -> port.tell(i.label() + ": " + Texts.get(R.string.home_extension_failed)));
             case BUILTIN -> port.open(i.builtin());
-            case NUMBER, IMAGE -> { }
+            case IMAGE -> {
+                List<Choice> out = new ArrayList<>();
+                for (ExtensionSetting.Choice c : i.choices()) out.add(new Choice(c.label(), i.picked(s.value(), c), () -> port.choose(i, c.value())));
+                boolean none = s.value().equals(""), own = !none && out.stream().noneMatch(Choice::on);
+                out.add(new Choice(Texts.get(R.string.setting_picture_pick), own, () -> port.photo(i)));
+                out.add(new Choice(Texts.get(R.string.setting_picture_none), none, () -> port.change(i, now -> "")));
+                port.pick(i.label(), out);
+            }
+            case NUMBER -> { }
         }
     }
 

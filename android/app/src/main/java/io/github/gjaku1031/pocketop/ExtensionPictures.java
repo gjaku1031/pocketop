@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.guest.GuestFiles;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
@@ -46,10 +47,8 @@ final class ExtensionPictures implements TileGrid.Pictures {
     }
 
     private static Bitmap read(String path) {
-        File f = new File(LinuxRuntime.root(), path);
         try {
-            // 링크를 따라 게스트의 설치 폴더 밖으로 나가지 않는다. 게스트 최상단까지의 길에는 안드로이드의 링크가 있을 수 있다
-            if (!f.getCanonicalPath().equals(new File(LinuxRuntime.root().getCanonicalFile(), path).getPath())) throw new IOException("링크");
+            File f = GuestFiles.unlinked(LinuxRuntime.root(), path);
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
             BitmapFactory.decodeFile(f.getPath(), o);

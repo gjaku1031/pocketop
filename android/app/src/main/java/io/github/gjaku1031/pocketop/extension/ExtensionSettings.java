@@ -2,13 +2,20 @@ package io.github.gjaku1031.pocketop.extension;
 
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.guest.GuestFiles;
+
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
@@ -20,7 +27,7 @@ import java.util.function.UnaryOperator;
  * 바꾼 항목은 그 {@code apply} 가 끝날 때까지 폰의 목록({@link Port#pending})에 남고, 확장을 쓸 수 있게 될 때마다({@link #settled}) 남은 것을
  * 그때의 값으로 돌린다. 우분투가 꺼져 있을 때, 확장을 올리는 중에, 또는 도는 사이에 앱이 죽었을 때의 일이 모두 이 규칙 하나다.
  * <p>
- * 아무 스레드에서 부른다. 값을 쓰는 일은 작은 파일 하나라 부른 스레드에서 한다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
+ * 아무 스레드에서 부른다. 값을 쓰는 일은 부른 스레드에서 한다: 작은 파일 하나지만, 그림은 몇 초가 걸릴 수 있다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
 public final class ExtensionSettings {
     /** 폰의 것 (운영은 {@link AndroidSettingsPort}) */
@@ -32,7 +39,15 @@ public final class ExtensionSettings {
         /** apply 를 아직 마치지 않은 항목의 이름 ({@link Shown#key}). 앱이 죽어도 남는다 */
         Set<String> pending();
         void pending(Set<String> keys);
+        /** 그림을 마련해 둘 앱의 폴더. 게스트의 폴더와 같은 파일 시스템이다 */
+        File scratch();
+        /** 폰의 그림을 우분투의 프로그램이 읽을 수 있는 jpg 로 적는다 */
+        void jpeg(String uri, File to) throws IOException;
     }
+
+    /** 새 값을 정한다 */
+    private interface Next { Object of(Object now) throws IOException; }
+    private interface Painter { void paint(File to) throws IOException; }
 
     /**
      * 화면에 보일 항목 하나.
@@ -85,9 +100,49 @@ public final class ExtensionSettings {
      * @param to 지금 값 → 새 값. 화면에 보이던 값에서 셈하면 ＋ 를 잇달아 누를 때 한 칸을 잃는다
      */
     public void change(String ext, String id, UnaryOperator<Object> to) throws IOException {
-        if (!write(ext, id, to, true)) return;
+        if (!write(ext, id, to::apply, true)) return;
         tell();
         apply(ext, id);
+    }
+
+    /**
+     * 사람이 확장의 후보를 골랐다. 설치 폴더는 판마다 달라지므로 설정 폴더에 옮긴 것이 값이 된다
+     *
+     * @param image 묶음 기준 경로 ({@link ExtensionSetting#choices})
+     * @return 바꾸지 못했으면 false: 그새 지웠거나, 앱이 막 떠서 아직 깔린 것을 읽지 않았다
+     */
+    public boolean choose(String ext, String id, String image) throws IOException {
+        Declared.Item i = item(ext);
+        ExtensionSetting s = find(ext, id);
+        if (i == null || s == null || s.choices().stream().noneMatch(c -> c.value().equals(image))) return false;
+        File from = GuestFiles.unlinked(declared.guestRoot(), i.entry().dir() + "/" + image);
+        return picture(s, ExtensionSetting.pictureName(image), to -> Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING));
+    }
+
+    /**
+     * 사람이 폰의 그림을 골랐다. 고를 때마다 이름이 달라, 경로만 보는 프로그램도 바뀐 것을 안다
+     *
+     * @param uri 안드로이드가 준 주소
+     * @return {@link #choose} 와 같다
+     */
+    public boolean photo(String ext, String id, String uri) throws IOException {
+        ExtensionSetting s = find(ext, id);
+        return s != null && picture(s, ExtensionSetting.PHOTO + UUID.randomUUID() + ".jpg", to -> port.jpeg(uri, to));
+    }
+
+    /** 그림을 읽고 줄이는 오랜 일은 잠금 밖에서 한다: 화면이 그동안에도 값을 읽는다 ({@link #now}) */
+    private boolean picture(ExtensionSetting s, String name, Painter painter) throws IOException {
+        if (s.type() != ExtensionSetting.Type.IMAGE) return false;
+        Path ready = Files.createTempFile(port.scratch().toPath(), "picture", null);
+        try {
+            painter.paint(ready.toFile());
+            if (!write(s.ext(), s.id(), now -> "/" + declared.guestRoot().toPath().relativize(store.picture(s, ready, name, (String) now).toPath()), true)) return false;
+        } finally {
+            Files.deleteIfExists(ready);
+        }
+        tell();
+        apply(s.ext(), s.id());
+        return true;
     }
 
     // ================= 확장 (pocketop-ext, 규격 4.3) =================
@@ -105,10 +160,10 @@ public final class ExtensionSettings {
         return true;
     }
 
-    private synchronized boolean write(String ext, String id, UnaryOperator<Object> to, boolean person) throws IOException {
+    private synchronized boolean write(String ext, String id, Next to, boolean person) throws IOException {
         ExtensionSetting s = find(ext, id);
         if (s == null || !s.valued() || declared.gone(ext)) return false;   // 지운 설정 폴더를 다시 만들지 않는다
-        Object value = to.apply(store.read(ext, items(ext)).get(id));
+        Object value = to.of(store.read(ext, items(ext)).get(id));
         if (!s.valid(value)) return false;
         store.write(ext, items(ext), id, value);
         values.put(ext, store.read(ext, items(ext)));
@@ -130,9 +185,11 @@ public final class ExtensionSettings {
     }
 
     private List<ExtensionSetting> items(String ext) {
-        for (Declared.Item i : declared.now()) if (i.id().equals(ext)) return items(i);
-        return List.of();
+        Declared.Item i = item(ext);
+        return i == null ? List.of() : items(i);
     }
+
+    private Declared.Item item(String ext) { return declared.now().stream().filter(i -> i.id().equals(ext)).findFirst().orElse(null); }
 
     private ExtensionSetting find(String ext, String id) { return items(ext).stream().filter(s -> s.id().equals(id)).findFirst().orElse(null); }
 

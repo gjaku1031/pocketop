@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.extension;
 
 import static io.github.gjaku1031.pocketop.extension.Manifest.localized;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
@@ -29,7 +30,21 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
     /** 글의 길이의 상한: 스키마와 같다 */
     private static final int MAX_TEXT = 256;
 
+    /** 폰의 그림을 옮겨 둔 이름의 머리 */
+    static final String PHOTO = "photo-";
+
     public record Choice(String value, String label) { }
+
+    /** 값이 될 수 있는 그림을 앱이 두는 자리, 확장의 설정 폴더 기준 */
+    String pictures() { return "images/" + id; }
+
+    /** 확장의 후보를 그 자리에 옮겨 둘 때의 이름. + 는 묶음의 경로에 쓸 수 없는 글자라 서로 다른 후보가 같은 이름이 되지 않는다 */
+    static String pictureName(String image) { return image.replace('/', '+'); }
+
+    /** 그 값은 이 후보를 고른 것인가 */
+    public boolean picked(Object value, Choice image) { return name(value).equals(pictureName(image.value)); }
+
+    private static String name(Object path) { return ((String) path).substring(((String) path).lastIndexOf('/') + 1); }
 
     /** 값이 있는 항목이다 */
     public boolean valued() { return type != Type.ACTION && type != Type.BUILTIN; }
@@ -80,7 +95,8 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
             case NUMBER -> v instanceof Long n && n >= min && n <= max && (n - min) % step == 0;
             case CHOICE -> choices.stream().anyMatch(c -> c.value.equals(v));
             case TEXT -> v instanceof String s && s.codePointCount(0, s.length()) <= maxLength && s.chars().noneMatch(c -> c < ' ');
-            case IMAGE -> v instanceof String s && (s.isEmpty() || s.startsWith("/") && s.chars().noneMatch(c -> c < ' '));
+            case IMAGE -> v instanceof String s && (s.isEmpty() || s.startsWith("/") && s.chars().noneMatch(c -> c < ' ') && s.endsWith("/" + SettingStore.CONFIGS + "/" + ext + "/" + pictures() + "/" + name(s))
+                    && name(s).matches("[A-Za-z0-9_.+-]+\\.(png|jpg|jpeg|webp)"));
             default -> false;
         };
     }
@@ -96,7 +112,9 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
         return switch (type) {
             case NUMBER, TEXT -> type == Type.TEXT ? UntrustedText.name((String) value, "") : text(value);
             case CHOICE -> choices.stream().filter(c -> c.value.equals(value)).map(Choice::label).findFirst().orElse("");
-            case IMAGE -> ((String) value).substring(((String) value).lastIndexOf('/') + 1);
+            // 후보를 먼저 본다: 후보의 이름도 photo- 로 시작할 수 있다. 새 판에서 없어진 후보의 그림도 남아 있어 이름으로 보인다
+            case IMAGE -> value.equals("") ? Texts.get(R.string.setting_picture_none) : choices.stream().filter(c -> picked(value, c)).map(Choice::label).findFirst()
+                    .orElseGet(() -> name(value).startsWith(PHOTO) ? Texts.get(R.string.setting_picture_photo) : name(value));
             default -> null;
         };
     }

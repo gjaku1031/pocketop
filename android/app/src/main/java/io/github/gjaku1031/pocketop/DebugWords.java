@@ -384,7 +384,7 @@ final class DebugWords {
                 for (Shown s : deck.settings()) if (s.key().equals(a[1])) {
                     ExtensionSetting.Type type = s.item().type();
                     if (a.length == 2) {
-                        if (type == ExtensionSetting.Type.NUMBER || type == ExtensionSetting.Type.IMAGE) return "모르는 값: " + type + " 줄은 누르는 것이 아니다 (" + EXTENSION_USAGE + ")";
+                        if (type == ExtensionSetting.Type.NUMBER) return "모르는 값: " + type + " 줄은 누르는 것이 아니다 (" + EXTENSION_USAGE + ")";
                         deck.press(s);
                         return "누름: " + s.key();
                     }

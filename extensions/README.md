@@ -5,7 +5,7 @@
 An extension is one folder: an `extension.json` (the manifest) that says what it does, and scripts that run inside Ubuntu. It cannot contain Android code.
 This page takes you from a first extension to the official list. Every manifest field is defined in the [extension spec](../docs/extension-spec.md) (Korean).
 
-**What the app does today.** It installs, updates and removes extensions from the market. It runs `services` and `startup`, answers `pocketop-ext`, and shows widgets on the phone deck and on the desktop panel (Settings › Appearance › Widgets). Tiles go on the home screen. Settings appear on the extension's page in the market, and also in a settings group if you name one in `group`. It puts themes on and takes them off (Settings › Appearance › Themes). `image` settings are checked but not put on screen yet.
+**What the app does today.** It installs, updates and removes extensions from the market. It runs `services` and `startup`, answers `pocketop-ext`, and shows widgets on the phone deck and on the desktop panel (Settings › Appearance › Widgets). Tiles go on the home screen. Settings appear on the extension's page in the market, and also in a settings group if you name one in `group`. It puts themes on and takes them off (Settings › Appearance › Themes). For `image` settings people pick one of your pictures or one from the phone’s gallery; `deck`, which also uses it as the phone deck’s wallpaper, is checked but does nothing yet.
 
 ## Your first extension
 

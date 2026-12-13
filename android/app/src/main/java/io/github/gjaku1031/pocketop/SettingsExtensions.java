@@ -25,19 +25,16 @@ final class SettingsExtensions {
     /** 설정의 그 묶음에 끼어드는 줄. 앱의 항목과 갈리게 확장의 이름을 단다 */
     static List<Row> in(SettingsPage.Group g, List<Shown> all) {
         List<Row> out = new ArrayList<>();
-        for (Shown s : all) if (shown(s) && s.item().group() != null && s.item().group().name().equals(g.name())) out.add(row(s, true));
+        for (Shown s : all) if (s.item().group() != null && s.item().group().name().equals(g.name())) out.add(row(s, true));
         return out;
     }
 
     /** 마켓의 그 확장 화면의 줄 */
     static List<Row> of(String ext, List<Shown> all) {
         List<Row> out = new ArrayList<>();
-        for (Shown s : all) if (shown(s) && s.item().ext().equals(ext)) out.add(row(s, false));
+        for (Shown s : all) if (s.item().ext().equals(ext)) out.add(row(s, false));
         return out;
     }
-
-    /** 그림 고르기는 아직 없다: 눌러도 아무 일이 없는 줄을 보이지 않는다 */
-    private static boolean shown(Shown s) { return s.item().type() != ExtensionSetting.Type.IMAGE; }
 
     /** 그 줄의 항목. 그새 확장이 지워졌으면 null */
     static Shown find(Row r, List<Shown> all) {

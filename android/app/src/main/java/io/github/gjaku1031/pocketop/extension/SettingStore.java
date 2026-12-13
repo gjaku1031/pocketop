@@ -8,7 +8,9 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
@@ -21,6 +23,8 @@ import java.util.Map;
  * 확장이 고쳐 쓸 수 있으므로 읽을 때마다 항목의 규칙으로 다시 보고, 맞지 않으면 기본값이다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
 final class SettingStore {
+    /** 확장의 설정 폴더들이 있는 자리, 홈 기준 (규격 4.1) */
+    static final String CONFIGS = ".config/pocketop/ext";
     private static final String FILE = "settings.json";
     /** 항목 32개에 글 256자씩이면 넉넉한 크기. 넘으면 확장이 고친 것이다 */
     private static final long MAX = 256 * 1024;
@@ -28,7 +32,7 @@ final class SettingStore {
     private final File configs;
 
     /** @param guestHome 게스트 홈의 폰 쪽 자리 */
-    SettingStore(File guestHome) { configs = new File(guestHome, ".config/pocketop/ext"); }
+    SettingStore(File guestHome) { configs = new File(guestHome, CONFIGS); }
 
     /** 확장의 설정 폴더 (폰 쪽 자리) */
     File folder(String ext) { return new File(configs, ext); }
@@ -73,6 +77,24 @@ final class SettingStore {
         boolean same = stored.length() == all.size();
         for (Map.Entry<String, Object> e : all.entrySet()) same &= e.getValue().equals(plain(stored.opt(e.getKey())));
         if (!same) save(ext, all);
+    }
+
+    /**
+     * 마련해 둔 그림을 확장이 읽을 자리로 옮긴다. 그 항목의 그림은 이것과 앞의 것만 남긴다: 앞의 것은 확장이 아직 읽고 있을 수 있다
+     *
+     * @param ready 같은 파일 시스템의 임시 파일
+     * @param now   지금 값 (없으면 빈 글)
+     * @return 옮긴 파일
+     */
+    synchronized File picture(ExtensionSetting s, Path ready, String name, String now) throws IOException {
+        Path dir = folder(s.ext()).toPath().resolve(s.pictures()), to = dir.resolve(name);
+        Files.createDirectories(dir);
+        Files.move(ready, to, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        if (Files.isSymbolicLink(dir)) return to.toFile();   // 사람이 제 사진 폴더로 이어 두었으면 그 안의 것은 우리 것이 아니다
+        try (DirectoryStream<Path> all = Files.newDirectoryStream(dir)) {
+            for (Path p : all) if (!p.equals(to) && !now.endsWith("/" + p.getFileName()) && Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)) Files.delete(p);
+        }
+        return to.toFile();
     }
 
     /** 다 쓴 뒤에 바꿔 끼운다: 확장이 반쯤 쓰인 것을 읽지 않고, 그 이름이 링크면 링크를 따라가지 않고 갈아 끼운다 */

@@ -29,6 +29,7 @@ class ExtensionSettingTest {
                         List.of(Map.of("value", "bash", "label", Map.of("en", "Bash")), Map.of("value", "zsh", "label", Map.of("en", "Zsh")))),
                 Map.of("id", "height", "type", "number", "label", Map.of("en", "Height"), "default", 30L, "min", 20L, "max", 45L, "step", 10L),
                 Map.of("id", "prefix", "type", "text", "label", Map.of("en", "Prefix"), "default", "", "maxLength", 5L),
+                Map.of("id", "picture", "type", "image", "label", Map.of("en", "Picture"), "choices", List.of(Map.of("image", "pictures/dawn.png", "label", Map.of("en", "Dawn")), Map.of("image", "night.jpg"), Map.of("image", "photo-sea.jpg", "label", Map.of("en", "Sea")))),
                 Map.of("id", "now", "type", "action", "label", Map.of("en", "Now"), "run", List.of("now")),
                 Map.of("id", "card", "type", "builtin", "builtin", "game-streaming")));
         return settings(json);
@@ -59,6 +60,27 @@ class ExtensionSettingTest {
         assertNull(one("now").parse("true"), "값이 없는 항목");
     }
 
+    private static final String PICTURES = "/home/ubuntu/.config/pocketop/ext/" + one("picture").ext() + "/images/picture/";
+
+    @Test void 그림은_앱이_그_항목의_자리에_둔_것만_값이_된다() {
+        ExtensionSetting p = one("picture");
+        for (String good : List.of("", PICTURES + "pictures+dawn.png", PICTURES + "photo-1.jpg")) assertTrue(p.valid(good), good);
+        for (String bad : List.of("/etc/passwd", "/home/ubuntu/a.png", PICTURES, PICTURES + "a.txt", PICTURES + "a b.png", PICTURES + "../a/b.png", PICTURES.replace("/picture/", "/other/") + "a.png",
+                PICTURES.substring(1) + "a.png", PICTURES + "a\n.png")) assertFalse(p.valid(bad), bad);
+        assertFalse(p.valid(1L));
+    }
+
+    @Test void 고른_그림을_사람의_말로_보인다() {
+        ExtensionSetting p = one("picture");
+        assertEquals("고르지 않음", p.shown(""));
+        assertEquals("갤러리에서 고른 그림", p.shown(PICTURES + "photo-1.jpg"));
+        assertEquals("Dawn", p.shown(PICTURES + "pictures+dawn.png").replaceAll("[⁨⁩]", ""));
+        assertEquals("night.jpg", p.shown(PICTURES + "night.jpg"), "이름을 적지 않은 후보는 파일의 이름으로");
+        assertEquals("Sea", p.shown(PICTURES + "photo-sea.jpg").replaceAll("[⁨⁩]", ""));
+        assertEquals("old.png", p.shown(PICTURES + "old.png"), "새 판에서 없어진 후보");
+        assertEquals(List.of(true, false, false), p.choices().stream().map(c -> p.picked(PICTURES + "pictures+dawn.png", c)).toList());
+    }
+
     @Test void 한_칸씩_옮겨도_범위_안의_칸에만_선다() {
         ExtensionSetting h = one("height");
         assertEquals(40, h.step(30, 1));
@@ -70,15 +92,15 @@ class ExtensionSettingTest {
     @Test void 값은_파일_하나에_있고_확장이_고친_것은_다시_본다(@TempDir File home) throws Exception {
         SettingStore store = new SettingStore(home);
         List<ExtensionSetting> items = all();
-        assertEquals(Map.of("dock", true, "shell", "bash", "height", 30L, "prefix", ""), store.read("a.b", items), "파일이 없으면 기본값");
+        assertEquals(Map.of("dock", true, "shell", "bash", "height", 30L, "prefix", "", "picture", ""), store.read("a.b", items), "파일이 없으면 기본값");
         store.write("a.b", items, "height", 40L);
         Path f = home.toPath().resolve(".config/pocketop/ext/a.b/settings.json");
         JSONObject written = new JSONObject(Files.readString(f));
         assertEquals(40, written.getInt("height"));
         assertEquals("bash", written.getString("shell"), "고르지 않은 것도 기본값으로 적혀 있다");
         assertFalse(written.has("now"));
-        Files.writeString(f, "{\"dock\":\"yes\",\"shell\":\"zsh\",\"height\":7,\"prefix\":[1],\"gone\":1}", StandardCharsets.UTF_8);
-        assertEquals(Map.of("dock", true, "shell", "zsh", "height", 30L, "prefix", ""), store.read("a.b", items));
+        Files.writeString(f, "{\"dock\":\"yes\",\"shell\":\"zsh\",\"height\":7,\"prefix\":[1],\"picture\":\"/etc/passwd\",\"gone\":1}", StandardCharsets.UTF_8);
+        assertEquals(Map.of("dock", true, "shell", "zsh", "height", 30L, "prefix", "", "picture", ""), store.read("a.b", items));
         store.fill("a.b", items);
         assertFalse(new JSONObject(Files.readString(f)).has("gone"), "없어진 항목의 값은 버린다");
         Files.writeString(f, "{반쯤", StandardCharsets.UTF_8);

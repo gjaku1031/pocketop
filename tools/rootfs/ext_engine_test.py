@@ -508,6 +508,9 @@ class EngineTest(EngineBase):
         for _ in range(2):
             sh("POCKETOP_SETTING=keep POCKETOP_VALUE=2 %s trim" % notes)
             self.assertEqual("* e\n* f\n", read(kept))
+        for value in ("/x/dawn.png", ""):
+            sh("POCKETOP_SETTING=picture POCKETOP_VALUE=%s %s picture" % (value, notes))
+            self.assertEqual(value + "\n", read(STATE + "/ext/example.notes/picture"))
         sh([notes, "clear"])
         self.assertFalse(os.path.exists(kept))
         sh([notes, "trim"])   # 지운 뒤에도 실패가 아니다
