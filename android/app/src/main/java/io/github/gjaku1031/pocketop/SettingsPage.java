@@ -22,7 +22,7 @@ final class SettingsPage {
 
     /** 왼쪽의 묶음 (기획서 3.2). 우분투의 줄은 {@link SettingsUbuntu} */
     enum Group {
-        LOOK(R.string.settings_group_look), UBUNTU(R.string.settings_group_ubuntu),
+        LOOK(R.string.settings_group_look), MONITOR(R.string.monitor_title), UBUNTU(R.string.settings_group_ubuntu),
         CONNECTION(R.string.settings_group_connection), ABOUT(R.string.settings_group_about);
 
         private final int title;
@@ -42,10 +42,18 @@ final class SettingsPage {
      * @param ubuntu   우분투 묶음의 값
      * @param keyboard 바깥 키보드에서 읽은 것
      * @param token    업데이트 토큰
+     * @param monitor  모니터 요약. 폰 덱 상태 모으기가 끼운다 ({@link #monitor(MonitorSummary)}): 홈과 같은 값을 본다
      */
     record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
-            SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token) {
+            SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token, MonitorSummary monitor) {
         static final Values NONE = new Values(Map.of(), List.of(), false, false, "", "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE, Keyboard.NONE, Token.NONE);
+
+        Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
+                SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token) {
+            this(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, MonitorSummary.NONE);
+        }
+
+        Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, m); }
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(DeckSettings.DEVELOPER)); }
     }
@@ -78,7 +86,8 @@ final class SettingsPage {
         static final Keyboard NONE = new Keyboard(false, null);
     }
 
-    enum Kind { /** 홈과 같은 타일: 누르면 바로 뒤집는다 (결정 66) */ TILE, /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO }
+    enum Kind { /** 홈과 같은 타일: 누르면 바로 뒤집는다 (결정 66) */ TILE, /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO,
+        /** 값 옆의 '변경 ▾' 단추: 값만으로는 바꿀 수 있는 줄인지 모른다 (#133) */ CHANGE, /** 값 옆의 '목록 보기' 단추: 고르지는 못한다 */ VIEW }
 
     /** @param value 지금 값 (없으면 null), sub 작은 설명 (없으면 null), on 스위치가 켜졌는지 */
     record Row(String id, Kind kind, String label, String value, String sub, boolean on) { }
@@ -119,6 +128,7 @@ final class SettingsPage {
                 for (String key : List.of(DeckSettings.MOUSE_SPEED, DeckSettings.CURSOR_SCALE)) out.add(steps(key, slider(key).label(), null, v));
                 break;
             case UBUNTU: return SettingsUbuntu.rows(v.ubuntu);
+            case MONITOR: monitor(out, v.monitor); break;
             case CONNECTION: connection(out, v); break;
             case ABOUT:
                 out.add(new Row(VERSION, Kind.INFO, Texts.get(R.string.settings_version), v.version, null, false));
@@ -137,6 +147,12 @@ final class SettingsPage {
             default: break;
         }
         return out;
+    }
+
+    private static void monitor(List<Row> out, MonitorSummary m) {
+        if (m.connected())
+            out.add(new Row(DeckSettings.MONITOR_HZ, m.canPick() ? Kind.CHANGE : Kind.VIEW, MonitorSummary.rateLabel(), m.rateText(),
+                    m.pickWaits() ? Texts.get(R.string.monitor_rate_note) : null, false));
     }
 
     private static void connection(List<Row> out, Values v) {
@@ -242,7 +258,7 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, WIDGETS, SKIP, EXTENSION_ADD, WIRELESS, TAILSCALE, PERMISSIONS, GUIDE, UNBLOCK, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, WIDGETS, SKIP, EXTENSION_ADD, WIRELESS, TAILSCALE, PERMISSIONS, GUIDE, UNBLOCK, /** 주사율 창 */ RATES, REFRESH, BACKUP, RESTORE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -253,6 +269,7 @@ final class SettingsPage {
         if (ubuntu != null) return ubuntu;
         switch (r.id) {
             case UPDATE: return Press.command(UPDATE_COMMAND, Map.of());
+            case DeckSettings.MONITOR_HZ: return Press.of(Press.What.RATES);
             case EXPORT: return Press.command("log_export", Map.of());
             case DeckSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
             case LICENSES: return Press.of(Press.What.LICENSES);

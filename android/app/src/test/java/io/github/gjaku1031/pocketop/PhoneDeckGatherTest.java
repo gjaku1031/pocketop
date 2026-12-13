@@ -74,7 +74,22 @@ class PhoneDeckGatherTest {
     @Test void 설정_값은_설정_페이지가_보일_때만_읽는다() {
         assertNull(gather().state().settings);
         page = PhoneDeckTiles.Page.SETTINGS;
-        assertEquals(SettingsPage.Values.NONE, gather().state().settings);
+        PhoneDeckState s = gather().state();
+        assertEquals(SettingsPage.Values.NONE.monitor(s.monitor), s.settings, "모니터 요약은 묶음의 것");
+    }
+
+    @Test void 설정_화면을_연_채_모니터를_뺐다_꽂으면_값이_따라_바뀐다() {
+        page = PhoneDeckTiles.Page.SETTINGS;
+        PhoneDeckGather g = gather();
+        List<Double> drawn = new ArrayList<>();
+        g.start(() -> drawn.add(g.state().settings.monitor().connected() ? g.state().settings.monitor().hz() : -1));
+        display.set(new PhoneDeckGather.Display("DELL", 2560, 1440, List.of(60, 120)));
+        runMain();
+        hz.set(120.0);
+        runMain();
+        display.set(null);
+        runMain();
+        assertEquals(List.of(-1.0, 0.0, 120.0, -1.0), drawn);
     }
 
     @Test void 읽을_값이_없는_원천은_바뀜만_알린다() {

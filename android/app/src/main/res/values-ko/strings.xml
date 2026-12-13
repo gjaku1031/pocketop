@@ -683,7 +683,7 @@
 
     <!-- 모니터 정보 페이지 (MonitorSummary)와 모니터 상태 글 (DeckActivity) -->
     <string name="monitor_rate">주사율</string>
-    <string name="monitor_rate_picked">%1$s · 고른 값 %2$s</string>
+    <string name="monitor_rate_waits">%1$s · 케이블을 다시 꽂으면 %2$s</string>
     <string name="monitor_rate_note">다음에 모니터를 꽂을 때부터 바뀌어요. 60Hz 가 아니면 무선 디버깅을 써야 걸려요.</string>
     <string name="monitor_rate_missing">고른 %1$s 는 이 모니터에 없어 꽂힌 그대로 써요.</string>
     <string name="monitor_state">상태</string>
@@ -997,6 +997,8 @@
     <string name="settings_permissions">권한 다시 확인</string>
     <string name="settings_permissions_ok">모두 허용했어요</string>
     <string name="settings_permissions_missing">허용하지 않은 것: %1$s</string>
+    <string name="settings_change">변경 ▾</string>
+    <string name="settings_view_list">목록 보기</string>
     <string name="settings_on">켬</string>
     <string name="settings_off">끔</string>
     <string name="settings_less">줄이기</string>

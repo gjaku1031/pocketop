@@ -65,10 +65,34 @@ class SettingsPageTest {
 
     /** 설정 항목마다 사람이 바꿀 화면이 있어야 한다 (#31). 여기 적은 것은 다른 화면에 있다 */
     @Test void 설정_화면에_없는_항목은_까닭이_있다() {
-        java.util.Set<String> elsewhere = java.util.Set.of(DeckSettings.CAMERA_FACING, DeckSettings.CAMERA_ORIENTATION, DeckSettings.MIC_DEVICE,   // 데스크탑 페이지의 타일
-                DeckSettings.MONITOR_HZ);   // ⓘ 모니터 페이지의 주사율 줄
-        Values v = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, false, List.of(), PacesetterStatus.APPLIED));
+        java.util.Set<String> elsewhere = java.util.Set.of(DeckSettings.CAMERA_FACING, DeckSettings.CAMERA_ORIENTATION, DeckSettings.MIC_DEVICE);   // 데스크탑 페이지의 타일
+        Values v = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, false, List.of(), PacesetterStatus.APPLIED)).monitor(dell(120, 120));
         for (DeckSettings.Item i : DeckSettings.ITEMS) assertEquals(!elsewhere.contains(i.key), row(i.key, v) != null, i.key);
+    }
+
+    private static MonitorSummary dell(double hz, int picked) {
+        return new MonitorSummary("DELL S2725DC", 2560, 1440, hz, List.of(60, 120, 144), picked, 16, PacesetterStatus.APPLIED, null);
+    }
+
+    @Test void 주사율_줄은_바꿀_수_있다는_것과_할_일을_보인다() {
+        Row r = row(DeckSettings.MONITOR_HZ, values(Map.of(), false, false).monitor(dell(119.998, 120)));
+        assertEquals(SettingsPage.Kind.CHANGE, r.kind());
+        assertEquals("120Hz", r.value());
+        assertEquals(null, r.sub());
+        assertEquals(SettingsPage.Press.What.RATES, SettingsPage.press(r).what());
+        Row waiting = row(DeckSettings.MONITOR_HZ, values(Map.of(), false, false).monitor(dell(119.998, 144)));
+        assertEquals("120Hz · 케이블을 다시 꽂으면 144Hz", waiting.value());
+        assertTrue(waiting.sub().contains("무선 디버깅"), "다시 꽂아도 안 걸리는 까닭까지");
+    }
+
+    @Test void 고를_수_없는_폰의_주사율_줄은_목록_보기다() {
+        Row r = row(DeckSettings.MONITOR_HZ, values(Map.of(), false, false).monitor(dell(60, 0)));
+        assertEquals(SettingsPage.Kind.VIEW, r.kind());
+        assertEquals(SettingsPage.Press.What.RATES, SettingsPage.press(r).what());
+    }
+
+    @Test void 모니터가_없으면_주사율_줄도_없다() {
+        assertEquals(null, row(DeckSettings.MONITOR_HZ, values(Map.of(), false, false)));
     }
 
     @Test void 건너뛰기는_개발판에서_개발자_옵션을_켰을_때만() {
@@ -203,7 +227,7 @@ class SettingsPageTest {
 
     @Test void 영어면_한글이_없다() {
         TestTexts.use("en");
-        Values v = values(Map.of(DeckSettings.DEVELOPER, true), true, false);
+        Values v = values(Map.of(DeckSettings.DEVELOPER, true), true, false).monitor(dell(120, 144));
         for (Group g : Group.values()) {
             assertFalse(g.title().matches(".*[가-힣].*"), g.title());
             for (Row r : SettingsPage.rows(g, v))

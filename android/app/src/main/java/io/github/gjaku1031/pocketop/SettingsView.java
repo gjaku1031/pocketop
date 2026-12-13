@@ -115,7 +115,7 @@ final class SettingsView {
     /** 지금 보이는 것 (디버그 {@code gui "page settings"}) */
     String describe() { return group + " " + shown; }
 
-    /** 줄 하나: [이름, 값, 설명 | 오른쪽에 － ＋ 나 켬·끔이나 ›] */
+    /** 줄 하나: [이름, 값, 설명 | 오른쪽에 － ＋ 나 켬·끔이나 › 나 단추] */
     private final class Cell {
         final LinearLayout root = new LinearLayout(c);
         private final TextView label = text("", 17, TileGrid.TEXT, true), value = text("", 15, TileGrid.ACCENT, true), sub = text("", 13, TileGrid.SUB, false);
@@ -143,8 +143,15 @@ final class SettingsView {
                 root.addView(stepper("－", R.string.settings_less, -1));
                 root.addView(stepper("＋", R.string.settings_more, 1));
             } else if (icon == null) {
-                side.setPadding(dp(10), 0, 0, 0);
-                root.addView(side);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                lp.setMarginStart(dp(10));
+                if (r.kind() == Kind.CHANGE || r.kind() == Kind.VIEW) {
+                    // 모양만 단추다: 누름은 줄 전체가 받는다
+                    side.setBackground(round(c, TileGrid.PRESSED));
+                    side.setPadding(dp(12), dp(8), dp(12), dp(8));
+                    side.setTextColor(TileGrid.TEXT);
+                }
+                root.addView(side, lp);
             }
             if (r.kind() == Kind.STEP || r.kind() == Kind.INFO) plain(root); else press(root, TileGrid.TILE, () -> listener.press(row));
             if (icon != null) { root.setMinimumWidth(dp(TILE)); root.setMinimumHeight(dp(TILE)); }
@@ -174,7 +181,8 @@ final class SettingsView {
             if (r.kind() == Kind.SWITCH) {
                 side.setText(Texts.get(r.on() ? R.string.settings_on : R.string.settings_off));
                 side.setTextColor(r.on() ? TileGrid.ON : TileGrid.SUB);
-            } else side.setText(r.kind() == Kind.PICK || r.kind() == Kind.OPEN ? "›" : "");
+            } else if (r.kind() == Kind.CHANGE || r.kind() == Kind.VIEW) side.setText(Texts.get(r.kind() == Kind.CHANGE ? R.string.settings_change : R.string.settings_view_list));
+            else side.setText(r.kind() == Kind.PICK || r.kind() == Kind.OPEN ? "›" : "");
         }
 
         private void put(TextView t, String s) {

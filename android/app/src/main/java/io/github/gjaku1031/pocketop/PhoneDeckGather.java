@@ -163,6 +163,7 @@ final class PhoneDeckGather {
         Settings settings = src.settings.read();
         Pacer pacer = src.pacer.read();
         Audio audio = src.audio.read();
+        MonitorSummary monitor = monitor(pacer, settings);
         PhoneDeckState.Builder b = new PhoneDeckState.Builder()
                 .page(p)
                 .headline(headline(guest, capture, moon, pacer))
@@ -173,13 +174,13 @@ final class PhoneDeckGather {
                 .audio(audio.target(), audio.now())
                 .mic(settings.mic(), p == PhoneDeckTiles.Page.MIC ? src.mics.read() : null)
                 .camera(settings.camera(), settings.orientation(), p == PhoneDeckTiles.Page.CAMERA ? src.cams.read() : null)
-                .monitor(monitor(pacer, settings))
+                .monitor(monitor)
                 .wireless(src.wireless.read())
                 .homeTiles(settings.homeTiles())
                 .desktopTiles(settings.desktopTiles())
                 .notices(src.notices.read())
                 .market(src.market.read())
-                .settings(p == PhoneDeckTiles.Page.SETTINGS ? src.settingsPage.read() : null);
+                .settings(p == PhoneDeckTiles.Page.SETTINGS ? src.settingsPage.read().monitor(monitor) : null);
         for (PhoneDeckState.Output o : audio.outputs()) b.output(o.key, o.label);
         PhoneDeckState s = b.build();
         return fake != null ? s.withHeadline(fake) : s;

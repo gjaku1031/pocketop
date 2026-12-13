@@ -119,8 +119,12 @@ final class AndroidPhoneDeckSources {
                     m.listen(c);
                     return () -> m.unlisten(c);
                 }),
-                // 도는 주사율 (#270, #408): ⓘ 모니터 타일 부제. 아무 스레드에서나 온다
-                source(() -> ActualRefreshFeed.of(act).hz(), c -> {
+                // 도는 주사율 (#270, #408). 아무 스레드에서나 온다. 곧 잴 것이면 모른다고 한다: 꽂은 직후의 값은 잰 것이 아니라 Display 의
+                // 모드(60, F-39)라, 144Hz 로 붙은 모니터에 '다시 꽂으면 144Hz' 가 스친다 (#133)
+                source(() -> {
+                    io.github.gjaku1031.pocketop.pacesetter.ActualRefresh r = ActualRefreshFeed.of(act);
+                    return r.coming() ? 0.0 : r.hz();
+                }, c -> {
                     io.github.gjaku1031.pocketop.pacesetter.ActualRefresh r = ActualRefreshFeed.of(act);
                     r.listen(c);
                     return () -> r.unlisten(c);

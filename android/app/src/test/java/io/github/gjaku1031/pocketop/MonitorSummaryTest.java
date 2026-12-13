@@ -71,8 +71,8 @@ class MonitorSummaryTest {
         assertEquals("60Hz", rate(60, false, false).text());
     }
 
-    @Test void 고른_주사율이_도는_것과_다르면_줄에_같이_보인다() {
-        assertEquals("120Hz · 고른 값 60Hz", rateRow(monitor(120, List.of(60, 120), 60)), "다음에 꽂을 때 걸린다");
+    @Test void 고른_주사율이_아직_안_걸렸으면_줄이_할_일을_말한다() {
+        assertEquals("120Hz · 케이블을 다시 꽂으면 60Hz", rateRow(monitor(120, List.of(60, 120), 60)));
         assertEquals("—", rateRow(monitor(0, List.of(60, 120), 60)), "도는 값을 재는 중");
         assertEquals("120Hz", rateRow(monitor(119.998, List.of(60, 120), 120)));
         assertEquals("60Hz", rateRow(monitor(60, List.of(60), 120)), "기본값 120 이 없는 모니터에서는 적지 않는다");
@@ -83,6 +83,7 @@ class MonitorSummaryTest {
         assertEquals(true, monitor(60, List.of(60), 120).pickMissing());
         assertEquals(false, monitor(60, List.of(60, 120), 120).pickMissing());
         assertEquals(false, monitor(144, List.of(60), 144).pickMissing(), "목록에 없어도 지금 그렇게 돈다");
+        assertEquals(false, monitor(0, List.of(60), 120).pickMissing(), "도는 값을 재는 중");
         assertEquals(false, monitor(60, List.of(60), 0).pickMissing(), "고를 수 없는 폰");
         assertEquals(false, monitor(60, List.of(60), 0).canPick());
     }

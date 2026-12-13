@@ -84,18 +84,20 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
         return out;
     }
 
-    /** 고른 값은 다음에 꽂을 때 걸리므로, 고른 뒤 무엇이 바뀌었는지 여기서 보인다. 이 모니터에 없는 값(기본 120 과 60Hz 모니터)은 걸리지 않아 적지 않는다 */
-    private String rateText() {
+    /** 도는 주사율. 고른 값이 아직 안 걸렸으면 무엇을 하면 되는지도 (#133) */
+    String rateText() {
         if (hz <= 0) return "—";   // 재는 중: 다 재면 고른 값과 견준다
-        String now = hzText(hz);
-        return picked == Math.round(hz) || !rates.contains(picked) ? now : Texts.get(R.string.monitor_rate_picked, now, picked + "Hz");
+        return pickWaits() ? Texts.get(R.string.monitor_rate_waits, hzText(hz), picked + "Hz") : hzText(hz);
     }
+
+    /** 고른 값이 다음에 꽂을 때를 기다린다. 이 모니터에 없는 값(기본 120 과 60Hz 모니터)은 꽂아도 걸리지 않으니 아니다 */
+    boolean pickWaits() { return hz > 0 && picked != Math.round(hz) && rates.contains(picked); }
 
     /** 이 폰에서 주사율을 고를 수 있다 */
     boolean canPick() { return picked > 0; }
 
-    /** 고른 주사율을 이 모니터가 알리지 않는다: 꽂힌 그대로 돈다 */
-    boolean pickMissing() { return canPick() && rateList().stream().noneMatch(Rate::picked); }
+    /** 고른 주사율을 이 모니터가 알리지 않는다: 꽂힌 그대로 돈다. 도는 값을 모를 때는 말하지 않는다: 목록에 없는 값으로 돌 수도 있다 (F-39) */
+    boolean pickMissing() { return canPick() && hz > 0 && rateList().stream().noneMatch(Rate::picked); }
 
     /**
      * 주사율 목록 창 (#474): 걸 수 있는 주사율을 오름차순으로, 지금 도는 것(정수로 반올림해 같은 것)에 표시.

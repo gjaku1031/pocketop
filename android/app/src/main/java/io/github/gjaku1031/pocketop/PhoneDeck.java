@@ -67,6 +67,8 @@ class PhoneDeck implements TileGrid.Listener {
     private final FrameLayout pickPopup;
     private final LinearLayout pickRows;
     private final TextView pickTitle;
+    /** 고르기 창이 주사율 창일 때 무엇을 보이는지 (#133) */
+    private final RateWindow rates = new RateWindow();
     /** 모니터 상태 창 (#464 결정 9): 바깥을 누르면 닫힌다. 창 글 */
     private final FrameLayout popup;
     private final TextView popupText, popupTitle;
@@ -290,7 +292,7 @@ class PhoneDeck implements TileGrid.Listener {
         moonPage.view.setVisibility(p == Page.MOONLIGHT ? View.VISIBLE : View.GONE);
         if (p == Page.MOONLIGHT) moonPage.shown();
         settingsView.view.setVisibility(p == Page.SETTINGS ? View.VISIBLE : View.GONE);
-        if (p != Page.SETTINGS) pickPopup.setVisibility(View.GONE);
+        if (p != Page.SETTINGS) hidePick();
         licensesScroll.setVisibility(p == Page.LICENSES ? View.VISIBLE : View.GONE);
         if (p == Page.LICENSES) buildLicenses();
         licenseScroll.setVisibility(p == Page.LICENSE ? View.VISIBLE : View.GONE);
@@ -463,6 +465,8 @@ class PhoneDeck implements TileGrid.Listener {
         }
         drawn.draw(s);
         noticeClear.setVisibility(tiles.page() == Page.NOTICES && !s.notices.past().isEmpty() ? View.VISIBLE : View.GONE);
+        RateWindow.View v = rates.changed(s.monitor);
+        if (v != null) buildRates(v);
         apply(popupRule.changed(s.monitor.problem()));   // 규칙이 같은 글은 거른다 (디버그로 띄운 창은 문제가 없으면 다음 그리기에 닫힌다, 예전처럼)
     }
 
@@ -686,6 +690,7 @@ class PhoneDeck implements TileGrid.Listener {
                 io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(DeckSettings.EXTENSIONS_BLOCKED);   // 바뀜으로 다시 그린다
                 break;
             case GUIDE: act.showGuide(); break;
+            case RATES: showRates(); break;
             case REFRESH: nowOrLater(r, SettingsUbuntu.REFRESH, null); break;
             case FILE: act.pickFile(p.command()); break;
             case BACKUP: if (free()) act.pickBackup(false); break;
@@ -771,8 +776,7 @@ class PhoneDeck implements TileGrid.Listener {
 
     /** 고를 것을 띄운다. 이름 → 할 일 */
     private void ask(String title, String text, java.util.Map<String, Runnable> what) {
-        pickTitle.setText(title);
-        pickRows.removeAllViews();
+        clearPick(title);
         if (text != null) pickRows.addView(SettingsView.text(act, text, 15, TileGrid.SUB, false), SettingsView.gap(act));
         what.forEach((name, r) -> {
             TextView t = SettingsView.text(act, name, 17, TileGrid.TEXT, true);
@@ -794,8 +798,7 @@ class PhoneDeck implements TileGrid.Listener {
             ask(r.label(), null, what);
             return;
         }
-        pickTitle.setText(r.label());
-        pickRows.removeAllViews();
+        clearPick(r.label());
         for (SettingsPage.Option o : SettingsPage.options(r.id(), AndroidPhoneDeckSources.settingsPage(act))) {
             TextView t = SettingsView.text(act, (o.on() ? "● " : "○ ") + o.label(), 17, o.on() ? TileGrid.ON : TileGrid.TEXT, true);
             t.setGravity(Gravity.CENTER_VERTICAL);
@@ -809,8 +812,20 @@ class PhoneDeck implements TileGrid.Listener {
     }
 
     private void closePick() {
-        pickPopup.setVisibility(View.GONE);
+        hidePick();
         act.recapture();
+    }
+
+    private void hidePick() {
+        rates.close();
+        pickPopup.setVisibility(View.GONE);
+    }
+
+    /** 고르기 창을 이 제목의 빈 창으로 */
+    private void clearPick(String title) {
+        rates.close();
+        pickTitle.setText(title);
+        pickRows.removeAllViews();
     }
 
     private List<Legal.Doc> legal() {
@@ -872,19 +887,26 @@ class PhoneDeck implements TileGrid.Listener {
 
     /**
      * 주사율 목록 창을 띄운다 (#474, 주사율 줄 누름·디버그 {@code gui "monitor rates"}): 모니터가 알리는 주사율, 도는 것에 '· 지금'.
-     * 누르면 다음에 꽂을 때 걸 값으로 고른다 (#31). 고를 수 없는 폰에서는 까닭과 함께 보기만 한다. 답 = 보인 목록 한 줄
+     * 누르면 다음에 꽂을 때 걸 값으로 고른다 (#31). 고를 수 없는 폰에서는 까닭과 함께 보기만 한다. 떠 있는 동안 모니터를 따라간다 (#133).
+     * 답 = 보인 목록 한 줄
      */
     String showRates() {
-        MonitorSummary m = gather.monitor();   // 묶음과 같은 모니터 요약
+        clearPick(MonitorSummary.rateLabel());
+        String shown = buildRates(rates.open(gather.monitor()));   // 묶음과 같은 모니터 요약
+        pickPopup.setVisibility(View.VISIBLE);
+        return shown;
+    }
+
+    /** 주사율 창의 줄을 새로 만든다. 답 = 보인 목록 한 줄 */
+    private String buildRates(RateWindow.View m) {
         String why = io.github.gjaku1031.pocketop.capability.Capabilities.of(act).unsupported(DeckSettings.MONITOR_HZ);
         List<String> notes = new java.util.ArrayList<>();
         notes.add(m.canPick() ? Texts.get(R.string.monitor_rate_note) : Texts.get(R.string.capability_setting_unsupported, why == null ? "" : why));
         if (m.pickMissing()) notes.add(Texts.get(R.string.monitor_rate_missing, act.settings.monitorHz() + "Hz"));
-        pickTitle.setText(MonitorSummary.rateLabel());
         pickRows.removeAllViews();
         for (String n : notes) pickRows.addView(SettingsView.text(act, n, 15, TileGrid.SUB, false), SettingsView.gap(act));
         StringBuilder b = new StringBuilder();
-        for (MonitorSummary.Rate r : m.rateList()) {
+        for (MonitorSummary.Rate r : m.rates()) {
             String name = r.current() ? Texts.get(R.string.deck_rate_now, r.text()) : r.text();
             boolean pick = m.canPick() && r.settable();
             TextView t = SettingsView.text(act, pick ? (r.picked() ? "● " : "○ ") + name : name, 17, (m.canPick() ? r.picked() : r.current()) ? TileGrid.ON : TileGrid.TEXT, true);
@@ -896,7 +918,6 @@ class PhoneDeck implements TileGrid.Listener {
             pickRows.addView(t, SettingsView.gap(act));
             b.append(b.length() > 0 ? " " : "").append(r.current() ? "[" + r.text() + "]" : r.text()).append(r.picked() ? "*" : "");
         }
-        pickPopup.setVisibility(View.VISIBLE);
         @NotShown("디버그 인텐트의 답") String shown = "주사율 목록: " + (b.length() == 0 ? "—" : b);
         android.util.Log.i(DeckActivity.TAG, shown);
         return shown;
