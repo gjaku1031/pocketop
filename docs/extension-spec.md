@@ -603,6 +603,7 @@
 | `POCKETOP_DESKTOP_UP` | 데스크탑이 떠 있으면 `1`, 아니면 `0` | 늘 |
 | `PATH` | 묶음의 `bin/`, `/opt/pocketop/bin`, 우분투의 기본 차례 | 늘 |
 | `HOME`, `LANG` | 홈, 기기 언어 (기술 1차) | 늘 |
+| `TZ` | 폰의 시간대 이름 (`Asia/Seoul`). 뜰 때의 값이라 떠 있는 동안 폰의 시간대가 바뀌어도 그대로다. 오래 떠 있는 프로그램이 따라가야 하면 시각을 쓸 때 `/etc/timezone` 의 이름을 다시 읽는다 | 늘 |
 | `POCKETOP_ACTION` | `install`·`update`·`uninstall` | 설치·제거·`reload` 스크립트 |
 | `POCKETOP_ROLLBACK` | 실패하거나 끊겨 엔진이 되돌린 뒤면 `1` | `reload` |
 | `POCKETOP_PREV_VERSION` | 올리기 전의 판 | `update` |

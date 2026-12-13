@@ -745,7 +745,8 @@ class Engine:
 
     # 스크립트
     def env(self, rec, action, **more):
-        keep = ("HOME", "LANG", "POCKETOP_APP_VERSION", "POCKETOP_UBUNTU", "POCKETOP_DESKTOP_UP", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR",
+        # DECK_TZ: 확장이 연 터미널의 셸도 켜 둔 동안 바뀐 시간대를 따라가게 (guest/assets/linux/deck-timezone)
+        keep = ("HOME", "LANG", "TZ", "DECK_TZ", "POCKETOP_APP_VERSION", "POCKETOP_UBUNTU", "POCKETOP_DESKTOP_UP", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR",
                 "DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE", "PULSE_SERVER", "TERM", "COLORTERM")
         env = {k: os.environ[k] for k in keep if k in os.environ}
         env.setdefault("HOME", HOME)

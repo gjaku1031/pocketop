@@ -600,7 +600,8 @@ class EngineTest(EngineBase):
             f.write("#!/bin/sh\n{ echo \"arg=$1\"; env; while read -r k v; do case $k in SigBlk:|SigIgn:) echo \"$k$v\";; esac; done < /proc/$$/status; } > %s.new\n"
                     "mv %s.new %s\nexec sleep 120\n" % (seen, seen, seen))
         engine("install", b, check=0)
-        p = subprocess.Popen([sys.executable, ENGINE, "run", "t-service", "service", "loop"], env=dict(os.environ, HOME=HOME, SECRET="x"), preexec_fn=like_the_phone)
+        p = subprocess.Popen([sys.executable, ENGINE, "run", "t-service", "service", "loop"], env=dict(os.environ, HOME=HOME, SECRET="x", TZ="Asia/Seoul", DECK_TZ="Asia/Seoul"),
+                             preexec_fn=like_the_phone)
         self.appears(seen)
         got = dict(re.split("[=:]", x, maxsplit=1) for x in read(seen).splitlines())
         self.assertEqual(("t-service", "1.0.0", "a b", "service:t-service/loop"), tuple(got[k] for k in ("POCKETOP_EXT_ID", "POCKETOP_EXT_VERSION", "arg", "POCKETOP_RUN")))
@@ -631,6 +632,7 @@ class EngineTest(EngineBase):
             f.write("#!/bin/sh\n{ echo \"arg=$1\"; echo \"sid=$(ps -o sid= -p $$ 2>/dev/null || cut -d' ' -f6 /proc/$$/stat)\"; env; } > %s\necho to-the-screen\n" % seen)
         engine("install", b, check=0)
 
+        self.assertEqual(("Asia/Seoul", "Asia/Seoul"), (got["TZ"], got["DECK_TZ"]))
         def press(*args, **more):
             p = subprocess.run([sys.executable, ENGINE, "run", "t-action", *args], env=dict(os.environ, HOME=HOME, **more), capture_output=True, text=True, timeout=20)
             got = dict(x.split("=", 1) for x in read(seen).splitlines() if "=" in x) if os.path.exists(seen) else {}
@@ -675,6 +677,8 @@ class EngineTest(EngineBase):
         self.assertEqual("ext\nuser edit\n", read(res["restored"][0]["replaced"]))
         self.assertEqual("original\n", read(asked))
         os.unlink(asked)
+        for zone in ("Asia/Seoul", "America/New_York"):   # 폰의 시간대를 바꾸면 다음에 뜨는 것부터 새 값이다
+            self.assertEqual(zone, press("tile", "note", "guest", TZ=zone)[1]["TZ"])
         self.same()
 
     # ----- 패키지: 같이 쓰는 것, 사람이 따로 깐 것 -----
