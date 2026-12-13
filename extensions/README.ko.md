@@ -5,11 +5,11 @@
 확장은 폴더 하나다. 무엇을 하는지 적은 `extension.json`(manifest)과 우분투 안에서 도는 스크립트가 든다. 안드로이드 코드는 넣을 수 없다.
 여기서는 첫 확장을 만들어 공식 목록에 올리기까지를 다룬다. 항목 하나하나의 뜻은 [확장 규격](../docs/extension-spec.md)에 있다.
 
-**지금 앱이 하는 일.** 확장을 깔고, 올리고, 지운다. `services` 와 `startup` 을 띄우고, `pocketop-ext` 의 `notify`·`confirm`·`secret`·`share` 에 답한다. 타일·위젯·테마·설정 항목은 검사하고 그 명령을 설치 확인창에 보이지만, 화면에 붙이지는 않는다.
+**지금 앱이 하는 일.** 마켓에서 확장을 깔고, 올리고, 지운다. `services` 와 `startup` 을 띄우고, `pocketop-ext` 의 `notify`·`confirm`·`secret`·`share` 에 답하고, 위젯을 폰 덱에 보인다 (설정 › 모양 › 위젯 배치). 타일·테마·설정 항목은 검사하고 그 명령을 설치 확인창에 보이지만, 화면에 붙이지는 않는다.
 
 ## 첫 확장
 
-필요한 것: 이 저장소, Python 3, 리눅스. 폰에 깔 때는 adb 와 직접 빌드한 debug 앱도 있어야 한다.
+필요한 것: 이 저장소, Python 3, 리눅스. 폰에 깔 때는 공개 GitHub 저장소가 하나 있거나, adb 와 직접 빌드한 debug 앱이 있어야 한다.
 
 **1. 예제를 복사한다.** [`examples/water`](examples/water) 는 타일과 위젯이 명령 하나를 함께 쓴다. 패키지도 설치 스크립트도 없다. 저장소 맨 위에서:
 
@@ -37,7 +37,12 @@ tools/rootfs/ext-engine-test.sh -k installable_examples
 
 앞의 것은 manifest 와 파일을 본다. 뒤의 것은 `extensions/examples/` 의 확장을 모두 버리는 우분투에 깔았다 지우고, 깔기 전과 달라진 것이 있으면 실패한다. 네트워크는 쓰지 않고 apt 패키지는 빈 것으로 대신하므로, 패키지의 프로그램이 정말 도는지는 폰에서 본다.
 
-**4. 폰에 깐다.** 우분투가 깔려 있고 화면 잠금이 있는 폰에서, [직접 빌드한 debug 앱](../CONTRIBUTING.md#빌드)으로:
+**4. 폰에 깐다.** 폰에는 우분투가 깔려 있고 화면 잠금이 있어야 한다. 길은 둘이다.
+
+*GitHub 저장소로 (앱은 어느 판이나).* `tea` 폴더를 공개 저장소에 올린다. 저장소 주인의 이름이 `id` 의 앞부분과 같아야 한다. 폰의 설정 › 업데이트와 정보에서 개발자 옵션을 켜고 '저장소 주소로 확장 추가' 에 주소를 넣는다. 마켓의 커뮤니티 칸에 "확인 안 됨" 으로 나오면 골라서 설치한다.
+태그가 없으면 기본 브랜치의 마지막 커밋을 쓰므로, 고친 것을 push 하고 주소를 다시 넣으면 판 번호가 같아도 '다시 설치' 로 바꿀 수 있다. `v1.0.0` 같은 태그가 있으면 가장 높은 태그를 쓴다.
+
+*파일로.* [직접 빌드한 debug 앱](../CONTRIBUTING.md#빌드)에서:
 
 ```bash
 tar -C extensions/examples -czf tea.tar.gz tea
@@ -45,14 +50,14 @@ adb push tea.tar.gz /sdcard/Download/
 tools/debug/gui.sh ext 'install /sdcard/Download/tea.tar.gz' --wait 600
 ```
 
-폰에 뜬 확인창을 끝까지 내려 허용한다. 그다음:
+어느 길이든 폰에 뜬 확인창을 끝까지 내려 허용한다. 위젯은 설정 › 모양 › 위젯 배치에 나온다. debug 앱에서는 이것도 된다:
 
 ```bash
-tools/debug/gui.sh gui 'widget try bar 5 /opt/pocketop/bin/tea today'   # 위젯의 값을 폰 덱에 끼워 본다. 'widget try off' 로 뺀다
+tools/debug/gui.sh gui 'widget try bar 5 /opt/pocketop/bin/tea today'   # 깔지 않은 위젯 명령도 폰 덱에 끼워 본다. 'widget try off' 로 뺀다
 tools/debug/gui.sh ext 'remove alice.tea'
 ```
 
-고쳐서 다시 깔 때는 `version` 을 올린다. 로그의 자리와 나머지 명령은 [디버그 글](../docs/DEBUGGING.md)의 "확장 깔아 보기" 에 있다.
+파일로 고쳐서 다시 깔 때는 `version` 을 올린다. 로그의 자리와 나머지 명령은 [디버그 글](../docs/DEBUGGING.md)의 "확장 깔아 보기" 에 있다.
 
 ## 예제
 

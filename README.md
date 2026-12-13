@@ -13,8 +13,9 @@ Plug a monitor into your Android phone and work on it like a computer: an Ubuntu
 - **High refresh rate.** Some phones lock external monitors to 60 Hz. Pocketop can get 120 Hz or more on the ones where a way is known.
 - **Game streaming** from a Windows PC running Apollo (Moonlight compatible).
 - **MCP server in the app**, so an assistant in the Ubuntu guest can change settings and read logs. Risky actions need your approval on the phone.
+- **Extensions and a market.** Pick features that run inside Ubuntu, then install, update and remove them. [How to make one](extensions/README.md).
 
-Planned: an in-app setup guide, a settings screen, and extensions with a marketplace. See the [product requirements](docs/PRD.md) (Korean).
+What comes next is in the [product requirements](docs/PRD.md) (Korean).
 
 ## What you need
 

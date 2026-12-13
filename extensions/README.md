@@ -5,11 +5,11 @@
 An extension is one folder: an `extension.json` (the manifest) that says what it does, and scripts that run inside Ubuntu. It cannot contain Android code.
 This page takes you from a first extension to the official list. Every manifest field is defined in the [extension spec](../docs/extension-spec.md) (Korean).
 
-**What the app does today.** It installs, updates and removes extensions. It runs `services` and `startup`, and answers `notify`, `confirm`, `secret` and `share` from `pocketop-ext`. Tiles, widgets, themes and settings are checked, and their commands are listed in the install dialog, but they are not put on screen.
+**What the app does today.** It installs, updates and removes extensions from the market. It runs `services` and `startup`, answers `notify`, `confirm`, `secret` and `share` from `pocketop-ext`, and shows widgets on the phone deck (Settings › Appearance › Widgets). Tiles, themes and settings are checked, and their commands are listed in the install dialog, but they are not put on screen.
 
 ## Your first extension
 
-You need this repository, Python 3 and Linux. To install on a phone you also need adb and a debug build of the app that you built yourself.
+You need this repository, Python 3 and Linux. To install on a phone you also need either a public GitHub repository, or adb and a debug build of the app that you built yourself.
 
 **1. Copy an example.** In [`examples/water`](examples/water) a tile and a widget share one command. It has no packages and no install script. From the top of the repository:
 
@@ -37,7 +37,12 @@ tools/rootfs/ext-engine-test.sh -k installable_examples
 
 The first checks the manifest and the files. The second installs and removes every extension in `extensions/examples/` in a throwaway Ubuntu, and fails if anything is different from before. It uses no network and replaces apt packages with empty ones, so check on a phone that the programs from your packages really run.
 
-**4. Install it on a phone.** The phone needs Ubuntu installed in the app, a screen lock, and [your own debug build](../CONTRIBUTING.md#빌드):
+**4. Install it on a phone.** The phone needs Ubuntu installed in the app and a screen lock. There are two ways.
+
+*From a GitHub repository (any build of the app).* Push the `tea` folder to a public repository. The owner's name must match the first part of `id`. On the phone, turn on Developer options in Settings › Updates and about, and enter the address in "Add an extension by repository address". The extension appears in the market's Community tab, marked as not reviewed. Install it from there.
+Without a tag the app takes the last commit of the default branch, so you can push a change, enter the address again and choose Reinstall, even with the same version. With tags such as `v1.0.0` it takes the highest one.
+
+*From a file*, with [your own debug build](../CONTRIBUTING.md#빌드):
 
 ```bash
 tar -C extensions/examples -czf tea.tar.gz tea
@@ -45,14 +50,14 @@ adb push tea.tar.gz /sdcard/Download/
 tools/debug/gui.sh ext 'install /sdcard/Download/tea.tar.gz' --wait 600
 ```
 
-Scroll the dialog on the phone to the end and allow it. Then:
+Either way, scroll the dialog on the phone to the end and allow it. The widget is listed in Settings › Appearance › Widgets. With a debug build you can also run:
 
 ```bash
-tools/debug/gui.sh gui 'widget try bar 5 /opt/pocketop/bin/tea today'   # try the widget value on the phone deck; 'widget try off' takes it away
+tools/debug/gui.sh gui 'widget try bar 5 /opt/pocketop/bin/tea today'   # try a widget command on the phone deck, installed or not; 'widget try off' takes it away
 tools/debug/gui.sh ext 'remove alice.tea'
 ```
 
-Raise `version` before you install a changed copy. The [debugging guide](../docs/DEBUGGING.md) (Korean, "확장 깔아 보기") has the other commands and says where the logs are.
+Raise `version` before you install a changed copy from a file. The [debugging guide](../docs/DEBUGGING.md) (Korean, "확장 깔아 보기") has the other commands and says where the logs are.
 
 ## Examples
 
