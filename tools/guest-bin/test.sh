@@ -1,7 +1,7 @@
 #!/bin/bash
 # build.sh 가 만든 훅(guest/build/rootfs)의 동작 시험: tools/hook-build/test 의 rawtrap(#308)·readlink(#386)·camera(#420)·pidfd(#59)·qt-vfork(pocketop#122)·gettext(pocketop#121)·long-sock(pocketop#165)과
 # 터미널이 죽은 자리를 남기는 것(guest/libdeckgpu/crash.c)의 crash(pocketop#150).
-# aarch64 리눅스면 그대로(12초), x86_64 면 cross-setup.sh 의 arm64 가상 머신(qemu-system, 진짜 arm64 커널)에서 돌린다 (1분쯤).
+# aarch64 리눅스면 그대로(20초쯤), x86_64 면 cross-setup.sh 의 arm64 가상 머신(qemu-system, 진짜 arm64 커널)에서 돌린다 (1분쯤).
 # usage: tools/guest-bin/test.sh   시험 하나라도 실패하면 1
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
