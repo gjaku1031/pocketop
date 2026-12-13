@@ -429,8 +429,8 @@ class EngineTest(EngineBase):
                     sh(["/opt/pocketop/bin/pocketop-ssh", "add", "dev", "192.0.2.2", "me"])   # 머신을 더해야 ~/.ssh/config 에 블록이 생긴다
                 self.assertEqual([[], [], []], [res[k] for k in ("undeclaredFiles", "undeclaredPackages", "touched")], res)
                 for f in m["permissions"].get("files", []):
-                    if f.get("mode") == "restore":
-                        continue   # 데스크탑이 떠 있을 때만 바뀌는 파일 (starter-mac)
+                    if f.get("mode") == "restore" or "herdr" in f["path"]:
+                        continue   # 데스크탑이 떠 있을 때만 바뀌는 파일 (starter-mac), herdr 를 쓰겠다고 할 때만 생기는 파일 (ssh)
                     self.assertTrue(os.path.lexists(f["path"].replace("~", HOME, 1)), f)
                 for c in m.get("commands", []):
                     self.assertTrue(os.access("/opt/pocketop/bin/" + c, os.X_OK), c)
@@ -462,6 +462,64 @@ class EngineTest(EngineBase):
         os.unlink(HOME + "/.ssh/config")
         for d in ("/.ssh", "/.claude/skills", "/.claude"):
             os.rmdir(HOME + d)
+
+    def test_ssh_leaves_herdr_to_the_user(self):
+        """확장 ssh 가 사람이 그러자고 할 때 놓는 herdr 와 그 설정: 선언했어도 깔기를 막지 않고, 업데이트와 제거를 지나도 사람의 것으로 남는다"""
+        config, binary = HOME + "/.config/herdr/config.toml", HOME + "/.local/bin/herdr"
+        toast = '[ui.toast]\ndelivery = "terminal"\n'
+
+        def write(path, text, mode="w"):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, mode) as f:
+                f.write(text)
+
+        def ssh(version, declared=True):
+            b = tempfile.mkdtemp(prefix="bundle-") + "/ssh"
+            shutil.copytree(REPO + "/extensions/ssh", b)
+            m = load(b + "/extension.json")
+            self.assertEqual(["~/.config/herdr/config.toml", "~/.local/bin/herdr"], [f["path"] for f in m["permissions"]["files"] if "herdr" in f["path"]])
+            if not declared:
+                m["permissions"]["files"] = [f for f in m["permissions"]["files"] if "herdr" not in f["path"]]
+            write(b + "/extension.json", json.dumps(dict(m, version=version)))
+            return b
+
+        def take_herdr():   # 받는 것만 빼고 확장이 하는 그대로
+            write(binary, "herdr\n")
+            sh([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import herdr; herdr.terminal_toast()", REPO + "/extensions/ssh/py"])
+
+        for first, declared in (("1.0.1", True), ("1.0.0", False)):
+            for edit in ("", "\n[theme]\nname = 1\n"):
+                for purge in ([], ["--purge"]):
+                    with self.subTest(first=first, edit=edit, purge=purge), self.cleaned():
+                        engine("install", ssh(first, declared), check=0)
+                        take_herdr()
+                        self.assertEqual(toast, read(config))
+                        b = ssh("1.0.2")
+                        engine("install", b, check=0)
+                        write(config, edit, "a")
+                        engine("install", b, "--digest", sh([sys.executable, os.path.join(REPO, "tools/ci/ext-manifest-check.py"), "--digest", b]).strip(), "--again", check=0)
+                        engine("uninstall", "ssh", *purge, check=0)
+                        self.assertEqual((toast + edit, "herdr\n"), (read(config), read(binary)))
+                        engine("install", ssh("1.0.2"), check=0)   # 이미 있는 채로 다시 깐다
+                        engine("uninstall", "ssh", "--purge", check=0)
+                        self.assertEqual((toast + edit, "herdr\n"), (read(config), read(binary)))
+                        b = ssh("1.0.2")   # 이 확장이 받은 그대로의 herdr 면 '같이 지우기' 때만 지운다
+                        with open(b + "/py/herdr.py") as f:
+                            code = re.sub('(?m)^SHA256 = ".*"', 'SHA256 = "%s"' % hashlib.sha256(b"herdr\n").hexdigest(), f.read())
+                        write(b + "/py/herdr.py", code)
+                        engine("install", b, check=0)
+                        engine("uninstall", "ssh", check=0)
+                        self.assertTrue(os.path.exists(binary))
+                        engine("install", b, check=0)
+                        engine("uninstall", "ssh", "--purge", check=0)
+                        self.assertFalse(os.path.exists(binary))
+                        self.assertEqual(toast + edit, read(config))
+                        remove(STATE + "/engine/replaced")
+                        shutil.rmtree(os.path.dirname(config))
+                        for d in (os.path.dirname(binary), HOME + "/.local"):
+                            if os.path.isdir(d) and not os.listdir(d):
+                                os.rmdir(d)
+                        self.same()
 
     def check_theme(self, ext, theme):
         """입혔다 해제하면 설정 파일이 입히기 전과 같다. KDE 의 도구는 여기 없어 진짜가 쓰는 파일을 대신 쓴다. 진짜로는 theme-plasma-test.sh 가 본다"""

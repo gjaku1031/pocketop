@@ -5,12 +5,12 @@
   "name": { "en": "SSH machines", "ko": "ssh 머신" },
   "summary": { "en": "Connect to machines by name, with keys, status chips and herdr notifications", "ko": "이름만 쳐서 머신에 붙기, 키, 상태 칩, herdr 알림" },
   "description": {
-    "en": "Add the machines you ssh into on the phone, then type a machine's name in any Ubuntu shell to connect. Work continues in the machine's herdr or tmux session if it has one.\n\nOnly the Pocketop block in ~/.ssh/config is written; your own lines are left alone. Key passphrases are typed on the phone.\n\nWith a Pocketop widget on the desktop panel, chips show the connected machine and its CPU and memory, read over one SSH connection that stays open while you are connected. Logging in to every machine to show its status is off until you turn on \"Watch machines\".\n\nherdr (github.com/herdrdev/herdr) is downloaded only when you choose to use it.",
-    "ko": "ssh 로 붙는 머신을 폰에서 더하고, 우분투의 어느 셸에서든 이름만 쳐서 붙습니다. 머신에 herdr 나 tmux 가 있으면 하던 세션으로 이어집니다.\n\n~/.ssh/config 에서는 Pocketop 블록만 쓰고 직접 쓴 줄은 그대로 둡니다. 키의 암호는 폰에서 받습니다.\n\n데스크탑 막대에 Pocketop 위젯이 있으면 붙은 머신과 그 CPU·메모리를 칩으로 보입니다. 붙어 있는 동안 열어 두는 ssh 연결 하나로 읽습니다. 모든 머신에 로그인해 상태를 보는 것은 '머신 지켜보기' 를 켜기 전에는 하지 않습니다.\n\nherdr(github.com/herdrdev/herdr)는 쓰겠다고 할 때만 받습니다."
+    "en": "Add the machines you ssh into on the phone, then type a machine's name in any Ubuntu shell to connect. Work continues in the machine's herdr or tmux session if it has one.\n\nOnly the Pocketop block in ~/.ssh/config is written; your own lines are left alone. Key passphrases are typed on the phone.\n\nWith a Pocketop widget on the desktop panel, chips show the connected machine and its CPU and memory, read over one SSH connection that stays open while you are connected. Logging in to every machine to show its status is off until you turn on \"Watch machines\".\n\nherdr (github.com/herdrdev/herdr) is downloaded only when you choose to use it, to ~/.local/bin/herdr. If ~/.config/herdr/config.toml says nothing about notifications yet, the two lines that send them to the phone ([ui.toast] delivery = \"terminal\") are added to it then.\n\nBoth stay when you remove this extension: herdr works without it, and the settings file is yours to edit. If you choose to delete settings and data too, herdr is deleted when it is still the exact file this extension downloads. A herdr you updated or installed yourself stays, and so does the settings file.",
+    "ko": "ssh 로 붙는 머신을 폰에서 더하고, 우분투의 어느 셸에서든 이름만 쳐서 붙습니다. 머신에 herdr 나 tmux 가 있으면 하던 세션으로 이어집니다.\n\n~/.ssh/config 에서는 Pocketop 블록만 쓰고 직접 쓴 줄은 그대로 둡니다. 키의 암호는 폰에서 받습니다.\n\n데스크탑 막대에 Pocketop 위젯이 있으면 붙은 머신과 그 CPU·메모리를 칩으로 보입니다. 붙어 있는 동안 열어 두는 ssh 연결 하나로 읽습니다. 모든 머신에 로그인해 상태를 보는 것은 '머신 지켜보기' 를 켜기 전에는 하지 않습니다.\n\nherdr(github.com/herdrdev/herdr)는 쓰겠다고 할 때만 ~/.local/bin/herdr 에 받습니다. 그때 ~/.config/herdr/config.toml 에 알림을 정한 것이 없으면, 알림을 폰으로 보내는 두 줄([ui.toast] delivery = \"terminal\")을 더합니다.\n\n확장을 지워도 이 둘은 남습니다. herdr 는 확장 없이도 쓰는 프로그램이고, 설정 파일은 직접 고쳐 쓰는 것이기 때문입니다. '설정과 데이터도 같이 지우기' 를 고르면 herdr 가 이 확장이 받는 파일 그대로일 때 지웁니다. 직접 올렸거나 깐 herdr 와 설정 파일은 그때도 남습니다."
   },
   "icon": "nf:f233",
   "author": { "name": "Pocketop maintainers" },
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "GPL-3.0-only",
   "minAppVersion": "0.3.0",
   "platforms": ["arm64-v8a"],
@@ -22,6 +22,8 @@
       { "path": "/usr/local/lib/pocketop-ssh/" },
       { "path": "~/.bashrc", "mode": "block" },
       { "path": "~/.ssh/config", "mode": "block" },
+      { "path": "~/.config/herdr/config.toml", "mode": "block" },
+      { "path": "~/.local/bin/herdr", "mode": "restore" },
       { "path": "~/.claude/skills/pocketop-ssh/" }
     ]
   },
