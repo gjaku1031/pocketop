@@ -28,7 +28,7 @@
 | 도구 | debug 종류 | release 종류 (개발자 옵션이 켜져 있어야 한다) |
 |---|---|---|
 | `tools/debug/gui.sh`, `desktop-count.sh`, `shot.sh` | 그대로 | 그대로 (`run-as` 를 쓰지 않는다. `gui.sh` 만 개발자 옵션이 필요하다) |
-| `tools/debug/logs.sh`, `moon-frames.sh`, `monitor-jank.sh` | `run-as` 로 읽는다 | 앱이 정해진 로그만 `Android/data/<패키지>/files/debug` 로 복사하고(`gui files`) 도구가 그것을 읽는다 |
+| `tools/debug/logs.sh`, `moon-frames.sh`, `monitor-jank.sh` | `run-as` 로 읽는다 | 앱이 정해진 로그만 `Android/data/<패키지>/files/debug` 로 복사하고(`gui files`) 도구가 그것을 읽는다. 복사본은 640 이라 셸의 그룹까지만 읽는다 |
 | `tools/debug/sound-test.sh` | 그대로 | 우분투에 시험음을 넣지 못한다. 소리를 다른 데서 틀고 `--no-play` 나 `--any` 로 잰다 |
 | `tools/debug/key-count.sh` | 그대로 | 안 된다 (우분투에 기록하는 프로그램을 넣어야 한다) |
 | `vt.VtTestActivity`, 손으로 하는 `run-as … cat` | 된다 | 안 된다. debug 종류를 깐다 |

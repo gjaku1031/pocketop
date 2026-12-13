@@ -1,5 +1,10 @@
 package io.github.gjaku1031.pocketop;
 
+import static java.nio.file.attribute.PosixFilePermission.GROUP_EXECUTE;
+import static java.nio.file.attribute.PosixFilePermission.GROUP_READ;
+import static java.nio.file.attribute.PosixFilePermission.OWNER_READ;
+import static java.nio.file.attribute.PosixFilePermission.OWNER_WRITE;
+
 import android.content.Context;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -7,13 +12,18 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 진단 도구가 읽는 로그를 adb 셸이 읽을 수 있는 자리에 복사한다 (#28, 디버그 {@code gui files}). 밖에 내는 release 종류에서는 run-as 가 안 된다.
  * 자리는 앱 전용 바깥 저장소({@code Android/data/<패키지>/files/debug})다: adb 셸은 읽고, 안드로이드 11 부터 다른 앱은 읽지 못한다.
+ * 앱의 파일은 주인만 읽는 600 이고 Files.copy 는 그 권한째 옮긴다. 안드로이드 17 은 그대로 지켜 셸도 막힌다: 복사본은 640 으로 둔다.
+ * 그 자리의 그룹(ext_data_rw)에 셸이 들어 있고, 그 밖(다른 앱)에는 열지 않는다.
  * 정해 둔 로그만 옮긴다. 키·설정·백업·우분투 파일은 옮기지 않는다. 개발자 옵션을 끄면 지운다.
  */
 final class DebugFiles {
@@ -36,11 +46,12 @@ final class DebugFiles {
             return "복사함 " + copy(c.getFilesDir(), to) + "개";
         } catch (IOException e) {
             android.util.Log.w(DeckActivity.TAG, "로그를 복사하지 못함", e);
+            clear(c);
             return "실패: 복사하지 못함 (까닭은 로그에)";
         }
     }
 
-    /** 돌려주는 값: 옮긴 파일 수 */
+    /** 돌려주는 값: 옮긴 파일 수. 셸이 읽지 못할 것이 하나라도 있으면 던진다 */
     static int copy(File from, File to) throws IOException {
         int n = 0;
         for (String[] l : LOGS) {
@@ -52,11 +63,23 @@ final class DebugFiles {
                 File out = new File(new File(to, l[0]), f.getName());
                 Files.createDirectories(out.getParentFile().toPath());
                 Files.copy(f.toPath(), out.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                letGroupRead(out.toPath(), to.toPath());
                 n++;
             }
         }
         return n;
     }
+
+    private static void letGroupRead(Path file, Path root) throws IOException {
+        // 옛 안드로이드는 이 자리의 권한을 스스로 정하고 바꾸기를 안 받을 수 있다: 이미 읽히면 두고, 바꾼 뒤에는 정말 바뀌었는지 본다
+        if (!groupCan(file, GROUP_READ)) Files.setPosixFilePermissions(file, Set.of(OWNER_READ, OWNER_WRITE, GROUP_READ));
+        if (!groupCan(file, GROUP_READ)) throw new IOException("복사본을 셸이 읽지 못함: " + file);
+        // 폴더는 보기만 한다: 앱이 폴더의 권한을 바꾸면 setgid 가 풀려 안의 파일이 셸의 그룹을 잃는다
+        for (Path d = file.getParent(); d.startsWith(root); d = d.getParent())
+            if (!groupCan(d, GROUP_READ) || !groupCan(d, GROUP_EXECUTE)) throw new IOException("복사한 폴더를 셸이 열지 못함: " + d);
+    }
+
+    private static boolean groupCan(Path p, PosixFilePermission what) throws IOException { return Files.getPosixFilePermissions(p).contains(what); }
 
     static void clear(Context c) {
         File d = dir(c);
@@ -69,8 +92,8 @@ final class DebugFiles {
 
     private static void clear(File dir) throws IOException {
         if (!dir.isDirectory()) return;
-        List<java.nio.file.Path> all = new ArrayList<>();
-        try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(dir.toPath())) { s.forEach(all::add); }
+        List<Path> all = new ArrayList<>();
+        try (java.util.stream.Stream<Path> s = Files.walk(dir.toPath())) { s.forEach(all::add); }
         for (int i = all.size() - 1; i >= 0; i--) Files.delete(all.get(i));
     }
 }
