@@ -27,7 +27,6 @@
     ]
   },
   "depends": [{ "id": "topbar-chips", "version": "^1.0.0" }],
-  "conflicts": ["starter-windows"],
   "settings": [
     {
       "id": "dock-autohide", "type": "toggle", "default": true,
