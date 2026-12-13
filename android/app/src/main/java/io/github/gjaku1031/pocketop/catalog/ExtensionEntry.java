@@ -26,6 +26,16 @@ public final class ExtensionEntry {
         Replaced(String id, Repository repository) { this.id = id; this.repository = repository; }
     }
 
+    /** 설치 가이드가 권하는 꼴 (공식 목록만 적을 수 있다, 규격 2장 "목록") */
+    public enum Recommended {
+        /** 이 가운데 하나만 고르거나 고르지 않는다 */
+        STARTER,
+        /** 고른 채로 보인다 */
+        CHECKED,
+        /** 고르지 않은 채로 보인다 (받을 것이 큰 것) */
+        UNCHECKED
+    }
+
     public final String id;
     public final ExtVersion version;
     /** 공식 목록의 것인지. 아니면 "확인 안 됨" 이다 */
@@ -41,6 +51,8 @@ public final class ExtensionEntry {
     /** 그 커밋의 extension.json. 고치지 않는다 */
     public final JSONObject manifest;
     final List<Replaced> replaces;
+    /** 권하지 않으면 null. 앱이 모르는 값도 null 이다 */
+    public final Recommended recommended;
 
     private ExtensionEntry(JSONObject o, boolean official) throws JSONException {
         this.official = official;
@@ -67,6 +79,12 @@ public final class ExtensionEntry {
             old.add(new Replaced(r.getJSONObject(i).getString("id"), from));
         }
         replaces = List.copyOf(old);
+        recommended = !official ? null : switch (o.optString("recommended")) {
+            case "starter" -> Recommended.STARTER;
+            case "checked" -> Recommended.CHECKED;
+            case "unchecked" -> Recommended.UNCHECKED;
+            default -> null;
+        };
     }
 
     /** @throws JSONException 빠지거나 꼴이 틀림. 글은 로그용이다 */

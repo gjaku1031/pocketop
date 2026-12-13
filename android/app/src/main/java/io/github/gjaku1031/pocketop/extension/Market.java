@@ -72,6 +72,8 @@ public final class Market {
         /** 깔거나 올릴 수 없거나, 쉬거나, 고장이거나, 내려간 까닭. 없으면 null */
         public final String why;
         public final List<Act> acts;
+        /** 설치 가이드가 권하는 꼴. 권하지 않으면 null. 고른 채로 보일지만 정하고, 깔 때 묻는 것은 다른 확장과 같다 */
+        public final ExtensionEntry.Recommended recommended;
         /** 깔거나 올리거나 다시 깔 목록의 항목. 없으면 null */
         final ExtensionEntry entry;
         /** 상세에 보일 판의 manifest: 깔거나 올릴 것, 아니면 깔려 있는 것. 읽지 못했으면 null */
@@ -94,6 +96,7 @@ public final class Market {
             this.why = why;
             this.acts = List.copyOf(acts);
             this.entry = entry;
+            this.recommended = entry == null ? null : entry.recommended;
             this.conflicts = List.copyOf(conflicts);
         }
 

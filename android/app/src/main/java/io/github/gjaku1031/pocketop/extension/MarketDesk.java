@@ -190,19 +190,25 @@ public final class MarketDesk {
     }
 
     /** 올릴 수 있는 것을 하나씩 모두 올린다. 하나가 안 돼도 나머지는 한다 (결정 19: 원자적인 것은 확장마다다) */
-    public void updateAll(Market seen) {
-        List<Market.Item> all = seen.updates();
+    public void updateAll(Market seen) { each(Market.Act.UPDATE, Market.Tab.INSTALLED, seen, seen.updates()); }
+
+    /** 가이드에서 고른 것을 하나씩 모두 깐다. 확장마다 확인창이 따로 뜨고, 권하는 의존은 고른 채로 함께 깐다 (스타터의 알맹이가 그것이다) */
+    public void installAll(Market seen, List<Market.Item> picked) { each(Market.Act.INSTALL, Market.Tab.OFFICIAL, seen, picked); }
+
+    private void each(Market.Act act, Market.Tab tab, Market seen, List<Market.Item> all) {
         if (all.isEmpty()) return;
-        begin(Market.Act.UPDATE, all.get(0).name, all.size(), () -> {
+        begin(act, all.get(0).name, all.size(), () -> {
             for (int i = 0; i < all.size(); i++) {
                 Market.Item item = all.get(i);
                 synchronized (this) {
                     if (stopping) return;
-                    job = new Job(Market.Act.UPDATE, item.name, i + 1, all.size(), null);
+                    job = new Job(act, item.name, i + 1, all.size(), null);
                 }
-                // 앞의 것이 의존으로 함께 올렸을 수 있다
-                Market.Item left = i == 0 ? item : extensions.market(catalog.get().view()).find(Market.Tab.INSTALLED, item.id);
-                if (left != null && left.acts.contains(Market.Act.UPDATE)) result(take(left, Set.of()));
+                // 앞의 것이 의존으로 함께 했을 수 있다
+                Market m = i == 0 ? seen : extensions.market(catalog.get().view());
+                Market.Item left = i == 0 ? item : m.find(tab, item.id);
+                if (left == null || !left.acts.contains(act)) continue;
+                result(take(left, act == Market.Act.INSTALL ? m.detail(left).choices().stream().map(Market.Choice::id).collect(Collectors.toSet()) : Set.of()));
             }
         });
     }

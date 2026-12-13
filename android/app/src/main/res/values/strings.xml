@@ -1390,7 +1390,14 @@
     <string name="guide_tailscale_open">Open Tailscale</string>
     <string name="guide_tailscale_get">Open the Tailscale download page</string>
     <string name="guide_extensions">Recommended extensions</string>
-    <string name="guide_extensions_later">You will be able to choose these later in the market.</string>
+    <string name="guide_extensions_intro">Extensions add features to Pocketop. Before each one is installed, you see what it can do and are asked to allow it.</string>
+    <string name="guide_extensions_none">There are no recommended extensions right now.</string>
+    <string name="guide_extensions_more">Good to use together</string>
+    <string name="guide_extensions_install">Install selected (%1$d)</string>
+    <string name="guide_extensions_later">You can also install and remove these later in the market on the home screen.</string>
+    <string name="guide_starters">Desktop style</string>
+    <string name="guide_starters_text">Pick one, or keep it as it is.</string>
+    <string name="guide_starters_none">Keep it as it is</string>
     <string name="settings_guide">View the setup guide again</string>
     <string name="session_job_done">Finished</string>
     <string name="session_job_failed">Could not finish: %1$s</string>

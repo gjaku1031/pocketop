@@ -126,6 +126,31 @@ class MarketDeskTest {
         assertEquals(List.of(), notices.waiting(), "권한이 늘지 않은 공식 업데이트는 묻지 않는다");
     }
 
+    /** 가이드의 추천: 고른 채로 보였어도 확장마다 확인창을 거친다. 스타터의 권하는 의존은 함께 간다 */
+    @Test void 추천한_것도_하나씩_묻고_깐다() throws Exception {
+        Map<String, Object> mac = ext("mac", "1.0.0");
+        mac.put("depends", Examples.array(Examples.object("id", "chips", "version", "^1.0.0", "optional", true)));
+        official(mac);
+        list.recommended("starter");
+        official(ext("ssh", "1.0.0"));
+        list.recommended("checked");
+        official(ext("chips", "1.0.0"));
+        list.recommended("checked");
+        open();
+        // 엔진이 깔면 기록이 생긴다
+        port.services = ids -> () -> ids.forEach(id -> port.installed(id.equals("mac") ? mac : ext(id, "1.0.0"), "official"));
+        Market m = shown();
+        desk.installAll(m, List.of(item(m, Tab.OFFICIAL, "mac"), item(m, Tab.OFFICIAL, "ssh"), item(m, Tab.OFFICIAL, "chips")));
+        assertEquals("확장 \u2068mac\u2069 을(를) 설치할까요?", TestNotices.first(notices).request().title());
+        assertTrue(TestNotices.first(notices).request().list().toString().contains("chips"), "함께 가는 것도 확인창에 보인다");
+        allow();
+        until(() -> !desk.state().results().isEmpty());
+        notices.deny(TestNotices.first(notices).id());
+        assertEquals(List.of(true, false), done().stream().map(Extensions.Result::done).toList(), "함께 깔린 chips 는 다시 묻지 않는다");
+        assertEquals(List.of("check", "install", "check"), port.commands(), "거절한 것은 깔리지 않았다");
+        assertNull(item(desk.state().market(), Tab.OFFICIAL, "ssh").installed);
+    }
+
     @Test void 앞의_것이_함께_올린_것은_다시_올리지_않는다() throws Exception {
         official(ext("one", "1.1.0"));
         official(ext("two", "1.1.0"));

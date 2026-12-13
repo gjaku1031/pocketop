@@ -257,6 +257,17 @@ class CatalogTest {
         assertEquals("alice.note 1.0.0", ids(open().refresh().community()));
     }
 
+    /** 누구나 오르는 목록이 처음 쓰는 사람의 가이드에 끼어들지 못하게 */
+    @Test void 추천은_공식_목록의_것만_듣고_모르는_값은_없는_것이다() throws Exception {
+        byte[] index = list(entry("mac", "1.0.0", HOME).put("recommended", "starter"), entry("ssh", "1.0.0", HOME).put("recommended", "checked"),
+                entry("office", "1.0.0", HOME).put("recommended", "unchecked"), entry("later", "1.0.0", HOME).put("recommended", "someday"), entry("plain", "1.0.0", HOME));
+        source.publish("c1", index, ci.index(index, 100), list(entry("alice.note", "1.0.0", ALICE).put("recommended", "checked")));
+        Catalog.View v = open().refresh();
+        assertEquals(java.util.Arrays.asList(ExtensionEntry.Recommended.STARTER, ExtensionEntry.Recommended.CHECKED, ExtensionEntry.Recommended.UNCHECKED, null, null),
+                v.official().stream().map(e -> e.recommended).collect(Collectors.toList()));
+        assertNull(v.community().get(0).recommended);
+    }
+
     @Test void 공식으로_오른_것과_내린_것은_커뮤니티에서_뺀다() throws Exception {
         byte[] index = utf8(new JSONObject().put("format", 1).put("extensions", new JSONArray().put(entry("alice.note", "1.0.0", ALICE)))
                 .put("removed", new JSONArray().put(gone("alice.bad", ALICE))));

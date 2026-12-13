@@ -26,7 +26,8 @@ public final class Guide {
         DEX(true),
         WIRELESS(true),
         DESKTOP(true),
-        /** 추천 확장도 여기에 한 줄: 마켓이 생기면(③) 제 단계가 된다 (결정 93) */
+        /** 추천 확장 (결정 51·93, #38) */
+        EXTENSIONS(true),
         EXTRAS(true);
 
         private final boolean ready;

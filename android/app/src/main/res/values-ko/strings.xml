@@ -1390,7 +1390,14 @@
     <string name="guide_tailscale_open">Tailscale 열기</string>
     <string name="guide_tailscale_get">Tailscale 받는 곳 열기</string>
     <string name="guide_extensions">추천 확장</string>
-    <string name="guide_extensions_later">나중에 마켓에서 고를 수 있어요.</string>
+    <string name="guide_extensions_intro">확장으로 Pocketop 에 기능을 더할 수 있어요. 설치하기 전에 확장마다 무엇을 할 수 있는지 보이고 허용을 물어요.</string>
+    <string name="guide_extensions_none">지금 추천하는 확장이 없어요.</string>
+    <string name="guide_extensions_more">함께 쓰기 좋은 확장</string>
+    <string name="guide_extensions_install">고른 것 설치 (%1$d)</string>
+    <string name="guide_extensions_later">나중에 홈의 마켓에서도 설치하고 제거할 수 있어요.</string>
+    <string name="guide_starters">데스크탑 모양</string>
+    <string name="guide_starters_text">하나만 고르거나 그대로 둘 수 있어요.</string>
+    <string name="guide_starters_none">그대로 두기</string>
     <string name="settings_guide">설치 가이드 다시 보기</string>
     <string name="session_job_done">끝났어요</string>
     <string name="session_job_failed">끝내지 못했어요: %1$s</string>

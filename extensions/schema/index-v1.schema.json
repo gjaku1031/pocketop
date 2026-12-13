@@ -40,6 +40,10 @@
           "minItems": 1,
           "maxItems": 16,
           "items": { "$ref": "#/$defs/key" }
+        },
+        "recommended": {
+          "description": "설치 가이드의 '추천 확장' 단계에서 권한다. starter 는 그 가운데 하나만 고르고, checked 는 고른 채로, unchecked 는 고르지 않은 채로 보인다",
+          "enum": ["starter", "checked", "unchecked"]
         }
       }
     },

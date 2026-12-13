@@ -339,11 +339,11 @@ def index(*entries, removed=()):
 class 목록(Case):
     def test_스키마(self):
         schema = tool.manifest_check.Schema(tool.manifest_check.load(tool.SCHEMA))
-        full = index(listed("ssh", path="a/b/c", replaces=[{"id": "alice.ssh", "repository": ALICE}]), removed=[gone("spy")])
+        full = index(listed("ssh", path="a/b/c", replaces=[{"id": "alice.ssh", "repository": ALICE}], recommended="starter"), removed=[gone("spy")])
         self.assertEqual([], schema.check(full))
         for name, value in (("path", "../x"), ("path", "a/b/c/d"), ("path", "/a"), ("path", ""), ("commit", "abc"), ("commit", "A" * 40), ("sha256", "b" * 63), ("version", "1.0"),
                             ("version", "v1.0.0"), ("repository", "https://github.com/alice"), ("repository", "http://github.com/alice/x"), ("repository", ALICE + ".git"),
-                            ("repository", ALICE + "/"), ("repository", "https://github.com/alice/.."), ("id", "Ssh"), ("manifest", {}), ("tag", "v1"), ("replaces", [])):
+                            ("repository", ALICE + "/"), ("repository", "https://github.com/alice/.."), ("id", "Ssh"), ("manifest", {}), ("tag", "v1"), ("replaces", []), ("recommended", True)):
             with self.subTest(name=name, value=value):
                 self.assertTrue(schema.check(index({**listed("ssh"), name: value})))
         for name, value in (("date", "2026-13-01"), ("reason", {"ko": "까닭"}), ("reason", "글")):

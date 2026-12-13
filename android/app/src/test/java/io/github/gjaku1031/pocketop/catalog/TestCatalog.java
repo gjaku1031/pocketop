@@ -13,8 +13,11 @@ import java.util.Map;
 
 /** 시험의 목록: 지어낸 키로 서명해 올리고, 앱이 받는 길({@link Catalog#refresh}) 그대로 받는다. 다른 패키지의 시험도 쓴다 */
 public final class TestCatalog {
-    private final TestSigner ci = new TestSigner(1);
+    private final TestSigner ci;
     private final List<JSONObject> official = new ArrayList<>(), community = new ArrayList<>(), removed = new ArrayList<>();
+
+    public TestCatalog() { this(new TestSigner(1)); }
+    TestCatalog(TestSigner ci) { this.ci = ci; }
 
     /** 항목 하나. manifest 에서 id 와 판을 꺼낸다 */
     private static JSONObject item(Map<String, Object> manifest, String repository, String path, String commit, String sha256) throws JSONException {
@@ -24,6 +27,12 @@ public final class TestCatalog {
 
     public TestCatalog official(Map<String, Object> manifest, String repository, String path, String commit, String sha256) throws JSONException {
         official.add(item(manifest, repository, path, commit, sha256));
+        return this;
+    }
+
+    /** 마지막에 더한 공식 확장을 가이드가 권하게 한다 */
+    public TestCatalog recommended(String how) throws JSONException {
+        official.get(official.size() - 1).put("recommended", how);
         return this;
     }
 
@@ -58,7 +67,12 @@ public final class TestCatalog {
 
     /** 앱이 아는 키가 keys 일 때의 목록. 부를 때마다 지금까지 더한 것을 올린 것이고, 서명은 늘 이 시험의 키로 한다 */
     public Catalog catalog(File cache, List<String> keys, Archives archives, java.util.function.LongSupplier now) {
-        return new Catalog(new CatalogSource() {
+        return new Catalog(source(archives), new CatalogCache(cache), keys, now);
+    }
+
+    /** 이 시험의 키로 서명한 것을 주는 서버 */
+    CatalogSource source(Archives archives) {
+        return new CatalogSource() {
             private int at = 100;
             @Override public String head() { return "c" + at++; }
             @Override public byte[] file(String commit, String name) {
@@ -68,7 +82,7 @@ public final class TestCatalog {
                 } catch (JSONException e) { throw new IllegalStateException(e); }
             }
             @Override public InputStream archive(Repository r, String commit) throws java.io.IOException { return archives.open(r); }
-        }, new CatalogCache(cache), keys, now);
+        };
     }
 
     public String key() { return ci.publicKey(); }

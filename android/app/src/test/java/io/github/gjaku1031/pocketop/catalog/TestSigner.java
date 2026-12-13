@@ -17,11 +17,14 @@ final class TestSigner {
     TestSigner(int seed) { this(seed, seed); }
 
     /** @param idSeed 키 번호만 따로: 번호는 비밀이 아니라 누구나 같은 것을 적을 수 있다 */
-    TestSigner(int seed, int idSeed) {
+    TestSigner(int seed, int idSeed) { this(seed, new byte[]{(byte) idSeed, 1, 2, 3, 4, 5, 6, 7}); }
+
+    /** @param id 키 번호 여덟 바이트 */
+    TestSigner(int seed, byte[] id) {
         byte[] k = new byte[32];
         Arrays.fill(k, (byte) seed);
         key = new Ed25519PrivateKeyParameters(k, 0);
-        id = new byte[]{(byte) idSeed, 1, 2, 3, 4, 5, 6, 7};
+        this.id = id;
     }
 
     String publicKey() { return base64(join("Ed".getBytes(StandardCharsets.US_ASCII), id, key.generatePublicKey().getEncoded())); }

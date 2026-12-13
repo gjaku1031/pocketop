@@ -68,7 +68,7 @@ class GuideTest {
     }
 
     @Test void 보낼_곳이_없는_크래시_동의는_건너뛴다() {
-        assertEquals(List.of(Step.DEVICE, Step.PERMISSIONS, Step.UBUNTU, Step.DEX, Step.WIRELESS, Step.DESKTOP, Step.EXTRAS), guide().steps());
+        assertEquals(List.of(Step.DEVICE, Step.PERMISSIONS, Step.UBUNTU, Step.DEX, Step.WIRELESS, Step.DESKTOP, Step.EXTENSIONS, Step.EXTRAS), guide().steps());
         assertEquals(Step.UBUNTU, guide().after(Step.PERMISSIONS));
         assertEquals(Step.PERMISSIONS, guide().before(Step.UBUNTU));
         assertNull(guide().after(Step.EXTRAS));

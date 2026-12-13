@@ -20,9 +20,12 @@ public final class Catalogs {
     private Catalogs() { }
 
     public static synchronized Catalog catalog(Context c) {
-        if (catalog == null) catalog = new Catalog(source(c), new CatalogCache(new File(c.getFilesDir(), "catalog/lists")), IndexKeys.OFFICIAL, System::currentTimeMillis);
+        if (catalog == null) catalog = signed(source(c), new File(c.getFilesDir(), "catalog/lists"));
         return catalog;
     }
+
+    /** 앱에 박은 키만 믿는 목록. 다른 키를 주는 길은 어느 종류의 빌드에도 없다 (ReleaseKeyTest) */
+    static Catalog signed(CatalogSource source, File lists) { return new Catalog(source, new CatalogCache(lists), IndexKeys.OFFICIAL, System::currentTimeMillis); }
 
     /** 토큰은 물을 때마다 새로 읽는다: 앱이 켜진 채 바꿔 넣을 수 있다 */
     private static CatalogSource source(Context c) {

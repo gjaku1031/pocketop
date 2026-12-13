@@ -89,14 +89,14 @@ public final class FakeExtensionPort implements Extensions.Port {
     }
 
     /** 가장 작은 확장의 manifest */
-    static Map<String, Object> manifest(String id, String version) {
+    public static Map<String, Object> manifest(String id, String version) {
         return Examples.object("apiVersion", 1L, "id", id, "name", Examples.object("en", id), "summary", Examples.object("en", "x"),
                 "author", Examples.object("name", "Example Author"), "version", version, "license", "MIT", "minAppVersion", "1.0.0",
                 "platforms", Examples.array("arm64-v8a"), "needs", Examples.object("ubuntu", "base"), "permissions", Examples.object());
     }
 
     /** 엔진이 깔아 둔 것처럼 적는다 */
-    void installed(Map<String, Object> json, String origin) { record(json, origin, "installed"); }
+    public void installed(Map<String, Object> json, String origin) { record(json, origin, "installed"); }
 
     void record(Map<String, Object> json, String origin, String state) {
         try {
