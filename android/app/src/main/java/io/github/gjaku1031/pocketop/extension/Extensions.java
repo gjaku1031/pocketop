@@ -5,6 +5,7 @@ import android.util.Log;
 import androidx.annotation.StringRes;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.catalog.Catalog;
 import io.github.gjaku1031.pocketop.catalog.CatalogFailure;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
@@ -105,6 +106,16 @@ public final class Extensions {
     /** 일의 끝. title 은 한 줄(됐는지, 안 됐으면 까닭), lines 는 더 알릴 것(선언 밖에 쓴 파일, 남긴 파일, 되돌렸다는 말) */
     public record Result(boolean done, String title, List<String> lines) { }
 
+    /** 하는 일이 어디까지 왔나. 기다리는 화면에 보일 것 */
+    public enum Stage {
+        /** 묶음을 받아 살펴본다. 바꾼 것이 없다 */
+        GETTING,
+        /** 폰 모달에서 허용을 기다린다 */
+        ASKING,
+        /** 우분투를 바꾼다 */
+        WORKING
+    }
+
     /** 지금 하는 일의 글 */
     private enum Work {
         INSTALL(R.string.ext_done, R.string.ext_failed), UPDATE(R.string.ext_updated, R.string.ext_update_failed),
@@ -128,6 +139,8 @@ public final class Extensions {
     private Thread asking;
     /** 그만두기가 멈출 수 있는 엔진 */
     private Process process;
+    private volatile Stage stage;
+    private volatile Runnable onStage = () -> { };
     /** 아래 둘은 일하는 스레드만 */
     private Work work;
     /** 이번 일을 시작하며 정리한, 전에 끊긴 일의 알림 */
@@ -150,6 +163,18 @@ public final class Extensions {
     private void end() {
         clean();
         synchronized (this) { busy = false; }
+        at(null);
+    }
+
+    /** 하는 일이 어디까지 왔나. 일이 없거나, 끊긴 일을 정리하는 것처럼 사람이 시키지 않은 일이면 null */
+    public Stage stage() { return stage; }
+
+    /** {@link #stage} 가 바뀔 때와 일이 끝날 때마다 부를 것 (일하는 스레드에서). 하나만 둔다: 마켓이 쓴다 */
+    public void onStage(Runnable r) { onStage = r; }
+
+    private void at(Stage s) {
+        stage = s;
+        onStage.run();
     }
 
     private void clean() {
@@ -181,6 +206,7 @@ public final class Extensions {
             checkCancelled();
             asking = Thread.currentThread();
         }
+        at(Stage.ASKING);
         try {
             return notices.ask(r, WAIT_MS).outcome();
         } finally {
@@ -220,6 +246,7 @@ public final class Extensions {
         work = what;
         before = List.of();
         try {
+            at(Stage.GETTING);
             String other = port.otherWork();
             if (other != null) return refused(Texts.get(R.string.ext_why_other_work, other));
             clean();   // 지난번에 앱이 꺼지며 남은 것
@@ -364,6 +391,7 @@ public final class Extensions {
             if (r != root) args.add("--auto");   // 이미 깔린 것을 올릴 때는 엔진이 전의 표시를 지킨다
             again(r, root).forEach(args::add);
         }
+        at(Stage.WORKING);
         Runnable up = port.hold(all.stream().map(r -> r.candidate.id()).collect(Collectors.toList()));
         try {
             GuestEngine.Answer a = engine(args.toArray(new String[0]));
@@ -407,11 +435,15 @@ public final class Extensions {
         return new Result(false, Texts.get(work.failed, why), lines);
     }
 
+    /** 이 목록과 지금 깔린 것을 견준 것. 파일을 읽으므로 메인 스레드에서 부르지 않는다 */
+    public Market market(Catalog.View view) throws IOException { return new Market(view, port, busy()); }
+
     // ================= 제거 =================
     /** 제거하기 전에 사람에게 물을 것. 알 수 없으면 까닭을 {@link ShownFailure} 로 던진다 */
     public Removal planRemoval(String id) throws IOException, InterruptedException {
         if (!begin()) throw new ShownFailure(Texts.get(R.string.ext_why_busy));
         try {
+            at(Stage.GETTING);
             String other = port.otherWork();   // 잡은 뒤에 본다 (recover 와 같은 까닭)
             if (other != null) throw new ShownFailure(Texts.get(R.string.ext_why_other_work, other));
             tell(settle());
@@ -446,6 +478,7 @@ public final class Extensions {
             List<String> args = new ArrayList<>(List.of("uninstall", id, "--changed", keepChanged ? "keep" : "restore"));
             if (purge) args.add("--purge");
             if (dependents) args.add("--with-dependents");
+            at(Stage.WORKING);
             Runnable up = port.hold(plan.all());
             try {
                 GuestEngine.Answer a = steady(args.toArray(new String[0]));

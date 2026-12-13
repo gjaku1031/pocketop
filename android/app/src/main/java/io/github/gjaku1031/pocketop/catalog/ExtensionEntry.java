@@ -77,10 +77,10 @@ public final class ExtensionEntry {
         return value;
     }
 
-    /** 깔린 (id, 저장소) 를 이 항목이 잇는지: 둘 다 같거나, 이어받는다고 적은 옛 것이거나 */
+    /** 깔린 (id, 저장소) 를 이 항목이 잇는지: 둘 다 같거나, 이어받는다고 적은 옛 것이거나. from 이 null 이면 id 만 본다 ({@link Catalog.View#standing}) */
     boolean continues(String oldId, Repository from) {
-        if (id.equals(oldId) && repository.equals(from)) return true;
-        for (Replaced r : replaces) if (r.id.equals(oldId) && r.repository.equals(from)) return true;
+        if (id.equals(oldId) && (from == null || repository.equals(from))) return true;
+        for (Replaced r : replaces) if (r.id.equals(oldId) && (from == null || r.repository.equals(from))) return true;
         return false;
     }
 

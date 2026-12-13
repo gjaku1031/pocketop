@@ -54,7 +54,12 @@ final class Fit {
 
     /** 표의 3~6. 3 의 "규격에 맞지 않음" 은 읽는 쪽이 {@link #BROKEN} 으로 답하고, 7(의존과 출처)은 {@link Dependencies} 가 본다 */
     static ShownText rest(Manifest m, Origin from, Device d) {
-        if (!owned(m.id(), from) || !d.builtins().containsAll(builtins(m))) return BROKEN;
+        return owned(m.id(), from) ? phone(m, d) : BROKEN;
+    }
+
+    /** {@link #rest} 에서 출처를 뺀 것: 아직 받지 않은 목록의 항목이나 이미 깔린 것이 이 폰에 맞나 */
+    static ShownText phone(Manifest m, Device d) {
+        if (!d.builtins().containsAll(builtins(m))) return BROKEN;
         if (strings(m.json(), "platforms").stream().noneMatch(d.abis()::contains)) return ShownText.of(R.string.ext_fit_device);
         // 우분투 없이 깔리는 확장도 지금은 우분투에 푼다: 앱 쪽의 자리는 #35 가 만든다
         if (d.ubuntu() == Ubuntu.NONE) return ShownText.of(R.string.ext_fit_ubuntu);

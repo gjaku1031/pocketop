@@ -1,0 +1,314 @@
+package io.github.gjaku1031.pocketop.extension;
+
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.catalog.Catalog;
+import io.github.gjaku1031.pocketop.catalog.ExtVersion;
+import io.github.gjaku1031.pocketop.catalog.ExtensionEntry;
+import io.github.gjaku1031.pocketop.catalog.Repository;
+import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.text.ShownText;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * 마켓이 보일 것 (#38, ADR-0053): 받은 목록과 깔린 확장의 기록을 견준 한 장. 바뀌지 않는다.
+ * <p>
+ * 깔 수 있는지를 여기서 보는 것은 보이기 위해서다. 깔 때는 {@link Extensions} 가 받은 묶음으로 처음부터 다시 본다: 여기의 manifest 는 목록이 베껴 온 것이다.
+ * 제작자가 쓴 글은 모두 {@link UntrustedText} 를 지나서 나간다. 안드로이드 화면을 쓰지 않는다 (단위 시험).
+ */
+public final class Market {
+    public enum Tab { OFFICIAL, COMMUNITY, INSTALLED }
+
+    /** 깔린 확장의 상태 (규격 5.5) */
+    public enum Mark {
+        /** 깔려 있지 않다 */
+        NONE,
+        INSTALLED,
+        /** 목록에 더 높은 판이 있고 이 폰에 깔 수 있다 */
+        UPDATE,
+        /** 조건이 사라져 쉰다 */
+        RESTING,
+        BROKEN,
+        /** 목록에서 내려갔다 (결정 34) */
+        GONE
+    }
+
+    /** 할 수 있는 일 */
+    public enum Act {
+        INSTALL,
+        /** 함께 쓸 수 없는 깔린 확장을 지우고 깐다 (규격 3.4) */
+        SWAP,
+        UPDATE,
+        /** 고장난 것을 깔려 있는 그 묶음으로 다시 (규격 5.5) */
+        AGAIN,
+        REMOVE
+    }
+
+    /** 확장 하나 */
+    public static final class Item {
+        public final String id, name;
+        /** 목록의 한 줄과 제작자. 읽지 못했으면 "" */
+        public final String summary, author;
+        /** 공식 목록의 것이거나 거기서 깔았다 */
+        public final boolean official;
+        /** 깔려 있는 판. 깔려 있지 않으면 null */
+        public final String installed;
+        public final Mark mark;
+        /** 깔거나 올릴 수 없거나, 쉬거나, 고장이거나, 내려간 까닭. 없으면 null */
+        public final String why;
+        public final List<Act> acts;
+        /** 깔거나 올리거나 다시 깔 목록의 항목. 없으면 null */
+        final ExtensionEntry entry;
+        /** 상세에 보일 판의 manifest: 깔거나 올릴 것, 아니면 깔려 있는 것. 읽지 못했으면 null */
+        final Manifest manifest;
+        /** 깔려 있는 것 가운데 함께 쓸 수 없는 것 */
+        final List<String> conflicts;
+        private final Records.Entry record;
+
+        private Item(String id, Read shown, boolean official, Records.Entry record, Mark mark, String why, List<Act> acts, ExtensionEntry entry, List<String> conflicts) {
+            this.id = id;
+            this.manifest = shown.manifest;
+            this.name = shown.name;
+            this.summary = manifest == null ? "" : UntrustedText.name(local(manifest.json().get("summary")), "");
+            this.author = manifest == null ? "" : UntrustedText.name((String) Manifest.map(manifest.json().get("author")).get("name"), "");
+            this.official = official;
+            this.record = record;
+            this.installed = record == null ? null : record.version();
+            this.mark = mark;
+            this.why = why;
+            this.acts = List.copyOf(acts);
+            this.entry = entry;
+            this.conflicts = List.copyOf(conflicts);
+        }
+
+        /** 상세에 보일 판 */
+        String version() { return manifest != null ? manifest.version() : entry != null ? entry.version.toString() : installed; }
+    }
+
+    /** 함께 깔기를 권하는 확장 하나 (규격 3.4 optional) */
+    public record Choice(String id, String name) { }
+
+    /**
+     * 확장 하나의 상세.
+     *
+     * @param warning 빨갛게 보일 것: 확인 안 됨, 내려간 까닭. 없으면 null
+     * @param facts   제작자, 판, 필요한 것, 의존 같은 한 줄들
+     * @param groups  제작자가 밝힌 권한과 명령. 확인창의 줄과 같은 것이다 ({@link Consent})
+     * @param choices 깔 때 고른 채로 보일, 권하는 의존. 이미 깔린 것과 목록에 없는 것은 빠진다
+     */
+    public record Detail(Item item, String warning, List<String> facts, String description, List<DeckRequest.Group> groups, List<Choice> choices) { }
+
+    /** manifest 하나를 읽은 것. why 는 이 폰에 안 맞는 까닭이고 맞으면 null */
+    private record Read(Manifest manifest, String name, String why) { }
+
+    /** 이것으로 견주었다. 깔 때도 이것에서 찾는다: 보고 고른 것과 깔리는 것이 같은 목록의 것이 되게 */
+    final Catalog.View view;
+    private final ManifestReader reader;
+    private final Extensions.Port port;
+    private final Fit.Device device;
+    private final boolean busy;
+    private final Map<String, Records.Entry> records;
+    /** 깔린 확장의 manifest */
+    private final Map<String, Read> placed = new HashMap<>();
+    private final Map<Tab, List<Item>> items;
+
+    /**
+     * 파일과 기기를 읽으므로 뒷 스레드에서.
+     *
+     * @param busy 확장 일이 돌고 있다: 그동안 하다 만 기록은 고장이 아니다
+     */
+    Market(Catalog.View view, Extensions.Port port, boolean busy) throws IOException {
+        this.view = view;
+        this.port = port;
+        this.busy = busy;
+        reader = new ManifestReader(port.schema());
+        device = port.device();
+        records = Records.read(port.guestHome());
+        for (Records.Entry r : records.values()) placed.put(r.id(), placed(r));
+        items = Map.of(Tab.OFFICIAL, listed(view.official()), Tab.COMMUNITY, listed(view.community()),
+                Tab.INSTALLED, records.values().stream().map(r -> installed(r, entry(r))).collect(Collectors.toList()));
+    }
+
+    /** 그 칸의 확장. 차례는 목록의 차례다 */
+    public List<Item> items(Tab tab) { return items.get(tab); }
+
+    /** 지금 올릴 수 있는 것 */
+    public List<Item> updates() { return having(i -> i.acts.contains(Act.UPDATE)); }
+
+    /** 깔아 두었는데 목록에서 내려간 것 */
+    public List<Item> gone() { return having(i -> i.mark == Mark.GONE); }
+
+    private List<Item> having(java.util.function.Predicate<Item> p) { return items(Tab.INSTALLED).stream().filter(p).collect(Collectors.toList()); }
+
+    /** 그 칸의 그 확장. 없으면 null */
+    public Item find(Tab tab, String id) {
+        for (Item i : items(tab)) if (i.id.equals(id)) return i;
+        return null;
+    }
+
+    /** 목록이 새것이 아닌 까닭. 새것이면 null */
+    public IOException problem() { return view.problem; }
+
+    // ================= 견주기 =================
+    private List<Item> listed(List<ExtensionEntry> entries) {
+        return entries.stream().map(e -> {
+            Records.Entry r = records.get(e.id);
+            return r != null && Origin.continues(e, r.origin()) ? installed(r, e) : missing(e, r);
+        }).collect(Collectors.toList());
+    }
+
+    /**
+     * 깔려 있지 않은 것.
+     *
+     * @param other 같은 id 로 다른 곳에서 깐 것. 없으면 null
+     */
+    private Item missing(ExtensionEntry e, Records.Entry other) {
+        Read read = read(e);
+        List<String> conflicts = read.manifest == null ? List.of() : conflicts(read.manifest);
+        List<Act> acts = new ArrayList<>();
+        String why = read.why;
+        if (why == null && other != null) why = Texts.get(R.string.ext_dep_origin, e.id);
+        else if (why == null && conflicts.isEmpty()) acts.add(Act.INSTALL);
+        else if (why == null) {
+            why = Texts.get(R.string.market_conflict, conflicts.stream().map(this::name).collect(Collectors.joining(", ")));
+            if (conflicts.size() == 1) acts.add(Act.SWAP);   // 여럿이면 저마다 물을 것이 달라 하나씩 지우게 한다
+        }
+        return new Item(e.id, read, e.official, null, Mark.NONE, why, acts, e, conflicts);
+    }
+
+    /** @param e 그것을 잇는 목록의 항목. 없으면 null */
+    private Item installed(Records.Entry r, ExtensionEntry e) {
+        Read now = placed.get(r.id());
+        Catalog.Standing standing = standing(r);
+        boolean official = r.origin().equals(Origin.OFFICIAL_TEXT);
+        List<Act> acts = new ArrayList<>(List.of(Act.REMOVE));
+        if (standing.kind == Catalog.Standing.Kind.REMOVED)
+            return new Item(r.id(), now, official, r, Mark.GONE, UntrustedText.prose(local(standing.removed.reason)), acts, null, List.of());
+        boolean half = !r.installed() && !busy, broken = half || port.broken(r.id());
+        // 이름이 바뀐 것(next 의 id 가 다름)은 아직 잇지 못한다: 엔진에는 다른 확장이라 올리지 않고 하나 더 깐다
+        boolean higher = standing.kind == Catalog.Standing.Kind.UPDATE && standing.next.id.equals(r.id()) && !half;
+        Read next = higher ? read(standing.next) : null;
+        boolean update = higher && next.why == null;
+        if (update) acts.add(0, Act.UPDATE);
+        else if (broken && !half && e != null && e.version.toString().equals(r.version()) && e.sha256.equals(r.digest())) acts.add(0, Act.AGAIN);
+        String why = half ? Texts.get(R.string.ext_undo_later) : broken ? Texts.get(R.string.market_broken) : now.why != null ? now.why : higher && !update ? Texts.get(R.string.market_update_waits, next.why) : null;
+        Mark mark = broken ? Mark.BROKEN : now.why != null ? Mark.RESTING : update ? Mark.UPDATE : Mark.INSTALLED;
+        return new Item(r.id(), update ? next : now, official, r, mark, why, acts, update ? standing.next : e, List.of());
+    }
+
+    /** 깔린 것과 목록의 사이. 파일로 넣은 것은 어느 목록의 것도 아니다 */
+    private Catalog.Standing standing(Records.Entry r) {
+        boolean official = r.origin().equals(Origin.OFFICIAL_TEXT);
+        Repository from = Repository.of(r.origin());
+        ExtVersion version = ExtVersion.of(r.version());
+        return version == null || !official && from == null ? Catalog.Standing.CURRENT : view.standing(r.id(), version, from, official);
+    }
+
+    /** 깔린 것을 잇는 목록의 항목. 없으면 null */
+    private ExtensionEntry entry(Records.Entry r) {
+        for (List<ExtensionEntry> list : List.of(view.official(), view.community()))
+            for (ExtensionEntry e : list) if (e.id.equals(r.id()) && Origin.continues(e, r.origin())) return e;
+        return null;
+    }
+
+    /** 한쪽만 적어도 양쪽에 걸린다 (규격 3.4) */
+    private List<String> conflicts(Manifest m) {
+        List<String> mine = Manifest.strings(m.json(), "conflicts");
+        return records.values().stream().filter(r -> !r.id().equals(m.id()) && (mine.contains(r.id()) || r.conflicts().contains(m.id()))).map(Records.Entry::id).collect(Collectors.toList());
+    }
+
+    /** 확장의 이름. 깔린 것도 목록에 있는 것도 아니면 id */
+    String name(String id) {
+        if (placed.containsKey(id)) return placed.get(id).name;
+        for (List<ExtensionEntry> list : List.of(view.official(), view.community())) for (ExtensionEntry e : list) if (e.id.equals(id)) return read(e).name;
+        return id;
+    }
+
+    // ================= 읽기 =================
+    private Read read(ExtensionEntry e) { return read(e.manifest.toString().getBytes(StandardCharsets.UTF_8), e.id); }
+
+    private Read placed(Records.Entry r) {
+        try {
+            return read(Files.readAllBytes(new File(port.guestRoot(), r.dir() + "/" + Bundle.MANIFEST).toPath()), r.id());
+        } catch (IOException e) {
+            Log.w(Extensions.TAG, "깔린 " + r.id() + " 의 manifest 를 읽지 못함", e);
+            return new Read(null, r.id(), null);   // 까는 중이거나 우분투가 바뀌었다. 무엇이 문제인지는 기록의 상태가 말한다
+        }
+    }
+
+    private Read read(byte[] json, String id) {
+        String name = id;
+        try {
+            Object o = StrictJson.parse(json);
+            ManifestReader.Head head = reader.head(o);
+            name = UntrustedText.name(local(head.name()), id);
+            ShownText misfit = Fit.head(head, device);
+            if (misfit != null) return new Read(null, name, misfit.get());
+            Manifest m = reader.full(o);
+            misfit = Fit.phone(m, device);
+            return new Read(m, name, misfit == null ? null : misfit.get());
+        } catch (BadManifestException e) {
+            Log.w(Extensions.TAG, id + " 의 manifest 가 규격에 맞지 않음", e);
+            return new Read(null, name, Fit.BROKEN.get());
+        }
+    }
+
+    private static String local(Object text) { return Manifest.localized(text, Texts.locale().getLanguage()); }
+
+    /** 목록에 있는 여러 언어 글. 꼴을 검사하지 않은 것이다 */
+    private static String local(JSONObject text) {
+        String here = text.optString(Texts.locale().getLanguage());
+        return here.isEmpty() ? text.optString("en") : here;
+    }
+
+    // ================= 상세 =================
+    public Detail detail(Item i) {
+        Manifest m = i.manifest;
+        String warning = i.mark == Mark.GONE ? Texts.get(R.string.market_gone, i.why) : i.official ? null : unchecked(i);
+        List<String> facts = new ArrayList<>();
+        if (!i.author.isEmpty()) facts.add(Texts.get(R.string.market_author, i.author));
+        facts.add(i.installed == null ? Texts.get(R.string.market_version, i.version())
+                : i.installed.equals(i.version()) ? Texts.get(R.string.market_version_installed, i.installed) : Texts.get(R.string.market_version_update, i.installed, i.version()));
+        if (i.entry != null) facts.add(Texts.get(i.official ? R.string.market_source_official : R.string.market_source, UntrustedText.word(i.entry.repository.toString())));
+        if (m == null) return new Detail(i, warning, facts, "", List.of(), List.of());
+        facts.add(Texts.get(R.string.market_license, UntrustedText.name((String) m.json().get("license"), "—")));
+        if (!m.ubuntu().equals("none")) facts.add(Texts.get(m.ubuntu().equals("desktop") ? R.string.market_needs_desktop : R.string.market_needs_ubuntu));
+        List<Choice> choices = new ArrayList<>();
+        List<String> needs = new ArrayList<>();
+        for (Depend d : Depend.of(m)) {
+            if (!d.optional()) needs.add(name(d.id()));
+            else if (i.installed == null && !records.containsKey(d.id()) && listed(d.id(), i.entry)) choices.add(new Choice(d.id(), name(d.id())));
+        }
+        if (!needs.isEmpty()) facts.add(Texts.get(R.string.market_depends, String.join(", ", needs)));
+        List<String> adds = new ArrayList<>();
+        adds(adds, m, "tiles", R.string.market_tiles);
+        adds(adds, m, "widgets", R.string.market_widgets);
+        adds(adds, m, "themes", R.string.market_themes);
+        if (!adds.isEmpty()) facts.add(String.join(" · ", adds));
+        Object about = m.json().get("description");
+        return new Detail(i, warning, facts, about == null ? "" : UntrustedText.prose(local(about)), Consent.groups(m), choices);
+    }
+
+    private static void adds(List<String> out, Manifest m, String field, int text) { if (!m.items(field).isEmpty()) out.add(Texts.get(text, m.items(field).size())); }
+
+    /** 함께 깔 수 있는가: {@link CatalogOffers} 가 찾을 자리에 있다 */
+    private boolean listed(String id, ExtensionEntry root) { return root != null && new CatalogOffers(view, root, e -> { throw new IOException("마켓은 받지 않는다"); }).has(id); }
+
+    private static String unchecked(Item i) {
+        Repository from = i.entry != null ? i.entry.repository : Repository.of(i.record.origin());
+        return from == null ? Texts.get(R.string.ext_unchecked_file) : Texts.get(R.string.ext_unchecked, UntrustedText.word(from.owner));
+    }
+}

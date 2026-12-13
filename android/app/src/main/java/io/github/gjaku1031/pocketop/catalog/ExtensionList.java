@@ -80,8 +80,9 @@ public final class ExtensionList {
         return null;
     }
 
+    /** @param repository null 이면 저장소를 가리지 않는다 ({@link Catalog.View#standing}) */
     Removed removed(String id, Repository repository) {
-        for (Removed r : removed) if (r.id.equals(id) && r.repository.equals(repository)) return r;
+        for (Removed r : removed) if (r.id.equals(id) && (repository == null || r.repository.equals(repository))) return r;
         return null;
     }
 }

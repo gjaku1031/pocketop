@@ -14,7 +14,7 @@ import java.util.Map;
 /** 시험의 목록: 지어낸 키로 서명해 올리고, 앱이 받는 길({@link Catalog#refresh}) 그대로 받는다. 다른 패키지의 시험도 쓴다 */
 public final class TestCatalog {
     private final TestSigner ci = new TestSigner(1);
-    private final List<JSONObject> official = new ArrayList<>(), community = new ArrayList<>();
+    private final List<JSONObject> official = new ArrayList<>(), community = new ArrayList<>(), removed = new ArrayList<>();
 
     /** 항목 하나. manifest 에서 id 와 판을 꺼낸다 */
     private static JSONObject item(Map<String, Object> manifest, String repository, String path, String commit, String sha256) throws JSONException {
@@ -37,18 +37,45 @@ public final class TestCatalog {
         return ExtensionEntry.parse(item(manifest, repository, path, "a".repeat(40), sha256), official);
     }
 
-    private static byte[] list(List<JSONObject> entries) throws JSONException {
-        return new JSONObject().put("format", 1).put("extensions", new JSONArray(entries)).toString().getBytes(StandardCharsets.UTF_8);
+    private byte[] list(List<JSONObject> entries) throws JSONException {
+        return new JSONObject().put("format", 1).put("extensions", new JSONArray(entries)).put("removed", new JSONArray(entries == official ? removed : List.of())).toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    /** 앱이 아는 키가 keys 일 때 받아들인 목록. 서명은 늘 이 시험의 키로 한다 */
-    public Catalog.View received(File cache, List<String> keys) throws JSONException {
-        byte[] index = list(official), signature = ci.index(index, 100), others = list(community);
+    /** 내린 확장 */
+    public TestCatalog removed(String id, String repository, String why) throws JSONException {
+        removed.add(new JSONObject().put("id", id).put("repository", repository).put("reason", new JSONObject().put("en", why)));
+        return this;
+    }
+
+    /** 모두 내린다 */
+    public TestCatalog clear() {
+        official.clear();
+        return this;
+    }
+
+    /** 저장소의 묶음을 준다 */
+    public interface Archives { InputStream open(Repository r) throws java.io.IOException; }
+
+    /** 앱이 아는 키가 keys 일 때의 목록. 부를 때마다 지금까지 더한 것을 올린 것이고, 서명은 늘 이 시험의 키로 한다 */
+    public Catalog catalog(File cache, List<String> keys, Archives archives, java.util.function.LongSupplier now) {
         return new Catalog(new CatalogSource() {
-            @Override public String head() { return "c1"; }
-            @Override public byte[] file(String commit, String name) { return name.equals(Catalog.INDEX) ? index : name.equals(Catalog.SIGNATURE) ? signature : others; }
-            @Override public InputStream archive(Repository r, String commit) { throw new AssertionError("목록만 받아야 함"); }
-        }, new CatalogCache(cache), keys, () -> 1).refresh();
+            private int at = 100;
+            @Override public String head() { return "c" + at++; }
+            @Override public byte[] file(String commit, String name) {
+                try {
+                    byte[] index = list(official);
+                    return name.equals(Catalog.INDEX) ? index : name.equals(Catalog.SIGNATURE) ? ci.index(index, at) : list(community);
+                } catch (JSONException e) { throw new IllegalStateException(e); }
+            }
+            @Override public InputStream archive(Repository r, String commit) throws java.io.IOException { return archives.open(r); }
+        }, new CatalogCache(cache), keys, now);
+    }
+
+    public String key() { return ci.publicKey(); }
+
+    /** 받아들인 목록 */
+    public Catalog.View received(File cache, List<String> keys) throws JSONException {
+        return catalog(cache, keys, r -> { throw new AssertionError("목록만 받아야 함"); }, () -> 1).refresh();
     }
 
     public Catalog.View received(File cache) throws JSONException { return received(cache, List.of(ci.publicKey())); }

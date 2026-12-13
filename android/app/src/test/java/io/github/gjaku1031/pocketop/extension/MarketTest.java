@@ -1,0 +1,197 @@
+package io.github.gjaku1031.pocketop.extension;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.gjaku1031.pocketop.catalog.Catalog;
+import io.github.gjaku1031.pocketop.catalog.TestCatalog;
+import io.github.gjaku1031.pocketop.extension.Market.Act;
+import io.github.gjaku1031.pocketop.extension.Market.Mark;
+import io.github.gjaku1031.pocketop.extension.Market.Tab;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** 마켓의 칸마다 무엇이 보이고 무엇을 할 수 있나 (규격 5.5, 3.2, 3.4) */
+class MarketTest {
+    static final String HOME = "https://github.com/example/pocketop", ALICE = "https://github.com/alice/tools", COMMIT = "a".repeat(40), SHA = "b".repeat(64);
+
+    @TempDir Path dir;
+    private FakeExtensionPort port;
+    private final TestCatalog list = new TestCatalog();
+    private boolean busy;
+    private int caches;
+
+    @BeforeEach void make() { port = new FakeExtensionPort(dir.resolve("phone").toFile()); }
+
+    private static Map<String, Object> ext(String id, String version) { return FakeExtensionPort.manifest(id, version); }
+
+    private MarketTest official(Map<String, Object> m) throws Exception { list.official(m, HOME, "", COMMIT, SHA); return this; }
+    private MarketTest community(Map<String, Object> m) throws Exception { list.community(m, ALICE, "", COMMIT, SHA); return this; }
+
+    private Market market() throws Exception {
+        Catalog.View v = list.received(dir.resolve("list" + caches++).toFile());
+        assertNull(v.problem);
+        return new Market(v, port, busy);
+    }
+
+    private static void check(Market.Item i, Mark mark, String why, Act... acts) {
+        assertEquals(mark, i.mark);
+        assertEquals(why, i.why);
+        assertEquals(List.of(acts), i.acts);
+    }
+
+    @Test void 칸마다_제_목록을_보이고_깔린_것은_따로_모은다() throws Exception {
+        official(ext("ssh", "1.0.0")).community(ext("alice.note", "1.0.0"));
+        port.installed(ext("ssh", "1.0.0"), "official");
+        Market m = market();
+        check(m.find(Tab.OFFICIAL, "ssh"), Mark.INSTALLED, null, Act.REMOVE);
+        check(m.find(Tab.COMMUNITY, "alice.note"), Mark.NONE, null, Act.INSTALL);
+        assertFalse(m.find(Tab.COMMUNITY, "alice.note").official);
+        assertEquals(1, m.items(Tab.INSTALLED).size());
+        assertNull(m.find(Tab.INSTALLED, "alice.note"));
+    }
+
+    @Test void 높은_판이_오르면_업데이트고_낮은_판은_아니다() throws Exception {
+        official(ext("ssh", "1.10.0")).official(ext("old", "1.0.0")).community(ext("alice.note", "2.0.0"));
+        port.installed(ext("ssh", "1.9.0"), "official");
+        port.installed(ext("old", "1.1.0"), "official");
+        port.installed(ext("alice.note", "1.0.0"), ALICE);
+        Market m = market();
+        check(m.find(Tab.INSTALLED, "ssh"), Mark.UPDATE, null, Act.UPDATE, Act.REMOVE);
+        check(m.find(Tab.OFFICIAL, "ssh"), Mark.UPDATE, null, Act.UPDATE, Act.REMOVE);
+        check(m.find(Tab.INSTALLED, "old"), Mark.INSTALLED, null, Act.REMOVE);
+        assertEquals(List.of("alice.note", "ssh"), m.updates().stream().map(i -> i.id).toList());
+        assertEquals("판: 1.9.0 설치됨, 새 판 1.10.0", m.detail(m.find(Tab.INSTALLED, "ssh")).facts().get(1));
+    }
+
+    @Test void 다른_저장소의_같은_id_는_잇지_않는다() throws Exception {
+        official(ext("ssh", "2.0.0")).community(ext("alice.note", "2.0.0"));
+        port.installed(ext("ssh", "1.0.0"), "file");
+        port.installed(ext("alice.note", "1.0.0"), "https://github.com/alice/other");
+        Market m = market();
+        String why = " 이(가) 이미 다른 곳에서 받아 설치돼 있어요. 그것을 먼저 제거해 주세요";
+        check(m.find(Tab.OFFICIAL, "ssh"), Mark.NONE, "ssh" + why);
+        check(m.find(Tab.COMMUNITY, "alice.note"), Mark.NONE, "alice.note" + why);
+        check(m.find(Tab.INSTALLED, "ssh"), Mark.INSTALLED, null, Act.REMOVE);
+        assertTrue(m.detail(m.find(Tab.INSTALLED, "ssh")).warning().contains("파일로 넣은"));
+        assertTrue(m.detail(m.find(Tab.INSTALLED, "alice.note")).warning().contains("alice"));
+        assertEquals(List.of(), m.updates());
+    }
+
+    /** 공식에서 깐 것의 기록에는 저장소가 없다 */
+    @Test void 내려간_확장은_까닭을_보이고_제거만_된다() throws Exception {
+        list.removed("spy", HOME, "It sent keys away.").removed("again", "https://github.com/bob/old", "Old one.");
+        official(ext("again", "2.0.0"));
+        port.installed(ext("spy", "1.0.0"), "official");
+        port.installed(ext("again", "1.0.0"), "official");
+        Market m = market();
+        check(m.find(Tab.INSTALLED, "spy"), Mark.GONE, "⁨It sent keys away.⁩", Act.REMOVE);
+        assertTrue(m.detail(m.find(Tab.INSTALLED, "spy")).warning().contains("It sent keys away."));
+        assertEquals(List.of("spy"), m.gone().stream().map(i -> i.id).toList());
+        check(m.find(Tab.INSTALLED, "again"), Mark.UPDATE, null, Act.UPDATE, Act.REMOVE);   // 같은 id 로 다시 올라온 것이 앞선다
+    }
+
+    @Test void 이_폰에_안_맞으면_까닭을_보이고_깔지_못한다() throws Exception {
+        Map<String, Object> desktop = ext("wall", "1.0.0");
+        desktop.put("needs", Examples.object("ubuntu", "desktop"));
+        official(desktop).official(Examples.set(ext("next", "1.0.0"), "/minAppVersion", "9.0.0")).official(Examples.set(ext("odd", "1.0.0"), "/license", 3L));
+        port.phone.ubuntu = Fit.Ubuntu.BASE;
+        Market m = market();
+        check(m.find(Tab.OFFICIAL, "wall"), Mark.NONE, "데스크탑이 필요해요");
+        check(m.find(Tab.OFFICIAL, "next"), Mark.NONE, "Pocketop 을 업데이트해야 해요 (9.0.0 이상)");
+        assertEquals("⁨next⁩", m.find(Tab.OFFICIAL, "next").name);
+        check(m.find(Tab.OFFICIAL, "odd"), Mark.NONE, "확장에 오류가 있어요");
+        assertNotNull(m.detail(m.find(Tab.OFFICIAL, "odd")));
+    }
+
+    /** 규격 7장: 업데이트만 미루고 지금 판은 계속 돈다 */
+    @Test void 새_판이_안_맞으면_업데이트로_세지_않는다() throws Exception {
+        official(Examples.set(ext("ssh", "2.0.0"), "/minAppVersion", "9.0.0"));
+        port.installed(ext("ssh", "1.0.0"), "official");
+        check(market().find(Tab.INSTALLED, "ssh"), Mark.INSTALLED, "새 판은 아직 설치할 수 없어요: Pocketop 을 업데이트해야 해요 (9.0.0 이상)", Act.REMOVE);
+    }
+
+    @Test void 조건이_사라지면_쉬는_중이다() throws Exception {
+        Map<String, Object> desktop = ext("wall", "1.0.0");
+        desktop.put("needs", Examples.object("ubuntu", "desktop"));
+        port.installed(desktop, "official");
+        port.phone.ubuntu = Fit.Ubuntu.BASE;
+        check(market().find(Tab.INSTALLED, "wall"), Mark.RESTING, "데스크탑이 필요해요", Act.REMOVE);
+    }
+
+    @Test void 고장은_깔려_있는_그_묶음이_목록에_있을_때만_다시_깐다() throws Exception {
+        Map<String, Object> ssh = ext("ssh", "1.0.0"), note = ext("note", "1.0.0"), top = ext("top", "1.0.0");
+        list.official(ssh, HOME, "", COMMIT, FakeExtensionPort.digest(FakeExtensionPort.archive(ssh)));
+        official(note).official(ext("top", "1.1.0"));
+        for (Map<String, Object> m : List.of(ssh, note, top)) port.installed(m, "official");
+        port.broken = Set.of("ssh", "note", "top");
+        Market m = market();
+        String why = "이 확장의 프로그램이 거듭 꺼져서 멈췄어요";
+        check(m.find(Tab.INSTALLED, "ssh"), Mark.BROKEN, why, Act.AGAIN, Act.REMOVE);
+        check(m.find(Tab.INSTALLED, "note"), Mark.BROKEN, why, Act.REMOVE);   // 판 번호는 같은데 내용이 다르다
+        check(m.find(Tab.INSTALLED, "top"), Mark.BROKEN, why, Act.UPDATE, Act.REMOVE);
+    }
+
+    @Test void 하다_만_것은_일이_돌지_않을_때만_고장이다() throws Exception {
+        official(ext("ssh", "2.0.0"));
+        port.record(ext("ssh", "1.0.0"), "official", "updating");
+        check(market().find(Tab.INSTALLED, "ssh"), Mark.BROKEN, "하다 만 일이 남아 있어요. 다음에 Pocketop 을 켤 때 정리해요", Act.REMOVE);
+        busy = true;
+        assertEquals(Mark.UPDATE, market().find(Tab.INSTALLED, "ssh").mark);
+    }
+
+    @Test void 함께_쓸_수_없는_것이_하나면_지우고_깔_수_있다() throws Exception {
+        Map<String, Object> mac = ext("starter-mac", "1.0.0"), windows = ext("starter-windows", "1.0.0"), bar = ext("bar", "1.0.0");
+        mac.put("conflicts", Examples.array("starter-windows"));
+        bar.put("conflicts", Examples.array("starter-mac"));
+        official(mac).official(windows);
+        port.installed(windows, "official");
+        check(market().find(Tab.OFFICIAL, "starter-mac"), Mark.NONE, "⁨starter-windows⁩ 와(과) 함께 쓸 수 없어요", Act.SWAP);
+        port.installed(bar, "official");   // 저쪽이 적었어도 걸린다
+        check(market().find(Tab.OFFICIAL, "starter-mac"), Mark.NONE, "⁨bar⁩, ⁨starter-windows⁩ 와(과) 함께 쓸 수 없어요");
+    }
+
+    @Test void 권하는_의존은_깔_수_있는_것만_고르게_한다() throws Exception {
+        Map<String, Object> mac = ext("starter", "1.0.0");
+        mac.put("depends", Examples.array(Examples.object("id", "chips", "version", "^1.0.0"), Examples.object("id", "dock", "version", "*", "optional", true),
+                Examples.object("id", "have", "version", "*", "optional", true), Examples.object("id", "nowhere", "version", "*", "optional", true)));
+        official(mac).official(ext("chips", "1.0.0")).official(ext("dock", "1.0.0")).official(ext("have", "1.0.0"));
+        port.installed(ext("have", "1.0.0"), "official");
+        Market m = market();
+        Market.Detail d = m.detail(m.find(Tab.OFFICIAL, "starter"));
+        assertEquals(List.of(new Market.Choice("dock", "⁨dock⁩")), d.choices());
+        assertTrue(d.facts().contains("함께 있어야 하는 확장: ⁨chips⁩"), d.facts().toString());
+    }
+
+    @Test void 제작자가_쓴_글은_다른_글의_차례를_바꾸지_못한다() throws Exception {
+        Map<String, Object> m = ext("alice.note", "1.0.0");
+        m.put("summary", Examples.object("en", "x‮kcehc"));
+        m.put("description", Examples.object("en", "first‮\nsecond​"));
+        community(m);
+        Market market = market();
+        Market.Item i = market.find(Tab.COMMUNITY, "alice.note");
+        assertEquals("⁨xkcehc⁩", i.summary);
+        assertEquals("⁨first⁩\n⁨second⁩", market.detail(i).description());
+        assertTrue(market.detail(i).warning().startsWith("확인 안 됨"));
+    }
+
+    @Test void 예제_확장의_상세에는_확인창과_같은_줄이_보인다() throws Exception {
+        Map<String, Object> ssh = Examples.one("ssh");
+        official(ssh);
+        Market m = market();
+        Market.Detail d = m.detail(m.find(Tab.OFFICIAL, "ssh"));
+        assertEquals(Consent.groups(Examples.manifest(ssh)), d.groups());
+        assertNull(d.warning());
+        assertFalse(d.groups().isEmpty());
+    }
+}

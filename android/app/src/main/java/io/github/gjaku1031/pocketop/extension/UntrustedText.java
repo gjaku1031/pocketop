@@ -75,6 +75,13 @@ final class UntrustedText {
         return shown.isEmpty() ? fallback : '\u2068' + shown + '\u2069';   // FSI … PDI
     }
 
+    /** 제작자가 쓴 여러 줄 글 (설명, 내린 까닭). 줄마다 {@link #name} 이라 한 줄이 다음 줄의 차례를 바꾸지 못한다 */
+    static String prose(String s) {
+        StringBuilder b = new StringBuilder();
+        for (String line : s.split("\n", -1)) b.append(b.length() == 0 ? "" : "\n").append(name(line, ""));
+        return b.toString().strip();
+    }
+
     /** 사람 눈에 앱의 이름으로 시작하는가 (규격 3.1). 보이지 않는 글자와 앞의 빈칸은 없는 것으로 친다 */
     static boolean startsWithAppName(String name) {
         StringBuilder b = new StringBuilder();

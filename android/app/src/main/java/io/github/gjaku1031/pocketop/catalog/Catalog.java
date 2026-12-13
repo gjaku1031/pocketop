@@ -57,11 +57,13 @@ public final class Catalog {
 
         /**
          * 깔린 확장 하나를 목록에 견준다.
+         * @param repository   그것을 받은 저장소. 공식 목록에서 깐 것의 기록에는 저장소가 없다: null 이면 id 만으로 찾는다 (id 는 공식 목록 안에서 하나다)
          * @param fromOfficial 공식 목록에서 깐 것인지 (출처, 규격 3.1 "id")
          */
         public Standing standing(String id, ExtVersion version, Repository repository, boolean fromOfficial) {
             if (official != null) {
-                ExtensionList.Removed gone = official.removed(id, repository);
+                // 다른 저장소의 것을 내리고 같은 id 로 새로 올렸을 수 있다. 저장소를 모르면 지금 올라 있는 쪽이다
+                ExtensionList.Removed gone = repository == null && official.find(id) != null ? null : official.removed(id, repository);
                 if (gone != null) return new Standing(Standing.Kind.REMOVED, null, gone);
                 for (ExtensionEntry e : official.extensions) {
                     if (!e.continues(id, repository)) continue;
@@ -86,7 +88,7 @@ public final class Catalog {
             REMOVED
         }
 
-        static final Standing CURRENT = new Standing(Kind.CURRENT, null, null);
+        public static final Standing CURRENT = new Standing(Kind.CURRENT, null, null);
 
         public final Kind kind;
         public final ExtensionEntry next;

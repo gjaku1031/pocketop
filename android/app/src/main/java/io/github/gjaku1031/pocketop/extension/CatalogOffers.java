@@ -30,11 +30,20 @@ public final class CatalogOffers implements Extensions.Source {
     private Offer offer(ExtensionEntry e) { return Offer.listed(e, () -> repositories.archive(e)); }
 
     @Override public Offer find(String id, Origin from) {
-        for (ExtensionEntry e : view.official()) if (e.id.equals(id)) return offer(e);
+        ExtensionEntry e = entry(id, from.kind() == Origin.Kind.REPOSITORY);
+        return e == null ? null : offer(e);
+    }
+
+    /** 사람이 고른 것이 바로 기대는 그 확장을 목록에서 찾을 수 있나 */
+    boolean has(String id) { return entry(id, true) != null; }
+
+    /** @param outside 목록 밖의 확장이 바란다 */
+    private ExtensionEntry entry(String id, boolean outside) {
+        for (ExtensionEntry e : view.official()) if (e.id.equals(id)) return e;
         // 목록 밖의 것은 사람이 고른 것과 같은 저장소의 같은 커밋에 있을 때만. 공식 확장이 바라는 것은 공식 목록에만 있어야 한다
-        if (from.kind() == Origin.Kind.REPOSITORY && !root.official)
+        if (outside && !root.official)
             for (ExtensionEntry e : view.community())
-                if (e.id.equals(id) && e.repository.equals(root.repository) && e.commit.equals(root.commit)) return offer(e);
+                if (e.id.equals(id) && e.repository.equals(root.repository) && e.commit.equals(root.commit)) return e;
         return null;
     }
 }
