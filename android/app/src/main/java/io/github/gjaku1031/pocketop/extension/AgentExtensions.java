@@ -7,12 +7,8 @@ import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.mcp.ExtensionCommands;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
-
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -105,7 +101,7 @@ public final class AgentExtensions implements ExtensionCommands.Port {
             Catalog.View v = catalog.get();
             ExtensionEntry e = find(v, id);
             if (e == null) return new Extensions.Result(false, Texts.get(R.string.extension_unknown), v.problem == null ? List.of() : List.of(FailureText.text(v.problem)));
-            return extensions.install(by, new CatalogOffers(v, e, repositories), recommended && !extensions.installed().containsKey(id) ? recommended(e) : Set.of());   // 올릴 때는 사람이 따로 지운 것을 되살리지 않는다
+            return extensions.install(by, new CatalogOffers(v, e, repositories), recommended && !extensions.installed().containsKey(id) ? recommended(v, id) : Set.of());   // 올릴 때는 사람이 따로 지운 것을 되살리지 않는다
         });
     }
 
@@ -116,15 +112,13 @@ public final class AgentExtensions implements ExtensionCommands.Port {
         return run(asking, by -> extensions.remove(by, id, dependents, purge));
     }
 
-    /** 제작자가 같이 깔기를 권한 것 (규격 3.4 의 optional) */
-    private static Set<String> recommended(ExtensionEntry e) {
-        Set<String> out = new HashSet<>();
-        JSONArray all = e.manifest.optJSONArray("depends");
-        for (int i = 0; all != null && i < all.length(); i++) {
-            JSONObject d = all.optJSONObject(i);
-            if (d != null && d.optBoolean("optional")) out.add(d.optString("id"));
-        }
-        return out;
+    /** 제작자가 같이 깔기를 권한 것 (규격 3.4 의 optional) 가운데 마켓이 고른 채로 보일 것 */
+    private Set<String> recommended(Catalog.View v, String id) {
+        Market m;
+        try { m = extensions.market(v); } catch (IOException e) { return Set.of(); }   // 목록을 견주지 못하면 까는 일도 같은 까닭으로 거절한다
+        Market.Item i = m.find(Market.Tab.OFFICIAL, id);
+        if (i == null) i = m.find(Market.Tab.COMMUNITY, id);
+        return i == null ? Set.of() : m.detail(i).choices().stream().map(Market.Choice::id).collect(Collectors.toSet());
     }
 
     private interface Work { Extensions.Result run(Extensions.ByAgent by); }

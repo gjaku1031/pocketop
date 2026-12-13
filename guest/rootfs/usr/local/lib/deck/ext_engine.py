@@ -2002,7 +2002,10 @@ class Engine:
 
         def original():   # 설치 전으로: 사본을 제자리에, 없던 파일이면 지운다
             if pre:
+                if real == LAYOUT:
+                    self.carry_wallpaper(rec, pre, blob)
                 self.restore(blob, pre, real, owned)
+                die_at("file-restored")
             else:
                 why = erase(real, owned)
                 if why:
@@ -2258,6 +2261,24 @@ class Engine:
                     filed_desks(copy, picture, put)
                     d["pre"]["sha"] = stamp(copy)
                     self.save(ext)
+
+    def carry_wallpaper(self, rec, pre, copy):
+        """확장을 지우며 배치 파일을 이 사본으로 되돌리려 한다. 입고 있는 테마의 배경화면은 남아야 하므로 사본에 걸어 둔다. 사본에 있던 것은 테마를 해제할 때 돌아갈 것이 된다"""
+        theme = self.worn()
+        w = theme and theme["state"] == "installed" and theme.get("wallpaper")
+        if not w or not os.path.isfile(copy) or os.path.islink(copy):
+            return
+        picture = w["picture"]
+        ours, live = [picture["plugin"], picture["value"]], live_desks(picture)
+        if ours not in (filed_desks(LAYOUT, picture) if live is None else live).values():
+            return   # 사람이 테마 위에 다른 것을 골랐다
+        was = {n: v for n, v in filed_desks(copy, picture).items() if v != ours}
+        w["was"].update(was)
+        self.save(theme)   # 사본을 바꾸기 전에 (hang 과 같은 까닭)
+        filed_desks(copy, picture, dict.fromkeys(was, ours))
+        die_at("theme-carried")
+        pre["sha"] = stamp(copy)
+        self.save(rec)
 
     def desktop_came_up(self):
         rec = self.worn()

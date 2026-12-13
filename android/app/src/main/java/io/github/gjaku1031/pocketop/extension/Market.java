@@ -150,7 +150,7 @@ public final class Market {
      * @param warning 빨갛게 보일 것: 확인 안 됨, 내려간 까닭. 없으면 null
      * @param facts   제작자, 판, 필요한 것, 의존 같은 한 줄들
      * @param groups  제작자가 밝힌 권한과 명령. 확인창의 줄과 같은 것이다 ({@link Consent})
-     * @param choices 깔 때 고른 채로 보일, 권하는 의존. 이미 깔린 것과 목록에 없는 것은 빠진다
+     * @param choices 깔 때 고른 채로 보일, 권하는 의존. 이미 깔린 것, 목록에 없는 것, 이 폰에 안 맞거나 깔린 것과 충돌하는 것은 빠진다: 고른 채로 두면 그것 때문에 이 확장까지 거절된다
      */
     public record Detail(Item item, String warning, List<String> facts, String description, List<DeckRequest.Group> groups, List<Choice> choices) { }
 
@@ -385,7 +385,7 @@ public final class Market {
         List<String> needs = new ArrayList<>();
         for (Depend d : Depend.of(m)) {
             if (!d.optional()) needs.add(name(d.id()));
-            else if (i.installed == null && !records.containsKey(d.id()) && listed(d.id(), i.entry)) choices.add(new Choice(d.id(), name(d.id())));
+            else if (i.installed == null && !records.containsKey(d.id()) && listed(d.id(), i.entry) && fits(d.id())) choices.add(new Choice(d.id(), name(d.id())));
         }
         if (!needs.isEmpty()) facts.add(Texts.get(R.string.market_depends, String.join(", ", needs)));
         List<String> adds = new ArrayList<>();
@@ -401,6 +401,12 @@ public final class Market {
 
     /** 함께 깔 수 있는가: {@link CatalogOffers} 가 찾을 자리에 있다 */
     private boolean listed(String id, ExtensionEntry root) { return root != null && new CatalogOffers(view, root, e -> { throw new IOException("마켓은 받지 않는다"); }).has(id); }
+
+    private boolean fits(String id) {
+        Item i = find(Tab.OFFICIAL, id);
+        if (i == null) i = find(Tab.COMMUNITY, id);
+        return i == null || i.why == null;
+    }
 
     private static String unchecked(Item i) {
         Repository from = i.entry != null ? i.entry.repository : Repository.of(i.origin);

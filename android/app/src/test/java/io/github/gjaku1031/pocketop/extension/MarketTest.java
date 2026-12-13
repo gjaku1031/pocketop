@@ -275,6 +275,28 @@ class MarketTest {
         check(m.find(Tab.COMMUNITY, "alice.note"), Mark.NONE, "공식 확장만 받을 수 있는 권한을 요구해요: 터미널에서 Pocketop 기능 쓰기");
     }
 
+    /** 우분투 없는 폰에서 테마(none)가 권하는 스타터(desktop)를 고른 채로 두면 테마까지 거절된다 */
+    @Test void 이_폰에_안_맞거나_충돌하는_것은_함께_깔기를_권하지_않는다() throws Exception {
+        Map<String, Object> look = ext("look", "1.0.0"), mac = ext("starter-mac", "1.0.0"), windows = ext("starter-windows", "1.0.0");
+        look.put("needs", Examples.object("ubuntu", "none"));
+        look.put("depends", Examples.array(Examples.object("id", "starter-mac", "version", "*", "optional", true)));
+        mac.put("needs", Examples.object("ubuntu", "desktop"));
+        mac.put("conflicts", Examples.array("starter-windows"));
+        official(look).official(mac).official(windows);
+        port.phone.ubuntu = Fit.Ubuntu.DESKTOP;
+        assertEquals(1, choices("look").size());
+        port.phone.ubuntu = Fit.Ubuntu.NONE;
+        assertEquals(List.of(), choices("look"));
+        port.phone.ubuntu = Fit.Ubuntu.DESKTOP;
+        port.installed(windows, "official");
+        assertEquals(List.of(), choices("look"));
+    }
+
+    private List<Market.Choice> choices(String id) throws Exception {
+        Market m = market();
+        return m.detail(m.find(Tab.OFFICIAL, id)).choices();
+    }
+
     @Test void 제작자가_쓴_글은_다른_글의_차례를_바꾸지_못한다() throws Exception {
         Map<String, Object> m = ext("alice.note", "1.0.0");
         m.put("summary", Examples.object("en", "x‮kcehc"));

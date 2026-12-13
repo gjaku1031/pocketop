@@ -301,6 +301,36 @@ class WallpaperTest(EngineBase):
         engine("uninstall", "example.ext", "--purge", check=0)
         self.assertEqual(layout(image="file:///old.png"), read(LAYOUT))
 
+    def test_stays_when_an_extension_below_goes(self):
+        """배치를 바꾼 확장(스타터) 위에 테마를 입고 그 확장을 지운다: 되돌아온 배치 파일에도 테마의 배경화면이 걸려 있고, 해제하면 그 파일에 있던 것으로"""
+        first, dock = layout(image="file:///first.png"), bundle("example.ext", files=[dict(path="~/.config/plasma-org.kde.plasma.desktop-appletsrc", mode="restore", ifChanged="restore")],
+                                                               scripts=dict(install="sed -i s/org.kde.panel/example.dock/ '%s'" % LAYOUT))
+        mine = lambda: write(LAYOUT, read(LAYOUT).replace("file:///first.png", "file:///mine.png"))   # 확장을 깐 뒤 테마를 입기 전에 고른 것
+        for die in (None, "theme-carried", "file-restored"):
+            with self.subTest(die):
+                write(LAYOUT, first)
+                engine("install", dock, check=0)
+                mine()
+                self.wear()
+                if die:
+                    engine("uninstall", "example.ext", "--purge", env=dict(POCKETOP_ENGINE_DIE_AT=die), check=137)
+                    engine("recover", check=0)
+                else:
+                    engine("uninstall", "example.ext", "--purge", check=0)
+                self.assertEqual(layout(image=self.sea), read(LAYOUT))
+                self.off()
+                self.assertEqual(first, read(LAYOUT))
+        with self.subTest("테마 위에 사람이 고른 것이 있으면 테마의 것을 걸지 않는다"):
+            write(LAYOUT, first)
+            engine("install", dock, check=0)
+            self.wear()
+            write(LAYOUT, read(LAYOUT).replace(self.sea, "file:///cat.png"))
+            engine("uninstall", "example.ext", "--purge", check=0)
+            self.assertEqual(first, read(LAYOUT))
+            self.off()
+            self.assertEqual(first, read(LAYOUT))
+        shutil.rmtree(STATE + "/engine/replaced", ignore_errors=True)
+
     def test_interrupted(self):
         write(LAYOUT, layout(image="file:///old.png"))
         self.wear(env=None)
