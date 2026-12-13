@@ -28,7 +28,6 @@ import android.widget.TextView;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
-import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 import java.util.Arrays;
 
@@ -342,7 +341,7 @@ public final class PhoneModal {
         LinearLayout c = new LinearLayout(act);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(dp(22), dp(18), dp(22), dp(16));
-        c.setBackground(round(TileGrid.TILE));
+        c.setBackground(round(Theme.BASE));   // 폰 덱의 색(TileGrid)이 아니다: 테마가 허용 확인창을 바꾸면 안 된다 (#43)
         return c;
     }
 

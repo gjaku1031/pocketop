@@ -30,7 +30,10 @@ import io.github.gjaku1031.pocketop.moonlight.StreamInput;
 import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.ui.DeckColors;
+import io.github.gjaku1031.pocketop.ui.Fonts;
 import io.github.gjaku1031.pocketop.ui.Theme;
+import io.github.gjaku1031.pocketop.ui.TileGrid;
 import io.github.gjaku1031.pocketop.ui.WrapRow;
 
 import java.util.ArrayList;
@@ -157,12 +160,12 @@ final class MoonlightPage {
         LinearLayout c = new LinearLayout(act);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(dp(18), dp(14), dp(18), dp(16));
-        c.setBackground(round(Theme.BASE, 0));
-        TextView title = para(number + ". " + step.title(), T_BODY, Theme.TEXT);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
+        c.setBackground(round(TileGrid.TILE, 0));
+        TextView title = para(number + ". " + step.title(), T_BODY, TileGrid.TEXT);
+        Fonts.deck(title, true);
         c.addView(title);
-        c.addView(para(step.text(), T_SMALL, Theme.SUBTEXT0), wide(dp(6)));
-        if (step.url() != null) c.addView(para(step.url(), T_SMALL, Theme.GREEN), wide(dp(8)));
+        c.addView(para(step.text(), T_SMALL, TileGrid.NOTE), wide(dp(6)));
+        if (step.url() != null) c.addView(para(step.url(), T_SMALL, TileGrid.ON), wide(dp(8)));
         WrapRow buttons = new WrapRow(act);
         if (step.url() != null) buttons.addView(button(Texts.get(R.string.page_copy_address), Style.NORMAL, () -> {
             act.copy(step.url());
@@ -203,10 +206,10 @@ final class MoonlightPage {
         l.setGravity(Gravity.CENTER_VERTICAL);
         l.setMinimumHeight(dp(56));
         l.setPadding(dp(18), dp(10), dp(18), dp(10));
-        l.setBackground(ripple(round(Theme.BASE, 0)));
+        l.setBackground(ripple(round(TileGrid.TILE, 0)));
         l.setFocusable(false);
-        l.addView(para(label, T_BODY, Theme.TEXT));
-        if (value != null) l.addView(para(value, T_SMALL, Theme.GREEN));
+        l.addView(para(label, T_BODY, TileGrid.TEXT));
+        if (value != null) l.addView(para(value, T_SMALL, TileGrid.ON));
         l.setOnClickListener(v -> { r.run(); act.recapture(); });
         return l;
     }
@@ -217,14 +220,14 @@ final class MoonlightPage {
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         c.setPadding(dp(18), dp(14), dp(18), dp(16));
-        c.setBackground(round(Theme.BASE, Theme.YELLOW));
-        c.addView(text(Texts.get(R.string.page_pin), T_NAME, Theme.TEXT, true));
-        TextView big = text(pin, T_PIN, Theme.GREEN, true);
+        c.setBackground(round(TileGrid.TILE, TileGrid.CAUTION));
+        c.addView(text(Texts.get(R.string.page_pin), T_NAME, TileGrid.TEXT, true));
+        TextView big = text(pin, T_PIN, TileGrid.ON, true);
         big.setGravity(Gravity.CENTER);
         big.setLetterSpacing(0.2f);
         c.addView(big, wide(dp(6)));
         if (!where.isEmpty()) {
-            TextView w = para(where, T_SMALL, Theme.SUBTEXT0);
+            TextView w = para(where, T_SMALL, TileGrid.NOTE);
             w.setGravity(Gravity.CENTER);
             c.addView(w, wide(dp(4)));
         }
@@ -237,14 +240,14 @@ final class MoonlightPage {
         LinearLayout band = new LinearLayout(act);
         band.setOrientation(LinearLayout.VERTICAL);
         band.setPadding(dp(18), dp(14), dp(18), dp(16));
-        band.setBackground(round(Theme.BASE, 0));
+        band.setBackground(round(TileGrid.TILE, 0));
         MoonlightStream.State st = s.state();
         String pcName = st == MoonlightStream.State.STREAMING ? s.label() : sel == null ? null : sel.name;
         band.addView(text("● " + stateTitle(st, sel != null) + (pcName == null ? "" : " · " + pcName), T_STATE, stateColor(st), true));
         // 페어링 중의 글(어디에 PIN 을 넣는지)은 아래 PIN 칸에 있다
         String msg = s.pairingPin() != null ? null : s.message().isEmpty() ? idleHint(st, sel != null, session.monitorApp()) : s.message();
         if (msg != null) {
-            TextView m = para(msg, T_SMALL, Theme.TEXT);
+            TextView m = para(msg, T_SMALL, TileGrid.TEXT);
             m.setPadding(0, dp(4), 0, 0);
             band.addView(m);
         }
@@ -276,9 +279,9 @@ final class MoonlightPage {
 
     private static int stateColor(MoonlightStream.State st) {
         switch (st) {
-            case STREAMING: return Theme.GREEN;
-            case PAIRING: case CONNECTING: return Theme.YELLOW;
-            default: return Theme.TEXT;
+            case STREAMING: return TileGrid.ON;
+            case PAIRING: case CONNECTING: return TileGrid.CAUTION;
+            default: return TileGrid.TEXT;
         }
     }
 
@@ -309,13 +312,13 @@ final class MoonlightPage {
         String hint;
         int hintColor;
         String badge = null;
-        if (on && st == MoonlightStream.State.STREAMING) { hint = Texts.get(R.string.page_connected); hintColor = Theme.GREEN; badge = "●"; }
-        else if (on && st == MoonlightStream.State.CONNECTING) { hint = Texts.get(R.string.page_card_connecting); hintColor = Theme.YELLOW; }
-        else if (on) { hint = st == MoonlightStream.State.IDLE ? Texts.get(R.string.page_card_connect) : Texts.get(R.string.page_card_selected); hintColor = Theme.GREEN; }
-        else { hint = Texts.get(R.string.page_card_select); hintColor = Theme.SUBTEXT0; }
+        if (on && st == MoonlightStream.State.STREAMING) { hint = Texts.get(R.string.page_connected); hintColor = TileGrid.ON; badge = "●"; }
+        else if (on && st == MoonlightStream.State.CONNECTING) { hint = Texts.get(R.string.page_card_connecting); hintColor = TileGrid.CAUTION; }
+        else if (on) { hint = st == MoonlightStream.State.IDLE ? Texts.get(R.string.page_card_connect) : Texts.get(R.string.page_card_selected); hintColor = TileGrid.ON; }
+        else { hint = Texts.get(R.string.page_card_select); hintColor = TileGrid.NOTE; }
         // 고른 PC 를 누르면 연결 (공식 앱의 PC 누르기 = 시작). 이미 붙었거나 붙는 중이면 아무 일 없음 (끊기는 위 단추)
         Runnable tap = !on ? () -> s.select(p) : st == MoonlightStream.State.IDLE ? this::showOnMonitor : () -> { };
-        return card(I_PC, on ? Theme.GREEN : Theme.BLUE, badge, p.name, hint, hintColor, endpoint(p), on, tap);
+        return card(I_PC, on ? TileGrid.ON : TileGrid.ACCENT, badge, p.name, hint, hintColor, endpoint(p), on, tap);
     }
 
     /** 카드에 보일 주소: 다른 주소를 더해 두었으면(#285, `moon "address add …"`) 붙을 때 두드리는 차례로 모두 */
@@ -329,7 +332,7 @@ final class MoonlightPage {
     private View card(String icon, int iconColor, String badge, String name, String hint, int hintColor, String detail,
                       boolean on, Runnable tap) {
         FrameLayout card = new FrameLayout(act);
-        card.setBackground(ripple(round(Theme.BASE, on ? Theme.GREEN : 0)));
+        card.setBackground(ripple(round(TileGrid.TILE, on ? TileGrid.ON : 0)));
         card.setFocusable(false);
         card.setOnClickListener(v -> { tap.run(); act.recapture(); });
 
@@ -343,23 +346,23 @@ final class MoonlightPage {
         ic.setGravity(Gravity.CENTER);
         art.addView(ic, new FrameLayout.LayoutParams(dp(84), dp(68), Gravity.CENTER));
         if (badge != null) {
-            TextView b = text(badge, T_SMALL, Theme.GREEN, false);
+            TextView b = text(badge, T_SMALL, TileGrid.ON, false);
             b.setTypeface(act.iconTypeface());
             b.setGravity(Gravity.CENTER);
             GradientDrawable dot = new GradientDrawable();
             dot.setShape(GradientDrawable.OVAL);
-            dot.setColor(Theme.CRUST);
+            dot.setColor(DeckColors.ink(TileGrid.ON));
             b.setBackground(dot);
             art.addView(b, new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.BOTTOM | Gravity.END));
         }
         col.addView(art, new LinearLayout.LayoutParams(dp(84), dp(72)));
-        TextView n = text(name, T_NAME, Theme.TEXT, true);
+        TextView n = text(name, T_NAME, TileGrid.TEXT, true);
         n.setGravity(Gravity.CENTER);
         col.addView(n, wide(dp(6)));
         TextView h = text(hint, T_SMALL, hintColor, true);
         h.setGravity(Gravity.CENTER);
         col.addView(h, wide(dp(2)));
-        TextView d = text(detail, T_SMALL, Theme.SUBTEXT0, false);
+        TextView d = text(detail, T_SMALL, TileGrid.NOTE, false);
         d.setGravity(Gravity.CENTER);
         col.addView(d, wide(dp(2)));
         card.addView(col, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
@@ -386,16 +389,16 @@ final class MoonlightPage {
 
     /**
      * 큰 단추 (높이 52dp, 18sp). PRIMARY = 초록 바탕에 어두운 글씨, NORMAL = 밝은 글씨.
-     * 바탕은 카드(BASE)보다 한 단 밝은 SURFACE0: 그 위 TEXT 의 대비가 4.5:1 을 넉넉히 넘는다 (SURFACE1 은 4.3 남짓)
+     * 바탕은 카드보다 한 단 밝은 색 (처음 색은 SURFACE0: 그 위 글의 대비가 4.5:1 을 넉넉히 넘는다. SURFACE1 은 4.3 남짓)
      */
     private TextView button(String label, Style style, Runnable r) {
-        int fg = style == Style.PRIMARY ? Theme.CRUST : Theme.TEXT;
+        int fg = style == Style.PRIMARY ? DeckColors.ink(TileGrid.ON) : TileGrid.TEXT;
         TextView b = para(label, T_BODY, fg);   // 글자를 크게 쓰는 폰에서 줄보다 넓으면 자르지 않고 두 줄로
-        b.setTypeface(Typeface.DEFAULT_BOLD);
+        Fonts.deck(b, true);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(dp(52));
         b.setPadding(dp(20), 0, dp(20), 0);
-        b.setBackground(ripple(style == Style.PRIMARY ? round(Theme.GREEN, 0) : round(Theme.SURFACE0, 0)));
+        b.setBackground(ripple(style == Style.PRIMARY ? round(TileGrid.ON, 0) : round(TileGrid.BUTTON, 0)));
         b.setFocusable(false);
         b.setOnClickListener(v -> { r.run(); act.recapture(); });
         return b;
@@ -405,10 +408,10 @@ final class MoonlightPage {
     private TextView toggle(String icon, String name, boolean on, Runnable r) {
         TextView b = button(name, Style.NORMAL, r);
         SpannableString s = new SpannableString(icon + "  " + name);
-        s.setSpan(new IconSpan(act.iconTypeface(), on ? Theme.GREEN : Theme.SUBTEXT0), 0, icon.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new IconSpan(act.iconTypeface(), on ? TileGrid.ON : TileGrid.NOTE), 0, icon.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         b.setText(s);
         b.setContentDescription(name + ", " + PhoneDeckTiles.captured(on));
-        b.setBackground(ripple(round(Theme.SURFACE0, on ? Theme.GREEN : 0)));
+        b.setBackground(ripple(round(TileGrid.BUTTON, on ? TileGrid.ON : 0)));
         return b;
     }
 
@@ -416,9 +419,9 @@ final class MoonlightPage {
     private View section(String title, String aside) {
         LinearLayout r = new LinearLayout(act);
         r.setGravity(Gravity.BOTTOM);
-        r.addView(text(title, T_BODY, Theme.TEXT, true));
+        r.addView(text(title, T_BODY, TileGrid.TEXT, true));
         if (aside != null) {
-            TextView a = text(aside, T_SMALL, Theme.SUBTEXT0, false);
+            TextView a = text(aside, T_SMALL, TileGrid.NOTE, false);
             a.setGravity(Gravity.END);
             r.addView(a, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         }

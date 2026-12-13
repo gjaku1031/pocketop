@@ -18,7 +18,6 @@ import android.widget.TextView;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
-import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 /**
  * 모니터 모달 (#19, ADR-0038): 기다리는 요청을 모니터 가운데에 하나씩, 답이 필요 없는 잠깐 알림을 구석에 띄운다.
@@ -205,7 +204,7 @@ public final class MonitorModal {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(px(36), px(28), px(36), px(28));
         // 뒤의 화면을 어둡게 덮지 않는다 (화면 전체를 한 겹 더 섞게 된다). 테두리로 가른다
-        card.setBackground(round(TileGrid.TILE, Theme.OVERLAY0));
+        card.setBackground(round(Theme.BASE, Theme.OVERLAY0));
         countView = text("", 20, Theme.SUBTEXT0, false);
         card.addView(countView);
         showCount(c.count());
@@ -260,7 +259,7 @@ public final class MonitorModal {
         if (show) {
             corner.setText(cornerText);
             corner.setTextColor(cornerWarn ? Theme.YELLOW : Theme.TEXT);
-            corner.setBackground(round(TileGrid.TILE, cornerWarn ? Theme.YELLOW : Theme.OVERLAY0));
+            corner.setBackground(round(Theme.BASE, cornerWarn ? Theme.YELLOW : Theme.OVERLAY0));
         }
         corner.setVisibility(show ? View.VISIBLE : View.GONE);
     }

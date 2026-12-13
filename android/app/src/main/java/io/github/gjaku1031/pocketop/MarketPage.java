@@ -18,7 +18,6 @@ import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.notice.DeckRequest;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
-import io.github.gjaku1031.pocketop.ui.Theme;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 import java.util.HashSet;
@@ -193,7 +192,7 @@ final class MarketPage {
         texts.addView(text(i.name, 16, grey ? TileGrid.SUB : TileGrid.TEXT, true));
         if (!i.summary.isEmpty()) texts.addView(text(i.summary, 13, TileGrid.SUB, false));
         if (!i.author.isEmpty()) texts.addView(text(Texts.get(R.string.market_author, i.author), 12, TileGrid.SUB, false));
-        if (!i.official) texts.addView(text(Texts.get(R.string.market_mark_unchecked), 12, Theme.RED, true));
+        if (!i.official) texts.addView(text(Texts.get(R.string.market_mark_unchecked), 12, TileGrid.BAD, true));
         String mark = MarketWords.mark(i);
         if (mark != null) texts.addView(text(mark, 13, color(i.mark), true));
         if (i.why != null && i.mark != Market.Mark.GONE) texts.addView(text(i.why, 12, TileGrid.WARN, false));
@@ -204,7 +203,7 @@ final class MarketPage {
 
     private static int color(Market.Mark m) {
         return switch (m) {
-            case GONE, BROKEN -> Theme.RED;
+            case GONE, BROKEN -> TileGrid.BAD;
             case RESTING -> TileGrid.SUB;
             case UPDATE -> TileGrid.ACCENT;
             default -> TileGrid.ON;
@@ -231,14 +230,14 @@ final class MarketPage {
         Market.Item i = d.item();
         add(i.name, 20, TileGrid.TEXT, true);
         if (!i.summary.isEmpty()) add(i.summary, 15, TileGrid.TEXT, false);
-        if (d.warning() != null) add(d.warning(), 14, Theme.RED, true);
+        if (d.warning() != null) add(d.warning(), 14, TileGrid.BAD, true);
         if (i.why != null && i.mark != Market.Mark.GONE) add(i.why, 14, TileGrid.WARN, true);
         if (!d.choices().isEmpty()) {
             add(Texts.get(R.string.market_optional), 14, TileGrid.SUB, true);
             for (Market.Choice o : d.choices()) toggle(o.name(), !dropped.contains(o.id()), () -> { if (!dropped.remove(o.id())) dropped.add(o.id()); });
         }
         LinearLayout acts = new LinearLayout(c);
-        for (Market.Act a : i.acts) acts.addView(act(MarketWords.act(a), a == Market.Act.REMOVE ? Theme.RED : TileGrid.ON, () -> press(a, d)), side(acts.getChildCount() > 0));
+        for (Market.Act a : i.acts) acts.addView(act(MarketWords.act(a), a == Market.Act.REMOVE ? TileGrid.BAD : TileGrid.ON, () -> press(a, d)), side(acts.getChildCount() > 0));
         detail.addView(acts, SettingsView.gap(c));
         List<SettingsPage.Row> rows = i.installed == null ? List.of() : SettingsExtensions.of(i.id, settings);
         if (!rows.isEmpty()) {
@@ -251,7 +250,7 @@ final class MarketPage {
         if (d.groups().isEmpty()) return;
         add(Texts.get(R.string.market_declared), 13, TileGrid.SUB, false);
         for (DeckRequest.Group g : d.groups()) {
-            add(g.title(), 14, g.loud() ? Theme.RED : TileGrid.TEXT, true);
+            add(g.title(), 14, g.loud() ? TileGrid.BAD : TileGrid.TEXT, true);
             for (String l : g.lines()) add(l, 13, TileGrid.SUB, false);
         }
     }
@@ -271,7 +270,7 @@ final class MarketPage {
         if (q.data()) toggle(Texts.get(R.string.market_remove_purge), purge, () -> purge = !purge);
         if (q.changed()) toggle(Texts.get(R.string.market_remove_keep), keep, () -> keep = !keep);
         LinearLayout acts = new LinearLayout(c);
-        acts.addView(act(Texts.get(q.then() == null ? R.string.market_remove : R.string.market_swap), Theme.RED, () -> desk.remove(q, purge, keep)), side(false));
+        acts.addView(act(Texts.get(q.then() == null ? R.string.market_remove : R.string.market_swap), TileGrid.BAD, () -> desk.remove(q, purge, keep)), side(false));
         acts.addView(button(Texts.get(R.string.market_cancel), TileGrid.TEXT, TileGrid.TILE, desk::dismiss), side(true));
         detail.addView(acts, SettingsView.gap(c));
     }

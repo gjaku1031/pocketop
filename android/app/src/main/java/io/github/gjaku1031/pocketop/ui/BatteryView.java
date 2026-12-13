@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
-import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.View;
 
@@ -34,9 +33,9 @@ public final class BatteryView extends View {
         outline.setStyle(Paint.Style.STROKE);
         outline.setStrokeWidth(1.5f * sp);
         outline.setColor(TileGrid.SUB);
-        fill.setColor(Theme.SURFACE1);
+        fill.setColor(TileGrid.PRESSED);
         number.setTextSize(12 * sp);
-        number.setTypeface(Typeface.DEFAULT_BOLD);
+        number.setTypeface(Fonts.deck(true));
         number.setTextAlign(Paint.Align.CENTER);
         number.setFontFeatureSettings("tnum");
         glyph.setTypeface(Fonts.icons(FontChoice.ICON_ASSET));   // 늘 내장 Nerd (#462)
@@ -68,7 +67,7 @@ public final class BatteryView extends View {
         float cy = getPaddingTop() + (getHeight() - getPaddingTop() - getPaddingBottom()) / 2f;
         float x = getPaddingLeft();
         if (badge.glyph() != BatteryBadge.Glyph.NONE) {
-            glyph.setColor(badge.glyph().alarm() ? Theme.RED : TileGrid.SUB);
+            glyph.setColor(badge.glyph().alarm() ? TileGrid.BAD : TileGrid.SUB);
             c.drawText(badge.glyph().text, x, cy - (glyph.ascent() + glyph.descent()) / 2, glyph);
             x += glyphW();
         }
@@ -83,7 +82,7 @@ public final class BatteryView extends View {
         outline.setStyle(Paint.Style.FILL);
         c.drawRoundRect(x + bodyW, cy - nubH / 2, x + bodyW + nubW, cy + nubH / 2, nubW / 2, nubW / 2, outline);
         outline.setStyle(Paint.Style.STROKE);
-        number.setColor(badge.low() ? Theme.RED : TileGrid.TEXT);
+        number.setColor(badge.low() ? TileGrid.BAD : TileGrid.TEXT);
         c.drawText(badge.number(), body.centerX(), cy - (number.ascent() + number.descent()) / 2, number);
     }
 }

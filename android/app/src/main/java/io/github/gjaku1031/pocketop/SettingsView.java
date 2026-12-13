@@ -14,6 +14,7 @@ import io.github.gjaku1031.pocketop.SettingsPage.Group;
 import io.github.gjaku1031.pocketop.SettingsPage.Kind;
 import io.github.gjaku1031.pocketop.SettingsPage.Row;
 import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.ui.Fonts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 import java.util.ArrayList;
@@ -176,7 +177,7 @@ final class SettingsView {
                 // 칸을 그리지 않는다: 설정 항목처럼 보이면 누르려 한다
                 label.setTextSize(14);
                 label.setTextColor(TileGrid.SUB);
-                label.setTypeface(Typeface.DEFAULT);
+                label.setTypeface(Fonts.deck(false));
                 root.setPadding(dp(c, 14), dp(c, 4), dp(c, 14), dp(c, 4));
             } else if (r.kind() == Kind.STEP || r.kind() == Kind.INFO || r.kind() == Kind.PROBLEM) plain(c, root);
             else press(c, root, TileGrid.TILE, () -> listener.press(row));
@@ -250,7 +251,7 @@ final class SettingsView {
         t.setText(s);
         t.setTextSize(sp);
         t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        io.github.gjaku1031.pocketop.ui.Fonts.deck(t, bold);
         return t;
     }
 

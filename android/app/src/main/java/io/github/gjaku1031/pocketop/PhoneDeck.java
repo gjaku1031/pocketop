@@ -130,6 +130,7 @@ class PhoneDeck implements TileGrid.Listener {
         LinearLayout head = new LinearLayout(act);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(28, 18, 28, 6);
+        head.setBackgroundColor(TileGrid.BAR);
         back = label("‹", 26, TileGrid.TEXT, true);
         back.setPadding(4, 0, 24, 0);
         back.setOnClickListener(v -> back());
@@ -340,7 +341,7 @@ class PhoneDeck implements TileGrid.Listener {
         t.setTextColor(color);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        io.github.gjaku1031.pocketop.ui.Fonts.deck(t, bold);
         return t;
     }
 
@@ -459,7 +460,7 @@ class PhoneDeck implements TileGrid.Listener {
             int color;
             if (p.tone != null) {
                 color = p.tone == io.github.gjaku1031.pocketop.media.MediaInUse.Tone.LIVE ? TileGrid.ON
-                        : p.tone == io.github.gjaku1031.pocketop.media.MediaInUse.Tone.BLOCKED ? io.github.gjaku1031.pocketop.ui.Theme.YELLOW : TileGrid.TEXT;
+                        : p.tone == io.github.gjaku1031.pocketop.media.MediaInUse.Tone.BLOCKED ? TileGrid.CAUTION : TileGrid.TEXT;
                 b.setSpan(new android.text.style.TypefaceSpan(iconFace), at, b.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             } else {
                 color = p.shade == PhoneHeadline.Shade.ORANGE ? TileGrid.WARN : TileGrid.SUB;

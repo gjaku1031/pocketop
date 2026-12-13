@@ -3,7 +3,6 @@ package io.github.gjaku1031.pocketop.ui;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.View;
 
@@ -22,9 +21,8 @@ import java.util.List;
  * (폰 화면 그리기가 모니터 박자를 다투지 않게, #283 정한 것). 높이는 줄 수로만 정해진다.
  */
 public final class UsageView extends View {
-    private static final int TRACK = TileGrid.TILE,
-            /** 막대 채움: 글이 읽히게 반쯤 비친다 */
-            PHONE = (Theme.BLUE & 0x00FFFFFF) | 0x73000000, DECK = (Theme.MAUVE & 0x00FFFFFF) | 0xB3000000;
+    /** 막대 채움: 글이 읽히게 반쯤 비친다 */
+    private final int phone = (TileGrid.ACCENT & 0x00FFFFFF) | 0x73000000, deck = (TileGrid.SPECIAL & 0x00FFFFFF) | 0xB3000000;
 
     private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG), value = new Paint(Paint.ANTI_ALIAS_FLAG),
             note = new Paint(Paint.ANTI_ALIAS_FLAG), bar = new Paint(Paint.ANTI_ALIAS_FLAG),
@@ -38,15 +36,16 @@ public final class UsageView extends View {
         float sp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1, getResources().getDisplayMetrics());
         label.setTextSize(13 * sp);
         label.setColor(TileGrid.SUB);
-        label.setTypeface(Typeface.DEFAULT_BOLD);
+        label.setTypeface(Fonts.deck(true));
         value.setTextSize(14 * sp);
-        value.setTypeface(Typeface.DEFAULT_BOLD);
+        value.setTypeface(Fonts.deck(true));
         note.setTextSize(13 * sp);
+        note.setTypeface(Fonts.deck(false));
         meterLabel.setTextSize(12 * sp);
-        meterLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        meterLabel.setTypeface(Fonts.deck(true));
         meterLabel.setColor(TileGrid.TEXT);
         meterText.setTextSize(14 * sp);
-        meterText.setTypeface(Typeface.DEFAULT_BOLD);
+        meterText.setTypeface(Fonts.deck(true));
         meterText.setTextAlign(Paint.Align.RIGHT);
         // 숫자 폭을 고르게: 2초마다 바뀌어도 글이 옆으로 흔들리지 않게
         for (Paint p : new Paint[]{value, note, meterText}) p.setFontFeatureSettings("tnum");
@@ -107,18 +106,18 @@ public final class UsageView extends View {
     /** 막대 하나: 바탕 홈, 전체(파랑), 그 위 몫(연보라). 안에 이름(왼쪽)과 숫자(오른쪽) */
     private void drawMeter(Canvas c, Bar m, float l, float top, float w) {
         float r = l + w, bottom = top + meterH, rad = meterH * 0.28f;
-        bar.setColor(TRACK);
+        bar.setColor(TileGrid.TILE);
         c.drawRoundRect(l, top, r, bottom, rad, rad, bar);
         c.save();
         c.clipRect(l, top, r, bottom);
         if (!Float.isNaN(m.total()) && m.total() > 0) {
-            bar.setColor(PHONE);
+            bar.setColor(phone);
             c.drawRoundRect(l, top, l + Math.max(rad * 2, w * m.total()), bottom, rad, rad, bar);
         }
         if (!Float.isNaN(m.part()) && m.part() > 0) {
             // 둘 다 알면 Deck 몫이 폰 전체를 넘지 않게 그린다: GPU 는 두 값의 창이 달라(KGSL 1초, gpuwork 2초) 잠깐 넘을 수 있다 (글은 그대로)
             float p = Float.isNaN(m.total()) ? m.part() : Math.min(m.part(), m.total());
-            bar.setColor(DECK);
+            bar.setColor(deck);
             c.drawRoundRect(l, top, l + Math.max(rad * 2, w * p), bottom, rad, rad, bar);
         }
         float cy = top + meterH / 2;
@@ -134,8 +133,8 @@ public final class UsageView extends View {
     public static int color(Tone t) {
         switch (t) {
             case OK: return TileGrid.ON;
-            case WARN: return Theme.YELLOW;
-            case BAD: return Theme.RED;
+            case WARN: return TileGrid.CAUTION;
+            case BAD: return TileGrid.BAD;
             case MUTED: return TileGrid.SUB;
             default: return TileGrid.TEXT;
         }

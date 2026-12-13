@@ -2,7 +2,6 @@ package io.github.gjaku1031.pocketop.ui;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -16,15 +15,41 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /** 스트림덱 같은 정사각형 아이콘 타일 격자. 타일 크기는 화면에 맞춰 가장 크게. */
 public class TileGrid extends View {
-    public static final int BG = Color.rgb(17, 17, 27), TILE = Color.rgb(30, 30, 46), PRESSED = Color.rgb(69, 71, 90),
-            TEXT = Color.rgb(205, 214, 244), SUB = Color.rgb(127, 132, 156), ON = Color.rgb(166, 227, 161),
+    /**
+     * 폰 덱의 지금 색 ({@link DeckColors}). 테마가 바꾸므로 (#43) 다른 static final 에 베껴 두지 않는다. 바뀌면 폰 덱을 새로 세운다.
+     * 폰 덱 밖의 화면(허용 확인창, 모달, 모니터)은 {@link Palette} 를 쓴다. BAR 와 BORDER 는 0 이면 칠하지 않는다
+     */
+    public static int BG, BAR, BORDER, TILE, PRESSED, BUTTON, TEXT, SUB, NOTE, ON,
             /** 사용자가 할 일이 있음 (주황): 폰 머리줄의 알릴 것 */
-            WARN = Color.rgb(250, 179, 135),
+            WARN, CAUTION, BAD, SPECIAL,
             /** 타일 아이콘 기본 색 */
-            ACCENT = Color.rgb(137, 180, 250);
+            ACCENT, LINK;
+
+    static { wear(DeckColors.of(Map.of(), Palette.CRUST)); }
+
+    /** 이 색으로 그린다. 메인 스레드에서, 폰 덱을 세우기 전에 */
+    public static void wear(DeckColors c) {
+        BG = c.get(DeckColors.Shade.BACKGROUND);
+        BAR = c.get(DeckColors.Shade.BAR);
+        BORDER = c.get(DeckColors.Shade.BORDER);
+        TILE = c.get(DeckColors.Shade.CARD);
+        PRESSED = c.get(DeckColors.Shade.SELECTED);
+        BUTTON = c.get(DeckColors.Shade.BUTTON);
+        TEXT = c.get(DeckColors.Shade.TEXT);
+        SUB = c.get(DeckColors.Shade.SUBTEXT);
+        NOTE = c.get(DeckColors.Shade.NOTE);
+        ON = c.get(DeckColors.Shade.OK);
+        WARN = c.get(DeckColors.Shade.WARN);
+        CAUTION = c.get(DeckColors.Shade.CAUTION);
+        BAD = c.get(DeckColors.Shade.BAD);
+        SPECIAL = c.get(DeckColors.Shade.SPECIAL);
+        ACCENT = c.get(DeckColors.Shade.ACCENT);
+        LINK = c.get(DeckColors.Shade.LINK);
+    }
 
     public static class Tile {
         public final String id, icon, label;
@@ -91,7 +116,7 @@ public class TileGrid extends View {
         super(c);
         icon.setTypeface(iconFace);
         icon.setTextAlign(Paint.Align.CENTER);
-        label.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        label.setTypeface(Fonts.deck(true));
         label.setTextAlign(Paint.Align.CENTER);
         stroke.setStyle(Paint.Style.STROKE);
     }
@@ -196,8 +221,8 @@ public class TileGrid extends View {
         float s = r.width(), rad = s * 0.16f;
         fill.setColor(back);
         c.drawRoundRect(r, rad, rad, fill);
-        if (t.on || t.alert) {
-            stroke.setColor(t.alert ? WARN : ON);
+        if (t.on || t.alert || BORDER != 0) {
+            stroke.setColor(t.alert ? WARN : t.on ? ON : BORDER);
             stroke.setStrokeWidth(Math.max(3, s * 0.025f));
             c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, rad, rad, stroke);
         }
@@ -242,7 +267,7 @@ public class TileGrid extends View {
         float w = Math.max(half, label.measureText(t.badge) / 2f + half * 0.5f), x = r.right - s * 0.07f - w, y = r.top + s * 0.07f + half;
         fill.setColor(t.alert ? WARN : ACCENT);
         c.drawRoundRect(x - w, y - half, x + w, y + half, half, half, fill);
-        label.setColor(BG);
+        label.setColor(DeckColors.ink(t.alert ? WARN : ACCENT));
         c.drawText(t.badge, x, y - (label.ascent() + label.descent()) / 2f, label);
     }
 

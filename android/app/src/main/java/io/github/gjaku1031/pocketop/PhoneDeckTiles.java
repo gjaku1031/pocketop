@@ -145,7 +145,7 @@ final class PhoneDeckTiles {
         if (s.moonLabel != null) { t = new TileGrid.Tile(DeckSettings.STREAMING_TILE, I_MOON, Texts.get(R.string.home_moonlight)); t.sub = s.moonLabel; t.on = s.app == MonitorApp.MOONLIGHT; hs.add(t); }   // 누르면 모니터에 띄우고 폰은 문라이트 페이지 (#229)
         // 종료 타일 (#496 사용자 12-09). 데스크탑 페이지의 '데스크탑 끄기'(같은 아이콘)와
         // 빨간색으로 가른다. 누르면 확인 없이 Deck 을 통째로 끈다 (DeckQuit). 우분투가 없어도 끌 수 있다
-        t = new TileGrid.Tile("deckquit", I_POWER, Texts.get(R.string.home_quit)); t.color = io.github.gjaku1031.pocketop.ui.Theme.RED; hs.add(t);
+        t = new TileGrid.Tile("deckquit", I_POWER, Texts.get(R.string.home_quit)); t.color = TileGrid.BAD; hs.add(t);
         // 알림 타일 (#16, 결정 41): 안 읽은 수 배지, 답을 기다리는 요청이 있으면 강조색
         t = new TileGrid.Tile("notices", I_BELL, Texts.get(R.string.home_notices)); t.sub = s.notices.tileSub(); t.badge = s.notices.badge(); t.alert = s.notices.waiting() > 0; hs.add(t);
         t = new TileGrid.Tile("market", I_MARKET, Texts.get(R.string.home_market)); t.sub = MarketWords.tileSub(s.market); t.alert = MarketWords.alert(s.market); hs.add(t);   // #38, 결정 9

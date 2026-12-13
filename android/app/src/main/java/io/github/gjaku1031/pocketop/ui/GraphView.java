@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.View;
 
@@ -28,12 +27,12 @@ public final class GraphView extends View {
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeWidth(2 * sp);
         line.setStrokeJoin(Paint.Join.ROUND);
-        line.setColor(Theme.BLUE);
+        line.setColor(TileGrid.ACCENT);
         label.setTextSize(12 * sp);
-        label.setTypeface(Typeface.DEFAULT_BOLD);
+        label.setTypeface(Fonts.deck(true));
         label.setColor(TileGrid.SUB);
         text.setTextSize(14 * sp);
-        text.setTypeface(Typeface.DEFAULT_BOLD);
+        text.setTypeface(Fonts.deck(true));
         text.setTextAlign(Paint.Align.RIGHT);
         text.setFontFeatureSettings("tnum");
         boxH = 56 * sp;

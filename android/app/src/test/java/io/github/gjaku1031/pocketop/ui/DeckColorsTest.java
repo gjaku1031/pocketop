@@ -1,0 +1,94 @@
+package io.github.gjaku1031.pocketop.ui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.gjaku1031.pocketop.ui.DeckColors.Shade;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+
+class DeckColorsTest {
+    private static final int WHITE = 0xFFFFFFFF, INK = 0xFF1D1D1F, LIGHT = 0xFFECECEC;
+
+    @Test void 테마가_없으면_어느_배경색에서도_처음_색_그대로다() {
+        for (String name : List.of("navy", "black", "graphite", "forest", "plum")) {
+            DeckColors c = DeckColors.of(Map.of(), Palette.deck(name));
+            for (Shade s : Shade.values()) if (s != Shade.BACKGROUND) assertEquals(s.plain, c.get(s), name + " " + s);
+            assertEquals(Palette.deck(name), c.get(Shade.BACKGROUND));
+        }
+    }
+
+    @Test void 적은_색은_그대로_쓰고_나머지는_처음_색이다() {
+        DeckColors c = DeckColors.of(Map.of("card", 0xFF202020, "accent", 0xFFFF0000), Palette.CRUST);
+        assertEquals(0xFF202020, c.get(Shade.CARD));
+        assertEquals(0xFFFF0000, c.get(Shade.ACCENT));
+        assertEquals(Palette.TEXT, c.get(Shade.TEXT));
+        assertEquals(Palette.GREEN, c.get(Shade.OK));
+    }
+
+    /** 규격의 예제 테마 'deck-only' 가 이렇다 */
+    @Test void 밝은_바탕과_어두운_글만_적으면_타일도_밝아진다() {
+        DeckColors c = DeckColors.of(Map.of("text", INK), LIGHT);
+        assertEquals(INK, c.get(Shade.TEXT));
+        assertTrue(DeckColors.contrast(INK, c.get(Shade.CARD)) >= DeckColors.READABLE);
+        assertNotEquals(LIGHT, c.get(Shade.CARD));
+        assertNotEquals(c.get(Shade.CARD), c.get(Shade.SELECTED));
+        assertTrue(DeckColors.contrast(c.get(Shade.OK), c.get(Shade.CARD)) >= DeckColors.VISIBLE, "켜짐 표시가 보인다");
+    }
+
+    @Test void 밝은_테마_위에_사람이_검은_바탕을_고르면_글이_밝아진다() {
+        DeckColors c = DeckColors.of(Map.of("text", INK, "card", WHITE), 0xFF000000);
+        assertEquals(WHITE, c.get(Shade.TEXT));
+        assertTrue(DeckColors.contrast(WHITE, c.get(Shade.CARD)) >= DeckColors.READABLE);
+    }
+
+    @Test void 글이_안_보이는_머리줄은_칠하지_않는다() {
+        assertEquals(0, DeckColors.of(Map.of("text", INK, "bar", 0xFF000000), LIGHT).get(Shade.BAR));
+        assertEquals(WHITE, DeckColors.of(Map.of("text", INK, "bar", WHITE), LIGHT).get(Shade.BAR));
+    }
+
+    @Test void 어떤_색을_적어도_글은_읽힌다() {
+        Random r = new Random(43);
+        String[] names = {"text", "card", "selected", "bar", "accent", "subtext"};
+        for (int n = 0; n < 20000; n++) {
+            Map<String, Integer> m = new HashMap<>();
+            for (String name : names) if (r.nextBoolean()) m.put(name, 0xFF000000 | r.nextInt(1 << 24));
+            int bg = 0xFF000000 | r.nextInt(1 << 24);
+            DeckColors c = DeckColors.of(m, bg);
+            assertTrue(DeckColors.contrast(c.get(Shade.TEXT), bg) >= DeckColors.READABLE_ON_BACKGROUND, () -> m + " " + Palette.hex(bg));
+            for (Shade s : List.of(Shade.CARD, Shade.SELECTED, Shade.BUTTON))
+                assertTrue(DeckColors.contrast(c.get(Shade.TEXT), c.get(s)) >= DeckColors.READABLE, () -> s + " " + m + " " + Palette.hex(bg));
+        }
+    }
+
+    @Test void 경고의_색은_테마가_숨길_수_없다() {
+        for (String name : List.of("warn", "bad")) {
+            DeckColors c = DeckColors.of(Map.of("text", INK, "card", WHITE, name, WHITE), LIGHT);
+            for (Shade s : Shade.values()) if (s.word.equals(name)) {
+                assertTrue(DeckColors.contrast(c.get(s), c.get(Shade.CARD)) >= DeckColors.VISIBLE, s.name());
+                assertTrue(DeckColors.contrast(c.get(s), LIGHT) >= DeckColors.VISIBLE, s.name());
+            }
+        }
+    }
+
+    @Test void 처음_강조색_위의_글은_지금처럼_어둡다() {
+        DeckColors c = DeckColors.of(Map.of(), Palette.CRUST);
+        for (Shade s : List.of(Shade.ACCENT, Shade.WARN, Shade.OK)) assertEquals(Palette.CRUST, DeckColors.ink(c.get(s)), s.name());
+        assertEquals(WHITE, DeckColors.ink(0xFF0040A0));
+    }
+
+    @Test void 저장한_글을_다시_읽는다() {
+        Map<String, Integer> m = DeckColors.read("card=#ffffff text=#1D1D1f 이상한것 bad=red");
+        assertEquals(Map.of("card", WHITE, "text", INK), m);
+        assertEquals(m, DeckColors.read(DeckColors.write(m)));
+        assertEquals(Map.of(), DeckColors.read(""));
+        assertNull(DeckColors.parse("#fff"));
+    }
+}

@@ -95,6 +95,21 @@ public final class Fonts {
         return f.canRead() ? withFallback(new Font.Builder(f), f.getPath()) : null;
     }
 
+    /** 폰 덱의 글꼴 이름 (#43, 규격 3.7) */
+    private static volatile String deck = "default";
+
+    /** 다음에 세우는 폰 덱부터 이 글꼴. 모르는 이름이면 처음 글꼴 */
+    public static void setDeck(String name) { deck = name; }
+
+    /** 폰 덱의 글꼴: "mono" 는 내장 고정폭, 그 밖은 폰의 글꼴 */
+    public static Typeface deck(boolean bold) {
+        if (deck.equals("mono")) return terminal(bold ? TermStyle.BOLD : TermStyle.REGULAR);
+        return bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT;
+    }
+
+    /** 폰 덱의 글 하나에 글꼴을. 처음 글꼴의 보통 글은 건드리지 않는다: 안드로이드 화면 테마가 준 글꼴 그대로 */
+    public static void deck(android.widget.TextView t, boolean bold) { if (bold || deck.equals("mono")) t.setTypeface(deck(bold)); }
+
     /** Pretendard 한 굵기. 못 읽으면 fallback (시스템 글꼴) */
     static Typeface ui(UiWeight weight, Typeface fallback) {
         if (!ready(UI_PREFIX + weight.file)) return fallback;
