@@ -95,5 +95,6 @@ class HomeEnglishTest {
         }
         noHangul(out);
         assertEquals("11.28 05:49 (Sat)", SideClock.format(1795812540000L));
+        assertEquals(java.util.List.of("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"), io.github.gjaku1031.pocketop.ui.TopBarLine.days(), "데스크탑 시계의 요일");
     }
 }

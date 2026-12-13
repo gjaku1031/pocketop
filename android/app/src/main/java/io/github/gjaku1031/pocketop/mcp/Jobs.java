@@ -49,6 +49,7 @@ public final class Jobs {
 
     private final File file;
     private final Consumer<Runnable> later;
+    private final Consumer<String> failed;
     private boolean running;
     /** 도는 일의 제목 (없으면 null) */
     private String runningTitle;
@@ -56,10 +57,12 @@ public final class Jobs {
     /**
      * @param dir files/mcp
      * @param later 일을 다른 스레드에서 {@link #DELAY_MS} 뒤에 돌리는 길
+     * @param failed 안 된 일을 사람에게 알린다 (무엇이 왜, 한 줄): 부른 쪽은 '예약했어요' 라는 답만 이미 받았다
      */
-    public Jobs(File dir, Consumer<Runnable> later) {
+    public Jobs(File dir, Consumer<Runnable> later, Consumer<String> failed) {
         this.file = new File(dir, "last-job.json");
         this.later = later;
+        this.failed = failed;
     }
 
     /**
@@ -107,7 +110,9 @@ public final class Jobs {
                 String result = work.run(job);
                 if (result != null) job.done(result);
             } catch (Exception e) {
-                write(title, "failed", FailureText.of(Commands.TAG, Texts.get(R.string.cmd_failed, title), e), null, null);
+                String text = FailureText.of(Commands.TAG, Texts.get(R.string.cmd_failed, title), e);
+                write(title, "failed", text, null, null);
+                failed.accept(text);
             } finally {
                 synchronized (Jobs.this) { running = false; runningTitle = null; }
             }

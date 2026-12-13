@@ -54,6 +54,22 @@ class GuestWorkTest {
         assertEquals(List.of("Chrome 설치", "null"), told);
     }
 
+    @Test void 안_된_까닭은_끝을_알릴_때_읽히고_다음_일이_시작되면_없어진다() throws Exception {
+        List<String> told = new ArrayList<>();
+        work.addObserver(() -> told.add(work.failed() == null ? "-" : work.failed().title() + ": " + work.failed().why()));
+        FakeBackupPort port = new FakeBackupPort();
+        BackupRunner failing = new BackupRunner(port, work);
+        try (BackupRunner.Run run = failing.tryStart(BackupRunner.Kind.EXPORT)) {
+            port.screen = false;   // 비밀번호를 받는 사이 화면이 없어졌다
+            assertThrows(ShownFailure.class, () -> run.export("12345678".toCharArray(), null, t -> { }));
+        }
+        assertEquals(2, told.size());
+        assertEquals("-", told.get(0));
+        assertTrue(told.get(1).startsWith("Pocketop 백업 내보내기: "), told.get(1));
+        assertTrue(install.start(GuestInstall.Job.REFRESH, true));
+        assertNull(work.failed());
+    }
+
     @Test void 도는_일의_기록은_그대로_읽히고_깨졌으면_없는_것이다() throws Exception {
         assertNull(JobRecord.read(files));
         for (boolean keep : new boolean[]{true, false}) {

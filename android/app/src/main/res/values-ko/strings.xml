@@ -232,7 +232,7 @@
     <string name="notice_wireless_title">무선 디버깅이 꺼져 있어요</string>
     <string name="notice_wireless_text">폰을 다시 켜면 꺼져요. 켜면 모니터를 고주사율과 기준 화면으로 쓸 수 있어요. 쓰지 않으려면 설정 > 연결과 권한에서 \'무선 디버깅 쓰기\' 를 꺼 주세요.</string>
     <string name="notice_wireless_yes">개발자 옵션 열기</string>
-    <string name="ask_text">Claude 가 \'%1$s\' 을(를) 하려고 해요.</string>
+    <string name="ask_text">Claude 가 이 일을 하려고 해요: %1$s</string>
     <string name="ask_waiting">폰의 Pocketop 에서 \'허용\' 을 기다려요: %1$s</string>
     <string name="ask_denied">%1$s: 폰에서 허용하지 않아 하지 않았어요 (거절했거나 %2$d분 안에 답이 없었어요)</string>
     <string name="ask_wait_allow">%1$s (폰에서 허용)</string>
@@ -263,7 +263,7 @@
     <!-- 명령 코어의 답과 진행 (mcp/Commands, Call, GuestPath). 폰 알림에도 나온다 -->
     <string name="cmd_missing">쓰는 법: %1$s — %2$s 이 없어요</string>
     <string name="cmd_stopped">%1$s: 그만뒀어요</string>
-    <string name="cmd_failed">%1$s 을(를) 하지 못했어요</string>
+    <string name="cmd_failed">%1$s 실패</string>
     <string name="cmd_integer">%1$s 은 정수여야 해요: %2$s</string>
     <string name="cmd_bool">%1$s 은 true 또는 false 여야 해요: %2$s</string>
     <string name="cmd_path_empty">경로가 비어 있어요</string>
@@ -279,7 +279,7 @@
     <string name="job_interrupted">끝나기 전에 Pocketop 이 다시 떴어요 (마지막 진행: %1$s)</string>
     <string name="job_busy">%1$s: 앞서 예약한 일이 아직 돌고 있어요 (%2$s)</string>
     <string name="job_soon">곧 시작해요</string>
-    <string name="job_accepted">%1$s 을(를) 예약했어요. 곧 시작해요 — 이 세션이 끊길 수 있어요. 결과는 deck_status 의 \'마지막 예약한 일\' 로 봐요</string>
+    <string name="job_accepted">예약했어요: %1$s. 곧 시작해요 — 이 세션이 끊길 수 있어요. 결과는 deck_status 의 \'마지막 예약한 일\' 로 봐요</string>
     <string name="job_done">끝</string>
     <string name="job_failed">실패</string>
     <string name="job_scheduled">예약됨</string>
@@ -288,7 +288,7 @@
     <!-- MCP 도구 목록과 서버의 답 (mcp/McpServer) -->
     <string name="mcp_expired">%1$s: 확인을 기다리던 부름이 이미 끝났어요 (시간이 넘었거나 Pocketop 이 다시 떴어요). 처음부터 다시 불러 주세요</string>
     <string name="mcp_tag_scheduled">[예약: 바로 답하고 조금 뒤에 실행돼요. 이 세션이 끊길 수 있어요. 결과는 deck_status 의 \'마지막 예약한 일\'.]</string>
-    <string name="mcp_internal">%1$s 을(를) 하지 못했어요: Pocketop 안의 오류예요 (앱 로그를 봐 주세요)</string>
+    <string name="mcp_internal">%1$s 실패: Pocketop 안의 오류예요 (앱 로그를 봐 주세요)</string>
 
     <!-- 우분투 명령의 설명과 답 (mcp/GuestCommands) -->
     <string name="ubuntu_status_title">우분투 상태</string>
@@ -297,7 +297,7 @@
     <string name="ubuntu_refresh_desc">게스트 우분투를 Pocketop 이 바라는 판으로 맞춘다 (deck-guest-setup 을 다시 돌린다: 필수 패키지·로캘). 몇 분 걸린다. 쓰던 파일·홈은 그대로다. 게스트 판이 Pocketop 이 바라는 판보다 낮을 때(ubuntu_status) 쓴다.</string>
     <string name="ubuntu_desktop_title">우분투 데스크탑 설치</string>
     <string name="ubuntu_desktop_desc">우분투 데스크탑(KDE Plasma, 2단계)을 받아 깐다. 약 1.2 GB 를 받고(한국어 번역 포함, 깔면 약 3.6 GB 더 쓴다) 빠른 망에서 3분쯤 걸린다. 끊긴 설치는 이어서 한다.</string>
-    <string name="ubuntu_replace_title">우분투 교체</string>
+    <string name="ubuntu_replace_title">우분투 다시 설치</string>
     <string name="ubuntu_replace_desc">게스트 우분투를 공식 base 에서 새로 깐다 (1단계 다시, 약 100 MB 받음). keep_home=true 면 /home/ubuntu(파일·ssh 키·Claude 설정)는 새 우분투로 옮기고 깔아 둔 패키지·데스크탑은 사라진다. keep_home=false 는 초기화: 홈까지 전부 지운다. 게스트 프로그램이 모두 멈추므로 이 세션도 끝난다. 데스크탑은 그 뒤 ubuntu_desktop_install 로 다시 깐다.</string>
     <string name="ubuntu_replace_arg">true = 홈을 지킨다 (다시 설치), false = 전부 지운다 (초기화)</string>
     <string name="ubuntu_reinstall">우분투 다시 설치 (홈 유지)</string>
@@ -961,7 +961,7 @@
     <string name="settings_off">끔</string>
     <string name="settings_less">줄이기</string>
     <string name="settings_more">늘리기</string>
-    <string name="ask_text_hand">\'%1$s\' 을(를) 하려면 허용해 주세요.</string>
+    <string name="ask_text_hand">이 일을 하려면 허용해 주세요: %1$s</string>
     <string name="developer_on_title">개발자 옵션 켜기</string>
     <string name="developer_on_desc">고치고 시험할 때 쓰는 기능을 연다. 켜 둔 동안 adb 로 붙은 컴퓨터와 폰의 다른 앱이 Pocketop 에 명령을 보낼 수 있다. 설정 화면의 \'개발자 옵션\' 과 같다.</string>
     <string name="developer_on_done">개발자 옵션을 켰어요</string>
@@ -1177,8 +1177,8 @@
     <string name="capability_why_unknown">무선 디버깅에 붙으면 확인해요</string>
     <string name="capability_why_sfdo">sfdo 가 있어요</string>
     <string name="capability_why_no_sfdo">이 폰에 sfdo 가 없어요 (Android 17 계열부터)</string>
-    <string name="capability_why_hal">퀄컴 AIDL 디스플레이 HAL 이 있어요</string>
-    <string name="capability_why_no_hal">이 폰에 퀄컴 AIDL 디스플레이 HAL 이 없어요</string>
+    <string name="capability_why_hal">모니터를 꽂는 순간 주사율을 정하는 퀄컴 기능이 있어요</string>
+    <string name="capability_why_no_hal">이 폰에는 모니터를 꽂는 순간 주사율을 정하는 퀄컴 기능이 없어요</string>
     <string name="capability_why_not_qualcomm">퀄컴 칩을 쓴 폰에서만 돼요</string>
     <string name="capability_why_meta_key">삼성 키 잡기 API 가 있어요</string>
     <string name="capability_why_no_meta_key">삼성 키 잡기 API 가 없어 안드로이드가 그 키를 가져가요</string>
@@ -1225,8 +1225,8 @@
     <string name="ubuntu_replace_warn_none">약 100MB 를 받아 우분투를 깔아요. 지워지는 것은 없어요.</string>
     <string name="ubuntu_replace_warn_keep">지워져요: 깔아 둔 패키지, 데스크탑, Chrome, 시스템 설정.\n남아요: 홈(파일·ssh 키·Claude 설정)과 앱 설정.\n마지막 백업: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">지워져요: 우분투 전부. 홈(파일·ssh 키·Claude 설정)도 지워지고 되돌릴 수 없어요.\n남아요: 앱 설정만.\n마지막 백업: %1$s</string>
-    <string name="ubuntu_replace_stop_title">우분투 교체 멈추기</string>
-    <string name="ubuntu_replace_stop_desc">도는 우분투 교체(ubuntu_replace)를 멈춘다. 새 우분투를 받고 푸는 동안만 되고, 쓰던 우분투는 그대로 남는다. 바꿔 넣기 시작한 뒤에는 멈출 수 없다.</string>
+    <string name="ubuntu_replace_stop_title">우분투 다시 설치 멈추기</string>
+    <string name="ubuntu_replace_stop_desc">도는 우분투 다시 설치(ubuntu_replace)를 멈춘다. 새 우분투를 받고 푸는 동안만 되고, 쓰던 우분투는 그대로 남는다. 바꿔 넣기 시작한 뒤에는 멈출 수 없다.</string>
     <string name="ubuntu_replace_stopping">멈췄어요. 지운 것은 없어요</string>
     <string name="ubuntu_replace_no_stop">지금은 멈출 수 없어요. 우분투를 다시 설치하는 중이 아니거나 이미 바꿔 넣기 시작했어요</string>
     <string name="chrome_install_title">Chrome 설치</string>

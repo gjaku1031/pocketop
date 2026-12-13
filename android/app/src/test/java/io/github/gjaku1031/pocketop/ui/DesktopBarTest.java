@@ -64,6 +64,7 @@ class DesktopBarTest {
         MachineStats s = MachineStats.parse(MachineStatsTest.SAMPLE);
         JSONObject o = bar("dev", TopBarLine.machine("dev", s, false), TopBarLine.usage(USAGE));
         assertEquals(2, o.getInt("v"));
+        assertEquals("[\"일\",\"월\",\"화\",\"수\",\"목\",\"금\",\"토\"]", o.getJSONArray("days").toString());
         assertEquals(List.of("connect", "machine", "usage", "clock"), ids(o));
         JSONObject b = o.getJSONObject("bar");
         assertEquals(TopBarLayout.HEIGHT, b.getInt("h"));

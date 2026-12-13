@@ -124,7 +124,7 @@ final class DeckMcp {
         jobs = new Jobs(new File(app.getFilesDir(), "mcp"), work -> pool.execute(() -> {
             try { Thread.sleep(Jobs.DELAY_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
             work.run();
-        }));
+        }), why -> tell(PhoneHeadline.Toast.WARN, why));
         commands = new Commands(this::fill);
         screen = new ScreenCalls(commands, phone, Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "deck-settings");

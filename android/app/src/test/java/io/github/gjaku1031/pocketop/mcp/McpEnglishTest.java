@@ -50,7 +50,7 @@ class McpEnglishTest {
     }
 
     @Test void 명령의_제목과_설명과_인자() {
-        Jobs jobs = new Jobs(dir, r -> { });
+        Jobs jobs = new Jobs(dir, r -> { }, why -> { });
         Commands cs = settings();
         LogCommands.add(cs, null);
         FileCommands.add(cs, null, jobs);
@@ -90,7 +90,7 @@ class McpEnglishTest {
 
     @Test void 예약한_일과_상태와_까닭() {
         List<Runnable> later = new ArrayList<>();
-        Jobs jobs = new Jobs(dir, later::add);
+        Jobs jobs = new Jobs(dir, later::add, why -> { });
         noHangul(jobs.schedule("Import settings", job -> { throw new java.io.IOException("x"); }).text);
         noHangul(McpStatus.lastJob());
         noHangul(jobs.schedule("Import settings", job -> "").text);

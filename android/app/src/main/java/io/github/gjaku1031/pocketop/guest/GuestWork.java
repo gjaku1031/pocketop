@@ -16,11 +16,20 @@ public final class GuestWork {
     /** 잡은 일의 이름 (글 번호). 빈 자리는 null. 언어가 바뀌어도 맞게 글로 쥐지 않는다 */
     private final AtomicReference<Integer> held = new AtomicReference<>();
 
+    /**
+     * 마지막 일이 안 된 까닭
+     * @param title 일의 이름
+     */
+    public record Failure(String title, String why) { }
+
+    private volatile Failure failed;
+
     private final List<Runnable> observers = new CopyOnWriteArrayList<>();
 
     /** 잡는다. 다른 일이 쥐고 있으면 false */
     boolean take(int name) {
         if (!held.compareAndSet(null, name)) return false;
+        failed = null;
         for (Runnable r : observers) r.run();
         return true;
     }
@@ -30,8 +39,15 @@ public final class GuestWork {
         for (Runnable r : observers) r.run();
     }
 
+    /** 일이 안 됐다. 자리를 비우기 전에 부른다: 듣는 쪽이 {@link #free} 에서 함께 읽는다 */
+    void fail(String title, String why) { failed = new Failure(title, why); }
+
+    /** 설치든 백업이든 마지막 일이 안 된 까닭. 됐거나 한 적이 없으면 null. 다음 일이 시작되면 없어진다 */
+    public Failure failed() { return failed; }
+
     /** 일이 시작되고 끝날 때. 아무 스레드에서나 불린다 */
     public void addObserver(Runnable r) { observers.add(r); }
+    public void removeObserver(Runnable r) { observers.remove(r); }
 
     /** 지금 하는 일의 이름. 없으면 null */
     public String now() {

@@ -14,6 +14,7 @@ import android.os.PowerManager;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
+import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.setup.Guide;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -113,6 +114,8 @@ public class DeckService extends Service {
         Session.get(app).listenAlerts();
         // 우분투를 까는 동안의 진행을 상시 알림에 (#24)
         GuestInstall.get(app).addListener(jobListener);
+        GuestWork.PROCESS.addObserver(workListener);
+        workListener.run();   // 이 서비스를 띄운 일은 이미 시작됐을 수 있다 (keepAlive)
         // 켜 둔 우분투 셸도 폰의 시간대를 따르게 (#61)
         zoneOff = TimeZoneWatch.on(app, () -> new Thread(io.github.gjaku1031.pocketop.guest.LinuxRuntime::syncTimeZone, "deck-timezone").start());
     }
@@ -122,17 +125,21 @@ public class DeckService extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final java.util.concurrent.atomic.AtomicBoolean noticeDue = new java.util.concurrent.atomic.AtomicBoolean();
     private final GuestInstall.Listener jobListener = () -> { if (noticeDue.compareAndSet(false, true)) main.postDelayed(this::updateNotice, NOTICE_MS); };
+    /** 설치나 백업이 시작되고 끝남. 시작할 때 바로 적는다: 알림을 고칠 때(1초 뒤) 보면 곧바로 실패한 일은 이미 끝나 있다 (#128) */
+    private final Runnable workListener = () -> {
+        if (GuestWork.PROCESS.now() != null) seen = false;
+        jobListener.onChanged();
+    };
     /** 키보드·마우스가 가는 곳이 바뀜 (#85): 글만 고친다 (startForeground 를 다시 부르면 카메라·마이크 자격을 다시 본다) */
     private final Runnable noticeChanged = this::updateNotice;
     /** 지금 알림에 뜬 것. startForeground 전에는 null */
     private SessionNotice shown;
     /** 마지막 우분투 일이 끝난 뒤 사람이 앱을 보았다 */
-    private boolean seen = true;
+    private volatile boolean seen = true;
 
     private void updateNotice() {
         noticeDue.set(false);
         if (!running || shown == null) return;   // startForeground 전에는 고칠 알림이 없다
-        if (GuestInstall.get(this).running()) seen = false;
         SessionNotice now = now();
         if (!now.equals(shown)) getSystemService(NotificationManager.class).notify(NOTICE, build(now));
     }
@@ -157,8 +164,7 @@ public class DeckService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.session_channel), NotificationManager.IMPORTANCE_LOW));
-        if (GuestInstall.get(this).running()) seen = false;
-        else if (intent != null && ACTION_MEDIA.equals(intent.getAction())) seen = true;   // 화면이 보일 때마다 이 길로 온다
+        if (GuestWork.PROCESS.now() == null && intent != null && ACTION_MEDIA.equals(intent.getAction())) seen = true;   // 화면이 보일 때마다 이 길로 온다
         startForeground(NOTICE, build(now()), mediaTypes());
         if (intent != null && ACTION_MEDIA.equals(intent.getAction())) {
             if (!keepAwakeSet) setKeepAwake("on".equals(new io.github.gjaku1031.pocketop.settings.DeckSettings(this).getString(io.github.gjaku1031.pocketop.settings.DeckSettings.KEEP_AWAKE)));
@@ -206,6 +212,7 @@ public class DeckService extends Service {
         compositor.release();
         io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this).unwatchNotice(noticeChanged);
         GuestInstall.get(this).removeListener(jobListener);
+        GuestWork.PROCESS.removeObserver(workListener);
         main.removeCallbacksAndMessages(null);
         if (zoneOff != null) { zoneOff.run(); zoneOff = null; }
         io.github.gjaku1031.pocketop.update.Updater.get(this).stopPeriodic();

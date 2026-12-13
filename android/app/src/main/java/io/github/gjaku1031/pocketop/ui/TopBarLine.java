@@ -51,15 +51,18 @@ public final class TopBarLine {
         return new TopBarMeter(target, g, failing ? "?" : null, false, false);
     }
 
-    /** 모니터 상단 바 시계 "12.05 20:10 (토)". 글은 게스트의 위젯이 같은 꼴로 채우므로 그쪽 글을 옮길 때까지 한국어다 (#12) */
-    public static String clock(long ms) { return clock(ms, Locale.KOREAN); }
-
-    /** "12.05 20:10 (토)": 폰의 시간대로 월.일 24시간, 그 언어의 짧은 요일 (#61) */
-    public static String clock(long ms, Locale language) {
+    /** "12.05 20:10 (토)": 폰의 시간대로 월.일 24시간, 앱 언어의 짧은 요일 (#61). 모니터에서는 데스크탑의 위젯이 같은 꼴로 채운다 */
+    public static String clock(long ms) {
         Calendar c = Calendar.getInstance(Locale.US);
         c.setTimeInMillis(ms);
         return String.format(Locale.US, "%02d.%02d %02d:%02d (%s)", c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH),
-                c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), c.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.SHORT, language));
+                c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), c.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.SHORT, Texts.locale()));
+    }
+
+    /** 일요일부터 짧은 요일 일곱: 데스크탑의 시계가 {@link #clock} 과 같은 글을 쓰게 넘긴다 */
+    public static List<String> days() {
+        String[] names = new java.text.DateFormatSymbols(Texts.locale()).getShortWeekdays();
+        return List.of(names).subList(Calendar.SUNDAY, Calendar.SATURDAY + 1);
     }
 
     /**

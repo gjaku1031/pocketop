@@ -18,6 +18,8 @@ class GuestCommandsTest {
     @TempDir File dir;
     private final List<String> did = new ArrayList<>();
     private final List<Runnable> later = new ArrayList<>();
+    /** 예약한 일이 안 됐다고 사람에게 알린 글 */
+    final List<String> told = new ArrayList<>();
     private final Fakes.FakePhone phone = new Fakes.FakePhone();
     private final Commands cs = new Commands();
     private boolean installed = true, replaces = true, stoppable, desktop = true, removable = true;
@@ -44,7 +46,7 @@ class GuestCommandsTest {
             @Override public String step() { return ""; }
             @Override public String error() { return error; }
             @Override public String logTail(int max) { return "꼬리"; }
-        }, new Jobs(dir, later::add), Fakes.FACTS);
+        }, new Jobs(dir, later::add, told::add), Fakes.FACTS);
     }
 
     private Reply run(String name, Map<String, ?> args) { return cs.run(new Call(cs.find(name), new JSONObject(args), Commands.phoneIo(phone, t -> { }))); }

@@ -37,6 +37,7 @@ class GuestInstallProgramsTest {
         assertTrue(gi.start(j, false));
         started.remove(0).run();
         assertNotNull(gi.error());
+        assertEquals(new GuestWork.Failure(j.title(), gi.error()), work.failed(), "설정과 알림이 읽는 까닭");
     }
 
     @Test void 데스크탑을_지우는_동안_내리고_실패해도_다시_띄운다() {

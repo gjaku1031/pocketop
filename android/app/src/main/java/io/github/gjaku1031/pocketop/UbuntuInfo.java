@@ -57,7 +57,8 @@ final class UbuntuInfo {
         GuestInstall gi = GuestInstall.get(app);
         BackupRunner backups = ((DeckApp) app).backups();
         String doing = gi.running() ? gi.job().title() + " · " + gi.progress() : backups.now();
-        String failed = gi.error() != null && gi.job() != null ? gi.job().title() + ": " + gi.error() : backups.failed();
+        GuestWork.Failure f = GuestWork.PROCESS.failed();
+        String failed = f == null ? null : f.title() + ": " + f.why();
         Matcher m = g.base == null ? null : VERSION.matcher(g.base);
         GuestSize s;
         long at;

@@ -284,6 +284,7 @@ public final class GuestInstall {
         JobRecord.clear(app.getFilesDir());
         job = left.job();
         error = Texts.get(why);
+        work.fail(job.title(), error);
         Log.w(TAG, left + ": 이어서 하지 않음 (" + error + ")");
         changed();
         return job.title() + ": " + error;
@@ -442,6 +443,7 @@ public final class GuestInstall {
             Runnable back = programsBack;
             programsBack = programs::changed;   // active 를 내리기 전에: 내리면 다른 스레드가 다음 일을 시작할 수 있다
             active = false;
+            if (error != null) work.fail(j.title(), error);
             work.free();
             changed();
             back.run();

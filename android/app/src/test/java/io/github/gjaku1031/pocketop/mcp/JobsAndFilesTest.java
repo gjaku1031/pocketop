@@ -21,9 +21,11 @@ import java.util.Map;
 class JobsAndFilesTest {
     @TempDir File dir;
     final List<Runnable> later = new ArrayList<>();
+    /** 예약한 일이 안 됐다고 사람에게 알린 글 */
+    final List<String> told = new ArrayList<>();
     final Fakes.FakePhone phone = new Fakes.FakePhone();
 
-    Jobs jobs() { return new Jobs(dir, later::add); }
+    Jobs jobs() { return new Jobs(dir, later::add, told::add); }
 
     Reply run(Commands cs, String line) {
         Commands.Parsed p = cs.parse(line);
@@ -104,6 +106,18 @@ class JobsAndFilesTest {
         later.get(0).run();
         jobs().load(482234);
         assertTrue(McpStatus.lastJob().startsWith("업데이트 설치 — 실패: 설치되지 않았어요"), McpStatus.lastJob());
+    }
+
+    /** 부른 화면은 '예약했어요' 만 받았다 (#128) */
+    @Test void 예약한_일이_안_되면_까닭을_알린다() {
+        Jobs j = jobs();
+        j.schedule("우분투 다시 설치", job -> { throw new io.github.gjaku1031.pocketop.failure.ShownFailure("자리가 모자라요"); });
+        later.get(0).run();
+        assertEquals(List.of("우분투 다시 설치 실패: 자리가 모자라요"), told);
+        assertNull(j.running());
+        j.schedule("설정 가져오기", job -> "바꿨어요");
+        later.get(1).run();
+        assertEquals(1, told.size(), "된 일은 알리지 않는다");
     }
 
     @Test void 하는_중에_Deck_이_내려갔으면_끝을_모른다고_적는다() {

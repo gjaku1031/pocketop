@@ -97,7 +97,7 @@ public final class DesktopBar {
 
     /**
      * {@link #json} 에서 쓴 때({@code "at"})만 뺀 글: 값이 같은지 이것으로 견준다 (DesktopBarFile, #421 B11).
-     * zone = 시계가 셈할 시간대 ({@link TopBarLine#zone}). 창마다 값 시각 {@code at} 은 그대로 들어 있다 (그 값이 바뀌면 다른 글). anim = 아이콘 움직임 상태 (#429)
+     * zone = 시계가 셈할 시간대 ({@link TopBarLine#zone}), days = 앱 언어의 요일. 창마다 값 시각 {@code at} 은 그대로 들어 있다 (그 값이 바뀌면 다른 글). anim = 아이콘 움직임 상태 (#429)
      */
     public static String body(DeckPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
                               long[] zone, PanelOps[] panels, Anim anim) {
@@ -105,6 +105,7 @@ public final class DesktopBar {
             JSONObject o = new JSONObject();
             o.put("v", VERSION);
             o.put("zone", new JSONArray().put(zone[0]).put(zone[1]).put(zone[2]));
+            o.put("days", new JSONArray(TopBarLine.days()));
             o.put("bar", new JSONObject().put("h", TopBarLayout.HEIGHT).put("gap", PaintOps.n(TopBarLayout.CHIP_GAP))
                     .put("bg", Palette.hex(Palette.CRUST)).put("line", Palette.hex(Palette.MANTLE)));
             o.put("link", new JSONObject().put("name", target == null ? JSONObject.NULL : target).put("ok", target != null && !failing));

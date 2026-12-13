@@ -42,11 +42,12 @@ const H = 3600e3, summer = 1772953200000, winter = 1793512800000, out = [];
 bar = { zone: [9 * H, 0, 9 * H] }; out.push(clock(1796469000000));
 bar = { zone: [-5 * H, summer, -4 * H] }; out.push(clock(1772949540000), clock(summer - 60000), clock(summer));
 bar = { zone: [-4 * H, winter, -5 * H] }; out.push(clock(winter - 60000), clock(winter));
+bar = { zone: [9 * H, 0, 9 * H], days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] }; out.push(clock(1796469000000));
 bar = null; out.push(clock(1796469000000));
 console.log(out.join("|"));""")
 P
-  eq "위젯 시계: 서울 | 뉴욕 여름 시간 시작 앞뒤 | 끝 앞뒤 | 값이 오기 전엔 이 기계의 시간대" \
-    "12.05 20:10 (토)|03.08 00:59 (일)|03.08 01:59 (일)|03.08 03:00 (일)|11.01 01:59 (일)|11.01 01:00 (일)|12.05 16:40 (토)" \
+  eq "위젯 시계: 서울 | 뉴욕 여름 시간 시작 앞뒤 | 끝 앞뒤 | 앱이 영어 | 값이 오기 전엔 이 기계의 시간대" \
+    "12.05 20:10 (토)|03.08 00:59 (일)|03.08 01:59 (일)|03.08 03:00 (일)|11.01 01:59 (일)|11.01 01:00 (일)|12.05 20:10 (Sat)|12.05 16:40 (토)" \
     "$(TZ=Asia/Kolkata node "$t/clock.js")"
 else
   echo "건너뜀: 위젯 시계 (node 가 없음)"

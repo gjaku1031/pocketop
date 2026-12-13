@@ -113,11 +113,14 @@ public final class BackupRunner {
         return r;
     }
 
-    /** 마지막 백업·복원이 안 된 까닭 (설정 화면). 됐거나 한 적이 없으면 null */
+    /** 마지막 백업·복원이 안 된 까닭 (설치 가이드). 됐거나 한 적이 없으면 null */
     public String failed() { return failed; }
 
     /** 앞 프로세스가 백업하다 죽었다: 비밀번호를 남겨 두지 않아 이어서 할 수 없다. 다시 하라고 알린다 */
-    public void interrupted() { failed = Texts.get(R.string.backup_interrupted); }
+    public void interrupted() {
+        failed = Texts.get(R.string.backup_interrupted);
+        work.fail(Texts.get(R.string.deck_quit_backup), failed);
+    }
 
     private volatile String failed;
 
@@ -235,6 +238,7 @@ public final class BackupRunner {
                 port.log(kind.log + " 실패: " + text);
                 if (kind.hold != null) {
                     failed = text;
+                    BackupRunner.this.work.fail(Texts.get(kind.title), FailureText.text(e));
                     port.warn(Texts.get(R.string.backup_line, text));
                 }
                 throw e;

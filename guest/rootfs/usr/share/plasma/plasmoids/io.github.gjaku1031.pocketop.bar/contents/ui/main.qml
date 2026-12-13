@@ -70,14 +70,15 @@ PlasmoidItem {
 
     /**
      * "12.06 17:13 (일)": 폰의 시간대 (android TopBarLine.clock 과 같은 꼴, #61). 차이는 앱이 준다 (bar.zone = [지금, 다음에 바뀌는 때, 그 뒤],
-     * TopBarLine.zone): 떠 있는 plasmashell 의 시간대는 뜰 때 굳는다. 값이 아직 없으면 그 굳은 것으로
+     * TopBarLine.zone): 떠 있는 plasmashell 의 시간대는 뜰 때 굳는다. 값이 아직 없으면 그 굳은 것으로.
+     * 요일은 앱의 언어로 온다 (bar.days, 일요일부터)
      */
     function clock(ms) {
         const z = bar && bar.zone;
         const offset = !z ? -new Date(ms).getTimezoneOffset() * 60000 : z[1] && ms >= z[1] ? z[2] : z[0];
         const d = new Date(ms + offset), p = n => (n < 10 ? "0" : "") + n;
         return p(d.getUTCMonth() + 1) + "." + p(d.getUTCDate()) + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes())
-                + " (" + "일월화수목금토"[d.getUTCDay()] + ")";
+                + " (" + (bar && bar.days || "일월화수목금토")[d.getUTCDay()] + ")";
     }
 
     function load() {

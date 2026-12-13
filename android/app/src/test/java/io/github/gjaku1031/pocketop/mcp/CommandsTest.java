@@ -97,7 +97,7 @@ class CommandsTest {
     @Test void 예외는_원문_없이_사용자_글로() {
         Reply r = run("boom");
         assertTrue(r.error);
-        assertTrue(r.text.startsWith("터지는 일 을(를) 하지 못했어요"), r.text);
+        assertTrue(r.text.startsWith("터지는 일 실패: "), r.text);
         assertFalse(r.text.contains("/secret/path") || r.text.contains("Exception"), r.text);
     }
 

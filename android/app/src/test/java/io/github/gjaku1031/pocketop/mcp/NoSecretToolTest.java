@@ -33,7 +33,7 @@ class NoSecretToolTest {
 
     private Commands all() {
         Commands cs = new Commands();
-        Jobs jobs = new Jobs(dir, r -> { });
+        Jobs jobs = new Jobs(dir, r -> { }, why -> { });
         SettingsCommands.add(cs, port(SettingsCommands.Port.class));
         LogCommands.add(cs, port(LogCommands.Port.class));
         FileCommands.add(cs, port(FileCommands.Port.class), jobs);
