@@ -60,7 +60,22 @@ class HomeSlotsTest {
         assertEquals(List.of("moonlight", "ssh/machines", "term/desk", "usage/day"), cells(saved, three).subList(8, 12));
         assertEquals(List.of("moonlight", "ssh/machines", "", "usage/day"), cells(saved, with(NOW, "ssh/machines", "usage/day")).subList(8, 12));
         assertEquals("term/desk", cells(saved, three).get(10), "돌아오면 제자리");
-        assertEquals("new/one", cells(saved, with(three, "new/one")).get(12), "지금 없는 타일의 자리는 남에게 주지 않는다");
+        assertEquals("new/one", cells(saved, with(three, "new/one")).get(12));
+    }
+
+    @Test void 지운_확장의_자리는_빈칸이라_다음에_깐_것이_선다() {
+        String saved = HomeSlots.of("").with(List.of("ssh/machines", "term/desk")).save();
+        List<String> after = List.of("term/desk", "new/one");   // ssh 를 지우고 새것을 깔았다
+        String next = HomeSlots.of(saved).with(after).save();
+        assertEquals(List.of("moonlight", "new/one", "term/desk", ""), cells(next, with(NOW, "term/desk", "new/one")).subList(8, 12));
+        // 깔고 지우기를 되풀이해도 아래 줄로 밀리지 않는다
+        for (int i = 0; i < 20; i++) next = HomeSlots.of(next).with(List.of("term/desk", "ext" + i + "/tile")).save();
+        assertEquals("ext19/tile", cells(next, with(NOW, "term/desk", "ext19/tile")).get(9));
+    }
+
+    @Test void 아직_없는_앱의_타일이_쥔_자리는_내주지_않는다() {
+        String moved = HomeSlots.of("").move("market", 9).save();   // 마켓은 아직 화면에 없다
+        assertEquals("a/1", cells(HomeSlots.of(moved).with(List.of("a/1")).save(), with(NOW, "a/1")).get(10));
     }
 
     @Test void 마지막_타일_뒤의_없는_타일은_칸이_되지_않는다() {

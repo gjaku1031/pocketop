@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.camera.CameraList;
+import io.github.gjaku1031.pocketop.extension.ExtensionTile;
 import io.github.gjaku1031.pocketop.extension.MarketDesk;
 import io.github.gjaku1031.pocketop.media.MicChoice;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -8,6 +9,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * 폰 덱 상태 묶음 (#458, 용어집): 폰 덱을 한 번 그리는 데 쓰는 값 전부. 모든 페이지(홈·데스크탑·마이크·카메라·오디오 출력·문라이트 잡기 띠)와
@@ -84,6 +86,10 @@ final class PhoneDeckState {
     final String homeTiles;
     /** 저장된 데스크탑 페이지 타일의 자리 (#129) */
     final String desktopTiles;
+    /** 깔린 확장이 붙인 타일 (#40) */
+    final List<ExtensionTile> extensionTiles;
+    /** 방금 눌렀는데 뜨자마자 실패한 확장 타일의 홈 이름. 잠깐 뒤에 빠진다 */
+    final Set<String> failedTiles;
     /** Deck 알림 (#16) */
     final NoticeBoard notices;
     /** 마켓 (#38): 홈 타일의 업데이트 수와 마켓 페이지 */
@@ -113,6 +119,8 @@ final class PhoneDeckState {
         side = b.side;
         homeTiles = b.homeTiles;
         desktopTiles = b.desktopTiles;
+        extensionTiles = b.extensionTiles;
+        failedTiles = b.failedTiles;
         notices = b.notices;
         market = b.market;
         settings = b.settings;
@@ -148,6 +156,8 @@ final class PhoneDeckState {
         b.side = side;
         b.homeTiles = homeTiles;
         b.desktopTiles = desktopTiles;
+        b.extensionTiles = extensionTiles;
+        b.failedTiles = failedTiles;
         b.notices = notices;
         b.market = market;
         b.settings = settings;
@@ -170,6 +180,8 @@ final class PhoneDeckState {
         MonitorSummary monitor = MonitorSummary.NONE;
         boolean wireless = true, side = true;
         String homeTiles = "", desktopTiles = "";
+        List<ExtensionTile> extensionTiles = List.of();
+        Set<String> failedTiles = Set.of();
         NoticeBoard notices = NoticeBoard.NONE;
         MarketDesk.State market = MarketDesk.State.NONE;
         SettingsPage.Values settings;
@@ -189,6 +201,7 @@ final class PhoneDeckState {
         Builder side(boolean on) { side = on; return this; }
         Builder homeTiles(String saved) { homeTiles = saved; return this; }
         Builder desktopTiles(String saved) { desktopTiles = saved; return this; }
+        Builder extensions(List<ExtensionTile> tiles, Set<String> failed) { extensionTiles = tiles; failedTiles = failed; return this; }
         Builder notices(NoticeBoard n) { notices = n; return this; }
         Builder market(MarketDesk.State m) { market = m; return this; }
         Builder settings(SettingsPage.Values v) { settings = v; return this; }

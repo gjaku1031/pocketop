@@ -37,6 +37,12 @@ public class TileGrid extends View {
         public boolean alert;
         /** 오른쪽 위 배지의 글 (null = 없음) */
         public String badge;
+        /** 확장이 붙인 타일: 앱의 타일과 눈으로 갈리게 점선 테두리를 두른다 (#40, 규격 3.5) */
+        public boolean guest;
+        /** 글자 아이콘 대신 제 색대로 그릴 그림의 이름 ({@link Pictures}). 그림이 없으면 {@link #icon} 을 그린다 */
+        public String picture;
+        /** 타일을 지은 쪽이 누름을 가를 때 다시 볼 것 (null = id 로 가른다) */
+        public Object source;
         public Tile(String id, String icon, String label) { this.id = id; this.icon = icon; this.label = label; }
 
         /** 빈칸: 자리만 있고 그리지도 눌리지도 않는다. 끄는 동안 놓을 자리로 보인다 */
@@ -48,7 +54,14 @@ public class TileGrid extends View {
     public interface Listener { void onTile(Tile t); }
 
     /** 꾹 눌러 끈 타일을 그 칸에 놓음 (빈칸도 센 번호). 새 자리를 저장하고 {@link #set} 으로 다시 그리는 것은 듣는 쪽이다 */
-    public interface Mover { void onMove(Tile t, int to); }
+    public interface Mover {
+        void onMove(Tile t, int to);
+        /** 꾹 눌러 들었다. 아직 놓지 않았다 */
+        default void onLift(Tile t) { }
+    }
+
+    /** {@link Tile#picture} 의 그림. 그릴 때마다 부르므로 바로 답한다. 없거나 아직 읽지 못했으면 null */
+    public interface Pictures { android.graphics.Bitmap get(String name); }
 
     public final List<Tile> tiles = new ArrayList<>();
     private Listener listener;
@@ -56,8 +69,15 @@ public class TileGrid extends View {
     private Mover mover;
     /** 폰 덱의 오른쪽 칸을 껐다 (#140) */
     private boolean wide;
+    private Pictures pictures = name -> null;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), icon = new Paint(Paint.ANTI_ALIAS_FLAG),
             label = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** 제 색대로 그리는 그림 */
+    private final Paint plain = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    /** 확장 표시의 점선: 타일 크기가 바뀔 때만 새로 */
+    private android.graphics.PathEffect dashes;
+    private float dashFor;
+    private final RectF imgDst = new RectF();
     private final List<RectF> rects = new ArrayList<>();
     private float[][] cells = new float[0][];
     private final TileTouch touch = new TileTouch();
@@ -86,6 +106,7 @@ public class TileGrid extends View {
         layoutTiles();
         invalidate();
     }
+    public void setPictures(Pictures p) { pictures = p; }
     /** 새 타일. 크기를 알면 자리도 바로 다시 잡는다: 다시 그리기 직후의 누름이 옛 자리(또는 빈 자리)에 맞지 않게 */
     public void set(List<Tile> t) { tiles.clear(); tiles.addAll(t); touch.tiles(ids()); layoutTiles(); requestLayout(); invalidate(); }
 
@@ -111,6 +132,7 @@ public class TileGrid extends View {
             if (t.dim) state.add("흐림");
             if (t.alert) state.add("강조");
             if (t.badge != null) state.add("배지 " + t.badge);
+            if (t.guest) state.add("확장");
             String icon = t.icon == null || t.icon.isEmpty() ? "-" : String.format("U+%04X", t.icon.codePointAt(0));
             b.append(t.id).append('|').append(icon).append('|').append(t.label).append('|').append(t.sub == null ? "-" : t.sub).append('|').append(state.isEmpty() ? "-" : String.join("·", state));
         }
@@ -179,11 +201,29 @@ public class TileGrid extends View {
             stroke.setStrokeWidth(Math.max(3, s * 0.025f));
             c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, rad, rad, stroke);
         }
+        if (t.guest && !t.on && !t.alert) {
+            float w = Math.max(2, s * 0.015f);
+            stroke.setColor(SUB);
+            stroke.setStrokeWidth(w);
+            if (dashes == null || dashFor != s) { dashFor = s; dashes = new android.graphics.DashPathEffect(new float[]{s * 0.05f, s * 0.035f}, 0); }
+            stroke.setPathEffect(dashes);
+            c.drawRoundRect(r.left + w, r.top + w, r.right - w, r.bottom - w, rad, rad, stroke);
+            stroke.setPathEffect(null);
+        }
         int fg = t.dim ? SUB : t.alert ? WARN : t.on ? ON : t.color != 0 ? t.color : ACCENT;
         icon.setColor(fg);
         icon.setTextSize(s * 0.36f);
         float cy = r.top + s * 0.50f;
-        c.drawText(t.icon, r.centerX(), cy, icon);
+        android.graphics.Bitmap picture = t.picture == null ? null : pictures.get(t.picture);
+        if (picture != null) {
+            // 가로세로 비율을 지켜 글자 아이콘만 한 정사각형 안에 넣는다
+            float scale = s * 0.36f / Math.max(picture.getWidth(), picture.getHeight()), w = picture.getWidth() * scale / 2f, h = picture.getHeight() * scale / 2f;
+            imgDst.set(r.centerX() - w, r.top + s * 0.37f - h, r.centerX() + w, r.top + s * 0.37f + h);
+            plain.setAlpha(t.dim ? 90 : 255);
+            c.drawBitmap(picture, null, imgDst, plain);
+        } else {
+            c.drawText(t.icon, r.centerX(), cy, icon);
+        }
         label.setColor(t.dim ? SUB : TEXT);
         label.setTextSize(s * 0.105f);
         long redraw = drawLine(c, t.label, r, r.top + s * 0.74f, now);
@@ -305,6 +345,7 @@ public class TileGrid extends View {
         gripX = fingerX - rects.get(i).centerX();
         gripY = fingerY - rects.get(i).centerY();
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        mover.onLift(tiles.get(i));
         invalidate();
     }
 

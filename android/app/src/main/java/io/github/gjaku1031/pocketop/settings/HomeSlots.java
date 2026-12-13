@@ -15,10 +15,13 @@ import java.util.stream.Collectors;
  * <ul>
  * <li>지금 없는 타일(아직 없는 마켓, 지운 확장, 새 판이 더한 것을 옛 판이 읽을 때)도 자리를 쥐고 있고 화면에는 빈칸으로 보인다.
  *     돌아오면 그 자리에 다시 선다. 그 칸에 다른 타일을 놓으면 없는 타일의 자리는 놓은 타일이 있던 칸으로 간다.</li>
- * <li>처음 보는 타일은 셋째 줄부터 첫 빈칸에 선다. 오른쪽 칸을 껐으면 처음 배치의 타일 수만큼 지난 첫 빈칸이다 (확장 규격 3.5).</li>
+ * <li>처음 보는 타일은 셋째 줄부터 첫 빈칸에 선다. 오른쪽 칸을 껐으면 처음 배치의 타일 수만큼 지난 첫 빈칸이다 (확장 규격 3.5).
+ *     지운 확장이 쥔 자리는 사람에게 빈칸으로 보이므로 빈칸이다: 그러지 않으면 깔고 지울 때마다 빈칸을 두고 아래 줄로 밀린다. 앱의 타일이 쥔
+ *     자리(아직 없는 마켓)는 내주지 않는다.</li>
  * </ul>
  * 저장하는 글({@link Area#key})은 칸 차례로 id 를 쉼표로 이은 것이고 빈칸은 빈 글이다. 값은 바꾸지 않고 새로 만든다.
- * 확장 타일(#40)은 깔 때 {@link #with} 한 것을 저장해야 한다: 저장하지 않으면 앞서 붙은 확장을 지울 때 뒤의 것이 당겨진다.
+ * 확장 타일(#40)의 이름은 {@code <확장>/<타일>} 이고, 깔 때 {@link #with} 한 것을 저장한다 ({@code ExtensionHome}): 저장하지 않으면
+ * 앞서 붙은 확장을 지울 때 뒤의 것이 당겨진다.
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
 public final class HomeSlots {
@@ -81,7 +84,7 @@ public final class HomeSlots {
         for (int i = 0; i < first.size(); i++) {
             String id = first.get(i);
             if (id.isEmpty() || s.contains(id)) continue;
-            if (i < s.size() && !s.get(i).isEmpty()) add(s, id, area.free);
+            if (i < s.size() && !s.get(i).isEmpty()) add(s, id, s, area.free);
             else put(s, i, id);
         }
         return new HomeSlots(area, s);
@@ -101,10 +104,10 @@ public final class HomeSlots {
 
     public String save() { return String.join(",", slots); }
 
-    /** 이 타일들이 모두 자리를 가진 배치. 이미 자리가 있는 것은 그대로다 */
+    /** 이 타일들이 모두 자리를 가진 배치. 이미 자리가 있는 것은 그대로다. ids 에는 지금 있는 확장 타일이 모두 든다: 빠진 것의 자리는 빈칸으로 친다 */
     public HomeSlots with(Collection<String> ids) {
         List<String> s = new ArrayList<>(slots);
-        for (String id : ids) if (!s.contains(id)) add(s, id, area.free);
+        for (String id : ids) if (!s.contains(id)) add(s, id, ids, area.free);
         return new HomeSlots(area, s);
     }
 
@@ -127,9 +130,10 @@ public final class HomeSlots {
         return out;
     }
 
-    private static void add(List<String> s, String id, int free) {
+    /** 첫 빈칸에. 확장의 타일이 쥐었어도 그 타일이 present 에 없으면 빈칸이다 */
+    private static void add(List<String> s, String id, Collection<String> present, int free) {
         int i = free;
-        while (i < s.size() && !s.get(i).isEmpty()) i++;
+        while (i < s.size() && !s.get(i).isEmpty() && (s.get(i).indexOf('/') < 0 || present.contains(s.get(i)))) i++;
         put(s, i, id);
     }
 

@@ -949,6 +949,8 @@
     <string name="guest_mic_name">Pocketop microphone</string>
     <!-- 설정 화면 (#15) -->
     <string name="home_settings">Settings</string>
+    <string name="home_extension_failed">Couldn’t start</string>
+    <string name="home_extension_from">From the extension %1$s</string>
     <string name="settings_group_look">Appearance</string>
     <string name="settings_group_input">Keyboard and mouse</string>
     <string name="settings_group_ubuntu">Ubuntu</string>
