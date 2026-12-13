@@ -42,6 +42,12 @@ public final class AndroidCrash {
     private static final long LOG_BEFORE_MS = 30 * 60_000, LOG_AFTER_MS = 1000;
     /** 스택은 기록의 앞쪽에 있고, 뒤는 메모리와 로그다 */
     private static final int TRACE_BYTES = 8 << 20;
+    /**
+     * 모두 달라는 뜻의 0 을 쓰지 않는다 (#169). 앞 크래시 뒤 1분 안에 또 죽으면 안드로이드(12+)는 네이티브 크래시도 종료 까닭을 4(CRASH)로 적고,
+     * 따로 있던 네이티브의 기록은 돌려줄 수가 이 수보다 적을 때만 5(CRASH_NATIVE) 한 건으로 더해 준다. 0 이면 늘 버린다
+     * (NativeTombstoneManager.collectTombstones). 안드로이드가 앱마다 두는 종료 기록은 열여섯이다
+     */
+    private static final int ALL_EXITS = 1000;
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static AndroidCrash instance;
@@ -139,7 +145,7 @@ public final class AndroidCrash {
         }
         @Override public List<CrashSender.Exit> nativeExits() {
             List<CrashSender.Exit> out = new ArrayList<>();
-            for (ApplicationExitInfo i : app.getSystemService(ActivityManager.class).getHistoricalProcessExitReasons(null, 0, 0))
+            for (ApplicationExitInfo i : app.getSystemService(ActivityManager.class).getHistoricalProcessExitReasons(null, 0, ALL_EXITS))
                 if (i.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE) out.add(exit(i));
             return out;
         }
