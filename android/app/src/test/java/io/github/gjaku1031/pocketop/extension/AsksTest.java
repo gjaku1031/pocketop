@@ -27,13 +27,16 @@ import java.util.concurrent.CompletableFuture;
 class AsksTest {
     private static final class Phone implements Asks.Port {
         final Map<String, String> names = new HashMap<>(Map.of("example.a", "Alpha", "example.b", "Beta"));
-        final TreeSet<String> blocked = new TreeSet<>();
+        final TreeSet<String> blocked = new TreeSet<>(), muted = new TreeSet<>();
+        final List<ExtensionAlerts.Alert> alerts = new ArrayList<>();
         final List<String> toasts = new ArrayList<>(), shared = new ArrayList<>();
         boolean on = true, shares = true;
         @Override public String name(String id) { return names.get(id); }
         @Override public boolean on() { return on; }
         @Override public boolean blocked(String id) { return blocked.contains(id); }
         @Override public void block(String id) { blocked.add(id); }
+        @Override public boolean muted(String id) { return muted.contains(id); }
+        @Override public void alert(ExtensionAlerts.Alert a) { alerts.add(a); }
         @Override public void toast(String text) { toasts.add(text); }
         @Override public boolean share(String title, String text) { shared.add(title + "|" + text); return shares; }
         final Map<String, String> settings = new HashMap<>(Map.of("example.a/size", "3", "example.b/size", "7"));
@@ -169,6 +172,42 @@ class AsksTest {
         assertEquals(Outcome.TOLD, notices.past().get(0).outcome());
         assertEquals("The extension ⁨Alpha⁩ sent a notification", notices.past().get(0).title());
         assertEquals(1, notices.unread());
+    }
+
+    private static String tagged(String tag, String text) { return json("do", "notify", "tag", tag, "text", text); }
+
+    @Test void 알림은_폰의_알림으로도_묶음째_간다() throws Exception {
+        assertEquals(Asks.DONE, code(A, json("do", "notify", "tag", "dev w1:p2", "title", "build", "text", "done")));
+        assertEquals(Asks.DONE, code(A, json("do", "notify", "text", "plain")));
+        assertEquals(List.of(new ExtensionAlerts.Alert("example.a", "⁨Alpha⁩", "dev w1:p2", "⁨build⁩", "⁨done⁩", true),
+                new ExtensionAlerts.Alert("example.a", "⁨Alpha⁩", null, "", "⁨plain⁩", false)), phone.alerts, "잇달아 온 것은 소리 없이");
+        now += AskLimit.ALOUD_MS;
+        assertEquals(Asks.DONE, code(A, json("do", "notify", "text", "x", "quiet", true)));
+        assertEquals(Asks.DONE, code(A, json("do", "notify", "text", "y")));
+        assertEquals(List.of(false, true), phone.alerts.stream().skip(2).map(ExtensionAlerts.Alert::aloud).toList(), "조용한 알림은 다음 소리를 막지 않는다");
+        for (String bad : List.of(tagged("", "x"), tagged("x".repeat(Asks.TITLE + 1), "x"))) assertEquals(Asks.BAD, code(A, bad));
+    }
+
+    @Test void 같은_묶음을_바꿔_쓰는_것은_세지_않는다() throws Exception {
+        for (int i = 0; i < 200; i++) assertEquals(Asks.DONE, code(A, tagged("one", "" + i)));
+        for (int i = 1; i < AskLimit.TAGS; i++) assertEquals(Asks.DONE, code(A, tagged("pane " + i, "x")));
+        assertEquals(Asks.REFUSED, code(A, tagged("new", "x")), "묶음의 이름을 바꿔 대며 쏟아내지는 못한다");
+        assertEquals(Asks.DONE, code(A, tagged("one", "again")));
+        for (int i = 0; i < AskLimit.NOTICES; i++) assertEquals(Asks.DONE, code(A, json("do", "notify", "text", "x")), "묶음 없는 것은 따로 센다");
+        assertEquals(Asks.REFUSED, code(A, json("do", "notify", "text", "x")));
+        assertEquals(Asks.DONE, code(List.of("example.b"), tagged("new", "x")));
+        now += AskLimit.WINDOW_MS;
+        assertEquals(Asks.DONE, code(A, tagged("new", "x")));
+    }
+
+    @Test void 알림만_끄면_물을_수는_있다() throws Exception {
+        phone.muted.add("example.a");
+        assertEquals(Asks.REFUSED, code(A, tagged("one", "x")));
+        assertEquals(Asks.REFUSED, code(List.of("example.b", "example.a"), tagged("one", "x")), "남의 명령을 거쳐도");
+        assertEquals(List.of(), phone.alerts);
+        assertEquals(List.of(), phone.toasts);
+        assertEquals(Asks.DONE, code(List.of("example.b"), tagged("one", "x")));
+        assertEquals(Asks.NO, answered(A, CONFIRM, notices::deny));
     }
 
     @Test void 모르는_명령과_틀린_값() throws Exception {

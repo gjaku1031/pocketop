@@ -38,6 +38,9 @@ def parse(argv):
     for name in ("notify", "confirm", "secret", "share"):
         c = sub.add_parser(name)
         c.add_argument("--title", required=name in ("confirm", "secret"))
+        if name == "notify":
+            c.add_argument("--tag")
+            c.add_argument("--quiet", action="store_const", const=True)   # 적지 않으면 None 이라 보내지 않는다
         if name == "confirm":
             c.add_argument("--body")
         if name != "notify":
@@ -80,7 +83,7 @@ def main():
         sys.stdout.buffer.write(value + b"\n")
         sys.stdout.buffer.flush()
     elif code == 3:
-        say(t("Pocketop 이 받지 않음: 확장이 띄운 프로그램이 아니거나, 요청을 막아 두었거나, 너무 잦거나, 다른 모달이 기다리는 중",
+        say(t("Pocketop 이 받지 않음: 확장이 띄운 프로그램이 아니거나, 요청을 막거나 알림을 꺼 두었거나, 너무 잦거나, 다른 모달이 기다리는 중",
               "Pocketop refused: not started by an installed extension, blocked by the user, too many requests, or another request is waiting"))
     elif code == 4:
         say(t("이 판의 Pocketop 에 없는 명령", "this version of Pocketop doesn’t have this command"))

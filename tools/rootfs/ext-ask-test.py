@@ -166,6 +166,12 @@ class Ask(AskCase):
                           {"do": "notify", "text": "b"}, {"do": "get", "setting": "session"}, {"do": "get", "setting": "picture"},
                           {"do": "set", "setting": "session", "value": "ssh"}, {"do": "set", "setting": "session", "value": "telnet"}, {"do": "refresh", "widget": "disk"}], self.got)
 
+    def test_알림의_묶음과_조용히(self):
+        self.app(b"0\n", b"0\n")
+        self.assertEqual((0, b""), self.ext("notify", "--tag", "dev w1:p2", "--quiet", "done"))
+        self.assertEqual((0, b""), self.ext("notify", "--tag", "dev w1:p2", "done"))
+        self.assertEqual([{"do": "notify", "tag": "dev w1:p2", "quiet": True, "text": "done"}, {"do": "notify", "tag": "dev w1:p2", "text": "done"}], self.got)
+
     def test_잘못_부르면_앱에_닿지_않고_6(self):
         for args in ((), ("nope",), ("confirm",), ("secret",), ("notify",), ("confirm", "--title", "a", "--timeout", "x")):
             self.assertEqual((6, b""), self.ext(*args), args)

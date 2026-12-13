@@ -200,13 +200,18 @@ final class SettingsPage {
         out.add(new Row(awake.id, awake.kind, awake.label, null, Texts.get(R.string.settings_keep_awake_sub), awake.on));
         Row asks = toggle(DeckSettings.EXTENSION_ASKS, v);
         out.add(new Row(asks.id, asks.kind, asks.label, null, Texts.get(R.string.settings_extension_asks_sub), asks.on));
-        Object blocked = v.stored.get(DeckSettings.EXTENSIONS_BLOCKED);
-        java.util.Set<String> ids = DeckSettings.blockedIds(blocked == null ? "" : String.valueOf(blocked));
-        if (!ids.isEmpty())
-            out.add(new Row(DeckSettings.EXTENSIONS_BLOCKED, Kind.RUN, Texts.get(R.string.settings_extensions_blocked), String.join(", ", ids), Texts.get(R.string.settings_extensions_blocked_sub), false));
+        refused(out, v, DeckSettings.EXTENSIONS_BLOCKED, R.string.settings_extensions_blocked, R.string.settings_extensions_blocked_sub);
+        refused(out, v, DeckSettings.EXTENSIONS_MUTED, R.string.settings_extensions_muted, R.string.settings_extensions_muted_sub);
         out.add(new Row(PERMISSIONS, Kind.OPEN, Texts.get(R.string.settings_permissions),
                 c.missing.isEmpty() ? Texts.get(R.string.settings_permissions_ok) : Texts.get(R.string.settings_permissions_missing, String.join(", ", c.missing)), null, false));
         out.add(new Row(GUIDE, Kind.OPEN, Texts.get(R.string.settings_guide), null, null, false));
+    }
+
+    /** 사람이 막았거나 알림을 끈 확장들. 누르면 모두 푼다 */
+    private static void refused(List<Row> out, Values v, String key, int label, int sub) {
+        Object stored = v.stored.get(key);
+        java.util.Set<String> ids = DeckSettings.extensionIds(stored == null ? "" : String.valueOf(stored));
+        if (!ids.isEmpty()) out.add(new Row(key, Kind.RUN, Texts.get(label), String.join(", ", ids), Texts.get(sub), false));
     }
 
     /** 따름이면 지금 무엇으로 정해졌는지까지 보인다: 고르지 않아도 맞는지 알 수 있게 */
@@ -305,7 +310,7 @@ final class SettingsPage {
             case TOKEN: return r.kind == Kind.PICK ? Press.of(Press.What.OPTIONS) : Press.command(TOKEN_SET, Map.of());
             case PACER_AGAIN: return Press.command(PACER_COMMAND, Map.of());
             case DeckSettings.WIRELESS_USE: case DeckSettings.AUTO_START: case DeckSettings.MONITOR_NOTICES: case DeckSettings.PACESETTER: case DeckSettings.KEEP_AWAKE: case DeckSettings.EXTENSION_ASKS: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
-            case DeckSettings.EXTENSIONS_BLOCKED: return Press.of(Press.What.UNBLOCK);
+            case DeckSettings.EXTENSIONS_BLOCKED: case DeckSettings.EXTENSIONS_MUTED: return Press.of(Press.What.UNBLOCK);
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());
             case WIRELESS: return Press.of(Press.What.WIRELESS);
             case PERMISSIONS: return Press.of(Press.What.PERMISSIONS);

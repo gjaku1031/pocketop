@@ -21,7 +21,8 @@ import java.util.function.LongSupplier;
  * <ul>
  * <li>누가 부르는지는 부르는 쪽의 말이 아니라 프로세스의 조상에서 온다 ({@link io.github.gjaku1031.pocketop.guest.GuestCaller}).
  *     깔린 확장이 아니면 받지 않는다.</li>
- * <li>요청의 제목은 앱이 쓴다. 지난 알림·시스템 알림·로그에는 제목만 남으므로 확장이 쓴 글과 비밀값은 어디에도 남지 않는다.</li>
+ * <li>요청의 제목은 앱이 쓴다. 지난 알림과 로그에는 제목만 남으므로 확장이 쓴 글과 비밀값은 거기 남지 않는다.
+ *     {@code notify} 의 글만은 폰의 알림에 사람이 지울 때까지 보인다 ({@link ExtensionAlerts}).</li>
  * <li>확장이 쓴 글은 본문에서 앱의 글 뒤에 온다: 앱의 글인 척하거나 앱의 글을 화면 밖으로 밀어내지 못한다.</li>
  * <li>생체 확인이 드는 허용({@link DeckRequest.Kind#APPROVE})은 만들지 않는다: 이 길로 확인 창을 띄울 수 없다.</li>
  * </ul>
@@ -36,8 +37,12 @@ public final class Asks {
         boolean on();
         boolean blocked(String id);
         void block(String id);
+        /** 사람이 이 확장의 알림을 껐다 */
+        boolean muted(String id);
         /** 잠깐 알림 (폰 머리줄, 모니터 구석) */
         void toast(String text);
+        /** 폰의 알림 */
+        void alert(ExtensionAlerts.Alert a);
         /** 폰의 공유 시트. 열지 못했으면 false */
         boolean share(String title, String text);
         /** {@link ExtensionSettings#get} */
@@ -91,9 +96,13 @@ public final class Asks {
             switch (o.optString("do")) {
                 case "notify": {
                     String title = line(o, "title", false), text = text(o, "text", TEXT, true);
-                    if (!limit.tell(callers)) return new Reply(REFUSED);
+                    String tag = o.has("tag") ? o.getString("tag") : null;   // 보이지 않는 글이라 다듬지 않는다
+                    if (tag != null && (tag.isEmpty() || tag.codePointCount(0, tag.length()) > TITLE)) throw new BadRequest("tag");
+                    for (String c : callers) if (port.muted(c)) return new Reply(REFUSED);
+                    if (!limit.tell(callers, tag)) return new Reply(REFUSED);
                     notices.tell(Texts.get(R.string.ask_told, name));
                     port.toast(name + ": " + (title.isEmpty() ? "" : title + " — ") + text.replace('\n', ' '));
+                    port.alert(new ExtensionAlerts.Alert(id, name, tag, title, text, !o.optBoolean("quiet") && limit.aloud(callers)));
                     return new Reply(DONE);
                 }
                 case "confirm": {

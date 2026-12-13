@@ -95,6 +95,7 @@ public final class SettingEffects {
         row(DeckSettings.SIDE_COLUMN,         null,                  null);
         row(DeckSettings.EXTENSION_ASKS,      null,                  null);   // 확장이 부탁할 때 읽는다
         row(DeckSettings.EXTENSIONS_BLOCKED,  null,                  null);
+        row(DeckSettings.EXTENSIONS_MUTED,    null,                  null);
         row(DeckSettings.WIDGETS,             null,                  null);
         row(DeckSettings.GAME_STREAMING,      Apps::gameStreaming,   null);
         // 폰 덱(타일 자리·위젯·부제·설정 화면)은 표가 아니라 듣는 쪽({@link #addObserver}, 폰 덱 상태 모으기 #485)이 다시 그린다

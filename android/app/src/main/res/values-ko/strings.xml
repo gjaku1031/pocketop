@@ -1632,6 +1632,11 @@
     <string name="settings_extension_asks_sub">확장이 보내는 질문·비밀값·내보내기·알림이에요. 끄면 모두 받지 않아요.</string>
     <string name="settings_extensions_blocked">요청을 막은 확장</string>
     <string name="settings_extensions_blocked_sub">누르면 다시 요청을 받아요</string>
+    <string name="settings_extensions_muted">알림을 끈 확장</string>
+    <string name="settings_extensions_muted_sub">누르면 다시 알림을 받아요</string>
+    <string name="extension_alert_channel">확장의 알림</string>
+    <string name="extension_alert_mute">이 확장의 알림 끄기</string>
+    <string name="extension_alert_muted">확장 %1$s 의 알림을 껐어요. 설정 > 연결과 권한에서 다시 켤 수 있어요</string>
 
     <!-- 마켓 (#38) -->
     <string name="home_market">마켓</string>

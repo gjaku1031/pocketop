@@ -784,8 +784,8 @@ class PhoneDeck implements TileGrid.Listener {
             case WIRELESS: act.toggleWireless(); break;
             case PERMISSIONS: act.startActivity(io.github.gjaku1031.pocketop.setup.SetupActivity.intent(act)); break;
             case UNBLOCK:
-                DeckSettings.blockExtension(act, null);
-                io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(DeckSettings.EXTENSIONS_BLOCKED);   // 바뀜으로 다시 그린다
+                DeckSettings.putExtension(act, r.id(), null);
+                io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(r.id());   // 바뀜으로 다시 그린다
                 break;
             case GUIDE: act.showGuide(); break;
             case RATES: showRates(); break;

@@ -119,6 +119,8 @@ public final class DeckSettings {
     public static final String EXTENSION_ASKS = "extensionAsks";
     /** 요청을 받지 않기로 한 확장의 id 들, 빈칸으로 이어서. ITEMS 에 없다: 확장의 모달에서 막고 설정 화면에서 푼다 */
     public static final String EXTENSIONS_BLOCKED = "extensionsBlocked";
+    /** 알림을 끈 확장의 id 들. 꼴은 {@link #EXTENSIONS_BLOCKED} 와 같다. ITEMS 에 없다: 확장의 알림에서 끄고 설정 화면에서 켠다 */
+    public static final String EXTENSIONS_MUTED = "extensionsMuted";
     /** 홈 타일의 자리 ({@link HomeSlots}, #27). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
     public static final String HOME_TILES = "homeTiles";
     /** 데스크탑 페이지 타일의 자리 (#129). 홈과 같은 규칙이다 ({@link HomeSlots.Area}) */
@@ -258,19 +260,28 @@ public final class DeckSettings {
     public static boolean extensionAsks(Context c) { return switchedOn(c, EXTENSION_ASKS); }
 
     /** {@link #EXTENSIONS_BLOCKED}. 아무 스레드에서 */
-    public static Set<String> extensionsBlocked(Context c) { return blockedIds(c.getSharedPreferences("deck", Context.MODE_PRIVATE).getString(EXTENSIONS_BLOCKED, "")); }
+    public static Set<String> extensionsBlocked(Context c) { return extensions(c, EXTENSIONS_BLOCKED); }
 
-    public static Set<String> blockedIds(String stored) {
+    /** {@link #EXTENSIONS_MUTED}. 아무 스레드에서 */
+    public static Set<String> extensionsMuted(Context c) { return extensions(c, EXTENSIONS_MUTED); }
+
+    private static Set<String> extensions(Context c, String key) { return extensionIds(c.getSharedPreferences("deck", Context.MODE_PRIVATE).getString(key, "")); }
+
+    public static Set<String> extensionIds(String stored) {
         Set<String> out = new java.util.TreeSet<>(Arrays.asList(stored.split(" ")));
         out.remove("");
         return out;
     }
 
-    /** 막거나 (id) 모두 푼다 (null). 저장한 뒤 {@link SettingEffects#changed} 를 부르는 것은 부른 쪽의 몫이다 */
-    public static synchronized void blockExtension(Context c, String id) {
-        Set<String> ids = id == null ? Set.of() : extensionsBlocked(c);
+    /**
+     * 목록에 넣거나 (id) 모두 뺀다 (null). 저장한 뒤 {@link SettingEffects#changed} 를 부르는 것은 부른 쪽의 몫이다
+     *
+     * @param key {@link #EXTENSIONS_BLOCKED} 나 {@link #EXTENSIONS_MUTED}
+     */
+    public static synchronized void putExtension(Context c, String key, String id) {
+        Set<String> ids = id == null ? Set.of() : extensions(c, key);
         if (id != null) ids.add(id);
-        c.getSharedPreferences("deck", Context.MODE_PRIVATE).edit().putString(EXTENSIONS_BLOCKED, String.join(" ", ids)).apply();
+        c.getSharedPreferences("deck", Context.MODE_PRIVATE).edit().putString(key, String.join(" ", ids)).apply();
     }
 
     private static boolean switchedOn(Context c, String key) { return "on".equals(c.getSharedPreferences("deck", Context.MODE_PRIVATE).getString(key, ((Choice) item(key)).def)); }
@@ -295,7 +306,7 @@ public final class DeckSettings {
             }
             switch (key) {
                 case TERM_THEME: case TERM_THEMES: case HOME_TILES: case DESKTOP_PAGE_TILES: case HOME_TILES_WIDE: case DESKTOP_PAGE_TILES_WIDE:
-                case EXTENSIONS_BLOCKED: case WIDGETS: case SIDE_COLUMN: case GAME_STREAMING:
+                case EXTENSIONS_BLOCKED: case EXTENSIONS_MUTED: case WIDGETS: case SIDE_COLUMN: case GAME_STREAMING:
                 case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
                     return String.class;
                 default: return null;
@@ -311,7 +322,7 @@ public final class DeckSettings {
                 if (key.equals("pcs")) return !io.github.gjaku1031.pocketop.moonlight.StreamPc.decodeList(s).isEmpty() || s.equals("[]");
                 return io.github.gjaku1031.pocketop.moonlight.StreamSettings.valid(key.substring(4), s);
             }
-            if (key.equals(EXTENSIONS_BLOCKED)) return ((String) v).matches("[a-z0-9. -]{0,4000}");
+            if (key.equals(EXTENSIONS_BLOCKED) || key.equals(EXTENSIONS_MUTED)) return ((String) v).matches("[a-z0-9. -]{0,4000}");
             for (HomeSlots.Area a : HomeSlots.Area.values()) if (key.equals(a.key)) return HomeSlots.valid((String) v);
             if (key.equals(WIDGETS)) return WidgetLayout.valid((String) v);
             if (key.equals(GAME_STREAMING) || key.equals(SIDE_COLUMN)) return v.equals("on") || v.equals("off");

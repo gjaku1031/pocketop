@@ -33,6 +33,8 @@ public final class AndroidAskPort implements Asks.Port {
     @Override public boolean on() { return DeckSettings.extensionAsks(app); }
     @Override public boolean blocked(String id) { return DeckSettings.extensionsBlocked(app).contains(id); }
     @Override public void block(String id) { blocked.accept(id); }
+    @Override public boolean muted(String id) { return DeckSettings.extensionsMuted(app).contains(id); }
+    @Override public void alert(ExtensionAlerts.Alert a) { ExtensionAlerts.show(app, a); }
     @Override public void toast(String text) { toast.accept(text); }
 
     @Override public String setting(String ext, String id) { return settings.get(ext, id); }

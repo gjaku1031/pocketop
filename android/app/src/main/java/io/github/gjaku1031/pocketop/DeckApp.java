@@ -185,17 +185,24 @@ public class DeckApp extends Application {
     /** 확장의 부탁을 받는 소켓 (#70, ADR-0048). 여러 번 불러도 하나다 */
     synchronized void listenExtensions() {
         if (asks != null) return;
-        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         asks = new io.github.gjaku1031.pocketop.extension.AskSocket(new io.github.gjaku1031.pocketop.extension.Asks(
                 new io.github.gjaku1031.pocketop.extension.AndroidAskPort(this, extensionSettings(),
                         text -> toast(PhoneHeadline.Toast.INFO, text),   // 로그에 적지 않는다: 확장이 쓴 글이다
-                        id -> {
-                            io.github.gjaku1031.pocketop.settings.DeckSettings.blockExtension(this, id);
-                            main.post(() -> settingEffects().changed(io.github.gjaku1031.pocketop.settings.DeckSettings.EXTENSIONS_BLOCKED));
-                        }),
+                        id -> putExtension(io.github.gjaku1031.pocketop.settings.DeckSettings.EXTENSIONS_BLOCKED, id)),
                 io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this).notices, android.os.SystemClock::elapsedRealtime),
                 io.github.gjaku1031.pocketop.guest.LinuxRuntime.guestRun("ext.sock"));
         asks.start();
+    }
+
+    private void putExtension(String key, String id) {
+        io.github.gjaku1031.pocketop.settings.DeckSettings.putExtension(this, key, id);
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> settingEffects().changed(key));
+    }
+
+    /** 이 확장의 알림을 끈다 (알림의 단추). 켜는 것은 설정 화면에서 */
+    public void muteExtension(String id) {
+        putExtension(io.github.gjaku1031.pocketop.settings.DeckSettings.EXTENSIONS_MUTED, id);
+        toast(PhoneHeadline.Toast.INFO, io.github.gjaku1031.pocketop.text.Texts.get(R.string.extension_alert_muted, id));
     }
 
     private final java.util.concurrent.ExecutorService asksAgain = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-extension-again"));

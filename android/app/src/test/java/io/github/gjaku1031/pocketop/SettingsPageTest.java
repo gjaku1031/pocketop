@@ -323,11 +323,13 @@ class SettingsPageTest {
         assertEquals("android/x/enet/LICENSE", d.get(2).path());
     }
 
-    @Test void 요청을_막은_확장은_있을_때만_보이고_누르면_푼다() {
-        assertTrue(SettingsPage.rows(SettingsPage.Group.CONNECTION, values(Map.of(), false, false)).stream().noneMatch(r -> r.id().equals(DeckSettings.EXTENSIONS_BLOCKED)));
-        Row r = row(DeckSettings.EXTENSIONS_BLOCKED, values(Map.of(DeckSettings.EXTENSIONS_BLOCKED, "example.b example.a"), false, false));
-        assertEquals("example.a, example.b", r.value());
-        assertEquals(SettingsPage.Press.What.UNBLOCK, SettingsPage.press(r).what());
+    @Test void 요청을_막거나_알림을_끈_확장은_있을_때만_보이고_누르면_푼다() {
+        for (String key : List.of(DeckSettings.EXTENSIONS_BLOCKED, DeckSettings.EXTENSIONS_MUTED)) {
+            assertTrue(SettingsPage.rows(SettingsPage.Group.CONNECTION, values(Map.of(), false, false)).stream().noneMatch(r -> r.id().equals(key)));
+            Row r = row(key, values(Map.of(key, "example.b example.a"), false, false));
+            assertEquals("example.a, example.b", r.value());
+            assertEquals(SettingsPage.Press.What.UNBLOCK, SettingsPage.press(r).what());
+        }
         assertEquals(SettingsPage.set(DeckSettings.EXTENSION_ASKS, "off"), SettingsPage.press(row(DeckSettings.EXTENSION_ASKS, values(Map.of(), false, false))).args());
     }
 }

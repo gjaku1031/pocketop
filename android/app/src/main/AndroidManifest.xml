@@ -91,6 +91,8 @@
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- 업데이트 설치(PackageInstaller 세션) 결과 (#6) -->
         <receiver android:name=".update.InstallResultReceiver" android:exported="false" />
+        <!-- 확장의 알림의 '이 확장의 알림 끄기' 단추 (#144) -->
+        <receiver android:name=".extension.ExtensionAlerts$Mute" android:exported="false" />
         <!-- 기준 화면(#242): 페어링 알림의 '코드 입력' 답장 -->
         <receiver android:name=".pacesetter.PairingReceiver" android:exported="false" />
         <!-- 우분투 GUI 앱용 Wayland 컴포지터 (끝낼 때 프로세스째 내린다) -->
