@@ -68,6 +68,9 @@ export DECK_TERM=desktop
 printf '[Desktop Entry]\nType=Application\nName=Pocketop input method\nName[ko]=Pocketop 입력기\nExec=/usr/local/bin/deck-ime\nNoDisplay=true\nX-KDE-Wayland-VirtualKeyboard=true\n' > /usr/local/share/applications/deck-ime.desktop
 kwriteconfig6 --file kwinrc --group Wayland --key InputMethod /usr/local/share/applications/deck-ime.desktop
 unset QT_IM_MODULE GTK_IM_MODULE XMODIFIERS
+# 위 막대의 칩 위젯(확장 topbar-chips, 예전 손질)은 앱이 쓴 /run/deck/deck-bar.json 을 QML XMLHttpRequest 로 읽는다: Qt 6 은 이 값이 있어야
+# file:// 를 읽는다. 떠 있는 데스크탑에 확장을 깔아도 값이 보이게 늘 켠다
+export QML_XHR_ALLOW_FILE_READ=1
 # Plasma 갱신 스크립트 (배치·트레이·바탕화면): 여기 있는 것은 plasmashell 이 사용자마다 한 번씩 돌린다. 손질을 켠 데스크탑에만 둔다
 UPD=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates
 if tweaks_wanted; then

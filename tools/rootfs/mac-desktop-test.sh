@@ -1,7 +1,7 @@
 #!/bin/bash
 # 데스크탑 맥 배치(#418)·위 막대(#421) 시험: 진짜 Plasma 없이 1초.
 #  1. 이어진 이름이 서로 맞는지: 위젯 id(metadata.json ↔ 배치 스크립트), 값 파일·소켓 이름(Java DesktopBar ↔ main.qml·deck-bar-say),
-#     글꼴 자리(Java GuestScripts.FONTS ↔ main.qml), deck-desktop-tweaks 가 file:// 읽기를 켜는지 (QML_XHR_ALLOW_FILE_READ)
+#     글꼴 자리(Java GuestScripts.FONTS ↔ main.qml), deck-desktop 이 file:// 읽기를 켜는지 (QML_XHR_ALLOW_FILE_READ)
 #  2. 모니터 상단 바와 같은 값인지 (#421 B1): QML·배치 스크립트·패널 테마의 색·크기 상수 ↔ android ui/Palette·TopBarLayout
 #  3. 배치 스크립트(deck-mac-layout.js, -2.js)를 가짜 Plasma 스크립트 API 로 node 에서 돌려, 옛 패널을 지우고 고정 아이콘을 독으로 옮기는지,
 #     #418 배치를 새 배치로 옮기는지, 트레이가 없는 홈에 트레이를 다시 다는지(deck-tray.js, #449), 트레이에 알림만 남기는지(deck-tray-notify.js, #486)
@@ -41,7 +41,7 @@ say=$(sed -n 's/.*property string say: "\([^"]*\)".*/\1/p' "$qml/main.qml")
 eq "main.qml 이 부르는 deck-bar-say 가 저장소에 있고 실행 권한" yes "$([[ -x $root/guest/rootfs$say ]] && echo yes)"
 fonts=$(sed -n 's/.*String FONTS = "\([^"]*\)".*/\1/p' "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestScripts.java")
 eq "main.qml 이 Deck 이 넣는 글꼴 자리에서 Pretendard 셋을 읽음" 3 "$(grep -c "file:///$fonts/Pretendard-\(Regular\|Medium\|Bold\)\.otf" "$qml/main.qml")"
-eq "deck-desktop-tweaks 가 file:// 읽기를 켬" 1 "$(grep -c '^export QML_XHR_ALLOW_FILE_READ=1$' "$root/guest/assets/linux/deck-desktop-tweaks.sh")"
+eq "deck-desktop 이 file:// 읽기를 켬" 1 "$(grep -c '^export QML_XHR_ALLOW_FILE_READ=1$' "$root/guest/assets/linux/deck-desktop.sh")"
 eq "deck-desktop-tweaks 가 패널 테마 deck 을 켬" 1 "$(grep -c 'key name deck ;;' "$root/guest/assets/linux/deck-desktop-tweaks.sh")"
 # 바탕화면 단색 = 바탕 터미널 배경 (#489): ghostty.conf 의 background(#rrggbb) ↔ deck-wallpaper.js 의 COLOR(r,g,b)
 gbg=$(sed -n 's/^background *= *#\{0,1\}\([0-9A-Fa-f]\{6\}\) *$/\1/p' "$root/guest/rootfs/usr/local/share/deck/ghostty.conf")

@@ -246,7 +246,7 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 
 새로 깐 데스크탑은 KDE 기본이어야 한다: 아래 패널 하나, Breeze Dark, 작업 표시줄에 Firefox, 터미널은 Konsole, Welcome Center 없음.
 
-- 어느 쪽인지: 게스트의 `/var/lib/deck/desktop-installed` 에 `look=ubuntu`(기본) 또는 `look=tweaks`(예전 손질). `~/.config/deck/desktop-tweaks` 가 있으면 손질이 켜진 홈이다. 새로 깐 데스크탑에서 손질을 시험하려면 그 파일을 만들고 데스크탑을 다시 띄운다.
+- 어느 쪽인지: 게스트의 `/var/lib/deck/desktop-installed` 에 `look=ubuntu`(기본) 또는 `look=tweaks`(예전 손질). `~/.config/deck/desktop-tweaks` 가 있으면 손질이 켜진 홈이다. 새로 깐 데스크탑에서 손질을 시험하려면 그 파일을 만들고, 게스트의 `/var/lib/deck/files-stamp` 를 지운 뒤 앱과 데스크탑을 다시 띄운다 (손질 파일은 쓰던 우분투에만 들어간다: `guest/TweakedHome`).
 - 주소 열기: 폰 터미널에서 `deck-open https://example.com`. 안 열리면 `gui/chrome.log` 와 게스트의 `/run/deck/deck-session-env` 가 있는지 본다. KDE 가 '앱 고르기' 창을 띄우면 그 파일에 `XDG_CONFIG_DIRS` 가 빠진 것이다.
 - Firefox 를 못 받았으면 폰 터미널에서 `deck-firefox-install` 을 다시 돌린다.
 - 폰 없이: `tools/rootfs/desktop-default-test.sh`.

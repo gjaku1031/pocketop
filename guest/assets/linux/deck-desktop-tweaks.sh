@@ -57,8 +57,6 @@ if [ -x $DT ] && command -v ghostty >/dev/null; then
   sed -i "s#applications:$GT#applications:deck-toggle-terminal.desktop#g" ~/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null
 fi
 # 맥 배치(#418): 위 메뉴 막대·왼쪽 독은 Plasma 갱신 스크립트 deck-mac-layout.js 가 사용자마다 한 번 만든다 (guest/rootfs, APK 가 맞춤).
-# 그 막대의 Deck 상태 위젯(io.github.gjaku1031.pocketop.bar)은 Deck 이 쓴 /run/deck/deck-bar.json 을 QML XMLHttpRequest 로 읽는다: Qt 6 은 이 값이 있어야 file:// 를 읽는다
-export QML_XHR_ALLOW_FILE_READ=1
 # 막대 바탕은 모니터 상단 바 색 (#421): Plasma 테마 deck (guest/rootfs/usr/share/plasma/desktoptheme/deck) — 위 막대 바탕만 바꾸고
 # 독·팝업은 기본(Breeze) 모양, 색은 테마에 둔 Breeze Dark (시스템 색 구성이 밝아도 어둡게).
 # 한 번만 바꾼다: 기본(breeze-dark)일 때만, 사용자가 나중에 다른 테마를 고르면 그대로 둔다 (~/.config/deck/panel-theme)

@@ -62,7 +62,9 @@ public final class GuestFiles {
      */
     public static List<String> sync(Source src, File root, HookTest hookTest) throws IOException {
         List<String> changed = new ArrayList<>();
+        boolean tweaked = TweakedHome.of(root);
         for (Entry e : index(src)) {
+            if (!tweaked && TweakedHome.only(e.path)) continue;
             byte[] want;
             try (InputStream in = src.open(PREFIX + e.path)) {
                 want = readAll(in);
