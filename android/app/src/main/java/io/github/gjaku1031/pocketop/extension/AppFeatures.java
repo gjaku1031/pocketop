@@ -11,6 +11,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * 앱에 든 기능(규격 3.5 의 {@code builtin})이 켜졌는지 정하는 한 곳 (ADR-0054). 타일, 마켓, 모니터 앱, 명령이 모두 여기에 묻는다.
@@ -38,6 +40,9 @@ public final class AppFeatures {
             for (Feature f : values()) if (f.id.equals(builtin)) return f;
             return null;
         }
+
+        /** 앱에 든 기능의 이름 모두 ({@link Fit.Device#builtins}) */
+        static Set<String> ids() { return Stream.of(values()).map(f -> f.id).collect(Collectors.toSet()); }
     }
 
     /** 폰의 것. {@link #switched} 와 {@link #users} 는 아무 스레드에서, 나머지는 메인 스레드에서 부른다 */
@@ -91,6 +96,11 @@ public final class AppFeatures {
         }
         if (data) port.erase(f);
         return List.of();
+    }
+
+    /** 깔린 확장 가운데 그 기능을 가리키는 것의 이름 ({@link Port#users}). 조건이 사라져 쉬는 확장도 깔려 있는 것이다 */
+    public static List<String> users(Declared declared, Feature f) {
+        return declared.now().stream().filter(i -> Fit.builtins(i.manifest()).contains(f.id)).map(Declared.Item::name).collect(Collectors.toList());
     }
 
     /**

@@ -76,7 +76,7 @@ final class Fit {
     private static boolean owned(String id, Origin from) { return from.kind() != Origin.Kind.REPOSITORY || from.repository().mayOwn(id); }
 
     /** 확장이 켜려는 앱 기능. 위젯의 원천은 아니다: 모르는 원천은 "—" 로 보일 뿐이다 (규격 3.6) */
-    private static List<String> builtins(Manifest m) {
+    static List<String> builtins(Manifest m) {
         List<String> out = new ArrayList<>();
         for (Map<String, Object> t : m.items("tiles")) out.add((String) map(t.get("action")).get("builtin"));
         for (Map<String, Object> w : m.items("widgets")) out.add((String) map(w.get("tap")).get("builtin"));

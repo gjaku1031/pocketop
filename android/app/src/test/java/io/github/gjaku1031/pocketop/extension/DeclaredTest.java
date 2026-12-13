@@ -77,6 +77,22 @@ class DeclaredTest {
         assertEquals(2, changes);
     }
 
+    @Test void 앱_기능을_가리키는_확장이_깔려_있는_동안_그_기능을_쓴다() throws IOException {
+        AppFeatures.Feature f = AppFeatures.Feature.GAME_STREAMING;
+        install();
+        declared.refresh();
+        assertEquals(List.of(), AppFeatures.users(declared, f), "가리키지 않는 확장");
+        Map<String, Object> couch = Examples.set(Examples.one("game-streaming"), "/id", "example.couch");
+        couch = Examples.set(couch, "/name", Examples.object("en", "Couch"));
+        record("example.couch", "1.0.0", "installed", "desktop");
+        manifest(couch, "example.couch", "1.0.0");
+        declared.refresh();
+        assertEquals(List.of("\u2068Couch\u2069"), AppFeatures.users(declared, f), "데스크탑이 없어 쉬어도 깔려 있는 것이다");
+        Files.delete(home.resolve(".local/state/pocketop/engine/records/example.couch.json"));
+        declared.refresh();
+        assertEquals(List.of(), AppFeatures.users(declared, f));
+    }
+
     @Test void 하다_만_것과_폴더가_없는_것은_빠진다() throws IOException {
         for (String state : List.of("installing", "updating", "switching", "removing")) {
             record(ID, "1.0.0", state, "base");

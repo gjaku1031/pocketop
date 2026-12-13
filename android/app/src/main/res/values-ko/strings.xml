@@ -1500,6 +1500,7 @@
     <string name="ext_fit_capability">이 기기에서는 안 돼요: %1$s</string>
     <string name="ext_fit_wireless">무선 디버깅이 필요해요. 개발자 옵션에서 켜고 Pocketop 과 페어링해 주세요</string>
     <string name="ext_fit_assets">파일을 따로 받는 확장은 아직 설치할 수 없어요</string>
+    <string name="ext_fit_carried">Pocketop 에 들어 있는 확장이라 따로 설치하지 않아요</string>
     <string name="ext_dep_missing">%1$s 에 필요한 확장을 찾지 못했어요: %2$s (%3$s)</string>
     <string name="ext_dep_range">%1$s 에는 %2$s 의 %3$s 판이 필요한데, 여기서 쓸 수 있는 판은 %4$s 이에요</string>
     <string name="ext_dep_cycle">확장들이 돌아가며 서로를 필요로 해요: %1$s</string>

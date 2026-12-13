@@ -87,7 +87,7 @@ public final class AndroidExtensionPort implements Extensions.Port {
                 Verdict v = c == null ? null : Capabilities.of(app).table().get(c);
                 return v != null && !v.no();   // 아직 모르는 것은 막지 않는다 (Verdict.State.MAYBE)
             }
-            @Override public Set<String> builtins() { return Set.of(); }   // 확장으로 켤 수 있는 앱 기능은 아직 없다
+            @Override public Set<String> builtins() { return AppFeatures.Feature.ids(); }
         };
     }
 

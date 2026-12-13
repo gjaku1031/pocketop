@@ -106,7 +106,11 @@ public class DeckApp extends Application {
 
     /** 깔린 확장이 선언한 것 (#120). 아무 스레드에서 */
     public synchronized io.github.gjaku1031.pocketop.extension.Declared declared() {
-        if (declared == null) declared = io.github.gjaku1031.pocketop.extension.AndroidDeclaredPort.declared(this);
+        if (declared == null) {
+            declared = io.github.gjaku1031.pocketop.extension.AndroidDeclaredPort.declared(this);
+            // 앱 기능을 쓰는 확장이 깔리거나 지워지면 그 기능도 켜지거나 꺼진다
+            declared.addObserver(() -> new android.os.Handler(android.os.Looper.getMainLooper()).post(this::featureUsersChanged));
+        }
         return declared;
     }
 
@@ -133,13 +137,17 @@ public class DeckApp extends Application {
             settings().setGameStreaming(on);
             settingEffects().changed(io.github.gjaku1031.pocketop.settings.DeckSettings.GAME_STREAMING);
         }
-        // 확장은 아직 앱 기능을 가리킬 수 없다 (AndroidExtensionPort 의 builtins)
-        @Override public java.util.List<String> users(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f) { return java.util.List.of(); }
+        @Override public java.util.List<String> users(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f) { return io.github.gjaku1031.pocketop.extension.AppFeatures.users(declared(), f); }
         @Override public void erase(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f) { Session.get(DeckApp.this).moonlight().erase(); }
     });
 
     /** 아무 스레드에서 */
     public io.github.gjaku1031.pocketop.extension.AppFeatures features() { return features; }
+
+    private void featureUsersChanged() {
+        if (features.on(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature.GAME_STREAMING)) new io.github.gjaku1031.pocketop.settings.DeckSettings(this).placeStreamingTile();
+        settingEffects().changed(io.github.gjaku1031.pocketop.settings.DeckSettings.GAME_STREAMING);
+    }
 
     private io.github.gjaku1031.pocketop.extension.AskSocket asks;
 

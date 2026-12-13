@@ -353,6 +353,20 @@ class ExtensionsTest {
         nothingLeft();
     }
 
+    @Test void 앱에_실려_나오는_확장은_의존으로_와도_엔진으로_깔지_않는다() throws Exception {
+        port.phone.builtins = Set.of("game-streaming");
+        Map<String, Object> streaming = manifest("game-streaming", "1.0.0");
+        Examples.set(streaming, "/needs/ubuntu", "none");
+        Examples.set(streaming, "/tiles", Examples.one("game-streaming").get("tiles"));
+        Examples.set(streaming, "/tiles/0/icon", "nf:f11b");
+        assertEquals("확장을 설치하지 못했어요: Pocketop 에 들어 있는 확장이라 따로 설치하지 않아요", get(start(official(streaming))).title());
+        list.put("game-streaming", official(streaming));
+        assertEquals("확장을 설치하지 못했어요: 함께 설치할 game-streaming: Pocketop 에 들어 있는 확장이라 따로 설치하지 않아요",
+                get(start(official(manifest("aa", "1.0.0", "game-streaming *")))).title());
+        assertEquals(List.of(), port.commands(), "엔진에 닿지 않는다");
+        nothingLeft();
+    }
+
     @Test void 엔진이_의존_때문에_안_된다면_어느_확장인지_알린다() throws Exception {
         list.put("bb", official(manifest("bb", "1.2.0")));
         port.engine.put("check", "echo '{\"ok\": false, \"error\": {\"code\": \"command-exists\", \"name\": \"x\", \"ext\": \"bb\"}, \"notes\": []}'; exit 2");

@@ -57,6 +57,18 @@ class FirstValuesTest {
         assertEquals("moonlight", HomeSlots.of((String) stored.get(DeckSettings.HOME_TILES)).cells(List.of("moonlight")).get(8));
     }
 
+    @Test void 업데이트는_있던_설정을_건드리지_않는다() {
+        stored.put(DeckSettings.LANGUAGE, "ko");
+        stored.put(DeckSettings.CAMERA_ORIENTATION, "landscape");
+        Map<String, Object> before = new HashMap<>(stored);
+        decide(true);
+        assertTrue(stored.entrySet().containsAll(before.entrySet()));
+        java.util.Set<String> added = new java.util.TreeSet<>(stored.keySet());
+        added.removeAll(before.keySet());
+        assertEquals(new java.util.TreeSet<>(List.of(DeckSettings.WIDGETS, DeckSettings.GAME_STREAMING, DeckSettings.HOME_TILES)), added);
+        assertEquals("on", streaming());
+    }
+
     @Test void 옮겨_둔_게임_스트리밍_타일은_그_자리다() {
         stored.put(DeckSettings.HOME_TILES, "moonlight,ubuntu,monitor,notices,market,settings,deckquit,,phoneterm");
         decide(true);

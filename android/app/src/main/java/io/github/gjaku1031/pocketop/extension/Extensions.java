@@ -361,6 +361,8 @@ public final class Extensions {
         Manifest m = reader.full(json);
         List<Problem> problems = bundle.check(m, port.images());
         if (!problems.isEmpty()) throw new BadManifestException(problems);
+        // 여기로 깔면 '깔림' 이 앱 설정과 게스트에 두 벌이 된다 (ADR-0054). 다른 확장의 의존으로 와도 마찬가지다
+        if (AppFeatures.carried(m, got.origin()) != null) throw new Misfit(ShownText.of(R.string.ext_fit_carried));
         misfit = Fit.rest(m, got.origin(), device);
         if (misfit != null) throw new Misfit(misfit);
         return new Ready(new Dependencies.Candidate(m, got.origin()), bundle, got.digest());

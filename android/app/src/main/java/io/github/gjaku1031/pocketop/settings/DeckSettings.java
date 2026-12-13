@@ -352,7 +352,15 @@ public final class DeckSettings {
     /** 켤 때 타일의 자리도 적는다: 적지 않으면 그 뒤에 깐 확장의 타일이 그 칸에 선다 */
     private static void streaming(SharedPreferences p, SharedPreferences.Editor e, boolean on) {
         e.putString(GAME_STREAMING, on ? "on" : "off");
-        if (on) e.putString(HOME_TILES, HomeSlots.of(p.getString(HOME_TILES, "")).with(List.of(STREAMING_TILE)).save());
+        if (on) e.putString(HOME_TILES, withStreaming(p));
+    }
+
+    private static String withStreaming(SharedPreferences p) { return HomeSlots.of(p.getString(HOME_TILES, "")).with(List.of(STREAMING_TILE)).save(); }
+
+    /** 스위치가 아니라 다른 확장이 게임 스트리밍을 켰을 때도 타일의 자리를 적는다. 이미 있으면 그 자리다 */
+    public void placeStreamingTile() {
+        String now = withStreaming(p);
+        if (!now.equals(p.getString(HOME_TILES, ""))) p.edit().putString(HOME_TILES, now).apply();
     }
 
     public boolean gameStreaming() { return "on".equals(p.getString(GAME_STREAMING, "off")); }
