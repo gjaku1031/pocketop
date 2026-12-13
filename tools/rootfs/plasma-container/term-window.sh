@@ -32,6 +32,13 @@ ancestry() { # ancestry <이름> <pid>
 shape() { kjs "workspace.stackingOrder.filter(w => w.resourceClass === '$1').forEach(w => print('OUT', w.maximizeMode, w.keepBelow, w.skipTaskbar, w.skipSwitcher, !w.noBorder && w.frameGeometry.height > w.clientGeometry.height ? 'title' : 'bare'));"; }
 env_of() { tr '\0' '\n' < "/proc/$1/environ" | grep -c '^DECK_TERM=desktop$'; }
 
+# 로그아웃할 때 KDE 가 떠 있던 프로그램을 적는 것과, 다음에 여는 것. 적는 이름은 작업 표시줄이 그 창을 붙이는 실행 항목이다
+libexec=$(dirname /usr/lib/*/libexec/plasma-fallback-session-save) state=~/.local/state/plasmasessionrestorestaterc
+logout_() { # 창의 목록을 다 받기 전에 끝나 비어 있을 때가 있다: 적힐 때까지
+  for _ in 1 2 3 4 5; do sleep 3; "$libexec/plasma-fallback-session-save" >> /out/session.log 2>&1; grep -q appId $state && break; done; cp $state /tmp/state; }
+login() { cp /tmp/state $state; "${@:-true}"; "$libexec/plasma-fallback-session-restore" >> /out/session.log 2>&1; sleep 6; }
+cut_() { eval "$(grep '^sed .*plasmasessionrestorestaterc' /guest/assets/linux/deck-desktop.sh)"; }   # deck-desktop 이 세션 앞에 하는 것
+
 # ---------- 1. 옛 손질 ----------
 OFF=~/.config/deck/desktop-term-off; mkdir -p ~/.config/deck
 cp /guest/assets/linux/deck-toggle.sh /usr/local/bin/deck-toggle; chmod +x /usr/local/bin/deck-toggle
@@ -59,7 +66,6 @@ s=$(shell_of $WIN); ancestry old-window "$s"; eq "DECK_TERM" 1 "$(env_of "$s")"
 alt_t; a=$(wins); alt_t; b=$(wins); kjs 'workspace.activeWindow = workspace.stackingOrder.filter(w => w.resourceClass === "a.other")[0];' > /dev/null; sleep 1; c=$(wins); alt_t
 eq "앞이면 내리고, 내려가 있으면 올리고, 뒤에 있으면 앞으로" "a.other:up* $WIN:down / a.other:up $WIN:up* / a.other:up* $WIN:up / a.other:up $WIN:up*" "$a / $b / $c / $(wins)"
 python3 /deck/press.py 125 49; sleep 3; eq "⌘N: 새 창" "a.other:up $WIN:up $WIN:up*" "$(wins)"
-eq "독: 두 창이 고정한 터미널의 아이콘에 붙는다 (실행 항목)" "deck-toggle-terminal.desktop" "$(grep -lx "StartupWMClass=$WIN" $APPS/*.desktop | xargs -n1 basename)"
 rm -f $OFF; alt_t; alt_t; eq "바탕에 깔기로 되돌려도 떠 있는 창은 그대로 움직인다" "a.other:up $WIN:up $WIN:up* / alive" "$(wins) / $(alive "$s")"
 close $WIN; alt_t 0; until_ 20 has_win $DESK; sleep 2; eq "닫은 뒤의 Alt+T 는 바탕 터미널을 띄운다" "3 true true true bare" "$(shape $DESK)"
 stop
@@ -68,8 +74,8 @@ stop
 eq "보통 창: 데스크탑을 켜도 저절로 뜨지 않는다" "" "$(wins)"
 alt_t 0; until_ 20 has_win $WIN; sleep 2; close $WIN; sleep 4; a=$(wins); alt_t 0; until_ 20 has_win $WIN
 eq "닫으면 다시 뜨지 않고, 누르면 열린다" "/$WIN:up*" "$a/$(wins)"
-# 로그아웃할 때 KDE 가 떠 있던 프로그램을 적는 것
-touch /tmp/before-save; save=(/usr/lib/*/libexec/plasma-fallback-session-save); "${save[0]}" > /out/session-save.log 2>&1; find ~ -newer /tmp/before-save -type f -exec grep -l -i "session\|toggle" {} + > /out/session-files; xargs -r tail -n +1 < /out/session-files > /out/session-saved
+logout_; close $WIN; login; eq "로그아웃할 때 떠 있던 터미널을 KDE 가 다시 열지 않는다. 창은 독의 아이콘에 붙는다" "appId=deck-toggle-terminal.desktop / " "$(grep appId /tmp/state) / $(wins)"
+alt_t 0; until_ 20 has_win $WIN; sleep 2
 close $WIN; (ghostty --gtk-single-instance=true > /dev/null 2>&1 &); until_ 20 has_win com.mitchellh.ghostty; sleep 2
 alt_t; a=$(wins); alt_t; eq "시작 메뉴에서 연 ghostty 도 같은 터미널이다" "com.mitchellh.ghostty:down / com.mitchellh.ghostty:up*" "$a / $(wins)"
 pkill -x ghostty; stop
@@ -113,6 +119,8 @@ kill "$(term_pid $DESK)"; until_ 10 no_win $DESK; sleep 5; a=$(wins)
 run launcher "" /opt/pocketop/bin/$T toggle; until_ 20 has_win $WIN; sleep 3; ancestry launcher-window "$(shell_of $WIN)"
 eq "닫으면 다시 뜨지 않고, 부르면 보통 창이 열린다" "a.other:up* / a.other:up $WIN:up*" "$a / $(wins)"
 e_stop; e_start; sleep 4; eq "데스크탑을 다시 켜도 저절로 뜨지 않는다" "" "$(wins)"
+alt_t 0; until_ 20 has_win $WIN; logout_; close $WIN; login; a=$(wins); close $WIN; login cut_
+eq "로그아웃할 때 떠 있던 터미널을 KDE 가 다시 열지 않는다 (deck-desktop 이 빼지 않으면 연다)" "appId=pocketop-terminal.desktop / $WIN:up* / " "$(grep appId /tmp/state) / $a / $(wins)"
 alt_t 0; until_ 20 has_win $WIN; sleep 3; s=$(shell_of $WIN); t_remove; sleep 2
 eq "확장을 지워도 떠 있는 보통 창은 끄지 않는다" "$WIN:up* alive" "$(wins) $(alive "$s")"
 e_stop
