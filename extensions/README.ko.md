@@ -119,7 +119,7 @@ tools/debug/gui.sh ext 'remove alice.tea'
 1. [심사 기준](REVIEW.ko.md)을 읽는다. 라이선스는 오픈소스여야 한다.
 2. 확장을 공개 저장소에 올리고 커밋한다. 묶음은 저장소 맨 위나 세 단계 안의 폴더다.
 3. 추적하지 않는 파일이 없는 작업 폴더에서 해시를 낸다: `tools/ci/ext-manifest-check.py --digest <묶음 폴더>`
-4. `index.json` 의 `extensions` 에 더한다. `path` 는 묶음이 저장소 맨 위에 있으면 뺀다.
+4. `index.json` 의 `extensions` 에 더한다. `path` 는 묶음이 저장소 맨 위에 있으면 뺀다. 설치 가이드에서 권할지를 정하는 `recommended` 는 적지 않는다: 심사하는 사람이 정한다.
 
    ```json
    {

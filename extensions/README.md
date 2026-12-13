@@ -119,7 +119,7 @@ The official list is [`index.json`](index.json) in this folder. Your extension s
 1. Read the [review criteria](REVIEW.md). The license must be open source.
 2. Commit your extension to a public repository. The bundle is the top of the repository or a folder up to three levels down.
 3. In a checkout without untracked files, get the hash: `tools/ci/ext-manifest-check.py --digest <bundle folder>`
-4. Add an entry to `extensions` in `index.json`. Leave out `path` if the bundle is the top of the repository.
+4. Add an entry to `extensions` in `index.json`. Leave out `path` if the bundle is the top of the repository. Leave out `recommended` too: it decides what the setup guide suggests, and the reviewer sets it.
 
    ```json
    {
