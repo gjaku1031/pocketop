@@ -37,7 +37,7 @@ class CrashAskTest {
         assertEquals(List.of(), look());
     }
 
-    @Test void 고르면_알림을_거두고_옛_백업으로_답이_사라져도_다시_넣지_않는다() throws IOException {
+    @Test void 고르면_알림을_거두고_답이_사라져도_다시_넣지_않는다() throws IOException {
         look();
         answered = true;
         assertEquals(List.of(), look());
@@ -51,7 +51,7 @@ class CrashAskTest {
         answered = true;
         assertEquals(List.of(), look());
         guided = false;
-        answered = false;   // 가이드의 우분투 단계에서 옛 백업을 복원했다
+        answered = false;
         assertEquals(List.of(), look());
     }
 }

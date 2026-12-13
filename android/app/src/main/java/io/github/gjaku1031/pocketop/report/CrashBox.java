@@ -22,6 +22,9 @@ final class CrashBox {
     /** 앱이 뜨자마자 거듭 죽을 때 쌓이는 기록의 상한 */
     static final int RAW = 5;
 
+    /** 기록 하나로 보고를 만들어 보는 횟수. 마지막에는 꼭 있어야 할 것만 담는다 ({@link CrashSender}) */
+    static final int TRIES = 3;
+
     private final File raw, out, state;
 
     CrashBox(File dir) {
@@ -37,19 +40,35 @@ final class CrashBox {
         write(new File(raw, c.at() + "-" + pid), c.save());
     }
 
-    /** 남은 기록을 꺼내며 지운다. 다 쓴 뒤에 지우면, 읽다가 죽는 기록 하나가 앱을 켤 때마다 다시 죽인다 */
-    List<Crash> takeRaw() {
-        List<Crash> all = new ArrayList<>();
-        for (File f : files(raw)) {
-            try {
-                all.add(Crash.read(read(f)));
-            } catch (IOException | JSONException | IllegalArgumentException e) {
-                // 쓰다가 끊긴 기록
-            } finally {
-                f.delete();
-            }
+    /** 안드로이드가 적어 둔 네이티브 크래시도 같은 자리에 둔다: 보고를 만들다 죽어도 남게 */
+    void keepNative(Crash c) throws IOException, JSONException { write(new File(raw, c.at() + "-native"), c.save()); }
+
+    /** 남은 기록. 오래된 것부터 */
+    List<File> raw() { return files(raw); }
+
+    /** 꺼낸 기록. 보고를 만들었으면 file 을 지운다 */
+    record Raw(File file, Crash crash, boolean last) { }
+
+    /**
+     * 기록 하나를 꺼낸다. 읽기 앞에 몇 번째인지를 파일 이름에 적는다: 앱이 켜지자마자 거듭 죽으면 다음에 이어서 하고,
+     * 이 기록을 다루다가 죽는 것이면 {@link #TRIES} 번에서 멈춘다.
+     *
+     * @return 더 해 보지 않거나 읽을 수 없으면 지우고 null
+     */
+    Raw take(File f) throws IOException {
+        int dot = f.getName().indexOf('.'), tries = dot < 0 ? 0 : Integer.parseInt(f.getName().substring(dot + 1));
+        if (tries >= TRIES) {
+            f.delete();
+            return null;
         }
-        return all;
+        File now = new File(raw, (dot < 0 ? f.getName() : f.getName().substring(0, dot)) + "." + (tries + 1));
+        Files.move(f.toPath(), now.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        try {
+            return new Raw(now, Crash.read(read(now)), tries + 1 == TRIES);
+        } catch (JSONException | IllegalArgumentException e) {   // 쓰다가 끊긴 기록
+            now.delete();
+            return null;
+        }
     }
 
     // ================= 보낼 보고 =================

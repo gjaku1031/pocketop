@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.guest;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.json.JSONArray;
@@ -29,6 +30,8 @@ public final class BackupPrefs {
      * 남은 값(만료일)도 그 폰의 것이라 새로 정한다. {@link LastBackup}·종료 때 하기로 한 일·설치 가이드를 어디까지 했는지도 이 폰의 것이다.
      */
     static final String[] EXCLUDED = {"deck-update", LastBackup.PREFS, "deck-later", io.github.gjaku1031.pocketop.setup.Guide.PREFS};
+    /** 사람이 이 폰의 화면에서만 바꾸는 값. 담지도, 백업에서 넣지도 않는다: 크래시 보고의 동의 (ADR-0056) */
+    private static final Map<String, Set<String>> BY_HAND = Map.of("deck", Set.of(DeckSettings.CRASH_REPORTS));
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9._-]{1,100}");
 
     private BackupPrefs() { }
@@ -39,12 +42,25 @@ public final class BackupPrefs {
         return NAME.matcher(name).matches();
     }
 
+    private static boolean byHand(String file, String key) { return BY_HAND.getOrDefault(file, Set.of()).contains(key); }
+
+    /** 설정 파일 하나를 백업의 것으로 갈아 끼운 값. 사람이 화면에서만 바꾸는 값은 백업에 무엇이 들었든 이 폰의 지금 값이다 */
+    static Map<String, Object> replaced(String file, Map<String, Object> backup, Map<String, ?> now) {
+        Map<String, Object> out = new LinkedHashMap<>(backup);
+        for (String key : BY_HAND.getOrDefault(file, Set.of())) {
+            out.remove(key);
+            if (now.containsKey(key)) out.put(key, now.get(key));
+        }
+        return out;
+    }
+
     public static String toJson(Map<String, ? extends Map<String, ?>> files) throws IOException {
         try {
             JSONObject root = new JSONObject();
             for (Map.Entry<String, ? extends Map<String, ?>> f : files.entrySet()) {
                 JSONObject o = new JSONObject();
                 for (Map.Entry<String, ?> e : f.getValue().entrySet()) {
+                    if (byHand(f.getKey(), e.getKey())) continue;
                     JSONObject v = value(e.getValue());
                     if (v != null) o.put(e.getKey(), v);
                 }

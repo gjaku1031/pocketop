@@ -143,7 +143,9 @@ public final class AndroidCrash {
                 if (i.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE) out.add(exit(i));
             return out;
         }
-        @Override public CrashReport.Facts facts(Crash c) {
+        @Override public CrashReport.Facts facts(Crash c, boolean least) {
+            // 로그를 읽고 GPU 를 여는 데 1초쯤 걸린다
+            if (least) return new CrashReport.Facts(DeckSettings.updateChannel(app), Capabilities.phone(), List.of());
             return new CrashReport.Facts(DeckSettings.updateChannel(app), Capabilities.of(app).device(), appLog(c.at()));
         }
         @Override public Redactor redactor() { return AndroidReport.redactor(app); }

@@ -951,9 +951,10 @@ public final class Backup {
     private static void applyPrefs(Context c, Map<String, Map<String, Object>> prefs, boolean clear) throws IOException {
         for (Map.Entry<String, Map<String, Object>> f : prefs.entrySet()) {
             if (!BackupPrefs.included(f.getKey())) continue;
-            android.content.SharedPreferences.Editor ed = c.getSharedPreferences(f.getKey(), Context.MODE_PRIVATE).edit();
+            android.content.SharedPreferences now = c.getSharedPreferences(f.getKey(), Context.MODE_PRIVATE);
+            android.content.SharedPreferences.Editor ed = now.edit();
             if (clear) ed.clear();
-            for (Map.Entry<String, Object> e : f.getValue().entrySet()) {
+            for (Map.Entry<String, Object> e : BackupPrefs.replaced(f.getKey(), f.getValue(), now.getAll()).entrySet()) {
                 Object v = e.getValue();
                 String k = e.getKey();
                 if (v instanceof String) ed.putString(k, (String) v);

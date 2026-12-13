@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.media;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.report.Masked;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.ShownText;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -124,12 +125,13 @@ public final class MicChoice {
 
     /**
      * 로그·{@code gui "mic"} 의 장치 글 (#423): AudioRecord 가 실제로 붙은 장치({@code getRoutedDevice}), 아직 모르면 요청한 장치에 "(요청)",
-     * 둘 다 없으면 "기본". 종류 숫자는 {@code AudioDeviceInfo.TYPE_*}
+     * 둘 다 없으면 "기본". 종류 숫자는 {@code AudioDeviceInfo.TYPE_*}.
+     * 이어폰 이름에는 주인의 이름이 든다: 로그에 남는 글이라 두른다
      */
     @NotShown("로그와 디버그 답")
     public static String routed(Dev routed, Dev requested) {
-        if (routed != null) return routed.type + ":" + routed.name;
-        if (requested != null) return requested.type + ":" + requested.name + "(요청)";
+        if (routed != null) return routed.type + ":" + Masked.of(routed.name);
+        if (requested != null) return requested.type + ":" + Masked.of(requested.name) + "(요청)";
         return "기본";
     }
 

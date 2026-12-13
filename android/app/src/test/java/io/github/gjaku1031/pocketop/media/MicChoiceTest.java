@@ -99,8 +99,8 @@ class MicChoiceTest {
 
     @Test void 장치_글은_실제_경로가_먼저() {
         // #423: 로그·gui mic 의 장치는 AudioRecord 가 실제로 붙은 곳 (경로 변경 알림에서 다시 센다)
-        assertEquals("15:SM-S928N", MicChoice.routed(BOTTOM, BUDS), "실제 경로가 있으면 요청한 장치보다 그것");
-        assertEquals("7:Galaxy Buds2 Pro(요청)", MicChoice.routed(null, BUDS), "경로를 아직 모르면 요청한 장치");
+        assertEquals("15:⟦SM-S928N⟧", MicChoice.routed(BOTTOM, BUDS), "실제 경로가 있으면 요청한 장치보다 그것");
+        assertEquals("7:⟦Galaxy Buds2 Pro⟧(요청)", MicChoice.routed(null, BUDS), "경로를 아직 모르면 요청한 장치");
         assertEquals("기본", MicChoice.routed(null, null));
     }
 

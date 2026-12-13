@@ -1513,7 +1513,7 @@
     <string name="report_deep">깊은 진단</string>
 
     <!-- 크래시 자동 보고 (#23) -->
-    <string name="crash_notice">보내는 것: 앱이 꺼진 코드의 자리, 앱과 안드로이드의 판, 기기 모델과 능력표, 꺼지기 전의 앱 로그. IP·호스트·머신·사용자 이름은 가리고, 친 글자와 클립보드와 파일은 담지 않아요.\n보고는 Cloudflare 를 거쳐 메인테이너 서버로 가요.\n30일 뒤 지워져요. 보고마다 번호가 붙고, 설정 › 업데이트와 정보 › \'보낸 크래시 보고\' 에서 바로 지울 수 있어요.</string>
+    <string name="crash_notice">보내는 것: 앱이 꺼진 때와 코드의 자리(프로세스와 스레드 이름, 꺼질 때 남긴 글), 앱의 판과 업데이트 채널, 안드로이드와 One UI 의 판, 기기 모델과 칩과 GPU, 능력표, 꺼지기 전의 앱 로그. IP 와 호스트·머신·사용자·이어폰·모니터 이름은 가리고, 친 글자와 클립보드와 파일은 담지 않아요.\n보고는 Cloudflare 를 거쳐 메인테이너 서버로 가요.\n30일 뒤 지워져요. 보고마다 번호가 붙고, 설정 › 업데이트와 정보 › \'보낸 크래시 보고\' 에서 바로 지울 수 있어요.</string>
     <string name="crash_ask">앱이 죽으면 자동으로 알릴까요?</string>
     <string name="setting_crash_reports">크래시 자동 보고</string>
     <string name="setting_crash_reports_sub">앱이 갑자기 꺼지면 까닭을 메인테이너에게 보내요. 개인 정보는 가려요</string>

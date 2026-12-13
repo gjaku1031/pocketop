@@ -100,13 +100,19 @@ public final class Capabilities {
         return sb.append('\n').append(table().text()).toString();
     }
 
-    /** 크래시 보고의 device 칸 (docs/report-api.md). 모르는 것은 null */
-    public Map<String, Object> device() {
+    /** {@link #device} 가운데 바로 아는 것 */
+    public static Map<String, Object> phone() {
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("manufacturer", Build.MANUFACTURER);
         d.put("model", Build.MODEL);
         d.put("android", Build.VERSION.RELEASE);
         d.put("sdk", Build.VERSION.SDK_INT);
+        return d;
+    }
+
+    /** 크래시 보고의 device 칸 (docs/report-api.md). 모르는 것은 null */
+    public Map<String, Object> device() {
+        Map<String, Object> d = phone();
         d.put("one_ui", oneUi());
         d.put("soc", Api.android12() ? Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL : null);
         String gpu = GpuName.read();

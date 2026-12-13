@@ -48,7 +48,8 @@ final class CrashSender {
         /** 이 판을 깐 때 */
         long installedAt();
         List<Exit> nativeExits();
-        CrashReport.Facts facts(Crash c);
+        /** @param least 얼른 얻는 것만: 앱이 켜지자마자 거듭 죽어 다 모을 틈이 없었다 */
+        CrashReport.Facts facts(Crash c, boolean least);
         Redactor redactor();
     }
 
@@ -87,34 +88,48 @@ final class CrashSender {
 
     // ================= 만들기 =================
     private boolean gather(CrashBox.State s, long now) throws IOException {
-        List<Crash> all = box.takeRaw();
-        List<Exit> exits = new ArrayList<>(port.nativeExits());
-        exits.sort(Comparator.comparingLong(Exit::at));
-        boolean waits = false;
-        for (Exit e : exits) {
-            if (e.at() <= s.seen) continue;
-            String trace = e.trace();
-            if (trace == null && Math.abs(now - e.at()) < TRACE_WAIT) { waits = true; break; }
-            s.seen = e.at();
-            Crash.App was = e.at() < port.installedAt() && s.version != null ? s.version : port.version();
-            all.add(new Crash(Crash.Kind.NATIVE, e.at(), e.process(), "", was, trace != null ? trace : e.status() + "\n" + e.log()));
-        }
-        box.save(s);   // 만들기 앞에: 만들다가 죽는 크래시가 켤 때마다 다시 오지 않게
-        for (Crash c : all) {
+        boolean waits = natives(s, now);
+        for (File f : box.raw()) {
+            CrashBox.Raw r = box.take(f);
+            if (r == null) continue;
+            Crash c = r.crash();
             String sign = c.signature();
             if (s.made.size() >= A_DAY || s.made.stream().anyMatch(m -> m.signature().equals(sign))) {
                 Log.i(AndroidReport.TAG, "크래시 보고를 만들지 않음 (하루 한도): " + c.kind().id + " " + sign);
-                continue;
-            }
-            try {
-                box.put(CrashReport.of(c, port.facts(c), port.redactor()), sign);
+            } else {
+                try {
+                    box.put(CrashReport.of(c, port.facts(c, r.last()), port.redactor()), sign);
+                } catch (JSONException | RuntimeException e) {   // 하나가 안 돼도 나머지는 만든다
+                    Log.w(AndroidReport.TAG, "크래시 보고를 만들지 못함", e);
+                    continue;
+                }
                 s.made.add(new CrashBox.Made(sign, now));
+                box.save(s);   // 기록을 지우기 앞에: 여기서 죽어도 같은 보고를 또 만들지 않게
                 Log.i(AndroidReport.TAG, "크래시 보고를 만듦: " + c.kind().id + " " + sign);
-            } catch (JSONException | RuntimeException e) {   // 하나가 안 돼도 나머지는 만든다
-                Log.w(AndroidReport.TAG, "크래시 보고를 만들지 못함", e);
             }
+            r.file().delete();
         }
         return waits;
+    }
+
+    /** 새 네이티브 크래시를 기록으로 옮긴다 */
+    private boolean natives(CrashBox.State s, long now) throws IOException {
+        List<Exit> exits = new ArrayList<>(port.nativeExits());
+        exits.sort(Comparator.comparingLong(Exit::at));
+        for (Exit e : exits) {
+            if (e.at() <= s.seen) continue;
+            String trace = e.trace();
+            if (trace == null && Math.abs(now - e.at()) < TRACE_WAIT) return true;
+            Crash.App was = e.at() < port.installedAt() && s.version != null ? s.version : port.version();
+            try {
+                box.keepNative(new Crash(Crash.Kind.NATIVE, e.at(), e.process(), "", was, trace != null ? trace : e.status() + "\n" + e.log()));
+            } catch (JSONException x) {
+                Log.w(AndroidReport.TAG, "네이티브 크래시를 적어 두지 못함", x);
+            }
+            s.seen = e.at();
+            box.save(s);
+        }
+        return false;
     }
 
     // ================= 보내기 =================

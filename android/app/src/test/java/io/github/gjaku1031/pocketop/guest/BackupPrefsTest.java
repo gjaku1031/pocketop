@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.settings.DeckSettings;
+
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -46,6 +48,26 @@ class BackupPrefsTest {
         assertFalse(BackupPrefs.included(io.github.gjaku1031.pocketop.setup.Guide.PREFS), "권한은 폰마다 다시 받는다 (ADR-0043)");
         assertTrue(BackupPrefs.included("deck"));
         assertTrue(BackupPrefs.included("moonlight"));
+    }
+
+    @Test
+    void 크래시_보고의_동의는_담지_않고_복원해도_이_폰의_것이_남는다() throws IOException {
+        String key = DeckSettings.CRASH_REPORTS;
+        assertEquals(Map.of("deck", Map.of("phoneTextSize", 14)), BackupPrefs.fromJson(BackupPrefs.toJson(Map.of("deck", Map.of(key, true, "phoneTextSize", 14)))));
+
+        // 동의를 담던 때의 백업이거나 손으로 지어낸 백업
+        Map<String, Object> old = BackupPrefs.fromJson("{\"deck\":{\"" + key + "\":{\"b\":true},\"phoneTextSize\":{\"i\":14}}}").get("deck");
+        assertEquals(Map.of("phoneTextSize", 14), BackupPrefs.replaced("deck", old, Map.of("phoneTextSize", 20)), "물은 적 없는 폰");
+        assertEquals(Map.of("phoneTextSize", 14, key, false), BackupPrefs.replaced("deck", old, Map.of(key, false)), "끈 사람");
+        assertEquals(Map.of("phoneTextSize", 14, key, true), BackupPrefs.replaced("deck", Map.of("phoneTextSize", 14), Map.of(key, true)), "켠 사람");
+        assertEquals(old, BackupPrefs.replaced("moonlight", old, Map.of()));
+    }
+
+    @Test
+    void 설정을_넣는_길은_이_폰의_값을_지키는_곳_하나다() throws IOException {
+        String backup = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/io/github/gjaku1031/pocketop/guest/Backup.java"));
+        assertEquals(1, backup.split("\\.edit\\(\\)", -1).length - 1);
+        assertTrue(backup.contains("BackupPrefs.replaced(f.getKey(), f.getValue(), now.getAll())"));
     }
 
     @Test

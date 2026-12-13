@@ -51,6 +51,9 @@ class CrashSenderTest {
 
     // 이 폰
     private boolean agreed = true;
+    /** 보고에 담을 것을 다 모으기 전에 앱이 죽는다 / 얼른 얻는 것만 모으다가도 죽는다 */
+    private boolean dies, diesAlways;
+    private static final class Died extends Error { }
     private long now = T0, installedAt = 0;
     private Crash.App version = new Crash.App("0.3.0", 100);
     private final List<CrashSender.Exit> exits = new ArrayList<>();
@@ -100,12 +103,13 @@ class CrashSenderTest {
         @Override public Crash.App version() { return version; }
         @Override public long installedAt() { return installedAt; }
         @Override public List<CrashSender.Exit> nativeExits() { return exits; }
-        @Override public CrashReport.Facts facts(Crash c) {
+        @Override public CrashReport.Facts facts(Crash c, boolean least) {
+            if (dies && !least || diesAlways) throw new Died();
             Map<String, Object> d = new HashMap<>();
             d.put("model", "SM-X000");
             d.put("sdk", 33);
             d.put("gpu", null);
-            return new CrashReport.Facts("stable", d, log);
+            return new CrashReport.Facts("stable", d, least ? List.of() : log);
         }
         @Override public Redactor redactor() { return new Redactor(List.of("지어낸서재PC", "fakebox", "fakeuser")); }
     };
@@ -200,7 +204,7 @@ class CrashSenderTest {
         javaCrash(10);
         exits.add(nativeCrash(now++, "signal 11 (SIGSEGV)\n"));
         sender.look();
-        assertEquals(0, box.takeRaw().size());
+        assertEquals(0, box.raw().size());
         agreed = true;   // 나중에 켜도 그 앞의 것은 가지 않는다
         now += 1000;
         sender.look();
@@ -251,7 +255,46 @@ class CrashSenderTest {
 
     @Test void 보기_전에_쌓이는_기록에도_상한이_있다() throws Exception {
         for (int n = 0; n < 50; n++) javaCrash(n);
-        assertEquals(CrashBox.RAW, box.takeRaw().size());
+        assertEquals(CrashBox.RAW, box.raw().size());
+    }
+
+    // ================= 켜자마자 거듭 죽을 때 =================
+    private void lookAndDie() throws IOException {
+        try { sender.look(); } catch (Died e) { /* 다음에 켤 때 이어서 본다 */ }
+    }
+
+    @Test void 보고를_만드는_사이에_거듭_죽어도_한_건은_간다() throws Exception {
+        dies = true;
+        for (int n = 0; n < 10; n++) { javaCrash(10); lookAndDie(); }
+        assertEquals(1, got.size());
+        assertEquals("", got.get(0).json().getString("log"), "얼른 얻는 것만");
+        assertTrue(got.get(0).json().getString("stack").contains("Fake.java:10"));
+    }
+
+    @Test void 네이티브_크래시도_만드는_사이에_죽으면_이어서_만든다() throws Exception {
+        exits.add(nativeCrash(now, "signal 11 (SIGSEGV)\n#00 pc 01  a.so\n"));
+        now += 1000;
+        dies = true;
+        lookAndDie();
+        dies = false;
+        sender.look();
+        sender.look();
+        assertEquals(1, got.size());
+        assertEquals("native", got.get(0).json().getString("kind"));
+        assertTrue(got.get(0).json().getString("log").contains("컴포지터 시작"), "죽지 않으면 다 담는다");
+    }
+
+    @Test void 다루기만_하면_죽는_기록은_세_번에서_버리고_다음_것은_간다() throws Exception {
+        javaCrash(10);
+        diesAlways = true;
+        for (int n = 0; n < CrashBox.TRIES; n++) lookAndDie();
+        assertEquals(1, box.raw().size());
+        diesAlways = false;
+        javaCrash(11);
+        sender.look();
+        assertEquals(1, got.size());
+        assertTrue(got.get(0).json().getString("stack").contains("Fake.java:11"));
+        assertEquals(0, box.raw().size());
     }
 
     // ================= 안 될 때 =================
@@ -360,11 +403,21 @@ class CrashSenderTest {
         for (Got g : got) {
             String sent = g.json().toString();
             for (String secret : new String[]{"192.0.2.17", "198.51.100.9", "2001:db8", "example.com", "fakebox", "fakeuser", "지어낸서재PC", "github_pat", "fakebearer", "FakeHomeWifi",
-                    "048213", "지어낸붙여넣기", "지어낸친글자", "KEYCODE", "fakecommand", "fakepass", "지어낸알림제목", "지어낸이어폰", "지어낸문서"})
+                    "048213", "지어낸붙여넣기", "지어낸친글자", "KEYCODE", "fakecommand", "fakepass", "지어낸알림제목", "지어낸이어폰", "지어낸문서", "지어낸에어팟", "지어낸거실TV"})
                 assertFalse(sent.contains(secret), secret + " 이 남음: " + sent);
             assertTrue(sent.contains("모니터 연결됨 119.88Hz") && sent.contains("컴포지터가 끊김"), "진단할 줄은 남는다");
+            assertTrue(sent.contains("마이크 켬: 장치 7:<가림>(요청)") && sent.contains("모니터 화면 만듦: <가림> (2)"), sent);
             assertFalse(sent.contains("1199 frames"));
         }
+    }
+
+    @Test void 이어폰의_이름은_로그를_적는_코드의_글_그대로도_가려진다() throws Exception {
+        io.github.gjaku1031.pocketop.media.MicChoice.Dev buds = new io.github.gjaku1031.pocketop.media.MicChoice.Dev(3, 7, "지어낸에어팟");
+        log = List.of("12-13 20:20:01.001  1  2 I DeckMic : 마이크 켬: 장치 " + io.github.gjaku1031.pocketop.media.MicChoice.routed(buds, null),
+                "12-13 20:20:01.001  1  2 I DeckMic : 마이크 켬: 장치 " + io.github.gjaku1031.pocketop.media.MicChoice.routed(null, buds));
+        javaCrash(10);
+        sender.look();
+        assertFalse(got.get(0).json().toString().contains("지어낸에어팟"));
     }
 
     /** 이름으로 예외인 줄 모르는 예외 */

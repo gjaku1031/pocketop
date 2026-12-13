@@ -1104,7 +1104,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         try {
             presentation.show();
             // 폰 관문이 센다: 모니터를 빼고 꽂으면 한 줄 (#353)
-            Log.i(MonitorPresentation.TAG, "모니터 화면 만듦: " + d.getName() + " (" + d.getDisplayId() + ")");
+            Log.i(MonitorPresentation.TAG, "모니터 화면 만듦: " + io.github.gjaku1031.pocketop.report.Masked.of(d.getName()) + " (" + d.getDisplayId() + ")");
             showRetries = 0;
             problem = null;   // 이름·해상도는 설정의 모니터 묶음이 Display 에서 바로 읽는다 (#464)
         } catch (Exception ex) {

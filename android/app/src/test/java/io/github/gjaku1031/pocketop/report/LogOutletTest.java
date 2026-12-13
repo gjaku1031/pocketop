@@ -46,6 +46,18 @@ class LogOutletTest {
         assertEquals(Set.of("DeepDiagnosis.java"), having("\"logcat -"));
     }
 
+    /** 크래시 보고는 사람이 보지 않고 나간다. 이름을 얻는 부름이 로그의 줄에 그대로 있으면 실패한다 */
+    @Test void 이어폰과_모니터의_이름은_로그에서_두른다() throws IOException {
+        Pattern name = Pattern.compile("getProductName\\(\\)|\\b(?:d|now|display)\\.getName\\(\\)|MicChoice\\.label\\(|\\bentry\\.label\\b");
+        Set<String> bare = new TreeSet<>();
+        try (Stream<Path> all = Files.walk(SRC)) {
+            for (Path f : (Iterable<Path>) all.filter(x -> x.toString().endsWith(".java"))::iterator)
+                for (String l : Files.readAllLines(f))
+                    if (l.contains("Log.") && name.matcher(l.replaceAll("Masked\\.of\\((?:MicChoice\\.label\\(\\w+\\)|[\\w.]+(?:\\(\\))?)", "")).find()) bare.add(f.getFileName() + ": " + l.trim());
+        }
+        assertEquals(Set.of(), bare);
+    }
+
     @Test void 로그_내보내기는_문제_보고를_저장한다() throws IOException {
         assertTrue(Files.readString(SRC.resolve("DeckMcp.java")).contains("AndroidReport.save(app, AndroidReport.collect(app, monitor))"));
     }

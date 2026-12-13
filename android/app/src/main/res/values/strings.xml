@@ -1513,7 +1513,7 @@
     <string name="report_deep">Deep diagnosis</string>
 
     <!-- 크래시 자동 보고 (#23) -->
-    <string name="crash_notice">What is sent: where in the code the app crashed, the app and Android versions, the device model and what it supports, and the app log from just before. IP addresses and host, machine and user names are hidden. What you type, your clipboard and your files are never included.\nReports go through Cloudflare to the maintainer\'s server.\nThey are deleted after 30 days. Each one gets a number, and you can delete it right away in Settings › Updates and about › “Sent crash reports”.</string>
+    <string name="crash_notice">What is sent: when and where in the code the app crashed (with the process and thread names and the message it left), the app version and update channel, the Android and One UI versions, the device model, chip and GPU, what the device supports, and the app log from just before. IP addresses and host, machine, user, earphone and monitor names are hidden. What you type, your clipboard and your files are never included.\nReports go through Cloudflare to the maintainer\'s server.\nThey are deleted after 30 days. Each one gets a number, and you can delete it right away in Settings › Updates and about › “Sent crash reports”.</string>
     <string name="crash_ask">Report crashes automatically?</string>
     <string name="setting_crash_reports">Automatic crash reports</string>
     <string name="setting_crash_reports_sub">Tells the maintainer why the app crashed. Personal details are hidden</string>
