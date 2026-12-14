@@ -332,7 +332,8 @@ class WallpaperTest(EngineBase):
         self.assertEqual(layout(image="file:///old.png"), read(LAYOUT))
 
     def test_stays_when_an_extension_below_goes(self):
-        """배치를 바꾼 확장(스타터) 위에 테마를 입고 그 확장을 지운다: 되돌아온 배치 파일에도 테마의 배경화면이 걸려 있고, 해제하면 그 파일에 있던 것으로"""
+        """배치를 바꾼 확장(스타터) 위에 테마를 입고 그 확장을 지운다: 되돌아온 배치 파일에도 테마의 배경화면이 걸려 있고, 해제하면 사람이 고른 것으로"""
+        picked = layout(image="file:///mine.png")
         first, dock = layout(image="file:///first.png"), bundle("example.ext", files=[dict(path="~/.config/plasma-org.kde.plasma.desktop-appletsrc", mode="restore", ifChanged="restore")],
                                                                scripts=dict(install="sed -i s/org.kde.panel/example.dock/ '%s'" % LAYOUT))
         mine = lambda: write(LAYOUT, read(LAYOUT).replace("file:///first.png", "file:///mine.png"))   # 확장을 깐 뒤 테마를 입기 전에 고른 것
@@ -349,16 +350,49 @@ class WallpaperTest(EngineBase):
                     engine("uninstall", "example.ext", "--purge", check=0)
                 self.assertEqual(layout(image=self.sea), read(LAYOUT))
                 self.off()
-                self.assertEqual(first, read(LAYOUT))
-        with self.subTest("테마 위에 사람이 고른 것이 있으면 테마의 것을 걸지 않는다"):
+                self.assertEqual(picked, read(LAYOUT))
+        with self.subTest("테마 위에 사람이 고른 것이 있으면 그것이 남는다"):
             write(LAYOUT, first)
             engine("install", dock, check=0)
             self.wear()
             write(LAYOUT, read(LAYOUT).replace(self.sea, "file:///cat.png"))
             engine("uninstall", "example.ext", "--purge", check=0)
-            self.assertEqual(first, read(LAYOUT))
+            self.assertEqual(layout(image="file:///cat.png"), read(LAYOUT))
             self.off()
-            self.assertEqual(first, read(LAYOUT))
+            self.assertEqual(layout(image="file:///cat.png"), read(LAYOUT))
+        shutil.rmtree(STATE + "/engine/replaced", ignore_errors=True)
+
+    def test_picked_after_an_extension_stays(self):
+        """배치 파일을 선언한 확장을 깐 뒤에 사람이 고른 배경화면은, 그 확장을 지워도 남는다. 확장이 건 것만 되돌아간다 (#145)"""
+        slides = "[Containments][1][Wallpaper][org.kde.slideshow][General]\nSlidePaths=/srv/사진\n\n"
+        first, dock = layout(image="file:///first.png"), "sed -i s/org.kde.panel/example.dock/ '%s'" % LAYOUT
+        paints = dock + "; sed -i s,file:///first.png,file:///theirs.png, '%s'" % LAYOUT
+        colors = dock + "; sed -i 's/^wallpaperplugin=org.kde.image/wallpaperplugin=org.kde.color/;s/^.Containments..2.$/[Containments][1][Wallpaper][org.kde.color][General]\\nColor=9,9,9\\n\\n&/' '%s'" % LAYOUT
+        for name, script, pick, left in (
+                ("손대지 않았다", dock, lambda t: t, first),
+                ("다른 그림", dock, lambda t: t.replace("first.png", "mine.png"), layout(image="file:///mine.png")),
+                ("단색", dock, lambda t: layout("org.kde.color", image="file:///first.png", color="7,7,7", panel=PANEL.replace("org.kde.panel", "example.dock")), layout("org.kde.color", image="file:///first.png", color="7,7,7")),
+                ("기본 그림으로", dock, lambda t: layout(panel=PANEL.replace("org.kde.panel", "example.dock")), layout()),
+                ("슬라이드쇼", dock, lambda t: t.replace("plugin=org.kde.plasma.folder\nwallpaperplugin=org.kde.image", "plugin=org.kde.plasma.folder\nwallpaperplugin=org.kde.slideshow").replace("[Containments][2]\n", slides + "[Containments][2]\n"),
+                 ("wallpaperplugin=org.kde.slideshow\n", "SlidePaths=/srv/사진\n", "plugin=org.kde.panel\n", "Image=file:///first.png\n")),
+                ("확장이 건 그림", paints, lambda t: t, first),
+                ("확장이 건 그림 위에 고른 그림", paints, lambda t: t.replace("theirs.png", "mine.png"), layout(image="file:///mine.png")),
+                ("확장이 건 색", colors, lambda t: t, ("plugin=org.kde.plasma.folder\nwallpaperplugin=org.kde.image\n", "Image=file:///first.png\n")),
+                ("확장이 나중에 건 제 그림", dock, lambda t: t.replace("file:///first.png", "file:///opt/pocketop/ext/example.ext/1.0.0/a.png"), first)):
+            for upgraded in (False, True):
+                with self.subTest(name, upgraded=upgraded):
+                    write(LAYOUT, first)
+                    files = [dict(path="~/.config/plasma-org.kde.plasma.desktop-appletsrc", mode="restore", ifChanged="restore")]
+                    engine("install", bundle("example.ext", files=files, scripts=dict(install=script)), check=0)
+                    self.assertNotEqual(first, read(LAYOUT))
+                    write(LAYOUT, pick(read(LAYOUT)))
+                    if upgraded:
+                        engine("install", bundle("example.ext", version="1.1.0", files=files, scripts=dict(install="true")), check=0)
+                    engine("uninstall", "example.ext", "--purge", check=0)
+                    if isinstance(left, str):
+                        self.assertEqual(left, read(LAYOUT))
+                    for line in () if isinstance(left, str) else left:
+                        self.assertIn(line, read(LAYOUT))
         shutil.rmtree(STATE + "/engine/replaced", ignore_errors=True)
 
     def test_interrupted(self):
@@ -535,7 +569,7 @@ class ExtensionWallpaperTest(EngineBase):
             self.put(None)
             self.assertEqual(layout(image=self.sea), read(LAYOUT))
             engine("theme-off", check=0)
-            self.assertEqual(self.first, read(LAYOUT))
+            self.assertEqual(self.first.replace("old.png", "mine.png"), read(LAYOUT), "확장을 깐 뒤에 사람이 고른 것이 남는다")
         shutil.rmtree(STATE + "/engine/replaced", ignore_errors=True)
 
     def test_desktop_that_never_ran(self):

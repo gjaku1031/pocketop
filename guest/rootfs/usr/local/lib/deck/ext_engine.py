@@ -564,24 +564,70 @@ def live_desks(picture, put=None):
         time.sleep(1)
 
 
-def filed_desks(path, picture, put=None):
-    """배치 파일(KConfig)의 바탕화면들. put 에 든 것은 파일에 적는다"""
+def layout_text(path):
     try:
         with open(path, encoding="utf-8", errors="surrogateescape", newline="") as f:
-            text = f.read()
+            return f.read()
     except FileNotFoundError:
-        return {}
-    groups = {}   # {머리줄: 머리줄부터 다음 머리줄 앞까지}. 이어 붙이면 처음 글이다
+        return ""
+
+
+def layout_groups(text):
+    """{머리줄: 머리줄부터 다음 머리줄 앞까지}. 이어 붙이면 처음 글이다"""
+    groups = {}
     for g in re.split(r"(?m)^(?=\[)", text if text.endswith("\n") else text + "\n"):
         head = g.partition("\n")[0]
         groups[head] = groups.get(head, "") + g
+    return groups
+
+
+def desk_heads(groups):
+    """[(머리줄, 번호)]: 바탕화면들. 막대와 트레이는 뺀다"""
+    found = [(head, re.fullmatch(r"\[Containments\]\[(\d+)\]", head)) for head in groups]
+    return [(head, m[1]) for head, m in found if m and kconfig_get(groups[head], "formfactor") == "0" and "systemtray" not in kconfig_get(groups[head], "plugin")]
+
+
+def desk_walls(text):
+    """배치 파일의 글에서 바탕화면마다 배경화면에 관한 모든 것 {번호: {"": 플러그인, 묶음의 머리줄: 그 줄들}}. 그림과 색 말고도 슬라이드쇼의 폴더, 채우는 방식까지"""
+    groups = layout_groups(text)
     out = {}
-    for head in list(groups):
-        m = re.fullmatch(r"\[Containments\]\[(\d+)\]", head)
-        if not m or kconfig_get(groups[head], "formfactor") != "0" or "systemtray" in kconfig_get(groups[head], "plugin"):
-            continue   # 막대와 트레이
+    for head, n in desk_heads(groups):
+        out[n] = {"": kconfig_get(groups[head], "wallpaperplugin") or IMAGE}
+        for h, g in groups.items():
+            lines = g.partition("\n")[2].strip()
+            if h.startswith(head + "[Wallpaper]") and lines:
+                out[n][h] = lines
+    return out
+
+
+def put_walls(path, walls):
+    """desk_walls 가 준 꼴대로 배치 파일에 적는다"""
+    text = layout_text(path)
+    groups = layout_groups(text)
+    for head, n in desk_heads(groups):
+        want, had = walls.get(n), desk_walls(text)[n]
+        if not want or want == had:
+            continue
+        if want[""] != had[""]:
+            groups[head] = kconfig_set(groups[head], "wallpaperplugin", want[""])
+        for h in had.keys() - want.keys():
+            del groups[h]
+        new = {h: "%s\n%s\n\n" % (h, want[h]) for h in want if h and want[h] != had.get(h)}
+        groups.update({h: g for h, g in new.items() if h in groups})
+        new = {h: g for h, g in new.items() if h not in groups}
+        groups = {k: v for h, g in groups.items() for k, v in [(h, g), *(new.items() if h == head else ())]}   # 바탕화면의 바로 뒤에
+    if "".join(groups.values()) != text:
+        rewrite(os.path.realpath(path), "".join(groups.values()))
+
+
+def filed_desks(path, picture, put=None):
+    """배치 파일(KConfig)의 바탕화면들. put 에 든 것은 파일에 적는다"""
+    text = layout_text(path)
+    groups = layout_groups(text)
+    out = {}
+    for head, n in desk_heads(groups):
         config = "%s[Wallpaper][%s][General]" % (head, picture["plugin"])
-        want = (put or {}).get(m[1])
+        want = (put or {}).get(n)
         if want:
             groups[head] = kconfig_set(groups[head], "wallpaperplugin", want[0])
             group = kconfig_set(groups.get(config) or config + "\n", picture["key"], want[1])
@@ -589,7 +635,7 @@ def filed_desks(path, picture, put=None):
                 groups[config] = group
             else:
                 groups.pop(config, None)
-        out[m[1]] = [kconfig_get(groups[head], "wallpaperplugin") or IMAGE, kconfig_get(groups.get(config, ""), picture["key"])]
+        out[n] = [kconfig_get(groups[head], "wallpaperplugin") or IMAGE, kconfig_get(groups.get(config, ""), picture["key"])]
     if put and "".join(groups.values()) != text:
         rewrite(os.path.realpath(path), "".join(groups.values()))
     return out
@@ -1393,7 +1439,7 @@ class Engine:
         # 8 스크립트: 앞뒤로 게스트를 훑어 선언 밖에 쓴 것을 찾는다
         if rec["scripts"].get("install"):
             skip = SCAN_SKIP + (rec["dir"],)
-            pkgs1, files1 = packages(), scan(skip)
+            pkgs1, files1, walls = packages(), scan(skip), desk_walls(layout_text(LAYOUT))
             rec["ran"] = True   # 이제부터는 선언 밖에 무엇이 쓰였을지 모른다
             self.save(rec)
             try:
@@ -1413,6 +1459,10 @@ class Engine:
                 raise Failed("script-timeout" if rc == "timeout" else "script-failed", script="install", exit=rc,
                              log=self.log_tail(ext_id, "install"))
             self.check_packages(pkgs1, pkgs2)
+            mine = {n: {h: v for h, v in w.items() if not h or v != walls.get(n, {}).get(h)} for n, w in desk_walls(layout_text(LAYOUT)).items() if w != walls.get(n)}
+            for d in rec["decls"]:
+                if d["real"] == LAYOUT and mine:
+                    d["walls"] = [mine]   # 이 확장이 건 배경화면: 지울 때 이것만 되돌린다 (carry_wallpaper)
         if not old:
             self.reload(rec, "install")   # 업데이트는 옛 판의 것을 치운 뒤다 (switch)
         # 9 기록
@@ -1532,6 +1582,8 @@ class Engine:
                             files[p]["kept"] = True   # 지난 제거가 남긴 파일을 이번 설치가 건드리지 않았다: 여전히 사람이 고친 판이라 지울 때 남긴다
             elif os.path.lexists(real):
                 files[real] = dict(mode=d["mode"], sha=stamp(real), decl=n)
+            if real == LAYOUT:   # 옛 판이 건 배경화면도 이 확장의 것이다
+                d["walls"] = [w for o in old.get("decls", []) if o["real"] == LAYOUT for w in o.get("walls", [])] + d.get("walls", [])
             d["sha"] = stamp(real)
             if real in was and real in held and held[real]["sha"] == d["sha"]:
                 d["sha"] = was[real]   # 새 판이 건드리지 않았다: 사람이 고쳐 둔 것이면 여전히 "설치 뒤에 바뀐 것" 이다
@@ -2114,7 +2166,7 @@ class Engine:
         def original():   # 설치 전으로: 사본을 제자리에, 없던 파일이면 지운다
             if pre:
                 if real == LAYOUT:
-                    self.carry_wallpaper(rec, pre, blob)
+                    self.carry_wallpaper(rec, d, blob)
                 self.restore(blob, pre, real, owned)
                 die_at("file-restored")
             else:
@@ -2173,6 +2225,8 @@ class Engine:
                     if os.path.lexists(blob + ".far"):
                         copy_any(blob + ".far", there + ".far")
                 od["pre"] = dict(pre, blob=k) if pre else None
+                if d.get("walls"):
+                    od["walls"] = d["walls"] + od.get("walls", [])
                 od["made"] = sorted(set(od.get("made", [])) | set(d.get("made", [])))
         self.save(host or heir)
         rec["dirs"] = [p for p in rec.get("dirs", []) if p not in d.get("made", [])]   # 이제 그 확장의 폴더다
@@ -2402,43 +2456,65 @@ class Engine:
                     d["pre"]["sha"] = stamp(copy)
                     self.save(ext)
 
-    def carry_wallpaper(self, rec, pre, copy):
-        """확장을 지우며 배치 파일을 이 사본으로 되돌리려 한다. 입고 있는 테마와 확장이 건 배경화면은 남아야 하므로 보이는 것을 사본에 걸어 둔다.
-        사본에 있던 것은 그것을 거둘 때 돌아갈 것이 된다: 여럿이 쌓였으면 맨 밑의 것이다"""
+    def carry_wallpaper(self, rec, d, copy):
+        """확장을 지우며 배치 파일을 선언 d 의 사본으로 되돌리려 한다. 이 확장이 건 배경화면만 되돌아가고, 깐 뒤에 사람이 고른 것과 입고 있는 테마·다른 확장이
+        건 것은 남아야 하므로 (#145) 지금의 배경화면을 사본에 옮겨 둔다. 테마와 다른 확장의 것 밑에 이 확장의 것이 있었으면, 거둘 때 돌아갈 것은 사본에 있던 것이다"""
         if not os.path.isfile(copy) or os.path.islink(copy):
             return
+        own = [p.rstrip("/") + "/" for p in [os.path.dirname(rec["dir"]), *(x["real"] for x in rec["decls"] if x["mode"] == "own")]]
+        walls = lambda n: [w[n] for w in d.get("walls", []) if n in w]
+        wrote = lambda n, h, value: any(w.get(h) == value for w in walls(n)) or any(p in value for p in own)
+        active = lambda w: next((h for h in w if h.endswith("[Wallpaper][%s][General]" % w[""])), None)
+        first, put = desk_walls(layout_text(copy)), {}
+        for n, now in desk_walls(layout_text(LAYOUT)).items():
+            if n in first:
+                # 묶음마다 본다: 확장이 쓴 그대로인 것은 사본의 것으로
+                put[n] = {h: v for h, v in now.items() if h and not wrote(n, h, v)}
+                put[n].update({h: v for h, v in first[n].items() if h and h in now and wrote(n, h, now[h])})
+                # 무엇이 그리는가: 확장이 고른 플러그인이 확장이 쓴 값을 그리고 있으면 사본의 것으로
+                shown = active(now)
+                back = wrote(n, shown, now[shown]) if shown else any(w[""] == now[""] and not active(w) for w in walls(n))
+                put[n][""] = first[n][""] if back else now[""]
         theme, hung = self.worn(), self.hung()
         layers = [(x["was"], PICTURE, x["ours"]) for x in hung.values()]
         if theme and theme["state"] == "installed" and theme.get("wallpaper"):
             layers.append((theme["wallpaper"]["was"], theme["wallpaper"]["picture"], [theme["wallpaper"]["picture"]["value"]]))
-        puts = []
-        for picture in {p["key"]: p for _, p, _ in layers}.values():
+        puts, up = [], True
+        for picture in (PICTURE, dict(plugin=COLOR, key="Color")):
             def layer(pair):
                 return next((x for x in layers if x[1]["key"] == picture["key"] and pair and pair[0] == x[1]["plugin"] and pair[1] in x[2]), None)
-            live = live_desks(picture)
-            now = filed_desks(LAYOUT, picture) if live is None else live
-            put = {}
+
+            def ours(n, pair):
+                """이 확장이 건 것인가"""
+                return any(p in pair[1] for p in own) or any(
+                    list(pair) == [w[""], kconfig_get("\n".join(v for h, v in w.items() if h.endswith("[Wallpaper][%s][General]" % picture["plugin"])), picture["key"])] for w in walls(n))
+            filed, live = filed_desks(LAYOUT, picture), live_desks(picture) if up else None
+            up = live is not None
+            now, more = filed if live is None else live, {}
             for n, before in filed_desks(copy, picture).items():
                 at = layer(now.get(n))
                 if not at:
-                    continue   # 사람이 그 위에 다른 것을 골랐다
-                put[n] = now[n]
+                    if n in now and now[n] != filed.get(n) and now[n][0] == picture["plugin"] and not ours(n, now[n]):
+                        more[n] = now[n]   # 방금 고른 것: plasmashell 이 아직 파일에 쓰지 않았다
+                    continue
+                more[n] = now[n]
                 passed = []
                 while at and at not in passed and before[1] not in at[2]:
                     passed.append(at)
-                    at = layer(at[0].get(n))
-                if passed and not at:
+                    under = at[0].get(n)
+                    at = layer(under)
+                if passed and not at and (not under or ours(n, under)):
                     passed[-1][0][n] = before
-            puts.append((picture, put))
-        if not any(put for _, put in puts):
-            return
+            puts.append((picture, more))
         if theme:
             self.save(theme)   # 사본을 바꾸기 전에 (hang 과 같은 까닭)
-        self.save_hung(hung)
-        for picture, put in puts:
-            filed_desks(copy, picture, put)
+        if hung:
+            self.save_hung(hung)
+        put_walls(copy, put)
+        for picture, more in puts:
+            filed_desks(copy, picture, more)
         die_at("theme-carried")
-        pre["sha"] = stamp(copy)
+        d["pre"]["sha"] = stamp(copy)
         self.save(rec)
 
     def desktop_came_up(self):

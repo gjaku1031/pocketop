@@ -342,6 +342,22 @@ def beside_starter(ext, theme):
     check("테마만 해제해도 스타터는 그대로", ("left top", mine, BREEZE, "deck"))
     starter(False)
     check("스타터까지 지우면 처음", plain)
+    # 스타터를 깐 뒤에 고른 배경화면은 남는다 (#145). 스타터만 있을 때와, 고른 뒤에 테마를 입었을 때
+    later, kept = "160,40,120", ("bottom", "160,40,120", BREEZE, style())
+    subprocess.run(["convert", "-size", "1280x800", "xc:rgb(%s)" % later, "/tmp/later.png"], check=True)
+    for dressed in (False, True):
+        starter(True)
+        js(PICK % (IMAGE, IMAGE, "Image", "file:///tmp/later.png"))
+        eq("스타터와 함께: 그 위에 배경화면을 고른다", later, becomes(later))
+        if dressed:
+            engine(True, "theme-on", ext, theme["id"])
+        starter(False)
+        if dressed:
+            check("고른 뒤 테마를 입고 스타터를 지우면 테마", ("bottom", worn, ours, style()))
+            engine(True, "theme-off")
+        check("깐 뒤에 고른 배경화면은 스타터를 지워도 남는다" + (" (테마까지 해제)" if dressed else ""), kept)
+        js(PICK % (IMAGE, IMAGE, "Image", "file:///tmp/mine.png"))
+        becomes(mine)
     js(PICK % (IMAGE, IMAGE, "Image", ""))
 
 
