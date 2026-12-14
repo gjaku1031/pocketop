@@ -3,15 +3,15 @@
   "apiVersion": 1,
   "id": "example.sky",
   "name": { "en": "Sky", "ko": "하늘" },
-  "summary": { "en": "Pick a picture for the phone's background", "ko": "폰 화면의 배경 그림을 고릅니다" },
+  "summary": { "en": "Pick a picture for the phone and the monitor", "ko": "폰 화면과 모니터의 배경 그림을 고릅니다" },
   "description": {
-    "en": "One setting and two pictures, with no scripts. Pick one of them or a photo from the phone's gallery. It works on a phone without Ubuntu, and removing the extension brings the old background back.",
-    "ko": "설정 하나와 그림 둘뿐이고 스크립트가 없습니다. 그 그림이나 폰 갤러리의 사진을 고릅니다. 우분투가 없는 폰에서도 되고, 확장을 지우면 전의 배경으로 돌아갑니다."
+    "en": "Two settings and two pictures, with no scripts. Pick one of them or a photo from the phone's gallery and both screens change. The second setting gives the monitor a different one. On a phone without Ubuntu it changes the phone only, and removing the extension brings the old background back.",
+    "ko": "설정 둘과 그림 둘뿐이고 스크립트가 없습니다. 그 그림이나 폰 갤러리의 사진을 고르면 두 화면이 함께 바뀝니다. 둘째 설정은 모니터만 다른 것으로 합니다. 우분투가 없는 폰에서는 폰 화면만 바꾸고, 확장을 지우면 전의 배경으로 돌아갑니다."
   },
   "author": { "name": "Example Author", "url": "https://example.com" },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "CC0-1.0",
-  "minAppVersion": "0.3.0",
+  "minAppVersion": "0.5.0",
   "platforms": ["arm64-v8a"],
   "needs": { "ubuntu": "none" },
   "permissions": {},
@@ -22,7 +22,17 @@
         { "image": "pictures/morning.png", "label": { "en": "Morning", "ko": "아침" } },
         { "image": "pictures/evening.png", "label": { "en": "Evening", "ko": "저녁" } }
       ],
-      "deck": "wallpaper"
+      "deck": "wallpaper",
+      "desktop": "wallpaper"
+    },
+    {
+      "id": "monitor", "type": "image", "group": "look", "label": { "en": "Monitor only", "ko": "모니터만 다르게" },
+      "sub": { "en": "Leave empty to use the same one", "ko": "고르지 않으면 위와 같은 그림이에요" },
+      "choices": [
+        { "image": "pictures/morning.png", "label": { "en": "Morning", "ko": "아침" } },
+        { "image": "pictures/evening.png", "label": { "en": "Evening", "ko": "저녁" } }
+      ],
+      "desktop": "wallpaper"
     }
   ]
 }

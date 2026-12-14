@@ -47,7 +47,7 @@ final class SettingsPage {
      * @param token    업데이트 토큰
      * @param theme    지금 테마의 이름
      * @param monitor  모니터 요약. 폰 덱 상태 모으기가 끼운다 ({@link #monitor(MonitorSummary)})
-     * @param extensions 확장이 더한 항목. 위와 같이 끼운다 ({@link #extensions(List)})
+     * @param extensions 앱의 배경 사진과 확장이 더한 항목. 위와 같이 끼운다 ({@link #extensions(List)})
      */
     record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
             SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token, String theme, MonitorSummary monitor, List<ExtensionSettings.Shown> extensions) {
@@ -126,6 +126,7 @@ final class SettingsPage {
             case LOOK:
                 out.add(new Row(DeckSettings.THEME, Kind.OPEN, Texts.get(R.string.themes_title), v.theme, Texts.get(R.string.themes_sub), false));
                 out.add(pick(DeckSettings.DECK_COLOR, null, v));
+                out.addAll(SettingsExtensions.app(v.extensions));
                 out.add(new Row(DeckSettings.WIDGETS, Kind.OPEN, Texts.get(R.string.widgets_title), null, Texts.get(R.string.widgets_sub), false));
                 out.add(pick(DeckSettings.LANGUAGE, Texts.get(R.string.settings_language_sub), v));
                 break;
@@ -317,7 +318,7 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, /** 크래시 자동 보고를 켜고 끄기: 명령이 아니다 (ADR-0056) */ CRASH_REPORTS, CRASHES, WIDGETS, THEMES, SKIP, EXTENSION_ADD, WIRELESS, PERMISSIONS, GUIDE, UNBLOCK, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 확장이 더한 줄 ({@link ExtensionSettingPresses}) */ EXTENSION, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, /** 크래시 자동 보고를 켜고 끄기: 명령이 아니다 (ADR-0056) */ CRASH_REPORTS, CRASHES, WIDGETS, THEMES, SKIP, EXTENSION_ADD, WIRELESS, PERMISSIONS, GUIDE, UNBLOCK, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 앱의 배경 사진과 확장이 더한 줄 ({@link ExtensionSettingPresses}) */ EXTENSION, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }

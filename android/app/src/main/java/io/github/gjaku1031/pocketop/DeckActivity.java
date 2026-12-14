@@ -799,7 +799,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     }
 
     /**
-     * 확장의 설정에 쓸 그림을 폰의 갤러리에서 고른다 (#40): 안드로이드의 사진 선택기로, 없는 폰이면 파일 창으로 (#158). 파일 창은 앞서 쓴
+     * 앱의 배경 사진이나 확장의 설정에 쓸 그림을 폰의 갤러리에서 고른다 (#40): 안드로이드의 사진 선택기로, 없는 폰이면 파일 창으로 (#158). 파일 창은 앞서 쓴
      * 폴더로 열려서 사진이 하나도 없을 수 있다. 둘 다 권한이 필요 없다. 고른 주소는 곧 못 쓰게 되어도 된다: 받자마자 사본을 만든다
      * ({@code extension.ExtensionSettings#photo})
      */

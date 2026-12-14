@@ -17,7 +17,7 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
- * 폰 덱의 배경을 정한 쪽들의 차례 (규격 6장, ADR-0051): 입은 테마 하나와 {@code deck: wallpaper} 로 그림을 고른 확장들.
+ * 폰 덱의 배경을 정한 쪽들의 차례 (규격 6장, ADR-0051): 입은 테마 하나와 {@code deck: wallpaper} 로 그림을 고른 확장들과 앱 설정의 배경 사진({@link ExtensionSetting#APP}).
  * 맨 뒤의 것이 보이고, 그것이 빠지면 바로 앞의 것이 보인다. 먼저 정한 쪽이 먼저 빠져도 보이는 것은 그대로다.
  * <p>
  * 테마는 확장 일의 스레드에서, 확장의 설정은 다른 스레드에서 바꾼다. 그래서 읽고 고쳐 적는 동안 phone 의 잠금을 잡는다: 프로세스에서 phone 은 하나여야 한다.
@@ -28,7 +28,7 @@ final class WallpaperTurns {
     static final String THEME = "/theme";
 
     /**
-     * @param who     확장의 id 나 {@link #THEME}
+     * @param who     확장의 id 나 {@link ExtensionSetting#APP} 나 {@link #THEME}
      * @param source  무엇에서 왔나: 확장이면 그 설정값. 값이 달라졌는지를 그림을 다시 읽지 않고 안다
      * @param picture 앱의 폴더에 둔 이름 ({@code ui.Wallpaper})
      */

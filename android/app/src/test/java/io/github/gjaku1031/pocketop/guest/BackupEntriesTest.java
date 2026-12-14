@@ -39,6 +39,7 @@ class BackupEntriesTest {
         assertTrue(BackupEntries.appFile("font.ttf"), "사용자 터미널 글꼴");
         assertTrue(BackupEntries.appFile("extensions/extensions.json"), "확장의 장부");
         assertTrue(BackupEntries.appFile("extensions/bundles/0a/install.sh"), "깔 때 쓴 묶음");
+        assertTrue(BackupEntries.appFile("background/.config/pocketop/ext/_app/images/picture/photo-1.jpg"), "설정에서 고른 배경 사진");
         for (String skip : new String[] {"linuxfs/etc/x", "linuxfs.old/x", "linuxfs.backup-1130/usr/x", "linuxfs.test.1796023984/x",
                 "guest-dl/ubuntu-base.tar.gz", "guest-install.log", "mouse-lag.tsv", "모르는것/x", "import/linuxfs/x", "live/shm/a", ".wayland-rt/deck-ime.sock",
                 "gui/app.log", "extensions/restored", "graphics_driver/turnip25.1.0/libvulkan.so", "moonlight/frames.csv",

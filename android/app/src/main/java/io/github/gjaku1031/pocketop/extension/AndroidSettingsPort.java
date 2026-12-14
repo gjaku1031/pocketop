@@ -10,6 +10,7 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.guest.BackupEntries;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -46,7 +47,8 @@ public final class AndroidSettingsPort implements ExtensionSettings.Port {
     /** @param failed 값은 저장됐지만 apply 가 안 됐다 (아무 스레드에서) */
     public static ExtensionSettings settings(Context app, Declared declared, Services services, Actions actions, AndroidThemePhone deck, Consumer<ExtensionSetting> failed) {
         return new ExtensionSettings(declared, new SettingStore(new File(LinuxRuntime.hostHome())),
-                new SettingStore(new File(app.getFilesDir(), PhoneRecords.DIR + "/" + PhoneRecords.HOME)), new WallpaperTurns(deck), new AndroidSettingsPort(app, services, actions), failed);
+                new SettingStore(new File(app.getFilesDir(), PhoneRecords.DIR + "/" + PhoneRecords.HOME)),
+                new SettingStore(new File(app.getFilesDir(), BackupEntries.BACKGROUND)), new WallpaperTurns(deck), new AndroidSettingsPort(app, services, actions), failed);
     }
 
     @Override public boolean ready(String ext) { return services.ready(ext); }

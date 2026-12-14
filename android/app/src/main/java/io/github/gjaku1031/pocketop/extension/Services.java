@@ -173,7 +173,7 @@ public final class Services {
     /** 거듭 죽어 멈춘 프로그램이 있는 확장 (마켓의 '고장', 규격 5.5) */
     public Set<String> broken() { return broken; }
 
-    /** 그 확장의 프로그램을 지금 띄워도 된다: 우분투를 쓰고 있고, 깔려 있고, 내려 두지 않았고, 쉬지 않는다 */
+    /** 그 확장의 프로그램을 지금 띄워도 된다: 우분투를 쓰고 있고, 깔려 있고, 내려 두지 않았고, 쉬지 않는다. {@link ExtensionSetting#APP} 이면 우분투를 쓰고 있다 */
     public boolean ready(String ext) { return turn(ext) != 0; }
 
     /** {@link #ready} 가 아니면 0, 맞으면 그렇게 된 차례의 번호. 띄운 쪽이 쥐고 있다가 견주면 그 사이에 내렸는지를 안다: 내렸다가 벌써 놓았어도 */
@@ -185,9 +185,8 @@ public final class Services {
 
     // ================= 무엇이 떠 있어야 하나 (아래는 모두 서비스 스레드) =================
     /** 프로그램을 띄워도 되는 확장 */
-    private List<Records.Entry> usable(Collection<Records.Entry> records) {
+    private List<Records.Entry> usable(Collection<Records.Entry> records, Fit.Ubuntu ubuntu) {
         List<Records.Entry> out = new ArrayList<>();
-        Fit.Ubuntu ubuntu = !on || allHeld > 0 ? Fit.Ubuntu.NONE : port.ubuntu();
         for (Records.Entry e : records) {
             if (!e.installed() || held.containsKey(e.id()) || ubuntu == Fit.Ubuntu.NONE || !port.placed(e)) continue;
             if (e.ubuntu().equals("desktop") && ubuntu != Fit.Ubuntu.DESKTOP) continue;   // 쉼 (규격 3.2)
@@ -199,9 +198,11 @@ public final class Services {
     /** 떠 있는 것을 떠 있어야 할 것에 맞춘다. 이미 맞는 것은 건드리지 않는다 */
     private void settle() {
         Map<String, Records.Entry> records = port.records();
-        List<Records.Entry> usable = usable(records.values());
+        Fit.Ubuntu ubuntu = !on || allHeld > 0 ? Fit.Ubuntu.NONE : port.ubuntu();
+        List<Records.Entry> usable = usable(records.values(), ubuntu);
         Map<String, Long> now = new HashMap<>();
         for (Records.Entry e : usable) now.put(e.id(), ready(e.id()) ? turn(e.id()) : ++turns);
+        if (ubuntu != Fit.Ubuntu.NONE) now.put(ExtensionSetting.APP, 1L);   // 앱의 배경 사진: 깔린 확장이 없어도 엔진에 시킨다
         ready = now;   // 내리기 전에: 내리는 사이에 새로 뜨지 않고, 내린 것의 끝을 실패로 치지 않게
         Map<Key, Records.Program> want = new LinkedHashMap<>();
         for (Records.Entry e : usable) for (Records.Program p : e.programs()) if (!p.desktop() || desktop) want.put(new Key(e.id(), p.kind(), p.id()), p);

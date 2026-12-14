@@ -241,10 +241,11 @@ public class DeckApp extends Application {
 
     private io.github.gjaku1031.pocketop.extension.ExtensionSettings extensionSettings;
 
-    /** 확장이 설정 화면에 더한 항목과 값 (#40). 아무 스레드에서 */
+    /** 앱의 배경 사진과, 확장이 설정 화면에 더한 항목과 값 (#40). 아무 스레드에서 */
     public synchronized io.github.gjaku1031.pocketop.extension.ExtensionSettings extensionSettings() {
         if (extensionSettings == null) extensionSettings = io.github.gjaku1031.pocketop.extension.AndroidSettingsPort.settings(this, declared(), services(), actions(), deckPhone(),
-                s -> toast(PhoneHeadline.Toast.WARN, io.github.gjaku1031.pocketop.text.Texts.get(R.string.settings_extension_failed, s.from(), s.label())));
+                s -> toast(PhoneHeadline.Toast.WARN, s.app() ? io.github.gjaku1031.pocketop.text.Texts.get(R.string.settings_wallpaper_failed)
+                        : io.github.gjaku1031.pocketop.text.Texts.get(R.string.settings_extension_failed, s.from(), s.label())));
         return extensionSettings;
     }
 

@@ -23,6 +23,7 @@ import java.util.function.UnaryOperator;
 
 /**
  * 깔린 확장이 설정 화면에 더한 항목과 그 값 (규격 3.8, ADR-0050). 화면도 게스트의 {@code pocketop-ext get·set} 도 여기를 지난다.
+ * 앱의 배경 사진({@link ExtensionSetting#app})도 같은 길로 간다: 확장의 것과 한 차례로 쌓여야 한다 (ADR-0060). 다른 것은 값과 그림의 원본이 폰에 있다는 것뿐이다.
  * <p>
  * 바꾼 항목은 그 {@code apply} 가 끝날 때까지 폰의 목록({@link Port#pending})에 남고, 확장을 쓸 수 있게 될 때마다({@link #settled}) 남은 것을
  * 그때의 값으로 돌린다. 우분투가 꺼져 있을 때, 확장을 올리는 중에, 또는 도는 사이에 앱이 죽었을 때의 일이 모두 이 규칙 하나다.
@@ -74,6 +75,8 @@ public final class ExtensionSettings {
     private final Declared declared;
     /** 게스트의 홈과, 우분투 없이 깔린 확장의 것 */
     private final SettingStore guest, phone;
+    /** 앱의 배경 사진의 원본. 우분투를 깔거나 지우거나 바꿔도 남는다. 게스트에는 모니터에 걸 사본만 간다 ({@link #copied}) */
+    private final SettingStore own;
     /** 폰 덱의 배경. 값을 읽고 차례에 적는 동안 이 잠금을 잡는다. this 를 쥔 채 잡지 않는다: 그림을 줄이는 동안에도 화면은 값을 읽는다 */
     private final WallpaperTurns wallpapers;
     private final Port port;
@@ -82,12 +85,15 @@ public final class ExtensionSettings {
     /** 도는 apply → 그사이 사람이 값을 또 바꿨나. 아래 둘은 this 잠금 */
     private final Map<String, Boolean> running = new HashMap<>();
     private final Map<String, Map<String, Object>> values = new HashMap<>();
+    /** 마지막으로 보았을 때 모니터 바탕화면이 있는 우분투였다 ({@link #settled}) */
+    private volatile boolean desktop;
 
     /** @param failed 값은 저장됐지만 apply 가 30초 안에 0 으로 끝나지 않았다 (아무 스레드에서) */
-    ExtensionSettings(Declared declared, SettingStore guest, SettingStore phone, WallpaperTurns wallpapers, Port port, Consumer<ExtensionSetting> failed) {
+    ExtensionSettings(Declared declared, SettingStore guest, SettingStore phone, SettingStore own, WallpaperTurns wallpapers, Port port, Consumer<ExtensionSetting> failed) {
         this.declared = declared;
         this.guest = guest;
         this.phone = phone;
+        this.own = own;
         this.wallpapers = wallpapers;
         this.port = port;
         this.failed = failed;
@@ -107,6 +113,21 @@ public final class ExtensionSettings {
             Map<String, Object> v = values.getOrDefault(i.id(), Map.of());
             for (ExtensionSetting s : items(i)) out.add(new Shown(s, v.getOrDefault(s.id(), s.def()), i.rests()));
         }
+        return List.copyOf(out);
+    }
+
+    /** 앱의 배경 사진. 데스크탑이 없으면 모니터만의 것은 빠진다. 값은 그대로 있다 */
+    public synchronized List<Shown> app() {
+        Map<String, Object> v = values.getOrDefault(ExtensionSetting.APP, Map.of());
+        List<Shown> out = new ArrayList<>();
+        for (ExtensionSetting s : items(ExtensionSetting.APP)) if (s.deck() || desktop) out.add(new Shown(s, v.getOrDefault(s.id(), s.def()), false));
+        return List.copyOf(out);
+    }
+
+    /** 화면에 보일 모두: 앱의 것과 확장의 것 */
+    public synchronized List<Shown> all() {
+        List<Shown> out = new ArrayList<>(app());
+        out.addAll(now());
         return List.copyOf(out);
     }
 
@@ -206,7 +227,7 @@ public final class ExtensionSettings {
 
     private synchronized boolean write(String ext, String id, Next to, boolean person) throws IOException {
         ExtensionSetting s = find(ext, id);
-        if (s == null || !s.valued() || declared.gone(ext)) return false;   // 지운 설정 폴더를 다시 만들지 않는다
+        if (s == null || !s.valued() || gone(ext)) return false;   // 지운 설정 폴더를 다시 만들지 않는다
         SettingStore store = store(ext);
         Object value = to.of(store.read(ext, items(ext)).get(id));
         if (!s.valid(value)) return false;
@@ -234,13 +255,16 @@ public final class ExtensionSettings {
     }
 
     private List<ExtensionSetting> items(String ext) {
+        if (ext.equals(ExtensionSetting.APP)) return ExtensionSetting.app(desktop);
         Declared.Item i = item(ext);
         return i == null ? List.of() : items(i);
     }
 
     /** 우분투가 없는 폰에서 게스트의 홈에 값을 쓰면 우분투의 홈이 먼저 생겨, 나중에 깔 때 옛 홈으로 안다 ({@code GuestInstall.moveHome}) */
     private SettingStore store(Declared.Item i) { return i != null && i.entry().onPhone() ? phone : guest; }
-    private SettingStore store(String ext) { return store(item(ext)); }
+    private SettingStore store(String ext) { return ext.equals(ExtensionSetting.APP) ? own : store(item(ext)); }
+
+    private boolean gone(String ext) { return !ext.equals(ExtensionSetting.APP) && declared.gone(ext); }
 
     private Declared.Item item(String ext) { return declared.now().stream().filter(i -> i.id().equals(ext)).findFirst().orElse(null); }
 
@@ -254,8 +278,15 @@ public final class ExtensionSettings {
     public void settled() {
         List<String> due = new ArrayList<>();
         synchronized (this) {
-            Set<String> known = new TreeSet<>();
+            desktop = declared.desktop();
+            Set<String> known = new TreeSet<>(Set.of(ExtensionSetting.APP + "/" + DESKTOP));
             values.clear();
+            try {
+                own.fill(ExtensionSetting.APP, items(ExtensionSetting.APP));   // 고르지 않은 것도 적어 둔다: 그때의 백업을 복원하면 그때처럼 된다
+            } catch (IOException e) {
+                Log.w(Extensions.TAG, "배경 사진의 설정을 적지 못함", e);
+            }
+            values.put(ExtensionSetting.APP, own.read(ExtensionSetting.APP, items(ExtensionSetting.APP)));
             for (Declared.Item i : declared.now()) {
                 List<ExtensionSetting> items = items(i);
                 for (ExtensionSetting s : items) {
@@ -278,9 +309,11 @@ public final class ExtensionSettings {
         tell();
         for (String key : due) apply(key.substring(0, key.indexOf('/')), key.substring(key.indexOf('/') + 1));
         for (Declared.Item i : declared.now()) if (!i.entry().onPhone()) hang(i.id());
+        hang(ExtensionSetting.APP);
         synchronized (wallpapers) {
             Set<String> all = new TreeSet<>(wallpapers.sources().keySet());
             for (Declared.Item i : declared.now()) all.add(i.id());
+            all.add(ExtensionSetting.APP);
             all.remove(WallpaperTurns.THEME);
             for (String ext : all) wallpaper(ext, false);
         }
@@ -310,12 +343,12 @@ public final class ExtensionSettings {
         String value = "";
         File image = null;
         synchronized (this) {
-            Declared.Item i = item(ext);
+            List<ExtensionSetting> items = items(ext);
             // 목록에 없어도 기록이 있으면 곧 돌아온다 (우분투를 다시 까는 중)
-            if (i == null && !declared.gone(ext)) return;
-            if (i != null) for (ExtensionSetting s : items(i)) if (s.deck()) {
-                value = (String) store(i).read(ext, items(i)).get(s.id());
-                if (!value.isEmpty()) image = store(i).picture(s, value);
+            if (items.isEmpty() && item(ext) == null && !gone(ext)) return;
+            for (ExtensionSetting s : items) if (s.deck()) {
+                value = (String) store(ext).read(ext, items).get(s.id());
+                if (!value.isEmpty()) image = store(ext).picture(s, value);
             }
         }
         if (!chosen && value.equals(wallpapers.sources().getOrDefault(ext, ""))) return;
@@ -334,10 +367,11 @@ public final class ExtensionSettings {
     private void hang(String ext) {
         String key = ext + "/" + DESKTOP, value = "";
         boolean latest;
+        ExtensionSetting from = null;
         synchronized (this) {
             if (running.containsKey(key) || !port.ready(ext) || !declared.desktop()) return;
             Map<String, Object> all = store(ext).read(ext, items(ext));
-            for (ExtensionSetting s : items(ext)) if (s.desktop() && !all.get(s.id()).equals("")) value = (String) all.get(s.id());   // 뒤의 항목이 앞의 것보다 먼저다
+            for (ExtensionSetting s : items(ext)) if (s.desktop() && !all.get(s.id()).equals("")) value = (String) all.get((from = s).id());   // 뒤의 항목이 앞의 것보다 먼저다
             latest = port.pending().contains(key) && !value.isEmpty();
             if (!latest && value.equals(Records.wallpaper(guest.home, ext))) {
                 pend(key, false);
@@ -345,7 +379,28 @@ public final class ExtensionSettings {
             }
             running.put(key, false);
         }
+        if (ext.equals(ExtensionSetting.APP) && from != null && !copied(from, value)) {
+            hung(ext, 1);
+            return;
+        }
         port.hang(ext, value, latest, code -> hung(ext, code));
+    }
+
+    /** 앱의 배경 사진을 우분투가 읽을 자리에 둔다. 폰에 둔 것이 원본이다 */
+    private boolean copied(ExtensionSetting s, String value) {
+        if (guest.picture(s, value).isFile()) return true;
+        Path ready = null;
+        try {
+            ready = Files.createTempFile(port.scratch().toPath(), "picture", null);
+            Files.copy(own.picture(s, value).toPath(), ready, StandardCopyOption.REPLACE_EXISTING);
+            guest.keep(s, ready, ExtensionSetting.name(value), List.of(Records.wallpaper(guest.home, s.ext())));
+            return true;
+        } catch (IOException e) {
+            Log.w(Extensions.TAG, "배경 사진을 우분투로 옮기지 못함", e);
+            return false;
+        } finally {
+            if (ready != null) try { Files.deleteIfExists(ready); } catch (IOException e) { Log.w(Extensions.TAG, "임시 그림을 지우지 못함", e); }
+        }
     }
 
     private void hung(String ext, int code) {
