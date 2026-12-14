@@ -442,7 +442,7 @@ class EngineTest(EngineBase):
                     sh(["/opt/pocketop/bin/pocketop-ssh", "add", "dev", "192.0.2.2", "me"])   # 머신을 더해야 ~/.ssh/config 에 블록이 생긴다
                 self.assertEqual([[], [], []], [res[k] for k in ("undeclaredFiles", "undeclaredPackages", "touched")], res)
                 for f in m["permissions"].get("files", []):
-                    if f.get("mode") == "restore" or "herdr" in f["path"]:
+                    if f.get("mode") == "restore" or f["path"].startswith("~") and "herdr" in f["path"]:
                         continue   # 데스크탑이 떠 있을 때만 바뀌는 파일 (starter-mac), herdr 를 쓰겠다고 할 때만 생기는 파일 (ssh)
                     self.assertTrue(os.path.lexists(f["path"].replace("~", HOME, 1)), f)
                 for c in m.get("commands", []):
@@ -490,9 +490,9 @@ class EngineTest(EngineBase):
             b = tempfile.mkdtemp(prefix="bundle-") + "/ssh"
             shutil.copytree(REPO + "/extensions/ssh", b)
             m = load(b + "/extension.json")
-            self.assertEqual(["~/.config/herdr/config.toml", "~/.local/bin/herdr"], [f["path"] for f in m["permissions"]["files"] if "herdr" in f["path"]])
+            self.assertEqual(["~/.config/herdr/config.toml", "~/.local/bin/herdr"], [f["path"] for f in m["permissions"]["files"] if f["path"].startswith("~") and "herdr" in f["path"]])
             if not declared:
-                m["permissions"]["files"] = [f for f in m["permissions"]["files"] if "herdr" not in f["path"]]
+                m["permissions"]["files"] = [f for f in m["permissions"]["files"] if not f["path"].startswith("~") or "herdr" not in f["path"]]
             write(b + "/extension.json", json.dumps(dict(m, version=version)))
             return b
 
@@ -559,6 +559,8 @@ class EngineTest(EngineBase):
             with open(path, "w") as f:
                 f.write(text)
 
+        with open(rc) as f:   # 게스트의 홈에 처음부터 있는 것
+            before = f.read()
         app = "# >>> Deck: herdr alias (Deck 이 고쳐 씀) >>>\n:\n# <<< Deck: herdr alias <<<\n"
         for name, first, hosts in (("1.0.2", "a=1\n", "Host dev\n"), ("1.0.2 이름 없음", "a=1\n", ""), ("앱", "a=1\n" + app, "Host dev\n")):
             with self.subTest(name), self.cleaned():
@@ -580,7 +582,7 @@ class EngineTest(EngineBase):
                 said = engine("uninstall", "ssh", "--purge", check=0)[1]["result"]
                 self.assertEqual(([], []), (said["kept"], said["restored"]))
                 self.assertEqual((now, hosts), (read(rc), read(conf)))
-                os.unlink(rc)
+                write(rc, before)
                 shutil.rmtree(HOME + "/.ssh")
                 self.same()
 
