@@ -56,6 +56,8 @@ final class Records {
         boolean removing() { return state.equals("removing"); }
         /** 우분투 없이 폰의 묶음에서 쓴다 ({@link PhoneRecords#alone}). 엔진은 모르는 state 다. 게스트의 명령은 돌지 않는다 */
         boolean onPhone() { return state.equals(PHONE); }
+        /** 출처만 다른 같은 것 */
+        Entry from(String origin) { return new Entry(id, version, state, origin, digest, dir, ubuntu, auto, depends, conflicts, programs); }
         /** 묶음의 파일이 있는 폴더 (폰의 경로) */
         File folder(File guestRoot) { return onPhone() ? new File(dir) : new File(guestRoot, dir); }
     }

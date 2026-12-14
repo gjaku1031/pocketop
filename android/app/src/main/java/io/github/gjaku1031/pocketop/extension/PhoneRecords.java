@@ -159,14 +159,26 @@ public final class PhoneRecords {
 
     /**
      * 장부에 적을 출처. 게스트의 기록이 공식이라고 하는 말은 믿지 않는다: 파일로 깐 확장이 제 기록을 고쳐 두고 다음 확장 일을 기다릴 수 있다.
-     * 폰이 그 묶음을 깔며 적은 것이 먼저이고, 없으면(그것을 적지 않던 앱에서 깔았다) 같은 묶음일 때 장부의 원래 값이다.
-     * 둘 다 없는 확장은 서명된 목록에 있는 그 묶음일 때만 공식이다. 아니면 비워 두고, 목록을 받은 뒤의 확장 일 때 다시 본다. 공식이 아니라는 말은 얻는 것이 없어 그대로 적는다
+     * 폰이 아는 것({@link #known})이 먼저다. 폰이 모르는 확장은 서명된 목록에 있는 그 묶음일 때만 공식이다. 아니면 비워 두고, 목록을 받은 뒤({@link Extensions#listReceived})와 다음 확장 일 때 다시 본다. 공식이 아니라는 말은 얻는 것이 없어 그대로 적는다
      */
     private String origin(Entry old, Records.Entry r, String digest, Predicate<Records.Entry> listed) {
-        String came = cameFrom(r.id(), digest);
-        if (came != null) return came;
-        if (old != null && old.digest.equals(digest) && !old.origin.isEmpty()) return old.origin;
+        String known = known(old, r.id(), digest);
+        if (known != null) return known;
         return !r.origin().equals(Origin.OFFICIAL_TEXT) || listed.test(r) ? r.origin() : "";
+    }
+
+    /**
+     * 폰이 아는 그 묶음의 출처: 깔며 적은 것({@link #came}), 없으면(그것을 적지 않던 앱에서 깔았다) 같은 묶음일 때 장부의 값. 게스트의 기록은 보지 않는다.
+     *
+     * @param kept 장부의 그 확장. 없으면 null
+     * @param digest 모르면 빈 글이나 null
+     * @return 모르면 null
+     */
+    String known(Entry kept, String id, String digest) {
+        if (digest == null) digest = "";   // 장부가 적는 꼴
+        String came = cameFrom(id, digest);
+        if (came != null) return came;
+        return kept != null && kept.digest.equals(digest) && !kept.origin.isEmpty() ? kept.origin : null;
     }
 
     private Map<String, Entry> loadOrSetAside() throws IOException {

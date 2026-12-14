@@ -250,6 +250,25 @@ class AgentExtensionsTest {
         nothingLeft();
     }
 
+    /** 게스트의 기록은 게스트의 프로그램이 고칠 수 있다: 공식인지는 폰의 장부가 안다 (#160) */
+    @Test void 기록만_공식으로_고친_확장의_제거는_묻는다() throws Exception {
+        plan("");
+        port.installed(manifest("file", "1.0.0"), "file");
+        port.record(manifest("file", "1.0.0"), "official", "installed");
+        port.record(manifest("unknown", "1.0.0"), "official", "installed");   // 장부에 없던 것이라 출처가 빈다
+        for (String id : List.of("file", "unknown")) {
+            port.calls.clear();
+            FutureTask<Reply> f = call("extension remove " + id);
+            notices.deny(TestNotices.first(notices).id());
+            assertTrue(get(f).error, id);
+            assertEquals(List.of("plan-uninstall"), port.commands(), id);
+        }
+        String all = get(call("extension list")).text;
+        assertTrue(all.contains("- file 1.0.0 · file"), all);
+        assertTrue(all.contains("- unknown 1.0.0 · 확인 안 됨"), all);
+        nothingLeft();
+    }
+
     @Test void 데이터까지_지우는_제거는_허용한_뒤에만_지운다() throws Exception {
         port.installed(manifest("ssh", "1.0.0"), "official");
         plan("\"data\": [\"/home/ubuntu/.config/pocketop/ssh/\"]");

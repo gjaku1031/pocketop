@@ -57,7 +57,7 @@ import java.util.stream.Stream;
  * </ol>
  * 우분투가 바뀐 뒤 깔려 있던 것을 다시 까는 길({@link #again})도 같은 차례다: 모아서 한 번 묻고 하나씩 깐다.
  * 엔진의 {@code install} 을 부르는 자리는 {@link #allowed} 하나다. 묻지 않고 거기 닿는 길도 하나뿐이다: 공식 확장의, 권한이 늘지 않은 업데이트 (결정 19).
- * Claude 가 청한 제거({@link ByAgent})는 {@link #mustAsk(Removal, boolean, Records.Entry)} 가 그렇다고 하면 묻는다. Claude 가 청했고 묻지 않은 일은 Deck 알림에 남는다 (ADR-0055).
+ * Claude 가 청한 제거({@link ByAgent})는 {@link #mustAsk(Removal, boolean, boolean)} 가 그렇다고 하면 묻는다. Claude 가 청했고 묻지 않은 일은 Deck 알림에 남는다 (ADR-0055).
  * 테마({@link Themes})를 입히고 벗기는 것도 여기의 일이다: 확장을 올리고 지우는 일과 겹치면 안 된다.
  * 폰의 것은 {@link Port} 뒤에 있어 안드로이드 없이 돈다 (단위 시험).
  */
@@ -812,7 +812,7 @@ public final class Extensions {
             if (old == null) return refused(Texts.get(R.string.ext_why_not_installed));
             String name = name(old, id);
             checkCancelled();
-            if (!mustAsk(plan, purge, old)) {
+            if (!mustAsk(plan, purge, official(old, phone.read().get(id)))) {
                 Log.i(TAG, "데이터를 남기는 공식 확장의 제거라 묻지 않음: " + id);
                 return tell(uninstall(plan, name, false, false, false));
             }
@@ -832,9 +832,11 @@ public final class Extensions {
     /**
      * Claude 가 청한 제거를 물어야 하나. 데이터까지 지우는 것은 묻는다 (결정 36). 청한 확장 하나만 깨끗이 없어지는 것이 아니면 그것도 묻는다:
      * 다른 확장이 함께 지워지거나, 바뀐 파일을 어떻게 할지 골라야 하거나 (규격 5.3 의 1), 열어 둔 프로그램이 닫히거나, 공식이 아니라 다시 깔 때 같은 것을 받는다고 할 수 없는 것
+     *
+     * @param official {@link #official}. 게스트의 기록만 공식이라고 하는 것은 공식이 아니다
      */
-    private static boolean mustAsk(Removal plan, boolean purge, Records.Entry old) {
-        return purge || plan.all().size() > 1 || !plan.changed.isEmpty() || !plan.open.isEmpty() || !old.origin().equals(Origin.OFFICIAL_TEXT);
+    private static boolean mustAsk(Removal plan, boolean purge, boolean official) {
+        return purge || plan.all().size() > 1 || !plan.changed.isEmpty() || !plan.open.isEmpty() || !official;
     }
 
     /** Claude 가 청해 묻지 않고 한 일을 지난 알림에 남긴다: 사람이 누르지 않은 일이라 알 길이 이것뿐이다. 사람이 한 일이면 아무 일 없다 */
@@ -891,14 +893,22 @@ public final class Extensions {
         if (t == null) return false;
         Map<String, Records.Entry> records = Records.read(port.guestHome());
         Map<String, PhoneRecords.Entry> ledger = phone.read();
-        for (String id : t.openedBy()) if (!official(records.get(id), ledger.get(id))) return false;
-        PhoneRecords.Entry kept = ledger.get(t.extension());
-        if (!official(records.get(t.extension()), kept)) return false;
+        for (String id : t.openedBy()) if (granted(records.get(id), ledger.get(id)) == null) return false;
+        Manifest m = granted(records.get(t.extension()), ledger.get(t.extension()));
+        return m != null && Manifest.TERMINAL.equals(m.mcp());
+    }
+
+    /**
+     * 공식으로 깔린 것이 깔 때 허락받은 manifest. 아니면 null. 남겨 둔 묶음까지 본다:
+     * 공식 목록의 id·판·해시를 제 기록에 그대로 적은 것은 장부가 공식이라고 해도 폰에 그 묶음이 없다
+     */
+    private Manifest granted(Records.Entry now, PhoneRecords.Entry kept) {
+        if (!official(now, kept)) return null;
         try {
-            return Manifest.TERMINAL.equals(allowed(kept).mcp());
+            return allowed(kept);
         } catch (IOException e) {
-            Log.w(TAG, t.extension() + " 의 남겨 둔 묶음을 읽지 못해 그 터미널에서는 MCP 를 막음", e);
-            return false;
+            Log.w(TAG, kept.id() + " 의 남겨 둔 묶음을 읽지 못해 MCP 를 막음", e);
+            return null;
         }
     }
 
@@ -939,6 +949,21 @@ public final class Extensions {
      * 뒤에 맞추면 방금 깐 확장이 장부에 없어 검색창이 켜지지 않는다. 안 되더라도 하던 일은 된 것이고, 다음 일이 시작할 때 다시 맞춘다
      */
     private void followed() { try { follow(); } catch (IOException e) { Log.w(TAG, "폰의 확장 장부를 고치지 못함", e); } }
+
+    /**
+     * 공식 목록을 새로 받았다. 출처를 몰라 비워 둔 확장이 거기 있으면 다음 확장 일을 기다리지 않고 장부에 적는다.
+     * 하는 일이 있으면 그 일이 끝나며 적는다. 파일을 읽으므로 뒷 스레드에서
+     */
+    void listReceived() {
+        if (phone.read().values().stream().noneMatch(e -> e.origin().isEmpty() && port.listed(e.id(), e.version(), e.digest())) || !begin()) return;
+        try {
+            if (port.otherWork() != null) return;
+            followed();
+            port.hold(List.of()).run();   // 내릴 것은 없다: 앱이 쥔 목록을 다시 읽어 검색창이 켜지게
+        } finally {
+            end();
+        }
+    }
 
     private boolean lost(String id) {
         PhoneRecords.Entry e = phone.read().get(id);

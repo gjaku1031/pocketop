@@ -604,6 +604,34 @@ class AgainTest {
         assertEquals("official", origin("term"));
     }
 
+    /** 깐 뒤에 같은 id 가 공식 목록에 오르면, 기록에 목록의 값을 그대로 적어 장부까지 공식이 될 수 있다. 폰에 그 묶음은 없다 */
+    @Test void 기록에_목록의_값을_적은_확장이_연_터미널에서는_MCP_를_못_쓴다() throws Exception {
+        installFrom(terminal("term"), FakeExtensionPort.OFFICIAL);
+        installFrom(manifest("launcher"), FakeExtensionPort.OFFICIAL);
+        port.record(manifest("opener"), "official", "installed");
+        port.listed.add(FakeExtensionPort.digest(FakeExtensionPort.archive(manifest("opener"))));
+        installFrom(manifest("aa"), FakeExtensionPort.OFFICIAL);
+        assertEquals("official", origin("opener"));
+        assertFalse(mcp("term", "opener"));
+        assertFalse(mcp("term", "launcher", "opener"));
+        assertTrue(mcp("term", "launcher"));
+    }
+
+    @Test void 목록을_받으면_비워_둔_출처가_저절로_돌아온다() throws Exception {
+        port.record(terminal("term"), "official", "installed");
+        new PhoneRecords(port.phone()).keep(FakeExtensionPort.digest(FakeExtensionPort.archive(terminal("term"))), new File(port.guestRoot(), "opt/pocketop/ext/term/1.0.0"));
+        phone.follow(Records.read(port.guestHome()), false, r -> true, r -> false);
+        extensions.listReceived();
+        assertEquals("", origin("term"), "목록에 없다");
+        assertFalse(mcp("term"));
+        port.listed.add(phone.read().get("term").digest());
+        extensions.listReceived();
+        assertEquals("official", origin("term"));
+        assertTrue(mcp("term"));
+        assertFalse(extensions.busy());
+        assertEquals(List.of(), port.calls, "엔진은 부르지 않는다");
+    }
+
     @Test void 장부가_깨져도_깔_때의_출처를_안다() throws Exception {
         installFrom(terminal("term"), FakeExtensionPort.OFFICIAL);
         installFrom(terminal("file"), Origin.FILE);

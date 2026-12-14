@@ -19,8 +19,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -86,7 +88,7 @@ public final class Market {
         final boolean kept;
         /** 앱에 실려 나오는 확장이면 그 기능: 깔기와 지우기가 앱의 스위치다 (ADR-0054). 아니면 null */
         public final AppFeatures.Feature feature;
-        /** 깔린 것의 출처 ({@link Origin#text}). 깔려 있지 않으면 null */
+        /** 깔린 것의 출처 ({@link Origin#text}). 폰이 모르면 빈 글 ({@link #origin}), 깔려 있지 않으면 null */
         final String origin;
 
         /** 깔린 것이나, 깔려 있다가 우분투와 함께 없어진 것 */
@@ -167,7 +169,10 @@ public final class Market {
     private final Extensions.Port port;
     private final Fit.Device device;
     private final boolean busy;
+    /** 깔린 것. 폰이 출처를 알면 게스트의 기록이 아니라 그것을 든다 */
     private final Map<String, Records.Entry> records;
+    /** 게스트의 기록은 공식이라는데 폰이 모르는 것 */
+    private final Set<String> unsure = new HashSet<>();
     /** 우분투가 바뀐 뒤 다시 깔지 않았거나 못 깐 것 (규격 5.4). 게스트에 기록이 없는 것도 든다 */
     private final Map<String, PhoneRecords.Entry> lost = new TreeMap<>();
     /** 깔린 확장의 manifest */
@@ -186,7 +191,15 @@ public final class Market {
         this.busy = busy;
         reader = new ManifestReader(port.schema());
         device = port.device();
-        records = new PhoneRecords(port.phone()).with(Records.read(port.guestHome()));   // 우분투 없이 폰에 둔 것도 깔린 것이다
+        PhoneRecords phone = new PhoneRecords(port.phone());
+        Map<String, PhoneRecords.Entry> ledger = phone.read();
+        records = phone.with(Records.read(port.guestHome()));   // 우분투 없이 폰에 둔 것도 깔린 것이다
+        records.replaceAll((id, r) -> {
+            String known = phone.known(ledger.get(id), id, r.digest());
+            if (known != null) return r.from(known);
+            if (r.origin().equals(Origin.OFFICIAL_TEXT)) unsure.add(id);
+            return r;
+        });
         for (PhoneRecords.Entry e : lost) this.lost.put(e.id(), e);
         for (Records.Entry r : records.values()) placed.put(r.id(), placed(r));
         List<Item> carried = Stream.of(AppFeatures.Feature.values()).filter(AppFeatures.Feature::carried).map(f -> new Item(f, port.carried(f) ? device.appVersion() : null, users(f))).collect(Collectors.toList());
@@ -218,6 +231,12 @@ public final class Market {
     public IOException problem() { return view.problem; }
 
     // ================= 견주기 =================
+    /**
+     * 사람에게 보일 출처. 폰이 확인하지 못한 공식은 공식이 아니라 모르는 것이다.
+     * 목록과 견줄 때는 기록의 말대로 본다: 그래야 공식 목록의 판으로 올리는 버튼이 나오고, 올리면 폰이 출처를 안다
+     */
+    private String origin(Records.Entry r) { return unsure.contains(r.id()) ? "" : r.origin(); }
+
     /** 그 기능을 쓰는 깔린 확장의 이름 ({@link AppFeatures#users} 와 같은 규칙) */
     private List<String> users(AppFeatures.Feature f) {
         return records.keySet().stream().map(placed::get).filter(r -> r.manifest != null && Fit.builtins(r.manifest).contains(f.id)).map(Read::name).collect(Collectors.toList());
@@ -273,7 +292,7 @@ public final class Market {
         Catalog.Standing standing = standing(view, r.id(), r.version(), r.origin());
         List<Act> acts = new ArrayList<>(List.of(Act.REMOVE));
         String withdrawn = withdrawn(view, r.id(), r.version(), r.origin());
-        if (withdrawn != null) return new Item(r.id(), now, r.origin(), r.version(), Mark.GONE, withdrawn, acts, null, false);
+        if (withdrawn != null) return new Item(r.id(), now, origin(r), r.version(), Mark.GONE, withdrawn, acts, null, false);
         boolean half = !r.installed() && !busy, off = lost.containsKey(r.id()), unmoved = off && r.onPhone(), gone = off && !unmoved, broken = half || gone || port.broken(r.id());
         // 이름이 바뀐 것(next 의 id 가 다름)은 아직 잇지 못한다: 엔진에는 다른 확장이라 올리지 않고 하나 더 깐다
         boolean higher = standing.kind == Catalog.Standing.Kind.UPDATE && standing.next.id.equals(r.id()) && !half;
@@ -289,7 +308,7 @@ public final class Market {
         if (kept != null) acts.add(0, Act.AGAIN);
         String why = half ? Texts.get(R.string.ext_undo_later) : gone ? Texts.get(R.string.market_lost) : broken ? Texts.get(R.string.market_broken) : unmoved ? Texts.get(R.string.market_unmoved) : now.why != null ? now.why : higher && !update ? Texts.get(R.string.market_update_waits, next.why) : null;
         Mark mark = broken ? Mark.BROKEN : now.why != null ? Mark.RESTING : update ? Mark.UPDATE : Mark.INSTALLED;
-        return new Item(r.id(), fits ? next : kept != null ? kept : now, r.origin(), r.version(), mark, why, acts, update ? standing.next : e, kept != null);
+        return new Item(r.id(), fits ? next : kept != null ? kept : now, origin(r), r.version(), mark, why, acts, update ? standing.next : e, kept != null);
     }
 
     /** 깔 때 폰에 남긴 묶음을 읽은 것. 없거나 이 폰에 안 맞거나 깔린 것과 함께 쓸 수 없으면 null. 묶음의 해시는 깔 때 견준다 ({@link Offer#kept}) */
@@ -410,7 +429,7 @@ public final class Market {
         if (!i.author.isEmpty()) facts.add(Texts.get(R.string.market_author, i.author));
         facts.add(i.installed == null ? Texts.get(R.string.market_version, i.version())
                 : i.installed.equals(i.version()) ? Texts.get(R.string.market_version_installed, i.installed) : Texts.get(R.string.market_version_update, i.installed, i.version()));
-        if (i.entry != null) facts.add(Texts.get(i.official ? R.string.market_source_official : R.string.market_source, UntrustedText.word(i.entry.repository.toString())));
+        if (i.entry != null && !"".equals(i.origin)) facts.add(Texts.get(i.official ? R.string.market_source_official : R.string.market_source, UntrustedText.word(i.entry.repository.toString())));
         if (i.entry != null && i.entry.untagged()) facts.add(Texts.get(R.string.market_untagged, i.entry.commit.substring(0, 7)));
         if (m == null) return new Detail(i, warning, facts, "", List.of(), List.of());
         facts.add(Texts.get(R.string.market_license, UntrustedText.name((String) m.json().get("license"), "—")));
@@ -443,7 +462,8 @@ public final class Market {
     }
 
     private static String unchecked(Item i) {
-        Repository from = i.entry != null ? i.entry.repository : Repository.of(i.origin);
+        if (i.installed != null && i.origin.isEmpty()) return Texts.get(R.string.ext_unchecked_unknown);
+        Repository from = i.installed == null ? i.entry.repository : Repository.of(i.origin);
         return from == null ? Texts.get(R.string.ext_unchecked_file) : Texts.get(R.string.ext_unchecked, UntrustedText.word(from.owner));
     }
 }

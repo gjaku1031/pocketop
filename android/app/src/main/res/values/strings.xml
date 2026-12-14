@@ -1574,6 +1574,7 @@
     <string name="ext_again_title">Reinstall the extension %1$s?</string>
     <string name="ext_unchecked">Not reviewed: Pocketop has not checked this extension. Repository owner: %1$s</string>
     <string name="ext_unchecked_file">Not reviewed: this extension was loaded from a file. Pocketop has not checked it</string>
+    <string name="ext_unchecked_unknown">Not reviewed: Pocketop cannot tell where this extension came from</string>
     <string name="ext_file_broken">this is not an extension bundle (.tar.gz), or the file is damaged</string>
     <string name="ext_file_big">the bundle is too big (up to %1$d MB and %2$d files)</string>
     <string name="ext_file_official">%1$s is an id used by official extensions. Change it to another id in the form owner.name</string>

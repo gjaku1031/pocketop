@@ -151,6 +151,7 @@ public final class MarketDesk {
             tried = now.getAsLong();
             try {
                 catalog.get().refresh();
+                extensions.listReceived();
                 compare();
             } finally {
                 synchronized (this) { refreshing = false; }

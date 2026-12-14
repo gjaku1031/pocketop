@@ -62,6 +62,46 @@ class MarketTest {
         assertNull(m.find(Tab.INSTALLED, "alice.note"));
     }
 
+    /** 게스트의 기록은 게스트의 프로그램이 고칠 수 있다: 공식 표시는 폰이 아는 출처만 본다 (#160) */
+    @Test void 기록만_공식으로_고친_확장은_공식으로_보이지_않는다() throws Exception {
+        official(ext("ssh", "1.1.0"));
+        port.installed(ext("ssh", "1.0.0"), "file");
+        port.record(ext("ssh", "1.0.0"), "official", "installed");
+        Market m = market();
+        Market.Item i = m.find(Tab.INSTALLED, "ssh");
+        assertFalse(i.official);
+        check(i, Mark.INSTALLED, null, Act.REMOVE);
+        assertTrue(m.detail(i).warning().startsWith("확인 안 됨: 파일로 넣은"), m.detail(i).warning());
+        check(m.find(Tab.OFFICIAL, "ssh"), Mark.NONE, "ssh 이(가) 이미 다른 곳에서 받아 설치돼 있어요. 그것을 먼저 제거해 주세요");
+    }
+
+    @Test void 폰이_출처를_모르는_확장은_공식으로_보이지_않지만_공식_판으로_올릴_수_있다() throws Exception {
+        official(ext("ssh", "1.1.0"));
+        port.record(ext("ssh", "1.0.0"), "official", "installed");
+        for (boolean followed : new boolean[] {false, true}) {
+            if (followed) {
+                new PhoneRecords(port.phone()).follow(Records.read(port.guestHome()), false, r -> true, r -> false);
+                assertEquals("", new PhoneRecords(port.phone()).read().get("ssh").origin());
+            }
+            Market m = market();
+            for (Tab tab : List.of(Tab.INSTALLED, Tab.OFFICIAL)) {
+                Market.Item i = m.find(tab, "ssh");
+                assertFalse(i.official);
+                check(i, Mark.UPDATE, null, Act.UPDATE, Act.REMOVE);
+                assertEquals("확인 안 됨: 어디서 받은 확장인지 Pocketop 이 알 수 없어요", m.detail(i).warning());
+            }
+        }
+    }
+
+    /** 까는 동안과 올리는 동안에도 표시가 흔들리지 않는다 */
+    @Test void 하는_중인_공식_확장도_공식으로_보인다() throws Exception {
+        official(ext("ssh", "1.0.0"));
+        port.installed(ext("ssh", "1.0.0"), "official");
+        port.record(ext("ssh", "1.0.0"), "official", "installing");
+        busy = true;
+        assertTrue(market().find(Tab.INSTALLED, "ssh").official);
+    }
+
     @Test void 앱에_든_게임_스트리밍이_공식_칸의_맨_앞이고_목록의_같은_것은_숨긴다() throws Exception {
         official(ext("ssh", "1.0.0")).official(ext("game-streaming", "9.0.0"));
         Market m = market();

@@ -66,7 +66,7 @@ public final class AgentExtensions implements ExtensionCommands.Port {
         List<String> out = new ArrayList<>();
         out.add(("- " + i.id + " " + (mine ? i.installed : i.entry == null ? "" : i.entry.version)).strip());
         if (i.feature != null) out.add(Texts.get(R.string.extension_feature));
-        else if (mine) out.add(i.official ? Texts.get(R.string.extension_official) : i.origin);
+        else if (mine) out.add(i.official ? Texts.get(R.string.extension_official) : i.origin.isEmpty() ? Texts.get(R.string.market_mark_unchecked) : i.origin);
         else if (!i.official) out.add(String.valueOf(i.entry == null ? i.origin : i.entry.repository));
         if (!mine && i.official) {
             out.add(i.name);
