@@ -1,6 +1,6 @@
 #!/bin/bash
 # 컨테이너 안 (tools/rootfs/desktop-ext-test.sh window 가 부른다): 앱의 옛 손질의 터미널(보통 창, 바탕에 깔기 #151), 확장의 터미널. 줄마다 ok 나 FAIL.
-# 옛 손질은 /guest 의 진짜 파일, 확장은 /ext. Alt+T 를 KWin 에 키로 넣어 본다
+# 옛 손질은 /guest 의 진짜 파일, 확장은 /ext. 옛 손질은 Alt+T 를 KWin 에 키로 넣어, 확장은 toggle 을 불러 본다
 set -u
 export HOME=/root XDG_RUNTIME_DIR=/tmp/xdg LANG=C.UTF-8 XDG_CURRENT_DESKTOP=KDE XDG_MENU_PREFIX=plasma-
 export WAYLAND_DISPLAY=wayland-5 QT_QPA_PLATFORM=wayland GDK_BACKEND=wayland SHELL=/bin/bash
@@ -93,13 +93,14 @@ stop
 rm -rf /usr/local/bin/deck-toggle /usr/local/lib/deck /usr/share/kwin/scripts/deck-desktop-term $APPS/deck-toggle-*.desktop ~/.config/deck ~/.config/ghostty ~/.config/k* ~/.config/plasma* ~/.config/autostart
 
 # ---------- 3. 확장 ----------
+flip() { run $T "" $T toggle; sleep "${1:-2}"; }   # 독과 런처가 부르는 것. 확장은 키를 쥐지 않는다 (#175)
 e_start() { up; run $T "" $T setup; sleep 3; }
 e_stop() { down; until_ 10 gone ghostty; }
 rm -rf ~/.config/pocketop ~/.local/state/pocketop; run $T install ./install.sh; e_start; sleep 4
 eq "확장: 저절로 뜨지 않고 바탕화면은 그대로다" " / org.kde.image" "$(wins) / $(wall)"
-alt_t 0; alt_t 0; until_ 20 has_win $WIN; sleep 4
-eq "Alt+T 를 잇달아 눌러도 보통 창 하나가 열린다" "$WIN:up* / 0 false false false title" "$(wins) / $(shape $WIN)"
-other; alt_t; a=$(wins); alt_t; b=$(wins); alt_t
+flip 0; flip 0; until_ 20 has_win $WIN; sleep 4
+eq "독을 잇달아 눌러도 보통 창 하나가 열린다" "$WIN:up* / 0 false false false title" "$(wins) / $(shape $WIN)"
+other; flip; a=$(wins); flip; b=$(wins); flip
 eq "뒤에 있으면 앞으로, 앞이면 내리고, 내려가 있으면 올린다" "a.other:up $WIN:up* / a.other:up* $WIN:down / a.other:up $WIN:up*" "$a / $b / $(wins)"
 python3 /deck/press.py 125 49; sleep 3; eq "⌘N: 새 창" "a.other:up $WIN:up $WIN:up*" "$(wins)"
 s=$(shell_of $WIN); ancestry ext-window "$s"; eq "DECK_TERM" 1 "$(env_of "$s")"
@@ -108,9 +109,9 @@ close $WIN; sleep 3; a=$(wins)
 run launcher "" /opt/pocketop/bin/$T toggle; until_ 20 has_win $WIN; sleep 3; ancestry launcher-window "$(shell_of $WIN)"
 eq "닫으면 다시 뜨지 않고, 부르면 열린다" "a.other:up* / a.other:up $WIN:up*" "$a / $(wins)"
 e_stop; e_start; sleep 4; eq "데스크탑을 다시 켜도 저절로 뜨지 않는다" "" "$(wins)"
-alt_t 0; until_ 20 has_win $WIN; logout_; close $WIN; login; a=$(wins); close $WIN; login cut_
+flip 0; until_ 20 has_win $WIN; logout_; close $WIN; login; a=$(wins); close $WIN; login cut_
 eq "로그아웃할 때 떠 있던 터미널을 KDE 가 다시 열지 않는다 (deck-desktop 이 빼지 않으면 연다)" "appId=pocketop-terminal.desktop / $WIN:up* / " "$(grep appId /tmp/state) / $a / $(wins)"
-alt_t 0; until_ 20 has_win $WIN; sleep 3; s=$(shell_of $WIN); t_remove; sleep 2
+flip 0; until_ 20 has_win $WIN; sleep 3; s=$(shell_of $WIN); t_remove; sleep 2
 eq "확장을 지워도 떠 있는 보통 창은 끄지 않는다" "$WIN:up* alive" "$(wins) $(alive "$s")"
 e_stop
 
