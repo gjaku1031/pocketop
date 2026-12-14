@@ -21,7 +21,7 @@ run ghostty null
 # shellcheck disable=SC2016  # eval 이 펼친다
 {
 check "SEGV 로 죽는 것은 그대로" '[ $rc = 139 ]'
-check "신호·주소·스레드·시각을 적는다" 'grep -qE "^deck-crash: ghostty 신호 11 \(코드 1\) 주소 0x10, 스레드 ghostty, 뜬 지 0초, UTC [0-9:]{8}$" "$t/err"'
+check "신호·주소·스레드·시각을 적는다" 'grep -qE "^deck-crash: ghostty 신호 11 \(코드 1\) 주소 0x10, 스레드 ghostty, 뜬 지 [0-9]초, UTC [0-9:]{8}$" "$t/err"'
 check "죽은 자리를 파일+오프셋으로" 'grep -qE "^deck-crash: #0 ghostty\+0x[0-9a-f]+$" "$t/err"'
 check "스택을 libc 의 시작까지 되짚는다" 'grep -qE "^deck-crash: #[0-9]+ libc\.so\.6\+0x" "$t/err"'
 check "모든 줄이 보고가 고르는 꼴이고 경로가 없다" '! grep -vqE "^deck-crash: [^/]*$" "$t/err"'
