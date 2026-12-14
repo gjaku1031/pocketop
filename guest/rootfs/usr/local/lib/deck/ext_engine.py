@@ -1464,6 +1464,7 @@ class Engine:
     def finish(self, ext_id):
         """놓인 확장 하나의 뒷정리 → 결과. 업데이트면 옛 판에만 있던 것을 치운다"""
         rec = self.records()[ext_id]   # 함께 깐 다른 확장의 뒷정리가 이 기록을 고쳤을 수 있다 (물려준 사본): 새로 읽는다
+        touched = rec.get("touchedNow", rec["touched"])   # 이미 버린 뒤에 끊겼으면 무엇이 이번 것인지 모른다: 모두 알린다
         with self.notes_in(rec.setdefault("notes", [])):
             report = self.switch(rec) if rec["state"] == "switching" else {}
             # 되돌리는 데만 쓰던 것을 버린다. 여기서 끊겨도 깔린 것은 깔린 것이다
@@ -1472,7 +1473,7 @@ class Engine:
                     if digest(p) != pre["sha"]:   # 사람이 고쳐 남겨 둔 판을 이번 설치가 덮어썼다: 버리지 않고 치워 둔다
                         self.note("leftover-replaced", path=p, replaced=self.aside(ext_id, p, self.blob(rec, pre["blob"])))
                 spare = [*rec.get("left", {}).values(), *rec.get("hold", {}).values()]
-                for k in ("before", "conf", "hand", "had", "ran", "left", "hold", "heldDirs", "wanted", "notes"):
+                for k in ("before", "conf", "hand", "had", "ran", "left", "hold", "heldDirs", "wanted", "notes", "touchedNow"):
                     rec.pop(k, None)
                 self.save(rec)
                 for pre in spare:
@@ -1489,7 +1490,7 @@ class Engine:
                     write_json(os.path.join(ENG, "leftovers.json"), gone)
             except OSError as e:
                 self.note("cleanup-failed", detail=repr(e))
-            return dict(self.result(rec), **report)
+            return dict(self.result(rec, touched), **report)
 
     def do_install(self, rec, bundle, m, want, assets=None):
         ext_id = rec["id"]
@@ -1686,7 +1687,11 @@ class Engine:
         again = set((rec.get("scan") or {}).get("touched", []))
         for p, f in carried.items():
             files[p] = dict(f, sha=digest(p)) if p in again else f
-        rec["touched"] = sorted((set(self.told_touched(old)) | self.touched(rec, owned)) - set(carried) - kept_files(rec))
+        # touched 는 지울 때 알릴 것 전부라 옛 판의 것을 이어받는다. 설치의 결과에는 이번에 고친 것만 싣는다 (touchedNow):
+        # 기록은 홈에 있어, 우분투를 다시 깐 뒤에 그대로인 파일까지 방금 바꾼 것으로 알렸다 (#167)
+        now = self.touched(rec, owned) - set(carried) - kept_files(rec)
+        rec["touchedNow"] = sorted(now)
+        rec["touched"] = sorted(now | set(self.told_touched(old)) - set(carried) - kept_files(rec))
         rec["files"], rec["dirs"] = files, sorted(p for p in set(dirs) if p not in owned)
 
     def record_packages(self, rec):
@@ -2790,9 +2795,9 @@ class Engine:
             self.pool.save()
         return dict(recovered=out)
 
-    def result(self, rec):
+    def result(self, rec, touched):
         return dict(id=rec["id"], version=rec["version"], dir=rec["dir"], packages=rec["packages"],
-                    undeclaredPackages=rec["undeclaredPackages"], touched=rec["touched"],
+                    undeclaredPackages=rec["undeclaredPackages"], touched=touched,
                     undeclaredFiles=sorted(p for p, f in rec["files"].items() if f["mode"] == "undeclared"), notes=self.notes)
 
 

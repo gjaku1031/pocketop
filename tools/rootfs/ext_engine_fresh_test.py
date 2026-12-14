@@ -92,6 +92,43 @@ class FreshUbuntuTest(EngineBase):
         left.pop("t-fresh", None)
         put(STATE + "/engine/leftovers.json", json.dumps(left))
 
+    def test_only_files_changed_now_are_told(self):
+        """결과의 touched 는 이번 설치가 고친 것이다: 옛 우분투 때 고쳤고 이번에는 그대로인 홈의 파일을 또 알리지 않는다. 지울 때는 알린다"""
+        once = "grep -q pkt-once ~/.profile || echo '# pkt-once' >> ~/.profile\n"
+        profile, kept = HOME + "/.profile", HOME + "/.config/t-fresh-keep"
+        had = read(profile) if os.path.exists(profile) else None
+        put(profile, "# profile\n")
+        put(kept, "mine\n")
+        other = bundle("t-keeps", files=[dict(path="~/.config/t-fresh-keep", mode="keep")], scripts={"install": "echo theirs > ~/.config/t-fresh-keep"})
+
+        def again(b):
+            self.fresh()
+            for x in (b, other):
+                res = engine("install", x, "--again", check=0)[1]["result"]
+                yield res["touched"], res["undeclaredFiles"]
+        try:
+            self.assertEqual([profile], engine("install", ext(more=once), check=0)[1]["result"]["touched"])
+            engine("install", other, check=0)
+            stamp = os.stat(profile).st_ctime_ns
+            self.assertEqual([([], []), ([], [])], list(again(ext(more=once))))
+            self.assertEqual(stamp, os.stat(profile).st_ctime_ns, "이 시험의 전제: 다시 깔 때 쓰지 않았다")
+            # 새 판으로 올릴 때도 같다
+            self.assertEqual([], engine("install", ext(more=once, version="1.1.0"), check=0)[1]["result"]["touched"])
+            # 이번에 정말 고치면 전처럼 알린다. 된 것으로 적은 바로 뒤에 끊겨 recover 가 마무리해도 같다
+            write = "echo '# more' >> ~/.profile\n"
+            self.assertEqual([([profile], []), ([], [])], list(again(ext(more=write, version="1.1.0"))))
+            engine("install", ext(more=write, version="1.2.0"), env=dict(POCKETOP_ENGINE_DIE_AT="flipped"))
+            self.assertEqual([[profile]], [r["touched"] for r in engine("recover", check=0)[1]["result"]["recovered"]])
+            engine("install", ext(more=once, version="1.3.0"), check=0)
+            self.assertEqual([profile], engine("uninstall", "t-fresh", "--purge", check=0)[1]["result"]["touched"], "되돌리지 못한 것이라 지울 때는 알린다")
+            engine("uninstall", "t-keeps", "--purge", check=0)
+            self.home_is_first()
+        finally:
+            os.unlink(kept)
+            os.unlink(profile)
+            if had is not None:
+                put(profile, had)
+
     def test_failed_again_keeps_the_record(self):
         good = ext()
         engine("install", good, check=0)
