@@ -80,7 +80,7 @@ What comes next is in the [product requirements](docs/PRD.md) (Korean).
 
 ## Extensions
 
-Open **Market** on the home screen to install, update and remove extensions. The Official tab has game streaming, server connections, a terminal, a Mac-style starter with top bar chips and a dark theme, a launcher, wallpapers, a widget pack and LibreOffice. Some of them need Pocketop 0.5.0 or later. Before anything is installed you see what it can do and are asked to allow it.
+Open **Market** on the home screen to install, update and remove extensions. The Official tab has game streaming, server connections, a terminal, a Mac-style starter with top bar chips and a dark theme, a launcher, wallpapers, a widget pack, LibreOffice, and an unofficial extension that runs KakaoTalk for Windows on Wine. Some of them need Pocketop 0.5.0 or later. Before anything is installed you see what it can do and are asked to allow it.
 
 An extension has the same access as the app, and the app can't hold it back. For the official list, a person has read the exact version you get. Extensions marked as not reviewed come straight from their authors; install those only if you trust the author.
 

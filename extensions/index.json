@@ -75,6 +75,22 @@
       "version": "1.0.0",
       "commit": "87d70fc6cf369bd5ca7c7afd7bc84937c690c26b",
       "sha256": "d57b6e72b31f7a7cc5aae779a0b7273507aed821a0ce89a6b7a424de8bde621d"
+    },
+    {
+      "id": "wine",
+      "repository": "https://github.com/gjaku1031/pocketop",
+      "path": "extensions/wine",
+      "version": "1.0.0",
+      "commit": "87d70fc6cf369bd5ca7c7afd7bc84937c690c26b",
+      "sha256": "a702f5275d3fd36b81cb4f39779e6c0ec3090645d2f765fb15f328b56b0214bf"
+    },
+    {
+      "id": "kakaotalk",
+      "repository": "https://github.com/gjaku1031/pocketop",
+      "path": "extensions/kakaotalk",
+      "version": "1.0.0",
+      "commit": "87d70fc6cf369bd5ca7c7afd7bc84937c690c26b",
+      "sha256": "943bfc76fa36bbbd241a006ba31aa3430f4a9b2df64a440824491388708a8952"
     }
   ],
   "removed": [
