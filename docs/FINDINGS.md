@@ -397,8 +397,9 @@
 - **그 대신 Bun 실행 파일이 뜰 때 훅이 `PWD` 를 지금 폴더의 게스트 경로로 맞춘다.** 이미 지금 폴더를 가리키면(링크로 들어간 이름 포함) 그대로 둔다. 맞추지 않으면 폴더만 바꿔 띄운 Claude(파이썬의 `subprocess.run(["claude", …], cwd=…)`)가 제 작업 폴더를 긴 경로로만 알아, 셸의 `pwd` 가 준 경로의 파일을 "작업 폴더 밖" 이라며 읽기와 쓰기를 거절한다.
   - Claude 의 권한을 시험할 때는 `--allowedTools` 에 `Read`·`Write` 를 넣지 않는다. 넣으면 작업 폴더를 따지지 않아 이 문제가 보이지 않는다.
   - Bun 실행 파일인지는 PIE 가 아닌 실행 파일의 "Bun" 노트로 안다. Claude Code 가 PIE 로 바뀌면 예외가 걸리지 않아 새 대화 폴더가 생긴다 (지난 대화는 남아 있다).
-- 긴 경로로 전에 만들어 둔 것은 계속 열린다 (git, venv, CMake 의 빌드 폴더로 확인). 다른 것 둘:
+- 긴 경로로 전에 만들어 둔 것은 계속 열린다 (git, venv, CMake 의 빌드 폴더로 확인). 다른 것 셋:
   - 전에 만든 git worktree 는 안에서 일하는 것은 그대로인데, 지우거나 옮기면(`git worktree remove`·`move`) "is not a working tree" 나 "does not point back" 으로 끝난다. **본 저장소에서 경로를 주고** `git worktree repair ../wt` 를 한 번 한다(여럿이면 이어 적는다). 경로 없이 `git worktree repair` 만 하거나 worktree 안에서 하면 풀리지 않는다. `git worktree list` 가 보여 주는 긴 경로를 줘도 안 된다: `/home/…` 로 적는다. 새로 만드는 worktree 는 문제가 없다.
+  - poetry 는 현재 폴더의 경로로 가상 환경의 이름을 지어, 전의 환경을 찾지 못한다(지워지지는 않는다). `poetry install` 을 다시 한다.
   - git 설정의 `includeIf "gitdir:…"` 는 이제 `~/` 로 적은 것이 듣는다. 거꾸로 긴 경로로 적어 둔 것은 듣지 않는다.
 - 훅을 지나지 않는 시스템 콜로 물으면 여전히 긴 경로다. 정적 Go 프로그램은 `gosys.c` 가 게스트 경로로 바꾼다.
 
