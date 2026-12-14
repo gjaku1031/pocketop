@@ -444,12 +444,12 @@ def main():
         m = json.load(f)
     themes = [t for t in m["themes"] if t.get("desktop")]
     mine = m["id"] == "starter-mac"   # 스타터에 든 테마: 스타터와 따로 깔고 지울 수 없다
+    chips = ("/tmp/topbar-chips", "--auto") if mine else ()
     if mine:
         shutil.copytree("/repo/extensions/topbar-chips", "/tmp/topbar-chips")
-        engine(False, "install", "/tmp/topbar-chips")
     digest = subprocess.run([sys.executable, "/repo/tools/ci/ext-manifest-check.py", "--digest", "/ext"], check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
     shutil.copytree("/ext", "/tmp/ext")
-    engine(False, "install", "/tmp/ext", "--digest", digest)
+    engine(False, "install", *chips, "/tmp/ext", "--digest", digest)
     for t in themes:
         wear(False, m["id"], t, fresh=True)   # kdeglobals 도 없다
     for t in themes:
