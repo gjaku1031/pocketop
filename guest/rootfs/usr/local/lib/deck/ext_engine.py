@@ -838,12 +838,12 @@ class Needs:
                             more = True
         return stay
 
-    def under(self, names):
-        """names 가 기대는 것 모두 (자신 포함)"""
+    def under(self, names, but):
+        """names 가 기대는 것 모두 (자신 포함). but 의 것과 그것을 거쳐야 닿는 것은 뺀다"""
         seen, stack = set(), list(names)
         while stack:
             n = stack.pop()
-            if n not in seen:
+            if n not in seen and n not in but:
                 seen.add(n)
                 stack += [x for alts in self.needs.get(n, []) for x in alts]
         return seen
@@ -853,12 +853,13 @@ def desktop():
     """앱이 깐 데스크탑의 패키지 이름. 데스크탑이 없으면 빈 집합 (#167).
     팩은 깔 때 이미 있던 패키지를 제 것으로 적지 않는다 (desktop_pack.py): 확장이 먼저 들인 것(wl-clipboard)을 데스크탑이 이어 쓰는데, 기대는
     패키지가 없으면 apt 는 지워도 된다고 한다. 그래서 먼저 있던 것 가운데 팩에도 든 이름을 팩의 목록에서 찾는다.
-    목록을 못 읽거나 깔린 팩의 것인지 모르면 먼저 있던 것을 모두, 먼저 있던 것조차 모르면 깔린 것을 모두 데스크탑의 것으로 본다"""
+    목록을 못 읽거나 깔린 팩의 것인지 모르면 먼저 있던 것을 모두, 먼저 있던 것조차 모르면 깔린 것을 모두 데스크탑의 것으로 본다.
+    표시가 있는데 읽지 못하면 멈춘다: 데스크탑이 없는 것으로 알면 안 된다"""
     def lines(path):
         try:
             with open(path, encoding="utf-8", errors="replace") as f:
                 return f.read().splitlines()
-        except OSError:
+        except FileNotFoundError:
             return []
 
     added, mark = lines(DECK + "/desktop-packages"), lines(DECK + "/desktop-installed")
@@ -1699,10 +1700,10 @@ class Engine:
         for n in asked | set(flipped):   # 다른 확장이 먼저 깐 패키지를 이 확장도 청했다 (선언했거나, 스크립트가 apt 로): 둘 다의 것이다 (규격 5.3)
             if n in self.pool.pkgs and rec["id"] not in self.pool.pkgs[n]:
                 self.pool.pkgs[n].append(rec["id"])
-        # 이 확장이 기대는 것 가운데 주인이 비어 있던 것의 주인을 되찾는다 (#167). 데스크탑도 기대어 남은 것은 지웠다 다시 깔 때 새것이 아니다.
-        # 사람의 것(manual)은 그대로 둔다: 바로 위에서 auto 로 바꾼 것은 이 설치의 apt 가 바꿔 놓았던 것이다
+        # 이 확장이 기대는 것 가운데 주인이 비어 있던 것의 주인이 된다 (#167): 지우지 못해 남았던 것은 다시 깔 때 새것이 아니다.
+        # 사람의 것(manual)과 데스크탑의 것은 그대로 둔다. 바로 위에서 auto 로 바꾼 것은 이 설치의 apt 가 바꿔 놓았던 것이다
         lost = {n for n, owners in self.pool.pkgs.items() if not owners and (n not in hand or n in flipped)}
-        for n in lost & Needs().under(asked | set(new)) if lost else ():
+        for n in lost & Needs().under(asked | set(new), desktop()) if lost else ():
             self.pool.pkgs[n].append(rec["id"])
         rec["packages"] = sorted(n for n, owners in self.pool.pkgs.items() if rec["id"] in owners)
         self.pool.save()
@@ -1868,10 +1869,10 @@ class Engine:
                 kept[n] = "protected"
             elif n in hand and n not in ours:
                 kept[n] = "user-installed"
-            elif n in held:
-                kept[n] = "held"
             elif n in theirs:
                 kept[n] = "desktop"
+            elif n in held:
+                kept[n] = "held"
             else:
                 want.add(n)
         if want:

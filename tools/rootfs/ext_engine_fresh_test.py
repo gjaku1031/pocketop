@@ -194,7 +194,7 @@ class DesktopAfterTest(EngineBase):
         """노트20 에서 본 것: t-term 을 지웠다 다시 깔면 딸려 온 것의 주인이 비고, 그 뒤로는 다른 확장의 패키지가 지워지지 않았다"""
         engine("uninstall", "t-term", "--purge", check=0)
         engine("install", self.term, check=0)
-        self.assertEqual({"pkt-clip": ["t-term"], "pkt-lib": ["t-term"], "pkt-term": ["t-term"]}, load(BOOK)["packages"], "다시 깔면 주인도 돌아온다")
+        self.assertEqual({"pkt-clip": ["t-term"], "pkt-lib": [], "pkt-term": ["t-term"]}, load(BOOK)["packages"], "딸려 온 데스크탑의 것은 주인이 없다")
         engine("install", self.office, check=0)
         out = engine("uninstall", "t-office", "--purge", check=0)[1]["result"]
         self.assertEqual([], out["notes"])
@@ -219,6 +219,20 @@ class DesktopAfterTest(EngineBase):
         self.assertEqual([], out["notes"])
         self.assertEqual(["pkt-clip", "pkt-lib", "pkt-term"], self.here("pkt-app", "pkt-clip", "pkt-lib", "pkt-solo", "pkt-term"))
 
+    def test_again_takes_back_what_was_left(self):
+        """옛 엔진이 지우지 못해 주인 없이 남은 것은 다시 깔면 그 확장의 것이 된다. 데스크탑의 것과 그것이 끌고 온 것은 아니다"""
+        more = bundle("t-more", permissions=dict(apt=["pkt-pre", "pkt-app"]))
+        engine("install", more, check=0)
+        engine("uninstall", "t-more", "--purge", check=0)
+        sh("apt-get install -y pkt-gives; apt-mark auto pkt-gives")
+        put(BOOK, json.dumps(dict(packages={"pkt-clip": ["t-term"], "pkt-gives": [], "pkt-lib": [], "pkt-term": ["t-term"]}, keepConfig=[])))
+        engine("install", more, check=0)
+        self.assertEqual({"pkt-app": ["t-more"], "pkt-clip": ["t-term"], "pkt-gives": ["t-more"], "pkt-lib": [], "pkt-pre": ["t-more"], "pkt-term": ["t-term"]},
+                         load(BOOK)["packages"])
+        out = engine("uninstall", "t-more", "--purge", check=0)[1]["result"]
+        self.assertEqual([], out["notes"])
+        self.assertEqual(["pkt-lib"], self.here("pkt-app", "pkt-gives", "pkt-lib", "pkt-pre"))
+
     def test_unknown_desktop_keeps_all(self):
         """팩의 목록이 없거나 깔린 팩의 것이 아니다: 데스크탑보다 먼저 있던 것은 모두 남긴다. 나중에 깐 확장의 것은 지운다"""
         for why, path, text in (("다른 팩", MARKS[2], "pack=test-desktop\nkde=older-desktop\n"), ("표시가 없음", MARKS[2], None), ("옛 꼴의 표시", MARKS[2], "test-desktop\n"),
@@ -238,6 +252,19 @@ class DesktopAfterTest(EngineBase):
                 put(path, was)
                 engine("install", self.term, check=0)
                 self.assertEqual(["t-term"], load(BOOK)["packages"]["pkt-term"])
+
+    def test_unreadable_marks_keep_all(self):
+        """표시나 목록이 있는데 읽지 못한다 (폴더가 되어 있음): 데스크탑이 없는 것으로 알고 지우지 않는다"""
+        for path in (*MARKS, PACK_LIST):
+            with self.subTest(path):
+                was = read(path)
+                os.unlink(path)
+                os.mkdir(path)
+                engine("uninstall", "t-term", "--purge", check=0)
+                self.assertEqual(["pkt-clip", "pkt-lib", "pkt-term"], self.here("pkt-clip", "pkt-lib", "pkt-term"))
+                os.rmdir(path)
+                put(path, was)
+                engine("install", self.term, check=0)
 
     def test_what_a_person_took_stays(self):
         """주인이 빈 것을 사람이 제 것으로 했다 (apt install, apt-mark manual): 다시 깔아도 확장의 것이 되지 않고, 지워도 남는다"""
