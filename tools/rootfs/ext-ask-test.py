@@ -249,5 +249,21 @@ class SshExample(AskCase):
                 self.assertFalse((self.dir / self.KEY).exists())
 
 
+class WaterExample(AskCase):
+    """예제 water: 알림마다 대상을 적는다 (ADR-0063). 확장 ssh 말고도 같은 것을 쓴다"""
+
+    def test_한_잔과_목표는_따로_끌_수_있는_대상이다(self):
+        self.app(*[b"4\n", b"0\n"] * 9)
+        bin_ = self.dir / "bin"
+        bin_.mkdir()
+        (bin_ / "pocketop-ext").symlink_to(LINUX / "pocketop-ext")
+        for _ in range(9):
+            subprocess.run([ROOT / "extensions/examples/water/bin/water-example", "add"], check=True, capture_output=True, timeout=30,
+                           env=self.env(PATH="%s:%s" % (bin_, os.environ["PATH"]), POCKETOP_EXT_STATE=str(self.dir / "state"), LANG="en_US.UTF-8"))
+        told = [g for g in self.got if g["do"] == "notify"]
+        self.assertEqual(["Each glass"] * 7 + ["Daily goal", "Each glass"], [g["target"] for g in told])
+        self.assertEqual({"do": "notify", "target": "Each glass", "quiet": True, "text": "1/8"}, told[0])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -73,7 +73,7 @@ Raise `version` before you install a changed copy from a file. The [debugging gu
 
 | Example | What it shows |
 |---|---|
-| [`water`](examples/water) | A tile changes a value and a widget shows it as a bar. JSON widget output, the state folder |
+| [`water`](examples/water) | A tile changes a value and a widget shows it as a bar. JSON widget output, the state folder, notifications with a target |
 | [`hello`](examples/hello) | An apt package, declared files, an install script, a startup command, a tile that opens the phone terminal, a widget whose icon spins on the desktop panel |
 | [`notes`](examples/notes) | The four tile actions (in the background, in the phone terminal, on the monitor, a feature of the app) and settings. Reading a setting, `apply` |
 | [`ssh`](examples/ssh) | Asking the person: a secret typed on the phone, the share sheet, data that must be kept |
@@ -102,6 +102,29 @@ Required: `apiVersion`, `id`, `name`, `summary`, `author`, `version`, `license`,
 Point your editor at the [schema](schema/extension-v1.schema.json) for completion. `$schema` in the examples is a path inside this repository: when you move the folder to your own, change it to `https://github.com/gjaku1031/pocketop/raw/main/extensions/schema/extension-v1.schema.json` or delete it. The app does not read it. Commands do not go through a shell: `~` and `&&` mean nothing unless you write `["sh", "-c", "…"]`.
 
 Avoid taking global shortcuts by default. Leave what differs from person to person, such as keys that open apps, empty and let the person pick it in the settings. Mention a shortcut you do need in the `description` ([review criterion C5](REVIEW.md#c-no-more-than-it-needs)).
+
+## Sending notifications
+
+From a program your extension started, one line gives a phone notification, a notice in the corner of the monitor, sound and vibration. Say what it is about in `--target`, and the person can turn off just that (Pocketop 0.5.1 and later).
+
+```sh
+#!/bin/sh
+# Notifications from a nightly backup. The person can mute Photos and keep Documents
+for what in Photos Documents; do
+  if backup "$what"; then
+    pocketop-ext notify --target "$what" --title "$what" --quiet "Backed up" || true
+  else
+    pocketop-ext notify --target "$what" --title "$what" "Backup failed" || true
+  fi
+done
+```
+
+- The person sees the `--target` text again in the settings. Always write the same text, without numbers or times that change.
+- A notification can fail: the person turned it off, or there were too many. `|| true` keeps your script going.
+- The app refuses calls made directly from the person's shell or `cron`. Call it from `services`, or through a command you offer in `commands`.
+- If one target sends several kinds of news, split the rows with `--tag`. The rest is in the [specification](../docs/extension-spec.md#43-앱에-부탁하기-pocketop-ext) (Korean).
+
+There are two examples. [`water`](examples/water) lets the person turn off the notification for each glass and keep the one for the daily goal. The one in real use is the Server connections extension, [`ssh`](ssh): its service ([`py/watch.py`](ssh/py/watch.py)) reads a notification from [herdr](https://github.com/herdrdev/herdr) on a server, finds the pane it came from, and sends it on with that pane as the target. The app knows nothing about herdr here. Notifications from any other tool can be sent the same way.
 
 ## Clean removal
 
