@@ -93,9 +93,10 @@ DPKG_NOISE = re.compile(r"^(/etc/ld\.so\.cache|/etc/alternatives/.*|/var/lib/.*|
                         r"|/usr/share/glib-2\.0/schemas/gschemas\.compiled|/usr/lib/locale/.*|/usr/share/info/dir(\.old)?)$")
 # 떠 있는 데스크탑과 이 우분투의 바탕이 아무 때나 스스로 쓰는 자리 (#169): 설치와 때가 겹쳤을 뿐이라 확장의 것으로 세지 않는다.
 #   KDE 프로그램이 창의 크기나 방금 깔린 앱을 적는 상태 파일(KConfig 의 <프로그램>staterc. 설정은 ~/.config 에 따로 있어 그대로 센다),
-#   KDE 클립보드(klipper)의 기록. SQLite 라 옆의 -shm·-wal·-journal 이 아무 때나 생겼다 없어진다,
+#   KDE 클립보드(klipper)의 기록. SQLite 라 옆의 -shm·-wal·-journal 이 아무 때나 생겼다 없어지고,
+#   복사한 내용은 data/<해시>/<해시> 에 쌓인다,
 #   하드 링크를 흉내 내는 훅의 장부(tools/hook-build)
-SELF_WRITTEN = re.compile("^(" + re.escape(HOME) + r"/\.local/(state/[^/]+staterc(\.lock)?|share/klipper/history\d*\.sqlite(-shm|-wal|-journal)?)|/var/lib/ddnatv(/.*)?)$")
+SELF_WRITTEN = re.compile("^(" + re.escape(HOME) + r"/\.local/(state/[^/]+staterc(\.lock)?|share/klipper/(history\d*\.sqlite(-shm|-wal|-journal)?|data(/.*)?))|/var/lib/ddnatv(/.*)?)$")
 # 기다리는 한도(초). lock: 다른 apt·dpkg 가 쥔 잠금 (사람이 다른 터미널에서 apt 를 돌리는 중일 수 있다)
 # plasmashell: 떠 있는 데스크탑의 plasmashell 이 답하기를. 사라지면 지킴이가 5초 안에 다시 띄우고 바탕화면은 그 뒤에 생긴다
 TIMEOUT = {"install": 3600, "uninstall": 600, "reload": 60, "lock": 60, "theme-apply": 300, "theme-revert": 60, "plasmashell": 20, "busy": 10}

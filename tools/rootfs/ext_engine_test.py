@@ -1189,19 +1189,20 @@ class EngineTest(EngineBase):
         try:
             write = "echo x >> ~/.local/state/kickerstaterc; echo x > ~/.local/state/dolphinstaterc; echo x >> /var/lib/ddnatv/hardlinks\n"
             write += "for f in '' -shm -wal -journal; do echo x >> ~/.local/share/klipper/history3.sqlite$f; done; echo x > ~/.local/share/klipper/mine.sqlite\n"
+            write += "mkdir -p ~/.local/share/klipper/data/1a2b ~/.local/share/klipper/database; echo x > ~/.local/share/klipper/data/1a2b/3c4d; echo x > ~/.local/share/klipper/database/mine\n"
             res = engine("install", bundle("t-kde", scripts={"install": write + "echo x >> ~/.local/state/my-tool"}), check=0)[1]["result"]
-            self.assertEqual(([clips + "/mine.sqlite"], [state + "/my-tool"]), (res["undeclaredFiles"], res["touched"]))
+            self.assertEqual(([clips + "/database/mine", clips + "/mine.sqlite"], [state + "/my-tool"]), (res["undeclaredFiles"], res["touched"]))
             # 앞 판의 엔진이 적어 둔 기록
             at = STATE + "/engine/records/t-kde.json"
             with open(at) as f:
                 rec = json.load(f)
             rec["touched"] += [state + "/kickerstaterc", hook + "/hardlinks"]
-            rec["files"][clips + "/history3.sqlite-wal"] = rec["files"][clips + "/mine.sqlite"]
+            rec["files"][clips + "/history3.sqlite-wal"] = rec["files"][clips + "/data/1a2b/3c4d"] = rec["files"][clips + "/mine.sqlite"]
             with open(at, "w") as f:
                 json.dump(rec, f)
             res = engine("uninstall", "t-kde", "--purge", check=0)[1]["result"]
-            self.assertEqual(([clips + "/mine.sqlite"], [state + "/my-tool"]), ([k["path"] for k in res["kept"]], res["touched"]))
-            self.assertTrue(os.path.exists(clips + "/history3.sqlite-wal"))
+            self.assertEqual(([clips + "/database/mine", clips + "/mine.sqlite"], [state + "/my-tool"]), (sorted(k["path"] for k in res["kept"]), res["touched"]))
+            self.assertEqual([True, True], [os.path.exists(clips + p) for p in ("/history3.sqlite-wal", "/data/1a2b/3c4d")])
         finally:
             for n in ("kickerstaterc", "dolphinstaterc", "my-tool"):
                 remove(state + "/" + n)
