@@ -142,6 +142,7 @@ class FreshUbuntuTest(EngineBase):
 BOOK, DECK = STATE + "/engine/packages.json", "/var/lib/deck"
 PACK_LIST = "/usr/local/share/deck/desktop-pack.list"
 MARKS = tuple(DECK + "/" + n for n in ("status.before-desktop", "desktop-packages", "desktop-installed"))
+NAMES = DECK + "/desktop-pack-names"
 
 
 class DesktopAfterTest(EngineBase):
@@ -168,13 +169,13 @@ class DesktopAfterTest(EngineBase):
         put(MARKS[1], "".join(n + "\n" for n in added))
         put(MARKS[2], "pack=test-desktop\nlook=ubuntu\nkde=test-desktop\n")
         put(PACK_LIST, "# test-desktop\npkt-clip\npkt-kwin\npkt-lib\n")
-        sh(["apt-get", "install", "-y", *added])
+        sh(["apt-get", "install", "-y", "--no-install-recommends", *added])
         sh("apt-mark hold pkt-kwin")
 
     def no_desktop(self):
         """deck-desktop-remove 가 하는 일"""
         sh("apt-mark unhold pkt-kwin; apt-get purge -y pkt-kwin")
-        for p in (*MARKS, PACK_LIST):
+        for p in (*MARKS, NAMES, PACK_LIST):
             if os.path.exists(p):
                 os.unlink(p)
         if os.path.isdir(os.path.dirname(PACK_LIST)) and not os.listdir(os.path.dirname(PACK_LIST)):
@@ -252,6 +253,44 @@ class DesktopAfterTest(EngineBase):
                 put(path, was)
                 engine("install", self.term, check=0)
                 self.assertEqual(["t-term"], load(BOOK)["packages"]["pkt-term"])
+
+    def test_names_from_the_pack_itself(self):
+        """합칠 때 팩에서 적은 이름이 있으면 그것을 본다: 앱이 싣는 목록이 이 팩의 것이 아니거나 이름이 빠져 있어도 된다"""
+        put(NAMES, "pkt-clip\npkt-kwin\npkt-lib\n")
+        put(PACK_LIST, "# test-desktop\npkt-kwin\n")
+        put(MARKS[2], "pack=newer-desktop\nkde=newer-desktop\n")
+        engine("uninstall", "t-term", "--purge", check=0)
+        self.assertEqual(["pkt-clip", "pkt-lib"], self.here("pkt-clip", "pkt-lib", "pkt-term"))
+
+    def test_what_a_persons_program_recommends_stays(self):
+        """사람이 나중에 깐 프로그램이 추천하는 것 (그 프로그램이 기대는 라이브러리의 추천도). 데스크탑(pkt-kwin)과 다른 확장(pkt-term)이 추천하는 것은 지운다"""
+        more = bundle("t-more", permissions=dict(apt=["pkt-app", "pkt-other", "pkt-solo"]))
+        engine("install", more, check=0)
+        sh("apt-get install -y pkt-fan")
+        out = engine("uninstall", "t-more", "--purge", check=0)[1]["result"]
+        self.assertEqual([dict(code="package-left", name="pkt-app", why="recommended")], out["notes"])
+        self.assertEqual(["pkt-app", "pkt-fan", "pkt-lib"], self.here("pkt-app", "pkt-fan", "pkt-lib", "pkt-other", "pkt-solo"))
+        sh("apt-get purge -y pkt-fan pkt-fan-lib")
+        engine("install", self.office, check=0)   # 그 프로그램이 없어지면 다음 제거가 치운다
+        engine("uninstall", "t-office", "--purge", check=0)
+        self.assertEqual([], self.here("pkt-app"))
+
+    def test_rollback_and_recommended(self):
+        """되돌리기: 전부터 있던 프로그램의 추천은 남길 까닭이 아니다 (깔기 전으로 돌아간다). 끊긴 사이에 깐 프로그램의 추천은 남긴다"""
+        files = dict(permissions=dict(apt=["pkt-app"]))
+        sh("apt-get install -y --no-install-recommends pkt-fan")
+        engine("install", bundle("t-cut", scripts={"install": "exit 7"}, **files), check=1)
+        self.assertEqual([], self.here("pkt-app"))
+        killed("install", die_in_script(bundle("t-cut", scripts={"install": "true"}, **files)))
+        engine("recover", check=0)
+        self.assertEqual([], self.here("pkt-app"))
+        sh("apt-get purge -y pkt-fan pkt-fan-lib")
+        killed("install", die_in_script(bundle("t-cut", scripts={"install": "true"}, **files)))
+        sh("apt-get install -y pkt-fan")
+        engine("recover", check=0)
+        self.assertEqual(["pkt-app", "pkt-fan"], self.here("pkt-app", "pkt-fan"))
+        self.assertEqual([], load(BOOK)["packages"]["pkt-app"], "다음 제거 때 다시 볼 것으로 장부에 남는다")
+        sh("apt-get purge -y pkt-fan pkt-fan-lib pkt-app")
 
     def test_unreadable_marks_keep_all(self):
         """표시나 목록이 있는데 읽지 못한다 (폴더가 되어 있음): 데스크탑이 없는 것으로 알고 지우지 않는다"""

@@ -6,6 +6,7 @@
   pkt-app → pkt-lib ← pkt-other   같이 쓰는 의존
   pkt-term → pkt-lib ← pkt-kwin, pkt-clip   데스크탑보다 먼저 깐 확장의 것과 데스크탑의 것 (ext_engine_fresh_test.py)
   pkt-either → pkt-clip | pkt-solo, pkt-pre → pkt-virtual (pkt-gives 가 Provides)   고르는 의존, 가상 패키지와 Pre-Depends
+  pkt-fan → pkt-fan-lib ⇢ pkt-app, pkt-kwin ⇢ pkt-other, pkt-term ⇢ pkt-other   추천(Recommends, ⇢)만 하는 것
   pkt-bad                          설치 스크립트가 실패하는 패키지 (apt 실패)
   pkt-slow                         설치 스크립트가 5초 걸리는 패키지 (apt 도중에 그만두기)
   pkt-solo, pkt-user               혼자인 패키지, 사람이 먼저 깔아 둔 패키지
@@ -101,8 +102,10 @@ def make_repo():
     deb("pkt-lib")
     deb("pkt-app", depends="pkt-lib")
     deb("pkt-other", depends="pkt-lib")
-    deb("pkt-term", depends="pkt-lib")
-    deb("pkt-kwin", depends="pkt-lib")
+    deb("pkt-term", depends="pkt-lib", control="Recommends: pkt-other\n")
+    deb("pkt-kwin", depends="pkt-lib", control="Recommends: pkt-other\n")
+    deb("pkt-fan", depends="pkt-fan-lib")
+    deb("pkt-fan-lib", control="Recommends: pkt-app\n")
     deb("pkt-clip")
     deb("pkt-either", depends="pkt-clip | pkt-solo")
     deb("pkt-gives", control="Provides: pkt-virtual\n")

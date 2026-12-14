@@ -807,19 +807,21 @@ def would_remove(names):
 
 class Needs:
     """깔린 패키지끼리의 의존 (Depends, Pre-Depends). needs {이름: [그 의존을 채우는 깔린 이름들의 집합…]}: "a | b" 와 가상 패키지(Provides)면
-    집합에 여럿이 든다. 판은 보지 않는다. 그래서 지우기 전의 마지막 확인은 늘 apt 가 한다 (would_remove)"""
+    집합에 여럿이 든다. 판은 보지 않는다. 그래서 지우기 전의 마지막 확인은 늘 apt 가 한다 (would_remove).
+    likes: 추천(Recommends)으로 같은 꼴. apt 는 추천만 하는 것은 지워도 된다고 한다"""
     def __init__(self):
         who, rows = {}, []
-        for line in ask(["dpkg-query", "-W", "-f", "${Package}\t${db:Status-Abbrev}\t${Provides}\t${Pre-Depends}\t${Depends}\n"]).splitlines():
-            name, status, provides, *needs = line.split("\t")
+        for line in ask(["dpkg-query", "-W", "-f", "${Package}\t${db:Status-Abbrev}\t${Provides}\t${Recommends}\t${Pre-Depends}\t${Depends}\n"]).splitlines():
+            name, status, provides, likes, *needs = line.split("\t")
             if status[1:2] not in ("n", "c"):
-                rows.append((name, needs))
+                rows.append((name, likes, needs))
                 for n in [name, *(x for alts in self.clauses(provides) for x in alts)]:
                     who.setdefault(n, set()).add(name)
-        self.needs = {}
-        for name, needs in rows:
-            for alts in [a for text in needs for a in self.clauses(text)]:
-                self.needs.setdefault(name, []).append(set().union(*(who.get(x, ()) for x in alts)))
+        self.needs, self.likes = {}, {}
+        for name, likes, needs in rows:
+            for to, text in [(self.likes, likes), *((self.needs, n) for n in needs)]:
+                for alts in self.clauses(text):
+                    to.setdefault(name, []).append(set().union(*(who.get(x, ()) for x in alts)))
 
     @staticmethod
     def clauses(text):
@@ -849,11 +851,16 @@ class Needs:
                 stack += [x for alts in self.needs.get(n, []) for x in alts]
         return seen
 
+    def liked(self, names, want, but):
+        """want 가운데 names 나 그것이 기대는 것이 추천하는 것. but 은 under 와 같다"""
+        return {x for n in self.under(names, but) for alts in self.likes.get(n, []) if alts <= want for x in alts}
+
 
 def desktop():
     """앱이 깐 데스크탑의 패키지 이름. 데스크탑이 없으면 빈 집합 (#167).
     팩은 깔 때 이미 있던 패키지를 제 것으로 적지 않는다 (desktop_pack.py): 확장이 먼저 들인 것(wl-clipboard)을 데스크탑이 이어 쓰는데, 기대는
-    패키지가 없으면 apt 는 지워도 된다고 한다. 그래서 먼저 있던 것 가운데 팩에도 든 이름을 팩의 목록에서 찾는다.
+    패키지가 없으면 apt 는 지워도 된다고 한다. 그래서 먼저 있던 것 가운데 팩에도 든 이름을 팩의 목록에서 찾는다: 합칠 때 푼 팩에서 적은 것
+    (desktop_pack.py 의 write_pack_names)이고, 그것을 적지 않던 앱이 깐 데스크탑이면 앱이 싣는 rc7 의 목록(PACK_LIST)이다.
     목록을 못 읽거나 깔린 팩의 것인지 모르면 먼저 있던 것을 모두, 먼저 있던 것조차 모르면 깔린 것을 모두 데스크탑의 것으로 본다.
     표시가 있는데 읽지 못하면 멈춘다: 데스크탑이 없는 것으로 알면 안 된다"""
     def lines(path):
@@ -869,10 +876,13 @@ def desktop():
         return set()
     if not added or not had:
         return set(packages())
-    head, *pack = lines(PACK_LIST) or [""]
-    # pack 은 마지막에 푼 팩, kde 는 처음 푼 팩이다 (deck-desktop-install): 둘 다 이 목록의 것이어야 한다
-    known = pack and head.startswith("# ") and {head[2:]} == {line.split("=", 1)[1] for line in mark if line.startswith(("pack=", "kde="))}
-    return set(added) | (had & set(pack) if known else had)
+    pack = lines(DECK + "/desktop-pack-names")
+    if not pack:
+        head, *pack = lines(PACK_LIST) or [""]
+        # pack 은 마지막에 푼 팩, kde 는 처음 푼 팩이다 (deck-desktop-install): 둘 다 이 목록의 것이어야 한다
+        if not head.startswith("# ") or {head[2:]} != {line.split("=", 1)[1] for line in mark if line.startswith(("pack=", "kde="))}:
+            pack = []
+    return set(added) | (had & set(pack) if pack else had)
 
 
 def protected():
@@ -1839,7 +1849,9 @@ class Engine:
         theirs = desktop() if crashed else set()
         if theirs & set(new):
             theirs = set(new)
-        stuck = [n for n, why in self.purge(new, ours=new, conf=rec.get("conf", []), theirs=theirs).items() if why in ("apt-failed", "needed")]
+        # 사람이 전부터 쓰던 프로그램은 이 확장의 것 없이도 돌던 것이다. 끊긴 사이에 깐 것이 추천하는 것만 남긴다
+        people = {n for n in hand if crashed and n not in before and n not in asked}
+        stuck = [n for n, why in self.purge(new, ours=new, conf=rec.get("conf", []), theirs=theirs, people=people).items() if why in ("apt-failed", "needed", "recommended")]
         if stuck:   # 지금 못 지운 것은 주인 없는 것으로 장부에 둔다: 다음 제거 때 다시 지워 본다
             run(["apt-mark", "auto", *stuck])
             for n in stuck:
@@ -1855,9 +1867,10 @@ class Engine:
                 self.pool.pkgs.setdefault(n, []).append(ext_id)
         self.pool.save()
 
-    def purge(self, names, ours=(), conf=(), theirs=(), tell=lambda name, why: True):
+    def purge(self, names, ours=(), conf=(), theirs=(), people=None, tell=lambda name, why: True):
         """names 를 설정까지 지운다. 기록 밖의 패키지를 끌고 가는 것, 사람이 따로 깐 것, 묶어 둔 것(hold), 보호 목록은 남긴다 → 남긴 것 {이름: 까닭}.
         ours: manual 표시가 있어도 엔진의 것으로 보는 이름 (되돌릴 때: 아직 auto 로 바꾸기 전이다). theirs: 데스크탑의 것 (desktop).
+        people: 사람이 깐 프로그램. 이것이 추천하는 것도 남긴다: 확장이 먼저 들여 둔 것이라 apt 가 따로 깔지 않았을 뿐이다 (없으면 manual 가운데 데스크탑의 것이 아닌 것).
         tell: 남긴 것을 알릴 것인가. conf (와 장부의 conf): 엔진이 깔기 전에 설정만 남아 있던 이름. 그 설정은 사람이 남겨 둔 것이라 다시 설정만 남은 상태로 돌린다"""
         kept = {}
         now, hand, guard = packages(), manual(), protected()
@@ -1879,9 +1892,14 @@ class Engine:
         if want:
             dpkg_configure()   # 지난번에 지우다 끊겼으면 미리 돌려 보기부터 막힌다
             # 밖의 것이 기대는 것을 먼저 뺀다: 그런 것이 하나라도 섞이면 상관없는 것까지 apt 가 거절할 수 있다 (#167). 수백 개를 하나씩 돌려 보지 않아도 된다
-            needed = Needs().held_up(want)
-            kept.update(dict.fromkeys(needed, "needed"))
-            want -= needed
+            needs, more = Needs(), True
+            while more:
+                needed = needs.held_up(want)
+                kept.update(dict.fromkeys(needed, "needed"))
+                want -= needed
+                more = needs.liked(hand - set(theirs) if people is None else people, want, {*theirs, *want, *self.pool.pkgs})
+                kept.update(dict.fromkeys(more, "recommended"))
+                want -= more
         while want:
             gone = would_remove(want)
             if gone is not None and gone <= want:
@@ -1995,12 +2013,12 @@ class Engine:
             elif not (would_remove({n}) or sure) & sure:
                 owners.remove(ext_id)
         self.pool.save()
-        kept = self.purge(alone, theirs=desktop(), tell=lambda n, why: why not in ("needed", "desktop"))
+        kept = self.purge(alone, theirs=desktop(), tell=lambda n, why: why not in ("needed", "recommended", "desktop"))
         now = packages()
         for n in alone:
             if n not in now:
                 del self.pool.pkgs[n]
-            elif kept.get(n) not in ("needed", "desktop"):
+            elif kept.get(n) not in ("needed", "recommended", "desktop"):
                 self.pool.pkgs[n] = []   # 못 지웠다: 주인 없이 두어 다음 제거 때 다시 지워 본다
         self.pool.save()
         rec["packages"] = sorted(n for n, owners in self.pool.pkgs.items() if ext_id in owners)

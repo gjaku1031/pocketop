@@ -12,6 +12,7 @@
   passwd, group  없는 이름만 더한다 (패키지가 만든 시스템 계정). 번호가 겹치면 더하는 쪽이 빈 번호를 받는다.
 
 팩이 들여온 패키지의 이름은 /var/lib/deck/desktop-packages 에 적는다: deck-desktop-remove 가 이것을 보고 지운다 (#17).
+팩에 든 이름 전부는 /var/lib/deck/desktop-pack-names 에 적는다: 확장 엔진이 먼저 있던 데스크탑의 것을 알아본다 (#167, ext_engine.py 의 desktop).
 
 사용법: desktop_pack.py merge [rootfs 폴더, 기본 /]
 """
@@ -74,6 +75,15 @@ def desktop_names(pack, orig, before):
     had = {name for name, _ in before}
     return sorted({key[0] for key, (ver, _) in pack.items()
                    if not key[0].startswith(DROP_PREFIX) and key[0] not in had and not (key in orig and orig[key][0] == ver)})
+
+
+def write_pack_names(root, pack):
+    """팩에 든 이름을 모두 적는다 (먼저 있던 것과 런타임의 것도). 앞서 푼 다른 판의 이름도 남긴다: 있던 파일은 덮지 않아 그때의 것이 섞여 있다.
+    이것을 적지 않던 앱이 이미 합친 게스트면 적지 않는다: 그때의 팩에 무엇이 있었는지 여기서는 모른다"""
+    path = os.path.join(root, "var/lib/deck/desktop-pack-names")
+    if os.path.exists(path) or not os.path.exists(os.path.join(root, "var/lib/deck/desktop-packages")):
+        names = {name for name, _ in pack if not name.startswith(DROP_PREFIX)} | set(read_lines(path))
+        write_atomic(path, "".join(n + "\n" for n in sorted(names)))
 
 
 def parse_diversions(text):
@@ -172,6 +182,7 @@ def merge(root):
     if not os.path.exists(backup):
         with open(os.path.join(dpkg, "status"), encoding="utf-8", errors="replace") as f:
             write_atomic(backup, f.read())
+    write_pack_names(root, pack)   # desktop-packages 보다 먼저: 여기서 끊기고 다시 돌아도 처음 합치는 것임을 안다
     write_atomic(os.path.join(root, "var/lib/deck/desktop-packages"),
                  "".join(n + "\n" for n in desktop_names(pack, orig, parse_status(backup))))
     write_atomic(os.path.join(dpkg, "status"), "".join(block + "\n\n" for _, block in merged.values()))

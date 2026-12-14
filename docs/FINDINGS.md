@@ -600,7 +600,8 @@ Plasma 6.6 을 컨테이너(X11)에서 띄워 쟀다 (2026-12-13, `tools/rootfs/
   - 데스크탑 설치는 kwin 과 Mesa 를 hold 로 묶는다. apt 3 은 hold 된 패키지가 기대는 것을 지울 이름에 하나만 넣어도 `apt-get -s purge` 를 100 으로 끝낸다 ("Reached two conflicting assignments"). 엔진은 그때 이름을 모두 남겼다.
   - 먼저 깔린 `desktop-terminal` 이 패키지 약 170개를 들이고, 그중 165개(`dbus`, `libgl1`, `wl-clipboard`)는 데스크탑 팩에도 있는 이름이다. 그 확장을 지우거나 올리면 이것들이 주인 없는 것으로 장부(`packages.json`)에 남아, 그 뒤의 모든 제거에 지울 후보로 섞였다.
   - 대처 (엔진): 데스크탑의 것(아래)과 남이 기대는 것을 먼저 빼고 apt 에 묻는다. 기대는지는 dpkg 의 `Depends`·`Pre-Depends`·`Provides` 로 가린다. 알리는 것은 지우는 확장의 것뿐이다. 이미 그렇게 된 장부는 고칠 것이 없다: 다음 제거부터 제대로 지워진다.
-  - hold 만 피하면 더 나쁘다: 팩은 이미 있던 패키지를 제 것으로 적지 않아, 기대는 패키지가 없는 `wl-clipboard` 는 `ssh` 확장을 지울 때 함께 지워진다. 팩에 든 이름의 목록을 `/usr/local/share/deck/desktop-pack.list` 로 싣고, 데스크탑보다 먼저 있었고 팩에도 있는 이름은 지우지 않는다. 팩을 바꾸면 이 목록도 바꾼다 (`desktop_pack_test.py` 가 판을 견준다).
+  - hold 만 피하면 더 나쁘다: 팩은 이미 있던 패키지를 제 것으로 적지 않아, 기대는 패키지가 없는 `wl-clipboard` 는 `ssh` 확장을 지울 때 함께 지워진다. 데스크탑보다 먼저 있었고 팩에도 있는 이름은 지우지 않는다. 팩의 이름은 합칠 때 푼 팩에서 적는다 (`/var/lib/deck/desktop-pack-names`). 그것을 적지 않던 앱이 깐 데스크탑을 위해 rc7 의 목록을 `/usr/local/share/deck/desktop-pack.list` 로 싣는다: 팩을 바꿔도 고치지 않는다.
+  - 남은 틈: 까는 중에 끊기고 앱이 되돌리기 전에 사람이 같은 이름을 `apt install` 하면, 되돌리기가 그것을 지운다. 앱이 뜨자마자 되돌리므로 틈이 짧고 전부터 같아 그대로 두었다.
 - 설치 실패 쪽은 폰 없이 재현된다: 공식 base 를 풀고 훅과 게스트 파일을 얹어, 앱이 띄우는 방식(ld.so, `LD_PRELOAD`, `DDNATV_ROOT`, root 가 아닌 uid)으로 컨테이너에서 돌린다.
 
 <a id="f-160"></a>

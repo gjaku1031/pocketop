@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 """guest/rootfs/usr/local/lib/deck/desktop_pack.py 의 시험 (#230): 팩의 상태 파일을 공식 base 로 만든 rootfs 에 합치는 규칙.
 임시 폴더에 작은 rootfs 를 지어 merge 를 돌린다. 네트워크·게스트 없이 1초 안. 사용법: python3 tools/rootfs/desktop_pack_test.py"""
+import hashlib
 import importlib.util
 import os
-import re
 import sys
 import tempfile
 import unittest
@@ -178,20 +178,31 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(dp.merge(self.root), 0)
         self.assertEqual(names(), ["kwin-wayland", "vim-runtime"])
 
+    def test_names_of_the_whole_pack(self):
+        """확장 엔진이 보는 목록 (#167): 팩의 이름이 하나도 빠지지 않는다. 먼저 있던 것(openssh-client)과 런타임의 것도 든다"""
+        def names():
+            return self.get("var/lib/deck/desktop-pack-names").split()
+        self.assertEqual(dp.merge(self.root), 0)
+        self.assertEqual(names(), ["kwin-wayland", "libc6", "libx11-6", "openssh-client", "vim-runtime"])
+        self.put("var/lib/deck/pack/status", status(pkg("kwin-wayland", "4:7.0"), pkg("new-one", "1.0")))   # 다른 판의 팩을 다시 푼다
+        self.assertEqual(dp.merge(self.root), 0)
+        self.assertEqual(names(), ["kwin-wayland", "libc6", "libx11-6", "new-one", "openssh-client", "vim-runtime"])
+
+    def test_names_of_an_unknown_first_pack(self):
+        """이 목록을 적지 않던 앱이 합친 게스트에는 적지 않는다: 마지막 팩만 보고 온전한 목록인 척하면 안 된다"""
+        self.put("var/lib/deck/desktop-packages", "kwin-wayland\n")
+        self.assertEqual(dp.merge(self.root), 0)
+        self.assertFalse(os.path.exists(os.path.join(self.root, "var/lib/deck/desktop-pack-names")))
+
 
 class PackListTest(unittest.TestCase):
-    """확장 엔진이 데스크탑의 것을 알아보는 목록 (ext_engine.py 의 desktop). 팩을 바꾸면 목록도 바꾼다:
-    릴리스의 <팩 이름>.packages.txt 에서 droiddeck-* 를 뺀 이름들, 첫 줄은 "# <팩 이름>" """
-    def test_list_is_of_the_pinned_pack(self):
-        def text(path):
-            with open(os.path.join(HERE, "../..", path), encoding="utf-8") as f:
-                return f.read()
-        pin = re.search(r'Pin DESKTOP = new Pin\("([^"]+)"', text("android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestManifest.java")).group(1)
-        head, *names = text("guest/rootfs/usr/local/share/deck/desktop-pack.list").splitlines()
-        self.assertEqual("# " + pin, head)
-        self.assertEqual(sorted(set(names)), names)
-        self.assertGreater(len(names), 1000)
-        self.assertLess({"kwin-wayland", "plasma-workspace", "wl-clipboard", "dbus"}, set(names))
+    def test_shipped_list_is_whole(self):
+        """팩의 이름을 적지 않던 앱(0.5.0 앞)이 깐 데스크탑을 위한 rc7 의 목록. 받는 팩(sha256 9bdfdb31…)의 dpkg 상태에서 droiddeck-* 를 뺀 1980개와 같음을
+        확인했다 (#167). 새 팩의 이름은 합칠 때 적으므로, 팩을 바꿔도 이 목록은 고치지 않는다. 이름이 하나라도 달라지면 떨어진다"""
+        with open(os.path.join(HERE, "../../guest/rootfs/usr/local/share/deck/desktop-pack.list"), "rb") as f:
+            head, _, names = f.read().partition(b"\n")
+        self.assertEqual(b"# ubuntu-r1-rc7-desktop", head)
+        self.assertEqual((1980, "c384c3c95f9658fda04aaa26cd3c483a858891a7318f090637d6554ed88eea07"), (names.count(b"\n"), hashlib.sha256(names).hexdigest()))
 
 
 if __name__ == "__main__":

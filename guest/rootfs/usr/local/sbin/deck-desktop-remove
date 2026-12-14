@@ -48,5 +48,5 @@ mapfile -t gone < <(comm -23 <(orphans) "$KEEP")
 [ ${#gone[@]} -eq 0 ] || apt-get purge -y "${gone[@]}"
 apt-get clean
 [ ! -e "${DECK_DESKTOP_BIN:-/usr/bin/startplasma-wayland}" ] || { t "데스크탑이 아직 남아 있어요" "The desktop is still there" >&2; exit 1; }
-rm -f "$LIST" "$KEEP" "$DIR/status.before-desktop" "$DIR/mesa-debs" "${DECK_LANG_RULE:-/etc/dpkg/dpkg.cfg.d/pocketop-lang}"
+rm -f "$LIST" "$KEEP" "$DIR/status.before-desktop" "$DIR/desktop-pack-names" "$DIR/mesa-debs" "${DECK_LANG_RULE:-/etc/dpkg/dpkg.cfg.d/pocketop-lang}"
 say "끝: 데스크탑을 지웠어요" "Done: the desktop is removed"
