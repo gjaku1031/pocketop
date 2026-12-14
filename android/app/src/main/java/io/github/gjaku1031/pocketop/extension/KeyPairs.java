@@ -5,6 +5,7 @@ import io.github.gjaku1031.pocketop.favourite.Shortcut;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * 단축키와 앱의 짝들 (규격 3.8 의 {@code keys}). 값은 글 하나다: 한 줄에 하나씩 {@code 키=앱}. 키는 {@link Shortcut#text} 의 꼴이고 앱은 실행 항목의
@@ -56,7 +57,7 @@ public record KeyPairs(List<Pair> all) {
 
     public boolean full() { return all.size() >= MAX; }
 
-    public KeyPairs without(String key) { return new KeyPairs(all.stream().filter(p -> !p.key.equals(key)).toList()); }
+    public KeyPairs without(String key) { return new KeyPairs(all.stream().filter(p -> !p.key.equals(key)).collect(Collectors.toList())); }
 
     /** 같은 키가 있으면 그 자리에서 앱을 바꾸고, 없으면 끝에 */
     public KeyPairs with(String key, String app) {
@@ -71,5 +72,5 @@ public record KeyPairs(List<Pair> all) {
     }
 
     /** 그 짝의 키를 바꾼다. 차례는 그대로다 */
-    public KeyPairs moved(String key, String to) { return new KeyPairs(all.stream().map(p -> p.key.equals(key) ? new Pair(to, p.app) : p).toList()); }
+    public KeyPairs moved(String key, String to) { return new KeyPairs(all.stream().map(p -> p.key.equals(key) ? new Pair(to, p.app) : p).collect(Collectors.toList())); }
 }
