@@ -3,6 +3,14 @@
   "format": 1,
   "extensions": [
     {
+      "id": "starter-pack",
+      "repository": "https://github.com/gjaku1031/pocketop",
+      "path": "extensions/starter-pack",
+      "version": "1.0.0",
+      "commit": "02d279c8ef362c9aad812a75a05f08625221541a",
+      "sha256": "b7a3fc3071ef86865c3e6dfea479aa0f7cbe713d93c5fc2bd7d00b7c967aafde"
+    },
+    {
       "id": "ssh",
       "repository": "https://github.com/gjaku1031/pocketop",
       "path": "extensions/ssh",
