@@ -43,7 +43,9 @@ def start():
     """deck-desktop 이 하는 일. 떠 있는 plasmashell 의 환경을 session 에 둔다"""
     log = open("/out/session.log", "a")
     env = dict(os.environ, HOME=HOME, XDG_RUNTIME_DIR=RUN, DISPLAY=":1", PATH="/tmp/bin:" + os.environ["PATH"], KWIN_COMPOSE="Q", XDG_SESSION_TYPE="wayland", **LANGUAGES[spoken])
-    subprocess.run(["kwriteconfig6", "--file", "plasma-localerc", "--group", "Translations", "--key", "LANGUAGE", env["LANGUAGE"]], env=env, check=True)
+    # KDE 는 첫 세션의 LANG 을 여기 적어 두고 다음부터 그것을 쓴다
+    for group, key in (("Translations", "LANGUAGE"), ("Formats", "LANG")):
+        subprocess.run(["kwriteconfig6", "--file", "plasma-localerc", "--group", group, "--key", key, env[key]], env=env, check=True)
     subprocess.Popen(["dbus-run-session", "startplasma-wayland"], env=env, stdout=log, stderr=log, start_new_session=True)
     for _ in range(120):
         if running("plasmashell"):

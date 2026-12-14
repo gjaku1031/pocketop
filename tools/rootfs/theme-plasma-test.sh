@@ -15,8 +15,8 @@
 set -euo pipefail
 script=theme.py more_packages='' more_steps=''
 if [ "${1:-}" = --session ]; then shift; script=theme-session.py more_packages='dolphin kde-config-gtk-style locales'
-  # 한국어로도 띄운다. docker 의 ubuntu 는 번역 파일을 빼고 깐다
-  more_steps='RUN apt-get update && apt-get install -y --reinstall --no-install-recommends -o DPkg::Options::=--path-include=/usr/share/locale/ko/LC_MESSAGES/krdb.mo plasma-workspace-data && locale-gen ko_KR.UTF-8 && rm -rf /var/lib/apt/lists/*'
+  # 한국어로도 띄운다. docker 의 ubuntu 는 번역 파일을 빼고 깐다. KDE 는 그 프로그램의 번역이 없으면 부품(krdb)의 번역도 쓰지 않는다
+  more_steps='RUN apt-get update && apt-get install -y --reinstall --no-install-recommends -o DPkg::Options::=--path-include=/usr/share/locale/ko/LC_MESSAGES/\*.mo plasma-workspace-data plasma-desktop-data && locale-gen ko_KR.UTF-8 && rm -rf /var/lib/apt/lists/*'
 fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
 here=$root/tools/rootfs/plasma-container
