@@ -73,7 +73,7 @@ Deck: 상류에 없는 Deck 의 고침 (이전 저장소 #308, F-37). Bun 으로
          } else if (orig_posix_spawn) {
 --- a/tools/nativeguest/hook/rawtrap.c
 +++ b/tools/nativeguest/hook/rawtrap.c
-@@ -0,0 +1,312 @@
+@@ -0,0 +1,313 @@
 +// Part of libddnatv-hook.so, included by ddnatv-hook.c (one translation unit, so the
 +// parts share their static functions and are built with the same command as before).
 +//
@@ -277,6 +277,7 @@ Deck: 상류에 없는 Deck 의 고침 (이전 저장소 #308, F-37). Bun 으로
 +    struct rawtrap_main m = {0};
 +    dl_iterate_phdr(rawtrap_main_cb, &m);
 +    g_main_is_bun = m.is_bun; // getcwd 의 답을 가른다 (deck/getcwd.c, pocketop#168)
++    if (m.is_bun) dcwd_fix_pwd();
 +    if (m.is_bun && m.lo < m.hi) {
 +        if (off && off[0] && strcmp(off, "0") != 0) {
 +            rawtrap_log("off %llx-%llx DDNATV_NO_RAWTRAP", (unsigned long long)m.lo, (unsigned long long)m.hi);

@@ -39,6 +39,18 @@ env=(PWD=/somewhere); check "틀린 PWD 는 믿지 않는다" ok "$root/home/ubu
 check "되풀이해도 메모리가 늘지 않는다" "" "$root/home/ubuntu" getcwd-test /home/ubuntu 메모리
 check "Bun 실행 파일에는 긴 경로 그대로 (Claude 의 지난 대화 폴더)" ok "$root/home/ubuntu" bunlike "$root/home/ubuntu"
 check "Bun 실행 파일도 바인드한 폴더는 전처럼" ok "$out/sub" bunlike /mnt/out/sub
+# Bun 실행 파일이 받는 PWD. 파이썬의 subprocess(cwd=) 처럼 띄우면 없거나 띄운 쪽의 것이다
+bun_pwd() { env=(${3:+PWD="$3"}); check "Bun 의 PWD: $1" "$2" "${4:-$root/home/ubuntu/sub}" bunlike PWD; env=(); }
+bun_pwd "없으면 지금 폴더" /home/ubuntu/sub
+bun_pwd "다른 폴더면 지금 폴더" /home/ubuntu/sub /home/ubuntu
+bun_pwd "없는 폴더면 지금 폴더" /home/ubuntu/sub /nowhere
+bun_pwd "절대 경로가 아니면 지금 폴더" /home/ubuntu/sub .
+bun_pwd "맞으면 그대로" /home/ubuntu/sub /home/ubuntu/sub
+bun_pwd "링크로 들어간 이름도 맞으면 그대로" /home/ubuntu/link/sub /home/ubuntu/link/sub
+bun_pwd "긴 경로면 앞부분만 뗀다" /home/ubuntu/link/sub "$root/home/ubuntu/link/sub"
+bun_pwd "맨 위" / "" "$root"
+bun_pwd "바인드한 폴더" /mnt/out/sub /home/ubuntu "$out/sub"
+env=(PWD=/somewhere); check "Bun 이 아니면 PWD 를 건드리지 않는다" /somewhere "$root/home/ubuntu" getcwd-test PWD; env=()
 # Konsole: PWD 를 넘기지 않고 셸을 띄운다
 check "PWD 없이 뜬 bash" "/home/ubuntu /home/ubuntu" "$root/home/ubuntu" bash -c 'echo "$PWD $(pwd -P)"'
 # shellcheck disable=SC2016  # 게스트의 bash 가 편다

@@ -1,5 +1,6 @@
 // getcwd-test.sh 가 훅 아래에서 돌리는 프로그램 (pocketop#168). 현재 폴더를 묻는 길마다 바라는 답과 견준다.
 //   getcwd-test <바라는 답> [메모리]
+//   getcwd-test PWD          프로그램이 받은 PWD 를 적는다 (main 의 envp 와 getenv 가 같아야 한다)
 // -DBUN 으로 빌드하면 Bun 실행 파일 흉내 (rawtrap-test.c 의 노트와 같다. PIE 가 아니어야 한다)
 #define _GNU_SOURCE
 #include <errno.h>
@@ -21,8 +22,14 @@ static void same(const char *what, const char *got, const char *want) {
     bad = 1;
 }
 
-int main(int argc, char **argv) {
+int main(int argc, char **argv, char **envp) {
     if (argc < 2) return 2;
+    if (!strcmp(argv[1], "PWD")) {
+        const char *pwd = getenv("PWD"), *given = NULL;
+        for (int i = 0; envp[i]; i++) if (!strncmp(envp[i], "PWD=", 4)) given = envp[i] + 4;
+        printf("%s%s\n", pwd ? pwd : "없음", (!pwd && !given) || (pwd && given && !strcmp(pwd, given)) ? "" : " (envp 와 다름)");
+        return 0;
+    }
     const char *want = argv[1];
     size_t need = strlen(want) + 1;
     char buf[PATH_MAX], *p;
@@ -43,6 +50,9 @@ int main(int argc, char **argv) {
     if (p || errno != ERANGE) { printf("한 글자 모자란 크기: %s\n", p ? p : strerrorname_np(errno)); bad = 1; }
     errno = 0; p = getcwd(buf, 0);
     if (p || errno != EINVAL) { printf("크기 0: %s\n", p ? p : strerrorname_np(errno)); bad = 1; }
+#ifdef BUN
+    unsetenv("PWD"); // 훅이 채운 PWD 를 이 함수는 그대로 믿는다 (셸에서 켠 것과 같다)
+#endif
     same("get_current_dir_name", p = get_current_dir_name(), want); free(p);
     same("getwd", getwd(buf), want);
 #ifndef BUN

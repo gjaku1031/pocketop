@@ -393,8 +393,13 @@
 - 증상: Konsole 의 프롬프트가 `~` 대신 `/data/user/0/…/files/linuxfs/home/ubuntu` 다. `env -u PWD bash -c pwd`, 파이썬의 `os.getcwd()` 도 같다 (v0.4.0 까지). 터미널이 `PWD` 를 넘기면 셸이 그 값을 믿어 드러나지 않는다.
 - 원인: 훅이 `realpath` 와 `/proc/self/cwd` 의 답에서는 rootfs 의 앞부분을 떼지만 `getcwd` 에서는 바인드한 폴더(`/sdcard` 등)만 바꿨다.
 - 대처: `getcwd`·`getwd`·`get_current_dir_name` 이 게스트 경로로 답한다 (`tools/hook-build/deck/getcwd.c`). 바인드한 폴더와 폰의 폴더(`/proc`)는 전과 같다.
-- **Bun 실행 파일(Claude Code)에는 긴 경로를 그대로 준다.** Claude Code 는 현재 폴더의 이름으로 지난 대화를 찾는다(`~/.claude/projects/<경로>`). 바꿔 보니 2.1.346 이 새 폴더를 만들어 지난 대화가 안 보인다. Claude 가 띄운 셸과 프로그램은 게스트 경로를 본다.
-- 긴 경로로 전에 만들어 둔 것은 계속 열린다 (git, venv, CMake 의 빌드 폴더로 확인). 다른 것 하나: 전에 만든 git worktree 를 이름으로 다루는 명령(`git worktree remove ../wt`)이 "is not a working tree" 다. `git worktree repair ../wt` 를 한 번 하면 된다.
+- **Bun 실행 파일(Claude Code)의 `getcwd` 에는 긴 경로를 그대로 준다.** Claude Code 는 현재 폴더의 이름으로 지난 대화를 찾는다(`~/.claude/projects/<경로>`). 바꿔 보니 2.1.346 이 새 폴더를 만들어 지난 대화가 안 보인다. Claude 가 띄운 셸과 프로그램은 게스트 경로를 본다.
+- **그 대신 Bun 실행 파일이 뜰 때 훅이 `PWD` 를 지금 폴더의 게스트 경로로 맞춘다.** 이미 지금 폴더를 가리키면(링크로 들어간 이름 포함) 그대로 둔다. 맞추지 않으면 폴더만 바꿔 띄운 Claude(파이썬의 `subprocess.run(["claude", …], cwd=…)`)가 제 작업 폴더를 긴 경로로만 알아, 셸의 `pwd` 가 준 경로의 파일을 "작업 폴더 밖" 이라며 읽기와 쓰기를 거절한다.
+  - Claude 의 권한을 시험할 때는 `--allowedTools` 에 `Read`·`Write` 를 넣지 않는다. 넣으면 작업 폴더를 따지지 않아 이 문제가 보이지 않는다.
+  - Bun 실행 파일인지는 PIE 가 아닌 실행 파일의 "Bun" 노트로 안다. Claude Code 가 PIE 로 바뀌면 예외가 걸리지 않아 새 대화 폴더가 생긴다 (지난 대화는 남아 있다).
+- 긴 경로로 전에 만들어 둔 것은 계속 열린다 (git, venv, CMake 의 빌드 폴더로 확인). 다른 것 둘:
+  - 전에 만든 git worktree 는 안에서 일하는 것은 그대로인데, 지우거나 옮기면(`git worktree remove`·`move`) "is not a working tree" 나 "does not point back" 으로 끝난다. **본 저장소에서 경로를 주고** `git worktree repair ../wt` 를 한 번 한다(여럿이면 이어 적는다). 경로 없이 `git worktree repair` 만 하거나 worktree 안에서 하면 풀리지 않는다. `git worktree list` 가 보여 주는 긴 경로를 줘도 안 된다: `/home/…` 로 적는다. 새로 만드는 worktree 는 문제가 없다.
+  - git 설정의 `includeIf "gitdir:…"` 는 이제 `~/` 로 적은 것이 듣는다. 거꾸로 긴 경로로 적어 둔 것은 듣지 않는다.
 - 훅을 지나지 않는 시스템 콜로 물으면 여전히 긴 경로다. 정적 Go 프로그램은 `gosys.c` 가 게스트 경로로 바꾼다.
 
 ## 입력
