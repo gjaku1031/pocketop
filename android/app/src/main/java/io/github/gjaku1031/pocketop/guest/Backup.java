@@ -34,7 +34,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.zip.Deflater;
-import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
@@ -590,18 +589,7 @@ public final class Backup {
             } else {
                 plain = peek;   // 예전 우분투 백업 (암호화 없는 tar.gz)
             }
-            InputStream in;
-            try {
-                in = new GZIPInputStream(plain, 1 << 16);
-            } catch (java.util.zip.ZipException | java.io.EOFException e) {
-                // 암호화도 gzip 도 아닌 파일 (12-01 실기: 글 파일을 고르면 'Not in GZIP format' 이 화면에 나갔다, #288)
-                throw new ShownFailure(Texts.get(R.string.backup_not_deckbak), e);
-            }
-            unpack(in, stage, GuestTar.extractor(stage, new File(c.getCacheDir(), "backup-tar-x.log")), p, u, move);
-            // tar 끝 뒤의 gzip 꼬리(CRC)와 마지막 암호 조각까지 읽어야 파일 전체가 확인된다 (잘린 파일을 여기서 거른다)
-            byte[] buf = new byte[1 << 16];
-            drain(in, buf);
-            drain(plain, buf);
+            unzip(plain, in -> unpack(in, stage, GuestTar.extractor(stage, new File(c.getCacheDir(), "backup-tar-x.log")), p, u, move));
         } finally {
             beat.shutdownNow();
             if (password != null) java.util.Arrays.fill(password, '\0');
@@ -653,6 +641,24 @@ public final class Backup {
         deleteTree(new File(files, ImportSwap.OLD));
         deleteTree(new File(files, ImportSwap.OLD_EXTENSIONS));
         return note;
+    }
+
+    interface Unzipped { void read(InputStream tar) throws IOException; }
+
+    /** 암호를 벗긴 백업의 gzip 을 풀어 읽고, 파일 끝까지 확인한다. 백업을 쓰는 쪽은 처음부터 늘 gzip 조각 하나로 냈다: 둘 이상이면 우리 것이 아니다 */
+    static void unzip(InputStream plain, Unzipped to) throws IOException {
+        InputStream in;
+        try {
+            in = new OneGzip(plain, 1 << 16, () -> new ShownFailure(Texts.get(R.string.backup_not_ours)));
+        } catch (java.util.zip.ZipException | java.io.EOFException e) {
+            // 암호화도 gzip 도 아닌 파일 (12-01 실기: 글 파일을 고르면 'Not in GZIP format' 이 화면에 나갔다, #288)
+            throw new ShownFailure(Texts.get(R.string.backup_not_deckbak), e);
+        }
+        to.read(in);
+        // tar 끝 뒤의 gzip 꼬리(CRC)와 마지막 암호 조각까지 읽어야 파일 전체가 확인된다 (잘린 파일을 여기서 거른다)
+        byte[] buf = new byte[1 << 16];
+        drain(in, buf);
+        drain(plain, buf);
     }
 
     /** /var/lock 이 가리키는 폴더. /run 안은 백업에 담지 않고, 부팅이 없는 우분투라 만들어 주는 것도 없다 */

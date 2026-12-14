@@ -1197,6 +1197,7 @@
     <string name="backup_checking_password">비밀번호를 확인하는 중…</string>
     <string name="backup_not_deckbak">Pocketop 백업 파일이 아니에요 (다운로드/Pocketop 의 .deckbak 파일을 골라 주세요)</string>
     <string name="backup_not_backup">Pocketop 백업 파일이 아니에요</string>
+    <string name="backup_not_ours">Pocketop 백업 파일이 아니거나 파일이 깨졌어요</string>
     <string name="backup_links">하드 링크 %1$,d개를 복사로 채움%2$s</string>
     <string name="backup_links_left">" · 못 채움 %1$,d개 (로그 DeckBackup)"</string>
     <string name="backup_ubuntu_incomplete">우분투가 온전히 들어 있지 않은 백업이에요</string>

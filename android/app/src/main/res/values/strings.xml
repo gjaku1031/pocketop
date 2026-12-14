@@ -1197,6 +1197,7 @@
     <string name="backup_checking_password">Checking the password…</string>
     <string name="backup_not_deckbak">This isn’t a Pocketop backup file (choose a .deckbak file in Download/Pocketop)</string>
     <string name="backup_not_backup">This isn’t a Pocketop backup file</string>
+    <string name="backup_not_ours">This file isn’t a Pocketop backup, or it’s damaged</string>
     <string name="backup_links">Filled in %1$,d hard links as copies%2$s</string>
     <string name="backup_links_left">" · couldn’t fill in %1$,d (log DeckBackup)"</string>
     <string name="backup_ubuntu_incomplete">The Ubuntu in this backup is incomplete</string>

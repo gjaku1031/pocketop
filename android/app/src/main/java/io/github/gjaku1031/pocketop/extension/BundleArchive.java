@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.extension;
 
+import io.github.gjaku1031.pocketop.guest.OneGzip;
 import io.github.gjaku1031.pocketop.guest.TarReader;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
@@ -18,7 +19,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.BooleanSupplier;
-import java.util.zip.GZIPInputStream;
 
 /**
  * tar.gz 에서 묶음 폴더 하나를 푼다. 묶음이 앱에 들어오는 길은 이것뿐이다: 목록의 것(GitHub 이 저장소를 통째로 묶어 준 것)도, 파일에서 고른 것과 디버그 명령으로 넣은 것도.
@@ -44,7 +44,7 @@ final class BundleArchive {
     static Bundle unpack(InputStream gz, String path, File into, BooleanSupplier stopped) throws IOException { return unpack(gz, path, into, stopped, MAX_ARCHIVE); }
 
     static Bundle unpack(InputStream gz, String path, File into, BooleanSupplier stopped, long max) throws IOException {
-        TarReader tar = new TarReader(new Watched(new OneMember(new BufferedInputStream(gz)), stopped, max));
+        TarReader tar = new TarReader(new Watched(unzip(gz), stopped, max));
         String prefix = path.isEmpty() ? "" : path + "/";
         int files = 0;
         long size = 0;
@@ -76,7 +76,7 @@ final class BundleArchive {
 
     /** 묶음 폴더들: 맨 위("")나 세 단계 안에서 extension.json 이 있는 곳. 묶음 안에 든 것은 보지 않는다 (규격 2장. tools/ci/ext-index.py 의 bundles 와 같은 답을 낸다) */
     static List<String> folders(InputStream gz, BooleanSupplier stopped) throws IOException {
-        TarReader tar = new TarReader(new Watched(new OneMember(new BufferedInputStream(gz)), stopped, MAX_ARCHIVE));
+        TarReader tar = new TarReader(new Watched(unzip(gz), stopped, MAX_ARCHIVE));
         List<String> found = new ArrayList<>();
         for (TarReader.Entry e; (e = tar.next()) != null; ) {
             int top = e.name.indexOf('/');
@@ -93,20 +93,8 @@ final class BundleArchive {
 
     private static int depth(String folder) { return folder.isEmpty() ? 0 : folder.split("/", -1).length; }
 
-    /**
-     * 조각 하나짜리 gzip 만 읽는다. 자바의 것은 조각이 끝나면 제 read 를 다시 불러 다음 조각으로 넘어간다: 빈 조각을 이어 붙인 작은 파일이
-     * 푼 양은 0 인 채로 스택을 넘치게 한다 (StackOverflowError 는 아무도 잡지 않아 앱이 꺼진다). 묶는 도구들은 조각 하나로 낸다
-     */
-    private static final class OneMember extends GZIPInputStream {
-        private boolean reading;
-
-        OneMember(InputStream in) throws IOException { super(in); }
-
-        @Override public int read(byte[] b, int off, int len) throws IOException {
-            if (reading) throw new BadManifestException("bundle", "gzip 조각이 둘 이상임");
-            reading = true;
-            try { return super.read(b, off, len); } finally { reading = false; }
-        }
+    private static InputStream unzip(InputStream gz) throws IOException {
+        return new OneGzip(new BufferedInputStream(gz), 1 << 9, () -> new BadManifestException("bundle", "gzip 조각이 둘 이상임"));
     }
 
     /** 푼 양을 세고, 그만뒀는지 묻는다. 항목 사이에서만 보면 큰 파일을 건너뛰거나 끝없는 헤더를 읽는 동안 멈추지 못한다 */
