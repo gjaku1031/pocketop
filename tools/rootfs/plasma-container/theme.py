@@ -296,10 +296,11 @@ def beside_starter(ext, theme):
     어느 것을 먼저 하고 어느 것을 먼저 그만두어도 남은 것은 그대로여야 한다. 데스크탑은 떠 있는 채로 불린다"""
     conf = lambda file, group, key: subprocess.run(["kreadconfig6", "--file", file, "--group", group, "--key", key], check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
     scheme = lambda: conf("kdeglobals", "General", "ColorScheme") or "BreezeLight"   # KDE 는 기본값과 같으면 적지 않는다
+    style = lambda: conf("plasmarc", "Theme", "name") or "default"
 
     def look(color):
         """(막대들의 자리, 바탕의 색, KDE 의 색 구성, 막대의 테마)"""
-        return (js('print(panels().map(function (p) { return p.location; }).sort().join(" "))'), background(color), scheme(), conf("plasmarc", "Theme", "name"))
+        return (js('print(panels().map(function (p) { return p.location; }).sort().join(" "))'), background(color), scheme(), style())
 
     def check(name, want):
         until(30, lambda: look(want[1]) == want)
@@ -323,7 +324,7 @@ def beside_starter(ext, theme):
     mine, worn, ours = "90,160,30", worn_color(theme), scheme()
     engine(True, "theme-off")
     eq("스타터와 함께: 테마의 색 구성은 처음 것과 다르다", True, ours != BREEZE)
-    plain = ("bottom", mine, BREEZE, conf("plasmarc", "Theme", "name"))
+    plain = ("bottom", mine, BREEZE, style())
     check("처음", plain)
     starter(True)
     check("스타터만", ("left top", mine, BREEZE, "deck"))
