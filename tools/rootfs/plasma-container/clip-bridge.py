@@ -94,14 +94,22 @@ def main():
     for src in ("deck-desktop.sh", "deck-kwin.sh", "deck-plasmashell-keeper.sh", "deck-clip-bridge.py"):
         shutil.copy("/repo/guest/assets/linux/" + src, "/usr/local/bin/" + src.split(".")[0])
         os.chmod("/usr/local/bin/" + src.split(".")[0], 0o755)
+    # 1분 산 다리를 오래 산 것으로 치는 것만 5초로: 여러 번 죽이는 시험이 쉬는 사이가 늘어난 것을 기다리지 않게 (늘어나는 것은 clip-bridge-test.py 가 본다)
+    with open("/usr/local/bin/deck-plasmashell-keeper", "r+") as f:
+        text = f.read()
+        assert "++lived < 12" in text
+        f.seek(0)
+        f.truncate()
+        f.write(text.replace("++lived < 12", "++lived < 1"))
     # 예전 앱이 만든 자동 시작이 남은 홈
     with open("/root/.config/autostart/deck-clip-bridge.desktop", "w") as f:
         f.write("[Desktop Entry]\nType=Application\nName=x\nExec=/usr/local/bin/deck-clip-bridge\n")
     phone = T.FakeComp(RT + "/wayland-phone", "zwlr_data_control_manager_v1")
     phone.set_text(b"phone first")
-    subprocess.Popen(["dbus-run-session", "--", "kwin_wayland", "--virtual", "--width", "1280", "--height", "720", "--socket", "wayland-0",
-                      "--no-lockscreen"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    outer = subprocess.Popen(["dbus-run-session", "--", "kwin_wayland", "--virtual", "--width", "1280", "--height", "720", "--socket", "wayland-0",
+                              "--no-lockscreen"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     until(lambda: os.path.exists(RT + "/wayland-0"), 20)
+    outer_kwin = pids("kwin_wayland")[0]
     with open("/tmp/desktop.log", "w") as out:
         top = subprocess.Popen(["deck-desktop", "1280", "720"], env=dict(os.environ, WAYLAND_DISPLAY="wayland-0"), stdout=out, stderr=out)
 
@@ -132,6 +140,7 @@ def main():
     check(f"폰 글 둘 → 데스크탑 복사 20번 ({rounds})", rounds == 20 and pids("deck-clip-bridge") == first)
 
     def revive(between):
+        time.sleep(6)
         n = log().count("다리 놓음")
         os.kill(pids("deck-clip-bridge")[0], signal.SIGKILL)
         time.sleep(0.3)  # Klipper 가 빈 자리를 메울 틈
@@ -167,11 +176,20 @@ def main():
     print("     지운 뒤 데스크탑 선택의 MIME:", desk.mimes(), flush=True)
     check("로그에 글이 없다", not any(x in log() for x in ("phone held", "desk new", "phone new", "hunter2")))
 
+    # 끄기: 맨 위가 끝나도 KWin 은 남아 있어 앱이 치운다 (gui/DesktopLeftovers). 앱은 지킴이도 함께 치우지만, 여기서는 남겨 두고 본다
     top.terminate()
-    ended = until(lambda: top.poll() is not None and not pids("deck-clip-bridge"), 10)
+    until(lambda: top.poll() is not None, 10)
+    print("     맨 위가 끝난 뒤 남은 KWin:", len(pids("kwin_wayland")) - 1, flush=True)  # 하나는 바깥 것
+    for p in pids("kwin_wayland_wrapper") + [p for p in pids("kwin_wayland") if p != outer_kwin]:
+        os.kill(p, signal.SIGKILL)
+    ended = until(lambda: not pids("deck-clip-bridge"), 10)
+    outer.kill()  # 지킴이는 이름으로 KWin 을 찾는다: 시험의 바깥 KWin 도 없어야 폰과 같다
+    for p in pids("kwin_wayland"):
+        os.kill(p, signal.SIGKILL)
     n = log().count("클립보드 다리 다시 띄움")
     time.sleep(12)
-    check("데스크탑을 끄면 되살리지 않는다", ended and not pids("deck-clip-bridge") and log().count("클립보드 다리 다시 띄움") == n)
+    check("데스크탑이 꺼지면 지킴이가 남아 있어도 되살리지 않는다",
+          ended and pids("deck-plasmashell-keeper") and not pids("deck-clip-bridge") and log().count("클립보드 다리 다시 띄움") == n)
     if T.fail:
         print("\n".join(x for x in log().splitlines() if "deck" in x))
     return T.fail
