@@ -612,6 +612,13 @@ Plasma 6.6 을 컨테이너(X11)에서 띄워 쟀다 (2026-12-13, `tools/rootfs/
   이름이 그리로 옮겨진 밝은 KDE 에 `theme-dark` 1.0.1 을 입히면 색이 어두워지지 않았다. 세션 밖에서 부른 `plasma-apply-colorscheme` 은 그 층을 읽지 않아, 우리 기본값(`/etc/xdg`)의 BreezeDark 를 보고 이미 그 색이라며 끝난다. `XDG_CONFIG_DIRS` 앞에 `~/.config/kdedefaults` 를 두고 부른다.
 - 창틀: KWin 은 `~/.config/kwinrc` 에 화면마다의 타일 나누기(`[Tiling]`)를 스스로 적는다. 통째로 사본을 떠 되돌리면 그 사이의 것을 잃는다.
   KDE 의 기본값 층 `~/.config/kdedefaults/kwinrc` 에 적으면 바로 먹고 (`KWin.reconfigure`), 사람이 시스템 설정에서 고른 것이 이긴다. 이 층은 한 번도 뜨지 않은 데스크탑이 처음 뜰 때 KDE 가 새로 쓴다. `kdedefaults/package` 에 지금의 모양 묶음 이름이 있으면 쓰지 않는다.
+- 창틀이 사라진다: 테마를 입은 채 껐다 켜고 해제하면 모든 창의 제목줄과 단추가 없다. 다시 켜도, 다른 테마를 입혀도 그대로다 (노트20 에서 두 번 다, 컨테이너에서도).
+  - 원인: KWin 은 켜질 때 창틀이 `library=org.kde.kwin.aurorae` 에 `theme=__aurorae__svg__…` 이면 새 부품으로 옮긴다 (KWin 6.6 `decorationbridge.cpp` 의 `migrateAuroraeTheme`). 읽는 것은 기본값 층까지인데 쓰는 곳은 사람의 `~/.config/kwinrc` 라, 거기에 `library=org.kde.kwin.aurorae.v2` 한 줄이 남는다.
+    해제하면 층의 `theme` 만 사라져 이름 없는 그림 창틀이 된다.
+  - 대처 (`theme-pebble/theme/frame.sh`): 처음부터 `.v2` 로 적는다. 입힐 때와 해제할 때 사람의 `kwinrc` 에서 이름 없는 그림 창틀(`org.kde.kwin.aurorae…` 인데 `theme` 이 없거나 이 테마의 것)과 `library[$d]` 를 지운다. 시스템 설정은 그림 창틀을 늘 이름과 함께 적으므로 사람이 고른 것이 아니다. 이미 줄이 남은 우분투도 다시 입히거나 해제하면 낫는다.
+  - `kwriteconfig6 --delete` 로 지우지 않는다. 기본값 층에 값이 있으면 `library[$d]`("기본값도 쓰지 않는다")를 남겨 다음에 입힐 때 테마의 창틀을 막는다.
+  - KDE 는 고른 값이 기본값 층과 같으면 적지 않는다. 층이 `.v2` 인 동안 다른 그림 창틀을 고르면 `theme` 만 적히므로, 해제할 때 `library` 를 채워 고른 창틀을 남긴다.
+  - `--session` 시험이 놓친 까닭: 사람의 `kwinrc` 를 견주지 않았고, KWin 이 그리는 창틀도 묻지 않았다 (화면은 찍기만 했다). 이제 둘 다 본다. 색만 바꾸는 `theme-dark` 와 `paper` 는 창틀을 적지 않아 이 길이 없다.
 - GTK 앱(Firefox 등): kded 가 `gtk-3.0`·`gtk-4.0` 의 `settings.ini` 로 옮기는데, KConfig 의 알림에 **항목 이름까지** 있어야 듣는다 (`General`/`ColorScheme`, `Icons`/`Theme`, `kwinrc` 의 `org.kde.kdecoration2`/`ButtonsOnLeft`).
 - 같은 까닭의 다른 증상: 켜진 데스크탑에서 해제하면 GTK 의 `gtk-application-prefer-dark-theme` 가 테마의 것으로 남고, 껐다 켜야 돌아온다 (노트20 에서 네 번 다, 컨테이너에서도). `revert` 의 알림에 `General`/`ColorScheme` 이 없어서다.
 - 대처 (엔진): `ext_engine.py` 의 `KDE_LINES`. KDE 가 스스로 고치는 줄만 다르면 바뀐 것으로 치지 않아 묻지도 알리지도 않고 되돌린다. 사람이 색 구성을 바꾸면 색의 값이 달라지므로 그대로 묻는다.

@@ -32,8 +32,11 @@ if [ ! -e "$defaults/package" ]; then
   kwriteconfig6 --file "$defaults/plasmarc" --group Theme --key name default   # 색 구성을 따르는 막대 (KDE 가 적었을 값)
 fi
 decoration() { kwriteconfig6 --file "$defaults/kwinrc" --group org.kde.kdecoration2 --key "$1" "$2"; }
-if ls /usr/lib/*/qt6/plugins/org.kde.kdecoration3/org.kde.kwin.aurorae.so > /dev/null 2>&1; then
-  decoration library org.kde.kwin.aurorae
+# 사람의 kwinrc 에 고르지 않은 줄이 남아 있으면 이 층을 가린다. 층을 쓰기 전에 치운다
+theme/frame.sh settle "$(kreadconfig6 --file "$defaults/kwinrc" --group org.kde.kdecoration2 --key library)"
+part=$(theme/frame.sh part)
+if [ "$part" ]; then
+  decoration library "$part"
   decoration theme "__aurorae__svg__$name"
 fi   # 그림으로 된 창틀을 그리는 부품(kwin-style-aurorae)이 없으면 KDE 의 창틀에 단추만 왼쪽으로
 decoration ButtonsOnLeft XIA

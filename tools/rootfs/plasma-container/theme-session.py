@@ -14,6 +14,7 @@ import time
 HOME, RUN, CONFIG = "/root", "/tmp/xdg", "/root/.config"
 ENGINE = "/repo/guest/rootfs/usr/local/lib/deck/ext_engine.py"
 OFFSCREEN = dict(QT_QPA_PLATFORM="offscreen")
+DECORATION = "[org.kde.kdecoration2]"
 session = {}
 fail = 0
 
@@ -55,7 +56,7 @@ def start():
         f.write(session["DBUS_SESSION_BUS_ADDRESS"] + "\n")
 
 
-def restart():
+def stop():
     old = ("startplasma-way", "plasmashell", "kded6", "kwin_wayland_wr", "kwin_wayland", "dbus-run-sessio")
     for sig in ("-TERM", "-KILL"):
         for name in old:
@@ -65,6 +66,10 @@ def restart():
                 break
             time.sleep(1)
     time.sleep(2)
+
+
+def restart():
+    stop()
     start()
 
 
@@ -76,9 +81,25 @@ def values(path):
     return {"%s/%s" % (s, k): v for s in c.sections() for k, v in c[s].items()}
 
 
+def own_frame():
+    """사람의 kwinrc 에 적힌 창틀. 그 파일의 다른 것은 KWin 이 아무 때나 고친다 (타일 나누기)"""
+    with open(CONFIG + "/kwinrc") as f:
+        lines = f.read().split("\n")
+    if DECORATION not in lines:
+        return []
+    group = lines[lines.index(DECORATION) + 1:]
+    return sorted(x for x in group[:next((i for i, x in enumerate(group) if x.startswith("[")), None)] if x)
+
+
+def frame():
+    """떠 있는 KWin 이 그리는 창틀. 파일이 맞아도 이것이 이름 없는 그림 창틀이면 제목줄이 없다 (F-160)"""
+    r = subprocess.run(["qdbus6", "org.kde.KWin", "/KWin", "org.kde.KWin.supportInformation"], env=session, stdout=subprocess.PIPE, text=True)
+    return " ".join(x.split(": ", 1)[1] for x in r.stdout.split("\n") if x.startswith(("Plugin: ", "Theme: ")))
+
+
 def state():
     """해제하면 입히기 전과 같아야 하는 것. GTK 쪽은 kded 가 KDE 의 설정에서 만든다"""
-    out = {}
+    out = {"kwinrc 의 창틀": own_frame(), "KWin 의 창틀": frame()}
     for p in [CONFIG + "/kdeglobals"] + glob.glob(CONFIG + "/kdedefaults/*") + glob.glob(CONFIG + "/gtk-*/settings.ini"):
         name = p[len(CONFIG) + 1:]
         out.update({name + ": " + k: v for k, v in values(p).items()} if not name.endswith("package") else {name: open(p).read()})
@@ -104,6 +125,77 @@ def choose(scheme):
     restart()
 
 
+def write_frame(*lines):
+    """사람의 kwinrc 에 창틀의 줄을 이것만 남긴다"""
+    with open(CONFIG + "/kwinrc") as f:
+        groups = ("\n" + f.read()).split("\n[")
+    groups = [g for g in groups if not g.startswith(DECORATION[1:])] + ([DECORATION[1:] + "\n" + "\n".join(lines) + "\n"] if lines else [])
+    with open(CONFIG + "/kwinrc", "w") as f:
+        f.write("\n[".join(groups).lstrip("\n"))
+    subprocess.run(["qdbus6", "org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure"], env=session, stdout=subprocess.DEVNULL)
+    time.sleep(2)
+
+
+def pick_frame(name):
+    """시스템 설정의 창 장식에서 고르는 것과 같은 코드(KWinDecorationSettings)로 적는 KDE 의 도구"""
+    tool = glob.glob("/usr/lib/*/libexec/kwin-applywindowdecoration")[0]
+    subprocess.run([tool, name], env=dict(session, **OFFSCREEN), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(2)
+
+
+def frames(t):
+    """창틀을 바꾸는 테마: 사람이 고른 창틀은 남고, KWin 이 옮겨 적은 줄은 남지 않는다 (F-160). 창틀을 고르지 않은 데스크탑이 떠 있을 때 부른다"""
+    plain = frame()
+
+    def on():
+        engine(True, "theme-on", ext, t)
+        time.sleep(3)
+
+    def off(up=True):
+        engine(up, "theme-off")
+        time.sleep(3)
+
+    for what, *lines in (("이름 없는 그림 창틀", "library=org.kde.kwin.aurorae.v2"), ("지웠다는 표시", "library[$d]"), ("지웠다는 표시와 빈 이름", "library[$d]", "theme=")):
+        write_frame(*lines)
+        on()
+        eq("테마 %s: 앞서 남은 줄(%s)이 있어도 창틀이 테마의 것" % (t, what), True, "__aurorae__svg__" in frame())
+        mine = frame().split("__aurorae__svg__")[-1]
+        shutil.rmtree(HOME + "/.local/share/aurorae/themes/Mine", ignore_errors=True)
+        shutil.copytree(HOME + "/.local/share/aurorae/themes/" + mine, HOME + "/.local/share/aurorae/themes/Mine")
+        os.rename(HOME + "/.local/share/aurorae/themes/Mine/%src" % mine, HOME + "/.local/share/aurorae/themes/Mine/Minerc")
+        off()
+        eq("테마 %s: 앞서 남은 줄(%s)이 해제하면 사라진다" % (t, what), ([], plain), (own_frame(), frame()))
+    for up in (True, False):
+        on()
+        write_frame("library=org.kde.kwin.aurorae.v3")   # 다음 판의 KWin 이 또 이름을 바꿔 적었다
+        if not up:
+            stop()
+        off(up)
+        if not up:
+            start()
+        eq("테마 %s: KWin 이 다른 이름으로 옮겨 적어도 해제하면 처음 것 (데스크탑 %s)" % (t, "켜짐" if up else "꺼짐"), ([], plain), (own_frame(), frame()))
+    for what, name, shown in (("그림으로 된 것", "__aurorae__svg__Mine", "__aurorae__svg__Mine"), ("KDE 의 것", "Breeze", "org.kde.breeze")):
+        on()
+        pick_frame(name)
+        eq("테마 %s: 입은 채 고른 창틀(%s)이 바로 보인다" % (t, what), True, shown in frame())
+        off()
+        eq("테마 %s: 입은 채 고른 창틀(%s)은 해제해도 남는다" % (t, what), True, shown in frame())
+        restart()
+        eq("테마 %s: 입은 채 고른 창틀(%s)은 껐다 켜도 남는다" % (t, what), True, shown in frame())
+        write_frame()
+    pick_frame("__aurorae__svg__Mine")
+    before = own_frame(), frame()
+    eq("테마 %s: 입히기 전에 창틀을 골라 두었다" % t, True, "Mine" in before[1])
+    on()
+    restart()
+    eq("테마 %s: 입히기 전에 고른 창틀이 테마를 이긴다" % t, before, (own_frame(), frame()))
+    off()
+    eq("테마 %s: 입히기 전에 고른 창틀은 껐다 켜고 해제해도 그대로" % t, before, (own_frame(), frame()))
+    restart()
+    eq("테마 %s: 입히기 전에 고른 창틀은 다시 켜도 그대로" % t, before, (own_frame(), frame()))
+    write_frame()
+
+
 for d in (CONFIG, "/run/deck", "/tmp/bin"):
     os.makedirs(d, exist_ok=True)
 os.makedirs(RUN, mode=0o700, exist_ok=True)
@@ -116,6 +208,7 @@ time.sleep(2)
 with open("/ext/extension.json") as f:
     m = json.load(f)
 ext, themes = m["id"], [t["id"] for t in m["themes"] if t.get("desktop")]
+framed = [t["id"] for t in m["themes"] if "~/.config/kdedefaults/kwinrc" in t.get("desktop", {}).get("files", [])]
 looks = {t["id"]: t["deck"]["colors"]["background"] for t in m["themes"] if t.get("desktop")}
 shutil.copytree("/ext", "/tmp/ext")
 engine(False, "install", "/tmp/ext")
@@ -138,6 +231,8 @@ for scheme in ("BreezeDark", "BreezeLight"):
         worn = state()
         sums = [sum(bytes.fromhex(looks[t][1:])), sum(map(int, worn.get("kdeglobals: Colors:Window/BackgroundNormal", "0,0,0").split(",")))]
         eq(name + "KDE 의 색이 폰 덱의 색처럼 밝거나 어둡다", *(x > 3 * 128 for x in sums))
+        if t in framed:
+            eq(name + "창틀이 테마의 것", True, "__aurorae__svg__" in frame())
         shot("%s-%s" % (scheme, t))
         restart()
         eq(name + "껐다 켜도 테마의 파일이 그대로", [], engine(True, "theme-changed")["changed"])
@@ -148,4 +243,6 @@ for scheme in ("BreezeDark", "BreezeLight"):
         restart()
         eq(name + "다시 켜도 입히기 전과 같다", {}, changes(before, state()))
         shot("%s-after-%s" % (scheme, t))
+for t in framed:
+    frames(t)
 sys.exit(fail)

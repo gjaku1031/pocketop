@@ -10,6 +10,7 @@
 # 이미지는 plasma-container-test.sh 의 것(plasma-container/Dockerfile)에 gdbus, 제목줄을 볼 창 하나, 그림으로 된 창틀을 그리는 부품을 더한 것이다. 없으면 몇 분 걸려 만든다.
 # --session 은 위 대신 startplasma 로 KWin(Wayland)까지 띄운 온 세션에서 본다 (theme-session.py): 입은 채 껐다 켜도 테마가 그대로이고, 해제하고
 # 껐다 켜면 KDE 의 기본값 층(~/.config/kdedefaults)과 GTK 앱의 설정까지 입히기 전과 같다 (F-160). 테마마다 화면을 찍는다
+# 사람의 kwinrc 에 적힌 창틀과 KWin 이 그리는 창틀도 본다: 창틀을 바꾸는 테마면 앞서 남은 줄, KWin 이 옮겨 적은 줄, 사람이 고른 창틀까지
 # usage: tools/rootfs/theme-plasma-test.sh [--session] [테마 확장 폴더, 기본 extensions/examples/paper]   OUT=<폴더> 를 주면 화면을 거기 둔다
 set -euo pipefail
 script=theme.py more_packages=''
