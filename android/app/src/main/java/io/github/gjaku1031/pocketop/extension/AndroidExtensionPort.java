@@ -174,6 +174,9 @@ public final class AndroidExtensionPort implements Extensions.Port {
     @Override public File work() { return new File(app.getFilesDir(), "ext-install"); }
     @Override public Assets.Source assets() { return (pin, to, stop) -> Fetch.download(pin, to, null, stop, RETRY_MS); }
     @Override public long free() { return new StatFs(app.getFilesDir().getPath()).getAvailableBytes(); }
+    @Override public boolean listed(String id, String version, String digest) {
+        return Catalogs.catalog(app).view().official().stream().anyMatch(e -> e.id.equals(id) && e.version.toString().equals(version) && e.sha256.equals(digest));
+    }
     @Override public File phone() { return new File(app.getFilesDir(), PhoneRecords.DIR); }
     @Override public File guestRoot() { return LinuxRuntime.root(); }
     @Override public File guestHome() { return new File(LinuxRuntime.hostHome()); }

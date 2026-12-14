@@ -32,6 +32,7 @@ import java.util.stream.Stream;
  * 폰에 두는 확장의 장부 ({@code files/extensions/}, 규격 5.4, ADR-0052): 깔린 확장의 목록({@link #LIST})과 깔 때 쓴 묶음의 사본.
  * 무엇이 깔렸는지를 정하는 것은 게스트의 기록({@link Records})이고 여기는 그 사본이다. 우분투 없이 깔린 것만 여기가 원본이다 ({@link #alone}). 우분투가 바뀌어 기록이 없어지거나 어긋난 때만
  * 여기 것이 앞선다: 그때 {@link Entry#due} 를 켜 두면 {@link Extensions#again} 이 묻고 다시 깐다. 폴더째 백업에 든다 (guest/BackupEntries).
+ * 출처만은 사본이 아니다: 게스트의 기록은 게스트의 프로그램이 고칠 수 있어, 폰이 깔 때 적은 것({@link #came})을 지킨다.
  * 쓰는 것은 확장 일을 잡은 스레드뿐이고, 읽기는 아무 데서나 된다. 안드로이드 화면을 쓰지 않는다 (단위 시험).
  */
 public final class PhoneRecords {
@@ -43,6 +44,8 @@ public final class PhoneRecords {
     /** 방금 백업에서 우분투를 가져왔다는 표시. 백업에는 담지 않는다 */
     public static final String RESTORED = "restored";
     private static final String BUNDLES = "bundles";
+    /** 그 묶음을 폰이 어디서 받아 깔았는지 ({@link #came}). 묶음마다 파일 하나다 */
+    private static final String ORIGINS = "origins";
     /** 우분투 없이 깔린 확장의 설정값이 게스트의 홈과 같은 꼴로 있는 자리 ({@link SettingStore}). 폴더째 백업에 들게 여기 둔다 */
     static final String HOME = "home";
     private static final int FORMAT = 1;
@@ -53,7 +56,7 @@ public final class PhoneRecords {
     /**
      * 깔린(깔려 있던) 확장 하나.
      *
-     * @param origin {@link Origin#text}
+     * @param origin {@link Origin#text}. 게스트의 기록은 공식이라는데 폰이 확인하지 못했으면 빈 글 ({@link #origin})
      * @param digest 깔 때 허용받은 묶음의 해시. 모르면 빈 글
      * @param auto   의존으로 따라왔다
      * @param ubuntu 있어야 하는 우분투 단계
@@ -111,21 +114,27 @@ public final class PhoneRecords {
             for (Entry e : all.values())
                 a.put(new JSONObject().put("id", e.id).put("version", e.version).put("origin", e.origin).put("digest", e.digest).put("auto", e.auto)
                         .put("ubuntu", e.ubuntu).put("due", e.due).put("broken", e.broken));
-            Path to = new File(dir, LIST).toPath(), tmp = new File(dir, LIST + ".new").toPath();
-            Files.createDirectories(dir.toPath());
-            Files.write(tmp, new JSONObject().put("format", FORMAT).put("extensions", a).toString(1).getBytes(StandardCharsets.UTF_8));
-            Files.move(tmp, to, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            replace(new File(dir, LIST), new JSONObject().put("format", FORMAT).put("extensions", a).toString(1));
         } catch (JSONException e) { throw new IOException(e); }
     }
 
+    /** 다 쓴 뒤에 한 번에 갈아 끼운다 */
+    private static void replace(File to, String text) throws IOException {
+        Path tmp = new File(to.getPath() + ".new").toPath();
+        Files.createDirectories(to.getParentFile().toPath());
+        Files.write(tmp, text.getBytes(StandardCharsets.UTF_8));
+        Files.move(tmp, to.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+    }
+
     /**
-     * 게스트의 기록에 맞춘다. 장부를 읽거나 쓰지 못하면 던지고 아무것도 치우지 않는다.
+     * 게스트의 기록에 맞춘다. 출처는 따라 쓰지 않는다 ({@link #origin}). 장부를 읽거나 쓰지 못하면 던지고 아무것도 치우지 않는다.
      * 내용이 깨진 장부는 {@link #SPOILED} 로 치워 두고 게스트의 기록에서 다시 만든다: 그대로 두면 확장 일을 영영 못 한다.
      *
      * @param fresh  우분투가 새로 깔렸다: 설치 폴더가 없는 것과 기록째 없어진 것이 모두 다시 깔 것이다. 아니면 기록에 없는 것은 지워진 것이다
      * @param placed 설치 폴더가 제자리에 있는가
+     * @param listed 폰이 가진 서명된 공식 목록의 그 판, 그 묶음인가
      */
-    void follow(Map<String, Records.Entry> records, boolean fresh, Predicate<Records.Entry> placed) throws IOException {
+    void follow(Map<String, Records.Entry> records, boolean fresh, Predicate<Records.Entry> placed, Predicate<Records.Entry> listed) throws IOException {
         Map<String, Entry> was = loadOrSetAside(), now = new TreeMap<>();
         boolean restored = restored();
         was.forEach((id, e) -> {
@@ -139,11 +148,25 @@ public final class PhoneRecords {
             }
             String digest = r.digest() == null ? "" : r.digest();
             boolean same = old != null && old.version.equals(r.version()) && old.digest.equals(digest);
-            now.put(id, new Entry(id, r.version(), r.origin(), digest, r.auto(), r.ubuntu(), restored || fresh && !placed.test(r) || same && old.due, same && old.broken));
+            now.put(id, new Entry(id, r.version(), origin(old, r, digest, listed), digest, r.auto(), r.ubuntu(), restored || fresh && !placed.test(r) || same && old.due, same && old.broken));
         });
         if (!now.equals(was)) write(now);
         Files.deleteIfExists(new File(dir, RESTORED).toPath());
-        try { prune(now.values()); } catch (IOException e) { Log.w(Extensions.TAG, "쓰지 않는 묶음을 치우지 못함", e); }   // 장부는 맞았다
+        // 하다 만 것의 묶음도 둔다: 엔진의 recover 가 앞으로 끝내면 어디서 온 것인지 알아야 한다
+        Set<String> used = Stream.concat(now.values().stream().map(Entry::digest), records.values().stream().map(Records.Entry::digest)).collect(Collectors.toSet());
+        try { prune(used); } catch (IOException e) { Log.w(Extensions.TAG, "쓰지 않는 묶음을 치우지 못함", e); }   // 장부는 맞았다
+    }
+
+    /**
+     * 장부에 적을 출처. 게스트의 기록이 공식이라고 하는 말은 믿지 않는다: 파일로 깐 확장이 제 기록을 고쳐 두고 다음 확장 일을 기다릴 수 있다.
+     * 폰이 그 묶음을 깔며 적은 것이 먼저이고, 없으면(그것을 적지 않던 앱에서 깔았다) 같은 묶음일 때 장부의 원래 값이다.
+     * 둘 다 없는 확장은 서명된 목록에 있는 그 묶음일 때만 공식이다. 아니면 비워 두고, 목록을 받은 뒤의 확장 일 때 다시 본다. 공식이 아니라는 말은 얻는 것이 없어 그대로 적는다
+     */
+    private String origin(Entry old, Records.Entry r, String digest, Predicate<Records.Entry> listed) {
+        String came = cameFrom(r.id(), digest);
+        if (came != null) return came;
+        if (old != null && old.digest.equals(digest) && !old.origin.isEmpty()) return old.origin;
+        return !r.origin().equals(Origin.OFFICIAL_TEXT) || listed.test(r) ? r.origin() : "";
     }
 
     private Map<String, Entry> loadOrSetAside() throws IOException {
@@ -197,7 +220,7 @@ public final class PhoneRecords {
     }
 
     /** 장부에 없는 묶음을 치운다 */
-    void tidy() throws IOException { prune(load().values()); }
+    void tidy() throws IOException { prune(load().values().stream().map(Entry::digest).collect(Collectors.toSet())); }
 
     // ================= 백업에서 가져온 뒤 =================
     boolean restored() { return new File(dir, RESTORED).exists(); }
@@ -234,6 +257,28 @@ public final class PhoneRecords {
     /** 깔 때 쓴 묶음의 사본. 있는지, 그 묶음 그대로인지는 쓰는 쪽이 해시로 본다 */
     File bundle(String digest) { return new File(dir, BUNDLES + "/" + digest); }
 
+    private File came(String digest) { return new File(dir, ORIGINS + "/" + digest); }
+
+    /**
+     * 폰이 이 묶음을 이 출처에서 받아 깐다. 엔진을 부르기 전에 적는다: 엔진이 하는 동안 앱이 죽고 다음에 뜬 앱이 일을 끝내도 출처를 안다.
+     * 묶음마다 파일을 따로 두어 장부가 깨져도 남는다
+     */
+    void came(String id, String digest, Origin from) throws IOException { replace(came(digest), id + "\n" + from.text()); }
+
+    /** {@link #came} 이 적은 출처. 없으면 null. 게스트의 기록이 남의 해시를 댈 수 있어 id 도 본다 */
+    private String cameFrom(String id, String digest) {
+        if (!DIGEST.matcher(digest).matches()) return null;
+        try {
+            String[] lines = new String(Files.readAllBytes(came(digest).toPath()), StandardCharsets.UTF_8).split("\n", 2);
+            return lines.length == 2 && lines[0].equals(id) ? lines[1] : null;
+        } catch (NoSuchFileException e) {
+            return null;
+        } catch (IOException e) {
+            Log.w(Extensions.TAG, id + " 의 묶음이 어디서 왔는지 읽지 못함", e);
+            return null;
+        }
+    }
+
     /** 그 묶음의 자산을 두는 자리 (규격 3.10). 우분투 없이 깐 것만 있다 */
     File assets(String digest) { return new File(bundle(digest), ManifestRules.ASSETS); }
 
@@ -266,10 +311,11 @@ public final class PhoneRecords {
         Files.move(tmp.toPath(), to.toPath());
     }
 
-    /** 장부에 없는 묶음을 치운다 */
-    private void prune(Collection<Entry> all) throws IOException {
-        Set<String> used = all.stream().map(Entry::digest).collect(Collectors.toSet());
-        File[] kept = new File(dir, BUNDLES).listFiles();
-        if (kept != null) for (File f : kept) if (!used.contains(f.getName())) Trees.removeTree(f);
+    /** 쓰지 않는 묶음과 그 출처를 치운다 */
+    private void prune(Set<String> used) throws IOException {
+        for (String of : List.of(BUNDLES, ORIGINS)) {
+            File[] kept = new File(dir, of).listFiles();
+            if (kept != null) for (File f : kept) if (!used.contains(f.getName())) Trees.removeTree(f);
+        }
     }
 }

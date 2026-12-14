@@ -259,7 +259,7 @@ class MarketDeskTest {
         Map<String, Object> m = ext("alice.note", "1.0.0");
         m.put("permissions", Examples.object("apt", Examples.array("htop")));
         port.installed(m, "file");
-        new PhoneRecords(port.phone()).follow(Records.read(port.guestHome()), false, r -> true);
+        new PhoneRecords(port.phone()).follow(Records.read(port.guestHome()), false, r -> true, r -> false);
         new PhoneRecords(port.phone()).settled(List.of("alice.note"), true);
         Market.Item i = item(shown(), Tab.INSTALLED, "alice.note");
         assertEquals(List.of(Act.AGAIN, Act.REMOVE), i.acts);
@@ -518,7 +518,7 @@ class MarketDeskTest {
     @ParameterizedTest @ValueSource(booleans = {false, true}) void 다시_까는_사이에_내려갔으면_깔지_않는다(boolean asked) throws Exception {
         open();
         port.installed(ext("alice.note", "1.0.0"), ALICE.toString());
-        new PhoneRecords(port.phone()).follow(Records.read(port.guestHome()), false, r -> true);
+        new PhoneRecords(port.phone()).follow(Records.read(port.guestHome()), false, r -> true, r -> false);
         new PhoneRecords(port.phone()).settled(List.of("alice.note"), true);
         Market.Item i = item(shown(), Tab.INSTALLED, "alice.note");
         assertEquals(List.of(Act.AGAIN, Act.REMOVE), i.acts);

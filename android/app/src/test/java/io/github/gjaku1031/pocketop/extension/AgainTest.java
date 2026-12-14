@@ -130,15 +130,19 @@ class AgainTest {
         assertFalse(mcp("term"));
     }
 
-    /** 폰에서는 놓아 주기(Port.hold)가 앱이 쥔 목록을 다시 읽는다. 그때 장부가 이미 맞아 있어야 한다 */
-    @Test void 깔자마자_장부와_견주어_검색창이_켜진다() throws Exception {
-        Declared declared = new Declared(new Declared.Port() {
+    private Declared.Port declaredPort() {
+        return new Declared.Port() {
             @Override public Map<String, Records.Entry> records() { return phone.with(Records.read(port.guestHome())); }
             @Override public PhoneRecords phone() { return phone; }
             @Override public Fit.Ubuntu ubuntu() { return port.phone.ubuntu; }
-            @Override public java.io.File guestRoot() { return port.guestRoot(); }
+            @Override public File guestRoot() { return port.guestRoot(); }
             @Override public byte[] schema() { return port.schema(); }
-        });
+        };
+    }
+
+    /** 폰에서는 놓아 주기(Port.hold)가 앱이 쥔 목록을 다시 읽는다. 그때 장부가 이미 맞아 있어야 한다 */
+    @Test void 깔자마자_장부와_견주어_검색창이_켜진다() throws Exception {
+        Declared declared = new Declared(declaredPort());
         port.phone.builtins = AppFeatures.Feature.ids();
         port.services = ids -> declared::refresh;
         Map<String, Object> m = manifest("box");
@@ -512,6 +516,142 @@ class AgainTest {
                  {"id": "aa", "version": "1.0.0", "origin": "official", "digest": "../../moonlight"},
                  {"id": "bb", "version": "1.0.0", "origin": "official", "digest": ""}]}""");
         assertEquals(Set.of("bb"), phone.read().keySet());
+    }
+
+    // ================= 장부의 출처는 폰이 정한다 (#160) =================
+    /** 그 출처에서 받아 깐다. 엔진의 기록만 대신 적고, 폰의 것은 앱이 적게 둔다 */
+    private void installFrom(Map<String, Object> m, Origin from) throws Exception {
+        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> extensions.install(FakeExtensionPort.offer(m, from), Set.of(), (id, o) -> null));
+        while (notices.waiting().isEmpty() && !f.isDone()) Thread.sleep(2);
+        assertFalse(f.isDone(), () -> "묻지 않고 끝남: " + f.join());
+        port.record(m, from.text(), "installed");
+        allow();
+        assertTrue(get(f).done());
+        port.calls.clear();
+    }
+
+    private void remove(String id) {
+        port.engine.put("uninstall", "rm '" + Records.folder(port.guestHome()) + "/" + id + ".json'; echo '{\"ok\": true, \"result\": {\"id\": \"" + id + "\"}}'");
+        Extensions.Result r = extensions.remove(id, false, false, false);
+        assertTrue(r.done(), r.toString());
+    }
+
+    private String origin(String id) { return phone.read().get(id).origin(); }
+
+    /** 출처를 장부에만 적던 앱(0.4.0 까지)에서 깐 것처럼 */
+    private void forgetOrigins() throws Exception { Trees.removeTree(new File(port.phone(), "origins")); }
+
+    @Test void 기록의_출처를_공식으로_고치고_다른_확장을_깔거나_지워도_공식이_되지_않는다() throws Exception {
+        Map<String, Object> m = terminal("term");
+        m.put("settings", Examples.searchBox().get("settings"));
+        port.phone.builtins = AppFeatures.Feature.ids();
+        for (boolean old : new boolean[] {false, true}) {
+            installFrom(m, Origin.FILE);
+            if (old) forgetOrigins();
+            port.record(m, "official", "installed");
+            installFrom(manifest("other"), FakeExtensionPort.OFFICIAL);
+            assertEquals("file", origin("term"));
+            assertFalse(mcp("term"));
+            remove("other");
+            assertEquals("file", origin("term"));
+            assertFalse(mcp("term"));
+            Declared declared = new Declared(declaredPort());
+            declared.refresh();
+            assertEquals(Set.of("term"), declared.now().stream().map(i -> i.manifest().id()).collect(java.util.stream.Collectors.toSet()));
+            assertEquals(List.of(), AppFeatures.users(declared, AppFeatures.Feature.SEARCH_BOX, false));
+            remove("term");
+        }
+    }
+
+    @Test void 기록의_묶음까지_고치면_공식이던_것도_공식이_아니다() throws Exception {
+        installFrom(manifest("aa"), FakeExtensionPort.OFFICIAL);
+        installFrom(terminal("term"), FakeExtensionPort.OFFICIAL);
+        Map<String, Object> other = terminal("aa");
+        port.record(other, "official", "installed");
+        new PhoneRecords(port.phone()).keep(FakeExtensionPort.digest(FakeExtensionPort.archive(other)), new File(port.guestRoot(), "opt/pocketop/ext/aa/1.0.0"));
+        installFrom(manifest("bb"), FakeExtensionPort.OFFICIAL);
+        assertEquals("", origin("aa"));
+        assertFalse(mcp("aa"));
+        assertFalse(mcp("term", "aa"));
+        // 공식인 다른 확장의 묶음을 대도 그 확장이 되지 않는다
+        Path record = Records.folder(port.guestHome()).toPath().resolve("aa.json");
+        Files.writeString(record, new org.json.JSONObject(Files.readString(record)).put("digest", phone.read().get("term").digest()).toString());
+        remove("bb");
+        assertEquals("", origin("aa"));
+        assertFalse(mcp("term", "aa"));
+        assertTrue(mcp("term"));
+    }
+
+    @Test void 전의_앱에서_공식으로_깐_것은_올린_뒤에도_공식이다() throws Exception {
+        installFrom(terminal("term"), FakeExtensionPort.OFFICIAL);
+        forgetOrigins();
+        restart();
+        assertTrue(mcp("term"));
+        installFrom(manifest("other"), FakeExtensionPort.OFFICIAL);
+        remove("other");
+        assertEquals("official", origin("term"));
+        assertTrue(mcp("term"));
+    }
+
+    @Test void 장부에_없던_확장은_서명된_목록에_있는_그_묶음일_때만_공식이다() throws Exception {
+        port.record(terminal("term"), "official", "installed");
+        port.record(manifest("file"), "file", "installed");
+        installFrom(manifest("aa"), FakeExtensionPort.OFFICIAL);
+        assertEquals("", origin("term"), "기록의 말뿐이다");
+        assertEquals("file", origin("file"));
+        port.listed.add(phone.read().get("term").digest());   // 목록을 나중에 받았다
+        remove("aa");
+        assertEquals("official", origin("term"));
+    }
+
+    @Test void 장부가_깨져도_깔_때의_출처를_안다() throws Exception {
+        installFrom(terminal("term"), FakeExtensionPort.OFFICIAL);
+        installFrom(terminal("file"), Origin.FILE);
+        port.record(terminal("file"), "official", "installed");
+        Files.writeString(list(), "{");
+        installFrom(manifest("aa"), FakeExtensionPort.OFFICIAL);
+        assertEquals("official", origin("term"));
+        assertTrue(mcp("term"));
+        assertEquals("file", origin("file"));
+        assertFalse(mcp("file"));
+    }
+
+    @Test void 깔다가_앱이_죽고_다음에_뜬_앱이_끝내도_공식이다() throws Exception {
+        Map<String, Object> m = terminal("term");
+        port.engine.put("install", "exit 137");
+        port.engine.put("recover", "exit 137");
+        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> extensions.install(FakeExtensionPort.offer(m, FakeExtensionPort.OFFICIAL), Set.of(), (id, from) -> null));
+        while (notices.waiting().isEmpty() && !f.isDone()) Thread.sleep(2);
+        port.record(m, "official", "installing");
+        allow();
+        assertFalse(get(f).done());
+        assertEquals(Set.of(), phone.read().keySet());
+        Path record = Records.folder(port.guestHome()).toPath().resolve("term.json");
+        port.engine.put("recover", "sed -i 's/\"installing\"/\"installed\"/' '" + record + "'; echo '{\"ok\": true, \"result\": {\"recovered\": []}}'");
+        restart();
+        extensions.recover();
+        assertEquals("official", origin("term"));
+        assertTrue(mcp("term"));
+    }
+
+    @Test void 저장소에서_깐_것이_같은_묶음으로_공식에_오르면_다시_깔_때_공식이_된다() throws Exception {
+        Map<String, Object> m = manifest("example.aa");
+        installFrom(m, FakeExtensionPort.community("https://github.com/example/pocketop"));
+        assertEquals("https://github.com/example/pocketop", origin("example.aa"));
+        port.broken = Set.of("example.aa");   // 같은 판은 고장난 때만 다시 깐다
+        port.record(m, "official", "installed");
+        assertTrue(extensions.install(FakeExtensionPort.offer(m, FakeExtensionPort.OFFICIAL), Set.of(), (id, from) -> null).done(), "권한이 늘지 않아 묻지 않는다");
+        assertEquals("official", origin("example.aa"));
+    }
+
+    @Test void 출처를_적지_못하면_깔지_않는다() throws Exception {
+        Map<String, Object> m = manifest("aa");
+        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> extensions.install(FakeExtensionPort.offer(m, FakeExtensionPort.OFFICIAL), Set.of(), (id, from) -> null));
+        while (notices.waiting().isEmpty() && !f.isDone()) Thread.sleep(2);
+        Files.createDirectories(port.phone().toPath().resolve("origins/" + FakeExtensionPort.digest(FakeExtensionPort.archive(m)) + ".new"));   // 쓰는 자리를 막는다
+        allow();
+        assertFalse(get(f).done());
+        assertEquals(List.of(), installs());
     }
 
     // ================= 새 우분투와 장부를 놓치지 않기 =================

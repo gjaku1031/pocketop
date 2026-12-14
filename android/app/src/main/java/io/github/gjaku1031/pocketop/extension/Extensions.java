@@ -78,6 +78,8 @@ public final class Extensions {
         Assets.Source assets();
         /** 앱과 게스트가 쓸 수 있는 빈자리 (바이트) */
         long free();
+        /** 폰이 가진 서명된 공식 목록에 있는 그 확장의 그 판, 그 묶음인가. 망은 쓰지 않는다 */
+        boolean listed(String id, String version, String digest);
         /** 폰의 장부와 묶음의 사본을 두는 앱의 폴더 ({@link PhoneRecords}). 게스트에서도 같은 경로로 보여야 한다 */
         File phone();
         /** 게스트 최상단의 폰 쪽 자리 */
@@ -546,6 +548,7 @@ public final class Extensions {
         at(Stage.WORKING);
         List<String> ids = all.stream().map(r -> r.candidate.id()).collect(Collectors.toList());
         for (Ready r : all) {
+            phone.came(r.candidate.id(), r.digest, r.candidate.origin());   // 적지 못하면 깔지 않는다: 깐 뒤에는 공식인지 알 수 없다
             try { phone.keep(r.digest, r.bundle.dir); } catch (IOException e) { Log.w(TAG, r.candidate.id() + " 의 묶음을 남겨 두지 못함: 우분투가 바뀌면 다시 받아야 한다", e); }
         }
         return around(ids, false, () -> {
@@ -623,6 +626,7 @@ public final class Extensions {
                 Manifest m = r.candidate.manifest();
                 Records.Entry old = was.get(m.id());
                 File got = assets.get(m.id());
+                phone.came(m.id(), r.digest, r.candidate.origin());
                 phone.keep(r.digest, r.bundle.dir, got == null ? null : to -> Assets.place(m, got, to));
                 if (!Bundle.kept(phone.bundle(r.digest)).digest().equals(r.digest)) return refused(Texts.get(R.string.ext_why_changed));   // 엔진이 하는 확인과 같다 (ADR-0041 결정 5)
                 added.add(new PhoneRecords.Entry(m.id(), m.version(), r.candidate.origin().text(), r.digest, old == null ? r != root : old.auto(), m.ubuntu(), false, false));
@@ -927,7 +931,7 @@ public final class Extensions {
             return;
         }
         Map<String, Records.Entry> records = Records.read(port.guestHome());
-        phone.follow(records, fresh(records), this::placed);
+        phone.follow(records, fresh(records), this::placed, r -> port.listed(r.id(), r.version(), r.digest()));
     }
 
     /**

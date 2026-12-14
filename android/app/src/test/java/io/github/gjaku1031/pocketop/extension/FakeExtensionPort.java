@@ -137,11 +137,15 @@ public final class FakeExtensionPort implements Extensions.Port {
                 "platforms", Examples.array("arm64-v8a"), "needs", Examples.object("ubuntu", "base"), "permissions", Examples.object());
     }
 
-    /** 깔아 둔 것처럼 적는다: 엔진의 기록과, 앱이 폰에 남긴 묶음 */
+    /** 깔아 둔 것처럼 적는다: 엔진의 기록과, 앱이 폰에 남긴 묶음과 그 출처. 기록만 고친 것은 {@link #record} */
     public void installed(Map<String, Object> json, String origin) {
         record(json, origin, "installed");
         File from = new File(guestRoot(), "opt/pocketop/ext/" + json.get("id") + "/" + json.get("version"));
-        try { new PhoneRecords(phone()).keep(Bundle.open(from).digest(), from); } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+        try {
+            String digest = Bundle.open(from).digest();
+            new PhoneRecords(phone()).keep(digest, from);
+            new PhoneRecords(phone()).came((String) json.get("id"), digest, Origin.recorded(origin));
+        } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
     }
 
     void record(Map<String, Object> json, String origin, String state) {
@@ -182,6 +186,9 @@ public final class FakeExtensionPort implements Extensions.Port {
     long free = 1L << 40;
     @Override public Assets.Source assets() { return (pin, to, stop) -> { events.add("get " + pin.name); source.download(pin, to, stop); }; }
     @Override public long free() { return free; }
+    /** 서명된 공식 목록에 있는 묶음의 해시 */
+    final Set<String> listed = new java.util.HashSet<>();
+    @Override public boolean listed(String id, String version, String digest) { return listed.contains(digest); }
     @Override public File phone() { return new File(files(), PhoneRecords.DIR); }
     @Override public File guestRoot() { return new File(files(), "linuxfs"); }
     @Override public File guestHome() { return new File(guestRoot(), "root"); }
