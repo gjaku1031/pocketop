@@ -248,7 +248,8 @@ def stamp(path):
 
 # KDE 가 데스크탑을 켤 때마다 사람과 상관없이 고치는 줄 (F-160) {~/.config 아래의 이름: 그 줄}: 새로 쓴 때, 색 구성의 이름과 지문, 처음 뜰 때 보태는 글꼴과 효과.
 # 사람이 색 구성을 바꾸면 색의 값이 함께 바뀌므로 이 줄을 빼고 봐도 놓치지 않는다
-KDE_LINES = {"gtkrc": rb"# created by KDE Plasma,.*\n", "gtkrc-2.0": rb"# created by KDE Plasma,.*\n", "kdeglobals": rb"ColorScheme(Hash)?=.*\n",
+# 옛 GTK 의 두 파일은 "누가 언제 썼다" 는 주석 두 줄로 시작하고, 그 글은 데스크탑의 언어로 번역된다: 글이 아니라 맨 앞의 주석이라는 자리로 알아본다
+KDE_LINES = {"gtkrc": rb"\A(#.*\n){1,2}", "gtkrc-2.0": rb"\A(#.*\n){1,2}", "kdeglobals": rb"ColorScheme(Hash)?=.*\n",
              "Trolltech.conf": rb"(font|GUIEffects)=.*\n"}
 
 

@@ -131,6 +131,31 @@ class ThemeTest(EngineBase):
         engine("theme-off", check=0)
         self.gone("example.look")
 
+    def test_kde_signs_old_gtk_files_in_the_language_of_the_desktop(self):
+        """gtkrc 의 첫머리는 번역된다 (F-160). apply 는 영어로 쓰고 켜진 데스크탑은 제 언어로 쓴다. 글은 plasma-workspace-data 6.6.7 의 krdb.mo 그대로"""
+        old, new = HOME + "/.config/gtkrc", HOME + "/.config/gtkrc-2.0"
+        body = 'gtk-alternative-button-order = 1\ngtk-font-name="Noto Sans 10"\n'
+        english = "# created by KDE Plasma, Mon Dec 14 13:30:00 2026\n#\n"
+        apply = "\n".join("cat > '%s' <<'X'\n%sX" % (p, english + body) for p in (old, new))
+        engine("install", themed(themes={"light": (apply, None, [old, new])}), check=0)
+        both = ["~/.config/gtkrc", "~/.config/gtkrc-2.0"]
+        for head, text, asked in (("# created by KDE Plasma, Tue Dec 15 09:00:00 2026\n#\n", body, []),
+                                  ("# KDE Plasma, Mon Dec 14 13:36:22 2026이(가) 생성함\n#\n", body, []),
+                                  ("# 由 KDE Plasma 建立，週一 12月 14 13:36:22 2026\n#\n", body, []),
+                                  ("# KDE Plasma द्वारा निर्मितम्, 2026\n# # .\n", body, []),   # 둘째 줄까지 번역된 하나뿐인 언어
+                                  ("# KDE Plasma, Mon Dec 14 13:36:22 2026이(가) 생성함\n#\n", body.replace("10", "12"), both),
+                                  ("# created by KDE Plasma, Tue Dec 15 09:00:00 2026\n#\n", body + 'bg[NORMAL] = "#ffffff"\n', both),
+                                  ("# 내가 적은 줄\n# KDE Plasma, Mon Dec 14 13:36:22 2026이(가) 생성함\n#\n", body, both),
+                                  ("", "# 내가 적은 줄\n", both)):
+            with self.subTest(head=head, text=text):
+                engine("theme-on", "example.look", "light", check=0)
+                for path in (old, new):
+                    write(path, head + text)
+                self.assertEqual(asked, engine("theme-changed", check=0)[1]["result"]["changed"])
+                engine("theme-off", check=0)
+                self.same_files()
+        self.gone("example.look")
+
     def test_what_the_person_changed(self):
         engine("install", themed(), check=0)
         for keep in (False, True):

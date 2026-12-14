@@ -14,6 +14,8 @@ import time
 HOME, RUN, CONFIG = "/root", "/tmp/xdg", "/root/.config"
 ENGINE = "/repo/guest/rootfs/usr/local/lib/deck/ext_engine.py"
 OFFSCREEN = dict(QT_QPA_PLATFORM="offscreen")
+LANGUAGES = {"영어": dict(LANG="C.UTF-8", LANGUAGE="en_US"), "한국어": dict(LANG="ko_KR.UTF-8", LANGUAGE="ko:en")}   # 앱이 넘기는 꼴 (GuestLanguage)
+spoken = "영어"
 DECORATION = "[org.kde.kdecoration2]"
 session = {}
 fail = 0
@@ -40,7 +42,8 @@ def running(name):
 def start():
     """deck-desktop 이 하는 일. 떠 있는 plasmashell 의 환경을 session 에 둔다"""
     log = open("/out/session.log", "a")
-    env = dict(os.environ, HOME=HOME, XDG_RUNTIME_DIR=RUN, DISPLAY=":1", LANG="C.UTF-8", PATH="/tmp/bin:" + os.environ["PATH"], KWIN_COMPOSE="Q", XDG_SESSION_TYPE="wayland")
+    env = dict(os.environ, HOME=HOME, XDG_RUNTIME_DIR=RUN, DISPLAY=":1", PATH="/tmp/bin:" + os.environ["PATH"], KWIN_COMPOSE="Q", XDG_SESSION_TYPE="wayland", **LANGUAGES[spoken])
+    subprocess.run(["kwriteconfig6", "--file", "plasma-localerc", "--group", "Translations", "--key", "LANGUAGE", env["LANGUAGE"]], env=env, check=True)
     subprocess.Popen(["dbus-run-session", "startplasma-wayland"], env=env, stdout=log, stderr=log, start_new_session=True)
     for _ in range(120):
         if running("plasmashell"):
@@ -221,8 +224,10 @@ shot("first")
 engine(True, "theme-off")
 restart()
 eq("해제하고 켜면 KDE 가 기본값 층을 채운다", "org.kde.breezedark.desktop", state().get("kdedefaults/package"))
-for scheme in ("BreezeDark", "BreezeLight"):
+for scheme, spoken in (("BreezeDark", "영어"), ("BreezeLight", "한국어")):   # KDE 가 스스로 쓰는 파일에는 번역된 글이 든다
     choose(scheme)
+    with open(CONFIG + "/gtkrc") as f:
+        eq("KDE 가 %s로 쓴다" % spoken, spoken == "한국어", "생성함" in f.readline())
     before = state()
     for t in themes:
         name = "%s 에서 테마 %s: " % (scheme, t)
