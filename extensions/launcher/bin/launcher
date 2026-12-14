@@ -27,7 +27,7 @@ print(("true" if v else "false") if isinstance(v, bool) else str(v).strip().repl
 }
 default_of() { local s; for s in "${SLOTS[@]}"; do [ "${s%%:*}" = "$1" ] && { echo "${s##*:}"; return; }; done; return 1; }
 
-# 다른 것이 이미 쥔 키인가: 앱의 옛 손질(Alt+1·T·F·,)이나 다른 확장(바탕 터미널의 Alt+T). 같은 키를 둘이 쥐면 나중 것이 빈 키로 굳는다
+# 다른 것이 이미 쥔 키인가: 앱의 옛 손질(Alt+1·T·F·,)이나 다른 확장(터미널의 Alt+T). 같은 키를 둘이 쥐면 나중 것이 빈 키로 굳는다
 taken() {
   case $1 in Alt+1|Alt+T|Alt+F|Alt+,) [ -e "$APPS/deck-toggle-browser.desktop" ] && return 0 ;; esac
   grep -lFx "X-KDE-Shortcuts=$1" "$APPS"/*.desktop 2>/dev/null | grep -qv '/pocketop-launcher-[a-z0-9-]*\.desktop$'
@@ -99,7 +99,7 @@ press() {
       # xdg-mime 은 KDE 의 설정 파일까지 봐야 답이 맞다
       app=$(XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 xdg-mime query default x-scheme-handler/https 2>/dev/null) ;;
     terminal)
-      # 바탕 터미널 확장이 있으면 그것이 터미널이다: 제 창들의 앞뒤를 스스로 바꾼다
+      # 터미널 확장이 있으면 그것이 터미널이다: 제 창들의 앞뒤를 스스로 바꾼다
       if [ -x /opt/pocketop/bin/desktop-terminal ]; then exec /opt/pocketop/bin/desktop-terminal toggle; fi
       app=org.kde.konsole ;;
     files) app=org.kde.dolphin ;;

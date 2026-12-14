@@ -1,6 +1,6 @@
 #!/bin/bash
-# 컨테이너 안 (tools/rootfs/desktop-ext-test.sh window 가 부른다): 터미널을 보통 창으로 쓰기와 바탕에 깔기 (#151). 줄마다 ok 나 FAIL.
-# 앱의 옛 손질(/guest 의 진짜 파일)과 확장(/ext/desktop-terminal)의 두 길을, Alt+T 를 KWin 에 키로 넣어 본다
+# 컨테이너 안 (tools/rootfs/desktop-ext-test.sh window 가 부른다): 앱의 옛 손질의 터미널(보통 창, 바탕에 깔기 #151), 확장의 터미널, 1.0 에서 올리기(#169). 줄마다 ok 나 FAIL.
+# 옛 손질은 /guest 의 진짜 파일, 확장은 /ext, 1.0 은 /old (저장소의 옛 커밋에서). Alt+T 를 KWin 에 키로 넣어 본다
 set -u
 export HOME=/root XDG_RUNTIME_DIR=/tmp/xdg LANG=C.UTF-8 XDG_CURRENT_DESKTOP=KDE XDG_MENU_PREFIX=plasma-
 export WAYLAND_DISPLAY=wayland-5 QT_QPA_PLATFORM=wayland GDK_BACKEND=wayland SHELL=/bin/bash
@@ -93,36 +93,50 @@ stop
 rm -rf /usr/local/bin/deck-toggle /usr/local/lib/deck /usr/share/kwin/scripts/deck-desktop-term $APPS/deck-toggle-*.desktop ~/.config/deck ~/.config/ghostty ~/.config/k* ~/.config/plasma* ~/.config/autostart
 
 # ---------- 3. 확장 ----------
-mode() { mkdir -p ~/.config/pocketop/ext/$T; echo "{\"mode\": \"$1\"}" > ~/.config/pocketop/ext/$T/settings.json; run $T "" env POCKETOP_SETTING=mode POCKETOP_VALUE="$1" $T apply; sleep 2; }
-# 앱처럼: 서비스를 띄우고, 끝나면 1초 뒤 다시
-service() { (while [ ! -e /tmp/session-over ]; do run $T "" $T run; sleep 1; done >> /out/service.log 2>&1 &); }
-e_start() { rm -f /tmp/session-over; up; service; run $T "" $T setup; sleep 3; }
-e_stop() { : > /tmp/session-over; pkill -f "$T run"; pkill -x -f 'sleep 1510000000'; down; until_ 10 gone ghostty; }
+e_start() { up; run $T "" $T setup; sleep 3; }
+e_stop() { down; until_ 10 gone ghostty; }
 rm -rf ~/.config/pocketop ~/.local/state/pocketop; run $T install ./install.sh; e_start; sleep 4
-eq "확장, 처음 값: 저절로 뜨지 않고 바탕화면은 그대로다" " / org.kde.image" "$(wins) / $(wall)"
+eq "확장: 저절로 뜨지 않고 바탕화면은 그대로다" " / org.kde.image" "$(wins) / $(wall)"
 alt_t 0; alt_t 0; until_ 20 has_win $WIN; sleep 4
 eq "Alt+T 를 잇달아 눌러도 보통 창 하나가 열린다" "$WIN:up* / 0 false false false title" "$(wins) / $(shape $WIN)"
 other; alt_t; a=$(wins); alt_t; b=$(wins); alt_t
 eq "뒤에 있으면 앞으로, 앞이면 내리고, 내려가 있으면 올린다" "a.other:up $WIN:up* / a.other:up* $WIN:down / a.other:up $WIN:up*" "$a / $b / $(wins)"
 python3 /deck/press.py 125 49; sleep 3; eq "⌘N: 새 창" "a.other:up $WIN:up $WIN:up*" "$(wins)"
 s=$(shell_of $WIN); ancestry ext-window "$s"; eq "DECK_TERM" 1 "$(env_of "$s")"
-mode desktop; sleep 3
-eq "떠 있는 채 바탕에 깔기로 바꿔도 셸은 살아 있고 바탕 터미널은 아직 없다" "a.other:up $WIN:up $WIN:up* alive" "$(wins) $(alive "$s")"
-close $WIN; until_ 15 has_win $DESK; sleep 3
-eq "닫으면 바탕 터미널이 뜬다. 모양과 바탕색은 전과 같다" "3 true true true bare / org.kde.color #282c34" "$(shape $DESK) / $(wall)"
-alt_t; a=$(wins); alt_t; eq "바탕에 깔기: Alt+T" "a.other:down $DESK:up* / a.other:up* $DESK:up" "$a / $(wins)"
-kill "$(term_pid $DESK)"; until_ 10 no_win $DESK; until_ 15 has_win $DESK; sleep 3; eq "바탕에 깔기: 닫으면 다시 뜬다" 1 "$(wins | grep -c $DESK)"
-s=$(shell_of $DESK); ancestry ext-desk "$s"; mode window; alt_t; a=$(wins); alt_t
-eq "떠 있는 채 보통 창으로 바꿔도 셸은 살아 있고 전처럼 움직인다. 바탕화면은 돌아온다" "a.other:down $DESK:up* / a.other:up* $DESK:up / alive / org.kde.image" "$a / $(wins) / $(alive "$s") / $(wall)"
-kill "$(term_pid $DESK)"; until_ 10 no_win $DESK; sleep 5; a=$(wins)
+close $WIN; sleep 3; a=$(wins)
 # 런처의 Alt+T 가 여는 것: 다른 확장이 내놓은 명령을 부른다
 run launcher "" /opt/pocketop/bin/$T toggle; until_ 20 has_win $WIN; sleep 3; ancestry launcher-window "$(shell_of $WIN)"
-eq "닫으면 다시 뜨지 않고, 부르면 보통 창이 열린다" "a.other:up* / a.other:up $WIN:up*" "$a / $(wins)"
+eq "닫으면 다시 뜨지 않고, 부르면 열린다" "a.other:up* / a.other:up $WIN:up*" "$a / $(wins)"
 e_stop; e_start; sleep 4; eq "데스크탑을 다시 켜도 저절로 뜨지 않는다" "" "$(wins)"
 alt_t 0; until_ 20 has_win $WIN; logout_; close $WIN; login; a=$(wins); close $WIN; login cut_
 eq "로그아웃할 때 떠 있던 터미널을 KDE 가 다시 열지 않는다 (deck-desktop 이 빼지 않으면 연다)" "appId=pocketop-terminal.desktop / $WIN:up* / " "$(grep appId /tmp/state) / $a / $(wins)"
 alt_t 0; until_ 20 has_win $WIN; sleep 3; s=$(shell_of $WIN); t_remove; sleep 2
 eq "확장을 지워도 떠 있는 보통 창은 끄지 않는다" "$WIN:up* alive" "$(wins) $(alive "$s")"
 e_stop
+
+# ---------- 4. 1.0 이 바탕에 깔아 둔 채로 올리기 ----------
+rm -rf ~/.config/pocketop ~/.local/state/pocketop
+old() { # old <때> <명령…>: run 과 같은 환경에서 1.0 의 것을
+  local action=$1; shift; mkdir -p ~/.config/pocketop/ext/$T ~/.local/state/pocketop/ext/$T
+  (cd /old/$T && env POCKETOP_EXT_ID=$T POCKETOP_EXT_DIR=/old/$T POCKETOP_EXT_CONFIG="$HOME/.config/pocketop/ext/$T" \
+    POCKETOP_EXT_STATE="$HOME/.local/state/pocketop/ext/$T" POCKETOP_DESKTOP_UP=$UP POCKETOP_ACTION="$action" PATH="/old/$T/bin:$PATH" "$@"); }
+marked() { grep -lzxF "POCKETOP_RUN=service:$T/window" /proc/[0-9]*/environ 2> /dev/null | wc -l; }
+old_up() { mkdir -p ~/.config/pocketop/ext/$T; echo "{\"mode\": \"$1\"}" > ~/.config/pocketop/ext/$T/settings.json
+  old install ./install.sh; up; (POCKETOP_RUN=service:$T/window old "" $T run >> /out/service.log 2>&1 &); old "" $T setup; }
+update() { run $T update ./install.sh; run $T update ./reload.sh; sleep 3; }
+old_up desktop; until_ 20 has_win $DESK; sleep 3
+eq "1.0: 바탕에 깔려 있다" "3 true true true bare / org.kde.color #282c34" "$(shape $DESK) / $(wall)"
+other; s=$(shell_of $DESK); update
+eq "올려도 창과 셸은 그대로. 보통 창으로 풀리고 바탕화면은 돌아온다" "0 false false false alive / org.kde.image" "$(shape $DESK | cut -d' ' -f1-4) $(alive "$s") / $(wall)"
+kjs 'workspace.activeWindow = workspace.stackingOrder.filter(w => w.resourceClass === "a.other")[0];' > /dev/null; sleep 1
+alt_t; a=$(wins); alt_t; b=$(wins); alt_t
+eq "Alt+T 로 앞으로, 내리기, 올리기" "a.other:up $DESK:up* / a.other:up* $DESK:down / a.other:up $DESK:up* / alive" "$a / $b / $(wins) / $(alive "$s")"
+kill "$(term_pid $DESK)"; until_ 10 no_win $DESK; sleep 5
+eq "닫으면 다시 뜨지 않고, 1.0 의 서비스도 남지 않는다" "a.other:up* 0" "$(wins) $(marked)"
+alt_t 0; until_ 20 has_win $WIN; sleep 3; eq "그 뒤의 Alt+T 는 보통 창" "0 false false false title" "$(shape $WIN)"
+t_remove; pkill -x ghostty; e_stop
+old_up window; sleep 3; a=$(marked); update
+eq "1.0 을 보통 창으로 쓰던 때: 기다리기만 하던 서비스를 끝낸다" "yes 0" "$([ "$a" -gt 0 ] && echo yes) $(marked)"
+t_remove; e_stop
 
 echo "끝까지 돌았음"

@@ -1,7 +1,7 @@
 #!/bin/bash
-# 바탕 터미널과 런처 확장 시험 (#145): extensions/desktop-terminal·launcher 를 컨테이너의 진짜 Plasma·KWin·ghostty 에 깔고 지운다
+# 터미널과 런처 확장 시험 (#145): extensions/desktop-terminal·launcher 를 컨테이너의 진짜 Plasma·KWin·ghostty 에 깔고 지운다
 # (plasma-container/desktop-ext.sh, 화면 없는 KWin). 엔진이 하는 일(사본, 허락, 기록)은 ext-engine-test.sh 가 본다.
-# window 를 주면 터미널의 두 가지(보통 창, 바탕에 깔기)를 앱의 옛 손질과 확장에서 본다 (#151, plasma-container/term-window.sh).
+# window 를 주면 터미널의 창을 앱의 옛 손질과 확장에서 보고, 바탕에 깔 수 있던 1.0 에서 올려 본다 (#151·#169, plasma-container/term-window.sh).
 # menu-key 를 주면 맥 스타일 스타터가 ⌘ 만 눌러 시작 메뉴가 열리는 것을 끄고 되돌리는지 본다 (plasma-container/menu-key.sh).
 # desk 를 주면 바탕에 놓은 Pocketop 위젯이 가려졌는지를 앱에 알리는지 본다 (#160, plasma-container/desk.sh).
 # usage: tools/rootfs/desktop-ext-test.sh [window|menu-key|desk]   로그는 끝에 알리는 폴더에. 처음에는 이미지를 만드느라 몇 분 걸린다
@@ -18,7 +18,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends ghostty libglib
 image=deck-desktop-ext-test:$(sha256sum <<< "$more" | cut -c1-12)
 docker image inspect "$image" > /dev/null 2>&1 || docker build -q -t "$image" - <<< "$more" > /dev/null || { echo "FAIL docker 이미지 만들기"; exit 1; }
 out=$(mktemp -d "${TMPDIR:-/tmp}/deck-desktop-ext-test.XXXXXX")
-timeout 900 docker run --rm --cap-add SYS_NICE -v "$root/extensions:/ext:ro" -v "$root/guest:/guest:ro" -v "$here:/deck:ro" -v "$out:/out" "$image" bash /deck/$script.sh > "$out/all.log" 2>&1
+mkdir "$out/old"
+git -C "$root" archive b1f368a7 extensions/desktop-terminal | tar -x -C "$out/old" --strip-components=1 || { echo "FAIL 1.0 의 묶음을 꺼내지 못함"; exit 1; }
+timeout 900 docker run --rm --cap-add SYS_NICE -v "$root/extensions:/ext:ro" -v "$root/guest:/guest:ro" -v "$here:/deck:ro" -v "$out/old:/old:ro" -v "$out:/out" "$image" bash /deck/$script.sh > "$out/all.log" 2>&1
 grep -A2 -E '^(ok|FAIL) |^\(' "$out/all.log" | grep -E '^(ok|FAIL) |^\(|^  (기대|실제)'
 echo "로그: $out"
 grep -q '^끝까지 돌았음$' "$out/all.log" || { echo "FAIL 시험이 중간에 멈춤"; exit 1; }

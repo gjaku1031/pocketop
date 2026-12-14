@@ -15,6 +15,8 @@ if [ -e "$main" ]; then
   id=$(kwin /Scripting org.kde.kwin.Scripting.loadScript "$main" $name)
   kwin "/Scripting/Script$id" org.kde.kwin.Script.run > /dev/null
 fi
+# 1.0 이 남긴 것: setup 은 올린 뒤에 다시 돌지 않는다
+[ "$POCKETOP_ACTION" != update ] || [ "${POCKETOP_ROLLBACK:-}" = 1 ] || bin/desktop-terminal updated
 # 앱 목록은 세션의 환경으로 만들어야 KDE 의 메뉴를 찾는다 (앱이 남긴 파일). 단축키도 이때 등록되고 풀린다
 session=${XDG_RUNTIME_DIR:-/run/deck}/deck-session-env
 bash -c '[ -r "$1" ] && . "$1"; exec kbuildsycoca6' sh "$session" > /dev/null 2>&1

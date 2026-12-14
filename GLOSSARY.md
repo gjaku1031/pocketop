@@ -41,7 +41,7 @@
 - **게스트 파일** (`GuestFiles`): 앱이 APK 의 것으로 맞추는 게스트 안의 파일.
 - **게스트 판** (`guest-rev`): 패키지나 설정이 바뀌는 갱신의 번호.
 - **데스크탑 팩**: DroidDeck 이 배포하는 KDE 묶음.
-- **바탕 터미널 / 보통 창**: 데스크탑의 ghostty 를 쓰는 두 방식. 바탕 터미널은 다른 창들 뒤에 늘 깔려 있고(창 이름 `deck.desktop-term`), 보통 창은 다른 앱처럼 열고 닫는다(`pocketop.ghostty`). 확장 `desktop-terminal` 의 설정이, 예전 데스크탑에서는 끔 파일 `~/.config/deck/desktop-term-off` 이 고른다.
+- **바탕 터미널 / 보통 창**: 예전 데스크탑(손질)의 ghostty 를 쓰는 두 방식. 바탕 터미널은 다른 창들 뒤에 늘 깔려 있고(창 이름 `deck.desktop-term`), 보통 창은 다른 앱처럼 열고 닫는다(`pocketop.ghostty`). 끔 파일 `~/.config/deck/desktop-term-off` 이 고른다. 확장 "터미널"(id `desktop-terminal`)은 보통 창만 연다 (#169).
 - **손질** (`deck-desktop-tweaks`): 예전 앱이 데스크탑에 더하던 모양과 단축키 (맥 배치, 상단바, ghostty, 바탕 터미널, 앱 토글). 새로 깐 데스크탑에는 없고 확장으로 나간다.
 - **Pocketop 백업** (`.deckbak`): 설정, 앱 파일, 우분투를 담아 암호화한 파일.
 

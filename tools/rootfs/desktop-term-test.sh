@@ -1,11 +1,11 @@
 #!/bin/bash
-# 바탕 터미널 시험 (#422): 진짜 KWin·ghostty 없이.
+# 터미널 시험: 앱의 옛 손질의 바탕 터미널(#422)과 확장 desktop-terminal. 진짜 KWin·ghostty 없이.
 #  1. 지킴이(guest/rootfs/usr/local/lib/deck/deck-desktop-term)를 가짜 ghostty 로: 띄우는 인자, 끝나면 다시 띄움, 1분 안에 3번이면 멈춤,
 #     끔 파일, 하나만 돎, 이미 떠 있는 바탕 터미널을 기다림.
 #  2. 'rules' 가 쓰는 KWin 창 규칙을 가짜 kwriteconfig6·kreadconfig6 으로: 값, 있던 규칙 목록에 한 번만 더함.
 #  3. KWin 스크립트(guest/rootfs/usr/share/kwin/scripts/deck-desktop-term)를 가짜 workspace 로 node 에서: 내리기·되돌리기·보이기, 처음 포커스.
-#  5. 확장 desktop-terminal 의 KWin 스크립트 (#145): 같은 내리기·되돌리기, 창 모양을 스크립트가 정하고 지킨다.
-#  6. 확장의 bin/desktop-terminal (pocketop #151): 보통 창과 바탕에 깔기, 바꿀 때, 지울 때 (가짜 ghostty·gdbus·qdbus6).
+#  5. 확장 desktop-terminal 의 KWin 스크립트 (#145): 앞으로, 내리기. 1.0 이 바탕에 깐 창을 보통 창으로 푼다 (#169).
+#  6. 확장의 bin/desktop-terminal (pocketop #151): 열기, 설정, 1.0 이 남긴 것, 지울 때 (가짜 ghostty·gdbus·qdbus6).
 #  4. 이어진 이름이 서로 맞는지: class, 단축키 이름(deck-toggle), 플러그인 id(deck-desktop-tweaks).
 # 진짜 데스크탑에서의 확인은 docs/DEBUGGING.md "바탕 터미널".
 # usage: tools/rootfs/desktop-term-test.sh
@@ -212,41 +212,32 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + "확장: " 
 const sig = () => { const fns = []; return { connect: (f) => fns.push(f), emit: (...a) => fns.forEach((f) => f(...a)) }; };
 const ws = { stackingOrder: [], activeWindow: null, windowAdded: sig(), windowRemoved: sig() };
 const keys = {};
-const win = (cls) => ({ resourceClass: cls, normalWindow: true, minimized: false, minimizable: true, maximizeMode: 0, keepBelow: false,
-  minimizedChanged: sig(), keepBelowChanged: sig(), maximizedChanged: sig(), setMaximize(v, h) { this.maximizeMode = v && h ? 3 : 0; } });
+const win = (cls) => ({ resourceClass: cls, normalWindow: true, minimized: false, maximizeMode: 0, keepBelow: false, setMaximize(v, h) { this.maximizeMode = v && h ? 3 : 0; } });
 const add = (w) => { ws.stackingOrder.push(w); ws.windowAdded.emit(w); return w; };
-const placed = (w) => w.maximizeMode === 3 && w.noBorder && w.keepBelow && w.skipTaskbar && w.skipPager && w.skipSwitcher && !w.minimized;
-const first = win("deck.desktop-term");
-ws.stackingOrder.push(first);
+const old = Object.assign(win("deck.desktop-term"), { maximizeMode: 3, noBorder: true, keepBelow: true, skipTaskbar: true, skipPager: true, skipSwitcher: true });
+const other = win("chrome");
+ws.stackingOrder.push(old, other);
 vm.runInNewContext(fs.readFileSync(process.argv[2], "utf8"), { workspace: ws, registerShortcut: (n, text, key, f) => { keys[n] = { key, f }; } });
+const press = keys.DeckDesktopTerm.f;
 check(Object.keys(keys).join() === "DeckDesktopTerm" && keys.DeckDesktopTerm.key === "", "단축키 하나, 키 없음 (키는 실행 항목이 쥔다)");
-check(placed(first) && ws.activeWindow === null, "스크립트를 읽기 전에 떠 있던 터미널도 바탕에 붙이고, 키보드는 뺏지 않는다");
-first.minimized = true; first.minimizedChanged.emit();
-first.maximizeMode = 0; first.maximizedChanged.emit();
-first.keepBelow = false; first.keepBelowChanged.emit();
-check(placed(first), "내리거나 크기를 바꾸거나 위로 올려도 제자리로");
-const other = add(win("chrome"));
-check(other.maximizeMode === 0 && !other.keepBelow && !other.noBorder, "다른 창은 건드리지 않는다");
+check(old.maximizeMode === 0 && !old.noBorder && !old.keepBelow && !old.skipTaskbar && !old.skipPager && !old.skipSwitcher && ws.activeWindow === null,
+  "1.0 이 바탕에 깐 창을 보통 창으로 풀고, 키보드는 뺏지 않는다");
+check(!("noBorder" in other), "다른 창은 건드리지 않는다");
 ws.activeWindow = other;
-keys.DeckDesktopTerm.f();
-check(other.minimized && ws.activeWindow === first, "부르면 다른 창을 내리고 터미널에 키보드");
-keys.DeckDesktopTerm.f();
-check(!other.minimized && ws.activeWindow === other, "한 번 더: 되돌린다");
-// 보통 창 (pocketop #151)
-const bare = (w) => w.maximizeMode === 0 && !w.noBorder && !w.keepBelow && !w.skipTaskbar && !w.skipSwitcher;
+press();
+check(ws.activeWindow === old && !other.minimized, "그 창도 부르면 앞으로 온다. 다른 창은 내리지 않는다");
+press();
+check(old.minimized && !other.minimized, "앞에 있으면 내린다");
+ws.stackingOrder = [other]; ws.activeWindow = other;
+press();
+check(ws.activeWindow === other && !other.minimized, "터미널이 없으면 아무것도 하지 않는다");
 const w1 = add(win("pocketop.ghostty")), w2 = add(win("com.mitchellh.ghostty"));
-check(bare(w1) && bare(w2), "보통 창은 모양을 건드리지 않는다");
-ws.activeWindow = other;
-keys.DeckDesktopTerm.f();
-check(ws.activeWindow === first && w1.minimized, "바탕 터미널이 떠 있으면 그것을 보인다");
-keys.DeckDesktopTerm.f();
-ws.stackingOrder = ws.stackingOrder.filter((w) => w !== first); ws.windowRemoved.emit(first);
-ws.activeWindow = other;
-keys.DeckDesktopTerm.f();
-check(ws.activeWindow === w2 && !w1.minimized && !other.minimized, "바탕 터미널이 없으면: 뒤에 있는 보통 창을 앞으로, 다른 창은 그대로");
-keys.DeckDesktopTerm.f();
-check(w1.minimized && w2.minimized && !other.minimized, "앞에 있으면 내린다");
-keys.DeckDesktopTerm.f();
+check(w1.maximizeMode === 0 && !("noBorder" in w1), "새로 뜬 창의 모양을 건드리지 않는다");
+press();
+check(ws.activeWindow === w2 && !w1.minimized && !other.minimized, "뒤에 있는 창을 앞으로");
+press();
+check(w1.minimized && w2.minimized && !other.minimized, "앞에 있으면 모두 내린다");
+press();
 check(!w1.minimized && !w2.minimized && ws.activeWindow === w2, "내려가 있으면 올린다");
 process.exit(bad);
 EOF
@@ -256,13 +247,12 @@ EXT=$ROOT/extensions/desktop-terminal
 reset
 mkdir -p "$T/home" "$T/conf" "$T/state" "$T/xrun"
 printf '#!/bin/bash\n[ -e "%s/menu" ] && case "$*" in *krunner1.Match*) echo "0_{1}" | sed "s/.*/\x27&\x27/" ;; *getWindowInfo*) echo "\x27resourceClass\x27: <\x27com.mitchellh.ghostty\x27>" ;; esac\nexit 0\n' "$T" > "$T/bin/gdbus"
-printf '#!/bin/bash\necho "$*" >> "%s/qdbus.log"\n' "$T" > "$T/bin/qdbus6"
+printf '#!/bin/bash\necho "$*" >> "%s/qdbus.log"\ncase "$*" in *"desktops().length"*) echo true ;; esac\n' "$T" > "$T/bin/qdbus6"
 printf '#!/bin/bash\nexec %s -u %s "$@"\n' "$(command -v pgrep)" "$(id -u)" > "$T/bin/pgrep"   # 이 기계의 컨테이너에서 도는 진짜 터미널을 세지 않게
 chmod +x "$T/bin/gdbus" "$T/bin/qdbus6" "$T/bin/pgrep"
 : > "$T/xrun/deck-session-env"
 ext() { env PATH="$T/bin:$PATH" HOME="$T/home" XDG_RUNTIME_DIR="$T/xrun" DBUS_SESSION_BUS_ADDRESS=x POCKETOP_EXT_DIR="$EXT" POCKETOP_EXT_CONFIG="$T/conf" \
   POCKETOP_EXT_STATE="$T/state" POCKETOP_DESKTOP_UP=1 "$EXT/bin/desktop-terminal" "$@"; }
-mode() { echo "{\"mode\": \"$1\"}" > "$T/conf/settings.json"; }
 shown() { grep -c "invokeShortcut DeckDesktopTerm default" "$T/qdbus.log" 2>/dev/null; }
 opens() { grep -c -- "--class=$1 " "$T/ghostty.log" 2>/dev/null || [ -e "$T/ghostty.log" ] || echo 0; }
 # 가짜 ghostty 는 sleep 이 되어 이름을 잃는다: 이 시험에서는 이름을 지닌 채 산다
@@ -274,26 +264,31 @@ trap 'kill \$!; exit' TERM
 trap 'echo usr2 >> "$T/usr2.log"' USR2
 while :; do sleep 30 & wait \$!; done
 G
-(ext run > "$T/run.out" 2>&1 &) ; sleep 2
-check '[ "$(launches)" = 0 ]' "확장: 처음 값은 보통 창이고, 데스크탑이 떠도 저절로 뜨지 않는다"
+ext setup > /dev/null 2>&1
+check '[ "$(launches)" = 0 ]' "확장: 데스크탑이 떠도 저절로 뜨지 않는다"
 ext toggle; ext toggle
 check 'wait_for "[ \$(opens pocketop.ghostty) = 1 ]" 5 && sleep 1 && [ "$(launches)" = 1 ]' "확장: 부르면 보통 창을 열고, 잇달아 눌러도 하나다"
 check 'grep -q -- "--keybind=super+n=new_window" "$T/ghostty.log" && ! grep -qE -- "--maximize|--window-decoration|=ignore" "$T/ghostty.log"' "확장: 보통 창의 인자 (새 창을 여는 키, 테두리와 크기는 그대로)"
 rm -f "$T/qdbus.log"; ext toggle
 check '[ "$(shown)" = 1 ] && [ "$(launches)" = 1 ]' "확장: 떠 있으면 KWin 스크립트가 앞뒤를 바꾼다"
 first=$(tail -1 "$T/ghostty.pids")
-mode desktop; POCKETOP_SETTING=mode POCKETOP_VALUE=desktop ext apply; sleep 3
-check 'kill -0 "$first" && [ "$(opens deck.desktop-term)" = 0 ]' "확장: 바탕에 깔기로 바꿔도 떠 있는 보통 창을 끄지 않고, 닫을 때까지 기다린다"
-check 'grep -q usr2 "$T/usr2.log"' "확장: 떠 있는 보통 창도 설정을 다시 읽는다"
-kill_last
-check 'wait_for "[ \$(opens deck.desktop-term) = 1 ]" 8' "확장: 닫으면 서비스가 바탕 터미널을 띄운다"
-check 'grep -- "--class=deck.desktop-term " "$T/ghostty.log" | grep -q -- "--window-decoration=none --maximize=true --keybind=super+n=ignore --keybind=ctrl+shift+n=ignore"' "확장: 바탕 터미널의 인자는 전과 같다"
-first=$(tail -1 "$T/ghostty.pids")
-mode window; POCKETOP_SETTING=mode POCKETOP_VALUE=window ext apply; rm -f "$T/qdbus.log"; ext toggle
-check 'kill -0 "$first" && [ "$(shown)" = 1 ] && [ "$(launches)" = 2 ]' "확장: 보통 창으로 바꿔도 떠 있는 바탕 터미널을 끄지 않고, 닫을 때까지 그것을 보인다"
+echo '{"mode": "desktop", "font-size": 15}' > "$T/conf/settings.json"   # 1.0 의 설정값이 남아 있어도
+POCKETOP_SETTING=font-size POCKETOP_VALUE=15 ext apply; sleep 1
+check 'grep -q usr2 "$T/usr2.log" && grep -qx "font-size = 15" "$T/state/ghostty.conf" && kill -0 "$first"' "확장: 떠 있는 창이 설정을 다시 읽는다"
 kill_last; sleep 2
-timeout 3 bash -c "$(declare -f ext); T=$T EXT=$EXT; ext run" ; pkill -x -f "sleep 1510000000"   # 앱이 서비스를 다시 띄운 것
-check '[ "$(launches)" = 2 ]' "확장: 닫으면 다시 뜨지 않는다"
+check '[ "$(launches)" = 1 ]' "확장: 닫으면 다시 뜨지 않는다"
+ext toggle
+check 'wait_for "[ \$(opens pocketop.ghostty) = 2 ]" 5 && [ "$(opens deck.desktop-term)" = 0 ]' "확장: 다시 부르면 보통 창이 열린다"
+kill_last; sleep 1
+# 1.0 에서 올린 뒤. 앱은 1.0 의 서비스를 끄지 않고 놓아 준다 (Services.LET_GO)
+old_service() { env POCKETOP_RUN=service:desktop-terminal/window "$@" & old=$!; sleep 0.5; }
+old_service sleep 30
+ext updated; wait "$old" 2> /dev/null; rc=$?
+check '[ $rc = 143 ]' "확장: 올린 뒤, 1.0 의 서비스가 창 없이 기다리기만 했으면 끝낸다"
+old_service bash -c 'sleep 30; :' old --class=deck.desktop-term --x
+rm -f "$T/qdbus.log"; ext updated; ext toggle; sleep 1
+check 'kill -0 "$old" && [ "$(shown)" = 1 ] && [ "$(launches)" = 2 ]' "확장: 바탕에 깐 창이 떠 있으면 끄지 않고, 부르면 새로 열지 않고 그것을 보인다"
+pkill -P "$old"; wait "$old" 2> /dev/null
 touch "$T/menu"; rm -f "$T/qdbus.log"; ext toggle; sleep 1
 check '[ "$(shown)" = 1 ] && [ "$(launches)" = 2 ]' "확장: 시작 메뉴에서 연 ghostty 가 있으면 그것의 앞뒤를 바꾼다"
 rm "$T/menu"

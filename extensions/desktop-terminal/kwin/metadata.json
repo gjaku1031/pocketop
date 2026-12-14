@@ -2,14 +2,14 @@
     "KPackageStructure": "KWin/Script",
     "KPlugin": {
         "Authors": [{ "Name": "Pocketop maintainers" }],
-        "Description": "Keeps the Pocketop desktop terminal behind the other windows and brings it forward on request",
-        "Description[ko]": "Pocketop 바탕 터미널을 다른 창의 뒤에 두고, 부르면 앞에 보인다",
+        "Description": "Brings the Pocketop terminal to the front or minimizes it on request",
+        "Description[ko]": "부르면 Pocketop 터미널을 앞으로 가져오거나 내린다",
         "EnabledByDefault": true,
         "Id": "pocketop-desktop-terminal",
         "License": "GPL-3.0-only",
-        "Name": "Pocketop desktop terminal",
-        "Name[ko]": "Pocketop 바탕 터미널",
-        "Version": "1"
+        "Name": "Pocketop terminal",
+        "Name[ko]": "Pocketop 터미널",
+        "Version": "2"
     },
     "X-Plasma-API": "javascript",
     "X-Plasma-MainScript": "code/main.js"

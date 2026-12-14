@@ -443,6 +443,26 @@ class ServicesTest {
         assertEquals(List.of("start service:aa/run"), phone.take());
     }
 
+    /** desktop-terminal 1.0 → 1.1 (#169): 바탕에 깔던 서비스가 없어진다. 그 안의 셸은 사람의 것이다 */
+    @Test void 터미널을_올려도_1_0_이_바탕에_깐_창과_셸을_끄지_않고_닫으면_다시_띄우지_않는다() throws Exception {
+        String window = "service:desktop-terminal/window";
+        installed("desktop-terminal", List.of("window desktop", "other base"), List.of());
+        phone.desktopUp = true;
+        services.on();
+        phone.child(window);
+        phone.take();
+        Runnable up = services.hold(List.of("desktop-terminal"));
+        assertEquals(List.of("TERM service:desktop-terminal/other"), phone.take(), "그 확장의 다른 것은 내린다");
+        Files.delete(port.guestHome().toPath().resolve(".local/state/pocketop/engine/records/desktop-terminal.json"));
+        installed("desktop-terminal", List.of(), List.of());
+        up.run();
+        phone.exit(window, 0);
+        phone.pass(120_000);
+        assertEquals(List.of(), phone.take(), "셸도 그대로, 다시 띄우지 않는다");
+        services.holdAll().run();
+        assertEquals(List.of("TERM " + window + " 자식"), phone.take(), "모두 내릴 때는 내린다");
+    }
+
     @Test void 기다리던_다시_띄우기가_내린_것을_되살리지_않는다() {
         installed("aa", List.of("run base"), List.of());
         services.on();
