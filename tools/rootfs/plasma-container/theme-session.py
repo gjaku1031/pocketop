@@ -99,7 +99,9 @@ def own_frame():
 def frame():
     """떠 있는 KWin 이 그리는 창틀. 파일이 맞아도 이것이 이름 없는 그림 창틀이면 제목줄이 없다 (F-160)"""
     r = subprocess.run(["qdbus6", "org.kde.KWin", "/KWin", "org.kde.KWin.supportInformation"], env=session, stdout=subprocess.PIPE, text=True)
-    return " ".join(x.split(": ", 1)[1] for x in r.stdout.split("\n") if x.startswith(("Plugin: ", "Theme: ")))
+    plugin, theme = (next((x.split(": ", 1)[1] for x in r.stdout.split("\n") if x.startswith(k)), "") for k in ("Plugin: ", "Theme: "))
+    # KDE 의 창틀에는 이름이 뜻이 없다: 켜진 뒤에는 비어 있고 설정을 다시 읽으면 Breeze 다
+    return plugin + (" " + theme if theme.startswith("__aurorae__") else "")
 
 
 def state():
@@ -226,7 +228,7 @@ shot("first")
 engine(True, "theme-off")
 restart()
 eq("해제하고 켜면 KDE 가 기본값 층을 채운다", "org.kde.breezedark.desktop", state().get("kdedefaults/package"))
-eq("해제하고 켜면 창틀은 고른 적 없는 KDE 의 것", ([], "org.kde.breeze"), (own_frame(), frame().split(" ")[0]))
+eq("해제하고 켜면 창틀은 고른 적 없는 KDE 의 것", ([], "org.kde.breeze"), (own_frame(), frame()))
 write_frame()   # 앞에서 남긴 것이 있으면 아래의 "입히기 전" 이 되어 흠을 가린다
 for scheme, spoken in (("BreezeDark", "영어"), ("BreezeLight", "한국어")):   # KDE 가 스스로 쓰는 파일에는 번역된 글이 든다
     choose(scheme)
