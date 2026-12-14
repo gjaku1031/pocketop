@@ -90,6 +90,33 @@ public final class Market {
         public final AppFeatures.Feature feature;
         /** 깔린 것의 출처 ({@link Origin#text}). 폰이 모르면 빈 글 ({@link #origin}), 깔려 있지 않으면 null */
         final String origin;
+        /** 함께 올릴, 이것이 쓰는 부품 (#189). 부품에는 줄이 없어 이 줄의 업데이트가 부품의 업데이트다 */
+        final List<ExtensionEntry> along;
+
+        /** i 의 업데이트가 부품도 올린다 */
+        private Item(Item i, List<ExtensionEntry> along) {
+            id = i.id;
+            name = i.name;
+            summary = i.summary;
+            author = i.author;
+            official = i.official;
+            icon = i.icon;
+            installed = i.installed;
+            mark = i.mark == Mark.INSTALLED ? Mark.UPDATE : i.mark;
+            why = i.why;
+            acts = i.acts.contains(Act.UPDATE) ? i.acts : Stream.concat(Stream.of(Act.UPDATE), i.acts.stream()).collect(Collectors.toList());
+            recommended = i.recommended;
+            entry = i.entry;
+            manifest = i.manifest;
+            conflicts = i.conflicts;
+            kept = i.kept;
+            feature = i.feature;
+            origin = i.origin;
+            this.along = along;
+        }
+
+        /** 이 확장 자신이 올라간다. 아니면 '업데이트' 는 부품의 것뿐이다 */
+        boolean rises() { return acts.contains(Act.UPDATE) && manifest != null && !manifest.version().equals(installed); }
 
         /** 깔린 것이나, 깔려 있다가 우분투와 함께 없어진 것 */
         private Item(String id, Read shown, String origin, String installed, Mark mark, String why, List<Act> acts, ExtensionEntry entry, boolean kept) {
@@ -114,6 +141,7 @@ public final class Market {
             this.conflicts = List.copyOf(conflicts);
             this.kept = kept;
             this.feature = null;
+            this.along = List.of();
         }
 
         /**
@@ -141,6 +169,7 @@ public final class Market {
             kept = false;
             feature = f;
             origin = null;
+            along = List.of();
         }
 
         /** 상세에 보일 판: 깔거나 올리면 될 판이고, 깔린 것뿐이면 그 판 */
@@ -158,9 +187,10 @@ public final class Market {
      * @param groups  제작자가 밝힌 권한과 명령. 확인창의 줄과 같은 것이다 ({@link Consent})
      * @param whole   이것을 품는 확장 (공식 칸의 것). 없으면 null
      * @param parts   이것에 들어 있는 확장 (공식 칸의 것). 칸의 줄로는 보이지 않는다 ({@link #rows})
+     * @param components 이것이 쓰는 부품의 상세 (#189). 제 줄이 없어 판과 설명과 권한을 여기에 보인다
      * @param choices 깔 때 고른 채로 보일, 권하는 의존. 이미 깔린 것, 목록에 없는 것, 이 폰에 안 맞거나 깔린 것과 충돌하는 것은 빠진다: 고른 채로 두면 그것 때문에 이 확장까지 거절된다
      */
-    public record Detail(Item item, String warning, List<String> facts, String description, List<DeckRequest.Group> groups, List<Choice> choices, Item whole, List<Item> parts) { }
+    public record Detail(Item item, String warning, List<String> facts, String description, List<DeckRequest.Group> groups, List<Choice> choices, Item whole, List<Item> parts, List<Detail> components) { }
 
     /** manifest 하나를 읽은 것. why 는 이 폰에 안 맞는 까닭이고 맞으면 null */
     private record Read(Manifest manifest, String name, String why) { }
@@ -182,6 +212,10 @@ public final class Market {
     private final Map<Tab, List<Item>> items;
     /** 다른 확장에 들어 있는 공식 확장 → 그것을 품는 확장 (#181) */
     private final Map<String, String> wholes = new HashMap<>();
+    /** 공식 목록이 부품이라고 적은 것 (#189) */
+    private final Set<String> components = new HashSet<>();
+    /** 그 칸에 줄로 보이지 않을 부품 */
+    private final Map<Tab, Set<String>> hidden = new HashMap<>();
 
     /**
      * 파일과 기기를 읽으므로 뒷 스레드에서.
@@ -206,20 +240,115 @@ public final class Market {
         });
         for (PhoneRecords.Entry e : lost) this.lost.put(e.id(), e);
         for (Records.Entry r : records.values()) placed.put(r.id(), placed(r));
+        for (ExtensionEntry e : view.official()) if (e.component) components.add(e.id);
         for (ExtensionEntry e : view.official()) if (e.partOf != null && holds(e)) wholes.put(e.id, e.partOf);
         List<Item> carried = Stream.of(AppFeatures.Feature.values()).filter(AppFeatures.Feature::carried).map(f -> new Item(f, port.carried(f) ? device.appVersion() : null, users(f))).collect(Collectors.toList());
         // 앱에 실려 나오는 것이 공식 칸의 맨 앞이다. 공식 목록에 같은 id 가 있으면 숨긴다: 그것을 까는 길은 앱의 스위치 하나다
-        items = Map.of(Tab.OFFICIAL, Stream.concat(carried.stream(), listed(view.official()).stream().filter(i -> AppFeatures.Feature.carried(i.id) == null)).collect(Collectors.toList()),
+        Map<Tab, List<Item>> items = Map.of(Tab.OFFICIAL, Stream.concat(carried.stream(), listed(view.official()).stream().filter(i -> AppFeatures.Feature.carried(i.id) == null)).collect(Collectors.toList()),
                 Tab.COMMUNITY, listed(view.community()),
                 Tab.INSTALLED, Stream.of(carried.stream().filter(i -> i.installed != null), records.values().stream().map(r -> installed(r, entry(r.id(), r.origin()))),
                         this.lost.values().stream().filter(e -> !records.containsKey(e.id())).map(e -> gone(e, entry(e.id(), e.origin())))).flatMap(s -> s).collect(Collectors.toList()));
+        Map<String, List<ExtensionEntry>> along = hide(items);
+        this.items = items.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, t -> t.getValue().stream()
+                .map(i -> i.installed != null && along.containsKey(i.id) ? new Item(i, along.get(i.id)) : i).collect(Collectors.toList())));
     }
+
+    // ================= 부품 (#189) =================
+    /** 확장 → 그것이 꼭 있어야 하는 것 */
+    private static Map<String, Set<String>> needs(Stream<Map.Entry<String, List<Depend>>> all) {
+        Map<String, Set<String>> out = new HashMap<>();
+        all.forEach(e -> out.put(e.getKey(), e.getValue().stream().filter(d -> !d.optional()).map(Depend::id).collect(Collectors.toSet())));
+        return out;
+    }
+
+    /** 부품 c 를 쓰는, 부품이 아닌 확장. 부품의 부품이면 그 위까지 따라간다 */
+    private Set<String> users(String c, Map<String, Set<String>> needs) {
+        Set<String> out = new HashSet<>(), seen = new HashSet<>(Set.of(c));
+        List<String> left = new ArrayList<>(List.of(c));
+        while (!left.isEmpty()) {
+            String at = left.remove(0);
+            needs.forEach((user, all) -> {
+                if (!all.contains(at)) return;
+                if (!components.contains(user)) out.add(user);
+                else if (seen.add(user)) left.add(user);
+            });
+        }
+        return out;
+    }
+
+    /**
+     * 줄로 보이지 않을 부품을 정하고, 그 부품의 새 판을 쓰는 확장에 얹는다. 확장 → 함께 올릴 부품.
+     * 숨기는 것은 쓰는 확장의 줄이 대신할 수 있을 때뿐이다: 쓰는 것이 없거나, 고장 났거나, 공식인지 모르는 부품은 '설치됨' 에 제 줄로 있다.
+     */
+    private Map<String, List<ExtensionEntry>> hide(Map<Tab, List<Item>> items) {
+        Map<String, Set<String>> listed = needs(items.get(Tab.OFFICIAL).stream().filter(i -> i.manifest != null).map(i -> Map.entry(i.id, Depend.of(i.manifest)))),
+                placed = needs(records.values().stream().map(r -> Map.entry(r.id(), r.depends())));
+        hidden.put(Tab.OFFICIAL, components.stream().filter(c -> !users(c, listed).isEmpty()).collect(Collectors.toSet()));
+        Map<String, Item> have = new HashMap<>();
+        for (Item i : items.get(Tab.INSTALLED)) have.put(i.id, i);
+        Set<String> gone = new HashSet<>();
+        Map<String, List<ExtensionEntry>> along = new HashMap<>();
+        for (String c : components) {
+            Item part = have.get(c);
+            if (part == null || !part.official) continue;
+            List<Item> users = users(c, placed).stream().map(have::get).filter(java.util.Objects::nonNull).collect(Collectors.toList());
+            boolean hides = switch (part.mark) {
+                case INSTALLED -> !users.isEmpty();
+                case RESTING -> users.stream().anyMatch(u -> u.mark == Mark.RESTING);   // 부품만 쉬면 까닭을 볼 곳이 있어야 한다
+                case UPDATE -> {
+                    if (users.isEmpty()) yield false;
+                    if (!taken(part, have)) yield true;   // 누르면 거절될 업데이트다
+                    List<Item> carry = users.stream().filter(u -> u.mark == Mark.INSTALLED || u.mark == Mark.UPDATE).collect(Collectors.toList());
+                    for (Item u : carry) along.computeIfAbsent(u.id, k -> new ArrayList<>()).add(part.entry);
+                    yield !carry.isEmpty();
+                }
+                default -> false;
+            };
+            if (hides) gone.add(c);
+        }
+        hidden.put(Tab.INSTALLED, gone);
+        return along;
+    }
+
+    /** 부품의 새 판이 그것에 기대는 깔린 확장 모두의 범위에 드나. 함께 올라갈 확장은 새 판의 범위로 본다 */
+    private boolean taken(Item part, Map<String, Item> have) {
+        for (Records.Entry r : records.values()) {
+            Item i = have.get(r.id());
+            List<Depend> needs = i != null && i.rises() ? Depend.of(i.manifest) : r.depends();
+            for (Depend d : needs) if (!d.optional() && d.id().equals(part.id) && !Versions.satisfies(part.entry.version.toString(), d.range())) return false;
+        }
+        return true;
+    }
+
+    /** 이것이 쓰는 부품. 부품의 부품도 든다 */
+    private List<Detail> components(Item i) {
+        List<Detail> out = new ArrayList<>();
+        if (i.manifest != null && !components.contains(i.id)) components(i.manifest, new HashSet<>(), out);
+        return out;
+    }
+
+    private void components(Manifest m, Set<String> seen, List<Detail> out) {
+        for (Depend d : Depend.of(m)) {
+            Item c = d.optional() || !components.contains(d.id()) || !seen.add(d.id()) ? null : find(Tab.OFFICIAL, d.id());
+            if (c == null) continue;
+            out.add(detail(c));
+            if (c.manifest != null) components(c.manifest, seen, out);
+        }
+    }
+
+    /** 부품인가. 목록을 글로 보일 때 쓴다 */
+    boolean component(Item i) { return i.entry != null && i.entry.component; }
 
     /** 그 칸의 확장 모두. 차례는 목록의 차례다 */
     public List<Item> items(Tab tab) { return items.get(tab); }
 
-    /** 그 칸에 줄로 보일 것: 공식 칸에서는 다른 확장에 들어 있는 것이 빠진다. 그것은 품는 확장의 상세에 있다 ({@link Detail#parts}) */
-    public List<Item> rows(Tab tab) { return tab != Tab.OFFICIAL ? items(tab) : items(tab).stream().filter(i -> !wholes.containsKey(i.id)).collect(Collectors.toList()); }
+    /**
+     * 그 칸에 줄로 보일 것. 부품은 쓰는 확장의 상세에 있다 ({@link Detail#components}).
+     * 공식 칸에서는 다른 확장에 들어 있는 것도 빠진다. 그것은 품는 확장의 상세에 있다 ({@link Detail#parts})
+     */
+    public List<Item> rows(Tab tab) {
+        return items(tab).stream().filter(i -> !hidden.getOrDefault(tab, Set.of()).contains(i.id) && (tab != Tab.OFFICIAL || !wholes.containsKey(i.id))).collect(Collectors.toList());
+    }
 
     /** 이것을 품는 확장. 없으면 null */
     Item whole(Item i) { return i.entry != null && i.entry.official && wholes.containsKey(i.id) ? find(Tab.OFFICIAL, wholes.get(i.id)) : null; }
@@ -242,13 +371,11 @@ public final class Market {
         return false;
     }
 
-    /** 지금 올릴 수 있는 것 */
-    public List<Item> updates() { return having(i -> i.acts.contains(Act.UPDATE)); }
+    /** 지금 올릴 수 있는 것. 부품의 새 판은 쓰는 확장의 것으로 센다 */
+    public List<Item> updates() { return rows(Tab.INSTALLED).stream().filter(i -> i.acts.contains(Act.UPDATE)).collect(Collectors.toList()); }
 
     /** 깔아 두었는데 목록에서 내려간 것 */
-    public List<Item> gone() { return having(i -> i.mark == Mark.GONE); }
-
-    private List<Item> having(java.util.function.Predicate<Item> p) { return items(Tab.INSTALLED).stream().filter(p).collect(Collectors.toList()); }
+    public List<Item> gone() { return items(Tab.INSTALLED).stream().filter(i -> i.mark == Mark.GONE).collect(Collectors.toList()); }
 
     /** 그 칸의 그 확장. 없으면 null */
     public Item find(Tab tab, String id) {
@@ -459,7 +586,7 @@ public final class Market {
         if (i.feature != null) {
             List<String> facts = new ArrayList<>(List.of(Texts.get(R.string.market_author, i.author), Texts.get(R.string.market_source_app), Texts.get(R.string.market_needs, i.feature.needs())));
             if (i.installed != null) facts.add(1, Texts.get(R.string.market_version_installed, i.installed));
-            return new Detail(i, null, facts, i.feature.about(), List.of(), List.of(), null, List.of());
+            return new Detail(i, null, facts, i.feature.about(), List.of(), List.of(), null, List.of(), List.of());
         }
         Manifest m = i.manifest;
         String warning = i.mark == Mark.GONE ? Texts.get(R.string.market_gone, i.why) : i.official ? null : unchecked(i);
@@ -469,7 +596,7 @@ public final class Market {
                 : i.installed.equals(i.version()) ? Texts.get(R.string.market_version_installed, i.installed) : Texts.get(R.string.market_version_update, i.installed, i.version()));
         if (i.entry != null && !"".equals(i.origin)) facts.add(Texts.get(i.official ? R.string.market_source_official : R.string.market_source, UntrustedText.word(i.entry.repository.toString())));
         if (i.entry != null && i.entry.untagged()) facts.add(Texts.get(R.string.market_untagged, i.entry.commit.substring(0, 7)));
-        if (m == null) return new Detail(i, warning, facts, "", List.of(), List.of(), whole(i), List.of());
+        if (m == null) return new Detail(i, warning, facts, "", List.of(), List.of(), whole(i), List.of(), List.of());
         facts.add(Texts.get(R.string.market_license, UntrustedText.name((String) m.json().get("license"), "—")));
         if (!m.ubuntu().equals("none")) facts.add(Texts.get(m.ubuntu().equals("desktop") ? R.string.market_needs_desktop : R.string.market_needs_ubuntu));
         List<Choice> choices = new ArrayList<>();
@@ -485,7 +612,7 @@ public final class Market {
         adds(adds, m, "themes", R.string.market_themes);
         if (!adds.isEmpty()) facts.add(String.join(" · ", adds));
         Object about = m.json().get("description");
-        return new Detail(i, warning, facts, about == null ? "" : UntrustedText.prose(local(about)), Consent.groups(m, i.official, i.official || AppFeatures.opens(i.origin, device.debug())), choices, whole(i), parts(i));
+        return new Detail(i, warning, facts, about == null ? "" : UntrustedText.prose(local(about)), Consent.groups(m, i.official, i.official || AppFeatures.opens(i.origin, device.debug())), choices, whole(i), parts(i), components(i));
     }
 
     private static void adds(List<String> out, Manifest m, String field, int text) { if (!m.items(field).isEmpty()) out.add(Texts.get(text, m.items(field).size())); }

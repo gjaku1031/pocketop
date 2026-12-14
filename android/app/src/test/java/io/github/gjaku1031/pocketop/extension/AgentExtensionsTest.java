@@ -109,6 +109,20 @@ class AgentExtensionsTest {
         assertTrue(text.lines().anyMatch(l -> l.startsWith("- ssh 1.0.0 · ") && l.contains("pack") && l.endsWith(" 에 들어 있어요")), text);
     }
 
+    /** Claude 는 부품도 본다: 무엇이 깔려 있는지 사실대로 답하고, 새 판은 그 확장의 것으로만 적는다 (#189) */
+    @Test void 부품은_부품이라고_적고_쓰는_확장의_판을_틀리게_적지_않는다() throws Exception {
+        Map<String, Object> talk = manifest("talk", "1.0.0");
+        talk.put("depends", Examples.array(Examples.object("id", "wine", "version", "^1.0.0")));
+        official(manifest("wine", "1.1.0"));
+        lists.component();
+        official(talk);
+        port.installed(manifest("wine", "1.0.0"), "official");
+        port.installed(talk, "official");
+        List<String> lines = get(call("extension list")).text.lines().filter(l -> l.startsWith("- ")).toList();
+        assertTrue(lines.get(0).startsWith("- talk 1.0.0") && !lines.get(0).contains("업데이트"), lines.toString());
+        assertTrue(lines.get(1).startsWith("- wine 1.0.0") && lines.get(1).contains("다른 확장이 쓰는 부품") && lines.get(1).contains("1.1.0"), lines.toString());
+    }
+
     // ================= 설치 =================
     @Test void 설치는_폰에서_허용하기_전에는_게스트에_깔지_않는다() throws Exception {
         official(manifest("ssh", "1.0.0"));

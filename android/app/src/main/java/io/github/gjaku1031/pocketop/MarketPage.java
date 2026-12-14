@@ -310,6 +310,13 @@ final class MarketPage {
             add(Texts.get(R.string.market_parts), 14, TileGrid.SUB, true);
             for (Market.Item p : d.parts()) detail.addView(row(p, () -> open(p)), SettingsView.gap(c));
         }
+        for (Market.Detail p : d.components()) {
+            add(Texts.get(R.string.market_component, p.item().name), 14, TileGrid.TEXT, true);
+            String mark = MarketWords.mark(p.item().mark);
+            add(p.item().version() + (mark == null ? "" : " · " + mark), 13, mark == null ? TileGrid.SUB : color(p.item().mark), false);
+            if (p.item().why != null) add(p.item().why, 13, TileGrid.WARN, false);
+            if (!p.description().isEmpty()) add(p.description(), 13, TileGrid.SUB, false);
+        }
         List<SettingsPage.Row> rows = i.installed == null ? List.of() : SettingsExtensions.of(i.id, settings);
         if (!rows.isEmpty()) {
             add(Texts.get(R.string.home_settings), 14, TileGrid.SUB, true);
@@ -317,9 +324,16 @@ final class MarketPage {
             detail.addView(settingRows.view);
         }
         for (String f : d.facts()) add(f, 13, TileGrid.SUB, false);
-        if (d.groups().isEmpty()) return;
+        declared(null, d.groups());
+        for (Market.Detail p : d.components()) declared(p.item().name, p.groups());
+    }
+
+    /** @param of 부품이면 그 이름: 어느 줄이 누구 것인지 가른다. 고른 확장이면 null */
+    private void declared(String of, List<DeckRequest.Group> groups) {
+        if (groups.isEmpty()) return;
+        if (of != null) add(Texts.get(R.string.market_component, of), 14, TileGrid.TEXT, true);
         add(Texts.get(R.string.market_declared), 13, TileGrid.SUB, false);
-        for (DeckRequest.Group g : d.groups()) {
+        for (DeckRequest.Group g : groups) {
             add(g.title(), 14, g.loud() ? TileGrid.BAD : TileGrid.TEXT, true);
             for (String l : g.lines()) add(l, 13, TileGrid.SUB, false);
         }

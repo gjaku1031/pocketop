@@ -343,7 +343,7 @@ class 목록(Case):
         self.assertEqual([], schema.check(full))
         for name, value in (("path", "../x"), ("path", "a/b/c/d"), ("path", "/a"), ("path", ""), ("commit", "abc"), ("commit", "A" * 40), ("sha256", "b" * 63), ("version", "1.0"),
                             ("version", "v1.0.0"), ("repository", "https://github.com/alice"), ("repository", "http://github.com/alice/x"), ("repository", ALICE + ".git"),
-                            ("repository", ALICE + "/"), ("repository", "https://github.com/alice/.."), ("id", "Ssh"), ("manifest", {}), ("tag", "v1"), ("replaces", []), ("recommended", True)):
+                            ("repository", ALICE + "/"), ("repository", "https://github.com/alice/.."), ("id", "Ssh"), ("manifest", {}), ("tag", "v1"), ("replaces", []), ("recommended", True), ("component", False)):
             with self.subTest(name=name, value=value):
                 self.assertTrue(schema.check(index({**listed("ssh"), name: value})))
         for name, value in (("date", "2026-13-01"), ("reason", {"ko": "까닭"}), ("reason", "글")):
@@ -374,6 +374,10 @@ class 목록(Case):
         self.assertEqual([], tool.contradictions(index(listed("ssh", partOf="pack"), listed("pack"))))
         for entries in ([listed("ssh", partOf="pack")], [listed("ssh", partOf="ssh")], [listed("ssh", partOf="note"), listed("note", partOf="pack"), listed("pack")]):
             self.found("줄로 보이는 확장이 아님", tool.contradictions(index(*entries)))
+        self.assertEqual([], tool.contradictions(index(listed("wine", component=True), listed("talk"))))
+        self.found("줄로 보이는 확장이 아님", tool.contradictions(index(listed("ssh", partOf="wine"), listed("wine", component=True))))
+        for other in ({"partOf": "talk"}, {"recommended": "checked"}):
+            self.found("부품은", tool.contradictions(index(listed("wine", component=True, **other), listed("talk"))))
         self.found("두 번 적음", tool.contradictions(index(removed=[gone("spy"), gone("spy")])))
 
     def test_이미_깐_사람에게_탈이_나는_변경(self):

@@ -48,6 +48,10 @@
         "partOf": {
           "description": "이것을 품는 확장의 id. 마켓의 공식 칸에 줄로 보이지 않고 그 확장의 상세에 보인다",
           "$ref": "#/$defs/extensionId"
+        },
+        "component": {
+          "description": "사람이 골라 쓰는 것이 아니라 다른 확장이 쓰는 부품. 마켓의 어느 칸에도 줄로 보이지 않고, 이것이 꼭 있어야 하는 확장의 상세와 업데이트로 보인다",
+          "const": true
         }
       }
     },

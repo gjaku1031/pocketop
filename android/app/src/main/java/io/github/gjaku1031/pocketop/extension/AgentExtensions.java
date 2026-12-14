@@ -72,13 +72,14 @@ public final class AgentExtensions implements ExtensionCommands.Port {
             out.add(i.name);
             out.add(i.summary);
         }
+        if (m.component(i)) out.add(Texts.get(R.string.extension_component));
         if (!mine) {
             Market.Item whole = m.whole(i);
             if (whole != null) out.add(Texts.get(R.string.market_part_of, whole.name));
             if (i.installed != null) out.add(Texts.get(R.string.extension_installed));
             return String.join(" · ", out);
         }
-        if (i.acts.contains(Market.Act.UPDATE)) out.add(Texts.get(R.string.extension_update, i.entry.version));
+        if (i.rises()) out.add(Texts.get(R.string.extension_update, i.entry.version));
         switch (i.mark) {
             case BROKEN -> out.add(Texts.get(R.string.extension_broken));
             case RESTING -> out.add(Texts.get(R.string.market_mark_resting));

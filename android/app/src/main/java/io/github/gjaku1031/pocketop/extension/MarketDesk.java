@@ -194,7 +194,21 @@ public final class MarketDesk {
      */
     public void install(Market.Item item, Set<String> optional) {
         Market.Act act = item.installed == null ? Market.Act.INSTALL : item.acts.contains(Market.Act.AGAIN) ? Market.Act.AGAIN : Market.Act.UPDATE;
-        begin(act, item.name, 1, () -> result(take(item, optional)));
+        begin(act, item.name, 1, () -> bring(item, optional));
+    }
+
+    /** 고른 것을 하고, 줄이 없는 부품의 새 판을 이어서 올린다 (#189). 앞의 것이 안 되면 거기서 그친다 */
+    private void bring(Market.Item item, Set<String> optional) throws IOException, InterruptedException {
+        if (item.along.isEmpty() || item.rises()) {
+            Extensions.Result r = take(item, optional);
+            result(r);
+            if (!r.done()) return;
+        }
+        for (ExtensionEntry e : item.along) {
+            synchronized (this) { if (stopping) return; }
+            Market.Item part = extensions.market(catalog.get().view()).find(Market.Tab.INSTALLED, e.id);
+            if (part != null && part.acts.contains(Market.Act.UPDATE)) result(take(part, Set.of()));   // 앞의 것이 의존으로 함께 올렸을 수 있다
+        }
     }
 
     /** 사람이 고른 그 묶음이 지금 목록에도 있을 때만: 일을 기다리는 사이에 내려갔으면 깔지 않는다 */
@@ -229,7 +243,7 @@ public final class MarketDesk {
                 Market m = i == 0 ? seen : extensions.market(catalog.get().view());
                 Market.Item left = i == 0 ? item : m.find(tab, item.id);
                 if (left == null || !left.acts.contains(act)) continue;
-                result(take(left, act == Market.Act.INSTALL ? m.detail(left).choices().stream().map(Market.Choice::id).collect(Collectors.toSet()) : Set.of()));
+                bring(left, act == Market.Act.INSTALL ? m.detail(left).choices().stream().map(Market.Choice::id).collect(Collectors.toSet()) : Set.of());
             }
         });
     }

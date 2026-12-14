@@ -344,6 +344,67 @@ class MarketDeskTest {
         assertNull(item(desk.state().market(), Tab.OFFICIAL, "ssh").installed);
     }
 
+    private static Map<String, Object> talk(String version) {
+        Map<String, Object> m = ext("talk", version);
+        m.put("depends", Examples.array(Examples.object("id", "wine", "version", "^1.0.0")));
+        return m;
+    }
+
+    /** 부품은 줄이 없다: 쓰는 확장의 업데이트를 눌러 올린다 (#189) */
+    @Test void 부품에만_새_판이_있으면_쓰는_확장의_업데이트가_부품을_올린다() throws Exception {
+        official(ext("wine", "1.1.0"));
+        list.component();
+        official(talk("1.0.0"));
+        open();
+        port.installed(ext("wine", "1.0.0"), "official");
+        port.installed(talk("1.0.0"), "official");
+        port.services = ids -> () -> { if (ids.contains("wine")) port.installed(ext("wine", "1.1.0"), "official"); };
+        Market m = shown();
+        assertEquals(1, m.updates().size());
+        desk.updateAll(m);
+        assertEquals(List.of(true), done().stream().map(Extensions.Result::done).toList(), done().toString());
+        assertEquals("1.1.0", item(desk.state().market(), Tab.INSTALLED, "wine").installed);
+        assertEquals(List.of(), desk.state().market().updates());
+        assertTrue(port.calls.stream().filter(c -> c.get(0).equals("install")).noneMatch(c -> c.toString().contains("talk")), port.calls.toString());
+    }
+
+    @Test void 쓰는_확장과_부품에_모두_새_판이_있으면_둘_다_올라간다() throws Exception {
+        official(ext("wine", "1.1.0"));
+        list.component();
+        official(talk("1.1.0"));
+        open();
+        port.installed(ext("wine", "1.0.0"), "official");
+        port.installed(talk("1.0.0"), "official");
+        port.services = ids -> () -> {
+            if (ids.contains("wine")) port.installed(ext("wine", "1.1.0"), "official");
+            if (ids.contains("talk")) port.installed(talk("1.1.0"), "official");
+        };
+        Market m = shown();
+        assertEquals(1, m.updates().size());
+        desk.install(item(m, Tab.INSTALLED, "talk"), Set.of());
+        assertEquals(List.of(true, true), done().stream().map(Extensions.Result::done).toList(), done().toString());
+        assertEquals(List.of(), desk.state().market().updates());
+    }
+
+    /** 숨기는 것은 줄이지 허락받는 내용이 아니다 */
+    @Test void 부품의_권한과_받는_크기는_확인창에_그대로_보인다() throws Exception {
+        Map<String, Object> wine = ext("wine", "1.0.0");
+        wine.put("permissions", Examples.object("network", true, "scriptPackages", Examples.array("hangover-wine")));
+        wine.put("install", "install.sh");
+        Offer.Archive a = FakeExtensionPort.archive(new TarBuilder().file("wine-a/extension.json", 0644, new org.json.JSONObject(wine).toString()).file("wine-a/install.sh", 0755, "#!/bin/sh\n"));
+        repositories.put("wine", a);
+        list.official(wine, HOME + "wine", "", "a".repeat(40), FakeExtensionPort.digest(a)).component();
+        official(talk("1.0.0"));
+        open();
+        desk.install(item(shown(), Tab.OFFICIAL, "talk"), Set.of());
+        String asked = TestNotices.first(notices).request().list().groups().toString();
+        assertTrue(asked.contains("wine") && asked.contains("hangover-wine"), asked);
+        allow();
+        assertTrue(done().get(0).done(), done().toString());
+        List<String> install = port.calls.stream().filter(c -> c.get(0).equals("install")).findFirst().orElseThrow();
+        assertEquals(1, install.stream().filter("--auto"::equals).count(), "부품은 따라온 것으로 깐다: " + install);
+    }
+
     @Test void 앞의_것이_함께_올린_것은_다시_올리지_않는다() throws Exception {
         official(ext("one", "1.1.0"));
         official(ext("two", "1.1.0"));
