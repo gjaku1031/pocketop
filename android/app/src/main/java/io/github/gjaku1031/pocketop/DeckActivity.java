@@ -67,8 +67,8 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     /** 폰 클립보드 ↔ 데스크탑·문라이트 PC (#87) */
     io.github.gjaku1031.pocketop.clip.ClipboardHub clips;
     /** 데스크탑으로 내보내는 조합 (폰 터미널 것과 따로) */
-    private final DesktopText desktopText = new DesktopText(new DesktopGuest());
-    final HangulInput.Composition guiText = hangul.open(desktopText);
+    private final DesktopText desktopText = new DesktopText(hangul, new DesktopGuest());
+    final HangulInput.Composition guiText = desktopText.composition;
     /** 모니터의 검색창이 찾는 것과 하는 일 (#160). 화면은 모니터 화면의 것이다 */
     SearchDesk searchDesk;
     /** 검색창으로 내보내는 조합. 한/영 상태는 데스크탑과 하나다 */

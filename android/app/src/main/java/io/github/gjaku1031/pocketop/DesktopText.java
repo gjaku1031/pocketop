@@ -16,6 +16,8 @@ final class DesktopText implements HangulInput.Output {
     }
 
     private final Guest guest;
+    /** 데스크탑으로 내보내는 조합 */
+    final HangulInput.Composition composition;
     /** 마지막으로 조합한 입력란의 deck-ime 활성화 번호 */
     private String seq = "";
     /** 검색칸을 청하고 이어서 조합하고 있는 앱 메뉴의 번호 (없으면 "") */
@@ -30,7 +32,10 @@ final class DesktopText implements HangulInput.Output {
     /** 포커스나 선택만 옮기고 글을 넣지 않는 키: Tab, 화살표, Home·End·PageUp·PageDown */
     private static final Set<Integer> MOVES = Set.of(15, 103, 105, 106, 108, 102, 104, 107, 109);
 
-    DesktopText(Guest guest) { this.guest = guest; }
+    DesktopText(HangulInput hangul, Guest guest) {
+        this.guest = guest;
+        composition = hangul.open(this);
+    }
 
     private String field() { return guest.mark("deck-ime.active"); }
     private String menu() { return guest.mark("deck-ime.menu"); }
@@ -69,6 +74,8 @@ final class DesktopText implements HangulInput.Output {
         asked = "";
         if (menu.isEmpty() || menu.equals(touched)) return seq.equals(before);
         // 지금 포커스가 있어도 청한다: 메뉴는 열리면서 검색칸에 포커스를 잠깐 주었다 거둔다
+        // 앞 창에서 조합하던 글자는 그 창에서 이미 확정됐다 (⌘ 만 눌러 열면 조합이 남아 있다). 검색칸을 청하는 길이 확정해 보내기 전에 버린다
+        composition.discard();
         guest.searchMenu();
         asked = touched = menu;
         return false;
