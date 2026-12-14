@@ -1,0 +1,27 @@
+{
+  "$schema": "../schema/extension-v1.schema.json",
+  "apiVersion": 1,
+  "id": "starter-pack",
+  "name": { "en": "Starter pack (developer's pick)", "ko": "스타터팩 (개발자 추천)" },
+  "summary": { "en": "The desktop exactly as the developer uses it", "ko": "만든 사람이 쓰는 그대로의 데스크탑" },
+  "description": {
+    "en": "The desktop exactly as Pocketop's developer uses it. It installs these six extensions together:\n\n• Server connections: connect to your servers and see their status and alerts\n• Ghostty Terminal: a terminal on the desktop or on its own\n• Mac-style starter: a menu bar on top, a dock on the left and a dark theme\n• Top bar chips: clock, server, usage, camera and microphone\n• Launcher: search on the monitor, and app keys you choose\n• Widget pack: clock, battery and phone usage on the phone screen\n\nIt reflects one person's taste. If you want only some of them, leave the others out when you install, or remove them one by one later. The Mac-style starter needs the top bar chips, so those two go together.\nAnything you already have stays as it is, with its settings. Removing the pack also removes what came with it. Extensions you installed yourself stay.",
+    "ko": "Pocketop 을 만든 사람이 쓰는 그대로의 데스크탑입니다. 확장 여섯을 한 번에 설치합니다.\n\n• 서버 연결: 서버에 붙고, 서버의 상태와 알림을 봅니다\n• Ghostty 터미널: 데스크탑에서도, 데스크탑 없이도 엽니다\n• 맥 스타일 스타터: 위에는 메뉴 막대, 왼쪽에는 독, 그리고 어두운 테마\n• 상단바 칩: 시계·서버·사용량·카메라·마이크\n• 런처: 모니터 검색창과 내가 정하는 앱 단축키\n• 위젯 묶음: 폰 화면에 시계·배터리·폰 사용량\n\n한 사람의 취향입니다. 일부만 쓰려면 설치할 때 나머지를 빼거나, 나중에 하나씩 지우세요. 맥 스타일 스타터는 상단바 칩이 있어야 해서 둘은 함께 설치됩니다.\n이미 설치한 것은 설정까지 그대로 둡니다. 스타터팩을 지우면 함께 설치된 것도 지워집니다. 따로 골라 설치한 것은 남습니다."
+  },
+  "icon": "nf:f1b3",
+  "author": { "name": "Pocketop maintainers" },
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
+  "minAppVersion": "0.5.0",
+  "platforms": ["arm64-v8a"],
+  "needs": { "ubuntu": "desktop" },
+  "permissions": {},
+  "depends": [
+    { "id": "ssh", "version": "^1.0.0", "optional": true },
+    { "id": "desktop-terminal", "version": "^1.0.0", "optional": true },
+    { "id": "starter-mac", "version": "^1.0.0", "optional": true },
+    { "id": "topbar-chips", "version": "^1.0.0", "optional": true },
+    { "id": "launcher", "version": "^1.0.0", "optional": true },
+    { "id": "widget-pack", "version": "^1.0.0", "optional": true }
+  ]
+}

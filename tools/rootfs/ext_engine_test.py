@@ -475,6 +475,39 @@ class EngineTest(EngineBase):
                     self.after_ssh()
                 self.same(m["id"])
 
+    def test_starter_pack(self):
+        """의존만 있는 확장 (#181): 여섯을 한 번에 깔고 하나로 지운다. 먼저 깔아 둔 것은 다시 깔지 않고, 지운 뒤에도 설정까지 남는다"""
+        ours = os.path.dirname(INSTALLABLE)
+        parts = [d["id"] for d in load(ours + "/starter-pack/extension.json")["depends"]]
+        parts.sort(key=lambda i: i == "starter-mac")   # 앱이 주는 차례: 의존(topbar-chips)이 먼저
+        listed = lambda: {r["id"]: r for r in engine("list", check=0)[1]["result"]["extensions"]}
+        for mine in ([], ["ssh", "topbar-chips"]):
+            with self.subTest(mine=mine), self.cleaned():
+                self.before_ssh()
+                os.makedirs(HOME + "/.local/share/applications")   # 데스크탑이 있는 홈에는 늘 있다. 없으면 여럿이 함께 쓰다 빈 채 남는다: 만든 확장이 먼저 지워지면 그때는 비어 있지 않다
+                for i in mine:
+                    engine("install", ours + "/" + i, check=0)
+                if mine:
+                    sh(["/opt/pocketop/bin/pocketop-ssh", "add", "dev", "192.0.2.2", "me"])
+                    kept, config = listed(), read(HOME + "/.ssh/config")
+                args = []
+                for i in parts:
+                    if i not in mine:
+                        args += [ours + "/" + i, "--auto"]
+                engine("install", *args, ours + "/starter-pack", check=0)
+                self.assertEqual({*parts, "starter-pack"}, set(listed()))
+                plan = engine("plan-uninstall", "starter-pack", check=0)[1]["result"]
+                self.assertEqual(([], sorted(set(parts) - set(mine))), (plan["dependents"], sorted(plan["orphans"])))
+                engine("uninstall", "starter-pack", "--purge", check=0)
+                self.assertEqual(set(mine), set(listed()))
+                if mine:
+                    self.assertEqual((kept, config), (listed(), read(HOME + "/.ssh/config")))
+                for i in mine:
+                    engine("uninstall", i, "--purge", check=0)
+                self.after_ssh()
+                os.removedirs(HOME + "/.local/share/applications")
+                self.same("starter-pack")
+
     OWN_SSH = "Host mine\n  HostName 192.0.2.9\n"
 
     def before_ssh(self):
