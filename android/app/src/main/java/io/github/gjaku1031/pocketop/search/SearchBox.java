@@ -28,7 +28,7 @@ import java.util.List;
  * 누름도 받지 않고, 폰 화면이 받은 키와 마우스가 {@link #key}·{@link #pointer} 로 온다. 무엇을 보일지는 {@link SearchModel}.
  * <p>
  * 닫혀 있으면 {@link #layer} 의 자식이 없다: 모니터 창의 투명 영역을 막지 않는다 (F-23).
- * 친 글과 클립보드의 글은 로그에 적지 않는다. 메인 스레드.
+ * 친 글, 클립보드의 글, 창의 제목은 로그에 적지 않는다. 메인 스레드.
  */
 public final class SearchBox {
     private static final String TAG = "DeckSearch";
@@ -108,7 +108,7 @@ public final class SearchBox {
         Log.i(TAG, "검색창 닫힘");
     }
 
-    /** 찾을 것이 달라졌다 (앱 목록이 왔다) */
+    /** 찾을 것이 달라졌다 (앱이나 창의 목록이 왔다) */
     public void refresh() {
         if (!up) return;
         model.refresh();
@@ -298,6 +298,7 @@ public final class SearchBox {
         switch (k) {
             case CALC: return "\uf1ec";
             case APP: return Theme.I_TAB;
+            case WINDOW: return "\uf2d2";
             case CLIP: return Theme.I_PASTE;
             default: return "\uf0e7";
         }

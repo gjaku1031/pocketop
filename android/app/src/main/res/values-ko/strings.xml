@@ -1921,10 +1921,10 @@
     <!-- 모니터의 검색창과 단축키 짝 (#160) -->
     <string name="feature_search">모니터 검색창</string>
     <string name="feature_search_summary">키를 눌러 모니터에서 앱, 창, 할 일을 찾아요</string>
-    <string name="feature_search_about">키를 누르면 우분투와 게임 스트리밍 위에 검색창이 떠서 앱, 할 일, 계산을 찾아요. Pocketop 에 들어 있어요.</string>
+    <string name="feature_search_about">키를 누르면 우분투와 게임 스트리밍 위에 검색창이 떠서 앱, 열린 창, 할 일, 계산을 찾아요. Pocketop 에 들어 있어요.</string>
     <string name="feature_search_needs">키보드</string>
     <string name="feature_search_data">검색창 설정과 클립보드 기록</string>
-    <string name="search_hint">앱, 할 일, 계산 찾기</string>
+    <string name="search_hint">앱, 창, 할 일, 계산 찾기</string>
     <string name="search_hint_clips">클립보드 기록에서 찾기</string>
     <string name="search_keys">↑↓ 고르기 · Enter 열기 · Esc 닫기</string>
     <string name="search_none">찾은 것이 없어요.</string>
@@ -1952,6 +1952,10 @@
     <string name="search_find">찾을 것</string>
     <string name="search_find_apps">앱</string>
     <string name="search_find_apps_sub">우분투에 깔린 앱</string>
+    <string name="search_find_windows">열린 창</string>
+    <string name="search_find_windows_sub">우분투에 열린 창을 최근에 쓴 차례로 보여요. 고르면 다른 가상 데스크탑에 있어도 앞으로 와요</string>
+    <string name="search_window_gone">그 창은 이미 닫혔어요</string>
+    <string name="search_window_failed">창을 앞으로 가져오지 못했어요</string>
     <string name="search_find_actions">할 일</string>
     <string name="search_find_actions_sub">스트리밍 열기, 즐겨찾기, 설정 열기 등</string>
     <string name="search_find_calc">계산</string>

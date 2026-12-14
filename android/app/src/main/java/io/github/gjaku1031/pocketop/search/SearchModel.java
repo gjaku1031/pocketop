@@ -21,7 +21,7 @@ public final class SearchModel {
 
     /** 무엇을 찾을지와 고르면 할 일 */
     public interface Source {
-        /** 앱과 앱 동작. 설정에서 끈 것은 빠져 있다 */
+        /** 앱 동작, 앱, 열린 창(최근에 쓴 것부터). 설정에서 끈 것은 빠져 있다. 똑같이 맞으면 이 차례로 보인다 */
         List<SearchItem> items();
         /** 계산도 한다 */
         boolean calc();
@@ -187,8 +187,8 @@ public final class SearchModel {
             String q = SearchText.plain(typed);
             for (SearchItem it : source.clips()) if (q.isEmpty() || SearchText.plain(it.words()).contains(q)) out.add(it);
         } else if (typed.isBlank()) {
-            // 아무것도 치지 않았을 때는 할 수 있는 일을 보인다. 앱은 너무 많다
-            for (SearchItem it : source.items()) if (it.kind() == SearchItem.Kind.ACTION) out.add(it);
+            // 아무것도 치지 않았을 때는 할 수 있는 일과 열린 창을 보인다. 앱은 너무 많다. 창은 늦게 오므로 아래에: 보던 줄이 밀리지 않는다
+            for (SearchItem it : source.items()) if (it.kind() != SearchItem.Kind.APP) out.add(it);
         } else {
             String answer = source.calc() ? Calc.of(typed) : null;
             if (answer != null) out.add(new SearchItem(SearchItem.Kind.CALC, answer, "= " + answer, source.calcHint(), ""));

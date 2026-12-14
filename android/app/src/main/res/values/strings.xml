@@ -1921,10 +1921,10 @@
     <!-- 모니터의 검색창과 단축키 짝 (#160) -->
     <string name="feature_search">Monitor search</string>
     <string name="feature_search_summary">Find apps, windows and actions on the monitor with a key</string>
-    <string name="feature_search_about">Press a key to find apps, actions and sums on the monitor, over Ubuntu and game streaming alike. Included in Pocketop.</string>
+    <string name="feature_search_about">Press a key to find apps, open windows, actions and sums on the monitor, over Ubuntu and game streaming alike. Included in Pocketop.</string>
     <string name="feature_search_needs">a keyboard</string>
     <string name="feature_search_data">search settings and clipboard history</string>
-    <string name="search_hint">Search apps, actions or a sum</string>
+    <string name="search_hint">Search apps, windows, actions or a sum</string>
     <string name="search_hint_clips">Search clipboard history</string>
     <string name="search_keys">↑↓ move · Enter open · Esc close</string>
     <string name="search_none">Nothing found.</string>
@@ -1952,6 +1952,10 @@
     <string name="search_find">What it finds</string>
     <string name="search_find_apps">Apps</string>
     <string name="search_find_apps_sub">Apps installed in Ubuntu</string>
+    <string name="search_find_windows">Open windows</string>
+    <string name="search_find_windows_sub">Ubuntu windows, most recent first. Choosing one brings it to the front, even from another virtual desktop</string>
+    <string name="search_window_gone">That window is already closed</string>
+    <string name="search_window_failed">Couldn\'t bring the window to the front</string>
     <string name="search_find_actions">Actions</string>
     <string name="search_find_actions_sub">Open streaming, favourites, settings and more</string>
     <string name="search_find_calc">Sums</string>

@@ -64,7 +64,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 - **보이는 커서의 자리는 늘 누르는 자리다.** 앞당겨 그리지 않는다 ([F-31](FINDINGS.md#f-31)).
 - 잡기를 놓거나 화면이 꺼지면 눌러 둔 키와 버튼을 모두 뗀다.
 - 모니터 모달이 떠 있는 동안 모니터 앱으로 가던 키와 마우스는 모두 모달로 간다 (`KeyRoute` 의 `MONITOR_MODAL` 칸, `MouseController.Host.modal`). 뜰 때 앱에 눌러 둔 것을 떼고, 모달이 삼킨 것은 닫힌 뒤에도 손을 뗄 때까지 앱에 가지 않는다. 모니터 앱으로 가는 새 입력 길을 만들면 이 둘을 지나게 한다.
-- 검색창(`search/SearchBox`, 런처 확장이 깔려 있을 때)도 같은 규칙이다 (`KeyRoute` 의 `SEARCH` 칸). 여는 키는 앱이 가로채므로 데스크탑과 스트리밍에서 같다. 열 때 앱에 눌린 ⌘·Alt 를 Ctrl 로 가린 뒤 뗀다 (`MonitorApps.coverModifiers`). 키가 오지 않게 되는 일(키보드 놓기, 폰 터미널, 포커스 잃기, 모니터 앱 전환)이 생기면 닫는다. 무엇을 찾고 하는지는 `SearchDesk` 다 ([ADR-0061](adr/0061-search-box-app-feature-for-official.md)).
+- 검색창(`search/SearchBox`, 런처 확장이 깔려 있을 때)도 같은 규칙이다 (`KeyRoute` 의 `SEARCH` 칸). 여는 키는 앱이 가로채므로 데스크탑과 스트리밍에서 같다. 열 때 앱에 눌린 ⌘·Alt 를 Ctrl 로 가린 뒤 뗀다 (`MonitorApps.coverModifiers`). 키가 오지 않게 되는 일(키보드 놓기, 폰 터미널, 포커스 잃기, 모니터 앱 전환)이 생기면 닫는다. 무엇을 찾고 하는지는 `SearchDesk` 다. 앱과 열린 창은 `AndroidFavouritePort` 가 게스트의 `pocketop-favourite.py` 에 묻는다 ([ADR-0061](adr/0061-search-box-app-feature-for-official.md)).
 - 위 그림은 Pocketop 의 창이 포커스를 가질 때의 길이다. 다른 앱이 앞에 있어도 받으려고 입력 상주가 장치를 직접 읽는다 (`shellinput`, [ADR-0037](adr/0037-input-read-in-shell.md)): 판단은 `InputRelay`, 오가는 바이트는 `InputWire`, 문은 `InputDoor` 다. 메인 쪽은 `ShellInput` 이 상주를 띄우고 붙어, 받은 것을 `InputClient` 가 안드로이드가 주던 값으로 풀어(`ShellKeyboard`·`ShellMouse`) 위 그림과 같은 입구(`DeckActivity.keyIn`, `MouseController`)에 넣는다. 무엇을 쥘지는 `InputCapture` 가, 언제 쥘지(폰 화면이 켜져 있고 풀려 있을 때)는 `DeckService` 와 함께 사는 `ShellInput` 이 정한다. 폰의 키(볼륨·전원·홈 등)는 안드로이드로 돌려준다. 기본은 끔이다.
 
 ## 게임 스트리밍 (`moonlight/`)

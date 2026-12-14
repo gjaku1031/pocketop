@@ -38,13 +38,19 @@ final class SearchText {
     /** 클수록 잘 맞는다. 안 맞으면 {@link #NONE}. q 는 {@link #plain} 을 지난 글 */
     static int score(String q, SearchItem it) {
         if (q.isEmpty()) return NONE;
-        String t = plain(it.title());
-        if (t.equals(q)) return SAME;
-        if (t.startsWith(q) || initials(t).startsWith(q)) return PREFIX;
-        for (String w : it.title().split("[\\s\\-_.()]+")) if (plain(w).startsWith(q)) return WORD;
-        if (t.contains(q) || initials(t).contains(q)) return INSIDE;
+        int s = name(q, it.title());
+        if (it.kind() == SearchItem.Kind.WINDOW) s = Math.max(s, name(q, it.sub()));
+        if (s != NONE) return s;
         for (String w : it.words().split("\\s+")) if (q.length() > 1 && plain(w).startsWith(q)) return WORDS;
         return NONE;
+    }
+
+    private static int name(String q, String name) {
+        String t = plain(name);
+        if (t.equals(q)) return SAME;
+        if (t.startsWith(q) || initials(t).startsWith(q)) return PREFIX;
+        for (String w : name.split("[\\s\\-_.()]+")) if (plain(w).startsWith(q)) return WORD;
+        return t.contains(q) || initials(t).contains(q) ? INSIDE : NONE;
     }
 
     /** 한글은 첫소리만, 나머지는 그대로 ("크롬" → "ㅋㄹ") */

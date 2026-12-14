@@ -117,6 +117,27 @@ class SearchModelTest {
         assertEquals(was, m.rows().get(m.at()).id());
     }
 
+    private static SearchItem window(String id, String title, String app) { return new SearchItem(Kind.WINDOW, id, title, app, ""); }
+
+    @Test void 열린_창은_제목과_앱_이름으로_찾고_최근_차례를_지킨다() {
+        items.addAll(List.of(window("w3", "장보기 목록", "Kate"), window("w2", "보고서", "크롬"), window("w1", "kate 설명서", "크롬")));
+        m.refresh();
+        assertEquals(List.of("클립보드 기록", "스트리밍 열기: 거실 PC", "장보기 목록", "보고서", "kate 설명서"), titles(), "치지 않으면 할 일 아래에 창");
+        press("kate");
+        assertEquals(List.of("Kate", "장보기 목록", "kate 설명서"), titles());
+        m.open();
+        m.type("ㅋㄹ");
+        assertEquals(List.of("클립보드 기록", "크롬 원격", "보고서", "kate 설명서"), titles());
+        m.open();
+        m.type("장보기");
+        m.key(Key.ENTER, true);
+        assertEquals(List.of("w3"), did);
+    }
+
+    @Test void 창의_제목은_로그로_나가지_않는다() {
+        assertEquals("WINDOW", window("w1", "비밀 문서", "Kate").toString());
+    }
+
     @Test void 친_글은_로그로_나가지_않는다() {
         press("secret");
         assertFalse((m + " " + new SearchItem(Kind.CLIP, "clip:1", "내 글", "", "내 글")).matches(".*(secret|내 글).*"));

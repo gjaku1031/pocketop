@@ -1,13 +1,17 @@
 #!/usr/bin/python3
-"""즐겨찾기 타일의 게스트 스크립트(guest/assets/linux/pocketop-favourite.py) 시험 (#157). 임시 홈과 가짜 gdbus·gio 로, 몇 초.
-진짜 KWin 에서 창이 앞으로 오는지는 보지 못한다: 실기로 본다.
+"""즐겨찾기 타일과 검색창의 게스트 스크립트(guest/assets/linux/pocketop-favourite.py) 시험 (#157, #160). 임시 홈과 가짜 gdbus·gio·세션 버스로, 몇 초.
+진짜 KWin 의 창 목록과 앞으로 부르기는 tools/rootfs/desktop-ext-test.sh find-window 가 본다.
 usage: python3 tools/rootfs/favourite-test.py
 """
+import json
 import os
+import socket
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -17,8 +21,10 @@ SCRIPT = os.path.join(ROOT, "guest/assets/linux/pocketop-favourite.py")
 GDBUS = r"""#!/bin/bash
 case "$*" in
   *krunner1.Match*) [ -s "$FAKE/window" ] && echo "([('0_{11-22}', 'x', '', 0, 1.0, {}), ('0_{33-44}', 'y', '', 0, 1.0, {})],)" ;;
+  *getWindowInfo*55-66*) echo "({'caption': <'x'>},)" ;;
   *getWindowInfo*33-44*) echo "({'desktopFile': <'$(cat "$FAKE/window")'>, 'resourceClass': <'other'>},)" ;;
   *getWindowInfo*) echo "({'desktopFile': <'not.this'>, 'resourceClass': <'not.this'>},)" ;;
+  *krunner1.Run*) echo "front $*" >> "$FAKE/log" ;;
   *loadScript*) for a; do case $a in *.js) cp "$a" "$FAKE/script.js" ;; esac; done; echo "(7,)" ;;
   *Script.run*) echo "run $*" >> "$FAKE/log" ;;
 esac
@@ -33,6 +39,29 @@ exit 0
 
 def png(side):
     return b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", side, side) + b"\x08\x06\0\0\0"
+
+
+def message(kind, fields, text):
+    body = struct.pack("<I", len(text)) + text + b"\0"
+    return struct.pack("<cBBBIII", b"l", kind, 0, 1, len(body), 9, len(fields)) + fields + b"\0" * (-len(fields) % 8) + body
+
+
+def fake_bus(server, script, answer, plain):
+    """세션 버스와 KWin 노릇: 인증하고 이름을 준 뒤, 스크립트가 실리면 answer 를 부름으로 보낸다. plain 이면 이름을 대야 받는다"""
+    c, _ = server.accept()
+    with c, c.makefile("rb") as f:
+        f.read(1)
+        while (line := f.readline()) != b"BEGIN\r\n":
+            known = line.startswith(b"AUTH EXTERNAL ") if plain else line == b"DATA\r\n"
+            c.sendall(b"OK 12\r\n" if known else b"REJECTED EXTERNAL\r\n" if plain else b"DATA\r\n")
+        head = f.read(16)
+        f.read((struct.unpack("<I", head[12:])[0] + 7) & ~7)
+        c.sendall(message(2, b"", b":1.7") + message(4, b"signal", b"x"))
+        while answer is not None and not os.path.exists(script):
+            time.sleep(0.02)
+        if answer is not None:
+            c.sendall(message(1, b"other.Interface", b"no") + message(1, b"io.github.gjaku1031.pocketop.Search", answer))
+        f.read()
 
 
 class FavouriteTest(unittest.TestCase):
@@ -122,6 +151,48 @@ class FavouriteTest(unittest.TestCase):
         os.remove(os.path.join(self.top, "run/deck-session-env"))
         self.assertEqual(self.run_it("open", "app").returncode, 6)
 
+    # ---- 창 (검색창) ----
+    def windows(self, answer, plain=False):
+        """bus 를 세우고 windows 를 돌린다"""
+        path = os.path.join(self.top, "run/bus")
+        with socket.socket(socket.AF_UNIX) as server:
+            server.bind(path)
+            server.listen()
+            t = threading.Thread(target=fake_bus, args=(server, os.path.join(self.top, "fake/script.js"), answer, plain), daemon=True)
+            t.start()
+            self.put("run/deck-session-env", 'declare -x DBUS_SESSION_BUS_ADDRESS="unix:path=%s,guid=12"\n' % path)
+            r = self.run_it("windows", POCKETOP_KWIN_WAIT="1")
+            t.join(5)
+        os.remove(path)
+        return r
+
+    def test_열린_창은_KWin_이_준_차례로_앱_이름과_함께(self):
+        self.entry("org.kde.kate", "Name[ko]=케이트")
+        self.entry("settings", "StartupWMClass=KdeSettings", name="설정")
+        found = [["{1-a}", "글\t하나\n둘", "org.kde.kate", "kate"], ["{2-b}", "", "", "kdesettings"], ["{3-c}", "메모장", "", "notepad.exe"]]
+        for plain in (False, True):
+            r = self.windows(json.dumps(found).encode(), plain)
+            self.assertEqual((r.returncode, r.stderr), (0, ""))
+            self.assertEqual(r.stdout.splitlines(), ["{1-a}\t글 하나 둘\t케이트\torg.kde.kate", "{2-b}\t\t설정\tkdesettings", "{3-c}\t메모장\tnotepad.exe\tnotepad.exe"])
+        with open(os.path.join(self.top, "fake/script.js"), encoding="utf-8") as f:
+            self.assertEqual(f.readline(), 'const to = ":1.7", ours = "io.github.gjaku1031.pocketop.Search";\n')
+
+    def test_목록을_받지_못하면_4_이고_받은_글은_찍지_않는다(self):
+        self.assertEqual(self.windows(None).returncode, 4)
+        r = self.windows(b'[["secret')
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (4, "", "windows: JSONDecodeError\n"))
+        self.assertEqual(self.run_it("windows").returncode, 4, "버스가 없다")
+        os.remove(os.path.join(self.top, "run/deck-session-env"))
+        for args in (["windows"], ["focus", "{55-66}"]):
+            self.assertEqual(self.run_it(*args).returncode, 6)
+
+    def test_창을_앞으로_부르고_없으면_3(self):
+        self.assertEqual(self.run_it("focus", "{55-66}").returncode, 0)
+        self.assertIn("org.kde.krunner1.Run 0_{55-66}", self.log())
+        for gone in ("{11-22}", "x'", "0_{55-66}"):
+            self.assertEqual(self.run_it("focus", gone).returncode, 3)
+        self.assertEqual(self.log().count("front"), 1)
+
     # ---- 명령 ----
     def test_명령은_적은_그대로_돌고_끝_코드와_출력이_남는다(self):
         r = self.run_it("command", "echo \"a  b\" | tr a c; echo '$HOME' >&2; exit 7")
@@ -140,7 +211,7 @@ class FavouriteTest(unittest.TestCase):
         self.assertEqual(int(out.split()[1], 16), 0)
 
     def test_모르는_말은_2(self):
-        for args in ([], ["open"], ["command"], ["nope"], ["command", "a", "b"]):
+        for args in ([], ["open"], ["command"], ["nope"], ["command", "a", "b"], ["windows", "a"], ["focus"]):
             self.assertEqual(self.run_it(*args).returncode, 2, args)
 
 

@@ -49,6 +49,7 @@ final class SearchPage {
         row(Texts.get(R.string.search_key), Texts.get(R.string.search_key_sub), s.searchKey(), true, this::pickKey);
         title(R.string.search_find);
         find(DeckSettings.Find.APPS, R.string.search_find_apps, R.string.search_find_apps_sub);
+        find(DeckSettings.Find.WINDOWS, R.string.search_find_windows, R.string.search_find_windows_sub);
         find(DeckSettings.Find.ACTIONS, R.string.search_find_actions, R.string.search_find_actions_sub);
         find(DeckSettings.Find.CALC, R.string.search_find_calc, R.string.search_find_calc_sub);
         title(R.string.search_clips);
@@ -114,6 +115,6 @@ final class SearchPage {
     @NotShown("디버그 인텐트의 답")
     String describe() {
         DeckSettings s = act.settings;
-        return "검색창 " + (s.searchBox() ? "켬" : "끔") + " 키=" + s.searchKey() + " 앱=" + s.finds(DeckSettings.Find.APPS) + " 동작=" + s.finds(DeckSettings.Find.ACTIONS) + " 계산=" + s.finds(DeckSettings.Find.CALC) + " " + history();
+        return "검색창 " + (s.searchBox() ? "켬" : "끔") + " 키=" + s.searchKey() + " 앱=" + s.finds(DeckSettings.Find.APPS) + " 창=" + s.finds(DeckSettings.Find.WINDOWS) + " 동작=" + s.finds(DeckSettings.Find.ACTIONS) + " 계산=" + s.finds(DeckSettings.Find.CALC) + " " + history();
     }
 }

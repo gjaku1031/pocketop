@@ -182,9 +182,9 @@ public final class DeckSettings {
 
     /** 검색창이 찾는 것 */
     public enum Find {
-        APPS, ACTIONS, CALC;
+        APPS, WINDOWS, ACTIONS, CALC;
         final String word = name().toLowerCase(Locale.ROOT);
-        private static final String ALL = "apps actions calc";
+        private static final String ALL = "apps windows actions calc";
     }
 
     /** 게임 스트리밍의 홈 타일. 저장된 자리({@link #HOME_TILES})에 남는 이름이라 바꾸면 자리가 끊긴다 */
