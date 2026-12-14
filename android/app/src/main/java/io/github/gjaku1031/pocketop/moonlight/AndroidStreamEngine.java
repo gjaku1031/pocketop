@@ -1395,7 +1395,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         }
     }
 
-    // 안드로이드 12 부터는 NetworkCapabilities 로도 주지만 11 에서는 이것뿐이다. 세기·속도·채널은 위치 권한 없이 나온다
+    // 안드로이드 12 부터는 NetworkCapabilities 로도 주지만 11 에서는 이것뿐이다. 세기·속도·채널은 ACCESS_WIFI_STATE 만 있으면 위치 권한 없이 나온다
     @NotShown("로그")
     @SuppressWarnings("deprecation")
     private String wifiLine() {

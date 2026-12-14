@@ -4,6 +4,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 게임 스트리밍이 나빠진 때의 와이파이 세기·속도·채널을 기록한다 (#65, moonlight/BadSpell). 설치 때 주는 권한이라 묻지 않는다.
+         위치 권한이 없어 와이파이 이름과 공유기 주소는 안드로이드가 가리고, 앱도 읽지 않는다 -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- ACCESS_LOCAL_NETWORK 는 적지 않는다 (F-57): targetSdk 36 이하인 앱은 INTERNET 으로 저절로 받는데, 적으면 물어야 받는 권한이 된다 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- 게스트 웹캠·마이크 (#420): 폰 카메라·마이크를 우분투 데스크탑 화상회의에. 게스트 앱이 열 때 처음 폰 화면에 권한 창.
