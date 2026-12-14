@@ -84,7 +84,7 @@ class ConsentTest {
         String can = "이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요", cannot = "요청했지만 공식 확장만 쓸 수 있어요. 이 터미널에서 연 프로그램은 Pocketop 기능을 쓰지 못해요";
         assertEquals(List.of(new DeckRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(can), true)), mcp(request(m, FakeExtensionPort.OFFICIAL)));
         assertEquals(List.of(new DeckRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(cannot), false)), mcp(request(m, Origin.FILE)));
-        assertEquals(mcp(request(m, Origin.FILE)), mcp(Consent.again(List.of(new Consent.Item(m, Origin.FILE, null, false)))), "우분투가 바뀐 뒤 다시 깔 때도");
+        assertEquals(mcp(request(m, Origin.FILE)), mcp(Consent.again(List.of(new Consent.Item(m, Origin.FILE, null, false)), List.of())), "우분투가 바뀐 뒤 다시 깔 때도");
     }
 
     @Test void 검색창은_공식이_아니면_debug_종류에서만_켜진다고_보인다() {
