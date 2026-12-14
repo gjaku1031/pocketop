@@ -744,6 +744,7 @@
     <string name="deck_volume">Volume</string>
     <string name="deck_rate_now">%1$s · now</string>
     <string name="deck_terminal_home">‹ Home</string>
+    <string name="deck_terminal_back">‹ Back</string>
     <string name="deck_input_hangul">KO</string>
     <string name="deck_input_latin">EN</string>
 

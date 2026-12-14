@@ -409,7 +409,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         getSystemService(android.hardware.input.InputManager.class).unregisterInputDeviceListener(inputDevices);
         keyboardLayouts.stop();
         io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(this).unlisten(refreshObserver);
-        phoneTerminal.close(false);   // 폰 뷰를 터미널에서 떼고 창 설정만 되돌린다 (#101)
+        phoneTerminal.destroy();   // 폰 뷰를 터미널에서 떼고 창 설정만 되돌린다 (#101)
         // 스트림 듣기를 먼저 뗀다: 아래 모니터 화면 닫기가 Surface 를 돌려주며 스트림이 알리는데, 사라지는 화면을 고칠 일이 없다
         session.moonlight().clearListener(streamListener);
         clips.stop();

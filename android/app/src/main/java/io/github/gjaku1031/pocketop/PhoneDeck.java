@@ -329,7 +329,11 @@ class PhoneDeck implements TileGrid.Listener {
                 else session.apps().openProgram(run, label);
             }
             @Override public boolean desktopShown() { return act.presentation != null && session.apps().front() == MonitorApps.Front.DESKTOP; }
-            @Override public void tell(String text) { act.toast(PhoneHeadline.Toast.WARN, text); }
+            @Override public void tell(String text) {
+                act.toast(PhoneHeadline.Toast.WARN, text);
+                // 폰 터미널이 머리줄을 덮고 있으면 거기 쓴 글이 보이지 않는다
+                if (act.phoneTerminal.isOpen()) android.widget.Toast.makeText(act, text, android.widget.Toast.LENGTH_LONG).show();
+            }
             @Override public void later(long ms, Runnable r) { h.postDelayed(r, ms); }
             @Override public void changed() { gather.tilesChanged(); }
         };
