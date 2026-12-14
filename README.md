@@ -71,7 +71,7 @@ The wait exists to protect people from scammers who rush them. If someone is tel
 - **The phone is the control deck.** Tiles, a phone terminal, camera, microphone and sound controls, and the place where you allow or refuse risky actions. One key sends the keyboard and mouse to the monitor or to the phone.
 - **High refresh rate.** Some phones lock external monitors to 60 Hz. Pocketop can get 120 Hz or more on the ones where a way is known.
 - **Game streaming** from a Windows PC running Apollo (Moonlight compatible).
-- **MCP server in the app**, so an assistant in the Ubuntu guest can change settings and read logs. Risky actions need your approval on the phone.
+- **MCP server in the app**, so an assistant in the Ubuntu guest can change settings, read logs, and make tiles and widgets for your home screen. Risky actions need your approval on the phone.
 - **Extensions and a market.** See below.
 
 <!-- Photos 2 to 5: the desktop with a few windows, the market, an approval dialog, the phone terminal -->

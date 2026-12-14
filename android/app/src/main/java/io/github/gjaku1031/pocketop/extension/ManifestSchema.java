@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  * <p>
  * 남이 쓴 글을 보는 코드라, 개수나 길이가 상한을 넘은 값은 거기서 멈추고 안을 보지 않는다 (이미 틀린 것이다).
  */
-@NotShown("틀린 곳을 적는 로그")
+@NotShown("틀린 곳: 로그와 만든 확장을 고치는 Claude 가 읽는다 (ADR-0064)")
 final class ManifestSchema {
     private static final Set<String> KEYWORDS = Set.of("type", "const", "enum", "required", "properties", "patternProperties",
             "additionalProperties", "propertyNames", "minProperties", "maxProperties", "items", "minItems", "maxItems", "uniqueItems",

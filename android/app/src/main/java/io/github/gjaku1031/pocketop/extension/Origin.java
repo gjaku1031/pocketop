@@ -15,10 +15,12 @@ record Origin(Kind kind, Repository repository) {
         /** 목록 밖의 저장소: 커뮤니티 칸, 개발자 옵션의 URL 추가 */
         REPOSITORY,
         /** 파일: 개발자 옵션을 켠 사람이 마켓에서 고른 것 ({@link PickedFile}), 디버그 명령으로 넣은 것 */
-        FILE
+        FILE,
+        /** 우분투의 Claude 가 만들어 폴더째 넘긴 것 (ADR-0064). id 가 늘 {@link Repository#MADE} 로 시작한다 */
+        MADE
     }
 
-    static final Origin FILE = new Origin(Kind.FILE, null);
+    static final Origin FILE = new Origin(Kind.FILE, null), MADE = new Origin(Kind.MADE, null);
     /** 공식 목록에서 깐 것의 기록. 저장소는 남지 않는다 */
     static final String OFFICIAL_TEXT = "official";
 
@@ -32,12 +34,29 @@ record Origin(Kind kind, Repository repository) {
     static Origin recorded(String text) {
         if (text.equals(OFFICIAL_TEXT)) return new Origin(Kind.OFFICIAL, null);
         if (text.equals(FILE.text())) return FILE;
+        if (text.equals(MADE.text())) return MADE;
         Repository from = Repository.of(text);
         return from == null ? null : new Origin(Kind.REPOSITORY, from);
     }
 
     /** 엔진의 기록에 남는 글 (ext_engine.py 의 --origin) */
-    String text() { return kind == Kind.OFFICIAL ? OFFICIAL_TEXT : kind == Kind.FILE ? "file" : repository.toString(); }
+    String text() {
+        return switch (kind) {
+            case OFFICIAL -> OFFICIAL_TEXT;
+            case FILE -> "file";
+            case MADE -> "made";
+            case REPOSITORY -> repository.toString();
+        };
+    }
+
+    /** 공식 확장만 청할 수 있는 것을 청하면 깔지 않는 출처인가 ({@link Fit#trusted}) */
+    boolean outside() { return kind == Kind.REPOSITORY || kind == Kind.MADE; }
+
+    /** 장부나 기록의 {@link #text} 로 답하는 {@link #outside()} */
+    static boolean outside(String text) {
+        Origin o = recorded(text);
+        return o != null && o.outside();
+    }
 
     /**
      * 깔린 확장을 이 출처의 같은 id 가 이어도 되나. 목록 밖에서 깐 것이 같은 저장소 그대로 공식 목록에 오른 때만 출처가 바뀐다 (결정 85).

@@ -12,6 +12,7 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.notice.DeckRequest;
 import io.github.gjaku1031.pocketop.text.Texts;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -43,8 +44,12 @@ final class Consent {
         }
         /** 확인 안 된 확장의 경고. 공식이면 null */
         private String warning() {
-            return from.kind() == Origin.Kind.OFFICIAL ? null
-                    : from.kind() == Origin.Kind.FILE ? Texts.get(R.string.ext_unchecked_file) : Texts.get(R.string.ext_unchecked, word(from.repository().owner));
+            return switch (from.kind()) {
+                case OFFICIAL -> null;
+                case FILE -> Texts.get(R.string.ext_unchecked_file);
+                case MADE -> Texts.get(R.string.ext_unchecked_made);
+                case REPOSITORY -> Texts.get(R.string.ext_unchecked, word(from.repository().owner));
+            };
         }
     }
 
@@ -116,6 +121,30 @@ final class Consent {
     /** 새로 허용받을 것은 없지만 열어 둔 프로그램이 닫히는 업데이트 (결정 71) */
     static DeckRequest closing(Item root, List<String> open, boolean agent) {
         return DeckRequest.act("ext-closing", title(root), about(root.about(), open, agent), Texts.get(root.again() ? R.string.market_again : R.string.market_update));
+    }
+
+    /** {@link #changed} 에 이름을 보일 파일의 수 */
+    private static final int MAX_CHANGED = 12;
+
+    /**
+     * Claude 가 고쳐 올린, 새로 요구하는 권한이 없는 판 (ADR-0064): 본인 확인 없이 폰의 허용만 받는다.
+     * 권한이 그대로여도 스크립트의 내용은 달라질 수 있어 바뀌는 파일의 이름을 보인다
+     *
+     * @param was 깔 때 폰에 남긴 앞의 묶음
+     */
+    static DeckRequest changed(Item root, Bundle was, Bundle now, List<String> open) throws IOException {
+        Map<String, String> before = was.contents(), after = now.contents();
+        List<String> files = new ArrayList<>();
+        after.forEach((path, content) -> {
+            if (!before.containsKey(path)) files.add(Texts.get(R.string.ext_made_file_new, path));
+            else if (!before.get(path).equals(content)) files.add(path);
+        });
+        for (String path : before.keySet()) if (!after.containsKey(path)) files.add(Texts.get(R.string.ext_made_file_gone, path));
+        List<String> lines = files.size() <= MAX_CHANGED ? files : new ArrayList<>(files.subList(0, MAX_CHANGED));
+        if (files.size() > MAX_CHANGED) lines.add(Texts.get(R.string.ext_made_more, files.size() - MAX_CHANGED));
+        String about = about(root.about(), open, true);
+        return DeckRequest.allow(title(root), about + "\n" + root.warning(), new DeckRequest.Checklist(about, root.warning(), Texts.get(R.string.ext_made_same),
+                List.of(new DeckRequest.Group(Texts.get(R.string.ext_made_changed), lines, false))));
     }
 
     /**

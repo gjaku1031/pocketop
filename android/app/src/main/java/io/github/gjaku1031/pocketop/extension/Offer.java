@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.extension;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.catalog.ExtensionEntry;
+import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -35,8 +36,13 @@ final class Offer {
     private final File folder;
     /** 공식 목록이 내렸으면 그 까닭, 아니면 null 을 준다 */
     private final Supplier<String> withdrawn;
+    /** 목록의 것도 남긴 것도 아닐 때의 출처 */
+    private final Origin unlisted;
 
-    private Offer(Archive archive, ExtensionEntry listed, PhoneRecords.Entry kept, File folder, Supplier<String> withdrawn) {
+    private Offer(Archive archive, ExtensionEntry listed, PhoneRecords.Entry kept, File folder, Supplier<String> withdrawn) { this(archive, listed, kept, folder, withdrawn, Origin.FILE); }
+
+    private Offer(Archive archive, ExtensionEntry listed, PhoneRecords.Entry kept, File folder, Supplier<String> withdrawn, Origin unlisted) {
+        this.unlisted = unlisted;
         this.archive = archive;
         this.listed = listed;
         this.kept = kept;
@@ -47,8 +53,11 @@ final class Offer {
     /** @param archive 그 항목의 저장소를 고정한 커밋에서 통째로 묶은 것 */
     static Offer listed(ExtensionEntry e, Archive archive) { return new Offer(archive, e, null, null, () -> null); }
 
-    /** 디버그 명령으로 넣은 파일: 견줄 것이 없어 늘 확인 안 된 것이다 */
+    /** 사람이 고르거나 디버그 명령으로 넣은 파일: 견줄 것이 없어 늘 확인 안 된 것이다 */
     static Offer file(Archive archive) { return new Offer(archive, null, null, null, () -> null); }
+
+    /** 우분투의 Claude 가 만든 것 (ADR-0064) @param archive 앱 폴더에 떠 둔 사본 ({@link Extensions#installMade}) */
+    static Offer made(Archive archive) { return new Offer(archive, null, null, null, () -> null, Origin.MADE); }
 
     /**
      * 깔 때 폰에 남긴 묶음. 받을 것이 없다. 파일로 넣어 목록에 없는 확장도 이것으로 다시 깐다 (#167)
@@ -78,7 +87,7 @@ final class Offer {
         Bundle bundle;
         try (InputStream in = archive.open()) { bundle = BundleArchive.unpack(in, listed == null ? "" : listed.path, into, stopped); }
         String digest = bundle.digest();
-        if (listed == null) return new Received(bundle, digest, Origin.FILE);
+        if (listed == null) return new Received(bundle, digest, unlisted);
         listed.confirmDigest(digest);
         return new Received(bundle, digest, Origin.of(listed));
     }
@@ -98,6 +107,7 @@ final class Offer {
 
     /** 해시는 맞아도 목록이 말한 것과 다른 확장이거나 다른 판이면 던진다: 사람은 목록의 이름과 판을 보고 골랐다 */
     void confirm(ManifestReader.Head head) throws IOException {
+        if (unlisted == Origin.MADE && !Repository.made(head.id())) throw new ShownFailure(Texts.get(R.string.ext_made_id, head.id()));
         if (listed != null) listed.confirmManifest(head.id(), head.version());
         if (kept != null && (!head.id().equals(kept.id()) || !head.version().equals(kept.version()))) throw new ShownFailure(Texts.get(R.string.ext_back_no_bundle));
     }

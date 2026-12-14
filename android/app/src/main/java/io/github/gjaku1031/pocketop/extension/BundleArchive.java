@@ -24,7 +24,7 @@ import java.util.function.BooleanSupplier;
  * tar.gz 에서 묶음 폴더 하나를 푼다. 묶음이 앱에 들어오는 길은 이것뿐이다: 목록의 것(GitHub 이 저장소를 통째로 묶어 준 것)도, 파일에서 고른 것과 디버그 명령으로 넣은 것도.
  * 흘려보내며 그 폴더의 보통 파일만 쓴다. 링크는 만들지 않고 이름은 경로로 쓰기 전에 보므로, 폴더 밖에는 빈 폴더 하나도 생기지 않는다.
  */
-@NotShown("틀린 곳을 적는 로그")
+@NotShown("틀린 곳: 로그와 만든 확장을 고치는 Claude 가 읽는다 (ADR-0064)")
 final class BundleArchive {
     /** 풀어 읽는 양의 상한. 저장소에는 묶음 밖의 것도 들어 있어 묶음의 상한보다 크다. 작은 압축 파일이 끝없이 풀릴 때 멈추려는 것이다 */
     static final long MAX_ARCHIVE = 1L << 30;

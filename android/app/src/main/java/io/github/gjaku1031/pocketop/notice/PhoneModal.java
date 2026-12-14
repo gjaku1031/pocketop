@@ -156,7 +156,7 @@ public final class PhoneModal {
         if (r.option() != null) card.addView(option = option(r.option()));
         LinearLayout buttons = buttons(card);
         switch (r.kind()) {
-            case APPROVE:
+            case APPROVE: case ALLOW:
                 button(buttons, Texts.get(R.string.notice_button_deny), false, () -> notices.deny(id));
                 allowButton = button(buttons, Texts.get(R.string.notice_button_allow), true, () -> { if (rule.unread()) page(); else allow(id); });
                 showUnread();

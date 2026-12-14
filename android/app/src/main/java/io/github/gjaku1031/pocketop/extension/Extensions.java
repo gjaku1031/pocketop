@@ -27,6 +27,8 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -44,6 +46,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.zip.GZIPOutputStream;
 
 /**
  * 확장을 깔고, 올리고, 지우는 차례 (규격 5장, ADR-0041·0046). 프로세스에 하나이고 일도 한 번에 하나다.
@@ -400,6 +403,33 @@ public final class Extensions {
         });
     }
 
+    /**
+     * 우분투의 Claude 가 만든 확장 폴더를 깔거나 올린다 (ADR-0064). 폴더는 한 번만 읽어 앱의 폴더에 떠 두고 검사와 확인창과 설치가 모두 그 사본을 본다:
+     * 묻는 사이에 원본을 고쳐도 보인 것과 깔리는 것이 같다. 규격에 맞지 않으면 묻지 않고, 틀린 곳을 모두 답한다
+     *
+     * @param folder 그 폴더를 묶은 tar (압축하지 않은 것)
+     */
+    Result installMade(ByAgent agent, Offer.Archive folder, Source source) {
+        return one(Work.INSTALL, agent, () -> {
+            File copy = new File(port.work(), "made.tar.gz");
+            try (InputStream in = folder.open(); OutputStream out = new GZIPOutputStream(Files.newOutputStream(copy.toPath()))) {
+                PickedFile.copy(in, out, this::cancelled);
+            } catch (BundleArchive.Stopped e) { throw new InterruptedException("그만둠"); }
+            try {
+                return run(Offer.made(() -> Files.newInputStream(copy.toPath())), Set.of(), source);
+            } catch (BadManifestException e) {
+                Log.i(TAG, "만든 확장이 규격에 맞지 않음: " + e.getMessage());
+                List<String> lines = new ArrayList<>(before);
+                e.problems.stream().limit(MAX_PROBLEMS).map(Problem::toString).forEach(lines::add);
+                if (e.problems.size() > MAX_PROBLEMS) lines.add(Texts.get(R.string.ext_made_more, e.problems.size() - MAX_PROBLEMS));
+                return new Result(false, Texts.get(work.failed, Texts.get(R.string.ext_made_broken)), lines);
+            }
+        });
+    }
+
+    /** 한 번에 답하는 틀린 곳 */
+    private static final int MAX_PROBLEMS = 20;
+
     private Result install(ByAgent agent, Offer offer, Set<String> optional, Source source) { return one(Work.INSTALL, agent, () -> run(offer, optional, source)); }
 
     private Result run(Offer offer, Set<String> optional, Source source) throws IOException, InterruptedException {
@@ -419,7 +449,9 @@ public final class Extensions {
             if (c == 0 && (port.broken(id) || lost(id) || !same && offer.untagged())) {
                 work = Work.AGAIN;
                 // 같은 판 번호로 내용만 바꾼 것은 받지 않는다. 태그 없는 저장소를 사람이 주소로 다시 더한 때만 다르다 (규격 2장)
-                if (!same && !offer.untagged()) return refused(Texts.get(R.string.ext_why_other_bundle, old.version()));
+                if (!same && !offer.untagged()) return refused(Texts.get(made(root) ? R.string.ext_made_version : R.string.ext_why_other_bundle, old.version()));
+            } else if (c == 0 && !same && made(root)) {
+                return refused(Texts.get(R.string.ext_made_version, old.version()));
             } else if (c <= 0) return refused(Texts.get(c == 0 ? R.string.ext_why_installed : R.string.ext_why_older, old.version()));
         }
         List<Ready> all = Dependencies.resolve(root.candidate, optional, installed, (other, from) -> {
@@ -456,19 +488,21 @@ public final class Extensions {
         boolean consent = others || all.stream().anyMatch(r -> mustAsk(r, installed.get(r.candidate.id())));
         List<String> open = port.open(all.stream().map(r -> r.candidate.id()).collect(Collectors.toList()))
                 .stream().map(o -> Consent.name(ready.get(o).candidate.manifest())).collect(Collectors.toList());
-        if (!consent && open.isEmpty()) {
+        if (!consent && open.isEmpty() && !made(root)) {
             Log.i(TAG, "권한이 늘지 않은 공식 업데이트라 묻지 않음: " + id + " " + root.candidate.version());
             return tell(allowed(root, all, old, false));
         }
         Log.i(TAG, "확인을 기다림: " + id + " " + root.candidate.version() + " " + root.digest + (all.size() > 1 ? " 외 " + (all.size() - 1) : "") + (open.isEmpty() ? "" : ", 닫히는 프로그램 있음"));
         // 허용받을 것이 없으면 닫힌다는 것만 묻는다: 이미 허용한 목록을 생체 확인까지 다시 시키지 않는다
-        Outcome answer = ask(!consent ? Consent.closing(item(root, installed), open, by != null)
+        Outcome answer = ask(!consent ? made(root) ? Consent.changed(item(root, installed), Bundle.kept(phone.bundle(phone.read().get(id).digest())), root.bundle, open) : Consent.closing(item(root, installed), open, by != null)
                 : Consent.request(item(root, installed), all.stream().filter(r -> r != root).map(r -> item(r, installed)).collect(Collectors.toList()), open, by != null)).outcome();
         Log.i(TAG, id + " 확인 → " + answer);
         if (answer != Outcome.ALLOWED) return refused(why(answer));
         offer.mustStand();
         return allowed(root, all, old, false);
     }
+
+    private static boolean made(Ready r) { return r.candidate.origin().kind() == Origin.Kind.MADE; }
 
     /** 묶음은 멀쩡하지만 이 폰에 안 맞음 */
     private static final class Misfit extends ShownFailure {
@@ -501,6 +535,8 @@ public final class Extensions {
         if (misfit != null) throw new Misfit(misfit);
         Manifest m = reader.full(json);
         List<Problem> problems = bundle.check(m, port.images());
+        // Claude 가 chmod 를 빠뜨린 채 깔리면 사람이 허용한 뒤에야 눌러도 안 되는 타일로 드러난다
+        if (got.origin() == Origin.MADE) problems.addAll(bundle.notExecutable());
         if (!problems.isEmpty()) throw new BadManifestException(problems);
         // 여기로 깔면 '깔림' 이 앱 설정과 게스트에 두 벌이 된다 (ADR-0054). 다른 확장의 의존으로 와도 마찬가지다
         if (AppFeatures.carried(m, got.origin()) != null) throw new Misfit(ShownText.of(R.string.ext_fit_carried));
@@ -515,15 +551,20 @@ public final class Extensions {
     }
 
     /**
-     * 새로 까는 것, 확인 안 된 것(결정 72), 권한이 늘어난 것은 묻는다. 옛 판의 권한은 깔 때 남겨 둔 묶음에서 읽고, 알 수 없으면 늘어난 것이다.
-     * 우분투가 바뀐 뒤 아직 다시 깔지 않은 것도 묻는다: 남겨 둔 묶음이 백업에서 왔을 수 있다
+     * 확인창에 모두 보이고 본인 확인까지 받아야 하나: 새로 까는 것, 확인 안 된 것(결정 72), 권한이 늘어난 것. 옛 판의 권한은 깔 때 남겨 둔 묶음에서 읽고, 알 수 없으면 늘어난 것이다.
+     * 우분투가 바뀐 뒤 아직 다시 깔지 않은 것도 그렇다: 남겨 둔 묶음이 백업에서 왔을 수 있다.
+     * Claude 가 고쳐 올린 제 확장은 권한이 그대로면 아니다. 그때도 {@link Consent#changed} 로 묻는다 (ADR-0064)
      */
     private boolean mustAsk(Ready r, Records.Entry old) {
-        if (old == null || r.candidate.origin().kind() != Origin.Kind.OFFICIAL) return true;
+        if (old == null || r.candidate.origin().kind() != Origin.Kind.OFFICIAL && !(made(r) && by != null && work == Work.UPDATE)) return true;
         PhoneRecords.Entry kept = phone.read().get(old.id());
         if (kept == null || kept.due() || kept.broken()) return true;
+        // 게스트의 기록은 게스트가 고칠 수 있다: 파일에서 깐 것을 만든 것으로 적어 가볍게 묻게 하지 못한다
+        if (made(r) && !kept.origin().equals(Origin.MADE.text())) return true;
         try {
-            return Consent.grown(allowed(kept), r.candidate.manifest());
+            Manifest was = allowed(kept), now = r.candidate.manifest();
+            // 받을 파일은 권한이 아니지만, 만든 것의 새 판을 묻는 창에는 그 주소가 보이지 않는다
+            return Consent.grown(was, now) || made(r) && !was.items("assets").equals(now.items("assets"));
         } catch (IOException e) {
             Log.w(TAG, old.id() + " 의 남겨 둔 묶음을 읽지 못해 다시 물음", e);
             return true;

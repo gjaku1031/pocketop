@@ -240,7 +240,7 @@ DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets
 - 마켓(#38): 확장마다의 상태와 할 수 있는 일은 `Market` 이 목록(`Catalog.View`)과 깔린 것의 기록(`Records`)을 견주어 정한다. 시킨 일은 `MarketDesk` 가 프로세스에 하나로 쥐니 화면이 닫혀도 이어진다. 폰 덱의 `MarketPage` 는 그것을 그리기만 한다. 까는 때에는 고른 항목을 지금 목록에서 id 와 해시로 다시 찾는다: 그새 내려간 확장을 깔지 않게. 설치 가이드의 추천 단계(`setup/ExtensionPicks`)와 개발자 옵션의 주소 추가(`RepositoryLook` → `Catalog.add`)도 같은 `MarketDesk` 에 시킨다 ([ADR-0053](adr/0053-market-compares-desk-orders.md)).
 - 깔린 확장은 엔진의 기록을 바로 읽어 안다 (`Records`). 쓰는 것은 엔진뿐이다. 제거는 `planRemoval` 로 물을 것을 받아 묻고 `remove` 를 부른다.
 - 우분투가 바뀐 뒤 다시 까는 것은 `Extensions.again` 이다 ([ADR-0052](adr/0052-extensions-return-after-ubuntu-changes.md)). 무엇이 깔려 있었는지는 폰의 장부(`PhoneRecords`, `files/extensions/`)가 안다. 부르는 자리는 `DeckApp.extensionsAgain` 하나이고, 앱이 뜰 때·화면이 보일 때·우분투 설치가 끝났을 때 온다.
-- MCP 로 온 청은 `mcp/ExtensionCommands` → `AgentExtensions` → `Extensions` 다. `Extensions.ByAgent` 가 붙고, 물을지와 묻는 일은 `Extensions` 안에서 한다 ([ADR-0055](adr/0055-agent-extension-requests.md)).
+- MCP 로 온 청은 `mcp/ExtensionCommands` → `AgentExtensions` → `Extensions` 다. `Extensions.ByAgent` 가 붙고, 물을지와 묻는 일은 `Extensions` 안에서 한다 ([ADR-0055](adr/0055-agent-extension-requests.md)). 우분투의 폴더에 만든 확장(`extension_make`)은 `guest/GuestTar.folder` 로 한 번 읽어 뜬 사본이 그 길을 간다 ([ADR-0064](adr/0064-extensions-made-in-ubuntu.md)).
 - 확장이 쓴 글을 화면에 낼 때는 `UntrustedText` 를 거친다.
 - 앱의 파일의 자리는 `guest/GuestScripts` 의 표에 적는다. 확장이 그 경로를 선언하지 못하게 하는 목록(`guest-files.list`)이 거기서 나온다. 표 밖에서 게스트에 파일을 쓰면 그 파일은 지켜지지 않는다.
 - 파일에서 까는 길은 마켓의 '파일에서 깔기'(개발자 옵션, `MarketDesk.installFile` → `PickedFile`)와 debug 종류의 디버그 명령 `ext` 다 ([DEBUGGING](DEBUGGING.md#앱-디버그-인텐트)). 타일과 위젯을 붙이는 일은 #40·#42 가 잇는다.

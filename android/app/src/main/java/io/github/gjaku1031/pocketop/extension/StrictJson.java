@@ -19,7 +19,7 @@ import java.util.Map;
  * 값은 {@code Map<String, Object>}(적힌 차례), {@code List<Object>}, {@code String}, {@code Boolean}, 정수 {@code Long}·{@code BigInteger},
  * 소수 {@code Double}, {@code null} 이다.
  */
-@NotShown("틀린 곳을 적는 로그")
+@NotShown("틀린 곳: 로그와 만든 확장을 고치는 Claude 가 읽는다 (ADR-0064)")
 final class StrictJson {
     /** manifest 의 상한 (규격 3장) */
     static final int MAX_BYTES = 256 * 1024;

@@ -11,7 +11,7 @@ import java.util.Map;
  * manifest 를 두 번에 나눠 읽는다 (규격 7장): 먼저 판을 가르는 다섯 항목만({@link #head}), 판이 맞을 때만 전체를({@link #full}).
  * 그래야 새 앱을 위한 manifest 가 옛 앱에서 "오류" 가 아니라 "업데이트가 필요해요" 로 보인다.
  */
-@NotShown("틀린 곳을 적는 로그")
+@NotShown("틀린 곳: 로그와 만든 확장을 고치는 Claude 가 읽는다 (ADR-0064)")
 final class ManifestReader {
     /** 이 앱이 아는 규격의 판 (지금은 하나뿐이라 가장 낮은 판도 같다) */
     static final int API = 1;

@@ -8,6 +8,7 @@ import io.github.gjaku1031.pocketop.mcp.ExtensionCommands;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -19,7 +20,7 @@ import java.util.stream.Collectors;
 
 /**
  * Claude 가 청한 확장 일 (#39, ADR-0055): 목록에서 id 로 골라 {@link Extensions} 에 넘긴다. 물을지와 묻는 일은 모두 거기서 한다.
- * 고를 수 있는 것은 목록에 있는 확장뿐이다: 주소나 파일은 받지 않는다.
+ * 고를 수 있는 것은 목록에 있는 확장과, 우분투의 폴더에 만들어 둔 제 확장({@link #make}, ADR-0064)뿐이다: 주소나 압축 파일은 받지 않는다.
  */
 public final class AgentExtensions implements ExtensionCommands.Port {
     /** 목록마다 보이는 상한. 커뮤니티 목록은 누구나 늘릴 수 있다 */
@@ -28,9 +29,17 @@ public final class AgentExtensions implements ExtensionCommands.Port {
     private final Extensions extensions;
     private final Supplier<Catalog.View> catalog;
     private final CatalogOffers.Repositories repositories;
+    private final Folders folders;
+
+    /** 게스트의 폴더를 여는 길. 운영은 {@link io.github.gjaku1031.pocketop.guest.GuestTar#folder} */
+    public interface Folders {
+        /** 그 폴더를 묶은 tar. 끝까지 읽은 때 폴더를 온전히 읽지 못했으면 던진다. 연 쪽이 닫는다 */
+        InputStream open(String guestPath) throws IOException;
+    }
 
     /** @param catalog 새로 받아 본 목록. 망을 쓴다 */
-    public AgentExtensions(Extensions extensions, Supplier<Catalog.View> catalog, CatalogOffers.Repositories repositories) {
+    public AgentExtensions(Extensions extensions, Supplier<Catalog.View> catalog, CatalogOffers.Repositories repositories, Folders folders) {
+        this.folders = folders;
         this.extensions = extensions;
         this.catalog = catalog;
         this.repositories = repositories;
@@ -66,7 +75,7 @@ public final class AgentExtensions implements ExtensionCommands.Port {
         List<String> out = new ArrayList<>();
         out.add(("- " + i.id + " " + (mine ? i.installed : i.entry == null ? "" : i.entry.version)).strip());
         if (i.feature != null) out.add(Texts.get(R.string.extension_feature));
-        else if (mine) out.add(i.official ? Texts.get(R.string.extension_official) : i.origin.isEmpty() ? Texts.get(R.string.market_mark_unchecked) : i.origin);
+        else if (mine) out.add(i.official ? Texts.get(R.string.extension_official) : i.made ? Texts.get(R.string.market_mark_made) : i.origin.isEmpty() ? Texts.get(R.string.market_mark_unchecked) : i.origin);
         else if (!i.official) out.add(String.valueOf(i.entry == null ? i.origin : i.entry.repository));
         if (!mine && i.official) {
             out.add(i.name);
@@ -103,6 +112,14 @@ public final class AgentExtensions implements ExtensionCommands.Port {
             if (e == null) return new Extensions.Result(false, Texts.get(R.string.extension_unknown), v.problem == null ? List.of() : List.of(FailureText.text(v.problem)));
             return extensions.install(by, new CatalogOffers(v, e, repositories), recommended && !extensions.installed().containsKey(id) ? recommended(v, id) : Set.of());   // 올릴 때는 사람이 따로 지운 것을 되살리지 않는다
         });
+    }
+
+    /** 의존은 공식 목록에서만 찾는다. 망은 찾을 것이 있을 때만 쓴다 */
+    @Override public Extensions.Result make(String folder, Supplier<Runnable> asking) {
+        return run(asking, by -> extensions.installMade(by, () -> folders.open(folder), (id, from) -> {
+            for (ExtensionEntry e : catalog.get().official()) if (e.id.equals(id)) return Offer.listed(e, () -> repositories.archive(e));
+            return null;
+        }));
     }
 
     @Override public Extensions.Result remove(String id, boolean dependents, boolean purge, Supplier<Runnable> asking) {

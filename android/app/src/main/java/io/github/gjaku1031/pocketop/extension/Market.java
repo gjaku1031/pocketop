@@ -88,6 +88,8 @@ public final class Market {
         final boolean kept;
         /** 앱에 실려 나오는 확장이면 그 기능: 깔기와 지우기가 앱의 스위치다 (ADR-0054). 아니면 null */
         public final AppFeatures.Feature feature;
+        /** 우분투의 Claude 가 만들었다 (ADR-0064): 고치는 것도 Claude 에게 말해서 한다 */
+        public final boolean made;
         /** 깔린 것의 출처 ({@link Origin#text}). 폰이 모르면 빈 글 ({@link #origin}), 깔려 있지 않으면 null */
         final String origin;
 
@@ -105,6 +107,7 @@ public final class Market {
             this.icon = manifest != null && manifest.json().get("icon") instanceof String s && s.startsWith("nf:") ? Character.toString(Integer.parseInt(s.substring(3), 16)) : null;
             this.official = official;
             this.origin = origin;
+            this.made = Origin.MADE.text().equals(origin);
             this.installed = installed;
             this.mark = mark;
             this.why = why;
@@ -141,6 +144,7 @@ public final class Market {
             kept = false;
             feature = f;
             origin = null;
+            made = false;
         }
 
         /** 상세에 보일 판: 깔거나 올리면 될 판이고, 깔린 것뿐이면 그 판 */
@@ -324,7 +328,7 @@ public final class Market {
     private Read kept(PhoneRecords.Entry e) {
         if (e.digest().isEmpty()) return null;
         try {
-            Read r = read(Files.readAllBytes(new File(new PhoneRecords(port.phone()).bundle(e.digest()), Bundle.MANIFEST).toPath()), e.id(), Repository.of(e.origin()) != null);
+            Read r = read(Files.readAllBytes(new File(new PhoneRecords(port.phone()).bundle(e.digest()), Bundle.MANIFEST).toPath()), e.id(), Origin.outside(e.origin()));
             return r.manifest != null && r.why == null && conflicts(r.manifest).isEmpty() ? r : null;
         } catch (IOException x) {
             Log.i(Extensions.TAG, e.id() + " 의 묶음이 폰에 없음");
@@ -376,7 +380,7 @@ public final class Market {
 
     private Read inPlace(Records.Entry r) {
         try {
-            return read(Files.readAllBytes(new File(r.folder(port.guestRoot()), Bundle.MANIFEST).toPath()), r.id(), Repository.of(r.origin()) != null);
+            return read(Files.readAllBytes(new File(r.folder(port.guestRoot()), Bundle.MANIFEST).toPath()), r.id(), Origin.outside(r.origin()));
         } catch (IOException e) {
             Log.w(Extensions.TAG, "깔린 " + r.id() + " 의 manifest 를 읽지 못함", e);
             return new Read(null, r.id(), null);   // 까는 중이거나 우분투가 바뀌었다. 무엇이 문제인지는 기록의 상태가 말한다
@@ -392,7 +396,7 @@ public final class Market {
         String name = id;
         if (digest != null && !digest.isEmpty()) {
             try {
-                name = read(Files.readAllBytes(new File(new PhoneRecords(port.phone()).bundle(digest), Bundle.MANIFEST).toPath()), id, Repository.of(origin) != null).name;
+                name = read(Files.readAllBytes(new File(new PhoneRecords(port.phone()).bundle(digest), Bundle.MANIFEST).toPath()), id, Origin.outside(origin)).name;
             } catch (IOException e) { Log.i(Extensions.TAG, id + " 의 묶음이 폰에 없음"); }
         }
         ExtensionEntry e = name.equals(id) ? entry(id, origin) : null;
@@ -439,6 +443,7 @@ public final class Market {
         facts.add(i.installed == null ? Texts.get(R.string.market_version, i.version())
                 : i.installed.equals(i.version()) ? Texts.get(R.string.market_version_installed, i.installed) : Texts.get(R.string.market_version_update, i.installed, i.version()));
         if (i.entry != null && !"".equals(i.origin)) facts.add(Texts.get(i.official ? R.string.market_source_official : R.string.market_source, UntrustedText.word(i.entry.repository.toString())));
+        if (i.made) facts.add(Texts.get(R.string.market_source_made));
         if (i.entry != null && i.entry.untagged()) facts.add(Texts.get(R.string.market_untagged, i.entry.commit.substring(0, 7)));
         if (m == null) return new Detail(i, warning, facts, "", List.of(), List.of());
         facts.add(Texts.get(R.string.market_license, UntrustedText.name((String) m.json().get("license"), "—")));
@@ -471,6 +476,7 @@ public final class Market {
     }
 
     private static String unchecked(Item i) {
+        if (i.made) return Texts.get(R.string.ext_unchecked_made);
         if (i.installed != null && i.origin.isEmpty()) return Texts.get(R.string.ext_unchecked_unknown);
         Repository from = i.installed == null ? i.entry.repository : Repository.of(i.origin);
         return from == null ? Texts.get(R.string.ext_unchecked_file) : Texts.get(R.string.ext_unchecked, UntrustedText.word(from.owner));

@@ -215,15 +215,26 @@ class NoticesTest {
         long approve = notices.post(DeckRequest.approve("위험", ""), got::add);
         long secret = notices.post(DeckRequest.secret("비밀번호", "", "칸"), got::add);
         long show = notices.post(DeckRequest.show("pin", "번호", "", "1234"), got::add);
+        long allow = notices.post(DeckRequest.allow("고친 확장", "바뀌는 파일", new DeckRequest.Checklist("", null, "", List.of())), got::add);
         assertFalse(notices.act(approve));
+        assertFalse(notices.act(allow), "본인 확인이 없어도 폰에서만 (ADR-0064)");
         assertFalse(notices.act(secret));
         assertFalse(notices.act(show));
         assertTrue(got.isEmpty());
-        assertEquals(3, notices.waiting().size());
+        assertEquals(4, notices.waiting().size());
         long act = notices.post(DeckRequest.act("install", "새 판", "", "설치"), got::add);
         assertTrue(notices.act(act));
         assertEquals(Outcome.ALLOWED, got.get(0).outcome());
         assertFalse(notices.act(act), "끝난 요청");
+    }
+
+    /** 화면 잠금이 있어도 본인 확인 창을 띄우지 않고 끝난다 (ADR-0064) */
+    @Test void 허용만_받는_요청은_폰에서_한_번에_끝난다() {
+        List<Notices.Answer> got = new ArrayList<>();
+        long id = notices.post(DeckRequest.allow("고친 확장", "바뀌는 파일", new DeckRequest.Checklist("", null, "", List.of())), got::add);
+        assertEquals(Notices.Allow.DONE, notices.allow(id, TestNotices.locked(new UnlockSkip(false))));
+        assertEquals(Outcome.ALLOWED, got.get(0).outcome());
+        assertTrue(notices.waiting().isEmpty());
     }
 
     // ================= 비밀값 =================

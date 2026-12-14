@@ -63,6 +63,20 @@ class MarketTest {
         assertNull(m.find(Tab.INSTALLED, "alice.note"));
     }
 
+    @Test void 만든_것은_내가_만든_것으로_보이고_지울_수_있다() throws Exception {
+        port.installed(ext("my.todo", "1.0.0"), "made");
+        port.installed(ext("my.file", "1.0.0"), "file");
+        port.record(ext("my.file", "1.0.0"), "made", "installed");
+        Market m = market();
+        Market.Item i = m.find(Tab.INSTALLED, "my.todo");
+        assertTrue(i.made);
+        assertFalse(i.official);
+        check(i, Mark.INSTALLED, null, Act.REMOVE);
+        assertEquals("우분투의 Claude 가 만든 확장이에요. Pocketop 이 살펴보지 않았어요", m.detail(i).warning());
+        assertTrue(m.detail(i).toString().contains("이 폰의 우분투에서 만들었어요"), m.detail(i).toString());
+        assertFalse(m.find(Tab.INSTALLED, "my.file").made, "폰의 장부가 아는 출처만 본다");
+    }
+
     /** 게스트의 기록은 게스트의 프로그램이 고칠 수 있다: 공식 표시는 폰이 아는 출처만 본다 (#160) */
     @Test void 기록만_공식으로_고친_확장은_공식으로_보이지_않는다() throws Exception {
         official(ext("ssh", "1.1.0"));

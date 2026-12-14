@@ -54,7 +54,7 @@ class AgentExtensionsTest {
         extensions = new Extensions(port, notices);
         ExtensionCommands.add(commands, new AgentExtensions(extensions, () -> {
             try { return view == null ? view = lists.received(dir.resolve("lists").toFile()) : view; } catch (JSONException e) { throw new IllegalStateException(e); }
-        }, e -> repositories.get(e.id).open()));
+        }, e -> repositories.get(e.id).open(), folder -> { throw new AssertionError("폴더는 MadeExtensionsTest 가 본다"); }));
     }
 
     private static Map<String, Object> manifest(String id, String version) { return FakeExtensionPort.manifest(id, version); }

@@ -9,6 +9,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -28,7 +29,7 @@ import java.util.List;
  * <li>풀기: 시스템 tar (`/system/bin/tar`, toybox). 패키지 이름을 바꾼 새 앱(#232)엔 아직 게스트가 없어서.</li>
  * </ul>
  */
-final class GuestTar {
+public final class GuestTar {
     private static final String TAG = Backup.TAG;
 
     /** tar 인자 → 띄울 프로세스 */
@@ -110,6 +111,38 @@ final class GuestTar {
                 int code = waitFor(pr);
                 Log.i(TAG, "우분투 tar 풀기 끝: 종료 " + code);
                 if (code != 0) throw failed(Texts.get(R.string.backup_tar_unpack_failed), code, log);
+            }
+        };
+    }
+
+    /**
+     * 게스트의 폴더 하나를 묶은 tar (압축하지 않는다). 끝까지 읽은 때, 폴더가 없거나 묶는 사이에 바뀌었으면 던진다. 닫으면 묶던 것을 멈춘다.
+     * 게스트의 tar 로 읽는 까닭: Java 로 훑으면 이름 하나에 앱이 죽을 수 있고 (F-30), 경로 안의 절대 링크는 게스트에서만 맞다 (F-56)
+     *
+     * @param path 게스트의 절대 경로
+     */
+    public static InputStream folder(String path) throws IOException { return folder(path, GUEST); }
+
+    static InputStream folder(String path, Command cmd) throws IOException {
+        // 폴더 안의 링크는 링크로 담긴다: 풀어 보는 쪽이 거절한다
+        Process p = cmd.build(List.of("--create", "--file=-", "--format=gnu", "--numeric-owner", "--hard-dereference", "--directory=" + path, "."))
+                .redirectError(new File("/dev/null")).start();
+        p.getOutputStream().close();
+        return new FilterInputStream(p.getInputStream()) {
+            @Override public int read() throws IOException { return done(super.read()); }
+            @Override public int read(byte[] b, int off, int len) throws IOException { return done(super.read(b, off, len)); }
+
+            private int done(int n) throws IOException {
+                if (n >= 0) return n;
+                int code = waitFor(p);
+                // GNU tar: 1 = 묶는 사이 바뀐 파일이 있음, 2 = 실패
+                if (code != 0) throw new ShownFailure(Texts.get(code == 1 ? R.string.ext_made_moving : R.string.ext_made_folder, path));
+                return n;
+            }
+
+            @Override public void close() throws IOException {
+                p.destroy();
+                super.close();
             }
         };
     }

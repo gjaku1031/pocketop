@@ -28,8 +28,17 @@ public final class Repository {
         return of(s.replaceFirst("(?i)^(https://)?(www\\.)?github\\.com/", "https://github.com/"));
     }
 
+    /**
+     * 폰에서 만든 확장의 id 앞부분 (ADR-0064, 규격 3.1 "id"). GitHub 에 이 이름의 계정이 있어도 그 저장소의 확장은 받지 않는다:
+     * 그래야 목록을 보지 않고도 만든 것이 남의 id 를 쓰거나 덮지 않는다. 색인 도구(tools/ci/ext-index.py)의 MADE 와 같다
+     */
+    public static final String MADE = "my";
+
+    /** 폰에서 만든 확장의 id 인가 */
+    public static boolean made(String id) { return id.startsWith(MADE + "."); }
+
     /** 이 저장소에서 온 목록 밖 확장의 id 로 맞는지: {@code <소유자>.<이름>} (규격 3.1 "id"). 공식을 사칭하지 못하게 */
-    public boolean mayOwn(String id) { return id.startsWith(owner.toLowerCase(Locale.ROOT) + "."); }
+    public boolean mayOwn(String id) { return id.startsWith(owner.toLowerCase(Locale.ROOT) + ".") && !made(id); }
 
     /** GitHub 은 대소문자를 가리지 않는다 */
     @Override public boolean equals(Object o) {

@@ -1574,10 +1574,21 @@
     <string name="ext_again_title">Reinstall the extension %1$s?</string>
     <string name="ext_unchecked">Not reviewed: Pocketop has not checked this extension. Repository owner: %1$s</string>
     <string name="ext_unchecked_file">Not reviewed: this extension was loaded from a file. Pocketop has not checked it</string>
+    <string name="ext_unchecked_made">Not reviewed: Claude in your Ubuntu made this extension. Pocketop has not checked it</string>
     <string name="ext_unchecked_unknown">Not reviewed: Pocketop cannot tell where this extension came from</string>
     <string name="ext_file_broken">this is not an extension bundle (.tar.gz), or the file is damaged</string>
     <string name="ext_file_big">the bundle is too big (up to %1$d MB and %2$d files)</string>
     <string name="ext_file_official">%1$s is an id used by official extensions. Change it to another id in the form owner.name</string>
+    <string name="ext_made_id">An extension made on this phone needs an ID like my.name (now %1$s)</string>
+    <string name="ext_made_version">The version number is the same as the installed one (%1$s). Raise version in extension.json</string>
+    <string name="ext_made_broken">some parts do not follow the extension format. Fix the ones below and try again</string>
+    <string name="ext_made_folder">Could not read this Ubuntu folder. Check the path: %1$s</string>
+    <string name="ext_made_moving">Files in the folder changed while it was being read. Try again when they are finished: %1$s</string>
+    <string name="ext_made_same">It asks for no new permissions or commands. Only file contents change, within what you already allowed.</string>
+    <string name="ext_made_changed">Files that change</string>
+    <string name="ext_made_file_new">%1$s (new)</string>
+    <string name="ext_made_file_gone">%1$s (removed)</string>
+    <string name="ext_made_more">%1$d more</string>
     <string name="ext_full_access">An extension gets everything Pocketop can do, including the phone shell if wireless debugging is paired. The list below is what its author declared. Pocketop can not enforce it.</string>
     <string name="ext_apt">Packages installed with apt</string>
     <string name="ext_script_packages">Packages installed by a script (outside the Ubuntu archive)</string>
@@ -1781,6 +1792,7 @@
     <string name="market_mark_broken">Broken</string>
     <string name="market_mark_gone">Withdrawn</string>
     <string name="market_mark_unchecked">Not reviewed</string>
+    <string name="market_mark_made">Made by me</string>
     <string name="market_conflict">Can not be used together with %1$s</string>
     <string name="market_update_waits">The new version can not be installed yet: %1$s</string>
     <string name="market_broken">A program of this extension kept stopping, so it was turned off</string>
@@ -1795,6 +1807,7 @@
     <string name="market_version_update">Version: %1$s installed, %2$s available</string>
     <string name="market_source_official">Official list · only the reviewed commit is installed · %1$s</string>
     <string name="market_source_app">Comes with Pocketop. Turns on and off with nothing to download.</string>
+    <string name="market_source_made">Made in Ubuntu on this phone. New versions also come from Ubuntu.</string>
     <string name="market_feature_used">Can\'t be removed while these extensions use it: %1$s</string>
     <string name="market_source">Repository: %1$s</string>
     <string name="market_license">License: %1$s</string>
@@ -1868,6 +1881,9 @@
     <string name="extension_query">Word to search for. Everything if omitted</string>
     <string name="extension_install_title">Install an extension</string>
     <string name="extension_install_desc">Installs an extension from the list, or updates it to the listed version if it is already installed. [Dangerous: a new installation, an update that asks for more permissions, or a community extension runs only after the user taps \'Allow\' in Pocketop on the phone and confirms with a fingerprint or the screen lock. Tell the user to look at the phone.]</string>
+    <string name="extension_make_title">Install a made extension</string>
+    <string name="extension_make_desc">Installs an extension you made in an Ubuntu folder (extension.json and scripts), or updates it to the version you edited. The skill deck:make-extension explains how to make one. If it does not follow the format, nothing is asked of the user and every mistake is listed: fix them and call this again. [Dangerous: when it is valid, the user always has to tap \'Allow\' in Pocketop on the phone. A new install or more permissions also need a fingerprint or the screen lock. Tell the user to look at the phone.]</string>
+    <string name="extension_make_path">Folder of the extension you made (guest path, for example ~/pocketop-extensions/todo)</string>
     <string name="extension_remove_title">Remove an extension</string>
     <string name="extension_remove_desc">Removes an installed extension. Its settings and data are deleted only with purge. [Dangerous: if data is deleted, other extensions are removed too, files changed since the installation, or the extension is not official, it runs only after the user taps \'Allow\' in Pocketop on the phone and confirms with a fingerprint or the screen lock. Tell the user to look at the phone.] The user chooses on the phone whether changed files are put back.</string>
     <string name="extension_id">Extension id, as shown by extension_list</string>
