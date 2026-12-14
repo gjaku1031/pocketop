@@ -6,7 +6,7 @@ ACTION="['plasmashell', 'show-on-mouse-pos', '', '']"
 accel() { method=$1; shift; timeout 10 gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel --method "org.kde.KGlobalAccel.$method" "$ACTION" "$@"; }
 case $1 in
   off)
-    # 클립보드 목록이 아직 등록되지 않았거나 사람이 이미 비워 두었으면(기본값도 비어 온다) 실패로 끝난다: 우리가 푼 것이 아니다. 다음에 데스크탑이 뜰 때 다시 한다
+    # 클립보드 목록이 아직 등록되지 않았거나 사람이 이미 비워 두었으면(기본값도 비어 온다) 실패로 끝난다: 우리가 푼 것이 아니다. bin/desktop-terminal 의 paste-wait 가 뒤에서 다시 해 본다
     case $(accel defaultShortcut) in *$META_V*) ;; *) exit 1 ;; esac
     case $(accel shortcut) in *$META_V*) accel setForeignShortcut '@ai []' > /dev/null ;; esac ;;
   on)

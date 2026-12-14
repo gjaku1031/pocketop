@@ -21,6 +21,7 @@ import json, sys
 v = json.load(open(sys.argv[1])); v[sys.argv[2]] = sys.argv[3]; json.dump(v, open(sys.argv[1], "w"))
 P
     ;;
+  gdbus*hortcut*) [ ! -e "$FAKE/late" ] || { echo "(@ai [],)"; exit; } ;;&   # plasmashell 이 아직 등록하지 않았다
   gdbus*defaultShortcut*) echo "([268435542],)" ;;
   gdbus*setForeignShortcut*) case $* in *'[]') : > "$FAKE/paste" ;; *) echo 268435542 > "$FAKE/paste" ;; esac ;;
   gdbus*.shortcut*) [ ! -e "$FAKE/kde-gone" ] || exit 1; echo "([$(cat "$FAKE/paste")],)" ;;
@@ -84,6 +85,13 @@ toggle() { run desktop-terminal "" env POCKETOP_SETTING=cmd-copy-paste POCKETOP_
 eq "켜면 터미널이 ⌘C·⌘V 를 쓰고 KDE 의 ⌘V 가 꺼진다" "super+c=copy_to_clipboard super+v=paste_from_clipboard/" "$(toggle true)"
 eq "끄면 되돌린다" "super+c=ignore super+v=ignore/268435542" "$(toggle false)"
 toggle true > /dev/null; run desktop-terminal uninstall ./uninstall.sh; eq "켠 채 지워도 되돌린다" 268435542 "$(cat "$T/fake/paste")"
+# 첫 시작에서 plasmashell 이 ⌘V 를 setup 보다 늦게 등록한다
+late() { fresh; : > "$T/fake/late"; put desktop-terminal install; save desktop-terminal '{"cmd-copy-paste": true}'; SECONDS=0; run desktop-terminal "" bin/desktop-terminal setup > /dev/null; took=$SECONDS; sleep 3; was_=$(cat "$T/fake/paste"); }
+off_in() { for _ in $(seq "$1"); do [ -s "$T/fake/paste" ] || break; sleep 1; done; cat "$T/fake/paste"; }
+late; rm "$T/fake/late"; eq "⌘V 가 늦게 등록돼도 뒤에서 기다렸다 끄고, setup 은 기다리지 않고 끝난다" "268435542//quick" "$was_/$(off_in 10)/$([ "$took" -lt 10 ] && echo quick)"
+sleep 2; eq "끈 것을 적어 두어, 지우면 되돌린다" "yes/268435542" "$([ -e "$(state desktop-terminal)/paste-key" ] && echo yes)/$(run desktop-terminal uninstall ./uninstall.sh; cat "$T/fake/paste")"
+late; run desktop-terminal uninstall ./uninstall.sh; rm "$T/fake/late"; sleep 5; eq "기다리는 사이에 지우면 끄지 않는다" 268435542 "$(cat "$T/fake/paste")"
+late; save desktop-terminal '{"cmd-copy-paste": false}'; rm "$T/fake/late"; sleep 5; eq "기다리는 사이에 설정을 끄면 끄지 않는다" 268435542 "$(cat "$T/fake/paste")"
 
 # ---------- 앱의 옛 손질이 있는 데스크탑: 그 단축키는 그쪽의 것이다 ----------
 fresh; old_entry deck-toggle-browser Alt+1; old_entry deck-toggle-terminal Alt+T; put desktop-terminal install; put launcher install

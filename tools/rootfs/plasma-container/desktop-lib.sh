@@ -25,7 +25,7 @@ up() {
   until_ 20 test -S "$XDG_RUNTIME_DIR/wayland-5"; sleep 2
   kbuildsycoca6 > /dev/null 2>&1
   plasmashell --no-respawn >> /out/plasmashell.log 2>&1 &
-  until_ 30 ready; sleep 8; }
+  until_ 30 ready; sleep "${SETTLE:-8}"; }
 down() { pkill -x plasmashell; until_ 10 gone plasmashell; pkill -x kwin_wayland; until_ 10 gone kwin_wayland; rm -f /tmp/xdg/wayland-5 /tmp/xdg/wayland-5.lock; }
 N=0
 kjs() { # kjs <글>: KWin 안에서 돌리고 print 한 것을 낸다

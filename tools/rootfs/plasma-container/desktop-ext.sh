@@ -18,6 +18,8 @@ T=desktop-terminal
 command_ $T
 # ---------- 1. 터미널 (창의 앞뒤와 새 창은 term-window.sh) ----------
 W=pocketop.ghostty
+# 게스트처럼 KWin 스크립트가 하나 더 떠 있다: 우리 것 뒤에 있으면 다시 띄울 때 번호가 겹친다
+mkdir -p /usr/share/kwin/scripts; cp -r /guest/rootfs/usr/share/kwin/scripts/pocketop-menu /usr/share/kwin/scripts/
 up
 eq "깔기 전: 기본 그림, KDE 의 ⌘V" "org.kde.image Meta+V" "$(wall) $(paste_key)"
 t_install() { run $T install ./install.sh && run $T install ./reload.sh; }
@@ -54,6 +56,17 @@ t_install; run $T "" $T setup; sleep 14; eq "다시 깔기" " none org.kde.image
 run $T update ./install.sh; run $T update ./reload.sh; a=$(loaded); run $T "" $T toggle
 pkill ghostty; down; up
 eq "올린 뒤에도, 다시 로그인해도 KWin 스크립트가 떠 있다" "true true" "$a $(loaded)"
+ids() { qdbus6 org.kde.KWin | grep -c /Scripting/Script; }
+flip() { run $T "" $T toggle; sleep 1; wins; }
+(ids; run $T "" $T toggle); until_ 20 has_win $W; sleep 2; a=$(wins); run $T update ./install.sh; run $T update ./reload.sh; sleep 1
+eq "다시 로그인한 뒤 켜진 채 올려도 앞뒤로 간다" "$W:up* $W:down $W:up*" "$a $(flip) $(flip)"
+t_remove; sleep 1; eq "켜진 채 지운 뒤에도 다른 KWin 스크립트를 띄울 수 있다 (런처, 검색창)" "$W:up*" "$(wins)"
+t_install; sleep 1; eq "지웠다 다시 깔아도 앞뒤로 간다" "$W:down $W:up*" "$(flip) $(flip)"
+pkill -f -- "--class=$W "; down
+# 한 번도 쓰지 않은 데스크탑: ⌘V 의 줄이 없고, setup 이 plasmashell 의 등록보다 먼저 돌 수 있다
+sed -i '/^show-on-mouse-pos=/d' ~/.config/kglobalshortcutsrc; rm -f ~/.local/state/pocketop/ext/$T/paste-key
+SETTLE=0 up; run $T "" $T setup; echo "(setup 이 끝난 때의 ⌘V: $(run $T "" ./paste-key.sh off && echo 등록됨 || echo 아직))"; sleep 25
+eq "켜 둔 사람의 ⌘V 는 첫 시작에서도 풀린다" "none yes" "$(paste_key) $([ -e ~/.local/state/pocketop/ext/$T/paste-key ] && echo yes)"
 # shellcheck disable=SC2034  # run 이 읽는다
 down; UP=0; t_remove; UP=1; up
 eq "꺼진 채 지우고 다시 켜기" " Meta+V org.kde.image 0" "$(t_key) $(paste_key) $(wall) $(grep -c DeckDesktopTerm ~/.config/kglobalshortcutsrc)"

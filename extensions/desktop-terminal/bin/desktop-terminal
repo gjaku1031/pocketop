@@ -8,6 +8,7 @@
 #                     desktop-terminal first            첫 탭이 도는 것: 고른 명령, 끝나면 셸
 #                     desktop-terminal place            실행 항목을 놓는다 (install)
 #                     desktop-terminal settle           옛 판이 쥐던 단축키를 풀고 ⌘V 를 설정에 맞춘다 (reload)
+#                     desktop-terminal paste-wait       KDE 가 ⌘V 를 등록하기를 기다렸다 끈다 (setup, apply 가 뒤로 띄운다)
 #                     desktop-terminal undo             지울 때: ⌘V 를 되돌린다
 # 창을 앞으로 가져오고 내리는 것은 KWin 스크립트가 맡는다 (kwin/). 앱의 옛 손질을 쓰는 데스크탑에는 같은 것이 이미 있어 그것을 부르기만 한다.
 set -uo pipefail
@@ -171,6 +172,27 @@ paste_key() {
   fi
 }
 
+# 한 번도 쓰지 않은 데스크탑에서는 plasmashell 이 클립보드 목록을 setup 보다 늦게 등록하기도 한다: 그 전에는 끌 것이 없다. startup 은 30초 안에 끝나야 해 뒤에서 기다린다
+wait_paste() {
+  [ "$(setting cmd-copy-paste false)" = true ] && [ ! -e "$PASTE" ] && desktop_up && ! legacy || return 0
+  setsid "$0" paste-wait > /dev/null 2>&1 < /dev/null &
+}
+paste_wait() {
+  local i
+  unset POCKETOP_SETTING   # 기다리는 동안 사람이 설정을 다시 끌 수 있다: 파일의 값을 본다
+  exec 9>> "$RUN/pocketop-terminal-paste.lock"
+  flock -n 9 || return 0   # 이미 기다린다
+  for i in $(seq 150); do
+    sleep 2
+    # 그 사이에 확장을 지웠거나(실행 항목이 없다) 설정을 껐거나 이미 껐으면 그만둔다
+    [ -e "$ENTRY" ] && [ ! -e "$PASTE" ] && [ "$(setting cmd-copy-paste false)" = true ] || return 0
+    paste_key
+    [ -e "$PASTE" ] || continue
+    sleep 1; "$POCKETOP_EXT_DIR/paste-key.sh" off   # plasmashell 이 등록하는 도중이었으면 제 값을 뒤이어 적었다
+    return
+  done
+}
+
 settle() {
   desktop_up && ! legacy || return 0
   free_key
@@ -184,13 +206,14 @@ setup() {
   entry && sycoca
   for i in $(seq 20); do [ "$(plasma 'print(desktops().length > 0)')" = true ] && break; [ "$i" = 20 ] && return 1; sleep 1; done
   settle
+  wait_paste
 }
 
 apply() {
   write_conf
   pkill -USR2 -f -- "--class=(deck\.monitor-term|pocketop\.ghostty) " || true   # ghostty 는 USR2 에 설정을 다시 읽는다
   # 데스크탑이 꺼져 있으면 다음에 뜰 때 setup 이 맞춘다
-  if [ "${POCKETOP_SETTING:-}" = cmd-copy-paste ]; then settle; fi
+  if [ "${POCKETOP_SETTING:-}" = cmd-copy-paste ]; then settle; wait_paste; fi
   return 0
 }
 
@@ -212,5 +235,6 @@ undo() {
 
 case ${1:-} in
   open|window|toggle|setup|apply|first|place|settle|undo) "$1" ;;
+  paste-wait) paste_wait ;;
   *) echo "usage: desktop-terminal open | window | toggle | setup | apply | first | place | settle | undo" >&2; exit 2 ;;
 esac
