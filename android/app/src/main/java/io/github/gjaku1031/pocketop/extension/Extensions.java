@@ -174,6 +174,7 @@ public final class Extensions {
     private final GuestEngine engine;
     private final PhoneRecords phone;
     private final Themes themes;
+    private final WidgetPresets presets;
     /** 아래 넷은 this 잠금 */
     private boolean busy, cancelled;
     /** 확인창의 답을 기다리는 스레드 */
@@ -196,13 +197,16 @@ public final class Extensions {
         this.phone = new PhoneRecords(port.phone());
         this.themes = new Themes(port.deck(), new Desktop(), new Themes.Installed() {
             @Override public List<Theme> themes() { return Theme.of(declared(), port.guestRoot()); }
-            @Override public List<Widget> widgets() {
-                List<Widget> out = new ArrayList<>(BuiltinWidgets.ALL);
-                out.addAll(BuiltinWidgets.BAR);
-                out.addAll(DeclaredWidgets.of(declared()));
-                return out;
-            }
+            @Override public List<Widget> widgets() { return placeable(declared()); }
         });
+        this.presets = new WidgetPresets(port.deck());
+    }
+
+    /** 놓을 수 있는 위젯 모두 (앱의 것도) */
+    private static List<Widget> placeable(List<Declared.Item> declared) {
+        List<Widget> out = BuiltinWidgets.own();
+        out.addAll(DeclaredWidgets.of(declared));
+        return out;
     }
 
     // ================= 한 번에 하나 =================
@@ -595,6 +599,7 @@ public final class Extensions {
     private Result around(Collection<String> ids, boolean keepChanged, Task task) throws IOException, InterruptedException {
         at(Stage.WORKING);
         Runnable up = port.hold(ids);
+        Set<String> had = settled();
         try {
             Themes.Held theme = themes.hold(ids, keepChanged);
             List<String> lines = new ArrayList<>();
@@ -603,11 +608,28 @@ public final class Extensions {
                 r = task.run();
             } finally {
                 try { lines.addAll(theme.release()); } catch (IOException e) { Log.w(TAG, "벗겨 둔 테마를 되돌리지 못함. 다음에 다시 한다", e); }
+                lines.addAll(layout(had));
             }
             lines.addAll(0, r.lines);
             return new Result(r.done, r.title, lines);
         } finally {
             up.run();
+        }
+    }
+
+    /** 깔려 있는 것. 처음 까는 중에 끊긴 것은 아직 아니다 */
+    private Set<String> settled() { return installed().values().stream().filter(e -> !e.state().equals("installing")).map(Records.Entry::id).collect(Collectors.toSet()); }
+
+    /** 확장이 바뀐 뒤의 위젯 배치 ({@link WidgetPresets}). 안 되더라도 확장의 일은 된 것이다 */
+    private List<String> layout(Set<String> had) {
+        try {
+            Set<String> now = settled();
+            if (now.equals(had) && !presets.unfinished(now)) return List.of();   // 대부분의 일: 선언을 읽지 않는다
+            List<Declared.Item> declared = declared();
+            return presets.follow(had, now, declared, placeable(declared));
+        } catch (IOException e) {
+            Log.w(TAG, "위젯 배치를 맞추지 못함", e);
+            return List.of();
         }
     }
 
@@ -1166,13 +1188,15 @@ public final class Extensions {
      * 맞추지 못했거나(던진다) 우분투가 아직 없으면 엔진을 부르지 않는다
      */
     private List<String> settle() throws IOException, InterruptedException {
+        Set<String> had = settled();
         List<String> lines = new ArrayList<>(settleEngine());
         // 테마는 확장이 다 정리된 뒤다: 그때 깔려 있는 것으로 다시 입힌다. 안 되더라도 다른 일을 막지 않고 다음에 다시 해 본다
         try { lines.addAll(themes.settle()); } catch (IOException e) { Log.w(TAG, "끊긴 테마 일을 끝내지 못함", e); }
+        lines.addAll(layout(had));
         return lines;
     }
 
-    private boolean unfinished() { return Records.unfinished(port.guestHome()) || unsettled() || themes.unfinished(); }
+    private boolean unfinished() { return Records.unfinished(port.guestHome()) || unsettled() || themes.unfinished() || presets.unfinished(settled()); }
 
     private List<String> settleEngine() throws IOException, InterruptedException {
         if (bare()) return List.of();

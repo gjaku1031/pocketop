@@ -5,6 +5,8 @@
  *   status  = 오른쪽 끝, 트레이 다음: [머신 CPU·RAM] [Claude 5h·7d] [카메라] [마이크] [시계] → 머신·사용량 칩은 누르면 상세 창.
  *             카메라·마이크 칩은 쓰는 동안에만 온다. 칩의 차례와 켜고 끄기는 앱의 위젯 배치가 정하고, 여기서는 온 차례대로 그린다 (pocketop #159)
  *   확장의 칩(규격 3.6 의 desktop-bar-*, id 에 빗금)은 side 가 start 면 연결 칩 다음, end 면 머신 칩 앞. 누르면 제 창, 창이 없으면 앱에 알린다 (press)
+ * 막대가 아니라 바탕에 놓으면 part 와 상관없이 바탕 위 위젯이다 (pocketop #160, 규격 3.6 의 desktop): 같은 파일의 desk 를 카드로 쌓고 (DeckDesk),
+ *   창에 다 가려졌는지(DeckCover)를 앱에 알린다 (desk seen|covered). 누르면 막대의 칩과 같은 길로 창이 열린다.
  * 값은 Deck 앱이 /run/deck/deck-bar.json (v2) 에 쓴다 (원본 android ui/DesktopBar.java). 칩과 창은 모니터와 같은 그리기 코드가 적은
  * 그리기 목록이라 여기서는 자리를 셈하지 않고 그대로 그린다 (DeckOps). 글꼴은 Deck 이 게스트에 넣은 Pretendard (FontLoader).
  * 파일 읽기(XMLHttpRequest file://)는 deck-desktop 이 켠 QML_XHR_ALLOW_FILE_READ=1 이 있어야 된다.
@@ -26,7 +28,8 @@ import org.kde.kirigami as Kirigami
 PlasmoidItem {
     id: root
 
-    readonly property bool connectPart: Plasmoid.configuration.part === "connect"
+    readonly property bool deskPart: Plasmoid.formFactor === PlasmaCore.Types.Planar
+    readonly property bool connectPart: !deskPart && Plasmoid.configuration.part === "connect"
     /** Deck 이 쓴 값 (없거나 깨졌으면 null) */
     property var bar: null
     property double now: Date.now()
@@ -61,8 +64,27 @@ PlasmoidItem {
 
     // 클립보드 기록(Klipper): 트레이에서 뺀 클립보드 위젯 대신 여기서 띄운다 (#486, DeckClipboard.qml). 상태 위젯 하나에서만.
     // 플라즈마 비공개 모듈을 쓰므로 Loader 로 따로 읽는다 (못 읽어도 칩은 남는다)
-    Loader { active: !root.connectPart; source: "DeckClipboard.qml" }
+    Loader { active: !root.connectPart && !root.deskPart; source: "DeckClipboard.qml" }
     preferredRepresentation: fullRepresentation
+
+    // 바탕이 가려졌는지: 앱이 아는 것(desk.seen)과 다르면 알린다. 앱이 다시 떠도, 알린 것이 닿지 않아도 맞춰진다
+    Loader {
+        id: cover
+        active: root.deskPart
+        source: "DeckCover.qml"
+        onLoaded: item.screen = Qt.binding(() => root.Plasmoid.containment.screenGeometry)
+    }
+    readonly property bool covered: !!cover.item && cover.item.covered
+    property double toldAt: 0
+    function tellCover() {
+        toldAt = Date.now();
+        tell("desk " + (covered ? "covered" : "seen"));
+    }
+    /** 값을 읽을 때마다. 방금 알린 것은 앱이 파일에 적을 틈을 준다 */
+    function checkCover() {
+        if (deskPart && bar && bar.desk && !stale && bar.desk.seen === covered && Date.now() - toldAt > 5000) tellCover();
+    }
+    onCoveredChanged: { if (bar && bar.desk) tellCover(); load(); }
 
     // 화면 틀 글꼴 (모니터와 같은 Pretendard 세 굵기, Deck 이 APK 에서 게스트에 넣는다: LinuxRuntime.UI_FONTS)
     FontLoader { id: fontRegular; source: "file:///usr/local/share/deck/fonts/Pretendard-Regular.otf" }
@@ -89,16 +111,20 @@ PlasmoidItem {
         const x = new XMLHttpRequest();
         x.onreadystatechange = function () {
             if (x.readyState !== XMLHttpRequest.DONE) return;
-            if (x.responseText === root.text) return;   // 1초마다 읽으니 같은 글은 풀지 않는다
-            root.text = x.responseText;
-            let b = null;
-            try { b = JSON.parse(x.responseText); } catch (e) { b = null; }
-            // 같은 글이면 넣지 않는다 (#421 B11: 다시 그리지 않게)
-            if (b && b.v === 2 && (!root.bar || b.at !== root.bar.at)) { root.bar = b; root.clockText = root.clock(Date.now()); }
-            if (root.openId && root.bar && !root.bar.panels[root.openId]) popup.visible = false;   // 확장이 지워졌거나 창을 더 내지 않는다
+            root.take(x.responseText);
+            root.checkCover();
         };
         x.open("GET", root.source);
         x.send();
+    }
+    function take(t) {
+        if (t === root.text) return;   // 1초마다 읽으니 같은 글은 풀지 않는다
+        root.text = t;
+        let b = null;
+        try { b = JSON.parse(t); } catch (e) { b = null; }
+        // 같은 글이면 넣지 않는다 (#421 B11: 다시 그리지 않게)
+        if (b && b.v === 2 && (!root.bar || b.at !== root.bar.at)) { root.bar = b; root.clockText = root.clock(Date.now()); }
+        if (root.openId && root.bar && !root.bar.panels[root.openId]) popup.visible = false;   // 확장이 지워졌거나 창을 더 내지 않는다
     }
 
     P5Support.DataSource {
@@ -125,8 +151,8 @@ PlasmoidItem {
         holding = "";
     }
     Timer {
-        // 카메라·마이크 칩과 설정에서 바꾼 차례가 바로 보이게 1초
-        interval: 1000
+        // 카메라·마이크 칩과 설정에서 바꾼 차례가 바로 보이게 1초. 바탕이 가려졌으면 드물게
+        interval: root.covered ? 15000 : 1000
         running: true
         repeat: true
         triggeredOnStart: true
@@ -136,7 +162,7 @@ PlasmoidItem {
     Timer {
         // 시계: 분이 바뀔 때마다
         id: minute
-        running: true
+        running: !root.deskPart
         interval: 60000 - Date.now() % 60000 + 50
         onTriggered: { root.clockText = root.clock(Date.now()); interval = 60000 - Date.now() % 60000 + 50; restart(); }
     }
@@ -154,10 +180,12 @@ PlasmoidItem {
         const g = chip.mapToGlobal(0, 0);
         // 옛 모니터 상단 바처럼: 왼쪽 위젯의 창은 칩 왼쪽 끝에, 상세 창은 칩 오른쪽 끝에 맞춘다 (그 아래 4px).
         // 좌표는 논리 픽셀 (KDE 배율을 바꾸면 막대·칩·창이 함께 커진다). 화면 오른쪽·왼쪽 끝을 넘으면 안쪽으로 당긴다 (창 틀 그림자 +4 포함)
-        const sx = chip.Screen.virtualX, sw = chip.Screen.width;
-        const want = connectPart ? g.x : g.x + chip.width - p.w;
+        const sx = chip.Screen.virtualX, sw = chip.Screen.width, sy = chip.Screen.virtualY, sh = chip.Screen.height;
+        const want = connectPart || deskPart ? g.x : g.x + chip.width - p.w;
         popup.x = Math.round(Math.max(sx, Math.min(want, sx + sw - (p.w + 4))));
-        popup.y = Math.round(g.y + chip.height + 4);
+        // 바탕의 카드는 화면 아래쪽에도 있다: 아래에 자리가 없으면 위로
+        const below = g.y + chip.height + 4;
+        popup.y = Math.round(below + p.h + 6 <= sy + sh ? below : Math.max(sy, g.y - p.h - 10));
         openId = id;
         popup.visible = true;
         hold(id);
@@ -207,7 +235,36 @@ PlasmoidItem {
         return use;
     }
 
-    fullRepresentation: Item {
+    fullRepresentation: deskPart ? desk : bars
+
+    Component {
+        id: desk
+        DeckDesk {
+            id: pile
+            cards: root.bar && root.bar.desk ? root.bar.desk.cards : []
+            stale: root.stale
+            family: root.family
+            // 처음 놓을 때의 크기. 그 뒤로는 사람이 정한다
+            implicitWidth: 300
+            implicitHeight: 260
+            Layout.minimumWidth: 160
+            Layout.minimumHeight: 60
+            Layout.preferredWidth: 300
+            Layout.preferredHeight: 260
+            onPressed: (id, card) => root.toggle(id, card)
+            Text {
+                // 앱이 바탕에 놓인 것을 알아채기까지 (15초마다 본다), 앱이 꺼졌을 때
+                visible: !pile.cards.length
+                text: "Pocketop —"
+                font.family: root.family
+                font.pixelSize: root.chipText
+                font.weight: Font.Bold
+                color: root.subtext0
+            }
+        }
+    }
+
+    Component { id: bars; Item {
         id: strip
         // 얼마나 보일지는 화면 폭으로 정하고 패널에는 그 폭을 그대로 요구한다: 패널이 몇 px 만 줄여도 칩 하나가 통째로 빠지지 않게
         // Screen.width 는 논리 픽셀이고 모니터를 바꿔 꽂으면 바뀐다: 그때 B10 숨김 차례를 새 폭으로 다시 고르고, 열린 창은 닫는다 (자리가 옛 화면 기준)
@@ -312,14 +369,14 @@ PlasmoidItem {
                 }
             }
         }
-    }
+    } }
 
     /**
      * 칩 아이콘 박자 (#429, DeckMotion): 움직이는 칩(톱니가 돌거나 마스코트가 일함)이 있을 때만 200ms 마다 하나.
      * 둘이 이 박자 하나로 함께 움직여 막대 창은 초당 5번만 다시 합성된다. 값이 오래되면 멈춘다
      */
     property int tick: 0
-    readonly property bool moving: !stale && chips.some(c => !!c.anim && (c.anim.spin === true || !!c.anim.working))
+    readonly property bool moving: !deskPart && !stale && chips.some(c => !!c.anim && (c.anim.spin === true || !!c.anim.working))
     Timer {
         interval: 200
         repeat: true

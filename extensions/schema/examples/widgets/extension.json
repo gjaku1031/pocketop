@@ -62,6 +62,18 @@
       "label": { "en": "Hosts", "ko": "머신" },
       "source": { "cmd": ["hello-value", "hosts"] },
       "every": 60
+    },
+    {
+      "id": "desk-hosts",
+      "slot": "desktop",
+      "shape": "list",
+      "label": { "en": "Hosts", "ko": "머신" },
+      "source": { "cmd": ["hello-value", "hosts"] },
+      "every": 60
     }
-  ]
+  ],
+  "widgetLayout": {
+    "deck-side": ["pocketop/clock", "pocketop/battery", "example.hello-widgets/hosts"],
+    "desktop": ["example.hello-widgets/desk-hosts"]
+  }
 }

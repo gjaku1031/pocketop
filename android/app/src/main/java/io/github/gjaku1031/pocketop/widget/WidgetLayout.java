@@ -13,7 +13,7 @@ import java.util.Set;
  * 위젯 배치: 어느 위젯을 켜고 어떤 차례로 보이는가. 자리({@link Widget.Slot})는 위젯이 정하므로 여기에 없다.
  * <ul>
  * <li>배치에 없는 확장의 위젯은 켜진 채 맨 끝에 붙는다 (규격 3.6). 배치에 없는 앱의 위젯은 꺼진 것이다: 업데이트가 새 위젯을 멋대로 켜지 않는다.
- *     오른쪽 칸을 끈 대신 나오는 것({@link BuiltinWidgets#WITHOUT_SIDE})과 데스크탑 막대의 칩({@link BuiltinWidgets#BAR})은 켜진 것이다.</li>
+ *     오른쪽 칸을 끈 대신 나오는 것({@link BuiltinWidgets#WITHOUT_SIDE})과 데스크탑의 것({@link BuiltinWidgets#BAR}, {@link BuiltinWidgets#DESK})은 켜진 것이다.</li>
  * <li>데스크탑 막대에서는 앱의 칩이 바깥쪽에 선다: 새 확장의 칩은 앞쪽에서는 연결 칩 뒤, 뒤쪽에서는 앱의 칩들 앞에 붙는다.</li>
  * <li>지금 없는 위젯(지운 확장)도 배치에 남는다. 다시 깔면 그 차례로 돌아온다. 홈 타일의 자리와 같은 규칙이다.</li>
  * </ul>
@@ -84,6 +84,53 @@ public final class WidgetLayout {
         return want == null;
     }
 
+    /** 그 자리의 것만, 배치에 없던 위젯까지 적은 배치 */
+    public WidgetLayout part(Widget.Slot slot, Collection<Widget> all) {
+        Map<String, Boolean> m = new LinkedHashMap<>();
+        for (Item i : items(slot, all)) m.put(i.widget.id(), i.on);
+        return new WidgetLayout(m);
+    }
+
+    /** 그 자리의 ids 를 켜서 적은 차례로 맨 앞에 세운 배치 (위젯 묶음, 규격 3.6). 지금 없거나 그 자리의 것이 아닌 것은 건너뛰고, 적지 않은 위젯은 그대로 그 뒤에 선다 */
+    public WidgetLayout front(Widget.Slot slot, List<String> ids, Collection<Widget> all) {
+        List<String> was = new ArrayList<>(part(slot, all).order.keySet()), now = new ArrayList<>(ids);
+        now.retainAll(was);
+        Map<String, Boolean> m = with(all).order;
+        for (String id : now) m.put(id, true);
+        for (String id : was) if (!now.contains(id)) now.add(id);
+        return new WidgetLayout(placed(m, was, now));
+    }
+
+    /**
+     * was 를 set 으로 바꾼 일을 무른 배치. 그 뒤에 바뀐 것은 지킨다: 켬·끔은 set 그대로인 위젯만, 차례는 set 의 위젯끼리 하나도 옮기지 않았을 때만 되돌린다.
+     * 그 사이에 생긴 위젯은 제 차례를 지킨다
+     *
+     * @param was  바꾸기 전의 {@link #part}
+     * @param set  바꾼 뒤의 {@link #part}. was 와 같은 위젯들이다
+     * @param hold 끄지 않을 위젯
+     */
+    public WidgetLayout undo(WidgetLayout was, WidgetLayout set, Collection<String> hold) {
+        Map<String, Boolean> m = new LinkedHashMap<>(order);
+        set.order.forEach((id, on) -> {
+            Boolean before = was.order.get(id);
+            if (before != null && !before.equals(on) && on.equals(m.get(id)) && !hold.contains(id)) m.put(id, before);
+        });
+        List<String> now = new ArrayList<>(m.keySet()), put = new ArrayList<>(set.order.keySet());
+        now.retainAll(put);
+        return new WidgetLayout(now.equals(put) ? placed(m, put, new ArrayList<>(was.order.keySet())) : m);
+    }
+
+    /** from 의 위젯들이 서 있던 자리에 같은 위젯들을 to 의 차례로 세운다. 나머지는 움직이지 않는다 */
+    private static Map<String, Boolean> placed(Map<String, Boolean> m, List<String> from, List<String> to) {
+        Map<String, Boolean> out = new LinkedHashMap<>();
+        Iterator<String> next = to.iterator();
+        for (String k : m.keySet()) {
+            String id = from.contains(k) ? next.next() : k;
+            out.put(id, m.get(id));
+        }
+        return out;
+    }
+
     public String save() {
         List<String> out = new ArrayList<>();
         order.forEach((id, on) -> out.add(on ? id : "-" + id));
@@ -114,7 +161,7 @@ public final class WidgetLayout {
                     if (past) { after.put(e.getKey(), e.getValue()); m.remove(e.getKey()); }
                 }
             }
-            m.put(w.id(), !w.id().startsWith(BuiltinWidgets.OWNER) || BuiltinWidgets.WITHOUT_SIDE.contains(w) || BuiltinWidgets.BAR.contains(w));
+            m.put(w.id(), !w.id().startsWith(BuiltinWidgets.OWNER) || BuiltinWidgets.onAtFirst(w));
             m.putAll(after);
         }
         return new WidgetLayout(m);

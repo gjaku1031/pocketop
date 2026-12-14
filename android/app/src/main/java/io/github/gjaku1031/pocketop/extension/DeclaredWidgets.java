@@ -15,7 +15,7 @@ import java.util.TreeMap;
 /** 확장이 선언한 위젯을 위젯 엔진의 꼴로 (규격 3.6). 글은 기기 언어로 옮기므로 언어가 바뀌면 다시 부른다 */
 public final class DeclaredWidgets {
     private static final Map<String, Widget.Slot> SLOTS = Map.of("deck-side", Widget.Slot.DECK_SIDE, "deck-top", Widget.Slot.DECK_TOP,
-            "desktop-bar-start", Widget.Slot.BAR_START, "desktop-bar-end", Widget.Slot.BAR_END);
+            "desktop-bar-start", Widget.Slot.BAR_START, "desktop-bar-end", Widget.Slot.BAR_END, "desktop", Widget.Slot.DESKTOP);
     /** every 를 적지 않았을 때 (초) */
     private static final long EVERY = 30;
     /** 앱에 없는 원천의 이름: 쉬는 확장의 위젯과 우분투 없이 깔린 확장의 명령 위젯은 명령을 돌리지 않고 "—" 로 남는다 */
@@ -26,7 +26,7 @@ public final class DeclaredWidgets {
 
     private DeclaredWidgets() { }
 
-    /** 앱이 그리는 자리의 것만. 데스크탑 바탕의 자리는 아직 그리지 않는다 */
+    /** 앱이 아는 자리의 것만 */
     public static List<Widget> of(Declared declared) { return of(declared.now()); }
 
     static List<Widget> of(List<Declared.Item> items) {
@@ -38,6 +38,14 @@ public final class DeclaredWidgets {
             String label = w.containsKey("label") ? UntrustedText.name(Manifest.localized(w.get("label"), Texts.locale().getLanguage()), id) : null;
             out.add(new Widget(i.id() + "/" + id, slot, Widget.Shape.valueOf(((String) w.get("shape")).toUpperCase(Locale.ROOT)), label, i.rests() ? RESTS : source(i.entry(), w)));
         }
+        return out;
+    }
+
+    /** 위젯 묶음 (규격 3.6 의 {@code widgetLayout}): 자리 → 켤 위젯의 id, 차례대로. 선언하지 않았으면 비었다 */
+    static Map<Widget.Slot, List<String>> layout(Manifest m) {
+        Map<String, Object> places = map(m.json().get("widgetLayout"));
+        Map<Widget.Slot, List<String>> out = new TreeMap<>();
+        for (String slot : places.keySet()) if (SLOTS.containsKey(slot)) out.put(SLOTS.get(slot), strings(places, slot));
         return out;
     }
 

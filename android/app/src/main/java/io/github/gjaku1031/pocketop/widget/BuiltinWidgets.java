@@ -7,7 +7,7 @@ import java.util.List;
 /** 앱의 기본 위젯 (결정 23). 값은 앱에 든 원천이 낸다 */
 public final class BuiltinWidgets {
     /** 앱에 든 원천의 이름. 확장도 manifest 의 {@code builtin} 에 쓰므로 바꾸지 않는다 */
-    public static final String CLOCK = "clock", BATTERY = "battery", PHONE_USAGE = "phone-usage";
+    public static final String CLOCK = "clock", BATTERY = "battery", PHONE_USAGE = "phone-usage", PANES = "panes";
 
     /** 앱의 위젯 id 앞머리. 확장의 id 가 될 수 없는 이름이다 (규격 3.1) */
     public static final String OWNER = "pocketop/";
@@ -16,7 +16,8 @@ public final class BuiltinWidgets {
             side("clock", Widget.Shape.TEXT, CLOCK),
             side("battery", Widget.Shape.BATTERY, BATTERY),
             side("usage", Widget.Shape.BARS, PHONE_USAGE),
-            side("usage-detail", Widget.Shape.LIST, PHONE_USAGE));
+            side("usage-detail", Widget.Shape.LIST, PHONE_USAGE),
+            side("panes", Widget.Shape.LIST, PANES));
 
     /**
      * 오른쪽 칸을 껐을 때만 있는 머리줄의 시계와 배터리 (#140). 전체 화면이라 안드로이드의 상태 줄이 안 보인다. 오른쪽 칸의 것과 다른 위젯이다:
@@ -33,7 +34,23 @@ public final class BuiltinWidgets {
     public static final List<Widget> BAR = List.of(bar("connect", Widget.Slot.BAR_START), bar("machine", Widget.Slot.BAR_END), bar("usage", Widget.Slot.BAR_END),
             bar("camera", Widget.Slot.BAR_END), bar("mic", Widget.Slot.BAR_END), bar("clock", Widget.Slot.BAR_END));
 
+    /** 데스크탑 바탕의 앱 위젯 (#160). 막대의 칩처럼 배치에 없으면 켜진 것이다: 사람이 바탕에 위젯을 놓아야 보이는 자리라, 놓자마자 볼 것이 있게 */
+    public static final List<Widget> DESK = List.of(
+            new Widget(OWNER + "desk-usage", Widget.Slot.DESKTOP, Widget.Shape.BARS, null, new Widget.Builtin(PHONE_USAGE)),
+            new Widget(OWNER + "desk-panes", Widget.Slot.DESKTOP, Widget.Shape.LIST, null, new Widget.Builtin(PANES)));
+
     private BuiltinWidgets() { }
+
+    /** 배치에 없으면 켜진 것으로 치는 앱의 위젯 */
+    static boolean onAtFirst(Widget w) { return WITHOUT_SIDE.contains(w) || BAR.contains(w) || DESK.contains(w); }
+
+    /** 오른쪽 칸을 켰을 때 놓을 수 있는 앱의 위젯 모두 */
+    public static List<Widget> own() {
+        List<Widget> all = new ArrayList<>(ALL);
+        all.addAll(BAR);
+        all.addAll(DESK);
+        return all;
+    }
 
     /**
      * 지금 놓을 수 있는 위젯 모두. 오른쪽 칸을 껐으면 그 칸의 위젯은 없다: 그리지도 값을 재지도 않는다 (#140)
@@ -42,8 +59,7 @@ public final class BuiltinWidgets {
      * @param more 앱의 것이 아닌 위젯
      */
     public static List<Widget> offered(boolean side, Collection<Widget> more) {
-        List<Widget> all = new ArrayList<>(ALL);
-        all.addAll(BAR);
+        List<Widget> all = own();
         all.addAll(more);
         if (side) return all;
         all.removeIf(w -> w.slot() == Widget.Slot.DECK_SIDE);

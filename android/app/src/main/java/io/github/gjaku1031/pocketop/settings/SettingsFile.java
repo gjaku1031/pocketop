@@ -33,11 +33,11 @@ public final class SettingsFile {
 
     /**
      * 기기에 묶인 값 (옮기지 않는다): 문라이트 기기 ID, 개발자 옵션(파일로 켜면 본인 확인을 건너뛴다), 크래시 보고의 동의(사람이 화면에서 한다),
-     * 입힌 테마와 그것만 바꾸는 값, 폰 덱의 배경(확장과 게스트의 파일이 이 기기에 있다. 값만 옮기면 벗길 수 없는 모습이 된다, #43)
+     * 입힌 테마와 그것만 바꾸는 값, 켜 둔 위젯 묶음, 폰 덱의 배경(확장과 게스트의 파일이 이 기기에 있다. 값만 옮기면 벗길 수 없는 모습이 된다, #43)
      */
     static final Set<String> DEVICE_ONLY = Set.of("moonlight/uniqueId", "deck/" + DeckSettings.DEVELOPER, "deck/" + DeckSettings.CRASH_REPORTS, "deck/" + DeckSettings.THEME,
             "deck/" + DeckSettings.DECK_COLORS, "deck/" + DeckSettings.DECK_FONT, "deck/" + DeckSettings.DECK_WALLPAPER, "deck/" + DeckSettings.DECK_WALLPAPERS,
-            "deck/" + DeckSettings.FAVOURITES);
+            "deck/" + DeckSettings.WIDGET_PRESETS, "deck/" + DeckSettings.FAVOURITES);
 
     /** 기기에 묶인 값인지: 내보내지 않고, 가져올 때 지우지도 않는다 */
     public static boolean deviceOnly(String store, String key) { return DEVICE_ONLY.contains(store + "/" + key); }

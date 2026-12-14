@@ -5,12 +5,12 @@
   "name": { "en": "Top bar chips", "ko": "상단바 칩" },
   "summary": { "en": "Clock, machine, usage, camera and microphone chips", "ko": "데스크탑 막대에 얹는 시계·머신·사용량·카메라·마이크 칩" },
   "description": {
-    "en": "A panel widget that shows what the app knows: the clock in the phone's time zone, the connected machine, Claude usage, and whether an app is using the phone's camera or microphone. Turn chips on and off and change their order in Settings › Look › Widgets. The starters put it on the panel for you; you can also add \"Pocketop status\" to any panel yourself.",
-    "ko": "앱이 아는 값을 데스크탑 막대에 보이는 위젯입니다: 폰의 시간대로 맞춘 시계, 붙은 머신, Claude 사용량, 폰의 카메라와 마이크를 쓰는 중인지. 칩을 켜고 끄고 차례를 바꾸는 것은 설정 › 모양 › 위젯 배치에서 합니다. 스타터가 막대에 놓아 주고, 'Pocketop 상태' 위젯을 직접 다른 막대에 더해도 됩니다."
+    "en": "A panel widget that shows what the app knows: the clock in the phone's time zone, the connected machine, Claude usage, and whether an app is using the phone's camera or microphone. Turn chips on and off and change their order in Settings › Look › Widgets. The starters put it on the panel for you; you can also add \"Pocketop status\" to any panel yourself. Put it on the desktop itself and, with Pocketop 0.5.0 or later, it shows the widgets you chose for the desktop.",
+    "ko": "앱이 아는 값을 데스크탑 막대에 보이는 위젯입니다: 폰의 시간대로 맞춘 시계, 붙은 머신, Claude 사용량, 폰의 카메라와 마이크를 쓰는 중인지. 칩을 켜고 끄고 차례를 바꾸는 것은 설정 › 모양 › 위젯 배치에서 합니다. 스타터가 막대에 놓아 주고, 'Pocketop 상태' 위젯을 직접 다른 막대에 더해도 됩니다. 바탕에 놓으면 바탕에 보이기로 고른 위젯이 카드로 보입니다 (Pocketop 0.5.0 부터)."
   },
   "icon": "nf:f0e4",
   "author": { "name": "Pocketop maintainers" },
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "GPL-3.0-only AND GPL-2.0-or-later",
   "minAppVersion": "0.3.0",
   "platforms": ["arm64-v8a"],

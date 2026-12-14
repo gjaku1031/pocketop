@@ -157,6 +157,8 @@ public final class DeckSettings {
     public static final String HOME_TILES_WIDE = "homeTilesWide", DESKTOP_PAGE_TILES_WIDE = "desktopPageTilesWide";
     /** 폰 덱 위젯의 배치 ({@link WidgetLayout}, #42). ITEMS 에 없다. 없으면 생성자가 한 번 정해 적는다 */
     public static final String WIDGETS = "widgets";
+    /** 배치를 바꾼 위젯 묶음의 기록 ({@code extension.WidgetPresets}, #160). ITEMS 에 없다: 거기서만 쓴다 */
+    public static final String WIDGET_PRESETS = "widgetPresets";
     /**
      * 앱에 실려 나오는 확장 '게임 스트리밍' 이 깔렸는지 "on"/"off" (#41, ADR-0054). ITEMS 에 없다: 확장이라 마켓에서 깔고 지운다.
      * 없으면 생성자가 한 번 정해 적는다. 켜졌는지는 이 값이 아니라 {@code extension.AppFeatures} 에 묻는다

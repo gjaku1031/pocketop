@@ -34,10 +34,10 @@ class WidgetPlacesTest {
 
     @Test void 앱의_위젯은_모두_이름이_있고_끝에서는_더_못_옮긴다() {
         List<WidgetPlaces.Row> side = places(List.of()).get(0).rows();
-        assertEquals(List.of("시계", "배터리", "폰 사용량 막대", "온도와 스트리밍"), side.stream().map(WidgetPlaces.Row::name).toList());
-        assertEquals(List.of(true, true, false, false), side.stream().map(WidgetPlaces.Row::on).toList());
-        assertEquals(List.of(false, true, true, true), side.stream().map(WidgetPlaces.Row::up).toList());
-        assertEquals(List.of(true, true, true, false), side.stream().map(WidgetPlaces.Row::down).toList());
+        assertEquals(List.of("시계", "배터리", "폰 사용량 막대", "온도와 스트리밍", "패널 목록"), side.stream().map(WidgetPlaces.Row::name).toList());
+        assertEquals(List.of(true, true, false, false, false), side.stream().map(WidgetPlaces.Row::on).toList());
+        assertEquals(List.of(false, true, true, true, true), side.stream().map(WidgetPlaces.Row::up).toList());
+        assertEquals(List.of(true, true, true, true, false), side.stream().map(WidgetPlaces.Row::down).toList());
         for (WidgetPlaces.Row r : side) assertNull(r.owner());
     }
 
@@ -74,7 +74,7 @@ class WidgetPlacesTest {
 
     @Test void 확장의_위젯은_누구_것인지_보인다() {
         List<WidgetPlaces.Row> side = places(List.of(), ext("example.a/disk", Widget.Slot.DECK_SIDE, "디스크"), ext("example.b/load", Widget.Slot.DECK_SIDE, null)).get(0).rows();
-        WidgetPlaces.Row a = side.get(4), b = side.get(5);
+        WidgetPlaces.Row a = side.get(5), b = side.get(6);
         assertEquals("디스크", a.name());
         assertEquals("확장 디스크 보기", a.owner());
         assertEquals("load", b.name(), "이름을 적지 않았으면 id 로");
@@ -83,11 +83,11 @@ class WidgetPlacesTest {
 
     @Test void 멈춘_위젯만_까닭을_보인다() {
         Widget w = ext("example.a/one", Widget.Slot.DECK_SIDE, null);
-        assertNull(places(List.of(new WidgetEngine.Shown(w, WidgetValue.NONE, List.of(), null)), w).get(0).rows().get(4).why());
+        assertNull(places(List.of(new WidgetEngine.Shown(w, WidgetValue.NONE, List.of(), null)), w).get(0).rows().get(5).why());
         Set<String> whys = new HashSet<>();
         for (WidgetEngine.Failure f : WidgetEngine.Failure.values()) {
             List<WidgetPlaces.Row> rows = places(List.of(new WidgetEngine.Shown(w, WidgetValue.NONE, List.of(), f)), w).get(0).rows();
-            whys.add(rows.get(4).why());
+            whys.add(rows.get(5).why());
             assertNull(rows.get(0).why());
         }
         assertEquals(WidgetEngine.Failure.values().length, whys.size());

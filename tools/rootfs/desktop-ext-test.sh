@@ -3,10 +3,11 @@
 # (plasma-container/desktop-ext.sh, 화면 없는 KWin). 엔진이 하는 일(사본, 허락, 기록)은 ext-engine-test.sh 가 본다.
 # window 를 주면 터미널의 두 가지(보통 창, 바탕에 깔기)를 앱의 옛 손질과 확장에서 본다 (#151, plasma-container/term-window.sh).
 # menu-key 를 주면 맥 스타일 스타터가 ⌘ 만 눌러 시작 메뉴가 열리는 것을 끄고 되돌리는지 본다 (plasma-container/menu-key.sh).
-# usage: tools/rootfs/desktop-ext-test.sh [window|menu-key]   로그는 끝에 알리는 폴더에. 처음에는 이미지를 만드느라 몇 분 걸린다
+# desk 를 주면 바탕에 놓은 Pocketop 위젯이 가려졌는지를 앱에 알리는지 본다 (#160, plasma-container/desk.sh).
+# usage: tools/rootfs/desktop-ext-test.sh [window|menu-key|desk]   로그는 끝에 알리는 폴더에. 처음에는 이미지를 만드느라 몇 분 걸린다
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-case ${1:-} in '') script=desktop-ext ;; window) script=term-window ;; menu-key) script=menu-key ;; *) echo "usage: $0 [window|menu-key]" >&2; exit 2 ;; esac
+case ${1:-} in '') script=desktop-ext ;; window) script=term-window ;; menu-key) script=menu-key ;; desk) script=desk ;; *) echo "usage: $0 [window|menu-key|desk]" >&2; exit 2 ;; esac
 here=$root/tools/rootfs/plasma-container
 command -v docker > /dev/null || { echo "FAIL docker 없음"; exit 1; }
 base=deck-plasma-test:$(sha256sum < "$here/Dockerfile" | cut -c1-12)

@@ -122,21 +122,21 @@ class DeclaredTest {
         assertEquals(List.of(ID), ids());
     }
 
-    @Test void 그리는_자리의_위젯만_기기_언어의_이름으로() throws IOException {
+    @Test void 선언한_위젯을_자리와_기기_언어의_이름으로() throws IOException {
         Map<String, Object> m = Examples.one("widgets");
-        Examples.set(m, "/widgets/1/slot", "desktop");
         Examples.set(m, "/widgets/0/label/ko", "켜진\u202e 시간");
         record(ID, "1.0.0", "installed", "base");
         manifest(m, ID, "1.0.0");
         declared.refresh();
         List<Widget> all = DeclaredWidgets.of(declared);
-        assertEquals(List.of("uptime", "load", "net", "power", "phone", "hosts"), all.stream().map(w -> w.id().substring(ID.length() + 1)).toList());
+        assertEquals(List.of("uptime", "disk", "load", "net", "power", "phone", "hosts", "desk-hosts"), all.stream().map(w -> w.id().substring(ID.length() + 1)).toList());
         assertEquals("\u2068켜진 시간\u2069", all.get(0).label(), "글의 방향을 뒤집는 글자는 빠진다");
-        assertEquals(null, all.get(2).label());
-        assertEquals(Widget.Slot.DECK_TOP, all.get(2).slot());
-        assertEquals(Widget.Shape.BARS, all.get(4).shape());
-        assertEquals(new Widget.Builtin("phone-usage"), all.get(4).source());
-        Widget.Command uptime = (Widget.Command) all.get(0).source(), net = (Widget.Command) all.get(2).source();
+        assertEquals(null, all.get(3).label());
+        assertEquals(Widget.Slot.DECK_TOP, all.get(3).slot());
+        assertEquals(Widget.Slot.DESKTOP, all.get(7).slot());
+        assertEquals(Widget.Shape.BARS, all.get(5).shape());
+        assertEquals(new Widget.Builtin("phone-usage"), all.get(5).source());
+        Widget.Command uptime = (Widget.Command) all.get(0).source(), net = (Widget.Command) all.get(3).source();
         assertEquals(List.of("hello-value", "uptime"), uptime.argv());
         assertEquals(60, uptime.everySec());
         assertEquals(30, net.everySec(), "적지 않으면 30초");
@@ -149,7 +149,7 @@ class DeclaredTest {
         record(ID, "1.0.0", "installed", "desktop");
         manifest(m, ID, "1.0.0");
         declared.refresh();
-        assertEquals(7, DeclaredWidgets.of(declared).size(), "자리는 남는다");
+        assertEquals(8, DeclaredWidgets.of(declared).size(), "자리는 남는다");
         assertTrue(DeclaredWidgets.of(declared).stream().noneMatch(w -> w.source() instanceof Widget.Command));
         ubuntu = Fit.Ubuntu.DESKTOP;
         declared.refresh();

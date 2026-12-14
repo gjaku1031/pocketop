@@ -27,6 +27,7 @@ import java.util.Map;
  *            "short":{"w","ops"}|null}, …],                                  short = 덧붙임 글을 뺀 모양 (좁을 때)
  *  확장의 칩(id 에 빗금) "side":"start"|"end", "press":bool                    자리와, 창이 없을 때 누르면 앱에 알릴지 ({@link WidgetChip})
  *  머신 칩 "anim":{"spin":bool}, 사용량 칩 "anim":{"working":bool}               아이콘 움직임 상태 (#429, {@link Anim})
+ *  "desk":{"seen":bool, "cards":[{"id","w","h","ops","press"}, …]}            바탕 위 위젯 (#160, {@link DeskCard}). 바탕에 놓이지 않았으면 없다
  *  "panels":{"connect":{"w","h","ops","at"}, "machine":{…}, "usage":{…}}}  at = 그 값을 받은 때 (ms, 모르면 0)</pre>
  * 칩은 보일 차례대로 든다: 켜고 끄기와 차례는 설정의 위젯 배치가 정한다 ({@code widget.WidgetLayout}, #159).
  * 카메라·마이크 칩은 게스트가 그것을 열어 둔 동안만 있다 (기획서 8.1, #159). 폰 머리줄의 표시({@code PhoneHeadline})와 같은 값이고, 둘 다 보인다.
@@ -113,6 +114,20 @@ public final class DesktopBar {
     public static String body(DeckPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
                               long[] zone, PanelOps[] panels, Anim anim, MediaInUse.Snapshot media,
                               List<String> order, List<WidgetChip> extra) {
+        return body(p, target, failing, machine, usage, clock, zone, panels, anim, media, order, extra, null);
+    }
+
+    /**
+     * 바탕 위 위젯에 넘길 것
+     *
+     * @param seen 앱이 아는 것: 바탕이 보인다. 위젯이 본 것과 다르면 위젯이 다시 알린다 (앱이 다시 뜬 뒤)
+     */
+    public record Desk(boolean seen, List<DeskCard> cards) { }
+
+    /** desk = 바탕에 위젯이 놓이지 않았으면 null */
+    public static String body(DeckPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
+                              long[] zone, PanelOps[] panels, Anim anim, MediaInUse.Snapshot media,
+                              List<String> order, List<WidgetChip> extra, Desk desk) {
         try {
             JSONObject o = new JSONObject();
             o.put("v", VERSION);
@@ -136,6 +151,14 @@ public final class DesktopBar {
             String[] ids = {"connect", "machine", "usage"};
             for (int i = 0; i < ids.length && i < panels.length; i++) if (panels[i] != null && order.contains(BuiltinWidgets.barId(ids[i]))) ps.put(ids[i], panel(panels[i]));
             for (WidgetChip c : extra) if (c.panel() != null) ps.put(c.id(), panel(c.panel()));
+            if (desk != null) {
+                JSONArray cards = new JSONArray();
+                for (DeskCard c : desk.cards) {
+                    cards.put(new JSONObject().put("id", c.id()).put("w", PaintOps.n(DeskCard.W)).put("h", PaintOps.n(c.h())).put("ops", c.ops().ops()).put("press", c.press()));
+                    if (c.panel() != null) ps.put(c.id(), panel(c.panel()));
+                }
+                o.put("desk", new JSONObject().put("seen", desk.seen).put("cards", cards));
+            }
             o.put("panels", ps);
             return o.toString();
         } catch (JSONException e) {

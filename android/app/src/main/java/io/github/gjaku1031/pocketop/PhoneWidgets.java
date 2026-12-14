@@ -96,7 +96,7 @@ final class PhoneWidgets {
         side.addView(column);
         top = new LinearLayout(act);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        sources = new WidgetSources(act, session, h);
+        sources = WidgetSources.of(act, session);
         engine = GuestWidgets.engine(h, sources.all(), this::guestUp, s -> {
             Consumer<WidgetEngine.Shown> v = views.get(s.widget().id());
             if (v != null) v.accept(s);
@@ -125,8 +125,7 @@ final class PhoneWidgets {
         owners = DeclaredWidgets.names(extensions);
         // 처음 본 차례를 적어 둔다: 나중에 깐 것이 먼저 깐 것의 앞에 서지 않게 (규격 3.6 "깔면 맨 끝에"). 막대의 칩도 적어 둔다: 테마를 입은 동안
         // 사람이 끈 것을 '새로 생긴 것' 으로 보면 테마를 벗을 때 되돌아간다 (WidgetLayout.extendsFrom). 보이는 것은 그대로라 알리지 않는다
-        List<Widget> all = new ArrayList<>(BuiltinWidgets.ALL);
-        all.addAll(BuiltinWidgets.BAR);
+        List<Widget> all = BuiltinWidgets.own();
         all.addAll(declared);
         WidgetLayout now = act.settings.widgets(), known = now.with(all);
         if (!known.save().equals(now.save())) act.settings.setWidgets(known);

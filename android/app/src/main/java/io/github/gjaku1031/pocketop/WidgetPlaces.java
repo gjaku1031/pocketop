@@ -17,10 +17,12 @@ import java.util.Map;
 final class WidgetPlaces {
     private static final Map<String, Integer> NAMES = Map.ofEntries(Map.entry("pocketop/clock", R.string.widget_clock), Map.entry("pocketop/battery", R.string.widget_battery),
             Map.entry("pocketop/usage", R.string.widget_usage), Map.entry("pocketop/usage-detail", R.string.widget_usage_detail),
+            Map.entry("pocketop/panes", R.string.widget_panes),
             Map.entry("pocketop/top-clock", R.string.widget_clock), Map.entry("pocketop/top-battery", R.string.widget_battery),
             Map.entry("pocketop/bar-connect", R.string.widget_bar_connect), Map.entry("pocketop/bar-machine", R.string.widget_bar_machine),
             Map.entry("pocketop/bar-usage", R.string.widget_bar_usage), Map.entry("pocketop/bar-camera", R.string.widget_bar_camera),
-            Map.entry("pocketop/bar-mic", R.string.widget_bar_mic), Map.entry("pocketop/bar-clock", R.string.widget_clock));
+            Map.entry("pocketop/bar-mic", R.string.widget_bar_mic), Map.entry("pocketop/bar-clock", R.string.widget_clock),
+            Map.entry("pocketop/desk-usage", R.string.widget_usage), Map.entry("pocketop/desk-panes", R.string.widget_panes));
 
     private WidgetPlaces() { }
 
@@ -52,6 +54,7 @@ final class WidgetPlaces {
                 new Place(Texts.get(R.string.widgets_top), Texts.get(R.string.widgets_top_note), top.isEmpty() ? Texts.get(R.string.widgets_top_empty) : null, null, top)));
         out.add(new Place(Texts.get(R.string.widgets_bar_start), Texts.get(R.string.widgets_bar_note), null, null, rows(layout.items(Widget.Slot.BAR_START, all), shown, owners)));
         out.add(new Place(Texts.get(R.string.widgets_bar_end), Texts.get(R.string.widgets_bar_end_note), null, null, rows(layout.items(Widget.Slot.BAR_END, all), shown, owners)));
+        out.add(new Place(Texts.get(R.string.widgets_desk), Texts.get(R.string.widgets_desk_note), null, null, rows(layout.items(Widget.Slot.DESKTOP, all), shown, owners)));
         return out;
     }
 

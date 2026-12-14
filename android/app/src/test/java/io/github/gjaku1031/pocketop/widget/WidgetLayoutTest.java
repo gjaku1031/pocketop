@@ -67,7 +67,7 @@ class WidgetLayoutTest {
 
     @Test void 배치_화면은_꺼진_것과_새것도_보인다() {
         Widget a = ext("example.a/one", Widget.Slot.DECK_SIDE), top = ext("example.a/two", Widget.Slot.DECK_TOP);
-        assertEquals(List.of("pocketop/clock", "pocketop/battery", "-pocketop/usage", "-pocketop/usage-detail", "example.a/one"), items(WidgetLayout.FIRST, Widget.Slot.DECK_SIDE, with(a, top)));
+        assertEquals(List.of("pocketop/clock", "pocketop/battery", "-pocketop/usage", "-pocketop/usage-detail", "-pocketop/panes", "example.a/one"), items(WidgetLayout.FIRST, Widget.Slot.DECK_SIDE, with(a, top)));
         assertEquals(List.of("example.a/two"), items(WidgetLayout.FIRST, Widget.Slot.DECK_TOP, with(a, top)));
     }
 
@@ -76,26 +76,26 @@ class WidgetLayoutTest {
         List<Widget> all = with(a, b);
         // 배치에 없던 둘 가운데 뒤의 것을 꺼도 앞의 것을 앞지르지 않는다
         WidgetLayout off = WidgetLayout.of(WidgetLayout.FIRST.with(all).turn(b.id(), false).save());
-        assertEquals(List.of("pocketop/clock", "pocketop/battery", "-pocketop/usage", "-pocketop/usage-detail", "example.a/one", "-example.b/two"), items(off, Widget.Slot.DECK_SIDE, all));
+        assertEquals(List.of("pocketop/clock", "pocketop/battery", "-pocketop/usage", "-pocketop/usage-detail", "-pocketop/panes", "example.a/one", "-example.b/two"), items(off, Widget.Slot.DECK_SIDE, all));
         assertEquals(items(WidgetLayout.FIRST, Widget.Slot.DECK_SIDE, all), items(off.turn(b.id(), true), Widget.Slot.DECK_SIDE, all));
     }
 
     @Test void 차례는_같은_자리의_이웃과_바꾸고_나머지는_그대로() {
         Widget a = ext("example.a/one", Widget.Slot.DECK_SIDE), top = ext("example.a/two", Widget.Slot.DECK_TOP), top2 = ext("example.b/two", Widget.Slot.DECK_TOP);
         // 사이에 다른 자리의 것과 지운 확장의 것이 있다
-        WidgetLayout l = WidgetLayout.of("pocketop/clock,example.a/two,-gone.ext/x,example.a/one,pocketop/battery,example.b/two,-pocketop/usage,-pocketop/usage-detail");
+        WidgetLayout l = WidgetLayout.of("pocketop/clock,example.a/two,-gone.ext/x,example.a/one,pocketop/battery,example.b/two,-pocketop/usage,-pocketop/usage-detail,-pocketop/panes");
         List<Widget> all = with(a, top, top2);
-        assertEquals("example.a/one,example.a/two,-gone.ext/x,pocketop/clock,pocketop/battery,example.b/two,-pocketop/usage,-pocketop/usage-detail", l.move(a.id(), -1, all).save());
+        assertEquals("example.a/one,example.a/two,-gone.ext/x,pocketop/clock,pocketop/battery,example.b/two,-pocketop/usage,-pocketop/usage-detail,-pocketop/panes", l.move(a.id(), -1, all).save());
         assertEquals(List.of("example.b/two", "example.a/two"), items(l.move(top.id(), 1, all), Widget.Slot.DECK_TOP, all));
         // 꺼진 것을 지나가도 켜짐은 제 주인을 따라간다
-        assertEquals(List.of("pocketop/clock", "example.a/one", "-pocketop/usage", "pocketop/battery", "-pocketop/usage-detail"), items(l.move("pocketop/battery", 1, all), Widget.Slot.DECK_SIDE, all));
+        assertEquals(List.of("pocketop/clock", "example.a/one", "-pocketop/usage", "pocketop/battery", "-pocketop/usage-detail", "-pocketop/panes"), items(l.move("pocketop/battery", 1, all), Widget.Slot.DECK_SIDE, all));
         assertEquals(l.save(), l.move(a.id(), 1, all).move(a.id(), -1, all).save());
     }
 
     @Test void 끝에서나_없는_위젯은_옮겨지지_않는다() {
         WidgetLayout l = WidgetLayout.BEFORE_WIDGETS;
         assertEquals(l.save(), l.move("pocketop/clock", -1, BuiltinWidgets.ALL).save());
-        assertEquals(l.save(), l.move("pocketop/usage-detail", 1, BuiltinWidgets.ALL).save());
+        assertEquals(l.with(BuiltinWidgets.ALL).save(), l.with(BuiltinWidgets.ALL).move("pocketop/panes", 1, BuiltinWidgets.ALL).save());
         assertEquals(l.save(), l.move("gone.ext/x", -1, BuiltinWidgets.ALL).save());
     }
 
@@ -116,10 +116,45 @@ class WidgetLayoutTest {
     @Test void 테마의_배치는_적은_위젯만_적은_차례로_켠다() {
         WidgetLayout was = WidgetLayout.of("pocketop/clock,gone/x,-pocketop/usage");
         WidgetLayout now = was.only(java.util.Map.of(Widget.Slot.DECK_SIDE, java.util.List.of("pocketop/usage", "not/here", "pocketop/clock")), BuiltinWidgets.ALL);
-        assertEquals("gone/x,pocketop/usage,pocketop/clock,-pocketop/battery,-pocketop/usage-detail", now.save());
+        assertEquals("gone/x,pocketop/usage,pocketop/clock,-pocketop/battery,-pocketop/usage-detail,-pocketop/panes", now.save());
         assertEquals(was.save(), was.only(java.util.Map.of(), BuiltinWidgets.ALL).save());
         assertTrue(WidgetLayout.of("a/b,-c/d,e/f").extendsFrom(WidgetLayout.of("a/b,-c/d")));
         assertFalse(WidgetLayout.of("a/b,c/d,e/f").extendsFrom(WidgetLayout.of("a/b,-c/d")));
+    }
+
+    private static final List<String> PACK = List.of("pocketop/clock", "pocketop/battery", "pocketop/usage", "not/here", "pocketop/bar-mic", "pocketop/panes");
+
+    @Test void 묶음은_적은_것만_켜서_앞에_세우고_나머지는_그대로_둔다() {
+        Widget a = ext("example.a/one", Widget.Slot.DECK_SIDE), top = ext("example.a/two", Widget.Slot.DECK_TOP);
+        List<Widget> all = BuiltinWidgets.offered(true, List.of(a, top));
+        WidgetLayout was = WidgetLayout.of("example.a/one,example.a/two,-gone/x,-pocketop/clock,pocketop/battery").with(all);
+        WidgetLayout now = was.front(Widget.Slot.DECK_SIDE, PACK, all);
+        assertEquals(List.of("pocketop/clock", "pocketop/battery", "pocketop/usage", "pocketop/panes", "example.a/one", "-pocketop/usage-detail"), items(now, Widget.Slot.DECK_SIDE, all));
+        for (Widget.Slot s : List.of(Widget.Slot.DECK_TOP, Widget.Slot.BAR_START, Widget.Slot.BAR_END, Widget.Slot.DESKTOP)) assertEquals(items(was, s, all), items(now, s, all), "다른 자리");
+        assertTrue(now.save().contains("-gone/x"));
+        assertEquals(was.save(), now.undo(was.part(Widget.Slot.DECK_SIDE, all), now.part(Widget.Slot.DECK_SIDE, all), List.of()).save(), "무르면 글까지 같다");
+    }
+
+    @Test void 무를_때_사람이_바꾼_것은_지킨다() {
+        Widget a = ext("example.a/one", Widget.Slot.DECK_SIDE), b = ext("example.b/new", Widget.Slot.DECK_SIDE);
+        List<Widget> all = BuiltinWidgets.offered(true, List.of(a)), more = BuiltinWidgets.offered(true, List.of(a, b));
+        WidgetLayout was = WidgetLayout.FIRST.with(all), now = was.front(Widget.Slot.DECK_SIDE, List.of("pocketop/usage", "pocketop/clock", "pocketop/panes"), all);
+        WidgetLayout p = was.part(Widget.Slot.DECK_SIDE, all), q = now.part(Widget.Slot.DECK_SIDE, all);
+        // 묶음이 켠 것을 끄고, 묶음과 상관없는 것을 껐다: 둘 다 그대로, 차례는 깔기 전으로
+        assertEquals(List.of("pocketop/clock", "pocketop/battery", "-pocketop/usage", "-pocketop/usage-detail", "-pocketop/panes", "-example.a/one"),
+                items(now.turn("pocketop/usage", false).turn(a.id(), false).undo(p, q, List.of()), Widget.Slot.DECK_SIDE, all));
+        // 차례를 바꿨다: 차례는 사람의 것이고 켜고 끈 것만 무른다
+        assertEquals(List.of("pocketop/clock", "-pocketop/usage", "-pocketop/panes", "pocketop/battery", "-pocketop/usage-detail", "example.a/one"),
+                items(now.move("pocketop/clock", -1, all).undo(p, q, List.of()), Widget.Slot.DECK_SIDE, all));
+        // 그 사이에 깐 확장의 위젯은 제자리에
+        assertEquals(List.of("pocketop/clock", "pocketop/battery", "-pocketop/usage", "-pocketop/usage-detail", "-pocketop/panes", "example.a/one", "example.b/new"),
+                items(now.with(more).undo(p, q, List.of()), Widget.Slot.DECK_SIDE, more));
+        assertTrue(items(now.undo(p, q, List.of("pocketop/panes")), Widget.Slot.DECK_SIDE, all).contains("pocketop/panes"), "남은 묶음이 적은 것은 끄지 않는다");
+    }
+
+    @Test void 바탕의_앱_위젯은_처음부터_켜져_있다() {
+        List<Widget> all = BuiltinWidgets.offered(true, List.of(ext("example.a/d", Widget.Slot.DESKTOP)));
+        assertEquals(List.of("pocketop/desk-usage", "pocketop/desk-panes", "example.a/d"), items(WidgetLayout.FIRST, Widget.Slot.DESKTOP, all));
     }
 
     private static List<String> bar(WidgetLayout l, Widget... more) {

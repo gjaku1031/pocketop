@@ -77,7 +77,7 @@ final class DesktopBarFeed {
         watch = new MachineWatch(() -> session.monitorApp() == MonitorApp.DESKTOP, this::changed);
         directory = new MachineDirectory(this::changed);
         widgets = new DesktopBarWidgets(session, this::changed);
-        link = new DesktopBarLink(this::panel, widgets::press);
+        link = new DesktopBarLink(this::panel, widgets::press, widgets::deskSeen);
     }
 
     /** 모니터 화면이 생김: 들여다보기를 시작하고 위젯의 창 소식을 듣는다 */
@@ -128,7 +128,7 @@ final class DesktopBarFeed {
 
     /** 모니터 앱이 바뀜: 데스크탑이 앞일 때만 아이콘이 움직이고(#429) 확장의 칩을 읽는다 */
     void frontChanged() {
-        widgets.sync();
+        widgets.frontChanged();
         changed();
     }
 
@@ -167,7 +167,7 @@ final class DesktopBarFeed {
         }
         file.write(DesktopBar.body(measure, target, failing, TopBarLine.machine(target, stats, failing), TopBarLine.usage(u),
                 TopBarLine.clock(now), TopBarLine.zone(now), panels, anim(stats, failing), MediaInUse.now(),
-                widgets.order(), widgets.chips(measure)), now);
+                widgets.order(), widgets.chips(measure), widgets.desk(measure)), now);
     }
 
     /**
@@ -220,7 +220,7 @@ final class DesktopBarFeed {
             }
             long ago = SystemClock.elapsedRealtime() - file.lastAt();
             return b.append(" · 열린 창 ").append(open == null ? "없음" : open).append(" · 들여다보기 ").append(started ? "켬" : "끔")
-                    .append(" · 마지막 씀 ").append(ago / 1000).append("초 전").append(" · ").append(j.length()).append("바이트").toString();
+                    .append(" · 바탕 ").append(widgets.deskState()).append(" · 마지막 씀 ").append(ago / 1000).append("초 전").append(" · ").append(j.length()).append("바이트").toString();
         } catch (org.json.JSONException e) {
             return "값을 읽지 못함";
         }

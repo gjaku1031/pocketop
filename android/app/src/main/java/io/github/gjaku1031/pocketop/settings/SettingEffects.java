@@ -108,6 +108,7 @@ public final class SettingEffects {
         row(DeckSettings.EXTENSIONS_BLOCKED,  null,                  null);
         row(DeckSettings.EXTENSIONS_MUTED,    null,                  null);
         row(DeckSettings.WIDGETS,             null,                  null);
+        row(DeckSettings.WIDGET_PRESETS,      null,                  null);
         row(DeckSettings.GAME_STREAMING,      Apps::gameStreaming,   null);
         row(DeckSettings.THEME,               null,                  null);
         row(DeckSettings.DECK_WALLPAPERS,     null,                  null);

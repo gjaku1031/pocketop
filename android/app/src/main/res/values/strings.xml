@@ -95,6 +95,10 @@
     <string name="widgets_bar_end">Desktop panel, end</string>
     <string name="widgets_bar_note">Shown only when the Pocketop status widget is on the desktop panel. Use an extension that puts it there, such as the Mac-style one, or add it to the panel yourself</string>
     <string name="widgets_bar_end_note">Machine and usage show when there is a value. Camera and microphone show only while an app in Ubuntu uses them</string>
+    <string name="widgets_desk">Desktop background</string>
+    <string name="widgets_desk_note">Install the “Top bar chips” extension (1.2.0 or later), right-click the desktop, choose “Add or manage widgets” and drag “Pocketop status” onto the desktop. Widgets here rest while a window covers them</string>
+    <!-- 바탕에 놓았는데 켠 위젯이 없을 때의 카드 (ui/DeskCard). 두 줄 -->
+    <string name="desk_empty">Choose what to show here in Pocketop\n→ Settings > Widgets</string>
     <!-- 확장의 위젯이 데스크탑 막대에서 여는 창에 줄이 하나도 없을 때 -->
     <string name="bar_widget_empty">Nothing to show</string>
     <string name="widget_clock">Clock</string>
@@ -106,6 +110,14 @@
     <string name="widget_battery">Battery</string>
     <string name="widget_usage">Phone usage bars</string>
     <string name="widget_usage_detail">Temperature and streaming</string>
+    <string name="widget_panes">Agent panes</string>
+    <!-- 패널 목록 위젯의 줄 (connect/PaneRows): 머신의 에이전트 패널마다 하나 -->
+    <string name="panes_detached">Not connected to a machine</string>
+    <string name="panes_none">No agent panes</string>
+    <string name="panes_unread">Couldn’t read the panes</string>
+    <string name="panes_more">+%1$d more</string>
+    <string name="panes_working">working</string>
+    <string name="panes_idle">idle</string>
     <!-- 이름은 제작자가 지은 것 -->
     <string name="widgets_owner">Extension %1$s</string>
     <string name="widgets_why_timeout">Stopped: the command did not finish within 2 seconds</string>
@@ -1628,6 +1640,11 @@
     <string name="ext_removed">Removed the extension %1$s</string>
     <string name="ext_with_installed">Also installed or updated: %1$s</string>
     <string name="ext_with_removed">Also removed: %1$s</string>
+    <!-- 위젯 묶음 확장(widgetLayout)을 깔거나 지운 결과 (extension/WidgetPresets) -->
+    <string name="ext_layout_done">Your widget layout has changed. Removing this extension brings back the layout you had</string>
+    <string name="ext_layout_under_theme">The theme’s widget layout is still showing. The new one appears once you remove the theme</string>
+    <string name="ext_layout_side_off">The right column is turned off, so its widgets are not showing. You can turn it on under Settings > Widgets</string>
+    <string name="ext_layout_undone">The widget layout is back to how it was before the extension. Changes you made yourself were kept</string>
     <string name="ext_failed">Could not install the extension: %1$s</string>
     <string name="ext_update_failed">Could not update the extension: %1$s</string>
     <string name="ext_again_failed">Could not reinstall the extension: %1$s</string>

@@ -31,6 +31,8 @@ final class ManifestRules {
     private static final String KEEP_SINCE = "0.4.0";
     /** 설정 항목의 {@code desktop} 을 아는 첫 앱 */
     private static final String DESKTOP_SINCE = "0.5.0";
+    /** 데스크탑 바탕의 위젯을 그리고 {@code widgetLayout} 을 아는 첫 앱 */
+    private static final String WIDGETS_SINCE = "0.5.0";
 
     /**
      * 확장을 지운 뒤에도 남으면 위험한 자리. 저절로 도는 자리({@link Consent#selfStarting})에 더해 본다: 누가 들어올 수 있는지(ssh, gpg), 다른 프로그램이 뜰 때
@@ -224,19 +226,24 @@ final class ManifestRules {
         }
         List<Object> depends = new ArrayList<>();
         for (Map<String, Object> d : m.items("depends")) depends.add(d.get("id"));
-        for (int t = 0; t < themes.size(); t++) {
-            Map<String, Object> layout = map(map(themes.get(t).get("deck")).get("widgets"));
-            for (String slot : layout.keySet()) {
-                List<String> order = strings(layout, slot);
-                for (int i = 0; i < order.size(); i++) {
-                    String at = "/themes/" + t + "/deck/widgets/" + slot + "/" + i;
-                    String owner = order.get(i).substring(0, order.get(i).indexOf('/')), name = order.get(i).substring(owner.length() + 1);
-                    if (owner.equals(m.id())) {
-                        if (!slots.containsKey(name)) add(at, "layout-reference", "위젯 " + name + " 이(가) 없음");
-                        else if (!slot.equals(slots.get(name))) add(at, "layout-reference", "위젯 " + name + " 의 자리는 " + slots.get(name));
-                    } else if (!owner.equals("pocketop") && !depends.contains(owner)) {
-                        add(at, "layout-reference", owner + " 에 의존하지 않음");
-                    }
+        for (int t = 0; t < themes.size(); t++) layout("/themes/" + t + "/deck/widgets/", map(map(themes.get(t).get("deck")).get("widgets")), slots, depends);
+        layout("/widgetLayout/", map(m.json().get("widgetLayout")), slots, depends);
+        if ((m.json().containsKey("widgetLayout") || slots.containsValue("desktop")) && Versions.compare((String) m.json().get("minAppVersion"), WIDGETS_SINCE) < 0)
+            add("/minAppVersion", "widgets-app-version", "바탕의 위젯과 widgetLayout 은 " + WIDGETS_SINCE + " 부터");
+    }
+
+    /** 자리마다 적은 위젯이 이 확장의 그 자리의 것이거나, 앱이나 의존하는 확장의 것인지 */
+    private void layout(String where, Map<String, Object> layout, Map<String, Object> slots, List<Object> depends) {
+        for (String slot : layout.keySet()) {
+            List<String> order = strings(layout, slot);
+            for (int i = 0; i < order.size(); i++) {
+                String at = where + slot + "/" + i;
+                String owner = order.get(i).substring(0, order.get(i).indexOf('/')), name = order.get(i).substring(owner.length() + 1);
+                if (owner.equals(m.id())) {
+                    if (!slots.containsKey(name)) add(at, "layout-reference", "위젯 " + name + " 이(가) 없음");
+                    else if (!slot.equals(slots.get(name))) add(at, "layout-reference", "위젯 " + name + " 의 자리는 " + slots.get(name));
+                } else if (!owner.equals("pocketop") && !depends.contains(owner)) {
+                    add(at, "layout-reference", owner + " 에 의존하지 않음");
                 }
             }
         }

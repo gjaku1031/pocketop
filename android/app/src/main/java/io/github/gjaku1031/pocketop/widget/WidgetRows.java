@@ -16,10 +16,10 @@ public final class WidgetRows {
     /** 한 줄을 다 쓰는 모양 */
     public static boolean wide(Shape s) { return s == Shape.BAR || s == Shape.BARS || s == Shape.LIST || s == Shape.GRAPH; }
 
-    /** 그 자리에 그릴 수 있나 (규격 3.6). 머리줄은 한 줄이라 막대·그래프·목록은 못 그리고, 데스크탑 막대는 짧은 막대까지 그린다 */
+    /** 그 자리에 그릴 수 있나 (규격 3.6). 머리줄은 한 줄이라 막대·그래프·목록은 못 그리고, 데스크탑 막대는 짧은 막대까지 그린다. 바탕은 모두 그린다 */
     public static boolean fits(Widget w) {
         return switch (w.slot()) {
-            case DECK_SIDE -> true;
+            case DECK_SIDE, DESKTOP -> true;
             case DECK_TOP -> !wide(w.shape());
             case BAR_START, BAR_END -> w.shape() != Shape.GRAPH && w.shape() != Shape.LIST;
         };

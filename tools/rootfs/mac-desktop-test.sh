@@ -158,7 +158,7 @@ for js in "$layout" "$layout2" "$tray"; do
 done
 eq "notifyOnly 가 있음" 1 "$(fn "$notify" | grep -c '^function notifyOnly(tray) {$')"
 # 클립보드 기능은 트레이 밖에서 (#486): 상태 위젯이 DeckClipboard.qml 을 Loader 로 (비공개 모듈이라 못 읽어도 칩은 남게)
-eq "main.qml 이 상태 위젯에서만 DeckClipboard.qml 을 Loader 로 읽음" 1 "$(grep -c '^ *Loader { active: !root.connectPart; source: "DeckClipboard.qml" }$' "$qml/main.qml")"
+eq "main.qml 이 상태 위젯에서만 DeckClipboard.qml 을 Loader 로 읽음" 1 "$(grep -c '^ *Loader { active: !root.connectPart && !root.deskPart; source: "DeckClipboard.qml" }$' "$qml/main.qml")"
 eq "DeckClipboard.qml 이 Klipper 기록 모델·D-Bus 를 만듦" 2 "$(grep -cE '^ *Klipper\.(HistoryModel|KlipperInterface) \{\}$' "$qml/DeckClipboard.qml")"
 # 알림 종 색 = Deck 칩 글자색 (#486): 위 막대 아이콘은 패널 테마 색 [Colors:Window] ForegroundNormal 을 따른다
 rgb=$(sed -n '/^\[Colors:Window\]$/,/^\[/s/^ForegroundNormal=//p' "$(dirname "$(dirname "$svg")")/colors")

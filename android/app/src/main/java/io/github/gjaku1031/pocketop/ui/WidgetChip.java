@@ -32,9 +32,14 @@ public record WidgetChip(String id, boolean start, float w, PaintOps ops, boolea
         PaintOps p = new PaintOps(measure);
         p.fillRound(0, TopBarLayout.pillTop(), w, TopBarLayout.pillBottom(), TopBarLayout.RADIUS, Palette.SURFACE0);
         draw(p, s);
-        WidgetValue.Detail d = s.stopped() ? null : s.value().detail();
-        DesktopBar.PanelOps panel = d == null ? null : DesktopBar.panel(measure, PANEL_W, q -> detail(q, d), 0);
+        DesktopBar.PanelOps panel = panel(measure, s);
         return new WidgetChip(s.widget().id(), s.widget().slot() == Slot.BAR_START, w, p, tap || s.stopped() || panel != null, panel);
+    }
+
+    /** 누르면 뜨는 창. 값이 {@code detail} 을 내지 않았거나 멈췄으면 null */
+    static DesktopBar.PanelOps panel(DeckPaint measure, WidgetEngine.Shown s) {
+        WidgetValue.Detail d = s.stopped() ? null : s.value().detail();
+        return d == null ? null : DesktopBar.panel(measure, PANEL_W, q -> detail(q, d, PANEL_W), 0);
     }
 
     /** 이름(흐리게) · 아이콘 · 글이나 막대들. 멈췄으면 값 대신 경고. 폭을 돌려준다 */
@@ -83,9 +88,9 @@ public record WidgetChip(String id, boolean start, float w, PaintOps ops, boolea
         return x + p.measure(fit, size, w);
     }
 
-    /** 창 안쪽: 제목, 그 아래 줄마다 이름 · 글 · 막대 · 덧붙임. 높이를 돌려준다 */
-    private static float detail(PaintOps p, WidgetValue.Detail d) {
-        float l = PAD, r = PANEL_W - PAD, y = PAD - 4;
+    /** 폭 w 의 창이나 카드의 안쪽: 제목, 그 아래 줄마다 이름 · 글 · 막대 · 덧붙임. 높이를 돌려준다 */
+    static float detail(PaintOps p, WidgetValue.Detail d, float w) {
+        float l = PAD, r = w - PAD, y = PAD - 4;
         if (!d.title().isEmpty()) {
             p.text(p.fit(d.title(), r - l, 14, B), l, y + 15, 14, B, Palette.TEXT, false);
             y += TITLE_H;
@@ -112,7 +117,7 @@ public record WidgetChip(String id, boolean start, float w, PaintOps ops, boolea
         return y + PAD - 4;
     }
 
-    private static int color(Tone t, int normal) {
+    static int color(Tone t, int normal) {
         return switch (t) {
             case OK -> Palette.GREEN;
             case WARN -> Palette.YELLOW;

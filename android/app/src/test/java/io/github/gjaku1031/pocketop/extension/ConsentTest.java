@@ -129,7 +129,7 @@ class ConsentTest {
     }
 
     private static Map<String, Object> file(String path) {
-        Map<String, Object> json = Examples.remove(Examples.one("widgets"), "/widgets");
+        Map<String, Object> json = bare();
         return Examples.set(json, "/permissions/files", Examples.array(Examples.object("path", path)));
     }
 
@@ -223,8 +223,11 @@ class ConsentTest {
         assertTrue(grown("theme-mac", "/themes/0/desktop/files/-", "~/.config/other"), "테마가 고치는 파일");
     }
 
+    /** 위젯을 뺀 예제 */
+    private static Map<String, Object> bare() { return Examples.remove(Examples.remove(Examples.one("widgets"), "/widgets"), "/widgetLayout"); }
+
     private static boolean files(String before, String now) {
-        Map<String, Object> a = Examples.remove(Examples.one("widgets"), "/widgets"), b = Examples.remove(Examples.one("widgets"), "/widgets");
+        Map<String, Object> a = bare(), b = bare();
         return Consent.grown(Examples.manifest(Examples.set(a, "/permissions/files", decls(before))), Examples.manifest(Examples.set(b, "/permissions/files", decls(now))));
     }
 

@@ -1,6 +1,8 @@
 package io.github.gjaku1031.pocketop;
 
+import android.content.Context;
 import android.os.Handler;
+import android.os.Looper;
 
 import io.github.gjaku1031.pocketop.moonlight.StreamUsage;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -10,6 +12,7 @@ import io.github.gjaku1031.pocketop.usage.UsageRows;
 import io.github.gjaku1031.pocketop.usage.UsageSampler;
 import io.github.gjaku1031.pocketop.usage.UsageSnapshot;
 import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
+import io.github.gjaku1031.pocketop.widget.SharedSources;
 import io.github.gjaku1031.pocketop.widget.WidgetEngine;
 import io.github.gjaku1031.pocketop.widget.WidgetValue;
 
@@ -19,14 +22,26 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * 앱에 든 위젯 원천 셋 ({@link BuiltinWidgets}): 시계, 배터리, 폰 사용량. 그 값을 쓰는 위젯이 보이는 동안만 엔진이 열어 둔다.
- * 폰 덱 상태 묶음 밖에서 따로 돈다 (2초마다 묶음을 다시 모으지 않게, #464). {@link PhoneWidgets} 마다 하나, 메인 스레드 전용
+ * 앱에 든 위젯 원천 넷 ({@link BuiltinWidgets}): 시계, 배터리, 폰 사용량, 패널({@link PaneSource}). 그 값을 쓰는 위젯이 보이는 동안만 엔진이 열어 둔다.
+ * 폰 덱 상태 묶음 밖에서 따로 돈다 (2초마다 묶음을 다시 모으지 않게, #464). 프로세스에 하나이고 폰 덱과 데스크탑의 엔진이 함께 쓴다
+ * ({@link SharedSources}). 메인 스레드 전용
  */
 @NotShown("디버그 인텐트의 답과 로그")
 final class WidgetSources {
-    private final DeckActivity act;
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (of 가 getApplicationContext 로 바꿔 넣는다)
+    private static WidgetSources instance;
+
+    /** 이 프로세스의 것 (처음 부를 때 만든다) */
+    static WidgetSources of(Context c, Session session) {
+        if (instance == null) instance = new WidgetSources(c.getApplicationContext(), session);
+        return instance;
+    }
+
+    private final Context app;
     private final Session session;
-    private final Handler h;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private final Map<String, WidgetEngine.Source> all = SharedSources.of(Map.of(BuiltinWidgets.CLOCK, this::openClock, BuiltinWidgets.BATTERY, this::openBattery,
+            BuiltinWidgets.PHONE_USAGE, this::openUsage, BuiltinWidgets.PANES, new PaneSource(h)));
 
     private final UsageSampler sampler;
     /** 열려 있는 원천이 값을 내는 곳. 닫혔으면 null */
@@ -38,16 +53,13 @@ final class WidgetSources {
     /** 디버그 {@code gui "usage off"} 로 껐다 (모으기를 켜고 끄며 모니터 박자를 견줄 때) */
     private boolean off;
 
-    WidgetSources(DeckActivity act, Session session, Handler h) {
-        this.act = act;
+    private WidgetSources(Context app, Session session) {
+        this.app = app;
         this.session = session;
-        this.h = h;
-        sampler = new UsageSampler(act, s -> { snapshot = s; drawUsage(); });
+        sampler = new UsageSampler(app, s -> { snapshot = s; drawUsage(); });
     }
 
-    Map<String, WidgetEngine.Source> all() {
-        return Map.of(BuiltinWidgets.CLOCK, this::openClock, BuiltinWidgets.BATTERY, this::openBattery, BuiltinWidgets.PHONE_USAGE, this::openUsage);
-    }
+    Map<String, WidgetEngine.Source> all() { return all; }
 
     // ================= 시계 =================
     private Runnable openClock(Consumer<WidgetValue> out) {
@@ -59,7 +71,7 @@ final class WidgetSources {
             h.postDelayed(tick[0], 60_000 - System.currentTimeMillis() % 60_000 + 50);
         };
         tick[0].run();
-        Runnable zoneOff = TimeZoneWatch.on(act, tick[0]);
+        Runnable zoneOff = TimeZoneWatch.on(app, tick[0]);
         return () -> { clock = null; h.removeCallbacks(tick[0]); zoneOff.run(); };
     }
 
@@ -69,7 +81,7 @@ final class WidgetSources {
     // ================= 배터리 =================
     private Runnable openBattery(Consumer<WidgetValue> out) {
         battery = out;
-        Runnable unwatch = Battery.watch(act, b -> { power = b; drawBattery(); });
+        Runnable unwatch = Battery.watch(app, b -> { power = b; drawBattery(); });
         return () -> { battery = null; unwatch.run(); };
     }
 

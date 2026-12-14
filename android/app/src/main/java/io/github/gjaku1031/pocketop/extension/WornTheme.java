@@ -45,19 +45,23 @@ public record WornTheme(String theme, State state, boolean keep, boolean desktop
     }
 
     /**
-     * 설정 저장소의 값을 테마를 입지 않은 때의 것으로. 다른 기기나 다른 앱으로 옮길 때 쓴다: 거기에는 벗길 테마가 없어 테마의 색과 위젯 배치가 사람이 고른 것처럼 남는다.
+     * 설정 저장소의 값을 테마를 입지 않고 위젯 묶음({@link WidgetPresets})도 깔지 않은 때의 것으로. 다른 기기나 다른 앱으로 옮길 때 쓴다: 거기에는 벗길 테마가 없어 테마의 색과 위젯 배치가 사람이 고른 것처럼 남는다.
      * 입힌 뒤에 사람이 바꾼 값은 그대로 둔다
      */
     public static Map<String, Object> without(Map<String, ?> stored) {
         Map<String, Object> out = new TreeMap<>(stored);
         WallpaperTurns.forget(out);
         WornTheme w = stored.get(DeckSettings.THEME) instanceof String s ? read(s) : null;
-        if (w == null) return out;
-        out.remove(DeckSettings.THEME);
-        for (String k : w.set.keySet()) if (!w.changed(k, stored.get(k) instanceof String s ? s : null)) {
-            if (w.was.get(k) == null) out.remove(k); else out.put(k, w.was.get(k));
-        }
+        if (w != null) w.takeOff(stored, out);
+        WidgetPresets.forget(out);   // 테마 밑의 배치가 나온 뒤다
         return out;
+    }
+
+    private void takeOff(Map<String, ?> stored, Map<String, Object> out) {
+        out.remove(DeckSettings.THEME);
+        for (String k : set.keySet()) if (!changed(k, stored.get(k) instanceof String s ? s : null)) {
+            if (was.get(k) == null) out.remove(k); else out.put(k, was.get(k));
+        }
     }
 
     public String write() {

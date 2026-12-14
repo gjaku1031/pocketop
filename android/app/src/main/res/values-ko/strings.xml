@@ -95,6 +95,10 @@
     <string name="widgets_bar_end">데스크탑 막대 뒤쪽</string>
     <string name="widgets_bar_note">데스크탑 막대에 Pocketop 상태 위젯이 있어야 보여요. 맥 스타일처럼 그것을 놓아 주는 확장을 쓰거나, 막대에 직접 더해 주세요</string>
     <string name="widgets_bar_end_note">머신과 사용량은 값이 있을 때, 카메라와 마이크는 우분투의 앱이 쓰는 동안에만 보여요</string>
+    <string name="widgets_desk">데스크탑 바탕</string>
+    <string name="widgets_desk_note">확장 \'상단바 칩\'(1.2.0 이상)을 설치하고, 데스크탑 바탕을 오른쪽 클릭해 위젯 추가에서 \'Pocketop 상태\' 를 바탕에 끌어다 놓으면 보여요. 창이 가리고 있는 동안은 쉬어요</string>
+    <!-- 바탕에 놓았는데 켠 위젯이 없을 때의 카드 (ui/DeskCard). 두 줄 -->
+    <string name="desk_empty">여기에 보일 위젯은 Pocketop 의\n설정 > 위젯 배치에서 골라요</string>
     <!-- 확장의 위젯이 데스크탑 막대에서 여는 창에 줄이 하나도 없을 때 -->
     <string name="bar_widget_empty">보일 것이 없음</string>
     <string name="widget_clock">시계</string>
@@ -106,6 +110,14 @@
     <string name="widget_battery">배터리</string>
     <string name="widget_usage">폰 사용량 막대</string>
     <string name="widget_usage_detail">온도와 스트리밍</string>
+    <string name="widget_panes">패널 목록</string>
+    <!-- 패널 목록 위젯의 줄 (connect/PaneRows): 머신의 에이전트 패널마다 하나 -->
+    <string name="panes_detached">붙은 머신이 없어요</string>
+    <string name="panes_none">에이전트 패널이 없어요</string>
+    <string name="panes_unread">패널을 읽지 못했어요</string>
+    <string name="panes_more">%1$d개 더</string>
+    <string name="panes_working">일하는 중</string>
+    <string name="panes_idle">쉼</string>
     <!-- 이름은 제작자가 지은 것 -->
     <string name="widgets_owner">확장 %1$s</string>
     <string name="widgets_why_timeout">멈춤: 명령이 2초 안에 끝나지 않았어요</string>
@@ -1628,6 +1640,11 @@
     <string name="ext_removed">확장 %1$s 을(를) 제거했어요</string>
     <string name="ext_with_installed">함께 설치하거나 업데이트한 확장: %1$s</string>
     <string name="ext_with_removed">함께 제거한 확장: %1$s</string>
+    <!-- 위젯 묶음 확장(widgetLayout)을 깔거나 지운 결과 (extension/WidgetPresets) -->
+    <string name="ext_layout_done">위젯 배치를 바꿨어요. 이 확장을 지우면 전의 배치로 돌아와요</string>
+    <string name="ext_layout_under_theme">지금은 테마의 위젯 배치가 보여요. 테마를 해제하면 새 배치가 보여요</string>
+    <string name="ext_layout_side_off">오른쪽 칸이 꺼져 있어서 그 칸의 위젯은 보이지 않아요. 설정 > 위젯 배치에서 켤 수 있어요</string>
+    <string name="ext_layout_undone">위젯 배치를 확장을 설치하기 전으로 되돌렸어요. 직접 바꾼 것은 그대로 뒀어요</string>
     <string name="ext_failed">확장을 설치하지 못했어요: %1$s</string>
     <string name="ext_update_failed">확장을 업데이트하지 못했어요: %1$s</string>
     <string name="ext_again_failed">확장을 다시 설치하지 못했어요: %1$s</string>

@@ -109,7 +109,7 @@ class ThemesTest {
         assertEquals("#ececec", phone.get(DeckSettings.DECK_COLOR));
         assertEquals("mono", phone.get(DeckSettings.DECK_FONT));
         assertEquals("kept-deck.png", phone.get(DeckSettings.DECK_WALLPAPER));
-        assertEquals("pocketop/usage,-pocketop/clock,-pocketop/battery,-pocketop/usage-detail", phone.get(DeckSettings.WIDGETS));
+        assertEquals("pocketop/usage,-pocketop/clock,-pocketop/battery,-pocketop/usage-detail,-pocketop/panes", phone.get(DeckSettings.WIDGETS));
         assertEquals("theme-mac/light 1.0.0", desktop.on);
         assertEquals(List.of(), themes.changed());
         themes.takeOff(false);

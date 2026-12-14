@@ -146,6 +146,19 @@
         }
       }
     },
+    "widgetLayout": {
+      "description": "위젯 묶음: 깔면 켜서 그 자리의 맨 앞에 세울 위젯. 지우면 깔기 전으로 되돌린다",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "deck-side": { "$ref": "#/$defs/widgetOrder" },
+        "deck-top": { "$ref": "#/$defs/widgetOrder" },
+        "desktop-bar-start": { "$ref": "#/$defs/widgetOrder" },
+        "desktop-bar-end": { "$ref": "#/$defs/widgetOrder" },
+        "desktop": { "$ref": "#/$defs/widgetOrder" }
+      }
+    },
     "themes": {
       "type": "array",
       "maxItems": 8,

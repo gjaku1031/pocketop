@@ -7,8 +7,9 @@
                                             connect 창이 열린 동안 Deck 은 머신 목록을 5초마다 확인한다 (닫혀 있으면 45초)
                                             확장의 칩이 연 창이면 이름 대신 위젯 id (<확장 id>/<위젯 id>)
   deck-bar-say press <위젯 id>              창이 없는 확장의 칩을 눌렀다 (규격 3.6 의 tap)
+  deck-bar-say desk seen|covered            바탕 위 위젯이 보이기 시작함·창에 다 가려짐 (규격 3.6 의 desktop)
   deck-bar-say close                        창이 닫힘
-open·press·close 는 /run/deck/deck-bar.sock 에 줄을 보낸다 (Deck 쪽 DesktopBarLink.java, 같은 uid 만 받는다). Deck 이 없으면 조용히 끝난다.
+open·press·desk·close 는 /run/deck/deck-bar.sock 에 줄을 보낸다 (Deck 쪽 DesktopBarLink.java, 같은 uid 만 받는다). Deck 이 없으면 조용히 끝난다.
 연결 창은 보기만 한다 (#412 ②, 사용자 12-07): 머신을 고르지 않는다 (connect <머신> 같은 명령이 없다).
 머신은 바탕 터미널에서 이름(`dev`)을 쳐서 붙는다 (#422).
 """
@@ -66,9 +67,11 @@ def main(a):
         return hold(a[1])
     if len(a) == 2 and a[0] == "press" and WIDGET.fullmatch(a[1]):
         return say("press " + a[1])
+    if a in (["desk", "seen"], ["desk", "covered"]):
+        return say(" ".join(a))
     if a == ["close"]:
         return say("close")
-    print("usage: deck-bar-say open <connect|machine|usage|ext-id/widget-id> [n] | press <ext-id/widget-id> | close", file=sys.stderr)
+    print("usage: deck-bar-say open <connect|machine|usage|ext-id/widget-id> [n] | press <ext-id/widget-id> | desk seen|covered | close", file=sys.stderr)
     return 2
 
 

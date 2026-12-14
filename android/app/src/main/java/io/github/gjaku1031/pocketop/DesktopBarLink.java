@@ -27,6 +27,7 @@ import java.util.function.Consumer;
  *     그 연결이 창의 주인이다. 주인이 바뀌거나(다른 창) 닫히면 Deck 이 옛 연결을 끊어 그 프로세스가 끝난다.</li>
  * <li>{@code open <확장의 위젯 id>}: 확장의 칩이 연 창 (#144). 값은 확장이 적은 간격대로 온다.</li>
  * <li>{@code press <확장의 위젯 id>}: 창이 없는 확장의 칩을 눌렀다 (짧은 연결).</li>
+ * <li>{@code desk seen|covered}: 바탕 위 위젯이 보이기 시작했거나 창에 다 가려졌다 (#160, 짧은 연결).</li>
  * <li>{@code close}: 닫힘 (짧은 연결).</li>
  * </ul>
  * 주인 연결이 끊기거나 {@value #LEASE_MS}ms 동안 소식이 없으면 닫힌 것으로 본다 (plasmashell 이 죽어도 빠른 갱신이 남지 않게).
@@ -48,6 +49,8 @@ final class DesktopBarLink {
     private final Consumer<String> panel;
     /** 메인 스레드: 눌린 확장의 위젯 */
     private final Consumer<String> pressed;
+    /** 메인 스레드: 바탕 위 위젯이 보인다(true)·가려졌다 */
+    private final Consumer<Boolean> desk;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final java.util.concurrent.atomic.AtomicInteger conns = new java.util.concurrent.atomic.AtomicInteger();
     private Thread thread;
@@ -58,7 +61,8 @@ final class DesktopBarLink {
     private LocalSocket owner;
     private long heardAt;
 
-    DesktopBarLink(Consumer<String> panel, Consumer<String> pressed) {
+    DesktopBarLink(Consumer<String> panel, Consumer<String> pressed, Consumer<Boolean> desk) {
+        this.desk = desk;
         this.panel = panel;
         this.pressed = pressed;
     }
@@ -134,6 +138,7 @@ final class DesktopBarLink {
     private void heard(String line, LocalSocket from) {
         String want = null;
         if (line.startsWith("press ")) { pressed.accept(line.substring(6).trim()); return; }
+        if (line.equals("desk seen") || line.equals("desk covered")) { desk.accept(line.endsWith("seen")); return; }
         if (line.startsWith("open ")) {
             want = line.substring(5).trim();
             // 연결 창은 보기만 한다 (#412 ②): 여는 것만 받고, 머신 고르기 같은 말은 없다
