@@ -80,7 +80,7 @@ What comes next is in the [product requirements](docs/PRD.md) (Korean).
 
 ## Extensions
 
-Open **Market** on the home screen to install, update and remove extensions. For now the Official tab has two: game streaming and SSH machines. Others are added once they have been tried out on a phone. Before anything is installed you see what it can do and are asked to allow it.
+Open **Market** on the home screen to install, update and remove extensions. The Official tab has game streaming, server connections, a terminal, a Mac-style starter with top bar chips, a launcher, two themes, wallpapers, a widget pack and LibreOffice. Some of them need Pocketop 0.5.0 or later. Before anything is installed you see what it can do and are asked to allow it.
 
 An extension has the same access as the app, and the app can't hold it back. For the official list, a person has read the exact version you get. Extensions marked as not reviewed come straight from their authors; install those only if you trust the author.
 
@@ -135,7 +135,7 @@ Pocketop is licensed under the [GNU General Public License v3.0](LICENSE). Contr
 
 ## Muting alerts from some herdr panes
 
-This works with the “SSH machines” extension, and in Ubuntu homes that an earlier version set up for [herdr](https://github.com/herdrdev/herdr). With the extension, `pocketop-ssh mute <machine> '<pane name>'` edits the list for you.
+This works with the “Server connections” extension, and in Ubuntu homes that an earlier version set up for [herdr](https://github.com/herdrdev/herdr). With the extension, `pocketop-ssh mute <machine> '<pane name>'` edits the list for you.
 
 On the machine where herdr runs, put pane names in `~/.config/deck/alert-mute`, one per line. `*` matches anything and `#` starts a comment line. The phone then neither vibrates nor notifies for those panes, from the next alert on:
 
