@@ -30,16 +30,19 @@ public class DeckService extends Service {
 
     private static PowerManager.WakeLock wake;
     private static volatile boolean running;
-    /** 매체 쪽 다시 걸기 ({@link #refreshForeground}): startForeground 만 다시 부르고 wake lock 은 건드리지 않는다 */
+    /** 매체 쪽 다시 걸기 ({@link #refreshForeground}): startForeground 만 다시 부른다 */
     static final String ACTION_MEDIA = "io.github.gjaku1031.pocketop.MEDIA_FOREGROUND";
-    /** 이 서비스에서 wake lock 을 한 번이라도 정했나: 매체 쪽이 처음 띄웠으면 설정값으로 정한다 */
-    private boolean keepAwakeSet;
 
     /** 서비스가 이 프로세스에 떠 있는지. 감시 작업({@link WatchdogJob})이 띄울지 판단할 때 본다 (#65) */
     static boolean isRunning() { return running; }
 
-    static void start(Context c, boolean keepAwake) {
-        launch(c, new Intent(c, DeckService.class).putExtra("keepAwake", keepAwake));
+    /** 띄운다. 떠 있으면 wake lock 을 지금 상태에 맞춘다: 부르는 쪽은 정하지 않는다 ({@link KeepAwake}) */
+    static void start(Context c) { launch(c, new Intent(c, DeckService.class)); }
+
+    /** 사용자가 앱의 화면을 열었다 */
+    static void opened(Context c) {
+        keepAwake(c).opened();
+        start(c);
     }
 
     /** 이 서비스는 뜨면서 첫 알림 채널을 만든다: 설치 가이드가 알림의 까닭을 보일 때까지 띄우지 않는다 ({@link Guide#holdsNotices}) */
@@ -53,19 +56,18 @@ public class DeckService extends Service {
      * 두 번째부터의 startForeground 는 안드로이드가 그때 앱이 보이는지 다시 보지만, 한 번 얻은 카메라·마이크(while-in-use)는 잃지 않는다.
      * 카메라({@code camera})·마이크({@code media.Mic})가 장치를 열기 바로 전에 부른다
      */
-    public static void mediaOpening(Context c) { refreshForeground(c); }
+    public static void mediaOpening(Context c) { launch(c, new Intent(c, DeckService.class).setAction(ACTION_MEDIA)); }
 
     /**
-     * 포그라운드 서비스를 다시 건다 (#420): startForeground 만 다시 부르고 wake lock 은 그대로 둔다.
-     * {@link #start} 로 설정값을 다시 넣으면 긴 일({@link #keepAlive})이 잡아 둔 wake lock 을 풀어 버린다 (리뷰 지적).
-     * 서비스가 아직 없으면 띄우고, 그때만 wake lock 을 설정값대로 정한다
+     * 앱의 화면이 보일 때마다 포그라운드 서비스를 다시 건다 (#420). 서비스가 아직 없으면 띄운다
      */
     public static void refreshForeground(Context c) {
-        launch(c, new Intent(c, DeckService.class).setAction(ACTION_MEDIA));
+        keepAwake(c).opened();
+        mediaOpening(c);
     }
 
-    /** 긴 일(우분투 설치, #230)을 하는 동안 프로세스가 죽지 않게: 포그라운드 서비스를 wake lock 과 함께 띄운다 */
-    public static void keepAlive(Context c) { start(c, true); }
+    /** 긴 일(우분투 설치, #230)을 하는 동안 프로세스가 죽지 않게 포그라운드 서비스를 띄운다. wake lock 은 일이 도는 동안 쥔다 ({@link KeepAwake}) */
+    public static void keepAlive(Context c) { start(c); }
 
     @Override public void onCreate() {
         super.onCreate();
@@ -141,6 +143,7 @@ public class DeckService extends Service {
     /** 설치나 백업이 시작되고 끝남. 시작할 때 바로 적는다: 알림을 고칠 때(1초 뒤) 보면 곧바로 실패한 일은 이미 끝나 있다 (#128) */
     private final Runnable workListener = () -> {
         if (GuestWork.PROCESS.now() != null) seen = false;
+        main.post(this::applyAwake);
         jobListener.onChanged();
     };
     /** 키보드·마우스가 가는 곳이 바뀜 (#85): 글만 고친다 (startForeground 를 다시 부르면 카메라·마이크 자격을 다시 본다) */
@@ -182,10 +185,8 @@ public class DeckService extends Service {
         if (intent != null && ACTION_MEDIA.equals(intent.getAction())) {
             ((DeckApp) getApplication()).extensionsAgain();   // 화면이 보일 때마다 이 길로 온다: 전에 답이 없었던 물음도 여기서 다시 묻는다
             ((DeckApp) getApplication()).lookSshMove();
-            if (!keepAwakeSet) setKeepAwake("on".equals(new io.github.gjaku1031.pocketop.settings.DeckSettings(this).getString(io.github.gjaku1031.pocketop.settings.DeckSettings.KEEP_AWAKE)));
-        } else {
-            setKeepAwake(intent == null || intent.getBooleanExtra("keepAwake", true));
         }
+        applyAwake();
         return START_STICKY;
     }
 
@@ -204,8 +205,28 @@ public class DeckService extends Service {
         return t;
     }
 
-    void setKeepAwake(boolean on) {
-        keepAwakeSet = true;
+    private static KeepAwake keepAwake(Context c) {
+        android.content.SharedPreferences opened = c.getSharedPreferences("deck-opened", Context.MODE_PRIVATE);
+        return new KeepAwake(new KeepAwake.Port() {
+            @Override public boolean setting() {
+                return "on".equals(new io.github.gjaku1031.pocketop.settings.DeckSettings(c).getString(io.github.gjaku1031.pocketop.settings.DeckSettings.KEEP_AWAKE));
+            }
+            @Override public boolean busy() { return GuestWork.PROCESS.now() != null; }
+            @Override public String life() {
+                try {
+                    return android.provider.Settings.Global.getInt(c.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 0)
+                            + ":" + c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
+                } catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }   // 저 자신이다
+            }
+            @Override public String openedLife() { return opened.getString("life", null); }
+            @Override public void openedLife(String life) { opened.edit().putString("life", life).apply(); }
+        });
+    }
+
+    /** wake lock 을 지금 상태에 맞춘다. 메인 스레드 */
+    private void applyAwake() {
+        if (!running) return;
+        boolean on = keepAwake(this).wanted();
         if (on && wake == null) {
             wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "deck:session");
             wake.acquire();

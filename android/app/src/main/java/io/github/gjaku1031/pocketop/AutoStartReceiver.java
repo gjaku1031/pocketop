@@ -22,8 +22,8 @@ public class AutoStartReceiver extends BroadcastReceiver {
             return;
         }
         Log.i(DeckService.TAG, "자동 시작: " + a);
-        // wake lock 은 잡지 않는다: 사용자가 앱을 열지 않은 채 배터리를 쓰지 않게 (KEEP_AWAKE 는 앱을 열 때 DeckActivity 가 적용)
-        DeckService.start(c, false);
+        // 사용자가 앱을 열 때까지 wake lock 은 잡히지 않는다 (KeepAwake)
+        DeckService.start(c);
         WatchdogJob.schedule(c);
         // 업데이트 땐 설치 마무리가 방금 띄운 프로세스를 한 번 더 죽일 수 있다: 몇 초 뒤 다시 확인 (#65)
         if (Watchdog.recheckAfter(a)) WatchdogJob.scheduleRecheck(c);
