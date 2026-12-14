@@ -316,7 +316,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         tellPacesetter();   // 지금 상태를 한 번: 관찰자는 바뀔 때만 불린다
         io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(this).listen(refreshObserver);
         immersive();
-        DeckService.start(this, "on".equals(settings.getString(DeckSettings.KEEP_AWAKE)));
+        DeckService.opened(this);
         WatchdogJob.schedule(this);   // 감시 작업: 이미 있으면 그대로 (#65)
         getSystemService(android.hardware.input.InputManager.class).registerInputDeviceListener(inputDevices, main);
         keyboardLayouts = new KeyboardLayoutWatch(this, settings, gui::keyboardLayout);
@@ -933,7 +933,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         super.onResume();
         // 포그라운드 서비스를 Deck 이 보이는 지금 다시 걸어 둔다 (#420): 안드로이드는 서비스가 startForeground 를 부른 때 앱이 보였는지로
         // 카메라·마이크(while-in-use 권한)를 줄지 정하고, 두 번째부터의 startForeground 에서 다시 본다. 부팅·감시 작업이 뒤에서 띄운
-        // 서비스도 이렇게 한 번 보인 뒤에는 폰 화면이 꺼져도 카메라·마이크가 산다. wake lock 은 건드리지 않는다 (긴 일의 keepAlive 를 지킨다)
+        // 서비스도 이렇게 한 번 보인 뒤에는 폰 화면이 꺼져도 카메라·마이크가 산다.
         DeckService.refreshForeground(this);
         // 그새 우분투가 깔렸을 수 있다 (adb·MCP, #303): 새로 깔렸으면 로컬 셸을 그 게스트로, 타일의 설치 상태도 다시 (#230)
         session.syncGuest();

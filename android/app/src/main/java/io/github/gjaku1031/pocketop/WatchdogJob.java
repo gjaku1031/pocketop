@@ -12,7 +12,7 @@ import android.util.Log;
  * Deck 이 꺼진 채 남지 않게 하는 JobScheduler 작업 (#65). 주기 작업(15분, 재부팅·업데이트 뒤에도 남음)과
  * 업데이트 직후 한 번 더 확인하는 일회성 작업 두 가지. 판단은 {@link Watchdog}.
  * force-stop 은 막지 못한다 (작업이 돌지 않음): 폰에서 am force-stop 을 쓰지 않는다 (docs/agents/team.md).
- * wake lock 은 잡지 않는다 (#28 결정). targetSdk 28 이라 여기서 startForegroundService 가 막히지 않는다.
+ * wake lock 은 여기서 정하지 않는다 ({@link KeepAwake}). targetSdk 28 이라 여기서 startForegroundService 가 막히지 않는다.
  */
 public class WatchdogJob extends JobService {
     static final int PERIODIC_ID = 6501;
@@ -53,7 +53,7 @@ public class WatchdogJob extends JobService {
         boolean off = DeckOff.isOff(c);
         Watchdog.Action a = Watchdog.decide(io.github.gjaku1031.pocketop.settings.DeckSettings.autoStart(c), off, DeckService.isRunning());
         Log.i(DeckService.TAG, "감시 작업 " + params.getJobId() + ": " + a + (off ? " (종료 타일로 꺼 둠)" : ""));
-        if (a == Watchdog.Action.START_SERVICE) DeckService.start(getApplicationContext(), false);
+        if (a == Watchdog.Action.START_SERVICE) DeckService.start(c);
         return false;
     }
 

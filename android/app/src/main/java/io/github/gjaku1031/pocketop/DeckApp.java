@@ -54,7 +54,7 @@ public class DeckApp extends Application {
     public io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects() {
         if (settingEffects == null) settingEffects = new io.github.gjaku1031.pocketop.settings.SettingEffects(new io.github.gjaku1031.pocketop.settings.SettingEffects.Apps() {
             private io.github.gjaku1031.pocketop.settings.DeckSettings settings() { return new io.github.gjaku1031.pocketop.settings.DeckSettings(DeckApp.this); }
-            @Override public void keepAwake() { DeckService.start(DeckApp.this, "on".equals(settings().getString(io.github.gjaku1031.pocketop.settings.DeckSettings.KEEP_AWAKE))); }
+            @Override public void keepAwake() { DeckService.start(DeckApp.this); }
             // 기준 화면 (#242): 켜면 바로 걸고, 끄면 걸어 둔 것을 푼다
             @Override public void pacesetter() { DeckApp.this.pacesetter().setOn("on".equals(settings().getString(io.github.gjaku1031.pocketop.settings.DeckSettings.PACESETTER))); }
             // 모니터 주사율 (#270): 120 이면 연결 순간 경주의 상주를 띄우고 60 이면 내린다 (다음에 꽂을 때부터)
