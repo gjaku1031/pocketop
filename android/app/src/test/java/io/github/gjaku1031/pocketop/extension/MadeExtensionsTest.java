@@ -391,7 +391,7 @@ class MadeExtensionsTest {
     /** 스킬을 그대로 베낀 것이 깔린다. 틀린 본보기는 Claude 를 헤매게 한다 */
     @Test void 스킬의_본보기는_그대로_깔린다() throws Exception {
         String[] parts = Files.readString(SKILL).split("(?m)^## 본보기 \\d");
-        assertEquals(3, parts.length);
+        assertEquals(4, parts.length);
         for (int n = 1; n < parts.length; n++) {
             made = dir.resolve("ubuntu/home/ubuntu/example" + n);
             Files.createDirectories(made.resolve("bin"));
@@ -408,6 +408,7 @@ class MadeExtensionsTest {
         }
         assertNotNull(ledger("my.todo"));
         assertNotNull(ledger("my.focus"));
+        assertNotNull(ledger("my.storage"));
     }
 
     /** 스킬의 "위젯" 표에 적은 출력은 앱이 읽는 꼴이다 */
