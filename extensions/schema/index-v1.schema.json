@@ -44,6 +44,14 @@
         "recommended": {
           "description": "설치 가이드의 '추천 확장' 단계에서 권한다. starter 는 그 가운데 하나만 고르고, checked 는 고른 채로, unchecked 는 고르지 않은 채로 보인다",
           "enum": ["starter", "checked", "unchecked"]
+        },
+        "partOf": {
+          "description": "이것을 품는 확장의 id. 마켓의 공식 칸에 줄로 보이지 않고 그 확장의 상세에 보인다",
+          "$ref": "#/$defs/extensionId"
+        },
+        "component": {
+          "description": "사람이 골라 쓰는 것이 아니라 다른 확장이 쓰는 부품. 마켓의 어느 칸에도 줄로 보이지 않고, 이것이 꼭 있어야 하는 확장의 상세와 업데이트로 보인다",
+          "const": true
         }
       }
     },

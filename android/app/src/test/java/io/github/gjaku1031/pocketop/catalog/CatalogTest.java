@@ -272,6 +272,17 @@ class CatalogTest {
         assertNull(v.community().get(0).recommended);
     }
 
+    /** 커뮤니티 확장이 제 글로 남의 확장을 마켓에서 숨기지 못하게 (#181) */
+    @Test void 다른_확장에_든_것이라는_말은_공식_목록의_것만_듣는다() throws Exception {
+        byte[] index = list(entry("ssh", "1.0.0", HOME).put("partOf", "pack"), entry("pack", "1.0.0", HOME), entry("odd", "1.0.0", HOME).put("partOf", 7).put("component", "yes"), entry("wine", "1.0.0", HOME).put("component", true));
+        source.publish("c1", index, ci.index(index, 100), list(entry("alice.note", "1.0.0", ALICE).put("partOf", "pack").put("component", true)));
+        Catalog.View v = open().refresh();
+        assertEquals(java.util.Arrays.asList("pack", null, null, null), v.official().stream().map(e -> e.partOf).collect(Collectors.toList()));
+        assertNull(v.community().get(0).partOf);
+        assertEquals(List.of(false, false, false, true), v.official().stream().map(e -> e.component).collect(Collectors.toList()));
+        assertFalse(v.community().get(0).component);
+    }
+
     @Test void 주소로_더한_저장소는_가장_높은_태그를_보고_없으면_기본_브랜치의_끝이다() throws Exception {
         Repository alice = Repository.of(ALICE);
         source.tags.putAll(Map.of("v1.9.0", "1", "v1.10.0", "2", "1.10.0", "3", "v2.0.0-beta", "4", "nightly", "5", "release-9.0.0", "6"));

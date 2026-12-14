@@ -380,6 +380,146 @@ class MarketTest {
         assertEquals(List.of(), choices("look"));
     }
 
+    private static Map<String, Object> pack(String id, String... parts) {
+        Map<String, Object> m = ext(id, "1.0.0");
+        m.put("depends", java.util.Arrays.stream(parts).map(p -> (Object) Examples.object("id", p, "version", "^1.0.0", "optional", true)).toList());
+        return m;
+    }
+
+    private static List<String> ids(List<Market.Item> items) { return items.stream().map(i -> i.id).toList(); }
+
+    @Test void 다른_확장에_든_것은_줄로_보이지_않고_그_확장의_상세에_있다() throws Exception {
+        official(pack("pack", "ssh", "chips")).official(ext("ssh", "1.0.0"));
+        list.partOf("pack");
+        official(ext("chips", "1.0.0"));
+        list.partOf("pack");
+        official(ext("office", "1.0.0"));
+        port.installed(ext("ssh", "1.0.0"), "official");
+        Market m = market();
+        assertEquals(List.of("game-streaming", "pack", "office"), ids(m.rows(Tab.OFFICIAL)));
+        assertEquals(List.of("ssh"), ids(m.rows(Tab.INSTALLED)), "깔린 것은 그대로 보인다");
+        Market.Detail d = m.detail(m.find(Tab.OFFICIAL, "pack"));
+        assertEquals(List.of("ssh", "chips"), ids(d.parts()));
+        assertEquals(List.of("chips"), d.choices().stream().map(Market.Choice::id).toList(), "이미 깐 것은 다시 고르지 않는다");
+        assertNull(d.whole());
+        for (Tab tab : List.of(Tab.OFFICIAL, Tab.INSTALLED)) assertEquals("pack", m.detail(m.find(tab, "ssh")).whole().id);
+        check(m.find(Tab.OFFICIAL, "chips"), Mark.NONE, null, Act.INSTALL);   // 그것 하나만 깔 수도 있다
+        assertNull(m.detail(m.find(Tab.OFFICIAL, "office")).whole());
+    }
+
+    /** 품는다는 확장이 없거나, 기대지 않거나, 읽지 못하거나, 저도 든 것이면 어디서도 못 찾게 되므로 제 줄로 보인다 */
+    @Test void 품는_확장에서_찾을_수_없는_것은_제_줄로_보인다() throws Exception {
+        Map<String, Object> newer = pack("newer", "b");
+        newer.put("minAppVersion", "99.0.0");
+        official(ext("a", "1.0.0"));
+        list.partOf("nowhere");
+        official(ext("b", "1.0.0"));
+        list.partOf("newer");
+        official(newer).official(pack("other", "a")).official(ext("c", "1.0.0"));
+        list.partOf("other");
+        official(pack("loop", "loop-two"));
+        list.partOf("loop-two");
+        official(pack("loop-two", "loop"));
+        list.partOf("loop");
+        assertEquals(List.of("game-streaming", "a", "b", "newer", "other", "c", "loop", "loop-two"), ids(market().rows(Tab.OFFICIAL)));
+    }
+
+    // ================= 부품 (#189) =================
+    /** 이것들이 꼭 있어야 하는 확장 */
+    private static Map<String, Object> user(String id, String version, String range, String... needs) {
+        Map<String, Object> m = ext(id, version);
+        m.put("depends", java.util.Arrays.stream(needs).map(p -> (Object) Examples.object("id", p, "version", range)).toList());
+        return m;
+    }
+
+    private MarketTest component(Map<String, Object> m) throws Exception { official(m); list.component(); return this; }
+
+    @Test void 부품은_어느_칸에도_줄이_없다() throws Exception {
+        component(ext("wine", "1.0.0")).official(user("talk", "1.0.0", "^1.0.0", "wine")).official(ext("office", "1.0.0"));
+        assertEquals(List.of("game-streaming", "talk", "office"), ids(market().rows(Tab.OFFICIAL)));
+        port.installed(ext("wine", "1.0.0"), "official");
+        port.installed(user("talk", "1.0.0", "^1.0.0", "wine"), "official");
+        Market m = market();
+        assertEquals(List.of("game-streaming", "talk", "office"), ids(m.rows(Tab.OFFICIAL)));
+        assertEquals(List.of("talk"), ids(m.rows(Tab.INSTALLED)));
+        check(m.find(Tab.INSTALLED, "talk"), Mark.INSTALLED, null, Act.REMOVE);
+        assertEquals(List.of(), m.updates());
+        Market.Detail d = m.detail(m.find(Tab.INSTALLED, "talk"));
+        assertEquals(List.of("wine 1.0.0"), d.components().stream().map(c -> c.item().id + " " + c.item().version()).toList(), "판과 설명과 권한은 쓰는 확장의 상세에 있다");
+        assertEquals(List.of(), m.detail(m.find(Tab.OFFICIAL, "office")).components());
+    }
+
+    /** 부품이 다른 부품을 쓰면 그 위의 확장까지 본다. 꼭 있어야 하는 확장이라도 부품이라 적지 않은 것은 줄로 보인다 */
+    @Test void 부품의_부품도_숨고_부품이_아닌_의존은_보인다() throws Exception {
+        component(ext("box", "1.0.0")).component(user("wine", "1.0.0", "^1.0.0", "box")).official(user("mac", "1.0.0", "^1.0.0", "wine", "chips")).official(ext("chips", "1.0.0"));
+        for (Map<String, Object> m : List.of(ext("box", "1.0.0"), user("wine", "1.0.0", "^1.0.0", "box"), user("mac", "1.0.0", "^1.0.0", "wine", "chips"), ext("chips", "1.0.0"))) port.installed(m, "official");
+        Market m = market();
+        assertEquals(List.of("game-streaming", "mac", "chips"), ids(m.rows(Tab.OFFICIAL)));
+        assertEquals(List.of("chips", "mac"), ids(m.rows(Tab.INSTALLED)));
+    }
+
+    @Test void 부품의_새_판은_쓰는_확장의_업데이트다() throws Exception {
+        component(ext("wine", "1.1.0")).official(user("talk", "1.0.0", "^1.0.0", "wine"));
+        port.installed(ext("wine", "1.0.0"), "official");
+        port.installed(user("talk", "1.0.0", "^1.0.0", "wine"), "official");
+        Market m = market();
+        assertEquals(List.of("talk"), ids(m.rows(Tab.INSTALLED)));
+        for (Tab tab : List.of(Tab.OFFICIAL, Tab.INSTALLED)) check(m.find(tab, "talk"), Mark.UPDATE, null, Act.UPDATE, Act.REMOVE);
+        assertEquals(List.of("talk"), ids(m.updates()), "부품과 겹쳐 세지 않는다");
+    }
+
+    /** 누르면 늘 거절될 업데이트를 보이지 않는다 */
+    @Test void 쓰는_확장의_범위를_벗어난_부품의_새_판은_보이지_않는다() throws Exception {
+        component(ext("wine", "2.0.0")).official(user("talk", "1.0.0", "^1.0.0", "wine"));
+        port.installed(ext("wine", "1.0.0"), "official");
+        port.installed(user("talk", "1.0.0", "^1.0.0", "wine"), "official");
+        Market m = market();
+        assertEquals(List.of("talk"), ids(m.rows(Tab.INSTALLED)));
+        check(m.find(Tab.INSTALLED, "talk"), Mark.INSTALLED, null, Act.REMOVE);
+        assertEquals(List.of(), m.updates());
+    }
+
+    @Test void 홀로_남은_부품은_설치됨에_보인다() throws Exception {
+        component(ext("wine", "1.1.0")).official(user("talk", "1.0.0", "^1.0.0", "wine"));
+        port.installed(ext("wine", "1.0.0"), "official");
+        Market m = market();
+        assertEquals(List.of("game-streaming", "talk"), ids(m.rows(Tab.OFFICIAL)));
+        assertEquals(List.of("wine"), ids(m.rows(Tab.INSTALLED)));
+        assertEquals(List.of("wine"), ids(m.updates()));
+        check(m.find(Tab.INSTALLED, "wine"), Mark.UPDATE, null, Act.UPDATE, Act.REMOVE);
+    }
+
+    @Test void 고장난_부품은_쓰는_확장이_있어도_설치됨에_보인다() throws Exception {
+        component(ext("wine", "1.0.0")).official(user("talk", "1.0.0", "^1.0.0", "wine"));
+        port.installed(ext("wine", "1.0.0"), "official");
+        port.installed(user("talk", "1.0.0", "^1.0.0", "wine"), "official");
+        port.broken = Set.of("wine");
+        assertEquals(List.of("talk", "wine"), ids(market().rows(Tab.INSTALLED)));
+        port.broken = Set.of();
+        lost = List.of(lost("wine", "official"));   // 우분투를 다시 깐 뒤 못 깐 것
+        Market m = market();
+        assertEquals(List.of("talk", "wine"), ids(m.rows(Tab.INSTALLED)));
+        assertEquals(Mark.BROKEN, m.find(Tab.INSTALLED, "wine").mark);
+    }
+
+    /** 쓰는 확장이 고장이면 그 줄의 단추는 다시 설치라, 부품의 업데이트는 제 줄에 있어야 한다 */
+    @Test void 쓰는_확장이_고장이면_부품의_업데이트를_제_줄로_보인다() throws Exception {
+        component(ext("wine", "1.1.0")).official(user("talk", "1.0.0", "^1.0.0", "wine"));
+        port.installed(ext("wine", "1.0.0"), "official");
+        port.installed(user("talk", "1.0.0", "^1.0.0", "wine"), "official");
+        port.broken = Set.of("talk");
+        Market m = market();
+        assertEquals(List.of("talk", "wine"), ids(m.rows(Tab.INSTALLED)));
+        assertEquals(List.of("wine"), ids(m.updates()));
+    }
+
+    @Test void 공식_목록에서_온_것이_아닌_같은_id_는_부품으로_숨기지_않는다() throws Exception {
+        component(ext("wine", "1.0.0")).official(user("talk", "1.0.0", "^1.0.0", "wine"));
+        port.installed(ext("wine", "1.0.0"), "file");
+        port.installed(user("talk", "1.0.0", "^1.0.0", "wine"), "official");
+        assertEquals(List.of("talk", "wine"), ids(market().rows(Tab.INSTALLED)));
+    }
+
     private List<Market.Choice> choices(String id) throws Exception {
         Market m = market();
         return m.detail(m.find(Tab.OFFICIAL, id)).choices();

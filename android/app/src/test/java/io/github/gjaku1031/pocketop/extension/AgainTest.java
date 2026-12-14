@@ -83,6 +83,31 @@ class AgainTest {
 
     private void restart() { extensions = new Extensions(port, notices); }
 
+    /** 부품(#189)은 쓰는 확장과 함께 쉬고 함께 돌아온다. 안 돌아오면 저마다 다시 깔 줄이 있어야 한다 */
+    @Test void 우분투가_바뀌면_부품도_묻고_못_깔면_제_줄로_보인다() throws Exception {
+        TestCatalog list = new TestCatalog();
+        String home = FakeExtensionPort.OFFICIAL.repository().toString();
+        for (Map<String, Object> m : List.of(manifest("wine"), manifest("talk", "wine"))) {
+            list.official(m, home, "", "a".repeat(40), FakeExtensionPort.digest(FakeExtensionPort.archive(m)));
+            if (m.get("id").equals("wine")) list.component();
+            install(m);
+        }
+        port.catalog = list.catalog(dir.resolve("lists").toFile(), List.of(list.key()), r -> { throw new AssertionError("목록만 받아야 함"); }, () -> 1);
+        port.catalog.refresh();
+        assertEquals(List.of("talk INSTALLED"), rows());
+        port.freshUbuntu(true);
+        restart();
+        assertEquals(List.of("talk RESTING"), rows());
+        CompletableFuture<Extensions.Result> f = again();
+        String asked = TestNotices.first(notices).request().list().groups().toString();
+        assertTrue(asked.contains("wine") && asked.contains("talk"), asked);
+        notices.deny(TestNotices.first(notices).id());
+        get(f);
+        assertEquals(List.of("talk BROKEN", "wine BROKEN"), rows());
+    }
+
+    private List<String> rows() throws Exception { return extensions.market(port.catalog.view()).rows(Market.Tab.INSTALLED).stream().map(i -> i.id + " " + i.mark).toList(); }
+
     // ================= 터미널의 MCP (#148) =================
     private static Map<String, Object> terminal(String id) {
         Map<String, Object> m = manifest(id);

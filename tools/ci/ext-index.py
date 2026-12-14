@@ -418,6 +418,13 @@ def contradictions(index):
         if "." in e["id"] and e["id"].split(".")[0] != owner:
             errors.append(f"{at}/id: 점 앞은 저장소의 소유자여야 함 ({owner})")
         listed[key(e)] = at
+    parts = {e["id"]: e.get("partOf") for e in index["extensions"]}
+    shown = {e["id"] for e in index["extensions"] if "component" not in e}
+    for i, e in enumerate(index["extensions"]):
+        if "partOf" in e and (e["partOf"] not in shown or parts[e["partOf"]]):
+            errors.append(f"/extensions/{i}/partOf: {e['partOf']} 은(는) 목록에 줄로 보이는 확장이 아님")
+        if "component" in e and ("partOf" in e or "recommended" in e):
+            errors.append(f"/extensions/{i}/component: 부품은 사람이 고르지 않으므로 partOf 나 recommended 와 함께 적을 수 없음")
     for i, e in enumerate(index["extensions"]):
         for n, r in enumerate(e.get("replaces", [])):
             at = f"/extensions/{i}/replaces/{n}"

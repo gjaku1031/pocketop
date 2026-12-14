@@ -53,7 +53,7 @@ public final class AgentExtensions implements ExtensionCommands.Port {
     }
 
     private static void part(StringBuilder out, String title, Market m, Market.Tab tab, String query) {
-        List<String> lines = m.items(tab).stream().filter(i -> matches(i, query)).map(i -> line(tab, i)).collect(Collectors.toList());
+        List<String> lines = m.items(tab).stream().filter(i -> matches(i, query)).map(i -> line(m, tab, i)).collect(Collectors.toList());
         out.append(title).append('\n');
         if (lines.isEmpty()) out.append(Texts.get(R.string.deck_none)).append('\n');
         lines.stream().limit(MAX).forEach(l -> out.append(l).append('\n'));
@@ -61,7 +61,7 @@ public final class AgentExtensions implements ExtensionCommands.Port {
     }
 
     /** 까닭({@link Market.Item#why})은 넣지 않는다: 다른 확장의 이름이 들어 있을 수 있다. 내려간 까닭만은 서명된 공식 목록의 글이다 */
-    private static String line(Market.Tab tab, Market.Item i) {
+    private static String line(Market m, Market.Tab tab, Market.Item i) {
         boolean mine = tab == Market.Tab.INSTALLED;
         List<String> out = new ArrayList<>();
         out.add(("- " + i.id + " " + (mine ? i.installed : i.entry == null ? "" : i.entry.version)).strip());
@@ -72,11 +72,14 @@ public final class AgentExtensions implements ExtensionCommands.Port {
             out.add(i.name);
             out.add(i.summary);
         }
+        if (m.component(i)) out.add(Texts.get(R.string.extension_component));
         if (!mine) {
+            Market.Item whole = m.whole(i);
+            if (whole != null) out.add(Texts.get(R.string.market_part_of, whole.name));
             if (i.installed != null) out.add(Texts.get(R.string.extension_installed));
             return String.join(" · ", out);
         }
-        if (i.acts.contains(Market.Act.UPDATE)) out.add(Texts.get(R.string.extension_update, i.entry.version));
+        if (i.rises()) out.add(Texts.get(R.string.extension_update, i.entry.version));
         switch (i.mark) {
             case BROKEN -> out.add(Texts.get(R.string.extension_broken));
             case RESTING -> out.add(Texts.get(R.string.market_mark_resting));

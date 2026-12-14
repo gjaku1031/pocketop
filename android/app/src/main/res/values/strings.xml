@@ -1812,6 +1812,9 @@
     <string name="market_widgets">Widgets: %1$d</string>
     <string name="market_themes">Themes: %1$d</string>
     <string name="market_optional">Install together</string>
+    <string name="market_parts">What’s included</string>
+    <string name="market_part_of">Part of %1$s</string>
+    <string name="market_component">Installed along with it: %1$s</string>
     <string name="market_declared">What its author declared. Pocketop can not enforce it.</string>
     <string name="market_install">Install</string>
     <string name="market_swap">Remove it and install</string>
@@ -1884,6 +1887,7 @@
     <string name="extension_list_official">Official list:</string>
     <string name="extension_list_community">Community list (not reviewed):</string>
     <string name="extension_list_more">%1$d more. Narrow it down with query</string>
+    <string name="extension_component">used by other extensions</string>
     <string name="extension_installed">installed</string>
     <string name="extension_official">official</string>
     <string name="extension_update">update available (%1$s)</string>

@@ -39,6 +39,18 @@ public final class TestCatalog {
         return this;
     }
 
+    /** 마지막에 더한 공식 확장을 이 확장에 든 것으로 한다 */
+    public TestCatalog partOf(String id) throws JSONException {
+        official.get(official.size() - 1).put("partOf", id);
+        return this;
+    }
+
+    /** 마지막에 더한 공식 확장을 부품으로 한다 */
+    public TestCatalog component() throws JSONException {
+        official.get(official.size() - 1).put("component", true);
+        return this;
+    }
+
     public TestCatalog community(Map<String, Object> manifest, String repository, String path, String commit, String sha256) throws JSONException {
         community.add(item(manifest, repository, path, commit, sha256));
         return this;
