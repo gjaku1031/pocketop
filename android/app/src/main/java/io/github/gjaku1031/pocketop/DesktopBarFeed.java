@@ -17,6 +17,7 @@ import io.github.gjaku1031.pocketop.ui.MachineDetail;
 import io.github.gjaku1031.pocketop.ui.TopBarLine;
 import io.github.gjaku1031.pocketop.ui.UsageDetail;
 import io.github.gjaku1031.pocketop.usage.ClaudeUsage;
+import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -112,6 +113,17 @@ final class DesktopBarFeed {
         directory.setFast(false);
         zoneOff.run();
         MediaInUse.removeObserver(media);
+        session.showUsage(false);
+    }
+
+    /**
+     * Claude 사용량이 지금 보이나 (이 저장소 #172). 보이는 곳은 위 막대의 칩과 그 칩의 창뿐이다 (폰 덱의 사용량은 폰의 CPU·RAM 이다, ADR-0045)
+     *
+     * @param order 막대에 켜 둔 것들의 위젯 id
+     * @param open  열린 창, 없으면 null
+     */
+    static boolean usageShown(boolean screen, MonitorApp front, List<String> order, String open) {
+        return screen && front == MonitorApp.DESKTOP && (order.contains(BuiltinWidgets.barId("usage")) || "usage".equals(open));
     }
 
     /** 위젯의 창이 열림·닫힘 ({@link DesktopBarLink}, 바뀔 때와 열린 동안 박자마다). which = connect·machine·usage 나 확장의 위젯 id, 닫히면 null */
@@ -134,6 +146,7 @@ final class DesktopBarFeed {
 
     /** 값이 바뀜 (붙은 머신·머신 목록·사용량·카메라와 마이크·확장의 칩·칩의 차례): 위 막대 값을 다시 적는다. 같은 글이면 쓰지 않는다 */
     void changed() {
+        session.showUsage(usageShown(started, session.monitorApp(), widgets.order(), open));
         long now = System.currentTimeMillis(), el = SystemClock.elapsedRealtime();
         ClaudeUsage u = session.claudeUsage();
         String target = watch.target();

@@ -29,7 +29,8 @@ import java.util.function.Consumer;
  * 게스트에도 Claude Code 가 로그인돼 있어(~/.claude/.credentials.json) 사용량 스크립트를 게스트에서 30초마다 돌린다.
  * 스크립트 원본은 저장소 tools/usage/claude-usage-store.py: 빌드가 assets/linux/deck-claude-usage 로 묶고
  * 앱이 켤 때마다 게스트 {@link #SCRIPT} 에 쓴다 ({@code guest.LinuxRuntime}). 받은 값은 메인 스레드에서 넘긴다.
- * 값을 보일 위 막대가 데스크탑에 없으면 돌리지 않는다: 스크립트는 api.anthropic.com 에 묻고, 만료된 로그인을 갱신해 사용자의 파일을 고쳐 쓴다 (#144).
+ * 값을 보이는 곳이 없으면 돌리지 않는다 ({@link #show}, 데스크탑에 우리 위 막대가 없을 때도): 스크립트는 api.anthropic.com 에 묻고,
+ * 만료된 로그인을 갱신해 사용자의 파일을 고쳐 쓴다 (#144, 이 저장소 #172).
  */
 public final class GuestClaudeUsage {
     static final String TAG = "DeckUsage";
@@ -43,7 +44,6 @@ public final class GuestClaudeUsage {
     private ClaudeUsage last;
     /** 같은 실패를 30초마다 되풀이해 로그에 남기지 않게 */
     private String lastError;
-    private boolean started;
 
     private static final java.util.concurrent.ExecutorService IO = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "deck-claude-usage");
@@ -54,11 +54,10 @@ public final class GuestClaudeUsage {
     /** got = 새 값 (메인 스레드). 실패면 이전 값에 실패 표시를 붙여 넘긴다 ({@link ClaudeUsage#failedAfter}) */
     public GuestClaudeUsage(Consumer<ClaudeUsage> got) { this.got = got; }
 
-    /** 30초마다 받기 시작 (두 번 불러도 하나만 돈다) */
-    public void start() {
-        if (started) return;
-        started = true;
-        tick.run();
+    /** 값을 보이는 곳이 생김(바로 한 번, 그 뒤 30초마다)·없어짐(멈춘다). 메인 스레드 */
+    public void show(boolean on) {
+        main.removeCallbacks(tick);
+        if (on) tick.run();
     }
 
     private final Runnable tick = new Runnable() {

@@ -50,8 +50,11 @@ final class Session {
          * 메인 스레드 밖에서 하고 결과는 로그로만: 셸은 기다리지 않는다 (herdr 가 없으면 deck-herdr 가 셸에 그렇게 말한다)
          */
         void prepareGuest();
-        /** 위 막대의 Claude 사용량을 받기 시작한다 (게스트에서 30초마다, 메인 스레드로). 세션에 한 번 */
-        void watchUsage(java.util.function.Consumer<ClaudeUsage> got);
+        /**
+         * 위 막대의 Claude 사용량을 받을 준비를 한다. 세션에 한 번. 돌려준 것에 true 를 주면 바로 한 번과 그 뒤 30초마다 받고, false 면 멈춘다
+         * (처음에는 멈춰 있다). got 은 메인 스레드로
+         */
+        java.util.function.Consumer<Boolean> watchUsage(java.util.function.Consumer<ClaudeUsage> got);
         /** 게스트 herdr 의 알림(소켓 @pocketop-alert, #412)을 받기 시작한다. got(머신, 제목, 본문)은 메인 스레드에서. 세션에 한 번 ({@link #listenAlerts}) */
         void listenAlerts(io.github.gjaku1031.pocketop.herdr.GuestAlerts.Listener got);
         /** 폰 게스트의 xdg-open·BROWSER 가 붙는 소켓 {@code @pocketop-open} 을 연다. 받은 주소는 메인 스레드에서 open 에. 세션에 한 번 */
@@ -87,7 +90,9 @@ final class Session {
     final CommandTerminals commands = new CommandTerminals(() -> System.nanoTime() / 1_000_000);
     /** 위 막대의 Claude 사용량 (아직 못 받았으면 null) */
     private ClaudeUsage usage;
-    private boolean usageStarted;
+    /** 사용량 받기를 켜고 끈다 (처음 붙기 전에는 null). 보이는 곳이 있나 ({@link #showUsage}) */
+    private java.util.function.Consumer<Boolean> usageWatch;
+    private boolean usageShown;
     /** 사용량이 바뀌면 (위 막대, DesktopBarFeed) */
     private Runnable usageChanged;
     /** 게스트 herdr 알림 소켓을 열었다 ({@link #listenAlerts}) */
@@ -151,9 +156,9 @@ final class Session {
         if (attached != null && attached != ui) attached.releasePresentation();
         attached = ui;
         chrome.attach(ui);
-        if (!usageStarted) {
-            usageStarted = true;
-            platform.watchUsage(u -> { usage = u; if (usageChanged != null) usageChanged.run(); });
+        if (usageWatch == null) {
+            usageWatch = platform.watchUsage(u -> { usage = u; if (usageChanged != null) usageChanged.run(); });
+            if (usageShown) usageWatch.accept(true);
             platform.listenOpen(chrome::open);
         }
     }
@@ -234,6 +239,13 @@ final class Session {
 
     /** 사용량이 바뀌면 부른다 (위 막대). 하나만 (다시 부르면 바꾼다) */
     void onUsageChanged(Runnable r) { usageChanged = r; }
+
+    /** Claude 사용량을 보이는 곳이 있나 (DesktopBarFeed). 없는 동안은 받지 않고, 생기면 바로 한 번 받는다 (이 저장소 #172) */
+    void showUsage(boolean on) {
+        if (on == usageShown) return;
+        usageShown = on;
+        if (usageWatch != null) usageWatch.accept(on);
+    }
 
     /**
      * 게스트 rootfs 가 새로 깔렸으면(설치 화면의 1단계·다시 설치, #230) 로컬 터미널의 셸을 새 게스트에서 다시 띄운다.

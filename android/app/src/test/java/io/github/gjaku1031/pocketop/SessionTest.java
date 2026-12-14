@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -59,7 +60,11 @@ class SessionTest {
         @Override public void prepareGuest() { prepares++; }
         /** 사용량을 받는 쪽 (세션이 건 것) */
         final List<java.util.function.Consumer<ClaudeUsage>> usage = new ArrayList<>();
-        @Override public void watchUsage(java.util.function.Consumer<ClaudeUsage> got) { usage.add(got); }
+        final List<Boolean> usageWatch = new ArrayList<>();
+        @Override public java.util.function.Consumer<Boolean> watchUsage(java.util.function.Consumer<ClaudeUsage> got) {
+            usage.add(got);
+            return usageWatch::add;
+        }
         /** 게스트 herdr 알림 소켓을 듣는 쪽 (세션이 건 것, #412) */
         final List<io.github.gjaku1031.pocketop.herdr.GuestAlerts.Listener> guestAlerts = new ArrayList<>();
         @Override public void listenAlerts(io.github.gjaku1031.pocketop.herdr.GuestAlerts.Listener got) { guestAlerts.add(got); }
@@ -373,6 +378,34 @@ class SessionTest {
         platform.usage.get(0).accept(u);
         assertSame(u, session.claudeUsage());
         assertEquals(1, changes[0]);
+    }
+
+    @Test
+    void 사용량은_보이는_곳이_있는_동안만_받는다() {
+        session.attach(first);
+        assertEquals(List.of(), platform.usageWatch, "보이는 곳이 없으면 시작하지 않는다");
+        for (boolean on : new boolean[]{true, true, false, false, true}) session.showUsage(on);
+        assertEquals(List.of(true, false, true), platform.usageWatch);
+        session.detach(first);
+        session.attach(second);
+        assertEquals(List.of(true, false, true), platform.usageWatch, "다시 붙어도 두 번 시작하지 않는다");
+    }
+
+    @Test
+    void 붙기_전에_보이는_곳이_생겼으면_붙을_때_사용량을_받는다() {
+        session.showUsage(true);
+        session.attach(first);
+        assertEquals(List.of(true), platform.usageWatch);
+    }
+
+    @Test
+    void 사용량을_보이는_곳은_앞에_있는_데스크탑의_칩과_창이다() {
+        List<String> on = List.of("pocketop/bar-usage", "pocketop/bar-clock"), off = List.of("pocketop/bar-clock");
+        assertTrue(DesktopBarFeed.usageShown(true, MonitorApp.DESKTOP, on, null));
+        assertTrue(DesktopBarFeed.usageShown(true, MonitorApp.DESKTOP, off, "usage"), "칩을 껐어도 열려 있는 창");
+        assertFalse(DesktopBarFeed.usageShown(true, MonitorApp.DESKTOP, off, "machine"));
+        assertFalse(DesktopBarFeed.usageShown(false, MonitorApp.DESKTOP, on, null), "모니터가 없다");
+        assertFalse(DesktopBarFeed.usageShown(true, MonitorApp.MOONLIGHT, on, null), "데스크탑이 뒤에 있다");
     }
 
     @Test

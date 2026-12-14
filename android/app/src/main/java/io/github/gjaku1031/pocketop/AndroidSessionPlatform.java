@@ -54,8 +54,8 @@ final class AndroidSessionPlatform implements Session.Platform {
         });
     }
 
-    @Override public void watchUsage(java.util.function.Consumer<io.github.gjaku1031.pocketop.usage.ClaudeUsage> got) {
-        new io.github.gjaku1031.pocketop.usage.GuestClaudeUsage(got).start();
+    @Override public java.util.function.Consumer<Boolean> watchUsage(java.util.function.Consumer<io.github.gjaku1031.pocketop.usage.ClaudeUsage> got) {
+        return new io.github.gjaku1031.pocketop.usage.GuestClaudeUsage(got)::show;
     }
 
     @Override public void listenAlerts(io.github.gjaku1031.pocketop.herdr.GuestAlerts.Listener got) {
