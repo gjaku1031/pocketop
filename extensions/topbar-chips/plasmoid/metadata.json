@@ -7,7 +7,7 @@
             }
         ],
         "Category": "System Information",
-        "Description": "Pocketop 모니터 상단 바와 같은 값: 붙은 머신의 연결·CPU·RAM, Claude 사용량 5h·7d",
+        "Description": "Pocketop 모니터 상단 바와 같은 값: 붙은 서버의 연결·CPU·RAM, Claude 사용량 5h·7d",
         "Icon": "utilities-system-monitor",
         "Id": "io.github.gjaku1031.pocketop.bar",
         "License": "GPL-2.0-or-later",

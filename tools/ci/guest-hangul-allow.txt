@@ -71,5 +71,5 @@ guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/content
 guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml	분 전
 guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml	연결
 guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml	일월화수목금토
-guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/metadata.json	Pocketop 모니터 상단 바와 같은 값: 붙은 머신의 연결·CPU·RAM, Claude 사용량 5h·7d
+guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/metadata.json	Pocketop 모니터 상단 바와 같은 값: 붙은 서버의 연결·CPU·RAM, Claude 사용량 5h·7d
 guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/metadata.json	Pocketop 상태
