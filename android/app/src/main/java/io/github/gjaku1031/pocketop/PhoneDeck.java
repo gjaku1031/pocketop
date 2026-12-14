@@ -579,7 +579,7 @@ class PhoneDeck implements TileGrid.Listener {
         d.attach("extension", DebugWords.extension(new DebugWords.ExtensionDeck() {
             @Override public List<TileGrid.Tile> tiles() { return home.tiles.stream().filter(t -> t.source instanceof ExtensionTile).collect(java.util.stream.Collectors.toList()); }
             @Override public void press(TileGrid.Tile t) { onTile(t); }
-            @Override public List<ExtensionSettings.Shown> settings() { return ((DeckApp) act.getApplication()).extensionSettings().now(); }
+            @Override public List<ExtensionSettings.Shown> settings() { return ((DeckApp) act.getApplication()).extensionSettings().all(); }
             @Override public void press(ExtensionSettings.Shown s) { settingPresses.press(s); act.recapture(); }
             @Override public void change(ExtensionSettings.Shown s, Object to) { changeSetting(s.item(), now -> to); }
         }));
@@ -947,11 +947,11 @@ class PhoneDeck implements TileGrid.Listener {
         });
     }
 
-    /** 확장의 설정에 쓸 그림을 갤러리에서 골랐다 */
+    /** 앱이나 확장의 설정에 쓸 그림을 갤러리에서 골랐다 */
     void pickedPhoto(String ext, String id, android.net.Uri photo) { changePicture(ext + "/" + id, all -> all.photo(ext, id, photo.toString())); }
 
     private void extensionSetting(SettingsPage.Row r, Consumer<ExtensionSettings.Shown> then) {
-        ExtensionSettings.Shown s = SettingsExtensions.find(r, ((DeckApp) act.getApplication()).extensionSettings().now());
+        ExtensionSettings.Shown s = SettingsExtensions.find(r, ((DeckApp) act.getApplication()).extensionSettings().all());
         if (s != null) then.accept(s);
         act.recapture();
     }

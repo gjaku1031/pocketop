@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 확장이 더한 설정 줄 (#40, 규격 3.8). 마켓의 그 확장 화면에는 모두, 설정의 묶음에는 {@code group} 을 적은 것만 보인다.
+ * 확장이 더한 설정 줄 (#40, 규격 3.8)과, 같은 길로 가는 앱의 배경 사진 줄 (이 저장소 #177). 마켓의 그 확장 화면에는 모두, 설정의 묶음에는 {@code group} 을 적은 것만 보인다.
  * 누른 뒤의 일은 {@link ExtensionSettingPresses}. 안드로이드 클래스를 쓰지 않는다 (단위 시험)
  */
 final class SettingsExtensions {
@@ -25,7 +25,14 @@ final class SettingsExtensions {
     /** 설정의 그 묶음에 끼어드는 줄. 앱의 항목과 갈리게 확장의 이름을 단다 */
     static List<Row> in(SettingsPage.Group g, List<Shown> all) {
         List<Row> out = new ArrayList<>();
-        for (Shown s : all) if (s.item().group() != null && s.item().group().name().equals(g.name())) out.add(row(s, true));
+        for (Shown s : all) if (!s.item().app() && s.item().group() != null && s.item().group().name().equals(g.name())) out.add(row(s, true));
+        return out;
+    }
+
+    /** 앱의 배경 사진의 줄 */
+    static List<Row> app(List<Shown> all) {
+        List<Row> out = new ArrayList<>();
+        for (Shown s : all) if (s.item().app()) out.add(row(s, false));
         return out;
     }
 

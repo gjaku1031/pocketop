@@ -1027,6 +1027,12 @@
     <string name="settings_group_connection">연결과 권한</string>
     <string name="settings_group_about">업데이트와 정보</string>
     <string name="settings_deck_color">앱 배경색</string>
+    <string name="settings_wallpaper">배경 사진</string>
+    <string name="settings_wallpaper_sub">폰 화면과 모니터에 함께 깔려요</string>
+    <string name="settings_wallpaper_sub_phone">폰 화면에 깔려요</string>
+    <string name="settings_wallpaper_monitor">모니터만 다르게</string>
+    <string name="settings_wallpaper_monitor_sub">고르지 않으면 위와 같은 사진이에요</string>
+    <string name="settings_wallpaper_failed">사진은 저장했지만 모니터 배경을 바꾸지 못했어요</string>
     <string name="settings_color_navy">남색</string>
     <string name="settings_color_black">검정</string>
     <string name="settings_color_graphite">짙은 회색</string>

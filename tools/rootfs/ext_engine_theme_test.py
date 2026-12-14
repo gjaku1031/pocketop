@@ -457,6 +457,7 @@ class ExtensionWallpaperTest(EngineBase):
 
     def tearDown(self):
         self.gone()
+        shutil.rmtree(HOME + "/.config/pocketop/ext/_app", ignore_errors=True)
         self.same()
 
     def gone(self):
@@ -573,6 +574,29 @@ class ExtensionWallpaperTest(EngineBase):
         self.shows("a", ext="example.other")
         self.put(None, ext="example.other")
         self.assertEqual(self.first, read(LAYOUT))
+
+    def test_the_setting_of_the_app(self):
+        """앱 설정의 배경 사진 (_app): 깔린 확장이 아니어도 같은 차례에 든다"""
+        for n in "ab":
+            os.makedirs(self.PICTURES % "_app", exist_ok=True)
+            write(self.PICTURES % "_app" + n + ".jpg", n)
+        self.put("a", "--latest")
+        engine("theme-on", "example.look", "sea", check=0)
+        self.put("a", "--latest", ext="_app")
+        self.shows("a", ext="_app")
+        self.put("b", "--latest", ext="_app")
+        self.shows("b", ext="_app")
+        engine("uninstall", "example.wall", "--purge", check=0)
+        self.add("example.wall")
+        self.shows("b", ext="_app")
+        self.put(None, ext="_app")
+        self.assertEqual(layout(image=self.sea), read(LAYOUT))
+        self.put("a", "--latest", ext="_app")
+        engine("theme-off", check=0)
+        self.shows("a", ext="_app")
+        self.put(None, ext="_app")
+        self.assertEqual(self.first, read(LAYOUT))
+        self.assertEqual("bad-name", engine("wallpaper", "_app", self.PICTURES % "example.wall" + "a.jpg", "--latest", check=2)[1]["error"]["code"])
 
     def test_an_extension_that_changes_the_layout(self):
         dock = bundle("example.ext", files=[dict(path="~/.config/plasma-org.kde.plasma.desktop-appletsrc", mode="restore", ifChanged="restore")],

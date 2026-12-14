@@ -82,6 +82,17 @@ class SettingsExtensionsTest {
         assertEquals(List.of("picture<in/dawn.png", "picture<night.png", "picture<갤러리", "picture="), did);
     }
 
+    @Test void 앱의_배경_사진은_배경색_다음에_앱의_줄로_있다() {
+        ExtensionSetting s = new ExtensionSetting("_app", "", "picture", Type.IMAGE, "배경 사진", "설명", ExtensionSetting.Group.LOOK, List.of(), "", 0, 0, 1, 0, false, true, true, null);
+        List<Row> rows = SettingsPage.rows(Group.LOOK, SettingsPage.Values.NONE.extensions(List.of(new Shown(s, "/x/photo-1.jpg", false), HIDE)));
+        assertEquals(List.of("theme", "deckColor", "extension:_app/picture", "widgets", "language", "extension:a.b/hide"), rows.stream().map(Row::id).toList());
+        Row r = rows.get(2);
+        assertEquals(List.of("배경 사진", "갤러리에서 고른 그림", "설명"), List.of(r.label(), r.value(), r.sub()), "확장의 것이라고 하지 않는다");
+        assertEquals(SettingsPage.Press.What.EXTENSION, SettingsPage.press(r).what());
+        presses.press(new Shown(s, "", false));
+        assertEquals(List.of("갤러리에서 고르기", "고르지 않음"), choices.stream().map(ExtensionSettingPresses.Choice::label).toList());
+    }
+
     @Test void 쉬는_확장의_줄은_까닭을_보인다() {
         Row r = SettingsExtensions.of("a.b", List.of(new Shown(HIDE.item(), true, true))).get(0);
         assertEquals("도움말\n데스크탑이 필요해요", r.sub());

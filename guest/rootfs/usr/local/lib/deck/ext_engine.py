@@ -22,7 +22,7 @@
   ext_engine.py theme-changed                입힌 뒤에 바뀐 파일: 벗기기 전에 사람에게 물을 것
   ext_engine.py theme-off [--changed restore|keep]    사본으로 되돌리고 revert 를 돌린다. 끊긴 것을 이어서 끝내는 길이기도 하다. 입은 것이 없으면 아무 일도 하지 않는다
   ext_engine.py theme-wallpaper              데스크탑이 처음 떴다: 바탕화면이 아직 없어 미뤄 둔 배경화면을 건다. 미룬 것이 없으면 아무 일도 하지 않는다
-  ext_engine.py wallpaper <id> [<그림> [--latest]]    확장의 설정에서 고른 그림을 바탕화면에 건다 (규격 3.8). 그림이 없으면 거두고 앞의 것으로 돌아간다.
+  ext_engine.py wallpaper <id> [<그림> [--latest]]    확장의 설정에서 고른 그림을 바탕화면에 건다 (규격 3.8). 그림이 없으면 거두고 앞의 것으로 돌아간다. 앱 설정의 배경 사진이면 id 가 _app 이다.
                                              --latest 는 사람이 지금 고른 것: 맨 위에 건다. 없으면 제 그림이 걸려 있는 자리에서만 바꾼다
   ext_engine.py recover                      끊긴 설치·업데이트는 되돌리고 끊긴 제거는 끝낸다 (앱이 우분투를 쓰기 전에)
   ext_engine.py list                         깔린 확장의 기록
@@ -518,6 +518,7 @@ LAYOUT = os.path.join(HOME, ".config/plasma-org.kde.plasma.desktop-appletsrc")
 IMAGE, COLOR = "org.kde.image", "org.kde.color"
 PICTURE = dict(plugin=IMAGE, key="Image")   # 확장이 거는 것은 늘 그림이다
 WALLPAPERS = os.path.join(ENG, "wallpapers.json")
+APP = "_app"   # 앱 설정의 배경 사진이 장부와 설정 폴더에서 쓰는 이름. 깔린 확장이 아니라 기록이 없다. 확장의 id 에는 밑줄이 없다 (ExtensionSetting.APP 와 같다)
 # 앞에 var PICTURE(플러그인과 값의 이름), PUT(바꿀 바탕화면들) 을 붙인다
 WALLPAPER_JS = """
 var out = {};
@@ -2664,8 +2665,7 @@ class Engine:
     def wallpaper(self, ext_id, path, latest):
         """확장의 설정에서 고른 그림을 바탕화면에 건다. path 가 없으면 거두고 앞의 것으로 돌아간다.
         latest: 사람이 지금 골랐다: 맨 위에 건다. 아니면 확장이 제 것을 바꾼 것이라, 그 그림이 걸린 자리에서만 바뀐다. 사람이나 테마가 그 위에 건 것은 그대로다"""
-        ext = self.records().get(ext_id)
-        if not ext or ext["state"] != "installed":
+        if ext_id != APP and self.records().get(ext_id, {}).get("state") != "installed":
             raise Reject("not-installed")
         if path is None:
             self.take_down(ext_id)

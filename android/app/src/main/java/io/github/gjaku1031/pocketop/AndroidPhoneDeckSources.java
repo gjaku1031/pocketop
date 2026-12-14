@@ -149,7 +149,7 @@ final class AndroidPhoneDeckSources {
                     return () -> AndroidNotices.of(act).notices.removeObserver(c);
                 }),
                 // 확장이 붙인 타일과 설정 항목 (#40). 방금 뜨지 못한 것의 바뀜은 폰 덱이 알린다 (PhoneDeckGather.tilesChanged)
-                source(() -> new PhoneDeckGather.Extensions(io.github.gjaku1031.pocketop.extension.ExtensionTile.all(declared), presses.failed(), settings.now()), c -> {
+                source(() -> new PhoneDeckGather.Extensions(io.github.gjaku1031.pocketop.extension.ExtensionTile.all(declared), presses.failed(), settings.all()), c -> {
                     declared.addObserver(c);
                     settings.addObserver(c);
                     return () -> {

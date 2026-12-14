@@ -154,6 +154,19 @@ class ServicesTest {
         assertEquals(2, settled);
     }
 
+    @Test void 앱의_배경_사진은_확장이_없어도_우분투를_쓰는_동안_엔진에_시킬_수_있다() {
+        assertFalse(services.ready(ExtensionSetting.APP));
+        services.on();
+        assertTrue(services.ready(ExtensionSetting.APP));
+        Runnable all = services.holdAll();
+        assertFalse(services.ready(ExtensionSetting.APP), "우분투를 갈아 끼우는 중");
+        all.run();
+        assertTrue(services.ready(ExtensionSetting.APP));
+        phone.ubuntu = Fit.Ubuntu.NONE;
+        services.refresh();
+        assertFalse(services.ready(ExtensionSetting.APP));
+    }
+
     private static Map<String, Object> program(String id, String when, String restart) {
         Map<String, Object> m = Examples.object("id", id, "cmd", Examples.array(id), "when", when);
         if (restart != null) m.put("restart", restart);

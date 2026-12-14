@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 깔린 확장이 설정 화면에 더한 항목 하나 (규격 3.8). 값이 이 항목의 것인지는 여기서만 정한다: 화면, 게스트의 {@code pocketop-ext set},
+ * 깔린 확장이 설정 화면에 더한 항목 하나 (규격 3.8). 앱의 배경 사진도 이것으로 적는다 ({@link #app}). 값이 이 항목의 것인지는 여기서만 정한다: 화면, 게스트의 {@code pocketop-ext set},
  * 파일에 있던 값이 모두 {@link #parse} 나 {@link #valid} 를 지난다. 도는 명령(argv)은 담지 않는다 ({@link ExtensionTile} 과 같은 까닭).
  * 값은 Boolean(toggle)·Long(number)·String(choice·text·image·keys) 이다.
  *
@@ -35,6 +35,26 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
     static final String PHOTO = "photo-";
 
     public record Choice(String value, String label) { }
+
+    /** 앱의 배경 사진이 확장의 것과 함께 설 때의 이름 (폴더, 배경의 차례, 엔진의 장부). 밑줄은 확장의 id 에 쓸 수 없다. 엔진의 APP 와 같다 */
+    static final String APP = "_app";
+
+    /** 앱의 항목인가. 아니면 확장의 것이다 */
+    public boolean app() { return ext.equals(APP); }
+
+    /**
+     * 설정 › 모양의 배경 사진. 뒤의 것이 모니터에서 이긴다 (ADR-0060)
+     *
+     * @param desktop 모니터 바탕화면이 있다. 없으면 폰 화면 이야기만 한다
+     */
+    static List<ExtensionSetting> app(boolean desktop) {
+        return List.of(app("picture", Texts.get(R.string.settings_wallpaper), Texts.get(desktop ? R.string.settings_wallpaper_sub : R.string.settings_wallpaper_sub_phone), true),
+                app("monitor", Texts.get(R.string.settings_wallpaper_monitor), Texts.get(R.string.settings_wallpaper_monitor_sub), false));
+    }
+
+    private static ExtensionSetting app(String id, String label, String sub, boolean deck) {
+        return new ExtensionSetting(APP, "", id, Type.IMAGE, label, sub, Group.LOOK, List.of(), "", 0, 0, 1, 0, false, deck, true, null);
+    }
 
     /** 값이 될 수 있는 그림을 앱이 두는 자리, 확장의 설정 폴더 기준 */
     String pictures() { return "images/" + id; }

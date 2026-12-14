@@ -1027,6 +1027,12 @@
     <string name="settings_group_connection">Connections and permissions</string>
     <string name="settings_group_about">Updates and about</string>
     <string name="settings_deck_color">App background color</string>
+    <string name="settings_wallpaper">Background photo</string>
+    <string name="settings_wallpaper_sub">For the phone screen and the monitor</string>
+    <string name="settings_wallpaper_sub_phone">For the phone screen</string>
+    <string name="settings_wallpaper_monitor">Different on the monitor</string>
+    <string name="settings_wallpaper_monitor_sub">Leave it empty to use the same photo</string>
+    <string name="settings_wallpaper_failed">Photo saved, but the monitor background couldn’t be changed</string>
     <string name="settings_color_navy">Navy</string>
     <string name="settings_color_black">Black</string>
     <string name="settings_color_graphite">Graphite</string>

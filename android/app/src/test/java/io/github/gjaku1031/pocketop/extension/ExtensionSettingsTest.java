@@ -47,6 +47,8 @@ class ExtensionSettingsTest {
     private ExtensionSettings settings;
 
     private File home() { return new File(root, "home/x"); }
+    /** 앱의 배경 사진의 원본 */
+    private File ownHome() { return new File(root, "phone-background"); }
     private File phoneHome() { return new File(root, "phone/home"); }
     private Path file() { return home().toPath().resolve(".config/pocketop/ext/" + EXT + "/settings.json"); }
 
@@ -61,7 +63,7 @@ class ExtensionSettingsTest {
             @Override public File guestRoot() { return root; }
             @Override public byte[] schema() { return Examples.bytes("extension-v1.schema.json"); }
         });
-        settings = new ExtensionSettings(declared, new SettingStore(home()), new SettingStore(phoneHome()), turns, new ExtensionSettings.Port() {
+        settings = new ExtensionSettings(declared, new SettingStore(home()), new SettingStore(phoneHome()), new SettingStore(ownHome()), turns, new ExtensionSettings.Port() {
             @Override public boolean ready(String ext) { return ready; }
             @Override public void apply(ExtensionRun run, String value, IntConsumer ended) {
                 applied.add(run.mark() + "=" + value);
@@ -72,7 +74,7 @@ class ExtensionSettingsTest {
                 hung.add(name(image) + (latest ? " latest" : ""));
                 hanging = code -> {
                     hanging = null;
-                    if (code == 0) engine(image);
+                    if (code == 0) engine(ext, image);
                     ended.accept(code);
                 };
             }
@@ -336,13 +338,17 @@ class ExtensionSettingsTest {
 
     private static String name(String path) { return path.substring(path.lastIndexOf('/') + 1); }
 
+    private void engine(String image) { engine(EXT, image); }
+
     /** 엔진이 걸고 적는 장부 */
-    private void engine(String image) {
+    private void engine(String ext, String image) {
         try {
             Path book = Files.createDirectories(home().toPath().resolve(".local/state/pocketop/engine")).resolve("wallpapers.json");
-            if (image.isEmpty()) Files.deleteIfExists(book);
-            else Files.writeString(book, new JSONObject(Map.of(EXT, Map.of("value", "file://" + image, "waiting", false))).toString());
-        } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+            JSONObject all = Files.exists(book) ? new JSONObject(Files.readString(book)) : new JSONObject();
+            all.remove(ext);
+            if (!image.isEmpty()) all.put(ext, new JSONObject(Map.of("value", "file://" + image, "waiting", false)));
+            Files.writeString(book, all.toString());
+        } catch (IOException | org.json.JSONException e) { throw new IllegalStateException(e); }
     }
 
     private void both() throws Exception {
@@ -538,6 +544,158 @@ class ExtensionSettingsTest {
         assertFalse(new File(phoneHome(), SettingStore.CONFIGS + "/" + EXT).exists());
         assertEquals(Map.of(), deck.saved);
         assertEquals(Set.of(), deck.pictures);
+    }
+
+    // ================= 앱의 배경 사진 (이 저장소 #177) =================
+    private static final String APP = ExtensionSetting.APP;
+
+    private List<String> app() { return settings.app().stream().map(s -> s.item().id() + "=" + name((String) s.value()).replaceFirst("-.*", "")).toList(); }
+
+    /** 확장이 하나도 없는 새 설치 */
+    private void bare() throws Exception {
+        records.clear();
+        io.github.gjaku1031.pocketop.guest.Trees.removeTree(home());
+        fresh();
+        settled();
+        assertEquals(List.of(), settings.now());
+    }
+
+    private void choose(String id, String photo) throws Exception { assertTrue(settings.photo(APP, id, photo)); }
+
+    private void clear(String id) throws Exception { settings.change(APP, id, now -> ""); }
+
+    /** 폰 화면에 앱에서 고른 사진이 보인다 */
+    private boolean mine() { return seen() != null && seen().startsWith("kept-photo-"); }
+
+    @Test void 확장이_없어도_고른_사진이_두_화면에_걸리고_다시_켜도_같고_고르지_않음이면_앞의_것이다() throws Exception {
+        bare();
+        turns.set(WallpaperTurns.THEME, "", new File("theme.png"), true, Map.of());
+        assertEquals(List.of("picture=", "monitor="), app());
+        assertEquals(List.of(), hung, "고른 적이 없으면 엔진을 부르지 않는다");
+        choose("picture", "바다");
+        assertTrue(mine(), seen());
+        assertTrue(hung.get(0).matches("photo-.*latest"), hung.toString());
+        String path = (String) settings.app().get(0).value();
+        assertEquals("바다", Files.readString(new File(root, path).toPath()), "모니터에 걸 사본이 우분투에 있다");
+        hanging.accept(0);
+        Map<String, String> before = new HashMap<>(deck.saved);
+        fresh();
+        settled();
+        assertEquals(List.of("picture=photo", "monitor="), app());
+        assertEquals(before, deck.saved);
+        assertEquals(1, hung.size(), "이미 걸려 있다");
+        clear("picture");
+        assertEquals("kept-theme.png", seen());
+        assertEquals("", hung.get(1));
+        hanging.accept(0);
+        assertEquals(Set.of(), pending);
+        assertEquals(List.of(), failed);
+    }
+
+    @Test void 모니터만_다르게_골랐다가_빼면_위와_같은_사진이다() throws Exception {
+        bare();
+        choose("picture", "바다");
+        hanging.accept(0);
+        String phone = seen();
+        choose("monitor", "산");
+        hanging.accept(0);
+        assertEquals(phone, seen(), "폰 화면은 그대로");
+        assertFalse(hung.get(0).equals(hung.get(1)));
+        clear("monitor");
+        assertEquals(hung.get(0), hung.get(2));
+    }
+
+    @Test void 데스크탑이_없으면_폰_화면만_바뀌고_모니터_줄이_없고_생기면_그때_걸린다() throws Exception {
+        bare();
+        choose("monitor", "산");
+        hanging.accept(0);
+        for (Fit.Ubuntu none : new Fit.Ubuntu[] {Fit.Ubuntu.NONE, Fit.Ubuntu.BASE}) {
+            io.github.gjaku1031.pocketop.guest.Trees.removeTree(home());   // 우분투를 지웠다
+            ubuntu = none;
+            ready = none != Fit.Ubuntu.NONE;
+            hung.clear();
+            fresh();
+            settled();
+            assertEquals(1, app().size());
+            choose("picture", "바다");
+            assertTrue(mine(), seen());
+            assertEquals(List.of(), hung);
+            assertFalse(home().exists(), "없는 우분투의 홈을 만들면 나중에 설치가 그것을 옛 홈으로 안다");
+        }
+        ubuntu = Fit.Ubuntu.DESKTOP;
+        settled();
+        assertEquals(List.of("picture=photo", "monitor=photo"), app(), "모니터에 골라 둔 것도 남아 있다");
+        assertEquals(1, hung.size());
+        assertEquals("산", Files.readString(new File(root, (String) settings.app().get(1).value()).toPath()));
+    }
+
+    @Test void 옛_확장의_사진은_그대로이고_확장을_지워도_앱에서_고른_것은_남는다() throws Exception {
+        both();
+        settings.choose(EXT, "both", "in/dawn.png");
+        hanging.accept(0);
+        fresh();   // 앱을 올렸다
+        settled();
+        assertEquals("kept-in+dawn.png", seen());
+        assertEquals(1, hung.size());
+        choose("picture", "바다");
+        hanging.accept(0);
+        assertTrue(mine(), seen());
+        clear("picture");
+        hanging.accept(0);
+        assertEquals("kept-in+dawn.png", seen(), "앱의 것을 빼면 확장의 것이 나온다");
+        choose("picture", "바다");
+        hanging.accept(0);
+        removing();
+        records.remove(EXT);
+        settled();
+        assertTrue(mine(), seen());
+        assertEquals(List.of("picture=photo", "monitor="), app());
+        clear("picture");
+        assertNull(seen(), "지운 확장의 것은 되살아나지 않는다");
+    }
+
+    @Test void 설정과_우분투를_잃어도_고른_사진에서_다시_걸린다() throws Exception {
+        bare();
+        choose("picture", "바다");
+        hanging.accept(0);
+        String before = seen();
+        deck.saved.clear();
+        pending = new TreeSet<>();
+        io.github.gjaku1031.pocketop.guest.Trees.removeTree(home());
+        fresh();
+        settled();
+        assertTrue(mine(), before);
+        assertEquals(2, hung.size());
+        assertEquals("바다", Files.readString(new File(root, (String) settings.app().get(0).value()).toPath()));
+    }
+
+    @Test void 고르지_않은_것도_적어_두어_복원하면_그때처럼_된다() throws Exception {
+        bare();
+        Path file = ownHome().toPath().resolve(SettingStore.CONFIGS + "/" + APP + "/settings.json");
+        String none = Files.readString(file);
+        choose("picture", "바다");
+        hanging.accept(0);
+        Files.writeString(file, none);   // 고르기 전의 백업을 복원했다
+        fresh();
+        settled();
+        assertEquals(List.of("picture=", "monitor="), app());
+        assertNull(seen());
+        assertEquals("", hung.get(1));
+    }
+
+    @Test void 사진을_우분투로_옮기지_못하면_알리고_폰_화면은_바뀐다() throws Exception {
+        bare();
+        Files.createDirectories(home().toPath().resolve(".config/pocketop/ext"));
+        Files.writeString(home().toPath().resolve(".config/pocketop/ext/" + APP), "폴더 자리에 파일");
+        choose("picture", "바다");
+        assertTrue(mine(), seen());
+        assertEquals(List.of(), hung);
+        assertEquals(List.of("picture"), failed);
+        assertEquals(0, scratch.list().length);
+    }
+
+    @Test void 확장은_앱의_배경_사진을_대지_못한다() {
+        assertFalse(APP.matches("[a-z0-9]+(-[a-z0-9]+)*(\\.[a-z0-9]+(-[a-z0-9]+)*)?"), "확장의 id 가 될 수 있으면 폴더와 장부가 겹친다");
     }
 
     // ================= apply =================
