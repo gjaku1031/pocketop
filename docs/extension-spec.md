@@ -265,7 +265,7 @@
 | `network` | 참·거짓 | 네트워크를 쓴다 |
 | `camera`, `microphone` | 참·거짓 | 카메라·마이크를 쓴다. 앱은 이 둘을 게스트 전체 단위로만 끈다 (결정 33) |
 | `adb` | 참·거짓 | 무선 디버깅으로 폰 셸을 쓴다 |
-| `mcp` | `terminal` | **공식 목록의 확장만.** 이 확장이 연 터미널 안에서 사람이 띄운 프로그램(Claude Code 등)이 Pocketop 의 MCP 를 쓴다. 확장의 서비스·위젯·타일의 명령에는 열리지 않는다 ([ADR-0048](adr/0048-extension-asks-caller-from-process.md) 결정 8). 목록 밖 확장이 적으면 설치를 거절한다 |
+| `mcp` | `terminal` | **공식 목록의 확장만.** 이 확장이 연 터미널 안에서 사람이 띄운 프로그램(Claude Code 등)이 Pocketop 의 MCP 를 쓴다. 확장의 서비스·위젯·타일의 명령에는 열리지 않는다 ([ADR-0048](adr/0048-extension-asks-caller-from-process.md) 결정 8). 목록 밖 확장이 적으면 설치를 거절한다. 파일에서 고른 것은 깔리지만 쓰지 못한다 |
 | `scriptPackages` | 패키지 이름들 | 설치 스크립트가 우분투 저장소 밖에서 가져와 까는 패키지 (공식 deb, 다른 apt 저장소). `install` 이 있어야 적을 수 있다 |
 | `files` | 파일 선언들 | 확장이 자기 폴더 밖에 만들거나 고치는 게스트 경로. 아래 |
 
@@ -320,7 +320,7 @@
 | `permissions.apt` | apt 설치: 패키지 이름들 |
 | `permissions.scriptPackages` | 스크립트가 설치 (우분투 저장소 밖): 패키지 이름들 |
 | `network`·`camera`·`microphone`·`adb` | 네트워크 · 카메라 · 마이크 · 폰 셸(무선 디버깅) |
-| `mcp` | Pocketop 기능 (알림, 설정 등): 이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요 |
+| `mcp` | Pocketop 기능 (알림, 설정 등): 이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요. 파일에서 깐 것이면 공식 확장만 쓸 수 있다고 보인다 |
 | `files` 의 `~/…` | 홈 폴더: 경로 (방식) |
 | `files` 의 그 밖 | 시스템 파일: 경로 (방식) |
 | `files` 가 셸·로그인·데스크탑의 자동 실행 자리(`~/.bashrc`, `~/.bash_aliases`, `~/.profile`, `/etc/profile.d/`, `~/.config/autostart/`, `/etc/xdg/autostart/`, 터미널이 뜰 때 읽는 `~/.config/ghostty/config` 등)에 닿음 | 로그인할 때 자동으로 실행 |

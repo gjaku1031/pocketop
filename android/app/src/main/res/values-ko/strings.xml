@@ -1588,6 +1588,7 @@
     <string name="ext_adb">폰 셸 (무선 디버깅)</string>
     <string name="ext_mcp">Pocketop 기능 (알림, 설정 등)</string>
     <string name="ext_mcp_terminal">이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요</string>
+    <string name="ext_mcp_official_only">요청했지만 공식 확장만 쓸 수 있어요. 이 터미널에서 연 프로그램은 Pocketop 기능을 쓰지 못해요</string>
     <string name="ext_home_files">홈 폴더의 파일</string>
     <string name="ext_system_files">시스템 파일</string>
     <string name="ext_mode_own">새로 만들어요</string>

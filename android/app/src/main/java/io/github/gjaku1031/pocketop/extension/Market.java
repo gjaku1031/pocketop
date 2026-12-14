@@ -419,7 +419,7 @@ public final class Market {
         adds(adds, m, "themes", R.string.market_themes);
         if (!adds.isEmpty()) facts.add(String.join(" · ", adds));
         Object about = m.json().get("description");
-        return new Detail(i, warning, facts, about == null ? "" : UntrustedText.prose(local(about)), Consent.groups(m), choices);
+        return new Detail(i, warning, facts, about == null ? "" : UntrustedText.prose(local(about)), Consent.groups(m, i.official), choices);
     }
 
     private static void adds(List<String> out, Manifest m, String field, int text) { if (!m.items(field).isEmpty()) out.add(Texts.get(text, m.items(field).size())); }

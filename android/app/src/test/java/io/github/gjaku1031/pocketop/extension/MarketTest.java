@@ -332,8 +332,17 @@ class MarketTest {
         official(ssh);
         Market m = market();
         Market.Detail d = m.detail(m.find(Tab.OFFICIAL, "ssh"));
-        assertEquals(Consent.groups(Examples.manifest(ssh)), d.groups());
+        assertEquals(Consent.groups(Examples.manifest(ssh), true), d.groups());
         assertNull(d.warning());
         assertFalse(d.groups().isEmpty());
+    }
+
+    @Test void 파일에서_깐_확장의_상세도_MCP_를_쓰지_못한다고_보인다() throws Exception {
+        Map<String, Object> note = ext("alice.note", "1.0.0");
+        note.put("permissions", Examples.object("mcp", "terminal"));
+        port.installed(note, "file");
+        Market m = market();
+        assertEquals(List.of("요청했지만 공식 확장만 쓸 수 있어요. 이 터미널에서 연 프로그램은 Pocketop 기능을 쓰지 못해요"),
+                m.detail(m.find(Tab.INSTALLED, "alice.note")).groups().get(0).lines());
     }
 }

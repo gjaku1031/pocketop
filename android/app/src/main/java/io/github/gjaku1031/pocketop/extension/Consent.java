@@ -78,11 +78,12 @@ final class Consent {
     private static final List<Spot> SPOTS = List.of(LOGIN, CRON, APT_SOURCES, APT_CONF, SUDO);
 
     private final Manifest m;
+    private final boolean official;
     private final List<DeckRequest.Group> groups = new ArrayList<>();
     /** groups 가운데 줄끼리 견주어 "늘었다" 를 아는 것. 파일은 경로와 방식으로 따로 견주고, 받을 파일은 권한이 아니다 (규격 3.3) */
     private final List<DeckRequest.Group> compared = new ArrayList<>();
 
-    private Consent(Manifest m) { this.m = m; }
+    private Consent(Manifest m, boolean official) { this.m = m; this.official = official; }
 
     /** 사람이 고른 확장의 이름 (화면에 보일 글) */
     static String name(Manifest m) { return UntrustedText.name(Manifest.localized(m.json().get("name"), Texts.locale().getLanguage()), m.id()); }
@@ -96,12 +97,12 @@ final class Consent {
      * @param agent 사람이 화면에서 고른 것이 아니라 Claude 가 청했다
      */
     static DeckRequest request(Item root, List<Item> with, List<String> open, boolean agent) {
-        List<DeckRequest.Group> groups = new ArrayList<>(groups(root.manifest));
+        List<DeckRequest.Group> groups = new ArrayList<>(groups(root));
         if (!with.isEmpty()) {
             groups.add(0, head(root));
             for (Item i : with) {
                 groups.add(head(i));
-                groups.addAll(groups(i.manifest));
+                groups.addAll(groups(i));
             }
         }
         String about = about(root.about(), open, agent), warning = root.warning();
@@ -120,7 +121,7 @@ final class Consent {
         List<DeckRequest.Group> groups = new ArrayList<>();
         for (Item i : all) {
             groups.add(head(i));
-            groups.addAll(groups(i.manifest));
+            groups.addAll(groups(i));
         }
         String about = Texts.get(R.string.ext_back_body), warning = all.stream().map(Item::warning).filter(java.util.Objects::nonNull).findFirst().orElse(null);
         return DeckRequest.approve(Texts.get(R.string.ext_back_title, all.size()), warning == null ? about : about + "\n" + warning,
@@ -163,8 +164,8 @@ final class Consent {
     /** 권한이 늘었다 (규격 3.3): 새 판의 확인창에 옛 판에 없던 줄이 생겼다. 줄어든 것은 아니다. 명령은 한 글자만 달라도 늘어난 것이다 */
     static boolean grown(Manifest before, Manifest now) {
         Map<String, Set<String>> seen = new HashMap<>();
-        for (DeckRequest.Group g : of(before).compared) seen.computeIfAbsent(g.title(), t -> new HashSet<>()).addAll(g.lines());
-        for (DeckRequest.Group g : of(now).compared) if (!seen.getOrDefault(g.title(), Set.of()).containsAll(g.lines())) return true;
+        for (DeckRequest.Group g : of(before, true).compared) seen.computeIfAbsent(g.title(), t -> new HashSet<>()).addAll(g.lines());
+        for (DeckRequest.Group g : of(now, true).compared) if (!seen.getOrDefault(g.title(), Set.of()).containsAll(g.lines())) return true;
         List<Map<String, Object>> old = maps(before.permissions(), "files");
         return maps(now.permissions(), "files").stream().anyMatch(f -> old.stream().noneMatch(o -> holds(o, f)));
     }
@@ -175,11 +176,16 @@ final class Consent {
         return o.getOrDefault("mode", "own").equals(f.getOrDefault("mode", "own")) && (was.equals(path) || was.endsWith("/") && ManifestRules.covers(was, path));
     }
 
-    /** 확인창의 줄들, 규격의 표 차례. 빈 묶음은 없다 */
-    static List<DeckRequest.Group> groups(Manifest m) { return of(m).groups; }
+    /**
+     * 확인창의 줄들, 규격의 표 차례. 빈 묶음은 없다
+     *
+     * @param official 공식 목록의 것이다. 아니면 적어 두어도 얻지 못하는 권한이 있다 ({@link Extensions#mayUseMcp})
+     */
+    static List<DeckRequest.Group> groups(Manifest m, boolean official) { return of(m, official).groups; }
+    private static List<DeckRequest.Group> groups(Item i) { return groups(i.manifest, i.from.kind() == Origin.Kind.OFFICIAL); }
 
-    private static Consent of(Manifest m) {
-        Consent c = new Consent(m);
+    private static Consent of(Manifest m, boolean official) {
+        Consent c = new Consent(m, official);
         c.packages();
         c.files();
         c.scripts();
@@ -213,7 +219,7 @@ final class Consent {
         if (Boolean.TRUE.equals(p.get("microphone"))) uses.add(Texts.get(R.string.ext_microphone));
         if (Boolean.TRUE.equals(p.get("adb"))) uses.add(Texts.get(R.string.ext_adb));
         add(R.string.ext_uses, uses, false);
-        add(R.string.ext_mcp, m.mcp() == null ? List.of() : List.of(Texts.get(R.string.ext_mcp_terminal)), true);
+        add(R.string.ext_mcp, m.mcp() == null ? List.of() : List.of(Texts.get(official ? R.string.ext_mcp_terminal : R.string.ext_mcp_official_only)), official);
     }
 
     /** 사람이 받을 크기: 1 MB 아래는 KB 로 올림 */
