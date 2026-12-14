@@ -52,12 +52,15 @@ bun_pwd "맨 위" / "" "$root"
 bun_pwd "바인드한 폴더" /mnt/out/sub /home/ubuntu "$out/sub"
 env=(PWD=/somewhere); check "Bun 이 아니면 PWD 를 건드리지 않는다" /somewhere "$root/home/ubuntu" getcwd-test PWD; env=()
 # Konsole: PWD 를 넘기지 않고 셸을 띄운다
+# shellcheck disable=SC2016  # 게스트의 bash 가 편다
 check "PWD 없이 뜬 bash" "/home/ubuntu /home/ubuntu" "$root/home/ubuntu" bash -c 'echo "$PWD $(pwd -P)"'
 # shellcheck disable=SC2016  # 게스트의 bash 가 편다
 # shellcheck disable=SC2088  # 펴지 않은 ~ 가 바라는 글이다
 check "프롬프트의 ~" "~/sub" "$root/home/ubuntu/sub" bash -c 'p="\w"; echo "${p@P}"'
 check "env -u PWD bash -c pwd" /home/ubuntu/sub "$root/home/ubuntu" bash -c 'cd sub; unset PWD; bash -c pwd'
-env=(PWD="/home/ubuntu/link"); check "맞는 PWD 는 그대로 쓴다 (링크로 들어간 폴더)" "/home/ubuntu/link /home/ubuntu" "$root/home/ubuntu" bash -c 'echo "$(pwd) $(pwd -P)"'; env=()
+env=(PWD="/home/ubuntu/link")
+# shellcheck disable=SC2016  # 게스트의 bash 가 편다
+check "맞는 PWD 는 그대로 쓴다 (링크로 들어간 폴더)" "/home/ubuntu/link /home/ubuntu" "$root/home/ubuntu" bash -c 'echo "$(pwd) $(pwd -P)"'; env=()
 check "상대 경로로 띄우기" /home/ubuntu/sub "$root/home/ubuntu" bash -c 'cd sub; ../s.sh'
 if [ "$fail" != 0 ]; then echo "getcwd-test: 실패" >&2; exit 1; fi
 echo "getcwd-test: 모두 통과"
