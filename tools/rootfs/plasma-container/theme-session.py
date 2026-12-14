@@ -116,6 +116,7 @@ time.sleep(2)
 with open("/ext/extension.json") as f:
     m = json.load(f)
 ext, themes = m["id"], [t["id"] for t in m["themes"] if t.get("desktop")]
+looks = {t["id"]: t["deck"]["colors"]["background"] for t in m["themes"] if t.get("desktop")}
 shutil.copytree("/ext", "/tmp/ext")
 engine(False, "install", "/tmp/ext")
 
@@ -135,6 +136,8 @@ for scheme in ("BreezeDark", "BreezeLight"):
         engine(True, "theme-on", ext, t)
         time.sleep(3)
         worn = state()
+        sums = [sum(bytes.fromhex(looks[t][1:])), sum(map(int, worn.get("kdeglobals: Colors:Window/BackgroundNormal", "0,0,0").split(",")))]
+        eq(name + "KDE 의 색이 폰 덱의 색처럼 밝거나 어둡다", *(x > 3 * 128 for x in sums))
         shot("%s-%s" % (scheme, t))
         restart()
         eq(name + "껐다 켜도 테마의 파일이 그대로", [], engine(True, "theme-changed")["changed"])

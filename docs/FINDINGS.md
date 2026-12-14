@@ -587,6 +587,7 @@ Plasma 6.6 을 컨테이너(X11)에서 띄워 쟀다 (2026-12-13, `tools/rootfs/
 - 증상: 사람이 고친 것이 없는데도 해제할 때 "입힌 뒤에 바뀌었다" 고 묻는다. 제 색 구성을 담은 테마는 해제한 뒤에도 `~/.config/kdedefaults/kdeglobals` 에 그 이름이 남는다.
 - 옛 앱의 파일: KDE 는 켜질 때마다 `gtkrc`·`gtkrc-2.0` 을 새로 쓰고 첫 줄에 때를 적는다. 색은 들어 있지 않다. `Trolltech.conf` 에는 처음 뜰 때 `font` 와 `GUIEffects` 두 줄을 보탠다. 색은 그대로다.
 - 색 구성의 지문: `kdeglobals` 의 `ColorSchemeHash` 가 색 구성 파일의 sha1 과 다르면 KDE 가 켜지며 색을 다시 입히고, 이름(`ColorScheme`)을 `kdeglobals` 에서 빼 `kdedefaults/kdeglobals` 로 옮긴다. `plasma-apply-colorscheme` 은 이 지문을 고치지 않아 앞 색 구성의 것이 남는다.
+  이름이 그리로 옮겨진 밝은 KDE 에 `theme-dark` 1.0.1 을 입히면 색이 어두워지지 않았다. 세션 밖에서 부른 `plasma-apply-colorscheme` 은 그 층을 읽지 않아, 우리 기본값(`/etc/xdg`)의 BreezeDark 를 보고 이미 그 색이라며 끝난다. `XDG_CONFIG_DIRS` 앞에 `~/.config/kdedefaults` 를 두고 부른다.
 - 창틀: KWin 은 `~/.config/kwinrc` 에 화면마다의 타일 나누기(`[Tiling]`)를 스스로 적는다. 통째로 사본을 떠 되돌리면 그 사이의 것을 잃는다.
   KDE 의 기본값 층 `~/.config/kdedefaults/kwinrc` 에 적으면 바로 먹고 (`KWin.reconfigure`), 사람이 시스템 설정에서 고른 것이 이긴다. 이 층은 한 번도 뜨지 않은 데스크탑이 처음 뜰 때 KDE 가 새로 쓴다. `kdedefaults/package` 에 지금의 모양 묶음 이름이 있으면 쓰지 않는다.
 - GTK 앱(Firefox 등): kded 가 `gtk-3.0`·`gtk-4.0` 의 `settings.ini` 로 옮기는데, KConfig 의 알림에 **항목 이름까지** 있어야 듣는다 (`General`/`ColorScheme`, `Icons`/`Theme`, `kwinrc` 의 `org.kde.kdecoration2`/`ButtonsOnLeft`).
