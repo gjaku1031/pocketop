@@ -85,8 +85,8 @@ fi
 mkdir -p ~/.config/autostart
 printf '[Desktop Entry]\nType=Application\nName=Pocketop plasmashell keeper\nExec=/usr/local/bin/deck-plasmashell-keeper\nNoDisplay=true\n' > ~/.config/autostart/deck-plasmashell-keeper.desktop
 # 클립보드 다리(/usr/local/bin/deck-clip-bridge, #87): 중첩 KWin 은 바깥 Deck 합성기와 클립보드를 잇지 않는다.
-# 세션이 뜬 뒤 두 합성기에 data-control 로 붙어 글을 서로 옮기고, KWin 이 끝나면 함께 끝난다
-printf '[Desktop Entry]\nType=Application\nName=Pocketop clipboard bridge\nName[ko]=Pocketop 클립보드 다리\nExec=/usr/local/bin/deck-clip-bridge\nNoDisplay=true\n' > ~/.config/autostart/deck-clip-bridge.desktop
+# 두 합성기에 data-control 로 붙어 글을 서로 옮기고, KWin 이 끝나면 함께 끝난다. 위의 지킴이가 띄우고 되살린다: 예전 앱이 만든 자동 시작은 치운다
+rm -f ~/.config/autostart/deck-clip-bridge.desktop
 # 쓰지 않는 KDE 상주 프로그램 자동 시작·화면 효과 끄기 (#312, 폰 메모리를 Deck 에): guest/rootfs 의 deck-desktop-light
 [ -x /usr/local/sbin/deck-desktop-light ] && /usr/local/sbin/deck-desktop-light
 # 세션 D-Bus 주소를 $XDG_RUNTIME_DIR/deck-session-bus 에 남긴다: 앱이 세션 밖에서 부르는 deck-toggle 이 이것으로 KWin 에 닿는다 (#355).

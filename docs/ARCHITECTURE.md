@@ -187,13 +187,13 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 사용자가 고칠 수 있는 자리는 `~/.config/deck/` 이다: `chrome-flags`, `desktop-env`(환경 변수), `desktop-software`(KDE 를 소프트웨어로), `desktop-no-gpu`.
 
-**데스크탑** (`deck-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이 죽으면 `deck-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `deck-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). KWin 이 GPU 를 못 얻었을 때도 한 번 그렇게 한다 ([F-154](FINDINGS.md#f-154)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Firefox, Konsole 이다 (결정 60·93).
+**데스크탑** (`deck-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이나 클립보드 다리가 죽으면 `deck-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `deck-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). KWin 이 GPU 를 못 얻었을 때도 한 번 그렇게 한다 ([F-154](FINDINGS.md#f-154)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Firefox, Konsole 이다 (결정 60·93).
 
 **손질** (`deck-desktop-tweaks.sh`): 맥 배치, 상단바, 패널 테마, ghostty 와 바탕 터미널, 앱 토글 단축키. 예전 데스크탑을 쓰던 홈에서만 `deck-desktop` 이 읽는다. 터미널은 `~/.config/deck/desktop-term-off` 가 있으면 바탕에 깔지 않고 `deck-toggle` 이 보통 창으로 연다. 가르는 것은 두 스크립트에 같은 글로 있는 `tweaks_wanted` 이고, 켜 둔 표시는 `~/.config/deck/desktop-tweaks` 다. 깐 쪽의 표시는 `var/lib/deck/desktop-installed` 의 `look=` 이다. 패널 배치 스크립트(`usr/local/share/deck/desktop-tweaks/updates/*.js`)는 손질을 켰을 때만 Plasma 의 갱신 폴더에 넣고, Plasma 가 사용자마다 한 번만 돌린다. 배치를 또 바꾸려면 새 이름의 스크립트를 더한다.
 
 **웹**: 게스트가 연 주소는 `deck-open` → `@pocketop-open` 소켓 → `web/GuestOpen` → `web/ChromeOpen` 을 거쳐 데스크탑 기본 브라우저의 새 탭이 된다 (`deck-browser` → `xdg-open`). 앱은 데스크탑 세션 밖에 있어서, 지킴이가 세션 안에서 남긴 `/run/deck/deck-session-env` 를 읽고 연다.
 
-**클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다. 데스크탑의 암호 관리자가 비밀로 표시한 글은 표시째 폰까지 나른다. 클립보드 기록(`search/ClipHistory`)은 사람이 켠 동안의 새 복사만 메모리에 둔다: 글을 로그·파일·보고에 적는 길을 만들지 않는다.
+**클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. 데스크탑 쪽은 게스트의 클립보드 다리(`deck-clip-bridge.py`)가 Pocketop 의 컴포지터와 KWin 사이를 잇고, 지킴이가 띄우고 되살린다 ([F-170](FINDINGS.md#f-170)). PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다. 데스크탑의 암호 관리자가 비밀로 표시한 글은 표시째 폰까지 나른다. 클립보드 기록(`search/ClipHistory`)은 사람이 켠 동안의 새 복사만 메모리에 둔다: 글을 로그·파일·보고에 적는 길을 만들지 않는다.
 
 **위젯** (`widget/`, [규격](extension-spec.md) 3.6, [ADR-0045](adr/0045-widgets-engine-parts-and-layout.md)): 폰 덱 오른쪽 칸과 머리줄 끝의 값. 앱의 것과 확장의 것이 같은 선언(`Widget`)이다. 오른쪽 칸을 끄면(`DeckSettings.SIDE_COLUMN`) 그 칸의 위젯은 엔진에 넘어가지 않고, 타일 격자가 화면 전체를 쓴다(`TileLayout`, 자리는 `HomeSlots.Area` 의 다른 열쇠). 마켓에 있는 동안에는 켜 두었어도 같은 길로 비켜 준다(`PhoneWidgets.wholeWidth`).
 

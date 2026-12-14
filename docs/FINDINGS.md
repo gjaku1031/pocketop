@@ -547,6 +547,14 @@
 - 원인: `startRecording` 바로 뒤의 `getRoutedDevice()` 는 지난 경로를 준다. 소리는 맞는 장치에서 온다.
 - 대처: `OnRoutingChangedListener` 로 다시 읽는다.
 
+<a id="f-170"></a>
+### F-170. 폰에서 이어 복사한 뒤로 폰과 데스크탑 사이 복사가 끊긴다
+- 증상: 폰 글이 두 번 이어 데스크탑으로 들어간 뒤 데스크탑에서 복사하면 그때부터 양쪽 다 옮겨지지 않는다. 데스크탑을 다시 켜야 돌아온다. 로그는 `[deck-clip] 다리 끝: wayland-1: 프로토콜 오류 0 invalid object 9` 나 `다리 끝: [Errno 32] Broken pipe`.
+- 원인: 같은 프로그램이 선택을 이어 바꾸면 KWin 6.6 은 물러난 source 에 `cancelled` 를 두 번 보낸다. 클립보드 다리가 받을 때마다 `destroy` 를 보내 두 번째가 없는 객체를 가리켰고, KWin 이 연결을 끊었다. 다리는 세션의 자동 시작이 한 번만 띄워, 죽으면 되살릴 것이 없었다.
+- 대처: 이미 치운 source 와 offer 에는 `destroy` 를 다시 보내지 않는다. 다리는 지킴이(`deck-plasmashell-keeper.sh`)가 띄우고 5초 안에 되살린다. 잇달아 죽으면 5분까지 쉬는 사이를 늘리고, KWin 이 없으면 되살리지 않는다.
+- 되살아날 때: 두 쪽이 마지막으로 들고 있던 글의 해시를 지킴이가 쥔 이름 없는 파일에 적어 두고 견준다 (`Memory`). 한쪽에서만 새로 복사했으면 그 글만 옮기고, 둘 다이거나 모르면 그대로 둔다.
+- 시험: `tools/dev/clip-bridge-test.py`, 진짜 KWin 으로는 `--kwin` (docker).
+
 ## 확장
 
 <a id="f-100"></a>

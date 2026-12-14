@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """guest/assets/linux/deck-clip-bridge.py 시험 (#87): 가짜 합성기 둘(바깥 wlr·안쪽 ext data-control)에 진짜 다리를 붙여
 처음 맞추기(바깥이 이김), 양쪽 옮기기, 고리 막기(표지 MIME·해시), 1 MiB 상한, 글 아닌 선택, 합성기가 끝나면 다리도 끝나는지 본다.
-가짜 합성기는 다리의 encode/decode 를 빌려 쓴다 (선 꼴이 맞는지는 폰 실기로 본다). usage: python3 tools/dev/clip-bridge-test.py
+가짜 합성기는 없는 객체로 온 요청을 진짜처럼 끊고, 안쪽은 KWin 처럼 cancelled 를 두 번 보낸다 (F-170). 다리를 죽이고 진짜 지킴이
+(deck-plasmashell-keeper.sh, 5초 바퀴만 줄인 것)가 되살리는지, 옛 글이 새 글을 덮지 않는지도 본다.
+가짜 합성기는 다리의 encode/decode 를 빌려 쓴다: 선 꼴이 맞는지는 --kwin 이 본다.
+usage: python3 tools/dev/clip-bridge-test.py            40초
+       python3 tools/dev/clip-bridge-test.py --kwin     안쪽을 진짜 KWin + Klipper 로 (docker, plasma-container-test.sh 의 이미지). 1분쯤
 """
+import hashlib
 import importlib.machinery
 import importlib.util
 import os
 import select
+import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -17,6 +24,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "guest/assets/linux/deck-clip-bridge.py")
+KEEPER = os.path.join(ROOT, "guest/assets/linux/deck-plasmashell-keeper.sh")
 loader = importlib.machinery.SourceFileLoader("bridge", SRC)
 B = importlib.util.module_from_spec(importlib.util.spec_from_loader("bridge", loader))
 loader.exec_module(B)
@@ -48,7 +56,8 @@ class Client:
 class FakeComp:
     """data-control 만 아는 합성기. 선택 = (주인 Client 또는 None=시험이 낸 글, source id, MIME 목록, 글)."""
 
-    def __init__(self, path, manager):
+    def __init__(self, path, manager, cancels=1):
+        self.cancels = cancels  # 물러난 source 에 보내는 cancelled 의 수
         self.manager, self.clients, self.lock = manager, [], threading.RLock()
         self.sel = None
         self.offer_ids, self.next_offer = {}, 0xFF000000
@@ -68,9 +77,12 @@ class FakeComp:
                         self.clients.append(Client(self.srv.accept()[0]))
                         continue
                     c = next(c for c in self.clients if c.sock is s)
-                    data, fds, _, _ = socket.recv_fds(s, 65536, 28)
+                    try:
+                        data, fds, _, _ = socket.recv_fds(s, 65536, 28)
+                    except OSError:
+                        data = b""
                     if not data:
-                        self.clients.remove(c)
+                        self.drop(c)
                         continue
                     c.buf += data
                     c.fds += fds
@@ -81,7 +93,24 @@ class FakeComp:
                             break
                         body, c.buf = c.buf[8:size], c.buf[size:]
                         kind = c.objs.get(obj)
+                        if kind is None:
+                            c.send(1, 0, "uus", obj, 0, f"invalid object {obj}")
+                            self.drop(c)
+                            break
                         self.request(c, obj, kind, op, B.decode(REQS[kind][op], body, c.fds))
+
+    def drop(self, c):
+        self.clients.remove(c)
+        c.sock.close()
+        if self.sel and self.sel[0] is c:  # 주인이 사라지면 선택도 빈다
+            self.sel = None
+            self.broadcast()
+
+    def cancel(self):
+        """물러나는 선택의 주인에게"""
+        if self.sel and self.sel[0]:
+            for _ in range(self.cancels):
+                self.sel[0].send(self.sel[1], 1, "")
 
     def request(self, c, obj, kind, op, a):
         if kind == "wl_display" and op == 1:
@@ -102,12 +131,15 @@ class FakeComp:
         elif kind == "source" and op == 0:
             self.mimes[(c, obj)].append(a[0])
         elif kind == "device" and op == 0:
-            if self.sel and self.sel[0] and self.sel[1] != a[0]:
-                self.sel[0].send(self.sel[1], 1, "")  # 앞 source 에 cancelled
+            self.cancel()
             self.sel = (c, a[0], self.mimes[(c, a[0])], None) if a[0] else None
             self.broadcast()
         elif kind == "offer" and op == 0:
             self.serve(a[0], a[1])
+        elif kind in ("source", "offer") and op == 1:  # destroy
+            del c.objs[obj]
+            if kind == "source":
+                c.send(1, 1, "u", obj)  # delete_id (클라이언트가 만든 번호에만)
 
     def announce(self, c, dev):
         if not self.sel:
@@ -137,9 +169,14 @@ class FakeComp:
     # 시험이 쓰는 것
     def set_text(self, data, mimes=("text/plain;charset=utf-8", "text/plain")):
         with self.lock:
-            if self.sel and self.sel[0]:
-                self.sel[0].send(self.sel[1], 1, "")
+            self.cancel()
             self.sel = (None, 0, list(mimes), data)
+            self.broadcast()
+
+    def clear(self):
+        with self.lock:
+            self.cancel()
+            self.sel = None
             self.broadcast()
 
     def read(self):
@@ -211,7 +248,7 @@ def main():
 
     tmp = tempfile.mkdtemp()
     outer = FakeComp(os.path.join(tmp, "wayland-0"), "zwlr_data_control_manager_v1")
-    inner = FakeComp(os.path.join(tmp, "wayland-1"), "ext_data_control_manager_v1")
+    inner = FakeComp(os.path.join(tmp, "wayland-1"), "ext_data_control_manager_v1", cancels=2)
     outer.set_text("폰 글".encode())
     inner.set_text(b"old session text")
     env = dict(os.environ, XDG_RUNTIME_DIR=tmp)
@@ -229,6 +266,18 @@ def main():
 
         outer.set_text(b"phone 2\n")
         check("바깥 → 안 (끝 줄바꿈 그대로)", until(lambda: inner.owner_is_bridge() and inner.read()[0] == b"phone 2\n"))
+
+        # F-170: KWin 은 같은 이가 선택을 이어 바꾸면 물러난 source 에 cancelled 를 두 번 보낸다
+        for i in range(5):
+            outer.set_text(b"phone a%d" % i)
+            outer.set_text(b"phone b%d" % i)
+            until(lambda want=b"phone b%d" % i: inner.read()[0] == want)
+            inner.set_text(b"desk %d" % i)
+            if not until(lambda want=b"desk %d" % i: outer.read()[0] == want):
+                break
+        check("폰 글 둘 → 데스크탑 복사를 다섯 번 되풀이해도 산다", p.poll() is None and outer.read()[0] == b"desk 4")
+        outer.set_text(b"phone 2\n")
+        until(lambda: inner.read()[0] == b"phone 2\n")
 
         # Klipper 처럼 다른 클라이언트가 같은 글을 다시 내면 해시로 건너뛴다
         inner.set_text(b"phone 2\n")
@@ -269,8 +318,150 @@ def main():
     check("로그에 글 내용 없음", "폰 글" not in err and "from kde" not in err and "phone 2" not in err and "hunter2" not in err)
     if fail:
         print(err, file=sys.stderr)
+    memory_test()
+    keeper_test()
     return fail
 
 
+def memory_test():
+    """다시 떴을 때 어느 쪽을 옮기나 (Memory.resume)"""
+    old, new, new2 = (hashlib.sha256(x).hexdigest() for x in (b"old", b"new", b"new2"))
+    m = B.Memory(None)
+    check("기억 없음(처음): 바깥 글이 이긴다", (m.resume(old, new), m.resume("", new)) == ("in", None))
+    m.first = False
+    check("앞의 것을 모르면 둘 다 그대로 두고, 안이 비었을 때만 넣는다", (m.resume(old, new), m.resume(old, "")) == (None, "in"))
+    m.outer = m.inner = old
+    for name, outer, inner, put, want in (
+            ("그대로", old, old, True, None),
+            ("폰만 새로 복사", new, old, True, "in"),
+            ("데스크탑만 새로 복사", old, new, True, "out"),
+            ("데스크탑만 새로 복사 (바깥은 다리와 함께 비었다)", "", new, False, "out"),
+            ("둘 다 새로 복사: 나중을 모른다", new, new2, True, None),
+            ("다리가 넣은 글이 사라짐: 되돌린다", old, "", True, "in"),
+            ("데스크탑 앱이 제 글을 지움: 되살리지 않는다", old, "", False, None),
+            ("데스크탑에 그림을 복사", old, B.OTHER, True, None),
+            ("폰에 그림을 복사: 데스크탑의 옛 글이 덮지 않는다", B.OTHER, old, True, None)):
+        m.put = put
+        check("다시 뜸, " + name, m.resume(outer, inner) == want)
+    with tempfile.TemporaryFile() as f:
+        check("기억 파일: 처음은 처음, 붙기 전에 죽은 뒤는 처음이 아니다", B.Memory(f.fileno()).first and not B.Memory(f.fileno()).first)
+        os.pwrite(f.fileno(), b"\0garbage", 0)
+        m = B.Memory(f.fileno())
+        check("깨진 기억은 모름으로 친다", (m.first, m.outer, m.inner) == (False, None, None))
+
+
+def keeper_test():
+    """진짜 지킴이가 진짜 다리를 띄운다. 5초 바퀴는 0.1초로, kwin_wayland 가 떠 있는지는 파일로 흉내 낸다"""
+    tmp = tempfile.mkdtemp()
+    outer = FakeComp(os.path.join(tmp, "wayland-0"), "zwlr_data_control_manager_v1")
+    inner = FakeComp(os.path.join(tmp, "wayland-1"), "ext_data_control_manager_v1", cancels=2)
+    bin_, kwin, starts = os.path.join(tmp, "bin"), os.path.join(tmp, "kwin-up"), os.path.join(tmp, "starts")
+    os.mkdir(bin_)
+
+    def program(name, body):
+        path = os.path.join(bin_, name)
+        with open(path + ".new", "w") as f:
+            f.write(body)
+        os.chmod(path + ".new", 0o755)
+        os.replace(path + ".new", path)
+        return path
+
+    program("sleep", f"#!/bin/sh\nexec {shutil.which('sleep')} 0.1\n")
+    program("pidof", f'#!/bin/sh\n[ "$1" != kwin_wayland ] || [ -e {kwin} ]\n')
+    real = f"#!/bin/bash\necho $$ >> {starts}\nexec {sys.executable} {SRC}\n"
+    bridge = program("deck-clip-bridge", real)
+    with open(KEEPER) as f:
+        keeper = program("keeper", f.read().replace("/usr/local/bin/deck-clip-bridge", bridge))
+    for path in (kwin, starts):
+        open(path, "w").close()
+
+    def pids():
+        with open(starts) as f:
+            return [int(x) for x in f.read().split()]
+
+    def attached():
+        return bool(inner.clients and inner.clients[-1].devices and outer.clients and outer.clients[-1].devices)
+
+    def revive(between):
+        """다리를 KILL 로 죽이고, 죽어 있는 동안 between 을 한 뒤 다시 붙기를 기다린다"""
+        n = len(pids())
+        time.sleep(2)  # 12바퀴 넘게 산 다리는 쉬지 않고 되살린다
+        os.remove(kwin)  # 그동안은 되살리지 않게
+        os.kill(pids()[-1], signal.SIGKILL)
+        until(lambda: not inner.clients and not outer.clients)
+        between()
+        open(kwin, "w").close()
+        ok = until(lambda: len(pids()) == n + 1 and attached(), 10)
+        time.sleep(0.5)
+        return ok
+
+    outer.set_text(b"phone old")
+    inner.set_text(b"session old")
+    with open(os.path.join(tmp, "log"), "w+") as err:
+        p = subprocess.Popen(["bash", keeper], env=dict(os.environ, XDG_RUNTIME_DIR=tmp, PATH=bin_ + ":" + os.environ["PATH"]),
+                             stdout=err, stderr=err, start_new_session=True)
+        try:
+            check("지킴이가 다리를 띄운다", until(lambda: inner.read()[0] == b"phone old", 10))
+            check("죽으면 다시 뜨고, 다리와 함께 사라진 폰 글을 되돌린다",
+                  revive(lambda: None) and inner.read()[0] == b"phone old" and not outer.owner_is_bridge())
+            check("죽은 동안 데스크탑에서 복사: 폰의 옛 글이 덮지 않고 폰으로 간다",
+                  revive(lambda: inner.set_text(b"desk new")) and inner.read()[0] == b"desk new" and outer.read()[0] == b"desk new")
+            check("그대로 다시 뜸: 이미 간 글을 폰으로 또 보내지 않는다", revive(lambda: None) and not outer.owner_is_bridge())
+            inner.set_text(b"desk new")
+            time.sleep(0.4)
+            check("그 글을 다른 이가 다시 내도 보내지 않는다", not outer.owner_is_bridge())
+            check("죽은 동안 폰에서 복사: 데스크탑의 옛 글이 덮지 않고 안으로 온다",
+                  revive(lambda: outer.set_text(b"phone new")) and inner.read()[0] == b"phone new" and outer.read()[0] == b"phone new")
+            check("둘 다 복사: 그대로 둔다", revive(lambda: (outer.set_text(b"P"), inner.set_text(b"D")))
+                  and inner.read()[0] == b"D" and outer.read()[0] == b"P")
+            secret = ("text/plain;charset=utf-8", "text/plain", B.SECRET)
+            check("죽은 동안 복사한 비밀도 표시째 간다", revive(lambda: inner.set_text(b"hunter2", mimes=secret))
+                  and outer.read()[0] == b"hunter2" and B.SECRET in outer.read()[1])
+            check("비밀을 지운 뒤 다시 뜨면 되살리지 않는다",
+                  revive(lambda: (inner.clear(), outer.set_text(b"hunter2"))) and inner.read()[0] is None)
+            check("기억 파일은 이름이 남지 않는다", not [x for x in os.listdir(tmp) if x.startswith("deck-clip.")])
+            with open(os.path.join(tmp, "log")) as f:
+                log = f.read()
+            check("로그에 글이 없다", not any(x in log for x in ("phone", "desk", "hunter2")))
+
+            # 계속 죽는 다리: 쉬는 사이가 늘어난다
+            program("deck-clip-bridge", f"#!/bin/bash\ndate +%s.%N >> {starts}.dead\n")
+            time.sleep(2)
+            os.kill(pids()[-1], signal.SIGKILL)
+            time.sleep(7)
+            with open(starts + ".dead") as f:
+                at = [float(x) for x in f]
+            gaps = [b - a for a, b in zip(at, at[1:])]
+            check(f"계속 죽으면 띄우는 사이가 늘어난다 ({' '.join('%.1f' % g for g in gaps)})",
+                  2 <= len(gaps) <= 6 and all(b > a * 1.4 for a, b in zip(gaps, gaps[1:])))
+            os.remove(kwin)
+            time.sleep(0.5)
+            n = os.path.getsize(starts + ".dead")
+            time.sleep(8)
+            check("데스크탑이 꺼지면 되살리지 않는다", os.path.getsize(starts + ".dead") == n)
+        finally:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+            if fail:
+                err.seek(0)
+                print(err.read(), file=sys.stderr)
+    for c in (outer, inner):
+        c.close()
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+def kwin():
+    """진짜 KWin 시험을 컨테이너에서 (plasma-container/clip-bridge.py)"""
+    folder = os.path.join(ROOT, "tools/rootfs/plasma-container")
+    with open(os.path.join(folder, "Dockerfile"), "rb") as f:
+        recipe = f.read()
+    image = "deck-plasma-test:" + hashlib.sha256(recipe).hexdigest()[:12]
+    if subprocess.run(["docker", "image", "inspect", image], capture_output=True, check=False).returncode:
+        print(f"… docker 이미지 {image} 만드는 중 (몇 분)", flush=True)
+        subprocess.run(["docker", "build", "-q", "-t", image, "-"], input=recipe, check=True)
+    return subprocess.run(["docker", "run", "--rm", "--cap-add", "SYS_NICE", "-v", f"{ROOT}:/repo:ro", image, "timeout", "400",
+                           "python3", "/repo/tools/rootfs/plasma-container/clip-bridge.py"], check=False).returncode
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(kwin() if "--kwin" in sys.argv[1:] else main())

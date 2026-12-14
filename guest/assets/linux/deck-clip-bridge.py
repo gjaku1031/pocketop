@@ -11,11 +11,13 @@ Deck 합성기(wayland-0)와 그 안에 중첩된 KWin(wayland-1)은 클립보�
   - 다리가 낸 선택에는 표지 MIME(MARK)을 붙여, 그 선택이 돌아오면 읽지 않는다.
   - 마지막으로 옮긴 글의 해시를 기억해 같은 글은 건너뛴다 (Klipper 처럼 다른 클라이언트가 같은 글을 다시 내도).
 처음 붙을 때는 바깥(폰 쪽)이 이긴다: 바깥 글을 안으로 넣고, 안쪽의 처음 선택(세션의 옛 글)은 바깥으로 보내지 않는다.
-데스크탑 세션의 autostart 가 띄운다 (deck-desktop.sh). 한쪽 합성기가 끊기면 끝난다. 내용은 로그에 남기지 않는다 (길이만).
-usage: deck-clip-bridge   (환경: XDG_RUNTIME_DIR, 바꾸려면 DECK_CLIP_OUTER·DECK_CLIP_INNER)
+지킴이(deck-plasmashell-keeper)가 띄우고, 죽으면 다시 띄운다. 한쪽 합성기가 끊기면 끝난다. 다시 떴을 때는 죽어 있던 동안 한쪽에서만
+새로 복사한 글만 옮긴다 (Memory). 내용은 로그에 남기지 않는다 (길이만).
+usage: deck-clip-bridge   (환경: XDG_RUNTIME_DIR, DECK_CLIP_STATE_FD=기억을 적을 열린 파일, 바꾸려면 DECK_CLIP_OUTER·DECK_CLIP_INNER)
 """
 import fcntl
 import hashlib
+import json
 import os
 import select
 import socket
@@ -28,6 +30,8 @@ MAX = 1 << 20
 MARK = "application/x-deck-clip-bridge"
 # 복사한 앱이 비밀로 표시했다는 MIME (KeePassXC, Chrome 의 비밀번호 복사). 받는 쪽이 기록에 담지 않게 함께 옮긴다 (#160)
 SECRET = "x-kde-passwordManagerHint"
+# Klipper 가 빈 클립보드를 메우느라 내놓은 것에 붙이는 MIME: 사람이 새로 복사한 것이 아니다
+REFILL = "application/x-kde-onlyReplaceEmpty"
 # 읽을 때 고르는 순서이자 다리가 내는 글 MIME (뒤에 MARK, 비밀이면 SECRET 도)
 TEXT = ("text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "TEXT", "STRING")
 READ_TIMEOUT = 3.0
@@ -116,6 +120,52 @@ class Bridge:
         return True
 
 
+EMPTY, OTHER = "", "other"  # 글이 아닌 선택의 지문. 글이면 해시
+
+
+class Memory:
+    """두 쪽이 마지막으로 들고 있던 것. 다리가 죽었다 다시 떴을 때 어느 쪽이 새 글인지 가른다.
+
+    지킴이가 쥔, 이름 없는 파일(fd)에 지문만 적는다: 다리가 어떻게 죽어도 남고 데스크탑이 끝나면 사라진다. fd 가 없으면 늘 처음으로 친다.
+    """
+
+    def __init__(self, fd):
+        self.fd = fd
+        self.outer = self.inner = None  # None = 모름
+        self.put = False  # 안쪽 글이 다리가 넣은 것인가 (다리가 죽으면 함께 사라진다)
+        try:
+            raw = os.pread(fd, 4096, 0) if fd is not None else b""
+        except OSError:
+            self.fd, raw = None, b""
+        self.first = not raw
+        try:
+            self.outer, self.inner, self.put = json.loads(raw or b"[null, null, false]")
+        except ValueError:
+            pass  # 모름으로 둔다
+        self.save()  # 붙기 전에 죽어도 다음은 처음이 아니다
+
+    def save(self):
+        if self.fd is not None:
+            os.pwrite(self.fd, json.dumps([self.outer, self.inner, self.put]).encode().ljust(256), 0)
+
+    def resume(self, outer, inner):
+        """붙은 때의 두 지문 → 옮길 방향 ("in", "out", None). 어느 쪽이 나중인지 모르면 둘 다 그대로 둔다."""
+        text = outer not in (EMPTY, OTHER)
+        if self.first:
+            return "in" if text else None
+        if outer == inner:
+            return None
+        new_outer, new_inner = outer not in (EMPTY, self.outer), inner not in (EMPTY, self.inner)
+        if new_outer and new_inner:
+            return None
+        if new_outer:
+            return "in" if text else None
+        if new_inner:
+            return "out" if inner != OTHER else None
+        # 다리가 넣어 둔 글이 다리와 함께 사라졌다: 그 글만 되돌린다 (사람이 지운 것이면 put 이 아니다)
+        return "in" if text and inner == EMPTY and self.put and outer == self.inner else None
+
+
 class Conn:
     """합성기 하나에 붙은 data-control 클라이언트."""
 
@@ -126,10 +176,10 @@ class Conn:
         self.buf, self.fds = b"", []
         self.next_id = 2
         self.objs = {1: "wl_display"}
-        self.globals, self.done = {}, set()
+        self.globals, self.done = {}, {}  # done: 기다리는 wl_callback id → 답이 오면 부를 것
         self.offers = {}  # 서버가 만든 offer id → MIME 목록
         self.selection = None
-        self.payloads = {}  # 다리가 낸 source id → 글
+        self.payloads = {}  # 다리가 낸, 아직 치우지 않은 source id → 글
         self.on_selection = None
         self.registry = self.new("wl_registry")
         self.req(1, 1, "n", self.registry)  # wl_display.get_registry
@@ -163,12 +213,17 @@ class Conn:
         else:
             self.sock.sendall(msg)
 
-    def roundtrip(self):
+    def sync(self, done):
+        """여기까지 보낸 것을 합성기가 다 받아들이면 done 을 부른다"""
         cb = self.new("wl_callback")
+        self.done[cb] = done
         self.req(1, 0, "n", cb)  # wl_display.sync
-        while cb not in self.done:
+
+    def roundtrip(self):
+        back = []
+        self.sync(lambda: back.append(1))
+        while not back:
             self.pump()
-        self.done.discard(cb)
 
     def pump(self):
         data, fds, _, _ = socket.recv_fds(self.sock, 65536, 28)
@@ -196,7 +251,7 @@ class Conn:
         elif kind == "wl_registry" and op == 0:
             self.globals.setdefault(a[1], (a[0], a[2]))
         elif kind == "wl_callback":
-            self.done.add(obj)
+            self.done.pop(obj, lambda: None)()
         elif kind == "device":
             if op == 0:  # data_offer: 뒤따르는 offer 이벤트가 MIME 을 알린다
                 self.objs[a[0]] = "offer"
@@ -212,17 +267,20 @@ class Conn:
             elif op == 3 and a[0]:
                 self.drop_offer(a[0])  # 가운데 단추 선택은 옮기지 않는다
         elif kind == "offer":
-            self.offers.setdefault(obj, []).append(a[0])
+            self.offers[obj].append(a[0])
         elif kind == "source":
             if op == 0:
                 self.serve(obj, a[0], a[1])
-            else:  # cancelled: 다른 선택이 들어섰다
-                self.payloads.pop(obj, None)
+            elif obj in self.payloads:
+                # cancelled: 다른 선택이 들어섰다. KWin 은 같은 source 에 두 번 보내는데, destroy 를 두 번 보내면 없는 객체라며 연결을
+                # 끊는다 (F-170). objs 에는 delete_id 까지 남긴다: 그 사이에 온 send 의 fd 를 세어야 다음 것과 어긋나지 않는다
+                del self.payloads[obj]
                 self.req(obj, 1, "")  # destroy
 
     def drop_offer(self, oid):
-        self.offers.pop(oid, None)
-        self.req(oid, 1, "")  # offer.destroy
+        if self.offers.pop(oid, None) is not None:  # 이미 치운 것이면 다시 보내지 않는다
+            del self.objs[oid]  # 서버가 만든 번호에는 delete_id 가 오지 않는다
+            self.req(oid, 1, "")  # offer.destroy
 
     def serve(self, sid, mime, fd):
         data = b"" if mime == MARK else b"secret" if mime == SECRET else self.payloads.get(sid, b"")
@@ -243,6 +301,12 @@ class Conn:
     def secret(self):
         """지금 선택을 복사한 앱이 비밀로 표시했는가"""
         return bool(self.selection) and SECRET in self.offers.get(self.selection, ())
+
+    def fingerprint(self, data):
+        """지금 선택의 지문. data 는 read_selection 이 준 것"""
+        if not self.selection or data == b"" or REFILL in self.offers.get(self.selection, ()):
+            return EMPTY
+        return OTHER if data is None or len(data) > MAX else hashlib.sha256(data).hexdigest()
 
     def read_selection(self):
         """지금 선택의 글 (바이트). 다리가 낸 것·글 아님·시간 넘김이면 None. 상한을 넘으면 MAX+1 바이트까지."""
@@ -270,13 +334,15 @@ class Conn:
         finally:
             os.close(r)
 
-    def set_text(self, data, secret=False):
+    def set_text(self, data, secret, done):
+        """글을 이 쪽 선택으로 낸다. 합성기가 받아들이면 done 을 부른다"""
         sid = self.new("source")
         self.req(self.mgr, 0, "n", sid)  # create_data_source
         for m in TEXT + (MARK,) + ((SECRET,) if secret else ()):
             self.req(sid, 0, "s", m)  # source.offer
         self.payloads[sid] = data
         self.req(self.device, 0, "o", sid)  # set_selection (앞 source 는 cancelled 로 치운다)
+        self.sync(done)
 
 
 def wait_socket(path, secs=30):
@@ -296,6 +362,8 @@ def main():
     except OSError:
         log("이미 도는 중")
         return 0
+    fd = os.environ.get("DECK_CLIP_STATE_FD", "")
+    memory = Memory(int(fd) if fd.isdigit() else None)
     paths = [os.path.join(rt, n) for n in (outer_name, inner_name)]
     if not all(wait_socket(p) for p in paths):
         log(f"소켓 없음 ({outer_name}, {inner_name}): 다리 안 놓음")
@@ -306,24 +374,51 @@ def main():
         log(f"다리 안 놓음: {e}")
         return 0
     conns = {outer.name: outer, inner.name: inner}
-    bridge = Bridge(lambda dst, data, secret: conns[dst].set_text(data, secret))
+
+    def put(dst, data, secret):
+        def taken():  # 끊긴 합성기에 쓴 것을 옮긴 것으로 적지 않게, 받아들인 뒤에 적는다
+            memory.outer = memory.inner = hashlib.sha256(data).hexdigest()
+            memory.put = dst == inner.name
+            memory.save()
+        conns[dst].set_text(data, secret, taken)
+
+    bridge = Bridge(put)
 
     def changed(c):
         other = inner if c is outer else outer
         secret = c.secret()  # 읽는 동안 선택이 바뀔 수 있다: 먼저 본다
         data = c.read_selection()
         if data is not None:
-            bridge.text(c.name, other.name, data, secret)
-        elif not c.ours():
+            if bridge.text(c.name, other.name, data, secret):
+                return
+        elif c.ours():
+            return
+        else:
             # 글이 아닌 것(그림)을 복사했거나 선택이 비었다: 같은 글을 다시 복사해도 옮기게 기억을 지운다 (12-05 리뷰)
             bridge.last = None
+        if c is outer:
+            memory.outer = c.fingerprint(data)
+        else:
+            memory.inner, memory.put = c.fingerprint(data), False
+        memory.save()
 
-    # 처음: 바깥 글을 안으로. 안쪽의 처음 선택은 버린다 (옛 글이 폰 쪽 글을 덮지 않게)
-    changed(outer)
-    outer.on_selection = inner.on_selection = changed
-    log(f"다리 놓음 ({outer.name} ↔ {inner.name})")
-    by_fd = {c.sock.fileno(): c for c in conns.values()}
     try:
+        now = [c.fingerprint(c.read_selection()) for c in (outer, inner)]
+        way = memory.resume(*now)
+        if not memory.first:
+            log("다시 붙음: " + {"in": "바깥 글을 안으로", "out": "안쪽 새 글을 바깥으로", None: "옮길 것 없음"}[way])
+        if way:
+            changed(outer if way == "in" else inner)
+        else:
+            # 폰이 이미 가진 글은 누가 다시 내도 보내지 않는다 (다리가 낸 선택은 다리와 함께 사라져 바깥이 비어 보인다)
+            held = now[0] if now[0] not in (EMPTY, OTHER) else memory.outer
+            bridge.last = (bytes.fromhex(held), False) if held not in (None, EMPTY, OTHER) else None
+            memory.outer, memory.inner = now[0] or memory.outer, now[1]
+            memory.put = False
+            memory.save()
+        outer.on_selection = inner.on_selection = changed
+        log(f"다리 놓음 ({outer.name} ↔ {inner.name})")
+        by_fd = {c.sock.fileno(): c for c in conns.values()}
         while True:
             for fd in select.select(list(by_fd), [], [])[0]:
                 by_fd[fd].pump()
