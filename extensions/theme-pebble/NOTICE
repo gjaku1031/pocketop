@@ -1,0 +1,15 @@
+Pebble theme for Pocketop
+Copyright the Pocketop maintainers. GPL-3.0-only, the LICENSE of the Pocketop repository.
+
+Everything here was made for this theme. Nothing was copied from another
+product, theme or icon set.
+  pictures/light.svg, dark.svg   the wallpapers as drawn
+  pictures/light.jpg, dark.jpg   the same at 2560x1600: rendered with Chromium,
+                                 then ImageMagick: -seed 160 -attenuate .06
+                                 +noise Gaussian -strip
+                                 -sampling-factor 4:4:4 -quality 88
+                                 (the faint grain keeps the gradients from banding)
+  theme/light/, theme/dark/      the window frames, in the format of KDE's Aurorae
+  theme/*.colors                 the colour schemes. The key names are KDE's,
+                                 the values are ours
+The desktop keeps KDE's own icons and the fonts it had; neither is in this bundle.

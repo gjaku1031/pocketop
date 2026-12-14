@@ -581,6 +581,17 @@ Plasma 6.6 을 컨테이너(X11)에서 띄워 쟀다 (2026-12-13, `tools/rootfs/
 - `systemd-tmpfiles`·`start-stop-daemon`·`mandb` 같은 것은 지금도 아무것도 하지 않고 0 으로 끝난다. 패키지 설치가 "없는 파일" 로 실패하면 여기부터 본다.
 - 이것은 폰 없이 재현된다: 공식 base 를 풀고 훅과 게스트 파일을 얹어, 앱이 띄우는 방식(ld.so, `LD_PRELOAD`, `DDNATV_ROOT`, root 가 아닌 uid)으로 컨테이너에서 돌린다.
 
+<a id="f-160"></a>
+### F-160. 테마를 입은 채 데스크탑을 껐다 켜면 KDE 가 테마의 파일을 고친다
+온 세션(`startplasma-wayland`, Plasma 6.6)을 컨테이너에서 껐다 켜며 쟀다 (2026-12-14, `tools/rootfs/theme-plasma-test.sh --session`). plasmashell 만 띄우는 시험에는 보이지 않는다.
+- 증상: 사람이 고친 것이 없는데도 해제할 때 "입힌 뒤에 바뀌었다" 고 묻는다. 제 색 구성을 담은 테마는 해제한 뒤에도 `~/.config/kdedefaults/kdeglobals` 에 그 이름이 남는다.
+- 옛 앱의 파일: KDE 는 켜질 때마다 `gtkrc`·`gtkrc-2.0` 을 새로 쓰고 첫 줄에 때를 적는다. 색은 들어 있지 않다. `Trolltech.conf` 에는 색이 있고, 처음 뜰 때 바뀐다.
+- 색 구성의 지문: `kdeglobals` 의 `ColorSchemeHash` 가 색 구성 파일의 sha1 과 다르면 KDE 가 켜지며 색을 다시 입히고, 이름(`ColorScheme`)을 `kdeglobals` 에서 빼 `kdedefaults/kdeglobals` 로 옮긴다. `plasma-apply-colorscheme` 은 이 지문을 고치지 않아 앞 색 구성의 것이 남는다.
+- 창틀: KWin 은 `~/.config/kwinrc` 에 화면마다의 타일 나누기(`[Tiling]`)를 스스로 적는다. 통째로 사본을 떠 되돌리면 그 사이의 것을 잃는다.
+  KDE 의 기본값 층 `~/.config/kdedefaults/kwinrc` 에 적으면 바로 먹고 (`KWin.reconfigure`), 사람이 시스템 설정에서 고른 것이 이긴다. 이 층은 한 번도 뜨지 않은 데스크탑이 처음 뜰 때 KDE 가 새로 쓴다. `kdedefaults/package` 에 지금의 모양 묶음 이름이 있으면 쓰지 않는다.
+- GTK 앱(Firefox 등): kded 가 `gtk-3.0`·`gtk-4.0` 의 `settings.ini` 로 옮기는데, KConfig 의 알림에 **항목 이름까지** 있어야 듣는다 (`General`/`ColorScheme`, `Icons`/`Theme`, `kwinrc` 의 `org.kde.kdecoration2`/`ButtonsOnLeft`).
+- 대처: `extensions/theme-pebble` 의 `apply.sh` 와 `tell.sh`. 옛 앱의 세 파일은 쓰기 전의 것을 도로 놓고 `files` 에 적지 않으며, 지문을 함께 적는다. `theme-dark` 1.0.1 과 예제 `paper` 는 아직 그대로다: 껐다 켠 뒤 해제하면 묻는다.
+
 <a id="f-157"></a>
 ### F-157. 확장을 지우면 데스크탑 위 막대의 칩이 깨진 그림으로 남는다
 - 증상: 앱의 옛 손질을 쓰는 데스크탑에서 맥 스타일 스타터를 지우면 위 막대의 칩 자리에 깨진 그림(초록 언덕)이 남는다. 데스크탑을 껐다 켜면 돌아온다.

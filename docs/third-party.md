@@ -48,6 +48,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | 경로 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
 | `android/app/src/main/res/drawable/ic_launcher_*.xml` | 이 앱을 위해 만든 벡터 그림 | GPL-3.0 (우리 것) | 그대로. 공개 직전에 아이콘을 다시 정한다 |
+| `extensions/theme-pebble/` | 이 테마를 위해 만든 배경 그림·창틀·단추·색 구성. 가져온 것은 없다 (`NOTICE`) | GPL-3.0 (우리 것) | 그대로 |
 | `docs/images/` | 시험 폰에서 직접 찍은 화면. `play-protect-*` 에는 안드로이드의 경고 창이 보인다 | 우리 화면은 GPL-3.0 | 줄이고 잘랐다. APK 에 들지 않는다 |
 | `extensions/wallpaper/pictures/*.jpg` (8) | 위키미디어 공용의 사진. 파일마다의 지은이와 주소는 같은 폴더의 `SOURCES.md`. 2560x1600 으로 줄이고 잘랐다 | CC0-1.0 (같은 폴더의 `LICENSE.txt`) | 그대로. APK 에 들지 않고 확장의 묶음으로 나간다 |
 | 타일·머리줄 아이콘 | 위 OpenMono Nerd 의 글리프 | 위와 같음 | 그대로 |

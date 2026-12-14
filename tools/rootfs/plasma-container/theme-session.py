@@ -1,0 +1,148 @@
+#!/usr/bin/python3
+"""컨테이너 안에서 도는 부분 (theme-plasma-test.sh --session 이 부른다). 폰의 게스트처럼 startplasma 로 온 세션을 띄운다: theme.py 는 plasmashell 만 띄워
+KDE 가 켜지며 하는 일(색 구성의 지문 보기, 기본값 층 쓰기, GTK 로 옮기기)이 없다. /repo 저장소, /ext 테마 확장, /out 화면과 로그"""
+import configparser
+import glob
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+HOME, RUN, CONFIG = "/root", "/tmp/xdg", "/root/.config"
+ENGINE = "/repo/guest/rootfs/usr/local/lib/deck/ext_engine.py"
+OFFSCREEN = dict(QT_QPA_PLATFORM="offscreen")
+session = {}
+fail = 0
+
+
+def eq(name, want, got):
+    global fail
+    print("ok   " + name if want == got else "FAIL %s\n  기대: %r\n  실제: %r" % (name, want, got), flush=True)
+    fail |= want != got
+
+
+def engine(up, *args):
+    env = dict(HOME=HOME, PATH=os.environ["PATH"], LANG="C.UTF-8", POCKETOP_APP_VERSION="1.0.0", POCKETOP_UBUNTU="desktop", POCKETOP_DESKTOP_UP="1" if up else "0")
+    r = subprocess.run([sys.executable, ENGINE, *args], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if r.returncode:
+        sys.exit("FAIL 엔진 %s → %d\n%s\n%s" % (" ".join(args), r.returncode, r.stdout[-2000:], r.stderr[-2000:]))
+    return json.loads(r.stdout.strip().split("\n")[-1])["result"]
+
+
+def running(name):
+    return subprocess.run(["pgrep", "-x", name], stdout=subprocess.PIPE, text=True).stdout.split()
+
+
+def start():
+    """deck-desktop 이 하는 일. 떠 있는 plasmashell 의 환경을 session 에 둔다"""
+    log = open("/out/session.log", "a")
+    env = dict(os.environ, HOME=HOME, XDG_RUNTIME_DIR=RUN, DISPLAY=":1", LANG="C.UTF-8", PATH="/tmp/bin:" + os.environ["PATH"], KWIN_COMPOSE="Q", XDG_SESSION_TYPE="wayland")
+    subprocess.Popen(["dbus-run-session", "startplasma-wayland"], env=env, stdout=log, stderr=log, start_new_session=True)
+    for _ in range(120):
+        if running("plasmashell"):
+            break
+        time.sleep(1)
+    time.sleep(12)   # kded 와 막대까지 다 뜨도록
+    if not (pid := running("plasmashell")):
+        sys.exit("FAIL plasmashell 이 뜨지 않음 (/out/session.log)")
+    with open("/proc/%s/environ" % pid[0]) as f:
+        session.clear()
+        session.update(x.split("=", 1) for x in f.read().split("\0") if "=" in x)
+    with open("/run/deck/deck-session-bus", "w") as f:
+        f.write(session["DBUS_SESSION_BUS_ADDRESS"] + "\n")
+
+
+def restart():
+    old = ("startplasma-way", "plasmashell", "kded6", "kwin_wayland_wr", "kwin_wayland", "dbus-run-sessio")
+    for sig in ("-TERM", "-KILL"):
+        for name in old:
+            subprocess.run(["pkill", sig, "-x", name])
+        for _ in range(10):
+            if not any(map(running, old)):
+                break
+            time.sleep(1)
+    time.sleep(2)
+    start()
+
+
+def values(path):
+    c = configparser.RawConfigParser(strict=False, delimiters=("=",))
+    c.optionxform = str
+    with open(path) as f:
+        c.read_string("[맨 위]\n" + f.read())
+    return {"%s/%s" % (s, k): v for s in c.sections() for k, v in c[s].items()}
+
+
+def state():
+    """해제하면 입히기 전과 같아야 하는 것. GTK 쪽은 kded 가 KDE 의 설정에서 만든다"""
+    out = {}
+    for p in [CONFIG + "/kdeglobals"] + glob.glob(CONFIG + "/kdedefaults/*") + glob.glob(CONFIG + "/gtk-*/settings.ini"):
+        name = p[len(CONFIG) + 1:]
+        out.update({name + ": " + k: v for k, v in values(p).items()} if not name.endswith("package") else {name: open(p).read()})
+    for kind in ("color-schemes", "aurorae"):
+        out.update({p: "" for p in glob.glob(HOME + "/.local/share/%s/**" % kind, recursive=True)})
+    return out
+
+
+def changes(a, b):
+    return {k: (a.get(k), b.get(k)) for k in a.keys() | b.keys() if a.get(k) != b.get(k)}
+
+
+def shot(name):
+    window = subprocess.Popen(["dolphin", "/usr/share"], env=dict(session, QT_QPA_PLATFORM="wayland"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(6)
+    subprocess.run(["import", "-display", ":1", "-window", "root", "/out/session-%s.png" % name], stderr=subprocess.DEVNULL)
+    window.terminate()
+    window.wait()
+
+
+def choose(scheme):
+    subprocess.run(["plasma-apply-colorscheme", scheme], env=dict(session, **OFFSCREEN), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    restart()
+
+
+for d in (CONFIG, "/run/deck", "/tmp/bin"):
+    os.makedirs(d, exist_ok=True)
+os.makedirs(RUN, mode=0o700, exist_ok=True)
+shutil.copytree("/repo/guest/rootfs/usr/local/share/deck/desktop-overlay/etc/xdg", "/etc/xdg", dirs_exist_ok=True)
+with open("/tmp/bin/kwin_wayland_wrapper", "w") as f:
+    f.write('#!/bin/sh\nexec /usr/bin/kwin_wayland_wrapper --x11-display :1 --socket wayland-1 --width 1600 --height 1000 --no-lockscreen "$@"\n')
+os.chmod("/tmp/bin/kwin_wayland_wrapper", 0o755)
+subprocess.Popen(["Xvfb", ":1", "-screen", "0", "1600x1000x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(2)
+with open("/ext/extension.json") as f:
+    m = json.load(f)
+ext, themes = m["id"], [t["id"] for t in m["themes"] if t.get("desktop")]
+shutil.copytree("/ext", "/tmp/ext")
+engine(False, "install", "/tmp/ext")
+
+engine(False, "theme-on", ext, themes[0])
+start()
+engine(True, "theme-wallpaper")
+eq("한 번도 뜨지 않은 데스크탑에 입히고 켜도 테마의 파일이 그대로", [], engine(True, "theme-changed")["changed"])
+shot("first")
+engine(True, "theme-off")
+restart()
+eq("해제하고 켜면 KDE 가 기본값 층을 채운다", "org.kde.breezedark.desktop", state().get("kdedefaults/package"))
+for scheme in ("BreezeDark", "BreezeLight"):
+    choose(scheme)
+    before = state()
+    for t in themes:
+        name = "%s 에서 테마 %s: " % (scheme, t)
+        engine(True, "theme-on", ext, t)
+        time.sleep(3)
+        worn = state()
+        shot("%s-%s" % (scheme, t))
+        restart()
+        eq(name + "껐다 켜도 테마의 파일이 그대로", [], engine(True, "theme-changed")["changed"])
+        eq(name + "껐다 켜도 모습이 그대로", {}, changes(worn, state()))
+        eq(name + "알릴 것 없이 해제된다", [], engine(True, "theme-off")["notes"])
+        time.sleep(3)
+        eq(name + "해제하면 바로 입히기 전과 같다", {}, changes(before, state()))
+        restart()
+        eq(name + "다시 켜도 입히기 전과 같다", {}, changes(before, state()))
+        shot("%s-after-%s" % (scheme, t))
+sys.exit(fail)
