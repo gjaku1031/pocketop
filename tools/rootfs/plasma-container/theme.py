@@ -13,7 +13,7 @@ ENGINE = "/repo/guest/rootfs/usr/local/lib/deck/ext_engine.py"
 CONFIG = HOME + "/.config"
 BREEZE = "BreezeDark"   # 시험을 시작하는 색 구성. 입히면 눈에 띄게 테마와 반대로 둔다 (main)
 # 떠 있는 plasmashell 이 제 때에 쓰는 것. 테마의 것이 아니다
-NOISE = ("plasmashellrc", "plasma-org.kde.plasma.desktop-appletsrc", "kactivitymanagerd", "kded5rc", "kded6rc", "session/", "pulse/")
+NOISE = ("plasmashellrc", "plasma-org.kde.plasma.desktop-appletsrc", "kactivitymanagerd", "kded5rc", "kded6rc", "session/", "pulse/", "KDE/UserFeedback.conf")
 fail = 0
 
 
