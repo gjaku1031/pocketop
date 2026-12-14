@@ -343,3 +343,11 @@ class DesktopAfterTest(EngineBase):
         self.assertEqual(["pkt-clip", "pkt-kwin", "pkt-lib", "pkt-solo"], self.here("pkt-clip", "pkt-kwin", "pkt-lib", "pkt-solo"))
         self.no_desktop()
         sh("apt-get purge -y pkt-clip pkt-lib pkt-solo")
+        # 청한 이름이 팩에는 없고 deck-desktop-install 이 따로 까는 것이다. 이 설치는 apt 를 부르기도 전에 끊겼다
+        engine("install", bundle("t-cut", permissions=dict(apt=["pkt-solo"])), env=dict(POCKETOP_ENGINE_DIE_AT="recorded"))
+        self.desktop("pkt-kwin")
+        sh("apt-get install -y pkt-solo")
+        engine("recover", check=0)
+        self.assertEqual(["pkt-kwin", "pkt-lib", "pkt-solo"], self.here("pkt-kwin", "pkt-lib", "pkt-solo"))
+        self.no_desktop()
+        sh("apt-get purge -y pkt-lib pkt-solo")

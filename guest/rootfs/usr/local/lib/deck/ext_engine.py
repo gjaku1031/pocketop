@@ -1847,8 +1847,9 @@ class Engine:
                 self.note("package-left", name=n, why="maybe-user")
             new = [n for n in new if n not in hand or n in asked]
         # 끊기지 않았으면 그 사이에 깔 수 있는 것은 이 설치뿐이다. 끊긴 뒤에 데스크탑이 깔렸으면 청한 이름도 누가 깔았는지 모른다: 하나도 지우지 않는다
+        # new 만 보면 놓친다: 팩의 것은 manual 이라 위에서 이미 빠졌고, deck-desktop-install 이 따로 까는 것(pulseaudio)은 desktop() 에 없다
         theirs = desktop() if crashed else set()
-        if theirs & set(new):
+        if theirs & (set(now) - set(before)):
             theirs = set(new)
         # 사람이 전부터 쓰던 프로그램은 이 확장의 것 없이도 돌던 것이다. 끊긴 사이에 깐 것이 추천하는 것만 남긴다
         people = {n for n in hand if crashed and n not in before and n not in asked}
