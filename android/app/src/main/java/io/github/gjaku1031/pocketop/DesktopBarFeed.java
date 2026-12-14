@@ -37,6 +37,7 @@ import java.util.List;
  * 프로세스에 하나 ({@link #of}): Activity 가 다시 만들어져도 값·연결이 이어진다. Activity 를 모른다. 메인 스레드 전용.
  */
 final class DesktopBarFeed {
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (start 에 MonitorPresentation 이 getApplicationContext 를 넘긴다)
     private static DesktopBarFeed instance;
 
     /** 이 프로세스의 것 (처음 부를 때 만든다) */
