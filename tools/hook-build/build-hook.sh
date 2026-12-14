@@ -18,6 +18,7 @@
 #   시험은 test/long-sock-test.sh, test/gosys-sock-test.sh.
 #   deck/getcwd.c 는 현재 폴더를 게스트 경로로 답한다(pocketop#168). 시험은 test/getcwd-test.sh.
 #   deck/sysusers.c 는 systemd-sysusers 대신 게스트의 계정 만들기를 띄운다(pocketop#167). 시험은 test/sysusers-test.sh.
+#   deck/openat2.c 는 안드로이드가 막는 openat2 의 RESOLVE_BENEATH 를 걸어서 지킨다: 우분투의 tar(guest-tar, F-11). 시험은 test/openat2-test.sh.
 set -euo pipefail
 dd=${1:?DroidDeck repo}; out=${2:?output .so}
 here=$(cd "$(dirname "$0")" && pwd)

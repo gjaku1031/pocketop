@@ -1,0 +1,44 @@
+Deck: 상류에 없는 Pocketop 의 고침 (guest-tar, F-11). 안드로이드가 막는 openat2 의 RESOLVE_BENEATH 를 훅이 걸어서 지킨다 (폴더가 든 압축을 tar 가 못 풀던 것).
+코드와 까닭은 tools/hook-build/deck/openat2.c 에 있고 build-hook.sh 가 hook/deck/openat2.c 로 넣는다. 이 패치는 부르는 줄만 단다.
+시험은 test/openat2-test.sh. 커널이 openat2 를 알면 전처럼 커널이 한다.
+
+--- a/tools/nativeguest/hook/files.c
++++ b/tools/nativeguest/hook/files.c
+@@ -308,6 +308,8 @@
+     return orig_syscall ? orig_syscall(number, a1, a2, a3, a4, a5, a6) : syscall(number, a1, a2, a3, a4, a5, a6);
+ }
+ 
++#include "deck/openat2.c" // Deck: 커널이 모르는 openat2 의 RESOLVE_BENEATH 를 한 칸씩 걸어 지킨다 (guest-tar)
++
+ // Hook openat2 (used by GNU tar 1.35+/gnulib for RESOLVE_BENEATH traversal).
+ // Rewrites absolute paths like openat, then delegates; on ENOSYS (kernels
+ // without openat2, e.g. Android < 5.6) emulates with plain openat instead of
+@@ -320,12 +322,10 @@
+         return -1;
+     }
+     const char *given = pathname;
++    const int given_dirfd = dirfd;
+     DDNATV_AT_REMAP(dirfd, pathname);
+     // a remapped path is absolute, which RESOLVE_BENEATH and the like refuse: the caller walks it itself
+-    if (pathname != given && how && how->resolve != 0) {
+-        errno = ENOSYS;
+-        return -1;
+-    }
++    if (pathname != given && how && how->resolve != 0) return dop_openat2(given_dirfd, given, how, usize); // Deck
+     char exe_buf[PATH_MAX];
+     if (is_proc_self_exe(pathname)) {
+         if (g_real_exe[0] != '\0') {
+@@ -355,11 +355,8 @@
+ 
+     // RESOLVE_BENEATH, RESOLVE_NO_SYMLINKS and the other resolve flags restrict every component of
+     // the path, which a plain openat() cannot do (a symlink in the middle would still be followed).
+-    // Say so: callers such as gnulib's openat2 (GNU tar) then walk the path safely themselves.
+-    if (how->resolve != 0) {
+-        errno = ENOSYS;
+-        return -1;
+-    }
++    // Deck: 우분투의 tar 는 스스로 걷지 못한다 (deck/openat2.c). 지킬 수 없는 것은 거기서 ENOSYS 다
++    if (how->resolve != 0) return dop_openat2(given_dirfd, given, how, usize);
+ 
+     if (open_needs_mode(flags)) {
+         return openat(dirfd, target, flags, mode);

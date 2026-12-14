@@ -13,16 +13,29 @@
 #include <sys/prctl.h>
 #include <unistd.h>
 
+#ifdef NO_LINK
+#define SHIFT 1
+#else
+#define SHIFT 0
+#endif
+
 int main(int argc, char **argv) {
     struct sock_filter f[] = {
         BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)),
-        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 0, 4),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 0, 4 + SHIFT),
         BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
         BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 435, 2, 0),
-        BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, 424, 2, 0),
-        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 277, 1, 0),
+        BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, 424, 2 + SHIFT, 0),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 277, 1 + SHIFT, 0),
+#ifdef NO_LINK // 폰의 SELinux 는 앱이 하드 링크를 만들지 못하게 한다(EACCES). 그만큼 TRAP 이 한 칸 밀린다 (SHIFT)
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 37, 2, 0),
         BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
         BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRAP),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | 13),
+#else
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRAP),
+#endif
     };
     struct sock_fprog prog = { .len = sizeof(f) / sizeof(f[0]), .filter = f };
     if (argc < 2) return 2;
