@@ -82,11 +82,6 @@ Breeze Plasma theme (KDE libplasma) - LGPL-2.0-or-later, modified
   extensions/starter-mac/theme/. The license text is the LICENSE file in
   each folder; extensions/starter-mac/NOTICE lists the changes.
 
-Photos of the "wallpaper" extension - CC0 1.0 (public domain dedication)
-  By Thomas Griesbeck, Barbara Xia, Tim Marshall, W.carter, Leonhard Lenz,
-  liu qiaojun, Ales Krivec and milosz ebert, from Wikimedia Commons, resized.
-  Sources: extensions/wallpaper/pictures/SOURCES.md
-
 Java libraries packed in the app
   OkHttp, Okio, Kotlin standard library, AndroidX Annotation
                       Apache-2.0 (licenses/Apache-2.0.txt)

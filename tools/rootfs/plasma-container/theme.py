@@ -250,31 +250,30 @@ def wallpapers():
     on("sea")
     engine(True, "uninstall", "example.walls", "--purge")
     eq("입은 채 확장을 지워도 돌아온다", "200,120,40", becomes("200,120,40"))
-    extension_wallpaper(on, off, sea, night)
+    app_wallpaper(on, off, sea, night)
     js(PICK % (IMAGE, IMAGE, "Image", ""))
 
 
-def extension_wallpaper(on, off, sea, night):
-    """배경화면 확장의 설정에서 고른 사진 (규격 3.8 의 desktop, ADR-0060). 고른 것을 설정 폴더에 옮기는 것은 앱이 한다"""
-    engine(True, "install", "/repo/extensions/wallpaper")
+def app_wallpaper(on, off, sea, night):
+    """앱 설정의 배경 사진 (ADR-0060). 확장의 그림 설정(규격 3.8 의 desktop)과 같은 길이다. 고른 것을 설정 폴더에 옮기는 것은 앱이 한다"""
     engine(True, "install", "/tmp/walls")
-    folder, cat = CONFIG + "/pocketop/ext/wallpaper/images/picture/", "200,120,40"
+    folder, cat = CONFIG + "/pocketop/ext/_app/images/picture/", "200,120,40"
     os.makedirs(folder)
     colors = {}
-    for n in ("fog", "peaks"):
-        shutil.copy("/repo/extensions/wallpaper/pictures/%s.jpg" % n, folder + "pictures+%s.jpg" % n)
-        colors[n] = spot(folder + "pictures+%s.jpg" % n)
-    pick = lambda n, *more, up=True: engine(up, "wallpaper", "wallpaper", folder + "pictures+%s.jpg" % n, *more)["notes"]
+    for n, color in (("fog", "rgb(90,110,100)"), ("peaks", "rgb(150,60,90)")):
+        subprocess.run(["convert", "-size", "1280x800", "xc:" + color, folder + "photo-%s.jpg" % n], check=True)
+        colors[n] = spot(folder + "photo-%s.jpg" % n)
+    pick = lambda n, *more, up=True: engine(up, "wallpaper", "_app", folder + "photo-%s.jpg" % n, *more)["notes"]
 
-    eq("확장의 사진을 건다", ([], colors["fog"]), (pick("fog", "--latest"), becomes(colors["fog"])))
-    eq("다음 사진으로 넘긴다", ([], colors["peaks"]), (pick("peaks"), becomes(colors["peaks"])))
+    eq("고른 사진을 건다", ([], colors["fog"]), (pick("fog", "--latest"), becomes(colors["fog"])))
+    eq("걸린 자리에서 다른 사진으로 바꾼다", ([], colors["peaks"]), (pick("peaks"), becomes(colors["peaks"])))
     eq("그 위에 색 테마를 입힌다", night, (on("night"), becomes(night))[1])
     pick("fog")
     time.sleep(3)
-    eq("테마 밑에서 넘기면 보이는 것은 그대로", night, background(night))
-    eq("테마를 해제하면 넘긴 사진", colors["fog"], (off(), becomes(colors["fog"]))[1])
+    eq("테마 밑에서 바꾸면 보이는 것은 그대로", night, background(night))
+    eq("테마를 해제하면 바꾼 사진", colors["fog"], (off(), becomes(colors["fog"]))[1])
     on("sea")
-    engine(True, "wallpaper", "wallpaper")
+    engine(True, "wallpaper", "_app")
     eq("밑에 깔린 사진을 거두면 테마는 그대로", sea, becomes(sea))
     eq("테마까지 해제하면 처음", cat, (off(), becomes(cat))[1])
     pick("fog", "--latest")
@@ -283,8 +282,8 @@ def extension_wallpaper(on, off, sea, night):
     plasmashell(True)
     eq("켜면 바꾼 사진", colors["peaks"], becomes(colors["peaks"]))
     subprocess.run(["import", "-window", "root", "/out/wallpaper.png"], stderr=subprocess.DEVNULL)
-    engine(True, "uninstall", "wallpaper", "--purge")
-    eq("확장을 지우면 바로 처음", cat, becomes(cat))
+    engine(True, "wallpaper", "_app")
+    eq("거두면 바로 처음", cat, becomes(cat))
     engine(True, "uninstall", "example.walls", "--purge")
 
 
