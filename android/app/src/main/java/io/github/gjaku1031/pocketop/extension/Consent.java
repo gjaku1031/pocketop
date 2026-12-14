@@ -129,7 +129,7 @@ final class Consent {
             groups.add(head(i));
             groups.addAll(groups(i));
         }
-        String about = String.join("\n", Stream.concat(Stream.of(Texts.get(R.string.ext_back_body)), left.stream()).toList()), warning = all.stream().map(Item::warning).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        String about = String.join("\n", Stream.concat(Stream.of(Texts.get(R.string.ext_back_body)), left.stream()).collect(Collectors.toList())), warning = all.stream().map(Item::warning).filter(java.util.Objects::nonNull).findFirst().orElse(null);
         return DeckRequest.approve(Texts.get(R.string.ext_back_title, all.size()), warning == null ? about : about + "\n" + warning,
                 new DeckRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups));
     }
