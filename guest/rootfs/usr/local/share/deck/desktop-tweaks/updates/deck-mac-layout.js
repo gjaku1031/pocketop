@@ -20,7 +20,7 @@ panels().forEach(function (panel) {
 // 빈 홈에서는 팩의 droiddeck-text-editor.js 가 먼저 돌 수 있다 (Plasma 는 갱신 스크립트를 이름 차례로 돌리지 않는다).
 // 그때 작업 표시줄에는 Kate 하나만 적혀 있다 (Plasma 기본 고정 아이콘은 설정에 적히지 않은 기본값이라 readConfig 가 "" 를 준다).
 // Kate 말고 남은 것이 없으면 사용자가 고른 것이 없는 것으로 보고 Deck 기본 넷을 쓴다.
-// 터미널은 ghostty 새 창이 아니라 바탕 터미널을 보이는 deck-toggle terminal 항목 (#422, deck-desktop 이 쓴다)
+// 터미널은 ghostty 새 창이 아니라 떠 있는 것을 앞으로 가져오는 deck-toggle terminal 항목 (#422, deck-desktop 이 쓴다)
 var KATE = "applications:org.kde.kate.desktop";
 if (launchers.filter(function (x) { return x !== KATE; }).length === 0) {
     launchers = ["applications:google-chrome.desktop", "applications:org.kde.dolphin.desktop",

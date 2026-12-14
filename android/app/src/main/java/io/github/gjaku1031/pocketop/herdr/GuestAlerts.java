@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  * 게스트 {@code deck-herdr} 가 herdr TUI 를 pty 거르개(원본 guest/assets/linux/deck-herdr-pty)로 감싸, herdr 가 바깥 터미널에 낸
  * 알림(OSC 9·99)을 빼내 여기로 한 줄씩 보낸다: "&lt;머신&gt;\t&lt;제목&gt;\t&lt;본문&gt;" (OSC 9 는 제목이 비어 있다).
  * 머신은 그 herdr 가 붙은 머신이고 로컬 세션이면 비어 있다: 세션이 그 머신에서 패인을 찾는다 (#412 리뷰: 마지막으로 붙은 머신이 아닐 수 있다).
- * 바깥이 폰 터미널·바탕 터미널 어느 것이든 같은 길이다 (ADR-0031 결정 6).
+ * 바깥이 폰 터미널·데스크탑 터미널 어느 것이든 같은 길이다 (ADR-0031 결정 6).
  * abstract 소켓은 폰의 다른 앱도 붙을 수 있어 Deck 과 같은 uid(= 게스트 프로세스)만 받는다 ({@code @pocketop-open} 과 같은 방식).
  * 거꾸로 다른 앱이 이름을 먼저 열 수도 있다: 거르개는 상대 uid 를 보고 보내지 않고, 여기서는 열기를 다시 해 본다 (#412 리뷰).
  * 열기·받기가 실패하면 소켓을 닫고 {@link #retryAfter} 뒤 다시 연다 (그동안 알림은 거르개가 게스트 ~/.cache/deck/herdr-alerts.log 에).

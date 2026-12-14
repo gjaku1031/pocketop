@@ -1,6 +1,7 @@
 #!/bin/bash
 # 기본 데스크탑 시험 (#25, 결정 60·93): 우분투·폰 없이, 몇 초. 새로 깔면 KDE 기본이고, 손질을 쓰던 데스크탑은 그대로인지.
 #  1. deck-desktop 을 가짜 KDE 명령으로 끝까지 돌린다: 새 홈, 예전 홈, 예전에 깐 데스크탑, 다시 켠 새 홈
+#     앱 0.5.0 까지의 바탕 터미널이 남긴 것을 치우고 사람의 설정은 두는지 (#188)
 #  2. deck-desktop-install 의 같은 판정, Firefox 설치가 실패해도 설치가 이어지는지 (규칙 글)
 #  3. deck-firefox-install: 저장소·키·우분투의 snap 껍데기 막기, 실패하면 1
 #  4. deck-browser: 앱이 데스크탑 밖에서 불러도 세션 환경으로 열고, BROWSER 로 되돌아오지 않는다. 주소 없이 부르면 기본 브라우저를 띄우고
@@ -50,7 +51,7 @@ eq "새 홈: 손질을 하나도 쓰지 않는다" 0 "$(tweaked)"
 eq "새 홈: Plasma 갱신 스크립트는 KDE 것만" "0 yes" "$(deck_updates) $([ -e "$UPD/kde.js" ] && echo yes)"
 eq "새 홈: 기본 브라우저를 건드리지 않는다" 0 "$(grep -c '^xdg-settings' "$t/calls")"
 has "새 홈: 한글 입력기는 남는다" "InputMethod" "$(cat "$t/calls")"
-eq "새 홈: 지킴이가 뜬다 (클립보드 다리는 지킴이가 띄우고, 바탕 터미널은 없다)" "deck-plasmashell-keeper.desktop" "$(cd "$t/home/.config/autostart" && echo deck-*.desktop)"
+eq "새 홈: 지킴이가 뜬다 (클립보드 다리는 지킴이가 띄운다)" "deck-plasmashell-keeper.desktop" "$(cd "$t/home/.config/autostart" && echo deck-*.desktop)"
 printf 'pack=x\nlook=ubuntu\n' > "$G/var/lib/deck/desktop-installed"
 start "새 홈 두 번째"
 eq "새로 깐 표시가 있으면 다음에도 기본 그대로" 0 "$(tweaked)"
@@ -65,6 +66,81 @@ eq "예전 홈: 켜 둔 표시를 남긴다" yes "$([ -e "$t/home/.config/deck/d
 fresh; printf 'pack=x\nkde=x\n' > "$G/var/lib/deck/desktop-installed"
 start "예전에 깐 데스크탑"
 eq "예전에 깔고 아직 켜지 않은 데스크탑(Konsole 이 없다)도 손질 그대로" yes "$([ "$(tweaked)" -gt 10 ] && echo yes)"
+
+# 바탕 터미널 치우기 (#188): 앱 0.5.0 까지가 남긴 것만 걷고 사람의 것은 둔다. 여기서만 kwriteconfig6 이 파일을 정말 고친다
+old_term() { # old_term <rules 의 앞부분>: 0.5.0 을 쓰던 우분투
+  local k=$t/home/.config; mkdir -p "$k/autostart" "$k/deck" "$G/usr/local/lib/deck" "$G/usr/share/kwin/scripts/deck-desktop-term/contents/code"
+  printf '[Desktop Entry]\nExec=/usr/local/lib/deck/deck-desktop-term\n' > "$k/autostart/deck-desktop-term.desktop"
+  printf '[Desktop Entry]\nExec=mine\n' > "$k/autostart/mine.desktop"
+  printf '#!/bin/bash\n# 지킴이\n' > "$G/usr/local/lib/deck/deck-desktop-term"; chmod +x "$G/usr/local/lib/deck/deck-desktop-term"
+  : > "$G/usr/share/kwin/scripts/deck-desktop-term/contents/code/main.js"
+  printf '[Plugins]\ndeck-desktop-termEnabled=true\nmineEnabled=true\n' > "$k/kwinrc"
+  printf '[kwin]\nDeckDesktopTerm=none,none,Pocketop: 바탕 터미널 보이기·되돌리기\nDeckDesktopTermFront=none,none,Pocketop: 바탕 터미널 보이기\nOverview=Meta+W,Meta+W,x\n' > "$k/kglobalshortcutsrc"
+  if [ -n "$1" ]; then
+    printf '[1]\nDescription=내 규칙\nabove=true\naboverule=2\nwmclass=a.other\n\n[General]\ncount=3\nrules=1,deck-desktop-term,9bd6\n\n[deck-desktop-term]\nDescription=Pocketop 바탕 터미널 (#422)\nwmclass=deck.desktop-term\n\n[9bd6]\nDescription=둘째\nwmclass=b.other\n' > "$k/kwinrulesrc"
+  else printf '[General]\ncount=1\nrules=deck-desktop-term\n\n[deck-desktop-term]\nwmclass=deck.desktop-term\n' > "$k/kwinrulesrc"; fi
+}
+cat > "$G/bin/kconf" <<'PY'
+import os, sys
+mode, a = sys.argv[1], sys.argv[2:]
+name, groups, key, rest = None, [], None, []
+while a:
+    o = a.pop(0)
+    if o == "--file": name = a.pop(0)
+    elif o == "--group": groups.append(a.pop(0))
+    elif o == "--key": key = a.pop(0)
+    else: rest.append(o)
+path, head = os.path.expanduser("~/.config/") + name, "[" + "][".join(groups) + "]"
+text = open(path, encoding="utf-8").read().split("\n") if os.path.exists(path) else []
+at = text.index(head) if head in text else None
+end = next((i for i in range(at + 1, len(text)) if text[i].startswith("[")), len(text)) if at is not None else None
+hit = next((i for i in range(at + 1, end) if text[i].startswith(key + "=")), None) if at is not None else None
+if mode == "read":
+    if hit is not None: print(text[hit][len(key) + 1:])
+    sys.exit()
+if rest == ["--delete"]:
+    if hit is None: sys.exit()
+    del text[hit]
+else:
+    if at is None: at = len(text); text.append(head)
+    if hit is None: text.insert(at + 1, key + "=" + rest[0])
+    else: text[hit] = key + "=" + rest[0]
+open(path, "w", encoding="utf-8").write("\n".join(text))
+PY
+real_kconf() { # real_kconf on|off
+  local c; for c in write read; do
+    { printf '#!/bin/bash\necho "k%sconfig6 $*" >> "%s/calls"\n' "$c" "$t"; if [ "$1" = on ]; then printf 'exec python3 "%s/bin/kconf" %s "$@"\n' "$G" "$c"; fi; } > "$G/bin/k${c}config6"
+  done; }
+conf() { cat "$t/home/.config/$1" 2> /dev/null; }
+term_left() { # 남은 것의 이름. 하나도 없으면 빈 줄
+  (cd "$t/home/.config" && ls autostart/deck-desktop-term.desktop deck/desktop-term-off; cd "$G" && ls -d usr/share/kwin/scripts/deck-desktop-term; grep -rlE 'deck-desktop-term|deck\.desktop-term|바탕 터미널' "$t/home/.config") 2> /dev/null | paste -sd' '; }
+legacy_home() { mkdir -p "$t/home/.config/deck"; : > "$t/home/.config/deck/desktop-tweaks"; }
+entry=$t/home/.local/share/applications/deck-toggle-terminal.desktop
+real_kconf on
+for old in "손질" "손질, 끄는 표시" "새 모양"; do
+  fresh; old_term 1
+  case $old in 손질*) legacy_home ;; *) printf 'pack=x\nlook=ubuntu\n' > "$G/var/lib/deck/desktop-installed" ;; esac
+  case $old in *표시) : > "$t/home/.config/deck/desktop-term-off" ;; esac
+  start "0.5.0 을 쓰던 우분투 ($old)"
+  eq "$old: 바탕 터미널이 남긴 것을 모두 치운다" "" "$(term_left)"
+  eq "$old: 사람의 KWin 규칙은 차례까지 그대로다" "1,9bd6 2 above=true 둘째" "$(conf kwinrulesrc | sed -n 's/^rules=//p') $(conf kwinrulesrc | sed -n 's/^count=//p') $(conf kwinrulesrc | grep ^above=) $(conf kwinrulesrc | sed -n '/^\[9bd6\]$/,$s/^Description=//p')"
+  eq "$old: 사람의 자동 시작, KWin 스크립트, 단축키를 두고 간다" "yes 1 1" "$([ -e "$t/home/.config/autostart/mine.desktop" ] && echo yes) $(conf kwinrc | grep -c '^mineEnabled=true$') $(conf kglobalshortcutsrc | grep -c '^Overview=Meta+W')"
+  case $old in
+    손질*) eq "$old: 독과 Alt+T 는 보통 창을 여는 deck-toggle terminal" "Exec=/usr/local/bin/deck-toggle terminal StartupWMClass=pocketop.ghostty Alt+T" \
+        "$(grep -E '^(Exec|Startup)' "$entry" | sed "s#$G##" | paste -sd' ') $(conf kglobalshortcutsrc | sed -n '/deck-toggle-terminal/,$s/^_launch=//p' | head -1)" ;;
+    *) eq "$old: 지킴이 파일이 없다" "" "$(find "$G/usr/local/lib/deck" -name "*term*")" ;;
+  esac
+  before=$(cat "$t/home/.config/kwinrulesrc" "$t/home/.config/kwinrc" | sort); start "$old, 다시"
+  eq "$old: 다시 켜도 그대로다" "$before" "$(cat "$t/home/.config/kwinrulesrc" "$t/home/.config/kwinrc" | sort)"
+done
+fresh; old_term ''; legacy_home; start "우리 규칙뿐이던 우분투"
+eq "우리 규칙뿐이면 목록도 개수도 남기지 않는다" "" "$(conf kwinrulesrc | grep -E '=|deck')"
+fresh; old_term 1; legacy_home; mkdir "$t/dot"; mv "$t/home/.config/kwinrulesrc" "$t/dot/"; ln -s "$t/dot/kwinrulesrc" "$t/home/.config/kwinrulesrc"; start "설정이 링크인 홈"
+eq "설정 파일이 링크면 링크로 남는다" "yes 0" "$([ -L "$t/home/.config/kwinrulesrc" ] && echo yes) $(grep -c deck "$t/dot/kwinrulesrc")"
+# 마켓의 터미널 확장(1.2.0 까지)은 이 파일로 손질을 쓰는 데스크탑을 알아보고 deck-toggle 에 맡긴다. 없으면 창이 둘이 된다
+eq "터미널 확장이 손질을 알아보는 파일은 보통 창을 여는 것뿐이다" "#!/bin/sh exec /usr/local/bin/deck-toggle terminal yes" "$(paste -sd' ' "$G/usr/local/lib/deck/deck-desktop-term" 2> /dev/null | sed "s#$G##") $([ -x "$G/usr/local/lib/deck/deck-desktop-term" ] && echo yes)"
+eq "터미널 확장이 보는 자리가 그것이다" 1 "$(grep -c '^legacy() .*deck-toggle-terminal.desktop.*-x /usr/local/lib/deck/deck-desktop-term ' "$root/extensions/desktop-terminal/bin/desktop-terminal")"
+real_kconf off
 
 # Chrome: 깔았을 때만 실행 항목을 바꾸고, 없으면 정책 파일을 치운다
 fresh; mkdir -p "$G/etc/opt/chrome/policies/managed"; : > "$G/etc/opt/chrome/policies/managed/deck-memory.json"

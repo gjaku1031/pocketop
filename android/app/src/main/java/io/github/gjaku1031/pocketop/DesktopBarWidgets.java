@@ -9,7 +9,6 @@ import io.github.gjaku1031.pocketop.extension.Declared;
 import io.github.gjaku1031.pocketop.extension.DeclaredWidgets;
 import io.github.gjaku1031.pocketop.extension.ExtensionPress;
 import io.github.gjaku1031.pocketop.guest.DesktopBarWidget;
-import io.github.gjaku1031.pocketop.guest.DesktopTerminal;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -39,7 +38,7 @@ import java.util.stream.Collectors;
  * 데스크탑에 보이는 위젯 (규격 3.6): 확장이 막대에 낸 칩({@code desktop-bar-*}, #144)과 바탕 위의 카드({@code desktop}, #160). 보이는 동안만 값을 읽는다.
  * 파일에 쓰는 것은 {@link DesktopBarFeed}.
  * 막대가 보인다 = 모니터 화면이 있고, 데스크탑이 앞이고, 우리 막대 위젯이 배치에 있다. 바탕은 거기에 더해 창이 다 가리지 않았다: 창은 게스트의 위젯이 보고
- * 알리고({@link #deskSeen}), 바탕에 깔린 터미널은 여기서 본다 ({@link DesktopTerminal}). 막대와 바탕은 따로 쉬므로 엔진도 따로다. 차례와 켬·끔은 폰 덱의 위젯과 같은 배치({@link DeckSettings#WIDGETS})다.
+ * 알리고({@link #deskSeen}). 막대와 바탕은 따로 쉬므로 엔진도 따로다. 차례와 켬·끔은 폰 덱의 위젯과 같은 배치({@link DeckSettings#WIDGETS})다.
  * 앱의 칩(연결·머신·사용량·카메라·마이크·시계, {@link BuiltinWidgets#BAR})도 같은 배치에서 켜고 끄고 옮긴다 (#159): 여기서는 차례만 낸다 ({@link #order}).
  * 앱에 든 원천은 폰 덱과 함께 쓴다 ({@link WidgetSources}). 메인 스레드 전용
  */
@@ -70,8 +69,8 @@ final class DesktopBarWidgets {
     private Declared extensions;
     private DesktopBarWidget.Where placed = new DesktopBarWidget.Where(false, false);
     private boolean queued;
-    /** 바탕이 창에 다 가려지지 않았다 (게스트의 위젯이 알린다), 바탕에 깔린 터미널이 있다 */
-    private boolean seen = true, terminal;
+    /** 바탕이 창에 다 가려지지 않았다 (게스트의 위젯이 알린다) */
+    private boolean seen = true;
     /** 바탕의 값을 마지막으로 쓴 때, 그 다음 쓰기를 기다린다 */
     private long deskAt;
     private boolean deskWaits;
@@ -138,18 +137,16 @@ final class DesktopBarWidgets {
         look();
     }
 
-    /** 어디에 놓였고 바탕이 터미널에 가렸는지. 데스크탑이 앞이고 볼 것이 있는 동안만 본다 */
+    /** 어디에 놓였는지. 데스크탑이 앞이고 볼 것이 있는 동안만 본다 */
     private void look() {
         h.removeCallbacks(look);
         sync();
         if (!front()) return;
         IO.execute(() -> {
             DesktopBarWidget.Where p = DesktopBarWidget.where();
-            boolean t = p.desk() && DesktopTerminal.running();
             h.post(() -> {
                 boolean appeared = p.desk() != placed.desk();
                 placed = p;
-                terminal = t;
                 sync();
                 if (appeared) changed();
             });
@@ -173,7 +170,7 @@ final class DesktopBarWidgets {
     /** 보이면 읽고 아니면 멈춘다 */
     private void sync() {
         if (front() && placed.bar()) engine.start(); else engine.stop();
-        boolean on = front() && placed.desk() && seen && !terminal;
+        boolean on = front() && placed.desk() && seen;
         if (on && !deskOn) drawn.clear();
         deskOn = on;
         if (on) desk.start(); else desk.stop();
@@ -208,7 +205,7 @@ final class DesktopBarWidgets {
     /** 디버그: 바탕의 위젯이 도는지와 쉬는 까닭 */
     @NotShown("디버그 인텐트의 답")
     String deskState() {
-        return !placed.desk() ? "놓이지 않음" : !front() ? "쉼 (데스크탑이 뒤)" : terminal ? "쉼 (바탕 터미널이 덮음)" : !seen ? "쉼 (창이 덮음)" : "켬";
+        return !placed.desk() ? "놓이지 않음" : !front() ? "쉼 (데스크탑이 뒤)" : !seen ? "쉼 (창이 덮음)" : "켬";
     }
 
     /** 한 번에 여럿이 바뀌어도 막대는 한 번만 다시 쓴다 */

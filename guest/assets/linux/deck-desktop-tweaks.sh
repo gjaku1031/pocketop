@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Deck 우분투 데스크탑의 손질 (#25): 맥 배치·상단바·패널 테마·ghostty·바탕 터미널·앱 토글 단축키. 원본: 저장소 guest/assets/linux/deck-desktop-tweaks.sh
+# Deck 우분투 데스크탑의 손질 (#25): 맥 배치·상단바·패널 테마·ghostty·앱 토글 단축키. 원본: 저장소 guest/assets/linux/deck-desktop-tweaks.sh
 # 기본 데스크탑에는 없다 (결정 60). 예전 데스크탑을 쓰던 홈에서만 deck-desktop 이 읽어 들인다 (tweaks_wanted). ④ 에서 확장으로 옮길 묶음이다.
 # deck-desktop 이 KWin·plasmashell 을 띄우기 전에 `.` 으로 읽는다: A(사용자 실행 항목 폴더)는 거기서 온다
 A=${A:-$HOME/.local/share/applications}
@@ -42,20 +42,16 @@ for t in browser:Alt+1 terminal:Alt+T files:Alt+F 'settings:Alt+,' dock:Meta+Alt
   printf '[Desktop Entry]\nType=Application\nName=Pocketop 토글: %s\nExec=/usr/local/bin/deck-toggle %s\nNoDisplay=true\n' "$n" "$n" > "$A/deck-toggle-$n.desktop"
   kwriteconfig6 --file kglobalshortcutsrc --group services --group "deck-toggle-$n.desktop" --key _launch "${t#*:}"
 done
-# 바탕 터미널 (#422, 사용자 12-07: ghostty 는 바탕의 창 하나, 탭·분할만): 지킴이 /usr/local/lib/deck/deck-desktop-term 이 띄우고 다시 띄운다.
-# 창 모양은 KWin 창 규칙(KWin 이 뜨기 전에 쓴다), 보이기·되돌리기는 KWin 에 늘 떠 있는 스크립트 deck-desktop-term (guest/rootfs/usr/share/kwin/scripts).
-# 바탕에 깔지 않고 보통 창으로 쓰려면 ~/.config/deck/desktop-term-off 를 만든다 (pocketop #151): 떠 있는 것을 닫은 뒤부터 deck-toggle 이 연다
-DT=/usr/local/lib/deck/deck-desktop-term
-if [ -x $DT ] && command -v ghostty >/dev/null; then
-  $DT rules
-  kwriteconfig6 --file kwinrc --group Plugins --key deck-desktop-termEnabled true
-  mkdir -p ~/.config/autostart
-  printf '[Desktop Entry]\nType=Application\nName=Pocketop 바탕 터미널\nExec=%s\nNoDisplay=true\n' $DT > ~/.config/autostart/deck-desktop-term.desktop
-  # 독의 터미널 아이콘: ghostty 를 새로 띄우지 않고(새 창이 생긴다) 바탕 터미널을 보인다 = Alt+T 와 같은 deck-toggle terminal.
-  # StartupWMClass 는 보통 창의 이름이다 (deck-toggle 의 TERM_CLASS): 창이 독의 이 아이콘에 붙는다.
-  # 위 항목을 이름·아이콘이 있는 것으로 다시 쓰고, 독(작업 표시줄)에 고정된 ghostty 를 이 항목으로 바꾼다
+# 터미널은 보통 창이다 (#188): 독의 아이콘과 Alt+T 가 같은 deck-toggle terminal 을 부른다.
+# StartupWMClass 는 그 창의 이름이다 (deck-toggle 의 TERM_CLASS): 창이 독의 이 아이콘에 붙는다.
+# 위 항목을 이름·아이콘이 있는 것으로 다시 쓰고, 독(작업 표시줄)에 고정된 ghostty 를 이 항목으로 바꾼다
+if command -v ghostty >/dev/null; then
   printf '[Desktop Entry]\nType=Application\nName=터미널\nIcon=com.mitchellh.ghostty\nExec=/usr/local/bin/deck-toggle terminal\nStartupWMClass=pocketop.ghostty\nNoDisplay=true\n' > "$A/deck-toggle-terminal.desktop"
   sed -i "s#applications:$GT#applications:deck-toggle-terminal.desktop#g" ~/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null
+  # 마켓의 터미널 확장(1.2.0 까지)은 이 파일이 있어야 손질을 쓰는 데스크탑인 줄 알고 deck-toggle 에 맡긴다: 없으면 창이 따로 둘이 되고 확장의 것은 내려가지 않는다
+  mkdir -p /usr/local/lib/deck
+  printf '#!/bin/sh\nexec /usr/local/bin/deck-toggle terminal\n' > /usr/local/lib/deck/deck-desktop-term
+  chmod 755 /usr/local/lib/deck/deck-desktop-term
 fi
 # 맥 배치(#418): 위 메뉴 막대·왼쪽 독은 Plasma 갱신 스크립트 deck-mac-layout.js 가 사용자마다 한 번 만든다 (guest/rootfs, APK 가 맞춤).
 # 막대 바탕은 모니터 상단 바 색 (#421): Plasma 테마 deck (guest/rootfs/usr/share/plasma/desktoptheme/deck) — 위 막대 바탕만 바꾸고

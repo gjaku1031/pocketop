@@ -8,7 +8,7 @@
  * <li>{@link io.github.gjaku1031.pocketop.connect.MachineDirectory}: 연결 목록 창(보기만) 값을 뒤에서 미리 (45초, 창이 열리면 5초).</li>
  * <li>{@link io.github.gjaku1031.pocketop.connect.MachineProbe}·{@link io.github.gjaku1031.pocketop.connect.MachineStats}: 머신의 /proc 를 읽는 스크립트를 돌리고 그 출력을 값으로 (#372).</li>
  * <li>{@link io.github.gjaku1031.pocketop.connect.MachineWatch}·{@link io.github.gjaku1031.pocketop.connect.HerdrTarget}:
- *     위 막대 머신 칩 — herdr 로 마지막으로 붙은 머신(폰 터미널·바탕 터미널, #412)을 10초(창이 열리면 2초)마다 (#372).</li>
+ *     위 막대 머신 칩 — herdr 로 마지막으로 붙은 머신(폰 터미널·데스크탑 터미널, #412)을 10초(창이 열리면 2초)마다 (#372).</li>
  * <li>{@link io.github.gjaku1031.pocketop.connect.MachineLines}: 연결 창의 머신 정보 줄 (#372).</li>
  * <li>{@link io.github.gjaku1031.pocketop.connect.HerdrAlert}·{@link io.github.gjaku1031.pocketop.connect.AgentList}: herdr 에이전트 알림이 어느 패인 것인지 머신의 herdr agent list 에서 찾는다 (#388).</li>
  * <li>{@link io.github.gjaku1031.pocketop.connect.AlertMute}: 머신에서 폰 알림을 끈 패인 이름들 (순수, JVM 시험).

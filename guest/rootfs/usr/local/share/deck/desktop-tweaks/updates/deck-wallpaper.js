@@ -1,4 +1,4 @@
-// Deck: 바탕화면을 바탕 터미널(ghostty) 배경과 같은 단색으로 (#489). 바탕 터미널이 꺼져도 뒤에 그림(KubuntuBlack)이 비치지 않게.
+// Deck: 바탕화면을 터미널(ghostty) 배경과 같은 단색으로 (#489).
 // - 색 = Deck ghostty 기본값 /usr/local/share/deck/ghostty.conf 의 `background` (ghostty 기본 배경을 그대로 적은 값).
 //   갱신 스크립트는 파일을 읽지 못해 여기 다시 적는다: 둘이 같은지는 tools/rootfs/mac-desktop-test.sh 가 본다.
 // - 바탕화면이 기본(그림 플러그인 org.kde.image 에 그림이 비었거나 KubuntuBlack)인 것만 바꾼다. 사용자가 고른 다른 그림·플러그인은 그대로.

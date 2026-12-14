@@ -15,7 +15,7 @@ import java.util.function.Function;
  * 머신마다 높이가 같은 두 줄: 1줄 상태 점 · 이름 · 지연, 2줄 주소 · Tailscale · OS · CPU · RAM 열 ({@link MachineLines}). 모르는 값은 같은 자리에 —.
  * 지금 붙어 있는 머신이 맨 위(강조, '붙어 있음'), 닿지 않는 머신은 맨 아래(흐리게). 창 아래 작은 꼬리 줄은 마지막 확인 시각.
  * <p>
- * 고르지 않는다: 줄을 눌러도 붙지 않는다 (머신은 바탕 터미널에서 이름을 쳐서 붙는다, #422). 그래서 누를 줄의 자리(rows·host)를 넘기지 않는다.
+ * 고르지 않는다: 줄을 눌러도 붙지 않는다 (머신은 데스크탑 터미널에서 이름을 쳐서 붙는다, #422). 그래서 누를 줄의 자리(rows·host)를 넘기지 않는다.
  * 그리기는 {@link #render} 하나 (옛 모니터 터미널 연결 창 #372 와 같은 자리·크기). 안드로이드 API 를 쓰지 않는다 (DesktopBarTest).
  */
 public final class ConnectDetail {

@@ -38,8 +38,10 @@ guest/assets/linux/deck-kwin.sh	[deck] KWin 이 끝나 데스크탑을 끝냄
 guest/assets/linux/deck-kwin.sh	[deck] KWin 이 GPU 를 얻지 못해 데스크탑을 다시 띄움
 guest/assets/linux/deck-kwin.sh	[deck] KWin 이 이번에도 GPU 를 얻지 못함: 그대로 둠
 guest/assets/linux/deck-kwin.sh	[deck] 앞 데스크탑의 KWin 이 GPU 를 얻지 못해 다시 띄운 것
-# --- 기본에서 빠져 확장으로 나갈 것 (#25: 맥 배치·상단바·패널 테마·ghostty 와 바탕 터미널·앱 토글). 확장으로 옮길 때 두 언어로
-guest/assets/linux/deck-desktop-tweaks.sh	[Desktop Entry]\nType=Application\nName=Pocketop 바탕 터미널\nExec=%s\nNoDisplay=true\n
+# 앱 0.5.0 까지가 KDE 설정에 적은 단축키의 설명을 찾아 지운다 (#188). 보이는 글이 아니다
+guest/assets/linux/deck-desktop.sh	/^DeckDesktopTerm\(Front\)\{0,1\}=.*바탕 터미널/d
+guest/assets/linux/deck-desktop.sh	^DeckDesktopTerm.*바탕 터미널
+# --- 기본에서 빠져 확장으로 나갈 것 (#25: 맥 배치·상단바·패널 테마·ghostty·앱 토글). 확장으로 옮길 때 두 언어로
 guest/assets/linux/deck-desktop-tweaks.sh	[Desktop Entry]\nType=Application\nName=Pocketop 토글: %s\nExec=/usr/local/bin/deck-toggle %s\nNoDisplay=true\n
 guest/assets/linux/deck-desktop-tweaks.sh	[Desktop Entry]\nType=Application\nName=터미널\nIcon=com.mitchellh.ghostty\nExec=/usr/local/bin/deck-toggle terminal\nStartupWMClass=pocketop.ghostty\nNoDisplay=true\n
 guest/assets/linux/deck-desktop-tweaks.sh	\n# Pocketop 기본값 (#412): 알림은 폰으로만, ⌘C·⌘V. 이 줄이 읽는 값이 이 파일의 같은 키를 이깁니다: 빼거나 바꾸려면 이 줄을 지우세요\nconfig-file = ?%s\n
@@ -50,17 +52,6 @@ guest/assets/linux/deck-toggle.sh	// front: 보통 창(탭바·주소줄)을 화
 guest/assets/linux/deck-toggle.sh	deck-toggle: $1 창이 뜨지 않음
 guest/rootfs/usr/local/lib/deck/deck-bar-say	deck-bar-say: Pocketop 에 닿지 못함 (
 guest/rootfs/usr/local/lib/deck/deck-bar-say	deck-bar-say: Pocketop 에 닿지 못함 (
-guest/rootfs/usr/local/lib/deck/deck-desktop-term	${WINDOW_S}초 안에 ${LIMIT}번 끝나 다시 띄우지 않음 (Alt+T 나 독의 터미널 아이콘으로 다시 깨운다)
-guest/rootfs/usr/local/lib/deck/deck-desktop-term	Pocketop 바탕 터미널 (#422)
-guest/rootfs/usr/local/lib/deck/deck-desktop-term	[deck] 바탕 터미널: $*
-guest/rootfs/usr/local/lib/deck/deck-desktop-term	끔 ($OFF 이 있음)
-guest/rootfs/usr/local/lib/deck/deck-desktop-term	끔 파일이 생겨 다시 띄우지 않음
-guest/rootfs/usr/local/lib/deck/deck-desktop-term	끝남 (종료 코드 $?)
-guest/rootfs/usr/local/lib/deck/deck-desktop-term	이미 떠 있음 (pid $old): 끝나기를 기다림
-guest/rootfs/usr/share/kwin/scripts/deck-desktop-term/contents/code/main.js	Pocketop: 바탕 터미널 보이기
-guest/rootfs/usr/share/kwin/scripts/deck-desktop-term/contents/code/main.js	Pocketop: 바탕 터미널 보이기·되돌리기
-guest/rootfs/usr/share/kwin/scripts/deck-desktop-term/metadata.json	Pocketop 바탕 터미널
-guest/rootfs/usr/share/kwin/scripts/deck-desktop-term/metadata.json	Pocketop 바탕 터미널: 다른 창을 내리고 바탕 터미널을 보이고, 한 번 더 누르면 내린 창을 되돌린다
 guest/rootfs/usr/share/plasma/desktoptheme/deck/metadata.json	Pocketop: 위 막대(north) 바탕만 모니터 상단 바 색 (CRUST, 아래 1px MANTLE). 독·팝업은 기본 테마(Breeze) 모양에 Breeze Dark 색
 guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/DeckOps.qml	방금
 guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/DeckOps.qml	분 전

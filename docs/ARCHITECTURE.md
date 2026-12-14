@@ -189,7 +189,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 **데스크탑** (`deck-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이나 클립보드 다리가 죽으면 `deck-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `deck-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). KWin 이 GPU 를 못 얻었을 때도 한 번 그렇게 한다 ([F-154](FINDINGS.md#f-154)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Firefox, Konsole 이다 (결정 60·93).
 
-**손질** (`deck-desktop-tweaks.sh`): 맥 배치, 상단바, 패널 테마, ghostty 와 바탕 터미널, 앱 토글 단축키. 예전 데스크탑을 쓰던 홈에서만 `deck-desktop` 이 읽는다. 터미널은 `~/.config/deck/desktop-term-off` 가 있으면 바탕에 깔지 않고 `deck-toggle` 이 보통 창으로 연다. 가르는 것은 두 스크립트에 같은 글로 있는 `tweaks_wanted` 이고, 켜 둔 표시는 `~/.config/deck/desktop-tweaks` 다. 깐 쪽의 표시는 `var/lib/deck/desktop-installed` 의 `look=` 이다. 패널 배치 스크립트(`usr/local/share/deck/desktop-tweaks/updates/*.js`)는 손질을 켰을 때만 Plasma 의 갱신 폴더에 넣고, Plasma 가 사용자마다 한 번만 돌린다. 배치를 또 바꾸려면 새 이름의 스크립트를 더한다.
+**손질** (`deck-desktop-tweaks.sh`): 맥 배치, 상단바, 패널 테마, ghostty, 앱 토글 단축키. 예전 데스크탑을 쓰던 홈에서만 `deck-desktop` 이 읽는다. 터미널은 `deck-toggle` 이 보통 창으로 연다. 앱 0.5.0 까지 바탕에 깔던 터미널이 남긴 것은 `deck-desktop` 이 켤 때 치운다 (`drop_desktop_term`, #188). 가르는 것은 두 스크립트에 같은 글로 있는 `tweaks_wanted` 이고, 켜 둔 표시는 `~/.config/deck/desktop-tweaks` 다. 깐 쪽의 표시는 `var/lib/deck/desktop-installed` 의 `look=` 이다. 패널 배치 스크립트(`usr/local/share/deck/desktop-tweaks/updates/*.js`)는 손질을 켰을 때만 Plasma 의 갱신 폴더에 넣고, Plasma 가 사용자마다 한 번만 돌린다. 배치를 또 바꾸려면 새 이름의 스크립트를 더한다.
 
 **웹**: 게스트가 연 주소는 `deck-open` → `@pocketop-open` 소켓 → `web/GuestOpen` → `web/ChromeOpen` 을 거쳐 데스크탑 기본 브라우저의 새 탭이 된다 (`deck-browser` → `xdg-open`). 앱은 데스크탑 세션 밖에 있어서, 지킴이가 세션 안에서 남긴 `/run/deck/deck-session-env` 를 읽고 연다.
 
@@ -282,6 +282,6 @@ main 의 extensions/index.json ─▶ CI (ext-index.yml): manifest 끼우기·�
 
 아래는 지금 앱에 들어 있지만 확장이 된다 (기획서 7·8장). 새 코드가 여기에 기대지 않게 한다.
 
-- 데스크탑 손질 `deck-desktop-tweaks.sh` 전부: 바탕 터미널(`deck-desktop-term`), 데스크탑 위 막대(`ui/DesktopBar`, `DesktopBarFeed`), 맥 배치, 앱 토글 단축키. 새 데스크탑의 것은 `extensions/` 의 `starter-mac`·`topbar-chips`·`desktop-terminal`·`launcher` 이고 (어두운 색과 단색 바탕은 `starter-mac` 에 든 테마다), 앱 안의 것은 손질을 쓰던 홈에만 남아 있다 (`guest/TweakedHome`)
+- 데스크탑 손질 `deck-desktop-tweaks.sh` 전부: 데스크탑 위 막대(`ui/DesktopBar`, `DesktopBarFeed`), 맥 배치, 앱 토글 단축키. 새 데스크탑의 것은 `extensions/` 의 `starter-mac`·`topbar-chips`·`desktop-terminal`·`launcher` 이고 (어두운 색과 단색 바탕은 `starter-mac` 에 든 테마다), 앱 안의 것은 손질을 쓰던 홈에만 남아 있다 (`guest/TweakedHome`)
 - 터미널 머신과 herdr (`connect/`, `herdr/`, `guest/assets/linux/deck-herdr*`, 안내글 `assets/mcp/instructions-herdr.md`·`mcp-skills/herdr`). 확장은 `extensions/ssh` 다. 새 우분투에는 앱의 것을 넣지 않고, 앱이 준비해 주던 홈에서만 이어 간다 (`guest/HerdrHome`). 그 홈에는 확장을 한 번 권하고, 확장이 깔리면 앱의 것을 거둔다 (`extension/SshMove`)
 - Claude 사용량 (`usage/GuestClaudeUsage`, `tools/usage`). 위 막대에 그 칩이나 창이 보이는 동안만 조회한다 (`DesktopBarFeed.usageShown`)
