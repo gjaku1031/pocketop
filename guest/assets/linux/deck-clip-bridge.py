@@ -25,6 +25,7 @@ import struct
 import sys
 import threading
 import time
+import urllib.parse
 
 MAX = 1 << 20
 MARK = "application/x-deck-clip-bridge"
@@ -35,6 +36,7 @@ REFILL = "application/x-kde-onlyReplaceEmpty"
 # 읽을 때 고르는 순서이자 다리가 내는 글 MIME (뒤에 MARK, 비밀이면 SECRET 도)
 TEXT = ("text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "TEXT", "STRING")
 READ_TIMEOUT = 3.0
+KLIPPER_WAIT = 120  # 데스크탑을 켠 뒤 Klipper 가 기록을 되살리기를 기다리는 시간 (초)
 MANAGERS = ("ext_data_control_manager_v1", "zwlr_data_control_manager_v1")
 
 # 이벤트 인자 꼴: u=uint/int o=object(0=없음) n=new_id s=string h=fd (보조 데이터로 온다)
@@ -103,7 +105,10 @@ class Bridge:
 
     def __init__(self, put):
         self.put = put
-        self.last = None
+        self.forget()
+
+    def forget(self):
+        self.last = self.held = None  # held: 두 쪽이 함께 들고 있는 (글, 비밀)
 
     def text(self, src, dst, data, secret=False):
         if not data:
@@ -114,13 +119,31 @@ class Bridge:
         h = hashlib.sha256(data).digest(), secret  # 같은 글이라도 비밀 표시가 달라지면 다시 알린다
         if h == self.last:
             return False
-        self.last = h
+        self.last, self.held = h, (data, secret)
         self.put(dst, data, secret)
         log(f"{src} → {dst}: {len(data)}바이트" + (" [secret]" if secret else ""))
         return True
 
 
 EMPTY, OTHER = "", "other"  # 글이 아닌 선택의 지문. 글이면 해시
+
+
+def klipper_top():
+    """Klipper 기록의 맨 위 글의 지문, 없으면 None. Klipper 는 뜰 때 이 글을 사람이 복사한 것과 똑같은 꼴로 다시 내놓는다 (F-172)."""
+    path = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "klipper/history3.sqlite")
+    try:
+        import sqlite3
+    except ImportError:
+        return None
+    try:
+        db = sqlite3.connect(f"file:{urllib.parse.quote(path)}?mode=ro", uri=True, timeout=1)
+        try:
+            row = db.execute("SELECT text FROM main ORDER BY coalesce(last_used_time, added_time) DESC LIMIT 1").fetchone()
+        finally:
+            db.close()
+    except sqlite3.Error:
+        return None  # 아직 기록이 없거나 꼴이 바뀌었다
+    return hashlib.sha256(row[0].encode()).hexdigest() if row and row[0] else None
 
 
 class Memory:
@@ -364,6 +387,7 @@ def main():
         return 0
     fd = os.environ.get("DECK_CLIP_STATE_FD", "")
     memory = Memory(int(fd) if fd.isdigit() else None)
+    top = klipper_top() if memory.first else None  # Klipper 가 이번 글을 적기 전에 읽는다
     paths = [os.path.join(rt, n) for n in (outer_name, inner_name)]
     if not all(wait_socket(p) for p in paths):
         log(f"소켓 없음 ({outer_name}, {inner_name}): 다리 안 놓음")
@@ -384,10 +408,24 @@ def main():
 
     bridge = Bridge(put)
 
+    def klipper_refilled(c, data):
+        """방금 뜬 Klipper 가 되살린 옛 글이면 (한 번뿐) 들고 있던 글을 도로 넣고 True. 들고 있던 것이 없으면 여느 글로 친다."""
+        nonlocal top
+        if c is outer or not top or c.fingerprint(data) != top:
+            return False
+        top = None
+        if time.monotonic() > until or not bridge.held or bridge.held[0] == data:
+            return False
+        log("Klipper 가 되살린 옛 글: 들고 있던 글을 도로 넣음")
+        put(inner.name, *bridge.held)
+        return True
+
     def changed(c):
         other = inner if c is outer else outer
         secret = c.secret()  # 읽는 동안 선택이 바뀔 수 있다: 먼저 본다
         data = c.read_selection()
+        if klipper_refilled(c, data):
+            return
         if data is not None:
             if bridge.text(c.name, other.name, data, secret):
                 return
@@ -395,7 +433,7 @@ def main():
             return
         else:
             # 글이 아닌 것(그림)을 복사했거나 선택이 비었다: 같은 글을 다시 복사해도 옮기게 기억을 지운다 (12-05 리뷰)
-            bridge.last = None
+            bridge.forget()
         if c is outer:
             memory.outer = c.fingerprint(data)
         else:
@@ -405,6 +443,9 @@ def main():
     try:
         now = [c.fingerprint(c.read_selection()) for c in (outer, inner)]
         way = memory.resume(*now)
+        until = time.monotonic() + KLIPPER_WAIT
+        if now[1] == top:
+            top = None  # Klipper 가 먼저 떠서 이미 되살렸다: 그 글은 처음 선택으로 버린다
         if not memory.first:
             log("다시 붙음: " + {"in": "바깥 글을 안으로", "out": "안쪽 새 글을 바깥으로", None: "옮길 것 없음"}[way])
         if way:

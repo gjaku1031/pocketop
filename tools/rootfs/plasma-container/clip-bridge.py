@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """컨테이너 안 (tools/dev/clip-bridge-test.py --kwin 이 부른다): 저장소의 deck-desktop 을 진짜 KWin·Klipper·지킴이로 띄우고,
-폰 쪽만 가짜 합성기(wayland-phone)로 두어 클립보드 다리가 F-170 의 차례에서 사는지, 죽어도 되살아나는지 본다."""
+폰 쪽만 가짜 합성기(wayland-phone)로 두어 클립보드 다리가 F-170 의 차례에서 사는지, 죽어도 되살아나는지,
+켤 때 Klipper 가 되살린 옛 글이 폰의 글을 덮지 않는지(F-172) 본다."""
 import importlib.machinery
 import importlib.util
 import os
@@ -105,13 +106,20 @@ def main():
     with open("/root/.config/autostart/deck-clip-bridge.desktop", "w") as f:
         f.write("[Desktop Entry]\nType=Application\nName=x\nExec=/usr/local/bin/deck-clip-bridge\n")
     phone = T.FakeComp(RT + "/wayland-phone", "zwlr_data_control_manager_v1")
-    phone.set_text(b"phone first")
     outer = subprocess.Popen(["dbus-run-session", "--", "kwin_wayland", "--virtual", "--width", "1280", "--height", "720", "--socket", "wayland-0",
                               "--no-lockscreen"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     until(lambda: os.path.exists(RT + "/wayland-0"), 20)
     outer_kwin = pids("kwin_wayland")[0]
-    with open("/tmp/desktop.log", "w") as out:
-        top = subprocess.Popen(["deck-desktop", "1280", "720"], env=dict(os.environ, WAYLAND_DISPLAY="wayland-0"), stdout=out, stderr=out)
+
+    def boot():
+        with open("/tmp/desktop.log", "w") as out:
+            return subprocess.Popen(["deck-desktop", "1280", "720"], env=dict(os.environ, WAYLAND_DISPLAY="wayland-0"), stdout=out, stderr=out)
+
+    def ready():
+        ok = until(lambda: "다리 놓음" in log(), 90)
+        until(lambda: pids("plasmashell"), 30)
+        time.sleep(10)  # Klipper 가 뜬다
+        return ok
 
     def log():
         with open("/tmp/desktop.log", errors="replace") as f:
@@ -120,13 +128,29 @@ def main():
     def one():
         return len(pids("deck-clip-bridge")) == 1
 
-    check("지킴이가 다리를 띄운다", until(lambda: "다리 놓음" in log(), 90))
-    until(lambda: pids("plasmashell"), 30)
-    time.sleep(10)  # Klipper 가 뜬다
+    # 앞 데스크탑에서 복사한 글을 Klipper 기록에 남기고 끈다. 그사이 폰에서 새로 복사하고 다시 켠다
+    top = boot()
+    ready()
+    desk = Desk()
+    desk.copy(b"desk before")
+    check("폰이 비어 있을 때 데스크탑에서 복사: 폰으로 간다", until(lambda: phone.read()[0] == b"desk before"))
+    time.sleep(3)  # Klipper 가 기록을 파일에 적는다
+    top.terminate()
+    for name in ("deck-plasmashell-keeper", "deck-clip-bridge", "plasmashell", "startplasma-wayland", "plasma_session", "ksmserver", "kded6",
+                 "kwin_wayland_wrapper", "kwin_wayland"):  # 앱의 gui/DesktopLeftovers 자리
+        for p in pids(name):
+            if p != outer_kwin:
+                os.kill(p, signal.SIGKILL)
+    top.wait()
+    time.sleep(1)
+    phone.set_text(b"phone first")
+    top = boot()
+    check("지킴이가 다리를 띄운다", ready())
     desk = Desk()
     time.sleep(0.5)
     check("다리는 하나다 (예전 자동 시작은 치운다)", one() and "이미 도는 중" not in log())
-    check("처음: 폰 글이 데스크탑으로", desk.read() == b"phone first")
+    check("켤 때 Klipper 가 옛 글을 되살린다 (이 시험의 바탕)", "Klipper 가 되살린 옛 글" in log())
+    check("처음: 폰 글이 데스크탑으로 가고 폰에도 그대로다", desk.read() == b"phone first" and phone.read()[0] == b"phone first" and not phone.owner_is_bridge())
     first, rounds = pids("deck-clip-bridge"), 0
     for i in range(20):
         for x in "ab":

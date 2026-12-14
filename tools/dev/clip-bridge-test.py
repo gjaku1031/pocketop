@@ -15,6 +15,7 @@ import select
 import shutil
 import signal
 import socket
+import sqlite3
 import struct
 import subprocess
 import sys
@@ -251,7 +252,7 @@ def main():
     inner = FakeComp(os.path.join(tmp, "wayland-1"), "ext_data_control_manager_v1", cancels=2)
     outer.set_text("폰 글".encode())
     inner.set_text(b"old session text")
-    env = dict(os.environ, XDG_RUNTIME_DIR=tmp)
+    env = dict(os.environ, XDG_RUNTIME_DIR=tmp, XDG_DATA_HOME=tmp)
     p = subprocess.Popen([sys.executable, SRC], env=env, stderr=subprocess.PIPE, text=True)
     try:
         check("처음: 바깥 글이 안으로 (안쪽 옛 글은 바깥으로 안 감)",
@@ -319,6 +320,7 @@ def main():
     if fail:
         print(err, file=sys.stderr)
     memory_test()
+    klipper_test()
     keeper_test()
     return fail
 
@@ -348,6 +350,59 @@ def memory_test():
         os.pwrite(f.fileno(), b"\0garbage", 0)
         m = B.Memory(f.fileno())
         check("깨진 기억은 모름으로 친다", (m.first, m.outer, m.inner) == (False, None, None))
+
+
+def klipper_test():
+    """켤 때 Klipper 가 기록의 맨 위 글을 되살린다 (F-172): 폰 글이 남는지, 진짜로 복사한 글은 그대로 가는지"""
+    def run(phone, act, history="old top"):
+        """다리를 새로 띄우고 act(안쪽) 를 한 뒤의 (폰의 글, 데스크탑의 글, 바깥에 다리가 낸 글인가, 안쪽에 비밀 표시가 있나, 로그)"""
+        tmp = tempfile.mkdtemp()
+        outer = FakeComp(os.path.join(tmp, "wayland-0"), "zwlr_data_control_manager_v1")
+        inner = FakeComp(os.path.join(tmp, "wayland-1"), "ext_data_control_manager_v1", cancels=2)
+        if history:
+            os.mkdir(os.path.join(tmp, "klipper"))
+            db = sqlite3.connect(os.path.join(tmp, "klipper/history3.sqlite"))
+            db.execute("CREATE TABLE main (uuid char(40) PRIMARY KEY, added_time REAL, last_used_time REAL, mimetypes TEXT, text NTEXT, starred BOOLEAN)")
+            # 나중에 더한 것이 아니라 나중에 쓴 것이 맨 위다 (Plasma 6.6.7 에서 봄)
+            db.executemany("INSERT INTO main VALUES (?, ?, ?, 'text/plain', ?, 0)", [("a", 1, 9, history), ("b", 5, 5, "added later")])
+            db.commit()
+            db.close()
+        if phone:
+            outer.set_text(phone)
+        p = subprocess.Popen([sys.executable, SRC], env=dict(os.environ, XDG_RUNTIME_DIR=tmp, XDG_DATA_HOME=tmp), stderr=subprocess.PIPE, text=True)
+        until(lambda: inner.owner_is_bridge() if phone else inner.clients and inner.clients[-1].devices)
+        time.sleep(0.3)
+        act(inner, outer)
+        time.sleep(0.4)
+        got = outer.read()[0], inner.read()[0], outer.owner_is_bridge(), B.SECRET in inner.read()[1]
+        p.kill()
+        log = p.communicate()[1]
+        for c in (outer, inner):
+            c.close()
+        shutil.rmtree(tmp, ignore_errors=True)
+        return *got, log
+
+    def copies(*texts):
+        def act(inner, _):
+            for t in texts:
+                inner.set_text(t)
+                time.sleep(0.3)
+        return act
+
+    def secret_then_top(inner, _):
+        inner.set_text(b"pw", mimes=("text/plain", B.SECRET))
+        time.sleep(0.3)
+        inner.set_text(b"old top")
+
+    got = run(b"phone", copies(b"old top"))
+    check("켤 때 Klipper 가 옛 글을 되살려도 폰 글이 남고 데스크탑에도 그 글이다", got[:3] == (b"phone", b"phone", False))
+    check("그 로그에 글이 없다", "phone" not in got[4] and "old top" not in got[4])
+    check("그 뒤에 같은 글을 진짜로 복사하면 폰으로 간다", run(b"phone", copies(b"old top", b"old top"))[:2] == (b"old top", b"old top"))
+    check("켠 직후 복사한 다른 글은 폰으로 간다", run(b"phone", copies(b"fresh"))[:2] == (b"fresh", b"fresh"))
+    check("복사한 다음에 Klipper 가 뜨면 복사한 글이 남는다", run(b"phone", copies(b"fresh", b"old top"))[:2] == (b"fresh", b"fresh"))
+    check("폰 쪽이 비어 있으면 되살린 글이 폰으로 간다", run(None, copies(b"old top"))[:2] == (b"old top", b"old top"))
+    check("비밀을 도로 넣을 때도 표시가 붙는다", run(b"phone", secret_then_top)[:4] == (b"pw", b"pw", True, True))
+    check("Klipper 기록이 없어도 돈다", run(b"phone", copies(b"old top"), history=None)[:2] == (b"old top", b"old top"))
 
 
 def keeper_test():
@@ -398,7 +453,7 @@ def keeper_test():
     outer.set_text(b"phone old")
     inner.set_text(b"session old")
     with open(os.path.join(tmp, "log"), "w+") as err:
-        p = subprocess.Popen(["bash", keeper], env=dict(os.environ, XDG_RUNTIME_DIR=tmp, PATH=bin_ + ":" + os.environ["PATH"]),
+        p = subprocess.Popen(["bash", keeper], env=dict(os.environ, XDG_RUNTIME_DIR=tmp, XDG_DATA_HOME=tmp, PATH=bin_ + ":" + os.environ["PATH"]),
                              stdout=err, stderr=err, start_new_session=True)
         try:
             check("지킴이가 다리를 띄운다", until(lambda: inner.read()[0] == b"phone old", 10))

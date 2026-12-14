@@ -10,6 +10,7 @@ guest/assets/linux/deck-clip-bridge.py	: wl_seat·data-control 없음
 guest/assets/linux/deck-clip-bridge.py	: 글 읽기 시간 넘김
 guest/assets/linux/deck-clip-bridge.py	: 프로토콜 오류 
 guest/assets/linux/deck-clip-bridge.py	다시 붙음: 
+guest/assets/linux/deck-clip-bridge.py	Klipper 가 되살린 옛 글: 들고 있던 글을 도로 넣음
 guest/assets/linux/deck-clip-bridge.py	바깥 글을 안으로
 guest/assets/linux/deck-clip-bridge.py	안쪽 새 글을 바깥으로
 guest/assets/linux/deck-clip-bridge.py	옮길 것 없음

@@ -566,6 +566,14 @@
 - 되살아날 때: 두 쪽이 마지막으로 들고 있던 글의 해시를 지킴이가 쥔 이름 없는 파일에 적어 두고 견준다 (`Memory`). 한쪽에서만 새로 복사했으면 그 글만 옮기고, 둘 다이거나 모르면 그대로 둔다.
 - 시험: `tools/dev/clip-bridge-test.py`, 진짜 KWin 으로는 `--kwin` (docker).
 
+<a id="f-172"></a>
+### F-172. 데스크탑을 켜면 폰에서 방금 복사한 글이 옛 데스크탑 글로 바뀐다
+- 증상: 데스크탑을 끈 사이 폰에서 복사하고 데스크탑을 켠 뒤 폰에 붙이면, 전에 데스크탑에서 복사해 둔 글이 나온다. 검색창의 클립보드 기록에도 그 글이 방금 복사한 것으로 들어간다. 로그는 `wayland-0 → wayland-1` 바로 뒤에 `wayland-1 → wayland-0`.
+- 원인: Klipper 는 뜰 때 기록의 맨 위 글을 다시 선택으로 내놓는다. 클립보드에 이미 글이 있어도 그렇고, 빈 자리를 메울 때와 달리 표시(`application/x-kde-onlyReplaceEmpty`)도 없다. 클립보드 다리가 2초쯤 먼저 붙어 폰 글을 넣어 두었으므로, 그것을 새로 복사한 글로 보고 폰으로 옮겼다.
+- 대처: 다리가 처음 뜰 때 Klipper 기록(`~/.local/share/klipper/history3.sqlite`)에서 맨 위 글의 해시를 읽어 둔다. 2분 안에 데스크탑에서 그 글이 나오면 한 번만 되살린 것으로 치고 들고 있던 글을 도로 넣는다. 폰이 비어 있었으면 전처럼 폰으로 보낸다.
+- KDE 설정으로는 풀지 않았다: `KeepClipboardContents=false` 면 되살리지 않지만 남은 기록까지 지운다. `PreventEmptyClipboard=false` 는 듣지 않는다.
+- 시험: `tools/dev/clip-bridge-test.py`, 진짜 Klipper 로는 `--kwin`.
+
 ## 확장
 
 <a id="f-100"></a>
