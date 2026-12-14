@@ -49,6 +49,8 @@ public final class FakeExtensionPort implements Extensions.Port {
     final FakeDeck deck = new FakeDeck();
     String other;
     int awake;
+    /** 엔진이 정말로 한 것처럼 게스트를 바꾼다. 부르기 바로 앞에 인자를 받는다 */
+    java.util.function.Consumer<List<String>> acting = args -> { };
     /** 사람이 연 프로그램이 도는 확장 */
     Set<String> open = Set.of();
     /** 고장난 확장 */
@@ -148,12 +150,45 @@ public final class FakeExtensionPort implements Extensions.Port {
         } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
     }
 
+    /** 진짜 엔진처럼: install 은 묶음을 제자리에 두고 적고, uninstall 은 둘 다 없앤다. 묶음 하나만 안다 */
+    void act(List<String> args) {
+        try {
+            if (args.get(0).equals("uninstall")) {
+                Files.delete(records().resolve(args.get(1) + ".json"));
+                io.github.gjaku1031.pocketop.guest.Trees.removeTree(new File(guestRoot(), "opt/pocketop/ext/" + args.get(1)));
+            }
+            if (!args.get(0).equals("install")) return;
+            Path from = Path.of(args.get(1));
+            assertDigest(from, args.get(args.indexOf("--digest") + 1));
+            Map<String, Object> json = Manifest.map(StrictJson.parse(Files.readAllBytes(from.resolve("extension.json"))));
+            Path to = folder(json);
+            Files.createDirectories(to.getParent());
+            try (java.util.stream.Stream<Path> all = Files.walk(from)) {
+                for (Path p : all.toList()) Files.copy(p, to.resolve(from.relativize(p).toString()), java.nio.file.StandardCopyOption.COPY_ATTRIBUTES);
+            }
+            write(json, args.get(args.indexOf("--origin") + 1), "installed");
+        } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+
+    private static void assertDigest(Path bundle, String digest) throws IOException {
+        if (!Bundle.open(bundle.toFile()).digest().equals(digest)) throw new AssertionError("묶음과 해시가 다름: " + bundle);
+    }
+
+    private Path records() { return guestHome().toPath().resolve(".local/state/pocketop/engine/records"); }
+    private Path folder(Map<String, Object> json) { return guestRoot().toPath().resolve("opt/pocketop/ext/" + json.get("id") + "/" + json.get("version")); }
+
     void record(Map<String, Object> json, String origin, String state) {
         try {
+            Files.createDirectories(folder(json));
+            Files.writeString(folder(json).resolve("extension.json"), new JSONObject(json).toString());
+        } catch (IOException e) { throw new IllegalStateException(e); }
+        write(json, origin, state);
+    }
+
+    private void write(Map<String, Object> json, String origin, String state) {
+        try {
             String id = (String) json.get("id"), folder = "/opt/pocketop/ext/" + id + "/" + json.get("version");
-            Path dir = guestRoot().toPath().resolve(folder.substring(1)), records = guestHome().toPath().resolve(".local/state/pocketop/engine/records");
-            Files.createDirectories(dir);
-            Files.writeString(dir.resolve("extension.json"), new JSONObject(json).toString());
+            Path dir = folder(json), records = records();
             Files.createDirectories(records);
             JSONObject rec = new JSONObject().put("id", id).put("version", json.get("version")).put("state", state).put("origin", origin).put("dir", folder)
                     .put("digest", Bundle.open(dir.toFile()).digest())
@@ -172,6 +207,7 @@ public final class FakeExtensionPort implements Extensions.Port {
     @Override public Process start(List<String> args, File out) throws IOException {
         calls.add(List.copyOf(args));
         events.add(args.get(0));
+        acting.accept(args);
         return new ProcessBuilder("/bin/sh", "-c", engine.get(args.get(0))).redirectErrorStream(true).redirectOutput(out).start();
     }
 

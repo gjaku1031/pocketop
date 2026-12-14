@@ -3,8 +3,8 @@
 - 상태: 채택 (2026-12-13, #39). 제품 결정은 기획서 36·68·72. [ADR-0041](0041-extension-model-one-consent-gate.md) 의 허용 하나와 [ADR-0046](0046-extension-update-commit-and-services.md) 의 업데이트 규칙 위에 선다
 
 ## 결정
-1. **도구는 셋이다**: `extension_list`, `extension_install`(업데이트와 다시 설치도 이것이다), `extension_remove`. 깔 수 있는 것은 목록의 id 뿐이다. 주소와 파일은 받지 않는다.
-2. **폰 확인창은 한 번만, 확장 쪽에서 묻는다** (`Command.asksItself`). 다른 위험한 명령은 명령 코어가 인자를 보이고 묻지만, 확장은 묶음을 받아 검사해야 무엇을 허용하는지가 나온다. 코어도 물으면 사람은 내용 없는 창에서 먼저 허용하고 둘째 창은 읽지 않는다. 코어의 허용을 지나지 않는 명령은 이 둘뿐이다 (`NoSecretToolTest`).
+1. **도구는 셋이다**: `extension_list`, `extension_install`(업데이트와 다시 설치도 이것이다), `extension_remove`. 깔 수 있는 것은 목록의 id 뿐이다. 주소와 파일은 받지 않는다. 우분투에서 만든 확장은 넷째 도구 `extension_make` 로 받는다 ([ADR-0064](0064-extensions-made-in-ubuntu.md)).
+2. **폰 확인창은 한 번만, 확장 쪽에서 묻는다** (`Command.asksItself`). 다른 위험한 명령은 명령 코어가 인자를 보이고 묻지만, 확장은 묶음을 받아 검사해야 무엇을 허용하는지가 나온다. 코어도 물으면 사람은 내용 없는 창에서 먼저 허용하고 둘째 창은 읽지 않는다. 코어의 허용을 지나지 않는 명령은 이 둘과 `extension_make` 뿐이다 (`NoSecretToolTest`).
 3. **언제 묻나** (`Extensions.mustAsk`)
 
    | Claude 가 청한 일 | 묻는다 | 묻지 않는다 |

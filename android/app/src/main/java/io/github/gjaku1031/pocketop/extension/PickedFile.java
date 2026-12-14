@@ -35,7 +35,7 @@ final class PickedFile {
      */
     static File take(Offer.Archive from, File work, ManifestReader reader, Predicate<String> official, BooleanSupplier stopped) throws IOException {
         File copy = new File(work, "picked.tar.gz"), look = new File(work, "picked");
-        copy(from, copy, stopped);
+        try (InputStream in = from.open(); OutputStream out = Files.newOutputStream(copy.toPath())) { copy(in, out, stopped); }
         Files.createDirectories(look.toPath());
         Bundle bundle;
         try (InputStream in = Files.newInputStream(copy.toPath())) {
@@ -54,15 +54,14 @@ final class PickedFile {
         return copy;
     }
 
-    private static void copy(Offer.Archive from, File to, BooleanSupplier stopped) throws IOException {
+    /** 끝까지 베낀다. {@link #MAX_PACKED} 를 넘으면 그렇다고 던진다 */
+    static void copy(InputStream in, OutputStream out, BooleanSupplier stopped) throws IOException {
         long left = MAX_PACKED;
         byte[] buf = new byte[1 << 16];
-        try (InputStream in = from.open(); OutputStream out = Files.newOutputStream(to.toPath())) {
-            for (int n; (n = in.read(buf)) >= 0; ) {
-                if (stopped.getAsBoolean()) throw new BundleArchive.Stopped();
-                if ((left -= n) < 0) throw tooBig(null);
-                out.write(buf, 0, n);
-            }
+        for (int n; (n = in.read(buf)) >= 0; ) {
+            if (stopped.getAsBoolean()) throw new BundleArchive.Stopped();
+            if ((left -= n) < 0) throw tooBig(null);
+            out.write(buf, 0, n);
         }
     }
 

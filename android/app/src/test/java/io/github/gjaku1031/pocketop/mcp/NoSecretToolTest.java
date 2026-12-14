@@ -58,7 +58,7 @@ class NoSecretToolTest {
 
     /** 코어의 허용을 지나지 않는 위험한 명령은 제 확인창이 있는 확장의 둘뿐이다 (ADR-0055) */
     @Test void 코어가_묻지_않는_위험한_명령은_확장뿐이다() {
-        assertEquals(List.of("extension_install", "extension_remove"), all().all().stream().filter(Command::isAskingItself).map(c -> c.name).toList());
+        assertEquals(List.of("extension_install", "extension_make", "extension_remove"), all().all().stream().filter(Command::isAskingItself).map(c -> c.name).toList());
     }
 
     private static boolean secret(String name) {

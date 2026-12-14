@@ -13,7 +13,7 @@ import java.util.List;
  * @param yes   답하는 버튼의 글. null 이면 종류의 기본 글
  * @param no    거절하는 버튼의 글. null 이면 종류의 기본 글
  * @param block 거절하고 앞으로도 받지 않는 버튼의 글 (폰 모달에만, {@link Notices#block}). 없으면 null
- * @param list  다 보고 답해야 하는 목록 ({@link Kind#APPROVE}, 폰 모달에만). 없으면 null
+ * @param list  다 보고 답해야 하는 목록 ({@link Kind#APPROVE}·{@link Kind#ALLOW}, 폰 모달에만). 없으면 null
  * @param option 허용하면서 함께 고를 것 하나의 글 ({@link Kind#APPROVE}, 폰 모달에만). 처음에는 고르지 않은 채다. 없으면 null
  * @param quiet 저절로 창을 띄우지 않는다: 알림 타일과 시스템 알림에서 기다리고, 사람이 그것을 누르면 폰 모달로 뜬다. 모니터에는 뜨지 않는다 ({@link #offer})
  */
@@ -22,6 +22,11 @@ public record DeckRequest(Kind kind, String key, String title, String body, Stri
     public enum Kind {
         /** 위험한 일의 허용 / 거절. 허용에는 생체 확인이나 화면 잠금이 있어야 한다 (결정 68) */
         APPROVE,
+        /**
+         * 허용 / 거절. 전에 생체 확인을 지나 허용한 힘 안의 일이라 본인 확인은 없다 (Claude 가 고친 확장의 새 판, ADR-0064).
+         * 그래도 {@link #ACT} 와 달리 폰에서만 끝난다: 모니터의 키와 마우스는 청한 쪽이 흉내 낼 수 있다
+         */
+        ALLOW,
         /** 비밀값 입력. 값은 묻는 쪽에만 간다 (결정 70) */
         SECRET,
         /** 코드를 크게 보인다. 일이 끝나면 묻는 쪽이 거둔다 */
@@ -45,6 +50,7 @@ public record DeckRequest(Kind kind, String key, String title, String body, Stri
     public static DeckRequest approve(String title, String body) { return approve(title, body, null); }
     public static DeckRequest approve(String title, String body, Checklist list) { return approve(title, body, list, null); }
     public static DeckRequest approve(String title, String body, Checklist list, String option) { return new DeckRequest(Kind.APPROVE, null, title, body, null, null, null, null, list, option, false); }
+    public static DeckRequest allow(String title, String body, Checklist list) { return new DeckRequest(Kind.ALLOW, null, title, body, null, null, null, null, list, null, false); }
     public static DeckRequest secret(String title, String body, String hint) { return new DeckRequest(Kind.SECRET, null, title, body, hint, null, null, null, null, null, false); }
     public static DeckRequest show(String key, String title, String body, String code) { return new DeckRequest(Kind.SHOW, key, title, body, code, null, null, null, null, null, false); }
     public static DeckRequest act(String key, String title, String body, String yes) { return act(key, title, body, yes, null); }

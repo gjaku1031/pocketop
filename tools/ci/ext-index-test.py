@@ -367,6 +367,7 @@ class 목록(Case):
         self.assertEqual([], tool.contradictions(index(listed("ssh", replaces=[old]), listed("alice.note"), removed=[gone("spy"), gone("ssh", BOB)])))
         self.found("두 번", tool.contradictions(index(listed("ssh"), listed("ssh", BOB))))
         self.found("소유자", tool.contradictions(index(listed("bob.ssh"))))
+        self.found("폰에서 만든", tool.contradictions(index(listed("my.ssh", "https://github.com/my/ssh"))))
         self.found("목록에도 올라", tool.contradictions(index(listed("ssh"), removed=[gone("ssh", "https://github.com/Alice/Note")])))
         self.found("이어받을 수 없음", tool.contradictions(index(listed("ssh"), listed("ssh-two", BOB, replaces=[{"id": "ssh", "repository": ALICE}]))))
         self.found("같은 확장을 이어받음", tool.contradictions(index(listed("ssh", replaces=[old]), listed("ssh-two", replaces=[old]))))
@@ -541,6 +542,14 @@ class 커뮤니티(Case):
             self.assertIn(why, log)
         self.assertNotIn("secret", log)
         self.assertNotIn(tool.HOME, log)
+
+    def test_폰에서_만든_확장의_id_는_계정이_my_여도_올리지_않는다(self):
+        mine = "https://github.com/my/tools"
+        self.repo(mine).commit({"extension.json": manifest("my.todo")}, "v1.0.0")
+        self.found = [mine]
+        entries, log = self.index()
+        self.assertEqual([], entries)
+        self.assertIn("폰에서 만든", log)
 
     def test_저장소_하나가_색인을_멈추거나_목록을_깨뜨리지_못한다(self):
         text = json.dumps(manifest("bob.x"))

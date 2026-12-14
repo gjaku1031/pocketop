@@ -82,7 +82,7 @@ class MonitorModalRuleTest {
     }
 
     @Test void 허용과_비밀값은_모니터의_키로_끝나지_않는다() {
-        for (DeckRequest r : List.of(DeckRequest.approve("다 지우기", "홈까지"), DeckRequest.secret("백업 비밀번호", "값은 밖으로 안 나갑니다", "비밀번호"))) {
+        for (DeckRequest r : List.of(DeckRequest.approve("다 지우기", "홈까지"), DeckRequest.allow("고친 확장", "바뀌는 파일", new DeckRequest.Checklist("", null, "", List.of())), DeckRequest.secret("백업 비밀번호", "값은 밖으로 안 나갑니다", "비밀번호"))) {
             long id = post(r);
             assertNotEquals(0, rule.card().phone(), "폰에서 하라는 글이 있다");
             read();

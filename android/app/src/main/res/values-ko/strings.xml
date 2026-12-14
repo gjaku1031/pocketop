@@ -1580,10 +1580,21 @@
     <string name="ext_again_title">확장 %1$s 을(를) 다시 설치할까요?</string>
     <string name="ext_unchecked">확인 안 됨: Pocketop 이 살펴보지 않은 확장이에요. 저장소 소유자: %1$s</string>
     <string name="ext_unchecked_file">확인 안 됨: 파일로 넣은 확장이에요. Pocketop 이 살펴보지 않았어요</string>
+    <string name="ext_unchecked_made">우분투의 Claude 가 만든 확장이에요. Pocketop 이 살펴보지 않았어요</string>
     <string name="ext_unchecked_unknown">확인 안 됨: 어디서 받은 확장인지 Pocketop 이 알 수 없어요</string>
     <string name="ext_file_broken">확장 꾸러미(.tar.gz)가 아니거나 파일이 깨졌어요</string>
     <string name="ext_file_big">꾸러미가 너무 커요 (%1$d MB, 파일 %2$d개까지)</string>
     <string name="ext_file_official">%1$s 은(는) 공식 확장이 쓰는 id 예요. ‘소유자.이름’ 꼴의 다른 id 로 바꿔 주세요</string>
+    <string name="ext_made_id">폰에서 만든 확장의 id 는 my.이름 꼴이어야 해요 (지금은 %1$s)</string>
+    <string name="ext_made_version">설치된 것과 판 번호가 같아요 (%1$s). extension.json 의 version 을 올려 주세요</string>
+    <string name="ext_made_broken">규격에 맞지 않는 곳이 있어요. 아래를 고친 뒤 다시 해 주세요</string>
+    <string name="ext_made_folder">우분투의 이 폴더를 읽지 못했어요. 경로를 확인해 주세요: %1$s</string>
+    <string name="ext_made_moving">읽는 사이에 폴더의 파일이 바뀌었어요. 다 쓴 뒤에 다시 해 주세요: %1$s</string>
+    <string name="ext_made_same">새로 요구하는 권한이나 명령은 없어요. 전에 허용한 것 안에서 파일의 내용만 바뀌어요.</string>
+    <string name="ext_made_changed">바뀌는 파일</string>
+    <string name="ext_made_file_new">%1$s (새로 생김)</string>
+    <string name="ext_made_file_gone">%1$s (없어짐)</string>
+    <string name="ext_made_more">그 밖에 %1$d개</string>
     <string name="ext_full_access">확장은 Pocketop 의 모든 권한을 가져요. 무선 디버깅을 페어링했으면 폰 셸까지예요. 아래 목록은 제작자가 밝힌 것이고, Pocketop 이 그대로 지키게 하지는 못해요.</string>
     <string name="ext_apt">apt 로 설치하는 패키지</string>
     <string name="ext_script_packages">스크립트가 설치하는 패키지 (우분투 저장소 밖)</string>
@@ -1787,6 +1798,7 @@
     <string name="market_mark_broken">고장</string>
     <string name="market_mark_gone">목록에서 내려감</string>
     <string name="market_mark_unchecked">확인 안 됨</string>
+    <string name="market_mark_made">내가 만든 것</string>
     <string name="market_conflict">%1$s 와(과) 함께 쓸 수 없어요</string>
     <string name="market_update_waits">새 판은 아직 설치할 수 없어요: %1$s</string>
     <string name="market_broken">이 확장의 프로그램이 거듭 꺼져서 멈췄어요</string>
@@ -1801,6 +1813,7 @@
     <string name="market_version_update">판: %1$s 설치됨, 새 판 %2$s</string>
     <string name="market_source_official">공식 목록 · 살펴본 그 커밋만 설치돼요 · %1$s</string>
     <string name="market_source_app">Pocketop 에 들어 있어요. 받을 것 없이 바로 켜고 꺼요.</string>
+    <string name="market_source_made">이 폰의 우분투에서 만들었어요. 고친 판도 우분투에서 올라와요.</string>
     <string name="market_feature_used">이 기능을 쓰는 확장이 있어서 제거할 수 없어요: %1$s</string>
     <string name="market_source">저장소: %1$s</string>
     <string name="market_license">라이선스: %1$s</string>
@@ -1877,6 +1890,9 @@
     <string name="extension_query">찾을 낱말. 없으면 모두</string>
     <string name="extension_install_title">확장 설치</string>
     <string name="extension_install_desc">목록의 확장을 설치하거나, 이미 있으면 목록의 판으로 업데이트해요. [위험: 새로 설치하거나, 권한이 늘거나, 커뮤니티 확장이면 폰의 Pocketop 에서 \'허용\' 을 누르고 지문이나 화면 잠금으로 확인해야 실행돼요. 사용자에게 폰을 보라고 알리세요.]</string>
+    <string name="extension_make_title">만든 확장 설치</string>
+    <string name="extension_make_desc">우분투의 폴더에 네가 만든 확장(extension.json 과 스크립트)을 설치하거나, 고친 판으로 업데이트해요. 만드는 법은 스킬 deck:make-extension 에 있어요. 규격에 맞지 않으면 사용자에게 묻지 않고 틀린 곳을 모두 답해요: 고친 뒤 다시 불러 주세요. [위험: 맞으면 늘 폰의 Pocketop 에서 \'허용\' 을 눌러야 실행돼요. 새로 설치하거나 권한이 늘면 지문이나 화면 잠금도 확인해요. 사용자에게 폰을 보라고 알리세요.]</string>
+    <string name="extension_make_path">만든 확장의 폴더 (게스트 경로, 예: ~/pocketop-extensions/todo)</string>
     <string name="extension_remove_title">확장 제거</string>
     <string name="extension_remove_desc">설치된 확장을 제거해요. 설정과 데이터는 purge 를 줄 때만 지워요. [위험: 데이터를 지우거나, 다른 확장이 함께 제거되거나, 설치한 뒤에 바뀐 파일이 있거나, 공식 확장이 아니면 폰의 Pocketop 에서 \'허용\' 을 누르고 지문이나 화면 잠금으로 확인해야 실행돼요. 사용자에게 폰을 보라고 알리세요.] 바뀐 파일을 되돌릴지는 사용자가 폰에서 골라요.</string>
     <string name="extension_id">확장의 id (extension_list 에 보이는 것)</string>

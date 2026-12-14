@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
  * 풀어 놓은 묶음 폴더 하나 (규격 2장): 무엇이 들었는지, manifest 가 가리키는 파일이 있는지, 묶음 해시.
  * 검사 도구(tools/ci/ext-manifest-check.py)의 check_bundle 과 같은 답을 낸다. jpg·webp 의 크기는 앱만 본다.
  */
-@NotShown("틀린 곳을 적는 로그")
+@NotShown("틀린 곳: 로그와 만든 확장을 고치는 Claude 가 읽는다 (ADR-0064)")
 final class Bundle {
     static final String MANIFEST = "extension.json";
     static final long MAX_BYTES = 8 * 1024 * 1024;
@@ -112,11 +112,18 @@ final class Bundle {
     /** 묶음 해시: 파일마다 {@code <sha256> <x|-> <경로>\n} 을 경로의 바이트 차례로 이은 글의 sha256 */
     String digest() throws IOException {
         StringBuilder all = new StringBuilder();
+        contents().forEach((path, content) -> all.append(content).append(' ').append(path).append('\n'));
+        return sha256(all.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** 경로 → {@code <sha256> <x|->}. 두 묶음에서 무엇이 바뀌었는지도 이것으로 안다 ({@link Consent#changed}) */
+    TreeMap<String, String> contents() throws IOException {
+        TreeMap<String, String> out = new TreeMap<>();
         for (Map.Entry<String, Boolean> f : files.entrySet()) {
             byte[] content = f.getKey().equals(MANIFEST) ? manifest : Files.readAllBytes(new File(dir, f.getKey()).toPath());
-            all.append(sha256(content)).append(f.getValue() ? " x " : " - ").append(f.getKey()).append('\n');
+            out.put(f.getKey(), sha256(content) + (f.getValue() ? " x" : " -"));
         }
-        return sha256(all.toString().getBytes(StandardCharsets.UTF_8));
+        return out;
     }
 
     static String sha256(byte[] b) {
@@ -156,6 +163,13 @@ final class Bundle {
             List<Map<String, Object>> choices = maps(settings.get(s), "choices");
             for (int i = 0; i < choices.size(); i++) image(out, "/settings/" + s + "/choices/" + i + "/image", choices.get(i).get("image"), assets, MAX_IMAGE, images);
         }
+        return out;
+    }
+
+    /** {@code bin/} 에 든, 실행할 수 없는 파일 */
+    List<Problem> notExecutable() {
+        List<Problem> out = new ArrayList<>();
+        files.forEach((path, executable) -> { if (path.startsWith("bin/") && !executable) out.add(new Problem("/", "bundle", path + ": 실행 권한이 없음 (chmod +x)")); });
         return out;
     }
 

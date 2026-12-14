@@ -17,7 +17,7 @@ import java.util.Set;
  * 스키마가 못 잡는 규칙 (규격 9장): 이름과 경로가 겹침, 우분투 없이 깔리는 확장의 제한, 설정 기본값, 배치가 가리키는 위젯.
  * 검사 도구(tools/ci/ext-manifest-check.py)의 cross() 와 규칙 이름까지 같은 답을 낸다. 한쪽을 고치면 다른 쪽과 invalid.json 을 같이 고친다.
  */
-@NotShown("틀린 곳을 적는 로그")
+@NotShown("틀린 곳: 로그와 만든 확장을 고치는 Claude 가 읽는다 (ADR-0064)")
 final class ManifestRules {
     /** 엔진과 앱의 자리, 게스트에 없는 것처럼 다뤄야 하는 자리. 홈은 '~' 로만 쓴다 */
     @android.annotation.SuppressLint("SdCardPath")   // 게스트 안의 이름이다

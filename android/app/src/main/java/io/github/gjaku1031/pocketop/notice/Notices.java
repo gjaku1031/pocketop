@@ -100,7 +100,7 @@ public final class Notices {
     }
 
     /** 명령이 답을 기다리는 종류 */
-    private static boolean blocks(DeckRequest r) { return r.kind() == DeckRequest.Kind.APPROVE || r.kind() == DeckRequest.Kind.SECRET; }
+    private static boolean blocks(DeckRequest r) { return r.kind() == DeckRequest.Kind.APPROVE || r.kind() == DeckRequest.Kind.ALLOW || r.kind() == DeckRequest.Kind.SECRET; }
 
     /**
      * 묻고 답을 기다린다. 시간이 넘으면 {@link Outcome#EXPIRED}. 비밀값을 치는 동안에는 시한이 지나도 조금 더 기다린다 ({@link #stretch}).
@@ -157,7 +157,7 @@ public final class Notices {
         DeckRequest r = request(id);
         if (r == null) return Allow.GONE;
         switch (r.kind()) {
-            case ACT: return done(id, false);
+            case ACT: case ALLOW: return done(id, false);
             case APPROVE: break;
             default: throw new IllegalArgumentException(r.kind().name());
         }
@@ -171,7 +171,7 @@ public final class Notices {
     private Allow done(long id, boolean option) { return finish(id, Outcome.ALLOWED, null, option) ? Allow.DONE : Allow.GONE; }
 
     /**
-     * 모니터 모달의 '하기' (#19, ADR-0038): {@link DeckRequest.Kind#ACT} 만 끝낸다. 생체 확인을 지나야 하는 허용과 비밀값은
+     * 모니터 모달의 '하기' (#19, ADR-0038): {@link DeckRequest.Kind#ACT} 만 끝낸다. 허용과 비밀값은
      * 이 길로 끝나지 않는다: 모니터의 키와 마우스는 앱과 같은 uid 의 게스트나 {@code adb input} 이 흉내 낼 수 있다 (결정 68).
      * 끝냈으면 true
      */

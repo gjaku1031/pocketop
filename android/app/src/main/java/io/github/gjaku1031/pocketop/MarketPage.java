@@ -250,7 +250,7 @@ final class MarketPage {
         LinearLayout texts = SettingsView.column(c);
         NameLine name = new NameLine(c);
         name.addView(text(i.name, 16, grey ? TileGrid.SUB : TileGrid.TEXT, true));
-        if (!i.official) name.add(text(Texts.get(R.string.market_mark_unchecked), 13, TileGrid.BAD, true), dp(8));
+        if (!i.official) name.add(text(Texts.get(i.made ? R.string.market_mark_made : R.string.market_mark_unchecked), 13, i.made ? TileGrid.ACCENT : TileGrid.BAD, true), dp(8));
         String mark = MarketWords.mark(i.mark);
         if (mark != null) name.add(text(mark, 13, color(i.mark), true), dp(8));
         texts.addView(name);

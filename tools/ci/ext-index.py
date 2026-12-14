@@ -61,6 +61,7 @@ def sibling(name):
 
 manifest_check = sibling("ext-manifest-check")
 
+MADE = "my."   # 폰에서 만든 확장의 id 앞부분 (ADR-0064). 어느 목록에도 오르지 않는다. 앱의 catalog/Repository.MADE 와 같다
 HOME = "https://github.com/gjaku1031/pocketop"   # 메인테이너 확장은 이 저장소의 extensions/ 에 있다 (결정 46)
 MAIN = "origin/main"
 TOPIC = "pocketop-extension"
@@ -417,6 +418,8 @@ def contradictions(index):
         owner = name_and_owner(e["repository"])[0].lower()
         if "." in e["id"] and e["id"].split(".")[0] != owner:
             errors.append(f"{at}/id: 점 앞은 저장소의 소유자여야 함 ({owner})")
+        if e["id"].startswith(MADE):
+            errors.append(f"{at}/id: {MADE} 은(는) 폰에서 만든 확장의 것")
         listed[key(e)] = at
     parts = {e["id"]: e.get("partOf") for e in index["extensions"]}
     shown = {e["id"] for e in index["extensions"] if "component" not in e}
@@ -515,6 +518,8 @@ class Checker:
         owner = owner[0].lower()
         if "." not in e["id"] or e["id"].split(".")[0] != owner:
             errors.append(f"id 가 {e['id']}: 목록 밖 확장은 {owner}.<이름> 이어야 함")
+        if e["id"].startswith(MADE):
+            errors.append(f"id 가 {e['id']}: {MADE} 은(는) 폰에서 만든 확장의 것")
         if e["manifest"]["permissions"].get("mcp"):   # 앱도 깔 때 거절한다 (extension/Fit)
             errors.append("permissions/mcp 는 공식 목록의 확장만 적을 수 있음")
         errors += [f"앱의 기능 {b} 은(는) 공식 목록의 확장만 켤 수 있음" for b in sorted(builtins(e["manifest"]) & OFFICIAL_BUILTINS)]

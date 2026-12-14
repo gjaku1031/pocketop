@@ -13,6 +13,7 @@ import io.github.gjaku1031.pocketop.connect.MachineLink;
 import io.github.gjaku1031.pocketop.extension.AgentExtensions;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
+import io.github.gjaku1031.pocketop.guest.GuestTar;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.mcp.AlertCommands;
 import io.github.gjaku1031.pocketop.mcp.Call;
@@ -186,7 +187,7 @@ final class DeckMcp {
         PacesetterCommands.add(commands, new PacesetterPort());
         if (herdr) AlertCommands.add(commands, new AlertPort());
         DeveloperCommands.add(commands, this::developer);
-        ExtensionCommands.add(commands, new AgentExtensions(((DeckApp) app).extensions(), () -> Catalogs.catalog(app).refresh(), e -> Catalogs.catalog(app).archive(e)));
+        ExtensionCommands.add(commands, new AgentExtensions(((DeckApp) app).extensions(), () -> Catalogs.catalog(app).refresh(), e -> Catalogs.catalog(app).archive(e), GuestTar::folder));
     }
 
     /** 소켓을 연다. 여러 번 불러도 된다. 게스트의 MCP 클라이언트에는 사용자가 /usr/local/bin/deck-mcp 를 stdio 서버로 넣는다 */

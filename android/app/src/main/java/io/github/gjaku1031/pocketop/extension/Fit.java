@@ -4,6 +4,7 @@ import static io.github.gjaku1031.pocketop.extension.Manifest.map;
 import static io.github.gjaku1031.pocketop.extension.Manifest.strings;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.text.ShownText;
 
 import java.math.BigInteger;
@@ -57,7 +58,7 @@ final class Fit {
     /** 표의 3~6. 3 의 "규격에 맞지 않음" 은 읽는 쪽이 {@link #BROKEN} 으로 답하고, 7(의존과 출처)은 {@link Dependencies} 가 본다 */
     static ShownText rest(Manifest m, Origin from, Device d) {
         if (!owned(m.id(), from)) return BROKEN;
-        ShownText untrusted = trusted(m, from.kind() == Origin.Kind.REPOSITORY);
+        ShownText untrusted = trusted(m, from.outside());
         return untrusted != null ? untrusted : phone(m, d);
     }
 
@@ -84,8 +85,14 @@ final class Fit {
     /** manifest 나 묶음이 틀렸다 */
     static final ShownText BROKEN = ShownText.of(R.string.ext_fit_broken);
 
-    /** 목록 밖의 저장소는 {@code <소유자>.<이름>} 만 쓴다 (규격 3.1): 남의 확장이나 공식 확장인 척하지 못하게 */
-    private static boolean owned(String id, Origin from) { return from.kind() != Origin.Kind.REPOSITORY || from.repository().mayOwn(id); }
+    /** 목록 밖의 저장소는 {@code <소유자>.<이름>}, 폰에서 만든 것은 {@code my.<이름>} 만 쓴다 (규격 3.1): 남의 확장이나 공식 확장인 척하지 못하게 */
+    private static boolean owned(String id, Origin from) {
+        return switch (from.kind()) {
+            case REPOSITORY -> from.repository().mayOwn(id);
+            case MADE -> Repository.made(id);
+            default -> true;
+        };
+    }
 
     /** 확장이 켜려는 앱 기능. 위젯의 원천은 아니다: 모르는 원천은 "—" 로 보일 뿐이다 (규격 3.6) */
     static List<String> builtins(Manifest m) {

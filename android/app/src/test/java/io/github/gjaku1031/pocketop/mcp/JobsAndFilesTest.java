@@ -136,6 +136,10 @@ class JobsAndFilesTest {
         assertEquals("/storage/emulated/0/Download/Pocketop/b.deckbak", GuestPath.host(root, "/home/ubuntu", shared, "/sdcard/Download/Pocketop/b.deckbak").getPath());
         assertEquals("/data/files/linuxfs/etc/passwd", GuestPath.host(root, "/home/ubuntu", shared, "/tmp/../../../etc/passwd").getPath(), ".. 로 rootfs 밖으로 나가지 못한다");
         assertThrows(Call.BadArgs.class, () -> GuestPath.host(root, "/home/ubuntu", shared, " "));
+        assertEquals("/home/ubuntu/a/b", GuestPath.guest("/home/ubuntu", "~/a/./c/../b/"));
+        assertEquals("/sdcard/x", GuestPath.guest("/home/ubuntu", "/sdcard/x"), "게스트가 아는 이름 그대로");
+        assertEquals("/home/ubuntu/--x", GuestPath.guest("/home/ubuntu", "--x"), "옵션이 되지 않는다");
+        assertThrows(Call.BadArgs.class, () -> GuestPath.guest("/home/ubuntu", " "));
     }
 
     // ---- 파일 명령 ----

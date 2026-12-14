@@ -22,7 +22,7 @@ class McpGuideTest {
 
     /** 깔지 않은 것의 낱말과 도구가 누구에게나 보이지 않는다 (#144) */
     @Test void 머신_붙기는_따로_둔_글에만_있다() throws IOException {
-        for (String path : new String[]{"mcp/instructions.md", "mcp-skills/manage/SKILL.md"})
+        for (String path : new String[]{"mcp/instructions.md", "mcp-skills/manage/SKILL.md", "mcp-skills/make-extension/SKILL.md"})
             for (String word : new String[]{"herdr", "패인", "alerts_", "머신"}) assertFalse(read(path).contains(word), path + ": " + word);
         assertTrue(read("mcp/instructions-herdr.md").startsWith("\n"), "앞 글의 마지막 목록에 이어 붙지 않게");
         assertTrue(read("mcp-skills/herdr/SKILL.md").contains("alerts_mute"));
@@ -30,7 +30,7 @@ class McpGuideTest {
 
     /** 어느 폰에서나 같은 글이다 */
     @Test void 개발자의_기기_이름이_없다() throws IOException {
-        for (String path : new String[]{"mcp/instructions.md", "mcp/instructions-herdr.md", "mcp-skills/manage/SKILL.md", "mcp-skills/herdr/SKILL.md"})
+        for (String path : new String[]{"mcp/instructions.md", "mcp/instructions-herdr.md", "mcp-skills/manage/SKILL.md", "mcp-skills/make-extension/SKILL.md", "mcp-skills/herdr/SKILL.md"})
             assertFalse(read(path).contains("S24U"), path);
     }
 
