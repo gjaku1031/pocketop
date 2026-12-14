@@ -130,6 +130,23 @@ class AgainTest {
         assertFalse(mcp("term"));
     }
 
+    /** 폰에서는 놓아 주기(Port.hold)가 앱이 쥔 목록을 다시 읽는다. 그때 장부가 이미 맞아 있어야 한다 */
+    @Test void 깔자마자_장부와_견주어_검색창이_켜진다() throws Exception {
+        Declared declared = new Declared(new Declared.Port() {
+            @Override public Map<String, Records.Entry> records() { return phone.with(Records.read(port.guestHome())); }
+            @Override public PhoneRecords phone() { return phone; }
+            @Override public Fit.Ubuntu ubuntu() { return port.phone.ubuntu; }
+            @Override public java.io.File guestRoot() { return port.guestRoot(); }
+            @Override public byte[] schema() { return port.schema(); }
+        });
+        port.phone.builtins = AppFeatures.Feature.ids();
+        port.services = ids -> declared::refresh;
+        Map<String, Object> m = manifest("box");
+        m.put("settings", Examples.searchBox().get("settings"));
+        install(m);
+        assertEquals(1, AppFeatures.users(declared, AppFeatures.Feature.SEARCH_BOX, false).size());
+    }
+
     @Test void 설치_폴더의_manifest_를_고쳐도_늘어난_권한은_다시_묻는다() throws Exception {
         install(manifest("term"));
         Map<String, Object> next = terminal("term");

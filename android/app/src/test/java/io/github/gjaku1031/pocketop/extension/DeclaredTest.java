@@ -30,6 +30,7 @@ class DeclaredTest {
 
     private final Declared declared = new Declared(new Declared.Port() {
         @Override public Map<String, Records.Entry> records() { return Records.read(home.toFile()); }
+        @Override public PhoneRecords phone() { return DeclaredTest.this.phone(); }
         @Override public Fit.Ubuntu ubuntu() { return ubuntu; }
         @Override public File guestRoot() { return root.toFile(); }
         @Override public byte[] schema() { return Examples.bytes("extension-v1.schema.json"); }
@@ -177,14 +178,65 @@ class DeclaredTest {
         assertEquals("/home/ubuntu/.local/state/pocketop/ext/" + ID, env.get("POCKETOP_EXT_STATE"));
     }
 
-    @Test void 검색창은_설치_폴더를_고쳐_적어도_공식_확장만_켜고_파일은_debug_종류에서만() throws IOException {
-        manifest(Examples.searchBox(), ID, "1.0.0");
+    // ================= 공식 확장만 켜는 기능 =================
+    private PhoneRecords phone() { return new PhoneRecords(root.resolve("phone").toFile()); }
+
+    /** 정식판과 debug 종류에서 검색창을 켜는 확장의 수 */
+    private List<Integer> search() {
+        declared.refresh();
+        AppFeatures.Feature f = AppFeatures.Feature.SEARCH_BOX;
+        return List.of(AppFeatures.users(declared, f, false).size(), AppFeatures.users(declared, f, true).size());
+    }
+
+    private void record(String origin, String digest) throws IOException {
+        Files.writeString(home.resolve(".local/state/pocketop/engine/records/" + ID + ".json"),
+                new JSONObject(Map.of("id", ID, "version", "1.0.0", "state", "installed", "dir", dir(ID, "1.0.0"), "ubuntu", "base", "origin", origin, "digest", digest)).toString());
+    }
+
+    /** 그 출처에서 깔았다: 설치 폴더, 남겨 둔 묶음, 게스트의 기록, 폰의 장부가 같은 말을 한다. 묶음의 해시를 준다 */
+    private String installed(Map<String, Object> m, String origin) throws IOException {
+        manifest(m, ID, "1.0.0");
+        File from = root.resolve(dir(ID, "1.0.0").substring(1)).toFile();
+        String digest = Bundle.open(from).digest();
+        phone().keep(digest, from);
+        phone().place(List.of(new PhoneRecords.Entry(ID, "1.0.0", origin, digest, false, "base", false, false)));
+        record(origin, digest);
+        return digest;
+    }
+
+    @Test void 검색창은_공식_확장만_켜고_파일은_debug_종류에서만() throws IOException {
         for (Map.Entry<String, List<Integer>> e : Map.of("official", List.of(1, 1), "file", List.of(0, 1), "https://github.com/example/hello", List.of(0, 0), "", List.of(0, 0)).entrySet()) {
-            Files.writeString(home.resolve(".local/state/pocketop/engine/records/" + ID + ".json"),
-                    new JSONObject(Map.of("id", ID, "version", "1.0.0", "state", "installed", "dir", dir(ID, "1.0.0"), "ubuntu", "base", "origin", e.getKey())).toString());
-            declared.refresh();
-            AppFeatures.Feature f = AppFeatures.Feature.SEARCH_BOX;
-            assertEquals(e.getValue(), List.of(AppFeatures.users(declared, f, false).size(), AppFeatures.users(declared, f, true).size()), "출처 '" + e.getKey() + "' 의 정식판과 debug 종류");
+            installed(Examples.searchBox(), e.getKey());
+            assertEquals(e.getValue(), search(), "출처 '" + e.getKey() + "'");
         }
+    }
+
+    @Test void 게스트의_기록만_공식으로_고치면_검색창이_켜지지_않는다() throws IOException {
+        String digest = installed(Examples.searchBox(), "file");
+        assertEquals(List.of(0, 1), search());
+        record("official", digest);
+        assertEquals(List.of(0, 0), search(), "폰의 장부는 파일이라고 한다");
+        record("file", digest);
+        assertEquals(List.of(0, 1), search());
+        record("official", "0".repeat(64));
+        assertEquals(List.of(0, 0), search(), "장부에 없는 묶음");
+    }
+
+    @Test void 공식_확장도_깔_때_청하지_않은_검색창은_켜지_못한다() throws IOException {
+        installed(Examples.one("widgets"), "official");
+        manifest(Examples.searchBox(), ID, "1.0.0");   // 깔린 뒤에 설치 폴더의 것만 고쳤다
+        assertEquals(List.of(0, 0), search());
+        String digest = installed(Examples.searchBox(), "official");
+        assertEquals(List.of(1, 1), search());
+        Files.writeString(phone().bundle(digest).toPath().resolve("more"), "x");
+        assertEquals(List.of(0, 0), search(), "남겨 둔 묶음이 그 묶음이 아니다");
+    }
+
+    @Test void 켜졌는지_볼_때마다_파일을_읽지_않는다() throws IOException {
+        String digest = installed(Examples.searchBox(), "official");
+        declared.refresh();
+        io.github.gjaku1031.pocketop.guest.Trees.removeTree(phone().bundle(digest));
+        assertEquals(1, AppFeatures.users(declared, AppFeatures.Feature.SEARCH_BOX, false).size(), "목록을 다시 읽기 전에는 쥔 답");
+        assertEquals(List.of(0, 0), search());
     }
 }

@@ -56,6 +56,7 @@ class ExtensionSettingsTest {
         hanging = null;
         declared = new Declared(new Declared.Port() {
             @Override public Map<String, Records.Entry> records() { return records; }
+            @Override public PhoneRecords phone() { return new PhoneRecords(new File(root, "phone")); }
             @Override public Fit.Ubuntu ubuntu() { return ubuntu; }
             @Override public File guestRoot() { return root; }
             @Override public byte[] schema() { return Examples.bytes("extension-v1.schema.json"); }

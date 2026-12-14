@@ -214,6 +214,22 @@ public final class PhoneRecords {
         Files.write(new File(dir, RESTORED).toPath(), new byte[0]);
     }
 
+    // ================= 깔 때 허락받은 것 =================
+    /**
+     * 깔려 있고, 게스트의 기록과 폰의 장부가 같은 출처와 같은 묶음을 말한다. 한쪽만 고친 것을 거른다.
+     * 공식 확장만 받는 것(MCP, 모니터 검색창)은 이것과 {@link #allowed} 를 함께 본다 (ADR-0048)
+     */
+    static boolean agree(Records.Entry now, Entry kept) {
+        return now != null && kept != null && now.installed() && now.origin().equals(kept.origin) && now.digest() != null && now.digest().equals(kept.digest);
+    }
+
+    /** 깔 때 허락받은 manifest: 남겨 둔 묶음의 것이고, 해시가 장부와 다르면 던진다. 설치 폴더의 것은 깔린 뒤에 고칠 수 있다. 묶음 전체의 해시를 낸다 */
+    Manifest allowed(Entry kept, ManifestReader reader) throws IOException {
+        Manifest m = reader.full(StrictJson.parse(Offer.kept(Bundle.kept(bundle(kept.digest)), kept).bundle().manifest()));
+        if (!m.id().equals(kept.id)) throw new IOException("남겨 둔 묶음이 다른 확장의 것: " + m.id());
+        return m;
+    }
+
     // ================= 묶음의 사본 =================
     /** 깔 때 쓴 묶음의 사본. 있는지, 그 묶음 그대로인지는 쓰는 쪽이 해시로 본다 */
     File bundle(String digest) { return new File(dir, BUNDLES + "/" + digest); }

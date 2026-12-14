@@ -130,9 +130,12 @@ public final class AppFeatures {
      * @param debug debug 종류의 앱이다 ({@link #opens})
      */
     public static List<String> users(Declared declared, Feature f, boolean debug) {
-        // 설치 폴더의 manifest 는 깔린 뒤에 확장이 고칠 수 있다: 공식 확장만 켜는 기능은 켤 때마다 출처를 다시 본다
-        return declared.now().stream().filter(i -> Fit.builtins(i.manifest()).contains(f.id) && (!f.official() || opens(i.entry().origin(), debug))).map(Declared.Item::name).collect(Collectors.toList());
+        // 설치 폴더의 manifest 와 게스트의 기록은 깔린 뒤에 확장이 고칠 수 있다: 공식 확장만 켜는 기능은 폰의 장부와 남겨 둔 묶음까지 맞아야 한다 (MCP 와 같은 판단)
+        return declared.now().stream().filter(i -> Fit.builtins(i.manifest()).contains(f.id) && (!f.official() || i.allowed().contains(f.id) && opens(i.entry().origin(), debug))).map(Declared.Item::name).collect(Collectors.toList());
     }
+
+    /** 그 manifest 가 청하는, 공식 확장만 켜는 기능 */
+    static Set<String> official(Manifest m) { return Fit.builtins(m).stream().filter(b -> Feature.of(b) != null && Feature.of(b).official()).collect(Collectors.toSet()); }
 
     /**
      * 여기서 온 확장이 {@link Feature#official} 인 기능을 켜나: 공식 목록의 것이거나, debug 종류의 앱에 파일로 깐 것.

@@ -66,7 +66,7 @@ final class Fit {
      * 그래도 청한 것은 얻지 못한다: MCP 는 공식만이고 ({@link Extensions#mayUseMcp}), 검색창은 debug 종류의 앱에서만 켜진다 ({@link AppFeatures#opens})
      */
     static ShownText trusted(Manifest m, boolean outside) {
-        boolean asks = m.mcp() != null || builtins(m).stream().map(AppFeatures.Feature::of).anyMatch(f -> f != null && f.official());
+        boolean asks = m.mcp() != null || !AppFeatures.official(m).isEmpty();
         return asks && outside ? ShownText.of(R.string.ext_fit_official) : null;
     }
 

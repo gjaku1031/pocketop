@@ -336,7 +336,7 @@ public final class Extensions {
             try {
                 return task.run();
             } finally {
-                try { follow(); } catch (IOException e) { Log.w(TAG, "폰의 확장 장부를 고치지 못함", e); }   // 하던 일은 된 것이다. 다음 일이 시작할 때 다시 맞춘다
+                followed();
             }
         } catch (BadManifestException e) {
             Log.w(TAG, "묶음이 규격에 맞지 않음", e);
@@ -521,7 +521,7 @@ public final class Extensions {
         PhoneRecords.Entry kept = phone.read().get(old.id());
         if (kept == null || kept.due() || kept.broken()) return true;
         try {
-            return Consent.grown(allowedManifest(kept), r.candidate.manifest());
+            return Consent.grown(allowed(kept), r.candidate.manifest());
         } catch (IOException e) {
             Log.w(TAG, old.id() + " 의 남겨 둔 묶음을 읽지 못해 다시 물음", e);
             return true;
@@ -652,6 +652,7 @@ public final class Extensions {
             lines.addAll(0, r.lines);
             return new Result(r.done, r.title, lines);
         } finally {
+            followed();
             up.run();
         }
     }
@@ -890,25 +891,18 @@ public final class Extensions {
         PhoneRecords.Entry kept = ledger.get(t.extension());
         if (!official(records.get(t.extension()), kept)) return false;
         try {
-            return Manifest.TERMINAL.equals(allowedManifest(kept).mcp());
+            return Manifest.TERMINAL.equals(allowed(kept).mcp());
         } catch (IOException e) {
             Log.w(TAG, t.extension() + " 의 남겨 둔 묶음을 읽지 못해 그 터미널에서는 MCP 를 막음", e);
             return false;
         }
     }
 
-    /** 깔 때 허락받은 manifest: 남겨 둔 묶음의 것이고, 해시가 장부와 다르면 던진다. 설치 폴더의 것은 깔린 뒤에 고칠 수 있다 */
-    private Manifest allowedManifest(PhoneRecords.Entry kept) throws IOException {
-        Bundle bundle = Offer.kept(Bundle.kept(phone.bundle(kept.digest())), kept).bundle();
-        Manifest m = new ManifestReader(port.schema()).full(StrictJson.parse(bundle.manifest()));
-        if (!m.id().equals(kept.id())) throw new IOException("남겨 둔 묶음이 다른 확장의 것: " + m.id());
-        return m;
-    }
+    private Manifest allowed(PhoneRecords.Entry kept) throws IOException { return phone.allowed(kept, new ManifestReader(port.schema())); }
 
     /** 공식 목록에서 깐 것이 깔려 있다. 게스트의 기록과 폰의 장부가 같은 묶음을 말해야 한다 */
     private static boolean official(Records.Entry now, PhoneRecords.Entry kept) {
-        return now != null && kept != null && now.state().equals("installed") && now.origin().equals(Origin.OFFICIAL_TEXT) && kept.origin().equals(Origin.OFFICIAL_TEXT)
-                && now.digest() != null && now.digest().equals(kept.digest());
+        return PhoneRecords.agree(now, kept) && kept.origin().equals(Origin.OFFICIAL_TEXT);
     }
 
     // ================= 우분투가 바뀐 뒤 =================
@@ -935,6 +929,12 @@ public final class Extensions {
         Map<String, Records.Entry> records = Records.read(port.guestHome());
         phone.follow(records, fresh(records), this::placed);
     }
+
+    /**
+     * 엔진의 일이 끝났다. 놓아 주기({@link Port#hold}) 전에 맞춘다: 놓으면 앱이 쥔 목록({@link Declared})을 다시 읽고, 거기서 장부와 견준다.
+     * 뒤에 맞추면 방금 깐 확장이 장부에 없어 검색창이 켜지지 않는다. 안 되더라도 하던 일은 된 것이고, 다음 일이 시작할 때 다시 맞춘다
+     */
+    private void followed() { try { follow(); } catch (IOException e) { Log.w(TAG, "폰의 확장 장부를 고치지 못함", e); } }
 
     private boolean lost(String id) {
         PhoneRecords.Entry e = phone.read().get(id);
@@ -1141,6 +1141,7 @@ public final class Extensions {
     private List<Declared.Item> declared() {
         return Declared.read(new Declared.Port() {
             @Override public Map<String, Records.Entry> records() { return installed(); }
+            @Override public PhoneRecords phone() { return phone; }
             @Override public Fit.Ubuntu ubuntu() { return port.device().ubuntu(); }
             @Override public File guestRoot() { return port.guestRoot(); }
             @Override public byte[] schema() throws IOException { return port.schema(); }
@@ -1269,6 +1270,7 @@ public final class Extensions {
             GuestEngine.Answer a = steady("recover");
             return a.end() == GuestEngine.End.DONE ? EngineText.lines(a.json()) : List.of();
         } finally {
+            followed();
             up.run();
             release.run();
         }
