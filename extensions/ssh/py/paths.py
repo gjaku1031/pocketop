@@ -13,6 +13,9 @@ ATTACHED = os.path.join(STATE, "attached")
 # 앱이 준비해 주던 우분투에서 옮겨 왔다 (install.sh 가 남긴다)
 MOVED = os.path.join(STATE, "moved")
 
+# ~/.bashrc 에 남은, 없어진 goto 를 부르는 줄의 서버 이름들 (keep_names 가 적고 watch 가 한 번 알린다)
+GOTO_LEFT = os.path.join(STATE, "goto-left")
+
 
 def setting(name, default):
     try:

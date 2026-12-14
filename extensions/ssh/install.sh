@@ -1,7 +1,7 @@
 #!/bin/sh
 # 사람의 셸이 부르는 파일을 판이 바뀌어도 같은 자리에 놓는다. 여러 번 돌아도 같은 결과다 (규격 3.10)
 set -eu
-lib=/usr/local/lib/pocketop-ssh bin=/usr/local/bin sbin=/usr/local/sbin
+lib=/usr/local/lib/pocketop-ssh sbin=/usr/local/sbin
 mkdir -p "$POCKETOP_EXT_STATE"
 
 # 앱이 머신 붙기를 준비해 주던 우분투면 하던 대로 이어 간다 (py/watch.keep_old_ways). 앱의 줄은 이 설치가 끝난 뒤 앱이 거둔다
@@ -16,8 +16,7 @@ put() {
   mv -f "$2.new" "$2"
 }
 (cd lib && find . -type f) | while read -r f; do put "lib/$f" "$lib/$f"; done
-rm -f "$lib/aliases.sh"   # 1.0.2 까지 있던 것
-put lib/bin/goto "$bin/goto"
+rm -f "$lib/aliases.sh" "$lib/bin/goto"   # 1.0.2 까지, 1.1 까지 있던 것
 put lib/bin/herdr "$sbin/herdr"
 
 # 지난번에 지우며 남긴 머신들. 새로 깔 때만이다: 업데이트 때 블록이 없으면 사람이 다 뺀 것이다.
@@ -34,5 +33,5 @@ if [ -d "$HOME/.claude" ]; then
   cp skill.md "$HOME/.claude/skills/pocketop-ssh/SKILL.md"
 fi
 
-# 이름만 쳐서 붙던 홈이면 그 이름들을 남긴다. ~/.bashrc 는 선언한 파일이 아니라 엔진이 되돌리지 못하므로 맨 끝에 한다
+# 이름만 쳐서 붙던 홈이면 그 이름들이 그대로 듣게 한다. ~/.bashrc 는 선언한 파일이 아니라 엔진이 되돌리지 못하므로 맨 끝에 한다
 python3 -B -c 'import sys; sys.path.insert(0, "py"); import keep_names; keep_names.main()'

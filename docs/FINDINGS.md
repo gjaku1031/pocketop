@@ -376,7 +376,7 @@
 
 <a id="f-144"></a>
 ### F-144. 서버의 herdr 에 붙는 데 3~4초 걸린다, 뗄 때 ConnectionReset 한 줄이 남는다
-- 증상: `goto <서버>` 를 치고 첫 화면까지 3.4~4.3초 (노트20, 왕복 42ms). herdr 에서 떼면 `Error: Os { code: 104, kind: ConnectionReset … }` 가 한 줄 나온다.
+- 증상: 서버에 붙고 첫 화면까지 3.4~4.3초 (노트20, 왕복 42ms). herdr 에서 떼면 `Error: Os { code: 104, kind: ConnectionReset … }` 가 한 줄 나온다.
 - 원인 (시간): herdr 0.9.5 는 화면을 띄우기까지 ssh 를 다섯 번 차례로 부른다. 보통 리눅스에서는 herdr 가 스스로 `ControlMaster=auto` 를 주어 연결 하나를 나눠 쓰는데(`/tmp/hssh-<uid>`), 폰에서는 다섯 번 다 새로 맺는다.
 - 컨테이너에서 왕복 42ms 로 잰 것: 나눠 쓰면 1.43초, 다섯 번 새로 맺으면 3.07초. 확장 ssh 1.0.2 와 1.1.0 은 같다.
 - 확장이 나눠 쓰게 할 수는 없다: ssh 는 나눠 쓰는 소켓을 `link()` 로 제자리에 놓고, 안 되면 연결째 끝난다 (`link mux listener … No such device or address`). 폰에서 소켓의 `link` 가 안 되는 까닭은 [F-165](#f-165).
@@ -579,7 +579,7 @@
 
 <a id="f-173"></a>
 ### F-173. 다시 띄운 KWin 스크립트가 떠 있다고 나오는데 아무 일도 하지 않는다
-- 증상: 터미널 확장을 데스크탑을 켠 채 올리면 타일로 창을 내리고 올리지 못한다. `isScriptLoaded` 는 true 이고 단축키 이름(`DeckDesktopTerm`)도 등록되어 있고 `invokeShortcut` 도 성공하는데 창이 움직이지 않는다. 껐다 켜면 된다 (노트20, 컨테이너의 Plasma 6.6 에서 재현).
+- 증상: 터미널 확장을 데스크탑을 켠 채 올리면 독으로 창을 내리고 올리지 못한다. `isScriptLoaded` 는 true 이고 단축키 이름(`DeckDesktopTerm`)도 등록되어 있고 `invokeShortcut` 도 성공하는데 창이 움직이지 않는다. 껐다 켜면 된다 (노트20, 컨테이너의 Plasma 6.6 에서 재현).
 - 원인: `Scripting.loadScript` 는 번호를 지금 떠 있는 스크립트의 수로 정한다. 가운데 것을 내리고 새로 띄우면 이미 쓰는 번호를 받아 D-Bus 의 자리(`/Scripting/Script<번호>`)에 오르지 못하고, 그 번호로 부른 `run` 은 남의 스크립트로 간다. 게스트에는 `pocketop-menu` 가 늘 떠 있어 우리 것이 마지막이 아니다. 시험 컨테이너에는 그것이 없어 보이지 않았다.
 - 내리기만 해도 탈이 난다: 수가 하나 줄어, 다음에 잠깐 띄우는 스크립트(런처의 앱 앞뒤, 검색창의 창 찾기)가 겹친 번호를 받아 돌지 않는다. 다음 로그인까지 그렇다.
 - 대처 (`extensions/desktop-terminal/reload.sh`): 띄운 뒤 번호로 부르지 않고 `Scripting.start` 를 부른다. 아직 돌지 않는 것을 모두 돌린다. 내리기만 할 때는 할 일 없는 스크립트를 하나 띄워 수를 맞춘다. 빈 파일은 KWin 이 읽고 치우므로 주석 한 줄을 넣고, 파일은 `/run/deck` 에 남겨 둔다.

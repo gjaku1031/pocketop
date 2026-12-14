@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""ssh 머신을 다루는 명령. 폰의 타일, 막대의 칩, 앱이 띄우는 서비스, 사람의 셸이 모두 이것을 부른다.
+"""ssh 머신을 다루는 명령. 막대의 칩, 설정의 단추, 앱이 띄우는 서비스, 사람의 셸이 모두 이것을 부른다.
 머신에 붙는 일만은 lib/go 가 한다 (그 파일의 머리 설명)."""
 import os
 import subprocess
@@ -14,6 +14,7 @@ from words import t  # noqa: E402
 def usage():
     return t("""사용법: pocketop-ssh <명령>
   machines                              서버 목록 (더하기, 고치기, 키, 연결 시험)
+  connect <이름>                        서버에 붙기: 하던 세션으로 이어진다 (내 alias 가 부를 것)
   list                                  서버 이름들
   add <이름> <주소> [사용자] [포트] [거쳐 갈 서버]
                                         서버 더하기 (~/.ssh/config 의 Pocketop 블록)
@@ -22,8 +23,9 @@ def usage():
   key                                   키가 없으면 만들고 공개키를 폰의 공유 시트로 내보내기
   alerts <서버>                         그 서버의 herdr 패인과 폰 알림을 끈 이름들
   mute|unmute <서버> <패인 이름>        그 패인의 폰 알림 끄기, 켜기 (* 는 아무 글자나)
-서버에 붙으려면 셸에서 goto <이름> 이라고 치세요.""", """usage: pocketop-ssh <command>
+셸에서는 /opt/pocketop/bin/pocketop-ssh 라고 치세요. 그냥 붙으려면 ssh <이름> 으로도 됩니다.""", """usage: pocketop-ssh <command>
   machines                              the server list (add, edit, key, connection test)
+  connect <name>                        connect to a server and continue its session (for your own alias)
   list                                  server names
   add <name> <address> [user] [port] [jump server]
                                         add a server (the Pocketop block in ~/.ssh/config)
@@ -32,7 +34,7 @@ def usage():
   key                                   make a key if there is none, then share the public key from the phone
   alerts <server>                       the server’s herdr panes and the names muted on the phone
   mute|unmute <server> <pane name>      turn phone notifications for that pane off or on (* matches anything)
-To connect to a server, type goto <name> in a shell.""")
+In a shell, type /opt/pocketop/bin/pocketop-ssh. Plain ssh <name> works too.""")
 
 
 def ask(text, default=""):
@@ -59,10 +61,10 @@ def one(link):
     except Failed as e:
         return e.args[0] == NO_SHELL, {
             AWAY: t("닿지 않아요: 주소와 네트워크를 확인하세요", "no answer: check the address and the network"),
-            DENIED: t("로그인이 안 돼요: goto 로 한 번 붙어 보거나 공개키를 그 서버에 넣으세요",
-                      "login failed: connect once with goto, or put your public key on it"),
-            NEW_KEY: t("처음 보는 서버예요 (거쳐 가는 서버일 수도 있어요): goto 로 한 번 붙어 호스트 키를 확인하세요",
-                       "new host key (maybe the jump server’s): connect once with goto and check the key"),
+            DENIED: t("로그인이 안 돼요: 한 번 붙어 보거나 공개키를 그 서버에 넣으세요",
+                      "login failed: connect once, or put your public key on it"),
+            NEW_KEY: t("처음 보는 서버예요 (거쳐 가는 서버일 수도 있어요): 한 번 붙어 호스트 키를 확인하세요",
+                       "new host key (maybe the jump server’s): connect once and check the key"),
             CHANGED_KEY: t("호스트 키가 전과 달라요 (거쳐 가는 서버일 수도 있어요). 다른 서버일 수 있으니 까닭을 확인한 뒤 ~/.ssh/known_hosts 에서 옛 키를 지우세요",
                            "the host key changed (maybe the jump server’s). It may be a different server: find out why, then remove the old key from ~/.ssh/known_hosts"),
             NO_SHELL: t("로그인됐어요 (리눅스나 맥이 아니라 상태는 못 봐요)", "logged in (not Linux or macOS, so no status)")}[e.args[0]]
@@ -147,7 +149,7 @@ def edit(old=None):
     others = [n for n in machines.every() if n != m["name"]]
     via = t("거쳐 갈 서버: ", "Jump server: ") + (t("목록의 이름(%s)이나 사용자@주소", "a name from the list (%s) or user@address") % ", ".join(others) if others
                                               else t("사용자@주소", "user@address")) + (t(", - 는 거치지 않음", ", - for none") if m["jump"] else t(" (비우면 바로 붙음)", " (empty means a direct connection)"))
-    for field, label in (("name", t("이름 (goto 뒤에 칠 것)", "Name (what you type after goto)")), ("host", t("주소", "Address")),
+    for field, label in (("name", t("이름 (ssh 뒤에 칠 것)", "Name (what you type after ssh)")), ("host", t("주소", "Address")),
                          ("user", t("사용자", "User")), ("port", t("포트 (비우면 22)", "Port (empty means 22)")), ("jump", via)):
         got = ask(label, m[field])
         if got is None:
@@ -268,6 +270,9 @@ def main(argv):
             return (chip if word == "chip" else secret)(rest[0])
         if word == "machines" and not rest:
             return menu()
+        if word == "connect" and len(rest) == 1:
+            from paths import LIB
+            os.execv(os.path.join(LIB, "go"), ["go", rest[0] or "-"])   # 빈 이름과 옵션은 go 가 거절한다
         if word == "list" and not rest:
             print("\n".join(machines.every()))
             return 0

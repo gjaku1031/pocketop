@@ -1,3 +1,0 @@
-#!/bin/sh
-# 사람이 치는 명령: goto <서버 이름>. 설치가 /usr/local/bin 에 놓는다. 확장의 명령(commands)으로 내놓지 않는 까닭은 ../go 의 머리글
-exec "${POCKETOP_SSH_LIB:-/usr/local/lib/pocketop-ssh}/go" "$@"

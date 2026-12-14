@@ -135,7 +135,7 @@ Pocketop is licensed under the [GNU General Public License v3.0](LICENSE). Contr
 
 ## Muting alerts from some herdr panes
 
-This works with the “Server connections” extension, and in Ubuntu homes that an earlier version set up for [herdr](https://github.com/herdrdev/herdr). With the extension, `pocketop-ssh mute <machine> '<pane name>'` edits the list for you.
+This works with the “Server connections” extension, and in Ubuntu homes that an earlier version set up for [herdr](https://github.com/herdrdev/herdr). With the extension, `/opt/pocketop/bin/pocketop-ssh mute <machine> '<pane name>'` edits the list for you.
 
 On the machine where herdr runs, put pane names in `~/.config/deck/alert-mute`, one per line. `*` matches anything and `#` starts a comment line. The phone then neither vibrates nor notifies for those panes, from the next alert on:
 

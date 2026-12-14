@@ -18,7 +18,7 @@ import alerts
 import machines
 import stats
 from link import AWAY, CHANGED_KEY, DENIED, DOWN, NEW_KEY, NO_SHELL, Failed, Link
-from paths import MOVED, attached, setting
+from paths import GOTO_LEFT, MOVED, attached, setting
 from words import t
 
 # 거르개와 칩이 부르는 abstract 이름 (lib/go 의 DECK_ALERT_SOCKET 과 같다)
@@ -247,6 +247,21 @@ def keep_old_ways():
         os.unlink(MOVED)
 
 
+def tell_goto_left():
+    """1.2.0 에서 goto 가 없어졌다. 사람이 고쳐 쓴 줄은 건드리지 않고 무엇을 바꾸면 되는지 한 번 알린다"""
+    try:
+        with open(GOTO_LEFT, encoding="utf-8") as f:
+            names = f.read().split()
+        os.unlink(GOTO_LEFT)
+    except OSError:
+        return
+    if names:
+        notify(t("goto 명령이 없어졌어요", "The goto command is gone"),
+               t("~/.bashrc 나 ~/.bash_aliases 에 goto 를 부르는 줄이 남아 있어요 (%s). goto 를 %s 로 바꾸세요",
+                 "~/.bashrc or ~/.bash_aliases still calls goto (%s). Replace goto with %s") % (", ".join(names)[:200], "/opt/pocketop/bin/pocketop-ssh connect"), "goto")
+
+
 def main():
     keep_old_ways()
+    tell_goto_left()
     Watch(notify).run()

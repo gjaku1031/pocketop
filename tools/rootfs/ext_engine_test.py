@@ -590,14 +590,20 @@ class EngineTest(EngineBase):
         지울 때 그 줄을 건드리지 않는다. 남길 이름이 없으면 알릴 것도 없다"""
         rc, conf, old_rc = HOME + "/.bashrc", HOME + "/.ssh/config", "# >>> pocketop:ssh >>>\n:\n# <<< pocketop:ssh <<<\n"
 
-        def old():
+        goto = "# 적어 두었어요 [pocketop-ssh]\nif command -v goto >/dev/null; then\n  alias dev='goto dev'\nfi\n"   # 1.1 이 남긴 것
+
+        def old(version="1.0.2"):
             b = tempfile.mkdtemp(prefix="bundle-") + "/ssh"
             shutil.copytree(REPO + "/extensions/ssh", b)
             m = load(b + "/extension.json")
             files = [f for f in m["permissions"]["files"] if not f["path"].startswith("/usr/local/") or f["path"].endswith("/")]
             with open(b + "/extension.json", "w") as f:
-                json.dump(dict(m, version="1.0.2", permissions=dict(m["permissions"], files=files + [{"path": "~/.bashrc", "mode": "block"}])), f)
+                more = {"path": "~/.bashrc", "mode": "block"} if version == "1.0.2" else {"path": "/usr/local/bin/goto"}
+                json.dump(dict(m, version=version, permissions=dict(m["permissions"], files=files + [more])), f)
             with open(b + "/install.sh", "w") as f:
+                if version != "1.0.2":
+                    f.write("#!/bin/sh\nset -e\nmkdir -p /usr/local/lib/pocketop-ssh/bin\n: > /usr/local/lib/pocketop-ssh/bin/goto\n: > /usr/local/bin/goto\n")
+                    return b
                 f.write("#!/bin/sh\nset -e\nmkdir -p /usr/local/lib/pocketop-ssh\n: > /usr/local/lib/pocketop-ssh/aliases.sh\n"
                         "grep -q pocketop:ssh ~/.bashrc || printf '%s' '" + old_rc + "' >> ~/.bashrc\n")
             return b
@@ -610,11 +616,13 @@ class EngineTest(EngineBase):
         with open(rc) as f:   # 게스트의 홈에 처음부터 있는 것
             before = f.read()
         app = "# >>> Deck: herdr alias (Deck 이 고쳐 씀) >>>\n:\n# <<< Deck: herdr alias <<<\n"
-        for name, first, hosts in (("1.0.2", "a=1\n", "Host dev\n"), ("1.0.2 이름 없음", "a=1\n", ""), ("앱", "a=1\n" + app, "Host dev\n")):
+        for name, first, hosts in (("1.0.2", "a=1\n", "Host dev\n"), ("1.0.2 이름 없음", "a=1\n", ""), ("앱", "a=1\n" + app, "Host dev\n"), ("1.1.1", "a=1\n" + goto, "Host dev\n")):
             with self.subTest(name), self.cleaned():
                 write(rc, first)
                 write(conf, hosts)
-                if name != "앱":
+                if name == "1.1.1":
+                    engine("install", old(name), check=0)
+                elif name != "앱":
                     engine("install", old(), check=0)
                     self.assertEqual(first + old_rc, read(rc))
                 res = engine("install", REPO + "/extensions/ssh", check=0)[1]["result"]
@@ -622,9 +630,10 @@ class EngineTest(EngineBase):
                 self.assertEqual([rc] if hosts else [], res["touched"])
                 self.assertEqual([], res["undeclaredFiles"])
                 self.assertNotIn("pocketop:ssh", now)
-                self.assertFalse(os.path.exists("/usr/local/lib/pocketop-ssh/aliases.sh"))
+                for gone in ("lib/pocketop-ssh/aliases.sh", "lib/pocketop-ssh/bin/goto", "bin/goto"):
+                    self.assertFalse(os.path.exists("/usr/local/" + gone), gone)
                 if hosts:
-                    self.assertTrue(now.startswith(first) and "\n  alias dev='goto dev'\n" in now, now)
+                    self.assertTrue(now.startswith(first.replace(goto, "")) and "\n  alias dev='/opt/pocketop/bin/pocketop-ssh connect dev'\n" in now and "goto" not in now, now)
                 else:
                     self.assertEqual(first, now)
                 said = engine("uninstall", "ssh", "--purge", check=0)[1]["result"]

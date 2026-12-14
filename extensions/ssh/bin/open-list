@@ -1,0 +1,21 @@
+#!/bin/sh
+# 설정의 '서버 목록 열기': 데스크탑에 터미널 창을 띄워 서버 목록을 연다. 설정의 단추(run)는 화면 없이 돌고 폰 터미널을 열 길이 없다 (규격 3.8)
+run=${XDG_RUNTIME_DIR:-/run/deck}
+list="/opt/pocketop/bin/pocketop-ssh machines"
+if [ "${POCKETOP_DESKTOP_UP:-0}" = 1 ]; then
+  # 창이 시작 메뉴에서 띄운 것과 같은 환경(GPU, 언어)으로 뜨게
+  # shellcheck source=/dev/null
+  if [ -r "$run/deck-session-env" ]; then . "$run/deck-session-env"; fi
+  export DECK_TERM=desktop
+  # shellcheck disable=SC2086  # 명령과 인자로 나눈다
+  if command -v ghostty > /dev/null; then
+    # 이름을 따로 준다: 터미널 확장이 이 창을 제 터미널로 알고 앞뒤로 보내지 않게
+    exec ghostty --class=pocketop.servers --gtk-single-instance=false --quit-after-last-window-closed=true -e $list
+  elif command -v konsole > /dev/null; then
+    exec konsole --separate -e $list
+  fi
+fi
+case ${LANG:-} in
+  ko*) exec pocketop-ext notify --tag servers "데스크탑을 켜고 다시 누르거나, 폰 터미널에서 $list 를 치세요" ;;
+  *) exec pocketop-ext notify --tag servers "Start the desktop and tap this again, or type $list in the phone terminal" ;;
+esac

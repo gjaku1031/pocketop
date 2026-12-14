@@ -1,7 +1,6 @@
 #!/bin/bash
 # 데스크탑의 터미널 (ghostty 의 보통 창)
-#              usage: desktop-terminal window           데스크탑 없이 모니터에 터미널만 (타일의 monitor)
-#                     desktop-terminal toggle           독, 타일, 런처의 단축키: 없으면 열고, 뒤에 있으면 앞으로, 앞에 있으면 내린다
+#              usage: desktop-terminal toggle           독, 시작 메뉴, 런처의 단축키: 없으면 열고, 뒤에 있으면 앞으로, 앞에 있으면 내린다
 #                     desktop-terminal open             창을 열고 끝날 때까지 기다린다 (toggle 이 뒤로 띄운다)
 #                     desktop-terminal setup            데스크탑이 뜰 때 (startup): 실행 항목, ⌘V
 #                     desktop-terminal apply            설정값을 떠 있는 터미널에 (설정의 apply)
@@ -63,17 +62,12 @@ write_conf() {
 }
 
 # 이 확장의 값이 먼저, 사용자의 설정이 나중이라 사용자의 것이 이긴다 (ghostty 는 config-file 을 적힌 차례로 읽는다)
-terminal() { # terminal <class>
+terminal() {
   write_conf
-  local args=("--class=$1" --gtk-single-instance=false --working-directory=home
-    --config-default-files=false "--config-file=$CONF" "--config-file=?$HOME/.config/ghostty/config" "--config-file=?$HOME/.config/ghostty/config.ghostty")
-  if [ "$1" = $WINDOW ]; then
+  local args=("--class=$WINDOW" --gtk-single-instance=false --working-directory=home
+    --config-default-files=false "--config-file=$CONF" "--config-file=?$HOME/.config/ghostty/config" "--config-file=?$HOME/.config/ghostty/config.ghostty"
     # 창이 없는데 ghostty 만 남으면 다시 열 수 없다: 사용자의 설정보다 뒤에 읽힌다
-    args+=(--keybind=super+n=new_window "--config-file=$POCKETOP_EXT_DIR/window.conf")
-  else
-    # 모니터를 채우는 창은 하나다: 새 창을 여는 키를 삼킨다. unbind 로 풀면 키가 셸에 글자로 샌다
-    args+=(--window-decoration=none --maximize=true --keybind=super+n=ignore --keybind=ctrl+shift+n=ignore)
-  fi
+    --keybind=super+n=new_window "--config-file=$POCKETOP_EXT_DIR/window.conf")
   ghostty "${args[@]}" < /dev/null 8>&- &
   wait $!
 }
@@ -91,19 +85,7 @@ open() {
   exec 8>> "$RUN/pocketop-terminal-window.lock"
   flock -n 8 || return 0   # 막 여는 중
   session
-  terminal $WINDOW
-}
-
-window() {
-  # 데스크탑 세션이 없어 GPU 를 쓰는 길도 여기서 고른다 (앱의 deck-desktop 과 같은 값). ghostty 는 OpenGL 4.3 이 있어야 뜬다
-  local icd=/usr/local/share/vulkan/icd.d/ddturnip1_icd.json
-  [ -e "$icd" ] || icd=/usr/share/vulkan/icd.d/freedreno_icd.json
-  if [ -e "$icd" ] && [ ! -e ~/.config/deck/desktop-software ]; then
-    export VK_ICD_FILENAMES=$icd MESA_DISK_CACHE_DATABASE=1 MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink LIBGL_KOPPER_DRI2=true
-    [ -e /usr/local/lib/libdeckgpu.so ] && export LD_PRELOAD="${LD_PRELOAD:-}:/usr/local/lib/libdeckgpu.so"
-  fi
-  export GDK_BACKEND=wayland DECK_TERM=desktop SHELL=${SHELL:-/bin/bash}
-  terminal deck.monitor-term
+  terminal
 }
 
 # 시작 메뉴에서 연 ghostty 의 창. KWin 의 창 검색으로 후보를 받고 이름이 꼭 같은지 본다
@@ -211,7 +193,7 @@ setup() {
 
 apply() {
   write_conf
-  pkill -USR2 -f -- "--class=(deck\.monitor-term|pocketop\.ghostty) " || true   # ghostty 는 USR2 에 설정을 다시 읽는다
+  pkill -USR2 -f -- "--class=pocketop\.ghostty " || true   # ghostty 는 USR2 에 설정을 다시 읽는다
   # 데스크탑이 꺼져 있으면 다음에 뜰 때 setup 이 맞춘다
   if [ "${POCKETOP_SETTING:-}" = cmd-copy-paste ]; then settle; wait_paste; fi
   return 0
@@ -226,7 +208,6 @@ first() {
 
 undo() {
   # 데스크탑의 창은 끄지 않는다: 사람이 연 것이다
-  pkill -f -- '--class=deck.monitor-term '
   [ ! -e "$PASTE" ] || "$POCKETOP_EXT_DIR/paste-key.sh" on
   # KWin 이 적어 둔 우리 단축키의 이름. 켜져 있으면 reload.sh 가 KDE 에 청한다. 옛 손질이 있으면 그것의 이름이다
   legacy || desktop_up || ! command -v kwriteconfig6 > /dev/null || kwriteconfig6 --file kglobalshortcutsrc --group kwin --key $KEY --delete
@@ -234,7 +215,7 @@ undo() {
 }
 
 case ${1:-} in
-  open|window|toggle|setup|apply|first|place|settle|undo) "$1" ;;
+  open|toggle|setup|apply|first|place|settle|undo) "$1" ;;
   paste-wait) paste_wait ;;
-  *) echo "usage: desktop-terminal open | window | toggle | setup | apply | first | place | settle | undo" >&2; exit 2 ;;
+  *) echo "usage: desktop-terminal open | toggle | setup | apply | first | place | settle | undo" >&2; exit 2 ;;
 esac

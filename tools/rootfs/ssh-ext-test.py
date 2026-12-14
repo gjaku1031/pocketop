@@ -98,7 +98,7 @@ class Copies(unittest.TestCase):
     def test_skill_and_manifest_name_real_commands(self):
         with open(os.path.join(EXT, "extension.json"), encoding="utf-8") as f:
             m = json.load(f)
-        self.assertEqual({s["id"]: s["default"] for s in m["settings"]}, {"session": "auto", "watch": False})
+        self.assertEqual({s["id"]: s["default"] for s in m["settings"] if "default" in s}, {"session": "auto", "watch": False})
 
 
 class Shims(Case):
@@ -587,14 +587,38 @@ class Go(Case):
         self.assertEqual(self.go("drop")[0], 255)   # 붙은 적이 없으면 되풀이하지 않는다
         self.assertEqual(get(os.path.join(HOME, "drops")), "1\n")
 
-    def test_goto(self):
-        """사람이 치는 명령. 확장의 환경을 거치지 않는다: 거치면 우분투 안의 herdr 에서 사람이 쓰는 Claude 의 MCP 가 막힌다 (ADR-0048)"""
+    def app(self, *args, typed=None):
+        return subprocess.run([APP, *args], input=typed, capture_output=True, text=True, check=False, timeout=20)
+
+    def test_connect_leaves_the_mark(self):
+        """alias 가 부르는 connect 와 서버 목록의 번호는 같은 길이다: 붙은 동안 막대의 칩과 패널 목록이 보는 표시가 같은 자리에 같은 꼴로 있고, 끝나면 없다"""
         settings(session="herdr")
         self.local_herdr()
-        out = subprocess.run([os.path.join(LIB, "bin/goto"), "dev"], capture_output=True, text=True, check=True).stdout
-        self.assertIn("herdr[--remote dev] dev iTerm.app id=none", out)
-        no = subprocess.run([os.path.join(LIB, "bin/goto")], capture_output=True, text=True, check=False)
-        self.assertEqual((no.returncode, "goto <서버 이름>" in no.stderr), (2, True))
+        put(paths.SSH_CONFIG, "Host dev\n")
+        for args, typed in ((("connect", "dev"), None), (("machines",), "1\nq\n")):
+            r = self.app(*args, typed=typed)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("herdr[--remote dev] dev iTerm.app id=none\ndev unknown\n", r.stdout, args)
+            self.assertEqual(os.listdir(paths.ATTACHED), [])
+        for bad in ("", "-oProxyCommand=x"):
+            no = self.app("connect", bad)
+            self.assertEqual((no.returncode, "pocketop-ssh connect <서버 이름>" in no.stderr), (2, True), bad)
+
+    def test_open_list(self):
+        """설정의 '서버 목록 열기': 데스크탑이 떠 있으면 터미널 창에, 아니면 여는 법을 폰에 알린다"""
+        put(os.path.join(BIN, "konsole"), '#!/bin/sh\necho "konsole[$*] $DECK_TERM $GPU" >> "$HOME/opened"\n', 0o755)
+        put(os.path.join(HOME, "run/deck-session-env"), "export GPU=zink\n")
+        env = dict(os.environ, XDG_RUNTIME_DIR=os.path.join(HOME, "run"), LANG="ko_KR.UTF-8")
+        run = lambda up: subprocess.run([os.path.join(EXT, "bin/open-list")], env=dict(env, POCKETOP_DESKTOP_UP=up), check=True)
+        run("1")
+        put(os.path.join(BIN, "ghostty"), '#!/bin/sh\necho "ghostty[$*] $DECK_TERM $GPU" >> "$HOME/opened"\n', 0o755)
+        run("1")
+        self.assertEqual(self.lines(os.path.join(HOME, "opened")), [
+            "konsole[--separate -e /opt/pocketop/bin/pocketop-ssh machines] desktop zink",
+            "ghostty[--class=pocketop.servers --gtk-single-instance=false --quit-after-last-window-closed=true -e /opt/pocketop/bin/pocketop-ssh machines] desktop zink"])
+        self.assertFalse(os.path.exists(os.path.join(HOME, "ext.log")))
+        run("0")
+        self.assertIn("notify|--tag|servers|데스크탑을 켜고", get(os.path.join(HOME, "ext.log")))
 
     def test_refuses_options(self):
         self.assertEqual(self.go("-oProxyCommand=x")[0], 2)
@@ -686,6 +710,7 @@ class Install(Case):
         box = os.path.join(HOME, "box")
         if not os.path.isdir(box):
             shutil.copytree(EXT, box, ignore=shutil.ignore_patterns("__pycache__"))
+            put(os.path.join(box, "py/keep_names.py"), get(os.path.join(box, "py/keep_names.py")).replace("/opt/", HOME + "/opt/"))
             put(os.path.join(box, "install.sh"), get(os.path.join(box, "install.sh")).replace("/usr/local/", HOME + "/usr/"), 0o755)
         dirs = {"POCKETOP_EXT_STATE": paths.STATE, "POCKETOP_EXT_CONFIG": os.path.dirname(paths.SETTINGS)}
         os.makedirs(dirs["POCKETOP_EXT_CONFIG"], exist_ok=True)
@@ -700,8 +725,9 @@ class Install(Case):
         self.assertFalse(os.path.exists(paths.MOVED))
         self.assertFalse(os.path.exists(os.path.join(HOME, ".claude")))
         self.assertTrue(os.access(os.path.join(HOME, "usr/lib/pocketop-ssh/herdr-bin/ssh"), os.X_OK))
-        for f in ("bin/goto", "sbin/herdr"):
-            self.assertTrue(os.access(os.path.join(HOME, "usr", f), os.X_OK), f)
+        self.assertTrue(os.access(os.path.join(HOME, "usr/sbin/herdr"), os.X_OK))
+        self.assertFalse(os.path.exists(os.path.join(HOME, "usr/bin/goto")))
+        self.assertFalse(os.path.exists(paths.GOTO_LEFT))
         machines.put(dict(machines.EMPTY, name="dev", host="192.0.2.1", jump="home"))
         self.script("uninstall.sh")
         self.assertEqual((get(os.path.join(HOME, ".bashrc")), get(paths.SSH_CONFIG)), (rc, conf))   # 새로 깐 홈의 ~/.bashrc 는 건드리지 않는다
@@ -769,9 +795,51 @@ class Install(Case):
     OLD_RC = "# >>> pocketop:ssh >>>\n[ -r /usr/local/lib/pocketop-ssh/aliases.sh ] && . /usr/local/lib/pocketop-ssh/aliases.sh\n# <<< pocketop:ssh <<<\n"
 
     def shell(self, line):
-        """그 ~/.bashrc 를 읽은 셸에서 (goto 는 깔린 것)"""
+        """그 ~/.bashrc 를 읽은 셸에서. 엔진이 내놓는 명령은 깔려 있다"""
+        if not os.path.exists(os.path.join(HOME, "gone")):
+            put(os.path.join(HOME, "opt/pocketop/bin/pocketop-ssh"), "#!/bin/sh\necho \"$*\"\n", 0o755)
         env = dict(os.environ, PATH=HOME + "/usr/sbin:" + HOME + "/usr/bin:/usr/bin:/bin")
         return subprocess.run(["bash", "--norc", "-c", "shopt -s expand_aliases; . ~/.bashrc; " + line], capture_output=True, text=True, check=False, env=env).stdout.splitlines()
+
+    @staticmethod
+    def alias(name):
+        return "alias %s='%s/opt/pocketop/bin/pocketop-ssh connect %s'" % (name, HOME, name)
+
+    # 1.1 이 ~/.bashrc 에 남긴 글 그대로
+    RC_1_1 = ("# 서버 이름만 쳐서 붙는 alias. 저절로 되던 것을 서버 연결 확장이 한 번 적어 두었어요. 이제 직접 고치거나 지우세요 [pocketop-ssh]\n"
+              "if command -v goto >/dev/null; then\n  alias dev='goto dev'\n%s  alias two='goto two'\n  PATH=/usr/local/lib/pocketop-ssh/bin:$PATH   # herdr\nfi\n")
+
+    def test_updating_from_1_1(self):
+        """1.1 이 goto 로 적어 준 줄은 글이 그대로일 때만 한 번 바꾼다. 링크와 앞뒤 줄은 그대로이고, goto 를 부르는 줄이 남으면 한 번 알린다"""
+        rc, real = os.path.join(HOME, ".bashrc"), os.path.join(HOME, "dotfiles/rc")
+        put(real, "a=1\n" + self.RC_1_1 % "" + "b=2", 0o640)
+        os.symlink(real, rc)
+        put(paths.SSH_CONFIG, "Host dev two\n")
+        put(os.path.join(HOME, "usr/lib/pocketop-ssh/bin/goto"), "")
+        self.script("install.sh", POCKETOP_ACTION="update")
+        want = "a=1\n" + self.RC_1_1.replace("command -v goto >/dev/null", "[ -x %s/opt/pocketop/bin/pocketop-ssh ]" % HOME) % "" + "b=2"
+        for n in ("dev", "two"):
+            want = want.replace("alias %s='goto %s'" % (n, n), self.alias(n))
+        self.assertEqual((get(rc), os.path.islink(rc), os.stat(real).st_mode & 0o777), (want, True, 0o640))
+        self.assertEqual(self.shell("alias; eval dev"), [self.alias("dev"), self.alias("two"), "connect dev"])
+        self.assertFalse(os.path.exists(os.path.join(HOME, "usr/lib/pocketop-ssh/bin/goto")) or os.path.exists(paths.GOTO_LEFT))
+        self.script("install.sh", POCKETOP_ACTION="update")
+        self.assertEqual(get(rc), want)
+
+        # 사람이 고친 줄, 사람이 따로 쓴 줄, 지운 뒤 새로 까는 홈
+        mine = "alias d='TERM=xterm goto dev'\n# goto two\nalias two='goto two'\n"
+        put(real, self.RC_1_1 % "  alias x='goto dev'  # 내 것\n" + mine)
+        self.script("install.sh")
+        text = get(rc)
+        self.assertTrue(text.endswith("fi\n" + mine) and "  alias x='goto dev'  # 내 것\n" in text and "  " + self.alias("dev") + "\n" in text, text)
+        for _ in range(2):
+            watch.tell_goto_left()
+        said = self.lines(os.path.join(HOME, "ext.log"))
+        self.assertEqual(len(said), 1, said)
+        self.assertIn("(dev, two). goto 를 /opt/pocketop/bin/pocketop-ssh connect 로 바꾸세요", said[0])
+        put(real, "goto() { cd \"$1\"; }\ngoto dev\n")   # 사람의 goto
+        self.script("install.sh")
+        self.assertFalse(os.path.exists(paths.GOTO_LEFT))
 
     def test_moving_from_the_app(self):
         """앱이 만들어 주던 이름들이 사람의 alias 로 남는다. 앱은 제 블록만 거두고, 확장을 지워도 그 줄은 남되 걸리지 않는다"""
@@ -782,7 +850,7 @@ class Install(Case):
         self.script("install.sh")   # 끊겨 다시 돌아도 한 번만
         self.assertTrue(os.path.exists(paths.MOVED))
         self.assertEqual(os.stat(rc).st_mode & 0o777, 0o640)
-        want = ["alias dev='goto dev'", "alias mine='ssh mine'", "alias two='goto two'"]
+        want = [self.alias("dev"), "alias mine='ssh mine'", self.alias("two")]
         self.assertEqual(self.shell("alias; command -v herdr"), want + [HOME + "/usr/sbin/herdr"])
         left = get(rc).replace(self.APP_RC, "")   # 앱이 하는 일 (GuestHerdr.withdraw)
         put(rc, left)
@@ -790,7 +858,8 @@ class Install(Case):
         self.script("install.sh", POCKETOP_ACTION="update")
         self.script("uninstall.sh")
         self.assertEqual(get(rc), left)
-        os.unlink(os.path.join(HOME, "usr/bin/goto"))   # 엔진이 지운다
+        os.unlink(os.path.join(HOME, "opt/pocketop/bin/pocketop-ssh"))   # 엔진이 지운다
+        put(os.path.join(HOME, "gone"), "")
         self.assertEqual(self.shell("alias"), ["alias mine='ssh mine'"])
 
     def test_updating_from_1_0_2(self):
@@ -805,8 +874,8 @@ class Install(Case):
         self.assertFalse(os.path.exists(os.path.join(HOME, "usr/lib/pocketop-ssh/aliases.sh")))
         self.assertTrue(os.path.islink(rc))
         text = get(rc)
-        self.assertTrue(text.startswith("a=1\n# ") and text.endswith("\nif command -v goto >/dev/null; then\n  alias dev='goto dev'\nfi\nalias two=mine\n"), text)
-        self.assertEqual(self.shell("alias"), ["alias dev='goto dev'", "alias two='mine'"])
+        self.assertTrue(text.startswith("a=1\n# ") and text.endswith("\nif [ -x %s/opt/pocketop/bin/pocketop-ssh ]; then\n  %s\nfi\nalias two=mine\n" % (HOME, self.alias("dev"))), text)
+        self.assertEqual(self.shell("alias"), [self.alias("dev"), "alias two='mine'"])
         put(real, self.OLD_RC + "a=1\n")   # 남길 이름이 없다
         put(paths.SSH_CONFIG, "")
         self.script("install.sh", POCKETOP_ACTION="update")
