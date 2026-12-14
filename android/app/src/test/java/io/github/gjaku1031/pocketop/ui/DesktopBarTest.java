@@ -113,7 +113,7 @@ class DesktopBarTest {
     @Test
     void 연결_창이_없으면_붙은_머신이_있어도_연결_칩이_없다() throws Exception {
         // 확장 ssh 를 깔기 전에 연 herdr 가 아직 붙어 있는 때: 서버 칩은 확장의 것 하나다. 창이 없는 앱의 칩은 눌러도 아무 일이 없었다
-        WidgetChip link = new WidgetChip("ssh/link", true, 40, new PaintOps(FAKE), true, null);
+        WidgetChip link = new WidgetChip("ssh/link", true, 40, new PaintOps(FAKE), false, true, null);
         JSONObject o = new JSONObject(DesktopBar.body(FAKE, "dev", false, TopBarLine.machine("dev", MachineStats.parse(MachineStatsTest.SAMPLE), false), null,
                 "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[]{null, panel(), panel()}, DesktopBar.Anim.NONE, NO_MEDIA,
                 List.of("pocketop/bar-connect", "ssh/link", "pocketop/bar-machine", "pocketop/bar-clock"), List.of(link)));
@@ -178,7 +178,7 @@ class DesktopBarTest {
 
     @Test
     void 칩은_배치에_적힌_것만_그_차례로() throws Exception {
-        WidgetChip x = new WidgetChip("example.a/x", false, 40, new PaintOps(FAKE), false, panel()), y = new WidgetChip("example.a/y", true, 40, new PaintOps(FAKE), false, null);
+        WidgetChip x = new WidgetChip("example.a/x", false, 40, new PaintOps(FAKE), false, false, panel()), y = new WidgetChip("example.a/y", true, 40, new PaintOps(FAKE), false, false, null);
         JSONObject o = body(new MediaInUse.Snapshot(true, true, null, null, null, null),
                 List.of("example.a/y", "pocketop/bar-connect", "pocketop/bar-clock", "pocketop/bar-mic", "example.a/x", "pocketop/bar-usage"), List.of(x, y));
         assertEquals(List.of("example.a/y", "connect", "clock", "mic", "example.a/x", "usage"), ids(o));

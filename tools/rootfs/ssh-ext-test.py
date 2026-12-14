@@ -422,10 +422,21 @@ class Service(Case):
         self.assertEqual([i["label"] for i in got["items"]], ["CPU", "메모리"])
         self.assertEqual(self.w.chip("link")["text"], "dev")
         self.assertEqual(len(self.lines()), 1)
+        self.assertEqual(got["icon"], "nf:f013")
         self.w.links["dev"].used -= watch.IDLE_S + 1
         self.assertFalse(self.w.tidy())
         self.attach("@local")
         self.assertEqual(self.w.chip("load"), {"hidden": True})
+
+    def test_gear(self):
+        """막대 맨 앞의 톱니바퀴: 서버 CPU 가 30% 부터 돈다. 값을 모르면 멈춰 있다"""
+        self.attach("dev")
+        for seen, spin in ((None, False), ({"stats": {"cpu": 0.299, "cores": 4}, "failed": None}, False), ({"stats": {"cpu": 0.3, "cores": 4}, "failed": None}, True),
+                           ({"stats": {}, "failed": "away"}, False)):
+            if seen:
+                self.w.seen["dev"] = dict(seen, latency=None, at=time.monotonic())
+            got = self.w.load_chip("dev")
+            self.assertEqual((got["icon"], got["spin"]), ("nf:f013", spin), seen)
 
     def test_backs_off(self):
         settings()

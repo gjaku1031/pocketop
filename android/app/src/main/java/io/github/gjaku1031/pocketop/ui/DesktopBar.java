@@ -26,7 +26,7 @@ import java.util.Map;
  *  "chips":[{"id":"connect"|"machine"|"usage"|"camera"|"mic"|"clock", "w":너비, "ops":[…], "tip":글|null,
  *            "short":{"w","ops"}|null}, …],                                  short = 덧붙임 글을 뺀 모양 (좁을 때)
  *  확장의 칩(id 에 빗금) "side":"start"|"end", "press":bool                    자리와, 창이 없을 때 누르면 앱에 알릴지 ({@link WidgetChip})
- *  머신 칩 "anim":{"spin":bool}, 사용량 칩 "anim":{"working":bool}               아이콘 움직임 상태 (#429, {@link Anim})
+ *  머신 칩과 확장의 칩 "anim":{"spin":bool}, 사용량 칩 "anim":{"working":bool}   아이콘 움직임 상태 (#429, {@link Anim})
  *  "desk":{"seen":bool, "cards":[{"id","w","h","ops","press"}, …]}            바탕 위 위젯 (#160, {@link DeskCard}). 바탕에 놓이지 않았으면 없다
  *  "panels":{"connect":{"w","h","ops","at"}, "machine":{…}, "usage":{…}}}  at = 그 값을 받은 때 (ms, 모르면 0)</pre>
  * 칩은 보일 차례대로 든다: 켜고 끄기와 차례는 설정의 위젯 배치가 정한다 ({@code widget.WidgetLayout}, #159).
@@ -46,21 +46,25 @@ public final class DesktopBar {
 
     /**
      * 칩 아이콘의 움직임 상태 (#429): 값만 싣고 움직임은 위젯(DeckMotion.qml)이 돌린다. 머신 칩의 톱니바퀴는 CPU 가 바쁘면(30% 부터) 천천히 돌고,
-     * 사용량 칩의 Claude 마스코트는 붙은 머신의 에이전트가 일하는 동안 움직인다. 둘 다 아니면 위젯은 다시 그리지 않는다
+     * 사용량 칩의 Claude 마스코트는 붙은 머신의 에이전트가 일하는 동안 움직인다. 확장의 칩은 확장이 켠 동안 아이콘이 돈다 ({@link WidgetChip#spin}, 이 저장소 #179).
+     * 아무것도 아니면 위젯은 다시 그리지 않는다
      */
     public static final class Anim {
-        public static final Anim NONE = new Anim(false, false);
+        /** 데스크탑이 앞이 아니다: 확장의 칩까지 모두 멈춘다 */
+        public static final Anim NONE = new Anim(false, false, false);
         /** 이 CPU % 부터 돈다 */
         static final double BUSY = 30;
         /** 톱니바퀴가 돈다 (빠르기는 늘 같다, 사용자 12-07) */
         public final boolean spin;
         /** 에이전트가 하나라도 일하는 중 (herdr working) */
         public final boolean working;
+        /** 데스크탑이 앞이다 */
+        final boolean front;
 
-        Anim(boolean spin, boolean working) { this.spin = spin; this.working = working; }
+        private Anim(boolean spin, boolean working, boolean front) { this.spin = spin; this.working = working; this.front = front; }
 
         /** cpuPct = 붙은 머신 CPU % (모르면 NaN) */
-        public static Anim of(double cpuPct, boolean working) { return new Anim(spin(cpuPct), working); }
+        public static Anim of(double cpuPct, boolean working) { return new Anim(spin(cpuPct), working, true); }
 
         /** {@link #BUSY}% 부터 돈다 (모르면 멈춤) */
         static boolean spin(double cpuPct) { return !Double.isNaN(cpuPct) && cpuPct >= BUSY; }
@@ -139,7 +143,8 @@ public final class DesktopBar {
             Map<String, JSONObject> made = new HashMap<>();
             // 창이 없으면 칩도 없다: 확장 ssh 가 깔린 동안 서버 칩은 확장의 것 하나다 (깔기 전에 연 herdr 가 아직 붙어 있어도)
             if (panels[0] != null) made.put(BuiltinWidgets.barId("connect"), connectChip(p, target));
-            for (WidgetChip c : extra) made.put(c.id(), chip(c.id(), c.w(), c.ops(), null).put("side", c.start() ? "start" : "end").put("press", c.press()));
+            for (WidgetChip c : extra) made.put(c.id(), chip(c.id(), c.w(), c.ops(), null).put("side", c.start() ? "start" : "end").put("press", c.press())
+                    .put("anim", new JSONObject().put("spin", anim.front && c.spin())));
             if (machine != null) made.put(BuiltinWidgets.barId("machine"), meterChip(p, "machine", machine).put("anim", new JSONObject().put("spin", anim.spin)));
             if (usage != null) made.put(BuiltinWidgets.barId("usage"), meterChip(p, "usage", usage).put("anim", new JSONObject().put("working", anim.working)));
             made.put(BuiltinWidgets.barId("camera"), mediaChip(p, "camera", MediaInUse.Kind.CAMERA, media));

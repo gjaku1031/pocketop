@@ -3,6 +3,7 @@
 #        hello-example show      큰 글자. ⏎ 를 누르면 끝난다 (타일, 앱 메뉴)
 #        hello-example started   우분투를 켠 때를 적어 둔다 (startup)
 #        hello-example since     적어 둔 때 (위젯)
+#        hello-example greeting  데스크탑 막대의 칩. show 가 떠 있는 동안 아이콘이 돈다 (위젯)
 set -eu
 state=${POCKETOP_EXT_STATE:?}   # 엔진과 /opt/pocketop/bin/hello-example 이 채운다 (규격 4.2)
 case ${LANG:-} in
@@ -13,6 +14,9 @@ esac
 case ${1:-show} in
   line) echo "$hello" ;;
   show)
+    mkdir -p "$state"
+    echo $$ > "$state/showing"
+    trap 'rm -f "$state/showing"' EXIT
     figlet Hello   # figlet 의 글꼴에는 한글이 없다
     echo "$hello"
     printf '\n%s ' "$enter"
@@ -21,5 +25,9 @@ case ${1:-show} in
     mkdir -p "$state"
     date +%H:%M > "$state/started" ;;
   since) if [ -r "$state/started" ]; then cat "$state/started"; else echo '—'; fi ;;
-  *) echo 'usage: hello-example line|show|started|since' >&2; exit 2 ;;
+  greeting)
+    # 터미널을 그냥 닫으면 파일이 남는다: 그 프로세스가 살아 있는지 본다
+    if pid=$(cat "$state/showing" 2>/dev/null) && kill -0 "$pid" 2>/dev/null; then spin=true; else spin=false; fi
+    printf '{ "icon": "nf:f075", "text": "Hello", "spin": %s }\n' "$spin" ;;
+  *) echo 'usage: hello-example line|show|started|since|greeting' >&2; exit 2 ;;
 esac

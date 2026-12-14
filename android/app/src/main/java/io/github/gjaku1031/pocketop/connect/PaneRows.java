@@ -41,7 +41,7 @@ public final class PaneRows {
             rows.add(new Line(cut(name(a)), s.text == 0 ? a.status : Texts.get(s.text), s.tone, a.workspace, Tone.MUTED));
         }
         if (shown < sorted.size()) rows.add(new Line("", Texts.get(R.string.panes_more, sorted.size() - shown), Tone.MUTED, "", Tone.MUTED));
-        return WidgetValue.panel(List.of(), rows);
+        return WidgetValue.panel(List.of(), rows, agents.stream().anyMatch(a -> State.of(a.status) == State.WORKING));
     }
 
     /** 앞에 설 것부터 */

@@ -33,6 +33,10 @@
     {
       "id": "since", "slot": "deck-side", "shape": "text", "label": { "en": "Ubuntu on since", "ko": "우분투를 켠 때" },
       "source": { "cmd": ["hello-example", "since"] }, "every": 60, "tap": { "terminal": ["hello-example", "show"] }
+    },
+    {
+      "id": "greeting", "slot": "desktop-bar-end", "shape": "chip",
+      "source": { "cmd": ["hello-example", "greeting"] }, "every": 5
     }
   ]
 }

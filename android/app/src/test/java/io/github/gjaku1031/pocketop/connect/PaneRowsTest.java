@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.connect;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.widget.WidgetValue;
@@ -42,6 +43,16 @@ class PaneRowsTest {
         assertEquals(8, l.size());
         assertTrue(l.get(0).startsWith("막힘"));
         assertEquals("|2개 더||MUTED", l.get(7));
+    }
+
+    /** 막대의 마스코트가 움직이는 동안 (#179). 앞의 여덟 줄에 들지 못한 것도 센다 */
+    @Test void 일하는_에이전트가_하나라도_있나() {
+        List<AgentList.Agent> many = new ArrayList<>();
+        for (int i = 0; i < 9; i++) many.add(agent("p" + i, i % 2 == 0 ? "blocked" : "done", "", ""));
+        assertFalse(PaneRows.of(many).busy());
+        many.add(agent("일", "working", "", ""));
+        assertTrue(PaneRows.of(many).busy());
+        for (WidgetValue v : List.of(PaneRows.of(List.of()), PaneRows.detached(), PaneRows.unread())) assertFalse(v.busy());
     }
 
     @Test void 보일_것이_없으면_까닭_한_줄() {

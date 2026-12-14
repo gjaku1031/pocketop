@@ -89,7 +89,7 @@ class WidgetChipTest {
     @Test void 앱의_칩_사이에_자리와_함께_실린다() throws Exception {
         WidgetChip start = chip(Shape.CHIP, null, "{\"text\":\"dev\",\"detail\":{}}");
         WidgetChip e = WidgetChip.of(DesktopBarTest.FAKE, shown(Slot.BAR_END, Shape.TEXT, null, null, null), true);
-        WidgetChip end = new WidgetChip("ssh/other", e.start(), e.w(), e.ops(), e.press(), e.panel());
+        WidgetChip end = new WidgetChip("ssh/other", e.start(), e.w(), e.ops(), e.spin(), e.press(), e.panel());
         JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, "dev", false, null, null, "12:00", new long[3], new DesktopBar.PanelOps[]{start.panel(), null, null}, DesktopBar.Anim.NONE, MediaInUse.Snapshot.NONE, List.of("pocketop/bar-connect", start.id(), end.id(), "pocketop/bar-clock"), List.of(start, end)));
         JSONArray c = o.getJSONArray("chips");
         assertEquals("connect", c.getJSONObject(0).getString("id"));
@@ -102,5 +102,50 @@ class WidgetChipTest {
     @Test void 앱이_머신을_보지_않으면_연결_칩이_없다() throws Exception {
         JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, null, false, null, null, "12:00", new long[3], new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE, MediaInUse.Snapshot.NONE, List.of("pocketop/bar-connect", "pocketop/bar-clock"), List.of()));
         assertEquals("clock", o.getJSONArray("chips").getJSONObject(0).getString("id"));
+    }
+
+    private static JSONObject barChip(WidgetChip c, DesktopBar.Anim anim) throws Exception {
+        JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, null, false, null, null, "12:00", new long[3], new DesktopBar.PanelOps[3], anim, MediaInUse.Snapshot.NONE, List.of(c.id()), List.of(c)));
+        return o.getJSONArray("chips").getJSONObject(0);
+    }
+
+    private static final DesktopBar.Anim FRONT = DesktopBar.Anim.of(Double.NaN, false);
+
+    /** 확장 ssh 의 서버 칩: 이전의 머신 칩처럼 맨 앞에 톱니바퀴 */
+    @Test void 막대_칩의_아이콘은_이름보다_앞이고_톱니바퀴는_앱의_그림이다() throws Exception {
+        JSONArray ops = chip(Shape.BARS, "서버 상태", "{\"icon\":\"nf:f013\",\"items\":[{\"label\":\"CPU\",\"value\":0.2}]}").ops().ops();
+        float cx = TopBarLayout.CHIP_PAD / 2 + TopBarLayout.ICON_W / 2, cy = TopBarLayout.HEIGHT / 2f;
+        PaintOps gear = new PaintOps(DesktopBarTest.FAKE);
+        MeterPaint.gear(gear, cx, cy, TopBarLayout.CHIP_TEXT, Palette.SUBTEXT0);
+        for (int i = 0; i < gear.ops().length(); i++) assertEquals(gear.ops().get(i).toString(), ops.get(i + 1).toString(), "바탕 바로 뒤");
+        assertEquals("서버 상태", ops.getJSONArray(gear.ops().length() + 1).getString(1));
+    }
+
+    @Test void spin_을_켠_값은_아이콘이_돈다() throws Exception {
+        WidgetChip on = chip(Shape.BARS, null, "{\"icon\":\"nf:f233\",\"spin\":true,\"items\":[{\"label\":\"CPU\",\"value\":0.4}]}");
+        assertTrue(barChip(on, FRONT).getJSONObject("anim").getBoolean("spin"));
+        JSONArray k = on.ops().ops().getJSONArray(1);
+        assertEquals("[\"k\",\"spin\",19,17]", k.toString(), "아이콘의 가운데를 축으로");
+        assertEquals("[\"k\",\"\",0,0]", on.ops().ops().getJSONArray(3).toString(), "아이콘만 돈다");
+        for (Shape s : List.of(Shape.ICON, Shape.CHIP)) assertTrue(barChip(chip(s, null, "{\"icon\":\"nf:f233\",\"spin\":true}"), FRONT).getJSONObject("anim").getBoolean("spin"), s.name());
+    }
+
+    @Test void 돌_것이_없으면_멈춰_있다() throws Exception {
+        for (String out : List.of("{\"icon\":\"nf:f013\"}", "{\"icon\":\"nf:f013\",\"spin\":false}", "{\"icon\":\"nf:f013\",\"spin\":1}", "{\"spin\":true}"))
+            assertFalse(barChip(chip(Shape.CHIP, null, out), FRONT).getJSONObject("anim").getBoolean("spin"), out);
+        String busy = "{\"icon\":\"nf:f013\",\"spin\":true}";
+        assertFalse(barChip(chip(Shape.TEXT, null, busy), FRONT).getJSONObject("anim").getBoolean("spin"), "아이콘을 그리지 않는 모양");
+        assertFalse(barChip(WidgetChip.of(DesktopBarTest.FAKE, shown(Slot.BAR_END, Shape.CHIP, null, busy, WidgetEngine.Failure.EXIT), false), FRONT).getJSONObject("anim").getBoolean("spin"), "멈춘 위젯");
+        assertFalse(barChip(chip(Shape.CHIP, null, busy), DesktopBar.Anim.NONE).getJSONObject("anim").getBoolean("spin"), "데스크탑이 뒤에 있으면 다시 그리지 않는다");
+    }
+
+    /** 진짜 Plasma 에서 도는지 보는 시험(tools/rootfs/desktop-ext-test.sh motion)이 쓰는 값은 앱이 쓰는 것 그대로다. 그리기를 바꿨으면 이 글로 그 파일을 고친다 */
+    @Test void 움직임_시험의_값_파일은_앱이_쓴_것이다() throws Exception {
+        WidgetChip gear = WidgetChip.of(DesktopBarTest.FAKE, shown(Slot.BAR_END, Shape.BARS, "서버 상태",
+                "{\"icon\":\"nf:f013\",\"spin\":true,\"items\":[{\"label\":\"CPU\",\"value\":0.4},{\"label\":\"메모리\",\"value\":0.5}]}", null), false);
+        String now = DesktopBar.body(DesktopBarTest.FAKE, null, false, null, TopBarLine.usage(DesktopBarTest.USAGE), "12.06 17:13 (일)", new long[]{0, 0, 0}, new DesktopBar.PanelOps[3],
+                DesktopBar.Anim.of(Double.NaN, true), MediaInUse.Snapshot.NONE, List.of(gear.id(), "pocketop/bar-usage", "pocketop/bar-clock"), List.of(gear));
+        JSONObject kept = new JSONObject(java.nio.file.Files.readString(java.nio.file.Path.of("../../tools/rootfs/plasma-container/motion.json")));
+        assertEquals(new JSONObject(now).toString(), kept.toString());
     }
 }
