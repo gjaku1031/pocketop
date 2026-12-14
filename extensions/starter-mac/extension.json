@@ -5,12 +5,12 @@
   "name": { "en": "Mac-style starter", "ko": "맥 스타일 스타터" },
   "summary": { "en": "A menu bar on top and a dock on the left", "ko": "위에는 메뉴 막대, 왼쪽에는 독" },
   "description": {
-    "en": "Replaces the KDE panel with a menu bar (start menu, app menus, notifications, chips) and a dock that hides by itself. The icons pinned to your panel move to the dock. The tray shows only notifications: KDE's volume and network icons are left out. ⌘⌥D turns hiding on and off. Pressing ⌘ alone no longer opens the start menu, and the screen corners do nothing, and shaking the mouse no longer enlarges the pointer.\nThe layout is changed once. Anything you change afterwards stays. When you remove the starter, the panels go back to how they were before.",
-    "ko": "KDE 의 막대를 위 메뉴 막대(시작 메뉴, 앱의 메뉴, 알림, 칩)와 저절로 숨는 왼쪽 독으로 바꿉니다. 막대에 고정해 둔 아이콘은 독으로 옮깁니다. 트레이에는 알림만 보이고, KDE 의 볼륨과 네트워크 아이콘은 빠집니다. ⌘⌥D 로 독이 숨는 것을 켜고 끕니다. ⌘ 만 눌러도 시작 메뉴가 열리지 않고, 화면 모서리는 아무 일도 하지 않습니다. 마우스를 흔들어도 커서가 커지지 않습니다.\n배치는 한 번만 바꿉니다. 그 뒤에 직접 바꾼 것은 그대로 둡니다. 지우면 막대가 깔기 전으로 돌아갑니다."
+    "en": "Replaces the KDE panel with a menu bar (start menu, app menus, notifications, chips) and a dock that hides by itself. The icons pinned to your panel move to the dock. The tray shows only notifications: KDE's volume and network icons are left out. ⌘⌥D turns hiding on and off. Pressing ⌘ alone no longer opens the start menu, the screen corners do nothing, and shaking the mouse no longer enlarges the pointer.\nThe layout is changed once. Anything you change afterwards stays. When you remove the starter, the panels go back to how they were before.\nA dark theme is included: KDE's Breeze Dark colours on a plain dark background, and the phone screen in the colour of the menu bar. It is not applied by itself. Apply it in Settings › Appearance › Theme. Removing the theme puts the colours back the way they were.",
+    "ko": "KDE 의 막대를 위 메뉴 막대(시작 메뉴, 앱의 메뉴, 알림, 칩)와 저절로 숨는 왼쪽 독으로 바꿉니다. 막대에 고정해 둔 아이콘은 독으로 옮깁니다. 트레이에는 알림만 보이고, KDE 의 볼륨과 네트워크 아이콘은 빠집니다. ⌘⌥D 로 독이 숨는 것을 켜고 끕니다. ⌘ 만 눌러도 시작 메뉴가 열리지 않고, 화면 모서리는 아무 일도 하지 않습니다. 마우스를 흔들어도 커서가 커지지 않습니다.\n배치는 한 번만 바꿉니다. 그 뒤에 직접 바꾼 것은 그대로 둡니다. 지우면 막대가 깔기 전으로 돌아갑니다.\n어두운 테마가 들어 있습니다. 데스크탑은 KDE 의 Breeze Dark 색과 어두운 단색 바탕이 되고, 폰 화면은 메뉴 막대와 같은 색이 됩니다. 저절로 입히지 않습니다. 설정 › 모양 › 테마에서 입힙니다. 해제하면 색이 입히기 전으로 돌아갑니다."
   },
   "icon": "nf:f108",
   "author": { "name": "Pocketop maintainers" },
-  "version": "1.1.1",
+  "version": "1.2.0",
   "license": "GPL-3.0-only AND LGPL-2.0-or-later",
   "minAppVersion": "0.3.0",
   "platforms": ["arm64-v8a"],
@@ -39,6 +39,19 @@
       "label": { "en": "Top bar height", "ko": "상단바 높이" },
       "sub": { "en": "The chips keep their size", "ko": "칩의 크기는 그대로예요" },
       "apply": ["starter-mac", "bar"]
+    }
+  ],
+  "themes": [
+    {
+      "id": "dark",
+      "name": { "en": "Dark", "ko": "어둡게" },
+      "deck": { "colors": { "background": "#11111b" } },
+      "desktop": {
+        "wallpaper": "#282c34",
+        "apply": "dark/apply.sh",
+        "revert": "dark/revert.sh",
+        "files": ["~/.config/kdeglobals", "~/.config/gtkrc", "~/.config/gtkrc-2.0", "~/.config/Trolltech.conf"]
+      }
     }
   ],
   "startup": [{ "id": "layout", "cmd": ["starter-mac", "place"], "when": "desktop" }],

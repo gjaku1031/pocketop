@@ -206,7 +206,7 @@
 - **소유자**는 GitHub 저장소면 계정이나 조직의 이름이다. 다른 곳의 git URL(개발자 옵션의 URL 추가, 결정 92)이면 경로의 첫 칸이고(`https://git.example.com/alice/foo` 는 `alice`), 경로가 한 칸뿐이면 호스트 이름의 점을 `-` 로 바꾼 것이다(`git-example-com`). id 에 쓸 수 없는 글자가 든 소유자의 저장소는 목록 밖 확장을 낼 수 없다.
 - 깔린 확장은 id 와 함께 **출처**(공식 목록인지, 어느 저장소인지)가 기록된다. 같은 id 가 다른 출처에서 오면 업데이트가 아니라 거절이다. 아래 둘만 이어 준다.
   - **공식으로 올림** (결정 85): 공식 목록의 항목은 점 있는 id 도 쓸 수 있다. 목록 밖에서 깐 확장과 id 와 저장소가 모두 같은 항목이 공식 목록에 오르면 같은 확장의 다음 판으로 잇는다. 설정값·타일 자리·데이터가 그대로이고, 그때부터 출처는 공식 목록이다.
-  - **저장소나 id 가 바뀜**: 공식 목록의 항목은 이어받는 옛 id 와 옛 저장소를 적을 수 있다. 깔린 확장이 그 둘과 모두 맞으면 엔진이 새 id 로 잇고 설정·상태 폴더와 타일 자리를 옮긴다. 목록 밖 확장은 이어받기를 적을 수 없다: 누구나 남의 확장을 이어받는다고 할 수 있다. 목록 밖에서 저장소의 소유자가 바뀌면 id 가 달라져 다른 확장이다.
+  - **저장소나 id 가 바뀜**: 공식 목록의 항목은 이어받는 옛 id 와 옛 저장소를 적을 수 있다. 깔린 확장이 그 둘과 모두 맞으면 엔진이 새 id 로 잇고 설정·상태 폴더와 타일 자리를 옮긴다. Pocketop 0.5.0 은 아직 새 id 로 잇지 않는다: 옛 id 로 깔린 것은 경고도 새 판 알림도 없이 그대로 돌고, 사람이 지운다. 목록 밖 확장은 이어받기를 적을 수 없다: 누구나 남의 확장을 이어받는다고 할 수 있다. 목록 밖에서 저장소의 소유자가 바뀌면 id 가 달라져 다른 확장이다.
 - 〔정함〕 권한이 알림용이라 "누가 만든 것인가" 가 사용자의 유일한 판단 근거다. 이름표에 소유자를 묶어 두면 목록 밖 확장이 공식 확장을 사칭하거나 덮어쓸 수 없다. 이어 주는 일은 심사를 거치는 공식 목록에만 두었다: id 는 설정값과 타일 자리가 매달린, 가장 못 바꾸는 값이다.
 
 **라이선스** (공식 목록에 올릴 때만 본다)
@@ -532,11 +532,11 @@ KDE(Plasma 6.6)에서 잰 것이다. 색을 바꾸는 테마는 예제 [`paper`]
 |---|---|
 | `plasma-apply-colorscheme <색 구성>` | `kdeglobals`, `gtkrc`, `gtkrc-2.0`, `Trolltech.conf` (모두 `~/.config/`) |
 | `plasma-apply-desktoptheme <Plasma 스타일>` | `~/.config/plasmarc` |
-| `kwriteconfig6 --file ~/.config/kdedefaults/kwinrc` (창틀과 단추의 자리) | 그 파일. `~/.config/kwinrc` 는 KWin 이 스스로 고쳐 쓰므로 적지 않는다. 그림으로 된 창틀(aurorae)이면 KWin 이 거기 남기는 줄을 `apply` 와 `revert` 에서 치운다: [`frame.sh`](../extensions/theme-pebble/theme/frame.sh) |
+| `kwriteconfig6 --file ~/.config/kdedefaults/kwinrc` (창틀과 단추의 자리) | 그 파일. `~/.config/kwinrc` 는 KWin 이 스스로 고쳐 쓰므로 적지 않는다. 그림으로 된 창틀(aurorae)이면 KWin 이 거기 남기는 줄을 `apply` 와 `revert` 에서 치운다 ([아래](#창틀아이콘제-색-구성까지-바꾸는-테마)) |
 
 - 이 도구들은 화면에 붙지 못하면 죽는다. `apply` 에서 `QT_QPA_PLATFORM=offscreen` 으로 부른다.
 - 떠 있는 데스크탑은 되돌린 파일을 스스로 다시 읽지 않는다. 색은 `revert` 에서 셋으로 알린다: 앱과 막대, 창 제목줄을 그리는 KWin, KWin 이 다시 그리게 하는 것. `paper` 의 [`revert.sh`](../extensions/examples/paper/theme/revert.sh) 를 그대로 쓴다. 앞의 하나만 보내면 제목줄이 테마의 색으로 남는다 ([F-163](FINDINGS.md#f-163)).
-- 제 색 구성, 창틀, 아이콘까지 바꾸는 테마는 공식 확장 [`theme-pebble`](../extensions/theme-pebble) 을 본보기로 쓴다. 데스크탑을 껐다 켤 때 KDE 가 고치는 파일을 피하는 법이 거기 있다 ([F-160](FINDINGS.md#f-160)).
+- 색만 바꾸는 테마가 확장의 다른 일과 함께 있는 본보기는 공식 확장 [`starter-mac`](../extensions/starter-mac) 의 `dark/` 다.
 
 **입히고 해제하는 규칙** (결정 39)
 
@@ -554,6 +554,41 @@ KDE(Plasma 6.6)에서 잰 것이다. 색을 바꾸는 테마는 예제 [`paper`]
 - 막대 배치를 바꾼 **다른** 확장(스타터)을 지워도 입은 테마의 배경화면은 남는다. 그 뒤에 테마를 해제하면 그 확장을 깔기 전의 배경화면이 된다.
 - 떠 있는 데스크탑에는 바로 보인다. 데스크탑이 답하지 않으면 파일에 적어 두고, 껐다 켜면 보인다고 알린다.
 - 한 번도 띄운 적이 없는 데스크탑에는 걸 바탕화면이 없다. 처음 뜬 뒤에 건다.
+
+#### 창틀·아이콘·제 색 구성까지 바꾸는 테마
+
+전에 공식 목록에 있던 [`theme-pebble`](https://github.com/gjaku1031/pocketop/tree/87d70fc6cf369bd5ca7c7afd7bc84937c690c26b/extensions/theme-pebble) (2026-12-14 에 내렸다)에서 잰 것이다. 데스크탑을 껐다 켤 때 KDE 가 스스로 고치는 파일을 피해야, 사람이 고친 것이 없을 때 묻지 않고 해제된다 ([F-160](FINDINGS.md#f-160)). 스크립트 전체와 그것을 보던 시험(`theme-session.py` 의 `frames`)은 그 커밋에 있다.
+
+- **제 색 구성**: `~/.local/share/color-schemes/<이름>.colors` 에 놓고 `files` 에 적는다. `plasma-apply-colorscheme <이름>` 뒤에 `kdeglobals` 의 `[General] ColorSchemeHash` 에 그 파일의 sha1 을 적는다. 어긋나면 KDE 가 켜질 때 이름을 기본값 층으로 옮겨, 해제해도 남는다.
+- **`gtkrc`·`gtkrc-2.0`**: KDE 가 켜질 때마다 다시 쓰고 색은 들어 있지 않다. `apply` 에서 쓰기 전의 것을 도로 놓으면 `files` 에 적지 않아도 된다. `Trolltech.conf` 에는 색이 들어 있으므로 늘 적는다.
+- **아이콘**: `kdeglobals` 의 `[Icons] Theme`. 떠 있는 데스크탑에는 `/KIconLoader` 의 `org.kde.KIconLoader.iconChanged` 를 묶음 0~5 마다 보낸다.
+- **창틀**은 사람의 `~/.config/kwinrc` 가 아니라 KDE 의 기본값 층 `~/.config/kdedefaults/kwinrc` 의 `[org.kde.kdecoration2]` 에 적는다: `library`, `theme`(`__aurorae__svg__<이름>`), `ButtonsOnLeft`, `ButtonsOnRight`, `BorderSize`. 사람이 시스템 설정에서 고른 창틀은 `kwinrc` 에 있어 이 값을 이긴다. 그대로 두는 것이 맞다.
+- **한 번도 뜨지 않은 데스크탑**은 처음 뜰 때 기본값 층을 제 값으로 다시 쓴다. `~/.config/kdedefaults/package` 에 지금의 모양 묶음 이름(`kdeglobals` 의 `[KDE] LookAndFeelPackage`, 없으면 `org.kde.breeze.desktop`)을 줄바꿈 없이 적어 두면 쓰지 않는다. `files` 에 함께 적어 해제할 때 지워지게 한다.
+- **GTK 앱**(Firefox 등)에 옮기는 kded 는 바뀐 항목의 이름까지 있는 알림만 듣는다: `/kdeglobals` 의 `General`/`ColorScheme` 과 `Icons`/`Theme`, `/kwinrc` 의 `org.kde.kdecoration2`/`ButtonsOnLeft`·`ButtonsOnRight` (`org.kde.kconfig.notify.ConfigChanged`). 끝에 `org.kde.KWin.reconfigure` 를 부른다.
+
+**KWin 이 사람의 `kwinrc` 에 남기는 줄을 치운다.** 치우지 않으면 해제한 뒤 모든 창의 제목줄과 단추가 사라진다. KWin 은 켜질 때 옛 이름의 그림 창틀을 새 부품으로 옮기면서, 기본값 층을 읽고 쓰기는 사람의 `kwinrc` 에 한다. 그 줄은 테마를 해제해도 남는다.
+
+1. 부품의 이름은 처음부터 새것으로 적는다: `org.kde.kwin.aurorae.v2`, 그 파일(`/usr/lib/*/qt6/plugins/org.kde.kdecoration3/<이름>.so`)이 없으면 `org.kde.kwin.aurorae`. 둘 다 없으면(`kwin-style-aurorae` 가 안 깔림) `library` 와 `theme` 은 적지 않는다.
+2. `apply` 가 층에 쓰기 **전**과 `revert` 에서, 사람의 `kwinrc` 에 있는 이름 없는 그림 창틀과 `library[$d]` 를 지운다. 시스템 설정은 그림 창틀을 늘 이름과 함께 적으므로 이름이 없으면 사람이 고른 것이 아니다.
+3. `kwriteconfig6 --delete` 로 지우지 않는다. 기본값 층에 값이 있으면 `library[$d]`("기본값도 쓰지 않는다")를 남겨, 다음에 입힐 때 테마의 창틀을 막는다.
+4. 테마를 입은 채 사람이 다른 그림 창틀을 고르면 KDE 는 층과 같은 `library` 를 빼고 `theme` 만 적는다. 층이 바뀌기 전에 `library` 를 채워 고른 것을 남긴다.
+
+```sh
+# settle <그 줄들이 덮던 기본값 층의 library>. apply 는 층에 적혀 있던 library 를, revert 는 1 의 이름을 준다
+settle() {
+  group=org.kde.kdecoration2 file=$HOME/.config/kwinrc
+  [ -e "$file" ] || return 0
+  own() { XDG_CONFIG_DIRS=/nonexistent kreadconfig6 --file kwinrc --group $group --key "$1"; }   # 기본값 층을 빼고 읽는다
+  library=$(own library) theme=$(own theme)
+  case $theme in __aurorae__svg__MyTheme) theme='' ;; esac   # 이 테마의 창틀은 사람이 고른 것으로 치지 않는다
+  case $library in
+    '') case ${1:-} in '' | org.kde.breeze) ;; *) if [ "$theme" ]; then kwriteconfig6 --file kwinrc --group $group --key library "$1"; return 0; fi ;; esac ;;
+    org.kde.kwin.aurorae*) [ -z "$theme" ] || return 0 ;;
+    *) return 0 ;;
+  esac
+  sed -i --follow-symlinks "/^\[$group\]/,/^\[/{/^\(library\|theme\)\([=[]\|\$\)/d;}" "$file"
+}
+```
 
 ### 3.8 설정 항목: settings
 

@@ -664,7 +664,6 @@ class EngineTest(EngineBase):
             "plasma-apply-colorscheme": '[ "$QT_QPA_PLATFORM" = offscreen ]\ncd ~/.config; for f in kdeglobals gtkrc gtkrc-2.0 Trolltech.conf; do echo "$1" > $f; done\n',
             # 파일 이름만 주면 ~/.config 의 것이다. 값은 덧붙이기만 한다
             "kwriteconfig6": '[ "$1 $3 $5" = "--file --group --key" ]\ncd ~/.config; echo "[$4] $6=$7" >> "$2"\n',
-            "kreadconfig6": '[ "$1 $3 $5 $7" = "--file --group --key --default" ]\necho "$8"\n',
         }
         for name, body in tools.items():
             self.assertFalse(os.path.lexists("/usr/local/bin/" + name))
@@ -679,7 +678,7 @@ class EngineTest(EngineBase):
         try:
             before = snapshot()[1]
             engine("theme-on", ext, theme["id"], check=0)
-            self.assertRegex(read(HOME + "/.config/kdeglobals"), r"^(Breeze|PocketopPebble)(Light|Dark)\n\[General\] ColorSchemeHash=[0-9a-f]{40}\n")
+            self.assertRegex(read(HOME + "/.config/kdeglobals"), r"^Breeze(Light|Dark)\n\[General\] ColorSchemeHash=[0-9a-f]{40}\n")
             self.assertEqual([], engine("theme-changed", check=0)[1]["result"]["changed"])
             self.assertEqual([], engine("theme-off", check=0)[1]["result"]["notes"])
             after = snapshot()[1]

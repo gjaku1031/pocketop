@@ -636,7 +636,7 @@ Plasma 6.6 을 컨테이너(X11)에서 띄워 쟀다 (2026-12-13, `tools/rootfs/
 - 창틀이 사라진다: 테마를 입은 채 껐다 켜고 해제하면 모든 창의 제목줄과 단추가 없다. 다시 켜도, 다른 테마를 입혀도 그대로다 (노트20 에서 두 번 다, 컨테이너에서도).
   - 원인: KWin 은 켜질 때 창틀이 `library=org.kde.kwin.aurorae` 에 `theme=__aurorae__svg__…` 이면 새 부품으로 옮긴다 (KWin 6.6 `decorationbridge.cpp` 의 `migrateAuroraeTheme`). 읽는 것은 기본값 층까지인데 쓰는 곳은 사람의 `~/.config/kwinrc` 라, 거기에 `library=org.kde.kwin.aurorae.v2` 한 줄이 남는다.
     해제하면 층의 `theme` 만 사라져 이름 없는 그림 창틀이 된다.
-  - 대처 (`theme-pebble/theme/frame.sh`): 처음부터 `.v2` 로 적는다. 입힐 때와 해제할 때 사람의 `kwinrc` 에서 이름 없는 그림 창틀(`org.kde.kwin.aurorae…` 인데 `theme` 이 없거나 이 테마의 것)과 `library[$d]` 를 지운다. 시스템 설정은 그림 창틀을 늘 이름과 함께 적으므로 사람이 고른 것이 아니다. 이미 줄이 남은 우분투도 다시 입히거나 해제하면 낫는다.
+  - 대처 (지금은 내린 `theme-pebble` 의 [`frame.sh`](https://github.com/gjaku1031/pocketop/blob/87d70fc6cf369bd5ca7c7afd7bc84937c690c26b/extensions/theme-pebble/theme/frame.sh). 같은 법이 [규격 3.7](extension-spec.md#37-테마-themes) 에 있다): 처음부터 `.v2` 로 적는다. 입힐 때와 해제할 때 사람의 `kwinrc` 에서 이름 없는 그림 창틀(`org.kde.kwin.aurorae…` 인데 `theme` 이 없거나 이 테마의 것)과 `library[$d]` 를 지운다. 시스템 설정은 그림 창틀을 늘 이름과 함께 적으므로 사람이 고른 것이 아니다. 이미 줄이 남은 우분투도 다시 입히거나 해제하면 낫는다.
   - `kwriteconfig6 --delete` 로 지우지 않는다. 기본값 층에 값이 있으면 `library[$d]`("기본값도 쓰지 않는다")를 남겨 다음에 입힐 때 테마의 창틀을 막는다.
   - KDE 는 고른 값이 기본값 층과 같으면 적지 않는다. 층이 `.v2` 인 동안 다른 그림 창틀을 고르면 `theme` 만 적히므로, 해제할 때 `library` 를 채워 고른 창틀을 남긴다.
   - `--session` 시험이 놓친 까닭: 사람의 `kwinrc` 를 견주지 않았고, KWin 이 그리는 창틀도 묻지 않았다 (화면은 찍기만 했다). 게다가 처음에 입혔다 해제하며 남긴 줄이 그 뒤의 모든 "입히기 전" 에 들어, 견줘도 같아 보인다. 이제 둘 다 보고, 처음의 해제 뒤를 KDE 의 창틀과 바로 견준다. 색만 바꾸는 `theme-dark` 와 `paper` 는 창틀을 적지 않아 이 길이 없다.
@@ -644,7 +644,7 @@ Plasma 6.6 을 컨테이너(X11)에서 띄워 쟀다 (2026-12-13, `tools/rootfs/
 - 같은 까닭의 다른 증상: 켜진 데스크탑에서 해제하면 GTK 의 `gtk-application-prefer-dark-theme` 가 테마의 것으로 남고, 껐다 켜야 돌아온다 (노트20 에서 네 번 다, 컨테이너에서도). `revert` 의 알림에 `General`/`ColorScheme` 이 없어서다.
 - 대처 (엔진): `ext_engine.py` 의 `KDE_LINES`. KDE 가 스스로 고치는 줄만 다르면 바뀐 것으로 치지 않아 묻지도 알리지도 않고 되돌린다. 사람이 색 구성을 바꾸면 색의 값이 달라지므로 그대로 묻는다.
   `gtkrc`·`gtkrc-2.0` 은 글이 아니라 자리로 알아본다: 맨 앞의 주석 두 줄까지. Plasma 6.6.7 의 번역 53개가 모두 `#` 로 시작하는 두 줄이다. 영어 글만 알아볼 때는 한국어 데스크탑에서 껐다 켠 뒤마다 물었고 (노트20), 시험 세션은 영어로만 돌아 놓쳤다.
-- 대처 (테마): `apply.sh` 는 지문을 함께 적고, `revert.sh` 는 `General`/`ColorScheme` 도 알린다 (`theme-dark` 와 예제 `paper` 1.0.2, `theme-pebble` 1.0.0). `theme-pebble` 은 `gtkrc`·`gtkrc-2.0` 을 쓰기 전의 것으로 도로 놓아 `files` 에 적지도 않는다.
+- 대처 (테마): `apply.sh` 는 지문을 함께 적고, `revert.sh` 는 `General`/`ColorScheme` 도 알린다 (`theme-dark` 와 예제 `paper` 1.0.2, [`theme-pebble`](https://github.com/gjaku1031/pocketop/tree/87d70fc6cf369bd5ca7c7afd7bc84937c690c26b/extensions/theme-pebble) 1.0.0). `theme-dark` 는 그 뒤 `starter-mac` 1.2.0 의 테마 `dark` 가 되었다 (`extensions/starter-mac/dark/`). `theme-pebble` 은 `gtkrc`·`gtkrc-2.0` 을 쓰기 전의 것으로 도로 놓아 `files` 에 적지도 않는다.
 - 벗은 테마의 색이 `Trolltech.conf` 에 남아, 다음 테마를 벗길 때 묻는다: 조약돌을 입고 껐다 켜고 해제한 뒤 다시 켜지 않고 `theme-dark` 를 입고 껐다 켜면 "`Trolltech.conf` 가 바뀌었다" 고 한다 (노트20 과 컨테이너에서).
   - 원인: 그 파일을 `files` 에 적지 않은 테마를 입고 켜면 KDE 가 테마의 색을 쓰는데, 엔진은 모르는 파일이라 되돌리지 않고 KDE 도 다음에 켜질 때까지 고치지 않는다. 그때 KDE 의 색이 이미 BreezeDark 면 `theme-dark` 의 `plasma-apply-colorscheme BreezeDark` 는 "이미 그 색" 이라며 아무것도 쓰지 않아, 남은 색이 테마가 쓴 것으로 기록된다. 다음에 켜질 때 KDE 가 바로잡으면 사람이 바꾼 것처럼 보인다.
   - 대처: 색을 바꾸는 테마는 `Trolltech.conf` 를 `files` 에 적는다 (`theme-pebble` 도). 도구가 쓰는 색과 KDE 가 켜질 때 쓰는 색이 같아 껐다 켜도 묻지 않고, 해제하면 입히기 전의 색이 바로 돌아온다.

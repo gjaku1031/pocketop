@@ -167,9 +167,6 @@ def titles(ext, themes):
             eq(name + "처음", True, title_is(not light(t)))
             engine(True, "theme-on", ext, t["id"])
             eq(name + "입히면 바로 테마의 밝기", True, title_is(light(t)))
-            if "~/.config/kdedefaults/kwinrc" in t["desktop"]["files"]:
-                eq(name + "창틀도 테마의 것", True, until(10, lambda: "__aurorae__svg__" in frame()))
-                subprocess.run(["import", "-display", ":2", "-window", "root", "/out/frame-%s.png" % t["id"]], stderr=subprocess.DEVNULL)
             eq(name + "알릴 것 없이 해제된다", [], engine(True, "theme-off")["notes"])
             eq(name + "해제하면 바로 돌아온다", True, title_is(not light(t)))
             eq(name + "창틀도 처음 것", plain, until(10, lambda: frame() == plain) and plain or frame())
@@ -291,33 +288,107 @@ def extension_wallpaper(on, off, sea, night):
     engine(True, "uninstall", "example.walls", "--purge")
 
 
+def look(color):
+    """(막대들의 자리, 바탕의 색, KDE 의 색 구성, 막대의 테마)"""
+    conf = lambda file, group, key: subprocess.run(["kreadconfig6", "--file", file, "--group", group, "--key", key], check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+    # KDE 는 기본값과 같으면 적지 않는다
+    return (js('print(panels().map(function (p) { return p.location; }).sort().join(" "))'), background(color), conf("kdeglobals", "General", "ColorScheme") or "BreezeLight", conf("plasmarc", "Theme", "name") or "default")
+
+
+def looks(name, want):
+    until(30, lambda: look(want[1]) == want)
+    eq(name, want, look(want[1]))
+
+
+def starter(on, source="/repo/extensions/", update=False):
+    if on:
+        for e in ("topbar-chips", "starter-mac"):
+            shutil.rmtree("/tmp/" + e, ignore_errors=True)
+            shutil.copytree(source + e, "/tmp/" + e)
+        chips = () if update else ("/tmp/topbar-chips", "--auto")   # 앱은 판이 그대로인 것은 넘기지 않는다
+        engine(True, "install", *chips, "/tmp/starter-mac")
+        screen = {k: os.environ[k] for k in ("DISPLAY", "QT_QPA_PLATFORM", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")}   # 앱은 startup 을 데스크탑의 환경으로 띄운다
+        subprocess.run([sys.executable, ENGINE, "run", "starter-mac", "startup", "layout"], env=dict(environment(True), **screen), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        engine(True, "uninstall", "starter-mac", "--purge")   # 끝에 plasmashell 을 죽인다. 띄우는 것은 앱의 지킴이다
+        plasmashell(True)
+
+
+def light_desktop():
+    """밝은 KDE 에 고른 그림을 건다. 데스크탑은 떠 있는 채로 불린다 → (처음 모습, 스타터를 놓은 모습, 그 위에 어두운 테마, 색의 파일을 보는 함수)"""
+    for scheme in ("BreezeClassic", "BreezeLight"):   # 다른 것을 거친다: 막 깐 KDE 에 밝은 색을 고르면 이미 그 색이라며 파일에 적지 않는다
+        subprocess.run(["plasma-apply-colorscheme", scheme], env=dict(os.environ, QT_QPA_PLATFORM="offscreen"), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(["convert", "-size", "1280x800", "xc:rgb(90,160,30)", "/tmp/mine.png"], check=True)
+    js(PICK % (IMAGE, IMAGE, "Image", "file:///tmp/mine.png"))
+    mine, night = "90,160,30", "40,44,52"
+    plain = ("bottom", mine, "BreezeLight", look("")[3])
+    looks("처음", plain)
+    theme = ("kdeglobals", "gtkrc", "gtkrc-2.0", "Trolltech.conf", "kwinrc", "kdedefaults/")
+    colors = lambda: {p: h for p, h in files().items() if p.startswith(tuple("~/.config/" + t for t in theme) + ("~/.local/",))}
+    return plain, ("left top", mine, "BreezeLight", "deck"), ("left top", night, "BreezeDark", "deck"), colors
+
+
+def in_starter():
+    """스타터에 든 어두운 테마: 깐다고 입혀지지 않고, 입은 채 스타터를 지우면 막대와 색이 함께 돌아온다"""
+    plain, placed, worn, colors = light_desktop()
+    before = colors()
+    starter(True)
+    looks("스타터를 깔아도 색은 그대로 (저절로 입히지 않는다)", placed)
+    engine(True, "theme-on", "starter-mac", "dark")
+    looks("스타터의 테마를 입힌다", worn)
+    starter(False)
+    looks("입은 채 스타터를 지우면 막대와 색이 처음으로", plain)
+    eq("입은 채 스타터를 지우면 색의 파일도 처음 것", before, colors())
+
+
+def moved():
+    """따로 있던 테마 확장(theme-dark 1.0.2, theme-pebble 1.0.0)을 깔고 입은 사람이 넘어오는 길 (#175). /old 는 그때의 확장들이다"""
+    dark = lambda: (shutil.rmtree("/tmp/old-dark", ignore_errors=True), shutil.copytree("/old/theme-dark", "/tmp/old-dark"), engine(True, "install", "/tmp/old-dark"))
+    plain, placed, worn, colors = light_desktop()
+    before = colors()
+    version = lambda: json.load(open("/tmp/starter-mac/extension.json"))["version"]
+    for what in ("벗지 않고 옛 테마를 지운다", "새 테마로 바꿔 입고 옛 테마를 지운다"):
+        starter(True, "/old/")
+        old = version()
+        dark()
+        engine(True, "theme-on", "theme-dark", "dark")
+        looks("%s: 옛 스타터 %s 위에 theme-dark 를 입었다" % (what, old), worn)
+        starter(True, update=True)
+        eq("%s: 스타터를 올렸다" % what, True, version() != old)
+        looks("%s: 스타터를 올려도 입은 것은 그대로" % what, worn)
+        eq("%s: 올린 것이 테마의 파일을 고치지 않는다" % what, [], engine(True, "theme-changed")["changed"])
+        if what.startswith("새"):
+            eq("%s: 알릴 것 없이 바꿔 입는다" % what, [], engine(True, "theme-on", "starter-mac", "dark")["notes"])
+            looks("%s: 바꿔 입어도 같은 모습" % what, worn)
+        engine(True, "uninstall", "theme-dark", "--purge")
+        if what.startswith("새"):
+            looks("%s: 옛 확장을 지워도 새 테마는 그대로" % what, worn)
+        else:
+            looks("%s: 색과 바탕이 입히기 전으로" % what, placed)
+            eq("%s: 색의 파일도 입히기 전 것" % what, before, colors())
+        starter(False)
+        looks("%s: 스타터까지 지우면 처음" % what, plain)
+        eq("%s: 스타터까지 지우면 색의 파일도 처음 것" % what, before, colors())
+    shutil.copytree("/old/theme-pebble", "/tmp/old-pebble")
+    for t in ("light", "dark"):
+        for how in ("해제하고 지운다", "입은 채 지운다"):
+            engine(True, "install", "/tmp/old-pebble")
+            engine(True, "theme-on", "theme-pebble", t)
+            until(20, lambda: look("")[2] != plain[2])
+            eq("theme-pebble %s, %s: 입었다" % (t, how), "PocketopPebble" + t.capitalize(), look("")[2])
+            if how.startswith("해제"):
+                eq("theme-pebble %s, %s: 알릴 것 없이 해제된다" % (t, how), [], engine(True, "theme-off")["notes"])
+                looks("theme-pebble %s, %s: 해제하면 처음" % (t, how), plain)
+            engine(True, "uninstall", "theme-pebble", "--purge")
+            looks("theme-pebble %s, %s: 지우면 처음" % (t, how), plain)
+            eq("theme-pebble %s, %s: 파일도 처음 것" % (t, how), before, colors())
+
+
 def beside_starter(ext, theme):
     """맥 스타일 스타터와 함께. 스타터는 막대의 배치와 모양을, 테마는 색과 배경화면을 바꾸는데 배치와 배경화면은 한 파일에 있다.
     어느 것을 먼저 하고 어느 것을 먼저 그만두어도 남은 것은 그대로여야 한다. 데스크탑은 떠 있는 채로 불린다"""
-    conf = lambda file, group, key: subprocess.run(["kreadconfig6", "--file", file, "--group", group, "--key", key], check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
-    scheme = lambda: conf("kdeglobals", "General", "ColorScheme") or "BreezeLight"   # KDE 는 기본값과 같으면 적지 않는다
-    style = lambda: conf("plasmarc", "Theme", "name") or "default"
-
-    def look(color):
-        """(막대들의 자리, 바탕의 색, KDE 의 색 구성, 막대의 테마)"""
-        return (js('print(panels().map(function (p) { return p.location; }).sort().join(" "))'), background(color), scheme(), style())
-
-    def check(name, want):
-        until(30, lambda: look(want[1]) == want)
-        eq("스타터와 함께: " + name, want, look(want[1]))
-
-    def starter(on):
-        if on:
-            for e in ("topbar-chips", "starter-mac"):
-                shutil.rmtree("/tmp/" + e, ignore_errors=True)
-                shutil.copytree("/repo/extensions/" + e, "/tmp/" + e)
-            engine(True, "install", "/tmp/topbar-chips", "--auto", "/tmp/starter-mac")
-            screen = {k: os.environ[k] for k in ("DISPLAY", "QT_QPA_PLATFORM", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")}   # 앱은 startup 을 데스크탑의 환경으로 띄운다
-            subprocess.run([sys.executable, ENGINE, "run", "starter-mac", "startup", "layout"], env=dict(environment(True), **screen), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        else:
-            engine(True, "uninstall", "starter-mac", "--purge")   # 끝에 plasmashell 을 죽인다. 띄우는 것은 앱의 지킴이다
-            plasmashell(True)
-
+    check = lambda name, want: looks("스타터와 함께: " + name, want)
+    scheme, style = lambda: look("")[2], lambda: look("")[3]
     subprocess.run(["convert", "-size", "1280x800", "xc:rgb(90,160,30)", "/tmp/mine.png"], check=True)
     js(PICK % (IMAGE, IMAGE, "Image", "file:///tmp/mine.png"))
     engine(True, "theme-on", ext, theme["id"])
@@ -365,9 +436,17 @@ def main():
     os.makedirs("/run/deck", exist_ok=True)
     with open("/run/deck/deck-session-bus", "w") as f:   # deck-desktop 이 하는 일
         f.write(os.environ["DBUS_SESSION_BUS_ADDRESS"] + "\n")
+    if os.path.isdir("/old"):
+        plasmashell(True)
+        moved()
+        sys.exit(fail)
     with open("/ext/extension.json") as f:
         m = json.load(f)
     themes = [t for t in m["themes"] if t.get("desktop")]
+    mine = m["id"] == "starter-mac"   # 스타터에 든 테마: 스타터와 따로 깔고 지울 수 없다
+    if mine:
+        shutil.copytree("/repo/extensions/topbar-chips", "/tmp/topbar-chips")
+        engine(False, "install", "/tmp/topbar-chips")
     digest = subprocess.run([sys.executable, "/repo/tools/ci/ext-manifest-check.py", "--digest", "/ext"], check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
     shutil.copytree("/ext", "/tmp/ext")
     engine(False, "install", "/tmp/ext", "--digest", digest)
@@ -396,11 +475,15 @@ def main():
         start_from(t)
         panel_is(not light(t))
         wear(True, m["id"], t)
-        if color:
+        if color and not mine:
             beside_starter(m["id"], t)
     titles(m["id"], themes)
     engine(True, "uninstall", m["id"], "--purge")
-    wallpapers()
+    if mine:   # 배경화면은 예제의 테마로 본다
+        plasmashell(True)
+        in_starter()
+    else:
+        wallpapers()
     sys.exit(fail)
 
 
@@ -414,4 +497,4 @@ if not until(10, lambda: os.path.exists("/tmp/.X11-unix/X1")):
 os.environ.update(HOME=HOME, XDG_RUNTIME_DIR=RUN, DISPLAY=":1", QT_QPA_PLATFORM="xcb", LANG="C.UTF-8", XDG_CURRENT_DESKTOP="KDE",
                   XDG_CONFIG_DIRS=CONFIG + "/kdedefaults:/etc/xdg",   # startplasma 가 하는 일: KDE 의 기본값을 두는 층이 앞에 온다
                   KDE_FULL_SESSION="true", KDE_SESSION_VERSION="6")
-sys.exit(subprocess.run(["dbus-run-session", "--", sys.executable, os.path.abspath(__file__)], stderr=subprocess.DEVNULL).returncode)
+sys.exit(subprocess.run(["dbus-run-session", "--", sys.executable, os.path.abspath(__file__)], stderr=open("/out/stderr.log", "w")).returncode)

@@ -282,6 +282,6 @@ main 의 extensions/index.json ─▶ CI (ext-index.yml): manifest 끼우기·�
 
 아래는 지금 앱에 들어 있지만 확장이 된다 (기획서 7·8장). 새 코드가 여기에 기대지 않게 한다.
 
-- 데스크탑 손질 `deck-desktop-tweaks.sh` 전부: 바탕 터미널(`deck-desktop-term`), 데스크탑 위 막대(`ui/DesktopBar`, `DesktopBarFeed`), 맥 배치, 앱 토글 단축키. 새 데스크탑의 것은 `extensions/` 의 `starter-mac`·`topbar-chips`·`desktop-terminal`·`launcher`·`theme-dark`(색과 단색 바탕)·`theme-pebble`(조약돌: 색·아이콘·창틀·배경화면, 밝게와 어둡게) 이고, 앱 안의 것은 손질을 쓰던 홈에만 남아 있다 (`guest/TweakedHome`)
+- 데스크탑 손질 `deck-desktop-tweaks.sh` 전부: 바탕 터미널(`deck-desktop-term`), 데스크탑 위 막대(`ui/DesktopBar`, `DesktopBarFeed`), 맥 배치, 앱 토글 단축키. 새 데스크탑의 것은 `extensions/` 의 `starter-mac`·`topbar-chips`·`desktop-terminal`·`launcher` 이고 (어두운 색과 단색 바탕은 `starter-mac` 에 든 테마다), 앱 안의 것은 손질을 쓰던 홈에만 남아 있다 (`guest/TweakedHome`)
 - 터미널 머신과 herdr (`connect/`, `herdr/`, `guest/assets/linux/deck-herdr*`, 안내글 `assets/mcp/instructions-herdr.md`·`mcp-skills/herdr`). 확장은 `extensions/ssh` 다. 새 우분투에는 앱의 것을 넣지 않고, 앱이 준비해 주던 홈에서만 이어 간다 (`guest/HerdrHome`). 그 홈에는 확장을 한 번 권하고, 확장이 깔리면 앱의 것을 거둔다 (`extension/SshMove`)
 - Claude 사용량 (`usage/GuestClaudeUsage`, `tools/usage`). 위 막대에 그 칩이나 창이 보이는 동안만 조회한다 (`DesktopBarFeed.usageShown`)

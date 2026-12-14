@@ -3,7 +3,6 @@
 KDE 가 켜지며 하는 일(색 구성의 지문 보기, 기본값 층 쓰기, GTK 로 옮기기)이 없다. /repo 저장소, /ext 테마 확장, /out 화면과 로그"""
 import configparser
 import glob
-import hashlib
 import json
 import os
 import shutil
@@ -132,77 +131,6 @@ def choose(scheme):
     restart()
 
 
-def write_frame(*lines):
-    """사람의 kwinrc 에 창틀의 줄을 이것만 남긴다"""
-    with open(CONFIG + "/kwinrc") as f:
-        groups = ("\n" + f.read()).split("\n[")
-    groups = [g for g in groups if not g.startswith(DECORATION[1:])] + ([DECORATION[1:] + "\n" + "\n".join(lines) + "\n"] if lines else [])
-    with open(CONFIG + "/kwinrc", "w") as f:
-        f.write("\n[".join(groups).lstrip("\n"))
-    subprocess.run(["qdbus6", "org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure"], env=session, stdout=subprocess.DEVNULL)
-    time.sleep(2)
-
-
-def pick_frame(name):
-    """시스템 설정의 창 장식에서 고르는 것과 같은 코드(KWinDecorationSettings)로 적는 KDE 의 도구"""
-    tool = glob.glob("/usr/lib/*/libexec/kwin-applywindowdecoration")[0]
-    subprocess.run([tool, name], env=dict(session, **OFFSCREEN), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    time.sleep(2)
-
-
-def frames(t):
-    """창틀을 바꾸는 테마: 사람이 고른 창틀은 남고, KWin 이 옮겨 적은 줄은 남지 않는다 (F-160). 창틀을 고르지 않은 데스크탑이 떠 있을 때 부른다"""
-    plain = frame()
-
-    def on():
-        engine(True, "theme-on", ext, t)
-        time.sleep(3)
-
-    def off(up=True):
-        engine(up, "theme-off")
-        time.sleep(3)
-
-    for what, *lines in (("이름 없는 그림 창틀", "library=org.kde.kwin.aurorae.v2"), ("지웠다는 표시", "library[$d]"), ("지웠다는 표시와 빈 이름", "library[$d]", "theme=")):
-        write_frame(*lines)
-        on()
-        eq("테마 %s: 앞서 남은 줄(%s)이 있어도 창틀이 테마의 것" % (t, what), True, "__aurorae__svg__" in frame())
-        mine = frame().split("__aurorae__svg__")[-1]
-        shutil.rmtree(HOME + "/.local/share/aurorae/themes/Mine", ignore_errors=True)
-        shutil.copytree(HOME + "/.local/share/aurorae/themes/" + mine, HOME + "/.local/share/aurorae/themes/Mine")
-        os.rename(HOME + "/.local/share/aurorae/themes/Mine/%src" % mine, HOME + "/.local/share/aurorae/themes/Mine/Minerc")
-        off()
-        eq("테마 %s: 앞서 남은 줄(%s)이 해제하면 사라진다" % (t, what), ([], plain), (own_frame(), frame()))
-    for up in (True, False):
-        on()
-        write_frame("library=org.kde.kwin.aurorae.v3")   # 다음 판의 KWin 이 또 이름을 바꿔 적었다
-        if not up:
-            stop()
-        off(up)
-        if not up:
-            start()
-        eq("테마 %s: KWin 이 다른 이름으로 옮겨 적어도 해제하면 처음 것 (데스크탑 %s)" % (t, "켜짐" if up else "꺼짐"), ([], plain), (own_frame(), frame()))
-    for what, name, shown in (("그림으로 된 것", "__aurorae__svg__Mine", "__aurorae__svg__Mine"), ("KDE 의 것", "Breeze", "org.kde.breeze")):
-        on()
-        pick_frame(name)
-        eq("테마 %s: 입은 채 고른 창틀(%s)이 바로 보인다" % (t, what), True, shown in frame())
-        off()
-        eq("테마 %s: 입은 채 고른 창틀(%s)은 해제해도 남는다" % (t, what), True, shown in frame())
-        restart()
-        eq("테마 %s: 입은 채 고른 창틀(%s)은 껐다 켜도 남는다" % (t, what), True, shown in frame())
-        write_frame()
-    pick_frame("__aurorae__svg__Mine")
-    before = own_frame(), frame()
-    eq("테마 %s: 입히기 전에 창틀을 골라 두었다" % t, True, "Mine" in before[1])
-    on()
-    restart()
-    eq("테마 %s: 입히기 전에 고른 창틀이 테마를 이긴다" % t, before, (own_frame(), frame()))
-    off()
-    eq("테마 %s: 입히기 전에 고른 창틀은 껐다 켜고 해제해도 그대로" % t, before, (own_frame(), frame()))
-    restart()
-    eq("테마 %s: 입히기 전에 고른 창틀은 다시 켜도 그대로" % t, before, (own_frame(), frame()))
-    write_frame()
-
-
 for d in (CONFIG, "/run/deck", "/tmp/bin"):
     os.makedirs(d, exist_ok=True)
 os.makedirs(RUN, mode=0o700, exist_ok=True)
@@ -215,12 +143,13 @@ time.sleep(2)
 with open("/ext/extension.json") as f:
     m = json.load(f)
 ext, themes = m["id"], [t["id"] for t in m["themes"] if t.get("desktop")]
-framed = [t["id"] for t in m["themes"] if "~/.config/kdedefaults/kwinrc" in t.get("desktop", {}).get("files", [])]
 looks = {t["id"]: t["deck"]["colors"]["background"] for t in m["themes"] if t.get("desktop")}
+shutil.copytree("/repo/extensions/topbar-chips", "/tmp/topbar-chips")   # 스타터가 기댄다
+engine(False, "install", "/tmp/topbar-chips")
 shutil.copytree("/ext", "/tmp/ext")
 engine(False, "install", "/tmp/ext")
-NEXT = {"BreezeDark": ("theme-dark", "dark"), "BreezeLight": ("example.paper", "paper")}   # {KDE 의 색: 같은 색으로 바꾸는 테마}
-for other, folder in (("theme-dark", "theme-dark"), ("example.paper", "examples/paper")):
+NEXT = {"BreezeDark": ("starter-mac", "dark"), "BreezeLight": ("example.paper", "paper")}   # {KDE 의 색: 같은 색으로 바꾸는 테마}
+for other, folder in (("starter-mac", "starter-mac"), ("example.paper", "examples/paper")):
     if other != ext:
         shutil.copytree("/repo/extensions/" + folder, "/tmp/" + other)
         engine(False, "install", "/tmp/" + other)
@@ -234,7 +163,6 @@ engine(True, "theme-off")
 restart()
 eq("해제하고 켜면 KDE 가 기본값 층을 채운다", "org.kde.breezedark.desktop", state().get("kdedefaults/package"))
 eq("해제하고 켜면 창틀은 고른 적 없는 KDE 의 것", ([], "org.kde.breeze"), (own_frame(), frame()))
-write_frame()   # 앞에서 남긴 것이 있으면 아래의 "입히기 전" 이 되어 흠을 가린다
 for scheme, spoken in (("BreezeDark", "영어"), ("BreezeLight", "한국어")):   # KDE 가 스스로 쓰는 파일에는 번역된 글이 든다
     choose(scheme)
     with open(CONFIG + "/gtkrc") as f:
@@ -247,8 +175,6 @@ for scheme, spoken in (("BreezeDark", "영어"), ("BreezeLight", "한국어")): 
         worn = state()
         sums = [sum(bytes.fromhex(looks[t][1:])), sum(map(int, worn.get("kdeglobals: Colors:Window/BackgroundNormal", "0,0,0").split(",")))]
         eq(name + "KDE 의 색이 폰 덱의 색처럼 밝거나 어둡다", *(x > 3 * 128 for x in sums))
-        if t in framed:
-            eq(name + "창틀이 테마의 것", True, "__aurorae__svg__" in frame())
         shot("%s-%s" % (scheme, t))
         restart()
         eq(name + "껐다 켜도 테마의 파일이 그대로", [], engine(True, "theme-changed")["changed"])
@@ -265,6 +191,4 @@ for scheme, spoken in (("BreezeDark", "영어"), ("BreezeLight", "한국어")): 
         restart()
         eq(name + "다시 켜도 입히기 전과 같다", {}, changes(before, state()))
         shot("%s-after-%s" % (scheme, t))
-for t in framed:
-    frames(t)
 sys.exit(fail)
