@@ -74,35 +74,58 @@ final class PhoneTerminal {
 
     boolean isOpen() { return open; }
 
-    /** 열려 있는 확장의 프로그램 (#40) 과 그 터미널. 로컬 셸이면 null */
-    private io.github.gjaku1031.pocketop.extension.ExtensionRun run;
-    private TerminalBackend command;
+    /** 이 화면에 겹쳐 연 것들: 로컬 셸과 확장의 프로그램 (#40) */
+    private final TerminalStack stack = new TerminalStack(new TerminalStack.Screen() {
+        @Override public void leave() { commitIme(); comp.flush(); }
+        @Override public void open(TerminalBackend b) { PhoneTerminal.this.show(b); }
+        @Override public void swap(TerminalBackend from, TerminalBackend to) { PhoneTerminal.this.swap(from, to); }
+        @Override public void close(TerminalBackend from) { PhoneTerminal.this.close(from, true); }
+    });
 
-    /** 지금 이 화면이 보이는 터미널 */
-    private TerminalBackend local() { return command != null ? command : act.session == null ? null : act.session.local(); }
+    /** 지금 이 화면이 보이는 터미널, 닫혀 있으면 null */
+    private TerminalBackend local() { return stack.shown(); }
 
     // ================= 열기 · 닫기 =================
-    /** 확장의 프로그램을 이 화면에 연다. 닫아도 프로그램은 남고 같은 타일이나 위젯으로 다시 연다 ({@link CommandTerminals}) */
+    /**
+     * 확장의 프로그램을 이 화면에 연다. 닫아도 프로그램은 남고 같은 타일이나 위젯으로 다시 연다 ({@link CommandTerminals}).
+     * 화면이 이미 열려 있으면 (모니터의 막대에서 칩을 눌렀다) 하던 것 위에 보이고, 끝나거나 닫으면 하던 것으로 돌아간다
+     */
     void open(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.Supplier<TerminalBackend> make) {
-        if (open || act.session == null) return;
-        this.run = run;
-        command = act.session.commands.open(run, make);
-        open();
+        if (act.session != null) stack.show(run, act.session.commands.open(run, make));
     }
 
-    /** 그 프로그램이 끝났다: 보고 있었으면 닫는다 */
-    void ended(io.github.gjaku1031.pocketop.extension.ExtensionRun run) { if (open && run.equals(this.run)) close(); }
+    /** 그 프로그램이 끝났다 */
+    void ended(io.github.gjaku1031.pocketop.extension.ExtensionRun run) { stack.ended(run); }
 
+    /** 로컬 셸을 연다 */
     void open() {
-        TerminalBackend b = local();
-        if (open || b == null) return;
-        open = true;
-        act.guiText.flush();   // 데스크탑 쪽에서 조합 중이던 글자
-        build();
-        // 폰 터미널 글자 크기 설정 (phoneTextSize)
+        TerminalBackend shell = act.session == null ? null : act.session.local();
+        if (shell != null) stack.show(null, shell);
+    }
+
+    /** 열린 화면에 보이는 터미널만 바꾼다. 앞의 것은 뷰만 떼고 그대로 돈다 */
+    private void swap(TerminalBackend from, TerminalBackend to) {
+        from.releaseView(termView);
+        host.removeView(termView);
+        ctrlLatched = false;
+        attach(to);
+        relabel();
+        preedit.invalidate();
+        Log.i(TAG, stack.covers() ? "하던 것 위에 보임" : "하던 것으로 돌아옴");
+    }
+
+    /** 그 터미널을 폰 터미널 글자 크기 설정(phoneTextSize)으로 화면에 붙인다 */
+    private void attach(TerminalBackend b) {
         b.setTextSize(act.settings.phoneTextSize());
         termView = b.createView(act);   // 이제 이 뷰가 터미널을 쥔다 (backend 의 뷰는 하나)
         host.addView(termView, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void show(TerminalBackend b) {
+        open = true;
+        act.guiText.flush();   // 데스크탑 쪽에서 조합 중이던 글자
+        build();
+        attach(b);
         act.setContentView(root);
         Window win = act.getWindow();
         savedSoftInput = win.getAttributes().softInputMode;
@@ -120,22 +143,24 @@ final class PhoneTerminal {
         act.capture.phoneTerminal(true);   // 문라이트 스트림 중이었다면: PC 에 눌린 키를 뗀다 (#85)
     }
 
-    void close() { close(true); }
-
-    /**
-     * full = false 는 Activity 가 사라질 때(onDestroy): 터미널에서 폰 뷰를 떼고 창 설정만 되돌린다.
-     * 화면 바꾸기·모니터 다시 짜기·홈 보이기는 사라질 Activity 에 하지 않는다.
-     */
-    void close(boolean full) {
-        if (!open) return;
+    /** Activity 가 사라진다 (onDestroy) */
+    void destroy() {
+        TerminalBackend b = stack.shown();
+        if (b == null) return;
         commitIme();   // 조합 중 글자는 버리지 않고 셸에 (닫기 전에: 닫힌 뒤엔 key() 가 받지 않는다)
         comp.flush();
+        stack.clear();
+        close(b, false);
+    }
+
+    /**
+     * full = false 는 Activity 가 사라질 때({@link #destroy}): 터미널에서 폰 뷰를 떼고 창 설정만 되돌린다.
+     * 화면 바꾸기·모니터 다시 짜기·홈 보이기는 사라질 Activity 에 하지 않는다.
+     */
+    private void close(TerminalBackend from, boolean full) {
         open = false;
         hideKeyboard();
-        TerminalBackend b = local();
-        if (b != null) b.releaseView(termView);
-        command = null;
-        run = null;
+        from.releaseView(termView);
         Window win = act.getWindow();
         win.setSoftInputMode(savedSoftInput);
         win.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
@@ -154,9 +179,12 @@ final class PhoneTerminal {
     /** 언어가 바뀌었다: 열려 있으면 아래 줄의 글을 고친다 (닫혀 있으면 열 때 새로 만든다) */
     void relabel() {
         if (!open) return;
-        homeKey.setText(Texts.get(R.string.deck_terminal_home));
+        homeKey.setText(homeLabel());
         refreshKeys();
     }
+
+    /** 닫는 버튼의 글: 하던 것 위에 열렸으면 홈이 아니라 하던 것으로 돌아간다 */
+    private String homeLabel() { return Texts.get(stack.covers() ? R.string.deck_terminal_back : R.string.deck_terminal_home); }
 
     // ================= 키 =================
     /** 열려 있으면 키는 모두 여기(로컬 터미널)로 ({@link KeyRoute} 의 PHONE_TERMINAL. 볼륨·전원·홈은 거기서 안드로이드로 갔다) */
@@ -165,7 +193,7 @@ final class PhoneTerminal {
         int k = e.getKeyCode();
         if (k == KeyEvent.KEYCODE_BACK) {
             // 물리 마우스 오른쪽 클릭도 BACK 으로 온다: 그건 닫지 않는다 (장치 소스로 구분)
-            if (e.getAction() == KeyEvent.ACTION_UP && !e.isFromSource(InputDevice.SOURCE_MOUSE)) close();
+            if (e.getAction() == KeyEvent.ACTION_UP && !e.isFromSource(InputDevice.SOURCE_MOUSE)) stack.back();
             return true;
         }
         TerminalBackend b = local();
@@ -273,7 +301,7 @@ final class PhoneTerminal {
         // 폰 키보드에 없는 키 (키보드 바로 위에 붙는다). 세로로 들면 두 줄: 윗줄이 홈~Ctrl, 아랫줄이 화살표와 키보드
         KeyRows keys = new KeyRows(act);
         keys.setBackgroundColor(TileGrid.BG);
-        homeKey = keyButton(Texts.get(R.string.deck_terminal_home), this::close);
+        homeKey = keyButton(homeLabel(), stack::back);
         keys.addView(homeKey);
         hangulKey = keyButton("", () -> act.hangul.toggle());
         keys.addView(hangulKey);
