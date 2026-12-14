@@ -67,7 +67,8 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     /** 폰 클립보드 ↔ 데스크탑·문라이트 PC (#87) */
     io.github.gjaku1031.pocketop.clip.ClipboardHub clips;
     /** 데스크탑으로 내보내는 조합 (폰 터미널 것과 따로) */
-    final HangulInput.Composition guiText = hangul.open(new GuiText());
+    private final DesktopText desktopText = new DesktopText(new DesktopGuest());
+    final HangulInput.Composition guiText = hangul.open(desktopText);
     /** 모니터의 검색창이 찾는 것과 하는 일 (#160). 화면은 모니터 화면의 것이다 */
     SearchDesk searchDesk;
     /** 검색창으로 내보내는 조합. 한/영 상태는 데스크탑과 하나다 */
@@ -91,7 +92,10 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
 
     /** 데스크탑 모니터 앱의 adapter (#163): 이 Activity 의 컴포지터 연결로 키를 보내고 떠날 때 뗀다. 붙는 곳은 세션의 모니터 앱 module */
     private final DesktopApp desktopApp = new DesktopApp(new DesktopApp.Compositor() {
-        @Override public void key(int scan, boolean down) { gui.key(scan, down); }
+        @Override public void key(int scan, boolean down) {
+            if (down) desktopText.pressed(scan);
+            gui.key(scan, down);
+        }
         @Override public void quit() { gui.quit(); }
         @Override public void restart() { gui.restartDesktop(); }
         @Override public void front(String run) { gui.front(run); }
@@ -672,7 +676,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         }
     };
 
-    @Override public void guiBeforeClick() { guiText.flush(); }
+    @Override public void guiBeforeClick() { guiText.flush(); desktopText.clicked(); }
 
     /** font 디버그 명령 (#222): thicken &lt;px&gt; | hangul d2coding|pretendard|system | (빈 값이면 지금 값) */
     @NotShown("디버그 인텐트의 답")
@@ -700,62 +704,20 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     /** 디버그 명령 {@code web} (#355): 게스트 Chrome 에 열기 ({@link io.github.gjaku1031.pocketop.web.ChromeOpen#debug}) */
     String webDebug(String c) { return session.chrome().debug(c); }
 
-    /** 데스크탑: 게스트 deck-ime 가 입력란 포커스를 표시하는 파일 */
-    boolean imeActive() { return new java.io.File(getFilesDir(), ".wayland-rt/deck-ime.active").exists(); }
+    private static final io.github.gjaku1031.pocketop.favourite.Shortcut FIND = io.github.gjaku1031.pocketop.favourite.Shortcut.parse("Ctrl+F");
 
-    /** deck-ime 활성화 번호 (입력란 포커스가 바뀌면 달라진다) */
-    String imeSeq() { return runtimeFile("deck-ime.active"); }
-
-    /** 게스트 실행 폴더의 작은 파일 (없으면 "") */
-    private String runtimeFile(String name) {
-        try { return new String(java.nio.file.Files.readAllBytes(new java.io.File(getFilesDir(), ".wayland-rt/" + name).toPath())); }
-        catch (Exception e) { return ""; }
-    }
-
-    /** 영문 키로 보낸 글자에 입력란이 생기기를 기다리는 시간과 보는 간격 (F-171) */
-    private static final int FIELD_WAIT_MS = 1_000, FIELD_LOOK_MS = 30;
-
-    /** 데스크탑 내보낼 곳: 게스트 deck-ime (조합 중 = preedit, 완성 = commit) */
-    private final class GuiText implements HangulInput.Output {
-        /** 마지막으로 조합한 입력란의 deck-ime 활성화 번호 */
-        private String seq = "";
-
+    /** 데스크탑의 글자가 가는 곳 ({@link DesktopText}) */
+    private final class DesktopGuest implements DesktopText.Guest {
+        @Override public String mark(String name) {
+            try { return new String(java.nio.file.Files.readAllBytes(new java.io.File(getFilesDir(), ".wayland-rt/" + name).toPath())); }
+            catch (Exception e) { return ""; }
+        }
         @Override public void commit(String text) { gui.commit(text); }
         @Override public void preedit(String composing) { gui.preedit(composing); }
-
-        /** 데스크탑: 글자는 입력란에 포커스가 있을 때만 조합해서 deck-ime 로 (없으면 키 그대로) */
-        @Override public boolean acceptsText() { return imeActive(); }
-
-        /** 데스크탑: 입력란이 바뀌었으면 조합 중이던 글자는 원래 입력란에서 이미 확정됐다 (deck-ime 의 preedit commit 값) */
-        @Override public boolean sameField() {
-            String now = imeSeq();
-            boolean same = now.equals(seq);
-            seq = now;
-            return same;
-        }
-
-        private long fieldUntil;
-        private final Runnable lookForField = this::lookForField;
-
-        /** KDE 의 앱 메뉴처럼 첫 글자를 받고서야 입력란에 포커스를 주는 화면 (F-171): 곧 생기면 그 글자를 한글로 바꾼다 */
-        @Override public void sentLatin(String typed) {
-            gui.latin(typed);
-            main.removeCallbacks(lookForField);
-            if (typed.isEmpty()) return;
-            fieldUntil = android.os.SystemClock.uptimeMillis() + FIELD_WAIT_MS;
-            main.postDelayed(lookForField, FIELD_LOOK_MS);
-        }
-
-        private void lookForField() {
-            if (guiText.takeBack()) return;
-            if (android.os.SystemClock.uptimeMillis() < fieldUntil) main.postDelayed(lookForField, FIELD_LOOK_MS);
-            else guiText.forgetSent();
-        }
-
-        @Override public boolean eraseLatin(String typed) {
-            if (!typed.equals(runtimeFile("deck-ime.latin"))) return false;
-            gui.eraseLatin(typed);
-            return true;
+        /** Ctrl+F 는 KDE 의 검색칸이 스스로 받는 단축키다 (SearchField 의 focusSequence) */
+        @Override public void searchMenu() {
+            gui.awaitField();
+            desktopApp.strike(FIND, keyboardLayouts.effective());
         }
     }
 

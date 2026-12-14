@@ -9,6 +9,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -67,12 +68,18 @@ class FakeKWin:
 
 
 class DeckImeTest(unittest.TestCase):
+    def start_bus(self, rt):
+        """세션 버스가 없어도 한글은 들어간다"""
+        return {}
+
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         rt = self.dir.name
         self.kwin = FakeKWin(rt)
         env = dict(os.environ, XDG_RUNTIME_DIR=rt, WAYLAND_DISPLAY="wayland-1")
         env.pop("WAYLAND_SOCKET", None)
+        env.pop("DBUS_SESSION_BUS_ADDRESS", None)
+        env.update(self.start_bus(rt))
         self.ime = subprocess.Popen([sys.executable, IME], env=env, stderr=subprocess.DEVNULL)
         self.kwin.accept()
         self.assertEqual(self.kwin.request(), (1, 1, struct.pack("<I", 2)), "get_registry")
@@ -174,51 +181,114 @@ class DeckImeTest(unittest.TestCase):
         self.assertEqual(payload[4:], wl_string("ㄱ") + wl_string("ㄱ"))
         self.assertIsNone(self.reply(0.2))
 
-    def latin(self, want):
-        """영문 글자 표시가 그 글이 된다 (없으면 "")"""
-        path, until, got = os.path.join(self.dir.name, "deck-ime.latin"), time.monotonic() + 1, None
-        while got != want and time.monotonic() < until:
-            time.sleep(0.02)
-            try:
-                with open(path) as f:
-                    got = f.read()
-            except FileNotFoundError:
-                got = ""
-        self.assertEqual(got, want)
 
-    def surrounding(self, text, cursor, anchor=None):
-        self.kwin.event(CONTEXT, 0, wl_string(text) + struct.pack("<II", cursor, cursor if anchor is None else anchor))
+class FakeBus:
+    """deck-ime 가 붙는 세션 버스. 이름을 받은 것만 보고, 부름은 시험이 보낸다"""
 
-    def test_영문_키로_보낸_글자로_생긴_입력란을_알리고_그_글자를_지운다(self):
+    def __init__(self, runtime):
+        self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.server.bind(os.path.join(runtime, "bus"))
+        self.server.listen(1)
+        self.greeting = threading.Thread(target=self.greet)
+        self.greeting.start()
+
+    def greet(self):
+        self.server.settimeout(5)
+        self.conn, _ = self.server.accept()
+        self.conn.settimeout(5)
+        self.until(b"\0AUTH EXTERNAL\r\n")     # uid 를 대면 폰의 버스가 거절한다
+        self.conn.sendall(b"DATA\r\n")
+        self.until(b"DATA\r\n")
+        self.conn.sendall(b"OK 0\r\n")
+        self.until(b"io.github.gjaku1031.pocketop.Ime\0")
+
+    def until(self, mark):
+        got = b""
+        while mark not in got:
+            data = self.conn.recv(4096)
+            assert data, "deck-ime 가 버스를 끊음"
+            got += data
+
+    def popup(self, text):
+        fields = struct.pack("<B3sI", 3, b"\1s\0", 5) + b"Popup\0"
+        body = struct.pack("<I", len(text)) + text.encode() + b"\0"
+        self.conn.sendall(struct.pack("<cBBBIII", b"l", 1, 0, 1, len(body), 9, len(fields)) + fields + b"\0" * (-len(fields) % 8) + body)
+
+
+class MenuTest(DeckImeTest):
+    """앱 메뉴 (F-171). 위의 시험도 버스가 있는 채로 다시 돈다"""
+
+    def start_bus(self, rt):
+        self.bus = FakeBus(rt)
+        return {"DBUS_SESSION_BUS_ADDRESS": "unix:path=%s/bus,guid=0" % rt}
+
+    def setUp(self):
+        super().setUp()
+        self.bus.greeting.join()
+
+    def tearDown(self):
+        super().tearDown()
+        self.bus.conn.close()
+        self.bus.server.close()
+
+    def menu(self, want):
+        path, until = os.path.join(self.dir.name, "deck-ime.menu"), time.monotonic() + 1
+        while os.path.exists(path) != want and time.monotonic() < until:
+            time.sleep(0.01)
+        self.assertEqual(os.path.exists(path), want, "앱 메뉴 표시")
+
+    def test_앱_메뉴가_열리고_닫히는_것을_알린다(self):
+        self.menu(False)
+        self.bus.popup("1")
+        self.menu(True)
+        self.bus.popup("0")
+        self.menu(False)
+
+    def test_검색칸이_생길_때까지_글자를_쥐었다가_차례대로_넣는다(self):
         self.control()
-        self.ctrl.sendall(b"Lr\n")
+        self.bus.popup("1")
+        self.menu(True)
+        self.ctrl.sendall("F\nPㄱ\nC가\n".encode())
+        self.assertIsNone(self.reply(0.1), "넣기 전에 답하면 뒤의 키가 앞지른다")
         self.activate()
-        self.latin("")
-        self.surrounding("r", 1)
-        self.latin("r")
-        self.ctrl.sendall("Rr\nPㄱ\n".encode())
-        obj, opcode, payload = self.kwin.request()
-        self.assertEqual((obj, opcode, payload), (CONTEXT, 5, struct.pack("<iI", -1, 1)), "delete_surrounding_text")
-        obj, opcode, payload = self.kwin.request()
-        self.assertEqual((obj, opcode, payload[4:]), (CONTEXT, 1, wl_string("")), "Qt 는 commit_string 때 지운다")
-        self.assertEqual(self.kwin.request()[:2], (CONTEXT, 4), "preedit_cursor")
-        self.latin("")
+        self.assertIsNone(self.kwin.request(0.1), "KWin 이 새 입력란의 상태를 알린 뒤에 넣는다")
+        self.kwin.event(CONTEXT, 4, struct.pack("<I", 3))
+        self.assertEqual([self.kwin.request()[1] for _ in range(3)], [4, 2, 1], "preedit_cursor, preedit_string, commit_string")
+        self.kwin.done(struct.unpack("<I", self.kwin.request()[2])[0])
+        self.assertEqual(self.reply(2), b"k\n")
 
-    def test_입력란의_글이_보낸_글자와_다르면_알리지도_지우지도_않는다(self):
+    def test_메뉴가_열리며_잠깐_준_입력란에는_넣지_않는다(self):
         self.control()
         self.activate()
-        self.surrounding("r", 1)
-        time.sleep(0.2)
-        self.latin("")             # 보냈다고 하지 않은 글은 적지 않는다
-        self.ctrl.sendall(b"Lrk\n")
-        time.sleep(0.2)
-        self.latin("")
-        self.surrounding("rk", 2)
-        self.latin("rk")
-        self.surrounding("rk", 2, 0)   # 골라 둔 글
-        self.latin("")
-        self.ctrl.sendall(b"Rrk\n")
-        self.assertIsNone(self.kwin.request(0.3))
+        self.kwin.event(CONTEXT, 4, struct.pack("<I", 1))
+        self.ctrl.sendall("F\nPㄱ\n".encode())
+        self.kwin.event(3, 1, struct.pack("<I", CONTEXT))
+        self.assertEqual(self.kwin.request()[:2], (CONTEXT, 0), "글자 없이 context.destroy")
+        self.kwin.event(3, 0, struct.pack("<I", CONTEXT + 1))
+        self.kwin.event(CONTEXT + 1, 4, struct.pack("<I", 2))
+        self.assertEqual([self.kwin.request()[:2] for _ in range(2)], [(CONTEXT + 1, 4), (CONTEXT + 1, 2)])
+
+    def test_입력란이_그대로면_조금_뒤에_넣는다(self):
+        self.control()
+        self.activate()
+        self.ctrl.sendall("F\nPㄱ\n".encode())
+        self.assertIsNone(self.kwin.request(0.1))
+        self.assertEqual(self.kwin.request()[:2], (CONTEXT, 4))
+
+    def test_검색칸이_없는_메뉴면_쥔_글자를_놓고_표시를_지운다(self):
+        self.control()
+        self.bus.popup("1")
+        self.menu(True)
+        self.ctrl.sendall("F\nC가\n".encode())
+        self.assertEqual(self.reply(2), b"k\n")
+        self.menu(False)
+        self.assertIsNone(self.kwin.request(0.1))
+
+    def test_KWin_이_끝나면_표시를_남기지_않는다(self):
+        self.bus.popup("1")
+        self.menu(True)
+        self.kwin.conn.close()
+        self.menu(False)
 
 
 if __name__ == "__main__":

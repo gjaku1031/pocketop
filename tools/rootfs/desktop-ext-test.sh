@@ -16,7 +16,7 @@ base=deck-plasma-test:$(sha256sum < "$here/Dockerfile" | cut -c1-12)
 docker image inspect "$base" > /dev/null 2>&1 || docker build -q -t "$base" - < "$here/Dockerfile" > /dev/null || { echo "FAIL docker 이미지 만들기"; exit 1; }
 # 게스트에는 있고 시험 이미지에는 없는 것: gdbus, 그리고 확장이 까는 ghostty 와 앱 몇
 more="FROM $base
-RUN apt-get update && apt-get install -y --no-install-recommends ghostty libglib2.0-bin libgl1-mesa-dri konsole dolphin systemsettings && rm -rf /var/lib/apt/lists/*"
+RUN apt-get update && apt-get install -y --no-install-recommends ghostty libglib2.0-bin libgl1-mesa-dri konsole dolphin systemsettings kate && rm -rf /var/lib/apt/lists/*"
 image=deck-desktop-ext-test:$(sha256sum <<< "$more" | cut -c1-12)
 docker image inspect "$image" > /dev/null 2>&1 || docker build -q -t "$image" - <<< "$more" > /dev/null || { echo "FAIL docker 이미지 만들기"; exit 1; }
 out=$(mktemp -d "${TMPDIR:-/tmp}/deck-desktop-ext-test.XXXXXX")

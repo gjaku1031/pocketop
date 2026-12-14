@@ -286,9 +286,8 @@ public class GuiClient implements GuiCommands {
     public void commit(String text) { if (text != null && !text.isEmpty()) link.text(GuiService.T_COMMIT, text); }
     public void preedit(String text) { link.text(GuiService.T_PREEDIT, text == null ? "" : text); }
 
-    /** 입력란이 없어 영문 키로 보낸 글자들 ("" = 잊는다) / 새로 생긴 입력란에서 그 글자들을 지운다 (deck-ime 의 'L'·'R', F-171) */
-    public void latin(String typed) { link.text(GuiService.T_LATIN, "L" + typed); }
-    public void eraseLatin(String typed) { link.text(GuiService.T_LATIN, "R" + typed); }
+    /** 앱 메뉴의 검색칸이 포커스를 받을 때까지 뒤의 글자를 쥐게 한다 (deck-ime 의 'F', F-171) */
+    public void awaitField() { link.text(GuiService.T_AWAIT_FIELD, ""); }
 
     /** 데스크탑과 컴포지터 프로세스를 끝낸다 */
     public void quit() {

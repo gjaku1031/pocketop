@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "pocketop"
+            }
+        ],
+        "Description": "Tells the Pocketop input method when the app menu opens, so Hangul works from the first letter",
+        "EnabledByDefault": true,
+        "Id": "pocketop-menu",
+        "License": "GPL-2.0-or-later",
+        "Name": "Pocketop app menu",
+        "Version": "1"
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}
