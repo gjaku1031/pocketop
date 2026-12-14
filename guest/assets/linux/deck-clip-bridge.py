@@ -37,6 +37,7 @@ REFILL = "application/x-kde-onlyReplaceEmpty"
 TEXT = ("text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "TEXT", "STRING")
 READ_TIMEOUT = 3.0
 KLIPPER_WAIT = 120  # 데스크탑을 켠 뒤 Klipper 가 기록을 되살리기를 기다리는 시간 (초)
+KLIPPER_AGAIN = 2  # 처음 되살린 뒤 이 안에 또 내놓는 같은 글도 Klipper 의 것이다: 빈 자리를 메우는 것과 겹치면 몇 ms 사이에 여러 번 온다 (초)
 MANAGERS = ("ext_data_control_manager_v1", "zwlr_data_control_manager_v1")
 
 # 이벤트 인자 꼴: u=uint/int o=object(0=없음) n=new_id s=string h=fd (보조 데이터로 온다)
@@ -108,7 +109,7 @@ class Bridge:
         self.forget()
 
     def forget(self):
-        self.last = self.held = None  # held: 두 쪽이 함께 들고 있는 (글, 비밀)
+        self.last = self.held = None  # held: 폰이 들고 있는 (글, 비밀). 데스크탑 쪽이 비어도 그대로다
 
     def text(self, src, dst, data, secret=False):
         if not data:
@@ -409,13 +410,14 @@ def main():
     bridge = Bridge(put)
 
     def klipper_refilled(c, data):
-        """방금 뜬 Klipper 가 되살린 옛 글이면 (한 번뿐) 들고 있던 글을 도로 넣고 True. 들고 있던 것이 없으면 여느 글로 친다."""
-        nonlocal top
-        if c is outer or not top or c.fingerprint(data) != top:
+        """방금 뜬 Klipper 가 되살린 옛 글이면 폰이 들고 있는 글을 도로 넣고 True. 폰이 비었으면 여느 글로 친다."""
+        nonlocal top, until
+        if c is outer or not top or not data or time.monotonic() > until or hashlib.sha256(data).hexdigest() != top:
             return False
-        top = None
-        if time.monotonic() > until or not bridge.held or bridge.held[0] == data:
+        if not bridge.held or bridge.held[0] == data:
+            top = None
             return False
+        until = min(until, time.monotonic() + KLIPPER_AGAIN)
         log("Klipper 가 되살린 옛 글: 들고 있던 글을 도로 넣음")
         put(inner.name, *bridge.held)
         return True
@@ -433,7 +435,10 @@ def main():
             return
         else:
             # 글이 아닌 것(그림)을 복사했거나 선택이 비었다: 같은 글을 다시 복사해도 옮기게 기억을 지운다 (12-05 리뷰)
+            held = bridge.held
             bridge.forget()
+            if c is inner and held and not held[1] and c.fingerprint(data) == EMPTY:
+                bridge.held = held  # 데스크탑이 비어도 폰의 글은 남아 있다 (F-172). 지운 비밀은 도로 넣지 않게 잊는다
         if c is outer:
             memory.outer = c.fingerprint(data)
         else:

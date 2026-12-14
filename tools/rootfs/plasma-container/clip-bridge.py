@@ -135,16 +135,32 @@ def main():
     desk.copy(b"desk before")
     check("폰이 비어 있을 때 데스크탑에서 복사: 폰으로 간다", until(lambda: phone.read()[0] == b"desk before"))
     time.sleep(3)  # Klipper 가 기록을 파일에 적는다
-    top.terminate()
-    for name in ("deck-plasmashell-keeper", "deck-clip-bridge", "plasmashell", "startplasma-wayland", "plasma_session", "ksmserver", "kded6",
-                 "kwin_wayland_wrapper", "kwin_wayland"):  # 앱의 gui/DesktopLeftovers 자리
-        for p in pids(name):
-            if p != outer_kwin:
-                os.kill(p, signal.SIGKILL)
-    top.wait()
-    time.sleep(1)
-    phone.set_text(b"phone first")
-    top = boot()
+
+    def restart():
+        """끄고, 그사이 폰에서 복사하고, 다시 켠다"""
+        top.terminate()
+        for name in ("deck-plasmashell-keeper", "deck-clip-bridge", "plasmashell", "startplasma-wayland", "plasma_session", "ksmserver", "kded6",
+                     "kwin_wayland_wrapper", "kwin_wayland"):  # 앱의 gui/DesktopLeftovers 자리
+            for p in pids(name):
+                if p != outer_kwin:
+                    os.kill(p, signal.SIGKILL)
+        top.wait()
+        time.sleep(1)
+        phone.set_text(b"phone first")
+        return boot()
+
+    # Klipper 가 뜨기 전에 데스크탑의 클립보드가 한 번 빈다 (복사한 프로그램이 바로 끝났다)
+    top = restart()
+    until(lambda: "다리 놓음" in log(), 90)
+    early = Desk()
+    early.copy(b"gone")
+    early.clear()
+    until(lambda: "Klipper 가 되살린 옛 글" in log() or phone.read()[0] == b"desk before", 30)
+    time.sleep(B.KLIPPER_AGAIN + 0.5)
+    check("되살리기 전에 데스크탑이 한 번 비어도 옛 글이 폰 글을 덮지 않는다", early.read() in (b"phone first", b"gone") and phone.read()[0] == early.read())
+    early.copy(b"desk before")  # 다음 켜기의 맨 위 글
+    time.sleep(3)
+    top = restart()
     check("지킴이가 다리를 띄운다", ready())
     desk = Desk()
     time.sleep(0.5)

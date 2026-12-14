@@ -160,6 +160,9 @@ class FakeComp:
                 self.announce(c, d)
 
     def serve(self, mime, fd):
+        if not self.sel:  # 그새 비었다
+            os.close(fd)
+            return
         owner, sid, _, data = self.sel
         if owner is None:
             threading.Thread(target=lambda: (os.write(fd, data) if data else None, os.close(fd)), daemon=True).start()
@@ -397,11 +400,46 @@ def klipper_test():
     got = run(b"phone", copies(b"old top"))
     check("켤 때 Klipper 가 옛 글을 되살려도 폰 글이 남고 데스크탑에도 그 글이다", got[:3] == (b"phone", b"phone", False))
     check("그 로그에 글이 없다", "phone" not in got[4] and "old top" not in got[4])
-    check("그 뒤에 같은 글을 진짜로 복사하면 폰으로 간다", run(b"phone", copies(b"old top", b"old top"))[:2] == (b"old top", b"old top"))
+
+    def later(inner, _):
+        inner.set_text(b"old top")
+        time.sleep(B.KLIPPER_AGAIN + 0.3)
+        inner.set_text(b"old top")
+    check("그 뒤에 같은 글을 진짜로 복사하면 폰으로 간다", run(b"phone", later)[:2] == (b"old top", b"old top"))
     check("켠 직후 복사한 다른 글은 폰으로 간다", run(b"phone", copies(b"fresh"))[:2] == (b"fresh", b"fresh"))
     check("복사한 다음에 Klipper 가 뜨면 복사한 글이 남는다", run(b"phone", copies(b"fresh", b"old top"))[:2] == (b"fresh", b"fresh"))
     check("폰 쪽이 비어 있으면 되살린 글이 폰으로 간다", run(None, copies(b"old top"))[:2] == (b"old top", b"old top"))
     check("비밀을 도로 넣을 때도 표시가 붙는다", run(b"phone", secret_then_top)[:4] == (b"pw", b"pw", True, True))
+
+    # 되살리기보다 먼저 데스크탑이 한 번 빈 차례: 복사한 프로그램이 곧 끝났다 (노트20 에서 8번에 한 번)
+    def gone(wait):
+        def act(inner, _):
+            with inner.lock:
+                inner.set_text(b"gone soon")
+                if not wait:
+                    inner.clear()  # 다리가 읽기도 전에
+            time.sleep(wait)
+            inner.clear()
+            time.sleep(0.2)
+            inner.set_text(b"old top")
+        return act
+    check("복사한 프로그램이 글을 건네기 전에 끝나고 Klipper 가 뜨면 폰 글이 남는다", run(b"phone", gone(0))[:3] == (b"phone", b"phone", False))
+    check("건넨 뒤에 끝났으면 그 글이 남는다", run(b"phone", gone(0.3))[:2] == (b"gone soon", b"gone soon"))
+
+    def many(inner, _):
+        inner.clear()
+        for mark in ((B.REFILL,), (), (B.REFILL,), (B.REFILL,)):
+            inner.set_text(b"old top", mimes=("text/plain", *mark))
+            time.sleep(0.02)
+    check("Klipper 가 메우기와 되살리기를 겹쳐 여러 번 내놓아도 폰 글이 남는다", run(b"phone", many)[:3] == (b"phone", b"phone", False))
+
+    def wiped(inner, _):
+        inner.set_text(b"pw", mimes=("text/plain", B.SECRET))
+        time.sleep(0.3)
+        inner.clear()
+        time.sleep(0.1)
+        inner.set_text(b"old top")
+    check("지운 비밀은 데스크탑에 도로 넣지 않는다", run(b"phone", wiped)[:2] == (b"old top", b"old top"))
     check("Klipper 기록이 없어도 돈다", run(b"phone", copies(b"old top"), history=None)[:2] == (b"old top", b"old top"))
 
 
