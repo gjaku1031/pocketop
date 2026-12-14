@@ -226,7 +226,7 @@ def check(name, cond):
         fail = 1
 
 
-def until(f, secs=3):
+def until(f, secs=10):
     end = time.monotonic() + secs
     while time.monotonic() < end:
         if f():
@@ -448,7 +448,7 @@ def keeper_test():
     tmp = tempfile.mkdtemp()
     outer = FakeComp(os.path.join(tmp, "wayland-0"), "zwlr_data_control_manager_v1")
     inner = FakeComp(os.path.join(tmp, "wayland-1"), "ext_data_control_manager_v1", cancels=2)
-    bin_, kwin, starts = os.path.join(tmp, "bin"), os.path.join(tmp, "kwin-up"), os.path.join(tmp, "starts")
+    bin_, kwin, starts, ticks = (os.path.join(tmp, x) for x in ("bin", "kwin-up", "starts", "ticks"))
     os.mkdir(bin_)
 
     def program(name, body):
@@ -459,18 +459,23 @@ def keeper_test():
         os.replace(path + ".new", path)
         return path
 
-    program("sleep", f"#!/bin/sh\nexec {shutil.which('sleep')} 0.1\n")
+    program("sleep", f"#!/bin/sh\nprintf . >> {ticks}\nexec {shutil.which('sleep')} 0.1\n")
     program("pidof", f'#!/bin/sh\n[ "$1" != kwin_wayland ] || [ -e {kwin} ]\n')
     real = f"#!/bin/bash\necho $$ >> {starts}\nexec {sys.executable} {SRC}\n"
     bridge = program("deck-clip-bridge", real)
     with open(KEEPER) as f:
         keeper = program("keeper", f.read().replace("/usr/local/bin/deck-clip-bridge", bridge))
-    for path in (kwin, starts):
+    for path in (kwin, starts, ticks):
         open(path, "w").close()
 
     def pids():
         with open(starts) as f:
             return [int(x) for x in f.read().split()]
+
+    def rounds(n):
+        """지킴이가 n 바퀴 더 돌기를 기다린다. 바쁜 기계에서는 한 바퀴가 길어져 시계로는 잴 수 없다"""
+        end = os.path.getsize(ticks) + n
+        return until(lambda: os.path.getsize(ticks) >= end, 60)
 
     def attached():
         return bool(inner.clients and inner.clients[-1].devices and outer.clients and outer.clients[-1].devices)
@@ -478,7 +483,7 @@ def keeper_test():
     def revive(between):
         """다리를 KILL 로 죽이고, 죽어 있는 동안 between 을 한 뒤 다시 붙기를 기다린다"""
         n = len(pids())
-        time.sleep(2)  # 12바퀴 넘게 산 다리는 쉬지 않고 되살린다
+        rounds(14)  # 12바퀴 넘게 산 다리는 쉬지 않고 되살린다
         os.remove(kwin)  # 그동안은 되살리지 않게
         os.kill(pids()[-1], signal.SIGKILL)
         until(lambda: not inner.clients and not outer.clients)
@@ -517,21 +522,24 @@ def keeper_test():
                 log = f.read()
             check("로그에 글이 없다", not any(x in log for x in ("phone", "desk", "hunter2")))
 
-            # 계속 죽는 다리: 쉬는 사이가 늘어난다
-            program("deck-clip-bridge", f"#!/bin/bash\ndate +%s.%N >> {starts}.dead\n")
-            time.sleep(2)
+            # 계속 죽는 다리: 쉬는 사이가 2, 4, 8, 16 바퀴로 늘어난다. 적는 때가 한 바퀴 안에서 앞뒤일 수 있어 하나를 뺀 것과 견준다
+            def deaths():
+                with open(starts + ".dead") as f:
+                    return [int(x) for x in f.read().split()]
+
+            open(starts + ".dead", "w").close()
+            program("deck-clip-bridge", f"#!/bin/sh\nwc -c < {ticks} >> {starts}.dead\n")
+            rounds(14)
             os.kill(pids()[-1], signal.SIGKILL)
-            time.sleep(7)
-            with open(starts + ".dead") as f:
-                at = [float(x) for x in f]
+            until(lambda: len(deaths()) >= 5, 60)
+            at = deaths()[:5]
             gaps = [b - a for a, b in zip(at, at[1:])]
-            check(f"계속 죽으면 띄우는 사이가 늘어난다 ({' '.join('%.1f' % g for g in gaps)})",
-                  2 <= len(gaps) <= 6 and all(b > a * 1.4 for a, b in zip(gaps, gaps[1:])))
+            check(f"계속 죽으면 띄우는 사이가 늘어난다 (바퀴 {gaps})", len(gaps) == 4 and all(g >= 2 ** i - 1 for i, g in enumerate(gaps, 1)))
             os.remove(kwin)
-            time.sleep(0.5)
-            n = os.path.getsize(starts + ".dead")
-            time.sleep(8)
-            check("데스크탑이 꺼지면 되살리지 않는다", os.path.getsize(starts + ".dead") == n)
+            rounds(2)
+            n = len(deaths())
+            rounds(70)
+            check("데스크탑이 꺼지면 되살리지 않는다", len(deaths()) == n)
         finally:
             os.killpg(p.pid, signal.SIGKILL)
             p.wait()

@@ -19,7 +19,7 @@ check() { if eval "$1"; then echo "ok   $2"; else echo "FAIL $2"; fail=1; fi; }
 
 launches() { grep -c . "$T/ghostty.log" 2>/dev/null || echo 0; }
 # wait_for <식> <초>: 식이 참이 될 때까지
-wait_for() { local end=$((SECONDS + $2)); until eval "$1"; do [ $SECONDS -ge "$end" ] && return 1; sleep 0.1; done; }
+wait_for() { local end=$((SECONDS + $2)); until eval "$1"; do [ "$SECONDS" -ge "$end" ] && return 1; sleep 0.1; done; }
 # 지금 떠 있는 가짜 ghostty 를 kill (마지막 것)
 kill_last() { local p; p=$(tail -1 "$T/ghostty.pids" 2>/dev/null) && [ -n "$p" ] && kill "$p"; }
 
