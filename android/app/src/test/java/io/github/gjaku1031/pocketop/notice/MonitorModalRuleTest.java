@@ -58,6 +58,14 @@ class MonitorModalRuleTest {
         assertNull(rule.card(), "끝난 요청의 창은 닫힌다");
     }
 
+    @Test void 조용한_권유는_모니터에_뜨지_않는다() {
+        post(DeckRequest.offer("offer", "옮길까요?", "", "옮기기", null));
+        assertNull(rule.card(), "치던 키를 가져가지 않는다");
+        assertEquals(1, notices.waiting().size(), "폰에서는 기다린다");
+        post(act());
+        assertEquals("", rule.card().count(), "모니터에 없는 것은 세지 않는다");
+    }
+
     @Test void 요청이_정한_거절의_글을_그대로_보인다() {
         post(DeckRequest.act(null, "새 판 설치", "설치 창을 엽니다", "설치", "나중에(종료 때)"));
         assertEquals("나중에(종료 때)", rule.card().no().text());

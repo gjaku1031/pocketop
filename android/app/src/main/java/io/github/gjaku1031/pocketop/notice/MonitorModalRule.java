@@ -17,7 +17,7 @@ import java.util.List;
  *     ⏎ 는 모니터의 창만 닫는다 (결정 70, 기획서 17장). {@link Reply} 에 허용과 넣기가 없다.</li>
  * <li>답이 되는 키는 수식키 없는 ⏎·Esc 의 첫 누름뿐이다. 창이 바뀐 직후와 다른 키를 친 직후({@link ModalRule#GUARD_MS})에는
  *     받지 않는다: ⏎ 로 답하는 창이 글을 치는 중에 뜬다.</li>
- * <li>코드 보이기({@link DeckRequest.Kind#SHOW})는 폰에만 뜬다 (기획서 10장의 표).</li>
+ * <li>코드 보이기({@link DeckRequest.Kind#SHOW})와 조용한 권유({@link DeckRequest#quiet})는 폰에만 있다 (기획서 10장의 표).</li>
  * </ul>
  * 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
@@ -69,7 +69,7 @@ final class MonitorModalRule {
      */
     ModalRule.Act update(List<Notices.Waiting> waiting, boolean on, long now) {
         List<Notices.Waiting> mine = new ArrayList<>();
-        if (on) for (Notices.Waiting w : waiting) if (w.request().kind() != DeckRequest.Kind.SHOW) mine.add(w);
+        if (on) for (Notices.Waiting w : waiting) if (w.request().kind() != DeckRequest.Kind.SHOW && !w.request().quiet()) mine.add(w);
         ModalRule.Act act = rule.update(mine, now);
         // 누르던 버튼은 앞 창의 것이다: 그 사이 뜬 요청의 답이 되면 안 된다
         if (act == ModalRule.Act.SWAP) armed = null;

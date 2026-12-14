@@ -64,7 +64,7 @@ public final class SshMove {
         }
         if (asking || e != null || port.answered() || port.offer() == null) return;
         asking = true;
-        notices.post(DeckRequest.act(KEY, Texts.get(R.string.ssh_move_title), Texts.get(R.string.ssh_move_body), Texts.get(R.string.ssh_move_yes), Texts.get(R.string.ssh_move_no)),
+        notices.post(DeckRequest.offer(KEY, Texts.get(R.string.ssh_move_title), Texts.get(R.string.ssh_move_body), Texts.get(R.string.ssh_move_yes), Texts.get(R.string.ssh_move_no)),
                 a -> io.execute(() -> answered(a.outcome())));
     }
 

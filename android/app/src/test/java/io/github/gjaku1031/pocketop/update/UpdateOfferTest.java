@@ -65,6 +65,7 @@ class UpdateOfferTest {
         check();
         assertEquals(1, port.asked.size());
         assertNull(port.asked.get(0).no());
+        assertTrue(port.asked.get(0).quiet(), "저절로 찾은 판은 창으로 띄우지 않는다");
 
         answer(Outcome.ALLOWED);
 
@@ -92,6 +93,7 @@ class UpdateOfferTest {
         offer.wanted();
         check();
         assertEquals(2, port.asked.size());
+        assertFalse(port.asked.get(1).quiet(), "사람이 확인을 눌렀으면 창으로 묻는다");
 
         answer(Outcome.DENIED);
         source.latest = UpdaterTest.release(43);
@@ -121,6 +123,7 @@ class UpdateOfferTest {
         answer(Outcome.ALLOWED);
 
         assertEquals(2, port.asked.size());
+        assertFalse(port.asked.get(1).quiet(), "설치를 누른 손이 기다린다");
         assertEquals(0, installer.sessions.size());
         answer(Outcome.ALLOWED);
         assertEquals(1, installer.sessions.size());

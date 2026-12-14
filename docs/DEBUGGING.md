@@ -111,7 +111,7 @@ adb logcat -d -s Deck | grep -F ' → ' | tail -1
 | `gui "desktop-bar"` | 데스크탑 막대의 칩과 창, 마지막으로 쓴 때, 바탕 위 위젯이 도는지와 쉬는 까닭(놓이지 않음, 데스크탑이 뒤, 바탕 터미널이나 창이 덮음). `desktop-bar json` 은 게스트에 쓴 값 그대로 (바탕의 카드는 `desk`) |
 | `gui "feature game-streaming"` | 앱에 실려 나오는 확장(게임 스트리밍)이 켜졌는지. `on`·`off` 는 마켓의 설치·지우기와 같은 길이고, `erase` 는 PC 목록·페어링 키·화질·기록까지 지운다 (PC 를 다시 페어링해야 한다) |
 | `gui "extension"` | 확장이 홈에 붙인 타일과 설정 줄 모두. 쉬는 타일은 그 까닭, 막 실패한 타일은 `실패`, 친 글은 글자 수만. `extension tile <확장>/<타일>` 은 그 타일을 누르고, `extension setting <확장>/<항목>` 은 그 줄을 누른다 (스위치는 뒤집고, 고르기와 글은 창을 띄운다). 뒤에 값을 주면 그 값으로 바꾼다: `extension setting example.notes/keep 10`. 모두 화면에서 누른 것과 같은 길이라 `apply` 도 돈다. 띄우고 끝난 것은 `DeckExtRun` 태그에, 프로그램의 출력은 아래의 `log/` 에 `tile-<이름>.log`·`setting-<이름>.log` 로 남는다 |
-| `gui "notice ask <종류>"` | 아무 일도 하지 않는 시험 요청을 줄에 세운다. 종류는 `act`(모니터에서 ⏎ 로 끝난다), `approve`·`secret`(모니터에는 "폰에서 …" 만), `show`(모니터에 안 뜬다). 끝은 `Deck` 의 `디버그 요청의 끝:` |
+| `gui "notice ask <종류>"` | 아무 일도 하지 않는 시험 요청을 줄에 세운다. 종류는 `act`(모니터에서 ⏎ 로 끝난다), `offer`(조용한 권유: `waiting` 만 늘고 폰에도 모니터에도 안 뜬다. `notice open` 뒤에 폰에 뜬다), `approve`·`secret`(모니터에는 "폰에서 …" 만), `show`(모니터에 안 뜬다). 끝은 `Deck` 의 `디버그 요청의 끝:` |
 
 **확장 깔아 보기** ([ADR-0041](adr/0041-extension-model-one-consent-gate.md)). 예제는 `extensions/examples/` 의 `hello`, `notes`(타일의 네 동작과 설정), `ssh`(폰 모달과 공유 시트), `water`(타일과 위젯) 다. `ext` 키와 건너뛰기는 debug 종류에만 있다: 안정판과 개발판은 개발자 옵션을 켜도 받지 않는다.
 

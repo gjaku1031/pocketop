@@ -124,6 +124,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 - 사람의 답이 필요한 새 일은 `DeckRequest` 의 종류 가운데 하나로 묻는다. 따로 시스템 알림에 버튼을 달지 않는다.
 - 모니터 모달이 끝낼 수 있는 것은 하기(`ACT`)와 거절뿐이다. 허용과 비밀값은 폰 모달에서만 끝난다: 모니터의 키와 마우스는 게스트가 흉내 낼 수 있다. 무엇이 답이 되는지는 `MonitorModalRule` 하나가 정하고, 거기에 허용을 더하지 않는다 ([ADR-0038](adr/0038-monitor-modal-same-queue.md)).
+- 앱이 스스로 꺼낸 급하지 않은 권유는 `DeckRequest.offer` 로 묻는다. 창으로 뜨지 않고 알림 타일과 시스템 알림에서 기다린다. 누르면 폰 모달이다 (`ModalRule.again`).
 - 답이 필요 없는 알림은 머리줄의 잠깐 알림(`PhoneHeadline.toast`)으로 낸다. 모니터 구석에도 같은 것이 뜬다.
 - 무선 디버깅 페어링 코드만 알림의 답장 칸으로 받는다. 까닭은 [ADR-0034](adr/0034-deck-notices-phone-modal.md).
 

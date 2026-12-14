@@ -106,7 +106,7 @@ public final class PhoneModal {
 
     /** 알림 타일이나 시스템 알림을 눌렀다: 미룬 것까지 다시 띄운다. 기다리는 것이 없으면 false */
     public boolean open() {
-        rule.again();
+        rule.again(notices.waiting());
         refresh();
         return !notices.waiting().isEmpty();
     }

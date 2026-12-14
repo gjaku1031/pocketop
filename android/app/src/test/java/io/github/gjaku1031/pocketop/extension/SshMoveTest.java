@@ -85,6 +85,7 @@ class SshMoveTest {
         look();
         look();
         assertEquals(1, asked().size());
+        assertTrue(asked().get(0).quiet(), "급하지 않다: 창으로 띄우지 않는다");
         notices.deny(notices.waiting().get(0).id());
         look();
         assertTrue(answered);

@@ -581,7 +581,7 @@ class PhoneDeck implements TileGrid.Listener {
             else if (sub.equals("open")) openNotices();
             else if (sub.startsWith("ask ")) {
                 io.github.gjaku1031.pocketop.notice.DeckRequest r = debugRequest(sub.substring(4).trim());
-                if (r == null) return "쓰는 법: notice | notice open | notice skip on|off | notice ask act|approve|secret|show";
+                if (r == null) return "쓰는 법: notice | notice open | notice skip on|off | notice ask act|offer|approve|secret|show";
                 // 답은 로그에만 남긴다. 받은 비밀값은 바로 지운다
                 n.notices.post(r, a -> {
                     if (a.secret() != null) java.util.Arrays.fill(a.secret(), '\0');
@@ -1135,6 +1135,7 @@ class PhoneDeck implements TileGrid.Listener {
     private static io.github.gjaku1031.pocketop.notice.DeckRequest debugRequest(String kind) {
         switch (kind) {
             case "act": return io.github.gjaku1031.pocketop.notice.DeckRequest.act("debug-act", "디버그: 하기 요청", "아무 일도 하지 않는 시험 요청이에요.", "하기");
+            case "offer": return io.github.gjaku1031.pocketop.notice.DeckRequest.offer("debug-offer", "디버그: 조용한 권유", "알림 타일이나 시스템 알림을 눌러야 떠요.", "하기", null);
             case "approve": return io.github.gjaku1031.pocketop.notice.DeckRequest.approve("디버그: 허용 요청", "아무 일도 하지 않는 시험 요청이에요.");
             case "secret": return io.github.gjaku1031.pocketop.notice.DeckRequest.secret("디버그: 비밀값 요청", "넣은 값은 바로 지워요.", "아무 글");
             case "show": return io.github.gjaku1031.pocketop.notice.DeckRequest.show("debug-show", "디버그: 코드 보이기", "모니터에는 뜨지 않아요.", "1234");

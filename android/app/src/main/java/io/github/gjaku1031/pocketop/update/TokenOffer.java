@@ -10,6 +10,7 @@ import java.util.function.Consumer;
 
 /**
  * 저장소가 공개돼 업데이트 토큰이 필요 없어지면 지울지 묻는다 (pocketop #45). 쓰지 않는 비밀값을 폰에 남기지 않게.
+ * 급하지 않아 조용한 권유로 둔다.
  * 나중에를 누르면 앱이 다시 뜰 때까지 묻지 않는다. 그동안은 설정의 토큰 줄이 알린다. 메인 스레드 전용.
  */
 public final class TokenOffer {
@@ -29,7 +30,7 @@ public final class TokenOffer {
     private void changed() {
         if (asked || !updater.tokenUnneeded()) return;
         asked = true;
-        ask.accept(DeckRequest.act(KEY, Texts.get(R.string.token_unneeded_title), Texts.get(R.string.token_unneeded_text), Texts.get(R.string.settings_token_clear)),
+        ask.accept(DeckRequest.offer(KEY, Texts.get(R.string.token_unneeded_title), Texts.get(R.string.token_unneeded_text), Texts.get(R.string.settings_token_clear), null),
                 o -> { if (o == Outcome.ALLOWED && updater.tokenUnneeded()) updater.clearToken(); });
     }
 }

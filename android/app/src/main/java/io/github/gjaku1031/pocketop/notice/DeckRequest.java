@@ -15,8 +15,9 @@ import java.util.List;
  * @param block 거절하고 앞으로도 받지 않는 버튼의 글 (폰 모달에만, {@link Notices#block}). 없으면 null
  * @param list  다 보고 답해야 하는 목록 ({@link Kind#APPROVE}, 폰 모달에만). 없으면 null
  * @param option 허용하면서 함께 고를 것 하나의 글 ({@link Kind#APPROVE}, 폰 모달에만). 처음에는 고르지 않은 채다. 없으면 null
+ * @param quiet 저절로 창을 띄우지 않는다: 알림 타일과 시스템 알림에서 기다리고, 사람이 그것을 누르면 폰 모달로 뜬다. 모니터에는 뜨지 않는다 ({@link #offer})
  */
-public record DeckRequest(Kind kind, String key, String title, String body, String big, String yes, String no, String block, Checklist list, String option) {
+public record DeckRequest(Kind kind, String key, String title, String body, String big, String yes, String no, String block, Checklist list, String option, boolean quiet) {
     /** 새 종류의 일은 이 가운데 하나로 묻는다. 확장 설치도 {@link #APPROVE} 다 */
     public enum Kind {
         /** 위험한 일의 허용 / 거절. 허용에는 생체 확인이나 화면 잠금이 있어야 한다 (결정 68) */
@@ -43,12 +44,18 @@ public record DeckRequest(Kind kind, String key, String title, String body, Stri
 
     public static DeckRequest approve(String title, String body) { return approve(title, body, null); }
     public static DeckRequest approve(String title, String body, Checklist list) { return approve(title, body, list, null); }
-    public static DeckRequest approve(String title, String body, Checklist list, String option) { return new DeckRequest(Kind.APPROVE, null, title, body, null, null, null, null, list, option); }
-    public static DeckRequest secret(String title, String body, String hint) { return new DeckRequest(Kind.SECRET, null, title, body, hint, null, null, null, null, null); }
-    public static DeckRequest show(String key, String title, String body, String code) { return new DeckRequest(Kind.SHOW, key, title, body, code, null, null, null, null, null); }
+    public static DeckRequest approve(String title, String body, Checklist list, String option) { return new DeckRequest(Kind.APPROVE, null, title, body, null, null, null, null, list, option, false); }
+    public static DeckRequest secret(String title, String body, String hint) { return new DeckRequest(Kind.SECRET, null, title, body, hint, null, null, null, null, null, false); }
+    public static DeckRequest show(String key, String title, String body, String code) { return new DeckRequest(Kind.SHOW, key, title, body, code, null, null, null, null, null, false); }
     public static DeckRequest act(String key, String title, String body, String yes) { return act(key, title, body, yes, null); }
-    public static DeckRequest act(String key, String title, String body, String yes, String no) { return new DeckRequest(Kind.ACT, key, title, body, null, yes, no, null, null, null); }
+    public static DeckRequest act(String key, String title, String body, String yes, String no) { return new DeckRequest(Kind.ACT, key, title, body, null, yes, no, null, null, null, false); }
 
     /** 묻는 쪽이 앱이 아닐 때 (확장, ADR-0048): 거절하는 글을 바꾸고, 그쪽의 요청을 앞으로 받지 않는 버튼을 단다 */
-    public DeckRequest from(String no, String block) { return new DeckRequest(kind, key, title, body, big, yes, no, block, list, option); }
+    public DeckRequest from(String no, String block) { return new DeckRequest(kind, key, title, body, big, yes, no, block, list, option, quiet); }
+
+    /**
+     * 급하지 않은 권유: 앱이 스스로 꺼낸 말이라 지금 답하지 않아도 잃을 것이 없다. 창으로 띄우면 하던 일의 키를 가져간다.
+     * 사람이 방금 시킨 일의 확인, 허락을 기다리는 일, 고장을 알리는 부탁에는 쓰지 않는다
+     */
+    public static DeckRequest offer(String key, String title, String body, String yes, String no) { return new DeckRequest(Kind.ACT, key, title, body, null, yes, no, null, null, null, true); }
 }

@@ -375,10 +375,50 @@ class NoticesTest {
         long c = notices.post(DeckRequest.approve("c", ""), x -> { });
         update(0);
         assertEquals(c, rule.shown().waiting().id(), "새로 온 것은 뜬다");
-        rule.again();
+        rule.again(notices.waiting());
         notices.deny(a);
         update(0);
         assertEquals(b, rule.shown().waiting().id());
+    }
+
+    private static DeckRequest offer() { return DeckRequest.offer("offer", "옮길까요?", "", "옮기기", null); }
+
+    @Test void 조용한_권유는_사람이_알림을_눌러야_뜬다() {
+        long quiet = notices.post(offer(), x -> { });
+        assertEquals(ModalRule.Act.KEEP, update(0));
+        assertNull(rule.shown());
+        assertEquals(1, notices.waiting().size(), "알림 타일과 시스템 알림에서는 기다린다");
+        long b = notices.post(DeckRequest.approve("b", ""), x -> { });
+        update(0);
+        assertEquals(b, rule.shown().waiting().id(), "뒤에 온 허용은 그대로 뜬다");
+        notices.deny(b);
+        update(0);
+        assertNull(rule.shown(), "다른 창을 닫았다고 따라 뜨지 않는다");
+        rule.again(notices.waiting());
+        update(0);
+        assertEquals(quiet, rule.shown().waiting().id());
+        rule.reset();
+        update(0);
+        assertEquals(quiet, rule.shown().waiting().id(), "연 뒤에는 여느 요청과 같다");
+        rule.later(notices.waiting());
+        update(0);
+        assertNull(rule.shown());
+    }
+
+    @Test void 시스템_알림을_눌러_앱이_처음_떠도_조용한_권유가_뜬다() {
+        long quiet = notices.post(offer(), x -> { });
+        rule.again(notices.waiting());   // 화면이 보이기 전, 첫 update 보다 먼저
+        assertEquals(ModalRule.Act.SWAP, update(0));
+        assertEquals(quiet, rule.shown().waiting().id());
+    }
+
+    @Test void 같은_일을_창으로_다시_물으면_바로_뜬다() {
+        notices.post(offer(), x -> { });
+        update(0);
+        long loud = notices.post(DeckRequest.act("offer", "옮길까요?", "", "옮기기"), x -> { });
+        update(0);
+        assertEquals(loud, rule.shown().waiting().id());
+        assertEquals(1, notices.waiting().size());
     }
 
     @Test void 창이_바뀐_직후에_댄_손가락은_새_요청에_닿지_않는다() {
@@ -432,7 +472,7 @@ class NoticesTest {
         assertTrue(rule.unread(), "다음 확장의 목록은 다시 보아야 한다");
         assertTrue(rule.saw(10, 10, 10, 6_000));
         rule.later(notices.waiting());
-        rule.again();
+        rule.again(notices.waiting());
         assertEquals(ModalRule.Act.SWAP, update(8_000));
         assertTrue(rule.unread(), "닫았다 다시 연 것도");
     }

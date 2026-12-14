@@ -40,6 +40,7 @@ class TokenOfferTest {
         check();
         assertEquals(1, asked.size());
         assertEquals("업데이트 토큰이 이제 필요 없어요", asked.get(0).title());
+        assertTrue(asked.get(0).quiet());
     }
 
     @Test void 토큰이_없으면_묻지_않는다() {

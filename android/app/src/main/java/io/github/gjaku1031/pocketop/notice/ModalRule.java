@@ -8,7 +8,7 @@ import java.util.Set;
 
 /**
  * 폰 모달에 무엇을 보이고 언제부터 누름을 받을지. 기다리는 요청을 온 차례로 하나씩 보인다. 바깥을 눌러 미룬 요청은 저절로 다시 뜨지 않고,
- * 알림 타일이나 시스템 알림을 누르면 다시 뜬다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
+ * 알림 타일이나 시스템 알림을 누르면 다시 뜬다. 조용한 권유({@link DeckRequest#quiet})는 처음부터 미룬 것으로 친다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
 final class ModalRule {
     /**
@@ -25,6 +25,8 @@ final class ModalRule {
     enum Act { KEEP, COUNT, SWAP }
 
     private final Set<Long> later = new HashSet<>();
+    /** 이미 한 번 미룬 조용한 권유: 사람이 연 뒤에 다시 미루지 않게 */
+    private final Set<Long> quieted = new HashSet<>();
     private Shown shown;
     /** 화면 잠금이 없어 거절했다는 안내를 보이는 중: 사람이 닫을 때까지 다음 요청을 띄우지 않는다 */
     private boolean guiding;
@@ -126,6 +128,8 @@ final class ModalRule {
         Set<Long> alive = new HashSet<>();
         for (Notices.Waiting w : waiting) alive.add(w.id());
         later.retainAll(alive);
+        quieted.retainAll(alive);
+        for (Notices.Waiting w : waiting) if (w.request().quiet() && quieted.add(w.id())) later.add(w.id());
         for (int i = 0; i < waiting.size(); i++)
             if (!later.contains(waiting.get(i).id())) return new Shown(waiting.get(i), i + 1, waiting.size());
         return null;
@@ -137,8 +141,14 @@ final class ModalRule {
         shown = null;
     }
 
-    /** 미룬 것도 다시 */
-    void again() { later.clear(); }
+    /**
+     * 미룬 것도, 지금 기다리는 조용한 권유도 다시. 시스템 알림을 눌러 앱이 처음 뜰 때는 첫 {@link #update} 보다 먼저 불린다:
+     * 그래서 아직 본 적 없는 권유도 여기서 받아 둔다
+     */
+    void again(List<Notices.Waiting> waiting) {
+        later.clear();
+        for (Notices.Waiting w : waiting) if (w.request().quiet()) quieted.add(w.id());
+    }
 
     /** 화면 잠금 안내로 바꾼다 */
     void guide(long now) { guiding = true; shown = null; since = now; }
