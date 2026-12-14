@@ -3,6 +3,7 @@
 임시 폴더에 작은 rootfs 를 지어 merge 를 돌린다. 네트워크·게스트 없이 1초 안. 사용법: python3 tools/rootfs/desktop_pack_test.py"""
 import importlib.util
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -176,6 +177,21 @@ class MergeTest(unittest.TestCase):
         os.remove(os.path.join(self.root, "var/lib/deck/desktop-packages"))
         self.assertEqual(dp.merge(self.root), 0)
         self.assertEqual(names(), ["kwin-wayland", "vim-runtime"])
+
+
+class PackListTest(unittest.TestCase):
+    """확장 엔진이 데스크탑의 것을 알아보는 목록 (ext_engine.py 의 desktop). 팩을 바꾸면 목록도 바꾼다:
+    릴리스의 <팩 이름>.packages.txt 에서 droiddeck-* 를 뺀 이름들, 첫 줄은 "# <팩 이름>" """
+    def test_list_is_of_the_pinned_pack(self):
+        def text(path):
+            with open(os.path.join(HERE, "../..", path), encoding="utf-8") as f:
+                return f.read()
+        pin = re.search(r'Pin DESKTOP = new Pin\("([^"]+)"', text("android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestManifest.java")).group(1)
+        head, *names = text("guest/rootfs/usr/local/share/deck/desktop-pack.list").splitlines()
+        self.assertEqual("# " + pin, head)
+        self.assertEqual(sorted(set(names)), names)
+        self.assertGreater(len(names), 1000)
+        self.assertLess({"kwin-wayland", "plasma-workspace", "wl-clipboard", "dbus"}, set(names))
 
 
 if __name__ == "__main__":

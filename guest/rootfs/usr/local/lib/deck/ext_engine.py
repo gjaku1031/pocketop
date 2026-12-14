@@ -77,6 +77,8 @@ OPT = "/opt/pocketop"
 BIN = OPT + "/bin"
 PROTECT_DIR = "/var/lib/deck/protected.d"
 GUEST_FILES = "/usr/local/share/deck/guest-files.list"
+DECK = "/var/lib/deck"
+PACK_LIST = "/usr/local/share/deck/desktop-pack.list"
 # 이 우분투에서 엔진이 일한 적이 있다는 표시. 홈 밖에 두므로 홈을 남긴 '다시 설치' 뒤에는 없다 (Engine.settle_in). 앱도 본다 (extension/Records)
 SETTLED = "/var/lib/deck/ext-engine"
 APT_KEEP = "/etc/apt/apt.conf.d/72pocketop-ext"
@@ -794,11 +796,81 @@ def dpkg_configure():
 
 
 def would_remove(names):
-    """apt 가 names 를 지울 때 함께 지워지는 것까지의 이름 집합. 미리 돌려 보기만 한다"""
+    """apt 가 names 를 지울 때 함께 지워지는 것(과 대신 깔리는 것)까지의 이름 집합. 미리 돌려 보기만 한다.
+    None: apt 가 할 수 없다고 한다. 묶어 둔(hold) 패키지가 names 가운데 하나에 기대기만 해도 통째로 이렇게 된다 (#167)"""
     r = run(["apt-get", "-s", "purge", *sorted(names)])
     if r.returncode != 0:
         return None
-    return {line.split()[1] for line in r.stdout.splitlines() if line.startswith(("Purg ", "Remv ")) and len(line.split()) > 1}
+    return {line.split()[1] for line in r.stdout.splitlines() if line.startswith(("Purg ", "Remv ", "Inst ")) and len(line.split()) > 1}
+
+
+class Needs:
+    """깔린 패키지끼리의 의존 (Depends, Pre-Depends). needs {이름: [그 의존을 채우는 깔린 이름들의 집합…]}: "a | b" 와 가상 패키지(Provides)면
+    집합에 여럿이 든다. 판은 보지 않는다. 그래서 지우기 전의 마지막 확인은 늘 apt 가 한다 (would_remove)"""
+    def __init__(self):
+        who, rows = {}, []
+        for line in ask(["dpkg-query", "-W", "-f", "${Package}\t${db:Status-Abbrev}\t${Provides}\t${Pre-Depends}\t${Depends}\n"]).splitlines():
+            name, status, provides, *needs = line.split("\t")
+            if status[1:2] not in ("n", "c"):
+                rows.append((name, needs))
+                for n in [name, *(x for alts in self.clauses(provides) for x in alts)]:
+                    who.setdefault(n, set()).add(name)
+        self.needs = {}
+        for name, needs in rows:
+            for alts in [a for text in needs for a in self.clauses(text)]:
+                self.needs.setdefault(name, []).append(set().union(*(who.get(x, ()) for x in alts)))
+
+    @staticmethod
+    def clauses(text):
+        """"a (>= 1) | b:any, c" → [["a", "b"], ["c"]]"""
+        return [[re.split(r"[\s(:\[]", alt.strip(), maxsplit=1)[0] for alt in part.split("|")] for part in text.split(",") if part.strip()]
+
+    def held_up(self, want):
+        """want 가운데 밖의 패키지가 기대는 것. 그것이 다시 기대는 것까지 든다"""
+        stay, more = set(), True
+        while more:
+            more = False
+            for name, needs in self.needs.items():
+                if name not in want or name in stay:
+                    for alts in needs:
+                        if alts and alts <= want - stay:
+                            stay |= alts
+                            more = True
+        return stay
+
+    def under(self, names):
+        """names 가 기대는 것 모두 (자신 포함)"""
+        seen, stack = set(), list(names)
+        while stack:
+            n = stack.pop()
+            if n not in seen:
+                seen.add(n)
+                stack += [x for alts in self.needs.get(n, []) for x in alts]
+        return seen
+
+
+def desktop():
+    """앱이 깐 데스크탑의 패키지 이름. 데스크탑이 없으면 빈 집합 (#167).
+    팩은 깔 때 이미 있던 패키지를 제 것으로 적지 않는다 (desktop_pack.py): 확장이 먼저 들인 것(wl-clipboard)을 데스크탑이 이어 쓰는데, 기대는
+    패키지가 없으면 apt 는 지워도 된다고 한다. 그래서 먼저 있던 것 가운데 팩에도 든 이름을 팩의 목록에서 찾는다.
+    목록을 못 읽거나 깔린 팩의 것인지 모르면 먼저 있던 것을 모두, 먼저 있던 것조차 모르면 깔린 것을 모두 데스크탑의 것으로 본다"""
+    def lines(path):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                return f.read().splitlines()
+        except OSError:
+            return []
+
+    added, mark = lines(DECK + "/desktop-packages"), lines(DECK + "/desktop-installed")
+    had = {line[9:] for line in lines(DECK + "/status.before-desktop") if line.startswith("Package: ")}
+    if not (added or mark or had):
+        return set()
+    if not added or not had:
+        return set(packages())
+    head, *pack = lines(PACK_LIST) or [""]
+    # pack 은 마지막에 푼 팩, kde 는 처음 푼 팩이다 (deck-desktop-install): 둘 다 이 목록의 것이어야 한다
+    known = pack and head.startswith("# ") and {head[2:]} == {line.split("=", 1)[1] for line in mark if line.startswith(("pack=", "kde="))}
+    return set(added) | (had & set(pack) if known else had)
 
 
 def protected():
@@ -961,7 +1033,8 @@ class Engine:
             return
         recs = self.records()
         # 표시를 남기지 않던 엔진이 깐 우분투일 수 있다: 설치 폴더가 하나라도 있으면 그 우분투다
-        if recs and not [r for r in recs.values() if os.path.isdir(r["dir"])]:
+        # 확장이 하나도 없으면 어느 우분투의 장부인지 모른다: 주인 없이 남아 있던 이름이 새 우분투의 패키지일 수 있어 잊는다 (#167)
+        if not [r for r in recs.values() if os.path.isdir(r["dir"])]:
             for rec in recs.values():
                 for r in (rec, rec.get("old"), rec.get("gone")):
                     if r:
@@ -1626,6 +1699,11 @@ class Engine:
         for n in asked | set(flipped):   # 다른 확장이 먼저 깐 패키지를 이 확장도 청했다 (선언했거나, 스크립트가 apt 로): 둘 다의 것이다 (규격 5.3)
             if n in self.pool.pkgs and rec["id"] not in self.pool.pkgs[n]:
                 self.pool.pkgs[n].append(rec["id"])
+        # 이 확장이 기대는 것 가운데 주인이 비어 있던 것의 주인을 되찾는다 (#167). 데스크탑도 기대어 남은 것은 지웠다 다시 깔 때 새것이 아니다.
+        # 사람의 것(manual)은 그대로 둔다: 바로 위에서 auto 로 바꾼 것은 이 설치의 apt 가 바꿔 놓았던 것이다
+        lost = {n for n, owners in self.pool.pkgs.items() if not owners and (n not in hand or n in flipped)}
+        for n in lost & Needs().under(asked | set(new)) if lost else ():
+            self.pool.pkgs[n].append(rec["id"])
         rec["packages"] = sorted(n for n, owners in self.pool.pkgs.items() if rec["id"] in owners)
         self.pool.save()
 
@@ -1755,7 +1833,11 @@ class Engine:
             for n in [n for n in new if n in hand and n not in asked]:
                 self.note("package-left", name=n, why="maybe-user")
             new = [n for n in new if n not in hand or n in asked]
-        stuck = [n for n, why in self.purge(new, ours=new, conf=rec.get("conf", [])).items() if why in ("apt-failed", "needed")]
+        # 끊기지 않았으면 그 사이에 깔 수 있는 것은 이 설치뿐이다. 끊긴 뒤에 데스크탑이 깔렸으면 청한 이름도 누가 깔았는지 모른다: 하나도 지우지 않는다
+        theirs = desktop() if crashed else set()
+        if theirs & set(new):
+            theirs = set(new)
+        stuck = [n for n, why in self.purge(new, ours=new, conf=rec.get("conf", []), theirs=theirs).items() if why in ("apt-failed", "needed")]
         if stuck:   # 지금 못 지운 것은 주인 없는 것으로 장부에 둔다: 다음 제거 때 다시 지워 본다
             run(["apt-mark", "auto", *stuck])
             for n in stuck:
@@ -1771,12 +1853,13 @@ class Engine:
                 self.pool.pkgs.setdefault(n, []).append(ext_id)
         self.pool.save()
 
-    def purge(self, names, ours=(), conf=(), quiet=()):
-        """names 를 설정까지 지운다. 기록 밖의 패키지를 끌고 가는 것, 사람이 따로 깐 것, 보호 목록은 남긴다 → 남긴 것 {이름: 까닭}.
-        ours: manual 표시가 있어도 엔진의 것으로 보는 이름 (되돌릴 때: 아직 auto 로 바꾸기 전이다).
-        quiet: 알리지 않을 까닭. conf (와 장부의 conf): 엔진이 깔기 전에 설정만 남아 있던 이름. 그 설정은 사람이 남겨 둔 것이라 다시 설정만 남은 상태로 돌린다"""
+    def purge(self, names, ours=(), conf=(), theirs=(), tell=lambda name, why: True):
+        """names 를 설정까지 지운다. 기록 밖의 패키지를 끌고 가는 것, 사람이 따로 깐 것, 묶어 둔 것(hold), 보호 목록은 남긴다 → 남긴 것 {이름: 까닭}.
+        ours: manual 표시가 있어도 엔진의 것으로 보는 이름 (되돌릴 때: 아직 auto 로 바꾸기 전이다). theirs: 데스크탑의 것 (desktop).
+        tell: 남긴 것을 알릴 것인가. conf (와 장부의 conf): 엔진이 깔기 전에 설정만 남아 있던 이름. 그 설정은 사람이 남겨 둔 것이라 다시 설정만 남은 상태로 돌린다"""
         kept = {}
         now, hand, guard = packages(), manual(), protected()
+        held = set(ask(["apt-mark", "showhold"]).split())   # 하나만 섞여도 apt 가 모두 거절한다
         want = set()
         for n in names:
             if n not in now:
@@ -1785,25 +1868,26 @@ class Engine:
                 kept[n] = "protected"
             elif n in hand and n not in ours:
                 kept[n] = "user-installed"
+            elif n in held:
+                kept[n] = "held"
+            elif n in theirs:
+                kept[n] = "desktop"
             else:
                 want.add(n)
         if want:
             dpkg_configure()   # 지난번에 지우다 끊겼으면 미리 돌려 보기부터 막힌다
+            # 밖의 것이 기대는 것을 먼저 뺀다: 그런 것이 하나라도 섞이면 상관없는 것까지 apt 가 거절할 수 있다 (#167). 수백 개를 하나씩 돌려 보지 않아도 된다
+            needed = Needs().held_up(want)
+            kept.update(dict.fromkeys(needed, "needed"))
+            want -= needed
         while want:
             gone = would_remove(want)
-            if gone is None:
-                for n in want:
-                    kept[n] = "apt-failed"
-                want = set()
-                break
-            if gone <= want:
+            if gone is not None and gone <= want:
                 break
             # 하나씩 돌려 보아 밖의 것을 끌고 가는 패키지를 뺀다. 뺀 것에 기대던 것은 다음 바퀴에서 빠진다
-            drop = {n for n in want if not ((would_remove({n}) or {""}) <= want)}
-            if not drop:
-                drop = set(want)
+            drop = {n for n in want if not ((would_remove({n}) or {""}) <= want)} or set(want)
             for n in drop:
-                kept[n] = "needed"
+                kept[n] = "needed" if gone is not None else "apt-failed"
             want -= drop
         if want:
             soft = {n for n in want if n in conf or n in self.pool.conf}
@@ -1815,9 +1899,10 @@ class Engine:
                 left = [n for n in want if n in packages()]
                 for n in left:
                     kept[n] = "apt-failed"
-                self.note("package-remove-failed", packages=left, log=out[-2000:])
+                if [n for n in left if tell(n, "apt-failed")]:
+                    self.note("package-remove-failed", packages=[n for n in left if tell(n, "apt-failed")], log=out[-2000:])
         for n, why in sorted(kept.items()):
-            if why not in quiet:
+            if tell(n, why):
                 self.note("package-left", name=n, why=why)
         return kept
 
@@ -1908,12 +1993,12 @@ class Engine:
             elif not (would_remove({n}) or sure) & sure:
                 owners.remove(ext_id)
         self.pool.save()
-        kept = self.purge(alone, quiet=("needed",))
+        kept = self.purge(alone, theirs=desktop(), tell=lambda n, why: why not in ("needed", "desktop"))
         now = packages()
         for n in alone:
             if n not in now:
                 del self.pool.pkgs[n]
-            elif kept.get(n) != "needed":
+            elif kept.get(n) not in ("needed", "desktop"):
                 self.pool.pkgs[n] = []   # 못 지웠다: 주인 없이 두어 다음 제거 때 다시 지워 본다
         self.pool.save()
         rec["packages"] = sorted(n for n, owners in self.pool.pkgs.items() if ext_id in owners)
@@ -2301,8 +2386,10 @@ class Engine:
                 self.note("data-left", path=d["path"], why=why)
 
     def remove_packages(self, rec):
-        """규격 5.3 의 5: 이 확장 때문에 깔린 것 가운데 다른 확장이 쓰지 않고 사람이 따로 깔지 않은 것"""
+        """규격 5.3 의 5: 이 확장 때문에 깔린 것 가운데 다른 확장이 쓰지 않고 사람이 따로 깔지 않은 것. 앞서 지운 확장이 남긴 주인 없는 것도
+        함께 지워 보지만, 알리는 것은 이 확장의 것뿐이다. 데스크탑의 것으로 남은 것은 이 확장이 이름을 적어 청한 것만 알린다: 딸려 온 것은 백 개가 넘는다 (#167)"""
         ext_id = rec["id"]
+        mine, asked = set(rec.get("packages", [])), {*rec.get("apt", []), *rec.get("scriptPackages", [])}
         self.pool = self.pool or Pool()
         for n in list(self.pool.pkgs):
             self.pool.pkgs[n] = [o for o in self.pool.pkgs[n] if o != ext_id]
@@ -2312,11 +2399,12 @@ class Engine:
             if n not in now:
                 del self.pool.pkgs[n]
             elif n in hand:   # 사람이 따로 깔았다: 이제 그 사람의 것이다
-                if n in rec.get("packages", []) or not self.pool.pkgs[n]:
+                if n in mine:
                     self.note("package-left", name=n, why="user-installed")
                 del self.pool.pkgs[n]
         self.pool.save()
-        self.purge([n for n, owners in self.pool.pkgs.items() if not owners])
+        self.purge([n for n, owners in self.pool.pkgs.items() if not owners], theirs=desktop(),
+                   tell=lambda n, why: n in mine and (why != "desktop" or n in asked))
         now = packages()
         for n in list(self.pool.pkgs):
             if n not in now:

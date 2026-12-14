@@ -1,4 +1,4 @@
-"""확장 엔진: 홈을 남기고 우분투만 새로 깐 뒤의 시험 (#35, 규격 5.4, ADR-0052). ext_engine_test.py 와 같은 컨테이너에서 이어 돈다.
+"""확장 엔진: 홈을 남기고 우분투만 새로 깐 뒤의 시험 (#35, #167, 규격 5.4, ADR-0052). ext_engine_test.py 와 같은 컨테이너에서 이어 돈다.
 
 기록은 홈에 있어 남고, 설치 폴더·패키지·홈 밖의 파일은 없다. 다시 깔면 처음부터 깐 것과 같고, 지우면 새 우분투와 홈의 처음 모습으로 돌아가야 한다.
 """
@@ -6,7 +6,7 @@ import json
 import os
 import shutil
 
-from ext_engine_test import HOME, STATE, EngineBase, block, bundle, engine, load, read, sh
+from ext_engine_test import HOME, STATE, EngineBase, block, bundle, codes, engine, load, read, sh
 from ext_engine_update_test import BASHRC, BASHRC_TEXT, PLASMA, PLASMA_TEXT, PUT_BLOCK, die_in_script, digest, killed, listed, put
 
 SETTLED = "/var/lib/deck/ext-engine"
@@ -127,3 +127,153 @@ class FreshUbuntuTest(EngineBase):
         self.assertEqual(before, load(STATE + "/engine/records/t-fresh.json"))
         engine("uninstall", "t-fresh", "--purge", check=0)
         self.assertEqual("old ubuntu\n", read(ETC))
+
+    def test_ledger_without_extensions_is_not_believed(self):
+        """확장을 다 지웠지만 주인 없는 패키지가 장부에 남은 채로 우분투를 새로 깔았다: 새 우분투에 같은 이름으로 있는 것은 엔진의 것이 아니다"""
+        self.fresh()
+        put(BOOK, json.dumps(dict(packages={"pkt-solo": []}, keepConfig=[])))
+        sh("apt-get install -y pkt-solo; apt-mark auto pkt-solo")   # 새 우분투에 원래 든 패키지
+        engine("install", bundle("t-any"), check=0)
+        engine("uninstall", "t-any", "--purge", check=0)
+        self.assertTrue(self.installed("pkt-solo"))
+        sh("apt-get purge -y pkt-solo")
+
+
+BOOK, DECK = STATE + "/engine/packages.json", "/var/lib/deck"
+PACK_LIST = "/usr/local/share/deck/desktop-pack.list"
+MARKS = tuple(DECK + "/" + n for n in ("status.before-desktop", "desktop-packages", "desktop-installed"))
+
+
+class DesktopAfterTest(EngineBase):
+    """터미널 확장(t-term)을 먼저 깔고 데스크탑을 나중에 깐 우분투 (#167). 데스크탑 팩은 먼저 있던 pkt-lib 와 pkt-clip 을 제 것으로 적지 않고,
+    deck-desktop-install 은 kwin 을 묶어(hold) 둔다. pkt-lib 는 kwin 이 기대고, pkt-clip 은 아무도 기대지 않는 데스크탑의 것이다"""
+    def setUp(self):
+        self.term = bundle("t-term", permissions=dict(apt=["pkt-term", "pkt-clip"]))
+        self.office = bundle("t-office", permissions=dict(apt=["pkt-app"]))
+        engine("install", self.term, check=0)
+        self.desktop("pkt-kwin")
+
+    def tearDown(self):
+        for ext_id in listed():
+            engine("uninstall", ext_id, "--purge", check=0)
+        self.no_desktop()
+        # 데스크탑이 없어졌으니 그것 때문에 남긴 것도 다음 제거 때 치워진다
+        engine("install", bundle("t-any"), check=0)
+        engine("uninstall", "t-any", "--purge", check=0)
+        self.same()
+
+    def desktop(self, *added):
+        """deck-desktop-install 이 하는 일 가운데 엔진이 보는 것. added: 팩이 더한 이름"""
+        put(MARKS[0], read("/var/lib/dpkg/status"))
+        put(MARKS[1], "".join(n + "\n" for n in added))
+        put(MARKS[2], "pack=test-desktop\nlook=ubuntu\nkde=test-desktop\n")
+        put(PACK_LIST, "# test-desktop\npkt-clip\npkt-kwin\npkt-lib\n")
+        sh(["apt-get", "install", "-y", *added])
+        sh("apt-mark hold pkt-kwin")
+
+    def no_desktop(self):
+        """deck-desktop-remove 가 하는 일"""
+        sh("apt-mark unhold pkt-kwin; apt-get purge -y pkt-kwin")
+        for p in (*MARKS, PACK_LIST):
+            if os.path.exists(p):
+                os.unlink(p)
+        if os.path.isdir(os.path.dirname(PACK_LIST)) and not os.listdir(os.path.dirname(PACK_LIST)):
+            os.rmdir(os.path.dirname(PACK_LIST))
+
+    def here(self, *names):
+        """깔려 있는 것 (묶어 둔 것은 dpkg 의 상태가 'ii' 가 아니라 'hi' 다)"""
+        return [n for n in names if self.status(n)[1:2] == "i"]
+
+    def test_the_desktop_keeps_its_packages(self):
+        out = engine("uninstall", "t-term", "--purge", check=0)[1]["result"]
+        self.assertEqual(["pkt-clip", "pkt-kwin", "pkt-lib"], self.here("pkt-clip", "pkt-kwin", "pkt-lib", "pkt-term"))
+        # 청한 것이 남으면 까닭과 함께 알리고, 딸려 온 데스크탑의 것은 알리지 않는다
+        self.assertEqual([dict(code="package-left", name="pkt-clip", why="desktop")], out["notes"])
+
+    def test_another_extension_goes_whole(self):
+        """노트20 에서 본 것: t-term 을 지웠다 다시 깔면 딸려 온 것의 주인이 비고, 그 뒤로는 다른 확장의 패키지가 지워지지 않았다"""
+        engine("uninstall", "t-term", "--purge", check=0)
+        engine("install", self.term, check=0)
+        self.assertEqual({"pkt-clip": ["t-term"], "pkt-lib": ["t-term"], "pkt-term": ["t-term"]}, load(BOOK)["packages"], "다시 깔면 주인도 돌아온다")
+        engine("install", self.office, check=0)
+        out = engine("uninstall", "t-office", "--purge", check=0)[1]["result"]
+        self.assertEqual([], out["notes"])
+        self.assertEqual(["pkt-clip", "pkt-lib", "pkt-term"], self.here("pkt-app", "pkt-clip", "pkt-lib", "pkt-term"))
+
+    def test_update_keeps_the_owner(self):
+        """옛 엔진은 확장을 올리면 딸려 온 것을 모두 주인 없는 것으로 만들었다"""
+        new = bundle("t-term", version="1.1.0", permissions=dict(apt=["pkt-term"]))
+        out = engine("install", new, check=0)[1]["result"]
+        self.assertEqual([], codes(out))
+        self.assertEqual({"pkt-clip": ["t-term"], "pkt-lib": ["t-term"], "pkt-term": ["t-term"]}, load(BOOK)["packages"])
+        self.assertEqual(["pkt-clip", "pkt-lib", "pkt-term"], self.here("pkt-clip", "pkt-lib", "pkt-term"))
+
+    def test_ledger_an_old_engine_left(self):
+        """옛 앱이 이렇게 만들어 둔 장부: 주인이 빈 것이 많고, 지우다 만 확장의 것(pkt-solo)도 있다. 새 엔진은 우분투를 다시 깔지 않아도 제대로 지운다"""
+        engine("install", self.office, check=0)
+        sh("apt-get install -y pkt-solo; apt-mark auto pkt-solo")
+        rec = load(STATE + "/engine/records/t-term.json")
+        put(STATE + "/engine/records/t-term.json", json.dumps(dict(rec, packages=["pkt-term"])))
+        put(BOOK, json.dumps(dict(packages={"pkt-app": ["t-office"], "pkt-clip": [], "pkt-lib": [], "pkt-solo": [], "pkt-term": ["t-term"]}, keepConfig=[])))
+        out = engine("uninstall", "t-office", "--purge", check=0)[1]["result"]
+        self.assertEqual([], out["notes"])
+        self.assertEqual(["pkt-clip", "pkt-lib", "pkt-term"], self.here("pkt-app", "pkt-clip", "pkt-lib", "pkt-solo", "pkt-term"))
+
+    def test_unknown_desktop_keeps_all(self):
+        """팩의 목록이 없거나 깔린 팩의 것이 아니다: 데스크탑보다 먼저 있던 것은 모두 남긴다. 나중에 깐 확장의 것은 지운다"""
+        for why, path, text in (("다른 팩", MARKS[2], "pack=test-desktop\nkde=older-desktop\n"), ("표시가 없음", MARKS[2], None), ("옛 꼴의 표시", MARKS[2], "test-desktop\n"),
+                                ("빈 목록", PACK_LIST, "# test-desktop\n"), ("목록이 없음", PACK_LIST, None),
+                                ("먼저 있던 것을 모름", MARKS[0], None), ("팩이 더한 것을 모름", MARKS[1], None)):
+            with self.subTest(why):
+                was = read(path)
+                engine("install", self.office, check=0)
+                if text is None:
+                    os.unlink(path)
+                else:
+                    put(path, text)
+                engine("uninstall", "t-term", "--purge", check=0)
+                self.assertEqual(["pkt-clip", "pkt-lib", "pkt-term"], self.here("pkt-clip", "pkt-lib", "pkt-term"))
+                engine("uninstall", "t-office", "--purge", check=0)
+                self.assertEqual(path in MARKS[:2], self.installed("pkt-app"), "무엇이 데스크탑의 것인지 하나도 모르면 이것도 남긴다")
+                put(path, was)
+                engine("install", self.term, check=0)
+                self.assertEqual(["t-term"], load(BOOK)["packages"]["pkt-term"])
+
+    def test_what_a_person_took_stays(self):
+        """주인이 빈 것을 사람이 제 것으로 했다 (apt install, apt-mark manual): 다시 깔아도 확장의 것이 되지 않고, 지워도 남는다"""
+        engine("uninstall", "t-term", "--purge", check=0)
+        self.no_desktop()
+        self.assertEqual({"pkt-clip": [], "pkt-lib": []}, load(BOOK)["packages"])
+        sh("apt-mark manual pkt-lib; apt-get install -y pkt-clip")
+        engine("install", self.term, check=0)
+        self.assertEqual([], load(BOOK)["packages"]["pkt-lib"])
+        self.assertIn("pkt-lib", sh("apt-mark showmanual").split())
+        engine("uninstall", "t-term", "--purge", check=0)
+        self.assertEqual(["pkt-clip", "pkt-lib"], self.here("pkt-clip", "pkt-lib", "pkt-term"))
+        sh("apt-get purge -y pkt-clip pkt-lib")
+
+    def test_what_a_person_uses_stays(self):
+        """사람이 깐 것, 사람이 묶어 둔 것, 사람이 깐 프로그램이 기대는 것: 둘 가운데 하나면 되는 의존, 가상 패키지, Pre-Depends"""
+        put("/tmp/pkt-account", "")
+        engine("install", bundle("t-more", permissions=dict(apt=["pkt-solo", "pkt-app", "pkt-account", "pkt-gives"])), check=0)
+        sh("apt-get install -y pkt-app pkt-pre; apt-mark hold pkt-account")
+        sh("dpkg --purge pkt-clip; apt-get install -y pkt-either")
+        out = engine("uninstall", "t-more", "--purge", check=0)[1]["result"]
+        self.assertEqual({"pkt-account": "held", "pkt-app": "user-installed", "pkt-gives": "needed", "pkt-solo": "needed"}, {n["name"]: n["why"] for n in out["notes"]})
+        names = ("pkt-account", "pkt-app", "pkt-either", "pkt-gives", "pkt-lib", "pkt-pre", "pkt-solo")
+        self.assertEqual(list(names), self.here(*names))
+        sh("apt-mark unhold pkt-account; apt-get purge -y pkt-either pkt-app pkt-pre")
+        os.unlink("/tmp/pkt-account")
+
+    def test_desktop_between_a_crash_and_the_recovery(self):
+        """까는 중에 끊기고, 되돌리기 전에 데스크탑이 깔렸다: 청한 이름이어도 누가 깔았는지 모르니 남긴다"""
+        engine("uninstall", "t-term", "--purge", check=0)
+        self.no_desktop()
+        sh("apt-get purge -y pkt-clip pkt-lib")
+        b = die_in_script(bundle("t-cut", permissions=dict(apt=["pkt-solo"], scriptPackages=["pkt-clip"]), scripts={"install": "true"}))
+        killed("install", b)
+        self.desktop("pkt-clip", "pkt-kwin")
+        engine("recover", check=0)
+        self.assertEqual(["pkt-clip", "pkt-kwin", "pkt-lib", "pkt-solo"], self.here("pkt-clip", "pkt-kwin", "pkt-lib", "pkt-solo"))
+        self.no_desktop()
+        sh("apt-get purge -y pkt-clip pkt-lib pkt-solo")

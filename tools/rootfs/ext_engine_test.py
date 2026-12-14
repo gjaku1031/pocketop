@@ -4,6 +4,8 @@
 
 네트워크는 쓰지 않는다. 시험용 패키지를 dpkg-deb 로 지어 file: 저장소에 두고 apt 가 그것만 보게 한다:
   pkt-app → pkt-lib ← pkt-other   같이 쓰는 의존
+  pkt-term → pkt-lib ← pkt-kwin, pkt-clip   데스크탑보다 먼저 깐 확장의 것과 데스크탑의 것 (ext_engine_fresh_test.py)
+  pkt-either → pkt-clip | pkt-solo, pkt-pre → pkt-virtual (pkt-gives 가 Provides)   고르는 의존, 가상 패키지와 Pre-Depends
   pkt-bad                          설치 스크립트가 실패하는 패키지 (apt 실패)
   pkt-slow                         설치 스크립트가 5초 걸리는 패키지 (apt 도중에 그만두기)
   pkt-solo, pkt-user               혼자인 패키지, 사람이 먼저 깔아 둔 패키지
@@ -99,6 +101,12 @@ def make_repo():
     deb("pkt-lib")
     deb("pkt-app", depends="pkt-lib")
     deb("pkt-other", depends="pkt-lib")
+    deb("pkt-term", depends="pkt-lib")
+    deb("pkt-kwin", depends="pkt-lib")
+    deb("pkt-clip")
+    deb("pkt-either", depends="pkt-clip | pkt-solo")
+    deb("pkt-gives", control="Provides: pkt-virtual\n")
+    deb("pkt-pre", control="Pre-Depends: pkt-virtual\n")
     deb("pkt-bad", postinst="exit 1")
     deb("pkt-protected", depends="pkt-lib", control="Protected: yes\n")   # systemd-sysv 처럼
     deb("pkt-brings", depends="pkt-protected")
