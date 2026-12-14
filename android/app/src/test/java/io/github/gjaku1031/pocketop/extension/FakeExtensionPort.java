@@ -92,6 +92,15 @@ public final class FakeExtensionPort implements Extensions.Port {
     }
 
     /** 파일로 넣은, 의존이 없는 묶음 하나 */
+    /** 빈 gzip 조각 10만 개를 앞에 이어 붙인 것 */
+    static byte[] emptyGzips(Offer.Archive then) throws IOException {
+        java.io.ByteArrayOutputStream one = new java.io.ByteArrayOutputStream(), all = new java.io.ByteArrayOutputStream();
+        new java.util.zip.GZIPOutputStream(one).close();
+        for (int i = 0; i < 100_000; i++) one.writeTo(all);
+        try (java.io.InputStream in = then.open()) { in.transferTo(all); }
+        return all.toByteArray();
+    }
+
     static Offer offer() { return Offer.file(example()); }
 
     /** 다른 패키지의 시험이 그것을 깐다 */

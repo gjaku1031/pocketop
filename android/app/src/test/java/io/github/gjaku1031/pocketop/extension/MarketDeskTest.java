@@ -165,6 +165,7 @@ class MarketDeskTest {
         open();
         shown();
         byte[] whole = FakeExtensionPort.archive(ext("alice.note", "1.0.0")).open().readAllBytes();
+        byte[] gzips = FakeExtensionPort.emptyGzips(FakeExtensionPort.archive(ext("alice.note", "1.0.0")));
         TarBuilder big = new TarBuilder().file("x/big", 0644, "0".repeat((int) Bundle.MAX_BYTES + 1)), many = new TarBuilder();
         for (int i = 0; i <= Bundle.MAX_FILES; i++) many.file("x/" + i, 0644, "");
         InputStream endless = new InputStream() {
@@ -172,7 +173,7 @@ class MarketDeskTest {
             @Override public int read(byte[] b, int off, int len) { return len; }
         };
         Map<String, List<Offer.Archive>> refused = Map.of(
-                "깨졌어요", List.of(() -> new ByteArrayInputStream(new byte[0]), () -> new ByteArrayInputStream("<html>".getBytes()), () -> new ByteArrayInputStream(whole, 0, whole.length / 2),
+                "깨졌어요", List.of(() -> new ByteArrayInputStream(new byte[0]), () -> new ByteArrayInputStream("<html>".getBytes()), () -> new ByteArrayInputStream(whole, 0, whole.length / 2), () -> new ByteArrayInputStream(gzips),
                         FakeExtensionPort.archive(new TarBuilder().file("x/README.md", 0644, "manifest 가 없다"))),
                 "너무 커요", List.of(FakeExtensionPort.archive(big), FakeExtensionPort.archive(many), () -> endless),
                 "공식 확장이 쓰는 id", List.of(FakeExtensionPort.archive(ext("ssh", "9.0.0")), FakeExtensionPort.archive(ext("alice.star", "9.0.0")), FakeExtensionPort.archive(ext("newcomer", "1.0.0"))),

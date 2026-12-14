@@ -148,6 +148,14 @@ class OfferTest {
         }
     }
 
+    /** 자바의 gzip 은 다음 조각을 읽으려고 저를 다시 부른다: 빈 조각 10만 개면 스택이 넘친다 (PR 리뷰, 이 저장소 #171) */
+    @Test void 빈_gzip_을_이어_붙인_것도_거절한다() throws Exception {
+        byte[] raw = FakeExtensionPort.emptyGzips(FakeExtensionPort.archive(repo("ext/note/")));
+        Offer o = Offer.listed(TestCatalog.entry(true, NOTE, URL, "ext/note", DIGEST), () -> new ByteArrayInputStream(raw));
+        assertThrows(BadManifestException.class, () -> receive(o));
+        assertThrows(BadManifestException.class, () -> BundleArchive.folders(new ByteArrayInputStream(raw), () -> false));
+    }
+
     @Test void 그만두면_읽던_자리에서_멈춘다() throws Exception {
         boolean[] stop = {false};
         byte[] whole = FakeExtensionPort.archive(repo("ext/note/").file(TOP + "other", 0644, "0".repeat(3 << 20))).open().readAllBytes();
