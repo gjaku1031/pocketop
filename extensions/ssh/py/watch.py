@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 import alerts
 import machines
 import stats
-from link import AWAY, DENIED, NO_SHELL, Failed, Link
+from link import AWAY, CHANGED_KEY, DENIED, DOWN, NEW_KEY, NO_SHELL, Failed, Link
 from paths import MOVED, attached, setting
 from words import t
 
@@ -35,7 +35,8 @@ def same_user(s):
 
 
 def why(reason):
-    return {AWAY: t("닿지 않음", "No answer"), DENIED: t("로그인 안 됨", "Login failed")}.get(reason, "")
+    return {AWAY: t("닿지 않음", "No answer"), DENIED: t("로그인 안 됨", "Login failed"),
+            NEW_KEY: t("처음 보는 서버", "New host key"), CHANGED_KEY: t("호스트 키가 바뀜", "Host key changed")}.get(reason, "")
 
 
 def look(link):
@@ -131,7 +132,7 @@ class Watch:
         if host == "@local":
             out.update(text="herdr", tone="normal")
         elif host:
-            bad = (self.seen.get(host) or {}).get("failed") in (AWAY, DENIED)
+            bad = (self.seen.get(host) or {}).get("failed") in DOWN
             out.update(text=host, tone="bad" if bad else "ok")
         if not hosts:
             return out
@@ -140,7 +141,7 @@ class Watch:
             v = self.seen.get(name)
             item = {"label": name, "text": "…", "tone": "muted"}
             if v:
-                down = v["failed"] in (AWAY, DENIED)
+                down = v["failed"] in DOWN
                 up += not down
                 s = v["stats"]
                 note = ["CPU %d%%" % round(s["cpu"] * 100)] if "cpu" in s else []

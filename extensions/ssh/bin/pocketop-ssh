@@ -51,7 +51,7 @@ def yes(text):
 def one(link):
     """연결 시험 한 줄 → (되나, 글)"""
     import stats
-    from link import AWAY, DENIED, NO_SHELL, Failed
+    from link import AWAY, CHANGED_KEY, DENIED, NEW_KEY, NO_SHELL, Failed
     try:
         ms = link.ping()
         v = stats.parse(link.ask('deck_probe "${SSH_CONNECTION%% *}"'))
@@ -61,6 +61,10 @@ def one(link):
             AWAY: t("닿지 않아요: 주소와 네트워크를 확인하세요", "no answer: check the address and the network"),
             DENIED: t("로그인이 안 돼요: goto 로 한 번 붙어 보거나 공개키를 그 서버에 넣으세요",
                       "login failed: connect once with goto, or put your public key on it"),
+            NEW_KEY: t("처음 보는 서버예요 (거쳐 가는 서버일 수도 있어요): goto 로 한 번 붙어 호스트 키를 확인하세요",
+                       "new host key (maybe the jump server’s): connect once with goto and check the key"),
+            CHANGED_KEY: t("호스트 키가 전과 달라요 (거쳐 가는 서버일 수도 있어요). 다른 서버일 수 있으니 까닭을 확인한 뒤 ~/.ssh/known_hosts 에서 옛 키를 지우세요",
+                           "the host key changed (maybe the jump server’s). It may be a different server: find out why, then remove the old key from ~/.ssh/known_hosts"),
             NO_SHELL: t("로그인됐어요 (리눅스나 맥이 아니라 상태는 못 봐요)", "logged in (not Linux or macOS, so no status)")}[e.args[0]]
     finally:
         link.close()

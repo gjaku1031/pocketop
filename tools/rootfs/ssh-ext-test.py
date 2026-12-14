@@ -63,7 +63,7 @@ class Case(unittest.TestCase):
     def setUp(self):
         for name in os.listdir(HOME):
             shutil.rmtree(os.path.join(HOME, name)) if os.path.isdir(os.path.join(HOME, name)) else os.unlink(os.path.join(HOME, name))
-        # 머신 이름이 할 일을 정한다: away = 닿지 않음, denied = 로그인 안 됨, win = sh 가 없음, drop = 붙었다 끊김. 나머지는 이 기계의 sh
+        # 머신 이름이 할 일을 정한다: away = 닿지 않음, denied = 로그인 안 됨, newkey·changed = 호스트 키, win = sh 가 없음, drop = 붙었다 끊김. 나머지는 이 기계의 sh
         put(os.path.join(BIN, "ssh"), """\
             #!/bin/bash
             echo "$*" >> "$HOME/ssh.log"; case "$*" in *BatchMode*) echo "$SSH_ASKPASS" >> "$HOME/ask.log" ;; esac
@@ -72,6 +72,8 @@ class Case(unittest.TestCase):
             case $host in
               away) echo "connect timed out" >&2; exit 255 ;;
               denied) echo "Permission denied (publickey)." >&2; exit 255 ;;
+              newkey) echo "Host key verification failed." >&2; exit 255 ;;
+              changed) printf '%s\\r\\n' "@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @" "Host key verification failed." >&2; exit 255 ;;
               win) echo "'sh' is not recognized" >&2; exit 1 ;;
               drop) n=$(cat "$HOME/drops" 2>/dev/null || echo 0); echo $((n + 1)) > "$HOME/drops"; [ "$n" -lt 2 ] && exit 255; exit 7 ;;
             esac
@@ -323,10 +325,13 @@ class Values(Case):
         self.assertEqual([stats.size(512 * 1024), stats.size(1.5 * 1024 * 1024), stats.rate(500), stats.rate(20480), stats.rate(3 << 20)], ["512M", "1.5G", "500B/s", "20K/s", "3M/s"])
 
     def test_failures(self):
-        for host, why in (("away", link.AWAY), ("denied", link.DENIED), ("win", link.NO_SHELL)):
+        for host, why in (("away", link.AWAY), ("denied", link.DENIED), ("newkey", link.NEW_KEY), ("changed", link.CHANGED_KEY), ("win", link.NO_SHELL)):
             with self.assertRaises(link.Failed) as e:
                 link.Link(host).ask("echo @end")
             self.assertEqual(e.exception.args[0], why)
+            self.assertEqual(bool(watch.why(why)), why in link.DOWN)
+            out = subprocess.run([os.path.join(os.path.dirname(LIB), "bin/pocketop-ssh"), "test", host], capture_output=True, text=True, check=False)
+            self.assertEqual((out.returncode, "호스트 키" in out.stdout, "공개키" in out.stdout), (int(host != "win"), host in ("newkey", "changed"), host == "denied"), out)
 
     def test_one_login(self):
         l = link.Link("dev")

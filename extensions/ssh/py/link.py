@@ -1,6 +1,6 @@
 """머신에 붙여 둔 ssh 하나. 값을 볼 때마다 로그인하지 않으려고 `sh -s` 를 띄워 두고 한 줄씩 시킨다.
 
-ControlMaster 는 쓰지 못한다: 폰의 앱은 link() 를 부를 수 없다. 묻지 않고(BatchMode) 붙으므로 암호를 건 키로는 되지 않는다."""
+ControlMaster 는 쓰지 못한다: 폰의 앱은 link() 를 부를 수 없다 (FINDINGS F-144). 묻지 않고(BatchMode) 붙으므로 암호를 건 키로는 되지 않는다."""
 import os
 import select
 import subprocess
@@ -9,8 +9,9 @@ import time
 
 from paths import LIB
 
-# 붙지 못한 까닭: 닿지 않음 · 로그인이 안 됨 · 로그인은 됐지만 sh 가 없음 (Windows)
-AWAY, DENIED, NO_SHELL = "away", "denied", "no-shell"
+# 붙지 못한 까닭: 닿지 않음 · 로그인이 안 됨 · 처음 보는 호스트 키 · 호스트 키가 바뀜 · 로그인은 됐지만 sh 가 없음 (Windows)
+AWAY, DENIED, NEW_KEY, CHANGED_KEY, NO_SHELL = "away", "denied", "new-key", "changed-key", "no-shell"
+DOWN = (AWAY, DENIED, NEW_KEY, CHANGED_KEY)
 OPTIONS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=2", "-o", "LogLevel=ERROR"]
 
 # 거쳐 갈 서버에 붙는 ssh 는 BatchMode 를 물려받지 않는다: 그것이 묻는 것도 답 없이 실패하게 한다
@@ -93,6 +94,8 @@ class Link:
         if code != 255:
             return Failed(NO_SHELL)
         said = self.p.stderr.read(4096).decode("utf-8", "replace").lower()
+        if "host key verification failed" in said:   # 거쳐 가는 서버의 것도 같은 글이다
+            return Failed(CHANGED_KEY if "identification has changed" in said else NEW_KEY)
         return Failed(DENIED if "permission denied" in said or "host key" in said else AWAY)
 
     def _close(self):
