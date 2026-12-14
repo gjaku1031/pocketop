@@ -206,13 +206,13 @@ def menu():
 
 
 def phone(*args):
-    """폰의 알림에서 끈 대상을 보고 켠다 → 나온 줄들. 앱 0.5.0 까지는 이 명령이 없어 빈 목록이다"""
+    """이 폰에서 끈 대상을 보고 켠다 → 나온 줄들. 앱 0.5.0 까지는 이 명령이 없어 빈 목록이다"""
     r = subprocess.run(["pocketop-ext", *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False)
     return r.stdout.splitlines() if r.returncode == 0 else []
 
 
 def alerts_of(machine, line="deck_agents", unmute=None):
-    """머신의 패인들과 끈 이름들을 보인다. 머신의 셸은 probe.sh 다. 끄는 곳은 둘이다: 머신의 목록과 폰의 알림에 있는 단추 (이 폰에서만).
+    """머신의 패인들과 끈 이름들을 보인다. 머신의 셸은 probe.sh 다. 끄는 곳은 둘이다: 머신의 목록과 폰 (Claude 가 MCP 의 alerts_mute 로, 이 폰에서만).
     unmute 는 켜는 이름: 폰에서 끈 것도 켠다"""
     import alerts
     from link import Failed, Link
@@ -241,7 +241,7 @@ def alerts_of(machine, line="deck_agents", unmute=None):
                                    else t("  (폰에서 끔)", "  (muted on this phone)") if alerts.target(machine, a["name"] or a["pane"]) in here else ""))
     print(t("알림을 끈 이름: ", "Muted names: ") + (", ".join(mutes) or t("없음", "none")))
     if here:
-        print(t("폰의 알림에서 끈 이름: ", "Muted from a notification on this phone: ") + ", ".join(x[len(machine) + 1:] for x in here))
+        print(t("이 폰에서 끈 이름: ", "Muted names on this phone: ") + ", ".join(x[len(machine) + 1:] for x in here))
     return 0
 
 

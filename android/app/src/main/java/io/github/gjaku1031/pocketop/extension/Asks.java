@@ -38,10 +38,10 @@ public final class Asks {
         boolean on();
         boolean blocked(String id);
         void block(String id);
-        /** 사람이 이 확장의 알림을 껐다 */
-        boolean muted(String id);
-        /** 이 확장의 대상 가운데 알림을 끈 것들 ({@link MutedTargets}) */
-        Set<String> mutedTargets(String ext);
+        /** 사람이 알림을 통째로 끈 확장들 */
+        Set<String> muted();
+        /** 알림을 끈 대상들 */
+        MutedTargets mutedTargets();
         void muteTarget(String ext, String target, boolean off);
         /** 잠깐 알림 (폰 머리줄, 모니터 구석) */
         void toast(String text);
@@ -66,7 +66,7 @@ public final class Asks {
 
     /** 글의 상한 (글자): 폰 모달의 본문 자리에 들어와 읽을 만한 길이. 공유하는 글은 규격의 값이다 */
     static final int TITLE = 80, TEXT = 500, SHARED = 4096;
-    /** 확장 하나가 끌 수 있는 대상의 수. 사람이 알림의 단추로 끄는 것은 세지 않는다 */
+    /** 확장 하나가 끌 수 있는 대상의 수. 사람이 MCP 로 끄는 것은 세지 않는다 */
     static final int MUTED = 200;
     private static final int WAIT = 60, WAIT_MIN = 5, WAIT_MAX = 600;
 
@@ -77,12 +77,17 @@ public final class Asks {
     private final Port port;
     private final Notices notices;
     private final AskLimit limit;
+    private final AlertTargets heard;
 
     public Asks(Port port, Notices notices, LongSupplier clock) {
         this.port = port;
         this.notices = notices;
         this.limit = new AskLimit(clock);
+        this.heard = new AlertTargets(port);
     }
+
+    /** 사람과 MCP 가 보고 끄고 켜는 쪽. 확장은 이 길로 오지 못한다 */
+    public AlertTargets targets() { return heard; }
 
     /**
      * 부탁 하나. 사람의 답을 기다린다. 부른 쪽이 먼저 끝나면 이 스레드를 멈춘다: 모달도 내려간다.
@@ -106,12 +111,13 @@ public final class Asks {
                     if (tag != null && (tag.isEmpty() || tag.codePointCount(0, tag.length()) > TITLE)) throw new BadRequest("tag");
                     String target = o.has("target") ? target(o) : null;
                     if (tag == null) tag = target;
-                    for (String c : callers) if (port.muted(c)) return new Reply(REFUSED);
-                    if (target != null && port.mutedTargets(id).contains(target)) return new Reply(REFUSED);   // 세기 전에: 꺼 둔 대상이 남은 대상의 몫을 쓰지 않는다
+                    if (target != null) heard.heard(id, target);
+                    for (String c : callers) if (port.muted().contains(c)) return new Reply(REFUSED);
+                    if (target != null && port.mutedTargets().of(id).contains(target)) return new Reply(REFUSED);   // 세기 전에: 꺼 둔 대상이 남은 대상의 몫을 쓰지 않는다
                     if (!limit.tell(callers, tag)) return new Reply(REFUSED);
                     notices.tell(Texts.get(R.string.ask_told, name));
                     port.toast(name + ": " + (title.isEmpty() ? "" : title + " — ") + text.replace('\n', ' '));
-                    port.alert(new ExtensionAlerts.Alert(id, name, tag, target, title, text, !o.optBoolean("quiet") && limit.aloud(callers)));
+                    port.alert(new ExtensionAlerts.Alert(id, name, tag, title, text, !o.optBoolean("quiet") && limit.aloud(callers)));
                     return new Reply(DONE);
                 }
                 case "confirm": {
@@ -148,11 +154,11 @@ public final class Asks {
                     String value = port.setting(ext, o.getString("setting"));
                     return value == null ? new Reply(BAD) : new Reply(DONE, value.toCharArray());
                 case "set": return new Reply(port.set(ext, o.getString("setting"), o.getString("value")) ? DONE : BAD);
-                case "muted": return new Reply(DONE, String.join("\n", port.mutedTargets(ext)).toCharArray());
+                case "muted": return new Reply(DONE, String.join("\n", port.mutedTargets().of(ext)).toCharArray());
                 case "mute": case "unmute":
                     String target = target(o);
                     boolean off = what.equals("mute");
-                    Set<String> muted = port.mutedTargets(ext);
+                    Set<String> muted = port.mutedTargets().of(ext);
                     if (off == muted.contains(target)) return new Reply(DONE);
                     if (off && muted.size() >= MUTED) return new Reply(FAILED);
                     port.muteTarget(ext, target, off);

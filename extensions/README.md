@@ -119,7 +119,7 @@ for what in Photos Documents; do
 done
 ```
 
-- The person sees the `--target` text again in the settings. Always write the same text, without numbers or times that change.
+- The person asks Claude in Ubuntu: "turn off the Photos backup notifications". Claude picks the target by its `--target` text, and the person sees that text again in the settings. Always write the same text, without numbers or times that change.
 - A notification can fail: the person turned it off, or there were too many. `|| true` keeps your script going.
 - The app refuses calls made directly from the person's shell or `cron`. Call it from `services`, or through a command you offer in `commands`.
 - If one target sends several kinds of news, split the rows with `--tag`. The rest is in the [specification](../docs/extension-spec.md#43-앱에-부탁하기-pocketop-ext) (Korean).

@@ -512,15 +512,15 @@ esac
         watch.notify("워커", "끝남 · Main", "dev w1:p1", "dev 워커")
         self.assertEqual(self.lines(os.path.join(HOME, "said")), ["notify|--title|워커|--tag|dev w1:p1|--|끝남 · Main|"])
 
-    def test_muted_from_the_notification(self):
-        """폰의 알림에서 끈 패인도 여기서 보이고 켜진다. 머신의 목록은 그대로 원본이다"""
+    def test_muted_on_the_phone(self):
+        """폰에서 끈 패인도 여기서 보이고 켜진다. 머신의 목록은 그대로 원본이다"""
         self.fake_herdr()
         self.phone(muted=["dev 도우미", "dev 옛것", "other 도우미"])
         run = lambda *a: subprocess.run([APP, *a], capture_output=True, text=True, check=False)  # noqa: E731
         got = run("alerts", "dev").stdout
         self.assertRegex(got, "도우미 .*폰에서 끔")
         self.assertNotRegex(got, "워커 .*끔")
-        self.assertIn("폰의 알림에서 끈 이름: 도우미, 옛것", got)
+        self.assertIn("이 폰에서 끈 이름: 도우미, 옛것", got)
         self.assertEqual(run("unmute", "away", "도우미").returncode, 1)
         self.assertEqual(self.lines(os.path.join(HOME, "muted")), ["dev 도우미", "dev 옛것", "other 도우미"], "서버에 못 붙으면 바뀐 것이 없다")
         self.assertNotIn("폰에서 끔", run("unmute", "dev", "도우*").stdout)

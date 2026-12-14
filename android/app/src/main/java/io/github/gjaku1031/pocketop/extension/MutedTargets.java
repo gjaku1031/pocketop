@@ -14,6 +14,8 @@ public final class MutedTargets {
     public record Target(String ext, String target) {
         /** 사람에게 보일 글. 대상은 확장이 쓴 글이라 안 보이는 글자를 뺀다 */
         public String shown() { return UntrustedText.name(target, ""); }
+        /** 그 글을 다시 받을 때 견줄 꼴: 글 방향을 가두는 글자는 빼고 */
+        String plain() { return shown().replaceAll("[\u2068\u2069]", ""); }
     }
 
     private final TreeMap<String, TreeSet<String>> targets = new TreeMap<>();

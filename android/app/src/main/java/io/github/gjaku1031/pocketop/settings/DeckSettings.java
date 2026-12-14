@@ -135,7 +135,7 @@ public final class DeckSettings {
     public static final String EXTENSIONS_BLOCKED = "extensionsBlocked";
     /** 알림을 끈 확장의 id 들. 꼴은 {@link #EXTENSIONS_BLOCKED} 와 같다. ITEMS 에 없다: 확장의 알림에서 끄고 설정 화면에서 켠다 */
     public static final String EXTENSIONS_MUTED = "extensionsMuted";
-    /** 알림을 끈 대상들 ({@link MutedTargets}). ITEMS 에 없다: 확장의 알림에서 끄고 설정 화면에서 켠다 */
+    /** 알림을 끈 대상들 ({@link MutedTargets}). ITEMS 에 없다: MCP 의 {@code alerts_mute} 나 확장의 명령으로 끄고, 설정 화면에서도 켠다 */
     public static final String EXTENSION_TARGETS_MUTED = "extensionTargetsMuted";
     /**
      * 테마가 적은 폰 덱의 색({@link DeckColors#write} 의 글), 글꼴의 이름, 배경 그림의 이름({@code ui.Wallpaper}) (#43). ITEMS 에 없다: 따로 고르는 화면이 없다.
