@@ -334,7 +334,7 @@ class MarketDeskTest {
         port.services = ids -> () -> ids.forEach(id -> port.installed(id.equals("mac") ? mac : ext(id, "1.0.0"), "official"));
         Market m = shown();
         desk.installAll(m, List.of(item(m, Tab.OFFICIAL, "mac"), item(m, Tab.OFFICIAL, "ssh"), item(m, Tab.OFFICIAL, "chips")));
-        assertEquals("확장 \u2068mac\u2069 을(를) 설치할까요?", TestNotices.first(notices).request().title());
+        assertEquals("\u2068mac\u2069 확장을 설치할까요?", TestNotices.first(notices).request().title());
         assertTrue(TestNotices.first(notices).request().list().toString().contains("chips"), "함께 가는 것도 확인창에 보인다");
         allow();
         until(() -> !desk.state().results().isEmpty());
@@ -522,7 +522,7 @@ class MarketDeskTest {
         desk.askRemoval(m, item(m, Tab.INSTALLED, "ssh"));
         until(() -> desk.state().question() != null && !desk.state().busy());
         MarketDesk.Question q = desk.state().question();
-        assertEquals("⁨ssh⁩ 을(를) 제거할까요?", q.title());
+        assertEquals("⁨ssh⁩ 확장을 제거할까요?", q.title());
         assertEquals(List.of("⁨chips⁩ 에서 연 프로그램이 닫혀요.", "이 확장과 함께 온 확장도 제거돼요: ⁨chips⁩", "설정과 데이터가 있는 자리: ~/.local/share/ssh"), q.lines());
         assertTrue(q.data());
         assertFalse(q.changed());
@@ -555,7 +555,7 @@ class MarketDeskTest {
         desk.askSwap(m, item(m, Tab.OFFICIAL, "mac"), Set.of());
         until(() -> desk.state().question() != null && !desk.state().busy());
         MarketDesk.Question q = desk.state().question();
-        assertEquals("⁨windows⁩ 을(를) 제거하고 ⁨mac⁩ 을(를) 설치할까요?", q.title());
+        assertEquals("⁨windows⁩ 확장을 제거하고 ⁨mac⁩ 확장을 설치할까요?", q.title());
         // 엔진이 지우면 기록도 없어진다
         port.services = ids -> () -> { if (ids.contains("windows")) new java.io.File(port.guestHome(), ".local/state/pocketop/engine/records/windows.json").delete(); };
         desk.remove(q, false, false);

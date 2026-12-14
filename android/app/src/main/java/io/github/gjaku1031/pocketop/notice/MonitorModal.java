@@ -42,6 +42,8 @@ public final class MonitorModal {
         void shown(boolean up);
         /** 앱의 화면이 포커스를 쥐고 있다: 키와 마우스가 {@link #key}·{@link #pointer} 로 올 수 있다. 바뀌면 {@link #focusChanged} */
         boolean focused();
+        /** 폰 터미널이 열려 있어 키와 마우스가 모두 그쪽 것이다. 바뀌면 {@link #focusChanged} */
+        boolean phoneTerminal();
     }
 
     /** 모니터 화면에 넣을 층: 화면 전체를 덮지만 저는 그리지 않는다. 가운데의 창과 구석 알림이 그 자식이다 */
@@ -52,13 +54,12 @@ public final class MonitorModal {
     private final Notices notices;
     private final Host host;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final MonitorModalRule rule = new MonitorModalRule();
+    private final MonitorModalFlow flow;
+    private final MonitorModalRule rule;
     private final Runnable observer = () -> main.post(this::refresh);
     private final TextView corner;
     private final int[] spot = new int[2], origin = new int[2];
     private boolean started;
-    /** 모니터 화면에 알린 뜸 */
-    private boolean up;
     private LinearLayout card;
     private TextView countView, noView, yesView;
     private LinearLayout buttons;
@@ -74,6 +75,14 @@ public final class MonitorModal {
         this.draw = new MonitorDraw(monitor);
         this.notices = n.notices;
         this.host = host;
+        flow = new MonitorModalFlow(notices, new MonitorModalFlow.Screen() {
+            @Override public boolean enabled() { return host.enabled(); }
+            @Override public void open(MonitorModalRule.Card c) { openCard(c); }
+            @Override public void count(String count) { showCount(count); }
+            @Override public void close() { closeCard(); }
+            @Override public void hold(boolean on) { host.shown(on); }
+        });
+        rule = flow.rule;
         layer = new FrameLayout(monitor);
         corner = text("", 22, Theme.TEXT, false);
         corner.setMaxLines(2);
@@ -92,20 +101,18 @@ public final class MonitorModal {
         if (started) return;
         started = true;
         notices.addObserver(observer);
-        refresh();
+        flow.start(SystemClock.uptimeMillis());
     }
 
     public void stop() {
         started = false;
         notices.removeObserver(observer);
-        rule.reset();
-        closeCard();
+        flow.stop();
         corner.setVisibility(View.GONE);
-        tell(false);
     }
 
     /** 창이 떠 있다 */
-    public boolean up() { return up; }
+    public boolean up() { return flow.up(); }
 
     /** 설정 '모니터에서도 알림 받기' 가 바뀌었다 */
     public void settingChanged() {
@@ -113,9 +120,9 @@ public final class MonitorModal {
         showCorner();
     }
 
-    /** 앱의 화면이 포커스를 얻거나 잃었다 (폰의 비밀값 창이 가져간다) */
+    /** 앱의 화면이 포커스를 얻거나 잃었다 (폰의 비밀값 창이 가져간다). 폰 터미널이 열리거나 닫혔다 */
     public void focusChanged() {
-        if (buttons != null) buttons.setVisibility(rule.buttons(host.focused()) ? View.VISIBLE : View.GONE);
+        if (buttons != null) buttons.setVisibility(!host.phoneTerminal() && rule.buttons(host.focused()) ? View.VISIBLE : View.GONE);
     }
 
     /** 지금 보이는 것 한 줄 (디버그): 요청의 종류와 차례, 구석 알림이 떠 있으면 corner */
@@ -136,29 +143,16 @@ public final class MonitorModal {
      */
     public void key(int code, boolean bare, boolean first, long at) {
         if (first) keys++;
-        reply(rule.key(MonitorModalRule.keyOf(code, bare), first, at));
+        flow.key(MonitorModalRule.keyOf(code, bare), first, at, SystemClock.uptimeMillis());
     }
 
     /** 창이 떠 있는 동안 마우스 왼쪽 버튼의 누름과 뗌. (x, y) = Deck 커서의 자리 ({@link #layer} 좌표 = 모니터 px) */
     public void pointer(float x, float y, boolean down) {
         MonitorModalRule.Side on = sideAt(x, y);
-        if (down) rule.press(on, SystemClock.uptimeMillis());
-        else reply(rule.release(on));
+        long now = SystemClock.uptimeMillis();
+        if (down) rule.press(on, now);
+        else flow.release(on, now);
         paintPressed();
-    }
-
-    private void reply(MonitorModalRule.Reply r) {
-        MonitorModalRule.Card c = rule.card();
-        if (c == null || r == MonitorModalRule.Reply.NONE) return;
-        Log.i(TAG, "모니터 모달의 답 " + r + ": " + c.title());
-        switch (r) {
-            case ACT: notices.act(c.id()); break;
-            case DENY: notices.deny(c.id()); break;
-            case SEEN: rule.seen(); break;
-            default: break;
-        }
-        // 줄이 바뀐 알림은 뒤에 온다 (observer 가 post 한다): 바로 이어 오는 키가 닫힌 창의 것으로 가지 않게 여기서 맞춘다
-        refresh();
     }
 
     private MonitorModalRule.Side sideAt(float x, float y) {
@@ -180,25 +174,7 @@ public final class MonitorModal {
     }
 
     // ================= 창 =================
-    private void refresh() {
-        if (!started) return;
-        switch (rule.update(notices.waiting(), host.enabled(), SystemClock.uptimeMillis())) {
-            case KEEP: break;
-            case COUNT: showCount(rule.card().count()); break;
-            case SWAP:
-                closeCard();
-                MonitorModalRule.Card c = rule.card();
-                if (c != null) openCard(c);
-                tell(c != null);
-                break;
-        }
-    }
-
-    private void tell(boolean now) {
-        if (now == up) return;
-        up = now;
-        host.shown(now);
-    }
+    private void refresh() { flow.refresh(SystemClock.uptimeMillis()); }
 
     private void openCard(MonitorModalRule.Card c) {
         card = new LinearLayout(ctx);
@@ -234,10 +210,8 @@ public final class MonitorModal {
     }
 
     private void closeCard() {
-        if (card != null) {
-            layer.removeView(card);
-            Log.i(TAG, "모니터 모달 닫힘: 그동안 받은 키 " + keys + "개");
-        }
+        layer.removeView(card);
+        Log.i(TAG, "모니터 모달 닫힘: 그동안 받은 키 " + keys + "개");
         keys = 0;
         card = null;
         countView = noView = yesView = null;
