@@ -17,7 +17,8 @@
       "version": "1.1.1",
       "commit": "45151649da5937bc283517b4e6e9d768e63d2dc1",
       "sha256": "59067951285dbf6c8164e5909a8dd3a7e6078866eb499f99d9a0b84ca6a8218d",
-      "recommended": "checked"
+      "recommended": "checked",
+      "partOf": "starter-pack"
     },
     {
       "id": "desktop-terminal",
@@ -26,7 +27,8 @@
       "version": "1.2.0",
       "commit": "45151649da5937bc283517b4e6e9d768e63d2dc1",
       "sha256": "99700f5a77e0ff7b467e53af5c4a47cc4cedf90194ca2c29ad05727999ef205c",
-      "recommended": "checked"
+      "recommended": "checked",
+      "partOf": "starter-pack"
     },
     {
       "id": "starter-mac",
@@ -41,7 +43,8 @@
           "repository": "https://github.com/gjaku1031/pocketop"
         }
       ],
-      "recommended": "starter"
+      "recommended": "starter",
+      "partOf": "starter-pack"
     },
     {
       "id": "topbar-chips",
@@ -49,7 +52,8 @@
       "path": "extensions/topbar-chips",
       "version": "1.2.0",
       "commit": "87d70fc6cf369bd5ca7c7afd7bc84937c690c26b",
-      "sha256": "e284759064e2c65af2739599c9cde08b41c967100bac8cc63fee680c3bb778f9"
+      "sha256": "e284759064e2c65af2739599c9cde08b41c967100bac8cc63fee680c3bb778f9",
+      "partOf": "starter-pack"
     },
     {
       "id": "launcher",
@@ -57,7 +61,8 @@
       "path": "extensions/launcher",
       "version": "1.2.0",
       "commit": "45151649da5937bc283517b4e6e9d768e63d2dc1",
-      "sha256": "3f6b5dad8c76914e620c31f835cdd264c39c42fdba7d7da9b7057b686d3541e5"
+      "sha256": "3f6b5dad8c76914e620c31f835cdd264c39c42fdba7d7da9b7057b686d3541e5",
+      "partOf": "starter-pack"
     },
     {
       "id": "libreoffice",
@@ -82,7 +87,8 @@
       "path": "extensions/widget-pack",
       "version": "1.0.0",
       "commit": "87d70fc6cf369bd5ca7c7afd7bc84937c690c26b",
-      "sha256": "d57b6e72b31f7a7cc5aae779a0b7273507aed821a0ce89a6b7a424de8bde621d"
+      "sha256": "d57b6e72b31f7a7cc5aae779a0b7273507aed821a0ce89a6b7a424de8bde621d",
+      "partOf": "starter-pack"
     },
     {
       "id": "wine",
@@ -90,7 +96,8 @@
       "path": "extensions/wine",
       "version": "1.0.0",
       "commit": "87d70fc6cf369bd5ca7c7afd7bc84937c690c26b",
-      "sha256": "a702f5275d3fd36b81cb4f39779e6c0ec3090645d2f765fb15f328b56b0214bf"
+      "sha256": "a702f5275d3fd36b81cb4f39779e6c0ec3090645d2f765fb15f328b56b0214bf",
+      "partOf": "kakaotalk"
     },
     {
       "id": "kakaotalk",

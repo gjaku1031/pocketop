@@ -156,9 +156,11 @@ public final class Market {
      * @param warning 빨갛게 보일 것: 확인 안 됨, 내려간 까닭. 없으면 null
      * @param facts   제작자, 판, 필요한 것, 의존 같은 한 줄들
      * @param groups  제작자가 밝힌 권한과 명령. 확인창의 줄과 같은 것이다 ({@link Consent})
+     * @param whole   이것을 품는 확장 (공식 칸의 것). 없으면 null
+     * @param parts   이것에 들어 있는 확장 (공식 칸의 것). 칸의 줄로는 보이지 않는다 ({@link #rows})
      * @param choices 깔 때 고른 채로 보일, 권하는 의존. 이미 깔린 것, 목록에 없는 것, 이 폰에 안 맞거나 깔린 것과 충돌하는 것은 빠진다: 고른 채로 두면 그것 때문에 이 확장까지 거절된다
      */
-    public record Detail(Item item, String warning, List<String> facts, String description, List<DeckRequest.Group> groups, List<Choice> choices) { }
+    public record Detail(Item item, String warning, List<String> facts, String description, List<DeckRequest.Group> groups, List<Choice> choices, Item whole, List<Item> parts) { }
 
     /** manifest 하나를 읽은 것. why 는 이 폰에 안 맞는 까닭이고 맞으면 null */
     private record Read(Manifest manifest, String name, String why) { }
@@ -178,6 +180,8 @@ public final class Market {
     /** 깔린 확장의 manifest */
     private final Map<String, Read> placed = new HashMap<>();
     private final Map<Tab, List<Item>> items;
+    /** 다른 확장에 들어 있는 공식 확장 → 그것을 품는 확장 (#181) */
+    private final Map<String, String> wholes = new HashMap<>();
 
     /**
      * 파일과 기기를 읽으므로 뒷 스레드에서.
@@ -202,6 +206,7 @@ public final class Market {
         });
         for (PhoneRecords.Entry e : lost) this.lost.put(e.id(), e);
         for (Records.Entry r : records.values()) placed.put(r.id(), placed(r));
+        for (ExtensionEntry e : view.official()) if (e.partOf != null && holds(e)) wholes.put(e.id, e.partOf);
         List<Item> carried = Stream.of(AppFeatures.Feature.values()).filter(AppFeatures.Feature::carried).map(f -> new Item(f, port.carried(f) ? device.appVersion() : null, users(f))).collect(Collectors.toList());
         // 앱에 실려 나오는 것이 공식 칸의 맨 앞이다. 공식 목록에 같은 id 가 있으면 숨긴다: 그것을 까는 길은 앱의 스위치 하나다
         items = Map.of(Tab.OFFICIAL, Stream.concat(carried.stream(), listed(view.official()).stream().filter(i -> AppFeatures.Feature.carried(i.id) == null)).collect(Collectors.toList()),
@@ -210,8 +215,32 @@ public final class Market {
                         this.lost.values().stream().filter(e -> !records.containsKey(e.id())).map(e -> gone(e, entry(e.id(), e.origin())))).flatMap(s -> s).collect(Collectors.toList()));
     }
 
-    /** 그 칸의 확장. 차례는 목록의 차례다 */
+    /** 그 칸의 확장 모두. 차례는 목록의 차례다 */
     public List<Item> items(Tab tab) { return items.get(tab); }
+
+    /** 그 칸에 줄로 보일 것: 공식 칸에서는 다른 확장에 들어 있는 것이 빠진다. 그것은 품는 확장의 상세에 있다 ({@link Detail#parts}) */
+    public List<Item> rows(Tab tab) { return tab != Tab.OFFICIAL ? items(tab) : items(tab).stream().filter(i -> !wholes.containsKey(i.id)).collect(Collectors.toList()); }
+
+    /** 이것을 품는 확장. 없으면 null */
+    Item whole(Item i) { return i.entry != null && i.entry.official && wholes.containsKey(i.id) ? find(Tab.OFFICIAL, wholes.get(i.id)) : null; }
+
+    private List<Item> parts(Item i) {
+        if (i.entry == null || !i.entry.official || i.manifest == null) return List.of();
+        return Depend.of(i.manifest).stream().filter(d -> i.id.equals(wholes.get(d.id()))).map(d -> find(Tab.OFFICIAL, d.id())).collect(Collectors.toList());
+    }
+
+    /**
+     * 목록이 적은 대로 e 를 품는 확장이 줄로 보이고 e 에 기대는가. 아니면 e 를 제 줄로 보인다: 어디에서도 찾을 수 없는 확장이 생기지 않게.
+     * 품는 확장이 더 새 앱을 바라 읽지 못할 때도 그렇다
+     */
+    private boolean holds(ExtensionEntry e) {
+        for (ExtensionEntry w : view.official())
+            if (w.id.equals(e.partOf)) {
+                Manifest m = w.partOf == null ? read(w).manifest : null;
+                return m != null && Depend.of(m).stream().anyMatch(d -> d.id().equals(e.id));
+            }
+        return false;
+    }
 
     /** 지금 올릴 수 있는 것 */
     public List<Item> updates() { return having(i -> i.acts.contains(Act.UPDATE)); }
@@ -430,7 +459,7 @@ public final class Market {
         if (i.feature != null) {
             List<String> facts = new ArrayList<>(List.of(Texts.get(R.string.market_author, i.author), Texts.get(R.string.market_source_app), Texts.get(R.string.market_needs, i.feature.needs())));
             if (i.installed != null) facts.add(1, Texts.get(R.string.market_version_installed, i.installed));
-            return new Detail(i, null, facts, i.feature.about(), List.of(), List.of());
+            return new Detail(i, null, facts, i.feature.about(), List.of(), List.of(), null, List.of());
         }
         Manifest m = i.manifest;
         String warning = i.mark == Mark.GONE ? Texts.get(R.string.market_gone, i.why) : i.official ? null : unchecked(i);
@@ -440,7 +469,7 @@ public final class Market {
                 : i.installed.equals(i.version()) ? Texts.get(R.string.market_version_installed, i.installed) : Texts.get(R.string.market_version_update, i.installed, i.version()));
         if (i.entry != null && !"".equals(i.origin)) facts.add(Texts.get(i.official ? R.string.market_source_official : R.string.market_source, UntrustedText.word(i.entry.repository.toString())));
         if (i.entry != null && i.entry.untagged()) facts.add(Texts.get(R.string.market_untagged, i.entry.commit.substring(0, 7)));
-        if (m == null) return new Detail(i, warning, facts, "", List.of(), List.of());
+        if (m == null) return new Detail(i, warning, facts, "", List.of(), List.of(), whole(i), List.of());
         facts.add(Texts.get(R.string.market_license, UntrustedText.name((String) m.json().get("license"), "—")));
         if (!m.ubuntu().equals("none")) facts.add(Texts.get(m.ubuntu().equals("desktop") ? R.string.market_needs_desktop : R.string.market_needs_ubuntu));
         List<Choice> choices = new ArrayList<>();
@@ -456,7 +485,7 @@ public final class Market {
         adds(adds, m, "themes", R.string.market_themes);
         if (!adds.isEmpty()) facts.add(String.join(" · ", adds));
         Object about = m.json().get("description");
-        return new Detail(i, warning, facts, about == null ? "" : UntrustedText.prose(local(about)), Consent.groups(m, i.official, i.official || AppFeatures.opens(i.origin, device.debug())), choices);
+        return new Detail(i, warning, facts, about == null ? "" : UntrustedText.prose(local(about)), Consent.groups(m, i.official, i.official || AppFeatures.opens(i.origin, device.debug())), choices, whole(i), parts(i));
     }
 
     private static void adds(List<String> out, Manifest m, String field, int text) { if (!m.items(field).isEmpty()) out.add(Texts.get(text, m.items(field).size())); }

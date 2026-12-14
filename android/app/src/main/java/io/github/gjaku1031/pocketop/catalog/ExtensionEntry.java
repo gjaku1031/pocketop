@@ -53,6 +53,8 @@ public final class ExtensionEntry {
     final List<Replaced> replaces;
     /** 권하지 않으면 null. 앱이 모르는 값도 null 이다 */
     public final Recommended recommended;
+    /** 이것을 품는 확장의 id (공식 목록만 적을 수 있다). 마켓은 그 확장의 상세에서 보인다. 없으면 null */
+    public final String partOf;
 
     private ExtensionEntry(JSONObject o, boolean official) throws JSONException {
         this.official = official;
@@ -85,6 +87,7 @@ public final class ExtensionEntry {
             case "unchecked" -> Recommended.UNCHECKED;
             default -> null;
         };
+        partOf = official && o.opt("partOf") instanceof String s ? s : null;
     }
 
     /** @throws JSONException 빠지거나 꼴이 틀림. 글은 로그용이다 */

@@ -1806,6 +1806,8 @@
     <string name="market_widgets">Widgets: %1$d</string>
     <string name="market_themes">Themes: %1$d</string>
     <string name="market_optional">Install together</string>
+    <string name="market_parts">What’s included</string>
+    <string name="market_part_of">Part of %1$s</string>
     <string name="market_declared">What its author declared. Pocketop can not enforce it.</string>
     <string name="market_install">Install</string>
     <string name="market_swap">Remove it and install</string>

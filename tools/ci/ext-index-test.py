@@ -339,7 +339,7 @@ def index(*entries, removed=()):
 class 목록(Case):
     def test_스키마(self):
         schema = tool.manifest_check.Schema(tool.manifest_check.load(tool.SCHEMA))
-        full = index(listed("ssh", path="a/b/c", replaces=[{"id": "alice.ssh", "repository": ALICE}], recommended="starter"), removed=[gone("spy")])
+        full = index(listed("ssh", path="a/b/c", replaces=[{"id": "alice.ssh", "repository": ALICE}], recommended="starter", partOf="pack"), removed=[gone("spy")])
         self.assertEqual([], schema.check(full))
         for name, value in (("path", "../x"), ("path", "a/b/c/d"), ("path", "/a"), ("path", ""), ("commit", "abc"), ("commit", "A" * 40), ("sha256", "b" * 63), ("version", "1.0"),
                             ("version", "v1.0.0"), ("repository", "https://github.com/alice"), ("repository", "http://github.com/alice/x"), ("repository", ALICE + ".git"),
@@ -371,6 +371,9 @@ class 목록(Case):
         self.found("이어받을 수 없음", tool.contradictions(index(listed("ssh"), listed("ssh-two", BOB, replaces=[{"id": "ssh", "repository": ALICE}]))))
         self.found("같은 확장을 이어받음", tool.contradictions(index(listed("ssh", replaces=[old]), listed("ssh-two", replaces=[old]))))
         self.found("이어받는 확장", tool.contradictions(index(listed("ssh", replaces=[old]), removed=[gone("alice.ssh")])))
+        self.assertEqual([], tool.contradictions(index(listed("ssh", partOf="pack"), listed("pack"))))
+        for entries in ([listed("ssh", partOf="pack")], [listed("ssh", partOf="ssh")], [listed("ssh", partOf="note"), listed("note", partOf="pack"), listed("pack")]):
+            self.found("줄로 보이는 확장이 아님", tool.contradictions(index(*entries)))
         self.found("두 번 적음", tool.contradictions(index(removed=[gone("spy"), gone("spy")])))
 
     def test_이미_깐_사람에게_탈이_나는_변경(self):

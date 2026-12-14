@@ -183,6 +183,12 @@ final class MarketPage {
         desk.dismiss();   // 묻던 것과 지난 결과는 앞에 고른 것의 이야기다
     }
 
+    /** 상세에서 다른 확장으로 간다: 설치됨 칸에는 없을 수 있어 늘 공식 칸에서 연다 */
+    private void open(Market.Item i) {
+        tab = Market.Tab.OFFICIAL;
+        pick(i.id);
+    }
+
     /** 하는 일, 아니면 목록을 못 받은 까닭. 보일 것이 없으면 줄도 없다 */
     private void drawStatus() {
         status.removeAllViews();
@@ -206,9 +212,9 @@ final class MarketPage {
             list.addView(button(Texts.get(R.string.market_file), TileGrid.ACCENT, TileGrid.TILE, pickFile), SettingsView.gap(c));
             list.addView(text(Texts.get(R.string.market_file_note), 13, TileGrid.SUB, false), SettingsView.gap(c));
         }
-        List<Market.Item> items = shown.market().items(tab);
+        List<Market.Item> items = shown.market().rows(tab);
         if (items.isEmpty()) list.addView(text(MarketWords.empty(tab), 15, TileGrid.SUB, false), SettingsView.gap(c));
-        for (Market.Item i : items) list.addView(row(i), SettingsView.gap(c));
+        for (Market.Item i : items) list.addView(row(i, () -> pick(i.id)), SettingsView.gap(c));
     }
 
     /** 이름과 그 뒤의 상태. 나란히 놓을 너비가 없으면 (큰 글자, 긴 이름) 상태를 아랫줄로 내린다: 어느 쪽도 자르지 않는다 */
@@ -233,7 +239,7 @@ final class MarketPage {
         }
     }
 
-    private View row(Market.Item i) {
+    private View row(Market.Item i, Runnable pressed) {
         boolean grey = i.acts.isEmpty() && i.installed == null;   // 깔 수 없다: 회색에 까닭 한 줄 (규격 3.2)
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -256,7 +262,7 @@ final class MarketPage {
             texts.addView(line);
         }
         row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        SettingsView.press(c, row, i.id.equals(picked) ? TileGrid.PRESSED : TileGrid.TILE, () -> pick(i.id));
+        SettingsView.press(c, row, i.id.equals(picked) ? TileGrid.PRESSED : TileGrid.TILE, pressed);
         return row;
     }
 
@@ -289,6 +295,7 @@ final class MarketPage {
         Market.Item i = d.item();
         add(i.name, 20, TileGrid.TEXT, true);
         if (!i.summary.isEmpty()) add(i.summary, 15, TileGrid.TEXT, false);
+        if (d.whole() != null) detail.addView(button(Texts.get(R.string.market_part_of, d.whole().name), TileGrid.ACCENT, TileGrid.TILE, () -> open(d.whole())), SettingsView.gap(c));
         if (d.warning() != null) add(d.warning(), 14, TileGrid.BAD, true);
         if (i.why != null && i.mark != Market.Mark.GONE) add(i.why, 14, TileGrid.WARN, true);
         if (!d.choices().isEmpty()) {
@@ -299,6 +306,10 @@ final class MarketPage {
         for (Market.Act a : i.acts) acts.addView(act(MarketWords.act(a), a == Market.Act.REMOVE ? TileGrid.BAD : TileGrid.ON, () -> press(a, d)), side(acts.getChildCount() > 0));
         detail.addView(acts, SettingsView.gap(c));
         if (!d.description().isEmpty()) add(d.description(), 14, TileGrid.TEXT, false);
+        if (!d.parts().isEmpty()) {
+            add(Texts.get(R.string.market_parts), 14, TileGrid.SUB, true);
+            for (Market.Item p : d.parts()) detail.addView(row(p, () -> open(p)), SettingsView.gap(c));
+        }
         List<SettingsPage.Row> rows = i.installed == null ? List.of() : SettingsExtensions.of(i.id, settings);
         if (!rows.isEmpty()) {
             add(Texts.get(R.string.home_settings), 14, TileGrid.SUB, true);
@@ -370,7 +381,7 @@ final class MarketPage {
     /** 지금 보이는 것 (디버그 {@code gui "page market"}) */
     @NotShown("디버그 인텐트의 답")
     String describe() {
-        String items = shown.market() == null ? "(아직)" : shown.market().items(tab).stream().map(i -> i.id + "|" + i.mark + "|" + i.acts + (i.why == null ? "" : "|" + i.why)).collect(Collectors.joining(" "));
+        String items = shown.market() == null ? "(아직)" : shown.market().rows(tab).stream().map(i -> i.id + "|" + i.mark + "|" + i.acts + (i.why == null ? "" : "|" + i.why)).collect(Collectors.joining(" "));
         return tab + " " + items + " 고른 것=" + picked + " 일=" + shown.job() + " 물음=" + (asked == null ? null : asked.title() + asked.lines()) + " 결과=" + shown.results() + " 설정=" + (picked == null ? List.of() : SettingsExtensions.of(picked, settings));
     }
 }

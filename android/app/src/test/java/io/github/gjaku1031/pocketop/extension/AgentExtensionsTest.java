@@ -99,6 +99,16 @@ class AgentExtensionsTest {
         assertNull(McpStatus.waiting());
     }
 
+    @Test void 마켓에_줄로_보이지_않는_것도_찾아지고_어디에_들었는지_보인다() throws Exception {
+        Map<String, Object> pack = manifest("pack", "1.0.0");
+        pack.put("depends", Examples.array(Examples.object("id", "ssh", "version", "^1.0.0", "optional", true)));
+        official(pack);
+        official(manifest("ssh", "1.0.0"));
+        lists.partOf("pack");
+        String text = get(call("extension list ssh")).text;
+        assertTrue(text.lines().anyMatch(l -> l.startsWith("- ssh 1.0.0 · ") && l.contains("pack") && l.endsWith(" 에 들어 있어요")), text);
+    }
+
     // ================= 설치 =================
     @Test void 설치는_폰에서_허용하기_전에는_게스트에_깔지_않는다() throws Exception {
         official(manifest("ssh", "1.0.0"));

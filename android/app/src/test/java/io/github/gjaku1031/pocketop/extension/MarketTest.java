@@ -380,6 +380,50 @@ class MarketTest {
         assertEquals(List.of(), choices("look"));
     }
 
+    private static Map<String, Object> pack(String id, String... parts) {
+        Map<String, Object> m = ext(id, "1.0.0");
+        m.put("depends", java.util.Arrays.stream(parts).map(p -> (Object) Examples.object("id", p, "version", "^1.0.0", "optional", true)).toList());
+        return m;
+    }
+
+    private static List<String> ids(List<Market.Item> items) { return items.stream().map(i -> i.id).toList(); }
+
+    @Test void 다른_확장에_든_것은_줄로_보이지_않고_그_확장의_상세에_있다() throws Exception {
+        official(pack("pack", "ssh", "chips")).official(ext("ssh", "1.0.0"));
+        list.partOf("pack");
+        official(ext("chips", "1.0.0"));
+        list.partOf("pack");
+        official(ext("office", "1.0.0"));
+        port.installed(ext("ssh", "1.0.0"), "official");
+        Market m = market();
+        assertEquals(List.of("game-streaming", "pack", "office"), ids(m.rows(Tab.OFFICIAL)));
+        assertEquals(List.of("ssh"), ids(m.rows(Tab.INSTALLED)), "깔린 것은 그대로 보인다");
+        Market.Detail d = m.detail(m.find(Tab.OFFICIAL, "pack"));
+        assertEquals(List.of("ssh", "chips"), ids(d.parts()));
+        assertEquals(List.of("chips"), d.choices().stream().map(Market.Choice::id).toList(), "이미 깐 것은 다시 고르지 않는다");
+        assertNull(d.whole());
+        for (Tab tab : List.of(Tab.OFFICIAL, Tab.INSTALLED)) assertEquals("pack", m.detail(m.find(tab, "ssh")).whole().id);
+        check(m.find(Tab.OFFICIAL, "chips"), Mark.NONE, null, Act.INSTALL);   // 그것 하나만 깔 수도 있다
+        assertNull(m.detail(m.find(Tab.OFFICIAL, "office")).whole());
+    }
+
+    /** 품는다는 확장이 없거나, 기대지 않거나, 읽지 못하거나, 저도 든 것이면 어디서도 못 찾게 되므로 제 줄로 보인다 */
+    @Test void 품는_확장에서_찾을_수_없는_것은_제_줄로_보인다() throws Exception {
+        Map<String, Object> newer = pack("newer", "b");
+        newer.put("minAppVersion", "99.0.0");
+        official(ext("a", "1.0.0"));
+        list.partOf("nowhere");
+        official(ext("b", "1.0.0"));
+        list.partOf("newer");
+        official(newer).official(pack("other", "a")).official(ext("c", "1.0.0"));
+        list.partOf("other");
+        official(pack("loop", "loop-two"));
+        list.partOf("loop-two");
+        official(pack("loop-two", "loop"));
+        list.partOf("loop");
+        assertEquals(List.of("game-streaming", "a", "b", "newer", "other", "c", "loop", "loop-two"), ids(market().rows(Tab.OFFICIAL)));
+    }
+
     private List<Market.Choice> choices(String id) throws Exception {
         Market m = market();
         return m.detail(m.find(Tab.OFFICIAL, id)).choices();
