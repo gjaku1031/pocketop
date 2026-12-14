@@ -172,7 +172,9 @@ int main(int argc, char **argv) {
     datagrams("짧은 이름", "/tmp/s", "/tmp/c"); datagrams("긴 이름", p, q);
     int in = socket(AF_INET, SOCK_DGRAM, 0);
     unsigned char lo[16] = { 2, 0, 0, 9, 127, 0, 0, 1 };
-    want("인터넷 주소는 그대로", go(__NR_sendto, in, (long)"x", 1, 0, (long)lo, sizeof(lo)), "ok");
+    // CI 의 가상 머신은 망이 없어 lo 도 꺼져 있다 (ENETUNREACH): 되는지가 아니라 커널에 바로 물은 답과 같은지를 본다
+    long plain = sendto(in, "x", 1, 0, (struct sockaddr *)lo, sizeof(lo)) < 0 ? -errno : 0;
+    want("인터넷 주소는 그대로", go(__NR_sendto, in, (long)"x", 1, 0, (long)lo, sizeof(lo)), say(plain));
     close(in);
     want("주소 없이 보내면 그대로", go(__NR_sendto, 99, (long)"x", 1, 0, 0, 0), "EBADF");
     int again = open("/proc/self/fd", O_RDONLY | O_DIRECTORY); close(again);
