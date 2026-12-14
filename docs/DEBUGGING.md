@@ -10,7 +10,7 @@
 |---|---|
 | `tools/dev/deploy.sh install [브랜치]` | CI 시험판(debug 종류)을 받아 덮어 깐다. 직접 빌드한 것은 `install --apk <파일>` |
 | `tools/debug/gui.sh <키> "<값>"` | [디버그 명령](#앱-디버그-인텐트)을 보내고 답을 기다린다. 긴 일은 `--until` |
-| `tools/debug/logs.sh` | logcat, 죽은 기록, 앱의 로그 파일을 폴더 하나로 받는다 |
+| `tools/debug/logs.sh` | logcat, 죽은 기록, 앱의 로그 파일을 폴더 하나로 받는다. 앱의 파일을 못 받았으면 나머지만 받고 3 으로 끝난다 |
 | `tools/debug/shot.sh phone\|monitor` | 화면을 PNG 로 떠 온다 |
 | `tools/debug/desktop-count.sh` | 데스크탑이 한 벌만 떠 있는지 센다 |
 | `tools/debug/monitor-jank.sh [초]` | [데스크탑](#데스크탑)의 끊김 |
