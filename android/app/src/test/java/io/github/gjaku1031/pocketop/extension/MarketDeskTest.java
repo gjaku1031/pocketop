@@ -35,6 +35,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 
@@ -77,9 +78,12 @@ class MarketDeskTest {
         });
     }
 
-    @AfterEach void stop() {
-        look.shutdownNow();
-        work.shutdownNow();
+    /** 뒤에서 돌던 일이 정말 끝날 때까지: 아직 쓰고 있으면 JUnit 이 임시 폴더를 지우지 못한다 */
+    @AfterEach void stop() throws InterruptedException {
+        for (ExecutorService e : List.of(look, work)) {
+            e.shutdownNow();
+            assertTrue(e.awaitTermination(10, TimeUnit.SECONDS));
+        }
     }
 
     private void official(Map<String, Object> m) throws Exception {
