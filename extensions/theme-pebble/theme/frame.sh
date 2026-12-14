@@ -23,7 +23,7 @@ settle)
     *) exit 0 ;;
   esac
   # kwriteconfig6 --delete 는 기본값 층에 값이 있으면 library[$d] 를 남긴다. 그것은 "기본값도 쓰지 않는다" 는 뜻이라 다음에 입힐 때 테마의 창틀을 막는다
-  lines='^\(library\|theme\)\([[=]\|$\)'
-  sed -i --follow-symlinks "/^\[$group\]/,/^\[/{/$lines/d}" "$file" ;;
+  lines='^\(library\|theme\)\([=[]\|$\)'
+  sed -i --follow-symlinks "/^\[$group\]/,/^\[/{/$lines/d;}" "$file" ;;
 *) exit 2 ;;
 esac
