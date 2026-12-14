@@ -278,6 +278,20 @@ public class DeckApp extends Application {
         toast(PhoneHeadline.Toast.INFO, io.github.gjaku1031.pocketop.text.Texts.get(R.string.extension_alert_muted, id));
     }
 
+    /** 확장의 이 대상만 알림을 끄거나 켠다 (ADR-0063). 아무 스레드에서 */
+    public void muteTarget(String ext, String target, boolean off) {
+        String key = io.github.gjaku1031.pocketop.settings.DeckSettings.EXTENSION_TARGETS_MUTED;
+        io.github.gjaku1031.pocketop.settings.DeckSettings.muteTarget(this, ext, target, off);
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> settingEffects().changed(key));
+    }
+
+    /** 알림의 단추로 껐다 */
+    public void muteTargetAndTell(String ext, String target) {
+        muteTarget(ext, target, true);
+        toast(PhoneHeadline.Toast.INFO, io.github.gjaku1031.pocketop.text.Texts.get(R.string.extension_alert_target_muted, ext,
+                new io.github.gjaku1031.pocketop.extension.MutedTargets.Target(ext, target).shown()));
+    }
+
     private final java.util.concurrent.ExecutorService asksAgain = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-extension-again"));
     private final java.util.concurrent.atomic.AtomicBoolean askQueued = new java.util.concurrent.atomic.AtomicBoolean();
 

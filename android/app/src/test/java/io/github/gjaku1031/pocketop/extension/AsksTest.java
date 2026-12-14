@@ -36,6 +36,12 @@ class AsksTest {
         @Override public boolean blocked(String id) { return blocked.contains(id); }
         @Override public void block(String id) { blocked.add(id); }
         @Override public boolean muted(String id) { return muted.contains(id); }
+        final Map<String, TreeSet<String>> targets = new HashMap<>();
+        @Override public java.util.Set<String> mutedTargets(String ext) { return targets.getOrDefault(ext, new TreeSet<>()); }
+        @Override public void muteTarget(String ext, String target, boolean off) {
+            TreeSet<String> t = targets.computeIfAbsent(ext, k -> new TreeSet<>());
+            if (off) t.add(target); else t.remove(target);
+        }
         @Override public void alert(ExtensionAlerts.Alert a) { alerts.add(a); }
         @Override public void toast(String text) { toasts.add(text); }
         @Override public boolean share(String title, String text) { shared.add(title + "|" + text); return shares; }
@@ -179,8 +185,8 @@ class AsksTest {
     @Test void 알림은_폰의_알림으로도_묶음째_간다() throws Exception {
         assertEquals(Asks.DONE, code(A, json("do", "notify", "tag", "dev w1:p2", "title", "build", "text", "done")));
         assertEquals(Asks.DONE, code(A, json("do", "notify", "text", "plain")));
-        assertEquals(List.of(new ExtensionAlerts.Alert("example.a", "⁨Alpha⁩", "dev w1:p2", "⁨build⁩", "⁨done⁩", true),
-                new ExtensionAlerts.Alert("example.a", "⁨Alpha⁩", null, "", "⁨plain⁩", false)), phone.alerts, "잇달아 온 것은 소리 없이");
+        assertEquals(List.of(new ExtensionAlerts.Alert("example.a", "⁨Alpha⁩", "dev w1:p2", null, "⁨build⁩", "⁨done⁩", true),
+                new ExtensionAlerts.Alert("example.a", "⁨Alpha⁩", null, null, "", "⁨plain⁩", false)), phone.alerts, "잇달아 온 것은 소리 없이");
         now += AskLimit.ALOUD_MS;
         assertEquals(Asks.DONE, code(A, json("do", "notify", "text", "x", "quiet", true)));
         assertEquals(Asks.DONE, code(A, json("do", "notify", "text", "y")));
@@ -208,6 +214,53 @@ class AsksTest {
         assertEquals(List.of(), phone.toasts);
         assertEquals(Asks.DONE, code(List.of("example.b"), tagged("one", "x")));
         assertEquals(Asks.NO, answered(A, CONFIRM, notices::deny));
+    }
+
+    // ================= 대상 (ADR-0063) =================
+    private static String about(String target, String text) { return json("do", "notify", "target", target, "text", text); }
+
+    @Test void 대상을_적은_알림은_대상이_묶음이다() throws Exception {
+        assertEquals(Asks.DONE, code(A, about("dev worker", "x")));
+        assertEquals(Asks.DONE, code(A, json("do", "notify", "target", "dev worker", "tag", "dev w1:p2", "text", "y")));
+        assertEquals(List.of("dev worker|dev worker", "dev w1:p2|dev worker"), phone.alerts.stream().map(a -> a.tag() + "|" + a.target()).toList());
+        for (String bad : List.of(about("", "x"), about("  ", "x"), about("\u200b", "x"), about("a\nb", "x"), about("a\tb", "x"), about("\ud800", "x"), about("x".repeat(Asks.TITLE + 1), "x"),
+                json("do", "notify", "target", 3, "text", "x")))
+            assertEquals(Asks.BAD, code(A, bad), bad);
+        assertEquals(2, phone.alerts.size());
+    }
+
+    @Test void 끈_대상만_오지_않고_제한에도_세지_않는다() throws Exception {
+        phone.muteTarget("example.a", "helper", true);
+        for (int i = 0; i < 2 * AskLimit.TAGS; i++) assertEquals(Asks.REFUSED, code(A, json("do", "notify", "target", "helper", "tag", "pane " + i, "text", "x")));
+        assertEquals(List.of(), phone.alerts);
+        assertEquals(List.of(), phone.toasts);
+        assertTrue(notices.past().isEmpty());
+        for (int i = 0; i < AskLimit.TAGS; i++) assertEquals(Asks.DONE, code(A, about("worker " + i, "x")), "꺼 둔 대상이 남은 대상의 몫을 쓰지 않는다");
+        assertTrue(phone.alerts.get(0).aloud(), "소리의 몫도");
+        assertEquals(Asks.REFUSED, code(A, about("one more", "x")), "대상의 이름을 바꿔 대며 쏟아내지는 못한다");
+        assertEquals(Asks.DONE, code(List.of("example.b"), about("helper", "x")), "남의 대상은 이름이 같아도 다르다");
+    }
+
+    @Test void 제_대상만_끄고_켜고_본다() throws Exception {
+        phone.muteTarget("example.b", "theirs", true);
+        assertEquals(Asks.DONE, code(List.of("example.a", "example.b"), json("do", "mute", "target", "mine")), "가까운 쪽의 것");
+        assertEquals(Asks.DONE, code(A, json("do", "mute", "target", "mine")));
+        assertEquals(Asks.REFUSED, code(A, about("mine", "x")));
+        assertEquals(Asks.DONE, code(A, json("do", "mute", "target", "a b")));
+        assertEquals("a b\nmine", new String(asks.answer(A, json("do", "muted")).out()));
+        assertEquals(Asks.DONE, code(A, json("do", "unmute", "target", "theirs")), "꺼 둔 적이 없으면 할 일이 없다");
+        assertEquals(java.util.Set.of("theirs"), phone.targets.get("example.b"));
+        assertEquals(Asks.DONE, code(A, json("do", "unmute", "target", "mine")));
+        assertEquals(Asks.DONE, code(A, about("mine", "x")));
+        for (String what : List.of("mute", "unmute")) for (String bad : List.of(json("do", what), json("do", what, "target", "a\nb"))) assertEquals(Asks.BAD, code(A, bad), bad);
+        for (String what : List.of("mute", "unmute", "muted")) assertEquals(Asks.REFUSED, code(List.of("example.gone"), json("do", what, "target", "x")), what);
+    }
+
+    @Test void 확장이_끌_수_있는_대상의_수() throws Exception {
+        for (int i = 0; i < Asks.MUTED; i++) assertEquals(Asks.DONE, code(A, json("do", "mute", "target", "t" + i)));
+        assertEquals(Asks.FAILED, code(A, json("do", "mute", "target", "new")));
+        assertEquals(Asks.DONE, code(A, json("do", "mute", "target", "t0")), "이미 꺼 둔 것");
+        assertEquals(Asks.DONE, code(List.of("example.b"), json("do", "mute", "target", "new")));
     }
 
     @Test void 모르는_명령과_틀린_값() throws Exception {

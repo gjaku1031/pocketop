@@ -172,8 +172,18 @@ class Ask(AskCase):
         self.assertEqual((0, b""), self.ext("notify", "--tag", "dev w1:p2", "done"))
         self.assertEqual([{"do": "notify", "tag": "dev w1:p2", "quiet": True, "text": "done"}, {"do": "notify", "tag": "dev w1:p2", "text": "done"}], self.got)
 
+    def test_대상을_적고_끄고_켠다(self):
+        self.app(b"0\n", b"0\n", b"0\n", b"0\na b\nc", b"0\n")
+        self.assertEqual((0, b""), self.ext("notify", "--target", "dev worker", "done"))
+        self.assertEqual((0, b""), self.ext("mute", "dev worker"))
+        self.assertEqual((0, b""), self.ext("unmute", "dev worker"))
+        self.assertEqual((0, b"a b\nc\n"), self.ext("muted"))
+        self.assertEqual((0, b""), self.ext("muted"), "끈 것이 없으면 빈 줄도 내지 않는다")
+        self.assertEqual([{"do": "notify", "target": "dev worker", "text": "done"}, {"do": "mute", "target": "dev worker"}, {"do": "unmute", "target": "dev worker"},
+                          {"do": "muted"}, {"do": "muted"}], self.got)
+
     def test_잘못_부르면_앱에_닿지_않고_6(self):
-        for args in ((), ("nope",), ("confirm",), ("secret",), ("notify",), ("confirm", "--title", "a", "--timeout", "x")):
+        for args in ((), ("nope",), ("confirm",), ("secret",), ("notify",), ("mute",), ("muted", "x"), ("confirm", "--title", "a", "--timeout", "x")):
             self.assertEqual((6, b""), self.ext(*args), args)
 
     def test_앱이_없거나_답_없이_끊기면_5(self):

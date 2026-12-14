@@ -111,6 +111,7 @@ public final class SettingEffects {
         row(DeckSettings.EXTENSION_ASKS,      null,                  null);   // 확장이 부탁할 때 읽는다
         row(DeckSettings.EXTENSIONS_BLOCKED,  null,                  null);
         row(DeckSettings.EXTENSIONS_MUTED,    null,                  null);
+        row(DeckSettings.EXTENSION_TARGETS_MUTED, null,              null);
         row(DeckSettings.WIDGETS,             null,                  null);
         row(DeckSettings.WIDGET_PRESETS,      null,                  null);
         row(DeckSettings.GAME_STREAMING,      Apps::gameStreaming,   null);

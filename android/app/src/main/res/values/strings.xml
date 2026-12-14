@@ -1756,9 +1756,12 @@
     <string name="settings_extensions_blocked">Blocked extensions</string>
     <string name="settings_extensions_blocked_sub">Tap to accept requests from them again</string>
     <string name="settings_extensions_muted">Extensions with notifications off</string>
+    <string name="settings_targets_muted">Notifications turned off</string>
     <string name="settings_extensions_muted_sub">Tap to turn notifications back on</string>
     <string name="extension_alert_channel">Extension notifications</string>
     <string name="extension_alert_mute">Turn off for this extension</string>
+    <string name="extension_alert_mute_target">Turn off for this target</string>
+    <string name="extension_alert_target_muted">Turned off notifications about “%2$s” from the extension %1$s. You can turn them back on in Settings > Connections and permissions</string>
     <string name="extension_alert_muted">Turned off notifications from the extension %1$s. You can turn them back on in Settings > Connections and permissions</string>
 
     <!-- 마켓 (#38) -->
