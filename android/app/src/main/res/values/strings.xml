@@ -1723,6 +1723,7 @@
     <string name="ext_back_done">Extensions reinstalled: %1$d</string>
     <string name="ext_back_failed">Extensions that could not be reinstalled: %1$d</string>
     <string name="ext_back_no_bundle">The files of the version you had are no longer on the phone. Please download and install it again</string>
+    <string name="ext_back_withdrawn">Left out: %1$s was withdrawn from the list. Reason: %2$s</string>
     <string name="ext_back_needs">An extension it needs is missing: %1$s</string>
     <string name="ext_recovered_install">The install was cut off and has been undone: %1$s %2$s</string>
     <string name="ext_recovered_update">The update was cut off and the version from before is back: %1$s %2$s</string>

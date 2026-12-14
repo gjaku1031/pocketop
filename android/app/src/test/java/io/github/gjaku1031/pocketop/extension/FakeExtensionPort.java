@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.extension;
 
+import io.github.gjaku1031.pocketop.catalog.Catalog;
 import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.catalog.TestCatalog;
 import io.github.gjaku1031.pocketop.guest.TarBuilder;
@@ -52,11 +53,15 @@ public final class FakeExtensionPort implements Extensions.Port {
     Set<String> open = Set.of();
     /** 고장난 확장 */
     Set<String> broken = Set.of();
+    /** 앱이 아는 목록. 처음에는 한 번도 받지 못한 것 */
+    Catalog catalog;
     /** 앱에 실려 나오는 확장이 깔려 있다 */
     public boolean carried;
 
     public FakeExtensionPort(File dir) {
         this.dir = dir;
+        TestCatalog none = new TestCatalog();
+        catalog = none.catalog(new File(dir, "no-list"), List.of(none.key()), r -> { throw new AssertionError("목록만 받아야 함"); }, () -> 1);
         try {
             Files.createDirectories(mark().getParent());
             Files.createFile(mark());
@@ -193,4 +198,5 @@ public final class FakeExtensionPort implements Extensions.Port {
         events.add("hold " + String.join(" ", ids));
         return () -> { events.add("up"); up.run(); };
     }
+    @Override public Catalog.View catalog(boolean fresh) { return fresh ? catalog.refresh() : catalog.view(); }
 }

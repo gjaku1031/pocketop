@@ -73,6 +73,21 @@ public final class TestCatalog {
         return new Catalog(source(archives), new CatalogCache(cache), keys, now);
     }
 
+    /** 목록만 주는 서버의 것. offline 이면 답하지 않는다 */
+    public Catalog catalog(File cache, java.util.function.BooleanSupplier offline) {
+        CatalogSource up = source(r -> { throw new AssertionError("목록만 받아야 함"); });
+        return new Catalog(new CatalogSource() {
+            @Override public String head() throws java.io.IOException {
+                if (offline.getAsBoolean()) throw new java.net.UnknownHostException("example.com");
+                return up.head();
+            }
+            @Override public byte[] file(String commit, String name) throws java.io.IOException { return up.file(commit, name); }
+            @Override public Map<String, String> tags(Repository r) throws java.io.IOException { return up.tags(r); }
+            @Override public String tip(Repository r) throws java.io.IOException { return up.tip(r); }
+            @Override public InputStream archive(Repository r, String commit) throws java.io.IOException { return up.archive(r, commit); }
+        }, new CatalogCache(cache), List.of(key()), () -> 1);
+    }
+
     /** 이 시험의 키로 서명한 것을 주는 서버 */
     CatalogSource source(Archives archives) {
         return new CatalogSource() {

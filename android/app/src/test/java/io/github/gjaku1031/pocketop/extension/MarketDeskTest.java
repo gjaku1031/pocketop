@@ -61,6 +61,7 @@ class MarketDeskTest {
     private MarketDesk open() throws Exception {
         port = new FakeExtensionPort(dir.resolve("phone").toFile());
         catalog = list.catalog(dir.resolve("lists").toFile(), List.of(list.key()), r -> repositories.get(r.name).open(), now::get);
+        port.catalog = catalog;
         desk = new MarketDesk(() -> catalog, new Extensions(port, notices), features(), look, work, Runnable::run, now::get);
         desk.watch(() -> { MarketDesk.Job j = desk.state().job(); if (j != null && j.stage() != null) stages.add(j.stage()); });
         return desk;

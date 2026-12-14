@@ -14,6 +14,8 @@ import io.github.gjaku1031.pocketop.DeckApp;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.capability.Capability;
 import io.github.gjaku1031.pocketop.capability.Verdict;
+import io.github.gjaku1031.pocketop.catalog.Catalog;
+import io.github.gjaku1031.pocketop.catalog.Catalogs;
 import io.github.gjaku1031.pocketop.guest.Backup;
 import io.github.gjaku1031.pocketop.guest.Fetch;
 import io.github.gjaku1031.pocketop.guest.GuestFiles;
@@ -189,5 +191,9 @@ public final class AndroidExtensionPort implements Extensions.Port {
     }
     @Override public boolean broken(String id) { return services.broken().contains(id); }
     @Override public boolean carried(AppFeatures.Feature f) { return ((DeckApp) app).features().installed(f); }
+    @Override public Catalog.View catalog(boolean fresh) {
+        Catalog list = Catalogs.catalog(app);
+        return fresh ? list.refresh() : list.view();
+    }
     @Override public void erase(AppFeatures.Feature f) { new Handler(Looper.getMainLooper()).post(() -> ((DeckApp) app).features().usersErased(f)); }
 }

@@ -102,6 +102,8 @@ public final class Extensions {
         void erase(AppFeatures.Feature f);
         /** 테마가 바꾸는 폰 덱의 것 */
         Themes.Phone deck();
+        /** 마켓의 목록. fresh 면 새로 받아 보고, 못 받으면 마지막으로 받은 것이다. 한 번도 받지 못했으면 빈 것 */
+        Catalog.View catalog(boolean fresh);
     }
 
     /** 의존을 찾는 길. 운영은 {@link CatalogOffers} */
@@ -363,17 +365,19 @@ public final class Extensions {
 
     /**
      * 고장난 것을 깔 때 폰에 남긴 묶음으로 다시 깐다 (규격 5.5). 묻고 까는 길은 {@link #install} 과 같다.
-     * 목록에 없어 받을 곳이 없는 것(파일로 넣은 것, 주소로 더했던 것)의 길이다
-     *
-     * @param withdrawn 부르는 때의 공식 목록이 그것을 내렸으면 그 까닭, 아니면 null. 시작할 때와 허용받은 뒤에 묻는다: 줄을 서거나 답을 기다리는 사이에 내려갈 수 있다
+     * 목록에 없어 받을 곳이 없는 것(파일로 넣은 것, 주소로 더했던 것)의 길이다.
+     * 공식 목록이 내렸는지 시작할 때와 허용받은 뒤에 본다: 줄을 서거나 답을 기다리는 사이에 내려갈 수 있다
      */
-    Result reinstall(String id, Function<PhoneRecords.Entry, String> withdrawn) {
+    Result reinstall(String id) {
         return one(Work.INSTALL, null, () -> {
             PhoneRecords.Entry e = phone.read().get(id);
             if (e == null || e.digest().isEmpty()) return refused(Texts.get(R.string.ext_back_no_bundle));
-            return run(Offer.kept(phone.bundle(e.digest()), e, () -> withdrawn.apply(e)), Set.of(), (other, from) -> null);
+            return run(Offer.kept(phone.bundle(e.digest()), e, () -> withdrawn(port.catalog(false), e)), Set.of(), (other, from) -> null);
         });
     }
+
+    /** 공식 목록이 그 확장을 내렸으면 내린 까닭. 아니면 null */
+    private static String withdrawn(Catalog.View list, PhoneRecords.Entry e) { return Market.withdrawn(list, e.id(), e.version(), e.origin()); }
 
     /** {@link #install(CatalogOffers, Set)}  과 같되 Claude 가 청한 것 */
     Result install(ByAgent agent, CatalogOffers choice, Set<String> optional) { return install(agent, choice.root(), optional, choice); }
@@ -948,7 +952,7 @@ public final class Extensions {
     /**
      * 우분투를 다시 깔거나 백업에서 가져온 뒤, 깔려 있던 확장을 다시 깔지 한 번 묻고 깐다 (규격 5.4). 깔 때 남겨 둔 묶음을 쓰므로 그 판 그대로다.
      * 하나가 안 되어도 나머지는 깐다: 안 된 것과 그것이 꼭 있어야 하는 것은 '고장' 이 된다. 거절하면 없어진 것이 모두 '고장' 이다.
-     * 답이 없었으면 다음에 다시 묻는다. 데스크탑이 있어야 하는 확장은 데스크탑이 깔린 뒤에 묻는다.
+     * 공식 목록이 내린 것은 빼고 묻고, 무엇을 왜 뺐는지 그 창에 보인다. 답이 없었으면 다음에 다시 묻는다. 데스크탑이 있어야 하는 확장은 데스크탑이 깔린 뒤에 묻는다.
      * 다 끝날 때까지 돌아오지 않는다. 알릴 것이 없으면 null
      */
     public Result again() {
@@ -971,6 +975,8 @@ public final class Extensions {
         /** 데스크탑을 기다리는 것 · 다시 깔 수 없는 것 */
         private final Set<String> waiting = new HashSet<>(), bad = new HashSet<>();
         private final List<String> lines = new ArrayList<>(before);
+        /** 공식 목록이 내려서 뺀 것: 확인창에 보일 줄 */
+        private final List<String> left = new ArrayList<>();
         /** 다시 깔기를 허용받았다 */
         private boolean allowed;
 
@@ -986,23 +992,41 @@ public final class Extensions {
                     bad(e.id(), Fit.BROKEN.get());
                 } catch (IOException x) { bad(e.id(), FailureText.text(x)); }
             }
+            leaveWithdrawn();
             List<Ready> order = checked();
             if (order == null) return refused(Texts.get(R.string.ext_why_lost));
             if (order.isEmpty()) return bad.isEmpty() && lines.isEmpty() ? null : result(0);
             List<String> ids = order.stream().map(r -> r.candidate.id()).collect(Collectors.toList());
             Log.i(TAG, "우분투가 바뀌어 다시 깔지 물음: " + ids);
-            Outcome answer = ask(Consent.again(order.stream().map(r -> item(r, Map.of())).collect(Collectors.toList()))).outcome();
+            Outcome answer = ask(Consent.again(order.stream().map(r -> item(r, Map.of())).collect(Collectors.toList()), left)).outcome();
             Log.i(TAG, "다시 깔기 → " + answer);
             if (answer == Outcome.DENIED) for (String id : ids) phone.settled(List.of(id), !here(id));   // 가져온 우분투에 멀쩡히 있는 것은 고장이 아니다
             if (answer != Outcome.ALLOWED) return bad.isEmpty() && lines.isEmpty() ? null : result(0);
             allowed = true;
+            port.catalog(true);   // 답을 기다린 것이 몇 분일 수 있다
             return install(order);
+        }
+
+        /** 공식 목록이 내린 것을 뺀다. 망이 없으면 마지막으로 받은 목록으로 보고, 그것도 없으면 아무것도 빼지 않는다 */
+        private void leaveWithdrawn() throws IOException {
+            if (ready.isEmpty()) return;   // 물을 것이 없으면 망을 쓰지 않는다: 화면이 보일 때마다 온다
+            Catalog.View list = port.catalog(true);
+            for (Ready r : List.copyOf(ready.values())) {
+                String id = r.candidate.id(), why = withdrawn(list, due.get(id));
+                if (why == null) continue;
+                left.add(Texts.get(R.string.ext_back_withdrawn, Consent.name(r.candidate.manifest()), why.replace('\n', ' ')));
+                bad(id, Texts.get(R.string.market_gone, why));
+            }
         }
 
         private Result install(List<Ready> order) throws IOException, InterruptedException {
             int done = 0;
             for (Ready r : order) {
-                String id = r.candidate.id(), missing = missing(r);
+                String id = r.candidate.id(), withdrawn = withdrawn(port.catalog(false), due.get(id)), missing = missing(r);
+                if (withdrawn != null) {
+                    bad(id, Texts.get(R.string.market_gone, withdrawn));
+                    continue;
+                }
                 if (missing != null) {
                     bad(id, Texts.get(R.string.ext_back_needs, missing));
                     continue;

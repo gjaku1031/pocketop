@@ -1723,6 +1723,7 @@
     <string name="ext_back_done">확장 %1$d개를 다시 설치했어요</string>
     <string name="ext_back_failed">확장 %1$d개를 다시 설치하지 못했어요</string>
     <string name="ext_back_no_bundle">전에 설치한 판의 파일이 폰에 남아 있지 않아요. 새로 받아 설치해 주세요</string>
+    <string name="ext_back_withdrawn">뺐어요: %1$s 은(는) 목록에서 내려간 확장이에요. 까닭: %2$s</string>
     <string name="ext_back_needs">이 확장에 필요한 확장이 없어요: %1$s</string>
     <string name="ext_recovered_install">설치가 끊겨 설치 전으로 되돌렸어요: %1$s %2$s</string>
     <string name="ext_recovered_update">업데이트가 끊겨 전에 쓰던 판으로 되돌렸어요: %1$s %2$s</string>

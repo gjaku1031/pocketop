@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.catalog.TestCatalog;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.BackupTrip;
 import io.github.gjaku1031.pocketop.guest.GuestCaller;
@@ -19,6 +20,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -219,7 +222,7 @@ class AgainTest {
         assertEquals(Map.of("aa", "1.0.0"), extensions.broken());
         port.calls.clear();
 
-        f = CompletableFuture.supplyAsync(() -> extensions.reinstall("aa", e -> null));
+        f = CompletableFuture.supplyAsync(() -> extensions.reinstall("aa"));
         while (notices.waiting().isEmpty() && !f.isDone()) Thread.sleep(2);
         assertFalse(f.isDone(), "묻지 않고 끝남");
         assertTrue(installs().isEmpty(), "허용하기 전에는 깔지 않는다");
@@ -244,15 +247,107 @@ class AgainTest {
         CompletableFuture<Extensions.Result> f = again();
         notices.deny(TestNotices.first(notices).id());
         get(f);
-        Extensions.Result r = extensions.reinstall("aa", e -> null);
+        Extensions.Result r = extensions.reinstall("aa");
         assertFalse(r.done());
         assertTrue(r.title().contains("zz"), r.title());
         io.github.gjaku1031.pocketop.guest.Trees.removeTree(phone.bundle(phone.read().get("zz").digest()));
-        r = extensions.reinstall("zz", e -> null);
+        r = extensions.reinstall("zz");
         assertFalse(r.done());
         assertTrue(r.title().contains("폰에 남아 있지 않아요"), r.title());
         assertTrue(installs().isEmpty());
         assertEquals(Set.of("aa", "zz"), extensions.broken().keySet());
+    }
+
+    // ----- 공식 목록이 내린 것 (#167 리뷰) -----
+    private final TestCatalog list = new TestCatalog();
+    /** 서버가 답하지 않는다 */
+    private boolean offline;
+
+    /** 앱이 아는 목록을 새로 연다: 앱을 다시 켠 것과 같다. 받은 적이 있으면 캐시에서 읽는다 */
+    private void openList() { port.catalog = list.catalog(dir.resolve("lists").toFile(), () -> offline); }
+
+    private static List<String> about(Notices notices) throws InterruptedException { return TestNotices.first(notices).request().list().about().lines().toList(); }
+
+    @Test void 내린_것은_빼고_묻고_무엇을_왜_뺐는지_그_창에_보인다() throws Exception {
+        install(manifest("good"));
+        install(manifest("spy"));
+        install(manifest("needs", "spy"));
+        String good = phone.read().get("good").digest();
+        list.removed("spy", "https://github.com/example/spy", "It sent\nkeys away.");
+        openList();
+        port.freshUbuntu(false);
+        CompletableFuture<Extensions.Result> f = again();
+        assertEquals("확장 1개를 다시 설치할까요?", TestNotices.first(notices).request().title());
+        assertEquals(2, about(notices).size());
+        assertEquals("뺐어요: ⁨spy⁩ 은(는) 목록에서 내려간 확장이에요. 까닭: ⁨It sent⁩ ⁨keys away.⁩", about(notices).get(1));
+        allow();
+        Extensions.Result r = get(f);
+        assertEquals(1, installs().size());
+        assertEquals(good, installs().get(0).get(3));
+        assertEquals(Set.of("spy", "needs"), extensions.broken().keySet());
+        assertTrue(r.lines().stream().anyMatch(l -> l.startsWith("spy: ") && l.contains("keys away.")), r.toString());
+        assertNull(extensions.again(), "다시 묻지 않는다");
+    }
+
+    @Test void 내린_것뿐이면_묻지_않고_까닭을_알린다() throws Exception {
+        install(manifest("spy"));
+        list.removed("spy", "https://github.com/example/spy", "It sent keys away.");
+        openList();
+        port.freshUbuntu(true);
+        Extensions.Result r = extensions.again();
+        assertFalse(r.done());
+        assertTrue(r.lines().get(0).contains("It sent keys away."), r.toString());
+        assertTrue(notices.waiting().isEmpty());
+        assertTrue(installs().isEmpty());
+    }
+
+    @Test void 가져온_우분투에_멀쩡히_있는_것은_내렸어도_다시_깔지만_않고_그대로_둔다() throws Exception {
+        install(manifest("good"));
+        install(manifest("spy"));
+        list.removed("spy", "https://github.com/example/spy", "It sent keys away.");
+        openList();
+        Files.createFile(port.phone().toPath().resolve(PhoneRecords.RESTORED));
+        restart();
+        CompletableFuture<Extensions.Result> f = again();
+        assertTrue(about(notices).get(1).contains("spy"));
+        allow();
+        assertTrue(get(f).done());
+        assertEquals(1, installs().size());
+        assertTrue(extensions.broken().isEmpty());
+    }
+
+    @Test void 확인창이_떠_있는_사이에_내린_것은_허용해도_깔지_않는다() throws Exception {
+        install(manifest("good"));
+        install(manifest("spy"));
+        openList();
+        port.freshUbuntu(false);
+        CompletableFuture<Extensions.Result> f = again();
+        assertEquals("확장 2개를 다시 설치할까요?", TestNotices.first(notices).request().title());
+        list.removed("spy", "https://github.com/example/spy", "It sent keys away.");
+        allow();
+        Extensions.Result r = get(f);
+        assertFalse(r.done());
+        assertTrue(r.lines().stream().anyMatch(l -> l.startsWith("spy: ") && l.contains("It sent keys away.")), r.toString());
+        assertEquals(1, installs().size());
+        assertEquals(Set.of("spy"), extensions.broken().keySet());
+    }
+
+    @ParameterizedTest @ValueSource(booleans = {false, true}) void 망이_없으면_마지막으로_받은_목록으로_보고_그것도_없으면_모두_묻는다(boolean known) throws Exception {
+        install(manifest("good"));
+        install(manifest("spy"));
+        list.removed("spy", "https://github.com/example/spy", "It sent keys away.");
+        offline = !known;
+        openList();
+        port.catalog.refresh();
+        offline = true;
+        openList();
+        port.freshUbuntu(false);
+        CompletableFuture<Extensions.Result> f = again();
+        int asked = known ? 1 : 2;
+        assertEquals("확장 " + asked + "개를 다시 설치할까요?", TestNotices.first(notices).request().title());
+        allow();
+        assertEquals(!known, get(f).done());
+        assertEquals(asked, installs().size());
     }
 
     @Test void 하나가_안_되면_그것과_거기_기대는_것만_고장이다() throws Exception {

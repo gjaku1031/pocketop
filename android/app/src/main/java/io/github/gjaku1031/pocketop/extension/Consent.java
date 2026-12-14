@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * 설치 확인창의 글 (규격 3.3 의 표, 결정 18·33·68). manifest 에 적힌 권한과 명령을 빠짐없이 늘어놓는다.
@@ -116,14 +117,18 @@ final class Consent {
         return DeckRequest.act("ext-closing", title(root), about(root.about(), open, agent), Texts.get(root.again() ? R.string.market_again : R.string.market_update));
     }
 
-    /** 우분투가 바뀐 뒤 깔려 있던 것을 다시 깔지 한 번에 묻는다 (규격 5.4). 하나씩 깔 때와 같이 권한과 명령을 모두 보인다 */
-    static DeckRequest again(List<Item> all) {
+    /**
+     * 우분투가 바뀐 뒤 깔려 있던 것을 다시 깔지 한 번에 묻는다 (규격 5.4). 하나씩 깔 때와 같이 권한과 명령을 모두 보인다.
+     *
+     * @param left 목록에서 내려가 빠진 것마다 한 줄
+     */
+    static DeckRequest again(List<Item> all, List<String> left) {
         List<DeckRequest.Group> groups = new ArrayList<>();
         for (Item i : all) {
             groups.add(head(i));
             groups.addAll(groups(i));
         }
-        String about = Texts.get(R.string.ext_back_body), warning = all.stream().map(Item::warning).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        String about = String.join("\n", Stream.concat(Stream.of(Texts.get(R.string.ext_back_body)), left.stream()).toList()), warning = all.stream().map(Item::warning).filter(java.util.Objects::nonNull).findFirst().orElse(null);
         return DeckRequest.approve(Texts.get(R.string.ext_back_title, all.size()), warning == null ? about : about + "\n" + warning,
                 new DeckRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups));
     }
