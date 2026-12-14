@@ -74,14 +74,6 @@
       "recommended": "unchecked"
     },
     {
-      "id": "wallpaper",
-      "repository": "https://github.com/gjaku1031/pocketop",
-      "path": "extensions/wallpaper",
-      "version": "1.0.0",
-      "commit": "87d70fc6cf369bd5ca7c7afd7bc84937c690c26b",
-      "sha256": "bb6c4bea16717caa39af8ba77c1c28cbc9ce22ce6a6ca0f18c4ff5071f4edad8"
-    },
-    {
       "id": "widget-pack",
       "repository": "https://github.com/gjaku1031/pocketop",
       "path": "extensions/widget-pack",
@@ -116,6 +108,15 @@
       "reason": {
         "en": "It is not dangerous. We stopped offering this theme, so it gets no more updates. You can keep using it. If you remove it, your colours and window frames go back to how they were.",
         "ko": "위험해서 내린 것이 아닙니다. 이 테마를 더 올리지 않기로 해 앞으로 새 판이 나오지 않습니다. 계속 써도 됩니다. 제거하면 색과 창틀이 입히기 전으로 돌아갑니다."
+      }
+    },
+    {
+      "id": "wallpaper",
+      "repository": "https://github.com/gjaku1031/pocketop",
+      "date": "2026-12-15",
+      "reason": {
+        "en": "It is not dangerous. From Pocketop 0.5.1 you pick a background photo in Settings › Appearance, so this extension gets no more updates. You can keep using it. To move over, update Pocketop, pick your photo in Settings, then remove this extension. The eight photos and changing them on a timer are only in this extension.",
+        "ko": "위험해서 내린 것이 아닙니다. Pocketop 0.5.1 부터 배경 사진을 설정 › 모양에서 바로 고르게 되어 앞으로 새 판이 나오지 않습니다. 계속 써도 됩니다. 옮기려면 Pocketop 을 올리고 설정에서 사진을 고른 다음 이 확장을 제거하세요. 사진 여덟 장과 시간마다 사진 돌리기는 이 확장에만 있습니다."
       }
     }
   ]
