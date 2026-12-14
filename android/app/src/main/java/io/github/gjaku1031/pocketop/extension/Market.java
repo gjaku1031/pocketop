@@ -293,6 +293,8 @@ public final class Market {
         List<Act> acts = new ArrayList<>(List.of(Act.REMOVE));
         String withdrawn = withdrawn(view, r.id(), r.version(), r.origin());
         if (withdrawn != null) return new Item(r.id(), now, origin(r), r.version(), Mark.GONE, withdrawn, acts, null, false);
+        if (awaits(r))
+            return new Item(r.id(), now, origin(r), r.version(), Mark.RESTING, Texts.get(r.ubuntu().equals("desktop") && device.ubuntu() != Fit.Ubuntu.DESKTOP ? R.string.market_awaits_desktop : R.string.market_awaits_answer), acts, e, false);
         boolean half = !r.installed() && !busy, off = lost.containsKey(r.id()), unmoved = off && r.onPhone(), gone = off && !unmoved, broken = half || gone || port.broken(r.id());
         // 이름이 바뀐 것(next 의 id 가 다름)은 아직 잇지 못한다: 엔진에는 다른 확장이라 올리지 않고 하나 더 깐다
         boolean higher = standing.kind == Catalog.Standing.Kind.UPDATE && standing.next.id.equals(r.id()) && !half;
@@ -309,6 +311,13 @@ public final class Market {
         String why = half ? Texts.get(R.string.ext_undo_later) : gone ? Texts.get(R.string.market_lost) : broken ? Texts.get(R.string.market_broken) : unmoved ? Texts.get(R.string.market_unmoved) : now.why != null ? now.why : higher && !update ? Texts.get(R.string.market_update_waits, next.why) : null;
         Mark mark = broken ? Mark.BROKEN : now.why != null ? Mark.RESTING : update ? Mark.UPDATE : Mark.INSTALLED;
         return new Item(r.id(), fits ? next : kept != null ? kept : now, origin(r), r.version(), mark, why, acts, update ? standing.next : e, kept != null);
+    }
+
+    /** 기록은 홈에 남았지만 우분투가 바뀌며 없어졌고, 다시 깔지 아직 묻지 않았다 (규격 5.4). 거절했거나 못 깐 것은 '고장' 이다 */
+    private boolean awaits(Records.Entry r) {
+        if (!r.installed() || r.onPhone() || lost.containsKey(r.id()) || r.folder(port.guestRoot()).isDirectory()) return false;
+        PhoneRecords.Entry kept = new PhoneRecords(port.phone()).read().get(r.id());
+        return kept != null && kept.due() || !Records.settled(port.guestRoot());   // 방금 바뀌어 장부에 아직 옮기지 않은 때도
     }
 
     /** 깔 때 폰에 남긴 묶음을 읽은 것. 없거나 이 폰에 안 맞거나 깔린 것과 함께 쓸 수 없으면 null. 묶음의 해시는 깔 때 견준다 ({@link Offer#kept}) */

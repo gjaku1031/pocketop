@@ -587,6 +587,7 @@ Plasma 6.6 을 컨테이너(X11)에서 띄워 쟀다 (2026-12-13, `tools/rootfs/
   - 엔진의 되돌리기가 딸려 온 패키지를 하나도 치우지 못한다. dbus 가 끌고 온 `systemd-sysv` 에 Protected 표시가 있어, apt 가 `--allow-remove-essential` 없이는 purge 전체를 거절한다. 반쯤 깔린 dbus 가 남아 다음 확장의 apt 까지 실패한다. 성공한 설치를 제거할 때도 패키지가 남았다.
 - 대처: 훅이 게스트의 `/usr/local/lib/deck/sysusers` 를 대신 띄운다 (`tools/hook-build/deck/sysusers.c`). 진짜 `systemd-sysusers` 는 이 서버의 게스트에서는 되지만, SELinux 처럼 폰에서만 막히는 것을 지나므로 쓰지 않는다. 엔진은 그 옵션을 주고, 반쯤 깔린 것이 있으면 계정을 만들고 마저 설정한 뒤에 깐다: 옛 앱이 망가뜨려 둔 우분투도 풀린다.
 - `systemd-tmpfiles`·`start-stop-daemon`·`mandb` 같은 것은 지금도 아무것도 하지 않고 0 으로 끝난다. 패키지 설치가 "없는 파일" 로 실패하면 여기부터 본다.
+- 데스크탑보다 먼저 생긴 계정은 데스크탑 팩의 계정과 같은 번호를 받을 수 있다 (노트20 에서 `messagebus` 와 팩의 `crontab` 이 그룹 997). 팩을 합칠 때(`desktop_pack.py`) 새로 더하는 쪽이 빈 번호를 받는다. 이미 겹쳐 깔린 우분투는 고치지 않는다.
 - 이것은 폰 없이 재현된다: 공식 base 를 풀고 훅과 게스트 파일을 얹어, 앱이 띄우는 방식(ld.so, `LD_PRELOAD`, `DDNATV_ROOT`, root 가 아닌 uid)으로 컨테이너에서 돌린다.
 
 <a id="f-160"></a>

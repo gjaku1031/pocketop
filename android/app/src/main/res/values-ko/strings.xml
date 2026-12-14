@@ -1785,6 +1785,8 @@
     <string name="market_update_waits">새 판은 아직 설치할 수 없어요: %1$s</string>
     <string name="market_broken">이 확장의 프로그램이 거듭 꺼져서 멈췄어요</string>
     <string name="market_lost">우분투가 바뀐 뒤 다시 설치되지 않았어요</string>
+    <string name="market_awaits_desktop">우분투가 바뀌어서 지금은 없어요. 데스크탑을 설치하면 다시 설치할지 물어요</string>
+    <string name="market_awaits_answer">우분투가 바뀌어서 지금은 없어요. 다시 설치할지 물을 때 허용하면 돌아와요</string>
     <string name="market_unmoved">폰에서는 쓸 수 있지만 우분투에는 아직 설치되지 않았어요</string>
     <string name="market_gone">목록에서 내려간 확장이에요. 제거하는 것이 좋아요. 까닭: %1$s</string>
     <string name="market_author">제작자: %1$s</string>

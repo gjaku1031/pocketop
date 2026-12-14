@@ -1785,6 +1785,8 @@
     <string name="market_update_waits">The new version can not be installed yet: %1$s</string>
     <string name="market_broken">A program of this extension kept stopping, so it was turned off</string>
     <string name="market_lost">Not installed again after Ubuntu changed</string>
+    <string name="market_awaits_desktop">Missing since Ubuntu changed. Once the desktop is installed, Pocketop asks to install it again</string>
+    <string name="market_awaits_answer">Missing since Ubuntu changed. It comes back when you allow installing it again</string>
     <string name="market_unmoved">Works on the phone, but it is not installed in Ubuntu yet</string>
     <string name="market_gone">This extension was withdrawn from the list. Removing it is recommended. Reason: %1$s</string>
     <string name="market_author">Author: %1$s</string>

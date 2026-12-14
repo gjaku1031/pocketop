@@ -9,7 +9,7 @@
                  droiddeck-* 패키지는 더하지 않는다 (런타임 패키지에 기대는 묶음 패키지. 그 파일들은 주인 없는 파일로 남는다).
   diversions     더한 패키지와 droiddeck-desktop 이 돌려 둔 것만 더한다 (돌려진 파일이 팩에 그 모양으로 들어 있다).
   triggers-File  (경로, 패키지 이름)이 없는 줄만 더한다 (더한 패키지의 파일 트리거가 살아 있게. 아키텍처 표기만 다른 줄은 같은 것).
-  passwd, group  없는 이름만 더한다 (패키지가 만든 시스템 계정).
+  passwd, group  없는 이름만 더한다 (패키지가 만든 시스템 계정). 번호가 겹치면 더하는 쪽이 빈 번호를 받는다.
 
 팩이 들여온 패키지의 이름은 /var/lib/deck/desktop-packages 에 적는다: deck-desktop-remove 가 이것을 보고 지운다 (#17).
 
@@ -109,11 +109,33 @@ def merge_triggers(cur, pack):
     return out, extra
 
 
-def merge_accounts(cur, pack):
-    """passwd·group: 이름(첫 칸)이 없는 줄만 더한다"""
-    have = {l.split(":", 1)[0] for l in cur}
-    extra = [l for l in pack if l.split(":", 1)[0] not in have]
-    return cur + extra, extra
+def merge_accounts(passwd, group, pack_passwd, pack_group):
+    """(passwd 에 더할 줄, group 에 더할 줄). 이름(첫 칸)이 없는 줄만 더하고, 있던 줄은 그대로 둔다.
+    팩의 번호를 여기서 이미 쓰면 빈 번호로 바꾼다 (#167): 데스크탑보다 먼저 깐 패키지의 계정이 팩의 것과 같은 번호를 받았을 수 있다.
+    앱이 푼 파일은 모두 앱의 것이라 번호가 바뀌어도 고칠 파일이 없다"""
+    def cells(lines):
+        return [c for c in (l.split(":") for l in lines) if len(c) > 2]
+
+    used = {c[2] for c in cells(passwd) + cells(group)}
+    free = (str(n) for n in range(999, 99, -1) if str(n) not in used | {c[2] for c in cells(pack_passwd) + cells(pack_group)})
+
+    def added(cur, pack):
+        names, taken = {c[0] for c in cells(cur)}, {c[2] for c in cells(cur)}
+        new = [c for c in cells(pack) if c[0] not in names]
+        for c in new:
+            if c[2] in taken and c[2] != "0":
+                c[2] = moved.setdefault(c[2], next(free, c[2]))   # 사용자와 그의 그룹이 같은 번호였으면 그대로 짝이 맞는다
+        return new
+
+    moved = {}
+    groups = added(group, pack_group)
+    old_gid = {c[2]: c[0] for c in cells(pack_group)}
+    gid = {c[0]: c[2] for c in cells(group) + groups}
+    users = added(passwd, pack_passwd)
+    for c in users:
+        if len(c) > 3:
+            c[3] = gid.get(old_gid.get(c[3]), c[3])   # 주 그룹은 이름으로 잇는다
+    return [":".join(c) for c in users], [":".join(c) for c in groups]
 
 
 def read_lines(path):
@@ -168,11 +190,12 @@ def merge(root):
         write_atomic(div_path, "".join("%s\n%s\n%s\n" % d for d in all_div))
     print(t("   diversion %d개 더함", "   %d diversions added") % len(extra))
 
-    for name, target, how in (("triggers-File", os.path.join(dpkg, "triggers/File"), merge_triggers),
-                              ("passwd", os.path.join(root, "etc/passwd"), merge_accounts),
-                              ("group", os.path.join(root, "etc/group"), merge_accounts)):
-        cur_lines = read_lines(target)
-        lines, extra = how(cur_lines, read_lines(os.path.join(aside, name)))
+    triggers, passwd, group = os.path.join(dpkg, "triggers/File"), os.path.join(root, "etc/passwd"), os.path.join(root, "etc/group")
+    users, groups = merge_accounts(read_lines(passwd), read_lines(group), read_lines(os.path.join(aside, "passwd")), read_lines(os.path.join(aside, "group")))
+    for name, target, cur_lines, (lines, extra) in (
+            ("triggers-File", triggers, read_lines(triggers), merge_triggers(read_lines(triggers), read_lines(os.path.join(aside, "triggers-File")))),
+            ("passwd", passwd, read_lines(passwd), (read_lines(passwd) + users, users)),
+            ("group", group, read_lines(group), (read_lines(group) + groups, groups))):
         if lines != cur_lines:
             write_atomic(target, "".join(l + "\n" for l in lines))
         print(t("   %s %d줄 더함", "   %s: %d lines added") % (name, len(extra)))

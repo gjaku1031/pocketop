@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -137,6 +138,31 @@ class MarketTest {
         assertFalse(m.find(Tab.INSTALLED, "alice.note").official);
         assertNotNull(m.detail(m.find(Tab.INSTALLED, "alice.note")).warning(), "확인 안 됨 은 그대로 말한다");
         assertEquals(List.of(), m.updates());
+    }
+
+    @Test void 우분투와_함께_없어져_물음을_기다리는_것은_설치됨이_아니다() throws Exception {
+        official(ext("office", "1.1.0")).official(ext("ssh", "1.0.0"));
+        port.installed(Examples.set(ext("office", "1.0.0"), "/needs/ubuntu", "desktop"), "official");
+        port.installed(ext("ssh", "1.0.0"), "official");
+        port.freshUbuntu(true);
+        port.phone.ubuntu = Fit.Ubuntu.BASE;
+        Market m = market();
+        check(m.find(Tab.OFFICIAL, "office"), Mark.RESTING, "우분투가 바뀌어서 지금은 없어요. 데스크탑을 설치하면 다시 설치할지 물어요", Act.REMOVE);
+        check(m.find(Tab.INSTALLED, "ssh"), Mark.RESTING, "우분투가 바뀌어서 지금은 없어요. 다시 설치할지 물을 때 허용하면 돌아와요", Act.REMOVE);
+        assertEquals(List.of(), m.updates());
+
+        // 장부에 옮긴 뒤(엔진이 새 우분투를 정리했다)에도 같다
+        new PhoneRecords(port.phone()).follow(Records.read(port.guestHome()), true, r -> false, r -> true);
+        Path settled = port.guestRoot().toPath().resolve("var/lib/deck/ext-engine");
+        Files.createDirectories(settled.getParent());
+        Files.createFile(settled);
+        assertEquals(Mark.RESTING, market().find(Tab.INSTALLED, "office").mark);
+
+        // 데스크탑을 깔면 까닭이 바뀌고, 다시 깔리면 설치됨이다
+        port.phone.ubuntu = Fit.Ubuntu.DESKTOP;
+        assertEquals("우분투가 바뀌어서 지금은 없어요. 다시 설치할지 물을 때 허용하면 돌아와요", market().find(Tab.INSTALLED, "office").why);
+        port.installed(ext("ssh", "1.0.0"), "official");
+        check(market().find(Tab.INSTALLED, "ssh"), Mark.INSTALLED, null, Act.REMOVE);
     }
 
     @Test void 홈에_기록이_남은_것도_다시_깔지_못했으면_고장이다() throws Exception {

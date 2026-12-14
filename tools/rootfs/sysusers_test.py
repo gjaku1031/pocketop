@@ -7,6 +7,10 @@ import tempfile
 import unittest
 
 PROGRAM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../guest/rootfs/usr/local/lib/deck/sysusers")
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(PROGRAM))
+from desktop_pack import merge_accounts  # noqa: E402
+
 PASSWD = "ubuntu:x:0:0:ubuntu:/home/ubuntu:/bin/bash\nubuntu:x:10234:10234:ubuntu:/home/ubuntu:/bin/bash\nroot:x:0:0:root:/root:/bin/bash\n"
 GROUP = "ubuntu:x:0:\nubuntu:x:10234:\nroot:x:0:\nadm:x:4:\n"
 
@@ -39,6 +43,21 @@ class SysusersTest(unittest.TestCase):
         r = subprocess.run([sys.executable, PROGRAM, "--root=" + self.root, *args], input=stdin, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         self.assertEqual(code, r.returncode, r.stdout)
         return r.stdout
+
+    def test_먼저_생긴_계정과_데스크탑_팩의_번호가_겹치지_않는다(self):
+        self.put("usr/lib/sysusers.d/a.conf", 'u messagebus - "System Message Bus" /nonexistent\n')
+        self.run_it("a.conf")
+        users, groups = self.added()
+        pack_passwd = [*PASSWD.splitlines(), "messagebus:x:990:990::/nonexistent:/usr/sbin/nologin", "polkitd:x:999:999::/:/usr/sbin/nologin", "games:x:5:60::/:/usr/sbin/nologin"]
+        pack_group = [*GROUP.splitlines(), "messagebus:x:990:", "polkitd:x:999:", "crontab:x:998:", "games:x:60:"]
+        more_users, more_groups = merge_accounts(PASSWD.splitlines() + users, GROUP.splitlines() + groups, pack_passwd, pack_group)
+        self.assertEqual(["polkitd:x:997:997::/:/usr/sbin/nologin", "games:x:5:60::/:/usr/sbin/nologin"], more_users)
+        self.assertEqual(["polkitd:x:997:", "crontab:x:998:", "games:x:60:"], more_groups)
+        # 그룹만 겹치는 것 (노트20: messagebus 와 crontab). 사용자의 번호는 그대로고 주 그룹은 이름을 따라간다
+        self.assertEqual((["cron:x:101:998::/:/bin/sh"], ["crontab:x:998:"]),
+                         merge_accounts([], ["messagebus:x:999:"], ["cron:x:101:999::/:/bin/sh"], ["crontab:x:999:"]))
+        # 다시 합쳐도 더할 것이 없다
+        self.assertEqual(([], []), merge_accounts(PASSWD.splitlines() + users + more_users, GROUP.splitlines() + groups + more_groups, pack_passwd, pack_group))
 
     def test_dbus(self):
         self.put("usr/lib/sysusers.d/dbus.conf", '# 주석\n\nu messagebus - "System Message Bus" /nonexistent\n')
