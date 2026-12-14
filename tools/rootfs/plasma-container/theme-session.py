@@ -226,6 +226,8 @@ shot("first")
 engine(True, "theme-off")
 restart()
 eq("해제하고 켜면 KDE 가 기본값 층을 채운다", "org.kde.breezedark.desktop", state().get("kdedefaults/package"))
+eq("해제하고 켜면 창틀은 고른 적 없는 KDE 의 것", ([], "org.kde.breeze"), (own_frame(), frame().split(" ")[0]))
+write_frame()   # 앞에서 남긴 것이 있으면 아래의 "입히기 전" 이 되어 흠을 가린다
 for scheme, spoken in (("BreezeDark", "영어"), ("BreezeLight", "한국어")):   # KDE 가 스스로 쓰는 파일에는 번역된 글이 든다
     choose(scheme)
     with open(CONFIG + "/gtkrc") as f:
