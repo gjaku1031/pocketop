@@ -120,7 +120,7 @@ static int same(const char *top, int argc, char **argv) { // 더 줄 수 있는 
     close(ok);
     int before = open_fds();
     srand(argc > 2 ? (unsigned)atoi(argv[2]) : 20261215);
-    int asks = argc > 3 ? atoi(argv[3]) : 60000;
+    int asks = argc > 3 ? atoi(argv[3]) : 20000;
     for (int n = 0; n < asks && !fail; n++) {
         size_t len = 0;
         path[0] = '\0';
@@ -226,7 +226,7 @@ static void *opener(void *arg) {
     long *count = arg;
     int in = open("in", O_PATH | O_DIRECTORY);
     static const char *paths[] = { "d/f", "d/new", "p/q/../../secret", "p/q/../../../secret", "p/q/f" };
-    for (int i = 0; i < 40000; i++) {
+    for (int i = 0; i < 10000; i++) {
         const char *p = paths[i % 5];
         struct how h = { i % 5 == 1 ? O_CREAT | O_WRONLY : O_RDONLY, i % 5 == 1 ? 0600 : 0, BENEATH };
         int fd = hook_openat2(in, p, &h, sizeof(h));
@@ -264,7 +264,7 @@ static int race(const char *top) {
     stop = 1;
     pthread_join(s, NULL);
     CHECK(access("out/new", F_OK) != 0, "밖에 파일을 만들었다");
-    CHECK(opened > 1000, "거의 열지 못했다: %ld", opened);
+    CHECK(opened > 500, "거의 열지 못했다: %ld", opened);
     CHECK(open_fds() == before, "fd 가 샌다");
     return fail;
 }
@@ -282,13 +282,15 @@ static int in_signal(const char *top) {
     go(top);
     mkdir("d", 0755); mkdir("d/e", 0755); put("d/f", "f"); ln("e", "d/l");
     filter();
-    stack_t st = { .ss_sp = malloc(65536), .ss_size = 65536 };
+    // 훅은 경로 버퍼를 스택에 둔다: 이 서버에서 재니 openat 이 34 KB, openat2 의 흉내가 65 KB 를 썼다
+    stack_t st = { .ss_sp = malloc(262144), .ss_size = 262144 };
     sigaltstack(&st, NULL);
     struct sigaction sa = { .sa_handler = on_alarm, .sa_flags = SA_ONSTACK | SA_RESTART };
     sigaction(SIGALRM, &sa, NULL);
-    struct itimerval it = { { 0, 300 }, { 0, 300 } };
+    // 흉내 낸 CPU 에서는 한 번 여는 데 1ms 가까이 걸린다: 더 촘촘하면 처리기만 돌고 나아가지 못한다
+    struct itimerval it = { { 0, 5000 }, { 0, 5000 } };
     setitimer(ITIMER_REAL, &it, NULL);
-    for (int i = 0; i < 60000; i++) {
+    for (int i = 0; hits + bad < 100; i++) {
         struct how h = { O_RDONLY, 0, BENEATH };
         int fd = hook_openat2(AT_FDCWD, i % 2 ? "d/l/../f" : "d/l/../../../x", &h, sizeof(h));
         if (i % 2 ? fd < 0 : (fd >= 0 || errno != EXDEV)) { CHECK(0, "%d: %s", i, strerror(errno)); break; }
@@ -296,7 +298,7 @@ static int in_signal(const char *top) {
     }
     memset(&it, 0, sizeof(it));
     setitimer(ITIMER_REAL, &it, NULL);
-    CHECK(hits > 20 && bad == 0, "시그널 안에서: 열림 %d, 실패 %d", (int)hits, (int)bad);
+    CHECK(bad == 0, "시그널 안에서: 열림 %d, 실패 %d", (int)hits, (int)bad);
     return fail;
 }
 

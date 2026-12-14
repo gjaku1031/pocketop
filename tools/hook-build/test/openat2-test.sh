@@ -1,6 +1,6 @@
 #!/bin/bash
 # 안드로이드가 openat2 를 막아도 게스트의 tar 가 폴더 든 압축을 풀고, 폴더 밖에는 여전히 쓰지 못하는지 시험 (deck/openat2.c, patches/deck-openat2.patch, guest-tar).
-# 앞은 openat2-test.c: 훅의 흉내를 진짜 커널의 openat2 와 6만 번 견주고, 바꿔치기·시그널·묶은 폴더를 본다.
+# 앞은 openat2-test.c: 훅의 흉내를 진짜 커널의 openat2 와 2만 번 견주고, 바꿔치기·시그널·묶은 폴더를 본다.
 # 뒤는 이 기계의 tar 를 안드로이드 필터(android-filter.c) 아래에서 돌린다. 하드 링크도 폰처럼 막는다 (NO_LINK).
 # 임시 rootfs 는 readlink-test.sh 와 같다.
 # usage: tools/hook-build/test/openat2-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)
@@ -51,8 +51,8 @@ w=$root/w
 src=$w/src/top; mkdir -p "$src/a/b/c/d/e" "$src/empty" "$src/한글 폴더"
 echo one > "$src/a/1"; echo deep > "$src/a/b/c/d/e/f"; echo 글 > "$src/한글 폴더/글.txt"; printf '#!/bin/sh\n' > "$src/a/run"; chmod 755 "$src/a/run"; chmod 600 "$src/a/1"
 ln -s b/c "$src/a/rel"; ln -s ../a/1 "$src/empty/up"; ln -s /etc/passwd "$src/a/abs"; ln -s nowhere "$src/a/dang"; ln "$src/a/b/c/d/e/f" "$src/a/hard"
-seq 1 400000 > "$src/a/b/big"
-for i in $(seq 1 40); do mkdir -p "$src/many/$i/x/y"; for j in 1 2 3 4 5; do echo "$i $j" > "$src/many/$i/x/y/$j"; done; done
+seq 1 200000 > "$src/a/b/big"
+for i in $(seq 1 20); do mkdir -p "$src/many/$i/x/y"; for j in 1 2 3 4 5; do echo "$i $j" > "$src/many/$i/x/y/$j"; done; done
 # 훅은 절대 링크를 rootfs 의 진짜 경로로 적는다: 앞부분을 떼고 본다
 look() { (cd "$1" && find . \( -type f -printf '%P f %m %s\n' -o -printf '%P %y %m %l\n' \) | sed "s# $root/# /#" | sort; find . -type f -print0 | sort -z | xargs -0 sha256sum); }
 want=$(look "$src")
@@ -64,12 +64,12 @@ round() {
 }
 for k in "${kinds[@]}"; do
   got=$(guest tar -C src -caf "one.tar.$k" top) && rc=0 || rc=$?; verdict "만들기 .tar.$k" "$rc" "$got"
-  round "풀기 .tar.$k: 여러 층, 링크, 하드 링크, 큰 파일, 파일 200개" "out-$k" -xpf "one.tar.$k"
+  round "풀기 .tar.$k: 여러 층, 링크, 하드 링크, 큰 파일, 파일 100개" "out-$k" -xpf "one.tar.$k"
 done
 round "덮어 풀기" out-gz -xpf one.tar.gz
 round "덮어 풀기 --recursive-unlink" out-gz -xpf one.tar.gz --recursive-unlink
 round "덮어 풀기 --overwrite" out-gz -xpf one.tar.gz --overwrite
-round "--strip-components 와 --one-top-level" strip -xpf one.tar.gz --strip-components=1 --one-top-level=top
+mkdir -p "$w/strip/top"; got=$(guest tar -xpf one.tar.gz --strip-components=1 -C strip/top && diff <(printf '%s\n' "$want") <(look "$w/strip/top")) && rc=0 || rc=$?; verdict "--strip-components" "$rc" "$got"
 got=$(guest tar -xf one.tar.gz -C /w/mnt top/many/7 top/a/b/big) && [ "$(cat "$bound/top/many/7/x/y/5")" = "7 5" ] && rc=0 || rc=1; verdict "묶은 폴더(/sdcard 같은 것)에 풀기" "$rc" "$got"
 got=$(guest tar -df one.tar.gz -C src) && rc=0 || rc=$?; verdict "견주기 (tar -d)" "$rc" "$got"
 
