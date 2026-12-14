@@ -15,16 +15,19 @@ ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
 cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
 cp "$hook" "$root/usr/lib/libddnatv-hook.so"
 # 진짜 Qt 처럼 이름에 판을 붙인다: 훅의 이름에는 판이 없다
-for v in 5 6; do
-  gui=libQt${v}Gui.so.$v wl=libQt${v}WaylandClient.so.$v
-  printf 'Qt_%s { global: *; };\n' $v > "$t/qt.map"
-  gcc -O2 -shared -fPIC -Wl,-soname,$gui -Wl,--version-script="$t/qt.map" -o "$lib/$gui" "$here/qt-focus-gui.c"
-  gcc -O2 -fno-optimize-sibling-calls -shared -fPIC -Wl,-soname,$wl -o "$lib/$wl" "$here/qt-focus-wayland.c" "$lib/$gui"
-done
+# qt <판> <Gui 의 파일 이름> <WaylandClient 의 파일 이름>
+qt() {
+  printf 'Qt_%s { global: *; };\n' "$1" > "$t/qt.map"
+  gcc -O2 -shared -fPIC -Wl,-soname,"$2" -Wl,--version-script="$t/qt.map" -o "$lib/$2" "$here/qt-focus-gui.c"
+  gcc -O2 -fno-optimize-sibling-calls -shared -fPIC -Wl,-soname,"$3" -o "$lib/$3" "$here/qt-focus-wayland.c" "$lib/$2"
+}
+qt 6 libQt6Gui.so.6 libQt6WaylandClient.so.6
+qt 5 libQt5Gui.so.5 libQt5WaylandClient.so.5
+qt 6 libQt6Gui-1a2b3c.so.6 libQt6WaylandClient-1a2b3c.so.6   # 제 Qt 를 이름 바꿔 품은 꾸러미 (파이썬의 wheel)
 gcc -O2 -o "$root/usr/bin/qt-focus-test" "$here/qt-focus-test.c"
 
 fail=0
-# check <이름> <기대> <훅 yes|no> <global|local> <Qt 의 판>
+# check <이름> <기대> <훅 yes|no> <global|local> <흉내 WaylandClient>
 check() {
   local preload=() out rc=0
   [ "$3" = no ] || preload=(LD_PRELOAD="$root/usr/lib/libddnatv-hook.so")
@@ -33,9 +36,11 @@ check() {
     "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 qt-focus-test "$root/usr/bin/qt-focus-test" "$4" "$5" 2>&1) || rc=$?
   if [ "$rc" = 0 ] && [ "$out" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: 종료 $rc, 바라는 것 '$2'"; printf '%s\n' "$out" | sed 's/^/     | /'; fail=1; fi
 }
-check "훅이 없으면 바로 다시 뜬 창이 포커스를 잃는다 (고치려는 것)" "없음 그대로 맞음 0" no local 6
-check "훅이 있으면 포커스가 돌아오고 다른 자리의 답은 그대로다" "있음 그대로 맞음 0" yes local 6
-check "Qt 가 모두에게 보이게 올라와도 같다" "있음 그대로 맞음 0" yes global 6
-check "Qt 5 프로그램도 제 Qt 의 답을 받는다" "있음 그대로 맞음 0" yes local 5
+bad="없음 다른창 그대로 맞음 0" good="있음 제창 그대로 맞음 0" qt6=libQt6WaylandClient.so.6
+check "훅이 없으면 바로 다시 뜬 창이 포커스를 잃거나 다른 창에 뺏긴다 (고치려는 것)" "$bad" no local $qt6
+check "훅이 있으면 포커스가 돌아오고 다른 자리의 답은 그대로다" "$good" yes local $qt6
+check "Qt 가 모두에게 보이게 올라와도 같다" "$good" yes global $qt6
+check "Qt 5 프로그램도 제 Qt 의 답을 받는다" "$good" yes local libQt5WaylandClient.so.5
+check "Qt 의 파일 이름이 달라도 포커스가 온다" "$good" yes local libQt6WaylandClient-1a2b3c.so.6
 if [ "$fail" != 0 ]; then echo "qt-focus-test: 실패" >&2; exit 1; fi
 echo "qt-focus-test: 모두 통과"

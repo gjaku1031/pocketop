@@ -157,6 +157,7 @@ def make_docs():
     for src, to in (("보고서.txt", "docx"), ("매출.csv", "xlsx"), ("소개.fodp", "pptx")):
         args = ["--infilter=CSV:44,34,76,1"] if src.endswith(".csv") else ["--infilter=Text (encoded):UTF8,LF,,,"] if src.endswith(".txt") else []
         sh("soffice", "-env:UserInstallation=file:///tmp/maker", "--headless", *args, "--convert-to", to, "--outdir", DOCS, "/tmp/src/" + src)
+    shutil.copy(DOCS + "/매출.xlsx", "/tmp/src/빈표.xlsx")
 
 
 def first_run(name, file, program, write):
@@ -199,6 +200,32 @@ def calc():
     for w in WORDS:   # 안내창이 떴던 실행에서는 Return 뒤부터 한글이 빠졌다
         hangul(w)
         key("Return")
+
+
+def second_file():
+    """문서가 하나 열린 채 다른 것을 열면 포커스가 먼저 연 창을 거쳐 온다 (F-159)"""
+    one, two = DOCS + "/첫째.xlsx", DOCS + "/둘째.xlsx"
+    for path in (one, two):
+        shutil.copy("/tmp/src/빈표.xlsx", path)
+    env = dict(os.environ, LD_PRELOAD=FIX)
+    for path in (one, two):
+        subprocess.Popen(["kde-open", path], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        opened(path)
+    before = os.stat(two).st_mtime_ns
+    calc()
+    shot("둘째-파일에-친-뒤")
+    key("ctrl+s")
+    until(30, lambda: os.stat(two).st_mtime_ns != before)
+    time.sleep(2)
+    sh("pkill", "-9", "soffice.bin")
+    time.sleep(2)
+    words = [[c for row in text_of(path, "csv").split("\n") for c in row.split(",") if c in WORDS] for path in (two, one)]
+    for path in (one, two):
+        os.remove(path)
+        lock = "%s/.~lock.%s#" % os.path.split(path)
+        if os.path.exists(lock):
+            os.remove(lock)
+    return words
 
 
 def impress():
@@ -244,6 +271,7 @@ def main():
     eq("Writer: 다시 열면 친 것이 남아 있다", ["첫 줄"] + WORDS, [x for x in text_of(DOCS + "/보고서.docx", "txt:Text (encoded):UTF8").split("\n") if x])
     first_run("Calc", "매출.xlsx", "calc", calc)
     eq("Calc: 다시 열면 친 것이 남아 있다", WORDS, [c for row in text_of(DOCS + "/매출.xlsx", "csv").split("\n") for c in row.split(",") if c in WORDS])
+    eq("Calc: 문서가 열린 채 연 둘째 파일에만 친 것이 들어간다", [WORDS, []], second_file())
     first_run("Impress", "소개.pptx", "impress", impress)
     paras = re.findall(r"<text:p[^>]*>(.*?)</text:p>", text_of(DOCS + "/소개.pptx", "fodp"))
     said = [re.sub("<[^>]*>", "", p) for p in paras]
