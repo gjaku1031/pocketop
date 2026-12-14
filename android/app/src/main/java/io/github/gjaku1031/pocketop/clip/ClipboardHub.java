@@ -73,7 +73,7 @@ public final class ClipboardHub {
             @Override public void log(String line) { Log.i(TAG, line); }
         });
         // 스트림이 붙으면 PC 가 무엇을 갖는지 모른다: 지금 폰 글을 읽어 한 번 보낸다 (못 읽으면 마지막으로 본 글)
-        this.streamStarted = () -> { Read r = read(); relay.sideUp(ClipRelay.Side.PC, r == null ? null : r.text()); };
+        this.streamStarted = () -> { Read r = read(); relay.sideUp(ClipRelay.Side.PC, r == null ? null : r.text(), r != null && r.secret()); };
         this.fromPc = new MoonlightStream.PcClipboard() {
             @Override public void got(String text) { relay.fromPc(text); }
             @Override public void skipped(String why) { Log.i(TAG, why); }
@@ -179,7 +179,7 @@ public final class ClipboardHub {
         return r != null && relay.phoneChanged(r.text(), r.secret());
     }
 
-    /** 읽은 글과, 복사한 앱이 비밀로 표시했는지 */
+    /** 읽은 글과, 복사한 앱이 비밀로 표시했는지. 표시를 볼 설명이 없으면 비밀로 친다: 클립보드 기록에 담지 않는 쪽이다 */
     private record Read(String text, boolean secret) {
         @Override @NotShown("로그") public String toString() { return "Read[" + text.length() + "자]"; }
     }
@@ -193,7 +193,7 @@ public final class ClipboardHub {
             if (d != null && !d.hasMimeType("text/*")) return null;   // 텍스트만 (#87)
             CharSequence t = c.getItemAt(0).coerceToText(ctx);
             PersistableBundle extras = d == null ? null : d.getExtras();
-            return t == null ? null : new Read(t.toString(), extras != null && extras.getBoolean(ClipDoor.SENSITIVE));
+            return t == null ? null : new Read(t.toString(), d == null || extras != null && extras.getBoolean(ClipDoor.SENSITIVE));
         } catch (RuntimeException e) {
             Log.w(TAG, "폰 클립보드 읽기 실패: " + e.getClass().getSimpleName());
             return null;

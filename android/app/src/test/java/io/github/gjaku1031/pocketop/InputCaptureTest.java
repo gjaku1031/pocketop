@@ -535,6 +535,19 @@ class InputCaptureTest {
         }
     }
 
+    @Test void 상주가_쥔_채_폰을_떠났다가_상주가_놓으면_검색창을_닫는다() {
+        for (Runnable away : List.<Runnable>of(capture::paused, () -> capture.focus(false))) {
+            for (boolean sees : new boolean[] {true, false}) {   // 폰이 잠겼다, 상주가 죽었다
+                relayHolds();
+                capture.searchBox(true);
+                away.run();
+                assertTrue(capture.searchBox(), "쥐고 있는 동안은 키가 온다");
+                capture.shellState(sees, false, io.github.gjaku1031.pocketop.shellinput.InputClient.Chord.NONE);
+                assertFalse(capture.searchBox());
+            }
+        }
+    }
+
     @Test void 검색창_위에_모달이_떴다_닫히면_다시_검색창이다() {
         capture.searchBox(true);
         capture.monitorModal(true);

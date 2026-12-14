@@ -306,6 +306,9 @@ final class InputCapture {
      * 아니라 그 값으로 놓는 것이라 두 번 와도 같다. 그 밖의 바뀜(연결이 끊김, 화면이 잠겨 놓음)에는 잡기가 그대로다
      */
     void shellState(boolean seesKeyboard, boolean holdsKeyboard, InputClient.Chord chord) {
+        // 폰이 잠기거나 상주가 죽어 키보드를 놓았다. 쥐고 있어서 {@link #paused}·{@link #focus} 가 열어 둔 검색창에 이제 키가 오지 않을 수 있다:
+        // 클립보드 기록을 펼친 채 폰을 잠그면 잠긴 동안 모니터에 남는다
+        if (relayHolds && !holdsKeyboard) dropSearch();
         relaySees = seesKeyboard;
         relayHolds = holdsKeyboard;
         if (chord == InputClient.Chord.NONE) return;

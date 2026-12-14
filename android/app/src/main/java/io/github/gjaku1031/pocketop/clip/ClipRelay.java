@@ -168,11 +168,12 @@ public final class ClipRelay {
     /**
      * 그 쪽이 새로 붙었다 (스트림 시작): 무엇을 갖는지 모르게 됐으니 폰 글을 한 번 보낸다.
      * current 는 방금 읽은 폰 글 (못 읽었으면 null: 마지막으로 본 글을 보낸다, 그것도 모르면 아무 일도 없다)
+     * @param secret current 를 복사한 앱이 비밀로 표시했다. 그사이 건너뛴 바뀜이면 여기서 처음 보는 글이라 표시도 여기서 지켜야 한다
      */
-    public void sideUp(Side s, String current) {
+    public void sideUp(Side s, String current, boolean secret) {
         known.remove(s);
         epoch.merge(s, 1, Integer::sum);
-        if (current != null && !current.isEmpty()) phoneChanged(current);
+        if (current != null && !current.isEmpty()) phoneChanged(current, secret);
         else if (phone != null) offer(s, phone);
     }
 

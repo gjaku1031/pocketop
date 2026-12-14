@@ -49,6 +49,10 @@ class CalcTest {
         org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(Duration.ofSeconds(2), () -> {
             assertNull(Calc.of("9^9^9"));
             assertNull(Calc.of("9^999*9^999"));
+            assertNull(Calc.of("((10^1000)^1000)^1000*((10^1000)^1000)^1000*((10^1000)^1000)^147*(10^1000)^483*10^647"), "지수가 int 끝에서 넘치는 식");
+            assertNull(Calc.of("((10^-1000)^1000)^1000*((10^-1000)^1000)^1000*((10^-1000)^1000)^1000"));
+            is("10", "10^1000/10^999");
+            is("0", "0^1000*10^1000");
             assertNull(Calc.of("(".repeat(199) + "1"));
             assertNull(Calc.of("-".repeat(150) + "1+1"));
         });

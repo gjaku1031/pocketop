@@ -57,7 +57,7 @@ class ClipRelayTest {
         relay.phoneChanged("안녕 hello");
         assertEquals(List.of("DESKTOP 안녕 hello"), out.sent);
         out.streaming = true;
-        relay.sideUp(ClipRelay.Side.PC, null);   // 스트림 시작, 못 읽음: 마지막으로 본 것을 한 번
+        relay.sideUp(ClipRelay.Side.PC, null, false);   // 스트림 시작, 못 읽음: 마지막으로 본 것을 한 번
         assertEquals(List.of("DESKTOP 안녕 hello", "PC 안녕 hello"), out.sent);
     }
 
@@ -82,21 +82,28 @@ class ClipRelayTest {
         relay.phoneChanged("x");
         relay.phoneChanged("y");
         out.streaming = true;
-        relay.sideUp(ClipRelay.Side.PC, "y");
+        relay.sideUp(ClipRelay.Side.PC, "y", false);
         assertEquals(List.of("DESKTOP x", "DESKTOP y", "PC y"), out.sent);
     }
 
     @Test void 스트림_시작때_읽은_글이_새것이면_그것만_간다() {
         relay.phoneChanged("옛 글");
         out.streaming = true;
-        relay.sideUp(ClipRelay.Side.PC, "새 글");   // Deck 이 뒤에 있는 동안 바뀌었다
+        relay.sideUp(ClipRelay.Side.PC, "새 글", false);   // Deck 이 뒤에 있는 동안 바뀌었다
         assertEquals(List.of("DESKTOP 옛 글", "DESKTOP 새 글", "PC 새 글"), out.sent);
+    }
+
+    @Test void 스트림_시작때_읽은_글의_비밀_표시를_지킨다() {
+        relay.phoneChanged("옛 글");
+        relay.sideUp(ClipRelay.Side.PC, "암호", true);
+        relay.sideUp(ClipRelay.Side.PC, "새 글", false);
+        assertEquals(List.of("암호 (비밀)", "새 글"), out.copied);
     }
 
     @Test void 다시_붙으면_같은_글이라도_한번_보낸다() {
         out.streaming = true;
         relay.phoneChanged("z");
-        relay.sideUp(ClipRelay.Side.PC, "z");   // 새 스트림: PC 가 무엇을 갖는지 모른다
+        relay.sideUp(ClipRelay.Side.PC, "z", false);   // 새 스트림: PC 가 무엇을 갖는지 모른다
         assertEquals(List.of("DESKTOP z", "PC z", "PC z"), out.sent);
     }
 
@@ -200,7 +207,7 @@ class ClipRelayTest {
         out.pcLater = true;
         relay.phoneChanged("글");
         Runnable old = out.pcPending.remove(0);
-        relay.sideUp(ClipRelay.Side.PC, null);    // 스트림이 다시 붙었다: 폰 글을 다시 보낸다
+        relay.sideUp(ClipRelay.Side.PC, null, false);    // 스트림이 다시 붙었다: 폰 글을 다시 보낸다
         old.run();                                // 앞 스트림으로 보낸 것의 늦은 알림
         out.sent.clear();
         relay.phoneChanged("글");

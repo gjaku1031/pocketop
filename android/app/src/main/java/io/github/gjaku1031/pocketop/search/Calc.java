@@ -14,6 +14,8 @@ public final class Calc {
     private static final int SHOWN = 15;
     /** 이보다 크면 답하지 않는다: 9^9^9 하나로 화면이 멈추지 않게 */
     private static final int MAX_LENGTH = 200, MAX_POWER = 1000, MAX_DIGITS = 60, MAX_DEPTH = 50;
+    /** 셈하는 동안의 자릿수. 거듭제곱을 겹치면 지수가 int 끝까지 가고, 거기서 넘친 값을 글로 펴면 메모리가 모자라 앱이 죽는다 */
+    private static final int MAX_EXPONENT = 10_000;
 
     private static final class Wrong extends RuntimeException {
         Wrong() { super(null, null, false, false); }
@@ -70,7 +72,7 @@ public final class Calc {
             if (op == 0) return v;
             BigDecimal r = signed();
             percent = false;
-            v = op == '*' ? v.multiply(r, MC) : v.divide(r, MC);
+            v = fit(op == '*' ? v.multiply(r, MC) : v.divide(r, MC));
         }
     }
 
@@ -96,10 +98,16 @@ public final class Calc {
         if (r.abs().compareTo(BigDecimal.valueOf(MAX_POWER)) > 0) throw new Wrong();
         if (r.stripTrailingZeros().scale() <= 0) {
             int n = r.intValueExact();
-            return n >= 0 ? v.pow(n, MC) : BigDecimal.ONE.divide(v.pow(-n, MC), MC);
+            return fit(n >= 0 ? v.pow(n, MC) : BigDecimal.ONE.divide(v.pow(-n, MC), MC));
         }
         // 정수가 아닌 거듭제곱은 double 로. 이때 믿을 수 있는 자리까지만 남긴다
         return new BigDecimal(Math.pow(v.doubleValue(), r.doubleValue())).round(new MathContext(14));
+    }
+
+    private static BigDecimal fit(BigDecimal v) {
+        if (v.signum() == 0) return BigDecimal.ZERO;
+        if (Math.abs((long) v.precision() - v.scale()) > MAX_EXPONENT) throw new Wrong();
+        return v;
     }
 
     private BigDecimal value() {
