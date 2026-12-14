@@ -74,7 +74,7 @@ Raise `version` before you install a changed copy from a file. The [debugging gu
 | Example | What it shows |
 |---|---|
 | [`water`](examples/water) | A tile changes a value and a widget shows it as a bar. JSON widget output, the state folder |
-| [`hello`](examples/hello) | An apt package, declared files, an install script, a startup command, a tile that opens the phone terminal |
+| [`hello`](examples/hello) | An apt package, declared files, an install script, a startup command, a tile that opens the phone terminal, a widget whose icon spins on the desktop panel |
 | [`notes`](examples/notes) | The four tile actions (in the background, in the phone terminal, on the monitor, a feature of the app) and settings. Reading a setting, `apply` |
 | [`ssh`](examples/ssh) | Asking the person: a secret typed on the phone, the share sheet, data that must be kept |
 | [`sky`](examples/sky) | Pictures only: pick the phone screen’s background. No scripts, works without Ubuntu |

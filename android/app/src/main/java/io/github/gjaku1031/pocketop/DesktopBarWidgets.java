@@ -147,17 +147,20 @@ final class DesktopBarWidgets {
             DesktopBarWidget.Where p = DesktopBarWidget.where();
             boolean t = p.desk() && DesktopTerminal.running();
             h.post(() -> {
-                boolean appeared = p.desk() != placed.desk();
+                boolean moved = !p.equals(placed);
                 placed = p;
                 terminal = t;
                 sync();
-                if (appeared) changed();
+                if (moved) changed();
             });
         });
         h.postDelayed(look, PLACED_MS);
     }
 
     private boolean front() { return host != null && session.monitorApp() == MonitorApp.DESKTOP; }
+
+    /** 우리 막대 위젯이 보인다: 모니터에 데스크탑이 떠서 앞에 있고 막대에 놓여 있다 */
+    boolean barUp() { return front() && placed.bar() && host.desktopUp(); }
 
     /** 모니터 앱이 바뀌었다 */
     void frontChanged() { look(); }

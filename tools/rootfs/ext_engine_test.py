@@ -737,6 +737,17 @@ class EngineTest(EngineBase):
         self.assertEqual("—", sh([hello, "since"]).strip())
         sh([hello, "started"])
         self.assertRegex(sh([hello, "since"]).strip(), r"^\d\d:\d\d$")
+        with open("/usr/local/bin/figlet", "w") as f:   # 시험의 apt 저장소에 있는 figlet 은 빈 꾸러미다
+            f.write("#!/bin/sh\necho \"$1\"\n")
+        os.chmod("/usr/local/bin/figlet", 0o755)
+        spins = []
+        for step in (lambda: None, lambda: shown.stdout.readline(), lambda: shown.communicate("\n")):   # 띄우기 전, 인사가 보이는 동안, ⏎ 를 누른 뒤
+            if len(spins) == 1:
+                shown = subprocess.Popen([hello, "show"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            step()
+            spins.append(json.loads(sh([hello, "greeting"]))["spin"])
+        os.remove("/usr/local/bin/figlet")
+        self.assertEqual([False, True, False], spins)
         self.assertEqual("Hello from Pocketop", sh("LANG=en_US.UTF-8 %s line" % hello).strip())
         self.assertEqual("Pocketop 에서 인사드려요", sh("LANG=ko_KR.UTF-8 %s line" % hello).strip())
         self.assertEqual("", sh("sh -c '. /etc/profile.d/hello-example.sh; echo -n' || true"), "터미널이 아니면 로그인이 조용하다")

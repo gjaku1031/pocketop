@@ -15,6 +15,7 @@ import io.github.gjaku1031.pocketop.ui.ConnectDetail;
 import io.github.gjaku1031.pocketop.ui.DesktopBar;
 import io.github.gjaku1031.pocketop.ui.MachineDetail;
 import io.github.gjaku1031.pocketop.ui.TopBarLine;
+import io.github.gjaku1031.pocketop.ui.TopBarMeter;
 import io.github.gjaku1031.pocketop.ui.UsageDetail;
 import io.github.gjaku1031.pocketop.usage.ClaudeUsage;
 import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
@@ -57,6 +58,11 @@ final class DesktopBarFeed {
     /** 글을 재는 붓 (그리지 않음) */
     private final CanvasPaint measure = new CanvasPaint();
     private boolean started;
+    private android.content.Context app;
+    /** 붙은 머신의 에이전트를 보는 것을 그만두기, 보고 있지 않으면 null */
+    private Runnable agentsOff;
+    /** 일하는 에이전트가 있다 */
+    private boolean working;
     /** 시간대 듣기를 그만두는 것 (started 인 동안) */
     private Runnable zoneOff;
     /** 카메라·마이크를 열고 닫은 것 (#159). 바꾼 스레드에서 온다 */
@@ -83,6 +89,7 @@ final class DesktopBarFeed {
 
     /** 모니터 화면이 생김: 들여다보기를 시작하고 위젯의 창 소식을 듣는다 */
     void start(android.content.Context app, DesktopBarWidgets.Host host) {
+        this.app = app;
         widgets.start(app, host);
         if (started) return;
         started = true;
@@ -114,6 +121,7 @@ final class DesktopBarFeed {
         zoneOff.run();
         MediaInUse.removeObserver(media);
         session.showUsage(false);
+        watchAgents(false);
     }
 
     /**
@@ -124,6 +132,33 @@ final class DesktopBarFeed {
      */
     static boolean usageShown(boolean screen, MonitorApp front, List<String> order, String open) {
         return screen && front == MonitorApp.DESKTOP && (order.contains(BuiltinWidgets.barId("usage")) || "usage".equals(open));
+    }
+
+    /**
+     * 에이전트가 일하는지 볼까 (이 저장소 #179). 마스코트가 막대에 보이는 동안만이다: 10초마다 서버의 herdr 에 묻는다 ({@link PaneSource})
+     *
+     * @param bar   우리 막대 위젯이 보인다
+     * @param order 막대에 켜 둔 것들의 위젯 id
+     * @param chip  사용량 칩의 모양, 보일 사용량이 없으면 null
+     */
+    static boolean agentsShown(boolean bar, List<String> order, TopBarMeter chip) {
+        return bar && chip != null && order.contains(BuiltinWidgets.barId("usage"));
+    }
+
+    /** 패널 목록 위젯과 같은 원천이라 함께 보일 때도 한 번만 묻는다 */
+    private void watchAgents(boolean on) {
+        if (on == (agentsOff != null)) return;
+        if (!on) {
+            agentsOff.run();
+            agentsOff = null;
+            working = false;
+            return;
+        }
+        agentsOff = WidgetSources.of(app, session).all().get(BuiltinWidgets.PANES).open(v -> {
+            if (working == v.busy()) return;
+            working = v.busy();
+            main.post(this::changed);
+        });
     }
 
     /** 위젯의 창이 열림·닫힘 ({@link DesktopBarLink}, 바뀔 때와 열린 동안 박자마다). which = connect·machine·usage 나 확장의 위젯 id, 닫히면 null */
@@ -149,6 +184,8 @@ final class DesktopBarFeed {
         session.showUsage(usageShown(started, session.monitorApp(), widgets.order(), open));
         long now = System.currentTimeMillis(), el = SystemClock.elapsedRealtime();
         ClaudeUsage u = session.claudeUsage();
+        TopBarMeter usage = TopBarLine.usage(u);
+        watchAgents(agentsShown(started && widgets.barUp(), widgets.order(), usage));
         String target = watch.target();
         MachineStats stats = watch.stats();
         boolean failing = watch.failing();
@@ -178,18 +215,18 @@ final class DesktopBarFeed {
             usageKey = u;
             panels[2] = DesktopBar.panel(measure, UsageDetail.W, p -> UsageDetail.render(p, 0, 0, u, el), usageAt(u, now, el));
         }
-        file.write(DesktopBar.body(measure, target, failing, TopBarLine.machine(target, stats, failing), TopBarLine.usage(u),
+        file.write(DesktopBar.body(measure, target, failing, TopBarLine.machine(target, stats, failing), usage,
                 TopBarLine.clock(now), TopBarLine.zone(now), panels, anim(stats, failing), MediaInUse.now(),
                 widgets.order(), widgets.chips(measure), widgets.desk(measure)), now);
     }
 
     /**
      * 위 막대 아이콘의 움직임 (#429): 데스크탑이 모니터 앱일 때만 (뒤에 있는 데스크탑이 다시 그리지 않게). 톱니바퀴는 붙은 머신 CPU 30% 부터.
-     * 마스코트(에이전트가 일하는 중)는 그 값을 아는 원천이 이 저장소에 없어 늘 멈춰 있다
+     * 마스코트는 붙은 머신의 에이전트가 하나라도 일하는 동안 ({@link #watchAgents})
      */
     private DesktopBar.Anim anim(MachineStats s, boolean failing) {
         if (session.monitorApp() != MonitorApp.DESKTOP) return DesktopBar.Anim.NONE;
-        return DesktopBar.Anim.of(s == null || failing ? Double.NaN : s.cpu * 100, false);
+        return DesktopBar.Anim.of(s == null || failing ? Double.NaN : s.cpu * 100, working);
     }
 
     /** 마지막으로 머신 목록을 확인한 때 (벽시계 ms, 아직이면 0) */

@@ -12,6 +12,7 @@ import io.github.gjaku1031.pocketop.usage.ClaudeUsage;
 import io.github.gjaku1031.pocketop.moonlight.FakeStreamEngine;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
+import io.github.gjaku1031.pocketop.ui.TopBarMeter;
 
 import org.junit.jupiter.api.Test;
 
@@ -406,6 +407,21 @@ class SessionTest {
         assertFalse(DesktopBarFeed.usageShown(true, MonitorApp.DESKTOP, off, "machine"));
         assertFalse(DesktopBarFeed.usageShown(false, MonitorApp.DESKTOP, on, null), "모니터가 없다");
         assertFalse(DesktopBarFeed.usageShown(true, MonitorApp.MOONLIGHT, on, null), "데스크탑이 뒤에 있다");
+    }
+
+    @Test
+    void 에이전트는_마스코트가_막대에_보이는_동안만_본다() {
+        List<String> on = List.of("pocketop/bar-usage", "pocketop/bar-clock"), off = List.of("pocketop/bar-clock");
+        TopBarMeter chip = new TopBarMeter(null, new TopBarMeter.Gauge("5h", 10));
+        assertTrue(DesktopBarFeed.agentsShown(true, on, chip));
+        assertFalse(DesktopBarFeed.agentsShown(false, on, chip), "데스크탑이 뒤에 있거나 막대 위젯이 없다");
+        assertFalse(DesktopBarFeed.agentsShown(true, off, chip), "칩을 껐다");
+        assertFalse(DesktopBarFeed.agentsShown(true, on, null), "보일 사용량이 없어 칩이 없다");
+    }
+
+    @Test
+    void 패널을_못_읽은_서버에는_갈수록_드물게_묻는다() {
+        assertEquals(List.of(20_000L, 40_000L, 80_000L, 600_000L, 600_000L), java.util.stream.Stream.of(1, 2, 3, 6, 1000).map(PaneSource::pause).toList());
     }
 
     @Test

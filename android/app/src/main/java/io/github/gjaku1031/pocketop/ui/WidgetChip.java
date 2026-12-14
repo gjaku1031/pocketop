@@ -15,10 +15,13 @@ import io.github.gjaku1031.pocketop.widget.WidgetValue.Tone;
  *
  * @param id    위젯의 id ({@code <확장 id>/<위젯 id>}). 앱의 칩 이름에는 빗금이 없어 겹치지 않는다
  * @param start 막대의 앞쪽에 선다
+ * @param spin  아이콘이 천천히 돈다 (값의 {@code spin}). 빠르기와 박자는 막대의 위젯이 정한다 (DeckMotion.qml)
  * @param press 누르면 할 일이 있다 (창이 있으면 창이 열린다)
  * @param panel 누르면 뜨는 창. 값이 {@code detail} 을 내지 않았으면 null
  */
-public record WidgetChip(String id, boolean start, float w, PaintOps ops, boolean press, DesktopBar.PanelOps panel) {
+public record WidgetChip(String id, boolean start, float w, PaintOps ops, boolean spin, boolean press, DesktopBar.PanelOps panel) {
+    /** 이 아이콘은 글꼴의 것 대신 앱의 머신 칩과 같은 톱니바퀴로 그린다 */
+    private static final String GEAR = "\uf013";
     private static final DeckPaint.Weight REG = DeckPaint.Weight.REGULAR, M = DeckPaint.Weight.MEDIUM, B = DeckPaint.Weight.BOLD;
     /** 칩의 글이 차지하는 가장 넓은 폭: 한 확장이 막대를 다 쓰지 못하게 (열여섯 글자쯤) */
     static final float TEXT_MAX = 180;
@@ -33,7 +36,7 @@ public record WidgetChip(String id, boolean start, float w, PaintOps ops, boolea
         p.fillRound(0, TopBarLayout.pillTop(), w, TopBarLayout.pillBottom(), TopBarLayout.RADIUS, Palette.SURFACE0);
         draw(p, s);
         DesktopBar.PanelOps panel = panel(measure, s);
-        return new WidgetChip(s.widget().id(), s.widget().slot() == Slot.BAR_START, w, p, tap || s.stopped() || panel != null, panel);
+        return new WidgetChip(s.widget().id(), s.widget().slot() == Slot.BAR_START, w, p, icon(s) && s.value().busy(), tap || s.stopped() || panel != null, panel);
     }
 
     /** 누르면 뜨는 창. 값이 {@code detail} 을 내지 않았거나 멈췄으면 null */
@@ -42,20 +45,35 @@ public record WidgetChip(String id, boolean start, float w, PaintOps ops, boolea
         return d == null ? null : DesktopBar.panel(measure, PANEL_W, q -> detail(q, d, PANEL_W), 0);
     }
 
-    /** 이름(흐리게) · 아이콘 · 글이나 막대들. 멈췄으면 값 대신 경고. 폭을 돌려준다 */
+    /** 칩에 아이콘이 있나 */
+    private static boolean icon(WidgetEngine.Shown s) { return !s.stopped() && s.widget().shape() != Shape.TEXT && s.value().icon() != null; }
+
+    /** 아이콘은 돌릴 수 있게 한 조각으로 적는다. 오른쪽 끝을 돌려준다 */
+    private static float icon(PaintOps p, WidgetValue v, float x) {
+        float cx = x + TopBarLayout.ICON_W / 2, cy = TopBarLayout.HEIGHT / 2f;
+        int color = color(v.tone(), Palette.SUBTEXT0);
+        if (v.icon().equals(GEAR)) MeterPaint.gear(p, cx, cy, TopBarLayout.CHIP_TEXT, color);
+        else {
+            p.part(MeterPaint.SPIN, cx, cy);
+            p.icon(v.icon(), cx, cy, TopBarLayout.CHIP_TEXT, color);
+            p.part(null, 0, 0);
+        }
+        return x + TopBarLayout.ICON_W;
+    }
+
+    /** 이름(흐리게) · 아이콘 · 글. 막대가 있는 칩은 앱의 칩처럼 아이콘이 맨 앞이다: 아이콘 · 이름 · 막대들. 멈췄으면 값 대신 경고. 폭을 돌려준다 */
     private static float draw(PaintOps p, WidgetEngine.Shown s) {
         Shape shape = s.widget().shape();
         WidgetValue v = s.value();
         boolean bars = shape == Shape.BAR || shape == Shape.BARS;
         float pad = TopBarLayout.CHIP_PAD / 2, gap = TopBarLayout.METER_INNER, x = pad;
         String label = s.widget().label();
+        if (bars && icon(s)) x = icon(p, v, x) + gap;
         // 막대 하나에는 이름이 이미 붙는다 (WidgetRows.bars)
         if (label != null && (!bars || !v.bars().isEmpty() && shape == Shape.BARS || s.stopped())) x = text(p, label, x, TopBarLayout.METER_TEXT, REG, Palette.OVERLAY0) + gap;
         if (s.stopped()) return text(p, "!", x, TopBarLayout.CHIP_TEXT, B, Palette.YELLOW) + pad;
-        boolean icon = shape != Shape.TEXT && v.icon() != null;
-        if (icon) {
-            p.icon(v.icon(), x + TopBarLayout.ICON_W / 2, TopBarLayout.HEIGHT / 2f, TopBarLayout.CHIP_TEXT, color(v.tone(), Palette.SUBTEXT0));
-            x += TopBarLayout.ICON_W;
+        if (!bars && icon(s)) {
+            x = icon(p, v, x);
             if (shape == Shape.ICON) return x + pad;
             x += gap;
         }

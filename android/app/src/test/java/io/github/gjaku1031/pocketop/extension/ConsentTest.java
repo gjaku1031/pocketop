@@ -58,7 +58,7 @@ class ConsentTest {
         want.put("시스템 파일", List.of("/etc/profile.d/hello-example.sh — 새로 만들어요"));
         want.put("로그인할 때 자동으로 실행", List.of("/etc/profile.d/hello-example.sh"));
         want.put("스크립트 실행", List.of("설치할 때: install.sh"));
-        want.put("자동으로 실행되는 명령", List.of("우분투가 켜질 때마다: hello-example started", "위젯 since, 보이는 동안 60초마다: hello-example since"));
+        want.put("자동으로 실행되는 명령", List.of("우분투가 켜질 때마다: hello-example started", "위젯 since, 보이는 동안 60초마다: hello-example since", "위젯 greeting, 보이는 동안 5초마다: hello-example greeting"));
         want.put("누르거나 설정을 바꾸면 실행되는 명령", List.of("타일 hello: hello-example show", "위젯 since: hello-example show"));
         want.put("터미널에 더하는 명령", List.of("hello-example"));
         assertEquals(want, lines(Manifest.map(StrictJson.parse(Files.readAllBytes(Path.of("../../extensions/examples/hello/extension.json"))))));

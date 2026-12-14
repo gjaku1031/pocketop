@@ -27,6 +27,8 @@ ADDRESS = "\0pocketop-ssh"
 LOAD_S, ROUND_S, MANY, IDLE_S = 10, 45, 8, 90
 # 폰 주소를 몰라도 Tailscale 의 길을 알 수 있다: 머신이 보는 상대 주소가 그 주소다
 PROBE = 'deck_probe "${SSH_CONNECTION%% *}"'
+# 서버의 CPU 가 이만큼 바쁘면 칩의 톱니바퀴가 돈다
+BUSY = 0.3
 
 
 def same_user(s):
@@ -164,7 +166,8 @@ class Watch:
         if "mem" in s:
             part = s["mem"][0] / s["mem"][1]
             bars.append({"label": t("메모리", "Memory"), "value": part, "tone": stats.tone(part)})
-        out = {"items": bars, "detail": {"title": host, "items": stats.rows(s, v["latency"]) if v else []}}
+        # spin 은 앱 0.5.1 부터 안다: 그 앞의 앱에서는 멈춘 톱니바퀴다
+        out = {"icon": "nf:f013", "spin": s.get("cpu", 0) >= BUSY, "items": bars, "detail": {"title": host, "items": stats.rows(s, v["latency"]) if v else []}}
         if not bars:
             out["text"] = why(v["failed"]) if v else "…"
             out["detail"]["items"] = [{"label": out["text"]}]
