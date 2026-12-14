@@ -24,6 +24,7 @@ import java.util.regex.Pattern;
  * abstract 소켓은 폰의 다른 앱도 붙을 수 있어 Deck 과 같은 uid(= 게스트 프로세스)만 받는다 ({@code @pocketop-open} 과 같은 방식).
  * 거꾸로 다른 앱이 이름을 먼저 열 수도 있다: 거르개는 상대 uid 를 보고 보내지 않고, 여기서는 열기를 다시 해 본다 (#412 리뷰).
  * 열기·받기가 실패하면 소켓을 닫고 {@link #retryAfter} 뒤 다시 연다 (그동안 알림은 거르개가 게스트 ~/.cache/deck/herdr-alerts.log 에).
+ * 확장 ssh 는 이 길을 쓰지 않고 {@code pocketop-ext notify} 로 알린다 (ADR-0063). 앱이 머신 붙기를 준비해 주던 우분투에만 남은 길이고 #187 에서 지운다.
  * 받은 알림은 메인 스레드에서 {@link Listener}(세션의 herdrNotification)에 넘긴다. 세션이 프로세스에 한 번 연다 (DeckService).
  */
 public final class GuestAlerts {

@@ -23,7 +23,8 @@ class McpGuideTest {
     /** 깔지 않은 것의 낱말과 도구가 누구에게나 보이지 않는다 (#144) */
     @Test void 머신_붙기는_따로_둔_글에만_있다() throws IOException {
         for (String path : new String[]{"mcp/instructions.md", "mcp-skills/manage/SKILL.md", "mcp-skills/make-extension/SKILL.md"})
-            for (String word : new String[]{"herdr", "패인", "alerts_", "머신"}) assertFalse(read(path).contains(word), path + ": " + word);
+            for (String word : new String[]{"herdr", "패인", "머신"}) assertFalse(read(path).contains(word), path + ": " + word);
+        for (String path : new String[]{"mcp/instructions.md", "mcp-skills/manage/SKILL.md"}) assertTrue(read(path).contains("alerts_mute"), path);
         assertTrue(read("mcp/instructions-herdr.md").startsWith("\n"), "앞 글의 마지막 목록에 이어 붙지 않게");
         assertTrue(read("mcp-skills/herdr/SKILL.md").contains("alerts_mute"));
     }

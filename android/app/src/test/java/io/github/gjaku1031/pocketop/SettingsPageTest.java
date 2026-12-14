@@ -405,4 +405,13 @@ class SettingsPageTest {
         }
         assertEquals(SettingsPage.set(DeckSettings.EXTENSION_ASKS, "off"), SettingsPage.press(row(DeckSettings.EXTENSION_ASKS, values(Map.of(), false, false))).args());
     }
+
+    @Test void 알림을_끈_대상은_하나씩_켠다() {
+        Map<String, Object> stored = Map.of(DeckSettings.EXTENSION_TARGETS_MUTED, "ssh dev worker\nexample.a build");
+        List<Row> rows = SettingsPage.rows(SettingsPage.Group.CONNECTION, values(stored, false, false)).stream().filter(r -> r.id().startsWith(DeckSettings.EXTENSION_TARGETS_MUTED)).toList();
+        assertEquals(List.of("example.a: \u2068build\u2069", "ssh: \u2068dev worker\u2069"), rows.stream().map(Row::value).toList());
+        assertEquals(SettingsPage.Press.What.UNMUTE, SettingsPage.press(rows.get(1)).what());
+        assertEquals(new io.github.gjaku1031.pocketop.extension.MutedTargets.Target("ssh", "dev worker"), SettingsPage.mutedTarget(rows.get(1)));
+        assertTrue(SettingsPage.rows(SettingsPage.Group.CONNECTION, values(Map.of(), false, false)).stream().noneMatch(r -> r.id().startsWith(DeckSettings.EXTENSION_TARGETS_MUTED)));
+    }
 }

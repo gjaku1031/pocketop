@@ -143,7 +143,7 @@ On the machine where herdr runs, put pane names in `~/.config/deck/alert-mute`, 
 mkdir -p ~/.config/deck && echo 'worker-*' >> ~/.config/deck/alert-mute
 ```
 
-Claude Code in the guest can edit the same file through Pocketop's MCP tools: `alerts_list`, `alerts_mute`, `alerts_unmute`.
+You can also just ask. An agent on that machine can edit the file. Claude Code in Ubuntu on the phone has the MCP tools `alerts_list`, `alerts_mute` and `alerts_unmute`: from Pocketop 0.5.1 they work for any extension whose notifications say what they are about, and they mute on that phone only. Targets that are off are listed in Settings › Connections and permissions, where a tap turns them back on. `/opt/pocketop/bin/pocketop-ssh alerts` shows both lists, and `unmute` there clears both.
 
 ## Where the code comes from
 

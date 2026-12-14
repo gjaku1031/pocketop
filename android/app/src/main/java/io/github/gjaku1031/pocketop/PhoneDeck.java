@@ -867,6 +867,10 @@ class PhoneDeck implements TileGrid.Listener {
                 DeckSettings.putExtension(act, r.id(), null);
                 io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(r.id());   // 바뀜으로 다시 그린다
                 break;
+            case UNMUTE:
+                io.github.gjaku1031.pocketop.extension.MutedTargets.Target t = SettingsPage.mutedTarget(r);
+                ((DeckApp) act.getApplication()).muteTarget(t.ext(), t.target(), false);
+                break;
             case GUIDE: act.showGuide(); break;
             case RATES: showRates(); break;
             case CABLE_HELP: showCableHelp(); break;

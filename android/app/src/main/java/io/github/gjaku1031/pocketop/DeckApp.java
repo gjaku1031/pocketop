@@ -254,18 +254,24 @@ public class DeckApp extends Application {
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { Session s = Session.ifMade(); if (s != null) s.headline().toast(kind, text); });
     }
 
-    private io.github.gjaku1031.pocketop.extension.AskSocket asks;
+    private io.github.gjaku1031.pocketop.extension.AskSocket askSocket;
+    private io.github.gjaku1031.pocketop.extension.Asks asks;
 
-    /** 확장의 부탁을 받는 소켓 (#70, ADR-0048). 여러 번 불러도 하나다 */
-    synchronized void listenExtensions() {
-        if (asks != null) return;
-        asks = new io.github.gjaku1031.pocketop.extension.AskSocket(new io.github.gjaku1031.pocketop.extension.Asks(
+    /** 확장의 부탁 (#70, ADR-0048). 아무 스레드에서 */
+    public synchronized io.github.gjaku1031.pocketop.extension.Asks asks() {
+        if (asks == null) asks = new io.github.gjaku1031.pocketop.extension.Asks(
                 new io.github.gjaku1031.pocketop.extension.AndroidAskPort(this, extensionSettings(),
                         text -> toast(PhoneHeadline.Toast.INFO, text),   // 로그에 적지 않는다: 확장이 쓴 글이다
                         id -> putExtension(io.github.gjaku1031.pocketop.settings.DeckSettings.EXTENSIONS_BLOCKED, id)),
-                io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this).notices, android.os.SystemClock::elapsedRealtime),
-                io.github.gjaku1031.pocketop.guest.LinuxRuntime.guestRun("ext.sock"));
-        asks.start();
+                io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this).notices, android.os.SystemClock::elapsedRealtime);
+        return asks;
+    }
+
+    /** 그것을 받는 소켓. 여러 번 불러도 하나다 */
+    synchronized void listenExtensions() {
+        if (askSocket != null) return;
+        askSocket = new io.github.gjaku1031.pocketop.extension.AskSocket(asks(), io.github.gjaku1031.pocketop.guest.LinuxRuntime.guestRun("ext.sock"));
+        askSocket.start();
     }
 
     private void putExtension(String key, String id) {
@@ -277,6 +283,13 @@ public class DeckApp extends Application {
     public void muteExtension(String id) {
         putExtension(io.github.gjaku1031.pocketop.settings.DeckSettings.EXTENSIONS_MUTED, id);
         toast(PhoneHeadline.Toast.INFO, io.github.gjaku1031.pocketop.text.Texts.get(R.string.extension_alert_muted, id));
+    }
+
+    /** 확장의 이 대상만 알림을 끄거나 켠다 (ADR-0063). 아무 스레드에서 */
+    public void muteTarget(String ext, String target, boolean off) {
+        String key = io.github.gjaku1031.pocketop.settings.DeckSettings.EXTENSION_TARGETS_MUTED;
+        io.github.gjaku1031.pocketop.settings.DeckSettings.muteTarget(this, ext, target, off);
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> settingEffects().changed(key));
     }
 
     private final java.util.concurrent.ExecutorService asksAgain = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-extension-again"));

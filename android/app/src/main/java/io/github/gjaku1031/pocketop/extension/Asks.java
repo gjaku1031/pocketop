@@ -14,6 +14,7 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.LongSupplier;
 
 /**
@@ -37,8 +38,11 @@ public final class Asks {
         boolean on();
         boolean blocked(String id);
         void block(String id);
-        /** 사람이 이 확장의 알림을 껐다 */
-        boolean muted(String id);
+        /** 사람이 알림을 통째로 끈 확장들 */
+        Set<String> muted();
+        /** 알림을 끈 대상들 */
+        MutedTargets mutedTargets();
+        void muteTarget(String ext, String target, boolean off);
         /** 잠깐 알림 (폰 머리줄, 모니터 구석) */
         void toast(String text);
         /** 폰의 알림 */
@@ -62,6 +66,8 @@ public final class Asks {
 
     /** 글의 상한 (글자): 폰 모달의 본문 자리에 들어와 읽을 만한 길이. 공유하는 글은 규격의 값이다 */
     static final int TITLE = 80, TEXT = 500, SHARED = 4096;
+    /** 확장 하나가 끌 수 있는 대상의 수. 사람이 MCP 로 끄는 것은 세지 않는다 */
+    static final int MUTED = 200;
     private static final int WAIT = 60, WAIT_MIN = 5, WAIT_MAX = 600;
 
     private static final class BadRequest extends Exception {
@@ -71,12 +77,17 @@ public final class Asks {
     private final Port port;
     private final Notices notices;
     private final AskLimit limit;
+    private final AlertTargets heard;
 
     public Asks(Port port, Notices notices, LongSupplier clock) {
         this.port = port;
         this.notices = notices;
         this.limit = new AskLimit(clock);
+        this.heard = new AlertTargets(port);
     }
+
+    /** 사람과 MCP 가 보고 끄고 켜는 쪽. 확장은 이 길로 오지 못한다 */
+    public AlertTargets targets() { return heard; }
 
     /**
      * 부탁 하나. 사람의 답을 기다린다. 부른 쪽이 먼저 끝나면 이 스레드를 멈춘다: 모달도 내려간다.
@@ -98,7 +109,11 @@ public final class Asks {
                     String title = line(o, "title", false), text = text(o, "text", TEXT, true);
                     String tag = o.has("tag") ? o.getString("tag") : null;   // 보이지 않는 글이라 다듬지 않는다
                     if (tag != null && (tag.isEmpty() || tag.codePointCount(0, tag.length()) > TITLE)) throw new BadRequest("tag");
-                    for (String c : callers) if (port.muted(c)) return new Reply(REFUSED);
+                    String target = o.has("target") ? target(o) : null;
+                    if (tag == null) tag = target;
+                    if (target != null) heard.heard(id, target);
+                    for (String c : callers) if (port.muted().contains(c)) return new Reply(REFUSED);
+                    if (target != null && port.mutedTargets().of(id).contains(target)) return new Reply(REFUSED);   // 세기 전에: 꺼 둔 대상이 남은 대상의 몫을 쓰지 않는다
                     if (!limit.tell(callers, tag)) return new Reply(REFUSED);
                     notices.tell(Texts.get(R.string.ask_told, name));
                     port.toast(name + ": " + (title.isEmpty() ? "" : title + " — ") + text.replace('\n', ' '));
@@ -129,16 +144,28 @@ public final class Asks {
         }
     }
 
-    /** 제 설정값 읽기와 쓰기. 아니면 null. 사람에게 가는 것이 없으므로 요청을 막아 두었어도 된다: 알림이 싫어 막은 확장이 고장 나지 않는다 */
+    /** 제 설정값 읽기와 쓰기, 제 대상의 알림 끄기와 켜기. 아니면 null. 사람에게 가는 것이 없으므로 요청을 막아 두었어도 된다: 알림이 싫어 막은 확장이 고장 나지 않는다 */
     private Reply value(String ext, String request) {
         try {
             JSONObject o = new JSONObject(request);
             String what = o.optString("do");
-            if (!what.equals("get") && !what.equals("set")) return null;
-            if (what.equals("set")) return new Reply(port.set(ext, o.getString("setting"), o.getString("value")) ? DONE : BAD);
-            String value = port.setting(ext, o.getString("setting"));
-            return value == null ? new Reply(BAD) : new Reply(DONE, value.toCharArray());
-        } catch (JSONException e) {
+            switch (what) {
+                case "get":
+                    String value = port.setting(ext, o.getString("setting"));
+                    return value == null ? new Reply(BAD) : new Reply(DONE, value.toCharArray());
+                case "set": return new Reply(port.set(ext, o.getString("setting"), o.getString("value")) ? DONE : BAD);
+                case "muted": return new Reply(DONE, String.join("\n", port.mutedTargets().of(ext)).toCharArray());
+                case "mute": case "unmute":
+                    String target = target(o);
+                    boolean off = what.equals("mute");
+                    Set<String> muted = port.mutedTargets().of(ext);
+                    if (off == muted.contains(target)) return new Reply(DONE);
+                    if (off && muted.size() >= MUTED) return new Reply(FAILED);
+                    port.muteTarget(ext, target, off);
+                    return new Reply(DONE);
+                default: return null;
+            }
+        } catch (JSONException | BadRequest e) {
             return new Reply(BAD);
         } catch (IOException e) {
             Log.w("DeckExtension", Installed.word(ext) + " 의 설정값을 적지 못함", e);
@@ -184,6 +211,12 @@ public final class Asks {
         }
         lines.add(Texts.get(R.string.ask_theirs));
         return String.join("\n", lines) + "\n\n" + theirs;
+    }
+
+    /** 알림의 대상. 적어 둔 것과 견주므로 다듬지 않고, 다듬어야 할 것은 받지 않는다 */
+    private static String target(JSONObject o) throws BadRequest {
+        if (!(o.opt("target") instanceof String s) || !MutedTargets.valid(s)) throw new BadRequest("target");
+        return s;
     }
 
     private static String line(JSONObject o, String key, boolean must) throws BadRequest {

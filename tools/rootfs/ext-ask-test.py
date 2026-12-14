@@ -172,8 +172,18 @@ class Ask(AskCase):
         self.assertEqual((0, b""), self.ext("notify", "--tag", "dev w1:p2", "done"))
         self.assertEqual([{"do": "notify", "tag": "dev w1:p2", "quiet": True, "text": "done"}, {"do": "notify", "tag": "dev w1:p2", "text": "done"}], self.got)
 
+    def test_대상을_적고_끄고_켠다(self):
+        self.app(b"0\n", b"0\n", b"0\n", b"0\na b\nc", b"0\n")
+        self.assertEqual((0, b""), self.ext("notify", "--target", "dev worker", "done"))
+        self.assertEqual((0, b""), self.ext("mute", "dev worker"))
+        self.assertEqual((0, b""), self.ext("unmute", "dev worker"))
+        self.assertEqual((0, b"a b\nc\n"), self.ext("muted"))
+        self.assertEqual((0, b""), self.ext("muted"), "끈 것이 없으면 빈 줄도 내지 않는다")
+        self.assertEqual([{"do": "notify", "target": "dev worker", "text": "done"}, {"do": "mute", "target": "dev worker"}, {"do": "unmute", "target": "dev worker"},
+                          {"do": "muted"}, {"do": "muted"}], self.got)
+
     def test_잘못_부르면_앱에_닿지_않고_6(self):
-        for args in ((), ("nope",), ("confirm",), ("secret",), ("notify",), ("confirm", "--title", "a", "--timeout", "x")):
+        for args in ((), ("nope",), ("confirm",), ("secret",), ("notify",), ("mute",), ("muted", "x"), ("confirm", "--title", "a", "--timeout", "x")):
             self.assertEqual((6, b""), self.ext(*args), args)
 
     def test_앱이_없거나_답_없이_끊기면_5(self):
@@ -237,6 +247,22 @@ class SshExample(AskCase):
                 self.app(*answers)
                 self.assertEqual(code, self.example().returncode)
                 self.assertFalse((self.dir / self.KEY).exists())
+
+
+class WaterExample(AskCase):
+    """예제 water: 알림마다 대상을 적는다 (ADR-0063). 확장 ssh 말고도 같은 것을 쓴다"""
+
+    def test_한_잔과_목표는_따로_끌_수_있는_대상이다(self):
+        self.app(*[b"4\n", b"0\n"] * 9)
+        bin_ = self.dir / "bin"
+        bin_.mkdir()
+        (bin_ / "pocketop-ext").symlink_to(LINUX / "pocketop-ext")
+        for _ in range(9):
+            subprocess.run([ROOT / "extensions/examples/water/bin/water-example", "add"], check=True, capture_output=True, timeout=30,
+                           env=self.env(PATH="%s:%s" % (bin_, os.environ["PATH"]), POCKETOP_EXT_STATE=str(self.dir / "state"), LANG="en_US.UTF-8"))
+        told = [g for g in self.got if g["do"] == "notify"]
+        self.assertEqual(["Each glass"] * 7 + ["Daily goal", "Each glass"], [g["target"] for g in told])
+        self.assertEqual({"do": "notify", "target": "Each glass", "quiet": True, "text": "1/8"}, told[0])
 
 
 if __name__ == "__main__":

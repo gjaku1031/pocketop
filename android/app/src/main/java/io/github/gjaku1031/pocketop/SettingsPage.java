@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.extension.ExtensionSettings;
+import io.github.gjaku1031.pocketop.extension.MutedTargets;
 import io.github.gjaku1031.pocketop.input.KeyboardLayout;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
@@ -233,6 +234,9 @@ final class SettingsPage {
         out.add(new Row(asks.id, asks.kind, asks.label, null, Texts.get(R.string.settings_extension_asks_sub), asks.on));
         refused(out, v, DeckSettings.EXTENSIONS_BLOCKED, R.string.settings_extensions_blocked, R.string.settings_extensions_blocked_sub);
         refused(out, v, DeckSettings.EXTENSIONS_MUTED, R.string.settings_extensions_muted, R.string.settings_extensions_muted_sub);
+        Object targets = v.stored.get(DeckSettings.EXTENSION_TARGETS_MUTED);
+        for (MutedTargets.Target t : MutedTargets.read(targets == null ? "" : String.valueOf(targets)).all())
+            out.add(new Row(DeckSettings.EXTENSION_TARGETS_MUTED + "\n" + t.ext() + "\n" + t.target(), Kind.RUN, Texts.get(R.string.settings_targets_muted), t.ext() + ": " + t.shown(), Texts.get(R.string.settings_extensions_muted_sub), false));
         out.add(new Row(PERMISSIONS, Kind.OPEN, Texts.get(R.string.settings_permissions),
                 c.missing.isEmpty() ? Texts.get(R.string.settings_permissions_ok) : Texts.get(R.string.settings_permissions_missing, String.join(", ", c.missing)), null, false));
         out.add(new Row(GUIDE, Kind.OPEN, Texts.get(R.string.settings_guide), null, null, false));
@@ -243,6 +247,12 @@ final class SettingsPage {
         Object stored = v.stored.get(key);
         java.util.Set<String> ids = DeckSettings.extensionIds(stored == null ? "" : String.valueOf(stored));
         if (!ids.isEmpty()) out.add(new Row(key, Kind.RUN, Texts.get(label), String.join(", ", ids), Texts.get(sub), false));
+    }
+
+    /** 알림을 끈 대상의 줄({@link Press.What#UNMUTE})이 무엇의 것인지 */
+    static MutedTargets.Target mutedTarget(Row r) {
+        String[] id = r.id.split("\n", 3);
+        return new MutedTargets.Target(id[1], id[2]);
     }
 
     /** 따름이면 지금 무엇으로 정해졌는지까지 보인다: 고르지 않아도 맞는지 알 수 있게 */
@@ -318,7 +328,7 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, /** 크래시 자동 보고를 켜고 끄기: 명령이 아니다 (ADR-0056) */ CRASH_REPORTS, CRASHES, WIDGETS, THEMES, SKIP, EXTENSION_ADD, WIRELESS, PERMISSIONS, GUIDE, UNBLOCK, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 앱의 배경 사진과 확장이 더한 줄 ({@link ExtensionSettingPresses}) */ EXTENSION, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, /** 크래시 자동 보고를 켜고 끄기: 명령이 아니다 (ADR-0056) */ CRASH_REPORTS, CRASHES, WIDGETS, THEMES, SKIP, EXTENSION_ADD, WIRELESS, PERMISSIONS, GUIDE, UNBLOCK, /** 대상 하나의 알림을 켠다 ({@link #mutedTarget}) */ UNMUTE, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 앱의 배경 사진과 확장이 더한 줄 ({@link ExtensionSettingPresses}) */ EXTENSION, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -328,6 +338,7 @@ final class SettingsPage {
         if (SettingsExtensions.mine(r)) return Press.of(Press.What.EXTENSION);
         Press ubuntu = SettingsUbuntu.press(r);
         if (ubuntu != null) return ubuntu;
+        if (r.id.startsWith(DeckSettings.EXTENSION_TARGETS_MUTED)) return Press.of(Press.What.UNMUTE);
         switch (r.id) {
             case UPDATE: return Press.command(UPDATE_COMMAND, Map.of());
             case DeckSettings.MONITOR_HZ: return Press.of(Press.What.RATES);

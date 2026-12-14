@@ -59,7 +59,11 @@ class McpEnglishTest {
         BackupCommands.add(cs, null, null, jobs, null);
         MoonlightCommands.add(cs, null);
         PacesetterCommands.add(cs, null);
-        AlertCommands.add(cs, null);
+        AlertCommands.add(cs, null, new AlertCommands.Port() {
+            @Override public List<String> machines() { return List.of(); }
+            @Override public io.github.gjaku1031.pocketop.connect.MachineAlerts read(String machine) { return null; }
+            @Override public io.github.gjaku1031.pocketop.connect.MachineAlerts edit(String machine, boolean mute, String name) { return null; }
+        });
         DeveloperCommands.add(cs, on -> { });
         ExtensionCommands.add(cs, null);
         assertTrue(cs.all().size() > 25);

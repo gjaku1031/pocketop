@@ -185,7 +185,7 @@ final class DeckMcp {
         BackupCommands.add(commands, ((DeckApp) app).backups(), this::restartDeck, jobs, facts);
         MoonlightCommands.add(commands, new MoonlightPort());
         PacesetterCommands.add(commands, new PacesetterPort());
-        if (herdr) AlertCommands.add(commands, new AlertPort());
+        AlertCommands.add(commands, ((DeckApp) app).asks().targets(), herdr ? new AlertPort() : null);
         DeveloperCommands.add(commands, this::developer);
         ExtensionCommands.add(commands, new AgentExtensions(((DeckApp) app).extensions(), () -> Catalogs.catalog(app).refresh(), e -> Catalogs.catalog(app).archive(e), GuestTar::folder));
     }

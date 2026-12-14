@@ -176,7 +176,7 @@ class Watch:
     # ---- 알림 ----
     def alert(self, machine, title, body):
         title, body = alerts.split(title, body)
-        tag, found = machine or "herdr", None
+        tag, found, about = machine or "herdr", None, ()
         # 하나씩: 같은 스페이스의 두 알림이 같은 패인을 가리키지 않게
         with self.alert_lock:
             # 이름은 소켓으로 온 글이다: "-" 로 시작하면 ssh 의 옵션이 된다
@@ -191,7 +191,8 @@ class Watch:
                 if found["muted"]:
                     return
                 title, body, tag = found["title"], found["body"], machine + " " + found["pane"]
-        self.notify(title, body, tag)
+                about = (alerts.target(machine, title),)
+        self.notify(title, body, tag, *about)
 
     # ---- 듣기 ----
     def serve(self, s):
@@ -233,10 +234,16 @@ class Watch:
                 threading.Thread(target=self._serve, args=(s,), daemon=True).start()
 
 
-def notify(title, body, tag):
-    """글은 앱의 한도(제목 80자, 글 500자)까지. 본문이 없으면 제목이 글이다"""
-    args = ["--title", title[:80], "--tag", tag[:80], "--", body[:500]] if title and body else ["--tag", tag[:80], "--", (title or body)[:500]]
-    code = subprocess.run(["pocketop-ext", "notify"] + args, stdin=subprocess.DEVNULL, check=False).returncode
+def notify(title, body, tag, target=None):
+    """글은 앱의 한도(제목 80자, 글 500자)까지. 본문이 없으면 제목이 글이다. target 은 사람이 이것만 끌 수 있는 대상 (alerts.target)"""
+    head = (["--title", title[:80]] if title and body else []) + ["--tag", tag[:80]]
+    text = ["--", (body or title)[:500]]
+
+    def send(about):
+        return subprocess.run(["pocketop-ext", "notify"] + head + about + text, stdin=subprocess.DEVNULL, check=False).returncode
+    code = send(["--target", target] if target else [])
+    if code == 6 and target:
+        code = send([])   # 앱 0.5.0 까지의 명령은 --target 을 몰라 앱에 보내지 않고 끝난다. 3(사람이 껐다)에는 다시 보내지 않는다
     if code:
         print("알리지 못함 (%d)" % code, flush=True)
 

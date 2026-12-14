@@ -4,12 +4,14 @@ import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.DeckApp;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /** {@link Asks} 의 폰 쪽 */
@@ -33,7 +35,9 @@ public final class AndroidAskPort implements Asks.Port {
     @Override public boolean on() { return DeckSettings.extensionAsks(app); }
     @Override public boolean blocked(String id) { return DeckSettings.extensionsBlocked(app).contains(id); }
     @Override public void block(String id) { blocked.accept(id); }
-    @Override public boolean muted(String id) { return DeckSettings.extensionsMuted(app).contains(id); }
+    @Override public Set<String> muted() { return DeckSettings.extensionsMuted(app); }
+    @Override public MutedTargets mutedTargets() { return DeckSettings.mutedTargets(app); }
+    @Override public void muteTarget(String ext, String target, boolean off) { ((DeckApp) app).muteTarget(ext, target, off); }
     @Override public void alert(ExtensionAlerts.Alert a) { ExtensionAlerts.show(app, a); }
     @Override public void toast(String text) { toast.accept(text); }
 

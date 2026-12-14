@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.extension.MutedTargets;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.DeckColors;
 import io.github.gjaku1031.pocketop.ui.DeckLook;
@@ -134,6 +135,8 @@ public final class DeckSettings {
     public static final String EXTENSIONS_BLOCKED = "extensionsBlocked";
     /** 알림을 끈 확장의 id 들. 꼴은 {@link #EXTENSIONS_BLOCKED} 와 같다. ITEMS 에 없다: 확장의 알림에서 끄고 설정 화면에서 켠다 */
     public static final String EXTENSIONS_MUTED = "extensionsMuted";
+    /** 알림을 끈 대상들 ({@link MutedTargets}). ITEMS 에 없다: MCP 의 {@code alerts_mute} 나 확장의 명령으로 끄고, 설정 화면에서도 켠다 */
+    public static final String EXTENSION_TARGETS_MUTED = "extensionTargetsMuted";
     /**
      * 테마가 적은 폰 덱의 색({@link DeckColors#write} 의 글), 글꼴의 이름, 배경 그림의 이름({@code ui.Wallpaper}) (#43). ITEMS 에 없다: 따로 고르는 화면이 없다.
      * 바탕색은 사람이 고르는 {@link #DECK_COLOR} 하나이고, 테마는 거기에 {@code #rrggbb} 를 적는다
@@ -327,6 +330,15 @@ public final class DeckSettings {
     /** {@link #EXTENSIONS_MUTED}. 아무 스레드에서 */
     public static Set<String> extensionsMuted(Context c) { return extensions(c, EXTENSIONS_MUTED); }
 
+    /** {@link #EXTENSION_TARGETS_MUTED}. 아무 스레드에서 */
+    public static MutedTargets mutedTargets(Context c) { return MutedTargets.read(c.getSharedPreferences("deck", Context.MODE_PRIVATE).getString(EXTENSION_TARGETS_MUTED, "")); }
+
+    /** 저장한 뒤 {@link SettingEffects#changed} 를 부르는 것은 부른 쪽의 몫이다 */
+    public static synchronized void muteTarget(Context c, String ext, String target, boolean off) {
+        MutedTargets m = mutedTargets(c);
+        c.getSharedPreferences("deck", Context.MODE_PRIVATE).edit().putString(EXTENSION_TARGETS_MUTED, (off ? m.with(ext, target) : m.without(ext, target)).write()).apply();
+    }
+
     private static Set<String> extensions(Context c, String key) { return extensionIds(c.getSharedPreferences("deck", Context.MODE_PRIVATE).getString(key, "")); }
 
     public static Set<String> extensionIds(String stored) {
@@ -372,7 +384,7 @@ public final class DeckSettings {
             }
             switch (key) {
                 case TERM_THEME: case TERM_THEMES: case HOME_TILES: case DESKTOP_PAGE_TILES: case HOME_TILES_WIDE: case DESKTOP_PAGE_TILES_WIDE:
-                case EXTENSIONS_BLOCKED: case EXTENSIONS_MUTED: case WIDGETS: case SIDE_COLUMN: case GAME_STREAMING: case FAVOURITES:
+                case EXTENSIONS_BLOCKED: case EXTENSIONS_MUTED: case EXTENSION_TARGETS_MUTED: case WIDGETS: case SIDE_COLUMN: case GAME_STREAMING: case FAVOURITES:
                 case SEARCH_BOX: case SEARCH_KEY: case SEARCH_FIND:
                 case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
                     return String.class;
@@ -390,6 +402,7 @@ public final class DeckSettings {
                 return io.github.gjaku1031.pocketop.moonlight.StreamSettings.valid(key.substring(4), s);
             }
             if (key.equals(EXTENSIONS_BLOCKED) || key.equals(EXTENSIONS_MUTED)) return ((String) v).matches("[a-z0-9. -]{0,4000}");
+            if (key.equals(EXTENSION_TARGETS_MUTED)) return MutedTargets.validStored((String) v);
             for (HomeSlots.Area a : HomeSlots.Area.values()) if (key.equals(a.key)) return HomeSlots.valid((String) v);
             if (key.equals(FAVOURITES)) return io.github.gjaku1031.pocketop.favourite.Favourites.valid((String) v);
             if (key.equals(WIDGETS)) return WidgetLayout.valid((String) v);

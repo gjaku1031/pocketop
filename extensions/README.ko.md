@@ -73,7 +73,7 @@ tools/debug/gui.sh ext 'remove alice.tea'
 
 | 예제 | 보이는 것 |
 |---|---|
-| [`water`](examples/water) | 타일이 값을 바꾸고 위젯이 막대로 보인다. 위젯의 JSON 출력, 상태 폴더 |
+| [`water`](examples/water) | 타일이 값을 바꾸고 위젯이 막대로 보인다. 위젯의 JSON 출력, 상태 폴더, 대상을 적은 알림 |
 | [`hello`](examples/hello) | apt 패키지, 선언한 파일, 설치 스크립트, 켜질 때 도는 명령, 폰 터미널을 여는 타일, 데스크탑 막대에서 아이콘이 도는 위젯 |
 | [`notes`](examples/notes) | 타일의 네 동작(화면 없이, 폰 터미널, 모니터, 앱에 든 기능)과 설정 항목. 설정값 읽기, `apply` |
 | [`ssh`](examples/ssh) | 사람에게 묻기: 폰에서 비밀값 받기, 공유 시트, 남겨야 하는 데이터 |
@@ -102,6 +102,29 @@ tools/debug/gui.sh ext 'remove alice.tea'
 편집기에 [스키마](schema/extension-v1.schema.json)를 걸면 항목이 자동으로 완성된다. 예제의 `$schema` 는 이 저장소 안의 상대 경로라, 폴더를 내 저장소로 옮기면 `https://github.com/gjaku1031/pocketop/raw/main/extensions/schema/extension-v1.schema.json` 으로 바꾸거나 지운다. 앱은 이 값을 읽지 않는다. 명령은 셸을 거치지 않는다: `["sh", "-c", "…"]` 로 적지 않으면 `~` 와 `&&` 는 풀리지 않는다.
 
 전역 단축키는 되도록 기본으로 쥐지 않는다. 앱을 여는 키처럼 사람마다 다른 것은 비워 두고 설정에서 고르게 하고, 꼭 쥐어야 하는 것은 `description` 에 적는다 ([심사 기준 C5](REVIEW.ko.md#c-필요한-만큼만)).
+
+## 알림 보내기
+
+확장이 띄운 프로그램에서 한 줄이면 폰의 알림, 모니터 구석의 알림, 소리와 진동이 된다. 무엇의 알림인지 `--target` 에 적으면 사람이 그것만 끌 수 있다 (Pocketop 0.5.1 부터).
+
+```sh
+#!/bin/sh
+# 밤마다 도는 백업의 알림. 사람은 '사진' 만 끄고 '문서' 는 받을 수 있다
+for what in 사진 문서; do
+  if backup "$what"; then
+    pocketop-ext notify --target "$what" --title "$what" --quiet "백업했어요" || true
+  else
+    pocketop-ext notify --target "$what" --title "$what" "백업하지 못했어요" || true
+  fi
+done
+```
+
+- 사람은 우분투의 Claude 에게 "사진 백업 알림 꺼 줘" 라고 시킨다. Claude 는 `--target` 의 글을 보고 고르고, 사람은 설정에서 그 글을 다시 본다. 늘 같은 글로 적고 번호나 시각을 넣지 않는다.
+- 알림은 실패할 수 있다: 사람이 껐거나 너무 잦다. `|| true` 로 하던 일을 이어 간다.
+- 사람의 셸이나 `cron` 에서 바로 부르면 앱이 받지 않는다. `services` 에서 부르거나 `commands` 로 내놓은 명령을 부른다.
+- 한 대상에서 여러 가지를 알리면 `--tag` 로 줄을 나눈다. 나머지는 [규격](../docs/extension-spec.md#43-앱에-부탁하기-pocketop-ext)에 있다.
+
+본보기는 둘이다. [`water`](examples/water) 는 한 잔마다 오는 알림과 목표를 채운 알림을 따로 끈다. 실제로 쓰는 것은 서버 연결 확장 [`ssh`](ssh) 다: 서비스([`py/watch.py`](ssh/py/watch.py))가 서버의 [herdr](https://github.com/herdrdev/herdr) 가 낸 알림에서 어느 패널인지 찾아, 패널을 대상으로 적어 보낸다. 앱은 herdr 를 모른다. 다른 도구의 알림도 같은 방법으로 보낸다.
 
 ## 깨끗이 지워지게
 
