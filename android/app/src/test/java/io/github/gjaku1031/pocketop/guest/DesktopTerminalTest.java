@@ -29,10 +29,9 @@ class DesktopTerminalTest {
         assertTrue(DesktopTerminal.running(proc.toFile()));
     }
 
-    /** 띄우는 쪽 둘과 같은 이름 */
+    /** 띄우는 쪽과 같은 이름 */
     @Test void 이름이_띄우는_쪽과_같다() throws Exception {
         String name = "CLASS=" + DesktopTerminal.ARG.substring("--class=".length());
-        for (String f : new String[]{"extensions/desktop-terminal/bin/desktop-terminal", "guest/rootfs/usr/local/lib/deck/deck-desktop-term"})
-            assertTrue(Files.readString(Path.of("../..", f)).lines().anyMatch(l -> l.equals(name) || l.startsWith(name + " ")), f);
+        assertTrue(Files.readString(Path.of("../../guest/rootfs/usr/local/lib/deck/deck-desktop-term")).lines().anyMatch(l -> l.equals(name) || l.startsWith(name + " ")));
     }
 }
