@@ -201,6 +201,20 @@ class MarketTest {
         check(m.find(Tab.INSTALLED, "again"), Mark.UPDATE, null, Act.UPDATE, Act.REMOVE);   // 같은 id 로 다시 올라온 것이 앞선다
     }
 
+    /** 우분투와 함께 기록까지 없어졌어도 (#167 리뷰): 묶음이 폰에 남아 있다고 내린 것을 다시 깔게 하지 않는다 */
+    @Test void 내려간_확장은_우분투와_함께_없어졌어도_다시_깔기를_권하지_않는다() throws Exception {
+        list.removed("alice.hello", ALICE, "It sent keys away.");
+        kept(hello("1.0.0"));
+        for (String origin : List.of(ALICE, "official")) {
+            lost = List.of(lost("alice.hello", origin));
+            Market m = market();
+            check(m.find(Tab.INSTALLED, "alice.hello"), Mark.GONE, "⁨It sent keys away.⁩", Act.REMOVE);
+            assertEquals("⁨안녕⁩", m.find(Tab.INSTALLED, "alice.hello").name);
+            assertTrue(m.detail(m.find(Tab.INSTALLED, "alice.hello")).warning().contains("It sent keys away."));
+            assertEquals(1, m.gone().size());
+        }
+    }
+
     @Test void 이_폰에_안_맞으면_까닭을_보이고_깔지_못한다() throws Exception {
         Map<String, Object> desktop = ext("wall", "1.0.0");
         desktop.put("needs", Examples.object("ubuntu", "desktop"));

@@ -363,13 +363,15 @@ public final class Extensions {
 
     /**
      * 고장난 것을 깔 때 폰에 남긴 묶음으로 다시 깐다 (규격 5.5). 묻고 까는 길은 {@link #install} 과 같다.
-     * 목록에 없어 받을 곳이 없는 것(파일로 넣은 것, 내려간 것)의 길이다
+     * 목록에 없어 받을 곳이 없는 것(파일로 넣은 것, 주소로 더했던 것)의 길이다
+     *
+     * @param withdrawn 부르는 때의 공식 목록이 그것을 내렸으면 그 까닭, 아니면 null. 시작할 때와 허용받은 뒤에 묻는다: 줄을 서거나 답을 기다리는 사이에 내려갈 수 있다
      */
-    Result reinstall(String id) {
+    Result reinstall(String id, Function<PhoneRecords.Entry, String> withdrawn) {
         return one(Work.INSTALL, null, () -> {
             PhoneRecords.Entry e = phone.read().get(id);
             if (e == null || e.digest().isEmpty()) return refused(Texts.get(R.string.ext_back_no_bundle));
-            return run(Offer.kept(phone.bundle(e.digest()), e), Set.of(), (other, from) -> null);
+            return run(Offer.kept(phone.bundle(e.digest()), e, () -> withdrawn.apply(e)), Set.of(), (other, from) -> null);
         });
     }
 
@@ -457,7 +459,9 @@ public final class Extensions {
         Outcome answer = ask(!consent ? Consent.closing(item(root, installed), open, by != null)
                 : Consent.request(item(root, installed), all.stream().filter(r -> r != root).map(r -> item(r, installed)).collect(Collectors.toList()), open, by != null)).outcome();
         Log.i(TAG, id + " 확인 → " + answer);
-        return answer == Outcome.ALLOWED ? allowed(root, all, old, false) : refused(why(answer));
+        if (answer != Outcome.ALLOWED) return refused(why(answer));
+        offer.mustStand();
+        return allowed(root, all, old, false);
     }
 
     /** 묶음은 멀쩡하지만 이 폰에 안 맞음 */

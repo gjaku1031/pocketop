@@ -20,6 +20,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -509,6 +511,30 @@ class MarketDeskTest {
         go.countDown();
         assertEquals("목록이 그새 바뀌어 \u2068ssh\u2069 을(를) 설치하지 않았어요. 다시 골라 주세요", done().get(0).title());
         assertEquals(List.of(), port.commands());
+    }
+
+    /** 폰에 남긴 묶음으로 다시 깔 때 (#167 리뷰): 줄을 선 사이에든 확인창이 떠 있는 사이에든 공식 목록이 내렸으면 깔지 않는다 */
+    @ParameterizedTest @ValueSource(booleans = {false, true}) void 다시_까는_사이에_내려갔으면_깔지_않는다(boolean asked) throws Exception {
+        open();
+        port.installed(ext("alice.note", "1.0.0"), ALICE.toString());
+        new PhoneRecords(port.phone()).follow(Records.read(port.guestHome()), false, r -> true);
+        new PhoneRecords(port.phone()).settled(List.of("alice.note"), true);
+        Market.Item i = item(shown(), Tab.INSTALLED, "alice.note");
+        assertEquals(List.of(Act.AGAIN, Act.REMOVE), i.acts);
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        if (!asked) work.execute(() -> { try { go.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } });
+        desk.install(i, Set.of());
+        if (asked) until(() -> !notices.waiting().isEmpty());
+        list.clear().removed("alice.note", ALICE.toString(), "It sent keys away.");
+        desk.refresh();
+        until(() -> !desk.state().refreshing());
+        go.countDown();
+        if (asked) allow();
+        Extensions.Result r = done().get(0);
+        assertFalse(r.done());
+        assertTrue(r.title().contains("It sent keys away."), r.title());
+        assertFalse(port.commands().contains("install"));
+        assertEquals(List.of(Act.REMOVE), item(desk.state().market(), Tab.INSTALLED, "alice.note").acts);
     }
 
     @Test void 지우지_못했으면_깔지_않는다() throws Exception {

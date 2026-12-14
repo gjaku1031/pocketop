@@ -9,6 +9,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 /**
  * 받을 수 있는 묶음 하나: 어디서 받고, 받은 것이 무엇이어야 하나.
@@ -32,22 +33,35 @@ final class Offer {
     /** 깔 때 폰에 남긴 것이면 그 장부의 줄. 아니면 null */
     private final PhoneRecords.Entry kept;
     private final File folder;
+    /** 공식 목록이 내렸으면 그 까닭, 아니면 null 을 준다 */
+    private final Supplier<String> withdrawn;
 
-    private Offer(Archive archive, ExtensionEntry listed, PhoneRecords.Entry kept, File folder) {
+    private Offer(Archive archive, ExtensionEntry listed, PhoneRecords.Entry kept, File folder, Supplier<String> withdrawn) {
         this.archive = archive;
         this.listed = listed;
         this.kept = kept;
         this.folder = folder;
+        this.withdrawn = withdrawn;
     }
 
     /** @param archive 그 항목의 저장소를 고정한 커밋에서 통째로 묶은 것 */
-    static Offer listed(ExtensionEntry e, Archive archive) { return new Offer(archive, e, null, null); }
+    static Offer listed(ExtensionEntry e, Archive archive) { return new Offer(archive, e, null, null, () -> null); }
 
     /** 디버그 명령으로 넣은 파일: 견줄 것이 없어 늘 확인 안 된 것이다 */
-    static Offer file(Archive archive) { return new Offer(archive, null, null, null); }
+    static Offer file(Archive archive) { return new Offer(archive, null, null, null, () -> null); }
 
-    /** 깔 때 폰에 남긴 묶음. 받을 것이 없다. 파일로 넣었거나 목록에서 내려간 확장도 이것으로 다시 깐다 (#167) */
-    static Offer kept(File folder, PhoneRecords.Entry e) { return new Offer(null, null, e, folder); }
+    /**
+     * 깔 때 폰에 남긴 묶음. 받을 것이 없다. 파일로 넣어 목록에 없는 확장도 이것으로 다시 깐다 (#167)
+     *
+     * @param withdrawn 부르는 때의 공식 목록이 그것을 내렸으면 그 까닭, 아니면 null
+     */
+    static Offer kept(File folder, PhoneRecords.Entry e, Supplier<String> withdrawn) { return new Offer(null, null, e, folder, withdrawn); }
+
+    /** 공식 목록이 내린 것이면 까닭을 말하며 던진다. 목록에서 받는 것은 고를 때 이미 목록에서 찾았다 */
+    void mustStand() throws ShownFailure {
+        String why = withdrawn.get();
+        if (why != null) throw new ShownFailure(Texts.get(R.string.market_gone, why));
+    }
 
     /**
      * 받아서 풀고, 목록이 말한 그 묶음인지 본다. 아니면 던진다.
@@ -57,6 +71,7 @@ final class Offer {
      */
     Received receive(File into, BooleanSupplier stopped) throws IOException {
         if (kept != null) {
+            mustStand();
             if (!folder.isDirectory()) throw new ShownFailure(Texts.get(R.string.ext_back_no_bundle));
             return kept(Bundle.kept(folder), kept);
         }

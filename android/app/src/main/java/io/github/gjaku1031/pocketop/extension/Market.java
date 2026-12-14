@@ -256,6 +256,9 @@ public final class Market {
      * @param e 그것을 잇는 목록의 항목. 없으면 null
      */
     private Item gone(PhoneRecords.Entry l, ExtensionEntry e) {
+        String withdrawn = withdrawn(view, l.id(), l.version(), l.origin());
+        if (withdrawn != null)
+            return new Item(l.id(), named(new Read(null, l.id(), null), l.id(), l.origin(), l.digest()), l.origin(), l.version(), Mark.GONE, withdrawn, List.of(Act.REMOVE), null, false);
         Read next = named(e == null ? new Read(null, l.id(), null) : read(e), l.id(), l.origin(), l.digest());
         List<Act> acts = new ArrayList<>(List.of(Act.REMOVE));
         if (e != null && next.why == null && conflicts(next.manifest).isEmpty()) acts.add(0, Act.AGAIN);
@@ -267,10 +270,10 @@ public final class Market {
     /** @param e 그것을 잇는 목록의 항목. 없으면 null */
     private Item installed(Records.Entry r, ExtensionEntry e) {
         Read now = placed.get(r.id());
-        Catalog.Standing standing = standing(r);
+        Catalog.Standing standing = standing(view, r.id(), r.version(), r.origin());
         List<Act> acts = new ArrayList<>(List.of(Act.REMOVE));
-        if (standing.kind == Catalog.Standing.Kind.REMOVED)
-            return new Item(r.id(), now, r.origin(), r.version(), Mark.GONE, UntrustedText.prose(local(standing.removed.reason)), acts, null, false);
+        String withdrawn = withdrawn(view, r.id(), r.version(), r.origin());
+        if (withdrawn != null) return new Item(r.id(), now, r.origin(), r.version(), Mark.GONE, withdrawn, acts, null, false);
         boolean half = !r.installed() && !busy, off = lost.containsKey(r.id()), unmoved = off && r.onPhone(), gone = off && !unmoved, broken = half || gone || port.broken(r.id());
         // 이름이 바뀐 것(next 의 id 가 다름)은 아직 잇지 못한다: 엔진에는 다른 확장이라 올리지 않고 하나 더 깐다
         boolean higher = standing.kind == Catalog.Standing.Kind.UPDATE && standing.next.id.equals(r.id()) && !half;
@@ -302,11 +305,17 @@ public final class Market {
     }
 
     /** 깔린 것과 목록의 사이. 파일로 넣은 것은 어느 목록의 것도 아니다 */
-    private Catalog.Standing standing(Records.Entry r) {
-        boolean official = r.origin().equals(Origin.OFFICIAL_TEXT);
-        Repository from = Repository.of(r.origin());
-        ExtVersion version = ExtVersion.of(r.version());
-        return version == null || !official && from == null ? Catalog.Standing.CURRENT : view.standing(r.id(), version, from, official);
+    private static Catalog.Standing standing(Catalog.View view, String id, String installed, String origin) {
+        boolean official = origin.equals(Origin.OFFICIAL_TEXT);
+        Repository from = Repository.of(origin);
+        ExtVersion version = ExtVersion.of(installed);
+        return version == null || !official && from == null ? Catalog.Standing.CURRENT : view.standing(id, version, from, official);
+    }
+
+    /** 공식 목록이 그 확장을 내렸으면 내린 까닭. 아니면 null */
+    static String withdrawn(Catalog.View view, String id, String installed, String origin) {
+        Catalog.Standing s = standing(view, id, installed, origin);
+        return s.kind == Catalog.Standing.Kind.REMOVED ? UntrustedText.prose(local(s.removed.reason)) : null;
     }
 
     /** 깔린 것을 잇는 목록의 항목. 없으면 null */

@@ -219,7 +219,7 @@ class AgainTest {
         assertEquals(Map.of("aa", "1.0.0"), extensions.broken());
         port.calls.clear();
 
-        f = CompletableFuture.supplyAsync(() -> extensions.reinstall("aa"));
+        f = CompletableFuture.supplyAsync(() -> extensions.reinstall("aa", e -> null));
         while (notices.waiting().isEmpty() && !f.isDone()) Thread.sleep(2);
         assertFalse(f.isDone(), "묻지 않고 끝남");
         assertTrue(installs().isEmpty(), "허용하기 전에는 깔지 않는다");
@@ -244,11 +244,11 @@ class AgainTest {
         CompletableFuture<Extensions.Result> f = again();
         notices.deny(TestNotices.first(notices).id());
         get(f);
-        Extensions.Result r = extensions.reinstall("aa");
+        Extensions.Result r = extensions.reinstall("aa", e -> null);
         assertFalse(r.done());
         assertTrue(r.title().contains("zz"), r.title());
         io.github.gjaku1031.pocketop.guest.Trees.removeTree(phone.bundle(phone.read().get("zz").digest()));
-        r = extensions.reinstall("zz");
+        r = extensions.reinstall("zz", e -> null);
         assertFalse(r.done());
         assertTrue(r.title().contains("폰에 남아 있지 않아요"), r.title());
         assertTrue(installs().isEmpty());
