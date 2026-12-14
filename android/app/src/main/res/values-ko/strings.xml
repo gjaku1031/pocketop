@@ -1571,6 +1571,9 @@
     <string name="ext_again_title">확장 %1$s 을(를) 다시 설치할까요?</string>
     <string name="ext_unchecked">확인 안 됨: Pocketop 이 살펴보지 않은 확장이에요. 저장소 소유자: %1$s</string>
     <string name="ext_unchecked_file">확인 안 됨: 파일로 넣은 확장이에요. Pocketop 이 살펴보지 않았어요</string>
+    <string name="ext_file_broken">확장 꾸러미(.tar.gz)가 아니거나 파일이 깨졌어요</string>
+    <string name="ext_file_big">꾸러미가 너무 커요 (%1$d MB, 파일 %2$d개까지)</string>
+    <string name="ext_file_official">%1$s 은(는) 공식 확장이 쓰는 id 예요. ‘소유자.이름’ 꼴의 다른 id 로 바꿔 주세요</string>
     <string name="ext_full_access">확장은 Pocketop 의 모든 권한을 가져요. 무선 디버깅을 페어링했으면 폰 셸까지예요. 아래 목록은 제작자가 밝힌 것이고, Pocketop 이 그대로 지키게 하지는 못해요.</string>
     <string name="ext_apt">apt 로 설치하는 패키지</string>
     <string name="ext_script_packages">스크립트가 설치하는 패키지 (우분투 저장소 밖)</string>
@@ -1817,6 +1820,9 @@
     <string name="market_add_bad">%1$s: 확장 규격에 맞지 않아요</string>
     <string name="market_add_many">한 저장소에서 확장은 %1$d개까지만 봐요. %2$d개는 보지 않았어요</string>
     <string name="market_add_hidden">%1$s: 공식 목록에 있거나 거기서 내려간 확장이라 더하지 않았어요</string>
+    <string name="market_file">파일에서 깔기</string>
+    <string name="market_file_note">깔린 확장의 새 판을 고르면 업데이트해요. 파일로 까는 확장은 확인 안 된 것이에요</string>
+    <string name="market_file_name">고른 파일</string>
     <string name="market_untagged">태그가 없어서 기본 브랜치의 마지막 커밋이에요 (%1$s)</string>
     <string name="market_list_changed">목록이 그새 바뀌어 %1$s 을(를) 설치하지 않았어요. 다시 골라 주세요</string>
     <string name="market_remove_title">%1$s 을(를) 제거할까요?</string>

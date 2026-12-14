@@ -59,6 +59,9 @@ public final class Catalog {
             return out;
         }
 
+        /** 공식 목록에 있거나 거기서 내린 id 인가. 어느 저장소의 것인지는 보지 않는다 */
+        public boolean reserved(String id) { return official != null && (official.find(id) != null || official.removed(id, null) != null); }
+
         /**
          * 깔린 확장 하나를 목록에 견준다.
          * @param repository   그것을 받은 저장소. 공식 목록에서 깐 것의 기록에는 저장소가 없다: null 이면 id 만으로 찾는다 (id 는 공식 목록 안에서 하나다)

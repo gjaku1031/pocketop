@@ -14,7 +14,7 @@ record Origin(Kind kind, Repository repository) {
         OFFICIAL,
         /** 목록 밖의 저장소: 커뮤니티 칸, 개발자 옵션의 URL 추가 */
         REPOSITORY,
-        /** 디버그 명령으로 넣은 파일. 디버그 빌드에만 있는 길이다 */
+        /** 파일: 개발자 옵션을 켠 사람이 마켓에서 고른 것 ({@link PickedFile}), 디버그 명령으로 넣은 것 */
         FILE
     }
 

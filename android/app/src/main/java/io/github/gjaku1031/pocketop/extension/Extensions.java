@@ -378,6 +378,20 @@ public final class Extensions {
 
     Result install(Offer offer, Set<String> optional, Source source) { return install(null, offer, optional, source); }
 
+    /**
+     * 사람이 파일 창에서 고른 꾸러미를 깔거나 올린다 (이 저장소 #171). 확인 안 된 것이라 늘 묻는다. 화면만 부른다: 명령 코어에 두면 저절로 MCP 도구가 된다
+     *
+     * @param official 공식 목록이 쓰는 id 인가
+     */
+    Result installFile(Offer.Archive picked, Predicate<String> official, Source source) {
+        return one(Work.INSTALL, null, () -> {
+            File copy;
+            try { copy = PickedFile.take(picked, port.work(), new ManifestReader(port.schema()), official, this::cancelled); }
+            catch (BundleArchive.Stopped e) { throw new InterruptedException("그만둠"); }
+            return run(Offer.file(() -> Files.newInputStream(copy.toPath())), Set.of(), source);
+        });
+    }
+
     private Result install(ByAgent agent, Offer offer, Set<String> optional, Source source) { return one(Work.INSTALL, agent, () -> run(offer, optional, source)); }
 
     private Result run(Offer offer, Set<String> optional, Source source) throws IOException, InterruptedException {

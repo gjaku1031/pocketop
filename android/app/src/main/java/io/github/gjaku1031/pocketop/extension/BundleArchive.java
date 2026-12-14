@@ -21,7 +21,7 @@ import java.util.function.BooleanSupplier;
 import java.util.zip.GZIPInputStream;
 
 /**
- * tar.gz 에서 묶음 폴더 하나를 푼다. 묶음이 앱에 들어오는 길은 이것뿐이다: 목록의 것(GitHub 이 저장소를 통째로 묶어 준 것)도, 디버그 명령으로 넣은 파일도.
+ * tar.gz 에서 묶음 폴더 하나를 푼다. 묶음이 앱에 들어오는 길은 이것뿐이다: 목록의 것(GitHub 이 저장소를 통째로 묶어 준 것)도, 파일에서 고른 것과 디버그 명령으로 넣은 것도.
  * 흘려보내며 그 폴더의 보통 파일만 쓴다. 링크는 만들지 않고 이름은 경로로 쓰기 전에 보므로, 폴더 밖에는 빈 폴더 하나도 생기지 않는다.
  */
 @NotShown("틀린 곳을 적는 로그")
@@ -108,7 +108,7 @@ final class BundleArchive {
 
         private int count(int n) throws IOException {
             if (stopped.getAsBoolean()) throw new Stopped();
-            if (n > 0 && (left -= n) < 0) throw new BadManifestException("bundle", "풀면 " + max + " 바이트가 넘음");
+            if (n > 0 && (left -= n) < 0) throw new BadManifestException.TooBig("풀면 " + max + " 바이트가 넘음");
             return n;
         }
 

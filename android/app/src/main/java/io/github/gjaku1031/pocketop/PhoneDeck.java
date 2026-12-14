@@ -239,7 +239,7 @@ class PhoneDeck implements TileGrid.Listener {
         pages.addView(reportPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         widgetPage = new WidgetPage(act, widgets);
         pages.addView(widgetPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        marketPage = new MarketPage(act, iconFace, ((DeckApp) act.getApplication()).market(), pressed);
+        marketPage = new MarketPage(act, iconFace, ((DeckApp) act.getApplication()).market(), pressed, () -> new DeckSettings(act).developer(), this::askExtensionFile);
         pages.addView(marketPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         themePage = new ThemePage(act, this::pickTheme);
         themesChanged = () -> h.post(() -> { if (themePage.view.getVisibility() == View.VISIBLE) themePage.draw(); });
@@ -951,6 +951,29 @@ class PhoneDeck implements TileGrid.Listener {
                     show(Page.MARKET);
                     if (!marketPage.add(Repository.typed(text))) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.market_busy));
                 });
+    }
+
+    /** 마켓의 '파일에서 깔기' (이 저장소 #171). 화면이 그려진 뒤에 개발자 옵션이 꺼졌을 수 있어 누를 때와 고른 뒤에 다시 본다 */
+    private void askExtensionFile() {
+        if (!new DeckSettings(act).developer()) marketPage.opened();   // 단추를 거둔다
+        else if (((DeckApp) act.getApplication()).market().state().busy()) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.market_busy));
+        else act.pickExtension();
+    }
+
+    /** 파일 창에서 확장 꾸러미를 골랐다 */
+    void pickedExtension(android.net.Uri file) {
+        if (!new DeckSettings(act).developer()) return;
+        android.content.ContentResolver from = act.getApplicationContext().getContentResolver();
+        show(Page.MARKET);
+        if (!marketPage.install(() -> {
+            try {
+                java.io.InputStream in = from.openInputStream(file);
+                if (in == null) throw new java.io.FileNotFoundException("파일을 내주지 않음");
+                return in;
+            } catch (RuntimeException e) {   // 파일을 내주는 앱이 던진 것이 그대로 넘어온다
+                throw new java.io.IOException(e);
+            }
+        })) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.market_busy));
     }
 
     /** 설정 화면의 누름을 명령 코어로. 값이 바뀐 것은 줄에 보이니 답은 알릴 것이 있을 때만 머리줄에 */

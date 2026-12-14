@@ -21,6 +21,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashMap;
@@ -124,6 +127,79 @@ class MarketDeskTest {
         assertEquals(Market.Mark.INSTALLED, item(desk.state().market(), Tab.OFFICIAL, "ssh").mark, "끝났을 때는 이미 다시 견준 뒤다");
         desk.opened();
         assertEquals(List.of(), desk.state().results(), "다시 열면 지난 결과는 치운다");
+    }
+
+    private Extensions.Result file(Offer.Archive a) throws Exception {
+        assertTrue(desk.installFile(a::open));
+        return done().get(0);
+    }
+
+    /** 개발자 옵션의 '파일에서 깔기' (이 저장소 #171): 확인 안 됨으로 묻고, 같은 길로 새 파일을 골라 올린다 */
+    @Test void 파일에서_고른_것도_묻고_깔고_새_파일로_올린다() throws Exception {
+        official(ext("ssh", "1.0.0"));
+        open();
+        shown();
+        Map<String, Object> one = ext("alice.note", "1.0.0");
+        assertTrue(desk.installFile(FakeExtensionPort.archive(one)::open));
+        until(() -> desk.state().job() != null && desk.state().job().stage() == Extensions.Stage.ASKING);
+        assertFalse(desk.installFile(FakeExtensionPort.archive(one)::open), "한 번에 하나");
+        String asked = TestNotices.first(notices).toString();
+        assertTrue(asked.contains("파일로 넣은 확장"), asked);
+        port.installed(one, "file");
+        allow();
+        assertTrue(done().get(0).done());
+        Market.Item i = item(desk.state().market(), Tab.INSTALLED, "alice.note");
+        assertFalse(i.official);
+        assertTrue(desk.state().market().detail(i).warning().contains("파일"));
+        assertFalse(file(FakeExtensionPort.archive(one)).done(), "같은 판");
+        assertTrue(desk.installFile(FakeExtensionPort.archive(ext("alice.note", "1.1.0"))::open));
+        until(() -> desk.state().job() != null && desk.state().job().stage() == Extensions.Stage.ASKING);
+        allow();
+        assertTrue(done().get(0).title().contains("업데이트"), () -> desk.state().results().toString());
+    }
+
+    /** 묻기 전에, 우분투를 건드리지 않고 */
+    @Test void 깨졌거나_너무_크거나_공식_id_를_쓴_파일은_까닭을_말하고_깔지_않는다() throws Exception {
+        official(ext("ssh", "1.0.0"));
+        official(ext("alice.star", "1.0.0"));
+        open();
+        shown();
+        byte[] whole = FakeExtensionPort.archive(ext("alice.note", "1.0.0")).open().readAllBytes();
+        TarBuilder big = new TarBuilder().file("x/big", 0644, "0".repeat((int) Bundle.MAX_BYTES + 1)), many = new TarBuilder();
+        for (int i = 0; i <= Bundle.MAX_FILES; i++) many.file("x/" + i, 0644, "");
+        InputStream endless = new InputStream() {
+            @Override public int read() { return 7; }
+            @Override public int read(byte[] b, int off, int len) { return len; }
+        };
+        Map<String, List<Offer.Archive>> refused = Map.of(
+                "깨졌어요", List.of(() -> new ByteArrayInputStream(new byte[0]), () -> new ByteArrayInputStream("<html>".getBytes()), () -> new ByteArrayInputStream(whole, 0, whole.length / 2),
+                        FakeExtensionPort.archive(new TarBuilder().file("x/README.md", 0644, "manifest 가 없다"))),
+                "너무 커요", List.of(FakeExtensionPort.archive(big), FakeExtensionPort.archive(many), () -> endless),
+                "공식 확장이 쓰는 id", List.of(FakeExtensionPort.archive(ext("ssh", "9.0.0")), FakeExtensionPort.archive(ext("alice.star", "9.0.0")), FakeExtensionPort.archive(ext("newcomer", "1.0.0"))),
+                "권한", List.of(() -> { throw new IOException(new SecurityException("Permission Denial")); }));
+        for (Map.Entry<String, List<Offer.Archive>> e : refused.entrySet()) for (Offer.Archive a : e.getValue()) {
+            Extensions.Result r = file(a);
+            assertFalse(r.done());
+            assertTrue(r.title().contains(e.getKey()), () -> e.getKey() + " ≠ " + r.title());
+        }
+        assertEquals(List.of(), port.commands());
+        assertFalse(stages.contains(Extensions.Stage.ASKING));
+    }
+
+    /** 다른 곳에서 깐 확장을 파일이 덮지 못한다 */
+    @Test void 다른_출처로_깐_같은_id_는_파일로_올리지_못한다() throws Exception {
+        open();
+        for (String from : List.of("official", "https://github.com/alice/note")) {
+            port.installed(ext("alice.note", "1.0.0"), from);
+            assertFalse(file(FakeExtensionPort.archive(ext("alice.note", "2.0.0"))).done(), from);
+        }
+        assertFalse(stages.contains(Extensions.Stage.ASKING));
+    }
+
+    @Test void 파일을_베끼는_동안에도_그만둘_수_있다() throws Exception {
+        open();
+        Extensions.Result r = file(() -> { desk.cancel(); return FakeExtensionPort.archive(ext("alice.note", "1.0.0")).open(); });
+        assertEquals("확장을 설치하지 못했어요: 그만뒀어요", r.title());
     }
 
     private static final Repository ALICE = Repository.of("https://github.com/alice/tools");

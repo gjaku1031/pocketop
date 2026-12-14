@@ -60,7 +60,7 @@ final class Fit {
     }
 
     /**
-     * 목록 밖의 확장이 공식 확장만 청할 수 있는 권한을 청하나. 디버그 명령으로 넣은 파일은 깔린다: 목록에 올리기 전에 폰에서 써 볼 수 있게.
+     * 목록 밖의 확장이 공식 확장만 청할 수 있는 권한을 청하나. 파일에서 깐 것은 받는다: 목록에 올리기 전에 폰에서 써 볼 수 있게.
      * 그 터미널에서도 MCP 는 되지 않는다 ({@link Extensions#mayUseMcp} 는 공식만 받는다)
      */
     static ShownText trusted(Manifest m, boolean outside) { return m.mcp() != null && outside ? ShownText.of(R.string.ext_fit_official) : null; }

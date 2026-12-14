@@ -242,7 +242,7 @@ DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets
 - MCP 로 온 청은 `mcp/ExtensionCommands` → `AgentExtensions` → `Extensions` 다. `Extensions.ByAgent` 가 붙고, 물을지와 묻는 일은 `Extensions` 안에서 한다 ([ADR-0055](adr/0055-agent-extension-requests.md)).
 - 확장이 쓴 글을 화면에 낼 때는 `UntrustedText` 를 거친다.
 - 앱의 파일의 자리는 `guest/GuestScripts` 의 표에 적는다. 확장이 그 경로를 선언하지 못하게 하는 목록(`guest-files.list`)이 거기서 나온다. 표 밖에서 게스트에 파일을 쓰면 그 파일은 지켜지지 않는다.
-- 파일에서 까는 것은 디버그 명령 `ext` 다 ([DEBUGGING](DEBUGGING.md#앱-디버그-인텐트)). 타일과 위젯을 붙이는 일은 #40·#42 가 잇는다.
+- 파일에서 까는 길은 마켓의 '파일에서 깔기'(개발자 옵션, `MarketDesk.installFile` → `PickedFile`)와 debug 종류의 디버그 명령 `ext` 다 ([DEBUGGING](DEBUGGING.md#앱-디버그-인텐트)). 타일과 위젯을 붙이는 일은 #40·#42 가 잇는다.
 
 **확장의 부탁** (`extension/Asks`, [ADR-0048](adr/0048-extension-asks-caller-from-process.md)): `pocketop-ext` ─ `/run/deck/ext.sock` ─ `AskSocket` ─ `Asks` ─ `Notices`. 누가 불렀는지는 `GuestCaller` 가 프로세스의 조상에서 찾고, 잦기는 `AskLimit` 이 센다.
 
@@ -283,4 +283,4 @@ main 의 extensions/index.json ─▶ CI (ext-index.yml): manifest 끼우기·�
 
 - 데스크탑 손질 `deck-desktop-tweaks.sh` 전부: 바탕 터미널(`deck-desktop-term`), 데스크탑 위 막대(`ui/DesktopBar`, `DesktopBarFeed`), 맥 배치, 앱 토글 단축키. 새 데스크탑의 것은 `extensions/` 의 `starter-mac`·`topbar-chips`·`desktop-terminal`·`launcher`·`theme-dark`(색과 단색 바탕) 이고, 앱 안의 것은 손질을 쓰던 홈에만 남아 있다 (`guest/TweakedHome`)
 - 터미널 머신과 herdr (`connect/`, `herdr/`, `guest/assets/linux/deck-herdr*`, 안내글 `assets/mcp/instructions-herdr.md`·`mcp-skills/herdr`). 확장은 `extensions/ssh` 다. 새 우분투에는 앱의 것을 넣지 않고, 앱이 준비해 주던 홈에서만 이어 간다 (`guest/HerdrHome`). 그 홈에는 확장을 한 번 권하고, 확장이 깔리면 앱의 것을 거둔다 (`extension/SshMove`)
-- Claude 사용량 (`usage/GuestClaudeUsage`, `tools/usage`)
+- Claude 사용량 (`usage/GuestClaudeUsage`, `tools/usage`). 위 막대에 그 칩이나 창이 보이는 동안만 조회한다 (`DesktopBarFeed.usageShown`)

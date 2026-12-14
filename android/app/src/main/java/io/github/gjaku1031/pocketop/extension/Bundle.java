@@ -103,8 +103,8 @@ final class Bundle {
     }
 
     static BadManifestException notFile(String rel) { return bad(rel + ": 보통 파일이 아님 (링크·장치는 넣을 수 없다)"); }
-    static BadManifestException tooMany() { return bad("파일은 " + MAX_FILES + " 개까지"); }
-    static BadManifestException tooBig() { return bad("묶음은 " + MAX_BYTES + " 바이트까지 (큰 파일은 assets 로)"); }
+    static BadManifestException tooMany() { return new BadManifestException.TooBig("파일은 " + MAX_FILES + " 개까지"); }
+    static BadManifestException tooBig() { return new BadManifestException.TooBig("묶음은 " + MAX_BYTES + " 바이트까지 (큰 파일은 assets 로)"); }
     private static BadManifestException bad(String text) { return new BadManifestException("bundle", text); }
 
     byte[] manifest() { return manifest; }

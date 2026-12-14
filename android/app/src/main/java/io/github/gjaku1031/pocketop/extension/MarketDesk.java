@@ -10,6 +10,7 @@ import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -258,6 +259,24 @@ public final class MarketDesk {
             Log.w(Extensions.TAG, from + " 을(를) 더하지 못함", e);
             return new Extensions.Result(false, Texts.get(R.string.market_add_failed, e instanceof BadManifestException ? Fit.BROKEN.get() : FailureText.text(e)), List.of());
         }
+    }
+
+    /** 사람이 고른 파일. 앞의 앱이 무엇을 던지든 IOException 으로 낸다. 연 쪽이 닫는다 */
+    public interface Picked { InputStream open() throws IOException; }
+
+    /**
+     * 파일 창에서 고른 꾸러미를 묻고 깐다 (이 저장소 #171). 의존은 공식 목록에서만 찾는다.
+     *
+     * @return 다른 일을 시켜 둔 동안이라 하지 않았으면 false
+     */
+    public boolean installFile(Picked file) {
+        return begin(Market.Act.INSTALL, Texts.get(R.string.market_file_name), 1, () -> {
+            Catalog.View view = catalog.get().view();
+            result(extensions.installFile(file::open, view::reserved, (id, from) -> {
+                for (ExtensionEntry e : view.official()) if (e.id.equals(id)) return Offer.listed(e, () -> catalog.get().archive(e));
+                return null;
+            }));
+        });
     }
 
     /** 개발자 옵션을 껐다: 주소로 더한 것을 커뮤니티 칸에서 뺀다 (결정 92). 깐 것은 남는다 */

@@ -24,6 +24,7 @@ import io.github.gjaku1031.pocketop.ui.TileGrid;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 
 /**
@@ -41,6 +42,9 @@ final class MarketPage {
     private final Context c;
     private final Typeface iconFace;
     private final MarketDesk desk;
+    /** 개발자 옵션이 켜져 있다. 파일 창을 연다 */
+    private final BooleanSupplier developer;
+    private final Runnable pickFile;
     private final LinearLayout tabs, status, list, detail;
     private final ScrollView detailScroll;
     private final Paint glyphs = new Paint();
@@ -57,10 +61,12 @@ final class MarketPage {
     /** 고른 확장의 설정 항목 (#40) */
     private final SettingsView.Rows settingRows;
 
-    MarketPage(Context c, Typeface iconFace, MarketDesk desk, SettingsView.Listener pressed) {
+    MarketPage(Context c, Typeface iconFace, MarketDesk desk, SettingsView.Listener pressed, BooleanSupplier developer, Runnable pickFile) {
         this.c = c;
         this.iconFace = iconFace;
         this.desk = desk;
+        this.developer = developer;
+        this.pickFile = pickFile;
         glyphs.setTypeface(iconFace);
         settingRows = new SettingsView.Rows(c, iconFace, pressed);
         view = SettingsView.column(c);
@@ -113,6 +119,15 @@ final class MarketPage {
     boolean add(Repository from) {
         tab = Market.Tab.COMMUNITY;
         boolean begun = desk.add(from);
+        show(desk.state(), settings);
+        return begun;
+    }
+
+    /** 연 다음에: 파일 창에서 고른 꾸러미를 깐다 (이 저장소 #171). 끝나면 보일 칸으로 간다. 다른 일을 하는 중이라 못 하면 false */
+    boolean install(MarketDesk.Picked file) {
+        tab = Market.Tab.INSTALLED;
+        picked = null;
+        boolean begun = desk.installFile(file);
         show(desk.state(), settings);
         return begun;
     }
@@ -187,6 +202,10 @@ final class MarketPage {
         list.removeAllViews();
         if (shown.market() == null) return;
         if (tab == Market.Tab.COMMUNITY) list.addView(text(Texts.get(R.string.market_community_note), 13, TileGrid.SUB, false), SettingsView.gap(c));
+        if (tab == Market.Tab.INSTALLED && developer.getAsBoolean()) {
+            list.addView(button(Texts.get(R.string.market_file), TileGrid.ACCENT, TileGrid.TILE, pickFile), SettingsView.gap(c));
+            list.addView(text(Texts.get(R.string.market_file_note), 13, TileGrid.SUB, false), SettingsView.gap(c));
+        }
         List<Market.Item> items = shown.market().items(tab);
         if (items.isEmpty()) list.addView(text(MarketWords.empty(tab), 15, TileGrid.SUB, false), SettingsView.gap(c));
         for (Market.Item i : items) list.addView(row(i), SettingsView.gap(c));

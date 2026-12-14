@@ -763,7 +763,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     /** 모니터에서 연 프로그램이 있을 수 있다 (결정 71): 앱이나 우분투를 통째로 내리면 닫힌다. 데스크탑 안의 창 하나하나는 앱이 모른다. 메인 스레드 */
     boolean monitorOpen() { return desktopOpen() || session.apps().programsOpen(); }
 
-    private static final int GUIDE = 70, PICK_BACKUP = 71, PICK_RESTORE = 72, PICK_PHOTO = 73, /** 여기부터 명령마다 하나 */ PICK_FILE = 74;
+    private static final int PICK_EXTENSION = 69, GUIDE = 70, PICK_BACKUP = 71, PICK_RESTORE = 72, PICK_PHOTO = 73, /** 여기부터 명령마다 하나 */ PICK_FILE = 74;
     private static final String PHOTO_FOR = "photoFor";
     /** 갤러리에서 고르는 그림이 들어갈 {확장, 설정 항목}. 갤러리가 떠 있는 동안 앱이 죽어도 남는다 ({@link #onSaveInstanceState}) */
     private String[] photoFor;
@@ -772,6 +772,11 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     void pickFile(String command) {
         // 어느 명령인지는 요청 번호에 싣는다: 파일 창이 떠 있는 동안 화면이 다시 만들어져도 남는다
         openPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_FILE + SettingsPage.FILE_COMMANDS.indexOf(command));
+    }
+
+    /** 깔 확장의 꾸러미를 고른다 (이 저장소 #171). 폰에 있는 파일만: 내려받으며 주는 저장소는 끝없이 기다리게 할 수 있고, 그동안 다른 확장 일이 막힌다 */
+    void pickExtension() {
+        openPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_LOCAL_ONLY, true), PICK_EXTENSION);
     }
 
     /**
@@ -828,6 +833,10 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         android.net.Uri u = data == null ? null : data.getData();
         if (request >= PICK_FILE && request < PICK_FILE + SettingsPage.FILE_COMMANDS.size()) {
             if (result == RESULT_OK && u != null) deck.pickedFor(SettingsPage.FILE_COMMANDS.get(request - PICK_FILE), u);
+            return;
+        }
+        if (request == PICK_EXTENSION) {
+            if (result == RESULT_OK && u != null) deck.pickedExtension(u);
             return;
         }
         if (request == PICK_PHOTO) {

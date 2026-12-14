@@ -1571,6 +1571,9 @@
     <string name="ext_again_title">Reinstall the extension %1$s?</string>
     <string name="ext_unchecked">Not reviewed: Pocketop has not checked this extension. Repository owner: %1$s</string>
     <string name="ext_unchecked_file">Not reviewed: this extension was loaded from a file. Pocketop has not checked it</string>
+    <string name="ext_file_broken">this is not an extension bundle (.tar.gz), or the file is damaged</string>
+    <string name="ext_file_big">the bundle is too big (up to %1$d MB and %2$d files)</string>
+    <string name="ext_file_official">%1$s is an id used by official extensions. Change it to another id in the form owner.name</string>
     <string name="ext_full_access">An extension gets everything Pocketop can do, including the phone shell if wireless debugging is paired. The list below is what its author declared. Pocketop can not enforce it.</string>
     <string name="ext_apt">Packages installed with apt</string>
     <string name="ext_script_packages">Packages installed by a script (outside the Ubuntu archive)</string>
@@ -1817,6 +1820,9 @@
     <string name="market_add_bad">%1$s: does not follow the extension spec</string>
     <string name="market_add_many">Only the first %1$d extensions in a repository are checked. Skipped: %2$d</string>
     <string name="market_add_hidden">%1$s: not added because it is in the official list or was taken down from it</string>
+    <string name="market_file">Install from a file</string>
+    <string name="market_file_note">Pick a newer file of the same extension to update it. Extensions from a file are not reviewed</string>
+    <string name="market_file_name">Chosen file</string>
     <string name="market_untagged">No version tag, so this is the last commit of the default branch (%1$s)</string>
     <string name="market_list_changed">The list changed in the meantime, so %1$s was not installed. Pick it again</string>
     <string name="market_remove_title">Remove %1$s?</string>
