@@ -101,6 +101,36 @@ class ThemeTest(EngineBase):
         self.same_files()
         self.gone("example.look")
 
+    def test_what_kde_rewrites_is_not_the_person(self):
+        """데스크탑을 껐다 켜면 KDE 가 고치는 줄 (F-160): 묻지도 알리지도 않고 되돌린다. 색의 값이 바뀌었으면 사람이 한 것이다"""
+        gtkrc, qt = HOME + "/.config/gtkrc", HOME + "/.config/Trolltech.conf"
+        files = (gtkrc, GLOBALS, qt)
+        kde = lambda day, scheme, color, more="": ("# created by KDE Plasma, %s\n#\nstyle\n" % day, "[General]\n%s[WM]\nactiveBackground=%s\n" % (scheme, color), "[qt]\n%sPalette=1\n" % more)
+        worn = kde("Mon", "ColorScheme=Look\nColorSchemeHash=old\n", "1,1,1")
+        apply = "\n".join("cat > '%s' <<'X'\n%sX" % f for f in zip(files, worn))
+        engine("install", themed(themes={"light": (apply, None, list(files)), "none": ("true", None, list(files))}), check=0)
+        for color, asked in (("1,1,1", []), ("9,9,9", ["~/.config/kdeglobals"])):
+            with self.subTest(color=color):
+                engine("theme-on", "example.look", "light", check=0)
+                for path, text in zip(files, kde("Tue", "ColorSchemeHash=new\n", color, "GUIEffects=none\nfont=\"Noto Sans\"\n")):
+                    write(path, text)
+                self.assertEqual(asked, engine("theme-changed", check=0)[1]["result"]["changed"])
+                res = engine("theme-off", check=0)[1]["result"]
+                self.assertEqual((asked, []), ([x["path"] for x in res["restored"]], res["kept"]))
+                self.assertEqual([False, False], [os.path.exists(p) for p in (gtkrc, qt)])
+                self.same_files()
+        engine("theme-on", "example.look", "none", check=0)   # 아무것도 쓰지 않은 테마
+        for path, text, asked in ((gtkrc, kde("Tue", "", "1")[0], []), (qt, "[qt]\n", []), (GLOBALS, "[WM]\n", ["~/.config/kdeglobals"])):
+            write(path, text)
+            self.assertEqual(asked, engine("theme-changed", check=0)[1]["result"]["changed"])
+        engine("theme-off", check=0)
+        self.same_files()
+        engine("theme-on", "example.look", "light", check=0)
+        os.unlink(gtkrc)
+        self.assertEqual(["~/.config/gtkrc"], engine("theme-changed", check=0)[1]["result"]["changed"], "지운 것은 사람이 한 것이다")
+        engine("theme-off", check=0)
+        self.gone("example.look")
+
     def test_what_the_person_changed(self):
         engine("install", themed(), check=0)
         for keep in (False, True):

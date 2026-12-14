@@ -9,7 +9,7 @@
     "ko": "폰 화면과 KDE 데스크탑을 함께 바꾸는 테마입니다. 테마를 해제하면 둘 다 전과 같아집니다. 우분투가 없는 폰에서는 폰 화면만 바꿉니다."
   },
   "author": { "name": "Example Author", "url": "https://example.com" },
-  "version": "1.0.1",
+  "version": "1.0.2",
   "license": "GPL-3.0-only",
   "minAppVersion": "0.1.0",
   "platforms": ["arm64-v8a"],

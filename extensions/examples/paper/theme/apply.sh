@@ -5,3 +5,5 @@ set -eu
 # KDE 의 도구는 화면에 붙지 못하면 죽는다. 데스크탑이 꺼져 있을 때도 도는 스크립트라 화면 없이 부른다. 떠 있는 데스크탑에는 D-Bus 로 알린다
 export QT_QPA_PLATFORM=offscreen
 plasma-apply-colorscheme BreezeLight
+# 색 구성 파일의 지문. 위의 명령은 앞 색 구성의 것을 남기고, 어긋나면 KDE 가 켜질 때 색 구성의 이름을 다른 파일로 옮겨 해제해도 남는다 (F-160)
+kwriteconfig6 --file kdeglobals --group General --key ColorSchemeHash "$(sha1sum < /usr/share/color-schemes/BreezeLight.colors | cut -d' ' -f1)"

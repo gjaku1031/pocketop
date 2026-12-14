@@ -244,6 +244,33 @@ def stamp(path):
     return "%s>%s" % (sha, digest(os.path.realpath(path))) if os.path.islink(path) else sha
 
 
+# KDE 가 데스크탑을 켤 때마다 사람과 상관없이 고치는 줄 (F-160) {~/.config 아래의 이름: 그 줄}: 새로 쓴 때, 색 구성의 이름과 지문, 처음 뜰 때 보태는 글꼴과 효과.
+# 사람이 색 구성을 바꾸면 색의 값이 함께 바뀌므로 이 줄을 빼고 봐도 놓치지 않는다
+KDE_LINES = {"gtkrc": rb"# created by KDE Plasma,.*\n", "gtkrc-2.0": rb"# created by KDE Plasma,.*\n", "kdeglobals": rb"ColorScheme(Hash)?=.*\n",
+             "Trolltech.conf": rb"(font|GUIEffects)=.*\n"}
+
+
+def substance(path):
+    """KDE 가 스스로 고치는 줄을 뺀 내용의 지문. 그런 줄이 있는 파일이 아니면 None"""
+    line = KDE_LINES.get(os.path.relpath(path, os.path.join(HOME, ".config")))
+    if not line or not os.path.isfile(path):
+        return None
+    with open(path, "rb") as f:
+        return hashlib.sha256(re.sub(rb"(?m)^" + line, b"", f.read())).hexdigest()
+
+
+def as_written(d):
+    """restore 로 선언한 파일 d 가 설치가(테마면 apply 가) 쓴 그대로인가. KDE 만 고친 것은 그대로로 친다"""
+    real = d["real"].rstrip("/")
+    if stamp(real) == d.get("sha"):
+        return True
+    if "substance" not in d:
+        return False   # 테마가 아니다
+    if d["sha"] is None:   # 색이 이미 같으면 KDE 의 도구는 쓰지 않고 끝나고, 옛 앱의 파일은 KDE 가 켜질 때 만든다
+        return os.path.relpath(real, os.path.join(HOME, ".config")) in KDE_LINES and os.path.basename(real) != "kdeglobals"
+    return bool(d["substance"]) and substance(real) == d["substance"]
+
+
 def copy_asset(src, dst, size, sha256):
     """자산 하나를 놓는다 → 적힌 그것이 맞나. 베끼며 센다: 먼저 보고 나중에 베끼면 그 사이에 바뀐 것을 놓친다"""
     h, left = hashlib.sha256(), size
@@ -1854,7 +1881,7 @@ class Engine:
         """설치 뒤에 바뀐 restore 파일 가운데 물어야 하는 것 (ifChanged: restore)"""
         later = self.later(rec)
         return sorted(d["path"] for d in rec["decls"] if d["mode"] == "restore" and d["ifChanged"] == "restore"
-                      and d["real"] not in later and stamp(d["real"]) != d.get("sha"))
+                      and d["real"] not in later and not as_written(d))
 
     def later(self, rec):
         """이 확장이 선언한 파일(restore·block)을 같은 방식으로 나중에 선언한 확장 가운데 가장 먼저 깔린 것 {경로: 그 확장의 기록} (규격 6장 "쌓인 사본").
@@ -2111,8 +2138,9 @@ class Engine:
             return
         # restore. 설치 뒤에 바뀐 것에는 사람이 지운 것도 든다 (now 가 None). 폴더가 되어 있으면 되돌리기를 골랐어도 남긴다: 폴더를 치워 둘 수 없다
         folder = os.path.isdir(real) and not os.path.islink(real)
-        if now == d.get("sha") or (d["ifChanged"] == "restore" and rec["changedChoice"] == "restore" and not folder):
-            if now != d.get("sha"):   # 바뀌어 있던 판은 치워 둔다
+        same = as_written(d)
+        if same or (d["ifChanged"] == "restore" and rec["changedChoice"] == "restore" and not folder):
+            if not same:   # 바뀌어 있던 판은 치워 둔다
                 entry = dict(path=d["path"])
                 if now is not None:
                     entry["replaced"] = self.aside_now(ext_id, real)
@@ -2288,7 +2316,7 @@ class Engine:
             self.theme_off("restore")
             raise Failed("script-timeout" if rc == "timeout" else "script-failed", script="apply", exit=rc, log=log)
         for d in decls:
-            d["sha"] = stamp(d["real"])
+            d.update(sha=stamp(d["real"]), substance=substance(d["real"]))
         if picture:
             # 다시 입히는데 사람이 이 테마 위에 다른 배경화면을 골라 두었다: 확장을 올렸다고 그것을 바꾸지 않는다
             own = read_json(OWN_WALLPAPER, {}) if again else {}
