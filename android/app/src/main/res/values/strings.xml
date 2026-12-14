@@ -96,7 +96,7 @@
     <string name="widgets_bar_note">Shown only when the Pocketop status widget is on the desktop panel. Use an extension that puts it there, such as the Mac-style one, or add it to the panel yourself</string>
     <string name="widgets_bar_end_note">Machine and usage show when there is a value. Camera and microphone show only while an app in Ubuntu uses them</string>
     <string name="widgets_desk">Desktop background</string>
-    <string name="widgets_desk_note">Install the “Top bar chips” extension (1.2.0 or later), right-click the desktop, choose “Add or manage widgets” and drag “Pocketop status” onto the desktop. Widgets here rest while a window covers them</string>
+    <string name="widgets_desk_note">Install the “Top bar chips” extension (1.2.0 or later), right-click the desktop, choose “Enter Edit Mode”, then “Add or Manage Widgets…”, and drag “Pocketop status” onto the desktop. Widgets here rest while a window covers them</string>
     <!-- 바탕에 놓았는데 켠 위젯이 없을 때의 카드 (ui/DeskCard). 두 줄 -->
     <string name="desk_empty">Choose what to show here in Pocketop\n→ Settings > Widgets</string>
     <!-- 확장의 위젯이 데스크탑 막대에서 여는 창에 줄이 하나도 없을 때 -->

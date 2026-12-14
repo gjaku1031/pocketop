@@ -96,7 +96,7 @@
     <string name="widgets_bar_note">데스크탑 막대에 Pocketop 상태 위젯이 있어야 보여요. 맥 스타일처럼 그것을 놓아 주는 확장을 쓰거나, 막대에 직접 더해 주세요</string>
     <string name="widgets_bar_end_note">머신과 사용량은 값이 있을 때, 카메라와 마이크는 우분투의 앱이 쓰는 동안에만 보여요</string>
     <string name="widgets_desk">데스크탑 바탕</string>
-    <string name="widgets_desk_note">확장 \'상단바 칩\'(1.2.0 이상)을 설치하고, 데스크탑 바탕을 오른쪽 클릭해 위젯 추가에서 \'Pocketop 상태\' 를 바탕에 끌어다 놓으면 보여요. 창이 가리고 있는 동안은 쉬어요</string>
+    <string name="widgets_desk_note">확장 \'상단바 칩\'(1.2.0 이상)을 설치하고, 데스크탑 바탕을 오른쪽 클릭해 \'편집 모드 들어가기\', \'위젯 추가 및 관리…\' 를 차례로 누르고 \'Pocketop 상태\' 를 바탕에 끌어다 놓으면 보여요. 창이 가리고 있는 동안은 쉬어요</string>
     <!-- 바탕에 놓았는데 켠 위젯이 없을 때의 카드 (ui/DeskCard). 두 줄 -->
     <string name="desk_empty">여기에 보일 위젯은 Pocketop 의\n설정 > 위젯 배치에서 골라요</string>
     <!-- 확장의 위젯이 데스크탑 막대에서 여는 창에 줄이 하나도 없을 때 -->

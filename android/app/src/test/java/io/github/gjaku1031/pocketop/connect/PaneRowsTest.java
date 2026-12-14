@@ -13,7 +13,7 @@ import java.util.List;
 /** 패널 목록 위젯의 줄 (#160) */
 class PaneRowsTest {
     private static AgentList.Agent agent(String name, String status, String title, String space) {
-        return new AgentList.Agent("w1:p1", "claude", status, "w1", space, 1, name, title, false, 1, "", false);
+        return new AgentList.Agent("w1:p1", "claude", status, "w1", space, 1, name, title, false, 1, "", false, name);
     }
 
     private static List<String> rows(WidgetValue v) {
@@ -26,10 +26,10 @@ class PaneRowsTest {
                         agent("넷", "idle", "", "앱"), agent("다섯", "working", "", "앱"), agent("여섯", "paused", "", "앱")))));
     }
 
-    @Test void 이름이_없으면_제목_에이전트_차례이고_길면_자른다() {
-        List<WidgetValue.Line> l = PaneRows.of(List.of(agent("", "idle", "세션 저장", ""), agent("", "idle", "", ""), agent("가".repeat(30), "idle", "", ""))).lines();
-        assertEquals("세션 저장", l.get(0).label());
-        assertEquals("claude", l.get(1).label());
+    @Test void 이름이_없으면_herdr_처럼_에이전트이고_길면_자른다() {
+        List<WidgetValue.Line> l = PaneRows.of(List.of(agent("", "idle", "세션 저장", ""), new AgentList.Agent("w1:p9", "", "idle", "w1", "", 1, "memo", "", false, 1, "", false, ""), agent("가".repeat(30), "idle", "", ""))).lines();
+        assertEquals("claude", l.get(0).label());
+        assertEquals("w1:p9", l.get(1).label(), "폴더에서 지어낸 이름(memo)은 herdr 화면에 없다");
         assertEquals("가".repeat(PaneRows.NAME_MAX - 1) + "…", l.get(2).label());
     }
 

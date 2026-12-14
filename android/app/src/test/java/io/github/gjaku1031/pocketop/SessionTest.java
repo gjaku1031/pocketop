@@ -284,7 +284,7 @@ class SessionTest {
     static AgentList.Agent pane(String id, String status, String name, long seq) { return pane(id, status, name, seq, false); }
 
     static AgentList.Agent pane(String id, String status, String name, long seq, boolean muted) {
-        return new AgentList.Agent(id, "claude", status, "wT", "Pocketop", 1, name, "터미널 제목", false, seq, "", muted);
+        return new AgentList.Agent(id, "claude", status, "wT", "Pocketop", 1, name, "터미널 제목", false, seq, "", muted, "");
     }
 
     @Test

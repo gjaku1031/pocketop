@@ -34,11 +34,14 @@ public final class AgentList {
         public final long seq;
         /** 탭 이름 (herdr 알림 본문의 셋째 칸). 모르면 빈 글 */
         public final String tab;
+        /** 사용자가 붙인 이름만 (herdr pane·agent rename). 없으면 빈 글: herdr 화면은 그때 {@link #agent} 를 보인다 */
+        public final String given;
         /** 머신에서 이 패인의 폰 알림을 껐다 ({@link AlertMute}) */
         public final boolean muted;
 
         public Agent(String paneId, String agent, String status, String workspaceId, String workspace, int spaceNumber,
-                     String name, String title, boolean focused, long seq, String tab, boolean muted) {
+                     String name, String title, boolean focused, long seq, String tab, boolean muted, String given) {
+            this.given = given;
             this.paneId = paneId;
             this.agent = agent;
             this.status = status;
@@ -104,7 +107,7 @@ public final class AgentList {
                 out.add(new Agent(pane, o.optString("agent", ""), o.optString("agent_status", "unknown"), ws,
                         labels.containsKey(ws) ? labels.get(ws) : "", number(numbers.get(ws)), name,
                         o.optString("terminal_title_stripped", "").trim(), o.optBoolean("focused", false),
-                        o.optLong("state_change_seq", -1), tab == null ? "" : tab, mute.has(name)));
+                        o.optLong("state_change_seq", -1), tab == null ? "" : tab, mute.has(name), label.trim()));
             }
             return out;
         } catch (JSONException e) {

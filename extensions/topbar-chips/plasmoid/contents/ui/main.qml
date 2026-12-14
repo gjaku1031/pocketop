@@ -244,11 +244,14 @@ PlasmoidItem {
             cards: root.bar && root.bar.desk ? root.bar.desk.cards : []
             stale: root.stale
             family: root.family
-            // 처음 놓을 때의 크기. 그 뒤로는 사람이 정한다
+            // 처음 놓을 때의 크기. 카드가 오면 그 키까지 늘고 (wantH), 사람이 크기를 바꾼 뒤로는 사람의 것이다
             implicitWidth: 300
             implicitHeight: 260
             Layout.minimumWidth: 160
-            Layout.minimumHeight: 60
+            Layout.minimumHeight: wantH
+            editing: !!root.Plasmoid.containment && !!root.Plasmoid.containment.corona && root.Plasmoid.containment.corona.editMode
+            fitted: root.Plasmoid.configuration.deskHeight
+            onFit: h => root.Plasmoid.configuration.deskHeight = h
             Layout.preferredWidth: 300
             Layout.preferredHeight: 260
             onPressed: (id, card) => root.toggle(id, card)

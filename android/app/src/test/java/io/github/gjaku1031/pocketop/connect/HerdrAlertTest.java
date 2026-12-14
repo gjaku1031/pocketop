@@ -17,12 +17,12 @@ import java.util.Set;
  */
 class HerdrAlertTest {
     static AgentList.Agent pane(String id, String status, String space, String name, long seq) {
-        return new AgentList.Agent(id, "claude", status, "w", space, 1, name, "터미널 제목", false, seq, "", false);
+        return new AgentList.Agent(id, "claude", status, "w", space, 1, name, "터미널 제목", false, seq, "", false, "");
     }
 
     /** Pocketop 스페이스의 탭 tab 에 있는 패인. 이름이 helper- 로 시작하면 폰 알림을 끈 패인 */
     static AgentList.Agent inTab(String tab, String name, String status, long seq) {
-        return new AgentList.Agent("wT:" + name, "claude", status, "w", "Pocketop", 1, name, "", false, seq, tab, name.startsWith("helper-"));
+        return new AgentList.Agent("wT:" + name, "claude", status, "w", "Pocketop", 1, name, "", false, seq, tab, name.startsWith("helper-"), "");
     }
 
     /** dev 의 같은 탭 두 패인 (ui·arch) + 다른 스페이스의 한 패인 */
@@ -84,7 +84,7 @@ class HerdrAlertTest {
     @Test
     void 스페이스_번호가_다르면_다른_스페이스() {
         assertNull(find("claude needs attention", "Pocketop · 2", PANES), "본문 둘째 칸 = 스페이스 번호 (workspace list 의 number)");
-        AgentList.Agent unknown = new AgentList.Agent("wT:p5", "claude", "blocked", "w", "Pocketop", 0, "번호 모름", "", false, 1, "", false);
+        AgentList.Agent unknown = new AgentList.Agent("wT:p5", "claude", "blocked", "w", "Pocketop", 0, "번호 모름", "", false, 1, "", false, "");
         assertEquals("번호 모름", find("claude needs attention", "Pocketop · 2", List.of(unknown)).title, "번호를 모르면 이름만 본다");
     }
 

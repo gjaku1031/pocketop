@@ -70,9 +70,9 @@ public final class PaneRows {
         }
     }
 
-    /** 이름이 없으면 터미널 제목, 에이전트, herdr 의 번호 */
+    /** herdr 화면에 보이는 이름: 사용자가 붙인 이름, 없으면 에이전트 (codex). 폴더에서 지어낸 이름은 쓰지 않는다. 그것도 없으면 터미널 제목, herdr 의 번호 */
     private static String name(AgentList.Agent a) {
-        for (String s : new String[]{a.name, a.title, a.agent}) if (!s.isEmpty()) return s;
+        for (String s : new String[]{a.given, a.agent, a.title}) if (!s.isEmpty()) return s;
         return a.paneId;
     }
 

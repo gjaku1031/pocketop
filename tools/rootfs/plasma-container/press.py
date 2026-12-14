@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""키보드로 누른 것처럼 KWin 에 키를 넣는다 (org_kde_kwin_fake_input). KWin 은 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 로 떠 있어야 한다.
-usage: press.py <키…>   evdev 번호를 차례로 누르고 거꾸로 뗀다. Alt+T 는 56 20, ⌘N 은 125 49"""
+"""키보드와 마우스로 한 것처럼 KWin 에 넣는다 (org_kde_kwin_fake_input). KWin 은 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 로 떠 있어야 한다.
+usage: press.py <키…>   evdev 번호를 차례로 누르고 거꾸로 뗀다. Alt+T 는 56 20, ⌘N 은 125 49
+       press.py drag <x1> <y1> <x2> <y2>   왼쪽 단추로 끈다. 먼저 근처에서 머문다: 편집 모드의 손잡이는 가리켜야 나온다"""
 import os
 import socket
 import struct
@@ -53,9 +54,28 @@ last += 1
 fake = last
 send(2, 0, struct.pack("=I", found[0]) + text("org_kde_kwin_fake_input") + struct.pack("=II", 4, fake))
 send(fake, 0, text("test") + text("test"))
+
+
+def done():
+    for _ in events():
+        pass
+
+
+if sys.argv[1] == "drag":
+    x1, y1, x2, y2 = map(float, sys.argv[2:])
+    steps = [(x1 - 60, y1 - 60, 1.5), (x1 - 20, y1 - 20, 1.5), (x1, y1, 0.5)]
+    moves = [(x1 + (x2 - x1) * i / 20, y1 + (y2 - y1) * i / 20, 0.05) for i in range(1, 21)]
+    for n, (x, y, rest) in enumerate(steps + moves):
+        if n == len(steps):
+            send(fake, 2, struct.pack("=II", 0x110, 1))
+        send(fake, 9, struct.pack("=ii", int(x * 256), int(y * 256)))
+        done()
+        time.sleep(rest)
+    send(fake, 2, struct.pack("=II", 0x110, 0))
+    done()
+    sys.exit()
 keys = [int(k) for k in sys.argv[1:]]
 for key, state in [(k, 1) for k in keys] + [(k, 0) for k in reversed(keys)]:
     send(fake, 10, struct.pack("=II", key, state))
-    for _ in events():
-        pass
+    done()
     time.sleep(0.03)
