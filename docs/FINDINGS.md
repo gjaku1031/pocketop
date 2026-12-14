@@ -309,8 +309,14 @@
 - 대처: 그 폴더를 `/etc/ld.so.conf.d/` 에 넣고 `ldconfig` 를 돌린다 (`deck-runpath-sync`, apt 뒤에 저절로).
 
 <a id="f-11"></a>
-### F-11. 게스트의 GNU tar 가 큰 압축을 풀다 `openat2` ENOSYS 로 멈춘다
-- 대처: 폰의 시스템 tar 로 푼다.
+### F-11. 게스트의 tar 가 폴더가 든 압축을 하나도 못 푼다: `openat2` ENOSYS
+- 증상: `tar: a/f: Cannot open: Function not implemented`(함수를 구현하지 않았습니다), 종료 2. 크기와 상관없다. 폴더 없는 파일, 만들기(`tar c`), 파이썬 `tarfile`, `apt install` 은 된다. `dpkg-deb -x`, `apt-get source` 도 tar 를 띄우므로 같이 깨진다.
+- 원인: 우분투의 tar 는 CVE-2025-45582 를 고친 1.35+dfsg-4ubuntu0.2(2026-06)부터 풀 폴더를 `openat2(RESOLVE_BENEATH)` 로 연다. 압축 안의 링크를 거쳐 폴더 밖에 쓰지 못하게 하려는 것이다. 안드로이드는 앱의 `openat2` 를 막는다.
+  상류 훅은 "부르는 쪽(gnulib)이 스스로 걷는다" 고 보고 ENOSYS 를 돌려줬다. 우분투 26.04 는 glibc 2.43 에 `openat2` 가 있어 tar 에 그 코드가 묶이지 않았다.
+- 언제부터: 게스트의 tar 가 ubuntu0.2 이상이면 앱의 모든 판(0.1.0~0.5.0)에서. 앱이 까는 우분투 base 26.04.1 에 이미 0.4 가 들어 있어 새로 깐 것도 같다. 전에는 "큰 압축" 이라고만 적혀 있었다.
+- 대처: 훅이 길을 한 칸씩 `O_NOFOLLOW` 로 걸어 같은 약속을 지킨다 (`tools/hook-build/deck/openat2.c`). 밖으로 나가면 커널처럼 `EXDEV` 다. 플래그를 버리고 `openat` 으로 열거나 tar 를 낮은 판으로 묶어 두면 CVE 가 되살아나므로 하지 않는다.
+- 남은 것: `RESOLVE_IN_ROOT`·`NO_XDEV`·`CACHED` 와 `syscall(SYS_openat2)` 로 직접 부른 것은 전처럼 ENOSYS 다. 우분투 데스크탑까지 깐 패키지 약 880개에서 glibc 의 `openat2` 를 부르는 것은 tar 하나였다.
+- 시험: `tools/hook-build/test/openat2-test.sh` (진짜 커널의 답과 견주고, 진짜 tar 로 밖에 쓰기를 막는지 본다).
 
 <a id="f-12"></a>
 ### F-12. 훅을 빌드할 때 GCC 15 와 glibc 2.43 에서 막힌다
