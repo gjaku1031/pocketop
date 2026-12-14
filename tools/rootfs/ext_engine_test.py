@@ -261,7 +261,8 @@ class EngineBase(unittest.TestCase):
     @staticmethod
     def first_packages():
         """사람이 깐 패키지 둘과, 설정만 남은 것 하나 (rc)"""
-        sh("apt-get install -y --allow-downgrades --reinstall pkt-user pkt-up=9999:1.0 pkt-conf")
+        # ca-certificates 는 앱이 확장보다 먼저 까는 것이다 (deck-guest-setup). 바탕의 apt 가 추천하므로, 없는 채로 확장이 들이면 지워도 남는다 (#167)
+        sh("apt-get install -y --allow-downgrades --reinstall ca-certificates pkt-user pkt-up=9999:1.0 pkt-conf")
         with open("/etc/pkt-conf.conf", "w") as f:
             f.write("mine\n")
         sh("apt-get remove -y pkt-conf")
