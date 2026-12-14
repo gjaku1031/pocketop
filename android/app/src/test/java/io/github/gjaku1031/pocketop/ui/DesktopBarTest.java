@@ -111,6 +111,18 @@ class DesktopBarTest {
     }
 
     @Test
+    void 연결_창이_없으면_붙은_머신이_있어도_연결_칩이_없다() throws Exception {
+        // 확장 ssh 를 깔기 전에 연 herdr 가 아직 붙어 있는 때: 서버 칩은 확장의 것 하나다. 창이 없는 앱의 칩은 눌러도 아무 일이 없었다
+        WidgetChip link = new WidgetChip("ssh/link", true, 40, new PaintOps(FAKE), true, null);
+        JSONObject o = new JSONObject(DesktopBar.body(FAKE, "dev", false, TopBarLine.machine("dev", MachineStats.parse(MachineStatsTest.SAMPLE), false), null,
+                "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[]{null, panel(), panel()}, DesktopBar.Anim.NONE, NO_MEDIA,
+                List.of("pocketop/bar-connect", "ssh/link", "pocketop/bar-machine", "pocketop/bar-clock"), List.of(link)));
+        assertEquals(List.of("ssh/link", "machine", "clock"), ids(o));
+        for (String id : List.of("connect", "machine", "usage"))   // main.qml 이 늘 눌린다고 보는 칩들
+            assertTrue(!ids(o).contains(id) || o.getJSONObject("panels").has(id), id + " 칩에 창이 없다");
+    }
+
+    @Test
     void 시계_칩은_바탕과_시계_자리() throws Exception {
         JSONObject c = chip(bar(null, null, null), "clock");
         JSONArray ops = c.getJSONArray("ops");
@@ -269,7 +281,7 @@ class DesktopBarTest {
     void 아이콘_움직임_상태는_칩마다_anim() throws Exception {
         MachineStats s = MachineStats.parse(MachineStatsTest.SAMPLE);
         JSONObject o = new JSONObject(DesktopBar.body(FAKE, "dev", false, TopBarLine.machine("dev", s, false), TopBarLine.usage(USAGE),
-                "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[3], DesktopBar.Anim.of(65, true), NO_MEDIA, ALL, List.of()));
+                "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[]{panel(), panel(), panel()}, DesktopBar.Anim.of(65, true), NO_MEDIA, ALL, List.of()));
         assertTrue(chip(o, "machine").getJSONObject("anim").getBoolean("spin"), "65% ≥ 30%");
         assertTrue(chip(o, "usage").getJSONObject("anim").getBoolean("working"));
         assertFalse(chip(o, "connect").has("anim"));

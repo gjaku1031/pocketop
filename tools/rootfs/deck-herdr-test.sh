@@ -45,5 +45,22 @@ check 'has HERDR-RAN && ! has "$RESTORE"' "CLI(herdr workspace list)는 터미�
 run ok bash -c "bash $(printf %q "$HERDR") dev > $(printf %q "$T/file")"
 check '! grep -qF -- "$RESTORE" "$T/file"' "바깥이 터미널이 아니면 되돌리는 줄을 내지 않는다"
 
+# 확장 ssh 로 넘긴 뒤 (~/.bashrc 의 앱 블록이 없다): 전에 열어 둔 셸의 alias 와 herdr 도 확장으로 붙는다
+mkdir -p "$T/ext"
+printf '#!/bin/sh\necho "EXT-GO $*"\n' > "$T/ext/go"
+chmod +x "$T/ext/go"
+export POCKETOP_SSH_LIB=$T/ext
+printf '# >>> Deck: herdr alias (Deck 이 고쳐 씀) >>>\n' > "$T/home/.bashrc"
+run ok bash "$HERDR" dev
+check 'has HERDR-RAN && ! has EXT-GO' "확장을 까는 중이면(앱의 블록이 아직 있음) 하던 대로 붙는다"
+: > "$T/home/.bashrc"
+run ok bash "$HERDR" dev
+check 'has "EXT-GO --herdr --remote dev" && ! has HERDR-RAN' "넘긴 뒤에는 옛 alias 도 확장으로 붙는다"
+run ok bash "$T/bin/herdr" workspace list
+check 'has "EXT-GO --herdr workspace list"' "넘긴 뒤의 herdr 도 인자 그대로 확장으로"
+rm "$T/ext/go"
+run ok bash "$HERDR" dev
+check 'has HERDR-RAN' "확장을 지웠으면 하던 대로 붙는다"
+
 [ $fail = 0 ] && echo "모두 통과"
 exit $fail

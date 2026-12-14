@@ -91,6 +91,9 @@ public final class LinuxRuntime {
             if (herdr) installScript(r, g);
             else removeScript(r, g);
         }
+        // 붙은 표시(connect/HerdrTarget)에서 죽은 줄을 치우는 것은 deck-herdr 다. 그것을 치운 우분투에서는 남은 줄의 pid 를 다른 프로세스나
+        // 스레드가 다시 쓰면 붙지도 않은 머신이 붙은 것으로 보인다
+        if (!herdr) guestRun("herdr-target").delete();
         prepared = true;
     }
 

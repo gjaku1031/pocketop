@@ -96,7 +96,7 @@ public final class DesktopBar {
      * @param machine 머신 칩 모양 ({@link TopBarLine#machine}, 숨김이면 null)
      * @param usage   사용량 칩 모양 ({@link TopBarLine#usage}, 숨김이면 null)
      * @param clock   지금 시계 글 ({@link TopBarLine#clock}: 칩 너비를 잰다. 글은 위젯이 매분 채운다)
-     * @param panels  창 셋 (연결·모니터링·사용량, 이 차례. 없는 것은 null). 붙은 머신도 연결 창도 없으면 연결 칩이 없다
+     * @param panels  창 셋 (연결·모니터링·사용량, 이 차례. 없는 것은 null). 연결 창이 없으면 연결 칩도 없다
      * @param nowMs   쓴 때 (벽시계). 위젯은 오래된 값을 흐리게 보인다
      */
     public static String json(DeckPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
@@ -137,7 +137,8 @@ public final class DesktopBar {
                     .put("bg", Palette.hex(Palette.CRUST)).put("line", Palette.hex(Palette.MANTLE)));
             o.put("link", new JSONObject().put("name", target == null ? JSONObject.NULL : target).put("ok", target != null && !failing));
             Map<String, JSONObject> made = new HashMap<>();
-            if (target != null || panels[0] != null) made.put(BuiltinWidgets.barId("connect"), connectChip(p, target));
+            // 창이 없으면 칩도 없다: 확장 ssh 가 깔린 동안 서버 칩은 확장의 것 하나다 (깔기 전에 연 herdr 가 아직 붙어 있어도)
+            if (panels[0] != null) made.put(BuiltinWidgets.barId("connect"), connectChip(p, target));
             for (WidgetChip c : extra) made.put(c.id(), chip(c.id(), c.w(), c.ops(), null).put("side", c.start() ? "start" : "end").put("press", c.press()));
             if (machine != null) made.put(BuiltinWidgets.barId("machine"), meterChip(p, "machine", machine).put("anim", new JSONObject().put("spin", anim.spin)));
             if (usage != null) made.put(BuiltinWidgets.barId("usage"), meterChip(p, "usage", usage).put("anim", new JSONObject().put("working", anim.working)));

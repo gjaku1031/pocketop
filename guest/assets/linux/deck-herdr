@@ -38,6 +38,10 @@ case ${0##*/} in
     ;;
 esac
 home=${HOME:-/home/ubuntu}
+# 머신 붙기를 확장 ssh 로 넘긴 뒤에도 (앱이 ~/.bashrc 의 제 블록을 뺐다) 전에 열어 둔 셸에는 옛 alias 가 남아 있다: 확장으로 붙어야
+# 막대의 칩과 알림이 그 머신을 안다. 이 파일은 앱이 다음에 뜰 때 치운다
+ext=${POCKETOP_SSH_LIB:-/usr/local/lib/pocketop-ssh}/go
+if [ -x "$ext" ] && ! grep -q '^# >>> Deck: herdr ' "$home/.bashrc" 2>/dev/null; then exec "$ext" --herdr "$@"; fi
 herdr=$home/.local/bin/herdr
 if [ ! -x "$herdr" ]; then
   t "deck-herdr: $herdr 가 없어요 (Pocketop 이 켤 때 GitHub 에서 받아요: 망을 확인하고 Pocketop 을 다시 켜 보세요)" \
