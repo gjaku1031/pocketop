@@ -286,7 +286,7 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 태그 `DeckCapability`. 앱이 뜰 때 판정 한 줄(`능력표: MONITOR_PACING=NO …`)과 까닭이 붙은 표를 적는다. 무선 디버깅에 처음 붙으면 `셸이 본 능력 …` 이 이어진다.
 
 - 셸에 다시 묻게 하기(debug 종류만): `adb shell run-as io.github.gjaku1031.pocketop rm shared_prefs/deck-capability.xml` 뒤 앱을 다시 띄운다. "확인 안 된 기기" 줄도 다시 나온다.
-- DeX: 화면이 바뀌고 4초 뒤 `DeX 켜짐, 앱이 쓰는 모니터 없음` 이면 Deck 알림이 뜬다.
+- DeX: 화면이 바뀌고 4초 뒤 `DeX 켜짐, 앱이 쓰는 모니터 없음` 이면 Deck 알림이 뜬다. 앱이 뜰 때 `DeX 가 있는 폰: 새 DeX, 종류 …, 앱이 읽은 상태 …` 한 줄이 나온다 (DeX 가 없는 폰에는 없다). 새 DeX 의 상태가 `UNKNOWN` 이면 앱이 설정값을 읽지 못하는 폰이라 셸에 묻고, 무선 디버깅이 안 되면 `DeX 모름` 이고 알리지 않는다. 셸로는 `adb shell settings get system dex_on_external_display` (1 = DeX 가 모니터에서 돎).
 
 ## 그 밖의 확인
 

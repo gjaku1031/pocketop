@@ -39,7 +39,7 @@ Text input supports **English and Korean only**. Other CJK input methods are not
 2. Open the file. If Android asks, allow your browser or file app to install unknown apps. You can turn that off again afterwards.
 3. Google Play Protect will probably warn you. [What it means, and what to tap](#if-play-protect-blocks-the-app).
 4. Open Pocketop and follow the setup guide. It installs Ubuntu, turns on wireless debugging with you, and installs the desktop.
-5. Plug in the monitor and tap the **Ubuntu desktop** tile. If Samsung DeX starts instead, turn off its auto start; the guide shows where.
+5. Plug in the monitor and tap the **Ubuntu desktop** tile. If Samsung DeX starts instead, turn off its auto start (on newer One UI, choose mirroring instead of Extended); the guide shows where.
 
 ### If Play Protect blocks the app
 

@@ -1311,7 +1311,7 @@
     <string name="capability_why_not_qualcomm">퀄컴 칩을 쓴 폰에서만 돼요</string>
     <string name="capability_why_meta_key">삼성 키 잡기 API 가 있어요</string>
     <string name="capability_why_no_meta_key">삼성 키 잡기 API 가 없어 안드로이드가 그 키를 가져가요</string>
-    <string name="capability_why_dex">DeX 가 있는 폰이에요. DeX 자동 시작이 켜져 있으면 모니터를 가져가요</string>
+    <string name="capability_why_dex">DeX 가 있는 폰이에요. 모니터를 꽂을 때 DeX 가 뜨면 모니터를 가져가요</string>
     <string name="capability_why_no_dex">DeX 가 없는 폰이에요</string>
     <string name="capability_why_adreno">Adreno GPU 예요</string>
     <string name="capability_why_no_adreno">Adreno GPU 가 아니라 폰의 드라이버를 써요</string>
@@ -1323,6 +1323,7 @@
     <string name="capability_why_no_layouts">Android 13 부터 돼요</string>
     <string name="notice_dex_title">DeX 가 모니터를 가져갔어요</string>
     <string name="notice_dex_text">DeX 가 모니터를 쓰는 동안에는 Pocketop 이 데스크탑을 띄울 수 없어요. DeX 를 끄고, 설정 › 기기 간 연결(또는 연결된 기기) › Samsung DeX 에서 자동 시작도 꺼 주세요.</string>
+    <string name="notice_dex_text_renewed">DeX 가 모니터를 쓰는 동안에는 Pocketop 이 데스크탑을 띄울 수 없어요. 설정 › 기기 간 연결(또는 연결된 기기) › Samsung DeX › 연결된 디스플레이에서 확장 대신 미러링을 골라 주세요.</string>
 
     <!-- 설정의 우분투 묶음과 그 명령 (SettingsUbuntu, mcp/GuestCommands·BackupCommands, #17) -->
     <string name="backup_picked">고른 파일</string>
@@ -1469,10 +1470,13 @@
     <string name="guide_skip">나중에 하기</string>
     <string name="guide_dex">DeX 끄기</string>
     <string name="guide_dex_intro">모니터를 꽂을 때 삼성 DeX 가 저절로 시작하면 DeX 가 모니터를 가져가서 Pocketop 이 쓸 수 없어요. DeX 자동 시작을 꺼 주세요.</string>
+    <string name="guide_dex_intro_renewed">모니터를 꽂을 때 화면이 확장되면 삼성 DeX 가 모니터를 가져가서 Pocketop 이 쓸 수 없어요. 확장 대신 미러링을 골라 주세요.</string>
     <string name="guide_dex_on">지금 DeX 가 켜져 있어요. 먼저 DeX 를 꺼 주세요.</string>
     <string name="guide_dex_devices">설정 › 기기 간 연결 (또는 연결된 기기)</string>
     <string name="guide_dex_row">Samsung DeX</string>
     <string name="guide_dex_auto">HDMI가 연결되면 자동으로 시작</string>
+    <string name="guide_dex_display">연결된 디스플레이</string>
+    <string name="guide_dex_mirror">미러링으로</string>
     <string name="guide_dex_done">껐는지는 Pocketop 이 읽을 수 없어요. 이미 껐으면 다음으로 넘어가세요. 나중에 DeX 가 모니터를 가져가면 알려 드려요.</string>
     <string name="guide_wireless_intro">안드로이드는 앱이 프로그램을 많이 띄우면 몇 개를 저절로 꺼요. 무선 디버깅으로 이 한도를 풀어야 데스크탑이 꺼지지 않아요. 모니터를 고주사율로 쓰는 데도 필요해요.</string>
     <string name="guide_wireless_notices">페어링 코드는 Pocketop 알림에 넣어요. 지금은 알림이 꺼져 있으니 먼저 켜 주세요.</string>

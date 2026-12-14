@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.database.ContentObserver;
 import android.hardware.display.DisplayManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,17 +13,20 @@ import android.provider.Settings;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.capability.Readings.Found;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;
 import io.github.gjaku1031.pocketop.notice.DeckRequest;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.Outcome;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
+import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /** DeX 가 모니터를 가져갔는지 지켜본다 ({@link DexTakeover} 의 안드로이드 쪽). 메인 스레드에서만 */
 public final class DexWatch {
     /** 마지막 소식 뒤 이만큼 조용하면 본다: 꽂은 직후 화면이 빠졌다 붙는 사이(10초에 세 번)보다 길다 */
     private static final long SETTLE_MS = 4_000;
+    private static final long SHELL_MS = 8_000;
     private static final String KEY = "dex-takeover";
 
     private static boolean started;
@@ -31,12 +35,19 @@ public final class DexWatch {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final DexTakeover takeover;
     private final Runnable look = this::look;
+    /** 새 DeX 다: 서비스도 삼성의 방송도 없다 */
+    private final boolean renewed;
+    /** 몇 번째로 보는지: 셸에 묻는 사이에 또 바뀌었으면 앞의 답은 버린다 */
+    private int turn;
 
     /** 이 폰에 삼성 DeX 가 있다 */
     public static boolean present(Context c) { return SamsungDex.present(c); }
 
-    /** DeX 가 지금 켜져 있다 */
-    public static boolean on(Context c) { return SamsungDex.on(c); }
+    /** DeX 가 지금 켜져 있는 것을 확인했다 (모르면 false) */
+    public static boolean on(Context c) { return SamsungDex.on(c) == Found.YES; }
+
+    /** 새 DeX 다: 설정에 '자동 시작' 이 없고, 모니터에 무엇을 보일지(확장·미러링)를 고른다 */
+    public static boolean renewed(Context c) { return SamsungDex.renewed(c); }
 
     /**
      * DeX 설정 화면을 여는 공개된 길이 없어 설정의 첫 화면을 연다. 어디로 들어가는지는 부르는 쪽의 글이 말한다.
@@ -56,10 +67,12 @@ public final class DexWatch {
     @SuppressLint("UnspecifiedRegisterReceiverFlag")   // 깃발은 안드로이드 13 부터 있다
     private DexWatch(Context app) {
         this.app = app;
+        renewed = SamsungDex.renewed(app);
+        Log.i(Capabilities.TAG, "DeX 가 있는 폰: " + (renewed ? "새 DeX" : "옛 DeX") + ", 종류 " + SamsungDex.modes() + ", 앱이 읽은 상태 " + SamsungDex.on(app));
         Notices notices = AndroidNotices.of(app).notices;
         takeover = new DexTakeover(new DexTakeover.Notice() {
             @Override public void post() {
-                notices.post(DeckRequest.act(KEY, Texts.get(R.string.notice_dex_title), Texts.get(R.string.notice_dex_text),
+                notices.post(DeckRequest.act(KEY, Texts.get(R.string.notice_dex_title), Texts.get(renewed ? R.string.notice_dex_text_renewed : R.string.notice_dex_text),
                         Texts.get(R.string.notice_button_settings)), a -> { if (a.outcome() == Outcome.ALLOWED) main.post(DexWatch.this::openSettings); });
             }
             @Override public void withdraw() { notices.withdraw(KEY); }
@@ -78,6 +91,10 @@ public final class DexWatch {
             @Override public void onDisplayRemoved(int id) { soon(); }
             @Override public void onDisplayChanged(int id) { }
         }, main);
+        // 새 DeX 는 꽂아 둔 채 설정에서 확장과 미러링을 바꿀 수 있다. 값을 읽지 못하는 앱도 바뀐 때는 듣는다
+        if (renewed) app.getContentResolver().registerContentObserver(Settings.System.getUriFor(DexSigns.SETTING), false, new ContentObserver(main) {
+            @Override public void onChange(boolean self) { soon(); }
+        });
         soon();
     }
 
@@ -87,9 +104,23 @@ public final class DexWatch {
     }
 
     private void look() {
-        boolean dex = SamsungDex.on(app), monitor = MonitorFeed.of(app).monitor().connected();
-        Log.i(Capabilities.TAG, "DeX " + (dex ? "켜짐" : "꺼짐") + ", 앱이 쓰는 모니터 " + (monitor ? "있음" : "없음"));
-        takeover.settled(dex, monitor);
+        int now = ++turn;
+        boolean monitor = MonitorFeed.of(app).monitor().connected();
+        // 새 DeX 의 설정값이 뺀 뒤에 바로 0 이 되는지 모른다: 모니터가 정말 꽂혀 있을 때만 가져간 것으로 본다
+        boolean unplugged = renewed && app.getSystemService(DisplayManager.class).getDisplays().length < 2;
+        Found dex = unplugged ? Found.NO : SamsungDex.on(app);
+        if (!renewed || dex != Found.UNKNOWN || monitor) { settled(dex, monitor); return; }
+        new Thread(() -> {
+            PhoneCommand.Result r = PhoneCommand.run(app, DexSigns.COMMAND, SHELL_MS);
+            Found shell = r.ran() ? DexSigns.on(r.out()) : Found.UNKNOWN;
+            if (shell == Found.UNKNOWN) { Log.i(Capabilities.TAG, "DeX 모름: 앱이 읽지 못하고 셸의 답도 없음 (" + (r.ran() ? r.out().trim() : r.why()) + ")"); return; }   // 앞의 알림은 그대로 둔다
+            main.post(() -> { if (now == turn) settled(shell, false); });
+        }, "deck-dex").start();
+    }
+
+    private void settled(Found dex, boolean monitor) {
+        Log.i(Capabilities.TAG, "DeX " + (dex == Found.YES ? "켜짐" : dex == Found.NO ? "꺼짐" : "모름") + ", 앱이 쓰는 모니터 " + (monitor ? "있음" : "없음"));
+        takeover.settled(dex == Found.YES, monitor);   // 알림은 확실할 때만
     }
 
     private void openSettings() { app.startActivity(settings()); }

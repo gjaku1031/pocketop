@@ -376,10 +376,11 @@ public class GuideActivity extends Activity {
 
     // ================= DeX · 무선 디버깅 · 데스크탑 (#26) =================
     private void dex() {
-        para(Texts.get(R.string.guide_dex_intro));
+        boolean renewed = DexWatch.renewed(this);
+        para(Texts.get(renewed ? R.string.guide_dex_intro_renewed : R.string.guide_dex_intro));
         if (DexWatch.on(this)) warn(Texts.get(R.string.guide_dex_on));
         page.body().addView(views.picture(line(R.string.guide_dex_devices, R.string.guide_tap), line(R.string.guide_dex_row, R.string.guide_tap),
-                line(R.string.guide_dex_auto, R.string.guide_tap_off)));
+                renewed ? line(R.string.guide_dex_display, R.string.guide_dex_mirror) : line(R.string.guide_dex_auto, R.string.guide_tap_off)));
         pill(R.string.guide_open_settings, true, () -> open(DexWatch.settings()));
         para(Texts.get(R.string.guide_dex_done));
         nextButton(R.string.guide_next);

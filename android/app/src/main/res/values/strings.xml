@@ -1311,7 +1311,7 @@
     <string name="capability_why_not_qualcomm">only on Qualcomm phones</string>
     <string name="capability_why_meta_key">the Samsung key capture API is available</string>
     <string name="capability_why_no_meta_key">no Samsung key capture API, so Android keeps those keys</string>
-    <string name="capability_why_dex">this phone has DeX; it takes the monitor if DeX auto start is on</string>
+    <string name="capability_why_dex">this phone has DeX; it takes the monitor if it starts when you plug one in</string>
     <string name="capability_why_no_dex">this phone has no DeX</string>
     <string name="capability_why_adreno">Adreno GPU</string>
     <string name="capability_why_no_adreno">not an Adreno GPU; using the phone\'s own driver</string>
@@ -1323,6 +1323,7 @@
     <string name="capability_why_no_layouts">needs Android 13</string>
     <string name="notice_dex_title">DeX took the monitor</string>
     <string name="notice_dex_text">Pocketop can\'t show the desktop while DeX is using the monitor. Turn off DeX, then turn off its auto start in Settings › Connected devices › Samsung DeX.</string>
+    <string name="notice_dex_text_renewed">Pocketop can\'t show the desktop while DeX is using the monitor. In Settings › Connected devices › Samsung DeX › Connected display, choose mirroring instead of Extended.</string>
 
     <!-- 설정의 우분투 묶음과 그 명령 (SettingsUbuntu, mcp/GuestCommands·BackupCommands, #17) -->
     <string name="backup_picked">the chosen file</string>
@@ -1469,10 +1470,13 @@
     <string name="guide_skip">Do this later</string>
     <string name="guide_dex">Turn off DeX</string>
     <string name="guide_dex_intro">If Samsung DeX starts by itself when you plug in a monitor, it takes the monitor and Pocketop can\'t use it. Turn off DeX auto start.</string>
+    <string name="guide_dex_intro_renewed">If your phone extends its screen when you plug in a monitor, Samsung DeX takes the monitor and Pocketop can\'t use it. Choose mirroring instead of Extended.</string>
     <string name="guide_dex_on">DeX is on right now. Turn it off first.</string>
     <string name="guide_dex_devices">Settings › Connected devices</string>
     <string name="guide_dex_row">Samsung DeX</string>
     <string name="guide_dex_auto">Auto start when HDMI is connected</string>
+    <string name="guide_dex_display">Connected display</string>
+    <string name="guide_dex_mirror">Mirroring</string>
     <string name="guide_dex_done">Pocketop can\'t check this setting. If it is already off, continue. You will get a notice if DeX takes the monitor later.</string>
     <string name="guide_wireless_intro">Android closes programs when an app runs too many. Pocketop uses wireless debugging to lift that limit so the desktop keeps running. High refresh rates on the monitor need it too.</string>
     <string name="guide_wireless_notices">You enter the pairing code in Pocketop\'s notification. Notifications are off, so turn them on first.</string>

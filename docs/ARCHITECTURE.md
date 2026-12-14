@@ -139,7 +139,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 - 기능이 되는지는 `Capabilities.of(c).table()` 에 묻는다. 판정은 됨·안 됨·모름이고 까닭이 붙는다. 안 됨만 숨긴다.
 - 디스플레이 HAL 은 앱에 보이지 않는다. 무선 디버깅에 처음 붙었을 때 셸에 묻고, 안드로이드가 갱신되면 다시 묻는다.
 - 공개 API 가 있는지는 `Api.android13()` 처럼 묻는다. `SDK_INT` 를 이 패키지 밖에서 보면 `tools/ci/sdk-int-check.py` 가 막는다.
-- `DexWatch` 는 DeX 가 켜져 있고 앱에 모니터가 없으면 Deck 알림을 하나 낸다. DeX 가 꺼지면 거둔다.
+- `DexWatch` 는 DeX 가 켜져 있고 앱에 모니터가 없으면 Deck 알림을 하나 낸다. DeX 가 꺼지면 거둔다. DeX 가 있는지와 켜졌는지를 무엇으로 아는지는 `DexSigns` 에 있다: 시스템 서비스 `desktopmode` 가 있는 폰(노트20)은 거기에, 없는 폰(One UI 9 의 S24U)은 삼성의 기능 목록과 설정값 `dex_on_external_display` 에 묻는다. 앱이 그 값을 읽지 못하면 무선 디버깅의 셸로 읽는다.
 
 ## 문제 보고와 깊은 진단 (`report/`)
 
