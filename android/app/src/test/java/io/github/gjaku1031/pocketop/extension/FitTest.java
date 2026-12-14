@@ -19,12 +19,14 @@ class FitTest {
         List<String> abis = List.of("arm64-v8a", "armeabi-v7a");
         Fit.Ubuntu ubuntu = Fit.Ubuntu.DESKTOP;
         Set<String> capabilities = Set.of(), builtins = Set.of();
+        boolean debug;
 
         @Override public String appVersion() { return version; }
         @Override public List<String> abis() { return abis; }
         @Override public Fit.Ubuntu ubuntu() { return ubuntu; }
         @Override public boolean has(String capability) { return capabilities.contains(capability); }
         @Override public Set<String> builtins() { return builtins; }
+        @Override public boolean debug() { return debug; }
     }
 
     private final Phone phone = new Phone();
@@ -118,8 +120,8 @@ class FitTest {
 
     @Test void 검색창은_공식_확장만_켠다() {
         phone.builtins = Set.of("search-box");
-        Map<String, Object> m = Examples.set(Examples.one("widgets"), "/settings", Examples.array(Examples.object("id", "s", "type", "builtin", "builtin", "search-box")));
+        Map<String, Object> m = Examples.searchBox();
         assertEquals("공식 확장만 받을 수 있는 권한을 요구해요: 터미널에서 Pocketop 기능 쓰기나 모니터 검색창", rest(m, community("example")));
-        assertNull(rest(m, Origin.FILE));
+        assertNull(rest(m, Origin.FILE), "깔리기는 한다. 켜지는지는 AppFeatures.opens 가 본다");
     }
 }

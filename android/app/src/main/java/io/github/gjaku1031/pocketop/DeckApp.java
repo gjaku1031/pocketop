@@ -174,7 +174,7 @@ public class DeckApp extends Application {
             settings().setGameStreaming(on);
             settingEffects().changed(io.github.gjaku1031.pocketop.settings.DeckSettings.GAME_STREAMING);
         }
-        @Override public java.util.List<String> users(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f) { return io.github.gjaku1031.pocketop.extension.AppFeatures.users(declared(), f); }
+        @Override public java.util.List<String> users(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f) { return io.github.gjaku1031.pocketop.extension.AppFeatures.users(declared(), f, BuildConfig.DEBUG); }
         @Override public void erase(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f) {
             if (f == io.github.gjaku1031.pocketop.extension.AppFeatures.Feature.GAME_STREAMING) { Session.get(DeckApp.this).moonlight().erase(); return; }
             settings().eraseSearch();

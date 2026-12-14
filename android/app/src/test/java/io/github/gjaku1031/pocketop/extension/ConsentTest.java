@@ -22,16 +22,16 @@ import java.util.TreeSet;
 class ConsentTest {
     private static final Origin COMMUNITY = FakeExtensionPort.community("https://github.com/example/tiles");
 
-    private static DeckRequest request(Manifest m, Origin from) { return Consent.request(new Consent.Item(m, from, null), List.of(), List.of(), false); }
+    private static DeckRequest request(Manifest m, Origin from) { return Consent.request(new Consent.Item(m, from, null, false), List.of(), List.of(), false); }
 
     private static Map<String, List<String>> lines(Map<String, Object> json) {
         Map<String, List<String>> out = new LinkedHashMap<>();
-        for (DeckRequest.Group g : Consent.groups(Examples.manifest(json), true)) assertNull(out.put(g.title(), g.lines()), "같은 제목이 둘: " + g.title());
+        for (DeckRequest.Group g : Consent.groups(Examples.manifest(json), true, true)) assertNull(out.put(g.title(), g.lines()), "같은 제목이 둘: " + g.title());
         return out;
     }
 
     private static List<String> loud(Map<String, Object> json) {
-        return Consent.groups(Examples.manifest(json), true).stream().filter(DeckRequest.Group::loud).map(DeckRequest.Group::title).toList();
+        return Consent.groups(Examples.manifest(json), true, true).stream().filter(DeckRequest.Group::loud).map(DeckRequest.Group::title).toList();
     }
 
     @Test void 권한과_명령을_규격의_표_차례로_보인다() {
@@ -84,7 +84,21 @@ class ConsentTest {
         String can = "이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요", cannot = "요청했지만 공식 확장만 쓸 수 있어요. 이 터미널에서 연 프로그램은 Pocketop 기능을 쓰지 못해요";
         assertEquals(List.of(new DeckRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(can), true)), mcp(request(m, FakeExtensionPort.OFFICIAL)));
         assertEquals(List.of(new DeckRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(cannot), false)), mcp(request(m, Origin.FILE)));
-        assertEquals(mcp(request(m, Origin.FILE)), mcp(Consent.again(List.of(new Consent.Item(m, Origin.FILE, null)))), "우분투가 바뀐 뒤 다시 깔 때도");
+        assertEquals(mcp(request(m, Origin.FILE)), mcp(Consent.again(List.of(new Consent.Item(m, Origin.FILE, null, false)))), "우분투가 바뀐 뒤 다시 깔 때도");
+    }
+
+    @Test void 검색창은_공식이_아니면_debug_종류에서만_켜진다고_보인다() {
+        Manifest m = Examples.manifest(Examples.searchBox());
+        String can = "모니터에 검색창을 띄워요. 떠 있는 동안 누른 키는 검색창이 받아요", cannot = "요청했지만 공식 확장만 쓸 수 있어요. 이 확장으로는 모니터 검색창과 클립보드 기록이 켜지지 않아요";
+        assertEquals(List.of(new DeckRequest.Group("모니터 검색창", List.of(can), true)), search(m, FakeExtensionPort.OFFICIAL, false));
+        assertEquals(List.of(new DeckRequest.Group("모니터 검색창", List.of(cannot), false)), search(m, Origin.FILE, false));
+        assertEquals(List.of(new DeckRequest.Group("모니터 검색창", List.of(can), true)), search(m, Origin.FILE, true));
+        assertEquals(List.of(), search(Examples.manifest(Examples.one("ssh")), FakeExtensionPort.OFFICIAL, false));
+        assertTrue(Consent.grown(Examples.manifest(Examples.one("widgets")), m), "나중 판이 더하면 다시 묻는다");
+    }
+
+    private static List<DeckRequest.Group> search(Manifest m, Origin from, boolean debug) {
+        return Consent.request(new Consent.Item(m, from, null, debug), List.of(), List.of(), false).list().groups().stream().filter(g -> g.title().equals("모니터 검색창")).toList();
     }
 
     private static List<DeckRequest.Group> mcp(DeckRequest r) { return r.list().groups().stream().filter(g -> g.title().startsWith("Pocketop 기능")).toList(); }
@@ -200,16 +214,16 @@ class ConsentTest {
     // ================= 업데이트와 여럿 =================
     @Test void 여럿이면_확장마다_머리를_두고_확인_안_된_것을_가린다() {
         Manifest a = Examples.manifest(Examples.one("ssh")), b = Examples.manifest(Examples.one("widgets"));
-        DeckRequest r = Consent.request(new Consent.Item(a, FakeExtensionPort.OFFICIAL, "0.9.0"), List.of(new Consent.Item(b, COMMUNITY, null)), List.of(), false);
+        DeckRequest r = Consent.request(new Consent.Item(a, FakeExtensionPort.OFFICIAL, "0.9.0", false), List.of(new Consent.Item(b, COMMUNITY, null, false)), List.of(), false);
         assertTrue(r.title().endsWith("을(를) 업데이트할까요?"), r.title());
         assertEquals("ssh · 0.9.0 → " + a.version(), r.list().about());
         List<DeckRequest.Group> groups = r.list().groups();
-        int second = 1 + Consent.groups(a, true).size();
+        int second = 1 + Consent.groups(a, true, true).size();
         assertEquals(List.of(r.list().about()), groups.get(0).lines());
-        assertEquals(Consent.groups(a, true), groups.subList(1, second));
+        assertEquals(Consent.groups(a, true, true), groups.subList(1, second));
         assertEquals("example.hello-widgets · 1.0.0", groups.get(second).lines().get(0));
         assertTrue(groups.get(second).loud() && groups.get(second).lines().get(1).startsWith("확인 안 됨"));
-        assertEquals(Consent.groups(b, false), groups.subList(second + 1, groups.size()));
+        assertEquals(Consent.groups(b, false, false), groups.subList(second + 1, groups.size()));
     }
 
     private static boolean grown(String example, String pointer, Object value) {

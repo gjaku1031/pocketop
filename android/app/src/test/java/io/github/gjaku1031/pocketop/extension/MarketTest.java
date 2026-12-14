@@ -346,7 +346,7 @@ class MarketTest {
         official(ssh);
         Market m = market();
         Market.Detail d = m.detail(m.find(Tab.OFFICIAL, "ssh"));
-        assertEquals(Consent.groups(Examples.manifest(ssh), true), d.groups());
+        assertEquals(Consent.groups(Examples.manifest(ssh), true, true), d.groups());
         assertNull(d.warning());
         assertFalse(d.groups().isEmpty());
     }
@@ -358,5 +358,18 @@ class MarketTest {
         Market m = market();
         assertEquals(List.of("요청했지만 공식 확장만 쓸 수 있어요. 이 터미널에서 연 프로그램은 Pocketop 기능을 쓰지 못해요"),
                 m.detail(m.find(Tab.INSTALLED, "alice.note")).groups().get(0).lines());
+    }
+
+    @Test void 파일에서_깐_확장의_상세에_검색창이_켜지는지_앱의_종류대로_보인다() throws Exception {
+        Map<String, Object> box = ext("alice.box", "1.0.0");
+        box.put("settings", Examples.searchBox().get("settings"));
+        port.phone.builtins = AppFeatures.Feature.ids();
+        port.installed(box, "file");
+        for (boolean debug : new boolean[] {false, true}) {
+            port.phone.debug = debug;
+            Market m = market();
+            assertEquals(debug ? "모니터에 검색창을 띄워요. 떠 있는 동안 누른 키는 검색창이 받아요" : "요청했지만 공식 확장만 쓸 수 있어요. 이 확장으로는 모니터 검색창과 클립보드 기록이 켜지지 않아요",
+                    m.detail(m.find(Tab.INSTALLED, "alice.box")).groups().stream().filter(g -> g.title().equals("모니터 검색창")).findFirst().orElseThrow().lines().get(0));
+        }
     }
 }

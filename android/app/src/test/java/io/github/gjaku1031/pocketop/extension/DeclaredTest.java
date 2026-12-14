@@ -81,16 +81,16 @@ class DeclaredTest {
         AppFeatures.Feature f = AppFeatures.Feature.GAME_STREAMING;
         install();
         declared.refresh();
-        assertEquals(List.of(), AppFeatures.users(declared, f), "가리키지 않는 확장");
+        assertEquals(List.of(), AppFeatures.users(declared, f, false), "가리키지 않는 확장");
         Map<String, Object> couch = Examples.set(Examples.one("game-streaming"), "/id", "example.couch");
         couch = Examples.set(couch, "/name", Examples.object("en", "Couch"));
         record("example.couch", "1.0.0", "installed", "desktop");
         manifest(couch, "example.couch", "1.0.0");
         declared.refresh();
-        assertEquals(List.of("\u2068Couch\u2069"), AppFeatures.users(declared, f), "데스크탑이 없어 쉬어도 깔려 있는 것이다");
+        assertEquals(List.of("\u2068Couch\u2069"), AppFeatures.users(declared, f, false), "데스크탑이 없어 쉬어도 깔려 있는 것이다");
         Files.delete(home.resolve(".local/state/pocketop/engine/records/example.couch.json"));
         declared.refresh();
-        assertEquals(List.of(), AppFeatures.users(declared, f));
+        assertEquals(List.of(), AppFeatures.users(declared, f, false));
     }
 
     @Test void 하다_만_것과_폴더가_없는_것은_빠진다() throws IOException {
@@ -177,14 +177,14 @@ class DeclaredTest {
         assertEquals("/home/ubuntu/.local/state/pocketop/ext/" + ID, env.get("POCKETOP_EXT_STATE"));
     }
 
-    @Test void 검색창은_설치_폴더를_고쳐_적어도_공식_확장만_켠다() throws IOException {
-        Map<String, Object> m = Examples.set(Examples.one("widgets"), "/settings", Examples.array(Examples.object("id", "s", "type", "builtin", "builtin", "search-box")));
-        manifest(m, ID, "1.0.0");
-        for (Map.Entry<String, Integer> e : Map.of("official", 1, "file", 1, "https://github.com/example/hello", 0, "", 0).entrySet()) {
+    @Test void 검색창은_설치_폴더를_고쳐_적어도_공식_확장만_켜고_파일은_debug_종류에서만() throws IOException {
+        manifest(Examples.searchBox(), ID, "1.0.0");
+        for (Map.Entry<String, List<Integer>> e : Map.of("official", List.of(1, 1), "file", List.of(0, 1), "https://github.com/example/hello", List.of(0, 0), "", List.of(0, 0)).entrySet()) {
             Files.writeString(home.resolve(".local/state/pocketop/engine/records/" + ID + ".json"),
                     new JSONObject(Map.of("id", ID, "version", "1.0.0", "state", "installed", "dir", dir(ID, "1.0.0"), "ubuntu", "base", "origin", e.getKey())).toString());
             declared.refresh();
-            assertEquals(e.getValue(), AppFeatures.users(declared, AppFeatures.Feature.SEARCH_BOX).size(), e.getKey());
+            AppFeatures.Feature f = AppFeatures.Feature.SEARCH_BOX;
+            assertEquals(e.getValue(), List.of(AppFeatures.users(declared, f, false).size(), AppFeatures.users(declared, f, true).size()), "출처 '" + e.getKey() + "' 의 정식판과 debug 종류");
         }
     }
 }

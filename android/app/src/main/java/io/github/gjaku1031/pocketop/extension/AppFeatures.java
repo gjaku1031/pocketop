@@ -124,17 +124,23 @@ public final class AppFeatures {
     /** 그 기능을 쓰던 다른 확장을 '같이 지우기' 로 모두 지웠다 ({@link Extensions#remove}). 앱에 실려 나오는 확장이 깔려 있으면 남긴다. 메인 스레드 */
     void usersErased(Feature f) { if (!port.switched(f)) port.erase(f); }
 
-    /** 깔린 확장 가운데 그 기능을 가리키는 것의 이름 ({@link Port#users}). 조건이 사라져 쉬는 확장도 깔려 있는 것이다 */
-    public static List<String> users(Declared declared, Feature f) {
+    /**
+     * 깔린 확장 가운데 그 기능을 가리키는 것의 이름 ({@link Port#users}). 조건이 사라져 쉬는 확장도 깔려 있는 것이다
+     *
+     * @param debug debug 종류의 앱이다 ({@link #opens})
+     */
+    public static List<String> users(Declared declared, Feature f, boolean debug) {
         // 설치 폴더의 manifest 는 깔린 뒤에 확장이 고칠 수 있다: 공식 확장만 켜는 기능은 켤 때마다 출처를 다시 본다
-        return declared.now().stream().filter(i -> Fit.builtins(i.manifest()).contains(f.id) && (!f.official() || inside(i.entry().origin()))).map(Declared.Item::name).collect(Collectors.toList());
+        return declared.now().stream().filter(i -> Fit.builtins(i.manifest()).contains(f.id) && (!f.official() || opens(i.entry().origin(), debug))).map(Declared.Item::name).collect(Collectors.toList());
     }
 
-    /** 공식 목록에서 왔거나 디버그 명령으로 넣은 파일이다 ({@link Fit#trusted} 와 같은 선) */
-    private static boolean inside(String origin) {
-        Origin from = origin == null ? null : Origin.recorded(origin);
-        return from != null && from.kind() != Origin.Kind.REPOSITORY;
-    }
+    /**
+     * 여기서 온 확장이 {@link Feature#official} 인 기능을 켜나: 공식 목록의 것이거나, debug 종류의 앱에 파일로 깐 것.
+     * 정식판도 개발자 옵션을 켜면 아무 파일이나 깔 수 있다 (#171). 그 파일이 모니터의 키를 가로채게 두지 않고, 만드는 사람은 debug 종류에서 본다
+     *
+     * @param origin 장부나 기록의 출처 ({@link Origin#text}). 모르면 null
+     */
+    static boolean opens(String origin, boolean debug) { return Origin.OFFICIAL_TEXT.equals(origin) || debug && Origin.FILE.text().equals(origin); }
 
     /**
      * 이 묶음이 앱에 실려 나오는 확장이면 그 기능. 공식 목록의 것이고, id 가 기능의 이름이고, 그 기능을 켜는 것 말고는 하는 일이 없을 때만이다.

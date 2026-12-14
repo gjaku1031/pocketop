@@ -34,6 +34,8 @@ final class Fit {
         boolean has(String capability);
         /** 앱에 든 기능 가운데 확장으로 켤 수 있는 것의 이름 */
         Set<String> builtins();
+        /** debug 종류의 앱이다 ({@link AppFeatures#opens}) */
+        boolean debug();
     }
 
     private static final Pattern APP_VERSION = Pattern.compile("([0-9]+\\.[0-9]+\\.[0-9]+)(-.*)?");
@@ -61,7 +63,7 @@ final class Fit {
 
     /**
      * 목록 밖의 확장이 공식 확장만 청할 수 있는 권한이나 앱 기능을 청하나. 파일에서 깐 것은 받는다: 목록에 올리기 전에 폰에서 써 볼 수 있게.
-     * 그 터미널에서도 MCP 는 되지 않는다 ({@link Extensions#mayUseMcp} 는 공식만 받는다)
+     * 그래도 청한 것은 얻지 못한다: MCP 는 공식만이고 ({@link Extensions#mayUseMcp}), 검색창은 debug 종류의 앱에서만 켜진다 ({@link AppFeatures#opens})
      */
     static ShownText trusted(Manifest m, boolean outside) {
         boolean asks = m.mcp() != null || builtins(m).stream().map(AppFeatures.Feature::of).anyMatch(f -> f != null && f.official());

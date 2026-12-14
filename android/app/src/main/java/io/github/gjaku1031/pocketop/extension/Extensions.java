@@ -507,9 +507,9 @@ public final class Extensions {
         return new Ready(new Dependencies.Candidate(m, got.origin()), bundle, got.digest());
     }
 
-    private static Consent.Item item(Ready r, Map<String, Records.Entry> installed) {
+    private Consent.Item item(Ready r, Map<String, Records.Entry> installed) {
         Records.Entry old = installed.get(r.candidate.id());
-        return new Consent.Item(r.candidate.manifest(), r.candidate.origin(), old == null ? null : old.version());
+        return new Consent.Item(r.candidate.manifest(), r.candidate.origin(), old == null ? null : old.version(), port.device().debug());
     }
 
     /**

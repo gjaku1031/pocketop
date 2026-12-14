@@ -7,6 +7,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import io.github.gjaku1031.pocketop.extension.AppFeatures;
 import io.github.gjaku1031.pocketop.input.HangulInput;
 import io.github.gjaku1031.pocketop.search.ClipHistory;
 import io.github.gjaku1031.pocketop.search.SearchKey;
@@ -44,6 +45,11 @@ final class SearchPage {
     void draw() {
         DeckSettings s = act.settings;
         list.removeAllViews();
+        // 켜는 확장이 없다: 파일로 깐 확장의 타일이나 설정으로 들어왔다 (AppFeatures.opens). 스위치를 보이면 켠 줄 안다
+        if (!((DeckApp) act.getApplication()).features().on(AppFeatures.Feature.SEARCH_BOX)) {
+            list.addView(SettingsView.text(act, Texts.get(R.string.ext_search_official_only), 15, TileGrid.SUB, false), SettingsView.gap(act));
+            return;
+        }
         toggle(R.string.search_use, R.string.search_use_sub, s.searchBox(), () -> set(DeckSettings.SEARCH_BOX, s.searchBox() ? "off" : "on"));
         if (!s.searchBox()) return;
         row(Texts.get(R.string.search_key), Texts.get(R.string.search_key_sub), s.searchKey(), true, this::pickKey);

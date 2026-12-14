@@ -32,8 +32,9 @@ final class Consent {
      * 확인창 하나에 보일 확장 하나.
      *
      * @param before 깔려 있는 판. 새로 깔면 null
+     * @param debug  debug 종류의 앱이다 ({@link AppFeatures#opens})
      */
-    record Item(Manifest manifest, Origin from, String before) {
+    record Item(Manifest manifest, Origin from, String before, boolean debug) {
         /** 고장난 확장의 같은 판을 다시 깐다 (규격 5.5) */
         private boolean again() { return manifest.version().equals(before); }
         private String name() { return Consent.name(manifest); }
@@ -79,12 +80,12 @@ final class Consent {
     private static final List<Spot> SPOTS = List.of(LOGIN, CRON, APT_SOURCES, APT_CONF, SUDO);
 
     private final Manifest m;
-    private final boolean official;
+    private final boolean official, search;
     private final List<DeckRequest.Group> groups = new ArrayList<>();
     /** groups 가운데 줄끼리 견주어 "늘었다" 를 아는 것. 파일은 경로와 방식으로 따로 견주고, 받을 파일은 권한이 아니다 (규격 3.3) */
     private final List<DeckRequest.Group> compared = new ArrayList<>();
 
-    private Consent(Manifest m, boolean official) { this.m = m; this.official = official; }
+    private Consent(Manifest m, boolean official, boolean search) { this.m = m; this.official = official; this.search = search; }
 
     /** 사람이 고른 확장의 이름 (화면에 보일 글) */
     static String name(Manifest m) { return UntrustedText.name(Manifest.localized(m.json().get("name"), Texts.locale().getLanguage()), m.id()); }
@@ -169,8 +170,8 @@ final class Consent {
     /** 권한이 늘었다 (규격 3.3): 새 판의 확인창에 옛 판에 없던 줄이 생겼다. 줄어든 것은 아니다. 명령은 한 글자만 달라도 늘어난 것이다 */
     static boolean grown(Manifest before, Manifest now) {
         Map<String, Set<String>> seen = new HashMap<>();
-        for (DeckRequest.Group g : of(before, true).compared) seen.computeIfAbsent(g.title(), t -> new HashSet<>()).addAll(g.lines());
-        for (DeckRequest.Group g : of(now, true).compared) if (!seen.getOrDefault(g.title(), Set.of()).containsAll(g.lines())) return true;
+        for (DeckRequest.Group g : of(before, true, true).compared) seen.computeIfAbsent(g.title(), t -> new HashSet<>()).addAll(g.lines());
+        for (DeckRequest.Group g : of(now, true, true).compared) if (!seen.getOrDefault(g.title(), Set.of()).containsAll(g.lines())) return true;
         List<Map<String, Object>> old = maps(before.permissions(), "files");
         return maps(now.permissions(), "files").stream().anyMatch(f -> old.stream().noneMatch(o -> holds(o, f)));
     }
@@ -185,12 +186,13 @@ final class Consent {
      * 확인창의 줄들, 규격의 표 차례. 빈 묶음은 없다
      *
      * @param official 공식 목록의 것이다. 아니면 적어 두어도 얻지 못하는 권한이 있다 ({@link Extensions#mayUseMcp})
+     * @param search   적어 둔 검색창이 켜진다 ({@link AppFeatures#opens})
      */
-    static List<DeckRequest.Group> groups(Manifest m, boolean official) { return of(m, official).groups; }
-    private static List<DeckRequest.Group> groups(Item i) { return groups(i.manifest, i.from.kind() == Origin.Kind.OFFICIAL); }
+    static List<DeckRequest.Group> groups(Manifest m, boolean official, boolean search) { return of(m, official, search).groups; }
+    private static List<DeckRequest.Group> groups(Item i) { return groups(i.manifest, i.from.kind() == Origin.Kind.OFFICIAL, AppFeatures.opens(i.from.text(), i.debug)); }
 
-    private static Consent of(Manifest m, boolean official) {
-        Consent c = new Consent(m, official);
+    private static Consent of(Manifest m, boolean official, boolean search) {
+        Consent c = new Consent(m, official, search);
         c.packages();
         c.files();
         c.scripts();
@@ -225,6 +227,8 @@ final class Consent {
         if (Boolean.TRUE.equals(p.get("adb"))) uses.add(Texts.get(R.string.ext_adb));
         add(R.string.ext_uses, uses, false);
         add(R.string.ext_mcp, m.mcp() == null ? List.of() : List.of(Texts.get(official ? R.string.ext_mcp_terminal : R.string.ext_mcp_official_only)), official);
+        boolean asks = Fit.builtins(m).contains(AppFeatures.Feature.SEARCH_BOX.id);
+        add(R.string.feature_search, !asks ? List.of() : List.of(Texts.get(search ? R.string.ext_search_opens : R.string.ext_search_official_only)), search);
     }
 
     /** 사람이 받을 크기: 1 MB 아래는 KB 로 올림 */

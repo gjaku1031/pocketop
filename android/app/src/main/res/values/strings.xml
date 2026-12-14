@@ -1589,6 +1589,8 @@
     <string name="ext_mcp">Pocketop features (such as notifications and settings)</string>
     <string name="ext_mcp_terminal">Programs you open in this terminal can use Pocketop features</string>
     <string name="ext_mcp_official_only">It asks for these, but only official extensions get them. Programs you open in this terminal can’t use Pocketop features</string>
+    <string name="ext_search_opens">Opens a search box on the monitor. While it’s open, the keys you press go to it</string>
+    <string name="ext_search_official_only">It asks for this, but only official extensions get it. This extension doesn’t turn on monitor search or clipboard history</string>
     <string name="ext_home_files">Files in the home folder</string>
     <string name="ext_system_files">System files</string>
     <string name="ext_mode_own">creates it</string>
