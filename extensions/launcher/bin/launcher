@@ -49,7 +49,7 @@ entries() {
   mkdir -p "$APPS"
   while IFS= read -r line; do
     key=${line%=*} app=${line##*=}
-    [ -n "$key" ] && [ -n "$app" ] && [ -z "${wanted[$key]:-}" ] || continue
+    if [ -z "$key" ] || [ -z "$app" ] || [ -n "${wanted[$key]:-}" ]; then continue; fi
     wanted[$key]=$app; order+=("$key")
   done < <(pairs)
   for ((n = 1; n <= FILES; n++)); do
