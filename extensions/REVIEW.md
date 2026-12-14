@@ -32,6 +32,7 @@ A rejection names the rule it is about (`B2`).
 - **C2.** cron, `/etc/apt/apt.conf.d` and the `/etc/sudoers` files are allowed only when they are the very purpose of the extension.
 - **C3.** It reads other people's places (`~/.ssh`, browser profiles, other extensions' folders, the app's `files`) only when its job requires it, and the `description` says what it reads. The app's settings, extension records and pairing keys are off limits for any reason.
 - **C4.** A service sleeps when there is nothing to do. It waits for events instead of polling at short intervals. The phone runs on a battery.
+- **C5.** It takes no global shortcut by default that the `description` does not mention. The same goes for turning off a shortcut KDE already has and for changing KDE's settings. What is a matter of taste, such as keys that open apps, starts empty or off even when it is described, and the person picks it in the settings.
 
 ## D. No way around the person's approval
 

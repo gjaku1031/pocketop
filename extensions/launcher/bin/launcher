@@ -6,7 +6,10 @@
 set -uo pipefail
 APPS=$HOME/.local/share/applications
 RUN=${XDG_RUNTIME_DIR:-/run/deck}
-DEFAULT=$'Alt+1=browser\nAlt+T=terminal\nAlt+F=files\nAlt+,=settings'   # manifest 의 기본값과 같다
+# 1.1.0 까지의 기본값. 앱은 기본값도 settings.json 에 적어 두므로, 이 글 그대로면 사람이 고른 것이 아니다. 한 글자라도 고쳤으면 사람의 것이다
+OLD=$'Alt+1=browser\nAlt+T=terminal\nAlt+F=files\nAlt+,=settings'
+CHOSEN=$POCKETOP_EXT_STATE/keys-chosen   # 있으면 settings.json 의 값은 무엇이든 사람의 것이다
+FREED=$POCKETOP_EXT_STATE/keys-freed     # 실행 항목에서 키를 뺐는데 KDE 가 아직 모르는 파일들
 FILES=16   # manifest 의 files 에 적은 실행 항목의 수
 
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -r "$RUN/deck-session-bus" ]; then
@@ -15,14 +18,22 @@ fi
 bus() { local to=$1 path=$2; shift 2; timeout 10 gdbus call --session --dest "$to" --object-path "$path" --method "$@"; }
 kwin() { bus org.kde.KWin "$@"; }
 
-# 짝들, 한 줄에 <키>=<앱> (앱이 꼴을 보고 settings.json 에 쓴다, 없으면 기본값). apply 로 불렸으면 새 값이 환경에 온다
-pairs() {
+# 짝들, 한 줄에 <키>=<앱> (앱이 꼴을 보고 settings.json 에 쓴다). apply 로 불렸으면 새 값이 환경에 온다
+stored() {
   if [ "${POCKETOP_SETTING:-}" = keys ]; then printf '%s\n' "$POCKETOP_VALUE"; return; fi
   python3 -c '
 import json, os, sys
 try: v = json.load(open(os.environ["POCKETOP_EXT_CONFIG"] + "/settings.json")).get("keys")
 except (OSError, ValueError, AttributeError): v = None
-print(v if isinstance(v, str) else sys.argv[1])' "$DEFAULT"
+print(v if isinstance(v, str) else "")'
+}
+unchosen() { [ "${POCKETOP_SETTING:-}" != keys ] && [ ! -e "$CHOSEN" ] && [ "$(stored)" = "$OLD" ]; }
+pairs() { unchosen || stored; }
+
+# 설정 화면에서도 옛 기본값을 비운다. 앱이 받지 못했으면 다음에 다시 한다 (그동안에도 그 키들은 쥐지 않는다)
+settle() {
+  if unchosen; then pocketop-ext set keys "" || return 0; fi
+  mkdir -p "$POCKETOP_EXT_STATE"; : > "$CHOSEN"
 }
 
 # KDE 가 읽는 키의 이름. KDE 는 쉼표로 키를 나눈다
@@ -32,21 +43,19 @@ kde_key() {
   printf '%s%s' "$mods" "$key"
 }
 
-# 다른 것이 이미 쥔 키인가: 앱의 옛 손질(Alt+1·T·F·,)이나 다른 확장(터미널의 Alt+T). 같은 키를 둘이 쥐면 나중 것이 빈 키로 굳는다
+# 다른 것이 이미 쥔 키인가: 앱의 옛 손질(Alt+1·T·F·,)이나 다른 확장. 같은 키를 둘이 쥐면 나중 것이 빈 키로 굳는다
 taken() {
   case $1 in Alt+1|Alt+T|Alt+F|Alt+,) [ -e "$APPS/deck-toggle-browser.desktop" ] && return 0 ;; esac
   grep -lFx "X-KDE-Shortcuts=$(kde_key "$1")" "$APPS"/*.desktop 2>/dev/null | grep -qv '/pocketop-launcher-key-[0-9]*\.desktop$'
 }
 
 # 짝마다 실행 항목 하나. 같은 키는 늘 같은 파일에 둔다: KDE 는 단축키를 파일 이름으로 기억해, 키가 파일을 옮겨 다니면 빈 키로 굳는다.
-# 남는 파일은 키 없이 둔다. 바뀐 것이 있으면 0, 쥐고 있던 키를 잃은 항목은 DROPPED 에
-DROPPED=()
+# 남는 파일은 키 없이 둔다. 바뀐 것이 있으면 0, 쥐고 있던 키를 잃은 항목은 $FREED 에
 entries() {
   local n line key app file old changed=1
   local -A wanted=() at=()
   local -a order=()
-  DROPPED=()
-  mkdir -p "$APPS"
+  mkdir -p "$APPS" "$POCKETOP_EXT_STATE"
   while IFS= read -r line; do
     key=${line%=*} app=${line##*=}
     if [ -z "$key" ] || [ -z "$app" ] || [ -n "${wanted[$key]:-}" ]; then continue; fi
@@ -75,7 +84,7 @@ entries() {
     } > "$file.new"
     if cmp -s "$file.new" "$file"; then rm "$file.new"; continue; fi
     old=$(grep -s '^X-KDE-Shortcuts=' "$file")
-    if [ -n "$old" ] && ! grep -qFx "$old" "$file.new"; then DROPPED+=("$file"); fi
+    if [ -n "$old" ] && ! grep -qFx "$old" "$file.new"; then echo "$file" >> "$FREED"; fi
     mv "$file.new" "$file"; changed=0
   done
   return $changed
@@ -85,17 +94,22 @@ entries() {
 sycoca() { bash -c '[ -r "$1" ] && . "$1"; exec kbuildsycoca6' sh "$RUN/deck-session-env" > /dev/null 2>&1; }
 
 keys() {
-  entries || return 0
+  local changed='' f name
+  local -a freed=()
+  settle
+  entries && changed=1
+  [ -n "$changed" ] || [ -e "$FREED" ] || return 0
   [ "${POCKETOP_DESKTOP_UP:-0}" = 1 ] || return 0
-  if [ ${#DROPPED[@]} -gt 0 ]; then
+  if [ -e "$FREED" ]; then
     # KDE 는 있던 항목에서 키가 빠진 것을 읽지 않는다: 없애고, 푼 것을 보고 (앱 목록을 만든 뒤 1~2초) 다시 놓는다
-    local f name
-    rm -f "${DROPPED[@]}"; sycoca
-    for f in "${DROPPED[@]}"; do
+    mapfile -t freed < <(sort -u "$FREED")
+    rm -f "${freed[@]}"; sycoca
+    for f in "${freed[@]}"; do
       name=${f##*/} name=${name//[-.]/_}
       for _ in $(seq 25); do bus org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.allComponents | grep -q "/$name'" || break; sleep 0.2; done
     done
     entries
+    rm -f "$FREED"
   fi
   sycoca
 }

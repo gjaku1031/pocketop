@@ -6,17 +6,18 @@ export -p > "$XDG_RUNTIME_DIR/deck-session-env"
 UP=1
 eq() { if [[ $2 == "$3" ]]; then echo "ok   $1"; else printf 'FAIL %s\n  기대: %q\n  실제: %q\n' "$1" "$2" "$3"; fi; }
 until_() { local end=$((SECONDS + $1)); shift; until "$@"; do (( SECONDS < end )) || return 1; sleep 0.3; done; }
+EXT=/ext   # 확장의 묶음들이 있는 폴더
 # 확장의 프로그램을 엔진과 같은 환경으로 (규격 4.2)
 run() { # run <확장> <때> <명령…>
   local id=$1 action=$2; shift 2
   mkdir -p "$HOME/.config/pocketop/ext/$id" "$HOME/.local/state/pocketop/ext/$id"
-  (cd "/ext/$id" && env POCKETOP_EXT_ID="$id" POCKETOP_EXT_DIR="/ext/$id" POCKETOP_EXT_CONFIG="$HOME/.config/pocketop/ext/$id" \
-    POCKETOP_EXT_STATE="$HOME/.local/state/pocketop/ext/$id" POCKETOP_DESKTOP_UP=$UP POCKETOP_ACTION="$action" PATH="/ext/$id/bin:$PATH" "$@")
+  (cd "$EXT/$id" && env POCKETOP_EXT_ID="$id" POCKETOP_EXT_DIR="$EXT/$id" POCKETOP_EXT_CONFIG="$HOME/.config/pocketop/ext/$id" \
+    POCKETOP_EXT_STATE="$HOME/.local/state/pocketop/ext/$id" POCKETOP_DESKTOP_UP=$UP POCKETOP_ACTION="$action" PATH="$EXT/$id/bin:$PATH" "$@")
 }
 mkdir -p /opt/pocketop/bin
 # shellcheck disable=SC2016  # 만드는 명령이 푼다
 # 내놓은 명령 (규격 4.1): 부른 확장은 BY 에 남는다 (ext_engine.py 의 offer_commands)
-command_() { { echo '#!/bin/bash'; declare -f run; printf 'case " %s ${POCKETOP_EXT_BY:-} " in *" ${POCKETOP_EXT_ID:-%s} "*) ;; *) export POCKETOP_EXT_BY="${POCKETOP_EXT_BY:+$POCKETOP_EXT_BY }$POCKETOP_EXT_ID" ;; esac\n' "$1" "$1"; printf 'UP=1\nrun %s "" %s "$@"\n' "$1" "$1"; } > "/opt/pocketop/bin/$1"; chmod +x "/opt/pocketop/bin/$1"; }
+command_() { { echo '#!/bin/bash'; declare -f run; printf 'case " %s ${POCKETOP_EXT_BY:-} " in *" ${POCKETOP_EXT_ID:-%s} "*) ;; *) export POCKETOP_EXT_BY="${POCKETOP_EXT_BY:+$POCKETOP_EXT_BY }$POCKETOP_EXT_ID" ;; esac\n' "$1" "$1"; printf 'UP=1 EXT=/ext\nrun %s "" %s "$@"\n' "$1" "$1"; } > "/opt/pocketop/bin/$1"; chmod +x "/opt/pocketop/bin/$1"; }
 gone() { ! pgrep -x "$1" > /dev/null; }
 ready() { [ "$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(desktops().length > 0)' 2>/dev/null)" = true ]; }
 up() {

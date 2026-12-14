@@ -101,6 +101,8 @@ tools/debug/gui.sh ext 'remove alice.tea'
 
 편집기에 [스키마](schema/extension-v1.schema.json)를 걸면 항목이 자동으로 완성된다. 예제의 `$schema` 는 이 저장소 안의 상대 경로라, 폴더를 내 저장소로 옮기면 `https://github.com/gjaku1031/pocketop/raw/main/extensions/schema/extension-v1.schema.json` 으로 바꾸거나 지운다. 앱은 이 값을 읽지 않는다. 명령은 셸을 거치지 않는다: `["sh", "-c", "…"]` 로 적지 않으면 `~` 와 `&&` 는 풀리지 않는다.
 
+전역 단축키는 되도록 기본으로 쥐지 않는다. 앱을 여는 키처럼 사람마다 다른 것은 비워 두고 설정에서 고르게 하고, 꼭 쥐어야 하는 것은 `description` 에 적는다 ([심사 기준 C5](REVIEW.ko.md#c-필요한-만큼만)).
+
 ## 깨끗이 지워지게
 
 엔진은 **선언한 것**을 깔기 전으로 되돌린다. 그래서 대부분의 확장에는 `uninstall` 이 필요 없다.

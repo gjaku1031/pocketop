@@ -1,0 +1,94 @@
+#!/bin/bash
+# 터미널과 런처 확장이 사람이 고르지 않은 단축키를 쥐지 않는지 (#175): 새로 깔기, 1.1.0 에서 올리기, 사람이 고른 것 지키기, ⌘V 되돌리기.
+# KDE 없이 가짜 qdbus6·gdbus·kbuildsycoca6·pocketop-ext 로 파일과 부른 것만 본다. 진짜 KDE 로는 desktop-ext-test.sh keys. 몇 초
+# usage: tools/rootfs/ext-keys-test.sh
+set -uo pipefail
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+T=$(mktemp -d "${TMPDIR:-/tmp}/ext-keys-test.XXXXXX")
+trap 'rm -rf "$T"' EXIT
+fail=0
+eq() { if [[ $2 == "$3" ]]; then echo "ok   $1"; else printf 'FAIL %s\n  기대: %q\n  실제: %q\n' "$1" "$2" "$3"; fail=1; fi; }
+OLD=$'Alt+1=browser\nAlt+T=terminal\nAlt+F=files\nAlt+,=settings'   # 1.1.0 의 기본값
+mkdir "$T/bin"
+cat > "$T/bin/fake" <<'F'
+#!/bin/bash
+# 가짜 KDE 와 앱. ⌘V 는 $FAKE/paste 에 (268435542 나 빈 글), 부른 것은 $FAKE/log 에
+echo "${0##*/} $*" >> "$FAKE/log"
+case "${0##*/} $*" in
+  "pocketop-ext set "*) [ ! -e "$FAKE/app-gone" ] || exit 5
+    python3 - "$POCKETOP_EXT_CONFIG/settings.json" "$2" "$3" <<'P'
+import json, sys
+v = json.load(open(sys.argv[1])); v[sys.argv[2]] = sys.argv[3]; json.dump(v, open(sys.argv[1], "w"))
+P
+    ;;
+  gdbus*defaultShortcut*) echo "([268435542],)" ;;
+  gdbus*setForeignShortcut*) case $* in *'[]') : > "$FAKE/paste" ;; *) echo 268435542 > "$FAKE/paste" ;; esac ;;
+  gdbus*.shortcut*) [ ! -e "$FAKE/kde-gone" ] || exit 1; echo "([$(cat "$FAKE/paste")],)" ;;
+  qdbus6*desktops*) echo true ;;
+esac
+F
+chmod +x "$T/bin/fake"
+for n in qdbus6 gdbus kbuildsycoca6 pocketop-ext; do ln -s fake "$T/bin/$n"; done
+
+fresh() { rm -rf "${T:?}/home" "$T/fake"; mkdir -p "$T/home" "$T/run" "$T/fake"; echo 268435542 > "$T/fake/paste"; : > "$T/fake/log"; : > "$T/run/deck-session-env"; UP=1; }
+conf() { echo "$T/home/.config/pocketop/ext/$1"; }
+state() { echo "$T/home/.local/state/pocketop/ext/$1"; }
+run() { # run <확장> <때> <명령…>
+  local id=$1 action=$2; shift 2
+  mkdir -p "$(conf "$id")" "$(state "$id")"
+  (cd "$ROOT/extensions/$id" && env FAKE="$T/fake" HOME="$T/home" XDG_RUNTIME_DIR="$T/run" DBUS_SESSION_BUS_ADDRESS=x POCKETOP_EXT_ID="$id" POCKETOP_EXT_DIR="$PWD" \
+    POCKETOP_EXT_CONFIG="$(conf "$id")" POCKETOP_EXT_STATE="$(state "$id")" POCKETOP_DESKTOP_UP=$UP POCKETOP_ACTION="$action" PATH="$T/bin:$PATH" "$@" 2>&1)
+}
+save() { mkdir -p "$(conf "$1")"; printf '%s\n' "$2" > "$(conf "$1")/settings.json"; }
+saved() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["keys"])' "$(conf launcher)/settings.json"; }
+held() { grep -hs '^X-KDE-Shortcuts=' "$T"/home/.local/share/applications/*.desktop | cut -d= -f2 | sort | paste -sd' '; }
+put() { run "$1" "$2" ./install.sh; run "$1" "$2" ./reload.sh; }
+old_entry() { mkdir -p "$T/home/.local/share/applications"; printf '[Desktop Entry]\nType=Application\n%sX-KDE-Shortcuts=%s\n' "${3:+X-Pocketop-Key=$3$'\n'}" "$2" > "$T/home/.local/share/applications/$1.desktop"; }
+old_entries() { old_entry pocketop-launcher-key-1 Alt+1 Alt+1; old_entry pocketop-launcher-key-3 Alt+F Alt+F; old_entry pocketop-launcher-key-4 'Alt+\,' Alt+,; old_entry pocketop-terminal Alt+T; }
+was() { # was <터미널의 key> <런처의 keys>: 1.1.0 이 깔려 있던 홈
+  fresh; old_entries; mkdir -p "$(state desktop-terminal)"; : > "$(state desktop-terminal)/paste-key"; : > "$T/fake/paste"
+  save desktop-terminal "{\"font-size\": 12, \"key\": \"$1\"}"; save launcher "$(python3 -c 'import json, sys; print(json.dumps({"keys": sys.argv[1]}))' "$2")"; }
+
+# ---------- 새로 깐다 ----------
+fresh; put desktop-terminal install; put launcher install; run desktop-terminal "" bin/desktop-terminal setup; run launcher "" bin/launcher keys
+eq "새로 깔면 쥐는 단축키가 없고 KDE 의 ⌘V 를 건드리지 않는다" "/268435542/0" "$(held)/$(cat "$T/fake/paste")/$(grep -c setForeignShortcut "$T/fake/log")"
+eq "기본값: 런처의 짝은 비었고 ⌘C·⌘V 는 꺼져 있다" "'' False" "$(python3 - "$ROOT" <<'P'
+import json, sys
+d = {s["id"]: s.get("default") for e in ("launcher", "desktop-terminal") for s in json.load(open("%s/extensions/%s/extension.json" % (sys.argv[1], e)))["settings"]}
+print(repr(d["keys"]), d.get("cmd-copy-paste"))
+P
+)"
+
+# ---------- 1.1.0 에서 올린다 ----------
+was alt-t "$OLD"; put desktop-terminal update; put launcher update
+eq "손대지 않은 1.1.0: 키를 모두 풀고, ⌘V 를 되돌리고, 설정의 짝도 비운다" "/268435542/" "$(held)/$(cat "$T/fake/paste")/$(saved)"
+# 앱이 받지 못해도 (설정 화면에는 남아도) 키는 쥐지 않고, 다음에 다시 비운다
+was alt-t "$OLD"; : > "$T/fake/app-gone"; put launcher update; a=$(saved | wc -l)$(held | tr -d ' '); rm "$T/fake/app-gone"; run launcher "" bin/launcher keys
+eq "앱에 닿지 못하면 다음에 비운다" "4Alt+T/" "$a/$(saved)"
+run launcher "" env POCKETOP_SETTING=keys POCKETOP_VALUE="$OLD" bin/launcher keys; save launcher "$(python3 -c 'import json, sys; print(json.dumps({"keys": sys.argv[1]}))' "$OLD")"; run launcher "" bin/launcher keys
+eq "그 뒤에 사람이 똑같은 넷을 적으면 사람의 것이다" "4 Alt+1 Alt+F Alt+T Alt+\\," "$(saved | wc -l) $(held | tr ' ' '\n' | LC_ALL=C sort | grep -v ',' | paste -sd' ') $(held | tr ' ' '\n' | grep ',')"
+was f12 $'Alt+F=files\nAlt+2=org.kde.kate'; put desktop-terminal update; put launcher update
+save desktop-terminal '{"font-size": 12, "cmd-copy-paste": false}'; run desktop-terminal "" bin/desktop-terminal setup; put desktop-terminal update
+eq "사람이 고른 F12 와 짝은 남는다" "Alt+2 Alt+F F12" "$(held)"
+was none ""; rm "$T"/home/.local/share/applications/*; put desktop-terminal update; put launcher update; eq "없음을 골랐으면 없다" "" "$(held)"
+was alt-t "$OLD"; UP=0; put desktop-terminal update; put launcher update; a=$(held)/$(cat "$T/fake/paste"); UP=1; run desktop-terminal "" bin/desktop-terminal setup
+eq "꺼진 채 올리면 ⌘V 는 다음에 데스크탑이 뜰 때 돌아온다" "//268435542" "$a/$(cat "$T/fake/paste")"
+was alt-t "$OLD"; : > "$T/fake/kde-gone"; put desktop-terminal update; a=$(cat "$T/fake/paste"); rm "$T/fake/kde-gone"; run desktop-terminal "" bin/desktop-terminal setup
+eq "KDE 가 답하지 않았으면 다음에 되돌린다" "/268435542" "$a/$(cat "$T/fake/paste")"
+was alt-t "$OLD"; run desktop-terminal update env POCKETOP_ROLLBACK=1 ./reload.sh; run launcher update env POCKETOP_ROLLBACK=1 ./reload.sh
+eq "되돌린 뒤의 reload 는 키를 건드리지 않는다" "4/" "$(held | wc -w)/$(cat "$T/fake/paste")"
+
+# ---------- ⌘C·⌘V ----------
+fresh; put desktop-terminal install; binds() { grep -o 'super+[cv]=.*' "$(state desktop-terminal)/ghostty.conf" | paste -sd' '; }
+toggle() { run desktop-terminal "" env POCKETOP_SETTING=cmd-copy-paste POCKETOP_VALUE="$1" bin/desktop-terminal apply; echo "$(binds)/$(cat "$T/fake/paste")"; }
+eq "켜면 터미널이 ⌘C·⌘V 를 쓰고 KDE 의 ⌘V 가 꺼진다" "super+c=copy_to_clipboard super+v=paste_from_clipboard/" "$(toggle true)"
+eq "끄면 되돌린다" "super+c=ignore super+v=ignore/268435542" "$(toggle false)"
+toggle true > /dev/null; run desktop-terminal uninstall ./uninstall.sh; eq "켠 채 지워도 되돌린다" 268435542 "$(cat "$T/fake/paste")"
+
+# ---------- 앱의 옛 손질이 있는 데스크탑: 그 단축키는 그쪽의 것이다 ----------
+fresh; old_entry deck-toggle-browser Alt+1; old_entry deck-toggle-terminal Alt+T; put desktop-terminal install; put launcher install
+run launcher "" env POCKETOP_SETTING=keys POCKETOP_VALUE=$'Alt+1=browser\nAlt+2=files' bin/launcher keys
+eq "옛 손질의 키는 그대로, 더한 키만" "Alt+1 Alt+2 Alt+T" "$(held)"
+
+[ $fail = 0 ] && echo "모두 통과"
+exit $fail

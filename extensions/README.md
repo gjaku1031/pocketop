@@ -101,6 +101,8 @@ Required: `apiVersion`, `id`, `name`, `summary`, `author`, `version`, `license`,
 
 Point your editor at the [schema](schema/extension-v1.schema.json) for completion. `$schema` in the examples is a path inside this repository: when you move the folder to your own, change it to `https://github.com/gjaku1031/pocketop/raw/main/extensions/schema/extension-v1.schema.json` or delete it. The app does not read it. Commands do not go through a shell: `~` and `&&` mean nothing unless you write `["sh", "-c", "…"]`.
 
+Avoid taking global shortcuts by default. Leave what differs from person to person, such as keys that open apps, empty and let the person pick it in the settings. Mention a shortcut you do need in the `description` ([review criterion C5](REVIEW.md#c-no-more-than-it-needs)).
+
 ## Clean removal
 
 The engine puts back **what you declared**, so most extensions need no `uninstall`.

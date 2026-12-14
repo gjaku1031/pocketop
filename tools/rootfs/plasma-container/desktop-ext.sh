@@ -13,7 +13,7 @@ if [ "${1:-}" != in ]; then
 fi
 # shellcheck source=tools/rootfs/plasma-container/desktop-lib.sh
 . /deck/desktop-lib.sh
-ALT_T=134217812 F12=16777275
+ALT_T=134217812
 T=desktop-terminal
 command_ $T
 # ---------- 1. 터미널 (창의 앞뒤와 새 창은 term-window.sh) ----------
@@ -27,7 +27,7 @@ t_remove() { run $T uninstall ./uninstall.sh
 loaded() { qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded pocketop-desktop-terminal; }
 t_key() { key pocketop-terminal.desktop; }
 t_install; run $T "" $T setup
-sleep 2; eq "Alt+T 등록, ⌘V 풀림. 바탕화면은 그대로, 창은 저절로 뜨지 않는다" "$ALT_T none org.kde.image /" "$(t_key) $(paste_key) $(wall) /$(wins)"
+sleep 2; eq "단축키도 ⌘V 도 바탕화면도 그대로, 창은 저절로 뜨지 않는다" " Meta+V org.kde.image /" "$(t_key) $(paste_key) $(wall) /$(wins)"
 (ghostty --gtk-single-instance=false --class=a.other > /dev/null 2>&1 &); until_ 15 has_win a.other
 run $T "" $T toggle; until_ 20 has_win $W; sleep 3
 a=$(date +%s%3N); run $T "" $T toggle; b=$(($(date +%s%3N) - a)); sleep 1
@@ -35,12 +35,11 @@ eq "앞에 있으면 내린다" "a.other:up* $W:down" "$(wins)"
 echo "(toggle 이 끝나기까지 ${b}ms)"
 run $T "" $T toggle; sleep 1; eq "한 번 더: 앞으로" "a.other:up $W:up*" "$(wins)"
 set_() { run $T "" env POCKETOP_SETTING="$1" POCKETOP_VALUE="$2" $T apply; sleep 2; }
-set_ key f12; a=$(t_key); set_ key none; a="$a/$(t_key)"; set_ key alt-t
-eq "단축키 바꾸기: F12, 없음, Alt+T" "$F12//$ALT_T" "$a/$(t_key)"
+set_ cmd-copy-paste true; eq "⌘C·⌘V 를 켜면 KDE 의 ⌘V 가 풀린다" none "$(paste_key)"
 pid=$(pgrep -f -- "--class=$W ")
 set_ color black; eq "색: 터미널은 그대로 떠 있고 바탕화면은 건드리지 않는다" "org.kde.image $pid" "$(wall) $(pgrep -f -- "--class=$W ")"
 # 첫 명령: 설정값에 따옴표와 = 가 있어도 그대로 돈다
-python3 -c 'import json; print(json.dumps({"command": "echo \"a = b\" > /tmp/first-ran; sleep 1", "font-size": 15}))' > ~/.config/pocketop/ext/$T/settings.json
+python3 -c 'import json; print(json.dumps({"cmd-copy-paste": True, "command": "echo \"a = b\" > /tmp/first-ran; sleep 1", "font-size": 15}))' > ~/.config/pocketop/ext/$T/settings.json
 pkill -f -- "--class=$W "; sleep 3
 run $T "" $T toggle; until_ 15 test -s /tmp/first-ran
 eq "꺼진 뒤 부르면 다시 뜨고, 처음 명령이 돈다" "a = b" "$(cat /tmp/first-ran 2>&1)"
@@ -49,12 +48,12 @@ pid=$(pgrep -f -- "--class=$W " | head -1) a=$(pgrep -P "$pid" | head -1)
 eq "ghostty 는 터미널 밖, 그 셸은 안" "? pts/ 1" "$(ps -o tty= -p "$pid" | tr -d ' ') $(ps -o tty= -p "$a" | tr -d '0-9 ') $(tr '\0' '\n' < "/proc/$pid/environ" | grep -cx "POCKETOP_EXT_ID=$T")"
 eq "글꼴 크기" "font-size = 15" "$(grep font-size ~/.local/state/pocketop/ext/$T/ghostty.conf)"
 sleep 10; t_remove; sleep 14
-eq "켜진 채 지우기: 단축키·⌘V 가 깔기 전으로. 열어 둔 창은 그대로" "a.other:up $W:up* /  / Meta+V / org.kde.image" "$(wins) / $(t_key) / $(paste_key) / $(wall)"
+eq "켜진 채 지우기: ⌘V 가 깔기 전으로. 열어 둔 창은 그대로" "a.other:up $W:up* /  / Meta+V / org.kde.image" "$(wins) / $(t_key) / $(paste_key) / $(wall)"
 eq "남은 것 없음" "false 0 0" "$(loaded) $(grep -c DeckDesktopTerm ~/.config/kglobalshortcutsrc) $(find ~/.local/state/pocketop/ext/$T -type f | wc -l)"
-t_install; run $T "" $T setup; sleep 14; eq "다시 깔기" "$ALT_T none org.kde.image" "$(t_key) $(paste_key) $(wall)"
+t_install; run $T "" $T setup; sleep 14; eq "다시 깔기" " none org.kde.image" "$(t_key) $(paste_key) $(wall)"
 run $T update ./install.sh; run $T update ./reload.sh; a=$(loaded); run $T "" $T toggle
 pkill ghostty; down; up
-eq "올린 뒤에도, 다시 로그인해도 KWin 스크립트가 떠 있다" "true true $ALT_T" "$a $(loaded) $(t_key)"
+eq "올린 뒤에도, 다시 로그인해도 KWin 스크립트가 떠 있다" "true true" "$a $(loaded)"
 # shellcheck disable=SC2034  # run 이 읽는다
 down; UP=0; t_remove; UP=1; up
 eq "꺼진 채 지우고 다시 켜기" " Meta+V org.kde.image 0" "$(t_key) $(paste_key) $(wall) $(grep -c DeckDesktopTerm ~/.config/kglobalshortcutsrc)"
@@ -76,6 +75,8 @@ l_key() { local f; f=$(l_file "$1"); [ -n "$f" ] && key "${f##*/}"; }
 press() { run $L "" $L open "$1"; }
 mv /opt/pocketop/bin/$T /tmp/   # 터미널 확장 없이
 l_install
+eq "깔자마자는 짝이 없다" 0 "$(grep -l '^X-' $APPS/pocketop-launcher-*.desktop | wc -l)"
+l_set $'Alt+1=browser\nAlt+T=terminal\nAlt+F=files\nAlt+,=settings'
 eq "키: Alt+1·T·F·," "$ALT_1 $ALT_T $ALT_F $ALT_COMMA" "$(l_key Alt+1) $(l_key Alt+T) $(l_key Alt+F) $(l_key Alt+,)"
 press files; until_ 20 has_win dolphin; eq "없으면 연다" "org.kde.dolphin:up*" "$(wins)"
 press files; eq "앞에 있으면 내린다" "org.kde.dolphin:down" "$(wins)"
@@ -91,12 +92,10 @@ l_set ""; a=$(l_key Alt+F)$(l_key Alt+Delete)$(grep -l '^X-KDE' $APPS/pocketop-l
 eq "모두 비우면 풀리고, 적으면 돌아온다" "/$ALT_1 $ALT_F" "$a/$(l_key Alt+1) $(l_key Alt+F)"
 f=$(l_file Alt+T); f=${f##*/}
 l_remove; eq "지우면 풀린다" "/ 0" "$(key "$f")/ $(find $APPS -name 'pocketop-launcher-*' | wc -l)"
-# 터미널 확장과 함께: 먼저 깐 것이 Alt+T 를 쥐고, 어느 쪽이든 그 터미널을 연다
+# 터미널 확장과 함께: 런처의 키가 그 터미널을 연다
 mv /tmp/$T /opt/pocketop/bin/
-t_install; run $T "" $T setup; l_install; sleep 2
-eq "터미널 확장이 먼저면 런처는 Alt+T 를 놓지 않는다" "$ALT_T/" "$(t_key)/$(l_key Alt+T)"
-t_remove; run $L "" $L keys; sleep 3; a=$(l_key Alt+T); t_install; run $T "" $T setup; sleep 3
-eq "터미널 확장이 없어지면 런처가 쥐고, 다시 깔아도 그대로" "$ALT_T/$ALT_T/" "$a/$(l_key Alt+T)/$(t_key)"
+t_install; run $T "" $T setup; l_install; l_set Alt+T=terminal
+eq "런처가 Alt+T 를 쥐고 터미널 확장은 쥐지 않는다" "$ALT_T/" "$(l_key Alt+T)/$(t_key)"
 pkill -x konsole; pkill -x dolphin; pkill -x systemsettings; sleep 1
 pkill -f -- "--class=$W "; sleep 2
 press terminal; until_ 20 has_win $W; sleep 1; eq "런처의 Alt+T 가 그 터미널을 연다" 1 "$(wins | grep -c "$W:up\*")"

@@ -1,6 +1,6 @@
 // 터미널의 창을 앞으로 가져오고 내린다 (KWin 스크립트).
 //  - DeckDesktopTerm (desktop-terminal toggle): 앞에 있으면 내리고, 아니면 앞으로 가져온다. 여는 것은 bin/desktop-terminal 이 한다.
-// 단축키 없이 등록하고 bin/desktop-terminal 이 kglobalaccel invokeShortcut 으로 부른다: 키는 실행 항목이 쥔다 (설정에서 바꾸고, 지우면 풀린다).
+// 단축키 없이 등록하고 bin/desktop-terminal 이 kglobalaccel invokeShortcut 으로 부른다: 이 확장은 키를 쥐지 않고, 사람이 런처 확장에서 고른다.
 // 시험: tools/rootfs/desktop-term-test.sh (가짜 workspace 로 node 에서), desktop-ext-test.sh (진짜 KWin 에서)
 const WINDOWS = ["pocketop.ghostty", "com.mitchellh.ghostty"];   // 우리가 연 창, 시작 메뉴에서 연 ghostty
 const name = (w) => (w.resourceClass || "").toLowerCase();

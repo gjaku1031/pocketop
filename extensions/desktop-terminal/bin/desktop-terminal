@@ -1,11 +1,13 @@
 #!/bin/bash
 # 데스크탑의 터미널 (ghostty 의 보통 창)
 #              usage: desktop-terminal window           데스크탑 없이 모니터에 터미널만 (타일의 monitor)
-#                     desktop-terminal toggle           단축키, 독, 타일: 없으면 열고, 뒤에 있으면 앞으로, 앞에 있으면 내린다
+#                     desktop-terminal toggle           독, 타일, 런처의 단축키: 없으면 열고, 뒤에 있으면 앞으로, 앞에 있으면 내린다
 #                     desktop-terminal open             창을 열고 끝날 때까지 기다린다 (toggle 이 뒤로 띄운다)
-#                     desktop-terminal setup            데스크탑이 뜰 때 (startup): 단축키, ⌘V
+#                     desktop-terminal setup            데스크탑이 뜰 때 (startup): 실행 항목, ⌘V
 #                     desktop-terminal apply            설정값을 떠 있는 터미널에 (설정의 apply)
 #                     desktop-terminal first            첫 탭이 도는 것: 고른 명령, 끝나면 셸
+#                     desktop-terminal place            실행 항목을 놓는다 (install)
+#                     desktop-terminal settle           옛 판이 쥐던 단축키를 풀고 ⌘V 를 설정에 맞춘다 (reload)
 #                     desktop-terminal undo             지울 때: ⌘V 를 되돌린다
 # 창을 앞으로 가져오고 내리는 것은 KWin 스크립트가 맡는다 (kwin/). 앱의 옛 손질을 쓰는 데스크탑에는 같은 것이 이미 있어 그것을 부르기만 한다.
 set -uo pipefail
@@ -14,6 +16,9 @@ KEY=DeckDesktopTerm       # KWin 스크립트가 내놓는 단축키 (키는 없
 APPS=$HOME/.local/share/applications
 ENTRY=$APPS/pocketop-terminal.desktop
 CONF=$POCKETOP_EXT_STATE/ghostty.conf
+KEPT=$POCKETOP_EXT_STATE/kept-key     # 1.1.0 까지 있던 단축키 설정에서 사람이 고른 키 (KDE 의 이름)
+FREED=$POCKETOP_EXT_STATE/freed-key   # 실행 항목에서 키를 뺐는데 KDE 가 아직 모른다
+PASTE=$POCKETOP_EXT_STATE/paste-key   # KDE 의 ⌘V 를 우리가 껐다
 RUN=${XDG_RUNTIME_DIR:-/run/deck}
 
 # 앱이 세션 밖에서 부르면 D-Bus 주소가 없다: 앱이 남긴 것을 쓴다
@@ -35,7 +40,7 @@ setting() { # setting <항목> <기본값>
 import json, os, sys
 try: v = json.load(open(os.environ["POCKETOP_EXT_CONFIG"] + "/settings.json")).get(sys.argv[1], sys.argv[2])
 except (OSError, ValueError, AttributeError): v = sys.argv[2]
-print(str(v).replace("\n", " "))' "$1" "$2"
+print(str(v).lower() if isinstance(v, bool) else str(v).replace("\n", " "))' "$1" "$2"
 }
 
 write_conf() {
@@ -47,6 +52,9 @@ write_conf() {
     echo "font-size = $size"
     # 어두운 것은 ghostty 의 기본 그대로다. 밝은 테마의 바탕은 흰색
     case $(setting color dark) in black) echo "background = #000000" ;; light) echo "theme = GitHub Light Default" ;; esac
+    # 끈 채로 두면 ghostty 는 ⌘C 를 c 로 찍는다: 삼킨다
+    if [ "$(setting cmd-copy-paste false)" = true ]; then printf 'keybind = %s\n' super+c=copy_to_clipboard super+v=paste_from_clipboard
+    else printf 'keybind = %s\n' super+c=ignore super+v=ignore; fi
     # 명령의 글은 설정 파일에 옮기지 않는다: 따옴표와 '=' 를 ghostty 의 꼴로 바꿀 일이 없게 first 가 직접 읽는다
     if [ -n "$(setting command "")" ]; then echo "initial-command = shell:exec /opt/pocketop/bin/desktop-terminal first"; fi
   } > "$CONF.new"
@@ -112,20 +120,61 @@ toggle() {
   keys /component/kwin org.kde.kglobalaccel.Component.invokeShortcut $KEY default
 }
 
-# 단축키는 실행 항목에 적는다: KDE 가 앱 목록을 새로 만들 때 등록하고, 항목이 없어지면 푼다
+# 실행 항목. 단축키는 쥐지 않는다: 사람이 런처 확장에서 정한다. 1.1.0 까지의 설정에서 사람이 고른 키만 남긴다 (처음 값이던 Alt+T 는 고른 것인지 알 수 없어 푼다)
 entry() {
-  local key
-  case $(setting key alt-t) in alt-t) key=Alt+T ;; meta-enter) key=Meta+Return ;; f12) key=F12 ;; *) key=none ;; esac
-  # 같은 키를 둘이 쥐면 나중 것이 빈 키로 굳는다: 옛 손질이나 다른 확장(런처)이 쥐고 있으면 그것이 이 터미널을 연다
-  if { legacy && [ "$key" = Alt+T ]; } || grep -lFx "X-KDE-Shortcuts=$key" "$APPS"/*.desktop 2>/dev/null | grep -qvFx "$ENTRY"; then key=none; fi
+  local key='' old
+  [ ! -e "$KEPT" ] || key=$(cat "$KEPT")
+  # 같은 키를 둘이 쥐면 나중 것이 빈 키로 굳는다: 다른 확장(런처)이 쥐고 있으면 그것이 이 터미널을 연다
+  if [ -n "$key" ] && grep -lFx "X-KDE-Shortcuts=$key" "$APPS"/*.desktop 2>/dev/null | grep -qvFx "$ENTRY"; then key=''; fi
   mkdir -p "$APPS"
   cp "$POCKETOP_EXT_DIR/desktop/terminal.desktop" "$ENTRY.new"
-  [ "$key" = none ] || echo "X-KDE-Shortcuts=$key" >> "$ENTRY.new"
+  [ -z "$key" ] || echo "X-KDE-Shortcuts=$key" >> "$ENTRY.new"
   if cmp -s "$ENTRY.new" "$ENTRY"; then rm "$ENTRY.new"; return 1; fi
+  old=$(sed -n 's/^X-KDE-Shortcuts=//p' "$ENTRY" 2>/dev/null)
+  if [ -n "$old" ] && [ "$old" != "$key" ]; then : > "$FREED"; fi
   mv "$ENTRY.new" "$ENTRY"
 }
+
+place() {
+  mkdir -p "$POCKETOP_EXT_STATE"
+  # 올리는 동안의 settings.json 은 앞 판의 것이다: 없어진 항목 key 의 값은 앱이 곧 버린다. 1.2.0 부터는 그 항목이 없다
+  if [ "${POCKETOP_ACTION:-}" = update ]; then
+    case $(setting key "") in
+      meta-enter) echo Meta+Return > "$KEPT" ;;
+      f12) echo F12 > "$KEPT" ;;
+      ?*) rm -f "$KEPT" ;;
+    esac
+  fi
+  entry || true
+}
+
 sycoca() { # 앱 목록은 세션의 환경으로 만들어야 KDE 의 메뉴를 찾는다
   bash -c '[ -r "$1" ] && . "$1"; exec kbuildsycoca6' sh "$RUN/deck-session-env" > /dev/null 2>&1
+}
+
+# KDE 는 이미 아는 항목에서 키가 빠진 것을 읽지 않는다: 없애고, 푼 것을 보고 (앱 목록을 만든 뒤 1~2초) 다시 놓는다
+free_key() {
+  local i
+  [ -e "$FREED" ] || return 0
+  rm -f "$ENTRY"; sycoca
+  for i in $(seq 25); do keys | grep -q pocketop_terminal_desktop || break; sleep 0.2; done
+  entry; sycoca
+  rm -f "$FREED"
+}
+
+# KDE 의 클립보드 목록이 쥔 ⌘V 를 설정에 맞춘다: 켰으면 터미널로 가게 한 번 끄고 (그 뒤에 사람이 다시 정하면 그대로 둔다), 껐으면 우리가 끈 것을 되돌린다
+paste_key() {
+  if [ "$(setting cmd-copy-paste false)" = true ]; then
+    [ -e "$PASTE" ] || { "$POCKETOP_EXT_DIR/paste-key.sh" off && : > "$PASTE"; }
+  else
+    [ ! -e "$PASTE" ] || { "$POCKETOP_EXT_DIR/paste-key.sh" on && rm -f "$PASTE"; }
+  fi
+}
+
+settle() {
+  desktop_up && ! legacy || return 0
+  free_key
+  paste_key
 }
 
 setup() {
@@ -134,19 +183,14 @@ setup() {
   mkdir -p "$POCKETOP_EXT_STATE"
   entry && sycoca
   for i in $(seq 20); do [ "$(plasma 'print(desktops().length > 0)')" = true ] && break; [ "$i" = 20 ] && return 1; sleep 1; done
-  # ⌘V 는 KDE 의 클립보드 목록이 쥔다: 터미널의 붙여넣기로 가게 한 번 푼다. 그 뒤에 사람이 다시 정하면 그대로 둔다
-  [ -e "$POCKETOP_EXT_STATE/paste-key" ] || { "$POCKETOP_EXT_DIR/paste-key.sh" off && : > "$POCKETOP_EXT_STATE/paste-key"; }
+  settle
 }
 
 apply() {
   write_conf
   pkill -USR2 -f -- "--class=(deck\.monitor-term|pocketop\.ghostty) " || true   # ghostty 는 USR2 에 설정을 다시 읽는다
-  desktop_up && ! legacy || return 0
-  [ "${POCKETOP_SETTING:-}" = key ] || return 0
-  # KDE 는 이미 아는 항목의 키가 바뀐 것을 읽지 않는다: 없애고, 푼 것을 보고 (앱 목록을 만든 뒤 1~2초) 다시 놓는다
-  rm -f "$ENTRY"; sycoca
-  for _ in $(seq 25); do keys | grep -q pocketop_terminal_desktop || break; sleep 0.2; done
-  entry; sycoca
+  # 데스크탑이 꺼져 있으면 다음에 뜰 때 setup 이 맞춘다
+  if [ "${POCKETOP_SETTING:-}" = cmd-copy-paste ]; then settle; fi
   return 0
 }
 
@@ -160,14 +204,13 @@ first() {
 undo() {
   # 데스크탑의 창은 끄지 않는다: 사람이 연 것이다
   pkill -f -- '--class=deck.monitor-term '
-  [ ! -e "$POCKETOP_EXT_STATE/paste-key" ] || "$POCKETOP_EXT_DIR/paste-key.sh" on
+  [ ! -e "$PASTE" ] || "$POCKETOP_EXT_DIR/paste-key.sh" on
   # KWin 이 적어 둔 우리 단축키의 이름. 켜져 있으면 reload.sh 가 KDE 에 청한다. 옛 손질이 있으면 그것의 이름이다
   legacy || desktop_up || ! command -v kwriteconfig6 > /dev/null || kwriteconfig6 --file kglobalshortcutsrc --group kwin --key $KEY --delete
-  rm -f "$POCKETOP_EXT_STATE/paste-key" "$CONF" "$ENTRY"
+  rm -f "$PASTE" "$KEPT" "$FREED" "$CONF" "$ENTRY"
 }
 
 case ${1:-} in
-  open|window|toggle|setup|apply|first|undo) "$1" ;;
-  entry) entry || true ;;
-  *) echo "usage: desktop-terminal open | window | toggle | setup | apply | first | undo" >&2; exit 2 ;;
+  open|window|toggle|setup|apply|first|place|settle|undo) "$1" ;;
+  *) echo "usage: desktop-terminal open | window | toggle | setup | apply | first | place | settle | undo" >&2; exit 2 ;;
 esac

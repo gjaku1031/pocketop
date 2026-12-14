@@ -6,10 +6,11 @@
 # desk 를 주면 바탕에 놓은 Pocketop 위젯이 가려졌는지를 앱에 알리는지 본다 (#160, plasma-container/desk.sh).
 # find-window 를 주면 모니터 검색창의 창 찾기(guest/assets/linux/pocketop-favourite.py 의 windows·focus)를 본다 (#160, plasma-container/find-window.sh).
 # menu-hangul 을 주면 앱 메뉴를 열고 바로 친 첫 글자가 한글이 되는지 본다 (F-171, plasma-container/menu-hangul.sh).
-# usage: tools/rootfs/desktop-ext-test.sh [window|menu-key|menu-hangul|desk|find-window]   로그는 끝에 알리는 폴더에. 처음에는 이미지를 만드느라 몇 분 걸린다
+# keys 를 주면 깔자마자 쥐는 전역 단축키가 없는지, 1.1.0 에서 올린 뒤에 찌꺼기가 없는지 본다 (#175, plasma-container/ext-keys.sh).
+# usage: tools/rootfs/desktop-ext-test.sh [keys|window|menu-key|menu-hangul|desk|find-window]   로그는 끝에 알리는 폴더에. 처음에는 이미지를 만드느라 몇 분 걸린다
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-case ${1:-} in '') script=desktop-ext ;; window) script=term-window ;; menu-key) script=menu-key ;; menu-hangul|desk|find-window) script=$1 ;; *) echo "usage: $0 [window|menu-key|menu-hangul|desk|find-window]" >&2; exit 2 ;; esac
+case ${1:-} in '') script=desktop-ext ;; keys) script=ext-keys ;; window) script=term-window ;; menu-key) script=menu-key ;; menu-hangul|desk|find-window) script=$1 ;; *) echo "usage: $0 [keys|window|menu-key|menu-hangul|desk|find-window]" >&2; exit 2 ;; esac
 here=$root/tools/rootfs/plasma-container
 command -v docker > /dev/null || { echo "FAIL docker 없음"; exit 1; }
 base=deck-plasma-test:$(sha256sum < "$here/Dockerfile" | cut -c1-12)
@@ -20,6 +21,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends ghostty libglib
 image=deck-desktop-ext-test:$(sha256sum <<< "$more" | cut -c1-12)
 docker image inspect "$image" > /dev/null 2>&1 || docker build -q -t "$image" - <<< "$more" > /dev/null || { echo "FAIL docker 이미지 만들기"; exit 1; }
 out=$(mktemp -d "${TMPDIR:-/tmp}/deck-desktop-ext-test.XXXXXX")
+if [ "$script" = ext-keys ]; then   # 단축키를 쥐던 마지막 판 (두 확장의 1.1.0)
+  mkdir "$out/old"
+  git -C "$root" archive 87d70fc6 extensions/desktop-terminal extensions/launcher | tar -x -C "$out/old" --strip-components=1 || { echo "FAIL 1.1.0 의 묶음 꺼내기"; exit 1; }
+fi
 timeout 900 docker run --rm --cap-add SYS_NICE -v "$root/extensions:/ext:ro" -v "$root/guest:/guest:ro" -v "$here:/deck:ro" -v "$out:/out" "$image" bash "/deck/$script.sh" > "$out/all.log" 2>&1
 grep -A2 -E '^(ok|FAIL) |^\(' "$out/all.log" | grep -E '^(ok|FAIL) |^\(|^  (기대|실제)'
 echo "로그: $out"

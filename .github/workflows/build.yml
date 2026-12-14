@@ -236,6 +236,10 @@ jobs:
       - name: 바탕 터미널 시험
         run: bash tools/rootfs/desktop-term-test.sh
 
+      # 터미널과 런처 확장이 사람이 고르지 않은 단축키를 쥐지 않는지, 1.1.0 에서 올린 뒤에도 (#175). 가짜 KDE 로. 몇 초
+      - name: 확장의 단축키 시험
+        run: bash tools/rootfs/ext-keys-test.sh
+
       # 앱의 소켓에 붙는 게스트 명령 (deck-mcp 의 토큰, 확장의 부탁)을 가짜 앱과 (몇 초, #70)
       - name: 확장의 부탁 시험
         run: python3 tools/rootfs/ext-ask-test.py

@@ -11,7 +11,8 @@ case $1 in
     case $(accel shortcut) in *$META_V*) accel setForeignShortcut '@ai []' > /dev/null ;; esac ;;
   on)
     if [ "${POCKETOP_DESKTOP_UP:-0}" = 1 ]; then
-      case $(accel shortcut) in *'[]'*) accel setForeignShortcut "[$META_V]" > /dev/null ;; esac
+      now=$(accel shortcut) || exit 1
+      case $now in *'[]'*) accel setForeignShortcut "[$META_V]" > /dev/null ;; esac
     else
       case $(kreadconfig6 --file kglobalshortcutsrc --group plasmashell --key show-on-mouse-pos) in
         none,*) kwriteconfig6 --file kglobalshortcutsrc --group plasmashell --key show-on-mouse-pos --delete ;;
