@@ -141,6 +141,7 @@ final class PhoneTerminal {
         if (!hw) host.post(() -> setIme(true));
         Log.i(TAG, "열림 (하드웨어 키보드 " + (hw ? "있음 → 폰 키보드 안 띄움" : "없음 → 폰 키보드") + ")");
         act.capture.phoneTerminal(true);   // 문라이트 스트림 중이었다면: PC 에 눌린 키를 뗀다 (#85)
+        if (act.presentation != null) act.presentation.modal.focusChanged();
     }
 
     /** Activity 가 사라진다 (onDestroy) */
@@ -171,6 +172,7 @@ final class PhoneTerminal {
         act.showDeck();
         act.deck.show(PhoneDeckTiles.Page.HOME);
         act.capture.phoneTerminal(false);   // 폰 터미널 동안 풀린 마우스 잡기를 되돌린다
+        if (act.presentation != null) act.presentation.modal.focusChanged();
     }
 
     /** 한/영이 바뀌었다 (타일·Ctrl+Space 어느 쪽이든) */

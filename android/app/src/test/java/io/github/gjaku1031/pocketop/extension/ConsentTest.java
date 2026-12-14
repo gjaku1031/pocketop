@@ -193,7 +193,7 @@ class ConsentTest {
         Manifest m = Examples.manifest(Examples.one("widgets"));
         DeckRequest official = request(m, FakeExtensionPort.OFFICIAL), community = request(m, COMMUNITY), file = request(m, Origin.FILE);
         assertEquals(DeckRequest.Kind.APPROVE, official.kind());
-        assertEquals("확장 \u2068위젯 예제\u2069 을(를) 설치할까요?", official.title());
+        assertEquals("\u2068위젯 예제\u2069 확장을 설치할까요?", official.title());
         assertEquals("example.hello-widgets · 1.0.0", official.body());
         assertEquals("example.hello-widgets · 1.0.0", community.list().about(), "폰 모달에도 판이 보인다");
         assertNull(official.list().warning());
@@ -215,7 +215,7 @@ class ConsentTest {
     @Test void 여럿이면_확장마다_머리를_두고_확인_안_된_것을_가린다() {
         Manifest a = Examples.manifest(Examples.one("ssh")), b = Examples.manifest(Examples.one("widgets"));
         DeckRequest r = Consent.request(new Consent.Item(a, FakeExtensionPort.OFFICIAL, "0.9.0", false), List.of(new Consent.Item(b, COMMUNITY, null, false)), List.of(), false);
-        assertTrue(r.title().endsWith("을(를) 업데이트할까요?"), r.title());
+        assertTrue(r.title().endsWith("확장을 업데이트할까요?"), r.title());
         assertEquals("ssh · 0.9.0 → " + a.version(), r.list().about());
         List<DeckRequest.Group> groups = r.list().groups();
         int second = 1 + Consent.groups(a, true, true).size();

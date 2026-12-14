@@ -324,7 +324,7 @@ class ExtensionsTest {
         list.put("bb", official(manifest("bb", "1.2.0")));
         CompletableFuture<Extensions.Result> f = start(official(manifest("aa", "1.0.0", "bb ^1.0.0")));
         DeckRequest asked = TestNotices.first(notices).request();
-        assertEquals("확장 \u2068aa\u2069 을(를) 설치할까요?", asked.title());
+        assertEquals("\u2068aa\u2069 확장을 설치할까요?", asked.title());
         assertEquals(List.of("\u2068aa\u2069 [aa · 1.0.0]", "\u2068bb\u2069 [bb · 1.2.0]"), asked.list().groups().stream().map(g -> g.title() + " " + g.lines()).toList());
         allow();
         Extensions.Result r = get(f);
@@ -389,7 +389,7 @@ class ExtensionsTest {
         CompletableFuture<Extensions.Result> f = start(official(manifest("aa", "1.1.0")));
         DeckRequest asked = TestNotices.first(notices).request();
         assertEquals(DeckRequest.Kind.ACT, asked.kind(), "허용받을 것이 늘지 않았다: 목록도 생체 확인도 없다");
-        assertEquals("확장 \u2068aa\u2069 을(를) 업데이트할까요?", asked.title());
+        assertEquals("\u2068aa\u2069 확장을 업데이트할까요?", asked.title());
         assertEquals("aa · 1.0.0 → 1.1.0\n\u2068aa\u2069 에서 연 프로그램이 닫혀요.", asked.body());
         notices.deny(TestNotices.first(notices).id());
         assertFalse(get(f).done());
@@ -412,7 +412,7 @@ class ExtensionsTest {
         port.installed(manifest("aa", "1.0.0"), "official");
         CompletableFuture<Extensions.Result> f = start(official(Examples.set(manifest("aa", "1.1.0"), "/permissions/network", true)));
         DeckRequest asked = TestNotices.first(notices).request();
-        assertEquals("확장 \u2068aa\u2069 을(를) 업데이트할까요?", asked.title());
+        assertEquals("\u2068aa\u2069 확장을 업데이트할까요?", asked.title());
         assertEquals("aa · 1.0.0 → 1.1.0", asked.list().about());
         notices.deny(TestNotices.first(notices).id());
         assertEquals("확장을 업데이트하지 못했어요: 허용하지 않았어요", get(f).title());
@@ -468,7 +468,7 @@ class ExtensionsTest {
         port.broken = Set.of("aa");
         CompletableFuture<Extensions.Result> f = start(FakeExtensionPort.offer(manifest("aa", "1.0.0"), Origin.FILE));
         DeckRequest asked = TestNotices.first(notices).request();
-        assertEquals("확장 \u2068aa\u2069 을(를) 다시 설치할까요?", asked.title());
+        assertEquals("\u2068aa\u2069 확장을 다시 설치할까요?", asked.title());
         assertEquals("aa · 1.0.0", asked.list().about());
         notices.deny(TestNotices.first(notices).id());
         assertEquals("확장을 다시 설치하지 못했어요: 허용하지 않았어요", get(f).title());

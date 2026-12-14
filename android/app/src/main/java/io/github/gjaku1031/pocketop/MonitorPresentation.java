@@ -122,6 +122,7 @@ public class MonitorPresentation extends Presentation {
                         sendScreen();   // 커서를 맡는 쪽이 바뀐다: 커서 레이어는 모니터 창 아래라 모달에 가린다
                     }
                     @Override public boolean focused() { return act.hasWindowFocus(); }
+                    @Override public boolean phoneTerminal() { return act.phoneTerminal.isOpen(); }
                 });
         search = new io.github.gjaku1031.pocketop.search.SearchBox(getContext(), act.iconTypeface(), new io.github.gjaku1031.pocketop.search.SearchModel(act.searchDesk), act.searchText,
                 new io.github.gjaku1031.pocketop.search.SearchBox.Host() {
