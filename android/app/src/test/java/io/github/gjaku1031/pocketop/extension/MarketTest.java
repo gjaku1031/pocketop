@@ -534,6 +534,24 @@ class MarketTest {
         assertEquals(List.of("talk", "wine"), ids(market().rows(Tab.INSTALLED)));
     }
 
+    /** 만든 것(#185)은 공식 목록의 부품을 쓰거나, 묶음에 든 것과 이름이 닮아도 제 줄이 있다 */
+    @Test void 만든_것은_부품이나_든_것과_섞여_숨지_않는다() throws Exception {
+        component(ext("wine", "1.1.0")).official(user("pack", "1.0.0", "^1.0.0", "ssh")).official(ext("ssh", "1.0.0"));
+        list.partOf("pack");
+        port.installed(ext("wine", "1.0.0"), "official");
+        port.installed(user("my.talk", "1.0.0", "^1.0.0", "wine"), "made");
+        port.installed(ext("my.wine", "1.0.0"), "made");
+        port.installed(ext("my.ssh", "1.0.0"), "made");
+        Market m = market();
+        assertEquals(List.of("game-streaming", "wine", "pack"), ids(m.rows(Tab.OFFICIAL)), "목록에 wine 을 쓰는 확장이 없다");
+        assertEquals(List.of("my.ssh", "my.talk", "my.wine"), ids(m.rows(Tab.INSTALLED)));
+        Market.Item talk = m.find(Tab.INSTALLED, "my.talk");
+        assertTrue(talk.made, "부품의 업데이트를 얹은 줄도 만든 것이다");
+        assertFalse(talk.rises(), "올라가는 것은 부품뿐이다");
+        check(talk, Mark.UPDATE, null, Act.UPDATE, Act.REMOVE);
+        for (String id : List.of("my.ssh", "my.wine")) check(m.find(Tab.INSTALLED, id), Mark.INSTALLED, null, Act.REMOVE);
+    }
+
     private List<Market.Choice> choices(String id) throws Exception {
         Market m = market();
         return m.detail(m.find(Tab.OFFICIAL, id)).choices();
