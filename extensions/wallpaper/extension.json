@@ -3,10 +3,10 @@
   "apiVersion": 1,
   "id": "wallpaper",
   "name": { "en": "Wallpapers", "ko": "배경화면" },
-  "summary": { "en": "One photo for the phone deck and the monitor", "ko": "폰 덱과 모니터에 함께 거는 배경 사진" },
+  "summary": { "en": "One photo for the phone screen and the monitor", "ko": "폰 화면과 모니터에 함께 거는 배경 사진" },
   "description": {
-    "en": "Pick one of eight photos or any picture on your phone, and both screens change together. The deck shows it darkened so that the tiles stay readable. You can give the monitor a different one, or let the photos take turns. Removing the extension brings back the background you had before.",
-    "ko": "사진 여덟 장이나 폰에 있는 그림 가운데 하나를 고르면 두 화면이 함께 바뀝니다. 폰 덱에는 타일이 잘 보이게 어둡게 깔립니다. 모니터만 다른 것으로 하거나, 시간마다 다음 사진으로 넘어가게 할 수도 있습니다. 지우면 앞의 배경으로 돌아갑니다."
+    "en": "Pick one of eight photos or any picture on your phone, and both screens change together. The phone screen shows it darkened so that the tiles stay readable. You can give the monitor a different one, or let the photos take turns. Removing the extension brings back the background you had before.",
+    "ko": "사진 여덟 장이나 폰에 있는 그림 가운데 하나를 고르면 두 화면이 함께 바뀝니다. 폰 화면에는 타일이 잘 보이게 어둡게 깔립니다. 모니터만 다른 것으로 하거나, 시간마다 다음 사진으로 넘어가게 할 수도 있습니다. 지우면 앞의 배경으로 돌아갑니다."
   },
   "icon": "nf:f03e",
   "author": { "name": "Pocketop maintainers" },
@@ -22,7 +22,7 @@
       "type": "image",
       "group": "look",
       "label": { "en": "Wallpaper", "ko": "배경 사진" },
-      "sub": { "en": "For the phone deck and the monitor", "ko": "폰 덱과 모니터에 함께 깔려요" },
+      "sub": { "en": "For the phone screen and the monitor", "ko": "폰 화면과 모니터에 함께 깔려요" },
       "choices": [
         { "image": "pictures/fog.jpg", "label": { "en": "Foggy forest", "ko": "안개 낀 숲" } },
         { "image": "pictures/peaks.jpg", "label": { "en": "Peaks at dusk", "ko": "해 질 녘 산봉우리" } },
