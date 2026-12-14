@@ -93,8 +93,9 @@ DPKG_NOISE = re.compile(r"^(/etc/ld\.so\.cache|/etc/alternatives/.*|/var/lib/.*|
                         r"|/usr/share/glib-2\.0/schemas/gschemas\.compiled|/usr/lib/locale/.*|/usr/share/info/dir(\.old)?)$")
 # 떠 있는 데스크탑과 이 우분투의 바탕이 아무 때나 스스로 쓰는 자리 (#169): 설치와 때가 겹쳤을 뿐이라 확장의 것으로 세지 않는다.
 #   KDE 프로그램이 창의 크기나 방금 깔린 앱을 적는 상태 파일(KConfig 의 <프로그램>staterc. 설정은 ~/.config 에 따로 있어 그대로 센다),
+#   KDE 클립보드(klipper)의 기록. SQLite 라 옆의 -shm·-wal·-journal 이 아무 때나 생겼다 없어진다,
 #   하드 링크를 흉내 내는 훅의 장부(tools/hook-build)
-SELF_WRITTEN = re.compile("^(" + re.escape(HOME) + r"/\.local/state/[^/]+staterc(\.lock)?|/var/lib/ddnatv(/.*)?)$")
+SELF_WRITTEN = re.compile("^(" + re.escape(HOME) + r"/\.local/(state/[^/]+staterc(\.lock)?|share/klipper/history\d*\.sqlite(-shm|-wal|-journal)?)|/var/lib/ddnatv(/.*)?)$")
 # 기다리는 한도(초). lock: 다른 apt·dpkg 가 쥔 잠금 (사람이 다른 터미널에서 apt 를 돌리는 중일 수 있다)
 # plasmashell: 떠 있는 데스크탑의 plasmashell 이 답하기를. 사라지면 지킴이가 5초 안에 다시 띄우고 바탕화면은 그 뒤에 생긴다
 TIMEOUT = {"install": 3600, "uninstall": 600, "reload": 60, "lock": 60, "theme-apply": 300, "theme-revert": 60, "plasmashell": 20, "busy": 10}
@@ -1679,7 +1680,7 @@ class Engine:
             elif p not in files:
                 files[p] = dict(mode="undeclared", sha=digest(p))
         # 옛 판이 선언 밖에 쓴 것은 새 판이 다시 썼는지 쓰지 않았는지 알 수 없다: 이어받아 이 확장을 지울 때 치운다
-        carried = {p: f for p, f in old.get("files", {}).items() if f["mode"] == "undeclared" and p not in files and p not in owned
+        carried = {p: f for p, f in old.get("files", {}).items() if f["mode"] == "undeclared" and not SELF_WRITTEN.match(p) and p not in files and p not in owned
                    and p not in kept_files(rec) and os.path.lexists(p)}
         again = set((rec.get("scan") or {}).get("touched", []))
         for p, f in carried.items():
@@ -2133,6 +2134,8 @@ class Engine:
     def remove_one(self, ext_id, purge, changed):
         rec = self.records()[ext_id]
         if rec["state"] != "removing":   # 고른 것을 먼저 적는다: 끊겨도 같은 답으로 이어 간다
+            # 앞 판의 엔진은 데스크탑이 스스로 쓴 것도 선언 밖에 쓴 파일로 적었다
+            rec["files"] = {p: f for p, f in rec["files"].items() if f["mode"] != "undeclared" or not SELF_WRITTEN.match(p)}
             rec.update(state="removing", purge=bool(purge), changedChoice=changed, done=[], settled=[],
                        report=dict(kept=[], restored=[], removed=[]))
             self.save(rec)

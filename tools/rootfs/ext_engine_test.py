@@ -1180,27 +1180,34 @@ class EngineTest(EngineBase):
 
     # 설치하는 사이에 데스크탑과 훅이 스스로 쓴 것은 확장이 한 일이 아니다 (#169). 바로 옆의 것은 그대로 센다
     def test_files_the_desktop_writes_by_itself(self):
-        state, hook = HOME + "/.local/state", "/var/lib/ddnatv"
+        state, hook, clips = HOME + "/.local/state", "/var/lib/ddnatv", HOME + "/.local/share/klipper"
         os.makedirs(hook)
-        for p in (state + "/kickerstaterc", state + "/my-tool", hook + "/hardlinks"):
+        os.makedirs(clips)
+        for p in (state + "/kickerstaterc", state + "/my-tool", hook + "/hardlinks", clips + "/history3.sqlite"):
             sh("echo before > " + p)
         try:
             write = "echo x >> ~/.local/state/kickerstaterc; echo x > ~/.local/state/dolphinstaterc; echo x >> /var/lib/ddnatv/hardlinks\n"
+            write += "for f in '' -shm -wal -journal; do echo x >> ~/.local/share/klipper/history3.sqlite$f; done; echo x > ~/.local/share/klipper/mine.sqlite\n"
             res = engine("install", bundle("t-kde", scripts={"install": write + "echo x >> ~/.local/state/my-tool"}), check=0)[1]["result"]
-            self.assertEqual(([], [state + "/my-tool"]), (res["undeclaredFiles"], res["touched"]))
+            self.assertEqual(([clips + "/mine.sqlite"], [state + "/my-tool"]), (res["undeclaredFiles"], res["touched"]))
             # 앞 판의 엔진이 적어 둔 기록
             at = STATE + "/engine/records/t-kde.json"
             with open(at) as f:
                 rec = json.load(f)
             rec["touched"] += [state + "/kickerstaterc", hook + "/hardlinks"]
+            rec["files"][clips + "/history3.sqlite-wal"] = rec["files"][clips + "/mine.sqlite"]
             with open(at, "w") as f:
                 json.dump(rec, f)
             res = engine("uninstall", "t-kde", "--purge", check=0)[1]["result"]
-            self.assertEqual(([], [state + "/my-tool"]), (res["kept"], res["touched"]))
+            self.assertEqual(([clips + "/mine.sqlite"], [state + "/my-tool"]), ([k["path"] for k in res["kept"]], res["touched"]))
+            self.assertTrue(os.path.exists(clips + "/history3.sqlite-wal"))
         finally:
             for n in ("kickerstaterc", "dolphinstaterc", "my-tool"):
                 remove(state + "/" + n)
             remove(hook)
+            remove(clips)
+            if not os.listdir(os.path.dirname(clips)):
+                os.rmdir(os.path.dirname(clips))
         self.same()
 
     # ----- 거절: 바꾼 것 없이 -----
