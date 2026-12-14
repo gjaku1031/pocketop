@@ -372,6 +372,10 @@ class Alerts(unittest.TestCase):
         self.assertIsNone(self.find(mute=["도우미"]))   # 안 끈 '워커' 의 것일 수 있다: 알린다
         self.assertEqual(self.find(mute=["*"], told=["w1:p1#5", "w1:p2#9"]), (None, "", True))
 
+    def test_target(self):
+        self.assertEqual(alerts.target("dev", "a\tb\n"), "dev a b ")
+        self.assertEqual(len(alerts.target("dev", "x" * 200)), 80)
+
     def test_mute_command(self):
         self.assertEqual(alerts.mute_command(True, " a'b "), "deck_mute add 'a'\\''b'")
         for bad in ("", "#x", "@x", "a\nb", "x" * 201):
@@ -464,7 +468,7 @@ class Service(Case):
         self.w.alert("dev", "", "build: ok")
         self.w.alert("", "claude finished", "Main · 1")
         self.w.alert("away", "claude finished", "Main · 1")   # 머신을 못 읽어도 알림은 잃지 않는다
-        self.assertEqual(self.said, [("도우미", "끝남 · Main", "dev w1:p2"), ("워커", "끝남 · Main", "dev w1:p1"), ("build", "ok", "dev"),
+        self.assertEqual(self.said, [("도우미", "끝남 · Main", "dev w1:p2", "dev 도우미"), ("워커", "끝남 · Main", "dev w1:p1", "dev 워커"), ("build", "ok", "dev"),
                                      ("claude finished", "Main · 1", "herdr"), ("claude finished", "Main · 1", "away")])
         before = self.lines()
         self.w.alert("-oProxyCommand=x", "claude finished", "Main · 1")   # 이름이 아닌 것은 ssh 에 넘기지 않는다
@@ -480,6 +484,49 @@ class Service(Case):
         self.assertEqual(self.said, [])
         self.assertIn("끈 이름: 워커", run("unmute", "dev", "도우미").stdout)
         self.assertEqual(run("mute", "away", "x").returncode, 1)
+
+    def phone(self, muted=(), old=False):
+        """앱의 pocketop-ext 흉내: 끈 대상을 기억한다. old 는 대상을 모르는 앱(0.5.0 까지)의 것: 앱에 보내지 않고 6 으로 끝난다"""
+        put(os.path.join(HOME, "muted"), "".join(m + "\n" for m in muted))
+        put(os.path.join(BIN, "pocketop-ext"), """#!/bin/sh
+if [ -n "%s" ]; then case "$*" in mute*|unmute*|*--target*) echo 'pocketop-ext: unrecognized' >&2; exit 6 ;; esac; fi
+case $1 in
+  notify) printf '%%s|' "$@" >> ~/said; echo >> ~/said
+    while [ $# -gt 0 ]; do if [ "$1" = --target ] && grep -qxF -- "$2" ~/muted; then exit 3; fi; shift; done ;;
+  muted) cat ~/muted ;;
+  unmute) grep -vxF -- "$2" ~/muted > ~/muted.new; mv ~/muted.new ~/muted ;;
+esac
+""" % ("old" if old else ""), 0o755)
+
+    def test_one_notification_whatever_the_app(self):
+        """대상을 모르는 앱에는 대상 없이 다시, 대상을 끈 앱에는 다시 보내지 않는다: 어느 쪽이든 한 번이다"""
+        self.phone()
+        watch.notify("워커", "끝남 · Main", "dev w1:p1", "dev 워커")
+        self.assertEqual(self.lines(os.path.join(HOME, "said")), ["notify|--title|워커|--tag|dev w1:p1|--target|dev 워커|--|끝남 · Main|"])
+        os.unlink(os.path.join(HOME, "said"))
+        self.phone(muted=["dev 워커"])
+        watch.notify("워커", "끝남 · Main", "dev w1:p1", "dev 워커")
+        self.assertEqual(len(self.lines(os.path.join(HOME, "said"))), 1)
+        os.unlink(os.path.join(HOME, "said"))
+        self.phone(old=True)
+        watch.notify("워커", "끝남 · Main", "dev w1:p1", "dev 워커")
+        self.assertEqual(self.lines(os.path.join(HOME, "said")), ["notify|--title|워커|--tag|dev w1:p1|--|끝남 · Main|"])
+
+    def test_muted_from_the_notification(self):
+        """폰의 알림에서 끈 패인도 여기서 보이고 켜진다. 머신의 목록은 그대로 원본이다"""
+        self.fake_herdr()
+        self.phone(muted=["dev 도우미", "dev 옛것", "other 도우미"])
+        run = lambda *a: subprocess.run([APP, *a], capture_output=True, text=True, check=False)  # noqa: E731
+        got = run("alerts", "dev").stdout
+        self.assertRegex(got, "도우미 .*폰에서 끔")
+        self.assertNotRegex(got, "워커 .*끔")
+        self.assertIn("폰의 알림에서 끈 이름: 도우미, 옛것", got)
+        self.assertEqual(run("unmute", "away", "도우미").returncode, 1)
+        self.assertEqual(self.lines(os.path.join(HOME, "muted")), ["dev 도우미", "dev 옛것", "other 도우미"], "서버에 못 붙으면 바뀐 것이 없다")
+        self.assertNotIn("폰에서 끔", run("unmute", "dev", "도우*").stdout)
+        self.assertEqual(self.lines(os.path.join(HOME, "muted")), ["dev 옛것", "other 도우미"])
+        self.phone(old=True)
+        self.assertEqual((run("alerts", "dev").returncode, run("alerts", "dev").stderr), (0, ""))
 
     def test_sockets(self):
         """거르개가 하는 말과 칩의 명령이 하는 말, 진짜 소켓으로"""
@@ -503,7 +550,7 @@ class Service(Case):
             self.assertEqual(s.recv(64), b"ok\n")
         log = os.path.join(HOME, "ext.log")
         self.until(lambda: os.path.exists(log) and get(log).endswith("\n"))
-        self.assertEqual(get(log), "notify|--title|도우미|--tag|dev w1:p2|--|끝남 · Main|\n")
+        self.assertEqual(get(log), "notify|--title|도우미|--tag|dev w1:p2|--target|dev 도우미|--|끝남 · Main|\n")
         self.assertEqual(json.loads(subprocess.run([APP, "chip", "link"], capture_output=True, check=True).stdout)["text"], "안 붙음")
 
     def test_moved_home_keeps_its_ways(self):

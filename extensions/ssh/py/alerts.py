@@ -112,6 +112,11 @@ def find(title, body, listed, told):
     return {"title": best["name"] or best["pane"], "body": word + " · " + best["space"], "pane": best["pane"], "event": event(best), "muted": muted}
 
 
+def target(machine, name):
+    """앱에 적는 알림의 대상: 폰에서 이것만 끄고 켠다. 패인은 새로 열리면 id 가 바뀌므로 이름이다. 앱이 받는 꼴(한 줄, 80자)로"""
+    return re.sub("[\x00-\x1f\x7f-\x9f]", " ", machine + " " + name)[:80]
+
+
 def mute_command(add, name):
     """머신의 셸에 보낼 한 줄 (probe.sh 의 deck_mute). 못 쓰는 이름이면 ValueError 에 까닭"""
     name = name.strip()

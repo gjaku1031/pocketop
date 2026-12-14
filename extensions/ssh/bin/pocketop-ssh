@@ -205,8 +205,15 @@ def menu():
             print(e)
 
 
-def alerts_of(machine, line="deck_agents"):
-    """머신의 패인들과 끈 이름들을 보인다. 머신의 셸은 probe.sh 다"""
+def phone(*args):
+    """폰의 알림에서 끈 대상을 보고 켠다 → 나온 줄들. 앱 0.5.0 까지는 이 명령이 없어 빈 목록이다"""
+    r = subprocess.run(["pocketop-ext", *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False)
+    return r.stdout.splitlines() if r.returncode == 0 else []
+
+
+def alerts_of(machine, line="deck_agents", unmute=None):
+    """머신의 패인들과 끈 이름들을 보인다. 머신의 셸은 probe.sh 다. 끄는 곳은 둘이다: 머신의 목록과 폰의 알림에 있는 단추 (이 폰에서만).
+    unmute 는 켜는 이름: 폰에서 끈 것도 켠다"""
     import alerts
     from link import Failed, Link
     link = Link(machine)
@@ -223,11 +230,18 @@ def alerts_of(machine, line="deck_agents"):
         print(t("목록을 고치지 못했어요", "Could not change the list") if result == "fail" else t("목록이 찼어요 (200개)", "The list is full (200)"))
         return 1
     listed, mutes = alerts.agents(text)
+    here = [x for x in phone("muted") if x.startswith(machine + " ")]
+    for x in [x for x in here if unmute and (x == alerts.target(machine, unmute) or alerts.matches(unmute, x[len(machine) + 1:]))]:
+        phone("unmute", x)
+        here.remove(x)
     if listed is None:
         print(t("%s 에서 도는 herdr 가 없어요", "No herdr is running on %s") % machine)
     for a in listed or ():
-        print("%s  %-24s %s%s" % (a["pane"], a["name"], a["space"], t("  (알림 끔)", "  (muted)") if a["muted"] else ""))
+        print("%s  %-24s %s%s" % (a["pane"], a["name"], a["space"], t("  (알림 끔)", "  (muted)") if a["muted"]
+                                   else t("  (폰에서 끔)", "  (muted on this phone)") if alerts.target(machine, a["name"] or a["pane"]) in here else ""))
     print(t("알림을 끈 이름: ", "Muted names: ") + (", ".join(mutes) or t("없음", "none")))
+    if here:
+        print(t("폰의 알림에서 끈 이름: ", "Muted from a notification on this phone: ") + ", ".join(x[len(machine) + 1:] for x in here))
     return 0
 
 
@@ -238,7 +252,7 @@ def mute(add, machine, name):
     except ValueError as e:
         print(e)
         return 2
-    return alerts_of(machine, line)
+    return alerts_of(machine, line, None if add else name.strip())
 
 
 def chip(which):
