@@ -59,7 +59,7 @@ export TERM_PROGRAM DECK_HERDR_TARGET
 #  - 머신에 붙을 때(deck-herdr <머신>, herdr --remote <머신>): "<머신> <이 셸의 pid> <터미널>" — 위 막대 머신 칩이 그 머신의 CPU·RAM 을 보인다.
 #  - 로컬 세션을 띄울 때(인자 없는 `herdr`, `herdr --session …`, `herdr session attach …`): "@local <pid> <터미널>" — 칩은 숨는다.
 #    `herdr pane …` 같은 CLI 는 쓰지 않는다.
-#  - <터미널>: 셸 환경의 DECK_TERM (phone = 폰 로컬 터미널, 앱이 넣음. desktop = 바탕 터미널, deck-desktop-term 이 내보냄, #412·#422.
+#  - <터미널>: 셸 환경의 DECK_TERM (phone = 폰 로컬 터미널, 앱이 넣음. desktop = 데스크탑의 터미널, deck-desktop 이 내보냄, #412.
 #    없으면 unknown). 옛 monitor(모니터 터미널) 줄은 #412 ② 뒤로 앱이 읽을 때 버린다.
 # 줄은 붙은 차례로 쌓인다 (#412): 띄울 때 끝에 내 줄을 더하고, herdr 가 끝나면(Ctrl+B q·끊김) 내 줄만 뺀다. 읽는 쪽은 살아 있는 마지막 줄을 본다:
 #  - 머신 칩·알림 패인 찾기는 터미널을 가리지 않고 마지막으로 붙은 것 (connect/HerdrTarget.parse).

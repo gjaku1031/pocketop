@@ -47,7 +47,7 @@ class HerdrTargetTest {
 
     @Test
     void 폰_데스크탑_어디서_붙었든_마지막으로_붙은_것() {
-        assertEquals("dev", HerdrTarget.parse("dev 12 desktop", pid -> true), "바탕 터미널의 herdr (#412)");
+        assertEquals("dev", HerdrTarget.parse("dev 12 desktop", pid -> true), "데스크탑 터미널의 herdr (#412)");
         assertEquals(HerdrTarget.LOCAL, HerdrTarget.parse("@local 12 phone", pid -> true), "폰 터미널의 herdr (#412)");
         assertEquals(HerdrTarget.STALE, HerdrTarget.parse("dev 12 desktop", pid -> false));
         assertNull(HerdrTarget.parse("dev 12 unknown", pid -> true), "모르는 터미널(DECK_TERM 없음)은 보지 않는다");

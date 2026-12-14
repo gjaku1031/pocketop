@@ -37,7 +37,7 @@ import java.util.concurrent.locks.ReentrantLock;
  *     그 뒤로는 {@code powershell -Command -} 를 붙여 두고 {@code echo deckpong} 으로 지연만 잰다 (probe 는 보내지 않는다).</li>
  * </ul>
  * 끊기거나 답이 상한을 넘으면 닫고, 다음 요청 때 다시 붙는다. {@link #IDLE_MS} 동안 안 쓴 연결은 닫는다.
- * 남겨 두는 연결은 붙은 머신({@link #keep}, 바탕 터미널·폰 터미널의 herdr) 하나뿐이다 (#377): 연결 창의 확인은 창이 닫혀 있으면
+ * 남겨 두는 연결은 붙은 머신({@link #keep}, 데스크탑 터미널·폰 터미널의 herdr) 하나뿐이다 (#377): 연결 창의 확인은 창이 닫혀 있으면
  * 확인 때만 열고 끝나면 닫는다 ({@link #closeAfterCheck}). 45초 확인과 60초 닫힘이 엇갈려 모든 머신 ssh 가 남거나,
  * 느린 머신 하나 때문에 정상 머신까지 닫았다 다시 로그인하는 것을 막는다.
  * 요청은 머신마다 한 번에 하나 ({@link #lock}). 알림 쪽 읽기({@link #tryAgents})만 기다림에 상한을 둔다. 뒷 스레드 전용.

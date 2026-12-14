@@ -1,7 +1,7 @@
 #!/bin/bash
 # 터미널과 런처 확장 시험 (#145): extensions/desktop-terminal·launcher 를 컨테이너의 진짜 Plasma·KWin·ghostty 에 깔고 지운다
 # (plasma-container/desktop-ext.sh, 화면 없는 KWin). 엔진이 하는 일(사본, 허락, 기록)은 ext-engine-test.sh 가 본다.
-# window 를 주면 터미널의 창을 앱의 옛 손질과 확장에서 본다 (#151, plasma-container/term-window.sh).
+# window 를 주면 터미널의 창을 앱의 옛 손질(앱 0.5.0 에서 올린 뒤도, #188)과 확장에서 본다 (#151, plasma-container/term-window.sh).
 # menu-key 를 주면 맥 스타일 스타터가 ⌘ 만 눌러 시작 메뉴가 열리는 것을 끄고 되돌리는지 본다 (plasma-container/menu-key.sh).
 # desk 를 주면 바탕에 놓은 Pocketop 위젯이 가려졌는지를 앱에 알리는지 본다 (#160, plasma-container/desk.sh).
 # motion 을 주면 막대의 톱니바퀴와 마스코트가 켠 동안에만 움직이는지 본다 (#179, plasma-container/motion.sh).
@@ -25,6 +25,10 @@ out=$(mktemp -d "${TMPDIR:-/tmp}/deck-desktop-ext-test.XXXXXX")
 if [ "$script" = ext-keys ]; then   # 단축키를 쥐던 마지막 판 (두 확장의 1.1.0)
   mkdir "$out/old"
   git -C "$root" archive 87d70fc6 extensions/desktop-terminal extensions/launcher | tar -x -C "$out/old" --strip-components=1 || { echo "FAIL 1.1.0 의 묶음 꺼내기"; exit 1; }
+fi
+if [ "$script" = term-window ]; then   # 바탕 터미널이 있던 마지막 판의 게스트 파일 (앱 0.5.0)
+  mkdir "$out/old"
+  git -C "$root" archive 87d70fc6 guest/assets/linux guest/rootfs/usr | tar -x -C "$out/old" --strip-components=1 || { echo "FAIL 0.5.0 의 파일 꺼내기"; exit 1; }
 fi
 timeout 900 docker run --rm --cap-add SYS_NICE -v "$root/extensions:/ext:ro" -v "$root/guest:/guest:ro" -v "$here:/deck:ro" -v "$out:/out" "$image" bash "/deck/$script.sh" > "$out/all.log" 2>&1
 grep -A2 -E '^(ok|FAIL) |^\(' "$out/all.log" | grep -E '^(ok|FAIL) |^\(|^  (기대|실제)'

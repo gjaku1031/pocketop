@@ -43,7 +43,7 @@ fonts=$(sed -n 's/.*String FONTS = "\([^"]*\)".*/\1/p' "$root/android/app/src/ma
 eq "main.qml 이 Deck 이 넣는 글꼴 자리에서 Pretendard 셋을 읽음" 3 "$(grep -c "file:///$fonts/Pretendard-\(Regular\|Medium\|Bold\)\.otf" "$qml/main.qml")"
 eq "deck-desktop 이 file:// 읽기를 켬" 1 "$(grep -c '^export QML_XHR_ALLOW_FILE_READ=1$' "$root/guest/assets/linux/deck-desktop.sh")"
 eq "deck-desktop-tweaks 가 패널 테마 deck 을 켬" 1 "$(grep -c 'key name deck ;;' "$root/guest/assets/linux/deck-desktop-tweaks.sh")"
-# 바탕화면 단색 = 바탕 터미널 배경 (#489): ghostty.conf 의 background(#rrggbb) ↔ deck-wallpaper.js 의 COLOR(r,g,b)
+# 바탕화면 단색 = 터미널 배경 (#489): ghostty.conf 의 background(#rrggbb) ↔ deck-wallpaper.js 의 COLOR(r,g,b)
 gbg=$(sed -n 's/^background *= *#\{0,1\}\([0-9A-Fa-f]\{6\}\) *$/\1/p' "$root/guest/rootfs/usr/local/share/deck/ghostty.conf")
 wcol=$(sed -n 's/^var COLOR = "\([0-9,]*\)".*/\1/p' "$wallpaper")
 eq "Deck ghostty.conf 가 배경색을 적음 (#489)" yes "$([[ -n $gbg ]] && echo yes)"
@@ -122,10 +122,10 @@ eq "deck-bar-say: 확장의 위젯 id 가 아니면 누름도 거절 (2)" 2 "$(X
 eq "main.qml 은 연결 칩을 누르면 창을 연다 (연결·머신·사용량 칩, 확장의 칩은 누를 것이 있을 때)" 1 "$(grep -c 'readonly property bool opens: modelData.id === "connect" || modelData.id === "machine" || modelData.id === "usage" || modelData.press === true$' "$qml/main.qml")"
 eq "main.qml·DeckPopup 에 고르기(hover·rows·pick)가 없다" 0 "$(grep -cE 'hover|\.rows|pick\(|"connect " *\+' "$qml/main.qml" "$qml/DeckPopup.qml" | awk -F: '{s+=$2} END {print s}')"
 eq "Java 위젯 소식 받기가 open connect 를 받는다" 1 "$(grep -c '"connect"' "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/DesktopBarLink.java")"
-# 바탕 터미널(데스크탑 ghostty)에서 붙은 머신을 Deck 이 받는지 (#412·#422): 지킴이가 주는 DECK_TERM = HerdrTarget.DESKTOP, parse 가 desktop 줄을 받음
+# 데스크탑의 터미널에서 붙은 머신을 Deck 이 받는지 (#412): 세션이 주는 DECK_TERM = HerdrTarget.DESKTOP, parse 가 desktop 줄을 받음
 herdr=$root/android/app/src/main/java/io/github/gjaku1031/pocketop/connect/HerdrTarget.java
-eq "바탕 터미널의 DECK_TERM = HerdrTarget.DESKTOP (#412)" "$(sed -n 's/.*String DESKTOP = "\([^"]*\)".*/\1/p' "$herdr")" \
-  "$(sed -n 's/^export DECK_TERM=\(.*\)$/\1/p' "$root/guest/rootfs/usr/local/lib/deck/deck-desktop-term")"
+eq "데스크탑의 DECK_TERM = HerdrTarget.DESKTOP (#412)" "$(sed -n 's/.*String DESKTOP = "\([^"]*\)".*/\1/p' "$herdr")" \
+  "$(sed -n 's/^export DECK_TERM=\(.*\)$/\1/p' "$root/guest/assets/linux/deck-desktop.sh")"
 eq "HerdrTarget.parse 가 데스크탑 줄을 받음 (#412)" 1 "$(grep -c 'f\[2\]\.equals(DESKTOP)' "$herdr")"
 # 가짜 Deck: 첫 줄에 ok 로 답하고 끊는다 → open 은 곧 끝나야 한다 (창이 닫히면 Deck 이 그 연결을 끊는다)
 python3 - "$tmp/deck-bar.sock" > "$tmp/server.out" <<'PY' &
@@ -261,7 +261,7 @@ eq "Kate 와 다른 것이 있으면 그대로" "applications:a.desktop applicat
 
 # 빈 설정(고정 아이콘 없음): Deck 기본 넷
 out=$(run '[]')
-eq "고정 아이콘이 없으면 Chrome·Dolphin·바탕 터미널(#422)·설정" \
+eq "고정 아이콘이 없으면 Chrome·Dolphin·터미널·설정" \
   "applications:google-chrome.desktop applications:org.kde.dolphin.desktop applications:deck-toggle-terminal.desktop applications:systemsettings.desktop" \
   "$(field "$out" '" ".join(v[1]["launchers"])')"
 

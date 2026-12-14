@@ -220,8 +220,8 @@ jobs:
         run: bash tools/rootfs/keyboard-layout-test.sh
 
       # herdr 알림 거르개(#412): OSC 9·99 빼내기(잘려 온 조각)·창 제목 머신 표시·pty 크기·SIGWINCH·종료 코드·큰 붙여넣기·나뉘어 온 붙여넣기 시작 표시(#109)·deck-herdr 껍데기·지연,
-      # Alt+T 가 바탕 터미널을 부르는 길(#422), herdr 가 끝난 뒤 터미널 되돌리기(#445). 1분
-      - name: 게스트 herdr 알림 거르개·바탕 터미널 부르기 시험
+      # Alt+T 가 터미널을 열고 앞뒤로 바꾸는 길(#151), herdr 가 끝난 뒤 터미널 되돌리기(#445). 1분
+      - name: 게스트 herdr 알림 거르개·터미널 부르기 시험
         run: python3 tools/rootfs/herdr-pty-test.py && bash tools/rootfs/herdr-front-test.sh && bash tools/rootfs/deck-herdr-test.sh
 
       # 확장 ssh (#144): 가짜 ssh 로 머신 목록·상태 칩·알림·붙기·깔고 지우기, 앱의 것과 같은 파일인지. 30초쯤
@@ -232,8 +232,8 @@ jobs:
       - name: Firefox 감싸개 시험
         run: bash tools/rootfs/firefox-wrapper-test.sh
 
-      # 바탕 터미널(#422): 지킴이(가짜 ghostty), KWin 창 규칙, 내리기·되돌리기 KWin 스크립트(가짜 workspace 로 node 에서). 10초
-      - name: 바탕 터미널 시험
+      # 터미널 확장(#145): 열기와 설정(가짜 ghostty), 앞뒤로 바꾸는 KWin 스크립트(가짜 workspace 로 node 에서). 10초
+      - name: 터미널 확장 시험
         run: bash tools/rootfs/desktop-term-test.sh
 
       # 터미널과 런처 확장이 사람이 고르지 않은 단축키를 쥐지 않는지, 1.1.0 에서 올린 뒤에도 (#175). 가짜 KDE 로. 몇 초

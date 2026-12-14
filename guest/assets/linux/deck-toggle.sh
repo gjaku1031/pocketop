@@ -4,10 +4,7 @@
 #   dock: 왼쪽 독의 자동 숨김을 켜고 끈다 (⌘⌥D, 맥처럼, #427)
 #   front: 토글하지 않고 늘 앞으로 + 최대화 (게스트가 연 주소를 보일 때 앱이 데스크탑 밖에서 부른다, #355)
 #   browser: KDE 의 기본 브라우저 (#25). 띄우는 것은 deck-browser
-#   terminal: ghostty (Alt+T·독의 터미널 아이콘). 두 가지다 (pocketop #151):
-#     바탕에 깔기 (#422): 다른 창을 내리고 바탕 터미널을 보인다, 한 번 더면 내린 창을 되돌린다. terminal front = 늘 보이기만
-#     보통 창 (~/.config/deck/desktop-term-off 가 있으면): 브라우저·파일과 같다. 없으면 열고, 뒤에 있으면 앞으로, 앞에 있으면 내린다
-#     바꿔도 떠 있는 터미널은 그대로다: 그것이 닫힐 때까지는 그것의 방식으로 움직인다
+#   terminal: ghostty 의 보통 창 (Alt+T·독의 터미널 아이콘). 바탕에 깔던 것은 없앴다 (#188)
 # 데스크탑 밖(Deck)에서 부르면 세션 D-Bus 주소가 없다: deck-desktop 이 남긴 것을 쓴다
 if [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && [ -r "${XDG_RUNTIME_DIR:-/run/deck}/deck-session-bus" ]; then
   DBUS_SESSION_BUS_ADDRESS=$(cat "${XDG_RUNTIME_DIR:-/run/deck}/deck-session-bus"); export DBUS_SESSION_BUS_ADDRESS
@@ -19,18 +16,8 @@ if [ "$1" = dock ]; then
   exit
 fi
 RUN=${XDG_RUNTIME_DIR:-/run/deck}
-# 보통 창의 이름(app id). 바탕 터미널의 deck.desktop-term 과 달라야 KWin 의 창 규칙과 스크립트가 손대지 않는다. 독의 항목(deck-desktop-tweaks)의 StartupWMClass 와 같다
+# 터미널 창의 이름(app id). 독의 항목(deck-desktop-tweaks)의 StartupWMClass 와 같다
 TERM_CLASS=pocketop.ghostty TERM_LOCK=$RUN/deck-term-window.lock
-term_open() { flock -n "$TERM_LOCK" true 2>/dev/null; [ $? = 1 ]; }   # 보통 창의 ghostty 가 떠 있나 (막 띄워 창이 아직 없는 때도)
-desk_open() { local p; p=$(cat "$RUN/deck-desktop-term.pid" 2>/dev/null) && [[ $p =~ ^[0-9]+$ ]] && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q -- '--class=deck.desktop-term '; }   # 지킴이의 alive 와 같다
-if [ "$1" = terminal ] && command -v ghostty >/dev/null && { desk_open || { [ ! -e ~/.config/deck/desktop-term-off ] && ! term_open; }; }; then
-  # 창은 늘 하나라 띄우지 않는다: 지킴이가 띄운다. 멈춘 지킴이(1분 안에 3번 끝남)는 여기서 다시 깨운다 (하나만 돌고, 끔 파일이 있으면 곧 끝남)
-  setsid /usr/local/lib/deck/deck-desktop-term >/dev/null 2>&1 < /dev/null &
-  # 내린 창 목록은 KWin 에 늘 떠 있는 스크립트 deck-desktop-term 이 쥔다: 그 단축키(키 없음)를 부른다
-  name=DeckDesktopTerm; [ "$2" = front ] && name=DeckDesktopTermFront
-  exec gdbus call --session --dest org.kde.kglobalaccel --object-path /component/kwin \
-    --method org.kde.kglobalaccel.Component.invokeShortcut "$name" default >/dev/null
-fi
 case $1 in
   browser)
     # xdg-mime 은 KDE 의 설정 파일까지 봐야 답이 맞다: 앱이 부를 때는 이 표시가 없다

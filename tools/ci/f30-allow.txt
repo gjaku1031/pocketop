@@ -15,5 +15,3 @@ android/app/src/main/java/io/github/gjaku1031/pocketop/guest/LinuxRuntime.java: 
 android/app/src/main/java/io/github/gjaku1031/pocketop/guest/LinuxRuntime.java: if (new File("/sys/class/drm").list() == null) {
 # 끊긴 가져오기가 남긴 폴더를 찾는다: filesDir 바로 아래의 이름만 본다 (앱이 지은 이름, 그 안은 Trees 가 지운다)
 android/app/src/main/java/io/github/gjaku1031/pocketop/guest/ImportSwap.java: String[] before = files.list((d, n) -> n.startsWith(TRASH));   // 앱의 폴더 바로 아래라 이름은 모두 우리 것이다
-# 안드로이드의 /proc: 이름은 커널이 지은 번호와 영문뿐이다 (시험에서는 시험이 만든 폴더)
-android/app/src/main/java/io/github/gjaku1031/pocketop/guest/DesktopTerminal.java: File[] all = proc.listFiles((d, name) -> Character.isDigit(name.charAt(0)));

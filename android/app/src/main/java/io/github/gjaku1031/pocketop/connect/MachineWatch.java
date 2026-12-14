@@ -191,7 +191,7 @@ public final class MachineWatch {
 
     /**
      * 게스트 /run/deck/herdr-target (앱 files/.wayland-rt) → 붙은 herdr: 머신 이름·{@link HerdrTarget#LOCAL}·없음(null).
-     * 폰 터미널·바탕 터미널 중 마지막으로 붙어 아직 도는 것 (#412, 줄이 붙은 차례로 쌓인다).
+     * 폰 터미널·데스크탑 터미널 중 마지막으로 붙어 아직 도는 것 (#412, 줄이 붙은 차례로 쌓인다).
      * 쓴 셸이 죽어 남은 줄은 없는 것으로 본다. 지우지 않는다: 지우기 직전에 새 deck-herdr 가 쓴 표시를 지울 수 있다 (#377).
      * 다음에 표시를 고치는 deck-herdr 가 지운다. 뒷 스레드에서 (파일 하나 읽기)
      */

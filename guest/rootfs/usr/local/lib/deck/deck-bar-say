@@ -11,7 +11,7 @@
   deck-bar-say close                        창이 닫힘
 open·press·desk·close 는 /run/deck/deck-bar.sock 에 줄을 보낸다 (Deck 쪽 DesktopBarLink.java, 같은 uid 만 받는다). Deck 이 없으면 조용히 끝난다.
 연결 창은 보기만 한다 (#412 ②, 사용자 12-07): 머신을 고르지 않는다 (connect <머신> 같은 명령이 없다).
-머신은 바탕 터미널에서 이름(`dev`)을 쳐서 붙는다 (#422).
+머신은 데스크탑 터미널에서 이름(`dev`)을 쳐서 붙는다 (#422).
 """
 import os
 import re

@@ -47,7 +47,7 @@ final class DesktopBarFeed {
 
     private final Session session;
     private final Handler main = new Handler(Looper.getMainLooper());
-    /** 붙은 머신 (바탕 터미널·폰 터미널의 deck-herdr 가 적은 것) */
+    /** 붙은 머신 (데스크탑 터미널·폰 터미널의 deck-herdr 가 적은 것) */
     final MachineWatch watch;
     /** 연결 목록의 머신들과 마지막 확인 값 */
     private final MachineDirectory directory;
