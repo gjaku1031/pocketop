@@ -35,11 +35,6 @@ public final class Services {
     static final long FIRST_DELAY_MS = 1_000, MAX_DELAY_MS = 60_000;
     /** 제대로 뜨지 못하고 이만큼 이어서 죽으면 멈추고 '고장' 이다. 간격까지 합쳐 15초쯤이다 */
     static final int GIVE_UP = 5;
-    /**
-     * 확장을 올리거나 지울 때 끄지 않고 놓아 주는 것: desktop-terminal 1.0 이 바탕에 깔던 터미널 (#169 에서 뺐다). 그 안에 사람이 쓰던 셸이 있다.
-     * 새 판의 기록에는 이 서비스가 없어, 놓아 준 뒤에는 닫으면 다시 뜨지 않는다. 모두 내릴 때와 앱이 새로 뜰 때는 다른 것처럼 내린다
-     */
-    static final String LET_GO = "service:desktop-terminal/window";
     /** startup 이 끝나야 하는 시간 (규격 3.9) */
     static final long STARTUP_MS = 30_000;
 
@@ -144,10 +139,7 @@ public final class Services {
      */
     public Runnable hold(Collection<String> ids) {
         List<String> all = List.copyOf(ids);
-        return hold(mark -> all.contains(ExtensionRun.ext(mark)) && !mark.equals(LET_GO), () -> {
-            all.forEach(id -> held.merge(id, 1, Integer::sum));
-            if (all.contains(ExtensionRun.ext(LET_GO))) runs.keySet().removeIf(key -> key.mark().equals(LET_GO));
-        }, () -> all.forEach(id -> held.computeIfPresent(id, (k, n) -> n > 1 ? n - 1 : null)));
+        return hold(mark -> all.contains(ExtensionRun.ext(mark)), () -> all.forEach(id -> held.merge(id, 1, Integer::sum)), () -> all.forEach(id -> held.computeIfPresent(id, (k, n) -> n > 1 ? n - 1 : null)));
     }
 
     /** 모두 내린다 (우분투를 갈아 끼우거나 백업하거나 데스크탑을 지울 때). 그동안 {@link #ubuntuOff} 가 없었으면 이미 돈 startup 은 다시 돌지 않는다 */

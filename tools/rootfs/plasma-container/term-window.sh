@@ -1,6 +1,6 @@
 #!/bin/bash
-# 컨테이너 안 (tools/rootfs/desktop-ext-test.sh window 가 부른다): 앱의 옛 손질의 터미널(보통 창, 바탕에 깔기 #151), 확장의 터미널, 1.0 에서 올리기(#169). 줄마다 ok 나 FAIL.
-# 옛 손질은 /guest 의 진짜 파일, 확장은 /ext, 1.0 은 /old (저장소의 옛 커밋에서). Alt+T 를 KWin 에 키로 넣어 본다
+# 컨테이너 안 (tools/rootfs/desktop-ext-test.sh window 가 부른다): 앱의 옛 손질의 터미널(보통 창, 바탕에 깔기 #151), 확장의 터미널. 줄마다 ok 나 FAIL.
+# 옛 손질은 /guest 의 진짜 파일, 확장은 /ext. Alt+T 를 KWin 에 키로 넣어 본다
 set -u
 export HOME=/root XDG_RUNTIME_DIR=/tmp/xdg LANG=C.UTF-8 XDG_CURRENT_DESKTOP=KDE XDG_MENU_PREFIX=plasma-
 export WAYLAND_DISPLAY=wayland-5 QT_QPA_PLATFORM=wayland GDK_BACKEND=wayland SHELL=/bin/bash
@@ -113,30 +113,5 @@ eq "로그아웃할 때 떠 있던 터미널을 KDE 가 다시 열지 않는다 
 alt_t 0; until_ 20 has_win $WIN; sleep 3; s=$(shell_of $WIN); t_remove; sleep 2
 eq "확장을 지워도 떠 있는 보통 창은 끄지 않는다" "$WIN:up* alive" "$(wins) $(alive "$s")"
 e_stop
-
-# ---------- 4. 1.0 이 바탕에 깔아 둔 채로 올리기 ----------
-rm -rf ~/.config/pocketop ~/.local/state/pocketop
-old() { # old <때> <명령…>: run 과 같은 환경에서 1.0 의 것을
-  local action=$1; shift; mkdir -p ~/.config/pocketop/ext/$T ~/.local/state/pocketop/ext/$T
-  (cd /old/$T && env POCKETOP_EXT_ID=$T POCKETOP_EXT_DIR=/old/$T POCKETOP_EXT_CONFIG="$HOME/.config/pocketop/ext/$T" \
-    POCKETOP_EXT_STATE="$HOME/.local/state/pocketop/ext/$T" POCKETOP_DESKTOP_UP=$UP POCKETOP_ACTION="$action" PATH="/old/$T/bin:$PATH" "$@"); }
-marked() { grep -lzxF "POCKETOP_RUN=service:$T/window" /proc/[0-9]*/environ 2> /dev/null | wc -l; }
-old_up() { mkdir -p ~/.config/pocketop/ext/$T; echo "{\"mode\": \"$1\"}" > ~/.config/pocketop/ext/$T/settings.json
-  old install ./install.sh; up; (POCKETOP_RUN=service:$T/window old "" $T run >> /out/service.log 2>&1 &); old "" $T setup; }
-update() { run $T update ./install.sh; run $T update ./reload.sh; sleep 3; }
-old_up desktop; until_ 20 has_win $DESK; sleep 3
-eq "1.0: 바탕에 깔려 있다" "3 true true true bare / org.kde.color #282c34" "$(shape $DESK) / $(wall)"
-other; s=$(shell_of $DESK); update
-eq "올려도 창과 셸은 그대로. 보통 창으로 풀리고 바탕화면은 돌아온다" "0 false false false alive / org.kde.image" "$(shape $DESK | cut -d' ' -f1-4) $(alive "$s") / $(wall)"
-kjs 'workspace.activeWindow = workspace.stackingOrder.filter(w => w.resourceClass === "a.other")[0];' > /dev/null; sleep 1
-alt_t; a=$(wins); alt_t; b=$(wins); alt_t
-eq "Alt+T 로 앞으로, 내리기, 올리기" "a.other:up $DESK:up* / a.other:up* $DESK:down / a.other:up $DESK:up* / alive" "$a / $b / $(wins) / $(alive "$s")"
-kill "$(term_pid $DESK)"; until_ 10 no_win $DESK; sleep 5
-eq "닫으면 다시 뜨지 않고, 1.0 의 서비스도 남지 않는다" "a.other:up* 0" "$(wins) $(marked)"
-alt_t 0; until_ 20 has_win $WIN; sleep 3; eq "그 뒤의 Alt+T 는 보통 창" "0 false false false title" "$(shape $WIN)"
-t_remove; pkill -x ghostty; e_stop
-old_up window; sleep 3; a=$(marked); update
-eq "1.0 을 보통 창으로 쓰던 때: 기다리기만 하던 서비스를 끝낸다" "yes 0" "$([ "$a" -gt 0 ] && echo yes) $(marked)"
-t_remove; e_stop
 
 echo "끝까지 돌았음"

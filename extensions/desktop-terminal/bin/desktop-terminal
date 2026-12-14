@@ -6,12 +6,9 @@
 #                     desktop-terminal setup            데스크탑이 뜰 때 (startup): 단축키, ⌘V
 #                     desktop-terminal apply            설정값을 떠 있는 터미널에 (설정의 apply)
 #                     desktop-terminal first            첫 탭이 도는 것: 고른 명령, 끝나면 셸
-#                     desktop-terminal updated          올린 뒤: 1.0 이 남긴 바탕색과 서비스를 거둔다
 #                     desktop-terminal undo             지울 때: ⌘V 를 되돌린다
 # 창을 앞으로 가져오고 내리는 것은 KWin 스크립트가 맡는다 (kwin/). 앱의 옛 손질을 쓰는 데스크탑에는 같은 것이 이미 있어 그것을 부르기만 한다.
-# 1.0 은 터미널을 바탕에 깔 수도 있었다 (#169 에서 뺐다). 올릴 때 떠 있던 그 창(OLD)은 끄지 않고, 닫을 때까지 보통 창처럼 쓴다.
 set -uo pipefail
-OLD=deck.desktop-term     # 1.0 이 바탕에 깔던 창의 이름. 앱의 옛 손질의 것과도 같다
 WINDOW=pocketop.ghostty   # 창의 이름. 앱의 옛 손질(deck-toggle)의 것과 같다. 실행 항목의 StartupWMClass 라 독의 아이콘에 붙는다
 KEY=DeckDesktopTerm       # KWin 스크립트가 내놓는 단축키 (키는 없다)
 APPS=$HOME/.local/share/applications
@@ -28,7 +25,6 @@ keys() { timeout 10 qdbus6 org.kde.kglobalaccel "$@" 2>/dev/null; }
 desktop_up() { [ "${POCKETOP_DESKTOP_UP:-0}" = 1 ]; }
 # 앱의 옛 손질이 있는 데스크탑: 터미널은 그것이 띄운다
 legacy() { [ -e "$APPS/deck-toggle-terminal.desktop" ] && [ -x /usr/local/lib/deck/deck-desktop-term ]; }
-old_running() { pgrep -f -- "--class=$OLD " > /dev/null; }
 # 우리가 연 ghostty 가 떠 있나 (open 이 잠금을 쥔다: 막 띄워 창이 아직 없는 때도 안다)
 window_running() { flock -n "$RUN/pocketop-terminal-window.lock" true 2> /dev/null; [ $? = 1 ]; }
 
@@ -112,7 +108,7 @@ menu_window() {
 
 toggle() {
   if legacy; then exec /usr/local/bin/deck-toggle terminal; fi
-  if ! window_running && ! old_running && ! menu_window; then setsid "$0" open > /dev/null 2>&1 < /dev/null & return 0; fi
+  if ! window_running && ! menu_window; then setsid "$0" open > /dev/null 2>&1 < /dev/null & return 0; fi
   keys /component/kwin org.kde.kglobalaccel.Component.invokeShortcut $KEY default
 }
 
@@ -132,36 +128,19 @@ sycoca() { # 앱 목록은 세션의 환경으로 만들어야 KDE 의 메뉴를
   bash -c '[ -r "$1" ] && . "$1"; exec kbuildsycoca6' sh "$RUN/deck-session-env" > /dev/null 2>&1
 }
 
-# 1.0 은 바탕에 깔 때 바탕화면도 단색으로 칠했다. 그 표시가 남아 있으면 앞의 그림으로 되돌린다 (데스크탑이 떠 있을 때만, 아니면 다음에 뜰 때)
-unpaint() {
-  local mark=$POCKETOP_EXT_STATE/wallpaper
-  [ -e "$mark" ] && desktop_up || return 0
-  [ "$(plasma "var COLOR = \"$(cat "$mark")\";
-$(cat "$POCKETOP_EXT_DIR/unpaint.js")")" != ok ] || rm -f "$mark"
-}
-
-updated() {
-  unpaint
-  # 앱은 1.0 의 서비스를 끄지 않고 놓아 준다: 바탕에 깐 창 안에 사람의 셸이 있을 수 있다. 창 없이 기다리기만 하던 것이면 여기서 끝낸다
-  if legacy || ! old_running; then
-    grep -lzxF 'POCKETOP_RUN=service:desktop-terminal/window' /proc/[0-9]*/environ 2> /dev/null | cut -d/ -f3 | while read -r p; do kill "$p"; done 2> /dev/null
-  fi
-}
-
 setup() {
   legacy && return 0
   local i
   mkdir -p "$POCKETOP_EXT_STATE"
   entry && sycoca
   for i in $(seq 20); do [ "$(plasma 'print(desktops().length > 0)')" = true ] && break; [ "$i" = 20 ] && return 1; sleep 1; done
-  unpaint
   # ⌘V 는 KDE 의 클립보드 목록이 쥔다: 터미널의 붙여넣기로 가게 한 번 푼다. 그 뒤에 사람이 다시 정하면 그대로 둔다
   [ -e "$POCKETOP_EXT_STATE/paste-key" ] || { "$POCKETOP_EXT_DIR/paste-key.sh" off && : > "$POCKETOP_EXT_STATE/paste-key"; }
 }
 
 apply() {
   write_conf
-  pkill -USR2 -f -- "--class=(deck\.(desktop|monitor)-term|pocketop\.ghostty) " || true   # ghostty 는 USR2 에 설정을 다시 읽는다
+  pkill -USR2 -f -- "--class=(deck\.monitor-term|pocketop\.ghostty) " || true   # ghostty 는 USR2 에 설정을 다시 읽는다
   desktop_up && ! legacy || return 0
   [ "${POCKETOP_SETTING:-}" = key ] || return 0
   # KDE 는 이미 아는 항목의 키가 바뀐 것을 읽지 않는다: 없애고, 푼 것을 보고 (앱 목록을 만든 뒤 1~2초) 다시 놓는다
@@ -181,7 +160,6 @@ first() {
 undo() {
   # 데스크탑의 창은 끄지 않는다: 사람이 연 것이다
   pkill -f -- '--class=deck.monitor-term '
-  unpaint
   [ ! -e "$POCKETOP_EXT_STATE/paste-key" ] || "$POCKETOP_EXT_DIR/paste-key.sh" on
   # KWin 이 적어 둔 우리 단축키의 이름. 켜져 있으면 reload.sh 가 KDE 에 청한다. 옛 손질이 있으면 그것의 이름이다
   legacy || desktop_up || ! command -v kwriteconfig6 > /dev/null || kwriteconfig6 --file kglobalshortcutsrc --group kwin --key $KEY --delete
@@ -189,7 +167,7 @@ undo() {
 }
 
 case ${1:-} in
-  open|window|toggle|setup|apply|first|updated|undo) "$1" ;;
+  open|window|toggle|setup|apply|first|undo) "$1" ;;
   entry) entry || true ;;
-  *) echo "usage: desktop-terminal open | window | toggle | setup | apply | first | updated | undo" >&2; exit 2 ;;
+  *) echo "usage: desktop-terminal open | window | toggle | setup | apply | first | undo" >&2; exit 2 ;;
 esac
