@@ -7,10 +7,10 @@ description: Pocketop 홈의 타일·위젯이나 작은 확장을 만들고, �
 확장은 폴더 하나다: `extension.json`(무엇을 붙이고 무엇을 쓰는지)과 `bin/` 의 스크립트. 우분투에 만들어 `extension_make` 로 넘기면 Pocketop 이 검사하고, 맞으면 사용자가 폰에서 허용한 뒤 홈에 생긴다.
 
 ## 차례
-1. **무엇을 만들지 정한다.** 부탁으로 알 수 있으면 묻지 않는다. 정할 수 없는 것만 한두 가지 묻는다 (누르면 무엇이 열리나, 무엇을 얼마나 자주 보이나).
+1. **무엇을 만들지 정한다.** 사람은 홈에 있는 것을 모두 "타일" 이라 부른다. 값을 보여 주는 것은 **위젯**, 눌러서 무엇을 하는 것은 **타일**로 만든다. 하나만 있어도 된다. 위젯도 `tap` 으로 누를 수 있으니, 값을 보이는 것이면 위젯 하나면 된다. 부탁으로 알 수 있으면 묻지 않는다. 정할 수 없는 것만 한두 가지 묻는다 (누르면 무엇이 열리나, 무엇을 얼마나 자주 보이나).
 2. **폴더를 만든다**: `~/pocketop-extensions/<이름>/`. 아래 본보기 가운데 가까운 것을 베껴 고친다. 이 폴더에는 확장에 드는 파일만 둔다 (`.git`, 임시 파일, 링크를 두지 않는다).
-3. **스크립트를 먼저 돌려 본다.** `chmod +x bin/*` 하고 셸에서 불러 글이 맞게 나오는지, 위젯이면 2초 안에 끝나는지 본다.
-4. "폰에서 확인하고 허용을 눌러 주세요" 라고 알린 뒤 `extension_make path=~/pocketop-extensions/<이름>` 을 부른다. 틀린 곳이 있으면 묻지 않고 그 자리를 답한다: 고쳐서 다시 부른다.
+3. **스크립트를 먼저 돌려 본다** (아래 "돌려 보기"). 글이 맞게 나오는지, 위젯이면 2초 안에 0 으로 끝나는지 본다.
+4. "폰에서 확인하고 허용을 눌러 주세요" 라고 알린 뒤 `extension_make path=~/pocketop-extensions/<이름>` 을 부른다 (`~` 를 그대로 써도 된다). 틀린 곳이 있으면 묻지 않고 그 자리를 답한다: 고쳐서 다시 부른다.
 5. 설치되면 무엇이 어디에 생겼는지 한 줄로 알린다. 거절했으면 다시 부르지 말고 무엇을 바꿀지 묻는다.
 
 ## 고치기와 지우기
@@ -25,7 +25,8 @@ description: Pocketop 홈의 타일·위젯이나 작은 확장을 만들고, �
 | 항목 | 규칙 |
 |---|---|
 | `id` | `my.<이름>`. 이름은 소문자·숫자·`-`. 다른 꼴은 받지 않는다. 남의 확장의 id 를 쓸 수 없다 |
-| `name`, `label`, `summary` | `{ "en": "…", "ko": "…" }`. `en` 은 꼭 있어야 한다. 이름 40자, 요약 80자, 타일의 `label` 24자·`sub` 40자까지. 이름은 `Pocketop` 으로 시작할 수 없다 |
+| `name`, `summary`, 모든 `label`·`sub` | 글자열이 아니라 언제나 `{ "en": "…", "ko": "…" }`. `en` 은 꼭 있어야 한다. 이름 40자, 요약 80자, 타일의 `label` 24자·`sub` 40자까지. 이름은 `Pocketop` 으로 시작할 수 없다 |
+| `author`, `license`, `minAppVersion`, `platforms` | 본보기에 적힌 그대로 둔다 |
 | `needs.ubuntu` | 보통 `base`. 데스크탑의 창을 여는 것이면 `desktop` |
 | `permissions` | 아무것도 없으면 `{}`. 우분투 패키지를 쓰면 `"apt": ["nano"]`, 인터넷을 쓰면 `"network": true` |
 | `tiles` | 8개까지 |
@@ -43,23 +44,42 @@ description: Pocketop 홈의 타일·위젯이나 작은 확장을 만들고, �
 | `{ "guest": […] }` | 화면 없이 돈다. 데스크탑이 떠 있으면 거기에 창을 열 수 있다. 결과는 `pocketop-ext notify` 로 알린다 |
 | `{ "monitor": { "cmd": […] } }` | 데스크탑 없이 그 프로그램 하나가 모니터를 채운다 |
 
-아이콘은 `nf:<16진 코드>` (Nerd Font 의 Font Awesome 자리): `f120` 터미널, `f040` 연필, `f046` 체크, `f017` 시계, `f0f3` 종, `f0ac` 지구, `f0c2` 구름, `f001` 음악, `f07b` 폴더, `f15c` 문서, `f233` 서버, `f0e4` 계기판, `f0e7` 번개, `f0f4` 커피, `f188` 벌레, `f021` 새로고침.
+아이콘은 `nf:<16진 코드>` (Nerd Font 의 Font Awesome 자리): `f120` 터미널, `f040` 연필, `f046` 체크, `f017` 시계, `f0f3` 종, `f0ac` 지구, `f0c2` 구름, `f001` 음악, `f07b` 폴더, `f15c` 문서, `f233` 서버, `f0e4` 계기판, `f0e7` 번개, `f0f4` 커피, `f188` 벌레, `f021` 새로고침. 여기 없는 Nerd Font 코드도 된다. 글꼴에 없는 코드는 검사에 걸리지 않고 그림만 안 보이니, 확실하지 않으면 위에서 고른다.
 
 ### 위젯
 `{ "id", "slot", "shape", "source": { "cmd": […] }, "every": 초, "label", "tap": 타일의 action 과 같은 꼴 }`
 
 - `slot`: `deck-side` 폰 홈의 오른쪽 칸(보통 이것), `deck-top` 폰의 머리줄, `desktop-bar-end` 데스크탑 막대.
-- `shape`: `text` 글 한 줄(스무 글자쯤), `bar` 막대, `graph` 그래프, `list` 여러 줄(8줄), `chip` 아이콘과 짧은 글. `deck-top` 은 `text`·`icon`·`chip` 만 그린다.
-- `every` 는 5 이상. 자주 바뀌지 않으면 60, 인터넷에서 받으면 600 이상으로.
-- 명령은 표준 출력에 한 번 쓰고 **2초 안에** 끝난다. 글 한 줄이면 그대로 보이고, 막대 같은 것은 JSON 하나다: `{"text": "42%", "value": 0.42}`. `list` 는 `{"items": [{"label": "디스크", "text": "42%"}]}`. 색은 `"tone": "ok"|"warn"|"bad"`.
-- 0 이 아닌 코드나 빈 출력이 세 번 이어지면 멈춘다. 보일 것이 없을 때도 글(`—`)을 내고 0 으로 끝낸다. 오래 걸리는 것은 받아 둔 값을 `$POCKETOP_EXT_STATE` 에 두고 그것을 보인다.
+- `label` 은 값 앞에 작고 흐리게 보인다. 값에 같은 말을 또 적지 않는다: `label` 이 "CPU 온도" 면 값은 `41°C` 만. `bars`·`list` 에서는 줄마다 적은 `label` 이 대신 보인다.
+- `every`: 5 이상(초), 적지 않으면 30. 온도처럼 빨리 변하면 10, 파일이나 저장 공간은 60, 인터넷에서 받으면 600 이상. 홈이 보이고 우분투가 켜져 있을 때만 돈다.
+- 명령은 표준 출력에 한 번 쓰고 **2초 안에** 0 으로 끝난다. 실패나 빈 출력이 세 번 이어지면 멈추니, 보일 것이 없을 때도 `—` 을 내고 0 으로 끝낸다. 오래 걸리는 것은 받아 둔 값을 `$POCKETOP_EXT_STATE` 에 두고 그것을 보인다.
+
+| `shape` | 명령이 내는 것 |
+|---|---|
+| `text` 글 한 줄 (스무 글자쯤) | `41°C`. 색을 넣으려면 `{"text": "41°C", "tone": "warn"}` |
+| `bar` 막대 | `{"value": 0.42, "text": "42%"}` |
+| `graph` 지난 값 60개를 이은 선 | `bar` 와 같다. 한 번에 값 하나만 내면 앱이 잇는다 |
+| `bars` 막대 4개까지, `list` 8줄까지 | `{"items": [{"label": "디스크", "value": 0.2, "text": "46G"}]}` (`list` 는 `value` 를 그리지 않는다) |
+| `chip` 아이콘과 짧은 글 | `{"icon": "nf:f0e4", "text": "41°"}` |
+
+`value` 는 0~1 의 수만 된다(넘으면 실패): 20~100도라면 `(t-20)/80` 을 내고 글은 `text` 에 적는다. `tone` 은 `ok`·`warn`·`bad`·`muted` 이고 맨 바깥이나 `items` 의 줄마다 적는다. `deck-top` 은 `text`·`icon`·`chip` 만 그린다.
+
+### 폰의 값
+우분투에서 폰의 값이 꽤 읽힌다. 폰마다 다르니 **만들기 전에 이 폰에서 `cat` 으로 읽어 본다.** 못 읽으면 위젯은 `—` 을 내고 사용자에게 그렇다고 말한다. 지어내거나 어림한 값을 보이지 않는다.
+
+| 값 | 읽는 곳 (갤럭시 노트20 울트라에서 확인) |
+|---|---|
+| 온도 | 삼성: `/sys/class/sec/sec-ap-thermistor/temperature` (0.1도, `330` = 33.0도). 없으면 `/sys/class/thermal/thermal_zone*/` 에서 `type` 이 `cpu` 로 시작하는 자리의 `temp` (0.001도). 막힌 자리와 `-273000` 같은 거짓 값이 섞여 있으니 1~130도만 쓴다. 코어 값은 순간마다 크게 오르내린다 |
+| 배터리 | `/sys/class/power_supply/battery/` 의 `capacity`(%), `status`, `temp`(0.1도). 폴더의 목록은 막혀 있으니 파일 이름을 바로 적는다 |
+| 메모리, 저장 공간 | `/proc/meminfo` 의 `MemTotal`·`MemAvailable` (폰 전체), `df -P "$HOME"` |
+| CPU 사용률, 부하, 켜진 시간 | **못 읽는다.** `/proc/stat`·`loadavg`·`uptime` 은 앱이 놓은 가짜라 `top`·`uptime`·`vmstat` 이 늘 0 이나 같은 값을 낸다. 네트워크 사용량(`/proc/net/dev`)도 막혀 있다 |
+
+앱의 위젯이 이미 보여 주는 것도 있다: 배터리, 폰 사용량 막대(CPU·GPU·메모리), 온도와 스트리밍. 그것이면 되는 부탁이면 폰의 설정 › 위젯 배치에서 켜면 된다고 먼저 알린다. 내 위젯에 넣으려면 `"source": { "builtin": "phone-usage" }` 에 `shape` 를 `bars`(CPU·GPU·메모리)나 `list`(온도)로 하고 `every` 는 적지 않는다. CPU 는 이 길로만 되고, 앱에 셸 권한이 없으면 `—` 이다.
 
 ### 설정
 사용자가 폰에서 고를 값이 있을 때만. 마켓 › 설치됨 › 그 확장에 보인다.
-
-- `{ "id", "type": "toggle", "label", "default": false }`
+- `{ "id", "type": "toggle", "label", "default": false }`, `{ "id", "type": "text", "label", "default": "" }` (비밀값을 받지 않는다)
 - `{ "id", "type": "number", "label", "min": 1, "max": 60, "default": 25 }`
-- `{ "id", "type": "text", "label", "default": "" }` (비밀값을 받지 않는다)
 - `{ "id", "type": "choice", "label", "choices": [{ "value": "a", "label": {…} }, { "value": "b", "label": {…} }], "default": "a" }`
 
 스크립트에서 `pocketop-ext get <id>` 로 읽는다 (`toggle` 은 `true`·`false`).
@@ -67,8 +87,17 @@ description: Pocketop 홈의 타일·위젯이나 작은 확장을 만들고, �
 ## 스크립트
 - 첫 줄에 `#!/bin/sh` 나 `#!/usr/bin/python3`, 실행 권한(`chmod +x`)이 있어야 한다. 링크는 넣을 수 없고 이름은 영문·숫자·`_ . -` 만.
 - 확장이 쓰는 파일은 `$POCKETOP_EXT_STATE`(상태)에 둔다. 폴더가 없을 수 있으니 먼저 `mkdir -p`. 설치 폴더에는 쓰지 못한다.
-- `pocketop-ext notify [--title 제목] [--tag 묶음] <글>` 이 폰에 알린다. 확장의 타일이나 위젯으로 돌 때만 된다: 셸에서 돌려 보면 3 으로 끝나는 것이 맞다.
+- `pocketop-ext notify [--title 제목] [--tag 묶음] [--quiet] <글>` 이 폰에 알린다. `--tag` 가 같으면 앞의 알림을 덮고, `--quiet` 면 소리와 진동이 없다.
 - 토큰과 비밀번호를 파일에 적지 않는다. 이 확장에서 MCP 도구는 쓸 수 없다.
+
+### 돌려 보기
+`pocketop-ext` 는 깔린 확장이 돌릴 때만 된다. 셸에서는 `get` 도 `notify` 도 늘 3 으로 끝나니, 대신할 가짜를 PATH 앞에 둔다.
+```sh
+cd ~/pocketop-extensions/<이름> && chmod +x bin/*
+mkdir -p /tmp/try && printf '#!/bin/sh\nif [ "$1" = get ]; then echo 1; else echo "$@"; fi\n' > /tmp/try/pocketop-ext && chmod +x /tmp/try/pocketop-ext
+export POCKETOP_EXT_STATE=/tmp/try PATH="/tmp/try:$PWD/bin:$PATH"
+timeout 2 todo left; echo "끝 코드 $?"   # 본보기 1 의 위젯. 본보기 2 는 focus: 설정값을 1 로 받아 1분 뒤 둘째 알림이 찍힌다
+```
 
 ## 본보기 1: 할 일 (타일 + 위젯)
 누르면 할 일 파일이 폰 터미널에서 열리고, 홈에 남은 개수가 보인다.
@@ -112,7 +141,7 @@ case ${1:-edit} in
     exec nano "$list" ;;
   left)
     n=$(grep -c '^- ' "$list" 2>/dev/null) || n=${n:-0}
-    echo "할 일 $n개" ;;
+    echo "$n개" ;;
 esac
 ```
 

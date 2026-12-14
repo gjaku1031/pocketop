@@ -19,6 +19,7 @@ import io.github.gjaku1031.pocketop.notice.DeckRequest;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.TestNotices;
 import io.github.gjaku1031.pocketop.notice.UnlockSkip;
+import io.github.gjaku1031.pocketop.widget.GuestOutput;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -407,5 +408,27 @@ class MadeExtensionsTest {
         }
         assertNotNull(ledger("my.todo"));
         assertNotNull(ledger("my.focus"));
+    }
+
+    /** 스킬의 "위젯" 표에 적은 출력은 앱이 읽는 꼴이다 */
+    @Test void 스킬에_적은_위젯_출력은_앱이_읽는다() throws Exception {
+        String skill = Files.readString(SKILL), table = skill.substring(skill.indexOf("| `shape` |"), skill.indexOf("### 폰의 값"));
+        Matcher m = Pattern.compile("`(\\{.*?\\})`").matcher(table);
+        int n = 0;
+        while (m.find()) { GuestOutput.parse(m.group(1)); n++; }
+        assertEquals(4, n);
+    }
+
+    @Test void 위젯_하나뿐이거나_앱에_든_원천을_써도_깔린다() throws Exception {
+        for (String shape : List.of("bars", "list")) {
+            Map<String, Object> m = todo("1.0.0");
+            m.remove("tiles");
+            m.put("widgets", Examples.array(Examples.object("id", "heat", "slot", "deck-side", "shape", shape, "source", Examples.object("builtin", "phone-usage"))));
+            write(m);
+            FutureTask<Reply> f = call("extension make " + FOLDER);
+            asked(f);
+            deny();
+            get(f);
+        }
     }
 }
