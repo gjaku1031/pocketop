@@ -704,10 +704,16 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     boolean imeActive() { return new java.io.File(getFilesDir(), ".wayland-rt/deck-ime.active").exists(); }
 
     /** deck-ime 활성화 번호 (입력란 포커스가 바뀌면 달라진다) */
-    String imeSeq() {
-        try { return new String(java.nio.file.Files.readAllBytes(new java.io.File(getFilesDir(), ".wayland-rt/deck-ime.active").toPath())); }
+    String imeSeq() { return runtimeFile("deck-ime.active"); }
+
+    /** 게스트 실행 폴더의 작은 파일 (없으면 "") */
+    private String runtimeFile(String name) {
+        try { return new String(java.nio.file.Files.readAllBytes(new java.io.File(getFilesDir(), ".wayland-rt/" + name).toPath())); }
         catch (Exception e) { return ""; }
     }
+
+    /** 영문 키로 보낸 글자에 입력란이 생기기를 기다리는 시간과 보는 간격 (F-171) */
+    private static final int FIELD_WAIT_MS = 1_000, FIELD_LOOK_MS = 30;
 
     /** 데스크탑 내보낼 곳: 게스트 deck-ime (조합 중 = preedit, 완성 = commit) */
     private final class GuiText implements HangulInput.Output {
@@ -726,6 +732,30 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
             boolean same = now.equals(seq);
             seq = now;
             return same;
+        }
+
+        private long fieldUntil;
+        private final Runnable lookForField = this::lookForField;
+
+        /** KDE 의 앱 메뉴처럼 첫 글자를 받고서야 입력란에 포커스를 주는 화면 (F-171): 곧 생기면 그 글자를 한글로 바꾼다 */
+        @Override public void sentLatin(String typed) {
+            gui.latin(typed);
+            main.removeCallbacks(lookForField);
+            if (typed.isEmpty()) return;
+            fieldUntil = android.os.SystemClock.uptimeMillis() + FIELD_WAIT_MS;
+            main.postDelayed(lookForField, FIELD_LOOK_MS);
+        }
+
+        private void lookForField() {
+            if (guiText.takeBack()) return;
+            if (android.os.SystemClock.uptimeMillis() < fieldUntil) main.postDelayed(lookForField, FIELD_LOOK_MS);
+            else guiText.forgetSent();
+        }
+
+        @Override public boolean eraseLatin(String typed) {
+            if (!typed.equals(runtimeFile("deck-ime.latin"))) return false;
+            gui.eraseLatin(typed);
+            return true;
         }
     }
 

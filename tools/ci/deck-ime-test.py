@@ -174,6 +174,52 @@ class DeckImeTest(unittest.TestCase):
         self.assertEqual(payload[4:], wl_string("ㄱ") + wl_string("ㄱ"))
         self.assertIsNone(self.reply(0.2))
 
+    def latin(self, want):
+        """영문 글자 표시가 그 글이 된다 (없으면 "")"""
+        path, until, got = os.path.join(self.dir.name, "deck-ime.latin"), time.monotonic() + 1, None
+        while got != want and time.monotonic() < until:
+            time.sleep(0.02)
+            try:
+                with open(path) as f:
+                    got = f.read()
+            except FileNotFoundError:
+                got = ""
+        self.assertEqual(got, want)
+
+    def surrounding(self, text, cursor, anchor=None):
+        self.kwin.event(CONTEXT, 0, wl_string(text) + struct.pack("<II", cursor, cursor if anchor is None else anchor))
+
+    def test_영문_키로_보낸_글자로_생긴_입력란을_알리고_그_글자를_지운다(self):
+        self.control()
+        self.ctrl.sendall(b"Lr\n")
+        self.activate()
+        self.latin("")
+        self.surrounding("r", 1)
+        self.latin("r")
+        self.ctrl.sendall("Rr\nPㄱ\n".encode())
+        obj, opcode, payload = self.kwin.request()
+        self.assertEqual((obj, opcode, payload), (CONTEXT, 5, struct.pack("<iI", -1, 1)), "delete_surrounding_text")
+        obj, opcode, payload = self.kwin.request()
+        self.assertEqual((obj, opcode, payload[4:]), (CONTEXT, 1, wl_string("")), "Qt 는 commit_string 때 지운다")
+        self.assertEqual(self.kwin.request()[:2], (CONTEXT, 4), "preedit_cursor")
+        self.latin("")
+
+    def test_입력란의_글이_보낸_글자와_다르면_알리지도_지우지도_않는다(self):
+        self.control()
+        self.activate()
+        self.surrounding("r", 1)
+        time.sleep(0.2)
+        self.latin("")             # 보냈다고 하지 않은 글은 적지 않는다
+        self.ctrl.sendall(b"Lrk\n")
+        time.sleep(0.2)
+        self.latin("")
+        self.surrounding("rk", 2)
+        self.latin("rk")
+        self.surrounding("rk", 2, 0)   # 골라 둔 글
+        self.latin("")
+        self.ctrl.sendall(b"Rrk\n")
+        self.assertIsNone(self.kwin.request(0.3))
+
 
 if __name__ == "__main__":
     unittest.main()

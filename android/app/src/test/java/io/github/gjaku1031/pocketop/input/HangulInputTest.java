@@ -25,11 +25,23 @@ class HangulInputTest {
     static class Recorder implements HangulInput.Output {
         final StringBuilder committed = new StringBuilder();
         String preedit = "";
-        boolean acceptsText = true, sameField = true;
+        boolean acceptsText = true, sameField = true, newField;
         @Override public boolean acceptsText() { return acceptsText; }
-        @Override public boolean sameField() { return sameField; }
+        @Override public boolean sameField() {
+            if (!newField) return sameField;
+            newField = false;
+            return false;
+        }
+        /** 새로 생긴 입력란의 글, 흘렸다고 알린 글자들 */
+        String field = "", sent = "";
         @Override public void commit(String text) { committed.append(text); }
         @Override public void preedit(String composing) { preedit = composing; }
+        @Override public void sentLatin(String typed) { sent = typed; }
+        @Override public boolean eraseLatin(String typed) {
+            if (!typed.equals(field)) return false;
+            field = "";
+            return true;
+        }
     }
 
     /** qwerty 키를 차례로 누른다 (누름만, 대문자는 Shift) */
@@ -249,6 +261,78 @@ class HangulInputTest {
         assertFalse(comp.key(HangulInput.Key.letter('q').up()), "뗌을 먹으면 데스크탑에서 q 가 눌린 채 남는다");
         type("q");
         assertEquals("ㅂ", out.preedit, "뗀 뒤에는 다시 한글");
+    }
+
+    /** 앱 메뉴처럼 글자를 받고서야 입력란에 포커스를 주는 화면 (F-171) */
+    private void fieldAppearsWith(String text) { out.acceptsText = true; out.newField = true; out.field = text; }
+
+    @Test
+    void 친_글자로_생긴_입력란에서는_첫_글자부터_한글이다() {
+        input.setHangul(true);
+        out.acceptsText = false;
+        assertFalse(comp.key(HangulInput.Key.letter('r')), "입력란이 없으면 키 그대로");
+        assertEquals("r", out.sent);
+        assertFalse(comp.takeBack(), "아직 입력란이 없다");
+        fieldAppearsWith("r");
+        type("k");
+        assertEquals("", out.field, "영문 r 은 지운다");
+        type("sk");
+        assertEquals("가", out.committed.toString());
+        assertEquals("나", out.preedit);
+    }
+
+    @Test
+    void 다음_키를_치지_않아도_바꾸고_그_조합을_이어_간다() {
+        input.setHangul(true);
+        out.acceptsText = false;
+        type("Rks");
+        fieldAppearsWith("Rks");
+        assertTrue(comp.takeBack());
+        assertEquals("깐", out.preedit);
+        type("k");
+        assertEquals("까", out.committed.toString());
+        assertEquals("나", out.preedit);
+    }
+
+    @Test
+    void 입력란의_글이_친_글자와_다르면_건드리지_않는다() {
+        input.setHangul(true);
+        out.acceptsText = false;
+        type("r");
+        fieldAppearsWith("later");
+        type("k");
+        assertEquals("later", out.field);
+        assertEquals("ㅏ", out.preedit);
+        assertEquals("", out.sent, "잊었다고 알린다");
+        out.field = "r";
+        assertTrue(comp.takeBack());
+        assertEquals("r", out.field, "잊은 뒤에는 바꾸지 않는다");
+    }
+
+    @Test
+    void 다른_키나_한영_전환이나_조합_비우기_뒤에는_앞의_영문을_잊는다() {
+        input.setHangul(true);
+        out.acceptsText = false;
+        List<Runnable> breaks = List.of(() -> comp.key(HangulInput.Key.OTHER), () -> comp.key(HangulInput.Key.letter('a').ctrl()),
+                comp::flush, comp::discard, input::toggle);
+        for (Runnable b : breaks) {
+            type("r");
+            assertEquals("r", out.sent);
+            b.run();
+            assertEquals("", out.sent);
+        }
+        type("r");
+        assertEquals("", out.sent, "영문 모드에서 친 글자는 세지 않는다");
+    }
+
+    @Test
+    void 입력란이_없는_화면에서_길게_치면_더_세지_않는다() {
+        input.setHangul(true);
+        out.acceptsText = false;
+        type("abcdefgh");
+        assertEquals("abcdefgh", out.sent);
+        type("i");
+        assertEquals("", out.sent);
     }
 
     @Test

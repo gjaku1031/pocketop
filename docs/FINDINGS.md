@@ -523,6 +523,14 @@
 - 대처: 훅이 Qt 의 함수 둘을 받아, 그 견주기에만 어느 창과도 같지 않은 값을 답한다 (`tools/hook-build/deck/qt-focus.c`). 그러면 늘 줄에 넣고, 정말 바뀐 것이 없으면 Qt 가 줄을 풀 때 거른다. '없음' 이 줄에 있을 때만 막으면 문서가 하나 열린 채 둘째 파일을 열 때 그대로 빠진다. LibreOffice 의 설정(`--nologo`, `ForceFocusAndToFront`)으로는 막지 못한다.
 - 확인하는 법: `QT_LOGGING_RULES=qt.qpa.input.methods=true WAYLAND_DEBUG=1` 로 띄운다. 마지막 `wl_keyboard.enter` 뒤에 `text_input` 의 `enable` 이 안 나가면 이것이다. 코어 하나로 묶은 컨테이너에서는 거의 늘 난다 (`CPUSET=0 tools/rootfs/libreoffice-ext-test.sh`).
 
+<a id="f-171"></a>
+### F-171. 앱 메뉴를 열고 바로 한글을 치면 첫 글자만 영문으로 들어간다 ("rㅏ나다")
+- 증상 (Galaxy Note20 Ultra, Plasma 6.6.7): 메뉴를 열고 "가나다" 를 치면 늘 이렇게 된다. 메뉴를 Esc 로 닫았다 다시 열면 되기도 한다.
+- 원인: KDE 앱 메뉴(Kickoff)의 동작이다. 열렸을 때 포커스는 검색칸이 아니라 앱 눈금에 있고, 눈금이 받은 키를 검색칸에 넘겨 글자가 들어간 뒤에야 검색칸이 포커스를 받는다. 입력란이 없으니 앱은 첫 키를 영문 그대로 보낸다 (ADR-0008). 바탕화면에서 치면 뜨는 KRunner 도 같다. 다른 입력기도 걸리고 KDE 에 열려 있다 ([477701](https://bugs.kde.org/show_bug.cgi?id=477701)). F-159 와는 다른 일이다.
+- 대처: 앱이 키로 보낸 글자를 `deck-ime` 에 알린다(`L`). 1초 안에 입력란이 생기고 그 글이 **꼭 그 글자들이면** `deck-ime` 가 `deck-ime.latin` 을 만들고, 앱이 그 글자를 지우고(`R`) 같은 글자부터 조합한다 (`HangulInput.Composition.takeBack`). 글이 다르면 아무것도 하지 않는다.
+- 메뉴가 열릴 때 검색칸에 포커스를 주는 길은 쓰지 않았다: 화살표 왼쪽·오른쪽이 앱 눈금 대신 검색칸 옆 단추로 가고, KDE 의 파일을 고쳐야 한다.
+- 시험: `tools/rootfs/desktop-ext-test.sh menu-hangul` (진짜 메뉴와 KRunner), `HangulInputTest`, `tools/ci/deck-ime-test.py`.
+
 <a id="f-162"></a>
 ### F-162. 폰 터미널에서 마우스를 움직이면 셸에 화살표 키가 들어간다
 - 증상 (Galaxy Note20 Ultra, Android 13): 폰 터미널에서 외부 마우스를 움직이면 `^[[C`·`^[[B` 가 쏟아진다. `dumpsys input` 의 Pointer Capture 는 켜져 있다.

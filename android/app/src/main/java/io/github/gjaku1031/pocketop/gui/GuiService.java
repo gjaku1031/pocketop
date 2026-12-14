@@ -35,7 +35,7 @@ import java.nio.charset.StandardCharsets;
  */
 public class GuiService extends Service {
     static final String TAG = "DeckGui";
-    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21, T_FRONT = 22, T_DESKTOP = 23;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기, #153)
+    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21, T_FRONT = 22, T_DESKTOP = 23, T_LATIN = 24;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기, #153)
     /**
      * 메인 프로세스의 받는 쪽 Binder({@link GuiClient}) 에 보내는 것: 게스트 커서 그림 (#314),
      * 데스크탑에서 복사한 글 (#87, UTF-8 바이트), Chrome 앞으로 끝남 (#355), 데스크탑 상태 (#412 ②, {@link #DESKTOP_UP} 등),
@@ -141,6 +141,11 @@ public class GuiService extends Service {
                             return true;
                         }
                         imeSend('P', t == null ? "" : t);
+                        return true;
+                    }
+                    case T_LATIN: {
+                        String t = data.readString();
+                        if (front.isEmpty() && desktop.up()) imeSend(t.charAt(0), t.substring(1));
                         return true;
                     }
                 }
@@ -832,7 +837,7 @@ public class GuiService extends Service {
     private int imeOwed;
 
     /**
-     * 'P' 조합 중 글자, 'C' 완성 글자. 'C' 는 deck-ime 의 답(KWin 이 그 글자를 처리했다)을 기다린다: 뒤따르는 키보다 먼저 들어가게.
+     * 'P' 조합 중 글자, 'C' 완성 글자, 'L'·'R' 영문 키로 보낸 글자 (F-171). 'C' 는 deck-ime 의 답(KWin 이 그 글자를 처리했다)을 기다린다: 뒤따르는 키보다 먼저 들어가게.
      * 밀린 답부터 읽는다. 하나만 읽으면 지나친 답을 이번 답으로 알아, 그 뒤로는 기다리지 않고 지나간다
      */
     private synchronized void imeSend(char kind, String text) {

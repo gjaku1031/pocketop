@@ -25,6 +25,10 @@ public final class HangulInput {
          * false 면 조합 중이던 글자는 버린다 (데스크탑: deck-ime 가 이전 입력란에서 이미 확정했다, ADR-0008).
          */
         default boolean sameField() { return true; }
+        /** 입력란이 없어 조합하지 않고 키 그대로 흘린 글자들 ("" = 잊는다). 그 글자에 입력란이 생기면 {@link Composition#takeBack} 을 부른다 (F-171) */
+        default void sentLatin(String typed) { }
+        /** 새로 생긴 입력란의 글이 꼭 그 글자들이면 지우고 true. 한글로 다시 넣는다 */
+        default boolean eraseLatin(String typed) { return false; }
     }
 
     /**
@@ -94,6 +98,10 @@ public final class HangulInput {
         private boolean latinNext;
         /** 영문으로 흘린 글자 (그 키의 반복·뗌도 흘린다: 데스크탑은 뗌을 못 받으면 키가 눌린 채로 남는다). 없으면 0 */
         private char latinKey;
+        /** 입력란이 없어 영문 키로 흘린 글자들 (Shift 면 대문자): KDE 의 앱 메뉴는 첫 글자를 받고서야 검색칸에 포커스를 준다 (F-171) */
+        private String sent = "";
+        /** 포커스가 옮겨 가는 사이에 칠 수 있는 글자 수. 더 치면 입력란이 없는 화면이다 */
+        private static final int SENT_MAX = 8;
 
         private Composition(Output out) { this.out = out; }
 
@@ -120,6 +128,7 @@ public final class HangulInput {
             }
             if (hangul && k.kind == Key.Kind.LETTER && !chord && out.acceptsText()) {
                 if (down) {
+                    if (!takeBack()) forgetSent();
                     if (!out.sameField()) discard();
                     String done = composer.input(HangulComposer.jamoFor(k.letter, k.shift));
                     if (!done.isEmpty()) out.commit(done);
@@ -131,8 +140,40 @@ public final class HangulInput {
                 if (down) { composer.backspace(); out.preedit(composer.composing()); }
                 return true;
             }
-            if (down && k.kind != Key.Kind.MODIFIER) flush();
+            if (down && k.kind != Key.Kind.MODIFIER) {
+                String before = sent;
+                flush();
+                if (hangul && k.kind == Key.Kind.LETTER && !chord && k.repeat == 0 && before.length() < SENT_MAX) {
+                    sent = before + (k.shift ? Character.toUpperCase(k.letter) : k.letter);
+                    out.sentLatin(sent);
+                }
+            }
             return false;
+        }
+
+        /**
+         * 영문 키로 흘린 글자들이 그 글자로 생긴 입력란에 들어가 있으면 한글로 바꾼다.
+         * @return 더 할 일이 없다 (바꿨거나 바꿀 것이 없다). false 면 입력란이 아직 없거나 글이 그 글자들이 아니다
+         */
+        public boolean takeBack() {
+            if (sent.isEmpty()) return true;
+            if (!out.acceptsText() || !out.eraseLatin(sent)) return false;
+            String typed = sent;
+            sent = "";
+            out.sameField();   // 이 입력란에서 조합을 시작한다
+            for (char c : typed.toCharArray()) {
+                String done = composer.input(HangulComposer.jamoFor(Character.toLowerCase(c), Character.isUpperCase(c)));
+                if (!done.isEmpty()) out.commit(done);
+            }
+            out.preedit(composer.composing());
+            return true;
+        }
+
+        /** 흘린 글자들은 영문인 채로 둔다 */
+        public void forgetSent() {
+            if (sent.isEmpty()) return;
+            sent = "";
+            out.sentLatin("");
         }
 
         public boolean isComposing() { return composer.isComposing(); }
@@ -141,10 +182,11 @@ public final class HangulInput {
         public String composing() { return composer.composing(); }
 
         /** 조합 중 글자를 내보내지 않고 버린다 */
-        public void discard() { composer.commit(); }
+        public void discard() { forgetSent(); composer.commit(); }
 
         /** 조합 중 글자를 확정해 내보낸다 */
         public void flush() {
+            forgetSent();
             if (!composer.isComposing()) return;
             out.commit(composer.commit());
             out.preedit("");

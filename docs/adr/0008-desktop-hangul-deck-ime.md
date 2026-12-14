@@ -10,6 +10,7 @@
 - 게스트의 `deck-ime`(`guest/assets/linux/deck-ime`, DroidDeck 의 `droiddeck-ime` 구조)가 KWin 의 입력기 자리(`zwp_input_method_v1`)에 앉는다. 앱이 보낸 조합 글자를 `preedit_string`, 완성 글자를 `commit_string` 으로 넣는다.
 - 제어는 `/run/deck/deck-ime.sock` 으로 한다. `C`(확정)는 답을 기다려, 뒤따르는 키보다 먼저 들어가게 한다.
 - 입력란이 있는지는 `/run/deck/deck-ime.active` 의 번호로 안다. 없으면 키를 그대로 보낸다. 번호가 바뀌면 조합기를 비운다.
+- 키로 보낸 그 글자 때문에 입력란이 생기면(KDE 의 앱 메뉴, KRunner) 그 글자를 지우고 한글로 다시 넣는다. 입력란의 글이 꼭 그 글자들일 때만이다 ([F-171](../FINDINGS.md#f-171), 2026-12-14).
 - 포커스가 떠나거나 마우스를 누르기 전에는 조합 중인 글자를 먼저 확정한다.
 
 ## 결과

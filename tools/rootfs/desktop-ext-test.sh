@@ -5,10 +5,11 @@
 # menu-key 를 주면 맥 스타일 스타터가 ⌘ 만 눌러 시작 메뉴가 열리는 것을 끄고 되돌리는지 본다 (plasma-container/menu-key.sh).
 # desk 를 주면 바탕에 놓은 Pocketop 위젯이 가려졌는지를 앱에 알리는지 본다 (#160, plasma-container/desk.sh).
 # find-window 를 주면 모니터 검색창의 창 찾기(guest/assets/linux/pocketop-favourite.py 의 windows·focus)를 본다 (#160, plasma-container/find-window.sh).
-# usage: tools/rootfs/desktop-ext-test.sh [window|menu-key|desk|find-window]   로그는 끝에 알리는 폴더에. 처음에는 이미지를 만드느라 몇 분 걸린다
+# menu-hangul 을 주면 앱 메뉴를 열고 바로 친 첫 글자가 한글이 되는지 본다 (F-171, plasma-container/menu-hangul.sh).
+# usage: tools/rootfs/desktop-ext-test.sh [window|menu-key|menu-hangul|desk|find-window]   로그는 끝에 알리는 폴더에. 처음에는 이미지를 만드느라 몇 분 걸린다
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-case ${1:-} in '') script=desktop-ext ;; window) script=term-window ;; menu-key) script=menu-key ;; desk|find-window) script=$1 ;; *) echo "usage: $0 [window|menu-key|desk|find-window]" >&2; exit 2 ;; esac
+case ${1:-} in '') script=desktop-ext ;; window) script=term-window ;; menu-key) script=menu-key ;; menu-hangul|desk|find-window) script=$1 ;; *) echo "usage: $0 [window|menu-key|menu-hangul|desk|find-window]" >&2; exit 2 ;; esac
 here=$root/tools/rootfs/plasma-container
 command -v docker > /dev/null || { echo "FAIL docker 없음"; exit 1; }
 base=deck-plasma-test:$(sha256sum < "$here/Dockerfile" | cut -c1-12)
