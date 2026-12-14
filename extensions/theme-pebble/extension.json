@@ -34,7 +34,7 @@
         "apply": "theme/apply.sh",
         "revert": "theme/revert.sh",
         "files": [
-          "~/.config/kdeglobals", "~/.config/kdedefaults/kwinrc", "~/.config/kdedefaults/plasmarc", "~/.config/kdedefaults/package",
+          "~/.config/kdeglobals", "~/.config/Trolltech.conf", "~/.config/kdedefaults/kwinrc", "~/.config/kdedefaults/plasmarc", "~/.config/kdedefaults/package",
           "~/.local/share/color-schemes/PocketopPebbleLight.colors", "~/.local/share/aurorae/themes/PocketopPebbleLight"
         ]
       }
@@ -55,7 +55,7 @@
         "apply": "theme/apply.sh",
         "revert": "theme/revert.sh",
         "files": [
-          "~/.config/kdeglobals", "~/.config/kdedefaults/kwinrc", "~/.config/kdedefaults/plasmarc", "~/.config/kdedefaults/package",
+          "~/.config/kdeglobals", "~/.config/Trolltech.conf", "~/.config/kdedefaults/kwinrc", "~/.config/kdedefaults/plasmarc", "~/.config/kdedefaults/package",
           "~/.local/share/color-schemes/PocketopPebbleDark.colors", "~/.local/share/aurorae/themes/PocketopPebbleDark"
         ]
       }

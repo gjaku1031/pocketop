@@ -107,7 +107,7 @@ def frame():
 def state():
     """해제하면 입히기 전과 같아야 하는 것. GTK 쪽은 kded 가 KDE 의 설정에서 만든다"""
     out = {"kwinrc 의 창틀": own_frame(), "KWin 의 창틀": frame()}
-    for p in [CONFIG + "/kdeglobals"] + glob.glob(CONFIG + "/kdedefaults/*") + glob.glob(CONFIG + "/gtk-*/settings.ini"):
+    for p in [CONFIG + "/kdeglobals"] + glob.glob(CONFIG + "/Trolltech.conf") + glob.glob(CONFIG + "/kdedefaults/*") + glob.glob(CONFIG + "/gtk-*/settings.ini"):
         name = p[len(CONFIG) + 1:]
         out.update({name + ": " + k: v for k, v in values(p).items()} if not name.endswith("package") else {name: open(p).read()})
     for kind in ("color-schemes", "aurorae"):
@@ -219,6 +219,11 @@ framed = [t["id"] for t in m["themes"] if "~/.config/kdedefaults/kwinrc" in t.ge
 looks = {t["id"]: t["deck"]["colors"]["background"] for t in m["themes"] if t.get("desktop")}
 shutil.copytree("/ext", "/tmp/ext")
 engine(False, "install", "/tmp/ext")
+NEXT = {"BreezeDark": ("theme-dark", "dark"), "BreezeLight": ("example.paper", "paper")}   # {KDE 의 색: 같은 색으로 바꾸는 테마}
+for other, folder in (("theme-dark", "theme-dark"), ("example.paper", "examples/paper")):
+    if other != ext:
+        shutil.copytree("/repo/extensions/" + folder, "/tmp/" + other)
+        engine(False, "install", "/tmp/" + other)
 
 engine(False, "theme-on", ext, themes[0])
 start()
@@ -251,6 +256,12 @@ for scheme, spoken in (("BreezeDark", "영어"), ("BreezeLight", "한국어")): 
         eq(name + "알릴 것 없이 해제된다", [], engine(True, "theme-off")["notes"])
         time.sleep(3)
         eq(name + "해제하면 바로 입히기 전과 같다", {}, changes(before, state()))
+        after = NEXT[scheme]
+        if after[0] != ext:   # 다시 켜지 않고 이미 그 색인 테마를 입는다: KDE 의 도구가 아무것도 쓰지 않아, 앞 테마가 남긴 것이 이 테마의 것으로 적힌다
+            engine(True, "theme-on", *after)
+            restart()
+            eq(name + "해제하고 바로 입은 %s 는 껐다 켜도 그대로" % after[0], [], engine(True, "theme-changed")["changed"])
+            engine(True, "theme-off")
         restart()
         eq(name + "다시 켜도 입히기 전과 같다", {}, changes(before, state()))
         shot("%s-after-%s" % (scheme, t))

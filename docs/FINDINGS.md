@@ -627,7 +627,7 @@ Plasma 6.6 을 컨테이너(X11)에서 띄워 쟀다 (2026-12-13, `tools/rootfs/
 ### F-160. 테마를 입은 채 데스크탑을 껐다 켜면 KDE 가 테마의 파일을 고친다
 온 세션(`startplasma-wayland`, Plasma 6.6)을 컨테이너에서 껐다 켜며 쟀다 (2026-12-14, `tools/rootfs/theme-plasma-test.sh --session`). plasmashell 만 띄우는 시험에는 보이지 않는다.
 - 증상: 사람이 고친 것이 없는데도 해제할 때 "입힌 뒤에 바뀌었다" 고 묻는다. 제 색 구성을 담은 테마는 해제한 뒤에도 `~/.config/kdedefaults/kdeglobals` 에 그 이름이 남는다.
-- 옛 앱의 파일: KDE 는 켜질 때마다 `gtkrc`·`gtkrc-2.0` 을 새로 쓰고 첫 줄에 때를 적는다. 색은 들어 있지 않다. 그 줄은 데스크탑의 언어로 번역된다 (`# created by KDE Plasma, …`, `# KDE Plasma, …이(가) 생성함`). `Trolltech.conf` 에는 처음 뜰 때 `font` 와 `GUIEffects` 두 줄을 보탠다. 색은 그대로다.
+- 옛 앱의 파일: KDE 는 켜질 때마다 `gtkrc`·`gtkrc-2.0` 을 새로 쓰고 첫 줄에 때를 적는다. 색은 들어 있지 않다. 그 줄은 데스크탑의 언어로 번역된다 (`# created by KDE Plasma, …`, `# KDE Plasma, …이(가) 생성함`). `Trolltech.conf` 에도 켜질 때마다 지금 색을 쓰고, `font` 와 `GUIEffects` 두 줄을 보탠다. 색이 같으면 달라지는 것이 없다.
 - 색 구성의 지문: `kdeglobals` 의 `ColorSchemeHash` 가 색 구성 파일의 sha1 과 다르면 KDE 가 켜지며 색을 다시 입히고, 이름(`ColorScheme`)을 `kdeglobals` 에서 빼 `kdedefaults/kdeglobals` 로 옮긴다. `plasma-apply-colorscheme` 은 이 지문을 고치지 않아 앞 색 구성의 것이 남는다.
   이름이 그리로 옮겨진 밝은 KDE 에 `theme-dark` 1.0.1 을 입히면 색이 어두워지지 않았다. 세션 밖에서 부른 `plasma-apply-colorscheme` 은 그 층을 읽지 않아, 우리 기본값(`/etc/xdg`)의 BreezeDark 를 보고 이미 그 색이라며 끝난다. `XDG_CONFIG_DIRS` 앞에 `~/.config/kdedefaults` 를 두고 부른다.
 - 창틀: KWin 은 `~/.config/kwinrc` 에 화면마다의 타일 나누기(`[Tiling]`)를 스스로 적는다. 통째로 사본을 떠 되돌리면 그 사이의 것을 잃는다.
@@ -643,7 +643,10 @@ Plasma 6.6 을 컨테이너(X11)에서 띄워 쟀다 (2026-12-13, `tools/rootfs/
 - 같은 까닭의 다른 증상: 켜진 데스크탑에서 해제하면 GTK 의 `gtk-application-prefer-dark-theme` 가 테마의 것으로 남고, 껐다 켜야 돌아온다 (노트20 에서 네 번 다, 컨테이너에서도). `revert` 의 알림에 `General`/`ColorScheme` 이 없어서다.
 - 대처 (엔진): `ext_engine.py` 의 `KDE_LINES`. KDE 가 스스로 고치는 줄만 다르면 바뀐 것으로 치지 않아 묻지도 알리지도 않고 되돌린다. 사람이 색 구성을 바꾸면 색의 값이 달라지므로 그대로 묻는다.
   `gtkrc`·`gtkrc-2.0` 은 글이 아니라 자리로 알아본다: 맨 앞의 주석 두 줄까지. Plasma 6.6.7 의 번역 53개가 모두 `#` 로 시작하는 두 줄이다. 영어 글만 알아볼 때는 한국어 데스크탑에서 껐다 켠 뒤마다 물었고 (노트20), 시험 세션은 영어로만 돌아 놓쳤다.
-- 대처 (테마): `apply.sh` 는 지문을 함께 적고, `revert.sh` 는 `General`/`ColorScheme` 도 알린다 (`theme-dark` 와 예제 `paper` 1.0.2, `theme-pebble` 1.0.0). `theme-pebble` 은 옛 앱의 세 파일을 쓰기 전의 것으로 도로 놓아 `files` 에 적지도 않는다.
+- 대처 (테마): `apply.sh` 는 지문을 함께 적고, `revert.sh` 는 `General`/`ColorScheme` 도 알린다 (`theme-dark` 와 예제 `paper` 1.0.2, `theme-pebble` 1.0.0). `theme-pebble` 은 `gtkrc`·`gtkrc-2.0` 을 쓰기 전의 것으로 도로 놓아 `files` 에 적지도 않는다.
+- 벗은 테마의 색이 `Trolltech.conf` 에 남아, 다음 테마를 벗길 때 묻는다: 조약돌을 입고 껐다 켜고 해제한 뒤 다시 켜지 않고 `theme-dark` 를 입고 껐다 켜면 "`Trolltech.conf` 가 바뀌었다" 고 한다 (노트20 과 컨테이너에서).
+  - 원인: 그 파일을 `files` 에 적지 않은 테마를 입고 켜면 KDE 가 테마의 색을 쓰는데, 엔진은 모르는 파일이라 되돌리지 않고 KDE 도 다음에 켜질 때까지 고치지 않는다. 그때 KDE 의 색이 이미 BreezeDark 면 `theme-dark` 의 `plasma-apply-colorscheme BreezeDark` 는 "이미 그 색" 이라며 아무것도 쓰지 않아, 남은 색이 테마가 쓴 것으로 기록된다. 다음에 켜질 때 KDE 가 바로잡으면 사람이 바꾼 것처럼 보인다.
+  - 대처: 색을 바꾸는 테마는 `Trolltech.conf` 를 `files` 에 적는다 (`theme-pebble` 도). 도구가 쓰는 색과 KDE 가 켜질 때 쓰는 색이 같아 껐다 켜도 묻지 않고, 해제하면 입히기 전의 색이 바로 돌아온다.
 
 <a id="f-157"></a>
 ### F-157. 확장을 지우면 데스크탑 위 막대의 칩이 깨진 그림으로 남는다

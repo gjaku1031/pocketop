@@ -12,9 +12,10 @@ mkdir -p "$share/color-schemes" "$share/aurorae/themes" "$defaults"
 cp "theme/$name.colors" "$share/color-schemes/"
 ln -sfn "$POCKETOP_EXT_DIR/theme/$POCKETOP_THEME" "$share/aurorae/themes/$name"
 
-# 이 도구는 옛 GTK·Qt 앱이 읽는 세 파일도 새로 쓴다. 데스크탑이 켜질 때마다 KDE 가 지금 색으로 다시 쓰는 파일이라, files 에 적으면 껐다 켠 뒤로는
-# 해제할 때마다 "바뀌었다" 고 묻게 된다 (F-160): 쓰기 전의 것을 도로 놓고 KDE 에 맡긴다
-old="gtkrc gtkrc-2.0 Trolltech.conf"
+# 이 도구는 옛 GTK 앱이 읽는 두 파일도 새로 쓴다. 색은 없고 쓴 때만 적히는데 데스크탑이 켜질 때마다 KDE 가 다시 써서, files 에 적으면 껐다 켠 뒤로는
+# 해제할 때마다 "바뀌었다" 고 묻는 앱이 있다 (F-160): 쓰기 전의 것을 도로 놓고 KDE 에 맡긴다.
+# 옛 Qt 앱의 Trolltech.conf 는 색이 든 파일이라 그대로 두고 files 에 적는다: KDE 는 켜질 때 여기 테마의 색을 쓰고, 해제해도 다음에 켜질 때까지 고치지 않는다
+old="gtkrc gtkrc-2.0"
 kept=$(mktemp -d); trap 'rm -rf "$kept"' EXIT
 for f in $old; do [ ! -e "$HOME/.config/$f" ] || cp -p "$HOME/.config/$f" "$kept/"; done
 plasma-apply-colorscheme "$name"
