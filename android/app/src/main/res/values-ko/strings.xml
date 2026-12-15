@@ -110,7 +110,6 @@
     <string name="widget_battery">배터리</string>
     <string name="widget_usage">폰 사용량 막대</string>
     <string name="widget_usage_detail">온도와 스트리밍</string>
-    <string name="widget_panes">패널 목록</string>
     <string name="widget_alerts">알림</string>
     <string name="side_alerts_none">알림 없음</string>
     <string name="side_alerts_now">방금</string>
