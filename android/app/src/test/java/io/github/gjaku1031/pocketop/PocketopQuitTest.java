@@ -101,7 +101,7 @@ class PocketopQuitTest {
     @Test
     void 긴_일이_돌면_아무것도_끄지_않고_머리줄_글() {
         device.longWork = "우분투 설치";
-        assertEquals("우분투 설치 중이에요 — 끝나면 다시 눌러 주세요", quit.press(true));
+        assertEquals("우분투 설치 중 — 끝난 뒤 다시 누르기", quit.press(true));
         assertEquals(List.of(), device.did, "꺼둠 표시도 하지 않는다");
     }
 

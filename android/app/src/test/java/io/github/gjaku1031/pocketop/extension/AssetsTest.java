@@ -192,7 +192,7 @@ class AssetsTest {
         Assets.Source real = port.source;
         port.source = (pin, to, stop) -> { assertTrue(extensions.cancel()); real.download(pin, to, stop); };
         Extensions.Result r = install(manifest("base"));
-        assertEquals("확장을 설치하지 못했어요: 그만뒀어요", r.title());
+        assertEquals("확장을 설치할 수 없습니다. 취소됨", r.title());
         nothingLeft();
     }
 
@@ -210,7 +210,7 @@ class AssetsTest {
                 "choices", Examples.array(Examples.object("image", "assets/pic.png")))));
         m.put("assets", Examples.array(asset("pic.png", "/big", big)));
         Extensions.Result r = install(m);
-        assertTrue(r.title().contains("확장에 오류가 있어요"), r.title());
+        assertTrue(r.title().contains("확장 오류"), r.title());
         nothingLeft();
     }
 

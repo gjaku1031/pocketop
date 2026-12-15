@@ -37,9 +37,9 @@ guided=${POCKETOP_EXT_STATE:?}/guided
 [ ! -e "$guided" ] || exit 0
 case ${POCKETOP_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
 t() { if [ -n "$ko" ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
-if pocketop-ext notify --tag guide --title "$(t "이렇게 시작해요" "Getting started")" "$(t \
-"데스크탑의 앱 메뉴나 검색창에서 카카오톡을 여세요 (런처 확장에서 여는 키도 정할 수 있어요). 처음 열면 받기를 묻고, 카카오의 PC 판 설치 창이 떠요 → 설치 → 로그인. 처음 준비와 설치에 몇 분 걸리고, 그 뒤로는 창이 뜨기까지 30초쯤 걸려요." \
-"Open KakaoTalk from the desktop’s app menu or search (the Launcher extension can also give it a key). The first time, it asks to download, then Kakao’s PC installer opens → install → log in. Getting ready and installing takes a few minutes the first time. After that the window takes about 30 seconds to appear.")"; then
+if pocketop-ext notify --tag guide --title "$(t "시작하기" "Getting started")" "$(t \
+"데스크톱의 앱 메뉴나 검색창에서 카카오톡 열기 → 받기 → 카카오 설치 창에서 설치 → 로그인. 처음에는 몇 분, 그 뒤로는 창이 뜨기까지 30초쯤." \
+"Open KakaoTalk from the desktop’s app menu or search → Download → install in Kakao’s installer → log in. A few minutes the first time, then about 30 seconds to open.")"; then
   mkdir -p "$POCKETOP_EXT_STATE"
   : > "$guided"
 fi

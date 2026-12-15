@@ -55,8 +55,8 @@ class GuestCommandsTest {
         assertTrue(run("ubuntu_replace", Map.of("keep_home", true)).error);
         assertTrue(run("ubuntu_replace", Map.of("keep_home", false)).error);
         String keep = phone.asked.get(0), wipe = phone.asked.get(1);
-        for (String s : phone.asked) assertTrue(s.contains("지워져요") && s.contains("남아요") && s.contains("마지막 백업: 3일 전") && s.contains("모니터에서 연 프로그램"), s);
-        assertTrue(keep.contains("남아요: 홈") && wipe.contains("홈(파일·ssh 키·Claude 설정)도 지워지고"), wipe);
+        for (String s : phone.asked) assertTrue(s.contains("삭제") && s.contains("유지") && s.contains("마지막 백업: 3일 전") && s.contains("모니터에서 연 프로그램"), s);
+        assertTrue(keep.contains("유지: 홈") && wipe.contains("홈(파일·ssh 키·Claude 설정) 포함"), wipe);
         assertTrue(later.isEmpty() && did.isEmpty(), "거절하면 아무것도 하지 않는다");
     }
 
@@ -75,7 +75,7 @@ class GuestCommandsTest {
     @Test void Chrome_은_데스크탑이_없으면_까닭을_알리고_있으면_약관을_보인_뒤_깐다() {
         phone.allow = true;
         desktop = false;
-        assertTrue(run("chrome_install", Map.of()).text.contains("데스크탑을 먼저"));
+        assertTrue(run("chrome_install", Map.of()).text.contains("데스크톱 설치 필요"));
         assertEquals(List.of(), phone.asked);
         desktop = true;
         assertFalse(run("chrome_install", Map.of()).error);
@@ -98,9 +98,9 @@ class GuestCommandsTest {
 
     @Test void 패키지_목록이_없는_데스크탑은_다시_설치를_알려_준다() {
         removable = false;
-        assertTrue(run("ubuntu_desktop_remove", Map.of()).text.contains("홈을 남기고 우분투를 다시 설치"));
+        assertTrue(run("ubuntu_desktop_remove", Map.of()).text.contains("홈을 유지하고 우분투를 다시 설치"));
         desktop = false;
-        assertTrue(run("ubuntu_desktop_remove", Map.of()).text.contains("깔려 있지 않아요"));
+        assertTrue(run("ubuntu_desktop_remove", Map.of()).text.contains("데스크톱 미설치"));
         assertEquals(List.of(), phone.asked);
     }
 
@@ -115,7 +115,7 @@ class GuestCommandsTest {
     @Test void 망가진_우분투도_지워지는_것을_보인다() {
         installed = false;
         run("ubuntu_replace", Map.of("keep_home", false));
-        assertTrue(phone.asked.get(0).contains("홈(파일·ssh 키·Claude 설정)도 지워지고"), phone.asked.get(0));
+        assertTrue(phone.asked.get(0).contains("홈(파일·ssh 키·Claude 설정) 포함"), phone.asked.get(0));
     }
 
     @Test void 멈추기는_묻지_않고_멈출_수_없으면_까닭을_알린다() {
@@ -128,7 +128,7 @@ class GuestCommandsTest {
     @Test void 우분투가_없으면_설치는_지우는_것이_없다고_보인다() {
         installed = replaces = false;
         run("ubuntu_replace", Map.of("keep_home", true));
-        assertTrue(phone.asked.get(0).contains("지워지는 것은 없어요"), phone.asked.get(0));
+        assertTrue(phone.asked.get(0).contains("삭제되는 것 없음"), phone.asked.get(0));
         assertTrue(run("ubuntu_refresh", Map.of()).error);
     }
 }

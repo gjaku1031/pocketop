@@ -160,18 +160,18 @@ class SettingsPageTest {
     @Test void 모니터가_없을_때만_케이블_안내_줄이_있다() {
         Values v = values(Map.of(), false, false, PAIRED);
         Row r = row("cable_help", v);
-        assertEquals("모니터가 안 보여요?", r.label());
+        assertEquals("모니터가 보이지 않음", r.label());
         assertEquals(null, r.sub());
         assertEquals(SettingsPage.Press.What.CABLE_HELP, SettingsPage.press(r).what());
         Row plugged = row("cable_help", v.monitor(new MonitorSummary(null, 0, 0, 0, List.of(), 120, null, true)));
-        assertEquals("꽂은 것은 보이는데 모니터가 안 보여요", plugged.sub());
+        assertEquals("연결은 보이지만 모니터가 보이지 않음", plugged.sub());
         assertEquals(null, row("cable_help", v.monitor(dell(120, 120))));
     }
 
     @Test void 기준_화면의_지금은_켜고_끄는_줄이_없거나_다시_걸_수_없어도_보인다() {
         Values notUsed = values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(false, Pairing.PAIRED, List.of(), PacesetterStatus.NOT_USED));
         assertEquals(List.of("cable_help", "monitor_name", "pacesetter_state", PocketopSettings.MONITOR_NOTICES), monitorRows(notUsed));
-        assertTrue(row("pacesetter_state", notUsed).sub().contains("무선 디버깅 쓰기"), "무엇을 하면 되는지");
+        assertTrue(row("pacesetter_state", notUsed).sub().contains("무선 디버깅 사용"), "무엇을 하면 되는지");
         Values notPaired = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.NONE, List.of(), PacesetterStatus.NOT_PAIRED));
         assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PACESETTER, "pacesetter_state", PocketopSettings.MONITOR_NOTICES), monitorRows(notPaired));
         Values off = values(Map.of(PocketopSettings.PACESETTER, "off"), false, false, PAIRED);
@@ -246,7 +246,7 @@ class SettingsPageTest {
         // 읽지 못하는 폰(안드로이드 12 이하): 따른다고 하지 않고, 골라 달라고 한다
         Row manual = row(PocketopSettings.KEYBOARD_LAYOUT, keyboard(Map.of(), SettingsPage.Keyboard.NONE));
         assertEquals("영어 (미국) · 한국어", manual.value());
-        assertTrue(manual.sub().contains("골라"), manual.sub());
+        assertTrue(manual.sub().contains("선택"), manual.sub());
         assertFalse(r.sub().contains("골라 주세요"), r.sub());
     }
 
@@ -284,23 +284,23 @@ class SettingsPageTest {
     }
 
     @Test void 다른_앱을_열어도_모니터로를_쓸_수_없으면_까닭을_보이고_그래도_켜고_끈다() {
-        String head = "지금은 쓸 수 없어요: ";
+        String head = "지금 사용 불가: ";
         for (String now : List.of("on", "off")) {
             Map<String, ?> stored = Map.of("shellInput", now);
-            assertEquals(head + "설정에서 '무선 디버깅 쓰기' 를 껐어요",
+            assertEquals(head + "설정에서 ‘무선 디버깅 사용’ 꺼짐",
                     shellInput(Map.of("shellInput", now, "wirelessDebugging", "off"), UBUNTU, true, Pairing.PAIRED, null).sub());
-            assertEquals(head + "우분투가 있어야 해요", shellInput(stored, SettingsUbuntu.Ubuntu.NONE, false, Pairing.NONE, null).sub());
+            assertEquals(head + "우분투 필요", shellInput(stored, SettingsUbuntu.Ubuntu.NONE, false, Pairing.NONE, null).sub());
             for (Pairing p : List.of(Pairing.NONE, Pairing.LOST))
                 assertEquals(head + "설정 > 연결과 권한에서 페어링", shellInput(stored, UBUNTU, false, p, null).sub());
             Row off = shellInput(stored, UBUNTU, false, Pairing.PAIRED, null);
-            assertEquals(head + "무선 디버깅을 켜 주세요", off.sub());
+            assertEquals(head + "무선 디버깅 켜기 필요", off.sub());
             assertEquals(now.equals("on"), off.on(), "쓸 수 없어도 고른 값을 보인다");
             assertEquals(SettingsPage.Press.What.COMMAND, SettingsPage.press(off).what());
         }
     }
 
     @Test void 켰는데_상주가_뜨지_않으면_그_까닭을_보인다() {
-        assertEquals("지금은 쓸 수 없어요: 뜨지 않음", shellInput(Map.of("shellInput", "on"), UBUNTU, true, Pairing.PAIRED, "뜨지 않음").sub());
+        assertEquals("지금 사용 불가: 뜨지 않음", shellInput(Map.of("shellInput", "on"), UBUNTU, true, Pairing.PAIRED, "뜨지 않음").sub());
         assertFalse(shellInput(Map.of(), UBUNTU, true, Pairing.PAIRED, "뜨지 않음").sub().contains("뜨지 않음"), "꺼 두었으면 띄우지 않는다");
     }
 
@@ -314,10 +314,10 @@ class SettingsPageTest {
 
     @Test void 페어링과_권한은_지금_상태를_보인다() {
         Values v = values(Map.of(), false, false, new SettingsPage.Connection(false, Pairing.LOST, List.of("알림", "앱 설치"), PacesetterStatus.NOT_PAIRED));
-        assertEquals("풀렸어요 — 다시 페어링해 주세요", row("pair", v).value());
+        assertEquals("페어링 해제됨 — 다시 페어링 필요", row("pair", v).value());
         assertEquals("pacesetter_pair", SettingsPage.press(row("pair", v)).command());
         assertEquals("허용하지 않은 것: 알림, 앱 설치", row("permissions", v).value());
-        assertEquals("모두 허용했어요", row("permissions", values(Map.of(), false, false)).value());
+        assertEquals("모두 허용됨", row("permissions", values(Map.of(), false, false)).value());
     }
 
     private static Values token(SettingsPage.Token t) {
@@ -329,7 +329,7 @@ class SettingsPageTest {
         assertEquals("넣지 않음", none.value());
         assertEquals(SettingsPage.Press.command("update_token_set", Map.of()), SettingsPage.press(none));
         Values v = token(new SettingsPage.Token(true, false, 12L, null));
-        assertEquals("넣었어요 · 12일 남음", row("token", v).value());
+        assertEquals("설정됨 · 12일 남음", row("token", v).value());
         assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(row("token", v)).what());
         assertTrue(SettingsPage.actions("token"));
         assertEquals(List.of("update_token_set", "update_token_clear"),
@@ -340,12 +340,12 @@ class SettingsPageTest {
     @Test void 토큰_때문에_확인이_안_되면_그_까닭이_먼저_보인다() {
         assertEquals("토큰 권한 없음", row("token", token(new SettingsPage.Token(true, false, 12L, "토큰 권한 없음"))).value());
         assertEquals("토큰 만료", row("token", token(new SettingsPage.Token(true, false, -1L, null))).value());
-        assertEquals("넣었어요", row("token", token(new SettingsPage.Token(true, false, null, null))).value());
+        assertEquals("설정됨", row("token", token(new SettingsPage.Token(true, false, null, null))).value());
     }
 
     @Test void 저장소가_공개되면_토큰을_지워도_된다고_보인다() {
         Values v = token(new SettingsPage.Token(true, true, null, null));
-        assertEquals("이제 필요 없어요. 지워도 돼요", row("token", v).value());
+        assertEquals("더는 필요 없음. 삭제 가능", row("token", v).value());
         assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(row("token", v)).what());
     }
 

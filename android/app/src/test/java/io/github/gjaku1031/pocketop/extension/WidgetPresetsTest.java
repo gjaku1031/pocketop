@@ -100,7 +100,7 @@ class WidgetPresetsTest {
 
     @Test void 공식_위젯_묶음을_깔면_예전_폰_화면이_되고_지우면_글까지_같다() throws Exception {
         assertEquals(List.of("clock", "battery"), side());
-        assertEquals(List.of("위젯 배치를 바꿨어요. 이 확장을 지우면 전의 배치로 돌아와요"), install(official()));
+        assertEquals(List.of("위젯 배치 변경됨. 이 확장을 제거하면 이전 배치로 돌아옴"), install(official()));
         assertEquals(List.of("clock", "battery", "usage", "usage-detail"), side());
         assertEquals(1, remove("widget-pack").size());
         assertEquals(FIRST, saved());
@@ -146,7 +146,7 @@ class WidgetPresetsTest {
                 Examples.object("widgets", Examples.object("phone-side", Examples.array("pocketop/clock"))))));
         install(look);
         assertTrue(extensions.wear("look/t", false).done());
-        assertEquals(List.of("지금은 테마의 위젯 배치가 보여요. 테마를 해제하면 새 배치가 보여요"), install(official()));
+        assertEquals(List.of("지금은 테마의 위젯 배치 표시 중. 테마를 해제하면 새 배치 표시"), install(official()));
         assertEquals(List.of("clock"), side());
         assertTrue(extensions.undress(false).done());
         assertEquals(List.of("clock", "battery", "usage", "usage-detail"), side());

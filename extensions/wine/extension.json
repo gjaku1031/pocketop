@@ -2,11 +2,11 @@
   "$schema": "../schema/extension-v1.schema.json",
   "apiVersion": 1,
   "id": "wine",
-  "name": { "en": "Wine for Windows apps", "ko": "윈도우 프로그램 바탕 (Wine)" },
-  "summary": { "en": "Lets other extensions run Windows programs", "ko": "다른 확장이 윈도우 프로그램을 돌릴 때 쓰는 바탕" },
+  "name": { "en": "Wine for Windows apps", "ko": "Windows 프로그램 실행 기반 (Wine)" },
+  "summary": { "en": "Lets other extensions run Windows programs", "ko": "다른 확장이 Windows 프로그램을 실행할 때 쓰는 기반" },
   "description": {
-    "en": "Installs Hangover, a Wine for ARM phones that also runs x86 programs. On its own it adds nothing to the home screen or the app menu: extensions such as KakaoTalk use it.\n\nSize: downloads about 310 MB, takes up about 800 MB once installed, and needs 1.5 GB free while installing.\n\nIt is downloaded from Hangover’s official GitHub release (Wine and Hangover LGPL-2.1, FEX and Box64 MIT) and checked against a known SHA-256. Debug information is stripped before installing; the code is not changed. A small helper of our own (source in src) puts the programs’ tray icons in the desktop’s system tray and lets them paste pictures copied on the desktop, such as screenshots. It can’t be installed together with Ubuntu’s own wine package.",
-    "ko": "ARM 폰에서 x86 윈도우 프로그램까지 돌리는 Wine 인 Hangover 를 깝니다. 이것만으로는 홈이나 앱 메뉴에 생기는 것이 없고, 카카오톡 같은 확장이 씁니다.\n\n크기: 약 310MB 를 받고, 깔리면 약 800MB 입니다. 까는 동안 빈자리 1.5GB 가 있어야 합니다.\n\nHangover 의 공식 GitHub Release 에서 받아(Wine·Hangover LGPL-2.1, FEX·Box64 MIT) 적어 둔 SHA-256 과 맞는지 봅니다. 깔기 전에 디버그 정보만 빼고 코드는 바꾸지 않습니다. 우리가 만든 작은 도우미(소스는 src)가 프로그램의 트레이 아이콘을 데스크탑의 시스템 트레이에 두고, 데스크탑에서 복사한 그림(스크린샷 등)을 프로그램에 붙여넣을 수 있게 합니다. 우분투의 wine 패키지와는 같이 깔 수 없습니다."
+    "en": "Installs Hangover, a Wine for ARM phones that also runs x86 Windows programs.\n• Adds nothing to the home screen or app menu; extensions such as KakaoTalk use it\n• About 310 MB download, 800 MB installed, 1.5 GB free needed while installing\n• Downloaded from Hangover’s official GitHub release and checked against a SHA-256 (Wine and Hangover LGPL-2.1, FEX and Box64 MIT)\n• Includes a small helper for tray icons and pasting pictures (source in src)\n• Can’t be installed together with Ubuntu’s wine package",
+    "ko": "ARM 폰에서 x86 Windows 프로그램을 실행하는 Wine(Hangover)을 설치합니다.\n• 홈이나 앱 메뉴에는 아무것도 추가하지 않음. 카카오톡 같은 확장이 사용\n• 다운로드 약 310MB, 설치 후 약 800MB, 설치 중 1.5GB 여유 공간 필요\n• Hangover 공식 GitHub 릴리스에서 받아 SHA-256 확인 (Wine·Hangover LGPL-2.1, FEX·Box64 MIT)\n• 트레이 아이콘과 그림 붙여넣기를 잇는 작은 도우미 포함 (소스는 src)\n• 우분투의 wine 패키지와 함께 설치 불가"
   },
   "icon": "nf:f17a",
   "author": { "name": "Pocketop maintainers" },

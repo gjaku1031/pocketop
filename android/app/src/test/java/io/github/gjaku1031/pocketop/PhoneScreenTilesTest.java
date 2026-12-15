@@ -118,7 +118,7 @@ class PhoneScreenTilesTest {
         assertEquals(io.github.gjaku1031.pocketop.ui.Theme.RED, quit.color);
         TileGrid.Tile desktopQuit = tile(ts.desktop(), "desktopquit");
         assertEquals(PhoneScreenTiles.I_POWER, desktopQuit.icon);
-        assertEquals(0, desktopQuit.color, "데스크탑 끄기는 기본 색");
+        assertEquals(0, desktopQuit.color, "데스크톱 끄기는 기본 색");
         // 우분투가 없어도 끌 수 있다 (Pocketop 프로세스·알림은 있다)
         assertFalse(tile(tiles(noGuest(PhoneHeadline.Guest.MISSING)).home(), "pocketopquit").dim);
     }
@@ -160,19 +160,19 @@ class PhoneScreenTilesTest {
     @Test void 조건이_없으면_까닭을_보이고_눌리지_않는다() {
         List<ExtensionTile> two = List.of(extension("note", ExtensionPress.How.GUEST, null, false), extension("bar", ExtensionPress.How.GUEST, null, true));
         List<TileGrid.Tile> none = tiles(noGuest(PhoneHeadline.Guest.MISSING).extensions(two, java.util.Set.of(), List.of())).home();
-        assertEquals("우분투가 필요해요", tile(none, "a.b/note").sub);
+        assertEquals("우분투 필요", tile(none, "a.b/note").sub);
         assertTrue(tile(none, "a.b/note").dim);
         assertEquals(PhoneScreenTiles.Action.NONE, press(none, "a.b/note"));
         List<TileGrid.Tile> base = tiles(noGuest(PhoneHeadline.Guest.OK).extensions(two, java.util.Set.of(), List.of())).home();
         assertFalse(tile(base, "a.b/note").dim);
-        assertEquals("데스크탑이 필요해요", tile(base, "a.b/bar").sub);
+        assertEquals("데스크톱 필요", tile(base, "a.b/bar").sub);
         assertEquals(PhoneScreenTiles.Action.NONE, press(base, "a.b/bar"));
     }
 
     @Test void 뜨자마자_실패한_타일은_잠깐_알리고_다시_눌린다() {
         List<ExtensionTile> one = List.of(extension("note", ExtensionPress.How.GUEST, null, false));
         TileGrid.Tile t = tile(tiles(new PhoneScreenState.Builder().extensions(one, java.util.Set.of("a.b/note"), List.of())).home(), "a.b/note");
-        assertEquals("실행하지 못했어요", t.sub);
+        assertEquals("실행할 수 없음", t.sub);
         assertTrue(t.alert);
         assertFalse(t.dim);
     }
@@ -198,7 +198,7 @@ class PhoneScreenTilesTest {
         List<TileGrid.Tile> hs = tiles(noGuest(PhoneHeadline.Guest.REFRESH)).home();
         assertEquals(null, hs.get(0).sub);
         assertFalse(hs.get(0).dim);
-        assertEquals("데스크탑 없음 — 누르면 설치로", hs.get(1).sub);
+        assertEquals("데스크톱 없음 — 눌러서 설치", hs.get(1).sub);
         assertTrue(hs.get(1).dim);
         assertEquals(PhoneScreenTiles.Action.Kind.UBUNTU_SETTINGS, press(hs, "ubuntu").kind());
         List<TileGrid.Tile> ok = tiles(new PhoneScreenState.Builder()).home();
@@ -367,7 +367,7 @@ class PhoneScreenTilesTest {
             pocketop.go(p);
             assertEquals(PhoneScreenTiles.Page.HOME, pocketop.back(), p.name());
         }
-        assertEquals("우분투 데스크탑", PhoneScreenTiles.title(PhoneScreenTiles.Page.DESKTOP));
+        assertEquals("우분투 데스크톱", PhoneScreenTiles.title(PhoneScreenTiles.Page.DESKTOP));
         assertEquals("Pocketop", PhoneScreenTiles.title(PhoneScreenTiles.Page.HOME));
     }
 

@@ -327,7 +327,7 @@ class MoonlightStreamTest {
         String answer = stream.disconnect();
 
         assertEquals(List.of("disconnect"), engine.connectionLog());
-        assertTrue(answer.contains("PC 세션은 남아"), answer);
+        assertTrue(answer.contains("PC 세션은 유지"), answer);
 
         stream.leave();
         stream.enter();
@@ -343,8 +343,8 @@ class MoonlightStreamTest {
         assertEquals(List.of("disconnect", "quit 집PC"), engine.connectionLog());
         assertEquals(State.IDLE, stream.state());
 
-        engine.quitResult.done("집PC 의 PC 세션을 끝냈어요", true);
-        assertEquals("집PC 의 PC 세션을 끝냈어요", stream.message());
+        engine.quitResult.done("집PC의 PC 세션 종료됨", true);
+        assertEquals("집PC의 PC 세션 종료됨", stream.message());
     }
 
     @Test
@@ -358,15 +358,15 @@ class MoonlightStreamTest {
 
         assertEquals(List.of("disconnect", "quit 집PC"), engine.connectionLog());
         assertTrue(done.isEmpty(), "PC 의 답을 기다린다");
-        engine.quitResult.done("집PC 의 PC 세션을 끝냈어요", true);
-        assertEquals(List.of("집PC 의 PC 세션을 끝냈어요"), done);
+        engine.quitResult.done("집PC의 PC 세션 종료됨", true);
+        assertEquals(List.of("집PC의 PC 세션 종료됨"), done);
     }
 
     @Test
     void Pocketop_종료에_스트림_PC_가_없으면_바로_넘긴다() {
         List<String> done = new java.util.ArrayList<>();
         stream.quitForExit(done::add);
-        assertEquals(List.of("스트림 PC 가 없어요"), done);
+        assertEquals(List.of("스트림 PC 없음"), done);
         assertTrue(engine.connectionLog().isEmpty());
     }
 
@@ -399,9 +399,9 @@ class MoonlightStreamTest {
         stream.enter();
         stream.pair("192.0.2.10", "4821");
 
-        engine.pairResult.failed("PIN 이 달라요");
+        engine.pairResult.failed("PIN이 다릅니다");
 
-        assertEquals("IDLE — 페어링 실패: PIN 이 달라요", stream.status(), "가린 글이 남아 새 글을 덮지 않는다");
+        assertEquals("IDLE — 페어링 실패: PIN이 다릅니다", stream.status(), "가린 글이 남아 새 글을 덮지 않는다");
     }
 
     @Test
@@ -409,10 +409,10 @@ class MoonlightStreamTest {
         stream.enter();
 
         stream.pair("192.0.2.10", "4821");
-        engine.pairResult.failed("PIN 이 달라요");
+        engine.pairResult.failed("PIN이 다릅니다");
 
         assertEquals(State.IDLE, stream.state());
-        assertEquals("페어링 실패: PIN 이 달라요", stream.message());
+        assertEquals("페어링 실패: PIN이 다릅니다", stream.message());
         assertNull(engine.pc);
     }
 
@@ -462,7 +462,7 @@ class MoonlightStreamTest {
         stream.enter();
         stream.pair("192.0.2.10", "4821");
 
-        engine.pairResult.failed("시간 초과 (5분 안에 PC 에서 PIN 을 넣지 않았어요)");
+        engine.pairResult.failed("시간 초과 (5분 안에 PC에서 PIN 입력 안 됨)");
 
         assertEquals(State.IDLE, stream.state());
         assertTrue(stream.message().contains("시간 초과"), stream.message());
@@ -486,7 +486,7 @@ class MoonlightStreamTest {
         engine.events.ended("실패");
         engine.log.clear();
 
-        assertTrue(stream.debug("connect 192.0.2.9").contains("페어링한 PC 가 아니에요"));
+        assertTrue(stream.debug("connect 192.0.2.9").contains("페어링한 PC가 아닙니다"));
         assertEquals(List.of(), engine.log);
 
         stream.debug("connect 192.0.2.10");
@@ -497,7 +497,7 @@ class MoonlightStreamTest {
     void 디버그_명령_address_는_끊겨_있을_때_고른_PC_의_처음_주소를_바꾼다() {
         streaming();
 
-        assertTrue(stream.debug("address " + NEAR).startsWith("끊은 뒤에"), "붙어 있는 동안은 바꾸지 않는다");
+        assertTrue(stream.debug("address " + NEAR).startsWith("연결을 끊은 뒤에"), "붙어 있는 동안은 바꾸지 않는다");
         assertEquals("192.0.2.10", engine.pc.address);
 
         stream.debug("disconnect");
@@ -506,7 +506,7 @@ class MoonlightStreamTest {
         assertEquals(NEAR, engine.pc.address);
         assertEquals(47999, engine.pc.httpPort);
         assertEquals("집PC", engine.pc.name, "같은 PC 다: 이름·UUID·인증서는 그대로");
-        assertTrue(stream.debug("address 192.0.2.4:x").startsWith("주소를 읽지 못했어요"));
+        assertTrue(stream.debug("address 192.0.2.4:x").startsWith("주소를 읽을 수 없습니다"));
         assertTrue(stream.debug("address add").startsWith("쓰는 법"));
     }
 
@@ -520,11 +520,11 @@ class MoonlightStreamTest {
         assertEquals("203.0.113.84", engine.pc.address, "처음 주소는 그대로: 밖에서는 이 주소로 붙는다");
         assertEquals(List.of(NEAR), engine.pc.alt);
         assertTrue(stream.debug("address add " + NEAR).startsWith("이미 있는 주소"));
-        assertTrue(stream.debug("address add 가나다").startsWith("주소를 읽지 못했어요"));
+        assertTrue(stream.debug("address add 가나다").startsWith("주소를 읽을 수 없습니다"));
         assertTrue(stream.debug("address").endsWith(NEAR + " (가까운 주소) → 203.0.113.84"));
         assertEquals(List.of(), engine.log, "주소를 더하는 것만으로 붙거나 끊지 않는다");
 
-        assertTrue(stream.debug("address rm 192.0.2.1").startsWith("더한 주소가 아니에요"));
+        assertTrue(stream.debug("address rm 192.0.2.1").startsWith("추가한 주소가 아닙니다"));
         assertTrue(stream.debug("address rm " + NEAR).endsWith("두드린다): 203.0.113.84"));
         assertEquals(List.of(), engine.pc.alt);
     }
@@ -754,12 +754,12 @@ class MoonlightStreamTest {
 
         assertEquals(List.of("disconnect", "quit 집PC"), engine.connectionLog());
         assertEquals(State.IDLE, stream.state());
-        assertEquals("스트림 PC 의 화면이 60fps 로 남아 있어 PC 세션을 끝내고 119.995fps 로 다시 띄워요", stream.message());
+        assertEquals("스트림 PC의 화면이 60fps라 PC 세션을 종료하고 119.995fps로 다시 실행", stream.message());
         stream.surfaceGone(monitor);
         stream.surfaceReady(monitor, null, 2560, 1440);
         assertFalse(engine.log.contains("connect 집PC"), "끝내는 동안에는 Surface 가 다시 와도 이어 붙지 않는다 (예전 세션이다)");
 
-        engine.quitResult.done("집PC 의 PC 세션을 끝냈어요", true);
+        engine.quitResult.done("집PC의 PC 세션 종료됨", true);
 
         assertTrue(engine.log.contains("connect 집PC"), engine.log.toString());
         assertEquals(State.CONNECTING, stream.state());
@@ -810,8 +810,8 @@ class MoonlightStreamTest {
         engine.refresh.measured(BEAT_144, 144);
 
         assertEquals(List.of("disconnect", "quit 집PC"), engine.connectionLog());
-        assertEquals("모니터 주사율이 바뀌어 PC 세션을 끝내고 143.971fps 로 다시 띄워요", stream.message());
-        engine.quitResult.done("집PC 의 PC 세션을 끝냈어요", true);
+        assertEquals("모니터 주사율이 바뀌어 PC 세션을 종료하고 143.971fps로 다시 실행", stream.message());
+        engine.quitResult.done("집PC의 PC 세션 종료됨", true);
         assertEquals(143971, engine.settings.refreshMilliHz, "새 모니터 주사율(143.974 − 3mHz)로 요청");
         engine.events.noPcSession();
         engine.events.started();
@@ -871,10 +871,10 @@ class MoonlightStreamTest {
         resumeAt120();
 
         assertEquals(List.of("connect 집PC", "disconnect", "quit 집PC"), engine.connectionLog());
-        assertEquals("스트림 PC 의 화면이 143.971Hz 로 남아 있어 PC 세션을 끝내고 119.995fps 로 다시 띄워요", stream.message());
+        assertEquals("스트림 PC의 화면이 143.971Hz라 PC 세션을 종료하고 119.995fps로 다시 실행", stream.message());
         assertTrue(engine.notes.stream().anyMatch(l -> l.startsWith("이어 붙은 PC 세션을 Pocketop 이 143.971fps 로 띄웠다: 이번 요청 119.995fps 와 달라")
                 && l.contains("다른 기기나 PC 쪽에서 다시 띄웠으면 모른다")), engine.notes.toString());
-        engine.quitResult.done("집PC 의 PC 세션을 끝냈어요", true);
+        engine.quitResult.done("집PC의 PC 세션 종료됨", true);
         assertNull(engine.values.get(RelaunchDecision.launchFpsKey("uuid-집PC")), "끝낸 PC 세션의 기억은 지운다");
         engine.events.noPcSession();
         engine.events.started();
@@ -897,7 +897,7 @@ class MoonlightStreamTest {
         assertEquals(List.of("surface none", "surface 모니터A 다시 꽂음", "disconnect", "quit 집PC"), engine.connectionLog());
 
         // 띄울 때(144)와 다른 갈래로 이어 붙음 (F-41)
-        engine.quitResult.done("집PC 의 PC 세션을 끝냈어요", true);
+        engine.quitResult.done("집PC의 PC 세션 종료됨", true);
         engine.events.noPcSession();
         engine.events.started();
         stream.leave();   // 사용자가 떠남: 여기서는 가져온다
@@ -941,7 +941,7 @@ class MoonlightStreamTest {
         engine.events.rateMismatch(119995, 60000);
         stream.leave();
 
-        engine.quitResult.done("집PC 의 PC 세션을 끝냈어요", true);
+        engine.quitResult.done("집PC의 PC 세션 종료됨", true);
 
         assertFalse(engine.log.contains("connect 집PC"));
         assertEquals(State.IDLE, stream.state());
@@ -1205,16 +1205,16 @@ class MoonlightStreamTest {
         engine.pairResult.paired(FakeStreamEngine.pc("집PC", "192.0.2.10"));
         assertTrue(stream.pairedOk());
         stream.pair("192.0.2.10", "4822");
-        engine.pairResult.failed("PIN 이 달라요");
+        engine.pairResult.failed("PIN이 다릅니다");
         assertFalse(stream.pairedOk(), "앞의 성공이 남지 않는다");
     }
 
     @Test
     void 켜진_채_언어를_바꾸면_떠_있던_상태_글도_바뀐다() {
         stream.pair("192.0.2.10", "4821");
-        assertEquals("PC 의 Apollo·Sunshine 웹 화면(https://192.0.2.10:47990 의 PIN)에 PIN 4821 을 넣으세요", stream.message());
+        assertEquals("PC의 Apollo·Sunshine 웹 화면(https://192.0.2.10:47990의 PIN)에 PIN 4821 입력", stream.message());
         TestTexts.use("en");
-        assertEquals("Enter PIN 4821 in Apollo’s or Sunshine’s web page on the PC (PIN at https://192.0.2.10:47990)", stream.message());
+        assertEquals("Enter PIN 4821 in Apollo or Sunshine on the PC (PIN at https://192.0.2.10:47990)", stream.message());
         stream.pair("192.0.2.10", "12a4");
         for (StreamFailure.Reason r : StreamFailure.Reason.values()) assertFalse(r.text().matches("(?s).*[가-힣].*"), r.text());
         assertFalse(StreamFailure.http(503).matches("(?s).*[가-힣].*"));

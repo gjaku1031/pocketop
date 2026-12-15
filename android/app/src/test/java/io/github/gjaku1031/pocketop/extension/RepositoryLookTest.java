@@ -59,15 +59,15 @@ class RepositoryLookTest {
         bundle("bad name/", "alice.bad");
         RepositoryLook r = look();
         assertEquals(List.of("alice.good"), r.entries().stream().map(e -> e.id).toList());
-        assertEquals(List.of(UntrustedText.word("bad name") + ": 확장 규격에 맞지 않아요", "broken: 확장 규격에 맞지 않아요", "fake: id 가 alice. 으로 시작해야 해요", "link: 확장 규격에 맞지 않아요",
-                "list: 확장 규격에 맞지 않아요", "other: id 가 alice. 으로 시작해야 해요", "same: 확장 규격에 맞지 않아요"), r.notes());
+        assertEquals(List.of(UntrustedText.word("bad name") + ": 확장 규격에 맞지 않음", "broken: 확장 규격에 맞지 않음", "fake: id가 alice.(으)로 시작해야 함", "link: 확장 규격에 맞지 않음",
+                "list: 확장 규격에 맞지 않음", "other: id가 alice.(으)로 시작해야 함", "same: 확장 규격에 맞지 않음"), r.notes());
     }
 
     @Test void 너무_많으면_보지_않은_수를_말한다() throws Exception {
         for (int i = 10; i < 33; i++) bundle("e" + i + "/", "alice.e" + i);
         RepositoryLook r = look();
         assertEquals(20, r.entries().size());
-        assertEquals(List.of("한 저장소에서 확장은 20개까지만 봐요. 3개는 보지 않았어요"), r.notes());
+        assertEquals(List.of("한 저장소에서 확장은 20개까지만 확인. 3개 건너뜀"), r.notes());
     }
 
     @Test void 그만두면_멈춘다() {

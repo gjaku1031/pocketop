@@ -57,12 +57,12 @@ class EngineTextTest {
                         .put("kept", new JSONArray(List.of(new JSONObject().put("path", "~/.x").put("original", "~/y")))))))
                 .put("result", new JSONObject().put("undeclaredFiles", many).put("undeclaredPackages", new JSONArray(List.of("vim")))
                         .put("notes", new JSONArray(List.of(new JSONObject().put("code", "undeclared-package").put("name", "vim")))));
-        assertEquals(List.of("끊긴 제거를 마저 끝냈어요: a.b 1.0.0", "남긴 파일: ~/.x (설치 전의 것: ~/y)", "선언하지 않은 패키지: vim",
+        assertEquals(List.of("끊긴 제거를 마저 끝냄: a.b 1.0.0", "남긴 파일: ~/.x (설치 전의 것: ~/y)", "선언하지 않은 패키지: vim",
                 "선언하지 않은 곳에 쓴 파일: /usr/share/f1, /usr/share/f2, /usr/share/f3, /usr/share/f4, /usr/share/f5 외 2개"), EngineText.lines(answer));
     }
 
     @Test void 확장이_고른_이름은_위장하지_못한다() throws JSONException {
-        assertEquals("확장이 새로 만들 파일이 이미 있어요: \"/etc/a\\u{202e}b\"",
+        assertEquals("확장이 만들 파일이 이미 있음: \"/etc/a\\u{202e}b\"",
                 EngineText.reason(new JSONObject().put("code", "own-exists").put("path", "/etc/a\u202eb")));
     }
 
@@ -72,13 +72,13 @@ class EngineTextTest {
         for (String now : List.of("rolled-back", "kept", "installed", "updated", "removed", "unknown"))
             out.addAll(EngineText.lines(new JSONObject().put("recovered", new JSONArray(List.of(new JSONObject().put("id", "a.b").put("version", "1.0.0").put("now", now))))));
         assertEquals(6, out.size(), out.toString());
-        assertTrue(out.contains("업데이트가 끊겨 전에 쓰던 판으로 되돌렸어요: a.b 1.0.0"), out.toString());
+        assertTrue(out.contains("업데이트가 끊겨 이전 버전으로 되돌림: a.b 1.0.0"), out.toString());
     }
 
     @Test void 옮겨_둔_파일이_있을_때만_언제까지_두는지_알린다() throws JSONException {
         JSONObject result = new JSONObject().put("replacedDays", 30).put("restored", new JSONArray(List.of(new JSONObject().put("path", "~/a"))));
         assertEquals(List.of(), EngineText.lines(new JSONObject().put("result", result)));
         result.put("restored", new JSONArray(List.of(new JSONObject().put("path", "~/a").put("replaced", "~/b"))));
-        assertEquals(List.of("~/a 의 바뀐 내용은 ~/b 에 옮겨 두었어요", "옮겨 둔 파일은 30일 뒤에 지워요"), EngineText.lines(new JSONObject().put("result", result)));
+        assertEquals(List.of("~/a의 바뀐 내용을 ~/b(으)로 옮겨 둠", "옮겨 둔 파일은 30일 뒤 삭제"), EngineText.lines(new JSONObject().put("result", result)));
     }
 }

@@ -191,7 +191,7 @@ class MonitorAppsTest {
 
         assertEquals(MonitorApps.Front.NOTICE, apps.front());
         assertEquals(MonitorNotice.Kind.STARTING, apps.notice().kind);
-        assertEquals("데스크탑 띄우는 중", apps.notice().title);
+        assertEquals("데스크톱 시작 중", apps.notice().title);
         assertTrue(apps.guiSurface(), "안내가 덮어도 Surface 는 넘긴다: 그래야 컴포지터가 데스크탑을 띄운다");
 
         compositor.up = true;
@@ -285,22 +285,22 @@ class MonitorAppsTest {
     void 깨짐_세_갈래가_각자의_안내_글로_간다() {
         // (a) 우분투 없음·1단계 끊김 → adb
         compositor.installed = false;
-        assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투가 없어요", Texts.get(MonitorNotice.UBUNTU_HINT));
+        assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투 없음", Texts.get(MonitorNotice.UBUNTU_HINT));
         compositor.installed = true;
         compositor.interrupted = true;
-        assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투 설치가 끊겼어요", Texts.get(MonitorNotice.UBUNTU_HINT));
+        assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투 설치 중단됨", Texts.get(MonitorNotice.UBUNTU_HINT));
         // (b) 데스크탑 안 깔림 → Claude 에게 설치
         compositor.interrupted = false;
         compositor.desktopInstalled = false;
-        assertNotice(MonitorNotice.Kind.NO_DESKTOP, "데스크탑이 깔리지 않았어요", Texts.get(MonitorNotice.DESKTOP_HINT));
+        assertNotice(MonitorNotice.Kind.NO_DESKTOP, "데스크톱 미설치", Texts.get(MonitorNotice.DESKTOP_HINT));
         // (c) 깔렸는데 안 뜸: 잇달아 죽음 / 90초 넘김
         compositor.desktopInstalled = true;
         compositor.up = false;
         compositor.gaveUp = true;
-        assertNotice(MonitorNotice.Kind.FAILED, "데스크탑이 잇달아 꺼져서 멈췄어요", Texts.get(MonitorNotice.FAILED_CRASH_HINT));
+        assertNotice(MonitorNotice.Kind.FAILED, "데스크톱이 반복 종료되어 중지됨", Texts.get(MonitorNotice.FAILED_CRASH_HINT));
         compositor.gaveUp = false;
         compositor.startingMs = MonitorNotice.STARTING_LIMIT_MS + 1;
-        assertNotice(MonitorNotice.Kind.FAILED, "데스크탑이 뜨지 않아요", Texts.get(MonitorNotice.FAILED_SLOW_HINT));
+        assertNotice(MonitorNotice.Kind.FAILED, "데스크톱이 시작되지 않음", Texts.get(MonitorNotice.FAILED_SLOW_HINT));
     }
 
     private void assertNotice(MonitorNotice.Kind kind, String title, String message) {
@@ -345,7 +345,7 @@ class MonitorAppsTest {
     @Test
     void 데스크탑을_끈_채_언어를_바꾸면_안내도_그_언어이고_고르면_다시_띄운다() {
         apps.quitDesktop();
-        assertEquals("데스크탑 꺼짐", apps.notice().title);
+        assertEquals("데스크톱 꺼짐", apps.notice().title);
         TestTexts.use("en");
         assertEquals("Desktop closed", apps.notice().title);
 

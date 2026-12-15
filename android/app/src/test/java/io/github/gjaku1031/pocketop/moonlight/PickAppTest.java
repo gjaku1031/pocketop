@@ -33,7 +33,7 @@ class PickAppTest {
         AndroidStreamEngine.Refused e = assertThrows(AndroidStreamEngine.Refused.class,
                 () -> AndroidStreamEngine.pickApp(apollo, "Virtual Display"));
 
-        assertTrue(e.getMessage().contains("'Virtual Display' 앱이 없어요"), e.getMessage());
+        assertTrue(e.getMessage().contains("‘Virtual Display’ 앱 없음"), e.getMessage());
         assertTrue(e.getMessage().contains("Desktop, Steam Big Picture"), e.getMessage());
     }
 
@@ -49,7 +49,7 @@ class PickAppTest {
         AndroidStreamEngine.Refused e = assertThrows(AndroidStreamEngine.Refused.class,
                 () -> AndroidStreamEngine.pickApp(broken, "Desktop"));
 
-        assertTrue(e.getMessage().contains("ID 가 없어"), e.getMessage());
+        assertTrue(e.getMessage().contains("ID가 없어"), e.getMessage());
     }
 
     @Test

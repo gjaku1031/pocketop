@@ -105,7 +105,7 @@ class UpdateOfferTest {
     void 데스크탑이_떠_있으면_닫힌다고_알리고_나중에는_종료_때다() {
         port.open = true;
         check();
-        assertTrue(port.asked.get(0).body().contains("모니터에서 연 프로그램이 닫혀요"));
+        assertTrue(port.asked.get(0).body().contains("모니터에서 연 프로그램이 닫힙니다"));
         assertEquals("나중에(종료 때)", port.asked.get(0).no());
 
         answer(Outcome.DENIED);

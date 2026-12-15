@@ -11,8 +11,8 @@
     "ko": "메뉴 막대·독·칩·검색창·앱 단축키·폰 위젯"
   },
   "description": {
-    "en": "A desktop to start from, the same on any Ubuntu: a menu bar on top and a dock on the left, chips on the bar, a search box and app keys on the monitor, and clock, battery and phone usage on the phone screen. Each part can be turned off.\n\n• Menu bar and dock: the KDE panel becomes a menu bar (start menu, app menus, notifications, chips) and a dock that hides by itself. Icons pinned to your panel move to the dock. ⌘⌥D turns hiding on and off. Pressing ⌘ alone no longer opens the start menu, the screen corners do nothing, and shaking the mouse no longer enlarges the pointer. Turn \"Menu bar and dock\" off to go back to a single KDE panel at the bottom.\n• Chips: the \"Pocketop status\" widget shows the clock, phone usage, camera and microphone and the chips of other extensions. Turn chips on and off in Settings › Appearance › Widgets.\n• Search box: ⌘Space opens a search box on the monitor, over Ubuntu and game streaming alike. It finds apps, windows, actions and sums. Pick the key and what it finds, or turn it off, in its settings.\n• App keys: give apps their own keys, such as Alt+2 for the web browser. There are none until you add them. \"terminal\" opens the terminal you chose in KDE's System Settings. A key that something else already uses stays with it, and a notice tells you which.\n• Phone widgets: clock, battery and phone usage in the right column, turned on together. Change them in Settings › Appearance › Widgets.\n\nThe layout is changed once; anything you change afterwards stays. A dark theme is included; apply it in Settings › Appearance › Theme. Removing the starter puts the panels and the widgets back the way they were. If you had the Mac-style starter, top bar chips, launcher, widget pack or starter pack, updating moves you to this one with your settings and keys.",
-    "ko": "어느 우분투에서나 같은 바탕 데스크탑입니다: 위에는 메뉴 막대, 왼쪽에는 독, 막대의 칩, 모니터의 검색창과 앱 단축키, 폰 화면의 시계·배터리·폰 사용량. 하나씩 끌 수 있습니다.\n\n• 메뉴 막대와 독: KDE 의 막대를 위 메뉴 막대(시작 메뉴, 앱의 메뉴, 알림, 칩)와 저절로 숨는 왼쪽 독으로 바꿉니다. 막대에 고정해 둔 아이콘은 독으로 옮깁니다. ⌘⌥D 로 독이 숨는 것을 켜고 끕니다. ⌘ 만 눌러도 시작 메뉴가 열리지 않고, 화면 모서리는 아무 일도 하지 않고, 마우스를 흔들어도 커서가 커지지 않습니다. '메뉴 막대와 독' 을 끄면 KDE 의 아래 막대 하나로 돌아갑니다.\n• 칩: 'Pocketop 상태' 위젯이 시계, 폰 사용량, 카메라·마이크와 다른 확장의 칩을 보입니다. 칩을 켜고 끄는 것은 설정 › 모양 › 위젯 배치에서 합니다.\n• 검색창: ⌘Space 를 누르면 우분투와 게임 스트리밍 위에 검색창이 뜹니다. 앱, 창, 할 일, 계산의 답을 찾습니다. 여는 키와 찾을 것, 끄기는 그 설정에서 합니다.\n• 앱 단축키: 앱마다 여는 키를 정합니다 (예: Alt+2 로 웹 브라우저). 처음에는 하나도 없습니다. 'terminal' 은 KDE 시스템 설정에서 고른 터미널을 엽니다. 다른 것이 이미 쓰는 키는 그대로 두고 어느 키인지 알려 줍니다.\n• 폰 위젯: 오른쪽 칸에 시계·배터리·폰 사용량을 한 번에 켭니다. 바꾸는 것은 설정 › 모양 › 위젯 배치에서 합니다.\n\n배치는 한 번만 바꾸고, 그 뒤에 직접 바꾼 것은 그대로 둡니다. 어두운 테마가 들어 있고 설정 › 모양 › 테마에서 입힙니다. 지우면 막대와 위젯이 깔기 전으로 돌아갑니다. 맥 스타일 스타터, 상단바 칩, 런처, 위젯 묶음, 스타터팩을 쓰고 있었다면 업데이트하면 설정과 단축키를 그대로 가지고 이것으로 옮겨 옵니다."
+    "en": "A desktop to start from: menu bar, dock, chips, search box, app keys and phone widgets.\n• Menu bar and dock: the KDE panel becomes a top menu bar and an auto-hiding dock (⌘⌥D toggles hiding)\n• Chips: the “Pocketop status” widget shows the clock, phone usage, camera, mic and other extensions’ chips\n• Search box: ⌘Space finds apps, windows, actions and sums over Ubuntu and game streaming\n• App keys: give apps their own keys (keys already in use are reported)\n• Phone widgets and a dark theme. Removing it restores your panels and widgets",
+    "ko": "메뉴 막대·독·칩·검색창·앱 단축키·폰 위젯을 갖춘 기본 데스크톱입니다.\n• 메뉴 막대와 독: KDE 막대를 위 메뉴 막대와 자동으로 숨는 왼쪽 독으로 (⌘⌥D로 숨김 켜고 끄기)\n• 칩: ‘Pocketop 상태’ 위젯에 시계·폰 사용량·카메라·마이크와 다른 확장의 칩\n• 검색창: ⌘Space로 우분투와 게임 스트리밍 위에서 앱·창·할 일·계산 검색\n• 앱 단축키: 앱마다 여는 키 지정 (다른 것이 쓰는 키는 알림)\n• 폰 위젯과 어두운 테마. 제거하면 막대와 위젯이 설치 전으로 돌아옴"
   },
   "icon": "nf:f108",
   "author": {
@@ -120,7 +120,7 @@
       },
       "sub": {
         "en": "Off: a single KDE panel at the bottom",
-        "ko": "끄면 KDE 의 아래 막대 하나로"
+        "ko": "끄면 KDE의 아래 막대 하나로"
       },
       "apply": [
         "starter",
@@ -137,7 +137,7 @@
       },
       "sub": {
         "en": "Move the pointer to the left edge to show it",
-        "ko": "마우스를 왼쪽 끝에 대면 나와요"
+        "ko": "마우스를 왼쪽 끝에 대면 표시"
       },
       "apply": [
         "starter",
@@ -157,7 +157,7 @@
       },
       "sub": {
         "en": "The chips keep their size",
-        "ko": "칩의 크기는 그대로예요"
+        "ko": "칩 크기는 그대로"
       },
       "apply": [
         "starter",
@@ -178,8 +178,8 @@
         "ko": "앱 단축키"
       },
       "sub": {
-        "en": "For example, Alt+2 for the web browser. Empty until you add one",
-        "ko": "예: Alt+2 로 웹 브라우저 열기. 처음에는 비어 있어요"
+        "en": "For example, Alt+2 for the web browser",
+        "ko": "예: Alt+2로 웹 브라우저 열기"
       },
       "apply": [
         "starter",

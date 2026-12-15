@@ -136,7 +136,7 @@ class AgainTest {
         allow();
         Extensions.Result r = get(f);
         assertTrue(r.done(), r::toString);
-        assertTrue(r.lines().stream().anyMatch(l -> l.startsWith("이어받았어요") && l.contains("old")), r::toString);
+        assertTrue(r.lines().stream().anyMatch(l -> l.startsWith("이어받음") && l.contains("old")), r::toString);
         assertTrue(installs().get(0).containsAll(List.of("--adopt", "old")), installs()::toString);
         assertFalse(installs().get(0).contains("other"));
         assertEquals(Set.of("heir", "other"), phone.read().keySet());
@@ -281,12 +281,12 @@ class AgainTest {
         CompletableFuture<Extensions.Result> f = again();
         PocketopRequest asked = TestNotices.first(notices).request();
         assertEquals(PocketopRequest.Kind.APPROVE, asked.kind());
-        assertEquals("확장 2개를 다시 설치할까요?", asked.title());
+        assertEquals("확장 2개를 다시 설치하시겠습니까?", asked.title());
         assertTrue(installs().isEmpty(), "허용하기 전에는 깔지 않는다");
         allow();
         Extensions.Result r = get(f);
         assertTrue(r.done(), r.toString());
-        assertEquals("확장 2개를 다시 설치했어요", r.title());
+        assertEquals("확장 2개 다시 설치됨", r.title());
         assertEquals(List.of(before.get("zz").digest(), before.get("aa").digest()), installs().stream().map(c -> c.get(3)).toList());
         assertFalse(installs().get(0).contains("--again"), "기록이 없으니 새로 까는 것이다");
         assertTrue(extensions.broken().isEmpty());
@@ -374,7 +374,7 @@ class AgainTest {
         io.github.gjaku1031.pocketop.guest.Trees.removeTree(phone.bundle(phone.read().get("zz").digest()));
         r = extensions.reinstall("zz");
         assertFalse(r.done());
-        assertTrue(r.title().contains("폰에 남아 있지 않아요"), r.title());
+        assertTrue(r.title().contains("폰에 없습니다"), r.title());
         assertTrue(installs().isEmpty());
         assertEquals(Set.of("aa", "zz"), extensions.broken().keySet());
     }
@@ -398,9 +398,9 @@ class AgainTest {
         openList();
         port.freshUbuntu(false);
         CompletableFuture<Extensions.Result> f = again();
-        assertEquals("확장 1개를 다시 설치할까요?", TestNotices.first(notices).request().title());
+        assertEquals("확장 1개를 다시 설치하시겠습니까?", TestNotices.first(notices).request().title());
         assertEquals(2, about(notices).size());
-        assertEquals("뺐어요: ⁨spy⁩ 은(는) 목록에서 내려간 확장이에요. 까닭: ⁨It sent⁩ ⁨keys away.⁩", about(notices).get(1));
+        assertEquals("제외: ⁨spy⁩은(는) 목록에서 내려간 확장 (⁨It sent⁩ ⁨keys away.⁩)", about(notices).get(1));
         allow();
         Extensions.Result r = get(f);
         assertEquals(1, installs().size());
@@ -443,7 +443,7 @@ class AgainTest {
         openList();
         port.freshUbuntu(false);
         CompletableFuture<Extensions.Result> f = again();
-        assertEquals("확장 2개를 다시 설치할까요?", TestNotices.first(notices).request().title());
+        assertEquals("확장 2개를 다시 설치하시겠습니까?", TestNotices.first(notices).request().title());
         list.removed("spy", "https://github.com/example/spy", "It sent keys away.");
         allow();
         Extensions.Result r = get(f);
@@ -465,7 +465,7 @@ class AgainTest {
         port.freshUbuntu(false);
         CompletableFuture<Extensions.Result> f = again();
         int asked = known ? 1 : 2;
-        assertEquals("확장 " + asked + "개를 다시 설치할까요?", TestNotices.first(notices).request().title());
+        assertEquals("확장 " + asked + "개를 다시 설치하시겠습니까?", TestNotices.first(notices).request().title());
         allow();
         assertEquals(!known, get(f).done());
         assertEquals(asked, installs().size());
@@ -483,10 +483,10 @@ class AgainTest {
         CompletableFuture<Extensions.Result> f = again();
         allow();
         Extensions.Result r = get(f);
-        assertEquals("확장 2개를 다시 설치하지 못했어요", r.title());
+        assertEquals("확장 2개를 다시 설치할 수 없음", r.title());
         assertEquals(Set.of("bad", "needs"), extensions.broken().keySet());
         assertEquals(2, installs().size());
-        assertTrue(r.lines().contains("needs: 이 확장에 필요한 확장이 없어요: bad"), r.toString());
+        assertTrue(r.lines().contains("needs: 이 확장에 필요한 확장 없음: bad"), r.toString());
     }
 
     @Test void 남겨_둔_묶음이_바뀌었으면_묻지도_깔지도_않고_고장이다() throws Exception {
@@ -554,9 +554,9 @@ class AgainTest {
         port.engine.put("check", "if [ -e '" + once + "' ]; then echo '{\"ok\": true, \"result\": {}}'; else : > '" + once
                 + "'; echo '{\"ok\": false, \"error\": {\"code\": \"own-exists\", \"path\": \"/x\", \"ext\": \"aa\"}}'; exit 2; fi");
         CompletableFuture<Extensions.Result> f = again();
-        assertEquals("확장 1개를 다시 설치할까요?", TestNotices.first(notices).request().title());
+        assertEquals("확장 1개를 다시 설치하시겠습니까?", TestNotices.first(notices).request().title());
         allow();
-        assertEquals("확장 1개를 다시 설치하지 못했어요", get(f).title());
+        assertEquals("확장 1개를 다시 설치할 수 없음", get(f).title());
         assertEquals(Set.of("aa"), extensions.broken().keySet());
         assertEquals(1, installs().size());
     }
@@ -577,7 +577,7 @@ class AgainTest {
         port.phone.ubuntu = Fit.Ubuntu.DESKTOP;
         CompletableFuture<Extensions.Result> f = again();
         allow();
-        assertEquals("확장 2개를 다시 설치했어요", get(f).title());
+        assertEquals("확장 2개 다시 설치됨", get(f).title());
     }
 
     @Test void 답이_없거나_그만두면_다음에_다시_묻는다() throws Exception {
@@ -815,7 +815,7 @@ class AgainTest {
         port.phone.ubuntu = Fit.Ubuntu.NONE;
         restart();
         assertEquals(List.of(), extensions.recover());
-        assertEquals("우분투가 필요해요", assertThrows(ShownFailure.class, () -> extensions.planRemoval("half")).getMessage());
+        assertEquals("우분투 필요", assertThrows(ShownFailure.class, () -> extensions.planRemoval("half")).getMessage());
         assertFalse(extensions.remove("half", false, false, false).done());
         assertEquals(List.of(), port.calls);
         port.phone.ubuntu = Fit.Ubuntu.BASE;
@@ -852,7 +852,7 @@ class AgainTest {
         String was = Files.readString(list());
         Extensions.Result r = extensions.remove("aa", false, false, false);
         assertFalse(r.done());
-        assertTrue(r.title().contains("Pocketop 을 업데이트해야 해요"), r.title());
+        assertTrue(r.title().contains("Pocketop 업데이트 필요"), r.title());
         assertEquals(List.of(), port.calls);
         assertEquals(was, Files.readString(list()));
         assertTrue(bundle.isDirectory());
@@ -897,7 +897,7 @@ class AgainTest {
         Files.createFile(port.phone().toPath().resolve(PhoneRecords.RESTORED));
         restart();
         CompletableFuture<Extensions.Result> f = again();
-        assertEquals("확장 1개를 다시 설치할까요?", TestNotices.first(notices).request().title());
+        assertEquals("확장 1개를 다시 설치하시겠습니까?", TestNotices.first(notices).request().title());
         allow();
         assertTrue(get(f).done());
         assertTrue(extensions.broken().isEmpty());
@@ -910,7 +910,7 @@ class AgainTest {
         restart();
         CompletableFuture<Extensions.Result> f = again();
         allow();
-        assertEquals("확장 1개를 다시 설치하지 못했어요", get(f).title(), "허용한 일이 안 됐으면 알린다");
+        assertEquals("확장 1개를 다시 설치할 수 없음", get(f).title(), "허용한 일이 안 됐으면 알린다");
         assertTrue(extensions.broken().isEmpty());
     }
 
@@ -927,9 +927,9 @@ class AgainTest {
         BackupTrip.finish(port.files());
         restart();
         CompletableFuture<Extensions.Result> f = again();
-        assertEquals("확장 2개를 다시 설치할까요?", TestNotices.first(notices).request().title());
+        assertEquals("확장 2개를 다시 설치하시겠습니까?", TestNotices.first(notices).request().title());
         allow();
-        assertEquals("확장 2개를 다시 설치했어요", get(f).title());
+        assertEquals("확장 2개 다시 설치됨", get(f).title());
         assertEquals(List.of(before.get("zz").digest(), before.get("aa").digest()), installs().stream().map(c -> c.get(3)).toList());
         assertTrue(installs().stream().allMatch(c -> c.contains("--again")), "복원한 우분투에 기록이 있다");
         assertNull(extensions.again(), "한 번만 묻는다");

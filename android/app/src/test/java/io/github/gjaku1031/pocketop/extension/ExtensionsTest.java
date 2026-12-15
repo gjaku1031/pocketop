@@ -144,9 +144,9 @@ class ExtensionsTest {
         port.calls.clear();
         repositories.put("chips", FakeExtensionPort.archive(manifest("chips", "1.0.0", "evil *")));
         f = CompletableFuture.supplyAsync(() -> extensions.install(new CatalogOffers(v, v.official().get(0), source), Set.of()));
-        assertEquals("확장을 설치하지 못했어요: 함께 설치할 chips: 받은 확장이 목록의 것과 달라서 버렸어요", get(f).title());
+        assertEquals("확장을 설치할 수 없습니다. 함께 설치할 chips: 받은 확장이 목록의 것과 달라 버림", get(f).title());
         f = CompletableFuture.supplyAsync(() -> extensions.install(new CatalogOffers(v, v.official().get(1), source), Set.of()));
-        assertEquals("확장을 설치하지 못했어요: 받은 확장이 목록의 것과 달라서 버렸어요", get(f).title());
+        assertEquals("확장을 설치할 수 없습니다. 받은 확장이 목록의 것과 달라 버림", get(f).title());
         assertEquals(List.of(), port.commands());
         nothingLeft();
     }
@@ -158,7 +158,7 @@ class ExtensionsTest {
             assertTrue(extensions.cancel());
             return archive.open();
         }));
-        assertEquals("확장을 설치하지 못했어요: 그만뒀어요", get(f).title());
+        assertEquals("확장을 설치할 수 없습니다. 취소됨", get(f).title());
         assertEquals(List.of(), port.commands());
         nothingLeft();
         f = start(whole);
@@ -169,7 +169,7 @@ class ExtensionsTest {
     @Test void 거절하면_깔지_않는다() throws Exception {
         CompletableFuture<Extensions.Result> f = start();
         notices.deny(TestNotices.first(notices).id());
-        assertEquals("확장을 설치하지 못했어요: 허용하지 않았어요", get(f).title());
+        assertEquals("확장을 설치할 수 없습니다. 허용 안 됨", get(f).title());
         assertEquals(List.of("check"), port.commands());
         nothingLeft();
     }
@@ -183,22 +183,22 @@ class ExtensionsTest {
             @Override public boolean secure() { return false; }
             @Override public void unlock(PocketopRequest r, Runnable ok) { ok.run(); }
         }));
-        assertTrue(get(f).title().contains("화면 잠금을 설정해야"), get(f).title());
+        assertTrue(get(f).title().contains("화면 잠금이 있어야"), get(f).title());
         assertEquals(List.of("check"), port.commands());
     }
 
     @Test void 안_되는_것은_묻기_전에_거절한다() throws Exception {
         port.phone.ubuntu = Fit.Ubuntu.NONE;
-        assertEquals("확장을 설치하지 못했어요: 우분투가 필요해요", get(start()).title());
+        assertEquals("확장을 설치할 수 없습니다. 우분투 필요", get(start()).title());
         port.phone.ubuntu = Fit.Ubuntu.BASE;
         port.other = "백업";
-        assertEquals("확장을 설치하지 못했어요: 백업 중이에요. 끝난 뒤에 다시 해 주세요", get(start()).title());
+        assertEquals("확장을 설치할 수 없습니다. 백업 중입니다. 끝난 뒤 다시 시도하십시오", get(start()).title());
         port.other = null;
-        assertEquals("확장을 설치하지 못했어요: 확장에 오류가 있어요",
+        assertEquals("확장을 설치할 수 없습니다. 확장 오류",
                 get(start(Offer.file(FakeExtensionPort.archive(new TarBuilder().file("x/extension.json", 0644, "{}"))))).title());
         assertEquals(List.of(), port.commands(), "엔진에 닿지 않는다");
         port.engine.put("check", "echo '{\"ok\": false, \"error\": {\"code\": \"already-installed\", \"version\": \"0.9.0\"}, \"notes\": []}'; exit 2");
-        assertEquals("확장을 설치하지 못했어요: 이미 설치돼 있어요 (0.9.0)", get(start()).title());
+        assertEquals("확장을 설치할 수 없습니다. 이미 설치됨 (0.9.0)", get(start()).title());
         assertEquals(List.of("check"), port.commands());
         nothingLeft();
     }
@@ -206,7 +206,7 @@ class ExtensionsTest {
     @Test void 한_번에_하나다() throws Exception {
         CompletableFuture<Extensions.Result> f = start();
         long id = TestNotices.first(notices).id();
-        assertTrue(get(start()).title().contains("다른 확장 일이"));
+        assertTrue(get(start()).title().contains("다른 확장 작업이"));
         assertTrue(extensions.recover().isEmpty());
         assertTrue(extensions.busy());
         notices.deny(id);
@@ -219,7 +219,7 @@ class ExtensionsTest {
         CompletableFuture<Extensions.Result> f = start();
         TestNotices.first(notices);
         assertTrue(extensions.cancel());
-        assertEquals("확장을 설치하지 못했어요: 그만뒀어요", get(f).title());
+        assertEquals("확장을 설치할 수 없습니다. 취소됨", get(f).title());
         assertEquals(List.of("check"), port.commands());
         nothingLeft();
         CompletableFuture<Extensions.Result> again = start();   // 그만둔 것이 다음 설치에 남지 않는다
@@ -233,7 +233,7 @@ class ExtensionsTest {
         CompletableFuture<Extensions.Result> f = start();
         until(started::exists);
         assertTrue(extensions.cancel());
-        assertEquals("확장을 설치하지 못했어요: 그만뒀어요", get(f).title());
+        assertEquals("확장을 설치할 수 없습니다. 취소됨", get(f).title());
         assertEquals(List.of("check"), port.commands());
         nothingLeft();
     }
@@ -248,8 +248,8 @@ class ExtensionsTest {
         until(started::exists);
         assertTrue(extensions.cancel());
         Extensions.Result r = get(f);
-        assertEquals("확장을 설치하지 못했어요: 그만뒀어요", r.title());
-        assertEquals(List.of("우분투를 설치 전으로 되돌렸어요", "남긴 파일: /home/ubuntu/left"), r.lines());
+        assertEquals("확장을 설치할 수 없습니다. 취소됨", r.title());
+        assertEquals(List.of("우분투를 설치 전으로 되돌림", "남긴 파일: /home/ubuntu/left"), r.lines());
         assertEquals(List.of("check", "install"), port.commands());
         nothingLeft();
     }
@@ -262,11 +262,11 @@ class ExtensionsTest {
         Extensions.Result r = get(f);
         assertFalse(r.done());
         assertEquals(List.of("check", "install", "recover"), port.commands());
-        assertEquals(List.of("설치가 끊겨 설치 전으로 되돌렸어요: a.b 1.0.0"), r.lines());
+        assertEquals(List.of("설치가 끊겨 설치 전으로 되돌림: a.b 1.0.0"), r.lines());
         port.engine.put("recover", "kill -9 $$");
         f = start();
         allow();
-        assertEquals(List.of("하다 만 일이 남아 있어요. 다음에 Pocketop 을 켤 때 정리해요"), get(f).lines());
+        assertEquals(List.of("하다 만 작업이 남음. 다음에 Pocketop을 켤 때 정리"), get(f).lines());
     }
 
     @Test void 켤_때_하다_만_것이_있을_때만_엔진을_부른다() throws Exception {
@@ -281,7 +281,7 @@ class ExtensionsTest {
         port.engine.put("recover", "echo '{\"ok\": true, \"result\": {\"recovered\": [{\"id\": \"a.e\", \"version\": \"1.0.0\", \"was\": \"installing\", \"now\": \"rolled-back\", \"notes\": []}]}}'");
         extensions.recoverAndTell();
         assertEquals(List.of("recover"), port.commands());
-        assertEquals("설치가 끊겨 설치 전으로 되돌렸어요: a.e 1.0.0", TestNotices.first(notices).request().body());
+        assertEquals("설치가 끊겨 설치 전으로 되돌림: a.e 1.0.0", TestNotices.first(notices).request().body());
     }
 
     @Test void 우분투_일이_도는_동안은_미루고_끝난_뒤에_되돌린다() {
@@ -299,7 +299,7 @@ class ExtensionsTest {
         for (String command : List.of("recover", "list", "plan a.b")) {
             CompletableFuture<String> answer = new CompletableFuture<>();
             extensions.debug(command, path -> null, answer::complete);
-            assertEquals("백업 중이에요. 끝난 뒤에 다시 해 주세요", answer.get(10, java.util.concurrent.TimeUnit.SECONDS), command);
+            assertEquals("백업 중입니다. 끝난 뒤 다시 시도하십시오", answer.get(10, java.util.concurrent.TimeUnit.SECONDS), command);
         }
         assertEquals(List.of(), port.commands());
         assertFalse(extensions.busy());
@@ -324,7 +324,7 @@ class ExtensionsTest {
         list.put("bb", official(manifest("bb", "1.2.0")));
         CompletableFuture<Extensions.Result> f = start(official(manifest("aa", "1.0.0", "bb ^1.0.0")));
         PocketopRequest asked = TestNotices.first(notices).request();
-        assertEquals("\u2068aa\u2069 확장을 설치할까요?", asked.title());
+        assertEquals("\u2068aa\u2069 확장을 설치하시겠습니까?", asked.title());
         assertEquals(List.of("\u2068aa\u2069 [aa · 1.0.0]", "\u2068bb\u2069 [bb · 1.2.0]"), asked.list().groups().stream().map(g -> g.title() + " " + g.lines()).toList());
         allow();
         Extensions.Result r = get(f);
@@ -340,15 +340,15 @@ class ExtensionsTest {
 
     @Test void 의존을_풀_수_없으면_묻지_않고_까닭을_알린다() throws Exception {
         list.put("bb", official(manifest("bb", "1.2.0", "aa *")));
-        assertEquals("확장을 설치하지 못했어요: 확장들이 돌아가며 서로를 필요로 해요: aa → bb → aa", get(start(official(manifest("aa", "1.0.0", "bb *")))).title());
-        assertEquals("확장을 설치하지 못했어요: aa 에 필요한 확장을 찾지 못했어요: cc (*)", get(start(official(manifest("aa", "1.0.0", "cc *")))).title());
+        assertEquals("확장을 설치할 수 없습니다. 확장들이 서로를 순환해서 필요로 함: aa → bb → aa", get(start(official(manifest("aa", "1.0.0", "bb *")))).title());
+        assertEquals("확장을 설치할 수 없습니다. aa에 필요한 확장을 찾을 수 없습니다: cc (*)", get(start(official(manifest("aa", "1.0.0", "cc *")))).title());
         Map<String, Object> desktop = manifest("bb", "1.2.0");
         Examples.set(desktop, "/needs/ubuntu", "desktop");
         port.phone.ubuntu = Fit.Ubuntu.BASE;
         list.put("bb", official(desktop));
-        assertEquals("확장을 설치하지 못했어요: 함께 설치할 bb: 데스크탑이 필요해요", get(start(official(manifest("aa", "1.0.0", "bb *")))).title());
+        assertEquals("확장을 설치할 수 없습니다. 함께 설치할 bb: 데스크톱 필요", get(start(official(manifest("aa", "1.0.0", "bb *")))).title());
         list.put("bb", Offer.file(FakeExtensionPort.archive(new TarBuilder().file("x/extension.json", 0644, "{}"))));
-        assertEquals("확장을 설치하지 못했어요: 함께 설치할 bb: 확장에 오류가 있어요", get(start(official(manifest("aa", "1.0.0", "bb *")))).title());
+        assertEquals("확장을 설치할 수 없습니다. 함께 설치할 bb: 확장 오류", get(start(official(manifest("aa", "1.0.0", "bb *")))).title());
         assertEquals(List.of(), port.commands(), "엔진에 닿지 않는다");
         nothingLeft();
     }
@@ -359,9 +359,9 @@ class ExtensionsTest {
         Examples.set(streaming, "/needs/ubuntu", "none");
         Examples.set(streaming, "/tiles", Examples.one("game-streaming").get("tiles"));
         Examples.set(streaming, "/tiles/0/icon", "nf:f11b");
-        assertEquals("확장을 설치하지 못했어요: Pocketop 에 들어 있는 확장이라 따로 설치하지 않아요", get(start(official(streaming))).title());
+        assertEquals("확장을 설치할 수 없습니다. Pocketop 내장 확장이라 따로 설치하지 않음", get(start(official(streaming))).title());
         list.put("game-streaming", official(streaming));
-        assertEquals("확장을 설치하지 못했어요: 함께 설치할 game-streaming: Pocketop 에 들어 있는 확장이라 따로 설치하지 않아요",
+        assertEquals("확장을 설치할 수 없습니다. 함께 설치할 game-streaming: Pocketop 내장 확장이라 따로 설치하지 않음",
                 get(start(official(manifest("aa", "1.0.0", "game-streaming *")))).title());
         assertEquals(List.of(), port.commands(), "엔진에 닿지 않는다");
         nothingLeft();
@@ -370,7 +370,7 @@ class ExtensionsTest {
     @Test void 엔진이_의존_때문에_안_된다면_어느_확장인지_알린다() throws Exception {
         list.put("bb", official(manifest("bb", "1.2.0")));
         port.engine.put("check", "echo '{\"ok\": false, \"error\": {\"code\": \"command-exists\", \"name\": \"x\", \"ext\": \"bb\"}, \"notes\": []}'; exit 2");
-        assertEquals("확장을 설치하지 못했어요: 함께 설치할 bb: 터미널에 같은 이름의 명령이 이미 있어요: x", get(start(official(manifest("aa", "1.0.0", "bb *")))).title());
+        assertEquals("확장을 설치할 수 없습니다. 함께 설치할 bb: 터미널에 같은 이름의 명령이 이미 있음: x", get(start(official(manifest("aa", "1.0.0", "bb *")))).title());
     }
 
     // ================= 업데이트 =================
@@ -378,7 +378,7 @@ class ExtensionsTest {
         port.installed(manifest("aa", "1.0.0"), "official");
         Extensions.Result r = get(start(official(manifest("aa", "1.1.0"))));
         assertTrue(r.done(), r.title());
-        assertEquals("확장 \u2068aa\u2069 을(를) 업데이트했어요", r.title());
+        assertEquals("\u2068aa\u2069 확장 업데이트됨", r.title());
         assertEquals(List.of("check", "hold aa", "install", "up"), port.events, "프로그램을 내리고 올린 뒤 다시 띄운다");
         nothingLeft();
     }
@@ -389,8 +389,8 @@ class ExtensionsTest {
         CompletableFuture<Extensions.Result> f = start(official(manifest("aa", "1.1.0")));
         PocketopRequest asked = TestNotices.first(notices).request();
         assertEquals(PocketopRequest.Kind.ACT, asked.kind(), "허용받을 것이 늘지 않았다: 목록도 생체 확인도 없다");
-        assertEquals("\u2068aa\u2069 확장을 업데이트할까요?", asked.title());
-        assertEquals("aa · 1.0.0 → 1.1.0\n\u2068aa\u2069 에서 연 프로그램이 닫혀요.", asked.body());
+        assertEquals("\u2068aa\u2069 확장을 업데이트하시겠습니까?", asked.title());
+        assertEquals("aa · 1.0.0 → 1.1.0\n\u2068aa\u2069에서 연 프로그램이 닫힙니다.", asked.body());
         notices.deny(TestNotices.first(notices).id());
         assertFalse(get(f).done());
         assertEquals(List.of("check"), port.events, "묻는 동안과 거절한 뒤에도 프로그램은 그대로다");
@@ -402,7 +402,7 @@ class ExtensionsTest {
         f = start(official(Examples.set(manifest("aa", "1.2.0"), "/permissions/network", true)));
         asked = TestNotices.first(notices).request();
         assertEquals(PocketopRequest.Kind.APPROVE, asked.kind());
-        assertTrue(asked.list().about().endsWith("닫혀요."), asked.list().about());
+        assertTrue(asked.list().about().endsWith("닫힙니다."), asked.list().about());
         notices.deny(TestNotices.first(notices).id());
         assertFalse(get(f).done());
         nothingLeft();
@@ -412,10 +412,10 @@ class ExtensionsTest {
         port.installed(manifest("aa", "1.0.0"), "official");
         CompletableFuture<Extensions.Result> f = start(official(Examples.set(manifest("aa", "1.1.0"), "/permissions/network", true)));
         PocketopRequest asked = TestNotices.first(notices).request();
-        assertEquals("\u2068aa\u2069 확장을 업데이트할까요?", asked.title());
+        assertEquals("\u2068aa\u2069 확장을 업데이트하시겠습니까?", asked.title());
         assertEquals("aa · 1.0.0 → 1.1.0", asked.list().about());
         notices.deny(TestNotices.first(notices).id());
-        assertEquals("확장을 업데이트하지 못했어요: 허용하지 않았어요", get(f).title());
+        assertEquals("확장을 업데이트할 수 없습니다. 허용 안 됨", get(f).title());
 
         port.installed(manifest("bb", "1.0.0"), "file");
         f = start(FakeExtensionPort.offer(manifest("bb", "1.1.0"), Origin.FILE));
@@ -439,9 +439,9 @@ class ExtensionsTest {
 
     @Test void 같은_판과_낮은_판과_다른_출처는_거절한다() throws Exception {
         port.installed(manifest("aa", "1.1.0"), "official");
-        assertEquals("확장을 업데이트하지 못했어요: 이미 설치돼 있어요 (1.1.0)", get(start(official(manifest("aa", "1.1.0")))).title());
-        assertEquals("확장을 업데이트하지 못했어요: 더 높은 판이 이미 설치돼 있어요 (1.1.0)", get(start(official(manifest("aa", "1.0.9")))).title());
-        assertTrue(get(start(FakeExtensionPort.offer(manifest("aa", "1.2.0"), Origin.FILE))).title().contains("이미 다른 곳에서 받아"));
+        assertEquals("확장을 업데이트할 수 없습니다. 이미 설치됨 (1.1.0)", get(start(official(manifest("aa", "1.1.0")))).title());
+        assertEquals("확장을 업데이트할 수 없습니다. 더 높은 버전이 이미 설치됨 (1.1.0)", get(start(official(manifest("aa", "1.0.9")))).title());
+        assertTrue(get(start(FakeExtensionPort.offer(manifest("aa", "1.2.0"), Origin.FILE))).title().contains("이미 다른 출처에서"));
         assertEquals(List.of(), port.events);
     }
 
@@ -451,15 +451,15 @@ class ExtensionsTest {
         port.broken = Set.of("aa");
         Extensions.Result r = get(start(official(manifest("aa", "1.0.0", "bb ^1.0.0"))));
         assertTrue(r.done(), r.title());
-        assertEquals("확장 \u2068aa\u2069 을(를) 다시 설치했어요", r.title());
+        assertEquals("\u2068aa\u2069 확장 다시 설치됨", r.title());
         assertEquals(List.of("check", "hold aa", "install", "up"), port.events);
         assertEquals("--again", port.calls.get(0).get(2));
         assertEquals("--again", port.calls.get(1).get(port.calls.get(1).size() - 1));
-        assertEquals("확장을 업데이트하지 못했어요: 이미 설치돼 있어요 (1.0.0)", get(start(official(manifest("bb", "1.0.0")))).title(), "멀쩡한 것은 그대로 거절한다");
-        assertEquals("확장을 다시 설치하지 못했어요: 설치된 것과 판 번호는 같은데 내용이 달라요 (1.0.0). 바꾸려면 먼저 제거해 주세요",
+        assertEquals("확장을 업데이트할 수 없습니다. 이미 설치됨 (1.0.0)", get(start(official(manifest("bb", "1.0.0")))).title(), "멀쩡한 것은 그대로 거절한다");
+        assertEquals("확장을 다시 설치할 수 없습니다. 설치된 것과 버전은 같지만 내용이 다릅니다 (1.0.0). 먼저 제거하십시오",
                 get(start(official(manifest("aa", "1.0.0")))).title(), "같은 판 번호로 내용만 바꾼 것 (규격 2장)");
         port.installed(manifest("aa", "1.1.0"), "official");
-        assertEquals("확장을 업데이트하지 못했어요: 더 높은 판이 이미 설치돼 있어요 (1.1.0)", get(start(official(manifest("aa", "1.0.0")))).title(), "고장나도 낮은 판으로는 가지 않는다");
+        assertEquals("확장을 업데이트할 수 없습니다. 더 높은 버전이 이미 설치됨 (1.1.0)", get(start(official(manifest("aa", "1.0.0")))).title(), "고장나도 낮은 판으로는 가지 않는다");
         nothingLeft();
     }
 
@@ -468,10 +468,10 @@ class ExtensionsTest {
         port.broken = Set.of("aa");
         CompletableFuture<Extensions.Result> f = start(FakeExtensionPort.offer(manifest("aa", "1.0.0"), Origin.FILE));
         PocketopRequest asked = TestNotices.first(notices).request();
-        assertEquals("\u2068aa\u2069 확장을 다시 설치할까요?", asked.title());
+        assertEquals("\u2068aa\u2069 확장을 다시 설치하시겠습니까?", asked.title());
         assertEquals("aa · 1.0.0", asked.list().about());
         notices.deny(TestNotices.first(notices).id());
-        assertEquals("확장을 다시 설치하지 못했어요: 허용하지 않았어요", get(f).title());
+        assertEquals("확장을 다시 설치할 수 없습니다. 허용 안 됨", get(f).title());
         assertEquals(List.of("check"), port.events);
     }
 
@@ -483,7 +483,7 @@ class ExtensionsTest {
         port.engine.put("recover", "echo '{\"ok\": true, \"result\": {\"recovered\": [{\"id\": \"aa\", \"version\": \"1.0.0\", \"was\": \"updating\", \"now\": \"kept\", \"notes\": []}]}}'");
         Extensions.Result r = get(start(official(manifest("aa", "1.0.0"))));
         assertFalse(r.done(), r.title());
-        assertEquals(List.of("업데이트가 끊겨 전에 쓰던 판으로 되돌렸어요: aa 1.0.0"), r.lines());
+        assertEquals(List.of("업데이트가 끊겨 이전 버전으로 되돌림: aa 1.0.0"), r.lines());
         Path rec = port.guestHome().toPath().resolve(".local/state/pocketop/engine/records/aa.json");
         port.engine.put("install", "sed -i 's/aa\\(.\\{1,2\\}\\)1.0.0\"/aa\\11.0.0+\"/' '" + rec + "'; kill -9 $$");
         assertTrue(get(start(official(manifest("aa", "1.0.0")))).done());
@@ -493,8 +493,8 @@ class ExtensionsTest {
         port.installed(manifest("aa", "1.0.0"), "official");
         port.engine.put("install", "echo '{\"ok\": false, \"error\": {\"code\": \"script-failed\", \"exit\": 3, \"ext\": \"aa\"}, \"notes\": []}'; exit 1");
         Extensions.Result r = get(start(official(manifest("aa", "1.1.0"))));
-        assertEquals("확장을 업데이트하지 못했어요: 확장의 설치 스크립트가 실패했어요 (코드 3)", r.title());
-        assertEquals(List.of("전에 쓰던 판으로 되돌렸어요"), r.lines());
+        assertEquals("확장을 업데이트할 수 없습니다. 확장의 설치 스크립트 실패 (코드 3)", r.title());
+        assertEquals(List.of("이전 버전으로 되돌림"), r.lines());
         assertEquals(List.of("check", "hold aa", "install", "up"), port.events);
     }
 
@@ -506,7 +506,7 @@ class ExtensionsTest {
         port.engine.put("recover", "echo '{\"ok\": true, \"result\": {\"recovered\": [{\"id\": \"aa\", \"version\": \"1.1.0\", \"was\": \"updating\", \"now\": \"updated\", \"prev\": \"1.0.0\", \"notes\": []}]}}'");
         Extensions.Result r = get(start(official(manifest("aa", "1.1.0"))));
         assertTrue(r.done(), r.title());
-        assertEquals(List.of("끊긴 업데이트를 마저 끝냈어요: aa 1.1.0"), r.lines());
+        assertEquals(List.of("끊긴 업데이트를 마저 끝냄: aa 1.1.0"), r.lines());
         assertEquals(List.of("check", "hold aa", "install", "recover", "up"), port.events);
     }
 
@@ -517,8 +517,8 @@ class ExtensionsTest {
         CompletableFuture<Extensions.Result> f = start(official(manifest("aa", "1.0.0")));
         allow();
         Extensions.Result r = get(f);
-        assertEquals("확장 \u2068aa\u2069 을(를) 설치했어요", r.title());
-        assertEquals(List.of("설치가 끊겨 설치 전으로 되돌렸어요: aa 1.0.0"), r.lines());
+        assertEquals("\u2068aa\u2069 확장 설치됨", r.title());
+        assertEquals(List.of("설치가 끊겨 설치 전으로 되돌림: aa 1.0.0"), r.lines());
         assertEquals(List.of("hold ", "recover", "up", "check", "hold aa", "install", "up"), port.events);
     }
 
@@ -528,12 +528,12 @@ class ExtensionsTest {
     @Test void 기대는_확장이_있으면_함께_지운다고_해야_지운다() {
         port.installed(manifest("aa", "1.0.0"), "official");
         port.engine.put("plan-uninstall", "echo '{\"ok\": true, \"result\": {\"dependents\": [\"top\"], \"orphans\": [\"low\"], \"changed\": [], \"data\": []}}'");
-        assertEquals("확장을 제거하지 못했어요: 이 확장이 있어야 하는 확장이 있어요: top", remove(false).title());
+        assertEquals("확장을 제거할 수 없습니다. 이 확장을 필요로 하는 확장이 있음: top", remove(false).title());
         assertEquals(List.of("plan-uninstall"), port.events);
         assertEquals(List.of(), port.removed, "지우지 않았으면 그림도 그대로");
         port.engine.put("uninstall", "echo '{\"ok\": true, \"result\": {\"id\": \"aa\", \"with\": [{\"id\": \"top\", \"kept\": [{\"path\": \"~/.x\"}]}, {\"id\": \"low\"}]}}'");
         Extensions.Result r = remove(true);
-        assertEquals("확장 \u2068aa\u2069 을(를) 제거했어요", r.title());
+        assertEquals("\u2068aa\u2069 확장 제거됨", r.title());
         assertEquals(List.of("함께 제거한 확장: top, low", "남긴 파일: ~/.x"), r.lines());
         assertEquals(List.of("plan-uninstall", "plan-uninstall", "hold aa top low", "uninstall", "up"), port.events);
         assertEquals(List.of("uninstall", "aa", "--changed", "restore", "--purge", "--with-dependents"), port.calls.get(2));
@@ -573,9 +573,9 @@ class ExtensionsTest {
         port.engine.put("recover", "rm '" + rec + "'; echo '{\"ok\": true, \"result\": {\"recovered\": [{\"id\": \"aa\", \"version\": \"1.0.0\", \"was\": \"removing\", \"now\": \"removed\"}]}}'");
         Extensions.Result r = remove(false);
         assertTrue(r.done(), r.title());
-        assertEquals(List.of("끊긴 제거를 마저 끝냈어요: aa 1.0.0"), r.lines());
+        assertEquals(List.of("끊긴 제거를 마저 끝냄: aa 1.0.0"), r.lines());
         port.engine.put("plan-uninstall", "echo '{\"ok\": false, \"error\": {\"code\": \"not-installed\"}, \"notes\": []}'; exit 2");
-        assertEquals("확장을 제거하지 못했어요: 설치돼 있지 않아요", remove(false).title());
+        assertEquals("확장을 제거할 수 없습니다. 설치되어 있지 않음", remove(false).title());
     }
 
     // ----- 테마 (규격 3.7) -----

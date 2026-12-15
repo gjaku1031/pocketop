@@ -34,12 +34,12 @@ class ThemeRowsTest {
         assertEquals(Arrays.asList(null, null, "쓰는 중", null), states(shown(ALL, "look/phone", null, true)));
         assertEquals(Arrays.asList("쓰는 중", "입히는 중…", null, null), states(shown(ALL, null, "look/both", true)));
         assertEquals(Arrays.asList("해제하는 중…", null, "쓰는 중", null), states(shown(ALL, "look/phone", ThemeWork.NONE, true)));
-        assertEquals("테마를 해제하고 입히기 전 모습으로 돌아가요", shown(ALL, "look/phone", null, true).rows().get(0).sub());
+        assertEquals("테마를 해제하고 이전 모습으로", shown(ALL, "look/phone", null, true).rows().get(0).sub());
     }
 
     @Test void 무엇이_바뀌는지_데스크탑이_있는지에_맞춰_알린다() {
-        assertEquals(List.of("폰 화면과 데스크탑을 바꿔요", "폰 화면을 바꿔요", "데스크탑을 바꿔요"), subs(true));
-        assertEquals(List.of("폰 화면을 바꿔요. 데스크탑을 설치하면 데스크탑도 바꿔요", "폰 화면을 바꿔요", "데스크탑을 바꿔요. 먼저 데스크탑을 설치해야 해요"), subs(false));
+        assertEquals(List.of("폰 화면과 데스크톱 변경", "폰 화면 변경", "데스크톱 변경"), subs(true));
+        assertEquals(List.of("폰 화면 변경. 데스크톱을 설치하면 데스크톱도 변경", "폰 화면 변경", "데스크톱 변경. 데스크톱 설치 필요"), subs(false));
         assertEquals("확장 Look", shown(ALL, null, null, true).rows().get(1).owner());
     }
 

@@ -88,7 +88,7 @@ class HoldRuleTest {
         assertTrue(HoldRule.toast(Where.MONITOR, Where.MOUSE_ONLY, true));
         assertTrue(HoldRule.toast(Where.MOUSE_ONLY, Where.MONITOR, true));
         assertTrue(HoldRule.toast(Where.MONITOR, Where.FOREGROUND, false), "다른 앱에 치던 글이 들어갈 수 있다");
-        assertFalse(HoldRule.toast(Where.NONE, Where.FOREGROUND, false), "모니터를 막 꽂아 아직 붙는 중");
+        assertFalse(HoldRule.toast(Where.NONE, Where.FOREGROUND, false), "모니터를 막 꽂아 아직 연결 중");
         assertFalse(HoldRule.toast(Where.PHONE, Where.FOREGROUND, false), "이미 폰으로 가던 것이다");
         assertFalse(HoldRule.toast(Where.LOCKED, Where.MONITOR, false));
         assertFalse(HoldRule.toast(Where.MONITOR, Where.LOCKED, false));

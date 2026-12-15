@@ -28,7 +28,7 @@ class BackupRunnerTest {
     @Test void 백업을_쥐고_있으면_다른_백업은_바로_거절한다() throws IOException {
         BackupRunner.Run first = backups.tryStart(BackupRunner.Kind.EXPORT);   // 비밀번호를 기다리는 중
         ShownFailure busy = assertThrows(ShownFailure.class, () -> backups.tryStart(BackupRunner.Kind.EXPORT));
-        assertTrue(busy.getMessage().startsWith("다른 백업이 아직 돌고 있어요"), busy.getMessage());
+        assertTrue(busy.getMessage().startsWith("다른 백업이 실행 중"), busy.getMessage());
         assertThrows(ShownFailure.class, () -> backups.tryStart(BackupRunner.Kind.IMPORT));
         assertThrows(ShownFailure.class, () -> backups.tryStart(BackupRunner.Kind.RESTORE_TEST));
         assertEquals(List.of(), did, "잡기만 했다: 데스크탑·머리줄은 아직 그대로");
@@ -37,7 +37,7 @@ class BackupRunnerTest {
 
     @Test void 확장을_까는_동안은_잡지_못한다() throws IOException {
         port.extensionBusy = true;
-        assertTrue(assertThrows(ShownFailure.class, () -> backups.tryStart(BackupRunner.Kind.IMPORT)).getMessage().startsWith("확장을 설치하는 중"));
+        assertTrue(assertThrows(ShownFailure.class, () -> backups.tryStart(BackupRunner.Kind.IMPORT)).getMessage().startsWith("확장 설치 중"));
         assertFalse(backups.busy());
         assertNull(work.now(), "거절한 일이 자리를 쥐고 있지 않는다");
         port.extensionBusy = false;
@@ -84,7 +84,7 @@ class BackupRunnerTest {
                 "진행 끝",
                 "programs up",
                 "release 백업 내보내는 중",
-                "안내 백업: 저장했어요: 다운로드/Pocketop/b.pocketopbak"), did);
+                "안내 백업 저장됨: 다운로드/Pocketop/b.pocketopbak"), did);
         assertEquals(List.of("준비 중…", "담는 중"), told, "부른 쪽(MCP Task)에도 진행 줄");
     }
 
@@ -105,8 +105,8 @@ class BackupRunnerTest {
                 "진행 끝",
                 "programs up",
                 "release 백업 내보내는 중",
-                "로그 export 실패: 백업을 내보내지 못했어요: 폰 저장 공간이 모자라요",
-                "경고 백업: 백업을 내보내지 못했어요: 폰 저장 공간이 모자라요"), did);
+                "로그 export 실패: 백업을 내보낼 수 없습니다: 폰 저장 공간이 모자라요",
+                "경고 백업: 백업을 내보낼 수 없습니다: 폰 저장 공간이 모자라요"), did);
         backups.tryStart(BackupRunner.Kind.EXPORT).close();   // 손잡이를 닫았으니 다시 할 수 있다
     }
 
@@ -152,7 +152,7 @@ class BackupRunnerTest {
             assertEquals("다운로드/Pocketop/b.pocketopbak", run.export("pw-12345".toCharArray(), null, t -> { }));
         }
         assertFalse(Thread.interrupted(), "끝까지 돈 뒤 interrupt 표시는 지운다");
-        assertTrue(did.contains("안내 백업: 저장했어요: 다운로드/Pocketop/b.pocketopbak"), did.toString());
+        assertTrue(did.contains("안내 백업 저장됨: 다운로드/Pocketop/b.pocketopbak"), did.toString());
     }
 
     @Test void 끝난_뒤에_온_진행_줄은_머리줄에_다시_띄우지_않는다() throws Exception {
@@ -215,7 +215,7 @@ class BackupRunnerTest {
             run.find("/깨진");
             assertThrows(ShownFailure.class, () -> run.restore("pw-12345".toCharArray(), t -> { }));
         }
-        assertTrue(did.contains("경고 백업: 백업을 가져오지 못했어요: 비밀번호가 틀렸어요"), did.toString());
+        assertTrue(did.contains("경고 백업: 백업을 가져올 수 없습니다: 비밀번호가 틀렸어요"), did.toString());
         assertTrue(did.contains("release 백업 가져오는 중"), did.toString());
     }
 
@@ -243,8 +243,8 @@ class BackupRunnerTest {
             assertEquals("폰 저장 공간이 모자라요", f.getMessage(), "풀기 실패가 원래 실패를 가리지 않는다");
         }
         assertTrue(did.contains("진행 끝"), did.toString());
-        assertTrue(did.contains("경고 백업: 백업을 내보내지 못했어요: 폰 저장 공간이 모자라요"), did.toString());
-        assertTrue(did.contains("로그 export 실패: 백업을 내보내지 못했어요: 폰 저장 공간이 모자라요"), did.toString());
+        assertTrue(did.contains("경고 백업: 백업을 내보낼 수 없습니다: 폰 저장 공간이 모자라요"), did.toString());
+        assertTrue(did.contains("로그 export 실패: 백업을 내보낼 수 없습니다: 폰 저장 공간이 모자라요"), did.toString());
         assertTrue(did.stream().anyMatch(d -> d.startsWith("로그 export 데스크탑 다시 띄우기 실패: ")), did.toString());
     }
 
@@ -254,7 +254,7 @@ class BackupRunnerTest {
             assertEquals("다운로드/Pocketop/b.pocketopbak", run.export("pw-12345".toCharArray(), null, t -> { }));
         }
         assertTrue(did.contains("진행 끝"), did.toString());
-        assertTrue(did.contains("안내 백업: 저장했어요: 다운로드/Pocketop/b.pocketopbak"), did.toString());
+        assertTrue(did.contains("안내 백업 저장됨: 다운로드/Pocketop/b.pocketopbak"), did.toString());
         assertTrue(did.stream().anyMatch(d -> d.startsWith("로그 export 데스크탑 다시 띄우기 실패: ")), did.toString());
     }
 }

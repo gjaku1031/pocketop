@@ -46,7 +46,7 @@ class GuestInstallResumeTest {
         for (boolean keepHome : new boolean[]{true, false}) {
             left(Job.BASE, keepHome, 1);
             String told = gi.resume();
-            assertTrue(told.contains("끊겼어요") && told.contains("다시 해 주세요"), told);
+            assertTrue(told.contains("끊김") && told.contains("다시 시작하십시오"), told);
             assertTrue(told.contains(gi.error()), "설정 화면에도 같은 까닭");
             assertEquals(List.of(), started);
             assertFalse(gi.running());
@@ -60,7 +60,7 @@ class GuestInstallResumeTest {
         Files.createDirectories(new File(files, "linuxfs/home/ubuntu").toPath());
         left(Job.BASE, false, 1);
         assertTrue(gi.replaces());
-        assertTrue(gi.resume().contains("끊겼어요"));
+        assertTrue(gi.resume().contains("끊김"));
         assertEquals(List.of(), started);
     }
 
@@ -69,7 +69,7 @@ class GuestInstallResumeTest {
         put("linuxfs.install-old/home/ubuntu/work.txt");
         left(Job.BASE, false, 1);
         assertEquals(GuestInstall.Recovered.RESTORED, GuestInstall.recoverSwap(files, false));   // 앱이 뜰 때 먼저 한다
-        assertTrue(gi.resume().contains("끊겼어요"));
+        assertTrue(gi.resume().contains("끊김"));
         assertEquals(List.of(), started);
     }
 
@@ -97,7 +97,7 @@ class GuestInstallResumeTest {
 
     @Test void 세_번_끊기면_그만두고_알린다() throws IOException {
         left(Job.DESKTOP, false, JobRecord.MAX_TRIES);
-        assertTrue(gi.resume().contains("여러 번 끊겨서"));
+        assertTrue(gi.resume().contains("여러 번 끊겨"));
         assertEquals(List.of(), started);
         assertNull(JobRecord.read(files));
     }
@@ -138,7 +138,7 @@ class GuestInstallResumeTest {
         assertTrue(gi.start(Job.BASE, false));
         started.remove(0).run();
         assertFalse(gi.finishedOk());
-        assertTrue(gi.error().contains("700 MB 가 필요한데 100 MB"), gi.error());
+        assertTrue(gi.error().contains("700 MB 필요, 100 MB"), gi.error());
         assertFalse(new File(files, "guest-dl").exists());
         assertFalse(gi.replaces(), "우분투 폴더를 만들지 않았다");
         assertNull(work.now());

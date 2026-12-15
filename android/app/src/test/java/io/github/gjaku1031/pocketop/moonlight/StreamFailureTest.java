@@ -54,7 +54,7 @@ class StreamFailureTest {
         assertEquals(StreamFailure.Reason.UNPAIRED, StreamFailure.reason(new HostHttpResponseException(401, "The client is not authorized")));
         assertTrue(StreamFailure.text(new HostHttpResponseException(403, "Permission denied")).contains("Clients"));
         String s = StreamFailure.text(new HostHttpResponseException(503, "Service Unavailable"));
-        assertEquals("PC 가 요청을 거절했어요 (코드 503)", s);
+        assertEquals("PC가 요청을 거절함 (코드 503)", s);
         assertClean(s);
     }
 

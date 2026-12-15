@@ -39,9 +39,9 @@ class JobsAndFilesTest {
         List<String> did = new ArrayList<>();
         Reply r = j.schedule("설정 가져오기", job -> { did.add("일"); return "바꿨어요"; });
         assertFalse(r.error);
-        assertTrue(r.text.contains("예약했어요"));
+        assertTrue(r.text.contains("예약됨"));
         assertTrue(did.isEmpty(), "답이 먼저 나간다");
-        assertEquals("설정 가져오기 — 예약됨: 곧 시작해요", McpStatus.lastJob());
+        assertEquals("설정 가져오기 — 예약됨: 곧 시작", McpStatus.lastJob());
         later.get(0).run();
         assertEquals("설정 가져오기 — 끝: 바꿨어요", McpStatus.lastJob());
     }
@@ -72,20 +72,20 @@ class JobsAndFilesTest {
     }
 
     @Test void 끝을_미리_적고_Pocketop_이_다시_떠도_읽힌다() {
-        jobs().schedule("설정 가져오기", job -> { job.done("바꿨어요. Pocketop 을 다시 띄웠어요"); return null; });
+        jobs().schedule("설정 가져오기", job -> { job.done("바꿨어요. Pocketop 다시 시작됨"); return null; });
         later.get(0).run();
         McpStatus.setLastJob(null);
         jobs().load(100);
-        assertEquals("설정 가져오기 — 끝: 바꿨어요. Pocketop 을 다시 띄웠어요", McpStatus.lastJob());
+        assertEquals("설정 가져오기 — 끝: 바꿨어요. Pocketop 다시 시작됨", McpStatus.lastJob());
     }
 
     @Test void 다시_뜬_Pocketop_에_알릴_끝은_한_번만_돌려준다() {
-        jobs().schedule("백업 가져오기", job -> { job.done("b.pocketopbak 에서 가져왔어요. Pocketop 을 다시 띄웠어요", "백업을 가져왔어요"); return null; });
+        jobs().schedule("백업 가져오기", job -> { job.done("b.pocketopbak에서 가져옴. Pocketop 다시 시작됨", "백업 가져옴"); return null; });
         later.get(0).run();
-        assertEquals("백업을 가져왔어요", jobs().load(100));
-        assertEquals("백업 가져오기 — 끝: b.pocketopbak 에서 가져왔어요. Pocketop 을 다시 띄웠어요", McpStatus.lastJob());
+        assertEquals("백업 가져옴", jobs().load(100));
+        assertEquals("백업 가져오기 — 끝: b.pocketopbak에서 가져옴. Pocketop 다시 시작됨", McpStatus.lastJob());
         assertNull(jobs().load(100), "그다음에 뜬 Pocketop 은 또 알리지 않는다");
-        assertEquals("백업 가져오기 — 끝: b.pocketopbak 에서 가져왔어요. Pocketop 을 다시 띄웠어요", McpStatus.lastJob());
+        assertEquals("백업 가져오기 — 끝: b.pocketopbak에서 가져옴. Pocketop 다시 시작됨", McpStatus.lastJob());
     }
 
     @Test void 알릴_끝이_없는_일은_다시_떠도_알리지_않는다() {
@@ -98,14 +98,14 @@ class JobsAndFilesTest {
         jobs().schedule("업데이트 설치", job -> { job.expectVersion(482300, "설치 확인을 기다려요"); return null; });
         later.get(0).run();
         jobs().load(482300);
-        assertEquals("업데이트 설치 — 끝: 설치했어요 (판 482300)", McpStatus.lastJob());
+        assertEquals("업데이트 설치 — 끝: 설치됨 (버전 482300)", McpStatus.lastJob());
     }
 
     @Test void 판이_그대로면_설치되지_않은_것() {
         jobs().schedule("업데이트 설치", job -> { job.expectVersion(482300, "설치 확인을 기다려요"); return null; });
         later.get(0).run();
         jobs().load(482234);
-        assertTrue(McpStatus.lastJob().startsWith("업데이트 설치 — 실패: 설치되지 않았어요"), McpStatus.lastJob());
+        assertTrue(McpStatus.lastJob().startsWith("업데이트 설치 — 실패: 설치 안 됨"), McpStatus.lastJob());
     }
 
     /** 부른 화면은 '예약했어요' 만 받았다 (#128) */
@@ -124,7 +124,7 @@ class JobsAndFilesTest {
         jobs().schedule("우분투 교체", job -> { job.note("받는 중 40%"); throw new Error("프로세스가 죽음"); });
         assertThrows(Error.class, () -> later.get(0).run());
         jobs().load(1);
-        assertTrue(McpStatus.lastJob().contains("끝나기 전에 Pocketop 이 다시 떴어요") && McpStatus.lastJob().contains("받는 중 40%"), McpStatus.lastJob());
+        assertTrue(McpStatus.lastJob().contains("끝나기 전에 Pocketop이 다시 시작됨") && McpStatus.lastJob().contains("받는 중 40%"), McpStatus.lastJob());
     }
 
     // ---- 게스트 경로 ----
@@ -147,7 +147,7 @@ class JobsAndFilesTest {
     final List<String> did = new ArrayList<>();
     final FileCommands.Port filePort = new FileCommands.Port() {
         @Override public byte[] read(String p, int max) throws IOException {
-            if (!files.containsKey(p)) throw new io.github.gjaku1031.pocketop.failure.ShownFailure("파일이 없어요: " + p);
+            if (!files.containsKey(p)) throw new io.github.gjaku1031.pocketop.failure.ShownFailure("파일 없음: " + p);
             return files.get(p);
         }
         @Override public byte[] readPicked(String picked, int max) throws IOException { return read(picked, max); }
@@ -166,18 +166,18 @@ class JobsAndFilesTest {
         assertFalse(run(cs, "settings export ~/s.json").error);
         assertEquals("{\"format\":\"pocketop-settings\"}", new String(files.get("~/s.json"), StandardCharsets.UTF_8));
         Reply r = run(cs, "settings import ~/s.json");
-        assertTrue(r.text.contains("예약했어요"), r.text);
+        assertTrue(r.text.contains("예약됨"), r.text);
         assertTrue(did.isEmpty(), "답이 나간 뒤에 바꾼다");
         later.get(0).run();
         assertEquals(List.of("import {\"format\":\"pocketop-settings\"}", "restart"), did);
-        assertTrue(McpStatus.lastJob().contains("Pocketop 을 다시 띄웠어요"));
+        assertTrue(McpStatus.lastJob().contains("Pocketop 다시 시작됨"));
     }
 
     @Test void 없는_파일은_예약하지_않고_바로_알린다() {
         Commands cs = new Commands();
         FileCommands.add(cs, filePort, jobs());
         Reply r = run(cs, "settings import ~/nope.json");
-        assertTrue(r.error && r.text.contains("파일이 없어요"), r.text);
+        assertTrue(r.error && r.text.contains("파일 없음"), r.text);
         assertTrue(later.isEmpty());
     }
 
@@ -252,14 +252,14 @@ class JobsAndFilesTest {
         };
         assertFalse(run(backup(), "backup export").error);
         assertEquals(2, second.size());
-        for (Reply r : second) assertTrue(r.error && r.text.startsWith("다른 백업이 아직 돌고 있어요"), r.text);
+        for (Reply r : second) assertTrue(r.error && r.text.startsWith("다른 백업이 실행 중"), r.text);
     }
 
     @Test void 백업_가져오기는_허용과_비밀번호_뒤에_예약하고_일이_끝날_때까지_쥔다() throws IOException {
         phone.allow = true;
         phone.secret = "pw-12345".toCharArray();
         Reply r = run(backup(), "backup import /sdcard/Download/Pocketop/b.pocketopbak");
-        assertTrue(r.text.contains("예약했어요"), r.text);
+        assertTrue(r.text.contains("예약됨"), r.text);
         assertThrows(io.github.gjaku1031.pocketop.failure.ShownFailure.class, () -> backups.tryStart(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.EXPORT),
                 "예약한 일이 돌기 전에도 백업 중이다");
         later.get(0).run();
@@ -282,7 +282,7 @@ class JobsAndFilesTest {
         phone.allow = true;
         phone.secret = "pw-12345".toCharArray();
         Reply r = run(backup(), "backup import /없는");
-        assertTrue(r.error && r.text.contains("파일이 없어요"), r.text);
+        assertTrue(r.error && r.text.contains("파일 없음"), r.text);
         free();
         Jobs busy = jobs();
         busy.schedule("우분투 교체", job -> "끝");   // 앞서 예약한 일이 아직 돈다

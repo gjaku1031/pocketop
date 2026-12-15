@@ -30,7 +30,7 @@ class CrashAskTest {
     }
 
     @Test void 쓰던_사람의_알림_목록에_한_건만_넣고_지우면_다시_넣지_않는다() throws IOException {
-        assertEquals(List.of("앱이 죽으면 자동으로 알릴까요?"), look());
+        assertEquals(List.of("비정상 종료를 자동으로 보고하시겠습니까?"), look());
         assertEquals(Notices.Opens.CRASH_REPORTS, notices.past().get(0).opens());
         assertEquals(1, look().size());
         notices.clearPast();

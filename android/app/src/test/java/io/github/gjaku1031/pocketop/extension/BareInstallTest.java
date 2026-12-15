@@ -148,7 +148,7 @@ class BareInstallTest {
         assertTrue(r.done(), "권한이 늘지 않은 공식 업데이트라 묻지 않는다: " + r);
         assertEquals("system", port.pocketop.get(PocketopSettings.PHONE_FONT));
         assertEquals(1, bundles(), "앞 판의 묶음은 치운다");
-        assertEquals("확장을 업데이트하지 못했어요: 이미 설치돼 있어요 (1.1.0)", extensions.install(offer(look("1.1.0", "system")), Set.of(), (id, from) -> null).title());
+        assertEquals("확장을 업데이트할 수 없습니다. 이미 설치됨 (1.1.0)", extensions.install(offer(look("1.1.0", "system")), Set.of(), (id, from) -> null).title());
         assertTrue(extensions.undress(false).done());
         assertEquals(Map.of(PocketopSettings.PHONE_COLOR, "black"), port.pocketop.saved);
     }
@@ -167,7 +167,7 @@ class BareInstallTest {
         assertEquals(List.of("함께 설치하거나 업데이트한 확장: dep"), install(plain("top", "dep"), Map.of("dep", plain("dep"))).lines());
         assertEquals(List.of("dep 1.0.0", "top 1.0.0"), names());
         assertEquals(List.of("top"), extensions.planRemoval("dep").dependents());
-        assertEquals("확장을 제거하지 못했어요: 이 확장이 있어야 하는 확장이 있어요: top", extensions.remove("dep", false, false, false).title());
+        assertEquals("확장을 제거할 수 없습니다. 이 확장을 필요로 하는 확장이 있음: top", extensions.remove("dep", false, false, false).title());
         assertEquals(List.of("dep"), extensions.planRemoval("top").orphans());
         assertEquals(List.of("함께 제거한 확장: dep"), extensions.remove("top", false, false, false).lines());
         declared.refresh();
@@ -250,7 +250,7 @@ class BareInstallTest {
         list.official(m, REPOSITORY, "", "a".repeat(40), FakeExtensionPort.digest(archive(m)));
         Market.Item i = extensions.market(list.received(dir.resolve("list").toFile())).find(Market.Tab.INSTALLED, "look");
         assertEquals(Market.Mark.INSTALLED, i.mark, "폰에서 쓸 수 있는 것을 고장이라고 하지 않는다");
-        assertEquals("폰에서는 쓸 수 있지만 우분투에는 아직 설치되지 않았어요", i.why);
+        assertEquals("폰에서는 사용 가능, 우분투에는 아직 미설치", i.why);
         assertEquals(List.of(Market.Act.AGAIN, Market.Act.REMOVE), i.acts);
         assertTrue(extensions.wear("look/light", false).done());
         assertTrue(extensions.undress(false).done());

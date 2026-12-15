@@ -63,6 +63,6 @@ class ExtensionPressesTest {
         presses.press(press(ExtensionRun.Kind.WIDGET, ExtensionPress.How.GUEST, false));
         fails.get(0).run();
         assertEquals(Set.of(), presses.failed());
-        assertEquals("알림 이름: 실행하지 못했어요", log.get(1));
+        assertEquals("알림 이름: 실행할 수 없음", log.get(1));
     }
 }

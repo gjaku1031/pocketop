@@ -56,8 +56,8 @@ class PaneRowsTest {
     }
 
     @Test void 보일_것이_없으면_까닭_한_줄() {
-        assertEquals(List.of("|에이전트 패널이 없어요||MUTED"), rows(PaneRows.of(List.of())));
-        assertEquals(List.of("|붙은 머신이 없어요||MUTED"), rows(PaneRows.detached()));
-        assertEquals(List.of("|패널을 읽지 못했어요||MUTED"), rows(PaneRows.unread()));
+        assertEquals(List.of("|에이전트 패널 없음||MUTED"), rows(PaneRows.of(List.of())));
+        assertEquals(List.of("|연결된 머신 없음||MUTED"), rows(PaneRows.detached()));
+        assertEquals(List.of("|패널을 읽을 수 없음||MUTED"), rows(PaneRows.unread()));
     }
 }

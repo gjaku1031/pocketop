@@ -149,7 +149,7 @@ class MadeExtensionsTest {
         FutureTask<Reply> f = call("extension make " + FOLDER);
         PocketopRequest asked = asked(f);
         assertEquals(PocketopRequest.Kind.APPROVE, asked.kind(), "처음에는 본인 확인까지");
-        assertEquals("우분투의 Claude 가 만든 확장이에요. Pocketop 이 살펴보지 않았어요", asked.list().warning());
+        assertEquals("우분투의 Claude가 만든 확장. 검토되지 않음", asked.list().warning());
         assertTrue(text(asked).contains("todo edit") && text(asked).contains("todo left"), text(asked));
         assertEquals(List.of("check"), port.commands());
         allow();
@@ -168,7 +168,7 @@ class MadeExtensionsTest {
         f = call("extension make " + FOLDER);
         asked = asked(f);
         assertEquals(PocketopRequest.Kind.ALLOW, asked.kind(), "권한이 그대로면 허용만");
-        assertEquals("우분투의 Claude 가 만든 확장이에요. Pocketop 이 살펴보지 않았어요", asked.list().warning());
+        assertEquals("우분투의 Claude가 만든 확장. 검토되지 않음", asked.list().warning());
         assertEquals(List.of("bin/todo", "extension.json", "note.txt (새로 생김)"), asked.list().groups().get(0).lines());
         assertFalse(notices.act(TestNotices.first(notices).id()), "모니터의 '하기' 로는 허용되지 않는다");
         assertEquals("1.0.0", ledger("my.todo").version(), "허용하기 전에는 그대로");
@@ -193,7 +193,7 @@ class MadeExtensionsTest {
         deny();
         Reply r = get(f);
         assertTrue(r.error);
-        assertTrue(r.text.contains("허용하지 않았어요"), r.text);
+        assertTrue(r.text.contains("허용 안 됨"), r.text);
         assertEquals(List.of("check"), port.commands());
         assertNull(ledger("my.todo"));
         assertFalse(new File(port.guestRoot(), "opt/pocketop/ext").exists());
@@ -343,7 +343,7 @@ class MadeExtensionsTest {
         script("bin/todo", "echo 2");
         Reply r = get(call("extension make " + FOLDER));
         assertTrue(r.error);
-        assertTrue(r.text.contains("version 을 올려 주세요"), r.text);
+        assertTrue(r.text.contains("version을 올리십시오"), r.text);
         assertFalse(port.commands().contains("install"));
         nothingLeft();
     }
@@ -351,7 +351,7 @@ class MadeExtensionsTest {
     @Test void 폴더가_없으면_그렇다고_답한다() throws Exception {
         Reply r = get(call("extension make ~/none"));
         assertTrue(r.error);
-        assertTrue(r.text.contains("이 폴더를 읽지 못했어요") && r.text.contains("/home/ubuntu/none"), r.text);
+        assertTrue(r.text.contains("이 폴더를 읽을 수 없습니다") && r.text.contains("/home/ubuntu/none"), r.text);
         nothingLeft();
         assertTrue(get(call("extension make ' '")).error);
         assertEquals(List.of(), port.commands());
@@ -375,7 +375,7 @@ class MadeExtensionsTest {
         start();
         FutureTask<Extensions.Result> f = new FutureTask<>(extensions::again);
         new Thread(f).start();
-        assertTrue(text(asked(f)).contains("우분투의 Claude 가 만든 확장이에요"), text(TestNotices.first(notices).request()));
+        assertTrue(text(asked(f)).contains("우분투의 Claude가 만든 확장"), text(TestNotices.first(notices).request()));
         allow();
         assertTrue(f.get(30, TimeUnit.SECONDS).done());
         assertEquals("made", ledger("my.todo").origin());

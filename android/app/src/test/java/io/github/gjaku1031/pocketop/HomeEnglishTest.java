@@ -53,11 +53,11 @@ class HomeEnglishTest {
         PhoneHeadline head = new PhoneHeadline(() -> 0, (ms, r) -> { });
         for (PhoneHeadline.Guest g : PhoneHeadline.Guest.values()) for (PacesetterStatus p : PacesetterStatus.values()) for (boolean lost : new boolean[]{false, true})
             noHangul(List.of(head.text(new PhoneHeadline.State(true, g, p, true).keyboardOff(true).wifiNap(true, lost).vpnLoss(true).pairingLost(lost))));
-        assertEquals("The monitor isn’t the reference display — switching now",
+        assertEquals("Monitor isn’t the reference display — switching now",
                 head.text(new PhoneHeadline.State(false, PhoneHeadline.Guest.OK, PacesetterStatus.WORKING, true)));
         PhoneHeadline.State quiet = new PhoneHeadline.State(false, PhoneHeadline.Guest.OK, PacesetterStatus.APPLIED, false);
-        assertEquals("Wi-Fi keeps pausing — try turning off mobile data", head.text(quiet.wifiNap(true, true)));
-        assertEquals("Wi-Fi keeps pausing — try changing the router’s 5 GHz channel", head.text(quiet.wifiNap(true, false)));
+        assertEquals("Wi-Fi unstable — turn off mobile data", head.text(quiet.wifiNap(true, true)));
+        assertEquals("Wi-Fi unstable — change the router’s 5 GHz channel", head.text(quiet.wifiNap(true, false)));
     }
 
     @Test void 마이크와_카메라_이름() {

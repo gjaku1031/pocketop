@@ -72,8 +72,8 @@ class MarketTest {
         assertTrue(i.made);
         assertFalse(i.official);
         check(i, Mark.INSTALLED, null, Act.REMOVE);
-        assertEquals("우분투의 Claude 가 만든 확장이에요. Pocketop 이 살펴보지 않았어요", m.detail(i).warning());
-        assertTrue(m.detail(i).toString().contains("이 폰의 우분투에서 만들었어요"), m.detail(i).toString());
+        assertEquals("우분투의 Claude가 만든 확장. 검토되지 않음", m.detail(i).warning());
+        assertTrue(m.detail(i).toString().contains("이 폰에서 만듦"), m.detail(i).toString());
         assertFalse(m.find(Tab.INSTALLED, "my.file").made, "폰의 장부가 아는 출처만 본다");
     }
 
@@ -86,8 +86,8 @@ class MarketTest {
         Market.Item i = m.find(Tab.INSTALLED, "ssh");
         assertFalse(i.official);
         check(i, Mark.INSTALLED, null, Act.REMOVE);
-        assertTrue(m.detail(i).warning().startsWith("확인 안 됨: 파일로 넣은"), m.detail(i).warning());
-        check(m.find(Tab.OFFICIAL, "ssh"), Mark.NONE, "ssh 이(가) 이미 다른 곳에서 받아 설치돼 있어요. 그것을 먼저 제거해 주세요");
+        assertTrue(m.detail(i).warning().startsWith("확인 안 됨: 파일로 설치한"), m.detail(i).warning());
+        check(m.find(Tab.OFFICIAL, "ssh"), Mark.NONE, "ssh이(가) 이미 다른 출처에서 설치되어 있습니다. 먼저 제거하십시오");
     }
 
     @Test void 폰이_출처를_모르는_확장은_공식으로_보이지_않지만_공식_판으로_올릴_수_있다() throws Exception {
@@ -103,7 +103,7 @@ class MarketTest {
                 Market.Item i = m.find(tab, "ssh");
                 assertFalse(i.official);
                 check(i, Mark.UPDATE, null, Act.UPDATE, Act.REMOVE);
-                assertEquals("확인 안 됨: 어디서 받은 확장인지 Pocketop 이 알 수 없어요", m.detail(i).warning());
+                assertEquals("확인 안 됨: 출처를 알 수 없음", m.detail(i).warning());
             }
         }
     }
@@ -124,7 +124,7 @@ class MarketTest {
         check(m.find(Tab.OFFICIAL, "game-streaming"), Mark.NONE, null, Act.INSTALL);
         assertNull(m.find(Tab.INSTALLED, "game-streaming"));
         assertEquals(List.of(), m.detail(m.find(Tab.OFFICIAL, "game-streaming")).groups());
-        assertEquals(List.of("제작자: Pocketop", "Pocketop 에 들어 있어요. 받을 것 없이 바로 켜고 꺼요.", "필요한 것: PC 에 Apollo 가 필요해요"),
+        assertEquals(List.of("제작자: Pocketop", "내장", "필요한 것: PC에 Apollo 필요"),
                 m.detail(m.find(Tab.OFFICIAL, "game-streaming")).facts());
         port.carried = true;
         check(market().find(Tab.INSTALLED, "game-streaming"), Mark.INSTALLED, null, Act.REMOVE);
@@ -146,9 +146,9 @@ class MarketTest {
         official(ext("ssh", "1.2.0"));
         lost = List.of(lost("alice.note", ALICE), lost("ssh", "official"));
         Market m = market();
-        check(m.find(Tab.OFFICIAL, "ssh"), Mark.BROKEN, "우분투가 바뀐 뒤 다시 설치되지 않았어요", Act.AGAIN, Act.REMOVE);
-        check(m.find(Tab.INSTALLED, "ssh"), Mark.BROKEN, "우분투가 바뀐 뒤 다시 설치되지 않았어요", Act.AGAIN, Act.REMOVE);
-        check(m.find(Tab.INSTALLED, "alice.note"), Mark.BROKEN, "우분투가 바뀐 뒤 다시 설치되지 않았어요", Act.REMOVE);
+        check(m.find(Tab.OFFICIAL, "ssh"), Mark.BROKEN, "우분투 변경 후 다시 설치되지 않음", Act.AGAIN, Act.REMOVE);
+        check(m.find(Tab.INSTALLED, "ssh"), Mark.BROKEN, "우분투 변경 후 다시 설치되지 않음", Act.AGAIN, Act.REMOVE);
+        check(m.find(Tab.INSTALLED, "alice.note"), Mark.BROKEN, "우분투 변경 후 다시 설치되지 않음", Act.REMOVE);
         assertFalse(m.find(Tab.INSTALLED, "alice.note").official);
         assertNotNull(m.detail(m.find(Tab.INSTALLED, "alice.note")).warning(), "확인 안 됨 은 그대로 말한다");
         assertEquals(List.of(), m.updates());
@@ -161,8 +161,8 @@ class MarketTest {
         port.freshUbuntu(true);
         port.phone.ubuntu = Fit.Ubuntu.BASE;
         Market m = market();
-        check(m.find(Tab.OFFICIAL, "office"), Mark.RESTING, "우분투가 바뀌어서 지금은 없어요. 데스크탑을 설치하면 다시 설치할지 물어요", Act.REMOVE);
-        check(m.find(Tab.INSTALLED, "ssh"), Mark.RESTING, "우분투가 바뀌어서 지금은 없어요. 다시 설치할지 물을 때 허용하면 돌아와요", Act.REMOVE);
+        check(m.find(Tab.OFFICIAL, "office"), Mark.RESTING, "우분투 변경으로 없음. 데스크톱을 설치하면 다시 설치 여부를 물음", Act.REMOVE);
+        check(m.find(Tab.INSTALLED, "ssh"), Mark.RESTING, "우분투 변경으로 없음. 다시 설치를 허용하면 돌아옴", Act.REMOVE);
         assertEquals(List.of(), m.updates());
 
         // 장부에 옮긴 뒤(엔진이 새 우분투를 정리했다)에도 같다
@@ -174,7 +174,7 @@ class MarketTest {
 
         // 데스크탑을 깔면 까닭이 바뀌고, 다시 깔리면 설치됨이다
         port.phone.ubuntu = Fit.Ubuntu.DESKTOP;
-        assertEquals("우분투가 바뀌어서 지금은 없어요. 다시 설치할지 물을 때 허용하면 돌아와요", market().find(Tab.INSTALLED, "office").why);
+        assertEquals("우분투 변경으로 없음. 다시 설치를 허용하면 돌아옴", market().find(Tab.INSTALLED, "office").why);
         port.installed(ext("ssh", "1.0.0"), "official");
         check(market().find(Tab.INSTALLED, "ssh"), Mark.INSTALLED, null, Act.REMOVE);
     }
@@ -207,7 +207,7 @@ class MarketTest {
         Market m = market();
         assertEquals("⁨안녕⁩", m.find(Tab.INSTALLED, "alice.hello").name);
         assertEquals("⁨안녕⁩", m.name("alice.hello"), "지울지 묻는 글도");
-        check(m.find(Tab.INSTALLED, "alice.hello"), Mark.BROKEN, "우분투가 바뀐 뒤 다시 설치되지 않았어요", Act.AGAIN, Act.REMOVE);
+        check(m.find(Tab.INSTALLED, "alice.hello"), Mark.BROKEN, "우분투 변경 후 다시 설치되지 않음", Act.AGAIN, Act.REMOVE);
     }
 
     @Test void 폰에_남긴_묶음이_이_폰에_안_맞으면_다시_깔기를_권하지_않는다() throws Exception {
@@ -215,7 +215,7 @@ class MarketTest {
         m.put("minAppVersion", "99.0.0");
         kept(m);
         lost = List.of(lost("alice.hello", "file"));
-        check(market().find(Tab.INSTALLED, "alice.hello"), Mark.BROKEN, "우분투가 바뀐 뒤 다시 설치되지 않았어요", Act.REMOVE);
+        check(market().find(Tab.INSTALLED, "alice.hello"), Mark.BROKEN, "우분투 변경 후 다시 설치되지 않음", Act.REMOVE);
     }
 
     @Test void 고장_난_것의_묶음이_없으면_목록의_이름이고_그것도_없으면_id_다() throws Exception {
@@ -251,7 +251,7 @@ class MarketTest {
         check(m.find(Tab.OFFICIAL, "ssh"), Mark.UPDATE, null, Act.UPDATE, Act.REMOVE);
         check(m.find(Tab.INSTALLED, "old"), Mark.INSTALLED, null, Act.REMOVE);
         assertEquals(List.of("alice.note", "ssh"), m.updates().stream().map(i -> i.id).toList());
-        assertEquals("판: 1.9.0 설치됨, 새 판 1.10.0", m.detail(m.find(Tab.INSTALLED, "ssh")).facts().get(1));
+        assertEquals("버전: 1.9.0 설치됨, 새 버전 1.10.0", m.detail(m.find(Tab.INSTALLED, "ssh")).facts().get(1));
     }
 
     @Test void 다른_저장소의_같은_id_는_잇지_않는다() throws Exception {
@@ -259,11 +259,11 @@ class MarketTest {
         port.installed(ext("ssh", "1.0.0"), "file");
         port.installed(ext("alice.note", "1.0.0"), "https://github.com/alice/other");
         Market m = market();
-        String why = " 이(가) 이미 다른 곳에서 받아 설치돼 있어요. 그것을 먼저 제거해 주세요";
+        String why = "이(가) 이미 다른 출처에서 설치되어 있습니다. 먼저 제거하십시오";
         check(m.find(Tab.OFFICIAL, "ssh"), Mark.NONE, "ssh" + why);
         check(m.find(Tab.COMMUNITY, "alice.note"), Mark.NONE, "alice.note" + why);
         check(m.find(Tab.INSTALLED, "ssh"), Mark.INSTALLED, null, Act.REMOVE);
-        assertTrue(m.detail(m.find(Tab.INSTALLED, "ssh")).warning().contains("파일로 넣은"));
+        assertTrue(m.detail(m.find(Tab.INSTALLED, "ssh")).warning().contains("파일로 설치한"));
         assertTrue(m.detail(m.find(Tab.INSTALLED, "alice.note")).warning().contains("alice"));
         assertEquals(List.of(), m.updates());
     }
@@ -301,10 +301,10 @@ class MarketTest {
         official(desktop).official(Examples.set(ext("next", "1.0.0"), "/minAppVersion", "9.0.0")).official(Examples.set(ext("odd", "1.0.0"), "/license", 3L));
         port.phone.ubuntu = Fit.Ubuntu.BASE;
         Market m = market();
-        check(m.find(Tab.OFFICIAL, "wall"), Mark.NONE, "데스크탑이 필요해요");
-        check(m.find(Tab.OFFICIAL, "next"), Mark.NONE, "Pocketop 을 업데이트해야 해요 (9.0.0 이상)");
+        check(m.find(Tab.OFFICIAL, "wall"), Mark.NONE, "데스크톱 필요");
+        check(m.find(Tab.OFFICIAL, "next"), Mark.NONE, "Pocketop 업데이트 필요 (9.0.0 이상)");
         assertEquals("⁨next⁩", m.find(Tab.OFFICIAL, "next").name);
-        check(m.find(Tab.OFFICIAL, "odd"), Mark.NONE, "확장에 오류가 있어요");
+        check(m.find(Tab.OFFICIAL, "odd"), Mark.NONE, "확장 오류");
         assertNotNull(m.detail(m.find(Tab.OFFICIAL, "odd")));
     }
 
@@ -312,7 +312,7 @@ class MarketTest {
     @Test void 새_판이_안_맞으면_업데이트로_세지_않는다() throws Exception {
         official(Examples.set(ext("ssh", "2.0.0"), "/minAppVersion", "9.0.0"));
         port.installed(ext("ssh", "1.0.0"), "official");
-        check(market().find(Tab.INSTALLED, "ssh"), Mark.INSTALLED, "새 판은 아직 설치할 수 없어요: Pocketop 을 업데이트해야 해요 (9.0.0 이상)", Act.REMOVE);
+        check(market().find(Tab.INSTALLED, "ssh"), Mark.INSTALLED, "업데이트 대기 중: Pocketop 업데이트 필요 (9.0.0 이상)", Act.REMOVE);
     }
 
     @Test void 조건이_사라지면_쉬는_중이다() throws Exception {
@@ -320,7 +320,7 @@ class MarketTest {
         desktop.put("needs", Examples.object("ubuntu", "desktop"));
         port.installed(desktop, "official");
         port.phone.ubuntu = Fit.Ubuntu.BASE;
-        check(market().find(Tab.INSTALLED, "wall"), Mark.RESTING, "데스크탑이 필요해요", Act.REMOVE);
+        check(market().find(Tab.INSTALLED, "wall"), Mark.RESTING, "데스크톱 필요", Act.REMOVE);
     }
 
     @Test void 고장은_깔려_있는_그_묶음이_목록에_있을_때만_다시_깐다() throws Exception {
@@ -330,7 +330,7 @@ class MarketTest {
         for (Map<String, Object> m : List.of(ssh, note, top)) port.installed(m, "official");
         port.broken = Set.of("ssh", "note", "top");
         Market m = market();
-        String why = "이 확장의 프로그램이 거듭 꺼져서 멈췄어요";
+        String why = "반복 종료로 중지됨";
         check(m.find(Tab.INSTALLED, "ssh"), Mark.BROKEN, why, Act.AGAIN, Act.REMOVE);
         check(m.find(Tab.INSTALLED, "note"), Mark.BROKEN, why, Act.REMOVE);   // 판 번호는 같은데 내용이 다르다
         check(m.find(Tab.INSTALLED, "top"), Mark.BROKEN, why, Act.UPDATE, Act.REMOVE);
@@ -339,7 +339,7 @@ class MarketTest {
     @Test void 하다_만_것은_일이_돌지_않을_때만_고장이다() throws Exception {
         official(ext("ssh", "2.0.0"));
         port.record(ext("ssh", "1.0.0"), "official", "updating");
-        check(market().find(Tab.INSTALLED, "ssh"), Mark.BROKEN, "하다 만 일이 남아 있어요. 다음에 Pocketop 을 켤 때 정리해요", Act.REMOVE);
+        check(market().find(Tab.INSTALLED, "ssh"), Mark.BROKEN, "하다 만 작업이 남음. 다음에 Pocketop을 켤 때 정리", Act.REMOVE);
         busy = true;
         assertEquals(Mark.UPDATE, market().find(Tab.INSTALLED, "ssh").mark);
     }
@@ -350,9 +350,9 @@ class MarketTest {
         bar.put("conflicts", Examples.array("starter-mac"));
         official(mac).official(windows);
         port.installed(windows, "official");
-        check(market().find(Tab.OFFICIAL, "starter-mac"), Mark.NONE, "⁨starter-windows⁩ 와(과) 함께 쓸 수 없어요", Act.SWAP);
+        check(market().find(Tab.OFFICIAL, "starter-mac"), Mark.NONE, "⁨starter-windows⁩과(와) 함께 사용 불가", Act.SWAP);
         port.installed(bar, "official");   // 저쪽이 적었어도 걸린다
-        check(market().find(Tab.OFFICIAL, "starter-mac"), Mark.NONE, "⁨bar⁩, ⁨starter-windows⁩ 와(과) 함께 쓸 수 없어요");
+        check(market().find(Tab.OFFICIAL, "starter-mac"), Mark.NONE, "⁨bar⁩, ⁨starter-windows⁩과(와) 함께 사용 불가");
     }
 
     @Test void 권하는_의존은_깔_수_있는_것만_고르게_한다() throws Exception {
@@ -374,7 +374,7 @@ class MarketTest {
         note.put("permissions", mcp);
         Market m = official(term).community(note).market();
         check(m.find(Tab.OFFICIAL, "term"), Mark.NONE, null, Act.INSTALL);
-        check(m.find(Tab.COMMUNITY, "alice.note"), Mark.NONE, "공식 확장만 받을 수 있는 권한을 요구해요: 터미널에서 Pocketop 기능 쓰기나 모니터 검색창");
+        check(m.find(Tab.COMMUNITY, "alice.note"), Mark.NONE, "공식 확장만 받을 수 있는 권한 요구: 터미널에서 Pocketop 기능 사용 또는 모니터 검색창");
     }
 
     /** 우분투 없는 폰에서 테마(none)가 권하는 스타터(desktop)를 고른 채로 두면 테마까지 거절된다 */
@@ -576,7 +576,7 @@ class MarketTest {
         assertEquals("PC 화면을 모니터로", i.summary);
         Market.Detail d = m.detail(i);
         assertTrue(d.description().contains("Moonlight"), "바탕으로 한 것의 이름은 상세에 남는다 (결정 74)");
-        assertTrue(d.facts().contains("판: " + i.installed + " (설치됨)"), d.facts().toString());
+        assertTrue(d.facts().contains("버전: " + i.installed + " (설치됨)"), d.facts().toString());
     }
 
     @Test void 예제_확장의_상세에는_확인창과_같은_줄이_보인다() throws Exception {
@@ -594,7 +594,7 @@ class MarketTest {
         note.put("permissions", Examples.object("mcp", "terminal"));
         port.installed(note, "file");
         Market m = market();
-        assertEquals(List.of("개발자 옵션이 켜져 있는 동안 이 터미널에서 연 프로그램은 Pocketop 기능(알림, 설정 등)을 쓸 수 있어요"),
+        assertEquals(List.of("개발자 옵션이 켜져 있는 동안 이 터미널의 프로그램이 Pocketop 기능(알림, 설정 등) 사용 가능"),
                 m.detail(m.find(Tab.INSTALLED, "alice.note")).groups().get(0).lines());
     }
 
@@ -606,7 +606,7 @@ class MarketTest {
         for (boolean debug : new boolean[] {false, true}) {
             port.phone.debug = debug;
             Market m = market();
-            assertEquals(debug ? "모니터에 검색창을 띄워요. 떠 있는 동안 누른 키는 검색창이 받아요" : "요청했지만 공식 확장만 쓸 수 있어요. 이 확장으로는 모니터 검색창과 클립보드 기록이 켜지지 않아요",
+            assertEquals(debug ? "모니터에 검색창 표시. 떠 있는 동안 키 입력은 검색창으로" : "요청했지만 공식 확장만 허용. 이 확장으로는 모니터 검색창과 클립보드 기록이 켜지지 않음",
                     m.detail(m.find(Tab.INSTALLED, "alice.box")).groups().stream().filter(g -> g.title().equals("모니터 검색창")).findFirst().orElseThrow().lines().get(0));
         }
     }

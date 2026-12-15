@@ -59,7 +59,7 @@ class CommandsTest {
     @Test void 꼭_줘야_하는_인자가_없으면_쓰는_법() {
         Reply r = run("settings set phoneTextSize");
         assertTrue(r.error);
-        assertEquals("실패: 쓰는 법: settings set <key> <value> — value 이 없어요", r.line());
+        assertEquals("실패: 쓰는 법: settings set <key> <value> — value 없음", r.line());
         assertTrue(ran.isEmpty());
     }
 
@@ -72,7 +72,7 @@ class CommandsTest {
     @Test void 숫자가_아닌_정수_인자는_사용자_글로_거절() {
         Reply r = run("machine add dev host=x port=abc");
         assertTrue(r.error);
-        assertEquals("실패: port 은 정수여야 해요: abc", r.line());
+        assertEquals("실패: port은(는) 정수여야 합니다: abc", r.line());
     }
 
     @Test void 위험한_명령은_폰에서_허용해야_돈다() {

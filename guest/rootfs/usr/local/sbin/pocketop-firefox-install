@@ -9,7 +9,7 @@ t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 export DEBIAN_FRONTEND=noninteractive
 LIST=/etc/apt/sources.list.d/mozilla.sources
 
-[ -e /usr/bin/startplasma-wayland ] || { t "먼저 Pocketop 의 '우분투 설치·관리'에서 데스크탑을 설치하세요." "Install the Ubuntu desktop in Pocketop first." >&2; exit 1; }
+[ -e /usr/bin/startplasma-wayland ] || { t "데스크톱 필요: Pocketop의 설정 › 우분투에서 설치." "Requires the desktop: install it in Pocketop under Settings › Ubuntu." >&2; exit 1; }
 # 저장소를 못 받아도 우분투의 snap 껍데기가 Firefox 를 덮지 않게, 고르는 규칙을 먼저 쓴다 (껍데기의 판 번호가 1: 로 시작해 늘 더 높다)
 cat > /etc/apt/preferences.d/mozilla <<'P'
 Package: firefox* thunderbird*
@@ -34,6 +34,6 @@ if apt-get update --error-on=any -o Dir::Etc::sourcelist=$LIST -o Dir::Etc::sour
    apt-get install -y --no-install-recommends "${PACKAGES[@]}"; then
   t "   Firefox $(dpkg-query -W -f='${Version}' firefox)" "   Firefox $(dpkg-query -W -f='${Version}' firefox)"
 else
-  t "   Mozilla 저장소에서 Firefox 를 받지 못했어요. 나중에 pocketop-firefox-install 을 실행하세요" "   Couldn’t get Firefox from the Mozilla repository. Run pocketop-firefox-install later" >&2
+  t "   Mozilla 저장소에서 Firefox를 받을 수 없음. 나중에 pocketop-firefox-install 실행" "   Couldn’t get Firefox from the Mozilla repository. Run pocketop-firefox-install later" >&2
   exit 1
 fi

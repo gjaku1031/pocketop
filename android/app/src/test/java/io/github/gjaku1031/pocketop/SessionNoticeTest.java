@@ -18,7 +18,7 @@ class SessionNoticeTest {
     }
 
     @Test void 앱을_나간_사이_끝났으면_볼_때까지_결과를_남긴다() {
-        assertEquals("끝났어요", SessionNotice.of(false, "우분투 설치", "", 0, 0, null, true, false, null).text());
+        assertEquals("완료", SessionNotice.of(false, "우분투 설치", "", 0, 0, null, true, false, null).text());
         assertTrue(SessionNotice.of(false, "우분투 설치", "", 0, 0, new GuestWork.Failure("우분투 설치", "자리가 모자라요"), false, false, null).text().contains("자리가 모자라요"));
         assertEquals(IDLE, SessionNotice.of(false, "우분투 설치", "", 0, 0, null, true, true, null));
         assertEquals(IDLE, SessionNotice.of(false, "우분투 설치", "", 0, 0, new GuestWork.Failure("우분투 설치", "자리가 모자라요"), false, true, null));
@@ -29,14 +29,14 @@ class SessionNoticeTest {
         assertEquals(input, SessionNotice.of(false, null, "", 0, 0, null, false, true, input).text());
         assertEquals(IDLE.title(), SessionNotice.of(false, null, "", 0, 0, null, false, true, input).title());
         assertEquals("받는 중", SessionNotice.of(true, "우분투 설치", "받는 중", 1, 2, null, false, true, input).text(), "까는 동안은 진행이 먼저");
-        assertEquals("끝났어요", SessionNotice.of(false, "우분투 설치", "", 0, 0, null, true, false, input).text(), "못 본 결과도");
+        assertEquals("완료", SessionNotice.of(false, "우분투 설치", "", 0, 0, null, true, false, input).text(), "못 본 결과도");
     }
 
     /** 백업이 안 됐다. 앞서 한 설치가 됐다고 적으면 안 된다 (#128) */
     @Test void 안_된_백업은_앞서_된_설치보다_먼저다() {
         GuestWork.Failure failed = new GuestWork.Failure("Pocketop 백업 가져오기", "자리가 모자라요");
         SessionNotice n = SessionNotice.of(false, "우분투 설치", "", 0, 0, failed, true, false, null);
-        assertEquals(new SessionNotice("Pocketop 백업 가져오기", "끝내지 못했어요: 자리가 모자라요", SessionNotice.NONE), n);
+        assertEquals(new SessionNotice("Pocketop 백업 가져오기", "완료할 수 없습니다: 자리가 모자라요", SessionNotice.NONE), n);
         assertEquals("Pocketop 백업 가져오기", SessionNotice.of(false, null, "", 0, 0, failed, false, false, null).title(), "설치를 한 적이 없어도");
     }
 

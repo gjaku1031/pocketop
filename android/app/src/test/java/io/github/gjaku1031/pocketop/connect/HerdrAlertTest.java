@@ -76,7 +76,7 @@ class HerdrAlertTest {
         assertTrue(HerdrAlert.isAgent("claude finished", "Pocketop · 1"));
         assertTrue(HerdrAlert.isAgent("codex needs attention", "Pocketop · 12 · 작업 · 둘"));
         assertFalse(HerdrAlert.isAgent("빌드 끝", "Pocketop · 1"), "herdr notification show 같은 것은 그대로");
-        assertFalse(HerdrAlert.isAgent("claude finished", "빌드가 끝났어요"), "본문이 '<스페이스> · <번호>' 꼴이 아니다");
+        assertFalse(HerdrAlert.isAgent("claude finished", "빌드가 완료"), "본문이 '<스페이스> · <번호>' 꼴이 아니다");
         assertFalse(HerdrAlert.isAgent("claude finished", "Pocketop · 일"));
         assertFalse(HerdrAlert.isAgent("", "Pocketop · 1"));
     }
@@ -138,7 +138,7 @@ class HerdrAlertTest {
     void 한_탭에_아직_안_알린_안_끈_패인이_같은_상태면_끄지_않는다() {
         for (String[] k : new String[][]{{"claude finished", "idle"}, {"claude needs attention", "blocked"}}) {
             List<AgentList.Agent> agents = List.of(inTab("1", "lead", k[1], 300), inTab("1", "helper-1", k[1], 312));
-            assertNull(find(k[0], "Pocketop · 1", agents), k[0] + ": lead 의 알림일 수 있다");
+            assertNull(find(k[0], "Pocketop · 1", agents), k[0] + ": lead 확장의 알림일 수 있다");
             HerdrAlert a = HerdrAlert.find(k[0], "Pocketop · 1", agents, Set.of("wT:lead#300"));
             assertTrue(a.muted, k[0] + ": lead 는 이미 알렸으니 끈 패인의 것");
             assertEquals("helper-1", a.title);

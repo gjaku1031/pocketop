@@ -211,7 +211,7 @@ class DesktopBarTest {
         JSONObject p = o.getJSONObject("panels").getJSONObject("connect");
         assertEquals(ConnectDetail.W, (float) p.getDouble("w"), 0.01);
         assertEquals(List.of("w", "h", "ops", "at"), keys(p), "rows·host 같은 누를 자리가 없다");
-        assertTrue(texts(p.getJSONArray("ops")).containsAll(List.of("dev", "붙어 있음", "arch", "확인 중")));
+        assertTrue(texts(p.getJSONArray("ops")).containsAll(List.of("dev", "연결됨", "arch", "확인 중")));
         float h = (float) p.getDouble("h");
         assertEquals(2 * ConnectDetail.PAD + 2 * ConnectDetail.ROW_H + ConnectDetail.FOOT_H, h, 0.01);
         JSONObject empty = new JSONObject(DesktopBar.json(FAKE, null, false, null, null, "",

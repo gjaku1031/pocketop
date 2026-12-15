@@ -97,7 +97,7 @@ class AlertMuteTest {
     void 한_줄에_담을_수_없는_이름은_보내지_않는다() {
         for (String n : List.of("a\ntouch hacked", "a\rb", "a\0b", "a\tb", "", "  ", "# 메모", "@end", "a".repeat(AlertMute.MAX_NAME + 1))) {
             ShownFailure e = assertThrows(ShownFailure.class, () -> AlertMute.command(true, n), n);
-            assertTrue(e.getMessage().endsWith("바꾸지 않았어요"), e.getMessage());
+            assertTrue(e.getMessage().endsWith("변경 없음"), e.getMessage());
         }
     }
 

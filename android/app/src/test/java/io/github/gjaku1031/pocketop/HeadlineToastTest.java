@@ -96,7 +96,7 @@ class HeadlineToastTest {
         // 백업: 끝나면 진행 글을 끝내고 결과(저장·실패)를 잠깐 알림으로
         head.progress("backup", "백업: 9/10");
         head.progressEnd("backup");
-        head.toast(Toast.WARN, "백업: 백업을 내보내지 못했어요");
+        head.toast(Toast.WARN, "백업: 백업을 내보낼 수 없습니다");
         now += 5_000;
         assertNull(head.text(quiet()), "실패 뒤에 옛 진행 글이 돌아오지 않는다");
     }

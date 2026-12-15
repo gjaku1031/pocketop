@@ -9,6 +9,7 @@
 - GitHub 에 글을 올릴 때는 `gh` 대신 `tools/gh` (인자는 같다). 올리기 전에 같은 검사를 한다.
 - 커밋: 이슈마다 브랜치, 한국어 제목, `git commit -s` (DCO), 도구 꼬리말 없음.
 - 남의 코드·글꼴·아이콘·소리를 들이거나 판을 바꾸면 `docs/third-party.md` 와 `NOTICE` 를 같이 고친다. 상류 파일을 처음 고칠 때는 첫머리에 "Pocketop 이 고친 파일" 을 적는다.
+- 화면 글의 말투와 용어는 [docs/WRITING.md](docs/WRITING.md) (검사: `tools/ci/writing-check.py`).
 - 사용자에게 보이는 글은 Java 에 박지 않는다: `res/values/strings.xml`(영어)과 `res/values-ko/strings.xml`(한국어)에 같은 이름으로 넣고 `Texts.get(R.string.이름)` 으로 꺼낸다. 로그는 한국어 그대로. 검사: `tools/ci/hangul-check.py`.
   게스트 스크립트(`guest/`)의 글은 `t "한국어" "English"` 로 둘 다 준다 (언어는 앱이 넘기는 `POCKETOP_LANG`, 없으면 `LANG`). 검사: `tools/ci/guest-hangul-check.py`.
 - 단위 시험: `tools/dev/unit-test.sh`. 저장소 밖 설정에 빌드 PC 를 적어 두면 그리로 보내고, 없으면 이 기계에서 돈다 (그 파일 머리 설명). 그 밖의 시험과 검사는 `.github/workflows/` 에 있는 명령 그대로.

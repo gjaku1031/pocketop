@@ -178,7 +178,7 @@ class GuestTarTest {
 
         java.io.IOException e = org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class, () -> Backup.unpack(
                 new ByteArrayInputStream(archive), stage, GuestTar.extractor(stage, dir.resolve("x.log").toFile(), LOCAL), t -> { }));
-        assertTrue(e.getMessage().contains("모르는 항목 종류"), e.getMessage());
+        assertTrue(e.getMessage().contains("알 수 없는 항목 종류"), e.getMessage());
     }
 
     // ================= 폴더 하나 (만든 확장, ADR-0064) =================

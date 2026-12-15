@@ -52,8 +52,8 @@ class MoonlightPageTest {
     @Test
     void 안내는_연결이_없을_때만() {
         assertNull(MoonlightPage.idleHint(State.STREAMING, true, MonitorApp.MOONLIGHT));
-        assertTrue(MoonlightPage.idleHint(State.IDLE, true, MonitorApp.MOONLIGHT).contains("'연결'"));
-        assertTrue(MoonlightPage.idleHint(State.IDLE, true, MonitorApp.DESKTOP).contains("'모니터에 띄우기'"));
+        assertTrue(MoonlightPage.idleHint(State.IDLE, true, MonitorApp.MOONLIGHT).contains("‘연결’"));
+        assertTrue(MoonlightPage.idleHint(State.IDLE, true, MonitorApp.DESKTOP).contains("‘모니터에 띄우기’"));
     }
 
     @Test
@@ -64,13 +64,13 @@ class MoonlightPageTest {
 
     @Test
     void PC_가_없으면_이_페이지의_PC_추가를_가리킨다() {
-        assertTrue(MoonlightPage.idleHint(State.IDLE, false, MonitorApp.MOONLIGHT).contains("'PC 추가'"));
+        assertTrue(MoonlightPage.idleHint(State.IDLE, false, MonitorApp.MOONLIGHT).contains("‘PC 추가’"));
     }
 
     @Test
     void PC_가_없으면_Apollo_를_까는_것부터_네_단계를_보인다() {
         List<MoonlightPage.Step> g = MoonlightPage.guide(false);
-        assertEquals(List.of("PC 에 Apollo 깔기", "PC 에서 처음 설정하기", "폰에서 PC 추가하기", "안 될 때"), g.stream().map(MoonlightPage.Step::title).toList());
+        assertEquals(List.of("PC에 Apollo 설치", "PC에서 처음 설정", "폰에서 PC 추가하기", "안 될 때"), g.stream().map(MoonlightPage.Step::title).toList());
         assertEquals("https://github.com/ClassicOldSong/Apollo/releases", g.get(0).url());
         assertTrue(g.get(0).text().contains("Sunshine"));
         assertTrue(g.get(1).text().contains("https://localhost:47990"));

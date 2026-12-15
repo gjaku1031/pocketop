@@ -41,11 +41,11 @@ class BlockReasonsTest {
         r.set(Source.MIC_RECORD, Grade.BUSY, CALL);
         assertEquals(CALL, r.shown());
         r.set(Source.MIC_SOURCE, Grade.DEVICE, Mic.NO_SOURCE);
-        assertEquals("마이크 장치 없음 — 데스크탑을 다시 켜 주세요", r.shown().get(), "장치 없음·열지 못함이 다른 앱·통화 중보다 앞");
+        assertEquals("마이크 장치 없음 — 데스크톱 다시 시작 필요", r.shown().get(), "장치 없음·열지 못함이 다른 앱·통화 중보다 앞");
         r.set(Source.MIC_PERMISSION, Grade.PERMISSION, BlockReasons.permission(Kind.MIC));
         assertEquals("마이크 권한 없음 — 설정에서 허용", r.shown().get(), "권한 없음이 맨 앞");
         r.clear(Source.MIC_PERMISSION);
-        assertEquals("마이크 장치 없음 — 데스크탑을 다시 켜 주세요", r.shown().get());
+        assertEquals("마이크 장치 없음 — 데스크톱 다시 시작 필요", r.shown().get());
         r.clear(Source.MIC_SOURCE);
         assertEquals(CALL, r.shown());
     }

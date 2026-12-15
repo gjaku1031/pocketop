@@ -46,7 +46,7 @@ public final class FakeBackupPort implements BackupRunner.Port {
     }
     /** "/없는" 은 없는 파일 */
     @Override public BackupRunner.Source find(String guestPath) throws IOException {
-        if (guestPath.equals("/없는")) throw new ShownFailure("파일이 없어요: " + guestPath);
+        if (guestPath.equals("/없는")) throw new ShownFailure("파일 없음: " + guestPath);
         return source(guestPath.isEmpty() ? "가장 최근 백업" : guestPath);
     }
     @Override public BackupRunner.Source picked(String uri) { return source(uri); }

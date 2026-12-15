@@ -31,7 +31,7 @@ class MonitorNoticeTest {
         s.startingMs = 10_000;
         MonitorNotice n = MonitorNotice.of(s);
         assertEquals(MonitorNotice.Kind.STARTING, n.kind);
-        assertEquals("데스크탑 띄우는 중", n.title);
+        assertEquals("데스크톱 시작 중", n.title);
         assertEquals(null, n.phone);
         assertTrue(n.progress());
     }
@@ -46,7 +46,7 @@ class MonitorNoticeTest {
         s = new MonitorNotice.State();
         s.ubuntuInterrupted = true;
         assertEquals(MonitorNotice.Kind.NO_UBUNTU, MonitorNotice.of(s).kind);
-        assertEquals("우분투 설치가 끊겼어요", MonitorNotice.of(s).title);
+        assertEquals("우분투 설치 중단됨", MonitorNotice.of(s).title);
     }
 
     @Test
@@ -54,10 +54,10 @@ class MonitorNoticeTest {
         MonitorNotice.State s = new MonitorNotice.State();
         s.installing = true;
         s.ubuntuInterrupted = true;
-        assertEquals("우분투를 설치하는 중이에요", MonitorNotice.of(s).title);
+        assertEquals("우분투 설치 중", MonitorNotice.of(s).title);
         s.ubuntuInterrupted = false;
         s.noUbuntu = true;
-        assertEquals("우분투를 설치하는 중이에요", MonitorNotice.of(s).title);
+        assertEquals("우분투 설치 중", MonitorNotice.of(s).title);
         s = installed();   // 쓰던 우분투를 갱신하는 동안은 데스크탑의 일을 그대로
         s.desktopUp = true;
         s.installing = true;
@@ -83,8 +83,8 @@ class MonitorNoticeTest {
         s.gaveUp = true;
         MonitorNotice n = MonitorNotice.of(s);
         assertEquals(MonitorNotice.Kind.FAILED, n.kind);
-        assertEquals("데스크탑이 잇달아 꺼져서 멈췄어요", n.title);
-        assertTrue(n.message.contains("타일을 누르면"), n.message);
+        assertEquals("데스크톱이 반복 종료되어 중지됨", n.title);
+        assertTrue(n.message.contains("타일로 다시 시작"), n.message);
         assertTrue(n.phone != null, "폰 화면에도 알린다");
         assertFalse(n.message.contains("닫혔어요"), "한 번도 뜨지 않았으면 닫힌 프로그램이 없다");
     }
@@ -95,13 +95,13 @@ class MonitorNoticeTest {
         s.lost = true;
         MonitorNotice n = MonitorNotice.of(s);
         assertEquals(MonitorNotice.Kind.STARTING, n.kind);
-        assertEquals("데스크탑이 꺼져서 다시 띄우는 중", n.title);
-        assertTrue(n.message.contains("열려 있던 프로그램은 닫혔어요"), n.message);
-        assertTrue(n.phone.contains("닫혔어요"), n.phone);
+        assertEquals("데스크톱이 종료되어 다시 시작 중", n.title);
+        assertTrue(n.message.contains("열려 있던 프로그램은 닫힘"), n.message);
+        assertTrue(n.phone.contains("닫힘"), n.phone);
         s.gaveUp = true;
         n = MonitorNotice.of(s);
         assertEquals(MonitorNotice.Kind.FAILED, n.kind);
-        assertTrue(n.message.contains("열려 있던 프로그램은 닫혔어요"), n.message);
+        assertTrue(n.message.contains("열려 있던 프로그램은 닫힘"), n.message);
         s.held = MonitorNotice.QUIT;
         assertEquals(null, MonitorNotice.of(s).phone, "사용자가 끈 것은 알리지 않는다");
     }

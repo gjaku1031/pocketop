@@ -34,6 +34,8 @@
 **사용자에게 보이는 글**
 - 예외 원문이나 도구의 stderr 를 화면에 내지 않는다. `FailureText.of` 로 무엇이 안 됐고 무엇을 하면 되는지 쓴다. 원문은 로그에 남긴다.
 
+- 화면 글은 [docs/WRITING.md](docs/WRITING.md) 를 따른다: 라벨·상태는 명사형, 오류·확인만 합니다체 한 문장, 해요체·오지랖 없이. CI 의 `tools/ci/writing-check.py` 가 말투와 조사를 보고, 장황한지는 리뷰에서 본다.
+
 **폰 전체에 하나뿐인 이름**
 - 셸 폴더(`/data/local/tmp`)의 파일과 abstract 소켓은 앱마다 나뉘지 않는다. 이름을 `pocketop-` 으로 시작한다. 이전 앱이 제 이름으로 시작하는 이름을 쓰고, 한 폰에 둘이 같이 깔릴 수 있다. 시험은 `PhoneWideNamesTest`.
 

@@ -87,8 +87,8 @@ class SettingsUbuntuTest {
     }
 
     @Test void 종료할_때_하기로_한_것이_줄에_보인다() {
-        assertEquals("종료할 때 해요", row("ubuntu_refresh", full(true, null, null, "ubuntu_refresh")).value());
-        assertEquals("종료할 때 해요", row("backup_import", full(true, null, null, "backup_import")).value());
+        assertEquals("종료할 때", row("ubuntu_refresh", full(true, null, null, "ubuntu_refresh")).value());
+        assertEquals("종료할 때", row("backup_import", full(true, null, null, "backup_import")).value());
     }
 
     @Test void 영어면_한글이_없다() {

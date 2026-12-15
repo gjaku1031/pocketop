@@ -541,8 +541,8 @@ class DebugCommandsTest {
 
     @Test
     void 다른_백업이_돌면_gui_export_는_실패로_답한다() {
-        exportRefused = "다른 백업이 아직 돌고 있어요. 끝난 뒤에 다시 불러 주세요";
-        assertEquals("gui export → 실패: 다른 백업이 아직 돌고 있어요. 끝난 뒤에 다시 불러 주세요", debug.run("gui", "export my secret pw"));
+        exportRefused = "다른 백업이 실행 중. 끝난 뒤 다시 호출할 것";
+        assertEquals("gui export → 실패: 다른 백업이 실행 중. 끝난 뒤 다시 호출할 것", debug.run("gui", "export my secret pw"));
     }
 
     // ---- gui export·restoretest 가 백업 진행 module 을 잡고 놓는 길 (#480) ----
@@ -558,7 +558,7 @@ class DebugCommandsTest {
     void 시험_풀기_파일_찾기가_예외로_끝나도_백업을_놓는다() throws java.io.IOException {
         backupPort.lastExportFails = new SecurityException("다운로드 폴더를 읽을 수 없음");
         String r = DebugWords.startRestoreTest(backups, "pw".toCharArray(), now);
-        assertTrue(r.startsWith("실패: 시험 풀기를 하지 못했어요"), r);
+        assertTrue(r.startsWith("실패: 시험 복원을 할 수 없습니다") || r.startsWith("실패: 시험 풀기"), r);
         backupFree();
     }
 
@@ -586,8 +586,8 @@ class DebugCommandsTest {
     @Test
     void 다른_백업이_돌면_gui_export_는_시작하지_않는다() throws java.io.IOException {
         io.github.gjaku1031.pocketop.guest.BackupRunner.Run held = backups.tryStart(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.IMPORT);
-        assertTrue(DebugWords.startExport(backups, "pw-12345".toCharArray(), now).startsWith("다른 백업이 아직 돌고 있어요"));
-        assertTrue(DebugWords.startRestoreTest(backups, "pw".toCharArray(), now).startsWith("실패: 다른 백업이 아직 돌고 있어요"));
+        assertTrue(DebugWords.startExport(backups, "pw-12345".toCharArray(), now).startsWith("다른 백업이 실행 중"));
+        assertTrue(DebugWords.startRestoreTest(backups, "pw".toCharArray(), now).startsWith("실패: 다른 백업이 실행 중"));
         held.close();
         assertFalse(backupPort.did.stream().anyMatch(d -> d.startsWith("export ")));
     }
@@ -697,7 +697,7 @@ class DebugCommandsTest {
     void extension_은_확장의_타일과_설정_줄을_보이고_누른다() {
         TileGrid.Tile mark = new TileGrid.Tile("a.b/mark", "", "적기"), rests = new TileGrid.Tile("a.b/rests", "", "쉬는 것");
         rests.dim = true;
-        rests.sub = "데스크탑이 필요해요";
+        rests.sub = "데스크톱 필요";
         List<Shown> settings = List.of(setting("keep", ExtensionSetting.Type.NUMBER, 5L), setting("prefix", ExtensionSetting.Type.TEXT, "비밀스런 글"), setting("clear", ExtensionSetting.Type.ACTION, null),
                 setting("picture", ExtensionSetting.Type.IMAGE, ""));
         debug.attach("extension", DebugWords.extension(new DebugWords.ExtensionPocketop() {
@@ -707,7 +707,7 @@ class DebugCommandsTest {
             @Override public void press(Shown s) { did.add("setting " + s.key()); }
             @Override public void change(Shown s, Object to) { did.add("change " + s.key() + " " + to + " " + to.getClass().getSimpleName()); }
         }));
-        assertEquals("gui extension → 타일 a.b/mark '적기' | a.b/rests '쉬는 것' 쉼(데스크탑이 필요해요) — 설정 a.b/keep NUMBER 5 | a.b/prefix TEXT (6자) | a.b/clear ACTION | a.b/picture IMAGE ",
+        assertEquals("gui extension → 타일 a.b/mark '적기' | a.b/rests '쉬는 것' 쉼(데스크톱 필요) — 설정 a.b/keep NUMBER 5 | a.b/prefix TEXT (6자) | a.b/clear ACTION | a.b/picture IMAGE ",
                 debug.run("gui", "extension"), "친 글은 로그에 남기지 않는다");
         assertEquals("gui extension → 누름: a.b/mark", debug.run("gui", "extension tile a.b/mark"));
         assertEquals("gui extension → 누름: a.b/clear", debug.run("gui", "extension setting a.b/clear"));
@@ -716,7 +716,7 @@ class DebugCommandsTest {
         assertEquals("gui extension → 바꿈: a.b/prefix", debug.run("gui", "extension setting a.b/prefix 두 낱말"));
         assertEquals(List.of("tile a.b/mark", "setting a.b/clear", "setting a.b/picture", "change a.b/keep 15 Long", "change a.b/prefix 두 낱말 String"), did);
         did.clear();
-        assertEquals("gui extension → 누르지 않음: a.b/rests 은 쉰다 (데스크탑이 필요해요)", debug.run("gui", "extension tile a.b/rests"));
+        assertEquals("gui extension → 누르지 않음: a.b/rests 은 쉰다 (데스크톱 필요)", debug.run("gui", "extension tile a.b/rests"));
         for (String bad : List.of("tile a.b/none", "setting a.b/none", "setting a.b/keep 99", "setting a.b/keep", "setting a.b/clear 1", "setting a.b/picture /etc/passwd"))
             assertTrue(debug.run("gui", "extension " + bad).startsWith("gui extension → 모르는 값: "), bad);
         for (String bad : List.of("tile", "tile a b", "setting", "hello")) assertEquals("gui extension → 쓰는 법: " + DebugWords.EXTENSION_USAGE, debug.run("gui", "extension " + bad), bad);

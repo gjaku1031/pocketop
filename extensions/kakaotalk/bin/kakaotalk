@@ -98,19 +98,19 @@ You read and accept the terms yourself in Kakao’s installer, which opens next.
 The version isn’t pinned: you get the one Kakao offers now, and after that KakaoTalk updates itself.
 Kakao doesn’t support Linux, so it may stop working after an update.")" || return 1
   free=$(df -Pm "$HOME" | awk 'NR == 2 { print $4 }')
-  [ "$free" -ge $NEED ] || fail "$(t "빈자리가 모자라요: ${NEED}MB 가 있어야 하는데 ${free}MB 남았어요." "Not enough space: ${NEED} MB needed, ${free} MB free.")"
+  [ "$free" -ge $NEED ] || fail "$(t "공간 부족: ${NEED}MB 필요, ${free}MB 남음." "Not enough space: ${NEED} MB needed, ${free} MB free.")"
   mkdir -p "${POCKETOP_EXT_STATE:?}"
   work=$(mktemp -d "$POCKETOP_EXT_STATE/setup.XXXXXX")
   step "$(t "카카오톡 설치 파일을 받는 중 (약 91MB)" "Downloading the KakaoTalk installer (about 91 MB)")"
   watch curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' -o "$work/KakaoTalk_Setup.exe" "$URL" ||
-    fail "$(t "설치 파일을 받지 못했어요. 네트워크를 확인하고 다시 열어 주세요." "Couldn’t download the installer. Check the network and open KakaoTalk again.")"
+    fail "$(t "설치 파일을 받을 수 없습니다. 네트워크를 확인하고 다시 여십시오." "Couldn’t download the installer. Check the network and open KakaoTalk again.")"
   step "$(t "카카오의 서명을 확인하는 중" "Checking Kakao’s signature")"
   verify "$work/KakaoTalk_Setup.exe" ||
-    fail "$(t "받은 파일에서 카카오의 서명을 확인하지 못해 설치하지 않았어요. 파일은 지웠어요." "Couldn’t confirm Kakao’s signature on the downloaded file, so it wasn’t installed. The file was deleted.")"
+    fail "$(t "카카오 서명을 확인할 수 없어 설치하지 않았습니다. 받은 파일은 삭제했습니다." "Couldn’t confirm Kakao’s signature on the downloaded file, so it wasn’t installed. The file was deleted.")"
   prepare
   close
   wine stop "$folder"
-  opening "$(t "카카오의 설치 창을 여는 중이에요. 뜨면 설치를 누르고, 끝나면 로그인해요." "Opening Kakao’s installer. When it appears, install, then log in.")"
+  opening "$(t "카카오 설치 창 여는 중. 설치 후 로그인." "Opening Kakao’s installer. Install, then log in.")"
   wine run --korean --no-gpu "$folder" "$work/KakaoTalk_Setup.exe"
   opened
   [ -e "$exe" ]   # 약관에 동의하지 않았거나 설치 창을 닫았으면 여기서 끝난다
@@ -118,7 +118,7 @@ Kakao doesn’t support Linux, so it may stop working after an update.")" || ret
 
 prepare() {
   step "$(t "윈도우 환경을 준비하는 중 (1~3분)" "Preparing the Windows environment (1–3 minutes)")"
-  watch /opt/pocketop/bin/pocketop-wine prepare --korean "$folder" || fail "$(t "윈도우 환경을 준비하지 못했어요." "Couldn’t prepare the Windows environment.")"
+  watch /opt/pocketop/bin/pocketop-wine prepare --korean "$folder" || fail "$(t "Windows 환경을 준비할 수 없습니다." "Couldn’t prepare the Windows environment.")"
 }
 
 case ${1:-} in
@@ -142,6 +142,6 @@ finish; trap - EXIT
 exec 9>&-
 # 이미 떠 있으면(트레이에 있음) 창은 곧바로 나온다 (wine 확장의 lib/tray.py 가 잠근다)
 if flock -n "$folder/.pocketop-tray" true; then
-  opening "$(t "카카오톡을 여는 중이에요. 창이 뜨기까지 30초쯤 걸려요." "Opening KakaoTalk. The window takes about 30 seconds to appear.")"
+  opening "$(t "카카오톡 여는 중 (30초쯤)." "Opening KakaoTalk (about 30 seconds).")"
 fi
 exec /opt/pocketop/bin/pocketop-wine run --korean --no-gpu --tray "$folder" "$exe"

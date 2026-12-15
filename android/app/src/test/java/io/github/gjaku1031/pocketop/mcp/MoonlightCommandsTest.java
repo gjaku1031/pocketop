@@ -35,7 +35,7 @@ class MoonlightCommandsTest {
         assertEquals(6, cs.all().size());
         for (Command c : cs.all()) {
             Reply r = run(cs, c.name);
-            assertTrue(r.error && r.text.contains("게임 스트리밍이 꺼져 있어요"), c.name + ": " + r.text);
+            assertTrue(r.error && r.text.contains("게임 스트리밍 꺼짐"), c.name + ": " + r.text);
         }
         assertEquals(List.of(), called);
         on = true;

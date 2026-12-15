@@ -211,7 +211,7 @@ press() {
     settings) app=systemsettings ;;
   esac
   if ! found=$(python3 "$POCKETOP_EXT_DIR/find-app.py" "${app%.desktop}"); then
-    case ${LANG:-} in ko*) pocketop-ext notify "앱을 찾지 못했어요: $asked" ;; *) pocketop-ext notify "App not found: $asked" ;; esac
+    case ${LANG:-} in ko*) pocketop-ext notify "앱 없음: $asked" ;; *) pocketop-ext notify "App not found: $asked" ;; esac
     return 1
   fi
   { read -r entry; mapfile -t classes; } <<< "$found"

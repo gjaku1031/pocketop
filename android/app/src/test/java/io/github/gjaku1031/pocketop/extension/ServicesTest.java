@@ -504,7 +504,7 @@ class ServicesTest {
         assertEquals(List.of("TERM startup:aa/once", "TERM service:aa/old"), phone.take());
         port.engine.put("recover", "sed -i 's/\"updating\"/\"installed\"/' '" + record()
                 + "'; echo '{\"ok\": true, \"result\": {\"recovered\": [{\"id\": \"aa\", \"version\": \"1.0.0\", \"was\": \"updating\", \"now\": \"kept\", \"notes\": []}]}}'");
-        assertEquals(List.of("업데이트가 끊겨 전에 쓰던 판으로 되돌렸어요: aa 1.0.0"), new Extensions(port, TestNotices.make()).recover());
+        assertEquals(List.of("업데이트가 끊겨 이전 버전으로 되돌림: aa 1.0.0"), new Extensions(port, TestNotices.make()).recover());
         assertEquals(List.of("start service:aa/old"), phone.take());
     }
 

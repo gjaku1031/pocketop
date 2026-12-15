@@ -29,7 +29,7 @@ for s in pocketop-guest-setup pocketop-desktop-install; do
   sed '/^say() /q' "$S/$s" > "$t/$s"; echo 'say "1/6 가" "1/6 a"' >> "$t/$s"
   both "$s" "== 1/6 가" "== 1/6 a" bash "$t/$s"
 done
-both "pocketop-firefox-install" "데스크탑을 설치하세요" "Install the Ubuntu desktop" bash "$S/pocketop-firefox-install"
+both "pocketop-firefox-install" "데스크톱 필요" "Requires the desktop" bash "$S/pocketop-firefox-install"
 # Chrome 은 언어를 인자로 받는다: 실행하는 줄을 글로 바꿔 본다
 sed 's#^exec /opt/google/chrome/google-chrome#echo#' "$A/pocketop-chrome.sh" > "$t/pocketop-chrome"
 has "pocketop-chrome: 앱이 한국어" "--lang=ko " "$(run POCKETOP_LANG=ko LANG=en_US.UTF-8 HOME="$t" -- bash "$t/pocketop-chrome")"
@@ -38,7 +38,7 @@ both "pocketop-herdr (sh)" "사용법: pocketop-herdr" "usage: pocketop-herdr" s
 both "pocketop-open" "사용법: pocketop-open" "usage: pocketop-open" python3 "$A/pocketop-open"
 both "pocketop-herdr-pty" "사용법: pocketop-herdr-pty" "usage: pocketop-herdr-pty" python3 "$A/pocketop-herdr-pty"
 both "desktop_pack.py" "팩을 먼저 풀어야" "unpack the pack first" python3 "$L/desktop_pack.py" merge "$t"
-both "pocketop-desktop-remove" "목록이 없어요" "list from the desktop install is missing" env POCKETOP_STATE="$t" bash "$S/pocketop-desktop-remove"
+both "pocketop-desktop-remove" "목록 없음" "list from the desktop install is missing" env POCKETOP_STATE="$t" bash "$S/pocketop-desktop-remove"
 # 확장의 로그 (#36): 없는 명령을 적은 서비스를 띄우면 그 확장의 로그에 까닭이 남는다
 mkdir -p "$t/.local/state/pocketop/engine/records"
 echo '{"id": "t-log", "version": "1.0.0", "state": "installed", "dir": "'"$t"'", "scripts": {}, "services": [{"id": "x", "cmd": ["no-such-command"]}]}' \

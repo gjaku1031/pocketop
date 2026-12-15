@@ -51,8 +51,8 @@ class SettingsCommandsTest {
     }
 
     @Test void 이_폰에서_안_되는_설정은_까닭을_붙인다() {
-        unsupported.put(PocketopSettings.PACESETTER, "이 폰에 sfdo 가 없어요");
-        assertTrue(run("settings get pacesetter").text.endsWith(" · 이 폰에서는 안 돼요: 이 폰에 sfdo 가 없어요"));
+        unsupported.put(PocketopSettings.PACESETTER, "이 폰에 sfdo 없음");
+        assertTrue(run("settings get pacesetter").text.endsWith(" · 이 폰에서 지원 안 함: 이 폰에 sfdo 없음"));
         assertFalse(run("settings get monitorHz").text.contains("안 돼요"));
     }
 
@@ -80,7 +80,7 @@ class SettingsCommandsTest {
 
     @Test void 모니터_주사율은_60_120_144_와_커스텀_정수를_받는다() {
         // #389 정한 것: 60(경주 끔) / 120 / 144 / 커스텀 (RaceShell 의 목표 범위 30~360). 기본 120
-        assertEquals("monitorHz = 120 (기본값) — 모니터 주사율 (60 이 아니면 꽂는 순간 걸기, 무선 디버깅, 다음 꽂기부터)"
+        assertEquals("monitorHz = 120 (기본값) — 모니터 주사율 (60이 아니면 연결 순간에 걸기, 무선 디버깅 필요, 다음 연결부터)"
                 + " [60(60Hz (경주 끔)) | 120(120Hz) | 144(144Hz) | 커스텀: 30~360 정수]", run("settings get monitorHz").text);
         assertFalse(run("settings set monitorHz 144").error);
         assertEquals("144", store.get(PocketopSettings.MONITOR_HZ));

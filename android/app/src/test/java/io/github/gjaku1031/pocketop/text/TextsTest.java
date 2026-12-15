@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 class TextsTest {
     @Test void 언어마다_그_글이_나온다() {
         assertEquals("폰 터미널", Texts.get(R.string.home_phone_terminal));
-        assertEquals("셸 권한: 붙는 중", Texts.get(R.string.usage_shell, Texts.get(R.string.shell_connecting)));
+        assertEquals("셸 권한: 연결 중", Texts.get(R.string.usage_shell, Texts.get(R.string.shell_connecting)));
         TestTexts.use("en");
         assertEquals("Phone terminal", Texts.get(R.string.home_phone_terminal));
         assertEquals("Shell access: connecting", Texts.get(R.string.usage_shell, Texts.get(R.string.shell_connecting)));

@@ -24,7 +24,7 @@ import java.util.zip.GZIPOutputStream;
 
 /** 가져오기가 고른 파일의 gzip 을 푸는 길 */
 class BackupUnzipTest {
-    private static final String PASSWORD = "testpass123", OURS = "Pocketop 백업 파일이 아니거나 파일이 깨졌어요";
+    private static final String PASSWORD = "testpass123", OURS = "Pocketop 백업 파일이 아니거나 손상되었습니다";
     private static final byte[] KEY = new byte[300_000];
     static { new java.util.Random(7).nextBytes(KEY); }
 
@@ -90,6 +90,6 @@ class BackupUnzipTest {
     }
 
     @Test void gzip_이_아닌_파일은_고를_파일을_알린다() {
-        refused(new ByteArrayInputStream("그냥 글".getBytes(StandardCharsets.UTF_8)), "e", "Pocketop 백업 파일이 아니에요 (다운로드/Pocketop 의 .pocketopbak 파일을 골라 주세요)");
+        refused(new ByteArrayInputStream("그냥 글".getBytes(StandardCharsets.UTF_8)), "e", "Pocketop 백업 파일이 아닙니다 (.pocketopbak 파일 필요)");
     }
 }

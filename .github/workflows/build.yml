@@ -115,6 +115,10 @@ jobs:
       - name: 옛 이름 검사 (deck 을 새로 쓰지 않기)
         run: python3 tools/ci/deck-check.py --selftest && python3 tools/ci/deck-check.py
 
+      # 화면 글(docs/WRITING.md): 해요체, 영문 뒤 띄운 조사, 금지 표현, 라벨의 문장, 영어 Title Case·수다, 두 언어의 짝이 어긋나면 실패. 자체 시험 포함, 1초
+      - name: 화면 글 검사 (docs/WRITING.md)
+        run: python3 tools/ci/writing-check.py --selftest && python3 tools/ci/writing-check.py
+
       # 게스트 쪽(#12): guest/ 의 스크립트·QML 에 한국어로만 보이는 글이 새로 생기면 실패. 두 언어는 t "한국어" "English" 로 준다.
       # 로그와 확장으로 나갈 글은 tools/ci/guest-hangul-allow.txt (줄기만 한다). 자체 시험 포함, 1초
       - name: 게스트 한글 검사 (안내는 두 언어로)

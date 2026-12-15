@@ -37,8 +37,8 @@ class CableHelpTest {
         help.seen(false, false);
         assertTrue(pending.isEmpty());
         assertFalse(help.late());
-        assertEquals("모니터가 안 보여요?  ›", CableHelp.bar(Page.DESKTOP, none(help.late())));
-        assertEquals("모니터가 안 보여요?  ›", CableHelp.bar(Page.MOONLIGHT, none(help.late())));
+        assertEquals("모니터가 보이지 않음  ›", CableHelp.bar(Page.DESKTOP, none(help.late())));
+        assertEquals("모니터가 보이지 않음  ›", CableHelp.bar(Page.MOONLIGHT, none(help.late())));
     }
 
     @Test void 꽂힌_것이_보이는데_5초_넘게_모니터가_없으면_글이_바뀐다() {
@@ -50,7 +50,7 @@ class CableHelpTest {
         wait5s();
         assertTrue(help.late());
         assertEquals(1, changes);
-        assertEquals("꽂은 것은 보이는데 모니터가 안 보여요  ›", CableHelp.bar(Page.DESKTOP, none(help.late())));
+        assertEquals("연결은 보이지만 모니터가 보이지 않음  ›", CableHelp.bar(Page.DESKTOP, none(help.late())));
         help.seen(false, false);
         assertFalse(help.late(), "뽑으면 바로 거둔다");
         assertEquals(2, changes);
@@ -92,8 +92,8 @@ class CableHelpTest {
     }
 
     @Test void 모니터_상태_창의_단추는_모니터가_없을_때만_있다() {
-        assertEquals("모니터가 안 보여요?  ›", CableHelp.link(none(false)));
-        assertEquals("모니터가 안 보여요?  ›", CableHelp.link(none(true)));
+        assertEquals("모니터가 보이지 않음  ›", CableHelp.link(none(false)));
+        assertEquals("모니터가 보이지 않음  ›", CableHelp.link(none(true)));
         assertNull(CableHelp.link(new MonitorSummary("DELL", 2560, 1440, 0, List.of(60), 120, "모니터 깨어나는 중")), "잡혔는데 케이블을 보라고 하지 않는다");
     }
 
@@ -108,7 +108,7 @@ class CableHelpTest {
 
     @Test void 확인할_차례는_케이블_입력_다시_꽂기_다른_것() {
         List<CableHelp.Step> ko = CableHelp.steps();
-        assertEquals(List.of("영상이 되는 케이블인지 보세요", "모니터의 전원과 입력을 보세요", "뽑았다 다시 꽂아 보세요", "다른 케이블이나 다른 모니터로 해 보세요"),
+        assertEquals(List.of("영상 지원 케이블인지 확인", "모니터 전원과 입력 확인", "다시 연결", "다른 케이블이나 모니터로 확인"),
                 ko.stream().map(CableHelp.Step::title).toList());
         TestTexts.use("en");
         List<CableHelp.Step> en = CableHelp.steps();

@@ -150,7 +150,7 @@ class NoticesTest {
         gate.secure = false;
         assertEquals(Notices.Allow.NO_LOCK, notices.allow(waitForOne(), gate));
         assertTrue(r.get().error);
-        assertTrue(r.get().text.contains("화면 잠금을 설정해야"), r.get().text);
+        assertTrue(r.get().text.contains("화면 잠금이 있어야"), r.get().text);
         assertEquals(0, ran);
         assertEquals(0, gate.asked);
     }

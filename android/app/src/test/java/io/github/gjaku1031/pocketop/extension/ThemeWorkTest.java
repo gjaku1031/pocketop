@@ -51,7 +51,7 @@ class ThemeWorkTest {
         pick(ThemeWork.NONE);
         run();
         assertTrue(port.pocketop.saved.isEmpty(), port.pocketop.saved.toString());
-        assertEquals(List.of("테마를 입혔어요", "테마를 해제했어요"), told);
+        assertEquals(List.of("테마 적용됨", "테마 해제됨"), told);
         assertEquals(Arrays.asList("look/a", null, "", null), states);
         assertEquals(List.of(), asked);
     }
@@ -80,7 +80,7 @@ class ThemeWorkTest {
         run();
         pick(ThemeWork.NONE);
         run();
-        assertEquals(List.of("테마를 입히지 못했어요: 백업 중이에요. 끝난 뒤에 다시 해 주세요", "테마를 해제하지 못했어요: 백업 중이에요. 끝난 뒤에 다시 해 주세요"), told);
+        assertEquals(List.of("테마를 적용할 수 없습니다. 백업 중입니다. 끝난 뒤 다시 시도하십시오", "테마를 해제할 수 없습니다. 백업 중입니다. 끝난 뒤 다시 시도하십시오"), told);
         assertNull(work.doing());
     }
 }

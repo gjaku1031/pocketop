@@ -37,7 +37,7 @@ class McpServerTest {
                 return Reply.ok("오래 걸리는 일 끝");
             }))
             .add(Command.of("ask", "확인받는 일").body(c -> c.confirm("호스트 키", "SHA256:abc") ? Reply.ok("믿었어요") : Reply.fail("믿지 않았어요")))
-            .add(Command.of("ask_task", "확인받는 긴 일").task().body(c -> c.confirm("덮어쓰기", "정말?") ? Reply.ok("덮었어요") : Reply.fail("그만뒀어요")))
+            .add(Command.of("ask_task", "확인받는 긴 일").task().body(c -> c.confirm("덮어쓰기", "정말?") ? Reply.ok("덮었어요") : Reply.fail("취소됨")))
             .add(Command.of("wipe", "초기화").dangerous().body(c -> { ran.add("wipe"); return Reply.ok("지웠어요"); }))
             .add(Command.of("token", "토큰 넣기").body(c -> {
                 char[] s = c.secret("토큰", "github_pat_…");

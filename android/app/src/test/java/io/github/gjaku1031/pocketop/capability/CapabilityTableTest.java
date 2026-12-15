@@ -55,7 +55,7 @@ class CapabilityTableTest {
         CapabilityTable t = CapabilityTable.of(NOTE20);
         assertEquals(Capability.values().length, t.rows().size());
         assertEquals(Capability.values().length, t.text().split("\n").length);
-        assertTrue(t.text().startsWith("기준 화면을 모니터로: 안 됨 — 이 폰에 sfdo 가 없어요"), t.text());
+        assertTrue(t.text().startsWith("기준 화면을 모니터로: 안 됨 — 이 폰에 sfdo 없음"), t.text());
     }
 
     @Test void 설정이_기대는_능력() {

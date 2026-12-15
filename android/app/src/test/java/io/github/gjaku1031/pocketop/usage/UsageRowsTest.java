@@ -79,10 +79,10 @@ class UsageRowsTest {
     void 셸이_없으면_표면_온도는_모르고_까닭을_한_줄로() {
         UsageSnapshot s = full();
         s.skinC = Float.NaN;
-        s.shellNote = "무선 디버깅이 꺼져 있어요";
+        s.shellNote = "무선 디버깅 꺼짐";
         List<Line> rows = UsageRows.of(s, null);
         assertEquals("AP 43° · 표면 —", row(rows, "온도").value());
-        assertEquals("셸 권한: 무선 디버깅이 꺼져 있어요", rows.get(rows.size() - 1).value());
+        assertEquals("셸 권한: 무선 디버깅 꺼짐", rows.get(rows.size() - 1).value());
     }
 
     @Test

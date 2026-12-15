@@ -95,7 +95,7 @@ class SettingsExtensionsTest {
 
     @Test void 쉬는_확장의_줄은_까닭을_보인다() {
         Row r = SettingsExtensions.of("a.b", List.of(new Shown(HIDE.item(), true, true))).get(0);
-        assertEquals("도움말\n데스크탑이 필요해요", r.sub());
+        assertEquals("도움말\n데스크톱 필요", r.sub());
     }
 
     @Test void 줄에서_항목을_도로_찾는다() {
@@ -128,6 +128,6 @@ class SettingsExtensionsTest {
         presses.step(HEIGHT, 1);
         presses.step(HEIGHT, -1);
         failed.run();
-        assertEquals(List.of("session=a", "height=6", "height=2", "이름 reset: 실행하지 못했어요"), did);
+        assertEquals(List.of("session=a", "height=6", "height=2", "이름 reset: 실행할 수 없음"), did);
     }
 }

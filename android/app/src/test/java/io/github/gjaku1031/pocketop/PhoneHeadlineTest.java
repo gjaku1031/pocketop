@@ -18,8 +18,8 @@ import java.util.List;
 
 /** 폰 홈 머리줄 상태 글 고르기 (#303): 사람이 알아야 하는 상태만, 급한 것부터 */
 class PhoneHeadlineTest {
-    private static final String CLAUDE_WAITING = "Claude 가 입력을 기다려요", KEYBOARD_OFF = "키보드 잡기 꺼짐",
-            WIFI_NAP = "와이파이가 잠깐씩 멈춰요 — 모바일 데이터를 꺼 보세요", VPN_LOSS = "VPN 을 지나 영상이 끊겨요 — VPN 앱에서 집 주소 빼기·우회 허용", WIRELESS_OFF = "무선 디버깅 꺼짐 — 켜고 다시 꽂으면 120Hz";
+    private static final String CLAUDE_WAITING = "Claude 입력 대기 중", KEYBOARD_OFF = "키보드 잡기 꺼짐",
+            WIFI_NAP = "Wi-Fi 연결 불안정 — 모바일 데이터 끄기 권장", VPN_LOSS = "VPN 때문에 영상 끊김 — VPN 앱에서 집 주소 제외·우회 허용", WIRELESS_OFF = "무선 디버깅 꺼짐 — 켜고 다시 꽂으면 120Hz";
 
     /** 잠깐 알림·알릴 것 없을 때 글이 없는 머리줄 module */
     private final PhoneHeadline head = new PhoneHeadline(() -> 0, (ms, r) -> { });
@@ -56,7 +56,7 @@ class PhoneHeadlineTest {
 
     @Test void 기준_화면은_할_일_한_마디와_함께() {
         String t = head.text(new State(false, Guest.OK, PacesetterStatus.NO_PORT, true));
-        assertEquals("기준 화면이 모니터가 아니에요 — 무선 디버깅을 껐다 켜 주세요", t);
+        assertEquals("기준 화면이 모니터가 아님 — 무선 디버깅을 껐다 켜기", t);
         for (PacesetterStatus p : PacesetterStatus.values()) assertNotNull(PhoneHeadline.pacerTodo(p), p.name());
         assertTrue(PhoneHeadline.pacerTodo(PacesetterStatus.FAILED).startsWith("설정 > 모니터"));
         assertTrue(PhoneHeadline.pacerTodo(PacesetterStatus.OFF).startsWith("설정 > 모니터"), "켜고 끄는 줄과 다시 걸기가 있는 묶음 (#134)");
@@ -76,14 +76,14 @@ class PhoneHeadlineTest {
 
     @Test void 페어링이_풀렸으면_포트가_아니라_다시_페어링을_말한다() {
         // #456: Pocketop 키를 무선 디버깅이 더는 믿지 않는데 '와이파이·무선 디버깅을 봐 주세요'(NO_PORT)로 알렸다
-        assertEquals("기준 화면 페어링이 풀렸어요 — 설정 > 연결과 권한에서 다시 페어링",
+        assertEquals("기준 화면 페어링 해제됨 — 설정 > 연결과 권한에서 다시 페어링",
                 head.text(new State(false, Guest.OK, PacesetterStatus.NOT_PAIRED, true).pairingLost(true)));
         assertNull(head.text(new State(false, Guest.OK, PacesetterStatus.NOT_PAIRED, false).pairingLost(true)), "모니터가 없으면 조용");
     }
 
     @Test void 한_번도_페어링하지_않았으면_처음_페어링_안내() {
         // 메인 12-08: '풀렸어요' 는 페어링된 적이 있을 때만. 처음이면 main 의 NOT_PAIRED 글 그대로
-        assertEquals("기준 화면이 모니터가 아니에요 — 설정 > 연결과 권한에서 페어링",
+        assertEquals("기준 화면이 모니터가 아님 — 설정 > 연결과 권한에서 페어링",
                 head.text(new State(false, Guest.OK, PacesetterStatus.NOT_PAIRED, true)));
     }
 
@@ -98,8 +98,8 @@ class PhoneHeadlineTest {
 
     @Test void 와이파이_쉼은_키보드_잡기_다음() {
         // #305: 지금 보는 영상이 끊기는 까닭이라 우분투·기준 화면보다 앞. 글은 증상과 해 볼 일만 (사용자 12-13)
-        assertEquals("와이파이가 잠깐씩 멈춰요 — 모바일 데이터를 꺼 보세요", head.text(quiet().wifiNap(true, true)));
-        assertEquals("와이파이가 잠깐씩 멈춰요 — 공유기의 5GHz 채널을 바꿔 보세요", head.text(quiet().wifiNap(true, false)), "이미 꺼 둔 모바일 데이터를 끄라고 하지 않는다 (#65)");
+        assertEquals("Wi-Fi 연결 불안정 — 모바일 데이터 끄기 권장", head.text(quiet().wifiNap(true, true)));
+        assertEquals("Wi-Fi 연결 불안정 — 공유기의 5GHz 채널 변경 권장", head.text(quiet().wifiNap(true, false)), "이미 꺼 둔 모바일 데이터를 끄라고 하지 않는다 (#65)");
         assertNull(head.text(quiet().wifiNap(false, true)));
         List<String> ls = lines(new State(true, Guest.MISSING, PacesetterStatus.APPLIED, false).wifiNap(true, true).keyboardOff(true));
         assertEquals(List.of(CLAUDE_WAITING, KEYBOARD_OFF, WIFI_NAP, "우분투 없음 — 설정 > 우분투에서 설치"), ls,

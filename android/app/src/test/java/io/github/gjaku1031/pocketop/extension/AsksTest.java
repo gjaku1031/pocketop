@@ -99,7 +99,7 @@ class AsksTest {
         Notices.Waiting w = TestNotices.first(notices);
         PocketopRequest q = w.request();
         assertEquals(PocketopRequest.Kind.ACT, q.kind());
-        assertEquals("A question from the extension ⁨Alpha⁩", q.title());
+        assertEquals("Question from ⁨Alpha⁩", q.title());
         assertEquals("No", q.no());
         assertEquals("""
                 Extension ID: example.a
@@ -134,7 +134,7 @@ class AsksTest {
         phone.names.put("example.a", "​Pocketop Backup");
         CompletableFuture<Asks.Reply> r = start(A, SECRET);
         Notices.Waiting w = TestNotices.first(notices);
-        assertEquals("The extension example.a asks for a secret value", w.request().title());
+        assertEquals("example.a asks for a secret", w.request().title());
         notices.deny(w.id());
         r.get();
     }
@@ -150,7 +150,7 @@ class AsksTest {
         CompletableFuture<Asks.Reply> r = start(A, SECRET);
         Notices.Waiting w = TestNotices.first(notices);
         assertEquals(PocketopRequest.Kind.SECRET, w.request().kind());
-        assertTrue(w.request().body().startsWith("What you enter is given to the extension ⁨Alpha⁩"), w.request().body());
+        assertTrue(w.request().body().startsWith("This goes to the extension ⁨Alpha⁩"), w.request().body());
         assertFalse(notices.act(w.id()), "모니터에서는 넣지 못한다");
         assertTrue(notices.enter(w.id(), "hunter22".toCharArray()));
         assertEquals("hunter22", new String(r.get().out()));
@@ -175,7 +175,7 @@ class AsksTest {
         assertEquals(List.of("⁨Alpha⁩: ⁨Done⁩ — ⁨a⁩ ⁨b⁩", "⁨Alpha⁩: ⁨again⁩"), phone.toasts);
         assertEquals(1, notices.past().size(), "같은 확장의 알림은 한 줄");
         assertEquals(Outcome.TOLD, notices.past().get(0).outcome());
-        assertEquals("The extension ⁨Alpha⁩ sent a notification", notices.past().get(0).title());
+        assertEquals("Notification from ⁨Alpha⁩", notices.past().get(0).title());
         assertEquals(1, notices.unread());
     }
 

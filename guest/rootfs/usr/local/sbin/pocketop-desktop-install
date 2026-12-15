@@ -89,7 +89,7 @@ if [ -s "$ASIDE/status" ]; then
 elif [ -e /usr/bin/startplasma-wayland ]; then
   say "1/6 패키지 목록은 이미 합쳤음" "1/6 Package lists already merged"
 else
-  t "데스크탑 팩이 풀려 있지 않아요 (앱의 '데스크탑 설치'로 받으세요)" "The desktop pack isn’t unpacked (get it with Install Ubuntu desktop in the app)" >&2
+  t "데스크톱 팩이 풀려 있지 않음 (앱의 ‘우분투 데스크톱 설치’로 받기)" "The desktop pack isn’t unpacked (get it with Install Ubuntu desktop in the app)" >&2
   exit 1
 fi
 
@@ -146,7 +146,7 @@ rm -f /etc/apt/apt.conf.d/20auto-upgrades /etc/apt/apt.conf.d/50unattended-upgra
 # 저장소를 못 받아도 데스크탑 설치는 끝까지 간다: 팩에 든 Firefox 가 이미 있다.
 # 사람이 지운 Firefox 는 다시 깔지 않는다 (결정 104). 다시 쓰려면 apt install firefox 나 pocketop-firefox-install 을 손으로
 if grep -qx firefox /var/lib/pocketop/removed-apps 2>/dev/null; then
-  t "   Firefox 는 지운 앱이라 깔지 않음" "   Firefox was removed, so it isn’t installed again"
+  t "   Firefox는 삭제한 앱이라 설치하지 않음" "   Firefox was removed, so it isn’t installed again"
 else
   /usr/local/sbin/pocketop-firefox-install || true
 fi
@@ -164,7 +164,7 @@ fi
 if [ -n "$TRANSLATE" ]; then
   say "   한국어 번역 받기 (약 135 MB)" "   Downloading Korean translations (about 135 MB)"
   # 번역을 못 받아도 데스크탑은 쓸 수 있다. 다시 설치하면 빠진 것만 받는다
-  translations || t "   번역을 다 받지 못했어요: '데스크탑 설치'를 다시 누르면 이어서 받아요" "   Couldn’t get all translations: run Install Ubuntu desktop again to get the rest"
+  translations || t "   번역을 모두 받지 못함: ‘우분투 데스크톱 설치’를 다시 누르면 이어서 받음" "   Couldn’t get all translations: run Install Ubuntu desktop again to get the rest"
 fi
 
 say "6/6 라이브러리 경로·캐시" "6/6 Library paths and caches"

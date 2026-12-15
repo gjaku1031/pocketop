@@ -106,7 +106,7 @@ class AgentExtensionsTest {
         official(manifest("ssh", "1.0.0"));
         lists.partOf("pack");
         String text = get(call("extension list ssh")).text;
-        assertTrue(text.lines().anyMatch(l -> l.startsWith("- ssh 1.0.0 · ") && l.contains("pack") && l.endsWith(" 에 들어 있어요")), text);
+        assertTrue(text.lines().anyMatch(l -> l.startsWith("- ssh 1.0.0 · ") && l.contains("pack") && l.endsWith("에 포함")), text);
     }
 
     /** Claude 는 부품도 본다: 무엇이 깔려 있는지 사실대로 답하고, 새 판은 그 확장의 것으로만 적는다 (#189) */
@@ -129,7 +129,7 @@ class AgentExtensionsTest {
         FutureTask<Reply> f = call("extension install ssh");
         PocketopRequest asked = TestNotices.first(notices).request();
         assertEquals(PocketopRequest.Kind.APPROVE, asked.kind());
-        assertTrue(asked.list().about().contains("Claude 가 부탁한 일"), asked.list().about());
+        assertTrue(asked.list().about().contains("Claude가 요청한 작업"), asked.list().about());
         assertEquals(List.of("check"), port.commands());
         assertFalse(new File(port.guestRoot(), "opt/pocketop/ext").exists());
         assertTrue(progress.get(0).contains("확장 설치 ssh"), progress.toString());
@@ -148,7 +148,7 @@ class AgentExtensionsTest {
         notices.deny(TestNotices.first(notices).id());
         Reply r = get(f);
         assertTrue(r.error);
-        assertTrue(r.text.contains("허용하지 않았어요"), r.text);
+        assertTrue(r.text.contains("허용 안 됨"), r.text);
         assertEquals(List.of("check"), port.commands());
         nothingLeft();
     }
@@ -160,7 +160,7 @@ class AgentExtensionsTest {
         assertFalse(r.error, r.text);
         assertEquals(List.of("check", "install"), port.commands());
         assertEquals(1, told().size());
-        assertTrue(told().get(0).startsWith("Claude 가 부탁한 일: ") && told().get(0).contains("업데이트했어요"), told().toString());
+        assertTrue(told().get(0).startsWith("Claude가 요청한 작업: ") && told().get(0).contains("업데이트됨"), told().toString());
         nothingLeft();
     }
 
@@ -212,7 +212,7 @@ class AgentExtensionsTest {
     @Test void 목록에_없는_것은_받지_않는다() throws Exception {
         Reply r = get(call("extension install https://example.com/x.tar.gz"));
         assertTrue(r.error);
-        assertTrue(r.text.contains("목록에 그런 확장이 없어요"), r.text);
+        assertTrue(r.text.contains("목록에 그런 확장이 없음"), r.text);
         assertEquals(List.of(), port.commands());
         nothingLeft();
     }
@@ -224,7 +224,7 @@ class AgentExtensionsTest {
         FutureTask<Reply> f = call("extension install ssh");
         TestNotices.first(notices);
         caller.interrupt();
-        assertTrue(get(f).text.contains("그만뒀어요"));
+        assertTrue(get(f).text.contains("취소됨"));
         assertEquals(List.of("check"), port.commands());
         nothingLeft();
     }
@@ -239,7 +239,7 @@ class AgentExtensionsTest {
         caller.interrupt();
         Reply r = get(f);
         assertTrue(undone.exists(), "엔진이 홀로 남지 않는다");
-        assertTrue(r.text.contains("설치 전으로 되돌렸어요"), r.text);
+        assertTrue(r.text.contains("취소됨"), r.text);
         nothingLeft();
     }
 
@@ -256,7 +256,7 @@ class AgentExtensionsTest {
         // 시작하기 전에 그만둔 일은 자리가 나도 하지 않는다
         port.installed(manifest("ssh", "1.0.0"), "official");
         port.calls.clear();
-        assertTrue(extensions.remove(by, "ssh", false, false).title().contains("그만뒀어요"));
+        assertTrue(extensions.remove(by, "ssh", false, false).title().contains("취소됨"));
         assertFalse(port.commands().contains("uninstall"));
     }
 
@@ -270,7 +270,7 @@ class AgentExtensionsTest {
         assertFalse(r.error, r.text);
         assertEquals(List.of("uninstall", "ssh", "--changed", "restore"), port.calls.get(1));
         assertEquals(1, told().size());
-        assertTrue(told().get(0).startsWith("Claude 가 부탁한 일: ") && told().get(0).contains("제거했어요"), told().toString());
+        assertTrue(told().get(0).startsWith("Claude가 요청한 작업: ") && told().get(0).contains("제거됨"), told().toString());
         nothingLeft();
     }
 
@@ -317,7 +317,7 @@ class AgentExtensionsTest {
         port.open = java.util.Set.of("ssh");
         FutureTask<Reply> f = call("extension remove ssh");
         PocketopRequest asked = TestNotices.first(notices).request();
-        assertTrue(asked.list().about().contains("에서 연 프로그램이 닫혀요."), asked.list().about());
+        assertTrue(asked.list().about().contains("에서 연 프로그램이 닫힙니다."), asked.list().about());
         notices.deny(TestNotices.first(notices).id());
         assertTrue(get(f).error);
         assertEquals(List.of("plan-uninstall"), port.commands());
@@ -338,7 +338,7 @@ class AgentExtensionsTest {
             assertEquals(List.of("plan-uninstall"), port.commands(), c.line);
         }
         plan("\"dependents\": [\"top\"]");
-        assertTrue(get(call("extension remove ssh")).text.contains("이 확장이 있어야 하는 확장이 있어요: top"), "묻기 전에 거절한다");
+        assertTrue(get(call("extension remove ssh")).text.contains("이 확장을 필요로 하는 확장이 있음: top"), "묻기 전에 거절한다");
         nothingLeft();
     }
 
@@ -354,12 +354,12 @@ class AgentExtensionsTest {
             allow(keep);
             Reply r = get(f);
             assertEquals(List.of("uninstall", "ssh", "--changed", keep ? "keep" : "restore"), port.calls.get(1));
-            assertTrue(r.text.contains(keep ? "지금 그대로 두었어요" : "설치 전으로 되돌렸어요"), r.text);
+            assertTrue(r.text.contains(keep ? "그대로 둠" : "설치 전으로 되돌림"), r.text);
         }
     }
 
     @Test void 깔리지_않은_id_는_엔진에_넘기지_않는다() throws Exception {
-        assertTrue(get(call("extension remove --purge")).text.contains("설치돼 있지 않아요"));
+        assertTrue(get(call("extension remove --purge")).text.contains("설치되어 있지 않음"));
         assertEquals(List.of(), port.commands());
     }
 
@@ -384,7 +384,7 @@ class AgentExtensionsTest {
 
     /** 앱 설정의 스위치라 확인창을 지나지 않는다: Claude 의 청으로는 바꾸지 않는다 */
     @Test void 게임_스트리밍은_목록에_보이지만_명령으로_켜고_끄지_않는다() throws Exception {
-        assertTrue(get(call("extension list")).text.contains("- game-streaming · Pocketop 에 들어 있음"));
+        assertTrue(get(call("extension list")).text.contains("- game-streaming · Pocketop 내장"));
         for (String line : List.of("extension install game-streaming", "extension remove game-streaming")) {
             Reply r = get(call(line));
             assertTrue(r.error && r.text.contains("폰의 마켓에서"), r.text);

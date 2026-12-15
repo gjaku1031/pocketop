@@ -101,8 +101,8 @@ class RelaunchDecisionTest {
                 "붙음 → 그대로",
                 "봄 119.995 60 → 알리기만");             // 새로 띄운 세션도 다르면 PC 가 못 낸다
 
-        assertEquals(List.of("스트림 PC 의 화면이 60fps 로 남아 있어 PC 세션을 끝내고 119.995fps 로 다시 띄워요"), shown);
-        assertEquals("스트림 PC 의 화면이 60fps 로 남아 있어 PC 세션을 끝내고 119.995fps 로 다시 띄워요 (이어 붙은 PC 세션의 가상 디스플레이는 예전 주사율 그대로다)",
+        assertEquals(List.of("스트림 PC의 화면이 60fps라 PC 세션을 종료하고 119.995fps로 다시 실행"), shown);
+        assertEquals("스트림 PC의 화면이 60fps라 PC 세션을 종료하고 119.995fps로 다시 실행 (이어 붙은 PC 세션의 가상 디스플레이는 예전 주사율 그대로다)",
                 logs.get(1));
     }
 
@@ -191,8 +191,8 @@ class RelaunchDecisionTest {
                 "끝냄", "요청 143.971", "띄움", "붙음 → 그대로",
                 "모니터 143.971 → 그대로");
 
-        assertEquals(List.of("모니터 주사율이 바뀌어 PC 세션을 끝내고 143.971fps 로 다시 띄워요"), shown);
-        assertEquals(List.of("모니터 주사율이 바뀌어 PC 세션을 끝내고 143.971fps 로 다시 띄워요 (붙어 있던 스트림은 119.995fps 로 요청한 것)"),
+        assertEquals(List.of("모니터 주사율이 바뀌어 PC 세션을 종료하고 143.971fps로 다시 실행"), shown);
+        assertEquals(List.of("모니터 주사율이 바뀌어 PC 세션을 종료하고 143.971fps로 다시 실행 (붙어 있던 스트림은 119.995fps 로 요청한 것)"),
                 logs.subList(1, logs.size()), "처음 줄은 붙을 때의 '띄울 때 요청한 fps 를 Pocketop 이 모른다'");
     }
 
@@ -247,7 +247,7 @@ class RelaunchDecisionTest {
 
         news("청함", "요청 119.995",
                 "붙음 → 다시 띄움");
-        assertEquals(List.of("스트림 PC 의 화면이 143.971Hz 로 남아 있어 PC 세션을 끝내고 119.995fps 로 다시 띄워요"), shown);
+        assertEquals(List.of("스트림 PC의 화면이 143.971Hz라 PC 세션을 종료하고 119.995fps로 다시 실행"), shown);
         assertEquals(List.of("이어 붙은 PC 세션을 Pocketop 이 143.971fps 로 띄웠다: 이번 요청 119.995fps 와 달라 가상 디스플레이가 143.971Hz 그대로다"
                 + " (Apollo 는 이어 붙을 때 모드를 다시 걸지 않는다) — PC 세션을 끝내고 다시 띄운다 (Pocketop 이 띄운 세션만 안다: 다른 기기나 PC 쪽에서 다시"
                 + " 띄웠으면 모른다)"), logs);
@@ -458,7 +458,7 @@ class RelaunchDecisionTest {
         RelaunchDecision.Watch w = new RelaunchDecision.Watch(ASKED_120);
 
         assertEquals(60.0, watch30(w, ASKED_120, AT60, "다시 띄움"), 0.01);
-        assertEquals(List.of("스트림 PC 의 화면이 60fps 로 남아 있어 PC 세션을 끝내고 119.995fps 로 다시 띄워요"), shown);
+        assertEquals(List.of("스트림 PC의 화면이 60fps라 PC 세션을 종료하고 119.995fps로 다시 실행"), shown);
     }
 
     @Test

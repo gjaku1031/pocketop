@@ -152,7 +152,7 @@ class MarketDeskTest {
         until(() -> desk.state().job() != null && desk.state().job().stage() == Extensions.Stage.ASKING);
         assertFalse(desk.installFile(FakeExtensionPort.archive(one)::open), "한 번에 하나");
         String asked = TestNotices.first(notices).toString();
-        assertTrue(asked.contains("파일로 넣은 확장"), asked);
+        assertTrue(asked.contains("파일로 설치한 확장"), asked);
         port.installed(one, "file");
         allow();
         assertTrue(done().get(0).done());
@@ -181,10 +181,10 @@ class MarketDeskTest {
             @Override public int read(byte[] b, int off, int len) { return len; }
         };
         Map<String, List<Offer.Archive>> refused = Map.of(
-                "깨졌어요", List.of(() -> new ByteArrayInputStream(new byte[0]), () -> new ByteArrayInputStream("<html>".getBytes()), () -> new ByteArrayInputStream(whole, 0, whole.length / 2), () -> new ByteArrayInputStream(gzips),
+                "손상됨", List.of(() -> new ByteArrayInputStream(new byte[0]), () -> new ByteArrayInputStream("<html>".getBytes()), () -> new ByteArrayInputStream(whole, 0, whole.length / 2), () -> new ByteArrayInputStream(gzips),
                         FakeExtensionPort.archive(new TarBuilder().file("x/README.md", 0644, "manifest 가 없다"))),
-                "너무 커요", List.of(FakeExtensionPort.archive(big), FakeExtensionPort.archive(many), () -> endless),
-                "공식 확장이 쓰는 id", List.of(FakeExtensionPort.archive(ext("ssh", "9.0.0")), FakeExtensionPort.archive(ext("alice.star", "9.0.0")), FakeExtensionPort.archive(ext("newcomer", "1.0.0"))),
+                "너무 큼", List.of(FakeExtensionPort.archive(big), FakeExtensionPort.archive(many), () -> endless),
+                "공식 확장의 id", List.of(FakeExtensionPort.archive(ext("ssh", "9.0.0")), FakeExtensionPort.archive(ext("alice.star", "9.0.0")), FakeExtensionPort.archive(ext("newcomer", "1.0.0"))),
                 "권한", List.of(() -> { throw new IOException(new SecurityException("Permission Denial")); }));
         for (Map.Entry<String, List<Offer.Archive>> e : refused.entrySet()) for (Offer.Archive a : e.getValue()) {
             Extensions.Result r = file(a);
@@ -208,7 +208,7 @@ class MarketDeskTest {
     @Test void 파일을_베끼는_동안에도_그만둘_수_있다() throws Exception {
         open();
         Extensions.Result r = file(() -> { desk.cancel(); return FakeExtensionPort.archive(ext("alice.note", "1.0.0")).open(); });
-        assertEquals("확장을 설치하지 못했어요: 그만뒀어요", r.title());
+        assertEquals("확장을 설치할 수 없습니다. 취소됨", r.title());
     }
 
     private static final Repository ALICE = Repository.of("https://github.com/alice/tools");
@@ -219,13 +219,13 @@ class MarketDeskTest {
         open();
         shown();
         assertTrue(desk.add(ALICE));
-        assertEquals(List.of(new Extensions.Result(true, "저장소의 확장 1개를 커뮤니티 칸에 더했어요", List.of("alice.note 1.0.0"))), done());
+        assertEquals(List.of(new Extensions.Result(true, "저장소의 확장 1개를 커뮤니티에 추가함", List.of("alice.note 1.0.0"))), done());
         assertEquals(List.of(), port.commands(), "더하는 것은 우분투를 건드리지 않는다");
         Market m = desk.state().market();
         Market.Item i = item(m, Tab.COMMUNITY, "alice.note");
         assertFalse(i.official);
         assertEquals(List.of(Act.INSTALL), i.acts);
-        assertTrue(m.detail(i).facts().contains("태그가 없어서 기본 브랜치의 마지막 커밋이에요 (fffffff)"));
+        assertTrue(m.detail(i).facts().contains("태그 없음: 기본 브랜치의 마지막 커밋 (fffffff)"));
 
         desk.install(i, Set.of());
         assertTrue(TestNotices.first(notices).request().list().warning().contains("alice"));
@@ -250,7 +250,7 @@ class MarketDeskTest {
         assertTrue(desk.state().market().detail(i).facts().contains("라이선스: \u2068Apache-2.0\u2069"), "바꿀 것을 보인다");
         desk.install(i, Set.of());
         allow();
-        assertEquals("확장 \u2068alice.note\u2069 을(를) 다시 설치했어요", done().get(0).title());
+        assertEquals("\u2068alice.note\u2069 확장 다시 설치됨", done().get(0).title());
 
         list.tags.put("v1.0.0", "a".repeat(40));
         desk.add(ALICE);
@@ -271,7 +271,7 @@ class MarketDeskTest {
         assertFalse(desk.state().market().detail(i).groups().isEmpty(), "무엇을 허용하게 될지 보인다");
         desk.install(i, Set.of());
         allow();
-        assertEquals("확장 \u2068alice.note\u2069 을(를) 다시 설치했어요", done().get(0).title());
+        assertEquals("\u2068alice.note\u2069 확장 다시 설치됨", done().get(0).title());
         assertEquals(List.of(Act.REMOVE), item(desk.state().market(), Tab.INSTALLED, "alice.note").acts);
     }
 
@@ -283,7 +283,7 @@ class MarketDeskTest {
         done();
         repositories.put("tools", FakeExtensionPort.archive(ext("alice.note", "1.0.1")));
         desk.install(item(desk.state().market(), Tab.COMMUNITY, "alice.note"), Set.of());
-        assertTrue(done().get(0).title().contains("목록의 것과 달라서"));
+        assertTrue(done().get(0).title().contains("목록의 것과 달라"));
         assertEquals(List.of(), port.commands());
     }
 
@@ -293,16 +293,16 @@ class MarketDeskTest {
         open();
         shown();
         desk.add(ALICE);
-        assertEquals("저장소의 확장을 더하지 못했어요: 세 단계 안의 폴더에 extension.json 이 없어요", done().get(0).title());
+        assertEquals("저장소의 확장을 추가할 수 없습니다. 세 단계 안의 폴더에 extension.json 없음", done().get(0).title());
         repositories.put("tools", FakeExtensionPort.archive(ext("alice.star", "2.0.0")));
         desk.add(ALICE);
-        assertEquals(List.of(new Extensions.Result(false, "저장소의 확장을 더하지 못했어요: 쓸 수 있는 확장이 없어요", List.of("alice.star: 공식 목록에 있거나 거기서 내려간 확장이라 더하지 않았어요"))), done());
+        assertEquals(List.of(new Extensions.Result(false, "저장소의 확장을 추가할 수 없습니다. 쓸 수 있는 확장 없음", List.of("alice.star: 공식 목록에 있거나 거기서 내려간 확장이라 추가하지 않음"))), done());
         repositories.put("tools", () -> { throw new java.io.IOException("끊김"); });
         desk.add(ALICE);
         assertFalse(done().get(0).done());
         repositories.put("tools", () -> { desk.cancel(); return FakeExtensionPort.archive(ext("alice.note", "1.0.0")).open(); });
         desk.add(ALICE);
-        assertEquals("저장소의 확장을 더하지 못했어요: 그만뒀어요", done().get(0).title());
+        assertEquals("저장소의 확장을 추가할 수 없습니다. 취소됨", done().get(0).title());
         assertEquals(List.of(), desk.state().market().items(Tab.COMMUNITY));
     }
 
@@ -316,7 +316,7 @@ class MarketDeskTest {
         desk.updateAll(m);
         List<Extensions.Result> all = done();
         assertEquals(List.of(false, true, true), all.stream().map(Extensions.Result::done).toList());
-        assertTrue(all.get(0).title().contains("목록의 것과 달라서"), all.get(0).title());
+        assertTrue(all.get(0).title().contains("목록의 것과 달라"), all.get(0).title());
         assertEquals(List.of(), notices.waiting(), "권한이 늘지 않은 공식 업데이트는 묻지 않는다");
     }
 
@@ -335,7 +335,7 @@ class MarketDeskTest {
         port.services = ids -> () -> ids.forEach(id -> port.installed(id.equals("mac") ? mac : ext(id, "1.0.0"), "official"));
         Market m = shown();
         desk.installAll(m, List.of(item(m, Tab.OFFICIAL, "mac"), item(m, Tab.OFFICIAL, "ssh"), item(m, Tab.OFFICIAL, "chips")));
-        assertEquals("\u2068mac\u2069 확장을 설치할까요?", TestNotices.first(notices).request().title());
+        assertEquals("\u2068mac\u2069 확장을 설치하시겠습니까?", TestNotices.first(notices).request().title());
         assertTrue(TestNotices.first(notices).request().list().toString().contains("chips"), "함께 가는 것도 확인창에 보인다");
         allow();
         until(() -> !desk.state().results().isEmpty());
@@ -432,7 +432,7 @@ class MarketDeskTest {
         desk.cancel();
         List<Extensions.Result> all = done();
         assertEquals(1, all.size());
-        assertTrue(all.get(0).title().contains("그만뒀어요"), all.get(0).title());
+        assertTrue(all.get(0).title().contains("취소됨"), all.get(0).title());
         assertFalse(port.commands().contains("install"));
     }
 
@@ -446,7 +446,7 @@ class MarketDeskTest {
         desk.install(item(m, Tab.OFFICIAL, "ssh"), Set.of());
         TestNotices.first(notices);
         desk.cancel();
-        assertTrue(done().get(0).title().contains("그만뒀어요"));
+        assertTrue(done().get(0).title().contains("취소됨"));
         java.util.concurrent.Future<Extensions.Result> outside = work.submit(() ->
                 others.install(new CatalogOffers(catalog.view(), catalog.view().official().get(0), catalog::archive), Set.of()));
         until(() -> outside.isDone() || !notices.waiting().isEmpty());
@@ -510,7 +510,7 @@ class MarketDeskTest {
         desk.install(item(m, Tab.OFFICIAL, "ssh"), Set.of());
         desk.cancel();
         go.countDown();
-        assertTrue(done().get(0).title().contains("그만뒀어요"));
+        assertTrue(done().get(0).title().contains("취소됨"));
         assertEquals(List.of(), port.commands());
     }
 
@@ -523,8 +523,8 @@ class MarketDeskTest {
         desk.askRemoval(m, item(m, Tab.INSTALLED, "ssh"));
         until(() -> desk.state().question() != null && !desk.state().busy());
         MarketDesk.Question q = desk.state().question();
-        assertEquals("⁨ssh⁩ 확장을 제거할까요?", q.title());
-        assertEquals(List.of("⁨chips⁩ 에서 연 프로그램이 닫혀요.", "이 확장과 함께 온 확장도 제거돼요: ⁨chips⁩", "설정과 데이터가 있는 자리: ~/.local/share/ssh"), q.lines());
+        assertEquals("⁨ssh⁩ 확장을 제거하시겠습니까?", q.title());
+        assertEquals(List.of("⁨chips⁩에서 연 프로그램이 닫힙니다.", "함께 제거되는 확장 (같이 설치된 것): ⁨chips⁩", "설정과 데이터가 있는 자리: ~/.local/share/ssh"), q.lines());
         assertTrue(q.data());
         assertFalse(q.changed());
         assertFalse(port.commands().contains("uninstall"), "묻기만 했다");
@@ -542,7 +542,7 @@ class MarketDeskTest {
         Market m = shown();
         port.other = "우분투 백업";
         desk.askRemoval(m, item(m, Tab.INSTALLED, "ssh"));
-        assertEquals("확장을 제거하지 못했어요: 우분투 백업 중이에요. 끝난 뒤에 다시 해 주세요", done().get(0).title());
+        assertEquals("확장을 제거할 수 없습니다. 우분투 백업 중입니다. 끝난 뒤 다시 시도하십시오", done().get(0).title());
         assertNull(desk.state().question());
     }
 
@@ -556,7 +556,7 @@ class MarketDeskTest {
         desk.askSwap(m, item(m, Tab.OFFICIAL, "mac"), Set.of());
         until(() -> desk.state().question() != null && !desk.state().busy());
         MarketDesk.Question q = desk.state().question();
-        assertEquals("⁨windows⁩ 확장을 제거하고 ⁨mac⁩ 확장을 설치할까요?", q.title());
+        assertEquals("⁨windows⁩ 확장을 제거하고 ⁨mac⁩ 확장을 설치하시겠습니까?", q.title());
         // 엔진이 지우면 기록도 없어진다
         port.services = ids -> () -> { if (ids.contains("windows")) new java.io.File(port.guestHome(), ".local/state/pocketop/engine/records/windows.json").delete(); };
         desk.remove(q, false, false);
@@ -576,7 +576,7 @@ class MarketDeskTest {
         desk.refresh();
         until(() -> !desk.state().refreshing());
         go.countDown();
-        assertEquals("목록이 그새 바뀌어 \u2068ssh\u2069 을(를) 설치하지 않았어요. 다시 골라 주세요", done().get(0).title());
+        assertEquals("그새 목록이 바뀌어 \u2068ssh\u2069을(를) 설치하지 않았습니다. 다시 선택하십시오", done().get(0).title());
         assertEquals(List.of(), port.commands());
     }
 

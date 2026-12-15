@@ -36,14 +36,14 @@ class ConsentTest {
 
     @Test void 권한과_명령을_규격의_표_차례로_보인다() {
         Map<String, List<String>> want = new LinkedHashMap<>();
-        want.put("apt 로 설치하는 패키지", List.of("openssh-client"));
+        want.put("apt로 설치하는 패키지", List.of("openssh-client"));
         want.put("쓰는 것", List.of("네트워크"));
-        want.put("홈 폴더의 파일", List.of("~/.ssh/config — 확장의 줄만 넣어요", "~/.bashrc — 확장의 줄만 넣어요"));
+        want.put("홈 폴더의 파일", List.of("~/.ssh/config — 확장의 줄만 추가", "~/.bashrc — 확장의 줄만 추가"));
         want.put("로그인할 때 자동으로 실행", List.of("~/.bashrc"));
         want.put("자동으로 실행되는 명령", List.of("위젯 link, 보이는 동안 10초마다: pocketop-ssh status", "위젯 machine-load, 보이는 동안 30초마다: pocketop-ssh probe"));
         want.put("누르거나 설정을 바꾸면 실행되는 명령", List.of("타일 machines: pocketop-ssh machines", "위젯 link: pocketop-ssh machines",
-                "위젯 machine-load: pocketop-ssh open-window", "설정 test 을(를) 누를 때: pocketop-ssh test-all"));
-        want.put("터미널에 더하는 명령", List.of("pocketop-ssh"));
+                "위젯 machine-load: pocketop-ssh open-window", "test 설정을 누를 때: pocketop-ssh test-all"));
+        want.put("터미널에 추가하는 명령", List.of("pocketop-ssh"));
         Map<String, List<String>> got = lines(Examples.one("ssh"));
         assertEquals(want, got);
         assertEquals(List.copyOf(want.keySet()), List.copyOf(got.keySet()));
@@ -53,14 +53,14 @@ class ConsentTest {
     /** 폰에서 견줄 것: 예제 확장 hello 의 확인창은 이 줄들이다 (extensions/examples/hello) */
     @Test void 예제_확장_hello_의_확인창() throws Exception {
         Map<String, List<String>> want = new LinkedHashMap<>();
-        want.put("apt 로 설치하는 패키지", List.of("figlet"));
-        want.put("홈 폴더의 파일", List.of("~/.local/share/applications/hello-example.desktop — 새로 만들어요"));
-        want.put("시스템 파일", List.of("/etc/profile.d/hello-example.sh — 새로 만들어요"));
+        want.put("apt로 설치하는 패키지", List.of("figlet"));
+        want.put("홈 폴더의 파일", List.of("~/.local/share/applications/hello-example.desktop — 새로 만듦"));
+        want.put("시스템 파일", List.of("/etc/profile.d/hello-example.sh — 새로 만듦"));
         want.put("로그인할 때 자동으로 실행", List.of("/etc/profile.d/hello-example.sh"));
         want.put("스크립트 실행", List.of("설치할 때: install.sh"));
         want.put("자동으로 실행되는 명령", List.of("우분투가 켜질 때마다: hello-example started", "위젯 since, 보이는 동안 60초마다: hello-example since", "위젯 greeting, 보이는 동안 5초마다: hello-example greeting"));
         want.put("누르거나 설정을 바꾸면 실행되는 명령", List.of("타일 hello: hello-example show", "위젯 since: hello-example show"));
-        want.put("터미널에 더하는 명령", List.of("hello-example"));
+        want.put("터미널에 추가하는 명령", List.of("hello-example"));
         assertEquals(want, lines(Manifest.map(StrictJson.parse(Files.readAllBytes(Path.of("../../extensions/examples/hello/extension.json"))))));
     }
 
@@ -69,14 +69,14 @@ class ConsentTest {
         Map<String, Object> json = Examples.set(Examples.one("ssh"), "/permissions/files", Examples.array(Examples.object("path", "~/.ssh/config", "mode", "block"),
                 Examples.object("path", "~/.config/example-tool/config.toml", "mode", "keep"), Examples.object("path", "~/.local/bin/example-tool", "mode", "keep"),
                 Examples.object("path", "~/.claude/skills/example/")));
-        assertEquals(List.of("~/.ssh/config — 확장의 줄만 넣어요",
-                "~/.config/example-tool/config.toml — 만들거나 바꿀 수 있고, 확장을 지워도 남아요", "~/.local/bin/example-tool — 만들거나 바꿀 수 있고, 확장을 지워도 남아요",
-                "~/.claude/skills/example/ — 새로 만들어요"), lines(Examples.set(json, "/minAppVersion", "0.4.0")).get("홈 폴더의 파일"));
+        assertEquals(List.of("~/.ssh/config — 확장의 줄만 추가",
+                "~/.config/example-tool/config.toml — 만들거나 바꿀 수 있고, 확장을 제거해도 남음", "~/.local/bin/example-tool — 만들거나 바꿀 수 있고, 확장을 제거해도 남음",
+                "~/.claude/skills/example/ — 새로 만듦"), lines(Examples.set(json, "/minAppVersion", "0.4.0")).get("홈 폴더의 파일"));
     }
 
     @Test void 터미널에서_MCP_를_쓰는_것은_따로_눈에_띄게_보인다() {
         Map<String, Object> json = Examples.set(Examples.one("ssh"), "/permissions/mcp", "terminal");
-        assertEquals(List.of("이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요"), lines(json).get("Pocketop 기능 (알림, 설정 등)"));
+        assertEquals(List.of("이 터미널에서 연 프로그램이 Pocketop 기능 사용 가능"), lines(json).get("Pocketop 기능 (알림, 설정 등)"));
         assertTrue(loud(json).contains("Pocketop 기능 (알림, 설정 등)"));
         assertNull(lines(Examples.one("ssh")).get("Pocketop 기능 (알림, 설정 등)"));
     }
@@ -84,8 +84,8 @@ class ConsentTest {
     /** 파일에서 깐 것은 개발자 옵션이 켜진 동안 쓴다 (#216). 목록 밖 저장소의 것은 깔지도 않지만 상세에는 쓰지 못한다고 보인다 */
     @Test void 공식이나_파일에서_깐_것이_아니면_MCP_를_쓰지_못한다고_보인다() {
         Manifest m = Examples.manifest(Examples.set(Examples.one("ssh"), "/permissions/mcp", "terminal"));
-        String can = "이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요", filed = "개발자 옵션이 켜져 있는 동안 이 터미널에서 연 프로그램은 Pocketop 기능(알림, 설정 등)을 쓸 수 있어요",
-                cannot = "요청했지만 공식 확장과 개발자 옵션에서 파일로 깐 확장만 쓸 수 있어요. 이 터미널에서 연 프로그램은 Pocketop 기능을 쓰지 못해요";
+        String can = "이 터미널에서 연 프로그램이 Pocketop 기능 사용 가능", filed = "개발자 옵션이 켜져 있는 동안 이 터미널의 프로그램이 Pocketop 기능(알림, 설정 등) 사용 가능",
+                cannot = "요청했지만 공식 확장과 개발자 옵션에서 파일로 설치한 확장만 허용. 이 터미널의 프로그램은 Pocketop 기능을 쓸 수 없음";
         assertEquals(List.of(new PocketopRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(can), true)), mcp(request(m, FakeExtensionPort.OFFICIAL)));
         assertEquals(List.of(new PocketopRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(filed), true)), mcp(request(m, Origin.FILE)));
         assertEquals(mcp(request(m, Origin.FILE)), mcp(Consent.again(List.of(new Consent.Item(m, Origin.FILE, null, false)), List.of())), "우분투가 바뀐 뒤 다시 깔 때도");
@@ -94,7 +94,7 @@ class ConsentTest {
 
     @Test void 검색창은_공식이_아니면_debug_종류에서만_켜진다고_보인다() {
         Manifest m = Examples.manifest(Examples.searchBox());
-        String can = "모니터에 검색창을 띄워요. 떠 있는 동안 누른 키는 검색창이 받아요", cannot = "요청했지만 공식 확장만 쓸 수 있어요. 이 확장으로는 모니터 검색창과 클립보드 기록이 켜지지 않아요";
+        String can = "모니터에 검색창 표시. 떠 있는 동안 키 입력은 검색창으로", cannot = "요청했지만 공식 확장만 허용. 이 확장으로는 모니터 검색창과 클립보드 기록이 켜지지 않음";
         assertEquals(List.of(new PocketopRequest.Group("모니터 검색창", List.of(can), true)), search(m, FakeExtensionPort.OFFICIAL, false));
         assertEquals(List.of(new PocketopRequest.Group("모니터 검색창", List.of(cannot), false)), search(m, Origin.FILE, false));
         assertEquals(List.of(new PocketopRequest.Group("모니터 검색창", List.of(can), true)), search(m, Origin.FILE, true));
@@ -110,25 +110,25 @@ class ConsentTest {
 
     @Test void 파일과_스크립트와_시작할_때_도는_명령() {
         Map<String, List<String>> got = lines(Examples.one("starter-mac"));
-        assertEquals(List.of("/usr/share/plasma/desktoptheme/pocketop/ — 새로 만들어요"), got.get("시스템 파일"));
-        assertEquals("~/.config/plasmashellrc — 바꾸고, 지울 때 되돌려요", got.get("홈 폴더의 파일").get(1));
+        assertEquals(List.of("/usr/share/plasma/desktoptheme/pocketop/ — 새로 만듦"), got.get("시스템 파일"));
+        assertEquals("~/.config/plasmashellrc — 바꾸고, 제거할 때 되돌림", got.get("홈 폴더의 파일").get(1));
         assertEquals(List.of("설치할 때: install.sh", "제거할 때: uninstall.sh", "설치·제거·되돌리기 뒤: reload.sh"), got.get("스크립트 실행"));
-        assertEquals(List.of("데스크탑이 뜰 때마다: starter-mac-apply check"), got.get("자동으로 실행되는 명령"));
-        assertEquals(List.of("설정 dock-autohide 을(를) 바꿀 때: starter-mac-apply dock", "설정 bar-height 을(를) 바꿀 때: starter-mac-apply bar"),
+        assertEquals(List.of("데스크톱이 뜰 때마다: starter-mac-apply check"), got.get("자동으로 실행되는 명령"));
+        assertEquals(List.of("dock-autohide 설정을 바꿀 때: starter-mac-apply dock", "bar-height 설정을 바꿀 때: starter-mac-apply bar"),
                 got.get("누르거나 설정을 바꾸면 실행되는 명령"));
     }
 
     @Test void 테마가_고치는_파일과_스크립트는_테마의_이름과_함께() {
         Map<String, Object> json = Examples.set(Examples.one("theme-mac"), "/themes/0/desktop/files/-", "~/.config/autostart/x.desktop");
         Map<String, List<String>> got = lines(json);
-        assertEquals("홈 폴더: ~/.config/kdeglobals", got.get("테마 \u2068mac 밝게\u2069 을(를) 입힐 때 바꾸는 파일").get(0));
-        assertEquals(List.of("입힐 때: theme/apply.sh", "풀고 나서: theme/reload.sh"), got.get("테마 \u2068mac 밝게\u2069 을(를) 입히고 풀 때 스크립트 실행"));
+        assertEquals("홈 폴더: ~/.config/kdeglobals", got.get("\u2068mac 밝게\u2069 테마를 입힐 때 바꾸는 파일").get(0));
+        assertEquals(List.of("입힐 때: theme/apply.sh", "풀고 나서: theme/reload.sh"), got.get("\u2068mac 밝게\u2069 테마를 입히고 해제할 때 스크립트 실행"));
         assertEquals(List.of("~/.config/autostart/x.desktop"), got.get("로그인할 때 자동으로 실행"));
     }
 
     @Test void 모니터_앱과_앱_기능과_저장소_밖_패키지() {
         Map<String, List<String>> got = lines(Examples.one("tiles"));
-        assertEquals(List.of("타일 note: hello-note add", "타일 top: htop", "타일 term: foot --fullscreen", "타일 term (데스크탑이 떠 있을 때): foot"),
+        assertEquals(List.of("타일 note: hello-note add", "타일 top: htop", "타일 term: foot --fullscreen", "타일 term (데스크톱이 떠 있을 때): foot"),
                 got.get("누르거나 설정을 바꾸면 실행되는 명령"));
         assertEquals(List.of("game-streaming"), got.get("켜는 앱 기능"));
         assertEquals(List.of("ghostty"), got.get("스크립트가 설치하는 패키지 (우분투 저장소 밖)"));
@@ -150,9 +150,9 @@ class ConsentTest {
         for (String path : List.of("/etc/cron.d/x", "/etc/cron.daily/", "/var/spool/cron/crontabs/ubuntu", "/etc/crontab"))
             assertEquals(List.of("정해진 때에 자동으로 실행 (cron)"), loud(file(path)), path);
         for (String path : List.of("/etc/apt/apt.conf.d/70-example", "/etc/apt/apt.conf"))
-            assertEquals(List.of("apt 설정 변경 (apt 를 쓸 때마다 명령을 돌릴 수 있어요)"), loud(file(path)), path);
+            assertEquals(List.of("apt 설정 변경 (apt를 쓸 때마다 명령 실행 가능)"), loud(file(path)), path);
         assertEquals(List.of("sudo 설정 변경"), loud(file("/etc/sudoers.d/x")));
-        assertEquals(List.of("apt 저장소 추가", "apt 설정 변경 (apt 를 쓸 때마다 명령을 돌릴 수 있어요)"), loud(file("/etc/apt/")));
+        assertEquals(List.of("apt 저장소 추가", "apt 설정 변경 (apt를 쓸 때마다 명령 실행 가능)"), loud(file("/etc/apt/")));
         Map<String, List<String>> plain = lines(file("/etc/profile-x"));
         assertEquals(List.of("시스템 파일"), List.copyOf(plain.keySet()));
     }
@@ -198,7 +198,7 @@ class ConsentTest {
         Manifest m = Examples.manifest(Examples.one("widgets"));
         PocketopRequest official = request(m, FakeExtensionPort.OFFICIAL), community = request(m, COMMUNITY), file = request(m, Origin.FILE);
         assertEquals(PocketopRequest.Kind.APPROVE, official.kind());
-        assertEquals("\u2068위젯 예제\u2069 확장을 설치할까요?", official.title());
+        assertEquals("\u2068위젯 예제\u2069 확장을 설치하시겠습니까?", official.title());
         assertEquals("example.hello-widgets · 1.0.0", official.body());
         assertEquals("example.hello-widgets · 1.0.0", community.list().about(), "폰 모달에도 판이 보인다");
         assertNull(official.list().warning());
@@ -220,7 +220,7 @@ class ConsentTest {
     @Test void 여럿이면_확장마다_머리를_두고_확인_안_된_것을_가린다() {
         Manifest a = Examples.manifest(Examples.one("ssh")), b = Examples.manifest(Examples.one("widgets"));
         PocketopRequest r = Consent.request(new Consent.Item(a, FakeExtensionPort.OFFICIAL, "0.9.0", false), List.of(new Consent.Item(b, COMMUNITY, null, false)), List.of(), false);
-        assertTrue(r.title().endsWith("확장을 업데이트할까요?"), r.title());
+        assertTrue(r.title().endsWith("확장을 업데이트하시겠습니까?"), r.title());
         assertEquals("ssh · 0.9.0 → " + a.version(), r.list().about());
         List<PocketopRequest.Group> groups = r.list().groups();
         int second = 1 + Consent.groups(a, true, true).size();
