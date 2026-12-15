@@ -146,7 +146,7 @@ final class DeckMcp {
                 text("mcp/instructions.md") + (herdr ? text("mcp/instructions-herdr.md") : ""),
                 pool, (s, t) -> Log.w(TAG, s, t));
         socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"),
-                by -> ((DeckApp) app).extensions().mayUseMcp(by), by -> settings().serverAgents() && ((DeckApp) app).extensions().mayServeServers(by));
+                by -> ((DeckApp) app).extensions().mayUseMcp(by, settings().developer()), by -> settings().serverAgents() && ((DeckApp) app).extensions().mayServeServers(by, true));
     }
 
     // ================= 새 버전 묻기 (#28) =================

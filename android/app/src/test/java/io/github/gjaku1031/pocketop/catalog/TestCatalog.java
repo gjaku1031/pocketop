@@ -45,6 +45,14 @@ public final class TestCatalog {
         return this;
     }
 
+    /** 마지막에 더한 공식 확장이 깔린 옛 확장을 이어받는다 (replaces, #216) */
+    public TestCatalog replaces(String id, String repository) throws JSONException {
+        org.json.JSONObject last = official.get(official.size() - 1);
+        if (!last.has("replaces")) last.put("replaces", new org.json.JSONArray());
+        last.getJSONArray("replaces").put(new JSONObject().put("id", id).put("repository", repository));
+        return this;
+    }
+
     /** 마지막에 더한 공식 확장을 부품으로 한다 */
     public TestCatalog component() throws JSONException {
         official.get(official.size() - 1).put("component", true);

@@ -85,12 +85,12 @@ final class Consent {
     private static final List<Spot> SPOTS = List.of(LOGIN, CRON, APT_SOURCES, APT_CONF, SUDO);
 
     private final Manifest m;
-    private final boolean official, search;
+    private final boolean official, search, filed;
     private final List<DeckRequest.Group> groups = new ArrayList<>();
     /** groups 가운데 줄끼리 견주어 "늘었다" 를 아는 것. 파일은 경로와 방식으로 따로 견주고, 받을 파일은 권한이 아니다 (규격 3.3) */
     private final List<DeckRequest.Group> compared = new ArrayList<>();
 
-    private Consent(Manifest m, boolean official, boolean search) { this.m = m; this.official = official; this.search = search; }
+    private Consent(Manifest m, boolean official, boolean search, boolean filed) { this.m = m; this.official = official; this.search = search; this.filed = filed; }
 
     /** 사람이 고른 확장의 이름 (화면에 보일 글) */
     static String name(Manifest m) { return UntrustedText.name(Manifest.localized(m.json().get("name"), Texts.locale().getLanguage()), m.id()); }
@@ -103,8 +103,12 @@ final class Consent {
      * @param open 사람이 연 프로그램이 닫힐 확장의 이름
      * @param agent 사람이 화면에서 고른 것이 아니라 Claude 가 청했다
      */
-    static DeckRequest request(Item root, List<Item> with, List<String> open, boolean agent) {
+    static DeckRequest request(Item root, List<Item> with, List<String> open, boolean agent) { return request(root, with, open, agent, List.of()); }
+
+    /** @param adopted 이 확장이 이어받아 지울 깔린 확장의 이름 (#216). 설정과 파일을 넘겨받으므로 따로 묻지 않고 여기 보인다 */
+    static DeckRequest request(Item root, List<Item> with, List<String> open, boolean agent, List<String> adopted) {
         List<DeckRequest.Group> groups = new ArrayList<>(groups(root));
+        if (!adopted.isEmpty()) groups.add(0, new DeckRequest.Group(Texts.get(R.string.ext_adopt_title), List.copyOf(adopted), false));
         if (!with.isEmpty()) {
             groups.add(0, head(root));
             for (Item i : with) {
@@ -199,8 +203,8 @@ final class Consent {
     /** 권한이 늘었다 (규격 3.3): 새 판의 확인창에 옛 판에 없던 줄이 생겼다. 줄어든 것은 아니다. 명령은 한 글자만 달라도 늘어난 것이다 */
     static boolean grown(Manifest before, Manifest now) {
         Map<String, Set<String>> seen = new HashMap<>();
-        for (DeckRequest.Group g : of(before, true, true).compared) seen.computeIfAbsent(g.title(), t -> new HashSet<>()).addAll(g.lines());
-        for (DeckRequest.Group g : of(now, true, true).compared) if (!seen.getOrDefault(g.title(), Set.of()).containsAll(g.lines())) return true;
+        for (DeckRequest.Group g : of(before, true, true, false).compared) seen.computeIfAbsent(g.title(), t -> new HashSet<>()).addAll(g.lines());
+        for (DeckRequest.Group g : of(now, true, true, false).compared) if (!seen.getOrDefault(g.title(), Set.of()).containsAll(g.lines())) return true;
         List<Map<String, Object>> old = maps(before.permissions(), "files");
         return maps(now.permissions(), "files").stream().anyMatch(f -> old.stream().noneMatch(o -> holds(o, f)));
     }
@@ -217,11 +221,14 @@ final class Consent {
      * @param official 공식 목록의 것이다. 아니면 적어 두어도 얻지 못하는 권한이 있다 ({@link Extensions#mayUseMcp})
      * @param search   적어 둔 검색창이 켜진다 ({@link AppFeatures#opens})
      */
-    static List<DeckRequest.Group> groups(Manifest m, boolean official, boolean search) { return of(m, official, search).groups; }
-    private static List<DeckRequest.Group> groups(Item i) { return groups(i.manifest, i.from.kind() == Origin.Kind.OFFICIAL, AppFeatures.opens(i.from.text(), i.debug)); }
+    static List<DeckRequest.Group> groups(Manifest m, boolean official, boolean search) { return groups(m, official, search, false); }
 
-    private static Consent of(Manifest m, boolean official, boolean search) {
-        Consent c = new Consent(m, official, search);
+    /** @param filed 개발자 옵션에서 파일로 깐 것이다: MCP 는 개발자 옵션이 켜져 있는 동안 쓴다 ({@link Extensions#mayUseMcp}, #216) */
+    static List<DeckRequest.Group> groups(Manifest m, boolean official, boolean search, boolean filed) { return of(m, official, search, filed).groups; }
+    private static List<DeckRequest.Group> groups(Item i) { return groups(i.manifest, i.from.kind() == Origin.Kind.OFFICIAL, AppFeatures.opens(i.from.text(), i.debug), i.from.kind() == Origin.Kind.FILE); }
+
+    private static Consent of(Manifest m, boolean official, boolean search, boolean filed) {
+        Consent c = new Consent(m, official, search, filed);
         c.packages();
         c.files();
         c.scripts();
@@ -238,10 +245,10 @@ final class Consent {
     }
     private void add(@StringRes int title, List<String> lines, boolean loud) { add(Texts.get(title), lines, loud); }
 
-    /** 확인창의 MCP 줄: 어디서 띄운 것이 쓰는지, 공식이 아니면 얻지 못한다는 것 */
-    @StringRes private static int mcpLine(String mcp, boolean official) {
-        if (Manifest.SERVERS.equals(mcp)) return official ? R.string.ext_mcp_servers : R.string.ext_mcp_servers_official_only;
-        return official ? R.string.ext_mcp_terminal : R.string.ext_mcp_official_only;
+    /** 확인창의 MCP 줄: 어디서 띄운 것이 쓰는지, 공식도 파일에서 깐 것도 아니면 얻지 못한다는 것 */
+    @StringRes private static int mcpLine(String mcp, boolean official, boolean filed) {
+        if (Manifest.SERVERS.equals(mcp)) return official || filed ? R.string.ext_mcp_servers : R.string.ext_mcp_servers_official_only;
+        return official ? R.string.ext_mcp_terminal : filed ? R.string.ext_mcp_terminal_file : R.string.ext_mcp_official_only;
     }
 
     // ================= 깔고 쓰는 것 =================
@@ -261,7 +268,7 @@ final class Consent {
         if (Boolean.TRUE.equals(p.get("microphone"))) uses.add(Texts.get(R.string.ext_microphone));
         if (Boolean.TRUE.equals(p.get("adb"))) uses.add(Texts.get(R.string.ext_adb));
         add(R.string.ext_uses, uses, false);
-        add(R.string.ext_mcp, m.mcp() == null ? List.of() : List.of(Texts.get(mcpLine(m.mcp(), official))), official);
+        add(R.string.ext_mcp, m.mcp() == null ? List.of() : List.of(Texts.get(mcpLine(m.mcp(), official, filed))), official || filed);
         boolean asks = Fit.builtins(m).contains(AppFeatures.Feature.SEARCH_BOX.id);
         add(R.string.feature_search, !asks ? List.of() : List.of(Texts.get(search ? R.string.ext_search_opens : R.string.ext_search_official_only)), search);
     }

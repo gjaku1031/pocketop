@@ -64,7 +64,7 @@ final class Fit {
 
     /**
      * 목록 밖의 확장이 공식 확장만 청할 수 있는 권한이나 앱 기능을 청하나. 파일에서 깐 것은 받는다: 목록에 올리기 전에 폰에서 써 볼 수 있게.
-     * 그래도 청한 것은 얻지 못한다: MCP 는 공식만이고 ({@link Extensions#mayUseMcp}), 검색창은 debug 종류의 앱에서만 켜진다 ({@link AppFeatures#opens})
+     * MCP 는 개발자 옵션이 켜져 있는 동안 쓰고 ({@link Extensions#mayUseMcp}, #216), 검색창은 debug 종류의 앱에서만 켜진다 ({@link AppFeatures#opens})
      */
     static ShownText trusted(Manifest m, boolean outside) {
         boolean asks = m.mcp() != null || !AppFeatures.official(m).isEmpty();

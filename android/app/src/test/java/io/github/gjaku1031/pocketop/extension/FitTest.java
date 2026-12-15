@@ -57,7 +57,8 @@ class FitTest {
 
     /** 파일 방식 keep 을 모르는 0.3.0: 전체를 읽기 전에 판에서 걸려, 모르는 방식을 아는 것처럼 다루지 않는다 (ADR-0057) */
     @Test void 지워도_남는_파일을_선언한_확장은_옛_앱에서_업데이트를_청한다() throws Exception {
-        Map<String, Object> ssh = Manifest.map(StrictJson.parse(Files.readAllBytes(Path.of("../../extensions/ssh/extension.json"))));
+        Map<String, Object> ssh = Examples.set(Examples.set(Examples.one("ssh"), "/permissions/files", Examples.array(Examples.object("path", "~/.local/bin/example-tool", "mode", "keep"))),
+                "/minAppVersion", "0.4.0");
         phone.version = "0.3.0";
         assertEquals("Pocketop 을 업데이트해야 해요 (0.4.0 이상)", head(ssh));
         phone.version = "0.4.0-dev.1";

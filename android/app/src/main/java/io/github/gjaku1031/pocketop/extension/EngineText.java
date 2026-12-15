@@ -84,6 +84,7 @@ final class EngineText {
     private static void result(Set<String> out, JSONObject r) {
         for (JSONObject one : objects(r.optJSONArray("recovered"))) recovered(out, one);
         for (JSONObject one : objects(r.optJSONArray("with"))) result(out, one);
+        for (JSONObject one : objects(r.optJSONArray("adopted"))) result(out, one);   // 이어받아 지운 옛 확장의 남긴 파일과 알림 (#216)
         group(out, R.string.ext_note_undeclared_package, r.optJSONArray("undeclaredPackages"));
         group(out, R.string.ext_note_undeclared_file, r.optJSONArray("undeclaredFiles"));
         group(out, R.string.ext_note_touched, r.optJSONArray("touched"));

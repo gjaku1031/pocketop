@@ -125,6 +125,16 @@ public final class ExtensionEntry {
         return false;
     }
 
+    /**
+     * 깔린 다른 확장 (id, 저장소) 를 이 항목이 이어받는가 (replaces, 규격 3.1 "id"). 제 id 는 아니다. from 이 null 이면 id 만 본다:
+     * 공식 목록에서 깐 것의 기록에는 저장소가 없고, 점 없는 id 는 공식 목록에만 있다
+     */
+    public boolean takesOver(String otherId, Repository from) {
+        if (id.equals(otherId)) return false;
+        for (Replaced r : replaces) if (r.id.equals(otherId) && (from == null || r.repository.equals(from))) return true;
+        return false;
+    }
+
     /** 받은 것이 이 항목의 묶음인가. 아니면 던진다: 이것을 지나지 않은 묶음은 이 항목의 것이라고(공식이라고) 하지 않는다 */
     public void confirmDigest(String digest) throws CatalogFailure {
         if (!sha256.equals(digest)) throw new CatalogFailure(CatalogFailure.Reason.MISMATCH, this + ": 묶음 해시 " + digest + ", 목록은 " + sha256);

@@ -589,12 +589,12 @@ class MarketTest {
         assertFalse(d.groups().isEmpty());
     }
 
-    @Test void 파일에서_깐_확장의_상세도_MCP_를_쓰지_못한다고_보인다() throws Exception {
+    @Test void 파일에서_깐_확장의_상세는_개발자_옵션이_켜진_동안_MCP_를_쓴다고_보인다() throws Exception {
         Map<String, Object> note = ext("alice.note", "1.0.0");
         note.put("permissions", Examples.object("mcp", "terminal"));
         port.installed(note, "file");
         Market m = market();
-        assertEquals(List.of("요청했지만 공식 확장만 쓸 수 있어요. 이 터미널에서 연 프로그램은 Pocketop 기능을 쓰지 못해요"),
+        assertEquals(List.of("개발자 옵션이 켜져 있는 동안 이 터미널에서 연 프로그램은 Pocketop 기능(알림, 설정 등)을 쓸 수 있어요"),
                 m.detail(m.find(Tab.INSTALLED, "alice.note")).groups().get(0).lines());
     }
 

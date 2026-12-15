@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.catalog.ExtensionEntry;
 import io.github.gjaku1031.pocketop.catalog.TestCatalog;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.BackupTrip;
@@ -54,10 +55,12 @@ class AgainTest {
     }
 
     /** 허용을 지나 깐다. 가짜 엔진은 기록을 쓰지 않으므로 대신 적는다 */
-    private void install(Map<String, Object> m) throws Exception {
-        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> extensions.install(FakeExtensionPort.offer(m, FakeExtensionPort.OFFICIAL), Set.of(), (id, from) -> null));
+    private void install(Map<String, Object> m) throws Exception { install(m, FakeExtensionPort.OFFICIAL); }
+
+    private void install(Map<String, Object> m, Origin from) throws Exception {
+        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> extensions.install(FakeExtensionPort.offer(m, from), Set.of(), (id, o) -> null));
         while (notices.waiting().isEmpty()) Thread.sleep(2);
-        port.installed(m, "official");   // 엔진이 끝나기 전에 있어야 앱이 장부에 옮긴다
+        port.installed(m, from.text());   // 엔진이 끝나기 전에 있어야 앱이 장부에 옮긴다
         allow();
         assertTrue(f.get(20, TimeUnit.SECONDS).done());
         port.calls.clear();
@@ -106,6 +109,39 @@ class AgainTest {
         assertEquals(List.of("talk BROKEN", "wine BROKEN"), rows());
     }
 
+    /** 공식 목록이 여럿을 하나로 합쳤다 (#216): 그 하나를 깔면 엔진에 이어받으라고 하고, 마켓은 옛것에서 그것을 권하고, 다 되면 폰의 장부에서 옛것을 뺀다 */
+    @Test void 목록이_이었다고_한_깔린_확장을_이어받는다() throws Exception {
+        String home = FakeExtensionPort.OFFICIAL.repository().toString();
+        Map<String, Object> old = manifest("old"), other = manifest("other"), heir = FakeExtensionPort.manifest("heir", "2.0.0");
+        install(old);
+        install(other);
+        TestCatalog list = new TestCatalog();
+        list.official(heir, home, "", "a".repeat(40), FakeExtensionPort.digest(FakeExtensionPort.archive(heir))).replaces("old", home);
+        port.catalog = list.catalog(dir.resolve("lists").toFile(), List.of(list.key()), r -> FakeExtensionPort.archive(heir).open(), () -> 1);
+        port.catalog.refresh();
+        Market m = extensions.market(port.catalog.view());
+        Market.Item item = m.find(Market.Tab.INSTALLED, "old");
+        assertEquals(Market.Mark.UPDATE, item.mark);
+        assertTrue(item.why.contains("heir") && item.acts.contains(Market.Act.UPDATE), item.why);
+        assertEquals(Market.Mark.INSTALLED, m.find(Market.Tab.INSTALLED, "other").mark);
+
+        ExtensionEntry e = port.catalog.view().official().get(0);
+        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> extensions.install(new CatalogOffers(port.catalog.view(), e, port.catalog::archive), Set.of()));
+        while (notices.waiting().isEmpty() && !f.isDone()) Thread.sleep(2);
+        assertFalse(f.isDone(), () -> "묻지 않고 끝남: " + f.join());
+        String asked = TestNotices.first(notices).request().list().groups().toString();
+        assertTrue(asked.contains("이어받아 지우는 확장") && asked.contains("old"), asked);
+        port.installed(heir, "official");   // 가짜 엔진 대신: 새 것을 적고 옛것을 지운다
+        Files.delete(Records.folder(port.guestHome()).toPath().resolve("old.json"));
+        allow();
+        Extensions.Result r = get(f);
+        assertTrue(r.done(), r::toString);
+        assertTrue(r.lines().stream().anyMatch(l -> l.startsWith("이어받았어요") && l.contains("old")), r::toString);
+        assertTrue(installs().get(0).containsAll(List.of("--adopt", "old")), installs()::toString);
+        assertFalse(installs().get(0).contains("other"));
+        assertEquals(Set.of("heir", "other"), phone.read().keySet());
+    }
+
     private List<String> rows() throws Exception { return extensions.market(port.catalog.view()).rows(Market.Tab.INSTALLED).stream().map(i -> i.id + " " + i.mark).toList(); }
 
     // ================= 터미널의 MCP (#148) =================
@@ -115,7 +151,8 @@ class AgainTest {
         return m;
     }
 
-    private boolean mcp(String id, String... openedBy) { return extensions.mayUseMcp(new GuestCaller.Callers(List.of(id), new GuestCaller.Terminal(id, List.of(openedBy)), true)); }
+    private boolean mcp(String id, String... openedBy) { return mcp(false, id, openedBy); }
+    private boolean mcp(boolean developer, String id, String... openedBy) { return extensions.mayUseMcp(new GuestCaller.Callers(List.of(id), new GuestCaller.Terminal(id, List.of(openedBy)), true), developer); }
 
     @Test void 공식_확장이_열게_한_터미널에서만_쓴다() throws Exception {
         install(terminal("term"));
@@ -132,7 +169,7 @@ class AgainTest {
         install(terminal("term"));
         install(manifest("other"));
         assertTrue(mcp("term"));
-        assertFalse(extensions.mayUseMcp(new GuestCaller.Callers(List.of("term"), null, true)), "그 확장의 서비스");
+        assertFalse(extensions.mayUseMcp(new GuestCaller.Callers(List.of("term"), null, true), true), "그 확장의 서비스");
         for (String id : List.of("other", "none", "../term", "")) assertFalse(mcp(id), id);
     }
 
@@ -143,7 +180,7 @@ class AgainTest {
         return m;
     }
 
-    private boolean serves(boolean whole, String... ids) { return extensions.mayServeServers(new GuestCaller.Callers(List.of(ids), null, whole)); }
+    private boolean serves(boolean whole, String... ids) { return extensions.mayServeServers(new GuestCaller.Callers(List.of(ids), null, whole), false); }
 
     @Test void 서버를_잇는_허락은_그_확장의_프로그램_하나에만() throws Exception {
         install(servers("ssh"));
@@ -156,8 +193,22 @@ class AgainTest {
         assertFalse(serves(true), "확장이 띄운 것이 아니다");
         assertFalse(serves(true, "term"), "터미널만 허락받았다");
         assertFalse(serves(true, "example.b"), "공식이 아니다");
-        assertFalse(extensions.mayServeServers(new GuestCaller.Callers(List.of("ssh"), new GuestCaller.Terminal("ssh", List.of()), true)), "터미널 안");
+        assertFalse(extensions.mayServeServers(new GuestCaller.Callers(List.of("ssh"), new GuestCaller.Terminal("ssh", List.of()), true), true), "터미널 안");
         assertFalse(mcp("ssh"), "서버를 잇는 허락으로 터미널을 열지 않는다");
+    }
+
+    /** 개인 확장의 길 (#216): 개발자 옵션에서 파일로 깐 확장은 그 옵션이 켜져 있는 동안 공식 확장처럼 MCP 를 받는다. 목록 밖 저장소의 것은 아니다 */
+    @Test void 파일에서_깐_확장은_개발자_옵션이_켜진_동안만_MCP_를_쓴다() throws Exception {
+        install(terminal("me.term"), Origin.FILE);
+        install(servers("me.ssh"), Origin.FILE);
+        install(manifest("starter"));
+        port.installed(terminal("example.b"), "https://github.com/example/b");
+        assertTrue(mcp(true, "me.term", "starter"), "공식 확장의 단축키로 연 개인 터미널");
+        assertFalse(mcp(false, "me.term"), "개발자 옵션이 꺼져 있다");
+        assertFalse(mcp(true, "example.b"), "목록 밖 저장소의 것");
+        assertTrue(extensions.mayServeServers(new GuestCaller.Callers(List.of("me.ssh"), null, true), true));
+        assertFalse(extensions.mayServeServers(new GuestCaller.Callers(List.of("me.ssh"), null, true), false), "개발자 옵션이 꺼져 있다");
+        assertFalse(mcp(true, "me.ssh"), "서버를 잇는 허락으로 터미널을 열지 않는다");
     }
 
     @Test void 깔린_뒤에_고친_manifest_는_보지_않는다() throws Exception {

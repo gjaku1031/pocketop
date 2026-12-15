@@ -103,7 +103,7 @@ public final class HerdrGuestText {
         return now.equals(old) ? old : now;
     }
 
-    /** 우리 블록을 뺀 글: 머신 붙기를 확장으로 옮긴 홈 ({@link GuestHerdr#withdraw}) */
+    /** 우리 블록을 뺀 글 */
     public static String withoutAliasBlock(String old) { return cutBlock(cutBlock(old, OLD_BASH_START, OLD_BASH_END), BASH_START, BASH_END); }
 
     /** 처음 표시로 시작하는 줄부터 끝 표시로 시작하는 줄까지 지운 글 (끝 표시가 없으면 처음 줄만) */

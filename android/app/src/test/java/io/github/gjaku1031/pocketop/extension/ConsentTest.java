@@ -64,12 +64,14 @@ class ConsentTest {
         assertEquals(want, lines(Manifest.map(StrictJson.parse(Files.readAllBytes(Path.of("../../extensions/examples/hello/extension.json"))))));
     }
 
-    /** 폰에서 견줄 것: 확장 ssh 가 사람이 herdr 를 쓰겠다고 할 때 만드는 두 파일은 지워도 남는다고 보인다 (ADR-0057) */
-    @Test void 지워도_남는_파일은_남는다고_보인다() throws Exception {
+    /** 사람이 그러자고 할 때 받아 두는 프로그램과 그 설정은 지워도 남는다고 보인다 (ADR-0057) */
+    @Test void 지워도_남는_파일은_남는다고_보인다() {
+        Map<String, Object> json = Examples.set(Examples.one("ssh"), "/permissions/files", Examples.array(Examples.object("path", "~/.ssh/config", "mode", "block"),
+                Examples.object("path", "~/.config/example-tool/config.toml", "mode", "keep"), Examples.object("path", "~/.local/bin/example-tool", "mode", "keep"),
+                Examples.object("path", "~/.claude/skills/example/")));
         assertEquals(List.of("~/.ssh/config — 확장의 줄만 넣어요",
-                "~/.config/herdr/config.toml — 만들거나 바꿀 수 있고, 확장을 지워도 남아요", "~/.local/bin/herdr — 만들거나 바꿀 수 있고, 확장을 지워도 남아요",
-                "~/.claude/skills/pocketop-ssh/ — 새로 만들어요"),
-                lines(Manifest.map(StrictJson.parse(Files.readAllBytes(Path.of("../../extensions/ssh/extension.json"))))).get("홈 폴더의 파일"));
+                "~/.config/example-tool/config.toml — 만들거나 바꿀 수 있고, 확장을 지워도 남아요", "~/.local/bin/example-tool — 만들거나 바꿀 수 있고, 확장을 지워도 남아요",
+                "~/.claude/skills/example/ — 새로 만들어요"), lines(Examples.set(json, "/minAppVersion", "0.4.0")).get("홈 폴더의 파일"));
     }
 
     @Test void 터미널에서_MCP_를_쓰는_것은_따로_눈에_띄게_보인다() {
@@ -79,12 +81,15 @@ class ConsentTest {
         assertNull(lines(Examples.one("ssh")).get("Pocketop 기능 (알림, 설정 등)"));
     }
 
-    @Test void 공식이_아니면_MCP_를_쓰지_못한다고_보인다() {
+    /** 파일에서 깐 것은 개발자 옵션이 켜진 동안 쓴다 (#216). 목록 밖 저장소의 것은 깔지도 않지만 상세에는 쓰지 못한다고 보인다 */
+    @Test void 공식이나_파일에서_깐_것이_아니면_MCP_를_쓰지_못한다고_보인다() {
         Manifest m = Examples.manifest(Examples.set(Examples.one("ssh"), "/permissions/mcp", "terminal"));
-        String can = "이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요", cannot = "요청했지만 공식 확장만 쓸 수 있어요. 이 터미널에서 연 프로그램은 Pocketop 기능을 쓰지 못해요";
+        String can = "이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요", filed = "개발자 옵션이 켜져 있는 동안 이 터미널에서 연 프로그램은 Pocketop 기능(알림, 설정 등)을 쓸 수 있어요",
+                cannot = "요청했지만 공식 확장과 개발자 옵션에서 파일로 깐 확장만 쓸 수 있어요. 이 터미널에서 연 프로그램은 Pocketop 기능을 쓰지 못해요";
         assertEquals(List.of(new DeckRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(can), true)), mcp(request(m, FakeExtensionPort.OFFICIAL)));
-        assertEquals(List.of(new DeckRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(cannot), false)), mcp(request(m, Origin.FILE)));
+        assertEquals(List.of(new DeckRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(filed), true)), mcp(request(m, Origin.FILE)));
         assertEquals(mcp(request(m, Origin.FILE)), mcp(Consent.again(List.of(new Consent.Item(m, Origin.FILE, null, false)), List.of())), "우분투가 바뀐 뒤 다시 깔 때도");
+        assertEquals(List.of(new DeckRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(cannot), false)), Consent.groups(m, false, false).stream().filter(g -> g.title().startsWith("Pocketop 기능")).toList());
     }
 
     @Test void 검색창은_공식이_아니면_debug_종류에서만_켜진다고_보인다() {

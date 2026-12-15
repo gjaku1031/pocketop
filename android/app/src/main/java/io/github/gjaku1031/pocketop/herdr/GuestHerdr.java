@@ -33,14 +33,6 @@ public final class GuestHerdr {
 
     private GuestHerdr() { }
 
-    /**
-     * 머신 붙기를 확장에 넘긴다 (#144): ~/.bashrc 의 우리 블록을 뺀다. 그 블록이 쓰던 홈의 표시라 ({@link LinuxRuntime#herdrHome}) 앱의 준비,
-     * 머신에 로그인해 보는 일, MCP 명령이 함께 멎는다. 게스트의 deck-herdr 들은 앱이 다음에 뜰 때 치운다: 지금 붙어 있는 herdr 가 쓰고 있다.
-     */
-    public static synchronized void withdraw() throws IOException {
-        rewrite(new File(LinuxRuntime.hostHome(), ".bashrc"), HerdrGuestText::withoutAliasBlock, false, "머신 붙기를 확장에 넘김: ~/.bashrc 의 Pocketop 블록을 지움");
-    }
-
     public static synchronized void prepare() throws IOException {
         if (LinuxRuntime.context() == null || !LinuxRuntime.available())
             throw new IOException("우분투가 아직 설치되지 않았어요. 설정 > 우분투에서 설치해 주세요");

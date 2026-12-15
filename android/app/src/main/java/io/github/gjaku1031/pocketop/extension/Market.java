@@ -457,7 +457,8 @@ public final class Market {
         if (awaits(r))
             return new Item(r.id(), now, origin(r), r.version(), Mark.RESTING, Texts.get(r.ubuntu().equals("desktop") && device.ubuntu() != Fit.Ubuntu.DESKTOP ? R.string.market_awaits_desktop : R.string.market_awaits_answer), acts, e, false);
         boolean half = !r.installed() && !busy, off = lost.containsKey(r.id()), unmoved = off && r.onPhone(), gone = off && !unmoved, broken = half || gone || port.broken(r.id());
-        // 이름이 바뀐 것(next 의 id 가 다름)은 아직 잇지 못한다: 엔진에는 다른 확장이라 올리지 않고 하나 더 깐다
+        // 목록이 다른 확장으로 이었다 (replaces, #216): 그 확장을 깔면 엔진이 이것을 이어받는다 (Extensions.adoptable)
+        if (standing.kind == Catalog.Standing.Kind.UPDATE && !standing.next.id.equals(r.id()) && !broken && !unmoved) return replaced(r, now, standing.next);
         boolean higher = standing.kind == Catalog.Standing.Kind.UPDATE && standing.next.id.equals(r.id()) && !half;
         boolean same = !half && !higher && e != null && e.version.toString().equals(r.version()), asIs = same && e.sha256.equals(r.digest());
         // 태그 없는 저장소를 주소로 다시 더했다: 판 번호가 같아도 그때의 끝 커밋으로 바꾼다 (규격 2장)
@@ -472,6 +473,20 @@ public final class Market {
         String why = half ? Texts.get(R.string.ext_undo_later) : gone ? Texts.get(R.string.market_lost) : broken ? Texts.get(R.string.market_broken) : unmoved ? Texts.get(R.string.market_unmoved) : now.why != null ? now.why : higher && !update ? Texts.get(R.string.market_update_waits, next.why) : null;
         Mark mark = broken ? Mark.BROKEN : now.why != null ? Mark.RESTING : update ? Mark.UPDATE : Mark.INSTALLED;
         return new Item(r.id(), fits ? next : kept != null ? kept : now, origin(r), r.version(), mark, why, acts, update ? standing.next : e, kept != null);
+    }
+
+    /**
+     * 공식 목록이 다른 확장(heir)으로 이은 깔린 확장 (#216). heir 를 아직 깔지 않았으면 '업데이트' 가 heir 를 깔고, 엔진이 이것의 설정과 파일을 넘겨받은 뒤 지운다.
+     * 이미 깔았으면(이어받지 못하고 둘이 함께 깔린 것) 지우기만 권한다
+     */
+    private Item replaced(Records.Entry r, Read now, ExtensionEntry heir) {
+        Read next = read(heir);
+        String name = next.manifest != null ? Consent.name(next.manifest) : heir.id;
+        if (records.containsKey(heir.id))
+            return new Item(r.id(), now, origin(r), r.version(), Mark.INSTALLED, Texts.get(R.string.market_replaced_done, name), List.of(Act.REMOVE), null, false);
+        if (next.why != null)
+            return new Item(r.id(), now, origin(r), r.version(), Mark.INSTALLED, Texts.get(R.string.market_update_waits, next.why), List.of(Act.REMOVE), null, false);
+        return new Item(r.id(), now, origin(r), r.version(), Mark.UPDATE, Texts.get(R.string.market_replaced, name), List.of(Act.UPDATE, Act.REMOVE), heir, false);
     }
 
     /** 기록은 홈에 남았지만 우분투가 바뀌며 없어졌고, 다시 깔지 아직 묻지 않았다 (규격 5.4). 거절했거나 못 깐 것은 '고장' 이다 */
@@ -618,7 +633,7 @@ public final class Market {
         adds(adds, m, "themes", R.string.market_themes);
         if (!adds.isEmpty()) facts.add(String.join(" · ", adds));
         Object about = m.json().get("description");
-        return new Detail(i, warning, facts, about == null ? "" : UntrustedText.prose(local(about)), Consent.groups(m, i.official, i.official || AppFeatures.opens(i.origin, device.debug())), choices, whole(i), parts(i), components(i));
+        return new Detail(i, warning, facts, about == null ? "" : UntrustedText.prose(local(about)), Consent.groups(m, i.official, i.official || AppFeatures.opens(i.origin, device.debug()), Origin.FILE.text().equals(i.origin)), choices, whole(i), parts(i), components(i));
     }
 
     private static void adds(List<String> out, Manifest m, String field, int text) { if (!m.items(field).isEmpty()) out.add(Texts.get(text, m.items(field).size())); }

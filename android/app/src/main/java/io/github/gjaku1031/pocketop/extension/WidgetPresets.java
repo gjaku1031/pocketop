@@ -105,6 +105,17 @@ final class WidgetPresets {
         return lines;
     }
 
+    /**
+     * 깔린 확장 from 들을 to 가 이어받았다 (#216): 그것들이 켠 묶음을 to 의 것으로 한다. 배치는 그대로이고, to 를 지울 때 그 묶음을 되돌린다.
+     * 그러면 {@link #follow} 는 to 의 묶음을 또 앞세우지 않는다
+     */
+    void handOver(Collection<String> from, String to) throws IOException {
+        List<Preset> on = read(phone.get(DeckSettings.WIDGET_PRESETS));
+        if (on.stream().noneMatch(p -> from.contains(p.ext))) return;
+        List<Preset> now = on.stream().map(p -> from.contains(p.ext) ? new Preset(to, p.ids, p.slots) : p).collect(Collectors.toList());
+        phone.put(Map.of(DeckSettings.WIDGET_PRESETS, write(now)));
+    }
+
     /** 설정 저장소의 값을 묶음이 없던 때의 것으로. 다른 기기로 옮길 때: 거기에는 되돌릴 확장이 없다 */
     static void forget(Map<String, Object> stored) {
         Object saved = stored.remove(DeckSettings.WIDGET_PRESETS);

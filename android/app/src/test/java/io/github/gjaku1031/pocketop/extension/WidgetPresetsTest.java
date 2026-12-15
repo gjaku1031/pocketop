@@ -89,10 +89,13 @@ class WidgetPresetsTest {
     }
     private void turn(String id, boolean on) { port.deck.saved.put(DeckSettings.WIDGETS, WidgetLayout.of(saved()).turn(id, on).save()); }
 
-    /** 저장소의 공식 확장 그대로 */
+    /** 저장소의 공식 확장(스타터)의 위젯 묶음 그대로 */
     @SuppressWarnings("unchecked")
     private static Map<String, Object> official() throws Exception {
-        return (Map<String, Object>) StrictJson.parse(Files.readAllBytes(new File("../../extensions/widget-pack/extension.json").toPath()));
+        Map<String, Object> starter = (Map<String, Object>) StrictJson.parse(Files.readAllBytes(new File("../../extensions/starter/extension.json").toPath()));
+        Map<String, Object> m = pack("widget-pack", "1.0.0");   // 스타터는 데스크탑이 있어야 깔린다: 그 위젯 묶음만 우분투 없는 폰에서
+        m.put("widgetLayout", starter.get("widgetLayout"));
+        return m;
     }
 
     @Test void 공식_위젯_묶음을_깔면_예전_폰_덱이_되고_지우면_글까지_같다() throws Exception {

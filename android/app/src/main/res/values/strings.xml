@@ -850,10 +850,6 @@
     <string name="page_card_connect">Tap to connect</string>
     <string name="page_card_selected">Selected PC</string>
     <string name="page_card_select">Tap to select</string>
-    <string name="ssh_move_title">Connecting to machines is now an extension</string>
-    <string name="ssh_move_body">The machine chips on the panel, herdr notifications and connecting to machines are moving to the “Server connections” extension. You can then add and edit machines on the phone.\n\nWhat you use now carries over. The machine names you type in a terminal are written to ~/.bashrc as your own aliases.\n\nYou can also keep things as they are and install it later from the Market.</string>
-    <string name="ssh_move_yes">Move</string>
-    <string name="ssh_move_no">Keep as is</string>
     <string name="page_ok">OK</string>
     <string name="page_cancel">Cancel</string>
     <string name="page_add_pc">Add PC</string>
@@ -1639,9 +1635,14 @@
     <string name="ext_adb">Phone shell (wireless debugging)</string>
     <string name="ext_mcp">Pocketop features (such as notifications and settings)</string>
     <string name="ext_mcp_terminal">Programs you open in this terminal can use Pocketop features</string>
-    <string name="ext_mcp_official_only">It asks for these, but only official extensions get them. Programs you open in this terminal can’t use Pocketop features</string>
+    <string name="ext_mcp_official_only">It asks for these, but only official extensions and ones installed from a file in developer options get them. Programs you open in this terminal can’t use Pocketop features</string>
     <string name="ext_mcp_servers">With “Agents on servers can use Pocketop” on in developer options, programs under your account on servers you connect to (Claude Code and any other) control Pocketop on this phone: notifications, settings, extension install requests, phone control. If such a server is broken into, so is your phone. Dangerous actions still need Allow on the phone</string>
-    <string name="ext_mcp_servers_official_only">It asks for these, but only official extensions get them. Agents on your servers can’t use Pocketop features</string>
+    <string name="ext_mcp_servers_official_only">It asks for these, but only official extensions and ones installed from a file in developer options get them. Agents on your servers can’t use Pocketop features</string>
+    <string name="ext_mcp_terminal_file">While developer options are on, programs you open in this terminal can use Pocketop features (notifications, settings and so on)</string>
+    <string name="ext_adopt_title">Takes over and removes</string>
+    <string name="ext_adopted">Took over %1$s: their settings and keys moved here, and they were removed</string>
+    <string name="market_replaced">Now part of %1$s. Updating moves your settings and keys there and removes this one</string>
+    <string name="market_replaced_done">%1$s does this now. You can remove this one</string>
     <string name="ext_search_opens">Opens a search box on the monitor. While it’s open, the keys you press go to it</string>
     <string name="ext_search_official_only">It asks for this, but only official extensions get it. This extension doesn’t turn on monitor search or clipboard history</string>
     <string name="ext_home_files">Files in the home folder</string>

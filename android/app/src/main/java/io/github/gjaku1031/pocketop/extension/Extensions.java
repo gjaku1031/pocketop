@@ -7,6 +7,7 @@ import androidx.annotation.StringRes;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.catalog.Catalog;
 import io.github.gjaku1031.pocketop.catalog.CatalogFailure;
+import io.github.gjaku1031.pocketop.catalog.ExtensionEntry;
 import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
@@ -196,6 +197,8 @@ public final class Extensions {
     private Work work;
     /** 이번 일을 청한 것이 Claude 면 그 일, 사람이면 null. 쓰는 것은 일하는 스레드, 읽는 것은 잠금 안에서도 */
     private ByAgent by;
+    /** 이번에 까는 확장이 이어받아 지울 깔린 옛 확장 (목록의 replaces, #216). 일하는 스레드만 */
+    private List<Records.Entry> adopting = List.of();
     /** 이번 일을 시작하며 정리한, 전에 끊긴 일의 알림 */
     private List<String> before = List.of();
 
@@ -436,6 +439,7 @@ public final class Extensions {
 
     private Result run(Offer offer, Set<String> optional, Source source) throws IOException, InterruptedException {
         checkCancelled();
+        adopting = List.of();
         boolean bare = bare();
         // 우분투가 있으면 게스트의 것만 본다: 폰에만 있는 의존은 이번에 게스트에도 깐다
         Map<String, Records.Entry> installed = bare ? installed() : Records.read(port.guestHome());
@@ -456,6 +460,7 @@ public final class Extensions {
                 return refused(Texts.get(R.string.ext_made_version, old.version()));
             } else if (c <= 0) return refused(Texts.get(c == 0 ? R.string.ext_why_installed : R.string.ext_why_older, old.version()));
         }
+        adopting = old == null && !bare ? adoptable(root, installed) : List.of();
         List<Ready> all = Dependencies.resolve(root.candidate, optional, installed, (other, from) -> {
             checkCancelled();
             Offer found = source.find(other, from);
@@ -480,14 +485,14 @@ public final class Extensions {
                 if (!d.optional() && needed != null && !ready.containsKey(d.id()) && !placed(needed)) return refused(Texts.get(R.string.ext_back_needs, d.id()));
             }
             port.writeOwnedFiles();
-            GuestEngine.Answer free = engine(Stream.concat(Stream.of("check"), all.stream().flatMap(r -> Stream.concat(Stream.of(r.bundle.dir.getPath()), again(r, root)))).toArray(String[]::new));
+            GuestEngine.Answer free = engine(Stream.concat(Stream.of("check"), all.stream().flatMap(r -> Stream.of(Stream.of(r.bundle.dir.getPath()), again(r, root), adopt(r, root)).flatMap(x -> x))).toArray(String[]::new));
             checkCancelled();   // 그만두기가 엔진을 껐으면 답이 없다: 안드로이드가 끈 것과 가린다
             if (free.end() == GuestEngine.End.LOST) return refused(Texts.get(R.string.ext_why_lost));   // 아직 바꾼 것이 없다
             if (free.end() != GuestEngine.End.DONE) return failed(free, id);
         }
         Assets.needRoom(all.stream().mapToLong(r -> Assets.room(r.candidate.manifest())).sum(), port.free());   // 허용받고 나서 자리가 없다고 하지 않는다
         boolean others = by != null && all.size() > 1;   // Claude 는 확장 하나를 말했는데 다른 것까지 멈추고 바뀐다
-        boolean consent = others || all.stream().anyMatch(r -> mustAsk(r, installed.get(r.candidate.id())));
+        boolean consent = others || !adopting.isEmpty() || all.stream().anyMatch(r -> mustAsk(r, installed.get(r.candidate.id())));
         List<String> open = port.open(all.stream().map(r -> r.candidate.id()).collect(Collectors.toList()))
                 .stream().map(o -> Consent.name(ready.get(o).candidate.manifest())).collect(Collectors.toList());
         if (!consent && open.isEmpty() && !made(root)) {
@@ -497,7 +502,7 @@ public final class Extensions {
         Log.i(TAG, "확인을 기다림: " + id + " " + root.candidate.version() + " " + root.digest + (all.size() > 1 ? " 외 " + (all.size() - 1) : "") + (open.isEmpty() ? "" : ", 닫히는 프로그램 있음"));
         // 허용받을 것이 없으면 닫힌다는 것만 묻는다: 이미 허용한 목록을 생체 확인까지 다시 시키지 않는다
         Outcome answer = ask(!consent ? made(root) ? Consent.changed(item(root, installed), Bundle.kept(phone.bundle(phone.read().get(id).digest())), root.bundle, open) : Consent.closing(item(root, installed), open, by != null)
-                : Consent.request(item(root, installed), all.stream().filter(r -> r != root).map(r -> item(r, installed)).collect(Collectors.toList()), open, by != null)).outcome();
+                : Consent.request(item(root, installed), all.stream().filter(r -> r != root).map(r -> item(r, installed)).collect(Collectors.toList()), open, by != null, adoptedNames())).outcome();
         Log.i(TAG, id + " 확인 → " + answer);
         if (answer != Outcome.ALLOWED) return refused(why(answer));
         offer.mustStand();
@@ -573,6 +578,52 @@ public final class Extensions {
         }
     }
 
+    /**
+     * 공식 목록이 이 확장으로 잇는다고 적은(replaces) 깔린 확장들 (#216, 규격 3.1 "id"). 엔진이 그 파일과 설정·상태 폴더를 넘겨받고 그것들을 지운다.
+     * 목록의 그 묶음을 받은 때만: 목록 밖 확장은 남의 확장을 이어받는다고 할 수 없다
+     */
+    private List<Records.Entry> adoptable(Ready root, Map<String, Records.Entry> installed) {
+        if (root.candidate.origin().kind() != Origin.Kind.OFFICIAL) return List.of();
+        ExtensionEntry e = port.catalog(false).official().stream().filter(x -> x.id.equals(root.candidate.id()) && x.sha256.equals(root.digest)).findFirst().orElse(null);
+        if (e == null) return List.of();
+        return installed.values().stream().filter(r -> r.installed() && e.takesOver(r.id(), Repository.of(r.origin())))
+                .sorted(java.util.Comparator.comparing(Records.Entry::id)).collect(Collectors.toList());
+    }
+
+    /** 엔진에 주는, 이어받을 깔린 확장. 사람이 고른 확장에만 한다 */
+    private Stream<String> adopt(Ready r, Ready root) { return r == root ? adopting.stream().flatMap(a -> Stream.of("--adopt", a.id())) : Stream.empty(); }
+
+    private List<String> adoptedIds() { return adopting.stream().map(Records.Entry::id).collect(Collectors.toList()); }
+
+    /** 확인창과 결과에 보일 이어받는 확장의 이름. 깔 때 남긴 묶음에서 읽고, 못 읽으면 id */
+    private List<String> adoptedNames() {
+        Map<String, PhoneRecords.Entry> kept = phone.read();
+        List<String> out = new ArrayList<>();
+        for (Records.Entry a : adopting) {
+            String name = a.id();
+            try {
+                if (kept.get(a.id()) != null) name = Consent.name(allowed(kept.get(a.id())));
+            } catch (IOException e) {
+                Log.i(TAG, a.id() + " 의 남겨 둔 묶음을 읽지 못해 id 로 보임");
+            }
+            out.add(name);
+        }
+        return out;
+    }
+
+    /**
+     * 이어받았다: 옛것의 위젯 묶음과 입은 테마를 이 확장의 것으로 하고, 폰의 장부에서 옛것을 뺀다. 엔진은 이미 옛것의 기록을 넘기고 지웠다.
+     * 위젯 배치는 그대로다: 묶음을 되돌리지도 이 확장의 것을 또 앞세우지도 않는다
+     */
+    private void took(Ready root) throws IOException {
+        if (adopting.isEmpty()) return;
+        List<String> ids = adoptedIds();
+        presets.handOver(ids, root.candidate.id());
+        themes.handOver(ids, root.candidate.id());
+        gone(ids, List.of());
+        Log.i(TAG, root.candidate.id() + " 가 이어받음: " + ids);
+    }
+
     /** 엔진에 주는, 깔려 있는 것과 같은 판이어도 된다는 말. 사람이 고른 확장에만 한다 */
     private Stream<String> again(Ready r, Ready root) { return r == root && work == Work.AGAIN ? Stream.of("--again") : Stream.empty(); }
 
@@ -587,14 +638,17 @@ public final class Extensions {
             if (assets.containsKey(r.candidate.id())) args.addAll(List.of("--assets", assets.get(r.candidate.id()).getPath()));
             if (r != root || auto) args.add("--auto");   // 이미 깔린 것을 올릴 때는 엔진이 전의 표시를 지킨다
             again(r, root).forEach(args::add);
+            adopt(r, root).forEach(args::add);
         }
         at(Stage.WORKING);
         List<String> ids = all.stream().map(r -> r.candidate.id()).collect(Collectors.toList());
+        List<String> held = Stream.concat(ids.stream(), adoptedIds().stream()).collect(Collectors.toList());   // 이어받을 것의 프로그램도 내리고 테마도 벗겨 둔다
         for (Ready r : all) {
             phone.came(r.candidate.id(), r.digest, r.candidate.origin());   // 적지 못하면 깔지 않는다: 깐 뒤에는 공식인지 알 수 없다
             try { phone.keep(r.digest, r.bundle.dir); } catch (IOException e) { Log.w(TAG, r.candidate.id() + " 의 묶음을 남겨 두지 못함: 우분투가 바뀌면 다시 받아야 한다", e); }
         }
-        return around(ids, false, () -> {
+        List<String> names = adopting.isEmpty() ? List.of() : adoptedNames();
+        return around(held, false, () -> {
             GuestEngine.Answer a = engine(args.toArray(new String[0]));
             if (a.end() != GuestEngine.End.DONE) {
                 Result r = failed(a, id);
@@ -602,12 +656,15 @@ public final class Extensions {
                 // 다 놓인 뒤에 꺼진 것은 recover 가 앞으로 끝냈다: 된 일을 안 됐다고 하지 않는다. 다시 깐 것은 판이 같아서 설치 폴더로 가린다
                 if (a.end() != GuestEngine.End.LOST || now == null || !now.installed() || !now.version().equals(root.candidate.version()) || old != null && now.dir().equals(old.dir())) return r;
                 phone.settled(ids, false);
+                took(root);
                 return new Result(true, Texts.get(work.done, Consent.name(root.candidate.manifest())), r.lines);
             }
             phone.settled(ids, false);
+            took(root);
             for (Ready r : all) phone.dropAssets(r.digest);
             List<String> lines = new ArrayList<>(before);
             with(root, all, lines);
+            if (!names.isEmpty()) lines.add(Texts.get(R.string.ext_adopted, String.join(", ", names)));
             lines.addAll(EngineText.lines(a.json()));
             return new Result(true, Texts.get(work.done, Consent.name(root.candidate.manifest())), lines);
         });
@@ -933,35 +990,39 @@ public final class Extensions {
 
     /**
      * 확장이 띄운 프로그램이지만 MCP 를 써도 되나 (#148, ADR-0048): 확장이 연 터미널 안에서 사람이 띄웠고, 그 확장이 깔 때 허락받았고,
-     * 터미널을 열게 한 다른 확장도 모두 공식이다 (런처의 단축키). 파일을 읽고 해시를 낸다
+     * 터미널을 열게 한 다른 확장도 모두 그렇다 (스타터의 앱 단축키). 파일을 읽고 해시를 낸다
+     *
+     * @param developer 개발자 옵션이 켜져 있다: 그동안은 파일에서 깐 확장도 공식 확장처럼 받는다 (#216, 개인 확장의 길)
      */
-    public boolean mayUseMcp(GuestCaller.Callers by) {
+    public boolean mayUseMcp(GuestCaller.Callers by, boolean developer) {
         GuestCaller.Terminal t = by.terminal();
         if (t == null) return false;
         Map<String, Records.Entry> records = Records.read(port.guestHome());
         Map<String, PhoneRecords.Entry> ledger = phone.read();
-        for (String id : t.openedBy()) if (granted(records.get(id), ledger.get(id)) == null) return false;
-        Manifest m = granted(records.get(t.extension()), ledger.get(t.extension()));
+        for (String id : t.openedBy()) if (granted(records.get(id), ledger.get(id), developer) == null) return false;
+        Manifest m = granted(records.get(t.extension()), ledger.get(t.extension()), developer);
         return m != null && Manifest.TERMINAL.equals(m.mcp());
     }
 
     /**
-     * 서버의 에이전트를 이어 주는 확장의 프로그램인가 (#210): 조상을 끝까지 읽었고 그 가운데 확장이 하나뿐이고, 터미널 안이 아니고, 공식으로 깔 때
-     * {@code permissions.mcp: "servers"} 를 허락받았다. 어느 서버를 허용했는지는 그 확장이 쥔다. 파일을 읽고 해시를 낸다
+     * 서버의 에이전트를 이어 주는 확장의 프로그램인가 (#210): 조상을 끝까지 읽었고 그 가운데 확장이 하나뿐이고, 터미널 안이 아니고, 깔 때
+     * {@code permissions.mcp: "servers"} 를 허락받았다. 공식이거나, 파일에서 깔았고 개발자 옵션이 켜져 있다 (#216). 어느 서버를 허용했는지는 그 확장이 쥔다.
+     * 파일을 읽고 해시를 낸다
      */
-    public boolean mayServeServers(GuestCaller.Callers by) {
+    public boolean mayServeServers(GuestCaller.Callers by, boolean developer) {
         if (!by.whole() || by.terminal() != null || by.extensions().size() != 1) return false;
         String id = by.extensions().get(0);
-        Manifest m = granted(Records.read(port.guestHome()).get(id), phone.read().get(id));
+        Manifest m = granted(Records.read(port.guestHome()).get(id), phone.read().get(id), developer);
         return m != null && Manifest.SERVERS.equals(m.mcp());
     }
 
     /**
-     * 공식으로 깔린 것이 깔 때 허락받은 manifest. 아니면 null. 남겨 둔 묶음까지 본다:
-     * 공식 목록의 id·판·해시를 제 기록에 그대로 적은 것은 장부가 공식이라고 해도 폰에 그 묶음이 없다
+     * 공식으로 깔린 것이(developer 면 파일에서 깐 것도) 깔 때 허락받은 manifest. 아니면 null. 남겨 둔 묶음까지 본다:
+     * 공식 목록의 id·판·해시를 제 기록에 그대로 적은 것은 장부가 공식이라고 해도 폰에 그 묶음이 없다.
+     * 파일에서 깐 것은 개발자 옵션을 켠 사람이 본인 확인과 "확인 안 됨" 확인창을 지나 깐 것이다. 끄면 그 자리에서 받지 않는다
      */
-    private Manifest granted(Records.Entry now, PhoneRecords.Entry kept) {
-        if (!official(now, kept)) return null;
+    private Manifest granted(Records.Entry now, PhoneRecords.Entry kept, boolean developer) {
+        if (!official(now, kept) && !(developer && filed(now, kept))) return null;
         try {
             return allowed(kept);
         } catch (IOException e) {
@@ -971,6 +1032,11 @@ public final class Extensions {
     }
 
     private Manifest allowed(PhoneRecords.Entry kept) throws IOException { return phone.allowed(kept, new ManifestReader(port.schema())); }
+
+    /** 파일에서 깐 것이 깔려 있다. 게스트의 기록과 폰의 장부가 같은 묶음을 말해야 한다: 게스트는 제 기록의 출처를 고칠 수 있다 */
+    private static boolean filed(Records.Entry now, PhoneRecords.Entry kept) {
+        return PhoneRecords.agree(now, kept) && kept.origin().equals(Origin.FILE.text());
+    }
 
     /** 공식 목록에서 깐 것이 깔려 있다. 게스트의 기록과 폰의 장부가 같은 묶음을 말해야 한다 */
     private static boolean official(Records.Entry now, PhoneRecords.Entry kept) {

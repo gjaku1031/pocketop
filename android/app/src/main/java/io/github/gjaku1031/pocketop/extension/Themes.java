@@ -169,6 +169,16 @@ final class Themes {
         };
     }
 
+    /**
+     * 깔린 확장 from 들을 to 가 이어받았다 (#216): 그 가운데 하나의 테마를 입고 있으면 to 의 같은 id 의 테마를 입은 것으로 한다.
+     * {@link #hold} 로 벗겨 둔 동안에 부른다: 놓아 주면({@link #settle}) to 의 테마로 다시 입히고, to 에 그 테마가 없으면 벗긴다
+     */
+    void handOver(Collection<String> from, String to) throws IOException {
+        WornTheme w = worn();
+        if (w == null || !from.contains(w.ext())) return;
+        save(new WornTheme(to + w.theme().substring(w.theme().indexOf('/')), w.state(), w.keep(), w.desktop(), w.was(), w.set()));
+    }
+
     /** 그 확장들 가운데 하나의 테마를 입고 있다 */
     boolean wears(Collection<String> ids) {
         WornTheme w = worn();

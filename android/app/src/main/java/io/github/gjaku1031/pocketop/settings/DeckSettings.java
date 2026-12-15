@@ -151,8 +151,6 @@ public final class DeckSettings {
     public static final String DECK_WALLPAPERS = "deckWallpapers";
     /** 입힌 테마의 기록 ({@code extension.WornTheme}, #43): 무엇을 입었고 입히기 전의 값이 무엇이었나. 쓰는 것은 {@code extension.Themes} 뿐이다 */
     public static final String THEME = "theme";
-    /** 확장 ssh 를 권해서 답을 받았다 (#144, {@code extension.SshMove}): "yes". ITEMS 에 없다 */
-    private static final String SSH_MOVE_ANSWERED = "sshMoveAnswered";
     /** 홈 타일의 자리 ({@link HomeSlots}, #27). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
     public static final String HOME_TILES = "homeTiles";
     /** 데스크탑 페이지 타일의 자리 (#129). 홈과 같은 규칙이다 ({@link HomeSlots.Area}) */
@@ -367,10 +365,6 @@ public final class DeckSettings {
         if (id != null) ids.add(id);
         c.getSharedPreferences("deck", Context.MODE_PRIVATE).edit().putString(key, String.join(" ", ids)).apply();
     }
-
-    public static boolean sshMoveAnswered(Context c) { return c.getSharedPreferences("deck", Context.MODE_PRIVATE).contains(SSH_MOVE_ANSWERED); }
-
-    public static void keepSshMoveAnswered(Context c) { c.getSharedPreferences("deck", Context.MODE_PRIVATE).edit().putString(SSH_MOVE_ANSWERED, "yes").apply(); }
 
     private static boolean switchedOn(Context c, String key) { return "on".equals(c.getSharedPreferences("deck", Context.MODE_PRIVATE).getString(key, ((Choice) item(key)).def)); }
 
