@@ -256,9 +256,12 @@ public final class GuestRename {
         for (Object[] t : TOKENS) out = ((Pattern) t[0]).matcher(out).replaceAll((String) t[1]);
         Matcher m = BLOCK_LINE.matcher(out);
         StringBuilder b = new StringBuilder();
-        while (m.find()) m.appendReplacement(b, Matcher.quoteReplacement(m.group().replace("Deck", "Pocketop")));
-        m.appendTail(b);
-        return b.toString();
+        int at = 0;
+        while (m.find()) {   // appendReplacement(StringBuilder) 는 API 34 부터다
+            b.append(out, at, m.start()).append(m.group().replace("Deck", "Pocketop"));
+            at = m.end();
+        }
+        return b.append(out, at, out.length()).toString();
     }
 
     /** 옛 자리 → 새 자리. 새 자리가 있으면 옛것만 지운다 */

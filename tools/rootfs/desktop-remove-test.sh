@@ -33,9 +33,9 @@ setup() {
   echo oldorphan > "$t/orphans"; : > "$t/did"; touch "$t/startplasma" "$t/state/desktop-installed"
   printf '%s\n' bash dolphin kwin-wayland libused plasma-workspace > "$t/state/desktop-packages"
   printf 'Package: bash\nStatus: install ok installed\n' > "$t/state/status.before-desktop"
-  mkdir -p "$t/pocketop"; echo kate > "$t/pocketop/removed-apps"; echo 'Package: kate' > "$t/pin"
+  echo kate > "$t/state/removed-apps"; echo 'Package: kate' > "$t/pin"
 }
-run() { T=$t PATH=$t/bin:$PATH POCKETOP_STATE=$t/state POCKETOP_STATE=$t/pocketop POCKETOP_PIN=$t/pin POCKETOP_DESKTOP_BIN=$t/startplasma bash "$root/guest/rootfs/usr/local/sbin/pocketop-desktop-remove" > "$t/log" 2>&1; }
+run() { T=$t PATH=$t/bin:$PATH POCKETOP_STATE=$t/state POCKETOP_PIN=$t/pin POCKETOP_DESKTOP_BIN=$t/startplasma bash "$root/guest/rootfs/usr/local/sbin/pocketop-desktop-remove" > "$t/log" 2>&1; }
 same() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: '$3' (바란 것 '$2')"; cat "$t/log"; fail=1; fi; }
 left="bash jq libused oldorphan"
 
@@ -43,7 +43,7 @@ setup; run; same "끝까지 돈다" 0 $?
 same "남는 것: 전부터 있던 것·직접 깐 것·그것이 쓰는 것" "$left" "$(tr '\n' ' ' < "$t/installed" | sed 's/ $//')"
 same "전부터 있던 것은 저절로 깔린 것으로 표시하지 않는다" 0 "$(grep -c 'auto.*bash' "$t/did")"
 same "표시와 목록을 지운다" "" "$(ls "$t/state")"
-same "지운 앱 목록과 apt 규칙을 지운다" ":" "$(ls "$t/pocketop"):$(ls "$t/pin" 2>/dev/null)"
+same "지운 앱 목록과 apt 규칙을 지운다" ":" "$(ls "$t/state" | grep removed-apps):$(ls "$t/pin" 2>/dev/null)"
 run; same "목록이 없으면 아무것도 하지 않고 1" 1 $?
 
 setup; sed -i '/^kwin-wayland$\|^plasma-workspace$\|^google-chrome-stable$/d' "$t/installed"; rm "$t/startplasma"; touch "$t/break"
