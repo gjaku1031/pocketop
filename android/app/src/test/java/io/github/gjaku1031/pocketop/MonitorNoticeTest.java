@@ -130,10 +130,10 @@ class MonitorNoticeTest {
     }
 
     @Test
-    void 뜬_뒤_Chrome_을_가져오는_중이면_그것() {
+    void 뜬_뒤_브라우저를_가져오는_중이면_그것() {
         MonitorNotice.State s = installed();
         s.desktopUp = true;
-        s.chromeStarting = true;
-        assertEquals(MonitorNotice.Kind.CHROME, MonitorNotice.of(s).kind);
+        s.browserStarting = true;
+        assertEquals(MonitorNotice.Kind.BROWSER, MonitorNotice.of(s).kind);
     }
 }

@@ -111,7 +111,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
             st.gaveUp = gui.desktopGaveUp();
             st.lost = gui.desktopLost();
             st.startingMs = gui.desktopStartingMs();
-            st.chromeStarting = gui.chromeStarting();
+            st.browserStarting = gui.browserStarting();
         }
     }, guiText);
     /** 모니터 앱 module 이 이 Activity 에 시키는 일 (#163) */
@@ -565,12 +565,12 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         return b;
     }
 
-    // ================= 게스트 Chrome 에 주소 열기 (ChromeOpen.Port, ADR-0031 결정 7) =================
+    // ================= 게스트 브라우저에 주소 열기 (BrowserOpen.Port, ADR-0031 결정 7) =================
     @Override public boolean moonlightShown() { return session.apps().streamSurface(); }
-    @Override public void showChrome(String url) { gui.showChrome(url); }
+    @Override public void showBrowser(String url) { gui.showBrowser(url); }
     @Override public void showDesktop() { session.apps().showDesktop(); }
-    @Override public void notice(io.github.gjaku1031.pocketop.web.ChromeOpen.Notice kind, String text) {
-        toast(kind == io.github.gjaku1031.pocketop.web.ChromeOpen.Notice.FAILED ? PhoneHeadline.Toast.WARN : PhoneHeadline.Toast.INFO, text);
+    @Override public void notice(io.github.gjaku1031.pocketop.web.BrowserOpen.Notice kind, String text) {
+        toast(kind == io.github.gjaku1031.pocketop.web.BrowserOpen.Notice.FAILED ? PhoneHeadline.Toast.WARN : PhoneHeadline.Toast.INFO, text);
     }
 
     private Typeface[] styleFaces;
@@ -701,8 +701,8 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         return "hangul " + Fonts.hangul().name().toLowerCase(java.util.Locale.ROOT) + " · thicken " + thicken;
     }
 
-    /** 디버그 명령 {@code web} (#355): 게스트 Chrome 에 열기 ({@link io.github.gjaku1031.pocketop.web.ChromeOpen#debug}) */
-    String webDebug(String c) { return session.chrome().debug(c); }
+    /** 디버그 명령 {@code web} (#355): 게스트 브라우저에 열기 ({@link io.github.gjaku1031.pocketop.web.BrowserOpen#debug}) */
+    String webDebug(String c) { return session.browser().debug(c); }
 
     private static final io.github.gjaku1031.pocketop.favourite.Shortcut FIND = io.github.gjaku1031.pocketop.favourite.Shortcut.parse("Ctrl+F");
 

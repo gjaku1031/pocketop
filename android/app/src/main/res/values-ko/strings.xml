@@ -806,7 +806,7 @@
     <string name="notice_lost_hint">열려 있던 프로그램은 닫혔어요. 저장한 파일은 그대로 있어요</string>
     <string name="notice_restarting_phone">데스크탑이 꺼져서 다시 띄우고 있어요. 열려 있던 프로그램은 닫혔어요</string>
     <string name="notice_stopped_phone">데스크탑이 멈췄어요. 우분투 데스크탑 타일을 누르면 다시 띄워요</string>
-    <string name="notice_chrome">브라우저 여는 중</string>
+    <string name="notice_browser">브라우저 여는 중</string>
     <string name="notice_program">%1$s 띄우는 중</string>
     <string name="notice_held_hint">끝나면 데스크탑을 다시 띄워요</string>
     <string name="notice_quit">데스크탑 꺼짐</string>
@@ -818,7 +818,7 @@
     <string name="notice_reinstalling">우분투 다시 까는 중</string>
     <string name="notice_exporting">백업 내보내는 중</string>
     <string name="notice_importing">백업 가져오는 중</string>
-    <string name="notice_chrome_failed">브라우저 실패</string>
+    <string name="notice_browser_failed">브라우저 실패</string>
 
     <!-- 문라이트 페이지 (MoonlightPage) -->
     <string name="page_pcs">스트림 PC</string>
@@ -1017,7 +1017,7 @@
     <string name="synced_hours">%1$d시간 전</string>
     <string name="synced_days">%1$d일 전</string>
 
-    <!-- 게스트가 연 주소 (web/ChromeOpen 은 폰 덱 머리줄, web/GuestOpen 은 게스트 터미널의 deck-open 이 보인다) -->
+    <!-- 게스트가 연 주소 (web/BrowserOpen 은 폰 덱 머리줄, web/GuestOpen 은 게스트 터미널의 deck-open 이 보인다) -->
     <string name="web_refused">브라우저에 열 수 없는 주소: %1$s</string>
     <string name="web_opened_behind">브라우저에 엶: %1$s (게임 스트리밍을 끊으면 보임)</string>
     <string name="web_denied">거절</string>

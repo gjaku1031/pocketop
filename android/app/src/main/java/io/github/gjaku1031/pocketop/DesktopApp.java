@@ -19,7 +19,7 @@ final class DesktopApp implements MonitorApps.Adapter {
         void desktopWanted(boolean on);
         /** 마우스가 갈 곳 (시험에서는 null) */
         io.github.gjaku1031.pocketop.gui.GuiClient client();
-        /** 모니터 안내를 정할 데스크탑 상태: 우분투·데스크탑 설치, 데스크탑이 떴는지·포기했는지·띄운 지 얼마, Chrome 여는 중 */
+        /** 모니터 안내를 정할 데스크탑 상태: 우분투·데스크탑 설치, 데스크탑이 떴는지·포기했는지·띄운 지 얼마, 브라우저 여는 중 */
         void readNotice(MonitorNotice.State st);
     }
 

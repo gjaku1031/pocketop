@@ -15,7 +15,7 @@ import io.github.gjaku1031.pocketop.ui.IdleView;
 
 /**
  * 외부 모니터 전체화면 (ADR-0031 결정 1). 모니터 앱 module({@link MonitorApps})이 정한 앞에 따라:
- *  - 데스크탑: 컴포지터가 그리는 SurfaceView (게스트 Chrome 도 그 안). 보일 수 없는 동안은 그 위에 모니터 안내 ({@link MonitorNotice}, IdleView)
+ *  - 데스크탑: 컴포지터가 그리는 SurfaceView (게스트 브라우저도 그 안). 보일 수 없는 동안은 그 위에 모니터 안내 ({@link MonitorNotice}, IdleView)
  *  - 문라이트: 디코더가 그리는 SurfaceView, 영상이 오기 전에는 그 위에 IdleView 로 상태 글
  * 그 위에 모니터 모달과 구석 알림 ({@link io.github.gjaku1031.pocketop.notice.MonitorModal}, #19): 평소에는 없는 것과 같다.
  * 그 위에 Deck 커서 (커서 레이어, 안 될 때 오버레이). 커서를 어디에 어떻게 그릴지는 Deck 커서 module({@link DeckCursor})이 정하고,
@@ -106,11 +106,11 @@ public class MonitorPresentation extends Presentation {
         root.addView(idle, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         // 컴포지터 프로세스가 다시 뜨면 SurfaceView 를 갈아 끼운다: 죽은 프로세스의 레이어가 옛 Surface 와 함께 사라진다.
         // 데스크탑이 떴다·끝났다 (#412 ②): 모니터 안내를 다시 정한다.
-        // 주소를 연 Chrome 이 앞에 왔다 (#355): 'Chrome 여는 중' 안내를 걷는다. 못 했으면 폰에 한 줄 (까닭은 files/gui/chrome.log).
+        // 주소를 연 브라우저가 앞에 왔다 (#355): '브라우저 여는 중' 안내를 걷는다. 못 했으면 폰에 한 줄 (까닭은 files/gui/browser.log).
         // 이 화면이 닫히면(onStop) 푼다: 닫힌 화면을 가리킨 채 남지 않게 (#443)
         act.gui.onServiceRestarted = onServiceRestarted;
         act.gui.onDesktopState = onDesktopState;
-        act.gui.onChromeShown = onChromeShown;
+        act.gui.onBrowserShown = onBrowserShown;
         // 모니터 모달: 모니터 앱의 화면과 안내 위, 커서 아래. 떠 있지 않으면 그리는 것이 없어 창의 투명 영역을 막지 않는다 (F-23)
         modal = new io.github.gjaku1031.pocketop.notice.MonitorModal(getContext(), io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act),
                 new io.github.gjaku1031.pocketop.notice.MonitorModal.Host() {
@@ -170,11 +170,11 @@ public class MonitorPresentation extends Presentation {
 
     private final Runnable onServiceRestarted = () -> root.post(this::replaceGuiView);
     private final Runnable onDesktopState = () -> root.post(this::applyIdle);
-    private final java.util.function.Consumer<Boolean> onChromeShown = this::chromeShown;
+    private final java.util.function.Consumer<Boolean> onBrowserShown = this::browserShown;
 
-    private void chromeShown(boolean ok) {
+    private void browserShown(boolean ok) {
         applyIdle();
-        if (!ok) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.notice_chrome_failed));
+        if (!ok) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.notice_browser_failed));
     }
 
     /** 컴포지터에 넘긴 출력 너비 (게스트 커서 그림의 배율을 정한다, #314). 0 = 아직 */
@@ -302,7 +302,7 @@ public class MonitorPresentation extends Presentation {
                 session.apps().noticeChanged();
             }
             idle.setVisibility(n.kind == MonitorNotice.Kind.NONE ? View.GONE : View.VISIBLE);
-            idle.icon = n.kind == MonitorNotice.Kind.CHROME ? io.github.gjaku1031.pocketop.ui.Theme.I_GLOBE
+            idle.icon = n.kind == MonitorNotice.Kind.BROWSER ? io.github.gjaku1031.pocketop.ui.Theme.I_GLOBE
                     : n.kind == MonitorNotice.Kind.PROGRAM ? PhoneDeckTiles.I_EXTENSION : PhoneDeckTiles.I_UBUNTU;
             idle.title = n.title; idle.message = n.message; idle.progress = n.progress();
             // '띄우는 중'은 90초가 지나면 '뜨지 않음' 으로 바뀐다: 그때 다시 정한다
@@ -391,7 +391,7 @@ public class MonitorPresentation extends Presentation {
         // 이 화면이 건 컴포지터 알림을 푼다 (그새 다음 화면이 걸었으면 그대로)
         if (act.gui.onServiceRestarted == onServiceRestarted) act.gui.onServiceRestarted = null;
         if (act.gui.onDesktopState == onDesktopState) act.gui.onDesktopState = null;
-        if (act.gui.onChromeShown == onChromeShown) act.gui.onChromeShown = null;
+        if (act.gui.onBrowserShown == onBrowserShown) act.gui.onBrowserShown = null;
         super.onStop();
     }
 }

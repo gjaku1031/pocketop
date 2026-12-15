@@ -41,7 +41,7 @@ tools/debug/gui.sh gui monitor
 |---|---|
 | `gui/wayland.log` | 컴포지터. 10초마다 `stats`(프레임 수), `perf`(버퍼 반납 지연), `pace`(모니터 박자와 끊김) |
 | `gui/app.log` | 데스크탑과 게스트 앱의 출력 (KWin, plasmashell, deck-ime) |
-| `gui/chrome.log` | 주소를 열 때의 출력 |
+| `gui/browser.log` | 주소를 열 때의 출력 |
 | `gui/cmd.log` | `guicmd` 의 결과 |
 | `guest-install.log` | 우분투 설치 |
 | `moonlight/log/<날짜>.log` | 스트리밍: 연결, 10초 통계, 나빠진 까닭. 14일치. PC 이름과 주소는 가려져 있다 (`StreamNames`) |
@@ -262,7 +262,7 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 새로 깐 데스크탑은 KDE 기본이어야 한다: 아래 패널 하나, Breeze Dark, 작업 표시줄에 Firefox, 터미널은 Konsole, Welcome Center 없음.
 
 - 어느 쪽인지: 게스트의 `/var/lib/deck/desktop-installed` 에 `look=ubuntu`(기본) 또는 `look=tweaks`(예전 손질). `~/.config/deck/desktop-tweaks` 가 있으면 손질이 켜진 홈이다. 새로 깐 데스크탑에서 손질을 시험하려면 그 파일을 만들고, 게스트의 `/var/lib/deck/files-stamp` 를 지운 뒤 앱과 데스크탑을 다시 띄운다 (손질 파일은 쓰던 우분투에만 들어간다: `guest/TweakedHome`).
-- 주소 열기: 폰 터미널에서 `deck-open https://example.com`. 안 열리면 `gui/chrome.log` 와 게스트의 `/run/deck/deck-session-env` 가 있는지 본다. KDE 가 '앱 고르기' 창을 띄우면 그 파일에 `XDG_CONFIG_DIRS` 가 빠진 것이다.
+- 주소 열기: 폰 터미널에서 `deck-open https://example.com`. 안 열리면 `gui/browser.log` 와 게스트의 `/run/deck/deck-session-env` 가 있는지 본다. KDE 가 '앱 고르기' 창을 띄우면 그 파일에 `XDG_CONFIG_DIRS` 가 빠진 것이다.
 - Firefox 를 못 받았으면 폰 터미널에서 `deck-firefox-install` 을 다시 돌린다.
 - 폰 없이: `tools/rootfs/desktop-default-test.sh`.
 
@@ -293,5 +293,5 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 - 실시간 스케줄링 한도: `run-as … cat /proc/<pid>/limits | grep realtime` (debug 종류만) ([F-04](FINDINGS.md#f-04)).
 - KWin 이 쓰는 GPU 드라이버: `/proc/<kwin pid>/maps` 에 `dd-turnip` 이 있는지.
 - 게스트에서 MCP 가 닿는지: `deck-mcp --check`.
-- Chrome 이 주소를 안 열면: `gui/chrome.log`, 게스트의 `/run/deck/deck-session-bus` 가 있는지.
+- 브라우저가 주소를 안 열면: `gui/browser.log`, 게스트의 `/run/deck/deck-session-bus` 가 있는지.
 - 죽은 기록: `tools/debug/logs.sh` 의 `crash.txt` 와 `tombstone.txt`. crash 버퍼가 비어 있고 tombstone 에만 남는 폰이 있다.

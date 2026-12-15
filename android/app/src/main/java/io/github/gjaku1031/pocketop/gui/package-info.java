@@ -1,5 +1,5 @@
 /**
- * 모니터의 우분투 GUI: 데스크탑 타일 (브라우저 타일은 #153 에서 없앰, Chrome 은 데스크탑 안에서).
+ * 모니터의 우분투 GUI: 데스크탑 타일 (브라우저 타일은 #153 에서 없앰, 브라우저는 데스크탑 안에서).
  * <ul>
  * <li>{@link io.github.gjaku1031.pocketop.gui.GuiService}: :wayland 프로세스. Deck 컴포지터(DroidDeck libdroiddeckwayland) 실행·설정, 게스트 앱·pulseaudio 실행, deck-ime 연결.</li>
  * <li>{@link io.github.gjaku1031.pocketop.gui.GuiClient}: 메인 프로세스 쪽 Binder 클라이언트 (Surface, 입력, 한글 글자).</li>

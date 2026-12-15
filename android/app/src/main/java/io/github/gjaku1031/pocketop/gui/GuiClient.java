@@ -19,7 +19,7 @@ import io.github.gjaku1031.pocketop.ui.GuestCursor;
  * 메인 프로세스 쪽: GuiService(:wayland) 에 모니터 Surface 와 입력을 넘긴다.
  * 연결 전·끊긴 동안 무엇을 쥐고 무엇을 버리는지는 {@link GuiLink} 가 정한다 (F-14): 부르는 쪽은 연결을 확인하지 않는다.
  * 이 클래스는 bindService 와 Binder transact(Parcel) 만 한다. 거꾸로 컴포지터가 보내는 것은 게스트 커서 그림(#314, {@link #cursor}),
- * 데스크탑에서 복사한 글(#87, {@link #onGuestClipboard}), Chrome 앞으로 끝남(#355, {@link #chromeStarting})이다.
+ * 데스크탑에서 복사한 글(#87, {@link #onGuestClipboard}), 브라우저 앞으로 끝남(#355, {@link #browserStarting})이다.
  * 붙어 있는 동안 메인 프로세스의 마이크 감시({@link Mic}, #420)를 켜 둔다.
  */
 public class GuiClient implements GuiCommands {
@@ -60,9 +60,9 @@ public class GuiClient implements GuiCommands {
                 });
                 return true;
             }
-            if (code == GuiService.T_CHROME_SHOWN) {
+            if (code == GuiService.T_BROWSER_SHOWN) {
                 boolean ok = data.readInt() != 0;
-                main.post(() -> chromeShown(ok));
+                main.post(() -> browserShown(ok));
                 return true;
             }
             if (code == GuiService.T_DESKTOP_STATE) {
@@ -99,7 +99,7 @@ public class GuiClient implements GuiCommands {
             Log.w(TAG, "서비스 끊김");
             micGone();
             setCursor(null);   // 죽은 컴포지터의 그림을 쥐고 있지 않는다: 다시 뜬 데스크탑이 정할 때까지 Deck 화살표
-            chromeUp = false;
+            browserUp = false;
             tellServices(false);
             starting();   // 컴포지터가 다시 붙으면 Surface 를 다시 받아 데스크탑을 띄운다
         }
@@ -200,7 +200,7 @@ public class GuiClient implements GuiCommands {
 
     private void starting() {
         desktop.starting(now());
-        if (desktop.lost()) chromeUp = false;   // 데스크탑째 내려갔다: 다음 Chrome 열기는 다시 띄우는 동안 안내한다
+        if (desktop.lost()) browserUp = false;   // 데스크탑째 내려갔다: 다음 브라우저 열기는 다시 띄우는 동안 안내한다
         desktopChanged();
     }
 
@@ -253,30 +253,30 @@ public class GuiClient implements GuiCommands {
     /** 디버그: 게스트 명령 (결과는 :wayland 프로세스의 files/gui/cmd.log). 연결 전이면 연결되면 보낸다. 바로 보냈으면 true */
     @Override public boolean cmd(String c) { return link.once(GuiService.T_CMD, c); }
 
-    /** Chrome 을 한 번이라도 앞으로 가져왔다 (이 컴포지터 연결에서). 아니면 다음 요청 동안 "띄우는 중" (#355) */
-    private boolean chromeUp;
-    /** 데스크탑·Chrome 을 띄우는 중 (게스트가 처음 연 주소, 데스크탑이 없을 때): 모니터가 안내 한 줄을 보인다. 메인 스레드 */
-    private boolean chromeStarting;
-    /** {@link #chromeStarting} 이 끝났다 (ok = Chrome 이 앞에 있다). 메인 스레드 */
-    public java.util.function.Consumer<Boolean> onChromeShown;
+    /** 브라우저를 한 번이라도 앞으로 가져왔다 (이 컴포지터 연결에서). 아니면 다음 요청 동안 "띄우는 중" (#355) */
+    private boolean browserUp;
+    /** 데스크탑·브라우저를 띄우는 중 (게스트가 처음 연 주소, 데스크탑이 없을 때): 모니터가 안내 한 줄을 보인다. 메인 스레드 */
+    private boolean browserStarting;
+    /** {@link #browserStarting} 이 끝났다 (ok = 브라우저가 앞에 있다). 메인 스레드 */
+    public java.util.function.Consumer<Boolean> onBrowserShown;
 
     /**
-     * 게스트 Chrome 을 데스크탑 맨 앞에 최대화 (#355, ADR-0031 결정 7). url 이 있으면 새 탭으로 먼저 연다 (null = 앞으로만).
+     * 게스트 브라우저를 데스크탑 맨 앞에 최대화 (#355, ADR-0031 결정 7). url 이 있으면 새 탭으로 먼저 연다 (null = 앞으로만).
      * 연결 전이면 연결되면 보낸다 (컴포지터 프로세스를 띄운다). 데스크탑이 아직 없으면 GuiService 가 뜰 때까지 쥐었다가 연다
      */
-    public void showChrome(String url) {
-        if (!chromeUp) chromeStarting = true;
+    public void showBrowser(String url) {
+        if (!browserUp) browserStarting = true;
         link.once(GuiService.T_OPEN, url == null ? "" : url);
     }
 
-    /** 데스크탑·Chrome 을 띄우는 중인가 (#355): 모니터가 데스크탑 위에 안내를 덮는다 */
-    public boolean chromeStarting() { return chromeStarting; }
+    /** 데스크탑·브라우저를 띄우는 중인가 (#355): 모니터가 데스크탑 위에 안내를 덮는다 */
+    public boolean browserStarting() { return browserStarting; }
 
-    private void chromeShown(boolean ok) {
-        if (ok) chromeUp = true;
-        boolean was = chromeStarting;
-        chromeStarting = false;
-        if (was && onChromeShown != null) onChromeShown.accept(ok);
+    private void browserShown(boolean ok) {
+        if (ok) browserUp = true;
+        boolean was = browserStarting;
+        browserStarting = false;
+        if (was && onBrowserShown != null) onBrowserShown.accept(ok);
     }
 
     /** 디버그: 컴포지터 박자 "off" | "on [오프셋us]" | "commit [오프셋us]" | "raw [초] [기다림초]" (#13, ADR-0019). 답 한 줄 */
@@ -295,8 +295,8 @@ public class GuiClient implements GuiCommands {
         tellServices(false);
         micGone();
         setCursor(null);
-        chromeUp = false;
-        chromeStarting = false;   // 데스크탑을 끈다: 띄우던 것도 그만
+        browserUp = false;
+        browserStarting = false;   // 데스크탑을 끈다: 띄우던 것도 그만
         desktop.quit();   // 다음 Surface 에서 다시 '띄우는 중'
         desktopChanged();
         unbind();

@@ -205,7 +205,7 @@ final class MonitorApps {
     /** 앱 기능을 껐다: 그 앱이 앞이면 데스크탑으로 */
     void turnedOff() { if (!usable(app)) open(MonitorApp.DESKTOP); }
 
-    /** 데스크탑이 앞이 아니면 데스크탑으로 (게스트가 주소를 열었다, {@code ChromeOpen.Port}) */
+    /** 데스크탑이 앞이 아니면 데스크탑으로 (게스트가 주소를 열었다, {@code BrowserOpen.Port}) */
     void showDesktop() { if (app != MonitorApp.DESKTOP) open(MonitorApp.DESKTOP); }
 
     /** 전환이 갈 앱: {@link MonitorApp} 에 적힌 차례로 지금 앱 다음의 켜진 것. 없으면 null */
