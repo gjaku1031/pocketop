@@ -848,6 +848,7 @@ class PhoneDeck implements TileGrid.Listener {
         noticeClear.setText(Texts.get(R.string.notice_clear));
         widgets.relabel();
         drawn.renewAudio();
+        drawn.renewMarket();   // 목록의 이름은 MarketDesk 가 새 언어로 다시 견준 뒤에 또 그린다
         if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT || tiles.page() == Page.CRASHES || tiles.page() == Page.WIDGETS || tiles.page() == Page.SEARCH || tiles.page() == Page.THEMES) show(tiles.page());
     }
 

@@ -76,4 +76,7 @@ final class PhoneDeckPages {
 
     /** 오디오 출력 페이지를 줄이 같아도 다음 그리기에 새로 만든다 (페이지를 새로 열 때: 음량 글을 지금 값으로) */
     void renewAudio() { audioShown = null; }
+
+    /** 마켓 페이지를 상태가 같아도 다음 그리기에 다시 그린다 (언어가 바뀌었을 때: 칸 이름과 안내 글) */
+    void renewMarket() { marketShown = null; }
 }
