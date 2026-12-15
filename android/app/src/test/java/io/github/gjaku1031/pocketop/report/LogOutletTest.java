@@ -118,7 +118,7 @@ class LogOutletTest {
     /** 이름을 얻는 자리가 늘면 실패한다. 로그에 어떻게 적는지 보고, 새 종류의 기기면 {@link AndroidNames} 에도 더한 뒤 여기 적는다 */
     @Test void 기기의_이름을_얻는_곳() throws IOException {
         assertEquals(Set.of("AndroidNames.java", "AudioOut.java", "MicIn.java"), having("\\.getProductName\\(\\)"));
-        assertEquals(Set.of("AdbPorts.java", "PcFinder.java"), having("\\.getServiceName\\(\\)"));
+        assertEquals(Set.of("AdbPorts.java"), having("\\.getServiceName\\(\\)"));
         assertEquals(Set.of("AndroidNames.java", "MonitorPresentation.java"), having("\\.getDeviceProductInfo\\(\\)"));
         assertEquals(Set.of("AndroidNames.java"), having("\\bBluetoothDevice\\b|\\.getBondedDevices\\("));
         assertEquals(Set.of("PacesetterFlow.java"), having("SfDump\\.externalDisplay\\("));
