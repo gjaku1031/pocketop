@@ -25,6 +25,8 @@ public final class Call {
         boolean approveOnPhone(String title, String message) throws InterruptedException, java.io.IOException;
         /** 설정 화면에서 사람이 손으로 불렀는가 (모달의 글이 'Claude 가' 가 아니다) */
         default boolean byHand() { return false; }
+        /** 서버의 에이전트가 불렀으면 그 서버의 이름 (#210, 모달의 글이 '서버 … 의 에이전트가'). 아니면 null */
+        default String server() { return null; }
         /** 사람이 시스템 파일 창에서 고른 파일의 주소. 없으면 null. 명령의 인자로는 받지 않는다: MCP 가 앱이 열 수 있는 아무 주소나 줄 수 없게 */
         default String picked() { return null; }
         /** 비밀값을 폰 모달로만 받는다 (MCP 를 거치지 않는다). 받지 못하면 null. 다 쓰면 지운다 */
@@ -64,6 +66,7 @@ public final class Call {
     public boolean confirm(String title, String message) throws InterruptedException, java.io.IOException { return io.confirm(title, message); }
     public char[] secret(String title, String hint) throws InterruptedException, java.io.IOException { return io.secret(title, hint); }
     public boolean byHand() { return io.byHand(); }
+    public String server() { return io.server(); }
     public String picked() { return io.picked(); }
     Io io() { return io; }
 

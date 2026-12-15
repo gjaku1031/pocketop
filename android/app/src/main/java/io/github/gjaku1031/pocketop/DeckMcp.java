@@ -145,7 +145,8 @@ final class DeckMcp {
         McpServer server = new McpServer(commands, phone, skills(), BuildConfig.VERSION_NAME,
                 text("mcp/instructions.md") + (herdr ? text("mcp/instructions-herdr.md") : ""),
                 pool, (s, t) -> Log.w(TAG, s, t));
-        socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"), by -> ((DeckApp) app).extensions().mayUseMcp(by));
+        socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"),
+                by -> ((DeckApp) app).extensions().mayUseMcp(by), by -> settings().serverAgents() && ((DeckApp) app).extensions().mayServeServers(by));
     }
 
     // ================= 새 버전 묻기 (#28) =================
@@ -186,7 +187,11 @@ final class DeckMcp {
         MoonlightCommands.add(commands, new MoonlightPort());
         PacesetterCommands.add(commands, new PacesetterPort());
         AlertCommands.add(commands, ((DeckApp) app).asks().targets(), herdr ? new AlertPort() : null);
-        DeveloperCommands.add(commands, this::developer);
+        DeveloperCommands.add(commands, new DeveloperCommands.Port() {
+            @Override public void set(boolean on) { developer(on); }
+            @Override public boolean on() { return settings().developer(); }
+            @Override public void serverAgents(boolean on) { DeckMcp.this.serverAgents(on); }
+        });
         ExtensionCommands.add(commands, new AgentExtensions(((DeckApp) app).extensions(), () -> Catalogs.catalog(app).refresh(), e -> Catalogs.catalog(app).archive(e), GuestTar::folder));
     }
 
@@ -194,6 +199,7 @@ final class DeckMcp {
     void start() {
         main.post(this::offerUpdates);
         socket.start();
+        serverAgentsChanged();   // 앞 프로세스가 남긴 표시 파일을 지금 값에 맞춘다
     }
 
     /** 앞 프로세스가 남긴 일. 앱이 뜰 때 한 번, 뒷 스레드에서. 이어서 할 우분투 일이 있으면 돌아올 때는 이미 시작돼 있다 */
@@ -389,9 +395,25 @@ final class DeckMcp {
 
     @android.annotation.SuppressLint("ApplySharedPref")   // 바로 뒤에 화면이 이 값을 다시 읽는다
     private void developer(boolean on) {
-        app.getSharedPreferences("deck", Context.MODE_PRIVATE).edit().putBoolean(DeckSettings.DEVELOPER, on).commit();
-        onMainRun(() -> io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(DeckSettings.DEVELOPER));
+        android.content.SharedPreferences.Editor e = app.getSharedPreferences("deck", Context.MODE_PRIVATE).edit().putBoolean(DeckSettings.DEVELOPER, on);
+        // 그 안의 '서버의 에이전트가 Pocketop 쓰기' 도 끈다: 다시 켤 때 저절로 서버에 열리지 않게 (#210)
+        if (!on) e.putBoolean(DeckSettings.SERVER_AGENTS, false);
+        e.commit();
+        onMainRun(() -> {
+            io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(DeckSettings.DEVELOPER);
+            if (!on) io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(DeckSettings.SERVER_AGENTS);
+        });
     }
+
+    @android.annotation.SuppressLint("ApplySharedPref")   // 바로 뒤에 소켓과 화면이 이 값을 다시 읽는다
+    private void serverAgents(boolean on) {
+        app.getSharedPreferences("deck", Context.MODE_PRIVATE).edit().putBoolean(DeckSettings.SERVER_AGENTS, on).commit();
+        serverAgentsChanged();   // 끄면 바로 끊는다: 메인 스레드를 기다리지 않는다
+        onMainRun(() -> io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(DeckSettings.SERVER_AGENTS));
+    }
+
+    /** 서버의 에이전트가 Pocketop 쓰기가 바뀌었다 (#210): 끄면 서버의 연결을 그 자리에서 끊는다. 개발자 옵션이 꺼져 있으면 꺼진 것이다 */
+    void serverAgentsChanged() { socket.servers(settings().serverAgents()); }
 
     // ================= 파일로 주고받는 설정 =================
     private final class FilePort implements FileCommands.Port {

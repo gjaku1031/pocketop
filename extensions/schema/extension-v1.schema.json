@@ -69,7 +69,7 @@
         "camera": { "type": "boolean" },
         "microphone": { "type": "boolean" },
         "adb": { "type": "boolean" },
-        "mcp": { "enum": ["terminal"] },
+        "mcp": { "enum": ["terminal", "servers"] },
         "files": {
           "type": "array",
           "maxItems": 64,

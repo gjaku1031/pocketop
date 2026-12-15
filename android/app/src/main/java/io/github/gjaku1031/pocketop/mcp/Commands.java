@@ -99,13 +99,20 @@ public final class Commands {
 
     private static String approvalText(Call call) throws Exception {
         Command c = call.command;
-        if (c.warning() == null) return approvalText(c, call.args, call.byHand());
-        return Texts.get(call.byHand() ? R.string.ask_text_hand : R.string.ask_text, c.title) + "\n\n" + c.warning().text(call);
+        if (c.warning() == null) return approvalText(c, call.args, call.byHand(), call.server());
+        return head(c, call.byHand(), call.server()) + "\n\n" + c.warning().text(call);
     }
 
+    /** 누가 하려는지: 사람, 우분투의 Claude, 서버의 에이전트 (#210) */
+    private static String head(Command c, boolean byHand, String server) {
+        return byHand ? Texts.get(R.string.ask_text_hand, c.title) : server != null ? Texts.get(R.string.ask_text_server, c.title, server) : Texts.get(R.string.ask_text, c.title);
+    }
+
+    static String approvalText(Command c, JSONObject args, boolean byHand) { return approvalText(c, args, byHand, null); }
+
     /** 폰 모달에 보일 글: 무엇을 어떤 값으로 하려는지 (인자는 비밀이 아니다 — 비밀값은 인자로 받지 않는다) */
-    static String approvalText(Command c, JSONObject args, boolean byHand) {
-        StringBuilder sb = new StringBuilder(Texts.get(byHand ? R.string.ask_text_hand : R.string.ask_text, c.title));
+    static String approvalText(Command c, JSONObject args, boolean byHand, String server) {
+        StringBuilder sb = new StringBuilder(head(c, byHand, server));
         for (Command.Param p : c.params()) {
             if (!args.has(p.name) || args.isNull(p.name)) continue;
             String v = String.valueOf(args.opt(p.name));

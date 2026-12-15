@@ -4,6 +4,7 @@
   붙은 머신은 사람이 이미 붙은 것이라 늘 본다. 붙지 않은 머신들에 로그인하는 것은 설정 '서버 지켜보기' 를 켰을 때만.
 - 거르개(lib/herdr-pty)가 herdr 의 알림을 보내면 어느 패인인지 찾아 폰에 알린다. 폰 오른쪽 칸의 줄은 그 에이전트가 다시 일하거나
   사람이 그 패인을 볼 때 거둔다 (#195, 예전 Deck 의 AgentBoard): 줄이 남은 동안만 그 머신의 herdr 를 2초마다 읽는다.
+- 앱의 개발자 옵션에서 '서버의 에이전트가 Pocketop 쓰기' 를 켜면 서버마다 통로를 열어 둔다 (phone_mcp, #210).
 
 거르개와는 앱의 것(GuestAlerts)과 같은 약속을 쓴다: 한 줄 "<머신>\\t<제목>\\t<본문>", 같은 uid 끼리만."""
 import json
@@ -18,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import alerts
 import machines
+import phone_mcp
 import stats
 from link import AWAY, CHANGED_KEY, DENIED, DOWN, NEW_KEY, NO_SHELL, Failed, Link
 from paths import GOTO_LEFT, MOVED, attached, setting
@@ -342,4 +344,5 @@ def tell_goto_left():
 def main():
     keep_old_ways()
     tell_goto_left()
+    phone_mcp.Agents().start()
     Watch(notify).run()

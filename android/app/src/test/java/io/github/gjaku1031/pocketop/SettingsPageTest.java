@@ -196,6 +196,16 @@ class SettingsPageTest {
         assertEquals(SettingsPage.Press.What.SKIP, SettingsPage.press(r).what());
     }
 
+    @Test void 서버의_에이전트_스위치는_개발자_옵션_안에만_있고_명령으로_켠다() {
+        assertEquals(null, row(DeckSettings.SERVER_AGENTS, values(Map.of(DeckSettings.SERVER_AGENTS, true), false, false)), "개발자 옵션이 꺼져 있다");
+        Row off = row(DeckSettings.SERVER_AGENTS, values(Map.of(DeckSettings.DEVELOPER, true), false, false));
+        assertFalse(off.on());
+        assertEquals("server_agents_on", SettingsPage.press(off).command());
+        Row on = row(DeckSettings.SERVER_AGENTS, values(Map.of(DeckSettings.DEVELOPER, true, DeckSettings.SERVER_AGENTS, true), false, false));
+        assertTrue(on.on());
+        assertEquals("server_agents_off", SettingsPage.press(on).command());
+    }
+
     @Test void 개발자_옵션은_켜고_끄는_명령을_부른다() {
         assertEquals("developer_on", SettingsPage.press(row(DeckSettings.DEVELOPER, values(Map.of(), false, false))).command());
         assertEquals("developer_off", SettingsPage.press(row(DeckSettings.DEVELOPER, values(Map.of(DeckSettings.DEVELOPER, true), false, false))).command());

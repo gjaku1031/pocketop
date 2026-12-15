@@ -63,6 +63,7 @@ final class SettingsPage {
         Values extensions(List<ExtensionSettings.Shown> e) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, theme, monitor, e); }
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(DeckSettings.DEVELOPER)); }
+        boolean serverAgents() { return developer() && Boolean.TRUE.equals(stored.get(DeckSettings.SERVER_AGENTS)); }
     }
 
     /**
@@ -167,6 +168,8 @@ final class SettingsPage {
                 out.add(new Row(DeckSettings.DEVELOPER, Kind.SWITCH, Texts.get(R.string.settings_developer), null, Texts.get(R.string.settings_developer_sub), v.developer()));
                 // 결정 92: 개발자 옵션 안에만
                 if (v.developer()) out.add(new Row(EXTENSION_ADD, Kind.RUN, Texts.get(R.string.settings_extension_add), null, Texts.get(R.string.settings_extension_add_sub), false));
+                // #210: 켜면 폰 모달이 경고를 보이고 본인 확인을 받는다 (명령 server_agents_on)
+                if (v.developer()) out.add(new Row(DeckSettings.SERVER_AGENTS, Kind.SWITCH, Texts.get(R.string.settings_server_agents), null, Texts.get(R.string.settings_server_agents_sub), v.serverAgents()));
                 if (v.developer() && v.devBuild)
                     out.add(new Row(SKIP, Kind.SWITCH, Texts.get(R.string.settings_skip), null, Texts.get(R.string.settings_skip_sub), v.skip));
                 break;
@@ -345,6 +348,7 @@ final class SettingsPage {
             case CABLE_HELP: return Press.of(Press.What.CABLE_HELP);
             case EXPORT: return Press.command("log_export", Map.of());
             case DeckSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
+            case DeckSettings.SERVER_AGENTS: return Press.command(r.on ? "server_agents_off" : "server_agents_on", Map.of());
             case LICENSES: return Press.of(Press.What.LICENSES);
             case REPORT: return Press.of(Press.What.REPORT);
             case DeckSettings.CRASH_REPORTS: return Press.of(Press.What.CRASH_REPORTS);

@@ -44,7 +44,11 @@ class ScreenCallsTest {
             @Override public boolean hasUserFont() { return false; }
             @Override public List<TermTheme> importedThemes() { return List.of(); }
         });
-        DeveloperCommands.add(cs, on -> store.put(DeckSettings.DEVELOPER, on));
+        DeveloperCommands.add(cs, new DeveloperCommands.Port() {
+            @Override public void set(boolean on) { store.put(DeckSettings.DEVELOPER, on); }
+            @Override public boolean on() { return Boolean.TRUE.equals(store.get(DeckSettings.DEVELOPER)); }
+            @Override public void serverAgents(boolean on) { store.put(DeckSettings.SERVER_AGENTS, on); }
+        });
     }
 
     @AfterEach void stop() { taps.shutdownNow(); pool.shutdownNow(); }

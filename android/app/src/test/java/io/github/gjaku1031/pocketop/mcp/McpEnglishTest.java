@@ -64,7 +64,11 @@ class McpEnglishTest {
             @Override public io.github.gjaku1031.pocketop.connect.MachineAlerts read(String machine) { return null; }
             @Override public io.github.gjaku1031.pocketop.connect.MachineAlerts edit(String machine, boolean mute, String name) { return null; }
         });
-        DeveloperCommands.add(cs, on -> { });
+        DeveloperCommands.add(cs, new DeveloperCommands.Port() {
+            @Override public void set(boolean on) { }
+            @Override public boolean on() { return true; }
+            @Override public void serverAgents(boolean on) { }
+        });
         ExtensionCommands.add(cs, null);
         assertTrue(cs.all().size() > 25);
         for (Command c : cs.all()) {
@@ -72,6 +76,7 @@ class McpEnglishTest {
             noHangul(c.description());
             noHangul(c.inputSchema().toString());
             for (boolean byHand : new boolean[]{false, true}) noHangul(Commands.approvalText(c, new JSONObject(), byHand));
+            noHangul(Commands.approvalText(c, new JSONObject(), false, "dev"));
         }
     }
 

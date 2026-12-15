@@ -946,6 +946,17 @@ public final class Extensions {
     }
 
     /**
+     * 서버의 에이전트를 이어 주는 확장의 프로그램인가 (#210): 조상을 끝까지 읽었고 그 가운데 확장이 하나뿐이고, 터미널 안이 아니고, 공식으로 깔 때
+     * {@code permissions.mcp: "servers"} 를 허락받았다. 어느 서버를 허용했는지는 그 확장이 쥔다. 파일을 읽고 해시를 낸다
+     */
+    public boolean mayServeServers(GuestCaller.Callers by) {
+        if (!by.whole() || by.terminal() != null || by.extensions().size() != 1) return false;
+        String id = by.extensions().get(0);
+        Manifest m = granted(Records.read(port.guestHome()).get(id), phone.read().get(id));
+        return m != null && Manifest.SERVERS.equals(m.mcp());
+    }
+
+    /**
      * 공식으로 깔린 것이 깔 때 허락받은 manifest. 아니면 null. 남겨 둔 묶음까지 본다:
      * 공식 목록의 id·판·해시를 제 기록에 그대로 적은 것은 장부가 공식이라고 해도 폰에 그 묶음이 없다
      */

@@ -243,6 +243,25 @@ class McpServerTest {
         assertEquals(1, ran.size());
     }
 
+    @Test void 서버의_에이전트가_부르면_폰_모달이_그_서버를_말하고_남의_Task_는_보지_못한다() throws Exception {
+        Fakes.Wire remote = new Fakes.Wire();
+        McpServer.Connection dev = server.connect("dev", remote);
+        assertEquals("dev", dev.server());
+        assertNull(conn.server());
+        phone.allow = false;
+        dev.receive(new JSONObject().put("jsonrpc", "2.0").put("id", 1).put("method", "tools/call")
+                .put("params", new JSONObject().put("name", "wipe").put("arguments", new JSONObject()).put("_meta", meta(true, true))).toString());
+        assertTrue(remote.answer(1, null).getJSONObject("result").getBoolean("isError"));
+        assertTrue(phone.asked.get(0).contains("dev"), phone.asked.get(0));
+        assertTrue(ran.isEmpty());
+
+        String id = call("slow", new JSONObject(), true, false).getJSONObject("result").getString("taskId");
+        dev.receive(new JSONObject().put("jsonrpc", "2.0").put("id", 2).put("method", "tasks/cancel")
+                .put("params", new JSONObject().put("taskId", id).put("_meta", meta(true, false))).toString());
+        assertEquals(-32602, remote.answer(2, null).getJSONObject("error").getInt("code"), "우분투의 Claude 가 시작한 Task");
+        assertEquals("working", send("tasks/get", new JSONObject().put("taskId", id).put("_meta", meta(true, false))).getJSONObject("result").getString("status"));
+    }
+
     @Test void 비밀값은_폰_답장으로만_받고_답에_싣지_않는다() throws Exception {
         phone.secret = "github_pat_0123456789".toCharArray();
         JSONObject r = call("token", new JSONObject(), false, true).getJSONObject("result");

@@ -112,6 +112,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 - 게임 스트리밍의 PC 추가·관리·화질은 설정이 아니라 `MoonlightPage` 에 있고, 무엇을 보이는지는 `moonlight/StreamMenu` 다. 같은 명령 코어를 부른다.
 - 라이선스와 고지는 빌드의 `legalAssets` 가 저장소에서 골라 APK 에 담고 앱의 `Legal` 이 읽는다. 빠진 것은 `tools/ci/legal-check.py` 가 잡는다.
 - 소켓은 다리가 보낸 토큰을 받고, 확장이 띄운 프로그램이면 거절한다. 허락받은 공식 터미널의 안만 예외다 (`McpAuth`, `Extensions.mayUseMcp`, [ADR-0048](adr/0048-extension-asks-caller-from-process.md)).
+- 서버의 에이전트는 서버 연결 확장의 ssh 통로와 중계로 같은 소켓에 닿는다. 개발자 옵션의 '서버의 에이전트가 Pocketop 쓰기' 가 켜져 있을 때만 받고, 끄면 `McpSocket.servers` 가 그 연결을 끊는다 (`Extensions.mayServeServers`, [ADR-0066](adr/0066-server-agents-use-mcp.md)).
 - 까닭은 [ADR-0027](adr/0027-deck-mcp-server-in-app.md).
 
 ## Deck 알림 (`notice/`)
