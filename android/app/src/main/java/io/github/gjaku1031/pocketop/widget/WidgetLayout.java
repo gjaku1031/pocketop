@@ -20,6 +20,13 @@ import java.util.Set;
  * 저장하는 글은 차례대로 id 를 쉼표로 이은 것이고 꺼진 것은 앞에 {@code -} 가 붙는다. 값은 바꾸지 않고 새로 만든다.
  */
 public final class WidgetLayout {
+    /**
+     * 앱에서 뺀 위젯. 저장된 배치·테마·위젯 묶음의 기록에 남아 있어도 읽을 때 버린다: 다시 쓸 때 글에서도 빠진다.
+     * 오른쪽 칸의 패널 목록은 0.5.4 에 뺐다 (바탕의 {@code pocketop/desk-panes} 는 남는다)
+     */
+    // 아래 FIRST 보다 먼저 있어야 한다: of 가 쓴다
+    static final java.util.Set<String> RETIRED = java.util.Set.of("pocketop/panes");
+
     /** 처음 설치 (결정 23) */
     public static final WidgetLayout FIRST = of("pocketop/clock,pocketop/battery");
     /** 위젯이 생기기 전부터 쓰던 사람: 그때의 오른쪽 칸 그대로 */
@@ -33,11 +40,12 @@ public final class WidgetLayout {
 
     private WidgetLayout(Map<String, Boolean> order) { this.order = order; }
 
-    /** 저장된 글. 꼴이 틀리면 처음 설치의 배치 */
+    /** 저장된 글. 꼴이 틀리면 처음 설치의 배치. 앱에서 뺀 위젯({@link #RETIRED})은 버린다 */
     public static WidgetLayout of(String saved) {
         if (!valid(saved)) return FIRST;
         Map<String, Boolean> m = new LinkedHashMap<>();
         if (!saved.isEmpty()) for (String s : saved.split(",", -1)) m.put(s.startsWith("-") ? s.substring(1) : s, !s.startsWith("-"));
+        m.keySet().removeAll(RETIRED);
         return new WidgetLayout(m);
     }
 

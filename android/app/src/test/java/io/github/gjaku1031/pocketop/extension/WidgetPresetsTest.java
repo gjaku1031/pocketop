@@ -98,7 +98,7 @@ class WidgetPresetsTest {
     @Test void 공식_위젯_묶음을_깔면_예전_폰_덱이_되고_지우면_글까지_같다() throws Exception {
         assertEquals(List.of("clock", "battery"), side());
         assertEquals(List.of("위젯 배치를 바꿨어요. 이 확장을 지우면 전의 배치로 돌아와요"), install(official()));
-        assertEquals(List.of("clock", "battery", "usage", "usage-detail", "panes"), side());
+        assertEquals(List.of("clock", "battery", "usage", "usage-detail"), side());
         assertEquals(1, remove("widget-pack").size());
         assertEquals(FIRST, saved());
         assertNull(port.deck.get(DeckSettings.WIDGET_PRESETS));
@@ -117,7 +117,7 @@ class WidgetPresetsTest {
         install(pack("pack", "1.0.0", "pocketop/usage"));
         turn("pocketop/usage", false);
         String now = saved();
-        install(pack("pack", "1.1.0", "pocketop/usage", "pocketop/panes"));
+        install(pack("pack", "1.1.0", "pocketop/usage", "pocketop/usage-detail"));
         assertEquals(now, saved());
         turn("pocketop/usage", true);
         remove("pack");
@@ -126,11 +126,11 @@ class WidgetPresetsTest {
 
     @Test void 묶음이_둘이면_어느_것을_먼저_지워도_남은_것이_보이고_끝에는_처음이다() throws Exception {
         for (List<String> order : List.of(List.of("one", "two"), List.of("two", "one"))) {
-            install(pack("one", "1.0.0", "pocketop/panes", "pocketop/usage"));
+            install(pack("one", "1.0.0", "pocketop/usage", "pocketop/battery"));
             install(pack("two", "1.0.0", "pocketop/usage-detail", "pocketop/usage"));
-            assertEquals(List.of("usage-detail", "usage", "panes", "clock", "battery"), side());
+            assertEquals(List.of("usage-detail", "usage", "battery", "clock"), side());
             remove(order.get(0));
-            assertEquals(Set.of(order.get(0).equals("one") ? "usage-detail" : "panes", "usage", "clock", "battery"), Set.copyOf(side()));
+            assertEquals(order.get(0).equals("one") ? Set.of("usage-detail", "usage", "clock", "battery") : Set.of("usage", "clock", "battery"), Set.copyOf(side()));
             remove(order.get(1));
             assertEquals(FIRST, saved(), order.toString());
         }
@@ -146,7 +146,7 @@ class WidgetPresetsTest {
         assertEquals(List.of("지금은 테마의 위젯 배치가 보여요. 테마를 해제하면 새 배치가 보여요"), install(official()));
         assertEquals(List.of("clock"), side());
         assertTrue(extensions.undress(false).done());
-        assertEquals(List.of("clock", "battery", "usage", "usage-detail", "panes"), side());
+        assertEquals(List.of("clock", "battery", "usage", "usage-detail"), side());
         assertTrue(extensions.wear("look/t", false).done());
         remove("widget-pack");
         assertEquals(List.of("clock"), side(), "보이는 것은 테마의 것");

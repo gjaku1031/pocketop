@@ -435,6 +435,7 @@ public final class DeckSettings {
         p = c.getSharedPreferences("deck", Context.MODE_PRIVATE);
         firstValues(p, c.getFilesDir());
         migrateTextSize(p);
+        dropRetiredWidgets(p);
         // 없앤 키가 저장소에 남아 내보내기에 실려 다니지 않게
         for (String key : RETIRED) if (p.contains(key)) p.edit().remove(key).apply();
     }
@@ -462,6 +463,20 @@ public final class DeckSettings {
         if (home) e.putString(HOME_TILES, tiles);
         if (streaming) streaming(p, tiles, e, used);
         e.apply();
+    }
+
+    /** 앱에서 뺀 위젯을 저장된 배치에서 지운다 (오른쪽 칸의 패널 목록, 0.5.4). 백업을 복원해도 다음에 열 때 지운다 */
+    static void dropRetiredWidgets(SharedPreferences p) {
+        String saved = p.getString(WIDGETS, null);
+        String now = retiredDropped(saved);
+        if (now != null) p.edit().putString(WIDGETS, now).apply();
+    }
+
+    /** 뺀 위젯을 지운 글. 고칠 것이 없거나 꼴이 틀린 글이면 null (꼴이 틀린 글은 읽는 쪽이 처음 배치로 본다) */
+    public static String retiredDropped(String saved) {
+        if (!WidgetLayout.valid(saved)) return null;
+        String now = WidgetLayout.of(saved).save();
+        return now.equals(saved) ? null : now;
     }
 
     /** 켤 때 타일의 자리도 적는다: 적지 않으면 그 뒤에 깐 확장의 타일이 그 칸에 선다 */
