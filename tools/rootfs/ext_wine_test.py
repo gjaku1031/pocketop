@@ -382,7 +382,7 @@ sleep 3
         open(self.d + "/show", "w").close()
         said = self.launch()
         self.assertEqual("clear opening", said[0])
-        self.assertTrue(said[1].startswith("notify --tag opening --quiet 카카오톡을 여는 중"), said[1])
+        self.assertTrue(said[1].startswith("notify --tag opening --quiet 카카오톡 여는 중"), said[1])
         self.assertEqual(["clear opening"], said[2:], "창이 떴을 때, 프로그램이 끝나기 전에 거둔다")
         self.assertFalse([x for x in said if "guide" in x], "깐 뒤의 안내는 띄울 때 다시 나오지 않는다")
 
