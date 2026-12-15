@@ -2,11 +2,13 @@
 
 - 막대의 칩이 값을 물으면 (데스크탑이 보일 때만 묻는다) 지난 값을 바로 주고, 오래됐으면 뒤에서 새로 받는다.
   붙은 머신은 사람이 이미 붙은 것이라 늘 본다. 붙지 않은 머신들에 로그인하는 것은 설정 '서버 지켜보기' 를 켰을 때만.
-- 거르개(lib/herdr-pty)가 herdr 의 알림을 보내면 어느 패인인지 찾아 폰에 알린다.
+- 거르개(lib/herdr-pty)가 herdr 의 알림을 보내면 어느 패인인지 찾아 폰에 알린다. 폰 오른쪽 칸의 줄은 그 에이전트가 다시 일하거나
+  사람이 그 패인을 볼 때 거둔다 (#195, 예전 Deck 의 AgentBoard): 줄이 남은 동안만 그 머신의 herdr 를 2초마다 읽는다.
 
 거르개와는 앱의 것(GuestAlerts)과 같은 약속을 쓴다: 한 줄 "<머신>\\t<제목>\\t<본문>", 같은 uid 끼리만."""
 import json
 import os
+import shlex
 import socket
 import struct
 import subprocess
@@ -29,6 +31,8 @@ LOAD_S, ROUND_S, MANY, IDLE_S = 10, 45, 8, 90
 PROBE = 'deck_probe "${SSH_CONNECTION%% *}"'
 # 서버의 CPU 가 이만큼 바쁘면 칩의 톱니바퀴가 돈다
 BUSY = 0.3
+# 폰의 줄을 거둘지 보는 간격, 지켜보는 줄의 수 (앱은 8줄까지 보인다)
+SHOWN_S, SHOWN_MAX = 2, 32
 
 
 def same_user(s):
@@ -61,6 +65,7 @@ class Watch:
         self.running = set()  # 도는 중인 일: "load", "round"
         self.round_at = None
         self.told = []
+        self.shown = {}       # 폰에 남은 줄의 묶음 → {"machine", "pane", "focused"}: 거둘 때를 본다
         self.lock = threading.RLock()
         self.alert_lock = threading.Lock()
 
@@ -192,8 +197,56 @@ class Watch:
                 if found["muted"]:
                     return
                 title, body, tag = found["title"], found["body"], machine + " " + found["pane"]
-                about = (alerts.target(machine, title),)
+                about = (alerts.target(machine, title), found["agent"], ["pocketop-ssh", "focus", machine, found["pane"]])
         self.notify(title, body, tag, *about)
+        if about:
+            with self.lock:
+                self.shown.pop(tag, None)   # 새 줄은 맨 뒤로: 넘치면 오래된 것부터 잊는다
+                self.shown[tag] = {"machine": machine, "pane": tag.split(" ", 1)[1], "focused": None}
+                while len(self.shown) > SHOWN_MAX:
+                    del self.shown[next(iter(self.shown))]
+            self.once("shown", self.watch_shown)
+
+    # ---- 폰의 줄 거두기 (#195) ----
+    def watch_shown(self):
+        """줄이 남은 동안 머신마다 herdr 를 읽는다. 그 에이전트가 다시 일하거나, 패인이 없어졌거나, 그 패인에 포커스가 옮겨 와 두 번 읽는 동안 머물면 거둔다.
+        이미 포커스인 패인에 온 알림은 거두지 않는다: 사람이 다른 데를 보다 돌아와야 본 것이다"""
+        while True:
+            time.sleep(SHOWN_S)
+            with self.lock:
+                if not self.shown:
+                    return
+                machines_now = sorted({v["machine"] for v in self.shown.values()})
+            for machine in machines_now:
+                try:
+                    listed = alerts.agents(self.link(machine).ask("deck_agents", 5.0))[0]
+                except Failed:
+                    continue
+                if listed is None:
+                    continue
+                panes = {a["pane"]: a for a in listed}
+                gone = []
+                with self.lock:
+                    for tag, v in list(self.shown.items()):
+                        if v["machine"] != machine:
+                            continue
+                        a = panes.get(v["pane"])
+                        if a is None or a["status"] == "working" or a["focused"] and v["focused"] == "armed":
+                            del self.shown[tag]
+                            gone.append(tag)
+                        elif a["focused"]:
+                            v["focused"] = "armed" if v["focused"] is False else v["focused"] or True
+                        else:
+                            v["focused"] = False
+                for tag in gone:
+                    clear(tag)
+
+    def focus(self, machine, pane):
+        """폰의 줄을 눌렀다: 그 머신의 herdr 를 그 패인으로 → 됐나"""
+        try:
+            return self.link(machine).ask("deck_agent_focus '%s'" % pane, 5.0).startswith("@focus 0")
+        except Failed:
+            return False
 
     # ---- 듣기 ----
     def serve(self, s):
@@ -210,6 +263,8 @@ class Watch:
             words = line.decode("utf-8", "replace").rstrip("\n").split("\t")
             if words[0] == "@chip" and len(words) == 2:
                 s.sendall(json.dumps(self.chip(words[1]), ensure_ascii=False).encode())
+            elif words[0] == "@focus" and len(words) == 3 and machines.NAME.fullmatch(words[1]) and alerts.PANE.fullmatch(words[2]):
+                s.sendall(b"ok\n" if self.focus(*words[1:]) else b"no\n")
             elif len(words) == 3:
                 s.sendall(b"ok\n")
                 s.close()
@@ -235,18 +290,30 @@ class Watch:
                 threading.Thread(target=self._serve, args=(s,), daemon=True).start()
 
 
-def notify(title, body, tag, target=None):
-    """글은 앱의 한도(제목 80자, 글 500자)까지. 본문이 없으면 제목이 글이다. target 은 사람이 이것만 끌 수 있는 대상 (alerts.target)"""
+def notify(title, body, tag, target=None, agent=None, open_argv=None):
+    """글은 앱의 한도(제목 80자, 글 500자)까지. 본문이 없으면 제목이 글이다. target 은 사람이 이것만 끌 수 있는 대상 (alerts.target).
+    agent 는 에이전트의 알림이면 그 종류(alerts.kind), open_argv 는 폰의 줄을 누르면 돌릴 이 확장의 명령 (#195)"""
     head = (["--title", title[:80]] if title and body else []) + ["--tag", tag[:80]]
     text = ["--", (body or title)[:500]]
+    about = ["--target", target] if target else []
+    row = (["--agent", agent] if agent else []) + (["--open", shlex.join(open_argv)] if open_argv else [])
 
-    def send(about):
-        return subprocess.run(["pocketop-ext", "notify"] + head + about + text, stdin=subprocess.DEVNULL, check=False).returncode
-    code = send(["--target", target] if target else [])
-    if code == 6 and target:
-        code = send([])   # 앱 0.5.0 까지의 명령은 --target 을 몰라 앱에 보내지 않고 끝난다. 3(사람이 껐다)에는 다시 보내지 않는다
+    def send(*more):
+        return subprocess.run(["pocketop-ext", "notify"] + head + [w for m in more for w in m] + text, stdin=subprocess.DEVNULL, check=False).returncode
+    # 옛 앱의 명령은 모르는 인자를 보면 앱에 보내지 않고 6 으로 끝난다: 0.5.1 까지는 --agent·--open 을, 0.5.0 까지는 --target 도 모른다.
+    # 3(사람이 껐다)에는 다시 보내지 않는다
+    code = send(about, row)
+    if code == 6 and row:
+        code = send(about)
+    if code == 6 and about:
+        code = send()
     if code:
         print("알리지 못함 (%d)" % code, flush=True)
+
+
+def clear(tag):
+    """폰 오른쪽 칸의 그 줄을 거둔다. 앱 0.5.1 까지는 이 명령이 없다 (4)"""
+    subprocess.run(["pocketop-ext", "clear", tag[:80]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
 
 def keep_old_ways():

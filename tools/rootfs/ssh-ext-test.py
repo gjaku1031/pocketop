@@ -390,6 +390,7 @@ class Service(Case):
         self.w = watch.Watch(lambda *a: self.said.append(a))
         put(paths.SSH_CONFIG, "Host dev away\nHost win\n")
         self.addCleanup(lambda: [l.close() for l in self.w.links.values()])
+        self.addCleanup(self.w.shown.clear)   # 폰의 줄을 지켜보는 스레드가 다음 시험까지 남지 않게
 
     def attach(self, name):
         put(os.path.join(paths.ATTACHED, str(os.getpid())), name + " phone\n")
@@ -470,7 +471,8 @@ class Service(Case):
         self.w.alert("dev", "", "build: ok")
         self.w.alert("", "claude finished", "Main · 1")
         self.w.alert("away", "claude finished", "Main · 1")   # 머신을 못 읽어도 알림은 잃지 않는다
-        self.assertEqual(self.said, [("도우미", "끝남 · Main", "dev w1:p2", "dev 도우미"), ("워커", "끝남 · Main", "dev w1:p1", "dev 워커"), ("build", "ok", "dev"),
+        self.assertEqual(self.said, [("도우미", "Main · 끝남", "dev w1:p2", "dev 도우미", "other", ["pocketop-ssh", "focus", "dev", "w1:p2"]),
+                                     ("워커", "Main · 끝남", "dev w1:p1", "dev 워커", "other", ["pocketop-ssh", "focus", "dev", "w1:p1"]), ("build", "ok", "dev"),
                                      ("claude finished", "Main · 1", "herdr"), ("claude finished", "Main · 1", "away")])
         before = self.lines()
         self.w.alert("-oProxyCommand=x", "claude finished", "Main · 1")   # 이름이 아닌 것은 ssh 에 넘기지 않는다
@@ -493,12 +495,36 @@ class Service(Case):
         put(os.path.join(BIN, "pocketop-ext"), """#!/bin/sh
 if [ -n "%s" ]; then case "$*" in mute*|unmute*|*--target*) echo 'pocketop-ext: unrecognized' >&2; exit 6 ;; esac; fi
 case $1 in
-  notify) printf '%%s|' "$@" >> ~/said; echo >> ~/said
+  notify|clear) printf '%%s|' "$@" >> ~/said; echo >> ~/said
     while [ $# -gt 0 ]; do if [ "$1" = --target ] && grep -qxF -- "$2" ~/muted; then exit 3; fi; shift; done ;;
   muted) cat ~/muted ;;
   unmute) grep -vxF -- "$2" ~/muted > ~/muted.new; mv ~/muted.new ~/muted ;;
 esac
 """ % ("old" if old else ""), 0o755)
+
+    def test_old_app_gets_the_row_without_agent_and_open(self):
+        """0.5.1 의 앱은 --agent·--open 을 몰라 6 이다: 그것만 빼고 다시 보낸다 (#195)"""
+        put(os.path.join(BIN, "pocketop-ext"), """#!/bin/sh
+printf '%s|' "$@" >> ~/said; echo >> ~/said
+case "$*" in *--agent*|*--open*) exit 6 ;; esac
+""", 0o755)
+        watch.notify("워커", "Main · 끝남", "dev w1:p1", "dev 워커", "claude", ["pocketop-ssh", "focus", "dev", "w1:p1"])
+        self.assertEqual(self.lines(os.path.join(HOME, "said")), ["notify|--title|워커|--tag|dev w1:p1|--target|dev 워커|--agent|claude|--open|pocketop-ssh focus dev w1:p1|--|Main · 끝남|",
+                                                                  "notify|--title|워커|--tag|dev w1:p1|--target|dev 워커|--|Main · 끝남|"])
+
+    def test_row_leaves_when_the_agent_works_again(self):
+        """폰의 줄은 그 에이전트가 다시 일하거나, 포커스가 옮겨 와 머물면 거둔다. 이미 포커스였던 패인은 거두지 않는다 (#195)"""
+        self.phone()
+        self.fake_herdr()
+        self.w.alert("dev", "", "claude finished: Main · 1")
+        self.w.alert("dev", "", "claude finished: Main · 1")
+        self.assertEqual(sorted(self.w.shown), ["dev w1:p1", "dev w1:p2"])
+        old = watch.SHOWN_S
+        watch.SHOWN_S = 0.05
+        self.addCleanup(setattr, watch, "SHOWN_S", old)
+        self.fake_herdr(rows=[("w1:p2", "도우미", "working", 10), ("w1:p1", "워커", "idle", 9)])
+        self.until(lambda: list(self.w.shown) == ["dev w1:p1"])
+        self.assertIn("clear|dev w1:p2|", self.lines(os.path.join(HOME, "said")))
 
     def test_one_notification_whatever_the_app(self):
         """대상을 모르는 앱에는 대상 없이 다시, 대상을 끈 앱에는 다시 보내지 않는다: 어느 쪽이든 한 번이다"""
@@ -552,7 +578,8 @@ esac
             self.assertEqual(s.recv(64), b"ok\n")
         log = os.path.join(HOME, "ext.log")
         self.until(lambda: os.path.exists(log) and get(log).endswith("\n"))
-        self.assertEqual(get(log), "notify|--title|도우미|--tag|dev w1:p2|--target|dev 도우미|--|끝남 · Main|\n")
+        self.assertEqual(get(log), "notify|--title|도우미|--tag|dev w1:p2|--target|dev 도우미|--agent|other|--open|pocketop-ssh focus dev w1:p2|--|Main · 끝남|
+")
         link = json.loads(subprocess.run([APP, "chip", "link"], capture_output=True, check=True).stdout)
         self.assertEqual((link["text"], link["label"]), ("안 붙음", False))
 

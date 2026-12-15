@@ -23,6 +23,7 @@ def usage():
   key                                   키가 없으면 만들고 공개키를 폰의 공유 시트로 내보내기
   alerts <서버>                         그 서버의 herdr 패인과 폰 알림을 끈 이름들
   mute|unmute <서버> <패인 이름>        그 패인의 폰 알림 끄기, 켜기 (* 는 아무 글자나)
+  focus <서버> <패인 id>                그 서버의 herdr 를 그 패인으로 (폰 오른쪽 칸의 알림 줄을 누르면)
 셸에서는 /opt/pocketop/bin/pocketop-ssh 라고 치세요. 그냥 붙으려면 ssh <이름> 으로도 됩니다.""", """usage: pocketop-ssh <command>
   machines                              the server list (add, edit, key, connection test)
   connect <name>                        connect to a server and continue its session (for your own alias)
@@ -34,6 +35,7 @@ def usage():
   key                                   make a key if there is none, then share the public key from the phone
   alerts <server>                       the server’s herdr panes and the names muted on the phone
   mute|unmute <server> <pane name>      turn phone notifications for that pane off or on (* matches anything)
+  focus <server> <pane id>              switch the server’s herdr to that pane (tapping an alert on the phone)
 In a shell, type /opt/pocketop/bin/pocketop-ssh. Plain ssh <name> works too.""")
 
 
@@ -255,23 +257,36 @@ def mute(add, machine, name):
     return alerts_of(machine, line, None if add else name.strip())
 
 
-def chip(which):
-    """막대의 칩 하나의 값: 서비스가 쥔 것을 받아 그대로 낸다"""
+def to_watch(line, wait):
+    """서비스에 한 줄을 보내고 답을 받는다: 서비스가 쥔 연결을 쓴다. 남이 연 이름이면 None"""
     import socket
 
     from watch import ADDRESS, same_user
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-        s.settimeout(1.5)
+        s.settimeout(wait)
         s.connect(ADDRESS)
         if not same_user(s):
-            return 1
-        s.sendall(("@chip\t%s\n" % which).encode())
+            return None
+        s.sendall((line + "\n").encode())
         out = b""
         while True:
             got = s.recv(8192)
             if not got:
                 break
             out += got
+    return out
+
+
+def focus(machine, pane):
+    """폰의 알림 줄을 눌렀다 (#195)"""
+    return 0 if to_watch("@focus\t%s\t%s" % (machine, pane), 8.0) == b"ok\n" else 1
+
+
+def chip(which):
+    """막대의 칩 하나의 값: 서비스가 쥔 것을 받아 그대로 낸다"""
+    out = to_watch("@chip\t%s" % which, 1.5)
+    if out is None:
+        return 1
     sys.stdout.write(out.decode() + "\n")
     return 0 if out else 1
 
@@ -304,6 +319,8 @@ def main(argv):
             return alerts_of(rest[0])
         if word in ("mute", "unmute") and len(rest) == 2 and machines.NAME.fullmatch(rest[0]):
             return mute(word == "mute", *rest)
+        if word == "focus" and len(rest) == 2:
+            return focus(*rest)
         if word == "watch" and not rest:
             import watch
             return watch.main()

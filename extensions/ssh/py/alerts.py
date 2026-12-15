@@ -71,8 +71,14 @@ def agents(text):
         seq = o.get("state_change_seq")
         out.append({"pane": pane, "status": _text(o, "agent_status"), "space": _text(space, "label"), "number": _text(space, "number"),
                     "tab": tabs.get(_text(o, "tab_id"), ""), "name": name, "seq": seq if isinstance(seq, int) else -1,
+                    "agent": kind(_text(o, "agent")), "focused": o.get("focused") is True,
                     "muted": any(matches(m, name) for m in mutes)})
     return out, mutes
+
+
+def kind(agent):
+    """앱의 notify --agent 가 받는 것: 줄의 마크 (#195)"""
+    return agent if agent in ("claude", "codex") else "other"
 
 
 def matches(mute, name):
@@ -109,7 +115,8 @@ def find(title, body, listed, told):
     if others:
         return {"title": "", "body": "", "pane": None, "event": None, "muted": True} if muted else None
     word = t("확인 필요", "Needs you") if blocked else t("끝남", "Done")
-    return {"title": best["name"] or best["pane"], "body": word + " · " + best["space"], "pane": best["pane"], "event": event(best), "muted": muted}
+    return {"title": best["name"] or best["pane"], "body": best["space"] + " · " + word if best["space"] else word, "pane": best["pane"], "event": event(best), "muted": muted,
+            "agent": best["agent"]}
 
 
 def target(machine, name):

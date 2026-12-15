@@ -15,6 +15,7 @@
 #  deck_agents: @agents 아래 `herdr agent list`, @workspaces 아래 `herdr workspace list`, @panes 아래 `herdr pane list`,
 #   @tabs 아래 `herdr tab list` (각 JSON 한 줄), @mute 아래 폰 알림을 끈 패인 이름들(~/.config/deck/alert-mute, 한 줄에 하나), @end.
 #   Java 는 connect/AgentList. 사용자가 붙인 패인 이름(`herdr pane rename`)은 pane list 의 label 에만 있다 (#388).
+#  deck_agent_focus <pane_id>: `herdr agent focus <pane_id>` 의 끝 코드를 "@focus <코드>" 로, @end. 폰 오른쪽 칸의 알림 줄을 누를 때만 (#195).
 #  deck_mute add|del '<이름>': 그 목록 파일에 이름 한 줄을 넣거나 뺀다. @result 아래 결과 한 낱말, 이어서 deck_agents 의 출력 (고친 뒤의 것).
 #   added·same(이미 있음)·full(deck_agents 가 읽는 200줄이 찼음), removed·none(없음), fail. Java 는 connect/MachineAlerts.
 
@@ -84,6 +85,18 @@ deck_agents() {
   echo "@mute"
   # @ 로 시작하는 줄은 칸 이름과 섞이니 뺀다. grep 이 마지막 줄바꿈을 채운다
   grep -v '^[[:space:]]*@' "$HOME/.config/deck/alert-mute" 2>/dev/null | head -n 200
+  echo "@end"
+}
+
+# shellcheck disable=SC2317,SC2329
+deck_agent_focus() {
+  deck_h=$(deck_herdr_bin)
+  if [ -x "$deck_h" ]; then
+    "$deck_h" agent focus "$1" >/dev/null 2>&1
+    echo "@focus $?"
+  else
+    echo "@focus 127"
+  fi
   echo "@end"
 }
 
