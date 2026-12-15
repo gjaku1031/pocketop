@@ -105,6 +105,8 @@ public final class Extensions {
         boolean carried(AppFeatures.Feature f);
         /** 그 기능이 폰에 둔 데이터를 지운다 ({@link AppFeatures#usersErased}) */
         void erase(AppFeatures.Feature f);
+        /** 그 확장들을 지웠다: 그 타일에 사람이 둔 아이콘 이미지를 지운다 (사용자 12-15) */
+        void removed(List<String> ids);
         /** 테마가 바꾸는 폰 덱의 것 */
         Themes.Phone deck();
         /** 마켓의 목록. fresh 면 새로 받아 보고, 못 받으면 마지막으로 받은 것이다. 한 번도 받지 못했으면 빈 것 */
@@ -893,8 +895,7 @@ public final class Extensions {
         String id = plan.id;
         List<AppFeatures.Feature> unused = purge ? unused(plan.all()) : List.of();
         if (onlyOnPhone(id)) return around(plan.all(), keepChanged, () -> {
-            phone.drop(plan.all());
-            unused.forEach(port::erase);
+            gone(plan.all(), unused);
             List<String> lines = new ArrayList<>(before);
             if (plan.all().size() > 1) lines.add(Texts.get(R.string.ext_with_removed, String.join(", ", plan.all().subList(1, plan.all().size()))));
             return new Result(true, Texts.get(work.done, name), lines);
@@ -908,12 +909,10 @@ public final class Extensions {
                 Result r = failed(a, id);
                 // 엔진이 도중에 꺼졌으면 recover 가 마저 지웠다
                 if (a.end() != GuestEngine.End.LOST || Records.read(port.guestHome()).containsKey(id)) return r;
-                phone.drop(plan.all());
-                unused.forEach(port::erase);
+                gone(plan.all(), unused);
                 return new Result(true, Texts.get(work.done, name), r.lines);
             }
-            phone.drop(plan.all());
-            unused.forEach(port::erase);
+            gone(plan.all(), unused);
             List<String> lines = new ArrayList<>(before);
             String with = EngineText.with(a.result());
             if (!with.isEmpty()) lines.add(Texts.get(R.string.ext_with_removed, with));
@@ -922,7 +921,14 @@ public final class Extensions {
         });
     }
 
-    /** 깔린 것 모두. 우분투 없이 폰에만 있는 것도 든다. 파일을 읽는다 */
+    /** 지웠다: 폰의 장부에서 빼고, 같이 지우기로 한 앱 기능의 데이터와 그 확장들의 타일에 둔 아이콘 이미지를 지운다 */
+    private void gone(List<String> all, List<AppFeatures.Feature> unused) throws IOException {
+        phone.drop(all);
+        unused.forEach(port::erase);
+        port.removed(all);
+    }
+
+        /** 깔린 것 모두. 우분투 없이 폰에만 있는 것도 든다. 파일을 읽는다 */
     Map<String, Records.Entry> installed() { return phone.with(Records.read(port.guestHome())); }
 
     /**

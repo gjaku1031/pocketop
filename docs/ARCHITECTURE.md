@@ -225,6 +225,19 @@ DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets
 - `FavouriteRuns` 는 `DeckApp` 이 쥔다. 폰 덱이 다시 세워져도 도는 중과 까닭이 남는다.
 - 시험은 `tools/rootfs/favourite-test.py` (가짜 KWin 으로).
 
+**아이콘 이미지** (`settings/TileIcons`, 사용자 12-15): 폰 홈 타일의 글자 아이콘 대신 그리는 사람의 그림.
+
+```
+꾹 눌러 제자리에 놓음 (Mover.onStay) ─▶ PhoneDeck.tileMenu · FavouriteDesk.edit ─▶ DeckActivity.pickTileIcon (사진 선택기)
+    ─▶ TileIconFiles: files/tile-icons/<id>.<확장자> 에 사본 + DeckSettings.TILE_ICONS 에 짝 ─▶ 설정 바뀜으로 다시 그림
+PhoneDeckTiles.imaged (Tile.image) ─▶ TileGrid.Images = TileIconImages (칸 크기로 줄여 읽음) ─▶ TileGrid.drawImage
+```
+
+- 움직이는 GIF·WebP 는 받은 그대로(5MB 까지), 나머지는 타일의 두 배쯤으로 줄여 PNG·JPEG 로 다시 쓴다. 원본의 주소는 쥐지 않는다.
+- 움직임은 `AnimatedImageDrawable` 이 하고, 새 장은 `Drawable.Callback` 으로 격자에 온다. 격자·창이 안 보이거나 화면이 꺼지면 `TileGrid.awake` 가 멈춘다.
+- 파일과 짝을 바꾸는 일은 `TileIconFiles` 의 스레드 하나에서 차례로 한다. 지운 즐겨찾기와 확장(`Extensions.Port.removed`)의 그림은 지우고, 지금 안 보일 뿐인 타일의 그림은 자리처럼 남긴다. 폰 덱을 세울 때 짝 없는 파일과 파일 없는 짝을 치운다: 옛 백업을 복원한 뒤도 여기서 맞춰진다.
+- 백업에는 그림 폴더(`BackupEntries.APP_KEEP`)와 짝(설정)이 같이 든다. 설정 파일로는 옮기지 않는다 (`SettingsFile.DEVICE_ONLY`).
+
 **확장 엔진** (`/usr/local/lib/deck/ext_engine.py`, [규격](extension-spec.md) 5장, [ADR-0036](adr/0036-extension-engine-records-and-apt.md)): 확장을 깔고 지우는 일 가운데 우분투 안에서 하는 것. 하기 전에 기록부터 써서(`~/.local/state/pocketop/engine/`) 어디서 끊겨도 `recover` 가 되돌리거나 끝낸다. 업데이트와 여럿을 한 번에 까는 일은 `commit.json` 을 쓰는 순간이 경계다: 그 전이면 모두 하기 전으로, 뒤면 끝까지 ([ADR-0046](adr/0046-extension-update-commit-and-services.md)). 누구 것인지 확실하지 않은 파일(패키지의 파일, 설치 뒤 바뀐 파일, 링크 너머)은 지우지 않고 답에 알린다. 답은 JSON 한 줄이고 사람에게 보일 글은 없다. 시험은 `tools/rootfs/ext-engine-test.sh` (버리는 우분투 컨테이너에서 진짜 apt 로).
 
 **확장 설치와 업데이트** (`extension/`, [ADR-0041](adr/0041-extension-model-one-consent-gate.md)): 묶음을 검사하고, 함께 깔 것을 고르고, 사람에게 묻고, 허용받은 것만 엔진에 넘긴다.

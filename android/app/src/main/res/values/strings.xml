@@ -1955,6 +1955,11 @@
     <string name="favourite_edit_icon">Change the icon</string>
     <string name="favourite_icon_first">Original icon</string>
     <string name="favourite_remove">Remove</string>
+    <string name="tile_icon_image">Icon image</string>
+    <string name="tile_icon_default">Default icon</string>
+    <string name="tile_icon_failed">Couldn’t change the icon image</string>
+    <string name="tile_icon_too_big">Moving images can be up to %1$d MB. Choose a smaller one</string>
+    <string name="tile_icon_full">Too many tiles have an icon image. Set one back to the default icon first</string>
     <string name="favourite_opening">Opening</string>
     <string name="favourite_running">Running</string>
     <string name="favourite_running_now">Still running</string>

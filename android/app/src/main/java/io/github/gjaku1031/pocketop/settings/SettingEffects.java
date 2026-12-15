@@ -107,6 +107,7 @@ public final class SettingEffects {
         row(DeckSettings.HOME_TILES_WIDE,     null,                  null);
         row(DeckSettings.DESKTOP_PAGE_TILES_WIDE, null,              null);
         row(DeckSettings.FAVOURITES,          null,                  null);
+        row(DeckSettings.TILE_ICONS,          null,                  null);
         row(DeckSettings.SIDE_COLUMN,         null,                  null);
         row(DeckSettings.EXTENSION_ASKS,      null,                  null);   // 확장이 부탁할 때 읽는다
         row(DeckSettings.EXTENSIONS_BLOCKED,  null,                  null);

@@ -3,8 +3,11 @@ package io.github.gjaku1031.pocketop.ui;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.Animatable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -15,6 +18,7 @@ import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -78,6 +82,8 @@ public class TileGrid extends View {
         public boolean guest;
         /** 글자 아이콘 대신 제 색대로 그릴 그림의 이름 ({@link Pictures}). 그림이 없으면 {@link #icon} 을 그린다 */
         public String picture;
+        /** 사람이 고른 아이콘 이미지의 이름 ({@link Images}, 사용자 12-15). 있으면 {@link #picture}·{@link #icon} 대신 그린다. 라벨은 그대로다 */
+        public String image;
         /** 타일을 지은 쪽이 누름을 가를 때 다시 볼 것 (null = id 로 가른다) */
         public Object source;
         public Tile(String id, String icon, String label) { this.id = id; this.icon = icon; this.label = label; }
@@ -105,6 +111,15 @@ public class TileGrid extends View {
     /** {@link Tile#picture} 의 그림. 그릴 때마다 부르므로 바로 답한다. 없거나 아직 읽지 못했으면 null */
     public interface Pictures { android.graphics.Bitmap get(String name); }
 
+    /**
+     * {@link Tile#image} 의 그림. 그릴 때마다 부르므로 바로 답한다. 없거나 아직 읽지 못했으면 null.
+     * 움직이는 그림은 {@link Animatable} 인 Drawable 이다: 언제 움직일지는 이 격자가 정한다 (보일 때만)
+     */
+    public interface Images {
+        /** @param px 그릴 칸의 한 변: 읽는 쪽은 이 크기로 줄여 읽어 메모리를 아낀다 */
+        Drawable get(String name, int px);
+    }
+
     public final List<Tile> tiles = new ArrayList<>();
     private Listener listener;
     /** null 이면 타일을 옮길 수 없는 격자 */
@@ -114,6 +129,13 @@ public class TileGrid extends View {
     /** 폰 덱의 오른쪽 칸을 껐다 (#140) */
     private boolean wide;
     private Pictures pictures = name -> null;
+    private Images images = (name, px) -> null;
+    /** 지난번에 그린 움직이는 그림과 이번에 그리는 것. 그리지 않게 된 것은 멈춘다 */
+    private HashSet<Drawable> moving = new HashSet<>(), drawing = new HashSet<>();
+    /** 움직이는 그림을 움직여도 된다: 붙어 있고, 창과 이 격자가 보이고, 화면이 켜져 있다 */
+    private boolean running;
+    private boolean screenOn = true;
+    private final Path imageClip = new Path();
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), icon = new Paint(Paint.ANTI_ALIAS_FLAG),
             label = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** 제 색대로 그리는 그림 */
@@ -152,6 +174,9 @@ public class TileGrid extends View {
         invalidate();
     }
     public void setPictures(Pictures p) { pictures = p; }
+    public void setImages(Images i) { images = i; invalidate(); }
+    /** 지금 타일 한 변 (px). 아직 자리를 잡지 않았으면 0 */
+    public int tileSize() { return rects.isEmpty() ? 0 : Math.round(rects.get(0).width()); }
     /** 새 타일. 크기를 알면 자리도 바로 다시 잡는다: 다시 그리기 직후의 누름이 옛 자리(또는 빈 자리)에 맞지 않게 */
     public void set(List<Tile> t) { tiles.clear(); tiles.addAll(t); layoutTiles(); touch.tiles(ids()); requestLayout(); invalidate(); }
 
@@ -173,7 +198,7 @@ public class TileGrid extends View {
         return !t.isBlank() ? t.id : adder != null ? SPOT + i : null;
     }
 
-    /** 타일마다 'id|아이콘 코드포인트(U+XXXX)|이름|부제|켜짐·흐림·강조·배지' 를 ' ; ' 로 잇는다. 없는 값은 '-', 빈칸은 '(빈칸)'. 아이콘은 글리프가 빠지면 글로 잡히게 코드포인트로 */
+    /** 타일마다 'id|아이콘 코드포인트(U+XXXX)|이름|부제|켜짐·흐림·강조·배지·이미지' 를 ' ; ' 로 잇는다. 없는 값은 '-', 빈칸은 '(빈칸)'. 아이콘은 글리프가 빠지면 글로 잡히게 코드포인트로 */
     @NotShown("디버그 인텐트의 답")
     static String describe(List<Tile> ts) {
         if (ts.isEmpty()) return "(타일 없음)";
@@ -187,6 +212,7 @@ public class TileGrid extends View {
             if (t.alert) state.add("강조");
             if (t.badge != null) state.add("배지 " + t.badge);
             if (t.guest) state.add("확장");
+            if (t.image != null) state.add("이미지");
             String icon = t.icon == null || t.icon.isEmpty() ? "-" : String.format("U+%04X", t.icon.codePointAt(0));
             b.append(t.id).append('|').append(icon).append('|').append(t.label).append('|').append(t.sub == null ? "-" : t.sub).append('|').append(state.isEmpty() ? "-" : String.join("·", state));
         }
@@ -211,6 +237,10 @@ public class TileGrid extends View {
 
     /** 타일 안쪽 여백 (타일 한 변에 대한 비율): 라벨·작은 글씨가 이 안에만 그려진다 (#448) */
     private static final float TEXT_INSET = 0.08f;
+    /** 그림 아이콘의 정사각형 칸: 한 변과 가운데 높이 (타일 한 변에 대한 비율). 글자 아이콘(글자 크기 0.36)만 하게 */
+    private static final float ICON_BOX = 0.36f, ICON_MIDDLE = 0.37f;
+    /** 고른 아이콘 이미지의 모서리 반지름 (그림 칸 한 변에 대한 비율) */
+    private static final float IMAGE_CORNER = 0.22f;
     /** 든 타일은 이만큼 크게 그린다: 손가락 둘레로 보이게 */
     private static final float LIFT_SCALE = 1.12f;
     /** 흐르는 글의 속도: 초당 글자 크기의 몇 배만큼 (읽을 수 있게 천천히, #448) */
@@ -268,11 +298,16 @@ public class TileGrid extends View {
         icon.setColor(fg);
         icon.setTextSize(s * 0.36f);
         float cy = r.top + s * 0.50f;
-        android.graphics.Bitmap picture = t.picture == null ? null : pictures.get(t.picture);
-        if (picture != null) {
+        float side = s * ICON_BOX, mid = r.top + s * ICON_MIDDLE;
+        imgDst.set(r.centerX() - side / 2f, mid - side / 2f, r.centerX() + side / 2f, mid + side / 2f);
+        Drawable image = t.image == null ? null : images.get(t.image, Math.round(side));
+        android.graphics.Bitmap picture = image != null || t.picture == null ? null : pictures.get(t.picture);
+        if (image != null) {
+            drawImage(c, image, imgDst, t.dim);
+        } else if (picture != null) {
             // 가로세로 비율을 지켜 글자 아이콘만 한 정사각형 안에 넣는다
-            float scale = s * 0.36f / Math.max(picture.getWidth(), picture.getHeight()), w = picture.getWidth() * scale / 2f, h = picture.getHeight() * scale / 2f;
-            imgDst.set(r.centerX() - w, r.top + s * 0.37f - h, r.centerX() + w, r.top + s * 0.37f + h);
+            float scale = side / Math.max(picture.getWidth(), picture.getHeight()), w = picture.getWidth() * scale / 2f, h = picture.getHeight() * scale / 2f;
+            imgDst.set(r.centerX() - w, mid - h, r.centerX() + w, mid + h);
             plain.setAlpha(t.dim ? 90 : 255);
             c.drawBitmap(picture, null, imgDst, plain);
         } else {
@@ -288,6 +323,64 @@ public class TileGrid extends View {
         }
         if (t.badge != null) drawBadge(c, t, r);
         return redraw;
+    }
+
+    /** 고른 그림을 칸에 꽉 차게(가운데를 잘라) 둥근 모서리로. 움직이는 것은 보일 때만 움직인다 */
+    private void drawImage(Canvas c, Drawable d, RectF box, boolean dim) {
+        int iw = d.getIntrinsicWidth(), ih = d.getIntrinsicHeight();
+        float side = box.width(), k = iw > 0 && ih > 0 ? side / Math.min(iw, ih) : 1f;
+        float w = iw > 0 ? iw * k : side, h = ih > 0 ? ih * k : side;
+        d.setBounds(Math.round(box.centerX() - w / 2f), Math.round(box.centerY() - h / 2f), Math.round(box.centerX() + w / 2f), Math.round(box.centerY() + h / 2f));
+        d.setAlpha(dim ? 90 : 255);
+        if (d instanceof Animatable a) {
+            // 그 그림의 새 장은 Drawable.Callback 으로 이 격자에 온다 (invalidateDrawable → 그 칸)
+            if (drawing.add(d) && !moving.contains(d)) d.setCallback(this);
+            if (running && !a.isRunning()) a.start();
+        }
+        float rad = side * IMAGE_CORNER;
+        imageClip.rewind();
+        imageClip.addRoundRect(box, rad, rad, Path.Direction.CW);
+        c.save();
+        c.clipPath(imageClip);
+        d.draw(c);
+        c.restore();
+    }
+
+    @Override protected boolean verifyDrawable(Drawable who) { return moving.contains(who) || drawing.contains(who) || super.verifyDrawable(who); }
+
+    /** 이번에 그리지 않은 움직이는 그림을 멈추고 놓는다 (타일이 빠졌거나 그림이 바뀌었다) */
+    private void settleMoving() {
+        for (Drawable d : moving) {
+            if (drawing.contains(d)) continue;
+            ((Animatable) d).stop();
+            d.setCallback(null);
+        }
+        HashSet<Drawable> was = moving;
+        moving = drawing;
+        drawing = was;
+        drawing.clear();
+    }
+
+    /** 움직여도 되는지 다시 본다: 화면이 꺼지거나 홈이 안 보이면 멈추고(전력), 다시 보이면 움직인다 */
+    private void awake() {
+        if (moving == null) return;   // 부모 생성자가 부를 때
+        boolean run = isAttachedToWindow() && getWindowVisibility() == VISIBLE && isShown() && screenOn;
+        if (run == running) return;
+        running = run;
+        for (Drawable d : moving) {
+            if (run) ((Animatable) d).start();
+            else ((Animatable) d).stop();
+        }
+        if (run) invalidate();
+    }
+
+    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); awake(); }
+    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); awake(); }
+    @Override protected void onWindowVisibilityChanged(int visibility) { super.onWindowVisibilityChanged(visibility); awake(); }
+    @Override public void onScreenStateChanged(int state) {
+        super.onScreenStateChanged(state);
+        screenOn = state == SCREEN_STATE_ON;
+        awake();
     }
 
     private void drawBadge(Canvas c, Tile t, RectF r) {
@@ -352,6 +445,7 @@ public class TileGrid extends View {
             carried.set(x - half, y - half, x + half, y + half);
             redraw = sooner(redraw, drawTile(c, lifted, carried, PRESSED, now));
         }
+        settleMoving();
         // 흐르는 글이 있을 때만 다시 그린다: 흐르는 중이면 다음 프레임, 처음·끝 멈춤 중이면 멈춤이 끝날 때 한 번.
         // 흐르는 글이 없으면 다시 그리기 0번 (#448)
         if (redraw == 0) postInvalidateOnAnimation();
@@ -432,6 +526,7 @@ public class TileGrid extends View {
     @Override protected void onVisibilityChanged(View changed, int visibility) {
         super.onVisibilityChanged(changed, visibility);
         if (touch != null && visibility != VISIBLE) release();   // 부모 생성자가 부를 때는 아직 null
+        awake();
     }
 
     @Override public boolean performClick() { return super.performClick(); }

@@ -271,7 +271,10 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        if (b != null) photoFor = b.getStringArray(PHOTO_FOR);
+        if (b != null) {
+            photoFor = b.getStringArray(PHOTO_FOR);
+            tileIconFor = b.getString(TILE_ICON_FOR);
+        }
         // 종료 타일로 꺼 둔 Deck (#496): 화면이 열리면(앱 아이콘·최근 앱·어느 길로든) 다시 켠다. 아래 DeckService 가 감시 작업을 다시 예약한다
         if (DeckOff.isOff(this)) {
             DeckOff.set(this, false);
@@ -782,10 +785,15 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
     /** 모니터에서 연 프로그램이 있을 수 있다 (결정 71): 앱이나 우분투를 통째로 내리면 닫힌다. 데스크탑 안의 창 하나하나는 앱이 모른다. 메인 스레드 */
     boolean monitorOpen() { return desktopOpen() || session.apps().programsOpen(); }
 
+    /** 홈 타일의 아이콘 이미지 (사용자 12-15). 69 앞에 둔다: {@link #PICK_FILE} 뒤는 명령마다 쓴다 */
+    private static final int PICK_TILE_ICON = 68;
     private static final int PICK_EXTENSION = 69, GUIDE = 70, PICK_BACKUP = 71, PICK_RESTORE = 72, PICK_PHOTO = 73, /** 여기부터 명령마다 하나 */ PICK_FILE = 74;
     private static final String PHOTO_FOR = "photoFor";
     /** 갤러리에서 고르는 그림이 들어갈 {확장, 설정 항목}. 갤러리가 떠 있는 동안 앱이 죽어도 남는다 ({@link #onSaveInstanceState}) */
     private String[] photoFor;
+    private static final String TILE_ICON_FOR = "tileIconFor";
+    /** 갤러리에서 고르는 그림이 아이콘이 될 홈 타일의 id. 남는 것은 {@link #photoFor} 와 같다 */
+    private String tileIconFor;
 
     /** 명령에 줄 파일을 고른다 ({@link SettingsPage#FILE_COMMANDS}, #31). 종류로 거르지 않는다: 시스템이 ttf·otf 나 테마 파일의 종류를 모르는 폰이 있다 */
     void pickFile(String command) {
@@ -803,21 +811,32 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
      * 폴더로 열려서 사진이 하나도 없을 수 있다. 둘 다 권한이 필요 없다. 고른 주소는 곧 못 쓰게 되어도 된다: 받자마자 사본을 만든다
      * ({@code extension.ExtensionSettings#photo})
      */
-    @android.annotation.SuppressLint({"InlinedApi", "NewApi"})   // 판을 보지 않고 띄워 본다: 안드로이드 11·12 에도 시스템 업데이트로 들어온 폰이 있다
     void pickPhoto(String ext, String id) {
         photoFor = new String[] {ext, id};
+        pickImage(PICK_PHOTO);
+    }
+
+    /** 홈 타일의 아이콘 이미지를 갤러리에서 고른다 (사용자 12-15). 고르는 길은 {@link #pickPhoto} 와 같다. GIF·움직이는 WebP 도 고를 수 있다 */
+    void pickTileIcon(String tile) {
+        tileIconFor = tile;
+        pickImage(PICK_TILE_ICON);
+    }
+
+    @android.annotation.SuppressLint({"InlinedApi", "NewApi"})   // 판을 보지 않고 띄워 본다: 안드로이드 11·12 에도 시스템 업데이트로 들어온 폰이 있다
+    private void pickImage(int request) {
         try {
-            startActivityForResult(new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*"), PICK_PHOTO);
+            startActivityForResult(new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*"), request);
             return;
         } catch (android.content.ActivityNotFoundException e) {
             Log.i(TAG, "사진 선택기가 없어 파일 창으로 고른다");
         }
-        openPicker(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PICK_PHOTO);
+        openPicker(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), request);
     }
 
     @Override protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
         b.putStringArray(PHOTO_FOR, photoFor);
+        b.putString(TILE_ICON_FOR, tileIconFor);
     }
 
     /** 설치 가이드를 마치지 않았으면 이어서 띄운다 (#24). 띄웠으면 true */
@@ -861,6 +880,11 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         if (request == PICK_PHOTO) {
             if (result == RESULT_OK && u != null && photoFor != null) deck.pickedPhoto(photoFor[0], photoFor[1], u);
             photoFor = null;
+            return;
+        }
+        if (request == PICK_TILE_ICON) {
+            if (result == RESULT_OK && u != null && tileIconFor != null) deck.pickedTileIcon(tileIconFor, u);
+            tileIconFor = null;
             return;
         }
         if (request == GUIDE) {

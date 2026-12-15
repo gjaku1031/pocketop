@@ -121,6 +121,7 @@ final class FavouriteDesk {
         if (f.kind() == Favourite.Kind.KEYS) what.put(Texts.get(R.string.favourite_edit_keys), () -> keys(f.value(), v -> change(f.valued(v))));
         if (f.kind() == Favourite.Kind.COMMAND) what.put(Texts.get(R.string.favourite_edit_command), () -> command(f.value(), v -> change(f.valued(v))));
         what.put(Texts.get(R.string.favourite_edit_icon), () -> icon(f));
+        deck.iconChoices(f.id(), what);
         what.put(Texts.get(R.string.favourite_remove), () -> remove(f));
         boolean written = f.kind() == Favourite.Kind.KEYS || f.kind() == Favourite.Kind.COMMAND;
         deck.ask(f.name(), written ? f.value() : null, what);
@@ -137,6 +138,7 @@ final class FavouriteDesk {
         place(PhoneDeckTiles.removed(act.settings::tiles, f.id()));
         save(act.settings.favourites().without(f.id()));
         runs().forget(f.id());
+        deck.dropTileIcon(f.id());
     }
 
     private void icon(Favourite f) {
@@ -148,15 +150,21 @@ final class FavouriteDesk {
             TextView t = SettingsView.text(act, g, 24, g.equals(f.glyph()) ? TileGrid.ON : TileGrid.ACCENT, false);
             t.setTypeface(iconFace);
             t.setGravity(Gravity.CENTER);
-            SettingsView.press(act, t, TileGrid.TILE, () -> { deck.closePick(); change(f.drawn(g)); });
+            SettingsView.press(act, t, TileGrid.TILE, () -> { deck.closePick(); drawn(f, g); });
             t.setPadding(0, t.getPaddingTop(), 0, t.getPaddingBottom());   // 다섯이 한 줄에 들게
             row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         }
         TextView first = SettingsView.text(act, Texts.get(R.string.favourite_icon_first), 17, TileGrid.TEXT, true);
         first.setGravity(Gravity.CENTER_VERTICAL);
-        SettingsView.press(act, first, TileGrid.TILE, () -> { deck.closePick(); change(f.drawn("")); });
+        SettingsView.press(act, first, TileGrid.TILE, () -> { deck.closePick(); drawn(f, ""); });
         all.addView(first, SettingsView.gap(act));
         deck.pick(Texts.get(R.string.favourite_edit_icon), all);
+    }
+
+    /** 글자 아이콘을 골랐다: 고른 그림이 있으면 그 위를 덮고 있으므로 그림을 뗀다 */
+    private void drawn(Favourite f, String glyph) {
+        change(f.drawn(glyph));
+        deck.dropTileIcon(f.id());
     }
 
     private void place(Map<HomeSlots.Area, String> slots) { slots.forEach(act.settings::setTiles); }

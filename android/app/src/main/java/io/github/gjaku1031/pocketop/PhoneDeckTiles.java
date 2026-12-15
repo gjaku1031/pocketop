@@ -118,6 +118,13 @@ final class PhoneDeckTiles {
         return out;
     }
 
+    /** 사람이 아이콘 이미지를 고른 홈 타일에 그 그림의 이름을 단다 (사용자 12-15). 빈칸은 그대로 */
+    static List<TileGrid.Tile> imaged(List<TileGrid.Tile> tiles, io.github.gjaku1031.pocketop.settings.TileIcons icons) {
+        if (icons.isEmpty()) return tiles;
+        for (TileGrid.Tile t : tiles) if (!t.isBlank()) t.image = icons.file(t.id);
+        return tiles;
+    }
+
     /** 그린 타일 하나를 to 칸으로 옮긴 뒤 저장할 글 */
     static String moved(HomeSlots.Area area, String saved, List<TileGrid.Tile> shown, String id, int to) {
         return HomeSlots.of(area, saved).with(ids(shown)).move(id, to).save();

@@ -47,6 +47,18 @@ class PhoneDeckTilesTest {
         assertTrue(tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, null)).home().stream().noneMatch(t -> "moonlight".equals(t.id)), "게임 스트리밍이 꺼져 있다 (#41)");
     }
 
+    @Test void 아이콘_이미지를_고른_홈_타일에_그림_이름이_달린다() {
+        List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
+        PhoneDeckTiles.imaged(home, io.github.gjaku1031.pocketop.settings.TileIcons.of("ubuntu=gif,moonlight=jpg,gone=png"));
+        assertEquals("ubuntu.gif", tile(home, "ubuntu").image);
+        assertEquals("moonlight.jpg", tile(home, "moonlight").image);
+        assertEquals(null, tile(home, "settings").image);
+        assertEquals(null, home.get(6).image, "빈칸에는 달지 않는다");
+        List<TileGrid.Tile> plain = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
+        assertEquals(tile(plain, "ubuntu").label, tile(home, "ubuntu").label, "라벨(읽어 주는 이름)은 그대로");
+        assertEquals(tile(plain, "ubuntu").icon, tile(home, "ubuntu").icon, "그림을 못 읽으면 그릴 글자 아이콘도 그대로");
+    }
+
     @Test void 옮긴_자리를_저장해_다시_그리면_그대로다() {
         List<TileGrid.Tile> home = tiles(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
         String saved = PhoneDeckTiles.moved(HomeSlots.Area.HOME, "", home, "deckquit", 11);
