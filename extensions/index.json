@@ -59,9 +59,9 @@
       "id": "launcher",
       "repository": "https://github.com/gjaku1031/pocketop",
       "path": "extensions/launcher",
-      "version": "1.2.0",
-      "commit": "45151649da5937bc283517b4e6e9d768e63d2dc1",
-      "sha256": "3f6b5dad8c76914e620c31f835cdd264c39c42fdba7d7da9b7057b686d3541e5",
+      "version": "1.2.1",
+      "commit": "8573f56921e87e5834cd7647b27f278777a3da18",
+      "sha256": "9691b4ffdc378ed488e42ad03dd39e52266dbd81f90136ee970c5f12046876d7",
       "partOf": "starter-pack"
     },
     {
