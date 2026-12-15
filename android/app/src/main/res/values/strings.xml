@@ -808,7 +808,7 @@
     <string name="notice_lost_hint">Programs that were open have closed. Your saved files are still there</string>
     <string name="notice_restarting_phone">The desktop closed unexpectedly and is restarting. Programs that were open have closed</string>
     <string name="notice_stopped_phone">The desktop stopped. Tap the Ubuntu desktop tile to start it again</string>
-    <string name="notice_chrome">Opening the browser</string>
+    <string name="notice_browser">Opening the browser</string>
     <string name="notice_program">Starting %1$s</string>
     <string name="notice_held_hint">The desktop comes back when it’s done</string>
     <string name="notice_quit">Desktop closed</string>
@@ -820,7 +820,7 @@
     <string name="notice_reinstalling">Reinstalling Ubuntu</string>
     <string name="notice_exporting">Exporting a backup</string>
     <string name="notice_importing">Importing a backup</string>
-    <string name="notice_chrome_failed">Browser failed</string>
+    <string name="notice_browser_failed">Browser failed</string>
 
     <!-- 문라이트 페이지 (MoonlightPage) -->
     <string name="page_pcs">Streaming PCs</string>
@@ -1015,7 +1015,7 @@
     <string name="synced_hours">%1$dh ago</string>
     <string name="synced_days">%1$dd ago</string>
 
-    <!-- 게스트가 연 주소 (web/ChromeOpen 은 폰 덱 머리줄, web/GuestOpen 은 게스트 터미널의 deck-open 이 보인다) -->
+    <!-- 게스트가 연 주소 (web/BrowserOpen 은 폰 덱 머리줄, web/GuestOpen 은 게스트 터미널의 deck-open 이 보인다) -->
     <string name="web_refused">The browser can’t open this address: %1$s</string>
     <string name="web_opened_behind">Opened in the browser: %1$s (shown when game streaming is disconnected)</string>
     <string name="web_denied">Denied</string>

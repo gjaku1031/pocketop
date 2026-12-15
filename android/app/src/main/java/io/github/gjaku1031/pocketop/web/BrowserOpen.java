@@ -11,9 +11,9 @@ import io.github.gjaku1031.pocketop.text.Texts;
  * 모니터를 데스크탑으로 바꾼다. 문라이트를 보는 중이면 그 화면은 두고(키가 PC 로 가서 돌아올 길이 다르다) 탭만 열고 폰에 알린다.
  * <p>
  * 화면 쪽 일은 좁은 {@link Port} 하나로 한다: 화면(Activity)이 붙은 동안만 port 가 있다 ({@link #attach}·{@link #detach}).
- * 붙은 화면이 없으면 주소를 버리고 로그에 남긴다 (모니터·컴포지터에 닿는 길이 화면에 있다). 순수 판정이다 (ChromeOpenTest). 메인 스레드 전용.
+ * 붙은 화면이 없으면 주소를 버리고 로그에 남긴다 (모니터·컴포지터에 닿는 길이 화면에 있다). 순수 판정이다 (BrowserOpenTest). 메인 스레드 전용.
  */
-public final class ChromeOpen {
+public final class BrowserOpen {
     static final String TAG = GuestOpen.TAG;
 
     /** 화면 쪽 일 (운영: DeckActivity) */
@@ -21,7 +21,7 @@ public final class ChromeOpen {
         /** 모니터에 문라이트가 앞인가 */
         boolean moonlightShown();
         /** 기본 브라우저 새 탭에 연다 (데스크탑·브라우저가 아직이면 뜬 뒤에, GuiClient) */
-        void showChrome(String url);
+        void showBrowser(String url);
         /** 모니터 앱을 데스크탑으로 */
         void showDesktop();
         /** 폰 머리줄 잠깐 알림 한 줄 (종류: 안내·실패) */
@@ -58,11 +58,11 @@ public final class ChromeOpen {
         }
         Log.i(TAG, "브라우저에 엶: " + WebUrls.forLog(url));
         if (p.moonlightShown()) {
-            p.showChrome(url);
+            p.showBrowser(url);
             p.notice(Notice.OPENED, Texts.get(R.string.web_opened_behind, WebUrls.host(url)));
             return OPENED_BEHIND;
         }
-        p.showChrome(url);
+        p.showBrowser(url);
         p.showDesktop();
         return OPENED;
     }

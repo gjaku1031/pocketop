@@ -38,10 +38,10 @@ public class GuiService extends Service {
     public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21, T_FRONT = 22, T_DESKTOP = 23, T_AWAIT_FIELD = 24;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기, #153)
     /**
      * 메인 프로세스의 받는 쪽 Binder({@link GuiClient}) 에 보내는 것: 게스트 커서 그림 (#314),
-     * 데스크탑에서 복사한 글 (#87, UTF-8 바이트), Chrome 앞으로 끝남 (#355), 데스크탑 상태 (#412 ②, {@link #DESKTOP_UP} 등),
+     * 데스크탑에서 복사한 글 (#87, UTF-8 바이트), 브라우저 앞으로 끝남 (#355), 데스크탑 상태 (#412 ②, {@link #DESKTOP_UP} 등),
      * 앞으로 낸 확장의 모니터 앱이 창을 띄웠다 (#40, 그 실행 표시)
      */
-    static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_CHROME_SHOWN = 3, T_DESKTOP_STATE = 4, T_FRONT_SHOWN = 5;
+    static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_BROWSER_SHOWN = 3, T_DESKTOP_STATE = 4, T_FRONT_SHOWN = 5;
     /**
      * {@link #T_DESKTOP_STATE} 의 값: 데스크탑이 떴다(중첩 KWin 이 wayland-1 에서 받는다), 띄우는 중(처음이든 끝나서 다시든),
      * 잇달아 끝나 그만 띄움 ({@link DesktopRestarts}). 모니터 안내(MonitorNotice)가 읽는다
@@ -108,7 +108,7 @@ public class GuiService extends Service {
                     case T_KEY: if (started) WaylandCompositor.nativeSendKey(data.readInt(), data.readInt()); return true;
                     case T_QUIT: quit(); return true;
                     case T_CMD: runCmd(data.readString()); return true;
-                    case T_OPEN: openChrome(data.readString()); return true;
+                    case T_OPEN: openBrowser(data.readString()); return true;
                     case T_CURSOR_WATCH: {
                         cursorWatcher = data.readStrongBinder();
                         cursorResend = true;
@@ -410,38 +410,38 @@ public class GuiService extends Service {
         }, "deck-gui-cmd").start();
     }
 
-    // ================= 게스트 브라우저를 앞으로 (#139, #355). 무엇이 기본 브라우저인지는 KDE 설정을 따른다 (#25, 이름의 chrome 은 예전 것) =================
+    // ================= 게스트 브라우저를 앞으로 (#139, #355). 무엇이 기본 브라우저인지는 KDE 설정을 따른다 (#25) =================
     /** 데스크탑이 뜨기를 기다리는 주소 */
-    private final java.util.ArrayDeque<String> chromeUrls = new java.util.ArrayDeque<>();
-    private boolean chromeWaiting;
+    private final java.util.ArrayDeque<String> browserUrls = new java.util.ArrayDeque<>();
+    private boolean browserWaiting;
     /** 받은 요청 수: 앞으로 가져오는 동안 새 요청이 왔는지 본다 (lock) */
-    private int chromeRequests;
+    private int browserRequests;
     /** 데스크탑을 기다리는 상한: 넘으면 쥔 주소를 버린다 (데스크탑이 끝내 안 뜰 때 쌓이지 않게) */
-    private static final long CHROME_WAIT_MS = 10 * 60_000;
+    private static final long BROWSER_WAIT_MS = 10 * 60_000;
     /** deck-toggle front 의 상한 (창을 기다리는 10초 + D-Bus 몇 번) */
-    private static final long CHROME_FRONT_MS = 20_000;
+    private static final long BROWSER_FRONT_MS = 20_000;
 
     /**
      * 게스트의 기본 브라우저를 데스크탑 맨 앞에 최대화해 둔다 (#355). url 이 있으면 먼저 그 주소를 새 탭으로 (게스트가 연 주소, ADR-0031 결정 7).
      * 브라우저는 데스크탑(중첩 KWin 의 wayland-1) 안에서만 뜬다 (#153): 데스크탑이 아직 없으면 뜰 때까지 쥐었다가 연다.
      * 데스크탑은 모니터 앱을 데스크탑으로 바꿀 때 뜬다 (attach). 주소는 셸을 거치지 않고 인자로 넘긴다.
-     * 끝나면(실패도) 메인 프로세스에 알린다 ({@link #T_CHROME_SHOWN}): 모니터의 "띄우는 중" 안내를 걷는다
+     * 끝나면(실패도) 메인 프로세스에 알린다 ({@link #T_BROWSER_SHOWN}): 모니터의 "띄우는 중" 안내를 걷는다
      */
-    private void openChrome(String url) {
+    private void openBrowser(String url) {
         boolean front = url == null || url.isEmpty();
         if (!front && !io.github.gjaku1031.pocketop.web.WebUrls.allowed(url)) { Log.w(TAG, "브라우저에 열지 않는 주소"); url = null; }
         synchronized (lock) {
-            if (url != null && !url.isEmpty()) chromeUrls.add(url);
-            chromeRequests++;
-            if (chromeWaiting) return;
-            chromeWaiting = true;
+            if (url != null && !url.isEmpty()) browserUrls.add(url);
+            browserRequests++;
+            if (browserWaiting) return;
+            browserWaiting = true;
         }
-        new Thread(this::flushChrome, "deck-gui-chrome").start();
+        new Thread(this::flushBrowser, "deck-gui-browser").start();
     }
 
-    private void flushChrome() {
+    private void flushBrowser() {
         File sock = new File(runtimeDir(), "wayland-1");
-        long until = android.os.SystemClock.elapsedRealtime() + CHROME_WAIT_MS;
+        long until = android.os.SystemClock.elapsedRealtime() + BROWSER_WAIT_MS;
         boolean logged = false;
         while (true) {
             // 파일만 보면 안 된다: 앞 KWin 이 남긴 소켓 파일이 있어도 새 KWin 이 아직 받지 않으면 브라우저가
@@ -449,8 +449,8 @@ public class GuiService extends Service {
             if (desktop.running() && sock.exists() && answers(sock)) break;
             if (!logged) { Log.i(TAG, "브라우저: 데스크탑이 뜨면 연다"); logged = true; }
             if (android.os.SystemClock.elapsedRealtime() > until) {
-                synchronized (lock) { Log.w(TAG, "데스크탑이 뜨지 않아 브라우저 주소 " + chromeUrls.size() + "개를 버림"); chromeUrls.clear(); chromeWaiting = false; }
-                sendChromeShown(false);
+                synchronized (lock) { Log.w(TAG, "데스크탑이 뜨지 않아 브라우저 주소 " + browserUrls.size() + "개를 버림"); browserUrls.clear(); browserWaiting = false; }
+                sendBrowserShown(false);
                 return;
             }
             try { Thread.sleep(250); } catch (InterruptedException e) { return; }
@@ -458,34 +458,34 @@ public class GuiService extends Service {
         while (true) {
             int seen;
             java.util.List<String> urls = new java.util.ArrayList<>();
-            synchronized (lock) { seen = chromeRequests; urls.addAll(chromeUrls); chromeUrls.clear(); }
+            synchronized (lock) { seen = browserRequests; urls.addAll(browserUrls); browserUrls.clear(); }
             for (String url : urls) {
                 // 브라우저가 이미 떠 있으면 새 프로세스는 주소를 그쪽에 새 탭으로 넘기고 바로 끝난다. 없으면 이 프로세스가 데스크탑 안에 창을 연다
-                if (guestChrome("/usr/local/bin/deck-browser", url) != null) Log.i(TAG, "브라우저에 엶: " + io.github.gjaku1031.pocketop.web.WebUrls.forLog(url));
+                if (inDesktop("/usr/local/bin/deck-browser", url) != null) Log.i(TAG, "브라우저에 엶: " + io.github.gjaku1031.pocketop.web.WebUrls.forLog(url));
             }
             // 창이 없으면 띄우고(막 띄운 브라우저면 창을 기다린다), 있으면 맨 앞에 최대화 (guest/assets/linux/deck-toggle.sh front)
             boolean ok = false;
-            Process p = guestChrome("/usr/local/bin/deck-toggle", "browser", "front");
+            Process p = inDesktop("/usr/local/bin/deck-toggle", "browser", "front");
             try {
-                if (p != null) ok = p.waitFor(CHROME_FRONT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) && p.exitValue() == 0;
+                if (p != null) ok = p.waitFor(BROWSER_FRONT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) && p.exitValue() == 0;
             } catch (InterruptedException e) { return; }
             if (p != null && p.isAlive()) p.destroy();
-            Log.i(TAG, "브라우저 앞으로: " + (ok ? "됨" : "못 함 (files/gui/chrome.log)"));
-            sendChromeShown(ok);
+            Log.i(TAG, "브라우저 앞으로: " + (ok ? "됨" : "못 함 (files/gui/browser.log)"));
+            sendBrowserShown(ok);
             synchronized (lock) {
-                if (chromeRequests == seen && chromeUrls.isEmpty()) { chromeWaiting = false; return; }
+                if (browserRequests == seen && browserUrls.isEmpty()) { browserWaiting = false; return; }
             }
         }
     }
 
-    /** 데스크탑(wayland-1) 안에서 게스트 프로그램 하나를 띄운다 (출력은 files/gui/chrome.log). 못 띄우면 null */
-    private Process guestChrome(String... cmd) {
+    /** 데스크탑(wayland-1) 안에서 게스트 프로그램 하나를 띄운다 (출력은 files/gui/browser.log). 못 띄우면 null */
+    private Process inDesktop(String... cmd) {
         try {
             ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", cmd);
             guestEnv(pb);
             pb.environment().put("WAYLAND_DISPLAY", "wayland-1");
             pb.redirectErrorStream(true);
-            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(new File(getFilesDir(), "gui"), "chrome.log")));
+            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(new File(getFilesDir(), "gui"), "browser.log")));
             return pb.start();
         } catch (Exception e) {
             Log.w(TAG, "게스트 브라우저 명령 실패: " + cmd[0], e);
@@ -494,13 +494,13 @@ public class GuiService extends Service {
     }
 
     /** 메인 프로세스에 브라우저 앞으로가 끝났음을 (#355). 받는 쪽이 없으면(연결 전) 그만 */
-    private void sendChromeShown(boolean ok) {
+    private void sendBrowserShown(boolean ok) {
         IBinder to = cursorWatcher;
         if (to == null) return;
         Parcel d = Parcel.obtain();
         try {
             d.writeInt(ok ? 1 : 0);
-            to.transact(T_CHROME_SHOWN, d, null, IBinder.FLAG_ONEWAY);
+            to.transact(T_BROWSER_SHOWN, d, null, IBinder.FLAG_ONEWAY);
         } catch (Exception e) {
             Log.w(TAG, "브라우저 앞으로 알림 실패", e);
         } finally { d.recycle(); }

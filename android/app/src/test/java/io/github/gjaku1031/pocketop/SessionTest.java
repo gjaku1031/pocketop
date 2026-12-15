@@ -37,13 +37,13 @@ class SessionTest {
         FakeUi(String name, List<String> log) { this.name = name; this.log = log; }
 
         final List<String> copied = new ArrayList<>();
-        /** ChromeOpen.Port 로 받은 일 */
+        /** BrowserOpen.Port 로 받은 일 */
         final List<String> opened = new ArrayList<>();
         @Override public TerminalBackend newLocalTerminal() { FakeTerminal t = new FakeTerminal(); made.add(t); return t; }
         @Override public boolean moonlightShown() { return false; }
-        @Override public void showChrome(String url) { opened.add("chrome " + url); }
+        @Override public void showBrowser(String url) { opened.add("browser " + url); }
         @Override public void showDesktop() { opened.add("desktop"); }
-        @Override public void notice(io.github.gjaku1031.pocketop.web.ChromeOpen.Notice kind, String text) { opened.add("notice " + text); }
+        @Override public void notice(io.github.gjaku1031.pocketop.web.BrowserOpen.Notice kind, String text) { opened.add("notice " + text); }
         @Override public void releasePresentation() { log.add(name + " releasePresentation"); }
         @Override public void onHerdrNotification(String title, String body) { blocked.add(title + " | " + body); }
         @Override public void onSessionEnded() { log.add(name + " onSessionEnded"); }
@@ -200,14 +200,14 @@ class SessionTest {
     }
 
     @Test
-    void 게스트가_연_주소는_지금_붙은_쪽의_Chrome_에_열고_떨어진_뒤에는_부르지_않는다() {
+    void 게스트가_연_주소는_지금_붙은_쪽의_브라우저에_열고_떨어진_뒤에는_부르지_않는다() {
         session.attach(first);
         platform.opens.get(0).open("https://example.com");
-        assertEquals(List.of("chrome https://example.com", "desktop"), first.opened);
+        assertEquals(List.of("browser https://example.com", "desktop"), first.opened);
         session.attach(second);
         session.detach(first);   // 늦게 온 옛 쪽의 떨어짐: 새 쪽은 그대로
         platform.opens.get(0).open("https://a.dev");
-        assertEquals(List.of("chrome https://a.dev", "desktop"), second.opened);
+        assertEquals(List.of("browser https://a.dev", "desktop"), second.opened);
         session.detach(second);
         platform.opens.get(0).open("https://b.dev");
         assertEquals(2, first.opened.size());

@@ -27,8 +27,8 @@ final class MonitorNotice {
         NO_DESKTOP,
         /** (c) 깔렸는데 뜨지 않음: 90초를 넘거나 잇달아 끝남. 우분투 데스크탑 타일을 누르면 컴포지터째 다시 띄운다 (#114) */
         FAILED,
-        /** 데스크탑은 떴고 게스트 Chrome 을 앞으로 가져오는 중 (#355) */
-        CHROME,
+        /** 데스크탑은 떴고 게스트 브라우저를 앞으로 가져오는 중 (#355) */
+        BROWSER,
         /** 확장의 프로그램이 아직 창을 띄우지 않았다 (#40) */
         PROGRAM
     }
@@ -49,8 +49,8 @@ final class MonitorNotice {
         boolean lost;
         /** 띄우기 시작한 뒤 흐른 시간 (ms) */
         long startingMs;
-        /** 게스트 Chrome 을 앞으로 가져오는 중 */
-        boolean chromeStarting;
+        /** 게스트 브라우저를 앞으로 가져오는 중 */
+        boolean browserStarting;
     }
 
     final Kind kind;
@@ -73,8 +73,8 @@ final class MonitorNotice {
     /** 확장의 프로그램을 띄우는 중 (#40). name 은 그 타일의 이름 */
     static MonitorNotice program(String name) { return new MonitorNotice(Kind.PROGRAM, Texts.get(R.string.notice_program, name), ""); }
 
-    /** 진행 표시를 돌린다 (띄우는 중·Chrome 여는 중) */
-    boolean progress() { return kind == Kind.STARTING || kind == Kind.CHROME || kind == Kind.PROGRAM; }
+    /** 진행 표시를 돌린다 (띄우는 중·브라우저 여는 중) */
+    boolean progress() { return kind == Kind.STARTING || kind == Kind.BROWSER || kind == Kind.PROGRAM; }
 
     static MonitorNotice of(State s) {
         if (s.held != null) return new MonitorNotice(Kind.HELD, Texts.get(s.held), Texts.get(s.heldHint != null ? s.heldHint : HELD_HINT));
@@ -89,7 +89,7 @@ final class MonitorNotice {
         if (!s.desktopUp && s.lost)
             return new MonitorNotice(Kind.STARTING, Texts.get(R.string.notice_restarting), Texts.get(LOST_HINT), Texts.get(R.string.notice_restarting_phone));
         if (!s.desktopUp) return new MonitorNotice(Kind.STARTING, Texts.get(R.string.notice_starting), "");
-        if (s.chromeStarting) return new MonitorNotice(Kind.CHROME, Texts.get(R.string.notice_chrome), "");
+        if (s.browserStarting) return new MonitorNotice(Kind.BROWSER, Texts.get(R.string.notice_browser), "");
         return NONE;
     }
 

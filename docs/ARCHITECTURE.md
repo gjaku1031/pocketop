@@ -192,7 +192,7 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 **손질** (`deck-desktop-tweaks.sh`): 맥 배치, 상단바, 패널 테마, ghostty. 예전 데스크탑을 쓰던 홈에서만 `deck-desktop` 이 읽는다. 앱 토글 단축키(Alt+1·T·F·, ⌘⌥D)는 걸지 않는다: 예전에 건 `deck-toggle-*` 항목과 KDE 기록은 KWin 이 뜨기 전에 치우고, 런처 확장이 깔려 있으면 Alt+1·T·F·, 를 그 앱 단축키로 한 번 넘긴다 (표시 `~/.config/deck/toggles-moved`, #199). ⌘⌥D 는 `starter-mac` 이 맡는다. 앱 0.5.0 까지 바탕에 깔던 터미널이 남긴 것은 `deck-desktop` 이 켤 때 치운다 (`drop_desktop_term`, #188). 가르는 것은 두 스크립트에 같은 글로 있는 `tweaks_wanted` 이고, 켜 둔 표시는 `~/.config/deck/desktop-tweaks` 다. 깐 쪽의 표시는 `var/lib/deck/desktop-installed` 의 `look=` 이다. 패널 배치 스크립트(`usr/local/share/deck/desktop-tweaks/updates/*.js`)는 손질을 켰을 때만 Plasma 의 갱신 폴더에 넣고, Plasma 가 사용자마다 한 번만 돌린다. 배치를 또 바꾸려면 새 이름의 스크립트를 더한다.
 
-**웹**: 게스트가 연 주소는 `deck-open` → `@pocketop-open` 소켓 → `web/GuestOpen` → `web/ChromeOpen` 을 거쳐 데스크탑 기본 브라우저의 새 탭이 된다 (`deck-browser` → `xdg-open`). 앱은 데스크탑 세션 밖에 있어서, 지킴이가 세션 안에서 남긴 `/run/deck/deck-session-env` 를 읽고 연다.
+**웹**: 게스트가 연 주소는 `deck-open` → `@pocketop-open` 소켓 → `web/GuestOpen` → `web/BrowserOpen` 을 거쳐 데스크탑 기본 브라우저의 새 탭이 된다 (`deck-browser` → `xdg-open`). 앱은 데스크탑 세션 밖에 있어서, 지킴이가 세션 안에서 남긴 `/run/deck/deck-session-env` 를 읽고 연다.
 
 **클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. 데스크탑 쪽은 게스트의 클립보드 다리(`deck-clip-bridge.py`)가 Pocketop 의 컴포지터와 KWin 사이를 잇고, 지킴이가 띄우고 되살린다 ([F-170](FINDINGS.md#f-170)). PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다. 데스크탑의 암호 관리자가 비밀로 표시한 글은 표시째 폰까지 나른다. 클립보드 기록(`search/ClipHistory`)은 사람이 켠 동안의 새 복사만 메모리에 둔다: 글을 로그·파일·보고에 적는 길을 만들지 않는다.
 

@@ -10,7 +10,7 @@ import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
 import io.github.gjaku1031.pocketop.usage.ClaudeUsage;
 
 /**
- * 세션: 로컬 터미널(폰 터미널의 셸), 위 막대의 Claude 사용량, 모니터 앱, 문라이트 스트림, 게스트 Chrome 에 주소 열기를
+ * 세션: 로컬 터미널(폰 터미널의 셸), 위 막대의 Claude 사용량, 모니터 앱, 문라이트 스트림, 게스트 브라우저에 주소 열기를
  * 만들고 붙이고 뗀다 (#48).
  * 프로세스에 하나이고 Activity 보다 오래 산다 ({@link DeckService} 가 프로세스를 붙잡아 둔다):
  * 화면이 닫히거나 최근 앱에서 지워도 셸이 이어진다. 앱 재설치·강제 종료 때는 끊긴다.
@@ -32,9 +32,9 @@ final class Session {
 
     /**
      * 세션에 붙는 쪽 (운영: {@link DeckActivity}). 붙어 있는 동안 로컬 터미널과 입력 대기 소식을 듣고,
-     * 게스트가 연 주소를 Chrome 에 연다 ({@link io.github.gjaku1031.pocketop.web.ChromeOpen.Port})
+     * 게스트가 연 주소를 브라우저에 연다 ({@link io.github.gjaku1031.pocketop.web.BrowserOpen.Port})
      */
-    interface Ui extends TerminalBackend.Listener, io.github.gjaku1031.pocketop.web.ChromeOpen.Port {
+    interface Ui extends TerminalBackend.Listener, io.github.gjaku1031.pocketop.web.BrowserOpen.Port {
         /** 로컬 터미널을 이쪽의 글꼴·크기로 만든다. 살아 있는 터미널이 없을 때만 불리고, 시작은 세션이 한다 */
         TerminalBackend newLocalTerminal();
         /** 이쪽의 모니터 화면을 닫는다. 다음 Activity 가 붙기 직전에 불린다: 먼저 닫아야 삼성이 미러링으로 되돌리지 않는다 */
@@ -97,8 +97,8 @@ final class Session {
     private Runnable usageChanged;
     /** 게스트 herdr 알림 소켓을 열었다 ({@link #listenAlerts}) */
     private boolean alertsStarted;
-    /** 게스트가 연 주소를 Chrome 에 (붙은 화면이 port) */
-    private final io.github.gjaku1031.pocketop.web.ChromeOpen chrome = new io.github.gjaku1031.pocketop.web.ChromeOpen();
+    /** 게스트가 연 주소를 브라우저에 (붙은 화면이 port) */
+    private final io.github.gjaku1031.pocketop.web.BrowserOpen browser = new io.github.gjaku1031.pocketop.web.BrowserOpen();
     /** 머리줄 module (#461): 화면이 없어도 잠깐 알림을 온 때부터 센다. 단조 시계, 사라질 때 다시 그리기는 메인 스레드 예약 */
     private final PhoneHeadline headline = new PhoneHeadline(() -> System.nanoTime() / 1_000_000, this::headlineLater);
     /** 모니터 앱 module (#163): 지금 모니터 앱·Deck 이 데스크탑을 내린 까닭. 문라이트 adapter 는 이 세션의 스트림을 쓴다 */
@@ -155,11 +155,11 @@ final class Session {
         Log.i(TAG, "붙음: 로컬 터미널 " + (reused ? "재사용" : "새로 만듦"));
         if (attached != null && attached != ui) attached.releasePresentation();
         attached = ui;
-        chrome.attach(ui);
+        browser.attach(ui);
         if (usageWatch == null) {
             usageWatch = platform.watchUsage(u -> { usage = u; if (usageChanged != null) usageChanged.run(); });
             if (usageShown) usageWatch.accept(true);
-            platform.listenOpen(chrome::open);
+            platform.listenOpen(browser::open);
         }
     }
 
@@ -281,7 +281,7 @@ final class Session {
      * 이미 다른 쪽이 붙었으면 아무것도 하지 않는다.
      */
     void detach(Ui ui) {
-        chrome.detach(ui);
+        browser.detach(ui);
         if (attached != ui) return;
         local.setListener(detached);
         attached = null;
@@ -302,8 +302,8 @@ final class Session {
     /** 위 막대의 Claude 사용량 (아직 못 받았으면 null) */
     ClaudeUsage claudeUsage() { return usage; }
 
-    /** 게스트 Chrome 에 주소 열기 (디버그 web open 도 이 길) */
-    io.github.gjaku1031.pocketop.web.ChromeOpen chrome() { return chrome; }
+    /** 게스트 브라우저에 주소 열기 (디버그 web open 도 이 길) */
+    io.github.gjaku1031.pocketop.web.BrowserOpen browser() { return browser; }
 
     /** 머리줄 module (#461): 상태·잠깐 알림·알릴 것 없을 때 글을 한 목록으로 */
     PhoneHeadline headline() { return headline; }
