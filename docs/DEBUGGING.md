@@ -42,6 +42,7 @@ tools/debug/gui.sh gui monitor
 | `gui/wayland.log` | 컴포지터. 10초마다 `stats`(프레임 수), `perf`(버퍼 반납 지연), `pace`(모니터 박자와 끊김) |
 | `gui/app.log` | 데스크탑과 게스트 앱의 출력 (KWin, plasmashell, deck-ime) |
 | `gui/browser.log` | 주소를 열 때의 출력 |
+| `gui/chrome.log` | 0.5.4 전의 `gui/browser.log` 이름. 이미 깐 폰에 남아 있지만 더는 쓰이지 않는다 (#191) |
 | `gui/cmd.log` | `guicmd` 의 결과 |
 | `guest-install.log` | 우분투 설치 |
 | `moonlight/log/<날짜>.log` | 스트리밍: 연결, 10초 통계, 나빠진 까닭. 14일치. PC 이름과 주소는 가려져 있다 (`StreamNames`) |
