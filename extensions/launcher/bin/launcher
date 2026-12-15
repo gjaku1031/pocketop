@@ -64,11 +64,12 @@ qt_key() {
 }
 
 # 지금 그 키를 쥔 항목들 (kglobalaccel 의 component 이름), 한 줄에 하나.
-# 시스템 설정에서 직접 건 단축키는 실행 항목에 없고 kglobalshortcutsrc 에만 있어 KDE 에 물어야 안다
+# 시스템 설정에서 직접 건 단축키는 실행 항목에 없고 kglobalshortcutsrc 에만 있어 KDE 에 물어야 안다.
+# 키 묶음(QKeySequence)은 늘 네 칸으로 보낸다: 칸이 모자라면 KWin 안의 kglobalaccel 이 풀다가 KWin 째 죽는다 (#200, Plasma 6.6)
 holders() {
   local code
   code=$(qt_key "$1") || return 0
-  bus org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.globalShortcutsByKey "([$code],)" "(0,)" 2> /dev/null | python3 -c '
+  bus org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.globalShortcutsByKey "([$code, 0, 0, 0],)" "(0,)" 2> /dev/null | python3 -c '
 import ast, re, sys
 try: found = ast.literal_eval(re.sub(r"@[a-z(){}]+ ", "", sys.stdin.read()))[0]
 except (SyntaxError, ValueError, IndexError): found = []
