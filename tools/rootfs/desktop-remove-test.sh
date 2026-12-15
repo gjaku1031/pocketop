@@ -43,7 +43,7 @@ setup; run; same "끝까지 돈다" 0 $?
 same "남는 것: 전부터 있던 것·직접 깐 것·그것이 쓰는 것" "$left" "$(tr '\n' ' ' < "$t/installed" | sed 's/ $//')"
 same "전부터 있던 것은 저절로 깔린 것으로 표시하지 않는다" 0 "$(grep -c 'auto.*bash' "$t/did")"
 same "표시와 목록을 지운다" "" "$(ls "$t/state")"
-same "지운 앱 목록과 apt 규칙을 지운다" ":" "$(ls "$t/state" | grep removed-apps):$(ls "$t/pin" 2>/dev/null)"
+same "지운 앱 목록과 apt 규칙을 지운다" ":" "$(test ! -e "$t/state/removed-apps" || echo removed-apps):$(ls "$t/pin" 2>/dev/null)"
 run; same "목록이 없으면 아무것도 하지 않고 1" 1 $?
 
 setup; sed -i '/^kwin-wayland$\|^plasma-workspace$\|^google-chrome-stable$/d' "$t/installed"; rm "$t/startplasma"; touch "$t/break"
