@@ -15,7 +15,9 @@
 import hashlib
 import json
 import os
+import re
 import socket
+import struct
 import subprocess
 import threading
 import time
@@ -29,7 +31,8 @@ PLACED = os.path.join(HERE, "placed")   # 다리를 놓고 Claude Code 에 넣�
 SOCKETS = os.path.join(HERE, "s")
 APP_SOCKET = os.environ.get("DECK_MCP_SOCKET", "/run/deck/mcp.sock")
 APP_TOKEN = os.environ.get("DECK_MCP_TOKEN", os.path.join(os.path.dirname(APP_SOCKET), "mcp.token"))
-# 앱이 켜 두었다는 표시. 앱만 쓴다 (mcp.McpSocket)
+# 앱이 켜 두었다는 표시 (mcp.McpSocket 이 쓰고 지운다). 힌트일 뿐이다: 같은 uid 의 프로그램도 만들 수 있고,
+# 그러면 이 서비스가 통로를 열고 서버의 설정을 고치지만, 받을지는 앱이 첫 줄마다 제 스위치로 다시 본다
 GATE = os.environ.get("DECK_MCP_SERVERS", os.path.join(os.path.dirname(APP_SOCKET), "mcp-servers"))
 # 다시 붙는 간격(초): 늘려 가며. 이만큼 붙어 있었으면 처음부터
 BACKOFF, STEADY_S = (30, 60, 120, 240, 300), 60
@@ -83,6 +86,21 @@ def _ssh_failed(code, said):
     return "away"
 
 
+# 서버가 알려 준 홈: -R 의 "<서버 경로>:<우분투 경로>" 에 그대로 들어가므로 절대 경로이고 : 와 빈칸·제어 문자가 없어야 한다
+HOME_PATH = re.compile(r"/[^\s:\x00-\x1f\x7f]{0,200}")
+
+
+def answer(text):
+    """서버 쪽 스크립트가 낸 글에서 마지막 "@pocketop-mcp <결과> <홈>" → (결과, 홈). 없으면 None, 홈이 이상하면 ("bad-home", None)"""
+    for line in reversed(text.splitlines()):
+        if line.startswith("@pocketop-mcp "):
+            parts = line.split(" ", 2)
+            if len(parts) < 3 or not HOME_PATH.fullmatch(parts[2]):
+                return "bad-home", None
+            return parts[1], parts[2]
+    return None
+
+
 def remote(name, action, timeout=30):
     """서버에서 할 일 하나 → (결과 낱말, 서버의 홈 또는 None)"""
     with open(os.path.join(LIB, "mcp-remote"), encoding="utf-8") as f:
@@ -97,10 +115,9 @@ def remote(name, action, timeout=30):
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout, check=False)
     except subprocess.TimeoutExpired:
         return "away", None
-    for line in reversed(p.stdout.decode("utf-8", "replace").splitlines()):
-        if line.startswith("@pocketop-mcp "):
-            parts = line.split(" ", 2)
-            return parts[1], parts[2] if len(parts) > 2 else None
+    got = answer(p.stdout.decode("utf-8", "replace"))
+    if got:
+        return got
     return _ssh_failed(p.returncode, p.stderr.decode("utf-8", "replace")), None
 
 
@@ -147,6 +164,26 @@ def hello(name):
     except BaseException:
         app.close()
         raise
+
+
+def _peer_pid(s):
+    return struct.unpack("3i", s.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
+
+
+def descends(pid, root):
+    """pid 가 root 이거나 그 후손인가: /proc 의 부모를 따라 올라간다"""
+    for _ in range(32):
+        if pid == root:
+            return True
+        if pid <= 1:
+            return False
+        try:
+            with open("/proc/%d/stat" % pid, "rb") as f:
+                stat = f.read()
+            pid = int(stat[stat.rindex(b")") + 2:].split()[1])   # 이름에 빈칸과 괄호가 들 수 있다
+        except (OSError, ValueError, IndexError):
+            return False
+    return False
 
 
 class Tunnel:
@@ -217,6 +254,18 @@ class Tunnel:
             threading.Thread(target=self._relay, args=(client,), daemon=True).start()
 
     def _relay(self, client):
+        # 중계 소켓은 0700 폴더에 있어도 우분투의 같은 uid 프로그램(다른 확장 포함)이 붙을 수 있다. 그것이 '서버의 에이전트' 로
+        # 앱에 붙으면 앱의 조상 검사(ADR-0048)를 건너뛴다: 이 통로의 ssh(와 그 후손)가 연 연결만 잇는다
+        with self.lock:
+            proc = self.proc
+        try:
+            peer = _peer_pid(client)
+        except OSError:
+            peer = 0
+        if proc is None or proc.poll() is not None or not descends(peer, proc.pid):
+            print("폰 MCP: %s 의 중계 소켓에 통로 밖의 프로그램(pid %d)이 붙어 거절함" % (self.name, peer), flush=True)
+            client.close()
+            return
         try:
             app = hello(self.name)
         except OSError as e:
@@ -260,7 +309,7 @@ class Tunnel:
     def _once(self):
         """서버를 준비하고 ssh 를 띄워 끝날 때까지 → 끊긴 까닭 낱말"""
         _mark(self.name, True)   # 먼저 적는다: 답을 못 받아도 끌 때 빼 보게
-        got, home = remote(self.name, "add")
+        got, home = remote(self.name, "add")   # 홈의 꼴은 answer 가 보았다
         if home is None or got == "unwritable":
             return got
         if self.stopped.is_set():

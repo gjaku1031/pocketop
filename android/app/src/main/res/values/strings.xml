@@ -1130,7 +1130,7 @@
     <string name="developer_off_desc">Turn off developer options, along with anything turned on inside them.</string>
     <string name="developer_off_done">Developer options are off</string>
     <string name="settings_server_agents">Agents on servers can use Pocketop</string>
-    <string name="settings_server_agents_sub">Agents such as Claude Code on servers you connect to with Server connections use every Pocketop tool on this phone, phone control included. If such a server is broken into, so is your phone</string>
+    <string name="settings_server_agents_sub">Agents such as Claude Code (in fact any program under your account) on servers you connect to with Server connections use every Pocketop tool on this phone, phone control included. If such a server is broken into, so is your phone</string>
     <string name="server_agents_on_title">Let agents on servers use Pocketop</string>
     <string name="server_agents_on_desc">Let agents (such as Claude Code) on servers connected through the Server connections extension use every Pocketop MCP tool. Part of developer options. Turns on only after the user reads the warning and allows it on the phone.</string>
     <string name="server_agents_on_done">Agents on servers can use Pocketop. Server connections links the servers you connect to</string>
@@ -1138,7 +1138,7 @@
     <string name="server_agents_off_desc">Cut MCP connections from servers at once and stop accepting them. Server connections removes what it added on the servers.</string>
     <string name="server_agents_off_done">Agents on servers are cut off</string>
     <string name="server_agents_developer">Turn on developer options first</string>
-    <string name="server_agents_warn">Agents on servers you connect to with Server connections (every listed server if “Watch servers” is on) will control Pocketop on this phone: notifications, settings, extension install requests, phone control. If such a server is broken into, control of your phone goes with it. Dangerous actions still need Allow on the phone. Keep only servers you trust in the list.</string>
+    <string name="server_agents_warn">Every program running under your account on servers you connect to with Server connections (every listed server if “Watch servers” is on) will be able to control Pocketop on this phone: notifications, settings, extension install requests, phone control. Not just Claude Code. If such a server is broken into, control of your phone goes with it. Dangerous actions still need Allow on the phone. Keep only servers you trust in the list.</string>
 
     <!-- 우분투 설치 (guest/): 상태, 하는 단계, 설치 로그, 실패 -->
     <string name="install_status">Ubuntu=%1$s revision=%2$d/%3$d desktop=%4$s</string>
@@ -1641,7 +1641,7 @@
     <string name="ext_mcp">Pocketop features (such as notifications and settings)</string>
     <string name="ext_mcp_terminal">Programs you open in this terminal can use Pocketop features</string>
     <string name="ext_mcp_official_only">It asks for these, but only official extensions get them. Programs you open in this terminal can’t use Pocketop features</string>
-    <string name="ext_mcp_servers">With “Agents on servers can use Pocketop” on in developer options, agents (such as Claude Code) on servers you connect to control Pocketop on this phone: notifications, settings, extension install requests, phone control. If such a server is broken into, so is your phone. Dangerous actions still need Allow on the phone</string>
+    <string name="ext_mcp_servers">With “Agents on servers can use Pocketop” on in developer options, programs under your account on servers you connect to (Claude Code and any other) control Pocketop on this phone: notifications, settings, extension install requests, phone control. If such a server is broken into, so is your phone. Dangerous actions still need Allow on the phone</string>
     <string name="ext_mcp_servers_official_only">It asks for these, but only official extensions get them. Agents on your servers can’t use Pocketop features</string>
     <string name="ext_search_opens">Opens a search box on the monitor. While it’s open, the keys you press go to it</string>
     <string name="ext_search_official_only">It asks for this, but only official extensions get it. This extension doesn’t turn on monitor search or clipboard history</string>

@@ -1130,7 +1130,7 @@
     <string name="developer_off_desc">개발자 옵션을 끈다. 그 안에서 켠 것도 꺼진다.</string>
     <string name="developer_off_done">개발자 옵션을 껐어요</string>
     <string name="settings_server_agents">서버의 에이전트가 Pocketop 쓰기</string>
-    <string name="settings_server_agents_sub">서버 연결 확장으로 붙은 서버의 Claude Code 같은 에이전트가 이 폰의 Pocketop 도구를 모두 써요. 폰 제어도 들어요. 그 서버가 털리면 폰도 넘어가요</string>
+    <string name="settings_server_agents_sub">서버 연결 확장으로 붙은 서버에서 내 계정으로 도는 Claude Code 같은 에이전트(그 계정의 모든 프로그램)가 이 폰의 Pocketop 도구를 모두 써요. 폰 제어도 들어요. 그 서버가 털리면 폰도 넘어가요</string>
     <string name="server_agents_on_title">서버의 에이전트가 Pocketop 쓰기 켜기</string>
     <string name="server_agents_on_desc">서버 연결 확장으로 붙은 서버의 에이전트(Claude Code 등)가 Pocketop MCP 의 모든 도구를 쓰게 한다. 개발자 옵션 안의 것이다. 사람이 폰에서 경고를 보고 허용해야 켜진다.</string>
     <string name="server_agents_on_done">서버의 에이전트가 Pocketop 을 쓸 수 있어요. 서버 연결 확장이 붙은 서버에 이어요</string>
@@ -1138,7 +1138,7 @@
     <string name="server_agents_off_desc">서버에서 온 MCP 연결을 바로 끊고 다시 받지 않는다. 서버 연결 확장이 서버에 넣은 항목을 뺀다.</string>
     <string name="server_agents_off_done">서버의 에이전트를 끊었어요</string>
     <string name="server_agents_developer">개발자 옵션을 먼저 켜세요</string>
-    <string name="server_agents_warn">켜면 서버 연결 확장으로 붙은 서버(\'서버 지켜보기\' 를 켰으면 목록의 모든 서버)의 에이전트가 이 폰의 Pocketop 을 다뤄요: 알림, 설정, 확장 설치 요청, 폰 제어. 그 서버가 털리면 폰 제어까지 넘어가요. 위험한 일은 여전히 폰에서 허용해야 해요. 믿는 서버만 목록에 두세요.</string>
+    <string name="server_agents_warn">켜면 서버 연결 확장으로 붙은 서버(\'서버 지켜보기\' 를 켰으면 목록의 모든 서버)에서 내 계정으로 도는 모든 프로그램이 이 폰의 Pocketop 을 다룰 수 있어요: 알림, 설정, 확장 설치 요청, 폰 제어. Claude Code 만이 아니에요. 그 서버가 털리면 폰 제어까지 넘어가요. 위험한 일은 여전히 폰에서 허용해야 해요. 믿는 서버만 목록에 두세요.</string>
 
     <!-- 우분투 설치 (guest/): 상태, 하는 단계, 설치 로그, 실패 -->
     <string name="install_status">우분투=%1$s 판=%2$d/%3$d 데스크탑=%4$s</string>
@@ -1641,7 +1641,7 @@
     <string name="ext_mcp">Pocketop 기능 (알림, 설정 등)</string>
     <string name="ext_mcp_terminal">이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요</string>
     <string name="ext_mcp_official_only">요청했지만 공식 확장만 쓸 수 있어요. 이 터미널에서 연 프로그램은 Pocketop 기능을 쓰지 못해요</string>
-    <string name="ext_mcp_servers">개발자 옵션에서 \'서버의 에이전트가 Pocketop 쓰기\' 를 켜면, 붙은 서버의 에이전트(Claude Code 등)가 이 폰의 Pocketop 을 다뤄요: 알림, 설정, 확장 설치 요청, 폰 제어. 그 서버가 털리면 폰도 넘어가요. 위험한 일은 폰에서 허용해야 해요</string>
+    <string name="ext_mcp_servers">개발자 옵션에서 \'서버의 에이전트가 Pocketop 쓰기\' 를 켜면, 붙은 서버에서 내 계정으로 도는 프로그램(Claude Code 등 모두)이 이 폰의 Pocketop 을 다뤄요: 알림, 설정, 확장 설치 요청, 폰 제어. 그 서버가 털리면 폰도 넘어가요. 위험한 일은 폰에서 허용해야 해요</string>
     <string name="ext_mcp_servers_official_only">요청했지만 공식 확장만 쓸 수 있어요. 서버의 에이전트는 Pocketop 기능을 쓰지 못해요</string>
     <string name="ext_search_opens">모니터에 검색창을 띄워요. 떠 있는 동안 누른 키는 검색창이 받아요</string>
     <string name="ext_search_official_only">요청했지만 공식 확장만 쓸 수 있어요. 이 확장으로는 모니터 검색창과 클립보드 기록이 켜지지 않아요</string>

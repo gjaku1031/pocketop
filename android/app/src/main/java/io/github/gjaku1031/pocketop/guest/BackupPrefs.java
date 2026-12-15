@@ -30,8 +30,11 @@ public final class BackupPrefs {
      * 남은 값(만료일)도 그 폰의 것이라 새로 정한다. {@link LastBackup}·종료 때 하기로 한 일·설치 가이드를 어디까지 했는지도 이 폰의 것이다.
      */
     static final String[] EXCLUDED = {"deck-update", LastBackup.PREFS, "deck-later", io.github.gjaku1031.pocketop.setup.Guide.PREFS};
-    /** 사람이 이 폰의 화면에서만 바꾸는 값. 담지도, 백업에서 넣지도 않는다: 크래시 보고의 동의 (ADR-0056) */
-    private static final Map<String, Set<String>> BY_HAND = Map.of("deck", Set.of(DeckSettings.CRASH_REPORTS));
+    /**
+     * 사람이 이 폰의 화면에서만 바꾸는 값. 담지도, 백업에서 넣지도 않는다: 크래시 보고의 동의 (ADR-0056),
+     * 서버의 에이전트가 Pocketop 쓰기 (켜기는 경고와 본인 확인, #210)
+     */
+    private static final Map<String, Set<String>> BY_HAND = Map.of("deck", Set.of(DeckSettings.CRASH_REPORTS, DeckSettings.SERVER_AGENTS));
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9._-]{1,100}");
 
     private BackupPrefs() { }
