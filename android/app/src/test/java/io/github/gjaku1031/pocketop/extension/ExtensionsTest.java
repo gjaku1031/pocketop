@@ -530,12 +530,14 @@ class ExtensionsTest {
         port.engine.put("plan-uninstall", "echo '{\"ok\": true, \"result\": {\"dependents\": [\"top\"], \"orphans\": [\"low\"], \"changed\": [], \"data\": []}}'");
         assertEquals("확장을 제거하지 못했어요: 이 확장이 있어야 하는 확장이 있어요: top", remove(false).title());
         assertEquals(List.of("plan-uninstall"), port.events);
+        assertEquals(List.of(), port.removed, "지우지 않았으면 그림도 그대로");
         port.engine.put("uninstall", "echo '{\"ok\": true, \"result\": {\"id\": \"aa\", \"with\": [{\"id\": \"top\", \"kept\": [{\"path\": \"~/.x\"}]}, {\"id\": \"low\"}]}}'");
         Extensions.Result r = remove(true);
         assertEquals("확장 \u2068aa\u2069 을(를) 제거했어요", r.title());
         assertEquals(List.of("함께 제거한 확장: top, low", "남긴 파일: ~/.x"), r.lines());
         assertEquals(List.of("plan-uninstall", "plan-uninstall", "hold aa top low", "uninstall", "up"), port.events);
         assertEquals(List.of("uninstall", "aa", "--changed", "restore", "--purge", "--with-dependents"), port.calls.get(2));
+        assertEquals(List.of(List.of("aa", "top", "low")), port.removed, "함께 지운 확장의 타일 아이콘 이미지도 지운다");
         nothingLeft();
     }
 

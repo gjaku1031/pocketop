@@ -1954,6 +1954,11 @@
     <string name="favourite_edit_icon">아이콘 바꾸기</string>
     <string name="favourite_icon_first">처음 아이콘</string>
     <string name="favourite_remove">지우기</string>
+    <string name="tile_icon_image">아이콘 이미지</string>
+    <string name="tile_icon_default">기본 아이콘으로</string>
+    <string name="tile_icon_failed">아이콘 이미지를 바꾸지 못했어요</string>
+    <string name="tile_icon_too_big">움직이는 그림은 %1$d MB 까지예요. 더 작은 것을 골라 주세요</string>
+    <string name="tile_icon_full">아이콘 이미지를 둔 타일이 너무 많아요. 하나를 기본 아이콘으로 되돌린 뒤 골라 주세요</string>
     <string name="favourite_opening">여는 중</string>
     <string name="favourite_running">실행 중</string>
     <string name="favourite_running_now">아직 실행 중이에요</string>

@@ -200,4 +200,5 @@ public final class AndroidExtensionPort implements Extensions.Port {
         return fresh ? list.refresh() : list.view();
     }
     @Override public void erase(AppFeatures.Feature f) { new Handler(Looper.getMainLooper()).post(() -> ((DeckApp) app).features().usersErased(f)); }
+    @Override public void removed(List<String> ids) { io.github.gjaku1031.pocketop.TileIconFiles.dropExtensions(app, ids); }
 }

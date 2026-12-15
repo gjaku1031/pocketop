@@ -31,6 +31,8 @@ public final class HomeSlots {
     public static final int ROWS = 3;
     /** 읽을 수 있는 칸 수의 한도 (손으로 고친 글 막기) */
     private static final int MAX = 400;
+    /** 타일 id 의 꼴 (빈 글은 빈칸) */
+    static final String ID = "[a-z0-9._:/-]{0,128}";
 
     /** 처음 배치 (결정 58). 저장된 글에 남는 이름이라 id 를 바꾸면 자리가 끊긴다 */
     private static final List<String> FIRST = List.of(
@@ -98,7 +100,7 @@ public final class HomeSlots {
         String[] ids = saved.split(",", -1);
         if (ids.length > MAX) return false;
         Set<String> seen = new HashSet<>();
-        for (String id : ids) if (!id.matches("[a-z0-9._:/-]{0,128}") || !id.isEmpty() && !seen.add(id)) return false;
+        for (String id : ids) if (!id.matches(ID) || !id.isEmpty() && !seen.add(id)) return false;
         return true;
     }
 

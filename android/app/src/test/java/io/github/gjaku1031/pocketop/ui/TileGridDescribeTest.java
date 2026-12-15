@@ -22,4 +22,13 @@ class TileGridDescribeTest {
         assertEquals("ubuntu|U+F31B|우분투 데스크탑|KDE Plasma|켜짐 ; wireless|U+F0002|무선 디버깅|꺼짐|흐림 ; home|-|홈|-|- ; (빈칸) ; notices|U+F0F3|알림|-|강조·배지 3", TileGrid.describe(List.of(a, b, c, TileGrid.Tile.blank(), d)));
         assertEquals("(타일 없음)", TileGrid.describe(List.of()));
     }
+
+    @Test void 아이콘_이미지를_고른_타일은_이미지라고_적는다() {
+        TileGrid.Tile a = new TileGrid.Tile("fav:1", "\uf005", "내 타일");
+        a.image = "fav=1.gif";
+        TileGrid.Tile b = new TileGrid.Tile("settings", "\uf013", "설정");
+        b.image = "settings.png";
+        b.on = true;
+        assertEquals("fav:1|U+F005|내 타일|-|이미지 ; settings|U+F013|설정|-|켜짐·이미지", TileGrid.describe(List.of(a, b)));
+    }
 }

@@ -104,6 +104,8 @@ class PhoneDeck implements TileGrid.Listener {
     final ExtensionPresses presses;
     /** 쓰는 사람이 만든 타일 (#157) */
     private final FavouriteDesk favourites;
+    /** 홈 타일의 아이콘 이미지 (사용자 12-15) */
+    private final TileIconImages tileImages;
     private final KeyPairDesk keyPairs;
     private final Handler h = new Handler(Looper.getMainLooper());
     /** 마지막으로 그린 머리줄 토막: 같으면 다시 쓰지 않는다 */
@@ -116,7 +118,7 @@ class PhoneDeck implements TileGrid.Listener {
     /** 폰 덱 다시 그리기 하나 (#458): 묶음을 받아 머리줄과 모든 페이지를 그린다 */
     private final PhoneDeckPages drawn = new PhoneDeckPages(new PhoneDeckPages.Screen() {
         @Override public void headline(PhoneHeadline.State s) { refreshHeadline(s); }
-        @Override public void home(List<TileGrid.Tile> tiles) { home.set(tiles); }
+        @Override public void home(List<TileGrid.Tile> tiles) { home.set(PhoneDeckTiles.imaged(tiles, act.settings.tileIcons())); }
         @Override public void desktop(List<TileGrid.Tile> tiles) { desktop.set(tiles); }
         @Override public void mic(List<TileGrid.Tile> tiles) { mic.set(tiles); }
         @Override public void camera(List<TileGrid.Tile> tiles) { camera.set(tiles); }
@@ -202,6 +204,7 @@ class PhoneDeck implements TileGrid.Listener {
             }
             @Override public void onStay(TileGrid.Tile t) {
                 if (t.source instanceof Favourite f) favourites.edit(f);
+                else tileMenu(t);
                 act.recapture();
             }
         });
@@ -209,6 +212,11 @@ class PhoneDeck implements TileGrid.Listener {
         keyPairs = new KeyPairDesk(this);
         home.setAdder(cell -> { favourites.add(cell); act.recapture(); });
         home.setPictures(new ExtensionPictures(h, home::invalidate));
+        tileImages = new TileIconImages(TileIconFiles.dir(act), h, home::invalidate);
+        home.setImages(tileImages);
+        // 지운 즐겨찾기의 그림과 옛 백업을 복원해 짝이 없어진 그림 (복원하면 앱이 다시 뜬다)
+        android.content.Context app = act.getApplicationContext();
+        TileIconFiles.tidy(app, id -> Favourite.mine(id) && new DeckSettings(app).favourites().find(id) == null);
         desktop = grid(iconFace);
         desktop.setMover((t, to) -> move(HomeSlots.Area.DESKTOP, desktop, t, to));
         mic = grid(iconFace);
@@ -1093,6 +1101,37 @@ class PhoneDeck implements TileGrid.Listener {
 
     /** 홈에 그린 타일 */
     List<TileGrid.Tile> homeTiles() { return home.tiles; }
+
+    // ================= 아이콘 이미지 (사용자 12-15) =================
+    /** 즐겨찾기가 아닌 홈 타일을 꾹 눌러 제자리에 놓았다: 고칠 수 있는 것은 아이콘 이미지뿐이다 */
+    private void tileMenu(TileGrid.Tile t) {
+        java.util.Map<String, Runnable> what = new java.util.LinkedHashMap<>();
+        iconChoices(t.id, what);
+        ask(t.label, null, what);
+    }
+
+    /** 고르기 창에 아이콘 이미지의 줄을 더한다: 사진 고르기와, 이미 골랐으면 기본 아이콘으로 */
+    void iconChoices(String id, java.util.Map<String, Runnable> what) {
+        what.put(Texts.get(R.string.tile_icon_image), () -> act.pickTileIcon(id));
+        if (act.settings.tileIcons().file(id) != null) what.put(Texts.get(R.string.tile_icon_default), () -> dropTileIcon(id));
+    }
+
+    /** 그 타일을 기본 아이콘으로. 그림이 없으면 아무 일 없다 */
+    void dropTileIcon(String id) { TileIconFiles.drop(act, id, name -> { if (name != null) tileIconChanged(name); }); }
+
+    /** 갤러리에서 그 타일의 아이콘 이미지를 골랐다. 그새 홈에서 사라진 타일이면 버린다 */
+    void pickedTileIcon(String id, android.net.Uri photo) {
+        if (home.tiles.stream().noneMatch(t -> t.id.equals(id))) return;
+        TileIconFiles.save(act, id, photo, home.tileSize(), this::tileIconChanged, why -> {
+            if (!act.isDestroyed()) act.toast(PhoneHeadline.Toast.WARN, why);
+        });
+    }
+
+    /** 파일이 바뀌었다: 읽어 둔 것을 버리고, 짝이 바뀐 것으로 홈을 다시 그린다 */
+    private void tileIconChanged(String name) {
+        tileImages.forget(name);
+        io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(DeckSettings.TILE_ICONS);
+    }
 
     private void showPick(SettingsPage.Row r) {
         // 지금 값이 아니라 할 일을 고르는 줄

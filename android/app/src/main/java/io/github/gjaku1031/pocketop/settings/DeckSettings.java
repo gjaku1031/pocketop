@@ -173,6 +173,11 @@ public final class DeckSettings {
      */
     public static final String FAVOURITES = "favourites";
     /**
+     * 폰 홈 타일의 아이콘 이미지 ({@link TileIcons}, 사용자 12-15). ITEMS 에 없고 설정 파일로도 오가지 않는다({@link SettingsFile#DEVICE_ONLY}):
+     * 그림 파일은 이 폰에만 있다. 전체 백업에는 그림 파일({@link TileIcons#DIR})과 함께 든다
+     */
+    public static final String TILE_ICONS = "tileIcons";
+    /**
      * 모니터의 검색창 (#160, ADR-0061): 쓰기 "on"/"off", 여닫는 키({@code search.SearchKey#read} 의 글), 찾을 것({@link Find} 의 낱말을 빈칸으로 이어서).
      * ITEMS 에 없다: 런처 확장이 깔려 있을 때만 있는 기능이라 그 확장의 설정이 연 화면에서만 바꾼다
      */
@@ -384,7 +389,7 @@ public final class DeckSettings {
             }
             switch (key) {
                 case TERM_THEME: case TERM_THEMES: case HOME_TILES: case DESKTOP_PAGE_TILES: case HOME_TILES_WIDE: case DESKTOP_PAGE_TILES_WIDE:
-                case EXTENSIONS_BLOCKED: case EXTENSIONS_MUTED: case EXTENSION_TARGETS_MUTED: case WIDGETS: case SIDE_COLUMN: case GAME_STREAMING: case FAVOURITES:
+                case EXTENSIONS_BLOCKED: case EXTENSIONS_MUTED: case EXTENSION_TARGETS_MUTED: case WIDGETS: case SIDE_COLUMN: case GAME_STREAMING: case FAVOURITES: case TILE_ICONS:
                 case SEARCH_BOX: case SEARCH_KEY: case SEARCH_FIND:
                 case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
                     return String.class;
@@ -405,6 +410,7 @@ public final class DeckSettings {
             if (key.equals(EXTENSION_TARGETS_MUTED)) return MutedTargets.validStored((String) v);
             for (HomeSlots.Area a : HomeSlots.Area.values()) if (key.equals(a.key)) return HomeSlots.valid((String) v);
             if (key.equals(FAVOURITES)) return io.github.gjaku1031.pocketop.favourite.Favourites.valid((String) v);
+            if (key.equals(TILE_ICONS)) return TileIcons.valid((String) v);
             if (key.equals(WIDGETS)) return WidgetLayout.valid((String) v);
             if (key.equals(SEARCH_KEY)) return v.equals(io.github.gjaku1031.pocketop.search.SearchKey.read((String) v));
             if (key.equals(SEARCH_FIND)) return ((String) v).matches("[a-z ]{0,100}");
@@ -557,6 +563,10 @@ public final class DeckSettings {
     /** 즐겨찾기 타일의 목록 ({@link #FAVOURITES}) */
     public io.github.gjaku1031.pocketop.favourite.Favourites favourites() { return io.github.gjaku1031.pocketop.favourite.Favourites.of(p.getString(FAVOURITES, "")); }
     public void setFavourites(io.github.gjaku1031.pocketop.favourite.Favourites f) { p.edit().putString(FAVOURITES, f.save()).apply(); }
+
+    /** 홈 타일의 아이콘 이미지 ({@link #TILE_ICONS}) */
+    public TileIcons tileIcons() { return TileIcons.of(p.getString(TILE_ICONS, "")); }
+    public void setTileIcons(TileIcons t) { p.edit().putString(TILE_ICONS, t.save()).apply(); }
 
     /** 폰 덱의 오른쪽 칸을 보인다 ({@link #SIDE_COLUMN}) */
     public boolean sideColumn() { return !"off".equals(p.getString(SIDE_COLUMN, "on")); }

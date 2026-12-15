@@ -232,6 +232,9 @@ public final class FakeExtensionPort implements Extensions.Port {
     @Override public void writeOwnedFiles() { }
     @Override public boolean carried(AppFeatures.Feature f) { return carried; }
     @Override public void erase(AppFeatures.Feature f) { events.add("erase " + f.id); }
+    /** {@link #removed} 로 알린 지운 확장들 */
+    public final List<List<String>> removed = new ArrayList<>();
+    @Override public void removed(List<String> ids) { removed.add(List.copyOf(ids)); }
     @Override public Themes.Phone deck() { return deck; }
     @Override public List<String> open(Collection<String> ids) { return ids.stream().filter(open::contains).toList(); }
     @Override public boolean broken(String id) { return broken.contains(id); }
