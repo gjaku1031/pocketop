@@ -5,7 +5,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); to=$(realpath -m "$1"); work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 library() { printf 'LIBRARY %s.dll\nEXPORTS\n' "$1" > "$work/$1.def"; printf '%s\n' "${@:2}" >> "$work/$1.def"; llvm-dlltool -m arm64 -d "$work/$1.def" -l "$work/$1.lib"; }
 library kernel32 CloseHandle CreateThread ExitProcess GetProcessHeap GetStdHandle HeapAlloc HeapFree OpenProcess ReadFile WriteFile
-library user32 AllowSetForegroundWindow CreateWindowExW DefWindowProcW DispatchMessageW GetWindowThreadProcessId MsgWaitForMultipleObjects PeekMessageW \
-  RegisterClassExW RegisterWindowMessageW SendNotifyMessageW
+library user32 AllowSetForegroundWindow CreateWindowExW DefWindowProcW DispatchMessageW GetWindowThreadProcessId InternalGetWindowText MsgWaitForMultipleObjects \
+  PeekMessageW RegisterClassExW RegisterWindowMessageW SendNotifyMessageW SetWinEventHook
 clang --target=aarch64-pc-windows-msvc -std=c11 -fshort-wchar -ffreestanding -fno-stack-protector -fno-builtin -Os -Wall -Wextra -Werror -c "$here/tray.c" -o "$work/tray.obj"
 lld-link /nologo /entry:start /subsystem:windows /nodefaultlib /Brepro /out:"$to" "$work/tray.obj" "$work/kernel32.lib" "$work/user32.lib"
