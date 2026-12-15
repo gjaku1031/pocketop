@@ -155,7 +155,7 @@ final class Bundle {
         for (int i = 0; i < tiles.size(); i++) icon(out, "/tiles/" + i + "/icon", tiles.get(i).get("icon"), images);
         for (int t = 0; t < themes.size(); t++) {
             for (String k : List.of("apply", "revert")) script(out, "/themes/" + t + "/desktop/" + k, map(themes.get(t).get("desktop")).get(k));
-            image(out, "/themes/" + t + "/pocketop/wallpaper", map(themes.get(t).get("pocketop")).get("wallpaper"), assets, MAX_IMAGE, images);
+            image(out, "/themes/" + t + "/phone/wallpaper", map(themes.get(t).get("phone")).get("wallpaper"), assets, MAX_IMAGE, images);
             String desktop = (String) map(themes.get(t).get("desktop")).get("wallpaper");
             if (desktop != null && !desktop.startsWith("#")) image(out, "/themes/" + t + "/desktop/wallpaper", desktop, assets, MAX_IMAGE, images);
         }

@@ -22,7 +22,7 @@ import javax.crypto.spec.SecretKeySpec;
 /**
  * Pocketop 백업 파일의 비밀번호 암호화 (#231). 백업에는 ssh 키·문라이트 클라이언트 키가 들어 있어 늘 암호화한다.
  * <pre>
- * 머리 (33바이트, 모든 조각의 AAD): "POCKETOPBK01" | kdf 1(PBKDF2-HMAC-SHA256) | 반복 수 int | salt 16 | 조각 크기 int
+ * 머리 (33바이트, 모든 조각의 AAD): "POCKETOP" (앱 0.5.4 전에 만든 것은 "DECKBK01", #201) | kdf 1(PBKDF2-HMAC-SHA256) | 반복 수 int | salt 16 | 조각 크기 int
  * 조각: AES-256-GCM(평문 조각) + 태그 16. nonce = 조각 번호 long | 0 0 0 | 마지막이면 1
  * </pre>
  * 왜 조각으로: 우분투가 몇 GB 라 GCM 한 번이면 푸는 쪽이 태그를 볼 때까지 전부 메모리에 쥔다 (Conscrypt).
@@ -31,7 +31,9 @@ import javax.crypto.spec.SecretKeySpec;
  * 열쇠는 파일마다 다른 salt 로 만들어 같은 nonce 가 두 열쇠에 쓰이지 않는다.
  */
 public final class BackupCipher {
-    static final byte[] MAGIC = "POCKETOPBK01".getBytes(StandardCharsets.US_ASCII);
+    static final byte[] MAGIC = "POCKETOP".getBytes(StandardCharsets.US_ASCII);
+    /** 이름을 바꾸기 전(앱 0.5.4 전)에 만든 백업의 머리. 읽기만 한다 (#201) */
+    static final byte[] OLD_MAGIC = "DECKBK01".getBytes(StandardCharsets.US_ASCII);
     static final int HEADER = 8 + 1 + 4 + 16 + 4;
     static final int TAG = 16;
     private static final byte KDF_PBKDF2_SHA256 = 1;
@@ -48,7 +50,7 @@ public final class BackupCipher {
 
     /** 파일 첫 바이트들이 암호화된 Pocketop 백업인지 (예전 우분투 백업은 tar.gz: 1f 8b) */
     public static boolean isEncrypted(byte[] head) {
-        return head.length >= MAGIC.length && Arrays.equals(Arrays.copyOf(head, MAGIC.length), MAGIC);
+        return head.length >= MAGIC.length && (Arrays.equals(Arrays.copyOf(head, MAGIC.length), MAGIC) || Arrays.equals(Arrays.copyOf(head, MAGIC.length), OLD_MAGIC));
     }
 
     public static OutputStream encrypt(OutputStream out, char[] password) throws IOException {
@@ -57,9 +59,14 @@ public final class BackupCipher {
 
     /** 시험은 반복 수·조각을 작게 준다. 닫으면 마지막 조각을 쓰고 out 도 닫는다 */
     static OutputStream encrypt(OutputStream out, char[] password, int iterations, int chunk) throws IOException {
+        return encrypt(out, password, iterations, chunk, MAGIC);
+    }
+
+    /** 시험이 이름을 바꾸기 전의 머리로도 만든다 */
+    static OutputStream encrypt(OutputStream out, char[] password, int iterations, int chunk, byte[] magic) throws IOException {
         byte[] salt = new byte[16];
         new SecureRandom().nextBytes(salt);
-        byte[] header = ByteBuffer.allocate(HEADER).put(MAGIC).put(KDF_PBKDF2_SHA256).putInt(iterations).put(salt).putInt(chunk).array();
+        byte[] header = ByteBuffer.allocate(HEADER).put(magic).put(KDF_PBKDF2_SHA256).putInt(iterations).put(salt).putInt(chunk).array();
         SecretKeySpec key = derive(password, salt, iterations);
         out.write(header);
         return new Sealer(out, key, header, chunk);
@@ -72,7 +79,7 @@ public final class BackupCipher {
         ByteBuffer h = ByteBuffer.wrap(header);
         byte[] magic = new byte[MAGIC.length];
         h.get(magic);
-        if (!Arrays.equals(magic, MAGIC)) throw new ShownFailure(Texts.get(WRONG_PASSWORD));
+        if (!Arrays.equals(magic, MAGIC) && !Arrays.equals(magic, OLD_MAGIC)) throw new ShownFailure(Texts.get(WRONG_PASSWORD));
         byte kdf = h.get();
         int iterations = h.getInt();
         byte[] salt = new byte[16];

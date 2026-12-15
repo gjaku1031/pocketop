@@ -80,12 +80,12 @@ class JobsAndFilesTest {
     }
 
     @Test void 다시_뜬_Pocketop_에_알릴_끝은_한_번만_돌려준다() {
-        jobs().schedule("백업 가져오기", job -> { job.done("b.deckbak 에서 가져왔어요. Pocketop 을 다시 띄웠어요", "백업을 가져왔어요"); return null; });
+        jobs().schedule("백업 가져오기", job -> { job.done("b.pocketopbak 에서 가져왔어요. Pocketop 을 다시 띄웠어요", "백업을 가져왔어요"); return null; });
         later.get(0).run();
         assertEquals("백업을 가져왔어요", jobs().load(100));
-        assertEquals("백업 가져오기 — 끝: b.deckbak 에서 가져왔어요. Pocketop 을 다시 띄웠어요", McpStatus.lastJob());
+        assertEquals("백업 가져오기 — 끝: b.pocketopbak 에서 가져왔어요. Pocketop 을 다시 띄웠어요", McpStatus.lastJob());
         assertNull(jobs().load(100), "그다음에 뜬 Pocketop 은 또 알리지 않는다");
-        assertEquals("백업 가져오기 — 끝: b.deckbak 에서 가져왔어요. Pocketop 을 다시 띄웠어요", McpStatus.lastJob());
+        assertEquals("백업 가져오기 — 끝: b.pocketopbak 에서 가져왔어요. Pocketop 을 다시 띄웠어요", McpStatus.lastJob());
     }
 
     @Test void 알릴_끝이_없는_일은_다시_떠도_알리지_않는다() {
@@ -133,7 +133,7 @@ class JobsAndFilesTest {
         assertEquals("/data/files/linuxfs/home/ubuntu/a.json", GuestPath.host(root, "/home/ubuntu", shared, "~/a.json").getPath());
         assertEquals("/data/files/linuxfs/home/ubuntu/d/a.json", GuestPath.host(root, "/home/ubuntu", shared, "d/a.json").getPath());
         assertEquals("/data/files/linuxfs/tmp/x", GuestPath.host(root, "/home/ubuntu", shared, "/tmp/x").getPath());
-        assertEquals("/storage/emulated/0/Download/Pocketop/b.deckbak", GuestPath.host(root, "/home/ubuntu", shared, "/sdcard/Download/Pocketop/b.deckbak").getPath());
+        assertEquals("/storage/emulated/0/Download/Pocketop/b.pocketopbak", GuestPath.host(root, "/home/ubuntu", shared, "/sdcard/Download/Pocketop/b.pocketopbak").getPath());
         assertEquals("/data/files/linuxfs/etc/passwd", GuestPath.host(root, "/home/ubuntu", shared, "/tmp/../../../etc/passwd").getPath(), ".. 로 rootfs 밖으로 나가지 못한다");
         assertThrows(Call.BadArgs.class, () -> GuestPath.host(root, "/home/ubuntu", shared, " "));
         assertEquals("/home/ubuntu/a/b", GuestPath.guest("/home/ubuntu", "~/a/./c/../b/"));
@@ -225,7 +225,7 @@ class JobsAndFilesTest {
         Reply r = run(backup(), "backup export");
         assertFalse(r.error, r.text);
         assertTrue(backupPort.did.contains("export correct horse"), backupPort.did.toString());
-        assertTrue(r.text.contains("다운로드/Pocketop/b.deckbak"), r.text);
+        assertTrue(r.text.contains("다운로드/Pocketop/b.pocketopbak"), r.text);
         assertFalse(r.text.contains("correct horse"), "비밀번호는 답에 싣지 않는다");
         assertEquals(2, phone.asked.stream().filter(a -> a.startsWith("secret")).count(), "두 번 받아 견준다");
         free();
@@ -258,12 +258,12 @@ class JobsAndFilesTest {
     @Test void 백업_가져오기는_허용과_비밀번호_뒤에_예약하고_일이_끝날_때까지_쥔다() throws IOException {
         phone.allow = true;
         phone.secret = "pw-12345".toCharArray();
-        Reply r = run(backup(), "backup import /sdcard/Download/Pocketop/b.deckbak");
+        Reply r = run(backup(), "backup import /sdcard/Download/Pocketop/b.pocketopbak");
         assertTrue(r.text.contains("예약했어요"), r.text);
         assertThrows(io.github.gjaku1031.pocketop.failure.ShownFailure.class, () -> backups.tryStart(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.EXPORT),
                 "예약한 일이 돌기 전에도 백업 중이다");
         later.get(0).run();
-        assertTrue(backupPort.did.contains("restore /sdcard/Download/Pocketop/b.deckbak pw-12345"), backupPort.did.toString());
+        assertTrue(backupPort.did.contains("restore /sdcard/Download/Pocketop/b.pocketopbak pw-12345"), backupPort.did.toString());
         assertEquals(List.of("restart"), did);
         free();
     }
@@ -271,7 +271,7 @@ class JobsAndFilesTest {
     @Test void 가져온_뒤_데스크탑은_앱을_다시_띄우지_않았을_때만_푼다() {
         phone.allow = true;
         phone.secret = "pw-12345".toCharArray();
-        run(backup(), "backup import /sdcard/b.deckbak");
+        run(backup(), "backup import /sdcard/b.pocketopbak");
         later.get(0).run();
         // 다시 띄우면 restart 에서 프로세스가 끝난다. 그 앞에 풀면 죽을 프로세스가 데스크탑을 띄운다 (F-62)
         int restart = backupPort.did.indexOf("restart"), release = backupPort.did.indexOf("release 백업 가져오는 중");
@@ -286,7 +286,7 @@ class JobsAndFilesTest {
         free();
         Jobs busy = jobs();
         busy.schedule("우분투 교체", job -> "끝");   // 앞서 예약한 일이 아직 돈다
-        assertTrue(run(backup(busy), "backup import /sdcard/b.deckbak").error);
+        assertTrue(run(backup(busy), "backup import /sdcard/b.pocketopbak").error);
         free();
     }
 

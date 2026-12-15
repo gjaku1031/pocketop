@@ -16,7 +16,7 @@ final class Fakes {
     static final UbuntuFacts FACTS = new UbuntuFacts() {
         @Override public String lastBackup() { return "3일 전"; }
         @Override public boolean monitorOpen() { return true; }
-        @Override public String fileName(String picked) { return "고른.deckbak"; }
+        @Override public String fileName(String picked) { return "고른.pocketopbak"; }
     };
 
     /** 폰 알림: 미리 정한 답을 준다. 무엇을 물었는지 적는다 */

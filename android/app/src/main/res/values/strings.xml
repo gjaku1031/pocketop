@@ -147,7 +147,7 @@
     <!-- 패인 알림 명령 alerts_list·alerts_mute·alerts_unmute 의 설명과 답 (mcp/AlertCommands, connect/AlertMute·MachineLink).
          '. ' 로 시작하는 글은 앞 글 뒤에 이어 붙는다 -->
     <string name="alerts_list_title">Show notification targets</string>
-    <string name="alerts_list_desc">For each herdr machine, show its agent panes, whether each pane’s phone alerts (vibration and notification) are off, and the names in the machine’s mute list (~/.config/pocketop/alert-mute).</string>
+    <string name="alerts_list_desc">For each herdr machine, show its agent panes, whether each pane’s phone alerts (vibration and notification) are off, and the names in the machine’s mute list (~/.config/deck/alert-mute).</string>
     <string name="alerts_mute_title">Turn off notifications for a target</string>
     <string name="alerts_mute_desc">Turn off phone alerts (vibration and notification) for a herdr pane, starting with the next alert. Use a pane name shown by alerts_list, or a pattern with * such as worker-*. Undo with alerts_unmute.</string>
     <string name="alerts_unmute_title">Turn on notifications for a target</string>
@@ -193,7 +193,7 @@
     <string name="alerts_still_off">. But alerts for %1$s are still off because of other entries: %2$s (to turn them on, alerts_unmute those)</string>
     <string name="alerts_this_name">this name</string>
     <string name="alerts_full">The mute list on %1$s is full (200 lines). Nothing was changed</string>
-    <string name="alerts_not_written">Couldn’t edit ~/.config/pocketop/alert-mute on %1$s (check file and folder permissions). Nothing was changed</string>
+    <string name="alerts_not_written">Couldn’t edit ~/.config/deck/alert-mute on %1$s (check file and folder permissions). Nothing was changed</string>
     <string name="alerts_name_empty">The pane name is empty. Nothing was changed</string>
     <string name="alerts_name_long">The pane name is too long (limit: %1$d). Nothing was changed</string>
     <string name="alerts_name_control">Pane names can’t contain control characters such as line breaks. Nothing was changed</string>
@@ -336,7 +336,7 @@
     <string name="token_missing">No token received (not entered on the phone, or the %1$d-minute limit passed)</string>
     <string name="backup_waiting">Waiting for the backup password on the phone</string>
     <string name="backup_export_desc">Export settings, app files (game streaming pairing keys and so on) and all of Ubuntu as one password-encrypted file in Download/Pocketop on the phone (/sdcard/Download/Pocketop/ in the guest). Takes a few minutes and closes the Ubuntu desktop. Never pass the password as an argument: the user enters it twice in a window in Pocketop on the phone.</string>
-    <string name="backup_import_desc">Import settings, app files and Ubuntu from a Pocketop backup file (.deckbak): the current Ubuntu and settings are replaced and Pocketop restarts. Nothing is replaced until the whole file has been unpacked and checked, so a failure leaves everything as it was. The user enters the password in a window in Pocketop on the phone.</string>
+    <string name="backup_import_desc">Import settings, app files and Ubuntu from a Pocketop backup file (.pocketopbak): the current Ubuntu and settings are replaced and Pocketop restarts. Nothing is replaced until the whole file has been unpacked and checked, so a failure leaves everything as it was. The user enters the password in a window in Pocketop on the phone.</string>
     <string name="update_install_desc">Install the downloaded Pocketop version. The Android install prompt opens on the phone (if it does not, open Pocketop on the phone and tap Install) and the user must tap Update. Installing restarts Pocketop and ends terminal and desktop sessions: tell the user first.</string>
 
     <!-- 예외 종류로 고른 실패의 까닭 (failure/FailureText). "무엇이 안 됐는지: " 뒤에 붙는다 -->
@@ -1230,7 +1230,7 @@
     <string name="backup_finishing">(finishing)</string>
     <string name="backup_no_stage">Couldn’t create the import folder</string>
     <string name="backup_checking_password">Checking the password…</string>
-    <string name="backup_not_pocketopbak">This isn’t a Pocketop backup file (choose a .deckbak file in Download/Pocketop)</string>
+    <string name="backup_not_pocketopbak">This isn’t a Pocketop backup file (choose a .pocketopbak file in Download/Pocketop)</string>
     <string name="backup_not_backup">This isn’t a Pocketop backup file</string>
     <string name="backup_not_ours">This file isn’t a Pocketop backup, or it’s damaged</string>
     <string name="backup_links">Filled in %1$,d hard links as copies%2$s</string>
@@ -1839,6 +1839,7 @@
     <string name="market_conflict">Can not be used together with %1$s</string>
     <string name="market_update_waits">The new version can not be installed yet: %1$s</string>
     <string name="market_broken">A program of this extension kept stopping, so it was turned off</string>
+    <string name="market_needs_update">Update required (made for an earlier Pocketop)</string>
     <string name="market_lost">Not installed again after Ubuntu changed</string>
     <string name="market_awaits_desktop">Missing since Ubuntu changed. Once the desktop is installed, Pocketop asks to install it again</string>
     <string name="market_awaits_answer">Missing since Ubuntu changed. It comes back when you allow installing it again</string>

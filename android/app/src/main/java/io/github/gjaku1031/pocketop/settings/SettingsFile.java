@@ -27,6 +27,8 @@ import java.util.TreeMap;
  */
 public final class SettingsFile {
     public static final String FORMAT = "pocketop-settings";
+    /** 이름을 바꾸기 전(앱 0.5.4 전)에 내보낸 설정 파일의 꼴과 저장소 이름 (#201). 읽기만 한다 */
+    static final String OLD_FORMAT = "deck-settings";
     public static final int VERSION = 1;
     /** 옮기는 저장소 이름 (SharedPreferences) */
     public static final List<String> STORES = Collections.unmodifiableList(Arrays.asList("pocketop", "moonlight"));
@@ -84,14 +86,16 @@ public final class SettingsFile {
     public static Map<String, Map<String, Object>> decode(String text) throws ShownFailure {
         JSONObject root;
         try { root = new JSONObject(text); } catch (JSONException e) { throw new ShownFailure(Texts.get(R.string.settings_file_wrong), e); }
-        if (!FORMAT.equals(root.optString("format"))) throw new ShownFailure(Texts.get(R.string.settings_file_wrong));
+        boolean old = OLD_FORMAT.equals(root.optString("format"));
+        if (!old && !FORMAT.equals(root.optString("format"))) throw new ShownFailure(Texts.get(R.string.settings_file_wrong));
         if (root.optInt("version") > VERSION)
             throw new ShownFailure(Texts.get(R.string.settings_file_newer, root.optInt("version")));
         Map<String, Map<String, Object>> out = new LinkedHashMap<>();
         JSONObject all = root.optJSONObject("stores");
         if (all == null) return out;
         for (String store : STORES) {
-            JSONObject o = all.optJSONObject(store);
+            String named = old && store.equals("pocketop") ? "deck" : store;
+            JSONObject o = all.optJSONObject(named);
             if (o == null) continue;
             Map<String, Object> m = new LinkedHashMap<>();
             for (Iterator<String> it = o.keys(); it.hasNext(); ) {
@@ -100,7 +104,13 @@ public final class SettingsFile {
                 Object x = v == null ? null : untyped(v);
                 if (x != null) m.put(k, x);
             }
-            out.put(store, m);
+            if (!old) {
+                out.put(store, m);
+                continue;
+            }
+            Map<String, Object> now = new LinkedHashMap<>();
+            OldNames.move(named, m, now);
+            out.put(store, now);
         }
         return out;
     }

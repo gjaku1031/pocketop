@@ -7,7 +7,7 @@
 
 ## 결정
 - `allowBackup="false"`. 옮기는 길은 이 백업 하나다.
-- 파일은 `다운로드/Pocketop/deck-backup-<날짜>.deckbak` = `암호화(gzip(tar[pocketop/manifest.json, pocketop/prefs.json, files/…, linuxfs/…]))` 이다. 화면에서는 사람이 시스템 파일 창(SAF)으로 자리를 고른다. MCP 로 만들면 늘 다운로드/Pocketop 이다 (#17).
+- 파일은 `다운로드/Pocketop/pocketop-backup-<날짜>.pocketopbak` = `암호화(gzip(tar[pocketop/manifest.json, pocketop/prefs.json, files/…, linuxfs/…]))` 이다. 앱 0.5.4 전의 백업(`다운로드/Deck/deck-backup-<날짜>.deckbak`, 머리 `DECKBK01`, 안의 `deck/…`)도 읽는다 (#201). 화면에서는 사람이 시스템 파일 창(SAF)으로 자리를 고른다. MCP 로 만들면 늘 다운로드/Pocketop 이다 (#17).
 - **늘 암호화한다.** PBKDF2-HMAC-SHA256 60만 번 → AES-256-GCM 을 1MiB 조각마다. 조각 번호와 마지막 표시를 nonce 에 넣어 순서 바꾸기와 잘라 내기를 거른다. ssh 키와 페어링 키가 늘 들어 있어 평문으로 둘 까닭이 없다. 비밀번호를 잊으면 열 수 없다.
 - 설정은 값의 종류와 함께 담고, 가져올 때 파일을 덮지 않고 Editor 로 넣는다.
 - 우분투는 게스트 GNU tar 의 출력을 그대로 담고, 풀 때는 시스템 tar 에 바이트 그대로 넘긴다. 이름이 UTF-8 이 아닌 파일이 있어 Java 로 돌면 빠진다 ([F-30](../FINDINGS.md#f-30)). 하드 링크는 앱 데이터 폴더에 만들 수 없어 보통 파일로 담는다.

@@ -258,7 +258,7 @@ class NoticesTest {
     }
 
     @Test void 본문과_코드는_지난_알림에_저장하지_않는다() {
-        long a = notices.post(PocketopRequest.approve("내보내기", "path = example.deckbak"), x -> { });
+        long a = notices.post(PocketopRequest.approve("내보내기", "path = example.pocketopbak"), x -> { });
         long p = notices.post(PocketopRequest.show("pin", "페어링", "본문", "4321"), x -> { });
         notices.deny(a);
         notices.deny(p);

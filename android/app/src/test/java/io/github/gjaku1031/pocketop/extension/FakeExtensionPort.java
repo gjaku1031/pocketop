@@ -235,7 +235,7 @@ public final class FakeExtensionPort implements Extensions.Port {
     /** {@link #removed} 로 알린 지운 확장들 */
     public final List<List<String>> removed = new ArrayList<>();
     @Override public void removed(List<String> ids) { removed.add(List.copyOf(ids)); }
-    @Override public Themes.Phone screen() { return pocketop; }
+    @Override public Themes.Phone pocketop() { return pocketop; }
     @Override public List<String> open(Collection<String> ids) { return ids.stream().filter(open::contains).toList(); }
     @Override public boolean broken(String id) { return broken.contains(id); }
     @Override public Runnable awake() { awake++; return () -> awake--; }

@@ -20,7 +20,7 @@ import java.util.function.Consumer;
  * </ol>
  * PocketopService 만 멈추면 프로세스 안 리스너(기준 화면·경주·메모리 몰아주기·MCP)가 남는다: 끝까지 밟고 프로세스를 내린다.
  * 한 단계가 실패해도 다음 단계로 간다 (끄려고 누른 것이다). 긴 일(우분투 설치·MCP 예약 일·Pocketop 백업)이 돌면 아무것도 끄지 않는다.
- * 안드로이드 클래스를 쓰지 않는다: 기기 일은 {@link Device} (진짜는 {@link AndroidDeckQuit}, 시험은 가짜).
+ * 안드로이드 클래스를 쓰지 않는다: 기기 일은 {@link Device} (진짜는 {@link AndroidPocketopQuit}, 시험은 가짜).
  */
 final class PocketopQuit {
     /** 게스트 프로세스에 SIGTERM 을 보낸 뒤 SIGKILL 까지 기다리는 시간 (사용자 12-09 결정 '3초 뒤 강제로') */

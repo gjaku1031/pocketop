@@ -38,7 +38,7 @@
         "en": "Mac light",
         "ko": "mac 밝게"
       },
-      "pocketop": {
+      "phone": {
         "colors": {
           "background": "#ececec",
           "bar": "#f6f6f6",
@@ -82,7 +82,7 @@
         "en": "Mac light (phone only)",
         "ko": "mac 밝게 (폰만)"
       },
-      "pocketop": {
+      "phone": {
         "colors": {
           "background": "#ececec",
           "text": "#1d1d1f"

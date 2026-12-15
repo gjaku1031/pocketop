@@ -582,7 +582,7 @@ class ExtensionsTest {
     private void themeInstalled(String version) {
         Map<String, Object> m = manifest("look", version);
         m.put("themes", Examples.array(Examples.object("id", "light", "name", Examples.object("en", "Light"),
-                "pocketop", Examples.object("font", "mono"), "desktop", Examples.object("apply", "apply.sh"))));
+                "phone", Examples.object("font", "mono"), "desktop", Examples.object("apply", "apply.sh"))));
         port.installed(m, "file");
         port.phone.ubuntu = Fit.Ubuntu.DESKTOP;
     }

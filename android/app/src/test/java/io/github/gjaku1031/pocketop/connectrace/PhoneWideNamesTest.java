@@ -15,7 +15,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 
 /**
- * 폰 전체에 하나뿐인 이름에 앱 이름이 붙어 있는지. 셸 폴더의 파일과 abstract 소켓은 앱마다 나뉘지 않는다: 이전 앱이 쓰던 {@code pocketop-} 이름을
+ * 폰 전체에 하나뿐인 이름에 앱 이름이 붙어 있는지. 셸 폴더의 파일과 abstract 소켓은 앱마다 나뉘지 않는다: 이전 앱의 이름으로 시작하는 이름을
  * 그대로 쓰면 둘을 나란히 깐 폰에서 나중에 뜬 쪽이 소켓을 열지 못하고, 포트 파일은 서로 덮어쓴다.
  */
 class PhoneWideNamesTest {

@@ -48,8 +48,8 @@ public final class Backup {
     static final String TAG = "PocketopBackup";
     public interface Progress { void on(String text); }
 
-    /** 이 형식의 판. 가져올 때 이보다 크면 거절 (더 새 Pocketop 이 만든 백업) */
-    static final int FORMAT = 2;
+    /** 이 형식의 판. 가져올 때 이보다 크면 거절 (더 새 Pocketop 이 만든 백업). 3: 머리와 안의 이름을 pocketop 으로 (#201, 2 도 읽는다) */
+    static final int FORMAT = 3;
     /** 머리표·설정 JSON 의 상한 (tar 의 크기 칸은 남이 쓴 값이라 그대로 메모리를 잡지 않는다) */
     private static final int MAX_MANIFEST = 64 << 10, MAX_PREFS = 8 << 20;
 
@@ -67,7 +67,7 @@ public final class Backup {
     public static volatile Uri lastExport;
 
     /** 새 백업 파일의 이름 */
-    public static String newName() { return "deck-backup-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.KOREA).format(new Date()) + ".deckbak"; }
+    public static String newName() { return "pocketop-backup-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.KOREA).format(new Date()) + ".pocketopbak"; }
 
     /** 사람이 시스템 파일 창에서 고른 파일로 (#17). 쓰다 실패하면 그 파일을 지운다: 반쯤 쓴 것이 백업으로 보이지 않게 */
     public static String exportTo(Context c, Uri to, char[] password, Progress p) throws IOException {
@@ -113,7 +113,7 @@ public final class Backup {
         return Texts.get(R.string.backup_picked);
     }
 
-    /** 다운로드/Pocketop/deck-backup-날짜.deckbak 로. 돌려주는 값: 저장한 이름. password 는 다 쓰면 지운다 */
+    /** 다운로드/Pocketop/pocketop-backup-날짜.pocketopbak 로. 돌려주는 값: 저장한 이름. password 는 다 쓰면 지운다 */
     public static String export(Context c, char[] password, Progress p) throws IOException {
         deleteStalePending(c.getContentResolver());
         String name = newName();
@@ -194,8 +194,13 @@ public final class Backup {
         Found(long id, String name, long dateAdded) { this.id = id; this.name = name; this.dateAdded = dateAdded; }
     }
 
-    /** Pocketop 백업 파일 이름 (같은 이름이 있으면 MediaStore 가 " (1)" 을 붙인다) */
-    private static final java.util.regex.Pattern BACKUP_NAME = java.util.regex.Pattern.compile("deck-backup-\\d{8}-\\d{4}( \\(\\d+\\))?\\.deckbak");
+    /**
+     * Pocketop 백업 파일 이름 (같은 이름이 있으면 MediaStore 가 " (1)" 을 붙인다). 이름을 바꾸기 전(앱 0.5.4 전)에 만든 것은
+     * deck-backup-날짜.deckbak 이고 다운로드/Deck 에 있다 (#201): 읽기만 한다
+     */
+    private static final java.util.regex.Pattern BACKUP_NAME = java.util.regex.Pattern.compile("(pocketop-backup-\\d{8}-\\d{4}( \\(\\d+\\))?\\.pocketopbak|deck-backup-\\d{8}-\\d{4}( \\(\\d+\\))?\\.deckbak)");
+    /** 그 이름을 MediaStore 에서 찾는 조건 */
+    private static final String BACKUP_LIKE = "(" + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'pocketop-backup-%' OR " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'deck-backup-%')";
 
     /** 가장 늦게 더한 Pocketop 백업 (같으면 id 가 큰 것). 없으면 null */
     static Found newestBackup(List<Found> all) {
@@ -226,7 +231,7 @@ public final class Backup {
         List<Found> all = new ArrayList<>();
         String[] cols = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_ADDED};
         try (android.database.Cursor cur = c.getContentResolver().query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cols,
-                MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'deck-backup-%'", null, null)) {
+                BACKUP_LIKE, null, null)) {
             while (cur != null && cur.moveToNext()) all.add(new Found(cur.getLong(0), cur.getString(1), cur.getLong(2)));
         } catch (Exception e) {
             Log.w(TAG, "내보낸 파일 찾기 실패: " + e);
@@ -241,7 +246,7 @@ public final class Backup {
     private static void deleteStalePending(ContentResolver cr) {
         android.os.Bundle q = new android.os.Bundle();
         q.putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION,
-                MediaStore.MediaColumns.IS_PENDING + "=1 AND " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'deck-backup-%'");
+                MediaStore.MediaColumns.IS_PENDING + "=1 AND " + BACKUP_LIKE);
         q.putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE);
         try (android.database.Cursor cur = cr.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, new String[] {MediaStore.MediaColumns._ID}, q, null)) {
             if (cur == null) return;

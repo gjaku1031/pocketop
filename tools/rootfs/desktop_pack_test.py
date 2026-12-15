@@ -239,7 +239,7 @@ class LeftOutTest(Rootfs):
         self.put("var/lib/dpkg/status", cur + "\n" + pkg("elisa", "25.12").replace("install ok installed", "deinstall ok config-files")
                  + "Conffiles:\n /etc/xdg/elisarc 0\n")
         self.put("var/lib/dpkg/info/elisa.list", "/etc/xdg/elisarc\n")   # dpkg 는 지운 패키지의 목록에 설정만 남긴다
-        os.makedirs(os.path.join(self.root, "var/lib/pocketop"))
+        os.makedirs(os.path.join(self.root, "var/lib/pocketop"), exist_ok=True)
         self.put("var/lib/pocketop/removed-apps", "elisa\n")
         self.assertEqual(0, self.merge())
         self.assertFalse(self.has("usr/bin/elisa"))

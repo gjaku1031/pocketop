@@ -60,6 +60,8 @@ public final class Services {
         Map<String, Records.Entry> records();
         /** 설치 폴더가 제자리에 있다. 우분투를 다시 깔면 기록만 남고 (규격 5.4), 업데이트를 되돌리는 동안에도 새 판의 것은 이미 없다 */
         boolean placed(Records.Entry e);
+        /** 앱 0.5.4 에서 바꾼 이름을 써서 업데이트가 필요하다 ({@link OldNamesInBundle}, #201): 띄우지 않는다 */
+        default boolean outdated(Records.Entry e) { return false; }
         Fit.Ubuntu ubuntu();
         /** 데스크탑이 지금 떠 있나. 멈춘 데스크탑이면 답을 잠깐 기다린다 */
         boolean desktopUp();
@@ -188,7 +190,7 @@ public final class Services {
     private List<Records.Entry> usable(Collection<Records.Entry> records, Fit.Ubuntu ubuntu) {
         List<Records.Entry> out = new ArrayList<>();
         for (Records.Entry e : records) {
-            if (!e.installed() || held.containsKey(e.id()) || ubuntu == Fit.Ubuntu.NONE || !port.placed(e)) continue;
+            if (!e.installed() || held.containsKey(e.id()) || ubuntu == Fit.Ubuntu.NONE || !port.placed(e) || port.outdated(e)) continue;
             if (e.ubuntu().equals("desktop") && ubuntu != Fit.Ubuntu.DESKTOP) continue;   // 쉼 (규격 3.2)
             out.add(e);
         }

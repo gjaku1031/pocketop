@@ -214,8 +214,8 @@ final class ManifestRules {
                     if (new HashSet<>(images).size() != images.size()) add(at + "/choices", "setting-default", "같은 image 가 두 번");
                     if (s.containsKey("desktop") && Versions.compare((String) m.json().get("minAppVersion"), DESKTOP_SINCE) < 0)
                         add("/minAppVersion", "desktop-app-version", "설정 항목의 desktop 은 " + DESKTOP_SINCE + " 부터");
-                    if (!s.containsKey("pocketop")) break;
-                    if (wallpaper) add(at + "/pocketop", "single-wallpaper", "폰 화면 배경 항목이 둘");
+                    if (!s.containsKey("phone")) break;
+                    if (wallpaper) add(at + "/phone", "single-wallpaper", "폰 화면 배경 항목이 둘");
                     wallpaper = true;
                     break;
                 }
@@ -240,7 +240,7 @@ final class ManifestRules {
         }
         List<Object> depends = new ArrayList<>();
         for (Map<String, Object> d : m.items("depends")) depends.add(d.get("id"));
-        for (int t = 0; t < themes.size(); t++) layout("/themes/" + t + "/pocketop/widgets/", map(map(themes.get(t).get("pocketop")).get("widgets")), slots, depends);
+        for (int t = 0; t < themes.size(); t++) layout("/themes/" + t + "/phone/widgets/", map(map(themes.get(t).get("phone")).get("widgets")), slots, depends);
         layout("/widgetLayout/", map(m.json().get("widgetLayout")), slots, depends);
         if ((m.json().containsKey("widgetLayout") || slots.containsValue("desktop")) && Versions.compare((String) m.json().get("minAppVersion"), WIDGETS_SINCE) < 0)
             add("/minAppVersion", "widgets-app-version", "바탕의 위젯과 widgetLayout 은 " + WIDGETS_SINCE + " 부터");

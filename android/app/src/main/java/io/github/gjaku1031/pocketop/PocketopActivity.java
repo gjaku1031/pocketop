@@ -772,7 +772,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * @return 막은 까닭 (머리줄 글), 시작했으면 null
      */
     String quitPocketop(boolean wireless) {
-        if (quit == null) quit = new PocketopQuit(new AndroidDeckQuit(this), r -> new Thread(r, "pocketop-quit").start());
+        if (quit == null) quit = new PocketopQuit(new AndroidPocketopQuit(this), r -> new Thread(r, "pocketop-quit").start());
         String blocked = quit.press(wireless);
         if (blocked != null) toast(PhoneHeadline.Toast.WARN, blocked);
         else session.headline().progress(QUIT_PROGRESS, Texts.get(R.string.pocketop_quitting));
@@ -852,7 +852,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 백업 파일을 시스템 파일 창에서 고른다 (#17): 만들 자리나 복원할 파일 */
     void pickBackup(boolean restore) {
         Intent i = new Intent(restore ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType(restore ? "*/*" : "application/octet-stream");   // .deckbak 은 시스템이 모르는 종류라 열 때는 거르지 않는다
+                .setType(restore ? "*/*" : "application/octet-stream");   // .pocketopbak 은 시스템이 모르는 종류라 열 때는 거르지 않는다
         if (!restore) i.putExtra(Intent.EXTRA_TITLE, io.github.gjaku1031.pocketop.guest.Backup.newName());
         openPicker(i, restore ? PICK_RESTORE : PICK_BACKUP);
     }

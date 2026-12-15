@@ -50,6 +50,7 @@ public final class GuestState {
     public static GuestState read() {
         // 앱 Context 가 없으면(단위 테스트) 설치 안 된 것으로
         if (LinuxRuntime.context() == null) return new GuestState(new File("/nonexistent"), false);
+        GuestRename.moveState(LinuxRuntime.root());   // 이름을 바꾸기 전의 우분투 (#201): 상태 폴더가 옛 이름이면 설치 안 된 것으로 보인다
         return new GuestState(LinuxRuntime.root(), LinuxRuntime.available());
     }
 

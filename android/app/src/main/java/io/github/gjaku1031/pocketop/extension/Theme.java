@@ -42,7 +42,7 @@ public record Theme(String ext, String id, String version, String label, Map<Str
         List<Theme> out = new ArrayList<>();
         String language = Texts.locale().getLanguage();
         for (Map<String, Object> t : m.items("themes")) {
-            Map<String, Object> pocketop = Manifest.map(t.get("pocketop"));
+            Map<String, Object> pocketop = Manifest.map(t.get("phone"));
             Map<String, Integer> colors = new LinkedHashMap<>();
             Manifest.map(pocketop.get("colors")).forEach((name, hex) -> colors.put(name, PocketopColors.parse((String) hex)));
             Map<String, Object> places = Manifest.map(pocketop.get("widgets"));

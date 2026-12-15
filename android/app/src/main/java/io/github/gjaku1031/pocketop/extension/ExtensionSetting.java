@@ -91,7 +91,7 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
                     sub.isEmpty() ? null : sub, s.containsKey("group") ? Group.valueOf(((String) s.get("group")).toUpperCase(java.util.Locale.ROOT)) : null,
                     List.copyOf(choices), type == Type.IMAGE ? "" : s.get("default"),
                     number(s, "min", 0), number(s, "max", 0), number(s, "step", 1), (int) number(s, "maxLength", MAX_TEXT),
-                    s.containsKey("apply") || s.containsKey("run"), s.containsKey("pocketop"), s.containsKey("desktop"), (String) s.get("builtin")));
+                    s.containsKey("apply") || s.containsKey("run"), s.containsKey("phone"), s.containsKey("desktop"), (String) s.get("builtin")));
         }
         return List.copyOf(out);
     }

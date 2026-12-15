@@ -25,7 +25,7 @@ import java.util.List;
 class AlertMuteTest {
     @TempDir Path home;
 
-    Path file() { return home.resolve(".config/pocketop/alert-mute"); }
+    Path file() { return home.resolve(".config/deck/alert-mute"); }
 
     String text() throws IOException { return new String(Files.readAllBytes(file()), StandardCharsets.UTF_8); }
 

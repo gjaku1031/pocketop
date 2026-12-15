@@ -110,6 +110,11 @@ jobs:
       - name: 한글 리터럴 검사 (화면 글은 리소스로)
         run: python3 tools/ci/hangul-check.py --selftest && python3 tools/ci/hangul-check.py
 
+      # 옛 이름(#201): 이전 이름 deck 이 글·파일 이름에 새로 들어오면 실패. 상류 droiddeck 과 Steam Deck 등은 지나가고,
+      # 남겨야 하는 것(갈아타기 코드, 옛 백업 읽기)은 tools/ci/deck-allow.txt 에 까닭과 함께 (줄기만 한다). 자체 시험 포함, 몇 초
+      - name: 옛 이름 검사 (deck 을 새로 쓰지 않기)
+        run: python3 tools/ci/deck-check.py --selftest && python3 tools/ci/deck-check.py
+
       # 게스트 쪽(#12): guest/ 의 스크립트·QML 에 한국어로만 보이는 글이 새로 생기면 실패. 두 언어는 t "한국어" "English" 로 준다.
       # 로그와 확장으로 나갈 글은 tools/ci/guest-hangul-allow.txt (줄기만 한다). 자체 시험 포함, 1초
       - name: 게스트 한글 검사 (안내는 두 언어로)
@@ -405,7 +410,14 @@ jobs:
         id: key
         env:
           KEYSTORE_B64: ${{ secrets.POCKETOP_RELEASE_KEYSTORE_B64 }}
+          # 이 저장소의 main·태그 push 에서 키가 없으면 실패한다: debug 키로 서명한 판이 나가면 쓰던 폰에 덮어 깔리지 않는다
+          # (시크릿 이름을 바꾼 뒤 저장소 설정에 만들지 않은 때, #201)
+          MUST_SIGN: ${{ github.event_name == 'push' && !github.event.repository.fork }}
         run: |
+          if [ -z "$KEYSTORE_B64" ] && [ "$MUST_SIGN" = true ]; then
+            echo "::error::릴리스 키(시크릿 POCKETOP_RELEASE_KEYSTORE_B64)가 없다: 저장소 설정에 만든다"
+            exit 1
+          fi
           if [ -z "$KEYSTORE_B64" ]; then
             echo "릴리스 키 없음 → debug 키로 서명"
             echo "release=false" >> "$GITHUB_OUTPUT"

@@ -11,4 +11,4 @@ Pocketop 은 머신을 기록하지 않는다. 데스크탑의 터미널(ghostty
 ## 패인별 폰 알림
 - `alerts_list [machine]` 이 머신마다 에이전트 패인, 알림이 꺼졌는지, 끄기 목록에 적힌 이름을 준다.
 - 끄기 `alerts_mute machine pane`, 켜기 `alerts_unmute machine pane`. `worker-*` 처럼 묶을 수 있고, 묶음으로 껐으면 켤 때도 그 묶음을 준다.
-- 원본은 머신의 `~/.config/pocketop/alert-mute` (한 줄에 이름 하나, `#` 은 메모)다. 다음 알림부터 듣는다.
+- 원본은 머신의 `~/.config/deck/alert-mute` (한 줄에 이름 하나, `#` 은 메모)다. 다음 알림부터 듣는다.

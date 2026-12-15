@@ -19,7 +19,7 @@
     {
       "id": "paper",
       "name": { "en": "Paper", "ko": "종이" },
-      "pocketop": {
+      "phone": {
         "colors": {
           "background": "#f4f1ea", "bar": "#ebe6da", "card": "#ffffff", "selected": "#dbe6f4", "border": "#d8d2c4",
           "text": "#2b2a27", "subtext": "#6b675e", "accent": "#2f6db5", "link": "#2f6db5",

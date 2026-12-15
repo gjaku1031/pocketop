@@ -5,6 +5,8 @@ import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
+import io.github.gjaku1031.pocketop.settings.OldNames;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -107,7 +109,9 @@ public final class BackupPrefs {
                     String k = ks.next();
                     values.put(k, parse(o.getJSONObject(k), k));
                 }
-                out.put(name, values);
+                // 이름을 바꾸기 전(0.5.4 전)의 백업: 설정 파일 "deck…" 과 그 안의 이전 이름 (#201)
+                Map<String, Object> into = out.computeIfAbsent(OldNames.store(name), n -> new LinkedHashMap<>());
+                OldNames.move(name, values, into);
             }
             return out;
         } catch (JSONException e) {

@@ -19,8 +19,6 @@ import java.util.List;
  */
 public final class SystemNotice {
     private static final String TAG = "PocketopNotice", CHANNEL = "pocketop-notice";
-    /** 예전 답장 알림의 채널 (#16 에서 없앰): 안드로이드 설정의 목록에 남지 않게 지운다. 그 판에서 올라올 폰이 없어지면 걷는다 */
-    private static final String OLD_CHANNEL = "pocketop-mcp";
     /** PocketopService 1, 페어링 코드 2421, 에이전트 알림과 겹치지 않게 */
     private static final int ID = 7300;
     /** 이 알림을 눌러 화면을 열었다 ({@code PocketopActivity}) */
@@ -37,7 +35,6 @@ public final class SystemNotice {
         this.app = app;
         this.notices = notices;
         nm = app.getSystemService(NotificationManager.class);
-        nm.deleteNotificationChannel(OLD_CHANNEL);
         nm.cancel(ID);   // 지난 프로세스의 것: 그 요청은 이미 없다
         notices.addObserver(this::update);
     }

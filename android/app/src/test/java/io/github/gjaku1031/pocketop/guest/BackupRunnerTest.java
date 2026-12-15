@@ -69,7 +69,7 @@ class BackupRunnerTest {
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
             where = run.export("pw-12345".toCharArray(), null, told::add);
         }
-        assertEquals("다운로드/Pocketop/b.deckbak", where);
+        assertEquals("다운로드/Pocketop/b.pocketopbak", where);
         assertEquals(List.of(
                 "hold 백업 내보내는 중",
                 "진행 백업: 준비 중…",
@@ -84,7 +84,7 @@ class BackupRunnerTest {
                 "진행 끝",
                 "programs up",
                 "release 백업 내보내는 중",
-                "안내 백업: 저장했어요: 다운로드/Pocketop/b.deckbak"), did);
+                "안내 백업: 저장했어요: 다운로드/Pocketop/b.pocketopbak"), did);
         assertEquals(List.of("준비 중…", "담는 중"), told, "부른 쪽(MCP Task)에도 진행 줄");
     }
 
@@ -146,18 +146,18 @@ class BackupRunnerTest {
             caller.interrupt();   // MCP tasks/cancel 은 부른 스레드를 interrupt 한다
             try { Thread.sleep(50); }   // 담는 쪽(게스트 tar 기다리기)에는 닿지 않아야 한다
             catch (InterruptedException e) { throw new java.io.InterruptedIOException("담다가 멈춤"); }
-            return "다운로드/Pocketop/b.deckbak";
+            return "다운로드/Pocketop/b.pocketopbak";
         };
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
-            assertEquals("다운로드/Pocketop/b.deckbak", run.export("pw-12345".toCharArray(), null, t -> { }));
+            assertEquals("다운로드/Pocketop/b.pocketopbak", run.export("pw-12345".toCharArray(), null, t -> { }));
         }
         assertFalse(Thread.interrupted(), "끝까지 돈 뒤 interrupt 표시는 지운다");
-        assertTrue(did.contains("안내 백업: 저장했어요: 다운로드/Pocketop/b.deckbak"), did.toString());
+        assertTrue(did.contains("안내 백업: 저장했어요: 다운로드/Pocketop/b.pocketopbak"), did.toString());
     }
 
     @Test void 끝난_뒤에_온_진행_줄은_머리줄에_다시_띄우지_않는다() throws Exception {
         List<Consumer<String>> beat = new ArrayList<>();
-        port.exportWork = p -> { beat.add(p); return "다운로드/Pocketop/b.deckbak"; };   // Backup 의 진행 타이머가 쥔 길
+        port.exportWork = p -> { beat.add(p); return "다운로드/Pocketop/b.pocketopbak"; };   // Backup 의 진행 타이머가 쥔 길
         List<String> told = new ArrayList<>();
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
             run.export("pw-12345".toCharArray(), null, told::add);
@@ -169,7 +169,7 @@ class BackupRunnerTest {
     }
 
     @Test void 백업_중에_화면이_떨어져도_데스크탑은_푼다() throws Exception {
-        port.exportWork = p -> { port.screen = false; return "다운로드/Pocketop/b.deckbak"; };
+        port.exportWork = p -> { port.screen = false; return "다운로드/Pocketop/b.pocketopbak"; };
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
             run.export("pw-12345".toCharArray(), null, t -> { });
         }
@@ -179,7 +179,7 @@ class BackupRunnerTest {
     @Test void 가져오기는_찾은_파일을_손잡이가_쥐고_데스크탑을_내린_채_푼다() throws Exception {
         List<String> told = new ArrayList<>();
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.IMPORT)) {
-            assertEquals("/sdcard/b.deckbak", run.find("/sdcard/b.deckbak"));
+            assertEquals("/sdcard/b.pocketopbak", run.find("/sdcard/b.pocketopbak"));
             assertTrue(run.encrypted());
             run.restore("pw-12345".toCharArray(), told::add);
         }
@@ -190,7 +190,7 @@ class BackupRunnerTest {
                 "awake import",
                 "programs down",
                 "settle",
-                "restore /sdcard/b.deckbak pw-12345",
+                "restore /sdcard/b.pocketopbak pw-12345",
                 "진행 백업: 푸는 중",
                 "로그 import 푸는 중",
                 "asleep import",
@@ -200,7 +200,7 @@ class BackupRunnerTest {
 
     @Test void 가져온_뒤_앱을_다시_띄우지_못하면_확장의_프로그램도_한_번만_다시_띄운다() throws Exception {
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.IMPORT)) {
-            run.find("/sdcard/b.deckbak");
+            run.find("/sdcard/b.pocketopbak");
             run.restore("pw-12345".toCharArray(), t -> { });
             did.clear();
             run.showDesktop();
@@ -251,10 +251,10 @@ class BackupRunnerTest {
     @Test void 데스크탑_풀기만_실패하면_저장은_그대로_알리고_풀기_실패는_로그로() throws Exception {
         port.releaseFails = true;
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
-            assertEquals("다운로드/Pocketop/b.deckbak", run.export("pw-12345".toCharArray(), null, t -> { }));
+            assertEquals("다운로드/Pocketop/b.pocketopbak", run.export("pw-12345".toCharArray(), null, t -> { }));
         }
         assertTrue(did.contains("진행 끝"), did.toString());
-        assertTrue(did.contains("안내 백업: 저장했어요: 다운로드/Pocketop/b.deckbak"), did.toString());
+        assertTrue(did.contains("안내 백업: 저장했어요: 다운로드/Pocketop/b.pocketopbak"), did.toString());
         assertTrue(did.stream().anyMatch(d -> d.startsWith("로그 export 데스크탑 다시 띄우기 실패: ")), did.toString());
     }
 }

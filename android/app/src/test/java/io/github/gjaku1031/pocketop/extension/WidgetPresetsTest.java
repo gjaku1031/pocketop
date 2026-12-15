@@ -142,7 +142,7 @@ class WidgetPresetsTest {
     @Test void 위젯을_정한_테마를_입고_있으면_벗은_뒤에_보인다() throws Exception {
         Map<String, Object> look = FakeExtensionPort.manifest("look", "1.0.0");
         look.put("needs", Examples.object("ubuntu", "none"));
-        look.put("themes", Examples.array(Examples.object("id", "t", "name", Examples.object("en", "T"), "pocketop",
+        look.put("themes", Examples.array(Examples.object("id", "t", "name", Examples.object("en", "T"), "phone",
                 Examples.object("widgets", Examples.object("phone-side", Examples.array("pocketop/clock"))))));
         install(look);
         assertTrue(extensions.wear("look/t", false).done());

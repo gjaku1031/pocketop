@@ -23,6 +23,8 @@ public class PocketopApp extends Application {
     @Override public void onCreate() {
         super.onCreate();
         io.github.gjaku1031.pocketop.report.AndroidCrash.watch(this);   // 무엇보다 먼저: 아래에서 죽은 것도 남게 (#23)
+        // 이름을 바꾸기 전의 설정을 옮긴다 (#201): 설정을 읽는 무엇보다 먼저. 다른 프로세스는 메인이 띄운다
+        if (getPackageName().equals(getProcessName())) io.github.gjaku1031.pocketop.settings.PrefsRename.move(this);
         io.github.gjaku1031.pocketop.text.Texts.init(this, io.github.gjaku1031.pocketop.settings.PocketopSettings.language(this));   // 글을 꺼내는 다른 것보다 먼저
         new io.github.gjaku1031.pocketop.settings.PocketopSettings(this);   // 쓰던 사람인지를 정한다: 이 앱이 파일을 남기기 전에 (firstValues)
         LinuxRuntime.init(this);
@@ -114,10 +116,10 @@ public class PocketopApp extends Application {
         return services;
     }
 
-    private io.github.gjaku1031.pocketop.extension.AndroidThemePhone screenPhone;
+    private io.github.gjaku1031.pocketop.extension.AndroidThemePhone pocketopPhone;
 
     /** 테마와 확장의 설정이 함께 바꾸는 폰 화면의 것 (#43, #40) */
-    private synchronized io.github.gjaku1031.pocketop.extension.AndroidThemePhone screenPhone() {
+    private synchronized io.github.gjaku1031.pocketop.extension.AndroidThemePhone pocketopPhone() {
         if (pocketopPhone == null) pocketopPhone = new io.github.gjaku1031.pocketop.extension.AndroidThemePhone(this);
         return pocketopPhone;
     }

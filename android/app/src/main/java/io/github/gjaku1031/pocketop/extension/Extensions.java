@@ -109,7 +109,7 @@ public final class Extensions {
         /** 그 확장들을 지웠다: 그 타일에 사람이 둔 아이콘 이미지를 지운다 (사용자 12-15) */
         void removed(List<String> ids);
         /** 테마가 바꾸는 폰 화면의 것 */
-        Themes.Phone screen();
+        Themes.Phone pocketop();
         /** 마켓의 목록. fresh 면 새로 받아 보고, 못 받으면 마지막으로 받은 것이다. 한 번도 받지 못했으면 빈 것 */
         Catalog.View catalog(boolean fresh);
     }

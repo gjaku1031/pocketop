@@ -11,7 +11,7 @@
 ## 경계
 
 **이름을 바꾸지 않는 것**
-- 진입점 `PocketopActivity`, `PocketopApp`, `PocketopService`, `AutoStartReceiver`, `WatchdogJob`, `gui.GuiService`. 매니페스트와 예약된 작업, 바로가기가 이름으로 찾는다.
+- 진입점 `PocketopActivity`, `PocketopApp`, `PocketopService`, `AutoStartReceiver`, `WatchdogJob`, `gui.GuiService`. 매니페스트와 예약된 작업, 바로가기가 이름으로 찾는다 (0.5.4 에서 이전 이름을 걷으며 한 번 바꿨다, #201).
 - `vt` 패키지와 `com.limelight`, `com.droiddeck`. JNI 함수 이름에 묶여 있다.
 
 **상류 코드**
@@ -35,7 +35,7 @@
 - 예외 원문이나 도구의 stderr 를 화면에 내지 않는다. `FailureText.of` 로 무엇이 안 됐고 무엇을 하면 되는지 쓴다. 원문은 로그에 남긴다.
 
 **폰 전체에 하나뿐인 이름**
-- 셸 폴더(`/data/local/tmp`)의 파일과 abstract 소켓은 앱마다 나뉘지 않는다. 이름을 `pocketop-` 으로 시작한다. `pocketop-` 은 이전 앱이 쓰고, 한 폰에 둘이 같이 깔릴 수 있다. 시험은 `PhoneWideNamesTest`.
+- 셸 폴더(`/data/local/tmp`)의 파일과 abstract 소켓은 앱마다 나뉘지 않는다. 이름을 `pocketop-` 으로 시작한다. 이전 앱이 제 이름으로 시작하는 이름을 쓰고, 한 폰에 둘이 같이 깔릴 수 있다. 시험은 `PhoneWideNamesTest`.
 
 **바깥에서 온 것**
 - 상한 때문에 입력을 잘랐으면 처리한 데까지만 기준점을 옮기고, 남은 수를 로그에 적는다.
@@ -67,4 +67,5 @@
 - 서명 키, `applicationId`, `targetSdk`, 게스트 데이터 구조, 백업 형식 ([머지 조건](CONTRIBUTING.md#머지-조건))
 - 컴포지터 설정값(`nativeSetFpsLimit`, `nativeSetZeroCopy` 등): 앞뒤로 잰 값이 있어야 한다 ([재는 법](docs/DEBUGGING.md#끊김과-지연-재기))
 - 토큰, 키, 비밀번호가 코드·로그·assets 에 들어갔는지
-- `filesDir` 에 새로 둔 데이터를 옮겨야 하면 `guest/BackupEntries` 의 목록에 넣었는지 ([ADR-0023](docs/adr/0023-deck-backup-encrypted.md))
+- 이전 이름(`deck`)을 새로 쓰지 않는다. CI 의 `tools/ci/deck-check.py` 가 막고, 남겨야 하면 까닭과 함께 `tools/ci/deck-allow.txt` 에 적는다 (#201).
+- `filesDir` 에 새로 둔 데이터를 옮겨야 하면 `guest/BackupEntries` 의 목록에 넣었는지 ([ADR-0023](docs/adr/0023-pocketop-backup-encrypted.md))

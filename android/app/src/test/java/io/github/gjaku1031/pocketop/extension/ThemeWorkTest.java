@@ -32,8 +32,8 @@ class ThemeWorkTest {
     @BeforeEach void make() {
         port = new FakeExtensionPort(dir.toFile());
         Map<String, Object> m = FakeExtensionPort.manifest("look", "1.0.0");
-        m.put("themes", Examples.array(Examples.object("id", "a", "name", Examples.object("en", "A"), "pocketop", Examples.object("font", "mono")),
-                Examples.object("id", "b", "name", Examples.object("en", "B"), "pocketop", Examples.object("colors", Examples.object("background", "#102030")))));
+        m.put("themes", Examples.array(Examples.object("id", "a", "name", Examples.object("en", "A"), "phone", Examples.object("font", "mono")),
+                Examples.object("id", "b", "name", Examples.object("en", "B"), "phone", Examples.object("colors", Examples.object("background", "#102030")))));
         port.installed(m, "file");
         work = new ThemeWork(new Extensions(port, TestNotices.make()), later::add, later::add, r -> told.add(r.title()));
         work.addObserver(() -> states.add(work.doing()));

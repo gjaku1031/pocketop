@@ -61,7 +61,7 @@ class BareInstallTest {
         Map<String, Object> m = FakeExtensionPort.manifest("look", version);
         m.put("needs", Examples.object("ubuntu", "none"));
         m.put("themes", Examples.array(Examples.object("id", "light", "name", Examples.object("en", "Light", "ko", "밝게"),
-                "pocketop", Examples.object("font", font, "colors", Examples.object("background", "#ececec")), "desktop", Examples.object("apply", "apply.sh"))));
+                "phone", Examples.object("font", font, "colors", Examples.object("background", "#ececec")), "desktop", Examples.object("apply", "apply.sh"))));
         return m;
     }
 

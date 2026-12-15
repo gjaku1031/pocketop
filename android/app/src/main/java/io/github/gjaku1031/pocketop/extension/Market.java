@@ -552,7 +552,11 @@ public final class Market {
 
     private Read inPlace(Records.Entry r) {
         try {
-            return read(Files.readAllBytes(new File(r.folder(port.guestRoot()), Bundle.MANIFEST).toPath()), r.id(), Origin.outside(r.origin()));
+            File folder = r.folder(port.guestRoot());
+            Read read = read(Files.readAllBytes(new File(folder, Bundle.MANIFEST).toPath()), r.id(), Origin.outside(r.origin()));
+            // 앱 0.5.4 에서 바꾼 이름을 쓰는 옛 판 (#201): 돌리지 않고 업데이트를 권한다. 옛 manifest 는 지금 규격에 맞지 않을 수 있다
+            if (OldNamesInBundle.find(folder.toPath(), r.digest()) != null) return new Read(read.manifest, read.name, Texts.get(R.string.market_needs_update));
+            return read;
         } catch (IOException e) {
             Log.w(Extensions.TAG, "깔린 " + r.id() + " 의 manifest 를 읽지 못함", e);
             return new Read(null, r.id(), null);   // 까는 중이거나 우분투가 바뀌었다. 무엇이 문제인지는 기록의 상태가 말한다

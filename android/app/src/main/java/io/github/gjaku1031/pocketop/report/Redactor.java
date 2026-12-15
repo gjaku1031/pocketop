@@ -106,7 +106,7 @@ public final class Redactor {
     }
 
     /** 아무도 가리키지 않는 이름 */
-    private static final Set<String> COMMON = Set.of("root", "ubuntu", "user", "host", "localhost", "127.0.0.1", "0.0.0.0", "desktop", "pocketop", "pocketop", "git", "github.com");
+    private static final Set<String> COMMON = Set.of("root", "ubuntu", "user", "host", "localhost", "127.0.0.1", "0.0.0.0", "desktop", "pocketop", "git", "github.com");
     /** 기기의 종류를 부르는 말. 이런 말로만 된 이름("HDMI 화면", "USB Keyboard")은 누구의 것도 아니고, 지우면 로그의 같은 말이 다 사라진다 */
     private static final Set<String> KINDS = Set.of("monitor", "display", "screen", "tv", "hdmi", "dp", "displayport", "usb", "type", "c", "bluetooth", "bt", "ble", "wireless", "wired",
             "external", "internal", "built", "in", "virtual", "default", "generic", "unknown", "null", "keyboard", "mouse", "touchpad", "trackpad", "gamepad", "controller", "receiver", "dongle",

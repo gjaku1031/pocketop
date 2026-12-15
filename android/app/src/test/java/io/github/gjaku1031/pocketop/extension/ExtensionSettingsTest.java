@@ -332,7 +332,7 @@ class ExtensionSettingsTest {
     }
 
     // ================= 모니터 바탕화면의 배경 (규격 3.8 의 desktop, ADR-0060) =================
-    private static final Map<String, Object> BOTH = Map.of("id", "both", "type", "image", "label", Map.of("en", "Both"), "pocketop", "wallpaper", "desktop", "wallpaper",
+    private static final Map<String, Object> BOTH = Map.of("id", "both", "type", "image", "label", Map.of("en", "Both"), "phone", "wallpaper", "desktop", "wallpaper",
             "choices", List.of(Map.of("image", "in/dawn.png"), Map.of("image", "in/dusk.png")));
     private static final Map<String, Object> SCREEN = Map.of("id", "screen", "type", "image", "label", Map.of("en", "Screen"), "desktop", "wallpaper", "choices", List.of(Map.of("image", "in/dawn.png")));
 
@@ -458,7 +458,7 @@ class ExtensionSettingsTest {
     }
 
     // ================= 폰 화면의 배경 (규격 3.8 의 pocketop, 6장) =================
-    private static final Map<String, Object> WALL = Map.of("id", "wall", "type", "image", "label", Map.of("en", "Wall"), "choices", List.of(Map.of("image", "in/dawn.png")), "pocketop", "wallpaper", "apply", List.of("dock"));
+    private static final Map<String, Object> WALL = Map.of("id", "wall", "type", "image", "label", Map.of("en", "Wall"), "choices", List.of(Map.of("image", "in/dawn.png")), "phone", "wallpaper", "apply", List.of("dock"));
 
     private String seen() { return pocketop.get(io.github.gjaku1031.pocketop.settings.PocketopSettings.PHONE_WALLPAPER); }
 

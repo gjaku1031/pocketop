@@ -166,11 +166,11 @@
         "type": "object",
         "required": ["id", "name"],
         "additionalProperties": false,
-        "anyOf": [{ "required": ["pocketop"] }, { "required": ["desktop"] }],
+        "anyOf": [{ "required": ["phone"] }, { "required": ["desktop"] }],
         "properties": {
           "id": { "$ref": "#/$defs/name" },
           "name": { "$ref": "#/$defs/text40" },
-          "pocketop": {
+          "phone": {
             "type": "object",
             "minProperties": 1,
             "additionalProperties": false,
@@ -589,7 +589,7 @@
                 }
               }
             },
-            "pocketop": { "enum": ["wallpaper"] },
+            "phone": { "enum": ["wallpaper"] },
             "desktop": { "enum": ["wallpaper"] },
             "apply": { "$ref": "#/$defs/argv" }
           }

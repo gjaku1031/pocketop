@@ -17,6 +17,8 @@ import io.github.gjaku1031.pocketop.settings.TileIcons;
 public final class BackupEntries {
     public static final String GUEST_DIR = "linuxfs", APP_FILES = "files/";
     public static final String PREFS = "pocketop/prefs.json", MANIFEST = "pocketop/manifest.json";
+    /** 이름을 바꾸기 전(앱 0.5.4 전)에 만든 백업의 같은 것 (#201). 읽기만 한다 */
+    static final String OLD_PREFS = "deck/prefs.json", OLD_MANIFEST = "deck/manifest.json";
 
     /** 설정에서 고른 배경 사진의 원본 ({@code extension.ExtensionSettings}). 확장의 장부와 함께 두지 않는다: 확장이 없는 백업을 복원하면 그 폴더는 비운다 ({@link PhoneRecords#markRestored}) */
     public static final String BACKGROUND = "background";
@@ -39,8 +41,8 @@ public final class BackupEntries {
 
     /** tar 이름 하나를 가른다. 담지 않는 이름이면 null */
     public static Entry of(String name) {
-        if (name.equals(PREFS)) return new Entry(Kind.PREFS, name);
-        if (name.equals(MANIFEST)) return new Entry(Kind.MANIFEST, name);
+        if (name.equals(PREFS) || name.equals(OLD_PREFS)) return new Entry(Kind.PREFS, name);
+        if (name.equals(MANIFEST) || name.equals(OLD_MANIFEST)) return new Entry(Kind.MANIFEST, name);
         if (!safe(name)) return null;
         if (name.startsWith(GUEST_DIR + "/")) return new Entry(Kind.GUEST, name);
         if (name.startsWith(APP_FILES)) {

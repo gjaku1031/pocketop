@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 /**
  * 알림을 보고 끄고 켜는 명령 (ADR-0063). 사람이 "그 알림 좀 꺼 줘" 라고 시키면 Claude 가 부른다. 되돌릴 수 있어 폰 허용을 받지 않는다.
  * 확장의 알림은 대상마다 ({@link Targets}). 앱이 머신 붙기를 준비해 준 우분투에서만 머신과 패인으로도 부른다 ({@link Port}):
- * 그 원본은 머신의 목록 파일({@code ~/.config/pocketop/alert-mute}) 하나이고 앱은 기억하지 않는다. 앱의 herdr 와 함께 없어진다 (#187).
+ * 그 원본은 머신의 목록 파일({@code ~/.config/deck/alert-mute}) 하나이고 앱은 기억하지 않는다. 앱의 herdr 와 함께 없어진다 (#187).
  */
 public final class AlertCommands {
     /** 확장의 알림의 대상. 운영은 extension.AlertTargets */

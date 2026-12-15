@@ -19,7 +19,7 @@
 | [0013](0013-update-token-pasted-on-phone.md) | 비공개 동안의 업데이트 토큰 | 채택 |
 | [0016](0016-moonlight-embedded-artemis-apollo.md) | 게임 스트리밍과 자체 페이서 | 채택 |
 | [0022](0022-public-release-signing-updates-ci.md) | 배포·서명·CI | 일부 대체 |
-| [0023](0023-deck-backup-encrypted.md) | 암호화한 백업 하나 | 채택 |
+| [0023](0023-pocketop-backup-encrypted.md) | 암호화한 백업 하나 | 채택 |
 | [0024](0024-official-base-patched-on-phone.md) | 공식 Ubuntu base 를 폰에서 패치 | 일부 대체 |
 | [0025](0025-monitor-pacesetter-guest-adb.md) | 기준 화면을 모니터로 | 일부 대체 |
 | [0026](0026-settings-via-mcp-phone-hands-only.md) | 설정은 MCP 로 | 대체됨 |
@@ -61,5 +61,6 @@
 | [0065](0065-retired-guest-files-by-hash.md) | 물러난 게스트 파일: 낸 적 있는 내용의 해시로 우리 것인지 가리고, 앱이 지운다 | 채택 |
 | [0066](0066-server-agents-use-mcp.md) | 서버의 에이전트도 MCP 를 쓴다: 개발자 옵션의 스위치 하나, 서버 연결 확장의 ssh 통로 | 채택 |
 | [0067](0067-one-starter-and-taking-over.md) | 공식 확장을 '스타터' 하나로, 옛 확장은 엔진이 이어받는다 (`replaces` 여럿 → 하나), 파일로 깐 확장도 MCP 를 받는다 | 채택 |
+| [0068](0068-old-name-removed.md) | 이전 이름을 걷어낸다: 별칭 없이 바꾸고, 쓰던 폰은 앱이 한 번 옮긴다 | 채택 |
 
 새 ADR 은 빈 번호 가운데 가장 큰 것 다음을 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.

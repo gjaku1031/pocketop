@@ -24,7 +24,7 @@ git clone https://github.com/ghostty-org/ghostty.git && cd ghostty
 git checkout -b pocketop vt-1.0.2
 git cherry-pick -x 7e87c995d dd63f6986 9f5ca9111 dadd9bd85
 ANDROID_NDK_HOME=<NDK 27.1.12297006> zig build -Demit-lib-vt -Dtarget=aarch64-linux-android \
-  -Dsimd=false -Doptimize=ReleaseFast -Dlib-version-string=1.0.2+pocketop.1 --prefix out
+  -Dsimd=false -Doptimize=ReleaseFast -Dlib-version-string=1.0.2+deck.1 --prefix out
 # 아래 "빌드한 뒤에 한 일" 을 거쳐 <pocketop>/android/third_party/ghostty-vt/arm64-v8a/libghostty-vt.a 로 넣는다
 diff -r out/include <pocketop>/android/third_party/ghostty-vt/include   # 헤더가 바뀌었으면 pocketopvt.cpp 를 맞춘다
 ```
@@ -39,5 +39,5 @@ diff -r out/include <pocketop>/android/third_party/ghostty-vt/include   # 헤더
 
 새로 빌드하면 2·3 을 다시 하고, `strings` 로 빌드한 컴퓨터의 경로가 없는지 본다.
 
-`-Dlib-version-string` 은 cherry-pick 판을 구별하려고 붙인다 (`ghostty_build_info` 가 `1.0.2+pocketop.1` 을 돌려준다). 바탕이나 더한 commit 이 바뀌면 `pocketop.N` 을 올린다.
+`-Dlib-version-string` 은 cherry-pick 판을 구별하려고 붙인다 (`ghostty_build_info` 가 `1.0.2+deck.1` 을 돌려준다). 바탕이나 더한 commit 이 바뀌면 `deck.N` 을 올린다.
 시험: 같은 트리에서 `zig build test-lib-vt -Dsimd=false -Dtest-filter='storage limit'`, `-Dtest-filter=reflow`.

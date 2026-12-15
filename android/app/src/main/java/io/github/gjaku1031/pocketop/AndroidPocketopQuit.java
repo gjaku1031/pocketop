@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * 뒷 스레드에서 불리며, 화면·세션 일은 메인 스레드에 넘기고 기다린다. 단계마다 기다림에 상한을 둔다: 끄려고 누른 것이라 하나가 막혀도 다음으로 간다.
  * 로그 태그 {@value #TAG}.
  */
-final class AndroidDeckQuit implements PocketopQuit.Device {
+final class AndroidPocketopQuit implements PocketopQuit.Device {
     static final String TAG = "PocketopQuit";
     /** 경주 상주 내리기의 셸 시간 제한 (ms). 게스트 adb 로 붙는 데 보통 1~2초 */
     private static final long RACE_MS = 4_000;
@@ -44,7 +44,7 @@ final class AndroidDeckQuit implements PocketopQuit.Device {
     /** 컴포지터 프로세스의 이름 (매니페스트 android:process=":wayland") */
     private final String wayland;
 
-    AndroidDeckQuit(PocketopActivity act) {
+    AndroidPocketopQuit(PocketopActivity act) {
         this.act = act;
         this.app = act.getApplicationContext();
         this.wayland = app.getPackageName() + ":wayland";
