@@ -210,7 +210,7 @@ eq "가볍게: 예전 데스크탑(표시가 없다)도 사용자가 바꾼 것�
 fn() { sed -n '/^tweaks_wanted() {$/,/^}$/p' "$1"; }
 eq "판정 함수가 deck-desktop 과 deck-desktop-install 에서 같다" "$(fn "$A/deck-desktop.sh")" "$(fn "$R/usr/local/sbin/deck-desktop-install")"
 eq "판정 함수가 있다" 4 "$(fn "$A/deck-desktop.sh" | wc -l | tr -d ' ')"
-eq "Firefox 를 못 받아도 설치는 이어진다" 1 "$(grep -c '^/usr/local/sbin/deck-firefox-install || true$' "$R/usr/local/sbin/deck-desktop-install")"
+eq "Firefox 를 못 받아도 설치는 이어진다" 1 "$(grep -c '^ */usr/local/sbin/deck-firefox-install || true$' "$R/usr/local/sbin/deck-desktop-install")"
 over=$R/usr/local/share/deck/desktop-overlay/etc/xdg
 eq "기본 모양은 Breeze Dark" "ColorScheme=BreezeDark" "$(grep '^ColorScheme=' "$over/kdeglobals")"
 eq "기본 브라우저는 Firefox deb" 2 "$(grep -c '^x-scheme-handler/https\{0,1\}=firefox.desktop$' "$over/mimeapps.list")"

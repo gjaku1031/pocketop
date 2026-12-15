@@ -4,7 +4,7 @@ package io.github.gjaku1031.pocketop.guest;
  * 데스크탑 팩(DroidDeck 의 KDE Plasma, {@link GuestManifest#DESKTOP})을 공식 base 로 만든 rootfs 에 풀 때의 규칙 (#230, ADR-0024).
  * 팩은 DroidDeck 런타임 위에서 "더해지거나 바뀐 파일"만 담은 것이라 그대로 덮으면 우리 상태 파일이 런타임 것으로 바뀐다. 그래서
  *  - 이미 있는 파일은 덮지 않고 (TarExtract 의 keepExisting — dpkg 상태·계정 파일·1단계에서 깐 패키지가 지켜진다),
- *  - 합쳐야 하는 상태 파일은 {@link #ASIDE} 로 따로 꺼내 게스트의 deck-desktop-install 이 합치고,
+ *  - 합쳐야 하는 상태 파일과 패키지마다의 파일 목록은 {@link #ASIDE} 로 따로 꺼내 게스트의 deck-desktop-install 이 합치고,
  *  - Valve 자산과 그것을 가리키는 설정은 풀지 않는다 (Deck 의 기본 모양은 deck-desktop-install 이 Breeze 로 넣는다).
  */
 public final class DesktopPack {
@@ -12,6 +12,13 @@ public final class DesktopPack {
 
     /** 팩의 상태 파일을 따로 꺼내 두는 폴더 (rootfs 기준). 합친 뒤 deck-desktop-install 이 지운다 */
     public static final String ASIDE = "var/lib/deck/pack/";
+
+    /**
+     * 팩의 dpkg 파일 목록을 꺼내 두는 곳. 들이지 않는 패키지(돌지 않아 뺀 것, 사람이 지운 앱, 결정 102)의 파일을 desktop_pack.py 가
+     * 이것대로 걷는다. 사람이 지우고 설정만 남은 패키지는 rootfs 의 목록이 설정 파일만 적고 있어 팩의 것이 따로 있어야 한다
+     */
+    static final String LISTS = ASIDE + "lists/";
+    private static final String INFO = "var/lib/dpkg/info/";
 
     /** 따로 꺼내 합칠 파일: 팩 안 경로 → ASIDE 아래 이름 */
     private static final String[][] MERGED = {
@@ -63,6 +70,8 @@ public final class DesktopPack {
 
     public static final TarExtract.Rule RULE = (path, dir) -> {
         for (String[] m : MERGED) if (path.equals(m[0])) return ASIDE + m[1];
+        if (!dir && path.startsWith(INFO) && path.endsWith(".list") && path.indexOf('/', INFO.length()) < 0)
+            return LISTS + path.substring(INFO.length());
         for (String x : EXCLUDED) {
             if (x.endsWith("/") ? (path.startsWith(x) || path.equals(x.substring(0, x.length() - 1))) : path.equals(x)) return null;
         }

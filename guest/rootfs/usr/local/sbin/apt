@@ -1,0 +1,8 @@
+#!/bin/bash
+# Pocketop: 사람이 'apt install <이름>' 으로 깐 앱은 지운 앱 목록(결정 102)에서 풀고 진짜 apt 를 부른다.
+# 목록의 앱은 apt 규칙(Pin-Priority -1)으로 막혀 있어, apt 가 고르기 전에 풀어야 깔린다. 갱신 전에는 손으로 지운 앱을 목록에 적는다.
+# PATH 에서 /usr/local/sbin 이 /usr/bin 보다 앞이다 (sudo 도 그렇게 둔다). apt 와 apt-get 이 같은 글이다.
+for a; do
+  case $a in install|reinstall|upgrade|full-upgrade|dist-upgrade) /usr/local/sbin/pocketop-removed-apps apt "$@"; break ;; esac
+done
+exec "/usr/bin/${0##*/}" "$@"

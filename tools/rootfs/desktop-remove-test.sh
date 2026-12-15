@@ -2,6 +2,7 @@
 # deck-desktop-remove 가 무엇을 지우고 남기는지 (#17). 가짜 apt·dpkg 로 본다: 우분투·폰 없이, 1초.
 #  - 데스크탑 전부터 있던 것(status.before-desktop)과 전부터 autoremove 후보이던 것은 건드리지 않는다
 #  - 데스크탑과 Chrome 은 지우고, 끊겼다 다시 돌아도 처음에 적은 후보를 쓴다
+#  - 지운 앱 목록과 그 apt 규칙도 지운다 (결정 102)
 # usage: tools/rootfs/desktop-remove-test.sh   하나라도 틀리면 1
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -32,8 +33,9 @@ setup() {
   echo oldorphan > "$t/orphans"; : > "$t/did"; touch "$t/startplasma" "$t/state/desktop-installed"
   printf '%s\n' bash dolphin kwin-wayland libused plasma-workspace > "$t/state/desktop-packages"
   printf 'Package: bash\nStatus: install ok installed\n' > "$t/state/status.before-desktop"
+  mkdir -p "$t/pocketop"; echo kate > "$t/pocketop/removed-apps"; echo 'Package: kate' > "$t/pin"
 }
-run() { T=$t PATH=$t/bin:$PATH DECK_STATE=$t/state DECK_DESKTOP_BIN=$t/startplasma bash "$root/guest/rootfs/usr/local/sbin/deck-desktop-remove" > "$t/log" 2>&1; }
+run() { T=$t PATH=$t/bin:$PATH DECK_STATE=$t/state POCKETOP_STATE=$t/pocketop POCKETOP_PIN=$t/pin DECK_DESKTOP_BIN=$t/startplasma bash "$root/guest/rootfs/usr/local/sbin/deck-desktop-remove" > "$t/log" 2>&1; }
 same() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: '$3' (바란 것 '$2')"; cat "$t/log"; fail=1; fi; }
 left="bash jq libused oldorphan"
 
@@ -41,6 +43,7 @@ setup; run; same "끝까지 돈다" 0 $?
 same "남는 것: 전부터 있던 것·직접 깐 것·그것이 쓰는 것" "$left" "$(tr '\n' ' ' < "$t/installed" | sed 's/ $//')"
 same "전부터 있던 것은 저절로 깔린 것으로 표시하지 않는다" 0 "$(grep -c 'auto.*bash' "$t/did")"
 same "표시와 목록을 지운다" "" "$(ls "$t/state")"
+same "지운 앱 목록과 apt 규칙을 지운다" ":" "$(ls "$t/pocketop"):$(ls "$t/pin" 2>/dev/null)"
 run; same "목록이 없으면 아무것도 하지 않고 1" 1 $?
 
 setup; sed -i '/^kwin-wayland$\|^plasma-workspace$\|^google-chrome-stable$/d' "$t/installed"; rm "$t/startplasma"; touch "$t/break"

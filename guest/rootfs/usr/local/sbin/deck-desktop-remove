@@ -49,4 +49,6 @@ mapfile -t gone < <(comm -23 <(orphans) "$KEEP")
 apt-get clean
 [ ! -e "${DECK_DESKTOP_BIN:-/usr/bin/startplasma-wayland}" ] || { t "데스크탑이 아직 남아 있어요" "The desktop is still there" >&2; exit 1; }
 rm -f "$LIST" "$KEEP" "$DIR/status.before-desktop" "$DIR/desktop-pack-names" "$DIR/mesa-debs" "${DECK_LANG_RULE:-/etc/dpkg/dpkg.cfg.d/pocketop-lang}"
+# 지운 앱 목록과 그 apt 규칙도 (결정 102): 데스크탑을 다시 깔면 처음부터다. 지우는 동안은 desktop-installed 가 없어 목록에 더하지 않았다
+rm -f "${POCKETOP_STATE:-/var/lib/pocketop}/removed-apps" "${POCKETOP_PIN:-/etc/apt/preferences.d/pocketop-removed}"
 say "끝: 데스크탑을 지웠어요" "Done: the desktop is removed"

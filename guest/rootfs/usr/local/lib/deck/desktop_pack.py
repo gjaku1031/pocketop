@@ -11,11 +11,18 @@
   triggers-File  (경로, 패키지 이름)이 없는 줄만 더한다 (더한 패키지의 파일 트리거가 살아 있게. 아키텍처 표기만 다른 줄은 같은 것).
   passwd, group  없는 이름만 더한다 (패키지가 만든 시스템 계정). 번호가 겹치면 더하는 쪽이 빈 번호를 받는다.
 
+  lists          팩의 dpkg 파일 목록. 이미 있는 것은 두고 옮긴다 (앱이 다른 파일을 풀 때와 같다).
+
+들이지 않는 것 (결정 102, /usr/local/lib/pocketop/removed_apps.py): Pocketop 의 우분투에서 돌지 않아 기본에서 뺀 것(LEFT_OUT)과
+사람이 지운 앱. 상태에 더하지 않고, 앱이 팩에서 푼 그 파일을 팩의 파일 목록대로 걷는다. dpkg 가 아직 아는 것(깔린 채 파일을 지운 앱,
+설정만 남은 앱)은 상태를 두고 /etc 밖의 다시 풀린 것만 걷는다.
+
 팩이 들여온 패키지의 이름은 /var/lib/deck/desktop-packages 에 적는다: deck-desktop-remove 가 이것을 보고 지운다 (#17).
 팩에 든 이름 전부는 /var/lib/deck/desktop-pack-names 에 적는다: 확장 엔진이 먼저 있던 데스크탑의 것을 알아본다 (#167, ext_engine.py 의 desktop).
 
 사용법: desktop_pack.py merge [rootfs 폴더, 기본 /]
 """
+import importlib.util
 import os
 import sys
 
@@ -25,6 +32,32 @@ KO = next((v for v in map(os.environ.get, ("DECK_LANG", "LC_ALL", "LC_MESSAGES",
 
 def t(ko, en):
     return ko if KO else en
+
+
+# 앱이 팩의 dpkg 파일 목록(var/lib/dpkg/info/*.list)을 따로 꺼내 두는 곳 (DesktopPack.LISTS)
+LISTS = "var/lib/deck/pack/lists"
+
+
+def put_lists(root, skip):
+    """꺼내 둔 팩의 파일 목록을 dpkg 자리로 옮긴다. 이미 있는 것은 두고(앱이 다른 파일을 풀 때와 같다), 들이지 않는 패키지(skip)의 것은 옮기지 않는다"""
+    src = os.path.join(root, LISTS)
+    if not os.path.isdir(src):
+        return
+    info = os.path.join(root, "var/lib/dpkg/info")
+    for f in sorted(os.listdir(src)):
+        if f.rsplit(".", 1)[0].split(":", 1)[0] in skip or os.path.lexists(os.path.join(info, f)):
+            continue
+        os.replace(os.path.join(src, f), os.path.join(info, f))
+
+
+def load_removed_apps():
+    """사람이 지운 앱을 다루는 모듈 (같은 rootfs 의 /usr/local/lib/pocketop/). 게스트에 __pycache__ 를 남기지 않는다"""
+    sys.dont_write_bytecode = True
+    here = os.path.dirname(os.path.abspath(__file__))
+    spec = importlib.util.spec_from_file_location("removed_apps", os.path.join(here, "../pocketop/removed_apps.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 DROP_PREFIX = "droiddeck-"
@@ -53,20 +86,23 @@ def parse_status(path):
     return out
 
 
-def merge_status(cur, pack, orig):
-    """(합친 것, 더한 패키지 이름들, 더하지 않은 런타임 패키지 이름들)"""
+def merge_status(cur, pack, orig, skip=()):
+    """(합친 것, 더한 패키지 이름들, 더하지 않은 런타임 패키지 이름들, 들이지 않은 이름들). skip 은 지금 없으면 들이지 않을 이름"""
     merged = dict(cur)
-    added, runtime = [], []
+    added, runtime, left = [], [], []
     for key, (ver, block) in pack.items():
         name = key[0]
         if name.startswith(DROP_PREFIX) or key in cur:
+            continue
+        if name in skip:
+            left.append(name)
             continue
         if key in orig and orig[key][0] == ver:
             runtime.append(name)
             continue
         merged[key] = (ver, block)
         added.append(name)
-    return merged, added, runtime
+    return merged, added, runtime, left
 
 
 def desktop_names(pack, orig, before):
@@ -106,11 +142,11 @@ def trigger_key(line):
     return path, who.split("/", 1)[0].split(":", 1)[0]
 
 
-def merge_triggers(cur, pack):
-    """앞선 합치기가 이미 겹쳐 넣은 줄(예전 합치기는 줄 글자로만 비교했다)도 하나만 남긴다"""
+def merge_triggers(cur, pack, left=()):
+    """앞선 합치기가 이미 겹쳐 넣은 줄(예전 합치기는 줄 글자로만 비교했다)도 하나만 남긴다. 들이지 않은 패키지(left)의 줄은 더하지 않는다"""
     have, out, extra = set(), [], []
     for i, l in enumerate(cur + pack):
-        if trigger_key(l) in have:
+        if trigger_key(l) in have or (i >= len(cur) and trigger_key(l)[1] in left):
             continue
         have.add(trigger_key(l))
         out.append(l)
@@ -175,9 +211,10 @@ def merge(root):
             print("desktop_pack: " + t("없음: %s (팩을 먼저 풀어야 해요)", "missing: %s (unpack the pack first)") % need, file=sys.stderr)
             return 1
 
+    ra = load_removed_apps()
     cur = parse_status(os.path.join(dpkg, "status"))
     pack, orig = parse_status(os.path.join(aside, "status")), parse_status(orig_status)
-    merged, added, runtime = merge_status(cur, pack, orig)
+    merged, added, runtime, left = merge_status(cur, pack, orig, ra.skipped(root))
     backup = os.path.join(root, "var/lib/deck/status.before-desktop")
     if not os.path.exists(backup):
         with open(os.path.join(dpkg, "status"), encoding="utf-8", errors="replace") as f:
@@ -188,6 +225,15 @@ def merge(root):
     write_atomic(os.path.join(dpkg, "status"), "".join(block + "\n\n" for _, block in merged.values()))
     print(t("   패키지 %d개 더함 (전체 %d), 런타임 패키지 %d개는 apt 가 필요한 것만 깜",
             "   %d packages added (%d in all); of %d runtime packages, apt installs only what is needed") % (len(added), len(merged), len(runtime)))
+    # 들이지 않은 것의 파일은 앱이 이미 풀었다: 걷는다. dpkg 가 아직 아는 것(깔린 채 파일을 지운 앱, 설정만 남은 앱)은 비었던 자리에 다시 풀린 것을 걷는다
+    left = sorted(set(left))
+    hand = sorted(ra.recorded(root) & {k[0] for k in cur} & {k[0] for k in pack})
+    lists = LISTS if os.path.isdir(os.path.join(root, LISTS)) else ra.INFO   # 팩의 파일 목록을 따로 꺼내지 않던 앱이 푼 것이면 rootfs 의 것
+    put_lists(root, set(left) | set(hand))
+    gone = ra.drop(root, left, lists) + ra.drop(root, hand, lists, keep_etc=True)
+    ra.drop_info(root, set(left))
+    if left or hand:
+        print(t("   들이지 않음: %s (파일 %d개 걷음)", "   Left out: %s (%d files taken back)") % (" ".join(left + hand), gone))
 
     div_path = os.path.join(dpkg, "diversions")
     with open(div_path, encoding="utf-8", errors="replace") as f:
@@ -204,7 +250,7 @@ def merge(root):
     triggers, passwd, group = os.path.join(dpkg, "triggers/File"), os.path.join(root, "etc/passwd"), os.path.join(root, "etc/group")
     users, groups = merge_accounts(read_lines(passwd), read_lines(group), read_lines(os.path.join(aside, "passwd")), read_lines(os.path.join(aside, "group")))
     for name, target, cur_lines, (lines, extra) in (
-            ("triggers-File", triggers, read_lines(triggers), merge_triggers(read_lines(triggers), read_lines(os.path.join(aside, "triggers-File")))),
+            ("triggers-File", triggers, read_lines(triggers), merge_triggers(read_lines(triggers), read_lines(os.path.join(aside, "triggers-File")), set(left))),
             ("passwd", passwd, read_lines(passwd), (read_lines(passwd) + users, users)),
             ("group", group, read_lines(group), (read_lines(group) + groups, groups))):
         if lines != cur_lines:
