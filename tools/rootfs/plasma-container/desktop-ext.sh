@@ -96,6 +96,9 @@ press files; eq "앞에 있으면 내린다" "org.kde.dolphin:down" "$(wins)"
 press settings; until_ 20 has_win systemsettings; press org.kde.dolphin; eq "뒤에 있으면 앞으로 (id 로 짝지은 앱)" "kdesystemsettings:up org.kde.dolphin:up*" "$(wins)"
 press settings; press settings; eq "실행 항목과 이름이 다른 창(시스템 설정)도 알아본다" "kdesystemsettings:down org.kde.dolphin:up*" "$(wins)"
 press terminal; until_ 20 has_win konsole; eq "터미널 확장이 없으면 Konsole" 1 "$(wins | grep -c konsole:up)"
+pkill -x dolphin; until_ 10 gone dolphin
+for _ in 1 2 3; do (press files &); sleep 0.15; done; until_ 20 has_win dolphin; sleep 8
+eq "창이 뜨기 전에 따다닥 눌러도 하나만 연다" 1 "$(wins | grep -o org.kde.dolphin: | wc -l)"
 eq "없는 앱" 1 "$(run $L "" $L open no.such.app > /dev/null 2>&1; echo $?)"
 old=$(l_file Alt+,); f=$(l_file Alt+F)
 l_set $'Alt+F=org.kde.konsole\nAlt+,=settings\nAlt+Delete=files'
