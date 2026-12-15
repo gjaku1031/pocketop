@@ -3,6 +3,7 @@
 
 진짜 Hangover 와 카카오톡을 받아 깔고 띄우는 것은 손으로 본다: 400 MB 를 받고, 약관에 답할 사람이 있어야 한다.
 """
+import fcntl
 import importlib.util
 import io
 import os
@@ -12,6 +13,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 import zlib
 
@@ -180,6 +182,25 @@ def dib(width, height, bits, pixels, mask=None):
     return struct.pack("<IiiHHIIiiII", 40, width, height * 2, 1, bits, 0, 0, 0, 0, 0, 0) + colour + masks
 
 
+def fakes(test, scripts):
+    """흉내 명령들을 둔 폴더 (PATH 앞에 둔다). 스크립트 안의 $D 는 그 폴더: 기록과 표시 파일을 거기 둔다"""
+    d = tempfile.mkdtemp()
+    test.addCleanup(shutil.rmtree, d)
+    for name, body in scripts.items():
+        with open(os.path.join(d, name), "w") as f:
+            f.write("#!/bin/sh\nD=%s\n%s\n" % (d, body))
+        os.chmod(os.path.join(d, name), 0o755)
+    return d
+
+
+def lines(path):
+    try:
+        with open(path) as f:
+            return f.read().splitlines()
+    except FileNotFoundError:
+        return []
+
+
 class Icon(unittest.TestCase):
     """깔린 카카오톡의 로고 꺼내기 (lib/icon.py). 진짜 KakaoTalk.exe 는 쓰지 않는다: 작은 PE 를 여기서 만든다"""
 
@@ -242,8 +263,11 @@ class Icon(unittest.TestCase):
         home = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, home)
 
+        bin_ = fakes(self, {"pocketop-ext": "exit 0"})
+
         def install():
-            subprocess.run([KAKAO + "/install.sh"], cwd=KAKAO, env=dict(os.environ, HOME=home), check=True)
+            subprocess.run([KAKAO + "/install.sh"], cwd=KAKAO, check=True,
+                           env=dict(os.environ, HOME=home, POCKETOP_EXT_STATE=home + "/state", PATH=bin_ + ":" + os.environ["PATH"]))
             with open(home + "/.local/share/applications/pocketop-kakaotalk.desktop") as f:
                 return f.read()
         folder = home + "/.local/share/kakaotalk"
@@ -257,6 +281,125 @@ class Icon(unittest.TestCase):
         self.assertEqual(entry, install(), "항목은 같다 (엔진이 지키는 파일)")
         with open(folder + "/pocketop-icon.png", "rb") as f:
             self.assertEqual(self.BIG, f.read())
+
+
+# 앱에 부탁한 것을 $D/ext 에 적는다. $D/ended 가 있으면 띄운 프로그램이 끝난 뒤에 부탁한 것이다. $D/code 가 있으면 그 코드로, $D/old 면 clear 만 4 (0.5.2 전의 앱)
+EXT = """{ printf '%s' "$*"; [ ! -e $D/ended ] || printf ' (끝난 뒤)'; echo; } >> $D/ext
+[ "$1" != clear ] || [ ! -e $D/old ] || exit 4
+[ ! -e $D/code ] || exit "$(cat $D/code)"
+exit 0"""
+
+
+class Guide(unittest.TestCase):
+    """깐 뒤의 안내 (install.sh): 카카오톡을 받기 전에 한 번만 알린다"""
+
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.home)
+        self.d = fakes(self, {"pocketop-ext": EXT})
+        self.folder = self.home + "/.local/share/kakaotalk"
+
+    def install(self, action="install"):
+        subprocess.run([KAKAO + "/install.sh"], cwd=KAKAO, check=True, env=dict(
+            os.environ, HOME=self.home, LANG="ko_KR.UTF-8", POCKETOP_ACTION=action, POCKETOP_EXT_STATE=self.home + "/state",
+            PATH=self.d + ":" + os.environ["PATH"]))
+        return [x for x in lines(self.d + "/ext") if x.startswith("notify --tag guide ")]
+
+    def test_once(self):
+        """깔고, 다시 깔고(업데이트), 올려도 처음 한 번만"""
+        said = self.install()
+        self.assertEqual(1, len(said))
+        self.assertIn("설치 창", said[0])
+        self.assertIn("30초", said[0])
+        self.assertEqual(1, len(self.install("update")))
+        self.assertEqual(1, len(self.install("update")))
+
+    def test_again_when_not_told(self):
+        """앱에 닿지 못했으면 다음 설치·업데이트 때 다시 해 본다"""
+        with open(self.d + "/code", "w") as f:
+            f.write("5")
+        self.assertEqual(1, len(self.install()))
+        os.unlink(self.d + "/code")
+        self.assertEqual(2, len(self.install("update")))
+        self.assertEqual(2, len(self.install("update")))
+
+    def test_not_when_installed(self):
+        """카카오톡이 이미 깔려 있으면 (1.0.0 에서 쓰던 사람이 올림) 알릴 것이 없다"""
+        os.makedirs(self.folder + "/drive_c/Program Files/Kakao/KakaoTalk")
+        with open(self.folder + "/drive_c/Program Files/Kakao/KakaoTalk/KakaoTalk.exe", "wb") as f:
+            f.write(pe_icons([(1, Icon.BIG, 256, 32)]))
+        self.assertEqual([], self.install("update"))
+
+
+class Opening(unittest.TestCase):
+    """bin/kakaotalk 이 띄우는 동안의 '여는 중': 창이 뜨거나 띄운 것이 끝나면 거둔다. KWin 과 Wine 은 흉내다"""
+
+    WINE = "/opt/pocketop/bin/pocketop-wine"
+
+    def setUp(self):
+        if os.path.exists(self.WINE):
+            self.skipTest(self.WINE + " 가 이미 있다")
+        made = [p for p in ("/opt/pocketop", "/opt/pocketop/bin") if not os.path.isdir(p)]
+        for p in made:
+            os.mkdir(p)
+        self.addCleanup(lambda: [os.rmdir(p) for p in reversed(made)])
+        self.home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.home)
+        # $D/show 가 있으면 1초 뒤에 창이 뜬다. 프로그램은 4초 돌고 끝난다
+        self.d = fakes(self, {
+            "pocketop-ext": EXT,
+            "gdbus": """case "$*" in
+  *WindowsRunner*) if [ -e $D/window ]; then echo "([('0_{1234}', 'KakaoTalk', '', 100, 1.0, {})],)"; else echo "([],)"; fi ;;
+  *getWindowInfo*) echo "({'caption': <'KakaoTalk'>, 'resourceClass': <'kakaotalk.exe'>},)" ;;
+esac""",
+            "pocketop-wine": """[ "$1" = run ] || exit 0
+echo "$*" >> $D/run
+if [ -e $D/show ]; then sleep 1; : > $D/window; fi
+sleep 3
+: > $D/ended"""})
+        with open(self.WINE, "w") as f:
+            f.write("#!/bin/sh\nexec %s/pocketop-wine \"$@\"\n" % self.d)
+        os.chmod(self.WINE, 0o755)
+        self.addCleanup(os.unlink, self.WINE)
+        self.folder = self.home + "/.local/share/kakaotalk"
+        os.makedirs(self.folder + "/drive_c/Program Files/Kakao/KakaoTalk")
+        with open(self.folder + "/drive_c/Program Files/Kakao/KakaoTalk/KakaoTalk.exe", "wb") as f:
+            f.write(b"MZ")
+        with open(self.folder + "/pocketop-icon.png", "wb") as f:
+            f.write(b"png")
+        os.utime(self.folder + "/pocketop-icon.png", (time.time() + 60,) * 2)   # 꺼낸 로고가 새것이다
+
+    def launch(self, want=3):
+        subprocess.run([KAKAO + "/bin/kakaotalk"], check=True, timeout=60, env=dict(
+            os.environ, HOME=self.home, LANG="ko_KR.UTF-8", PATH=self.d + ":" + os.environ["PATH"]))
+        self.assertEqual(1, len(lines(self.d + "/run")), "띄웠다")
+        deadline = time.time() + 15   # 지켜보는 것은 따로 돈다: 거둘 때까지 기다린다
+        while time.time() < deadline and len(lines(self.d + "/ext")) < want:
+            time.sleep(0.2)
+        return lines(self.d + "/ext")
+
+    def test_until_the_window(self):
+        open(self.d + "/show", "w").close()
+        said = self.launch()
+        self.assertEqual("clear opening", said[0])
+        self.assertTrue(said[1].startswith("notify --tag opening --quiet 카카오톡을 여는 중"), said[1])
+        self.assertEqual(["clear opening"], said[2:], "창이 떴을 때, 프로그램이 끝나기 전에 거둔다")
+        self.assertFalse([x for x in said if "guide" in x], "깐 뒤의 안내는 띄울 때 다시 나오지 않는다")
+
+    def test_until_the_end(self):
+        """창이 뜨지 못하고 끝나면 그때 거둔다"""
+        self.assertEqual(["clear opening (끝난 뒤)"], self.launch()[2:])
+
+    def test_not_when_running(self):
+        """이미 떠 있으면 (트레이가 잠금을 쥠) 창은 곧바로 나온다: 알리지 않는다"""
+        with open(self.folder + "/.pocketop-tray", "a+") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertEqual([], self.launch(0))
+
+    def test_not_on_old_app(self):
+        """거두기가 없는 앱에는 알리지 않는다: 거두지 못한 줄이 남는다"""
+        open(self.d + "/old", "w").close()
+        self.assertEqual(["clear opening"], self.launch(1))
 
 
 SAID = """PE checksum   : 056FE1EC
