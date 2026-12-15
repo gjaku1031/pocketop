@@ -33,13 +33,13 @@ import java.util.function.Consumer;
  *     소식은 그 합성이 집힌 시각도 준다: 자리마다 재면({@code stats}) 같은 값끼리가 한 합성이라 박자마다 실제로 나간 자리를 안다.
  *     그 전이거나 {@code gui "mouse probe swap"} 이면 커서 레이어의 버퍼를 같은 그림의 다음 장으로 갈아 끼운 release fence (#233).
  * 커서를 모니터 창에 그리는 길(오버레이)은 재지 않는다: 그 길로 커서를 그리던 모니터 터미널은 #412 ② 에서 걷어 냈다.
- * 메인 스레드에서 부른다. fence 는 SurfaceFlinger 의 스레드로 오고, 신호를 기다리는 일은 제 스레드(deck-mouse-lag)가 한다.
+ * 메인 스레드에서 부른다. fence 는 SurfaceFlinger 의 스레드로 오고, 신호를 기다리는 일은 제 스레드(pocketop-mouse-lag)가 한다.
  * 안드로이드 13 부터다 (release fence 를 받는 공개 API).
  */
 @RequiresApi(33)
 @NotShown("디버그 인텐트의 답과 로그")
 final class MouseLagProbe {
-    private static final String TAG = DeckActivity.TAG;
+    private static final String TAG = PocketopActivity.TAG;
     /** 기록 파일 (앱 files 폴더 아래). tools/debug/mouse-lag.sh 가 받아 간다 */
     static final String FILE = "mouse-lag.tsv";
     /** 기록을 멈춘 뒤 마지막 fence 들을 기다리는 시간 */
@@ -52,7 +52,7 @@ final class MouseLagProbe {
     private final File out;
     /** 한 줄로 서는 스레드 하나. 재지 않는 동안은 없다 (10초 쉬면 끝난다): Activity 가 다시 만들어질 때마다 스레드가 남지 않게 */
     private final ExecutorService fences = new ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
-            r -> new Thread(r, "deck-mouse-lag"));
+            r -> new Thread(r, "pocketop-mouse-lag"));
     /** 기록 번호: 새 기록을 시작하면 앞 기록의 끝내기 예약은 아무 일도 하지 않는다 */
     private int run;
     /** 커서 레이어의 표시 시각을 받는 길 (디버그 {@code gui "mouse probe …"}) */
@@ -109,7 +109,7 @@ final class MouseLagProbe {
         }
     }
 
-    /** 디버그 {@code gui "mouse probe stats|sparse|swap"} (#256): 커서 레이어의 표시 시각을 받는 길. Deck 을 다시 띄우면 안드로이드 15 부터 stats. 답 */
+    /** 디버그 {@code gui "mouse probe stats|sparse|swap"} (#256): 커서 레이어의 표시 시각을 받는 길. Pocketop 을 다시 띄우면 안드로이드 15 부터 stats. 답 */
     String probe(Way to) {
         if (to != Way.SWAP && !Api.android15())
             return "실패: 트랜잭션 완료 소식은 안드로이드 15 부터 — 버퍼 갈아 끼우기로 잰다";

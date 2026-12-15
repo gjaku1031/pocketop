@@ -15,7 +15,7 @@ public final class FileCommands {
     /** 글꼴·설정 파일의 상한 */
     static final int MAX_FONT = 32 << 20, MAX_TEXT = 4 << 20;
 
-    /** 게스트 파일과 Deck 의 설정 저장소 */
+    /** 게스트 파일과 Pocketop 의 설정 저장소 */
     public interface Port {
         /** 게스트 경로의 파일을 읽는다 (max 를 넘으면 ShownFailure) */
         byte[] read(String guestPath, int max) throws IOException;
@@ -24,12 +24,12 @@ public final class FileCommands {
         /** 고른 파일의 보일 이름 */
         String pickedName(String picked);
         void write(String guestPath, byte[] data) throws IOException;
-        /** Deck·문라이트 설정을 파일 글로 */
+        /** Pocketop·문라이트 설정을 파일 글로 */
         String exportSettings();
-        /** 설정 파일 글을 살펴 저장소를 바꾼다. 돌려주는 값: 한 일 한 줄 (버린 키 포함). Deck 설정 파일이 아니면 IOException */
+        /** 설정 파일 글을 살펴 저장소를 바꾼다. 돌려주는 값: 한 일 한 줄 (버린 키 포함). Pocketop 설정 파일이 아니면 IOException */
         String importSettings(String text) throws IOException;
-        /** Deck 을 내렸다 다시 띄운다 (돌아오지 않는다) */
-        void restartDeck();
+        /** Pocketop 을 내렸다 다시 띄운다 (돌아오지 않는다) */
+        void restartPocketop();
         /** 글꼴 파일(ttf·otf)을 터미널 글꼴로 넣고 그 글꼴로 바꾼다. 읽을 수 없는 글꼴이면 IOException */
         void installFont(byte[] font) throws IOException;
         /** 색 테마 글(ghostty·kitty 테마 파일)을 가져와 그 테마로 바꾼다. 돌려주는 값: 테마 이름. 읽지 못하면 IOException */
@@ -57,7 +57,7 @@ public final class FileCommands {
                     return jobs.schedule(Texts.get(R.string.file_settings_import_title), job -> {
                         String did = port.importSettings(text);
                         job.done(Texts.get(R.string.file_restarted, did));
-                        port.restartDeck();
+                        port.restartPocketop();
                         return null;
                     });
                 }));

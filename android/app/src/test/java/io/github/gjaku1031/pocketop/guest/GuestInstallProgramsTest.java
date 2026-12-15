@@ -81,7 +81,7 @@ class GuestInstallProgramsTest {
 
     /** 거꾸로면 확장 되돌리기가 자리를 잡아 끊긴 우분투 일이 이어지지 않는다 */
     @Test void 앱이_뜰_때_우분투_일을_확장_일보다_먼저_잇는다() throws IOException {
-        String s = Files.readString(Path.of("src/main/java/io/github/gjaku1031/pocketop/DeckService.java"), StandardCharsets.UTF_8);
+        String s = Files.readString(Path.of("src/main/java/io/github/gjaku1031/pocketop/PocketopService.java"), StandardCharsets.UTF_8);
         int ubuntu = s.indexOf(".resumeCut();"), extension = s.indexOf(".recoverAndTell();"), services = s.indexOf(".services().on();");
         assertTrue(ubuntu > 0 && extension > ubuntu && services > extension, ubuntu + " " + extension + " " + services);
     }

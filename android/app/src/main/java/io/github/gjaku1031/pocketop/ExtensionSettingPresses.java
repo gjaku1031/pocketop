@@ -12,7 +12,7 @@ import java.util.function.UnaryOperator;
 
 /** 확장의 설정 줄을 누른 뒤의 일 (#40, 규격 3.8). 안드로이드 클래스를 쓰지 않는다 (단위 시험). 메인 스레드 전용 */
 final class ExtensionSettingPresses {
-    /** 폰 덱의 것 */
+    /** 폰 화면의 것 */
     interface Port {
         /** 값을 바꾼다 ({@code ExtensionSettings.change}). 파일을 쓰므로 딴 스레드에서 */
         void change(ExtensionSetting s, UnaryOperator<Object> to);

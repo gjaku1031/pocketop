@@ -9,13 +9,13 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** 백업 진행 module 의 가짜 Deck 쪽 (#480): 한 일을 차례로 적는다. MCP 백업 명령 시험도 쓴다 */
+/** 백업 진행 module 의 가짜 Pocketop 쪽 (#480): 한 일을 차례로 적는다. MCP 백업 명령 시험도 쓴다 */
 public final class FakeBackupPort implements BackupRunner.Port {
     /** 한 일 차례 (여러 스레드에서 적는다) */
     public final List<String> did = Collections.synchronizedList(new ArrayList<>());
     public volatile boolean screen = true, extensionBusy;
     public volatile boolean settleInterrupted;
-    /** export 가 할 일 (없으면 진행 한 줄 뒤 "다운로드/Deck/b.deckbak" 를 돌려준다) */
+    /** export 가 할 일 (없으면 진행 한 줄 뒤 "다운로드/Pocketop/b.deckbak" 를 돌려준다) */
     public volatile ExportWork exportWork;
     public volatile BackupRunner.Source last;
     /** 데스크탑 풀기가 던진다 (메인 스레드 30초 시간 넘김 같은 것) */

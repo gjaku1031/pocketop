@@ -29,7 +29,7 @@ class InputShellTest {
     @Test void 상주가_떠_있다는_답만_떠_있는_것이다() {
         assertTrue(InputShell.running("입력 상주 상태: 입력 상주 pid 4321 · 문 127.0.0.1:40123\n"));
         assertFalse(InputShell.running("입력 상주 상태: 입력 상주 없음\n"));
-        assertFalse(InputShell.running("입력 상주 상태: 실패: status 가 예외로 끝남 (logcat DeckShellInput)\n"));
+        assertFalse(InputShell.running("입력 상주 상태: 실패: status 가 예외로 끝남 (logcat PocketopShellInput)\n"));
         assertFalse(InputShell.running(""), "app_process 가 뜨지 못했다");
     }
 

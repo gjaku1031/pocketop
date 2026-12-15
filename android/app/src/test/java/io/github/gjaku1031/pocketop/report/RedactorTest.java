@@ -79,12 +79,12 @@ class RedactorTest {
     /** 진단에 쓰는 글은 그대로다 */
     @ParameterizedTest
     @ValueSource(strings = {
-            "12-13 10:20:30.123  1234  1250 I DeckPacesetter: 상태 APPLIED — 119.88Hz",
+            "12-13 10:20:30.123  1234  1250 I PocketopPacesetter: 상태 APPLIED — 119.88Hz",
             "컴포지터 시작 2560x1440 120, 박자 off",
             "127.0.0.1 훑기 30000~40000 → 37123 (812ms)",
             "Setting up libqt6waylandclient6 (6.8.3-1ubuntu2) ...",
             "Get:1 http://ports.ubuntu.com/ubuntu-ports resolute/main arm64 Packages",
-            "\tat io.github.gjaku1031.pocketop.DeckActivity.onCreate(DeckActivity.java:196)",
+            "\tat io.github.gjaku1031.pocketop.PocketopActivity.onCreate(PocketopActivity.java:196)",
             "java.lang.NullPointerException: Attempt to invoke virtual method 'int android.view.Display.getDisplayId()' on a null object reference",
             "file:///usr/share/plasma/shells/org.kde.plasma.desktop/contents/views/Panel.qml:12: TypeError",
             "받음 base.tar 123456 B",
@@ -118,7 +118,7 @@ class RedactorTest {
         assertEquals(one, r.clean(one), "두 번 가려도 그대로다");
     }
 
-    /** 컴포지터가 두른 창 제목 (cpp/deckpace/masked_title.c) */
+    /** 컴포지터가 두른 창 제목 (cpp/pocketoppace/masked_title.c) */
     @Test
     void 창_제목은_지운다() {
         assertEquals("I DroidDeckWayland: [window] opened \"<가림>\" (kate) 800x600", r.clean("I DroidDeckWayland: [window] opened \"⟦지어낸 글.txt⟧\" (kate) 800x600"));

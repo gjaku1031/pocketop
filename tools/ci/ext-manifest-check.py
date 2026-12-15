@@ -68,7 +68,7 @@ RULES = {
     "widgets-app-version": "데스크탑 바탕의 위젯(slot desktop)이나 widgetLayout 을 쓰면 minAppVersion 이 0.5.0 이상이어야 함: 그 앞의 앱은 이것을 모른다",
     "keys-app-version": "설정 종류 keys 를 쓰면 minAppVersion 이 0.5.0 이상이어야 함: 그 앞의 앱은 이 종류를 모른다",
     "mcp-servers-app-version": "permissions.mcp 가 servers 이면 minAppVersion 이 0.5.4 이상이어야 함: 그 앞의 앱은 이 값을 모른다",
-    "single-wallpaper": "폰 덱 배경에 묶인 설정 항목은 하나만",
+    "single-wallpaper": "폰 화면 배경에 묶인 설정 항목은 하나만",
     "script-in-bundle": "스크립트와 아이콘은 받은 자산(assets/)이 아니라 묶음 안의 파일이어야 함",
     "bundle": "묶음 폴더가 규격에 맞지 않음",
 }
@@ -471,10 +471,10 @@ def cross(m):
             images = [c["image"] for c in s.get("choices", [])]
             if len(set(images)) != len(images):
                 add(f"{at}/choices", "setting-default", "같은 image 가 두 번")
-            if s.get("deck") == "wallpaper":
+            if s.get("pocketop") == "wallpaper":
                 wallpapers += 1
                 if wallpapers > 1:
-                    add(f"{at}/deck", "single-wallpaper", RULES["single-wallpaper"])
+                    add(f"{at}/pocketop", "single-wallpaper", RULES["single-wallpaper"])
             if "desktop" in s and tuple(int(n) for n in m["minAppVersion"].split(".")) < DESKTOP_SINCE:
                 add("/minAppVersion", "desktop-app-version", RULES["desktop-app-version"])
 
@@ -485,7 +485,7 @@ def cross(m):
     if ("widgetLayout" in m or any(w["slot"] == "desktop" for w in widgets.values())) and tuple(int(n) for n in m["minAppVersion"].split(".")) < WIDGETS_SINCE:
         add("/minAppVersion", "widgets-app-version", RULES["widgets-app-version"])
     layouts = [("/widgetLayout", m.get("widgetLayout", {}))]
-    layouts += [(f"/themes/{t}/deck/widgets", theme.get("deck", {}).get("widgets", {})) for t, theme in enumerate(m.get("themes", []))]
+    layouts += [(f"/themes/{t}/pocketop/widgets", theme.get("pocketop", {}).get("widgets", {})) for t, theme in enumerate(m.get("themes", []))]
     for where, places in layouts:
         for slot, order in places.items():
             for i, ref in enumerate(order):
@@ -525,9 +525,9 @@ def check_value(schema, m):
 
 
 # ---------- 테마의 색 (규격 3.7) ----------
-# 규칙과 처음 색은 앱의 ui/DeckColors 와 같다. 한쪽만 고치면 이 도구의 --selftest 나 DeckColorsTest 가 걸린다 (둘 다 examples/colors.json 을 읽는다)
+# 규칙과 처음 색은 앱의 ui/PocketopColors 와 같다. 한쪽만 고치면 이 도구의 --selftest 나 PocketopColorsTest 가 걸린다 (둘 다 examples/colors.json 을 읽는다)
 READABLE, READABLE_ON_BACKGROUND, VISIBLE = 3, 4.5, 2.5
-DECK = {"background": "#11111b", "text": "#cdd6f4", "card": "#1e1e2e"}
+POCKETOP = {"background": "#11111b", "text": "#cdd6f4", "card": "#1e1e2e"}
 
 
 def rgb(color):
@@ -545,7 +545,7 @@ def contrast(a, b):
 
 def color_notes(colors):
     """테마가 적은 색에서 (앱이 바꿔 쓰는 것, 그대로 쓰지만 잘 안 보이는 것). 둘 다 {이름: 글}"""
-    get = lambda name: rgb(colors.get(name, DECK[name]))
+    get = lambda name: rgb(colors.get(name, POCKETOP[name]))
     fixed, faint = {}, {}
     back, text, card = get("background"), get("text"), get("card")
     if (c := contrast(text, back)) < READABLE_ON_BACKGROUND:
@@ -570,8 +570,8 @@ def notes(m):
     """[(자리, 글)]. 틀린 것은 아니지만 만든 사람이 알아야 하는 것"""
     out = []
     for t, theme in enumerate(m.get("themes", [])):
-        for found in color_notes(theme.get("deck", {}).get("colors", {})):
-            out += [(f"/themes/{t}/deck/colors/{name}", text) for name, text in found.items()]
+        for found in color_notes(theme.get("pocketop", {}).get("colors", {})):
+            out += [(f"/themes/{t}/pocketop/colors/{name}", text) for name, text in found.items()]
     return out
 
 
@@ -648,7 +648,7 @@ def check_bundle(schema, folder):
         need += [(at, icon, False) for at, icon in icons if not icon.startswith("nf:")]
         for t, theme in enumerate(m.get("themes", [])):
             need += [(f"/themes/{t}/desktop/{k}", theme["desktop"][k], True) for k in ("apply", "revert") if k in theme.get("desktop", {})]
-            for part in ("deck", "desktop"):
+            for part in ("pocketop", "desktop"):
                 picture = theme.get(part, {}).get("wallpaper")
                 if picture and not picture.startswith("#"):
                     need.append((f"/themes/{t}/{part}/wallpaper", picture, False))

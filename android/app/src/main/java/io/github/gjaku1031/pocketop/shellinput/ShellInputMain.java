@@ -154,7 +154,7 @@ public final class ShellInputMain {
                 Log.e(TAG, "장치를 쥔 채 본 고리가 " + LoopGuard.STALL_NS / 1_000_000_000L + "초 넘게 돌지 않음: 프로세스를 끝낸다 (커널이 독점을 푼다)");
                 Runtime.getRuntime().halt(EXIT_STALLED);
             }
-        }, "deck-input-guard");
+        }, "pocketop-input-guard");
         t.setDaemon(true);
         t.start();
     }
@@ -193,7 +193,7 @@ public final class ShellInputMain {
                     SystemClock.sleep(200);
                 }
             }
-        }, "deck-input-door");
+        }, "pocketop-input-door");
         t.setDaemon(true);
         t.start();
     }

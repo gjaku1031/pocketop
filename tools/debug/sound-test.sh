@@ -52,7 +52,7 @@ pick_device; need_free
 [ -z "$play" ] || has_run_as || die "release 종류에는 시험음을 넣을 수 없다. 소리를 다른 데서 틀고 --no-play 나 --any 로 잰다"
 
 tmp=$(mktemp -d) sent='' far=/data/local/tmp/pocketop-sound
-GUEST=files/.wayland-rt/pocketop-sound.wav   # 게스트의 /run/deck
+GUEST=files/.wayland-rt/pocketop-sound.wav   # 게스트의 /run/pocketop
 # shellcheck disable=SC2317,SC2329  # trap 이 부른다 (번호는 shellcheck 판마다 다르다)
 cleanup() {
   set +e
@@ -98,7 +98,7 @@ if [ -n "$play" ]; then
   total=$((wait + secs + 10))
   judge tone "$tmp/tone.wav" "$total" "${gap[@]}" || usage
   as_app sh -c "'cat > $GUEST'" < "$tmp/tone.wav" || die "시험음을 우분투에 넣지 못함 (데스크탑이 떠 있나)"
-  intent guicmd "timeout $total $play /run/deck/${GUEST##*/}"
+  intent guicmd "timeout $total $play /run/pocketop/${GUEST##*/}"
   sleep "$wait"
 fi
 

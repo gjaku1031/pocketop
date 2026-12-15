@@ -59,7 +59,7 @@ class CameraListTest {
         assertEquals(List.of("back", "back:ultrawide", "back:ultrawide2", "usb", "usb:2", "off"), keys(l));
         assertEquals("후면 초광각 2", l.get(2).label);
         assertEquals("USB 카메라 2", l.get(4).label);
-        for (Entry e : l) assertTrue(io.github.gjaku1031.pocketop.settings.DeckSettings.cameraKey(e.key), "설정이 받는 꼴: " + e.key);
+        for (Entry e : l) assertTrue(io.github.gjaku1031.pocketop.settings.PocketopSettings.cameraKey(e.key), "설정이 받는 꼴: " + e.key);
     }
 
     @Test void 기본은_전면() {

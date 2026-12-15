@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Deck 코드의 lint 는 그대로 엄격하다 (build.gradle 의 lint 블록, ADR-0012 관문 2). 여기는 남의 jar 안의 것만 뺀다. -->
+<!-- Pocketop 코드의 lint 는 그대로 엄격하다 (build.gradle 의 lint 블록, ADR-0012 관문 2). 여기는 남의 jar 안의 것만 뺀다. -->
 <lint>
-    <!-- :moonlight 가 쓰는 BouncyCastle(bcpkix) jar 안의 클래스가 걸린다. Deck 은 그 클래스를 쓰지 않고, 고칠 수도 없다.
-         Deck 과 가져온 문라이트 코드의 TLS 검증(NvHTTP: 페어링 때 받은 인증서만 믿음)은 이 검사 대상 그대로다 -->
+    <!-- :moonlight 가 쓰는 BouncyCastle(bcpkix) jar 안의 클래스가 걸린다. Pocketop 은 그 클래스를 쓰지 않고, 고칠 수도 없다.
+         Pocketop 과 가져온 문라이트 코드의 TLS 검증(NvHTTP: 페어링 때 받은 인증서만 믿음)은 이 검사 대상 그대로다 -->
     <issue id="TrustAllX509TrustManager">
         <ignore path="**/bcpkix-jdk18on-*.jar" />
         <ignore regexp="bcpkix-jdk18on" />

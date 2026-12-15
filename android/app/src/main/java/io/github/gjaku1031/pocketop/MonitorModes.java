@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop;
 /**
  * 모니터 모드 고르기 (#165): 지금 해상도의 모드 가운데 {@link #MAX_HZ} 이하로 주사율이 가장 높은 것.
  * 모니터 화면이 창에 원하는 모드로 걸고({@code MonitorPresentation.onCreate}), 같은 주사율을 우분투 GUI 화면이 바라는 주사율로 쓴다
- * ({@code MonitorPresentation.maxRefresh}: setFrameRate, 모니터 시계의 출발점. 지금 도는 주사율이 더 높으면 그쪽). 예전엔 DeckActivity 와 MonitorPresentation 이
+ * ({@code MonitorPresentation.maxRefresh}: setFrameRate, 모니터 시계의 출발점. 지금 도는 주사율이 더 높으면 그쪽). 예전엔 PocketopActivity 와 MonitorPresentation 이
  * 같은 고르기를 따로 했다. 순수.
  * <p>
  * 삼성은 외부 모니터를 연결할 때의 모드(60Hz)에 묶어 두어(F-01) 여기서 고른 모드는 바라는 값일 뿐이다.

@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-/** 위젯 엔진의 폰 쪽: 시계와 게스트 명령. 폰 덱({@link PhoneWidgets})과 데스크탑 막대({@link DesktopBarWidgets})가 저마다 하나씩 만든다 */
+/** 위젯 엔진의 폰 쪽: 시계와 게스트 명령. 폰 화면({@link PhoneWidgets})과 데스크탑 막대({@link DesktopBarWidgets})가 저마다 하나씩 만든다 */
 final class GuestWidgets {
     private GuestWidgets() { }
 

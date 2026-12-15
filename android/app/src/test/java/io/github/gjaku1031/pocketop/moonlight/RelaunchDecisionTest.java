@@ -36,7 +36,7 @@ class RelaunchDecisionTest {
      * 봄 요청Hz 받은Hz      통계 스레드가 다른 박자를 봄 (rateMismatch)
      * 모니터 Hz            붙은 채 모니터 주사율이 바뀌어 지금 요청할 주사율
      * quit [PC]            사용자가 PC 세션을 끝냄
-     * 끝냄                 Deck 이 PC 세션을 끝냈다는 답
+     * 끝냄                 Pocketop 이 PC 세션을 끝냈다는 답
      * </pre>
      */
     private void news(String... rows) {

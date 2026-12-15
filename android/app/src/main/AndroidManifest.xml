@@ -27,20 +27,20 @@
     <!-- 위험한 일의 허용을 생체 확인으로 받는다 (#16, notice/AndroidUnlock) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- 업데이트 타일이 받은 새 Deck APK 를 PackageInstaller 로 설치 (#6) -->
+    <!-- 업데이트 타일이 받은 새 Pocketop APK 를 PackageInstaller 로 설치 (#6) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- 첫 실행 마법사가 '배터리 최적화 제외' 확인창을 바로 띄운다 (#230): 화면이 꺼져도 세션(ssh)이 끊기지 않게.
-         Play 정책이 막는 권한이지만 Deck 은 Play 에 올리지 않는다 (targetSdk 28) -->
+         Play 정책이 막는 권한이지만 Pocketop 은 Play 에 올리지 않는다 (targetSdk 28) -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" tools:ignore="BatteryLife" />
     <!-- 무선 디버깅 끄기 (#496 종료 타일): Settings.Global adb_wifi_enabled 를 쓴다. 개발 권한이라 설치로는 받지 못하고
-         Deck 이 셸 길(게스트 adb → 무선 디버깅)로 pm grant 한다 (pacesetter/SecureSettingsGrant). 받지 않았으면 종료 타일은 그 단계를 건너뛴다 -->
+         Pocketop 이 셸 길(게스트 adb → 무선 디버깅)로 pm grant 한다 (pacesetter/SecureSettingsGrant). 받지 않았으면 종료 타일은 그 단계를 건너뛴다 -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
     <!-- networkSecurityConfig: 평문 HTTP 는 문라이트 페어링·웹 칸 때문에 허용, 업데이트(GitHub)는 HTTPS 만 (res/xml, #231).
          allowBackup=false: adb backup·클라우드 백업·기기 옮기기가 문라이트 클라이언트 키·우분투 ssh 키를 꺼내 가지 않게.
-         옮기는 길은 Deck 백업(guest/Backup, 비밀번호로 암호화) 하나다 (#231) -->
+         옮기는 길은 Pocketop 백업(guest/Backup, 비밀번호로 암호화) 하나다 (#231) -->
     <application
-        android:name=".DeckApp"
+        android:name=".PocketopApp"
         android:label="Pocketop"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -48,7 +48,7 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity
-            android:name=".DeckActivity"
+            android:name=".PocketopActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
@@ -77,11 +77,11 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- vt.VtTestActivity(adb 자체 시험)는 debug 빌드에만: src/debug/AndroidManifest.xml (#231) -->
-        <!-- foregroundServiceType (#420): 폰 화면이 꺼져 Deck 이 안 보여도 게스트 웹캠·마이크가 이어지게. targetSdk 28 에서는 형식과 상관없이
-             '보일 때 띄운(다시 건) 포그라운드 서비스'가 카메라·마이크를 준다 (DeckActivity.onResume 이 다시 건다). 형식은 안드로이드 표시·targetSdk 를
+        <!-- foregroundServiceType (#420): 폰 화면이 꺼져 Pocketop 이 안 보여도 게스트 웹캠·마이크가 이어지게. targetSdk 28 에서는 형식과 상관없이
+             '보일 때 띄운(다시 건) 포그라운드 서비스'가 카메라·마이크를 준다 (PocketopActivity.onResume 이 다시 건다). 형식은 안드로이드 표시·targetSdk 를
              올릴 때를 위한 선언이다 -->
-        <service android:name=".DeckService" android:exported="false" android:foregroundServiceType="camera|microphone" />
-        <!-- 업데이트·재부팅 뒤 DeckService 자동 시작 (#28). exported 는 시스템 방송을 받으려고: 둘 다 보호된 방송이라
+        <service android:name=".PocketopService" android:exported="false" android:foregroundServiceType="camera|microphone" />
+        <!-- 업데이트·재부팅 뒤 PocketopService 자동 시작 (#28). exported 는 시스템 방송을 받으려고: 둘 다 보호된 방송이라
              다른 앱은 보낼 수 없고, onReceive 가 action 을 다시 본다 (#231) -->
         <receiver android:name=".AutoStartReceiver" android:exported="true">
             <intent-filter>
@@ -89,7 +89,7 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
-        <!-- Deck 이 꺼진 채 남지 않게 DeckService 를 다시 띄우는 감시 작업 (#65) -->
+        <!-- Pocketop 이 꺼진 채 남지 않게 PocketopService 를 다시 띄우는 감시 작업 (#65) -->
         <service android:name=".WatchdogJob" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- 업데이트 설치(PackageInstaller 세션) 결과 (#6) -->

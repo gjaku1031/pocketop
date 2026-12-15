@@ -9,14 +9,14 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.util.Arrays;
 
 /**
- * Deck 백업 명령 (#301 기능 표 "Deck 백업 내보내기·가져오기 → MCP (위험: 폰 허용, 비밀번호는 폰 모달)").
+ * Pocketop 백업 명령 (#301 기능 표 "Pocketop 백업 내보내기·가져오기 → MCP (위험: 폰 허용, 비밀번호는 폰 모달)").
  * 둘 다 위험한 명령이고, 비밀번호는 폰 모달로만 받는다 (MCP 인자·답·로그에 싣지 않는다). 형식과 암호화는 {@code guest.Backup} (ADR-0023).
- * 내보내기는 몇 분 걸리는 Task, 가져오기는 끝나면 Deck 을 다시 띄우므로 예약한 일이다.
+ * 내보내기는 몇 분 걸리는 Task, 가져오기는 끝나면 Pocketop 을 다시 띄우므로 예약한 일이다.
  * 백업은 폰 허용 뒤 비밀번호를 기다리기 전부터 백업 진행 module 이 잡는다 (#480 U2·U4): 그동안 부른 다른 백업은 바로 거절, 비밀번호를 못 받으면 곧 푼다.
  * 데스크탑 내리기·머리줄 진행 글은 그 module 몫이다.
  */
 public final class BackupCommands {
-    /** 새 비밀번호의 최소 길이 (폰 덱의 내보내기 창과 같다) */
+    /** 새 비밀번호의 최소 길이 (폰 화면의 내보내기 창과 같다) */
     static final int MIN_PASSWORD = 8;
 
     private BackupCommands() { }
@@ -27,8 +27,8 @@ public final class BackupCommands {
         return Texts.get(R.string.backup_import_warn, name, facts.lastBackup()) + (facts.monitorOpen() ? "\n" + Texts.get(R.string.ubuntu_closes) : "");
     }
 
-    /** @param restartDeck 가져온 설정·우분투로 Deck 을 다시 띄운다. 돌아왔으면 다시 띄우지 않은 것이다 (종료하면서 한 복원) */
-    public static void add(Commands cs, BackupRunner backups, Runnable restartDeck, Jobs jobs, UbuntuFacts facts) {
+    /** @param restartPocketop 가져온 설정·우분투로 Pocketop 을 다시 띄운다. 돌아왔으면 다시 띄우지 않은 것이다 (종료하면서 한 복원) */
+    public static void add(Commands cs, BackupRunner backups, Runnable restartPocketop, Jobs jobs, UbuntuFacts facts) {
         cs.add(Command.of("backup_export", Texts.get(R.string.backup_export_title))
                 .desc(Texts.get(R.string.backup_export_desc))
                 .dangerous()
@@ -79,11 +79,11 @@ public final class BackupCommands {
                             try (BackupRunner.Run held = run) {
                                 left = held.restore(password, job::note);   // password 는 restore 가 지운다
                             }
-                            // 다시 뜬 Deck 이 머리줄에 한 번 알린다 (#480 U3, Jobs.load)
+                            // 다시 뜬 Pocketop 이 머리줄에 한 번 알린다 (#480 U3, Jobs.load)
                             String more = left == null ? "" : ". " + left;
                             job.done(Texts.get(R.string.backup_imported, name) + more, Texts.get(R.string.backup_imported_notice) + more);
-                            // 다시 띄우기 전에 풀면 곧 죽을 이 프로세스가 데스크탑을 하나 띄우고, 새로 뜬 Deck 이 또 띄운다 (F-62)
-                            try { restartDeck.run(); }
+                            // 다시 띄우기 전에 풀면 곧 죽을 이 프로세스가 데스크탑을 하나 띄우고, 새로 뜬 Pocketop 이 또 띄운다 (F-62)
+                            try { restartPocketop.run(); }
                             finally { run.showDesktop(); }
                             return null;
                         });

@@ -11,11 +11,11 @@
 ## 경계
 
 **이름을 바꾸지 않는 것**
-- 진입점 `DeckActivity`, `DeckApp`, `DeckService`, `AutoStartReceiver`, `WatchdogJob`, `gui.GuiService`. 매니페스트와 예약된 작업, 바로가기가 이름으로 찾는다.
+- 진입점 `PocketopActivity`, `PocketopApp`, `PocketopService`, `AutoStartReceiver`, `WatchdogJob`, `gui.GuiService`. 매니페스트와 예약된 작업, 바로가기가 이름으로 찾는다.
 - `vt` 패키지와 `com.limelight`, `com.droiddeck`. JNI 함수 이름에 묶여 있다.
 
 **상류 코드**
-- 가져온 파일은 바꾼 줄만 바꾼다. 경고 정리, 줄 끝, 이름 바꾸기를 하지 않는다. 고친 자리에는 `Deck:` 주석을 단다.
+- 가져온 파일은 바꾼 줄만 바꾼다. 경고 정리, 줄 끝, 이름 바꾸기를 하지 않는다. 고친 자리에는 `Pocketop:` 주석을 단다.
 - 처음 고치는 파일은 첫머리에 "Pocketop 이 고친 파일" 을 적는다. 스트리밍 모듈은 [UPSTREAM.md](android/moonlight/UPSTREAM.md) 의 목록도 고친다.
 - 우리 동작은 상류 파일이 아니라 우리 패키지에 쓴다.
 - DroidDeck 부품은 DroidDeck 이 초기화하는 순서와 값을 따른다. 다르게 하면 까닭을 적는다 ([F-03](docs/FINDINGS.md#f-03)).
@@ -35,7 +35,7 @@
 - 예외 원문이나 도구의 stderr 를 화면에 내지 않는다. `FailureText.of` 로 무엇이 안 됐고 무엇을 하면 되는지 쓴다. 원문은 로그에 남긴다.
 
 **폰 전체에 하나뿐인 이름**
-- 셸 폴더(`/data/local/tmp`)의 파일과 abstract 소켓은 앱마다 나뉘지 않는다. 이름을 `pocketop-` 으로 시작한다. `deck-` 은 이전 앱이 쓰고, 한 폰에 둘이 같이 깔릴 수 있다. 시험은 `PhoneWideNamesTest`.
+- 셸 폴더(`/data/local/tmp`)의 파일과 abstract 소켓은 앱마다 나뉘지 않는다. 이름을 `pocketop-` 으로 시작한다. `pocketop-` 은 이전 앱이 쓰고, 한 폰에 둘이 같이 깔릴 수 있다. 시험은 `PhoneWideNamesTest`.
 
 **바깥에서 온 것**
 - 상한 때문에 입력을 잘랐으면 처리한 데까지만 기준점을 옮기고, 남은 수를 로그에 적는다.

@@ -7,13 +7,13 @@ import android.hardware.camera2.CameraManager;
 import android.util.Log;
 import android.util.SizeF;
 
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 카메라 설정 (#420): 폰 덱 카메라 타일에서 고르는 카메라 열쇠({@link CameraList})와 가로·세로. 게스트에 보일 크기는 가로 1280x720, 세로 720x1280.
+ * 카메라 설정 (#420): 폰 화면 카메라 타일에서 고르는 카메라 열쇠({@link CameraList})와 가로·세로. 게스트에 보일 크기는 가로 1280x720, 세로 720x1280.
  * 카메라는 쓰는 중에도 바로 바뀌고 ({@code CameraSession.reselect}), 방향은 게스트가 다음에 장치를 열 때부터 쓰인다
  * (열 때마다 {@code open} 의 답으로 크기를 알린다, T9).
  */
@@ -26,13 +26,13 @@ public final class CameraChoice {
 
     /** 저장된 글에서. 모르는 글(손으로 고친 저장소)이면 기본값 */
     static CameraChoice of(String camera, String orientation) {
-        return new CameraChoice(DeckSettings.cameraKey(camera) ? camera : CameraList.FRONT, "portrait".equals(orientation));
+        return new CameraChoice(PocketopSettings.cameraKey(camera) ? camera : CameraList.FRONT, "portrait".equals(orientation));
     }
 
-    /** 설정({@link DeckSettings#CAMERA_FACING}·{@link DeckSettings#CAMERA_ORIENTATION})에서 읽는다 */
+    /** 설정({@link PocketopSettings#CAMERA_FACING}·{@link PocketopSettings#CAMERA_ORIENTATION})에서 읽는다 */
     public static CameraChoice read(Context c) {
-        DeckSettings s = new DeckSettings(c);
-        return of(s.camera(), s.getString(DeckSettings.CAMERA_ORIENTATION));
+        PocketopSettings s = new PocketopSettings(c);
+        return of(s.camera(), s.getString(PocketopSettings.CAMERA_ORIENTATION));
     }
 
     /** '끄기' 를 골랐다: 카메라를 열지 않고 검은 프레임 */
@@ -43,13 +43,13 @@ public final class CameraChoice {
     /** 게스트에 보일 세로 */
     int height() { return portrait ? 1280 : 720; }
 
-    /** 게스트에 보일 크기 글 '가로×세로' (폰 덱 카메라 페이지의 가로·세로 타일 부제) */
+    /** 게스트에 보일 크기 글 '가로×세로' (폰 화면 카메라 페이지의 가로·세로 타일 부제) */
     public static String size(boolean portrait) {
         CameraChoice c = new CameraChoice(CameraList.FRONT, portrait);
         return c.width() + "×" + c.height();
     }
 
-    /** 지금 열 수 있는 카메라 목록 (맨 끝 '끄기'). 폰 덱 카메라 타일·디버그·{@code CameraSession} */
+    /** 지금 열 수 있는 카메라 목록 (맨 끝 '끄기'). 폰 화면 카메라 타일·디버그·{@code CameraSession} */
     public static List<CameraList.Entry> entries(Context c) {
         CameraManager cm = c.getSystemService(CameraManager.class);
         List<CameraList.Cam> cams = new ArrayList<>();

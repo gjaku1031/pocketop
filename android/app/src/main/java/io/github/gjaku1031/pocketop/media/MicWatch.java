@@ -10,12 +10,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.function.Consumer;
 
 /**
- * 게스트가 Deck 마이크를 쓰기 시작·그만두는 것을 지켜본다 (#420): 게스트 {@code pactl subscribe} 를 메인 프로세스에서 띄워 그 출력을 읽고,
+ * 게스트가 Pocketop 마이크를 쓰기 시작·그만두는 것을 지켜본다 (#420): 게스트 {@code pactl subscribe} 를 메인 프로세스에서 띄워 그 출력을 읽고,
  * 녹음 스트림(source-output)·소스에 일이 생길 때마다 {@link MicDemand#QUERY} 로 다시 세어 넘긴다 ({@link MicDemand.Users}).
  * 게스트에 따로 감시 스크립트·소켓을 두지 않는다: pactl 은 데스크탑이 까는 pulseaudio-utils 에 있다.
  */
 final class MicWatch {
-    static final String TAG = "DeckMic";
+    static final String TAG = "PocketopMic";
 
     /** 게스트 bash 명령을 띄운다 (진짜는 {@link Mic}: LinuxRuntime + PULSE_SERVER 환경, stderr 는 stdout 에 섞는다) */
     interface Guest { Process run(String bash) throws IOException; }
@@ -26,7 +26,7 @@ final class MicWatch {
      * pactl 은 뒤에 띄워 기다리고, TERM 을 받으면(Java 의 {@link Process#destroy}) 그 pactl 도 죽이고 끝난다: bash 만 죽으면 pactl 이
      * 고아로 남아 pulse 에 계속 붙어 있다 (리뷰 지적)
      */
-    static final String SYNC = "deck-mic-sync";
+    static final String SYNC = "pocketop-mic-sync";
     static final String SUBSCRIBE = "p=; trap '[ -n \"$p\" ] && kill $p 2>/dev/null; exit 0' TERM INT HUP; "
             + "while :; do if pactl info >/dev/null 2>&1; then echo " + SYNC + "; pactl subscribe & p=$!; wait $p; p=; fi; sleep 1 & wait $!; done";
 
@@ -40,7 +40,7 @@ final class MicWatch {
     void start() {
         if (running) return;
         running = true;
-        new Thread(this::loop, "deck-mic-watch").start();
+        new Thread(this::loop, "pocketop-mic-watch").start();
     }
 
     void stop() {

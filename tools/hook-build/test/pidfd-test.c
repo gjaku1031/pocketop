@@ -1,5 +1,5 @@
 // pidfd-test.sh 가 ghostty 라는 이름으로 빌드해 돌린다: ghostty(libxev)처럼 pidfd_open·waitid 를 `svc #0` 으로 바로 부른다.
-// usage: ghostty answered|refused   answered = 훅(deck/pidfd.c)이나 커널이 답한다, refused = 커널의 거절이 그대로 온다
+// usage: ghostty answered|refused   answered = 훅(pocketop/pidfd.c)이나 커널이 답한다, refused = 커널의 거절이 그대로 온다
 #include <errno.h>
 #include <poll.h>
 #include <signal.h>

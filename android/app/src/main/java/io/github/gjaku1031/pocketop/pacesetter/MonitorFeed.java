@@ -8,7 +8,7 @@ import android.util.Log;
 import android.view.Display;
 
 /**
- * 모니터 module({@link Monitor})에 안드로이드의 것을 넣는 adapter (#353). 메인 프로세스에 하나이고 {@code DeckApp} 이 쥔다 ({@link #of}).
+ * 모니터 module({@link Monitor})에 안드로이드의 것을 넣는 adapter (#353). 메인 프로세스에 하나이고 {@code PocketopApp} 이 쥔다 ({@link #of}).
  * <ul>
  * <li>화면: DisplayManager 리스너 하나. Activity 가 없어도 듣는다. Presentation 화면 목록을 묻는 곳은 앱에서 여기 하나다.</li>
  * <li>기준 화면: {@link MonitorPacesetter} 의 관찰자 ({@link #follow}).</li>
@@ -16,10 +16,10 @@ import android.view.Display;
  * 바뀔 때마다 로그 한 줄 (태그 {@value #TAG}). {@code :wayland} 프로세스에서는 만들지 않는다 (#342, 게스트에는 메인이 바인더로 넘긴다).
  */
 public final class MonitorFeed {
-    public static final String TAG = "DeckMonitor";
+    public static final String TAG = "PocketopMonitor";
 
-    /** Deck 의 것 (DeckApp 이 만든다, 메인 스레드) */
-    public static MonitorFeed of(Context c) { return ((io.github.gjaku1031.pocketop.DeckApp) c.getApplicationContext()).monitor(); }
+    /** Pocketop 의 것 (PocketopApp 이 만든다, 메인 스레드) */
+    public static MonitorFeed of(Context c) { return ((io.github.gjaku1031.pocketop.PocketopApp) c.getApplicationContext()).monitor(); }
 
     private final DisplayManager dm;
     private final Monitor monitor;
@@ -37,7 +37,7 @@ public final class MonitorFeed {
         }, new Handler(Looper.getMainLooper()));
     }
 
-    /** 기준 화면 일꾼의 상태를 듣는다 (DeckApp 이 둘을 만든 뒤 한 번) */
+    /** 기준 화면 일꾼의 상태를 듣는다 (PocketopApp 이 둘을 만든 뒤 한 번) */
     public void follow(MonitorPacesetter pacesetter) {
         Runnable read = () -> monitor.pacesetter(pacesetter.status(), pacesetter.sfHz());
         pacesetter.addObserver(read);

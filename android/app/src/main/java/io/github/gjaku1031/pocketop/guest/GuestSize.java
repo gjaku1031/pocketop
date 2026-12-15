@@ -28,14 +28,14 @@ public record GuestSize(long ubuntu, long home, long free) {
     static long bytes(File dir) {
         if (!dir.isDirectory()) return 0;
         try {
-            Process p = new ProcessBuilder(Trees.sh(), "-c", "du -sk \"$1\" 2>/dev/null", "deck-du", dir.getPath()).start();
+            Process p = new ProcessBuilder(Trees.sh(), "-c", "du -sk \"$1\" 2>/dev/null", "pocketop-du", dir.getPath()).start();
             p.getOutputStream().close();
             try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 String line = r.readLine();   // 읽지 못한 폴더가 있어도 합계는 나온다
                 return line == null ? 0 : Long.parseLong(line.trim().split("\\s+")[0]) * 1024;
             }
         } catch (IOException | NumberFormatException e) {
-            Log.w("DeckGuestInstall", "용량을 재지 못함: " + dir, e);
+            Log.w("PocketopGuestInstall", "용량을 재지 못함: " + dir, e);
             return 0;
         }
     }

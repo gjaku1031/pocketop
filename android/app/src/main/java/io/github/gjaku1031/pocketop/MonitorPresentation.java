@@ -18,14 +18,14 @@ import io.github.gjaku1031.pocketop.ui.IdleView;
  *  - 데스크탑: 컴포지터가 그리는 SurfaceView (게스트 브라우저도 그 안). 보일 수 없는 동안은 그 위에 모니터 안내 ({@link MonitorNotice}, IdleView)
  *  - 문라이트: 디코더가 그리는 SurfaceView, 영상이 오기 전에는 그 위에 IdleView 로 상태 글
  * 그 위에 모니터 모달과 구석 알림 ({@link io.github.gjaku1031.pocketop.notice.MonitorModal}, #19): 평소에는 없는 것과 같다.
- * 그 위에 Deck 커서 (커서 레이어, 안 될 때 오버레이). 커서를 어디에 어떻게 그릴지는 Deck 커서 module({@link DeckCursor})이 정하고,
+ * 그 위에 Pocketop 커서 (커서 레이어, 안 될 때 오버레이). 커서를 어디에 어떻게 그릴지는 Pocketop 커서 module({@link PocketopCursor})이 정하고,
  * 이 화면은 상태(Surface 가 생기고 사라짐, 앞 화면과 덮임, 배치)만 알린다 (#443).
  * 이 화면이 있는 동안 위 막대 값의 들여다보기가 돈다 ({@link DesktopBarFeed}).
  */
 public class MonitorPresentation extends Presentation {
-    /** 모니터 화면의 로그 태그 (만듦은 {@code DeckActivity.showOnExternal}) */
-    static final String TAG = "DeckPresentation";
-    final DeckActivity act;
+    /** 모니터 화면의 로그 태그 (만듦은 {@code PocketopActivity.showOnExternal}) */
+    static final String TAG = "PocketopPresentation";
+    final PocketopActivity act;
     private final Session session;
     OverlayView overlay;
     IdleView idle;
@@ -38,10 +38,10 @@ public class MonitorPresentation extends Presentation {
     /** 검색창 (#160, ADR-0061). 런처 확장이 깔려 있을 때만 열린다 */
     io.github.gjaku1031.pocketop.search.SearchBox search;
     private FrameLayout root;
-    /** Deck 커서 module (Activity 의 것): 이 화면은 상태만 알린다 */
-    private final DeckCursor<android.view.SurfaceView> cursor;
+    /** Pocketop 커서 module (Activity 의 것): 이 화면은 상태만 알린다 */
+    private final PocketopCursor<android.view.SurfaceView> cursor;
 
-    MonitorPresentation(DeckActivity act, Session session, Display d) {
+    MonitorPresentation(PocketopActivity act, Session session, Display d) {
         super(act, d);
         this.act = act;
         this.session = session;
@@ -94,7 +94,7 @@ public class MonitorPresentation extends Presentation {
         // 위 막대 값: 모니터 화면이 있는 동안 붙은 머신·머신 목록을 들여다본다 (ADR-0031 결정 5)
         DesktopBarFeed.of(session).start(getContext().getApplicationContext(), new DesktopBarWidgets.Host() {
             @Override public boolean desktopUp() { return act.desktopOpen(); }
-            @Override public void tap(io.github.gjaku1031.pocketop.extension.ExtensionPress p) { act.deck.press(p); }
+            @Override public void tap(io.github.gjaku1031.pocketop.extension.ExtensionPress p) { act.pocketop.press(p); }
         });
         // 문라이트 영상과 데스크탑 화면은 상태 글 화면(idle)보다 아래에 둔다: SurfaceView 는 자기 자리에 구멍을 뚫어, 먼저 그린 것을 지운다
         moonView = newMoonView();
@@ -115,7 +115,7 @@ public class MonitorPresentation extends Presentation {
         modal = new io.github.gjaku1031.pocketop.notice.MonitorModal(getContext(), io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act),
                 new io.github.gjaku1031.pocketop.notice.MonitorModal.Host() {
                     @Override public boolean enabled() {
-                        return "on".equals(act.settings.getString(io.github.gjaku1031.pocketop.settings.DeckSettings.MONITOR_NOTICES));
+                        return "on".equals(act.settings.getString(io.github.gjaku1031.pocketop.settings.PocketopSettings.MONITOR_NOTICES));
                     }
                     @Override public void shown(boolean up) {
                         act.capture.monitorModal(up);
@@ -199,7 +199,7 @@ public class MonitorPresentation extends Presentation {
                     android.view.SurfaceControl sc = v.getSurfaceControl();
                     if (sc != null && sc.isValid()) new android.view.SurfaceControl.Transaction()
                             .setFrameRate(sc, hz, android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT).apply();
-                } catch (Throwable e) { android.util.Log.w("DeckPresentation", "setFrameRate", e); }
+                } catch (Throwable e) { android.util.Log.w("PocketopPresentation", "setFrameRate", e); }
                 act.gui.setSurface(h.getSurface(), w, hh, hz, actualRefresh());
                 guestOutputW = w;
                 cursor.surfaceReady(v, guestScale());
@@ -262,12 +262,12 @@ public class MonitorPresentation extends Presentation {
         root.addView(guiView, i, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         guiView.setVisibility(vis);
         root.removeView(old);
-        android.util.Log.i("DeckPresentation", "컴포지터가 다시 떠서 SurfaceView 를 새로 만듦");
+        android.util.Log.i("PocketopPresentation", "컴포지터가 다시 떠서 SurfaceView 를 새로 만듦");
         sendScreen();   // 보이는 화면이 새 뷰다
     }
 
     /**
-     * 앱 상태에 맞춰 본문 전환. 데스크탑 화면(guiView)은 Deck 이 일부러 데스크탑을 내린 동안(백업·다시 설치·끄기, {@link MonitorApps#hold}) 숨긴다:
+     * 앱 상태에 맞춰 본문 전환. 데스크탑 화면(guiView)은 Pocketop 이 일부러 데스크탑을 내린 동안(백업·다시 설치·끄기, {@link MonitorApps#hold}) 숨긴다:
      * Surface 가 없으면 컴포지터가 데스크탑을 다시 띄우지 않는다. 풀리면 다시 보여 Surface 를 넘긴다 (다시 띄움)
      */
     void applyApp() {
@@ -296,14 +296,14 @@ public class MonitorPresentation extends Presentation {
             // 모니터 안내 (#412 ②, ADR-0031 결정 3): 데스크탑을 보일 수 없으면 까닭과 할 일. 뜨면 바로 데스크탑
             MonitorNotice n = session.apps().shownNotice();
             if (n.kind != lastNotice) {
-                android.util.Log.i("DeckPresentation", "모니터 안내: " + n);
+                android.util.Log.i("PocketopPresentation", "모니터 안내: " + n);
                 lastNotice = n.kind;
                 if (n.phone != null) act.toast(PhoneHeadline.Toast.WARN, n.phone);
                 session.apps().noticeChanged();
             }
             idle.setVisibility(n.kind == MonitorNotice.Kind.NONE ? View.GONE : View.VISIBLE);
             idle.icon = n.kind == MonitorNotice.Kind.BROWSER ? io.github.gjaku1031.pocketop.ui.Theme.I_GLOBE
-                    : n.kind == MonitorNotice.Kind.PROGRAM ? PhoneDeckTiles.I_EXTENSION : PhoneDeckTiles.I_UBUNTU;
+                    : n.kind == MonitorNotice.Kind.PROGRAM ? PhoneScreenTiles.I_EXTENSION : PhoneScreenTiles.I_UBUNTU;
             idle.title = n.title; idle.message = n.message; idle.progress = n.progress();
             // '띄우는 중'은 90초가 지나면 '뜨지 않음' 으로 바뀐다: 그때 다시 정한다
             root.removeCallbacks(recheckNotice);

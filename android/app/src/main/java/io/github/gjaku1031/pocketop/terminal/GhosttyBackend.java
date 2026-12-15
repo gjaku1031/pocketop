@@ -25,7 +25,7 @@ import java.util.concurrent.Executors;
  * {@link #run} 으로 셸 대신 게스트 명령 하나를 돌릴 수 있다 (모니터의 herdr TUI, #334).
  */
 public class GhosttyBackend implements TerminalBackend {
-    static final String TAG = "DeckGhostty";
+    static final String TAG = "PocketopGhostty";
     protected Listener listener;
     protected final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService writer = Executors.newSingleThreadExecutor();
@@ -63,7 +63,7 @@ public class GhosttyBackend implements TerminalBackend {
     private FileOutputStream out;
     private int generation;
 
-    /** 게스트 셸 환경에 더할 "K=V" (어느 Deck 터미널인지 DECK_TERM, #377). start 전에 */
+    /** 게스트 셸 환경에 더할 "K=V" (어느 Pocketop 터미널인지 POCKETOP_TERM, #377). start 전에 */
     private String[] shellEnv = new String[0];
 
     public void setShellEnv(String... kv) { shellEnv = kv.clone(); }
@@ -118,7 +118,7 @@ public class GhosttyBackend implements TerminalBackend {
                 int n;
                 while ((n = in.read(buf)) > 0) backlog.pass(java.util.Arrays.copyOf(buf, n), chunk -> { if (gen == generation) feed(chunk); });
             } catch (IOException | InterruptedException ignored) { }
-        }, "deck-pty-read");
+        }, "pocketop-pty-read");
         reader.setDaemon(true);
         reader.start();
         final int myPid = pid;
@@ -126,7 +126,7 @@ public class GhosttyBackend implements TerminalBackend {
             int code = Pty.waitFor(myPid);
             Log.i(TAG, "shell exit " + code);
             main.post(() -> { if (gen == generation) { inGuest = false; listener.onSessionEnded(code); } });
-        }, "deck-pty-wait");
+        }, "pocketop-pty-wait");
         waiter.setDaemon(true);
         waiter.start();
     }

@@ -5,7 +5,7 @@ set -u
 export HOME=/root XDG_RUNTIME_DIR=/tmp/xdg LANG=C.UTF-8 XDG_CURRENT_DESKTOP=KDE WAYLAND_DISPLAY=wayland-5
 if [ "${1:-}" != in ]; then mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; exec dbus-run-session -- bash "$0" in; fi
 # shellcheck source=tools/rootfs/plasma-container/desktop-lib.sh
-. /deck/desktop-lib.sh
+. /pocketop/desktop-lib.sh
 trap 'chmod -R a+rwX /out' EXIT
 (unset WAYLAND_DISPLAY; KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 KWIN_COMPOSE=Q exec kwin_wayland --virtual --socket wayland-5 --no-lockscreen) >> /out/kwin.log 2>&1 &
 until_ 20 test -S "$XDG_RUNTIME_DIR/wayland-5" || { echo "FAIL KWin 이 뜨지 않음"; exit 1; }
@@ -15,7 +15,7 @@ w=$(mktemp -d)
 lib() { printf 'LIBRARY %s.dll\nEXPORTS\n' "$1" > "$w/$1.def"; printf '%s\n' "${@:2}" >> "$w/$1.def"; llvm-dlltool -m arm64 -d "$w/$1.def" -l "$w/$1.lib"; }
 lib kernel32 CreateFileW CreateThread ExitProcess GetStdHandle ReadFile WriteFile
 lib user32 CreateWindowExW DefWindowProcW DispatchMessageW GetForegroundWindow GetMessageW PostMessageW RegisterClassExW SetForegroundWindow ShowWindow
-if ! clang --target=aarch64-pc-windows-msvc -std=c11 -fshort-wchar -ffreestanding -fno-stack-protector -fno-builtin -Os -Wall -Werror -c /deck/wine-raise.c -o "$w/raise.obj" ||
+if ! clang --target=aarch64-pc-windows-msvc -std=c11 -fshort-wchar -ffreestanding -fno-stack-protector -fno-builtin -Os -Wall -Werror -c /pocketop/wine-raise.c -o "$w/raise.obj" ||
   ! lld-link /nologo /entry:start /subsystem:windows /nodefaultlib /out:/tmp/raise.exe "$w/raise.obj" "$w/kernel32.lib" "$w/user32.lib"; then
   echo "FAIL 시험 프로그램 빌드"; exit 1
 fi

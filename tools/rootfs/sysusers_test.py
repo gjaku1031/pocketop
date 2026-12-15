@@ -1,12 +1,12 @@
 #!/usr/bin/python3
-"""게스트의 계정 만들기(guest/rootfs/usr/local/lib/deck/sysusers) 시험 (#167). 임시 폴더를 rootfs 로 쓴다. 1초."""
+"""게스트의 계정 만들기(guest/rootfs/usr/local/lib/pocketop/sysusers) 시험 (#167). 임시 폴더를 rootfs 로 쓴다. 1초."""
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
 
-PROGRAM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../guest/rootfs/usr/local/lib/deck/sysusers")
+PROGRAM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../guest/rootfs/usr/local/lib/pocketop/sysusers")
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(PROGRAM))
 from desktop_pack import merge_accounts  # noqa: E402

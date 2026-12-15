@@ -11,12 +11,12 @@ import java.util.function.LongSupplier;
  * 마우스 지연 재기 (#233): 마우스 이동 하나가 들어온 때부터 그 이동을 반영한 커서가 모니터에 표시될 때까지를 단계로 나눠 적는다.
  * <pre>
  * 사건   커널이 그 이동에 찍은 시각 (MotionEvent 의 사건 시각)
- * 받음   Deck 의 메인 스레드가 그 사건을 받은 때. 안드로이드가 이동을 폰 박자에 모아 넘기는 시간이 "사건→받음" 에 든다
+ * 받음   Pocketop 의 메인 스레드가 그 사건을 받은 때. 안드로이드가 이동을 폰 박자에 모아 넘기는 시간이 "사건→받음" 에 든다
  * 내보냄 커서 갱신을 내보낸 때. 커서 레이어면 자리 트랜잭션을 보낸 때, 오버레이면 모니터 창을 다시 그리라고 한 때
  * 표시   그 갱신이 든 합성이 모니터에 표시된 때: 같은 트랜잭션의 완료 소식이 주는 present fence (안드로이드 15, #256), 또는
  *        같은 트랜잭션에 갈아 끼운 버퍼의 release fence (ADR-0019 와 같은 신호, {@code gui "mouse probe swap"})
  * </pre>
- * 이동마다 그 뒤의 Deck 커서 자리도 적는다 ({@link #done}): 커서는 늘 그 자리에 그린다 (#256 에서 커서 예측을 뺐다). 분석
+ * 이동마다 그 뒤의 Pocketop 커서 자리도 적는다 ({@link #done}): 커서는 늘 그 자리에 그린다 (#256 에서 커서 예측을 뺐다). 분석
  * (tools/debug/mouse-lag.py)이 박자마다 화면에 나간 자리를 되살려 흔들림을 재고, 버튼이 바뀐 때의 자리({@link #buttons})와 그 순간
  * 화면에 보인 자리를 견준다 (클릭 자리 = 보이는 자리, #256).
  * 트랜잭션 완료 소식으로 잴 때는 커서 레이어로 나간 자리마다 잰다 ({@link #probeGap} 0): 소식이 주는 "집힌 시각" 이 같은 것끼리가 한
@@ -62,7 +62,7 @@ public final class MouseLag implements MouseController.Trace {
          */
         long latchNs, ackNs;
         char fence;
-        /** 이동 뒤의 Deck 커서 자리 (모니터 px, 모르면 NaN) */
+        /** 이동 뒤의 Pocketop 커서 자리 (모니터 px, 모르면 NaN) */
         float x = Float.NaN, y = Float.NaN;
         /** 이동이 아니라 버튼 상태가 바뀐 줄 (#256): 바뀐 뒤의 버튼 상태 (MotionEvent.BUTTON_*). 이동 줄은 -1 */
         int buttons = -1;

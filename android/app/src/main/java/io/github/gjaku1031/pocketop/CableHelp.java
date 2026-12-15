@@ -60,13 +60,13 @@ final class CableHelp {
 
     // ================= 보일 것 =================
     /** 모니터를 쓰려는 화면. 이 밖의 페이지로 옮기면 안내 창을 닫는다 */
-    static boolean on(PhoneDeckTiles.Page p) {
-        return p == PhoneDeckTiles.Page.DESKTOP || p == PhoneDeckTiles.Page.MOONLIGHT || p == PhoneDeckTiles.Page.SETTINGS;
+    static boolean on(PhoneScreenTiles.Page p) {
+        return p == PhoneScreenTiles.Page.DESKTOP || p == PhoneScreenTiles.Page.MOONLIGHT || p == PhoneScreenTiles.Page.SETTINGS;
     }
 
     /** 페이지 맨 위에 둘 줄의 글. 없으면 null. 설정에서는 모니터 묶음의 줄이 대신한다 ({@link SettingsPage}) */
-    static String bar(PhoneDeckTiles.Page p, MonitorSummary m) {
-        if (!on(p) || p == PhoneDeckTiles.Page.SETTINGS || m.connected()) return null;
+    static String bar(PhoneScreenTiles.Page p, MonitorSummary m) {
+        if (!on(p) || p == PhoneScreenTiles.Page.SETTINGS || m.connected()) return null;
         return Texts.get(m.plugged() ? R.string.cable_help_plugged : R.string.cable_help) + "  ›";
     }
 

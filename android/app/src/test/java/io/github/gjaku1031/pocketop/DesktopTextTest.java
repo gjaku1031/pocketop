@@ -16,9 +16,9 @@ import org.junit.jupiter.api.Test;
 
 /** 데스크탑에서 친 한글이 입력란·앱 메뉴·그 밖의 화면에서 가는 길 (F-171) */
 class DesktopTextTest {
-    private static final String FIELD = "deck-ime.active", MENU = "deck-ime.menu";
+    private static final String FIELD = "pocketop-ime.active", MENU = "pocketop-ime.menu";
 
-    /** deck-ime 의 표시와, 게스트로 보낸 것 */
+    /** pocketop-ime 의 표시와, 게스트로 보낸 것 */
     private final Map<String, String> marks = new HashMap<>();
     private final List<String> sent = new ArrayList<>();
     private final HangulInput hangul = new HangulInput(on -> { });

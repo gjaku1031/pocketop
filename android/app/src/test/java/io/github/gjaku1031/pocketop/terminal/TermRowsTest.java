@@ -89,7 +89,7 @@ class TermRowsTest {
         assertEquals(null, screen.txt[0]);
     }
 
-    // ---- 스냅샷 만들기 (cpp/deckvt.cpp nSnapshot 형식) ----
+    // ---- 스냅샷 만들기 (cpp/pocketopvt.cpp nSnapshot 형식) ----
 
     private void recordAll() { java.util.Arrays.fill(screen.stale, false); }
 

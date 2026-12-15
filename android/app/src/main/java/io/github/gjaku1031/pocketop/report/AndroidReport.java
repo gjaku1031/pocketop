@@ -35,7 +35,7 @@ import java.util.function.Predicate;
 
 /** 이 폰에서 보고를 모으고 파일로 낸다 (#29). 뒷 스레드에서 부른다. 담는 것의 목록은 ADR-0047 */
 public final class AndroidReport {
-    static final String TAG = "DeckReport";
+    static final String TAG = "PocketopReport";
     private static final long RECENT_MS = 30 * 60_000;
     /** 문라이트의 하루치는 다섯 시간에 3MB 쯤이다. 열 시간 치를 본다 */
     private static final int STREAM_TAIL_BYTES = 6 << 20;
@@ -55,7 +55,7 @@ public final class AndroidReport {
         crash.addAll(logcat(LogPick::crash, "-b", "crash"));
         s.add(Report.Section.facts(Texts.get(R.string.report_crash), crash));
         s.add(Report.Section.facts(Texts.get(R.string.report_monitor), monitor));
-        s.add(Report.Section.facts(Texts.get(R.string.report_settings), Report.settings(app.getSharedPreferences("deck", Context.MODE_PRIVATE).getAll())));
+        s.add(Report.Section.facts(Texts.get(R.string.report_settings), Report.settings(app.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getAll())));
         s.add(Report.Section.facts(Texts.get(R.string.report_extensions), extensions));
         s.add(new Report.Section(Texts.get(R.string.report_app_log), logcat(LogPick::app, "-T", stamp(System.currentTimeMillis() - RECENT_MS))));
         List<String> stream = new ArrayList<>();

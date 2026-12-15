@@ -11,14 +11,14 @@ import java.util.Set;
 
 /**
  * 확장의 타일과 위젯을 누른 뒤의 일 (#40, 규격 3.5·3.6): 어느 길로 띄울지 정하고, 뜨지 못한 것을 잠깐 보인다. 타일은 제 부제에,
- * 위젯은 자리가 없어 잠깐 알림에 보인다. 앱에 든 기능을 여는 것은 폰 덱이 한다 ({@link PhoneDeckTiles#press(ExtensionPress)}).
+ * 위젯은 자리가 없어 잠깐 알림에 보인다. 앱에 든 기능을 여는 것은 폰 화면이 한다 ({@link PhoneScreenTiles#press(ExtensionPress)}).
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험). 메인 스레드 전용.
  */
 final class ExtensionPresses {
     /** 실패를 보이는 시간: 폰 터미널이 닫혀 홈이 다시 보인 뒤에 읽을 만큼 */
     static final long FAILED_MS = 6_000;
 
-    /** 폰 덱과 세션의 것 */
+    /** 폰 화면과 세션의 것 */
     interface Port {
         /** 화면 없이 띄운다 */
         void background(ExtensionRun run, Runnable failed);

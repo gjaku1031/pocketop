@@ -12,11 +12,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * {@link DeckPaint} 의 기기 쪽: 안드로이드 Paint 로 글을 잰다 (#421). 글꼴은 {@link Theme#UI} 묶음, 숫자는 고른 폭(tnum) —
+ * {@link PocketopPaint} 의 기기 쪽: 안드로이드 Paint 로 글을 잰다 (#421). 글꼴은 {@link Theme#UI} 묶음, 숫자는 고른 폭(tnum) —
  * 데스크탑 위 막대 위젯이 같은 Pretendard 로 그리므로 칩 너비·자른 글이 맞는다. 그리지는 않는다 (그리기는 {@link PaintOps}, #443).
  * 메인 스레드 전용.
  */
-public final class CanvasPaint implements DeckPaint {
+public final class CanvasPaint implements PocketopPaint {
     /** 윤곽을 뜨는 글자 크기와, 윤곽을 따라 꼭짓점을 두는 간격 (그릴 크기의 px). 데스크탑 배율 두 배에서도 각이 보이지 않게 */
     private static final float OUTLINE = 256, STEP = 0.6f;
 

@@ -10,7 +10,7 @@ import java.io.File;
 
 /**
  * 앱에 내장한 글꼴(assets/fonts/)을 읽는 한 곳: 터미널(OpenMono Nerd + 대체 글꼴)과 화면 틀(Pretendard).
- * Theme 이 클래스 로드 때 글꼴을 읽으므로 DeckApp.onCreate 에서 Theme 보다 먼저 init 한다 (#56).
+ * Theme 이 클래스 로드 때 글꼴을 읽으므로 PocketopApp.onCreate 에서 Theme 보다 먼저 init 한다 (#56).
  */
 public final class Fonts {
     private static final String TAG = "Fonts";
@@ -95,20 +95,20 @@ public final class Fonts {
         return f.canRead() ? withFallback(new Font.Builder(f), f.getPath()) : null;
     }
 
-    /** 폰 덱의 글꼴 이름 (#43, 규격 3.7) */
-    private static volatile String deck = "default";
+    /** 폰 화면의 글꼴 이름 (#43, 규격 3.7) */
+    private static volatile String pocketop = "default";
 
-    /** 다음에 세우는 폰 덱부터 이 글꼴. 모르는 이름이면 처음 글꼴 */
-    public static void setDeck(String name) { deck = name; }
+    /** 다음에 세우는 폰 화면부터 이 글꼴. 모르는 이름이면 처음 글꼴 */
+    public static void setPocketop(String name) { pocketop = name; }
 
-    /** 폰 덱의 글꼴: "mono" 는 내장 고정폭, 그 밖은 폰의 글꼴 */
-    public static Typeface deck(boolean bold) {
-        if (deck.equals("mono")) return terminal(bold ? TermStyle.BOLD : TermStyle.REGULAR);
+    /** 폰 화면의 글꼴: "mono" 는 내장 고정폭, 그 밖은 폰의 글꼴 */
+    public static Typeface pocketop(boolean bold) {
+        if (pocketop.equals("mono")) return terminal(bold ? TermStyle.BOLD : TermStyle.REGULAR);
         return bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT;
     }
 
-    /** 폰 덱의 글 하나에 글꼴을. 처음 글꼴의 보통 글은 건드리지 않는다: 안드로이드 화면 테마가 준 글꼴 그대로 */
-    public static void deck(android.widget.TextView t, boolean bold) { if (bold || deck.equals("mono")) t.setTypeface(deck(bold)); }
+    /** 폰 화면의 글 하나에 글꼴을. 처음 글꼴의 보통 글은 건드리지 않는다: 안드로이드 화면 테마가 준 글꼴 그대로 */
+    public static void pocketop(android.widget.TextView t, boolean bold) { if (bold || pocketop.equals("mono")) t.setTypeface(pocketop(bold)); }
 
     /** Pretendard 한 굵기. 못 읽으면 fallback (시스템 글꼴) */
     static Typeface ui(UiWeight weight, Typeface fallback) {

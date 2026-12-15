@@ -1,5 +1,5 @@
 #!/bin/bash
-# ghostty 의 쓰기 칸이 두 배가 아니라 네 배로 늘게 훅이 고치는지 시험 (deck/ghostty-pool.c, patches/deck-60-ghostty-pool.patch, pocketop#150).
+# ghostty 의 쓰기 칸이 두 배가 아니라 네 배로 늘게 훅이 고치는지 시험 (pocketop/ghostty-pool.c, patches/pocketop-60-ghostty-pool.patch, pocketop#150).
 # pidfd-test.sh 처럼 임시 rootfs 에서 앱이 게스트를 띄우는 방식대로 돌린다. 진짜 ghostty 를 주면 네 자리가 메모리에서 바뀌었는지도 본다.
 # usage: tools/hook-build/test/ghostty-pool-test.sh <libddnatv-hook.so> [ghostty]   (aarch64 리눅스, gcc. 둘째 것은 gdb 와 ghostty 의 라이브러리도)
 set -euo pipefail

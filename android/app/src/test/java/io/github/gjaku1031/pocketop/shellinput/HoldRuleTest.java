@@ -64,12 +64,12 @@ class HoldRuleTest {
         assertFalse(rule.typing(modal, false), "두 번 닫아도 그대로다");
     }
 
-    @Test void 가이드의_창이_뜬_뒤_폰_덱이_제_창을_닫아도_놓은_채다() {
+    @Test void 가이드의_창이_뜬_뒤_폰_화면이_제_창을_닫아도_놓은_채다() {
         rule.wanted(KEYS | MICE);
-        Object deck = new Object(), guide = new Object();
-        rule.typing(deck, true);
+        Object pocketop = new Object(), guide = new Object();
+        rule.typing(pocketop, true);
         assertFalse(rule.typing(guide, true), "화면이 바뀔 때는 새 화면이 먼저 뜨고 옛 화면이 나중에 내려간다");
-        assertFalse(rule.typing(deck, false));
+        assertFalse(rule.typing(pocketop, false));
         assertEquals(0, rule.kinds());
         assertTrue(rule.typing(guide, false));
         assertEquals(KEYS | MICE, rule.kinds());

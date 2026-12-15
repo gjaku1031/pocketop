@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
 // 원본: Artemis (https://github.com/ClassicOldSong/moonlight-android), GPL-3.0
 #include <jni.h>
 
@@ -146,44 +146,44 @@ void BridgeDrCleanup(void) {
     (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeDrCleanupMethod);
 }
 
-// Deck: 스트림 PC 가 프레임에 찍은 시각(RTP 타임스탬프를 ms 로, PC 의 캡처 시계)을 디코더 쪽 프레임 흐름 기록이
+// Pocketop: 스트림 PC 가 프레임에 찍은 시각(RTP 타임스탬프를 ms 로, PC 의 캡처 시계)을 디코더 쪽 프레임 흐름 기록이
 // 읽게 둔다 (#135 끊김 진단). 상류는 이 값을 Java 로 넘기지 않는다. 쓰는 곳도 읽는 곳도 submitDecodeUnit 을
 // 부르는 스레드 하나다 (Java 쪽은 그 호출 안에서만 읽는다).
 // common-c 는 #363 부터 이 값을 µs(presentationTimeUs)로 준다. Java 쪽은 ms 그대로 받는다.
-static uint64_t DeckPcFrameTimeMs;
+static uint64_t PocketopPcFrameTimeMs;
 
-// Deck: common-c 의 시각(receiveTimeUs·enqueueTimeUs)을 System.nanoTime 과 같은 시계(CLOCK_MONOTONIC, µs)로 옮긴다 (#363).
+// Pocketop: common-c 의 시각(receiveTimeUs·enqueueTimeUs)을 System.nanoTime 과 같은 시계(CLOCK_MONOTONIC, µs)로 옮긴다 (#363).
 // common-c 는 #363 부터 CLOCK_MONOTONIC_RAW 를 라이브러리가 처음 시각을 잰 때부터 세서 준다 (전에는 CLOCK_MONOTONIC 그대로의 ms).
 // 디코더 타임스탬프·자체 페이서·프레임 흐름 기록은 이 값을 System.nanoTime 과 견준다. 상류 moonlight-android 는 Java 에서
 // 첫 프레임 때 uptimeMillis 와의 차를 한 번 잡아 쓰지만(ms 정밀도, 두 시계가 벌어지는 만큼 밀림), 여기서는 프레임마다
 // "지금"을 두 시계로 재서 그 프레임이 얼마나 지났는지(µs)만 옮긴다.
-static jlong DeckMonotonicUs(uint64_t commonNowUs, jlong monoNowUs, uint64_t commonUs) {
+static jlong PocketopMonotonicUs(uint64_t commonNowUs, jlong monoNowUs, uint64_t commonUs) {
     return monoNowUs - (jlong)(commonNowUs - commonUs);
 }
 
 JNIEXPORT jlong JNICALL
-Java_com_limelight_binding_video_MediaCodecDecoderRenderer_deckPcFrameTimeMs(JNIEnv *env, jclass clazz) {
-    return (jlong)DeckPcFrameTimeMs;
+Java_com_limelight_binding_video_MediaCodecDecoderRenderer_pocketopPcFrameTimeMs(JNIEnv *env, jclass clazz) {
+    return (jlong)PocketopPcFrameTimeMs;
 }
 
 int BridgeDrSubmitDecodeUnit(PDECODE_UNIT decodeUnit) {
     JNIEnv* env = GetThreadEnv();
     int ret;
 
-    // Deck: 위 DeckPcFrameTimeMs
-    DeckPcFrameTimeMs = decodeUnit->presentationTimeUs / 1000;
+    // Pocketop: 위 PocketopPcFrameTimeMs
+    PocketopPcFrameTimeMs = decodeUnit->presentationTimeUs / 1000;
 
-    // Deck: 위 DeckMonotonicUs. common-c 의 "지금"을 CLOCK_MONOTONIC 두 번 사이에 재고 그 가운데 값을 짝으로 쓴다:
+    // Pocketop: 위 PocketopMonotonicUs. common-c 의 "지금"을 CLOCK_MONOTONIC 두 번 사이에 재고 그 가운데 값을 짝으로 쓴다:
     // 재는 사이에 스레드가 밀려나도 옮긴 시각이 한쪽으로 밀리지 않게 (늦게 잡히면 frameAgeNs 가 커져 페이서가 프레임을 버린다)
-    struct timespec deckMonoBefore, deckMonoAfter;
-    clock_gettime(CLOCK_MONOTONIC, &deckMonoBefore);
-    uint64_t deckCommonNowUs = LiGetMicroseconds();
-    clock_gettime(CLOCK_MONOTONIC, &deckMonoAfter);
-    jlong deckMonoBeforeUs = (jlong)deckMonoBefore.tv_sec * 1000000 + deckMonoBefore.tv_nsec / 1000;
-    jlong deckMonoAfterUs = (jlong)deckMonoAfter.tv_sec * 1000000 + deckMonoAfter.tv_nsec / 1000;
-    jlong deckMonoNowUs = deckMonoBeforeUs + (deckMonoAfterUs - deckMonoBeforeUs) / 2;
-    jlong receiveTimeUs = DeckMonotonicUs(deckCommonNowUs, deckMonoNowUs, decodeUnit->receiveTimeUs);
-    jlong enqueueTimeUs = DeckMonotonicUs(deckCommonNowUs, deckMonoNowUs, decodeUnit->enqueueTimeUs);
+    struct timespec pocketopMonoBefore, pocketopMonoAfter;
+    clock_gettime(CLOCK_MONOTONIC, &pocketopMonoBefore);
+    uint64_t pocketopCommonNowUs = LiGetMicroseconds();
+    clock_gettime(CLOCK_MONOTONIC, &pocketopMonoAfter);
+    jlong pocketopMonoBeforeUs = (jlong)pocketopMonoBefore.tv_sec * 1000000 + pocketopMonoBefore.tv_nsec / 1000;
+    jlong pocketopMonoAfterUs = (jlong)pocketopMonoAfter.tv_sec * 1000000 + pocketopMonoAfter.tv_nsec / 1000;
+    jlong pocketopMonoNowUs = pocketopMonoBeforeUs + (pocketopMonoAfterUs - pocketopMonoBeforeUs) / 2;
+    jlong receiveTimeUs = PocketopMonotonicUs(pocketopCommonNowUs, pocketopMonoNowUs, decodeUnit->receiveTimeUs);
+    jlong enqueueTimeUs = PocketopMonotonicUs(pocketopCommonNowUs, pocketopMonoNowUs, decodeUnit->enqueueTimeUs);
 
     // Increase the size of our frame data buffer if our frame won't fit
     if ((*env)->GetArrayLength(env, DecodedFrameBuffer) < decodeUnit->fullLength) {
@@ -206,7 +206,7 @@ int BridgeDrSubmitDecodeUnit(PDECODE_UNIT decodeUnit) {
             ret = (*env)->CallStaticIntMethod(env, GlobalBridgeClass, BridgeDrSubmitDecodeUnitMethod,
                                               DecodedFrameBuffer, currentEntry->length, currentEntry->bufferType,
                                               decodeUnit->frameNumber, decodeUnit->frameType, (jchar)decodeUnit->frameHostProcessingLatency,
-                                              receiveTimeUs, enqueueTimeUs); // Deck: 위 DeckMonotonicUs
+                                              receiveTimeUs, enqueueTimeUs); // Pocketop: 위 PocketopMonotonicUs
             if ((*env)->ExceptionCheck(env)) {
                 // We will crash here
                 (*JVM)->DetachCurrentThread(JVM);
@@ -227,7 +227,7 @@ int BridgeDrSubmitDecodeUnit(PDECODE_UNIT decodeUnit) {
     ret = (*env)->CallStaticIntMethod(env, GlobalBridgeClass, BridgeDrSubmitDecodeUnitMethod,
                                        DecodedFrameBuffer, offset, BUFFER_TYPE_PICDATA,
                                        decodeUnit->frameNumber, decodeUnit->frameType, (jchar)decodeUnit->frameHostProcessingLatency,
-                                       receiveTimeUs, enqueueTimeUs); // Deck: 위 DeckMonotonicUs
+                                       receiveTimeUs, enqueueTimeUs); // Pocketop: 위 PocketopMonotonicUs
     if ((*env)->ExceptionCheck(env)) {
         // We will crash here
         (*JVM)->DetachCurrentThread(JVM);

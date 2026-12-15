@@ -1,6 +1,6 @@
 # 0026. 설정은 MCP 로, 폰은 손으로 누를 것만
 
-- 상태: **대체됨** (2026-12-09, 결정 12·13·14·15·35·41). 설정 화면, 설치 가이드, 앱 안 알림을 되살린다. 알림은 [ADR-0034](0034-deck-notices-phone-modal.md), 설정 화면은 [ADR-0035](0035-settings-screen-same-commands.md), 설치 가이드는 [ADR-0043](0043-setup-guide-chains-existing-parts.md)
+- 상태: **대체됨** (2026-12-09, 결정 12·13·14·15·35·41). 설정 화면, 설치 가이드, 앱 안 알림을 되살린다. 알림은 [ADR-0034](0034-pocketop-notices-phone-modal.md), 설정 화면은 [ADR-0035](0035-settings-screen-same-commands.md), 설치 가이드는 [ADR-0043](0043-setup-guide-chains-existing-parts.md)
 
 혼자 쓰던 때의 결정이다. 설정 화면과 설치 화면을 없애고 관리는 MCP 로만 했다. 설정 화면에 아직 없는 항목은 지금도 MCP 로만 바꾼다.
 

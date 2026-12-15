@@ -9,9 +9,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
-/** Deck 알림의 안드로이드 쪽 한 벌. 프로세스에 하나이고 메인 프로세스에서만 부른다 */
+/** Pocketop 알림의 안드로이드 쪽 한 벌. 프로세스에 하나이고 메인 프로세스에서만 부른다 */
 public final class AndroidNotices {
-    private static final String TAG = "DeckNotice";
+    private static final String TAG = "PocketopNotice";
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static AndroidNotices instance;

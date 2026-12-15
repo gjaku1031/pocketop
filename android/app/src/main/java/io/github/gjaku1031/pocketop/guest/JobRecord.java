@@ -29,7 +29,7 @@ record JobRecord(GuestInstall.Job job, boolean keepHome, int tries) {
             // 홈을 지우는 쪽은 또렷이 적혀 있을 때만
             return new JobRecord(GuestInstall.Job.valueOf(w[0]), !"false".equals(w[1]), Integer.parseInt(w[2]));
         } catch (IOException | RuntimeException e) {
-            android.util.Log.w("DeckGuestInstall", "도는 일의 기록을 읽지 못함", e);
+            android.util.Log.w("PocketopGuestInstall", "도는 일의 기록을 읽지 못함", e);
             return null;
         }
     }
@@ -38,7 +38,7 @@ record JobRecord(GuestInstall.Job job, boolean keepHome, int tries) {
         try {
             Files.deleteIfExists(file(files).toPath());
         } catch (IOException e) {
-            android.util.Log.w("DeckGuestInstall", "도는 일의 기록을 지우지 못함", e);
+            android.util.Log.w("PocketopGuestInstall", "도는 일의 기록을 지우지 못함", e);
         }
     }
 }

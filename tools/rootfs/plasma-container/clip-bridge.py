@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""컨테이너 안 (tools/dev/clip-bridge-test.py --kwin 이 부른다): 저장소의 deck-desktop 을 진짜 KWin·Klipper·지킴이로 띄우고,
+"""컨테이너 안 (tools/dev/clip-bridge-test.py --kwin 이 부른다): 저장소의 pocketop-desktop 을 진짜 KWin·Klipper·지킴이로 띄우고,
 폰 쪽만 가짜 합성기(wayland-phone)로 두어 클립보드 다리가 F-170 의 차례에서 사는지, 죽어도 되살아나는지,
 켤 때 Klipper 가 되살린 옛 글이 폰의 글을 덮지 않는지(F-172) 본다."""
 import importlib.machinery
@@ -17,7 +17,7 @@ loader = importlib.machinery.SourceFileLoader("clip_test", "/repo/tools/dev/clip
 T = importlib.util.module_from_spec(importlib.util.spec_from_loader("clip_test", loader))
 loader.exec_module(T)
 B, check, until = T.B, T.check, T.until
-RT = "/run/deck"
+RT = "/run/pocketop"
 
 
 class Desk:
@@ -86,17 +86,17 @@ def pids(name):
 
 def main():
     os.environ.update(PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", HOME="/root", XDG_RUNTIME_DIR=RT, LANG="C.UTF-8",
-                      KWIN_WAYLAND_NO_PERMISSION_CHECKS="1", DECK_CLIP_OUTER="wayland-phone")
-    for d in (RT, "/root/.config/deck", "/root/.config/autostart", "/usr/local/share/applications"):
+                      KWIN_WAYLAND_NO_PERMISSION_CHECKS="1", POCKETOP_CLIP_OUTER="wayland-phone")
+    for d in (RT, "/root/.config/pocketop", "/root/.config/autostart", "/usr/local/share/applications"):
         os.makedirs(d, exist_ok=True)
     os.chmod(RT, 0o700)
     for f in ("desktop-software", "desktop-no-gpu"):  # 컨테이너에는 GPU 가 없다
-        open("/root/.config/deck/" + f, "w").close()
-    for src in ("deck-desktop.sh", "deck-kwin.sh", "deck-plasmashell-keeper.sh", "deck-clip-bridge.py"):
+        open("/root/.config/pocketop/" + f, "w").close()
+    for src in ("pocketop-desktop.sh", "pocketop-kwin.sh", "pocketop-plasmashell-keeper.sh", "pocketop-clip-bridge.py"):
         shutil.copy("/repo/guest/assets/linux/" + src, "/usr/local/bin/" + src.split(".")[0])
         os.chmod("/usr/local/bin/" + src.split(".")[0], 0o755)
     # 1분 산 다리를 오래 산 것으로 치는 것만 5초로: 여러 번 죽이는 시험이 쉬는 사이가 늘어난 것을 기다리지 않게 (늘어나는 것은 clip-bridge-test.py 가 본다)
-    with open("/usr/local/bin/deck-plasmashell-keeper", "r+") as f:
+    with open("/usr/local/bin/pocketop-plasmashell-keeper", "r+") as f:
         text = f.read()
         assert "++lived < 12" in text
         f.seek(0)
@@ -110,7 +110,7 @@ def main():
 
     def boot():
         with open("/tmp/desktop.log", "w") as out:
-            return subprocess.Popen(["deck-desktop", "1280", "720"], env=dict(os.environ, WAYLAND_DISPLAY="wayland-0"), stdout=out, stderr=out)
+            return subprocess.Popen(["pocketop-desktop", "1280", "720"], env=dict(os.environ, WAYLAND_DISPLAY="wayland-0"), stdout=out, stderr=out)
 
     def ready():
         ok = until(lambda: "다리 놓음" in log(), 90)
@@ -123,7 +123,7 @@ def main():
             return f.read()
 
     def one():
-        return len(pids("deck-clip-bridge")) == 1
+        return len(pids("pocketop-clip-bridge")) == 1
 
     # 앞 데스크탑에서 복사한 글을 Klipper 기록에 남기고 끈다. 그사이 폰에서 새로 복사하고 다시 켠다
     top = boot()
@@ -136,7 +136,7 @@ def main():
     def restart():
         """끄고, 그사이 폰에서 복사하고, 다시 켠다"""
         top.terminate()
-        for name in ("deck-plasmashell-keeper", "deck-clip-bridge", "plasmashell", "startplasma-wayland", "plasma_session", "ksmserver", "kded6",
+        for name in ("pocketop-plasmashell-keeper", "pocketop-clip-bridge", "plasmashell", "startplasma-wayland", "plasma_session", "ksmserver", "kded6",
                      "kwin_wayland_wrapper", "kwin_wayland"):  # 앱의 gui/DesktopLeftovers 자리
             for p in pids(name):
                 if p != outer_kwin:
@@ -164,7 +164,7 @@ def main():
     check("다리는 하나다 (예전 자동 시작은 치운다)", one() and "이미 도는 중" not in log())
     check("켤 때 Klipper 가 옛 글을 되살린다 (이 시험의 바탕)", "Klipper 가 되살린 옛 글" in log())
     check("처음: 폰 글이 데스크탑으로 가고 폰에도 그대로다", desk.read() == b"phone first" and phone.read()[0] == b"phone first" and not phone.owner_is_bridge())
-    first, rounds = pids("deck-clip-bridge"), 0
+    first, rounds = pids("pocketop-clip-bridge"), 0
     for i in range(20):
         for x in "ab":
             phone.set_text(f"phone {i}{x}".encode())
@@ -174,12 +174,12 @@ def main():
         if not (in_ok and until(lambda want=f"desk {i}".encode(): phone.read()[0] == want)):
             break
         rounds += 1
-    check(f"폰 글 둘 → 데스크탑 복사 20번 ({rounds})", rounds == 20 and pids("deck-clip-bridge") == first)
+    check(f"폰 글 둘 → 데스크탑 복사 20번 ({rounds})", rounds == 20 and pids("pocketop-clip-bridge") == first)
 
     def revive(between):
         time.sleep(6)
         n = log().count("다리 놓음")
-        os.kill(pids("deck-clip-bridge")[0], signal.SIGKILL)
+        os.kill(pids("pocketop-clip-bridge")[0], signal.SIGKILL)
         time.sleep(0.3)  # Klipper 가 빈 자리를 메울 틈
         between()
         t = time.monotonic()
@@ -219,16 +219,16 @@ def main():
     print("     맨 위가 끝난 뒤 남은 KWin:", len(pids("kwin_wayland")) - 1, flush=True)  # 하나는 바깥 것
     for p in pids("kwin_wayland_wrapper") + [p for p in pids("kwin_wayland") if p != outer_kwin]:
         os.kill(p, signal.SIGKILL)
-    ended = until(lambda: not pids("deck-clip-bridge"), 10)
+    ended = until(lambda: not pids("pocketop-clip-bridge"), 10)
     outer.kill()  # 지킴이는 이름으로 KWin 을 찾는다: 시험의 바깥 KWin 도 없어야 폰과 같다
     for p in pids("kwin_wayland"):
         os.kill(p, signal.SIGKILL)
     n = log().count("클립보드 다리 다시 띄움")
     time.sleep(12)
     check("데스크탑이 꺼지면 지킴이가 남아 있어도 되살리지 않는다",
-          ended and pids("deck-plasmashell-keeper") and not pids("deck-clip-bridge") and log().count("클립보드 다리 다시 띄움") == n)
+          ended and pids("pocketop-plasmashell-keeper") and not pids("pocketop-clip-bridge") and log().count("클립보드 다리 다시 띄움") == n)
     if T.fail:
-        print("\n".join(x for x in log().splitlines() if "deck" in x))
+        print("\n".join(x for x in log().splitlines() if "pocketop" in x))
     return T.fail
 
 

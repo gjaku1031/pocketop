@@ -9,7 +9,7 @@ import java.util.function.IntConsumer;
  * 운영은 {@link SystemInstaller} (PackageInstaller), 테스트는 가짜 (#79).
  */
 interface ApkInstaller {
-    /** 깔린 Deck: versionCode(모르면 0)와 시험용 debug 종류인지 */
+    /** 깔린 Pocketop: versionCode(모르면 0)와 시험용 debug 종류인지 */
     Installed installed();
 
     /**

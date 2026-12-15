@@ -19,8 +19,8 @@ import java.util.function.Consumer;
  * 같은 그림의 버퍼 몇 장을 가진 작은 레이어 (SurfaceControl). 그림은 만들 때 소프트웨어 캔버스로 한 번만 그리고 (GPU 를 거치지
  * 않는다, F-23), 그 뒤로는 자리·보임만 바꾸거나 버퍼를 같은 그림의 다른 장으로 갈아 끼운다.
  * <p>
- * 쓰는 곳 둘: 모니터 앱의 화면 위의 커서 레이어({@code deck-cursor}, #135·#162, 자리·보임만 바꾼다)와 마우스 지연을 재는 투명 레이어
- * ({@code deck-lag}, #233). 갈아 끼우기는 자리를 옮기며 싣는 {@link #place(float, float, boolean, Mark)} 의 mark 하나다
+ * 쓰는 곳 둘: 모니터 앱의 화면 위의 커서 레이어({@code pocketop-cursor}, #135·#162, 자리·보임만 바꾼다)와 마우스 지연을 재는 투명 레이어
+ * ({@code pocketop-lag}, #233). 갈아 끼우기는 자리를 옮기며 싣는 {@link #place(float, float, boolean, Mark)} 의 mark 하나다
  * (따로 보내는 갈아 끼우기는 #275, 모니터 창의 다음 그리기에 싣던 swapInto 는 #443 에서 쓰는 곳이 없어 뺐다).
  * 갈아 끼우는 까닭은 시계다: 새 버퍼를 올리면 앞 버퍼의 release fence 가 "새 버퍼가 그 레이어의 화면(모니터)에 표시되는 vsync" 에
  * 신호된다 (ADR-0019). 문라이트도 영상 프레임마다 이렇게 모니터의 표시 시각을 받았으나 (#173 의 시계 레이어), 기준 화면이
@@ -35,7 +35,7 @@ import java.util.function.Consumer;
  */
 @RequiresApi(33)
 public final class BufferLayer {
-    private static final String TAG = "DeckLayer";
+    private static final String TAG = "PocketopLayer";
     private static final int BUFFERS = 3;
 
     /** 버퍼에 그릴 그림. 버퍼마다 한 번씩 불린다 (캔버스는 이미 투명하게 지워져 있다) */

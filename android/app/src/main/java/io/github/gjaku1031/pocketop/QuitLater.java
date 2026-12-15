@@ -33,7 +33,7 @@ final class QuitLater {
 
     private QuitLater(Context app) { this.app = app; }
 
-    private SharedPreferences prefs() { return app.getSharedPreferences("deck-later", Context.MODE_PRIVATE); }
+    private SharedPreferences prefs() { return app.getSharedPreferences("pocketop-later", Context.MODE_PRIVATE); }
 
     /** 미룬 명령. 없으면 null */
     String command() { return prefs().getString("command", null); }
@@ -50,7 +50,7 @@ final class QuitLater {
     }
 
     /** 종료 타일을 눌렀다. 미룬 일이 있으면 그것부터 하고 true */
-    boolean run(DeckActivity act) {
+    boolean run(PocketopActivity act) {
         if (quitting) return true;
         String command = command(), picked = prefs().getString("picked", null);
         if (command == null) return false;
@@ -59,10 +59,10 @@ final class QuitLater {
         restored = false;
         act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.later_first));
         Map<String, String> args = command.equals(SettingsUbuntu.REFRESH) ? SettingsUbuntu.refresh(true) : Map.of();
-        DeckMcp.get(app).screen.run(command, () -> args, picked, reply -> main.post(() -> {
+        PocketopMcp.get(app).screen.run(command, () -> args, picked, reply -> main.post(() -> {
             if (reply.error) {
                 quitting = false;
-                DeckMcp.get(app).tell(PhoneHeadline.Toast.WARN, reply.text.split("\n")[0]);
+                PocketopMcp.get(app).tell(PhoneHeadline.Toast.WARN, reply.text.split("\n")[0]);
             } else whenIdle(command.equals(SettingsUbuntu.REFRESH));
         }));
         return true;
@@ -75,11 +75,11 @@ final class QuitLater {
     }
 
     private void whenIdle(boolean done) {
-        if (GuestWork.PROCESS.now() != null || DeckMcp.get(app).runningJob() != null) {
+        if (GuestWork.PROCESS.now() != null || PocketopMcp.get(app).runningJob() != null) {
             main.postDelayed(() -> whenIdle(done), POLL_MS);
             return;
         }
         quitting = false;
-        if (done || restored) DeckMcp.get(app).quitDeck();   // 안 됐으면 백업 쪽이 까닭을 이미 알렸다
+        if (done || restored) PocketopMcp.get(app).quitPocketop();   // 안 됐으면 백업 쪽이 까닭을 이미 알렸다
     }
 }

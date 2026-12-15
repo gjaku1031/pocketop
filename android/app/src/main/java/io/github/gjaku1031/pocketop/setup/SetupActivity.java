@@ -16,7 +16,7 @@ import java.util.List;
 
 /**
  * 권한 화면 (#230 → #303, 카메라·마이크는 #420). 폰 화면에만 뜬다. 설치 가이드를 마친 뒤(또는 이미 쓰던 사람) 권한이 하나라도
- * 빠져 있으면 DeckActivity 가 켤 때 띄우고, 설정에서도 연다. 처음 까는 사람은 설치 가이드의 권한 단계에서 같은 줄을 본다 ({@link PermissionRows})
+ * 빠져 있으면 PocketopActivity 가 켤 때 띄우고, 설정에서도 연다. 처음 까는 사람은 설치 가이드의 권한 단계에서 같은 줄을 본다 ({@link PermissionRows})
  */
 public class SetupActivity extends Activity {
     public static Intent intent(Context c) { return new Intent(c, SetupActivity.class); }

@@ -6,13 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** 모니터 herdr 준비에서 Deck 이 게스트 파일 글을 고치는 법 (ADR-0029 결정 1·5, #332 단순화) */
+/** 모니터 herdr 준비에서 Pocketop 이 게스트 파일 글을 고치는 법 (ADR-0029 결정 1·5, #332 단순화) */
 class HerdrGuestTextTest {
-    // ---------- ~/.ssh/config: 예전 Deck 블록만 지운다 ----------
-    private static final String OLD_BLOCK = "# >>> Deck 터미널 머신 (Deck 이 붙을 때마다 다시 씀, 고치지 마세요) >>>\n"
-            + "Host dev\n    HostName 192.0.2.5\n    BatchMode yes\nHost *\n# <<< Deck 터미널 머신 <<<\n";
+    // ---------- ~/.ssh/config: 예전 Pocketop 블록만 지운다 ----------
+    private static final String OLD_BLOCK = "# >>> Pocketop 터미널 머신 (Pocketop 이 붙을 때마다 다시 씀, 고치지 마세요) >>>\n"
+            + "Host dev\n    HostName 192.0.2.5\n    BatchMode yes\nHost *\n# <<< Pocketop 터미널 머신 <<<\n";
 
-    @Test void 예전_Deck_블록만_지우고_사용자_줄은_그대로() {
+    @Test void 예전_Pocketop_블록만_지우고_사용자_줄은_그대로() {
         String user = "Host dev\n    HostName dev.example.net\n    User ubuntu\n";
         assertEquals(user, HerdrGuestText.withoutOldSshBlock(OLD_BLOCK + "\n" + user), "넣을 때 붙인 빈 줄 하나도 같이");
         assertEquals("# 내 설정\n" + user, HerdrGuestText.withoutOldSshBlock("# 내 설정\n" + OLD_BLOCK + user));
@@ -26,7 +26,7 @@ class HerdrGuestTextTest {
     }
 
     @Test void 끝_표시가_없으면_처음_표시_줄만() {
-        assertEquals("Host a\n", HerdrGuestText.withoutOldSshBlock("# >>> Deck 터미널 머신 >>>\nHost a\n"));
+        assertEquals("Host a\n", HerdrGuestText.withoutOldSshBlock("# >>> Pocketop 터미널 머신 >>>\nHost a\n"));
     }
 
     // ---------- config.toml: [ui.toast] delivery = "terminal" ----------
@@ -73,7 +73,7 @@ class HerdrGuestTextTest {
     }
 
     @Test void 잠깐_쓴_대상_이름_블록은_지운다() {
-        String old = "a\n# >>> Deck: herdr 대상 (Deck 이 고쳐 씀) >>>\nalias dev='deck-herdr dev'\n# <<< Deck: herdr 대상 <<<\nb\n";
+        String old = "a\n# >>> Pocketop: herdr 대상 (Pocketop 이 고쳐 씀) >>>\nalias dev='pocketop-herdr dev'\n# <<< Pocketop: herdr 대상 <<<\nb\n";
         assertEquals("a\nb\n" + HerdrGuestText.BASH_BLOCK, HerdrGuestText.withAliasBlock(old));
     }
 

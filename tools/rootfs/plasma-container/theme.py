@@ -9,7 +9,7 @@ import sys
 import time
 
 HOME, RUN = "/root", "/tmp/xdg"
-ENGINE = "/repo/guest/rootfs/usr/local/lib/deck/ext_engine.py"
+ENGINE = "/repo/guest/rootfs/usr/local/lib/pocketop/ext_engine.py"
 CONFIG = HOME + "/.config"
 BREEZE = "BreezeDark"   # 시험을 시작하는 색 구성. 입히면 눈에 띄게 테마와 반대로 둔다 (main)
 # 떠 있는 plasmashell 이 제 때에 쓰는 것. 테마의 것이 아니다
@@ -67,7 +67,7 @@ def shown():
 
 
 def environment(up):
-    """앱이 부르는 그대로 (AndroidExtensionPort.engine): 세션 밖이라 화면도 D-Bus 주소도 없다. 주소는 엔진이 /run/deck/deck-session-bus 에서 읽는다"""
+    """앱이 부르는 그대로 (AndroidExtensionPort.engine): 세션 밖이라 화면도 D-Bus 주소도 없다. 주소는 엔진이 /run/pocketop/pocketop-session-bus 에서 읽는다"""
     return dict(HOME=HOME, PATH=os.environ["PATH"], LANG="C.UTF-8", POCKETOP_APP_VERSION="1.0.0", POCKETOP_UBUNTU="desktop", POCKETOP_DESKTOP_UP="1" if up else "0")
 
 
@@ -334,7 +334,7 @@ def light_desktop():
     looks("처음", plain)
     theme = ("kdeglobals", "gtkrc", "gtkrc-2.0", "Trolltech.conf", "kwinrc", "kdedefaults/")
     colors = lambda: {p: h for p, h in files().items() if p.startswith(tuple("~/.config/" + t for t in theme) + ("~/.local/",))}
-    return plain, ("left top", mine, "BreezeLight", "deck"), ("left top", night, "BreezeDark", "deck"), colors
+    return plain, ("left top", mine, "BreezeLight", "pocketop"), ("left top", night, "BreezeDark", "pocketop"), colors
 
 
 def in_starter():
@@ -407,9 +407,9 @@ def beside_starter(ext, theme):
     plain = ("bottom", mine, BREEZE, style())
     check("처음", plain)
     starter(True)
-    check("스타터만", ("left top", mine, BREEZE, "deck"))
+    check("스타터만", ("left top", mine, BREEZE, "pocketop"))
     engine(True, "theme-on", ext, theme["id"])
-    check("스타터 위에 테마", ("left top", worn, ours, "deck"))
+    check("스타터 위에 테마", ("left top", worn, ours, "pocketop"))
     subprocess.run(["import", "-window", "root", "/out/both-%s.png" % theme["id"]], stderr=subprocess.DEVNULL)
     starter(False)
     check("스타터만 지워도 테마는 그대로", ("bottom", worn, ours, plain[3]))
@@ -417,9 +417,9 @@ def beside_starter(ext, theme):
     check("다 그만두면 처음", plain)
     engine(True, "theme-on", ext, theme["id"])
     starter(True)
-    check("테마 위에 스타터", ("left top", worn, ours, "deck"))
+    check("테마 위에 스타터", ("left top", worn, ours, "pocketop"))
     engine(True, "theme-off")
-    check("테마만 해제해도 스타터는 그대로", ("left top", mine, BREEZE, "deck"))
+    check("테마만 해제해도 스타터는 그대로", ("left top", mine, BREEZE, "pocketop"))
     starter(False)
     check("스타터까지 지우면 처음", plain)
     # 스타터를 깐 뒤에 고른 배경화면은 남는다 (#145). 스타터만 있을 때와, 고른 뒤에 테마를 입었을 때
@@ -442,8 +442,8 @@ def beside_starter(ext, theme):
 
 
 def main():
-    os.makedirs("/run/deck", exist_ok=True)
-    with open("/run/deck/deck-session-bus", "w") as f:   # deck-desktop 이 하는 일
+    os.makedirs("/run/pocketop", exist_ok=True)
+    with open("/run/pocketop/pocketop-session-bus", "w") as f:   # pocketop-desktop 이 하는 일
         f.write(os.environ["DBUS_SESSION_BUS_ADDRESS"] + "\n")
     if os.path.isdir("/old"):
         plasmashell(True)

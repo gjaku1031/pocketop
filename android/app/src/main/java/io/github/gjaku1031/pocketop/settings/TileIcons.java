@@ -13,7 +13,7 @@ import java.util.function.Predicate;
 /**
  * 폰 홈 타일의 아이콘 이미지 (사용자 12-15): 타일 id → 앱 폴더 {@link #DIR} 안의 그림 파일. 사람이 고른 그림은 그리로 사본을 만들고
  * 원본의 주소는 쥐지 않는다 (고른 앱이 준 권한은 곧 사라진다).
- * 저장하는 글({@link DeckSettings#TILE_ICONS})은 "id=확장자" 를 쉼표로 이은 것이다. 파일 이름은 id 에서 나온다 ({@link #fileName}).
+ * 저장하는 글({@link PocketopSettings#TILE_ICONS})은 "id=확장자" 를 쉼표로 이은 것이다. 파일 이름은 id 에서 나온다 ({@link #fileName}).
  * 값은 바꾸지 않고 새로 만든다. 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
 public final class TileIcons {

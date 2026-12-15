@@ -23,7 +23,7 @@ public interface TerminalBackend {
         void onCopyRequested(String text);
         /**
          * 프로그램이 데스크탑 알림을 냈다 (OSC 9·777, libghostty-vt 가 읽음). title 은 없으면 "" (OSC 9 는 본문만 있다).
-         * 폰 터미널은 herdr 의 에이전트 알림만 herdr 알림으로 넘긴다 (ADR-0029 결정 5, #412). deck-herdr 로 띄운 herdr 의 알림은
+         * 폰 터미널은 herdr 의 에이전트 알림만 herdr 알림으로 넘긴다 (ADR-0029 결정 5, #412). pocketop-herdr 로 띄운 herdr 의 알림은
          * 게스트 거르개가 먼저 빼내 여기 오지 않는다 (herdr/GuestAlerts)
          */
         default void onNotification(String title, String body) { }

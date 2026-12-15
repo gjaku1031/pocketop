@@ -36,7 +36,7 @@ public final class TarExtract {
     @android.annotation.SuppressLint("SdCardPath")   // 폰의 저장소를 여는 경로가 아니라, 게스트 심링크의 대상 문자열과 견주는 목록이다
     static final String[] HOST = {"/proc", "/dev", "/sys", "/sdcard", "/storage", "/data", "/system", "/vendor", "/apex",
             "/system_ext", "/product", "/odm", "/linkerconfig", "/mnt"};
-    private static final String TMP = ".deck-tar.tmp";
+    private static final String TMP = ".pocketop-tar.tmp";
 
     /** 항목마다 어디에 풀지 정한다 */
     public interface Rule {

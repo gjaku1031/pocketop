@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.ui.DeckColors.Shade;
+import io.github.gjaku1031.pocketop.ui.PocketopColors.Shade;
 
 import org.junit.jupiter.api.Test;
 
@@ -14,12 +14,12 @@ import java.util.Map;
 import java.util.Random;
 
 class WallpaperTest {
-    private static final List<DeckColors> LOOKS = List.of(DeckColors.of(Map.of(), Palette.CRUST), DeckColors.of(Map.of("text", 0xFF1D1D1F), 0xFFECECEC),
-            DeckColors.of(Map.of("text", 0xFF808080), 0xFF000000));
+    private static final List<PocketopColors> LOOKS = List.of(PocketopColors.of(Map.of(), Palette.CRUST), PocketopColors.of(Map.of("text", 0xFF1D1D1F), 0xFFECECEC),
+            PocketopColors.of(Map.of("text", 0xFF808080), 0xFF000000));
 
     @Test void 어떤_그림_위에서도_글이_읽힌다() {
         Random r = new Random(43);
-        for (DeckColors c : LOOKS) for (int n = 0; n < 500; n++) {
+        for (PocketopColors c : LOOKS) for (int n = 0; n < 500; n++) {
             int[] px = new int[16];
             // 아주 어두운 것과 아주 밝은 것이 섞인 그림부터 거의 한 색인 그림까지
             int base = r.nextInt(1 << 24), spread = 1 << r.nextInt(9);
@@ -29,15 +29,15 @@ class WallpaperTest {
             }
             if (n == 0) px = new int[] {0xFF000000, 0xFFFFFFFF, 0xFF808080};
             Wallpaper.cover(px, c);
-            for (int p : px) assertTrue(DeckColors.contrast(c.get(Shade.TEXT), p) >= DeckColors.READABLE_ON_BACKGROUND, Palette.hex(p));
+            for (int p : px) assertTrue(PocketopColors.contrast(c.get(Shade.TEXT), p) >= PocketopColors.READABLE_ON_BACKGROUND, Palette.hex(p));
         }
     }
 
     @Test void 바탕과_비슷한_그림은_반만_가라앉힌다() {
         int[] px = {0xFF000000};
-        DeckColors c = LOOKS.get(0);
+        PocketopColors c = LOOKS.get(0);
         Wallpaper.cover(px, c);
-        assertEquals(DeckColors.mix(0xFF000000, Palette.CRUST, 0.5f), px[0]);
+        assertEquals(PocketopColors.mix(0xFF000000, Palette.CRUST, 0.5f), px[0]);
     }
 
     @Test void 한_색은_흐려도_그대로이고_점_하나는_둘레로_퍼진다() {

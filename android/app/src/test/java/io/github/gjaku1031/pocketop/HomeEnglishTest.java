@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 기기 언어가 영어면 폰 덱 첫 페이지(홈 타일·머리줄·사용량·시계)에 한글이 없다 (#10). 한국어 글은 저마다의 시험이 본다 */
+/** 기기 언어가 영어면 폰 화면 첫 페이지(홈 타일·머리줄·사용량·시계)에 한글이 없다 (#10). 한국어 글은 저마다의 시험이 본다 */
 class HomeEnglishTest {
     @BeforeEach void english() { TestTexts.use("en"); }
 
@@ -33,18 +33,18 @@ class HomeEnglishTest {
         for (String t : texts) assertFalse(t != null && t.matches("(?s).*[ㄱ-ㅎㅏ-ㅣ가-힣].*"), t);
     }
 
-    private static List<String> home(PhoneDeckState.Builder b) {
+    private static List<String> home(PhoneScreenState.Builder b) {
         List<String> out = new ArrayList<>();
-        for (TileGrid.Tile t : PhoneDeckTiles.tiles(b.build()).home()) if (!t.isBlank()) { out.add(t.label); out.add(t.sub); }
+        for (TileGrid.Tile t : PhoneScreenTiles.tiles(b.build()).home()) if (!t.isBlank()) { out.add(t.label); out.add(t.sub); }
         return out;
     }
 
     @Test void 홈_타일() {
-        List<String> on = home(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC"));
+        List<String> on = home(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC"));
         assertEquals(List.of("Phone terminal", "Ubuntu desktop", "KDE Plasma", "Notifications", "Nothing new", "Settings", "Quit", "Market", "Game streaming", "PC"),
                 on.stream().filter(java.util.Objects::nonNull).toList());
         for (PhoneHeadline.Guest g : PhoneHeadline.Guest.values()) {
-            noHangul(home(new PhoneDeckState.Builder().app(MonitorApp.DESKTOP, "PC").wireless(false).desktopInstalled(false)
+            noHangul(home(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC").wireless(false).desktopInstalled(false)
                     .headline(new PhoneHeadline.State(false, g, PacesetterStatus.APPLIED, false))));
         }
     }

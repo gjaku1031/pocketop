@@ -2,7 +2,7 @@ package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.ui.TopBarLine;
 
-/** 폰 덱 오른쪽 칸(#464 부터 절반)의 시계 글자 (#72) */
+/** 폰 화면 오른쪽 칸(#464 부터 절반)의 시계 글자 (#72) */
 final class SideClock {
     private SideClock() { }
 

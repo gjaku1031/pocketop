@@ -83,7 +83,7 @@ import java.util.function.Supplier;
  * 안드로이드로 한다 (#84). 앱 Context 만 쓴다: Activity 가 없어도 연결이 이어진다.
  * <p>
  * 스레드: 공개 메서드와 {@link MoonlightStream} 으로 가는 콜백은 메인 스레드. 연결 준비·멈추기·PC 세션 끝내기는
- * 한 줄로 선 일꾼 스레드({@code deck-moonlight})가 차례로 해서, 앞 연결이 다 멈춘 뒤에 다음 연결이 시작된다.
+ * 한 줄로 선 일꾼 스레드({@code pocketop-moonlight})가 차례로 해서, 앞 연결이 다 멈춘 뒤에 다음 연결이 시작된다.
  * 상류의 콜백은 상류·네이티브 스레드에서 오므로 메인으로 넘긴다.
  * <p>
  * 로그: 태그 {@value #TAG}. 상류 Java 는 {@code com.limelight.LimeLog}, 네이티브는 {@code moonlight-common-c}.
@@ -93,7 +93,7 @@ import java.util.function.Supplier;
  * 소리(#86)는 {@link StreamAudio} 가 폰에서 낸다 (PC 스피커에서는 끈다). 뒤 이슈가 붙일 자리: PC 찾기(#88)는 {@link #setMulticast} 를 쓴다.
  */
 public final class AndroidStreamEngine implements MoonlightStream.Engine {
-    public static final String TAG = "DeckMoonlight";
+    public static final String TAG = "PocketopMoonlight";
     private static final String PREFS = "moonlight";
     /** 디코더가 1초마다 주는 통계 가운데 몇 번에 한 번 로그로 남길지 (10초마다) */
     private static final int STATS_EVERY = 10;
@@ -116,7 +116,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     private final SharedPreferences prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "deck-moonlight");
+        Thread t = new Thread(r, "pocketop-moonlight");
         t.setDaemon(true);
         return t;
     });
@@ -126,14 +126,14 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
      * 로그를 쓰면 그동안 받은 프레임이 디코더에 늦게 들어간다 (12-01 실기: 10.1초마다 한 장이 20~38ms 늦게 들어갔다, F-33)
      */
     private final ExecutorService statsLog = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "deck-moonlight-stats");
+        Thread t = new Thread(r, "pocketop-moonlight-stats");
         t.setDaemon(true);
         return t;
     });
 
     /** 문라이트 기록 파일에 쓰는 스레드 (#340): 로그를 부르는 스레드(메인·디코더·통계)가 디스크를 기다리지 않게 */
     private final ExecutorService fileLog = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "deck-moonlight-file");
+        Thread t = new Thread(r, "pocketop-moonlight-file");
         t.setDaemon(true);
         return t;
     });
@@ -148,7 +148,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
      * 그 글이다 (PC 의 예전 글이 폰 글을 덮지 않게)
      */
     private final ExecutorService clipboard = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "deck-moonlight-clip");
+        Thread t = new Thread(r, "pocketop-moonlight-clip");
         t.setDaemon(true);
         return t;
     });
@@ -262,7 +262,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         // 연결의 값을 그대로 쓴다 — 연결을 시작할 때 박자로 정한 값을 확인 안 된 모드 값으로 덮지 않는다
         double now = rate.confirmedHz();
         float hz = now > 0 ? (float) now : l.monitorHz;
-        l.decoder.deckSetRenderTarget(surface, hz);
+        l.decoder.pocketopSetRenderTarget(surface, hz);
         // 1% 는 도는 주사율의 이름 주사율 폭(MonitorRate.TOLERANCE_PART)과 같다: 같은 주사율 안의 mHz 차이(잰 박자의 끝자리)는
         // 남기지 않고, 주사율 갈래가 바뀐 것(60 ↔ 120)만 폰에서 볼 수 있게 한 줄 (디코더 준비 줄의 모니터 Hz 는 연결의 값이다)
         if (Math.abs(hz - l.monitorHz) > l.monitorHz / 100) {
@@ -286,7 +286,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         if (l == null || !l.started) return;
         long t0 = SystemClock.uptimeMillis();
         if (s != null) l.swapAt = t0;
-        boolean ok = l.decoder.deckSetRenderTarget(surface, hz);
+        boolean ok = l.decoder.pocketopSetRenderTarget(surface, hz);
         // 걸린 시간 = 메인 스레드가 멈춰 있던 시간 (옛 디코더 놓기 + 새 디코더 만들기). 새 화면에 첫 장이 뜨는 시각은 onFirstFrame 이 남긴다
         long ms = SystemClock.uptimeMillis() - t0;
         info(s == null ? "Surface 사라짐: 디코더만 내림 (" + ms + "ms)" : "Surface 생김: 디코더를 다시 붙임 (" + hz + "Hz, " + ms + "ms)");
@@ -323,7 +323,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                 if (!job.cancelled) warn("페어링 실패", ex);
                 main.post(() -> finishPair(job, null, StreamFailure.text(ex)));   // 예외 글은 위 로그에만 (#282)
             }
-        }, "deck-moonlight-pair");
+        }, "pocketop-moonlight-pair");
         t.setDaemon(true);
         t.start();
     }
@@ -378,7 +378,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     /** 그 NvHTTP 의 진행 중인 요청을 끊는다. 소켓을 닫는 일이라 메인 스레드 밖에서 한다 */
     private static void cancelRequests(NvHTTP http) {
         if (http == null) return;
-        Thread t = new Thread(http::deckCancelAll, "deck-moonlight-cancel");
+        Thread t = new Thread(http::pocketopCancelAll, "pocketop-moonlight-cancel");
         t.setDaemon(true);
         t.start();
     }
@@ -406,7 +406,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                     NvHTTP http = new NvHTTP(new ComputerDetails.AddressTuple(at.address, at.httpPort), at.httpsPort, uniqueId(), certOf(pc), crypto());
                     pending.set(http);
                     // 끝내기 전에 PC 세션이 있었는지 본다 (#142): Apollo 의 cancel 은 끝낼 것이 없어도 성공이라 답한다.
-                    // 있던 것을 Deck 이 끝냈으면 그 뒤의 "PC 세션 없음" 은 Apollo 가 다시 뜬 증거가 아니다. 판단은 상류
+                    // 있던 것을 Pocketop 이 끝냈으면 그 뒤의 "PC 세션 없음" 은 Apollo 가 다시 뜬 증거가 아니다. 판단은 상류
                     // NvConnection.startApp 이 resume 을 고르는 조건과 같다
                     String info = http.getServerInfo(true);
                     String runningUuid = http.getCurrentGameUUID(info);
@@ -424,7 +424,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                     msg = Texts.get(R.string.stream_session_failed, StreamFailure.text(ex));
                 }
                 finish.accept(msg, ended);
-            }, "deck-moonlight-quit");
+            }, "pocketop-moonlight-quit");
             t.setDaemon(true);
             t.start();
             main.postDelayed(() -> {
@@ -486,11 +486,11 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             } catch (Exception e) {
                 // 예외 글에는 요청 주소(기기 id 포함)가 들어 있어 이름만 쓴다
                 warn("PC 클립보드 가져오기 실패: " + e.getClass().getSimpleName());
-                why = "PC 클립보드: 가져오지 못함 (까닭은 DeckMoonlight 로그)";
+                why = "PC 클립보드: 가져오지 못함 (까닭은 PocketopMoonlight 로그)";
             } catch (Throwable e) {
                 // 너무 큰 글(OutOfMemoryError) 등: 일꾼 스레드에서 삼키고 한 줄만 남긴다
                 warn("PC 클립보드 받기 중 오류: " + e.getClass().getSimpleName());
-                why = "PC 클립보드: 받다가 오류 (까닭은 DeckMoonlight 로그)";
+                why = "PC 클립보드: 받다가 오류 (까닭은 PocketopMoonlight 로그)";
             } finally {
                 clipPullRunning = false;
             }
@@ -523,7 +523,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         if (l == null) return "연결 없음" + (lastEnd.isEmpty() ? "" : " | 마지막 연결: " + names.clean(lastEnd));
         MediaCodecDecoderRenderer d = l.decoder;
         return names.clean(l.summary("진행 중")) + " | 최근 1초: " + l.lastPerf
-                + " | 저지연 키: " + (d == null ? "" : d.deckLowLatencySummary());
+                + " | 저지연 키: " + (d == null ? "" : d.pocketopLowLatencySummary());
     }
 
     /** 폰 사용량 패널 (#283): 디코더의 1초 성능 줄 + 최근 2초 받음→표시. 메인 스레드에서 2초마다 */
@@ -603,7 +603,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     @Override public void sendVk(int vk, boolean down, int modifiers) {
         NvConnection c = inputConn();
         if (c == null) return;
-        // Deck 이 만들어 보내는 키(한/영, PC 커서 토글 조합)만 여기로 온다: 사용자가 친 글이 아니라 로그에 남겨도 된다
+        // Pocketop 이 만들어 보내는 키(한/영, PC 커서 토글 조합)만 여기로 온다: 사용자가 친 글이 아니라 로그에 남겨도 된다
         Log.i(TAG, "입력: VK 0x" + Integer.toHexString(vk) + (down ? " 누름" : " 뗌"));
         c.sendKeyboardInput(StreamKeys.wire(vk), down ? KeyboardPacket.KEY_DOWN : KeyboardPacket.KEY_UP, (byte) modifiers, (byte) 0);
     }
@@ -636,7 +636,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
 
     // ================= PC 커서 확인 (#281) =================
     /**
-     * 모니터 Surface 의 마지막 프레임(디코더가 화면으로 보낸 것)에서 한 사각형을 PixelCopy 로 읽는다. Deck 커서는 다른 레이어라 들지 않는다.
+     * 모니터 Surface 의 마지막 프레임(디코더가 화면으로 보낸 것)에서 한 사각형을 PixelCopy 로 읽는다. Pocketop 커서는 다른 레이어라 들지 않는다.
      * 기준 크기 → 스트림 해상도로 늘려 읽는다 (스트림 해상도 = 디코더가 내놓는 버퍼 크기)
      */
     @Override public void peek(int x, int y, int w, int h, int refW, int refH, long afterMs, java.util.function.Consumer<MoonlightStream.Peek> done) {
@@ -700,7 +700,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         }
     }
 
-    // 로그 줄은 logcat 과 문라이트 기록 파일에 같이 간다 (#340). 입력 줄(Deck 이 만든 키)은 logcat 에만
+    // 로그 줄은 logcat 과 문라이트 기록 파일에 같이 간다 (#340). 입력 줄(Pocketop 이 만든 키)은 logcat 에만
     // 둘 다 문제 보고(#29)로 나갈 수 있어 PC 이름과 주소를 가리고 쓴다 (#65). 예외의 글과 스택에도 주소가 든다
     private void info(String line) { Log.i(TAG, names.clean(line)); file.add('I', names.clean(line)); }
     private void warn(String line) { Log.w(TAG, names.clean(line)); file.add('W', names.clean(line)); }
@@ -730,7 +730,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         }
         // Surface 를 먼저 뗀다(디코더를 내린다): 여기서 돌아가면 디코더가 Surface 를 건드리지 않아, 곧 Surface 가 사라져도 된다.
         // 네이티브를 멈추는 일은 스레드들을 기다리느라 수백 ms 걸릴 수 있어 일꾼 스레드로 넘긴다
-        l.decoder.deckSetRenderTarget(null, 0);
+        l.decoder.pocketopSetRenderTarget(null, 0);
         l.decoder.prepareForStop();
         // 끊기 직전에 PC 클립보드를 가져오는 중이면 연결이 그만큼(최대 2초) 더 산다: 떠난 스트림의 소리는 그동안 끈다 (#394)
         Future<?> pull = clipPull;
@@ -809,7 +809,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             this.watch = new RelaunchDecision.Watch(settings.refreshMilliHz);
             // 스트림 한 프레임의 길이는 PC 에 요청한 주사율에서 (모니터에서 잰 59.951 이면 16.680ms).
             // 받이의 기본값은 60Hz 의 것이라 박자가 짧으면 그만큼 줄여 쓴다 (#270). 닿는 여유는 물리 시간이라 그대로, set slack 으로 정한 받이도 그대로
-            this.pacer = settings.pacing != StreamSettings.Pacing.DECK ? null
+            this.pacer = settings.pacing != StreamSettings.Pacing.POCKETOP ? null
                     : new FramePacer(settings.pacingMarginUs * 1000L, settings.pacingSlackUs * 1000L, 1_000_000_000_000L / settings.refreshMilliHz,
                             !settings.pacingSlackChosen);
             if (pacer == null) return;
@@ -840,7 +840,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             p.enableUltraLowLatency = settings.ultraLowLatency;
             // 프레임 페이싱의 기본은 "자체 페이서"다 (ADR-0016 의 2026-11-29 고침, #151): SurfaceFlinger 는 기준 화면의 박자에만
             // 버퍼를 집으므로, 프레임마다 다른 박자의 표시 시각표를 달아 바로 보낸다. 상류의 페이싱 갈래는 쓰지 않는다: 상류에는
-            // 최저 지연이라고 알리고, 아래에서 디코더에 페이서를 붙인다 (deckSetPacer).
+            // 최저 지연이라고 알리고, 아래에서 디코더에 페이서를 붙인다 (pocketopSetPacer).
             // 견줘 볼 값으로 남긴 둘: "균형"(set pacing balanced, 박자마다 줄에서 한 장),
             // "최저 지연"(set pacing latency, 나오는 대로 바로 — 한 박자에 두 장이 들어가 박자 경계에서 몰아서 끊긴다, F-22)
             boolean balanced = settings.pacing == StreamSettings.Pacing.BALANCED;
@@ -866,13 +866,13 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             // 바로 보내는 길(LATEST_ONLY)을 먼저 타서 박자마다 한 장이 되지 않는다. 이 값이 상류 디코더에서 함께 바꾸는 것:
             //  - 줄에서 꺼낸 프레임을 표시 시각 없이 보낸다 (releaseOutputBuffer(index, true)). 꺼 두면 Choreographer 의 프레임 시각을
             //    표시 시각으로 붙여 보낸다. 어느 쪽이든 이미 지난 시각이라 SurfaceFlinger 는 다음 박자에 집는다.
-            //  - 디코더 출력을 기다리는 시간에 하한(250µs)이 생긴다. Deck 은 기본값 2000µs 를 그대로 써서 달라지는 것이 없다.
+            //  - 디코더 출력을 기다리는 시간에 하한(250µs)이 생긴다. Pocketop 은 기본값 2000µs 를 그대로 써서 달라지는 것이 없다.
             //  - 늦은 프레임을 버리는 문턱의 주기를 화면 주기로만 잡는다. 균형이 아닌 페이싱 갈래에서만 쓰여 균형에서는 무관하다.
-            // 상류는 Activity 에서 앱 vsync 오프셋을 읽어 프레임 시각에서 빼는데, Deck 은 Activity 없이 돌아 건너뛴다. 프레임 시각은
+            // 상류는 Activity 에서 앱 vsync 오프셋을 읽어 프레임 시각에서 빼는데, Pocketop 은 Activity 없이 돌아 건너뛴다. 프레임 시각은
             // "새 프레임을 보낼 때가 됐나" 를 앞 프레임과의 차이로 가르는 데만 쓰여(표시 시각 없이 보내므로) 일정한 오프셋은 영향이 없다
             if (balanced) d.setPreferLowerDelays(true);
             if (pacer != null) {
-                d.deckSetPacer(new MediaCodecDecoderRenderer.DeckPacer() {
+                d.pocketopSetPacer(new MediaCodecDecoderRenderer.PocketopPacer() {
                     @Override public long stamp(long ptsUs, long nowNs) {
                         FramePacer.Slot slot = pacer.plan(nowNs, frames.pcNs(ptsUs));
                         if (slot != null && slot != FramePacer.DROP) frames.planned(ptsUs, slot.latchNs, slot.presentNs);
@@ -916,8 +916,8 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                     .setColorRange(d.getPreferredColorRange())
                     .build();
 
-            d.deckSetOnFirstFrame(this::onFirstFrame);
-            d.deckSetFrameTrace(new MediaCodecDecoderRenderer.DeckFrameTrace() {
+            d.pocketopSetOnFirstFrame(this::onFirstFrame);
+            d.pocketopSetFrameTrace(new MediaCodecDecoderRenderer.PocketopFrameTrace() {
                 @Override public void queued(long ptsUs, int frameNumber, long pcMs, int hostTenthMs, long receiveMs, long nowNs) {
                     frames.queued(ptsUs, frameNumber, pcMs, hostTenthMs, receiveMs, nowNs);
                 }
@@ -925,11 +925,11 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             });
             NvConnection c = new NvConnection(app, new ComputerDetails.AddressTuple(pc.address, pc.httpPort), pc.httpsPort,
                     uniqueId(), config, crypto(), cert);
-            c.deckSetNetwork(network);
+            c.pocketopSetNetwork(network);
             // 상류가 PC 의 serverinfo 를 보고 이어 붙을지(resume) 새로 띄울지(launch) 정하는 자리에서 온다 (연결 스레드).
             // 이 연결을 그 사이에 버렸어도 알린다 (link 를 보지 않는다): launch 요청은 이미 나갔을 수 있고, 그러면 다음 연결은
             // resume 이라 이 소식이 다시 오지 않는다
-            c.deckSetOnNoSession(() -> {
+            c.pocketopSetOnNoSession(() -> {
                 info("실행 중인 PC 세션 없음: 새로 띄운다 (launch)");
                 main.post(events::noPcSession);
             });
@@ -967,7 +967,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                 StreamPc at = pc.at(e.address, e.port);
                 try {
                     NvHTTP http = new NvHTTP(new ComputerDetails.AddressTuple(at.address, at.httpPort), at.httpsPort, uniqueId(), cert, crypto());
-                    if (bound != null) http.deckSetSocketFactory(bound.getSocketFactory());
+                    if (bound != null) http.pocketopSetSocketFactory(bound.getSocketFactory());
                     lookup = http;
                     java.util.List<NvApp> apps = http.getAppList();
                     if (ways.size() > 1) info("PC 주소 고름: " + e.spec() + ", " + way + " (주소 " + routes.size() + "개, 길 " + ways.size() + "개 가운데 가까운 것부터)");
@@ -1009,7 +1009,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         @NotShown("로그와 디버그 답에만 나가는 연결 요약")
         String summary(String why) {
             MediaCodecDecoderRenderer d = decoder;
-            long[] n = d == null ? new long[4] : d.deckTotals();
+            long[] n = d == null ? new long[4] : d.pocketopTotals();
             long seconds = connectedAt == 0 ? 0 : (SystemClock.uptimeMillis() - connectedAt) / 1000;
             long total = n[0] + n[2];
             return String.format(Locale.US, "%s %s | 붙어 있던 시간 %ds | 받음 %d 그림 %d 손실 %d (%.2f%%, %d번) | 망 나쁨 알림 %d번 | %s | %s",
@@ -1025,7 +1025,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         @Override public void stageComplete(String stage) { }
 
         @Override public boolean stageFailed(String stage, int portFlags, int errorCode) {
-            // 상류는 여기서 바깥 서버(conntest)로 포트 시험을 한다. Deck 은 하지 않는다 (집 망·Tailscale 만 쓴다)
+            // 상류는 여기서 바깥 서버(conntest)로 포트 시험을 한다. Pocketop 은 하지 않는다 (집 망·Tailscale 만 쓴다)
             // 403: PC 가 이 기기에 그 일을 허락하지 않았다 (launch·resume 의 HTTP 응답 코드가 그대로 온다)
             // 단계 이름·코드·상류의 영어 글은 로그에만 남기고, 화면에는 사용자 말과 확인할 포트만 (#282)
             String ports = portFlags == 0 ? "" : MoonBridge.stringifyPortFlags(portFlags, ", ");
@@ -1098,7 +1098,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         /** 10초마다의 로그 줄들 (통계 스레드) */
         private void logStats(String text) {
             // 화면이 뭉개진 것은 손실 뒤의 키프레임 요청과, 잃었다가 되살린 패킷으로 가른다 (#65)
-            long[] video = MoonBridge.deckVideoCounters();
+            long[] video = MoonBridge.pocketopVideoCounters();
             info("stats " + text + " 키프레임요청=" + (video[0] - idrBefore) + " 되살린묶음=" + (video[1] - savedBefore) + " || " + summary("진행 중"));
             idrBefore = video[0];
             savedBefore = video[1];
@@ -1162,7 +1162,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         private void checkBadSpell(FrameTrace.Summary flow, FramePacer.Stats paced) {
             MediaCodecDecoderRenderer d = decoder;
             if (d == null) return;
-            long[] n = d.deckTotals();
+            long[] n = d.pocketopTotals();
             BadSpell.Ten t = new BadSpell.Ten();
             t.fps = settings.fps;
             t.flow = flow;
@@ -1185,7 +1185,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         private void checkVpnLoss() {
             MediaCodecDecoderRenderer d = decoder;
             if (!stuckInVpn || d == null) return;
-            if (!vpnWatch.see(SystemClock.elapsedRealtime(), d.deckTotals()[3], !frames.netHoles().isEmpty())) return;
+            if (!vpnWatch.see(SystemClock.elapsedRealtime(), d.pocketopTotals()[3], !frames.netHoles().isEmpty())) return;
             warn("VPN 을 지나며 프레임을 자주 잃는다: " + VpnLoss.WINDOW_MINUTES + "분 안에 " + VpnLoss.LOSSES + "번 이상 — 폰 머리줄에 알린다");
             main.post(() -> { if (link == this) events.vpnLoss(); });
         }
@@ -1450,7 +1450,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             if (lowLatencyLock == null) {
                 WifiManager wm = app.getApplicationContext().getSystemService(WifiManager.class);
                 if (wm == null) return;
-                lowLatencyLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "deck:moonlight-latency");
+                lowLatencyLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "pocketop:moonlight-latency");
                 lowLatencyLock.setReferenceCounted(false);
             }
             lowLatencyLock.acquire();
@@ -1473,7 +1473,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             if (multicastLock == null) {
                 WifiManager wm = app.getApplicationContext().getSystemService(WifiManager.class);
                 if (wm == null) return;
-                multicastLock = wm.createMulticastLock("deck:moonlight-mdns");
+                multicastLock = wm.createMulticastLock("pocketop:moonlight-mdns");
                 multicastLock.setReferenceCounted(false);
             }
             if (on) multicastLock.acquire();

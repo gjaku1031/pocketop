@@ -20,7 +20,7 @@ public final class MarkedProcesses {
     /** 엔진의 launch 와 {@link AndroidExtensionPort#launch} 가 넣는 변수 */
     static final String VARIABLE = "POCKETOP_RUN";
 
-    /** TERM 을 보내고 KILL 까지 (종료 타일의 DeckQuit.GUEST_GRACE_MS 와 같은 값), KILL 뒤에 기다리는 상한, 그동안 다시 보는 간격 */
+    /** TERM 을 보내고 KILL 까지 (종료 타일의 PocketopQuit.GUEST_GRACE_MS 와 같은 값), KILL 뒤에 기다리는 상한, 그동안 다시 보는 간격 */
     static final long GRACE_MS = 3_000, KILL_MS = 2_000, LOOK_MS = 100;
 
     /** 폰의 프로세스 */
@@ -43,7 +43,7 @@ public final class MarkedProcesses {
             left = phone.marked(mark);
             if (t >= GRACE_MS) for (int pid : left) phone.signal(pid, true);
         }
-        if (!left.isEmpty()) Log.w("DeckExtRun", "내리지 못한 프로세스 " + left.size() + "개");
+        if (!left.isEmpty()) Log.w("PocketopExtRun", "내리지 못한 프로세스 " + left.size() + "개");
     }
 
     /** 표시의 값이 조건에 맞는 것의 pid. 읽을 수 없는 프로세스(남의 uid, 그새 끝남)는 건너뛴다 */

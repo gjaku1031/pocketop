@@ -23,7 +23,7 @@ BUILTIN = "/usr/lib/wine"
 HANGUL = "/usr/local/share/pocketop-wine/hangul"
 INF = "/usr/share/wine/wine.inf"
 STAMP = ".pocketop-wine"
-KO = next((v for v in map(os.environ.get, ("DECK_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
+KO = next((v for v in map(os.environ.get, ("POCKETOP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
 
 
 def t(ko, en):

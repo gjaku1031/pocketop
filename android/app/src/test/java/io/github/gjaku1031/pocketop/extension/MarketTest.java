@@ -167,7 +167,7 @@ class MarketTest {
 
         // 장부에 옮긴 뒤(엔진이 새 우분투를 정리했다)에도 같다
         new PhoneRecords(port.phone()).follow(Records.read(port.guestHome()), true, r -> false, r -> true);
-        Path settled = port.guestRoot().toPath().resolve("var/lib/deck/ext-engine");
+        Path settled = port.guestRoot().toPath().resolve("var/lib/pocketop/ext-engine");
         Files.createDirectories(settled.getParent());
         Files.createFile(settled);
         assertEquals(Mark.RESTING, market().find(Tab.INSTALLED, "office").mark);

@@ -38,7 +38,7 @@ class RelocationTest {
         assertEquals(FILES + "/linuxfs/etc/x", link(r, "/data/data/" + OLD + "/files/linuxfs/etc/x"));
         assertEquals(FILES + "/linuxfs/etc/x", link(r, "/data/user/0/" + OLD + "/files/linuxfs/etc/x"));
         assertEquals(FILES + "/linuxfs/etc/x", link(r, "/data/data/" + NEW + "/files/linuxfs/etc/x"), "이 앱의 다른 이름");
-        assertEquals(FILES + "/.wayland-rt/bus", link(r, "/run/deck/bus"), "묶인 폴더는 우분투 밖에 있다");
+        assertEquals(FILES + "/.wayland-rt/bus", link(r, "/run/pocketop/bus"), "묶인 폴더는 우분투 밖에 있다");
         assertEquals(FILES + "/linuxfs", link(r, "/"));
         assertEquals(FILES + "/linuxfs/opt/\u00ff", link(r, "/opt/\u00ff"), "UTF-8 이 아닌 이름");
     }

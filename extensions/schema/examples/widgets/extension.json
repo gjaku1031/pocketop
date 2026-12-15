@@ -14,7 +14,7 @@
   "widgets": [
     {
       "id": "uptime",
-      "slot": "deck-side",
+      "slot": "phone-side",
       "shape": "text",
       "label": { "en": "Uptime", "ko": "켜진 시간" },
       "source": { "cmd": ["hello-value", "uptime"] },
@@ -22,7 +22,7 @@
     },
     {
       "id": "disk",
-      "slot": "deck-side",
+      "slot": "phone-side",
       "shape": "bar",
       "label": { "en": "Disk", "ko": "저장 공간" },
       "source": { "cmd": ["hello-value", "disk"] },
@@ -31,7 +31,7 @@
     },
     {
       "id": "load",
-      "slot": "deck-side",
+      "slot": "phone-side",
       "shape": "graph",
       "label": { "en": "Load", "ko": "부하" },
       "source": { "cmd": ["hello-value", "load"] },
@@ -39,25 +39,25 @@
     },
     {
       "id": "net",
-      "slot": "deck-top",
+      "slot": "phone-top",
       "shape": "icon",
       "source": { "cmd": ["hello-value", "net"] }
     },
     {
       "id": "power",
-      "slot": "deck-top",
+      "slot": "phone-top",
       "shape": "chip",
       "source": { "builtin": "battery" }
     },
     {
       "id": "phone",
-      "slot": "deck-side",
+      "slot": "phone-side",
       "shape": "bars",
       "source": { "builtin": "phone-usage" }
     },
     {
       "id": "hosts",
-      "slot": "deck-side",
+      "slot": "phone-side",
       "shape": "list",
       "label": { "en": "Hosts", "ko": "머신" },
       "source": { "cmd": ["hello-value", "hosts"] },
@@ -73,7 +73,7 @@
     }
   ],
   "widgetLayout": {
-    "deck-side": ["pocketop/clock", "pocketop/battery", "example.hello-widgets/hosts"],
+    "phone-side": ["pocketop/clock", "pocketop/battery", "example.hello-widgets/hosts"],
     "desktop": ["example.hello-widgets/desk-hosts"]
   }
 }

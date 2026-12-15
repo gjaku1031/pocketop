@@ -17,7 +17,7 @@ import fnmatch
 import os
 import sys
 
-KO = next((v for v in map(os.environ.get, ("DECK_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
+KO = next((v for v in map(os.environ.get, ("POCKETOP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
 
 
 def t(ko, en):
@@ -26,15 +26,15 @@ def t(ko, en):
 
 STATE = "var/lib/pocketop/removed-apps"
 PIN = "etc/apt/preferences.d/pocketop-removed"
-MARK = "var/lib/deck/desktop-installed"
+MARK = "var/lib/pocketop/desktop-installed"
 APPS = "usr/local/share/pocketop/desktop-apps.list"
-PACK_NAMES = "var/lib/deck/desktop-pack-names"
-PACK_LIST = "usr/local/share/deck/desktop-pack.list"
+PACK_NAMES = "var/lib/pocketop/desktop-pack-names"
+PACK_LIST = "usr/local/share/pocketop/desktop-pack.list"
 INFO = "var/lib/dpkg/info"
 # 이것이 없으면 데스크탑이 뜨지 않는다. 없을 때는 무엇을 지웠는지 가리지 않는다 (데스크탑째 지우다 끊긴 것일 수 있다)
 SESSION = ("plasma-workspace", "kwin-wayland")
 # 새로 까는 데스크탑에 넣지 않는 것: Pocketop 의 우분투에서 누구에게나 돌지 않는다. 게스트에는 시스템 D-Bus·systemd·root 데몬이 없고
-# (데스크탑은 dbus-run-session 의 세션 버스만 쓴다, deck-desktop.sh), 장치는 앱의 컴포지터가 주는 것뿐이다.
+# (데스크탑은 dbus-run-session 의 세션 버스만 쓴다, pocketop-desktop.sh), 장치는 앱의 컴포지터가 주는 것뿐이다.
 LEFT_OUT = (
     "plasma-discover", "plasma-discover-common", "plasma-discover-notifier",  # PackageKit 데몬(시스템 버스)으로 깐다
     "plasma-discover-backend-snap", "snapd",                                  # snapd 는 systemd 와 root 로 돈다 (결정 60)

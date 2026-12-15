@@ -31,10 +31,10 @@ import java.util.concurrent.locks.ReentrantLock;
  * 머신 하나에 오래 붙여 두는 게스트 ssh (#372): 칩(10초)·모니터링 창(2초)·연결 창이 매번 로그인하지 않게.
  * ssh ControlMaster 는 폰 앱 샌드박스가 link() 를 막아 못 쓴다 (12-05 실기: "link mux listener … No such device or address").
  * <ul>
- * <li>리눅스·맥: {@code ssh <머신> sh -s} 를 띄우고 표준 입력으로 probe 함수(guest/assets/linux/deck-machine-probe)를 넣어 둔 뒤,
- *     값은 {@code deck_probe <폰 IP>} 한 줄, 지연은 {@code echo deckpong} 한 줄로 받는다.</li>
+ * <li>리눅스·맥: {@code ssh <머신> sh -s} 를 띄우고 표준 입력으로 probe 함수(guest/assets/linux/pocketop-machine-probe)를 넣어 둔 뒤,
+ *     값은 {@code pocketop_probe <폰 IP>} 한 줄, 지연은 {@code echo pocketoppong} 한 줄로 받는다.</li>
  * <li>Windows (기본 셸 PowerShell·cmd 라 {@code sh} 가 없다): 처음 실패 모양("is not recognized")으로 알아 두고,
- *     그 뒤로는 {@code powershell -Command -} 를 붙여 두고 {@code echo deckpong} 으로 지연만 잰다 (probe 는 보내지 않는다).</li>
+ *     그 뒤로는 {@code powershell -Command -} 를 붙여 두고 {@code echo pocketoppong} 으로 지연만 잰다 (probe 는 보내지 않는다).</li>
  * </ul>
  * 끊기거나 답이 상한을 넘으면 닫고, 다음 요청 때 다시 붙는다. {@link #IDLE_MS} 동안 안 쓴 연결은 닫는다.
  * 남겨 두는 연결은 붙은 머신({@link #keep}, 데스크탑 터미널·폰 터미널의 herdr) 하나뿐이다 (#377): 연결 창의 확인은 창이 닫혀 있으면
@@ -47,7 +47,7 @@ public final class MachineLink {
     /** 안 쓴 채 이만큼 지나면 닫는다 (칩은 10초마다 써서 붙은 머신 것은 남는다) */
     static final long IDLE_MS = 60_000;
     /** 지연 재기의 표지 (PowerShell 에서 @ 는 splat 이라 쓰지 않는다) */
-    static final String PONG = "deckpong";
+    static final String PONG = "pocketoppong";
     private static final String END = "@end";
     /** 한 번에 받을 줄 상한 (probe 출력은 수십 줄) */
     private static final int MAX_LINES = 2000;
@@ -56,7 +56,7 @@ public final class MachineLink {
     /** Windows 로 본 머신 (앱이 도는 동안 기억) */
     private static final Map<String, Boolean> WINDOWS = new ConcurrentHashMap<>();
     private static final ScheduledExecutorService REAPER = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "deck-link-reaper");
+        Thread t = new Thread(r, "pocketop-link-reaper");
         t.setDaemon(true);
         return t;
     });
@@ -170,7 +170,7 @@ public final class MachineLink {
             if (!alive() && open(deadlineMs).check.state != SshCheck.State.OK) return null;
             if (isWindows(host)) return null;
             String ip = phoneIp != null && MachineStats.isTailscaleIp(phoneIp) ? phoneIp : "";
-            if (!send("deck_probe " + ip)) return null;
+            if (!send("pocketop_probe " + ip)) return null;
             List<String> got = readUntil(END, deadlineMs);
             if (got == null) { note("값을 받지 못함 (" + deadlineMs + "ms 안에 답 없음)"); close(); return null; }
             note("값을 받음");
@@ -180,11 +180,11 @@ public final class MachineLink {
         }
     }
 
-    /** 머신 herdr 의 에이전트들 (#375, probe 함수 deck_agents). Windows·못 붙음·답 없음이면 null, herdr 를 못 읽으면 {@link AgentList#parse} 가 null */
+    /** 머신 herdr 의 에이전트들 (#375, probe 함수 pocketop_agents). Windows·못 붙음·답 없음이면 null, herdr 를 못 읽으면 {@link AgentList#parse} 가 null */
     private List<AgentList.Agent> agents(long deadlineMs) {
         lock.lock();
         try {
-            List<String> got = call("deck_agents", deadlineMs, "에이전트 목록을");
+            List<String> got = call("pocketop_agents", deadlineMs, "에이전트 목록을");
             return got == null ? null : AgentList.parse(String.join("\n", got));
         } finally {
             lock.unlock();
@@ -210,7 +210,7 @@ public final class MachineLink {
     }
 
     /** 머신의 패인과 폰 알림 끄기 목록 */
-    public static MachineAlerts alerts(String host) throws ShownFailure { return alerts(host, "deck_agents", ""); }
+    public static MachineAlerts alerts(String host) throws ShownFailure { return alerts(host, "pocketop_agents", ""); }
 
     /** 머신의 폰 알림 끄기 목록에 이름을 넣거나(mute) 빼고, 고친 뒤의 목록을 준다 */
     public static MachineAlerts muteAlerts(String host, boolean mute, String name) throws ShownFailure {
@@ -279,7 +279,7 @@ public final class MachineLink {
         readLines(proc.getInputStream(), lines);
         drain(proc.getErrorStream(), err);
         if (!windows) {
-            try (InputStream s = LinuxRuntime.context().getAssets().open("linux/deck-machine-probe")) {
+            try (InputStream s = LinuxRuntime.context().getAssets().open("linux/pocketop-machine-probe")) {
                 byte[] b = readAll(s);
                 in.write(b);
                 in.write('\n');
@@ -378,7 +378,7 @@ public final class MachineLink {
             } finally {
                 q.offer(EOF);
             }
-        }, "deck-link-out");
+        }, "pocketop-link-out");
         t.setDaemon(true);
         t.start();
     }
@@ -390,7 +390,7 @@ public final class MachineLink {
             try {
                 while ((n = s.read(b)) > 0) synchronized (out) { if (out.size() < 16 * 1024) out.write(b, 0, n); }
             } catch (IOException ignored) { }
-        }, "deck-link-err");
+        }, "pocketop-link-err");
         t.setDaemon(true);
         t.start();
     }

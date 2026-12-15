@@ -1,28 +1,28 @@
 package io.github.gjaku1031.pocketop.update;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.notice.Outcome;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.function.Consumer;
 
 /**
- * 새 버전을 Deck 알림으로 묻는다 (#28, 결정 71): 설치 / 나중에. 설치를 누르면 받아서 시스템 설치 확인 창까지 간다.
+ * 새 버전을 Pocketop 알림으로 묻는다 (#28, 결정 71): 설치 / 나중에. 설치를 누르면 받아서 시스템 설치 확인 창까지 간다.
  * 데스크탑이나 확장의 프로그램이 모니터에 떠 있으면 "모니터에서 연 프로그램이 닫혀요" 를 보이고, 나중에는 '나중에(종료 때)' 가 된다: 받아 두고 종료 타일이 설치한다.
  * <p>
- * 저절로 찾은 판은 조용한 권유다 ({@link DeckRequest#offer}): 알림 타일과 시스템 알림에서 기다린다. 사람이 확인을 눌렀거나 설치를 누른 뒤
+ * 저절로 찾은 판은 조용한 권유다 ({@link PocketopRequest#offer}): 알림 타일과 시스템 알림에서 기다린다. 사람이 확인을 눌렀거나 설치를 누른 뒤
  * 다시 묻는 것은 손이 기다리는 일이라 창으로 뜬다.
  * 미룬 판은 앱이 다시 뜰 때까지, 또는 사람이 '업데이트 확인' 을 누를 때까지 다시 묻지 않는다. 폰에서 시험하는 debug 종류에는
  * 확인을 눌렀을 때만 묻는다 ({@link Installed#devBuild}). 메인 스레드 전용, 안드로이드 API 를 쓰지 않는다.
  */
 public final class UpdateOffer {
-    /** 바깥 일. 운영은 DeckMcp */
+    /** 바깥 일. 운영은 PocketopMcp */
     public interface Port {
         /** 우분투 데스크탑이나 확장의 프로그램이 모니터에 떠 있다. 데스크탑 안의 창 하나하나는 앱이 모른다 (KWin 이 화면 한 장으로 준다) */
         boolean monitorOpen();
         /** 알림에 세운다. 답은 메인 스레드로 */
-        void ask(DeckRequest r, Consumer<Outcome> answer);
+        void ask(PocketopRequest r, Consumer<Outcome> answer);
         void withdraw(String key);
         /** 누른 일을 못 했다: 폰 머리줄에 */
         void failed(String text);
@@ -109,7 +109,7 @@ public final class UpdateOffer {
         String text = Texts.get(R.string.update_offer_text);
         if (open) text += "\n\n" + Texts.get(R.string.update_closes_programs);
         String title = Texts.get(R.string.update_offer_title, r.label()), yes = Texts.get(R.string.notice_install_yes), no = open ? Texts.get(R.string.update_later_quit) : null;
-        port.ask(byHand ? DeckRequest.act(KEY, title, text, yes, no) : DeckRequest.offer(KEY, title, text, yes, no), o -> answered(r, open, o));
+        port.ask(byHand ? PocketopRequest.act(KEY, title, text, yes, no) : PocketopRequest.offer(KEY, title, text, yes, no), o -> answered(r, open, o));
     }
 
     private void answered(Release r, boolean warned, Outcome o) {

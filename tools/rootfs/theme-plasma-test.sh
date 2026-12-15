@@ -25,7 +25,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 here=$root/tools/rootfs/plasma-container
 ext=$(cd "${1:-$root/extensions/examples/paper}" && pwd)
 command -v docker > /dev/null || { echo "FAIL docker 없음"; exit 1; }
-base=${DECK_PLASMA_IMAGE:-deck-plasma-test:$(sha256sum < "$here/Dockerfile" | cut -c1-12)}
+base=${POCKETOP_PLASMA_IMAGE:-pocketop-plasma-test:$(sha256sum < "$here/Dockerfile" | cut -c1-12)}
 if ! docker image inspect "$base" > /dev/null 2>&1; then
   echo "… docker 이미지 $base 만드는 중 (ubuntu:26.04 + Plasma, 몇 분)"
   docker build -q -t "$base" - < "$here/Dockerfile" > /dev/null || { echo "FAIL docker 이미지 만들기"; exit 1; }
@@ -33,13 +33,13 @@ fi
 more="FROM $base
 RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-bin konsole kwin-style-aurorae $more_packages && rm -rf /var/lib/apt/lists/*
 $more_steps"
-image=deck-theme-test:$(sha256sum <<< "$more" | cut -c1-12)
+image=pocketop-theme-test:$(sha256sum <<< "$more" | cut -c1-12)
 docker image inspect "$image" > /dev/null 2>&1 || docker build -q -t "$image" - <<< "$more" > /dev/null || { echo "FAIL docker 이미지 만들기"; exit 1; }
 old=()
 if [ "$moved" ]; then
-  t=$(mktemp -d "${TMPDIR:-/tmp}/deck-theme-old.XXXXXX")
+  t=$(mktemp -d "${TMPDIR:-/tmp}/pocketop-theme-old.XXXXXX")
   git -C "$root" archive 87d70fc6cf369bd5ca7c7afd7bc84937c690c26b extensions/theme-dark extensions/theme-pebble extensions/starter-mac extensions/topbar-chips | tar -x -C "$t"
   old=(-v "$t/extensions:/old:ro")
 fi
-out=${OUT:-$(mktemp -d "${TMPDIR:-/tmp}/deck-theme-test.XXXXXX")}
+out=${OUT:-$(mktemp -d "${TMPDIR:-/tmp}/pocketop-theme-test.XXXXXX")}
 exec docker run --rm --init --cap-add SYS_NICE -v "$root:/repo:ro" -v "$ext:/ext:ro" "${old[@]}" -v "$(cd "$out" && pwd):/out" "$image" python3 /repo/tools/rootfs/plasma-container/$script

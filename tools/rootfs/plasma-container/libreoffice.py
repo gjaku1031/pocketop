@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""컨테이너 안에서 도는 부분 (tools/rootfs/libreoffice-ext-test.sh 가 부른다). Xvfb 위의 KWin 에 앱의 입력기(deck-ime)를 붙여 한글을 친다."""
+"""컨테이너 안에서 도는 부분 (tools/rootfs/libreoffice-ext-test.sh 가 부른다). Xvfb 위의 KWin 에 앱의 입력기(pocketop-ime)를 붙여 한글을 친다."""
 import glob
 import hashlib
 import json
@@ -15,7 +15,7 @@ import zipfile
 
 HOME, RUN, DOCS = "/root", "/tmp/xdg", "/root/문서"
 FIX = "/out/qt-focus.so"   # 폰에서는 게스트 훅에 들어 있다 (pocketop#147)
-ENGINE = "/repo/guest/rootfs/usr/local/lib/deck/ext_engine.py"
+ENGINE = "/repo/guest/rootfs/usr/local/lib/pocketop/ext_engine.py"
 PROFILE = HOME + "/.config/libreoffice"
 OOXML = "application/vnd.openxmlformats-officedocument."
 TYPES = (OOXML + "wordprocessingml.document", OOXML + "spreadsheetml.sheet", OOXML + "presentationml.presentation", "application/pdf", "text/plain", "application/zip")
@@ -87,7 +87,7 @@ def key(*keys):
 def hangul(text):
     """앱이 하듯 조합 중인 글자와 완성된 글자를 입력기에 넣는다"""
     with socket.socket(socket.AF_UNIX) as s:
-        s.connect(RUN + "/deck-ime.sock")
+        s.connect(RUN + "/pocketop-ime.sock")
         s.settimeout(10)
         for c in text:
             if "가" <= c <= "힣":
@@ -239,15 +239,15 @@ def impress():
 
 
 def main():
-    with open(RUN + "/deck-session-bus", "w") as f:
+    with open(RUN + "/pocketop-session-bus", "w") as f:
         f.write(os.environ["DBUS_SESSION_BUS_ADDRESS"] + "\n")
-    subprocess.run("export -p > %s/deck-session-env" % RUN, shell=True, executable="/bin/bash", check=True)
-    sh("kwriteconfig6", "--file", "kwinrc", "--group", "Wayland", "--key", "InputMethod", "/usr/local/share/applications/deck-ime.desktop")
+    subprocess.run("export -p > %s/pocketop-session-env" % RUN, shell=True, executable="/bin/bash", check=True)
+    sh("kwriteconfig6", "--file", "kwinrc", "--group", "Wayland", "--key", "InputMethod", "/usr/local/share/applications/pocketop-ime.desktop")
     env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "QT_QPA_PLATFORM")}
     with open("/out/kwin.log", "w") as log:
         kwin = subprocess.Popen(["kwin_wayland", "--x11-display", ":1", "--width", "1600", "--height", "900", "--socket", "wayland-5", "--no-lockscreen"],
                                 env=dict(env, KWIN_COMPOSE="Q"), stdout=log, stderr=log)
-    eq("KWin 과 입력기가 떴다", True, until(40, lambda: os.path.exists(RUN + "/deck-ime.sock")) and True)
+    eq("KWin 과 입력기가 떴다", True, until(40, lambda: os.path.exists(RUN + "/pocketop-ime.sock")) and True)
     sh("kbuildsycoca6")
     engine("recover")
     packages, files = snapshot()
@@ -306,12 +306,12 @@ os.makedirs(RUN, mode=0o700, exist_ok=True)
 # 확장의 패키지가 이미 깔린 것의 판을 올리면 지워도 올라간 채다 (규격 5.1). 견주기 쉽게 먼저 다 올린다
 with open("/out/apt.log", "w") as f:
     subprocess.run("apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y upgrade", shell=True, stdout=f, stderr=f, check=True)
-shutil.copy("/repo/guest/assets/linux/deck-ime", "/usr/local/bin/deck-ime")
-os.chmod("/usr/local/bin/deck-ime", 0o755)
-shutil.copytree("/repo/guest/rootfs/usr/local/share/deck/desktop-overlay/etc/xdg", "/etc/xdg", dirs_exist_ok=True)
+shutil.copy("/repo/guest/assets/linux/pocketop-ime", "/usr/local/bin/pocketop-ime")
+os.chmod("/usr/local/bin/pocketop-ime", 0o755)
+shutil.copytree("/repo/guest/rootfs/usr/local/share/pocketop/desktop-overlay/etc/xdg", "/etc/xdg", dirs_exist_ok=True)
 os.makedirs("/usr/local/share/applications", exist_ok=True)
-with open("/usr/local/share/applications/deck-ime.desktop", "w") as f:   # deck-desktop.sh 가 쓰는 것과 같다
-    f.write("[Desktop Entry]\nType=Application\nName=ime\nExec=/usr/local/bin/deck-ime\nNoDisplay=true\nX-KDE-Wayland-VirtualKeyboard=true\n")
+with open("/usr/local/share/applications/pocketop-ime.desktop", "w") as f:   # pocketop-desktop.sh 가 쓰는 것과 같다
+    f.write("[Desktop Entry]\nType=Application\nName=ime\nExec=/usr/local/bin/pocketop-ime\nNoDisplay=true\nX-KDE-Wayland-VirtualKeyboard=true\n")
 subprocess.Popen(["Xvfb", ":1", "-screen", "0", "1600x900x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 if not until(10, lambda: os.path.exists("/tmp/.X11-unix/X1")):
     sys.exit("FAIL Xvfb 가 뜨지 않음")

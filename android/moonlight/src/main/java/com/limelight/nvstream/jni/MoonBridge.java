@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
 // 원본: Artemis (https://github.com/ClassicOldSong/moonlight-android), GPL-3.0
 package com.limelight.nvstream.jni;
 
@@ -218,7 +218,7 @@ public class MoonBridge {
     }
 
     //todo 不显示画面
-    // Deck: 시각 인자를 µs 로 (#363, common-c 가 µs 로 준다. 본가 moonlight-android 0dc4c4fe 와 같은 줄)
+    // Pocketop: 시각 인자를 µs 로 (#363, common-c 가 µs 로 준다. 본가 moonlight-android 0dc4c4fe 와 같은 줄)
     public static int bridgeDrSubmitDecodeUnit(byte[] decodeUnitData, int decodeUnitLength, int decodeUnitType,
                                                int frameNumber, int frameType, char frameHostProcessingLatency,
                                                long receiveTimeUs, long enqueueTimeUs) {
@@ -354,13 +354,13 @@ public class MoonBridge {
                                               int colorSpace, int colorRange);
 
     /**
-     * Deck: 다음 연결의 네이티브 소켓을 모두 이 망(Network.getNetworkHandle)에 묶는다. 0 이면 묶지 않는다 (#64, deck_network.c).
+     * Pocketop: 다음 연결의 네이티브 소켓을 모두 이 망(Network.getNetworkHandle)에 묶는다. 0 이면 묶지 않는다 (#64, pocketop_network.c).
      * startConnection 앞에서 부른다
      */
-    public static native void deckSetNetwork(long networkHandle);
+    public static native void pocketopSetNetwork(long networkHandle);
 
-    /** Deck: 이 연결의 {키프레임 요청 수, 되살린 영상 패킷 수} (#65, deck_stats.c) */
-    public static native long[] deckVideoCounters();
+    /** Pocketop: 이 연결의 {키프레임 요청 수, 되살린 영상 패킷 수} (#65, pocketop_stats.c) */
+    public static native long[] pocketopVideoCounters();
 
     public static native void stopConnection();
 

@@ -42,7 +42,7 @@ class SessionNoticeTest {
 
     /** 1초 안에 끝난 일은 알림을 고칠 때 이미 돌고 있지 않다 */
     @Test void 세션_서비스는_일이_시작될_때_바로_못_본_것으로_적는다() throws Exception {
-        String s = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/io/github/gjaku1031/pocketop/DeckService.java"));
+        String s = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/io/github/gjaku1031/pocketop/PocketopService.java"));
         assertTrue(s.contains("GuestWork.PROCESS.addObserver(workListener)") && s.contains("if (GuestWork.PROCESS.now() != null) seen = false;"));
     }
 }

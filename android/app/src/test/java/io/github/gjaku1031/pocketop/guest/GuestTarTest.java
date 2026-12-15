@@ -94,7 +94,7 @@ class GuestTarTest {
     void 거슬러_올라가는_우분투_이름은_tar_에_넘기지_않는다() {
         assertTrue(Backup.guestName("linuxfs/usr/bin/bash"));
         assertTrue(Backup.guestName("linuxfs/home/ubuntu/a�b"), "깨진 바이트가 든 이름도 우분투 칸");
-        assertFalse(Backup.guestName("linuxfs/../shared_prefs/deck.xml"));
+        assertFalse(Backup.guestName("linuxfs/../shared_prefs/pocketop.xml"));
         assertFalse(Backup.guestName("files/linuxfs/x"));
         assertFalse(Backup.guestName("/linuxfs/x"));
     }

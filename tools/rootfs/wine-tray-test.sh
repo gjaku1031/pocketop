@@ -7,16 +7,16 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 here=$root/tools/rootfs/plasma-container
 command -v docker > /dev/null || { echo "FAIL docker 없음"; exit 1; }
-base=deck-plasma-test:$(sha256sum < "$here/Dockerfile" | cut -c1-12)
+base=pocketop-plasma-test:$(sha256sum < "$here/Dockerfile" | cut -c1-12)
 docker image inspect "$base" > /dev/null 2>&1 || docker build -q -t "$base" - < "$here/Dockerfile" > /dev/null
-image=deck-wine-tray-test:${base#*:}
+image=pocketop-wine-tray-test:${base#*:}
 docker image inspect "$image" > /dev/null 2>&1 || docker build -q -t "$image" - > /dev/null << END
 FROM $base
 RUN apt-get update && apt-get install -y --no-install-recommends python3-gi clang lld llvm && rm -rf /var/lib/apt/lists/*
 END
-docker run --rm -v "$root/extensions/wine:/ext:ro" -v "$here:/deck:ro" "$image" bash -c '
+docker run --rm -v "$root/extensions/wine:/ext:ro" -v "$here:/pocketop:ro" "$image" bash -c '
   /ext/src/build.sh /tmp/tray.exe && cmp /tmp/tray.exe /ext/lib/tray.exe || { echo "FAIL tray.exe 가 소스와 다르다: extensions/wine/src/build.sh 로 다시 빌드한다"; exit 1; }
   echo "ok   tray.exe = 소스를 빌드한 것"
   export XDG_RUNTIME_DIR=/tmp/xdg KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_CURRENT_DESKTOP=KDE QT_QPA_PLATFORM=offscreen LANG=C.UTF-8
   mkdir -m 700 $XDG_RUNTIME_DIR
-  exec dbus-run-session -- python3 /deck/wine_tray.py -v'
+  exec dbus-run-session -- python3 /pocketop/wine_tray.py -v'

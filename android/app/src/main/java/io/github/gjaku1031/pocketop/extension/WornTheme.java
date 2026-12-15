@@ -2,7 +2,7 @@ package io.github.gjaku1031.pocketop.extension;
 
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.widget.WidgetLayout;
 
 import org.json.JSONException;
@@ -14,7 +14,7 @@ import java.util.Objects;
 import java.util.TreeMap;
 
 /**
- * 입힌 테마의 기록 (규격 3.7). 설정 저장소의 글 하나({@code DeckSettings.THEME})라 폰 덱의 값과 한 번에 적히고, 백업에도 같이 실린다 (규격 5.4).
+ * 입힌 테마의 기록 (규격 3.7). 설정 저장소의 글 하나({@code PocketopSettings.THEME})라 폰 화면의 값과 한 번에 적히고, 백업에도 같이 실린다 (규격 5.4).
  *
  * @param theme   {@link Theme#key}
  * @param keep    벗기다 끊겼을 때 이어서 쓸 사람의 답: 입힌 뒤에 바꾼 것을 그대로 둔다
@@ -25,11 +25,11 @@ import java.util.TreeMap;
 public record WornTheme(String theme, State state, boolean keep, boolean desktop, Map<String, String> was, Map<String, String> set) {
     public enum State {
         ON,
-        /** 처음 입히는 중. 폰 덱은 아직 바뀌지 않았다 */
+        /** 처음 입히는 중. 폰 화면은 아직 바뀌지 않았다 */
         PUTTING,
         /** 데스크탑의 것을 벗겨 두었다 (다른 테마로 바꾸는 중, 확장을 올리는 중). 끊기면 이 테마를 다시 입힌다 */
         AGAIN,
-        /** 벗기는 중. 폰 덱은 이미 되돌렸고 데스크탑이 남았다 */
+        /** 벗기는 중. 폰 화면은 이미 되돌렸고 데스크탑이 남았다 */
         TAKING
     }
 
@@ -41,7 +41,7 @@ public record WornTheme(String theme, State state, boolean keep, boolean desktop
     boolean changed(String key, String now) {
         String put = set.get(key);
         // 확장을 더 깔면 앱이 그 위젯을 배치의 끝에 적는다. 사람이 바꾼 것이 아니다
-        return !Objects.equals(now, put) && !(key.equals(DeckSettings.WIDGETS) && now != null && WidgetLayout.of(now).extendsFrom(WidgetLayout.of(put)));
+        return !Objects.equals(now, put) && !(key.equals(PocketopSettings.WIDGETS) && now != null && WidgetLayout.of(now).extendsFrom(WidgetLayout.of(put)));
     }
 
     /**
@@ -51,14 +51,14 @@ public record WornTheme(String theme, State state, boolean keep, boolean desktop
     public static Map<String, Object> without(Map<String, ?> stored) {
         Map<String, Object> out = new TreeMap<>(stored);
         WallpaperTurns.forget(out);
-        WornTheme w = stored.get(DeckSettings.THEME) instanceof String s ? read(s) : null;
+        WornTheme w = stored.get(PocketopSettings.THEME) instanceof String s ? read(s) : null;
         if (w != null) w.takeOff(stored, out);
         WidgetPresets.forget(out);   // 테마 밑의 배치가 나온 뒤다
         return out;
     }
 
     private void takeOff(Map<String, ?> stored, Map<String, Object> out) {
-        out.remove(DeckSettings.THEME);
+        out.remove(PocketopSettings.THEME);
         for (String k : set.keySet()) if (!changed(k, stored.get(k) instanceof String s ? s : null)) {
             if (was.get(k) == null) out.remove(k); else out.put(k, was.get(k));
         }

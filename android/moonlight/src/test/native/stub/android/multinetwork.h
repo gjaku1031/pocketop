@@ -1,4 +1,4 @@
-// 호스트 시험용: NDK 의 android/multinetwork.h 가운데 deck_network.c 가 쓰는 것만
+// 호스트 시험용: NDK 의 android/multinetwork.h 가운데 pocketop_network.c 가 쓰는 것만
 #pragma once
 #include <stdint.h>
 typedef uint64_t net_handle_t;

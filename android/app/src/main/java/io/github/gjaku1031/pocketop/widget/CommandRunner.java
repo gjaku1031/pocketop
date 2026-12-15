@@ -32,7 +32,7 @@ import java.util.function.IntConsumer;
  * 우분투 26.04 의 것(uutils 0.10)은 직접 띄운 프로세스만 죽여, 스크립트가 부른 명령이 남는다.
  */
 public final class CommandRunner {
-    private static final String TAG = "DeckWidget";
+    private static final String TAG = "PocketopWidget";
     /** 그 실행에서 나온 프로세스의 표. 값은 띄울 때마다 다르다 */
     static final String MARK = "POCKETOP_WIDGET_RUN";
     /** 죽이는 사이에 새로 갈라져 나온 것까지 잡게 되풀이하는 수 */
@@ -41,7 +41,7 @@ public final class CommandRunner {
     private static final int NOT_RUNNABLE = 126, NOT_FOUND = 127;
 
     private static final ExecutorService IO = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "deck-widget");
+        Thread t = new Thread(r, "pocketop-widget");
         t.setDaemon(true);
         return t;
     });

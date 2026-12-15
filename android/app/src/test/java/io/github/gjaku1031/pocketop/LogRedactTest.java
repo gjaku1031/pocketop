@@ -19,7 +19,7 @@ class LogRedactTest {
 
     @Test
     void 보통_줄은_그대로() {
-        String line = "11-30 12:00:00.000 I/DeckUpdate( 123): 새 버전 482000 (깔린 것 481000)";
+        String line = "11-30 12:00:00.000 I/PocketopUpdate( 123): 새 버전 482000 (깔린 것 481000)";
         assertEquals(line, LogRedact.redact(line));
     }
 }

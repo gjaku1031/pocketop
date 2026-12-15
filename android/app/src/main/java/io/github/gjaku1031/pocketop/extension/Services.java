@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
  * 폰의 것은 {@link Port} 뒤에 있어 안드로이드 없이 돈다 (단위 시험).
  */
 public final class Services {
-    private static final String TAG = "DeckExtRun";
+    private static final String TAG = "PocketopExtRun";
     /** 이만큼 돌았으면 제대로 뜬 것이다: 간격과 죽은 횟수를 처음부터 다시 센다 */
     static final long STEADY_MS = 60_000;
     /** 다시 띄우기까지의 간격: 처음 값에서 두 배씩, 상한까지 */

@@ -35,7 +35,7 @@ class UpdaterTest {
         updater = start();
     }
 
-    /** Deck 이 (다시) 켜진 것처럼 새 Updater. 저장된 것(받아 둔 APK)은 source 에 남는다 */
+    /** Pocketop 이 (다시) 켜진 것처럼 새 Updater. 저장된 것(받아 둔 APK)은 source 에 남는다 */
     private Updater start() {
         return new Updater(source, installer, runner);
     }
@@ -108,7 +108,7 @@ class UpdaterTest {
     // ---- 개발 빌드 (#109) ----
 
     @Test
-    void Deck_이_깐_빌드면_새_버전을_배지로_알린다() {
+    void Pocketop_이_깐_빌드면_새_버전을_배지로_알린다() {
         updater.check();
         runner.settle();
 
@@ -321,7 +321,7 @@ class UpdaterTest {
 
     static Release release(int code) throws UpdateFailure {
         return Release.parse("{\"tag_name\":\"build-" + code + "\",\"body\":\"versionCode: " + code + "\","
-                + "\"assets\":[{\"name\":\"deck-" + code + ".apk\",\"size\":1,"
+                + "\"assets\":[{\"name\":\"pocketop-" + code + ".apk\",\"size\":1,"
                 + "\"url\":\"https://api.github.com/repos/someone/pocketop/releases/assets/1\"}]}", Channel.DEV);
     }
 

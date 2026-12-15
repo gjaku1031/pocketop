@@ -39,7 +39,7 @@ class PairingRecordTest {
 
     @Test
     void 모니터_연결_한_번에_알림은_한_번이고_뽑으면_다시() {
-        PairingRecord r = new PairingRecord(new FakeStore(false, true));   // 풀린 채로 Deck 이 떴다
+        PairingRecord r = new PairingRecord(new FakeStore(false, true));   // 풀린 채로 Pocketop 이 떴다
         assertTrue(r.notPairedBlocked(true), "모니터를 꽂음 → 알림");
         assertFalse(r.notPairedBlocked(true), "같은 연결의 다시 걸기·무선 디버깅 켜짐 → 또 띄우지 않음");
         r.monitorRemoved();

@@ -10,13 +10,13 @@ set -uo pipefail
 PLACED=$POCKETOP_EXT_STATE/placed
 
 # 앱이 세션 밖에서 부르면(설정의 apply) D-Bus 주소가 없다: 앱이 남긴 것을 쓴다
-bus=${XDG_RUNTIME_DIR:-/run/deck}/deck-session-bus
+bus=${XDG_RUNTIME_DIR:-/run/pocketop}/pocketop-session-bus
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -r "$bus" ]; then
   DBUS_SESSION_BUS_ADDRESS=$(cat "$bus"); export DBUS_SESSION_BUS_ADDRESS
 fi
 shell() { timeout 20 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
 # 앱 목록(sycoca)은 세션의 환경으로 만들어야 KDE 의 메뉴를 찾는다 (앱이 남긴 파일). KDE 는 이때 실행 항목의 X-KDE-Shortcuts 를 읽는다
-sycoca() { bash -c '[ -r "$1" ] && . "$1"; exec kbuildsycoca6' sh "${XDG_RUNTIME_DIR:-/run/deck}/deck-session-env" > /dev/null 2>&1; }
+sycoca() { bash -c '[ -r "$1" ] && . "$1"; exec kbuildsycoca6' sh "${XDG_RUNTIME_DIR:-/run/pocketop}/pocketop-session-env" > /dev/null 2>&1; }
 
 # 설정값 (앱이 settings.json 에 쓴다). apply 로 불렸으면 새 값이 환경에 온다. 값이 없거나 꼴이 다르면 처음 값
 setting() { # setting <항목> <처음 값, JSON>
@@ -36,7 +36,7 @@ height() { setting bar-height 34; }
 # ⌘⌥D 의 실행 항목. 앱의 옛 손질이 ⌘⌥D 를 쥐던 데스크탑에 깔았으면 install.sh 가 놓지 않았다: 앱이 그 단축키를 뺀 뒤(앱 #199)에는 여기서 놓는다
 dock_key() {
   local apps=$HOME/.local/share/applications
-  if [ -e "$apps/deck-toggle-dock.desktop" ] || [ -e "$apps/pocketop-dock.desktop" ]; then return 0; fi
+  if [ -e "$apps/pocketop-toggle-dock.desktop" ] || [ -e "$apps/pocketop-dock.desktop" ]; then return 0; fi
   mkdir -p "$apps"
   cp "$POCKETOP_EXT_DIR/desktop/dock.desktop" "$apps/pocketop-dock.desktop"
   sycoca
@@ -68,7 +68,7 @@ place() {
   local out
   # 막대 바탕의 색. 사용자가 고른 다른 Plasma 테마는 바꾸지 않는다. 막대를 놓기 전에: 새 막대가 처음부터 제 색으로 뜬다
   case $(kreadconfig6 --file plasmarc --group Theme --key name) in
-    ''|default|breeze-dark) plasma-apply-desktoptheme deck ;;
+    ''|default|breeze-dark) plasma-apply-desktoptheme pocketop ;;
   esac
   out=$(shell "var AUTOHIDE = $(autohide), HEIGHT = $(height), TERMINAL = \"$(terminal_entry)\";
 $(cat "$POCKETOP_EXT_DIR/layout.js")")

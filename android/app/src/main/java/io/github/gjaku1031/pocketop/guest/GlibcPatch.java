@@ -8,7 +8,7 @@ import java.nio.ByteOrder;
 import java.nio.file.Files;
 
 /**
- * 우분투 glibc 를 Android 앱 안에서 돌게 패치한다 (게스트의 /usr/local/sbin/deck-glibc-patch 와 같은 규칙).
+ * 우분투 glibc 를 Android 앱 안에서 돌게 패치한다 (게스트의 /usr/local/sbin/pocketop-glibc-patch 와 같은 규칙).
  *  - seccomp: Android 앱 필터는 set_robust_list/rseq/clone3 에 SIGSYS 를 보낸다. ld.so 와 libc 는 훅이 뜨기 전에
  *    이것들을 부르므로, svc 를 nop (set_robust_list) 또는 mov x0,#-ENOSYS (rseq, clone3: glibc 가 대체 경로로 간다)로.
  *  - termios: SELinux 가 앱 pty 에서 TCGETS2/TCSETS2 ioctl 을 막는다 (EACCES → isatty 거짓, bash 비대화형).
@@ -73,7 +73,7 @@ final class GlibcPatch {
                 byte[] data = Files.readAllBytes(f.toPath());
                 int n = patch(data);
                 if (n == 0) continue;
-                File tmp = new File(f.getParentFile(), f.getName() + ".deck-new");
+                File tmp = new File(f.getParentFile(), f.getName() + ".pocketop-new");
                 Files.write(tmp.toPath(), data);
                 tmp.setExecutable(true, false);
                 tmp.setReadable(true, false);

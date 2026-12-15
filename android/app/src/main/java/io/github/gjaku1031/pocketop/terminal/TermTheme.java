@@ -64,7 +64,7 @@ public final class TermTheme {
         return o;
     }
 
-    /** 처음 것이 기본 (예전 Deck 과 같은 검정 바탕·밝은 회색 글자, 내장 팔레트) */
+    /** 처음 것이 기본 (예전 Pocketop 과 같은 검정 바탕·밝은 회색 글자, 내장 팔레트) */
     @NotShown("설정에 저장되는 열쇠, 보일 때는 label()")
     private static final String DEFAULT = "Pocketop 기본";
     public static final List<TermTheme> BUILT_IN = Collections.unmodifiableList(Arrays.asList(
@@ -88,7 +88,7 @@ public final class TermTheme {
     /**
      * ghostty 테마(`palette = 0=#45475a`, `background = 1e1e2e`, `foreground`, `cursor-color`)나
      * kitty 테마(`color0 #45475a`, `background`, `foreground`, `cursor`)를 읽는다. 바탕과 글자가 없으면 null.
-     * 비어 있는 팔레트 칸은 내장 테마의 같은 칸(Deck 기본이면 xterm 기본 16색)으로 채운다
+     * 비어 있는 팔레트 칸은 내장 테마의 같은 칸(Pocketop 기본이면 xterm 기본 16색)으로 채운다
      */
     public static TermTheme parse(String name, String text) {
         Integer fg = null, bg = null;

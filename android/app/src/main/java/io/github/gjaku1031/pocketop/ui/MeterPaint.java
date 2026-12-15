@@ -66,7 +66,7 @@ public final class MeterPaint {
             {{5.8f, 7.9f, 7.7f, 7.9f, 7.7f, 11.15f, 5.8f, 11.15f}, {16.3f, 7.9f, 18.2f, 7.9f, 18.2f, 11.15f, 16.3f, 11.15f}},
     };
 
-    /** 마스코트 조각 이름 (위젯 DeckMotion.qml 이 이 이름으로 움직인다, tools/rootfs/mac-desktop-test.sh 가 견준다) */
+    /** 마스코트 조각 이름 (위젯 PocketopMotion.qml 이 이 이름으로 움직인다, tools/rootfs/mac-desktop-test.sh 가 견준다) */
     static final String[] MASCOT_PART_NAMES = {"body", "armL", "armR", "legA", "legB", "lids"};
 
     /** 머신 칩 톱니바퀴의 조각 이름: 위젯이 CPU 가 바쁠 때 돌린다 (#429) */

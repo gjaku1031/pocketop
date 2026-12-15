@@ -40,7 +40,7 @@ class ResidentsTest {
     }
 
     @Test void 인자가_다른_옛_상주는_내리고_돈다() {
-        // 목표를 바꿔 켰거나 Deck 을 새로 깔았다 (APK 경로가 달라진다)
+        // 목표를 바꿔 켰거나 Pocketop 을 새로 깔았다 (APK 경로가 달라진다)
         Residents.Plan hz = Residents.plan(proc(500, 9000, A), List.of(proc(300, 100, OTHER_HZ)));
         assertFalse(hz.quit());
         assertEquals(List.of(300), hz.kill());

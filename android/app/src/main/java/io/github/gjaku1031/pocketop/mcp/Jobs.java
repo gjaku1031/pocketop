@@ -17,8 +17,8 @@ import java.util.function.Consumer;
 /**
  * 예약한 일 (#301: 부른 쪽을 끝내는 일 — 업데이트 설치·우분투 교체·백업 가져오기·설정 가져오기 — 은 "예약하고 바로 답").
  * 명령은 예약했다는 답을 먼저 돌려주고, 일은 조금 뒤 다른 스레드에서 돈다: 그 사이 답이 게스트의 Claude 에게 닿는다.
- * 어디까지 됐는지는 파일 하나({@code files/mcp/last-job.json})와 {@link McpStatus#lastJob} 에 남긴다. Deck 이 다시 떠도 파일에서 읽어
- * 폰 머리줄과 {@code deck_status} 가 보여 준다. 한 번에 하나만 돈다.
+ * 어디까지 됐는지는 파일 하나({@code files/mcp/last-job.json})와 {@link McpStatus#lastJob} 에 남긴다. Pocketop 이 다시 떠도 파일에서 읽어
+ * 폰 머리줄과 {@code pocketop_status} 가 보여 준다. 한 번에 하나만 돈다.
  */
 public final class Jobs {
     /** 답이 부른 쪽에 닿을 시간 */
@@ -35,15 +35,15 @@ public final class Jobs {
         /** 진행 한 줄 */
         public void note(String text) { write(title, "doing", text, null, null); }
         /**
-         * 끝을 미리 적는다: 이 뒤에 Deck 프로세스를 내리는 일(설정·백업 가져오기)은 돌아와 적을 수 없다.
-         * expect: 다시 뜬 Deck 이 확인할 것 (업데이트 설치의 versionCode 등), 없으면 null
+         * 끝을 미리 적는다: 이 뒤에 Pocketop 프로세스를 내리는 일(설정·백업 가져오기)은 돌아와 적을 수 없다.
+         * expect: 다시 뜬 Pocketop 이 확인할 것 (업데이트 설치의 versionCode 등), 없으면 null
          */
         public void done(String text) { write(title, "done", text, null, null); }
         /**
-         * 끝을 미리 적고, 다시 뜬 Deck 이 폰 머리줄에 한 번 알릴 글을 남긴다 ({@link #load} 가 돌려준다, #480 U3: 백업 가져오기 성공)
+         * 끝을 미리 적고, 다시 뜬 Pocketop 이 폰 머리줄에 한 번 알릴 글을 남긴다 ({@link #load} 가 돌려준다, #480 U3: 백업 가져오기 성공)
          */
         public void done(String text, String announce) { write(title, "done", text, null, announce); }
-        /** 다시 뜬 Deck 의 판이 expect 면 성공으로 읽는다 (업데이트 설치: 성공하면 프로세스가 내려가 결과를 적을 수 없다) */
+        /** 다시 뜬 Pocketop 의 판이 expect 면 성공으로 읽는다 (업데이트 설치: 성공하면 프로세스가 내려가 결과를 적을 수 없다) */
         public void expectVersion(int versionCode, String text) { write(title, "doing", text, versionCode, null); }
     }
 
@@ -66,9 +66,9 @@ public final class Jobs {
     }
 
     /**
-     * Deck 이 뜰 때: 파일의 마지막 일을 {@link McpStatus} 에 올린다. '하는 중' 으로 남은 일은 그 사이 프로세스가 내려간 것이다 —
+     * Pocketop 이 뜰 때: 파일의 마지막 일을 {@link McpStatus} 에 올린다. '하는 중' 으로 남은 일은 그 사이 프로세스가 내려간 것이다 —
      * 판을 기다리던 일(업데이트 설치)이면 지금 판과 견주고, 아니면 끝을 모른다고 적는다.
-     * 돌려주는 값: 끝난 일이 다시 뜬 Deck 에 남긴 알릴 글 ({@link Job#done(String, String)}). 한 번만 돌려주고 지운다. 없으면 null
+     * 돌려주는 값: 끝난 일이 다시 뜬 Pocketop 에 남긴 알릴 글 ({@link Job#done(String, String)}). 한 번만 돌려주고 지운다. 없으면 null
      */
     public String load(int versionCode) {
         try {
@@ -89,7 +89,7 @@ public final class Jobs {
                 McpStatus.setLastJob(line(title, state, text));
                 return null;
             }
-            write(title, state, text, null, null);   // 한 번 알렸다: 다음에 뜬 Deck 은 또 알리지 않는다
+            write(title, state, text, null, null);   // 한 번 알렸다: 다음에 뜬 Pocketop 은 또 알리지 않는다
             return announce;
         } catch (IOException | JSONException e) {
             android.util.Log.w(Commands.TAG, "예약한 일의 기록을 읽지 못함", e);

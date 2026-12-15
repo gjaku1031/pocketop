@@ -10,7 +10,7 @@ import io.github.gjaku1031.pocketop.guest.TarBuilder;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.TestNotices;
 import io.github.gjaku1031.pocketop.notice.UnlockSkip;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.widget.Widget;
 
 import org.json.JSONException;
@@ -44,7 +44,7 @@ class BareInstallTest {
     @BeforeEach void make() {
         port = new FakeExtensionPort(dir.toFile());
         port.phone.ubuntu = Fit.Ubuntu.NONE;
-        port.deck.saved.put(DeckSettings.DECK_COLOR, "black");
+        port.pocketop.saved.put(PocketopSettings.PHONE_COLOR, "black");
         extensions = new Extensions(port, notices);
         declared = new Declared(new Declared.Port() {
             @Override public Map<String, Records.Entry> records() { return new PhoneRecords(port.phone()).with(Records.read(port.guestHome())); }
@@ -61,7 +61,7 @@ class BareInstallTest {
         Map<String, Object> m = FakeExtensionPort.manifest("look", version);
         m.put("needs", Examples.object("ubuntu", "none"));
         m.put("themes", Examples.array(Examples.object("id", "light", "name", Examples.object("en", "Light", "ko", "밝게"),
-                "deck", Examples.object("font", font, "colors", Examples.object("background", "#ececec")), "desktop", Examples.object("apply", "apply.sh"))));
+                "pocketop", Examples.object("font", font, "colors", Examples.object("background", "#ececec")), "desktop", Examples.object("apply", "apply.sh"))));
         return m;
     }
 
@@ -109,17 +109,17 @@ class BareInstallTest {
     private int bundles() { String[] all = new File(port.phone(), "bundles").list(); return all == null ? 0 : all.length; }
 
     @Test void 테마를_깔고_입히고_벗기고_지우면_처음과_같다() throws Exception {
-        Map<String, String> before = new TreeMap<>(port.deck.saved);
+        Map<String, String> before = new TreeMap<>(port.pocketop.saved);
         install(look("1.0.0", "mono"), Map.of());
         assertEquals(List.of("look 1.0.0"), names());
         assertTrue(Theme.of(declared).get(0).label().contains("밝게"));
-        assertEquals(before, port.deck.saved, "깐다고 입혀지지 않는다");
+        assertEquals(before, port.pocketop.saved, "깐다고 입혀지지 않는다");
 
         assertTrue(extensions.wear("look/light", false).done());
-        assertEquals("#ececec", port.deck.get(DeckSettings.DECK_COLOR));
+        assertEquals("#ececec", port.pocketop.get(PocketopSettings.PHONE_COLOR));
         assertEquals(List.of(), extensions.planTheme());
         assertTrue(extensions.undress(false).done());
-        assertEquals(before, port.deck.saved);
+        assertEquals(before, port.pocketop.saved);
 
         assertTrue(extensions.wear("look/light", false).done());
         Extensions.Removal plan = extensions.planRemoval("look");
@@ -127,7 +127,7 @@ class BareInstallTest {
         assertTrue(extensions.remove("look", false, false, false).done());
         declared.refresh();
         assertEquals(List.of(), names());
-        assertEquals(before, port.deck.saved, "지우면 벗긴다");
+        assertEquals(before, port.pocketop.saved, "지우면 벗긴다");
         assertEquals(0, bundles());
         assertEquals(List.of(), port.calls, "엔진은 우분투에 있다");
     }
@@ -146,11 +146,11 @@ class BareInstallTest {
         assertTrue(extensions.wear("look/light", false).done());
         Extensions.Result r = extensions.install(offer(look("1.1.0", "system")), Set.of(), (id, from) -> null);
         assertTrue(r.done(), "권한이 늘지 않은 공식 업데이트라 묻지 않는다: " + r);
-        assertEquals("system", port.deck.get(DeckSettings.DECK_FONT));
+        assertEquals("system", port.pocketop.get(PocketopSettings.PHONE_FONT));
         assertEquals(1, bundles(), "앞 판의 묶음은 치운다");
         assertEquals("확장을 업데이트하지 못했어요: 이미 설치돼 있어요 (1.1.0)", extensions.install(offer(look("1.1.0", "system")), Set.of(), (id, from) -> null).title());
         assertTrue(extensions.undress(false).done());
-        assertEquals(Map.of(DeckSettings.DECK_COLOR, "black"), port.deck.saved);
+        assertEquals(Map.of(PocketopSettings.PHONE_COLOR, "black"), port.pocketop.saved);
     }
 
     @Test void 마켓도_폰에_깐_것을_깔린_것으로_본다() throws Exception {
@@ -201,8 +201,8 @@ class BareInstallTest {
     @Test void 우분투의_명령을_쓰는_위젯은_쉬고_앱의_값은_보인다() throws Exception {
         Map<String, Object> m = plain("pack");
         m.put("widgets", Examples.array(
-                Examples.object("id", "load", "slot", "deck-side", "shape", "text", "source", Examples.object("cmd", Examples.array("uptime"))),
-                Examples.object("id", "now", "slot", "deck-side", "shape", "text", "source", Examples.object("builtin", "clock"))));
+                Examples.object("id", "load", "slot", "phone-side", "shape", "text", "source", Examples.object("cmd", Examples.array("uptime"))),
+                Examples.object("id", "now", "slot", "phone-side", "shape", "text", "source", Examples.object("builtin", "clock"))));
         install(m, Map.of());
         assertEquals(List.of(new Widget.Builtin(""), new Widget.Builtin("clock")), DeclaredWidgets.of(declared).stream().map(Widget::source).toList());
     }
@@ -211,7 +211,7 @@ class BareInstallTest {
         Map<String, Object> m = look("1.0.0", "mono");
         install(m, Map.of());
         assertTrue(extensions.wear("look/light", false).done());
-        Map<String, String> worn = new TreeMap<>(port.deck.saved);
+        Map<String, String> worn = new TreeMap<>(port.pocketop.saved);
         assertNull(extensions.again());
 
         port.freshUbuntu(false);
@@ -220,15 +220,15 @@ class BareInstallTest {
         CompletableFuture<Extensions.Result> f = start(extensions::again);
         declared.refresh();
         assertEquals(List.of("look 1.0.0"), names(), "옮기기 전에도 테마는 그대로 있다");
-        assertEquals(worn, port.deck.saved);
+        assertEquals(worn, port.pocketop.saved);
         port.installed(m, "official");   // 가짜 엔진은 기록을 쓰지 않는다
         allow();
         Extensions.Result r = f.get(20, TimeUnit.SECONDS);
         assertTrue(r.done(), r.toString());
         assertEquals(List.of("install", "theme-on"), port.commands().stream().filter(c -> c.matches("install|theme-on")).toList());
-        assertTrue(WornTheme.read(port.deck.get(DeckSettings.THEME)).desktop());
+        assertTrue(WornTheme.read(port.pocketop.get(PocketopSettings.THEME)).desktop());
         assertEquals(List.of("theme-off", "--changed", "restore"), undressed());
-        assertEquals(Map.of(DeckSettings.DECK_COLOR, "black"), port.deck.saved);
+        assertEquals(Map.of(PocketopSettings.PHONE_COLOR, "black"), port.pocketop.saved);
     }
 
     private List<String> undressed() {

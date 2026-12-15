@@ -24,11 +24,11 @@ import java.io.InputStream;
  * AudioTrack 으로 내보낸다. 출력 장치는 고를 수 있다 (기본: 외장 모니터 HDMI → 없으면 폰).
  */
 public class AudioOut {
-    static final String TAG = "DeckAudio";
+    static final String TAG = "PocketopAudio";
     /** 출력 선택: "auto"(모니터 우선) 또는 장치 키 (종류:이름 — 다시 꽂으면 id 가 바뀌어서) */
     public static final String AUTO = "auto";
-    /** 선택을 두는 곳: 메인 프로세스 prefs (DeckActivity 가 쓰고, 문라이트 소리 StreamAudio 가 듣는다, #86) */
-    public static final String PREFS = "deck", PREF_TARGET = "audioTarget";
+    /** 선택을 두는 곳: 메인 프로세스 prefs (PocketopActivity 가 쓰고, 문라이트 소리 StreamAudio 가 듣는다, #86) */
+    public static final String PREFS = "pocketop", PREF_TARGET = "audioTarget";
     static final int RATE = 48000, FRAME = 4;
 
     private final Context ctx;
@@ -124,7 +124,7 @@ public class AudioOut {
     public void start() {
         if (running) return;
         running = true;
-        new Thread(this::loop, "deck-audio").start();
+        new Thread(this::loop, "pocketop-audio").start();
     }
 
     private void loop() {

@@ -59,6 +59,6 @@ final class ThemeRows {
     /** 무엇을 바꾸는 테마인가 */
     private static String parts(Theme t, boolean desktop) {
         if (!t.desktop()) return Texts.get(R.string.themes_phone);
-        return Texts.get(t.deck() ? desktop ? R.string.themes_both : R.string.themes_both_no_desktop : desktop ? R.string.themes_desktop : R.string.themes_desktop_missing);
+        return Texts.get(t.pocketop() ? desktop ? R.string.themes_both : R.string.themes_both_no_desktop : desktop ? R.string.themes_desktop : R.string.themes_desktop_missing);
     }
 }

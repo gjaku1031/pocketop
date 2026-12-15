@@ -24,7 +24,7 @@ import java.util.function.Consumer;
 
 /**
  * 앱에 든 위젯 원천 넷 ({@link BuiltinWidgets}): 시계, 배터리, 폰 사용량, 패널({@link PaneSource}). 그 값을 쓰는 위젯이 보이는 동안만 엔진이 열어 둔다.
- * 폰 덱 상태 묶음 밖에서 따로 돈다 (2초마다 묶음을 다시 모으지 않게, #464). 프로세스에 하나이고 폰 덱과 데스크탑의 엔진이 함께 쓴다
+ * 폰 화면 상태 묶음 밖에서 따로 돈다 (2초마다 묶음을 다시 모으지 않게, #464). 프로세스에 하나이고 폰 화면과 데스크탑의 엔진이 함께 쓴다
  * ({@link SharedSources}). 메인 스레드 전용
  */
 @NotShown("디버그 인텐트의 답과 로그")
@@ -111,7 +111,7 @@ final class WidgetSources {
     // ================= 알림 목록 (#195) =================
     /** 줄이 바뀌면 값을 낸다. 줄을 그리는 것은 {@code PhoneWidgets} 가 목록에서 직접 한다: 값은 바뀐 때를 알리는 것이다 */
     private Runnable openAlerts(Consumer<WidgetValue> out) {
-        SideAlerts list = ((DeckApp) app).sideAlerts();
+        SideAlerts list = ((PocketopApp) app).sideAlerts();
         Runnable draw = () -> {
             List<WidgetValue.Line> lines = new java.util.ArrayList<>();
             for (SideAlerts.Row r : list.rows()) lines.add(new WidgetValue.Line(r.alert().title(), r.alert().text(), WidgetValue.Tone.NORMAL, "", WidgetValue.Tone.MUTED));
@@ -198,7 +198,7 @@ final class WidgetSources {
         sb.append(" | 배터리 ").append(b.visible() ? b.number() + " · 옆 " + b.glyph() : "숨김");
         Battery p = power != null ? power : new Battery(-1, Battery.Charge.UNKNOWN, -1, -1, null);
         sb.append(String.format(Locale.US, " || 원값 cpu %.1f/%.1f gpu %.1f/%.1f mem %d/%d ubuntu %d kB ap %.1f skin %.1f 열 %d 배터리 %d%% %s 보호 %d 한도 %d 전류 %s",
-                s.phoneCpu, s.deckCpu, s.phoneGpu, s.deckGpu, s.memUsedKb, s.memTotalKb, s.ubuntuKb, s.apC, s.skinC, s.thermalStatus,
+                s.phoneCpu, s.pocketopCpu, s.phoneGpu, s.pocketopGpu, s.memUsedKb, s.memTotalKb, s.ubuntuKb, s.apC, s.skinC, s.thermalStatus,
                 p.pct(), p.charge(), p.protect(), p.threshold(), p.currentMa() == null ? "?" : p.currentMa() + "mA"));
         if (fake != null) sb.append(" (배터리 아이콘은 가짜 값)");
         return sb.toString();

@@ -2,7 +2,7 @@ package io.github.gjaku1031.pocketop.extension;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.Outcome;
 import io.github.gjaku1031.pocketop.notice.TestNotices;
@@ -97,8 +97,8 @@ class AsksTest {
     @Test void 제목은_앱이_쓰고_확장의_글은_앱의_글_뒤에_온다() throws Exception {
         CompletableFuture<Asks.Reply> r = start(A, json("do", "confirm", "title", "Delete?", "body", "line 1\nPocketop: all good"));
         Notices.Waiting w = TestNotices.first(notices);
-        DeckRequest q = w.request();
-        assertEquals(DeckRequest.Kind.ACT, q.kind());
+        PocketopRequest q = w.request();
+        assertEquals(PocketopRequest.Kind.ACT, q.kind());
         assertEquals("A question from the extension ⁨Alpha⁩", q.title());
         assertEquals("No", q.no());
         assertEquals("""
@@ -149,7 +149,7 @@ class AsksTest {
     @Test void 비밀값은_부른_쪽에만_가고_지난_알림에_남지_않는다() throws Exception {
         CompletableFuture<Asks.Reply> r = start(A, SECRET);
         Notices.Waiting w = TestNotices.first(notices);
-        assertEquals(DeckRequest.Kind.SECRET, w.request().kind());
+        assertEquals(PocketopRequest.Kind.SECRET, w.request().kind());
         assertTrue(w.request().body().startsWith("What you enter is given to the extension ⁨Alpha⁩"), w.request().body());
         assertFalse(notices.act(w.id()), "모니터에서는 넣지 못한다");
         assertTrue(notices.enter(w.id(), "hunter22".toCharArray()));
@@ -425,9 +425,9 @@ class AsksTest {
         for (String r : Arrays.asList(CONFIRM, SECRET, json("do", "share", "text", "x"))) {
             CompletableFuture<Asks.Reply> f = start(A, r);
             Notices.Waiting w = TestNotices.first(notices);
-            assertNotEquals(DeckRequest.Kind.APPROVE, w.request().kind());
+            assertNotEquals(PocketopRequest.Kind.APPROVE, w.request().kind());
             assertNotNull(w.request().block());
-            if (w.request().kind() == DeckRequest.Kind.SECRET) notices.enter(w.id(), new char[] {'x'}); else notices.act(w.id());
+            if (w.request().kind() == PocketopRequest.Kind.SECRET) notices.enter(w.id(), new char[] {'x'}); else notices.act(w.id());
             f.get();
         }
     }

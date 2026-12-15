@@ -122,7 +122,7 @@
         "additionalProperties": false,
         "properties": {
           "id": { "$ref": "#/$defs/name" },
-          "slot": { "enum": ["deck-side", "deck-top", "desktop-bar-start", "desktop-bar-end", "desktop"] },
+          "slot": { "enum": ["phone-side", "phone-top", "desktop-bar-start", "desktop-bar-end", "desktop"] },
           "shape": { "enum": ["text", "bar", "icon", "graph", "chip", "bars", "list"] },
           "label": { "$ref": "#/$defs/text24" },
           "source": {
@@ -152,8 +152,8 @@
       "minProperties": 1,
       "additionalProperties": false,
       "properties": {
-        "deck-side": { "$ref": "#/$defs/widgetOrder" },
-        "deck-top": { "$ref": "#/$defs/widgetOrder" },
+        "phone-side": { "$ref": "#/$defs/widgetOrder" },
+        "phone-top": { "$ref": "#/$defs/widgetOrder" },
         "desktop-bar-start": { "$ref": "#/$defs/widgetOrder" },
         "desktop-bar-end": { "$ref": "#/$defs/widgetOrder" },
         "desktop": { "$ref": "#/$defs/widgetOrder" }
@@ -166,11 +166,11 @@
         "type": "object",
         "required": ["id", "name"],
         "additionalProperties": false,
-        "anyOf": [{ "required": ["deck"] }, { "required": ["desktop"] }],
+        "anyOf": [{ "required": ["pocketop"] }, { "required": ["desktop"] }],
         "properties": {
           "id": { "$ref": "#/$defs/name" },
           "name": { "$ref": "#/$defs/text40" },
-          "deck": {
+          "pocketop": {
             "type": "object",
             "minProperties": 1,
             "additionalProperties": false,
@@ -202,8 +202,8 @@
                 "minProperties": 1,
                 "additionalProperties": false,
                 "properties": {
-                  "deck-side": { "$ref": "#/$defs/widgetOrder" },
-                  "deck-top": { "$ref": "#/$defs/widgetOrder" }
+                  "phone-side": { "$ref": "#/$defs/widgetOrder" },
+                  "phone-top": { "$ref": "#/$defs/widgetOrder" }
                 }
               }
             }
@@ -589,7 +589,7 @@
                 }
               }
             },
-            "deck": { "enum": ["wallpaper"] },
+            "pocketop": { "enum": ["wallpaper"] },
             "desktop": { "enum": ["wallpaper"] },
             "apply": { "$ref": "#/$defs/argv" }
           }

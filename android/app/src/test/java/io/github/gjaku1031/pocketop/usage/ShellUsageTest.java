@@ -22,7 +22,7 @@ class ShellUsageTest {
     }
 
     @Test
-    void 두_묶음째부터_폰_CPU_와_Deck_GPU_를_센다() {
+    void 두_묶음째부터_폰_CPU_와_Pocketop_GPU_를_센다() {
         ShellUsage u = new ShellUsage(UID);
         block(u, "1000.00", "cpu  100 0 100 800 0 0 0 0 0 0", 1_000_000_000L, "43.2", "38.6");
         assertTrue(Float.isNaN(u.phoneCpu), "앞 묶음이 없다");
@@ -31,7 +31,7 @@ class ShellUsageTest {
         // 2초 동안: 틱 1600 가운데 400 바쁨, GPU 0.5초
         block(u, "1002.00", "cpu  300 0 300 1800 200 0 0 0 0 0", 1_500_000_000L, "44.0", "38.7");
         assertEquals(25f, u.phoneCpu, 0.001);
-        assertEquals(25f, u.deckGpu, 0.001);
+        assertEquals(25f, u.pocketopGpu, 0.001);
         assertEquals(44f, u.apC, 0.001);
         assertEquals(2, u.blocks);
     }
@@ -43,7 +43,7 @@ class ShellUsageTest {
         assertFalse(u.line("garbage"));
         assertFalse(u.line(null));
         assertTrue(u.line("@end"));
-        assertTrue(Float.isNaN(u.deckGpu) && Float.isNaN(u.apC));
+        assertTrue(Float.isNaN(u.pocketopGpu) && Float.isNaN(u.apC));
     }
 
     @Test

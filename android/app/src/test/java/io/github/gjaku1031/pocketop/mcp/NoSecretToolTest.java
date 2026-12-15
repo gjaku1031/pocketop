@@ -2,7 +2,7 @@ package io.github.gjaku1031.pocketop.mcp;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
@@ -52,7 +52,7 @@ class NoSecretToolTest {
         for (Command c : all().all())
             for (Command.Param p : c.params())
                 assertFalse(secret(p.name), c.name + " 의 인자 " + p.name);
-        for (java.lang.reflect.Field f : DeckSettings.class.getFields())
+        for (java.lang.reflect.Field f : PocketopSettings.class.getFields())
             if (f.getType() == String.class && java.lang.reflect.Modifier.isStatic(f.getModifiers())) assertFalse(secret(String.valueOf(f.get(null))), f.getName());
     }
 

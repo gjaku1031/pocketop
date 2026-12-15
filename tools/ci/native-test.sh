@@ -1,10 +1,10 @@
 #!/bin/bash
 # usage: tools/ci/native-test.sh — 안드로이드 없이 돌 수 있는 네이티브 코드의 시험을 호스트 컴파일러로 돌린다 (#13).
 # CI(build.yml 의 shellcheck job)와 손으로 둘 다. 모니터 시계(순수 계산)와 모니터 박자(가짜 컴포지터·가짜 fence, 진짜 스레드), 로그의 창 제목 —
-# android/app/src/main/cpp/deckpace/. 몇 초 걸린다. 문라이트의 암호는 맨 아래.
+# android/app/src/main/cpp/pocketoppace/. 몇 초 걸린다. 문라이트의 암호는 맨 아래.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-src=$root/android/app/src/main/cpp/deckpace
+src=$root/android/app/src/main/cpp/pocketoppace
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 # 한글 함수 이름을 쓰므로 -fextended-identifiers 가 기본인 컴파일러(gcc 10+, clang)가 필요하다
@@ -15,9 +15,9 @@ moon=$root/android/moonlight/src/main/jni/moonlight-core
 common=$moon/moonlight-common-c
 native=$root/android/moonlight/src/test/native
 "${CC:-cc}" -std=gnu11 -O1 -g -Wall "-fsanitize=address,undefined" -fno-sanitize-recover=undefined -DHAS_SOCKLEN_T=1 -DHAVE_CLOCK_GETTIME=1 \
-  -I"$native/stub" -I"$common/src" -I"$common/enet/include" -Wl,--wrap=socket -pthread -o "$out/deck_network_test" \
-  "$native/deck_network_test.c" "$moon/deck_network.c" "$common/src/PlatformSockets.c" "$common"/enet/{callbacks,compress,host,list,packet,peer,protocol,unix}.c
-"$out/deck_network_test"
+  -I"$native/stub" -I"$common/src" -I"$common/enet/include" -Wl,--wrap=socket -pthread -o "$out/pocketop_network_test" \
+  "$native/pocketop_network_test.c" "$moon/pocketop_network.c" "$common/src/PlatformSockets.c" "$common"/enet/{callbacks,compress,host,list,packet,peer,protocol,unix}.c
+"$out/pocketop_network_test"
 
 "${CC:-cc}" "${flags[@]}" -o "$out/monitor_clock_test" "$src/monitor_clock.c" "$src/test/monitor_clock_test.c" -lm
 "$out/monitor_clock_test"
@@ -28,10 +28,10 @@ native=$root/android/moonlight/src/test/native
 "$out/masked_title_test"
 
 # 문라이트의 암호 (#9): 앱에 묶는 것과 같은 OpenSSL 을 이 기계용으로 지어 common-c 의 PlatformCrypto.c 를 시험한다.
-# 짓는 데 한두 분이라 build.sh 가 그대로면 지난 것을 쓴다 (DECK_OPENSSL_CACHE, CI 는 actions/cache).
+# 짓는 데 한두 분이라 build.sh 가 그대로면 지난 것을 쓴다 (POCKETOP_OPENSSL_CACHE, CI 는 actions/cache).
 core=$root/android/moonlight/src/main/jni/moonlight-core
 common=$core/moonlight-common-c
-ssl=${DECK_OPENSSL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/pocketop-openssl}/$(uname -m)-$(sha256sum "$core/openssl/build.sh" | cut -c1-16)
+ssl=${POCKETOP_OPENSSL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/pocketop-openssl}/$(uname -m)-$(sha256sum "$core/openssl/build.sh" | cut -c1-16)
 [ -f "$ssl/libcrypto.a" ] || bash "$core/openssl/build.sh" host "$ssl"
 # 상류 파일이라 -Wextra -Werror 는 걸지 않는다
 "${CC:-cc}" -std=gnu11 -O1 -g -Wall "-fsanitize=address,undefined" -fno-sanitize-recover=undefined -DLC_DEBUG -DHAS_SOCKLEN_T=1 -DHAVE_CLOCK_GETTIME=1 \

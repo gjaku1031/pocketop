@@ -64,16 +64,16 @@ def selftest():
             with contextlib.redirect_stdout(io.StringIO()):
                 return check(t)
 
-        for body in ('LinuxRuntime.process("/usr/bin/bash", "/usr/local/bin/deck-x", "--live");',
+        for body in ('LinuxRuntime.process("/usr/bin/bash", "/usr/local/bin/pocketop-x", "--live");',
                      'io.github.gjaku1031.pocketop.guest.LinuxRuntime.argv("/usr/bin/bash", "-bash");',
-                     'LinuxRuntime.process(\n    "/usr/bin/tar");   // LinuxRuntime.process("/usr/local/bin/deck-x")'):
+                     'LinuxRuntime.process(\n    "/usr/bin/tar");   // LinuxRuntime.process("/usr/local/bin/pocketop-x")'):
             if run(body) != 0:
                 sys.exit("selftest: 맞는 것이 실패함: " + body)
-        for body in ('LinuxRuntime.process("/usr/local/bin/deck-x", "--live");',
+        for body in ('LinuxRuntime.process("/usr/local/bin/pocketop-x", "--live");',
                      'LinuxRuntime.process("/usr/bin/bash", "a"); LinuxRuntime.process("/usr/bin/ldd", "a");',
                      "LinuxRuntime.process(argv[0], rest);",
                      'LinuxRuntime.process("/usr/bin/" + name);',
-                     'LinuxRuntime.argv("/usr/local/bin/deck-x", "deck-x");',
+                     'LinuxRuntime.argv("/usr/local/bin/pocketop-x", "pocketop-x");',
                      "run(LinuxRuntime::process);",
                      "import static io.github.gjaku1031.pocketop.guest.LinuxRuntime.process;",
                      "import static io.github.gjaku1031.pocketop.guest.LinuxRuntime.*;",

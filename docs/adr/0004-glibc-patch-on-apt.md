@@ -7,7 +7,7 @@
 
 ## 결정
 - `libc.so.6`·`ld-linux-aarch64.so.1` 을 `dpkg-divert --no-rename --divert X.distrib` 로 돌린다.
-- `/etc/apt/apt.conf.d/60deck-glibc` 의 `DPkg::Post-Invoke` 가 `deck-glibc-patch`(perl-base 만으로 돈다)를 불러 `.distrib` 를 패치하고 진짜 경로에 둔다. 앱도 켤 때 `GlibcPatch.ensure` 로 확인한다.
+- `/etc/apt/apt.conf.d/60pocketop-glibc` 의 `DPkg::Post-Invoke` 가 `pocketop-glibc-patch`(perl-base 만으로 돈다)를 불러 `.distrib` 를 패치하고 진짜 경로에 둔다. 앱도 켤 때 `GlibcPatch.ensure` 로 확인한다.
 - 패치 뒤 남은 위험 지점(막힌 시스템 콜을 직접 부르는 곳)을 검사한다. 남아 있으면 진짜 경로는 그대로 두고, libc6 계열을 지금 판에 고정하고, 로그인할 때 경고한다. 다시 성공하면 고정을 푼다.
 
 ## 결과

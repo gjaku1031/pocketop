@@ -51,7 +51,7 @@
         "path": "~/.local/share/applications/pocketop-dock.desktop"
       },
       {
-        "path": "~/.local/share/plasma/desktoptheme/deck/"
+        "path": "~/.local/share/plasma/desktoptheme/pocketop/"
       },
       {
         "path": "~/.local/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/"
@@ -212,7 +212,7 @@
         "en": "Dark",
         "ko": "어둡게"
       },
-      "deck": {
+      "pocketop": {
         "colors": {
           "background": "#11111b"
         }
@@ -231,7 +231,7 @@
     }
   ],
   "widgetLayout": {
-    "deck-side": [
+    "phone-side": [
       "pocketop/clock",
       "pocketop/battery",
       "pocketop/usage",

@@ -117,7 +117,7 @@ public final class MoonlightStream {
         void later(long ms, Runnable r);
         /** 지금 시각 (ns). {@link Peek#shownNs} 와 같은 시계 */
         long nowNs();
-        /** 로그 한 줄 (운영: logcat 태그 DeckMoonlight) */
+        /** 로그 한 줄 (운영: logcat 태그 PocketopMoonlight) */
         void log(@NotShown("로그") String line);
         /** 깊은 잠에도 흐르는 시각 (ms, 운영 SystemClock.elapsedRealtime). 와이파이 쉼 글을 5분 두는 시계 (#305) */
         long elapsedMs();
@@ -189,7 +189,7 @@ public final class MoonlightStream {
 
     /** 스트림 PC 와 화질 설정을 간직하는 곳. 운영은 SharedPreferences ({@link AndroidStreamEngine.PrefsStore}) */
     public interface Store {
-        /** 고른 스트림 PC (마지막으로 페어링했거나 폰 덱에서 고른 것). 없으면 null */
+        /** 고른 스트림 PC (마지막으로 페어링했거나 폰 화면에서 고른 것). 없으면 null */
         StreamPc lastPc();
         /** 페어링한 PC 를 목록에 두고(같은 UUID 면 바꿈) 고른다 */
         void savePc(StreamPc pc);
@@ -256,7 +256,7 @@ public final class MoonlightStream {
     private int erased;
     /** 상태나 글이 바뀌면 부를 Activity (모니터 화면). 칸 하나: 마지막에 붙은 Activity 가 덮는다 */
     private Runnable listener;
-    /** 상태나 글이 바뀌면 부를 쪽 그 밖 (폰 덱 상태 모으기 #485): 여럿 */
+    /** 상태나 글이 바뀌면 부를 쪽 그 밖 (폰 화면 상태 모으기 #485): 여럿 */
     private final java.util.List<Runnable> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** 영상이 오기 시작할 때마다 (#87: 폰 클립보드를 PC 에 한 번 보낸다). 듣는 쪽은 하나 */
     private Runnable onStarted;
@@ -312,7 +312,7 @@ public final class MoonlightStream {
     /** 폰 머리줄에 VPN 탓 손실 글을 띄운다 (#64): 알린 지 {@value VpnLoss#SHOW_MS}ms 안. 나머지는 {@link #wifiNapping} 과 같다 */
     public boolean vpnLosing() { return vpn.showing(engine.elapsedMs()); }
 
-    /** 폰 덱 타일의 작은 글씨 */
+    /** 폰 화면 타일의 작은 글씨 */
     public String label() {
         switch (state) {
             case PAIRING: return Texts.get(R.string.moonlight_pairing);
@@ -331,7 +331,7 @@ public final class MoonlightStream {
     /** r 이 지금 칸에 있을 때만 뗀다: 새 Activity 가 먼저 붙고 옛 Activity 가 나중에 떨어져도 새 것은 남는다 */
     public void clearListener(Runnable r) { if (listener == r) listener = null; }
 
-    /** 상태나 글이 바뀌면 r 도 부른다 (Activity 칸과 따로, 여럿: 폰 덱 상태 모으기) */
+    /** 상태나 글이 바뀌면 r 도 부른다 (Activity 칸과 따로, 여럿: 폰 화면 상태 모으기) */
     public void addListener(Runnable r) { listeners.add(r); }
 
     /** {@link #addListener} 로 붙인 r 을 뗀다 */
@@ -362,7 +362,7 @@ public final class MoonlightStream {
     /**
      * 스트림 PC 의 클립보드를 가져와 듣는 쪽에 준다 (#394). 영상이 오는 동안에만: 가져오기 시작했으면 true.
      * Apollo 가 아니면 묻지 않고 건너뛴다고만 알린다 (클립보드는 Apollo 만 준다).
-     * 계기는 문라이트를 떠날 때(모니터 앱 바뀜·사용자가 끊음, 여기서 끊기 전에 부른다)와 Deck 이 포커스를 다시 얻을 때(ClipboardHub)
+     * 계기는 문라이트를 떠날 때(모니터 앱 바뀜·사용자가 끊음, 여기서 끊기 전에 부른다)와 Pocketop 이 포커스를 다시 얻을 때(ClipboardHub)
      */
     public boolean pullClipboard() {
         PcClipboard to = pcClipboard;
@@ -495,7 +495,7 @@ public final class MoonlightStream {
         return status();
     }
 
-    // ================= PC 목록·화질 (폰 덱의 문라이트 페이지, #229) =================
+    // ================= PC 목록·화질 (폰 화면의 문라이트 페이지, #229) =================
     public java.util.List<StreamPc> pcs() { return store.pcs(); }
 
     /** 고른 스트림 PC (다음 연결이 갈 곳). 없으면 null */
@@ -637,7 +637,7 @@ public final class MoonlightStream {
     }
 
     /**
-     * Deck 종료 (#496 종료 타일): {@link #quit()} 과 같은 길로 끊고 PC 세션을 끝낸다. 곧 프로세스를 내리므로 PC 클립보드는 가져오지 않는다.
+     * Pocketop 종료 (#496 종료 타일): {@link #quit()} 과 같은 길로 끊고 PC 세션을 끝낸다. 곧 프로세스를 내리므로 PC 클립보드는 가져오지 않는다.
      * PC 의 답(길어야 엔진의 시간 제한)이 오면 done(결과 한 줄). 스트림 PC 가 없으면 바로
      */
     public void quitForExit(java.util.function.Consumer<String> done) {
@@ -668,7 +668,7 @@ public final class MoonlightStream {
         if (pullClipboard) dropAfterClipboard(msg);
         else dropConnection(msg);
         engine.quit(target, (result, endedSession) -> {
-            // 상태를 보기 전에 알린다: 결과를 기다리지 않고 다시 붙기 시작했어도 Deck 이 PC 세션을 끝낸 것은 사실이다
+            // 상태를 보기 전에 알린다: 결과를 기다리지 않고 다시 붙기 시작했어도 Pocketop 이 PC 세션을 끝낸 것은 사실이다
             if (endedSession) decision.pcSessionEnded(target.uuid);
             then.done(result, endedSession);
         });
@@ -677,7 +677,7 @@ public final class MoonlightStream {
 
     /**
      * 디버그 인텐트 {@code --es moon "<명령>"} 한 줄을 처리하고 답 한 줄을 준다 (docs/DEBUGGING.md).
-     * 폰 덱의 문라이트 화면(#88)이 생기기 전의 임시 진입이다.
+     * 폰 화면의 문라이트 화면(#88)이 생기기 전의 임시 진입이다.
      */
     @NotShown("디버그 인텐트의 답과 로그")
     public String debug(String command) {
@@ -749,7 +749,7 @@ public final class MoonlightStream {
     // ================= 안 =================
     /**
      * 지금 잰 모니터 박자를 그 모니터의 주사율로 적어 둔다 (#217). 기준 화면이 모니터가 아닐 때(무선 디버깅이 꺼진 뒤 등)와
-     * 다음에 Deck 이 막 떴을 때는 잴 수 없어 적어 둔 값으로 스트림을 요청한다
+     * 다음에 Pocketop 이 막 떴을 때는 잴 수 없어 적어 둔 값으로 스트림을 요청한다
      */
     private void rememberMonitorFps() {
         String id = monitorId();
@@ -759,7 +759,7 @@ public final class MoonlightStream {
     }
 
     /**
-     * 연결 전에 모니터 박자를 기다리는 가장 긴 시간과 다시 보는 간격 (#270). Deck 이 막 떴을 때 기준 화면을 다시 걸기까지 2.6초
+     * 연결 전에 모니터 박자를 기다리는 가장 긴 시간과 다시 보는 간격 (#270). Pocketop 이 막 떴을 때 기준 화면을 다시 걸기까지 2.6초
      * (12-02 실기: 프로세스 시작 → APPLIED, 걸기는 시작 1.5초 뒤), 걸린 뒤 박자 재기 0.25~0.5초가 든다. 1초로는 모자라다
      */
     static final long BEAT_WAIT_MS = 5_000, BEAT_POLL_MS = 200;
@@ -770,7 +770,7 @@ public final class MoonlightStream {
     /**
      * 모니터 박자를 모르는데 곧 잴 수 있어 연결을 미룰 때 (#270, F-39). 기준 화면이 걸리기 전에 붙으면 모니터 모드의 60
      * (DisplayManager 의 값)과 그 키에 적어 둔 59.951 로 요청해, 120Hz 모니터에 59.948 을 요청하고 PC 세션이 없으면 60Hz 세션을
-     * 띄운다 (12-06 08:13·08:23 실기: Deck 이 뜨고 0.3초 만의 첫 자동 연결). {@value #BEAT_WAIT_MS}ms 가 지나면 아는 것으로 붙는다
+     * 띄운다 (12-06 08:13·08:23 실기: Pocketop 이 뜨고 0.3초 만의 첫 자동 연결). {@value #BEAT_WAIT_MS}ms 가 지나면 아는 것으로 붙는다
      */
     private boolean monitorBeatComing() {
         return rate.beatNs() == 0 && rate.coming() && beatPolls * BEAT_POLL_MS < BEAT_WAIT_MS;

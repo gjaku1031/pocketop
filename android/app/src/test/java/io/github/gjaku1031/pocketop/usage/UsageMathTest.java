@@ -29,7 +29,7 @@ class UsageMathTest {
     void 프로세스_stat_은_이름의_공백_괄호를_건너_utime_stime() {
         String stat = "8110 (io.github.gjaku1031.pocketop) S 1001 1001 0 0 -1 4194624 337069 0 2 0 52345 12034 0 0 10 -10 120 0 2140 0 0";
         assertEquals(52345 + 12034, UsageMath.procTicks(stat));
-        String odd = "77 (deck (x) y) R 1 1 0 0 -1 0 0 0 0 0 7 3 0 0 20 0 1 0 5 0 0";
+        String odd = "77 (pocketop (x) y) R 1 1 0 0 -1 0 0 0 0 0 7 3 0 0 20 0 1 0 5 0 0";
         assertEquals(10, UsageMath.procTicks(odd), "이름 안의 ')' 는 마지막 것까지 이름이다");
         assertEquals(-1, UsageMath.procTicks("12 (x) S 1"));
         assertEquals(-1, UsageMath.procTicks(null));

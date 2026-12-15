@@ -6,7 +6,7 @@
             }
         ],
         "Description": "Pocketop: 위 막대(north) 바탕만 모니터 상단 바 색 (CRUST, 아래 1px MANTLE). 독·팝업은 기본 테마(Breeze) 모양에 Breeze Dark 색",
-        "Id": "deck",
+        "Id": "pocketop",
         "License": "LGPL-2.0-or-later",
         "Name": "Pocketop",
         "Version": "1"

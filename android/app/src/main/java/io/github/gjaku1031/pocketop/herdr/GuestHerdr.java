@@ -22,13 +22,13 @@ import java.nio.file.Files;
  * <li>게스트 ~/.local/bin/herdr 가 없으면 GitHub 릴리스 최신 안정판을 받는다 ({@link HerdrGuestText#RELEASE_URL}). 있으면 그대로:
  *     올리기는 사용자가 {@code herdr update} 로 한다.</li>
  * <li>~/.config/herdr/config.toml 에 {@code [ui.toast] delivery = "terminal"} 이 없으면 그 줄만 넣는다 (폰 알림, {@link HerdrGuestText#withTerminalToast}).</li>
- * <li>~/.ssh/config 에 예전 Deck 이 쓰던 머신 블록이 있으면 그 블록만 지운다. ssh 는 사용자의 설정 그대로다.</li>
- * <li>~/.bashrc 끝의 Deck 블록: 셸이 뜰 때마다 ~/.ssh/config 의 Host 이름마다 alias 를 만든다 ({@link HerdrGuestText#withAliasBlock}).</li>
+ * <li>~/.ssh/config 에 예전 Pocketop 이 쓰던 머신 블록이 있으면 그 블록만 지운다. ssh 는 사용자의 설정 그대로다.</li>
+ * <li>~/.bashrc 끝의 Pocketop 블록: 셸이 뜰 때마다 ~/.ssh/config 의 Host 이름마다 alias 를 만든다 ({@link HerdrGuestText#withAliasBlock}).</li>
  * </ol>
  * 막히는 일이라 메인 스레드 밖에서 부른다. 실패는 예외로 던진다 (부른 쪽은 로그로만).
  */
 public final class GuestHerdr {
-    public static final String TAG = "DeckHerdr";
+    public static final String TAG = "PocketopHerdr";
     private static final int CONNECT_MS = 20_000, READ_MS = 30_000;
 
     private GuestHerdr() { }
@@ -53,7 +53,7 @@ public final class GuestHerdr {
         if (now.equals(old)) return;
         File dir = f.getParentFile();
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("우분투의 " + dir.getName() + " 폴더를 만들지 못했어요");
-        File tmp = new File(dir, "." + f.getName() + ".deck");
+        File tmp = new File(dir, "." + f.getName() + ".pocketop");
         Files.write(tmp.toPath(), now.getBytes(StandardCharsets.UTF_8));
         if (ownerOnly) {   // ssh 는 남이 쓸 수 있는 설정 파일을 거부한다: 0600
             tmp.setReadable(false, false); tmp.setReadable(true, true);
@@ -66,7 +66,7 @@ public final class GuestHerdr {
     // ================= herdr 실행 파일 =================
     private static void ensureBinary(File dest) throws IOException {
         if (dest.isFile() && dest.canExecute()) return;
-        File dir = dest.getParentFile(), tmp = new File(dir, ".herdr.deck");
+        File dir = dest.getParentFile(), tmp = new File(dir, ".herdr.pocketop");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("우분투의 ~/.local/bin 폴더를 만들지 못했어요");
         Log.i(TAG, "게스트에 herdr 가 없어 받음: " + HerdrGuestText.RELEASE_URL);
         try {

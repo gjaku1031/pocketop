@@ -17,7 +17,7 @@ import java.util.List;
  * 확인은 {@link MachineDirectory} 가 뒤에서 미리 해 둔다 (창을 열면 마지막 값을 바로 보인다). 뒷 스레드 전용.
  */
 public final class MachineCheck {
-    public static final String TAG = "DeckConnect";
+    public static final String TAG = "PocketopConnect";
     /** 머신 하나의 로그인 확인 상한 */
     static final long DEADLINE_MS = 9_000;
     /** 정보 모으기 상한 (붙은 연결이라 보통 1초 안) */

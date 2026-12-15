@@ -4,7 +4,7 @@ package io.github.gjaku1031.pocketop;
  * 모니터 앱: 모니터 화면에 지금 떠 있는 것 (GLOSSARY). 우분투 데스크탑과 문라이트 (ADR-0031 결정 1), 확장이 띄운 프로그램이다 (#40).
  * 지금 값과 바꾸기는 모니터 앱 module {@link MonitorApps}, 앱마다의 켜고 끄기·입력은 그 adapter
  * ({@link DesktopApp}·{@link MoonlightApp}·{@link ProgramApp}).
- * 데스크탑을 보일 수 없는 동안(뜨는 중·깨짐·Deck 이 내림)은 모니터 앱이 데스크탑인 채 모니터 안내가 덮는다 ({@link MonitorNotice})
+ * 데스크탑을 보일 수 없는 동안(뜨는 중·깨짐·Pocketop 이 내림)은 모니터 앱이 데스크탑인 채 모니터 안내가 덮는다 ({@link MonitorNotice})
  */
 enum MonitorApp {
     /** 데스크탑 타일: 게스트 KDE Plasma (처음 값) */

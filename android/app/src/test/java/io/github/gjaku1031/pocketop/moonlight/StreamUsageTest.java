@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 /** 폰 사용량 패널(#283)의 문라이트 수: 디코더의 1초 성능 줄 읽기와 어림 지연 */
 class StreamUsageTest {
-    /** MediaCodecDecoderRenderer 의 Deck 줄 (DeckMoonlight 로그의 stats 줄 앞부분과 같다) */
+    /** MediaCodecDecoderRenderer 의 Pocketop 줄 (PocketopMoonlight 로그의 stats 줄 앞부분과 같다) */
     private static final String LINE = "2560x1440 59.9fps 디코더=c2.qti.hevc.decoder.low_latency 받음=60.0 그림=59.9 손실=0.25%"
             + " 망=3.12M/s rtt=4ms(편차 1) PC처리=2.1/5.0/2.8ms 디코드=2.10ms";
 

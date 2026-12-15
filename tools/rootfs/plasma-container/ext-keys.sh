@@ -12,7 +12,7 @@ if [ "${1:-}" != in ]; then
   exit
 fi
 # shellcheck source=tools/rootfs/plasma-container/desktop-lib.sh
-. /deck/desktop-lib.sh
+. /pocketop/desktop-lib.sh
 APPS=/root/.local/share/applications RC=/root/.config/kglobalshortcutsrc
 L=starter
 conf() { echo "/root/.config/pocketop/ext/$1/settings.json"; }

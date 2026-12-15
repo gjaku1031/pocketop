@@ -1,4 +1,4 @@
-Deck: DroidDeck#3386 (9c6fafec4) 를 상류 그대로 당겨 옴 (#386). readlink 의 답(/proc/self/exe 등)을 hook 이
+Pocketop: DroidDeck#3386 (9c6fafec4) 를 상류 그대로 당겨 옴 (#386). readlink 의 답(/proc/self/exe 등)을 hook 이
 바꿔 줄 때 끝에 NUL 을 붙인다: 답을 C 문자열로 쓰는 게스트 프로그램(자기 옆 파일을 찾는 래퍼·런처)이
 버퍼의 쓰레기까지 경로로 읽지 않게. 고정 commit 이 9c6fafec4 를 넘으면 build-hook.sh 가 알려 주니 이 파일을 지운다.
 

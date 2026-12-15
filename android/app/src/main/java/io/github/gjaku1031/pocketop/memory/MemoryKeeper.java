@@ -13,16 +13,16 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 모니터를 쓰는 동안 폰 메모리를 Deck 에 몰아준다 (#312): 모니터가 꽂힐 때 한 번, 꽂혀 있는 동안 {@link #PERIOD_MIN}분마다
- * Deck 의 셸 권한({@link PhoneCommand}, 무선 디버깅)으로 {@code am kill-all} ({@link MemoryTrim}).
+ * 모니터를 쓰는 동안 폰 메모리를 Pocketop 에 몰아준다 (#312): 모니터가 꽂힐 때 한 번, 꽂혀 있는 동안 {@link #PERIOD_MIN}분마다
+ * Pocketop 의 셸 권한({@link PhoneCommand}, 무선 디버깅)으로 {@code am kill-all} ({@link MemoryTrim}).
  * 셸 권한이 없으면(페어링 안 됨·무선 디버깅 꺼짐) 조르지 않고 로그 한 줄로 건너뛴다.
  * <p>
- * 본체와 닿는 곳은 {@link #follow} 하나 ({@code DeckService} 가 부른다): 모니터 module 의 꽂힘·빠짐을 듣는다 (#353, Activity 가 없어도).
+ * 본체와 닿는 곳은 {@link #follow} 하나 ({@code PocketopService} 가 부른다): 모니터 module 의 꽂힘·빠짐을 듣는다 (#353, Activity 가 없어도).
  * 이 기능을 없앨 땐 이 패키지와 그 호출만 지운다.
- * 프로세스에 하나 ({@link #of}). 일은 스레드 하나("deck-memory")에서 한다. 로그 태그 {@value #TAG}.
+ * 프로세스에 하나 ({@link #of}). 일은 스레드 하나("pocketop-memory")에서 한다. 로그 태그 {@value #TAG}.
  */
 public final class MemoryKeeper {
-    public static final String TAG = "DeckMemory";
+    public static final String TAG = "PocketopMemory";
     static final long PERIOD_MIN = 30;
     /** 모니터가 꽂힌 뒤 정리까지: 기준 화면 걸기(같은 adb 길)와 첫 그리기가 먼저 자리 잡게 */
     static final long FIRST_DELAY_SEC = 10;
@@ -38,7 +38,7 @@ public final class MemoryKeeper {
 
     private final Context app;
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "deck-memory");
+        Thread t = new Thread(r, "pocketop-memory");
         t.setDaemon(true);
         t.setPriority(Thread.MIN_PRIORITY);
         return t;

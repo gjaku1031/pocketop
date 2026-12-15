@@ -14,7 +14,7 @@ import java.util.TreeMap;
 
 /** 확장이 선언한 위젯을 위젯 엔진의 꼴로 (규격 3.6). 글은 기기 언어로 옮기므로 언어가 바뀌면 다시 부른다 */
 public final class DeclaredWidgets {
-    private static final Map<String, Widget.Slot> SLOTS = Map.of("deck-side", Widget.Slot.DECK_SIDE, "deck-top", Widget.Slot.DECK_TOP,
+    private static final Map<String, Widget.Slot> SLOTS = Map.of("phone-side", Widget.Slot.PHONE_SIDE, "phone-top", Widget.Slot.PHONE_TOP,
             "desktop-bar-start", Widget.Slot.BAR_START, "desktop-bar-end", Widget.Slot.BAR_END, "desktop", Widget.Slot.DESKTOP);
     /** every 를 적지 않았을 때 (초) */
     private static final long EVERY = 30;

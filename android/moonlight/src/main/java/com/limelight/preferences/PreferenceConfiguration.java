@@ -1,11 +1,11 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
 // 원본: Artemis (https://github.com/ClassicOldSong/moonlight-android), GPL-3.0
 package com.limelight.preferences;
 
 /**
- * Deck: 상류 PreferenceConfiguration(1,000줄, SharedPreferences·프로필·UI 설정)을 가져오지 않고,
+ * Pocketop: 상류 PreferenceConfiguration(1,000줄, SharedPreferences·프로필·UI 설정)을 가져오지 않고,
  * 가져온 디코더({@code MediaCodecDecoderRenderer})와 키 변환({@code KeyboardTranslator})이 읽는 필드만 남겨 다시 쓴 것.
- * 이름·상수 값은 상류와 같다. 값은 Deck 쪽({@code io.github.gjaku1031.pocketop.moonlight})이 채운다.
+ * 이름·상수 값은 상류와 같다. 값은 Pocketop 쪽({@code io.github.gjaku1031.pocketop.moonlight})이 채운다.
  */
 public class PreferenceConfiguration {
     public enum FormatOption {

@@ -11,7 +11,7 @@ import io.github.gjaku1031.pocketop.widget.WidgetEngine;
 
 import java.util.List;
 
-/** 폰 덱 위젯의 그래프 (#42): 사용량 막대와 같은 홈 안에 지난 값을 왼쪽(오래된 것)부터 이은 선, 왼쪽 위에 이름, 오른쪽 위에 지금 글 */
+/** 폰 화면 위젯의 그래프 (#42): 사용량 막대와 같은 홈 안에 지난 값을 왼쪽(오래된 것)부터 이은 선, 왼쪽 위에 이름, 오른쪽 위에 지금 글 */
 public final class GraphView extends View {
     private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG),
             label = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -29,10 +29,10 @@ public final class GraphView extends View {
         line.setStrokeJoin(Paint.Join.ROUND);
         line.setColor(TileGrid.ACCENT);
         label.setTextSize(12 * sp);
-        label.setTypeface(Fonts.deck(true));
+        label.setTypeface(Fonts.pocketop(true));
         label.setColor(TileGrid.SUB);
         text.setTextSize(14 * sp);
-        text.setTypeface(Fonts.deck(true));
+        text.setTypeface(Fonts.pocketop(true));
         text.setTextAlign(Paint.Align.RIGHT);
         text.setFontFeatureSettings("tnum");
         boxH = 56 * sp;

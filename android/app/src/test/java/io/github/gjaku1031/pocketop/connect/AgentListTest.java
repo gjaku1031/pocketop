@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-/** 머신 herdr 의 deck_agents 출력 읽기 (#375). 모양은 dev 의 herdr 0.9 출력 그대로 */
+/** 머신 herdr 의 pocketop_agents 출력 읽기 (#375). 모양은 dev 의 herdr 0.9 출력 그대로 */
 class AgentListTest {
     static final String AGENTS = "{\"id\":\"cli:agent:list\",\"result\":{\"agents\":["
             + "{\"agent\":\"claude\",\"agent_status\":\"blocked\",\"cwd\":\"/home/ubuntu\",\"focused\":false,\"name\":\"ui\",\"pane_id\":\"wT:p2\","

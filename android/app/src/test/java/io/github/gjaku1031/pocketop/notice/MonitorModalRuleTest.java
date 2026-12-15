@@ -25,13 +25,13 @@ class MonitorModalRuleTest {
     private final MonitorModalRule rule = new MonitorModalRule();
     private final List<Notices.Answer> answers = new ArrayList<>();
 
-    private long post(DeckRequest r) {
+    private long post(PocketopRequest r) {
         long id = notices.post(r, answers::add);
         rule.update(notices.waiting(), true, now);
         return id;
     }
 
-    private static DeckRequest act() { return DeckRequest.act(null, "새 판 설치", "설치 창을 엽니다", "설치"); }
+    private static PocketopRequest act() { return PocketopRequest.act(null, "새 판 설치", "설치 창을 엽니다", "설치"); }
 
     /** 창이 뜬 뒤 손을 멈추고 읽을 만큼 지났다 */
     private void read() { now += GUARD; }
@@ -59,7 +59,7 @@ class MonitorModalRuleTest {
     }
 
     @Test void 조용한_권유는_모니터에_뜨지_않는다() {
-        post(DeckRequest.offer("offer", "옮길까요?", "", "옮기기", null));
+        post(PocketopRequest.offer("offer", "옮길까요?", "", "옮기기", null));
         assertNull(rule.card(), "치던 키를 가져가지 않는다");
         assertEquals(1, notices.waiting().size(), "폰에서는 기다린다");
         post(act());
@@ -67,12 +67,12 @@ class MonitorModalRuleTest {
     }
 
     @Test void 요청이_정한_거절의_글을_그대로_보인다() {
-        post(DeckRequest.act(null, "새 판 설치", "설치 창을 엽니다", "설치", "나중에(종료 때)"));
+        post(PocketopRequest.act(null, "새 판 설치", "설치 창을 엽니다", "설치", "나중에(종료 때)"));
         assertEquals("나중에(종료 때)", rule.card().no().text());
     }
 
     @Test void Esc_는_어느_종류든_거절이다() {
-        for (DeckRequest r : List.of(act(), DeckRequest.approve("다 지우기", "홈까지"), DeckRequest.secret("백업 비밀번호", "값은 밖으로 안 나갑니다", "비밀번호"))) {
+        for (PocketopRequest r : List.of(act(), PocketopRequest.approve("다 지우기", "홈까지"), PocketopRequest.secret("백업 비밀번호", "값은 밖으로 안 나갑니다", "비밀번호"))) {
             answers.clear();
             post(r);
             read();
@@ -82,7 +82,7 @@ class MonitorModalRuleTest {
     }
 
     @Test void 허용과_비밀값은_모니터의_키로_끝나지_않는다() {
-        for (DeckRequest r : List.of(DeckRequest.approve("다 지우기", "홈까지"), DeckRequest.allow("고친 확장", "바뀌는 파일", new DeckRequest.Checklist("", null, "", List.of())), DeckRequest.secret("백업 비밀번호", "값은 밖으로 안 나갑니다", "비밀번호"))) {
+        for (PocketopRequest r : List.of(PocketopRequest.approve("다 지우기", "홈까지"), PocketopRequest.allow("고친 확장", "바뀌는 파일", new PocketopRequest.Checklist("", null, "", List.of())), PocketopRequest.secret("백업 비밀번호", "값은 밖으로 안 나갑니다", "비밀번호"))) {
             long id = post(r);
             assertNotEquals(0, rule.card().phone(), "폰에서 하라는 글이 있다");
             read();
@@ -100,11 +100,11 @@ class MonitorModalRuleTest {
 
     @Test void 비밀값을_폰에서_받는_동안에는_버튼을_그리지_않는다() {
         assertFalse(rule.buttons(true), "창이 없다");
-        long id = post(DeckRequest.secret("백업 비밀번호", "값은 밖으로 안 나갑니다", "비밀번호"));
+        long id = post(PocketopRequest.secret("백업 비밀번호", "값은 밖으로 안 나갑니다", "비밀번호"));
         assertFalse(rule.buttons(false), "키는 폰의 입력칸으로 간다");
         assertTrue(rule.buttons(true), "폰의 창만 닫았다: 모니터에서 닫을 길이 보여야 한다");
         notices.deny(id);
-        for (DeckRequest r : List.of(act(), DeckRequest.approve("다 지우기", "홈까지"))) {
+        for (PocketopRequest r : List.of(act(), PocketopRequest.approve("다 지우기", "홈까지"))) {
             id = post(r);
             assertTrue(rule.buttons(false) && rule.buttons(true), r.kind().name());
             notices.deny(id);
@@ -167,11 +167,11 @@ class MonitorModalRuleTest {
 
     // ================= 무엇이 뜨는가 =================
     @Test void 코드_보이기는_모니터에_뜨지_않고_수에도_들지_않는다() {
-        post(DeckRequest.show("pin", "PC 페어링", "이 번호를 넣으세요", "1234"));
+        post(PocketopRequest.show("pin", "PC 페어링", "이 번호를 넣으세요", "1234"));
         assertNull(rule.card());
         post(act());
         assertEquals("", rule.card().count());
-        post(DeckRequest.approve("다 지우기", "홈까지"));
+        post(PocketopRequest.approve("다 지우기", "홈까지"));
         assertEquals("1/2", rule.card().count());
     }
 
@@ -186,7 +186,7 @@ class MonitorModalRuleTest {
     }
 
     @Test void 확인으로_닫은_요청은_다시_뜨지_않고_다음_요청이_뜬다() {
-        long first = post(DeckRequest.approve("다 지우기", "홈까지"));
+        long first = post(PocketopRequest.approve("다 지우기", "홈까지"));
         long second = post(act());
         assertEquals(first, rule.card().id());
         read();
@@ -202,7 +202,7 @@ class MonitorModalRuleTest {
     }
 
     @Test void 폰에서_답하면_모니터의_창이_닫힌다() {
-        long id = post(DeckRequest.approve("다 지우기", "홈까지"));
+        long id = post(PocketopRequest.approve("다 지우기", "홈까지"));
         assertNotNull(rule.card());
         notices.deny(id);   // 폰 모달의 거절
         assertEquals(ModalRule.Act.SWAP, rule.update(notices.waiting(), true, now));
@@ -246,7 +246,7 @@ class MonitorModalRuleTest {
     }
 
     @Test void 허용_요청의_확인_버튼도_모니터의_창만_닫는다() {
-        post(DeckRequest.approve("다 지우기", "홈까지"));
+        post(PocketopRequest.approve("다 지우기", "홈까지"));
         read();
         rule.press(Side.YES, now);
         assertEquals(Reply.SEEN, rule.release(Side.YES));

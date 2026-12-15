@@ -90,7 +90,7 @@ class PaceSettingTest {
 
     @Test
     void 모드_값은_네이티브와_같다() {
-        // cpp/deckpace/monitor_pace.h 의 enum monitor_pace_mode
+        // cpp/pocketoppace/monitor_pace.h 의 enum monitor_pace_mode
         assertEquals(0, PaceSetting.OFF);
         assertEquals(1, PaceSetting.ON);
         assertEquals(2, PaceSetting.COMMIT);

@@ -8,8 +8,8 @@ import java.util.Set;
 
 /**
  * 게스트 ~/.ssh/config 글에서 연결 버튼에 보일 머신 이름들 (#349). 안드로이드 API 를 쓰지 않는다 (SshHostsTest).
- * 고르는 규칙은 게스트 셸의 머신 alias({@code guest/assets/linux/deck-herdr-aliases})와 같다: 목록의 이름을 누르면
- * 셸에 {@code deck-herdr <이름>} 을 보내므로, 셸에 그대로 쳐도 되는 이름만 남긴다.
+ * 고르는 규칙은 게스트 셸의 머신 alias({@code guest/assets/linux/pocketop-herdr-aliases})와 같다: 목록의 이름을 누르면
+ * 셸에 {@code pocketop-herdr <이름>} 을 보내므로, 셸에 그대로 쳐도 되는 이름만 남긴다.
  * <ul>
  * <li>{@code Host a b} · {@code Host=a b} · 대소문자 무관 키워드. 한 줄의 여러 이름은 각각.</li>
  * <li>뺀다: 와일드카드·부정({@code * ? !})이 든 패턴, {@code [A-Za-z0-9_][A-Za-z0-9_.-]*} 가 아닌 이름 (따옴표 든 이름 포함), 겹친 이름.</li>
@@ -19,7 +19,7 @@ import java.util.Set;
 public final class SshHosts {
     private SshHosts() { }
 
-    /** 셸에 그대로 쳐도 되는 이름 (deck-herdr-aliases 의 것과 같은 꼴) */
+    /** 셸에 그대로 쳐도 되는 이름 (pocketop-herdr-aliases 의 것과 같은 꼴) */
     private static final java.util.regex.Pattern SAFE = java.util.regex.Pattern.compile("[A-Za-z0-9_][A-Za-z0-9_.-]*");
 
     /** 나온 차례대로, 겹치지 않게 */

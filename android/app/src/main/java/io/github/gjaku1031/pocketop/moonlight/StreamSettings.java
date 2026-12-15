@@ -5,7 +5,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
  * 스트림 한 번의 화질 설정. 해상도는 저장값이 없으면 모니터에서, 나머지는 저장된 값({@link MoonlightStream.Store})에서 온다.
- * 폰 덱의 문라이트 페이지(#229, {@code MoonlightPage})와 디버그 인텐트 {@code moon "set <키> <값>"} 가 같은 키로 바꾼다.
+ * 폰 화면의 문라이트 페이지(#229, {@code MoonlightPage})와 디버그 인텐트 {@code moon "set <키> <값>"} 가 같은 키로 바꾼다.
  */
 public final class StreamSettings {
     /** 저장 키 ({@code moon "set <키> <값>"} 의 키와 같다) */
@@ -47,7 +47,7 @@ public final class StreamSettings {
 
     /**
      * 디코더가 내놓은 프레임을 화면으로 보내는 때. 기본은 자체 페이서다 (ADR-0016 의 2026-11-29 고침, #151).
-     * SurfaceFlinger 는 기준 화면의 박자(Deck 이 모니터로 건다, ADR-0025)에만 버퍼를 집어, 한 박자에 두 장이 가면 앞의 것이
+     * SurfaceFlinger 는 기준 화면의 박자(Pocketop 이 모니터로 건다, ADR-0025)에만 버퍼를 집어, 한 박자에 두 장이 가면 앞의 것이
      * 버려지고 다음 박자가 빈다 (F-22)
      */
     @NotShown("로그에만 나가는 글")
@@ -66,7 +66,7 @@ public final class StreamSettings {
          * 자체 페이서 (기본, #151·#217, {@link FramePacer}): 나오는 대로 보내되 프레임마다 다른 박자의 표시 시각표를 단다.
          * 이어진 프레임을 이어진 박자에 놓고, 늦게 나온 프레임은 늦음 받이({@link #pacingSlackUs})가 받는다
          */
-        DECK("자체 페이서");
+        POCKETOP("자체 페이서");
 
         final String label;
 
@@ -196,7 +196,7 @@ public final class StreamSettings {
             case KEY_CODEC: return value.equals("auto") || value.equals("h264") || value.equals("hevc") || value.equals("av1");
             case KEY_ULL: return value.equals("on") || value.equals("off");
             case KEY_APP: return true;
-            case KEY_PACING: return value.equals("latency") || value.equals("balanced") || value.equals("deck");
+            case KEY_PACING: return value.equals("latency") || value.equals("balanced") || value.equals("pocketop");
             case KEY_MARGIN: return msToUsOr(value, -1, 16) >= 0;
             case KEY_SLACK: return msToUsOr(value, -1, 60) >= 0;
             case KEY_RES: return resOf(value) != null;
@@ -228,7 +228,7 @@ public final class StreamSettings {
     private static Pacing pacingOf(String s) {
         if ("latency".equals(s)) return Pacing.LATENCY;
         if ("balanced".equals(s)) return Pacing.BALANCED;
-        return Pacing.DECK;
+        return Pacing.POCKETOP;
     }
 
     /**
@@ -262,7 +262,7 @@ public final class StreamSettings {
     /**
      * PC 에 알리는 클라이언트 주사율 (Hz × 100, {@code setClientRefreshRateX100}): 모니터가 도는 주사율의 정수 Hz 반올림 (#270 리뷰).
      * #270 전에는 Display 의 60.000004 를 써 6000 이었다. 잰 59.951 을 그대로 넘기면 5995 가 되는데, PC 쪽이 이 값을 어디에 쓰는지
-     * 모르니 이름 주사율(60·120)로 둔다. 디코더의 화면 박자(deckSetRenderTarget)는 잰 값 그대로다. 모르면 스트림 fps
+     * 모르니 이름 주사율(60·120)로 둔다. 디코더의 화면 박자(pocketopSetRenderTarget)는 잰 값 그대로다. 모르면 스트림 fps
      */
     static int clientRefreshX100(float monitorHz, int fps) {
         return Math.round(monitorHz > 0 ? monitorHz : fps) * 100;
@@ -283,6 +283,6 @@ public final class StreamSettings {
         String scaled = pacingSlackChosen ? "" : ", 받이 60Hz 기준이고 박자에 비례";
         return width + "x" + height + "@" + hz + (fpsFromMonitor ? "(모니터에서 잰 값 − " + MONITOR_FPS_UNDER_MILLIHZ + "mHz)" : "") + " " + (bitrateKbps == 0 ? "비트레이트 자동" : bitrateKbps + "Kbps")
                 + " 코덱=" + codec + " 초저지연=" + (ultraLowLatency ? "켬" : "끔") + " 앱=" + app + " 페이싱=" + pacing.label
-                + (pacing == Pacing.DECK ? String.format(java.util.Locale.US, "(닿는 여유 %.1fms, 늦음 받이 %.0fms%s)", pacingMarginUs / 1000.0, pacingSlackUs / 1000.0, scaled) : "");
+                + (pacing == Pacing.POCKETOP ? String.format(java.util.Locale.US, "(닿는 여유 %.1fms, 늦음 받이 %.0fms%s)", pacingMarginUs / 1000.0, pacingSlackUs / 1000.0, scaled) : "");
     }
 }

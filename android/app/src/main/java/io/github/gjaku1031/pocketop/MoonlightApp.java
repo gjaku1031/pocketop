@@ -42,7 +42,7 @@ final class MoonlightApp implements MonitorApps.Adapter {
             }
             case STREAM_HANGUL:
                 stream.get().input().hangulKey();
-                Log.i(DeckActivity.TAG, "문라이트 Ctrl+Space → PC 에 한/영 키");
+                Log.i(PocketopActivity.TAG, "문라이트 Ctrl+Space → PC 에 한/영 키");
                 return true;
             default:
                 return false;

@@ -5,7 +5,7 @@ import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
- * 상시 알림({@link DeckService})에 쓸 글 (#24). 우분투를 만지는 동안은 그 진행이고, 앱을 나간 사이 끝났으면 다음에 앱을 볼 때까지 그 결과다. 백업과 복원은 안 됐을 때만 적는다.
+ * 상시 알림({@link PocketopService})에 쓸 글 (#24). 우분투를 만지는 동안은 그 진행이고, 앱을 나간 사이 끝났으면 다음에 앱을 볼 때까지 그 결과다. 백업과 복원은 안 됐을 때만 적는다.
  * 그 밖에는 입력을 셸에서 읽는 동안 키보드·마우스가 가는 곳(#85), 아니면 세션이 이어진다는 글이다.
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험)
  * @param percent 0~100, 얼마나 걸릴지 모르는 단계면 {@link #UNKNOWN}, 도는 일이 없으면 {@link #NONE}

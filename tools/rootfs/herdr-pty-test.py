@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""guest/assets/linux/deck-herdr-pty 시험 (#412): herdr 알림(OSC 9·99) 빼내기 pty 거르개.
+"""guest/assets/linux/pocketop-herdr-pty 시험 (#412): herdr 알림(OSC 9·99) 빼내기 pty 거르개.
 
 - 거르기: 알림만 빠지고 나머지 바이트는 그대로. OSC 가 read 둘(또는 여럿)에 걸쳐 와도 같은 결과
 - pty: 소켓으로 알림이 가고, 바깥 크기·크기 바뀜(SIGWINCH)이 안쪽에 닿고, 종료 코드·시그널 종료가 그대로
@@ -23,10 +23,10 @@ import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SCRIPT = os.path.join(ROOT, "guest", "assets", "linux", "deck-herdr-pty")
+SCRIPT = os.path.join(ROOT, "guest", "assets", "linux", "pocketop-herdr-pty")
 
-loader = importlib.machinery.SourceFileLoader("deck_herdr_pty", SCRIPT)
-spec = importlib.util.spec_from_loader("deck_herdr_pty", loader)
+loader = importlib.machinery.SourceFileLoader("pocketop_herdr_pty", SCRIPT)
+spec = importlib.util.spec_from_loader("pocketop_herdr_pty", loader)
 m = importlib.util.module_from_spec(spec)
 loader.exec_module(m)
 
@@ -59,12 +59,12 @@ def splits(data, rnd):
 
 
 # ---------- 거르기 ----------
-OSC9 = b"\x1b]9;claude finished: Deck \xc2\xb7 1\x1b\\"
+OSC9 = b"\x1b]9;claude finished: Pocketop \xc2\xb7 1\x1b\\"
 OSC9_BEL = b"\x1b]9;\xed\x95\x9c\xea\xb8\x80 \xec\x95\x8c\xeb\xa6\xbc\x07"
 OSC99 = b"\x1b]99;i=1:d=0;pi\x1b\\\x1b]99;i=1:p=body;\xeb\x81\x9d\xeb\x82\xa8: 1\x1b\\"
 KEEP = [
     b"\x1b]0;herdr title\x07",                      # 창 제목
-    b"\x1b]2;dev: Deck\x1b\\",
+    b"\x1b]2;dev: Pocketop\x1b\\",
     b"\x1b]9;4;1;50\x07",                          # ConEmu 진행 표시: 알림 아님
     b"\x1b]52;c;" + b"QUJD" * 5000 + b"\x07",     # 큰 클립보드 (붙잡지 않는다)
     b"\x1b]8;;https://x.y/\x1b\\link\x1b]8;;\x1b\\",
@@ -73,7 +73,7 @@ KEEP = [
 ]
 stream = KEEP[0] + OSC9 + KEEP[1] + KEEP[5] + OSC9_BEL + KEEP[2] + KEEP[3] + KEEP[6] + OSC99 + KEEP[4] + KEEP[6]
 want_out = KEEP[0] + KEEP[1] + KEEP[5] + KEEP[2] + KEEP[3] + KEEP[6] + KEEP[4] + KEEP[6]
-want_alerts = [("", "claude finished: Deck · 1"), ("", "한글 알림"), ("pi", "끝남: 1")]
+want_alerts = [("", "claude finished: Pocketop · 1"), ("", "한글 알림"), ("pi", "끝남: 1")]
 
 out, alerts = run_chunks([stream])
 check(out == want_out, "알림만 빠지고 나머지 바이트는 그대로")
@@ -132,7 +132,7 @@ TITLED = b"\x1b]0;herdr\x07x\x1b]2;\xe2\x9c\xb3 Claude\x1b\\" + OSC9 + b"\x1b]21
 WANT_TITLED = (b"\x1b]0;[dev] herdr\x07x\x1b]2;[dev] \xe2\x9c\xb3 Claude\x1b\\" + b"\x1b]21;k\x07\x1b]22;text\x07"
                + b"\x1b]0;[dev] y\x07")
 o, a = run_marked([TITLED])
-check(o == WANT_TITLED and a == [("", "claude finished: Deck · 1")],
+check(o == WANT_TITLED and a == [("", "claude finished: Pocketop · 1")],
       "제목(OSC 0·2) 앞에 머신 표시, 이미 있으면 그대로, OSC 21·22 는 건드리지 않고 알림은 그대로 빠진다: %r" % o)
 ok = all(run_marked(splits(TITLED, rnd))[0] == WANT_TITLED for _ in range(300))
 check(ok and run_marked([bytes([b]) for b in TITLED])[0] == WANT_TITLED, "제목도 아무 자리에서 잘려 와도 같다 (300번·한 바이트씩)")
@@ -140,11 +140,11 @@ check(run_chunks([TITLED])[0] == TITLED.replace(OSC9, b""), "표시가 없으면
 
 
 # ---------- pty ----------
-class FakeDeck:
-    """Deck 의 @pocketop-alert 자리: 받은 줄을 쌓는다"""
+class FakePocketop:
+    """Pocketop 의 @pocketop-alert 자리: 받은 줄을 쌓는다"""
 
     def __init__(self):
-        self.name = "@deck-alert-test-%d" % os.getpid()
+        self.name = "@pocketop-alert-test-%d" % os.getpid()
         self.address = "\0" + self.name[1:]
         self.lines = []
         self.times = []
@@ -173,25 +173,25 @@ class FakeDeck:
                     pass
 
 
-deck = FakeDeck()
+pocketop = FakePocketop()
 
 # 상대 확인 (#412 리뷰): @pocketop-alert 를 다른 앱(다른 uid)이 열었으면 알림 내용을 보내지 않고 로그에만
 with __import__("tempfile").NamedTemporaryFile("r", suffix=".log") as lf:
-    s_other = m.Sender(deck.address, lf.name, uid=os.getuid() + 1)
+    s_other = m.Sender(pocketop.address, lf.name, uid=os.getuid() + 1)
     s_other.send("dev", "제목", "몰래 볼 본문")
     s_other.flush()
-    check(deck.lines == [] and "상대가 Pocketop 이 아님" in lf.read(), "상대가 같은 uid 가 아니면 보내지 않고 로그에 남긴다")
+    check(pocketop.lines == [] and "상대가 Pocketop 이 아님" in lf.read(), "상대가 같은 uid 가 아니면 보내지 않고 로그에 남긴다")
 
-# Deck 이 받지도 답하지도 않아도 끝날 때 기다림은 한도까지만 (flush)
+# Pocketop 이 받지도 답하지도 않아도 끝날 때 기다림은 한도까지만 (flush)
 silent = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-silent.bind("\0deck-alert-silent-%d" % os.getpid())
+silent.bind("\0pocketop-alert-silent-%d" % os.getpid())
 silent.listen(1)
-s_silent = m.Sender("\0deck-alert-silent-%d" % os.getpid())
+s_silent = m.Sender("\0pocketop-alert-silent-%d" % os.getpid())
 s_silent.send("dev", "제목", "본문")
 t0 = time.monotonic()
 s_silent.flush(0.3)
 took = time.monotonic() - t0
-check(0.2 < took < 1.0, "Deck 이 답하지 않으면 flush 는 한도(0.3초)에서 돌아온다: %.2f초" % took)
+check(0.2 < took < 1.0, "Pocketop 이 답하지 않으면 flush 는 한도(0.3초)에서 돌아온다: %.2f초" % took)
 
 
 def spawn(argv, rows=30, cols=100, env=None):
@@ -199,8 +199,8 @@ def spawn(argv, rows=30, cols=100, env=None):
     pid, master = pty.fork()
     if pid == 0:
         fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
-        e = dict(os.environ, DECK_ALERT_SOCKET=deck.name, XDG_CACHE_HOME="/nonexistent-cache", DECK_LANG="en")
-        e.pop("DECK_TERM", None)   # 창 제목 표시는 시험이 준 때만
+        e = dict(os.environ, POCKETOP_ALERT_SOCKET=pocketop.name, XDG_CACHE_HOME="/nonexistent-cache", POCKETOP_LANG="en")
+        e.pop("POCKETOP_TERM", None)   # 창 제목 표시는 시험이 준 때만
         e.update(env or {})
         try:
             os.execve(sys.executable, [sys.executable, SCRIPT] + argv, e)
@@ -258,7 +258,7 @@ os.write(1, ("got " + line.strip() + "\n").encode())
 sys.exit(int(os.environ.get("CODE", "0")))
 '''
 
-pid, master = spawn([sys.executable, "-c", CHILD], rows=30, cols=100, env={"CODE": "7", "DECK_HERDR_TARGET": "my-host.lan"})
+pid, master = spawn([sys.executable, "-c", CHILD], rows=30, cols=100, env={"CODE": "7", "POCKETOP_HERDR_TARGET": "my-host.lan"})
 buf = read_until(master, b"B\n")
 check(b"size 30x100 tty True" in buf, "안쪽 pty 가 바깥 크기로 뜬다: %r" % buf[:40])
 check(b"A" in buf and b"]9;" not in buf and "나뉜".encode() not in buf, "두 read 에 걸친 OSC 9 가 바깥에 가지 않는다")
@@ -272,24 +272,24 @@ check(b"got hello" in buf, "바깥 입력이 안쪽에 간다")
 _, status = drain(master, pid)
 check(os.WIFEXITED(status) and os.WEXITSTATUS(status) == 7, "종료 코드를 그대로 돌려준다 (7): %r" % status)
 deadline = time.monotonic() + 3
-while not deck.lines and time.monotonic() < deadline:
+while not pocketop.lines and time.monotonic() < deadline:
     time.sleep(0.02)
-check(deck.lines == ["my-host.lan\t\therdr: 나뉜 알림\n"], "알림 한 줄 '머신\\t제목\\t본문' 이 Deck 소켓에: %r" % deck.lines)
+check(pocketop.lines == ["my-host.lan\t\therdr: 나뉜 알림\n"], "알림 한 줄 '머신\\t제목\\t본문' 이 Pocketop 소켓에: %r" % pocketop.lines)
 
-before = len(deck.lines)
-pid, master = spawn([sys.executable, "-c", "import os; os.write(1, b'\\x1b]9;x\\x07')"], env={"DECK_HERDR_TARGET": "$(rm -rf /)"})
+before = len(pocketop.lines)
+pid, master = spawn([sys.executable, "-c", "import os; os.write(1, b'\\x1b]9;x\\x07')"], env={"POCKETOP_HERDR_TARGET": "$(rm -rf /)"})
 drain(master, pid)
 deadline = time.monotonic() + 3
-while len(deck.lines) == before and time.monotonic() < deadline:
+while len(pocketop.lines) == before and time.monotonic() < deadline:
     time.sleep(0.02)
-check(deck.lines[before:] == ["\t\tx\n"], "머신 이름 꼴이 틀리면 머신 없이: %r" % deck.lines[before:])
+check(pocketop.lines[before:] == ["\t\tx\n"], "머신 이름 꼴이 틀리면 머신 없이: %r" % pocketop.lines[before:])
 
 TITLE_CHILD = "import os; os.write(1, b'\\x1b]0;herdr\\x07end\\n')"
-pid, master = spawn([sys.executable, "-c", TITLE_CHILD], env={"DECK_HERDR_TARGET": "dev", "DECK_TERM": "desktop"})
+pid, master = spawn([sys.executable, "-c", TITLE_CHILD], env={"POCKETOP_HERDR_TARGET": "dev", "POCKETOP_TERM": "desktop"})
 buf, _ = drain(master, pid)
 check(buf.startswith(b"\x1b]2;[dev] herdr\x1b\\") and b"\x1b]0;[dev] herdr\x07end" in buf,
       "데스크탑에서 머신에 붙으면 처음부터 제목에 머신 표시, herdr 의 제목에도: %r" % buf[:60])
-for env in ({"DECK_HERDR_TARGET": "dev", "DECK_TERM": "monitor"}, {"DECK_HERDR_TARGET": "", "DECK_TERM": "desktop"}):
+for env in ({"POCKETOP_HERDR_TARGET": "dev", "POCKETOP_TERM": "monitor"}, {"POCKETOP_HERDR_TARGET": "", "POCKETOP_TERM": "desktop"}):
     pid, master = spawn([sys.executable, "-c", TITLE_CHILD], env=env)
     buf, _ = drain(master, pid)
     check(b"[dev]" not in buf and b"\x1b]0;herdr\x07end" in buf, "모니터·폰 터미널이나 로컬 세션이면 제목 그대로: %r" % env)
@@ -308,11 +308,11 @@ pid, master = spawn(["/nonexistent/herdr"])
 buf, status = drain(master, pid)
 check(os.WEXITSTATUS(status) == 127 and "can’t start /nonexistent/herdr".encode() in buf, "명령이 없으면 127")
 
-# Deck 이 없어도 herdr 화면은 막히지 않는다
+# Pocketop 이 없어도 herdr 화면은 막히지 않는다
 pid, master = spawn([sys.executable, "-c", "import os; os.write(1, b'x\\x1b]9;a\\x07y\\n')"],
-                    env={"DECK_ALERT_SOCKET": "@deck-alert-nobody"})
+                    env={"POCKETOP_ALERT_SOCKET": "@pocketop-alert-nobody"})
 buf, status = drain(master, pid)
-check(b"xy" in buf and os.WEXITSTATUS(status) == 0, "Deck 소켓이 없어도 출력·종료는 그대로")
+check(b"xy" in buf and os.WEXITSTATUS(status) == 0, "Pocketop 소켓이 없어도 출력·종료는 그대로")
 
 # 바깥 HUP(창 닫힘)은 안쪽에 넘긴다
 pid, master = spawn([sys.executable, "-c", "import os,time; os.write(1,b'up\\n'); time.sleep(30)"])
@@ -481,9 +481,9 @@ class Reads:
         drain(self.master, self.pid)
 
 
-cache = __import__("tempfile").mkdtemp(prefix="deck-paste-test-")
+cache = __import__("tempfile").mkdtemp(prefix="pocketop-paste-test-")
 try:
-    os.makedirs(os.path.join(cache, "deck"), exist_ok=True)
+    os.makedirs(os.path.join(cache, "pocketop"), exist_ok=True)
     for kitty in (True, False):
         r = Reads(kitty, cache)
         bad = []
@@ -512,43 +512,43 @@ try:
                 late[name] = took
         check(not late, "Esc·Alt+[·화살표·기능 키는 바로 닿는다 (30ms 안, kitty %s): %r" % (kitty, late))
         r.close()
-    with open(os.path.join(cache, "deck", "herdr-alerts.log"), encoding="utf-8") as f:
+    with open(os.path.join(cache, "pocketop", "herdr-alerts.log"), encoding="utf-8") as f:
         log = f.read()
     check(log.count("나뉘어 옴: 조각 2+4 바이트, 틈 ") >= 4 and "조각 2+1+2+1 바이트" in log and "비밀" not in log and "둘째" not in log,
           "로그에 조각 길이와 틈이 남고 붙인 글은 없다: %r" % log[:200])
 finally:
     __import__("shutil").rmtree(cache, ignore_errors=True)
 
-# ---------- deck-herdr 껍데기 ----------
+# ---------- pocketop-herdr 껍데기 ----------
 # 가짜 herdr: 부모가 거르개인지 적고, 알림을 내고, 5 로 끝난다
 import re
 import shutil
 import subprocess
 import tempfile
 
-tmp = tempfile.mkdtemp(prefix="deck-herdr-test-")
+tmp = tempfile.mkdtemp(prefix="pocketop-herdr-test-")
 try:
     os.makedirs(os.path.join(tmp, ".local", "bin"))
     fake = os.path.join(tmp, ".local", "bin", "herdr")
     with open(fake, "w") as f:
         f.write("#!/bin/sh\n"
-                "case $(tr '\\0' ' ' < /proc/$PPID/cmdline) in *deck-herdr-pty" "*) w=wrapped ;; *) w=direct ;; esac\n"
+                "case $(tr '\\0' ' ' < /proc/$PPID/cmdline) in *pocketop-herdr-pty" "*) w=wrapped ;; *) w=direct ;; esac\n"
                 "printf '%s %s %s\\n' \"$w\" \"$TERM_PROGRAM\" \"$*\"\n"
-                "[ -f \"$DECK_HERDR_MARK\" ] && sed 's/^/mark: /' \"$DECK_HERDR_MARK\"\n"
+                "[ -f \"$POCKETOP_HERDR_MARK\" ] && sed 's/^/mark: /' \"$POCKETOP_HERDR_MARK\"\n"
                 "printf '\\033]9;claude finished: dev\\033\\\\'\n"
                 "exit 5\n")
     os.chmod(fake, 0o755)
     mark = os.path.join(tmp, "herdr-target")
-    shell = os.path.join(ROOT, "guest", "assets", "linux", "deck-herdr")
+    shell = os.path.join(ROOT, "guest", "assets", "linux", "pocketop-herdr")
     as_herdr = os.path.join(tmp, "herdr")
     os.symlink(shell, as_herdr)
 
     def shell_run(argv):
-        before = len(deck.lines)
+        before = len(pocketop.lines)
         pid, master = pty.fork()
         if pid == 0:
-            e = dict(os.environ, HOME=tmp, XDG_CACHE_HOME=os.path.join(tmp, "cache"), DECK_ALERT_SOCKET=deck.name,
-                     DECK_HERDR_PTY=SCRIPT, DECK_TERM="desktop", DECK_HERDR_MARK=mark)
+            e = dict(os.environ, HOME=tmp, XDG_CACHE_HOME=os.path.join(tmp, "cache"), POCKETOP_ALERT_SOCKET=pocketop.name,
+                     POCKETOP_HERDR_PTY=SCRIPT, POCKETOP_TERM="desktop", POCKETOP_HERDR_MARK=mark)
             e.pop("DDNATV_ROOT", None)
             try:
                 os.execve("/bin/sh", ["/bin/sh"] + argv, e)
@@ -556,25 +556,25 @@ try:
                 os._exit(99)
         buf, status = drain(master, pid)
         end = time.monotonic() + 3
-        while len(deck.lines) == before and time.monotonic() < end and b"wrapped" in buf:
+        while len(pocketop.lines) == before and time.monotonic() < end and b"wrapped" in buf:
             time.sleep(0.02)
-        return buf, os.WEXITSTATUS(status), deck.lines[before:]
+        return buf, os.WEXITSTATUS(status), pocketop.lines[before:]
 
     # 붙은 herdr 표시 (#412): 줄은 붙은 차례로 쌓이고 끝나면 제 줄만 빠진다. 죽은 셸의 줄은 고칠 때 지운다
     live = subprocess.Popen(["sleep", "60"])
     with open(mark, "w") as f:
         f.write("dev %d monitor\nold 999999 desktop\n" % live.pid)
-    buf, code, got = shell_run([shell, "deck-test-nohost"])
+    buf, code, got = shell_run([shell, "pocketop-test-nohost"])
     seen = [l.split(None, 1)[1] for l in buf.decode(errors="replace").splitlines() if l.startswith("mark: ")]
-    check(len(seen) == 2 and seen[0] == "dev %d monitor" % live.pid and re.fullmatch(r"deck-test-nohost \d+ desktop", seen[1]),
+    check(len(seen) == 2 and seen[0] == "dev %d monitor" % live.pid and re.fullmatch(r"pocketop-test-nohost \d+ desktop", seen[1]),
           "도는 동안 표시: 앞의 살아 있는 줄 뒤에 내 줄, 죽은 셸의 줄은 지움: %r" % seen)
     with open(mark) as f:
         after = f.read()
     check(after == "dev %d monitor\n" % live.pid, "끝나면 내 줄만 빠진다 (앞 줄은 그대로): %r" % after)
     live.kill()
     live.wait()
-    check(b"wrapped iTerm.app --remote deck-test-nohost" in buf, "deck-herdr <머신> 은 거르개를 거쳐 herdr 를 띄운다: %r" % buf[:80])
-    check(b"]9;" not in buf and got == ["deck-test-nohost\t\tclaude finished: dev\n"], "그 알림은 바깥 터미널 대신 Deck 소켓으로, 그 머신을 실어: %r" % got)
+    check(b"wrapped iTerm.app --remote pocketop-test-nohost" in buf, "pocketop-herdr <머신> 은 거르개를 거쳐 herdr 를 띄운다: %r" % buf[:80])
+    check(b"]9;" not in buf and got == ["pocketop-test-nohost\t\tclaude finished: dev\n"], "그 알림은 바깥 터미널 대신 Pocketop 소켓으로, 그 머신을 실어: %r" % got)
     check(code == 5, "herdr 의 종료 코드 (5) 를 그대로")
     buf, code, got = shell_run([as_herdr])
     check(b"wrapped" in buf and code == 5 and got == ["\t\tclaude finished: dev\n"], "인자 없는 herdr (로컬 세션) 도 거르고, 머신 칸은 빈칸: %r" % got)
@@ -589,7 +589,7 @@ def roundtrip(argv, n=200):
     pid, master = pty.fork()
     if pid == 0:
         try:
-            os.execve(argv[0], argv, dict(os.environ, DECK_ALERT_SOCKET=deck.name, XDG_CACHE_HOME="/nonexistent-cache"))
+            os.execve(argv[0], argv, dict(os.environ, POCKETOP_ALERT_SOCKET=pocketop.name, XDG_CACHE_HOME="/nonexistent-cache"))
         finally:
             os._exit(99)
     attrs = termios.tcgetattr(master)

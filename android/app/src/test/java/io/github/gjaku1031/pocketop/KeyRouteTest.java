@@ -29,7 +29,7 @@ class KeyRouteTest {
     private static String route(KeyRoute.Input in) { return KeyRoute.route(in).toString(); }
 
     @Test void 데스크탑에서는_Cmd_조합까지_모든_키가_게스트로() {
-        // ADR-0031 결정 7: Deck 의 Cmd 단축키(⌘E 등)는 모니터 터미널과 함께 없앴다. ⌘E 는 KDE 기본(Dolphin)
+        // ADR-0031 결정 7: Pocketop 의 Cmd 단축키(⌘E 등)는 모니터 터미널과 함께 없앴다. ⌘E 는 KDE 기본(Dolphin)
         for (int k : new int[]{KeyEvent.KEYCODE_E, KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_V, KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_0}) {
             assertEquals("GUI", route(meta(key(k))), "⌘" + KeyEvent.keyCodeToString(k));
             assertEquals("GUI", route(up(meta(key(k)))), "뗌도");
@@ -39,7 +39,7 @@ class KeyRouteTest {
         assertEquals("GUI", route(shift(ctrl(key(KeyEvent.KEYCODE_V)))));
         KeyRoute.Input space = ctrl(key(KeyEvent.KEYCODE_SPACE));
         space.hangulToggle = true;
-        assertEquals("GUI", route(space), "한/영은 GUI 갈래 안에서 (게스트 deck-ime, ADR-0008)");
+        assertEquals("GUI", route(space), "한/영은 GUI 갈래 안에서 (게스트 pocketop-ime, ADR-0008)");
     }
 
     @Test void 데스크탑에서_Ctrl_더하기_빼기_0_은_게스트로() {
@@ -64,7 +64,7 @@ class KeyRouteTest {
     }
 
     @Test void 잡은_마우스가_만든_뒤로_키는_안드로이드로_가지_않는다() {
-        // 키보드 잡기만 놓은 상태: SYSTEM 으로 가면 Activity 뒤로라 Deck 이 빠진다 (#226 리뷰)
+        // 키보드 잡기만 놓은 상태: SYSTEM 으로 가면 Activity 뒤로라 Pocketop 이 빠진다 (#226 리뷰)
         for (int code : new int[]{KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_FORWARD}) {
             KeyRoute.Input released = key(code);
             released.keyboardCapture = false;
@@ -115,7 +115,7 @@ class KeyRouteTest {
     /** Ctrl+Alt+Shift 를 누른 채 */
     private static KeyRoute.Input cas(KeyRoute.Input in) { in.ctrl = in.alt = in.shift = true; return in; }
 
-    @Test void 문라이트에서_Ctrl_Alt_Shift_Q_K_는_Deck_이_받는다() {
+    @Test void 문라이트에서_Ctrl_Alt_Shift_Q_K_는_Pocketop_이_받는다() {
         assertEquals("SWITCH_APP", route(cas(moon(KeyEvent.KEYCODE_Q))));
         assertEquals("STREAM", route(cas(moon(KeyEvent.KEYCODE_M))), "마우스 모드 전환(M)은 #400 에서 걷어냈다: PC 로");
         assertEquals("STREAM_GRAB", route(cas(moon(KeyEvent.KEYCODE_K))), "문라이트의 K 는 키보드·마우스를 함께");
@@ -131,7 +131,7 @@ class KeyRouteTest {
         assertEquals("STREAM", route(q), "Shift 가 빠지면 PC 로");
     }
 
-    @Test void 문라이트에서_키보드를_놓으면_안드로이드로_가고_Deck_단축키는_그대로_듣는다() {
+    @Test void 문라이트에서_키보드를_놓으면_안드로이드로_가고_Pocketop_단축키는_그대로_듣는다() {
         KeyRoute.Input a = moon(KeyEvent.KEYCODE_A);
         a.keyboardCapture = false;
         assertEquals("SYSTEM", route(a));
@@ -168,7 +168,7 @@ class KeyRouteTest {
         assertEquals("STREAM", route(in), "Ctrl+Win+Space");
     }
 
-    @Test void 데스크탑의_Ctrl_Alt_Shift_Q_는_갈_앱이_있을_때만_Deck_이_받는다() {
+    @Test void 데스크탑의_Ctrl_Alt_Shift_Q_는_갈_앱이_있을_때만_Pocketop_이_받는다() {
         KeyRoute.Input q = cas(key(KeyEvent.KEYCODE_Q));
         assertEquals("GUI", route(q), "갈 곳이 없으면 다른 조합처럼 게스트로");
         q.canSwitch = () -> true;
@@ -240,7 +240,7 @@ class KeyRouteTest {
     }
 
     @Test void 폰_터미널이_열려_있으면_모니터가_문라이트여도_키는_폰_터미널로_가고_스트림_PC_로는_가지_않는다() {
-        // 순서: 폰 터미널 갈래가 문라이트 갈래(Deck 단축키 Q·M·K, 한/영, STREAM)보다 먼저다 (#101 이 #85 보다 앞)
+        // 순서: 폰 터미널 갈래가 문라이트 갈래(Pocketop 단축키 Q·M·K, 한/영, STREAM)보다 먼저다 (#101 이 #85 보다 앞)
         KeyRoute.Input a = moon(KeyEvent.KEYCODE_A);
         a.phoneTerminal = true;
         assertEquals("PHONE_TERMINAL", route(a));
@@ -330,7 +330,7 @@ class KeyRouteTest {
         assertEquals("MONITOR_MODAL", route(space), "PC 의 한/영 키도 보내지 않는다");
     }
 
-    @Test void 모니터_모달이_떠_있어도_볼륨_전원과_Deck_단축키는_그대로() {
+    @Test void 모니터_모달이_떠_있어도_볼륨_전원과_Pocketop_단축키는_그대로() {
         assertEquals("SYSTEM", route(modal(key(KeyEvent.KEYCODE_VOLUME_UP))));
         assertEquals("SYSTEM", route(modal(key(KeyEvent.KEYCODE_POWER))));
         assertEquals("SYSTEM", route(modal(key(KeyEvent.KEYCODE_HOME))), "안드로이드의 홈 키는 문라이트에서처럼 폰으로");

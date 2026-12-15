@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
 // 원본: Artemis (https://github.com/ClassicOldSong/moonlight-android), GPL-3.0
 package com.limelight.binding.crypto;
 
@@ -58,10 +58,10 @@ public class AndroidCryptoProvider implements LimelightCryptoProvider {
     private static final Provider bcProvider = new BouncyCastleProvider();
 
     public AndroidCryptoProvider(Context c) {
-        // Deck: files/ 바로 아래가 아니라 files/moonlight/ 에 둔다 (게스트·터미널 파일과 섞이지 않게)
-        File deckDir = new File(c.getFilesDir(), "moonlight");
-        deckDir.mkdirs();
-        String dataPath = deckDir.getAbsolutePath();
+        // Pocketop: files/ 바로 아래가 아니라 files/moonlight/ 에 둔다 (게스트·터미널 파일과 섞이지 않게)
+        File pocketopDir = new File(c.getFilesDir(), "moonlight");
+        pocketopDir.mkdirs();
+        String dataPath = pocketopDir.getAbsolutePath();
 
         certFile = new File(dataPath + File.separator + "client.crt");
         keyFile = new File(dataPath + File.separator + "client.key");

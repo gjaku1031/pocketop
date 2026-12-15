@@ -12,7 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
- * 즐겨찾기 타일을 누른 뒤 (#157): 무엇이 도는 중이고 무엇이 왜 안 됐는지. 폰 덱이 다시 세워져도 남게 프로세스에 하나다 ({@code DeckApp}).
+ * 즐겨찾기 타일을 누른 뒤 (#157): 무엇이 도는 중이고 무엇이 왜 안 됐는지. 폰 화면이 다시 세워져도 남게 프로세스에 하나다 ({@code PocketopApp}).
  * 안 된 까닭은 다음에 누를 때까지 타일에 남는다: 잠깐 알림을 못 봤어도 폰에서 볼 수 있게.
  * 메인 스레드 전용. 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */

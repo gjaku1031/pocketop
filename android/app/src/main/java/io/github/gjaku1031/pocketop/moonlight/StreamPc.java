@@ -27,7 +27,7 @@ public final class StreamPc {
     /**
      * 서버가 Apollo 인지 (#229 "Apollo 전용 기능은 감지해서"). serverinfo 에 Apollo 만 주는 권한 칸(Permission)이 있으면 Apollo.
      * Apollo 만 되는 것: 가상 디스플레이(요청한 해상도로 PC 화면을 새로 만듦)·클립보드·기기별 권한. 다른 서버(Sunshine 등)는 PC 의 실제 화면을 보낸다.
-     * 이 칸이 없던 저장값은 Apollo 로 읽는다 (그때까지 Deck 은 Apollo 만 썼다)
+     * 이 칸이 없던 저장값은 Apollo 로 읽는다 (그때까지 Pocketop 은 Apollo 만 썼다)
      */
     public final boolean apollo;
     /**

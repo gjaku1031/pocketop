@@ -74,7 +74,7 @@ class FavouriteTest(unittest.TestCase):
         for name, text in (("gdbus", GDBUS), ("gio", GIO)):
             self.put("bin/" + name, text)
             os.chmod(os.path.join(self.top, "bin", name), 0o755)
-        self.put("run/deck-session-env", 'declare -x FROM_SESSION="yes"\ndeclare -x POCKETOP_FAVOURITE="session"\n')
+        self.put("run/pocketop-session-env", 'declare -x FROM_SESSION="yes"\ndeclare -x POCKETOP_FAVOURITE="session"\n')
         self.env = {"PATH": os.path.join(self.top, "bin") + ":/usr/bin:/bin", "HOME": os.path.join(self.top, "home"), "FAKE": os.path.join(self.top, "fake"),
                     "XDG_RUNTIME_DIR": os.path.join(self.top, "run"), "XDG_DATA_HOME": os.path.join(self.top, "mine"), "XDG_DATA_DIRS": os.path.join(self.top, "share"),
                     "LANG": "ko_KR.UTF-8", "POCKETOP_WINDOW_WAIT": "1", "POCKETOP_SESSION_WAIT": "0.3", "POCKETOP_FAVOURITE": "mark"}
@@ -148,7 +148,7 @@ class FavouriteTest(unittest.TestCase):
         self.assertEqual(self.run_it("open", "app").returncode, 5)
         self.put("fake/broken", "")
         self.assertEqual(self.run_it("open", "app").returncode, 4)
-        os.remove(os.path.join(self.top, "run/deck-session-env"))
+        os.remove(os.path.join(self.top, "run/pocketop-session-env"))
         self.assertEqual(self.run_it("open", "app").returncode, 6)
 
     # ---- 창 (검색창) ----
@@ -160,7 +160,7 @@ class FavouriteTest(unittest.TestCase):
             server.listen()
             t = threading.Thread(target=fake_bus, args=(server, os.path.join(self.top, "fake/script.js"), answer, plain), daemon=True)
             t.start()
-            self.put("run/deck-session-env", 'declare -x DBUS_SESSION_BUS_ADDRESS="unix:path=%s,guid=12"\n' % path)
+            self.put("run/pocketop-session-env", 'declare -x DBUS_SESSION_BUS_ADDRESS="unix:path=%s,guid=12"\n' % path)
             r = self.run_it("windows", POCKETOP_KWIN_WAIT="1")
             t.join(5)
         os.remove(path)
@@ -182,7 +182,7 @@ class FavouriteTest(unittest.TestCase):
         r = self.windows(b'[["secret')
         self.assertEqual((r.returncode, r.stdout, r.stderr), (4, "", "windows: JSONDecodeError\n"))
         self.assertEqual(self.run_it("windows").returncode, 4, "버스가 없다")
-        os.remove(os.path.join(self.top, "run/deck-session-env"))
+        os.remove(os.path.join(self.top, "run/pocketop-session-env"))
         for args in (["windows"], ["focus", "{55-66}"]):
             self.assertEqual(self.run_it(*args).returncode, 6)
 

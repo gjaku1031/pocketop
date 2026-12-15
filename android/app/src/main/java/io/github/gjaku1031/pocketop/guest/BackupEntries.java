@@ -4,10 +4,10 @@ import io.github.gjaku1031.pocketop.extension.PhoneRecords;
 import io.github.gjaku1031.pocketop.settings.TileIcons;
 
 /**
- * Deck 백업(tar) 안의 이름 규칙 (#231). 내보낼 때와 가져올 때 같은 규칙을 쓴다.
+ * Pocketop 백업(tar) 안의 이름 규칙 (#231). 내보낼 때와 가져올 때 같은 규칙을 쓴다.
  * <ul>
  * <li>{@code linuxfs/…}: 게스트 우분투 (filesDir/linuxfs, 홈의 ~/.ssh 키 포함)</li>
- * <li>{@code files/…}: 앱 파일 중 {@link #APP_KEEP} 에 적은 것만 (filesDir 기준, 문라이트 페어링 키 moonlight/client.*, 글꼴, 확장의 장부와 묶음, 폰 덱의 배경 그림과 고른 사진, 홈 타일의 아이콘 이미지)</li>
+ * <li>{@code files/…}: 앱 파일 중 {@link #APP_KEEP} 에 적은 것만 (filesDir 기준, 문라이트 페어링 키 moonlight/client.*, 글꼴, 확장의 장부와 묶음, 폰 화면의 배경 그림과 고른 사진, 홈 타일의 아이콘 이미지)</li>
  * <li>{@link #PREFS}: 앱 설정 전부 ({@link BackupPrefs}), {@link #MANIFEST}: 형식 판·만든 앱</li>
  * </ul>
  * 백업 파일은 남이 만든 것일 수 있으므로, 거슬러 올라가는 이름이나 정해진 자리 밖 이름은 null (건너뜀).
@@ -16,7 +16,7 @@ import io.github.gjaku1031.pocketop.settings.TileIcons;
  */
 public final class BackupEntries {
     public static final String GUEST_DIR = "linuxfs", APP_FILES = "files/";
-    public static final String PREFS = "deck/prefs.json", MANIFEST = "deck/manifest.json";
+    public static final String PREFS = "pocketop/prefs.json", MANIFEST = "pocketop/manifest.json";
 
     /** 설정에서 고른 배경 사진의 원본 ({@code extension.ExtensionSettings}). 확장의 장부와 함께 두지 않는다: 확장이 없는 백업을 복원하면 그 폴더는 비운다 ({@link PhoneRecords#markRestored}) */
     public static final String BACKGROUND = "background";

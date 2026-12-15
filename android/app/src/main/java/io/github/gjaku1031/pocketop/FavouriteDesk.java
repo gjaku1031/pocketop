@@ -14,7 +14,7 @@ import io.github.gjaku1031.pocketop.favourite.FavouriteRuns;
 import io.github.gjaku1031.pocketop.favourite.Favourites;
 import io.github.gjaku1031.pocketop.favourite.Shortcut;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -40,14 +40,14 @@ final class FavouriteDesk {
             "\uf04b", "\uf028", "\uf11c", "\uf2d0", "\uf108"};
     private static final int GLYPH_COLUMNS = 5;
 
-    private final PhoneDeck deck;
-    private final DeckActivity act;
+    private final PhoneScreen pocketop;
+    private final PocketopActivity act;
     private final Session session;
     private final Typeface iconFace;
 
-    FavouriteDesk(PhoneDeck deck, Session session, Typeface iconFace) {
-        this.deck = deck;
-        this.act = deck.act;
+    FavouriteDesk(PhoneScreen pocketop, Session session, Typeface iconFace) {
+        this.pocketop = pocketop;
+        this.act = pocketop.act;
         this.session = session;
         this.iconFace = iconFace;
     }
@@ -60,7 +60,7 @@ final class FavouriteDesk {
         return out;
     }
 
-    private DeckApp app() { return (DeckApp) act.getApplication(); }
+    private PocketopApp app() { return (PocketopApp) act.getApplication(); }
     private FavouriteRuns runs() { return app().favourites(); }
 
     // ================= 만들기 =================
@@ -72,17 +72,17 @@ final class FavouriteDesk {
         what.put(Favourite.Kind.KEYS.label(), () -> keys("", keys -> name(auto(Favourite.Kind.KEYS, keys), n -> create(cell, Favourite.Kind.KEYS, n, keys, ""))));
         what.put(Favourite.Kind.COMMAND.label(), () -> command("", c -> name(auto(Favourite.Kind.COMMAND, c), n -> create(cell, Favourite.Kind.COMMAND, n, c, ""))));
         if (session.gameStreaming() && !session.moonlight().pcs().isEmpty()) what.put(Favourite.Kind.PC.label(), () -> addPc(cell));
-        deck.ask(Texts.get(R.string.favourite_add), null, what);
+        pocketop.ask(Texts.get(R.string.favourite_add), null, what);
     }
 
     /** 앱 목록은 우분투가 읽어 준다 (1초쯤). 그새 창을 닫았으면 띄우지 않는다 */
     private void addApp(int cell) {
-        deck.ask(Favourite.Kind.APP.label(), Texts.get(R.string.favourite_apps_loading), Map.of());
-        int mine = deck.picks();
+        pocketop.ask(Favourite.Kind.APP.label(), Texts.get(R.string.favourite_apps_loading), Map.of());
+        int mine = pocketop.picks();
         app().favouritePort().apps((apps, why) -> {
-            if (act.isDestroyed() || deck.picks() != mine) return;
+            if (act.isDestroyed() || pocketop.picks() != mine) return;
             if (apps == null || apps.isEmpty()) {
-                deck.ask(Favourite.Kind.APP.label(), why != null ? why : Texts.get(R.string.favourite_apps_none), Map.of());
+                pocketop.ask(Favourite.Kind.APP.label(), why != null ? why : Texts.get(R.string.favourite_apps_none), Map.of());
                 return;
             }
             Map<String, Runnable> what = new LinkedHashMap<>();
@@ -90,7 +90,7 @@ final class FavouriteDesk {
                 String shown = what.containsKey(a.name()) ? a.name() + " (" + a.id() + ")" : a.name();   // 이름이 같은 앱이 둘일 수 있다
                 what.put(shown, () -> create(cell, Favourite.Kind.APP, a.name(), a.id(), a.picture()));
             }
-            deck.ask(Favourite.Kind.APP.label(), null, what);
+            pocketop.ask(Favourite.Kind.APP.label(), null, what);
         });
     }
 
@@ -101,14 +101,14 @@ final class FavouriteDesk {
             String tile = name == null ? Favourite.Kind.PC.label() : name;
             what.put(what.containsKey(tile) ? tile + " (" + p.uuid + ")" : tile, () -> create(cell, Favourite.Kind.PC, tile, p.uuid, ""));
         }
-        deck.ask(Favourite.Kind.PC.label(), null, what);
+        pocketop.ask(Favourite.Kind.PC.label(), null, what);
     }
 
     private void create(int cell, Favourite.Kind kind, String name, String value, String picture) {
         Favourites all = act.settings.favourites();
         Favourite f = new Favourite(all.next(), kind, name, value, "", picture);
         if (!f.valid() || all.full()) { warn(Texts.get(R.string.favourite_unusable)); return; }
-        place(PhoneDeckTiles.added(act.settings::tiles, act.settings.sideColumn(), deck.homeTiles(), f.id(), cell));
+        place(PhoneScreenTiles.added(act.settings::tiles, act.settings.sideColumn(), pocketop.homeTiles(), f.id(), cell));
         save(all.with(f));
         act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.favourite_added));
     }
@@ -121,10 +121,10 @@ final class FavouriteDesk {
         if (f.kind() == Favourite.Kind.KEYS) what.put(Texts.get(R.string.favourite_edit_keys), () -> keys(f.value(), v -> change(f.valued(v))));
         if (f.kind() == Favourite.Kind.COMMAND) what.put(Texts.get(R.string.favourite_edit_command), () -> command(f.value(), v -> change(f.valued(v))));
         what.put(Texts.get(R.string.favourite_edit_icon), () -> icon(f));
-        deck.iconChoices(f.id(), what);
+        pocketop.iconChoices(f.id(), what);
         what.put(Texts.get(R.string.favourite_remove), () -> remove(f));
         boolean written = f.kind() == Favourite.Kind.KEYS || f.kind() == Favourite.Kind.COMMAND;
-        deck.ask(f.name(), written ? f.value() : null, what);
+        pocketop.ask(f.name(), written ? f.value() : null, what);
     }
 
     private void change(Favourite to) {
@@ -135,10 +135,10 @@ final class FavouriteDesk {
     }
 
     private void remove(Favourite f) {
-        place(PhoneDeckTiles.removed(act.settings::tiles, f.id()));
+        place(PhoneScreenTiles.removed(act.settings::tiles, f.id()));
         save(act.settings.favourites().without(f.id()));
         runs().forget(f.id());
-        deck.dropTileIcon(f.id());
+        pocketop.dropTileIcon(f.id());
     }
 
     private void icon(Favourite f) {
@@ -150,28 +150,28 @@ final class FavouriteDesk {
             TextView t = SettingsView.text(act, g, 24, g.equals(f.glyph()) ? TileGrid.ON : TileGrid.ACCENT, false);
             t.setTypeface(iconFace);
             t.setGravity(Gravity.CENTER);
-            SettingsView.press(act, t, TileGrid.TILE, () -> { deck.closePick(); drawn(f, g); });
+            SettingsView.press(act, t, TileGrid.TILE, () -> { pocketop.closePick(); drawn(f, g); });
             t.setPadding(0, t.getPaddingTop(), 0, t.getPaddingBottom());   // 다섯이 한 줄에 들게
             row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         }
         TextView first = SettingsView.text(act, Texts.get(R.string.favourite_icon_first), 17, TileGrid.TEXT, true);
         first.setGravity(Gravity.CENTER_VERTICAL);
-        SettingsView.press(act, first, TileGrid.TILE, () -> { deck.closePick(); drawn(f, ""); });
+        SettingsView.press(act, first, TileGrid.TILE, () -> { pocketop.closePick(); drawn(f, ""); });
         all.addView(first, SettingsView.gap(act));
-        deck.pick(Texts.get(R.string.favourite_edit_icon), all);
+        pocketop.pick(Texts.get(R.string.favourite_edit_icon), all);
     }
 
     /** 글자 아이콘을 골랐다: 고른 그림이 있으면 그 위를 덮고 있으므로 그림을 뗀다 */
     private void drawn(Favourite f, String glyph) {
         change(f.drawn(glyph));
-        deck.dropTileIcon(f.id());
+        pocketop.dropTileIcon(f.id());
     }
 
     private void place(Map<HomeSlots.Area, String> slots) { slots.forEach(act.settings::setTiles); }
 
     private void save(Favourites all) {
         act.settings.setFavourites(all);
-        SettingEffects.of(act).changed(DeckSettings.FAVOURITES);   // 바뀜으로 다시 그린다 (자리도 같이 읽힌다)
+        SettingEffects.of(act).changed(PocketopSettings.FAVOURITES);   // 바뀜으로 다시 그린다 (자리도 같이 읽힌다)
     }
 
     // ================= 글 받기 =================
@@ -191,7 +191,7 @@ final class FavouriteDesk {
     }
 
     private void type(String title, String text, String hint, UnaryOperator<String> read, int max, String now, Consumer<String> done) {
-        deck.moonPage.type(title, text, hint, Texts.get(R.string.page_ok), read, done, (EditText e) -> {
+        pocketop.moonPage.type(title, text, hint, Texts.get(R.string.page_ok), read, done, (EditText e) -> {
             e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             e.setFilters(new InputFilter[] {new InputFilter.LengthFilter(max)});
             e.setText(now);
@@ -209,14 +209,14 @@ final class FavouriteDesk {
     void press(String id) {
         Favourite f = act.settings.favourites().find(id);
         if (f == null) return;
-        PhoneDeckState s = deck.gather.state();
-        String resting = PhoneDeckTiles.resting(f, s);
+        PhoneScreenState s = pocketop.gather.state();
+        String resting = PhoneScreenTiles.resting(f, s);
         if (resting != null) { app().favouritePort().tell(Texts.get(R.string.favourite_failed, f.name(), resting)); return; }
         switch (f.kind()) {
             case APP: open(f); break;
             case KEYS: strike(f, s); break;
             case COMMAND:
-                if (runs().running(id)) deck.ask(f.name(), Texts.get(R.string.favourite_running_now), Map.of(Texts.get(R.string.favourite_stop), () -> runs().stop(id)));
+                if (runs().running(id)) pocketop.ask(f.name(), Texts.get(R.string.favourite_running_now), Map.of(Texts.get(R.string.favourite_stop), () -> runs().stop(id)));
                 else runs().command(f);
                 break;
             case PC: stream(f); break;
@@ -232,7 +232,7 @@ final class FavouriteDesk {
         runs().open(f, away);
     }
 
-    private void strike(Favourite f, PhoneDeckState s) {
+    private void strike(Favourite f, PhoneScreenState s) {
         Shortcut keys = Shortcut.parse(f.value());
         String problem = act.presentation != null ? null : s.monitor.problem() != null ? s.monitor.problem() : Texts.get(R.string.favourite_keys_nowhere);
         if (problem == null && !session.apps().strike(keys, act.keyboardLayouts.effective())) problem = Texts.get(R.string.favourite_keys_nowhere);
@@ -246,7 +246,7 @@ final class FavouriteDesk {
             if (!p.uuid.equals(f.value())) continue;
             session.moonlight().select(p);
             act.openApp(MonitorApp.MOONLIGHT);
-            deck.show(PhoneDeckTiles.Page.MOONLIGHT);
+            pocketop.show(PhoneScreenTiles.Page.MOONLIGHT);
             return;
         }
     }

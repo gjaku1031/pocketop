@@ -9,7 +9,7 @@ import java.io.InterruptedIOException;
 import java.util.Locale;
 
 /**
- * 페어링·연결·PC 세션 끝내기가 실패한 까닭을 사용자 말 한 줄로 (#282). 폰 덱 문라이트 페이지와 모니터 상태 줄에 그대로 나간다.
+ * 페어링·연결·PC 세션 끝내기가 실패한 까닭을 사용자 말 한 줄로 (#282). 폰 화면 문라이트 페이지와 모니터 상태 줄에 그대로 나간다.
  * 예외 클래스 이름·상류의 영어 글은 보이지 않는다: 자세한 것은 부르는 쪽이 로그에 남긴다 ({@link AndroidStreamEngine}).
  * 예외는 감싼 것까지 안쪽으로 내려가며 처음 알아본 까닭을 쓴다 (상류 NvHTTP 는 IllegalArgumentException 을 IOException 으로 감싼다).
  * 사슬 내려가기와 망·인증서 같은 일반 까닭은 앱 공용 {@link FailureText} 와 한 벌이고, 여기는 문라이트만 아는 것과 PC 쪽 말만 둔다 (#288)

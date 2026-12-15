@@ -1,7 +1,7 @@
 # 훅을 거치지 않는 시스템 콜: 고른 방법과 버린 방법
 
 2026-12-05 조사와 구현. 증상은 [F-37](../FINDINGS.md#f-37), 훅의 자리는 [ADR-0003](../adr/0003-proot-free-guest.md).
-코드는 `tools/hook-build/patches/deck-308-bun-rawtrap.patch`, 시험은 `tools/hook-build/test/rawtrap-test.sh` 다.
+코드는 `tools/hook-build/patches/pocketop-308-bun-rawtrap.patch`, 시험은 `tools/hook-build/test/rawtrap-test.sh` 다.
 
 ## 문제
 

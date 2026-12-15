@@ -11,7 +11,7 @@ import androidx.annotation.RequiresApi;
 import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.ui.BufferLayer;
 import io.github.gjaku1031.pocketop.ui.CursorPicture;
-import io.github.gjaku1031.pocketop.ui.DeckArrow;
+import io.github.gjaku1031.pocketop.ui.PocketopArrow;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -26,9 +26,9 @@ import java.util.function.Supplier;
  * 어디에 어떤 z 로 두나 (#162). 부모는 {@code SurfaceView.getSurfaceControl()} = 그 뷰의 묶음 레이어이고 z 는 1 이다.
  * 그 묶음의 다른 자식은 버퍼를 받는 레이어({@code SurfaceView[…](BLAST)}, z 0)와 바탕색 레이어(맨 아래)뿐이다:
  * <pre>
- * 모니터 창 VRI-…                      ← 화면 자리는 투명, 그릴 것이 없으면 합성에서 빠진다 (DeckCursor.Overlay.cover)
+ * 모니터 창 VRI-…                      ← 화면 자리는 투명, 그릴 것이 없으면 합성에서 빠진다 (PocketopCursor.Overlay.cover)
  * SurfaceView[…] (묶음)
- *  ├ deck-cursor                z 1   ← 여기
+ *  ├ pocketop-cursor                z 1   ← 여기
  *  ├ SurfaceView[…](BLAST)      z 0   문라이트: 디코더가 여기에 그린다
  *  │   ├ droiddeck_wayland_overlay  z 2   우분투 GUI: 컴포지터(:wayland 프로세스)가 Surface 로부터 만든 zero-copy 레이어들.
  *  │   ├ droiddeck_wayland_game     z 1   이 z 는 BLAST 레이어 안에서의 순서라 커서의 z 와 겨루지 않는다
@@ -46,10 +46,10 @@ import java.util.function.Supplier;
  * overlay 가 낀 두 번). 데스크탑에서 셋인 경우는 재지 않았다. 상류 sc_layer.c 는 "2 is the cap" 이라 적지만 이 모니터의
  * 한계가 늘 둘인지, 무엇에 따라 갈리는지는 모른다.
  * <p>
- * 레이어는 Deck 화살표 하나와, 밖에서 받은 그림(게스트 그림 #314)마다 하나. 화면에 올라가는 것은 늘 하나다. 메인 스레드 전용.
+ * 레이어는 Pocketop 화살표 하나와, 밖에서 받은 그림(게스트 그림 #314)마다 하나. 화면에 올라가는 것은 늘 하나다. 메인 스레드 전용.
  */
 final class CursorSprite implements CursorLayer.Sprite {
-    private static final String TAG = "DeckPresentation";
+    private static final String TAG = "PocketopPresentation";
     /** 화면의 버퍼 레이어(z 0)와 그 자식들 위 */
     private static final int ABOVE_SCREEN = 1;
     /**
@@ -63,8 +63,8 @@ final class CursorSprite implements CursorLayer.Sprite {
     private final float pictureScale;
     /** 마우스 지연을 재는 곳 (#233, 재지 않거나 안드로이드 13 미만이면 null) */
     private final Supplier<MouseLagProbe> lagProbe;
-    private final DeckArrow.Brush brush = new DeckArrow.Brush();
-    /** Deck 화살표의 레이어와 그 배율 */
+    private final PocketopArrow.Brush brush = new PocketopArrow.Brush();
+    /** Pocketop 화살표의 레이어와 그 배율 */
     private BufferLayer arrow;
     private float scale;
     /** 그림마다 레이어 하나 (최근 {@link #PICTURES} 개, 오래 안 쓴 것부터 밀린다) */
@@ -95,8 +95,8 @@ final class CursorSprite implements CursorLayer.Sprite {
         // 자리 옮기기(Transaction.setPosition)와 버퍼 올리기(setBuffer)가 공개 API 로 있는 버전에서만 쓴다. 아니면 오버레이가 그린다
         if (!Api.android13()) return false;
         this.scale = scale;
-        int[] box = DeckArrow.box(scale);
-        arrow = BufferLayer.create(parent, "deck-cursor", box[0], box[1], ABOVE_SCREEN, c -> brush.draw(c, box[2], box[3], scale));
+        int[] box = PocketopArrow.box(scale);
+        arrow = BufferLayer.create(parent, "pocketop-cursor", box[0], box[1], ABOVE_SCREEN, c -> brush.draw(c, box[2], box[3], scale));
         if (arrow != null) {
             Log.i(TAG, "커서 레이어 만듦 화살표 " + box[0] + "x" + box[1] + " (배율 " + scale + ")");
             return true;
@@ -118,7 +118,7 @@ final class CursorSprite implements CursorLayer.Sprite {
         Bitmap bm = Bitmap.createBitmap(g.colors(), g.w, g.h, Bitmap.Config.ARGB_8888);
         Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
         Rect src = new Rect(0, 0, g.w, g.h), dst = new Rect(0, 0, box[0], box[1]);
-        BufferLayer l = BufferLayer.create(parent, "deck-cursor", box[0], box[1], ABOVE_SCREEN, c -> c.drawBitmap(bm, src, dst, paint));
+        BufferLayer l = BufferLayer.create(parent, "pocketop-cursor", box[0], box[1], ABOVE_SCREEN, c -> c.drawBitmap(bm, src, dst, paint));
         bm.recycle();
         if (l == null) return null;
         Log.i(TAG, "커서 레이어 만듦 그림 " + g.w + "x" + g.h + " 기준점 " + g.hotX + "," + g.hotY
@@ -139,7 +139,7 @@ final class CursorSprite implements CursorLayer.Sprite {
         Drawn d = picture == null ? null : picture(picture);
         // 그림을 만들지 못했으면 화살표로 (create 가 만들어 둔 것)
         BufferLayer l = d == null ? arrow : d.layer;
-        int[] box = d == null ? DeckArrow.box(scale) : d.box;
+        int[] box = d == null ? PocketopArrow.box(scale) : d.box;
         BufferLayer old = current == l ? null : current;
         current = l;
         // 마우스 지연을 재는 중이면(#233) 옮긴 자리가 모니터에 표시된 시각을 같은 트랜잭션으로 받는다

@@ -22,7 +22,7 @@ public final class TestNotices {
         return new Notices.Gate() {
             @Override public boolean skip() { return skip.on(); }
             @Override public boolean secure() { return true; }
-            @Override public void unlock(DeckRequest r, Runnable ok) { }
+            @Override public void unlock(PocketopRequest r, Runnable ok) { }
         };
     }
 }

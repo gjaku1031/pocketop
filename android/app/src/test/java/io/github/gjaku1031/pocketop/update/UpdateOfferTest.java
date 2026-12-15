@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import android.content.pm.PackageInstaller;
 
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.notice.Outcome;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -28,12 +28,12 @@ class UpdateOfferTest {
 
     private static final class FakePort implements UpdateOffer.Port {
         boolean open;
-        final List<DeckRequest> asked = new ArrayList<>();
+        final List<PocketopRequest> asked = new ArrayList<>();
         final List<String> failed = new ArrayList<>();
         Consumer<Outcome> answer;
 
         @Override public boolean monitorOpen() { return open; }
-        @Override public void ask(DeckRequest r, Consumer<Outcome> a) { asked.add(r); answer = a; }
+        @Override public void ask(PocketopRequest r, Consumer<Outcome> a) { asked.add(r); answer = a; }
         @Override public void withdraw(String key) { answer = null; }
         @Override public void failed(String text) { failed.add(text); }
     }
@@ -185,7 +185,7 @@ class UpdateOfferTest {
     }
 
     private static String listed(String tag, int code) {
-        return "{\"tag_name\":\"" + tag + "\",\"prerelease\":" + tag.startsWith("build-") + ",\"body\":\"versionCode: " + code + "\",\"assets\":[{\"name\":\"deck-" + code
+        return "{\"tag_name\":\"" + tag + "\",\"prerelease\":" + tag.startsWith("build-") + ",\"body\":\"versionCode: " + code + "\",\"assets\":[{\"name\":\"pocketop-" + code
                 + ".apk\",\"size\":1,\"url\":\"https://api.github.com/repos/someone/pocketop/releases/assets/" + code + "\"}]}";
     }
 

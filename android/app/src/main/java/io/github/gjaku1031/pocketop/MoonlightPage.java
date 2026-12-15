@@ -29,7 +29,7 @@ import io.github.gjaku1031.pocketop.moonlight.StreamInput;
 import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.text.Texts;
-import io.github.gjaku1031.pocketop.ui.DeckColors;
+import io.github.gjaku1031.pocketop.ui.PocketopColors;
 import io.github.gjaku1031.pocketop.ui.Fonts;
 import io.github.gjaku1031.pocketop.ui.Theme;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
@@ -39,7 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 폰 덱의 문라이트 페이지 (#229, ADR-0016 "문라이트 페이지는 폰 덱"): 페어링한 PC 고르기 · 붙기 · 끊기, 페어링 중이면 PC 에 넣을 PIN 을 크게,
+ * 폰 화면의 문라이트 페이지 (#229, ADR-0016 "문라이트 페이지는 폰 화면"): 페어링한 PC 고르기 · 붙기 · 끊기, 페어링 중이면 PC 에 넣을 PIN 을 크게,
  * 그 아래 PC 추가와 고른 PC 의 관리·화질 (#31). 페어링한 PC 가 없으면 PC 에 Apollo 를 까는 것부터의 안내 ({@link #guide}). 관리와 화질은 MCP 와 같은 명령을 부르고 ({@link Commander}, ADR-0035) 무엇을 보이는지는
  * {@link StreamMenu} 가 정한다. 페어링은 누가 시작했든 ({@link MoonlightStream#pair}) 이 페이지에 PIN 이 뜬다 ({@link MoonlightStream#pairingPin}).
  * 연결 순서는 그대로 {@link MoonlightStream} 이 정한다.
@@ -67,7 +67,7 @@ final class MoonlightPage {
     /** 상태 띠의 단추. 보일 것은 {@link #actions} 가 정한다 */
     enum Action { SHOW_ON_MONITOR, CONNECT, DISCONNECT }
 
-    private final DeckActivity act;
+    private final PocketopActivity act;
     private final Session session;
     final ScrollView view;
     private final LinearLayout list;
@@ -81,7 +81,7 @@ final class MoonlightPage {
 
     private final Commander commander;
 
-    MoonlightPage(DeckActivity act, Session session, Commander commander) {
+    MoonlightPage(PocketopActivity act, Session session, Commander commander) {
         this.act = act;
         this.session = session;
         this.commander = commander;
@@ -97,7 +97,7 @@ final class MoonlightPage {
 
     void shown() { rebuild(); }
 
-    /** 스트림 상태나 잡기가 바뀜 (폰 덱이 다시 그릴 때 부른다). 바뀐 것이 있을 때만 다시 그린다 */
+    /** 스트림 상태나 잡기가 바뀜 (폰 화면이 다시 그릴 때 부른다). 바뀐 것이 있을 때만 다시 그린다 */
     void refresh() { if (!key().equals(shown)) rebuild(); }
 
     private String key() {
@@ -161,7 +161,7 @@ final class MoonlightPage {
         c.setPadding(dp(18), dp(14), dp(18), dp(16));
         c.setBackground(round(TileGrid.TILE, 0));
         TextView title = para(number + ". " + step.title(), T_BODY, TileGrid.TEXT);
-        Fonts.deck(title, true);
+        Fonts.pocketop(title, true);
         c.addView(title);
         c.addView(para(step.text(), T_SMALL, TileGrid.NOTE), wide(dp(6)));
         if (step.url() != null) c.addView(para(step.url(), T_SMALL, TileGrid.ON), wide(dp(8)));
@@ -234,7 +234,7 @@ final class MoonlightPage {
     }
 
     // ================= 상태 띠 =================
-    /** 지금 상태 한 줄 (크게) + 글 + 단추. 단추는 공식 앱에 없는 Deck 의 동작이라 늘 보이는 자리에 둔다 */
+    /** 지금 상태 한 줄 (크게) + 글 + 단추. 단추는 공식 앱에 없는 Pocketop 의 동작이라 늘 보이는 자리에 둔다 */
     private View statusBand(MoonlightStream s, StreamPc sel) {
         LinearLayout band = new LinearLayout(act);
         band.setOrientation(LinearLayout.VERTICAL);
@@ -260,8 +260,8 @@ final class MoonlightPage {
             }
         }
         // 잡기가 꺼지면 되돌릴 길이 단축키뿐이라 이 페이지에도 둔다 (#391)
-        row.addView(toggle(PhoneDeckTiles.I_MOUSE, Texts.get(R.string.deck_mouse), act.capture.mouse(), () -> act.capture.toggleMouse(InputCapture.Cause.TILE)));
-        row.addView(toggle(PhoneDeckTiles.I_KEYBOARD, Texts.get(R.string.deck_keyboard), act.capture.keyboard(), () -> act.capture.toggleKeyboard(InputCapture.Cause.TILE)));
+        row.addView(toggle(PhoneScreenTiles.I_MOUSE, Texts.get(R.string.pocketop_mouse), act.capture.mouse(), () -> act.capture.toggleMouse(InputCapture.Cause.TILE)));
+        row.addView(toggle(PhoneScreenTiles.I_KEYBOARD, Texts.get(R.string.pocketop_keyboard), act.capture.keyboard(), () -> act.capture.toggleKeyboard(InputCapture.Cause.TILE)));
         band.addView(row, wide(dp(12)));
         return band;
     }
@@ -350,7 +350,7 @@ final class MoonlightPage {
             b.setGravity(Gravity.CENTER);
             GradientDrawable dot = new GradientDrawable();
             dot.setShape(GradientDrawable.OVAL);
-            dot.setColor(DeckColors.ink(TileGrid.ON));
+            dot.setColor(PocketopColors.ink(TileGrid.ON));
             b.setBackground(dot);
             art.addView(b, new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.BOTTOM | Gravity.END));
         }
@@ -391,9 +391,9 @@ final class MoonlightPage {
      * 바탕은 카드보다 한 단 밝은 색 (처음 색은 SURFACE0: 그 위 글의 대비가 4.5:1 을 넉넉히 넘는다. SURFACE1 은 4.3 남짓)
      */
     private TextView button(String label, Style style, Runnable r) {
-        int fg = style == Style.PRIMARY ? DeckColors.ink(TileGrid.ON) : TileGrid.TEXT;
+        int fg = style == Style.PRIMARY ? PocketopColors.ink(TileGrid.ON) : TileGrid.TEXT;
         TextView b = para(label, T_BODY, fg);   // 글자를 크게 쓰는 폰에서 줄보다 넓으면 자르지 않고 두 줄로
-        Fonts.deck(b, true);
+        Fonts.pocketop(b, true);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(dp(52));
         b.setPadding(dp(20), 0, dp(20), 0);
@@ -409,7 +409,7 @@ final class MoonlightPage {
         SpannableString s = new SpannableString(icon + "  " + name);
         s.setSpan(new IconSpan(act.iconTypeface(), on ? TileGrid.ON : TileGrid.NOTE), 0, icon.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         b.setText(s);
-        b.setContentDescription(name + ", " + PhoneDeckTiles.captured(on));
+        b.setContentDescription(name + ", " + PhoneScreenTiles.captured(on));
         b.setBackground(ripple(round(TileGrid.BUTTON, on ? TileGrid.ON : 0)));
         return b;
     }
@@ -449,13 +449,13 @@ final class MoonlightPage {
     }
 
     private TextView text(String s, float v, int color, boolean bold) {
-        TextView t = PhoneDeck.label(act, s, v, color, bold);
+        TextView t = PhoneScreen.label(act, s, v, color, bold);
         size(t, v);
         return t;
     }
 
     private TextView para(String s, float v, int color) {
-        TextView t = PhoneDeck.label(act, s, v, color, false);   // 여러 줄 글
+        TextView t = PhoneScreen.label(act, s, v, color, false);   // 여러 줄 글
         t.setSingleLine(false);
         t.setEllipsize(null);
         size(t, v);
@@ -487,7 +487,7 @@ final class MoonlightPage {
         return m;
     }
 
-    /** 창을 띄우고 아래 단추 글씨를 키운다. 닫히면 폰 화면이 다시 마우스·키보드를 잡는다 ({@link DeckActivity#recapture}) */
+    /** 창을 띄우고 아래 단추 글씨를 키운다. 닫히면 폰 화면이 다시 마우스·키보드를 잡는다 ({@link PocketopActivity#recapture}) */
     private AlertDialog show(AlertDialog.Builder b) {
         AlertDialog d = b.setOnDismissListener(x -> act.recapture()).create();
         d.show();
@@ -571,7 +571,7 @@ final class MoonlightPage {
     }
 
     /** 카드의 글과 같은 쪽의 색: 밝은 카드에서는 어두워진다 */
-    private static ColorStateList press() { return ColorStateList.valueOf(DeckColors.ink(TileGrid.TILE) & 0xFFFFFF | 60 << 24); }
+    private static ColorStateList press() { return ColorStateList.valueOf(PocketopColors.ink(TileGrid.TILE) & 0xFFFFFF | 60 << 24); }
 
     /** 누르는 동안 밝아지는 물결 (타일의 눌림처럼 손끝에 답한다). content 가 불투명한 바탕일 때 */
     private static Drawable ripple(Drawable content) { return new RippleDrawable(press(), content, null); }

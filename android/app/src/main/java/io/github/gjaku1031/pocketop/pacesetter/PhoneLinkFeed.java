@@ -8,7 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.File;
@@ -34,7 +34,7 @@ public final class PhoneLinkFeed {
     final AdbPorts ports;
     final PhoneLink link;
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "deck-adb-link");
+        Thread t = new Thread(r, "pocketop-adb-link");
         t.setDaemon(true);
         return t;
     });
@@ -69,5 +69,5 @@ public final class PhoneLinkFeed {
     /** 우분투를 갈아 끼운다 (아무 스레드): 서버도 우분투의 프로그램이라, 쥐고 있으면 다 끝나기를 기다리는 쪽({@code GuestStop})이 헛되이 기다린다 */
     public void ubuntuOff() { link.drop(); }
 
-    private void look() { link.keep(monitor != null && monitor.connected() && DeckSettings.wirelessUse(app)); }
+    private void look() { link.keep(monitor != null && monitor.connected() && PocketopSettings.wirelessUse(app)); }
 }

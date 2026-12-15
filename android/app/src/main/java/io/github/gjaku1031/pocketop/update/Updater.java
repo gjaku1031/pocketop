@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.update;
 import android.content.Context;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -12,8 +12,8 @@ import java.util.function.Consumer;
 
 /**
  * 자체 업데이트 (#6): 고른 채널({@link Channel}, #28)의 최신 GitHub Release 확인 → APK 받기 → PackageInstaller 로 설치.
- * Deck 이 켜질 때(DeckService 시작)와 그 뒤 한 시간마다 확인하고, 새 버전은 {@link UpdateOffer} 가 Deck 알림으로 묻는다.
- * 설치가 끝나면 이 프로세스는 내려가고, 새 버전의 DeckService 는 AutoStartReceiver 가 띄운다 (#28).
+ * Pocketop 이 켜질 때(PocketopService 시작)와 그 뒤 한 시간마다 확인하고, 새 버전은 {@link UpdateOffer} 가 Pocketop 알림으로 묻는다.
+ * 설치가 끝나면 이 프로세스는 내려가고, 새 버전의 PocketopService 는 AutoStartReceiver 가 띄운다 (#28).
  *
  * 여기엔 진행 규칙만 둔다 (busy 잠금, 같은 버전 한 번만 알리기, 설치 시간 초과, 지난 세션 결과 무시 …).
  * 바깥 일은 seam 셋 뒤에: 릴리스 읽기 {@link ReleaseSource}, APK 설치 {@link ApkInstaller}, 실행 {@link Runner} (#79).
@@ -21,7 +21,7 @@ import java.util.function.Consumer;
  * Context 는 이 필드에 두지 않는다 (static 싱글턴이라 누수 경고): 필요한 곳에서 받는다. 결과 PendingIntent 용 application context 만 SystemInstaller 가 든다.
  */
 public final class Updater {
-    static final String TAG = "DeckUpdate";
+    static final String TAG = "PocketopUpdate";
     /** 주기 확인 간격 */
     static final long PERIOD_MS = 60 * 60 * 1000L;
     /**
@@ -37,8 +37,8 @@ public final class Updater {
             Context app = c.getApplicationContext();
             ApkCache apks = new ApkCache(new java.io.File(app.getCacheDir(), "update"));
             instance = new Updater(
-                    new GitHubSource(app.getSharedPreferences("deck-update", Context.MODE_PRIVATE),
-                            () -> Channel.of(DeckSettings.updateChannel(app)), app.getPackageManager(), app.getPackageName(), apks),
+                    new GitHubSource(app.getSharedPreferences("pocketop-update", Context.MODE_PRIVATE),
+                            () -> Channel.of(PocketopSettings.updateChannel(app)), app.getPackageManager(), app.getPackageName(), apks),
                     new SystemInstaller(app, apks),
                     new MainRunner());
         }
@@ -99,7 +99,7 @@ public final class Updater {
     public int installedCode() { return installed().versionCode; }
 
     /**
-     * 깔린 Deck (번호, 개발 빌드인지). 처음 한 번만 읽어 둔다: 설치되면 이 프로세스가 내려가므로
+     * 깔린 Pocketop (번호, 개발 빌드인지). 처음 한 번만 읽어 둔다: 설치되면 이 프로세스가 내려가므로
      * 프로세스 수명 동안 바뀌지 않고, 타일을 그릴 때마다 메인 스레드에서 PackageManager 를 부르지 않게.
      */
     Installed installed() {
@@ -110,7 +110,7 @@ public final class Updater {
     /** 업데이트 타일 글자: 지금 상태 + 토큰 만료 + 개발 빌드면 배지 없음 (#109) */
     public UpdateState.Tile tile() { return state.tile(tokenDaysLeft(), installed().devBuild); }
 
-    /** 상태 한 줄 (설정 화면, deck_status). 아무 스레드에서나 불러도 된다: 바꾸지 않는 값만 읽는다 */
+    /** 상태 한 줄 (설정 화면, pocketop_status). 아무 스레드에서나 불러도 된다: 바꾸지 않는 값만 읽는다 */
     public String line() {
         UpdateState.Tile t = tile();
         return t.label + (t.sub == null || t.sub.isEmpty() ? "" : " · " + t.sub);
@@ -127,7 +127,7 @@ public final class Updater {
     /** 붙여 넣은 토큰을 뒷 스레드에서 암호화해 저장하고(Keystore), 끝나면 메인에서 onSaved 또는 onError 를 부른 뒤 확인한다 */
     public void setToken(String t, Runnable onSaved, Runnable onError) {
         String trimmed = t.trim();
-        runner.background("deck-update-token", () -> {
+        runner.background("pocketop-update-token", () -> {
             try {
                 source.saveToken(trimmed);
                 runner.post(() -> { onSaved.run(); check(); });
@@ -152,7 +152,7 @@ public final class Updater {
         }
     };
 
-    /** DeckService 가 살아 있는 동안 지금 한 번, 그 뒤 한 시간마다 */
+    /** PocketopService 가 살아 있는 동안 지금 한 번, 그 뒤 한 시간마다 */
     public void startPeriodic() {
         runner.cancel(tick);
         runner.post(tick);
@@ -187,7 +187,7 @@ public final class Updater {
         busy = true;
         set(state.checking());
         Installed installed = installed();
-        runner.background("deck-update-check", () -> {
+        runner.background("pocketop-update-check", () -> {
             try {
                 Release r = source.latest();
                 runner.post(() -> {
@@ -217,7 +217,7 @@ public final class Updater {
         if (busy || r == null) return;
         busy = true;
         set(UpdateState.downloading(r, 0));
-        runner.background("deck-update-download", () -> {
+        runner.background("pocketop-update-download", () -> {
             try {
                 source.fetchApk(r, p -> runner.post(() -> { if (state.phase == UpdateState.Phase.DOWNLOADING) set(UpdateState.downloading(r, p)); }));
                 runner.post(() -> { busy = false; if (dropStale()) return; set(UpdateState.ready(r)); onReady.run(); });
@@ -253,7 +253,7 @@ public final class Updater {
         busy = true;
         set(UpdateState.installing(r));
         runner.postDelayed(installTimeout, INSTALL_TIMEOUT_MS);
-        runner.background("deck-update-install", () -> {
+        runner.background("pocketop-update-install", () -> {
             try {
                 // 결과가 commit 직후에 올 수 있으니 세션 번호를 먼저 적는다
                 installer.install(r, id -> {
@@ -285,7 +285,7 @@ public final class Updater {
         Log.i(TAG, "설치 결과 세션 " + result.session + " 상태 " + result.status + " " + result.message);
         if (result.session != installSession) { Log.i(TAG, "지난 세션 결과라 무시 (지금 " + installSession + ")"); return; }
         if (result.status == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION && result.confirm != null) {
-            // 시스템 설치 확인 창. 사용자가 방금 타일·확인창을 눌러 Deck 이 앞에 있으므로 띄울 수 있다
+            // 시스템 설치 확인 창. 사용자가 방금 타일·확인창을 눌러 Pocketop 이 앞에 있으므로 띄울 수 있다
             installConfirm = result.confirm;
             result.confirm.accept(c);
             return;

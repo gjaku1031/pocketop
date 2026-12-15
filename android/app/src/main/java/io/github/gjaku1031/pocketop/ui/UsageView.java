@@ -14,7 +14,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 폰 덱 위젯의 막대와 줄 (#283, #42): 맨 위 한 줄에 막대들, 그 아래 {@link Line} 줄들 (#464). 위젯 하나는 둘 가운데 하나만 쓴다.
+ * 폰 화면 위젯의 막대와 줄 (#283, #42): 맨 위 한 줄에 막대들, 그 아래 {@link Line} 줄들 (#464). 위젯 하나는 둘 가운데 하나만 쓴다.
  * 막대 안에 색과 숫자를 넣는다 (사용자 12-08): 바탕 홈 위에 전체(파랑), 그 위 왼쪽부터 그 안의 몫(연보라)을 겹치고,
  * 왼쪽에 이름, 오른쪽에 숫자. 색은 반쯤 비쳐 그 위 글이 읽히게.
  * 뷰 하나가 Canvas 로 다 그린다: 2초마다 글이 바뀌어도 레이아웃을 다시 하지 않고 이 뷰만 다시 그린다
@@ -22,7 +22,7 @@ import java.util.List;
  */
 public final class UsageView extends View {
     /** 막대 채움: 글이 읽히게 반쯤 비친다 */
-    private final int phone = (TileGrid.ACCENT & 0x00FFFFFF) | 0x73000000, deck = (TileGrid.SPECIAL & 0x00FFFFFF) | 0xB3000000;
+    private final int phone = (TileGrid.ACCENT & 0x00FFFFFF) | 0x73000000, pocketop = (TileGrid.SPECIAL & 0x00FFFFFF) | 0xB3000000;
 
     private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG), value = new Paint(Paint.ANTI_ALIAS_FLAG),
             note = new Paint(Paint.ANTI_ALIAS_FLAG), bar = new Paint(Paint.ANTI_ALIAS_FLAG),
@@ -36,16 +36,16 @@ public final class UsageView extends View {
         float sp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1, getResources().getDisplayMetrics());
         label.setTextSize(13 * sp);
         label.setColor(TileGrid.SUB);
-        label.setTypeface(Fonts.deck(true));
+        label.setTypeface(Fonts.pocketop(true));
         value.setTextSize(14 * sp);
-        value.setTypeface(Fonts.deck(true));
+        value.setTypeface(Fonts.pocketop(true));
         note.setTextSize(13 * sp);
-        note.setTypeface(Fonts.deck(false));
+        note.setTypeface(Fonts.pocketop(false));
         meterLabel.setTextSize(12 * sp);
-        meterLabel.setTypeface(Fonts.deck(true));
+        meterLabel.setTypeface(Fonts.pocketop(true));
         meterLabel.setColor(TileGrid.TEXT);
         meterText.setTextSize(14 * sp);
-        meterText.setTypeface(Fonts.deck(true));
+        meterText.setTypeface(Fonts.pocketop(true));
         meterText.setTextAlign(Paint.Align.RIGHT);
         // 숫자 폭을 고르게: 2초마다 바뀌어도 글이 옆으로 흔들리지 않게
         for (Paint p : new Paint[]{value, note, meterText}) p.setFontFeatureSettings("tnum");
@@ -115,9 +115,9 @@ public final class UsageView extends View {
             c.drawRoundRect(l, top, l + Math.max(rad * 2, w * m.total()), bottom, rad, rad, bar);
         }
         if (!Float.isNaN(m.part()) && m.part() > 0) {
-            // 둘 다 알면 Deck 몫이 폰 전체를 넘지 않게 그린다: GPU 는 두 값의 창이 달라(KGSL 1초, gpuwork 2초) 잠깐 넘을 수 있다 (글은 그대로)
+            // 둘 다 알면 Pocketop 몫이 폰 전체를 넘지 않게 그린다: GPU 는 두 값의 창이 달라(KGSL 1초, gpuwork 2초) 잠깐 넘을 수 있다 (글은 그대로)
             float p = Float.isNaN(m.total()) ? m.part() : Math.min(m.part(), m.total());
-            bar.setColor(deck);
+            bar.setColor(pocketop);
             c.drawRoundRect(l, top, l + Math.max(rad * 2, w * p), bottom, rad, rad, bar);
         }
         float cy = top + meterH / 2;

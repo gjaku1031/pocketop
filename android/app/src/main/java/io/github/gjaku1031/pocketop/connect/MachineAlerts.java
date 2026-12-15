@@ -4,11 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 머신 하나의 패인과 폰 알림 끄기 목록 ({@link AlertMute}): probe 함수 {@code deck_agents}·{@code deck_mute}
- * (guest/assets/linux/deck-machine-probe)의 출력을 값으로. 안드로이드 API 를 쓰지 않는다 (AlertMuteTest).
+ * 머신 하나의 패인과 폰 알림 끄기 목록 ({@link AlertMute}): probe 함수 {@code pocketop_agents}·{@code pocketop_mute}
+ * (guest/assets/linux/pocketop-machine-probe)의 출력을 값으로. 안드로이드 API 를 쓰지 않는다 (AlertMuteTest).
  */
 public final class MachineAlerts {
-    /** {@code deck_mute} 의 결과 */
+    /** {@code pocketop_mute} 의 결과 */
     public enum Result { ADDED, SAME, FULL, REMOVED, NONE, FAIL }
 
     /** 고친 결과 (목록만 읽었으면 null) */

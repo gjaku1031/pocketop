@@ -18,11 +18,11 @@ android/app/src/main/java/io/github/gjaku1031/pocketop/moonlight/AndroidStreamEn
 # 문라이트 로그 도우미 warn·error 의 몸 (#340): 문라이트 기록 파일에만 쓴다. 호출하는 줄은 검사기가 로그 도우미로 알아본다
 android/app/src/main/java/io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java: private void warn(String line, Throwable e) { Log.w(TAG, names.clean(line + "\n" + Log.getStackTraceString(e))); file.add('W', names.clean(line + " — " + e)); }
 android/app/src/main/java/io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java: private void error(String line, Throwable e) { Log.e(TAG, names.clean(line + "\n" + Log.getStackTraceString(e))); file.add('E', names.clean(line + " — " + e)); }
-# #407: 셸 길로 폰 클립보드에 넣지 못한 까닭. 로그(DeckClip·DeckConnectRace) 한 줄로만 가고 화면에 보이지 않는다
+# #407: 셸 길로 폰 클립보드에 넣지 못한 까닭. 로그(PocketopClip·PocketopConnectRace) 한 줄로만 가고 화면에 보이지 않는다
 android/app/src/main/java/io/github/gjaku1031/pocketop/clip/ShellClip.java: return "상주의 클립보드 문을 모름 (" + e.getClass().getSimpleName() + ")";
 # #407: 위와 같다 (로그 한 줄)
 android/app/src/main/java/io/github/gjaku1031/pocketop/clip/ShellClip.java: return "상주에 닿지 못함 (" + e.getClass().getSimpleName() + ")";
-# #407: 셸 uid 상주의 로그와 Deck 로그로만 간다
+# #407: 셸 uid 상주의 로그와 Pocketop 로그로만 간다
 android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java: return "setPrimaryClip 이 " + c.getClass().getSimpleName() + " 를 던짐";
 # #407: 위와 같다 (로그 한 줄)
 android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java: return "IClipboard 를 찾지 못함 (" + e.getClass().getSimpleName() + ")";

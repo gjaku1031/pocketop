@@ -8,7 +8,7 @@
 - 앱의 설정을 쓰는 길은 폰 화면만이 아니다: MCP 의 `settings_set`·`settings_import`, 디버그 인텐트, 백업.
 
 ## 결정
-1. **목록은 앱 설정의 값 하나다** (`DeckSettings.FAVOURITES`, `favourite.Favourites` 의 JSON). 쓰는 자리는 `FavouriteDesk` 하나다. 확장의 manifest, MCP 명령, 디버그 인텐트에는 만들거나 고치는 길을 두지 않는다.
+1. **목록은 앱 설정의 값 하나다** (`PocketopSettings.FAVOURITES`, `favourite.Favourites` 의 JSON). 쓰는 자리는 `FavouriteDesk` 하나다. 확장의 manifest, MCP 명령, 디버그 인텐트에는 만들거나 고치는 길을 두지 않는다.
 2. **설정 파일로 오가지 않는다** (`SettingsFile.DEVICE_ONLY`). `settings_import` 는 게스트의 프로그램도 부를 수 있다. 전체 백업에는 든다: 가져오는 것은 사람이 폰에서 허용하고, 다른 앱의 백업에서 온 것은 꼴을 검사한다 (`Favourites.valid`, 하나라도 틀리면 통째로 두고 온다).
 3. **타일은 할 일을 적은 그대로 보여 줄 수 있다.** 꾹 눌러 제자리에 놓으면 뜨는 고치기 창에 명령의 글이 있다. 할 일을 바꾸면 저절로 붙었던 이름은 새것을 따라가고 사람이 적은 이름은 그대로다. 저절로 붙은 것인지는 따로 적어 두지 않고, 이름이 앞의 할 일에서 지은 것과 같은지로 안다 (`Favourite.valued`). 명령의 글은 로그와 문제 보고에 남기지 않는다.
 4. **자리는 다른 타일과 같은 규칙이다** (`HomeSlots`). id 는 `fav:<번호>` 다. 지우면 칸이 빈다. 확장과 달리 돌아올 일이 없어서 자리를 쥐고 있지 않는다.

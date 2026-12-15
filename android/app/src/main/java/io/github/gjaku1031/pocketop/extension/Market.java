@@ -7,7 +7,7 @@ import io.github.gjaku1031.pocketop.catalog.Catalog;
 import io.github.gjaku1031.pocketop.catalog.ExtVersion;
 import io.github.gjaku1031.pocketop.catalog.ExtensionEntry;
 import io.github.gjaku1031.pocketop.catalog.Repository;
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.text.ShownText;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -195,7 +195,7 @@ public final class Market {
      * @param components 이것이 쓰는 부품의 상세 (#189). 제 줄이 없어 판과 설명과 권한을 여기에 보인다
      * @param choices 깔 때 고른 채로 보일, 권하는 의존. 이미 깔린 것, 목록에 없는 것, 이 폰에 안 맞거나 깔린 것과 충돌하는 것은 빠진다: 고른 채로 두면 그것 때문에 이 확장까지 거절된다
      */
-    public record Detail(Item item, String warning, List<String> facts, String description, List<DeckRequest.Group> groups, List<Choice> choices, Item whole, List<Item> parts, List<Detail> components) { }
+    public record Detail(Item item, String warning, List<String> facts, String description, List<PocketopRequest.Group> groups, List<Choice> choices, Item whole, List<Item> parts, List<Detail> components) { }
 
     /** manifest 하나를 읽은 것. why 는 이 폰에 안 맞는 까닭이고 맞으면 null */
     private record Read(Manifest manifest, String name, String why) { }

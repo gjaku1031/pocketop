@@ -7,7 +7,7 @@ AndroidManifest 에서 android:process 가 붙은 구성 요소(지금은 :wayla
 (12-05 #342: GuiService 의 MonitorPacesetter 는 start() 되지 않아 늘 APPLIED 가 아니었다).
 메인의 상태가 필요하면 메인이 바인더(GuiClient → GuiLink → GuiService.T_*)로 넘긴다.
 
-'프로세스마다 하나' 접근자: 앱 코드에서 'static … get(Context' 또는 'static … of(Context' 로 선언된 메서드, 그리고 DeckApp.
+'프로세스마다 하나' 접근자: 앱 코드에서 'static … get(Context' 또는 'static … of(Context' 로 선언된 메서드, 그리고 PocketopApp.
 보는 파일: 매니페스트에서 android:process 가 붙은 구성 요소의 .java 하나씩 (그 파일이 부르는 다른 클래스까지 따라가지는 않는다).
 주석·문자열 안은 보지 않는다. 못 보는 꼴: 정적 import 뒤 짧은 이름(get(this)), 메서드 참조(Session::get), 중첩 클래스의 접근자.
 
@@ -58,7 +58,7 @@ def java_files(root):
 
 
 def accessors(root):
-    """'프로세스마다 하나' 접근자의 호출 꼴: {'Session.get', 'MonitorPacesetter.of', …} 와 DeckApp"""
+    """'프로세스마다 하나' 접근자의 호출 꼴: {'Session.get', 'MonitorPacesetter.of', …} 와 PocketopApp"""
     found = set()
     for p in java_files(root):
         text = strip(open(p, encoding="utf-8").read())
@@ -87,7 +87,7 @@ def other_process_files(root):
 
 def check(root):
     names = accessors(root)
-    call = re.compile(r"(?<![\w$])(?:[\w.]*\.)?(" + "|".join(re.escape(n) for n in sorted(names)) + r")\s*\(|\bDeckApp\b")
+    call = re.compile(r"(?<![\w$])(?:[\w.]*\.)?(" + "|".join(re.escape(n) for n in sorted(names)) + r")\s*\(|\bPocketopApp\b")
     bad = []
     files = other_process_files(root)
     for proc, f in files:
@@ -132,9 +132,9 @@ def selftest():
         open(far, "w").write(ok)
         if quiet(check, t) != 0:
             sys.exit("selftest: 위반 없는 Far.java 가 실패함")
-        open(far, "w").write(ok.replace("void a() {", "void a() { io.github.gjaku1031.pocketop.Pace.of(this);\n        DeckApp app = null;"))
+        open(far, "w").write(ok.replace("void a() {", "void a() { io.github.gjaku1031.pocketop.Pace.of(this);\n        PocketopApp app = null;"))
         if quiet(check, t) != 1:
-            sys.exit("selftest: 다른 프로세스의 Pace.of·DeckApp 가 통과함")
+            sys.exit("selftest: 다른 프로세스의 Pace.of·PocketopApp 가 통과함")
     print("process-check.py selftest 통과")
 
 

@@ -133,7 +133,7 @@ class DeclaredTest {
         assertEquals(List.of("uptime", "disk", "load", "net", "power", "phone", "hosts", "desk-hosts"), all.stream().map(w -> w.id().substring(ID.length() + 1)).toList());
         assertEquals("\u2068켜진 시간\u2069", all.get(0).label(), "글의 방향을 뒤집는 글자는 빠진다");
         assertEquals(null, all.get(3).label());
-        assertEquals(Widget.Slot.DECK_TOP, all.get(3).slot());
+        assertEquals(Widget.Slot.PHONE_TOP, all.get(3).slot());
         assertEquals(Widget.Slot.DESKTOP, all.get(7).slot());
         assertEquals(Widget.Shape.BARS, all.get(5).shape());
         assertEquals(new Widget.Builtin("phone-usage"), all.get(5).source());
@@ -163,7 +163,7 @@ class DeclaredTest {
         install();
         declared.refresh();
         Map<String, String> env = ((Widget.Command) DeclaredWidgets.of(declared).get(0).source()).env();
-        String source = Files.readString(Path.of("../../guest/rootfs/usr/local/lib/deck/ext_engine.py"));
+        String source = Files.readString(Path.of("../../guest/rootfs/usr/local/lib/pocketop/ext_engine.py"));
         String made = source.substring(source.indexOf("env.update(POCKETOP_EXT_ID"));
         made = made.substring(0, made.indexOf("% (rec[\"dir\"], BIN)"));
         Matcher name = Pattern.compile("(POCKETOP_(?:EXT_[A-Z]+|API)|PATH)=").matcher(made);

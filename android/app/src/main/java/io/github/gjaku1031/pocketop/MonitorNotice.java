@@ -8,7 +8,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
  * 무엇을 보일지 한 곳에서 정한다. 순수 판정이다 (단위 테스트). 상태를 모으는 곳은 {@code MonitorPresentation.applyIdle}, 그리는 것은 {@code IdleView}.
  * <p>
  * 차례가 규칙이다: 우분투가 없으면 데스크탑을 물을 것도 없고, 데스크탑이 깔리지 않았으면 띄우는 중일 수 없다.
- * 백업·다시 설치처럼 Deck 이 일부러 내린 동안(hold)은 그 까닭이 먼저다.
+ * 백업·다시 설치처럼 Pocketop 이 일부러 내린 동안(hold)은 그 까닭이 먼저다.
  */
 final class MonitorNotice {
     /** '띄우는 중'이 이보다 길면 깨짐 (c) 으로 본다 (ms, #412 기술 결정 3c) */
@@ -19,7 +19,7 @@ final class MonitorNotice {
         NONE,
         /** 데스크탑 띄우는 중 (검은 바탕, 가운데 작은 글과 진행 표시) */
         STARTING,
-        /** Deck 이 일부러 내린 동안: 백업·다시 설치, 데스크탑 끄기 */
+        /** Pocketop 이 일부러 내린 동안: 백업·다시 설치, 데스크탑 끄기 */
         HELD,
         /** (a) 우분투가 없거나 1단계가 끊김: 설정 › 우분투로 */
         NO_UBUNTU,
@@ -39,7 +39,7 @@ final class MonitorNotice {
         boolean noUbuntu, ubuntuInterrupted, installing;
         /** 데스크탑을 띄울 수 있게 깔렸다 ({@code GuestState.desktopUsable}) */
         boolean desktopInstalled;
-        /** Deck 이 일부러 데스크탑을 내린 까닭 (없으면 null)과 그 아래 글 (null 이면 {@link #HELD_HINT}) */
+        /** Pocketop 이 일부러 데스크탑을 내린 까닭 (없으면 null)과 그 아래 글 (null 이면 {@link #HELD_HINT}) */
         Integer held, heldHint;
         /** 게스트 데스크탑이 떴다 (중첩 KWin 이 받는다) */
         boolean desktopUp;
@@ -56,7 +56,7 @@ final class MonitorNotice {
     final Kind kind;
     /** 가운데 제목 한 줄과 그 아래 글 (줄바꿈으로 여러 줄) */
     final String title, message;
-    /** 이 안내가 뜰 때 폰 덱에도 잠깐 알릴 한 줄 (#114). 없으면 null */
+    /** 이 안내가 뜰 때 폰 화면에도 잠깐 알릴 한 줄 (#114). 없으면 null */
     final String phone;
 
     private MonitorNotice(Kind kind, String title, String message) { this(kind, title, message, null); }

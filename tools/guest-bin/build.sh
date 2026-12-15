@@ -2,7 +2,7 @@
 # 게스트(glibc aarch64)용 바이너리를 빌드해 guest/build/rootfs/ 아래에 rootfs 경로 그대로 놓는다 (#230, ADR-0024).
 # Gradle 의 guestAssets 가 guest/rootfs/** 와 함께 APK assets 로 묶고, 앱이 게스트에 넣는다 (guest/GuestFiles.java).
 #   usr/lib/libddnatv-hook.so     게스트 훅: DroidDeck tools/nativeguest (Apache-2.0), 같은 폴더의 droiddeck-commit + tools/hook-build/patches
-#   usr/local/lib/libdeckgpu.so   KGSL 가짜 렌더 노드 보조: guest/libdeckgpu (drm.c 는 DroidDeck, GPL-3.0)
+#   usr/local/lib/libpocketopgpu.so   KGSL 가짜 렌더 노드 보조: guest/libpocketopgpu (drm.c 는 DroidDeck, GPL-3.0)
 # 우분투 26.04 의 gcc 로 만든다: aarch64 리눅스면 그 기계의 gcc, x86_64(CI 의 guest-bin job)면 cross-setup.sh 의 교차 gcc.
 # 둘의 결과는 바이트까지 같다 (12-12 확인). 시험은 test.sh.
 # usage: tools/guest-bin/build.sh [DroidDeck 저장소 폴더]   — 폴더를 안 주면 고정 commit 만 받아 온다 (git fetch --depth 1)
@@ -34,7 +34,7 @@ got=$(git -C "$dd" rev-parse HEAD)
 rm -rf "$out"; mkdir -p "$out/usr/lib" "$out/usr/local/lib"
 bash "$here/../hook-build/build-hook.sh" "$dd" "$out/usr/lib/libddnatv-hook.so"
 # 16 KB 쪽: 폰 커널이 16 KB 쪽이어도 올라가게 (훅의 빌드와 같은 값)
-"$cc" -shared -fPIC -O2 -Wl,-z,max-page-size=16384 -o "$out/usr/local/lib/libdeckgpu.so" "$repo/guest/libdeckgpu/deckgpu.c" -ldl -lpthread
-chmod 755 "$out/usr/lib/libddnatv-hook.so" "$out/usr/local/lib/libdeckgpu.so"
-(cd "$out" && sha256sum usr/lib/libddnatv-hook.so usr/local/lib/libdeckgpu.so)
+"$cc" -shared -fPIC -O2 -Wl,-z,max-page-size=16384 -o "$out/usr/local/lib/libpocketopgpu.so" "$repo/guest/libpocketopgpu/pocketopgpu.c" -ldl -lpthread
+chmod 755 "$out/usr/lib/libddnatv-hook.so" "$out/usr/local/lib/libpocketopgpu.so"
+(cd "$out" && sha256sum usr/lib/libddnatv-hook.so usr/local/lib/libpocketopgpu.so)
 echo "DroidDeck $commit, $("$cc" --version | head -1)"

@@ -39,16 +39,16 @@ class LogOutletTest {
     }
 
     @Test void 다른_앱이_볼_파일을_내는_곳은_보고와_백업뿐이다() throws IOException {
-        // DeckActivity 는 백업 파일의 자리를 고르는 창, ReportPage 는 저장한 보고의 공유.
+        // PocketopActivity 는 백업 파일의 자리를 고르는 창, ReportPage 는 저장한 보고의 공유.
         // AndroidAskPort 는 확장이 준 글(4096자까지)을 사람이 폰 모달에서 보고 내보낼 때만 (ADR-0048): 앱의 로그를 읽지 않고 파일도 싣지 않는다
         assertEquals(Set.of("AndroidReport.java", "Backup.java"), having("MediaStore\\.(?:Downloads|Files)\\.|openOutputStream\\("));
-        assertEquals(Set.of("AndroidAskPort.java", "DeckActivity.java", "ReportPage.java"), having("ACTION_SEND|ACTION_CREATE_DOCUMENT"));
+        assertEquals(Set.of("AndroidAskPort.java", "PocketopActivity.java", "ReportPage.java"), having("ACTION_SEND|ACTION_CREATE_DOCUMENT"));
         // DebugFiles 는 보고를 지나지 않는다: adb 로 붙은 진단 도구만 읽는 앱 전용 자리이고, 개발자 옵션을 켜야 쓰고 끄면 지운다 (ADR-0039)
         assertEquals(Set.of("DebugFiles.java"), having("getExternal(?:Files|Cache|Media|StoragePublic)\\w*\\("));
     }
 
     @Test void logcat_을_읽는_곳은_보고와_log_read_뿐이다() throws IOException {
-        assertEquals(Set.of("AndroidReport.java", "DeckMcp.java"), having("\"logcat\""));
+        assertEquals(Set.of("AndroidReport.java", "PocketopMcp.java"), having("\"logcat\""));
         assertEquals(Set.of("DeepDiagnosis.java"), having("\"logcat -"));
     }
 
@@ -122,7 +122,7 @@ class LogOutletTest {
         assertEquals(Set.of("AndroidNames.java", "MonitorPresentation.java"), having("\\.getDeviceProductInfo\\(\\)"));
         assertEquals(Set.of("AndroidNames.java"), having("\\bBluetoothDevice\\b|\\.getBondedDevices\\("));
         assertEquals(Set.of("PacesetterFlow.java"), having("SfDump\\.externalDisplay\\("));
-        assertEquals(Set.of("AndroidNames.java", "AndroidPhoneDeckSources.java", "AndroidStreamEngine.java", "ConnectRace.java", "DeckActivity.java", "MonitorFeed.java", "MonitorPacesetter.java",
+        assertEquals(Set.of("AndroidNames.java", "AndroidPhoneScreenSources.java", "AndroidStreamEngine.java", "ConnectRace.java", "PocketopActivity.java", "MonitorFeed.java", "MonitorPacesetter.java",
                 "MonitorPresentation.java"), having("(?s)\\b(?:Display|InputDevice)\\b.*\\.getName\\(\\)"));
     }
 
@@ -135,7 +135,7 @@ class LogOutletTest {
     }
 
     @Test void 로그_내보내기는_문제_보고를_저장한다() throws IOException {
-        assertTrue(Files.readString(SRC.resolve("DeckMcp.java")).contains("AndroidReport.save(app, AndroidReport.collect(app, monitor))"));
+        assertTrue(Files.readString(SRC.resolve("PocketopMcp.java")).contains("AndroidReport.save(app, AndroidReport.collect(app, monitor))"));
     }
 
     @Test void 보고는_가리기를_거쳐서만_만들어진다() {

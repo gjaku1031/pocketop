@@ -6,7 +6,7 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /**
- * 터미널 화면 모델 (줄마다): libghostty-vt 스냅샷(cpp/deckvt.cpp {@code nSnapshot} 형식)의 칸을 간직하고,
+ * 터미널 화면 모델 (줄마다): libghostty-vt 스냅샷(cpp/pocketopvt.cpp {@code nSnapshot} 형식)의 칸을 간직하고,
  * 그림이 바뀐 줄을 {@link #stale} 에 적는다 (#395). {@link GhosttyView} 는 적힌 줄만 다시 기록한다.
  * libghostty 는 프로그램이 같은 글을 다시 써도 그 줄을 바뀐 줄로 넘기므로, 칸을 견줘 실제로 바뀐 줄만 적는다.
  * 메인 스레드 전용.

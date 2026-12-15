@@ -5,7 +5,7 @@
 ## 결정
 - 게스트의 OpenGL 은 Mesa zink, Vulkan 은 DD-Turnip 이 맡는다. DD-Turnip 은 `/dev/kgsl-3d0` 을 직접 쓴다.
 - Chrome 은 DRM 렌더 노드를 찾는다. 그래서 KGSL 을 `/dev/dri/renderD128` 로, 가짜 sysfs 와 함께 바인드한다 (`LinuxRuntime.gpuBinds`).
-- Chrome 은 libdrm 을 정적으로 묶어서 ioctl 에서 답해야 한다. `libdeckgpu.so` 가 그 일을 한다 (원본 `guest/libdeckgpu`).
+- Chrome 은 libdrm 을 정적으로 묶어서 ioctl 에서 답해야 한다. `libpocketopgpu.so` 가 그 일을 한다 (원본 `guest/libpocketopgpu`).
 - 컴포지터 쪽은 adrenotools 로 올린 Turnip 을 쓴다. 퀄컴 순정 드라이버는 게스트의 dmabuf 를 받지 못한다.
 
 ## DD-Turnip 판

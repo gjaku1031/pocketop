@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
 // 원본: Artemis (https://github.com/ClassicOldSong/moonlight-android), GPL-3.0
 package com.limelight.binding.audio;
 
@@ -20,7 +20,7 @@ public class AndroidAudioRenderer implements AudioRenderer {
     private final Context context;
     private final boolean enableAudioFx;
 
-    // Deck: volatile, deckTrack() — Deck 이 메인 스레드에서 출력 장치(setPreferredDevice)를 바꾸고 underrun 을 읽는다 (#86)
+    // Pocketop: volatile, pocketopTrack() — Pocketop 이 메인 스레드에서 출력 장치(setPreferredDevice)를 바꾸고 underrun 을 읽는다 (#86)
     private volatile AudioTrack track;
 
     public AndroidAudioRenderer(Context context, boolean enableAudioFx) {
@@ -67,8 +67,8 @@ public class AndroidAudioRenderer implements AudioRenderer {
         }
     }
 
-    // Deck: setup() 이 만든 AudioTrack (없으면 null). cleanup() 뒤에는 놓은 트랙이다 — 부르는 쪽이 cleanup 과 겹치지 않게 막는다
-    public AudioTrack deckTrack() {
+    // Pocketop: setup() 이 만든 AudioTrack (없으면 null). cleanup() 뒤에는 놓은 트랙이다 — 부르는 쪽이 cleanup 과 겹치지 않게 막는다
+    public AudioTrack pocketopTrack() {
         return track;
     }
 

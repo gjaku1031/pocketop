@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 docs/third-party.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 docs/third-party.md
 // 원본: DroidDeck (https://github.com/Droid-Deck/DroidDeck), GPL-3.0
 package com.droiddeck.launcher.wayland;
 
@@ -171,7 +171,7 @@ public final class WaylandCompositor {
     }
 
     public interface ClipboardListener {
-        /** Deck: secret = 복사한 앱이 비밀로 표시했다 (Pocketop #160) */
+        /** Pocketop: secret = 복사한 앱이 비밀로 표시했다 (Pocketop #160) */
         void onGuestClipboardText(String text, boolean secret);
     }
 
@@ -259,13 +259,13 @@ public final class WaylandCompositor {
 
     public static native void nativeFrameTimeline(long presentNanos, long deadlineNanos, long periodNanos);
 
-    // Deck: (#13, ADR-0019) 컴포지터 박자를 모니터의 실제 표시 시각에 맞출지. mode: 0 폰 박자, 1 모니터 박자(박자에만 그림),
+    // Pocketop: (#13, ADR-0019) 컴포지터 박자를 모니터의 실제 표시 시각에 맞출지. mode: 0 폰 박자, 1 모니터 박자(박자에만 그림),
     // 2 모니터 박자(커밋 즉시 그림). offsetUs: 모니터 vsync 에서 박자까지. hz: 모니터 모드의 주사율
     public static native void nativeSetMonitorPace(int mode, int offsetUs, float hz);
-    /** Deck (#342, ADR-0025): 기준 화면이 모니터로 걸렸는지. wayland.log 의 모니터 기준 끊김을 믿을지에 쓴다 */
+    /** Pocketop (#342, ADR-0025): 기준 화면이 모니터로 걸렸는지. wayland.log 의 모니터 기준 끊김을 믿을지에 쓴다 */
     public static native void nativeSetPacesetterMonitor(boolean on);
 
-    // Deck: (#13, F-24) waitSeconds 뒤부터 seconds 동안 박자·fence 사건을 하나하나 모아 path 에 쓴다. false = 이미 기록 중
+    // Pocketop: (#13, F-24) waitSeconds 뒤부터 seconds 동안 박자·fence 사건을 하나하나 모아 path 에 쓴다. false = 이미 기록 중
     public static native boolean nativeRecordMonitorPace(int seconds, int waitSeconds, String path);
 
     public static native void nativeSetClockControl(String path);
@@ -338,9 +338,9 @@ public final class WaylandCompositor {
 
     public static native void nativeResetFirstFrame();
 
-    // Deck: (Pocketop #40) 모니터의 앞: 확장의 모니터 앱의 실행 표시(POCKETOP_RUN), 빈 글이면 데스크탑. 둘째는 지금 앞인 것, 그 창이 아직 없으면 빈 글
-    public static native void nativeDeckFront(String run);
-    public static native String nativeDeckFrontShown();
+    // Pocketop: (Pocketop #40) 모니터의 앞: 확장의 모니터 앱의 실행 표시(POCKETOP_RUN), 빈 글이면 데스크탑. 둘째는 지금 앞인 것, 그 창이 아직 없으면 빈 글
+    public static native void nativePocketopFront(String run);
+    public static native String nativePocketopFrontShown();
 
 
     public static final int HDR_MODE_OFF = 0, HDR_MODE_ON = 1, HDR_MODE_FORCE = 2, HDR_MODE_TONEMAP = 3;

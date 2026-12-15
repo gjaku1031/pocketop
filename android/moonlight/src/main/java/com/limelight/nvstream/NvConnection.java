@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
 // 원본: Artemis (https://github.com/ClassicOldSong/moonlight-android), GPL-3.0
 package com.limelight.nvstream;
 
@@ -54,23 +54,23 @@ public class NvConnection {
     private final boolean isMonkey;
     private final Context appContext;
 
-    // Deck: stop() 이 연결 시작(startApp 의 HTTP, startConnection)과 겹쳐도 맞게 끝나도록 둔 표시. 둘 다 MoonBridge.class 잠금 안에서만 본다.
+    // Pocketop: stop() 이 연결 시작(startApp 의 HTTP, startConnection)과 겹쳐도 맞게 끝나도록 둔 표시. 둘 다 MoonBridge.class 잠금 안에서만 본다.
     // 상류는 startApp 중에 stop() 이 오면 그 뒤에 연결이 그대로 시작되고(interruptConnection 은 LiStartConnection 이 지운다),
-    // 잡은 적 없는 connectionAllowed 를 돌려줘 다음 연결 둘이 겹칠 수 있다. Deck 은 모니터 앱을 바꿀 때마다 끊고 붙여서 이 틈을 자주 지난다.
-    private boolean deckStopRequested;
-    private boolean deckHoldsPermit;
-    /** 연결 스레드가 connectionAllowed 를 잡았고 아직 돌려주지도 deckHoldsPermit 로 넘기지도 않았다 */
-    private boolean deckAcquired;
-    /** Deck: startApp 이 쓰는 NvHTTP. stop() 이 진행 중인 launch·resume 요청(읽기 시간 제한 없음)을 끊는 데 쓴다 */
-    private volatile NvHTTP deckHttp;
+    // 잡은 적 없는 connectionAllowed 를 돌려줘 다음 연결 둘이 겹칠 수 있다. Pocketop 은 모니터 앱을 바꿀 때마다 끊고 붙여서 이 틈을 자주 지난다.
+    private boolean pocketopStopRequested;
+    private boolean pocketopHoldsPermit;
+    /** 연결 스레드가 connectionAllowed 를 잡았고 아직 돌려주지도 pocketopHoldsPermit 로 넘기지도 않았다 */
+    private boolean pocketopAcquired;
+    /** Pocketop: startApp 이 쓰는 NvHTTP. stop() 이 진행 중인 launch·resume 요청(읽기 시간 제한 없음)을 끊는 데 쓴다 */
+    private volatile NvHTTP pocketopHttp;
     /**
-     * Deck: startApp 이 PC 에 실행 중인 앱(PC 세션)이 없어 새로 띄우기로 했을 때, launch 요청을 보내기 전에 부른다 (연결 스레드).
-     * Apollo 가 다시 뜨면 PC 세션이 사라지므로, Deck 은 이것으로 Apollo 프로세스에 묶인 상태(PC 커서 끔)의 기억을 지운다 (#142)
+     * Pocketop: startApp 이 PC 에 실행 중인 앱(PC 세션)이 없어 새로 띄우기로 했을 때, launch 요청을 보내기 전에 부른다 (연결 스레드).
+     * Apollo 가 다시 뜨면 PC 세션이 사라지므로, Pocketop 은 이것으로 Apollo 프로세스에 묶인 상태(PC 커서 끔)의 기억을 지운다 (#142)
      */
-    private volatile Runnable deckOnNoSession;
+    private volatile Runnable pocketopOnNoSession;
 
-    /** Deck: 이 연결의 HTTP·네이티브 소켓을 모두 묶을 망 (#64). null 이면 안드로이드가 고르는 길 그대로 */
-    private volatile Network deckNetwork;
+    /** Pocketop: 이 연결의 HTTP·네이티브 소켓을 모두 묶을 망 (#64). null 이면 안드로이드가 고르는 길 그대로 */
+    private volatile Network pocketopNetwork;
 
     public NvConnection(Context appContext, ComputerDetails.AddressTuple host, int httpsPort, String uniqueId, StreamConfiguration config, LimelightCryptoProvider cryptoProvider, X509Certificate serverCert)
     {
@@ -91,14 +91,14 @@ public class NvConnection {
         this.isMonkey = ActivityManager.isUserAMonkey();
     }
     
-    /** Deck: {@link #deckOnNoSession} 을 정한다. start() 전에 부른다 */
-    public void deckSetOnNoSession(Runnable r) {
-        deckOnNoSession = r;
+    /** Pocketop: {@link #pocketopOnNoSession} 을 정한다. start() 전에 부른다 */
+    public void pocketopSetOnNoSession(Runnable r) {
+        pocketopOnNoSession = r;
     }
 
-    /** Deck: {@link #deckNetwork} 를 정한다. start() 전에 부른다 */
-    public void deckSetNetwork(Network n) {
-        deckNetwork = n;
+    /** Pocketop: {@link #pocketopNetwork} 를 정한다. start() 전에 부른다 */
+    public void pocketopSetNetwork(Network n) {
+        pocketopNetwork = n;
     }
 
     private static SecretKey generateRiAesKey() {
@@ -120,10 +120,10 @@ public class NvConnection {
     }
 
     public void stop() {
-        // Deck: PC 가 launch·resume 에 답하지 않아도 연결 스레드가 끝나게 진행 중인 HTTP 요청을 끊는다
-        NvHTTP deckPending = deckHttp;
-        if (deckPending != null) {
-            deckPending.deckCancelAll();
+        // Pocketop: PC 가 launch·resume 에 답하지 않아도 연결 스레드가 끝나게 진행 중인 HTTP 요청을 끊는다
+        NvHTTP pocketopPending = pocketopHttp;
+        if (pocketopPending != null) {
+            pocketopPending.pocketopCancelAll();
         }
 
         // Interrupt any pending connection. This is thread-safe.
@@ -132,12 +132,12 @@ public class NvConnection {
         // Moonlight-core is not thread-safe with respect to connection start and stop, so
         // we must not invoke that functionality in parallel.
         synchronized (MoonBridge.class) {
-            // Deck: 이 연결이 시작된 적이 없으면(또는 이미 멈췄으면) 남의 연결을 멈추거나 잡지 않은 자리를 돌려주지 않는다
-            deckStopRequested = true;
-            if (!deckHoldsPermit) {
+            // Pocketop: 이 연결이 시작된 적이 없으면(또는 이미 멈췄으면) 남의 연결을 멈추거나 잡지 않은 자리를 돌려주지 않는다
+            pocketopStopRequested = true;
+            if (!pocketopHoldsPermit) {
                 return;
             }
-            deckHoldsPermit = false;
+            pocketopHoldsPermit = false;
 
             MoonBridge.stopConnection();
             MoonBridge.cleanupBridge();
@@ -268,12 +268,12 @@ public class NvConnection {
     private boolean startApp() throws XmlPullParserException, IOException
     {
         NvHTTP h = new NvHTTP(context.serverAddress, context.httpsPort, uniqueId, context.serverCert, cryptoProvider);
-        // Deck: PC 는 launch 를 보낸 주소와 스트림이 오는 주소가 같기를 바랄 수 있다. 네이티브 소켓과 같은 길로 보낸다
-        Network deckBound = deckNetwork;
-        if (deckBound != null) {
-            h.deckSetSocketFactory(deckBound.getSocketFactory());
+        // Pocketop: PC 는 launch 를 보낸 주소와 스트림이 오는 주소가 같기를 바랄 수 있다. 네이티브 소켓과 같은 길로 보낸다
+        Network pocketopBound = pocketopNetwork;
+        if (pocketopBound != null) {
+            h.pocketopSetSocketFactory(pocketopBound.getSocketFactory());
         }
-        deckHttp = h;
+        pocketopHttp = h;
 
         String serverInfo = h.getServerInfo(true);
         
@@ -395,10 +395,10 @@ public class NvConnection {
             return true;
         }
         else {
-            // Deck: 실행 중인 PC 세션이 없다 (다른 앱을 끝내고 띄우는 quitAndLaunch 는 알리지 않는다: 그 PC 세션은 살아 있었다)
-            Runnable deckNoSession = deckOnNoSession;
-            if (deckNoSession != null) {
-                deckNoSession.run();
+            // Pocketop: 실행 중인 PC 세션이 없다 (다른 앱을 끝내고 띄우는 quitAndLaunch 는 알리지 않는다: 그 PC 세션은 살아 있었다)
+            Runnable pocketopNoSession = pocketopOnNoSession;
+            if (pocketopNoSession != null) {
+                pocketopNoSession.run();
             }
             return launchNotRunningApp(h, context);
         }
@@ -443,16 +443,16 @@ public class NvConnection {
     {
         new Thread(new Runnable() {
             public void run() {
-                // Deck: 상류는 여기서 IOException·XmlPullParserException 만 잡는다. PC 의 응답이 이상해 난 다른 예외
-                // (NumberFormatException 등)가 잡히지 않으면 프로세스가 죽고, Deck 에서는 세션(터미널·ssh)이 같이 끊긴다.
+                // Pocketop: 상류는 여기서 IOException·XmlPullParserException 만 잡는다. PC 의 응답이 이상해 난 다른 예외
+                // (NumberFormatException 등)가 잡히지 않으면 프로세스가 죽고, Pocketop 에서는 세션(터미널·ssh)이 같이 끊긴다.
                 // 연결 실패로 바꿔 알린다
                 try {
-                    deckRun();
+                    pocketopRun();
                 } catch (RuntimeException e) {
                     e.printStackTrace();
                     synchronized (MoonBridge.class) {
-                        if (deckAcquired && !deckHoldsPermit) {
-                            deckAcquired = false;
+                        if (pocketopAcquired && !pocketopHoldsPermit) {
+                            pocketopAcquired = false;
                             connectionAllowed.release();
                         }
                     }
@@ -461,7 +461,7 @@ public class NvConnection {
                 }
             }
 
-            private void deckRun() {
+            private void pocketopRun() {
                 context.connListener = connectionListener;
                 context.videoCapabilities = videoDecoderRenderer.getCapabilities();
 
@@ -519,7 +519,7 @@ public class NvConnection {
                 // connection going at once.
                 try {
                     connectionAllowed.acquire();
-                    deckAcquired = true;
+                    pocketopAcquired = true;
                 } catch (InterruptedException e) {
                     context.connListener.displayMessage(e.getMessage());
                     context.connListener.stageFailed(appName, 0, 0);
@@ -529,17 +529,17 @@ public class NvConnection {
                 // Moonlight-core is not thread-safe with respect to connection start and stop, so
                 // we must not invoke that functionality in parallel.
                 synchronized (MoonBridge.class) {
-                    // Deck: startApp 을 하는 사이에 stop() 이 왔으면 시작하지 않는다
-                    if (deckStopRequested) {
-                        deckAcquired = false;
+                    // Pocketop: startApp 을 하는 사이에 stop() 이 왔으면 시작하지 않는다
+                    if (pocketopStopRequested) {
+                        pocketopAcquired = false;
                         connectionAllowed.release();
                         return;
                     }
 
                     MoonBridge.setupBridge(videoDecoderRenderer, audioRenderer, connectionListener);
-                    // Deck: 앞 연결의 값이 남지 않게 묶지 않을 때도 부른다
-                    Network deckBound = deckNetwork;
-                    MoonBridge.deckSetNetwork(deckBound == null ? 0 : deckBound.getNetworkHandle());
+                    // Pocketop: 앞 연결의 값이 남지 않게 묶지 않을 때도 부른다
+                    Network pocketopBound = pocketopNetwork;
+                    MoonBridge.pocketopSetNetwork(pocketopBound == null ? 0 : pocketopBound.getNetworkHandle());
                     int ret = MoonBridge.startConnection(context.serverAddress.address,
                             context.serverAppVersion, context.serverGfeVersion, context.rtspSessionUrl,
                             context.serverCodecModeSupport,
@@ -557,15 +557,15 @@ public class NvConnection {
                         // LiStartConnection() failed, so the caller is not expected
                         // to stop the connection themselves. We need to release their
                         // semaphore count for them.
-                        deckAcquired = false;
+                        pocketopAcquired = false;
                         connectionAllowed.release();
-                        // Deck: 실패한 연결의 렌더러·리스너를 정적 필드에 남기지 않는다
+                        // Pocketop: 실패한 연결의 렌더러·리스너를 정적 필드에 남기지 않는다
                         MoonBridge.cleanupBridge();
                         return;
                     }
 
-                    // Deck: 여기서부터 stop() 이 이 연결을 멈추고 자리를 돌려준다
-                    deckHoldsPermit = true;
+                    // Pocketop: 여기서부터 stop() 이 이 연결을 멈추고 자리를 돌려준다
+                    pocketopHoldsPermit = true;
                 }
             }
         }).start();

@@ -25,7 +25,7 @@ public final class Trees {
         if (path.split("/").length < 4) throw new IOException("지울 수 없는 경로: " + path);
         if (!Files.exists(f.toPath(), LinkOption.NOFOLLOW_LINKS)) return;
         ProcessBuilder pb = new ProcessBuilder(sh(), "-c",
-                "find \"$1\" -type d -exec chmod u+rwx {} + 2>/dev/null; rm -rf -- \"$1\"", "deck-rm", path);
+                "find \"$1\" -type d -exec chmod u+rwx {} + 2>/dev/null; rm -rf -- \"$1\"", "pocketop-rm", path);
         pb.redirectErrorStream(true);
         Process p = pb.start();
         p.getOutputStream().close();

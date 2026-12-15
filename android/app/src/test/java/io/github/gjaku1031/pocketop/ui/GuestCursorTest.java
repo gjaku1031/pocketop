@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** 게스트 커서 그림 (#314): 컴포지터 스냅샷 읽기, 배율·기준점. 데스크탑 화면에서 이 그림을 쓸지는 DeckCursorTest */
+/** 게스트 커서 그림 (#314): 컴포지터 스냅샷 읽기, 배율·기준점. 데스크탑 화면에서 이 그림을 쓸지는 PocketopCursorTest */
 class GuestCursorTest {
     /** 컴포지터 스냅샷 꼴 [serial, hidden, w, h, hx, hy, 픽셀…] */
     private static int[] snap(int serial, int w, int h, int hx, int hy, int... px) {

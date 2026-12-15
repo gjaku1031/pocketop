@@ -9,7 +9,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
  * 입력 잡기 module (#352): 키보드·마우스 잡기, 모니터 앱을 바꾼 단축키, 키 갈래({@link KeyRoute}), 키 잡기({@link KeyGrab}),
- * Deck 커서 보임 규칙을 쥔다. 바깥은 사건만 알린다: 잡아라·놓아라({@link #grab}·{@link #toggleMouse}·{@link #toggleKeyboard}),
+ * Pocketop 커서 보임 규칙을 쥔다. 바깥은 사건만 알린다: 잡아라·놓아라({@link #grab}·{@link #toggleMouse}·{@link #toggleKeyboard}),
  * 쉰다·돌아왔다({@link #paused}·{@link #resumed}), 포커스({@link #focus}), 폰 터미널 열림·닫힘({@link #phoneTerminal}),
  * 키 하나({@link #route}). 안드로이드 쪽(포인터 캡처·unbuffered 받기·키 잡기)은 port({@link Host}, {@link KeyGrab}) 뒤다 (JVM 시험).
  * <p>
@@ -22,7 +22,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
  * Activity 하나에 하나 (새 Activity 는 둘 다 잡은 채 시작한다). 메인 스레드 전용.
  */
 final class InputCapture {
-    private static final String TAG = DeckActivity.TAG;
+    private static final String TAG = PocketopActivity.TAG;
 
     /** 잡기를 바꾼 것 (#391, F-40: 잡기가 왜 꺼졌는지 몰라 원인 찾기가 늦었다 → 바꿀 때마다 무엇이 바꿨는지 로그 한 줄) */
     @NotShown("로그")
@@ -44,7 +44,7 @@ final class InputCapture {
         void stopCircle(@NotShown("로그") String why);
         /** 데스크탑으로 조합 중이던 한글을 확정한다 (키보드를 놓으면 그 뒤 키가 안드로이드로 간다) */
         void flushText();
-        /** Deck 커서 보임을 규칙({@link #deckCursor})대로 다시 정한다 (마우스 잡기를 바꿈) */
+        /** Pocketop 커서 보임을 규칙({@link #pocketopCursor})대로 다시 정한다 (마우스 잡기를 바꿈) */
         void updateCursor();
         /** 마우스가 갈 곳이 곧 바뀐다 (모니터 모달, #19): 누르고 있던 버튼을 지금 갈 곳에서 뗀다 ({@code MouseController.retarget}) */
         void liftMouse();
@@ -62,7 +62,7 @@ final class InputCapture {
         void fillRoute(KeyRoute.Input in);
         /** Ctrl+Alt+Shift+Q: 다음 모니터 앱으로 ({@link MonitorApps#switchNext}) */
         void switchNext();
-        /** 문라이트이고 보이는 커서가 영상 속 PC 커서다 ({@code StreamInput.deckCursor()} 가 false, #400) */
+        /** 문라이트이고 보이는 커서가 영상 속 PC 커서다 ({@code StreamInput.pocketopCursor()} 가 false, #400) */
         boolean pcCursor();
         /** 로그에 붙일 지금 모니터 앱 */
         String appId();
@@ -123,7 +123,7 @@ final class InputCapture {
         this.clock = clock;
     }
 
-    /** 잡기가 바뀜을 듣는 쪽: Activity 의 Deck 커서, 폰 덱 상태 모으기 (#485, 폰 덱이 보이는 동안만). 메인 스레드 */
+    /** 잡기가 바뀜을 듣는 쪽: Activity 의 Pocketop 커서, 폰 화면 상태 모으기 (#485, 폰 화면이 보이는 동안만). 메인 스레드 */
     private final java.util.List<Runnable> observers = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     /** 마우스·키보드 잡기가 바뀌면 r 을 부른다 */
@@ -138,10 +138,10 @@ final class InputCapture {
     boolean keyboard() { return keyboard; }
 
     /**
-     * Deck 커서를 보일 수 있다: 마우스 잡기 && 문라이트 PC 커서가 아님 (#281·#400). 보임은 이 규칙으로만 정한다.
+     * Pocketop 커서를 보일 수 있다: 마우스 잡기 && 문라이트 PC 커서가 아님 (#281·#400). 보임은 이 규칙으로만 정한다.
      * 모니터 모달이나 검색창(#160)이 떠 있으면 문라이트에서도 보인다 (#19): 마우스가 PC 로 가지 않아 PC 커서는 서 있고, 모달의 버튼을 가리킬 것이 있어야 한다
      */
-    boolean deckCursor() { return mouse && (monitorModal || searchBox || !apps.pcCursor()); }
+    boolean pocketopCursor() { return mouse && (monitorModal || searchBox || !apps.pcCursor()); }
 
     boolean monitorModal() { return monitorModal; }
 
@@ -198,7 +198,7 @@ final class InputCapture {
 
     // ================= 화면의 사건 =================
     /**
-     * 쉬어 간다 (onPause): 키 잡기를 끈다 (켠 채면 다른 앱에서도 ⌘ 조합을 Deck 이 가져간다). 폰 화면을 끄면(전원 버튼) 문라이트 연결은
+     * 쉬어 간다 (onPause): 키 잡기를 끈다 (켠 채면 다른 앱에서도 ⌘ 조합을 Pocketop 이 가져간다). 폰 화면을 끄면(전원 버튼) 문라이트 연결은
      * 이어지지만 키의 뗌은 오지 않는다 (#85): 앱에 눌러 둔 것을 뗀다.
      * <p>
      * 상주가 키보드를 독점하고 있으면 떼지 않는다 (ADR-0037): 다른 앱을 열어도 모니터에 치던 키가 이어지고, 뗌은 그 길로 온다.

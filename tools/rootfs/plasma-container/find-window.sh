@@ -11,7 +11,7 @@ if [ "${1:-}" != in ]; then
   exit
 fi
 # shellcheck source=tools/rootfs/plasma-container/desktop-lib.sh
-. /deck/desktop-lib.sh
+. /pocketop/desktop-lib.sh
 # 앱은 세션 밖에서 부른다
 ask() { env -i PATH="$PATH" HOME=/root LANG=C.UTF-8 XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" python3 /guest/assets/linux/pocketop-favourite.py "$@"; }
 list() { ask windows | cut -f3,4 | tr '\t' '/' | paste -sd' '; }

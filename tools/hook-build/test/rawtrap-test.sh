@@ -1,5 +1,5 @@
 #!/bin/bash
-# 훅의 "직접 부른 경로 시스템 콜 덫"(patches/deck-308-bun-rawtrap.patch, #308) 시험.
+# 훅의 "직접 부른 경로 시스템 콜 덫"(patches/pocketop-308-bun-rawtrap.patch, #308) 시험.
 # 임시 폴더에 작은 rootfs(이 기계의 ld.so·libc 사본 + 훅 + 시험 프로그램)를 만들고, 앱이 게스트를 띄우는 방식
 # (ld.so 로 직접 실행, LD_PRELOAD 훅, DDNATV_ROOT)대로 돌린다. 폰도 진짜 Bun 도 없이 보는 것:
 #   - Bun 노트가 있는 PIE 아닌 실행 파일이 직접 부른 openat·newfstatat·faccessat 이 rootfs 경로로 바뀐다 (스레드 포함)

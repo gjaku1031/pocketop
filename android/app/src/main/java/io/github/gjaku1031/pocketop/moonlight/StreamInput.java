@@ -18,19 +18,19 @@ import java.util.Set;
  * (안드로이드에서 쓰는 것은 KeyEvent 의 키 번호 상수뿐이다).
  * <p>
  * 마우스는 상대 모드 하나다 (#400, 맥 moonlight-qt 의 기본과 같다): 마우스가 움직인 양만 감도 없이(×1.0) 보낸다. 보이는 커서는
- * 어디서나 영상 속 PC 커서 하나이고 Deck 은 문라이트 위에 커서를 그리지 않는다 — 바탕화면과 게임의 커서 지연이 같다.
- * 절대 모드·Deck 커서와 PC 커서 사이의 선택(#281 의 (가)·(나))·PC 도우미(#354)는 #400 에서 걷어냈다.
+ * 어디서나 영상 속 PC 커서 하나이고 Pocketop 은 문라이트 위에 커서를 그리지 않는다 — 바탕화면과 게임의 커서 지연이 같다.
+ * 절대 모드·Pocketop 커서와 PC 커서 사이의 선택(#281 의 (가)·(나))·PC 도우미(#354)는 #400 에서 걷어냈다.
  * <p>
- * 그래서 Apollo 의 PC 커서(영상에 커서를 합칠지, {@code display_cursor})는 늘 켜져 있어야 한다. Apollo 는 뜰 때 켜고 Deck 은 더는 끄지
+ * 그래서 Apollo 의 PC 커서(영상에 커서를 합칠지, {@code display_cursor})는 늘 켜져 있어야 한다. Apollo 는 뜰 때 켜고 Pocketop 은 더는 끄지
  * 않는다. 다만 켜고 끄는 길이 단축키 Ctrl+Alt+Shift+N 의 뒤집기뿐이고 지금 값을 어디에도 알려 주지 않아 (Apollo {@code src/input.cpp} 의
- * apply_shortcut, #142) 꺼진 채일 수 있다: #400 전의 Deck 이 절대 모드에서 끈 채 남긴 것, 키보드로 N 을 친 것, 다른 기기.
+ * apply_shortcut, #142) 꺼진 채일 수 있다: #400 전의 Pocketop 이 절대 모드에서 끈 채 남긴 것, 키보드로 N 을 친 것, 다른 기기.
  * 꺼져 있으면 커서가 하나도 안 보인다 — 게임이 그린 커서만 창 가장자리에 남아 갇힌 것처럼 보였다 (12-06 메이플, F-35).
  * 그래서 영상을 보고 확인한다 ({@link #checkPcCursor}): PC 커서를 몇 px 옮겼다 되돌리며 그 둘레를 읽어, 커서가 따라 움직이면 켜진 것이다.
- * 붙은 뒤 사용자가 마우스를 움직이기 전에 저절로 한 번 (이 Deck 프로세스에서 그 PC 의 PC 커서를 본 적이 없을 때만).
+ * 붙은 뒤 사용자가 마우스를 움직이기 전에 저절로 한 번 (이 Pocketop 프로세스에서 그 PC 의 PC 커서를 본 적이 없을 때만).
  */
 @NotShown("디버그 인텐트의 답과 로그")
 public final class StreamInput {
-    /** 예전(#400 전) 저장 키: PC 커서를 꺼 둔 PC 의 UUID, Deck 이 PC 세션을 끝낸 PC 의 UUID. 더는 쓰지 않고 붙을 때 지운다 */
+    /** 예전(#400 전) 저장 키: PC 커서를 꺼 둔 PC 의 UUID, Pocketop 이 PC 세션을 끝낸 PC 의 UUID. 더는 쓰지 않고 붙을 때 지운다 */
     static final String KEY_PC_CURSOR_HIDDEN = "pcCursorHidden", KEY_PC_SESSION_QUIT = "pcSessionQuit";
     /** 예전(#400 전) 저장 키 앞부분 (뒤에 PC 의 UUID): 마지막 마우스 모드(#279), 절대 모드의 커서(#281). 붙을 때·PC 를 지울 때 지운다 */
     static final String KEY_OLD_MOUSE_MODE = "mouseMode.", KEY_OLD_PC_VIEW = "pcCursorView.";
@@ -61,7 +61,7 @@ public final class StreamInput {
     /** PC 에 눌러 둔 마우스 버튼 */
     private final Set<Integer> buttons = new LinkedHashSet<>();
     /**
-     * Deck 마우스의 마지막 자리 {x, y, 기준 폭, 기준 높이} (영상 사각형 기준, {@link #deckSpot}). 모르면 null.
+     * Pocketop 마우스의 마지막 자리 {x, y, 기준 폭, 기준 높이} (영상 사각형 기준, {@link #pocketopSpot}). 모르면 null.
      * 확인이 PC 커서를 여기로 옮겨 본다: 터미널·데스크탑에서 문라이트로 오면 커서가 있던 자리에 PC 커서가 나타난다
      */
     private int[] at;
@@ -78,7 +78,7 @@ public final class StreamInput {
      * (PC 커서가 한 번 옮겨 갈 뿐). 한 번 움직이면 PC 커서 자리를 몰라 저절로는 절대 좌표를 보내지 않는다 (게임은 화면이 튈 수 있다)
      */
     private boolean still;
-    /** 이 Deck 프로세스에서 PC 커서가 켜진 것을 영상으로 본 PC 의 UUID. 다시 붙을 때(모니터 앱을 바꿀 때마다)는 보지 않는다 */
+    /** 이 Pocketop 프로세스에서 PC 커서가 켜진 것을 영상으로 본 PC 의 UUID. 다시 붙을 때(모니터 앱을 바꿀 때마다)는 보지 않는다 */
     private final Set<String> seen = new HashSet<>();
 
     StreamInput(MoonlightStream.Engine engine, MoonlightStream.Store store) {
@@ -129,7 +129,7 @@ public final class StreamInput {
     /**
      * 안드로이드 키 하나 (KeyEvent 의 keyCode·scanCode·deviceId·repeatCount). modifiers 는 그 순간 눌린 수식키({@code MOD_*} 의 합).
      * 누르고 있는 동안의 반복은 보내지 않는다 (반복은 PC 가 스스로 한다). 뗌은 PC 에 눌러 둔 키만 보낸다:
-     * Deck 이 먼저 떼어 준 키({@link #releaseAll})나 Deck 단축키로 삼킨 키의 뗌이 PC 로 가지 않게.
+     * Pocketop 이 먼저 떼어 준 키({@link #releaseAll})나 Pocketop 단축키로 삼킨 키의 뗌이 PC 로 가지 않게.
      * <p>
      * 반복이 아닌 누름(repeat 0)이 이미 눌린 키로 오면 그 사이 뗌을 놓친 것이다 (#391, F-40: BT 키보드를 바꾸거나 다시 붙는 사이).
      * 예전에는 이 누름을 버렸다 — 이어 오는 뗌은 보내니 끼지는 않지만 다시 친 글자 하나가 빠진다. 글자 키는 PC 에서 떼고 다시 누른다.
@@ -159,7 +159,7 @@ public final class StreamInput {
     }
 
     /**
-     * 한/영 (Deck 의 Ctrl+Space): PC 에 한/영 키(VK_HANGUL)를 한 번 친다. 조합은 Windows IME 가 한다 (#85 정한 것 3).
+     * 한/영 (Pocketop 의 Ctrl+Space): PC 에 한/영 키(VK_HANGUL)를 한 번 친다. 조합은 Windows IME 가 한다 (#85 정한 것 3).
      * 눌린 Ctrl 은 PC 에서 잠깐 뗐다가 다시 누른다: 눌린 채면 PC 는 Ctrl+한/영 으로 본다. Space 누름은 보내지 않는다 (KeyRoute 가 삼킨다).
      */
     public void hangulKey() {
@@ -211,10 +211,10 @@ public final class StreamInput {
 
     // ================= 마우스 =================
     /**
-     * Deck 마우스가 모니터의 (x, y) 에 있다 (left·top·width·height 는 영상이 그려진 사각형, 모니터 좌표). PC 로는 보내지 않고
+     * Pocketop 마우스가 모니터의 (x, y) 에 있다 (left·top·width·height 는 영상이 그려진 사각형, 모니터 좌표). PC 로는 보내지 않고
      * 자리만 둔다: 확인이 PC 커서를 여기로 옮겨 본다 ({@link #at})
      */
-    public void deckSpot(float x, float y, int left, int top, int width, int height) {
+    public void pocketopSpot(float x, float y, int left, int top, int width, int height) {
         int[] p = absolute(x, y, left, top, width, height);
         if (p != null) at = new int[]{p[0], p[1], width, height};
     }
@@ -253,7 +253,7 @@ public final class StreamInput {
     // ================= 떼기 =================
     /**
      * PC 에 눌러 둔 키와 버튼을 모두 뗀다. 잡기를 놓거나, 끊거나, 폰 화면이 꺼질 때 —
-     * 그 뒤의 진짜 뗌은 Deck 에 오지 않거나 PC 로 보내지 않아, 안 떼면 PC 에서 그 키가 눌린 채 남는다.
+     * 그 뒤의 진짜 뗌은 Pocketop 에 오지 않거나 PC 로 보내지 않아, 안 떼면 PC 에서 그 키가 눌린 채 남는다.
      */
     public void releaseAll() {
         if (pc == null) return;
@@ -265,7 +265,7 @@ public final class StreamInput {
     private void releaseKeys() { liftKeys(); }
 
     /**
-     * 입력 장치가 떨어졌다 (#391, F-40, DeckActivity 의 InputDeviceListener): 그 장치로 PC 에 눌러 둔 키만 뗀다.
+     * 입력 장치가 떨어졌다 (#391, F-40, PocketopActivity 의 InputDeviceListener): 그 장치로 PC 에 눌러 둔 키만 뗀다.
      * 떨어지는 사이 눌려 있던 키는 뗌이 오지 않을 수 있다. 다른 장치의 키는 그대로 둔다 — BT 마우스가 다시 붙는 사이
      * 키보드로 누르고 있던 Ctrl·W 가 PC 에서 떨어지지 않게. 붙음에는 아무것도 하지 않는다. 돌려주는 값은 뗀 키 수
      */
@@ -283,7 +283,7 @@ public final class StreamInput {
 
     /**
      * 눌린 키를 PC 에서 모두 뗀다. 돌려주는 것은 그 가운데 수식키 {keyCode, scanCode, deviceId} (누른 순서).
-     * Deck 이 PC 에 키를 대신 칠 때(한/영, PC 커서 토글) 쓴다: 사용자는 그 수식키를 아직 누르고 있으니 볼일이 끝나면
+     * Pocketop 이 PC 에 키를 대신 칠 때(한/영, PC 커서 토글) 쓴다: 사용자는 그 수식키를 아직 누르고 있으니 볼일이 끝나면
      * {@link #pressAgain} 으로 PC 에도 다시 눌러 둔다. 글자 키는 다시 누르지 않는다 (PC 에서 글자가 한 번 더 쳐진다).
      */
     private List<int[]> liftKeys() {
@@ -323,8 +323,8 @@ public final class StreamInput {
     }
 
     // ================= 보기 =================
-    /** Deck 이 모니터에 커서를 그릴지: 영상이 오는 동안은 아니다 (커서는 영상 속 PC 커서 하나, #400). 영상이 없는 상태 글 화면에서는 그린다 */
-    public boolean deckCursor() { return pc == null; }
+    /** Pocketop 이 모니터에 커서를 그릴지: 영상이 오는 동안은 아니다 (커서는 영상 속 PC 커서 하나, #400). 영상이 없는 상태 글 화면에서는 그린다 */
+    public boolean pocketopCursor() { return pc == null; }
 
     /** 로그·디버그 답에 쓰는 한 줄 */
     public String status() {
@@ -337,7 +337,7 @@ public final class StreamInput {
     /**
      * PC 커서를 영상을 보지 않고 한 번 뒤집는다 (디버그 명령 pccursor, 시험용: PC 커서를 일부러 끄고 확인이 다시 켜는지 본다).
      * 이 PC 의 PC 커서를 본 기억도 지워 다음에 붙을 때 다시 본다. 키보드의 Ctrl+Alt+Shift+N 도 PC 로 그대로 가서 뒤집는다
-     * (그때는 Deck 이 모른다: {@code moon pccheck} 로 맞춘다)
+     * (그때는 Pocketop 이 모른다: {@code moon pccheck} 로 맞춘다)
      */
     String flipPcCursor() {
         if (pc == null) return "영상이 오는 동안에만 할 수 있어요";
@@ -414,7 +414,7 @@ public final class StreamInput {
     }
 
     /**
-     * PC 커서 확인: PC 커서를 Deck 마우스의 마지막 자리({@link #at})로 옮겨 영상에 보이는지 보고, 안 보이면 뒤집어 켠다.
+     * PC 커서 확인: PC 커서를 Pocketop 마우스의 마지막 자리({@link #at})로 옮겨 영상에 보이는지 보고, 안 보이면 뒤집어 켠다.
      * 뒤집은 뒤 커서가 보여야 켠 것으로 한다 — 그래도 안 보이면 그 자리의 프로그램(게임 등)이 커서를 숨기는 것이라 되돌린다.
      * 화면이 움직여 알 수 없거나 도중에 그만둬도 되돌린다: 확인은 PC 커서를 확인 전보다 나쁘게 두지 않는다.
      * 저절로(붙은 뒤)와 디버그 명령 pccheck. 1초쯤 걸리고 결과를 done 으로 (null 이면 로그만).
@@ -558,7 +558,7 @@ public final class StreamInput {
 
     // ================= 절대 좌표 =================
     /**
-     * 절대 좌표: 모니터 위 Deck 마우스 자리(x, y)를 영상이 그려진 사각형(레터박스 제외) 안의 좌표로 바꾼다.
+     * 절대 좌표: 모니터 위 Pocketop 마우스 자리(x, y)를 영상이 그려진 사각형(레터박스 제외) 안의 좌표로 바꾼다.
      * 확인이 PC 커서를 옮길 때 PC 에 이 좌표와 사각형의 크기(기준 폭·높이)를 함께 보내고, PC 가 제 화면 크기로 늘린다.
      * 사각형 밖(검은 띠)은 가장 가까운 가장자리. 사각형이 비었으면 null.
      */

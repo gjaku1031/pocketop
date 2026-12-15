@@ -34,7 +34,7 @@ import java.nio.charset.StandardCharsets;
  * 메인 프로세스와는 Binder.transact 로 주고받는다 (Surface 는 동기, 입력은 oneway).
  */
 public class GuiService extends Service {
-    static final String TAG = "DeckGui";
+    static final String TAG = "PocketopGui";
     public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21, T_FRONT = 22, T_DESKTOP = 23, T_AWAIT_FIELD = 24;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기, #153)
     /**
      * 메인 프로세스의 받는 쪽 Binder({@link GuiClient}) 에 보내는 것: 게스트 커서 그림 (#314),
@@ -130,13 +130,13 @@ public class GuiService extends Service {
                     case T_DESKTOP: setDesktopWanted(data.readInt() != 0); return true;
                     case T_COMMIT: {
                         if (!front.isEmpty()) { WaylandCompositor.textInputCommit(data.readString()); return true; }
-                        // 한글은 데스크탑 안 deck-ime 로 (ADR-0008). 컴포지터 text-input 으로 넣던 것은 없앤 브라우저 타일 길 (#153)
+                        // 한글은 데스크탑 안 pocketop-ime 로 (ADR-0008). 컴포지터 text-input 으로 넣던 것은 없앤 브라우저 타일 길 (#153)
                         imeSend('C', data.readString());
                         return true;
                     }
                     case T_PREEDIT: {
                         String t = data.readString();
-                        if (!front.isEmpty()) {   // 확장의 모니터 앱은 KWin 밖이라 deck-ime 가 닿지 않는다: 컴포지터의 text-input 으로
+                        if (!front.isEmpty()) {   // 확장의 모니터 앱은 KWin 밖이라 pocketop-ime 가 닿지 않는다: 컴포지터의 text-input 으로
                             WaylandCompositor.textInputPreedit(t == null ? "" : t, t == null ? 0 : t.getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
                             return true;
                         }
@@ -228,7 +228,7 @@ public class GuiService extends Service {
             if (!front.isEmpty()) soundForProgram();
             if (desktopWanted) desktop.surface(true);   // 새 Surface 는 새 기회: 그만뒀던 데스크탑도 다시 띄운다 (모니터를 다시 꽂음, 데스크탑 타일)
             if (desktopThread == null) {
-                desktopThread = new Thread(desktop, "deck-gui-desktop");
+                desktopThread = new Thread(desktop, "pocketop-gui-desktop");
                 desktopThread.start();
             }
         }
@@ -237,11 +237,11 @@ public class GuiService extends Service {
     /** 모니터의 앞을 바꾼다 (#40). 데스크탑 없이 뜨는 프로그램도 소리를 내야 하므로 소리 서버도 띄운다 */
     private void setFront(String run) {
         front = run == null ? "" : run;
-        WaylandCompositor.nativeDeckFront(front);
+        WaylandCompositor.nativePocketopFront(front);
         synchronized (lock) { if (attached && !front.isEmpty()) soundForProgram(); }
     }
 
-    private void soundForProgram() { new Thread(this::startPulse, "deck-gui-sound").start(); }
+    private void soundForProgram() { new Thread(this::startPulse, "pocketop-gui-sound").start(); }
 
     /** 데스크탑을 바라나 (#40). 바라지 않으면 떠 있는 데스크탑을 내린다. 컴포지터는 남는다 */
     private void setDesktopWanted(boolean on) {
@@ -257,7 +257,7 @@ public class GuiService extends Service {
         Process p = desktop.stop();
         if (p != null) new Thread(() -> {
             try { end(p); } catch (InterruptedException ignored) { }
-        }, "deck-gui-desktop-stop").start();
+        }, "pocketop-gui-desktop-stop").start();
     }
 
     /** 끝내 달라고 하고, 3초 뒤에도 있으면 죽인다 */
@@ -269,7 +269,7 @@ public class GuiService extends Service {
     /** 앞으로 낸 프로그램의 창이 떴으면 메인 프로세스에 한 번 알린다 (#40): 모니터의 '띄우는 중' 안내를 걷는다. 박자 스레드 */
     private void sendFrontShown() {
         if (front.isEmpty()) { frontTold = ""; return; }
-        String shown = WaylandCompositor.nativeDeckFrontShown();
+        String shown = WaylandCompositor.nativePocketopFrontShown();
         if (shown.equals(frontTold)) return;
         IBinder to = cursorWatcher;
         if (to == null) return;
@@ -407,7 +407,7 @@ public class GuiService extends Service {
             } catch (Exception e) {
                 Log.w(TAG, "명령 실패", e);
             }
-        }, "deck-gui-cmd").start();
+        }, "pocketop-gui-cmd").start();
     }
 
     // ================= 게스트 브라우저를 앞으로 (#139, #355). 무엇이 기본 브라우저인지는 KDE 설정을 따른다 (#25) =================
@@ -418,7 +418,7 @@ public class GuiService extends Service {
     private int browserRequests;
     /** 데스크탑을 기다리는 상한: 넘으면 쥔 주소를 버린다 (데스크탑이 끝내 안 뜰 때 쌓이지 않게) */
     private static final long BROWSER_WAIT_MS = 10 * 60_000;
-    /** deck-toggle front 의 상한 (창을 기다리는 10초 + D-Bus 몇 번) */
+    /** pocketop-toggle front 의 상한 (창을 기다리는 10초 + D-Bus 몇 번) */
     private static final long BROWSER_FRONT_MS = 20_000;
 
     /**
@@ -436,7 +436,7 @@ public class GuiService extends Service {
             if (browserWaiting) return;
             browserWaiting = true;
         }
-        new Thread(this::flushBrowser, "deck-gui-browser").start();
+        new Thread(this::flushBrowser, "pocketop-gui-browser").start();
     }
 
     private void flushBrowser() {
@@ -461,11 +461,11 @@ public class GuiService extends Service {
             synchronized (lock) { seen = browserRequests; urls.addAll(browserUrls); browserUrls.clear(); }
             for (String url : urls) {
                 // 브라우저가 이미 떠 있으면 새 프로세스는 주소를 그쪽에 새 탭으로 넘기고 바로 끝난다. 없으면 이 프로세스가 데스크탑 안에 창을 연다
-                if (inDesktop("/usr/local/bin/deck-browser", url) != null) Log.i(TAG, "브라우저에 엶: " + io.github.gjaku1031.pocketop.web.WebUrls.forLog(url));
+                if (inDesktop("/usr/local/bin/pocketop-browser", url) != null) Log.i(TAG, "브라우저에 엶: " + io.github.gjaku1031.pocketop.web.WebUrls.forLog(url));
             }
-            // 창이 없으면 띄우고(막 띄운 브라우저면 창을 기다린다), 있으면 맨 앞에 최대화 (guest/assets/linux/deck-toggle.sh front)
+            // 창이 없으면 띄우고(막 띄운 브라우저면 창을 기다린다), 있으면 맨 앞에 최대화 (guest/assets/linux/pocketop-toggle.sh front)
             boolean ok = false;
-            Process p = inDesktop("/usr/local/bin/deck-toggle", "browser", "front");
+            Process p = inDesktop("/usr/local/bin/pocketop-toggle", "browser", "front");
             try {
                 if (p != null) ok = p.waitFor(BROWSER_FRONT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) && p.exitValue() == 0;
             } catch (InterruptedException e) { return; }
@@ -543,17 +543,17 @@ public class GuiService extends Service {
     /** 게스트 GUI 앱 환경 (Wayland, 소리, 한글) */
     private void guestEnv(ProcessBuilder pb) {
         java.util.Map<String, String> e = pb.environment();
-        e.put("XDG_RUNTIME_DIR", "/run/deck");
+        e.put("XDG_RUNTIME_DIR", "/run/pocketop");
         e.put("WAYLAND_DISPLAY", "wayland-0");
         e.put("XDG_SESSION_TYPE", "wayland");
         e.put("GDK_BACKEND", "wayland");
-        // 기기 언어 (#10). KDE 는 deck-desktop.sh 가 이 값을 설정 파일에 옮겨 쓴다. 떠 있는 데스크탑은 다시 띄울 때 바뀐다
+        // 기기 언어 (#10). KDE 는 pocketop-desktop.sh 가 이 값을 설정 파일에 옮겨 쓴다. 떠 있는 데스크탑은 다시 띄울 때 바뀐다
         e.put("LANG", io.github.gjaku1031.pocketop.text.GuestLanguage.lang());
         e.put("LANGUAGE", io.github.gjaku1031.pocketop.text.GuestLanguage.language());
-        e.put("PULSE_SERVER", "unix:/run/deck/pulse-native");
-        // 키보드 배열 (#30): deck-desktop.sh 가 KWin 이 뜨기 전에 KWin 설정에 옮겨 쓴다
+        e.put("PULSE_SERVER", "unix:/run/pocketop/pulse-native");
+        // 키보드 배열 (#30): pocketop-desktop.sh 가 KWin 이 뜨기 전에 KWin 설정에 옮겨 쓴다
         String layout = keyboardLayout;
-        if (layout != null) e.put("DECK_KEYBOARD_LAYOUT", layout);
+        if (layout != null) e.put("POCKETOP_KEYBOARD_LAYOUT", layout);
     }
 
     /**
@@ -570,7 +570,7 @@ public class GuiService extends Service {
             synchronized (layoutLock) {
                 if (!layout.equals(keyboardLayout)) return;   // 앞의 것을 기다리는 사이 또 바뀌었다: 마지막 값만 넣는다
                 try {
-                    ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "/usr/local/bin/deck-keyboard-layout", "--live", layout);
+                    ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "/usr/local/bin/pocketop-keyboard-layout", "--live", layout);
                     guestEnv(pb);
                     Process p = pb.redirectErrorStream(true).start();
                     String out = new String(GuestFiles.readAll(p.getInputStream()), StandardCharsets.UTF_8).trim();
@@ -581,7 +581,7 @@ public class GuiService extends Service {
                     Log.w(TAG, "키보드 배열을 데스크탑에 넣지 못함: " + layout, e);
                 }
             }
-        }, "deck-keyboard-layout").start();
+        }, "pocketop-keyboard-layout").start();
     }
 
     private void detach() {
@@ -599,7 +599,7 @@ public class GuiService extends Service {
     }
 
     private void startVsync() {
-        vsyncThread = new HandlerThread("deck-gui-vsync", android.os.Process.THREAD_PRIORITY_DISPLAY);
+        vsyncThread = new HandlerThread("pocketop-gui-vsync", android.os.Process.THREAD_PRIORITY_DISPLAY);
         vsyncThread.start();
         new Handler(vsyncThread.getLooper()).post(() -> {
             Choreographer ch = Choreographer.getInstance();
@@ -636,7 +636,7 @@ public class GuiService extends Service {
      * 커서 레이어는 메인 프로세스(MonitorPresentation)에 있고 그림은 이 프로세스의 컴포지터에 있다. 보는 것은 컴포지터의 serial
      * (그림·숨김이 바뀔 때만 는다) 하나라 박자마다 묻는 값은 정수 하나이고, 그림은 바뀔 때만 oneway 로 한 번 보낸다 —
      * 마우스가 움직일 때마다 넘기지 않는다. 컴포지터 스레드에서 바로 알리는 길은 상류 네이티브를 고쳐야 해서 두지 않았다:
-     * 늦어도 한 박자다. serial 0 (게스트가 아직 아무것도 정하지 않음)은 보내지 않는다 — 메인은 Deck 화살표를 그대로 쓴다
+     * 늦어도 한 박자다. serial 0 (게스트가 아직 아무것도 정하지 않음)은 보내지 않는다 — 메인은 Pocketop 화살표를 그대로 쓴다
      */
     private void sendGuestCursor() {
         IBinder to = cursorWatcher;
@@ -650,7 +650,7 @@ public class GuiService extends Service {
         if (n < io.github.gjaku1031.pocketop.ui.GuestCursor.HEADER) return;
         cursorSent = cursorSnap[0];
         if (!io.github.gjaku1031.pocketop.ui.GuestCursor.sendable(cursorSnap, n)) {
-            // 머리만 보내되 크기를 0 으로: 메인은 그림을 모르는 것으로 보고 Deck 화살표로 돌아간다 (앞 그림이 남지 않게)
+            // 머리만 보내되 크기를 0 으로: 메인은 그림을 모르는 것으로 보고 Pocketop 화살표로 돌아간다 (앞 그림이 남지 않게)
             Log.w(TAG, "게스트 커서 그림이 너무 커서 넘기지 않음 " + cursorSnap[2] + "x" + cursorSnap[3]);
             cursorSnap[2] = cursorSnap[3] = 0;
             n = io.github.gjaku1031.pocketop.ui.GuestCursor.HEADER;
@@ -676,16 +676,16 @@ public class GuiService extends Service {
     /**
      * 지난 pulseaudio 가 남긴 마이크 fifo 를 지우는 bash 조각 (#420 실기 12-06). module-pipe-source 는 pipe-sink 와 달리 fifo 가 있으면
      * 실패한다 (pulseaudio 16 module-pipe-source.c: {@code mkfifo} 가 EEXIST 여도 {@code goto fail}, pipe-sink 는 EEXIST 를 넘긴다) —
-     * .nofail 이라 조용히 'Deck 마이크' 소스만 없어진다. 살아 있는 pulseaudio 가 있으면(STALE_PULSE_PID 뒤에도 pid 파일이 남음) 그것의
+     * .nofail 이라 조용히 'Pocketop 마이크' 소스만 없어진다. 살아 있는 pulseaudio 가 있으면(STALE_PULSE_PID 뒤에도 pid 파일이 남음) 그것의
      * fifo 이므로 두고, fifo 일 때만 지운다. STALE_PULSE_PID 뒤에 붙인다
      */
     static final String STALE_MIC_FIFO = "live=; for f in /tmp/pulse-*/pid \"$HOME\"/.config/pulse/*-runtime/pid; do [ -f \"$f\" ] && live=1; done;"
-            + " [ -n \"$live\" ] || { [ -p /run/deck/mic.fifo ] && rm -f /run/deck/mic.fifo; };";
+            + " [ -n \"$live\" ] || { [ -p /run/pocketop/mic.fifo ] && rm -f /run/pocketop/mic.fifo; };";
 
     @NotShown("게스트 설정 파일의 주석")
     private static final String PULSE_HEAD = "# Pocketop: 게스트 소리 → 파이프 → 앱(AudioTrack) → 고른 스피커\n";
 
-    /** 게스트 PulseAudio: 소리를 /run/deck/audio.fifo 로 → AudioOut 이 재생, 폰 마이크는 메인 프로세스의 media.Mic → /run/deck/mic.fifo → 소스 deck_mic (#420) */
+    /** 게스트 PulseAudio: 소리를 /run/pocketop/audio.fifo 로 → AudioOut 이 재생, 폰 마이크는 메인 프로세스의 media.Mic → /run/pocketop/mic.fifo → 소스 pocketop_mic (#420) */
     private synchronized void startPulse() {
         Process old = pulse;
         if (old != null && old.isAlive()) return;
@@ -693,22 +693,22 @@ public class GuiService extends Service {
             File conf = new File(LinuxRuntime.root(), GuestScripts.PULSE);
             conf.getParentFile().mkdirs();
             java.nio.file.Files.write(conf.toPath(), (PULSE_HEAD
-                    + "load-module module-native-protocol-unix auth-anonymous=1 socket=/run/deck/pulse-native\n"
-                    + "load-module module-pipe-sink file=/run/deck/audio.fifo sink_name=deck sink_properties=device.description=Pocketop format=s16le rate=48000 channels=2\n"
-                    + "set-default-sink deck\n"
-                    // 폰 마이크 (#420): 메인 프로세스의 media.Mic 이 /run/deck/mic.fifo 에 쓴다. 게스트 앱이 이 소스를 쓰는 동안만 마이크를 켠다.
+                    + "load-module module-native-protocol-unix auth-anonymous=1 socket=/run/pocketop/pulse-native\n"
+                    + "load-module module-pipe-sink file=/run/pocketop/audio.fifo sink_name=pocketop sink_properties=device.description=Pocketop format=s16le rate=48000 channels=2\n"
+                    + "set-default-sink pocketop\n"
+                    // 폰 마이크 (#420): 메인 프로세스의 media.Mic 이 /run/pocketop/mic.fifo 에 쓴다. 게스트 앱이 이 소스를 쓰는 동안만 마이크를 켠다.
                     // .nofail: 이 아래가 실패해도 pulseaudio 가 끝나지 않게 (-n 이라 load-module 하나만 실패해도 데몬째 내려가 소리 내보내기까지 잃는다)
                     + ".nofail\n"
-                    + "load-module module-pipe-source file=/run/deck/mic.fifo source_name=" + io.github.gjaku1031.pocketop.media.MicDemand.SOURCE
+                    + "load-module module-pipe-source file=/run/pocketop/mic.fifo source_name=" + io.github.gjaku1031.pocketop.media.MicDemand.SOURCE
                     + " source_properties='device.description=\"" + Texts.get(R.string.guest_mic_name) + "\"' format=s16le rate=" + io.github.gjaku1031.pocketop.media.MicDemand.RATE + " channels=1\n"
                     + "set-default-source " + io.github.gjaku1031.pocketop.media.MicDemand.SOURCE + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
             // bash 를 거쳐 실행: 훅이 RUNPATH(/usr/lib/pulseaudio 등)를 라이브러리 경로에 넣어 준다.
             // 먼저 지난 pulseaudio 의 pid 파일을 지운다 (#299): 게스트 /tmp 는 폰 저장소라 재설치 뒤에도 남고, 그 번호를
             // 안드로이드의 남의 프로세스가 쓰면 살아 있나 검사가 EPERM 이라 '이미 돎'으로 보고 새 pulseaudio 가 바로 끝난다.
             // 그 번호가 정말 pulseaudio 일 때만 둔다 (그때는 새 것이 '이미 돎'으로 끝나는 게 맞다)
-            // 그다음 지난 pulseaudio 가 남긴 mic.fifo 를 지운다 (STALE_MIC_FIFO: 남아 있으면 'Deck 마이크' 소스가 안 생긴다)
+            // 그다음 지난 pulseaudio 가 남긴 mic.fifo 를 지운다 (STALE_MIC_FIFO: 남아 있으면 'Pocketop 마이크' 소스가 안 생긴다)
             ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", STALE_PULSE_PID + " " + STALE_MIC_FIFO
-                    + " exec pulseaudio -n -F /etc/deck/pulse.pa --daemonize=no"
+                    + " exec pulseaudio -n -F /etc/pocketop/pulse.pa --daemonize=no"
                     + " --exit-idle-time=-1 --disable-shm=yes --system=no --realtime=no --high-priority=no --log-target=stderr");
             pb.redirectErrorStream(true);
             pb.redirectOutput(new File(new File(getFilesDir(), "gui"), "pulse.log"));
@@ -738,7 +738,7 @@ public class GuiService extends Service {
             writeDesktopScripts();
             int w, h;
             synchronized (lock) { w = outW; h = outH; }
-            ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", "exec /usr/local/bin/deck-desktop " + w + " " + h);
+            ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", "exec /usr/local/bin/pocketop-desktop " + w + " " + h);
             guestEnv(pb);
             pb.redirectErrorStream(true);
             pb.redirectOutput(new File(new File(getFilesDir(), "gui"), "app.log"));
@@ -791,7 +791,7 @@ public class GuiService extends Service {
                 }
                 try { Thread.sleep(250); } catch (InterruptedException e) { return; }
             }
-        }, "deck-gui-desktop-up").start();
+        }, "pocketop-gui-desktop-up").start();
     }
 
     /** 메인 프로세스에 데스크탑 상태를 (#412 ②). 받는 쪽이 없으면(연결 전) 그만: 붙을 때 T_CURSOR_WATCH 에서 다시 알린다 */
@@ -819,10 +819,10 @@ public class GuiService extends Service {
                 sweepDesktop();   // 세션 맨 위만 끝나고 남은 것: 이 프로세스가 없어지면 치울 곳이 없다
             } catch (InterruptedException ignored) { }
             android.os.Process.killProcess(android.os.Process.myPid());
-        }, "deck-gui-quit").start();
+        }, "pocketop-gui-quit").start();
     }
 
-    // ---- 데스크탑 한글: Deck 이 조합한 글자를 게스트 deck-ime (KWin 입력기 자리) 로 ----
+    // ---- 데스크탑 한글: Pocketop 이 조합한 글자를 게스트 pocketop-ime (KWin 입력기 자리) 로 ----
     private android.net.LocalSocket ime;
     private OutputStream imeOut;
     private InputStream imeIn;
@@ -833,14 +833,14 @@ public class GuiService extends Service {
     private int imeOwed;
 
     /**
-     * 'P' 조합 중 글자, 'C' 완성 글자, 'F' 앱 메뉴의 검색칸 기다리기. 'C' 는 deck-ime 의 답(KWin 이 그 글자를 처리했다)을 기다린다: 뒤따르는 키보다 먼저 들어가게.
+     * 'P' 조합 중 글자, 'C' 완성 글자, 'F' 앱 메뉴의 검색칸 기다리기. 'C' 는 pocketop-ime 의 답(KWin 이 그 글자를 처리했다)을 기다린다: 뒤따르는 키보다 먼저 들어가게.
      * 밀린 답부터 읽는다. 하나만 읽으면 지나친 답을 이번 답으로 알아, 그 뒤로는 기다리지 않고 지나간다
      */
     private synchronized void imeSend(char kind, String text) {
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
                 if (ime == null) {
-                    File f = new File(getFilesDir(), ".wayland-rt/deck-ime.sock");
+                    File f = new File(getFilesDir(), ".wayland-rt/pocketop-ime.sock");
                     android.net.LocalSocket s = new android.net.LocalSocket();
                     s.connect(new android.net.LocalSocketAddress(f.getPath(), android.net.LocalSocketAddress.Namespace.FILESYSTEM));
                     ime = s; imeOut = s.getOutputStream(); imeIn = s.getInputStream();
@@ -857,7 +857,7 @@ public class GuiService extends Service {
                             if (left <= 0) break;
                             ime.setSoTimeout((int) left);
                             int b = imeIn.read();
-                            if (b < 0) throw new java.io.IOException("deck-ime 가 연결을 닫음");
+                            if (b < 0) throw new java.io.IOException("pocketop-ime 가 연결을 닫음");
                             if (b == '\n') imeOwed--;
                         }
                     } catch (java.net.SocketTimeoutException ignored) { }
@@ -866,7 +866,7 @@ public class GuiService extends Service {
             } catch (Exception e) {
                 try { if (ime != null) ime.close(); } catch (Exception ignored) { }
                 ime = null;
-                if (attempt == 1) Log.w(TAG, "deck-ime: " + e);
+                if (attempt == 1) Log.w(TAG, "pocketop-ime: " + e);
             }
         }
     }

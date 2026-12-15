@@ -5,7 +5,7 @@
  * <li>{@link io.github.gjaku1031.pocketop.capability.CapabilityTable}: 읽은 값에서 표를 만드는 규칙 (단위 시험).</li>
  * <li>{@link io.github.gjaku1031.pocketop.capability.Api}: 안드로이드 판 검사. {@code SDK_INT} 는 이 패키지에서만 본다
  *     (CI 의 {@code tools/ci/sdk-int-check.py}).</li>
- * <li>{@link io.github.gjaku1031.pocketop.capability.DexWatch}: DeX 가 모니터를 가져가면 Deck 알림 하나.</li>
+ * <li>{@link io.github.gjaku1031.pocketop.capability.DexWatch}: DeX 가 모니터를 가져가면 Pocketop 알림 하나.</li>
  * </ul>
  */
 package io.github.gjaku1031.pocketop.capability;

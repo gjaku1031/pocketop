@@ -10,7 +10,7 @@ import io.github.gjaku1031.pocketop.SettingsPage.Values;
 import io.github.gjaku1031.pocketop.input.KeyboardLayout;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 
@@ -38,7 +38,7 @@ class SettingsPageTest {
 
     @Test void 예전_모양의_줄은_셋으로_나뉘어_빠짐없이_있다() {
         Values v = values(Map.of(), false, false);
-        assertEquals(List.of("theme", "deckColor", "widgets", "language"), ids(Group.LOOK, v));
+        assertEquals(List.of("theme", "phoneColor", "widgets", "language"), ids(Group.LOOK, v));
         assertEquals(List.of("terminal_note", "phoneTextSize", "termTheme", "theme_import", "termFont", "hangulFont", "font_import", "lineHeight", "cellWidth", "cursorShape", "cursorBlink"),
                 ids(Group.TERMINAL, v));
         assertEquals(List.of("keyboardLayout", "hangulToggle", "mouseSpeed", "cursorScale", "shellInput"), ids(Group.INPUT, v));
@@ -58,7 +58,7 @@ class SettingsPageTest {
     @Test void 묶음을_나누기_앞에_고른_값이_그대로_보인다() {
         TermTheme theme = TermTheme.BUILT_IN.get(1);
         Values v = values(Map.of("phoneTextSize", 28, "termTheme", theme.name, "termFont", "d2coding", "hangulFont", "system", "mouseSpeed", 2.5f,
-                "cursorScale", 1.5f, "cursorShape", "bar", "keyboardLayout", "de", "deckColor", "plum", "language", "en"), false, false);
+                "cursorScale", 1.5f, "cursorShape", "bar", "keyboardLayout", "de", "phoneColor", "plum", "language", "en"), false, false);
         assertEquals("28px", row("phoneTextSize", v).value());
         assertEquals(theme.label(), row("termTheme", v).value());
         assertEquals("D2Coding", row("termFont", v).value());
@@ -67,52 +67,52 @@ class SettingsPageTest {
         assertEquals("1.5×", row("cursorScale", v).value());
         assertEquals("막대", row("cursorShape", v).value());
         assertEquals("독일어", row("keyboardLayout", v).value());
-        assertEquals("짙은 자주", row("deckColor", v).value());
+        assertEquals("짙은 자주", row("phoneColor", v).value());
         assertEquals("English", row("language", v).value());
     }
 
     @Test void 저장된_값을_보이고_없으면_기본값() {
         Values v = values(Map.of(), false, false);
-        assertEquals("남색", row(DeckSettings.DECK_COLOR, v).value());
-        assertEquals("기기 따라", row(DeckSettings.LANGUAGE, v).value());
-        assertEquals(TermTheme.BUILT_IN.get(0).label(), row(DeckSettings.TERM_THEME, v).value());
-        v = values(Map.of(DeckSettings.DECK_COLOR, "plum", DeckSettings.LANGUAGE, "en", DeckSettings.PHONE_TEXT_SIZE, 28, DeckSettings.TERM_THEME, "지운 테마"), false, false);
-        assertEquals("짙은 자주", row(DeckSettings.DECK_COLOR, v).value());
-        assertEquals("English", row(DeckSettings.LANGUAGE, v).value());
-        assertEquals("28px", row(DeckSettings.PHONE_TEXT_SIZE, v).value());
-        assertEquals(TermTheme.BUILT_IN.get(0).label(), row(DeckSettings.TERM_THEME, v).value(), "없는 테마면 실제로 쓰는 것");
-        assertEquals(List.of("plum"), SettingsPage.options(DeckSettings.DECK_COLOR, v).stream().filter(SettingsPage.Option::on).map(SettingsPage.Option::value).toList());
+        assertEquals("남색", row(PocketopSettings.PHONE_COLOR, v).value());
+        assertEquals("기기 따라", row(PocketopSettings.LANGUAGE, v).value());
+        assertEquals(TermTheme.BUILT_IN.get(0).label(), row(PocketopSettings.TERM_THEME, v).value());
+        v = values(Map.of(PocketopSettings.PHONE_COLOR, "plum", PocketopSettings.LANGUAGE, "en", PocketopSettings.PHONE_TEXT_SIZE, 28, PocketopSettings.TERM_THEME, "지운 테마"), false, false);
+        assertEquals("짙은 자주", row(PocketopSettings.PHONE_COLOR, v).value());
+        assertEquals("English", row(PocketopSettings.LANGUAGE, v).value());
+        assertEquals("28px", row(PocketopSettings.PHONE_TEXT_SIZE, v).value());
+        assertEquals(TermTheme.BUILT_IN.get(0).label(), row(PocketopSettings.TERM_THEME, v).value(), "없는 테마면 실제로 쓰는 것");
+        assertEquals(List.of("plum"), SettingsPage.options(PocketopSettings.PHONE_COLOR, v).stream().filter(SettingsPage.Option::on).map(SettingsPage.Option::value).toList());
     }
 
     @Test void 테마_줄은_지금_테마를_보이고_테마의_배경색은_고른_것과_가린다() {
-        Values v = values(Map.of(DeckSettings.DECK_COLOR, "#ececec"), false, false);
-        assertEquals("Mac light", row(DeckSettings.THEME, v).value());
-        assertEquals(SettingsPage.Press.What.THEMES, SettingsPage.press(row(DeckSettings.THEME, v)).what());
-        assertEquals("테마의 색 #ececec", row(DeckSettings.DECK_COLOR, v).value());
-        assertEquals(List.of(), SettingsPage.options(DeckSettings.DECK_COLOR, v).stream().filter(SettingsPage.Option::on).toList());
+        Values v = values(Map.of(PocketopSettings.PHONE_COLOR, "#ececec"), false, false);
+        assertEquals("Mac light", row(PocketopSettings.THEME, v).value());
+        assertEquals(SettingsPage.Press.What.THEMES, SettingsPage.press(row(PocketopSettings.THEME, v)).what());
+        assertEquals("테마의 색 #ececec", row(PocketopSettings.PHONE_COLOR, v).value());
+        assertEquals(List.of(), SettingsPage.options(PocketopSettings.PHONE_COLOR, v).stream().filter(SettingsPage.Option::on).toList());
     }
 
     @Test void 글자_크기는_범위_끝에서_멈춘다() {
-        DeckSettings.Slider s = (DeckSettings.Slider) DeckSettings.item(DeckSettings.PHONE_TEXT_SIZE);
-        Values top = values(Map.of(DeckSettings.PHONE_TEXT_SIZE, (int) s.max), false, false);
-        assertEquals(String.valueOf((int) s.max), SettingsPage.step(DeckSettings.PHONE_TEXT_SIZE, 1, top).get("value"));
-        assertEquals(String.valueOf((int) (s.max - s.step)), SettingsPage.step(DeckSettings.PHONE_TEXT_SIZE, -1, top).get("value"));
+        PocketopSettings.Slider s = (PocketopSettings.Slider) PocketopSettings.item(PocketopSettings.PHONE_TEXT_SIZE);
+        Values top = values(Map.of(PocketopSettings.PHONE_TEXT_SIZE, (int) s.max), false, false);
+        assertEquals(String.valueOf((int) s.max), SettingsPage.step(PocketopSettings.PHONE_TEXT_SIZE, 1, top).get("value"));
+        assertEquals(String.valueOf((int) (s.max - s.step)), SettingsPage.step(PocketopSettings.PHONE_TEXT_SIZE, -1, top).get("value"));
     }
 
     @Test void 소수_설정은_한_칸씩_가고_끝에서_멈춘다() {
         float at = 1.0f;
-        for (int i = 0; i < 4; i++) at = Float.parseFloat(SettingsPage.step(DeckSettings.LINE_HEIGHT, 1, values(Map.of(DeckSettings.LINE_HEIGHT, at), false, false)).get("value"));
-        assertEquals("1.20", SettingsPage.step(DeckSettings.LINE_HEIGHT, 1, values(Map.of(DeckSettings.LINE_HEIGHT, 1.15f), false, false)).get("value"));
+        for (int i = 0; i < 4; i++) at = Float.parseFloat(SettingsPage.step(PocketopSettings.LINE_HEIGHT, 1, values(Map.of(PocketopSettings.LINE_HEIGHT, at), false, false)).get("value"));
+        assertEquals("1.20", SettingsPage.step(PocketopSettings.LINE_HEIGHT, 1, values(Map.of(PocketopSettings.LINE_HEIGHT, 1.15f), false, false)).get("value"));
         assertEquals(1.2f, at);
-        assertEquals("1.20×", row(DeckSettings.LINE_HEIGHT, values(Map.of(DeckSettings.LINE_HEIGHT, at), false, false)).value());
-        assertEquals("4.00", SettingsPage.step(DeckSettings.MOUSE_SPEED, 1, values(Map.of(DeckSettings.MOUSE_SPEED, 4.0f), false, false)).get("value"));
+        assertEquals("1.20×", row(PocketopSettings.LINE_HEIGHT, values(Map.of(PocketopSettings.LINE_HEIGHT, at), false, false)).value());
+        assertEquals("4.00", SettingsPage.step(PocketopSettings.MOUSE_SPEED, 1, values(Map.of(PocketopSettings.MOUSE_SPEED, 4.0f), false, false)).get("value"));
     }
 
     /** 설정 항목마다 사람이 바꿀 화면이 있어야 한다 (#31). 여기 적은 것은 다른 화면에 있다 */
     @Test void 설정_화면에_없는_항목은_까닭이_있다() {
-        java.util.Set<String> elsewhere = java.util.Set.of(DeckSettings.CAMERA_FACING, DeckSettings.CAMERA_ORIENTATION, DeckSettings.MIC_DEVICE);   // 데스크탑 페이지의 타일
+        java.util.Set<String> elsewhere = java.util.Set.of(PocketopSettings.CAMERA_FACING, PocketopSettings.CAMERA_ORIENTATION, PocketopSettings.MIC_DEVICE);   // 데스크탑 페이지의 타일
         Values v = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, List.of(), PacesetterStatus.APPLIED)).monitor(dell(120, 120));
-        for (DeckSettings.Item i : DeckSettings.ITEMS) assertEquals(!elsewhere.contains(i.key), row(i.key, v) != null, i.key);
+        for (PocketopSettings.Item i : PocketopSettings.ITEMS) assertEquals(!elsewhere.contains(i.key), row(i.key, v) != null, i.key);
     }
 
     private static MonitorSummary dell(double hz, int picked) {
@@ -120,18 +120,18 @@ class SettingsPageTest {
     }
 
     @Test void 주사율_줄은_바꿀_수_있다는_것과_할_일을_보인다() {
-        Row r = row(DeckSettings.MONITOR_HZ, values(Map.of(), false, false).monitor(dell(119.998, 120)));
+        Row r = row(PocketopSettings.MONITOR_HZ, values(Map.of(), false, false).monitor(dell(119.998, 120)));
         assertEquals(SettingsPage.Kind.CHANGE, r.kind());
         assertEquals("120Hz", r.value());
         assertEquals(null, r.sub());
         assertEquals(SettingsPage.Press.What.RATES, SettingsPage.press(r).what());
-        Row waiting = row(DeckSettings.MONITOR_HZ, values(Map.of(), false, false).monitor(dell(119.998, 144)));
+        Row waiting = row(PocketopSettings.MONITOR_HZ, values(Map.of(), false, false).monitor(dell(119.998, 144)));
         assertEquals("120Hz · 케이블을 다시 꽂으면 144Hz", waiting.value());
         assertTrue(waiting.sub().contains("무선 디버깅"), "다시 꽂아도 안 걸리는 까닭까지");
     }
 
     @Test void 고를_수_없는_폰의_주사율_줄은_목록_보기다() {
-        Row r = row(DeckSettings.MONITOR_HZ, values(Map.of(), false, false).monitor(dell(60, 0)));
+        Row r = row(PocketopSettings.MONITOR_HZ, values(Map.of(), false, false).monitor(dell(60, 0)));
         assertEquals(SettingsPage.Kind.VIEW, r.kind());
         assertEquals(SettingsPage.Press.What.RATES, SettingsPage.press(r).what());
     }
@@ -142,7 +142,7 @@ class SettingsPageTest {
 
     @Test void 모니터_묶음은_정보와_주사율과_기준_화면과_알림이다() {
         Values v = values(Map.of(), false, false, PAIRED).monitor(dell(119.998, 120));
-        assertEquals(List.of("monitor_name", "monitor_resolution", DeckSettings.MONITOR_HZ, DeckSettings.PACESETTER, "pacesetter_again", DeckSettings.MONITOR_NOTICES), monitorRows(v));
+        assertEquals(List.of("monitor_name", "monitor_resolution", PocketopSettings.MONITOR_HZ, PocketopSettings.PACESETTER, "pacesetter_again", PocketopSettings.MONITOR_NOTICES), monitorRows(v));
         assertEquals("DELL S2725DC", row("monitor_name", v).value());
         assertEquals("2560×1440", row("monitor_resolution", v).value());
         Values waking = v.monitor(new MonitorSummary("DELL", 2560, 1440, 0, List.of(60), 60, "모니터 깨어나는 중"));
@@ -153,7 +153,7 @@ class SettingsPageTest {
 
     @Test void 모니터가_없어도_모니터_묶음은_멀쩡하다() {
         Values v = values(Map.of(), false, false, PAIRED);
-        assertEquals(List.of("cable_help", "monitor_name", DeckSettings.PACESETTER, "pacesetter_again", DeckSettings.MONITOR_NOTICES), monitorRows(v));
+        assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PACESETTER, "pacesetter_again", PocketopSettings.MONITOR_NOTICES), monitorRows(v));
         assertEquals("연결된 모니터 없음", row("monitor_name", v).value());
     }
 
@@ -169,17 +169,17 @@ class SettingsPageTest {
     }
 
     @Test void 기준_화면의_지금은_켜고_끄는_줄이_없거나_다시_걸_수_없어도_보인다() {
-        Values notUsed = values(Map.of(DeckSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(false, Pairing.PAIRED, List.of(), PacesetterStatus.NOT_USED));
-        assertEquals(List.of("cable_help", "monitor_name", "pacesetter_state", DeckSettings.MONITOR_NOTICES), monitorRows(notUsed));
+        Values notUsed = values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(false, Pairing.PAIRED, List.of(), PacesetterStatus.NOT_USED));
+        assertEquals(List.of("cable_help", "monitor_name", "pacesetter_state", PocketopSettings.MONITOR_NOTICES), monitorRows(notUsed));
         assertTrue(row("pacesetter_state", notUsed).sub().contains("무선 디버깅 쓰기"), "무엇을 하면 되는지");
         Values notPaired = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.NONE, List.of(), PacesetterStatus.NOT_PAIRED));
-        assertEquals(List.of("cable_help", "monitor_name", DeckSettings.PACESETTER, "pacesetter_state", DeckSettings.MONITOR_NOTICES), monitorRows(notPaired));
-        Values off = values(Map.of(DeckSettings.PACESETTER, "off"), false, false, PAIRED);
-        assertEquals(List.of("cable_help", "monitor_name", DeckSettings.PACESETTER, DeckSettings.MONITOR_NOTICES), monitorRows(off), "끈 것은 스위치가 말한다");
+        assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PACESETTER, "pacesetter_state", PocketopSettings.MONITOR_NOTICES), monitorRows(notPaired));
+        Values off = values(Map.of(PocketopSettings.PACESETTER, "off"), false, false, PAIRED);
+        assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PACESETTER, PocketopSettings.MONITOR_NOTICES), monitorRows(off), "끈 것은 스위치가 말한다");
     }
 
     @Test void 한_줄은_한_묶음에만_있다() {
-        Values v = values(Map.of(DeckSettings.DEVELOPER, true), true, true, PAIRED).monitor(dell(120, 144));
+        Values v = values(Map.of(PocketopSettings.DEVELOPER, true), true, true, PAIRED).monitor(dell(120, 144));
         List<String> ids = new java.util.ArrayList<>();
         for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) ids.add(r.id());
         assertEquals(new java.util.HashSet<>(ids).size(), ids.size(), ids.toString());
@@ -187,71 +187,71 @@ class SettingsPageTest {
 
     @Test void 건너뛰기는_개발판에서_개발자_옵션을_켰을_때만() {
         assertEquals(null, row("skip", values(Map.of(), true, false)));
-        assertEquals(null, row("skip", values(Map.of(DeckSettings.DEVELOPER, true), false, false)));
-        Row r = row("skip", values(Map.of(DeckSettings.DEVELOPER, true), true, true));
+        assertEquals(null, row("skip", values(Map.of(PocketopSettings.DEVELOPER, true), false, false)));
+        Row r = row("skip", values(Map.of(PocketopSettings.DEVELOPER, true), true, true));
         // 확장을 저장소 주소로 더하는 것은 정식판에도 있지만 개발자 옵션 안에만 (결정 92)
         assertEquals(null, row("extension_add", values(Map.of(), true, false)));
-        assertEquals(SettingsPage.Press.What.EXTENSION_ADD, SettingsPage.press(row("extension_add", values(Map.of(DeckSettings.DEVELOPER, true), false, false))).what());
+        assertEquals(SettingsPage.Press.What.EXTENSION_ADD, SettingsPage.press(row("extension_add", values(Map.of(PocketopSettings.DEVELOPER, true), false, false))).what());
         assertTrue(r.on());
         assertEquals(SettingsPage.Press.What.SKIP, SettingsPage.press(r).what());
     }
 
     @Test void 서버의_에이전트_스위치는_개발자_옵션_안에만_있고_명령으로_켠다() {
-        assertEquals(null, row(DeckSettings.SERVER_AGENTS, values(Map.of(DeckSettings.SERVER_AGENTS, true), false, false)), "개발자 옵션이 꺼져 있다");
-        Row off = row(DeckSettings.SERVER_AGENTS, values(Map.of(DeckSettings.DEVELOPER, true), false, false));
+        assertEquals(null, row(PocketopSettings.SERVER_AGENTS, values(Map.of(PocketopSettings.SERVER_AGENTS, true), false, false)), "개발자 옵션이 꺼져 있다");
+        Row off = row(PocketopSettings.SERVER_AGENTS, values(Map.of(PocketopSettings.DEVELOPER, true), false, false));
         assertFalse(off.on());
         assertEquals("server_agents_on", SettingsPage.press(off).command());
-        Row on = row(DeckSettings.SERVER_AGENTS, values(Map.of(DeckSettings.DEVELOPER, true, DeckSettings.SERVER_AGENTS, true), false, false));
+        Row on = row(PocketopSettings.SERVER_AGENTS, values(Map.of(PocketopSettings.DEVELOPER, true, PocketopSettings.SERVER_AGENTS, true), false, false));
         assertTrue(on.on());
         assertEquals("server_agents_off", SettingsPage.press(on).command());
     }
 
     @Test void 개발자_옵션은_켜고_끄는_명령을_부른다() {
-        assertEquals("developer_on", SettingsPage.press(row(DeckSettings.DEVELOPER, values(Map.of(), false, false))).command());
-        assertEquals("developer_off", SettingsPage.press(row(DeckSettings.DEVELOPER, values(Map.of(DeckSettings.DEVELOPER, true), false, false))).command());
+        assertEquals("developer_on", SettingsPage.press(row(PocketopSettings.DEVELOPER, values(Map.of(), false, false))).command());
+        assertEquals("developer_off", SettingsPage.press(row(PocketopSettings.DEVELOPER, values(Map.of(PocketopSettings.DEVELOPER, true), false, false))).command());
         assertEquals("log_export", SettingsPage.press(row("export", values(Map.of(), false, false))).command());
         assertEquals(SettingsPage.Press.What.WIDGETS, SettingsPage.press(row("widgets", values(Map.of(), false, false))).what());
         assertEquals(SettingsPage.Press.What.REPORT, SettingsPage.press(row("report", values(Map.of(), false, false))).what());
     }
 
     @Test void 무선_디버깅_쓰기와_자동_시작은_같은_명령으로_뒤집는다() {
-        Row use = row(DeckSettings.WIRELESS_USE, values(Map.of(), false, false));
+        Row use = row(PocketopSettings.WIRELESS_USE, values(Map.of(), false, false));
         assertTrue(use.on(), "기본은 켬");
-        assertEquals(new SettingsPage.Press(SettingsPage.Press.What.COMMAND, SettingsPage.SET, SettingsPage.set(DeckSettings.WIRELESS_USE, "off")), SettingsPage.press(use));
-        Row auto = row(DeckSettings.AUTO_START, values(Map.of(DeckSettings.AUTO_START, "off"), false, false));
+        assertEquals(new SettingsPage.Press(SettingsPage.Press.What.COMMAND, SettingsPage.SET, SettingsPage.set(PocketopSettings.WIRELESS_USE, "off")), SettingsPage.press(use));
+        Row auto = row(PocketopSettings.AUTO_START, values(Map.of(PocketopSettings.AUTO_START, "off"), false, false));
         assertFalse(auto.on());
-        assertEquals(SettingsPage.set(DeckSettings.AUTO_START, "on"), SettingsPage.press(auto).args());
+        assertEquals(SettingsPage.set(PocketopSettings.AUTO_START, "on"), SettingsPage.press(auto).args());
     }
 
     @Test void 모니터에서도_알림_받기는_기본이_켬이고_같은_명령으로_끈다() {
-        Row on = row(DeckSettings.MONITOR_NOTICES, values(Map.of(), false, false));
+        Row on = row(PocketopSettings.MONITOR_NOTICES, values(Map.of(), false, false));
         assertTrue(on.on(), "기본은 켬");
-        assertEquals(new SettingsPage.Press(SettingsPage.Press.What.COMMAND, SettingsPage.SET, SettingsPage.set(DeckSettings.MONITOR_NOTICES, "off")), SettingsPage.press(on));
-        Row off = row(DeckSettings.MONITOR_NOTICES, values(Map.of(DeckSettings.MONITOR_NOTICES, "off"), false, false));
+        assertEquals(new SettingsPage.Press(SettingsPage.Press.What.COMMAND, SettingsPage.SET, SettingsPage.set(PocketopSettings.MONITOR_NOTICES, "off")), SettingsPage.press(on));
+        Row off = row(PocketopSettings.MONITOR_NOTICES, values(Map.of(PocketopSettings.MONITOR_NOTICES, "off"), false, false));
         assertFalse(off.on());
-        assertEquals(SettingsPage.set(DeckSettings.MONITOR_NOTICES, "on"), SettingsPage.press(off).args());
+        assertEquals(SettingsPage.set(PocketopSettings.MONITOR_NOTICES, "on"), SettingsPage.press(off).args());
     }
 
     @Test void 키보드_배열_줄은_따름이면_알아낸_배열을_보이고_고르면_그_값을_보인다() {
         // 읽을 수 있는 폰, 바깥 키보드에서 독일어를 알아냄
         Values read = keyboard(Map.of(), new SettingsPage.Keyboard(true, KeyboardLayout.DE));
-        Row r = row(DeckSettings.KEYBOARD_LAYOUT, read);
+        Row r = row(PocketopSettings.KEYBOARD_LAYOUT, read);
         assertEquals("안드로이드 설정 따름 · 독일어", r.value());
         assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(r).what());
         // 알아내지 못했으면 미국 배열로 간다는 것까지 보인다
-        assertEquals("안드로이드 설정 따름 · 영어 (미국) · 한국어", row(DeckSettings.KEYBOARD_LAYOUT, keyboard(Map.of(), new SettingsPage.Keyboard(true, null))).value());
+        assertEquals("안드로이드 설정 따름 · 영어 (미국) · 한국어", row(PocketopSettings.KEYBOARD_LAYOUT, keyboard(Map.of(), new SettingsPage.Keyboard(true, null))).value());
         // 고른 값이 먼저다: 알아낸 것은 보이지 않는다
-        Values picked = keyboard(Map.of(DeckSettings.KEYBOARD_LAYOUT, "fr"), new SettingsPage.Keyboard(true, KeyboardLayout.DE));
-        assertEquals("프랑스어", row(DeckSettings.KEYBOARD_LAYOUT, picked).value());
+        Values picked = keyboard(Map.of(PocketopSettings.KEYBOARD_LAYOUT, "fr"), new SettingsPage.Keyboard(true, KeyboardLayout.DE));
+        assertEquals("프랑스어", row(PocketopSettings.KEYBOARD_LAYOUT, picked).value());
         // 읽지 못하는 폰(안드로이드 12 이하): 따른다고 하지 않고, 골라 달라고 한다
-        Row manual = row(DeckSettings.KEYBOARD_LAYOUT, keyboard(Map.of(), SettingsPage.Keyboard.NONE));
+        Row manual = row(PocketopSettings.KEYBOARD_LAYOUT, keyboard(Map.of(), SettingsPage.Keyboard.NONE));
         assertEquals("영어 (미국) · 한국어", manual.value());
         assertTrue(manual.sub().contains("골라"), manual.sub());
         assertFalse(r.sub().contains("골라 주세요"), r.sub());
     }
 
     @Test void 키보드_배열은_따름과_배열_표의_차례대로_고른다() {
-        List<SettingsPage.Option> o = SettingsPage.options(DeckSettings.KEYBOARD_LAYOUT, keyboard(Map.of(DeckSettings.KEYBOARD_LAYOUT, "de"), SettingsPage.Keyboard.NONE));
+        List<SettingsPage.Option> o = SettingsPage.options(PocketopSettings.KEYBOARD_LAYOUT, keyboard(Map.of(PocketopSettings.KEYBOARD_LAYOUT, "de"), SettingsPage.Keyboard.NONE));
         assertEquals(KeyboardLayout.values().length + 1, o.size());
         assertEquals(KeyboardLayout.AUTO, o.get(0).value());
         assertEquals("us", o.get(1).value());
@@ -306,7 +306,7 @@ class SettingsPageTest {
 
     @Test void 쓰지_않으면_페어링_줄이_없고_빠른_타일은_남는다() {
         // 타일은 폰의 무선 디버깅이다: Pocketop 이 쓰지 않아도 폰에서는 켜져 있을 수 있다
-        Values off = values(Map.of(DeckSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, List.of(), PacesetterStatus.APPLIED));
+        Values off = values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, List.of(), PacesetterStatus.APPLIED));
         assertEquals(null, row("pair", off));
         assertTrue(row("wireless", off).on());
         assertEquals(SettingsPage.Press.What.WIRELESS, SettingsPage.press(row("wireless", off)).what());
@@ -350,9 +350,9 @@ class SettingsPageTest {
     }
 
     @Test void 글꼴과_테마는_고르거나_파일로_가져온다() {
-        Values v = values(Map.of(DeckSettings.TERM_FONT, "d2coding"), false, false);
-        assertEquals("D2Coding", row(DeckSettings.TERM_FONT, v).value());
-        assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(row(DeckSettings.HANGUL_FONT, v)).what());
+        Values v = values(Map.of(PocketopSettings.TERM_FONT, "d2coding"), false, false);
+        assertEquals("D2Coding", row(PocketopSettings.TERM_FONT, v).value());
+        assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(row(PocketopSettings.HANGUL_FONT, v)).what());
         for (String command : SettingsPage.FILE_COMMANDS)
             assertEquals(new SettingsPage.Press(SettingsPage.Press.What.FILE, command, Map.of()), SettingsPage.press(row(command, v)));
     }
@@ -360,20 +360,20 @@ class SettingsPageTest {
     @Test void 기준_화면은_페어링했고_켜_두었을_때만_다시_걸_수_있다() {
         SettingsPage.Connection paired = new SettingsPage.Connection(true, Pairing.PAIRED, List.of(), PacesetterStatus.FAILED);
         Values v = values(Map.of(), false, false, paired);
-        assertEquals(SettingsPage.set(DeckSettings.PACESETTER, "off"), SettingsPage.press(row(DeckSettings.PACESETTER, v)).args());
+        assertEquals(SettingsPage.set(PocketopSettings.PACESETTER, "off"), SettingsPage.press(row(PocketopSettings.PACESETTER, v)).args());
         assertEquals("실패", row("pacesetter_again", v).value());
         assertEquals("pacesetter_apply", SettingsPage.press(row("pacesetter_again", v)).command());
-        assertEquals(null, row("pacesetter_again", values(Map.of(DeckSettings.PACESETTER, "off"), false, false, paired)));
+        assertEquals(null, row("pacesetter_again", values(Map.of(PocketopSettings.PACESETTER, "off"), false, false, paired)));
         assertEquals(null, row("pacesetter_again", values(Map.of(), false, false)), "페어링 전");
-        assertEquals(null, row(DeckSettings.PACESETTER, values(Map.of(DeckSettings.WIRELESS_USE, "off"), false, false, paired)));
+        assertEquals(null, row(PocketopSettings.PACESETTER, values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, paired)));
     }
 
     @Test void 크래시_보고는_꺼진_채_시작하고_명령이_아니라_화면이_켠다() {
-        Row off = row(DeckSettings.CRASH_REPORTS, values(Map.of(), false, false));
+        Row off = row(PocketopSettings.CRASH_REPORTS, values(Map.of(), false, false));
         assertFalse(off.on());
-        assertTrue(row(DeckSettings.CRASH_REPORTS, values(Map.of(DeckSettings.CRASH_REPORTS, true), false, false)).on());
+        assertTrue(row(PocketopSettings.CRASH_REPORTS, values(Map.of(PocketopSettings.CRASH_REPORTS, true), false, false)).on());
         assertEquals(SettingsPage.Press.of(SettingsPage.Press.What.CRASH_REPORTS), SettingsPage.press(off));
-        assertFalse(io.github.gjaku1031.pocketop.mcp.SettingsCommands.keys().contains(DeckSettings.CRASH_REPORTS), "에이전트가 사람 대신 동의하지 못한다");
+        assertFalse(io.github.gjaku1031.pocketop.mcp.SettingsCommands.keys().contains(PocketopSettings.CRASH_REPORTS), "에이전트가 사람 대신 동의하지 못한다");
         assertEquals(SettingsPage.Press.What.CRASHES, SettingsPage.press(row("crashes", values(Map.of(), false, false))).what());
     }
 
@@ -381,7 +381,7 @@ class SettingsPageTest {
         List<String> ids = SettingsPage.rows(SettingsPage.Group.ABOUT, values(Map.of(), false, false)).stream().map(Row::id).toList();
         int note = ids.indexOf(SettingsPage.CRASH_NOTE);
         assertTrue(note >= 0, ids.toString());
-        assertEquals(DeckSettings.CRASH_REPORTS, ids.get(note + 1));
+        assertEquals(PocketopSettings.CRASH_REPORTS, ids.get(note + 1));
         assertTrue(row(SettingsPage.CRASH_NOTE, values(Map.of(), false, false)).label().startsWith("보내는 것: "));
     }
 
@@ -391,7 +391,7 @@ class SettingsPageTest {
 
     @Test void 영어면_한글이_없다() {
         TestTexts.use("en");
-        Values v = values(Map.of(DeckSettings.DEVELOPER, true), true, false).monitor(dell(120, 144));
+        Values v = values(Map.of(PocketopSettings.DEVELOPER, true), true, false).monitor(dell(120, 144));
         for (Group g : Group.values()) {
             assertFalse(g.title().matches(".*[가-힣].*"), g.title());
             for (Row r : SettingsPage.rows(g, v))
@@ -407,21 +407,21 @@ class SettingsPageTest {
     }
 
     @Test void 요청을_막거나_알림을_끈_확장은_있을_때만_보이고_누르면_푼다() {
-        for (String key : List.of(DeckSettings.EXTENSIONS_BLOCKED, DeckSettings.EXTENSIONS_MUTED)) {
+        for (String key : List.of(PocketopSettings.EXTENSIONS_BLOCKED, PocketopSettings.EXTENSIONS_MUTED)) {
             assertTrue(SettingsPage.rows(SettingsPage.Group.CONNECTION, values(Map.of(), false, false)).stream().noneMatch(r -> r.id().equals(key)));
             Row r = row(key, values(Map.of(key, "example.b example.a"), false, false));
             assertEquals("example.a, example.b", r.value());
             assertEquals(SettingsPage.Press.What.UNBLOCK, SettingsPage.press(r).what());
         }
-        assertEquals(SettingsPage.set(DeckSettings.EXTENSION_ASKS, "off"), SettingsPage.press(row(DeckSettings.EXTENSION_ASKS, values(Map.of(), false, false))).args());
+        assertEquals(SettingsPage.set(PocketopSettings.EXTENSION_ASKS, "off"), SettingsPage.press(row(PocketopSettings.EXTENSION_ASKS, values(Map.of(), false, false))).args());
     }
 
     @Test void 알림을_끈_대상은_하나씩_켠다() {
-        Map<String, Object> stored = Map.of(DeckSettings.EXTENSION_TARGETS_MUTED, "ssh dev worker\nexample.a build");
-        List<Row> rows = SettingsPage.rows(SettingsPage.Group.CONNECTION, values(stored, false, false)).stream().filter(r -> r.id().startsWith(DeckSettings.EXTENSION_TARGETS_MUTED)).toList();
+        Map<String, Object> stored = Map.of(PocketopSettings.EXTENSION_TARGETS_MUTED, "ssh dev worker\nexample.a build");
+        List<Row> rows = SettingsPage.rows(SettingsPage.Group.CONNECTION, values(stored, false, false)).stream().filter(r -> r.id().startsWith(PocketopSettings.EXTENSION_TARGETS_MUTED)).toList();
         assertEquals(List.of("example.a: \u2068build\u2069", "ssh: \u2068dev worker\u2069"), rows.stream().map(Row::value).toList());
         assertEquals(SettingsPage.Press.What.UNMUTE, SettingsPage.press(rows.get(1)).what());
         assertEquals(new io.github.gjaku1031.pocketop.extension.MutedTargets.Target("ssh", "dev worker"), SettingsPage.mutedTarget(rows.get(1)));
-        assertTrue(SettingsPage.rows(SettingsPage.Group.CONNECTION, values(Map.of(), false, false)).stream().noneMatch(r -> r.id().startsWith(DeckSettings.EXTENSION_TARGETS_MUTED)));
+        assertTrue(SettingsPage.rows(SettingsPage.Group.CONNECTION, values(Map.of(), false, false)).stream().noneMatch(r -> r.id().startsWith(PocketopSettings.EXTENSION_TARGETS_MUTED)));
     }
 }

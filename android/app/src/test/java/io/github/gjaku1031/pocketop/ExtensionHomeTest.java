@@ -49,7 +49,7 @@ class ExtensionHomeTest {
     @Test void 오른쪽_칸을_끈_적이_있으면_껐을_때의_자리도_적는다() {
         installed("b.b");
         assertEquals(Set.of(HomeSlots.Area.HOME), saved.keySet(), "끈 적이 없으면 처음 끌 때 생긴다");
-        List<String> shown = List.of("phoneterm", "ubuntu", "notices", "settings", "deckquit", "b.b/t");
+        List<String> shown = List.of("phoneterm", "ubuntu", "notices", "settings", "pocketopquit", "b.b/t");
         saved.put(HomeSlots.Area.HOME_WIDE, HomeSlots.filled(HomeSlots.Area.HOME_WIDE, shown).save());
         assertEquals(2, installed("a.a", "b.b"));
         int was = at(HomeSlots.Area.HOME_WIDE, "a.a");

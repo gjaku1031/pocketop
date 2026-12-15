@@ -208,7 +208,7 @@ static int same(const char *dir, const char *base) {
     unlink(path); fd = sock(SOCK_DGRAM); do_bind(fd, path);
     printf("링크로: %s, %s\n", err(symlink(path, link_name)), err(send_to(fd2, link_name, 0)));
     struct sockaddr_un hidden = { .sun_family = AF_UNIX }; // 이름이 \0 으로 시작하는 소켓은 그대로
-    snprintf(hidden.sun_path + 1, sizeof(hidden.sun_path) - 1, "deck-166-%d", (int)getpid());
+    snprintf(hidden.sun_path + 1, sizeof(hidden.sun_path) - 1, "pocketop-166-%d", (int)getpid());
     int fd3 = sock(SOCK_DGRAM); bind(fd3, (struct sockaddr *)&hidden, sizeof(hidden));
     printf("파일이 아닌 이름으로: %s\n", err((int)sendto(fd2, "x", 1, 0, (struct sockaddr *)&hidden, sizeof(hidden))));
     close(fd); close(fd2); close(fd3); unlink(link_name); unlink(path); unlink(other);

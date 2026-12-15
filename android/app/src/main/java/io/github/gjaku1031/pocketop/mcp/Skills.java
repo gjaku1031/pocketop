@@ -15,7 +15,7 @@ import java.util.Map;
 /**
  * Skills over MCP (SEP-2640, 확장 {@code io.modelcontextprotocol/skills}) 로 내놓는 스킬들 (#301: 사용법은 이 길로만, 게스트에 SKILL.md 를 깔지 않는다).
  * 스킬 하나 = {@code skill://<이름>/SKILL.md} 와 딸린 파일들. 원본은 APK 의 assets/mcp-skills/<이름>/ 이고 여기는 읽은 바이트만 쥔다.
- * Claude Code 에서는 {@code deck:<이름>} 으로 보인다. 안드로이드 API 를 쓰지 않는다 (SkillsTest).
+ * Claude Code 에서는 {@code pocketop:<이름>} 으로 보인다. 안드로이드 API 를 쓰지 않는다 (SkillsTest).
  */
 public final class Skills {
     public static final String SCHEME = "skill://";

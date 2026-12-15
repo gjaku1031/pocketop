@@ -9,7 +9,7 @@ import java.net.SocketException;
 import java.util.Collections;
 
 /**
- * 머신을 한 번 들여다본다 (#372): 그 머신에 붙여 둔 {@link MachineLink} 로 probe 함수(guest/assets/linux/deck-machine-probe)를 부른다.
+ * 머신을 한 번 들여다본다 (#372): 그 머신에 붙여 둔 {@link MachineLink} 로 probe 함수(guest/assets/linux/pocketop-machine-probe)를 부른다.
  * 폰의 Tailscale IP 를 넘겨 머신 쪽 {@code tailscale status} 에서 폰까지의 길(직결·릴레이)을 찾게 한다. 뒷 스레드 전용.
  */
 public final class MachineProbe {

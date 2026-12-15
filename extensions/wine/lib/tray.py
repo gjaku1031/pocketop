@@ -24,7 +24,7 @@ from gi.repository import Gio, GLib, GLibUnix  # noqa: E402
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 GRACE = 60   # 초. 프로그램이 끝나고 아이콘도 없을 때 기다리는 동안: 스스로 업데이트하고 다시 뜨는 사이
-KO = next((v for v in map(os.environ.get, ("DECK_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
+KO = next((v for v in map(os.environ.get, ("POCKETOP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
 NIM_ADD, NIM_MODIFY, NIM_DELETE, NIM_SETVERSION = 0, 1, 2, 4
 NIF_MESSAGE, NIF_ICON, NIF_TIP, NIF_STATE, NIF_INFO = 1, 2, 4, 8, 16
 NIS_HIDDEN = 1

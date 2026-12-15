@@ -2,7 +2,7 @@
 
 - 상태: 채택 (2026-12-12)
 
-훅(`libddnatv-hook.so`)과 `libdeckgpu.so` 는 우분투 26.04 의 gcc 로 빌드한다 (`tools/guest-bin/build.sh`). 같은 판이면 arm64 에서 빌드하든 x64 에서 교차 컴파일하든 **바이트까지 같다**. 다른 판의 gcc 를 쓰면 달라진다.
+훅(`libddnatv-hook.so`)과 `libpocketopgpu.so` 는 우분투 26.04 의 gcc 로 빌드한다 (`tools/guest-bin/build.sh`). 같은 판이면 arm64 에서 빌드하든 x64 에서 교차 컴파일하든 **바이트까지 같다**. 다른 판의 gcc 를 쓰면 달라진다.
 
 - 우분투는 옛 패키지를 지운다. 환경을 다시 만들면 gcc 판이 오를 수 있다. 빌드 끝 줄의 gcc 판이 바뀌었으면 실기로 확인한 뒤 쓴다.
 - 훅의 시스템 콜 덫은 seccomp 필터로 걸린다. qemu-user 는 seccomp 를 지원하지 않는다. 동작 시험은 진짜 arm64 커널에서 한다 (`qemu-system-aarch64` 도 된다).

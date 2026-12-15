@@ -21,7 +21,7 @@ import java.time.temporal.ChronoUnit;
  * 이 폰의 사실이라 백업에 담지 않는다 ({@link BackupPrefs}): 담으면 복원이 날짜를 되돌린다
  */
 public final class LastBackup {
-    static final String PREFS = "deck-backup";
+    static final String PREFS = "pocketop-backup";
 
     private LastBackup() { }
 

@@ -1,7 +1,0 @@
-# Deck: 게스트 소리는 pulseaudio 의 module-pipe-sink → /run/deck/audio.fifo → 앱의 AudioOut (ADR-0007).
-# pipewire-audio·pipewire-alsa 는 pulseaudio 와 Conflicts 라 깔리면 pulseaudio 를 지운다. 데스크탑 팩이 이 둘을 깔린 것으로
-# 적어 와서, apt -f install 이 pulseaudio 를 지운 일이 두 번 있었다 (F-44). 저장소에서는 이 둘을 깔지 않는다.
-# pipewire-pulse 는 pulseaudio 와 함께 있을 수 있어 막지 않는다. 앱이 APK 것으로 맞추는 파일이라 여기서 고치지 않는다.
-Package: pipewire-audio pipewire-alsa
-Pin: version *
-Pin-Priority: -1

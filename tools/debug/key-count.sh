@@ -8,7 +8,7 @@
 #       key-count.sh --chrome mixed 2000                             Chrome 의 입력란에
 # 하는 일: 데스크탑에 터미널(ghostty)을 하나 띄워 받은 바이트를 그대로 파일에 적게 하고, 폰에 가상 USB 키보드를 만들어
 #   사람이 치는 순서를 넣은 뒤, 앱의 규칙대로 만든 기대 글과 기록을 견준다 (만들기와 견주기는 key-count.py).
-#   진짜 키보드와 같은 길이다: 안드로이드 입력 → 키 갈래 → 한글 조합 → 컴포지터 → 중첩 KWin·deck-ime → 터미널.
+#   진짜 키보드와 같은 길이다: 안드로이드 입력 → 키 갈래 → 한글 조합 → 컴포지터 → 중첩 KWin·pocketop-ime → 터미널.
 #   단계마다 센 수를 같이 낸다: 넣은 누름, 앱이 데스크탑 갈래로 받은 누름(`키 갈래` 로그), 터미널이 받은 글자.
 #   --qt 이면 터미널 대신 Qt 입력란 하나를 띄운다 (key-count-qt.py, 우분투의 python3-pyqt6).
 #   --chrome 이면 우분투 안에 입력란 하나짜리 페이지를 띄우고 Chrome 으로 연다 (key-count-page.py). 그 탭은 남는다.
@@ -38,7 +38,7 @@ pick_device; need_free
 
 out=${POCKETOP_KEY_COUNT_DIR:-$HOME/.cache/pocketop/key-count}/$(date +%m%d-%H%M%S)-$mode
 mkdir -p "$out"
-REC=files/.wayland-rt/pocketop-key-count          # 게스트의 /run/deck
+REC=files/.wayland-rt/pocketop-key-count          # 게스트의 /run/pocketop
 FAR=/data/local/tmp/pocketop-key-count.jsonl
 
 # 화면마다 한 줄씩 나온다 (모니터의 줄은 null): 그 가운데 Pocketop 이 있어야 한다
@@ -87,15 +87,15 @@ state() {
 as_app rm -f "$REC.bin" 2>/dev/null || die "앱의 파일에 닿지 못함 (debug 종류인가)"
 if [ "$app" = chrome ]; then
   as_app sh -c "'cat > $REC.py'" < "$here/key-count-page.py" || die "기록 페이지를 우분투에 넣지 못함 (debug 종류인가, 데스크탑이 떠 있나)"
-  intent guicmd "python3 /run/deck/pocketop-key-count.py /run/deck/pocketop-key-count.bin >/dev/null 2>&1"
+  intent guicmd "python3 /run/pocketop/pocketop-key-count.py /run/pocketop/pocketop-key-count.bin >/dev/null 2>&1"
 elif [ "$app" = qt ]; then
   as_app sh -c "'cat > $REC.py'" < "$here/key-count-qt.py" || die "기록 프로그램을 우분투에 넣지 못함 (debug 종류인가, 데스크탑이 떠 있나)"
-  intent guicmd "WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland python3 /run/deck/pocketop-key-count.py /run/deck/pocketop-key-count.bin >/run/deck/pocketop-key-count.log 2>&1"
+  intent guicmd "WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland python3 /run/pocketop/pocketop-key-count.py /run/pocketop/pocketop-key-count.bin >/run/pocketop/pocketop-key-count.log 2>&1"
 else
   # 기록 터미널: raw 로 받아 그대로 적는다 (셸의 줄 편집이 없어 백스페이스도 0x7f 한 바이트로 남는다)
-  printf 'stty raw -echo\nexec cat > /run/deck/pocketop-key-count.bin\n' | as_app sh -c "'cat > $REC.sh'" \
+  printf 'stty raw -echo\nexec cat > /run/pocketop/pocketop-key-count.bin\n' | as_app sh -c "'cat > $REC.sh'" \
     || die "기록 스크립트를 우분투에 넣지 못함 (debug 종류인가, 데스크탑이 떠 있나)"
-  intent guicmd "WAYLAND_DISPLAY=wayland-1 ghostty --class=pocketop.keycount -e sh /run/deck/pocketop-key-count.sh >/dev/null 2>&1"
+  intent guicmd "WAYLAND_DISPLAY=wayland-1 ghostty --class=pocketop.keycount -e sh /run/pocketop/pocketop-key-count.sh >/dev/null 2>&1"
 fi
 for _ in $(seq 40); do
   if as_app test -e "$REC.bin" 2>/dev/null; then break; fi
@@ -136,7 +136,7 @@ echo "key-count.sh: $mode ($app), 누름 $downs 번(수식키 포함)을 ${secs}
 type_keys "$out/events.jsonl" "$secs"
 flush_tally
 record | tail -c +$((skip + 1)) > "$out/record.bin"
-a shell "logcat -d -T '$start' -v time" 2>/dev/null | tr -d '\r' | grep -E '/Deck *\(.*(키 갈래|데스크탑: )' > "$out/logcat.txt" || true
+a shell "logcat -d -T '$start' -v time" 2>/dev/null | tr -d '\r' | grep -E '/Pocketop *\(.*(키 갈래|데스크탑: )' > "$out/logcat.txt" || true
 
 got=$(grep -o 'GUI [0-9+]*' "$out/logcat.txt" | awk '{ if ($2 ~ /\+/) rough = 1; n += $2 } END { print n + 0 (rough ? "+" : "") }')
 echo "단계마다: 넣은 누름 $downs → 앱이 데스크탑 갈래로 받은 누름 $got → 받은 글자는 아래 (기대와 견줌)"

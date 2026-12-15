@@ -200,7 +200,7 @@ class PacesetterFlowTest {
 
     @Test
     void 열린_포트가_키를_거절하면_포트_못_찾음이_아니라_페어링이_풀림() {
-        // #456 (12-07 실기): 마지막 포트 = 찾은 포트 44577 이 열려 있고 TCP 는 붙는데 Deck 키를 adbd 가 더는 믿지 않았다
+        // #456 (12-07 실기): 마지막 포트 = 찾은 포트 44577 이 열려 있고 TCP 는 붙는데 Pocketop 키를 adbd 가 더는 믿지 않았다
         ports.last = 44577;
         ports.found = List.of(44577);
         adb.respond = c -> c.startsWith("connect") ? PhoneLink.Run.ok("failed to connect to 127.0.0.1:44577\n") : PhoneLink.Run.ok("");
@@ -455,7 +455,7 @@ class PacesetterFlowTest {
 
     @Test
     void 모니터를_뺀_뒤_SF_에_강제_지정이_남았으면_푼다() {
-        // #383: SF 는 화면이 빠져도 강제 지정을 지우지 않는다. Deck 이 건 것을 기억하지 않고 SF 를 읽어 정한다
+        // #383: SF 는 화면이 빠져도 강제 지정을 지우지 않는다. Pocketop 이 건 것을 기억하지 않고 SF 를 읽어 정한다
         ports.last = 37123;
         adb.respond = c -> c.endsWith("--scheduler") && !adb.calls.contains("-s 127.0.0.1:37123 shell sfdo reset-forced-pacesetter")
                 ? PhoneLink.Run.ok(scheduler(MONITOR, MONITOR))

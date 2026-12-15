@@ -46,7 +46,7 @@ class TombstoneTest {
                 .in(10, new Out().num(1, 11).text(2, "SIGSEGV").num(3, 1).text(4, "SEGV_MAPERR").num(8, 1).num(9, 0x10))
                 .text(14, abort).in(15, new Out().text(1, "null pointer dereference"))
                 .in(16, thread(100, "main", frame(1, "other", "/system/lib64/libc.so", "")))
-                .in(16, thread(101, "deck-gl", frame(0x1234, "draw(int)", "/data/app/~~FAKE==/io.github.gjaku1031.pocketop-FAKE==/lib/arm64/libwaylandcomp.so", "9f3ba27cd1e0485a9f3ba27cd1e0485a"),
+                .in(16, thread(101, "pocketop-gl", frame(0x1234, "draw(int)", "/data/app/~~FAKE==/io.github.gjaku1031.pocketop-FAKE==/lib/arm64/libwaylandcomp.so", "9f3ba27cd1e0485a9f3ba27cd1e0485a"),
                         frame(0x99, "", "/apex/com.android.runtime/lib64/bionic/libc.so", "")))
                 .in(17, new Out().text(7, "/data/열린비밀")).in(18, new Out().text(1, "로그의비밀")).in(19, new Out().text(2, "/data/파일의비밀")).fixed64(40).done();
     }
@@ -56,7 +56,7 @@ class TombstoneTest {
                 signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x10
                 Abort message: Check failed: name == <가림>
                 Cause: null pointer dereference
-                thread: deck-gl
+                thread: pocketop-gl
                 #00 pc 0000000000001234  libwaylandcomp.so (draw(int)+12) (BuildId: 9f3ba27cd1e0485a)
                 #01 pc 0000000000000099  /apex/com.android.runtime/lib64/bionic/libc.so
                 """, Tombstone.read(tombstone("Check failed: name == \"지어낸\n글\"")));
@@ -83,7 +83,7 @@ class TombstoneTest {
 
     @Test void 스택_줄이_아니면_빌드_번호라고_적혀_있어도_가린다() {
         Redactor r = new Redactor(List.of());
-        for (String l : List.of("BuildId: 123456a8376a7024", "토큰 (BuildId: 123456a8376a7024)", "12-13 20:20:01.001  1  2 I DeckGui : #00 pc 00001234  a (BuildId: 123456a8376a7024)",
+        for (String l : List.of("BuildId: 123456a8376a7024", "토큰 (BuildId: 123456a8376a7024)", "12-13 20:20:01.001  1  2 I PocketopGui : #00 pc 00001234  a (BuildId: 123456a8376a7024)",
                 "#00 pc 0000000000001234  a.so (BuildId: 123456a8376a7024) 뒤의 글", "#00 pc 0000000000001234  a.so (BuildId: 123456a8)"))
             assertTrue(r.clean(l).contains("<가림>"), r.clean(l));
     }
@@ -135,7 +135,7 @@ class TombstoneTest {
         assertEquals("#00 pc 0000000000001234  /system/lib64/libc.so (abort+12)", LogPick.nativeCrash(head + "      #00 pc 0000000000001234  /system/lib64/libc.so (abort+12)"));
         for (String no : List.of("    x0  0000000000000000  x1  0000000000001388", "Abort message: '지어낸 글'", "Cmdline: fake", "pid: 1, tid: 2, name: fake"))
             assertNull(LogPick.nativeCrash(head + no));
-        assertNull(LogPick.nativeCrash(head.replace("DEBUG", "Deck") + "signal 11 ("));
+        assertNull(LogPick.nativeCrash(head.replace("DEBUG", "Pocketop") + "signal 11 ("));
     }
 
     @Test void 해가_바뀌는_사이의_로그도_고른다() {

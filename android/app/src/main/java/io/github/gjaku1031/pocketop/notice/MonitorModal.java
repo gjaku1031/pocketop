@@ -30,7 +30,7 @@ import io.github.gjaku1031.pocketop.ui.Theme;
  * 떠 있는 동안은 창과 그 위의 화살표가 한 겹 더 올라간다
  */
 public final class MonitorModal {
-    private static final String TAG = "DeckNotice";
+    private static final String TAG = "PocketopNotice";
     /** 버튼의 글 뒤에 붙는 키 이름 */
     private static final String KEY_YES = "⏎", KEY_NO = "Esc";
 
@@ -146,7 +146,7 @@ public final class MonitorModal {
         flow.key(MonitorModalRule.keyOf(code, bare), first, at, SystemClock.uptimeMillis());
     }
 
-    /** 창이 떠 있는 동안 마우스 왼쪽 버튼의 누름과 뗌. (x, y) = Deck 커서의 자리 ({@link #layer} 좌표 = 모니터 px) */
+    /** 창이 떠 있는 동안 마우스 왼쪽 버튼의 누름과 뗌. (x, y) = Pocketop 커서의 자리 ({@link #layer} 좌표 = 모니터 px) */
     public void pointer(float x, float y, boolean down) {
         MonitorModalRule.Side on = sideAt(x, y);
         long now = SystemClock.uptimeMillis();

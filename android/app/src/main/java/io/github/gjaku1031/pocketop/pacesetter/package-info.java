@@ -1,11 +1,11 @@
 /**
- * 기준 화면을 모니터로 (#242, docs/adr/0025): 모니터를 꽂을 때마다 Deck 이 게스트 우분투의 adb 로 이 폰의 무선 디버깅에 붙어
+ * 기준 화면을 모니터로 (#242, docs/adr/0025): 모니터를 꽂을 때마다 Pocketop 이 게스트 우분투의 adb 로 이 폰의 무선 디버깅에 붙어
  * {@code sfdo force-pacesetter <모니터>} 를 건다. 뽑으면 푼다 (#383).
  * <ul>
  * <li>{@link io.github.gjaku1031.pocketop.pacesetter.Monitor}: 모니터 module (#353). 모니터가 꽂혔는지·어느 화면인지·기준 화면이 모니터인지, 바뀔 때만 알림
  *     (안드로이드 없이, JVM 시험). 안드로이드 adapter 는 {@link io.github.gjaku1031.pocketop.pacesetter.MonitorFeed} (DisplayManager 리스너 하나,
  *     기준 화면 관찰자). Presentation 화면 조회와 '기준 화면 = 모니터' 판단은 여기 한 곳이다.</li>
- * <li>{@link io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter}: 언제 거는지(모니터 연결·무선 디버깅 켜짐·Deck 시작), 상태, 페어링·알림.</li>
+ * <li>{@link io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter}: 언제 거는지(모니터 연결·무선 디버깅 켜짐·Pocketop 시작), 상태, 페어링·알림.</li>
  * <li>{@link io.github.gjaku1031.pocketop.pacesetter.PacesetterFlow}: 걸기·확인·풀기·페어링의 순서 (안드로이드 없이, JVM 시험).</li>
  * <li>{@link io.github.gjaku1031.pocketop.pacesetter.PhoneLink}: 이 폰에 붙은 연결 하나를 모두가 나눠 쓴다 (#72): 붙기·찾기, 언제 끊을지 (안드로이드 없이,
  *     JVM 시험). 기기 쪽은 {@link io.github.gjaku1031.pocketop.pacesetter.PhoneLinkFeed}.</li>

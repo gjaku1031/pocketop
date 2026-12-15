@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * 머신 herdr 의 에이전트들 (#375): probe 함수 {@code deck_agents}(guest/assets/linux/deck-machine-probe)의 출력
+ * 머신 herdr 의 에이전트들 (#375): probe 함수 {@code pocketop_agents}(guest/assets/linux/pocketop-machine-probe)의 출력
  * ({@code @agents} 아래 {@code herdr agent list}, {@code @workspaces} 아래 {@code herdr workspace list},
  * {@code @panes} 아래 {@code herdr pane list}, {@code @tabs} 아래 {@code herdr tab list}, 각 JSON 한 줄,
  * {@code @mute} 아래 {@link AlertMute} 의 줄들)을 값으로. 사용자가 붙인 패인 이름은 pane list 의 label 에만 있다 (#388).
@@ -63,7 +63,7 @@ public final class AgentList {
     public static boolean safePane(String paneId) { return paneId != null && PANE.matcher(paneId).matches(); }
 
     /**
-     * deck_agents 출력 → 에이전트들 (herdr 가 준 순서). herdr 를 읽지 못했으면(@agents 칸이 비었거나 JSON 이 아님) null.
+     * pocketop_agents 출력 → 에이전트들 (herdr 가 준 순서). herdr 를 읽지 못했으면(@agents 칸이 비었거나 JSON 이 아님) null.
      * 꼴이 틀린 pane_id 의 칸은 뺀다.
      */
     public static List<Agent> parse(String text) {

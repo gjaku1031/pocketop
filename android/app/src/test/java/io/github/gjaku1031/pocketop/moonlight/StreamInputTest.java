@@ -37,10 +37,10 @@ class StreamInputTest {
         engine.log.clear();
     }
 
-    /** 붙은 뒤 화면 쪽이 Deck 마우스 자리(모니터 가운데)를 알렸고, PC 가 첫 장을 보낸 상태 */
+    /** 붙은 뒤 화면 쪽이 Pocketop 마우스 자리(모니터 가운데)를 알렸고, PC 가 첫 장을 보낸 상태 */
     private void streamingOnScreen() {
         streaming();
-        input.deckSpot(1280f, 720f, 0, 0, 2560, 1440);
+        input.pocketopSpot(1280f, 720f, 0, 0, 2560, 1440);
         engine.capture();
         engine.log.clear();
     }
@@ -73,7 +73,7 @@ class StreamInputTest {
         assertNull(engine.values.get(StreamInput.KEY_OLD_PC_VIEW + engine.pc.uuid));
         assertNull(engine.values.get(StreamInput.KEY_PC_CURSOR_HIDDEN));
         assertNull(engine.values.get(StreamInput.KEY_PC_SESSION_QUIT));
-        assertFalse(input.deckCursor(), "영상이 오는 동안 커서는 영상 속 PC 커서 하나");
+        assertFalse(input.pocketopCursor(), "영상이 오는 동안 커서는 영상 속 PC 커서 하나");
     }
 
     @Test
@@ -209,7 +209,7 @@ class StreamInputTest {
         streaming();
 
         input.key(A, 30, 7, true, 0, 0);
-        input.key(A, 0, -1, false, 0, 0);   // 뗌이 다른 장치·스캔코드로 와도 (눌린 키를 Deck 이 대신 뗄 때도 같은 길)
+        input.key(A, 0, -1, false, 0, 0);   // 뗌이 다른 장치·스캔코드로 와도 (눌린 키를 Pocketop 이 대신 뗄 때도 같은 길)
 
         assertEquals(List.of("29 ↓ scan=30 device=7", "29 ↑ scan=30 device=7"), engine.keyDevices);
     }
@@ -253,10 +253,10 @@ class StreamInputTest {
 
     // ================= 마우스 =================
     @Test
-    void 이동량을_감도_없이_그대로_보내고_Deck_마우스_자리는_PC_로_보내지_않는다() {
+    void 이동량을_감도_없이_그대로_보내고_Pocketop_마우스_자리는_PC_로_보내지_않는다() {
         streaming();
 
-        input.deckSpot(500f, 500f, 0, 0, 2560, 1440);
+        input.pocketopSpot(500f, 500f, 0, 0, 2560, 1440);
         input.moveBy(3.4f, -2f);
         input.moveBy(0.6f, 0f);    // 남은 0.4 와 합쳐 1
 
@@ -303,7 +303,7 @@ class StreamInputTest {
 
         assertEquals(List.of("key 29 ↑", "button 1 ↑", "disconnect"), engine.log.stream().filter(l -> !l.startsWith("clipboard")).toList(),
                 "끊기 전에 떼고, Ctrl+Alt+Shift+N 은 보내지 않는다");
-        assertTrue(input.deckCursor(), "영상이 없으면 Pocketop 커서가 다시 보인다 (상태 글 화면)");
+        assertTrue(input.pocketopCursor(), "영상이 없으면 Pocketop 커서가 다시 보인다 (상태 글 화면)");
     }
 
     // ================= 디버그 명령 =================
@@ -360,7 +360,7 @@ class StreamInputTest {
     }
 
     @Test
-    void PC_커서가_꺼져_있으면_확인이_Deck_마우스_자리로_옮겨_보고_켠다() {
+    void PC_커서가_꺼져_있으면_확인이_Pocketop_마우스_자리로_옮겨_보고_켠다() {
         // #400 의 갇힘: 커서가 하나도 없었다 (Apollo 의 PC 커서가 꺼져 있었다)
         streamingOnScreen();
         engine.pcCursorShown = false;
@@ -389,7 +389,7 @@ class StreamInputTest {
     }
 
     @Test
-    void Deck_마우스_자리를_모르면_확인하지_않는다() {
+    void Pocketop_마우스_자리를_모르면_확인하지_않는다() {
         streaming();
 
         String answer = check();
@@ -521,7 +521,7 @@ class StreamInputTest {
         assertEquals(0, flips());
     }
 
-    // ----- 저절로 하는 확인: 붙은 뒤 마우스를 움직이기 전에 한 번, PC 마다 Deck 프로세스에서 한 번 -----
+    // ----- 저절로 하는 확인: 붙은 뒤 마우스를 움직이기 전에 한 번, PC 마다 Pocketop 프로세스에서 한 번 -----
     @Test
     void 붙은_뒤_움직이기_전에_마우스가_멈추면_저절로_보고_꺼진_PC_커서를_켠다() {
         streamingOnScreen();
@@ -586,7 +586,7 @@ class StreamInputTest {
         stream.leave();
         stream.enter();
         engine.events.started();
-        input.deckSpot(1280f, 720f, 0, 0, 2560, 1440);
+        input.pocketopSpot(1280f, 720f, 0, 0, 2560, 1440);
         engine.notes.clear();
         engine.log.clear();
         engine.run(StreamInput.QUIET_MS + 4000);
@@ -605,7 +605,7 @@ class StreamInputTest {
         stream.leave();
         stream.enter();
         engine.events.started();
-        input.deckSpot(1280f, 720f, 0, 0, 2560, 1440);
+        input.pocketopSpot(1280f, 720f, 0, 0, 2560, 1440);
         engine.capture();
         engine.run(StreamInput.QUIET_MS + 4000);
 

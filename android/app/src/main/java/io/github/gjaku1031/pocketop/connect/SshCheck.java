@@ -37,7 +37,7 @@ public final class SshCheck {
     /**
      * ssh 의 끝을 상태로. 끝 코드 255 가 ssh 자신의 실패이고, 그 밖은 머신에서 {@code true} 가 돌았다는 뜻이라 됨이다
      * (머신 쪽 강제 명령 등으로 0 이 아니어도 로그인은 된 것).
-     * @param timedOut Deck 이 정한 상한 안에 끝나지 않아 죽였다
+     * @param timedOut Pocketop 이 정한 상한 안에 끝나지 않아 죽였다
      */
     public static SshCheck of(int exitCode, String stderr, boolean timedOut, long ms) {
         if (timedOut) return new SshCheck(State.UNREACHABLE, -1);

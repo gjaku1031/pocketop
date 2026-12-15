@@ -57,7 +57,7 @@ class CompositorHoldTest {
 
     /** 메모리 정리가 먼저 돌 수 있으면 묶는 뜻이 없다 */
     @Test void 세션_서비스는_메모리_정리를_켜기_전에_묶는다() throws Exception {
-        String s = new String(Files.readAllBytes(Path.of("src/main/java/io/github/gjaku1031/pocketop/DeckService.java")), StandardCharsets.UTF_8);
+        String s = new String(Files.readAllBytes(Path.of("src/main/java/io/github/gjaku1031/pocketop/PocketopService.java")), StandardCharsets.UTF_8);
         int hold = s.indexOf("compositor.holdIfRunning()"), trim = s.indexOf("MemoryKeeper.of(app).follow(");
         assertTrue(hold > 0 && trim > hold, "묶기 " + hold + ", 정리 " + trim);
     }

@@ -11,25 +11,25 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
- * 백업 진행 module (#480): 프로세스에 하나 ({@code DeckApp.backups}). 한 번에 백업 하나만 돈다 —
+ * 백업 진행 module (#480): 프로세스에 하나 ({@code PocketopApp.backups}). 한 번에 백업 하나만 돈다 —
  * MCP 의 backup_export·backup_import, 디버그 {@code gui export}·{@code gui restoretest} 가 모두 {@link #tryStart} 로 잡고
  * 손잡이({@link Run})를 닫아 푼다. 검사와 잡기는 한 동작(compareAndSet)이라 둘이 같이 불러도 하나만 잡는다.
  * 손잡이가 데스크탑 내리기 → wake lock → 기다림 → 백업 파일 일 → 풀기와 머리줄 진행 글('백업: …')·결과 알림을 한 순서로 한다.
- * Deck 쪽 일은 {@link Port} 뒤에 있다 (운영은 {@code AndroidBackupPort}, 시험은 가짜).
+ * Pocketop 쪽 일은 {@link Port} 뒤에 있다 (운영은 {@code AndroidBackupPort}, 시험은 가짜).
  */
 public final class BackupRunner {
     static final String TAG = Backup.TAG;
 
     /** 백업 일의 종류 */
     public enum Kind {
-        /** 다운로드/Deck 으로 내보내기 (MCP backup_export, 디버그 gui export) */
+        /** 다운로드/Pocketop 으로 내보내기 (MCP backup_export, 디버그 gui export) */
         EXPORT(R.string.backup_export_title, R.string.notice_exporting, "export", R.string.backup_export_failed),
-        /** 백업에서 가져오기 (MCP backup_import): 끝나면 Deck 을 다시 띄운다 */
+        /** 백업에서 가져오기 (MCP backup_import): 끝나면 Pocketop 을 다시 띄운다 */
         IMPORT(R.string.backup_import_title, R.string.notice_importing, "import", R.string.backup_import_failed),
         /** 시험 풀기 (디버그 gui restoretest): files/import 에 풀기만, 데스크탑을 내리지 않고 머리줄 없이 로그만 (#480 T15) */
         RESTORE_TEST(R.string.backup_import_title, null, "restoretest", R.string.backup_test_failed);
 
-        /** Deck 이 데스크탑을 내린 까닭 (모니터 안내 제목의 글 번호, {@code MonitorNotice}). 내리지 않으면 null */
+        /** Pocketop 이 데스크탑을 내린 까닭 (모니터 안내 제목의 글 번호, {@code MonitorNotice}). 내리지 않으면 null */
         public final Integer hold;
         /** 로그 줄의 앞말 ('export <글>' · 'export 실패: …', tools/debug/gui-wait.sh 의 끝 패턴) */
         final String log;
@@ -51,7 +51,7 @@ public final class BackupRunner {
         String restore(char[] password, Consumer<String> progress, boolean swap) throws IOException;
     }
 
-    /** Deck 쪽 일 (운영은 {@code AndroidBackupPort}, 시험은 가짜). 아무 스레드에서나 부른다 */
+    /** Pocketop 쪽 일 (운영은 {@code AndroidBackupPort}, 시험은 가짜). 아무 스레드에서나 부른다 */
     public interface Port {
         /** 데스크탑을 내릴 화면(Activity)이 붙어 있나 */
         boolean screen();
@@ -67,13 +67,13 @@ public final class BackupRunner {
         Runnable holdPrograms();
         /** 데스크탑 프로그램이 내려갈 시간을 기다린다 (취소면 InterruptedException) */
         void settle() throws InterruptedException;
-        /** picked(사람이 고른 파일의 주소)에, null 이면 다운로드/Deck 에 암호화한 백업을 쓴다. 돌려주는 값: 저장한 자리. password 는 다 쓰면 지운다 */
+        /** picked(사람이 고른 파일의 주소)에, null 이면 다운로드/Pocketop 에 암호화한 백업을 쓴다. 돌려주는 값: 저장한 자리. password 는 다 쓰면 지운다 */
         String export(char[] password, String picked, Consumer<String> progress) throws IOException;
-        /** 게스트 경로의 백업 파일, 비었으면 다운로드/Deck 의 가장 최근 백업. 없으면 ShownFailure */
+        /** 게스트 경로의 백업 파일, 비었으면 다운로드/Pocketop 의 가장 최근 백업. 없으면 ShownFailure */
         Source find(String guestPath) throws IOException;
         /** 사람이 시스템 파일 창에서 고른 파일 */
         Source picked(String uri);
-        /** 방금 내보낸 파일, 없으면 다운로드/Deck 의 최근 백업. 없으면 null */
+        /** 방금 내보낸 파일, 없으면 다운로드/Pocketop 의 최근 백업. 없으면 null */
         Source lastExport();
         /** 머리줄 진행 글 (끝낼 때까지 회색) */
         void progress(String text);
@@ -119,7 +119,7 @@ public final class BackupRunner {
     /** 앞 프로세스가 백업하다 죽었다: 비밀번호를 남겨 두지 않아 이어서 할 수 없다. 다시 하라고 알린다 */
     public void interrupted() {
         failed = Texts.get(R.string.backup_interrupted);
-        work.fail(Texts.get(R.string.deck_quit_backup), failed);
+        work.fail(Texts.get(R.string.pocketop_quit_backup), failed);
     }
 
     private volatile String failed;
@@ -130,7 +130,7 @@ public final class BackupRunner {
         return r == null ? null : Texts.get(r.kind.title) + (r.last.isEmpty() ? "" : " · " + r.last);
     }
 
-    /** 백업 하나가 잡혀 있다 (비밀번호를 기다리는 때부터 손잡이를 닫을 때까지). 종료 타일이 그동안 Deck 을 끄지 않는다 (#496) */
+    /** 백업 하나가 잡혀 있다 (비밀번호를 기다리는 때부터 손잡이를 닫을 때까지). 종료 타일이 그동안 Pocketop 을 끄지 않는다 (#496) */
     public boolean busy() { return current.get() != null; }
 
     /** 잡은 백업의 손잡이. {@link #close} 로 푼다 (닫은 뒤 온 진행 줄은 버린다) */
@@ -150,7 +150,7 @@ public final class BackupRunner {
         Run(Kind kind) { this.kind = kind; }
 
         /**
-         * 데스크탑을 내리고 그 비밀번호로 picked(null 이면 다운로드/Deck)에 암호화한 백업을 쓴다. 돌려주는 값: 저장한 자리.
+         * 데스크탑을 내리고 그 비밀번호로 picked(null 이면 다운로드/Pocketop)에 암호화한 백업을 쓴다. 돌려주는 값: 저장한 자리.
          * 끝나면(실패해도) 데스크탑을 다시 띄우고 머리줄에 결과를 잠깐 알린다. password 는 다 쓰면 지운다
          */
         public String export(char[] password, String picked, Consumer<String> progress) throws IOException, InterruptedException {
@@ -161,7 +161,7 @@ public final class BackupRunner {
         }
 
         /**
-         * 가져올 파일을 찾아 이 손잡이에 쥔다 (#480 T4: 가져오기 한 번에 하나): 게스트 경로, 비었으면 다운로드/Deck 의 가장 최근 백업.
+         * 가져올 파일을 찾아 이 손잡이에 쥔다 (#480 T4: 가져오기 한 번에 하나): 게스트 경로, 비었으면 다운로드/Pocketop 의 가장 최근 백업.
          * 돌려주는 값: 보일 이름. 없으면 ShownFailure
          */
         public String find(String guestPath) throws IOException {
@@ -177,7 +177,7 @@ public final class BackupRunner {
             return found.name();
         }
 
-        /** 시험 풀기의 파일을 찾아 쥔다: 방금 내보낸 것, 없으면 다운로드/Deck 의 최근 백업. 돌려주는 값: 보일 이름 */
+        /** 시험 풀기의 파일을 찾아 쥔다: 방금 내보낸 것, 없으면 다운로드/Pocketop 의 최근 백업. 돌려주는 값: 보일 이름 */
         public String findLastExport() throws ShownFailure {
             need(Kind.RESTORE_TEST);
             found = port.lastExport();
@@ -266,7 +266,7 @@ public final class BackupRunner {
          */
         private <T> T toEnd(Work<T> work) throws IOException {
             java.util.concurrent.FutureTask<T> f = new java.util.concurrent.FutureTask<>(work::run);
-            new Thread(f, "deck-" + kind.log).start();
+            new Thread(f, "pocketop-" + kind.log).start();
             for (;;) {
                 try {
                     return f.get();

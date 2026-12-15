@@ -1,0 +1,27 @@
+# Pocketop: 데스크탑의 기본 모양 (pocketop-desktop-install 이 /etc/xdg 에 넣는다).
+# 팩(DroidDeck)의 같은 파일에서 Valve 의 Vapor 모양 묶음·색을 Breeze Dark 로 바꾼 것이다 (#230).
+[KDE]
+LookAndFeelPackage=org.kde.breezedark.desktop
+SingleClick=false
+widgetStyle=Breeze
+
+[General]
+ColorScheme=BreezeDark
+BrowserApplication=firefox.desktop
+font=Noto Sans,11,-1,5,50,0,0,0,0,0
+menuFont=Noto Sans,11,-1,5,50,0,0,0,0,0
+smallestReadableFont=Noto Sans,9,-1,5,50,0,0,0,0,0
+toolBarFont=Noto Sans,11,-1,5,50,0,0,0,0,0
+fixed=Noto Sans Mono,11,-1,5,50,0,0,0,0,0
+
+[Icons]
+Theme=breeze-dark
+
+[KDE Action Restrictions][$i]
+action/switch_user=false
+action/start_new_session=false
+action/lock_screen=false
+
+[KDE Control Module Restrictions][$i]
+kcm_sddm.desktop=false
+kcm_plymouth.desktop=false

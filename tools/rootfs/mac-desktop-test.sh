@@ -1,23 +1,23 @@
 #!/bin/bash
 # 데스크탑 맥 배치(#418)·위 막대(#421) 시험: 진짜 Plasma 없이 1초.
-#  1. 이어진 이름이 서로 맞는지: 위젯 id(metadata.json ↔ 배치 스크립트), 값 파일·소켓 이름(Java DesktopBar ↔ main.qml·deck-bar-say),
-#     글꼴 자리(Java GuestScripts.FONTS ↔ main.qml), deck-desktop 이 file:// 읽기를 켜는지 (QML_XHR_ALLOW_FILE_READ)
+#  1. 이어진 이름이 서로 맞는지: 위젯 id(metadata.json ↔ 배치 스크립트), 값 파일·소켓 이름(Java DesktopBar ↔ main.qml·pocketop-bar-say),
+#     글꼴 자리(Java GuestScripts.FONTS ↔ main.qml), pocketop-desktop 이 file:// 읽기를 켜는지 (QML_XHR_ALLOW_FILE_READ)
 #  2. 모니터 상단 바와 같은 값인지 (#421 B1): QML·배치 스크립트·패널 테마의 색·크기 상수 ↔ android ui/Palette·TopBarLayout
-#  3. 배치 스크립트(deck-mac-layout.js, -2.js)를 가짜 Plasma 스크립트 API 로 node 에서 돌려, 옛 패널을 지우고 고정 아이콘을 독으로 옮기는지,
-#     #418 배치를 새 배치로 옮기는지, 트레이가 없는 홈에 트레이를 다시 다는지(deck-tray.js, #449), 트레이에 알림만 남기는지(deck-tray-notify.js, #486)
+#  3. 배치 스크립트(pocketop-mac-layout.js, -2.js)를 가짜 Plasma 스크립트 API 로 node 에서 돌려, 옛 패널을 지우고 고정 아이콘을 독으로 옮기는지,
+#     #418 배치를 새 배치로 옮기는지, 트레이가 없는 홈에 트레이를 다시 다는지(pocketop-tray.js, #449), 트레이에 알림만 남기는지(pocketop-tray-notify.js, #486)
 #     (node 가 없으면 이 부분만 건너뛴다).
-#  4. 바탕화면 단색(deck-wallpaper.js, #489): 색 = Deck ghostty.conf 의 background, 기본 그림인 바탕화면만 org.kde.color 로 (node 부분은 3 과 같이)
+#  4. 바탕화면 단색(pocketop-wallpaper.js, #489): 색 = Pocketop ghostty.conf 의 background, 기본 그림인 바탕화면만 org.kde.color 로 (node 부분은 3 과 같이)
 #  5. --plasma: 진짜 plasmashell 시험 tools/rootfs/plasma-container-test.sh 도 (docker, node 와 상관없이). 그 밖의 확인은 docs/DEBUGGING.md "데스크탑 맥 배치".
 # usage: tools/rootfs/mac-desktop-test.sh [--plasma]
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 plasmoid=$root/guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar
-updates=$root/guest/rootfs/usr/local/share/deck/desktop-tweaks/updates
-layout=$updates/deck-mac-layout.js
-layout2=$updates/deck-mac-layout-2.js
-tray=$updates/deck-tray.js
-wallpaper=$updates/deck-wallpaper.js
-notify=$updates/deck-tray-notify.js
+updates=$root/guest/rootfs/usr/local/share/pocketop/desktop-tweaks/updates
+layout=$updates/pocketop-mac-layout.js
+layout2=$updates/pocketop-mac-layout-2.js
+tray=$updates/pocketop-tray.js
+wallpaper=$updates/pocketop-wallpaper.js
+notify=$updates/pocketop-tray-notify.js
 ui=$root/android/app/src/main/java/io/github/gjaku1031/pocketop/ui
 java=$ui/DesktopBar.java
 qml=$plasmoid/contents/ui
@@ -28,28 +28,28 @@ eq() { # eq <이름> <기대> <실제>
 
 # 확장(extensions/, #145)에 같은 것이 있다: 예전 홈이 쓰는 앱 안의 것과 어긋나지 않게
 eq "확장 starter 의 위젯이 앱의 것과 같다" "" "$(diff -r "$plasmoid" "$root/extensions/starter/plasmoid" 2>&1)"
-eq "확장 starter 의 테마가 앱의 것과 같다" "" "$(diff -r "$root/guest/rootfs/usr/share/plasma/desktoptheme/deck" "$root/extensions/starter/theme" 2>&1)"
+eq "확장 starter 의 테마가 앱의 것과 같다" "" "$(diff -r "$root/guest/rootfs/usr/share/plasma/desktoptheme/pocketop" "$root/extensions/starter/theme" 2>&1)"
 
 id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["KPlugin"]["Id"])' "$plasmoid/metadata.json")
 eq "위젯 id = 폴더 이름" io.github.gjaku1031.pocketop.bar "$id"
 eq "배치 스크립트가 위젯 둘을 위 막대에 넣음" 2 "$(grep -c "addWidget(\"$id\")" "$layout")"
 file=$(sed -n 's/.*String FILE = "\([^"]*\)".*/\1/p' "$java")
-eq "main.qml 이 Java 가 쓰는 파일을 읽음" 1 "$(grep -c "file:///run/deck/$file\"" "$qml/main.qml")"
+eq "main.qml 이 Java 가 쓰는 파일을 읽음" 1 "$(grep -c "file:///run/pocketop/$file\"" "$qml/main.qml")"
 sock=$(sed -n 's/.*String SOCKET = "\([^"]*\)".*/\1/p' "$java")
-eq "deck-bar-say 가 Java 가 여는 소켓에 붙음" 1 "$(grep -c "\"$sock\"" "$root/guest/rootfs/usr/local/lib/deck/deck-bar-say")"
+eq "pocketop-bar-say 가 Java 가 여는 소켓에 붙음" 1 "$(grep -c "\"$sock\"" "$root/guest/rootfs/usr/local/lib/pocketop/pocketop-bar-say")"
 say=$(sed -n 's/.*property string say: "\([^"]*\)".*/\1/p' "$qml/main.qml")
-eq "main.qml 이 부르는 deck-bar-say 가 저장소에 있고 실행 권한" yes "$([[ -x $root/guest/rootfs$say ]] && echo yes)"
+eq "main.qml 이 부르는 pocketop-bar-say 가 저장소에 있고 실행 권한" yes "$([[ -x $root/guest/rootfs$say ]] && echo yes)"
 fonts=$(sed -n 's/.*String FONTS = "\([^"]*\)".*/\1/p' "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestScripts.java")
-eq "main.qml 이 Deck 이 넣는 글꼴 자리에서 Pretendard 셋을 읽음" 3 "$(grep -c "file:///$fonts/Pretendard-\(Regular\|Medium\|Bold\)\.otf" "$qml/main.qml")"
-eq "deck-desktop 이 file:// 읽기를 켬" 1 "$(grep -c '^export QML_XHR_ALLOW_FILE_READ=1$' "$root/guest/assets/linux/deck-desktop.sh")"
-eq "deck-desktop-tweaks 가 패널 테마 deck 을 켬" 1 "$(grep -c 'key name deck ;;' "$root/guest/assets/linux/deck-desktop-tweaks.sh")"
-# 바탕화면 단색 = 터미널 배경 (#489): ghostty.conf 의 background(#rrggbb) ↔ deck-wallpaper.js 의 COLOR(r,g,b)
-gbg=$(sed -n 's/^background *= *#\{0,1\}\([0-9A-Fa-f]\{6\}\) *$/\1/p' "$root/guest/rootfs/usr/local/share/deck/ghostty.conf")
+eq "main.qml 이 Pocketop 이 넣는 글꼴 자리에서 Pretendard 셋을 읽음" 3 "$(grep -c "file:///$fonts/Pretendard-\(Regular\|Medium\|Bold\)\.otf" "$qml/main.qml")"
+eq "pocketop-desktop 이 file:// 읽기를 켬" 1 "$(grep -c '^export QML_XHR_ALLOW_FILE_READ=1$' "$root/guest/assets/linux/pocketop-desktop.sh")"
+eq "pocketop-desktop-tweaks 가 패널 테마 pocketop 을 켬" 1 "$(grep -c 'key name pocketop ;;' "$root/guest/assets/linux/pocketop-desktop-tweaks.sh")"
+# 바탕화면 단색 = 터미널 배경 (#489): ghostty.conf 의 background(#rrggbb) ↔ pocketop-wallpaper.js 의 COLOR(r,g,b)
+gbg=$(sed -n 's/^background *= *#\{0,1\}\([0-9A-Fa-f]\{6\}\) *$/\1/p' "$root/guest/rootfs/usr/local/share/pocketop/ghostty.conf")
 wcol=$(sed -n 's/^var COLOR = "\([0-9,]*\)".*/\1/p' "$wallpaper")
-eq "Deck ghostty.conf 가 배경색을 적음 (#489)" yes "$([[ -n $gbg ]] && echo yes)"
+eq "Pocketop ghostty.conf 가 배경색을 적음 (#489)" yes "$([[ -n $gbg ]] && echo yes)"
 eq "바탕화면 단색 = ghostty.conf background (#489)" "${gbg:+$((16#${gbg:0:2})),$((16#${gbg:2:2})),$((16#${gbg:4:2}))}" "$wcol"
 
-# 모니터 상단 바와 같은 값 (#421 B1). 칩·창 모양은 Deck 이 그리기 목록으로 보내므로(DesktopBar) 여기 있는 것은 값이 없을 때의 빈 칩·막대·창 글 상수뿐
+# 모니터 상단 바와 같은 값 (#421 B1). 칩·창 모양은 Pocketop 이 그리기 목록으로 보내므로(DesktopBar) 여기 있는 것은 값이 없을 때의 빈 칩·막대·창 글 상수뿐
 pal() { printf '#%s' "$(sed -n "s/.*[ ,]$1 = 0xFF\([0-9A-Fa-f]\{6\}\).*/\1/p" "$ui/Palette.java" | tr 'A-F' 'a-f')"; }
 lay() { grep -o "[ ,]$1 = [0-9.]*" "$ui/TopBarLayout.java" | head -1 | sed 's/.* = //; s/\.0*$//'; }
 qprop() { sed -n "s/.*readonly property [a-z]* $1: \"\{0,1\}\([^\"]*\)\"\{0,1\}$/\1/p" "$2" | head -1; }
@@ -57,7 +57,7 @@ for pair in pill:SURFACE0 subtext0:SUBTEXT0 textColor:TEXT; do
   eq "main.qml ${pair%%:*} = Palette.${pair#*:}" "$(pal "${pair#*:}")" "$(qprop "${pair%%:*}" "$qml/main.qml")"
 done
 for pair in yellow:YELLOW base:BASE surface1:SURFACE1; do
-  eq "DeckPopup.qml ${pair%%:*} = Palette.${pair#*:}" "$(pal "${pair#*:}")" "$(qprop "${pair%%:*}" "$qml/DeckPopup.qml")"
+  eq "PocketopPopup.qml ${pair%%:*} = Palette.${pair#*:}" "$(pal "${pair#*:}")" "$(qprop "${pair%%:*}" "$qml/PocketopPopup.qml")"
 done
 for pair in barH:HEIGHT pillInset:PILL_INSET pillRadius:RADIUS chipGap:CHIP_GAP edge:EDGE chipText:CHIP_TEXT chipPad:CHIP_PAD chipMinW:CHIP_MIN_W; do
   eq "main.qml ${pair%%:*} = TopBarLayout.${pair#*:}" "$(lay "${pair#*:}")" "$(qprop "${pair%%:*}" "$qml/main.qml")"
@@ -65,21 +65,21 @@ done
 for js in "$layout" "$layout2"; do
   eq "$(basename "$js") 막대 높이 = TopBarLayout.HEIGHT" "$(lay HEIGHT)" "$(grep -o 'height = [0-9]\+\|? [0-9]\+ :' "$js" | grep -o '[0-9]\+' | head -1)"
 done
-svg=$root/guest/rootfs/usr/share/plasma/desktoptheme/deck/widgets/panel-background.svg
+svg=$root/guest/rootfs/usr/share/plasma/desktoptheme/pocketop/widgets/panel-background.svg
 eq "패널 테마 바탕 = Palette.CRUST" "$(pal CRUST)" "$(sed -n 's/.*id="north-center".*fill="\([^"]*\)".*/\1/p' "$svg")"
 eq "패널 테마 아래 선 = Palette.MANTLE" "$(pal MANTLE)" "$(sed -n 's/.*id="north-bottom".*fill="\([^"]*\)".*/\1/p' "$svg")"
 eq "패널 테마 아래 선 1px" 1 "$(sed -n 's/.*id="north-bottom".*height="\([^"]*\)".*/\1/p' "$svg")"
 eq "패널 테마는 위 막대(north)만: 독이 쓰는 접두어 없는 바탕은 기본(Breeze) 그대로" 0 "$(grep -c 'id="center"[^>]*fill="#11111b"' "$svg")"
 eq "패널 테마가 어두운 색을 가짐 (시스템 색 구성이 밝아도)" 1 "$(grep -c '^\[Colors:Window\]' "$(dirname "$(dirname "$svg")")/colors")"
 
-# 아이콘 움직임 (#429): Java 가 적는 조각 이름(MeterPaint) ↔ DeckMotion.qml 이 움직이는 이름. 멈춰 있으면 타이머가 돌지 않는다.
+# 아이콘 움직임 (#429): Java 가 적는 조각 이름(MeterPaint) ↔ PocketopMotion.qml 이 움직이는 이름. 멈춰 있으면 타이머가 돌지 않는다.
 # 에이전트를 따라 움직이던 마스코트는 #216 에서 뺐다: 조각은 제자리에 그린다
-eq "DeckMotion.qml 은 에이전트의 움직임(working)을 모름" 0 "$(grep -c 'working' "$qml/DeckMotion.qml" "$qml/main.qml" | awk -F: '{s+=$2} END {print s}')"
-eq "DeckMotion.qml 이 MeterPaint.SPIN 조각을 돌림" 1 "$(grep -c "part === \"$(sed -n 's/.*String SPIN = "\([^"]*\)".*/\1/p' "$ui/MeterPaint.java")\"" "$qml/DeckMotion.qml")"
-eq "DeckMotion.qml 은 제 타이머가 없음 (박자는 main.qml 하나: 도는 칩이 모두 같은 장에)" 0 "$(grep -c 'Timer' "$qml/DeckMotion.qml")"
+eq "PocketopMotion.qml 은 에이전트의 움직임(working)을 모름" 0 "$(grep -c 'working' "$qml/PocketopMotion.qml" "$qml/main.qml" | awk -F: '{s+=$2} END {print s}')"
+eq "PocketopMotion.qml 이 MeterPaint.SPIN 조각을 돌림" 1 "$(grep -c "part === \"$(sed -n 's/.*String SPIN = "\([^"]*\)".*/\1/p' "$ui/MeterPaint.java")\"" "$qml/PocketopMotion.qml")"
+eq "PocketopMotion.qml 은 제 타이머가 없음 (박자는 main.qml 하나: 도는 칩이 모두 같은 장에)" 0 "$(grep -c 'Timer' "$qml/PocketopMotion.qml")"
 eq "main.qml 박자 타이머는 움직일 때만 (running: root.moving)" 1 "$(grep -c '^ *running: root.moving$' "$qml/main.qml")"
-eq "DeckMotion 이 main.qml 박자를 받음" 1 "$(grep -c '^ *tick: root.tick$' "$qml/main.qml")"
-eq "main.qml 이 칩 anim 을 DeckMotion 에 넘김 (좁을 때 고른 칩에도)" 2 "$(grep -c 'anim: c.anim' "$qml/main.qml")"
+eq "PocketopMotion 이 main.qml 박자를 받음" 1 "$(grep -c '^ *tick: root.tick$' "$qml/main.qml")"
+eq "main.qml 이 칩 anim 을 PocketopMotion 에 넘김 (좁을 때 고른 칩에도)" 2 "$(grep -c 'anim: c.anim' "$qml/main.qml")"
 
 # 위젯 QML 이 플라즈마에서 읽힌다 (#422): 파일 하나라도 못 읽으면 위젯이 통째로 사라진다 (12-07 실기: 지운 hoverRow 의
 # onHoverRowChanged 가 남아 칩이 다 사라짐). qmllint 는 경고에도 0 으로 끝나 종료 코드로는 못 잡는다: 경고 목록을 본다.
@@ -100,7 +100,7 @@ print(" ".join(out))
 PY
 )
 eq "위젯 QML 이 플라즈마에서 읽힌다: on<이름>Changed 는 있는 속성만 받는다" "" "$bad"
-#  2. qmllint: QtQuick 만 쓰는 파일(DeckOps·DeckMotion)은 경고 0. 플라즈마를 import 하는 파일은 그 모듈을 못 풀어 경고가 많아 1 로만 본다
+#  2. qmllint: QtQuick 만 쓰는 파일(PocketopOps·PocketopMotion)은 경고 0. 플라즈마를 import 하는 파일은 그 모듈을 못 풀어 경고가 많아 1 로만 본다
 if lint=$("$root/tools/ci/qmllint.sh" ${CI:+--install}); then
   for f in "$qml"/*.qml; do
     grep -q '^import org\.kde' "$f" && continue
@@ -113,29 +113,29 @@ else
   echo "skip qmllint (없음: tools/ci/qmllint.sh --install 로 갖춘다)"
 fi
 
-# deck-bar-say (#421): open 은 연결 하나로 붙어 있다가 Deck 이 끊으면 끝남. 연결 칩은 목록 창을 연다 (보기만, #412 ②): 머신 고르기가 없다
-say=$root/guest/rootfs/usr/local/lib/deck/deck-bar-say
+# pocketop-bar-say (#421): open 은 연결 하나로 붙어 있다가 Pocketop 이 끊으면 끝남. 연결 칩은 목록 창을 연다 (보기만, #412 ②): 머신 고르기가 없다
+say=$root/guest/rootfs/usr/local/lib/pocketop/pocketop-bar-say
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-eq "deck-bar-say: 머신 고르기(connect <머신>)는 없다 (2)" 2 "$(python3 "$say" connect dev 2>/dev/null; echo $?)"
-eq "deck-bar-say: 모르는 창은 거절 (2)" 2 "$(XDG_RUNTIME_DIR=$tmp python3 "$say" open pick 2>/dev/null; echo $?)"
-eq "deck-bar-say: 확장의 위젯 id 가 아니면 누름도 거절 (2)" 2 "$(XDG_RUNTIME_DIR=$tmp python3 "$say" press 'a/b;c' 2>/dev/null; echo $?)"
+eq "pocketop-bar-say: 머신 고르기(connect <머신>)는 없다 (2)" 2 "$(python3 "$say" connect dev 2>/dev/null; echo $?)"
+eq "pocketop-bar-say: 모르는 창은 거절 (2)" 2 "$(XDG_RUNTIME_DIR=$tmp python3 "$say" open pick 2>/dev/null; echo $?)"
+eq "pocketop-bar-say: 확장의 위젯 id 가 아니면 누름도 거절 (2)" 2 "$(XDG_RUNTIME_DIR=$tmp python3 "$say" press 'a/b;c' 2>/dev/null; echo $?)"
 eq "main.qml 은 연결 칩과 앱이 창을 보낸 칩을 누르면 창을 연다 (확장의 칩은 누를 것이 있을 때)" 1 "$(grep -c 'readonly property bool opens: modelData.id === "connect" || !!(root.bar && root.bar.panels && root.bar.panels\[modelData.id\]) || modelData.press === true$' "$qml/main.qml")"
-eq "main.qml·DeckPopup 에 고르기(hover·rows·pick)가 없다" 0 "$(grep -cE 'hover|\.rows|pick\(|"connect " *\+' "$qml/main.qml" "$qml/DeckPopup.qml" | awk -F: '{s+=$2} END {print s}')"
+eq "main.qml·PocketopPopup 에 고르기(hover·rows·pick)가 없다" 0 "$(grep -cE 'hover|\.rows|pick\(|"connect " *\+' "$qml/main.qml" "$qml/PocketopPopup.qml" | awk -F: '{s+=$2} END {print s}')"
 eq "Java 위젯 소식 받기가 open connect 를 받는다" 1 "$(grep -c '"connect"' "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/DesktopBarLink.java")"
-# 데스크탑의 터미널에서 붙은 머신을 Deck 이 받는지 (#412): 세션이 주는 DECK_TERM = HerdrTarget.DESKTOP, parse 가 desktop 줄을 받음
+# 데스크탑의 터미널에서 붙은 머신을 Pocketop 이 받는지 (#412): 세션이 주는 POCKETOP_TERM = HerdrTarget.DESKTOP, parse 가 desktop 줄을 받음
 herdr=$root/android/app/src/main/java/io/github/gjaku1031/pocketop/connect/HerdrTarget.java
-eq "데스크탑의 DECK_TERM = HerdrTarget.DESKTOP (#412)" "$(sed -n 's/.*String DESKTOP = "\([^"]*\)".*/\1/p' "$herdr")" \
-  "$(sed -n 's/^export DECK_TERM=\(.*\)$/\1/p' "$root/guest/assets/linux/deck-desktop.sh")"
+eq "데스크탑의 POCKETOP_TERM = HerdrTarget.DESKTOP (#412)" "$(sed -n 's/.*String DESKTOP = "\([^"]*\)".*/\1/p' "$herdr")" \
+  "$(sed -n 's/^export POCKETOP_TERM=\(.*\)$/\1/p' "$root/guest/assets/linux/pocketop-desktop.sh")"
 eq "HerdrTarget.parse 가 데스크탑 줄을 받음 (#412)" 1 "$(grep -c 'f\[2\]\.equals(DESKTOP)' "$herdr")"
-# 가짜 Deck: 첫 줄에 ok 로 답하고 끊는다 → open 은 곧 끝나야 한다 (창이 닫히면 Deck 이 그 연결을 끊는다)
-python3 - "$tmp/deck-bar.sock" > "$tmp/server.out" <<'PY' &
+# 가짜 Pocketop: 첫 줄에 ok 로 답하고 끊는다 → open 은 곧 끝나야 한다 (창이 닫히면 Pocketop 이 그 연결을 끊는다)
+python3 - "$tmp/pocketop-bar.sock" > "$tmp/server.out" <<'PY' &
 import socket, sys
 s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(1); s.settimeout(5)
 c, _ = s.accept(); print(c.recv(64).decode().strip(), flush=True); c.sendall(b"ok\n"); c.close()
 PY
-for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -S $tmp/deck-bar.sock ]] && break; sleep 0.1; done
+for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -S $tmp/pocketop-bar.sock ]] && break; sleep 0.1; done
 start=$SECONDS; XDG_RUNTIME_DIR=$tmp timeout 10 python3 "$say" open connect 7; rc=$?; wait
-eq "deck-bar-say open: 연결 칩을 누르면 'open connect' 를 보내고 Deck 이 끊으면 끝남 (0)" "open connect 0 yes" "$(cat "$tmp/server.out") $rc $( (( SECONDS - start < 8 )) && echo yes)"
+eq "pocketop-bar-say open: 연결 칩을 누르면 'open connect' 를 보내고 Pocketop 이 끊으면 끝남 (0)" "open connect 0 yes" "$(cat "$tmp/server.out") $rc $( (( SECONDS - start < 8 )) && echo yes)"
 
 # 확장의 칩 (#144): main.qml 의 고르기(chips·fit)를 그대로 떼어 node 로 돌린다
 if command -v node > /dev/null; then
@@ -154,13 +154,13 @@ fi
 # 트레이에 알림만 (#486): 트레이를 다는 스크립트마다 notifyOnly 를 옮겨 적었다 (loadTemplate 으로 한 벌만 둘 수도 있지만 같음 시험이 더 싸다)
 fn() { sed -n '/^ \* 트레이에 알림만/,/^}$/p' "$1"; }
 for js in "$layout" "$layout2" "$tray"; do
-  eq "$(basename "$js") 의 notifyOnly = deck-tray-notify.js 의 것" "$(fn "$notify")" "$(fn "$js")"
+  eq "$(basename "$js") 의 notifyOnly = pocketop-tray-notify.js 의 것" "$(fn "$notify")" "$(fn "$js")"
 done
 eq "notifyOnly 가 있음" 1 "$(fn "$notify" | grep -c '^function notifyOnly(tray) {$')"
-# 클립보드 기능은 트레이 밖에서 (#486): 상태 위젯이 DeckClipboard.qml 을 Loader 로 (비공개 모듈이라 못 읽어도 칩은 남게)
-eq "main.qml 이 상태 위젯에서만 DeckClipboard.qml 을 Loader 로 읽음" 1 "$(grep -c '^ *Loader { active: !root.connectPart && !root.deskPart; source: "DeckClipboard.qml" }$' "$qml/main.qml")"
-eq "DeckClipboard.qml 이 Klipper 기록 모델·D-Bus 를 만듦" 2 "$(grep -cE '^ *Klipper\.(HistoryModel|KlipperInterface) \{\}$' "$qml/DeckClipboard.qml")"
-# 알림 종 색 = Deck 칩 글자색 (#486): 위 막대 아이콘은 패널 테마 색 [Colors:Window] ForegroundNormal 을 따른다
+# 클립보드 기능은 트레이 밖에서 (#486): 상태 위젯이 PocketopClipboard.qml 을 Loader 로 (비공개 모듈이라 못 읽어도 칩은 남게)
+eq "main.qml 이 상태 위젯에서만 PocketopClipboard.qml 을 Loader 로 읽음" 1 "$(grep -c '^ *Loader { active: !root.connectPart && !root.deskPart; source: "PocketopClipboard.qml" }$' "$qml/main.qml")"
+eq "PocketopClipboard.qml 이 Klipper 기록 모델·D-Bus 를 만듦" 2 "$(grep -cE '^ *Klipper\.(HistoryModel|KlipperInterface) \{\}$' "$qml/PocketopClipboard.qml")"
+# 알림 종 색 = Pocketop 칩 글자색 (#486): 위 막대 아이콘은 패널 테마 색 [Colors:Window] ForegroundNormal 을 따른다
 rgb=$(sed -n '/^\[Colors:Window\]$/,/^\[/s/^ForegroundNormal=//p' "$(dirname "$(dirname "$svg")")/colors")
 IFS=, read -r r g b <<< "$rgb"
 eq "패널 테마 Window 글자색 = Palette.TEXT = main.qml textColor" "$(pal TEXT) $(pal TEXT)" "$(printf '#%02x%02x%02x' "$r" "$g" "$b") $(qprop textColor "$qml/main.qml")"
@@ -176,7 +176,7 @@ if ! command -v node >/dev/null; then
 fi
 
 # 가짜 Plasma 스크립트 API: panels()·Panel·gridUnit·위젯 readConfig/writeConfig. 끝에 남은 패널을 JSON 으로
-run() { # run <처음 패널 JSON> [스크립트 …]: 스크립트들을 차례로 돌린다 (기본 deck-mac-layout.js)
+run() { # run <처음 패널 JSON> [스크립트 …]: 스크립트들을 차례로 돌린다 (기본 pocketop-mac-layout.js)
   local start=$1; shift
   node - "$start" "${@:-$layout}" <<'EOF'
 const fs = require("fs");
@@ -248,10 +248,10 @@ out=$(run '[{"location":"bottom","widgets":[{"type":"org.kde.plasma.icontasks","
 eq "패널 여럿도 모두 지움" "top left" "$(field "$out" '" ".join(p["location"] for p in v)')"
 eq "고정 아이콘 합치기 (겹침 한 번)" "applications:a.desktop applications:b.desktop applications:c.desktop" "$(field "$out" '" ".join(v[1]["launchers"])')"
 
-# 빈 홈에서 팩의 droiddeck-text-editor.js 가 먼저 돈 경우: 기본 아래 패널의 작업 표시줄에 Kate 하나만 적혀 있다 → Deck 기본 넷
+# 빈 홈에서 팩의 droiddeck-text-editor.js 가 먼저 돈 경우: 기본 아래 패널의 작업 표시줄에 Kate 하나만 적혀 있다 → Pocketop 기본 넷
 out=$(run '[{"location":"bottom","widgets":[{"type":"org.kde.plasma.kickoff"},
   {"type":"org.kde.plasma.icontasks","cfg":{"General/launchers":["applications:org.kde.kate.desktop"]}}]}]')
-eq "Kate 만 있으면 Deck 기본 넷" \
+eq "Kate 만 있으면 Pocketop 기본 넷" \
   "applications:google-chrome.desktop applications:org.kde.dolphin.desktop applications:com.mitchellh.ghostty.desktop applications:systemsettings.desktop" \
   "$(field "$out" '" ".join(v[1]["launchers"])')"
 eq "Kate 만 있을 때도 아래 패널 없음" "top left" "$(field "$out" '" ".join(p["location"] for p in v)')"
@@ -259,13 +259,13 @@ eq "Kate 만 있을 때도 아래 패널 없음" "top left" "$(field "$out" '" "
 out=$(run '[{"location":"bottom","widgets":[{"type":"org.kde.plasma.icontasks","cfg":{"General/launchers":"applications:a.desktop,applications:org.kde.kate.desktop"}}]}]')
 eq "Kate 와 다른 것이 있으면 그대로" "applications:a.desktop applications:org.kde.kate.desktop" "$(field "$out" '" ".join(v[1]["launchers"])')"
 
-# 빈 설정(고정 아이콘 없음): Deck 기본 넷
+# 빈 설정(고정 아이콘 없음): Pocketop 기본 넷
 out=$(run '[]')
 eq "고정 아이콘이 없으면 Chrome·Dolphin·터미널·설정" \
   "applications:google-chrome.desktop applications:org.kde.dolphin.desktop applications:com.mitchellh.ghostty.desktop applications:systemsettings.desktop" \
   "$(field "$out" '" ".join(v[1]["launchers"])')"
 
-# #418 배치가 이미 돈 홈 (#421 deck-mac-layout-2.js): 시계를 빼고 Deck 칩 둘을 새 자리에, 기본 높이면 34
+# #418 배치가 이미 돈 홈 (#421 pocketop-mac-layout-2.js): 시계를 빼고 Pocketop 칩 둘을 새 자리에, 기본 높이면 34
 old418='[{"location":"top","height":29,"widgets":[{"type":"org.kde.plasma.kickoff"},{"type":"org.kde.plasma.appmenu"},{"type":"org.kde.plasma.panelspacer"},
   {"type":"io.github.gjaku1031.pocketop.bar"},{"type":"org.kde.plasma.systemtray"},{"type":"org.kde.plasma.digitalclock"}]},{"location":"left","widgets":[{"type":"org.kde.plasma.icontasks"}]}]'
 out=$(run "$old418" "$layout2")
@@ -285,9 +285,9 @@ eq "보이는 차례·같은 종류 둘을 지킴, 연결 칩은 시작 메뉴 �
 eq "위젯 설정(아래 무리까지)·단축키 옮김" "my-icon 1 Alt+F1" "$(field "$out" 'v[0]["cfg"][1]["General/icon"], v[0]["cfg"][1]["General/sub/x"], v[0]["shortcuts"][1]')"
 eq "트레이 설정은 옮기지 않음 (옛 패널과 지워질 안쪽 컨테이너를 가리킴)" "None" "$(field "$out" 'v[0]["cfg"][5].get("SystrayContainmentId")')"
 eq "바꾼 높이는 그대로" 40 "$(field "$out" 'v[0]["height"]')"
-# 사용자가 Deck 위젯을 지웠으면: 손대지 않는다 (KDE 시계도 남김)
+# 사용자가 Pocketop 위젯을 지웠으면: 손대지 않는다 (KDE 시계도 남김)
 out=$(run '[{"location":"top","height":29,"widgets":[{"type":"org.kde.plasma.kickoff"},{"type":"org.kde.plasma.systemtray"},{"type":"org.kde.plasma.digitalclock"}]}]' "$layout2")
-eq "Deck 위젯을 지운 홈: 그대로 (KDE 시계 남김)" "org.kde.plasma.kickoff org.kde.plasma.systemtray org.kde.plasma.digitalclock 29" "$(field "$out" '" ".join(v[0]["widgets"]), v[0]["height"]')"
+eq "Pocketop 위젯을 지운 홈: 그대로 (KDE 시계 남김)" "org.kde.plasma.kickoff org.kde.plasma.systemtray org.kde.plasma.digitalclock 29" "$(field "$out" '" ".join(v[0]["widgets"]), v[0]["height"]')"
 # 빈 홈: 두 스크립트가 어느 차례로 돌아도 같은 새 배치 (Plasma 는 갱신 스크립트를 이름 차례로 돌리지 않는다)
 a=$(run '[]' "$layout" "$layout2"); b=$(run '[]' "$layout2" "$layout")
 eq "빈 홈: 차례와 상관없이 같은 배치" "$(field "$a" 'v[0]["widgets"]')" "$(field "$b" 'v[0]["widgets"]')"
@@ -296,7 +296,7 @@ eq "빈 홈: 차례와 상관없이 같은 배치" "$(field "$a" 'v[0]["widgets"
 notray='[{"location":"top","height":34,"widgets":[{"type":"org.kde.plasma.kickoff"},{"type":"io.github.gjaku1031.pocketop.bar","cfg":{"General/part":"connect"}},
   {"type":"org.kde.plasma.appmenu"},{"type":"org.kde.plasma.panelspacer"},{"type":"io.github.gjaku1031.pocketop.bar","cfg":{"General/part":"status"}}]},{"location":"left","widgets":[{"type":"org.kde.plasma.icontasks"}]}]'
 out=$(run "$notray" "$tray")
-eq "트레이 없는 홈: 트레이를 Deck 상태 칩 바로 앞에 (#449)" "org.kde.plasma.kickoff io.github.gjaku1031.pocketop.bar:connect org.kde.plasma.appmenu org.kde.plasma.panelspacer org.kde.plasma.systemtray io.github.gjaku1031.pocketop.bar:status" \
+eq "트레이 없는 홈: 트레이를 Pocketop 상태 칩 바로 앞에 (#449)" "org.kde.plasma.kickoff io.github.gjaku1031.pocketop.bar:connect org.kde.plasma.appmenu org.kde.plasma.panelspacer org.kde.plasma.systemtray io.github.gjaku1031.pocketop.bar:status" \
   "$(field "$out" '" ".join(v[0]["shown"])')"
 eq "트레이 없는 홈: 독은 그대로" "org.kde.plasma.icontasks" "$(field "$out" '" ".join(v[1]["widgets"])')"
 # 사용자가 차례를 바꾼 위 막대: 그 차례를 지키고 상태 칩 앞에만 끼운다
@@ -308,9 +308,9 @@ eq "트레이 없는 홈: 상태 칩이 없으면 끝에" "org.kde.plasma.kickof
 # 어느 패널에든 트레이가 있으면 아무것도 하지 않는다 (독에 옮긴 것도)
 out=$(run '[{"location":"top","widgets":[{"type":"io.github.gjaku1031.pocketop.bar","cfg":{"General/part":"status"}}]},{"location":"left","widgets":[{"type":"org.kde.plasma.systemtray"}]}]' "$tray")
 eq "트레이가 어디든 있으면 그대로" "io.github.gjaku1031.pocketop.bar:status|org.kde.plasma.systemtray" "$(field "$out" '"|".join(" ".join(p["widgets"]) for p in v)')"
-# Deck 위젯을 지운 위 막대(사용자가 바꾼 홈)는 손대지 않는다
+# Pocketop 위젯을 지운 위 막대(사용자가 바꾼 홈)는 손대지 않는다
 out=$(run '[{"location":"top","widgets":[{"type":"org.kde.plasma.kickoff"},{"type":"org.kde.plasma.digitalclock"}]}]' "$tray")
-eq "Deck 위젯 없는 위 막대: 그대로" "org.kde.plasma.kickoff org.kde.plasma.digitalclock" "$(field "$out" '" ".join(v[0]["widgets"])')"
+eq "Pocketop 위젯 없는 위 막대: 그대로" "org.kde.plasma.kickoff org.kde.plasma.digitalclock" "$(field "$out" '" ".join(v[0]["widgets"])')"
 # 빈 홈에서 배치 스크립트들과 어느 차례로 돌아도 트레이는 하나 (기본 아래 패널·#418 배치가 이미 트레이를 단다)
 for order in "$tray $layout $layout2" "$layout $tray $layout2" "$layout $layout2 $tray"; do
   # shellcheck disable=SC2086  # 스크립트 경로 셋을 나눠 넘긴다
@@ -318,7 +318,7 @@ for order in "$tray $layout $layout2" "$layout $tray $layout2" "$layout $layout2
   eq "빈 홈 ($(for f in $order; do basename "$f" .js; done | tr '\n' ' ')): 트레이 하나" 1 "$(field "$out" 'sum(" ".join(p["widgets"]).split().count("org.kde.plasma.systemtray") for p in v)')"
 done
 
-# 바탕화면 단색 (#489): 가짜 desktops() 에 deck-wallpaper.js 를 돌려 바탕화면마다 [플러그인, 그림, 색] 을 본다
+# 바탕화면 단색 (#489): 가짜 desktops() 에 pocketop-wallpaper.js 를 돌려 바탕화면마다 [플러그인, 그림, 색] 을 본다
 wp() { # wp <바탕화면 JSON: [{"plugin":…, "image":…}]>
   node - "$1" "$wallpaper" <<'EOF'
 const fs = require("fs");
@@ -354,11 +354,11 @@ out=$(run "$withtray" "$notify")
 eq "트레이가 있던 홈: 알림만, 종은 늘 보임 (#486)" "$only|" "$(field "$out" "$trays")"
 eq "트레이가 있던 홈: 위젯·차례는 그대로" "org.kde.plasma.kickoff org.kde.plasma.systemtray io.github.gjaku1031.pocketop.bar:status" "$(field "$out" '" ".join(v[0]["shown"])')"
 out=$(run '[{"location":"top","widgets":[{"type":"org.kde.plasma.systemtray","cfg":{"General/extraItems":["org.kde.plasma.clipboard"]}}]}]' "$notify")
-eq "Deck 위젯 없는 위 막대의 트레이: 그대로" "org.kde.plasma.clipboard///" "$(field "$out" "$trays")"
+eq "Pocketop 위젯 없는 위 막대의 트레이: 그대로" "org.kde.plasma.clipboard///" "$(field "$out" "$trays")"
 out=$(run "$notray" "$tray")
-eq "트레이를 다시 단 홈 (deck-tray.js): 알림만" "$only|" "$(field "$out" "$trays")"
+eq "트레이를 다시 단 홈 (pocketop-tray.js): 알림만" "$only|" "$(field "$out" "$trays")"
 out=$(run "$old418" "$layout2")
-eq "#418 홈 → 새 배치 (deck-mac-layout-2.js): 알림만" "$only" "$(field "$out" "$trays" | tr -d '|')"
+eq "#418 홈 → 새 배치 (pocketop-mac-layout-2.js): 알림만" "$only" "$(field "$out" "$trays" | tr -d '|')"
 # 빈 홈: 네 스크립트가 어느 차례로 돌아도 트레이는 하나, 알림만 (Plasma 는 이름 차례로 돌리지 않는다: 알림만 스크립트가 배치보다 먼저 돌 수 있다)
 empty='[{"location":"bottom","widgets":[{"type":"org.kde.plasma.kickoff"},{"type":"org.kde.plasma.systemtray"}]}]'
 for order in "$notify $layout $layout2 $tray" "$layout $notify $layout2 $tray" "$tray $layout2 $layout $notify" "$layout2 $tray $notify $layout"; do

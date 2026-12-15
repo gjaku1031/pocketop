@@ -5,9 +5,9 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
-import io.github.gjaku1031.pocketop.ui.DeckColors;
+import io.github.gjaku1031.pocketop.ui.PocketopColors;
 import io.github.gjaku1031.pocketop.ui.Palette;
 import io.github.gjaku1031.pocketop.widget.Widget;
 import io.github.gjaku1031.pocketop.widget.WidgetLayout;
@@ -23,14 +23,14 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * 테마를 입히고 벗긴다 (규격 3.7, ADR-0051). 한 번에 하나만 입는다. 폰 덱의 것은 여기가, 데스크탑의 것은 엔진이 바꾸고 되돌린다.
+ * 테마를 입히고 벗긴다 (규격 3.7, ADR-0051). 한 번에 하나만 입는다. 폰 화면의 것은 여기가, 데스크탑의 것은 엔진이 바꾸고 되돌린다.
  * <p>
- * 폰 덱의 값과 {@link WornTheme 기록}은 한 번에 적힌다. 배경은 확장도 바꾸므로 값이 아니라 차례로 넣고 뺀다 ({@link WallpaperTurns}). 데스크탑은 그럴 수 없어서, 만지기 전에 하려는 일을 기록에 먼저 적는다.
+ * 폰 화면의 값과 {@link WornTheme 기록}은 한 번에 적힌다. 배경은 확장도 바꾸므로 값이 아니라 차례로 넣고 뺀다 ({@link WallpaperTurns}). 데스크탑은 그럴 수 없어서, 만지기 전에 하려는 일을 기록에 먼저 적는다.
  * 끊기면 {@link #settle} 이 그것을 보고 하기 전으로 돌리거나 끝낸다.
  * {@link Extensions} 의 일 하나 안에서만 부른다: 확장을 깔거나 지우는 일과 겹치지 않는다.
  */
 final class Themes {
-    /** 폰 덱의 것 */
+    /** 폰 화면의 것 */
     interface Phone {
         /** 설정 저장소의 글. 저장된 적이 없으면 null */
         String get(String key);
@@ -61,11 +61,11 @@ final class Themes {
     /** 깔려 있는 확장의 것. 부를 때마다 새로 읽는다: 확장을 막 올린 뒤에도 부른다 */
     interface Installed {
         List<Theme> themes() throws IOException;
-        /** 폰 덱에 놓을 수 있는 위젯 모두 (앱의 것도) */
+        /** 폰 화면에 놓을 수 있는 위젯 모두 (앱의 것도) */
         Collection<Widget> widgets() throws IOException;
     }
 
-    private static final String TAG = "DeckTheme";
+    private static final String TAG = "PocketopTheme";
 
     private final Phone phone;
     private final WallpaperTurns wallpapers;
@@ -79,18 +79,18 @@ final class Themes {
         this.installed = installed;
     }
 
-    private WornTheme worn() { return WornTheme.read(phone.get(DeckSettings.THEME)); }
+    private WornTheme worn() { return WornTheme.read(phone.get(PocketopSettings.THEME)); }
 
     // ================= 사람이 청한 일 =================
-    /** 벗기기 전에 물어야 할 것: 입힌 뒤에 바뀐 폰 덱의 값과 데스크탑의 파일. 비어 있으면 묻지 않는다 */
+    /** 벗기기 전에 물어야 할 것: 입힌 뒤에 바뀐 폰 화면의 값과 데스크탑의 파일. 비어 있으면 묻지 않는다 */
     List<String> changed() throws IOException, InterruptedException {
         WornTheme w = worn();
         if (w == null) return List.of();
         List<String> out = new ArrayList<>();
         for (String k : w.set().keySet()) if (changed(w, k)) {
             String label = Texts.get(switch (k) {
-                case DeckSettings.DECK_COLOR, DeckSettings.DECK_COLORS -> R.string.theme_part_colors;
-                case DeckSettings.DECK_FONT -> R.string.theme_part_font;
+                case PocketopSettings.PHONE_COLOR, PocketopSettings.PHONE_COLORS -> R.string.theme_part_colors;
+                case PocketopSettings.PHONE_FONT -> R.string.theme_part_font;
                 default -> R.string.theme_part_widgets;
             });
             if (!out.contains(label)) out.add(label);
@@ -126,18 +126,18 @@ final class Themes {
         for (String k : set.keySet()) was.put(k, base.containsKey(k) ? base.get(k) : phone.get(k));
         put.putAll(set);
         finish(new WornTheme(key, WornTheme.State.ON, false, both, was, set), put, t.wallpaper(), true);
-        Log.i(TAG, key + " 를 입힘" + (both ? "" : " (폰 덱만)"));
+        Log.i(TAG, key + " 를 입힘" + (both ? "" : " (폰 화면만)"));
         return lines;
     }
 
-    /** 벗긴다. 폰 덱은 늘 되돌리고, 데스크탑을 되돌리지 못하면 그것을 알리고 다음에 다시 해 본다 */
+    /** 벗긴다. 폰 화면은 늘 되돌리고, 데스크탑을 되돌리지 못하면 그것을 알리고 다음에 다시 해 본다 */
     List<String> takeOff(boolean keep) throws IOException, InterruptedException {
         List<String> lines = new ArrayList<>(settle());
         WornTheme w = worn();
         if (w == null) return lines;
         boolean both = w.desktop() && desktop.ready();
         finish(both ? new WornTheme(w.theme(), WornTheme.State.TAKING, keep, true, Map.of(), Map.of()) : null, undo(w, keep), null, false);
-        Log.i(TAG, w.theme() + " 를 벗김" + (both ? "" : " (폰 덱만)"));
+        Log.i(TAG, w.theme() + " 를 벗김" + (both ? "" : " (폰 화면만)"));
         if (both) try {
             lines.addAll(desktop.off(keep));
             save(null);
@@ -153,8 +153,8 @@ final class Themes {
     interface Held { List<String> release() throws IOException, InterruptedException; }
 
     /**
-     * 그 확장들의 테마를 입고 있으면 데스크탑의 것을 벗겨 둔다. 폰 덱은 그대로다: 올리는 동안 화면이 깜박이지 않는다.
-     * 돌려준 것을 부르면 그때 깔려 있는 판으로 다시 입힌다. 확장이 없어졌으면 폰 덱도 벗긴다
+     * 그 확장들의 테마를 입고 있으면 데스크탑의 것을 벗겨 둔다. 폰 화면은 그대로다: 올리는 동안 화면이 깜박이지 않는다.
+     * 돌려준 것을 부르면 그때 깔려 있는 판으로 다시 입힌다. 확장이 없어졌으면 폰 화면도 벗긴다
      *
      * @param keep 확장이 없어졌을 때, 입힌 뒤에 사람이 바꾼 것은 그대로 둔다
      */
@@ -222,7 +222,7 @@ final class Themes {
         return lines;
     }
 
-    // ================= 폰 덱의 값 =================
+    // ================= 폰 화면의 값 =================
     private Theme find(String key) throws IOException {
         for (Theme t : installed.themes()) if (t.key().equals(key)) return t;
         return null;
@@ -233,15 +233,15 @@ final class Themes {
         Map<String, String> out = new TreeMap<>();
         Map<String, Integer> colors = new LinkedHashMap<>(t.colors());
         Integer back = colors.remove("background");
-        if (back != null) out.put(DeckSettings.DECK_COLOR, Palette.hex(back));
-        if (!colors.isEmpty()) out.put(DeckSettings.DECK_COLORS, DeckColors.write(colors));
-        if (t.font() != null) out.put(DeckSettings.DECK_FONT, t.font());
+        if (back != null) out.put(PocketopSettings.PHONE_COLOR, Palette.hex(back));
+        if (!colors.isEmpty()) out.put(PocketopSettings.PHONE_COLORS, PocketopColors.write(colors));
+        if (t.font() != null) out.put(PocketopSettings.PHONE_FONT, t.font());
         if (t.wallpaper() != null) phone.wallpaper(t.wallpaper());   // 넣는 것은 finish 다. 읽지 못하는 그림인지만 먼저 본다
         if (!t.widgets().isEmpty())
-            out.put(DeckSettings.WIDGETS, WidgetLayout.of(base.containsKey(DeckSettings.WIDGETS) ? base.get(DeckSettings.WIDGETS) : phone.get(DeckSettings.WIDGETS)).only(t.widgets(), installed.widgets()).save());
+            out.put(PocketopSettings.WIDGETS, WidgetLayout.of(base.containsKey(PocketopSettings.WIDGETS) ? base.get(PocketopSettings.WIDGETS) : phone.get(PocketopSettings.WIDGETS)).only(t.widgets(), installed.widgets()).save());
         if (!t.colors().isEmpty()) {
-            String name = base.containsKey(DeckSettings.DECK_COLOR) ? base.get(DeckSettings.DECK_COLOR) : phone.get(DeckSettings.DECK_COLOR);
-            List<String> fixed = DeckColors.fixed(colors, back != null ? back : Palette.deck(name == null ? "" : name));
+            String name = base.containsKey(PocketopSettings.PHONE_COLOR) ? base.get(PocketopSettings.PHONE_COLOR) : phone.get(PocketopSettings.PHONE_COLOR);
+            List<String> fixed = PocketopColors.fixed(colors, back != null ? back : Palette.pocketop(name == null ? "" : name));
             if (!fixed.isEmpty()) Log.w(TAG, t.key() + " 의 색 " + fixed + " 은 읽히지 않아 앱이 바꿔 쓴다 (규격 3.7)");
         }
         return out;
@@ -260,7 +260,7 @@ final class Themes {
     private void save(WornTheme w) throws IOException { phone.put(with(new TreeMap<>(), w)); }
 
     /**
-     * 폰 덱의 값과 기록을 한 번에 적는다
+     * 폰 화면의 값과 기록을 한 번에 적는다
      *
      * @param wallpaper 테마의 배경. 없거나 벗겼으면 null
      * @param chosen    사람이 지금 골랐다 ({@link WallpaperTurns#set})
@@ -270,7 +270,7 @@ final class Themes {
     }
 
     private static Map<String, String> with(Map<String, String> values, WornTheme w) {
-        values.put(DeckSettings.THEME, w == null ? null : w.write());
+        values.put(PocketopSettings.THEME, w == null ? null : w.write());
         return values;
     }
 }

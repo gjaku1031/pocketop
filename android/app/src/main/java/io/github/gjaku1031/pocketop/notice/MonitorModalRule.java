@@ -13,11 +13,11 @@ import java.util.List;
  * 모니터 모달에 무엇을 보이고, 모니터의 키와 마우스가 무엇을 하는지 (#19, ADR-0038). 기다리는 줄과 답은 폰 모달과 같은
  * {@link Notices} 하나다. 여기에는 모니터에서 '확인' 으로 닫은 요청과 누르던 버튼만 있다.
  * <ul>
- * <li>모니터에서 끝낼 수 있는 것은 하기({@link DeckRequest.Kind#ACT})와 거절뿐이다. 허용과 비밀값은 폰에서 하라는 글만 보이고
+ * <li>모니터에서 끝낼 수 있는 것은 하기({@link PocketopRequest.Kind#ACT})와 거절뿐이다. 허용과 비밀값은 폰에서 하라는 글만 보이고
  *     ⏎ 는 모니터의 창만 닫는다 (결정 70, 기획서 17장). {@link Reply} 에 허용과 넣기가 없다.</li>
  * <li>답이 되는 키는 수식키 없는 ⏎·Esc 의 첫 누름뿐이다. 창이 바뀐 직후와 다른 키를 친 직후({@link ModalRule#GUARD_MS})에는
  *     받지 않는다: ⏎ 로 답하는 창이 글을 치는 중에 뜬다.</li>
- * <li>코드 보이기({@link DeckRequest.Kind#SHOW})와 조용한 권유({@link DeckRequest#quiet})는 폰에만 있다 (기획서 10장의 표).</li>
+ * <li>코드 보이기({@link PocketopRequest.Kind#SHOW})와 조용한 권유({@link PocketopRequest#quiet})는 폰에만 있다 (기획서 10장의 표).</li>
  * </ul>
  * 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
@@ -69,7 +69,7 @@ final class MonitorModalRule {
      */
     ModalRule.Act update(List<Notices.Waiting> waiting, boolean on, long now) {
         List<Notices.Waiting> mine = new ArrayList<>();
-        if (on) for (Notices.Waiting w : waiting) if (w.request().kind() != DeckRequest.Kind.SHOW && !w.request().quiet()) mine.add(w);
+        if (on) for (Notices.Waiting w : waiting) if (w.request().kind() != PocketopRequest.Kind.SHOW && !w.request().quiet()) mine.add(w);
         ModalRule.Act act = rule.update(mine, now);
         // 누르던 버튼은 앞 창의 것이다: 그 사이 뜬 요청의 답이 되면 안 된다
         if (act == ModalRule.Act.SWAP) armed = null;
@@ -80,7 +80,7 @@ final class MonitorModalRule {
     Card card() {
         ModalRule.Shown s = rule.shown();
         if (s == null) return null;
-        DeckRequest r = s.waiting().request();
+        PocketopRequest r = s.waiting().request();
         String count = s.total() > 1 ? s.at() + "/" + s.total() : "";
         Button ok = new Button(R.string.notice_monitor_ok, null, Reply.SEEN);
         switch (r.kind()) {
@@ -105,7 +105,7 @@ final class MonitorModalRule {
      */
     boolean buttons(boolean focused) {
         ModalRule.Shown s = rule.shown();
-        return s != null && (focused || s.waiting().request().kind() != DeckRequest.Kind.SECRET);
+        return s != null && (focused || s.waiting().request().kind() != PocketopRequest.Kind.SECRET);
     }
 
     /**

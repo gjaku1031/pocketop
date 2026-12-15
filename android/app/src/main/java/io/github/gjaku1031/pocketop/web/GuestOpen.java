@@ -18,12 +18,12 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * 폰 게스트가 연 주소를 받는 곳 (#139, #14 스펙 17): abstract 소켓 {@code @pocketop-open}.
- * 게스트의 BROWSER(= /usr/local/bin/deck-open, 원본 guest/assets/linux/deck-open)가 xdg-open·BROWSER 로 연 주소를 한 줄 보내고
- * 답 한 줄을 받는다. abstract 소켓은 폰의 다른 앱도 붙을 수 있어 Deck 과 같은 uid(= 게스트 프로세스)만 받는다.
+ * 게스트의 BROWSER(= /usr/local/bin/pocketop-open, 원본 guest/assets/linux/pocketop-open)가 xdg-open·BROWSER 로 연 주소를 한 줄 보내고
+ * 답 한 줄을 받는다. abstract 소켓은 폰의 다른 앱도 붙을 수 있어 Pocketop 과 같은 uid(= 게스트 프로세스)만 받는다.
  * 받은 주소는 메인 스레드에서 {@link Opener} 로 넘긴다 (모니터의 게스트 브라우저 새 탭, #355). 열 수 있는 주소인지는 그쪽이 본다.
  */
 public final class GuestOpen {
-    static final String TAG = "DeckWeb";
+    static final String TAG = "PocketopWeb";
     /** abstract 이름 (게스트에서는 "\0pocketop-open") */
     public static final String SOCKET = "pocketop-open";
     /** 한 요청의 상한: 주소 한 줄 */
@@ -40,7 +40,7 @@ public final class GuestOpen {
 
     public void start() {
         if (thread != null) return;
-        thread = new Thread(this::serve, "deck-open");
+        thread = new Thread(this::serve, "pocketop-open");
         thread.setDaemon(true);
         thread.start();
     }
@@ -89,7 +89,7 @@ public final class GuestOpen {
             return;
         }
         if (url.isEmpty()) { answer(out, Texts.get(R.string.web_no_address)); return; }
-        // 열 수 없는 주소(file:// 등)는 답에서 바로 실패로: deck-open 이 0 이 아닌 값으로 끝나 부른 프로그램이 안다
+        // 열 수 없는 주소(file:// 등)는 답에서 바로 실패로: pocketop-open 이 0 이 아닌 값으로 끝나 부른 프로그램이 안다
         if (!WebUrls.allowed(url)) {
             Log.i(TAG, "게스트가 연 주소를 거절 (브라우저에 열 수 없음): " + WebUrls.forLog(url));
             answer(out, Texts.get(R.string.web_only_http));
@@ -100,8 +100,8 @@ public final class GuestOpen {
         answer(out, OK);
     }
 
-    /** 성공 답 (deck-open 이 이 글과 같을 때만 0 으로 끝난다) */
-    @NotShown("게스트의 deck-open 이 견주는 값")
+    /** 성공 답 (pocketop-open 이 이 글과 같을 때만 0 으로 끝난다) */
+    @NotShown("게스트의 pocketop-open 이 견주는 값")
     static final String OK = "Pocketop 에 보냄";
 
     private static void answer(OutputStream out, String line) throws IOException {

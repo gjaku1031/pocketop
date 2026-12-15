@@ -17,7 +17,7 @@ import java.util.List;
 public final class UsageDetail {
     public static final float W = 290;
     static final float PAD = 14, BIG_H = 44, ROW_H = 22;
-    private static final DeckPaint.Weight REG = DeckPaint.Weight.REGULAR, M = DeckPaint.Weight.MEDIUM, B = DeckPaint.Weight.BOLD;
+    private static final PocketopPaint.Weight REG = PocketopPaint.Weight.REGULAR, M = PocketopPaint.Weight.MEDIUM, B = PocketopPaint.Weight.BOLD;
 
     private UsageDetail() { }
 
@@ -85,7 +85,7 @@ public final class UsageDetail {
         else c.since(PaintOps.Since.LEFT, at, "↻ ", "", x, base, 11, REG, Palette.OVERLAY0, right);
     }
 
-    private static void text(PaintOps c, String s, float x, float base, float size, DeckPaint.Weight w, int color, boolean right) {
+    private static void text(PaintOps c, String s, float x, float base, float size, PocketopPaint.Weight w, int color, boolean right) {
         c.text(s, x, base, size, w, color, right);
     }
 }

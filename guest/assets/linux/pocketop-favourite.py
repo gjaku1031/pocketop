@@ -9,7 +9,7 @@ usage: pocketop-favourite.py apps               메뉴에 나오는 앱: 한 줄
 open 의 끝 코드: 0 됐다, 3 그 앱이 없다, 4 띄우지 못했다, 5 띄웠지만 창이 뜨지 않았다, 6 데스크탑 세션이 없다
 windows·focus 의 끝 코드: 0 됐다, 3 그 창이 없다, 4 KWin 이 답하지 않았다, 6 데스크탑 세션이 없다
 
-앱은 데스크탑 세션 밖에서 부른다: 세션의 환경은 지킴이가 남긴 파일(deck-session-env)에서 읽는다.
+앱은 데스크탑 세션 밖에서 부른다: 세션의 환경은 지킴이가 남긴 파일(pocketop-session-env)에서 읽는다.
 창을 찾고 앞뒤를 바꾸는 법은 런처 확장(extensions/launcher)과 같다.
 """
 import json
@@ -23,8 +23,8 @@ import sys
 import tempfile
 import time
 
-RUN = os.environ.get("XDG_RUNTIME_DIR") or "/run/deck"
-SESSION = os.path.join(RUN, "deck-session-env")
+RUN = os.environ.get("XDG_RUNTIME_DIR") or "/run/pocketop"
+SESSION = os.path.join(RUN, "pocketop-session-env")
 NOT_FOUND, NOT_STARTED, NO_WINDOW, NO_SESSION = 3, 4, 5, 6
 # 세션이 환경을 남길 때까지, 띄운 앱의 창이 뜰 때까지 기다리는 상한 (초)
 SESSION_WAIT = float(os.environ.get("POCKETOP_SESSION_WAIT", "20"))

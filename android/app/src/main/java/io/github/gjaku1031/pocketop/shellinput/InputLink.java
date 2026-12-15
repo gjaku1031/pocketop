@@ -61,7 +61,7 @@ final class InputLink {
     private final Socket socket = new Socket();
     private final Queue<Chunk> chunks = new ConcurrentLinkedQueue<>();
     private final AtomicBoolean scheduled = new AtomicBoolean(), ended = new AtomicBoolean();
-    private final ExecutorService sender = Executors.newSingleThreadExecutor(r -> daemon(r, "deck-input-send"));
+    private final ExecutorService sender = Executors.newSingleThreadExecutor(r -> daemon(r, "pocketop-input-send"));
     private volatile OutputStream out;
     /** 주인이 닫았다: 그 뒤의 일은 알리지 않는다 */
     private volatile boolean closed;
@@ -80,7 +80,7 @@ final class InputLink {
     }
 
     /** 붙기 시작한다. 결과는 {@link Events#attached} 나 {@link Events#closed} 로 온다 */
-    void start() { daemon(this::read, "deck-input-read").start(); }
+    void start() { daemon(this::read, "pocketop-input-read").start(); }
 
     private static Thread daemon(Runnable r, String name) {
         Thread t = new Thread(r, name);

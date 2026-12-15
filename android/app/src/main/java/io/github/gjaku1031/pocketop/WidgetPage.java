@@ -17,12 +17,12 @@ import java.util.List;
  */
 final class WidgetPage {
     final ScrollView view;
-    private final DeckActivity act;
+    private final PocketopActivity act;
     private final PhoneWidgets widgets;
     private final LinearLayout list;
     private List<WidgetPlaces.Place> drawn = List.of();
 
-    WidgetPage(DeckActivity act, PhoneWidgets widgets) {
+    WidgetPage(PocketopActivity act, PhoneWidgets widgets) {
         this.act = act;
         this.widgets = widgets;
         list = SettingsView.column(act);

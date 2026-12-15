@@ -14,12 +14,12 @@ import java.util.regex.Pattern;
  */
 public final class LogPick {
     /**
-     * 우리 앱의 태그. 일부러 뺀 것: 친 키를 적는 Deck·DeckKeys·DeckPhoneTerm, 터미널 글의 DeckGhostty·DeckHerdr·DeckSession, 알림 제목의
-     * DeckNotice, 명령의 인자와 답이 든 DeckMcp, 주소를 적는 DeckWeb·DeckConnect·DeckDesktopBar, 클립보드의 DeckClip, 사용자 파일 이름의 DeckBackup
+     * 우리 앱의 태그. 일부러 뺀 것: 친 키를 적는 Pocketop·PocketopKeys·PocketopPhoneTerm, 터미널 글의 PocketopGhostty·PocketopHerdr·PocketopSession, 알림 제목의
+     * PocketopNotice, 명령의 인자와 답이 든 PocketopMcp, 주소를 적는 PocketopWeb·PocketopConnect·PocketopDesktopBar, 클립보드의 PocketopClip, 사용자 파일 이름의 PocketopBackup
      */
-    static final Set<String> APP = Set.of("DeckAudio", "DeckCamera", "DeckCapability", "DeckChildLimit", "DeckConnectRace", "DeckGuestInstall", "DeckGui",
-            "DeckKeyGrab", "DeckKeyboard", "DeckLayer", "DeckLinux", "DeckMedia", "DeckMemory", "DeckMic", "DeckMonitor", "DeckMoonlight", "DeckPacesetter",
-            "DeckPresentation", "DeckQuit", "DeckRefresh", "DeckReport", "DeckService", "DeckShellInput", "DeckUpdate", "DroidDeckWayland", "Fonts");
+    static final Set<String> APP = Set.of("PocketopAudio", "PocketopCamera", "PocketopCapability", "PocketopChildLimit", "PocketopConnectRace", "PocketopGuestInstall", "PocketopGui",
+            "PocketopKeyGrab", "PocketopKeyboard", "PocketopLayer", "PocketopLinux", "PocketopMedia", "PocketopMemory", "PocketopMic", "PocketopMonitor", "PocketopMoonlight", "PocketopPacesetter",
+            "PocketopPresentation", "PocketopQuit", "PocketopRefresh", "PocketopReport", "PocketopService", "PocketopShellInput", "PocketopUpdate", "DroidDeckWayland", "Fonts");
     static final Set<String> CRASH = Set.of("AndroidRuntime", "DEBUG");
 
     /** 깊은 진단이 읽는 시스템의 태그 가운데 화면의 일만 적는 것 */
@@ -28,7 +28,7 @@ public final class LogPick {
     /** 다른 앱의 일도 적는 태그: 우리 이름이 든 줄만 */
     static final Set<String> SYSTEM_OURS = Set.of("ActivityManager", "ActivityTaskManager", "WindowManager", "InputDispatcher", "lowmemorykiller", "libprocessgroup", "Zygote");
     /** 셸 권한으로 도는 우리 상주. 앱의 logcat 에는 보이지 않는다 */
-    static final Set<String> RESIDENT = Set.of("DeckConnectRace", "DeckShellInput");
+    static final Set<String> RESIDENT = Set.of("PocketopConnectRace", "PocketopShellInput");
 
     static final String PACKAGE = "io.github.gjaku1031.pocketop";
 
@@ -62,7 +62,7 @@ public final class LogPick {
     static boolean crash(String line) { return tagged(line, CRASH); }
 
     /** 두른 값이 모니터나 키보드·마우스의 이름 그대로인 태그 */
-    private static final Set<String> NAMES = Set.of("DeckConnectRace", "DeckMonitor", "DeckPacesetter", "DeckPresentation", "DeckShellInput");
+    private static final Set<String> NAMES = Set.of("PocketopConnectRace", "PocketopMonitor", "PocketopPacesetter", "PocketopPresentation", "PocketopShellInput");
     /** 소리 장치의 열쇠 "종류:이름" ({@code AudioOut.key}, {@code MicChoice.key}) */
     private static final Pattern SOUND_KEY = Pattern.compile("\\[\\d+:(.+)]$");
 
@@ -135,14 +135,14 @@ public final class LogPick {
      */
     static boolean desktop(String line) { return DESKTOP.matcher(line).find() && !PERSONAL.matcher(line).find(); }
 
-    private static final Pattern DESKTOP = Pattern.compile("^(?:\\[[\\d., :]+\\]\\s*)?(?:kwin\\w*|plasmashell|deck-[\\w-]+|startplasma[\\w-]*|kscreen\\w*|ksplash\\w*|kded6|qt\\.qpa\\.\\S+|"
+    private static final Pattern DESKTOP = Pattern.compile("^(?:\\[[\\d., :]+\\]\\s*)?(?:kwin\\w*|plasmashell|pocketop-[\\w-]+|startplasma[\\w-]*|kscreen\\w*|ksplash\\w*|kded6|qt\\.qpa\\.\\S+|"
             + "org\\.kde\\.(?:kwin|plasma)\\S*|MESA(?:-\\w+)?|TU|libEGL|dbus-daemon|file:///usr/share/(?:plasma|kwin)\\S*)\\b");
 
-    /** 터미널이 죽은 자리 (저장소 guest/libdeckgpu/crash.c, #150). 우분투의 프로그램이 흉내 낼 수 있으니 우리가 적는 꼴만 */
+    /** 터미널이 죽은 자리 (저장소 guest/libpocketopgpu/crash.c, #150). 우분투의 프로그램이 흉내 낼 수 있으니 우리가 적는 꼴만 */
     static boolean guestCrash(String line) { return GUEST_CRASH.matcher(line).matches(); }
 
     @NotShown("기록의 줄")
-    private static final Pattern GUEST_CRASH = Pattern.compile("deck-crash: (?:#\\d+ [\\w.+?~-]+\\+0x[0-9a-f]+|되짚은 스택|ghostty 신호 \\d+ \\(코드 -?\\d+\\) 주소 0x[0-9a-f]+, 스레드 [^,]{0,15}, 뜬 지 \\d+초, UTC [0-9:]{8})");
+    private static final Pattern GUEST_CRASH = Pattern.compile("pocketop-crash: (?:#\\d+ [\\w.+?~-]+\\+0x[0-9a-f]+|되짚은 스택|ghostty 신호 \\d+ \\(코드 -?\\d+\\) 주소 0x[0-9a-f]+, 스레드 [^,]{0,15}, 뜬 지 \\d+초, UTC [0-9:]{8})");
 
     /**
      * 문라이트의 날짜별 기록({@code moonlight/log/})에서 스트림이 나빠진 까닭과 연결의 길만 (#65). logcat 과 꼴이 다르다: 태그가 없고 수준 한 글자뿐이다.
@@ -153,7 +153,7 @@ public final class LogPick {
     @NotShown("기록의 줄머리")
     private static final Pattern STREAM = Pattern.compile("^\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3} [IWE] (?:나빠짐|스트림 길): ");
 
-    /** 컴포지터가 10초마다 적는 셈 (compositor.c, deckpace). 앱 로그의 거의 다를 차지한다 */
+    /** 컴포지터가 10초마다 적는 셈 (compositor.c, pocketoppace). 앱 로그의 거의 다를 차지한다 */
     static boolean periodic(String line) { return PERIODIC.matcher(line).find(); }
 
     @NotShown("기록의 줄머리")

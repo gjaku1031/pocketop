@@ -28,7 +28,7 @@ public final class ConnectDetail {
     /** 보이는 머신 수 상한 ({@code MachineDirectory.MAX_HOSTS} 와 같다) */
     public static final int MAX_ROWS = 8;
     private static final String DOT = "●";
-    private static final DeckPaint.Weight REG = DeckPaint.Weight.REGULAR, M = DeckPaint.Weight.MEDIUM;
+    private static final PocketopPaint.Weight REG = PocketopPaint.Weight.REGULAR, M = PocketopPaint.Weight.MEDIUM;
 
     /** 머신 한 줄 */
     public static final class Row {

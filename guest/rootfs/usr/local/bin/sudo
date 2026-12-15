@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deck: DroidDeck tools/ubuntu/overlay-runtime/usr/local/bin/sudo (GPL-3.0) 에서 가져와 Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12).
+# Pocketop: DroidDeck tools/ubuntu/overlay-runtime/usr/local/bin/sudo (GPL-3.0) 에서 가져와 Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12).
 # 게스트는 훅 때문에 언제나 uid 0 으로 보이고 setuid 가 듣지 않는다: 진짜 sudo 대신 옵션만 읽고 그대로 실행한다.
 me=${0##*/}
 usage() {
@@ -21,9 +21,9 @@ while [ $# -gt 0 ]; do
   case $1 in
     --) shift; break ;;
     -h|--help) usage; exit 0 ;;
-    # Deck: 안내 글
+    # Pocketop: 안내 글
     -V|--version)
-      case ${DECK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in
+      case ${POCKETOP_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in
         ko*) echo "Pocketop sudo: 게스트는 이미 root 라 명령을 그대로 실행합니다" ;;
         *) echo "Pocketop sudo: the guest is already root, so commands run as they are" ;;
       esac
@@ -75,7 +75,7 @@ export SUDO_COMMAND="$*" USER=root LOGNAME=root
 target_shell=$(getent passwd "$(id -un 2>/dev/null)" | cut -d: -f7)
 target_shell=${target_shell:-/bin/bash}
 if [ "$login" = 1 ]; then
-  # Deck: 상류 그대로 둔다 (홈으로 못 가도 계속)
+  # Pocketop: 상류 그대로 둔다 (홈으로 못 가도 계속)
   # shellcheck disable=SC2164
   cd "${HOME:-/root}" 2>/dev/null
   if [ $# -gt 0 ]; then set -- "$target_shell" -l -c "$*"; else set -- "$target_shell" -l; fi
@@ -89,6 +89,6 @@ elif ! command -v "$1" >/dev/null 2>&1; then
   exit 1
 fi
 
-# Deck: 상류는 uid 가 0 이 아니면 proot(droiddeck-root)로 넘긴다. Deck 게스트는 늘 uid 0 이라 바로 실행한다
+# Pocketop: 상류는 uid 가 0 이 아니면 proot(droiddeck-root)로 넘긴다. Pocketop 게스트는 늘 uid 0 이라 바로 실행한다
 [ "$background" = 1 ] && { "$@" & exit 0; }
 exec "$@"

@@ -57,14 +57,14 @@ class SideAlertsTest {
     }
 
     // ================= 폰의 알림창 =================
-    @Test void 폰_덱이_떠_있으면_알림창에_가지_않는다() {
+    @Test void 폰_화면이_떠_있으면_알림창에_가지_않는다() {
         list.shown(true);
         list.add(agent("dev w1:p2"), 1);
         assertEquals(List.of(), posted);
         assertEquals(1, list.rows().size());
     }
 
-    @Test void 폰_덱이_없으면_에이전트의_알림만_알림창에도() {
+    @Test void 폰_화면이_없으면_에이전트의_알림만_알림창에도() {
         list.add(agent("dev w1:p2"), 1);
         list.add(alert("a", "plain"), 2);
         assertEquals(List.of("ssh/dev w1:p2"), posted);

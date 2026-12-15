@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 import io.github.gjaku1031.pocketop.update.UpdateFailure;
@@ -92,7 +92,7 @@ class McpEnglishTest {
     /** 저장된 값은 언어와 상관없이 같은 열쇠다: 영어 이름으로 골라도 한국어로 바꾼 뒤 그대로 읽힌다 */
     @Test void 기본_색_테마는_보이는_이름만_바뀐다() {
         assertFalse(run(settings(), "settings set termTheme pocketop default").error);
-        assertEquals(TermTheme.BUILT_IN.get(0).name, store.get(DeckSettings.TERM_THEME));
+        assertEquals(TermTheme.BUILT_IN.get(0).name, store.get(PocketopSettings.TERM_THEME));
         assertTrue(run(settings(), "settings get termTheme").text.startsWith("termTheme = Pocketop default "));
         TestTexts.use("ko");
         assertTrue(run(settings(), "settings get termTheme").text.startsWith("termTheme = Pocketop 기본 "));

@@ -22,13 +22,13 @@ public final class UsageRows {
     private UsageRows() { }
 
     /**
-     * 막대 셋: CPU · GPU · 메모리. 채움은 폰 전체, 겹친 몫은 Deck(+우분투) (메모리는 우분투). 글은 CPU·GPU 는 폰 전체 % ('46%', Deck 몫은
+     * 막대 셋: CPU · GPU · 메모리. 채움은 폰 전체, 겹친 몫은 Pocketop(+우분투) (메모리는 우분투). 글은 CPU·GPU 는 폰 전체 % ('46%', Pocketop 몫은
      * 진한 색 구간으로만, #474), 메모리는 전체 사용량 ('6.7G')
      */
     public static List<Bar> meters(UsageSnapshot s) {
         List<Bar> out = new ArrayList<>();
-        out.add(new Bar("CPU", frac(s.phoneCpu), frac(s.deckCpu), pct(s.phoneCpu), tone(s.phoneCpu)));
-        out.add(new Bar("GPU", frac(s.phoneGpu), frac(s.deckGpu), pct(s.phoneGpu), tone(s.phoneGpu)));
+        out.add(new Bar("CPU", frac(s.phoneCpu), frac(s.pocketopCpu), pct(s.phoneCpu), tone(s.phoneCpu)));
+        out.add(new Bar("GPU", frac(s.phoneGpu), frac(s.pocketopGpu), pct(s.phoneGpu), tone(s.phoneGpu)));
         boolean mem = s.memTotalKb > 0 && s.memUsedKb >= 0;
         out.add(new Bar(Texts.get(R.string.usage_memory), mem ? (float) s.memUsedKb / s.memTotalKb : Float.NaN,
                 mem && s.ubuntuKb >= 0 ? Math.min(1f, (float) s.ubuntuKb / s.memTotalKb) : Float.NaN,
@@ -58,7 +58,7 @@ public final class UsageRows {
                 Float.isNaN(u.lossPct()) ? Tone.MUTED : u.lossPct() >= 2 ? Tone.BAD : u.lossPct() > 0 ? Tone.WARN : Tone.NORMAL);
     }
 
-    /** 막대 안 숫자: 폰 전체 % ('21%', #474 사용자 12-09: '21/8' 은 뜻을 알기 어렵다). Deck 몫은 진한 색 구간으로만. 모르면 '—' */
+    /** 막대 안 숫자: 폰 전체 % ('21%', #474 사용자 12-09: '21/8' 은 뜻을 알기 어렵다). Pocketop 몫은 진한 색 구간으로만. 모르면 '—' */
     static String pct(float v) { return Float.isNaN(v) ? "—" : Math.round(v) + "%"; }
 
     // ================= 글 =================

@@ -20,12 +20,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
- * 백업 진행 module({@link BackupRunner}, #480)의 Deck 쪽: 백업 파일 일({@link Backup}), 데스크탑 내리기·풀기(모니터 앱 module),
- * wake lock, 폰 머리줄. 메인 프로세스에 하나 ({@link DeckApp#backups}).
+ * 백업 진행 module({@link BackupRunner}, #480)의 Pocketop 쪽: 백업 파일 일({@link Backup}), 데스크탑 내리기·풀기(모니터 앱 module),
+ * wake lock, 폰 머리줄. 메인 프로세스에 하나 ({@link PocketopApp#backups}).
  * 세션은 메인 스레드에서만, 이미 있을 때만 쓴다 (T21: 화면 없이 세션을 만들지 않는다).
  */
 final class AndroidBackupPort implements BackupRunner.Port {
-    private static final String TAG = DeckActivity.TAG;
+    private static final String TAG = PocketopActivity.TAG;
     /** 머리줄 진행 글의 열쇠 (#461) */
     private static final String HEADLINE_KEY = "backup";
     /** 데스크탑 프로그램이 내려갈 시간 (#231 실기). TODO(#490): 고정 시간 대신 데스크탑이 내려갔다는 신호를 기다린다 */
@@ -38,7 +38,7 @@ final class AndroidBackupPort implements BackupRunner.Port {
 
     AndroidBackupPort(Context app) { this.app = app.getApplicationContext(); }
 
-    /** 화면(DeckActivity)이 세션에 붙어 있다: 데스크탑을 내리는 길이 거기 있다 */
+    /** 화면(PocketopActivity)이 세션에 붙어 있다: 데스크탑을 내리는 길이 거기 있다 */
     @Override public boolean screen() {
         return onMain(() -> {
             Session s = Session.ifMade();
@@ -46,7 +46,7 @@ final class AndroidBackupPort implements BackupRunner.Port {
         });
     }
 
-    @Override public boolean extensionBusy() { return ((DeckApp) app).extensions().busy(); }
+    @Override public boolean extensionBusy() { return ((PocketopApp) app).extensions().busy(); }
 
     @Override public boolean holdDesktop(int why) {
         return onMain(() -> {
@@ -66,7 +66,7 @@ final class AndroidBackupPort implements BackupRunner.Port {
         });
     }
 
-    /** 수 분짜리 일: 화면이 꺼지거나 Deck 이 배경이어도 CPU 가 잠들지 않게 (#231 실기) */
+    /** 수 분짜리 일: 화면이 꺼지거나 Pocketop 이 배경이어도 CPU 가 잠들지 않게 (#231 실기) */
     @Override public Runnable awake(String what) {
         android.os.PowerManager.WakeLock w = Backup.awake(app, what);
         io.github.gjaku1031.pocketop.guest.LastBackup.running(app, true);
@@ -76,7 +76,7 @@ final class AndroidBackupPort implements BackupRunner.Port {
         };
     }
 
-    @Override public Runnable holdPrograms() { return ((DeckApp) app).services().holdAll(); }
+    @Override public Runnable holdPrograms() { return ((PocketopApp) app).services().holdAll(); }
 
     @Override public void settle() throws InterruptedException { Thread.sleep(SETTLE_MS); }
 
@@ -95,12 +95,12 @@ final class AndroidBackupPort implements BackupRunner.Port {
             if (u == null) throw new ShownFailure(Texts.get(R.string.backup_none_found));
             return source(u, Texts.get(R.string.backup_newest));
         }
-        File f = DeckMcp.guestFile(guestPath);
+        File f = PocketopMcp.guestFile(guestPath);
         if (!f.isFile()) throw new ShownFailure(Texts.get(R.string.backup_no_file, guestPath));
         return source(Uri.fromFile(f), guestPath);
     }
 
-    /** 메모리에 없으면(프로세스가 다시 떴거나 다른 길로 내보냄) 다운로드/Deck 의 가장 최근 Deck 백업 */
+    /** 메모리에 없으면(프로세스가 다시 떴거나 다른 길로 내보냄) 다운로드/Pocketop 의 가장 최근 Pocketop 백업 */
     @NotShown("디버그 gui restoretest 의 답")
     @Override public BackupRunner.Source lastExport() {
         Uri u = Backup.lastExport;

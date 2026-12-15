@@ -23,8 +23,8 @@ class DesktopLeftoversTest {
     @Test void 데스크탑_자체의_것만() throws Exception {
         process(10, true, "startplasma-wayland");
         process(11, true, "/usr/bin/kwin_wayland", "--socket", "wayland-1");
-        process(12, true, "python3", "/data/x/linuxfs/usr/local/bin/deck-ime");
-        process(13, true, "bash", "/data/x/linuxfs/usr/local/bin/deck-plasmashell-keeper");
+        process(12, true, "python3", "/data/x/linuxfs/usr/local/bin/pocketop-ime");
+        process(13, true, "bash", "/data/x/linuxfs/usr/local/bin/pocketop-plasmashell-keeper");
         // 데스크탑 터미널에서 사용자가 띄운 것
         process(20, true, "bash");
         process(21, true, "python3", "/home/ubuntu/server.py");
@@ -80,8 +80,8 @@ class DesktopLeftoversTest {
         assertTrue(DesktopLeftovers.QT_WAYLAND_THREAD.length() <= 15);   // 커널이 스레드 이름을 자르는 길이
     }
 
-    @Test void 표시는_deck_desktop_이_내는_것이다() throws Exception {
-        String script = new String(Files.readAllBytes(Paths.get("../../guest/assets/linux/deck-desktop.sh")));
+    @Test void 표시는_pocketop_desktop_이_내는_것이다() throws Exception {
+        String script = new String(Files.readAllBytes(Paths.get("../../guest/assets/linux/pocketop-desktop.sh")));
         assertTrue(script.contains("export KWIN_USE_OVERLAYS=0 " + DesktopLeftovers.MARK + " "));
     }
 }

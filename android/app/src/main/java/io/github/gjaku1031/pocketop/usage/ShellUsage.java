@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.usage;
 
 /**
- * 셸 권한으로만 읽히는 값 (#283): 폰 전체 CPU(/proc/stat), Deck uid 의 GPU 시간(dumpsys gpu --gpuwork),
+ * 셸 권한으로만 읽히는 값 (#283): 폰 전체 CPU(/proc/stat), Pocketop uid 의 GPU 시간(dumpsys gpu --gpuwork),
  * 안드로이드가 보는 AP·표면 온도(dumpsys thermalservice 의 HAL 값). 앱(untrusted_app)은 셋 다 읽지 못한다.
  * <p>
  * 폰에서 도는 셸 고리({@link #script})가 {@code periodS} 초마다 한 묶음을 내고, 이 클래스가 줄을 받아 묶음이 끝날 때({@code @end})
@@ -22,7 +22,7 @@ final class ShellUsage {
     private long prevGpuNs = -1;
 
     /** 마지막으로 끝난 묶음의 값 (앞 묶음이 없으면 사용률은 NaN) */
-    float phoneCpu = Float.NaN, deckGpu = Float.NaN, apC = Float.NaN, skinC = Float.NaN;
+    float phoneCpu = Float.NaN, pocketopGpu = Float.NaN, apC = Float.NaN, skinC = Float.NaN;
     /** 끝난 묶음 수 */
     int blocks;
 
@@ -68,7 +68,7 @@ final class ShellUsage {
     private void finish() {
         phoneCpu = UsageMath.busyPct(prevCpu, cpu);
         double dt = up - prevUp;
-        deckGpu = prevUp >= 0 && up >= 0 && dt > 0 && gpuNs >= 0 && prevGpuNs >= 0 && gpuNs >= prevGpuNs
+        pocketopGpu = prevUp >= 0 && up >= 0 && dt > 0 && gpuNs >= 0 && prevGpuNs >= 0 && gpuNs >= prevGpuNs
                 ? UsageMath.clampPct((float) ((gpuNs - prevGpuNs) / (dt * 1e9) * 100)) : Float.NaN;
         apC = ap;
         skinC = skin;
@@ -88,6 +88,6 @@ final class ShellUsage {
         prevCpu = cpu = null;
         prevGpuNs = gpuNs = -1;
         ap = skin = Float.NaN;
-        phoneCpu = deckGpu = apC = skinC = Float.NaN;
+        phoneCpu = pocketopGpu = apC = skinC = Float.NaN;
     }
 }

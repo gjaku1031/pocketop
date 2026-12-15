@@ -1,6 +1,6 @@
 package io.github.gjaku1031.pocketop.update;
 
-/** 깔린 Deck 한 벌: versionCode 와 개발 빌드인지 (바꾸지 않는 값) */
+/** 깔린 Pocketop 한 벌: versionCode 와 개발 빌드인지 (바꾸지 않는 값) */
 final class Installed {
     final int versionCode;
     /**

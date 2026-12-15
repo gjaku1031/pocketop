@@ -4,7 +4,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
  * 우분투 데스크탑이 정한 커서 그림 한 장 (#314): 게스트(중첩 KWin)가 컴포지터에 {@code wl_pointer.set_cursor} 로 준 그림·기준점,
- * 또는 "숨김". 커서 레이어는 데스크탑 화면에서 Deck 화살표 대신 이 그림을 쓴다 — 자리는 여전히 Deck 커서 레이어가 받는 즉시
+ * 또는 "숨김". 커서 레이어는 데스크탑 화면에서 Pocketop 화살표 대신 이 그림을 쓴다 — 자리는 여전히 Pocketop 커서 레이어가 받는 즉시
  * 옮기고(F-23·F-29), 그림만 게스트 것이다. 컴포지터가 커서를 출력에 합성하는 길({@code nativeSetCursorComposite})은 쓰지 않는다:
  * 커서가 움직일 때마다 화면 프레임을 다시 만들게 되어 F-23 의 지연이 돌아온다.
  * <p>
@@ -13,7 +13,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
  * dmabuf 는 컴포지터가 B8G8R8A8 로 읽어 같은 꼴). 기준점(hx, hy)은 그림의 왼쪽 위에서 잰 픽셀이다 — 컴포지터가 게스트에
  * 배율 1 로 알리고 {@code set_buffer_scale} 을 받지 않으므로 표면 좌표 = 버퍼 픽셀.
  * <p>
- * 안드로이드 클래스를 쓰지 않는다 (단위 테스트). 이 그림을 쓸지는 Deck 커서 module({@code DeckCursor})이 정하고, 비트맵으로 만드는 것은 커서 레이어({@code CursorSprite}):
+ * 안드로이드 클래스를 쓰지 않는다 (단위 테스트). 이 그림을 쓸지는 Pocketop 커서 module({@code PocketopCursor})이 정하고, 비트맵으로 만드는 것은 커서 레이어({@code CursorSprite}):
  * 픽셀·기준점·상자는 문라이트의 PC 커서 그림과 같은 {@link CursorPicture} 다 (#354).
  */
 public final class GuestCursor extends CursorPicture {

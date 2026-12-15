@@ -19,7 +19,7 @@ import java.util.function.Consumer;
  * 엔진은 그 뒤에 되돌리고 답하므로 파이프로 받으면 무엇을 되돌렸는지 잃는다.
  */
 final class GuestEngine {
-    static final String PROGRAM = "/usr/local/lib/deck/ext_engine.py";
+    static final String PROGRAM = "/usr/local/lib/pocketop/ext_engine.py";
     /** 답의 상한. 확장이 선언 밖에 쓴 파일이 모두 이름으로 실린다: 아주 많이 쓴 확장이 앱의 메모리를 채우지 못하게 */
     static final long MAX_ANSWER = 4 * 1024 * 1024;
 

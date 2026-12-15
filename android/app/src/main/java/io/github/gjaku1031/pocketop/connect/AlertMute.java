@@ -9,9 +9,9 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * 폰 알림을 끈 패인 이름들: 머신의 {@code ~/.config/deck/alert-mute}, 한 줄에 이름 하나, {@code *} 는 아무 글자나 ({@code helper-*}), # 줄은 메모.
- * probe 함수 {@code deck_agents} 가 에이전트 목록과 같이 실어 보내므로 앱을 다시 깔지 않고 다음 알림부터 듣는다.
- * 파일이 없거나 못 읽으면 빈 목록 = 모두 알린다. 고치는 것은 머신의 {@code deck_mute} 이고 여기서는 그 명령 줄만 만든다 ({@link #command}).
+ * 폰 알림을 끈 패인 이름들: 머신의 {@code ~/.config/pocketop/alert-mute}, 한 줄에 이름 하나, {@code *} 는 아무 글자나 ({@code helper-*}), # 줄은 메모.
+ * probe 함수 {@code pocketop_agents} 가 에이전트 목록과 같이 실어 보내므로 앱을 다시 깔지 않고 다음 알림부터 듣는다.
+ * 파일이 없거나 못 읽으면 빈 목록 = 모두 알린다. 고치는 것은 머신의 {@code pocketop_mute} 이고 여기서는 그 명령 줄만 만든다 ({@link #command}).
  * 안드로이드 API 를 쓰지 않는다 (AgentListTest, AlertMuteTest).
  */
 final class AlertMute {
@@ -62,6 +62,6 @@ final class AlertMute {
         if (n.length() > MAX_NAME) throw new ShownFailure(Texts.get(R.string.alerts_name_long, MAX_NAME));
         if (n.chars().anyMatch(Character::isISOControl)) throw new ShownFailure(Texts.get(R.string.alerts_name_control));
         if (n.startsWith("#") || n.startsWith("@")) throw new ShownFailure(Texts.get(R.string.alerts_name_mark));
-        return "deck_mute " + (mute ? "add" : "del") + " '" + n.replace("'", "'\\''") + "'";
+        return "pocketop_mute " + (mute ? "add" : "del") + " '" + n.replace("'", "'\\''") + "'";
     }
 }

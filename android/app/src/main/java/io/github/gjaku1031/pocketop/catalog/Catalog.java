@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  * 커뮤니티 목록은 서명하지 않는다: 누구나 토픽만 달면 오르는 것이라 서명이 뜻하는 것이 없고, 깔 때마다 "확인 안 됨" 을 보인다 (결정 85).
  */
 public final class Catalog {
-    static final String TAG = "DeckCatalog";
+    static final String TAG = "PocketopCatalog";
     static final String INDEX = "extensions/index.json", SIGNATURE = INDEX + ".minisig", COMMUNITY = "extensions/community.json";
     /** CI 가 서명에 넣는 글. 어느 파일의 서명인지까지 확인한다: 같은 키로 서명한 다른 파일을 목록이라고 내밀 수 없게 */
     private static final Pattern COMMENT = Pattern.compile("timestamp:([0-9]{1,15})\tfile:index\\.json(\t.*)?");

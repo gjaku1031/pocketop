@@ -4,9 +4,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.DeckApp;
+import io.github.gjaku1031.pocketop.PocketopApp;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
@@ -32,14 +32,14 @@ public final class AndroidAskPort implements Asks.Port {
     }
 
     @Override public String name(String id) { return Installed.name(LinuxRuntime.root(), new File(LinuxRuntime.hostHome()), id, Texts.locale().getLanguage()); }
-    @Override public boolean on() { return DeckSettings.extensionAsks(app); }
-    @Override public boolean blocked(String id) { return DeckSettings.extensionsBlocked(app).contains(id); }
+    @Override public boolean on() { return PocketopSettings.extensionAsks(app); }
+    @Override public boolean blocked(String id) { return PocketopSettings.extensionsBlocked(app).contains(id); }
     @Override public void block(String id) { blocked.accept(id); }
-    @Override public Set<String> muted() { return DeckSettings.extensionsMuted(app); }
-    @Override public MutedTargets mutedTargets() { return DeckSettings.mutedTargets(app); }
-    @Override public void muteTarget(String ext, String target, boolean off) { ((DeckApp) app).muteTarget(ext, target, off); }
-    @Override public void alert(ExtensionAlerts.Alert a) { ((DeckApp) app).sideAlerts().add(a, System.currentTimeMillis()); }
-    @Override public void clear(String ext, String tag) { ((DeckApp) app).sideAlerts().clear(ext, tag); }
+    @Override public Set<String> muted() { return PocketopSettings.extensionsMuted(app); }
+    @Override public MutedTargets mutedTargets() { return PocketopSettings.mutedTargets(app); }
+    @Override public void muteTarget(String ext, String target, boolean off) { ((PocketopApp) app).muteTarget(ext, target, off); }
+    @Override public void alert(ExtensionAlerts.Alert a) { ((PocketopApp) app).sideAlerts().add(a, System.currentTimeMillis()); }
+    @Override public void clear(String ext, String tag) { ((PocketopApp) app).sideAlerts().clear(ext, tag); }
     @Override public void toast(String text) { toast.accept(text); }
 
     @Override public String setting(String ext, String id) { return settings.get(ext, id); }
@@ -52,7 +52,7 @@ public final class AndroidAskPort implements Asks.Port {
             app.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return true;
         } catch (RuntimeException e) {   // 받을 앱이 없거나 시스템이 막았다. 어떤 예외인지는 안드로이드의 판마다 다르고, 부탁 하나 때문에 앱이 죽으면 안 된다
-            Log.w("DeckExtension", "공유 시트를 열지 못함", e);
+            Log.w("PocketopExtension", "공유 시트를 열지 못함", e);
             return false;
         }
     }

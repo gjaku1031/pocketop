@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 사용자에게 보이는 글, 영어 (기본): 기기 언어가 영어도 한국어도 아닐 때도 이 글이다. 짧고 자연스럽게 (#10). 두 언어의 이름·차례를 같게 둔다. Java 에서는 text/Texts 로 꺼낸다 -->
 <resources>
-    <!-- 앱 글의 언어. 게스트 LANG 도 여기서 나온다 (text/GuestLanguage). 게스트가 만드는 로캘(deck-guest-setup 의 LOCALES)에 있어야 한다 -->
+    <!-- 앱 글의 언어. 게스트 LANG 도 여기서 나온다 (text/GuestLanguage). 게스트가 만드는 로캘(pocketop-guest-setup 의 LOCALES)에 있어야 한다 -->
     <string name="language_tag">en-US</string>
 
-    <!-- 폰 덱 홈 타일 (PhoneDeckTiles) -->
+    <!-- 폰 화면 홈 타일 (PhoneScreenTiles) -->
     <string name="home_phone_terminal">Phone terminal</string>
     <string name="home_desktop">Ubuntu desktop</string>
     <string name="home_desktop_no_guest">No Ubuntu — tap to install</string>
@@ -81,7 +81,7 @@
     <string name="themes_ask_title">Some things changed after the theme was applied</string>
     <string name="themes_ask_restore">Go back to before the theme</string>
     <string name="themes_ask_keep">Leave them as they are now</string>
-    <string name="settings_deck_color_theme">Theme color %1$s</string>
+    <string name="settings_pocketop_color_theme">Theme color %1$s</string>
     <string name="widgets_title">Widgets</string>
     <string name="widgets_sub">What the phone screen and the desktop panel show, the order, and the right column</string>
     <string name="widgets_side">Right column</string>
@@ -147,7 +147,7 @@
     <!-- 패인 알림 명령 alerts_list·alerts_mute·alerts_unmute 의 설명과 답 (mcp/AlertCommands, connect/AlertMute·MachineLink).
          '. ' 로 시작하는 글은 앞 글 뒤에 이어 붙는다 -->
     <string name="alerts_list_title">Show notification targets</string>
-    <string name="alerts_list_desc">For each herdr machine, show its agent panes, whether each pane’s phone alerts (vibration and notification) are off, and the names in the machine’s mute list (~/.config/deck/alert-mute).</string>
+    <string name="alerts_list_desc">For each herdr machine, show its agent panes, whether each pane’s phone alerts (vibration and notification) are off, and the names in the machine’s mute list (~/.config/pocketop/alert-mute).</string>
     <string name="alerts_mute_title">Turn off notifications for a target</string>
     <string name="alerts_mute_desc">Turn off phone alerts (vibration and notification) for a herdr pane, starting with the next alert. Use a pane name shown by alerts_list, or a pattern with * such as worker-*. Undo with alerts_unmute.</string>
     <string name="alerts_unmute_title">Turn on notifications for a target</string>
@@ -193,7 +193,7 @@
     <string name="alerts_still_off">. But alerts for %1$s are still off because of other entries: %2$s (to turn them on, alerts_unmute those)</string>
     <string name="alerts_this_name">this name</string>
     <string name="alerts_full">The mute list on %1$s is full (200 lines). Nothing was changed</string>
-    <string name="alerts_not_written">Couldn’t edit ~/.config/deck/alert-mute on %1$s (check file and folder permissions). Nothing was changed</string>
+    <string name="alerts_not_written">Couldn’t edit ~/.config/pocketop/alert-mute on %1$s (check file and folder permissions). Nothing was changed</string>
     <string name="alerts_name_empty">The pane name is empty. Nothing was changed</string>
     <string name="alerts_name_long">The pane name is too long (limit: %1$d). Nothing was changed</string>
     <string name="alerts_name_control">Pane names can’t contain control characters such as line breaks. Nothing was changed</string>
@@ -272,7 +272,7 @@
     <string name="moon_relaunch_fps">The streaming PC’s display is still at %1$s fps — ending the PC session and relaunching at %2$s fps</string>
     <string name="moon_relaunch_monitor">The monitor’s refresh rate changed — ending the PC session and relaunching at %1$s fps</string>
 
-    <!-- Deck 알림 (#16) -->
+    <!-- Pocketop 알림 (#16) -->
     <string name="home_notices">Notifications</string>
     <string name="home_notices_waiting">Waiting: %1$d</string>
     <string name="home_notices_unread">Unread: %1$d</string>
@@ -361,18 +361,18 @@
     <string name="cmd_bool">%1$s must be true or false: %2$s</string>
     <string name="cmd_path_empty">The path is empty</string>
 
-    <!-- 사람의 답을 기다리는 일 (mcp/McpStatus): 폰 머리줄과 deck_status 에 -->
+    <!-- 사람의 답을 기다리는 일 (mcp/McpStatus): 폰 머리줄과 pocketop_status 에 -->
     <string name="wait_in_claude">%1$s (confirm it in Claude Code)</string>
     <string name="wait_one">Claude is waiting for input: %1$s</string>
     <string name="wait_more">Claude is waiting for input: %1$s and %2$d more</string>
 
-    <!-- 예약한 일의 상태와 결과 (mcp/Jobs): 폰 머리줄과 deck_status 에 -->
+    <!-- 예약한 일의 상태와 결과 (mcp/Jobs): 폰 머리줄과 pocketop_status 에 -->
     <string name="job_installed">Installed (version %1$d)</string>
     <string name="job_not_installed">Not installed (still version %1$d). Check update_status</string>
     <string name="job_interrupted">Pocketop restarted before it finished (last progress: %1$s)</string>
     <string name="job_busy">%1$s: an earlier scheduled job is still running (%2$s)</string>
     <string name="job_soon">starting soon</string>
-    <string name="job_accepted">%1$s is scheduled and starts soon — this session may be cut off. See “Last scheduled job” in deck_status for the result</string>
+    <string name="job_accepted">%1$s is scheduled and starts soon — this session may be cut off. See “Last scheduled job” in pocketop_status for the result</string>
     <string name="job_done">done</string>
     <string name="job_failed">failed</string>
     <string name="job_scheduled">scheduled</string>
@@ -380,14 +380,14 @@
 
     <!-- MCP 도구 목록과 서버의 답 (mcp/McpServer) -->
     <string name="mcp_expired">%1$s: the call that was waiting for confirmation is already over (it timed out or Pocketop restarted). Call it again from the start</string>
-    <string name="mcp_tag_scheduled">[Scheduled: answers right away and runs shortly after. This session may be cut off. The result is “Last scheduled job” in deck_status.]</string>
+    <string name="mcp_tag_scheduled">[Scheduled: answers right away and runs shortly after. This session may be cut off. The result is “Last scheduled job” in pocketop_status.]</string>
     <string name="mcp_internal">%1$s failed: an error inside Pocketop (check the app log)</string>
 
     <!-- 우분투 명령의 설명과 답 (mcp/GuestCommands) -->
     <string name="ubuntu_status_title">Ubuntu status</string>
     <string name="ubuntu_status_desc">Install state of the guest Ubuntu: base version, guest revision (applied/wanted by Pocketop — an update is needed if they differ), desktop, and any install job running now.</string>
     <string name="ubuntu_refresh_title">Update Ubuntu</string>
-    <string name="ubuntu_refresh_desc">Bring the guest Ubuntu to the revision Pocketop wants (reruns deck-guest-setup: required packages and locales). Takes a few minutes. Files and home are kept. Use it when the guest revision is lower than the wanted one (ubuntu_status).</string>
+    <string name="ubuntu_refresh_desc">Bring the guest Ubuntu to the revision Pocketop wants (reruns pocketop-guest-setup: required packages and locales). Takes a few minutes. Files and home are kept. Use it when the guest revision is lower than the wanted one (ubuntu_status).</string>
     <string name="ubuntu_desktop_title">Install Ubuntu desktop</string>
     <string name="ubuntu_desktop_desc">Download and install the Ubuntu desktop (KDE Plasma, stage 2). Downloads about 1.1 GB, uses about 3.6 GB more, and takes about 3 minutes on a fast network. An interrupted install resumes.</string>
     <string name="ubuntu_replace_title">Reinstall Ubuntu</string>
@@ -453,7 +453,7 @@
     <!-- 파일로 주고받는 명령의 설명과 답 (mcp/FileCommands) -->
     <string name="file_settings_export_title">Export settings</string>
     <string name="file_settings_export_desc">Write Pocketop settings and game streaming settings (quality and paired PCs) to one JSON file (tokens and ssh keys are not included). path is a guest path (phone storage is /sdcard/…).</string>
-    <string name="file_settings_export_arg">Guest path of the file to write (for example ~/deck-settings.json)</string>
+    <string name="file_settings_export_arg">Guest path of the file to write (for example ~/pocketop-settings.json)</string>
     <string name="file_settings_exported">Settings exported: %1$s (size in bytes: %2$d)</string>
     <string name="file_settings_import_title">Import settings</string>
     <string name="file_settings_import_desc">Import settings from a file made by settings_export: replaces the current settings and restarts Pocketop (terminal and ssh connections are cut off). Values this Pocketop can’t read are skipped and reported.</string>
@@ -469,7 +469,7 @@
     <string name="file_theme_arg_name">Theme name (“Imported theme N” if empty)</string>
     <string name="file_theme_done">Color theme imported and applied: %1$s</string>
 
-    <!-- 문라이트 명령의 설명과 답 (mcp/MoonlightCommands, DeckMcp) -->
+    <!-- 문라이트 명령의 설명과 답 (mcp/MoonlightCommands, PocketopMcp) -->
     <string name="feature_streaming">Game streaming (Moonlight compatible)</string>
     <string name="feature_streaming_summary">Stream your PC to the monitor</string>
     <string name="feature_streaming_about">Streams a PC running Sunshine or Apollo to the monitor. Built on Moonlight and Artemis, and included in Pocketop.</string>
@@ -515,7 +515,7 @@
     <string name="moon_set_codec">Codec: %1$s</string>
     <string name="moon_set_ull">Low-latency decoding: on | off (default on)</string>
     <string name="moon_set_app">Name of the app to launch on the PC (default %1$s)</string>
-    <string name="moon_set_pacing">Frame pacing: deck | balanced | latency (default deck = built-in pacer)</string>
+    <string name="moon_set_pacing">Frame pacing: pocketop | balanced | latency (default pocketop = built-in pacer)</string>
     <string name="moon_set_margin">Display margin in ms (0–16)</string>
     <string name="moon_set_slack">Slack for late frames in ms (0–60, default 16)</string>
 
@@ -545,7 +545,7 @@
     <string name="log_export_desc">Save the same content as “Report a problem” (device, monitor, changed settings, the last 30 minutes of the app log, Ubuntu logs) as one file in the phone’s Download/Pocketop folder. Passwords, addresses and names are hidden. The guest sees it in /sdcard/Download/Pocketop/.</string>
     <string name="log_exported">Logs saved: %1$s (open the file and remove anything private before sharing it)</string>
 
-    <!-- 기준 화면 명령의 설명과 답 (mcp/PacesetterCommands, DeckMcp) -->
+    <!-- 기준 화면 명령의 설명과 답 (mcp/PacesetterCommands, PocketopMcp) -->
     <string name="pace_status_title">Reference display status</string>
     <string name="pace_status_desc">Whether the reference display (the display Android times its frames to) is the monitor, and if not, why and what to do. Turn it on or off with settings_set pacesetter on|off.</string>
     <string name="pace_apply_title">Set reference display again</string>
@@ -592,7 +592,7 @@
     <string name="set_unknown_theme">Unknown color theme: %1$s — available themes: %2$s</string>
     <string name="set_number">%1$s (%2$s) must be a number: %3$s</string>
 
-    <!-- 설정의 이름과 고를 값 (settings/DeckSettings) -->
+    <!-- 설정의 이름과 고를 값 (settings/PocketopSettings) -->
     <string name="setting_phone_text">Phone terminal text size</string>
     <string name="setting_line_height">Line height</string>
     <string name="setting_cell_width">Character width</string>
@@ -666,7 +666,7 @@
     <string name="pacer_unsupported">not available on this phone</string>
     <string name="pacer_unsupported_text">This phone’s Android has no way to change the reference display.</string>
 
-    <!-- 업데이트의 상태와 실패 (update/UpdateState, UpdateFailure): update_status 와 deck_status 에 -->
+    <!-- 업데이트의 상태와 실패 (update/UpdateState, UpdateFailure): update_status 와 pocketop_status 에 -->
     <string name="upd_name">Update</string>
     <string name="upd_dev_build">Development build</string>
     <string name="upd_checking">Checking…</string>
@@ -694,69 +694,69 @@
     <string name="upd_cancelled">Install cancelled</string>
     <string name="upd_install_failed">Install failed</string>
 
-    <!-- deck_status 와 MCP 명령의 답 (DeckMcp) -->
-    <string name="deck_status_title">Pocketop status</string>
-    <string name="deck_status_desc">Everything about Pocketop at a glance: version, monitor app, Ubuntu, updates, reference display, game streaming, anything waiting for the user, and the result of the last scheduled job. Good to call before doing anything else.</string>
-    <string name="deck_none">none</string>
-    <string name="deck_monitor_app">Monitor app: %1$s</string>
-    <string name="deck_screen_closed">(the phone screen is closed)</string>
-    <string name="deck_ubuntu">Ubuntu: %1$s</string>
-    <string name="deck_update">Update: %1$s</string>
-    <string name="deck_moonlight">Game streaming: %1$s</string>
-    <string name="deck_waiting">Waiting for the user: %1$s</string>
-    <string name="deck_last_job">Last scheduled job: %1$s</string>
-    <string name="deck_file_missing">File not found: %1$s (use a guest path; phone storage is /sdcard/…)</string>
-    <string name="deck_file_big">The file is too big: %1$s (%2$d KB, limit %3$d KB)</string>
-    <string name="deck_picked_big">The file is too large: %1$s (limit %2$d MB)</string>
-    <string name="deck_folder_failed">Couldn’t create the folder: %1$s</string>
-    <string name="deck_settings_imported">Settings replaced from the file (%1$s).</string>
-    <string name="deck_settings_skipped">Skipped because they can’t be read (%1$d): %2$s.</string>
-    <string name="deck_font_unreadable">That file can’t be read as a font (use ttf or otf)</string>
-    <string name="deck_font_not_saved">Couldn’t save the font file</string>
-    <string name="deck_theme_name">Imported theme</string>
-    <string name="deck_theme_taken">A built-in theme already has that name: %1$s. Use another name</string>
-    <string name="deck_theme_unreadable">Couldn’t read the theme (a ghostty or kitty theme file needs background and foreground)</string>
-    <string name="deck_update_installed">Installed version: %1$d (%2$s)</string>
-    <string name="deck_update_state">State: %1$s</string>
-    <string name="deck_update_token">Token: %1$s</string>
-    <string name="deck_token_yes">saved</string>
-    <string name="deck_token_unneeded">saved, no longer needed because the repository is public (update_token_clear)</string>
-    <string name="deck_token_days">saved, days until it expires: %1$d</string>
-    <string name="deck_token_no">none (update_token_set)</string>
-    <string name="deck_check_slow">The check didn’t finish within 60 seconds. So far: %1$s</string>
-    <string name="deck_token_not_saved">Couldn’t save the token (a Keystore error on the phone). Try again</string>
+    <!-- pocketop_status 와 MCP 명령의 답 (PocketopMcp) -->
+    <string name="pocketop_status_title">Pocketop status</string>
+    <string name="pocketop_status_desc">Everything about Pocketop at a glance: version, monitor app, Ubuntu, updates, reference display, game streaming, anything waiting for the user, and the result of the last scheduled job. Good to call before doing anything else.</string>
+    <string name="pocketop_none">none</string>
+    <string name="pocketop_monitor_app">Monitor app: %1$s</string>
+    <string name="pocketop_screen_closed">(the phone screen is closed)</string>
+    <string name="pocketop_ubuntu">Ubuntu: %1$s</string>
+    <string name="pocketop_update">Update: %1$s</string>
+    <string name="pocketop_moonlight">Game streaming: %1$s</string>
+    <string name="pocketop_waiting">Waiting for the user: %1$s</string>
+    <string name="pocketop_last_job">Last scheduled job: %1$s</string>
+    <string name="pocketop_file_missing">File not found: %1$s (use a guest path; phone storage is /sdcard/…)</string>
+    <string name="pocketop_file_big">The file is too big: %1$s (%2$d KB, limit %3$d KB)</string>
+    <string name="pocketop_picked_big">The file is too large: %1$s (limit %2$d MB)</string>
+    <string name="pocketop_folder_failed">Couldn’t create the folder: %1$s</string>
+    <string name="pocketop_settings_imported">Settings replaced from the file (%1$s).</string>
+    <string name="pocketop_settings_skipped">Skipped because they can’t be read (%1$d): %2$s.</string>
+    <string name="pocketop_font_unreadable">That file can’t be read as a font (use ttf or otf)</string>
+    <string name="pocketop_font_not_saved">Couldn’t save the font file</string>
+    <string name="pocketop_theme_name">Imported theme</string>
+    <string name="pocketop_theme_taken">A built-in theme already has that name: %1$s. Use another name</string>
+    <string name="pocketop_theme_unreadable">Couldn’t read the theme (a ghostty or kitty theme file needs background and foreground)</string>
+    <string name="pocketop_update_installed">Installed version: %1$d (%2$s)</string>
+    <string name="pocketop_update_state">State: %1$s</string>
+    <string name="pocketop_update_token">Token: %1$s</string>
+    <string name="pocketop_token_yes">saved</string>
+    <string name="pocketop_token_unneeded">saved, no longer needed because the repository is public (update_token_clear)</string>
+    <string name="pocketop_token_days">saved, days until it expires: %1$d</string>
+    <string name="pocketop_token_no">none (update_token_set)</string>
+    <string name="pocketop_check_slow">The check didn’t finish within 60 seconds. So far: %1$s</string>
+    <string name="pocketop_token_not_saved">Couldn’t save the token (a Keystore error on the phone). Try again</string>
 
-    <!-- 폰 덱 페이지와 타일 (PhoneDeckTiles, PhoneDeck, PhoneDeckState) -->
-    <string name="deck_home">Home</string>
-    <string name="deck_mouse">Mouse</string>
-    <string name="deck_keyboard">Keyboard</string>
-    <string name="deck_captured">Captured</string>
-    <string name="deck_released">Released</string>
-    <string name="deck_audio">Sound</string>
-    <string name="deck_mic">Microphone</string>
-    <string name="deck_camera">Camera</string>
-    <string name="deck_desktop_quit">Close desktop</string>
-    <string name="deck_audio_default">System default</string>
-    <string name="deck_mic_fallback">%1$s missing — phone mic</string>
-    <string name="deck_mic_missing">Missing — using phone mic</string>
-    <string name="deck_mic_mute_note">Microphone stays closed</string>
-    <string name="deck_camera_off">Off</string>
-    <string name="deck_camera_fallback">%1$s missing — front</string>
-    <string name="deck_camera_missing">Missing — using front</string>
-    <string name="deck_camera_off_note">Black picture</string>
-    <string name="deck_landscape">Landscape</string>
-    <string name="deck_portrait">Portrait</string>
-    <string name="deck_audio_auto">Automatic (external monitor first)</string>
-    <string name="deck_audio_now">Now: %1$s</string>
-    <string name="deck_audio_outputs">Output device</string>
-    <string name="deck_volume">Volume</string>
-    <string name="deck_rate_now">%1$s · now</string>
-    <string name="deck_terminal_home">‹ Home</string>
-    <string name="deck_terminal_back">‹ Back</string>
-    <string name="deck_input_hangul">KO</string>
-    <string name="deck_input_latin">EN</string>
+    <!-- 폰 화면 페이지와 타일 (PhoneScreenTiles, PhoneScreen, PhoneScreenState) -->
+    <string name="pocketop_home">Home</string>
+    <string name="pocketop_mouse">Mouse</string>
+    <string name="pocketop_keyboard">Keyboard</string>
+    <string name="pocketop_captured">Captured</string>
+    <string name="pocketop_released">Released</string>
+    <string name="pocketop_audio">Sound</string>
+    <string name="pocketop_mic">Microphone</string>
+    <string name="pocketop_camera">Camera</string>
+    <string name="pocketop_desktop_quit">Close desktop</string>
+    <string name="pocketop_audio_default">System default</string>
+    <string name="pocketop_mic_fallback">%1$s missing — phone mic</string>
+    <string name="pocketop_mic_missing">Missing — using phone mic</string>
+    <string name="pocketop_mic_mute_note">Microphone stays closed</string>
+    <string name="pocketop_camera_off">Off</string>
+    <string name="pocketop_camera_fallback">%1$s missing — front</string>
+    <string name="pocketop_camera_missing">Missing — using front</string>
+    <string name="pocketop_camera_off_note">Black picture</string>
+    <string name="pocketop_landscape">Landscape</string>
+    <string name="pocketop_portrait">Portrait</string>
+    <string name="pocketop_audio_auto">Automatic (external monitor first)</string>
+    <string name="pocketop_audio_now">Now: %1$s</string>
+    <string name="pocketop_audio_outputs">Output device</string>
+    <string name="pocketop_volume">Volume</string>
+    <string name="pocketop_rate_now">%1$s · now</string>
+    <string name="pocketop_terminal_home">‹ Home</string>
+    <string name="pocketop_terminal_back">‹ Back</string>
+    <string name="pocketop_input_hangul">KO</string>
+    <string name="pocketop_input_latin">EN</string>
 
-    <!-- 설정의 모니터 묶음 (SettingsPage)과 모니터 상태 글 (DeckActivity) -->
+    <!-- 설정의 모니터 묶음 (SettingsPage)과 모니터 상태 글 (PocketopActivity) -->
     <string name="monitor_rate">Refresh rate</string>
     <string name="monitor_rate_waits">%1$s · %2$s after you replug the cable</string>
     <string name="monitor_rate_note">Changes the next time you plug the monitor in. Anything other than 60Hz needs wireless debugging.</string>
@@ -784,12 +784,12 @@
     <string name="cable_help_other">Try another cable or another monitor</string>
     <string name="cable_help_other_text">An HDMI monitor needs a USB-C to HDMI adapter that carries video.</string>
     <string name="cable_help_phone">Some phones can’t output video. Check your phone’s specifications.</string>
-    <string name="deck_no_font_file">The font file is missing. Add one with “Import font file” in Settings > Phone terminal</string>
-    <string name="deck_quitting">Closing Pocketop…</string>
-    <string name="deck_quit_blocked">Busy: %1$s — tap again when it’s done</string>
-    <string name="deck_quit_ubuntu">Ubuntu install</string>
-    <string name="deck_quit_backup">Pocketop backup</string>
-    <string name="deck_quit_extension">Installing an extension</string>
+    <string name="pocketop_no_font_file">The font file is missing. Add one with “Import font file” in Settings > Phone terminal</string>
+    <string name="pocketop_quitting">Closing Pocketop…</string>
+    <string name="pocketop_quit_blocked">Busy: %1$s — tap again when it’s done</string>
+    <string name="pocketop_quit_ubuntu">Ubuntu install</string>
+    <string name="pocketop_quit_backup">Pocketop backup</string>
+    <string name="pocketop_quit_extension">Installing an extension</string>
 
     <!-- 무선 디버깅을 바꾸지 못한 까닭 (pacesetter/WirelessDebugging) -->
     <string name="wireless_no_permission">No permission</string>
@@ -914,7 +914,7 @@
     <string name="export_no_open">Couldn’t open the file</string>
     <string name="export_where">Download/Pocketop/%1$s</string>
 
-    <!-- 막힌 까닭과 대신 쓰는 장치 (media/BlockReasons, MediaInUse, camera/CameraSession). 폰 덱 머리줄의 아이콘 뒤에 나온다 -->
+    <!-- 막힌 까닭과 대신 쓰는 장치 (media/BlockReasons, MediaInUse, camera/CameraSession). 폰 화면 머리줄의 아이콘 뒤에 나온다 -->
     <string name="block_mic_permission">No microphone permission — allow it in Settings</string>
     <string name="block_camera_permission">No camera permission — allow it in Settings</string>
     <string name="block_mic_source">No microphone device — restart the desktop</string>
@@ -932,7 +932,7 @@
     <string name="note_mic">Chosen microphone missing — phone microphone</string>
     <string name="note_camera">Chosen camera missing — front camera</string>
 
-    <!-- 카메라 이름 (camera/CameraList). 폰 덱 카메라 타일과 목록 -->
+    <!-- 카메라 이름 (camera/CameraList). 폰 화면 카메라 타일과 목록 -->
     <string name="camera_front">Front</string>
     <string name="camera_back">Back</string>
     <string name="camera_front_wide">Front ultra-wide</string>
@@ -943,7 +943,7 @@
     <string name="camera_usb">USB camera</string>
     <string name="camera_off">Off</string>
 
-    <!-- 마이크 이름 (media/MicChoice). 폰 덱 마이크 타일과 목록. 블루투스·USB 뒤에는 기기 이름이 붙는다 -->
+    <!-- 마이크 이름 (media/MicChoice). 폰 화면 마이크 타일과 목록. 블루투스·USB 뒤에는 기기 이름이 붙는다 -->
     <string name="mic_phone">Phone microphone</string>
     <string name="mic_mute">Mute</string>
     <string name="mic_bluetooth">Bluetooth</string>
@@ -954,7 +954,7 @@
     <string name="mic_dock">Dock microphone</string>
     <string name="mic_other">Input %1$d</string>
 
-    <!-- 소리 출력 장치 이름 (gui/AudioOut). 폰 덱 소리 타일과 목록 -->
+    <!-- 소리 출력 장치 이름 (gui/AudioOut). 폰 화면 소리 타일과 목록 -->
     <string name="out_monitor">External monitor (HDMI)</string>
     <string name="out_dock">Dock</string>
     <string name="out_speaker">Phone speaker</string>
@@ -964,7 +964,7 @@
     <string name="out_usb">USB audio</string>
     <string name="out_other">Output %1$d</string>
 
-    <!-- 시스템 알림 (DeckService, AndroidSessionPlatform, media/MediaPermission). *_channel 은 안드로이드 설정의 알림 종류 이름 -->
+    <!-- 시스템 알림 (PocketopService, AndroidSessionPlatform, media/MediaPermission). *_channel 은 안드로이드 설정의 알림 종류 이름 -->
     <string name="session_channel">Pocketop session</string>
     <string name="session_title">Pocketop terminal is running</string>
     <string name="session_text">Your sessions are being kept alive</string>
@@ -1015,7 +1015,7 @@
     <string name="synced_hours">%1$dh ago</string>
     <string name="synced_days">%1$dd ago</string>
 
-    <!-- 게스트가 연 주소 (web/BrowserOpen 은 폰 덱 머리줄, web/GuestOpen 은 게스트 터미널의 deck-open 이 보인다) -->
+    <!-- 게스트가 연 주소 (web/BrowserOpen 은 폰 화면 머리줄, web/GuestOpen 은 게스트 터미널의 pocketop-open 이 보인다) -->
     <string name="web_refused">The browser can’t open this address: %1$s</string>
     <string name="web_opened_behind">Opened in the browser: %1$s (shown when game streaming is disconnected)</string>
     <string name="web_denied">Denied</string>
@@ -1024,7 +1024,7 @@
     <string name="web_only_http">The browser can’t open this address (http and https only)</string>
 
     <!-- 설정 파일을 가져오지 못한 까닭 (settings/SettingsFile)과 게스트에 보이는 마이크 이름 (gui/GuiService) -->
-    <string name="settings_file_wrong">This isn’t a Pocketop settings file (choose deck-settings.json)</string>
+    <string name="settings_file_wrong">This isn’t a Pocketop settings file (choose pocketop-settings.json)</string>
     <string name="settings_file_newer">This file was made by a newer Pocketop (version %1$d). Update Pocketop first</string>
     <string name="guest_mic_name">Pocketop microphone</string>
     <!-- 설정 화면 (#15) -->
@@ -1045,7 +1045,7 @@
     <string name="settings_group_ubuntu">Ubuntu</string>
     <string name="settings_group_connection">Connections and permissions</string>
     <string name="settings_group_about">Updates and about</string>
-    <string name="settings_deck_color">App background color</string>
+    <string name="settings_pocketop_color">App background color</string>
     <string name="settings_wallpaper">Background photo</string>
     <string name="settings_wallpaper_sub">For the phone screen and the monitor</string>
     <string name="settings_wallpaper_sub_phone">For the phone screen</string>
@@ -1230,11 +1230,11 @@
     <string name="backup_finishing">(finishing)</string>
     <string name="backup_no_stage">Couldn’t create the import folder</string>
     <string name="backup_checking_password">Checking the password…</string>
-    <string name="backup_not_deckbak">This isn’t a Pocketop backup file (choose a .deckbak file in Download/Pocketop)</string>
+    <string name="backup_not_pocketopbak">This isn’t a Pocketop backup file (choose a .deckbak file in Download/Pocketop)</string>
     <string name="backup_not_backup">This isn’t a Pocketop backup file</string>
     <string name="backup_not_ours">This file isn’t a Pocketop backup, or it’s damaged</string>
     <string name="backup_links">Filled in %1$,d hard links as copies%2$s</string>
-    <string name="backup_links_left">" · couldn’t fill in %1$,d (log DeckBackup)"</string>
+    <string name="backup_links_left">" · couldn’t fill in %1$,d (log PocketopBackup)"</string>
     <string name="backup_ubuntu_incomplete">The Ubuntu in this backup is incomplete</string>
     <string name="backup_no_move_ubuntu">Couldn’t move linuxfs</string>
     <string name="backup_no_swap_ubuntu">Couldn’t replace linuxfs</string>
@@ -1928,7 +1928,7 @@
     <string name="extension_install_title">Install an extension</string>
     <string name="extension_install_desc">Installs an extension from the list, or updates it to the listed version if it is already installed. [Dangerous: a new installation, an update that asks for more permissions, or a community extension runs only after the user taps \'Allow\' in Pocketop on the phone and confirms with a fingerprint or the screen lock. Tell the user to look at the phone.]</string>
     <string name="extension_make_title">Install a made extension</string>
-    <string name="extension_make_desc">Installs an extension you made in an Ubuntu folder (extension.json and scripts), or updates it to the version you edited. The skill deck:make-extension explains how to make one. If it does not follow the format, nothing is asked of the user and every mistake is listed: fix them and call this again. [Dangerous: when it is valid, the user always has to tap \'Allow\' in Pocketop on the phone. A new install or more permissions also need a fingerprint or the screen lock. Tell the user to look at the phone.]</string>
+    <string name="extension_make_desc">Installs an extension you made in an Ubuntu folder (extension.json and scripts), or updates it to the version you edited. The skill pocketop:make-extension explains how to make one. If it does not follow the format, nothing is asked of the user and every mistake is listed: fix them and call this again. [Dangerous: when it is valid, the user always has to tap \'Allow\' in Pocketop on the phone. A new install or more permissions also need a fingerprint or the screen lock. Tell the user to look at the phone.]</string>
     <string name="extension_make_path">Folder of the extension you made (guest path, for example ~/pocketop-extensions/todo)</string>
     <string name="extension_remove_title">Remove an extension</string>
     <string name="extension_remove_desc">Removes an installed extension. Its settings and data are deleted only with purge. [Dangerous: if data is deleted, other extensions are removed too, files changed since the installation, or the extension is not official, it runs only after the user taps \'Allow\' in Pocketop on the phone and confirms with a fingerprint or the screen lock. Tell the user to look at the phone.] The user chooses on the phone whether changed files are put back.</string>

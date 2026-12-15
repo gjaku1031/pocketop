@@ -6,7 +6,7 @@
 다른 앱을 모니터에 띄울 수 없다 ([0001](0001-presentation-not-dex.md)). 문라이트 계열 앱의 외부 화면 모드는 마우스가 안 되거나 메인테이너가 뺐다. 클립보드 규격이 클라이언트마다 달라, 클라이언트를 고르면 서버도 정해진다.
 
 ## 결정
-- 수신부를 앱 안에 넣는다. 화면은 Presentation 의 SurfaceView, 입력은 폰 Activity 의 포인터 캡처, 조작은 폰 덱이다.
+- 수신부를 앱 안에 넣는다. 화면은 Presentation 의 SurfaceView, 입력은 폰 Activity 의 포인터 캡처, 조작은 폰 화면이다.
 - 바탕은 Artemis(`ClassicOldSong/moonlight-android`)다. moonlight-common-c, MediaCodec 디코더, NvHTTP, 키 변환 표, 오디오, 게임패드만 `android/moonlight` 에 복사하고 상류 커밋을 적는다. 키·마우스를 잡고 보내는 순서는 우리가 쓴다 (`StreamInput`).
 - 스트림 PC 는 Windows + Apollo 로 맞춰 시험한다 (글 클립보드, 모니터 해상도에 맞는 가상 화면).
 - MediaCodec 이 SurfaceView 의 Surface 로 바로 디코딩한다. 복사가 없어 [0009](0009-frames-to-monitor.md) 의 zero-copy 길은 쓰지 않는다.

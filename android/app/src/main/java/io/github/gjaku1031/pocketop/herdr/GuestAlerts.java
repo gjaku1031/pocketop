@@ -17,18 +17,18 @@ import java.util.regex.Pattern;
 
 /**
  * 게스트 herdr 의 알림을 받는 곳 (#412): abstract 소켓 {@code @pocketop-alert}.
- * 게스트 {@code deck-herdr} 가 herdr TUI 를 pty 거르개(원본 guest/assets/linux/deck-herdr-pty)로 감싸, herdr 가 바깥 터미널에 낸
+ * 게스트 {@code pocketop-herdr} 가 herdr TUI 를 pty 거르개(원본 guest/assets/linux/pocketop-herdr-pty)로 감싸, herdr 가 바깥 터미널에 낸
  * 알림(OSC 9·99)을 빼내 여기로 한 줄씩 보낸다: "&lt;머신&gt;\t&lt;제목&gt;\t&lt;본문&gt;" (OSC 9 는 제목이 비어 있다).
  * 머신은 그 herdr 가 붙은 머신이고 로컬 세션이면 비어 있다: 세션이 그 머신에서 패인을 찾는다 (#412 리뷰: 마지막으로 붙은 머신이 아닐 수 있다).
  * 바깥이 폰 터미널·데스크탑 터미널 어느 것이든 같은 길이다 (ADR-0031 결정 6).
- * abstract 소켓은 폰의 다른 앱도 붙을 수 있어 Deck 과 같은 uid(= 게스트 프로세스)만 받는다 ({@code @pocketop-open} 과 같은 방식).
+ * abstract 소켓은 폰의 다른 앱도 붙을 수 있어 Pocketop 과 같은 uid(= 게스트 프로세스)만 받는다 ({@code @pocketop-open} 과 같은 방식).
  * 거꾸로 다른 앱이 이름을 먼저 열 수도 있다: 거르개는 상대 uid 를 보고 보내지 않고, 여기서는 열기를 다시 해 본다 (#412 리뷰).
- * 열기·받기가 실패하면 소켓을 닫고 {@link #retryAfter} 뒤 다시 연다 (그동안 알림은 거르개가 게스트 ~/.cache/deck/herdr-alerts.log 에).
+ * 열기·받기가 실패하면 소켓을 닫고 {@link #retryAfter} 뒤 다시 연다 (그동안 알림은 거르개가 게스트 ~/.cache/pocketop/herdr-alerts.log 에).
  * 확장 ssh 는 이 길을 쓰지 않고 {@code pocketop-ext notify} 로 알린다 (ADR-0063). 앱이 머신 붙기를 준비해 주던 우분투에만 남은 길이고 #187 에서 지운다.
- * 받은 알림은 메인 스레드에서 {@link Listener}(세션의 herdrNotification)에 넘긴다. 세션이 프로세스에 한 번 연다 (DeckService).
+ * 받은 알림은 메인 스레드에서 {@link Listener}(세션의 herdrNotification)에 넘긴다. 세션이 프로세스에 한 번 연다 (PocketopService).
  */
 public final class GuestAlerts {
-    static final String TAG = "DeckHerdr";
+    static final String TAG = "PocketopHerdr";
     /** abstract 이름 (게스트에서는 "\0pocketop-alert") */
     public static final String SOCKET = "pocketop-alert";
     /** 한 줄의 상한 (거르개의 MAX_ALERT 와 같다) */
@@ -37,7 +37,7 @@ public final class GuestAlerts {
     private static final int READ_TIMEOUT_MS = 3000;
     /** 다시 열기까지: 처음 1초, 실패가 이어지면 두 배씩 1분까지 (다른 앱이 이름을 쥐고 있으면 놓을 때까지 1분마다) */
     static final long RETRY_FIRST_MS = 1_000, RETRY_MAX_MS = 60_000;
-    /** 머신 이름 (connect/HerdrTarget·deck-herdr 와 같은 꼴) */
+    /** 머신 이름 (connect/HerdrTarget·pocketop-herdr 와 같은 꼴) */
     private static final Pattern MACHINE = Pattern.compile("[A-Za-z0-9_][A-Za-z0-9_.-]*");
 
     /** 받은 알림 하나 */
@@ -54,7 +54,7 @@ public final class GuestAlerts {
 
     public void start() {
         if (thread != null) return;
-        thread = new Thread(this::serve, "deck-alert");
+        thread = new Thread(this::serve, "pocketop-alert");
         thread.setDaemon(true);
         thread.start();
     }
@@ -88,7 +88,7 @@ public final class GuestAlerts {
         return Math.min(RETRY_FIRST_MS << doublings, RETRY_MAX_MS);
     }
 
-    @NotShown("게스트의 deck-herdr-pty 는 답의 글을 보지 않는다")
+    @NotShown("게스트의 pocketop-herdr-pty 는 답의 글을 보지 않는다")
     private void handle(LocalSocket s) throws IOException {
         int uid = s.getPeerCredentials().getUid();
         OutputStream out = s.getOutputStream();
@@ -100,7 +100,7 @@ public final class GuestAlerts {
         s.setSoTimeout(READ_TIMEOUT_MS);
         String[] a = parse(readLine(s.getInputStream()));
         if (a == null) { out.write("틀린 줄\n".getBytes(StandardCharsets.UTF_8)); return; }
-        // 받은 때를 남긴다: 머신의 report-agent → 폰 알림 시간을 잴 때 이 줄과 DeckSession 'herdr 알림:' 줄을 견준다
+        // 받은 때를 남긴다: 머신의 report-agent → 폰 알림 시간을 잴 때 이 줄과 PocketopSession 'herdr 알림:' 줄을 견준다
         Log.i(TAG, "게스트 herdr 알림 받음 (" + (a[0].isEmpty() ? "로컬" : a[0]) + "): " + a[1] + (a[2].isEmpty() ? "" : " — " + a[2]));
         main.post(() -> got.onAlert(a[0], a[1], a[2]));
         out.write("받음\n".getBytes(StandardCharsets.UTF_8));

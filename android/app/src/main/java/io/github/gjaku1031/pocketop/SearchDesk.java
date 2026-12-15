@@ -8,14 +8,14 @@ import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.search.ClipHistory;
 import io.github.gjaku1031.pocketop.search.SearchItem;
 import io.github.gjaku1031.pocketop.search.SearchModel;
-import io.github.gjaku1031.pocketop.settings.DeckSettings.Find;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings.Find;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 검색창이 찾는 것과 고른 뒤의 일 (#160, ADR-0061). 일은 모두 폰 덱에 이미 있는 길로 한다: 앱은 즐겨찾기 타일의 길, 스트리밍은 PC 타일의 길.
+ * 검색창이 찾는 것과 고른 뒤의 일 (#160, ADR-0061). 일은 모두 폰 화면에 이미 있는 길로 한다: 앱은 즐겨찾기 타일의 길, 스트리밍은 PC 타일의 길.
  * Activity 하나에 하나, 메인 스레드
  */
 final class SearchDesk implements SearchModel.Source {
@@ -24,7 +24,7 @@ final class SearchDesk implements SearchModel.Source {
     /** 앱 목록은 게스트의 파이썬이 읽는다 (1초쯤): 잇달아 열 때마다 돌리지 않는다 */
     private static final long APPS_FRESH_MS = 60_000;
 
-    private final DeckActivity act;
+    private final PocketopActivity act;
     private final Session session;
     /** 찾을 것이 늦게 왔다: 열려 있는 검색창을 다시 그린다 */
     private final Runnable changed;
@@ -36,13 +36,13 @@ final class SearchDesk implements SearchModel.Source {
     private List<AndroidFavouritePort.Window> windows = List.of();
     private List<SearchItem> items = List.of();
 
-    SearchDesk(DeckActivity act, Session session, Runnable changed) {
+    SearchDesk(PocketopActivity act, Session session, Runnable changed) {
         this.act = act;
         this.session = session;
         this.changed = changed;
     }
 
-    private DeckApp app() { return (DeckApp) act.getApplication(); }
+    private PocketopApp app() { return (PocketopApp) act.getApplication(); }
     private ClipHistory history() { return app().clipHistory(); }
 
     /** 검색창을 열기 바로 앞 */
@@ -131,15 +131,15 @@ final class SearchDesk implements SearchModel.Source {
         if (id.startsWith(APP)) { open(id.substring(APP.length()), it.title()); return; }
         if (it.kind() == SearchItem.Kind.WINDOW) { focus(id.substring(WINDOW.length())); return; }
         if (id.startsWith(PC)) { stream(id.substring(PC.length())); return; }
-        if (id.startsWith(FAVOURITE)) { act.deck.favourite(id.substring(FAVOURITE.length())); return; }
+        if (id.startsWith(FAVOURITE)) { act.pocketop.favourite(id.substring(FAVOURITE.length())); return; }
         if (id.startsWith(CLIP)) {
             for (ClipHistory.Clip c : history().list()) if (id.equals(CLIP + c.id())) { copy(c.text()); return; }
             return;   // 그새 시간이 지나 지워졌다
         }
         switch (id) {
             case DESKTOP: act.openApp(MonitorApp.DESKTOP); break;
-            case SETTINGS: act.deck.show(PhoneDeckTiles.Page.SETTINGS); break;
-            case MARKET: act.deck.show(PhoneDeckTiles.Page.MARKET); break;
+            case SETTINGS: act.pocketop.show(PhoneScreenTiles.Page.SETTINGS); break;
+            case MARKET: act.pocketop.show(PhoneScreenTiles.Page.MARKET); break;
             case CLEAR:
                 history().clear();
                 act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.search_clips_cleared));
@@ -174,7 +174,7 @@ final class SearchDesk implements SearchModel.Source {
             if (!p.uuid.equals(uuid)) continue;
             session.moonlight().select(p);
             act.openApp(MonitorApp.MOONLIGHT);
-            act.deck.show(PhoneDeckTiles.Page.MOONLIGHT);   // 붙지 못한 까닭은 그 페이지가 보인다
+            act.pocketop.show(PhoneScreenTiles.Page.MOONLIGHT);   // 붙지 못한 까닭은 그 페이지가 보인다
             return;
         }
     }

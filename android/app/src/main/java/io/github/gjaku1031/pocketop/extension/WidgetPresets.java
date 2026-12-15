@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.extension;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.widget.Widget;
 import io.github.gjaku1031.pocketop.widget.WidgetLayout;
@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
  * 확장의 위젯 묶음 (규격 3.6 의 {@code widgetLayout}, ADR-0062). 깔면 적은 위젯을 켜서 그 자리의 맨 앞에 세우고, 지우면 깔기 전으로 되돌린다. 그 사이에 사람이 바꾼 것은 지킨다
  * ({@link WidgetLayout#undo}). 확장을 올릴 때는 배치를 바꾸지 않는다.
  * <p>
- * 배치와 {@link DeckSettings#WIDGET_PRESETS 기록}은 한 번에 적힌다. {@link Extensions} 의 일 하나 안에서만 부른다. 안드로이드 화면을 쓰지 않는다 (단위 시험)
+ * 배치와 {@link PocketopSettings#WIDGET_PRESETS 기록}은 한 번에 적힌다. {@link Extensions} 의 일 하나 안에서만 부른다. 안드로이드 화면을 쓰지 않는다 (단위 시험)
  */
 final class WidgetPresets {
     /**
@@ -46,7 +46,7 @@ final class WidgetPresets {
     WidgetPresets(Themes.Phone phone) { this.phone = phone; }
 
     /** 지웠는데 배치를 아직 되돌리지 않은 묶음이 있다 */
-    boolean unfinished(Set<String> installed) { return read(phone.get(DeckSettings.WIDGET_PRESETS)).stream().anyMatch(p -> !installed.contains(p.ext)); }
+    boolean unfinished(Set<String> installed) { return read(phone.get(PocketopSettings.WIDGET_PRESETS)).stream().anyMatch(p -> !installed.contains(p.ext)); }
 
     /**
      * 확장을 깔거나 지운 뒤의 배치로 맞춘다
@@ -58,12 +58,12 @@ final class WidgetPresets {
      * @return 사람에게 알릴 줄
      */
     List<String> follow(Set<String> had, Set<String> installed, List<Declared.Item> declared, Collection<Widget> all) throws IOException {
-        List<Preset> on = read(phone.get(DeckSettings.WIDGET_PRESETS));
+        List<Preset> on = read(phone.get(PocketopSettings.WIDGET_PRESETS));
         List<String> lines = new ArrayList<>();
         // 위젯 배치를 정한 테마를 입고 있으면 그 밑의 배치를 바꾼다: 보이는 것은 테마의 것이고, 벗기면 이 묶음의 것이 보인다
-        WornTheme worn = WornTheme.read(phone.get(DeckSettings.THEME));
-        boolean under = worn != null && worn.set().containsKey(DeckSettings.WIDGETS) && !worn.changed(DeckSettings.WIDGETS, phone.get(DeckSettings.WIDGETS));
-        String saved = under ? worn.was().get(DeckSettings.WIDGETS) : phone.get(DeckSettings.WIDGETS);
+        WornTheme worn = WornTheme.read(phone.get(PocketopSettings.THEME));
+        boolean under = worn != null && worn.set().containsKey(PocketopSettings.WIDGETS) && !worn.changed(PocketopSettings.WIDGETS, phone.get(PocketopSettings.WIDGETS));
+        String saved = under ? worn.was().get(PocketopSettings.WIDGETS) : phone.get(PocketopSettings.WIDGETS);
         WidgetLayout layout = WidgetLayout.of(saved);
         boolean changed = false;
         for (int i = on.size() - 1; i >= 0; i--) if (!installed.contains(on.get(i).ext)) {
@@ -91,16 +91,16 @@ final class WidgetPresets {
             on.add(new Preset(item.id(), ids, slots));
             changed = true;
             lines.add(Texts.get(under ? R.string.ext_layout_under_theme : R.string.ext_layout_done));
-            if (places.containsKey(Widget.Slot.DECK_SIDE) && "off".equals(phone.get(DeckSettings.SIDE_COLUMN))) lines.add(Texts.get(R.string.ext_layout_side_off));
+            if (places.containsKey(Widget.Slot.PHONE_SIDE) && "off".equals(phone.get(PocketopSettings.SIDE_COLUMN))) lines.add(Texts.get(R.string.ext_layout_side_off));
         }
         if (!changed) return lines;
         Map<String, String> put = new TreeMap<>();
         if (under) {
             Map<String, String> was = new TreeMap<>(worn.was());
-            was.put(DeckSettings.WIDGETS, layout.save());
-            put.put(DeckSettings.THEME, new WornTheme(worn.theme(), worn.state(), worn.keep(), worn.desktop(), was, worn.set()).write());
-        } else put.put(DeckSettings.WIDGETS, layout.save());
-        put.put(DeckSettings.WIDGET_PRESETS, on.isEmpty() ? null : write(on));
+            was.put(PocketopSettings.WIDGETS, layout.save());
+            put.put(PocketopSettings.THEME, new WornTheme(worn.theme(), worn.state(), worn.keep(), worn.desktop(), was, worn.set()).write());
+        } else put.put(PocketopSettings.WIDGETS, layout.save());
+        put.put(PocketopSettings.WIDGET_PRESETS, on.isEmpty() ? null : write(on));
         phone.put(put);
         return lines;
     }
@@ -110,20 +110,20 @@ final class WidgetPresets {
      * 그러면 {@link #follow} 는 to 의 묶음을 또 앞세우지 않는다
      */
     void handOver(Collection<String> from, String to) throws IOException {
-        List<Preset> on = read(phone.get(DeckSettings.WIDGET_PRESETS));
+        List<Preset> on = read(phone.get(PocketopSettings.WIDGET_PRESETS));
         if (on.stream().noneMatch(p -> from.contains(p.ext))) return;
         List<Preset> now = on.stream().map(p -> from.contains(p.ext) ? new Preset(to, p.ids, p.slots) : p).collect(Collectors.toList());
-        phone.put(Map.of(DeckSettings.WIDGET_PRESETS, write(now)));
+        phone.put(Map.of(PocketopSettings.WIDGET_PRESETS, write(now)));
     }
 
     /** 설정 저장소의 값을 묶음이 없던 때의 것으로. 다른 기기로 옮길 때: 거기에는 되돌릴 확장이 없다 */
     static void forget(Map<String, Object> stored) {
-        Object saved = stored.remove(DeckSettings.WIDGET_PRESETS);
+        Object saved = stored.remove(PocketopSettings.WIDGET_PRESETS);
         List<Preset> on = read(saved instanceof String s ? s : null);
-        if (on.isEmpty() || !(stored.get(DeckSettings.WIDGETS) instanceof String now)) return;
+        if (on.isEmpty() || !(stored.get(PocketopSettings.WIDGETS) instanceof String now)) return;
         WidgetLayout layout = WidgetLayout.of(now);
         for (int i = on.size() - 1; i >= 0; i--) layout = on.get(i).undo(layout, List.of());
-        stored.put(DeckSettings.WIDGETS, layout.save());
+        stored.put(PocketopSettings.WIDGETS, layout.save());
     }
 
     private static String write(List<Preset> on) {

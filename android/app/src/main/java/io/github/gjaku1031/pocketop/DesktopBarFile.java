@@ -14,16 +14,16 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 데스크탑 메뉴 막대(#418)의 값을 게스트 {@code /run/deck/}{@value DesktopBar#FILE} 에 쓴다 (글은 {@link DesktopBar}).
+ * 데스크탑 메뉴 막대(#418)의 값을 게스트 {@code /run/pocketop/}{@value DesktopBar#FILE} 에 쓴다 (글은 {@link DesktopBar}).
  * 상단 바 값이 바뀔 때마다(사용량 30초, 붙은 머신 10초, 머신 목록 45초, 창이 열린 동안 2초) {@link DesktopBarFeed#changed} 가 부른다.
  * 값({@link DesktopBar#body}, 쓴 때 {@code "at"} 를 뺀 글)이 같으면 다시 쓰지 않는다 (#421 B11). 다만 {@value #ALIVE_MS}ms 마다는 쓴다: 위젯은 오래된 값을
- * Deck 이 꺼진 것으로 보고 흐리게 그린다. 위젯이 반쯤 쓴 파일을 읽지 않게 옆 이름에 쓰고 바꿔 단다.
+ * Pocketop 이 꺼진 것으로 보고 흐리게 그린다. 위젯이 반쯤 쓴 파일을 읽지 않게 옆 이름에 쓰고 바꿔 단다.
  * 파일 쓰기는 뒷 스레드 하나에서 (메인 스레드를 막지 않는다).
  */
 final class DesktopBarFile {
-    private static final String TAG = "DeckDesktopBar";
+    private static final String TAG = "PocketopDesktopBar";
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "deck-desktop-bar");
+        Thread t = new Thread(r, "pocketop-desktop-bar");
         t.setDaemon(true);
         return t;
     });

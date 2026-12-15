@@ -24,10 +24,10 @@ import io.github.gjaku1031.pocketop.capability.Capability;
 import io.github.gjaku1031.pocketop.capability.CapabilityTable;
 import io.github.gjaku1031.pocketop.capability.LocalNetwork;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.Outcome;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.ShownText;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -38,39 +38,39 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 기준 화면을 모니터로 (#242, ADR-0025): 모니터를 꽂을 때마다 Deck 이 이 폰의 무선 디버깅에 게스트 adb 로 붙어
+ * 기준 화면을 모니터로 (#242, ADR-0025): 모니터를 꽂을 때마다 Pocketop 이 이 폰의 무선 디버깅에 게스트 adb 로 붙어
  * {@code sfdo force-pacesetter <모니터>} 를 건다. SurfaceFlinger 와 앱의 Choreographer 가 모니터 vsync 로 돌아,
  * 모니터로 가는 합성이 폰 박자에 줄을 서던 것(F-28, 맥놀이)이 없어진다 (11-30 실측: 마우스 사건→표시 40.7 → 27.7ms).
  * <p>
- * 프로세스에 하나이고 {@code DeckApp} 이 쥔다 ({@link #of}). {@code DeckService} 가 시작할 때 {@link #start} 로 듣기 시작한다:
+ * 프로세스에 하나이고 {@code PocketopApp} 이 쥔다 ({@link #of}). {@code PocketopService} 가 시작할 때 {@link #start} 로 듣기 시작한다:
  * 모니터 꽂기·빼기(모니터 module {@link Monitor}, Activity 가 없어도), 무선 디버깅 켜짐({@code Settings.Global adb_wifi_enabled}).
  * 상태는 메인 스레드에서만 바꾸고, adb 일은 한 줄로 선 뒷 스레드에서 한다. 순서와 판정은 {@link PacesetterFlow} (JVM 시험).
  * 로그 태그 {@value #TAG}.
  */
 public final class MonitorPacesetter {
-    public static final String TAG = "DeckPacesetter";
+    public static final String TAG = "PocketopPacesetter";
     /**
-     * 이 기기의 것(페어링 기록 {@link PairingPrefs}, 마지막 포트 {@link AdbPorts}): 설정 내보내기에 들지 않게 Deck 설정과 다른 저장소.
-     * 켜기·끄기는 {@link DeckSettings#PACESETTER}
+     * 이 기기의 것(페어링 기록 {@link PairingPrefs}, 마지막 포트 {@link AdbPorts}): 설정 내보내기에 들지 않게 Pocketop 설정과 다른 저장소.
+     * 켜기·끄기는 {@link PocketopSettings#PACESETTER}
      */
-    static final String PREFS = "deck-pacesetter";
-    /** 모니터가 붙은 뒤·Deck 이 뜬 뒤 이만큼 기다렸다 건다 (모드·전원이 자리 잡게) */
+    static final String PREFS = "pocketop-pacesetter";
+    /** 모니터가 붙은 뒤·Pocketop 이 뜬 뒤 이만큼 기다렸다 건다 (모드·전원이 자리 잡게) */
     static final long SETTLE_MS = 1_500;
     /** 무선 디버깅이 켜진 뒤 adbd 가 TLS 포트를 열고 알리기까지 */
     static final long WIRELESS_MS = 3_000;
-    static final String CHANNEL = "deck-pacesetter", KEY_CODE = "code";
+    static final String CHANNEL = "pocketop-pacesetter", KEY_CODE = "code";
     static final int NOTE_PAIRING = 2421;
-    /** Deck 알림의 열쇠 (#16) */
+    /** Pocketop 알림의 열쇠 (#16) */
     private static final String ASK_PAIR = "pacesetter-pair", ASK_WIRELESS = "pacesetter-wireless";
 
-    /** Deck 의 것 (DeckApp 이 만든다) */
-    public static MonitorPacesetter of(Context c) { return ((io.github.gjaku1031.pocketop.DeckApp) c.getApplicationContext()).pacesetter(); }
+    /** Pocketop 의 것 (PocketopApp 이 만든다) */
+    public static MonitorPacesetter of(Context c) { return ((io.github.gjaku1031.pocketop.PocketopApp) c.getApplicationContext()).pacesetter(); }
 
     private final Context app;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-pacesetter"));
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-pacesetter"));
     private final SharedPreferences prefs;
-    private final DeckSettings settings;
+    private final PocketopSettings settings;
     private final MonitorFeed monitor;
     /** 모니터 module 에서 마지막으로 본 '꽂힘' ({@link #monitorChanged}) */
     private boolean plugged;
@@ -90,7 +90,7 @@ public final class MonitorPacesetter {
     /** 걸었을 때 SurfaceFlinger 에서 읽은 모니터의 지금 모드 주사율 (Hz, #270). 걸린 동안만, 모르면 0 */
     private double sfHz;
     private boolean started;
-    /** Deck 종료 (#496, {@link #releaseForQuit}): 이 뒤로는 걸지 않는다 */
+    /** Pocketop 종료 (#496, {@link #releaseForQuit}): 이 뒤로는 걸지 않는다 */
     private boolean quitting;
     /** 뒷 스레드에서 adb 일이 도는 중. 그동안 온 걸기 요청은 끝난 뒤 한 번 더 (again) */
     private boolean busy;
@@ -109,7 +109,7 @@ public final class MonitorPacesetter {
     public MonitorPacesetter(Context c, MonitorFeed monitor) {
         app = c.getApplicationContext();
         prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        settings = new DeckSettings(app);
+        settings = new PocketopSettings(app);
         this.monitor = monitor;
         nm = app.getSystemService(NotificationManager.class);
         notices = AndroidNotices.of(app).notices;
@@ -126,9 +126,9 @@ public final class MonitorPacesetter {
     // ================= 상태 =================
     public PacesetterStatus status() { return status; }
     public String detail() { return detail == null ? "" : detail.get(); }
-    public boolean on() { return "on".equals(settings.getString(DeckSettings.PACESETTER)); }
+    public boolean on() { return "on".equals(settings.getString(PocketopSettings.PACESETTER)); }
     /** 설정 '무선 디버깅 쓰기' (#18) */
-    private boolean use() { return DeckSettings.wirelessUse(app); }
+    private boolean use() { return PocketopSettings.wirelessUse(app); }
     /** 사람이 꺼 둔 까닭 ({@link PacesetterFlow#turnedOff}), 켜져 있으면 null */
     private PacesetterStatus off() { return PacesetterFlow.turnedOff(on(), use()); }
     /** 모니터가 꽂혔는데 기준 화면이 모니터가 아님 ({@link PacesetterStatus#missesMonitor}, #276) */
@@ -144,7 +144,7 @@ public final class MonitorPacesetter {
 
     /**
      * 기준 화면이 아직 모니터가 아니지만 곧 걸릴 수 있다 (#270, 메인 스레드): 켜져 있고 모니터가 꽂혔고, 거는 중이거나 걸기가 예약됐다
-     * (Deck 시작·모니터 꽂기·무선 디버깅 켜기 뒤 {@value #SETTLE_MS}ms 안팎. 실패 뒤의 다시 걸기는 넣지 않는다: 5초 넘게 뒤다).
+     * (Pocketop 시작·모니터 꽂기·무선 디버깅 켜기 뒤 {@value #SETTLE_MS}ms 안팎. 실패 뒤의 다시 걸기는 넣지 않는다: 5초 넘게 뒤다).
      * 문라이트가 첫 연결을 이만큼 미뤄 모니터 박자로 요청한다 (12-02 실기: 프로세스 시작 2.6초 뒤 APPLIED)
      */
     public boolean applying() {
@@ -191,7 +191,7 @@ public final class MonitorPacesetter {
     }
 
     // ================= 듣기 =================
-    /** DeckService 가 시작할 때 (여러 번 불러도 한 번) */
+    /** PocketopService 가 시작할 때 (여러 번 불러도 한 번) */
     public void start() {
         if (started) return;
         started = true;
@@ -284,7 +284,7 @@ public final class MonitorPacesetter {
 
     /** 켜기·끄기 (홈 타일의 창, 전체 설정). 끄면 걸어 둔 것을 푼다 (sfdo reset-forced-pacesetter) */
     public void setOn(boolean on) {
-        settings.setString(DeckSettings.PACESETTER, on ? "on" : "off");
+        settings.setString(PocketopSettings.PACESETTER, on ? "on" : "off");
         Log.i(TAG, on ? "켬" : "끔");
         if (on) apply(ShownText.of(R.string.pacer_why_on)); else turnOff();
     }
@@ -324,8 +324,8 @@ public final class MonitorPacesetter {
     }
 
     /**
-     * 모니터가 없을 때 SF 에 남은 강제 지정을 푼다 (#383, 메인 스레드). Deck 이 건 것을 기억해 정하지 않고 {@code --scheduler} 의
-     * {@code forcedPacesetterDisplayId} 를 읽어 있으면 푼다 ({@link PacesetterFlow#release}): Deck 프로세스가 다시 떠도 푼다.
+     * 모니터가 없을 때 SF 에 남은 강제 지정을 푼다 (#383, 메인 스레드). Pocketop 이 건 것을 기억해 정하지 않고 {@code --scheduler} 의
+     * {@code forcedPacesetterDisplayId} 를 읽어 있으면 푼다 ({@link PacesetterFlow#release}): Pocketop 프로세스가 다시 떠도 푼다.
      * 뒷 스레드가 바쁘면 줄을 세워 두고 그 일이 끝난 뒤에 한다. 상태는 그대로(NO_MONITOR 등) 두고 결과는 로그로만.
      * 붙을 수 없으면(무선 디버깅 꺼짐 등) 그대로 둔다: 같은 모니터를 다시 꽂으면 물리 id 가 같아 그 지정이 바로 살아나고, 어차피 다시 건다
      */
@@ -350,8 +350,8 @@ public final class MonitorPacesetter {
     }
 
     /**
-     * Deck 종료 (#496 종료 타일, 메인 스레드): 더는 걸지 않고(예약한 걸기를 지우고 무선 디버깅 켜짐을 듣지 않는다) SF 에 남은 강제 지정을 푼다.
-     * 모니터가 꽂혀 있어도 푼다: 꺼진 Deck 이 모니터 박자를 쥐고 있을 까닭이 없다 (종료 뒤 미러링이 보여도 둔다, 사용자 12-09).
+     * Pocketop 종료 (#496 종료 타일, 메인 스레드): 더는 걸지 않고(예약한 걸기를 지우고 무선 디버깅 켜짐을 듣지 않는다) SF 에 남은 강제 지정을 푼다.
+     * 모니터가 꽂혀 있어도 푼다: 꺼진 Pocketop 이 모니터 박자를 쥐고 있을 까닭이 없다 (종료 뒤 미러링이 보여도 둔다, 사용자 12-09).
      * 풀기는 게스트 adb 로 하므로 게스트를 내리기 전에 부른다. 뒷 스레드의 앞 일 뒤에 줄 선다.
      * 돌려주는 값: 결과 한 줄이 나올 Future (붙을 수 없으면 바로 그 까닭)
      */
@@ -444,7 +444,7 @@ public final class MonitorPacesetter {
     // ================= 페어링 =================
     /**
      * 페어링해 둔 키를 무선 디버깅이 더는 받지 않는다 (#456, F-47): 걸기·풀기가 붙다가 본 것. '페어링함' 을 지워 다음부터 붙어 보지 않고
-     * (머리줄은 NOT_PAIRED 로 '페어링이 풀렸어요'), Deck 알림으로 페어링을 묻는다 (그 뒤로는 모니터를 꽂을 때마다, {@link #apply}). 7일 adb 권한 시간 제한
+     * (머리줄은 NOT_PAIRED 로 '페어링이 풀렸어요'), Pocketop 알림으로 페어링을 묻는다 (그 뒤로는 모니터를 꽂을 때마다, {@link #apply}). 7일 adb 권한 시간 제한
      * ({@code adb_allowed_connection_time}) 으로 키가 빠진 것으로 본다
      */
     private void lostPairing(ShownText detail) {
@@ -471,7 +471,7 @@ public final class MonitorPacesetter {
     }
 
     /**
-     * 붙어만 본다 (#481 U5, 메인 스레드): 기준 화면은 걸린 채로 두고 무선 디버깅이 Deck 키를 받는지만. 상태는 그대로이고 결과는 로그로,
+     * 붙어만 본다 (#481 U5, 메인 스레드): 기준 화면은 걸린 채로 두고 무선 디버깅이 Pocketop 키를 받는지만. 상태는 그대로이고 결과는 로그로,
      * 키 거절이면 '페어링이 풀렸어요' 알림. 다른 일이 도는 중이면 그 일이 붙으며 같은 것을 본다
      */
     private void check(@NotShown("로그") String why) {
@@ -488,7 +488,7 @@ public final class MonitorPacesetter {
     }
 
     /**
-     * 설정 화면과 Deck 알림의 '페어링'. 게스트에 adb 가 없으면 먼저 깐다. 그 뒤 코드 입력 알림을 띄우고 무선 디버깅 설정을 연다.
+     * 설정 화면과 Pocketop 알림의 '페어링'. 게스트에 adb 가 없으면 먼저 깐다. 그 뒤 코드 입력 알림을 띄우고 무선 디버깅 설정을 연다.
      * 설정의 페어링 창은 다른 앱으로 가면 닫히고 코드도 무효가 된다. 그래서 이 코드만 폰 모달이 아니라 알림의 답장 칸으로 받는다
      * ({@link PairingReceiver}, ADR-0034 의 예외).
      */
@@ -582,7 +582,7 @@ public final class MonitorPacesetter {
                     .setAutoCancel(!input);
             if (input) {
                 RemoteInput ri = new RemoteInput.Builder(KEY_CODE).setLabel(Texts.get(R.string.pacer_note_label)).build();
-                // 답장 칸은 시스템이 결과를 채워 넣어야 해서 MUTABLE (받는 쪽은 Deck 안의 명시 컴포넌트)
+                // 답장 칸은 시스템이 결과를 채워 넣어야 해서 MUTABLE (받는 쪽은 Pocketop 안의 명시 컴포넌트)
                 // 30 에서는 따로 말하지 않아도 MUTABLE 이다 (FLAG_MUTABLE 은 31 부터)
                 int mutable = Api.android12() ? PendingIntent.FLAG_MUTABLE : 0;
                 PendingIntent pi = PendingIntent.getBroadcast(app, 0, new Intent(app, PairingReceiver.class),
@@ -603,12 +603,12 @@ public final class MonitorPacesetter {
      * '페어링' 은 {@link #startPairing} 과 같다: 코드 입력 알림이 뜨고 개발자 옵션이 열린다
      */
     private void noticePairingLost() {
-        notices.post(DeckRequest.act(ASK_PAIR, Texts.get(R.string.notice_pair_lost_title), Texts.get(R.string.notice_pair_lost_text),
+        notices.post(PocketopRequest.act(ASK_PAIR, Texts.get(R.string.notice_pair_lost_title), Texts.get(R.string.notice_pair_lost_text),
                 Texts.get(R.string.notice_pair_lost_yes)), a -> { if (a.outcome() == Outcome.ALLOWED) main.post(this::startPairing); });
     }
 
     private void noticeWirelessOff() {
-        notices.post(DeckRequest.act(ASK_WIRELESS, Texts.get(R.string.notice_wireless_title), Texts.get(R.string.notice_wireless_text),
+        notices.post(PocketopRequest.act(ASK_WIRELESS, Texts.get(R.string.notice_wireless_title), Texts.get(R.string.notice_wireless_text),
                 Texts.get(R.string.notice_wireless_yes)), a -> { if (a.outcome() == Outcome.ALLOWED) main.post(this::openWirelessDebugging); });
     }
 

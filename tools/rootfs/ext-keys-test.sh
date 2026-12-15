@@ -38,7 +38,7 @@ F
 chmod +x "$T/bin/fake"
 for n in qdbus6 gdbus kbuildsycoca6 pocketop-ext; do ln -s fake "$T/bin/$n"; done
 
-fresh() { rm -rf "${T:?}/home" "$T/fake"; mkdir -p "$T/home" "$T/run" "$T/fake"; echo 268435542 > "$T/fake/paste"; : > "$T/fake/log"; : > "$T/run/deck-session-env"; UP=1; }
+fresh() { rm -rf "${T:?}/home" "$T/fake"; mkdir -p "$T/home" "$T/run" "$T/fake"; echo 268435542 > "$T/fake/paste"; : > "$T/fake/log"; : > "$T/run/pocketop-session-env"; UP=1; }
 conf() { echo "$T/home/.config/pocketop/ext/$1"; }
 state() { echo "$T/home/.local/state/pocketop/ext/$1"; }
 run() { # run <확장> <때> <명령…>
@@ -72,7 +72,7 @@ save starter '{"keys": "Alt+2=org.kde.kate\nAlt+F=files"}'; put starter install
 eq "같은 키는 같은 파일에 남고 (KDE 가 기억한 이름), 명령만 스타터의 것이 된다. 설정을 고쳐 쓰지 않는다" "1 2/0/0" "$(lkey Alt+2) $(lkey Alt+F)/$(grep -l 'bin/launcher' "$T"/home/.local/share/applications/*.desktop | wc -l)/$(sed -n '/keys/p' "$T/fake/log" | grep -c 'pocketop-ext set')"
 
 # ---------- 앱의 옛 손질이 있는 데스크탑: 그 단축키는 그쪽의 것이다 ----------
-fresh; old_entry deck-toggle-browser Alt+1; old_entry deck-toggle-dock Meta+Alt+D; put starter install
+fresh; old_entry pocketop-toggle-browser Alt+1; old_entry pocketop-toggle-dock Meta+Alt+D; put starter install
 run starter "" env POCKETOP_SETTING=keys POCKETOP_VALUE=$'Alt+1=browser\nAlt+2=files' bin/starter keys
 eq "옛 손질의 키는 그대로, 더한 키만" "Alt+1 Alt+2 Meta+Alt+D" "$(held)"
 
@@ -105,8 +105,8 @@ eq "kglobalshortcutsrc 에 KDE 가 기억한 자리는 새 키에 쓰지 않는�
 # ---------- 스타터의 ⌘⌥D: 옛 손질이 쥐던 데스크탑에 깔았다가 손질이 빠지면 (앱 #199) ----------
 dock_entry() { [ -e "$T/home/.local/share/applications/pocketop-dock.desktop" ] && sed -n 's/^X-KDE-Shortcuts=//p' "$T/home/.local/share/applications/pocketop-dock.desktop" || echo none; }
 place() { mkdir -p "$(state starter)"; : > "$(state starter)/placed"; : > "$T/fake/log"; run starter "" bin/starter place > /dev/null; }
-fresh; mkdir -p "$T/home/.local/share/applications"; printf '[Desktop Entry]\nExec=/usr/local/bin/deck-toggle dock\n' > "$T/home/.local/share/applications/deck-toggle-dock.desktop"
-place; a=$(dock_entry); rm "$T/home/.local/share/applications/deck-toggle-dock.desktop"
+fresh; mkdir -p "$T/home/.local/share/applications"; printf '[Desktop Entry]\nExec=/usr/local/bin/pocketop-toggle dock\n' > "$T/home/.local/share/applications/pocketop-toggle-dock.desktop"
+place; a=$(dock_entry); rm "$T/home/.local/share/applications/pocketop-toggle-dock.desktop"
 place; b="$(dock_entry) $(grep -c '^kbuildsycoca6' "$T/fake/log")"
 printf 'X-Mine=1\n' >> "$T/home/.local/share/applications/pocketop-dock.desktop"; place
 eq "스타터: 옛 손질이 ⌘⌥D 를 쥐면 놓지 않고, 손질이 빠지면 startup 이 놓고 KDE 에 알린다. 있으면 건드리지 않는다" "none/Meta+Alt+D 1/1 0" \

@@ -11,7 +11,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
 /**
- * 셸 uid 의 상주에서 폰 클립보드에 넣는다 (#407, {@link ClipDoor}). <b>Deck 앱 프로세스에서 부르지 않는다</b>.
+ * 셸 uid 의 상주에서 폰 클립보드에 넣는다 (#407, {@link ClipDoor}). <b>Pocketop 앱 프로세스에서 부르지 않는다</b>.
  * {@code IClipboard.setPrimaryClip} 을 출처 {@code com.android.shell} 로 부르고 {@link #SUPPRESS} 를 붙인다: 삼성 SystemUI
  * ({@code ClipboardListener.shouldSuppressOverlay}, AOSP 와 같다)는 출처가 셸·SystemUI 이고 이 표시가 있을 때만 '복사했어요'
  * 팝업 없이 지나간다. 메서드 모양은 안드로이드 판마다 다르다 (scrcpy {@code wrappers/ClipboardManager} 와 같은 갈래):
@@ -29,7 +29,7 @@ final class ShellClipboard implements ClipDoor.Setter {
     /** SystemUI 의 ClipboardListener.EXTRA_SUPPRESS_OVERLAY */
     static final String SUPPRESS = "com.android.systemui.SUPPRESS_CLIPBOARD_OVERLAY";
     /** 클립 라벨: 앱이 넣던 것과 같다 (#87) */
-    static final String LABEL = "deck";
+    static final String LABEL = "pocketop";
 
     private Object clipboard;
     private Method set;

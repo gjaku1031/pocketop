@@ -50,9 +50,9 @@ echo 'deb [trusted=yes] file:/repo ./' > /etc/apt/sources.list.d/repo.list
 publish
 apt-get install -y -qq --no-install-recommends plasma-workspace kwin-wayland kate > /dev/null 2>&1
 # 깐 데스크탑의 모양: 표시, 팩에 든 이름, 앱 목록
-mkdir -p /var/lib/deck /usr/local/share/pocketop
-echo pack=x > /var/lib/deck/desktop-installed
-printf 'plasma-workspace\nkwin-wayland\nkate\nkde-apps\n' > /var/lib/deck/desktop-pack-names
+mkdir -p /var/lib/pocketop /usr/local/share/pocketop
+echo pack=x > /var/lib/pocketop/desktop-installed
+printf 'plasma-workspace\nkwin-wayland\nkate\nkde-apps\n' > /var/lib/pocketop/desktop-pack-names
 printf '# t\nkate\n' > /usr/local/share/pocketop/desktop-apps.list
 /usr/local/sbin/pocketop-removed-apps sync
 eq "깔린 앱은 적지 않는다" "" "$(cat /var/lib/pocketop/removed-apps 2>/dev/null)"

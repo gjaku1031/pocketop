@@ -11,6 +11,6 @@ public enum Channel {
 
     Channel(String tag) { this.tag = java.util.regex.Pattern.compile(tag); }
 
-    /** 저장된 설정 값 ({@code DeckSettings.UPDATE_CHANNEL}) */
+    /** 저장된 설정 값 ({@code PocketopSettings.UPDATE_CHANNEL}) */
     public static Channel of(String stored) { return "dev".equals(stored) ? DEV : STABLE; }
 }

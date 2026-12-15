@@ -9,10 +9,10 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-/** 게스트가 Deck 마이크를 쓰는지 pactl 출력으로 가리기 (#420) */
+/** 게스트가 Pocketop 마이크를 쓰는지 pactl 출력으로 가리기 (#420) */
 class MicDemandTest {
-    private static final String SOURCES = "0\tdeck.monitor\tmodule-pipe-sink.c\ts16le 2ch 48000Hz\tIDLE\n"
-            + "1\tdeck_mic\tmodule-pipe-source.c\ts16le 1ch 48000Hz\tRUNNING\n";
+    private static final String SOURCES = "0\tpocketop.monitor\tmodule-pipe-sink.c\ts16le 2ch 48000Hz\tIDLE\n"
+            + "1\tpocketop_mic\tmodule-pipe-source.c\ts16le 1ch 48000Hz\tRUNNING\n";
 
     /** pactl list source-outputs 의 한 덩이 (LC_ALL=C) */
     private static String output(int n, int source, String mediaName, String binary) {
@@ -25,11 +25,11 @@ class MicDemandTest {
                 + (binary == null ? "" : "\t\tapplication.process.binary = \"" + binary + "\"\n");
     }
 
-    @Test void Deck_마이크에_붙은_녹음만_센다() {
+    @Test void Pocketop_마이크에_붙은_녹음만_센다() {
         String out = SOURCES + "--\n"
-                + output(4, 1, "RecordStream", "chrome")              // Chrome 이 Deck 마이크를
+                + output(4, 1, "RecordStream", "chrome")              // Chrome 이 Pocketop 마이크를
                 + output(5, 0, "Peak detect", "pavucontrol")           // 음량 막대가 출력 monitor 를
-                + output(6, 1, "PlasmaPA-VolumeMonitor", "plasmashell"); // KDE 소리 위젯 막대가 Deck 마이크를 (T5)
+                + output(6, 1, "PlasmaPA-VolumeMonitor", "plasmashell"); // KDE 소리 위젯 막대가 Pocketop 마이크를 (T5)
         MicDemand.Users u = MicDemand.users(out);
         assertEquals(1, u.count);
         assertEquals("chrome", u.app());
@@ -53,8 +53,8 @@ class MicDemandTest {
 
     @Test void pulse_가_없거나_소스가_없으면_0() {
         assertEquals(0, MicDemand.users("Connection failure: Connection refused\n--\nConnection failure: Connection refused\n").count);
-        assertEquals(0, MicDemand.users("0\tdeck.monitor\tmodule-pipe-sink.c\ts16le 2ch 48000Hz\tIDLE\n--\n" + output(3, 1, "x", "y")).count,
-                "deck_mic 가 없으면 아무 스트림도 세지 않는다");
+        assertEquals(0, MicDemand.users("0\tpocketop.monitor\tmodule-pipe-sink.c\ts16le 2ch 48000Hz\tIDLE\n--\n" + output(3, 1, "x", "y")).count,
+                "pocketop_mic 가 없으면 아무 스트림도 세지 않는다");
     }
 
     @Test void peak_detect_가리기() {
@@ -117,10 +117,10 @@ class MicDemandTest {
     }
 
     @Test void 소스가_있는지_알린다() {
-        assertEquals(Boolean.TRUE, MicDemand.users("0\tdeck.monitor\tmodule-pipe-sink.c\ts16le 2ch 48000Hz\tIDLE\n"
-                + "1\tdeck_mic\tmodule-pipe-source.c\ts16le 1ch 48000Hz\tRUNNING\n--\n").source);
-        assertEquals(Boolean.FALSE, MicDemand.users("0\tdeck.monitor\tmodule-pipe-sink.c\ts16le 2ch 48000Hz\tIDLE\n--\n").source,
-                "module-pipe-source 가 실패하면 소스 목록에 deck_mic 이 없다 (#420 실기 12-06)");
+        assertEquals(Boolean.TRUE, MicDemand.users("0\tpocketop.monitor\tmodule-pipe-sink.c\ts16le 2ch 48000Hz\tIDLE\n"
+                + "1\tpocketop_mic\tmodule-pipe-source.c\ts16le 1ch 48000Hz\tRUNNING\n--\n").source);
+        assertEquals(Boolean.FALSE, MicDemand.users("0\tpocketop.monitor\tmodule-pipe-sink.c\ts16le 2ch 48000Hz\tIDLE\n--\n").source,
+                "module-pipe-source 가 실패하면 소스 목록에 pocketop_mic 이 없다 (#420 실기 12-06)");
         assertNull(MicDemand.users("Connection failure: Connection refused\n--\n").source, "pactl 이 붙지 못하면 모른다");
     }
 

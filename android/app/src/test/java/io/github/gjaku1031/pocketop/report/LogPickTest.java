@@ -13,21 +13,21 @@ class LogPickTest {
         assertTrue(LogPick.periodic("12-13 08:40:37.775 26501 26565 I DroidDeckWayland: [pace] 최근 10초: 폰 박자 8.3212 ms"));
         assertTrue(LogPick.periodic("12-13 08:40:59.204 32064 32119 I DroidDeckWayland: [stats] last 10 s: 37 frames on screen"));
         assertFalse(LogPick.periodic("12-13 08:40:59.204 32064 32119 I DroidDeckWayland: [layer] display buffers: pid 7 renders"));
-        assertFalse(LogPick.periodic("12-13 08:40:59.204 32064 32119 I DeckGui : 최근 10초: 다른 태그"));
+        assertFalse(LogPick.periodic("12-13 08:40:59.204 32064 32119 I PocketopGui : 최근 10초: 다른 태그"));
     }
 
     private static String line(String tag, String text) { return "12-13 10:20:30.123  1234  1250 I " + tag + ": " + text; }
 
     @Test
     void 앱_로그는_적힌_태그만() {
-        assertTrue(LogPick.app(line("DeckPacesetter", "상태 APPLIED")));
-        assertTrue(LogPick.app(line("DeckGui     ", "컴포지터 시작")));
+        assertTrue(LogPick.app(line("PocketopPacesetter", "상태 APPLIED")));
+        assertTrue(LogPick.app(line("PocketopGui     ", "컴포지터 시작")));
         // 친 키, 터미널 글, 알림 제목, 명령의 답
-        for (String tag : new String[]{"Deck", "DeckKeys", "DeckPhoneTerm", "DeckGhostty", "DeckHerdr", "DeckSession", "DeckNotice", "DeckMcp", "DeckClip", "DeckWeb", "chromium"})
+        for (String tag : new String[]{"Pocketop", "PocketopKeys", "PocketopPhoneTerm", "PocketopGhostty", "PocketopHerdr", "PocketopSession", "PocketopNotice", "PocketopMcp", "PocketopClip", "PocketopWeb", "chromium"})
             assertFalse(LogPick.app(line(tag, "지어낸 글")), tag);
         assertFalse(LogPick.app("--------- beginning of main"));
         // 글에 태그를 흉내 낸 줄
-        assertFalse(LogPick.app(line("DeckKeys", "x I DeckGui: 지어낸 글")));
+        assertFalse(LogPick.app(line("PocketopKeys", "x I PocketopGui: 지어낸 글")));
     }
 
     @Test
@@ -72,7 +72,7 @@ class LogPickTest {
     @Test
     void 데스크탑_로그는_데스크탑을_이루는_프로그램만() {
         assertTrue(LogPick.desktop("kwin_core: Failed to initialize compositing"));
-        assertTrue(LogPick.desktop("deck-kwin: KWin 이 죽음"));
+        assertTrue(LogPick.desktop("pocketop-kwin: KWin 이 죽음"));
         assertFalse(LogPick.desktop("지어낸 채팅 글"));
         assertFalse(LogPick.desktop("kwin_core: window caption 지어낸 문서"));
     }
@@ -80,15 +80,15 @@ class LogPickTest {
     /** 줄의 꼴은 tools/hook-build/test/crash-test.sh 가 지킨다 (#150) */
     @Test
     void 터미널이_죽은_자리는_데스크탑과_확장의_로그에서_그대로_담는다() {
-        String[] lines = {"deck-crash: ghostty 신호 11 (코드 1) 주소 0x7ba8443980, 스레드 renderer, 뜬 지 122초, UTC 09:07:52",
-                "deck-crash: #0 libgallium-26.2.4-1ubuntu1~26.04.1.so+0x12ab34", "deck-crash: #1 libstdc++.so.6+0x10", "deck-crash: #2 ?+0x7ba8443980", "deck-crash: 되짚은 스택"};
+        String[] lines = {"pocketop-crash: ghostty 신호 11 (코드 1) 주소 0x7ba8443980, 스레드 renderer, 뜬 지 122초, UTC 09:07:52",
+                "pocketop-crash: #0 libgallium-26.2.4-1ubuntu1~26.04.1.so+0x12ab34", "pocketop-crash: #1 libstdc++.so.6+0x10", "pocketop-crash: #2 ?+0x7ba8443980", "pocketop-crash: 되짚은 스택"};
         for (String l : lines) {
             assertTrue(LogPick.desktop(l), l);
             assertTrue(LogPick.guestCrash(l), l);
             assertEquals(l, new Redactor(java.util.List.of()).clean(l));
         }
         // 확장의 프로그램이 적은 다른 글과 흉내 낸 줄
-        for (String l : new String[]{"지어낸 글", "deck-crash: 지어낸 글", "deck-crash: #0 지어낸 글+0x10", "x " + lines[0], lines[0] + " 지어낸 글"})
+        for (String l : new String[]{"지어낸 글", "pocketop-crash: 지어낸 글", "pocketop-crash: #0 지어낸 글+0x10", "x " + lines[0], lines[0] + " 지어낸 글"})
             assertFalse(LogPick.guestCrash(l), l);
     }
 }

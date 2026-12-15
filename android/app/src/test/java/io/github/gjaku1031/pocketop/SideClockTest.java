@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Locale;
 import java.util.TimeZone;
 
-/** 폰 덱 오른쪽 칸 시계 글자 (#72) */
+/** 폰 화면 오른쪽 칸 시계 글자 (#72) */
 class SideClockTest {
     // 2026-11-27T20:49:00Z = 서울 2026-11-28 05:49 토요일
     private static final long SAT_0549 = 1795812540000L;

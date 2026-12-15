@@ -68,7 +68,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | `android/app/src/main/jniLibs/arm64-v8a/libffi.so` | libffi, 3.4.7 로 보인다. Bannerlator `88e2626e` 가 넣은 파일과 바이트가 같다. DroidDeck 을 거쳐 옴 | MIT (`licenses/libffi.txt`) | **확인 필요** (판) |
 | `android/app/src/main/assets/graphics_driver/turnip25.1.0/` | Mesa Turnip, K11MCH1/AdrenoToolsDrivers 의 릴리스 `v25.0.0_r8` (zip 안의 파일과 sha256 이 같다). 릴리스 글에 바탕이 Mesa `365cd04375baeb8c607c1a49e85e9a364e193a08` 이고 더한 패치가 없다고 적혀 있다. 빌드 옵션은 적혀 있지 않다. 폴더 이름의 25.1.0 은 상류의 틀린 이름이다. DroidDeck 을 거쳐 옴 | MIT (`licenses/mesa-MIT.txt`) | 그대로 |
 | `.../pocketop/shellinput/EvdevKeys.java` | AOSP `frameworks/base` 의 `data/keyboards/Generic.kl` (`android-13.0.0_r1`)에서 키 번호와 키 이름의 짝 183개를 표로 옮김. 입력 상주가 읽은 키를 안드로이드와 같은 키코드로 푼다 ([ADR-0037](adr/0037-input-read-in-shell.md)) | Apache-2.0 (`licenses/Apache-2.0.txt`) | 그대로 |
-| `android/app/src/main/cpp/deckvt.cpp` | 화면 스냅샷 형식과 키 매핑을 [expo-libghostty](https://github.com/arcboxlabs/expo-libghostty) 를 참고해 다시 씀 | MIT (`licenses/expo-libghostty.txt`) | 그대로 |
+| `android/app/src/main/cpp/pocketopvt.cpp` | 화면 스냅샷 형식과 키 매핑을 [expo-libghostty](https://github.com/arcboxlabs/expo-libghostty) 를 참고해 다시 씀 | MIT (`licenses/expo-libghostty.txt`) | 그대로 |
 | `android/third_party/ghostty-vt/` | [Ghostty](https://github.com/ghostty-org/ghostty) `vt-1.0.2` 와 상류 수정 넷 ([UPSTREAM.md](../android/third_party/ghostty-vt/UPSTREAM.md)) | MIT (`LICENSE`). 안에 uucode `1fb73433` (MIT, 유니코드 자료는 Unicode-3.0, `licenses/uucode.txt`), Wuffs `7411f488` (Apache-2.0 또는 MIT, `licenses/wuffs.txt`), translate-c `02ff0c52` (MIT, `licenses/translate-c.txt`). 빌드할 때만 쓰는 aro `d0c8c4d9` 는 들어가지 않는다 | 그대로 |
 | `android/moonlight/` | Artemis `c5cf27f4`, moonlight-common-c `f007641b` ([UPSTREAM.md](../android/moonlight/UPSTREAM.md)). 가져온 커밋과 파일마다 견줘 고친 것이 그 문서의 표와 같다 | GPL-3.0 | 그대로 |
 | `.../moonlight-common-c/enet/`, `nanors/` | cgutman/enet `dc2b340a`, sleepybishop/nanors `5438d0e7` (바이트 같음) | MIT, MIT | 그대로 |
@@ -104,19 +104,19 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 
 | 경로 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
-| 훅 `libddnatv-hook.so` (`tools/hook-build/`) | 빌드할 때 DroidDeck `c0abf31a` 의 `tools/nativeguest` 를 받아 `patches/` 와 `deck/*.c` 를 얹는다 | Apache-2.0 | 그대로 |
-| `guest/libdeckgpu/drm.c` | DroidDeck `tools/linuxfs/preload/drm.c` (바이트 같음). `deckgpu.c` 는 우리 것 | GPL-3.0 | 그대로 |
+| 훅 `libddnatv-hook.so` (`tools/hook-build/`) | 빌드할 때 DroidDeck `c0abf31a` 의 `tools/nativeguest` 를 받아 `patches/` 와 `pocketop/*.c` 를 얹는다 | Apache-2.0 | 그대로 |
+| `guest/libpocketopgpu/drm.c` | DroidDeck `tools/linuxfs/preload/drm.c` (바이트 같음). `pocketopgpu.c` 는 우리 것 | GPL-3.0 | 그대로 |
 | `guest/rootfs/etc/droiddeck/` | DroidDeck `tools/ubuntu/proc/` (8개 모두 같음) | GPL-3.0 | 그대로 |
 | `guest/rootfs/usr/local/bin/sudo`, `pkexec` | DroidDeck `tools/ubuntu/overlay-runtime/`, 고침 | GPL-3.0 | 그대로 |
-| `guest/assets/linux/deck-desktop.sh` | DroidDeck 의 데스크탑 스크립트를 바탕으로 씀 | GPL-3.0 | 그대로 |
-| `guest/rootfs/usr/share/plasma/desktoptheme/deck/`, `extensions/starter/theme/` (같은 것) | 패널 바탕(`panel-background.svg`)과 `colors` 는 KDE Breeze 것을 고침 ([libplasma](https://invent.kde.org/plasma/libplasma) 의 `src/desktoptheme/`, 고친 것은 `extensions/starter/NOTICE`) | LGPL-2.0-or-later (우분투 `plasma-desktoptheme` 의 copyright 로 확인. 전문은 폴더마다 `LICENSE`, 상류 `v6.6.4` 의 `LICENSES/LGPL-2.0-or-later.txt` 와 바이트가 같다) | 그대로 |
-| `guest/rootfs/usr/local/share/deck/desktop-overlay/` | DroidDeck 팩의 설정 두 개에서 모양을 Breeze Dark 로 바꿈 | GPL-3.0 | 그대로 |
+| `guest/assets/linux/pocketop-desktop.sh` | DroidDeck 의 데스크탑 스크립트를 바탕으로 씀 | GPL-3.0 | 그대로 |
+| `guest/rootfs/usr/share/plasma/desktoptheme/pocketop/`, `extensions/starter/theme/` (같은 것) | 패널 바탕(`panel-background.svg`)과 `colors` 는 KDE Breeze 것을 고침 ([libplasma](https://invent.kde.org/plasma/libplasma) 의 `src/desktoptheme/`, 고친 것은 `extensions/starter/NOTICE`) | LGPL-2.0-or-later (우분투 `plasma-desktoptheme` 의 copyright 로 확인. 전문은 폴더마다 `LICENSE`, 상류 `v6.6.4` 의 `LICENSES/LGPL-2.0-or-later.txt` 와 바이트가 같다) | 그대로 |
+| `guest/rootfs/usr/local/share/pocketop/desktop-overlay/` | DroidDeck 팩의 설정 두 개에서 모양을 Breeze Dark 로 바꿈 | GPL-3.0 | 그대로 |
 | `guest/rootfs/etc/apt/keyrings/packages.mozilla.org.asc` | Mozilla apt 저장소의 서명 공개키, `https://packages.mozilla.org/apt/repo-signing-key.gpg` (바이트 같음, 지문 `35BA A0B3 3E9E B396 F59C A838 C0BA 5CE6 DC63 15A3`) | 공개키라 따로 없음 | 그대로 |
 | 위젯·KWin 스크립트·그 밖의 `guest/` | 우리 것 | `metadata.json` 에 GPL-2.0-or-later, 나머지는 GPL-3.0 | 그대로 |
 
 ## 폰이 설치할 때 받는 것
 
-저장소와 APK 에는 없다. 폰이 만든 곳에서 바로 받으므로 우리가 나눠 주는 것은 아니지만, 사용자 화면에 나오는 것이라 같이 적는다. 주소와 해시는 `GuestManifest.java` 와 `deck-desktop-install` 에 있다.
+저장소와 APK 에는 없다. 폰이 만든 곳에서 바로 받으므로 우리가 나눠 주는 것은 아니지만, 사용자 화면에 나오는 것이라 같이 적는다. 주소와 해시는 `GuestManifest.java` 와 `pocketop-desktop-install` 에 있다.
 
 | 무엇 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
@@ -125,7 +125,7 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | 고친 KWin 과 Mesa (`+droiddeck1`) | 같은 릴리스. 소스는 우분투 소스 패키지와 DroidDeck `tools/ubuntu/patches/` | GPL-2.0-or-later, MIT 등 | 그대로 |
 | DD-Turnip v1.4.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
 | herdr | herdrdev/herdr 의 릴리스. 예전 판이 준비한 우분투는 앱이 최신 것을 받는다. 이것을 고정해 받던 확장 ssh 는 #216 에서 저장소를 떠났다 | Apache-2.0 | 그대로 |
-| Firefox 와 한국어 언어팩 | Mozilla 의 apt 저장소 (`deck-firefox-install`). 고치지 않은 공식 판 | MPL-2.0. 이름과 로고는 Mozilla 의 상표 | 그대로 |
+| Firefox 와 한국어 언어팩 | Mozilla 의 apt 저장소 (`pocketop-firefox-install`). 고치지 않은 공식 판 | MPL-2.0. 이름과 로고는 Mozilla 의 상표 | 그대로 |
 | Google Chrome | Google. 사용자가 약관에 동의해야 받는다 | 오픈소스 아님 | 그대로 (우리가 싣지 않음) |
 | Hangover 11.16 (확장 `wine`) | [AndreRH/hangover](https://github.com/AndreRH/hangover) 의 Release, sha256 고정 (`extensions/wine/install.sh`). 폰에서 디버그 정보와 개발 파일만 빼고 다시 묶어 깐다 | Wine·Hangover LGPL-2.1-or-later, FEX·Box64 MIT | 그대로 (우리가 싣지 않음) |
 | 카카오톡 PC 판 (확장 `kakaotalk`) | 카카오의 공식 주소. 늘 새 판이라 해시 대신 카카오의 서명을 확인한다 (`extensions/kakaotalk/bin/kakaotalk`). 사용자가 카카오의 설치 창에서 약관에 동의해야 깔린다 | 오픈소스 아님. 이름은 카카오의 상표 | 그대로 (우리가 싣지 않음) |
@@ -170,4 +170,4 @@ libffi 는 판이 추정이다 (위 "확인 필요").
 
 ## 고친 상류 파일
 
-고친 상류 파일은 첫머리에 "Pocketop 이 고친 파일" 이라고 적는다 (GPL-3.0 5조). 줄마다 무엇을 고쳤는지는 문라이트는 [UPSTREAM.md](../android/moonlight/UPSTREAM.md), 나머지는 파일 안 `Deck:` 주석에 있다.
+고친 상류 파일은 첫머리에 "Pocketop 이 고친 파일" 이라고 적는다 (GPL-3.0 5조). 줄마다 무엇을 고쳤는지는 문라이트는 [UPSTREAM.md](../android/moonlight/UPSTREAM.md), 나머지는 파일 안 `Pocketop:` 주석에 있다.

@@ -30,7 +30,7 @@ public final class MachineDirectory {
     public static final int MAX_HOSTS = 8;
 
     private static final ExecutorService IO = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "deck-connect");
+        Thread t = new Thread(r, "pocketop-connect");
         t.setDaemon(true);
         return t;
     });

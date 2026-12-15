@@ -50,7 +50,7 @@ description: Pocketop 홈의 타일·위젯이나 작은 확장을 만들고, �
 ### 위젯
 `{ "id", "slot", "shape", "source": { "cmd": […] }, "every": 초, "label", "tap": 타일의 action 과 같은 꼴 }`. `tap` 과 `label` 은 빼도 된다.
 
-- `slot`: `deck-side` 폰 홈의 오른쪽 칸(보통 이것), `deck-top` 폰의 머리줄, `desktop-bar-end` 데스크탑 막대.
+- `slot`: `phone-side` 폰 홈의 오른쪽 칸(보통 이것), `phone-top` 폰의 머리줄, `desktop-bar-end` 데스크탑 막대.
 - `label` 은 값 앞에 작고 흐리게 보인다. 값에 같은 말을 또 적지 않는다: `label` 이 "CPU 온도" 면 값은 `41°C` 만. `bars`·`list` 에서는 줄마다 적은 `label` 이 대신 보인다.
 - `every`: 5 이상(초), 적지 않으면 30. 온도처럼 빨리 변하면 10, 파일이나 저장 공간은 60, 인터넷에서 받으면 600 이상. 그 자리(홈, 막대)가 보이고 우분투가 켜져 있을 때만 돈다: 안 보일 때도 해야 하는 일은 서비스에 둔다.
 - 명령은 **2초 안에** 0 으로 끝난다. 표준 출력은 모두 위젯의 값이 되니 값 하나만 내고, 다른 명령의 출력은 `>/dev/null` 로 버린다 (표준 오류는 보이지 않는다). 실패나 빈 출력이 세 번 이어지면 멈추니, 보일 것이 없을 때도 `—` 을 내고 0 으로 끝낸다: 어느 `shape` 에서나 되고 `bar` 는 빈 막대에 `—` 이 보인다. 오래 걸리는 것은 받아 둔 값을 `$POCKETOP_EXT_STATE` 에 두고 그것을 보인다.
@@ -63,7 +63,7 @@ description: Pocketop 홈의 타일·위젯이나 작은 확장을 만들고, �
 | `bars` 막대 4개까지, `list` 8줄까지 | `{"items": [{"label": "디스크", "value": 0.2, "text": "46G"}]}` (`list` 는 `value` 를 그리지 않는다) |
 | `chip` 아이콘과 짧은 글 | `{"icon": "nf:f0e4", "text": "41°"}` |
 
-`value` 는 0~1 의 수만 된다(넘으면 실패): 20~100도라면 `(t-20)/80` 을 내고 글은 `text` 에 적는다. `tone` 은 `ok`·`warn`·`bad`·`muted` 이고 맨 바깥이나 `items` 의 줄마다 적는다. `deck-top` 은 `text`·`icon`·`chip` 만 그린다.
+`value` 는 0~1 의 수만 된다(넘으면 실패): 20~100도라면 `(t-20)/80` 을 내고 글은 `text` 에 적는다. `tone` 은 `ok`·`warn`·`bad`·`muted` 이고 맨 바깥이나 `items` 의 줄마다 적는다. `phone-top` 은 `text`·`icon`·`chip` 만 그린다.
 
 ### 지켜보다 알리기: 서비스
 `"services": [{ "id": "watch", "cmd": ["storage", "watch"], "when": "base" }]`. 앱이 띄워 두고 지켜보는 프로그램이다. 본보기 3 을 베낀다.
@@ -123,7 +123,7 @@ LIMIT=0 timeout 3 storage watch; LIMIT=0 timeout 3 storage watch; cat /tmp/try/s
   "needs": { "ubuntu": "base" }, "permissions": { "apt": ["nano"] },
   "tiles": [{ "id": "open", "icon": "nf:f046", "label": { "en": "To-do", "ko": "할 일" }, "action": { "terminal": ["todo", "edit"] } }],
   "widgets": [{
-    "id": "left", "slot": "deck-side", "shape": "text", "label": { "en": "To-do left", "ko": "남은 할 일" },
+    "id": "left", "slot": "phone-side", "shape": "text", "label": { "en": "To-do left", "ko": "남은 할 일" },
     "source": { "cmd": ["todo", "left"] }, "every": 30, "tap": { "terminal": ["todo", "edit"] }
   }]
 }
@@ -184,7 +184,7 @@ pocketop-ext notify --title "집중 타이머" --tag focus "${minutes}분이 지
   "summary": { "en": "Shows how full storage is and alerts above 90%", "ko": "저장 공간이 찬 정도를 보이고 90% 를 넘으면 알려요" },
   "author": { "name": "Claude" }, "license": "MIT", "minAppVersion": "0.5.0", "platforms": ["arm64-v8a"],
   "needs": { "ubuntu": "base" }, "permissions": {},
-  "widgets": [{ "id": "used", "slot": "deck-side", "shape": "bar", "label": { "en": "Storage", "ko": "저장 공간" }, "source": { "cmd": ["storage", "show"] }, "every": 60 }],
+  "widgets": [{ "id": "used", "slot": "phone-side", "shape": "bar", "label": { "en": "Storage", "ko": "저장 공간" }, "source": { "cmd": ["storage", "show"] }, "every": 60 }],
   "services": [{ "id": "watch", "cmd": ["storage", "watch"], "when": "base" }]
 }
 ```

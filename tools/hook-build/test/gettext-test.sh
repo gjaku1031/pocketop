@@ -1,5 +1,5 @@
 #!/bin/bash
-# 훅 아래에서 gettext 가 게스트의 번역을 찾는지 시험 (deck/gettext.c, patches/deck-121-gettext.patch, pocketop#121).
+# 훅 아래에서 gettext 가 게스트의 번역을 찾는지 시험 (pocketop/gettext.c, patches/pocketop-121-gettext.patch, pocketop#121).
 # 임시 rootfs(이 기계의 ld.so·libc 사본 + 훅 + 시험 프로그램 + 지어낸 번역)를 앱이 게스트를 띄우는 방식대로 돌린다 (readlink-test.sh 와 같다).
 # 번역은 rootfs 에만 있다: 이 기계의 /usr/share/locale 을 보면 원문이 나온다. 로캘 ko_KR 은 C.utf8 의 이름만 바꾼 것이다
 # usage: tools/hook-build/test/gettext-test.sh <libddnatv-hook.so>   (aarch64 우분투, gcc)
@@ -37,7 +37,7 @@ check() {
   if [ "$rc" = 0 ]; then echo "ok   $1"; else echo "FAIL $1: 종료 $rc"; printf '%s\n' "$out" | sed 's/^/     | /'; fail=1; fi
 }
 main=/usr/share/locale pack=/usr/share/locale-langpack K=ko_KR.UTF-8
-mo $main decktest hello "안녕"
+mo $main pocketoptest hello "안녕"
 check "bindtextdomain 한 domain (KDE, 대부분의 프로그램)" $K bind $main "안녕"
 check "dgettext (라이브러리)" $K dgettext $main "안녕"
 check "폴더를 정하지 않고 textdomain 만" $K unbound - "안녕"
@@ -47,21 +47,21 @@ check "폴더를 번갈아 바꿔도 메모리가 늘지 않음" $K switch $main
 # gettext 명령(셸 스크립트의 글): 폴더를 정하지 않고 dcgettext 만 부른다. 진짜 명령(gettext-base)은 이 기계에 있을 때만 더 돌린다
 check "gettext 명령이 하는 대로" $K command - "안녕"
 tool() { # tool <이름> <바라는 글> [변수=값]
-  local got; got=$(langs+=("${@:3}"); guest $K gettext -d decktest hello) || true
+  local got; got=$(langs+=("${@:3}"); guest $K gettext -d pocketoptest hello) || true
   if [ "$got" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: 받은 글 '$got', 바라는 글 '$2'"; fail=1; fi
 }
 if [ -x /usr/bin/gettext ]; then
   cp /usr/bin/gettext "$root/usr/bin/"
-  mo /opt/mine/locale decktest hello "제 폴더"
+  mo /opt/mine/locale pocketoptest hello "제 폴더"
   tool "gettext 명령" "안녕"
   tool "gettext 명령에 TEXTDOMAINDIR 을 주면 그 폴더" "제 폴더" TEXTDOMAINDIR=/opt/mine/locale
 else echo "건너뜀: 진짜 gettext 명령이 이 기계에 없음 (gettext-base)"; fi
-mo $pack decktest hello "언어팩"
+mo $pack pocketoptest hello "언어팩"
 check "둘 다 있으면 준 폴더의 것" $K bind $main "안녕"
-rm "$root$main/ko/LC_MESSAGES/decktest.mo"
+rm "$root$main/ko/LC_MESSAGES/pocketoptest.mo"
 check "언어팩에만 있으면 그것 (GTK, coreutils)" $K bind $main "언어팩"
 check "언어팩에만 있고 textdomain 만" $K unbound - "언어팩"
-mo /opt/app/locale decktest hello "딴 폴더"
+mo /opt/app/locale pocketoptest hello "딴 폴더"
 check "딴 폴더" $K bind /opt/app/locale "딴 폴더"
 mo $pack libc "No such file or directory" "그런 파일이 없음"
 check "glibc 자신의 글 (strerror)" $K strerror - "그런 파일이 없음"
@@ -70,7 +70,7 @@ langs=()
 check "LANGUAGE 없이: 언어팩" $K bind $main "언어팩"
 check "LANGUAGE 없이: textdomain 만" $K unbound - "언어팩"
 check "LANGUAGE 없이: strerror" $K strerror - "그런 파일이 없음"
-mo $main decktest hello "안녕"
+mo $main pocketoptest hello "안녕"
 check "LANGUAGE 없이: 준 폴더" $K bind $main "안녕"
 if [ "$fail" != 0 ]; then echo "gettext-test: 실패" >&2; exit 1; fi
 echo "gettext-test: 모두 통과"

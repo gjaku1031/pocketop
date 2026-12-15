@@ -25,8 +25,8 @@ public final class Texts {
     private Texts() { }
 
     /**
-     * 프로세스마다 한 번 ({@code DeckApp.onCreate}), 그리고 설정의 언어가 바뀔 때.
-     * @param language "auto"(기기 따라) 또는 언어 ({@code DeckSettings.LANGUAGE})
+     * 프로세스마다 한 번 ({@code PocketopApp.onCreate}), 그리고 설정의 언어가 바뀔 때.
+     * @param language "auto"(기기 따라) 또는 언어 ({@code PocketopSettings.LANGUAGE})
      */
     public static void init(Context app, String language) {
         Context c = app;   // 앱 Context 의 리소스는 기기 언어가 바뀌면 안드로이드가 바꿔 준다
@@ -43,7 +43,7 @@ public final class Texts {
 
     public static String get(@StringRes int id, Object... args) {
         Source s = source;
-        if (s == null) throw new IllegalStateException("Texts.init 전에 글을 꺼냄 (DeckApp 이 없는 프로세스)");
+        if (s == null) throw new IllegalStateException("Texts.init 전에 글을 꺼냄 (PocketopApp 이 없는 프로세스)");
         return s.get(id, args);
     }
 

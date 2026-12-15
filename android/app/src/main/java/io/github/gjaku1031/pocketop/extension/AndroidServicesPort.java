@@ -20,10 +20,10 @@ import java.util.function.Predicate;
 
 /** {@link Services} 의 폰 쪽. 프로그램은 늘 엔진의 {@code run} 으로 띄운다: 확장의 환경(규격 4.2)을 만드는 곳이 하나다 */
 public final class AndroidServicesPort implements Services.Port {
-    private static final String TAG = "DeckExtRun";
+    private static final String TAG = "PocketopExtRun";
 
     private final Context app;
-    private final ScheduledExecutorService thread = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "deck-ext-services"));
+    private final ScheduledExecutorService thread = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "pocketop-ext-services"));
 
     public AndroidServicesPort(Context app) { this.app = app.getApplicationContext(); }
 

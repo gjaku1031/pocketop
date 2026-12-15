@@ -78,7 +78,7 @@ final class Records {
     static File folder(File guestHome) { return new File(guestHome, ENGINE + "/records"); }
 
     /** 엔진이 일한 적이 있는 우분투인가 (ext_engine.py 의 SETTLED). 홈 밖이라 우분투를 새로 깔면 없다 */
-    static boolean settled(File guestRoot) { return new File(guestRoot, "var/lib/deck/ext-engine").exists(); }
+    static boolean settled(File guestRoot) { return new File(guestRoot, "var/lib/pocketop/ext-engine").exists(); }
 
     /** id → 기록. 하다 만 것도 든다. 읽지 못한 기록은 뺀다 */
     static Map<String, Entry> read(File guestHome) {

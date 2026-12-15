@@ -7,7 +7,7 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.ShownText;
 
@@ -15,15 +15,15 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * 폰 마이크를 게스트 소스 'Deck 마이크' 로 내는 일의 주인 (#420). 메인 프로세스에 하나 (#420 T1: 포그라운드 서비스와 같은 프로세스).
+ * 폰 마이크를 게스트 소스 'Pocketop 마이크' 로 내는 일의 주인 (#420). 메인 프로세스에 하나 (#420 T1: 포그라운드 서비스와 같은 프로세스).
  * 데스크탑 컴포지터(:wayland, 게스트 pulseaudio 를 띄운다)가 붙어 있는 동안({@link #start}~{@link #stop}, {@code gui.GuiClient} 가 부른다)
  * 게스트 pactl 을 지켜보고({@link MicWatch}) 게스트 앱이 소스를 쓰면 {@link MicIn} 을 켠다.
  * <ul>
- * <li>켤 때 포그라운드 서비스를 다시 건다 ({@code DeckService.mediaOpening}, T1).</li>
+ * <li>켤 때 포그라운드 서비스를 다시 건다 ({@code PocketopService.mediaOpening}, T1).</li>
  * <li>끌 때는 {@value #OFF_DELAY_MS}ms 늦춘다 (#420 T5): Chrome 이 기기를 바꾸며 잠깐 닫았다 여는 사이에 폰 마이크가 꺼졌다 켜지지 않게.</li>
  * <li>상태는 {@link MediaInUse}(머리줄 '마이크 사용 중 · chrome', '마이크 무음 · chrome', 막힌 까닭, '고른 마이크 없음 — 폰 마이크'),
  *     권한이 없으면 {@link MediaPermission#request}.</li>
- * <li>쓸 장치는 설정 {@code DeckSettings.MIC_DEVICE} ({@link MicChoice}): 폰 덱 마이크 타일·{@code gui "mic use"}·MCP 가 바꾸면
+ * <li>쓸 장치는 설정 {@code PocketopSettings.MIC_DEVICE} ({@link MicChoice}): 폰 화면 마이크 타일·{@code gui "mic use"}·MCP 가 바꾸면
  *     설정 반영 표({@code settings.SettingEffects}, #459)가 {@link #choiceChanged} 를 불러 쓰는 중에도 바로.</li>
  * </ul>
  */
@@ -45,11 +45,11 @@ public final class Mic {
     private final MicIn in;
     /** 지금 붙은 감시 (메인 스레드). 데스크탑이 없으면 null */
     private MicWatch watch;
-    /** 게스트에서 Deck 마이크를 연 프로그램 (마지막으로 센 것) */
+    /** 게스트에서 Pocketop 마이크를 연 프로그램 (마지막으로 센 것) */
     private volatile String user;
     private final Runnable off = this::off;
     /**
-     * 머리줄의 장치 없음 글: 게스트 pulse 에 'Deck 마이크' 소스가 없다 (module-pipe-source 가 실패. 지난 pulse 의 fifo 가 남았던 일, #420 실기 12-06).
+     * 머리줄의 장치 없음 글: 게스트 pulse 에 'Pocketop 마이크' 소스가 없다 (module-pipe-source 가 실패. 지난 pulse 의 fifo 가 남았던 일, #420 실기 12-06).
      * 데스크탑을 다시 켜면 새 pulse 가 다시 만든다
      */
     static final ShownText NO_SOURCE = ShownText.of(R.string.block_mic_source);
@@ -76,7 +76,7 @@ public final class Mic {
             }
             @Override public void onFallback(boolean f) { MediaInUse.note(MediaInUse.Kind.MIC, f ? MicChoice.FALLBACK_NOTE : null); }
         });
-        in.setChoice(new DeckSettings(app).micDevice());
+        in.setChoice(new PocketopSettings(app).micDevice());
         in.start();
         // 권한 답이 왔다: 못 열고 기다리던 마이크가 다시 해 본다
         MediaPermission.addObserver(in::retry);
@@ -97,7 +97,7 @@ public final class Mic {
         in.want(false);
     }
 
-    /** 게스트가 Deck 마이크를 쓰는 녹음 스트림 수가 바뀜 (메인 스레드) */
+    /** 게스트가 Pocketop 마이크를 쓰는 녹음 스트림 수가 바뀜 (메인 스레드) */
     private void demand(MicDemand.Users u) {
         source(u.source);
         if (u.count > 0) {
@@ -106,7 +106,7 @@ public final class Mic {
             // 연 프로그램이 바뀌었을 수 있다
             if (in.state() == MicIn.State.ON) MediaInUse.set(MediaInUse.Kind.MIC, true, user);
             else if (in.state() == MicIn.State.MUTED) MediaInUse.muted(MediaInUse.Kind.MIC, user);
-            else io.github.gjaku1031.pocketop.DeckService.mediaOpening(app);
+            else io.github.gjaku1031.pocketop.PocketopService.mediaOpening(app);
             in.want(true);
         } else {
             h.removeCallbacks(off);
@@ -116,7 +116,7 @@ public final class Mic {
 
     private void off() { in.want(false); }
 
-    /** 게스트에 'Deck 마이크' 소스가 있나 (null = 모름: 지운다). 없으면 앱 로그와 머리줄 막힘에 남긴다. 메인 스레드 */
+    /** 게스트에 'Pocketop 마이크' 소스가 있나 (null = 모름: 지운다). 없으면 앱 로그와 머리줄 막힘에 남긴다. 메인 스레드 */
     private void source(Boolean present) {
         boolean missing = Boolean.FALSE.equals(present);
         if (missing == sourceMissing) return;
@@ -127,9 +127,9 @@ public final class Mic {
     }
 
     /** 설정의 고른 마이크가 바뀌었다 (폰 타일·MCP·디버그): 쓰는 중이면 바로 바꾼다 */
-    public void choiceChanged() { in.setChoice(new DeckSettings(app).micDevice()); }
+    public void choiceChanged() { in.setChoice(new PocketopSettings(app).micDevice()); }
 
-    /** 지금 붙은 입력 장치의 고를 목록 (맨 끝 '무음'). 폰 덱 마이크 타일: 마이크를 만들지 않고 장치만 본다 */
+    /** 지금 붙은 입력 장치의 고를 목록 (맨 끝 '무음'). 폰 화면 마이크 타일: 마이크를 만들지 않고 장치만 본다 */
     public static List<MicChoice.Entry> entries(Context c) {
         return MicChoice.list(MicIn.devices(c.getSystemService(android.media.AudioManager.class)));
     }
@@ -137,8 +137,8 @@ public final class Mic {
     /** 게스트 bash 명령 하나 (pulseaudio 소켓을 가리킨 환경). stderr 는 stdout 에 섞는다 */
     private Process guest(String bash) throws IOException {
         ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", bash);
-        pb.environment().put("XDG_RUNTIME_DIR", "/run/deck");
-        pb.environment().put("PULSE_SERVER", "unix:/run/deck/pulse-native");
+        pb.environment().put("XDG_RUNTIME_DIR", "/run/pocketop");
+        pb.environment().put("PULSE_SERVER", "unix:/run/pocketop/pulse-native");
         pb.redirectErrorStream(true);
         return pb.start();
     }
@@ -155,8 +155,8 @@ public final class Mic {
         if (a.startsWith("use")) {
             String key = pickArg(a.substring("use".length()).trim(), list);
             if (key == null) return "쓰는 법: mic use <번호|mute> (번호는 gui \"mic\" 목록)";
-            new DeckSettings(app).setString(DeckSettings.MIC_DEVICE, key);
-            io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(DeckSettings.MIC_DEVICE);   // 설정 반영 표 (#459): 쓰는 중이면 바로, 폰 타일 부제도
+            new PocketopSettings(app).setString(PocketopSettings.MIC_DEVICE, key);
+            io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(PocketopSettings.MIC_DEVICE);   // 설정 반영 표 (#459): 쓰는 중이면 바로, 폰 타일 부제도
             Log.i(TAG, "고름: " + io.github.gjaku1031.pocketop.report.Masked.of(MicChoice.label(key) + " [" + key + "]"));
             return "마이크 고름: " + MicChoice.label(key) + (in.state() == MicIn.State.OFF ? " (다음에 켤 때부터)" : " (바로)");
         }

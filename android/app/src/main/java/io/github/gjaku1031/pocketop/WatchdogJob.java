@@ -9,7 +9,7 @@ import android.content.Context;
 import android.util.Log;
 
 /**
- * Deck 이 꺼진 채 남지 않게 하는 JobScheduler 작업 (#65). 주기 작업(15분, 재부팅·업데이트 뒤에도 남음)과
+ * Pocketop 이 꺼진 채 남지 않게 하는 JobScheduler 작업 (#65). 주기 작업(15분, 재부팅·업데이트 뒤에도 남음)과
  * 업데이트 직후 한 번 더 확인하는 일회성 작업 두 가지. 판단은 {@link Watchdog}.
  * force-stop 은 막지 못한다 (작업이 돌지 않음): 폰에서 am force-stop 을 쓰지 않는다 (docs/agents/team.md).
  * wake lock 은 여기서 정하지 않는다 ({@link KeepAwake}). targetSdk 28 이라 여기서 startForegroundService 가 막히지 않는다.
@@ -34,7 +34,7 @@ public class WatchdogJob extends JobService {
         if (have != null && have.getIntervalMillis() == want.getIntervalMillis()
                 && have.isPersisted() == want.isPersisted()) return;
         int r = js.schedule(want);
-        Log.i(DeckService.TAG, "감시 작업 예약 " + (r == JobScheduler.RESULT_SUCCESS ? "됨" : "실패"));
+        Log.i(PocketopService.TAG, "감시 작업 예약 " + (r == JobScheduler.RESULT_SUCCESS ? "됨" : "실패"));
     }
 
     /** 몇 초 뒤 한 번 더 확인 (업데이트 설치 마무리 kill 대비) */
@@ -47,17 +47,17 @@ public class WatchdogJob extends JobService {
     }
 
     @Override public boolean onStartJob(JobParameters params) {
-        // 자동 시작을 껐으면(#230) 감시 작업도 Deck 을 스스로 띄우지 않는다. 예약은 그대로 둔다: 다시 켜면 다음 주기부터 돈다.
+        // 자동 시작을 껐으면(#230) 감시 작업도 Pocketop 을 스스로 띄우지 않는다. 예약은 그대로 둔다: 다시 켜면 다음 주기부터 돈다.
         // 종료 타일로 껐으면(#496) 작업을 취소했지만, 취소 전에 줄 선 것이 돌아도 꺼둠 표시가 막는다
         Context c = getApplicationContext();
-        boolean off = DeckOff.isOff(c);
-        Watchdog.Action a = Watchdog.decide(io.github.gjaku1031.pocketop.settings.DeckSettings.autoStart(c), off, DeckService.isRunning());
-        Log.i(DeckService.TAG, "감시 작업 " + params.getJobId() + ": " + a + (off ? " (종료 타일로 꺼 둠)" : ""));
-        if (a == Watchdog.Action.START_SERVICE) DeckService.start(c);
+        boolean off = PocketopOff.isOff(c);
+        Watchdog.Action a = Watchdog.decide(io.github.gjaku1031.pocketop.settings.PocketopSettings.autoStart(c), off, PocketopService.isRunning());
+        Log.i(PocketopService.TAG, "감시 작업 " + params.getJobId() + ": " + a + (off ? " (종료 타일로 꺼 둠)" : ""));
+        if (a == Watchdog.Action.START_SERVICE) PocketopService.start(c);
         return false;
     }
 
-    /** 종료 타일 (#496): 주기 작업과 한 번 더 확인을 지운다. Deck 화면이 열리면 DeckService.onCreate 가 다시 예약한다 */
+    /** 종료 타일 (#496): 주기 작업과 한 번 더 확인을 지운다. Pocketop 화면이 열리면 PocketopService.onCreate 가 다시 예약한다 */
     static void cancel(Context c) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
         js.cancel(PERIODIC_ID);

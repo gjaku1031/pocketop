@@ -3,9 +3,9 @@ package io.github.gjaku1031.pocketop;
 import android.view.KeyEvent;
 
 /**
- * 키 라우팅: 키·수식키·지금 상태 → 그 키를 어디로 보낼지 (이슈 #78). 판단만 하는 순수 함수이고, 보내는 일은 {@link DeckActivity} 가 한다.
+ * 키 라우팅: 키·수식키·지금 상태 → 그 키를 어디로 보낼지 (이슈 #78). 판단만 하는 순수 함수이고, 보내는 일은 {@link PocketopActivity} 가 한다.
  * 위에서부터 처음 맞는 칸으로 간다. 순서가 곧 규칙이다.
- * 모니터 앱은 데스크탑·문라이트 둘이다 (ADR-0031): Deck 의 Cmd 단축키는 없다. 데스크탑의 ⌘ 조합은 모두 게스트 KDE(Super)로 간다.
+ * 모니터 앱은 데스크탑·문라이트 둘이다 (ADR-0031): Pocketop 의 Cmd 단축키는 없다. 데스크탑의 ⌘ 조합은 모두 게스트 KDE(Super)로 간다.
  * 모니터 화면이 없어도 키는 지금 모니터 앱으로 간다 (데스크탑이 없으면 GuiClient 가 버린다).
  */
 final class KeyRoute {
@@ -57,7 +57,7 @@ final class KeyRoute {
 
     private static Route to(Kind k) { return new Route(k, 0); }
 
-    /** 키 하나와 그때 상태. KeyEvent 를 읽어 채우는 일은 DeckActivity 가 한다 (단위 테스트의 android.jar 는 껍데기라) */
+    /** 키 하나와 그때 상태. KeyEvent 를 읽어 채우는 일은 PocketopActivity 가 한다 (단위 테스트의 android.jar 는 껍데기라) */
     static final class Input {
         int key;
         /** KeyEvent.ACTION_DOWN / ACTION_UP / ACTION_MULTIPLE */
@@ -114,7 +114,7 @@ final class KeyRoute {
         if (k == KeyEvent.KEYCODE_BACK && in.virtualKeyboard)
             return to(in.action == KeyEvent.ACTION_UP ? Kind.PHONE_BACK : Kind.CONSUME);
         // 잡은 마우스의 옆 버튼이 만든 BACK·FORWARD 키: 버튼은 MouseController 가 이미 넘겼다 (데스크탑 BTN_SIDE·문라이트 X1, #220·#226).
-        // 키보드 잡기를 놓았어도 SYSTEM(안드로이드 뒤로)으로 가면 Deck 이 빠진다.
+        // 키보드 잡기를 놓았어도 SYSTEM(안드로이드 뒤로)으로 가면 Pocketop 이 빠진다.
         // 마우스를 놓았으면 폰 화면의 마우스라 안드로이드 뒤로 그대로
         if (in.mouseSource && in.mouseCapture && (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_FORWARD)) return to(Kind.CONSUME);
         // Ctrl+Alt+Shift+Q 로 모니터 앱을 바꾼 뒤 아직 눌린 Q: 반복이 그 앱에 글자로 들어가지 않게 뗄 때까지 먹는다 (#85)
@@ -125,9 +125,9 @@ final class KeyRoute {
         if (in.heldSinceSearch) return to(Kind.CONSUME);
         // 모니터 앱 전환. 갈 곳이 없으면 다른 조합처럼 지금 앱으로 간다
         if (k == KeyEvent.KEYCODE_Q && in.ctrl && in.alt && in.shift && in.down() && in.canSwitch.getAsBoolean()) return to(in.firstDown() ? Kind.SWITCH_APP : Kind.CONSUME);
-        // 문라이트의 Deck 단축키 (#85): K 키보드·마우스 잡기. 아래 잡기 토글보다 먼저 — 같은 K 가 문라이트에서는 뜻이 다르다.
+        // 문라이트의 Pocketop 단축키 (#85): K 키보드·마우스 잡기. 아래 잡기 토글보다 먼저 — 같은 K 가 문라이트에서는 뜻이 다르다.
         // M(마우스 절대 ↔ 상대)은 #400 에서 걷어냈다 (상대 모드 하나): 문라이트에서는 다른 조합처럼 PC 로 간다.
-        // 누름만 Deck 이 받는다. 뗌은 아래로 흘려 PC 쪽에 맡긴다: 수식키보다 먼저 눌러 PC 에 눌려 있던 키라면 떼야 한다
+        // 누름만 Pocketop 이 받는다. 뗌은 아래로 흘려 PC 쪽에 맡긴다: 수식키보다 먼저 눌러 PC 에 눌려 있던 키라면 떼야 한다
         if (in.moonlightApp && in.ctrl && in.alt && in.shift && in.down() && k == KeyEvent.KEYCODE_K)
             return to(in.firstDown() ? Kind.STREAM_GRAB : Kind.CONSUME);
         if (!in.moonlightApp && in.ctrl && in.alt && in.shift && (k == KeyEvent.KEYCODE_K || k == KeyEvent.KEYCODE_M)) {
@@ -136,19 +136,19 @@ final class KeyRoute {
         }
         if (!in.keyboardCapture) return to(Kind.SYSTEM);
         // 모니터 모달 (#19, 결정 41): 떠 있는 동안 모니터 앱으로 갈 키는 모두 모달이 받는다. 게스트와 스트림 PC 에는 하나도 가지 않는다.
-        // 위의 Deck 단축키(잡기 바꿈, 모니터 앱 전환)는 그대로다: 모달이 떠 있어도 키보드를 폰으로 돌릴 수 있어야 한다.
+        // 위의 Pocketop 단축키(잡기 바꿈, 모니터 앱 전환)는 그대로다: 모달이 떠 있어도 키보드를 폰으로 돌릴 수 있어야 한다.
         // 키보드를 놓았으면 키는 폰 것이라 모달도 받지 않는다 (폰 모달로 답한다)
         if (in.monitorModal) return to(systemKey(k) ? Kind.SYSTEM : Kind.MONITOR_MODAL);
         // 검색창 (#160, ADR-0061): 데스크탑과 스트림 PC 위에서 같은 키로 연다. 한/영 키와 겹치면 한/영이다.
         // 열려 있는 동안 모니터 앱으로 갈 키는 하나도 가지 않는다 (모달이 떠 있으면 모달이 먼저다)
         if (in.searchKey && !in.hangulToggle && in.down()) return to(in.firstDown() ? Kind.SEARCH_TOGGLE : Kind.CONSUME);
         if (in.searchBox) return to(systemKey(k) ? Kind.SYSTEM : Kind.SEARCH);
-        // 문라이트: 스트림 PC 로 (Win, Alt+Tab 까지, #15 정한 것 6). Deck 의 Cmd 단축키·한글 조합은 쓰지 않는다.
+        // 문라이트: 스트림 PC 로 (Win, Alt+Tab 까지, #15 정한 것 6). Pocketop 의 Cmd 단축키·한글 조합은 쓰지 않는다.
         // 볼륨·전원은 폰이 하고, 홈·최근 앱 키는 PC 키 표(상류 KeyboardTranslator)에 없어 보내도 버려지므로 안드로이드에 둔다
         if (in.moonlightApp) {
             if (systemKey(k)) return to(Kind.SYSTEM);
             if (in.mouseSource) return to(Kind.CONSUME);
-            // Ctrl+Space (다른 수식키 없이): Deck 의 한/영 자리. PC 에는 Space 대신 한/영 키(VK_HANGUL)를 보낸다 (조합은 Windows IME 가 한다).
+            // Ctrl+Space (다른 수식키 없이): Pocketop 의 한/영 자리. PC 에는 Space 대신 한/영 키(VK_HANGUL)를 보낸다 (조합은 Windows IME 가 한다).
             // Ctrl+Shift+Space 같은 조합은 PC 프로그램의 단축키라 그대로 보낸다. 뗌은 PC 쪽에 맡긴다 (Space 를 먼저 누르고 Ctrl 을 눌렀을 수 있다)
             if (in.hangulToggle && !in.alt && !in.shift && !in.meta && in.down())
                 return to(in.firstDown() ? Kind.STREAM_HANGUL : Kind.CONSUME);

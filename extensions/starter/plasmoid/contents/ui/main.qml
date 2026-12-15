@@ -1,18 +1,18 @@
 /*
- * Deck: 데스크탑 위 막대의 Deck 위젯 (#418, #421). 옛 모니터 상단 바와 같은 칩·창을 그린다. 막대에 둘을 둔다 (설정 part):
+ * Pocketop: 데스크탑 위 막대의 Pocketop 위젯 (#418, #421). 옛 모니터 상단 바와 같은 칩·창을 그린다. 막대에 둘을 둔다 (설정 part):
  *   connect = 왼쪽 끝, 시작 메뉴 다음: 앱의 연결 칩과 앞쪽(desktop-bar-start) 칩
  *   status  = 오른쪽 끝, 트레이 다음: 앱이 보낸 칩들 (사용량, 카메라, 마이크, 시계 등). 창(panels)이 있는 칩은 누르면 그 창.
  *             카메라·마이크 칩은 쓰는 동안에만 온다. 칩의 차례와 켜고 끄기는 앱의 위젯 배치가 정하고, 여기서는 온 차례대로 그린다 (pocketop #159)
  *   확장의 칩(규격 3.6 의 desktop-bar-*, id 에 빗금)은 side 가 start 면 연결 칩 다음, end 면 앱의 칩 앞. 누르면 제 창, 창이 없으면 앱에 알린다 (press)
  * 어떤 칩이 오는지는 앱이 정한다: 이 위젯은 무엇의 칩인지 모르고 받은 그리기 목록을 그린다 (pocketop #216)
- * 막대가 아니라 바탕에 놓으면 part 와 상관없이 바탕 위 위젯이다 (pocketop #160, 규격 3.6 의 desktop): 같은 파일의 desk 를 카드로 쌓고 (DeckDesk),
- *   창에 다 가려졌는지(DeckCover)를 앱에 알린다 (desk seen|covered). 누르면 막대의 칩과 같은 길로 창이 열린다.
- * 값은 Deck 앱이 /run/deck/deck-bar.json (v2) 에 쓴다 (원본 android ui/DesktopBar.java). 칩과 창은 모니터와 같은 그리기 코드가 적은
- * 그리기 목록이라 여기서는 자리를 셈하지 않고 그대로 그린다 (DeckOps). 글꼴은 Deck 이 게스트에 넣은 Pretendard (FontLoader).
- * 파일 읽기(XMLHttpRequest file://)는 deck-desktop 이 켠 QML_XHR_ALLOW_FILE_READ=1 이 있어야 된다.
- * 창이 열려 있는 동안 deck-bar-say open 이 떠서 Deck 소켓에 붙어 있고 5초마다 '열려 있음'을 보낸다 (python 은 창을 열 때 한 번만 뜬다):
- * Deck 이 그 값을 2초마다 새로 받아 쓴다 (15초 소식이 없거나 연결이 끊기면 닫힘). 닫을 때 그 프로세스를 놓고 close 를 보낸다.
- * 칩의 톱니바퀴는 Deck 이 보낸 상태(칩 "anim" 의 spin)로 돈다 (#429, DeckMotion): 멈춰 있으면 다시 그리지 않는다.
+ * 막대가 아니라 바탕에 놓으면 part 와 상관없이 바탕 위 위젯이다 (pocketop #160, 규격 3.6 의 desktop): 같은 파일의 desk 를 카드로 쌓고 (PocketopDesk),
+ *   창에 다 가려졌는지(PocketopCover)를 앱에 알린다 (desk seen|covered). 누르면 막대의 칩과 같은 길로 창이 열린다.
+ * 값은 Pocketop 앱이 /run/pocketop/pocketop-bar.json (v2) 에 쓴다 (원본 android ui/DesktopBar.java). 칩과 창은 모니터와 같은 그리기 코드가 적은
+ * 그리기 목록이라 여기서는 자리를 셈하지 않고 그대로 그린다 (PocketopOps). 글꼴은 Pocketop 이 게스트에 넣은 Pretendard (FontLoader).
+ * 파일 읽기(XMLHttpRequest file://)는 pocketop-desktop 이 켠 QML_XHR_ALLOW_FILE_READ=1 이 있어야 된다.
+ * 창이 열려 있는 동안 pocketop-bar-say open 이 떠서 Pocketop 소켓에 붙어 있고 5초마다 '열려 있음'을 보낸다 (python 은 창을 열 때 한 번만 뜬다):
+ * Pocketop 이 그 값을 2초마다 새로 받아 쓴다 (15초 소식이 없거나 연결이 끊기면 닫힘). 닫을 때 그 프로세스를 놓고 close 를 보낸다.
+ * 칩의 톱니바퀴는 Pocketop 이 보낸 상태(칩 "anim" 의 spin)로 돈다 (#429, PocketopMotion): 멈춰 있으면 다시 그리지 않는다.
  * 값이 없으면 QML 이 같은 모양의 빈 칩을 그린다: 그 상수는 android Palette·TopBarLayout 과 같아야 한다 (tools/rootfs/mac-desktop-test.sh).
  */
 pragma ComponentBehavior: Bound
@@ -30,7 +30,7 @@ PlasmoidItem {
 
     readonly property bool deskPart: Plasmoid.formFactor === PlasmaCore.Types.Planar
     readonly property bool connectPart: !deskPart && Plasmoid.configuration.part === "connect"
-    /** Deck 이 쓴 값 (없거나 깨졌으면 null) */
+    /** Pocketop 이 쓴 값 (없거나 깨졌으면 null) */
     property var bar: null
     property double now: Date.now()
     /** 열린 창 (칩의 id, 없으면 "") */
@@ -40,9 +40,9 @@ PlasmoidItem {
     property double closedAt: 0
     property string clockText: clock(Date.now())
 
-    readonly property string source: "file:///run/deck/deck-bar.json"
-    readonly property string say: "/usr/local/lib/deck/deck-bar-say"
-    /** Deck 은 값이 같아도 30초마다 쓴다 (DesktopBarFile.ALIVE_MS). 그 세 배가 넘으면 오래된 값 */
+    readonly property string source: "file:///run/pocketop/pocketop-bar.json"
+    readonly property string say: "/usr/local/lib/pocketop/pocketop-bar-say"
+    /** Pocketop 은 값이 같아도 30초마다 쓴다 (DesktopBarFile.ALIVE_MS). 그 세 배가 넘으면 오래된 값 */
     readonly property int staleMs: 100000
     readonly property bool stale: !bar || now - bar.at > staleMs
 
@@ -62,16 +62,16 @@ PlasmoidItem {
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
 
-    // 클립보드 기록(Klipper): 트레이에서 뺀 클립보드 위젯 대신 여기서 띄운다 (#486, DeckClipboard.qml). 상태 위젯 하나에서만.
+    // 클립보드 기록(Klipper): 트레이에서 뺀 클립보드 위젯 대신 여기서 띄운다 (#486, PocketopClipboard.qml). 상태 위젯 하나에서만.
     // 플라즈마 비공개 모듈을 쓰므로 Loader 로 따로 읽는다 (못 읽어도 칩은 남는다)
-    Loader { active: !root.connectPart && !root.deskPart; source: "DeckClipboard.qml" }
+    Loader { active: !root.connectPart && !root.deskPart; source: "PocketopClipboard.qml" }
     preferredRepresentation: fullRepresentation
 
     // 바탕이 가려졌는지: 앱이 아는 것(desk.seen)과 다르면 알린다. 앱이 다시 떠도, 알린 것이 닿지 않아도 맞춰진다
     Loader {
         id: cover
         active: root.deskPart
-        source: "DeckCover.qml"
+        source: "PocketopCover.qml"
         onLoaded: item.screen = Qt.binding(() => root.Plasmoid.containment.screenGeometry)
     }
     readonly property bool covered: !!cover.item && cover.item.covered
@@ -86,10 +86,10 @@ PlasmoidItem {
     }
     onCoveredChanged: { if (bar && bar.desk) tellCover(); load(); }
 
-    // 화면 틀 글꼴 (모니터와 같은 Pretendard 세 굵기, Deck 이 APK 에서 게스트에 넣는다: LinuxRuntime.UI_FONTS)
-    FontLoader { id: fontRegular; source: "file:///usr/local/share/deck/fonts/Pretendard-Regular.otf" }
-    FontLoader { source: "file:///usr/local/share/deck/fonts/Pretendard-Medium.otf" }
-    FontLoader { source: "file:///usr/local/share/deck/fonts/Pretendard-Bold.otf" }
+    // 화면 틀 글꼴 (모니터와 같은 Pretendard 세 굵기, Pocketop 이 APK 에서 게스트에 넣는다: LinuxRuntime.UI_FONTS)
+    FontLoader { id: fontRegular; source: "file:///usr/local/share/pocketop/fonts/Pretendard-Regular.otf" }
+    FontLoader { source: "file:///usr/local/share/pocketop/fonts/Pretendard-Medium.otf" }
+    FontLoader { source: "file:///usr/local/share/pocketop/fonts/Pretendard-Bold.otf" }
     readonly property string family: fontRegular.status === FontLoader.Ready ? fontRegular.font.family : Kirigami.Theme.defaultFont.family
 
     /**
@@ -135,9 +135,9 @@ PlasmoidItem {
 
     function tell(args) { exec.connectSource(root.say + " " + args); }
 
-    /** 열린 창을 Deck 에 알리며 떠 있는 deck-bar-say (exec 의 출처 이름, 없으면 ""). 같은 이름이면 엔진이 새로 띄우지 않아 번호를 붙인다 */
+    /** 열린 창을 Pocketop 에 알리며 떠 있는 pocketop-bar-say (exec 의 출처 이름, 없으면 ""). 같은 이름이면 엔진이 새로 띄우지 않아 번호를 붙인다 */
     property string holding: ""
-    /** 창을 바꾸는 중 (닫힘을 Deck 에 알리지 않는다) */
+    /** 창을 바꾸는 중 (닫힘을 Pocketop 에 알리지 않는다) */
     property bool switching: false
     property int holdSeq: 0
     function hold(id) {
@@ -147,7 +147,7 @@ PlasmoidItem {
     }
     function release() {
         if (!holding) return;
-        exec.disconnectSource(holding);   // 엔진이 프로세스를 놓는다 (남아도 Deck 이 close 뒤의 그 연결을 끊는다)
+        exec.disconnectSource(holding);   // 엔진이 프로세스를 놓는다 (남아도 Pocketop 이 close 뒤의 그 연결을 끊는다)
         holding = "";
     }
     Timer {
@@ -173,7 +173,7 @@ PlasmoidItem {
         if (closedId === id && Date.now() - closedAt < 400) return;   // 바깥 클릭으로 방금 닫힌 그 창
         if (!bar || !bar.panels) return;
         if (!bar.panels[id]) { if (id.indexOf("/") > 0) tell("press " + id); return; }
-        // 다른 창으로 바꿈: 옛 창은 close 없이 닫는다 (새 open 이 Deck 에서 옛 주인을 끊는다. close 를 보내면 따로 뜬 프로세스라
+        // 다른 창으로 바꿈: 옛 창은 close 없이 닫는다 (새 open 이 Pocketop 에서 옛 주인을 끊는다. close 를 보내면 따로 뜬 프로세스라
         // 새 open 보다 늦게 닿아 새 창을 닫을 수 있다)
         if (openId) { switching = true; popup.visible = false; switching = false; }
         const p = bar.panels[id];
@@ -189,17 +189,17 @@ PlasmoidItem {
         openId = id;
         popup.visible = true;
         hold(id);
-        console.log("deck-bar: 창 열림 " + id + " t=" + Date.now());
+        console.log("pocketop-bar: 창 열림 " + id + " t=" + Date.now());
     }
 
-    DeckPopup {
+    PocketopPopup {
         id: popup
         family: root.family
         now: root.now
         panel: root.openId && root.bar && root.bar.panels ? root.bar.panels[root.openId] || null : null
         staleText: root.stale && root.bar ? "마지막 값 · " + Math.floor((root.now - root.bar.at) / 60000) + "분 전" : ""
         onVisibleChanged: if (!visible && root.openId) {
-            console.log("deck-bar: 창 닫힘 " + root.openId + " t=" + Date.now());
+            console.log("pocketop-bar: 창 닫힘 " + root.openId + " t=" + Date.now());
             root.closedId = root.openId;
             root.closedAt = Date.now();
             root.openId = "";
@@ -240,7 +240,7 @@ PlasmoidItem {
 
     Component {
         id: desk
-        DeckDesk {
+        PocketopDesk {
             id: pile
             cards: root.bar && root.bar.desk ? root.bar.desk.cards : []
             stale: root.stale
@@ -281,7 +281,7 @@ PlasmoidItem {
         Layout.maximumHeight: root.barH
         opacity: root.stale ? 0.5 : 1
 
-        // 값이 없음: 같은 모양의 빈 칩 ('연결' · 'Deck —' 과 시계)
+        // 값이 없음: 같은 모양의 빈 칩 ('연결' · 'Pocketop —' 과 시계)
         Row {
             id: empty
             visible: !root.bar
@@ -327,7 +327,7 @@ PlasmoidItem {
                     readonly property bool opens: modelData.id === "connect" || !!(root.bar && root.bar.panels && root.bar.panels[modelData.id]) || modelData.press === true
                     width: modelData.w
                     height: root.barH
-                    DeckOps {
+                    PocketopOps {
                         anchors.fill: parent
                         ops: chip.modelData.ops
                         clockText: root.clockText
@@ -335,14 +335,14 @@ PlasmoidItem {
                     }
                     // 움직일 조각 (#429): 조각마다 그림 하나, 움직임은 변환으로만 (Canvas 를 다시 그리지 않는다). 값이 오래되면 멈춘다
                     readonly property var marks: (modelData.ops || []).filter(o => o[0] === "k" && o[1])
-                    DeckMotion {
+                    PocketopMotion {
                         id: motion
                         tick: root.tick
                         spin: !root.stale && !!chip.modelData.anim && chip.modelData.anim.spin === true
                     }
                     Repeater {
                         model: chip.marks.length
-                        delegate: DeckOps {
+                        delegate: PocketopOps {
                             id: piece
                             required property int index
                             readonly property var mark: chip.marks[index]
@@ -372,7 +372,7 @@ PlasmoidItem {
     } }
 
     /**
-     * 칩 아이콘 박자 (#429, DeckMotion): 도는 칩이 있을 때만 200ms 마다 하나.
+     * 칩 아이콘 박자 (#429, PocketopMotion): 도는 칩이 있을 때만 200ms 마다 하나.
      * 모두 이 박자 하나로 함께 움직여 막대 창은 초당 5번만 다시 합성된다. 값이 오래되면 멈춘다
      */
     property int tick: 0

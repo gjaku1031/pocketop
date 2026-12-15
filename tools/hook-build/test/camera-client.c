@@ -1,4 +1,4 @@
-// 가짜 V4L2 카메라(deck/camera.c + patches/deck-420-camera.patch, #420)의 시험 클라이언트. 게스트 프로그램처럼 훅 아래에서 돈다.
+// 가짜 V4L2 카메라(pocketop/camera.c + patches/pocketop-420-camera.patch, #420)의 시험 클라이언트. 게스트 프로그램처럼 훅 아래에서 돈다.
 // Linux Chrome 이 웹캠을 쓰는 순서를 그대로 밟는다: /dev 훑기 → QUERYCAP → ENUM_FMT·FRAMESIZES·FRAMEINTERVALS → S_FMT·S_PARM
 // → REQBUFS·QUERYBUF·mmap·QBUF → STREAMON → poll·DQBUF·QBUF → STREAMOFF → close.
 // usage: camera-client <stream|busy|denied|eio|noapp|hidden|fallback|slowon> <가로> <세로> [프레임 수]

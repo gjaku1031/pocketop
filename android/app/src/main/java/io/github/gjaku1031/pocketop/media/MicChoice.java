@@ -17,7 +17,7 @@ import java.util.Set;
  * <li>목록: 폰 내장 마이크(여럿이어도 하나로), 블루투스·유선·USB 등 {@code AudioManager.getDevices(GET_DEVICES_INPUTS)} 의 사람용 입력,
  *     맨 끝에 '무음'.</li>
  * <li>기억: 장치 종류와 이름의 열쇠 {@code "<종류>:<이름>"} (안드로이드 장치 id 는 다시 붙을 때마다 바뀐다). 내장은 {@value #BUILTIN},
- *     무음은 {@value #MUTE}. 설정 {@code DeckSettings.MIC_DEVICE}.</li>
+ *     무음은 {@value #MUTE}. 설정 {@code PocketopSettings.MIC_DEVICE}.</li>
  * <li>고른 장치가 빠져 있으면 폰 내장으로 쓰고 {@link Pick#fallback} (머리줄 {@link #FALLBACK_NOTE}). 다시 붙으면 같은 열쇠로 다시 맞는다.</li>
  * </ul>
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험): 장치는 {@link Dev} 로 받는다. 종류 값은 {@code AudioDeviceInfo.TYPE_*} 와 같다.

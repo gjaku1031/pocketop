@@ -22,7 +22,7 @@ class ClipDoorTest {
     private final List<String> put = new ArrayList<>();
     private final ClipDoor.Setter setter = (t, secret) -> { put.add(t + (secret ? " (비밀)" : "")); return null; };
 
-    /** 127.0.0.1 에서 상주 한 연결과 Deck 한 번 보내기를 맞붙인다. [Deck 쪽 답, 상주 쪽 결과] */
+    /** 127.0.0.1 에서 상주 한 연결과 Pocketop 한 번 보내기를 맞붙인다. [Pocketop 쪽 답, 상주 쪽 결과] */
     private String[] exchange(String serverToken, String clientToken, String text, ClipDoor.Setter s) throws Exception { return exchange(serverToken, clientToken, text, false, s); }
 
     private String[] exchange(String serverToken, String clientToken, String text, boolean secret, ClipDoor.Setter s) throws Exception {
@@ -63,18 +63,18 @@ class ClipDoorTest {
         assertEquals(List.of(), put);
     }
 
-    @Test void 상주가_넣지_못하면_까닭이_Deck_에_온다() throws Exception {
+    @Test void 상주가_넣지_못하면_까닭이_Pocketop_에_온다() throws Exception {
         String token = DoorAuth.newToken();
         String[] r = exchange(token, token, "글", (t, secret) -> "setPrimaryClip 이 SecurityException 를 던짐");
         assertEquals("상주가 넣지 못함: setPrimaryClip 이 SecurityException 를 던짐", r[0]);
     }
 
     @Test void 상주를_흉내내는_것에는_글을_보내지_않는다() throws Exception {
-        // 상주가 죽은 뒤 그 포트를 다른 앱이 잡았다: 토큰을 모르니 증명을 못 하고, Deck 은 길이·글을 보내지 않는다
+        // 상주가 죽은 뒤 그 포트를 다른 앱이 잡았다: 토큰을 모르니 증명을 못 하고, Pocketop 은 길이·글을 보내지 않는다
         String token = DoorAuth.newToken();
         java.io.ByteArrayOutputStream sent = new java.io.ByteArrayOutputStream();
         InputStream fake = new java.io.ByteArrayInputStream(
-                ("DECKCLIP1 00112233445566778899aabbccddeeff\n" + "0".repeat(64) + "\n").getBytes("UTF-8"));
+                ("POCKETOPCLIP1 00112233445566778899aabbccddeeff\n" + "0".repeat(64) + "\n").getBytes("UTF-8"));
         String r = ClipDoor.send(fake, sent, token, "비밀번호", true);
         assertTrue(r.startsWith("상주를 확인하지 못함"), r);
         assertEquals(1, sent.toString("UTF-8").split("\n").length, "nonce·증명 한 줄만 보냈다");
@@ -87,7 +87,7 @@ class ClipDoorTest {
         assertEquals("상주가 아닌 것이 답함", r);
     }
 
-    /** 상주 한 연결에 손으로 짠 Deck 쪽을 붙인다: client 가 소켓 스트림으로 말하고, 상주 쪽 결과를 돌려준다 */
+    /** 상주 한 연결에 손으로 짠 Pocketop 쪽을 붙인다: client 가 소켓 스트림으로 말하고, 상주 쪽 결과를 돌려준다 */
     private String serveAgainst(String token, ClientScript client) throws Exception {
         try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             CompletableFuture<String> server = CompletableFuture.supplyAsync(() -> {
@@ -111,7 +111,7 @@ class ClipDoorTest {
     private static void line(OutputStream out, String s) throws IOException { out.write((s + "\n").getBytes("UTF-8")); out.flush(); }
 
     @Test void 예전_연결의_증명을_다시_보내도_받지_않는다() throws Exception {
-        // 재생: 지난 연결에서 엿본 Deck 의 증명 줄은 그 연결의 상주 nonce 에 묶여 있다
+        // 재생: 지난 연결에서 엿본 Pocketop 의 증명 줄은 그 연결의 상주 nonce 에 묶여 있다
         String token = DoorAuth.newToken();
         String old = "00112233445566778899aabbccddeeff " + DoorAuth.mac(token, "c" + "ffeeddccbbaa99887766554433221100");
         String r = serveAgainst(token, (in, out) -> { in.readLine(); line(out, old); in.readLine(); });
@@ -149,7 +149,7 @@ class ClipDoorTest {
     }
 
     @Test void 커널_표에서_상대_쪽_소켓의_uid_를_찾는다() {
-        // /proc/net/tcp6 모양: 상주(셸 2000)가 받은 쪽 줄과 Deck(10051)이 건 쪽 줄. 상주 포트 0x9C40=40000, Deck 포트 0xD431=54321
+        // /proc/net/tcp6 모양: 상주(셸 2000)가 받은 쪽 줄과 Pocketop(10051)이 건 쪽 줄. 상주 포트 0x9C40=40000, Pocketop 포트 0xD431=54321
         String t = "  sl  local_address                         remote_address                        st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
                 + "   0: 0000000000000000FFFF00000100007F:9C40 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000  2000        0 1 1\n"
                 + "   1: 0000000000000000FFFF00000100007F:9C40 0000000000000000FFFF00000100007F:D431 01 00000000:00000000 00:00000000 00000000  2000        0 2 1\n"

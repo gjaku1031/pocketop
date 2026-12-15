@@ -10,7 +10,7 @@ import io.github.gjaku1031.pocketop.guest.TarBuilder;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.TestNotices;
 import io.github.gjaku1031.pocketop.notice.UnlockSkip;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
 import io.github.gjaku1031.pocketop.widget.Widget;
 import io.github.gjaku1031.pocketop.widget.WidgetLayout;
@@ -45,7 +45,7 @@ class WidgetPresetsTest {
     @BeforeEach void make() {
         port = new FakeExtensionPort(dir.toFile());
         port.phone.ubuntu = Fit.Ubuntu.NONE;
-        port.deck.saved.put(DeckSettings.WIDGETS, FIRST);
+        port.pocketop.saved.put(PocketopSettings.WIDGETS, FIRST);
         extensions = new Extensions(port, notices);
     }
 
@@ -53,7 +53,7 @@ class WidgetPresetsTest {
         Map<String, Object> m = FakeExtensionPort.manifest(id, version);
         m.put("needs", Examples.object("ubuntu", "none"));
         m.put("minAppVersion", "0.5.0");
-        m.put("widgetLayout", Examples.object("deck-side", Examples.array((Object[]) side)));
+        m.put("widgetLayout", Examples.object("phone-side", Examples.array((Object[]) side)));
         return m;
     }
 
@@ -82,12 +82,12 @@ class WidgetPresetsTest {
         return r.lines();
     }
 
-    private String saved() { return port.deck.get(DeckSettings.WIDGETS); }
+    private String saved() { return port.pocketop.get(PocketopSettings.WIDGETS); }
     /** 알림 목록(#195)은 늘 켜져 끝에 붙는다: 묶음과 상관없어 뺀다 */
     private List<String> side() {
-        return WidgetLayout.of(saved()).shown(Widget.Slot.DECK_SIDE, BuiltinWidgets.own()).stream().map(w -> w.id().replace("pocketop/", "")).filter(id -> !id.equals("alerts")).toList();
+        return WidgetLayout.of(saved()).shown(Widget.Slot.PHONE_SIDE, BuiltinWidgets.own()).stream().map(w -> w.id().replace("pocketop/", "")).filter(id -> !id.equals("alerts")).toList();
     }
-    private void turn(String id, boolean on) { port.deck.saved.put(DeckSettings.WIDGETS, WidgetLayout.of(saved()).turn(id, on).save()); }
+    private void turn(String id, boolean on) { port.pocketop.saved.put(PocketopSettings.WIDGETS, WidgetLayout.of(saved()).turn(id, on).save()); }
 
     /** 저장소의 공식 확장(스타터)의 위젯 묶음 그대로 */
     @SuppressWarnings("unchecked")
@@ -98,13 +98,13 @@ class WidgetPresetsTest {
         return m;
     }
 
-    @Test void 공식_위젯_묶음을_깔면_예전_폰_덱이_되고_지우면_글까지_같다() throws Exception {
+    @Test void 공식_위젯_묶음을_깔면_예전_폰_화면이_되고_지우면_글까지_같다() throws Exception {
         assertEquals(List.of("clock", "battery"), side());
         assertEquals(List.of("위젯 배치를 바꿨어요. 이 확장을 지우면 전의 배치로 돌아와요"), install(official()));
         assertEquals(List.of("clock", "battery", "usage", "usage-detail"), side());
         assertEquals(1, remove("widget-pack").size());
         assertEquals(FIRST, saved());
-        assertNull(port.deck.get(DeckSettings.WIDGET_PRESETS));
+        assertNull(port.pocketop.get(PocketopSettings.WIDGET_PRESETS));
     }
 
     @Test void 사람이_그_사이에_바꾼_것은_남는다() throws Exception {
@@ -142,8 +142,8 @@ class WidgetPresetsTest {
     @Test void 위젯을_정한_테마를_입고_있으면_벗은_뒤에_보인다() throws Exception {
         Map<String, Object> look = FakeExtensionPort.manifest("look", "1.0.0");
         look.put("needs", Examples.object("ubuntu", "none"));
-        look.put("themes", Examples.array(Examples.object("id", "t", "name", Examples.object("en", "T"), "deck",
-                Examples.object("widgets", Examples.object("deck-side", Examples.array("pocketop/clock"))))));
+        look.put("themes", Examples.array(Examples.object("id", "t", "name", Examples.object("en", "T"), "pocketop",
+                Examples.object("widgets", Examples.object("phone-side", Examples.array("pocketop/clock"))))));
         install(look);
         assertTrue(extensions.wear("look/t", false).done());
         assertEquals(List.of("지금은 테마의 위젯 배치가 보여요. 테마를 해제하면 새 배치가 보여요"), install(official()));
@@ -158,21 +158,21 @@ class WidgetPresetsTest {
     }
 
     @Test void 오른쪽_칸을_끈_사람에게_알린다() throws Exception {
-        port.deck.saved.put(DeckSettings.SIDE_COLUMN, "off");
+        port.pocketop.saved.put(PocketopSettings.SIDE_COLUMN, "off");
         assertEquals(2, install(official()).size());
     }
 
     @Test void 설정을_옮길_때는_깔기_전의_배치다() throws Exception {
         install(official());
-        Map<String, Object> out = WornTheme.without(new TreeMap<>(port.deck.saved));
-        assertEquals(FIRST, out.get(DeckSettings.WIDGETS));
-        assertFalse(out.containsKey(DeckSettings.WIDGET_PRESETS));
+        Map<String, Object> out = WornTheme.without(new TreeMap<>(port.pocketop.saved));
+        assertEquals(FIRST, out.get(PocketopSettings.WIDGETS));
+        assertFalse(out.containsKey(PocketopSettings.WIDGET_PRESETS));
     }
 
     @Test void 깨진_기록이면_배치를_건드리지_않는다() throws Exception {
         install(official());
         String now = saved();
-        port.deck.saved.put(DeckSettings.WIDGET_PRESETS, "[{");
+        port.pocketop.saved.put(PocketopSettings.WIDGET_PRESETS, "[{");
         remove("widget-pack");
         assertEquals(now, saved());
     }

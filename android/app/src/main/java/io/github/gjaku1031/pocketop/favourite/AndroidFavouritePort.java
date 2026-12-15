@@ -34,7 +34,7 @@ import java.util.function.Predicate;
  * 명령의 글과 창의 제목은 로그에 남기지 않는다: 비밀번호나 주소가 들었을 수 있고 문제 보고에 로그가 실린다.
  */
 public final class AndroidFavouritePort implements FavouriteRuns.Port {
-    private static final String TAG = "DeckFavourite", SCRIPT = "/usr/local/lib/deck/pocketop-favourite.py";
+    private static final String TAG = "PocketopFavourite", SCRIPT = "/usr/local/lib/pocketop/pocketop-favourite.py";
     /** 돌린 명령과 그것이 낳은 프로세스의 표시 ({@link MarkedProcesses}) */
     private static final String MARK = "POCKETOP_FAVOURITE";
     /** 까닭을 찾을 만큼만 남기는 출력의 끝 */
@@ -88,7 +88,7 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
         }, ended);
         return () -> {
             stopped.set(true);
-            new Thread(() -> MarkedProcesses.end(PHONE, mark::equals), "deck-favourite-stop").start();
+            new Thread(() -> MarkedProcesses.end(PHONE, mark::equals), "pocketop-favourite-stop").start();
         };
     }
 
@@ -159,7 +159,7 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
             }
             String said = why;
             main.post(() -> ended.accept(said));
-        }, "deck-favourite").start();
+        }, "pocketop-favourite").start();
     }
 
     /** 지금 할 수 없는 까닭. 컴포지터에 물어보므로 메인 스레드에서 부르지 않는다 */
@@ -179,7 +179,7 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
         ProcessBuilder pb = LinuxRuntime.process("/usr/bin/python3", all.toArray(new String[0]));
         pb.redirectInput(new File("/dev/null"));
         pb.environment().put("LANG", GuestLanguage.lang());
-        pb.environment().put("XDG_RUNTIME_DIR", "/run/deck");
+        pb.environment().put("XDG_RUNTIME_DIR", "/run/pocketop");
         pb.environment().put("POCKETOP_DESKTOP_UP", GuiService.desktopListening() ? "1" : "0");
         if (!mark.isEmpty()) pb.environment().put(MARK, mark);
         return pb;
@@ -196,7 +196,7 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
         Guest(List<String> args, String mark) throws IOException {
             p = builder(args, mark).redirectErrorStream(true).start();
             // 명령이 끝나도 파이프가 닫힐 때까지 읽는다: 먼저 닫으면 뒤에 남겨 둔 프로그램이 글을 찍다가 죽는다
-            reader = new Thread(this::read, "deck-favourite-output");
+            reader = new Thread(this::read, "pocketop-favourite-output");
             reader.setDaemon(true);
             reader.start();
         }

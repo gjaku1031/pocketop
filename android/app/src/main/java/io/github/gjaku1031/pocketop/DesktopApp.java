@@ -45,7 +45,7 @@ final class DesktopApp implements MonitorApps.Adapter {
 
     /**
      * 데스크탑: 물리 키보드의 스캔코드를 그대로 컴포지터로 (반복은 게스트가 한다).
-     * Ctrl+Space 한/영과 한글 조합은 폰 터미널과 같은 규칙: 글자는 게스트 deck-ime 로 (ADR-0008).
+     * Ctrl+Space 한/영과 한글 조합은 폰 터미널과 같은 규칙: 글자는 게스트 pocketop-ime 로 (ADR-0008).
      * <p>
      * 누름을 게스트로 보낸 키는 뗄 때까지 게스트 것이다 (#98): 그 반복과 뗌은 조합기가 먹지 못한다.
      * 조합기는 키를 그때의 상태로만 보아서, 누른 사이에 상태가 바뀌면 누름은 흘리고 뗌은 먹는다 (조합이 시작된 뒤의 백스페이스 뗌,
@@ -60,7 +60,7 @@ final class DesktopApp implements MonitorApps.Adapter {
             if (first) {
                 // 뗌을 받지 못한 키를 다시 눌렀다: 게스트에서 먼저 뗀다 (눌린 채면 컴포지터가 이 누름을 버린다).
                 // 어느 키인지는 적지 않는다 (친 글자). 이 줄이 보이면 뗌이 앱에 오지 않는 길이 아직 있다
-                android.util.Log.w(DeckActivity.TAG, "데스크탑: 뗌을 받지 못한 키를 다시 눌러 게스트에서 먼저 뗌");
+                android.util.Log.w(PocketopActivity.TAG, "데스크탑: 뗌을 받지 못한 키를 다시 눌러 게스트에서 먼저 뗌");
                 keysDown.remove(sc);
                 compositor.key(sc, false);
             } else {
@@ -106,7 +106,7 @@ final class DesktopApp implements MonitorApps.Adapter {
         compositor.key(LEFT_CTRL, false);
     }
 
-    /** Deck 이 데스크탑을 내리기 전: 조합 중 글자는 버리고 눌린 키를 뗀다 */
+    /** Pocketop 이 데스크탑을 내리기 전: 조합 중 글자는 버리고 눌린 키를 뗀다 */
     void down() {
         text.discard();
         releaseInput();

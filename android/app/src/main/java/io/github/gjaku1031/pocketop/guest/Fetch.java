@@ -27,7 +27,7 @@ import java.util.List;
  * 끊기면 .part 뒤에 이어 받는다 (HTTP Range). 서버가 Range 를 무시하면(200) 처음부터 다시 받는다.
  */
 public final class Fetch {
-    private static final String TAG = "DeckGuestInstall";
+    private static final String TAG = "PocketopGuestInstall";
     private Fetch() { }
 
     /** 진전 없이 이어서 실패해도 되는 횟수 (조금이라도 받았으면 다시 센다) */

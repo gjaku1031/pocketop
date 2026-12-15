@@ -9,7 +9,7 @@ import shutil
 from ext_engine_test import HOME, STATE, EngineBase, block, bundle, codes, engine, load, read, sh
 from ext_engine_update_test import BASHRC, BASHRC_TEXT, PLASMA, PLASMA_TEXT, PUT_BLOCK, die_in_script, digest, killed, listed, put
 
-SETTLED = "/var/lib/deck/ext-engine"
+SETTLED = "/var/lib/pocketop/ext-engine"
 ETC, OWN, MINE = "/etc/pkt-fresh.conf", "/usr/local/share/pkt-fresh", HOME + "/.config/t-fresh.conf"
 
 
@@ -176,15 +176,15 @@ class FreshUbuntuTest(EngineBase):
         sh("apt-get purge -y pkt-solo")
 
 
-BOOK, DECK = STATE + "/engine/packages.json", "/var/lib/deck"
-PACK_LIST = "/usr/local/share/deck/desktop-pack.list"
-MARKS = tuple(DECK + "/" + n for n in ("status.before-desktop", "desktop-packages", "desktop-installed"))
-NAMES = DECK + "/desktop-pack-names"
+BOOK, POCKETOP = STATE + "/engine/packages.json", "/var/lib/pocketop"
+PACK_LIST = "/usr/local/share/pocketop/desktop-pack.list"
+MARKS = tuple(POCKETOP + "/" + n for n in ("status.before-desktop", "desktop-packages", "desktop-installed"))
+NAMES = POCKETOP + "/desktop-pack-names"
 
 
 class DesktopAfterTest(EngineBase):
     """터미널 확장(t-term)을 먼저 깔고 데스크탑을 나중에 깐 우분투 (#167). 데스크탑 팩은 먼저 있던 pkt-lib 와 pkt-clip 을 제 것으로 적지 않고,
-    deck-desktop-install 은 kwin 을 묶어(hold) 둔다. pkt-lib 는 kwin 이 기대고, pkt-clip 은 아무도 기대지 않는 데스크탑의 것이다"""
+    pocketop-desktop-install 은 kwin 을 묶어(hold) 둔다. pkt-lib 는 kwin 이 기대고, pkt-clip 은 아무도 기대지 않는 데스크탑의 것이다"""
     def setUp(self):
         self.term = bundle("t-term", permissions=dict(apt=["pkt-term", "pkt-clip"]))
         self.office = bundle("t-office", permissions=dict(apt=["pkt-app"]))
@@ -201,7 +201,7 @@ class DesktopAfterTest(EngineBase):
         self.same()
 
     def desktop(self, *added):
-        """deck-desktop-install 이 하는 일 가운데 엔진이 보는 것. added: 팩이 더한 이름"""
+        """pocketop-desktop-install 이 하는 일 가운데 엔진이 보는 것. added: 팩이 더한 이름"""
         put(MARKS[0], read("/var/lib/dpkg/status"))
         put(MARKS[1], "".join(n + "\n" for n in added))
         put(MARKS[2], "pack=test-desktop\nlook=ubuntu\nkde=test-desktop\n")
@@ -210,7 +210,7 @@ class DesktopAfterTest(EngineBase):
         sh("apt-mark hold pkt-kwin")
 
     def no_desktop(self):
-        """deck-desktop-remove 가 하는 일"""
+        """pocketop-desktop-remove 가 하는 일"""
         sh("apt-mark unhold pkt-kwin; apt-get purge -y pkt-kwin")
         for p in (*MARKS, NAMES, PACK_LIST):
             if os.path.exists(p):
@@ -380,7 +380,7 @@ class DesktopAfterTest(EngineBase):
         self.assertEqual(["pkt-clip", "pkt-kwin", "pkt-lib", "pkt-solo"], self.here("pkt-clip", "pkt-kwin", "pkt-lib", "pkt-solo"))
         self.no_desktop()
         sh("apt-get purge -y pkt-clip pkt-lib pkt-solo")
-        # 청한 이름이 팩에는 없고 deck-desktop-install 이 따로 까는 것이다. 이 설치는 apt 를 부르기도 전에 끊겼다
+        # 청한 이름이 팩에는 없고 pocketop-desktop-install 이 따로 까는 것이다. 이 설치는 apt 를 부르기도 전에 끊겼다
         engine("install", bundle("t-cut", permissions=dict(apt=["pkt-solo"])), env=dict(POCKETOP_ENGINE_DIE_AT="recorded"))
         self.desktop("pkt-kwin")
         sh("apt-get install -y pkt-solo")

@@ -23,7 +23,7 @@ import zipfile
 PKG = "io.github.gjaku1031.pocketop"
 DEBUG_ONLY = {PKG + ".vt.VtTestActivity"}
 # 폰의 다른 앱이 부를 수 있는 것. 늘리려면 왜 안전한지 AndroidManifest.xml 에 적고 여기 더한다
-EXPORTED = {PKG + ".DeckActivity", PKG + ".AutoStartReceiver"}
+EXPORTED = {PKG + ".PocketopActivity", PKG + ".AutoStartReceiver"}
 # 안드로이드의 클래스. D8 이 debug 에만, 낮은 판에 없는 것의 빈 껍데기를 이 이름으로 넣는다 (폰에서는 안드로이드의 것이 이긴다)
 PLATFORM = ("Landroid/", "Ldalvik/")
 # D8 의 도우미. debug 에는 쓰지 않는 것까지 들어가니 release 의 코드가 가리키는 것만 본다 (annotations 는 실행에 쓰이지 않는다)
@@ -185,7 +185,7 @@ def selftest():
             out += f'      E: activity (line=3)\n        A: {ns}name(0x01010003)="{PKG}.{name}" (Raw: "x")\n        A: {ns}exported(0x01010010)={exported}\n'
         return out
 
-    main, vt = ("DeckActivity", "true"), ("vt.VtTestActivity", "true")
+    main, vt = ("PocketopActivity", "true"), ("vt.VtTestActivity", "true")
     good = apk(["La/B;", "La/C;"], ["Java_a_B_x", "JNI_OnLoad", "other"], ["assets/x"])
     assert good[0] == {"La/B;", "La/C;"}, good
     assert good[1] == {"lib/arm64-v8a/libx.so": {"Java_a_B_x", "JNI_OnLoad"}}, good

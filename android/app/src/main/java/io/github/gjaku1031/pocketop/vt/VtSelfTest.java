@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 @NotShown("디버그 인텐트의 답과 로그")
 public final class VtSelfTest {
     public static void run() {
-        String T = "DeckVtTest";
+        String T = "PocketopVtTest";
         try (GhosttyVt vt = new GhosttyVt(40, 6, 1000)) {
             String s = "Hello, \033[1;32mworld\033[0m!\r\n한글 테스트 👨‍💻 ok\r\n\033[38;2;255;128;0morange\033[0m \033[4:3mcurly\033[0m\r\n\033[c";
             byte[] in = s.getBytes(StandardCharsets.UTF_8);

@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-/** Deck 알림의 코어 (#16): 요청의 줄, 생체 확인을 지나는 허용, 지난 알림 */
+/** Pocketop 알림의 코어 (#16): 요청의 줄, 생체 확인을 지나는 허용, 지난 알림 */
 @Timeout(20)
 class NoticesTest {
     private static final class Disk implements PastNotices.Store {
@@ -32,13 +32,13 @@ class NoticesTest {
         boolean secure = true;
         int asked;
         Runnable ok;
-        DeckRequest shown;
+        PocketopRequest shown;
 
         FakeGate(UnlockSkip skip) { this.skip = skip; }
         FakeGate() { this(new UnlockSkip(false)); }
         @Override public boolean skip() { return skip.on(); }
         @Override public boolean secure() { return secure; }
-        @Override public void unlock(DeckRequest r, Runnable ok) { asked++; shown = r; this.ok = ok; }
+        @Override public void unlock(PocketopRequest r, Runnable ok) { asked++; shown = r; this.ok = ok; }
     }
 
     private final Disk disk = new Disk();
@@ -57,7 +57,7 @@ class NoticesTest {
         List<Notices.Answer> got = new ArrayList<>();
         FakeGate gate = new FakeGate();
         for (String option : new String[]{"그대로 두기", null}) for (boolean chosen : new boolean[]{true, false}) {
-            notices.allow(notices.post(DeckRequest.approve("제목", "글", null, option), got::add), gate, chosen);
+            notices.allow(notices.post(PocketopRequest.approve("제목", "글", null, option), got::add), gate, chosen);
             gate.ok.run();
         }
         assertEquals(List.of(true, false, false, false), got.stream().map(Notices.Answer::option).toList());
@@ -117,7 +117,7 @@ class NoticesTest {
     }
 
     @Test void 생체_확인_창은_본문까지_받는다() {
-        long id = notices.post(DeckRequest.approve("우분투 교체", "keep_home = false"), a -> { });
+        long id = notices.post(PocketopRequest.approve("우분투 교체", "keep_home = false"), a -> { });
         FakeGate gate = new FakeGate();
         notices.allow(id, gate);
         assertEquals("keep_home = false", gate.shown.body(), "제목이 같은 두 요청을 확인 창에서 가를 수 있어야 한다");
@@ -158,7 +158,7 @@ class NoticesTest {
     // ================= 요청의 줄 =================
     @Test void 답은_한_번만_받는다() {
         List<Outcome> got = new ArrayList<>();
-        long id = notices.post(DeckRequest.approve("a", ""), a -> got.add(a.outcome()));
+        long id = notices.post(PocketopRequest.approve("a", ""), a -> got.add(a.outcome()));
         FakeGate gate = new FakeGate();
         notices.allow(id, gate);
         notices.deny(id);
@@ -168,7 +168,7 @@ class NoticesTest {
     }
 
     @Test void 시간이_넘으면_거절이고_안_읽음으로_센다() throws Exception {
-        assertEquals(Outcome.EXPIRED, notices.ask(DeckRequest.approve("a", ""), 20).outcome());
+        assertEquals(Outcome.EXPIRED, notices.ask(PocketopRequest.approve("a", ""), 20).outcome());
         assertTrue(notices.waiting().isEmpty());
         assertEquals(1, notices.unread());
         notices.markRead();
@@ -176,7 +176,7 @@ class NoticesTest {
     }
 
     @Test void 기다리는_스레드를_멈추면_요청도_사라진다() throws Exception {
-        Thread t = new Thread(() -> { try { notices.ask(DeckRequest.approve("a", ""), 60_000); } catch (InterruptedException expected) { } });
+        Thread t = new Thread(() -> { try { notices.ask(PocketopRequest.approve("a", ""), 60_000); } catch (InterruptedException expected) { } });
         t.start();
         waitForOne();
         t.interrupt();
@@ -187,24 +187,24 @@ class NoticesTest {
 
     @Test void 같은_열쇠의_요청은_새_것이_갈아_끼운다() {
         List<String> got = new ArrayList<>();
-        notices.post(DeckRequest.act("k", "앞", "", "열기"), a -> got.add("앞 " + a.outcome()));
-        notices.post(DeckRequest.act("k", "뒤", "", "열기"), a -> got.add("뒤 " + a.outcome()));
+        notices.post(PocketopRequest.act("k", "앞", "", "열기"), a -> got.add("앞 " + a.outcome()));
+        notices.post(PocketopRequest.act("k", "뒤", "", "열기"), a -> got.add("뒤 " + a.outcome()));
         assertEquals(1, notices.waiting().size());
         assertEquals(Notices.Allow.DONE, notices.allow(notices.waiting().get(0).id(), new FakeGate()), "여는 것뿐인 요청에는 생체 확인이 없다");
         assertEquals(List.of("앞 WITHDRAWN", "뒤 ALLOWED"), got);
     }
 
     @Test void 거둔_안내는_지난_알림에_남지_않는다() {
-        notices.post(DeckRequest.show("pin", "페어링", "", "4321"), a -> { });
+        notices.post(PocketopRequest.show("pin", "페어링", "", "4321"), a -> { });
         notices.withdraw("pin");
         assertTrue(notices.waiting().isEmpty());
         assertTrue(notices.past().isEmpty());
     }
 
     @Test void 비밀값_요청은_허용으로_끝낼_수_없고_허용_요청은_값으로_끝낼_수_없다() {
-        long s = notices.post(DeckRequest.secret("비밀번호", "", "칸"), a -> { });
+        long s = notices.post(PocketopRequest.secret("비밀번호", "", "칸"), a -> { });
         assertThrows(IllegalArgumentException.class, () -> notices.allow(s, new FakeGate()));
-        long a = notices.post(DeckRequest.approve("위험", ""), x -> { });
+        long a = notices.post(PocketopRequest.approve("위험", ""), x -> { });
         assertThrows(IllegalArgumentException.class, () -> notices.enter(a, "x".toCharArray()));
         assertEquals(2, notices.waiting().size());
     }
@@ -212,17 +212,17 @@ class NoticesTest {
     @Test void 모니터의_하기_길은_하기_요청만_끝낸다() {
         // 모니터의 키와 마우스는 게스트나 adb input 이 흉내 낼 수 있다: 생체 확인이 있어야 하는 허용이 이 길로 끝나면 안 된다 (#19, ADR-0038)
         List<Notices.Answer> got = new ArrayList<>();
-        long approve = notices.post(DeckRequest.approve("위험", ""), got::add);
-        long secret = notices.post(DeckRequest.secret("비밀번호", "", "칸"), got::add);
-        long show = notices.post(DeckRequest.show("pin", "번호", "", "1234"), got::add);
-        long allow = notices.post(DeckRequest.allow("고친 확장", "바뀌는 파일", new DeckRequest.Checklist("", null, "", List.of())), got::add);
+        long approve = notices.post(PocketopRequest.approve("위험", ""), got::add);
+        long secret = notices.post(PocketopRequest.secret("비밀번호", "", "칸"), got::add);
+        long show = notices.post(PocketopRequest.show("pin", "번호", "", "1234"), got::add);
+        long allow = notices.post(PocketopRequest.allow("고친 확장", "바뀌는 파일", new PocketopRequest.Checklist("", null, "", List.of())), got::add);
         assertFalse(notices.act(approve));
         assertFalse(notices.act(allow), "본인 확인이 없어도 폰에서만 (ADR-0064)");
         assertFalse(notices.act(secret));
         assertFalse(notices.act(show));
         assertTrue(got.isEmpty());
         assertEquals(4, notices.waiting().size());
-        long act = notices.post(DeckRequest.act("install", "새 판", "", "설치"), got::add);
+        long act = notices.post(PocketopRequest.act("install", "새 판", "", "설치"), got::add);
         assertTrue(notices.act(act));
         assertEquals(Outcome.ALLOWED, got.get(0).outcome());
         assertFalse(notices.act(act), "끝난 요청");
@@ -231,7 +231,7 @@ class NoticesTest {
     /** 화면 잠금이 있어도 본인 확인 창을 띄우지 않고 끝난다 (ADR-0064) */
     @Test void 허용만_받는_요청은_폰에서_한_번에_끝난다() {
         List<Notices.Answer> got = new ArrayList<>();
-        long id = notices.post(DeckRequest.allow("고친 확장", "바뀌는 파일", new DeckRequest.Checklist("", null, "", List.of())), got::add);
+        long id = notices.post(PocketopRequest.allow("고친 확장", "바뀌는 파일", new PocketopRequest.Checklist("", null, "", List.of())), got::add);
         assertEquals(Notices.Allow.DONE, notices.allow(id, TestNotices.locked(new UnlockSkip(false))));
         assertEquals(Outcome.ALLOWED, got.get(0).outcome());
         assertTrue(notices.waiting().isEmpty());
@@ -250,7 +250,7 @@ class NoticesTest {
     }
 
     @Test void 끝난_요청에_넣은_비밀값은_지운다() {
-        long id = notices.post(DeckRequest.secret("비밀번호", "", "칸"), a -> { });
+        long id = notices.post(PocketopRequest.secret("비밀번호", "", "칸"), a -> { });
         notices.deny(id);
         char[] c = "hunter2".toCharArray();
         assertFalse(notices.enter(id, c));
@@ -258,8 +258,8 @@ class NoticesTest {
     }
 
     @Test void 본문과_코드는_지난_알림에_저장하지_않는다() {
-        long a = notices.post(DeckRequest.approve("내보내기", "path = example.deckbak"), x -> { });
-        long p = notices.post(DeckRequest.show("pin", "페어링", "본문", "4321"), x -> { });
+        long a = notices.post(PocketopRequest.approve("내보내기", "path = example.deckbak"), x -> { });
+        long p = notices.post(PocketopRequest.show("pin", "페어링", "본문", "4321"), x -> { });
         notices.deny(a);
         notices.deny(p);
         assertEquals(2, notices.past().size());
@@ -268,8 +268,8 @@ class NoticesTest {
 
     // ================= 지난 알림 =================
     @Test void 기다리는_동안_앱이_죽으면_거절로_남는다() {
-        notices.post(DeckRequest.approve("토큰 지우기", ""), a -> { });
-        notices.post(DeckRequest.act("i", "설치", "", "설치"), a -> { });
+        notices.post(PocketopRequest.approve("토큰 지우기", ""), a -> { });
+        notices.post(PocketopRequest.act("i", "설치", "", "설치"), a -> { });
         assertTrue(notices.past().isEmpty(), "기다리는 것은 아직 지난 알림이 아니다");
         notices = new Notices(() -> now, disk);   // 다시 뜬 프로세스
         assertTrue(notices.waiting().isEmpty());
@@ -280,17 +280,17 @@ class NoticesTest {
     }
 
     @Test void 지난_알림은_새_것부터_정한_수까지만() {
-        for (int i = 0; i < PastNotices.MAX + 5; i++) { now = i; notices.deny(notices.post(DeckRequest.approve("t" + i, ""), a -> { })); }
+        for (int i = 0; i < PastNotices.MAX + 5; i++) { now = i; notices.deny(notices.post(PocketopRequest.approve("t" + i, ""), a -> { })); }
         assertEquals(PastNotices.MAX, notices.past().size());
         assertEquals("t" + (PastNotices.MAX + 4), notices.past().get(0).title());
     }
 
     @Test void 비워도_기다리는_요청은_남고_답도_그대로_받는다() {
         List<Outcome> got = new ArrayList<>();
-        long approve = notices.post(DeckRequest.approve("허용할 일", ""), a -> got.add(a.outcome()));
-        notices.post(DeckRequest.act("i", "설치", "", "설치"), a -> got.add(a.outcome()));
+        long approve = notices.post(PocketopRequest.approve("허용할 일", ""), a -> got.add(a.outcome()));
+        notices.post(PocketopRequest.act("i", "설치", "", "설치"), a -> got.add(a.outcome()));
         notices.tell("확장의 알림");
-        notices.deny(notices.post(DeckRequest.approve("끝난 일", ""), a -> { }));
+        notices.deny(notices.post(PocketopRequest.approve("끝난 일", ""), a -> { }));
         int[] changes = {0};
         notices.addObserver(() -> changes[0]++);
         notices.clearPast();
@@ -348,7 +348,7 @@ class NoticesTest {
     }
 
     @Test void 치던_비밀값은_시한이_지나도_받는다() throws Exception {
-        java.util.concurrent.FutureTask<Notices.Answer> asking = new java.util.concurrent.FutureTask<>(() -> notices.ask(DeckRequest.secret("암호", "", ""), 300));
+        java.util.concurrent.FutureTask<Notices.Answer> asking = new java.util.concurrent.FutureTask<>(() -> notices.ask(PocketopRequest.secret("암호", "", ""), 300));
         new Thread(asking).start();
         while (notices.waiting().isEmpty()) Thread.sleep(1);
         long id = notices.waiting().get(0).id();
@@ -361,9 +361,9 @@ class NoticesTest {
     }
 
     @Test void 치지_않은_비밀값_요청은_시한에_끝난다() throws Exception {
-        long other = notices.post(DeckRequest.secret("다른 것", "", ""), a -> { });
+        long other = notices.post(PocketopRequest.secret("다른 것", "", ""), a -> { });
         notices.typed(other);
-        assertEquals(Outcome.EXPIRED, notices.ask(DeckRequest.secret("암호", "", ""), 20).outcome());
+        assertEquals(Outcome.EXPIRED, notices.ask(PocketopRequest.secret("암호", "", ""), 20).outcome());
     }
 
     // ================= 모달에 보일 것 =================
@@ -373,9 +373,9 @@ class NoticesTest {
 
     @Test void 모달은_온_차례로_하나씩_미룬_것은_다시_누를_때까지_뜨지_않는다() {
         assertEquals(ModalRule.Act.KEEP, update(0));
-        long a = notices.post(DeckRequest.approve("a", ""), x -> { });
+        long a = notices.post(PocketopRequest.approve("a", ""), x -> { });
         assertEquals(ModalRule.Act.SWAP, update(0));
-        long b = notices.post(DeckRequest.approve("b", ""), x -> { });
+        long b = notices.post(PocketopRequest.approve("b", ""), x -> { });
         assertEquals(ModalRule.Act.COUNT, update(0), "보이는 요청은 그대로, 수만 바뀐다");
         assertEquals(a, rule.shown().waiting().id());
         assertEquals(1, rule.shown().at());
@@ -383,7 +383,7 @@ class NoticesTest {
         rule.later(notices.waiting());
         update(0);
         assertNull(rule.shown());
-        long c = notices.post(DeckRequest.approve("c", ""), x -> { });
+        long c = notices.post(PocketopRequest.approve("c", ""), x -> { });
         update(0);
         assertEquals(c, rule.shown().waiting().id(), "새로 온 것은 뜬다");
         rule.again(notices.waiting());
@@ -392,14 +392,14 @@ class NoticesTest {
         assertEquals(b, rule.shown().waiting().id());
     }
 
-    private static DeckRequest offer() { return DeckRequest.offer("offer", "옮길까요?", "", "옮기기", null); }
+    private static PocketopRequest offer() { return PocketopRequest.offer("offer", "옮길까요?", "", "옮기기", null); }
 
     @Test void 조용한_권유는_사람이_알림을_눌러야_뜬다() {
         long quiet = notices.post(offer(), x -> { });
         assertEquals(ModalRule.Act.KEEP, update(0));
         assertNull(rule.shown());
         assertEquals(1, notices.waiting().size(), "알림 타일과 시스템 알림에서는 기다린다");
-        long b = notices.post(DeckRequest.approve("b", ""), x -> { });
+        long b = notices.post(PocketopRequest.approve("b", ""), x -> { });
         update(0);
         assertEquals(b, rule.shown().waiting().id(), "뒤에 온 허용은 그대로 뜬다");
         notices.deny(b);
@@ -426,7 +426,7 @@ class NoticesTest {
     @Test void 같은_일을_창으로_다시_물으면_바로_뜬다() {
         notices.post(offer(), x -> { });
         update(0);
-        long loud = notices.post(DeckRequest.act("offer", "옮길까요?", "", "옮기기"), x -> { });
+        long loud = notices.post(PocketopRequest.act("offer", "옮길까요?", "", "옮기기"), x -> { });
         update(0);
         assertEquals(loud, rule.shown().waiting().id());
         assertEquals(1, notices.waiting().size());
@@ -434,8 +434,8 @@ class NoticesTest {
 
     @Test void 창이_바뀐_직후에_댄_손가락은_새_요청에_닿지_않는다() {
         // 사용자가 A 를 읽고 누르려는 순간 부른 쪽이 A 를 그만두면 같은 자리에 B 가 뜬다
-        long a = notices.post(DeckRequest.approve("우분투 교체", "keep_home = true"), x -> { });
-        notices.post(DeckRequest.approve("우분투 교체", "keep_home = false"), x -> { });
+        long a = notices.post(PocketopRequest.approve("우분투 교체", "keep_home = true"), x -> { });
+        notices.post(PocketopRequest.approve("우분투 교체", "keep_home = false"), x -> { });
         update(1_000);
         assertTrue(rule.takes(5_000));
         notices.deny(a);
@@ -446,15 +446,15 @@ class NoticesTest {
     }
 
     @Test void 뒤에_새_요청이_와도_보던_창의_누름은_그대로_받는다() {
-        notices.post(DeckRequest.approve("a", ""), x -> { });
+        notices.post(PocketopRequest.approve("a", ""), x -> { });
         update(0);
-        notices.post(DeckRequest.approve("b", ""), x -> { });
+        notices.post(PocketopRequest.approve("b", ""), x -> { });
         assertEquals(ModalRule.Act.COUNT, update(5_000));
         assertTrue(rule.takes(5_000), "요청을 잇달아 보내 거절을 막지 못한다");
     }
 
-    private static DeckRequest listed(String title) {
-        return DeckRequest.approve(title, "", new DeckRequest.Checklist("무엇", null, "늘", List.of(new DeckRequest.Group("명령", List.of("a", "b"), true))));
+    private static PocketopRequest listed(String title) {
+        return PocketopRequest.approve(title, "", new PocketopRequest.Checklist("무엇", null, "늘", List.of(new PocketopRequest.Group("명령", List.of("a", "b"), true))));
     }
 
     @Test void 긴_목록은_끝을_본_뒤에만_허용을_받는다() {
@@ -489,14 +489,14 @@ class NoticesTest {
     }
 
     @Test void 목록이_없는_요청은_바로_허용할_수_있다() {
-        notices.post(DeckRequest.approve("a", ""), x -> { });
+        notices.post(PocketopRequest.approve("a", ""), x -> { });
         update(0);
         assertFalse(rule.unread());
         assertFalse(rule.saw(1, 1, 1, 1_000));
     }
 
     @Test void 화면_잠금_안내는_닫을_때까지_다음_요청에_밀리지_않는다() {
-        notices.post(DeckRequest.approve("a", ""), x -> { });
+        notices.post(PocketopRequest.approve("a", ""), x -> { });
         update(0);
         rule.guide(5_000);
         assertEquals(ModalRule.Act.KEEP, update(6_000));
@@ -508,16 +508,16 @@ class NoticesTest {
 
     @Test void 막는_버튼이_없는_요청은_막지_못한다() {
         List<Outcome> got = new ArrayList<>();
-        long plain = notices.post(DeckRequest.act(null, "앞", "", "하기"), a -> got.add(a.outcome()));
+        long plain = notices.post(PocketopRequest.act(null, "앞", "", "하기"), a -> got.add(a.outcome()));
         notices.block(plain);
         assertEquals(List.of(), got);
-        long theirs = notices.post(DeckRequest.act(null, "확장", "", "예").from("아니오", "받지 않기"), a -> got.add(a.outcome()));
+        long theirs = notices.post(PocketopRequest.act(null, "확장", "", "예").from("아니오", "받지 않기"), a -> got.add(a.outcome()));
         notices.block(theirs);
         assertEquals(List.of(Outcome.BLOCKED), got);
     }
 
     @Test void 거듭_알려도_다른_지난_알림을_밀어내지_않는다() {
-        notices.deny(notices.post(DeckRequest.act(null, "남을 것", "", "하기"), a -> { }));
+        notices.deny(notices.post(PocketopRequest.act(null, "남을 것", "", "하기"), a -> { }));
         for (int i = 0; i < PastNotices.MAX * 2; i++) notices.tell("확장의 알림");
         assertEquals(List.of("확장의 알림", "남을 것"), notices.past().stream().map(Notices.Past::title).toList());
         assertEquals(1, notices.unread());

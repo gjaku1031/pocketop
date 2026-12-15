@@ -53,12 +53,12 @@ class MonitorModalFlowTest {
         if (c != null) assertEquals(c.count(), m.count);
     }
 
-    private long post(DeckRequest r) { long id = notices.post(r, answers::add); check(); return id; }
+    private long post(PocketopRequest r) { long id = notices.post(r, answers::add); check(); return id; }
     private void key(Key k) { now += GUARD; m.flow.key(k, true, now, now); check(); }
     private void click(Side s) { now += GUARD; m.flow.rule.press(s, now); m.flow.release(s, now); check(); }
 
-    private static DeckRequest install() { return DeckRequest.approve("확장 설치", "my.ext 1.0.0"); }
-    private static DeckRequest act() { return DeckRequest.act("key", "새 판 설치", "설치 창을 엽니다", "설치"); }
+    private static PocketopRequest install() { return PocketopRequest.approve("확장 설치", "my.ext 1.0.0"); }
+    private static PocketopRequest act() { return PocketopRequest.act("key", "새 판 설치", "설치 창을 엽니다", "설치"); }
 
     @Test void 확인을_누르면_창이_닫히고_입력이_풀리고_요청은_폰에서_기다린다() {
         for (Runnable ok : List.<Runnable>of(() -> key(Key.YES), () -> click(Side.YES))) {
@@ -178,7 +178,7 @@ class MonitorModalFlowTest {
                 switch (what) {
                     case 0: notices.post(install(), answers::add); break;
                     case 1: notices.post(act(), answers::add); break;
-                    case 2: notices.post(DeckRequest.secret("비밀번호", "", "비밀번호"), answers::add); break;
+                    case 2: notices.post(PocketopRequest.secret("비밀번호", "", "비밀번호"), answers::add); break;
                     case 3: m.flow.key(Key.YES, true, now, now); break;
                     case 4: m.flow.key(Key.NO, true, now, now); break;
                     case 5: m.flow.rule.press(Side.YES, now); m.flow.release(Side.YES, now); break;

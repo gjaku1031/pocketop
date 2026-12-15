@@ -39,7 +39,7 @@ public final class Guide {
     }
 
     /** 백업에 담지 않는다 ({@code BackupPrefs}): 다른 폰에서는 권한부터 다시다 */
-    public static final String PREFS = "deck-guide";
+    public static final String PREFS = "pocketop-guide";
     private static final String STEP = "step", DONE = "done", NOTICES = "notices", INSTALLING = "installing", METERED = "metered-";
 
     private final Store store;

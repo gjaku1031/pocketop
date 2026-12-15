@@ -21,18 +21,18 @@ import java.util.List;
 public record DeskCard(String id, float h, PaintOps ops, boolean press, DesktopBar.PanelOps panel) {
     static final float W = 300, PAD = 14, RADIUS = 12;
     private static final float TITLE_H = 24, BIG = 22, BIG_H = 32, GRAPH_H = 56;
-    private static final DeckPaint.Weight REG = DeckPaint.Weight.REGULAR, M = DeckPaint.Weight.MEDIUM, B = DeckPaint.Weight.BOLD;
+    private static final PocketopPaint.Weight REG = PocketopPaint.Weight.REGULAR, M = PocketopPaint.Weight.MEDIUM, B = PocketopPaint.Weight.BOLD;
 
     private interface Inner { float draw(PaintOps p); }
 
     /** @param tap 확장이 누르면 할 일을 적었다 */
-    public static DeskCard of(DeckPaint measure, WidgetEngine.Shown s, boolean tap) {
+    public static DeskCard of(PocketopPaint measure, WidgetEngine.Shown s, boolean tap) {
         DesktopBar.PanelOps panel = WidgetChip.panel(measure, s);
         return card(measure, s.widget().id(), p -> draw(p, s), tap || s.stopped() || panel != null, panel);
     }
 
     /** 놓았는데 보일 위젯이 없다: 어디서 고르는지 */
-    public static DeskCard empty(DeckPaint measure) {
+    public static DeskCard empty(PocketopPaint measure) {
         return card(measure, "", p -> {
             float y = PAD - 4;
             for (String line : Texts.get(R.string.desk_empty).split("\n")) {
@@ -43,7 +43,7 @@ public record DeskCard(String id, float h, PaintOps ops, boolean press, DesktopB
         }, false, null);
     }
 
-    private static DeskCard card(DeckPaint measure, String id, Inner inner, boolean press, DesktopBar.PanelOps panel) {
+    private static DeskCard card(PocketopPaint measure, String id, Inner inner, boolean press, DesktopBar.PanelOps panel) {
         float h = inner.draw(new PaintOps(measure));   // 바탕이 먼저 그려져야 해서 높이부터 잰다
         PaintOps p = new PaintOps(measure);
         p.fillRound(0, 0, W, h, RADIUS, Palette.BASE);
@@ -94,7 +94,7 @@ public record DeskCard(String id, float h, PaintOps ops, boolean press, DesktopB
         return y + BIG_H + PAD - 4;
     }
 
-    /** 이름과 지금 글, 그 아래 홈 안에 지난 값을 이은 선 (폰 덱의 GraphView 와 같은 규칙) */
+    /** 이름과 지금 글, 그 아래 홈 안에 지난 값을 이은 선 (폰 화면의 GraphView 와 같은 규칙) */
     private static float graph(PaintOps p, String label, WidgetValue v, List<Float> history) {
         float l = PAD, r = W - PAD, y = PAD - 4, top = y + WidgetChip.ROW_H + 2, low = top + GRAPH_H - 6, high = top + 6;
         String now = p.fit(v.text(), (r - l) / 2, 13, M);

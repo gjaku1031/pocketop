@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 docs/third-party.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 docs/third-party.md
 // 원본: DroidDeck (https://github.com/Droid-Deck/DroidDeck), GPL-3.0
 #define _GNU_SOURCE
 #include "sc_layer.h"
@@ -6,13 +6,13 @@
 #include "droiddeck_color.h"
 #include "vk_present.h"
 #include "framegen_bridge.h"
-#include "monitor_pace.h" /* Deck: 모니터 박자 (#13, ADR-0019) */
+#include "monitor_pace.h" /* Pocketop: 모니터 박자 (#13, ADR-0019) */
 #include <android/hardware_buffer.h>
 #include <android/native_window.h>
 #include <android/rect.h>
 #include <dlfcn.h>
 #include <errno.h>
-#include <fcntl.h> /* Deck: (#13) */
+#include <fcntl.h> /* Pocketop: (#13) */
 #include <math.h>
 #include <poll.h>
 #include <pthread.h>
@@ -71,8 +71,8 @@ static struct {
     void (*setDesiredHdrHeadroom)(ASurfaceTransaction *, ASurfaceControl *, float);
     void (*setEnableBackPressure)(ASurfaceTransaction *, ASurfaceControl *, bool);
     void (*setDesiredPresentTime)(ASurfaceTransaction *, int64_t);
-    int (*presentFence)(ASurfaceTransactionStats *); /* Deck: 모니터 박자의 비교용 (#13) */
-    int64_t (*latchTime)(ASurfaceTransactionStats *); /* Deck: 박자 원시 기록 (#13, F-24) */
+    int (*presentFence)(ASurfaceTransactionStats *); /* Pocketop: 모니터 박자의 비교용 (#13) */
+    int64_t (*latchTime)(ASurfaceTransactionStats *); /* Pocketop: 박자 원시 기록 (#13, F-24) */
     int state;
 } api;
 
@@ -116,8 +116,8 @@ static int load_api(void) {
     SYM(setDesiredHdrHeadroom, "ASurfaceTransaction_setDesiredHdrHeadroom");
     SYM(setEnableBackPressure, "ASurfaceTransaction_setEnableBackPressure");
     SYM(setDesiredPresentTime, "ASurfaceTransaction_setDesiredPresentTime");
-    SYM(presentFence, "ASurfaceTransactionStats_getPresentFenceFd"); /* Deck: (#13) */
-    SYM(latchTime, "ASurfaceTransactionStats_getLatchTime"); /* Deck: (#13) */
+    SYM(presentFence, "ASurfaceTransactionStats_getPresentFenceFd"); /* Pocketop: (#13) */
+    SYM(latchTime, "ASurfaceTransactionStats_getLatchTime"); /* Pocketop: (#13) */
 #undef SYM
     if (!api.createFromWindow || !api.release || !api.txCreate || !api.txDelete || !api.txApply ||
         !api.setBuffer || !api.setZOrder || !api.setVisibility || !api.setGeometry ||
@@ -232,7 +232,7 @@ struct complete_ctx {
     int prev_slot;
     void *prev_token;
     int retire;
-    int64_t sent_ns; /* Deck: (Pocketop #99) 줄에 선 시간을 안다 */
+    int64_t sent_ns; /* Pocketop: (Pocketop #99) 줄에 선 시간을 안다 */
 };
 
 static int64_t now_ns(void) {
@@ -294,7 +294,7 @@ static void apply_present_time(ASurfaceTransaction *tx, int game) {
 
 static void on_complete(void *context, ASurfaceTransactionStats *stats) {
     struct complete_ctx *ctx = context;
-    /* Deck: (#13, ADR-0019) 화면 레이어가 모니터에 실제로 표시된 시각을 잰다. 이전 버퍼의 release fence 는
+    /* Pocketop: (#13, ADR-0019) 화면 레이어가 모니터에 실제로 표시된 시각을 잰다. 이전 버퍼의 release fence 는
      * 새 버퍼가 모니터에 표시되는 vsync 에 신호되므로, 그 fence 를 하나 복사해 모니터 박자에 넘긴다 */
     int paced_fd = -1;
     pthread_mutex_lock(&g_lock);
@@ -304,16 +304,16 @@ static void on_complete(void *context, ASurfaceTransactionStats *stats) {
         if (s->release_fd >= 0) close(s->release_fd);
         s->release_fd = fd;
         s->busy = 0;
-        if (fd >= 0 && ctx->layer == SC_LAYER_GAME) paced_fd = fcntl(fd, F_DUPFD_CLOEXEC, 0); /* Deck: (#13) */
+        if (fd >= 0 && ctx->layer == SC_LAYER_GAME) paced_fd = fcntl(fd, F_DUPFD_CLOEXEC, 0); /* Pocketop: (#13) */
     }
     if (g_pending_cb > 0) g_pending_cb--;
     pthread_mutex_unlock(&g_lock);
     if (ctx->prev_token) {
         int fd = (stats && ctx->sc) ? api.prevReleaseFence(stats, ctx->sc) : -1;
-        if (fd >= 0 && ctx->layer == SC_LAYER_GAME && paced_fd < 0) paced_fd = fcntl(fd, F_DUPFD_CLOEXEC, 0); /* Deck: (#13) */
+        if (fd >= 0 && ctx->layer == SC_LAYER_GAME && paced_fd < 0) paced_fd = fcntl(fd, F_DUPFD_CLOEXEC, 0); /* Pocketop: (#13) */
         ahb_swapchain_layer_released(ctx->prev_token, fd);
     }
-    /* Deck: (#13) 화면 레이어에서 이전 버퍼를 갈아 치운 트랜잭션만 넘긴다 (새 프레임, 숨기기·물리기의 빈 버퍼).
+    /* Pocketop: (#13) 화면 레이어에서 이전 버퍼를 갈아 치운 트랜잭션만 넘긴다 (새 프레임, 숨기기·물리기의 빈 버퍼).
      * 이전 버퍼가 없으면(첫 프레임, 같은 버퍼를 다시 올림) release fence 가 없으니 뺀다. 이전 버퍼가 있었는데 fence 를
      * 못 받았으면 -1 로 넘겨 pace 줄의 `없음` 에 세게 한다. paced_fd 는 이 조건 안에서만 생기므로 여기서 다 넘어간다 */
     if (stats && ctx->layer == SC_LAYER_GAME && (ctx->prev_token || ctx->prev_slot >= 0))
@@ -329,7 +329,7 @@ static int add_complete_on(ASurfaceTransaction *tx, struct layer *l, ASurfaceCon
     if (!ctx) return -1;
     ctx->sc = sc; ctx->layer = (int)(l - g_layers); ctx->prev_slot = prev_slot;
     ctx->prev_token = prev_token; ctx->retire = retire;
-    ctx->sent_ns = now_ns(); /* Deck: (Pocketop #99) 부르는 쪽이 곧 보낸다 */
+    ctx->sent_ns = now_ns(); /* Pocketop: (Pocketop #99) 부르는 쪽이 곧 보낸다 */
     pthread_mutex_lock(&g_lock);
     g_pending_cb++;
     pthread_mutex_unlock(&g_lock);

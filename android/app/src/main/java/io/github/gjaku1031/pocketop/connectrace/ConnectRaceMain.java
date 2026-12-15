@@ -27,24 +27,24 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * 연결 순간 경주의 셸 쪽 진입점 (#271, ADR-0030). <b>Deck 앱 프로세스가 아니다</b>: Deck 이 제 셸 권한(게스트 adb, ADR-0025)으로
- * {@code CLASSPATH=<Deck APK> app_process /system/bin io.github.gjaku1031.pocketop.connectrace.ConnectRaceMain <명령>} 을 돌린다 ({@link RaceShell}).
+ * 연결 순간 경주의 셸 쪽 진입점 (#271, ADR-0030). <b>Pocketop 앱 프로세스가 아니다</b>: Pocketop 이 제 셸 권한(게스트 adb, ADR-0025)으로
+ * {@code CLASSPATH=<Pocketop APK> app_process /system/bin io.github.gjaku1031.pocketop.connectrace.ConnectRaceMain <명령>} 을 돌린다 ({@link RaceShell}).
  * 셸 uid 라야 디스플레이 HAL 을 부를 수 있다 ({@link QtiDisplayConfig}).
  * <ul>
- * <li>{@code run <목표Hz> <폴링us> <APK 경로> [클립보드 토큰 Deck uid]}: 상주. 모니터를 꽂기 전부터 떠서 {@link RaceLoop} 를 돈다. 받는 것은
- *   클립보드 문({@link ClipDoor}, #407) 하나뿐이다: 토큰을 주면 문을 열어 Deck 이 넘긴 글을 셸 이름으로 폰 클립보드에 넣는다
+ * <li>{@code run <목표Hz> <폴링us> <APK 경로> [클립보드 토큰 Pocketop uid]}: 상주. 모니터를 꽂기 전부터 떠서 {@link RaceLoop} 를 돈다. 받는 것은
+ *   클립보드 문({@link ClipDoor}, #407) 하나뿐이다: 토큰을 주면 문을 열어 Pocketop 이 넘긴 글을 셸 이름으로 폰 클립보드에 넣는다
  *   (ADR-0030 결정 2·2-1). 경주의 설정은 시작 인자뿐이고, 끄는 길은 죽이는 것이다. APK 경로는 쓰지 않고 명령 줄에만 남긴다:
- *   Deck 이 새로 깔리면 인자가 달라져 새 상주가 옛것을 갈아 치운다 ({@link Residents}).</li>
+ *   Pocketop 이 새로 깔리면 인자가 달라져 새 상주가 옛것을 갈아 치운다 ({@link Residents}).</li>
  * <li>{@code stop}: 상주를 모두 내린다. 지금 걸린 모드는 건드리지 않는다 (다시 꽂으면 모니터의 선호 모드로 돌아간다).</li>
  * <li>{@code status}: 한 줄 ({@value #STATUS_HEAD} 로 시작): 상주가 떠 있는지, 외부 화면의 지금 모드, 마지막 결과.</li>
  * </ul>
- * 로그 태그 {@value #TAG} (셸 uid 의 로그라 Deck 의 앱 로그에는 없다: {@code adb logcat -s DeckConnectRace}).
+ * 로그 태그 {@value #TAG} (셸 uid 의 로그라 Pocketop 의 앱 로그에는 없다: {@code adb logcat -s PocketopConnectRace}).
  */
 @NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 public final class ConnectRaceMain {
-    public static final String TAG = "DeckConnectRace";
+    public static final String TAG = "PocketopConnectRace";
     static final String RUN = "run", STOP = "stop", STATUS = "status";
-    /** status·stop 이 내는 한 줄의 머리 (Deck 이 app_process 의 다른 출력과 가려 읽는다) */
+    /** status·stop 이 내는 한 줄의 머리 (Pocketop 이 app_process 의 다른 출력과 가려 읽는다) */
     static final String STATUS_HEAD = "경주 상태: ";
     /** 상주가 마지막 결과를 적어 두는 파일: status 는 다른 프로세스라 여기서 읽는다. 셸만 쓰는 폴더 */
     static final File STATUS_FILE = new File("/data/local/tmp/pocketop-connect-race.status");
@@ -160,10 +160,10 @@ public final class ConnectRaceMain {
 
     // ================= 클립보드 문 (#407) =================
     /**
-     * 127.0.0.1 의 빈 포트에 문을 열고 포트를 {@link ClipDoor#PORT_FILE} 에 적는다. 연결은 한 번에 하나씩, 상대가 Deck 의 uid 일 때만
-     * 받는다. 문이 열리지 않거나 문 스레드가 죽어도 경주는 돈다 (Deck 은 앱 이름으로 넣는다 — 팝업이 뜬다). 한 줄 (로그용)
+     * 127.0.0.1 의 빈 포트에 문을 열고 포트를 {@link ClipDoor#PORT_FILE} 에 적는다. 연결은 한 번에 하나씩, 상대가 Pocketop 의 uid 일 때만
+     * 받는다. 문이 열리지 않거나 문 스레드가 죽어도 경주는 돈다 (Pocketop 은 앱 이름으로 넣는다 — 팝업이 뜬다). 한 줄 (로그용)
      */
-    private static String openClipDoor(String token, int deckUid) {
+    private static String openClipDoor(String token, int pocketopUid) {
         ServerSocket ss;
         try {
             ss = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
@@ -179,8 +179,8 @@ public final class ConnectRaceMain {
                 try (Socket s = ss.accept()) {
                     // 토큰보다 먼저 상대의 uid: 다른 앱(옛 포트를 잡고 중계하는 것 포함)은 말을 섞기 전에 끊는다
                     int uid = DoorAuth.peerUid(s);
-                    if (uid != deckUid) {
-                        Log.w(TAG, "클립보드 문: 거절 — 상대 uid " + (uid < 0 ? "모름" : uid) + " 가 Deck(" + deckUid + ")이 아님");
+                    if (uid != pocketopUid) {
+                        Log.w(TAG, "클립보드 문: 거절 — 상대 uid " + (uid < 0 ? "모름" : uid) + " 가 Pocketop(" + pocketopUid + ")이 아님");
                         continue;
                     }
                     DoorAuth.Deadline d = new DoorAuth.Deadline(s, DOOR_AUTH_MS);
@@ -191,7 +191,7 @@ public final class ConnectRaceMain {
                     Log.w(TAG, "클립보드 문: 연결 하나 실패 (" + e.getClass().getSimpleName() + ")");
                 }
             }
-        }, "deck-clip-door");
+        }, "pocketop-clip-door");
         t.setDaemon(true);
         t.start();
         return "클립보드 문 " + where;
@@ -267,7 +267,7 @@ public final class ConnectRaceMain {
     }
 
     // ================= SurfaceFlinger 의 눈 =================
-    /** PATH 를 타지 않게 절대 경로로 (상주는 Deck 이 준 환경으로 오래 돈다) */
+    /** PATH 를 타지 않게 절대 경로로 (상주는 Pocketop 이 준 환경으로 오래 돈다) */
     private static final String DUMPSYS = "/system/bin/dumpsys";
 
     /** {@code dumpsys SurfaceFlinger --displays} 의 외부 화면 activeMode (셸 uid 라 읽을 수 있다). 못 읽으면 null */

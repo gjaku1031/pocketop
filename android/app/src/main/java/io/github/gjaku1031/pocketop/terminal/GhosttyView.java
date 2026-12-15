@@ -186,7 +186,7 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
             int y = r * lineH;
             if (!nodes) { drawRow(c, r, y); continue; }
             RenderNode node = rowNodes[r];
-            if (node == null) node = rowNodes[r] = new RenderNode("deck-term-row");
+            if (node == null) node = rowNodes[r] = new RenderNode("pocketop-term-row");
             if (screen.stale[r] || !node.hasDisplayList()) {
                 // 줄 그림은 줄 높이를 넘칠 수 있다 (2칸 글자 키움, 밑줄): 자르지 않아 예전과 같게 겹친다
                 node.setClipToBounds(false);

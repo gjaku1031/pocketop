@@ -23,7 +23,7 @@ import statistics as st
 import sys
 
 PAUSE_BEATS = 6      # 이보다 길게 비면 멈춤이 아니라 화면이 쉰 것
-QUEUE_NS = 600_000   # 보냄→집음이 한 박자보다 이만큼 넘게 길면 줄을 선 것 (cpp/deckpace/monitor_pace.c 의 QUEUED_NS 와 같은 값)
+QUEUE_NS = 600_000   # 보냄→집음이 한 박자보다 이만큼 넘게 길면 줄을 선 것 (cpp/pocketoppace/monitor_pace.c 의 QUEUED_NS 와 같은 값)
 
 
 def read(path):

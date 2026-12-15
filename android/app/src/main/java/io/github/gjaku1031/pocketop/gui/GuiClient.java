@@ -23,7 +23,7 @@ import io.github.gjaku1031.pocketop.ui.GuestCursor;
  * 붙어 있는 동안 메인 프로세스의 마이크 감시({@link Mic}, #420)를 켜 둔다.
  */
 public class GuiClient implements GuiCommands {
-    static final String TAG = "DeckGui";
+    static final String TAG = "PocketopGui";
     /** evdev 버튼 */
     public static final int BTN_LEFT = 0x110, BTN_RIGHT = 0x111, BTN_MIDDLE = 0x112;
     /** 마우스 옆 버튼: 뒤로·앞으로 (Chrome·Dolphin 이 그대로 뒤로/앞으로로 쓴다, #220) */
@@ -91,14 +91,14 @@ public class GuiClient implements GuiCommands {
             setCursor(null);
             w.watchCursor(cursorWatcher);
             link.connected(w);
-            // 데스크탑의 pulseaudio 가 뜨는 프로세스가 붙었다: 게스트 앱이 Deck 마이크를 쓰는지 지켜본다 (#420)
+            // 데스크탑의 pulseaudio 가 뜨는 프로세스가 붙었다: 게스트 앱이 Pocketop 마이크를 쓰는지 지켜본다 (#420)
             Mic.of(ctx).start();
         }
         @Override public void onServiceDisconnected(ComponentName n) {
             link.disconnected();
             Log.w(TAG, "서비스 끊김");
             micGone();
-            setCursor(null);   // 죽은 컴포지터의 그림을 쥐고 있지 않는다: 다시 뜬 데스크탑이 정할 때까지 Deck 화살표
+            setCursor(null);   // 죽은 컴포지터의 그림을 쥐고 있지 않는다: 다시 뜬 데스크탑이 정할 때까지 Pocketop 화살표
             browserUp = false;
             tellServices(false);
             starting();   // 컴포지터가 다시 붙으면 Surface 를 다시 받아 데스크탑을 띄운다
@@ -108,7 +108,7 @@ public class GuiClient implements GuiCommands {
     /** 컴포지터 프로세스(게스트 pulseaudio)가 내려갔다: 마이크 감시를 멈추고 끈다 (#420) */
     private void micGone() { Mic.of(ctx).stop(); }
 
-    /** 게스트가 정한 커서 그림 (#314). 모르면 null (Deck 화살표를 쓴다). 메인 스레드 */
+    /** 게스트가 정한 커서 그림 (#314). 모르면 null (Pocketop 화살표를 쓴다). 메인 스레드 */
     public GuestCursor cursor() { return cursor; }
 
     private void setCursor(GuestCursor g) {
@@ -217,9 +217,9 @@ public class GuiClient implements GuiCommands {
      * 화면(Activity)만 새로 떴고 데스크탑은 그대로일 때 멀쩡한 서비스를 내리게 된다
      */
     private void tellServices(boolean up) {
-        var deck = (io.github.gjaku1031.pocketop.DeckApp) app();
-        deck.services().desktop(up);
-        if (up) new Thread(deck.extensions()::desktopUp, "deck-theme").start();
+        var pocketop = (io.github.gjaku1031.pocketop.PocketopApp) app();
+        pocketop.services().desktop(up);
+        if (up) new Thread(pocketop.extensions()::desktopUp, "pocketop-theme").start();
     }
 
     /** 모니터가 도는 주사율이 바뀌었으면 게스트에 알린 주사율을 따라가게 한다. Surface 를 넘긴 뒤에만 뜻이 있다 (F-26) */
@@ -286,7 +286,7 @@ public class GuiClient implements GuiCommands {
     public void commit(String text) { if (text != null && !text.isEmpty()) link.text(GuiService.T_COMMIT, text); }
     public void preedit(String text) { link.text(GuiService.T_PREEDIT, text == null ? "" : text); }
 
-    /** 앱 메뉴의 검색칸이 포커스를 받을 때까지 뒤의 글자를 쥐게 한다 (deck-ime 의 'F', F-171) */
+    /** 앱 메뉴의 검색칸이 포커스를 받을 때까지 뒤의 글자를 쥐게 한다 (pocketop-ime 의 'F', F-171) */
     public void awaitField() { link.text(GuiService.T_AWAIT_FIELD, ""); }
 
     /** 데스크탑과 컴포지터 프로세스를 끝낸다 */

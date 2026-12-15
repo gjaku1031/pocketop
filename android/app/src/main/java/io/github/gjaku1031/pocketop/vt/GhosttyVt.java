@@ -5,9 +5,9 @@ import java.nio.ByteOrder;
 
 /** libghostty-vt 터미널 하나. 스레드 안전하지 않음: 한 스레드(메인)에서만 사용. */
 public final class GhosttyVt implements AutoCloseable {
-    static { System.loadLibrary("deckvt"); }
+    static { System.loadLibrary("pocketopvt"); }
 
-    // 셀 플래그 (deckvt.cpp 와 일치)
+    // 셀 플래그 (pocketopvt.cpp 와 일치)
     public static final int F_BOLD = 1, F_ITALIC = 1 << 1, F_FAINT = 1 << 2, F_UNDERLINE = 1 << 3, F_STRIKE = 1 << 4,
             F_INVERSE = 1 << 5, F_INVISIBLE = 1 << 6, F_WIDE = 1 << 7, F_SPACER = 1 << 8, F_FG_DEFAULT = 1 << 9,
             F_BG_NONE = 1 << 10, F_SELECTED = 1 << 11;

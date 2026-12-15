@@ -18,11 +18,11 @@ import java.util.List;
 /** 보낸 크래시 보고 (#23): 번호와 때, 줄마다 서버에서 지우기. 설정 안의 페이지다 */
 final class CrashPage {
     final ScrollView view;
-    private final DeckActivity act;
+    private final PocketopActivity act;
     private List<SentCrash> sent = List.of();
     private int waiting;
 
-    CrashPage(DeckActivity act, ScrollView view) {
+    CrashPage(PocketopActivity act, ScrollView view) {
         this.act = act;
         this.view = view;
     }

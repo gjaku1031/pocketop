@@ -21,7 +21,7 @@ import java.util.concurrent.Executors;
  */
 final class TileIconImages implements TileGrid.Images {
     /** 읽는 일은 하나씩: 홈을 처음 그릴 때 여럿이 한꺼번에 풀리지 않게 */
-    private static final ExecutorService READS = Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-tile-icon"));
+    private static final ExecutorService READS = Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-tile-icon"));
 
     private final File dir;
     private final Handler main;
@@ -67,7 +67,7 @@ final class TileIconImages implements TileGrid.Images {
             if (d instanceof AnimatedImageDrawable a) a.setRepeatCount(AnimatedImageDrawable.REPEAT_INFINITE);
             return d;
         } catch (IOException | RuntimeException e) {
-            Log.w(DeckActivity.TAG, "타일 아이콘 이미지를 읽지 못해 기본 아이콘을 그림: " + f.getName(), e);
+            Log.w(PocketopActivity.TAG, "타일 아이콘 이미지를 읽지 못해 기본 아이콘을 그림: " + f.getName(), e);
             return null;
         }
     }

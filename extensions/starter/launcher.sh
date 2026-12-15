@@ -7,13 +7,13 @@
 # 이름이 바뀌면 launcher 에서 갈아탄 데스크탑의 키가 빈 키로 굳는다 (#200)
 set -uo pipefail
 APPS=$HOME/.local/share/applications
-RUN=${XDG_RUNTIME_DIR:-/run/deck}
+RUN=${XDG_RUNTIME_DIR:-/run/pocketop}
 FREED=$POCKETOP_EXT_STATE/keys-freed     # 실행 항목에서 키를 뺐는데 KDE 가 아직 모르는 파일들
 BUSY_TOLD=$POCKETOP_EXT_STATE/keys-busy-told   # 다른 것이 쥐어 걸지 않았다고 마지막으로 알린 키들
 FILES=16   # manifest 의 files 에 적은 실행 항목의 수
 
-if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -r "$RUN/deck-session-bus" ]; then
-  DBUS_SESSION_BUS_ADDRESS=$(cat "$RUN/deck-session-bus"); export DBUS_SESSION_BUS_ADDRESS
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -r "$RUN/pocketop-session-bus" ]; then
+  DBUS_SESSION_BUS_ADDRESS=$(cat "$RUN/pocketop-session-bus"); export DBUS_SESSION_BUS_ADDRESS
 fi
 bus() { local to=$1 path=$2; shift 2; timeout 10 gdbus call --session --dest "$to" --object-path "$path" --method "$@"; }
 kwin() { bus org.kde.KWin "$@"; }
@@ -70,7 +70,7 @@ for info in found: print(info[2])'
 # 다른 것이 이미 쥔 키인가: 앱의 옛 손질(Alt+1·T·F·,), 다른 확장, 시스템 설정에서 건 단축키. 같은 키를 둘이 쥐면 나중 것이 빈 키로 굳는다.
 # taken <키> <놓을 자리의 번호>: 그 자리의 항목이 쥔 것은 제 것이다
 taken() {
-  case $1 in Alt+1|Alt+T|Alt+F|Alt+,) [ -e "$APPS/deck-toggle-browser.desktop" ] && return 0 ;; esac
+  case $1 in Alt+1|Alt+T|Alt+F|Alt+,) [ -e "$APPS/pocketop-toggle-browser.desktop" ] && return 0 ;; esac
   grep -lFx "X-KDE-Shortcuts=$(kde_key "$1")" "$APPS"/*.desktop 2>/dev/null | grep -qv '/pocketop-launcher-key-[0-9]*\.desktop$' && return 0
   [ "${POCKETOP_DESKTOP_UP:-0}" = 1 ] || return 1
   holders "$1" | grep -qvFx "pocketop-launcher-key-$2.desktop"
@@ -150,7 +150,7 @@ entries() {
 }
 
 # 앱 목록은 세션의 환경으로 만들어야 KDE 의 메뉴를 찾는다 (앱이 남긴 파일). 단축키도 이때 등록되고 풀린다
-sycoca() { bash -c '[ -r "$1" ] && . "$1"; exec kbuildsycoca6' sh "$RUN/deck-session-env" > /dev/null 2>&1; }
+sycoca() { bash -c '[ -r "$1" ] && . "$1"; exec kbuildsycoca6' sh "$RUN/pocketop-session-env" > /dev/null 2>&1; }
 
 # 다른 것이 쥐어 걸지 않은 키를 알린다. 사람이 짝을 저장했을 때와, 그런 키가 바뀌었을 때 (데스크탑이 뜰 때마다 같은 말을 하지 않는다)
 tell_busy() {

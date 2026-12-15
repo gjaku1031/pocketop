@@ -2,14 +2,14 @@
 
 - 상태: 채택 (2026-12-12)
 
-확장을 깔고 지우는 일 가운데 우분투 안에서 하는 것은 게스트의 파이썬 프로그램 하나가 한다 (`guest/rootfs/usr/local/lib/deck/ext_engine.py`, [확장 규격](../extension-spec.md) 5장). 앱은 그것을 부르고 JSON 한 줄의 답을 받는다. 답에는 사람에게 보일 글이 없고 이름(code)만 있다. 글은 앱이 두 언어로 낸다.
+확장을 깔고 지우는 일 가운데 우분투 안에서 하는 것은 게스트의 파이썬 프로그램 하나가 한다 (`guest/rootfs/usr/local/lib/pocketop/ext_engine.py`, [확장 규격](../extension-spec.md) 5장). 앱은 그것을 부르고 JSON 한 줄의 답을 받는다. 답에는 사람에게 보일 글이 없고 이름(code)만 있다. 글은 앱이 두 언어로 낸다.
 
 앱은 사람에게 묻기 전에 `check` 로 겹침만 보고, 허용받은 뒤에 `install --digest <묶음 해시>` 를 부른다. 엔진은 설치 폴더에 복사된 것이 그 해시일 때만 이어 간다. 누가 언제 부르는지는 [ADR-0041](0041-extension-model-one-consent-gate.md).
 
 ## 기록
 
 - 자리는 홈의 `~/.local/state/pocketop/engine/` 이다: 확장마다 `records/<id>.json`, 설치 전 사본 `backup/<id>/`, 치워 둔 판 `replaced/`, 엔진이 깐 패키지 `packages.json`.
-- 홈 밖에는 이 우분투에서 엔진이 일한 적이 있다는 표시 `/var/lib/deck/ext-engine` 하나만 둔다. 홈을 남긴 다시 설치를 이것으로 안다 ([ADR-0052](0052-extensions-return-after-ubuntu-changes.md)).
+- 홈 밖에는 이 우분투에서 엔진이 일한 적이 있다는 표시 `/var/lib/pocketop/ext-engine` 하나만 둔다. 홈을 남긴 다시 설치를 이것으로 안다 ([ADR-0052](0052-extensions-return-after-ubuntu-changes.md)).
 - **하기 전에 먼저 쓴다.** 설치는 사본을 뜨고 기록을 `installing` 으로 쓴 뒤에 시작하고, 끝나면 `installed` 로 고친다. 제거는 사람이 고른 것(같이 지우기, 바뀐 파일을 되돌릴지)과 함께 `removing` 으로 쓰고, 단계를 마칠 때마다 적는다.
 - 그래서 어디서 죽어도 `recover` 가 안다: `installing` 은 되돌리고 `removing` 은 이어서 끝낸다. 되돌리기와 제거의 단계는 여러 번 해도 같은 결과다. 업데이트와 여럿을 한 번에 다룰 때의 state 와 장부(`commit.json`, `removal.json`)는 [ADR-0046](0046-extension-update-commit-and-services.md).
 - 기록의 state 가 엔진이 아는 것이 아니면 건드리지 않는다. 더 새 엔진이 쓴 기록을 옛 엔진이 만난 것이라 되돌릴지 끝낼지 알 수 없다. `recover` 는 그 확장을 `unknown` 으로 알리고, 그 확장의 제거는 거절한다.
@@ -40,7 +40,7 @@ apt 는 `apt-get install` 로 깐 패키지에 `manual` 표시를 한다. 엔진
 - 주인이 없어진 패키지도 다른 패키지가 기대고 있으면 남는다. 그것은 `packages.json` 에 주인 없이 남아 있다가, 다음 제거 때 다시 지울 후보가 된다. 두 확장이 의존만 같이 쓰는 경우가 이렇게 풀린다.
 - 확장을 다시 깔면, 그 확장이 기대는 것 가운데 주인이 비어 있던 패키지의 주인이 된다. 사람의 것(`manual`)과 데스크탑의 것은 빼고 (2026-12-14, [F-167](../FINDINGS.md#f-167)).
 - 지우기 전에 후보 밖의 패키지가 기대는 것(`Depends`, `Pre-Depends`, 가상 패키지, "a 또는 b")과 묶어 둔 것(hold)을 뺀다. 그다음 `apt-get -s purge` 로 돌려 보고, 후보 밖의 패키지가 함께 지워지면 그것을 끌고 가는 후보를 하나씩 돌려 보아 뺀다. 마지막에 돌려 본 것이 후보 그대로일 때만 지운다. apt 에만 맡기지 않는 까닭: hold 된 패키지가 기대는 것이 하나만 섞여도 apt 가 전체를 거절한다.
-- 데스크탑이 있는 동안 **데스크탑의 것**은 후보가 아니다: 팩이 더한 이름(`/var/lib/deck/desktop-packages`)과, 데스크탑보다 먼저 있었으면서(`status.before-desktop`) 팩에도 든 이름(합칠 때 푼 팩에서 적은 `desktop-pack-names`. 그것을 적지 않던 앱이 깐 데스크탑이면 앱이 싣는 `/usr/local/share/deck/desktop-pack.list`). 목록을 못 읽거나 깔린 팩의 것인지 모르면 먼저 있던 것을 모두 남긴다. 장부에서 빼지는 않는다: 데스크탑을 지우면 다시 후보다.
+- 데스크탑이 있는 동안 **데스크탑의 것**은 후보가 아니다: 팩이 더한 이름(`/var/lib/pocketop/desktop-packages`)과, 데스크탑보다 먼저 있었으면서(`status.before-desktop`) 팩에도 든 이름(합칠 때 푼 팩에서 적은 `desktop-pack-names`. 그것을 적지 않던 앱이 깐 데스크탑이면 앱이 싣는 `/usr/local/share/pocketop/desktop-pack.list`). 목록을 못 읽거나 깔린 팩의 것인지 모르면 먼저 있던 것을 모두 남긴다. 장부에서 빼지는 않는다: 데스크탑을 지우면 다시 후보다.
 - 사람이 깐 프로그램(`manual` 이고 데스크탑의 것이 아닌 것)과 그것이 기대는 것이 **추천(`Recommends`)** 하는 것도 남긴다. 확장이 먼저 들여 두지 않았으면 apt 가 그때 깔았을 것이다. 데스크탑이나 확장이 들인 것의 추천은 세지 않는다: 확장은 추천 없이 깔고, 세면 지울 것이 남는다. 되돌리기는 깔기 전으로 돌아가는 일이라 끊긴 사이에 사람이 깐 것의 추천만 본다.
 - 앞서 지운 확장이 남긴 것도 같이 지워 보지만, 결과에 적는 것은 지금 지우는 확장의 것뿐이다. 데스크탑의 것으로 남은 것은 그 확장이 이름을 적어 청한 것만 적는다.
 - 다른 확장이 깐 패키지를 설치 스크립트가 `apt-get install` 로 또 청하면 apt 가 `manual` 로 바꾼다. 설치 동안 그렇게 바뀐 것은 사람이 한 일이 아니므로 `auto` 로 되돌리고 그 확장도 주인으로 적는다.
@@ -59,7 +59,7 @@ apt 는 `apt-get install` 로 깐 패키지에 `manual` 표시를 한다. 엔진
 
 ## 보호 목록
 
-`/var/lib/deck/protected.d/*.list` 의 이름과 `Essential`·`required` 패키지는 엔진이 지우지 않고, 설치 스크립트가 그 판을 바꾸면 설치를 실패로 친다. 목록은 `ext_engine.py protect <이름>` 이 그때 깔린 패키지로 쓴다 (엔진이 깐 것은 뺀다). base 와 데스크탑 설치 끝에서 부르는 일은 아직 하지 않았다: 그 전까지는 "설치 전에 있던 패키지는 엔진의 것이 아니다" 가 같은 일을 한다.
+`/var/lib/pocketop/protected.d/*.list` 의 이름과 `Essential`·`required` 패키지는 엔진이 지우지 않고, 설치 스크립트가 그 판을 바꾸면 설치를 실패로 친다. 목록은 `ext_engine.py protect <이름>` 이 그때 깔린 패키지로 쓴다 (엔진이 깐 것은 뺀다). base 와 데스크탑 설치 끝에서 부르는 일은 아직 하지 않았다: 그 전까지는 "설치 전에 있던 패키지는 엔진의 것이 아니다" 가 같은 일을 한다.
 
 ## 선언 밖에 쓴 것은 추측이다
 

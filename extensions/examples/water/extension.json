@@ -21,7 +21,7 @@
   ],
   "widgets": [
     {
-      "id": "today", "slot": "deck-side", "shape": "bar", "label": { "en": "Water", "ko": "물" },
+      "id": "today", "slot": "phone-side", "shape": "bar", "label": { "en": "Water", "ko": "물" },
       "source": { "cmd": ["water-example", "today"] }, "every": 300
     }
   ]

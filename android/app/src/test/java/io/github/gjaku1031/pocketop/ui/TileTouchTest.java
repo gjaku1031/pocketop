@@ -34,13 +34,13 @@ class TileTouchTest {
     }
 
     @Test void 든_뒤에는_제자리에서_떼도_눌리지_않는다() {
-        t.down(0, "deckquit");
+        t.down(0, "pocketopquit");
         assertTrue(t.lift());
         assertNull(t.pressed());
         assertFalse(t.over("ubuntu"), "끄는 중에는 다른 타일 위를 지나도 그대로 든다");
-        TileTouch.End e = t.up("deckquit");
+        TileTouch.End e = t.up("pocketopquit");
         assertNull(e.press());
-        assertEquals("deckquit", e.drop());
+        assertEquals("pocketopquit", e.drop());
         assertNull(t.lifted());
     }
 

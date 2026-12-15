@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.extension;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.Outcome;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -25,7 +25,7 @@ import java.util.function.LongSupplier;
  * <li>요청의 제목은 앱이 쓴다. 지난 알림과 로그에는 제목만 남으므로 확장이 쓴 글과 비밀값은 거기 남지 않는다.
  *     {@code notify} 의 글만은 오른쪽 칸의 알림 목록({@link SideAlerts})에, 에이전트의 알림이면 폰의 알림에도 보인다 (메모리와 화면에만).</li>
  * <li>확장이 쓴 글은 본문에서 앱의 글 뒤에 온다: 앱의 글인 척하거나 앱의 글을 화면 밖으로 밀어내지 못한다.</li>
- * <li>생체 확인이 드는 허용({@link DeckRequest.Kind#APPROVE})은 만들지 않는다: 이 길로 확인 창을 띄울 수 없다.</li>
+ * <li>생체 확인이 드는 허용({@link PocketopRequest.Kind#APPROVE})은 만들지 않는다: 이 길로 확인 창을 띄울 수 없다.</li>
  * </ul>
  * 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
@@ -131,17 +131,17 @@ public final class Asks {
                 }
                 case "confirm": {
                     String title = line(o, "title", true), text = text(o, "body", TEXT, false);
-                    return ask(callers, o, DeckRequest.act(null, Texts.get(R.string.ask_confirm, name),
+                    return ask(callers, o, PocketopRequest.act(null, Texts.get(R.string.ask_confirm, name),
                             body(callers, null, text.isEmpty() ? title : title + "\n\n" + text), Texts.get(R.string.ask_yes)), Texts.get(R.string.ask_no));
                 }
                 case "secret": {
                     String title = line(o, "title", true);
-                    return ask(callers, o, DeckRequest.secret(Texts.get(R.string.ask_secret, name),
+                    return ask(callers, o, PocketopRequest.secret(Texts.get(R.string.ask_secret, name),
                             body(callers, Texts.get(R.string.ask_secret_goes, name), title), Texts.get(R.string.ask_secret_hint)), null);
                 }
                 case "share": {
                     String title = line(o, "title", false), text = text(o, "text", SHARED, true);
-                    Reply r = ask(callers, o, DeckRequest.act(null, Texts.get(R.string.ask_share, name),
+                    Reply r = ask(callers, o, PocketopRequest.act(null, Texts.get(R.string.ask_share, name),
                             body(callers, Texts.get(R.string.ask_share_goes), title.isEmpty() ? text : title + "\n\n" + text), Texts.get(R.string.ask_share_yes)), null);
                     if (r.code != DONE) return r;
                     return new Reply(port.share(o.optString("title"), o.getString("text")) ? DONE : FAILED);
@@ -181,12 +181,12 @@ public final class Asks {
         } catch (JSONException | BadRequest e) {
             return new Reply(BAD);
         } catch (IOException e) {
-            Log.w("DeckExtension", Installed.word(ext) + " 의 설정값을 적지 못함", e);
+            Log.w("PocketopExtension", Installed.word(ext) + " 의 설정값을 적지 못함", e);
             return new Reply(FAILED);
         }
     }
 
-    private Reply ask(List<String> callers, JSONObject o, DeckRequest r, String no) throws InterruptedException, BadRequest {
+    private Reply ask(List<String> callers, JSONObject o, PocketopRequest r, String no) throws InterruptedException, BadRequest {
         int wait = o.optInt("timeout", WAIT);
         if (wait < WAIT_MIN || wait > WAIT_MAX) throw new BadRequest("timeout");
         if (!limit.ask(callers)) return new Reply(REFUSED);

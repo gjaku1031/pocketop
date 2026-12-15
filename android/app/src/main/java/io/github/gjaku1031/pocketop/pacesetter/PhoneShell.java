@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.pacesetter;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import android.content.Context;
@@ -13,16 +13,16 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 
 /**
- * Deck 의 셸 권한으로 폰에서 오래 도는 명령 하나를 띄워 출력을 줄마다 넘긴다 (#283 폰 사용량 패널).
+ * Pocketop 의 셸 권한으로 폰에서 오래 도는 명령 하나를 띄워 출력을 줄마다 넘긴다 (#283 폰 사용량 패널).
  * 길은 기준 화면 걸기와 같다 (ADR-0025): 게스트 우분투의 adb 가 이 폰의 무선 디버깅에 127.0.0.1 로 붙는다.
  * <ul>
  * <li>연결은 다른 일과 하나를 나눠 쓴다 ({@link PhoneLink}, #72).</li>
- * <li>{@link #start}·{@link #stop} 사이에만 돈다 (폰 덱이 보이는 동안). 멈추면 셸을 죽이고 연결을 놓는다.</li>
+ * <li>{@link #start}·{@link #stop} 사이에만 돈다 (폰 화면이 보이는 동안). 멈추면 셸을 죽이고 연결을 놓는다.</li>
  * <li>못 붙거나 셸이 끝나면 {@link #RETRY_MS} 뒤 다시 붙는다. 페어링·무선 디버깅은 이 클래스가 조르지 않는다
  *   (알림·안내는 폰 머리줄과 MCP 의 몫). 까닭은 {@link Output#state} 로 한 줄.</li>
  * </ul>
  * 프로세스에 하나 ({@link #of}): Activity 가 다시 만들어져도 도는 셸을 이어 쓴다.
- * 스레드 하나("deck-phone-shell", 가장 낮은 우선순위)에서 돈다. 출력·상태 콜백도 그 스레드이고, 늘 마지막으로 {@link #start} 에 준 곳으로 간다.
+ * 스레드 하나("pocketop-phone-shell", 가장 낮은 우선순위)에서 돈다. 출력·상태 콜백도 그 스레드이고, 늘 마지막으로 {@link #start} 에 준 곳으로 간다.
  */
 public final class PhoneShell {
     /** 못 붙었거나 셸이 끝난 뒤 다시 붙기까지 */
@@ -72,7 +72,7 @@ public final class PhoneShell {
             wanted = true;
             starts++;
             if (thread == null) {
-                thread = new Thread(this::loop, "deck-phone-shell");
+                thread = new Thread(this::loop, "pocketop-phone-shell");
                 thread.setDaemon(true);
                 thread.setPriority(Thread.MIN_PRIORITY);
                 thread.start();
@@ -131,7 +131,7 @@ public final class PhoneShell {
 
     /** 붙어 볼 수 없는 까닭 (null = 붙어 본다). 한 번 돌리는 셸({@link PhoneCommand}, #312)도 같다 */
     static String blocked(Context app, PairingRecord record, GuestAdb adb) {
-        return DeckSettings.wirelessUse(app) ? unable(app, record, adb) : Texts.get(R.string.shell_not_used);
+        return PocketopSettings.wirelessUse(app) ? unable(app, record, adb) : Texts.get(R.string.shell_not_used);
     }
 
     /** 쓰기로 했어도 붙어 볼 수 없는 까닭 (null = 붙어 본다) */
@@ -149,7 +149,7 @@ public final class PhoneShell {
         try {
             use = phone.link.use();
         } catch (IOException e) {
-            return io.github.gjaku1031.pocketop.failure.FailureText.of("DeckUsage", Texts.get(R.string.shell_no_server), e);
+            return io.github.gjaku1031.pocketop.failure.FailureText.of("PocketopUsage", Texts.get(R.string.shell_no_server), e);
         }
         try (use) {
             PhoneLink.Reached reached = use.connect(new ArrayList<>());
@@ -161,7 +161,7 @@ public final class PhoneShell {
             }
             Process p;
             synchronized (lock) {
-                if (!wanted || !DeckSettings.wirelessUse(app)) return Texts.get(R.string.shell_stopped);
+                if (!wanted || !PocketopSettings.wirelessUse(app)) return Texts.get(R.string.shell_stopped);
                 p = use.spawn(cmd);
                 shell = p;
             }
@@ -175,7 +175,7 @@ public final class PhoneShell {
             p.destroy();
             return Texts.get(R.string.shell_ended);
         } catch (IOException e) {
-            return io.github.gjaku1031.pocketop.failure.FailureText.of("DeckUsage", Texts.get(R.string.shell_no_start), e);
+            return io.github.gjaku1031.pocketop.failure.FailureText.of("PocketopUsage", Texts.get(R.string.shell_no_start), e);
         } finally {
             synchronized (lock) { shell = null; }
         }

@@ -20,7 +20,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Deck 백업의 우분투 칸(linuxfs/…)을 tar 로 묶고 푼다 (#231).
+ * Pocketop 백업의 우분투 칸(linuxfs/…)을 tar 로 묶고 푼다 (#231).
  * Java 로 돌면 안 되는 까닭: 우분투 안에는 이름이 UTF-8 이 아닌 파일이 있고, File.list() 가 그 이름을 String 으로 만들다
  * debuggable 빌드의 CheckJNI 에서 프로세스째 abort 했다 (실기 11-30, "input is not valid Modified UTF-8"). release 빌드여도 이름이 깨진다.
  * tar 는 이름을 바이트 그대로 다룬다.
@@ -49,7 +49,7 @@ public final class GuestTar {
 
     /** 우분투 안에서 담지 않는 것 (filesDir 기준, 이 경로 "안"의 내용. 폴더 자체는 담는다) */
     static final String[] SKIP_INSIDE = {
-            "linuxfs/tmp", "linuxfs/var/tmp", "linuxfs/var/cache/apt/archives", "linuxfs/var/cache/deck",
+            "linuxfs/tmp", "linuxfs/var/tmp", "linuxfs/var/cache/apt/archives", "linuxfs/var/cache/pocketop",
             "linuxfs/proc", "linuxfs/sys", "linuxfs/dev", "linuxfs/run",
     };
     static final String[] SKIP_NAMES = {".cache"};   // 홈 아래 캐시 (브라우저 캐시 등, 통째로)

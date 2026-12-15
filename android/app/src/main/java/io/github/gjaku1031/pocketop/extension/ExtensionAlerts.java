@@ -11,7 +11,7 @@ import android.net.Uri;
 import android.service.notification.StatusBarNotification;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.DeckApp;
+import io.github.gjaku1031.pocketop.PocketopApp;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -23,12 +23,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 확장의 알림을 폰의 알림으로 (규격 4.3, ADR-0048 결정 4·6). 에이전트의 알림({@code --agent})을 폰 덱이 화면에 없을 때만 띄운다: 무엇을 언제 띄우고
+ * 확장의 알림을 폰의 알림으로 (규격 4.3, ADR-0048 결정 4·6). 에이전트의 알림({@code --agent})을 폰 화면이 화면에 없을 때만 띄운다: 무엇을 언제 띄우고
  * 지울지는 {@link SideAlerts} 가 정한다 (#195). 목록의 줄 하나가 한 줄이고 새 것이 덮는다. 줄마다 그 확장의 알림을 끄는 단추가 있다:
  * 삼성 폰은 알림 채널을 설정에서 숨겨 두기도 해서, 안드로이드의 채널 끄기에 기대지 않는다.
  */
 public final class ExtensionAlerts {
-    private static final String TAG = "DeckExtension", CHANNEL = "deck-extension";
+    private static final String TAG = "PocketopExtension", CHANNEL = "pocketop-extension";
     /** 앱의 다른 알림과 겹치지 않게. 확장의 줄은 안드로이드의 알림 이름표로 가른다 */
     private static final int ID = 7400;
     /** 두 번 짧게 떤다: 앱이 herdr 알림에 쓰던 것과 같다 (ADR-0029 결정 5) */
@@ -111,8 +111,8 @@ public final class ExtensionAlerts {
         @Override public void onReceive(Context c, Intent i) {
             String ext = i.getData() == null ? null : i.getData().getSchemeSpecificPart();
             if (ext == null) return;
-            ((DeckApp) c.getApplicationContext()).muteExtension(ext);
-            ((DeckApp) c.getApplicationContext()).sideAlerts().drop(ext);
+            ((PocketopApp) c.getApplicationContext()).muteExtension(ext);
+            ((PocketopApp) c.getApplicationContext()).sideAlerts().drop(ext);
             clear(c, ext);
         }
     }

@@ -31,7 +31,7 @@ final class AndroidSessionPlatform implements Session.Platform {
 
     /** 게스트 준비는 한 줄로 (겹쳐도 차례로) */
     private final java.util.concurrent.ExecutorService prepareIo = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "deck-herdr-prepare");
+        Thread t = new Thread(r, "pocketop-herdr-prepare");
         t.setDaemon(true);
         return t;
     });
@@ -40,7 +40,7 @@ final class AndroidSessionPlatform implements Session.Platform {
         prepareIo.execute(() -> {
             try { GuestHerdr.prepare(); }
             catch (java.io.IOException | RuntimeException e) {
-                // 셸은 기다리지 않는다: herdr 가 없으면 deck-herdr 가 셸에 말한다. 다음 붙기(앱 다시 켜기)에 다시
+                // 셸은 기다리지 않는다: herdr 가 없으면 pocketop-herdr 가 셸에 말한다. 다음 붙기(앱 다시 켜기)에 다시
                 Log.w(GuestHerdr.TAG, "게스트 herdr 준비를 하지 못함", e);
             }
         });
@@ -57,7 +57,7 @@ final class AndroidSessionPlatform implements Session.Platform {
     @Override public void listenOpen(io.github.gjaku1031.pocketop.web.GuestOpen.Opener open) { new io.github.gjaku1031.pocketop.web.GuestOpen(open).start(); }
 
     @Override public boolean gameStreaming() {
-        return ((DeckApp) app).features().on(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature.GAME_STREAMING);
+        return ((PocketopApp) app).features().on(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature.GAME_STREAMING);
     }
 
     @Override public MoonlightStream newMoonlight() {
@@ -73,27 +73,27 @@ final class AndroidSessionPlatform implements Session.Platform {
 
     @Override public void later(long ms, Runnable r) { main.postDelayed(r, ms); }
 
-    /** 진동은 알림창의 채널이 낸다: 폰 덱이 화면에 있으면 목록에만 두고 떨지 않는다 (#195) */
+    /** 진동은 알림창의 채널이 낸다: 폰 화면이 화면에 있으면 목록에만 두고 떨지 않는다 (#195) */
     @Override public void vibrate() { }
 
     @Override public void startProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.IntConsumer ended) {
-        ((DeckApp) app).actions().monitor(run, code -> main.post(() -> ended.accept(code)));
+        ((PocketopApp) app).actions().monitor(run, code -> main.post(() -> ended.accept(code)));
     }
 
-    @Override public void stopProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run) { ((DeckApp) app).actions().stop(run); }
+    @Override public void stopProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run) { ((PocketopApp) app).actions().stop(run); }
 
     /**
      * herdr 의 터미널 알림 (앱이 머신 붙기를 준비해 주던 우분투의 옛 길, #187 에서 지운다): 확장의 에이전트 알림과 같은 규칙으로 오른쪽 칸의 목록에 (#195).
      * 앱의 줄이라 확장 id 는 비어 있다. 같은 key 의 줄은 하나로 (패인을 찾았으면 key = "머신 pane_id" #388)
      */
     @Override public void notify(String title, String body, String key) {
-        ((DeckApp) app).sideAlerts().add(new io.github.gjaku1031.pocketop.extension.ExtensionAlerts.Alert("", "herdr", key, title.isEmpty() ? "herdr" : title, body, true,
+        ((PocketopApp) app).sideAlerts().add(new io.github.gjaku1031.pocketop.extension.ExtensionAlerts.Alert("", "herdr", key, title.isEmpty() ? "herdr" : title, body, true,
                 "other", java.util.List.of()), System.currentTimeMillis());
     }
 
     /** 패인 찾기의 ssh 읽기 */
     private final java.util.concurrent.ExecutorService agentsIo = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "deck-herdr-alert");
+        Thread t = new Thread(r, "pocketop-herdr-alert");
         t.setDaemon(true);
         return t;
     });

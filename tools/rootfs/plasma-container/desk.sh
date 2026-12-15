@@ -1,15 +1,15 @@
 #!/bin/bash
 # 컨테이너 안 (tools/rootfs/desktop-ext-test.sh desk 가 부른다): 스타터의 위젯을 바탕에 놓으면 카드를 그리고,
-# 창에 다 가려졌는지를 앱에 알린다 (#160, 규격 3.6 의 desktop). 앱 대신 값 파일을 쓰고 deck-bar-say 가 받은 말을 적는다. 줄마다 ok 나 FAIL
+# 창에 다 가려졌는지를 앱에 알린다 (#160, 규격 3.6 의 desktop). 앱 대신 값 파일을 쓰고 pocketop-bar-say 가 받은 말을 적는다. 줄마다 ok 나 FAIL
 set -u
 export HOME=/root XDG_RUNTIME_DIR=/tmp/xdg LANG=C.UTF-8 XDG_CURRENT_DESKTOP=KDE XDG_MENU_PREFIX=plasma- QML_XHR_ALLOW_FILE_READ=1
 export WAYLAND_DISPLAY=wayland-5 QT_QPA_PLATFORM=wayland GDK_BACKEND=wayland
 if [ "${1:-}" != in ]; then
-  mkdir -p ~/.config "$XDG_RUNTIME_DIR" /run/deck /usr/local/lib/deck; chmod 700 "$XDG_RUNTIME_DIR"
+  mkdir -p ~/.config "$XDG_RUNTIME_DIR" /run/pocketop /usr/local/lib/pocketop; chmod 700 "$XDG_RUNTIME_DIR"
   echo seen > /tmp/app; echo 1 > /tmp/cards
   # shellcheck disable=SC2016  # 만드는 스크립트가 푼다
-  printf '#!/bin/bash\necho "$*" >> /out/said\n[ "$1" != desk ] || echo "$2" > /tmp/app\n[ "$1" != open ] || sleep 30\n' > /usr/local/lib/deck/deck-bar-say
-  chmod +x /usr/local/lib/deck/deck-bar-say; : > /out/said
+  printf '#!/bin/bash\necho "$*" >> /out/said\n[ "$1" != desk ] || echo "$2" > /tmp/app\n[ "$1" != open ] || sleep 30\n' > /usr/local/lib/pocketop/pocketop-bar-say
+  chmod +x /usr/local/lib/pocketop/pocketop-bar-say; : > /out/said
   python3 - <<'PY' &
 import copy, json, os, time
 card = {"id": "ssh/link", "w": 300, "h": 90, "press": True, "ops": [["r", 0, 0, 300, 90, 12, "#1e1e2e"], ["r", 14, 40, 286, 48, 4, "#313244"]]}
@@ -23,9 +23,9 @@ def cards():   # /tmp/cards = 카드의 수
     return out
 while True:
     seen = open("/tmp/app").read().strip() != "covered"
-    with open("/run/deck/new", "w") as f:
+    with open("/run/pocketop/new", "w") as f:
         json.dump({"v": 2, "at": int(time.time() * 1000), "zone": [0, 0, 0], "chips": [], "panels": {"ssh/link": panel}, "desk": {"seen": seen, "cards": cards()}}, f)
-    os.replace("/run/deck/new", "/run/deck/deck-bar.json")
+    os.replace("/run/pocketop/new", "/run/pocketop/pocketop-bar.json")
     time.sleep(1)
 PY
   dbus-run-session -- bash "$0" in
@@ -33,7 +33,7 @@ PY
   exit
 fi
 # shellcheck source=tools/rootfs/plasma-container/desktop-lib.sh
-. /deck/desktop-lib.sh
+. /pocketop/desktop-lib.sh
 said() { tail -n 1 /out/said; }
 now() { [ "$(said)" = "$1" ]; }
 tells() { until_ 8 now "$1"; said; }   # 바뀐 뒤의 마지막 말
@@ -72,7 +72,7 @@ read -r x y < <(awk -v h="$h" 'BEGIN { print 85 + 720 * 0.834, 52 + (96 + h) * 0
 # 손잡이는 가리켜야 나와서 흉내가 이따금 못 잡는다: 편집 중에 크기가 정말 줄 때까지만 다시 끈다
 tall() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(Math.round(desktops()[0].widgets("io.github.gjaku1031.pocketop.bar")[0].geometry.height))'; }
 for _ in 1 2 3 4 5; do
-  python3 /deck/press.py drag "$x" "$y" "$x" "$(awk -v y="$y" 'BEGIN { print y - 120 }')"; sleep 1
+  python3 /pocketop/press.py drag "$x" "$y" "$x" "$(awk -v y="$y" 'BEGIN { print y - 120 }')"; sleep 1
   t=$(tall); [ "$t" -ge "$h" ] || break
 done
 eq "편집 모드에서 손잡이로 줄였다 ($h → $t)" yes "$([ "$t" -lt "$h" ] && echo yes)"; edit false

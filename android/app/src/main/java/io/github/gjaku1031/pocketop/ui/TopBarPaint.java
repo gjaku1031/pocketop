@@ -7,10 +7,10 @@ package io.github.gjaku1031.pocketop.ui;
 public final class TopBarPaint {
     private TopBarPaint() { }
 
-    private static final DeckPaint.Weight R = DeckPaint.Weight.REGULAR, M = DeckPaint.Weight.MEDIUM, B = DeckPaint.Weight.BOLD;
+    private static final PocketopPaint.Weight R = PocketopPaint.Weight.REGULAR, M = PocketopPaint.Weight.MEDIUM, B = PocketopPaint.Weight.BOLD;
 
     /** 글 칩 너비 */
-    public static float chipWidth(DeckPaint p, String s) { return TopBarLayout.chipWidth(p.measure(s, TopBarLayout.CHIP_TEXT, B)); }
+    public static float chipWidth(PocketopPaint p, String s) { return TopBarLayout.chipWidth(p.measure(s, TopBarLayout.CHIP_TEXT, B)); }
 
     /** 글 칩 하나를 x 에서: 켜짐이면 초록 바탕. 너비를 돌려준다 */
     public static float chip(PaintOps p, float x, String s, boolean on) {
@@ -22,10 +22,10 @@ public final class TopBarPaint {
     }
 
     /** 시계 칩 안 글 너비 */
-    public static float clockWidth(DeckPaint p, String clock) { return p.measure(clock, TopBarLayout.TEXT, M); }
+    public static float clockWidth(PocketopPaint p, String clock) { return p.measure(clock, TopBarLayout.TEXT, M); }
 
     /** 막대 칩 너비: 여백 + 머리 아이콘 + (이름 막대 %) 들 + 덧붙임 + 여백. % 칸은 "100%" 폭으로 고정 (값이 바뀌어도 칩 폭이 그대로) */
-    public static float meterWidth(DeckPaint p, TopBarMeter m) {
+    public static float meterWidth(PocketopPaint p, TopBarMeter m) {
         float w = TopBarLayout.METER_PAD * 2 + TopBarLayout.ICON_W + TopBarLayout.METER_INNER * 2;
         for (int i = 0; i < m.gauges.size(); i++) {
             TopBarMeter.Gauge g = m.gauges.get(i);
@@ -67,5 +67,5 @@ public final class TopBarPaint {
     }
 
     /** 바 높이의 세로 가운데 기준선 */
-    public static float base(DeckPaint p, float size, DeckPaint.Weight w) { return p.middle(TopBarLayout.HEIGHT, size, w); }
+    public static float base(PocketopPaint p, float size, PocketopPaint.Weight w) { return p.middle(TopBarLayout.HEIGHT, size, w); }
 }

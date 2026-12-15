@@ -14,7 +14,7 @@ import java.util.List;
 /** 알림 타일과 지난 알림 페이지 (#16) */
 class NoticeBoardTest {
     private static TileGrid.Tile tile(NoticeBoard n) {
-        List<TileGrid.Tile> home = PhoneDeckTiles.tiles(new PhoneDeckState.Builder().notices(n).build()).home();
+        List<TileGrid.Tile> home = PhoneScreenTiles.tiles(new PhoneScreenState.Builder().notices(n).build()).home();
         return home.stream().filter(t -> t.id.equals("notices")).findFirst().orElseThrow();
     }
 
@@ -24,7 +24,7 @@ class NoticeBoardTest {
         assertTrue(t.alert);
         assertEquals("3", t.badge, "기다리는 요청 2 + 안 읽은 것 1");
         assertEquals("기다리는 요청 2개", t.sub);
-        assertEquals(PhoneDeckTiles.Action.Kind.NOTICES, new PhoneDeckTiles().press(t).kind());
+        assertEquals(PhoneScreenTiles.Action.Kind.NOTICES, new PhoneScreenTiles().press(t).kind());
     }
 
     @Test void 안_읽은_것만_있으면_강조하지_않는다() {
@@ -39,7 +39,7 @@ class NoticeBoardTest {
 
     @Test void 비우면_타일의_배지는_기다리는_수다() {
         Notices n = io.github.gjaku1031.pocketop.notice.TestNotices.make();
-        n.post(io.github.gjaku1031.pocketop.notice.DeckRequest.approve("허용할 일", ""), a -> { });
+        n.post(io.github.gjaku1031.pocketop.notice.PocketopRequest.approve("허용할 일", ""), a -> { });
         n.tell("확장의 알림");
         assertEquals("2", tile(NoticeBoard.of(n)).badge);
         n.removePast(NoticeBoard.of(n).rows().get(0).past());

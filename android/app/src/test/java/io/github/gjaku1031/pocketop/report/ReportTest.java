@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.junit.jupiter.api.Test;
@@ -32,8 +32,8 @@ class ReportTest {
     @Test void 두르지_않고_적은_기기_이름도_지운다() {
         Redactor r = new Redactor(List.of("FAKE U2799X"));
         List<Report.Section> s = List.of(Report.Section.facts("모니터", List.of("FAKE U2799X 60Hz")), new Report.Section("로그", List.of("Fake U2799X 붙음",
-                "12-13 20:20:01.001  1  2 I DeckShellInput: ⟦Nobody Keys⟧ 키보드", "Nobody Keys 뗌")));
-        assertEquals(List.of("p", "", "== 모니터 ==", "<가림> 60Hz", "", "== 로그 ==", "<가림> 붙음", "12-13 20:20:01.001  1  2 I DeckShellInput: <가림> 키보드", "<가림> 뗌"), Report.of("p", s, r).lines());
+                "12-13 20:20:01.001  1  2 I PocketopShellInput: ⟦Nobody Keys⟧ 키보드", "Nobody Keys 뗌")));
+        assertEquals(List.of("p", "", "== 모니터 ==", "<가림> 60Hz", "", "== 로그 ==", "<가림> 붙음", "12-13 20:20:01.001  1  2 I PocketopShellInput: <가림> 키보드", "<가림> 뗌"), Report.of("p", s, r).lines());
     }
 
     @Test void 이름을_다_모으지_못했으면_로그를_빼고_뺐다고_적는다() {
@@ -55,7 +55,7 @@ class ReportTest {
     }
 
     @Test void 넘치면_10초_줄부터_뺀다() {
-        String every = "12-13 08:40:37.775  1 2 I DroidDeckWayland: [pace] 최근 10초: " + "y".repeat(400), event = "12-13 08:40:37.775  1 2 I DeckGui : 일 ";
+        String every = "12-13 08:40:37.775  1 2 I DroidDeckWayland: [pace] 최근 10초: " + "y".repeat(400), event = "12-13 08:40:37.775  1 2 I PocketopGui : 일 ";
         List<String> log = new java.util.ArrayList<>();
         for (int n = 0; n < 1000; n++) {
             log.add(every + n);
@@ -70,8 +70,8 @@ class ReportTest {
     }
 
     @Test void 설정은_표에_있는_값만() {
-        List<String> s = Report.settings(Map.of(DeckSettings.MONITOR_HZ, "144", DeckSettings.MIC_DEVICE, "7:지어낸 이어폰", "machines", "지어낸 머신",
-                DeckSettings.TERM_THEMES, "지어낸 테마"));
+        List<String> s = Report.settings(Map.of(PocketopSettings.MONITOR_HZ, "144", PocketopSettings.MIC_DEVICE, "7:지어낸 이어폰", "machines", "지어낸 머신",
+                PocketopSettings.TERM_THEMES, "지어낸 테마"));
         assertEquals(2, s.size(), s.toString());
         assertTrue(s.contains("monitorHz = 144"));
         assertFalse(s.toString().contains("지어낸"));

@@ -42,7 +42,7 @@ final class ExtensionPictures implements TileGrid.Pictures {
                 known.put(path, b);
                 loaded.run();
             });
-        }, "deck-ext-picture").start();
+        }, "pocketop-ext-picture").start();
         return null;
     }
 
@@ -55,7 +55,7 @@ final class ExtensionPictures implements TileGrid.Pictures {
             if (o.outWidth <= 0 || o.outWidth > MAX || o.outHeight > MAX) throw new IOException("크기 " + o.outWidth + "x" + o.outHeight);
             return BitmapFactory.decodeFile(f.getPath());
         } catch (IOException e) {
-            Log.w(DeckActivity.TAG, "확장의 아이콘을 쓸 수 없어 기본 아이콘을 그림: " + path, e);
+            Log.w(PocketopActivity.TAG, "확장의 아이콘을 쓸 수 없어 기본 아이콘을 그림: " + path, e);
             return null;
         }
     }

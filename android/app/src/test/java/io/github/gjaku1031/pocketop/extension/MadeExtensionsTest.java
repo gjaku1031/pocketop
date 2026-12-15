@@ -15,7 +15,7 @@ import io.github.gjaku1031.pocketop.mcp.ExtensionCommands;
 import io.github.gjaku1031.pocketop.mcp.McpStatus;
 import io.github.gjaku1031.pocketop.mcp.Phone;
 import io.github.gjaku1031.pocketop.mcp.Reply;
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.TestNotices;
 import io.github.gjaku1031.pocketop.notice.UnlockSkip;
@@ -76,7 +76,7 @@ class MadeExtensionsTest {
     private static Map<String, Object> todo(String version) {
         Map<String, Object> m = FakeExtensionPort.manifest("my.todo", version);
         m.put("tiles", Examples.array(Examples.object("id", "open", "icon", "nf:f040", "label", Examples.object("en", "To-do"), "action", Examples.object("terminal", Examples.array("todo", "edit")))));
-        m.put("widgets", Examples.array(Examples.object("id", "left", "slot", "deck-side", "shape", "text", "source", Examples.object("cmd", Examples.array("todo", "left")), "every", 30L)));
+        m.put("widgets", Examples.array(Examples.object("id", "left", "slot", "phone-side", "shape", "text", "source", Examples.object("cmd", Examples.array("todo", "left")), "every", 30L)));
         return m;
     }
 
@@ -105,7 +105,7 @@ class MadeExtensionsTest {
     private static Reply get(FutureTask<Reply> f) throws Exception { return f.get(30, TimeUnit.SECONDS); }
 
     /** 물을 때까지. 묻지 않고 끝났으면 그 답을 보인다 */
-    private DeckRequest asked(FutureTask<?> f) throws Exception {
+    private PocketopRequest asked(FutureTask<?> f) throws Exception {
         while (notices.waiting().isEmpty() && !f.isDone()) Thread.sleep(2);
         if (f.isDone()) { Object r = f.get(); throw new AssertionError("묻지 않고 끝남: " + (r instanceof Reply a ? a.text : r) + " " + port.calls); }
         return TestNotices.first(notices).request();
@@ -119,7 +119,7 @@ class MadeExtensionsTest {
 
     private void deny() throws InterruptedException { notices.deny(TestNotices.first(notices).id()); }
 
-    private static String text(DeckRequest r) { return r.title() + "\n" + r.body() + "\n" + r.list(); }
+    private static String text(PocketopRequest r) { return r.title() + "\n" + r.body() + "\n" + r.list(); }
 
     private Reply installed() throws Exception {
         FutureTask<Reply> f = call("extension make " + FOLDER);
@@ -147,8 +147,8 @@ class MadeExtensionsTest {
     // ================= 깔고, 고치고, 지우기 =================
     @Test void 만든_것을_깔고_고쳐_올리고_지운다() throws Exception {
         FutureTask<Reply> f = call("extension make " + FOLDER);
-        DeckRequest asked = asked(f);
-        assertEquals(DeckRequest.Kind.APPROVE, asked.kind(), "처음에는 본인 확인까지");
+        PocketopRequest asked = asked(f);
+        assertEquals(PocketopRequest.Kind.APPROVE, asked.kind(), "처음에는 본인 확인까지");
         assertEquals("우분투의 Claude 가 만든 확장이에요. Pocketop 이 살펴보지 않았어요", asked.list().warning());
         assertTrue(text(asked).contains("todo edit") && text(asked).contains("todo left"), text(asked));
         assertEquals(List.of("check"), port.commands());
@@ -167,7 +167,7 @@ class MadeExtensionsTest {
         write(todo("1.0.1"));
         f = call("extension make " + FOLDER);
         asked = asked(f);
-        assertEquals(DeckRequest.Kind.ALLOW, asked.kind(), "권한이 그대로면 허용만");
+        assertEquals(PocketopRequest.Kind.ALLOW, asked.kind(), "권한이 그대로면 허용만");
         assertEquals("우분투의 Claude 가 만든 확장이에요. Pocketop 이 살펴보지 않았어요", asked.list().warning());
         assertEquals(List.of("bin/todo", "extension.json", "note.txt (새로 생김)"), asked.list().groups().get(0).lines());
         assertFalse(notices.act(TestNotices.first(notices).id()), "모니터의 '하기' 로는 허용되지 않는다");
@@ -179,7 +179,7 @@ class MadeExtensionsTest {
 
         port.calls.clear();
         f = call("extension remove my.todo");
-        assertEquals(DeckRequest.Kind.APPROVE, asked(f).kind());
+        assertEquals(PocketopRequest.Kind.APPROVE, asked(f).kind());
         allow();
         assertFalse(get(f).error);
         assertNull(ledger("my.todo"));
@@ -221,7 +221,7 @@ class MadeExtensionsTest {
         for (Map<String, Object> m : List.of(network, command, asset)) {
             write(m);
             FutureTask<Reply> f = call("extension make " + FOLDER);
-            assertEquals(DeckRequest.Kind.APPROVE, asked(f).kind(), m.toString());
+            assertEquals(PocketopRequest.Kind.APPROVE, asked(f).kind(), m.toString());
             deny();
             assertTrue(get(f).error);
         }
@@ -234,7 +234,7 @@ class MadeExtensionsTest {
         port.record(todo("1.0.0"), "made", "installed");
         write(todo("1.0.1"));
         FutureTask<Reply> f = call("extension make " + FOLDER);
-        assertEquals(DeckRequest.Kind.APPROVE, asked(f).kind());
+        assertEquals(PocketopRequest.Kind.APPROVE, asked(f).kind());
         deny();
         assertTrue(get(f).error);
     }
@@ -382,7 +382,7 @@ class MadeExtensionsTest {
         assertTrue(Files.exists(port.guestRoot().toPath().resolve("opt/pocketop/ext/my.todo/1.0.0/bin/todo")));
         write(todo("1.0.1"));
         FutureTask<Reply> next = call("extension make " + FOLDER);
-        assertEquals(DeckRequest.Kind.ALLOW, asked(next).kind());
+        assertEquals(PocketopRequest.Kind.ALLOW, asked(next).kind());
         deny();
         get(next);
     }
@@ -424,7 +424,7 @@ class MadeExtensionsTest {
         for (String shape : List.of("bars", "list")) {
             Map<String, Object> m = todo("1.0.0");
             m.remove("tiles");
-            m.put("widgets", Examples.array(Examples.object("id", "heat", "slot", "deck-side", "shape", shape, "source", Examples.object("builtin", "phone-usage"))));
+            m.put("widgets", Examples.array(Examples.object("id", "heat", "slot", "phone-side", "shape", shape, "source", Examples.object("builtin", "phone-usage"))));
             write(m);
             FutureTask<Reply> f = call("extension make " + FOLDER);
             asked(f);

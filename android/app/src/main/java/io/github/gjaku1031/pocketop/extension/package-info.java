@@ -1,7 +1,7 @@
 /**
  * 확장을 다루는 앱의 일: 묶음을 읽고 검사하고, 함께 깔 것을 고르고, 사람에게 확인받고, 게스트의 엔진을 부르고 (#34·#36, ADR-0041),
  * 깔린 확장의 저절로 도는 프로그램을 띄우고 지켜보고 내린다 (#36, ADR-0046).
- * 우분투 안에서 깔고 올리고 지우는 일은 엔진({@code /usr/local/lib/deck/ext_engine.py})이 한다.
+ * 우분투 안에서 깔고 올리고 지우는 일은 엔진({@code /usr/local/lib/pocketop/ext_engine.py})이 한다.
  * <ul>
  * <li>{@link io.github.gjaku1031.pocketop.extension.Extensions}: 깔고 올리고 지우는 차례. 화면은 {@code MarketDesk} 를 거쳐 부른다. 폰의 것은 {@link io.github.gjaku1031.pocketop.extension.AndroidExtensionPort}.</li>
  * <li>{@link io.github.gjaku1031.pocketop.extension.MarketDesk}: 마켓과 설치 가이드가 시킨 일 (#38, ADR-0053). 무엇을 보이고 무엇을 할 수 있는지는 {@link io.github.gjaku1031.pocketop.extension.Market}.</li>

@@ -1,4 +1,4 @@
-# Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 docs/third-party.md
+# Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 docs/third-party.md
 # 원본: DroidDeck (https://github.com/Droid-Deck/DroidDeck), GPL-3.0
 add_library(droiddeckwayland SHARED
         src/compositor.c
@@ -43,14 +43,14 @@ add_library(droiddeckwayland SHARED
         src/framegen_jni.c
         src/hudframes.c
         src/hudframes_jni.c
-        # Deck: 모니터 박자 (#13, ADR-0019). 상류에 없는 우리 코드라 폴더를 따로 둔다
-        ../deckpace/monitor_clock.c
-        ../deckpace/monitor_pace.c
-        ../deckpace/pace_record.c
-        ../deckpace/masked_title.c # Deck: 로그의 창 제목 (#29)
+        # Pocketop: 모니터 박자 (#13, ADR-0019). 상류에 없는 우리 코드라 폴더를 따로 둔다
+        ../pocketoppace/monitor_clock.c
+        ../pocketoppace/monitor_pace.c
+        ../pocketoppace/pace_record.c
+        ../pocketoppace/masked_title.c # Pocketop: 로그의 창 제목 (#29)
 )
-# Deck: 우리 코드만 경고를 에러로 (ADR-0012 관문 2)
-set_source_files_properties(../deckpace/monitor_clock.c ../deckpace/monitor_pace.c ../deckpace/pace_record.c ../deckpace/masked_title.c
+# Pocketop: 우리 코드만 경고를 에러로 (ADR-0012 관문 2)
+set_source_files_properties(../pocketoppace/monitor_clock.c ../pocketoppace/monitor_pace.c ../pocketoppace/pace_record.c ../pocketoppace/masked_title.c
         PROPERTIES COMPILE_OPTIONS "-Werror")
 target_compile_options(droiddeckwayland PRIVATE
         $<$<COMPILE_LANGUAGE:C>:-Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers>)
@@ -58,7 +58,7 @@ target_include_directories(droiddeckwayland PRIVATE
         generated
         prebuilt/include
         src
-        ../deckpace # Deck: monitor_pace.h (#13, ADR-0019)
+        ../pocketoppace # Pocketop: monitor_pace.h (#13, ADR-0019)
         ${CMAKE_CURRENT_SOURCE_DIR}/../shaders
 )
 

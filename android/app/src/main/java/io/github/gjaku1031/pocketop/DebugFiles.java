@@ -45,7 +45,7 @@ final class DebugFiles {
             clear(to);
             return "복사함 " + copy(c.getFilesDir(), to) + "개";
         } catch (IOException e) {
-            android.util.Log.w(DeckActivity.TAG, "로그를 복사하지 못함", e);
+            android.util.Log.w(PocketopActivity.TAG, "로그를 복사하지 못함", e);
             clear(c);
             return "실패: 복사하지 못함 (까닭은 로그에)";
         }
@@ -86,7 +86,7 @@ final class DebugFiles {
         try {
             if (d != null) clear(d);
         } catch (IOException e) {
-            android.util.Log.w(DeckActivity.TAG, "복사해 둔 로그를 지우지 못함", e);
+            android.util.Log.w(PocketopActivity.TAG, "복사해 둔 로그를 지우지 못함", e);
         }
     }
 

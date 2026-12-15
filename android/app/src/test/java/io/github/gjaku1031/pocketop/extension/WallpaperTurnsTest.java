@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
 import org.junit.jupiter.api.Test;
 
@@ -14,15 +14,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-/** 폰 덱의 배경을 테마와 확장들이 바꾸고 빠질 때 (#40, 규격 6장) */
+/** 폰 화면의 배경을 테마와 확장들이 바꾸고 빠질 때 (#40, 규격 6장) */
 class WallpaperTurnsTest {
-    private final FakeDeck phone = new FakeDeck();
+    private final FakePocketop phone = new FakePocketop();
     private final WallpaperTurns turns = new WallpaperTurns(phone);
 
     private void choose(String who, String image) throws IOException { turns.set(who, "/" + image, new File(image), true, Map.of()); }
     private void again(String who, String image) throws IOException { turns.set(who, "/" + image, new File(image), false, Map.of()); }
     private void leave(String who) throws IOException { turns.set(who, "", null, false, Map.of()); }
-    private String seen() { return phone.get(DeckSettings.DECK_WALLPAPER); }
+    private String seen() { return phone.get(PocketopSettings.PHONE_WALLPAPER); }
 
     @Test void 나중에_고른_것이_보이고_빠지면_바로_앞의_것이_보인다() throws Exception {
         choose(WallpaperTurns.THEME, "theme.png");
@@ -65,18 +65,18 @@ class WallpaperTurnsTest {
     @Test void 읽지_못하는_그림이면_아무것도_바꾸지_않는다() throws Exception {
         choose("a.b", "one.png");
         Map<String, String> before = new TreeMap<>(phone.saved);
-        assertThrows(IOException.class, () -> turns.set("a.b", "/broken.png", new File("broken.png"), true, Map.of(DeckSettings.DECK_FONT, "mono")));
+        assertThrows(IOException.class, () -> turns.set("a.b", "/broken.png", new File("broken.png"), true, Map.of(PocketopSettings.PHONE_FONT, "mono")));
         assertThrows(IOException.class, () -> turns.look(new File("broken.png")));
         assertEquals(before, phone.saved);
     }
 
     @Test void 함께_적을_값과_한_번에_적고_깨진_차례는_버린다() throws Exception {
         for (String bad : new String[] {"x", "{}", "[1]", "[[\"a.b\"]]"}) {
-            phone.saved.put(DeckSettings.DECK_WALLPAPERS, bad);
+            phone.saved.put(PocketopSettings.PHONE_WALLPAPERS, bad);
             assertEquals(Map.of(), turns.sources(), bad);
         }
-        turns.set("a.b", "/one.png", new File("one.png"), true, Map.of(DeckSettings.DECK_FONT, "mono"));
-        assertEquals("mono", phone.get(DeckSettings.DECK_FONT));
+        turns.set("a.b", "/one.png", new File("one.png"), true, Map.of(PocketopSettings.PHONE_FONT, "mono"));
+        assertEquals("mono", phone.get(PocketopSettings.PHONE_FONT));
         assertEquals("kept-one.png", seen());
     }
 }

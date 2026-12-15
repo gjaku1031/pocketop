@@ -20,9 +20,9 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Deck 백업 파일의 비밀번호 암호화 (#231). 백업에는 ssh 키·문라이트 클라이언트 키가 들어 있어 늘 암호화한다.
+ * Pocketop 백업 파일의 비밀번호 암호화 (#231). 백업에는 ssh 키·문라이트 클라이언트 키가 들어 있어 늘 암호화한다.
  * <pre>
- * 머리 (33바이트, 모든 조각의 AAD): "DECKBK01" | kdf 1(PBKDF2-HMAC-SHA256) | 반복 수 int | salt 16 | 조각 크기 int
+ * 머리 (33바이트, 모든 조각의 AAD): "POCKETOPBK01" | kdf 1(PBKDF2-HMAC-SHA256) | 반복 수 int | salt 16 | 조각 크기 int
  * 조각: AES-256-GCM(평문 조각) + 태그 16. nonce = 조각 번호 long | 0 0 0 | 마지막이면 1
  * </pre>
  * 왜 조각으로: 우분투가 몇 GB 라 GCM 한 번이면 푸는 쪽이 태그를 볼 때까지 전부 메모리에 쥔다 (Conscrypt).
@@ -31,7 +31,7 @@ import javax.crypto.spec.SecretKeySpec;
  * 열쇠는 파일마다 다른 salt 로 만들어 같은 nonce 가 두 열쇠에 쓰이지 않는다.
  */
 public final class BackupCipher {
-    static final byte[] MAGIC = "DECKBK01".getBytes(StandardCharsets.US_ASCII);
+    static final byte[] MAGIC = "POCKETOPBK01".getBytes(StandardCharsets.US_ASCII);
     static final int HEADER = 8 + 1 + 4 + 16 + 4;
     static final int TAG = 16;
     private static final byte KDF_PBKDF2_SHA256 = 1;
@@ -46,7 +46,7 @@ public final class BackupCipher {
 
     private BackupCipher() { }
 
-    /** 파일 첫 바이트들이 암호화된 Deck 백업인지 (예전 우분투 백업은 tar.gz: 1f 8b) */
+    /** 파일 첫 바이트들이 암호화된 Pocketop 백업인지 (예전 우분투 백업은 tar.gz: 1f 8b) */
     public static boolean isEncrypted(byte[] head) {
         return head.length >= MAGIC.length && Arrays.equals(Arrays.copyOf(head, MAGIC.length), MAGIC);
     }

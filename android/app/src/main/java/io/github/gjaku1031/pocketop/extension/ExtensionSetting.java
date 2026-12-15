@@ -19,11 +19,11 @@ import java.util.Map;
  * @param choices 고를 것: choice 는 값과 이름, image 는 묶음 안의 그림과 이름
  * @param def     기본값 (action·builtin 은 null)
  * @param command 값을 바꾸거나(apply) 누르면(run) 도는 게스트 명령이 있다
- * @param deck    고른 그림이 폰 덱 배경도 된다
+ * @param pocketop    고른 그림이 폰 화면 배경도 된다
  * @param desktop 고른 그림이 모니터 바탕화면의 배경도 된다
  */
 public record ExtensionSetting(String ext, String from, String id, Type type, String label, String sub, Group group, List<Choice> choices, Object def,
-                               long min, long max, long step, int maxLength, boolean command, boolean deck, boolean desktop, String builtin) {
+                               long min, long max, long step, int maxLength, boolean command, boolean pocketop, boolean desktop, String builtin) {
     public enum Type { TOGGLE, CHOICE, NUMBER, TEXT, IMAGE, /** 단축키와 앱의 짝 ({@link KeyPairs}) */ KEYS, ACTION, BUILTIN }
 
     public enum Group { LOOK, UBUNTU, CONNECTION }
@@ -52,8 +52,8 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
                 app("monitor", Texts.get(R.string.settings_wallpaper_monitor), Texts.get(R.string.settings_wallpaper_monitor_sub), false));
     }
 
-    private static ExtensionSetting app(String id, String label, String sub, boolean deck) {
-        return new ExtensionSetting(APP, "", id, Type.IMAGE, label, sub, Group.LOOK, List.of(), "", 0, 0, 1, 0, false, deck, true, null);
+    private static ExtensionSetting app(String id, String label, String sub, boolean pocketop) {
+        return new ExtensionSetting(APP, "", id, Type.IMAGE, label, sub, Group.LOOK, List.of(), "", 0, 0, 1, 0, false, pocketop, true, null);
     }
 
     /** 값이 될 수 있는 그림을 앱이 두는 자리, 확장의 설정 폴더 기준 */
@@ -91,7 +91,7 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
                     sub.isEmpty() ? null : sub, s.containsKey("group") ? Group.valueOf(((String) s.get("group")).toUpperCase(java.util.Locale.ROOT)) : null,
                     List.copyOf(choices), type == Type.IMAGE ? "" : s.get("default"),
                     number(s, "min", 0), number(s, "max", 0), number(s, "step", 1), (int) number(s, "maxLength", MAX_TEXT),
-                    s.containsKey("apply") || s.containsKey("run"), s.containsKey("deck"), s.containsKey("desktop"), (String) s.get("builtin")));
+                    s.containsKey("apply") || s.containsKey("run"), s.containsKey("pocketop"), s.containsKey("desktop"), (String) s.get("builtin")));
         }
         return List.copyOf(out);
     }

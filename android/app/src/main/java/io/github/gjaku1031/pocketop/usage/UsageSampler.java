@@ -25,17 +25,17 @@ import java.util.Map;
 /**
  * 폰 사용량 패널(#283)의 폰 쪽 수를 {@link #PERIOD_MS} 마다 모은다. 루트 없이:
  * <ul>
- * <li>앱이 바로 읽는 것: Deck uid 의 프로세스(/proc/&lt;pid&gt;/stat·statm — hidepid 라 제 uid 것만 보인다), /proc/meminfo,
+ * <li>앱이 바로 읽는 것: Pocketop uid 의 프로세스(/proc/&lt;pid&gt;/stat·statm — hidepid 라 제 uid 것만 보인다), /proc/meminfo,
  *   KGSL gpubusy, 삼성 AP 서미스터, PowerManager 열 상태.
  *   (데스크탑 컴포지터의 fps·끊김은 #464 에서 뺐다: 데스크탑이 화면이 바뀔 때만 그리는 것까지 끊김으로 세어 부정확했다)</li>
  * <li>셸 권한으로만 읽히는 것 (/proc/stat, dumpsys gpu --gpuwork, dumpsys thermalservice): {@link PhoneShell} 이 폰에서 셸 고리
  *   ({@link ShellUsage#script})를 돌려 같은 주기로 받는다. 페어링이 없거나 무선 디버깅이 꺼져 있으면 그 칸은 '—'.</li>
  * </ul>
- * 모으기는 뒷 스레드("deck-usage", 가장 낮은 우선순위)에서 하고, 표본은 메인 스레드의 {@link Listener} 로 넘긴다:
+ * 모으기는 뒷 스레드("pocketop-usage", 가장 낮은 우선순위)에서 하고, 표본은 메인 스레드의 {@link Listener} 로 넘긴다:
  * 폰 화면이 모니터 박자를 다투지 않게 그리기는 표본마다 한 번뿐이다 (#283 정한 것). 보이는 동안만 돈다 ({@link #start}·{@link #stop}).
  */
 public final class UsageSampler {
-    public static final String TAG = "DeckUsage";
+    public static final String TAG = "PocketopUsage";
     /** 갱신 주기 (#283: 1~2초) */
     public static final long PERIOD_MS = 2_000;
 
@@ -46,7 +46,7 @@ public final class UsageSampler {
     /** 사용량을 모으는 뒷 스레드 */
     private static synchronized Handler background() {
         if (thread == null) {
-            thread = new HandlerThread("deck-usage", Process.THREAD_PRIORITY_LOWEST);
+            thread = new HandlerThread("pocketop-usage", Process.THREAD_PRIORITY_LOWEST);
             thread.start();
         }
         return new Handler(thread.getLooper());
@@ -84,7 +84,7 @@ public final class UsageSampler {
         cpus = Math.max(1, Runtime.getRuntime().availableProcessors());
     }
 
-    /** 폰 덱이 보이기 시작할 때 (메인 스레드) */
+    /** 폰 화면이 보이기 시작할 때 (메인 스레드) */
     public void start() {
         if (running) return;
         running = true;
@@ -94,7 +94,7 @@ public final class UsageSampler {
         bg.post(tick);
     }
 
-    /** 폰 덱이 안 보일 때 (메인 스레드): 모으기와 셸을 멈춘다 */
+    /** 폰 화면이 안 보일 때 (메인 스레드): 모으기와 셸을 멈춘다 */
     public void stop() {
         if (!running) return;
         running = false;
@@ -107,7 +107,7 @@ public final class UsageSampler {
             if (!shellUsage.line(line)) return;
             synchronized (UsageSampler.this) {
                 shCpu = shellUsage.phoneCpu;
-                shGpu = shellUsage.deckGpu;
+                shGpu = shellUsage.pocketopGpu;
                 shAp = shellUsage.apC;
                 shSkin = shellUsage.skinC;
                 shAtMs = SystemClock.elapsedRealtime();
@@ -145,7 +145,7 @@ public final class UsageSampler {
                 // 셸 표본이 두 주기 넘게 끊겼으면 옛 값을 보이지 않는다
                 boolean fresh = SystemClock.elapsedRealtime() - shAtMs < 3 * PERIOD_MS;
                 s.phoneCpu = fresh ? shCpu : Float.NaN;
-                s.deckGpu = fresh ? shGpu : Float.NaN;
+                s.pocketopGpu = fresh ? shGpu : Float.NaN;
                 s.apC = fresh ? shAp : Float.NaN;
                 s.skinC = fresh ? shSkin : Float.NaN;
                 s.shellNote = shNote;
@@ -161,7 +161,7 @@ public final class UsageSampler {
     }
 
     /**
-     * Deck uid 의 프로세스 모두: CPU 는 직전 표본 뒤로 쓴 틱의 합을 폰 전체 용량(코어 수 × 지난 시간)으로 나눈 것,
+     * Pocketop uid 의 프로세스 모두: CPU 는 직전 표본 뒤로 쓴 틱의 합을 폰 전체 용량(코어 수 × 지난 시간)으로 나눈 것,
      * 우분투 메모리는 앱 프로세스(이름이 패키지 이름으로 시작)가 아닌 것의 상주 합. 그 사이에 생긴 프로세스는 처음부터의 틱을 다 친다
      */
     private void readProcesses(UsageSnapshot s, long nowNs) {
@@ -195,7 +195,7 @@ public final class UsageSampler {
         procTicks.putAll(seen);
         guestPid.keySet().retainAll(seen.keySet());
         lastSampleNs = nowNs;
-        if (!first && dtNs > 0) s.deckCpu = UsageMath.clampPct(ticks * 1e9f / clkTck / dtNs / cpus * 100);
+        if (!first && dtNs > 0) s.pocketopCpu = UsageMath.clampPct(ticks * 1e9f / clkTck / dtNs / cpus * 100);
         s.ubuntuKb = rssPages * pageKb;
     }
 

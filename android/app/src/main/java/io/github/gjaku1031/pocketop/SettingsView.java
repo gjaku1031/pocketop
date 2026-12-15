@@ -22,7 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 설정 화면의 뷰: 왼쪽에 묶음, 오른쪽에 항목. 무엇을 보이는지는 {@link SettingsPage}, 누른 뒤의 일은 {@link Listener}({@code PhoneDeck}).
+ * 설정 화면의 뷰: 왼쪽에 묶음, 오른쪽에 항목. 무엇을 보이는지는 {@link SettingsPage}, 누른 뒤의 일은 {@link Listener}({@code PhoneScreen}).
  * 글은 줄을 바꿔 모두 보인다: 폰의 글자 크기를 키우면 줄이 높아지고 넘치면 스크롤된다. 높이를 정해 두지 않는다
  */
 final class SettingsView {
@@ -200,7 +200,7 @@ final class SettingsView {
                 // 칸을 그리지 않는다: 설정 항목처럼 보이면 누르려 한다
                 label.setTextSize(14);
                 label.setTextColor(TileGrid.SUB);
-                label.setTypeface(Fonts.deck(false));
+                label.setTypeface(Fonts.pocketop(false));
                 root.setPadding(dp(c, 14), dp(c, 4), dp(c, 14), dp(c, 4));
             } else if (r.kind() == Kind.STEP || r.kind() == Kind.INFO || r.kind() == Kind.PROBLEM) plain(c, root);
             else press(c, root, TileGrid.TILE, () -> listener.press(row));
@@ -226,7 +226,7 @@ final class SettingsView {
             put(value, r.value());
             put(sub, r.sub());
             if (icon != null) {
-                icon.setText(r.on() ? PhoneDeckTiles.I_WIRELESS : PhoneDeckTiles.I_WIRELESS_OFF);   // 타일은 아직 무선 디버깅 하나다
+                icon.setText(r.on() ? PhoneScreenTiles.I_WIRELESS : PhoneScreenTiles.I_WIRELESS_OFF);   // 타일은 아직 무선 디버깅 하나다
                 icon.setTextColor(r.on() ? TileGrid.ON : TileGrid.SUB);
             }
             if (r.kind() == Kind.SWITCH) {
@@ -268,13 +268,13 @@ final class SettingsView {
 
     private TextView text(String s, float sp, int color, boolean bold) { return text(c, s, sp, color, bold); }
 
-    /** 줄을 바꾸는 글 ({@link PhoneDeck#label} 은 한 줄로 자른다) */
+    /** 줄을 바꾸는 글 ({@link PhoneScreen#label} 은 한 줄로 자른다) */
     static TextView text(Context c, String s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(sp);
         t.setTextColor(color);
-        io.github.gjaku1031.pocketop.ui.Fonts.deck(t, bold);
+        io.github.gjaku1031.pocketop.ui.Fonts.pocketop(t, bold);
         return t;
     }
 

@@ -15,7 +15,7 @@ import io.github.gjaku1031.pocketop.guest.Fetch;
 import io.github.gjaku1031.pocketop.guest.GuestCaller;
 import io.github.gjaku1031.pocketop.guest.Trees;
 import io.github.gjaku1031.pocketop.mcp.Phone;
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.Outcome;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -61,12 +61,12 @@ import java.util.zip.GZIPOutputStream;
  * </ol>
  * 우분투가 바뀐 뒤 깔려 있던 것을 다시 까는 길({@link #again})도 같은 차례다: 모아서 한 번 묻고 하나씩 깐다.
  * 엔진의 {@code install} 을 부르는 자리는 {@link #allowed} 하나다. 묻지 않고 거기 닿는 길도 하나뿐이다: 공식 확장의, 권한이 늘지 않은 업데이트 (결정 19).
- * Claude 가 청한 제거({@link ByAgent})는 {@link #mustAsk(Removal, boolean, boolean)} 가 그렇다고 하면 묻는다. Claude 가 청했고 묻지 않은 일은 Deck 알림에 남는다 (ADR-0055).
+ * Claude 가 청한 제거({@link ByAgent})는 {@link #mustAsk(Removal, boolean, boolean)} 가 그렇다고 하면 묻는다. Claude 가 청했고 묻지 않은 일은 Pocketop 알림에 남는다 (ADR-0055).
  * 테마({@link Themes})를 입히고 벗기는 것도 여기의 일이다: 확장을 올리고 지우는 일과 겹치면 안 된다.
  * 폰의 것은 {@link Port} 뒤에 있어 안드로이드 없이 돈다 (단위 시험).
  */
 public final class Extensions {
-    static final String TAG = "DeckExtension";
+    static final String TAG = "PocketopExtension";
     /** 확인창을 열어 두는 시간. 기다리는 동안 다른 확장 일과 종료 타일이 막히므로 끝이 있어야 한다. 명령의 허용과 같은 값이다 */
     private static final long WAIT_MS = TimeUnit.MINUTES.toMillis(Phone.WAIT_MINUTES);
 
@@ -108,8 +108,8 @@ public final class Extensions {
         void erase(AppFeatures.Feature f);
         /** 그 확장들을 지웠다: 그 타일에 사람이 둔 아이콘 이미지를 지운다 (사용자 12-15) */
         void removed(List<String> ids);
-        /** 테마가 바꾸는 폰 덱의 것 */
-        Themes.Phone deck();
+        /** 테마가 바꾸는 폰 화면의 것 */
+        Themes.Phone screen();
         /** 마켓의 목록. fresh 면 새로 받아 보고, 못 받으면 마지막으로 받은 것이다. 한 번도 받지 못했으면 빈 것 */
         Catalog.View catalog(boolean fresh);
     }
@@ -207,11 +207,11 @@ public final class Extensions {
         this.notices = notices;
         this.engine = new GuestEngine(port);
         this.phone = new PhoneRecords(port.phone());
-        this.themes = new Themes(port.deck(), new Desktop(), new Themes.Installed() {
+        this.themes = new Themes(port.pocketop(), new Desktop(), new Themes.Installed() {
             @Override public List<Theme> themes() { return Theme.of(declared(), port.guestRoot()); }
             @Override public List<Widget> widgets() { return placeable(declared()); }
         });
-        this.presets = new WidgetPresets(port.deck());
+        this.presets = new WidgetPresets(port.pocketop());
     }
 
     /** 놓을 수 있는 위젯 모두 (앱의 것도) */
@@ -279,7 +279,7 @@ public final class Extensions {
     private synchronized void checkCancelled() throws InterruptedException { if (cancelled) throw new InterruptedException("그만둠"); }
 
     /** 묻고 답을 기다린다 */
-    private Notices.Answer ask(DeckRequest r) throws InterruptedException {
+    private Notices.Answer ask(PocketopRequest r) throws InterruptedException {
         synchronized (this) {
             checkCancelled();
             asking = Thread.currentThread();
@@ -1117,7 +1117,7 @@ public final class Extensions {
         Result r = again();
         if (r == null) return;
         Log.i(TAG, "우분투가 바뀐 뒤: " + r);
-        notices.post(DeckRequest.act("ext-back", r.title, String.join("\n", r.lines), Texts.get(R.string.page_ok)), a -> { });
+        notices.post(PocketopRequest.act("ext-back", r.title, String.join("\n", r.lines), Texts.get(R.string.page_ok)), a -> { });
     }
 
     /** {@link #again} 한 번 */
@@ -1435,7 +1435,7 @@ public final class Extensions {
     private void tell(List<String> lines) {
         if (lines.isEmpty()) return;
         Log.i(TAG, "끊긴 일: " + lines);
-        notices.post(DeckRequest.act("ext-recovered", Texts.get(R.string.ext_recovered_title), String.join("\n", lines), Texts.get(R.string.page_ok)), a -> { });
+        notices.post(PocketopRequest.act("ext-recovered", Texts.get(R.string.ext_recovered_title), String.join("\n", lines), Texts.get(R.string.page_ok)), a -> { });
     }
 
     // ================= 디버그 =================
@@ -1473,8 +1473,8 @@ public final class Extensions {
     private String themesText() {
         String asks;
         try { asks = planTheme().toString(); } catch (IOException | InterruptedException e) { asks = FailureText.of(TAG, "theme", e); }
-        return Theme.of(declared(), port.guestRoot()).stream().map(Theme::key).collect(Collectors.toList()) + " 입음 " + port.deck().get(io.github.gjaku1031.pocketop.settings.DeckSettings.THEME) + " 바뀐 것 " + asks
-                + " 배경의 차례 " + port.deck().get(io.github.gjaku1031.pocketop.settings.DeckSettings.DECK_WALLPAPERS);
+        return Theme.of(declared(), port.guestRoot()).stream().map(Theme::key).collect(Collectors.toList()) + " 입음 " + port.pocketop().get(io.github.gjaku1031.pocketop.settings.PocketopSettings.THEME) + " 바뀐 것 " + asks
+                + " 배경의 차례 " + port.pocketop().get(io.github.gjaku1031.pocketop.settings.PocketopSettings.PHONE_WALLPAPERS);
     }
 
     private static Offer offer(File tar) { return Offer.file(() -> Files.newInputStream(tar.toPath())); }
@@ -1482,7 +1482,7 @@ public final class Extensions {
     @NotShown("디버그 인텐트의 답")
     private static String text(Result r) { return (r.done ? "" : "실패: ") + r.title + (r.lines.isEmpty() ? "" : " | " + String.join(" | ", r.lines)); }
 
-    private static void later(Supplier<String> work, Consumer<String> answer) { new Thread(() -> answer.accept(work.get()), "deck-extension").start(); }
+    private static void later(Supplier<String> work, Consumer<String> answer) { new Thread(() -> answer.accept(work.get()), "pocketop-extension").start(); }
 
     /** 엔진의 답 그대로 */
     private String raw(String... command) {

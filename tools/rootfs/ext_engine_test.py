@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""확장 엔진(guest/rootfs/usr/local/lib/deck/ext_engine.py)의 시험 (#33): 진짜 apt·dpkg 가 있는 우분투 컨테이너 안에서 돈다.
+"""확장 엔진(guest/rootfs/usr/local/lib/pocketop/ext_engine.py)의 시험 (#33): 진짜 apt·dpkg 가 있는 우분투 컨테이너 안에서 돈다.
 직접 부르지 않는다: tools/rootfs/ext-engine-test.sh 가 버리는 컨테이너를 만들어 이 파일을 root 로 돌린다 (게스트처럼 계정 하나).
 
 네트워크는 쓰지 않는다. 시험용 패키지를 dpkg-deb 로 지어 file: 저장소에 두고 apt 가 그것만 보게 한다:
@@ -34,7 +34,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 REPO = os.environ.get("POCKETOP_REPO", "/repo")
-ENGINE = os.path.join(REPO, "guest/rootfs/usr/local/lib/deck/ext_engine.py")
+ENGINE = os.path.join(REPO, "guest/rootfs/usr/local/lib/pocketop/ext_engine.py")
 EXAMPLES = os.path.join(REPO, "extensions/schema/examples")
 INSTALLABLE = os.path.join(REPO, "extensions/examples")
 HOME = "/home/ubuntu"
@@ -45,7 +45,7 @@ CONFIG = HOME + "/.config/pocketop"
 SKIP = ("/proc", "/sys", "/dev", "/run", "/tmp", "/var/cache", "/var/log", "/var/lib/apt", "/var/lib/dpkg", "/etc/ld.so.cache",
         REPO, DEBS, STATE + "/engine", HOME + "/.cache")
 # 떨어진 시험을 치울 때 내용까지 되돌리는 곳. 그 밖의 파일은 패키지의 것이라 apt 가 되돌린다
-KEPT = (HOME, "/etc", "/opt", "/usr/local", "/var/lib/deck")
+KEPT = (HOME, "/etc", "/opt", "/usr/local", "/var/lib/pocketop")
 SHELLS = (CONFIG, CONFIG + "/ext", STATE, STATE + "/ext", HOME + "/.config", HOME + "/.local", HOME + "/.local/state")
 
 
@@ -261,7 +261,7 @@ class EngineBase(unittest.TestCase):
     @staticmethod
     def first_packages():
         """사람이 깐 패키지 둘과, 설정만 남은 것 하나 (rc)"""
-        # ca-certificates 는 앱이 확장보다 먼저 까는 것이다 (deck-guest-setup). 바탕의 apt 가 추천하므로, 없는 채로 확장이 들이면 지워도 남는다 (#167)
+        # ca-certificates 는 앱이 확장보다 먼저 까는 것이다 (pocketop-guest-setup). 바탕의 apt 가 추천하므로, 없는 채로 확장이 들이면 지워도 남는다 (#167)
         sh("apt-get install -y --allow-downgrades --reinstall ca-certificates pkt-user pkt-up=9999:1.0 pkt-conf")
         with open("/etc/pkt-conf.conf", "w") as f:
             f.write("mine\n")
@@ -906,14 +906,14 @@ class EngineTest(EngineBase):
             f.write("#!/bin/sh\n{ echo \"arg=$1\"; env; while read -r k v; do case $k in SigBlk:|SigIgn:) echo \"$k$v\";; esac; done < /proc/$$/status; } > %s.new\n"
                     "mv %s.new %s\nexec sleep 120\n" % (seen, seen, seen))
         engine("install", b, check=0)
-        p = subprocess.Popen([sys.executable, ENGINE, "run", "t-service", "service", "loop"], env=dict(os.environ, HOME=HOME, SECRET="x", TZ="Asia/Seoul", DECK_TZ="Asia/Seoul"),
+        p = subprocess.Popen([sys.executable, ENGINE, "run", "t-service", "service", "loop"], env=dict(os.environ, HOME=HOME, SECRET="x", TZ="Asia/Seoul", POCKETOP_TZ="Asia/Seoul"),
                              preexec_fn=like_the_phone)
         self.appears(seen)
         got = dict(re.split("[=:]", x, maxsplit=1) for x in read(seen).splitlines())
         self.assertEqual(("t-service", "1.0.0", "a b", "service:t-service/loop"), tuple(got[k] for k in ("POCKETOP_EXT_ID", "POCKETOP_EXT_VERSION", "arg", "POCKETOP_RUN")))
         self.assertNotIn("POCKETOP_ACTION", got)   # 스크립트에만
         self.assertNotIn("SECRET", got)
-        self.assertEqual(("Asia/Seoul", "Asia/Seoul"), (got["TZ"], got["DECK_TZ"]))
+        self.assertEqual(("Asia/Seoul", "Asia/Seoul"), (got["TZ"], got["POCKETOP_TZ"]))
         self.assertEqual([0, 0], [int(got[k].strip(), 16) for k in ("SigBlk", "SigIgn")])
         p.send_signal(signal.SIGTERM)
         self.assertEqual(-signal.SIGTERM, p.wait(10))
@@ -1135,14 +1135,14 @@ class EngineTest(EngineBase):
 
     # 앱의 파일은 선언하지 못한다 (규격 6장). 목록은 앱이 설치 전에 쓴다 (guest/GuestFiles.java)
     def test_guest_files_belong_to_the_app(self):
-        names = "/usr/local/share/deck/guest-files.list"
-        made = [d for d in ("/usr/local/share/deck",) if not os.path.isdir(d)]
+        names = "/usr/local/share/pocketop/guest-files.list"
+        made = [d for d in ("/usr/local/share/pocketop",) if not os.path.isdir(d)]
         os.makedirs(os.path.dirname(names), exist_ok=True)
         with open(names, "w") as f:
-            f.write("/usr/local/bin/deck-open\n/usr/local/lib/deck/ext_engine.py\n")
-        os.symlink("/usr/local/bin/deck-open", "/etc/pkt-to-app")   # 링크를 지나 앱의 파일에 쓰는 선언
+            f.write("/usr/local/bin/pocketop-open\n/usr/local/lib/pocketop/ext_engine.py\n")
+        os.symlink("/usr/local/bin/pocketop-open", "/etc/pkt-to-app")   # 링크를 지나 앱의 파일에 쓰는 선언
         try:
-            for path in ("/usr/local/bin/deck-open", "/usr/local/lib/deck/ext_engine.py", "/etc/pkt-to-app"):
+            for path in ("/usr/local/bin/pocketop-open", "/usr/local/lib/pocketop/ext_engine.py", "/etc/pkt-to-app"):
                 for mode in ("own", "restore") if path != "/etc/pkt-to-app" else ("restore",):
                     with self.subTest(path=path, mode=mode):
                         b = bundle("t-app", files=[{"path": path, "mode": mode}], scripts={"install": "true"})

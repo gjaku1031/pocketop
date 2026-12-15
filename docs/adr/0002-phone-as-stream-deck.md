@@ -16,4 +16,4 @@
 - 소리·마이크·카메라 페이지는 장치 목록을 폰에 보인다.
 - 폰 터미널은 모니터가 없을 때의 비상용이라 폰 화면 전체를 쓴다.
 
-타일은 `PhoneDeckTiles`, 페이지는 `PhoneDeckPages`, 배치는 `ui/TileGrid` 에 있다.
+타일은 `PhoneScreenTiles`, 페이지는 `PhoneScreenPages`, 배치는 `ui/TileGrid` 에 있다.

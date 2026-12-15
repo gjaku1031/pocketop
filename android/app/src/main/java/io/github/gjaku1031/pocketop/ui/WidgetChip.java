@@ -15,7 +15,7 @@ import io.github.gjaku1031.pocketop.widget.WidgetValue.Tone;
  *
  * @param id    위젯의 id ({@code <확장 id>/<위젯 id>}). 앱의 칩 이름에는 빗금이 없어 겹치지 않는다
  * @param start 막대의 앞쪽에 선다
- * @param spin  아이콘이 천천히 돈다 (값의 {@code spin}). 빠르기와 박자는 막대의 위젯이 정한다 (DeckMotion.qml)
+ * @param spin  아이콘이 천천히 돈다 (값의 {@code spin}). 빠르기와 박자는 막대의 위젯이 정한다 (PocketopMotion.qml)
  * @param press 누르면 할 일이 있다 (창이 있으면 창이 열린다)
  * @param panel 누르면 뜨는 창. 값이 {@code detail} 을 내지 않았으면 null
  * @param tip   마우스를 올리면 보이는 글: 값이 {@code "label": false} 로 칩에서 뺀 위젯의 이름. 없으면 null
@@ -23,14 +23,14 @@ import io.github.gjaku1031.pocketop.widget.WidgetValue.Tone;
 public record WidgetChip(String id, boolean start, float w, PaintOps ops, boolean spin, boolean press, DesktopBar.PanelOps panel, String tip) {
     /** 이 아이콘은 글꼴의 것 대신 앱의 머신 칩과 같은 톱니바퀴로 그린다 */
     private static final String GEAR = "\uf013";
-    private static final DeckPaint.Weight REG = DeckPaint.Weight.REGULAR, M = DeckPaint.Weight.MEDIUM, B = DeckPaint.Weight.BOLD;
+    private static final PocketopPaint.Weight REG = PocketopPaint.Weight.REGULAR, M = PocketopPaint.Weight.MEDIUM, B = PocketopPaint.Weight.BOLD;
     /** 칩의 글이 차지하는 가장 넓은 폭: 한 확장이 막대를 다 쓰지 못하게 (열여섯 글자쯤) */
     static final float TEXT_MAX = 180;
     /** 창의 크기는 앱의 연결 목록 창과 같은 꼴 */
     static final float PANEL_W = 340, PAD = 14, TITLE_H = 26, ROW_H = 22, NOTE_H = 17, BAR_H = 10;
 
     /** @param tap 확장이 누르면 할 일을 적었다 */
-    public static WidgetChip of(DeckPaint measure, WidgetEngine.Shown s, boolean tap) {
+    public static WidgetChip of(PocketopPaint measure, WidgetEngine.Shown s, boolean tap) {
         // 바탕이 먼저 그려져야 해서 폭부터 잰다
         float w = draw(new PaintOps(measure), s);
         PaintOps p = new PaintOps(measure);
@@ -42,7 +42,7 @@ public record WidgetChip(String id, boolean start, float w, PaintOps ops, boolea
     }
 
     /** 누르면 뜨는 창. 값이 {@code detail} 을 내지 않았거나 멈췄으면 null */
-    static DesktopBar.PanelOps panel(DeckPaint measure, WidgetEngine.Shown s) {
+    static DesktopBar.PanelOps panel(PocketopPaint measure, WidgetEngine.Shown s) {
         WidgetValue.Detail d = s.stopped() ? null : s.value().detail();
         return d == null ? null : DesktopBar.panel(measure, PANEL_W, q -> detail(q, d, PANEL_W), 0);
     }
@@ -105,7 +105,7 @@ public record WidgetChip(String id, boolean start, float w, PaintOps ops, boolea
         return x + w;
     }
 
-    private static float text(PaintOps p, String s, float x, float size, DeckPaint.Weight w, int color) {
+    private static float text(PaintOps p, String s, float x, float size, PocketopPaint.Weight w, int color) {
         String fit = p.fit(s, TEXT_MAX, size, w);
         p.text(fit, x, TopBarPaint.base(p, size, w), size, w, color, false);
         return x + p.measure(fit, size, w);

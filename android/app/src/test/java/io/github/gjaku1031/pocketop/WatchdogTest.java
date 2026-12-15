@@ -10,12 +10,12 @@ import org.junit.jupiter.api.Test;
 class WatchdogTest {
 
     @Test
-    void DeckService_가_안_떠_있으면_띄운다() {
+    void PocketopService_가_안_떠_있으면_띄운다() {
         assertEquals(Watchdog.Action.START_SERVICE, Watchdog.decide(true, false, false));
     }
 
     @Test
-    void DeckService_가_떠_있으면_할_일이_없다() {
+    void PocketopService_가_떠_있으면_할_일이_없다() {
         // adb 통로(tailnet)는 공식 Tailscale 앱 몫이다 (ADR-0017)
         assertEquals(Watchdog.Action.NOTHING, Watchdog.decide(true, false, true));
     }

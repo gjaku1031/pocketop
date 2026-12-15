@@ -26,7 +26,7 @@ import java.util.List;
 /**
  * 데스크탑 위 막대에 넘길 값 (ADR-0031 결정 5, #412 ② 에서 옛 모니터 상단 바의 칩·연결 창이 하던 값 모으기를 옮겼다).
  * 칩(연결·머신 CPU·RAM·Claude 사용량·카메라와 마이크 사용 중·시계)과 칩 아래 창 셋(연결 목록·머신 상세·사용량 상세)을 같은 그리기 코드로 적어
- * {@code /run/deck/deck-bar.json} 에 쓴다 ({@link DesktopBarFile}, 같은 값이면 다시 쓰지 않음). 위젯이 창을 열고 닫은 것은
+ * {@code /run/pocketop/pocketop-bar.json} 에 쓴다 ({@link DesktopBarFile}, 같은 값이면 다시 쓰지 않음). 위젯이 창을 열고 닫은 것은
  * {@link DesktopBarLink} 로 듣는다.
  * <p>
  * 들여다보기 (ADR-0029 결정 7 의 예외, ADR-0031 결정 5): 모니터 화면이 있는 동안만 ({@link #start}·{@link #stop}, 모니터 화면이 부른다).
@@ -48,7 +48,7 @@ final class DesktopBarFeed {
 
     private final Session session;
     private final Handler main = new Handler(Looper.getMainLooper());
-    /** 붙은 머신 (데스크탑 터미널·폰 터미널의 deck-herdr 가 적은 것) */
+    /** 붙은 머신 (데스크탑 터미널·폰 터미널의 pocketop-herdr 가 적은 것) */
     final MachineWatch watch;
     /** 연결 목록의 머신들과 마지막 확인 값 */
     private final MachineDirectory directory;
@@ -126,7 +126,7 @@ final class DesktopBarFeed {
     }
 
     /**
-     * Claude 사용량이 지금 보이나 (이 저장소 #172). 보이는 곳은 위 막대의 칩과 그 칩의 창뿐이다 (폰 덱의 사용량은 폰의 CPU·RAM 이다, ADR-0045)
+     * Claude 사용량이 지금 보이나 (이 저장소 #172). 보이는 곳은 위 막대의 칩과 그 칩의 창뿐이다 (폰 화면의 사용량은 폰의 CPU·RAM 이다, ADR-0045)
      *
      * @param order 막대에 켜 둔 것들의 위젯 id
      * @param open  열린 창, 없으면 null
@@ -248,7 +248,7 @@ final class DesktopBarFeed {
 
     /**
      * 디버그 {@code gui desktop-bar} (#421, docs/DEBUGGING.md): "" = 칩 id·너비, 창 크기, 열린 데스크탑 창, 마지막으로 쓴 때.
-     * json = 마지막으로 쓴 deck-bar.json 글 그대로. 부를 때 값을 새로 만들어 쓴다 (같으면 쓰지 않음)
+     * json = 마지막으로 쓴 pocketop-bar.json 글 그대로. 부를 때 값을 새로 만들어 쓴다 (같으면 쓰지 않음)
      */
     @NotShown("디버그 인텐트의 답")
     String debug(String c) {

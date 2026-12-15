@@ -6,7 +6,7 @@ import android.view.KeyEvent;
 public final class HangulKeys {
     private HangulKeys() { }
 
-    /** @param ctrlLatched·altLatched 폰 덱 Ctrl·Alt 타일로 눌러 둔 수식키 */
+    /** @param ctrlLatched·altLatched 폰 화면 Ctrl·Alt 타일로 눌러 둔 수식키 */
     public static HangulInput.Key of(KeyEvent e, boolean ctrlLatched, boolean altLatched) { return of(KeyStroke.of(e), ctrlLatched, altLatched); }
 
     public static HangulInput.Key of(KeyStroke s, boolean ctrlLatched, boolean altLatched) {

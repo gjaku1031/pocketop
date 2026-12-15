@@ -11,10 +11,10 @@ import java.nio.file.Files;
 /**
  * 게스트가 어디까지 설치됐는지, rootfs 에 남긴 표시 파일로 읽는다 (#230, ADR-0024). 앱이 죽었다 켜져도 디스크가 답이다.
  * <pre>
- * var/lib/deck/base               앱이 공식 base 로 만든 rootfs 면 그 판 이름 (없으면 예전에 손으로 넣은 rootfs)
- * var/lib/deck/guest-rev          deck-guest-setup 이 끝까지 돈 게스트 판
- * usr/local/share/deck/guest-rev  이 APK 가 바라는 게스트 판 (GuestFiles 가 넣는다)
- * var/lib/deck/desktop-installed  deck-desktop-install 이 끝까지 돈 표시: 줄마다 pack=·kde=·kwin=·mesa= (예전 것은 팩 이름이나 날짜 한 줄)
+ * var/lib/pocketop/base               앱이 공식 base 로 만든 rootfs 면 그 판 이름 (없으면 예전에 손으로 넣은 rootfs)
+ * var/lib/pocketop/guest-rev          pocketop-guest-setup 이 끝까지 돈 게스트 판
+ * usr/local/share/pocketop/guest-rev  이 APK 가 바라는 게스트 판 (GuestFiles 가 넣는다)
+ * var/lib/pocketop/desktop-installed  pocketop-desktop-install 이 끝까지 돈 표시: 줄마다 pack=·kde=·kwin=·mesa= (예전 것은 팩 이름이나 날짜 한 줄)
  * </pre>
  */
 public final class GuestState {
@@ -34,17 +34,17 @@ public final class GuestState {
     public final String desktop;
     /** 데스크탑 팩이 풀려 있다 (마무리가 끝났는지는 {@link #desktop}) */
     public final boolean desktopUnpacked;
-    /** 데스크탑을 지울 수 있다: 깔 때 적은 패키지 목록이 있다 (deck-desktop-remove). 이 목록을 적기 전에 깐 데스크탑에는 없다 */
+    /** 데스크탑을 지울 수 있다: 깔 때 적은 패키지 목록이 있다 (pocketop-desktop-remove). 이 목록을 적기 전에 깐 데스크탑에는 없다 */
     public final boolean desktopRemovable;
 
     private GuestState(File root, boolean installed) {
         this.installed = installed;
-        base = read(new File(root, "var/lib/deck/base"));
-        rev = number(read(new File(root, "var/lib/deck/guest-rev")));
-        wantedRev = number(read(new File(root, "usr/local/share/deck/guest-rev")));
-        desktop = desktopLine(read(new File(root, "var/lib/deck/desktop-installed")));
+        base = read(new File(root, "var/lib/pocketop/base"));
+        rev = number(read(new File(root, "var/lib/pocketop/guest-rev")));
+        wantedRev = number(read(new File(root, "usr/local/share/pocketop/guest-rev")));
+        desktop = desktopLine(read(new File(root, "var/lib/pocketop/desktop-installed")));
         desktopUnpacked = new File(root, "usr/bin/startplasma-wayland").isFile();
-        desktopRemovable = new File(root, "var/lib/deck/desktop-packages").isFile();
+        desktopRemovable = new File(root, "var/lib/pocketop/desktop-packages").isFile();
     }
 
     public static GuestState read() {
@@ -58,10 +58,10 @@ public final class GuestState {
     /** 1단계가 끝났다: 터미널을 쓸 수 있다. 예전에 손으로 넣은 rootfs 는 판 기록이 없어도 끝난 것으로 본다 */
     public boolean stage1Done() { return installed && (base == null || rev > 0); }
 
-    /** 1단계를 하다 끊겼다 (base 는 풀렸는데 deck-guest-setup 이 끝나지 않음) */
+    /** 1단계를 하다 끊겼다 (base 는 풀렸는데 pocketop-guest-setup 이 끝나지 않음) */
     public boolean stage1Interrupted() { return installed && base != null && rev == 0; }
 
-    /** APK 가 새 게스트 판을 들고 왔다: '우분투 갱신'으로 deck-guest-setup 을 다시 돌릴 때 */
+    /** APK 가 새 게스트 판을 들고 왔다: '우분투 갱신'으로 pocketop-guest-setup 을 다시 돌릴 때 */
     public boolean refreshNeeded() { return stage1Done() && wantedRev > rev; }
 
     public boolean desktopDone() { return installed && desktop != null && desktopUnpacked; }

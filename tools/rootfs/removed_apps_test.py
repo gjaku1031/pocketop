@@ -127,23 +127,23 @@ class RemovedAppsTest(unittest.TestCase):
         self.assertEqual(set(), ra.asked(["-t", "install", "list"]), "-t 의 값은 명령이 아니다")
 
     def test_걷기는_다른_패키지의_것과_폴더를_남긴다(self):
-        self.lists(info="var/lib/deck/pack/lists",
+        self.lists(info="var/lib/pocketop/pack/lists",
                    snapd=["/usr", "/usr/bin", "/usr/bin/snap", "/usr/lib/snapd", "/usr/lib/snapd/snapd", "/usr/bin/kate", "/etc/snap.conf"])
         for p in ("usr/bin/snap", "usr/lib/snapd/snapd", "etc/snap.conf"):
             self.put(p, "x")
         os.symlink("snapd", os.path.join(self.root, "usr/lib/snapd/link"))
-        with open(os.path.join(self.root, "var/lib/deck/pack/lists/snapd.list"), "a") as f:
+        with open(os.path.join(self.root, "var/lib/pocketop/pack/lists/snapd.list"), "a") as f:
             f.write("/usr/lib/snapd/link\n")
-        self.assertEqual(4, ra.drop(self.root, {"snapd"}, "var/lib/deck/pack/lists"))
+        self.assertEqual(4, ra.drop(self.root, {"snapd"}, "var/lib/pocketop/pack/lists"))
         self.assertFalse(self.has("usr/lib/snapd"), "빈 폴더는 지운다")
         self.assertTrue(self.has("usr/bin/kate"), "kate 도 가진 파일")
         self.assertTrue(self.has("usr/bin"))
 
     def test_dpkg_가_아는_앱은_설정을_남긴다(self):
-        self.lists(info="var/lib/deck/pack/lists", elisa=["/usr/bin/elisa", "/etc/xdg/elisarc"])
+        self.lists(info="var/lib/pocketop/pack/lists", elisa=["/usr/bin/elisa", "/etc/xdg/elisarc"])
         self.put("usr/bin/elisa", "x")
         self.put("etc/xdg/elisarc", "x")
-        ra.drop(self.root, {"elisa"}, "var/lib/deck/pack/lists", keep_etc=True)
+        ra.drop(self.root, {"elisa"}, "var/lib/pocketop/pack/lists", keep_etc=True)
         self.assertFalse(self.has("usr/bin/elisa"))
         self.assertTrue(self.has("etc/xdg/elisarc"))
 

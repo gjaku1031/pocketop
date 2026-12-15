@@ -14,7 +14,7 @@ t=$(mktemp -d); app_pid=
 cleanup() { [ -z "$app_pid" ] || kill "$app_pid" 2>/dev/null || true; rm -rf "$t"; }
 trap cleanup EXIT
 root=$t/root
-mkdir -p "$root/run/deck" "$root/tmp" "$root/home/ubuntu"
+mkdir -p "$root/run/pocketop" "$root/tmp" "$root/home/ubuntu"
 for d in usr etc opt var; do ln -s "/$d" "$root/$d"; done
 ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"; ln -s "$(dirname "$chrome")" "$root/chrome"
 cat > "$root/page.html" <<'HTML'
@@ -35,19 +35,19 @@ fail=0
 # run <가로> <세로>: 앱 흉내가 그 크기를 알리고, Chrome 이 그 크기로 찍는지
 run() {
   local w=$1 h=$2 res
-  rm -f "$root/run/deck/camera.sock"; : > "$t/app.log"
-  "$t/fake-app" "$root/run/deck/camera.sock" "$w" "$h" "$t/app.log" & app_pid=$!
+  rm -f "$root/run/pocketop/camera.sock"; : > "$t/app.log"
+  "$t/fake-app" "$root/run/pocketop/camera.sock" "$w" "$h" "$t/app.log" & app_pid=$!
   for _ in $(seq 50); do grep -qs ready "$t/app.log" && break; sleep 0.1; done
   rm -rf "$root/tmp/prof"
   timeout 40 env DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root/chrome/chrome" LD_PRELOAD="$hook" GLIBC_TUNABLES=glibc.pthread.rseq=0 \
-    DDNATV_CAMERA_SOCKET=/run/deck/camera.sock HOME=/home/ubuntu "$root/chrome/chrome" --headless=new --no-sandbox --use-fake-ui-for-media-stream \
+    DDNATV_CAMERA_SOCKET=/run/pocketop/camera.sock HOME=/home/ubuntu "$root/chrome/chrome" --headless=new --no-sandbox --use-fake-ui-for-media-stream \
     --enable-logging=stderr --v=0 --remote-debugging-port=0 --user-data-dir=/tmp/prof file:///page.html > "$t/chrome.log" 2>&1 || true
   kill "$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true; app_pid=
   res=$(grep -o 'RESULT [^"]*' "$t/chrome.log" | head -1 || true)
   if [[ $res == *"ENUM Pocketop Camera"* && $res == *"GUM Pocketop Camera ${w}x${h}"* ]] && grep -qE '^(gone|off) [1-9]' "$t/app.log"; then
     echo "ok   ${w}x${h}: $res"
   else
-    echo "FAIL ${w}x${h}: ${res:-RESULT 없음}"; sed 's/^/  app | /' "$t/app.log"; grep -E 'ERROR|deck-camera' "$t/chrome.log" | grep -v dbus | head -20 | sed 's/^/  chrome | /'; fail=1
+    echo "FAIL ${w}x${h}: ${res:-RESULT 없음}"; sed 's/^/  app | /' "$t/app.log"; grep -E 'ERROR|pocketop-camera' "$t/chrome.log" | grep -v dbus | head -20 | sed 's/^/  chrome | /'; fail=1
   fi
 }
 run 1280 720

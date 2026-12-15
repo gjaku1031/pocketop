@@ -62,7 +62,7 @@
         errorLine1="            wake.acquire();"
         errorLine2="            ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/io/github/gjaku1031/pocketop/DeckService.java"
+            file="src/main/java/io/github/gjaku1031/pocketop/PocketopService.java"
             line="92"
             column="13"/>
     </issue>
@@ -127,10 +127,10 @@
     <issue
         id="SetTextI18n"
         message="String literal in `setText` can not be translated. Use Android resources instead."
-        errorLine1="            case HOME: title.setText(&quot;Deck&quot;); break;"
+        errorLine1="            case HOME: title.setText(&quot;Pocketop&quot;); break;"
         errorLine2="                                     ~~~~~~">
         <location
-            file="src/main/java/io/github/gjaku1031/pocketop/PhoneDeck.java"
+            file="src/main/java/io/github/gjaku1031/pocketop/PhoneScreen.java"
             line="157"
             column="38"/>
     </issue>
@@ -141,7 +141,7 @@
         errorLine1="            pct.setText(Math.round(v * 100f / max) + &quot;%&quot;);"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/io/github/gjaku1031/pocketop/PhoneDeck.java"
+            file="src/main/java/io/github/gjaku1031/pocketop/PhoneScreen.java"
             line="339"
             column="25"/>
     </issue>

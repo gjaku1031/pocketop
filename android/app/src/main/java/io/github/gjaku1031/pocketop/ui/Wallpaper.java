@@ -20,9 +20,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * 폰 덱의 배경 그림 (#43, 기획서 8.7). 넣을 때 작게 줄이고 흐려서 앱의 폴더에 둔다: 폰 덱을 세울 때 메인 스레드는 작은 파일 하나만 읽고,
+ * 폰 화면의 배경 그림 (#43, 기획서 8.7). 넣을 때 작게 줄이고 흐려서 앱의 폴더에 둔다: 폰 화면을 세울 때 메인 스레드는 작은 파일 하나만 읽고,
  * 그림을 준 확장이 사라져도 남는다. 파일의 이름은 내용에서 나오므로 같은 그림은 같은 이름이고, 이름이 다르면 그림이 다르다.
- * 그릴 때는 글이 읽힐 만큼 바탕색을 덮는다 ({@link DeckColors#veil})
+ * 그릴 때는 글이 읽힐 만큼 바탕색을 덮는다 ({@link PocketopColors#veil})
  */
 public final class Wallpaper extends Drawable {
     private static final String TAG = "Wallpaper";
@@ -45,7 +45,7 @@ public final class Wallpaper extends Drawable {
     /**
      * 그림을 폴더에 넣는다. 메인 스레드에서 부르지 않는다
      *
-     * @return 설정 {@code deckWallpaper} 에 둘 이름
+     * @return 설정 {@code phoneWallpaper} 에 둘 이름
      */
     public static String keep(File folder, File image) throws IOException {
         BitmapFactory.Options o = new BitmapFactory.Options();
@@ -79,7 +79,7 @@ public final class Wallpaper extends Drawable {
     }
 
     /** 그 이름의 그림에 바탕색을 덮은 것. 없거나 읽지 못하면 null (바탕색만 칠하면 된다) */
-    public static Wallpaper open(File folder, String name, DeckColors colors) {
+    public static Wallpaper open(File folder, String name, PocketopColors colors) {
         if (name.isEmpty() || !valid(name)) return null;
         Bitmap b = BitmapFactory.decodeFile(new File(folder, name).getPath());
         if (b == null) {
@@ -94,16 +94,16 @@ public final class Wallpaper extends Drawable {
     }
 
     /** 글이 읽힐 만큼 바탕색을 덮는다 */
-    static void cover(int[] px, DeckColors colors) {
+    static void cover(int[] px, PocketopColors colors) {
         int low = 0xFFFFFFFF, high = 0xFF000000;
         for (int c : px) for (int s = 16; s >= 0; s -= 8) {
             int v = c >> s & 0xFF;
             if (v < (low >> s & 0xFF)) low = low & ~(0xFF << s) | v << s;
             if (v > (high >> s & 0xFF)) high = high & ~(0xFF << s) | v << s;
         }
-        int back = colors.get(DeckColors.Shade.BACKGROUND);
+        int back = colors.get(PocketopColors.Shade.BACKGROUND);
         float f = colors.veil(low, high);
-        for (int n = 0; n < px.length; n++) px[n] = DeckColors.mix(px[n], back, f);
+        for (int n = 0; n < px.length; n++) px[n] = PocketopColors.mix(px[n], back, f);
     }
 
     /** 가로로 한 번, 세로로 한 번 둘레의 평균으로. 가장자리 밖은 가장자리의 색이 이어진 것으로 본다. 비치는 곳은 없어진다 */

@@ -16,7 +16,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 public final class BrowserOpen {
     static final String TAG = GuestOpen.TAG;
 
-    /** 화면 쪽 일 (운영: DeckActivity) */
+    /** 화면 쪽 일 (운영: PocketopActivity) */
     public interface Port {
         /** 모니터에 문라이트가 앞인가 */
         boolean moonlightShown();

@@ -11,7 +11,7 @@ import sys
 import time
 
 HOME, RUN, CONFIG = "/root", "/tmp/xdg", "/root/.config"
-ENGINE = "/repo/guest/rootfs/usr/local/lib/deck/ext_engine.py"
+ENGINE = "/repo/guest/rootfs/usr/local/lib/pocketop/ext_engine.py"
 OFFSCREEN = dict(QT_QPA_PLATFORM="offscreen")
 LANGUAGES = {"영어": dict(LANG="C.UTF-8", LANGUAGE="en_US"), "한국어": dict(LANG="ko_KR.UTF-8", LANGUAGE="ko:en")}   # 앱이 넘기는 꼴 (GuestLanguage)
 spoken = "영어"
@@ -39,7 +39,7 @@ def running(name):
 
 
 def start():
-    """deck-desktop 이 하는 일. 떠 있는 plasmashell 의 환경을 session 에 둔다"""
+    """pocketop-desktop 이 하는 일. 떠 있는 plasmashell 의 환경을 session 에 둔다"""
     log = open("/out/session.log", "a")
     env = dict(os.environ, HOME=HOME, XDG_RUNTIME_DIR=RUN, DISPLAY=":1", PATH="/tmp/bin:" + os.environ["PATH"], KWIN_COMPOSE="Q", XDG_SESSION_TYPE="wayland", **LANGUAGES[spoken])
     # KDE 는 첫 세션의 LANG 을 여기 적어 두고 다음부터 그것을 쓴다
@@ -56,7 +56,7 @@ def start():
     with open("/proc/%s/environ" % pid[0]) as f:
         session.clear()
         session.update(x.split("=", 1) for x in f.read().split("\0") if "=" in x)
-    with open("/run/deck/deck-session-bus", "w") as f:
+    with open("/run/pocketop/pocketop-session-bus", "w") as f:
         f.write(session["DBUS_SESSION_BUS_ADDRESS"] + "\n")
 
 
@@ -131,10 +131,10 @@ def choose(scheme):
     restart()
 
 
-for d in (CONFIG, "/run/deck", "/tmp/bin"):
+for d in (CONFIG, "/run/pocketop", "/tmp/bin"):
     os.makedirs(d, exist_ok=True)
 os.makedirs(RUN, mode=0o700, exist_ok=True)
-shutil.copytree("/repo/guest/rootfs/usr/local/share/deck/desktop-overlay/etc/xdg", "/etc/xdg", dirs_exist_ok=True)
+shutil.copytree("/repo/guest/rootfs/usr/local/share/pocketop/desktop-overlay/etc/xdg", "/etc/xdg", dirs_exist_ok=True)
 with open("/tmp/bin/kwin_wayland_wrapper", "w") as f:
     f.write('#!/bin/sh\nexec /usr/bin/kwin_wayland_wrapper --x11-display :1 --socket wayland-1 --width 1600 --height 1000 --no-lockscreen "$@"\n')
 os.chmod("/tmp/bin/kwin_wayland_wrapper", 0o755)
@@ -143,7 +143,7 @@ time.sleep(2)
 with open("/ext/extension.json") as f:
     m = json.load(f)
 ext, themes = m["id"], [t["id"] for t in m["themes"] if t.get("desktop")]
-looks = {t["id"]: t["deck"]["colors"]["background"] for t in m["themes"] if t.get("desktop")}
+looks = {t["id"]: t["pocketop"]["colors"]["background"] for t in m["themes"] if t.get("desktop")}
 shutil.copytree("/ext", "/tmp/ext")
 engine(False, "install", "/tmp/ext")
 NEXT = {"BreezeDark": ("starter", "dark"), "BreezeLight": ("example.paper", "paper")}   # {KDE 의 색: 같은 색으로 바꾸는 테마}
@@ -172,7 +172,7 @@ for scheme, spoken in (("BreezeDark", "영어"), ("BreezeLight", "한국어")): 
         time.sleep(3)
         worn = state()
         sums = [sum(bytes.fromhex(looks[t][1:])), sum(map(int, worn.get("kdeglobals: Colors:Window/BackgroundNormal", "0,0,0").split(",")))]
-        eq(name + "KDE 의 색이 폰 덱의 색처럼 밝거나 어둡다", *(x > 3 * 128 for x in sums))
+        eq(name + "KDE 의 색이 폰 화면의 색처럼 밝거나 어둡다", *(x > 3 * 128 for x in sums))
         shot("%s-%s" % (scheme, t))
         restart()
         eq(name + "껐다 켜도 테마의 파일이 그대로", [], engine(True, "theme-changed")["changed"])

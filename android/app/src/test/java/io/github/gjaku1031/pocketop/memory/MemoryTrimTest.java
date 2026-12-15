@@ -11,7 +11,7 @@ class MemoryTrimTest {
     @Test
     void 명령은_kill_all_만_쓰고_전후_MemAvailable_을_읽는다() {
         assertTrue(MemoryTrim.COMMAND.contains("am kill-all"));
-        // force-stop 은 앱의 예약 작업·알림까지 막는다 (Deck 자신을 죽이면 폰 접속도 끊긴다)
+        // force-stop 은 앱의 예약 작업·알림까지 막는다 (Pocketop 자신을 죽이면 폰 접속도 끊긴다)
         assertTrue(!MemoryTrim.COMMAND.contains("force-stop"));
         assertTrue(MemoryTrim.COMMAND.startsWith("grep MemAvailable /proc/meminfo;"));
         assertTrue(MemoryTrim.COMMAND.endsWith("grep MemAvailable /proc/meminfo"));

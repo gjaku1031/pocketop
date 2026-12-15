@@ -9,10 +9,10 @@ import io.github.gjaku1031.pocketop.extension.Declared;
 import io.github.gjaku1031.pocketop.extension.DeclaredWidgets;
 import io.github.gjaku1031.pocketop.extension.ExtensionPress;
 import io.github.gjaku1031.pocketop.guest.DesktopBarWidget;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.text.NotShown;
-import io.github.gjaku1031.pocketop.ui.DeckPaint;
+import io.github.gjaku1031.pocketop.ui.PocketopPaint;
 import io.github.gjaku1031.pocketop.ui.DeskCard;
 import io.github.gjaku1031.pocketop.ui.DesktopBar;
 import io.github.gjaku1031.pocketop.ui.WidgetChip;
@@ -38,9 +38,9 @@ import java.util.stream.Collectors;
  * 데스크탑에 보이는 위젯 (규격 3.6): 확장이 막대에 낸 칩({@code desktop-bar-*}, #144)과 바탕 위의 카드({@code desktop}, #160). 보이는 동안만 값을 읽는다.
  * 파일에 쓰는 것은 {@link DesktopBarFeed}.
  * 막대가 보인다 = 모니터 화면이 있고, 데스크탑이 앞이고, 우리 막대 위젯이 배치에 있다. 바탕은 거기에 더해 창이 다 가리지 않았다: 창은 게스트의 위젯이 보고
- * 알리고({@link #deskSeen}). 막대와 바탕은 따로 쉬므로 엔진도 따로다. 차례와 켬·끔은 폰 덱의 위젯과 같은 배치({@link DeckSettings#WIDGETS})다.
+ * 알리고({@link #deskSeen}). 막대와 바탕은 따로 쉬므로 엔진도 따로다. 차례와 켬·끔은 폰 화면의 위젯과 같은 배치({@link PocketopSettings#WIDGETS})다.
  * 앱의 칩(연결·머신·사용량·카메라·마이크·시계, {@link BuiltinWidgets#BAR})도 같은 배치에서 켜고 끄고 옮긴다 (#159): 여기서는 차례만 낸다 ({@link #order}).
- * 앱에 든 원천은 폰 덱과 함께 쓴다 ({@link WidgetSources}). 메인 스레드 전용
+ * 앱에 든 원천은 폰 화면과 함께 쓴다 ({@link WidgetSources}). 메인 스레드 전용
  */
 final class DesktopBarWidgets {
     /** 막대 위젯이 배치에 있는지 다시 보는 간격: 사람이 막대에 위젯을 놓고 기다릴 만한 시간 */
@@ -48,7 +48,7 @@ final class DesktopBarWidgets {
     /** 바탕의 값을 파일에 쓰는 가장 짧은 간격: 폰 사용량은 2초마다 오는데, 쓸 때마다 데스크탑이 다시 그린다 (기획서 9.1 의 5초) */
     private static final long DESK_MS = Widget.MIN_EVERY_SEC * 1000L;
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "deck-bar-placed");
+        Thread t = new Thread(r, "pocketop-bar-placed");
         t.setDaemon(true);
         return t;
     });
@@ -84,7 +84,7 @@ final class DesktopBarWidgets {
     private final Runnable look = this::look;
     /** 확장 목록을 읽은 스레드에서 온다 */
     private final Runnable declared = () -> h.post(this::arrange);
-    private final Consumer<String> setting = key -> { if (key.equals(DeckSettings.WIDGETS) || key.equals(DeckSettings.LANGUAGE)) arrange(); };
+    private final Consumer<String> setting = key -> { if (key.equals(PocketopSettings.WIDGETS) || key.equals(PocketopSettings.LANGUAGE)) arrange(); };
 
     /** @param onChange 칩이 바뀌었다 */
     DesktopBarWidgets(Session session, Runnable onChange) {
@@ -103,7 +103,7 @@ final class DesktopBarWidgets {
         this.host = host;
         if (!first) return;
         this.app = app;
-        extensions = ((DeckApp) app).declared();
+        extensions = ((PocketopApp) app).declared();
         extensions.addObserver(declared);
         SettingEffects.of(app).addObserver(setting);
         arrange();
@@ -126,7 +126,7 @@ final class DesktopBarWidgets {
         all.removeIf(w -> !WidgetRows.fits(w));
         all.addAll(0, BuiltinWidgets.DESK);
         all.addAll(0, BuiltinWidgets.BAR);
-        WidgetLayout layout = new DeckSettings(app).widgets();
+        WidgetLayout layout = new PocketopSettings(app).widgets();
         now.addAll(layout.bar(all.stream().filter(w -> w.slot().bar()).collect(Collectors.toList())));
         order = BuiltinWidgets.ids(now);
         now.removeAll(BuiltinWidgets.BAR);
@@ -197,7 +197,7 @@ final class DesktopBarWidgets {
     }
 
     /** 바탕에 놓이지 않았으면 null */
-    DesktopBar.Desk desk(DeckPaint measure) {
+    DesktopBar.Desk desk(PocketopPaint measure) {
         if (!placed.desk()) return null;
         List<DeskCard> out = new ArrayList<>();
         for (WidgetEngine.Shown s : cards) if (s.stopped() || !s.value().hidden()) out.add(DeskCard.of(measure, s, tap(s.widget()) != null));
@@ -220,7 +220,7 @@ final class DesktopBarWidgets {
 
     List<String> order() { return order; }
 
-    List<WidgetChip> chips(DeckPaint measure) {
+    List<WidgetChip> chips(PocketopPaint measure) {
         List<WidgetChip> out = new ArrayList<>();
         for (WidgetEngine.Shown s : engine.shown()) if (s.stopped() || !s.value().hidden()) out.add(WidgetChip.of(measure, s, tap(s.widget()) != null));
         return out;

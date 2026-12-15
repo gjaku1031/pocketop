@@ -21,7 +21,7 @@ final class KeyInjector implements InputRelay.Phone {
     /** {@code InputManager.INJECT_INPUT_EVENT_MODE_ASYNC} */
     private static final int ASYNC = 0;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "deck-input-phone");
+        Thread t = new Thread(r, "pocketop-input-phone");
         t.setDaemon(true);
         return t;
     });

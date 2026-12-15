@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 
 /**
  * 문라이트 명령 (#301 기능 표 "문라이트 화질·주소·PC 추가/지우기/세션 끝내기·페어링 → MCP").
- * 폰 덱 문라이트 페이지의 PC 추가·관리·화질도 이 명령을 부른다 ({@code moonlight.StreamMenu}, #31). 스트림의 규칙은 {@code moonlight.MoonlightStream} 그대로다.
+ * 폰 화면 문라이트 페이지의 PC 추가·관리·화질도 이 명령을 부른다 ({@code moonlight.StreamMenu}, #31). 스트림의 규칙은 {@code moonlight.MoonlightStream} 그대로다.
  */
 public final class MoonlightCommands {
     /** 문라이트 스트림. 운영은 Session 의 MoonlightStream (메인 스레드) */

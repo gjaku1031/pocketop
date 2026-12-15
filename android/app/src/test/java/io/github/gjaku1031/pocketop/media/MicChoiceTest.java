@@ -105,8 +105,8 @@ class MicChoiceTest {
     }
 
     @Test void 설정_열쇠_꼴() {
-        for (Entry e : MicChoice.list(List.of(BOTTOM, BUDS, USB))) assertTrue(io.github.gjaku1031.pocketop.settings.DeckSettings.micKey(e.key), e.key);
-        assertFalse(io.github.gjaku1031.pocketop.settings.DeckSettings.micKey("bluetooth"));
-        assertFalse(io.github.gjaku1031.pocketop.settings.DeckSettings.micKey("7:a\nb"));
+        for (Entry e : MicChoice.list(List.of(BOTTOM, BUDS, USB))) assertTrue(io.github.gjaku1031.pocketop.settings.PocketopSettings.micKey(e.key), e.key);
+        assertFalse(io.github.gjaku1031.pocketop.settings.PocketopSettings.micKey("bluetooth"));
+        assertFalse(io.github.gjaku1031.pocketop.settings.PocketopSettings.micKey("7:a\nb"));
     }
 }

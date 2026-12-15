@@ -1,5 +1,5 @@
 #!/bin/bash
-# 훅 아래에서 현재 폴더가 게스트 경로로 나오는지 시험 (deck/getcwd.c, patches/deck-168-getcwd.patch, pocketop#168).
+# 훅 아래에서 현재 폴더가 게스트 경로로 나오는지 시험 (pocketop/getcwd.c, patches/pocketop-168-getcwd.patch, pocketop#168).
 # 임시 rootfs(이 기계의 ld.so·libc·bash 사본 + 훅 + 시험 프로그램)를 앱이 게스트를 띄우는 방식대로 돌린다 (readlink-test.sh 와 같다).
 # usage: tools/hook-build/test/getcwd-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)
 set -euo pipefail

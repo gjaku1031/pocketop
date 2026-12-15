@@ -1,4 +1,4 @@
-// deck/sysusers.c 의 시험 프로그램 (sysusers-test.sh). 이름이 sysusers 면 대신 띄워진 쪽이고, 아니면 systemd-sysusers 를 띄운다
+// pocketop/sysusers.c 의 시험 프로그램 (sysusers-test.sh). 이름이 sysusers 면 대신 띄워진 쪽이고, 아니면 systemd-sysusers 를 띄운다
 #include <spawn.h>
 #include <stdio.h>
 #include <string.h>

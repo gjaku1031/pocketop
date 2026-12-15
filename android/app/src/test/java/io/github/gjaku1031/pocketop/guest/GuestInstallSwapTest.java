@@ -55,7 +55,7 @@ class GuestInstallSwapTest {
 
     @Test void 홈_유지_중에_끊겼으면_홈을_옮기고_finish_때_옛_rootfs_를_지운다() throws IOException {
         mark(GuestInstall.KEEP_HOME);
-        put("linuxfs/var/lib/deck/base", "ubuntu-base-26.04.1\n");
+        put("linuxfs/var/lib/pocketop/base", "ubuntu-base-26.04.1\n");
         Files.createDirectories(files.resolve("linuxfs/home/ubuntu"));   // 새 rootfs 의 빈 홈
         put("linuxfs.install-old/home/ubuntu/.ssh/id_ed25519", "키");
         put("linuxfs.install-old/usr/bin/bash", "");

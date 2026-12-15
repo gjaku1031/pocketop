@@ -10,7 +10,7 @@ import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.Test;
 
-/** 게스트 deck-herdr-pty 가 @pocketop-alert 로 보내는 알림 한 줄 "머신\t제목\t본문" 읽기 (#412) */
+/** 게스트 pocketop-herdr-pty 가 @pocketop-alert 로 보내는 알림 한 줄 "머신\t제목\t본문" 읽기 (#412) */
 class GuestAlertsTest {
     @Test void OSC_9_는_제목_없이_본문만() {
         assertArrayEquals(new String[]{"dev", "", "claude finished: Pocketop · 1"}, GuestAlerts.parse("dev\t\tclaude finished: Pocketop · 1"));

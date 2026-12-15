@@ -38,10 +38,10 @@ import java.util.zip.ZipInputStream;
 /**
  * 게스트 설치를 앱 안에서 한다 (#230, ADR-0024). adb 가 필요 없다.
  * <ul>
- * <li>1단계 {@link Job#BASE}: 공식 Ubuntu base 받기 → linuxfs.new 에 풀기 → glibc 패치 → Deck 게스트 파일 → linuxfs 로 바꿔 넣기
- *     → 게스트 안에서 deck-guest-setup.</li>
- * <li>{@link Job#REFRESH}: deck-guest-setup 만 다시 (1단계가 끊겼거나 게스트 판이 올랐을 때).</li>
- * <li>2단계 {@link Job#DESKTOP}: 데스크탑 팩·DD-Turnip 받기 → 게스트 zstd 의 출력을 {@link TarExtract} 로 풀기 → deck-desktop-install.</li>
+ * <li>1단계 {@link Job#BASE}: 공식 Ubuntu base 받기 → linuxfs.new 에 풀기 → glibc 패치 → Pocketop 게스트 파일 → linuxfs 로 바꿔 넣기
+ *     → 게스트 안에서 pocketop-guest-setup.</li>
+ * <li>{@link Job#REFRESH}: pocketop-guest-setup 만 다시 (1단계가 끊겼거나 게스트 판이 올랐을 때).</li>
+ * <li>2단계 {@link Job#DESKTOP}: 데스크탑 팩·DD-Turnip 받기 → 게스트 zstd 의 출력을 {@link TarExtract} 로 풀기 → pocketop-desktop-install.</li>
  * </ul>
  * 그 밖에 {@link Job#DESKTOP_REMOVE}·{@link Job#CHROME} 은 게스트 스크립트 하나다 (#17).
  * 프로세스에 하나이고 한 번에 한 가지만 돈다. 백업과도 겹치지 않는다 ({@link GuestWork}). 부르는 쪽(디버그 인텐트·MCP)은 붙었다 떨어질 수 있어, 상태는 여기에 두고 그쪽은 읽기만 한다.
@@ -49,7 +49,7 @@ import java.util.zip.ZipInputStream;
  * 쓰던 우분투를 아직 바꾸지 않은 다시 설치만은 이어서 하지 않는다: 지우는 일을 옛 허락으로 다시 시작하지 않는다.
  */
 public final class GuestInstall {
-    private static final String TAG = "DeckGuestInstall";
+    private static final String TAG = "PocketopGuestInstall";
     /** 화면에 보여 줄 로그 줄 수 (전체는 files/guest-install.log) */
     private static final int LOG_LINES = 400;
 
@@ -81,7 +81,7 @@ public final class GuestInstall {
 
     /**
      * 게스트 프로그램을 띄워 쓰는 쪽 (데스크탑·로컬 셸·herdr ssh). 1단계가 쓰던 rootfs 를 갈아 끼우기 직전에 멈추고, 끝나면(실패해도) 다시 띄운다.
-     * 모두 메인 스레드에서 불린다. DeckActivity 가 단다
+     * 모두 메인 스레드에서 불린다. PocketopActivity 가 단다
      */
     public interface GuestUsers {
         void stop();
@@ -109,17 +109,17 @@ public final class GuestInstall {
         if (instance == null) {
             Context app = c.getApplicationContext();
             // 긴 일이 도는 동안 프로세스가 살아 있게 (#510: 어떤 일이 긴지는 여기서 안다)
-            GuestInstall g = new GuestInstall(app, () -> io.github.gjaku1031.pocketop.DeckService.keepAlive(app),
-                    r -> new Thread(r, "deck-guest-install").start(), GuestWork.PROCESS,
-                    () -> ((io.github.gjaku1031.pocketop.DeckApp) app).extensions().busy(),
+            GuestInstall g = new GuestInstall(app, () -> io.github.gjaku1031.pocketop.PocketopService.keepAlive(app),
+                    r -> new Thread(r, "pocketop-guest-install").start(), GuestWork.PROCESS,
+                    () -> ((io.github.gjaku1031.pocketop.PocketopApp) app).extensions().busy(),
                     new Programs() {
-                        @Override public Runnable hold() { return ((io.github.gjaku1031.pocketop.DeckApp) app).services().holdAll(); }
-                        @Override public void changed() { ((io.github.gjaku1031.pocketop.DeckApp) app).services().refresh(); }
+                        @Override public Runnable hold() { return ((io.github.gjaku1031.pocketop.PocketopApp) app).services().holdAll(); }
+                        @Override public void changed() { ((io.github.gjaku1031.pocketop.PocketopApp) app).services().refresh(); }
                         @Override public void ubuntuOff() {
-                            ((io.github.gjaku1031.pocketop.DeckApp) app).services().ubuntuOff();
+                            ((io.github.gjaku1031.pocketop.PocketopApp) app).services().ubuntuOff();
                             io.github.gjaku1031.pocketop.pacesetter.PhoneLinkFeed.of(app).ubuntuOff();
                         }
-                        @Override public void workDone() { ((io.github.gjaku1031.pocketop.DeckApp) app).extensions().recoverAndTell(); }
+                        @Override public void workDone() { ((io.github.gjaku1031.pocketop.PocketopApp) app).extensions().recoverAndTell(); }
                     });
             g.recoverInterruptedSwap();
             g.recoverInterruptedImport();
@@ -155,7 +155,7 @@ public final class GuestInstall {
     private PrintWriter logFile;
     private volatile GuestUsers users;
 
-    /** @param keepAlive 긴 일을 시작할 때 한 번 (앱에서는 DeckService.keepAlive) · @param worker 일 하나를 돌리는 Executor (앱에서는 새 스레드)
+    /** @param keepAlive 긴 일을 시작할 때 한 번 (앱에서는 PocketopService.keepAlive) · @param worker 일 하나를 돌리는 Executor (앱에서는 새 스레드)
      * · @param inUse 확장 설치가 우분투를 고치고 있다. 그동안 우분투를 갈아 끼우거나 apt 를 돌리지 않는다 */
     GuestInstall(Context app, Runnable keepAlive, Executor worker, GuestWork work, BooleanSupplier inUse, Programs programs) {
         this.app = app;
@@ -185,7 +185,7 @@ public final class GuestInstall {
             for (File f : trash) {
                 try { deleteTree(f); } catch (IOException e) { Log.w(TAG, "끊긴 가져오기의 남은 것을 지우지 못함", e); }
             }
-        }, "deck-import-trash");
+        }, "pocketop-import-trash");
         t.setDaemon(true);
         t.start();
     }
@@ -336,7 +336,7 @@ public final class GuestInstall {
             case "base":
                 if (replaces()) return "실패: 우분투가 이미 있음 (다시 설치는 guest reinstall [wipe])";
                 return start(Job.BASE, false) ? "1단계 시작" : "실패: 이미 도는 중 (" + status() + ")";
-            case "refresh": return start(Job.REFRESH, false) ? "deck-guest-setup 시작" : "실패: 이미 도는 중 (" + status() + ")";
+            case "refresh": return start(Job.REFRESH, false) ? "pocketop-guest-setup 시작" : "실패: 이미 도는 중 (" + status() + ")";
             case "desktop": return start(Job.DESKTOP, false) ? "2단계 시작" : "실패: 이미 도는 중 (" + status() + ")";
             case "reinstall": {
                 boolean wipe = w.length > 1 && w[1].equals("wipe");
@@ -418,11 +418,11 @@ public final class GuestInstall {
                 case DESKTOP_REMOVE:
                     step(ShownText.of(R.string.install_removing_desktop));
                     programsBack = programs.hold();   // 도는 확장이 쓰는 패키지를 지운다. 데스크탑이 있어야 하는 것은 끝나고 뜨지 않는다
-                    guest("/usr/local/sbin/deck-desktop-remove");
+                    guest("/usr/local/sbin/pocketop-desktop-remove");
                     break;
                 case CHROME:
                     step(ShownText.of(R.string.install_chrome));
-                    guest("/usr/local/sbin/deck-chrome-install", "--agreed");
+                    guest("/usr/local/sbin/pocketop-chrome-install", "--agreed");
                     break;
             }
             finishedOk = true;
@@ -485,7 +485,7 @@ public final class GuestInstall {
         checkStop();
 
         step(ShownText.of(R.string.install_patching));
-        // ADR-0004 의 divert 와 같은 모양으로: 원본은 *.distrib, 패치본은 제자리. deck-glibc-patch 가 다음부터 이 원본을 본다
+        // ADR-0004 의 divert 와 같은 모양으로: 원본은 *.distrib, 패치본은 제자리. pocketop-glibc-patch 가 다음부터 이 원본을 본다
         for (String rel : GlibcPatch.FILES) {
             File f = new File(fresh, rel);
             Files.copy(f.toPath(), new File(fresh, rel + ".distrib").toPath());
@@ -498,13 +498,13 @@ public final class GuestInstall {
         line("   " + Texts.get(R.string.install_files_put, put.size()));
         if (!new File(fresh, LinuxRuntime.HOOK).isFile()) throw new ShownFailure(Texts.get(R.string.install_no_hook));
         mkdirs(new File(fresh, "etc/droiddeck/empty"));
-        mkdirs(new File(fresh, "var/lib/deck"));
+        mkdirs(new File(fresh, "var/lib/pocketop"));
         mkdirs(new File(fresh, "home/" + LinuxRuntime.USER));
         // 안드로이드에는 /etc/resolv.conf 가 없고 게스트 glibc 는 이 파일의 이름 서버로 직접 묻는다
         File resolv = new File(fresh, "etc/resolv.conf");
         Files.deleteIfExists(resolv.toPath());
         Files.write(resolv.toPath(), "nameserver 1.1.1.1\nnameserver 8.8.8.8\n".getBytes(StandardCharsets.UTF_8));
-        Files.write(new File(fresh, "var/lib/deck/base").toPath(), (GuestManifest.BASE.name + "\n").getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(fresh, "var/lib/pocketop/base").toPath(), (GuestManifest.BASE.name + "\n").getBytes(StandardCharsets.UTF_8));
 
         noReturn();
         step(ShownText.of(R.string.install_swapping));
@@ -535,7 +535,7 @@ public final class GuestInstall {
             new JobRecord(Job.REFRESH, true, rec.tries()).write(files);
             if (hadOld) Files.delete(mark.toPath());
         } finally {
-            // 새 rootfs 에서 다시 띄운다 (로컬 셸은 bash 로 바로, herdr 는 deck-guest-setup 이 ssh 를 깔 때까지 3초마다 다시 붙는다)
+            // 새 rootfs 에서 다시 띄운다 (로컬 셸은 bash 로 바로, herdr 는 pocketop-guest-setup 이 ssh 를 깔 때까지 3초마다 다시 붙는다)
             if (hadOld) resumeGuest();
         }
         tar.delete();
@@ -611,11 +611,11 @@ public final class GuestInstall {
         return true;
     }
 
-    /** 게스트 안에서 deck-guest-setup (패키지·로캘). 여러 번 돌려도 된다 */
+    /** 게스트 안에서 pocketop-guest-setup (패키지·로캘). 여러 번 돌려도 된다 */
     private void guestSetup() throws IOException {
         if (!LinuxRuntime.available()) throw new ShownFailure(Texts.get(R.string.install_need_ubuntu));
         step(ShownText.of(R.string.install_packages));
-        guest("/usr/local/sbin/deck-guest-setup");
+        guest("/usr/local/sbin/pocketop-guest-setup");
         LinuxRuntime.reset();
     }
 
@@ -659,7 +659,7 @@ public final class GuestInstall {
         }
 
         step(ShownText.of(R.string.install_finish_desktop));
-        guest("/usr/local/sbin/deck-desktop-install", GuestManifest.DESKTOP.name);
+        guest("/usr/local/sbin/pocketop-desktop-install", GuestManifest.DESKTOP.name);
         pack.delete();
         turnip.delete();
     }
@@ -677,7 +677,7 @@ public final class GuestInstall {
 
     /**
      * DD-Turnip zip 에서 리눅스(glibc)용 드라이버와 라이선스만 꺼내고, 그 드라이버를 가리키는 ICD 파일을 넣는다 (ADR-0006).
-     * ICD 는 드라이버와 함께만 넣는다: 1단계 rootfs 에 ICD 만 있으면 deck-desktop.sh·deck-chrome.sh 가 없는 드라이버를 고른다.
+     * ICD 는 드라이버와 함께만 넣는다: 1단계 rootfs 에 ICD 만 있으면 pocketop-desktop.sh·pocketop-chrome.sh 가 없는 드라이버를 고른다.
      * 이미 깐 게스트(2단계 다시)에서도 늘 덮어쓴다 — 판을 비교하지 않는다: 받은 zip 은 고정 sha256 을 거친 이번 판뿐이다.
      * 순서는 드라이버 → ICD → 옛 폴더 지우기: 중간에 끊겨도 ICD 는 늘 있는 드라이버를 가리킨다.
      * @return 지우지 못한 옛 폴더 (root 기준). 아무도 가리키지 않으니 2단계를 실패로 만들지 않는다
@@ -695,7 +695,7 @@ public final class GuestInstall {
                 else if (name.equals("NOTICE") || name.equals("linux/meta.json") || name.startsWith("LICENSES/")) to = new File(licenses, name);
                 else continue;
                 mkdirs(to.getParentFile());
-                File tmp = new File(to.getParentFile(), "." + to.getName() + ".deck-new");
+                File tmp = new File(to.getParentFile(), "." + to.getName() + ".pocketop-new");
                 try (OutputStream out = new FileOutputStream(tmp)) {
                     byte[] buf = new byte[1 << 16];
                     for (int n; (n = z.read(buf)) > 0; ) out.write(buf, 0, n);
@@ -707,7 +707,7 @@ public final class GuestInstall {
         if (!found) throw new ShownFailure(Texts.get(R.string.install_gpu_empty));
         File icd = new File(root, TURNIP_ICD);
         mkdirs(icd.getParentFile());
-        File tmp = new File(icd.getParentFile(), "." + icd.getName() + ".deck-new");
+        File tmp = new File(icd.getParentFile(), "." + icd.getName() + ".pocketop-new");
         Files.copy(icdAsset, tmp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         if (!tmp.renameTo(icd)) throw new IOException("넣지 못함: " + icd);
         // 이제 아무도 가리키지 않는 옛 판: 남겨 두면 어느 판이 도는지 헷갈린다 (돌던 프로그램은 지운 파일을 그대로 쥐고 돈다)

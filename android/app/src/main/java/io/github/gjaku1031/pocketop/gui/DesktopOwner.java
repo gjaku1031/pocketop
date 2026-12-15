@@ -133,7 +133,7 @@ final class DesktopOwner implements Runnable {
         boolean again, stopped, loggedOut;
         synchronized (this) {
             running = null;
-            // 사람이 시작 메뉴에서 로그아웃했다 (#169): 떠 있던 세션이 0 으로 끝난다. KWin 이 죽은 것은 deck-kwin 이 신호로 끝내 143 이다 (F-61, kwin-death-test)
+            // 사람이 시작 메뉴에서 로그아웃했다 (#169): 떠 있던 세션이 0 으로 끝난다. KWin 이 죽은 것은 pocketop-kwin 이 신호로 끝내 143 이다 (F-61, kwin-death-test)
             loggedOut = up && code == 0;
             up = false;
             stopped = stopping && !quitting;

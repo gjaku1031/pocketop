@@ -52,7 +52,7 @@ libghostty-vt from Ghostty (https://github.com/ghostty-org/ghostty) - MIT
   licenses/translate-c.txt).
 expo-libghostty (https://github.com/arcboxlabs/expo-libghostty) - MIT
   Copyright (c) 2026 ArcBox, Inc. (licenses/expo-libghostty.txt)
-  The terminal bridge (deckvt.cpp) follows its snapshot format and key mapping.
+  The terminal bridge (pocketopvt.cpp) follows its snapshot format and key mapping.
 
 xkeyboard-config 2.46
 (https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config)
@@ -78,7 +78,7 @@ android/app/src/main/assets/fonts/)
 
 Breeze Plasma theme (KDE libplasma) - LGPL-2.0-or-later, modified
   The panel background and colors of the desktop theme in
-  guest/rootfs/usr/share/plasma/desktoptheme/deck/ and
+  guest/rootfs/usr/share/plasma/desktoptheme/pocketop/ and
   extensions/starter/theme/. The license text is the LICENSE file in
   each folder; extensions/starter/NOTICE lists the changes.
 

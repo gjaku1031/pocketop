@@ -348,7 +348,7 @@ class MoonlightStreamTest {
     }
 
     @Test
-    void Deck_종료는_클립보드를_가져오지_않고_끊은_뒤_PC_세션을_끝내고_결과를_넘긴다() {
+    void Pocketop_종료는_클립보드를_가져오지_않고_끊은_뒤_PC_세션을_끝내고_결과를_넘긴다() {
         // #496 종료 타일: moonlight_session_quit 과 같은 길. 곧 프로세스를 내리므로 PC 클립보드는 가져오지 않는다
         stream.setPcClipboard(pcClipSink);
         streaming();
@@ -363,7 +363,7 @@ class MoonlightStreamTest {
     }
 
     @Test
-    void Deck_종료에_스트림_PC_가_없으면_바로_넘긴다() {
+    void Pocketop_종료에_스트림_PC_가_없으면_바로_넘긴다() {
         List<String> done = new java.util.ArrayList<>();
         stream.quitForExit(done::add);
         assertEquals(List.of("스트림 PC 가 없어요"), done);
@@ -669,7 +669,7 @@ class MoonlightStreamTest {
     /** 120Hz 로 도는 모니터의 박자 (119.998Hz) */
     private static final long BEAT_120 = 8_333_480L;
 
-    /** Deck 이 막 떴다: 모니터 모드는 60(DisplayManager), 그 키에 예전 60Hz 값이 적혀 있고 기준 화면은 아직 거는 중 */
+    /** Pocketop 이 막 떴다: 모니터 모드는 60(DisplayManager), 그 키에 예전 60Hz 값이 적혀 있고 기준 화면은 아직 거는 중 */
     private void justStarted() {
         engine.pc = FakeStreamEngine.pc("집PC", "192.0.2.10");
         engine.values.put(StreamSettings.monitorFpsKey("모니터A@60"), "59.951");
@@ -680,7 +680,7 @@ class MoonlightStreamTest {
 
     @Test
     void 박자를_곧_재면_첫_연결을_미루고_재면_그_박자로_붙는다() {
-        // 12-06 08:23 실기: Deck 이 뜨고 기준 화면을 다시 걸기 전의 첫 자동 연결이 DisplayManager 의 60 으로 59.948 을 요청했다
+        // 12-06 08:23 실기: Pocketop 이 뜨고 기준 화면을 다시 걸기 전의 첫 자동 연결이 DisplayManager 의 60 으로 59.948 을 요청했다
         justStarted();
         stream.enter();
 
@@ -846,7 +846,7 @@ class MoonlightStreamTest {
     }
 
     // ================= 띄울 때와 다른 주사율로 이어 붙음 (#389, F-41) =================
-    /** 144 모니터에서 PC 세션을 새로 띄워 받다가 떠났다 (Deck 이 띄울 때 요청한 143.971 을 기억) */
+    /** 144 모니터에서 PC 세션을 새로 띄워 받다가 떠났다 (Pocketop 이 띄울 때 요청한 143.971 을 기억) */
     private void launchedAt144ThenLeft() {
         streamingAt(BEAT_144, 144);
         engine.events.noPcSession();   // 사실은 started 앞에 오지만, 기억은 noPcSession 이 적는다
@@ -1070,15 +1070,15 @@ class MoonlightStreamTest {
     }
 
     @Test
-    void 듣는_쪽은_여럿_Activity_와_폰_덱_상태_모으기가_같이_듣는다() {
-        // 폰 덱 상태 모으기(#485)는 Activity 칸과 따로 목록에 붙는다: 모니터 화면은 Activity, 홈 문라이트 타일·와이파이 쉼은 모으기
-        int[] deck = {0};
+    void 듣는_쪽은_여럿_Activity_와_폰_화면_상태_모으기가_같이_듣는다() {
+        // 폰 화면 상태 모으기(#485)는 Activity 칸과 따로 목록에 붙는다: 모니터 화면은 Activity, 홈 문라이트 타일·와이파이 쉼은 모으기
+        int[] pocketop = {0};
         stream.setListener(() -> changes++);   // Activity 칸
-        stream.addListener(() -> deck[0]++);   // 모으기 목록
+        stream.addListener(() -> pocketop[0]++);   // 모으기 목록
 
         streaming();
 
-        assertTrue(changes > 0 && deck[0] == changes, "둘 다 같은 횟수: " + changes + " / " + deck[0]);
+        assertTrue(changes > 0 && pocketop[0] == changes, "둘 다 같은 횟수: " + changes + " / " + pocketop[0]);
     }
 
     @Test

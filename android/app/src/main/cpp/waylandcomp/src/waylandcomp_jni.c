@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 docs/third-party.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 docs/third-party.md
 // 원본: DroidDeck (https://github.com/Droid-Deck/DroidDeck), GPL-3.0
 #include <jni.h>
 #include <errno.h>
@@ -16,8 +16,8 @@
 #include "droiddeck_ext.h"
 #include "ahb_swapchain.h"
 #include "sc_layer.h"
-#include "monitor_pace.h" /* Deck: 모니터 박자 (#13, ADR-0019) */
-#include "pace_record.h" /* Deck: 박자 원시 기록 (#13, F-24) */
+#include "monitor_pace.h" /* Pocketop: 모니터 박자 (#13, ADR-0019) */
+#include "pace_record.h" /* Pocketop: 박자 원시 기록 (#13, F-24) */
 #include "effects_chain.h"
 #include "cardboard.h"
 #include "droiddeck_color.h"
@@ -43,8 +43,8 @@ extern void droiddeck_stream_set(int on);
 extern void droiddeck_stream_frame(AHardwareBuffer *ahb);
 extern unsigned droiddeck_stream_frames(void);
 extern void droiddeck_wayland_output_resized(void);
-extern void deck_wayland_set_front(const char *run);
-extern void deck_wayland_front_shown(char *out, size_t size);
+extern void pocketop_wayland_set_front(const char *run);
+extern void pocketop_wayland_front_shown(char *out, size_t size);
 extern void droiddeck_wayland_set_output_refresh_rate(int mhz);
 extern void droiddeck_wayland_set_panel_rates(const int *rates, int count);
 extern volatile int g_fps_limit;
@@ -96,7 +96,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
                                                           "(ILjava/lang/String;)V");
             if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); g_on_game_program = NULL; }
             g_on_pointer_lock = (*env)->GetStaticMethodID(env, g_compositor_cls, "onPointerLock", "(ZII)V");
-            g_on_clipboard = (*env)->GetStaticMethodID(env, g_compositor_cls, "onClipboardText", "([BZ)V"); /* Deck: 비밀 표시 (Pocketop #160) */
+            g_on_clipboard = (*env)->GetStaticMethodID(env, g_compositor_cls, "onClipboardText", "([BZ)V"); /* Pocketop: 비밀 표시 (Pocketop #160) */
             g_on_text_input = (*env)->GetStaticMethodID(env, g_compositor_cls, "onTextInput",
                                                         "(ZLjava/lang/String;IIII)V");
             g_on_overlay_planes = (*env)->GetStaticMethodID(env, g_compositor_cls, "onOverlayPlanes", "(I)V");
@@ -197,7 +197,7 @@ void droiddeck_on_pointer_lock(int locked, int x, int y) {
     if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
 }
 
-void droiddeck_on_clipboard_text(const char *utf8, int len, int secret) { /* Deck: 비밀 표시 (Pocketop #160) */
+void droiddeck_on_clipboard_text(const char *utf8, int len, int secret) { /* Pocketop: 비밀 표시 (Pocketop #160) */
     JNIEnv *env;
     if (!g_compositor_cls || !g_on_clipboard || !(env = thread_env())) return;
     jbyteArray arr = (*env)->NewByteArray(env, len);
@@ -408,7 +408,7 @@ Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeSendSceneInput(
 
 JNIEXPORT void JNICALL
 Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeVsync(JNIEnv *env, jclass clazz, jlong frameTimeNanos) {
-    /* Deck: (#13, ADR-0019) 모니터 박자가 돌고 있으면 폰 박자(Choreographer)는 재기만 하고 컴포지터에 넘기지 않는다.
+    /* Pocketop: (#13, ADR-0019) 모니터 박자가 돌고 있으면 폰 박자(Choreographer)는 재기만 하고 컴포지터에 넘기지 않는다.
      * 돌고 있지 않으면(꺼짐 포함) 상류와 같이 곧장 깨운다: 원자 값 하나만 보고, 재는 일은 깨운 뒤에 한다.
      * 꺼 놓고 잰 기준값이 스위치 없는 빌드와 같아야 한다 */
     const int paced = monitor_pace_driving();
@@ -417,20 +417,20 @@ Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeVsync(JNIEnv *env, j
     monitor_pace_phone_tick((int64_t)frameTimeNanos, !paced);
 }
 
-/* Deck: (#13, ADR-0019) 컴포지터 박자를 모니터의 실제 표시 시각에 맞출지. mode 는 enum monitor_pace_mode */
+/* Pocketop: (#13, ADR-0019) 컴포지터 박자를 모니터의 실제 표시 시각에 맞출지. mode 는 enum monitor_pace_mode */
 JNIEXPORT void JNICALL
 Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeSetMonitorPace(JNIEnv *env, jclass clazz, jint mode,
                                                                            jint offsetUs, jfloat hz) {
     monitor_pace_set((int)mode, (int)offsetUs, (int)(hz * 1000.0f + 0.5f));
 }
 
-/* Deck: (#342, ADR-0025) 기준 화면이 모니터로 걸렸는지. 걸려 있으면 폰 박자가 곧 모니터 vsync 다 */
+/* Pocketop: (#342, ADR-0025) 기준 화면이 모니터로 걸렸는지. 걸려 있으면 폰 박자가 곧 모니터 vsync 다 */
 JNIEXPORT void JNICALL
 Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeSetPacesetterMonitor(JNIEnv *env, jclass clazz, jboolean on) {
     monitor_pace_pacesetter(on ? 1 : 0);
 }
 
-/* Deck: (#13, F-24) waitSeconds 뒤부터 seconds 동안 박자·fence 사건을 하나하나 모아 path 에 쓴다 (pace_record.h) */
+/* Pocketop: (#13, F-24) waitSeconds 뒤부터 seconds 동안 박자·fence 사건을 하나하나 모아 path 에 쓴다 (pace_record.h) */
 JNIEXPORT jboolean JNICALL
 Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeRecordMonitorPace(JNIEnv *env, jclass clazz, jint seconds,
                                                                               jint waitSeconds, jstring path) {
@@ -530,19 +530,19 @@ Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeSetOutputSize(JNIEnv
     vkp_cardboard_set_render_height(h);
 }
 
-/* Deck: (Pocketop #40) 모니터의 앞을 데스크탑과 확장의 모니터 앱 사이에서 바꾼다 */
+/* Pocketop: (Pocketop #40) 모니터의 앞을 데스크탑과 확장의 모니터 앱 사이에서 바꾼다 */
 JNIEXPORT void JNICALL
-Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeDeckFront(JNIEnv *env, jclass clazz, jstring run) {
+Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativePocketopFront(JNIEnv *env, jclass clazz, jstring run) {
     const char *r = (*env)->GetStringUTFChars(env, run, NULL);
     if (!r) return;
-    deck_wayland_set_front(r);
+    pocketop_wayland_set_front(r);
     (*env)->ReleaseStringUTFChars(env, run, r);
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeDeckFrontShown(JNIEnv *env, jclass clazz) {
+Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativePocketopFrontShown(JNIEnv *env, jclass clazz) {
     char run[160];
-    deck_wayland_front_shown(run, sizeof(run));
+    pocketop_wayland_front_shown(run, sizeof(run));
     return (*env)->NewStringUTF(env, run);
 }
 

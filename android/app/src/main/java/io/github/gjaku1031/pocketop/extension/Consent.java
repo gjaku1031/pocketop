@@ -9,7 +9,7 @@ import static io.github.gjaku1031.pocketop.extension.UntrustedText.word;
 import androidx.annotation.StringRes;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.IOException;
@@ -86,9 +86,9 @@ final class Consent {
 
     private final Manifest m;
     private final boolean official, search, filed;
-    private final List<DeckRequest.Group> groups = new ArrayList<>();
+    private final List<PocketopRequest.Group> groups = new ArrayList<>();
     /** groups 가운데 줄끼리 견주어 "늘었다" 를 아는 것. 파일은 경로와 방식으로 따로 견주고, 받을 파일은 권한이 아니다 (규격 3.3) */
-    private final List<DeckRequest.Group> compared = new ArrayList<>();
+    private final List<PocketopRequest.Group> compared = new ArrayList<>();
 
     private Consent(Manifest m, boolean official, boolean search, boolean filed) { this.m = m; this.official = official; this.search = search; this.filed = filed; }
 
@@ -103,12 +103,12 @@ final class Consent {
      * @param open 사람이 연 프로그램이 닫힐 확장의 이름
      * @param agent 사람이 화면에서 고른 것이 아니라 Claude 가 청했다
      */
-    static DeckRequest request(Item root, List<Item> with, List<String> open, boolean agent) { return request(root, with, open, agent, List.of()); }
+    static PocketopRequest request(Item root, List<Item> with, List<String> open, boolean agent) { return request(root, with, open, agent, List.of()); }
 
     /** @param adopted 이 확장이 이어받아 지울 깔린 확장의 이름 (#216). 설정과 파일을 넘겨받으므로 따로 묻지 않고 여기 보인다 */
-    static DeckRequest request(Item root, List<Item> with, List<String> open, boolean agent, List<String> adopted) {
-        List<DeckRequest.Group> groups = new ArrayList<>(groups(root));
-        if (!adopted.isEmpty()) groups.add(0, new DeckRequest.Group(Texts.get(R.string.ext_adopt_title), List.copyOf(adopted), false));
+    static PocketopRequest request(Item root, List<Item> with, List<String> open, boolean agent, List<String> adopted) {
+        List<PocketopRequest.Group> groups = new ArrayList<>(groups(root));
+        if (!adopted.isEmpty()) groups.add(0, new PocketopRequest.Group(Texts.get(R.string.ext_adopt_title), List.copyOf(adopted), false));
         if (!with.isEmpty()) {
             groups.add(0, head(root));
             for (Item i : with) {
@@ -117,14 +117,14 @@ final class Consent {
             }
         }
         String about = about(root.about(), open, agent), warning = root.warning();
-        return DeckRequest.approve(title(root), warning == null ? about : about + "\n" + warning, new DeckRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups));
+        return PocketopRequest.approve(title(root), warning == null ? about : about + "\n" + warning, new PocketopRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups));
     }
 
     private static String title(Item i) { return Texts.get(i.before == null ? R.string.ext_install_title : i.again() ? R.string.ext_again_title : R.string.ext_update_title, i.name()); }
 
     /** 새로 허용받을 것은 없지만 열어 둔 프로그램이 닫히는 업데이트 (결정 71) */
-    static DeckRequest closing(Item root, List<String> open, boolean agent) {
-        return DeckRequest.act("ext-closing", title(root), about(root.about(), open, agent), Texts.get(root.again() ? R.string.market_again : R.string.market_update));
+    static PocketopRequest closing(Item root, List<String> open, boolean agent) {
+        return PocketopRequest.act("ext-closing", title(root), about(root.about(), open, agent), Texts.get(root.again() ? R.string.market_again : R.string.market_update));
     }
 
     /** {@link #changed} 에 이름을 보일 파일의 수 */
@@ -136,7 +136,7 @@ final class Consent {
      *
      * @param was 깔 때 폰에 남긴 앞의 묶음
      */
-    static DeckRequest changed(Item root, Bundle was, Bundle now, List<String> open) throws IOException {
+    static PocketopRequest changed(Item root, Bundle was, Bundle now, List<String> open) throws IOException {
         Map<String, String> before = was.contents(), after = now.contents();
         List<String> files = new ArrayList<>();
         after.forEach((path, content) -> {
@@ -147,8 +147,8 @@ final class Consent {
         List<String> lines = files.size() <= MAX_CHANGED ? files : new ArrayList<>(files.subList(0, MAX_CHANGED));
         if (files.size() > MAX_CHANGED) lines.add(Texts.get(R.string.ext_made_more, files.size() - MAX_CHANGED));
         String about = about(root.about(), open, true);
-        return DeckRequest.allow(title(root), about + "\n" + root.warning(), new DeckRequest.Checklist(about, root.warning(), Texts.get(R.string.ext_made_same),
-                List.of(new DeckRequest.Group(Texts.get(R.string.ext_made_changed), lines, false))));
+        return PocketopRequest.allow(title(root), about + "\n" + root.warning(), new PocketopRequest.Checklist(about, root.warning(), Texts.get(R.string.ext_made_same),
+                List.of(new PocketopRequest.Group(Texts.get(R.string.ext_made_changed), lines, false))));
     }
 
     /**
@@ -156,15 +156,15 @@ final class Consent {
      *
      * @param left 목록에서 내려가 빠진 것마다 한 줄
      */
-    static DeckRequest again(List<Item> all, List<String> left) {
-        List<DeckRequest.Group> groups = new ArrayList<>();
+    static PocketopRequest again(List<Item> all, List<String> left) {
+        List<PocketopRequest.Group> groups = new ArrayList<>();
         for (Item i : all) {
             groups.add(head(i));
             groups.addAll(groups(i));
         }
         String about = String.join("\n", Stream.concat(Stream.of(Texts.get(R.string.ext_back_body)), left.stream()).collect(Collectors.toList())), warning = all.stream().map(Item::warning).filter(java.util.Objects::nonNull).findFirst().orElse(null);
-        return DeckRequest.approve(Texts.get(R.string.ext_back_title, all.size()), warning == null ? about : about + "\n" + warning,
-                new DeckRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups));
+        return PocketopRequest.approve(Texts.get(R.string.ext_back_title, all.size()), warning == null ? about : about + "\n" + warning,
+                new PocketopRequest.Checklist(about, warning, Texts.get(R.string.ext_full_access), groups));
     }
 
     /** 제목 아래의 줄. 사람이 시키지 않은 확인창이 뜬 까닭과, 닫힐 프로그램이 있는 것을 알게 한다 */
@@ -174,37 +174,37 @@ final class Consent {
     }
 
     /**
-     * Claude 가 청한 제거의 요청 (규격 5.3 의 1). 바뀐 파일을 어떻게 할지는 여기서 사람이 고른다 ({@link DeckRequest#option})
+     * Claude 가 청한 제거의 요청 (규격 5.3 의 1). 바뀐 파일을 어떻게 할지는 여기서 사람이 고른다 ({@link PocketopRequest#option})
      *
      * @param version 깔린 판
      * @param purge   설정과 데이터도 지운다
      */
-    static DeckRequest removal(Extensions.Removal r, String name, String version, boolean purge) {
-        List<DeckRequest.Group> groups = new ArrayList<>();
+    static PocketopRequest removal(Extensions.Removal r, String name, String version, boolean purge) {
+        List<PocketopRequest.Group> groups = new ArrayList<>();
         group(groups, R.string.ext_removal_dependents, r.dependents(), true);
         group(groups, R.string.ext_removal_orphans, r.orphans(), false);
         group(groups, purge ? R.string.ext_removal_data : R.string.ext_removal_data_kept, r.data(), purge);
         group(groups, R.string.ext_removal_changed, r.changed(), true);
         // 묶음이 없으면 폰 모달이 "제작자가 밝힌 권한이 없어요" 를 보인다: 무엇을 지우는지는 늘 한 줄 있다
-        groups.add(0, new DeckRequest.Group(Texts.get(R.string.ext_removal_this), List.of(r.id() + " " + version), false));
+        groups.add(0, new PocketopRequest.Group(Texts.get(R.string.ext_removal_this), List.of(r.id() + " " + version), false));
         String about = about(Texts.get(R.string.ext_install_body, r.id(), version), r.open().stream().map(o -> o.equals(r.id()) ? name : word(o)).collect(Collectors.toList()), true);
-        return DeckRequest.approve(Texts.get(R.string.ext_removal_title, name), about, new DeckRequest.Checklist(about, purge ? Texts.get(R.string.ext_removal_purge) : null,
+        return PocketopRequest.approve(Texts.get(R.string.ext_removal_title, name), about, new PocketopRequest.Checklist(about, purge ? Texts.get(R.string.ext_removal_purge) : null,
                 Texts.get(R.string.ext_removal_always), groups), r.changed().isEmpty() ? null : Texts.get(R.string.ext_removal_keep));
     }
 
-    private static void group(List<DeckRequest.Group> to, @StringRes int title, List<String> names, boolean loud) {
-        if (!names.isEmpty()) to.add(new DeckRequest.Group(Texts.get(title), names.stream().map(UntrustedText::word).collect(Collectors.toList()), loud));
+    private static void group(List<PocketopRequest.Group> to, @StringRes int title, List<String> names, boolean loud) {
+        if (!names.isEmpty()) to.add(new PocketopRequest.Group(Texts.get(title), names.stream().map(UntrustedText::word).collect(Collectors.toList()), loud));
     }
 
-    private static DeckRequest.Group head(Item i) {
-        return new DeckRequest.Group(i.name(), i.warning() == null ? List.of(i.about()) : List.of(i.about(), i.warning()), i.warning() != null);
+    private static PocketopRequest.Group head(Item i) {
+        return new PocketopRequest.Group(i.name(), i.warning() == null ? List.of(i.about()) : List.of(i.about(), i.warning()), i.warning() != null);
     }
 
     /** 권한이 늘었다 (규격 3.3): 새 판의 확인창에 옛 판에 없던 줄이 생겼다. 줄어든 것은 아니다. 명령은 한 글자만 달라도 늘어난 것이다 */
     static boolean grown(Manifest before, Manifest now) {
         Map<String, Set<String>> seen = new HashMap<>();
-        for (DeckRequest.Group g : of(before, true, true, false).compared) seen.computeIfAbsent(g.title(), t -> new HashSet<>()).addAll(g.lines());
-        for (DeckRequest.Group g : of(now, true, true, false).compared) if (!seen.getOrDefault(g.title(), Set.of()).containsAll(g.lines())) return true;
+        for (PocketopRequest.Group g : of(before, true, true, false).compared) seen.computeIfAbsent(g.title(), t -> new HashSet<>()).addAll(g.lines());
+        for (PocketopRequest.Group g : of(now, true, true, false).compared) if (!seen.getOrDefault(g.title(), Set.of()).containsAll(g.lines())) return true;
         List<Map<String, Object>> old = maps(before.permissions(), "files");
         return maps(now.permissions(), "files").stream().anyMatch(f -> old.stream().noneMatch(o -> holds(o, f)));
     }
@@ -221,11 +221,11 @@ final class Consent {
      * @param official 공식 목록의 것이다. 아니면 적어 두어도 얻지 못하는 권한이 있다 ({@link Extensions#mayUseMcp})
      * @param search   적어 둔 검색창이 켜진다 ({@link AppFeatures#opens})
      */
-    static List<DeckRequest.Group> groups(Manifest m, boolean official, boolean search) { return groups(m, official, search, false); }
+    static List<PocketopRequest.Group> groups(Manifest m, boolean official, boolean search) { return groups(m, official, search, false); }
 
     /** @param filed 개발자 옵션에서 파일로 깐 것이다: MCP 는 개발자 옵션이 켜져 있는 동안 쓴다 ({@link Extensions#mayUseMcp}, #216) */
-    static List<DeckRequest.Group> groups(Manifest m, boolean official, boolean search, boolean filed) { return of(m, official, search, filed).groups; }
-    private static List<DeckRequest.Group> groups(Item i) { return groups(i.manifest, i.from.kind() == Origin.Kind.OFFICIAL, AppFeatures.opens(i.from.text(), i.debug), i.from.kind() == Origin.Kind.FILE); }
+    static List<PocketopRequest.Group> groups(Manifest m, boolean official, boolean search, boolean filed) { return of(m, official, search, filed).groups; }
+    private static List<PocketopRequest.Group> groups(Item i) { return groups(i.manifest, i.from.kind() == Origin.Kind.OFFICIAL, AppFeatures.opens(i.from.text(), i.debug), i.from.kind() == Origin.Kind.FILE); }
 
     private static Consent of(Manifest m, boolean official, boolean search, boolean filed) {
         Consent c = new Consent(m, official, search, filed);
@@ -237,11 +237,11 @@ final class Consent {
         return c;
     }
 
-    private void show(String title, List<String> lines, boolean loud) { if (!lines.isEmpty()) groups.add(new DeckRequest.Group(title, List.copyOf(lines), loud)); }
+    private void show(String title, List<String> lines, boolean loud) { if (!lines.isEmpty()) groups.add(new PocketopRequest.Group(title, List.copyOf(lines), loud)); }
     private void show(@StringRes int title, List<String> lines, boolean loud) { show(Texts.get(title), lines, loud); }
     private void add(String title, List<String> lines, boolean loud) {
         show(title, lines, loud);
-        compared.add(new DeckRequest.Group(title, List.copyOf(lines), loud));
+        compared.add(new PocketopRequest.Group(title, List.copyOf(lines), loud));
     }
     private void add(@StringRes int title, List<String> lines, boolean loud) { add(Texts.get(title), lines, loud); }
 

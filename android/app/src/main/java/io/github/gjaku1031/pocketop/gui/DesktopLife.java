@@ -54,7 +54,7 @@ final class DesktopLife {
         since = -1;
     }
 
-    /** 사용자나 Deck 이 껐다: 죽은 것이 아니다 */
+    /** 사용자나 Pocketop 이 껐다: 죽은 것이 아니다 */
     void quit() {
         up = gaveUp = lost = false;
         since = -1;

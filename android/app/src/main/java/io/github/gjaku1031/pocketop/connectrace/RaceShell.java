@@ -3,15 +3,15 @@ package io.github.gjaku1031.pocketop.connectrace;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
- * Deck 이 제 셸 권한(adb shell, ADR-0025)으로 폰에서 돌릴 명령 줄과, 디버그 명령·답 읽기 (#271). 안드로이드 API 를 쓰지 않는다.
+ * Pocketop 이 제 셸 권한(adb shell, ADR-0025)으로 폰에서 돌릴 명령 줄과, 디버그 명령·답 읽기 (#271). 안드로이드 API 를 쓰지 않는다.
  * <p>
- * 셋 다 {@code CLASSPATH=<Deck APK> app_process /system/bin <ConnectRaceMain> …} 이다: APK 는 셸 uid 가 읽을 수 있고
+ * 셋 다 {@code CLASSPATH=<Pocketop APK> app_process /system/bin <ConnectRaceMain> …} 이다: APK 는 셸 uid 가 읽을 수 있고
  * (scrcpy·Shizuku 와 같은 길), 따로 깔아 둘 파일이 없다.
  */
 @NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 final class RaceShell {
     static final int DEFAULT_POLL_US = 1_000;
-    /** 목표 주사율과 폴링 간격의 범위 (0us = 쉬지 않고 묻는다: 시험용). 목표의 범위는 Deck 설정 monitorHz 의 커스텀 범위이기도 하다 */
+    /** 목표 주사율과 폴링 간격의 범위 (0us = 쉬지 않고 묻는다: 시험용). 목표의 범위는 Pocketop 설정 monitorHz 의 커스텀 범위이기도 하다 */
     static final int MIN_HZ = ConnectRace.MIN_HZ, MAX_HZ = ConnectRace.MAX_HZ, MAX_POLL_US = 5_000;
     static final String USAGE = "on [목표Hz] [폴링us] | off | status";
 
@@ -29,10 +29,10 @@ final class RaceShell {
      * <li>{@code sleep 2}: 상주가 뜨고(app_process ≈0.5초) 예열을 마친 뒤에 상태를 묻는다.</li>
      * </ul>
      */
-    static String launch(String apk, int hz, int pollUs, String clipToken, int deckUid) {
+    static String launch(String apk, int hz, int pollUs, String clipToken, int pocketopUid) {
         // 토큰은 명령 줄에 남는다: 남의 프로세스 명령 줄은 셸만 읽는다 (앱은 /proc 에서 남의 프로세스를 보지 못한다).
-        // Deck uid 는 클립보드 문이 받을 상대 (#407)
-        return "trap '' HUP; " + main(apk, ConnectRaceMain.RUN + " " + hz + " " + pollUs + " " + quote(apk) + " " + quote(clipToken) + " " + deckUid)
+        // Pocketop uid 는 클립보드 문이 받을 상대 (#407)
+        return "trap '' HUP; " + main(apk, ConnectRaceMain.RUN + " " + hz + " " + pollUs + " " + quote(apk) + " " + quote(clipToken) + " " + pocketopUid)
                 + " </dev/null >/dev/null 2>&1 & sleep 2; " + status(apk);
     }
 
@@ -62,7 +62,7 @@ final class RaceShell {
     // ================= 디버그 명령 =================
     enum Kind { ON, OFF, STATUS }
 
-    /** 읽은 명령. error 가 있으면 나머지는 뜻이 없다. hz 가 0 이면 목표를 주지 않았다 (Deck 설정의 것) */
+    /** 읽은 명령. error 가 있으면 나머지는 뜻이 없다. hz 가 0 이면 목표를 주지 않았다 (Pocketop 설정의 것) */
     record Request(Kind kind, int hz, int pollUs, String error) {
         static Request bad(String error) { return new Request(null, 0, 0, error); }
     }

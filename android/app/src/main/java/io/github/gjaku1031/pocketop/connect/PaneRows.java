@@ -15,7 +15,7 @@ import java.util.List;
  * 패널을 얼마나 자주 읽는지는 {@code PaneSource}. 안드로이드 클래스를 쓰지 않는다
  */
 public final class PaneRows {
-    /** 줄 수의 끝. 넘치면 마지막 줄이 나머지의 수다: 오른쪽 칸의 다른 위젯을 밀어내지 않게 (예전 폰 덱의 패널 목록과 같은 수) */
+    /** 줄 수의 끝. 넘치면 마지막 줄이 나머지의 수다: 오른쪽 칸의 다른 위젯을 밀어내지 않게 (예전 폰 화면의 패널 목록과 같은 수) */
     static final int MAX = 8;
     /** 이름의 길이. 그리는 쪽이 가장 긴 이름에 상태의 자리를 맞춘다 */
     static final int NAME_MAX = 18;

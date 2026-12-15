@@ -4,21 +4,21 @@ import io.github.gjaku1031.pocketop.input.HangulInput;
 
 import java.util.Set;
 
-/** 데스크탑 내보낼 곳: 게스트 deck-ime (조합 중 = preedit, 완성 = commit, ADR-0008) */
+/** 데스크탑 내보낼 곳: 게스트 pocketop-ime (조합 중 = preedit, 완성 = commit, ADR-0008) */
 final class DesktopText implements HangulInput.Output {
     interface Guest {
-        /** deck-ime 가 실행 폴더에 두는 표시의 번호 (없으면 "") */
+        /** pocketop-ime 가 실행 폴더에 두는 표시의 번호 (없으면 "") */
         String mark(String name);
         void commit(String text);
         void preedit(String composing);
-        /** 앱 메뉴의 검색칸에 포커스를 달라고 한다. deck-ime 는 그 칸이 생길 때까지 뒤의 글자를 쥔다 */
+        /** 앱 메뉴의 검색칸에 포커스를 달라고 한다. pocketop-ime 는 그 칸이 생길 때까지 뒤의 글자를 쥔다 */
         void searchMenu();
     }
 
     private final Guest guest;
     /** 데스크탑으로 내보내는 조합 */
     final HangulInput.Composition composition;
-    /** 마지막으로 조합한 입력란의 deck-ime 활성화 번호 */
+    /** 마지막으로 조합한 입력란의 pocketop-ime 활성화 번호 */
     private String seq = "";
     /** 검색칸을 청하고 이어서 조합하고 있는 앱 메뉴의 번호 (없으면 "") */
     private String asked = "";
@@ -37,8 +37,8 @@ final class DesktopText implements HangulInput.Output {
         composition = hangul.open(this);
     }
 
-    private String field() { return guest.mark("deck-ime.active"); }
-    private String menu() { return guest.mark("deck-ime.menu"); }
+    private String field() { return guest.mark("pocketop-ime.active"); }
+    private String menu() { return guest.mark("pocketop-ime.menu"); }
 
     /** 데스크탑에 키를 그대로 눌렀다 */
     void pressed(int scan) {
@@ -57,7 +57,7 @@ final class DesktopText implements HangulInput.Output {
     @Override public void preedit(String composing) { guest.preedit(composing); }
 
     /**
-     * 글자는 입력란에 포커스가 있을 때만 조합해서 deck-ime 로 (없으면 키 그대로).
+     * 글자는 입력란에 포커스가 있을 때만 조합해서 pocketop-ime 로 (없으면 키 그대로).
      * KDE 의 앱 메뉴는 첫 글자를 키로 받고서야 검색칸에 포커스를 준다: 막 열린 메뉴도 입력란으로 친다 (F-171)
      */
     @Override public boolean acceptsText() {
@@ -66,7 +66,7 @@ final class DesktopText implements HangulInput.Output {
         return !menu.isEmpty() && (menu.equals(asked) || !menu.equals(touched));
     }
 
-    /** 입력란이 바뀌었으면 조합 중이던 글자는 원래 입력란에서 이미 확정됐다 (deck-ime 의 preedit commit 값) */
+    /** 입력란이 바뀌었으면 조합 중이던 글자는 원래 입력란에서 이미 확정됐다 (pocketop-ime 의 preedit commit 값) */
     @Override public boolean sameField() {
         String menu = menu(), before = seq;
         seq = field();

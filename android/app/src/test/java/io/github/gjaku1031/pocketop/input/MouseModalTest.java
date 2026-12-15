@@ -53,7 +53,7 @@ class MouseModalTest {
         mouse.captured(false, 0, 0, 0, 0, 0);
         mouse.captured(true, 0, 0, 0, 1, 0);
         assertEquals(List.of(), guest);
-        assertEquals(List.of("↓210,205", "↑210,205"), modal, "Deck 커서는 움직이고, 왼쪽 버튼만 그 자리와 함께 모달에");
+        assertEquals(List.of("↓210,205", "↑210,205"), modal, "Pocketop 커서는 움직이고, 왼쪽 버튼만 그 자리와 함께 모달에");
     }
 
     @Test void 셸에서_읽은_마우스도_같은_입구를_지난다() {

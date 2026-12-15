@@ -38,7 +38,7 @@ import java.util.Set;
  */
 @NotShown("셸 프로세스의 로그")
 final class InputRelay {
-    static final String TAG = "DeckShellInput";
+    static final String TAG = "PocketopShellInput";
     /** 장치를 쥔 동안 앱이 이만큼 말이 없으면 멈춘 것으로 본다. 앱은 1초마다 {@link InputWire#ALIVE} 를 보낸다 */
     static final long SILENCE_NS = 3_000_000_000L;
     /** 쥐거나 지켜보는 동안 장치가 꽂히고 빠졌는지 이만큼마다 다시 본다 */

@@ -11,7 +11,7 @@ class UpdateStateTest {
         StringBuilder body = new StringBuilder("versionCode: " + code + "\nversionName: abc1234\n\n## 커밋 (최근 20개)\n");
         for (String c : commits) body.append("- ").append(c).append(" (abc1234)\n");
         return Release.parse("{\"tag_name\":\"build-" + code + "\",\"body\":" + org.json.JSONObject.quote(body.toString())
-                + ",\"assets\":[{\"name\":\"deck-" + code + ".apk\",\"size\":1,"
+                + ",\"assets\":[{\"name\":\"pocketop-" + code + ".apk\",\"size\":1,"
                 + "\"url\":\"https://api.github.com/repos/someone/pocketop/releases/assets/1\"}]}", Channel.DEV);
     }
 
@@ -40,7 +40,7 @@ class UpdateStateTest {
 
         assertEquals(UpdateState.Phase.AVAILABLE, s.phase);
         assertEquals(42, s.release.versionCode);
-        UpdateState.Tile t = s.tile(NO_EXPIRY, BY_DECK);
+        UpdateState.Tile t = s.tile(NO_EXPIRY, BY_POCKETOP);
         assertEquals(1, t.badge);
         assertEquals("네트워크 안 됨", t.sub);
         assertEquals(true, t.warn);
@@ -58,7 +58,7 @@ class UpdateStateTest {
         UpdateState s = UpdateState.IDLE.checking().checkFailed(OFFLINE);
 
         assertEquals(UpdateState.Phase.FAILED, s.phase);
-        assertEquals("네트워크 안 됨", s.tile(NO_EXPIRY, BY_DECK).sub);
+        assertEquals("네트워크 안 됨", s.tile(NO_EXPIRY, BY_POCKETOP).sub);
     }
 
     @Test
@@ -68,7 +68,7 @@ class UpdateStateTest {
         UpdateState s = failed.checking().checkSucceeded(41, release(42), false);
 
         assertEquals(UpdateState.Phase.AVAILABLE, s.phase);
-        assertEquals(false, s.tile(NO_EXPIRY, BY_DECK).warn);
+        assertEquals(false, s.tile(NO_EXPIRY, BY_POCKETOP).warn);
     }
 
     @Test
@@ -88,11 +88,11 @@ class UpdateStateTest {
 
     // ---- 타일 글자 ----
     private static final Long NO_EXPIRY = null;
-    private static final boolean BY_DECK = false, DEV_BUILD = true;
+    private static final boolean BY_POCKETOP = false, DEV_BUILD = true;
 
     @Test
     void 새_버전이면_배지와_번호_첫_커밋_제목() throws UpdateFailure {
-        UpdateState.Tile t = UpdateState.checked(41, release(42, "상단바에 한/영 칩 (#33)", "CI 릴리스 (#5)")).tile(NO_EXPIRY, BY_DECK);
+        UpdateState.Tile t = UpdateState.checked(41, release(42, "상단바에 한/영 칩 (#33)", "CI 릴리스 (#5)")).tile(NO_EXPIRY, BY_POCKETOP);
 
         assertEquals(1, t.badge);
         assertEquals("새 버전 42", t.label);
@@ -101,21 +101,21 @@ class UpdateStateTest {
 
     @Test
     void 커밋_제목이_길면_줄여서_보여_준다() throws UpdateFailure {
-        UpdateState.Tile t = UpdateState.checked(41, release(42, "CI: main 빌드를 GitHub Release 로 올리기, versionCode = run number (#5)")).tile(NO_EXPIRY, BY_DECK);
+        UpdateState.Tile t = UpdateState.checked(41, release(42, "CI: main 빌드를 GitHub Release 로 올리기, versionCode = run number (#5)")).tile(NO_EXPIRY, BY_POCKETOP);
 
         assertEquals("CI: main 빌드를 GitHub…", t.sub);
     }
 
     @Test
     void 받는_중이면_진행률() throws UpdateFailure {
-        UpdateState.Tile t = UpdateState.downloading(release(42), 45).tile(NO_EXPIRY, BY_DECK);
+        UpdateState.Tile t = UpdateState.downloading(release(42), 45).tile(NO_EXPIRY, BY_POCKETOP);
 
         assertEquals("받는 중 45%", t.sub);
     }
 
     @Test
     void 실패하면_이유를_경고로() {
-        UpdateState.Tile t = UpdateState.failed(new UpdateFailure(UpdateFailure.Reason.TOKEN_REJECTED, "GitHub 응답 401"), null).tile(NO_EXPIRY, BY_DECK);
+        UpdateState.Tile t = UpdateState.failed(new UpdateFailure(UpdateFailure.Reason.TOKEN_REJECTED, "GitHub 응답 401"), null).tile(NO_EXPIRY, BY_POCKETOP);
 
         assertEquals("토큰 만료·틀림", t.sub);
         assertEquals(true, t.warn);
@@ -123,7 +123,7 @@ class UpdateStateTest {
 
     @Test
     void 최신이어도_토큰_만료가_가까우면_남은_날을_경고로() throws UpdateFailure {
-        UpdateState.Tile t = UpdateState.checked(42, release(42)).tile(3L, BY_DECK);
+        UpdateState.Tile t = UpdateState.checked(42, release(42)).tile(3L, BY_POCKETOP);
 
         assertEquals("토큰 D-3", t.sub);
         assertEquals(true, t.warn);
@@ -131,7 +131,7 @@ class UpdateStateTest {
 
     @Test
     void 새_버전이_있어도_토큰_만료가_가까우면_남은_날을_경고로() throws UpdateFailure {
-        UpdateState.Tile t = UpdateState.checked(41, release(42, "상단바에 한/영 칩 (#33)")).tile(2L, BY_DECK);
+        UpdateState.Tile t = UpdateState.checked(41, release(42, "상단바에 한/영 칩 (#33)")).tile(2L, BY_POCKETOP);
 
         assertEquals("새 버전 42", t.label);
         assertEquals("토큰 D-2", t.sub);
@@ -141,7 +141,7 @@ class UpdateStateTest {
 
     @Test
     void 최신이고_토큰도_넉넉하면_깔린_번호() throws UpdateFailure {
-        UpdateState.Tile t = UpdateState.checked(42, release(42)).tile(30L, BY_DECK);
+        UpdateState.Tile t = UpdateState.checked(42, release(42)).tile(30L, BY_POCKETOP);
 
         assertEquals("최신 42", t.sub);
         assertEquals(0, t.badge);

@@ -8,7 +8,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.junit.jupiter.api.Test;
 
-/** 모니터 안내 (#412 ②, ADR-0031 결정 3): 띄우는 중·깨짐 셋·Deck 이 내린 동안 */
+/** 모니터 안내 (#412 ②, ADR-0031 결정 3): 띄우는 중·깨짐 셋·Pocketop 이 내린 동안 */
 class MonitorNoticeTest {
 
     /** 우분투·데스크탑이 깔리고 아직 뜨지 않은 처음 상태 */
@@ -85,7 +85,7 @@ class MonitorNoticeTest {
         assertEquals(MonitorNotice.Kind.FAILED, n.kind);
         assertEquals("데스크탑이 잇달아 꺼져서 멈췄어요", n.title);
         assertTrue(n.message.contains("타일을 누르면"), n.message);
-        assertTrue(n.phone != null, "폰 덱에도 알린다");
+        assertTrue(n.phone != null, "폰 화면에도 알린다");
         assertFalse(n.message.contains("닫혔어요"), "한 번도 뜨지 않았으면 닫힌 프로그램이 없다");
     }
 
@@ -117,7 +117,7 @@ class MonitorNoticeTest {
     }
 
     @Test
-    void Deck_이_내린_동안은_그_까닭이_먼저() {
+    void Pocketop_이_내린_동안은_그_까닭이_먼저() {
         MonitorNotice.State s = installed();
         s.desktopUp = true;
         s.held = R.string.notice_exporting;

@@ -1,4 +1,0 @@
-# Deck: 첫 실행에 뜨는 KDE Welcome Center 를 띄우지 않는다 (#25). KDE 6 의 kded6 도 모듈 자동 시작은 kded5rc 에서 읽는다
-# (팩의 kded6rc 에 적은 것은 먹지 않는다, Plasma 6.6.7 에서 확인)
-[Module-kded_plasma_welcome]
-autoload=false

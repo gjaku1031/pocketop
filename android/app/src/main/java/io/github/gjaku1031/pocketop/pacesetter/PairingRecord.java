@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.pacesetter;
 
 /**
- * 기준 화면 페어링 기록 (#481, ADR-0025 결정 4·7): '페어링함'(지금 무선 디버깅이 Deck 키를 받는다고 믿는지)과 '페어링된 적'을 쥐고,
+ * 기준 화면 페어링 기록 (#481, ADR-0025 결정 4·7): '페어링함'(지금 무선 디버깅이 Pocketop 키를 받는다고 믿는지)과 '페어링된 적'을 쥐고,
  * 사건을 받아 '페어링이 풀렸어요' 알림을 띄울지 정한다. 머리줄 글은 {@code PhoneHeadline.pacerLine} 의 몫이다.
  * 안드로이드 클래스를 쓰지 않는다: 저장소는 {@link Store} (운영은 {@link PairingPrefs}, 시험은 가짜).
  * <p>
@@ -10,7 +10,7 @@ package io.github.gjaku1031.pocketop.pacesetter;
  * MODE_PRIVATE 저장소는 다른 프로세스(예: {@code :wayland})와 같아지지 않는다.
  */
 final class PairingRecord {
-    /** 이 기기의 것이라 설정 내보내기에 들지 않는 저장소 ({@code deck-pacesetter}) */
+    /** 이 기기의 것이라 설정 내보내기에 들지 않는 저장소 ({@code pocketop-pacesetter}) */
     interface Store {
         /** '페어링함' */
         boolean paired();

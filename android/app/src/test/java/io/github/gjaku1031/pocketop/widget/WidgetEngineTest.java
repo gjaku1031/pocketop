@@ -81,11 +81,11 @@ class WidgetEngineTest {
     private static Widget cmd(String name, int every) { return cmd(name, every, Widget.Shape.TEXT); }
 
     private static Widget cmd(String name, int every, Widget.Shape shape) {
-        return new Widget("ext/" + name, Widget.Slot.DECK_SIDE, shape, null, new Widget.Command(List.of(name), every, Map.of()));
+        return new Widget("ext/" + name, Widget.Slot.PHONE_SIDE, shape, null, new Widget.Command(List.of(name), every, Map.of()));
     }
 
     private static Widget builtin(String id, String source) {
-        return new Widget("pocketop/" + id, Widget.Slot.DECK_SIDE, Widget.Shape.TEXT, null, new Widget.Builtin(source));
+        return new Widget("pocketop/" + id, Widget.Slot.PHONE_SIDE, Widget.Shape.TEXT, null, new Widget.Builtin(source));
     }
 
     private String text(String id) { return screen.get(id).value().text(); }

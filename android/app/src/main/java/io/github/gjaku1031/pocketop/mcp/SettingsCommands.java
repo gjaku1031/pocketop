@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -14,13 +14,13 @@ import java.util.stream.Collectors;
 
 /**
  * 설정 명령 (#301 기능 표 "전체 설정 값 → MCP settings.* (+reset)"): {@code settings_list·get·set·reset}.
- * 키는 {@link DeckSettings#ITEMS}(슬라이더·선택)와 그 밖의 둘 — 색 테마 이름, 폰 터미널 글자 크기.
+ * 키는 {@link PocketopSettings#ITEMS}(슬라이더·선택)와 그 밖의 둘 — 색 테마 이름, 폰 터미널 글자 크기.
  * 값은 넣기 전에 범위·고를 값을 본다 (화면의 슬라이더는 잘라 넣지만 여기서는 틀린 값을 거절하고 범위를 알린다).
  * 화면 상태(웹 주소·배율)는 설정 값이 아니다.
  * 안드로이드 API 를 쓰지 않는다 (SettingsCommandsTest 가 가짜 {@link Port} 로 돌린다).
  */
 public final class SettingsCommands {
-    /** 설정 저장소와 화면. 운영은 SharedPreferences "deck" + DeckActivity */
+    /** 설정 저장소와 화면. 운영은 SharedPreferences "pocketop" + PocketopActivity */
     public interface Port {
         /** 저장된 값 (String·Integer·Float). 저장된 적이 없으면 null = 기본값 */
         Object stored(String key);
@@ -37,7 +37,7 @@ public final class SettingsCommands {
     }
 
     /** ITEMS 밖의 설정 키 */
-    static final String[] EXTRA = {DeckSettings.TERM_THEME};
+    static final String[] EXTRA = {PocketopSettings.TERM_THEME};
 
     private SettingsCommands() { }
 
@@ -95,13 +95,13 @@ public final class SettingsCommands {
 
     public static List<String> keys() {
         List<String> ks = new ArrayList<>();
-        for (DeckSettings.Item i : DeckSettings.ITEMS) ks.add(i.key);
+        for (PocketopSettings.Item i : PocketopSettings.ITEMS) ks.add(i.key);
         ks.addAll(Arrays.asList(EXTRA));
         return ks;
     }
 
-    private static DeckSettings.Item item(String key) {
-        for (DeckSettings.Item i : DeckSettings.ITEMS) if (i.key.equals(key)) return i;
+    private static PocketopSettings.Item item(String key) {
+        for (PocketopSettings.Item i : PocketopSettings.ITEMS) if (i.key.equals(key)) return i;
         return null;
     }
 
@@ -113,23 +113,23 @@ public final class SettingsCommands {
     }
 
     static String label(String key) {
-        DeckSettings.Item i = item(key);
+        PocketopSettings.Item i = item(key);
         if (i != null) return i.label();
         switch (key) {
-            case DeckSettings.TERM_THEME: return Texts.get(R.string.set_theme);
+            case PocketopSettings.TERM_THEME: return Texts.get(R.string.set_theme);
             default: return Texts.get(R.string.set_phone_font);
         }
     }
 
     /** 넣을 수 있는 값 한 줄 */
     static String allowed(Port port, String key) {
-        DeckSettings.Item i = item(key);
-        if (i instanceof DeckSettings.Slider) {
-            DeckSettings.Slider s = (DeckSettings.Slider) i;
+        PocketopSettings.Item i = item(key);
+        if (i instanceof PocketopSettings.Slider) {
+            PocketopSettings.Slider s = (PocketopSettings.Slider) i;
             return num(s, s.min) + "~" + num(s, s.max) + s.unit + (s.integer ? " " + Texts.get(R.string.set_integer) : "");
         }
-        if (i instanceof DeckSettings.Choice) {
-            DeckSettings.Choice c = (DeckSettings.Choice) i;
+        if (i instanceof PocketopSettings.Choice) {
+            PocketopSettings.Choice c = (PocketopSettings.Choice) i;
             StringBuilder sb = new StringBuilder();
             for (int n = 0; n < c.values.length; n++) sb.append(n > 0 ? " | " : "").append(c.values[n]).append("(").append(c.label(n)).append(")");
             if (c.custom()) sb.append(" | ").append(Texts.get(R.string.set_custom, String.valueOf(c.customMin), String.valueOf(c.customMax)));
@@ -148,7 +148,7 @@ public final class SettingsCommands {
 
     private static String themeNames(Port port) { return themes(port).values().stream().map(TermTheme::label).collect(Collectors.joining(" | ")); }
 
-    private static String num(DeckSettings.Slider s, float v) { return s.integer ? String.valueOf((int) v) : trim(v); }
+    private static String num(PocketopSettings.Slider s, float v) { return s.integer ? String.valueOf((int) v) : trim(v); }
 
     private static String trim(float v) {
         String t = String.format(java.util.Locale.ROOT, "%.2f", v);
@@ -157,11 +157,11 @@ public final class SettingsCommands {
 
     /** 기본값 (보일 글) */
     static String def(String key) {
-        DeckSettings.Item i = item(key);
-        if (i instanceof DeckSettings.Slider) return num((DeckSettings.Slider) i, ((DeckSettings.Slider) i).def);
-        if (i instanceof DeckSettings.Choice) return ((DeckSettings.Choice) i).def;
+        PocketopSettings.Item i = item(key);
+        if (i instanceof PocketopSettings.Slider) return num((PocketopSettings.Slider) i, ((PocketopSettings.Slider) i).def);
+        if (i instanceof PocketopSettings.Choice) return ((PocketopSettings.Choice) i).def;
         switch (key) {
-            case DeckSettings.TERM_THEME: return TermTheme.BUILT_IN.get(0).label();
+            case PocketopSettings.TERM_THEME: return TermTheme.BUILT_IN.get(0).label();
             default: return Texts.get(R.string.set_phone_font_default);
         }
     }
@@ -171,7 +171,7 @@ public final class SettingsCommands {
         if (stored == null) return def(key);
         if (stored instanceof Float) return trim((Float) stored);
         String s = String.valueOf(stored);
-        if (key.equals(DeckSettings.TERM_THEME) && s.equals(TermTheme.BUILT_IN.get(0).name)) return def(key);
+        if (key.equals(PocketopSettings.TERM_THEME) && s.equals(TermTheme.BUILT_IN.get(0).name)) return def(key);
         return s.isEmpty() ? def(key) : s;
     }
 
@@ -185,19 +185,19 @@ public final class SettingsCommands {
     /** 글로 받은 값을 저장할 꼴로. 맞지 않으면 {@link Call.BadArgs} (범위·고를 값을 알린다) */
     static Object parse(Port port, String key, String text) {
         String t = text.trim();
-        DeckSettings.Item i = item(key);
-        if (i instanceof DeckSettings.Slider) {
-            DeckSettings.Slider s = (DeckSettings.Slider) i;
+        PocketopSettings.Item i = item(key);
+        if (i instanceof PocketopSettings.Slider) {
+            PocketopSettings.Slider s = (PocketopSettings.Slider) i;
             float f = number(key, t, s.unit);
             if (f < s.min - 1e-4f || f > s.max + 1e-4f) throw new Call.BadArgs(Texts.get(R.string.set_out_of_range, label(key), key, allowed(port, key), t));
             if (s.integer) return Math.round(f);
             return f;
         }
-        if (i instanceof DeckSettings.Choice) {
-            DeckSettings.Choice c = (DeckSettings.Choice) i;
+        if (i instanceof PocketopSettings.Choice) {
+            PocketopSettings.Choice c = (PocketopSettings.Choice) i;
             String v = c.pick(t);
             if (v != null) {
-                if (key.equals(DeckSettings.TERM_FONT) && v.equals("file") && !port.hasUserFont())
+                if (key.equals(PocketopSettings.TERM_FONT) && v.equals("file") && !port.hasUserFont())
                     throw new Call.BadArgs(Texts.get(R.string.set_no_font));
                 return v;
             }

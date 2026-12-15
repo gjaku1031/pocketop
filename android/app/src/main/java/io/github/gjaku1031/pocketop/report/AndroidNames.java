@@ -20,7 +20,7 @@ import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.gui.AudioOut;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
 import java.io.File;
 import java.io.IOException;
@@ -86,7 +86,7 @@ final class AndroidNames {
         for (AudioDeviceInfo d : app.getSystemService(AudioManager.class).getDevices(AudioManager.GET_DEVICES_INPUTS | AudioManager.GET_DEVICES_OUTPUTS)) addNotModel(to, d.getProductName());
         SharedPreferences p = app.getSharedPreferences(AudioOut.PREFS, Context.MODE_PRIVATE);
         // 고른 장치의 열쇠 "종류:이름". 지금 붙어 있지 않아도 로그에 적힌다
-        for (String key : new String[]{AudioOut.PREF_TARGET, DeckSettings.MIC_DEVICE}) {
+        for (String key : new String[]{AudioOut.PREF_TARGET, PocketopSettings.MIC_DEVICE}) {
             String v = p.getString(key, "");
             if (v.matches("\\d+:(?s:.+)")) addNotModel(to, v.substring(v.indexOf(':') + 1));
         }

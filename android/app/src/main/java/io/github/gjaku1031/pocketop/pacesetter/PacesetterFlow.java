@@ -113,7 +113,7 @@ final class PacesetterFlow {
 
     /**
      * 모니터가 없을 때 SF 에 남은 강제 지정을 푼다 (#383): {@code --scheduler} 의 {@code forcedPacesetterDisplayId} 를 읽어 있을 때만
-     * {@code sfdo reset-forced-pacesetter}. Deck 이 건 것을 기억하지 않고 SF 를 보고 정하므로 Deck 프로세스가 다시 떠도 푼다.
+     * {@code sfdo reset-forced-pacesetter}. Pocketop 이 건 것을 기억하지 않고 SF 를 보고 정하므로 Pocketop 프로세스가 다시 떠도 푼다.
      * 없었으면 OFF 와 '강제 없음'. 부르는 쪽이 모니터가 없을 때만 부른다
      */
     Outcome release() {
@@ -126,7 +126,7 @@ final class PacesetterFlow {
     }
 
     /**
-     * 붙어만 본다 (#481 U5): 무선 디버깅이 Deck 키를 받는지. 기준 화면은 건드리지 않는다. 받으면 PAIRED, 아니면 붙지 못한 까닭
+     * 붙어만 본다 (#481 U5): 무선 디버깅이 Pocketop 키를 받는지. 기준 화면은 건드리지 않는다. 받으면 PAIRED, 아니면 붙지 못한 까닭
      * (키를 모르면 NOT_PAIRED)
      */
     Outcome check() {

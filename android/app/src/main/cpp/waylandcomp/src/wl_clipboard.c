@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-12). 고친 곳은 "Deck:" 주석, 목록은 docs/third-party.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 docs/third-party.md
 // 원본: DroidDeck (https://github.com/Droid-Deck/DroidDeck), GPL-3.0
 #define _GNU_SOURCE 1
 #include <stdlib.h>
@@ -64,7 +64,7 @@ static const char *source_text_mime(const struct source *s) {
     return NULL;
 }
 
-/* Deck: (Pocketop #160) 복사한 앱이 비밀로 표시했나. KeePassXC·Chrome 이 비밀번호에 붙이고 클립보드 기록을 남기는 쪽은 담지 않는 약속이다.
+/* Pocketop: (Pocketop #160) 복사한 앱이 비밀로 표시했나. KeePassXC·Chrome 이 비밀번호에 붙이고 클립보드 기록을 남기는 쪽은 담지 않는 약속이다.
  * 값(secret)은 읽지 않고 있는 것만 본다 */
 static int source_is_secret(const struct source *s) {
     for (int i = 0; i < s->nmimes; i++) if (!strcmp(s->mimes[i], "x-kde-passwordManagerHint")) return 1;
@@ -142,7 +142,7 @@ struct reader {
     char *buf;
     size_t len;
     const char *mime;
-    int secret; /* Deck: (Pocketop #160) */
+    int secret; /* Pocketop: (Pocketop #160) */
     struct wl_event_source *src, *timer;
 };
 static struct reader *g_reader;
@@ -166,7 +166,7 @@ static void reader_finish(struct reader *r) {
             g_last_guest_text = copy;
             g_last_guest_len = r->len;
             droiddeck_log("clipboard", "guest copied %zu bytes (%s)", r->len, r->mime);
-            droiddeck_on_clipboard_text(copy, (int)r->len, r->secret); /* Deck: 비밀 표시 (Pocketop #160) */
+            droiddeck_on_clipboard_text(copy, (int)r->len, r->secret); /* Pocketop: 비밀 표시 (Pocketop #160) */
         }
     } else {
         droiddeck_log("clipboard", "guest copied an empty text; Android clipboard left alone");
@@ -217,7 +217,7 @@ static void read_client_text(void) {
     if (!r) { close(p[0]); close(p[1]); return; }
     r->fd = p[0];
     r->mime = mime;
-    r->secret = source_is_secret(g_src); /* Deck: (Pocketop #160) */
+    r->secret = source_is_secret(g_src); /* Pocketop: (Pocketop #160) */
     struct wl_event_loop *loop = wl_display_get_event_loop(g_disp);
     r->src = wl_event_loop_add_fd(loop, p[0], WL_EVENT_READABLE, on_reader_readable, r);
     r->timer = wl_event_loop_add_timer(loop, on_reader_timeout, r);

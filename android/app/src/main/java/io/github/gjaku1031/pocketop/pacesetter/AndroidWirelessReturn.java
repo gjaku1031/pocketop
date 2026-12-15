@@ -11,7 +11,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
 /** {@link WirelessReturn} 의 기기 쪽. 프로세스에 하나, 메인 스레드에서 */
 public final class AndroidWirelessReturn implements WirelessReturn.Phone {
@@ -37,13 +37,13 @@ public final class AndroidWirelessReturn implements WirelessReturn.Phone {
         net = app.getSystemService(ConnectivityManager.class);
     }
 
-    /** DeckService 가 시작할 때 */
+    /** PocketopService 가 시작할 때 */
     public void start() { rule.start(); }
 
     /** 설정 '무선 디버깅 쓰기' 가 바뀌었다 */
     public void useChanged() { rule.useChanged(); }
 
-    /** 켜져 있던 것을 종료 타일이 껐다: 사람이 끈 것이 아니므로 다음에 Deck 을 열면 다시 켠다. 곧 프로세스를 내리므로 바로 적는다 */
+    /** 켜져 있던 것을 종료 타일이 껐다: 사람이 끈 것이 아니므로 다음에 Pocketop 을 열면 다시 켠다. 곧 프로세스를 내리므로 바로 적는다 */
     @android.annotation.SuppressLint("ApplySharedPref")
     public static void turnedOffByQuit(Context c) { prefs(c).edit().remove(DONE_BOOT).commit(); }
 
@@ -51,7 +51,7 @@ public final class AndroidWirelessReturn implements WirelessReturn.Phone {
 
     private int boot() { return Settings.Global.getInt(app.getContentResolver(), Settings.Global.BOOT_COUNT, 0); }
 
-    @Override public boolean use() { return DeckSettings.wirelessUse(app); }
+    @Override public boolean use() { return PocketopSettings.wirelessUse(app); }
     @Override public boolean paired() { return paired(app); }
     /** 이 폰의 무선 디버깅과 페어링돼 있다 */
     public static boolean paired(Context c) { return new PairingPrefs(prefs(c)).paired(); }

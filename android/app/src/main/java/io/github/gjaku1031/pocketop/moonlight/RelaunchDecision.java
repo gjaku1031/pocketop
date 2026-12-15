@@ -7,7 +7,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 /**
  * 다시 띄우기 판정 (#406, GLOSSARY "다시 띄우기"): 스트림 PC 의 PC 세션을 끝내고(quit) 새로 띄울지(launch) 정하는 순수 module.
  * PC 세션에 이어 붙으면(resume) Apollo 는 가상 디스플레이를 다시 만들지 않아 예전 주사율 그대로다 (#270, F-41). 그 기억과 문턱이
- * 모두 여기 있다: 한 번만 하기, 그 PC 가 못 낸 주사율({@link #rateCantKey}), Deck 이 띄울 때 요청한 주사율({@link #launchFpsKey}),
+ * 모두 여기 있다: 한 번만 하기, 그 PC 가 못 낸 주사율({@link #rateCantKey}), Pocketop 이 띄울 때 요청한 주사율({@link #launchFpsKey}),
  * 붙은 채 바뀐 모니터 주사율, 문턱 표.
  * <p>
  * 소식을 받아 답({@link Answer}: 그대로 / 알리기만 / 다시 띄움, 까닭)을 준다. 실행(끊기·끝내기·다시 붙기)과 로그는 부르는 쪽
@@ -15,7 +15,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
  * <ul>
  * <li>사용자가 새로 청함 {@link #userAsked}, 요청 시작 {@link #connecting} → 그 연결의 새로 띄움 {@link Attempt#launched}·붙음
  * {@link Attempt#started}·다른 박자를 봄 {@link Attempt#rateSeen}
- * <li>모니터 주사율 바뀜 {@link #monitorRate}, 사용자 quit {@link #userQuit}, Deck 이 PC 세션을 끝냄 {@link #pcSessionEnded}
+ * <li>모니터 주사율 바뀜 {@link #monitorRate}, 사용자 quit {@link #userQuit}, Pocketop 이 PC 세션을 끝냄 {@link #pcSessionEnded}
  * </ul>
  * <p>
  * 스레드: 이 객체는 메인 스레드만 쓴다. 통계 스레드는 연결마다 {@link Watch} 하나로 PC 간격에서 다른 박자를 보고, 본 것을 메인
@@ -59,8 +59,8 @@ final class RelaunchDecision {
     static String rateCantKey(String pcUuid) { return "rate-cant:" + pcUuid; }
 
     /**
-     * Deck 이 그 PC(UUID)의 PC 세션을 띄울 때(launch) 요청한 주사율을 두는 저장 키 (#389): 값은 Hz ("143.971"). 이어 붙을 때(resume)
-     * 이번 요청과 견준다 ({@link Attempt#started}). Deck 이 그 PC 세션을 끝내면 지운다. 다른 기기나 PC 쪽에서 띄운 세션은 모른다
+     * Pocketop 이 그 PC(UUID)의 PC 세션을 띄울 때(launch) 요청한 주사율을 두는 저장 키 (#389): 값은 Hz ("143.971"). 이어 붙을 때(resume)
+     * 이번 요청과 견준다 ({@link Attempt#started}). Pocketop 이 그 PC 세션을 끝내면 지운다. 다른 기기나 PC 쪽에서 띄운 세션은 모른다
      */
     static String launchFpsKey(String pcUuid) { return "launch-fps:" + pcUuid; }
 
@@ -77,7 +77,7 @@ final class RelaunchDecision {
         }
 
         final Act act;
-        /** 남길 로그 한 줄 (운영: logcat 태그 DeckMoonlight, DEBUGGING "다시 띄우기" 가 기대는 글). 없으면 null */
+        /** 남길 로그 한 줄 (운영: logcat 태그 PocketopMoonlight, DEBUGGING "다시 띄우기" 가 기대는 글). 없으면 null */
         final String log;
         /** 다시 띄울 때 모니터·폰에 보일 글. 다시 띄우지 않으면 null */
         final String why;
@@ -246,10 +246,10 @@ final class RelaunchDecision {
         return Answer.relaunch(why + " (붙어 있던 스트림은 " + asked + "fps 로 요청한 것)", why);
     }
 
-    /** 사용자가 그 PC 의 PC 세션을 끝낸다 (moon "quit"·폰 덱): 그 PC 가 못 낸 주사율의 기억을 잊는다 (다른 PC 의 것은 그대로) */
+    /** 사용자가 그 PC 의 PC 세션을 끝낸다 (moon "quit"·폰 화면): 그 PC 가 못 낸 주사율의 기억을 잊는다 (다른 PC 의 것은 그대로) */
     void userQuit(String pcUuid) { store.setSetting(rateCantKey(pcUuid), null); }
 
-    /** Deck 이 그 PC 의 PC 세션을 끝냈다 (끝냈다는 답을 받음): 띄울 때의 주사율 기억도 지운다 (다음에 그 PC 를 쓰는 쪽이 새로 띄운다) */
+    /** Pocketop 이 그 PC 의 PC 세션을 끝냈다 (끝냈다는 답을 받음): 띄울 때의 주사율 기억도 지운다 (다음에 그 PC 를 쓰는 쪽이 새로 띄운다) */
     void pcSessionEnded(String pcUuid) { store.setSetting(launchFpsKey(pcUuid), null); }
 
     /** mHz 를 로그·저장 값의 Hz 글로 ("120", "119.995") */

@@ -30,20 +30,20 @@ class FirstValuesTest {
             if (m.getName().equals("putString")) stored.put((String) a[0], a[1]);
             return m.getReturnType() == SharedPreferences.Editor.class ? self : null;
         });
-        DeckSettings.firstValues((SharedPreferences) Proxy.newProxyInstance(l, new Class<?>[]{SharedPreferences.class}, (self, m, a) -> switch (m.getName()) {
+        PocketopSettings.firstValues((SharedPreferences) Proxy.newProxyInstance(l, new Class<?>[]{SharedPreferences.class}, (self, m, a) -> switch (m.getName()) {
             case "contains" -> stored.containsKey((String) a[0]);
             case "getAll" -> stored;
             case "getString" -> stored.getOrDefault((String) a[0], a[1]);
             case "edit" -> edit;
             default -> throw new UnsupportedOperationException(m.getName());
         }), files);
-        return (String) stored.get(DeckSettings.WIDGETS);
+        return (String) stored.get(PocketopSettings.WIDGETS);
     }
 
     @Test void 처음_깔면_시계와_배터리만() { assertEquals(FIRST, decide(false)); }
 
     @Test void 설정을_바꾼_적이_있으면_쓰던_사람() {
-        stored.put(DeckSettings.LANGUAGE, "ko");
+        stored.put(PocketopSettings.LANGUAGE, "ko");
         assertEquals(BEFORE, decide(false));
     }
 
@@ -54,10 +54,10 @@ class FirstValuesTest {
     @Test void 설정을_바꾼_적_없이_v0_1_0_을_쓰던_사람은_그대로다() {
         for (String widgets : List.of(FIRST, BEFORE)) for (boolean left : new boolean[]{true, false}) {
             stored.clear();
-            stored.put(DeckSettings.WIDGETS, widgets);
+            stored.put(PocketopSettings.WIDGETS, widgets);
             assertEquals(widgets, decide(left));
             assertEquals("on", streaming());
-            HomeSlots home = HomeSlots.of((String) stored.get(DeckSettings.HOME_TILES)), was = HomeSlots.of(HomeSlots.HOME_WITH_MONITOR);
+            HomeSlots home = HomeSlots.of((String) stored.get(PocketopSettings.HOME_TILES)), was = HomeSlots.of(HomeSlots.HOME_WITH_MONITOR);
             assertEquals(was.and("moonlight").save(), home.save());
         }
     }
@@ -66,9 +66,9 @@ class FirstValuesTest {
     @Test void v0_2_0_이_정한_것은_다시_정하지_않는다() {
         for (String streaming : List.of("off", "on")) {
             stored.clear();
-            stored.put(DeckSettings.WIDGETS, FIRST);
-            stored.put(DeckSettings.HOME_TILES, streaming.equals("on") ? HomeSlots.HOME_WITH_MONITOR : "");
-            stored.put(DeckSettings.GAME_STREAMING, streaming);
+            stored.put(PocketopSettings.WIDGETS, FIRST);
+            stored.put(PocketopSettings.HOME_TILES, streaming.equals("on") ? HomeSlots.HOME_WITH_MONITOR : "");
+            stored.put(PocketopSettings.GAME_STREAMING, streaming);
             Map<String, Object> before = new HashMap<>(stored);
             decide(true);
             assertEquals(before, stored);
@@ -79,7 +79,7 @@ class FirstValuesTest {
         decide(true);
         stored.clear();
         assertEquals(FIRST, decide(false));
-        assertEquals("", stored.get(DeckSettings.HOME_TILES));
+        assertEquals("", stored.get(PocketopSettings.HOME_TILES));
         assertEquals("off", streaming());
         Map<String, Object> decided = new HashMap<>(stored);
         decide(true);   // 이 앱이 폴더를 만든 뒤 다시 켠다
@@ -88,64 +88,64 @@ class FirstValuesTest {
 
     @Test void 한_번_정하면_그_뒤_업데이트해도_바뀌지_않는다() {
         decide(false);
-        stored.put(DeckSettings.LANGUAGE, "ko");
+        stored.put(PocketopSettings.LANGUAGE, "ko");
         assertEquals(FIRST, decide(true));
     }
 
     @Test void 홈의_처음_배치는_처음_깐_사람에게만_바뀐다() {
         decide(false);
-        assertEquals("", stored.get(DeckSettings.HOME_TILES), "처음 깐 사람은 지금의 처음 배치");
+        assertEquals("", stored.get(PocketopSettings.HOME_TILES), "처음 깐 사람은 지금의 처음 배치");
         decide(true);
-        assertEquals("", stored.get(DeckSettings.HOME_TILES), "그 뒤 업데이트해도");
+        assertEquals("", stored.get(PocketopSettings.HOME_TILES), "그 뒤 업데이트해도");
         stored.clear();
         decide(true);
-        assertEquals(HomeSlots.HOME_WITH_MONITOR, stored.get(DeckSettings.HOME_TILES), "타일을 옮긴 적이 없어도 업데이트했으면 보던 자리 그대로");
-        stored.put(DeckSettings.HOME_TILES, "ubuntu,phoneterm,monitor");
+        assertEquals(HomeSlots.HOME_WITH_MONITOR, stored.get(PocketopSettings.HOME_TILES), "타일을 옮긴 적이 없어도 업데이트했으면 보던 자리 그대로");
+        stored.put(PocketopSettings.HOME_TILES, "ubuntu,phoneterm,monitor");
         decide(true);
-        assertEquals("ubuntu,phoneterm,monitor", stored.get(DeckSettings.HOME_TILES), "옮긴 사람의 것은 건드리지 않는다");
+        assertEquals("ubuntu,phoneterm,monitor", stored.get(PocketopSettings.HOME_TILES), "옮긴 사람의 것은 건드리지 않는다");
     }
 
     @Test void 위젯은_정했고_홈은_정한_적이_없으면_쓰던_사람() {
-        stored.put(DeckSettings.WIDGETS, FIRST);
+        stored.put(PocketopSettings.WIDGETS, FIRST);
         decide(false);
-        assertEquals(FIRST, stored.get(DeckSettings.WIDGETS));
-        assertEquals(HomeSlots.HOME_WITH_MONITOR, stored.get(DeckSettings.HOME_TILES));
+        assertEquals(FIRST, stored.get(PocketopSettings.WIDGETS));
+        assertEquals(HomeSlots.HOME_WITH_MONITOR, stored.get(PocketopSettings.HOME_TILES));
     }
 
-    private String streaming() { return (String) stored.get(DeckSettings.GAME_STREAMING); }
+    private String streaming() { return (String) stored.get(PocketopSettings.GAME_STREAMING); }
 
     @Test void 게임_스트리밍은_쓰던_사람에게_켜진_채_제자리에_있다() {
         decide(true);
         assertEquals("on", streaming());
-        assertEquals("moonlight", HomeSlots.of((String) stored.get(DeckSettings.HOME_TILES)).cells(List.of("moonlight")).get(8));
+        assertEquals("moonlight", HomeSlots.of((String) stored.get(PocketopSettings.HOME_TILES)).cells(List.of("moonlight")).get(8));
     }
 
     @Test void 업데이트는_있던_설정을_건드리지_않는다() {
-        stored.put(DeckSettings.LANGUAGE, "ko");
-        stored.put(DeckSettings.CAMERA_ORIENTATION, "landscape");
+        stored.put(PocketopSettings.LANGUAGE, "ko");
+        stored.put(PocketopSettings.CAMERA_ORIENTATION, "landscape");
         Map<String, Object> before = new HashMap<>(stored);
         decide(true);
         assertTrue(stored.entrySet().containsAll(before.entrySet()));
         java.util.Set<String> added = new java.util.TreeSet<>(stored.keySet());
         added.removeAll(before.keySet());
-        assertEquals(new java.util.TreeSet<>(List.of(DeckSettings.WIDGETS, DeckSettings.GAME_STREAMING, DeckSettings.HOME_TILES)), added);
+        assertEquals(new java.util.TreeSet<>(List.of(PocketopSettings.WIDGETS, PocketopSettings.GAME_STREAMING, PocketopSettings.HOME_TILES)), added);
         assertEquals("on", streaming());
     }
 
     @Test void 오른쪽_칸을_끈_적이_있으면_그때의_자리에도_적는다() {
-        stored.put(DeckSettings.HOME_TILES_WIDE, "ubuntu,phoneterm,notices,settings,deckquit,market,a/1");
+        stored.put(PocketopSettings.HOME_TILES_WIDE, "ubuntu,phoneterm,notices,settings,pocketopquit,market,a/1");
         decide(true);
-        assertEquals("ubuntu,phoneterm,notices,settings,deckquit,market,a/1,moonlight", stored.get(DeckSettings.HOME_TILES_WIDE));
+        assertEquals("ubuntu,phoneterm,notices,settings,pocketopquit,market,a/1,moonlight", stored.get(PocketopSettings.HOME_TILES_WIDE));
     }
 
     @Test void 옮겨_둔_게임_스트리밍_타일은_그_자리다() {
-        stored.put(DeckSettings.HOME_TILES, "moonlight,ubuntu,monitor,notices,market,settings,deckquit,,phoneterm");
+        stored.put(PocketopSettings.HOME_TILES, "moonlight,ubuntu,monitor,notices,market,settings,pocketopquit,,phoneterm");
         decide(true);
-        assertEquals("moonlight,ubuntu,monitor,notices,market,settings,deckquit,,phoneterm", stored.get(DeckSettings.HOME_TILES));
+        assertEquals("moonlight,ubuntu,monitor,notices,market,settings,pocketopquit,,phoneterm", stored.get(PocketopSettings.HOME_TILES));
     }
 
     @Test void 위젯이_먼저_생긴_판을_쓰던_사람도_게임_스트리밍이_켜져_있다() {
-        stored.put(DeckSettings.WIDGETS, FIRST);
+        stored.put(PocketopSettings.WIDGETS, FIRST);
         assertEquals(FIRST, decide(false));
         assertEquals("on", streaming());
     }
@@ -153,22 +153,22 @@ class FirstValuesTest {
     @Test void 처음_깐_사람에게는_게임_스트리밍이_깔려_있지_않고_업데이트해도_그대로다() {
         decide(false);
         assertEquals("off", streaming());
-        assertEquals("", stored.get(DeckSettings.HOME_TILES));
+        assertEquals("", stored.get(PocketopSettings.HOME_TILES));
         decide(true);
         assertEquals("off", streaming());
     }
 
     @Test void 설정_가져오기는_켬과_끔만_받는다() {
-        for (String key : List.of(DeckSettings.GAME_STREAMING, DeckSettings.SIDE_COLUMN)) {
-            assertEquals(String.class, DeckSettings.IMPORT_RULE.type("deck", key));
-            assertTrue(DeckSettings.IMPORT_RULE.valid("deck", key, "off"));
-            assertFalse(DeckSettings.IMPORT_RULE.valid("deck", key, "maybe"));
+        for (String key : List.of(PocketopSettings.GAME_STREAMING, PocketopSettings.SIDE_COLUMN)) {
+            assertEquals(String.class, PocketopSettings.IMPORT_RULE.type("pocketop", key));
+            assertTrue(PocketopSettings.IMPORT_RULE.valid("pocketop", key, "off"));
+            assertFalse(PocketopSettings.IMPORT_RULE.valid("pocketop", key, "maybe"));
         }
     }
 
     @Test void 설정_가져오기는_읽을_수_있는_배치만_받는다() {
-        assertEquals(String.class, DeckSettings.IMPORT_RULE.type("deck", DeckSettings.WIDGETS));
-        assertTrue(DeckSettings.IMPORT_RULE.valid("deck", DeckSettings.WIDGETS, "-" + BEFORE));
-        assertFalse(DeckSettings.IMPORT_RULE.valid("deck", DeckSettings.WIDGETS, "시계"));
+        assertEquals(String.class, PocketopSettings.IMPORT_RULE.type("pocketop", PocketopSettings.WIDGETS));
+        assertTrue(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.WIDGETS, "-" + BEFORE));
+        assertFalse(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.WIDGETS, "시계"));
     }
 }

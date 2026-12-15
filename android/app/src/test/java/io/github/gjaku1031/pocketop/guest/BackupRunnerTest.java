@@ -45,7 +45,7 @@ class BackupRunnerTest {
     }
 
     @Test void 잡은_동안만_바쁘다() throws IOException {
-        // 종료 타일 (#496): 백업이 도는 동안(비밀번호를 기다리는 때 포함) Deck 을 끄지 않는다
+        // 종료 타일 (#496): 백업이 도는 동안(비밀번호를 기다리는 때 포함) Pocketop 을 끄지 않는다
         assertFalse(backups.busy());
         BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT);
         assertTrue(backups.busy());

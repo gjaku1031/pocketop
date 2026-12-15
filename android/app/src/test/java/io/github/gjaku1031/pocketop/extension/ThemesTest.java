@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.widget.Widget;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -51,7 +51,7 @@ class ThemesTest {
         }
     }
 
-    private final FakeDeck phone = new FakeDeck();
+    private final FakePocketop phone = new FakePocketop();
     private final FakeDesktop desktop = new FakeDesktop();
     private final List<Theme> installed = new ArrayList<>();
     private final Themes themes = new Themes(phone, desktop, new Themes.Installed() {
@@ -62,7 +62,7 @@ class ThemesTest {
 
     private static Theme light(String version, int card) {
         return new Theme("theme-mac", "light", version, "Mac", new TreeMap<>(Map.of("background", 0xFFECECEC, "text", 0xFF1D1D1F, "card", card)), "mono",
-                new File("deck.png"), Map.of(Widget.Slot.DECK_SIDE, List.of("pocketop/usage", "other/none")), true);
+                new File("pocketop.png"), Map.of(Widget.Slot.PHONE_SIDE, List.of("pocketop/usage", "other/none")), true);
     }
 
     private static Theme small(String id, boolean desktop) {
@@ -70,8 +70,8 @@ class ThemesTest {
     }
 
     @BeforeEach void make() {
-        phone.saved.put(DeckSettings.WIDGETS, LAYOUT);
-        phone.saved.put(DeckSettings.DECK_COLOR, "black");
+        phone.saved.put(PocketopSettings.WIDGETS, LAYOUT);
+        phone.saved.put(PocketopSettings.PHONE_COLOR, "black");
         before = new TreeMap<>(phone.saved);
         installed.add(light("1.0.0", 0xFFFFFFFF));
         installed.add(small("night", true));
@@ -84,7 +84,7 @@ class ThemesTest {
         assertNull(desktop.on);
     }
 
-    private WornTheme worn() { return WornTheme.read(phone.get(DeckSettings.THEME)); }
+    private WornTheme worn() { return WornTheme.read(phone.get(PocketopSettings.THEME)); }
 
     @Test void 다른_기기로_옮길_값은_입기_전의_것이다() throws Exception {
         assertEquals(before, WornTheme.without(phone.saved), "입은 것이 없으면 그대로");
@@ -92,24 +92,24 @@ class ThemesTest {
         assertEquals(before, WornTheme.without(phone.saved), "배경 그림은 이 기기에 있다");
         themes.wear("theme-mac/light", false);
         assertEquals(before, WornTheme.without(phone.saved));
-        phone.saved.put(DeckSettings.DECK_COLOR, "plum");
+        phone.saved.put(PocketopSettings.PHONE_COLOR, "plum");
         Map<String, Object> mine = new TreeMap<>(before);
-        mine.put(DeckSettings.DECK_COLOR, "plum");
+        mine.put(PocketopSettings.PHONE_COLOR, "plum");
         assertEquals(mine, WornTheme.without(phone.saved), "입힌 뒤에 사람이 고른 것");
-        phone.saved.remove(DeckSettings.WIDGETS);
-        mine.remove(DeckSettings.WIDGETS);
+        phone.saved.remove(PocketopSettings.WIDGETS);
+        mine.remove(PocketopSettings.WIDGETS);
         assertEquals(mine, WornTheme.without(phone.saved));
     }
 
     /** 끊긴 자리를 흉내 낸다: 기록만 그 상태로 */
-    private void cut(WornTheme w) { phone.saved.put(DeckSettings.THEME, w.write()); }
+    private void cut(WornTheme w) { phone.saved.put(PocketopSettings.THEME, w.write()); }
 
     @Test void 입혔다_벗기면_처음과_같다() throws Exception {
         themes.wear("theme-mac/light", false);
-        assertEquals("#ececec", phone.get(DeckSettings.DECK_COLOR));
-        assertEquals("mono", phone.get(DeckSettings.DECK_FONT));
-        assertEquals("kept-deck.png", phone.get(DeckSettings.DECK_WALLPAPER));
-        assertEquals("pocketop/usage,-pocketop/clock,-pocketop/battery,-pocketop/usage-detail,-pocketop/alerts", phone.get(DeckSettings.WIDGETS));
+        assertEquals("#ececec", phone.get(PocketopSettings.PHONE_COLOR));
+        assertEquals("mono", phone.get(PocketopSettings.PHONE_FONT));
+        assertEquals("kept-pocketop.png", phone.get(PocketopSettings.PHONE_WALLPAPER));
+        assertEquals("pocketop/usage,-pocketop/clock,-pocketop/battery,-pocketop/usage-detail,-pocketop/alerts", phone.get(PocketopSettings.WIDGETS));
         assertEquals("theme-mac/light 1.0.0", desktop.on);
         assertEquals(List.of(), themes.changed());
         themes.takeOff(false);
@@ -120,11 +120,11 @@ class ThemesTest {
     @Test void 바뀐_것만_묻고_답대로_한다() throws Exception {
         for (boolean keep : new boolean[] {false, true}) {
             themes.wear("theme-mac/light", false);
-            phone.saved.put(DeckSettings.DECK_COLOR, "navy");
+            phone.saved.put(PocketopSettings.PHONE_COLOR, "navy");
             desktop.changed = List.of("~/.config/kdeglobals");
             assertEquals(List.of("폰 화면의 색", "~/.config/kdeglobals"), themes.changed());
             themes.takeOff(keep);
-            if (keep) before.put(DeckSettings.DECK_COLOR, "navy");
+            if (keep) before.put(PocketopSettings.PHONE_COLOR, "navy");
             asBefore();
         }
         assertTrue(desktop.calls.contains("off keep"));
@@ -132,19 +132,19 @@ class ThemesTest {
 
     @Test void 확장을_더_깔아_늘어난_배치는_바뀐_것이_아니다() throws Exception {
         themes.wear("theme-mac/light", false);
-        phone.saved.merge(DeckSettings.WIDGETS, ",other/new", String::concat);
+        phone.saved.merge(PocketopSettings.WIDGETS, ",other/new", String::concat);
         desktop.changed = List.of();
         assertEquals(List.of(), themes.changed());
-        phone.saved.put(DeckSettings.WIDGETS, LAYOUT);
+        phone.saved.put(PocketopSettings.WIDGETS, LAYOUT);
         assertEquals(List.of("위젯 배치"), themes.changed());
     }
 
     @Test void 다른_테마로_바꿔도_처음_값을_기억한다() throws Exception {
         themes.wear("theme-mac/light", false);
         themes.wear("theme-mac/night", false);
-        assertEquals("#102030", phone.get(DeckSettings.DECK_COLOR));
-        assertNull(phone.get(DeckSettings.DECK_FONT));
-        assertEquals(LAYOUT, phone.get(DeckSettings.WIDGETS));
+        assertEquals("#102030", phone.get(PocketopSettings.PHONE_COLOR));
+        assertNull(phone.get(PocketopSettings.PHONE_FONT));
+        assertEquals(LAYOUT, phone.get(PocketopSettings.WIDGETS));
         assertTrue(phone.pictures.isEmpty());
         themes.wear("theme-mac/phone", false);
         assertNull(desktop.on);
@@ -186,7 +186,7 @@ class ThemesTest {
         desktop.offFails = true;
         assertEquals(1, themes.takeOff(false).size(), "데스크탑을 못 되돌린 것을 알린다");
         assertEquals(WornTheme.State.TAKING, worn().state());
-        assertEquals("black", phone.get(DeckSettings.DECK_COLOR), "폰은 되돌렸다");
+        assertEquals("black", phone.get(PocketopSettings.PHONE_COLOR), "폰은 되돌렸다");
         desktop.offFails = false;
         themes.settle();
         asBefore();
@@ -194,15 +194,15 @@ class ThemesTest {
 
     @Test void 확장을_올리면_새_판을_입고_사람이_바꾼_것은_둔다() throws Exception {
         themes.wear("theme-mac/light", false);
-        phone.saved.put(DeckSettings.DECK_FONT, "serif");
+        phone.saved.put(PocketopSettings.PHONE_FONT, "serif");
         Themes.Held held = themes.hold(List.of("theme-mac"), false);
         assertNull(desktop.on);
-        assertEquals("serif", phone.get(DeckSettings.DECK_FONT), "올리는 동안 폰 덱은 그대로");
+        assertEquals("serif", phone.get(PocketopSettings.PHONE_FONT), "올리는 동안 폰 화면은 그대로");
         installed.set(0, light("1.1.0", 0xFFF0F0F0));
         held.release();
         assertEquals("theme-mac/light 1.1.0", desktop.on);
-        assertTrue(phone.get(DeckSettings.DECK_COLORS).contains("card=#f0f0f0"), phone.get(DeckSettings.DECK_COLORS));
-        assertEquals("serif", phone.get(DeckSettings.DECK_FONT));
+        assertTrue(phone.get(PocketopSettings.PHONE_COLORS).contains("card=#f0f0f0"), phone.get(PocketopSettings.PHONE_COLORS));
+        assertEquals("serif", phone.get(PocketopSettings.PHONE_FONT));
         themes.takeOff(false);
         asBefore();
     }
@@ -212,7 +212,7 @@ class ThemesTest {
         turns.set("sky", "/one.png", new File("one.png"), true, Map.of());
         before = new TreeMap<>(phone.saved);
         themes.wear("theme-mac/light", false);
-        assertEquals("kept-deck.png", phone.get(DeckSettings.DECK_WALLPAPER), "나중에 입힌 테마의 것");
+        assertEquals("kept-pocketop.png", phone.get(PocketopSettings.PHONE_WALLPAPER), "나중에 입힌 테마의 것");
         themes.takeOff(false);
         assertEquals(before, phone.saved);
 
@@ -222,10 +222,10 @@ class ThemesTest {
         Themes.Held held = themes.hold(List.of("theme-mac"), false);
         installed.set(0, light("1.1.0", 0xFFF0F0F0));
         held.release();
-        assertEquals("kept-two.png", phone.get(DeckSettings.DECK_WALLPAPER), "새 판을 다시 입혀도 사람이 고른 것을 가리지 않는다");
+        assertEquals("kept-two.png", phone.get(PocketopSettings.PHONE_WALLPAPER), "새 판을 다시 입혀도 사람이 고른 것을 가리지 않는다");
         themes.wear("theme-mac/night", false);
         assertEquals(Map.of("sky", "/two.png"), turns.sources(), "배경이 없는 테마로 바꿈");
-        assertEquals("kept-two.png", phone.get(DeckSettings.DECK_WALLPAPER));
+        assertEquals("kept-two.png", phone.get(PocketopSettings.PHONE_WALLPAPER));
     }
 
     @Test void 확장이_없어지면_벗는다() throws Exception {
@@ -246,10 +246,10 @@ class ThemesTest {
         asBefore();
     }
 
-    @Test void 데스크탑이_없는_폰에서는_폰_덱만() throws Exception {
+    @Test void 데스크탑이_없는_폰에서는_폰_화면만() throws Exception {
         desktop.ready = false;
         themes.wear("theme-mac/light", false);
-        assertEquals("mono", phone.get(DeckSettings.DECK_FONT));
+        assertEquals("mono", phone.get(PocketopSettings.PHONE_FONT));
         themes.takeOff(false);
         asBefore();
         assertEquals(List.of(), desktop.calls);

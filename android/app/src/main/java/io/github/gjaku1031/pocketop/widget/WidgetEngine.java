@@ -27,7 +27,7 @@ public final class WidgetEngine {
     public static final long TIMEOUT_MS = 2_000;
     /** 잇달아 이만큼 실패하면 멈춘다: 잠깐 바쁜 폰의 시간 초과 한두 번으로는 멈추지 않게 */
     static final int GIVE_UP = 3;
-    /** 한 번에 도는 명령. 폰 덱이 나타날 때 여럿이 한꺼번에 떠서 시간 초과가 나지 않게 */
+    /** 한 번에 도는 명령. 폰 화면이 나타날 때 여럿이 한꺼번에 떠서 시간 초과가 나지 않게 */
     static final int AT_ONCE = 2;
     private static final long MIN_EVERY_MS = Widget.MIN_EVERY_SEC * 1000L;
     /** 우분투가 켜졌는지 보는 간격. 켜고 꺼짐을 한 번에 알려 주는 곳이 없다: 데스크탑과 폰 터미널이 따로 산다 */

@@ -1,4 +1,4 @@
-// 훅의 "직접 부른 경로 시스템 콜 덫"(tools/hook-build/patches/deck-308-bun-rawtrap.patch, #308) 시험 프로그램.
+// 훅의 "직접 부른 경로 시스템 콜 덫"(tools/hook-build/patches/pocketop-308-bun-rawtrap.patch, #308) 시험 프로그램.
 // Bun 실행 파일 흉내: PIE 가 아니고, 소유자 "Bun" 인 ELF 노트가 있고, libc 를 거치지 않는 svc 로 경로 시스템 콜을 부른다.
 // 빌드·실행은 rawtrap-test.sh 가 한다 (-DNO_NOTE 면 노트가 없는 보통 프로그램).
 // 쓰기: rawtrap-test paths | untrapped | exec <프로그램> [인자…] | exec-noenv <프로그램> [인자…]

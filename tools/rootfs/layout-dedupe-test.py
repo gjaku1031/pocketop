@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""guest/assets/linux/deck-layout-dedupe.py 시험 (pocketop #47): 두 벌로 저장된 것만 하나로, 사용자가 바꾼 것은 그대로. 1초.
+"""guest/assets/linux/pocketop-layout-dedupe.py 시험 (pocketop #47): 두 벌로 저장된 것만 하나로, 사용자가 바꾼 것은 그대로. 1초.
 usage: tools/rootfs/layout-dedupe-test.py"""
 import os
 import subprocess
@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../guest/assets/linux/deck-layout-dedupe.py")
+SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../guest/assets/linux/pocketop-layout-dedupe.py")
 LAYOUT, VIEWS = "plasma-org.kde.plasma.desktop-appletsrc", "plasmashellrc"
 BAR = "io.github.gjaku1031.pocketop.bar"
 
@@ -99,7 +99,7 @@ class Dedupe(unittest.TestCase):
 
     def test_파일이_없어도_된다(self):
         self.run_it()
-        self.assertEqual(["deck"], os.listdir(self.dir.name))
+        self.assertEqual(["pocketop"], os.listdir(self.dir.name))
 
 
 if __name__ == "__main__":

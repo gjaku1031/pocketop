@@ -1,5 +1,5 @@
 #!/bin/bash
-# 안드로이드가 앱의 netlink 장치 목록을 막아도 훅 아래의 getifaddrs·if_nameindex 가 장치를 돌려주는지 시험 (deck/ifaddrs.c, patches/pocketop-ifaddrs.patch, F-174).
+# 안드로이드가 앱의 netlink 장치 목록을 막아도 훅 아래의 getifaddrs·if_nameindex 가 장치를 돌려주는지 시험 (pocketop/ifaddrs.c, patches/pocketop-ifaddrs.patch, F-174).
 # 폰의 SELinux 는 seccomp 로 흉내 낸다 (ifaddrs-test.c 머리): NETLINK_ROUTE 의 bind 와 SIOCGIFHWADDR 가 EACCES. 그러면 훅 없는 glibc 는 Wine 처럼 errno 13 으로 끝난다.
 # 막지 않았을 때 glibc 가 준 목록을 답으로 놓고 견준다. 이 기계에 있는 장치가 무엇이든 된다.
 # CI 의 가상 머신에는 lo 뿐이다 (cross-setup.sh 의 init 이 켠다). 별칭(lo:1)·주소 없는 장치·브로드캐스트 장치는 12-15 에

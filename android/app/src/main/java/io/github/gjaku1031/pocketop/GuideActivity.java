@@ -36,7 +36,7 @@ import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant;
 import io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.setup.DesktopStep;
 import io.github.gjaku1031.pocketop.setup.ExtensionPicks;
@@ -55,10 +55,10 @@ import java.util.function.Consumer;
 
 /**
  * 설치 가이드의 화면 (#24·#26, ADR-0043·0044). 차례는 {@link Guide} 가 정하고, 단계마다의 일은 있던 것을 부른다: 권한은 {@link PermissionRows},
- * 우분투와 데스크탑은 {@link GuestInstall}, 페어링은 {@link MonitorPacesetter}, 추천 확장은 {@link MarketDesk}, 복원은 폰 덱. 나가도 설치는 이어지고, 앱을 다시 열면 하던 단계에서 뜬다.
+ * 우분투와 데스크탑은 {@link GuestInstall}, 페어링은 {@link MonitorPacesetter}, 추천 확장은 {@link MarketDesk}, 복원은 폰 화면. 나가도 설치는 이어지고, 앱을 다시 열면 하던 단계에서 뜬다.
  */
 public class GuideActivity extends Activity {
-    /** '백업에서 가져오기' 를 골랐다: 파일 창과 비밀번호 창이 있는 {@link DeckActivity} 가 이어서 한다 */
+    /** '백업에서 가져오기' 를 골랐다: 파일 창과 비밀번호 창이 있는 {@link PocketopActivity} 가 이어서 한다 */
     static final int RESULT_RESTORE = RESULT_FIRST_USER;
     /** 진행은 받는 바이트마다 온다 (ms) */
     private static final long REDRAW_MS = 500;
@@ -103,7 +103,7 @@ public class GuideActivity extends Activity {
     /** 달라졌을 때만 그린다: 통째로 다시 그리면 누르던 단추가 사라진다 */
     private final Runnable lookAgain = () -> { if (wirelessLook().equals(wirelessDrawn)) watchWireless(); else draw(); };
     private final Runnable marketLook = () -> { if (now == Guide.Step.EXTENSIONS && !desk.state().equals(marketDrawn)) draw(); };
-    private final Consumer<String> settings = key -> { if (key.equals(DeckSettings.LANGUAGE)) draw(); };
+    private final Consumer<String> settings = key -> { if (key.equals(PocketopSettings.LANGUAGE)) draw(); };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -113,11 +113,11 @@ public class GuideActivity extends Activity {
         page = GuideViews.page(this);
         again = !guide.pending();
         now = again ? guide.steps().get(0) : guide.step();
-        desk = ((DeckApp) getApplication()).market();
+        desk = ((PocketopApp) getApplication()).market();
         monitor = MonitorFeed.of(this).monitor();
         modal = new PhoneModal(this, AndroidNotices.of(this));
         if (now == Guide.Step.EXTENSIONS) desk.opened();
-        Log.i(DeckActivity.TAG, "설치 가이드: " + now + (again ? " (다시 보기)" : ""));
+        Log.i(PocketopActivity.TAG, "설치 가이드: " + now + (again ? " (다시 보기)" : ""));
     }
 
     @Override protected void onStart() {
@@ -144,7 +144,7 @@ public class GuideActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         // 앱이 죽었다 이 화면부터 살아나면 끊긴 설치를 이어 줄 서비스가 아직 없다. 안드로이드 설정에 다녀왔으면 권한과 빈자리도 다시 읽는다
-        DeckService.refreshForeground(this);
+        PocketopService.refreshForeground(this);
         draw();
     }
 
@@ -158,13 +158,13 @@ public class GuideActivity extends Activity {
         now = to;
         askingMetered = false;
         if (!again) guide.at(to);
-        Log.i(DeckActivity.TAG, "설치 가이드: " + to);
+        Log.i(PocketopActivity.TAG, "설치 가이드: " + to);
         if (to == Guide.Step.EXTENSIONS) desk.opened();   // 앞 단계에서 우분투와 데스크탑이 생겼을 수 있다
         askHere();
         draw();
     }
 
-    /** 확장 설치의 허용을 이 화면에서 묻는다: 폰 덱은 뒤에 가려 있다. 설치를 시켜 두고 다음 단계로 넘어가도 묻는다 */
+    /** 확장 설치의 허용을 이 화면에서 묻는다: 폰 화면은 뒤에 가려 있다. 설치를 시켜 두고 다음 단계로 넘어가도 묻는다 */
     private void askHere() { if (now.compareTo(Guide.Step.EXTENSIONS) >= 0) modal.start(); else modal.stop(); }
 
     private void next() {
@@ -190,7 +190,7 @@ public class GuideActivity extends Activity {
     private void askNotices() {
         if (!guide.holdsNotices()) return;
         guide.releaseNotices();
-        DeckService.refreshForeground(this);
+        PocketopService.refreshForeground(this);
     }
 
     // ================= 그리기 =================
@@ -242,8 +242,8 @@ public class GuideActivity extends Activity {
     }
 
     private void answerCrash(boolean send) {
-        DeckSettings.setCrashReports(this, send);
-        SettingEffects.of(this).changed(DeckSettings.CRASH_REPORTS);
+        PocketopSettings.setCrashReports(this, send);
+        SettingEffects.of(this).changed(PocketopSettings.CRASH_REPORTS);
         next();
     }
 
@@ -254,16 +254,16 @@ public class GuideActivity extends Activity {
         Capabilities.of(this).tellUnconfirmed();   // 여기서 알렸으니 홈의 머리줄은 되풀이하지 않는다
         Capabilities.of(this).table().rows().forEach((c, v) -> { if (v.no()) para(Texts.get(R.string.guide_unsupported, Texts.get(c.label), v.why())); });
 
-        DeckSettings.Choice language = (DeckSettings.Choice) DeckSettings.item(DeckSettings.LANGUAGE);
+        PocketopSettings.Choice language = (PocketopSettings.Choice) PocketopSettings.item(PocketopSettings.LANGUAGE);
         body.addView(views.heading(language.label()));
         LinearLayout row = new LinearLayout(this);
         for (int i = 0; i < language.values.length; i++) {
             String value = language.values[i];
-            boolean on = value.equals(DeckSettings.language(this));
+            boolean on = value.equals(PocketopSettings.language(this));
             // 설정 화면과 같은 명령 (ADR-0035). 바뀌면 settings 가 다시 그린다
             row.addView(views.pill(language.label(i), on ? Theme.BLUE : Theme.SURFACE0, on ? Theme.CRUST : Theme.TEXT,
-                    () -> DeckMcp.get(this).screen.run(SettingsPage.SET, () -> SettingsPage.set(DeckSettings.LANGUAGE, value), reply -> {
-                        if (reply.error) Log.w(DeckActivity.TAG, "설치 가이드: 언어를 바꾸지 못함");
+                    () -> PocketopMcp.get(this).screen.run(SettingsPage.SET, () -> SettingsPage.set(PocketopSettings.LANGUAGE, value), reply -> {
+                        if (reply.error) Log.w(PocketopActivity.TAG, "설치 가이드: 언어를 바꾸지 못함");
                     })), GuideViews.wrap());
         }
         body.addView(row);
@@ -292,7 +292,7 @@ public class GuideActivity extends Activity {
             button(Texts.get(R.string.guide_home), Theme.BLUE, Theme.CRUST, this::leave);
             return;
         }
-        String failed = installer.error() != null ? installer.error() : ((DeckApp) getApplication()).backups().failed();
+        String failed = installer.error() != null ? installer.error() : ((PocketopApp) getApplication()).backups().failed();
         if (failed != null) warn(Texts.get(R.string.guide_ubuntu_failed, failed));
         GuestInstall.Job job = look == UbuntuStep.CONTINUE ? GuestInstall.Job.REFRESH : GuestInstall.Job.BASE;
         if (askingMetered && look != UbuntuStep.SHORT) { askMetered(GuestManifest.STAGE1_DOWNLOAD, job); return; }
@@ -325,7 +325,7 @@ public class GuideActivity extends Activity {
         askingMetered = false;
         if (job == GuestInstall.Job.BASE) guide.installing();
         // 이 화면은 우분투가 없을 때만 까니 남길 홈도 없지만, 있다면 남기는 쪽으로
-        if (!installer.start(job, true)) Log.w(DeckActivity.TAG, "설치 가이드: 다른 우분투 일이 돌고 있어 시작하지 못함");
+        if (!installer.start(job, true)) Log.w(PocketopActivity.TAG, "설치 가이드: 다른 우분투 일이 돌고 있어 시작하지 못함");
         draw();
     }
 
@@ -397,7 +397,7 @@ public class GuideActivity extends Activity {
 
     private Wireless wirelessLook() {
         MonitorPacesetter p = MonitorPacesetter.of(this);
-        WirelessStep step = WirelessStep.of(new WirelessStep.Phone(!Capabilities.of(this).table().get(Capability.WIRELESS_DEBUGGING).no(), DeckSettings.wirelessUse(this),
+        WirelessStep step = WirelessStep.of(new WirelessStep.Phone(!Capabilities.of(this).table().get(Capability.WIRELESS_DEBUGGING).no(), PocketopSettings.wirelessUse(this),
                 p.pairing() == MonitorPacesetter.Pairing.PAIRED, GuestState.read().stage1Done(), PermissionRows.notificationsOn(this),
                 Settings.Global.getInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1, p.status()));
         return new Wireless(step, p.status(), p.detail(), WirelessDebugging.on(this), ChildProcessLimitKeeper.of(this).status().limited(),
@@ -477,14 +477,14 @@ public class GuideActivity extends Activity {
 
     /** 설정 화면의 스위치와 같은 명령 (ADR-0035) */
     private void useWireless() {
-        DeckMcp.get(this).screen.run(SettingsPage.SET, () -> SettingsPage.set(DeckSettings.WIRELESS_USE, "on"), reply -> {
-            if (reply.error) Log.w(DeckActivity.TAG, "설치 가이드: 무선 디버깅 쓰기를 켜지 못함");
+        PocketopMcp.get(this).screen.run(SettingsPage.SET, () -> SettingsPage.set(PocketopSettings.WIRELESS_USE, "on"), reply -> {
+            if (reply.error) Log.w(PocketopActivity.TAG, "설치 가이드: 무선 디버깅 쓰기를 켜지 못함");
         });
     }
 
     private DesktopStep desktopLook() {
         GuestState g = GuestState.read();
-        boolean paired = DeckSettings.wirelessUse(this) && MonitorPacesetter.of(this).pairing() == MonitorPacesetter.Pairing.PAIRED;
+        boolean paired = PocketopSettings.wirelessUse(this) && MonitorPacesetter.of(this).pairing() == MonitorPacesetter.Pairing.PAIRED;
         return DesktopStep.of(GuestWork.PROCESS.now() != null, g.desktopUsable(), g.stage1Done(), paired, g.desktopInterrupted(), installer.freeBytes(), installer.desktopFree());
     }
 
@@ -525,7 +525,7 @@ public class GuideActivity extends Activity {
 
     // ================= 추천 확장 (#38, 결정 51·93·94) =================
     /** 확장을 깔 수 없게 하는 우분투 일 */
-    private String otherWork() { return ((DeckApp) getApplication()).guestWork(); }
+    private String otherWork() { return ((PocketopApp) getApplication()).guestWork(); }
 
     private void extensions() {
         MarketDesk.State s = marketDrawn = desk.state();
@@ -584,7 +584,7 @@ public class GuideActivity extends Activity {
     /** 안내만 한다: 여기서 켜고 끄는 것은 없다 */
     private void extras() {
         para(Texts.get(R.string.guide_extras_intro));
-        card(Texts.get(R.string.setting_auto_start), DeckSettings.autoStart(this) ? R.string.home_wireless_on : R.string.home_wireless_off, R.string.settings_auto_start_sub);
+        card(Texts.get(R.string.setting_auto_start), PocketopSettings.autoStart(this) ? R.string.home_wireless_on : R.string.home_wireless_off, R.string.settings_auto_start_sub);
         nextButton(R.string.guide_finish);
     }
 
@@ -599,7 +599,7 @@ public class GuideActivity extends Activity {
             startActivity(screen);
         } catch (RuntimeException e) {
             // 제조사가 그 화면을 뺐거나 막았으면 설정의 첫 화면으로: 어디로 들어가는지는 그림이 말한다
-            Log.w(DeckActivity.TAG, "설치 가이드: 설정 화면을 열지 못함 " + screen.getAction(), e);
+            Log.w(PocketopActivity.TAG, "설치 가이드: 설정 화면을 열지 못함 " + screen.getAction(), e);
             startActivity(new Intent(Settings.ACTION_SETTINGS));
         }
     }

@@ -18,9 +18,9 @@ class UsageRowsTest {
     private static UsageSnapshot full() {
         UsageSnapshot s = new UsageSnapshot();
         s.phoneCpu = 46.4f;
-        s.deckCpu = 22.2f;
+        s.pocketopCpu = 22.2f;
         s.phoneGpu = 21f;
-        s.deckGpu = 15f;
+        s.pocketopGpu = 15f;
         s.memTotalKb = 11350572;
         s.memUsedKb = 7_025_459;   // 6.7G
         s.ubuntuKb = 1_992_294;    // 1.9G
@@ -53,7 +53,7 @@ class UsageRowsTest {
     @Test
     void 전체를_모르면_줄표() {
         UsageSnapshot s = full();
-        s.deckGpu = Float.NaN;   // Deck GPU 는 셸 권한이 있어야 (#464 메인 결정)
+        s.pocketopGpu = Float.NaN;   // Pocketop GPU 는 셸 권한이 있어야 (#464 메인 결정)
         s.phoneCpu = Float.NaN;  // 폰 전체 CPU 도 셸 권한
         List<Bar> ms = UsageRows.meters(s);
         assertEquals("—", ms.get(0).text(), "전체를 모르면 줄표");

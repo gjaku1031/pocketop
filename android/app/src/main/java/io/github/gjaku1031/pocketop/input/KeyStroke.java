@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.input;
 import android.view.KeyEvent;
 
 /**
- * 키 하나의 값. 키를 받는 쪽({@code DeckActivity.keyIn})은 이것만 본다: 안드로이드가 준 {@link KeyEvent} 든 다른 길로 읽은 키든
+ * 키 하나의 값. 키를 받는 쪽({@code PocketopActivity.keyIn})은 이것만 본다: 안드로이드가 준 {@link KeyEvent} 든 다른 길로 읽은 키든
  * 같은 값으로 옮겨 담으면 같은 풀이를 지난다. 판단은 하지 않는다.
  *
  * @param code        안드로이드 키코드 ({@code KeyEvent.KEYCODE_*})

@@ -21,8 +21,8 @@ import javax.crypto.spec.GCMParameterSpec;
  * 백업·adb 로 prefs 파일을 꺼내도 토큰을 읽을 수 없다. 토큰은 로그에 쓰지 않는다.
  */
 final class UpdateToken {
-    private static final String TAG = "DeckUpdate";
-    private static final String KEY_ALIAS = "deck-update-token";
+    private static final String TAG = "PocketopUpdate";
+    private static final String KEY_ALIAS = "pocketop-update-token";
     private static final String IV = "token.iv", DATA = "token.data", EXPIRY = "token.expiry", UNNEEDED = "token.unneeded";
 
     private final SharedPreferences p;

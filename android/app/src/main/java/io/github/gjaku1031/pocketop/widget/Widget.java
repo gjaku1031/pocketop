@@ -13,10 +13,10 @@ import java.util.Map;
 public record Widget(String id, Slot slot, Shape shape, String label, Source source) {
     /** 앱이 그리는 자리 (규격 3.6) */
     public enum Slot {
-        /** 폰 덱 오른쪽 칸 */
-        DECK_SIDE,
-        /** 폰 덱 머리줄의 오른쪽 끝 */
-        DECK_TOP,
+        /** 폰 화면 오른쪽 칸 */
+        PHONE_SIDE,
+        /** 폰 화면 머리줄의 오른쪽 끝 */
+        PHONE_TOP,
         /** 데스크탑 막대의 앞쪽: 시작 메뉴 다음 */
         BAR_START,
         /** 데스크탑 막대의 뒤쪽: 앱의 머신·사용량·카메라·마이크·시계 칩이 있는 곳 */

@@ -7,16 +7,16 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
  * 포인터 캡처된 상대 이동 마우스 → 모니터 위 커서. 데스크탑은 컴포지터로, 문라이트는 스트림 PC 로.
- * 모니터 안내 화면(데스크탑이 아직 없음, ADR-0031 결정 3)에서는 Deck 커서만 움직인다: 누를 것이 없다.
- * 모니터 모달이 떠 있는 동안은 어느 앱으로도 가지 않고 Deck 커서와 모달의 버튼만 움직인다 ({@link Host#modal}, #19)
+ * 모니터 안내 화면(데스크탑이 아직 없음, ADR-0031 결정 3)에서는 Pocketop 커서만 움직인다: 누를 것이 없다.
+ * 모니터 모달이 떠 있는 동안은 어느 앱으로도 가지 않고 Pocketop 커서와 모달의 버튼만 움직인다 ({@link Host#modal}, #19)
  */
 public class MouseController {
     public interface Host {
         int viewWidth();
         int viewHeight();
         /**
-         * 커서의 자리·보임이 바뀌었을 수 있다. 그릴 곳(커서 레이어 / 모니터 창의 오버레이)은 Deck 커서 module 이 정한다
-         * ({@code DeckCursor.update}): 커서 레이어가 맡는 동안 모니터 창은 다시 그리지 않는다 (F-23)
+         * 커서의 자리·보임이 바뀌었을 수 있다. 그릴 곳(커서 레이어 / 모니터 창의 오버레이)은 Pocketop 커서 module 이 정한다
+         * ({@code PocketopCursor.update}): 커서 레이어가 맡는 동안 모니터 창은 다시 그리지 않는다 (F-23)
          */
         void cursorMoved();
         /** 모니터에 우분투 GUI 앱(데스크탑)이 떠 있으면 그 연결, 아니면 null */
@@ -28,10 +28,10 @@ public class MouseController {
         /** 문라이트 영상이 그려진 사각형 (모니터 좌표) */
         default android.graphics.Rect streamRect() { return new android.graphics.Rect(); }
         /**
-         * Deck 커서를 보일 수 있나 (규칙은 입력 잡기 module {@code InputCapture.deckCursor}: 마우스 잡기 && 문라이트 PC 커서가 아님, #352).
+         * Pocketop 커서를 보일 수 있나 (규칙은 입력 잡기 module {@code InputCapture.pocketopCursor}: 마우스 잡기 && 문라이트 PC 커서가 아님, #352).
          * 기본은 잡은 채로 본다 (시험의 가짜 화면)
          */
-        default boolean deckCursor() { StreamInput s = stream(); return s == null || s.deckCursor(); }
+        default boolean pocketopCursor() { StreamInput s = stream(); return s == null || s.pocketopCursor(); }
         /**
          * 모니터 모달이 떠 있으면 그 마우스 쪽, 아니면 null (#19, 결정 41). 떠 있는 동안 이동·버튼·휠은 데스크탑과 스트림 PC 로
          * 가지 않는다
@@ -39,14 +39,14 @@ public class MouseController {
         default Modal modal() { return null; }
     }
 
-    /** 모니터 모달의 마우스 쪽: 왼쪽 버튼의 누름과 뗌. (x, y) = 그때의 Deck 커서 자리 (모니터 px) */
+    /** 모니터 모달의 마우스 쪽: 왼쪽 버튼의 누름과 뗌. (x, y) = 그때의 Pocketop 커서 자리 (모니터 px) */
     public interface Modal {
         void button(float x, float y, boolean down);
     }
 
     final Host host;
     public float x = 200, y = 200;
-    /** Deck 커서가 보인다. 쓰는 곳은 {@link #updateCursor} 하나 (#352) */
+    /** Pocketop 커서가 보인다. 쓰는 곳은 {@link #updateCursor} 하나 (#352) */
     private boolean visible;
     public float sensitivity = 1.6f;
 
@@ -54,8 +54,8 @@ public class MouseController {
 
     public boolean visible() { return visible; }
 
-    /** Deck 커서 보임을 규칙({@link Host#deckCursor})대로 다시 정한다. 커서가 움직였을 때·잡기나 문라이트 커서가 바뀌었을 때 */
-    public void updateCursor() { visible = host.deckCursor(); }
+    /** Pocketop 커서 보임을 규칙({@link Host#pocketopCursor})대로 다시 정한다. 커서가 움직였을 때·잡기나 문라이트 커서가 바뀌었을 때 */
+    public void updateCursor() { visible = host.pocketopCursor(); }
 
     /** 디버그 {@code gui click·rclick} (#281): 커서를 그 자리로. 보임은 규칙대로 (문라이트 PC 커서 모드면 숨긴 채) */
     public void pointAt(float px, float py) {
@@ -98,11 +98,11 @@ public class MouseController {
          * @param real     진짜 마우스. false 는 원 그리기 (사건 시각은 그 박자의 시각)
          */
         void moved(long eventNs, long oldestNs, int samples, boolean real);
-        /** 그 이동의 처리가 끝났다. (x, y) = 이동 뒤의 Deck 커서 자리 (모니터 px): 커서는 늘 이 자리에 그린다 */
+        /** 그 이동의 처리가 끝났다. (x, y) = 이동 뒤의 Pocketop 커서 자리 (모니터 px): 커서는 늘 이 자리에 그린다 */
         void done(float x, float y);
         /**
          * 진짜 마우스의 버튼 상태가 바뀌었다 (#256, 클릭 자리 재기). buttons = 바뀐 뒤의 상태 (MotionEvent.BUTTON_*),
-         * (x, y) = 그때의 Deck 커서 자리 = 클릭·끌기가 가는 자리
+         * (x, y) = 그때의 Pocketop 커서 자리 = 클릭·끌기가 가는 자리
          */
         default void buttons(long eventNs, int buttons, float x, float y) { }
     }
@@ -176,7 +176,7 @@ public class MouseController {
 
     /**
      * 상대 이동과 버튼 상태: 진짜 마우스와 원 그리기({@link #circle})가 같이 지나는 입구.
-     * 데스크탑은 컴포지터로, 문라이트는 스트림 PC 로, 그 밖(모니터 안내)은 Deck 커서만
+     * 데스크탑은 컴포지터로, 문라이트는 스트림 PC 로, 그 밖(모니터 안내)은 Pocketop 커서만
      */
     void relative(float dx, float dy, int buttons) { relative(dx, dy, buttons, true); }
 
@@ -195,7 +195,7 @@ public class MouseController {
     }
 
     /**
-     * 모니터 모달이 떠 있다 (#19): Deck 커서만 움직이고, 왼쪽 버튼의 누름과 뗌을 그 자리와 함께 모달에 알린다. 다른 버튼은 삼킨다.
+     * 모니터 모달이 떠 있다 (#19): Pocketop 커서만 움직이고, 왼쪽 버튼의 누름과 뗌을 그 자리와 함께 모달에 알린다. 다른 버튼은 삼킨다.
      * 모달이 그 답으로 닫히며 {@link #retarget} 을 부를 수 있어 버튼 상태를 먼저 적는다
      */
     private void modalMove(Modal m, float dx, float dy, int buttons) {
@@ -217,7 +217,7 @@ public class MouseController {
     }
 
     /**
-     * Deck 커서를 w x h 안으로 들인다 (해상도가 줄었다, Deck 커서 module 이 부른다 #443). 그러지 않으면 다음 이동까지 화면 밖에
+     * Pocketop 커서를 w x h 안으로 들인다 (해상도가 줄었다, Pocketop 커서 module 이 부른다 #443). 그러지 않으면 다음 이동까지 화면 밖에
      * 있어 보이지 않는다. 데스크탑·PC 로는 보내지 않는다: 다음 이동이 들인 자리에서 간다
      */
     public void keepInside(int w, int h) {
@@ -225,7 +225,7 @@ public class MouseController {
         y = Math.max(0, Math.min(h - 1, y));
     }
 
-    /** Deck 커서를 이동량 × 감도만큼 옮긴다 (모니터 밖으로 나가지 않게) */
+    /** Pocketop 커서를 이동량 × 감도만큼 옮긴다 (모니터 밖으로 나가지 않게) */
     private void moveBy(float dx, float dy) {
         x = Math.max(0, Math.min(host.viewWidth() - 1, x + dx * sensitivity));
         y = Math.max(0, Math.min(host.viewHeight() - 1, y + dy * sensitivity));
@@ -254,7 +254,7 @@ public class MouseController {
             {MotionEvent.BUTTON_BACK, StreamInput.BUTTON_X1}, {MotionEvent.BUTTON_FORWARD, StreamInput.BUTTON_X2}};
 
     /**
-     * 문라이트: 스트림 PC 로 (#85). 상대 모드 하나 (#400): Deck 커서는 그 자리에 두고 이동량을 감도 없이 그대로 보낸다
+     * 문라이트: 스트림 PC 로 (#85). 상대 모드 하나 (#400): Pocketop 커서는 그 자리에 두고 이동량을 감도 없이 그대로 보낸다
      * (PC 커서가 움직인다).
      */
     void streamMove(StreamInput s, float dx, float dy, int buttons) {
@@ -340,14 +340,14 @@ public class MouseController {
         frames.next(t -> circleFrame(c, t));
     }
 
-    /** DeckActivity.TAG 와 같다 (디버그 명령의 답 줄과 같이 보이게) */
-    private static final String LOG_TAG = "Deck";
+    /** PocketopActivity.TAG 와 같다 (디버그 명령의 답 줄과 같이 보이게) */
+    private static final String LOG_TAG = "Pocketop";
 
-    /** 문라이트: Deck 마우스의 지금 자리를 StreamInput 에 알린다 (PC 로는 보내지 않는다: PC 커서 확인이 PC 커서를 거기 둔다, #400) */
+    /** 문라이트: Pocketop 마우스의 지금 자리를 StreamInput 에 알린다 (PC 로는 보내지 않는다: PC 커서 확인이 PC 커서를 거기 둔다, #400) */
     public void syncStream() {
         StreamInput s = host.stream();
         if (s == null) return;
         android.graphics.Rect r = host.streamRect();
-        s.deckSpot(x, y, r.left, r.top, r.width(), r.height());
+        s.pocketopSpot(x, y, r.left, r.top, r.width(), r.height());
     }
 }

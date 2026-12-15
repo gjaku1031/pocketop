@@ -1,4 +1,4 @@
-// openat2-test.sh 가 빌드해 훅 아래에서 돌린다 (deck/openat2.c, guest-tar).
+// openat2-test.sh 가 빌드해 훅 아래에서 돌린다 (pocketop/openat2.c, guest-tar).
 // 이 프로세스의 openat2 를 ENOSYS 로 막되, 다섯째 인자에 표식을 단 호출만 커널에 보낸다. 그래서 같은 물음을 훅의 흉내와 진짜 커널에 나란히 묻는다.
 // 쓰기: openat2-test same|odd|race|signal|mount
 #define _GNU_SOURCE

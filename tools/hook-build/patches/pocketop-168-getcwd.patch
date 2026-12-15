@@ -1,0 +1,30 @@
+Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#168). getcwd 가 폰의 긴 경로 대신 게스트 경로를 답한다 (Konsole 의 프롬프트, 파이썬의 os.getcwd).
+코드와 까닭은 tools/hook-build/pocketop/getcwd.c 에 있고 build-hook.sh 가 hook/pocketop/getcwd.c 로 넣는다. 이 패치는 부르는 줄만 단다.
+Bun 실행 파일인지는 rawtrap.c(pocketop-308-bun-rawtrap.patch)가 알려 준다. 시험은 test/getcwd-test.sh.
+
+--- a/tools/nativeguest/ddnatv-hook.c
++++ b/tools/nativeguest/ddnatv-hook.c
+@@ -77,6 +77,7 @@
+ #include "hook/pocketop/camera.c" // Pocketop: 가짜 V4L2 카메라 /dev/video0, 파일은 tools/hook-build/pocketop/camera.c (#420)
+ #include "hook/files.c"
+ #include "hook/pocketop/long-sock.c" // Pocketop: 긴 유닉스 소켓 이름도 제자리에 파일로 있게 한다 (pocketop#165)
++#include "hook/pocketop/getcwd.c" // Pocketop: 현재 폴더를 게스트 경로로 답한다 (pocketop#168)
+ #include "hook/fileops.c"
+ #include "hook/rawtrap.c" // Pocketop: Bun 이 직접 부르는 경로 시스템 콜의 덫 (이전 저장소 #308)
+ #include "hook/identity.c"
+--- a/tools/nativeguest/hook/fileops.c
++++ b/tools/nativeguest/hook/fileops.c
+@@ -739,12 +739,7 @@
+ char *getcwd(char *buf, size_t size) {
+     static char *(*orig_getcwd)(char *, size_t) = NULL;
+     if (!orig_getcwd) orig_getcwd = (char *(*)(char *, size_t))dlsym(RTLD_NEXT, "getcwd");
+-    char *res = orig_getcwd ? orig_getcwd(buf, size) : NULL;
+-    if (res) {
+-        size_t len = strlen(res);
+-        guest_path_of_mount_source(res, len, buf ? size : len + 1, NULL);
+-    }
+-    return res;
++    return dcwd_get(buf, size, orig_getcwd); // Pocketop: pocketop#168
+ }
+ 
+ extern void __chk_fail(void) __attribute__((__noreturn__));

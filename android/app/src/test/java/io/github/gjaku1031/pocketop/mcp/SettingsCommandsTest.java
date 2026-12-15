@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 
 import org.junit.jupiter.api.Test;
@@ -44,21 +44,21 @@ class SettingsCommandsTest {
         Reply r = run("settings set phoneTextSize 28");
         assertFalse(r.error, r.text);
         assertEquals("폰 터미널 글자 크기 (phoneTextSize): 30 → 28", r.text);
-        assertEquals(28, store.get(DeckSettings.PHONE_TEXT_SIZE), "DeckSettings 가 읽는 꼴(정수)로 저장한다");
+        assertEquals(28, store.get(PocketopSettings.PHONE_TEXT_SIZE), "PocketopSettings 가 읽는 꼴(정수)로 저장한다");
         assertEquals("폰 터미널 글자 크기 (phoneTextSize): 28 → 기본값 30", run("settings reset phoneTextSize").text);
-        assertFalse(store.containsKey(DeckSettings.PHONE_TEXT_SIZE));
+        assertFalse(store.containsKey(PocketopSettings.PHONE_TEXT_SIZE));
         assertEquals(List.of("phoneTextSize", "phoneTextSize"), applied, "바꿀 때마다 화면에 반영한다");
     }
 
     @Test void 이_폰에서_안_되는_설정은_까닭을_붙인다() {
-        unsupported.put(DeckSettings.PACESETTER, "이 폰에 sfdo 가 없어요");
+        unsupported.put(PocketopSettings.PACESETTER, "이 폰에 sfdo 가 없어요");
         assertTrue(run("settings get pacesetter").text.endsWith(" · 이 폰에서는 안 돼요: 이 폰에 sfdo 가 없어요"));
         assertFalse(run("settings get monitorHz").text.contains("안 돼요"));
     }
 
     @Test void 소수_슬라이더는_Float_로_저장한다() {
         assertFalse(run("settings set mouseSpeed 2.5").error);
-        assertEquals(2.5f, store.get(DeckSettings.MOUSE_SPEED));
+        assertEquals(2.5f, store.get(PocketopSettings.MOUSE_SPEED));
         assertFalse(run("settings set lineHeight 1.2×").error, "단위를 붙여 줘도 받는다");
     }
 
@@ -72,7 +72,7 @@ class SettingsCommandsTest {
 
     @Test void 선택_항목은_값_이름만_받는다() {
         assertFalse(run("settings set cursorShape bar").error);
-        assertEquals("bar", store.get(DeckSettings.CURSOR_SHAPE));
+        assertEquals("bar", store.get(PocketopSettings.CURSOR_SHAPE));
         Reply r = run("settings set cursorShape circle");
         assertTrue(r.error);
         assertTrue(r.text.contains("block(블록) | bar(막대) | underline(밑줄)"), r.text);
@@ -83,30 +83,30 @@ class SettingsCommandsTest {
         assertEquals("monitorHz = 120 (기본값) — 모니터 주사율 (60 이 아니면 꽂는 순간 걸기, 무선 디버깅, 다음 꽂기부터)"
                 + " [60(60Hz (경주 끔)) | 120(120Hz) | 144(144Hz) | 커스텀: 30~360 정수]", run("settings get monitorHz").text);
         assertFalse(run("settings set monitorHz 144").error);
-        assertEquals("144", store.get(DeckSettings.MONITOR_HZ));
+        assertEquals("144", store.get(PocketopSettings.MONITOR_HZ));
         assertFalse(run("settings set monitorHz 75Hz").error, "Hz 를 붙여도 받는다");
-        assertEquals("75", store.get(DeckSettings.MONITOR_HZ));
+        assertEquals("75", store.get(PocketopSettings.MONITOR_HZ));
         assertFalse(run("settings set monitorHz 60Hz (경주 끔)").error, "보일 이름도 받는다");
-        assertEquals("60", store.get(DeckSettings.MONITOR_HZ));
+        assertEquals("60", store.get(PocketopSettings.MONITOR_HZ));
         for (String bad : new String[]{"361", "29", "119.88", "빠르게"}) {
             Reply r = run("settings set monitorHz " + bad);
             assertTrue(r.error, bad);
             assertTrue(r.text.contains("커스텀: 30~360 정수"), r.text);
         }
-        assertEquals("60", store.get(DeckSettings.MONITOR_HZ), "틀린 값은 넣지 않는다");
+        assertEquals("60", store.get(PocketopSettings.MONITOR_HZ), "틀린 값은 넣지 않는다");
         assertEquals(List.of("monitorHz", "monitorHz", "monitorHz"), applied, "바꿀 때마다 경주에 알린다");
     }
 
     @Test void 모니터_주사율_글을_Hz_로_읽는다() {
-        assertEquals(120, DeckSettings.monitorHzOf(null));
-        assertEquals(144, DeckSettings.monitorHzOf("144"));
-        assertEquals(75, DeckSettings.monitorHzOf("75"));
-        assertEquals(120, DeckSettings.monitorHzOf("1000"), "범위 밖(손으로 고친 저장소)은 기본값");
-        assertEquals(120, DeckSettings.monitorHzOf("on"));
+        assertEquals(120, PocketopSettings.monitorHzOf(null));
+        assertEquals(144, PocketopSettings.monitorHzOf("144"));
+        assertEquals(75, PocketopSettings.monitorHzOf("75"));
+        assertEquals(120, PocketopSettings.monitorHzOf("1000"), "범위 밖(손으로 고친 저장소)은 기본값");
+        assertEquals(120, PocketopSettings.monitorHzOf("on"));
         // 설정 파일 가져오기도 같은 규칙 (커스텀 정수는 받고 범위 밖·소수는 거절)
-        assertTrue(DeckSettings.IMPORT_RULE.valid("deck", DeckSettings.MONITOR_HZ, "75"));
-        assertFalse(DeckSettings.IMPORT_RULE.valid("deck", DeckSettings.MONITOR_HZ, "1000"));
-        assertFalse(DeckSettings.IMPORT_RULE.valid("deck", DeckSettings.MONITOR_HZ, "119.88"));
+        assertTrue(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.MONITOR_HZ, "75"));
+        assertFalse(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.MONITOR_HZ, "1000"));
+        assertFalse(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.MONITOR_HZ, "119.88"));
     }
 
     @Test void 글꼴_파일이_없으면_file_을_고를_수_없다() {
@@ -117,7 +117,7 @@ class SettingsCommandsTest {
 
     @Test void 색_테마는_있는_이름만() {
         assertFalse(run("settings set termTheme catppuccin mocha").error);
-        assertEquals("Catppuccin Mocha", store.get(DeckSettings.TERM_THEME));
+        assertEquals("Catppuccin Mocha", store.get(PocketopSettings.TERM_THEME));
         assertTrue(run("settings set termTheme 없는테마").error);
     }
 
@@ -142,7 +142,7 @@ class SettingsCommandsTest {
         run("settings set phoneTextSize 28");
         String t = run("settings list").text;
         assertTrue(t.contains("phoneTextSize = 28 (기본값 30)"), t);
-        for (DeckSettings.Item i : DeckSettings.ITEMS) assertTrue(t.contains(i.key + " = "), i.key);
+        for (PocketopSettings.Item i : PocketopSettings.ITEMS) assertTrue(t.contains(i.key + " = "), i.key);
         assertTrue(t.contains("termTheme = Pocketop 기본 (기본값)"), t);
     }
 }

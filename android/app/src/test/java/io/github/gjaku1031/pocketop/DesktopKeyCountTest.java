@@ -21,7 +21,7 @@ class DesktopKeyCountTest {
     private final HangulInput hangul = new HangulInput(on -> { });
     /** 조합기가 내보낸 글자 수 */
     private int committed;
-    /** 데스크탑에 글자를 받을 입력란이 있다 (deck-ime.active) */
+    /** 데스크탑에 글자를 받을 입력란이 있다 (pocketop-ime.active) */
     private boolean field = true;
     /** 조합 중 글자 (없으면 "") */
     private String composing = "";

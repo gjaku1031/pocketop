@@ -20,7 +20,7 @@ import java.util.function.Predicate;
 public final class AndroidActionsPort implements Actions.Port {
     private final Context app;
     private final Services services;
-    private final ScheduledExecutorService thread = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "deck-ext-actions"));
+    private final ScheduledExecutorService thread = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "pocketop-ext-actions"));
 
     private AndroidActionsPort(Context app, Services services) {
         this.app = app.getApplicationContext();
@@ -46,7 +46,7 @@ public final class AndroidActionsPort implements Actions.Port {
 
     @Override public void post(long delay, Runnable r) {
         thread.schedule(() -> {
-            try { r.run(); } catch (RuntimeException e) { Log.e("DeckExtRun", "확장의 명령 일 실패", e); }   // 던지면 조용히 사라진다
+            try { r.run(); } catch (RuntimeException e) { Log.e("PocketopExtRun", "확장의 명령 일 실패", e); }   // 던지면 조용히 사라진다
         }, delay, TimeUnit.MILLISECONDS);
     }
 }

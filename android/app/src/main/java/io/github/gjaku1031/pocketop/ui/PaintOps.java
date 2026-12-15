@@ -6,7 +6,7 @@ import java.util.Locale;
 
 /**
  * 그리기 목록 (#421): 데스크탑 위 막대의 칩·창을 그리는 코드가 그리는 대신 JSON 배열로 적는다. 게스트 위 막대 위젯(io.github.gjaku1031.pocketop.bar
- * main.qml 의 DeckOps)이 이 목록을 차례대로 그대로 그린다. 글 너비·글꼴 높이는 재는 붓({@link DeckPaint})에 묻는다:
+ * main.qml 의 PocketopOps)이 이 목록을 차례대로 그대로 그린다. 글 너비·글꼴 높이는 재는 붓({@link PocketopPaint})에 묻는다:
  * 기기는 위젯과 같은 Pretendard 로 재므로 칩 너비·자른 글이 위젯이 그린 것과 맞는다.
  * 그리는 곳은 이것 하나다 (옛 모니터 상단 바의 Canvas 붓은 #443 에서 지웠다).
  * 한 항목 = 배열 하나, 맨 앞이 종류:
@@ -22,12 +22,12 @@ import java.util.Locale;
  * </pre>
  * 색은 "#rrggbb" 또는 "rgba(r,g,b,a)". 수는 소수 둘째 자리까지.
  */
-public final class PaintOps implements DeckPaint {
-    private final DeckPaint measure;
+public final class PaintOps implements PocketopPaint {
+    private final PocketopPaint measure;
     private final JSONArray ops = new JSONArray();
 
     /** measure = 글을 재는 붓 (기기에서는 {@link CanvasPaint}, 시험에서는 가짜) */
-    public PaintOps(DeckPaint measure) { this.measure = measure; }
+    public PaintOps(PocketopPaint measure) { this.measure = measure; }
 
     public JSONArray ops() { return ops; }
 
@@ -41,7 +41,7 @@ public final class PaintOps implements DeckPaint {
         ops.put(new JSONArray().put("t").put(s).put(n(x)).put(n(base)).put(n(size)).put(w.ordinal()).put(color(color)).put(right ? 1 : 0));
     }
 
-    /** 시계 자리: 글은 위젯이 매분 채운다 (Deck 이 쓰는 박자와 상관없이 시계가 가게) */
+    /** 시계 자리: 글은 위젯이 매분 채운다 (Pocketop 이 쓰는 박자와 상관없이 시계가 가게) */
     public void clock(float x, float base, float size, Weight w, int color, boolean right) {
         ops.put(new JSONArray().put("c").put(n(x)).put(n(base)).put(n(size)).put(w.ordinal()).put(color(color)).put(right ? 1 : 0));
     }

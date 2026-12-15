@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
 /**
  * 디버그 명령의 해석 (#483): 처리기({@link Word})를 만드는 곳. 받은 글을 읽어 주인의 일을 부르고 답 글을 만든다 —
  * 명령 이름·답 글은 tools/debug 스크립트와 docs/DEBUGGING.md 가 쓰니 바꾸지 않는다. 주인의 일은 함수로 받아 안드로이드 없이 시험한다
- * (DebugCommandsTest). 붙이기는 주인이 한다 (DeckDebugWords·PhoneDeck).
+ * (DebugCommandsTest). 붙이기는 주인이 한다 (PocketopDebugWords·PhoneScreen).
  */
 @NotShown("디버그 인텐트의 답과 로그")
 final class DebugWords {
@@ -38,7 +38,7 @@ final class DebugWords {
     /** 모니터 좌표 (x, y) 에 무엇을 한다 */
     interface Point { void at(int x, int y); }
 
-    /** gui mouse 가 부르는 Deck 의 마우스 재기 (#187·#233·#256) */
+    /** gui mouse 가 부르는 Pocketop 의 마우스 재기 (#187·#233·#256) */
     interface MouseMeasure {
         /** 진짜 마우스가 들어오는 입구로 원 그리기 시작 (돌던 것은 바꾼다, #187). 마우스 잡기가 켜져 있어 커서를 보이면 true */
         boolean circle(MouseCircle c);
@@ -60,8 +60,8 @@ final class DebugWords {
         void move(int x, int y);
     }
 
-    /** gui extension 이 부르는 폰 덱의 일: 누르고 바꾸는 것은 화면에서 한 것과 같은 길이다 (#40) */
-    interface ExtensionDeck {
+    /** gui extension 이 부르는 폰 화면의 일: 누르고 바꾸는 것은 화면에서 한 것과 같은 길이다 (#40) */
+    interface ExtensionPocketop {
         /** 지금 홈에 그린, 확장이 붙인 타일 */
         List<TileGrid.Tile> tiles();
         void press(TileGrid.Tile t);
@@ -116,8 +116,8 @@ final class DebugWords {
     static final String MOUSE_USAGE = "move X Y";
 
     /**
-     * mouse 키 (#247·#314): {@code move X Y} — 진짜 마우스 입구로 Deck 커서를 모니터 좌표로 옮긴다. 데스크탑이면 게스트가 커서 아래에
-     * 맞춰 바꾸는 커서 그림을 Deck 커서 자리에서 본다 (데스크탑 커서 진단). 누르기는 {@code gui click} (컴포지터로 바로).
+     * mouse 키 (#247·#314): {@code move X Y} — 진짜 마우스 입구로 Pocketop 커서를 모니터 좌표로 옮긴다. 데스크탑이면 게스트가 커서 아래에
+     * 맞춰 바꾸는 커서 그림을 Pocketop 커서 자리에서 본다 (데스크탑 커서 진단). 누르기는 {@code gui click} (컴포지터로 바로).
      * 문라이트에서는 받지 않는다: 이동량이 PC 로 간다
      */
     static Word mouseInput(Supplier<MonitorApp> app, MouseEntry entry) {
@@ -137,7 +137,7 @@ final class DebugWords {
         };
     }
 
-    // ================= gui 낱말: 모니터 앱·Deck =================
+    // ================= gui 낱말: 모니터 앱·Pocketop =================
     /** app ubuntu|moonlight: 옛 이름 terminal·browser 는 데스크탑 (ADR-0031 결정 1). 모르는 이름은 열지 않는다 */
     static Word app(Consumer<MonitorApp> open) {
         return rest -> {
@@ -153,11 +153,11 @@ final class DebugWords {
         return rest -> { quitDesktop.run(); return "데스크탑 끔"; };
     }
 
-    /** deckquit: 종료 타일의 시험용 길 (#496). quit = Deck 끄기 (무선 디버깅은 그대로), 막았으면 그 까닭 */
-    static Word deckQuit(Supplier<String> quit) {
+    /** pocketopquit: 종료 타일의 시험용 길 (#496). quit = Pocketop 끄기 (무선 디버깅은 그대로), 막았으면 그 까닭 */
+    static Word pocketopQuit(Supplier<String> quit) {
         return rest -> {
             String blocked = quit.get();
-            return blocked == null ? "끄는 중 (무선 디버깅은 그대로, 진행은 로그 DeckQuit)" : "막음: " + blocked;
+            return blocked == null ? "끄는 중 (무선 디버깅은 그대로, 진행은 로그 PocketopQuit)" : "막음: " + blocked;
         };
     }
 
@@ -171,7 +171,7 @@ final class DebugWords {
             int back = rest.isEmpty() ? 0 : backSeconds(first(rest, ""));
             if (back < 0) return "쓰는 법: wireless [다시 켤 초 1~60]";
             String r = toggle.get();
-            if (back == 0 || !r.equals(DeckActivity.WIRELESS_OFF)) return r;
+            if (back == 0 || !r.equals(PocketopActivity.WIRELESS_OFF)) return r;
             backOnAfter.accept(back);
             return r + " (" + back + "초 뒤 다시 켬)";
         };
@@ -192,7 +192,7 @@ final class DebugWords {
         return rest -> {
             if (rest.isEmpty()) return "쓰는 법: export <비밀번호>";
             String refused = start.apply(rest.toCharArray());
-            return refused == null ? "내보내기 시작 (진행은 로그 Deck 의 export 줄)" : "실패: " + refused;
+            return refused == null ? "내보내기 시작 (진행은 로그 Pocketop 의 export 줄)" : "실패: " + refused;
         };
     }
 
@@ -218,7 +218,7 @@ final class DebugWords {
         };
     }
 
-    /** click·rclick X Y: Deck 커서를 그 자리에 보이고(point, 모니터에서 어디를 눌렀는지 보이게) 옮기고 누르고 뗀다 */
+    /** click·rclick X Y: Pocketop 커서를 그 자리에 보이고(point, 모니터에서 어디를 눌렀는지 보이게) 옮기고 누르고 뗀다 */
     static Word click(boolean right, GuiCommands gui, Point point, Delay later) {
         String usage = (right ? "rclick" : "click") + " X Y";
         int btn = right ? GuiClient.BTN_RIGHT : GuiClient.BTN_LEFT;
@@ -282,7 +282,7 @@ final class DebugWords {
      * mouse circle [초] [반지름px] [초당 바퀴] | mouse stop (#187): "마우스를 움직일 때" 측정을 사람 없이.
      * 끝나면 저절로 멈추고, 그 사이 진짜 마우스가 움직이면 멈춘다. 버튼·휠은 건드리지 않는다.
      * mouse lag [초] [기다림초] | mouse unbuffered on|off (#233): 마우스 지연 재기와, 견줘 볼 스위치
-     * (Deck 을 다시 띄우면 on 으로 돌아간다). 기다림초는 디버그 인텐트가 모니터 화면을 흔드는 동안을 건너뛰려는 것 (pace raw 와 같다).
+     * (Pocketop 을 다시 띄우면 on 으로 돌아간다). 기다림초는 디버그 인텐트가 모니터 화면을 흔드는 동안을 건너뛰려는 것 (pace raw 와 같다).
      * mouse probe stats|sparse|swap (#256): 마우스 지연 재기가 커서 레이어의 표시 시각을 받는 길 (다시 띄우면 안드로이드 15 부터 stats)
      */
     static Word mouse(MouseMeasure m) {
@@ -330,18 +330,18 @@ final class DebugWords {
         }
     }
 
-    // ================= gui 낱말: 폰 덱·머리줄·모니터 =================
+    // ================= gui 낱말: 폰 화면·머리줄·모니터 =================
     /** headline claude|keyboard|…|off (#303): 폰 머리줄 상태 글을 그 경우로. 빈 값 = off (진짜 값) */
     static Word headline(Function<String, String> fake) {
         return rest -> fake.apply(first(rest, "off"));
     }
 
-    /** 폰 덱 페이지 (#303 스크린샷): 모니터 앱은 그대로, 폰만. show = 그 페이지로 가고 그린 타일·줄 (실기 비교, #482). 빈 값 = home */
-    static Word page(Function<PhoneDeckTiles.Page, String> show) {
+    /** 폰 화면 페이지 (#303 스크린샷): 모니터 앱은 그대로, 폰만. show = 그 페이지로 가고 그린 타일·줄 (실기 비교, #482). 빈 값 = home */
+    static Word page(Function<PhoneScreenTiles.Page, String> show) {
         return rest -> {
             String name = first(rest, "home");
-            PhoneDeckTiles.Page p;
-            try { p = PhoneDeckTiles.Page.valueOf(name.toUpperCase(java.util.Locale.ROOT)); }
+            PhoneScreenTiles.Page p;
+            try { p = PhoneScreenTiles.Page.valueOf(name.toUpperCase(java.util.Locale.ROOT)); }
             catch (IllegalArgumentException e) { return "모르는 페이지: " + name; }
             return "폰 페이지 " + p + ": " + show.apply(p);
         };
@@ -365,32 +365,32 @@ final class DebugWords {
     static final String EXTENSION_USAGE = "extension | extension tile <확장>/<타일> | extension setting <확장>/<항목> [값]";
 
     /** extension: 확장이 붙인 타일과 설정 줄을 보이고 누른다. 설정은 값을 주면 그 값으로 바꾼다 (값의 꼴은 {@code pocketop-ext set} 과 같다) */
-    static Word extension(ExtensionDeck deck) {
+    static Word extension(ExtensionPocketop pocketop) {
         return rest -> {
             String[] a = rest.split("\\s+", 3);
             if (rest.isEmpty()) {
-                return "타일 " + deck.tiles().stream().map(t -> t.id + " '" + t.label + "'" + (t.dim ? " 쉼(" + t.sub + ")" : t.alert ? " 실패" : "")).collect(Collectors.joining(" | "))
-                        + " — 설정 " + deck.settings().stream().map(s -> s.key() + " " + s.item().type() + value(s)).collect(Collectors.joining(" | "));
+                return "타일 " + pocketop.tiles().stream().map(t -> t.id + " '" + t.label + "'" + (t.dim ? " 쉼(" + t.sub + ")" : t.alert ? " 실패" : "")).collect(Collectors.joining(" | "))
+                        + " — 설정 " + pocketop.settings().stream().map(s -> s.key() + " " + s.item().type() + value(s)).collect(Collectors.joining(" | "));
             }
             if (a[0].equals("tile") && a.length == 2) {
-                for (TileGrid.Tile t : deck.tiles()) if (t.id.equals(a[1])) {
+                for (TileGrid.Tile t : pocketop.tiles()) if (t.id.equals(a[1])) {
                     if (t.dim) return "누르지 않음: " + t.id + " 은 쉰다 (" + t.sub + ")";
-                    deck.press(t);
+                    pocketop.press(t);
                     return "누름: " + t.id;
                 }
                 return "모르는 값: " + a[1] + " — 홈에 그런 확장 타일이 없다";
             }
             if (a[0].equals("setting") && a.length > 1) {
-                for (Shown s : deck.settings()) if (s.key().equals(a[1])) {
+                for (Shown s : pocketop.settings()) if (s.key().equals(a[1])) {
                     ExtensionSetting.Type type = s.item().type();
                     if (a.length == 2) {
                         if (type == ExtensionSetting.Type.NUMBER) return "모르는 값: " + type + " 줄은 누르는 것이 아니다 (" + EXTENSION_USAGE + ")";
-                        deck.press(s);
+                        pocketop.press(s);
                         return "누름: " + s.key();
                     }
                     Object to = type == ExtensionSetting.Type.IMAGE ? null : s.item().parse(a[2]);   // 그림은 앱이 옮겨 둔 것만 값이 된다
                     if (to == null) return "모르는 값: " + s.key() + " 이(가) 받을 수 없다";
-                    deck.change(s, to);
+                    pocketop.change(s, to);
                     return "바꿈: " + s.key();
                 }
                 return "모르는 값: " + a[1] + " — 그런 설정 항목이 없다";
@@ -417,8 +417,8 @@ final class DebugWords {
     }
 
     /**
-     * 모니터 화면 한 줄 (#337 폰 관문). monitor notice [글] = 폰 덱의 모니터 상태 창을 그 글로 (#464, 빈 글이면 '외부 모니터 없음'),
-     * monitor rates = 폰 덱의 주사율 목록 창 (#474), monitor help = 폰 덱의 케이블 안내 창 (#143)
+     * 모니터 화면 한 줄 (#337 폰 관문). monitor notice [글] = 폰 화면의 모니터 상태 창을 그 글로 (#464, 빈 글이면 '외부 모니터 없음'),
+     * monitor rates = 폰 화면의 주사율 목록 창 (#474), monitor help = 폰 화면의 케이블 안내 창 (#143)
      */
     static Word monitor(Supplier<String> state, Function<String, String> notice, Supplier<String> rates, Supplier<String> help) {
         return rest -> {
@@ -445,7 +445,7 @@ final class DebugWords {
         };
     }
 
-    // ================= Deck 백업 (gui export·restoretest, 백업 진행 module #480) =================
+    // ================= Pocketop 백업 (gui export·restoretest, 백업 진행 module #480) =================
     /** 뒷 스레드 하나를 띄우는 길 (운영: 새 Thread, 시험: 바로 돌림) */
     interface Spawn { void start(String name, Runnable r); }
 
@@ -462,7 +462,7 @@ final class DebugWords {
         catch (ShownFailure e) { java.util.Arrays.fill(password, '\0'); return FailureText.text(e); }
         boolean handed = false;
         try {
-            inBackground(run, "deck-backup", r -> r.export(password, null, t -> { }), spawn);
+            inBackground(run, "pocketop-backup", r -> r.export(password, null, t -> { }), spawn);
             handed = true;
             return null;
         } finally {
@@ -481,26 +481,26 @@ final class DebugWords {
         boolean handed = false;
         try {
             String from = run.findLastExport();
-            inBackground(run, "deck-restoretest", r -> r.restore(password, t -> { }), spawn);   // 진행은 module 의 restoretest 줄
+            inBackground(run, "pocketop-restoretest", r -> r.restore(password, t -> { }), spawn);   // 진행은 module 의 restoretest 줄
             handed = true;
             return "시작: " + from + " (진행은 restoretest 줄)";
         } catch (ShownFailure e) {
             return "실패: " + FailureText.text(e);
         } catch (RuntimeException e) {   // 다운로드 폴더 읽기의 SecurityException 등
-            return "실패: " + FailureText.of(DeckActivity.TAG, "시험 풀기를 하지 못했어요", e);
+            return "실패: " + FailureText.of(PocketopActivity.TAG, "시험 풀기를 하지 못했어요", e);
         } finally {
             if (!handed) { run.close(); java.util.Arrays.fill(password, '\0'); }
         }
     }
 
     /**
-     * 잡은 백업을 뒷 스레드에서 돌리고 손잡이를 닫는다. 무엇으로 끝나든(Error 포함) 그 스레드에서 멈춘다: 던지면 Deck 프로세스가 죽는다.
+     * 잡은 백업을 뒷 스레드에서 돌리고 손잡이를 닫는다. 무엇으로 끝나든(Error 포함) 그 스레드에서 멈춘다: 던지면 Pocketop 프로세스가 죽는다.
      * 까닭은 module 이 '<종류> 실패: …' 로그 줄(내보내기는 머리줄 주황 알림도)로 이미 남겼다
      */
     private static void inBackground(BackupRunner.Run run, String name, BackupWork work, Spawn spawn) {
         spawn.start(name, () -> {
             try (BackupRunner.Run held = run) { work.run(held); }
-            catch (Throwable e) { Log.i(DeckActivity.TAG, name + " 멈춤 (까닭은 위의 실패 줄)"); }
+            catch (Throwable e) { Log.i(PocketopActivity.TAG, name + " 멈춤 (까닭은 위의 실패 줄)"); }
         });
     }
 }

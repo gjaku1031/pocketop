@@ -10,7 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 머신 한 번 들여다본 값 (#372): 게스트 ssh 로 머신에서 돌린 {@code guest/assets/linux/deck-machine-probe} 의 출력을 읽는다.
+ * 머신 한 번 들여다본 값 (#372): 게스트 ssh 로 머신에서 돌린 {@code guest/assets/linux/pocketop-machine-probe} 의 출력을 읽는다.
  * 출력은 "@이름" 줄로 나뉜 칸이고 @t0·@t1 아래에 /proc/stat·/proc/net/dev·/proc/uptime 이 한 번씩 있어, 그 사이(0.5초)로 CPU 사용률과
  * 망 속도를 잰다. 칸이 없거나 깨졌으면 그 값만 모름(NaN·-1·빈 글)이다. 안드로이드 API 를 쓰지 않는다 (MachineStatsTest).
  */

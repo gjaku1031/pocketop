@@ -75,7 +75,7 @@ class PhoneHeadlineTest {
     }
 
     @Test void 페어링이_풀렸으면_포트가_아니라_다시_페어링을_말한다() {
-        // #456: Deck 키를 무선 디버깅이 더는 믿지 않는데 '와이파이·무선 디버깅을 봐 주세요'(NO_PORT)로 알렸다
+        // #456: Pocketop 키를 무선 디버깅이 더는 믿지 않는데 '와이파이·무선 디버깅을 봐 주세요'(NO_PORT)로 알렸다
         assertEquals("기준 화면 페어링이 풀렸어요 — 설정 > 연결과 권한에서 다시 페어링",
                 head.text(new State(false, Guest.OK, PacesetterStatus.NOT_PAIRED, true).pairingLost(true)));
         assertNull(head.text(new State(false, Guest.OK, PacesetterStatus.NOT_PAIRED, false).pairingLost(true)), "모니터가 없으면 조용");

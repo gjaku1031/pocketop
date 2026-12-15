@@ -10,7 +10,7 @@ import java.util.Arrays;
 
 /**
  * GitHub REST `releases/latest` 응답을 Release 로 읽는다.
- * 예시 응답은 tools/ci/release.sh 가 만드는 릴리스(태그 build-N, 자산 deck-N.apk, 본문 versionCode·커밋 목록) 모양 그대로.
+ * 예시 응답은 tools/ci/release.sh 가 만드는 릴리스(태그 build-N, 자산 pocketop-N.apk, 본문 versionCode·커밋 목록) 모양 그대로.
  */
 class ReleaseTest {
     private static final String ASSET_URL = "https://api.github.com/repos/someone/pocketop/releases/assets/9001";
@@ -34,7 +34,7 @@ class ReleaseTest {
 
     @Test
     void CI_가_올린_릴리스에서_버전_자산_커밋_제목을_읽는다() throws UpdateFailure {
-        Release r = Release.parse(latest("build-42", BODY, "[" + apk("deck-42.apk", ASSET_URL, 31_457_280) + "]"), Channel.DEV);
+        Release r = Release.parse(latest("build-42", BODY, "[" + apk("pocketop-42.apk", ASSET_URL, 31_457_280) + "]"), Channel.DEV);
 
         assertEquals(42, r.versionCode);
         assertEquals("abc1234", r.versionName);
@@ -46,9 +46,9 @@ class ReleaseTest {
     }
 
     @Test
-    void 다른_자산이_앞에_있어도_deck_N_apk_를_고른다() throws UpdateFailure {
+    void 다른_자산이_앞에_있어도_pocketop_N_apk_를_고른다() throws UpdateFailure {
         String other = "{\"url\":\"https://api.github.com/repos/someone/pocketop/releases/assets/1\",\"id\":1,\"name\":\"notes.txt\",\"size\":10}";
-        Release r = Release.parse(latest("build-42", BODY, "[" + other + "," + apk("deck-42.apk", ASSET_URL, 5) + "]"), Channel.DEV);
+        Release r = Release.parse(latest("build-42", BODY, "[" + other + "," + apk("pocketop-42.apk", ASSET_URL, 5) + "]"), Channel.DEV);
 
         assertEquals(ASSET_URL, r.apkUrl);
     }
@@ -56,7 +56,7 @@ class ReleaseTest {
     @Test
     void 자산_주소가_GitHub_API_가_아니면_받지_않는다() {
         // 자산 주소에는 토큰을 실어 보낸다 (ADR-0013: 토큰은 GitHub 밖으로 나가지 않는다)
-        String evil = apk("deck-42.apk", "https://example.com/repos/someone/pocketop/releases/assets/9001", 5);
+        String evil = apk("pocketop-42.apk", "https://example.com/repos/someone/pocketop/releases/assets/9001", 5);
         UpdateFailure f = assertThrows(UpdateFailure.class, () -> Release.parse(latest("build-42", BODY, "[" + evil + "]"), Channel.DEV));
 
         assertEquals(UpdateFailure.Reason.NO_RELEASE, f.reason);
@@ -77,7 +77,7 @@ class ReleaseTest {
         String body = "versionCode: " + code + "\nversionName: " + (tag.startsWith("v") ? tag : "abc1234") + "\n";
         return "{\"tag_name\":\"" + tag + "\",\"draft\":" + draft + ",\"prerelease\":" + prerelease
                 + ",\"body\":" + org.json.JSONObject.quote(body) + ",\"assets\":["
-                + (withApk ? apk("deck-" + code + ".apk", ASSET_URL, 7) : "") + "]}";
+                + (withApk ? apk("pocketop-" + code + ".apk", ASSET_URL, 7) : "") + "]}";
     }
 
     private static final String LIST = "["
@@ -134,7 +134,7 @@ class ReleaseTest {
 
     @Test
     void 안정판_채널은_latest_로_남은_옛_개발판을_받지_않는다() {
-        String old = latest("build-42", BODY, "[" + apk("deck-42.apk", ASSET_URL, 5) + "]");
+        String old = latest("build-42", BODY, "[" + apk("pocketop-42.apk", ASSET_URL, 5) + "]");
         UpdateFailure f = assertThrows(UpdateFailure.class, () -> Release.parse(old, Channel.STABLE));
 
         assertEquals(UpdateFailure.Reason.NO_STABLE, f.on(Channel.STABLE).reason);
@@ -144,7 +144,7 @@ class ReleaseTest {
     @Test
     void 개발판의_보일_이름에서_커밋은_뗀다() throws UpdateFailure {
         String body = "versionCode: 42\nversionName: 0.2.0-dev.42+abc1234\n";
-        assertEquals("0.2.0-dev.42", Release.parse(latest("build-42", body, "[" + apk("deck-42.apk", ASSET_URL, 5) + "]"), Channel.DEV).label());
+        assertEquals("0.2.0-dev.42", Release.parse(latest("build-42", body, "[" + apk("pocketop-42.apk", ASSET_URL, 5) + "]"), Channel.DEV).label());
     }
 
     @Test

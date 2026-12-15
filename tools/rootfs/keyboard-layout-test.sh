@@ -1,10 +1,10 @@
 #!/bin/bash
-# 게스트 데스크탑의 키보드 배열 도우미 (#30): guest/assets/linux/deck-keyboard-layout.sh 를 가짜 kwriteconfig6 로 돌린다. 폰 없이 1초.
+# 게스트 데스크탑의 키보드 배열 도우미 (#30): guest/assets/linux/pocketop-keyboard-layout.sh 를 가짜 kwriteconfig6 로 돌린다. 폰 없이 1초.
 # 가짜는 부른 인자를 한 줄씩 적는다. 진짜 KWin 이 --notify 를 받고 배열을 바꾸는 것은 Plasma 컨테이너에서 손으로 본 것이다 (PR #30 의 글).
 # usage: tools/rootfs/keyboard-layout-test.sh   하나라도 틀리면 1
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-sh=$root/guest/assets/linux/deck-keyboard-layout.sh
+sh=$root/guest/assets/linux/pocketop-keyboard-layout.sh
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 fail=0
 eq() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: 바라는 것 '$2', 나온 것 '$3'"; fail=1; fi; }
@@ -26,7 +26,7 @@ run() {
   local rc=$?
   echo "$(sed 's/--file|kxkbrc|--group|Layout|--key|//' "$log" | paste -sd' ' -) rc=$rc"
 }
-mark() { cat "$t/$1/.config/deck/keyboard-layout" 2>/dev/null; }
+mark() { cat "$t/$1/.config/pocketop/keyboard-layout" 2>/dev/null; }
 
 eq "넣은 적이 없고 미국 배열이면 아무것도 하지 않는다 (이 기능 전과 같다)" " rc=0" "$(run a -- us)"
 eq "  표시도 남기지 않는다" "" "$(mark a)"
@@ -36,7 +36,7 @@ eq "같은 값이면 건드리지 않는다 (KDE 설정에서 사용자가 바�
 eq "변형이 있는 배열" "Use|true| VariantList|fr| LayoutList|ch| rc=0" "$(run a -- ch:fr)"
 eq "넣은 적이 있으면 미국 배열로도 되돌린다" "Use|true| VariantList|| LayoutList|us| rc=0" "$(run a -- us)"
 eq "--live 인데 세션 버스가 없으면 파일만 쓴다" "Use|true| VariantList|dvorak| LayoutList|us| rc=0" "$(run a -- --live us:dvorak)"
-echo "unix:path=/nowhere" > "$t/run/deck-session-bus"
+echo "unix:path=/nowhere" > "$t/run/pocketop-session-bus"
 eq "--live 이고 세션 버스 주소가 있으면 마지막 값(배열)에 알림을 붙인다" "Use|true| VariantList|| LayoutList|--notify|se| rc=0" "$(run a -- --live se)"
 eq "--live 가 아니면 주소가 있어도 알리지 않는다 (KWin 이 뜨기 전)" "Use|true| VariantList|| LayoutList|dk| rc=0" "$(run a -- dk)"
 eq "쓰지 못했으면 넣었다고 적지 않는다" " rc=1 dk" "$(run a FAKE_FAIL=1 -- no) $(mark a)"

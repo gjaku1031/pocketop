@@ -46,7 +46,7 @@ public final class FakeExtensionPort implements Extensions.Port {
     final List<String> events = Collections.synchronizedList(new ArrayList<>());
     /** 프로그램을 내리고 띄우는 쪽을 바꿔 끼운다 (ServicesTest) */
     Function<Collection<String>, Runnable> services = ids -> () -> { };
-    final FakeDeck deck = new FakeDeck();
+    final FakePocketop pocketop = new FakePocketop();
     String other;
     int awake;
     /** 엔진이 정말로 한 것처럼 게스트를 바꾼다. 부르기 바로 앞에 인자를 받는다 */
@@ -71,7 +71,7 @@ public final class FakeExtensionPort implements Extensions.Port {
     }
 
     /** 엔진이 일한 적이 있는 우분투라는 표시 ({@link Records#settled}) */
-    private Path mark() { return guestRoot().toPath().resolve("var/lib/deck/ext-engine"); }
+    private Path mark() { return guestRoot().toPath().resolve("var/lib/pocketop/ext-engine"); }
 
     /** 우분투를 새로 깔았다. 홈을 남기면 기록도 남는다. 엔진의 recover 가 새 우분투를 제 것으로 적는다 */
     void freshUbuntu(boolean keepHome) throws IOException {
@@ -235,7 +235,7 @@ public final class FakeExtensionPort implements Extensions.Port {
     /** {@link #removed} 로 알린 지운 확장들 */
     public final List<List<String>> removed = new ArrayList<>();
     @Override public void removed(List<String> ids) { removed.add(List.copyOf(ids)); }
-    @Override public Themes.Phone deck() { return deck; }
+    @Override public Themes.Phone screen() { return pocketop; }
     @Override public List<String> open(Collection<String> ids) { return ids.stream().filter(open::contains).toList(); }
     @Override public boolean broken(String id) { return broken.contains(id); }
     @Override public Runnable awake() { awake++; return () -> awake--; }

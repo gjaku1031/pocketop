@@ -3,14 +3,14 @@ package io.github.gjaku1031.pocketop.capability;
 import androidx.annotation.StringRes;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
 /** 기기마다 다른 것 하나. 로그와 보고에 이름으로 남는다: 이름을 바꾸지 않는다 */
 public enum Capability {
     /** 기준 화면을 모니터로 (ADR-0025) */
-    MONITOR_PACING(R.string.capability_monitor_pacing, DeckSettings.PACESETTER),
+    MONITOR_PACING(R.string.capability_monitor_pacing, PocketopSettings.PACESETTER),
     /** 꽂는 순간 고주사율 (ADR-0030) */
-    PLUG_HZ(R.string.capability_plug_hz, DeckSettings.MONITOR_HZ),
+    PLUG_HZ(R.string.capability_plug_hz, PocketopSettings.MONITOR_HZ),
     /** ⌘ 조합·Alt+Tab 받기 (F-19) */
     KEY_GRAB(R.string.capability_key_grab, null),
     /** DeX 가 모니터를 가져가지 않는다 (결정 57) */

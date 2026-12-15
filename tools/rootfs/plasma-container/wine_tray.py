@@ -39,7 +39,7 @@ class WineTray(unittest.TestCase):
                 f.write(body)
             os.chmod(self.t + "/bin/" + name, 0o755)
         open(self.t + "/say", "w").close()
-        self.env = dict(os.environ, T=self.t, PATH=self.t + "/bin:" + os.environ["PATH"], DECK_LANG="ko")
+        self.env = dict(os.environ, T=self.t, PATH=self.t + "/bin:" + os.environ["PATH"], POCKETOP_LANG="ko")
         self.tray = self.start()
         self.addCleanup(self.tray.wait)
         self.addCleanup(self.tray.kill)

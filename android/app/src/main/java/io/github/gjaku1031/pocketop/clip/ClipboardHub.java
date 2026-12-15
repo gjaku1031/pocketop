@@ -26,18 +26,18 @@ import java.util.concurrent.Executors;
  * <li>데스크탑 → 폰: {@link GuiClient#onGuestClipboard} → setPrimaryClip.</li>
  * <li>폰 → 문라이트 PC: 스트림 중에 {@link MoonlightStream#sendClipboard}, 스트림이 붙을 때도 한 번.</li>
  * <li>문라이트 PC → 폰 (#394): PC 는 바뀜을 알려 주지 않아 가져온다 ({@link MoonlightStream#pullClipboard}). 주기적으로 묻지 않고
- *     문라이트를 떠날 때(모니터 앱 바뀜·사용자가 끊음, MoonlightStream 이 끊기 전에)와 스트림 중 Deck 이 포커스를 다시 얻을 때.</li>
- * <li>폰 터미널 → 폰: 셸 프로그램의 복사(OSC 52, DeckActivity.copy → {@link #copy}). 그 바뀜도 여기 알림으로 와서 퍼진다.</li>
+ *     문라이트를 떠날 때(모니터 앱 바뀜·사용자가 끊음, MoonlightStream 이 끊기 전에)와 스트림 중 Pocketop 이 포커스를 다시 얻을 때.</li>
+ * <li>폰 터미널 → 폰: 셸 프로그램의 복사(OSC 52, PocketopActivity.copy → {@link #copy}). 그 바뀜도 여기 알림으로 와서 퍼진다.</li>
  * </ul>
  * 폰 클립보드에 넣는 길은 {@link #put} 하나다 (#407): 셸 uid 의 상주에게 넘겨({@link ShellClip}) 셸 이름으로 넣는다 — 앱 이름으로
  * 넣으면 삼성 SystemUI 가 넣을 때마다 '복사했어요' 팝업을 띄운다. 상주가 없거나 실패하면 앱 이름으로 넣고(팝업이 뜬다) 로그 한 줄.
  * 넣기는 뒷 스레드라 늦게 끝난다: 그사이 오는 바뀜 알림의 옛 글은 {@link ClipRelay} 가 거른다.
- * 안드로이드 10 부터 클립보드는 포커스를 가진 앱만 읽는다: Deck 이 뒤에 있는 동안 다른 앱에서 복사한 것은 바뀜 알림이 오지 않는다.
- * 그래서 Deck 이 포커스를 다시 얻을 때({@link #focused}) 한 번 읽어 퍼뜨린다.
+ * 안드로이드 10 부터 클립보드는 포커스를 가진 앱만 읽는다: Pocketop 이 뒤에 있는 동안 다른 앱에서 복사한 것은 바뀜 알림이 오지 않는다.
+ * 그래서 Pocketop 이 포커스를 다시 얻을 때({@link #focused}) 한 번 읽어 퍼뜨린다.
  * 글 내용은 로그에 쓰지 않는다 (길이만). Activity 하나에 하나, 메인 스레드.
  */
 public final class ClipboardHub {
-    static final String TAG = "DeckClip";
+    static final String TAG = "PocketopClip";
 
     private final Context ctx;
     private final ClipboardManager cm;
@@ -46,7 +46,7 @@ public final class ClipboardHub {
     private final ClipRelay relay;
     /** 상주에게 넘기는 길 (#407). 상주와 소켓으로 이야기해 뒷 스레드 하나에서 줄 서서 */
     private final ShellClip shellClip;
-    private final ExecutorService putter = Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-clip-put"));
+    private final ExecutorService putter = Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-clip-put"));
     private final Handler main = new Handler(Looper.getMainLooper());
     /** 넣은 글의 바뀜 알림을 기다리는 시간 (#407, {@link #put}) */
     private static final long SETTLE_MS = 500;
@@ -98,25 +98,25 @@ public final class ClipboardHub {
         putter.shutdown();   // 줄 선 넣기는 끝까지 간다
     }
 
-    /** Deck 이 창 포커스를 다시 얻었다: 뒤에 있는 동안 다른 앱이나 스트림 PC 에서 복사했을 수 있다 (PC 는 스트림 중일 때만, #394) */
+    /** Pocketop 이 창 포커스를 다시 얻었다: 뒤에 있는 동안 다른 앱이나 스트림 PC 에서 복사했을 수 있다 (PC 는 스트림 중일 때만, #394) */
     public void focused() {
         // 뒤에 있는 동안 폰에서 새로 복사했으면 그 글이 PC 로 가는 중이다: 이번엔 PC 에서 가져오지 않는다 (PC 의 예전 글이 덮지 않게)
         if (sync()) { Log.i(TAG, "포커스: 폰 클립보드가 새 글이라 PC 에서 가져오지 않음"); return; }
         stream.pullClipboard();
     }
 
-    /** 폰에서 복사한 글(폰 터미널의 OSC 52, 안내의 주소)을 폰 클립보드에 (DeckActivity.copy). 바뀜 알림으로 데스크탑·PC 에도 간다 */
+    /** 폰에서 복사한 글(폰 터미널의 OSC 52, 안내의 주소)을 폰 클립보드에 (PocketopActivity.copy). 바뀜 알림으로 데스크탑·PC 에도 간다 */
     public void copy(String text) {
         if (text == null || text.isEmpty()) return;
         put(text, false, "폰 화면 → 폰 클립보드");
     }
 
     /** 검색창에서 고른 글을 폰과 데스크탑과 스트림 PC 에 (#160) */
-    public void give(String text) { relay.fromDeck(text); }
+    public void give(String text) { relay.fromPocketop(text); }
 
     /**
      * 디버그 {@code gui "clip [put]"} (#407): put 이면 시험 글 하나를 같은 길로 넣는다 (데스크탑 복사 없이 팝업이 뜨는지 센다.
-     * 바뀜 알림으로 데스크탑·PC 에도 간다). 결과는 태그 DeckClip 줄. 답 한 줄
+     * 바뀜 알림으로 데스크탑·PC 에도 간다). 결과는 태그 PocketopClip 줄. 답 한 줄
      */
     @NotShown("디버그 답")
     public String debug(String command) {
@@ -159,7 +159,7 @@ public final class ClipboardHub {
     /** 앱 이름으로 넣는다 (#87 의 길, 삼성 팝업이 뜬다). 넣었으면 true */
     private boolean appPut(String text, boolean secret) {
         try {
-            ClipData clip = ClipData.newPlainText("deck", text);
+            ClipData clip = ClipData.newPlainText("pocketop", text);
             if (secret) {
                 PersistableBundle extras = new PersistableBundle();
                 extras.putBoolean(ClipDoor.SENSITIVE, true);

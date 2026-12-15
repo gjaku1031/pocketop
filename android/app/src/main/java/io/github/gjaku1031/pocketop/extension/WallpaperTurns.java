@@ -2,7 +2,7 @@ package io.github.gjaku1031.pocketop.extension;
 
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -17,7 +17,7 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
- * 폰 덱의 배경을 정한 쪽들의 차례 (규격 6장, ADR-0051): 입은 테마 하나와 {@code deck: wallpaper} 로 그림을 고른 확장들과 앱 설정의 배경 사진({@link ExtensionSetting#APP}).
+ * 폰 화면의 배경을 정한 쪽들의 차례 (규격 6장, ADR-0051): 입은 테마 하나와 {@code pocketop: wallpaper} 로 그림을 고른 확장들과 앱 설정의 배경 사진({@link ExtensionSetting#APP}).
  * 맨 뒤의 것이 보이고, 그것이 빠지면 바로 앞의 것이 보인다. 먼저 정한 쪽이 먼저 빠져도 보이는 것은 그대로다.
  * <p>
  * 테마는 확장 일의 스레드에서, 확장의 설정은 다른 스레드에서 바꾼다. 그래서 읽고 고쳐 적는 동안 phone 의 잠금을 잡는다: 프로세스에서 phone 은 하나여야 한다.
@@ -62,8 +62,8 @@ final class WallpaperTurns {
             // 그림을 폴더에 넣는 것도 잠금 안이다: 다른 스레드가 차례에 없는 그림을 치운다
             if (image != null) turns.add(latest ? turns.size() : Math.max(at, 0), new Turn(who, source, phone.wallpaper(image)));
             Map<String, String> all = new TreeMap<>(with);
-            all.put(DeckSettings.DECK_WALLPAPERS, turns.isEmpty() ? null : write(turns));
-            all.put(DeckSettings.DECK_WALLPAPER, turns.isEmpty() ? null : turns.get(turns.size() - 1).picture);
+            all.put(PocketopSettings.PHONE_WALLPAPERS, turns.isEmpty() ? null : write(turns));
+            all.put(PocketopSettings.PHONE_WALLPAPER, turns.isEmpty() ? null : turns.get(turns.size() - 1).picture);
             phone.put(all);
             phone.sweep(turns.stream().map(Turn::picture).collect(Collectors.toSet()));
         }
@@ -77,7 +77,7 @@ final class WallpaperTurns {
 
     private List<Turn> read() {
         List<Turn> out = new ArrayList<>();
-        String saved = phone.get(DeckSettings.DECK_WALLPAPERS);
+        String saved = phone.get(PocketopSettings.PHONE_WALLPAPERS);
         if (saved != null) try {
             JSONArray a = new JSONArray(saved);
             for (int i = 0; i < a.length(); i++) out.add(new Turn(a.getJSONArray(i).getString(0), a.getJSONArray(i).getString(1), a.getJSONArray(i).getString(2)));
@@ -89,5 +89,5 @@ final class WallpaperTurns {
     }
 
     /** 설정 저장소의 값에서 배경을 뺀 것. 다른 기기나 다른 앱으로 옮길 때: 그림은 이 기기에 있고, 확장의 것은 옮긴 우분투의 설정값에서 다시 정해진다 */
-    static void forget(Map<String, ?> stored) { stored.keySet().removeAll(Set.of(DeckSettings.DECK_WALLPAPERS, DeckSettings.DECK_WALLPAPER)); }
+    static void forget(Map<String, ?> stored) { stored.keySet().removeAll(Set.of(PocketopSettings.PHONE_WALLPAPERS, PocketopSettings.PHONE_WALLPAPER)); }
 }

@@ -47,7 +47,7 @@ class AdbCommandsTest {
 
     @Test
     void connect_출력_TCP_는_붙었는데_끊기면_키를_모름() {
-        // #456, 12-07 실기: 포트가 열렸고 VM adb 는 붙는데 Deck 키만 거절당했을 때 게스트 adb 의 답 (따옴표·까닭 없음)
+        // #456, 12-07 실기: 포트가 열렸고 VM adb 는 붙는데 Pocketop 키만 거절당했을 때 게스트 adb 의 답 (따옴표·까닭 없음)
         // 한 번만으로는 확정하지 않는다 (PacesetterFlow 가 1초 뒤 한 번 더 본다): 무선 디버깅이 꺼지는 순간·adbd 재시작도 이 꼴일 수 있다
         assertEquals(AdbCommands.Connect.DROPPED, AdbCommands.connect("failed to connect to 127.0.0.1:44577\n"));
     }

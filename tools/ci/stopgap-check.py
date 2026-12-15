@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """임시방편 검사 (#156): 증상만 막는 덧댐이 소리 없이 쌓이지 않게. 기준은 CODING_STANDARDS.md "임시방편".
 
-1) 이슈 번호 없는 할 일 표시 — 실패 (CI). Deck 의 코드에서 주석의 TODO·FIXME·HACK·XXX 는 같은 줄에 이슈 번호(`#N`)가
+1) 이슈 번호 없는 할 일 표시 — 실패 (CI). Pocketop 의 코드에서 주석의 TODO·FIXME·HACK·XXX 는 같은 줄에 이슈 번호(`#N`)가
    있어야 한다: `// TODO(#156): …`. 임시방편을 남기고 머지하려면 까닭 + 이슈가 있어야 한다는 머지 조건의 기계 쪽이다.
    보는 곳: android/app/src (com.droiddeck 포함), guest (상류 사본 guest/desktop 은 뺌), tools, .github.
    상류 코드는 보지 않는다: android/moonlight (Artemis), android/app/src/main/cpp/adrenotools.
@@ -46,7 +46,7 @@ SHEBANG = re.compile(rb"^#!\S*(?:/|\s)(?:ba|da|z)?sh\b|^#!\S*(?:/|env\s+)python"
 
 
 def owned(path, root=None):
-    """Deck 코드인가: 보는 폴더 안, 상류가 아님, 확장자가 코드이거나 확장자 없이 셸·파이썬 shebang (root 가 있을 때 첫 줄을 본다:
+    """Pocketop 코드인가: 보는 폴더 안, 상류가 아님, 확장자가 코드이거나 확장자 없이 셸·파이썬 shebang (root 가 있을 때 첫 줄을 본다:
     guest/rootfs/usr/local/sbin/*, tools/git-hooks/*)"""
     path = path.replace(os.sep, "/")
     if not any(path.startswith(r + "/") or path == r for r in ROOTS) or any(path.startswith(s) for s in SKIP):
@@ -89,7 +89,7 @@ def todo_bad(line):
 
 
 def tree(root):
-    """1) 저장소의 Deck 코드에서 번호 없는 할 일 표시: [(경로, 줄 번호, 줄)]"""
+    """1) 저장소의 Pocketop 코드에서 번호 없는 할 일 표시: [(경로, 줄 번호, 줄)]"""
     out = subprocess.run(["git", "-C", root, "ls-files"] + ROOTS, capture_output=True, text=True, check=True).stdout.split("\n")
     bad = []
     for rel in filter(None, out):
@@ -222,7 +222,7 @@ def selftest():
         open(os.path.join(d, "guest/rootfs/etc/hosts"), "w").write("# TODO 설정 파일은 코드가 아님\n")
         subprocess.run(["git", "init", "-q", d], check=True, env=env)
         subprocess.run(["git", "-C", d, "add", "-A"], check=True, env=env)
-        check("저장소 검사: Deck 코드의 번호 없는 HACK·확장자 없는 셸 스크립트의 FIXME (상류·설정 파일은 안 봄)",
+        check("저장소 검사: Pocketop 코드의 번호 없는 HACK·확장자 없는 셸 스크립트의 FIXME (상류·설정 파일은 안 봄)",
               sorted((p, n) for p, n, _ in tree(d)), [("tools/dev/a.sh", 2), ("tools/git-hooks/pre-x", 2)])
         # --diff: 파이썬 docstring 안의 수는 후보가 아님, 코드 줄의 수는 후보
         git = ["git", "-C", d, "-c", "user.name=t", "-c", "user.email=t@t"]

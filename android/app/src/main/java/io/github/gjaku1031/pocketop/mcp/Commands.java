@@ -18,13 +18,13 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
 /**
- * 명령 코어 (#301·#302, ADR-0027): Deck 의 설정·관리 명령을 한 곳에 모은다. 입구는 셋이고 같은 명령을 돈다 — 설정 화면({@link ScreenCalls}),
- * MCP 도구({@link McpServer}, 게스트의 Claude Code)와 디버그 인텐트 {@code deck "<명령> <인자…>"}(개발 VM, {@link #runLine}).
- * 게스트가 망가져 MCP 에 닿지 못해도 VM 이 같은 명령으로 고친다 ({@code deck "settings reset"}).
+ * 명령 코어 (#301·#302, ADR-0027): Pocketop 의 설정·관리 명령을 한 곳에 모은다. 입구는 셋이고 같은 명령을 돈다 — 설정 화면({@link ScreenCalls}),
+ * MCP 도구({@link McpServer}, 게스트의 Claude Code)와 디버그 인텐트 {@code pocketop "<명령> <인자…>"}(개발 VM, {@link #runLine}).
+ * 게스트가 망가져 MCP 에 닿지 못해도 VM 이 같은 명령으로 고친다 ({@code pocketop "settings reset"}).
  * 위험한 명령({@link Command#isDangerous})은 어느 입구든 폰 모달의 '허용' 뒤에만 돈다.
  */
 public final class Commands {
-    static final String TAG = "DeckMcp";
+    static final String TAG = "PocketopMcp";
 
     private Map<String, Command> byName = new LinkedHashMap<>();
     private final Consumer<Commands> fill;
@@ -141,7 +141,7 @@ public final class Commands {
     @NotShown("디버그 인텐트의 답")
     public Parsed parse(String line) {
         List<String> words = words(line == null ? "" : line.trim());
-        if (words.isEmpty()) return new Parsed(null, null, "쓰는 법: deck \"<명령> <인자…>\" — 명령 목록은 deck \"help\"");
+        if (words.isEmpty()) return new Parsed(null, null, "쓰는 법: pocketop \"<명령> <인자…>\" — 명령 목록은 pocketop \"help\"");
         Map<String, Command> all = table();
         Command c = null;
         int used = 0;
@@ -149,7 +149,7 @@ public final class Commands {
             c = all.get(String.join("_", words.subList(0, n)));
             if (c != null) { used = n; break; }
         }
-        if (c == null) return new Parsed(null, null, "모르는 명령: " + words.get(0) + " (명령 목록은 deck \"help\")");
+        if (c == null) return new Parsed(null, null, "모르는 명령: " + words.get(0) + " (명령 목록은 pocketop \"help\")");
         JSONObject args = new JSONObject();
         List<Command.Param> ps = c.params();
         int next = 0;
@@ -218,7 +218,7 @@ public final class Commands {
         };
     }
 
-    /** 명령 목록 한 줄씩 (디버그 인텐트 {@code deck "help"}) */
+    /** 명령 목록 한 줄씩 (디버그 인텐트 {@code pocketop "help"}) */
     @NotShown("디버그 인텐트의 답")
     public String help() {
         StringBuilder sb = new StringBuilder();

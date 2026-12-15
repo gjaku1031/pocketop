@@ -45,7 +45,7 @@ class CursorLayerTest {
     /** 모니터 앱의 화면 둘: 우분투 GUI 와 문라이트 영상 */
     private static final String GUI = "gui", MOON = "moon";
     private final FakeSprite sprite = new FakeSprite(log, "a");
-    /** null = Deck 화살표 */
+    /** null = Pocketop 화살표 */
     private static final CursorPicture ARROW = null;
 
     /** 밖에서 받은 그림 하나 (게스트 그림 #314). 로그에는 이름으로 */
@@ -89,7 +89,7 @@ class CursorLayerTest {
         layer.show(10, 20, true, 1f, ARROW);
         log.clear();
 
-        // 상대 모드: Deck 커서는 숨고 마우스는 계속 움직인다
+        // 상대 모드: Pocketop 커서는 숨고 마우스는 계속 움직인다
         assertTrue(layer.show(10, 20, false, 1f, ARROW));
         assertTrue(layer.show(50, 60, false, 1f, ARROW));
         assertTrue(layer.show(90, 95, false, 1f, ARROW));

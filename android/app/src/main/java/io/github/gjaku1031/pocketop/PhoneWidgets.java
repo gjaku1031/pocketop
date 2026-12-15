@@ -20,7 +20,7 @@ import io.github.gjaku1031.pocketop.extension.ExtensionAlerts;
 import io.github.gjaku1031.pocketop.extension.ExtensionPress;
 import io.github.gjaku1031.pocketop.extension.ExtensionRun;
 import io.github.gjaku1031.pocketop.extension.SideAlerts;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -48,17 +48,17 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /**
- * 폰 덱의 위젯 (#42, ADR-0045): 배치({@link DeckSettings#WIDGETS})대로 오른쪽 칸과 머리줄 끝에 뷰를 놓고, 엔진이 낸 값을 그린다.
- * 값을 언제 읽는지는 {@link WidgetEngine}, 앱에 든 원천은 {@link WidgetSources}. {@link PhoneDeck} 마다 하나, 메인 스레드 전용
+ * 폰 화면의 위젯 (#42, ADR-0045): 배치({@link PocketopSettings#WIDGETS})대로 오른쪽 칸과 머리줄 끝에 뷰를 놓고, 엔진이 낸 값을 그린다.
+ * 값을 언제 읽는지는 {@link WidgetEngine}, 앱에 든 원천은 {@link WidgetSources}. {@link PhoneScreen} 마다 하나, 메인 스레드 전용
  */
 final class PhoneWidgets {
-    /** 폰 덱 오른쪽 칸. 위젯이 많으면 넘친다: 스크롤로. 껐으면 ({@link DeckSettings#SIDE_COLUMN}) 자리를 차지하지 않는다 */
+    /** 폰 화면 오른쪽 칸. 위젯이 많으면 넘친다: 스크롤로. 껐으면 ({@link PocketopSettings#SIDE_COLUMN}) 자리를 차지하지 않는다 */
     final ScrollView side;
     /** 머리줄의 오른쪽 끝. 위젯이 없으면 자리를 차지하지 않는다 */
     final LinearLayout top;
     final WidgetSources sources;
 
-    private final DeckActivity act;
+    private final PocketopActivity act;
     private final Session session;
     private final Typeface icons;
     private final LinearLayout column;
@@ -74,7 +74,7 @@ final class PhoneWidgets {
     /** 배치 화면: 놓인 것이나 값이 바뀔 때마다 부른다 */
     private Runnable onChange = () -> { };
     private Runnable beforeOff = () -> { };
-    /** 폰 덱이 보인다 ({@link #start}~{@link #stop}): 알림 목록의 '몇 분 전' 을 그동안만 고친다 */
+    /** 폰 화면이 보인다 ({@link #start}~{@link #stop}): 알림 목록의 '몇 분 전' 을 그동안만 고친다 */
     private boolean running;
     /** 지금 페이지가 화면 너비를 다 쓴다 (마켓, #170) */
     private boolean wholeWidth;
@@ -82,16 +82,16 @@ final class PhoneWidgets {
     private final Declared extensions;
     /** 확장 목록을 읽은 스레드에서 온다 */
     private final Runnable declaredChanged;
-    private final Consumer<String> changed = key -> { if (key.equals(DeckSettings.WIDGETS) || key.equals(DeckSettings.SIDE_COLUMN)) arrange(); };
+    private final Consumer<String> changed = key -> { if (key.equals(PocketopSettings.WIDGETS) || key.equals(PocketopSettings.SIDE_COLUMN)) arrange(); };
 
     /** @param onTap 확장이 적은 누름 */
-    PhoneWidgets(DeckActivity act, Session session, Typeface icons, Consumer<ExtensionPress> onTap) {
+    PhoneWidgets(PocketopActivity act, Session session, Typeface icons, Consumer<ExtensionPress> onTap) {
         this.onTap = onTap;
         this.act = act;
         this.session = session;
         this.icons = icons;
         Handler h = new Handler(Looper.getMainLooper());
-        extensions = ((DeckApp) act.getApplicationContext()).declared();
+        extensions = ((PocketopApp) act.getApplicationContext()).declared();
         declaredChanged = () -> h.post(this::declare);
         column = new LinearLayout(act);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -111,7 +111,7 @@ final class PhoneWidgets {
         declare();
     }
 
-    /** 폰 덱이 보인다. 안 보이는 동안 바뀐 배치도 여기서 따라간다 */
+    /** 폰 화면이 보인다. 안 보이는 동안 바뀐 배치도 여기서 따라간다 */
     void start() {
         running = true;
         SettingEffects.of(act).addObserver(changed);
@@ -151,14 +151,14 @@ final class PhoneWidgets {
 
     private DesktopBarWidgets bar() { return DesktopBarFeed.of(session).widgets; }
 
-    /** 오른쪽 칸을 끄기 바로 전에 부른다: 그때 보이는 타일로 껐을 때의 자리를 정하는 것은 폰 덱이다 */
+    /** 오른쪽 칸을 끄기 바로 전에 부른다: 그때 보이는 타일로 껐을 때의 자리를 정하는 것은 폰 화면이다 */
     void beforeOff(Runnable r) { beforeOff = r; }
 
     /** 오른쪽 칸을 보이거나 끈다 (#140). 배치는 건드리지 않아 다시 켜면 그대로다 */
     void showSide(boolean on) {
         if (!on) beforeOff.run();
         act.settings.setSideColumn(on);
-        SettingEffects.of(act).changed(DeckSettings.SIDE_COLUMN);
+        SettingEffects.of(act).changed(PocketopSettings.SIDE_COLUMN);
     }
 
     /**
@@ -212,7 +212,7 @@ final class PhoneWidgets {
         WidgetLayout layout = act.settings.widgets();
         List<Widget> all = all(sideShown());
         side.setVisibility(sideShown() ? View.VISIBLE : View.GONE);
-        List<Widget> right = layout.shown(Widget.Slot.DECK_SIDE, all), head = layout.shown(Widget.Slot.DECK_TOP, all);
+        List<Widget> right = layout.shown(Widget.Slot.PHONE_SIDE, all), head = layout.shown(Widget.Slot.PHONE_TOP, all);
         List<Widget> now = new ArrayList<>(right);
         now.addAll(head);
         if (now.equals(placed)) { onChange.run(); return; }   // 꺼진 것끼리의 차례는 여기 안 보이지만 배치 화면에는 보인다
@@ -280,11 +280,11 @@ final class PhoneWidgets {
         draw[0] = () -> {
             h.removeCallbacks(draw[0]);
             list.removeAllViews();
-            SideAlerts all = ((DeckApp) act.getApplicationContext()).sideAlerts();
+            SideAlerts all = ((PocketopApp) act.getApplicationContext()).sideAlerts();
             List<SideAlerts.Row> rows = all.rows();
             long now = System.currentTimeMillis();
             if (rows.isEmpty()) {
-                TextView none = PhoneDeck.label(act, Texts.get(R.string.side_alerts_none), 14, TileGrid.SUB, false);
+                TextView none = PhoneScreen.label(act, Texts.get(R.string.side_alerts_none), 14, TileGrid.SUB, false);
                 none.setPadding(4, 6, 0, 0);
                 list.addView(none);
                 return;
@@ -301,7 +301,7 @@ final class PhoneWidgets {
         return list;
     }
 
-    /** 한 줄: 에이전트의 알림이면 마크 · 제목 / 글 · 몇 분 전 (예전 Deck), 아니면 확장 이름: 제목 / 글 · 몇 분 전 */
+    /** 한 줄: 에이전트의 알림이면 마크 · 제목 / 글 · 몇 분 전 (예전 Pocketop), 아니면 확장 이름: 제목 / 글 · 몇 분 전 */
     private View alertRow(SideAlerts all, SideAlerts.Row r, long now) {
         ExtensionAlerts.Alert a = r.alert();
         LinearLayout row = new LinearLayout(act);
@@ -315,15 +315,15 @@ final class PhoneWidgets {
         LinearLayout text = new LinearLayout(act);
         text.setOrientation(LinearLayout.VERTICAL);
         String head = a.agent() != null ? (a.title().isEmpty() ? a.name() : a.title()) : a.title().isEmpty() ? a.name() : a.name() + ": " + a.title();
-        text.addView(PhoneDeck.label(act, head, 15, TileGrid.TEXT, true));
-        text.addView(PhoneDeck.label(act, a.text().replace('\n', ' ') + " · " + ago(SideAlerts.minutes(r.at(), now)), 12, TileGrid.SUB, false));
+        text.addView(PhoneScreen.label(act, head, 15, TileGrid.TEXT, true));
+        text.addView(PhoneScreen.label(act, a.text().replace('\n', ' ') + " · " + ago(SideAlerts.minutes(r.at(), now)), 12, TileGrid.SUB, false));
         row.addView(text, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         row.setFocusable(false);
         row.setOnClickListener(v -> {
             SideAlerts.Row taken = all.take(r.key());
             if (taken != null && !taken.alert().open().isEmpty()) {
                 String label = taken.alert().name();
-                ((DeckApp) act.getApplicationContext()).actions().press(ExtensionRun.open(taken.alert().ext(), taken.alert().open()),
+                ((PocketopApp) act.getApplicationContext()).actions().press(ExtensionRun.open(taken.alert().ext(), taken.alert().open()),
                         () -> new Handler(Looper.getMainLooper()).post(() -> session.headline().toast(PhoneHeadline.Toast.INFO, label + ": " + Texts.get(R.string.home_extension_failed))));
             }
             act.recapture();
@@ -331,12 +331,12 @@ final class PhoneWidgets {
         return row;
     }
 
-    /** 에이전트 마크: Claude ✻ (Claude 주황), Codex 로고 글리프, 그 밖은 점 (예전 Deck 의 PhoneAgents) */
+    /** 에이전트 마크: Claude ✻ (Claude 주황), Codex 로고 글리프, 그 밖은 점 (예전 Pocketop 의 PhoneAgents) */
     private TextView mark(String agent) {
         TextView m;
-        if (agent.equals("claude")) m = PhoneDeck.label(act, "✻", 22, Theme.CLAUDE, true);
-        else if (agent.equals("codex")) { m = PhoneDeck.label(act, Theme.I_OPENAI, 20, Theme.CODEX, false); m.setTypeface(icons); }
-        else m = PhoneDeck.label(act, "●", 14, TileGrid.SUB, false);
+        if (agent.equals("claude")) m = PhoneScreen.label(act, "✻", 22, Theme.CLAUDE, true);
+        else if (agent.equals("codex")) { m = PhoneScreen.label(act, Theme.I_OPENAI, 20, Theme.CODEX, false); m.setTypeface(icons); }
+        else m = PhoneScreen.label(act, "●", 14, TileGrid.SUB, false);
         m.setGravity(Gravity.CENTER);
         return m;
     }
@@ -355,7 +355,7 @@ final class PhoneWidgets {
     }
 
     private View text(Widget w, float sp) {
-        TextView t = PhoneDeck.label(act, "", sp, TileGrid.TEXT, true);
+        TextView t = PhoneScreen.label(act, "", sp, TileGrid.TEXT, true);
         views.put(w.id(), s -> t.setText(styled(s)));
         return pressable(w, t);
     }
@@ -428,13 +428,13 @@ final class PhoneWidgets {
 
     private void place(WidgetLayout layout) {
         act.settings.setWidgets(layout);
-        SettingEffects.of(act).changed(DeckSettings.WIDGETS);
+        SettingEffects.of(act).changed(PocketopSettings.WIDGETS);
     }
 
     private static Widget trial(List<String> a) {
         boolean top = a.get(0).equals("top");
         List<String> b = top ? a.subList(1, a.size()) : a;
-        return new Widget("debug/try", top ? Widget.Slot.DECK_TOP : Widget.Slot.DECK_SIDE, Widget.Shape.valueOf(b.get(0).toUpperCase(Locale.ROOT)), "try",
+        return new Widget("debug/try", top ? Widget.Slot.PHONE_TOP : Widget.Slot.PHONE_SIDE, Widget.Shape.valueOf(b.get(0).toUpperCase(Locale.ROOT)), "try",
                 new Widget.Command(b.subList(2, b.size()), Integer.parseInt(b.get(1)), Map.of()));
     }
 }

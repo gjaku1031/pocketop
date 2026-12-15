@@ -19,7 +19,7 @@ import java.util.function.LongConsumer;
 class MouseCircleDriveTest {
     static final long FRAME = 16_666_667L;
     final List<float[]> moves = new ArrayList<>();
-    /** 마지막으로 본 Deck 커서 자리 (MouseController 의 처음 자리) */
+    /** 마지막으로 본 Pocketop 커서 자리 (MouseController 의 처음 자리) */
     float lastX = 200, lastY = 200;
     final List<int[]> guiMoves = new ArrayList<>();
     int cursorMoves;
@@ -34,7 +34,7 @@ class MouseCircleDriveTest {
         @Override public int viewHeight() { return height; }
         @Override public void cursorMoved() {
             cursorMoves++;
-            // 데스크탑·문라이트가 아니면(모니터 안내) Deck 커서만 옮긴다: 자리가 바뀐 것만 모은다 (보이기만 바뀐 것은 빼고)
+            // 데스크탑·문라이트가 아니면(모니터 안내) Pocketop 커서만 옮긴다: 자리가 바뀐 것만 모은다 (보이기만 바뀐 것은 빼고)
             if (gui == null && stream == null && (mouse.x != lastX || mouse.y != lastY)) moves.add(new float[]{mouse.x, mouse.y});
             lastX = mouse.x;
             lastY = mouse.y;
@@ -75,7 +75,7 @@ class MouseCircleDriveTest {
         float minX = Float.MAX_VALUE;
         for (float[] m : moves) minX = Math.min(minX, m[0]);
         assertEquals(1260 - 600, minX, 0.5);
-        assertTrue(cursorMoves > 0, "진짜 마우스와 같은 길: 커서 옮기기 (모니터 창을 다시 그릴지는 Pocketop 커서 module, DeckCursorTest)");
+        assertTrue(cursorMoves > 0, "진짜 마우스와 같은 길: 커서 옮기기 (모니터 창을 다시 그릴지는 Pocketop 커서 module, PocketopCursorTest)");
         assertTrue(mouse.visible());
     }
 
@@ -144,7 +144,7 @@ class MouseCircleDriveTest {
         int minX = Integer.MAX_VALUE;
         for (int[] m : guiMoves) minX = Math.min(minX, m[0]);
         assertEquals(660, minX, 1);
-        assertTrue(cursorMoves >= 61, "이동마다 커서 옮기기 (모니터 창을 다시 그리지 않는 것은 DeckCursorTest)");
+        assertTrue(cursorMoves >= 61, "이동마다 커서 옮기기 (모니터 창을 다시 그리지 않는 것은 PocketopCursorTest)");
     }
 
     /** 영상이 오는 스트림 (StreamInputTest 와 같은 가짜) */
@@ -161,7 +161,7 @@ class MouseCircleDriveTest {
     }
 
     @Test
-    void 문라이트는_감도_없이_PC_로_보내고_Deck_커서를_옮기지_않는다() {
+    void 문라이트는_감도_없이_PC_로_보내고_Pocketop_커서를_옮기지_않는다() {
         FakeStreamEngine engine = streaming();
         engine.log.clear();
         mouse.sensitivity = 1.6f;

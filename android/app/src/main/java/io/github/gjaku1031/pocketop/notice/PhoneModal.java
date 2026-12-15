@@ -38,14 +38,14 @@ import io.github.gjaku1031.pocketop.ui.Theme;
 import java.util.Arrays;
 
 /**
- * 폰 모달: 기다리는 요청을 폰 화면 가운데에 하나씩 띄운다. 폰 덱이 보이는 동안만 ({@link #start}·{@link #stop}). 메인 스레드.
+ * 폰 모달: 기다리는 요청을 폰 화면 가운데에 하나씩 띄운다. 폰 화면이 보이는 동안만 ({@link #start}·{@link #stop}). 메인 스레드.
  * <p>
  * 창은 포커스를 받지 않는다: 모니터에서 글을 쓰는 중에 떠도 키와 마우스 잡기가 그대로이고, 치던 키가 버튼을 누르지 않는다.
  * 비밀값 창만 뜨자마자 칸이 포커스를 받는다. 그러지 않으면 칸을 누르기 전에 블루투스 키보드로 친 비밀값이 게스트나 스트림 PC 로 간다.
  * 창이 바뀐 직후의 누름과 키는 받지 않는다 ({@link ModalRule#takes}).
  */
 public final class PhoneModal {
-    private static final String TAG = "DeckNotice";
+    private static final String TAG = "PocketopNotice";
 
     private final Activity act;
     private final Notices notices;
@@ -132,8 +132,8 @@ public final class PhoneModal {
     private void showSkip() { if (skipView != null) skipView.setVisibility(skip.on() ? View.VISIBLE : View.GONE); }
 
     private void show() {
-        DeckRequest r = rule.shown().waiting().request();
-        if (r.kind() == DeckRequest.Kind.SECRET) { showSecret(r, rule.shown().waiting().id()); return; }
+        PocketopRequest r = rule.shown().waiting().request();
+        if (r.kind() == PocketopRequest.Kind.SECRET) { showSecret(r, rule.shown().waiting().id()); return; }
         long id = rule.shown().waiting().id();
         LinearLayout card = card();
         boolean listed = r.list() != null;
@@ -141,15 +141,15 @@ public final class PhoneModal {
         if (listed) list(card, r.list());
         else {
             TextView body = text(r.body(), 15, Theme.SUBTEXT0, false);
-            if (r.kind() == DeckRequest.Kind.APPROVE && android.text.util.Linkify.addLinks(body, android.text.util.Linkify.WEB_URLS)) body.setLinkTextColor(Theme.BLUE);   // 약관 (#17)
+            if (r.kind() == PocketopRequest.Kind.APPROVE && android.text.util.Linkify.addLinks(body, android.text.util.Linkify.WEB_URLS)) body.setLinkTextColor(Theme.BLUE);   // 약관 (#17)
             card.addView(scroll(body));
         }
-        if (r.kind() == DeckRequest.Kind.SHOW) {
+        if (r.kind() == PocketopRequest.Kind.SHOW) {
             TextView code = text(r.big(), 56, Theme.TEXT, true);
             code.setGravity(Gravity.CENTER);
             card.addView(code);
         }
-        if (r.kind() == DeckRequest.Kind.APPROVE) {
+        if (r.kind() == PocketopRequest.Kind.APPROVE) {
             card.addView(skipView = text(Texts.get(R.string.notice_skip_on), 15, Theme.YELLOW, true));
             showSkip();
         }
@@ -176,7 +176,7 @@ public final class PhoneModal {
     }
 
     /** 비밀값 창. 화면 키보드가 늘 같이 떠 자리가 좁다: 글을 한데 모아 줄이고 입력칸과 버튼은 그대로 둔다 ({@link SecretCard}) */
-    private void showSecret(DeckRequest r, long id) {
+    private void showSecret(PocketopRequest r, long id) {
         LinearLayout words = new LinearLayout(act);
         words.setOrientation(LinearLayout.VERTICAL);
         secretId = id;
@@ -222,7 +222,7 @@ public final class PhoneModal {
     }
 
     /** 제목과 몇 번째인지 */
-    private LinearLayout head(DeckRequest r, float sp) {
+    private LinearLayout head(PocketopRequest r, float sp) {
         LinearLayout head = new LinearLayout(act);
         head.addView(text(r.title(), sp, Theme.TEXT, true), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(countView = text(count(), 13, Theme.SUBTEXT0, false));
@@ -253,7 +253,7 @@ public final class PhoneModal {
         open(card, false, false, done);
     }
 
-    /** 허용과 함께 고를 것 ({@link DeckRequest#option}) */
+    /** 허용과 함께 고를 것 ({@link PocketopRequest#option}) */
     private CheckBox option;
 
     private CheckBox option(String label) {
@@ -273,13 +273,13 @@ public final class PhoneModal {
     private TextView allowButton;
 
     /** 경고와 늘 보일 글은 목록 밖에, 남는 높이는 모두 목록에. 화면이 낮으면 목록만 줄어든다 (weight) */
-    private void list(LinearLayout card, DeckRequest.Checklist l) {
+    private void list(LinearLayout card, PocketopRequest.Checklist l) {
         card.addView(text(l.about(), 13, Theme.SUBTEXT0, false));
         if (l.warning() != null) card.addView(text(l.warning(), 15, Theme.RED, true));
         card.addView(text(l.always(), 13, Theme.TEXT, false));
         LinearLayout all = new LinearLayout(act);
         all.setOrientation(LinearLayout.VERTICAL);
-        for (DeckRequest.Group g : l.groups()) {
+        for (PocketopRequest.Group g : l.groups()) {
             TextView title = text(g.title(), 14, g.loud() ? Theme.YELLOW : Theme.TEXT, true);
             title.setPadding(0, dp(10), 0, 0);
             all.addView(title);
@@ -456,7 +456,7 @@ public final class PhoneModal {
 
     private void dress(View card) {
         card.setPadding(dp(22), dp(18), dp(22), dp(16));
-        card.setBackground(round(Theme.BASE));   // 폰 덱의 색(TileGrid)이 아니다: 테마가 허용 확인창을 바꾸면 안 된다 (#43)
+        card.setBackground(round(Theme.BASE));   // 폰 화면의 색(TileGrid)이 아니다: 테마가 허용 확인창을 바꾸면 안 된다 (#43)
     }
 
     private ScrollView scroll(View v) {

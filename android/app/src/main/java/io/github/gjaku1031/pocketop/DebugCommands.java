@@ -12,32 +12,32 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
- * 디버그 명령 (docs/DEBUGGING.md "앱 디버그 인텐트"): {@code am start -n io.github.gjaku1031.pocketop/.DeckActivity --es gui|guicmd|moon|web|font|mouse|deck|race|ext "<명령>"}.
- * 인텐트에서 명령을 꺼내 지우고, 실행하고, 답 한 줄을 남긴다 (logcat 태그 Deck, {@code <키> <첫 낱말> → <답>}).
+ * 디버그 명령 (docs/DEBUGGING.md "앱 디버그 인텐트"): {@code am start -n io.github.gjaku1031.pocketop/.PocketopActivity --es gui|guicmd|moon|web|font|mouse|pocketop|race|ext "<명령>"}.
+ * 인텐트에서 명령을 꺼내 지우고, 실행하고, 답 한 줄을 남긴다 (logcat 태그 Pocketop, {@code <키> <첫 낱말> → <답>}).
  * <p>
- * DeckActivity 의 두 진입점은 넘기기만 한다: Deck 이 떠 있지 않을 때 보낸 인텐트는 onCreate 로, 떠 있으면 onNewIntent 로 온다.
+ * PocketopActivity 의 두 진입점은 넘기기만 한다: Pocketop 이 떠 있지 않을 때 보낸 인텐트는 onCreate 로, 떠 있으면 onNewIntent 로 온다.
  * 예전에는 onCreate 가 moon 만 받아 gui 가 버려졌다 (#158). 실행은 메인 스레드에 미룬다: onCreate 가 세션에 붙고
  * 모니터 화면을 띄우고 Activity 가 앞에 나온 뒤에 돈다. 컴포지터가 있어야 하는 명령(guicmd, pace)은 GuiClient 가 연결될 때까지 쥔다.
  * <p>
  * 낱말 → 처리기 등록표 (#483): 여기는 꺼내기·{@code ;} 나누기·관문·답 줄만 하고, 명령의 해석과 실행은 각 주인이 붙인 처리기
- * ({@link DebugWords} 의 해석 + 주인의 일)가 한다. 붙이는 곳은 DeckActivity({@code DeckDebugWords})와 폰 덱({@code PhoneDeck#attachDebug}).
- * gui 낱말은 {@link #GUI_WORDS} 에 늘 있다: 주인이 떨어져 있으면 '모르는 명령' 이 아니라 '폰 덱 없음' 같은 주인 없음 답이다.
+ * ({@link DebugWords} 의 해석 + 주인의 일)가 한다. 붙이는 곳은 PocketopActivity({@code PocketopDebugWords})와 폰 화면({@code PhoneScreen#attachDebug}).
+ * gui 낱말은 {@link #GUI_WORDS} 에 늘 있다: 주인이 떨어져 있으면 '모르는 명령' 이 아니라 '폰 화면 없음' 같은 주인 없음 답이다.
  */
 @NotShown("디버그 인텐트의 답과 로그")
 final class DebugCommands {
-    static final String GUICMD = "guicmd", MOON = "moon", GUI = "gui", WEB = "web", FONT = "font", MOUSE = "mouse", DECK = "deck", RACE = "race", EXT = "ext";
+    static final String GUICMD = "guicmd", MOON = "moon", GUI = "gui", WEB = "web", FONT = "font", MOUSE = "mouse", POCKETOP = "pocketop", RACE = "race", EXT = "ext";
     /** 한 인텐트에 여럿이 오면 이 순서로 */
-    static final String[] KEYS = {GUICMD, MOON, GUI, WEB, FONT, MOUSE, DECK, RACE, EXT};
+    static final String[] KEYS = {GUICMD, MOON, GUI, WEB, FONT, MOUSE, POCKETOP, RACE, EXT};
     /** 끝나야 답하는 키 (명령 코어·연결 순간 경주·확장: 뒷 스레드에서 돌고 끝나면 답) */
-    private static final String[] LATER_KEYS = {DECK, RACE, EXT};
+    private static final String[] LATER_KEYS = {POCKETOP, RACE, EXT};
     /** 닫혀 있을 때의 답 (모든 키, #231, #28) */
     static final String CLOSED = "실패: 디버그 인텐트는 설정의 개발자 옵션을 켜야 받음 (무시)";
     /** {@link #EXT} 의 답: 개발자 옵션을 켜도 밖에 내는 종류에서는 받지 않는다. 파일에서 확장을 까는 길은 debug 종류에만 있다 (#34) */
     static final String NOT_DEBUGGABLE = "실패: 이 디버그 명령은 debug 종류에서만 받음 (무시)";
-    /** 주인 없음 답: 폰 덱의 낱말 (usage·headline·toast·page·monitor·notice·widget·extension, 폰 덱이 떨어진 뒤) */
-    static final String NO_DECK = "폰 덱 없음";
+    /** 주인 없음 답: 폰 화면의 낱말 (usage·headline·toast·page·monitor·notice·widget·extension, 폰 화면이 떨어진 뒤) */
+    static final String NO_POCKETOP = "폰 화면 없음";
     /**
-     * 주인 없음 답: DeckActivity 가 붙이는 키·낱말의 기본값. 운영에서는 닿지 않는다 (onCreate 가 명령을 꺼내기 전에 붙이고 떼지 않는다):
+     * 주인 없음 답: PocketopActivity 가 붙이는 키·낱말의 기본값. 운영에서는 닿지 않는다 (onCreate 가 명령을 꺼내기 전에 붙이고 떼지 않는다):
      * 시험과 붙이기 전의 기본값이다
      */
     static final String NO_SCREEN = "Pocketop 화면 없음";
@@ -48,28 +48,28 @@ final class DebugCommands {
      */
     static final Map<String, String> GUI_WORDS = new LinkedHashMap<>();
     static {
-        for (String w : new String[]{"app", "quit", "deckquit", "wireless", "pace", "export", "restoretest", "guest", "guide", "move", "click", "rclick",
+        for (String w : new String[]{"app", "quit", "pocketopquit", "wireless", "pace", "export", "restoretest", "guest", "guide", "move", "click", "rclick",
                 "key", "combo", "mouse"}) GUI_WORDS.put(w, NO_SCREEN);
-        for (String w : new String[]{"usage", "headline", "toast"}) GUI_WORDS.put(w, NO_DECK);
+        for (String w : new String[]{"usage", "headline", "toast"}) GUI_WORDS.put(w, NO_POCKETOP);
         GUI_WORDS.put("mic", NO_SCREEN);
-        GUI_WORDS.put("page", NO_DECK);
+        GUI_WORDS.put("page", NO_POCKETOP);
         GUI_WORDS.put("capture", NO_SCREEN);
-        GUI_WORDS.put("monitor", NO_DECK);
+        GUI_WORDS.put("monitor", NO_POCKETOP);
         for (String w : new String[]{"desktop-bar", "clip", "camera"}) GUI_WORDS.put(w, NO_SCREEN);
-        GUI_WORDS.put("notice", NO_DECK);
+        GUI_WORDS.put("notice", NO_POCKETOP);
         GUI_WORDS.put("keyboard", NO_SCREEN);
         GUI_WORDS.put("files", NO_SCREEN);
         GUI_WORDS.put("shellinput", NO_SCREEN);
-        GUI_WORDS.put("widget", NO_DECK);
+        GUI_WORDS.put("widget", NO_POCKETOP);
         GUI_WORDS.put("feature", NO_SCREEN);
-        GUI_WORDS.put("extension", NO_DECK);
+        GUI_WORDS.put("extension", NO_POCKETOP);
         GUI_WORDS.put("crash", NO_SCREEN);
     }
 
     /** 처리기 하나: 받은 글을 해석해 일을 하고 답 한 줄. gui 낱말은 낱말 뒤 글, 키는 명령 전체 (앞뒤 공백 없음) */
     interface Word { String run(String rest); }
 
-    /** 끝나야 답하는 처리기 (deck·race·ext): 뒷 스레드에서 돌고 끝나면 answer 에 답 */
+    /** 끝나야 답하는 처리기 (pocketop·race·ext): 뒷 스레드에서 돌고 끝나면 answer 에 답 */
     interface Later { void run(String command, Consumer<String> answer); }
 
     /** 인텐트의 문자열 extra 를 꺼내며 지운다 (진짜는 Intent, 시험은 Map) */
@@ -83,8 +83,8 @@ final class DebugCommands {
 
     /**
      * @param main 메인 스레드에서 다음 차례에 돌리기
-     * @param reply 답 한 줄 남기기 (운영: logcat 태그 Deck)
-     * @param open 개발자 옵션이 켜졌거나 debug 종류인가 (ADR-0039). DeckActivity 는 exported(런처)라 폰의 다른 앱도 이 인텐트를 보낼 수 있다:
+     * @param reply 답 한 줄 남기기 (운영: logcat 태그 Pocketop)
+     * @param open 개발자 옵션이 켜졌거나 debug 종류인가 (ADR-0039). PocketopActivity 는 exported(런처)라 폰의 다른 앱도 이 인텐트를 보낼 수 있다:
      *                   디버그 명령은 칸을 열고 누르고 글자를 치고 백업을 내보내므로 아무 때나 받지 않는다 (web #137, 모든 키 #231)
      */
     DebugCommands(Executor main, Consumer<String> reply, BooleanSupplier open) {
@@ -109,7 +109,7 @@ final class DebugCommands {
         keys.put(key, h);
     }
 
-    /** 끝나야 답하는 키(deck·race·ext)의 처리기를 붙인다 */
+    /** 끝나야 답하는 키(pocketop·race·ext)의 처리기를 붙인다 */
     void keyLater(String key, Later h) {
         if (!isLater(key)) throw new IllegalArgumentException("늦게 답하는 키가 아님: " + key);
         laters.put(key, h);
@@ -123,7 +123,7 @@ final class DebugCommands {
         if (i != null) created(extras(i), fromHistory(i), firstCreate);
     }
 
-    /** onNewIntent 에서. 디버그 명령이었으면 true: 아니면(최근 앱 목록에서 다시 연 것 포함) DeckActivity 가 폰 덱을 시작 페이지로 (#102) */
+    /** onNewIntent 에서. 디버그 명령이었으면 true: 아니면(최근 앱 목록에서 다시 연 것 포함) PocketopActivity 가 폰 화면을 시작 페이지로 (#102) */
     boolean newIntent(Intent i) { return newIntent(extras(i), fromHistory(i)); }
 
     /**
@@ -170,7 +170,7 @@ final class DebugCommands {
     }
 
     // ================= 실행·답 줄 =================
-    /** 명령 하나를 실행하고 답 한 줄을 남긴다. 그 줄을 돌려준다 (deck·race·ext 는 끝난 뒤에 남기므로 null) */
+    /** 명령 하나를 실행하고 답 한 줄을 남긴다. 그 줄을 돌려준다 (pocketop·race·ext 는 끝난 뒤에 남기므로 null) */
     String run(String key, String command) {
         String c = command.trim();
         String word = c.isEmpty() ? "" : c.split("\\s+")[0];

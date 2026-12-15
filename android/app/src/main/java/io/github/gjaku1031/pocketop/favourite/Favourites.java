@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 즐겨찾기 타일의 목록과 저장하는 글 ({@code DeckSettings.FAVOURITES}, ADR-0058). 자리는 여기에 없다: 다른 타일과 같이 {@code settings.HomeSlots} 가 쥔다.
+ * 즐겨찾기 타일의 목록과 저장하는 글 ({@code PocketopSettings.FAVOURITES}, ADR-0058). 자리는 여기에 없다: 다른 타일과 같이 {@code settings.HomeSlots} 가 쥔다.
  * 값은 바꾸지 않고 새로 만든다. 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
 public final class Favourites {

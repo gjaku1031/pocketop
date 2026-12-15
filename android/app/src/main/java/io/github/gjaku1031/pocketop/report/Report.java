@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.report;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
@@ -94,18 +94,18 @@ public final class Report {
     public String text() { return String.join("\n", lines) + "\n"; }
 
     /**
-     * 설정값. 설정 표({@link DeckSettings#ITEMS})에 있는 것만, 값도 표가 아는 것만 적는다. 그 밖의 값(이어폰의 이름 등)은 바꾼 적이 있다는 것만.
+     * 설정값. 설정 표({@link PocketopSettings#ITEMS})에 있는 것만, 값도 표가 아는 것만 적는다. 그 밖의 값(이어폰의 이름 등)은 바꾼 적이 있다는 것만.
      * @param stored 저장된 설정 (키 → 값)
      */
     public static List<String> settings(Map<String, ?> stored) {
         List<String> out = new ArrayList<>();
-        for (DeckSettings.Item i : DeckSettings.ITEMS) {
+        for (PocketopSettings.Item i : PocketopSettings.ITEMS) {
             Object v = stored.get(i.key);
             String said;
             if (v == null) continue;   // 기본값 그대로
-            if (i instanceof DeckSettings.Slider) said = v instanceof Number ? String.valueOf(v) : null;
+            if (i instanceof PocketopSettings.Slider) said = v instanceof Number ? String.valueOf(v) : null;
             else {
-                DeckSettings.Choice c = (DeckSettings.Choice) i;
+                PocketopSettings.Choice c = (PocketopSettings.Choice) i;
                 said = List.of(c.values).contains(String.valueOf(v)) || c.custom() && String.valueOf(v).matches("\\d{1,4}") ? String.valueOf(v) : null;
             }
             out.add(i.key + " = " + (said == null ? Texts.get(R.string.report_other_value) : said));

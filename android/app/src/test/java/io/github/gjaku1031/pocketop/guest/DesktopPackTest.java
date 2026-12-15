@@ -27,9 +27,9 @@ class DesktopPackTest {
     void 풀기_전에_꺼내_둔_상태_파일을_지운다() throws IOException {
         File root = tmp.resolve("files/linuxfs").toFile();
         // 끊긴 지난 풀기(다른 판 팩)가 남긴 것: 이번 팩에 없는 파일이면 그대로 남아 합쳐질 뻔했다
-        File stale = put(root, "var/lib/deck/pack/orig-status", "Package: ibus\n");
-        put(root, "var/lib/deck/pack/status", "Package: kwin-wayland\n");
-        File keep = put(root, "var/lib/deck/desktop-installed", "pack=ubuntu-r1-rc5-desktop\n");
+        File stale = put(root, "var/lib/pocketop/pack/orig-status", "Package: ibus\n");
+        put(root, "var/lib/pocketop/pack/status", "Package: kwin-wayland\n");
+        File keep = put(root, "var/lib/pocketop/desktop-installed", "pack=ubuntu-r1-rc5-desktop\n");
         DesktopPack.clearAside(root);
         assertFalse(stale.exists());
         assertFalse(new File(root, DesktopPack.ASIDE).exists());
@@ -50,8 +50,8 @@ class DesktopPackTest {
 
     @Test
     void 팩의_파일_목록은_따로_꺼내_둔다() {
-        assertEquals("var/lib/deck/pack/lists/kate.list", DesktopPack.RULE.map("var/lib/dpkg/info/kate.list", false));
-        assertEquals("var/lib/deck/pack/lists/libc6:arm64.list", DesktopPack.RULE.map("var/lib/dpkg/info/libc6:arm64.list", false));
+        assertEquals("var/lib/pocketop/pack/lists/kate.list", DesktopPack.RULE.map("var/lib/dpkg/info/kate.list", false));
+        assertEquals("var/lib/pocketop/pack/lists/libc6:arm64.list", DesktopPack.RULE.map("var/lib/dpkg/info/libc6:arm64.list", false));
         for (String path : new String[] {"var/lib/dpkg/info/kate.md5sums", "var/lib/dpkg/info/kate.postinst", "var/lib/dpkg/info/x/y.list"})
             assertEquals(path, DesktopPack.RULE.map(path, false), "목록 말고는 그 자리에");
     }

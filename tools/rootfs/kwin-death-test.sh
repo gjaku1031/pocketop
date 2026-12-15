@@ -1,5 +1,5 @@
 #!/bin/bash
-# KWin 이 죽은 데스크탑 시험 (#114): 저장소의 deck-desktop·deck-kwin 을 컨테이너의 진짜 Plasma 로 띄우고 KWin 을 죽인다 (plasma-container/kwin-death.sh).
+# KWin 이 죽은 데스크탑 시험 (#114): 저장소의 pocketop-desktop·pocketop-kwin 을 컨테이너의 진짜 Plasma 로 띄우고 KWin 을 죽인다 (plasma-container/kwin-death.sh).
 #  - 쓰는 중에 죽든 뜨는 도중에 죽든 데스크탑의 맨 위 프로세스가 끝난다: 앱(gui/DesktopOwner)은 그것으로 죽은 줄 안다
 #  - 치우고 다시 띄우면 뜬다. 열려 있던 프로그램은 닫힌다 (모니터 안내가 그렇게 말한다)
 #  - KWin 이 죽을 때 멈춰 있던 프로그램은 스스로 끝나지 않는다: 앱이 고르는 규칙(gui/DesktopLeftovers)이 그것만 잡고 터미널의 일은 두는지 본다
@@ -17,7 +17,7 @@ inside=(env SHOW="${SHOW:-}" bash /repo/tools/rootfs/plasma-container/kwin-death
 in_docker() {
   command -v docker > /dev/null || { echo "FAIL 사용자 네임스페이스도 docker 도 쓸 수 없음"; exit 1; }
   local file=$here/plasma-container/Dockerfile image
-  image=deck-plasma-test:$(sha256sum < "$file" | cut -c1-12)
+  image=pocketop-plasma-test:$(sha256sum < "$file" | cut -c1-12)
   if ! docker image inspect "$image" > /dev/null 2>&1; then
     echo "… docker 이미지 $image 만드는 중 (ubuntu:26.04 + Plasma, 몇 분)"
     docker build -q -t "$image" - < "$file" > /dev/null || { echo "FAIL docker 이미지 만들기"; exit 1; }
@@ -79,7 +79,7 @@ within() { # within <이름> <열쇠> <ms>: 걸린 시간이 그 안인지
 }
 eq "데스크탑이 떠서 답한다" up yes
 eq "프로그램 하나를 연다" app_before yes
-eq "쓰는 중에 KWin 이 SEGV: 데스크탑이 끝난다 (143 = deck-kwin 이 끝냄)" crash_end 143
+eq "쓰는 중에 KWin 이 SEGV: 데스크탑이 끝난다 (143 = pocketop-kwin 이 끝냄)" crash_end 143
 within "죽은 지 1초 안에 끝난다: 앱은 그때 안내를 띄운다" crash_end_ms 1000
 eq "열려 있던 프로그램은 닫힌다" app_after no
 eq "화면에 이어진 Qt 프로그램 둘만 고른다: 터미널에서 뒤로 돌린 일은 아니다" screen_rule "yes yes no "

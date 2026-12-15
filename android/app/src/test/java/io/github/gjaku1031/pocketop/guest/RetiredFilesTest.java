@@ -25,8 +25,8 @@ class RetiredFilesTest {
     @TempDir Path tmp;
     private static final String OURS = "#!/bin/sh\n# 지킴이\n", OURS_OLD = "#!/bin/sh\n# 예전 지킴이\n", AUTOSTART = "[Desktop Entry]\nExec=x\n";
     private static final String LIST = "# 설명\n\n"
-            + hash(OURS) + " usr/local/lib/deck/keeper\n"
-            + hash(OURS_OLD) + " usr/local/lib/deck/keeper\n"
+            + hash(OURS) + " usr/local/lib/pocketop/keeper\n"
+            + hash(OURS_OLD) + " usr/local/lib/pocketop/keeper\n"
             + hash(OURS) + " usr/share/kwin/scripts/k/contents/main.js\n"
             + "usr/share/kwin/scripts/k/contents/\n"
             + "usr/share/kwin/scripts/k/\n"
@@ -51,7 +51,7 @@ class RetiredFilesTest {
     }
 
     private void oldGuest() throws IOException {
-        put("usr/local/lib/deck/keeper", OURS_OLD);
+        put("usr/local/lib/pocketop/keeper", OURS_OLD);
         put("usr/share/kwin/scripts/k/contents/main.js", OURS);
         put("home/ubuntu/.config/autostart/k.desktop", AUTOSTART);
         put("home/ubuntu/.config/autostart/mine.desktop", AUTOSTART);
@@ -60,33 +60,33 @@ class RetiredFilesTest {
     @Test void 우리가_놓은_그대로인_것과_비게_된_폴더를_지운다() throws IOException {
         oldGuest();
         RetiredFiles.Outcome o = sweep(LIST);
-        assertEquals(List.of("usr/local/lib/deck/keeper", "usr/share/kwin/scripts/k/contents/main.js", "home/ubuntu/.config/autostart/k.desktop",
+        assertEquals(List.of("usr/local/lib/pocketop/keeper", "usr/share/kwin/scripts/k/contents/main.js", "home/ubuntu/.config/autostart/k.desktop",
                 "usr/share/kwin/scripts/k/contents/", "usr/share/kwin/scripts/k/"), o.removed());
         assertEquals(List.of(), o.kept());
         assertTrue(has("usr/share/kwin/scripts"), "목록에 없는 폴더는 비어도 둔다");
-        assertTrue(has("usr/local/lib/deck"));
+        assertTrue(has("usr/local/lib/pocketop"));
         assertTrue(has("home/ubuntu/.config/autostart/mine.desktop"), "내용이 같아도 목록에 없는 이름은 둔다");
         assertEquals(new RetiredFiles.Outcome(List.of(), List.of()), sweep(LIST), "다시 돌면 할 일이 없다");
     }
 
     @Test void 사람이_고친_파일과_그_폴더는_남긴다() throws IOException {
         oldGuest();
-        put("usr/local/lib/deck/keeper", OURS + "# 내가 더한 줄\n");
+        put("usr/local/lib/pocketop/keeper", OURS + "# 내가 더한 줄\n");
         put("usr/share/kwin/scripts/k/contents/mine.js", "내 것");
         RetiredFiles.Outcome o = sweep(LIST);
-        assertEquals(List.of("usr/local/lib/deck/keeper"), o.kept());
+        assertEquals(List.of("usr/local/lib/pocketop/keeper"), o.kept());
         assertEquals(List.of("usr/share/kwin/scripts/k/contents/main.js", "home/ubuntu/.config/autostart/k.desktop"), o.removed());
-        assertEquals(OURS + "# 내가 더한 줄\n", new String(Files.readAllBytes(tmp.resolve("usr/local/lib/deck/keeper")), StandardCharsets.UTF_8));
+        assertEquals(OURS + "# 내가 더한 줄\n", new String(Files.readAllBytes(tmp.resolve("usr/local/lib/pocketop/keeper")), StandardCharsets.UTF_8));
         assertTrue(has("usr/share/kwin/scripts/k/contents/mine.js"));
     }
 
     @Test void 확장이_기록에_가진_파일은_남긴다() throws IOException {
         oldGuest();
         put("home/ubuntu/.local/state/pocketop/engine/records/term.json",
-                "{\"id\": \"term\", \"files\": {\"/usr/local/lib/deck/keeper\": {\"mode\": \"own\"}}}");
+                "{\"id\": \"term\", \"files\": {\"/usr/local/lib/pocketop/keeper\": {\"mode\": \"own\"}}}");
         RetiredFiles.Outcome o = sweep(LIST);
-        assertEquals(List.of("usr/local/lib/deck/keeper"), o.kept());
-        assertTrue(has("usr/local/lib/deck/keeper"));
+        assertEquals(List.of("usr/local/lib/pocketop/keeper"), o.kept());
+        assertTrue(has("usr/local/lib/pocketop/keeper"));
         assertFalse(has("home/ubuntu/.config/autostart/k.desktop"));
     }
 
@@ -95,23 +95,23 @@ class RetiredFilesTest {
         put("home/ubuntu/.local/state/pocketop/engine/records/half.json", "{\"id\": ");
         RetiredFiles.Outcome o = sweep(LIST);
         assertEquals(3, o.kept().size());
-        assertTrue(has("usr/local/lib/deck/keeper"));
+        assertTrue(has("usr/local/lib/pocketop/keeper"));
         assertTrue(has("home/ubuntu/.config/autostart/k.desktop"));
     }
 
     @Test void 링크는_따라가지도_지우지도_않는다() throws IOException {
         put("elsewhere/keeper", OURS);
         put("elsewhere/k.desktop", AUTOSTART);
-        Files.createDirectories(tmp.resolve("usr/local/lib/deck"));
-        Files.createSymbolicLink(tmp.resolve("usr/local/lib/deck/keeper"), tmp.resolve("elsewhere/keeper"));
+        Files.createDirectories(tmp.resolve("usr/local/lib/pocketop"));
+        Files.createSymbolicLink(tmp.resolve("usr/local/lib/pocketop/keeper"), tmp.resolve("elsewhere/keeper"));
         Files.createDirectories(tmp.resolve("home/ubuntu/.config"));
         Files.createSymbolicLink(tmp.resolve("home/ubuntu/.config/autostart"), tmp.resolve("elsewhere"));
         RetiredFiles.Outcome o = sweep(LIST);
         assertEquals(List.of(), o.removed());
-        assertEquals(List.of("usr/local/lib/deck/keeper", "home/ubuntu/.config/autostart/k.desktop"), o.kept());
+        assertEquals(List.of("usr/local/lib/pocketop/keeper", "home/ubuntu/.config/autostart/k.desktop"), o.kept());
         assertTrue(has("elsewhere/keeper"));
         assertTrue(has("elsewhere/k.desktop"));
-        assertTrue(Files.isSymbolicLink(tmp.resolve("usr/local/lib/deck/keeper")));
+        assertTrue(Files.isSymbolicLink(tmp.resolve("usr/local/lib/pocketop/keeper")));
     }
 
     @Test void 틀린_목록이면_아무것도_지우지_않는다() throws IOException {
@@ -119,7 +119,7 @@ class RetiredFilesTest {
         for (String bad : List.of("abc usr/x\n", hash(OURS) + " ../x\n", hash(OURS) + " usr/x/\n", hash(OURS) + " \n", "usr/x\n")) {
             assertThrows(IOException.class, () -> sweep(LIST + bad), bad);
         }
-        assertTrue(has("usr/local/lib/deck/keeper"));
+        assertTrue(has("usr/local/lib/pocketop/keeper"));
         assertThrows(IOException.class, () -> RetiredFiles.sweep(p -> { throw new java.io.FileNotFoundException(p); }, root()), "목록이 안 든 APK");
     }
 

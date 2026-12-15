@@ -29,7 +29,7 @@ import java.util.List;
  */
 final class ReportPage {
     final LinearLayout view;
-    private final DeckActivity act;
+    private final PocketopActivity act;
     private final TextView deep, status;
     private final Lines lines = new Lines();
     /** 보이고 있는 보고. 모으는 중이면 null */
@@ -37,7 +37,7 @@ final class ReportPage {
     /** 열 때마다 는다: 늦게 끝난 앞의 모으기가 새것을 덮지 않게 */
     private int opened;
 
-    ReportPage(DeckActivity act) {
+    ReportPage(PocketopActivity act) {
         this.act = act;
         view = SettingsView.column(act);
         view.setPadding(28, 8, 28, 20);
@@ -84,7 +84,7 @@ final class ReportPage {
                 lines.set(made.lines());
                 draw();
             });
-        }, "deck-report").start();
+        }, "pocketop-report").start();
     }
 
     /** 스위치와 안내를 다시 적는다. 남은 시간은 열려 있는 동안 1분마다 줄어든다 */
@@ -121,10 +121,10 @@ final class ReportPage {
                 Uri u = AndroidReport.save(act, r).uri();
                 act.runOnUiThread(() -> { if (share) share(u); else act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.report_saved)); });
             } catch (IOException | RuntimeException e) {
-                String why = FailureText.of(DeckActivity.TAG, Texts.get(R.string.report_not_saved), e);
+                String why = FailureText.of(PocketopActivity.TAG, Texts.get(R.string.report_not_saved), e);
                 act.runOnUiThread(() -> act.toast(PhoneHeadline.Toast.WARN, why));
             }
-        }, "deck-report-save").start();
+        }, "pocketop-report-save").start();
     }
 
     private void share(Uri u) {
@@ -133,7 +133,7 @@ final class ReportPage {
         try {
             act.startActivity(Intent.createChooser(i, null));
         } catch (ActivityNotFoundException e) {
-            android.util.Log.w(DeckActivity.TAG, "보고를 공유할 앱이 없음", e);
+            android.util.Log.w(PocketopActivity.TAG, "보고를 공유할 앱이 없음", e);
             act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.report_not_shared));
         }
     }

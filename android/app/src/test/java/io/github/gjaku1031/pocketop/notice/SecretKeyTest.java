@@ -24,7 +24,7 @@ class SecretKeyTest {
     });
 
     @BeforeEach void 창이_뜬다() {
-        notices.post(DeckRequest.secret("키 암호", "", "비밀값"), a -> { });
+        notices.post(PocketopRequest.secret("키 암호", "", "비밀값"), a -> { });
         rule.update(notices.waiting(), UP_AT);
     }
 
@@ -76,7 +76,7 @@ class SecretKeyTest {
         assertEquals(SecretKey.DROP, key(KeyEvent.KEYCODE_SPACE, DOWN, SecretFocus.BUTTON, t), "셸에 치던 줄의 Tab 과 띄어쓰기");
 
         notices.deny(notices.waiting().get(0).id());
-        notices.post(DeckRequest.secret("다음", "", "비밀값"), a -> { });
+        notices.post(PocketopRequest.secret("다음", "", "비밀값"), a -> { });
         rule.update(notices.waiting(), t);
         assertFalse(rule.discarded());
         assertEquals(SecretKey.ENTER, key(ENTER, UP, SecretFocus.FIELD, t + GUARD));

@@ -89,7 +89,7 @@ class ClipRelayTest {
     @Test void 스트림_시작때_읽은_글이_새것이면_그것만_간다() {
         relay.phoneChanged("옛 글");
         out.streaming = true;
-        relay.sideUp(ClipRelay.Side.PC, "새 글", false);   // Deck 이 뒤에 있는 동안 바뀌었다
+        relay.sideUp(ClipRelay.Side.PC, "새 글", false);   // Pocketop 이 뒤에 있는 동안 바뀌었다
         assertEquals(List.of("DESKTOP 옛 글", "DESKTOP 새 글", "PC 새 글"), out.sent);
     }
 
@@ -311,7 +311,7 @@ class ClipRelayTest {
 
     @Test void 검색창에서_고른_글은_세_곳에_모두_간다() {
         out.streaming = true;
-        relay.fromDeck("42");
+        relay.fromPocketop("42");
         assertEquals(List.of("DESKTOP 42", "PC 42", "PHONE 42"), out.sent.stream().sorted().toList());
     }
 }

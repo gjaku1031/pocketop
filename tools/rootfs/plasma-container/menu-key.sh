@@ -11,12 +11,12 @@ if [ "${1:-}" != in ]; then
   exit
 fi
 # shellcheck source=tools/rootfs/plasma-container/desktop-lib.sh
-. /deck/desktop-lib.sh
+. /pocketop/desktop-lib.sh
 M=starter ALT=56 F1=59 META=125
 popup() { [ -n "$(kjs 'workspace.stackingOrder.filter(w => w.appletPopup).forEach(w => print("OUT", w.resourceClass));')" ]; }
 shut() { ! popup; }
 # press <키…>: 시작 메뉴가 열리면 menu (Esc 로 닫는다), 아니면 silent
-press() { python3 /deck/press.py "$@"; if until_ 4 popup; then echo menu; python3 /deck/press.py 1; until_ 5 shut || echo stuck; else echo silent; fi; }
+press() { python3 /pocketop/press.py "$@"; if until_ 4 popup; then echo menu; python3 /pocketop/press.py 1; until_ 5 shut || echo stuck; else echo silent; fi; }
 keys() { kreadconfig6 --file kglobalshortcutsrc --group plasmashell --key 'activate application launcher' | cut -d, -f1 | tr '\t' ' '; }
 set_keys() { gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel --method org.kde.KGlobalAccel.setForeignShortcut "['plasmashell', 'activate application launcher', '', '']" "$1" > /dev/null; sleep 1; }
 on() { run $M install ./install.sh; run $M install ./reload.sh; run $M "" $M place; sleep 3; }

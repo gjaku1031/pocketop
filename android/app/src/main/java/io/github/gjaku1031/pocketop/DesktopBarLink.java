@@ -19,12 +19,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.function.Consumer;
 
 /**
- * 데스크탑 위 막대의 창이 열리고 닫힌 것을 받는 곳 (#421 B4·B5): 유닉스 소켓 {@code files/.wayland-rt/deck-bar.sock} = 게스트
- * {@code /run/deck/deck-bar.sock}. 폴더가 앱 전용이라 Deck 의 uid 만 붙고, 붙은 쪽 uid 를 한 번 더 본다 (McpSocket 과 같은 길).
- * 게스트 {@code deck-bar-say} 가 줄을 보낸다 (줄마다 "ok" 로 답한다):
+ * 데스크탑 위 막대의 창이 열리고 닫힌 것을 받는 곳 (#421 B4·B5): 유닉스 소켓 {@code files/.wayland-rt/pocketop-bar.sock} = 게스트
+ * {@code /run/pocketop/pocketop-bar.sock}. 폴더가 앱 전용이라 Pocketop 의 uid 만 붙고, 붙은 쪽 uid 를 한 번 더 본다 (McpSocket 과 같은 길).
+ * 게스트 {@code pocketop-bar-say} 가 줄을 보낸다 (줄마다 "ok" 로 답한다):
  * <ul>
- * <li>{@code open <connect|machine|usage>}: 창을 연 위젯이 띄운 deck-bar-say 가 연결을 쥔 채 5초마다 보낸다 ('살아 있음').
- *     그 연결이 창의 주인이다. 주인이 바뀌거나(다른 창) 닫히면 Deck 이 옛 연결을 끊어 그 프로세스가 끝난다.</li>
+ * <li>{@code open <connect|machine|usage>}: 창을 연 위젯이 띄운 pocketop-bar-say 가 연결을 쥔 채 5초마다 보낸다 ('살아 있음').
+ *     그 연결이 창의 주인이다. 주인이 바뀌거나(다른 창) 닫히면 Pocketop 이 옛 연결을 끊어 그 프로세스가 끝난다.</li>
  * <li>{@code open <확장의 위젯 id>}: 확장의 칩이 연 창 (#144). 값은 확장이 적은 간격대로 온다.</li>
  * <li>{@code press <확장의 위젯 id>}: 창이 없는 확장의 칩을 눌렀다 (짧은 연결).</li>
  * <li>{@code desk seen|covered}: 바탕 위 위젯이 보이기 시작했거나 창에 다 가려졌다 (#160, 짧은 연결).</li>
@@ -36,7 +36,7 @@ import java.util.function.Consumer;
  * 받은 것은 메인 스레드에서 넘긴다.
  */
 final class DesktopBarLink {
-    static final String TAG = "DeckDesktopBar";
+    static final String TAG = "PocketopDesktopBar";
     /** 이만큼 소식이 없으면 닫힌 것 (위젯은 5초마다 알린다) */
     static final long LEASE_MS = 15_000;
     /** 창이 열린 동안 다시 넘기는 박자 */
@@ -69,7 +69,7 @@ final class DesktopBarLink {
 
     synchronized void start() {
         if (thread != null || LinuxRuntime.context() == null) return;
-        thread = new Thread(this::serve, "deck-bar-sock");
+        thread = new Thread(this::serve, "pocketop-bar-sock");
         thread.setDaemon(true);
         thread.start();
     }
@@ -91,7 +91,7 @@ final class DesktopBarLink {
             Log.w(TAG, path + " 소켓을 열지 못함: 데스크탑 위 막대의 창이 빨리 갱신되지 않는다", e);
             return;
         }
-        Log.i(TAG, path + " 열림 (게스트의 /run/deck/" + DesktopBar.SOCKET + ")");
+        Log.i(TAG, path + " 열림 (게스트의 /run/pocketop/" + DesktopBar.SOCKET + ")");
         while (true) {
             LocalSocket c;
             try {
@@ -107,7 +107,7 @@ final class DesktopBarLink {
                 closeQuietly(c);
                 continue;
             }
-            Thread t = new Thread(() -> { try { talk(c); } finally { conns.decrementAndGet(); } }, "deck-bar-conn");
+            Thread t = new Thread(() -> { try { talk(c); } finally { conns.decrementAndGet(); } }, "pocketop-bar-conn");
             t.setDaemon(true);
             t.start();
         }
@@ -157,7 +157,7 @@ final class DesktopBarLink {
     }
 
     private void set(String want, LocalSocket from) {
-        if (owner != null && owner != from) closeQuietly(owner);   // 옛 주인(deck-bar-say open)을 끝낸다
+        if (owner != null && owner != from) closeQuietly(owner);   // 옛 주인(pocketop-bar-say open)을 끝낸다
         owner = from;
         if (want == null ? open == null : want.equals(open)) return;
         Log.i(TAG, "데스크탑 위 막대 창: " + (want == null ? "닫힘 (" + open + ")" : "열림 " + want));

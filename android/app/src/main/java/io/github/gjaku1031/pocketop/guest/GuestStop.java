@@ -74,7 +74,7 @@ final class GuestStop {
                 }
             }
         } catch (IOException | DirectoryIteratorException e) {
-            android.util.Log.w("DeckGuestInstall", "프로세스 목록을 읽지 못함", e);
+            android.util.Log.w("PocketopGuestInstall", "프로세스 목록을 읽지 못함", e);
         }
         return out;
     }

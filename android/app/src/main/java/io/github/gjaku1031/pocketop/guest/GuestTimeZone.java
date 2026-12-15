@@ -10,7 +10,7 @@ import java.nio.file.StandardCopyOption;
 
 /**
  * 우분투의 시간대 파일을 폰의 시간대로 맞춘다 (#61): {@code /etc/timezone} 의 이름과 {@code /etc/localtime} 링크.
- * 켜 둔 셸은 명령마다 앞의 파일을 다시 읽는다 (guest/assets/linux/deck-timezone). 안드로이드 API 를 쓰지 않는다 (GuestTimeZoneTest).
+ * 켜 둔 셸은 명령마다 앞의 파일을 다시 읽는다 (guest/assets/linux/pocketop-timezone). 안드로이드 API 를 쓰지 않는다 (GuestTimeZoneTest).
  */
 final class GuestTimeZone {
     private GuestTimeZone() { }
@@ -22,7 +22,7 @@ final class GuestTimeZone {
         byte[] want = (id + "\n").getBytes(StandardCharsets.UTF_8);
         Path name = etc.resolve("timezone");
         if (!Files.isRegularFile(name) || !java.util.Arrays.equals(Files.readAllBytes(name), want)) {
-            Path tmp = etc.resolve(".timezone.deck-new");
+            Path tmp = etc.resolve(".timezone.pocketop-new");
             Files.write(tmp, want);
             Files.move(tmp, name, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             changed = true;
@@ -31,7 +31,7 @@ final class GuestTimeZone {
         if (!new File(root, "usr/share/zoneinfo/" + id).isFile()) return changed;
         Path link = etc.resolve("localtime"), target = Paths.get("../usr/share/zoneinfo/" + id);
         if (!Files.isSymbolicLink(link) || !Files.readSymbolicLink(link).equals(target)) {
-            Path tmp = etc.resolve(".localtime.deck-new");
+            Path tmp = etc.resolve(".localtime.pocketop-new");
             Files.deleteIfExists(tmp);
             Files.createSymbolicLink(tmp, target);
             Files.move(tmp, link, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);

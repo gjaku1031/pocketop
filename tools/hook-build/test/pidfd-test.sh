@@ -1,5 +1,5 @@
 #!/bin/bash
-# 옛 커널에서 ghostty 의 pidfd 호출을 훅이 대신 답하는지 시험 (deck/pidfd.c, patches/deck-59-pidfd.patch, #59).
+# 옛 커널에서 ghostty 의 pidfd 호출을 훅이 대신 답하는지 시험 (pocketop/pidfd.c, patches/pocketop-59-pidfd.patch, #59).
 # 임시 rootfs(이 기계의 ld.so·libc 사본 + 훅 + 시험 프로그램)를 앱이 게스트를 띄우는 방식대로 돌린다. 옛 커널은 seccomp 로 흉내 낸다 (old-kernel.c).
 # usage: tools/hook-build/test/pidfd-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc 와 정적 libc)
 set -euo pipefail
@@ -13,7 +13,7 @@ mkdir -p "$lib" "$root/usr/bin" "$root/tmp"
 ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
 cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
 cp "$hook" "$root/usr/lib/libddnatv-hook.so"
-# 1.4 라고 적는다: 쓰기 칸 모음이 없는 프로그램이라, 아니면 deck/ghostty-pool.c 가 한 줄 알린다 (pocketop#150)
+# 1.4 라고 적는다: 쓰기 칸 모음이 없는 프로그램이라, 아니면 pocketop/ghostty-pool.c 가 한 줄 알린다 (pocketop#150)
 gcc -O2 -pie -fPIE -Wl,--package-metadata='{"version":"1.4.0"}' -o "$root/usr/bin/ghostty" "$here/pidfd-test.c"
 cp "$root/usr/bin/ghostty" "$root/usr/bin/other"
 gcc -O2 -static -o "$t/old-kernel" "$here/old-kernel.c"

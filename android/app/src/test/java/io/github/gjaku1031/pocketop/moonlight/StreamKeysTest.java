@@ -53,7 +53,7 @@ class StreamKeysTest {
 
     @Test
     void 키보드의_한영_한자_키는_PC_의_한영_한자_키로() {
-        // 리눅스 스캔코드 122(KEY_HANGEUL)·123(KEY_HANJA)을 안드로이드는 KANA·EISU 로 준다. 상류 표에는 없어 Deck 이 더했다
+        // 리눅스 스캔코드 122(KEY_HANGEUL)·123(KEY_HANJA)을 안드로이드는 KANA·EISU 로 준다. 상류 표에는 없어 Pocketop 이 더했다
         assertEquals(0x15, keys.vk(KeyEvent.KEYCODE_KANA, 122, -1), "VK_HANGUL");
         assertEquals(0x19, keys.vk(KeyEvent.KEYCODE_EISU, 123, -1), "VK_HANJA");
     }

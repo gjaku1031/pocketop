@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 
 import org.json.JSONObject;
@@ -45,9 +45,9 @@ class ScreenCallsTest {
             @Override public List<TermTheme> importedThemes() { return List.of(); }
         });
         DeveloperCommands.add(cs, new DeveloperCommands.Port() {
-            @Override public void set(boolean on) { store.put(DeckSettings.DEVELOPER, on); }
-            @Override public boolean on() { return Boolean.TRUE.equals(store.get(DeckSettings.DEVELOPER)); }
-            @Override public void serverAgents(boolean on) { store.put(DeckSettings.SERVER_AGENTS, on); }
+            @Override public void set(boolean on) { store.put(PocketopSettings.DEVELOPER, on); }
+            @Override public boolean on() { return Boolean.TRUE.equals(store.get(PocketopSettings.DEVELOPER)); }
+            @Override public void serverAgents(boolean on) { store.put(PocketopSettings.SERVER_AGENTS, on); }
         });
     }
 
@@ -69,25 +69,25 @@ class ScreenCallsTest {
     @Test void 화면에서_바꾼_값을_MCP_가_같게_읽는다() throws Exception {
         assertFalse(tap("settings_set", () -> Map.of("key", "phoneTextSize", "value", "28")).error);
         assertTrue(mcp("settings_get", Map.of("key", "phoneTextSize")).text.startsWith("phoneTextSize = 28"));
-        assertFalse(tap("settings_set", () -> Map.of("key", "deckColor", "value", "plum")).error);
-        assertTrue(mcp("settings_get", Map.of("key", "deckColor")).text.startsWith("deckColor = plum"));
+        assertFalse(tap("settings_set", () -> Map.of("key", "phoneColor", "value", "plum")).error);
+        assertTrue(mcp("settings_get", Map.of("key", "phoneColor")).text.startsWith("phoneColor = plum"));
     }
 
     @Test void MCP_가_바꾼_값을_화면이_같게_보인다() {
         // 화면은 저장된 값을 SettingsPage 로 그린다: 저장된 꼴(정수·글)이 화면이 읽는 꼴과 같아야 한다
         assertFalse(mcp("settings_set", Map.of("key", "phoneTextSize", "value", "40")).error);
         assertFalse(mcp("settings_set", Map.of("key", "language", "value", "en")).error);
-        assertEquals(40, store.get(DeckSettings.PHONE_TEXT_SIZE));
-        assertEquals("en", store.get(DeckSettings.LANGUAGE));
+        assertEquals(40, store.get(PocketopSettings.PHONE_TEXT_SIZE));
+        assertEquals("en", store.get(PocketopSettings.LANGUAGE));
     }
 
     @Test void 잇달아_누른_더하기는_누른_만큼_간다() throws Exception {
-        store.put(DeckSettings.PHONE_TEXT_SIZE, 20);
+        store.put(PocketopSettings.PHONE_TEXT_SIZE, 20);
         CompletableFuture<Reply> last = null;
         for (int i = 0; i < 5; i++)
-            last = press("settings_set", () -> Map.of("key", "phoneTextSize", "value", String.valueOf((Integer) store.get(DeckSettings.PHONE_TEXT_SIZE) + 1)));
+            last = press("settings_set", () -> Map.of("key", "phoneTextSize", "value", String.valueOf((Integer) store.get(PocketopSettings.PHONE_TEXT_SIZE) + 1)));
         last.get(10, TimeUnit.SECONDS);
-        assertEquals(25, store.get(DeckSettings.PHONE_TEXT_SIZE));
+        assertEquals(25, store.get(PocketopSettings.PHONE_TEXT_SIZE));
     }
 
     @Test void 화면과_MCP_가_같이_바꿔도_하나씩_돈다() throws Exception {
@@ -103,14 +103,14 @@ class ScreenCallsTest {
 
     @Test void 개발자_옵션은_허용해야_켜지고_settings_set_으로는_못_켠다() throws Exception {
         assertTrue(tap("developer_on", Map::of).error);
-        assertFalse(store.containsKey(DeckSettings.DEVELOPER));
+        assertFalse(store.containsKey(PocketopSettings.DEVELOPER));
         assertFalse(phone.asked.get(0).contains("Claude"), "사람이 화면에서 누른 것이다: " + phone.asked);
         phone.allow = true;
         assertFalse(tap("developer_on", Map::of).error);
-        assertEquals(true, store.get(DeckSettings.DEVELOPER));
+        assertEquals(true, store.get(PocketopSettings.DEVELOPER));
         assertFalse(tap("developer_off", Map::of).error);
         assertEquals(2, phone.asked.size(), "끄기는 묻지 않는다");
-        assertTrue(mcp("settings_set", Map.of("key", DeckSettings.DEVELOPER, "value", "true")).error);
+        assertTrue(mcp("settings_set", Map.of("key", PocketopSettings.DEVELOPER, "value", "true")).error);
     }
 
     @Test void 허용을_기다리는_동안에도_설정은_바뀐다() throws Exception {

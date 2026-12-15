@@ -13,7 +13,7 @@ import io.github.gjaku1031.pocketop.mcp.ExtensionCommands;
 import io.github.gjaku1031.pocketop.mcp.McpStatus;
 import io.github.gjaku1031.pocketop.mcp.Phone;
 import io.github.gjaku1031.pocketop.mcp.Reply;
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.TestNotices;
 import io.github.gjaku1031.pocketop.notice.UnlockSkip;
@@ -127,8 +127,8 @@ class AgentExtensionsTest {
     @Test void 설치는_폰에서_허용하기_전에는_게스트에_깔지_않는다() throws Exception {
         official(manifest("ssh", "1.0.0"));
         FutureTask<Reply> f = call("extension install ssh");
-        DeckRequest asked = TestNotices.first(notices).request();
-        assertEquals(DeckRequest.Kind.APPROVE, asked.kind());
+        PocketopRequest asked = TestNotices.first(notices).request();
+        assertEquals(PocketopRequest.Kind.APPROVE, asked.kind());
         assertTrue(asked.list().about().contains("Claude 가 부탁한 일"), asked.list().about());
         assertEquals(List.of("check"), port.commands());
         assertFalse(new File(port.guestRoot(), "opt/pocketop/ext").exists());
@@ -297,7 +297,7 @@ class AgentExtensionsTest {
         port.installed(manifest("ssh", "1.0.0"), "official");
         plan("\"data\": [\"/home/ubuntu/.config/pocketop/ssh/\"]");
         FutureTask<Reply> f = call("extension remove ssh purge=true");
-        DeckRequest asked = TestNotices.first(notices).request();
+        PocketopRequest asked = TestNotices.first(notices).request();
         assertTrue(asked.list().groups().stream().anyMatch(g -> g.loud() && g.lines().contains("/home/ubuntu/.config/pocketop/ssh/")), asked.list().toString());
         assertNull(asked.option(), "바뀐 파일이 없으면 고를 것도 없다");
         assertEquals(List.of("plan-uninstall"), port.commands());
@@ -316,7 +316,7 @@ class AgentExtensionsTest {
         plan("");
         port.open = java.util.Set.of("ssh");
         FutureTask<Reply> f = call("extension remove ssh");
-        DeckRequest asked = TestNotices.first(notices).request();
+        PocketopRequest asked = TestNotices.first(notices).request();
         assertTrue(asked.list().about().contains("에서 연 프로그램이 닫혀요."), asked.list().about());
         notices.deny(TestNotices.first(notices).id());
         assertTrue(get(f).error);
@@ -348,7 +348,7 @@ class AgentExtensionsTest {
         for (boolean keep : new boolean[]{true, false}) {
             port.calls.clear();
             FutureTask<Reply> f = call("extension remove ssh");
-            DeckRequest asked = TestNotices.first(notices).request();
+            PocketopRequest asked = TestNotices.first(notices).request();
             assertTrue(asked.option().contains("그대로 두기"));
             assertTrue(asked.list().groups().stream().anyMatch(g -> g.lines().contains("\"~/.config/a b\"")), asked.list().toString());
             allow(keep);

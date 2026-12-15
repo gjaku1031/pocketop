@@ -81,7 +81,7 @@ class McpServerTest {
         assertTrue(ext.has("io.modelcontextprotocol/tasks") && ext.has("io.modelcontextprotocol/skills"));
         assertTrue(r.getJSONObject("capabilities").has("tools") && r.getJSONObject("capabilities").has("resources"), "스킬 확장은 resources 도 선언해야 한다");
         assertEquals("안내문", r.getString("instructions"));
-        assertEquals("deck", r.getJSONObject("_meta").getJSONObject("io.modelcontextprotocol/serverInfo").getString("name"));
+        assertEquals("pocketop", r.getJSONObject("_meta").getJSONObject("io.modelcontextprotocol/serverInfo").getString("name"));
     }
 
     @Test void 모르는_판은_지원하는_판을_알려_거절한다() throws Exception {

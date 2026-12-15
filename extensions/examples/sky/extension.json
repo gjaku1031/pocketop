@@ -22,7 +22,7 @@
         { "image": "pictures/morning.png", "label": { "en": "Morning", "ko": "아침" } },
         { "image": "pictures/evening.png", "label": { "en": "Evening", "ko": "저녁" } }
       ],
-      "deck": "wallpaper",
+      "pocketop": "wallpaper",
       "desktop": "wallpaper"
     },
     {

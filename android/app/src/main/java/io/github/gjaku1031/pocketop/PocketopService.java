@@ -1,0 +1,262 @@
+package io.github.gjaku1031.pocketop;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.guest.GuestInstall;
+import io.github.gjaku1031.pocketop.guest.GuestWork;
+import io.github.gjaku1031.pocketop.setup.Guide;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+/**
+ * 세션 유지용 포그라운드 서비스. 프로세스를 붙잡아 두어, 화면이 닫히거나 최근 앱에서 지워도
+ * 세션({@link Session}: 셸·ssh·herdr 연결)이 이어진다. (앱 재설치·강제 종료 시엔 끊김)
+ * 업데이트·재부팅 뒤에는 {@link AutoStartReceiver} 가, 그래도 꺼져 있으면 {@link WatchdogJob} 이 다시 띄운다.
+ */
+public class PocketopService extends Service {
+    static final String CHANNEL = "pocketop";
+    static final String TAG = "PocketopService";
+    private static final int NOTICE = 1;
+
+    private static PowerManager.WakeLock wake;
+    private static volatile boolean running;
+    /** 매체 쪽 다시 걸기 ({@link #refreshForeground}): startForeground 만 다시 부른다 */
+    static final String ACTION_MEDIA = "io.github.gjaku1031.pocketop.MEDIA_FOREGROUND";
+
+    /** 서비스가 이 프로세스에 떠 있는지. 감시 작업({@link WatchdogJob})이 띄울지 판단할 때 본다 (#65) */
+    static boolean isRunning() { return running; }
+
+    /** 띄운다. 떠 있으면 wake lock 을 지금 상태에 맞춘다: 부르는 쪽은 정하지 않는다 ({@link KeepAwake}) */
+    static void start(Context c) { launch(c, new Intent(c, PocketopService.class)); }
+
+    /** 사용자가 앱의 화면을 열었다 */
+    static void opened(Context c) {
+        keepAwake(c).opened();
+        start(c);
+    }
+
+    /** 이 서비스는 뜨면서 첫 알림 채널을 만든다: 설치 가이드가 알림의 까닭을 보일 때까지 띄우지 않는다 ({@link Guide#holdsNotices}) */
+    private static void launch(Context c, Intent i) {
+        if (Guide.of(c).holdsNotices()) Log.i(TAG, "설치 가이드의 권한 단계 전이라 띄우지 않음");
+        else c.startForegroundService(i);
+    }
+
+    /**
+     * 게스트가 폰 카메라·마이크를 연다 (#420 T1): 포그라운드 서비스를 다시 걸어 형식(camera|microphone)을 받은 권한대로 단다.
+     * 두 번째부터의 startForeground 는 안드로이드가 그때 앱이 보이는지 다시 보지만, 한 번 얻은 카메라·마이크(while-in-use)는 잃지 않는다.
+     * 카메라({@code camera})·마이크({@code media.Mic})가 장치를 열기 바로 전에 부른다
+     */
+    public static void mediaOpening(Context c) { launch(c, new Intent(c, PocketopService.class).setAction(ACTION_MEDIA)); }
+
+    /**
+     * 앱의 화면이 보일 때마다 포그라운드 서비스를 다시 건다 (#420). 서비스가 아직 없으면 띄운다
+     */
+    public static void refreshForeground(Context c) {
+        keepAwake(c).opened();
+        mediaOpening(c);
+    }
+
+    /** 긴 일(우분투 설치, #230)을 하는 동안 프로세스가 죽지 않게 포그라운드 서비스를 띄운다. wake lock 은 일이 도는 동안 쥔다 ({@link KeepAwake}) */
+    public static void keepAlive(Context c) { start(c); }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        running = true;
+        Context app = getApplicationContext();
+        WatchdogJob.schedule(app);
+        // 업데이트 확인: 지금 한 번, 그 뒤 한 시간마다 (#6). 새 버전은 Pocketop 알림이 묻는다 (update/UpdateOffer)
+        io.github.gjaku1031.pocketop.update.Updater.get(app).startPeriodic();
+        // 기준 화면을 모니터로 (#242): 지금 모니터가 있으면 걸고, 그 뒤 꽂을 때마다. Activity 가 없어도 듣는다
+        io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app).start();
+        // 무선 디버깅 연결 하나를 모니터가 꽂힌 동안 쥔다 (#72): 일마다 새로 붙으면 안드로이드가 그때마다 알림을 띄운다
+        io.github.gjaku1031.pocketop.pacesetter.PhoneLinkFeed.of(app).follow(io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor());
+        // 페어링한 키가 7일 뒤에 풀리지 않게 (#72)
+        io.github.gjaku1031.pocketop.pacesetter.AndroidKeyExpiry.of(app).start();
+        io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(app);   // 도는 주사율을 듣기 시작한다 (#408): 문라이트·데스크탑보다 먼저 재 둔다
+        // 메인 프로세스만 죽었다 다시 떴으면 돌고 있는 데스크탑을 묶는다. 아래의 메모리 정리보다 먼저: 안 묶으면 그것이 데스크탑을 죽인다 (F-150)
+        compositor = new io.github.gjaku1031.pocketop.gui.CompositorHold(app);
+        compositor.holdIfRunning();
+        // 메모리 몰아주기 (#312): 모니터가 꽂혀 있는 동안. Activity 가 없어도 (#353)
+        io.github.gjaku1031.pocketop.memory.MemoryKeeper.of(app).follow(io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor());
+        // 자식 프로세스 한도 풀기 (#21): 모니터가 꽂힐 때와 셸 길이 막 됐을 때. 안 풀면 안드로이드가 데스크탑의 프로그램을 죽인다
+        io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper.of(app).follow(
+                io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor(), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app));
+        // 연결 순간 경주 (#271·#270, 설정 monitorHz 기본 120): 켜 두었으면 셸 uid 의 상주가 모니터를 꽂기 전부터 떠 있게 한다 (release 빌드도)
+        io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).start();
+        // 입력을 셸에서 읽는 길 (ADR-0037, 기본 끔): 켜 두었으면 입력 상주가 떠 있게 하고, 키보드·마우스가 가는 곳을 알림 글에 둔다
+        io.github.gjaku1031.pocketop.shellinput.ShellInput.of(app).start();
+        io.github.gjaku1031.pocketop.shellinput.ShellInput.of(app).watchNotice(noticeChanged);
+        // 재부팅이 끈 무선 디버깅을 다시 켠다 (#18). 켜지면 위의 기준 화면과 경주가 듣고 붙는다
+        io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.of(app).start();
+        // MCP 서버 (#302): 게스트의 Claude Code 가 /run/pocketop/mcp.sock 으로 붙는다. 화면이 없어도 세션이 사는 동안 듣는다
+        PocketopMcp.get(app).start();
+        // 깊은 진단 (#29): 앞 프로세스가 켜 두고 죽었으면 남은 시간만큼 잇는다
+        io.github.gjaku1031.pocketop.report.DeepDiagnosis.of(app).follow(() -> io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor().describe()
+                + " | " + io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(app).describe() + " | " + Session.get(app).moonlight().debug("frames"));
+        // 앞 프로세스가 하다 죽은 일을 차례로 잇는다 (#127). 우분투 일이 먼저다: 확장을 되돌리려면 우분투와 dpkg 가 성해야 한다.
+        // 우분투 일이 이어졌으면 확장 일(#34)은 여기서 물러나고 우분투 일이 끝날 때 한다 (GuestInstall.Programs.workDone)
+        // 그다음에 확장의 서비스를 띄운다 (#36): 되돌린 뒤라야 어느 판의 것을 띄울지 안다
+        new Thread(() -> {
+            GuestInstall.get(app);   // 끊긴 다시 설치나 가져오기가 바꾸다 만 우분투를 먼저 제자리로 돌린다
+            PocketopMcp.get(app).resumeCut();
+            ((PocketopApp) app).extensions().recoverAndTell();
+            ((PocketopApp) app).services().on();
+            ((PocketopApp) app).extensionsAgain();   // 우분투가 바뀌었으면 묻는다 (#35)
+        }, "pocketop-resume-cut").start();
+        ((PocketopApp) app).listenExtensions();   // 확장의 부탁 (#70): 게스트의 pocketop-ext 가 /run/pocketop/ext.sock 으로 붙는다
+        // 게스트 웹캠 (#420): 게스트 /dev/video0 이 붙는 /run/pocketop/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다
+        io.github.gjaku1031.pocketop.camera.CameraFeed.get(app).start();
+        io.github.gjaku1031.pocketop.capability.DexWatch.start(app);   // DeX 가 모니터를 가져가면 Pocketop 알림 (#20)
+        // 게스트 herdr 알림 소켓 (#412): 데스크탑 ghostty·폰 터미널 안 herdr 의 알림. Activity 가 없어도 받는다
+        Session.get(app).listenAlerts();
+        // 우분투를 까는 동안의 진행을 상시 알림에 (#24)
+        GuestInstall.get(app).addListener(jobListener);
+        GuestWork.PROCESS.addObserver(workListener);
+        workListener.run();   // 이 서비스를 띄운 일은 이미 시작됐을 수 있다 (keepAlive)
+        // 우분투를 다 깔았을 때 화면이 이미 보이고 있을 수 있다. 이어서 시작하는 일이 있으면 그것이 먼저라 잠깐 뒤에 본다
+        GuestInstall guest = GuestInstall.get(app);
+        guestJob = () -> {
+            boolean now = guest.running();
+            if (guestRunning.getAndSet(now) && !now) main.postDelayed(((PocketopApp) app)::extensionsAgain, 5000);
+        };
+        guest.addListener(guestJob);
+        // 켜 둔 우분투 셸도 폰의 시간대를 따르게 (#61)
+        zoneOff = TimeZoneWatch.on(app, () -> new Thread(io.github.gjaku1031.pocketop.guest.LinuxRuntime::syncTimeZone, "pocketop-timezone").start());
+    }
+
+    /** 받는 바이트마다 불린다: 1초에 한 번만 알림을 고친다 */
+    private static final long NOTICE_MS = 1000;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final java.util.concurrent.atomic.AtomicBoolean noticeDue = new java.util.concurrent.atomic.AtomicBoolean();
+    private final GuestInstall.Listener jobListener = () -> { if (noticeDue.compareAndSet(false, true)) main.postDelayed(this::updateNotice, NOTICE_MS); };
+    /** 설치나 백업이 시작되고 끝남. 시작할 때 바로 적는다: 알림을 고칠 때(1초 뒤) 보면 곧바로 실패한 일은 이미 끝나 있다 (#128) */
+    private final Runnable workListener = () -> {
+        if (GuestWork.PROCESS.now() != null) seen = false;
+        main.post(this::applyAwake);
+        jobListener.onChanged();
+    };
+    /** 키보드·마우스가 가는 곳이 바뀜 (#85): 글만 고친다 (startForeground 를 다시 부르면 카메라·마이크 자격을 다시 본다) */
+    private final Runnable noticeChanged = this::updateNotice;
+    /** 지금 알림에 뜬 것. startForeground 전에는 null */
+    private SessionNotice shown;
+    /** 마지막 우분투 일이 끝난 뒤 사람이 앱을 보았다 */
+    private volatile boolean seen = true;
+
+    private void updateNotice() {
+        noticeDue.set(false);
+        if (!running || shown == null) return;   // startForeground 전에는 고칠 알림이 없다
+        SessionNotice now = now();
+        if (!now.equals(shown)) getSystemService(NotificationManager.class).notify(NOTICE, build(now));
+    }
+
+    private SessionNotice now() { return SessionNotice.of(GuestInstall.get(this), seen, io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this).notice()); }
+
+    private Notification build(SessionNotice s) {
+        shown = s;
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, PocketopActivity.class),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder b = new Notification.Builder(this, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_menu_manage)
+                .setContentTitle(s.title())
+                .setContentText(s.text())
+                .setContentIntent(open)
+                .setOnlyAlertOnce(true)
+                .setOngoing(true);
+        if (s.percent() != SessionNotice.NONE) b.setProgress(100, Math.max(0, s.percent()), s.percent() == SessionNotice.UNKNOWN);
+        return b.build();
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.session_channel), NotificationManager.IMPORTANCE_LOW));
+        if (GuestWork.PROCESS.now() == null && intent != null && ACTION_MEDIA.equals(intent.getAction())) seen = true;   // 화면이 보일 때마다 이 길로 온다
+        startForeground(NOTICE, build(now()), mediaTypes());
+        if (intent != null && ACTION_MEDIA.equals(intent.getAction())) {
+            ((PocketopApp) getApplication()).extensionsAgain();   // 화면이 보일 때마다 이 길로 온다: 전에 답이 없었던 물음도 여기서 다시 묻는다
+        }
+        applyAwake();
+        return START_STICKY;
+    }
+
+    /**
+     * 포그라운드 서비스 형식 (#420): 받은 권한만큼 카메라·마이크. 매니페스트의 camera|microphone 안에서 고른다.
+     * targetSdk 28 에서는 형식이 아니라 'Pocketop 이 보일 때 startForeground 를 불렀는지'가 화면이 꺼진 동안의 카메라·마이크를 정한다
+     * (PocketopActivity.onResume 이 다시 부른다). 권한 없이 형식을 달면 안드로이드 14+ 가 경고하므로 받은 것만 단다. 권한을 받은 뒤에는
+     * 권한 창이 닫히며 onResume 이 다시 불러 형식이 늘어난다
+     */
+    private int mediaTypes() {
+        int t = 0;
+        if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            t |= android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            t |= android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+        return t;
+    }
+
+    private static KeepAwake keepAwake(Context c) {
+        android.content.SharedPreferences opened = c.getSharedPreferences("pocketop-opened", Context.MODE_PRIVATE);
+        return new KeepAwake(new KeepAwake.Port() {
+            @Override public boolean setting() {
+                return "on".equals(new io.github.gjaku1031.pocketop.settings.PocketopSettings(c).getString(io.github.gjaku1031.pocketop.settings.PocketopSettings.KEEP_AWAKE));
+            }
+            @Override public boolean busy() { return GuestWork.PROCESS.now() != null; }
+            @Override public String life() {
+                try {
+                    return android.provider.Settings.Global.getInt(c.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 0)
+                            + ":" + c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
+                } catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }   // 저 자신이다
+            }
+            @Override public String openedLife() { return opened.getString("life", null); }
+            @Override public void openedLife(String life) { opened.edit().putString("life", life).apply(); }
+        });
+    }
+
+    /** wake lock 을 지금 상태에 맞춘다. 메인 스레드 */
+    private void applyAwake() {
+        if (!running) return;
+        boolean on = keepAwake(this).wanted();
+        if (on && wake == null) {
+            wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pocketop:session");
+            wake.acquire();
+            Log.i(TAG, "wake lock on");
+        } else if (!on && wake != null) {
+            wake.release();
+            wake = null;
+            Log.i(TAG, "wake lock off");
+        }
+    }
+
+    /** 화면 없이 되살아난 동안 컴포지터를 붙잡는 것 (F-150) */
+    private io.github.gjaku1031.pocketop.gui.CompositorHold compositor;
+    private final java.util.concurrent.atomic.AtomicBoolean guestRunning = new java.util.concurrent.atomic.AtomicBoolean();
+    private io.github.gjaku1031.pocketop.guest.GuestInstall.Listener guestJob;
+
+    /** 시간대 듣기를 그만두는 것 */
+    private Runnable zoneOff;
+
+    @Override public void onDestroy() {
+        running = false;
+        compositor.release();
+        io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this).unwatchNotice(noticeChanged);
+        GuestInstall.get(this).removeListener(jobListener);
+        GuestWork.PROCESS.removeObserver(workListener);
+        if (guestJob != null) GuestInstall.get(this).removeListener(guestJob);
+        main.removeCallbacksAndMessages(null);
+        if (zoneOff != null) { zoneOff.run(); zoneOff = null; }
+        io.github.gjaku1031.pocketop.update.Updater.get(this).stopPeriodic();
+        if (wake != null) { wake.release(); wake = null; }
+        super.onDestroy();
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+}

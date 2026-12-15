@@ -23,20 +23,20 @@ import java.io.OutputStream;
 import java.util.List;
 
 /**
- * 게스트 웹캠의 앱 쪽 (#420): 파일 소켓 {@code files/.wayland-rt/camera.sock} = 게스트 {@code /run/deck/camera.sock}.
- * 게스트 훅의 가짜 V4L2 장치(tools/hook-build/deck/camera.c)가 장치를 한 번 열 때마다 연결 하나로 붙는다 (T6). 규약은 그 파일 머리말:
+ * 게스트 웹캠의 앱 쪽 (#420): 파일 소켓 {@code files/.wayland-rt/camera.sock} = 게스트 {@code /run/pocketop/camera.sock}.
+ * 게스트 훅의 가짜 V4L2 장치(tools/hook-build/pocketop/camera.c)가 장치를 한 번 열 때마다 연결 하나로 붙는다 (T6). 규약은 그 파일 머리말:
  * <ul>
- * <li>{@code open <프로그램>} → {@code size <가로> <세로>}: 설정 {@code DeckSettings.CAMERA_ORIENTATION} 의 크기 하나 (T9).</li>
+ * <li>{@code open <프로그램>} → {@code size <가로> <세로>}: 설정 {@code PocketopSettings.CAMERA_ORIENTATION} 의 크기 하나 (T9).</li>
  * <li>{@code on} → {@code ok} 뒤 프레임(머리 16바이트 + I420). 카메라는 여기서만 켠다 (T4).
  *     다른 연결이 찍는 중이면 {@code busy}(게스트 EBUSY, T8), 권한이 없으면 {@code denied}(게스트 EACCES)와 폰 권한 창.
  *     카메라 고르기가 '끄기' 면 권한을 보지 않고 켜서 검은 프레임을 보낸다 (사용자 12-06).</li>
  * <li>{@code off} → 카메라를 끄고 끝 머리(크기 0). 연결이 끊겨도 끈다.</li>
  * </ul>
- * 메인 프로세스({@code DeckService})에서 돈다 (T1): '사용 중'({@link MediaInUse})이 메인 프로세스 값이다.
- * 폴더가 앱 전용(0700)이라 Deck 의 uid 만 붙지만 붙은 쪽 uid 를 한 번 더 본다 ({@code mcp.McpSocket} 과 같다).
+ * 메인 프로세스({@code PocketopService})에서 돈다 (T1): '사용 중'({@link MediaInUse})이 메인 프로세스 값이다.
+ * 폴더가 앱 전용(0700)이라 Pocketop 의 uid 만 붙지만 붙은 쪽 uid 를 한 번 더 본다 ({@code mcp.McpSocket} 과 같다).
  */
 public final class CameraFeed {
-    static final String TAG = "DeckCamera";
+    static final String TAG = "PocketopCamera";
     /** 앱 files/.wayland-rt 안 이름 */
     static final String SOCKET = "camera.sock";
 
@@ -95,13 +95,13 @@ public final class CameraFeed {
 
     public synchronized void start() {
         if (thread != null) return;
-        thread = new Thread(this::serve, "deck-camera-accept");
+        thread = new Thread(this::serve, "pocketop-camera-accept");
         thread.setDaemon(true);
         thread.start();
     }
 
     private void serve() {
-        // 게스트 /run/deck 이 묶이는 앱 폴더 (마이크 mic.fifo 와 같은 자리)
+        // 게스트 /run/pocketop 이 묶이는 앱 폴더 (마이크 mic.fifo 와 같은 자리)
         File path = io.github.gjaku1031.pocketop.guest.LinuxRuntime.guestRun(SOCKET);
         LocalServerSocket listen;
         try {
@@ -116,7 +116,7 @@ public final class CameraFeed {
             Log.e(TAG, path + " 소켓을 열지 못함: 게스트 웹캠 장치가 열리지 않는다", e);
             return;
         }
-        Log.i(TAG, path + " 열림 (게스트 /run/deck/camera.sock, 웹캠 /dev/video0)");
+        Log.i(TAG, path + " 열림 (게스트 /run/pocketop/camera.sock, 웹캠 /dev/video0)");
         while (true) {
             LocalSocket s;
             try {
@@ -127,7 +127,7 @@ public final class CameraFeed {
                 try { Thread.sleep(1000); } catch (InterruptedException ie) { return; }
                 continue;
             }
-            Thread t = new Thread(new Conn(s)::run, "deck-camera-conn");
+            Thread t = new Thread(new Conn(s)::run, "pocketop-camera-conn");
             t.setDaemon(true);
             t.start();
         }
@@ -150,7 +150,7 @@ public final class CameraFeed {
     public static String status(String headline) {
         CameraFeed f;
         synchronized (CameraFeed.class) { f = instance; }
-        if (f == null) return "카메라: 소켓이 열리지 않음 (DeckService 가 뜨기 전)";
+        if (f == null) return "카메라: 소켓이 열리지 않음 (PocketopService 가 뜨기 전)";
         Conn o;
         String denied;
         synchronized (f) { o = f.owner; denied = f.lastDenied; }
@@ -189,8 +189,8 @@ public final class CameraFeed {
             if (n >= 1 && n <= list.size()) key = list.get(n - 1).key;
         }
         if (key == null) return "쓰는 법: camera use <번호|off> (번호는 gui \"camera status\" 목록)";
-        new io.github.gjaku1031.pocketop.settings.DeckSettings(c).setString(io.github.gjaku1031.pocketop.settings.DeckSettings.CAMERA_FACING, key);
-        io.github.gjaku1031.pocketop.settings.SettingEffects.of(c).changed(io.github.gjaku1031.pocketop.settings.DeckSettings.CAMERA_FACING);   // 설정 반영 표 (#459): 찍는 중이면 바로, 폰 타일 부제도
+        new io.github.gjaku1031.pocketop.settings.PocketopSettings(c).setString(io.github.gjaku1031.pocketop.settings.PocketopSettings.CAMERA_FACING, key);
+        io.github.gjaku1031.pocketop.settings.SettingEffects.of(c).changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.CAMERA_FACING);   // 설정 반영 표 (#459): 찍는 중이면 바로, 폰 타일 부제도
         Log.i(TAG, "고름: " + io.github.gjaku1031.pocketop.report.Masked.of(CameraList.label(key, list)) + " [" + key + "]");
         return "카메라 고름: " + CameraList.label(key, list) + (get(c).session() != null ? " (바로)" : " (다음에 켤 때부터)");
     }
@@ -271,12 +271,12 @@ public final class CameraFeed {
                 Log.w(TAG, "게스트 소켓의 보내기 시간 한도를 걸지 못함", e);
             }
             // 화면이 꺼져 있어도 카메라를 쓸 수 있게 포그라운드 서비스를 다시 건다 (T1, 마이크와 같은 길)
-            io.github.gjaku1031.pocketop.DeckService.mediaOpening(app);
+            io.github.gjaku1031.pocketop.PocketopService.mediaOpening(app);
             Log.i(TAG, "켬: " + prog + " 가 " + w + "x" + h + " 를 엶 (" + c.key + ")");
             CameraSession s = new CameraSession(app, c.portrait, w, h, fd.getFd(), prog, this::gone);
             session = s;
             // 권한을 받은 뒤의 켜기: 앞서 거절된 연결이 켠 권한 없음은 더 맞지 않다 ('끄기' 로 켠 것이면 권한은 여전히 없다).
-            // 권한 요청 결과 callback 으로만 풀면 모자란다: 사용자가 설정 앱에서 권한을 켜면 Deck 에는 callback 이 오지 않는다
+            // 권한 요청 결과 callback 으로만 풀면 모자란다: 사용자가 설정 앱에서 권한을 켜면 Pocketop 에는 callback 이 오지 않는다
             if (MediaPermission.granted(app, MediaInUse.Kind.CAMERA)) clearDenied(null);
             // 머리줄 '카메라 사용 중 · chrome' 또는 '카메라 꺼짐 · chrome' 은 세션이 고른 것을 보고 적는다
             s.start();

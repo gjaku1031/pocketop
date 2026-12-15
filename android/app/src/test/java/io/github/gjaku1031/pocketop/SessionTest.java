@@ -233,7 +233,7 @@ class SessionTest {
 
     @Test
     void 게스트_거르개가_보낸_herdr_알림은_프로세스가_뜰_때_한_번_연_소켓으로_와서_붙은_쪽이_없어도_알린다() {
-        session.listenAlerts();   // DeckService.onCreate: Activity 가 붙기 전 (#412 리뷰)
+        session.listenAlerts();   // PocketopService.onCreate: Activity 가 붙기 전 (#412 리뷰)
         assertEquals(1, platform.guestAlerts.size(), "Activity 없이 연다");
         platform.guestAlerts.get(0).onAlert("dev", "", "빌드: 끝남");   // 데스크탑 ghostty 안 herdr (Activity 없음)
         assertEquals(List.of("빌드 | 끝남"), platform.alerts);

@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 docs/third-party.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 docs/third-party.md
 // 원본: DroidDeck (https://github.com/Droid-Deck/DroidDeck), GPL-3.0
 #include <stdio.h>
 #include <stdlib.h>
@@ -195,7 +195,7 @@ static uint16_t g_fmt_table_n;
 dev_t g_main_device;
 
 static dev_t dmabuf_render_node(void) {
-    /* Deck: 앱은 /dev/dri 를 못 쓰고, 게스트는 KGSL 을 가짜 /dev/dri/renderD128 로 본다 — 그 장치 번호를 알린다 */
+    /* Pocketop: 앱은 /dev/dri 를 못 쓰고, 게스트는 KGSL 을 가짜 /dev/dri/renderD128 로 본다 — 그 장치 번호를 알린다 */
     static const char *nodes[] = {"/dev/kgsl-3d0", "/dev/dri/renderD128", "/dev/dri/renderD129", "/dev/dri/card0"};
     struct stat st;
     if (g_no_render_node) return 0;

@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 
 /**
  * GitHub Release 하나. tools/ci/release.sh 가 만드는 모양을 읽는다:
- * 개발판은 태그 build-N 과 자산 deck-N.apk, 안정판은 태그 vX.Y.Z 와 자산 pocketop-X.Y.Z.apk ({@link Channel}).
+ * 개발판은 태그 build-N 과 자산 pocketop-N.apk, 안정판은 태그 vX.Y.Z 와 자산 pocketop-X.Y.Z.apk ({@link Channel}).
  * 본문 첫 줄 "versionCode: N", 둘째 줄 "versionName: 이름", 이어서 "- 커밋 제목 (해시)" 목록.
  */
 public final class Release {
@@ -92,7 +92,7 @@ public final class Release {
             Matcher c = COMMIT_LINE.matcher(body);
             while (c.find()) commits.add(c.group(1));
             JSONArray assets = o.getJSONArray("assets");
-            String want = stable ? "pocketop-" + versionName + ".apk" : "deck-" + code + ".apk";
+            String want = stable ? "pocketop-" + versionName + ".apk" : "pocketop-" + code + ".apk";
             for (int i = 0; i < assets.length(); i++) {
                 JSONObject a = assets.getJSONObject(i);
                 if (!want.equals(a.optString("name"))) continue;

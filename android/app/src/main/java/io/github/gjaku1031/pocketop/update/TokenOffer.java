@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.update;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.notice.Outcome;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -17,11 +17,11 @@ public final class TokenOffer {
     static final String KEY = "update-token-unneeded";
 
     private final Updater updater;
-    private final BiConsumer<DeckRequest, Consumer<Outcome>> ask;
+    private final BiConsumer<PocketopRequest, Consumer<Outcome>> ask;
     private boolean asked;
 
     /** @param ask 알림에 세운다. 답은 메인 스레드로 */
-    public TokenOffer(Updater updater, BiConsumer<DeckRequest, Consumer<Outcome>> ask) {
+    public TokenOffer(Updater updater, BiConsumer<PocketopRequest, Consumer<Outcome>> ask) {
         this.updater = updater;
         this.ask = ask;
         updater.addObserver(this::changed);
@@ -30,7 +30,7 @@ public final class TokenOffer {
     private void changed() {
         if (asked || !updater.tokenUnneeded()) return;
         asked = true;
-        ask.accept(DeckRequest.offer(KEY, Texts.get(R.string.token_unneeded_title), Texts.get(R.string.token_unneeded_text), Texts.get(R.string.settings_token_clear), null),
+        ask.accept(PocketopRequest.offer(KEY, Texts.get(R.string.token_unneeded_title), Texts.get(R.string.token_unneeded_text), Texts.get(R.string.settings_token_clear), null),
                 o -> { if (o == Outcome.ALLOWED && updater.tokenUnneeded()) updater.clearToken(); });
     }
 }

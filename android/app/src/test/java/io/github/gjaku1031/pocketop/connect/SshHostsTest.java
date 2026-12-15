@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Arrays;
 import java.util.Collections;
 
-/** 게스트 ~/.ssh/config 에서 연결 목록의 머신 이름 고르기 (#349): deck-herdr-aliases 와 같은 규칙 */
+/** 게스트 ~/.ssh/config 에서 연결 목록의 머신 이름 고르기 (#349): pocketop-herdr-aliases 와 같은 규칙 */
 class SshHostsTest {
     @Test void 한_줄의_여러_이름은_각각_나온_차례대로() {
         assertEquals(Arrays.asList("dev", "devbox", "mac"), SshHosts.parse("Host dev devbox\n  HostName 192.0.2.4\nHost mac\n"));

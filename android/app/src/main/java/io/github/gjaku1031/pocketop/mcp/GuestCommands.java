@@ -16,7 +16,7 @@ public final class GuestCommands {
     public interface Port {
         /** 한 줄 상태: 우분투 판·게스트 판·데스크탑·도는 일 */
         String status();
-        /** 갱신(deck-guest-setup 다시)을 시작한다. 이미 다른 일이 돌면 false */
+        /** 갱신(pocketop-guest-setup 다시)을 시작한다. 이미 다른 일이 돌면 false */
         boolean startRefresh();
         /** 데스크탑 설치(2단계)를 시작한다. 이미 다른 일이 돌면 false */
         boolean startDesktop();

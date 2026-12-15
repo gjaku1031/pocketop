@@ -9,8 +9,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 폰 덱 타일의 자리 (#27, 결정 58·84): 칸 번호 → 타일 id. 홈과 타일이 정해진 페이지({@link Area})가
- * 같은 규칙을 쓴다 (#129). 칸은 왼쪽 위부터 센다. 한 줄에 몇인지는 폰 덱 오른쪽 칸을 보일 때 {@link #COLUMNS}, 끄면 화면 폭이 정하고({@code ui.TileLayout}),
+ * 폰 화면 타일의 자리 (#27, 결정 58·84): 칸 번호 → 타일 id. 홈과 타일이 정해진 페이지({@link Area})가
+ * 같은 규칙을 쓴다 (#129). 칸은 왼쪽 위부터 센다. 한 줄에 몇인지는 폰 화면 오른쪽 칸을 보일 때 {@link #COLUMNS}, 끄면 화면 폭이 정하고({@code ui.TileLayout}),
  * 자리도 따로 기억한다 (#140). 빈칸도 자리라서, 타일 하나가 생기거나 빠져도 나머지는 움직이지 않는다.
  * <ul>
  * <li>지금 없는 타일(아직 없는 마켓, 지운 확장, 새 판이 더한 것을 옛 판이 읽을 때)도 자리를 쥐고 있고 화면에는 빈칸으로 보인다.
@@ -37,16 +37,16 @@ public final class HomeSlots {
     /** 처음 배치 (결정 58). 저장된 글에 남는 이름이라 id 를 바꾸면 자리가 끊긴다 */
     private static final List<String> FIRST = List.of(
             "phoneterm", "ubuntu", "notices", "settings",
-            "deckquit", "market", "", "");
-    /** 모니터 타일이 있던 때의 처음 배치 (#134). 그때부터 쓰던 사람의 타일은 움직이지 않고 그 자리는 빈칸이 된다 ({@link DeckSettings#firstValues}) */
-    static final String HOME_WITH_MONITOR = "phoneterm,ubuntu,monitor,notices,market,settings,deckquit,,moonlight";
+            "pocketopquit", "market", "", "");
+    /** 모니터 타일이 있던 때의 처음 배치 (#134). 그때부터 쓰던 사람의 타일은 움직이지 않고 그 자리는 빈칸이 된다 ({@link PocketopSettings#firstValues}) */
+    static final String HOME_WITH_MONITOR = "phoneterm,ubuntu,monitor,notices,market,settings,pocketopquit,,moonlight";
 
     /** 타일이 정해진 페이지: 자리를 저장하는 설정과 처음 배치. 개수가 바뀌는 목록(마이크·카메라)은 자리를 기억하지 않아 여기에 없다 */
     public enum Area {
-        HOME(DeckSettings.HOME_TILES, FIRST, 2 * COLUMNS),
-        DESKTOP(DeckSettings.DESKTOP_PAGE_TILES, List.of("home", "mouse", "keyboard", "audio", "mic", "camera", "desktopquit"), 2 * COLUMNS),
+        HOME(PocketopSettings.HOME_TILES, FIRST, 2 * COLUMNS),
+        DESKTOP(PocketopSettings.DESKTOP_PAGE_TILES, List.of("home", "mouse", "keyboard", "audio", "mic", "camera", "desktopquit"), 2 * COLUMNS),
         /** 오른쪽 칸을 껐을 때의 홈과 데스크탑 페이지 (#140). 저장된 것은 처음 끌 때 생긴다 ({@link #filled}) */
-        HOME_WIDE(DeckSettings.HOME_TILES_WIDE, HOME), DESKTOP_WIDE(DeckSettings.DESKTOP_PAGE_TILES_WIDE, DESKTOP);
+        HOME_WIDE(PocketopSettings.HOME_TILES_WIDE, HOME), DESKTOP_WIDE(PocketopSettings.DESKTOP_PAGE_TILES_WIDE, DESKTOP);
 
         public final String key;
         private final List<String> first;

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""guest/rootfs/usr/local/lib/deck/desktop_pack.py 의 시험 (#230): 팩의 상태 파일을 공식 base 로 만든 rootfs 에 합치는 규칙.
+"""guest/rootfs/usr/local/lib/pocketop/desktop_pack.py 의 시험 (#230): 팩의 상태 파일을 공식 base 로 만든 rootfs 에 합치는 규칙.
 임시 폴더에 작은 rootfs 를 지어 merge 를 돌린다. 네트워크·게스트 없이 1초 안. 사용법: python3 tools/rootfs/desktop_pack_test.py"""
 import hashlib
 import importlib.util
@@ -11,7 +11,7 @@ import unittest
 # guest/rootfs 아래에 __pycache__ 를 남기지 않는다 (그 폴더는 통째로 APK assets 가 된다)
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("desktop_pack", os.path.join(HERE, "../../guest/rootfs/usr/local/lib/deck/desktop_pack.py"))
+spec = importlib.util.spec_from_file_location("desktop_pack", os.path.join(HERE, "../../guest/rootfs/usr/local/lib/pocketop/desktop_pack.py"))
 dp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(dp)
 
@@ -28,7 +28,7 @@ class Rootfs(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = self.tmp.name
-        for d in ("var/lib/dpkg/triggers", "var/lib/deck/pack", "usr/share/droiddeck/desktop/originals/var/lib/dpkg", "etc"):
+        for d in ("var/lib/dpkg/triggers", "var/lib/pocketop/pack", "usr/share/droiddeck/desktop/originals/var/lib/dpkg", "etc"):
             os.makedirs(os.path.join(self.root, d))
         # 지금 rootfs (공식 base + 1단계): libc6 는 팩보다 새 판, openssh-client 는 1단계에서 깐 것
         self.put("var/lib/dpkg/status", status(pkg("libc6", "2.43-2ubuntu2.7"), pkg("openssh-client", "1:10.2p1-2ubuntu3.8")))
@@ -40,17 +40,17 @@ class Rootfs(unittest.TestCase):
         runtime = [pkg("libc6", "2.43-2ubuntu2.5"), pkg("libx11-6", "2:1.8.12-1"), pkg("droiddeck-runtime", "1.0")]
         self.put("usr/share/droiddeck/desktop/originals/var/lib/dpkg/status", status(*runtime))
         # 팩: 런타임 것 + 데스크탑이 더한 것
-        self.put("var/lib/deck/pack/status", status(*runtime, pkg("kwin-wayland", "4:6.6.6-0ubuntu0.1+droiddeck1", "Depends: libx11-6\n"),
+        self.put("var/lib/pocketop/pack/status", status(*runtime, pkg("kwin-wayland", "4:6.6.6-0ubuntu0.1+droiddeck1", "Depends: libx11-6\n"),
                                                     pkg("openssh-client", "1:10.2p1-2ubuntu3.6"), pkg("droiddeck-desktop", "1.0"),
                                                     pkg("vim-runtime", "2:9.1")))
-        self.put("var/lib/deck/pack/diversions",
+        self.put("var/lib/pocketop/pack/diversions",
                  "/usr/bin/pkexec\n/usr/bin/pkexec.distrib\ndroiddeck-desktop\n"
                  "/usr/share/vim/vim91/doc/tags\n/usr/share/vim/vim91/doc/tags.vim-tiny\nvim-runtime\n"
                  "/usr/lib/os-release\n/usr/lib/os-release.distrib\ndroiddeck-runtime\n"
                  "/usr/lib/aarch64-linux-gnu/libc.so.6\n/somewhere/else\nother\n")
-        self.put("var/lib/deck/pack/triggers-File", "/usr/share/man man-db\n/usr/share/mime shared-mime-info\n")
-        self.put("var/lib/deck/pack/passwd", "root:x:0:0:root:/root:/bin/sh\npolkitd:x:983:983::/:/usr/sbin/nologin\n")
-        self.put("var/lib/deck/pack/group", "root:x:0:\npolkitd:x:983:\n")
+        self.put("var/lib/pocketop/pack/triggers-File", "/usr/share/man man-db\n/usr/share/mime shared-mime-info\n")
+        self.put("var/lib/pocketop/pack/passwd", "root:x:0:0:root:/root:/bin/sh\npolkitd:x:983:983::/:/usr/sbin/nologin\n")
+        self.put("var/lib/pocketop/pack/group", "root:x:0:\npolkitd:x:983:\n")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -89,10 +89,10 @@ class MergeTest(Rootfs):
 
     def test_합치기_전_status_를_한_번만_남긴다(self):
         self.merge()
-        before = self.get("var/lib/deck/status.before-desktop")
+        before = self.get("var/lib/pocketop/status.before-desktop")
         self.assertNotIn("kwin-wayland", before)
         self.merge()
-        self.assertEqual(before, self.get("var/lib/deck/status.before-desktop"))
+        self.assertEqual(before, self.get("var/lib/pocketop/status.before-desktop"))
 
     def test_diversion_은_더한_패키지와_droiddeck_desktop_것만(self):
         self.merge()
@@ -114,7 +114,7 @@ class MergeTest(Rootfs):
         # dpkg 는 한 아키텍처뿐이면 트리거 파일을 ':arm64' 없이 다시 쓴다. 팩은 ':arm64' 를 붙여 적어,
         # 데스크탑 설치를 다시 돌리면 같은 관심이 두 줄이 되어 dpkg 가 'duplicate file trigger interest' 로 멈췄다 (#17 실기)
         self.put("var/lib/dpkg/triggers/File", "/usr/lib/gtk-2.0/2.10.0/immodules libgtk2.0-0t64/noawait\n")
-        self.put("var/lib/deck/pack/triggers-File",
+        self.put("var/lib/pocketop/pack/triggers-File",
                  "/usr/lib/gtk-2.0/2.10.0/immodules libgtk2.0-0t64:arm64/noawait\n/usr/share/mime shared-mime-info\n")
         self.merge()
         self.assertEqual("/usr/lib/gtk-2.0/2.10.0/immodules libgtk2.0-0t64/noawait\n/usr/share/mime shared-mime-info\n",
@@ -123,13 +123,13 @@ class MergeTest(Rootfs):
     def test_트리거는_noawait_가_한쪽에만_있어도_같은_줄이다(self):
         # dpkg 는 (경로, 패키지)마다 관심 하나만 받는다: /noawait 유무가 달라도 겹침이다. 지금 rootfs 것을 남긴다
         self.put("var/lib/dpkg/triggers/File", "/usr/share/icons/hicolor libgtk-3-0t64\n")
-        self.put("var/lib/deck/pack/triggers-File", "/usr/share/icons/hicolor libgtk-3-0t64:arm64/noawait\n")
+        self.put("var/lib/pocketop/pack/triggers-File", "/usr/share/icons/hicolor libgtk-3-0t64:arm64/noawait\n")
         self.merge()
         self.assertEqual("/usr/share/icons/hicolor libgtk-3-0t64\n", self.get("var/lib/dpkg/triggers/File"))
 
     def test_트리거_await_형도_아키텍처_표기만_다르면_같은_줄이다(self):
         self.put("var/lib/dpkg/triggers/File", "/usr/share/mime shared-mime-info\n")
-        self.put("var/lib/deck/pack/triggers-File", "/usr/share/mime shared-mime-info:arm64\n/usr/share/glib-2.0/schemas libglib2.0-0t64:arm64\n")
+        self.put("var/lib/pocketop/pack/triggers-File", "/usr/share/mime shared-mime-info:arm64\n/usr/share/glib-2.0/schemas libglib2.0-0t64:arm64\n")
         self.merge()
         self.assertEqual("/usr/share/mime shared-mime-info\n/usr/share/glib-2.0/schemas libglib2.0-0t64:arm64\n",
                          self.get("var/lib/dpkg/triggers/File"))
@@ -137,15 +137,15 @@ class MergeTest(Rootfs):
     def test_이미_겹친_트리거_줄은_하나만_남긴다(self):
         self.put("var/lib/dpkg/triggers/File", "/usr/lib/gtk-2.0/2.10.0/immodules libgtk2.0-0t64/noawait\n"
                  "/usr/lib/gtk-2.0/2.10.0/immodules libgtk2.0-0t64:arm64/noawait\n")
-        self.put("var/lib/deck/pack/triggers-File", "")
+        self.put("var/lib/pocketop/pack/triggers-File", "")
         self.merge()
         self.assertEqual("/usr/lib/gtk-2.0/2.10.0/immodules libgtk2.0-0t64/noawait\n", self.get("var/lib/dpkg/triggers/File"))
 
     def test_런타임_상태는_이번_팩에서_꺼낸_것을_쓴다(self):
         # 옛 판 팩의 originals/ 가 rootfs 에 남아 있어도 (다시 풀 때 덮지 않는다) 이번 팩의 런타임 상태로 가린다.
         # 새 런타임에 생긴 ibus 는 팩이 더한 것이 아니라 런타임 패키지다 (파일은 팩에 없다)
-        self.put("var/lib/deck/pack/orig-status", status(pkg("libx11-6", "2:1.8.12-1"), pkg("ibus", "1.5.34")))
-        self.put("var/lib/deck/pack/status", status(pkg("libx11-6", "2:1.8.12-1"), pkg("ibus", "1.5.34"), pkg("kwin-wayland", "4:6.6.7")))
+        self.put("var/lib/pocketop/pack/orig-status", status(pkg("libx11-6", "2:1.8.12-1"), pkg("ibus", "1.5.34")))
+        self.put("var/lib/pocketop/pack/status", status(pkg("libx11-6", "2:1.8.12-1"), pkg("ibus", "1.5.34"), pkg("kwin-wayland", "4:6.6.7")))
         self.merge()
         names = {k[0] for k in dp.parse_status(os.path.join(self.root, "var/lib/dpkg/status"))}
         self.assertIn("kwin-wayland", names)
@@ -159,7 +159,7 @@ class MergeTest(Rootfs):
             self.assertEqual(text, self.get(p), p)
 
     def test_팩이_안_풀려_있으면_실패한다(self):
-        os.remove(os.path.join(self.root, "var/lib/deck/pack/status"))
+        os.remove(os.path.join(self.root, "var/lib/pocketop/pack/status"))
         err = sys.stderr
         sys.stderr = open(os.devnull, "w")
         try:
@@ -172,29 +172,29 @@ class MergeTest(Rootfs):
     def test_names_for_removal(self):
         """지울 때 쓰는 목록 (#17): 전부터 있던 것과 런타임 것은 없고, 다시 깔아도 같다"""
         def names():
-            with open(os.path.join(self.root, "var/lib/deck/desktop-packages"), encoding="utf-8") as f:
+            with open(os.path.join(self.root, "var/lib/pocketop/desktop-packages"), encoding="utf-8") as f:
                 return f.read().split()
         self.assertEqual(dp.merge(self.root), 0)
         self.assertEqual(names(), ["kwin-wayland", "vim-runtime"])
-        os.remove(os.path.join(self.root, "var/lib/deck/desktop-packages"))
+        os.remove(os.path.join(self.root, "var/lib/pocketop/desktop-packages"))
         self.assertEqual(dp.merge(self.root), 0)
         self.assertEqual(names(), ["kwin-wayland", "vim-runtime"])
 
     def test_names_of_the_whole_pack(self):
         """확장 엔진이 보는 목록 (#167): 팩의 이름이 하나도 빠지지 않는다. 먼저 있던 것(openssh-client)과 런타임의 것도 든다"""
         def names():
-            return self.get("var/lib/deck/desktop-pack-names").split()
+            return self.get("var/lib/pocketop/desktop-pack-names").split()
         self.assertEqual(dp.merge(self.root), 0)
         self.assertEqual(names(), ["kwin-wayland", "libc6", "libx11-6", "openssh-client", "vim-runtime"])
-        self.put("var/lib/deck/pack/status", status(pkg("kwin-wayland", "4:7.0"), pkg("new-one", "1.0")))   # 다른 판의 팩을 다시 푼다
+        self.put("var/lib/pocketop/pack/status", status(pkg("kwin-wayland", "4:7.0"), pkg("new-one", "1.0")))   # 다른 판의 팩을 다시 푼다
         self.assertEqual(dp.merge(self.root), 0)
         self.assertEqual(names(), ["kwin-wayland", "libc6", "libx11-6", "new-one", "openssh-client", "vim-runtime"])
 
     def test_names_of_an_unknown_first_pack(self):
         """이 목록을 적지 않던 앱이 합친 게스트에는 적지 않는다: 마지막 팩만 보고 온전한 목록인 척하면 안 된다"""
-        self.put("var/lib/deck/desktop-packages", "kwin-wayland\n")
+        self.put("var/lib/pocketop/desktop-packages", "kwin-wayland\n")
         self.assertEqual(dp.merge(self.root), 0)
-        self.assertFalse(os.path.exists(os.path.join(self.root, "var/lib/deck/desktop-pack-names")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "var/lib/pocketop/desktop-pack-names")))
 
 
 class LeftOutTest(Rootfs):
@@ -202,11 +202,11 @@ class LeftOutTest(Rootfs):
 
     def setUp(self):
         super().setUp()
-        lists, info = "var/lib/deck/pack/lists", "var/lib/dpkg/info"
+        lists, info = "var/lib/pocketop/pack/lists", "var/lib/dpkg/info"
         os.makedirs(os.path.join(self.root, lists))
         os.makedirs(os.path.join(self.root, info))
-        self.put("var/lib/deck/pack/status", self.get("var/lib/deck/pack/status") + status(pkg("snapd", "2.78"), pkg("elisa", "25.12")))
-        self.put("var/lib/deck/pack/triggers-File", "/usr/share/mime shared-mime-info\n/usr/lib/snapd snapd\n")
+        self.put("var/lib/pocketop/pack/status", self.get("var/lib/pocketop/pack/status") + status(pkg("snapd", "2.78"), pkg("elisa", "25.12")))
+        self.put("var/lib/pocketop/pack/triggers-File", "/usr/share/mime shared-mime-info\n/usr/lib/snapd snapd\n")
         # 앱이 따로 꺼내 둔 팩의 파일 목록과, 앱이 이미 푼 파일 (이미 있던 것은 덮지 않았다)
         for name, paths in (("snapd", "/usr\n/usr/lib/snapd\n/usr/lib/snapd/snapd\n/usr/share/vim/shared\n"),
                             ("elisa", "/usr/bin/elisa\n/etc/xdg/elisarc\n"),
@@ -252,7 +252,7 @@ class PackListTest(unittest.TestCase):
     def test_shipped_list_is_whole(self):
         """팩의 이름을 적지 않던 앱(0.5.0 앞)이 깐 데스크탑을 위한 rc7 의 목록. 받는 팩(sha256 9bdfdb31…)의 dpkg 상태에서 droiddeck-* 를 뺀 1980개와 같음을
         확인했다 (#167). 새 팩의 이름은 합칠 때 적으므로, 팩을 바꿔도 이 목록은 고치지 않는다. 이름이 하나라도 달라지면 떨어진다"""
-        with open(os.path.join(HERE, "../../guest/rootfs/usr/local/share/deck/desktop-pack.list"), "rb") as f:
+        with open(os.path.join(HERE, "../../guest/rootfs/usr/local/share/pocketop/desktop-pack.list"), "rb") as f:
             head, _, names = f.read().partition(b"\n")
         self.assertEqual(b"# ubuntu-r1-rc7-desktop", head)
         self.assertEqual((1980, "c384c3c95f9658fda04aaa26cd3c483a858891a7318f090637d6554ed88eea07"), (names.count(b"\n"), hashlib.sha256(names).hexdigest()))

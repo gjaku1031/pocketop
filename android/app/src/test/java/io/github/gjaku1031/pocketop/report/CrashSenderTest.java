@@ -59,7 +59,7 @@ class CrashSenderTest {
     private long now = T0, installedAt = 0;
     private Crash.App version = new Crash.App("0.3.0", 100);
     private final List<CrashSender.Exit> exits = new ArrayList<>();
-    private List<String> log = List.of("12-13 20:20:01.001  1  2 I DeckGui : 컴포지터 시작");
+    private List<String> log = List.of("12-13 20:20:01.001  1  2 I PocketopGui : 컴포지터 시작");
     private List<String> names = List.of("지어낸서재PC", "fakebox", "fakeuser");
     private boolean knowsNames = true;
     private CrashBox box;
@@ -128,7 +128,7 @@ class CrashSenderTest {
     }
 
     private void javaCrash(int where) throws Exception {
-        box.keep(new Crash(Crash.Kind.JAVA, now, "", "deck-fake", version, CrashText.of(thrown(where))), where);
+        box.keep(new Crash(Crash.Kind.JAVA, now, "", "pocketop-fake", version, CrashText.of(thrown(where))), where);
         now += 1000;
     }
 
@@ -145,8 +145,8 @@ class CrashSenderTest {
     // ================= 기기의 이름 =================
     @Test void 두르지_않고_적은_기기_이름도_지운다() throws Exception {
         names = List.of("FAKE U2799X", "지어낸 이어폰", "Nobody Keys");
-        log = List.of("12-13 20:20:01.001  1  2 I DeckPacesetter:   외부 화면: FAKE U2799X (1) · 지금 모드 2560x1440@60.0Hz", "12-13 20:20:01.002  1  2 I DeckMic : 지어낸 이어폰으로 바꿈",
-                "12-13 20:20:01.003  1  2 I DeckShellInput: nobody keys 붙음");
+        log = List.of("12-13 20:20:01.001  1  2 I PocketopPacesetter:   외부 화면: FAKE U2799X (1) · 지금 모드 2560x1440@60.0Hz", "12-13 20:20:01.002  1  2 I PocketopMic : 지어낸 이어폰으로 바꿈",
+                "12-13 20:20:01.003  1  2 I PocketopShellInput: nobody keys 붙음");
         javaCrash(10);
         sender.look();
         String sent = got.get(0).json().getString("log");
@@ -156,12 +156,12 @@ class CrashSenderTest {
 
     /** 모니터를 뽑다 죽으면 다시 켰을 때 안드로이드가 그 이름을 주지 않는다 */
     @Test void 이미_뽑은_기기의_이름은_로그가_두른_값에서_안다() throws Exception {
-        log = List.of("12-13 20:20:01.001  1  2 I DeckMonitor: 모니터 ⟦FAKE U2799X⟧ (2)", "12-13 20:20:01.002  1  2 I DeckAudio: 출력: ⟦블루투스 · 지어낸 이어폰 [8:지어낸 이어폰]⟧",
-                "12-13 20:20:01.003  1  2 I DroidDeckWayland: [window] opened \"⟦Dolphin⟧\"", "12-13 20:20:01.004  1  2 I DeckLayer: FAKE U2799X, 지어낸 이어폰, dolphin");
+        log = List.of("12-13 20:20:01.001  1  2 I PocketopMonitor: 모니터 ⟦FAKE U2799X⟧ (2)", "12-13 20:20:01.002  1  2 I PocketopAudio: 출력: ⟦블루투스 · 지어낸 이어폰 [8:지어낸 이어폰]⟧",
+                "12-13 20:20:01.003  1  2 I DroidDeckWayland: [window] opened \"⟦Dolphin⟧\"", "12-13 20:20:01.004  1  2 I PocketopLayer: FAKE U2799X, 지어낸 이어폰, dolphin");
         javaCrash(10);
         sender.look();
         String sent = got.get(0).json().getString("log");
-        assertTrue(sent.endsWith("DeckLayer: <가림>, <가림>, dolphin"), sent);
+        assertTrue(sent.endsWith("PocketopLayer: <가림>, <가림>, dolphin"), sent);
     }
 
     @Test void 이름을_다_모으지_못했으면_로그를_빼고_보낸다() throws Exception {
@@ -514,8 +514,8 @@ class CrashSenderTest {
 
     @Test void 이어폰의_이름은_로그를_적는_코드의_글_그대로도_가려진다() throws Exception {
         io.github.gjaku1031.pocketop.media.MicChoice.Dev buds = new io.github.gjaku1031.pocketop.media.MicChoice.Dev(3, 7, "지어낸에어팟");
-        log = List.of("12-13 20:20:01.001  1  2 I DeckMic : 마이크 켬: 장치 " + io.github.gjaku1031.pocketop.media.MicChoice.routed(buds, null),
-                "12-13 20:20:01.001  1  2 I DeckMic : 마이크 켬: 장치 " + io.github.gjaku1031.pocketop.media.MicChoice.routed(null, buds));
+        log = List.of("12-13 20:20:01.001  1  2 I PocketopMic : 마이크 켬: 장치 " + io.github.gjaku1031.pocketop.media.MicChoice.routed(buds, null),
+                "12-13 20:20:01.001  1  2 I PocketopMic : 마이크 켬: 장치 " + io.github.gjaku1031.pocketop.media.MicChoice.routed(null, buds));
         javaCrash(10);
         sender.look();
         assertFalse(got.get(0).json().toString().contains("지어낸에어팟"));

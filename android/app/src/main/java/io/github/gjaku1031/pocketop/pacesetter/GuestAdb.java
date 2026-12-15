@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * 게스트 우분투의 adb 를 띄우는 운영 adapter (#242, ADR-0025). 뒷 스레드에서만 부른다.
  * <ul>
- * <li>adb 의 HOME 은 {@code files/pacesetter-adb}: 페어링 키({@code .android/adbkey})가 linuxfs 밖이고 Deck 백업의 앱 파일 담는 목록에도
+ * <li>adb 의 HOME 은 {@code files/pacesetter-adb}: 페어링 키({@code .android/adbkey})가 linuxfs 밖이고 Pocketop 백업의 앱 파일 담는 목록에도
  *   없어 백업에 들어가지 않고 (ADR-0023), 게스트에서 사용자가 쓰는 adb 와도 섞이지 않는다. 앱 files 폴더는 게스트에서도 같은 경로다
  *   ({@code LinuxRuntime.binds}).</li>
  * <li>서버는 앞쪽에서 띄운다 ({@code server nodaemon}): 기본 길(fork 뒤 자기 실행 파일을 다시 exec)은
@@ -68,7 +68,7 @@ final class GuestAdb implements PhoneLink.Adb {
             throw new ShownFailure(Texts.get(R.string.pacer_adb_run), e);
         }
         ByteArrayOutputStream log = serverLog = new ByteArrayOutputStream();
-        Thread drain = drain(server.getInputStream(), log, "deck-adb-server");
+        Thread drain = drain(server.getInputStream(), log, "pocketop-adb-server");
         long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SERVER_UP_MS);
         while (!socket.exists()) {
             if (!server.isAlive()) {
@@ -118,7 +118,7 @@ final class GuestAdb implements PhoneLink.Adb {
     // ================= 설치 =================
     /**
      * 게스트에 adb 패키지를 깐다 (한 번, 몇 분). 목록이 낡아 패키지를 못 찾으면 apt-get update 뒤 한 번 더.
-     * 앱이 설치한 우분투는 1단계(deck-guest-setup, #230)가 adb 를 함께 깔아 이 길을 쓰지 않는다. 예전에 손으로 넣은 우분투용이다.
+     * 앱이 설치한 우분투는 1단계(pocketop-guest-setup, #230)가 adb 를 함께 깔아 이 길을 쓰지 않는다. 예전에 손으로 넣은 우분투용이다.
      * @return 마지막 출력 몇 줄 (성공 여부는 {@link #installed()} 로 본다)
      */
     String install() {
@@ -143,7 +143,7 @@ final class GuestAdb implements PhoneLink.Adb {
         List<String> a = new ArrayList<>(List.of("-c", "exec \"$0\" \"$@\"", program));
         a.addAll(args);
         ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", a.toArray(new String[0]));
-        // adb 만: 키·known hosts 를 Deck 전용 폴더에 (adb 는 $HOME/.android 를 쓴다)
+        // adb 만: 키·known hosts 를 Pocketop 전용 폴더에 (adb 는 $HOME/.android 를 쓴다)
         if (program.equals(ADB)) pb.environment().put("HOME", home.getPath());
         pb.redirectErrorStream(true);
         return pb;
@@ -161,7 +161,7 @@ final class GuestAdb implements PhoneLink.Adb {
             return new PhoneLink.Run(-1, Texts.get(R.string.pacer_guest_run, program.substring(program.lastIndexOf('/') + 1)), false);
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Thread drain = drain(p.getInputStream(), out, "deck-adb-out");
+        Thread drain = drain(p.getInputStream(), out, "pocketop-adb-out");
         boolean done;
         try {
             done = p.waitFor(timeoutMs, TimeUnit.MILLISECONDS);

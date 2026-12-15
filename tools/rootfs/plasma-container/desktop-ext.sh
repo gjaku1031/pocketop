@@ -13,7 +13,7 @@ if [ "${1:-}" != in ]; then
   exit
 fi
 # shellcheck source=tools/rootfs/plasma-container/desktop-lib.sh
-. /deck/desktop-lib.sh
+. /pocketop/desktop-lib.sh
 ALT_T=134217812
 # ---------- 스타터의 앱 단축키 ----------
 L=starter ALT_1=134217777 ALT_F=134217798 ALT_COMMA=134217772 ALT_DEL=150994951
@@ -55,9 +55,9 @@ pkill -x konsole; pkill -x dolphin; pkill -x systemsettings; sleep 1
 press terminal; until_ 20 has_win kate; eq "Alt+T 가 시스템 설정에서 고른 터미널을 연다" 1 "$(wins | grep -c 'org.kde.kate:up\*')"
 pkill -x kate; kwriteconfig6 --file kdeglobals --group General --key TerminalService --delete
 l_remove
-: > $APPS/deck-toggle-browser.desktop; l_install; l_set $'Alt+1=browser\nAlt+T=terminal\nAlt+F=files\nAlt+,=settings\nAlt+Delete=files'
+: > $APPS/pocketop-toggle-browser.desktop; l_install; l_set $'Alt+1=browser\nAlt+T=terminal\nAlt+F=files\nAlt+,=settings\nAlt+Delete=files'
 eq "옛 손질의 Alt+1·T·F·, 는 그대로 두고 더한 키만" "    $ALT_DEL" "$(l_key Alt+1) $(l_key Alt+T) $(l_key Alt+F) $(l_key Alt+,) $(l_key Alt+Delete)"
-l_remove; rm -f /root/.local/share/applications/deck-toggle-browser.desktop
+l_remove; rm -f /root/.local/share/applications/pocketop-toggle-browser.desktop
 
 echo "끝까지 돌았음"
 pkill -x plasmashell; pkill -x kwin_wayland

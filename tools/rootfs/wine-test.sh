@@ -8,10 +8,10 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 here=$root/tools/rootfs/plasma-container
 name=$1 ext=$(realpath "${2:-$root/extensions/wine}")
 command -v docker > /dev/null || { echo "FAIL docker 없음"; exit 1; }
-base=deck-plasma-test:$(sha256sum < "$here/Dockerfile" | cut -c1-12)
+base=pocketop-plasma-test:$(sha256sum < "$here/Dockerfile" | cut -c1-12)
 docker image inspect "$base" > /dev/null 2>&1 || docker build -q -t "$base" - < "$here/Dockerfile" > /dev/null
 # Hangover 의 판이 바뀌면(install.sh) 이미지도 새로
-image=deck-wine-raise-test:$( (cat "$here/Dockerfile" "$root/extensions/wine/install.sh") | sha256sum | cut -c1-12)
+image=pocketop-wine-raise-test:$( (cat "$here/Dockerfile" "$root/extensions/wine/install.sh") | sha256sum | cut -c1-12)
 docker image inspect "$image" > /dev/null 2>&1 || docker build -q -t "$image" -f - "$root/extensions/wine" > /dev/null << END
 FROM $base
 RUN apt-get update && apt-get install -y --no-install-recommends python3-gi clang lld llvm fonts-nanum curl ca-certificates && rm -rf /var/lib/apt/lists/*
@@ -21,9 +21,9 @@ RUN cd /wine && apt-get update && POCKETOP_EXT_STATE=/tmp/wine-state ./install.s
 END
 # 시험에만 쓰는 도구는 그 위에 따로 얹는다: 고쳐도 Hangover 를 다시 받지 않는다
 tools="RUN apt-get update && apt-get install -y --no-install-recommends wl-clipboard && rm -rf /var/lib/apt/lists/*"
-image2=deck-wine-test:$(printf '%s\n%s\n' "$image" "$tools" | sha256sum | cut -c1-12)
+image2=pocketop-wine-test:$(printf '%s\n%s\n' "$image" "$tools" | sha256sum | cut -c1-12)
 docker image inspect "$image2" > /dev/null 2>&1 || printf 'FROM %s\n%s\n' "$image" "$tools" | docker build -q -t "$image2" - > /dev/null
 out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
-docker run --rm --cap-add SYS_NICE -v "$ext:/ext:ro" -v "$here:/deck:ro" -v "$out:/out" "$image2" bash "/deck/$name.sh" 2>&1 |
+docker run --rm --cap-add SYS_NICE -v "$ext:/ext:ro" -v "$here:/pocketop:ro" -v "$out:/out" "$image2" bash "/pocketop/$name.sh" 2>&1 |
   grep -v '^dbus-run-session: ignoring' | tee "$out/all.log"
 ! grep -q '^FAIL' "$out/all.log" && grep -q '^끝까지 돌았음' "$out/all.log"

@@ -1,6 +1,6 @@
 package io.github.gjaku1031.pocketop;
 
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.TreeSet;
 
 /**
- * 모니터 요약 (#464, 폰 덱 상태 묶음에 든다): 설정의 모니터 묶음({@link SettingsPage})과 주사율 창({@link RateWindow})이 이 값 하나를 본다.
+ * 모니터 요약 (#464, 폰 화면 상태 묶음에 든다): 설정의 모니터 묶음({@link SettingsPage})과 주사율 창({@link RateWindow})이 이 값 하나를 본다.
  * 안드로이드 클래스를 쓰지 않는다 (JVM 시험).
  *
  * @param name          모니터 이름 ({@code Display.getName}). 모니터가 없으면 null
@@ -27,7 +27,7 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
         String text() { return hz + "Hz"; }
 
         /** 설정에 넣을 수 있는 값인가. TV 가 알리는 24Hz 같은 것은 범위 밖이라 보이기만 한다 */
-        boolean settable() { return ((DeckSettings.Choice) DeckSettings.item(DeckSettings.MONITOR_HZ)).pick(String.valueOf(hz)) != null; }
+        boolean settable() { return ((PocketopSettings.Choice) PocketopSettings.item(PocketopSettings.MONITOR_HZ)).pick(String.valueOf(hz)) != null; }
     }
 
     /** 누르면 주사율 목록 창을 띄우는 줄 (#474), 그 창의 제목 */

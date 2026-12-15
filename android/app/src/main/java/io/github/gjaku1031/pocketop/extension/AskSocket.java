@@ -19,11 +19,11 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 확장의 부탁이 들어오는 문: 게스트의 {@code /run/deck/ext.sock} (ADR-0048). MCP 와 다른 소켓이다 (결정 33).
+ * 확장의 부탁이 들어오는 문: 게스트의 {@code /run/pocketop/ext.sock} (ADR-0048). MCP 와 다른 소켓이다 (결정 33).
  * 연결 하나가 부탁 하나다: JSON 한 줄을 받고, 끝 코드 한 줄과 (비밀값을 받았으면) 그 값의 바이트를 보내고 닫는다.
  */
 public final class AskSocket {
-    private static final String TAG = "DeckExtension";
+    private static final String TAG = "PocketopExtension";
     /** 부탁 한 줄의 상한. 가장 긴 것은 공유하는 글이고, JSON 이 글자를 늘여 적어도 들어간다 */
     private static final int MAX_LINE = Asks.SHARED * 12 + 4096;
     private static final int READ_MS = 10_000;

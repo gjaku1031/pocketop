@@ -10,7 +10,7 @@ import android.util.Log;
 import android.view.Display;
 
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.Locale;
@@ -19,32 +19,32 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 /**
- * 연결 순간 경주의 Deck 쪽 (#271, ADR-0030): 셸 uid 의 상주 프로세스({@link ConnectRaceMain})를 Deck 의 셸 권한으로
+ * 연결 순간 경주의 Pocketop 쪽 (#271, ADR-0030): 셸 uid 의 상주 프로세스({@link ConnectRaceMain})를 Pocketop 의 셸 권한으로
  * 띄우고 내리고 상태를 묻는다. 길은 {@link PhoneCommand} (게스트 adb → 이 폰의 무선 디버깅, ADR-0025).
  * <p>
- * <b>켜고 끄는 것과 목표 주사율은 Deck 설정 {@link DeckSettings#MONITOR_HZ}</b> (#270·#389, 기본 "120", ADR-0030 개정):
+ * <b>켜고 끄는 것과 목표 주사율은 Pocketop 설정 {@link PocketopSettings#MONITOR_HZ}</b> (#270·#389, 기본 "120", ADR-0030 개정):
  * 60 이면 끔, 그 밖(120·144·커스텀 정수)이면 그 주사율이 목표다. MCP {@code settings set} 으로 바꾸면 바로 상주를 띄우거나(목표가 바뀌면
- * 새 상주가 옛것을 내린다, {@link Residents}) 내린다 ({@link #settingChanged}). release 빌드에서도 같다 — 디버그 인텐트가 없어도 Deck 이
+ * 새 상주가 옛것을 내린다, {@link Residents}) 내린다 ({@link #settingChanged}). release 빌드에서도 같다 — 디버그 인텐트가 없어도 Pocketop 이
  * 시작할 때 띄운다. 시험용으로 목표·폴링 간격을 따로 줄 수 있다: 디버그 인텐트 {@code --es race "on [목표Hz] [폴링us]|off|status"}
- * (on 은 설정이 60 이면 120 으로, off 는 60 으로 바꾼다). 그 둘은 이 기기의 것이라 Deck 설정과 다른 저장소({@value #PREFS})에 두고,
+ * (on 은 설정이 60 이면 120 으로, off 는 60 으로 바꾼다). 그 둘은 이 기기의 것이라 Pocketop 설정과 다른 저장소({@value #PREFS})에 두고,
  * 설정이 바뀌면 지운다 ({@link RaceTrial}). 모니터가 목표(±1Hz, {@link ModePick})의 모드를 내놓지 않으면 상주는 걸지 않고, 모니터는
  * 선호 모드로 붙는다 (상주 로그와 {@code race status} 의 한 줄).
  * <p>
- * 켜 둔 동안 상주가 떠 있게 한다 ({@link #ensure}): Deck 시작, 무선 디버깅이 켜질 때(재부팅 뒤·adbd 가 다시 떠 상주가 죽은 뒤), 페어링이 막 됐을 때,
+ * 켜 둔 동안 상주가 떠 있게 한다 ({@link #ensure}): Pocketop 시작, 무선 디버깅이 켜질 때(재부팅 뒤·adbd 가 다시 떠 상주가 죽은 뒤), 페어링이 막 됐을 때,
  * 모니터가 붙은 뒤(죽어 있었으면 다음 연결을 위해). 이미 떠 있으면 새로 뜬 쪽이 물러나므로 되풀이해도 하나다 ({@link Residents}).
- * 꺼 둔(60) 채 Deck 이 시작하면 남아 있는 상주를 한 번 내린다: 상주는 Deck 보다 오래 살아서, 끄는 명령이 셸에 닿지 못했거나
+ * 꺼 둔(60) 채 Pocketop 이 시작하면 남아 있는 상주를 한 번 내린다: 상주는 Pocketop 보다 오래 살아서, 끄는 명령이 셸에 닿지 못했거나
  * (무선 디버깅이 꺼져 있었다) 설정이 지워진 뒤에도 돌고 있을 수 있다.
  * 프로세스에 하나 ({@link #of}), 셸 일은 뒷 스레드 하나에서 줄 서서.
  */
 @NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 public final class ConnectRace {
     public static final String TAG = ConnectRaceMain.TAG;
-    /** 목표 주사율의 범위 (Hz): 상주가 받는 값이자 Deck 설정 monitorHz 의 커스텀 범위 */
+    /** 목표 주사율의 범위 (Hz): 상주가 받는 값이자 Pocketop 설정 monitorHz 의 커스텀 범위 */
     public static final int MIN_HZ = 30, MAX_HZ = 360;
     /** 이 기기의 시험 값을 두는 곳 ({@link RaceTrial}) */
-    static final String PREFS = "deck-connect-race";
+    static final String PREFS = "pocketop-connect-race";
     /** 무선 디버깅 스위치 (pacesetter.MonitorPacesetter 와 같은 숨은 이름) */
-    /** Deck 이 뜬 뒤·무선 디버깅이 켜진 뒤(adbd 가 포트를 열기까지)·모니터가 붙은 뒤(판정이 끝나기까지) 기다렸다 본다 */
+    /** Pocketop 이 뜬 뒤·무선 디버깅이 켜진 뒤(adbd 가 포트를 열기까지)·모니터가 붙은 뒤(판정이 끝나기까지) 기다렸다 본다 */
     private static final long START_MS = 4_000, WIRELESS_MS = 4_000, MONITOR_MS = 8_000;
     private static final long SHELL_MS = 20_000;
     /** 클립보드 문의 토큰 (#407, {@link ClipDoor}). 이 기기의 것: 한 번 만들어 간직한다 */
@@ -60,13 +60,13 @@ public final class ConnectRace {
 
     private final Context app;
     private final RaceTrial trial;
-    private final DeckSettings settings;
+    private final PocketopSettings settings;
     private final DisplayManager dm;
     private final SharedPreferences prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-connect-race"));
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-connect-race"));
     private boolean started;
-    /** Deck 종료 (#496, {@link #stopForQuit}): 이 뒤로는 상주를 띄우지 않는다. 아무 스레드에서 */
+    /** Pocketop 종료 (#496, {@link #stopForQuit}): 이 뒤로는 상주를 띄우지 않는다. 아무 스레드에서 */
     private volatile boolean quitting;
     /** 종료 타일의 무선 디버깅 끄기에 쓸 권한을 셸로 주는 때 (#496): 이 셸 길과 같은 때에 본다 */
     private final io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant secureGrant = new io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant();
@@ -74,7 +74,7 @@ public final class ConnectRace {
     private ConnectRace(Context c) {
         app = c.getApplicationContext();
         prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        settings = new DeckSettings(app);
+        settings = new PocketopSettings(app);
         trial = new RaceTrial(new RaceTrial.Store() {
             @Override public boolean has(String key) { return prefs.contains(key); }
             @Override public int getInt(String key, int fallback) { return prefs.getInt(key, fallback); }
@@ -98,15 +98,15 @@ public final class ConnectRace {
         return t;
     }
 
-    /** 꽂는 순간 모드를 걸지 (Deck 설정이 60 이 아니다, 기본 120 = 켬) */
-    private boolean on() { return settings.monitorHz() != DeckSettings.MONITOR_HZ_OFF; }
+    /** 꽂는 순간 모드를 걸지 (Pocketop 설정이 60 이 아니다, 기본 120 = 켬) */
+    private boolean on() { return settings.monitorHz() != PocketopSettings.MONITOR_HZ_OFF; }
     private String apk() { return app.getApplicationInfo().sourceDir; }
     private String setting() {
-        return (on() ? "켬" : "끔") + " (설정 " + DeckSettings.MONITOR_HZ + "=" + settings.getString(DeckSettings.MONITOR_HZ) + ", " + trial.text() + ")";
+        return (on() ? "켬" : "끔") + " (설정 " + PocketopSettings.MONITOR_HZ + "=" + settings.getString(PocketopSettings.MONITOR_HZ) + ", " + trial.text() + ")";
     }
 
     // ================= 듣기 =================
-    /** DeckService 가 시작할 때 (여러 번 불러도 한 번, 메인 스레드) */
+    /** PocketopService 가 시작할 때 (여러 번 불러도 한 번, 메인 스레드) */
     public void start() {
         if (started) return;
         started = true;
@@ -201,14 +201,14 @@ public final class ConnectRace {
         if (!on() || quitting) return;
         int hz = trial.hz(), pollUs = trial.pollUs();
         worker.execute(() -> {
-            if (quitting) return;   // 줄 서 있는 사이 Deck 종료가 시작됐다: 내린 상주를 다시 띄우지 않게
+            if (quitting) return;   // 줄 서 있는 사이 Pocketop 종료가 시작됐다: 내린 상주를 다시 띄우지 않게
             Log.i(TAG, why + ": 상주 확인 → " + shell(RaceShell.launch(apk(), hz, pollUs, clipToken(), android.os.Process.myUid())));
         });
     }
 
     /**
-     * Deck 종료 (#496 종료 타일, 메인 스레드): 상주를 내리고 더는 띄우지 않는다 (모니터 연결·무선 디버깅 켜짐을 듣지 않는다).
-     * 상주는 셸 uid 라 Deck 프로세스를 내려도 남는다: 게스트 adb 가 살아 있을 때 먼저 내린다. 내리기는 뒷 스레드의 줄 선 일 뒤에서
+     * Pocketop 종료 (#496 종료 타일, 메인 스레드): 상주를 내리고 더는 띄우지 않는다 (모니터 연결·무선 디버깅 켜짐을 듣지 않는다).
+     * 상주는 셸 uid 라 Pocketop 프로세스를 내려도 남는다: 게스트 adb 가 살아 있을 때 먼저 내린다. 내리기는 뒷 스레드의 줄 선 일 뒤에서
      * 셸 시간 제한 timeoutMs 로 돈다. 돌려주는 값: 상태 줄이 나올 Future (못 돌렸으면 "실패: …")
      */
     public java.util.concurrent.Future<String> stopForQuit(long timeoutMs) {
@@ -221,7 +221,7 @@ public final class ConnectRace {
     }
 
     /**
-     * Deck 설정 {@link DeckSettings#MONITOR_HZ} 가 바뀌었다 (MCP {@code settings set}, 메인 스레드): 60 이 아니면 그 목표로 상주를 띄우고
+     * Pocketop 설정 {@link PocketopSettings#MONITOR_HZ} 가 바뀌었다 (MCP {@code settings set}, 메인 스레드): 60 이 아니면 그 목표로 상주를 띄우고
      * (목표가 바뀌었으면 새 상주가 옛것을 내린다) 60 이면 내린다.
      * 디버그 인텐트로 바꾼 목표·폴링은 지워 기본값으로 돌린다 ({@link RaceTrial}). 지금 붙은 모니터는 그대로다 — 모드는 꽂는 순간에만
      * 걸린다 (F-01). 결과는 로그로만
@@ -234,11 +234,11 @@ public final class ConnectRace {
     }
 
     /**
-     * 설정 '무선 디버깅 쓰기' 가 바뀌었다 (#18, 메인 스레드). 끄면 상주를 내린다: 상주는 셸 uid 라 두면 Deck 이 붙지 않아도 계속 돈다.
+     * 설정 '무선 디버깅 쓰기' 가 바뀌었다 (#18, 메인 스레드). 끄면 상주를 내린다: 상주는 셸 uid 라 두면 Pocketop 이 붙지 않아도 계속 돈다.
      * 켜면 다시 띄운다. 꺼진 동안의 {@link #ensure} 는 {@link PhoneCommand} 가 막는다
      */
     public void useChanged() {
-        if (DeckSettings.wirelessUse(app)) shellReady("무선 디버깅 쓰기");
+        if (PocketopSettings.wirelessUse(app)) shellReady("무선 디버깅 쓰기");
         else worker.execute(() -> Log.i(TAG, "무선 디버깅 쓰지 않음: 상주 내리기 → " + statusLine(PhoneCommand.cleanUp(app, RaceShell.stop(apk()), SHELL_MS))));
     }
 
@@ -250,7 +250,7 @@ public final class ConnectRace {
         switch (r.kind()) {
             case ON: {
                 // 꺼 두었으면 기본(120)으로 켠다. 목표를 주지 않았으면 설정의 것
-                if (!on()) settings.setString(DeckSettings.MONITOR_HZ, ((DeckSettings.Choice) DeckSettings.item(DeckSettings.MONITOR_HZ)).def);
+                if (!on()) settings.setString(PocketopSettings.MONITOR_HZ, ((PocketopSettings.Choice) PocketopSettings.item(PocketopSettings.MONITOR_HZ)).def);
                 trial.choose(r.hz(), r.pollUs());
                 int hz = trial.hz();
                 Log.i(TAG, setting());
@@ -258,7 +258,7 @@ public final class ConnectRace {
                 break;
             }
             case OFF:
-                settings.setString(DeckSettings.MONITOR_HZ, String.valueOf(DeckSettings.MONITOR_HZ_OFF));
+                settings.setString(PocketopSettings.MONITOR_HZ, String.valueOf(PocketopSettings.MONITOR_HZ_OFF));
                 Log.i(TAG, setting());
                 worker.execute(() -> answer.accept(answer(shell(RaceShell.stop(apk())))));
                 break;

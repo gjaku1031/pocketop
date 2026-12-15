@@ -42,8 +42,8 @@ class ExtensionSettingsTest {
     private boolean ready = true;
     private int told;
     private Declared declared;
-    private final FakeDeck deck = new FakeDeck();
-    private final WallpaperTurns turns = new WallpaperTurns(deck);
+    private final FakePocketop pocketop = new FakePocketop();
+    private final WallpaperTurns turns = new WallpaperTurns(pocketop);
     private ExtensionSettings settings;
 
     private File home() { return new File(root, "home/x"); }
@@ -332,7 +332,7 @@ class ExtensionSettingsTest {
     }
 
     // ================= 모니터 바탕화면의 배경 (규격 3.8 의 desktop, ADR-0060) =================
-    private static final Map<String, Object> BOTH = Map.of("id", "both", "type", "image", "label", Map.of("en", "Both"), "deck", "wallpaper", "desktop", "wallpaper",
+    private static final Map<String, Object> BOTH = Map.of("id", "both", "type", "image", "label", Map.of("en", "Both"), "pocketop", "wallpaper", "desktop", "wallpaper",
             "choices", List.of(Map.of("image", "in/dawn.png"), Map.of("image", "in/dusk.png")));
     private static final Map<String, Object> SCREEN = Map.of("id", "screen", "type", "image", "label", Map.of("en", "Screen"), "desktop", "wallpaper", "choices", List.of(Map.of("image", "in/dawn.png")));
 
@@ -457,12 +457,12 @@ class ExtensionSettingsTest {
         assertFalse(Files.exists(file().getParent().resolve("images/both/in+dawn.png")));
     }
 
-    // ================= 폰 덱의 배경 (규격 3.8 의 deck, 6장) =================
-    private static final Map<String, Object> WALL = Map.of("id", "wall", "type", "image", "label", Map.of("en", "Wall"), "choices", List.of(Map.of("image", "in/dawn.png")), "deck", "wallpaper", "apply", List.of("dock"));
+    // ================= 폰 화면의 배경 (규격 3.8 의 pocketop, 6장) =================
+    private static final Map<String, Object> WALL = Map.of("id", "wall", "type", "image", "label", Map.of("en", "Wall"), "choices", List.of(Map.of("image", "in/dawn.png")), "pocketop", "wallpaper", "apply", List.of("dock"));
 
-    private String seen() { return deck.get(io.github.gjaku1031.pocketop.settings.DeckSettings.DECK_WALLPAPER); }
+    private String seen() { return pocketop.get(io.github.gjaku1031.pocketop.settings.PocketopSettings.PHONE_WALLPAPER); }
 
-    @Test void 고른_그림이_폰_덱의_배경도_되고_지우면_앞의_것으로_돌아간다() throws Exception {
+    @Test void 고른_그림이_폰_화면의_배경도_되고_지우면_앞의_것으로_돌아간다() throws Exception {
         turns.set(WallpaperTurns.THEME, "", new File("theme.png"), true, Map.of());
         install("1.1.0", List.of(WALL, PICTURE));
         assertEquals("kept-theme.png", seen());
@@ -470,7 +470,7 @@ class ExtensionSettingsTest {
         assertTrue(settings.choose(EXT, "wall", "in/dawn.png"));
         assertEquals("kept-in+dawn.png", seen());
         settings.photo(EXT, "picture", "하나");
-        assertEquals("kept-in+dawn.png", seen(), "deck 을 적지 않은 항목은 배경과 상관없다");
+        assertEquals("kept-in+dawn.png", seen(), "pocketop 을 적지 않은 항목은 배경과 상관없다");
         change("wall", "");
         assertEquals("kept-theme.png", seen());
         settings.choose(EXT, "wall", "in/dawn.png");
@@ -479,22 +479,22 @@ class ExtensionSettingsTest {
         records.remove(EXT);
         settled();
         assertEquals("kept-theme.png", seen());
-        assertEquals(Set.of("kept-theme.png"), deck.pictures);
+        assertEquals(Set.of("kept-theme.png"), pocketop.pictures);
     }
 
     @Test void 배경은_값이_달라졌을_때만_다시_맞춘다() throws Exception {
         install("1.1.0", List.of(WALL));
         bundle("in/dawn.png", "새벽");
         settings.choose(EXT, "wall", "in/dawn.png");
-        Map<String, String> before = new HashMap<>(deck.saved);
+        Map<String, String> before = new HashMap<>(pocketop.saved);
         Records.Entry e = records.get(EXT);
         File folder = new File(root, e.dir()), aside = new File(root, "aside");
         assertTrue(folder.renameTo(aside));
         settled();
         assertEquals(List.of(), settings.now());
-        assertEquals(before, deck.saved, "우분투를 다시 까는 동안에는 기록만 있다: 배경은 그대로");
+        assertEquals(before, pocketop.saved, "우분투를 다시 까는 동안에는 기록만 있다: 배경은 그대로");
         assertTrue(aside.renameTo(folder));
-        deck.saved.clear();   // 앱의 설정만 잃었다
+        pocketop.saved.clear();   // 앱의 설정만 잃었다
         settled();
         assertEquals("kept-in+dawn.png", seen());
         install("1.2.0", List.of(HIDE));
@@ -503,7 +503,7 @@ class ExtensionSettingsTest {
 
     @Test void 배경으로_쓸_수_없는_그림은_값도_바꾸지_않는다() throws Exception {
         install("1.1.0", List.of(WALL));
-        deck.unreadable = true;
+        pocketop.unreadable = true;
         bundle("in/dawn.png", "깨짐");
         org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> settings.choose(EXT, "wall", "in/dawn.png"));
         assertEquals("", value("wall"));
@@ -542,8 +542,8 @@ class ExtensionSettingsTest {
         records.remove(EXT);
         settled();
         assertFalse(new File(phoneHome(), SettingStore.CONFIGS + "/" + EXT).exists());
-        assertEquals(Map.of(), deck.saved);
-        assertEquals(Set.of(), deck.pictures);
+        assertEquals(Map.of(), pocketop.saved);
+        assertEquals(Set.of(), pocketop.pictures);
     }
 
     // ================= 앱의 배경 사진 (이 저장소 #177) =================
@@ -578,11 +578,11 @@ class ExtensionSettingsTest {
         String path = (String) settings.app().get(0).value();
         assertEquals("바다", Files.readString(new File(root, path).toPath()), "모니터에 걸 사본이 우분투에 있다");
         hanging.accept(0);
-        Map<String, String> before = new HashMap<>(deck.saved);
+        Map<String, String> before = new HashMap<>(pocketop.saved);
         fresh();
         settled();
         assertEquals(List.of("picture=photo", "monitor="), app());
-        assertEquals(before, deck.saved);
+        assertEquals(before, pocketop.saved);
         assertEquals(1, hung.size(), "이미 걸려 있다");
         clear("picture");
         assertEquals("kept-theme.png", seen());
@@ -659,7 +659,7 @@ class ExtensionSettingsTest {
         choose("picture", "바다");
         hanging.accept(0);
         String before = seen();
-        deck.saved.clear();
+        pocketop.saved.clear();
         pending = new TreeSet<>();
         io.github.gjaku1031.pocketop.guest.Trees.removeTree(home());
         fresh();

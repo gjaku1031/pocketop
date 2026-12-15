@@ -326,7 +326,7 @@ class WallpaperTest(EngineBase):
     def test_desktop_that_never_ran(self):
         up = dict(POCKETOP_DESKTOP_UP="1", XDG_RUNTIME_DIR="/tmp/session")
         os.makedirs("/tmp/session", exist_ok=True)
-        write("/tmp/session/deck-session-bus", "unix:path=/tmp/session/none\n")
+        write("/tmp/session/pocketop-session-bus", "unix:path=/tmp/session/none\n")
         self.assertEqual([], self.wear()["notes"])
         self.assertFalse(os.path.exists(LAYOUT), "배치 파일을 먼저 만들면 plasmashell 이 막대를 만들지 않는다")
         write(LAYOUT, layout())
@@ -624,7 +624,7 @@ class ExtensionWallpaperTest(EngineBase):
     def test_desktop_that_never_ran(self):
         up = dict(POCKETOP_DESKTOP_UP="1", XDG_RUNTIME_DIR="/tmp/session")
         os.makedirs("/tmp/session", exist_ok=True)
-        write("/tmp/session/deck-session-bus", "unix:path=/tmp/session/none\n")
+        write("/tmp/session/pocketop-session-bus", "unix:path=/tmp/session/none\n")
         for order in (("theme", "wall"), ("wall", "theme")):
             with self.subTest(order):
                 os.unlink(LAYOUT)
@@ -679,7 +679,7 @@ class SessionTest(EngineBase):
     def test_scripts_reach_the_desktop(self):
         """앱은 데스크탑 세션 밖에서 엔진을 부른다: 떠 있는 데스크탑의 D-Bus 주소는 엔진이 찾아 준다"""
         os.makedirs("/tmp/session", exist_ok=True)
-        write("/tmp/session/deck-session-bus", "unix:path=/tmp/session/bus,guid=1\n")
+        write("/tmp/session/pocketop-session-bus", "unix:path=/tmp/session/bus,guid=1\n")
         say = 'echo "${DBUS_SESSION_BUS_ADDRESS:-none}" >> /tmp/said'
         b = themed(themes={"light": (say, say, [])}, scripts=dict(install=say, reload=say, uninstall=say))
         for up, bus in (("1", "unix:path=/tmp/session/bus,guid=1"), ("0", "none")):

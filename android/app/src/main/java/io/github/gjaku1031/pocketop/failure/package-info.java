@@ -5,6 +5,6 @@
  * <li>{@link io.github.gjaku1031.pocketop.failure.FailureText}: 예외 → 사용자 한 줄 + 로그. 앱에서 예외를 글로 바꾸는 단 한 곳 (CI tools/ci/error-text-check.py).</li>
  * <li>{@link io.github.gjaku1031.pocketop.failure.ShownFailure}: 던질 때부터 사용자 말로 쓴 실패. 그 글은 그대로 보인다.</li>
  * </ul>
- * 다른 Deck 패키지에 기대지 않는다 (guest·herdr·update 가 모두 쓴다).
+ * 다른 Pocketop 패키지에 기대지 않는다 (guest·herdr·update 가 모두 쓴다).
  */
 package io.github.gjaku1031.pocketop.failure;

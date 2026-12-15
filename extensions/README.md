@@ -5,7 +5,7 @@
 An extension is one folder: an `extension.json` (the manifest) that says what it does, and scripts that run inside Ubuntu. It cannot contain Android code.
 This page takes you from a first extension to the official list. Every manifest field is defined in the [extension spec](../docs/extension-spec.md) (Korean).
 
-**What the app does today.** It installs, updates and removes extensions from the market. It runs `services` and `startup`, answers `pocketop-ext`, and shows widgets on the phone deck, on the desktop panel and on the desktop itself (Settings › Appearance › Widgets). Tiles go on the home screen. Settings appear on the extension's page in the market, and also in a settings group if you name one in `group`. It puts themes on and takes them off (Settings › Appearance › Themes). For `image` settings people pick one of your pictures or one from the phone’s gallery, and with `deck` the picture also becomes the phone screen’s background. With `desktop` it becomes the monitor’s background too (the `sky` example uses both).
+**What the app does today.** It installs, updates and removes extensions from the market. It runs `services` and `startup`, answers `pocketop-ext`, and shows widgets on the phone screen, on the desktop panel and on the desktop itself (Settings › Appearance › Widgets). Tiles go on the home screen. Settings appear on the extension's page in the market, and also in a settings group if you name one in `group`. It puts themes on and takes them off (Settings › Appearance › Themes). For `image` settings people pick one of your pictures or one from the phone’s gallery, and with `pocketop` the picture also becomes the phone screen’s background. With `desktop` it becomes the monitor’s background too (the `sky` example uses both).
 
 ## Your first extension
 
@@ -62,7 +62,7 @@ tools/debug/gui.sh ext 'install /sdcard/Download/tea.tar.gz' --wait 600
 Either way, scroll the dialog on the phone to the end and allow it. The tile takes the first free place on the home screen. The widget is listed in Settings › Appearance › Widgets. With a debug build you can also run:
 
 ```bash
-tools/debug/gui.sh gui 'widget try bar 5 /opt/pocketop/bin/tea today'   # try a widget command on the phone deck, installed or not; 'widget try off' takes it away
+tools/debug/gui.sh gui 'widget try bar 5 /opt/pocketop/bin/tea today'   # try a widget command on the phone screen, installed or not; 'widget try off' takes it away
 tools/debug/gui.sh gui 'extension tile alice.tea/drink'   # press a tile; 'extension' alone lists every tile and setting
 tools/debug/gui.sh ext 'remove alice.tea'
 ```

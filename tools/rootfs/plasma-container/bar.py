@@ -1,4 +1,4 @@
-"""bar.py <스크린샷.png>: 위 막대 오른쪽 절반에서 알림 종 글리프와 그 뒤 Deck 칩 바탕의 x 를 잰다 (plasma-container-test, #486).
+"""bar.py <스크린샷.png>: 위 막대 오른쪽 절반에서 알림 종 글리프와 그 뒤 Pocketop 칩 바탕의 x 를 잰다 (plasma-container-test, #486).
 종 = 밝은 화소(셋의 합 > 450: 종은 Palette.TEXT, 막대 바탕·흐린 칩 글자는 어둡다), 칩 = 종 오른쪽에서 막대 가운데 줄(y 17)이 바탕색과 처음 달라지는 x.
 찾으면 열쇠=값 줄을 내고 0, 아니면 1. ImageMagick convert 로 화소를 읽는다 (컨테이너에 PIL 이 없다)."""
 import re

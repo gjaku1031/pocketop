@@ -24,7 +24,7 @@ class MonitorAppsTest {
     /** 일어난 일을 순서대로 (화면·컴포지터 모두) */
     private final List<String> log = new ArrayList<>();
 
-    /** 모니터 앱이 바뀜을 듣는 쪽 (폰 덱 상태 모으기 자리, #485): 폰 덱이 보이는 동안만 붙는다 */
+    /** 모니터 앱이 바뀜을 듣는 쪽 (폰 화면 상태 모으기 자리, #485): 폰 화면이 보이는 동안만 붙는다 */
     private final Runnable tiles = () -> log.add("tiles");
 
     /** 화면 쪽 (Activity 자리) */
@@ -363,9 +363,9 @@ class MonitorAppsTest {
         assertNull(apps.hold());
         assertTrue(apps.guiSurface());
 
-        apps.hold(DeckActivity.REINSTALL_HOLD, null);
+        apps.hold(PocketopActivity.REINSTALL_HOLD, null);
         apps.open(MonitorApp.DESKTOP);
-        assertEquals(DeckActivity.REINSTALL_HOLD, apps.hold(), "다시 설치가 끝나면 그쪽이 다시 띄운다");
+        assertEquals(PocketopActivity.REINSTALL_HOLD, apps.hold(), "다시 설치가 끝나면 그쪽이 다시 띄운다");
     }
 
     @Test
@@ -390,7 +390,7 @@ class MonitorAppsTest {
     }
 
     @Test
-    void 안내가_바뀌면_폰_덱이_듣는다() {
+    void 안내가_바뀌면_폰_화면이_듣는다() {
         apps.noticeChanged();
         assertEquals(List.of("tiles"), log);
     }
@@ -425,7 +425,7 @@ class MonitorAppsTest {
         stream();
         apps.open(MonitorApp.MOONLIGHT);
         apps.detach(screen);
-        apps.removeObserver(tiles);   // 화면이 내려가면 폰 덱도 안 보인다
+        apps.removeObserver(tiles);   // 화면이 내려가면 폰 화면도 안 보인다
         log.clear();
 
         apps.open(MonitorApp.MOONLIGHT);   // 화면 없이 (다시 붙기)

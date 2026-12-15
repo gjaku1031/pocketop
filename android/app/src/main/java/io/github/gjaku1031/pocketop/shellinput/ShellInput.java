@@ -26,7 +26,7 @@ import io.github.gjaku1031.pocketop.input.KeyStroke;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -41,11 +41,11 @@ import java.util.concurrent.Executors;
  * ({@link PhoneCommand}, ADR-0025), 입력 문에 붙어 ({@link InputLink}) 받은 키와 마우스를 받는 쪽({@link Receiver})에 넘긴다.
  * 판단은 {@link InputClient} 와 {@link HoldRule} 이 하고 여기는 안드로이드 쪽 일만 한다: 시계, 저장, 폰의 키, 화면 켜 두기, 화면 꺼짐과 잠김.
  * <p>
- * <b>주인은 {@code DeckService} 와 함께 산다</b>: 연결, 언제 쥘지, 어디로 가는지의 알림 글은 Activity 가 바뀌어도 여기에 이어진다.
+ * <b>주인은 {@code PocketopService} 와 함께 산다</b>: 연결, 언제 쥘지, 어디로 가는지의 알림 글은 Activity 가 바뀌어도 여기에 이어진다.
  * Activity 가 내는 것은 모니터 화면에 딸린 둘뿐이다 ({@link Receiver}): 키와 마우스의 입구, 잡고 있는 종류. 모니터 화면(Presentation)이
  * Activity 의 창이라, Activity 가 없으면 모니터에 받을 것도 없다: 그때는 놓아 폰으로 보낸다.
  * <p>
- * <b>기본은 끔이다.</b> 설정 '다른 앱을 열어도 모니터로'({@link DeckSettings#SHELL_INPUT})로 켜고, 디버그 명령
+ * <b>기본은 끔이다.</b> 설정 '다른 앱을 열어도 모니터로'({@link PocketopSettings#SHELL_INPUT})로 켜고, 디버그 명령
  * {@code gui "shellinput on|off|status|stats|stats reset"} (docs/DEBUGGING.md)도 같은 값을 바꾼다. 꺼 두었거나 상주에 붙지 못하면 아무 일도 하지 않는다: 입력은 지금처럼 안드로이드가 주는 길로 온다.
  * <p>
  * 켜 둔 동안 상주가 떠 있게 한다: Pocketop 시작, 무선 디버깅이 켜질 때, 쥘 것이 있는데 붙지 못할 때 (셸은 {@value #LAUNCH_GAP_MS}ms 에
@@ -61,7 +61,7 @@ public final class ShellInput {
     /** 상주의 태그와 같다: 앱 쪽과 셸 쪽의 줄을 한 번에 본다 */
     public static final String TAG = InputRelay.TAG;
     /** 이 기기의 것: 입력 문의 토큰 */
-    static final String PREFS = "deck-shell-input";
+    static final String PREFS = "pocketop-shell-input";
     private static final String TOKEN = "token";
     /** Pocketop 이 뜬 뒤·무선 디버깅이 켜진 뒤(adbd 가 포트를 열기까지) 기다렸다 띄운다. 연결 순간 경주의 셸과 겹치지 않게 조금 뒤다 */
     private static final long START_MS = 5_000, WIRELESS_MS = 5_000, SHELL_MS = 20_000;
@@ -103,7 +103,7 @@ public final class ShellInput {
     private final Context app;
     private final SharedPreferences prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-shell-input"));
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-shell-input"));
     private final InputTally tally = new InputTally();
     private final ShellKeyboard keyboard;
     private final InputClient client;
@@ -136,7 +136,7 @@ public final class ShellInput {
         // ACQUIRE_CAUSES_WAKEUP 은 쓰지 않는다: 전원 버튼으로 끈 화면은 다시 켜지 않는다. 세지 않는 잠금이라 다시 걸면 시한만 새로 선다
         power = app.getSystemService(PowerManager.class);
         keyguard = app.getSystemService(KeyguardManager.class);
-        screen = power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK | PowerManager.ON_AFTER_RELEASE, "deck:shell-input");
+        screen = power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK | PowerManager.ON_AFTER_RELEASE, "pocketop:shell-input");
         screen.setReferenceCounted(false);
         keyboard = new ShellKeyboard(this::key, new ShellKeyboard.Timer() {
             @Override public void set(long delayMs) {
@@ -159,7 +159,7 @@ public final class ShellInput {
     }
 
     /** 켜 두었나 (기본 끔) */
-    public boolean on() { return DeckSettings.shellInput(app); }
+    public boolean on() { return PocketopSettings.shellInput(app); }
 
     /**
      * 입력 문의 토큰. 없으면 만든다. 상주는 시작 인자로 받는다: 토큰이 바뀌면 인자가 달라져 다음에 띄울 때 새 상주가 옛것을 갈아 치운다.
@@ -188,7 +188,7 @@ public final class ShellInput {
     }
 
     // ================= 듣기 =================
-    /** DeckService 가 시작할 때 (여러 번 불러도 한 번, 메인 스레드). 꺼 두었으면 듣기만 하고, 전에 띄운 상주가 남았으면 내린다 */
+    /** PocketopService 가 시작할 때 (여러 번 불러도 한 번, 메인 스레드). 꺼 두었으면 듣기만 하고, 전에 띄운 상주가 남았으면 내린다 */
     public void start() {
         if (started) return;
         started = true;
@@ -202,7 +202,7 @@ public final class ShellInput {
         checkPhone();
         if (on()) main.postDelayed(() -> launch("Pocketop 시작", false), START_MS);
         // 토큰은 켠 적이 있고 내린 것을 아직 확인하지 못했을 때만 있다 (stopRelay)
-        else if (prefs.contains(TOKEN) && DeckSettings.wirelessUse(app)) main.postDelayed(() -> { if (!on()) stopRelay("꺼져 있음, 남은 상주 치우기", false); }, START_MS);
+        else if (prefs.contains(TOKEN) && PocketopSettings.wirelessUse(app)) main.postDelayed(() -> { if (!on()) stopRelay("꺼져 있음, 남은 상주 치우기", false); }, START_MS);
     }
 
     private final BroadcastReceiver phoneScreen = new BroadcastReceiver() {
@@ -266,7 +266,7 @@ public final class ShellInput {
     public void useChanged() {
         if (!on()) return;
         failed(null);
-        if (DeckSettings.wirelessUse(app)) launch("무선 디버깅 쓰기", true);
+        if (PocketopSettings.wirelessUse(app)) launch("무선 디버깅 쓰기", true);
         else stopRelay("무선 디버깅 쓰지 않음", true);
     }
 
@@ -408,7 +408,7 @@ public final class ShellInput {
     private void connect() {
         main.removeCallbacks(retry);
         // 무선 디버깅을 쓰지 않기로 했으면 상주가 없다: 붙어 보지 않는다. 다시 쓰면 띄운 뒤 붙는다 (useChanged)
-        if (!on() || quitting || link != null || !DeckSettings.wirelessUse(app)) return;
+        if (!on() || quitting || link != null || !PocketopSettings.wirelessUse(app)) return;
         link = new InputLink(() -> DoorAuth.readPort(InputDoor.PORT_FILE), token(), main::post, events, ShellInput::raiseReader);
         link.start();
     }
@@ -562,8 +562,8 @@ public final class ShellInput {
 
     /** 설정 화면의 스위치와 같은 값, 같은 길 ({@link #switched}) */
     private void choose(String value) {
-        new DeckSettings(app).setString(DeckSettings.SHELL_INPUT, value);
-        SettingEffects.of(app).changed(DeckSettings.SHELL_INPUT);
+        new PocketopSettings(app).setString(PocketopSettings.SHELL_INPUT, value);
+        SettingEffects.of(app).changed(PocketopSettings.SHELL_INPUT);
     }
 
     private String status() {

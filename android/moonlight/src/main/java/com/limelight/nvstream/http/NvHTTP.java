@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
 // 원본: Artemis (https://github.com/ClassicOldSong/moonlight-android), GPL-3.0
 package com.limelight.nvstream.http;
 
@@ -73,7 +73,7 @@ public class NvHTTP {
     public static final int READ_TIMEOUT = 7000;
 
     // Print URL and content to logcat on debug builds
-    // Deck: 끈다. Deck 은 늘 디버그 빌드라 켜 두면 launch·resume 주소의 rikey(입력 암호 키)와 uniqueid 가 logcat 에 남는다
+    // Pocketop: 끈다. Pocketop 은 늘 디버그 빌드라 켜 두면 launch·resume 주소의 rikey(입력 암호 키)와 uniqueid 가 logcat 에 남는다
     private static boolean verbose = false;
 
     private HttpUrl baseUrlHttp;
@@ -94,16 +94,16 @@ public class NvHTTP {
     }
 
     /**
-     * Deck: 이 객체로 보낸 요청 가운데 진행 중인 것을 모두 끊는다 (기다리던 스레드는 IOException 을 받는다).
+     * Pocketop: 이 객체로 보낸 요청 가운데 진행 중인 것을 모두 끊는다 (기다리던 스레드는 IOException 을 받는다).
      * pair·launch·resume·cancel 은 읽기 시간 제한이 없어, PC 가 답하지 않으면 그만둘 길이 이것뿐이다.
      * 세 클라이언트는 newBuilder() 로 만든 것이라 dispatcher 를 함께 쓴다. 소켓을 닫으므로 메인 스레드에서 부르지 않는다
      */
-    public void deckCancelAll() {
+    public void pocketopCancelAll() {
         httpClientLongConnectTimeout.dispatcher().cancelAll();
     }
 
-    /** Deck: 이 객체의 요청을 모두 이 공장이 만든 소켓으로 보낸다 (#64: 와이파이에 묶은 소켓). 첫 요청 앞에서 부른다 */
-    public void deckSetSocketFactory(javax.net.SocketFactory f) {
+    /** Pocketop: 이 객체의 요청을 모두 이 공장이 만든 소켓으로 보낸다 (#64: 와이파이에 묶은 소켓). 첫 요청 앞에서 부른다 */
+    public void pocketopSetSocketFactory(javax.net.SocketFactory f) {
         httpClientLongConnectTimeout = httpClientLongConnectTimeout.newBuilder().socketFactory(f).build();
         httpClientShortConnectTimeout = httpClientShortConnectTimeout.newBuilder().socketFactory(f).build();
         httpClientLongConnectNoReadTimeout = httpClientLongConnectNoReadTimeout.newBuilder().socketFactory(f).build();
@@ -221,7 +221,7 @@ public class NvHTTP {
     public NvHTTP(ComputerDetails.AddressTuple address, int httpsPort, String uniqueId, X509Certificate serverCert, LimelightCryptoProvider cryptoProvider) throws IOException {
         this.uniqueId = uniqueId;
 
-        // Deck: 상류 DeviceUtils.getModel() 과 같은 값 (DeviceUtils 는 가져오지 않았다)
+        // Pocketop: 상류 DeviceUtils.getModel() 과 같은 값 (DeviceUtils 는 가져오지 않았다)
         this.deviceName = android.os.Build.MODEL == null ? "" : android.os.Build.MODEL.trim().replaceAll("\\s*", "");
 
         this.serverCert = serverCert;

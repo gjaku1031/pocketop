@@ -36,7 +36,7 @@ MODE = re.compile(r"^모드 (\S+?)\(오프셋 ([+-][\d.]+) ms\) \| 모니터 박
 SHOWN = re.compile(r"^모니터 표시 ([\d.]+) ms \(([\d.]+) Hz, ([^,)]+)")
 SPANS = re.compile(r"표시 간격 1x (\d+) · 2x (\d+) · 3x\+ (\d+) · 쉼 (\d+), 한 vsync 에 겹침 (\d+)")
 FIT = re.compile(r"표본 (\d+), 위상 오차 ([\d.]+)/[\d.]+ ms, 보정 (\d+) 번, 빗나감 (\d+), 다시 시작 (\d+)")
-# 믿는 조건: android/app/src/main/cpp/deckpace/monitor_pace.c 의 monitor_trusted 와 같은 값
+# 믿는 조건: android/app/src/main/cpp/pocketoppace/monitor_pace.c 의 monitor_trusted 와 같은 값
 TRUST_MIN_SAMPLES, TRUST_ERR_MS, TRUST_SAME_GRID_MS = 30, 0.1, 0.005
 PHONE = re.compile(r"^폰 박자 ([\d.]+) ms \(")
 JANK = re.compile(r"^모니터 기준 끊김 (\S+) \| vsync 마다 새 장 0장 (\d+) · 1장 (\d+) · 2장 (\d+) · 3장\+ (\d+) \(보통 (\d)장\) \| 근거 release fence: (.*)$")

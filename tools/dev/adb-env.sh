@@ -73,4 +73,4 @@ need_free() {
   exit 5
 }
 # 디버그 명령 하나: intent <키> <값>
-intent() { a shell "am start -n $PKG/.DeckActivity --es $1 $(quote "$2")" 2>&1 | grep -vE '^(Starting: |Warning: Activity not started)' >&2 || true; }
+intent() { a shell "am start -n $PKG/.PocketopActivity --es $1 $(quote "$2")" 2>&1 | grep -vE '^(Starting: |Warning: Activity not started)' >&2 || true; }

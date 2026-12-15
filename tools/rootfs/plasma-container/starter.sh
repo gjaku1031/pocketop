@@ -11,8 +11,8 @@ if [ "${1:-}" != in ]; then
   chmod -R a+rwX /out
   exit
 fi
-printf '%s\n' "$DBUS_SESSION_BUS_ADDRESS" > "$XDG_RUNTIME_DIR/deck-session-bus"
-export -p > "$XDG_RUNTIME_DIR/deck-session-env"
+printf '%s\n' "$DBUS_SESSION_BUS_ADDRESS" > "$XDG_RUNTIME_DIR/pocketop-session-bus"
+export -p > "$XDG_RUNTIME_DIR/pocketop-session-env"
 R=/out/result.txt
 KEPT=(plasma-org.kde.plasma.desktop-appletsrc plasmashellrc plasmarc)
 say() { echo "$1=$2" >> $R; }
@@ -35,12 +35,12 @@ layout() { js 'print(panels().map(function (p) {
 dock() { js "panels().forEach(function (p) { if (p.location === 'left') { var t = p.widgets('org.kde.plasma.icontasks')[0]; t.currentConfigGroup = ['General']; print($1); } })"; }
 bar() { js 'panels().forEach(function (p) { if (p.location === "top") print(p.height); })'; }
 # 앱처럼 막대의 값을 쓴다: 칩마다 <id>:<색>, 폭 36. red·lime 칩의 왼쪽 끝 x (없으면 -)
-chips() { mkdir -p /run/deck; python3 - "$@" <<'PY'
+chips() { mkdir -p /run/pocketop; python3 - "$@" <<'PY'
 import json, os, sys, time
 chips = [{"id": i, "w": 36, "tip": None, "ops": [["r", 0, 4, 36, 30, 7, c]]} for i, c in (a.split(":") for a in sys.argv[1:])]
-with open("/run/deck/new", "w") as f:
+with open("/run/pocketop/new", "w") as f:
     json.dump({"at": int(time.time() * 1000), "v": 2, "zone": [0, 0, 0], "days": list("일월화수목금토"), "chips": chips, "panels": {}}, f)
-os.rename("/run/deck/new", "/run/deck/deck-bar.json")
+os.rename("/run/pocketop/new", "/run/pocketop/pocketop-bar.json")
 PY
 }
 at() { import -display :1 -window root "/out/$1.png"
@@ -49,7 +49,7 @@ save() { rm -rf /tmp/kept; mkdir /tmp/kept; for f in "${KEPT[@]}"; do [ -e ~/.co
 put_back() { for f in "${KEPT[@]}"; do if [ -e /tmp/kept/"$f" ]; then cp /tmp/kept/"$f" ~/.config/; else rm -f ~/.config/"$f"; fi; done; }
 install() { run starter install ./install.sh; run starter install ./reload.sh; run starter install starter place; }
 uninstall() { run starter uninstall ./uninstall.sh; put_back
-  rm -rf ~/.local/share/plasma/desktoptheme/deck ~/.config/plasma-workspace/env/pocketop-starter.sh ~/.local/share/applications/pocketop-dock.desktop /usr/local/share/pocketop-starter
+  rm -rf ~/.local/share/plasma/desktoptheme/pocketop ~/.config/plasma-workspace/env/pocketop-starter.sh ~/.local/share/applications/pocketop-dock.desktop /usr/local/share/pocketop-starter
   "${@:-:}"   # 엔진이 파일을 치우는 사이에 할 일
   rm -rf ~/.local/share/plasma/plasmoids
   run starter uninstall ./reload.sh; }
@@ -86,7 +86,7 @@ chips clock:#313244; sleep 5; a=$(at 3-none)
 chips camera:#ff0000 mic:#00ff00 clock:#313244; sleep 2; read -r c m <<< "$(at 3-media)"
 chips mic:#00ff00 clock:#313244 camera:#ff0000; sleep 2; read -r c2 m2 <<< "$(at 3-order)"
 say media "$a / $((m - c)) / $((c2 - m2))"
-rm -r /run/deck
+rm -r /run/pocketop
 uninstall
 say restored "$(for f in "${KEPT[@]}"; do cmp -s /tmp/kept/"$f" ~/.config/"$f" || { [ ! -e /tmp/kept/"$f" ] && [ ! -e ~/.config/"$f" ]; } || echo "$f"; done | grep . || echo same)"
 up; say after "$(layout)"

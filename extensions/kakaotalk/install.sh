@@ -31,11 +31,11 @@ if [ -e "$exe" ]; then
   python3 lib/icon.py "$exe" "$folder/pocketop-icon.png" || true
   exit 0
 fi
-# 아직 카카오톡을 받지 않았으면 다음 할 일을 한 번 알린다 (폰 덱 오른쪽 칸, 규격 4.3 notify). 확장을 깐 것만으로는 아무 창도 뜨지 않는다.
+# 아직 카카오톡을 받지 않았으면 다음 할 일을 한 번 알린다 (폰 화면 오른쪽 칸, 규격 4.3 notify). 확장을 깐 것만으로는 아무 창도 뜨지 않는다.
 # install 은 업데이트와 다시 깔기에도 돈다 (규격 3.10): 알렸으면 상태 폴더에 적어 두고 다시 알리지 않는다. 못 알렸으면 다음에 다시 해 본다
 guided=${POCKETOP_EXT_STATE:?}/guided
 [ ! -e "$guided" ] || exit 0
-case ${DECK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
+case ${POCKETOP_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
 t() { if [ -n "$ko" ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 if pocketop-ext notify --tag guide --title "$(t "이렇게 시작해요" "Getting started")" "$(t \
 "데스크탑의 앱 메뉴나 검색창에서 카카오톡을 여세요 (런처 확장에서 여는 키도 정할 수 있어요). 처음 열면 받기를 묻고, 카카오의 PC 판 설치 창이 떠요 → 설치 → 로그인. 처음 준비와 설치에 몇 분 걸리고, 그 뒤로는 창이 뜨기까지 30초쯤 걸려요." \

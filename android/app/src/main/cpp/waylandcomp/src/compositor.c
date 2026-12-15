@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 docs/third-party.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 docs/third-party.md
 // 원본: DroidDeck (https://github.com/Droid-Deck/DroidDeck), GPL-3.0
 #define _GNU_SOURCE 1
 #define _POSIX_C_SOURCE 200809L
@@ -23,9 +23,9 @@
 
 #include "xdg-shell-server-protocol.h"
 #include "linux-dmabuf-v1-server-protocol.h"
-#include "monitor_pace.h" /* Deck: 모니터 박자 (#13, ADR-0019) */
-#include "masked_title.h" /* Deck: 로그의 창 제목을 두른다 (#29) */
-#include "pace_record.h" /* Deck: 박자 원시 기록에 내용 길의 시각을 더한다 (Pocketop #99) */
+#include "monitor_pace.h" /* Pocketop: 모니터 박자 (#13, ADR-0019) */
+#include "masked_title.h" /* Pocketop: 로그의 창 제목을 두른다 (#29) */
+#include "pace_record.h" /* Pocketop: 박자 원시 기록에 내용 길의 시각을 더한다 (Pocketop #99) */
 #include "sc_layer.h"
 #include "ahb_swapchain.h"
 #include "display_buffers.h"
@@ -175,8 +175,8 @@ static void wl_log_to_session(const char *fmt, va_list ap) {
     droiddeck_log("program", "libwayland: %s", line);
 }
 
-/* Deck: (Pocketop #40) 환경에서 실행 표시를 읽는다. 환경은 물려받으므로 확장의 프로그램이 다시 띄운 것도 같은 표시를 갖는다 */
-static void deck_read_run(pid_t pid, char *out, size_t size) {
+/* Pocketop: (Pocketop #40) 환경에서 실행 표시를 읽는다. 환경은 물려받으므로 확장의 프로그램이 다시 띄운 것도 같은 표시를 갖는다 */
+static void pocketop_read_run(pid_t pid, char *out, size_t size) {
     static const char key[] = "POCKETOP_RUN=";
     char path[64], *line = NULL;
     size_t cap = 0;
@@ -213,7 +213,7 @@ static void on_client_created(struct wl_listener *l, void *data) {
         }
         close(fd);
     }
-    deck_read_run(ci->pid, ci->run, sizeof(ci->run));
+    pocketop_read_run(ci->pid, ci->run, sizeof(ci->run));
     ci->destroy.notify = on_client_destroyed;
     wl_client_add_destroy_listener(client, &ci->destroy);
     ci->next = g_clients;
@@ -264,7 +264,7 @@ struct surface {
     enum surface_role role;
     struct wl_resource *idle_buffer;
     struct wl_listener idle_buffer_destroy;
-    /* Deck: (Pocketop #114) 커서로 보이는 dmabuf. 다음 버퍼가 붙을 때까지 돌려주지 않는다 (cursor_hold_buffer) */
+    /* Pocketop: (Pocketop #114) 커서로 보이는 dmabuf. 다음 버퍼가 붙을 때까지 돌려주지 않는다 (cursor_hold_buffer) */
     struct wl_resource *cursor_buffer;
     struct wl_listener cursor_buffer_destroy;
     struct surface_state *waiting;
@@ -275,13 +275,13 @@ struct surface {
     int idle_w, idle_h;
     struct wl_resource *xdg_surface, *xdg_toplevel;
     struct wl_resource *viewport;
-    /* Deck: xdg_popup (메뉴·드롭다운). 부모 기준 위치에 '항상 위' 창으로 그린다 */
+    /* Pocketop: xdg_popup (메뉴·드롭다운). 부모 기준 위치에 '항상 위' 창으로 그린다 */
     struct wl_resource *xdg_popup;
     struct surface *popup_parent;
     int popup_rel_x, popup_rel_y, popup_w, popup_h;
     int popup_configured, popup_grab;
     int geom_x, geom_y, geom_set;
-    /* Deck: 입력 영역 (0 = 전체, 1 = 사각형(바운딩), 2 = 없음 — 클릭이 아래로 통과) */
+    /* Pocketop: 입력 영역 (0 = 전체, 1 = 사각형(바운딩), 2 = 없음 — 클릭이 아래로 통과) */
     int input_mode, input_rect[4], pending_input_mode, pending_input_rect[4], pending_input_set;
 
 
@@ -334,9 +334,9 @@ static struct {
     const void *buffers[PACE_BUFFERS];
     uint64_t game_frames_seen;
     unsigned gaps[4];
-    unsigned per_tick[4]; /* Deck: (#181, F-26) 박자 사이에 게스트가 보낸 장 수가 0·1·2·3장 이상이던 박자의 수 */
+    unsigned per_tick[4]; /* Pocketop: (#181, F-26) 박자 사이에 게스트가 보낸 장 수가 0·1·2·3장 이상이던 박자의 수 */
 } g_pace;
-static uint64_t g_tick_game_frames; /* Deck: 앞 박자까지 센 게스트 장 수 (g_pace 와 달리 10초마다 지우지 않는다) */
+static uint64_t g_tick_game_frames; /* Pocketop: 앞 박자까지 센 게스트 장 수 (g_pace 와 달리 10초마다 지우지 않는다) */
 static int64_t g_game_frame_ns;
 
 static void note_game_frame_gap(void);
@@ -733,7 +733,7 @@ struct pen_state { int in, buttons; struct surface *grab; };
 static struct pen_state g_pen;
 static void touch_cancel_surface(struct surface *surface);
 static struct surface *g_grab;
-static struct surface *g_grab_hit;   /* Deck: 누른 (하위) 표면 */
+static struct surface *g_grab_hit;   /* Pocketop: 누른 (하위) 표면 */
 static void publish_query_state(void);
 static struct surface *g_key_target;
 static struct surface *g_ime_click;
@@ -792,7 +792,7 @@ static void describe(const struct surface *s, char *out, size_t size) {
     const char *prog = client_name(wl_resource_get_client(w->resource));
     if (w->title && *w->title) {
         char title[MASKED_TITLE_SIZE];
-        masked_title(w->title, title); /* Deck: 문제 보고에 제목이 실리지 않게 (#29, ADR-0047) */
+        masked_title(w->title, title); /* Pocketop: 문제 보고에 제목이 실리지 않게 (#29, ADR-0047) */
         snprintf(out, size, "\"%s\" (%s)", title, prog);
     }
     else if (w->role == ROLE_DESKTOP) snprintf(out, size, "the desktop (%s)", prog);
@@ -811,35 +811,35 @@ static struct surface *toplevel_by_hwnd(uint32_t hwnd) {
     return NULL;
 }
 
-/* Deck: (Pocketop #40) 모니터의 앞. 확장의 모니터 앱은 데스크탑(중첩 KWin)과 같은 이 컴포지터에 붙고, 그 가운데 하나만 보인다.
+/* Pocketop: (Pocketop #40) 모니터의 앞. 확장의 모니터 앱은 데스크탑(중첩 KWin)과 같은 이 컴포지터에 붙고, 그 가운데 하나만 보인다.
  * 빈 글이면 데스크탑, 아니면 그 실행 표시를 가진 프로그램. 앞이 아닌 것은 그리지 않고 입력도 주지 않는다: 창이 화면보다 작거나
  * 바탕이 비치는 프로그램 뒤로 데스크탑이 보이지 않고, 앞인 프로그램의 창이 아직 없을 때 친 글자가 안 보이는 데스크탑에 들어가지 않는다.
- * g_deck_front 는 컴포지터 스레드만 바꾼다 (다른 스레드는 잠그고 읽는다). 앱이 바라는 값은 g_deck_front_want 로 건너온다 */
-static char g_deck_front[160];
-static pthread_mutex_t g_deck_front_lock = PTHREAD_MUTEX_INITIALIZER;
-static char g_deck_front_want[160];
-static atomic_int g_deck_front_shown;
+ * g_pocketop_front 는 컴포지터 스레드만 바꾼다 (다른 스레드는 잠그고 읽는다). 앱이 바라는 값은 g_pocketop_front_want 로 건너온다 */
+static char g_pocketop_front[160];
+static pthread_mutex_t g_pocketop_front_lock = PTHREAD_MUTEX_INITIALIZER;
+static char g_pocketop_front_want[160];
+static atomic_int g_pocketop_front_shown;
 
-static int deck_behind(const struct surface *s) {
+static int pocketop_behind(const struct surface *s) {
     const struct client_info *ci = client_info_of(wl_resource_get_client(s->resource));
-    return strcmp(ci ? ci->run : "", g_deck_front) != 0;
+    return strcmp(ci ? ci->run : "", g_pocketop_front) != 0;
 }
 
 /* 앞인 쪽의 창을 차례를 지켜 맨 위로 모으고, 뒤로 간 창이 쥔 키를 앞으로 옮긴다. 앞의 맨 위 창을 준다 (없으면 NULL) */
-static struct surface *deck_apply_front(void) {
+static struct surface *pocketop_apply_front(void) {
     struct surface *s, *tmp, *top = NULL;
     struct wl_list front;
     wl_list_init(&front);
     wl_list_for_each_safe(s, tmp, &g_toplevels, toplevel_link) {
-        if (deck_behind(s)) continue;
+        if (pocketop_behind(s)) continue;
         wl_list_remove(&s->toplevel_link);
         wl_list_insert(front.prev, &s->toplevel_link);
         if (!(s->xdg_popup && !s->popup_grab)) top = s;
     }
     wl_list_insert_list(g_toplevels.prev, &front);
-    if (g_key_target && deck_behind(g_key_target)) g_key_target = top;
-    if (g_ime_click && deck_behind(g_ime_click)) g_ime_click = NULL;
-    atomic_store(&g_deck_front_shown, top != NULL);
+    if (g_key_target && pocketop_behind(g_key_target)) g_key_target = top;
+    if (g_ime_click && pocketop_behind(g_ime_click)) g_ime_click = NULL;
+    atomic_store(&g_pocketop_front_shown, top != NULL);
     return top;
 }
 
@@ -879,7 +879,7 @@ static void map_toplevel(struct surface *s) {
     raise_kept_on_top();
     if (!g_desktop && !(s->xdg_popup && !s->popup_grab)) g_key_target = s;
     apply_zorder();
-    deck_apply_front();   /* Deck: 뒤에서 뜬 창이 앞을 덮거나 키를 가져가지 않게 */
+    pocketop_apply_front();   /* Pocketop: 뒤에서 뜬 창이 앞을 덮거나 키를 가져가지 않게 */
     publish_query_state();
 }
 
@@ -894,7 +894,7 @@ static void unmap_toplevel(struct surface *s) {
     wl_list_remove(&s->toplevel_link);
     wl_list_init(&s->toplevel_link);
     if (g_ime_click == s) g_ime_click = NULL;
-    deck_apply_front();
+    pocketop_apply_front();
     droiddeck_text_input_refocus();
 }
 
@@ -934,7 +934,7 @@ struct surface_state {
     int dst[2], opaque[4];
     struct damage_list damage_buf, damage_local;
     struct wl_list frames, feedback;
-    /* Deck: 입력 영역도 같은 commit 의 상태라 버퍼와 함께 적용한다 (#263) */
+    /* Pocketop: 입력 영역도 같은 commit 의 상태라 버퍼와 함께 적용한다 (#263) */
     int input_set, input_mode, input_rect[4];
 };
 
@@ -1212,7 +1212,7 @@ static void take_dmabuf(struct surface *s, struct dmabuf_buffer *b, struct wl_re
     if (s == g_hud_surface && !is_steam_client_surface(s)) {
         g_hud_alive_ns = now_ns();
         if (!repeat) { g_hud_last_ns = g_hud_alive_ns; g_hud_fresh = 1; g_hud_new = 1; g_game_frames++; note_game_frame_gap(); droiddeck_on_game_frame(); }
-        /* Deck: (Pocketop #99) 박자 원시 기록: 게스트의 새 장이 온 시각. 기록 중이 아니면 원자 값 하나 읽기뿐이다 */
+        /* Pocketop: (Pocketop #99) 박자 원시 기록: 게스트의 새 장이 온 시각. 기록 중이 아니면 원자 값 하나 읽기뿐이다 */
         if (!repeat && pace_record_on()) pace_record_add(PACE_RECORD_GUEST, 0, g_hud_alive_ns, 0, 0, NULL, 1);
     } else if (is_steam_client_surface(s) && !repeat &&
                (!g_hud_surface || now_ns() - g_hud_alive_ns > 1000000000LL)) {
@@ -1511,7 +1511,7 @@ static void surface_drop_idle(struct surface *s) {
     if (buffer) send_buffer_release(buffer);
 }
 
-/* Deck: (Pocketop #114, F-60) 커서 dmabuf 는 읽자마자 돌려주지 않고 다음 버퍼가 붙을 때까지 쥔다. 바로 돌려주면 중첩 KWin 이 다음 장을
+/* Pocketop: (Pocketop #114, F-60) 커서 dmabuf 는 읽자마자 돌려주지 않고 다음 버퍼가 붙을 때까지 쥔다. 바로 돌려주면 중첩 KWin 이 다음 장을
  * 같은 버퍼에 그리는데, KWin(6.6 WaylandCursor::update)은 버퍼가 같으면 commit 하지 않으면서 버퍼는 잠가 둔다. 돌려줄 commit 이
  * 없어 그 버퍼는 영영 잠기고 KWin 은 새 버퍼를 만든다: 두 장에 하나씩 새어 fd 한도에서 데스크탑이 죽고, 그 장의 커서 그림도 안 온다.
  * SHM 은 베껴 왔으니 그대로 바로 돌려준다 */
@@ -1540,8 +1540,8 @@ static void cursor_hold_buffer(struct surface *s, struct wl_resource *buffer) {
     wl_resource_add_destroy_listener(buffer, &s->cursor_buffer_destroy);
 }
 
-static void deck_popup_send_configure(struct surface *s);
-static void deck_popup_place(struct surface *s);
+static void pocketop_popup_send_configure(struct surface *s);
+static void pocketop_popup_place(struct surface *s);
 static void surface_state_apply(struct surface *s, struct surface_state *st) {
     struct surface *child;
 
@@ -1620,7 +1620,7 @@ static void surface_state_apply(struct surface *s, struct surface_state *st) {
     droiddeck_color_commit(s->resource);
 
     if (s->role == ROLE_TOPLEVEL && (s->xdg_toplevel || s->xdg_popup)) {
-        if (s->xdg_popup) deck_popup_place(s);
+        if (s->xdg_popup) pocketop_popup_place(s);
         if (s->has_content) map_toplevel(s);
         else unmap_toplevel(s);
         if (s->xdg_popup && s->mapped && s->popup_grab) g_key_target = s;
@@ -1779,10 +1779,10 @@ static void surface_commit(struct wl_client *c, struct wl_resource *r) {
         s->toplevel_committed = 1;
         send_toplevel_configure(s);
     }
-    /* Deck: popup 의 첫 configure 도 toplevel 처럼 commit 을 받은 즉시 보낸다 (버퍼를 기다리지 않는다) */
+    /* Pocketop: popup 의 첫 configure 도 toplevel 처럼 commit 을 받은 즉시 보낸다 (버퍼를 기다리지 않는다) */
     if (s->xdg_popup && !s->popup_configured) {
         s->popup_configured = 1;
-        deck_popup_send_configure(s);
+        pocketop_popup_send_configure(s);
     }
     struct surface_state *st = calloc(1, sizeof(*st));
     if (!st) {
@@ -2150,7 +2150,7 @@ static void send_toplevel_configure(struct surface *s) {
         st = wl_array_add(&states, sizeof(uint32_t));
         *st = XDG_TOPLEVEL_STATE_FULLSCREEN;
     } else {
-        /* Deck: 창 하나를 화면 가득 — 최대화로 알려 클라이언트 쪽 그림자·테두리를 없앤다 */
+        /* Pocketop: 창 하나를 화면 가득 — 최대화로 알려 클라이언트 쪽 그림자·테두리를 없앤다 */
         st = wl_array_add(&states, sizeof(uint32_t));
         *st = XDG_TOPLEVEL_STATE_MAXIMIZED;
     }
@@ -2210,13 +2210,13 @@ static void xdg_surface_get_toplevel(struct wl_client *c, struct wl_resource *r,
     s->xdg_toplevel = tl;
     send_toplevel_configure(s);
 }
-/* ---- Deck: xdg_positioner / xdg_popup ---- */
-struct deck_positioner {
+/* ---- Pocketop: xdg_positioner / xdg_popup ---- */
+struct pocketop_positioner {
     int w, h, ax, ay, aw, ah, ox, oy;
     uint32_t anchor, gravity, adjust;
 };
 
-static void deck_anchor_point(const struct deck_positioner *p, uint32_t anchor, int *x, int *y) {
+static void pocketop_anchor_point(const struct pocketop_positioner *p, uint32_t anchor, int *x, int *y) {
     switch (anchor) {
     case XDG_POSITIONER_ANCHOR_LEFT: case XDG_POSITIONER_ANCHOR_TOP_LEFT: case XDG_POSITIONER_ANCHOR_BOTTOM_LEFT:
         *x = p->ax; break;
@@ -2233,7 +2233,7 @@ static void deck_anchor_point(const struct deck_positioner *p, uint32_t anchor, 
     }
 }
 
-static void deck_gravity_box(uint32_t g, int px, int py, int w, int h, int *x, int *y) {
+static void pocketop_gravity_box(uint32_t g, int px, int py, int w, int h, int *x, int *y) {
     switch (g) {
     case XDG_POSITIONER_GRAVITY_LEFT: case XDG_POSITIONER_GRAVITY_TOP_LEFT: case XDG_POSITIONER_GRAVITY_BOTTOM_LEFT:
         *x = px - w; break;
@@ -2251,49 +2251,49 @@ static void deck_gravity_box(uint32_t g, int px, int py, int w, int h, int *x, i
 }
 
 /* 좌우·상하 뒤집기 (anchor 와 gravity 는 같은 값 체계) */
-static uint32_t deck_flip_x(uint32_t v) {
+static uint32_t pocketop_flip_x(uint32_t v) {
     switch (v) {
     case 3: return 4; case 4: return 3; case 5: return 7; case 7: return 5; case 6: return 8; case 8: return 6;
     default: return v;
     }
 }
-static uint32_t deck_flip_y(uint32_t v) {
+static uint32_t pocketop_flip_y(uint32_t v) {
     switch (v) {
     case 1: return 2; case 2: return 1; case 5: return 6; case 6: return 5; case 7: return 8; case 8: return 7;
     default: return v;
     }
 }
 
-static void deck_surface_abs(const struct surface *s, int *x, int *y) {
+static void pocketop_surface_abs(const struct surface *s, int *x, int *y) {
     *x = s && s->placed ? s->x : 0;
     *y = s && s->placed ? s->y : 0;
 }
 
 /* 부모 window geometry 기준 상대 위치 계산 (화면 안에 들어오게 뒤집기·밀기·줄이기) */
-static void deck_popup_compute(struct surface *s, const struct deck_positioner *p) {
+static void pocketop_popup_compute(struct surface *s, const struct pocketop_positioner *p) {
     int ox = 0, oy = 0;
     if (s->popup_parent) {
-        deck_surface_abs(s->popup_parent, &ox, &oy);
+        pocketop_surface_abs(s->popup_parent, &ox, &oy);
         ox += s->popup_parent->geom_x; oy += s->popup_parent->geom_y;
     }
     int W = g_output_w > 0 ? g_output_w : INPUT_SPACE_W, H = g_output_h > 0 ? g_output_h : INPUT_SPACE_H;
     int w = p->w > 0 ? p->w : 1, h = p->h > 0 ? p->h : 1;
     uint32_t anchor = p->anchor, gravity = p->gravity;
     int ptx, pty, x, y;
-    deck_anchor_point(p, anchor, &ptx, &pty);
-    deck_gravity_box(gravity, ptx, pty, w, h, &x, &y);
+    pocketop_anchor_point(p, anchor, &ptx, &pty);
+    pocketop_gravity_box(gravity, ptx, pty, w, h, &x, &y);
     x += p->ox; y += p->oy;
     if ((p->adjust & XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_X) && (ox + x < 0 || ox + x + w > W)) {
         int fx, fy, nx, ny;
-        deck_anchor_point(p, deck_flip_x(anchor), &fx, &fy);
-        deck_gravity_box(deck_flip_x(gravity), fx, fy, w, h, &nx, &ny);
+        pocketop_anchor_point(p, pocketop_flip_x(anchor), &fx, &fy);
+        pocketop_gravity_box(pocketop_flip_x(gravity), fx, fy, w, h, &nx, &ny);
         nx -= p->ox;
         if (ox + nx >= 0 && ox + nx + w <= W) x = nx;
     }
     if ((p->adjust & XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_Y) && (oy + y < 0 || oy + y + h > H)) {
         int fx, fy, nx, ny;
-        deck_anchor_point(p, deck_flip_y(anchor), &fx, &fy);
-        deck_gravity_box(deck_flip_y(gravity), fx, fy, w, h, &nx, &ny);
+        pocketop_anchor_point(p, pocketop_flip_y(anchor), &fx, &fy);
+        pocketop_gravity_box(pocketop_flip_y(gravity), fx, fy, w, h, &nx, &ny);
         ny -= p->oy;
         if (oy + ny >= 0 && oy + ny + h <= H) y = ny;
     }
@@ -2311,17 +2311,17 @@ static void deck_popup_compute(struct surface *s, const struct deck_positioner *
     s->popup_w = w > 0 ? w : 1; s->popup_h = h > 0 ? h : 1;
 }
 
-static void deck_popup_send_configure(struct surface *s) {
+static void pocketop_popup_send_configure(struct surface *s) {
     if (!s->xdg_popup || !s->xdg_surface) return;
     xdg_popup_send_configure(s->xdg_popup, s->popup_rel_x, s->popup_rel_y, s->popup_w, s->popup_h);
     xdg_surface_send_configure(s->xdg_surface, wl_display_next_serial(g_display));
 }
 
 /* 화면 절대 위치 = 부모 절대 위치 + 부모 geometry + 상대 위치 - 자기 geometry */
-static void deck_popup_place(struct surface *s) {
+static void pocketop_popup_place(struct surface *s) {
     int px = 0, py = 0;
     if (s->popup_parent) {
-        deck_surface_abs(s->popup_parent, &px, &py);
+        pocketop_surface_abs(s->popup_parent, &px, &py);
         px += s->popup_parent->geom_x; py += s->popup_parent->geom_y;
     }
     s->x = px + s->popup_rel_x - s->geom_x;
@@ -2329,14 +2329,14 @@ static void deck_popup_place(struct surface *s) {
     s->placed = 1;
 }
 
-static int deck_any_grab_popup(void) {
+static int pocketop_any_grab_popup(void) {
     struct surface *s;
     wl_list_for_each(s, &g_toplevels, toplevel_link) if (s->xdg_popup && s->popup_grab) return 1;
     return 0;
 }
 
 /* 열린 팝업을 위에서부터 모두 닫는다 (바깥 클릭) */
-static void deck_dismiss_popups(void) {
+static void pocketop_dismiss_popups(void) {
     struct surface *s;
     for (int guard = 0; guard < 16; guard++) {
         struct surface *top = NULL;
@@ -2357,11 +2357,11 @@ static void popup_grab(struct wl_client *c, struct wl_resource *r, struct wl_res
 static void popup_reposition(struct wl_client *c, struct wl_resource *r, struct wl_resource *positioner,
                              uint32_t token) {
     struct surface *s = wl_resource_get_user_data(r);
-    struct deck_positioner *p = positioner ? wl_resource_get_user_data(positioner) : NULL;
+    struct pocketop_positioner *p = positioner ? wl_resource_get_user_data(positioner) : NULL;
     if (!s || !p) return;
-    deck_popup_compute(s, p);
+    pocketop_popup_compute(s, p);
     if (wl_resource_get_version(r) >= XDG_POPUP_REPOSITIONED_SINCE_VERSION) xdg_popup_send_repositioned(r, token);
-    deck_popup_send_configure(s);
+    pocketop_popup_send_configure(s);
 }
 static const struct xdg_popup_interface popup_impl = {
     .destroy = popup_destroy,
@@ -2393,14 +2393,14 @@ static void xdg_surface_get_popup(struct wl_client *c, struct wl_resource *r, ui
     if (!p) { wl_client_post_no_memory(c); return; }
     wl_resource_set_implementation(p, &popup_impl, s, popup_resource_destroy);
     if (!s) return;
-    struct deck_positioner *pos = positioner ? wl_resource_get_user_data(positioner) : NULL;
+    struct pocketop_positioner *pos = positioner ? wl_resource_get_user_data(positioner) : NULL;
     s->role = ROLE_TOPLEVEL;
     s->xdg_popup = p;
     s->popup_parent = parent ? wl_resource_get_user_data(parent) : NULL;
     s->popup_configured = 0;
     s->popup_grab = 0;
     s->keep_on_top = 1;
-    if (pos) deck_popup_compute(s, pos);
+    if (pos) pocketop_popup_compute(s, pos);
     else { s->popup_rel_x = s->popup_rel_y = 0; s->popup_w = s->popup_h = 1; }
 }
 static void xdg_surface_set_geometry(struct wl_client *c, struct wl_resource *r,
@@ -2425,25 +2425,25 @@ static void xdg_surface_resource_destroy(struct wl_resource *r) {
 static void xdg_wm_base_destroy(struct wl_client *c, struct wl_resource *r) { wl_resource_destroy(r); }
 
 static void positioner_destroy(struct wl_client *c, struct wl_resource *r) { wl_resource_destroy(r); }
-#define DECK_POS(r) ((struct deck_positioner *)wl_resource_get_user_data(r))
+#define POCKETOP_POS(r) ((struct pocketop_positioner *)wl_resource_get_user_data(r))
 static void positioner_set_size(struct wl_client *c, struct wl_resource *r, int32_t w, int32_t h) {
-    if (DECK_POS(r)) { DECK_POS(r)->w = w; DECK_POS(r)->h = h; }
+    if (POCKETOP_POS(r)) { POCKETOP_POS(r)->w = w; POCKETOP_POS(r)->h = h; }
 }
 static void positioner_set_anchor_rect(struct wl_client *c, struct wl_resource *r, int32_t x, int32_t y,
                                        int32_t w, int32_t h) {
-    if (DECK_POS(r)) { DECK_POS(r)->ax = x; DECK_POS(r)->ay = y; DECK_POS(r)->aw = w; DECK_POS(r)->ah = h; }
+    if (POCKETOP_POS(r)) { POCKETOP_POS(r)->ax = x; POCKETOP_POS(r)->ay = y; POCKETOP_POS(r)->aw = w; POCKETOP_POS(r)->ah = h; }
 }
 static void positioner_set_anchor(struct wl_client *c, struct wl_resource *r, uint32_t a) {
-    if (DECK_POS(r)) DECK_POS(r)->anchor = a;
+    if (POCKETOP_POS(r)) POCKETOP_POS(r)->anchor = a;
 }
 static void positioner_set_gravity(struct wl_client *c, struct wl_resource *r, uint32_t g) {
-    if (DECK_POS(r)) DECK_POS(r)->gravity = g;
+    if (POCKETOP_POS(r)) POCKETOP_POS(r)->gravity = g;
 }
 static void positioner_set_constraint_adjustment(struct wl_client *c, struct wl_resource *r, uint32_t a) {
-    if (DECK_POS(r)) DECK_POS(r)->adjust = a;
+    if (POCKETOP_POS(r)) POCKETOP_POS(r)->adjust = a;
 }
 static void positioner_set_offset(struct wl_client *c, struct wl_resource *r, int32_t x, int32_t y) {
-    if (DECK_POS(r)) { DECK_POS(r)->ox = x; DECK_POS(r)->oy = y; }
+    if (POCKETOP_POS(r)) { POCKETOP_POS(r)->ox = x; POCKETOP_POS(r)->oy = y; }
 }
 static void positioner_set_reactive(struct wl_client *c, struct wl_resource *r) {}
 static void positioner_set_parent_size(struct wl_client *c, struct wl_resource *r, int32_t w, int32_t h) {}
@@ -2465,7 +2465,7 @@ static const struct xdg_positioner_interface positioner_impl = {
 static void xdg_wm_base_create_positioner(struct wl_client *c, struct wl_resource *r, uint32_t id) {
     struct wl_resource *p = wl_resource_create(c, &xdg_positioner_interface, wl_resource_get_version(r), id);
     if (!p) { wl_client_post_no_memory(c); return; }
-    wl_resource_set_implementation(p, &positioner_impl, calloc(1, sizeof(struct deck_positioner)), positioner_resource_destroy);
+    wl_resource_set_implementation(p, &positioner_impl, calloc(1, sizeof(struct pocketop_positioner)), positioner_resource_destroy);
 }
 static void xdg_wm_base_get_xdg_surface(struct wl_client *c, struct wl_resource *r, uint32_t id,
                                         struct wl_resource *surf) {
@@ -2782,7 +2782,7 @@ static struct surface *ahb_layer_only_candidate(int scene_w, int scene_h) {
     int w, h;
     if (wl_list_empty(&g_toplevels)) return NULL;
     s = wl_container_of(g_toplevels.prev, s, toplevel_link);
-    if (deck_behind(s)) return NULL;
+    if (pocketop_behind(s)) return NULL;
     if (!s->dmabuf_buf || s->dmabuf_buf->img || !ahb_swapchain_has_ahb(s->dmabuf_buf)) return NULL;
     if ((g_desktop && !s->placed) || s->x != 0 || s->y != 0 || s->src_set || s->dst_set) return NULL;
     if (!wl_list_empty(&s->children)) return NULL;
@@ -3118,7 +3118,7 @@ static void render_scene(void) {
     if (g_desktop && !g_hide_shell) add_tree(&dl, g_desktop, 0, 0, 0);
     wl_list_for_each(s, &g_toplevels, toplevel_link) {
         if (g_desktop && !s->placed) continue;
-        if (deck_behind(s)) continue;
+        if (pocketop_behind(s)) continue;
         if (g_hide_shell && !strcmp(client_name(wl_resource_get_client(s->resource)), "explorer.exe")) continue;
         add_tree(&dl, s, s->placed ? s->x : 0, s->placed ? s->y : 0, 0);
     }
@@ -3329,7 +3329,7 @@ static void render_scene(void) {
     const int64_t scene_ns = now_ns() - t_scene;
     g_perf.scene_ns += scene_ns;
     if (scene_ns > g_perf.scene_max_ns) g_perf.scene_max_ns = scene_ns;
-    /* Deck: (Pocketop #99) 박자 원시 기록: 이 화면을 그리기 시작한 시각과 SurfaceFlinger 로 보낸 뒤의 시각 */
+    /* Pocketop: (Pocketop #99) 박자 원시 기록: 이 화면을 그리기 시작한 시각과 SurfaceFlinger 로 보낸 뒤의 시각 */
     if (pace_record_on()) pace_record_add(PACE_RECORD_SCENE, 0, t_scene, t_scene + scene_ns, rendered ? (copy ? 2 : 1) : 0, NULL, 1);
 }
 
@@ -3342,7 +3342,7 @@ static int on_fallback_timer(void *data) {
 }
 
 static int commit_renders_on(void) {
-    /* Deck: (#13, ADR-0019) 모니터 박자(on)에서는 새 프레임을 박자에만 올린다: 화면에 올리는 시각이 일정해야
+    /* Pocketop: (#13, ADR-0019) 모니터 박자(on)에서는 새 프레임을 박자에만 올린다: 화면에 올리는 시각이 일정해야
      * SurfaceFlinger 가 어느 박자에 집어 가는지가 클라이언트의 그리기 시간에 흔들리지 않는다 */
     return g_render_on_commit && g_release_unpaced && !atomic_load(&g_stream_on) && !vkp_framegen_active() &&
            !g_bfi_running && !monitor_pace_tick_only();
@@ -3444,7 +3444,7 @@ static void on_vsync(int64_t frame_time_ns) {
     int64_t now = now_ns();
     g_perf.ticks++;
     {
-        /* Deck: (#181, F-26) 앞 박자부터 지금까지 게스트가 보낸 장 수. 화면에는 박자마다 한 장만 올라가므로 둘째부터는 다음 박자로
+        /* Pocketop: (#181, F-26) 앞 박자부터 지금까지 게스트가 보낸 장 수. 화면에는 박자마다 한 장만 올라가므로 둘째부터는 다음 박자로
          * 밀리거나 버려진다. 쌓인 박자 둘을 on_input_readable 이 한 번으로 합치면 그 사이의 장이 2장으로 세진다 */
         const uint64_t sent = g_game_frames - g_tick_game_frames;
         g_tick_game_frames = g_game_frames;
@@ -3616,9 +3616,9 @@ static struct seat_keyboard *keyboard_for(struct wl_client *client) {
     for (int _i = 0; _i < g_ntouches; _i++) \
         if (((st) = &g_touches[_i]), wl_resource_get_client((st)->touch) == (client))
 
-/* Deck: 하위 표면(subsurface)까지 내려가는 클릭 판정. Chrome 의 말풍선(로그인·페이지 복원 등)은 메인 창의
+/* Pocketop: 하위 표면(subsurface)까지 내려가는 클릭 판정. Chrome 의 말풍선(로그인·페이지 복원 등)은 메인 창의
  * subsurface 라서, 최상위 창 단위로만 판정하면 클릭이 아래 창으로 갔다. */
-static int deck_accepts(const struct surface *s, double lx, double ly) {
+static int pocketop_accepts(const struct surface *s, double lx, double ly) {
     int w, h;
     if (!s->has_content || s->input_mode == 2) return 0;
     surface_size(s, &w, &h);
@@ -3629,17 +3629,17 @@ static int deck_accepts(const struct surface *s, double lx, double ly) {
     }
     return 1;
 }
-static struct surface *deck_hit(struct surface *s, int ox, int oy, double x, double y, int depth) {
+static struct surface *pocketop_hit(struct surface *s, int ox, int oy, double x, double y, int depth) {
     struct surface *c, *h;
     if (!s || depth > 8) return NULL;
     wl_list_for_each_reverse(c, &s->children, child_link)
-        if (!c->below_parent && (h = deck_hit(c, ox + c->sub_x, oy + c->sub_y, x, y, depth + 1))) return h;
-    if (deck_accepts(s, x - ox, y - oy)) return s;
+        if (!c->below_parent && (h = pocketop_hit(c, ox + c->sub_x, oy + c->sub_y, x, y, depth + 1))) return h;
+    if (pocketop_accepts(s, x - ox, y - oy)) return s;
     wl_list_for_each_reverse(c, &s->children, child_link)
-        if (c->below_parent && (h = deck_hit(c, ox + c->sub_x, oy + c->sub_y, x, y, depth + 1))) return h;
+        if (c->below_parent && (h = pocketop_hit(c, ox + c->sub_x, oy + c->sub_y, x, y, depth + 1))) return h;
     return NULL;
 }
-static void deck_origin(struct surface *s, int *x, int *y) {
+static void pocketop_origin(struct surface *s, int *x, int *y) {
     int ox = 0, oy = 0;
     for (int d = 0; s && s->role == ROLE_SUBSURFACE && s->parent && d < 8; d++) {
         ox += s->sub_x; oy += s->sub_y; s = s->parent;
@@ -3651,7 +3651,7 @@ static struct surface *toplevel_at(double x, double y) {
     struct surface *s;
     wl_list_for_each_reverse(s, &g_toplevels, toplevel_link) {
         int w, h, sx = s->placed ? s->x : 0, sy = s->placed ? s->y : 0;
-        if (deck_behind(s)) continue;
+        if (pocketop_behind(s)) continue;
         surface_size(s, &w, &h);
         if (x >= sx && y >= sy && x < sx + w && y < sy + h) return s;
     }
@@ -3908,7 +3908,7 @@ static void constraint_activate(struct constraint *k) {
     char name[160];
     int ox, oy;
     if (k->active || k->defunct || !k->surface || !k->pointer) return;
-    if (deck_behind(k->surface)) return;   /* Deck: 안 보이는 창은 마우스를 묶지 못한다 */
+    if (pocketop_behind(k->surface)) return;   /* Pocketop: 안 보이는 창은 마우스를 묶지 못한다 */
     if (g_active_constraint && g_active_constraint != k)
         constraint_end(g_active_constraint, 1, "replaced by a newer request");
     k->active = 1;
@@ -4191,8 +4191,8 @@ static void pointer_input(double x, double y, int relative, uint32_t button, int
             target = g_desktop;
         } else {
             target = g_grab ? g_grab : toplevel_at(x, y);
-            if (button && pressed && deck_any_grab_popup() && !(target && target->xdg_popup)) {
-                deck_dismiss_popups();
+            if (button && pressed && pocketop_any_grab_popup() && !(target && target->xdg_popup)) {
+                pocketop_dismiss_popups();
                 publish_query_state();
                 return;
             }
@@ -4208,23 +4208,23 @@ static void pointer_input(double x, double y, int relative, uint32_t button, int
     if (!pointer_for(client)) return;
     int tx = 0, ty = 0;
     if (target != g_desktop && target->placed) { tx = target->x; ty = target->y; }
-    /* Deck: 포인터는 그 지점의 가장 위 (하위) 표면으로. 누른 채 끌 때는 누른 표면으로 */
+    /* Pocketop: 포인터는 그 지점의 가장 위 (하위) 표면으로. 누른 채 끌 때는 누른 표면으로 */
     struct surface *hit = target;
     if (!(k && k->is_lock)) {
         if (g_grab && g_grab_hit) hit = g_grab_hit;
         else {
-            struct surface *h = deck_hit(target, tx, ty, g_ptr_x, g_ptr_y, 0);
+            struct surface *h = pocketop_hit(target, tx, ty, g_ptr_x, g_ptr_y, 0);
             if (h) hit = h;
         }
         if (wl_resource_get_client(hit->resource) != client) hit = target;
-        deck_origin(hit, &tx, &ty);
+        pocketop_origin(hit, &tx, &ty);
         if (button && pressed) g_grab_hit = hit;
         if (button && !pressed) g_grab_hit = NULL;
     }
     wl_fixed_t fx = wl_fixed_from_double(g_ptr_x - tx), fy = wl_fixed_from_double(g_ptr_y - ty);
     uint32_t t = now_ms();
 
-    /* Deck: (Pocketop #99) 박자 원시 기록: 포인터 이동을 게스트에 보내는 시각 (버튼만 바뀐 것은 뺀다) */
+    /* Pocketop: (Pocketop #99) 박자 원시 기록: 포인터 이동을 게스트에 보내는 시각 (버튼만 바뀐 것은 뺀다) */
     if (!button && pace_record_on()) pace_record_add(PACE_RECORD_POINTER, 0, now_ns(), 0, relative ? 1 : 0, NULL, 1);
     pointer_focus(hit->resource, fx, fy);
     int rel_consumed = send_relative_motion(client, dx, dy);
@@ -4670,7 +4670,7 @@ static void key_event(uint32_t evdev, int pressed) {
     if (!target) target = g_desktop;
     if (!target) {
         struct surface *s;
-        wl_list_for_each_reverse(s, &g_toplevels, toplevel_link) if (!deck_behind(s)) { target = s; break; }
+        wl_list_for_each_reverse(s, &g_toplevels, toplevel_link) if (!pocketop_behind(s)) { target = s; break; }
     }
     if (!target) return;
     struct wl_client *client = wl_resource_get_client(target->resource);
@@ -4706,21 +4706,21 @@ static void output_resized(void) {
     wl_display_flush_clients(g_display);
 }
 
-/* Deck: (Pocketop #40) 앱이 정한 앞으로 바꾼다. 마우스를 묶어 둔 창(게임)이 뒤로 가면 풀어 준다: 돌아와 포인터가 들어가면 다시 묶인다.
+/* Pocketop: (Pocketop #40) 앱이 정한 앞으로 바꾼다. 마우스를 묶어 둔 창(게임)이 뒤로 가면 풀어 준다: 돌아와 포인터가 들어가면 다시 묶인다.
  * 키 초점은 첫 글자를 기다리지 않고 바로 준다: 프로그램이 초점 없는 모양(빈 커서)으로 떠 있지 않게 */
-static void deck_take_front(void) {
+static void pocketop_take_front(void) {
     struct surface *top;
-    pthread_mutex_lock(&g_deck_front_lock);
-    const int same = !strcmp(g_deck_front, g_deck_front_want);
-    memcpy(g_deck_front, g_deck_front_want, sizeof(g_deck_front));
-    if (!same) atomic_store(&g_deck_front_shown, 0);
-    pthread_mutex_unlock(&g_deck_front_lock);
+    pthread_mutex_lock(&g_pocketop_front_lock);
+    const int same = !strcmp(g_pocketop_front, g_pocketop_front_want);
+    memcpy(g_pocketop_front, g_pocketop_front_want, sizeof(g_pocketop_front));
+    if (!same) atomic_store(&g_pocketop_front_shown, 0);
+    pthread_mutex_unlock(&g_pocketop_front_lock);
     if (same) return;
-    droiddeck_log("window", "in front: %s", g_deck_front[0] ? g_deck_front : "the desktop");
-    if (g_active_constraint && g_active_constraint->surface && deck_behind(g_active_constraint->surface))
+    droiddeck_log("window", "in front: %s", g_pocketop_front[0] ? g_pocketop_front : "the desktop");
+    if (g_active_constraint && g_active_constraint->surface && pocketop_behind(g_active_constraint->surface))
         constraint_end(g_active_constraint, 1, "another app came to the front");
-    if (g_grab && deck_behind(g_grab)) g_grab = g_grab_hit = NULL;
-    top = deck_apply_front();
+    if (g_grab && pocketop_behind(g_grab)) g_grab = g_grab_hit = NULL;
+    top = pocketop_apply_front();
     if (g_ptr_known) pointer_event(g_ptr_x, g_ptr_y, 0, 0);
     if (top && keyboard_for(wl_resource_get_client(top->resource))) keyboard_focus(top->resource);
     droiddeck_text_input_refocus();
@@ -4754,7 +4754,7 @@ static int on_input_readable(int fd, uint32_t mask, void *data) {
         case 20: stream_take(); break;
         case 21: if (!m.p1) stream_forget_all(); schedule_render(); break;
         case 22: schedule_render(); break;
-        case 23: deck_take_front(); break;
+        case 23: pocketop_take_front(); break;
         default: deliver_pointer(&m); break;
         }
     }
@@ -4857,22 +4857,22 @@ void droiddeck_wayland_send_scene_input(int type, int a, int b) {
     (void)n;
 }
 
-/* Deck: (Pocketop #40) 앞으로 낼 프로그램의 실행 표시, 빈 글이면 데스크탑 */
-void deck_wayland_set_front(const char *run) {
-    pthread_mutex_lock(&g_deck_front_lock);
-    snprintf(g_deck_front_want, sizeof(g_deck_front_want), "%s", run);
-    pthread_mutex_unlock(&g_deck_front_lock);
+/* Pocketop: (Pocketop #40) 앞으로 낼 프로그램의 실행 표시, 빈 글이면 데스크탑 */
+void pocketop_wayland_set_front(const char *run) {
+    pthread_mutex_lock(&g_pocketop_front_lock);
+    snprintf(g_pocketop_front_want, sizeof(g_pocketop_front_want), "%s", run);
+    pthread_mutex_unlock(&g_pocketop_front_lock);
     if (g_input_pipe[1] < 0) return;
     struct input_msg m = { 23, 0, 0, 0, 0 };
     ssize_t n = write(g_input_pipe[1], &m, sizeof(m));
     (void)n;
 }
 
-/* Deck: 지금 앞인 것의 실행 표시. 그 창이 아직 없으면 빈 글. 다른 스레드에서 부른다 */
-void deck_wayland_front_shown(char *out, size_t size) {
-    pthread_mutex_lock(&g_deck_front_lock);
-    snprintf(out, size, "%s", atomic_load(&g_deck_front_shown) ? g_deck_front : "");
-    pthread_mutex_unlock(&g_deck_front_lock);
+/* Pocketop: 지금 앞인 것의 실행 표시. 그 창이 아직 없으면 빈 글. 다른 스레드에서 부른다 */
+void pocketop_wayland_front_shown(char *out, size_t size) {
+    pthread_mutex_lock(&g_pocketop_front_lock);
+    snprintf(out, size, "%s", atomic_load(&g_pocketop_front_shown) ? g_pocketop_front : "");
+    pthread_mutex_unlock(&g_pocketop_front_lock);
 }
 
 void droiddeck_wayland_set_cursor_composite(int on) {
@@ -4896,7 +4896,7 @@ struct wl_resource *droiddeck_ime_target(void) {
     if (g_ime_click && g_ime_click->mapped) return g_ime_click->resource;
     struct wl_client *shell = g_desktop ? wl_resource_get_client(g_desktop->resource) : NULL;
     wl_list_for_each_reverse(s, &g_toplevels, toplevel_link)
-        if (!deck_behind(s) && (!shell || wl_resource_get_client(s->resource) != shell)) return s->resource;
+        if (!pocketop_behind(s) && (!shell || wl_resource_get_client(s->resource) != shell)) return s->resource;
     return NULL;
 }
 
@@ -4969,8 +4969,8 @@ static int on_stats_timer(void *data) {
                    g_pace.renders, g_pace.commit_renders, (unsigned long long)game, g_pace.reattaches, g_pace.null_attaches, g_pace.distinct,
                    g_pace.presented, g_pace.replaced, g_pace.undrawn, g_pace.gaps[0], g_pace.gaps[1], g_pace.gaps[2], g_pace.gaps[3]);
     }
-    monitor_pace_log(); /* Deck: 모니터 표시 시각·박자 통계 (#13, ADR-0019) */
-    /* Deck: (#181, F-26) 게스트가 화면보다 빨리 그리는지. 중첩 KWin 은 presentation feedback 의 refresh 를 제 주사율로 삼으므로
+    monitor_pace_log(); /* Pocketop: 모니터 표시 시각·박자 통계 (#13, ADR-0019) */
+    /* Pocketop: (#181, F-26) 게스트가 화면보다 빨리 그리는지. 중첩 KWin 은 presentation feedback 의 refresh 를 제 주사율로 삼으므로
      * 알린 주기도 같이 적는다. tools/debug/pace-jank.py 가 읽는다 (pace 줄 묶음의 마지막 줄) */
     if (game) {
         const uint32_t told = feedback_refresh_ns();
@@ -5156,10 +5156,10 @@ int droiddeck_wayland_run(void) {
     } else {
         WLOGE("input pipe creation failed");
     }
-    /* Deck: 파이프가 생기기 전에 정해진 앞. 생긴 뒤의 것은 메시지로 온다 */
-    pthread_mutex_lock(&g_deck_front_lock);
-    memcpy(g_deck_front, g_deck_front_want, sizeof(g_deck_front));
-    pthread_mutex_unlock(&g_deck_front_lock);
+    /* Pocketop: 파이프가 생기기 전에 정해진 앞. 생긴 뒤의 것은 메시지로 온다 */
+    pthread_mutex_lock(&g_pocketop_front_lock);
+    memcpy(g_pocketop_front, g_pocketop_front_want, sizeof(g_pocketop_front));
+    pthread_mutex_unlock(&g_pocketop_front_lock);
     start_test_input(wl_display_get_event_loop(display));
     if ((g_stats_timer = wl_event_loop_add_timer(wl_display_get_event_loop(display), on_stats_timer, NULL)))
         wl_event_source_timer_update(g_stats_timer, 10000);

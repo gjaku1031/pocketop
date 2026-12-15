@@ -39,16 +39,16 @@ public final class AndroidSettingsPort implements ExtensionSettings.Port {
 
     private AndroidSettingsPort(Context app, Services services, Actions actions) {
         this.app = app;
-        prefs = app.getSharedPreferences("deck-extensions", Context.MODE_PRIVATE);
+        prefs = app.getSharedPreferences("pocketop-extensions", Context.MODE_PRIVATE);
         this.services = services;
         this.actions = actions;
     }
 
     /** @param failed 값은 저장됐지만 apply 가 안 됐다 (아무 스레드에서) */
-    public static ExtensionSettings settings(Context app, Declared declared, Services services, Actions actions, AndroidThemePhone deck, Consumer<ExtensionSetting> failed) {
+    public static ExtensionSettings settings(Context app, Declared declared, Services services, Actions actions, AndroidThemePhone screen, Consumer<ExtensionSetting> failed) {
         return new ExtensionSettings(declared, new SettingStore(new File(LinuxRuntime.hostHome())),
                 new SettingStore(new File(app.getFilesDir(), PhoneRecords.DIR + "/" + PhoneRecords.HOME)),
-                new SettingStore(new File(app.getFilesDir(), BackupEntries.BACKGROUND)), new WallpaperTurns(deck), new AndroidSettingsPort(app, services, actions), failed);
+                new SettingStore(new File(app.getFilesDir(), BackupEntries.BACKGROUND)), new WallpaperTurns(pocketop), new AndroidSettingsPort(app, services, actions), failed);
     }
 
     @Override public boolean ready(String ext) { return services.ready(ext); }
@@ -70,7 +70,7 @@ public final class AndroidSettingsPort implements ExtensionSettings.Port {
                 if (out != null && !out.delete()) Log.w(Extensions.TAG, "엔진의 출력을 지우지 못함");
             }
             ended.accept(code);
-        }, "deck-wallpaper").start();
+        }, "pocketop-wallpaper").start();
     }
     @Override public Set<String> pending() { return new TreeSet<>(prefs.getStringSet(PENDING, Set.of())); }
     @Override public void pending(Set<String> keys) { prefs.edit().putStringSet(PENDING, keys).apply(); }

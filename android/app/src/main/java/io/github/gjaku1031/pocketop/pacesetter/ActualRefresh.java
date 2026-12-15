@@ -84,7 +84,7 @@ public final class ActualRefresh {
 
     /**
      * 모니터의 모드 (DisplayManager). 모니터가 없으면 (0, null, 0). 기준 화면이 모니터인데 박자를 아직 모르면 잰다
-     * (기준 화면이 걸린 뒤에 Deck 이 떴으면 바뀜 소식이 오지 않는다), 모드가 바뀌었으면 다시 잰다
+     * (기준 화면이 걸린 뒤에 Pocketop 이 떴으면 바뀜 소식이 오지 않는다), 모드가 바뀌었으면 다시 잰다
      * @param modeHz {@code Display.Mode.getRefreshRate}, @param alternativeHz 그 모드의 대체 주사율, @param shownHz {@code Display.getRefreshRate}
      */
     public void display(float modeHz, float[] alternativeHz, float shownHz) {
@@ -189,7 +189,7 @@ public final class ActualRefresh {
     private float mode() { return modeHz > 0 ? modeHz : Math.max(0, shownHz); }
 
     /**
-     * 박자를 모르는데 곧 잰다 (#270): 기준 화면이 모니터면 재는 중일 때, 아니면 곧 걸릴 때 (Deck 이 막 떴을 때 2~3초).
+     * 박자를 모르는데 곧 잰다 (#270): 기준 화면이 모니터면 재는 중일 때, 아니면 곧 걸릴 때 (Pocketop 이 막 떴을 때 2~3초).
      * 그동안 문라이트는 첫 연결을 미룬다. 잴 길이 없으면(안드로이드 13 아래·기준 화면 끔·걸지 못함) false
      */
     public boolean coming() {

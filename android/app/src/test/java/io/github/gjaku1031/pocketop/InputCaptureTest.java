@@ -46,14 +46,14 @@ class InputCaptureTest {
     private final InputCapture capture = new InputCapture(host, apps, new KeyGrab.Logged(keys), () -> 0L);
 
     {
-        capture.addObserver(() -> log.add("changed"));   // 잡기가 바뀜을 듣는 쪽 (Activity 의 Deck 커서, 폰 덱 상태 모으기)
+        capture.addObserver(() -> log.add("changed"));   // 잡기가 바뀜을 듣는 쪽 (Activity 의 Pocketop 커서, 폰 화면 상태 모으기)
     }
-    /** Deck 커서: 보임 규칙은 입력 잡기 module 에 묻는다 (DeckActivity 와 같이) */
+    /** Pocketop 커서: 보임 규칙은 입력 잡기 module 에 묻는다 (PocketopActivity 와 같이) */
     private final MouseController mouse = new MouseController(new MouseController.Host() {
         @Override public int viewWidth() { return 1920; }
         @Override public int viewHeight() { return 1080; }
         @Override public void cursorMoved() { }
-        @Override public boolean deckCursor() { return capture.deckCursor(); }
+        @Override public boolean pocketopCursor() { return capture.pocketopCursor(); }
     });
 
     /** 키 누름 하나 (반복 0) */
@@ -189,7 +189,7 @@ class InputCaptureTest {
         assertEquals(List.of("pointer", "keys on"), log);
     }
 
-    @Test void 문라이트_PC_커서_모드에서_pointAt_뒤에도_Deck_커서가_안_보인다() {
+    @Test void 문라이트_PC_커서_모드에서_pointAt_뒤에도_Pocketop_커서가_안_보인다() {
         moonlight = true;
         pcCursor = true;
         mouse.pointAt(100, 200);   // 디버그 gui click (#281)
@@ -202,7 +202,7 @@ class InputCaptureTest {
         assertTrue(mouse.visible(), "데스크탑에서는 보인다");
     }
 
-    @Test void 마우스_잡기를_끄면_Deck_커서가_숨고_다시_잡으면_보인다() {
+    @Test void 마우스_잡기를_끄면_Pocketop_커서가_숨고_다시_잡으면_보인다() {
         mouse.pointAt(10, 10);
         assertTrue(mouse.visible());
         capture.toggleMouse(InputCapture.Cause.TILE);
@@ -317,7 +317,7 @@ class InputCaptureTest {
         assertEquals(KeyRoute.Kind.SYSTEM, capture.route(down(KeyEvent.KEYCODE_ENTER)).kind, "키보드를 놓았으면 모달도 받지 않는다");
     }
 
-    @Test void 문라이트에서도_모달이_떠_있으면_Deck_커서가_보이고_키는_PC_로_가지_않는다() {
+    @Test void 문라이트에서도_모달이_떠_있으면_Pocketop_커서가_보이고_키는_PC_로_가지_않는다() {
         moonlight = true;
         pcCursor = true;
         mouse.updateCursor();

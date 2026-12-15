@@ -27,15 +27,15 @@ import java.util.function.Consumer;
 /**
  * 모니터 상단 바의 Claude 사용량을 게스트에서 받는다 (ADR-0029 결정 3, #332 단순화: 터미널 머신에 기대지 않는다).
  * 게스트에도 Claude Code 가 로그인돼 있어(~/.claude/.credentials.json) 사용량 스크립트를 게스트에서 30초마다 돌린다.
- * 스크립트 원본은 저장소 tools/usage/claude-usage-store.py: 빌드가 assets/linux/deck-claude-usage 로 묶고
+ * 스크립트 원본은 저장소 tools/usage/claude-usage-store.py: 빌드가 assets/linux/pocketop-claude-usage 로 묶고
  * 앱이 켤 때마다 게스트 {@link #SCRIPT} 에 쓴다 ({@code guest.LinuxRuntime}). 받은 값은 메인 스레드에서 넘긴다.
  * 값을 보이는 곳이 없으면 돌리지 않는다 ({@link #show}, 데스크탑에 우리 위 막대가 없을 때도): 스크립트는 api.anthropic.com 에 묻고,
  * 만료된 로그인을 갱신해 사용자의 파일을 고쳐 쓴다 (#144, 이 저장소 #172).
  */
 public final class GuestClaudeUsage {
-    static final String TAG = "DeckUsage";
+    static final String TAG = "PocketopUsage";
     /** 게스트 안 스크립트 자리 */
-    public static final String SCRIPT = "/usr/local/lib/deck/claude-usage-store.py";
+    public static final String SCRIPT = "/usr/local/lib/pocketop/claude-usage-store.py";
     private static final long EVERY_MS = 30_000;
     private static final int TIMEOUT_SEC = 20;
 
@@ -46,7 +46,7 @@ public final class GuestClaudeUsage {
     private String lastError;
 
     private static final java.util.concurrent.ExecutorService IO = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "deck-claude-usage");
+        Thread t = new Thread(r, "pocketop-claude-usage");
         t.setDaemon(true);
         return t;
     });
@@ -124,7 +124,7 @@ public final class GuestClaudeUsage {
         Thread t = new Thread(() -> {
             byte[] b = new byte[4096];
             try { while (in.read(b) > 0) { /* 버린다: 스크립트는 실패를 제 로그 파일에 남긴다 */ } } catch (IOException ignored) { }
-        }, "deck-claude-usage-err");
+        }, "pocketop-claude-usage-err");
         t.setDaemon(true);
         t.start();
         return t;

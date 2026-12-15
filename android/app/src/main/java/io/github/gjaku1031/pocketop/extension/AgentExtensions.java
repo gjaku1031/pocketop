@@ -64,7 +64,7 @@ public final class AgentExtensions implements ExtensionCommands.Port {
     private static void part(StringBuilder out, String title, Market m, Market.Tab tab, String query) {
         List<String> lines = m.items(tab).stream().filter(i -> matches(i, query)).map(i -> line(m, tab, i)).collect(Collectors.toList());
         out.append(title).append('\n');
-        if (lines.isEmpty()) out.append(Texts.get(R.string.deck_none)).append('\n');
+        if (lines.isEmpty()) out.append(Texts.get(R.string.pocketop_none)).append('\n');
         lines.stream().limit(MAX).forEach(l -> out.append(l).append('\n'));
         if (lines.size() > MAX) out.append(Texts.get(R.string.extension_list_more, lines.size() - MAX)).append('\n');
     }
@@ -150,7 +150,7 @@ public final class AgentExtensions implements ExtensionCommands.Port {
     private Extensions.Result run(Supplier<Runnable> asking, Work work) {
         Extensions.ByAgent by = new Extensions.ByAgent(asking);
         FutureTask<Extensions.Result> task = new FutureTask<>(() -> work.run(by));
-        new Thread(task, "deck-extension").start();
+        new Thread(task, "pocketop-extension").start();
         boolean stopped = false;
         try {
             while (true) {

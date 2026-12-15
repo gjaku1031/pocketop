@@ -8,7 +8,7 @@ import io.github.gjaku1031.pocketop.extension.FakeExtensionPort;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.TestNotices;
 import io.github.gjaku1031.pocketop.notice.UnlockSkip;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -27,7 +27,7 @@ class ReleaseBuildTest {
     @Test void 밖에_내는_종류에는_건너뛰기가_없다() {
         UnlockSkip skip = UnlockSkip.ofThisBuild();
         assertFalse(skip.set(true));
-        SettingsPage.Values v = new SettingsPage.Values(Map.of(DeckSettings.DEVELOPER, true), List.of(), skip.devBuild(), skip.on(), "", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Keyboard.NONE, SettingsPage.Token.NONE, "기본");
+        SettingsPage.Values v = new SettingsPage.Values(Map.of(PocketopSettings.DEVELOPER, true), List.of(), skip.devBuild(), skip.on(), "", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Keyboard.NONE, SettingsPage.Token.NONE, "기본");
         assertFalse(SettingsPage.rows(SettingsPage.Group.ABOUT, v).stream().anyMatch(r -> r.id().equals("skip")));
     }
 
@@ -48,7 +48,7 @@ class ReleaseBuildTest {
         assertEquals(List.of("check"), port.commands(), "설치가 시작됨");
     }
 
-    /** 다른 앱도 보낼 수 있는 인텐트다 (DeckActivity 는 exported). 파일에서 까는 길은 debug 종류에만 있다: 개발자 옵션을 켜도 안 된다 */
+    /** 다른 앱도 보낼 수 있는 인텐트다 (PocketopActivity 는 exported). 파일에서 까는 길은 debug 종류에만 있다: 개발자 옵션을 켜도 안 된다 */
     @Test void 밖에_내는_종류에서는_개발자_옵션을_켜도_디버그_명령으로_확장을_깔지_못한다() {
         List<String> ran = new ArrayList<>(), said = new ArrayList<>();
         DebugCommands d = new DebugCommands(Runnable::run, said::add, () -> true);

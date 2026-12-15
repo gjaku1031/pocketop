@@ -16,7 +16,7 @@ import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
- * 문라이트 기록 폴더 (#340·#65, {@code files/moonlight/log/}): {@code DeckMoonlight} 로그 줄을 logcat 과 함께 날짜별 파일에도 적고,
+ * 문라이트 기록 폴더 (#340·#65, {@code files/moonlight/log/}): {@code PocketopMoonlight} 로그 줄을 logcat 과 함께 날짜별 파일에도 적고,
  * 나빠진 때의 프레임 기록을 파일로 남긴다. logcat 은 폰 전체 줄이 많아 문라이트의 10초 통계가 한 시간도 못 남는다 (12-05: 45분치뿐).
  * <pre>
  * 2026-12-12.log                     하루치. 줄 모양은 MM-dd HH:mm:ss.SSS 수준 줄 (폰 시각). {@value #KEEP_DAYS}일치만 둔다

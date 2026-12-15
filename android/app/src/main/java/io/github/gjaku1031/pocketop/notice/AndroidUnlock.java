@@ -17,7 +17,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 
 /** 생체 확인 (결정 68): 지문·얼굴, 없거나 안 되면 화면 잠금의 PIN·패턴·비밀번호. 시스템이 그리는 창이라 앱이나 게스트가 흉내 내지 못한다 */
 final class AndroidUnlock implements Notices.Gate {
-    private static final String TAG = "DeckNotice";
+    private static final String TAG = "PocketopNotice";
     private final Activity act;
     private final UnlockSkip skip;
     private CancellationSignal showing;
@@ -31,7 +31,7 @@ final class AndroidUnlock implements Notices.Gate {
 
     @Override public boolean secure() { return act.getSystemService(KeyguardManager.class).isDeviceSecure(); }
 
-    @Override public void unlock(DeckRequest r, Runnable ok) {
+    @Override public void unlock(PocketopRequest r, Runnable ok) {
         cancel();
         CancellationSignal mine = showing = new CancellationSignal();
         ShellInput.of(act).typing(this, true);   // 이 창에서 화면 잠금의 PIN 을 키보드로 칠 수 있다

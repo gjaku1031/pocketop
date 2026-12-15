@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 /** 엔진의 이름이 사람의 글이 되는가. 이름은 엔진의 소스에서 읽는다: 엔진에 새 이름이 생기면 여기서 걸린다 */
 class EngineTextTest {
     private static Set<String> codes(String call) throws IOException {
-        String source = Files.readString(Path.of("../../guest/rootfs/usr/local/lib/deck/ext_engine.py"));
+        String source = Files.readString(Path.of("../../guest/rootfs/usr/local/lib/pocketop/ext_engine.py"));
         Set<String> out = new TreeSet<>();
         Matcher m = Pattern.compile(call + "\\(((?:\"[a-z-]+\" if .*? else )*\"[a-z-]+\")").matcher(source);
         while (m.find()) for (Matcher c = Pattern.compile("\"([a-z-]+)\"").matcher(m.group(1).replaceAll(" if .*? else ", " ")); c.find(); ) out.add(c.group(1));

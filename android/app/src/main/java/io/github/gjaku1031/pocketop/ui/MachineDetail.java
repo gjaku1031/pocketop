@@ -15,7 +15,7 @@ import io.github.gjaku1031.pocketop.usage.ClaudeUsage;
 public final class MachineDetail {
     public static final float W = 360;
     static final float PAD = 14, ROW = 24, NAME_W = 52, VALUE_W = 108;
-    private static final DeckPaint.Weight REG = DeckPaint.Weight.REGULAR, M = DeckPaint.Weight.MEDIUM, B = DeckPaint.Weight.BOLD;
+    private static final PocketopPaint.Weight REG = PocketopPaint.Weight.REGULAR, M = PocketopPaint.Weight.MEDIUM, B = PocketopPaint.Weight.BOLD;
 
     private MachineDetail() { }
 
@@ -71,7 +71,7 @@ public final class MachineDetail {
         return y + ROW;
     }
 
-    private static void text(PaintOps c, String s, float x, float base, float size, DeckPaint.Weight w, int color, boolean right) {
+    private static void text(PaintOps c, String s, float x, float base, float size, PocketopPaint.Weight w, int color, boolean right) {
         c.text(s, x, base, size, w, color, right);
     }
 }

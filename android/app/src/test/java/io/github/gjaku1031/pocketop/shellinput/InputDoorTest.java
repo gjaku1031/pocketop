@@ -58,7 +58,7 @@ class InputDoorTest {
 
     @Test void 다른_문이_답하면_앱이_멈춘다() throws Exception {
         String token = DoorAuth.newToken();
-        Object[] r = meet(token, (in, out) -> DoorAuth.join(in, out, token, "DECKCLIP1", InputDoor.BIND));
+        Object[] r = meet(token, (in, out) -> DoorAuth.join(in, out, token, "POCKETOPCLIP1", InputDoor.BIND));
         assertEquals(DoorAuth.Refusal.NOT_DOOR, r[1]);
     }
 }

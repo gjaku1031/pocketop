@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.gjaku1031.pocketop.catalog.Catalog;
 import io.github.gjaku1031.pocketop.catalog.TestCatalog;
 import io.github.gjaku1031.pocketop.guest.TarBuilder;
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.TestNotices;
 import io.github.gjaku1031.pocketop.notice.UnlockSkip;
@@ -82,8 +82,8 @@ class ExtensionsTest {
 
     @Test void 허용한_뒤에만_그_묶음을_깐다() throws Exception {
         CompletableFuture<Extensions.Result> f = start();
-        DeckRequest asked = TestNotices.first(notices).request();
-        assertEquals(DeckRequest.Kind.APPROVE, asked.kind());
+        PocketopRequest asked = TestNotices.first(notices).request();
+        assertEquals(PocketopRequest.Kind.APPROVE, asked.kind());
         assertFalse(asked.list().groups().isEmpty());
         assertEquals(List.of("check"), port.commands(), "묻는 동안 게스트는 그대로");
         assertTrue(extensions.busy());
@@ -181,7 +181,7 @@ class ExtensionsTest {
         assertEquals(Notices.Allow.NO_LOCK, notices.allow(TestNotices.first(notices).id(), new Notices.Gate() {
             @Override public boolean skip() { return skip.on(); }
             @Override public boolean secure() { return false; }
-            @Override public void unlock(DeckRequest r, Runnable ok) { ok.run(); }
+            @Override public void unlock(PocketopRequest r, Runnable ok) { ok.run(); }
         }));
         assertTrue(get(f).title().contains("화면 잠금을 설정해야"), get(f).title());
         assertEquals(List.of("check"), port.commands());
@@ -323,7 +323,7 @@ class ExtensionsTest {
     @Test void 의존을_함께_보이고_먼저_깐다() throws Exception {
         list.put("bb", official(manifest("bb", "1.2.0")));
         CompletableFuture<Extensions.Result> f = start(official(manifest("aa", "1.0.0", "bb ^1.0.0")));
-        DeckRequest asked = TestNotices.first(notices).request();
+        PocketopRequest asked = TestNotices.first(notices).request();
         assertEquals("\u2068aa\u2069 확장을 설치할까요?", asked.title());
         assertEquals(List.of("\u2068aa\u2069 [aa · 1.0.0]", "\u2068bb\u2069 [bb · 1.2.0]"), asked.list().groups().stream().map(g -> g.title() + " " + g.lines()).toList());
         allow();
@@ -387,8 +387,8 @@ class ExtensionsTest {
         port.installed(manifest("aa", "1.0.0"), "official");
         port.open = Set.of("aa");
         CompletableFuture<Extensions.Result> f = start(official(manifest("aa", "1.1.0")));
-        DeckRequest asked = TestNotices.first(notices).request();
-        assertEquals(DeckRequest.Kind.ACT, asked.kind(), "허용받을 것이 늘지 않았다: 목록도 생체 확인도 없다");
+        PocketopRequest asked = TestNotices.first(notices).request();
+        assertEquals(PocketopRequest.Kind.ACT, asked.kind(), "허용받을 것이 늘지 않았다: 목록도 생체 확인도 없다");
         assertEquals("\u2068aa\u2069 확장을 업데이트할까요?", asked.title());
         assertEquals("aa · 1.0.0 → 1.1.0\n\u2068aa\u2069 에서 연 프로그램이 닫혀요.", asked.body());
         notices.deny(TestNotices.first(notices).id());
@@ -401,7 +401,7 @@ class ExtensionsTest {
 
         f = start(official(Examples.set(manifest("aa", "1.2.0"), "/permissions/network", true)));
         asked = TestNotices.first(notices).request();
-        assertEquals(DeckRequest.Kind.APPROVE, asked.kind());
+        assertEquals(PocketopRequest.Kind.APPROVE, asked.kind());
         assertTrue(asked.list().about().endsWith("닫혀요."), asked.list().about());
         notices.deny(TestNotices.first(notices).id());
         assertFalse(get(f).done());
@@ -411,7 +411,7 @@ class ExtensionsTest {
     @Test void 권한이_늘거나_확인_안_된_업데이트는_다시_묻는다() throws Exception {
         port.installed(manifest("aa", "1.0.0"), "official");
         CompletableFuture<Extensions.Result> f = start(official(Examples.set(manifest("aa", "1.1.0"), "/permissions/network", true)));
-        DeckRequest asked = TestNotices.first(notices).request();
+        PocketopRequest asked = TestNotices.first(notices).request();
         assertEquals("\u2068aa\u2069 확장을 업데이트할까요?", asked.title());
         assertEquals("aa · 1.0.0 → 1.1.0", asked.list().about());
         notices.deny(TestNotices.first(notices).id());
@@ -467,7 +467,7 @@ class ExtensionsTest {
         port.installed(manifest("aa", "1.0.0"), "file");
         port.broken = Set.of("aa");
         CompletableFuture<Extensions.Result> f = start(FakeExtensionPort.offer(manifest("aa", "1.0.0"), Origin.FILE));
-        DeckRequest asked = TestNotices.first(notices).request();
+        PocketopRequest asked = TestNotices.first(notices).request();
         assertEquals("\u2068aa\u2069 확장을 다시 설치할까요?", asked.title());
         assertEquals("aa · 1.0.0", asked.list().about());
         notices.deny(TestNotices.first(notices).id());
@@ -582,7 +582,7 @@ class ExtensionsTest {
     private void themeInstalled(String version) {
         Map<String, Object> m = manifest("look", version);
         m.put("themes", Examples.array(Examples.object("id", "light", "name", Examples.object("en", "Light"),
-                "deck", Examples.object("font", "mono"), "desktop", Examples.object("apply", "apply.sh"))));
+                "pocketop", Examples.object("font", "mono"), "desktop", Examples.object("apply", "apply.sh"))));
         port.installed(m, "file");
         port.phone.ubuntu = Fit.Ubuntu.DESKTOP;
     }
@@ -591,20 +591,20 @@ class ExtensionsTest {
         themeInstalled("1.0.0");
         Extensions.Result r = extensions.wear("look/light", false);
         assertTrue(r.done(), r.title());
-        assertEquals("mono", port.deck.get(io.github.gjaku1031.pocketop.settings.DeckSettings.DECK_FONT));
+        assertEquals("mono", port.pocketop.get(io.github.gjaku1031.pocketop.settings.PocketopSettings.PHONE_FONT));
         assertEquals(List.of("theme-on", "look", "light"), port.calls.get(0));
         assertEquals(List.of(), extensions.planTheme());
         assertTrue(extensions.undress(true).done());
         assertEquals(List.of("theme-off", "--changed", "keep"), port.calls.get(port.calls.size() - 1));
-        assertTrue(port.deck.saved.isEmpty());
+        assertTrue(port.pocketop.saved.isEmpty());
         nothingLeft();
     }
 
-    @Test void 데스크탑이_입지_못하면_폰_덱도_그대로다() throws Exception {
+    @Test void 데스크탑이_입지_못하면_폰_화면도_그대로다() throws Exception {
         themeInstalled("1.0.0");
         port.engine.put("theme-on", "echo '{\"ok\": false, \"error\": {\"code\": \"script-failed\", \"script\": \"apply\", \"exit\": 7}}'; exit 1");
         assertFalse(extensions.wear("look/light", false).done());
-        assertTrue(port.deck.saved.isEmpty(), port.deck.saved.toString());
+        assertTrue(port.pocketop.saved.isEmpty(), port.pocketop.saved.toString());
         nothingLeft();
     }
 
@@ -634,35 +634,35 @@ class ExtensionsTest {
         Extensions.Result r = extensions.remove("look", false, false, false);
         assertTrue(r.done(), r.title());
         assertTrue(port.events.indexOf("theme-off") < port.events.indexOf("uninstall"), port.events.toString());
-        assertTrue(port.deck.saved.isEmpty(), port.deck.saved.toString());
+        assertTrue(port.pocketop.saved.isEmpty(), port.pocketop.saved.toString());
         nothingLeft();
     }
 
     @Test void 끊긴_테마_일은_앱이_뜰_때_확장을_다_정리한_뒤에_끝낸다() throws Exception {
         themeInstalled("1.0.0");
         assertTrue(extensions.wear("look/light", false).done());
-        Map<String, String> worn = new java.util.TreeMap<>(port.deck.saved);
+        Map<String, String> worn = new java.util.TreeMap<>(port.pocketop.saved);
         // 확장을 올리려고 벗겨 둔 채 꺼졌고, 확장의 일도 하다 말았다
-        WornTheme w = WornTheme.read(port.deck.get("theme"));
-        port.deck.saved.put("theme", w.with(WornTheme.State.AGAIN, false).write());
+        WornTheme w = WornTheme.read(port.pocketop.get("theme"));
+        port.pocketop.saved.put("theme", w.with(WornTheme.State.AGAIN, false).write());
         Files.writeString(port.guestHome().toPath().resolve(".local/state/pocketop/engine/commit.json"), "{}");
         port.engine.put("recover", "rm '" + port.guestHome() + "/.local/state/pocketop/engine/commit.json'; echo '{\"ok\": true, \"result\": {\"recovered\": []}}'");
         port.calls.clear();
         assertEquals(List.of(), new Extensions(port, notices).recover());
         assertEquals(List.of("recover", "theme-off", "theme-on"), port.commands());
-        assertEquals(worn, port.deck.saved, "입고 있던 그대로");
+        assertEquals(worn, port.pocketop.saved, "입고 있던 그대로");
         port.calls.clear();
         assertEquals(List.of(), extensions.recover());
         assertEquals(List.of(), port.commands(), "끝난 뒤에는 엔진을 부르지 않는다");
         // 처음 입히다 꺼졌으면 입히기 전으로. 엔진이 안 되면 그대로 두고 다음에 다시
-        port.deck.saved.clear();
-        port.deck.saved.put("theme", new WornTheme("look/light", WornTheme.State.PUTTING, false, true, Map.of(), Map.of()).write());
+        port.pocketop.saved.clear();
+        port.pocketop.saved.put("theme", new WornTheme("look/light", WornTheme.State.PUTTING, false, true, Map.of(), Map.of()).write());
         String off = port.engine.put("theme-off", "kill -9 $$");
         extensions.recover();
-        assertFalse(port.deck.saved.isEmpty());
+        assertFalse(port.pocketop.saved.isEmpty());
         port.engine.put("theme-off", off);
         extensions.recover();
-        assertTrue(port.deck.saved.isEmpty(), port.deck.saved.toString());
+        assertTrue(port.pocketop.saved.isEmpty(), port.pocketop.saved.toString());
         nothingLeft();
     }
 }

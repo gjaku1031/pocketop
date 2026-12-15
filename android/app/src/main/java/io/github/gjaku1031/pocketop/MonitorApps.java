@@ -5,13 +5,13 @@ import android.util.Log;
 /**
  * 모니터 앱 module (#163): 지금 모니터 앱과 그 앞이 무엇인지를 쥔다. 바깥은 '이 앱으로 바꿔라'({@link #open})와
  * '앞이 무엇인가'({@link #front})만 안다. 앱마다 다른 켜고 끄기·키·마우스는 앱마다의 {@link Adapter}({@link DesktopApp}, {@link MoonlightApp}, {@link ProgramApp})가,
- * 데스크탑을 보일 수 없는 동안의 모니터 안내({@link MonitorNotice})는 이 module 의 상태(Deck 이 내린 까닭 + 데스크탑 adapter 가 읽은 상태)다.
+ * 데스크탑을 보일 수 없는 동안의 모니터 안내({@link MonitorNotice})는 이 module 의 상태(Pocketop 이 내린 까닭 + 데스크탑 adapter 가 읽은 상태)다.
  * <p>
  * 세션에 하나 (Activity 보다 오래 산다). 문라이트 adapter 는 세션의 스트림을 쓰므로 늘 있고, 데스크탑 adapter 와 화면 쪽
  * ({@link Screen})은 Activity 가 붙을 때 받는다 ({@link #attach}). 안드로이드 없이 돈다 (JVM 시험). 메인 스레드 전용.
  */
 final class MonitorApps {
-    private static final String TAG = DeckActivity.TAG;
+    private static final String TAG = PocketopActivity.TAG;
 
     /** 모니터의 앞 */
     enum Front {
@@ -55,7 +55,7 @@ final class MonitorApps {
      * 키 하나 (안드로이드 KeyEvent 에서 Activity 가 옮겨 담는다)
      * @param down 누름, {@code up} 뗌 (둘 다 아니면 글자 묶음 ACTION_MULTIPLE)
      * @param modifiers 스트림 PC 에 함께 보내는 수식키 비트 ({@code StreamInput.MOD_*})
-     * @param eventTime 안드로이드가 키를 받은 시각 (uptime ms), {@code rxNanos} Deck 이 받은 시각 (키 지연 재기 #325)
+     * @param eventTime 안드로이드가 키를 받은 시각 (uptime ms), {@code rxNanos} Pocketop 이 받은 시각 (키 지연 재기 #325)
      */
     record Key(int code, int scan, int device, boolean down, boolean up, int repeat, int modifiers, long eventTime, long rxNanos,
                io.github.gjaku1031.pocketop.input.HangulInput.Key hangul) { }
@@ -76,11 +76,11 @@ final class MonitorApps {
     private final java.util.Map<MonitorApp, Adapter> adapters = new java.util.EnumMap<>(MonitorApp.class);
     private DesktopApp desktop;
     private Screen screen;
-    /** 모니터 앱·내린 까닭이 바뀜을 듣는 쪽 (폰 덱 상태 모으기, 폰 덱이 보이는 동안만 #485). 메인 스레드 */
+    /** 모니터 앱·내린 까닭이 바뀜을 듣는 쪽 (폰 화면 상태 모으기, 폰 화면이 보이는 동안만 #485). 메인 스레드 */
     private final java.util.List<Runnable> observers = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** 처음엔 데스크탑: 모니터를 꽂으면 데스크탑이 뜬다 (ADR-0031 결정 1·2) */
     private MonitorApp app = MonitorApp.DESKTOP;
-    /** Deck 이 일부러 데스크탑을 내린 까닭과 그 아래 글 (백업·다시 설치·데스크탑 끄기). 없으면 null */
+    /** Pocketop 이 일부러 데스크탑을 내린 까닭과 그 아래 글 (백업·다시 설치·데스크탑 끄기). 없으면 null */
     private Integer hold, holdHint;
 
     /** 확장의 프로그램이 뜨지 못한 것을 듣는 화면 */
@@ -239,7 +239,7 @@ final class MonitorApps {
         open(to);
     }
 
-    // ================= Deck 이 데스크탑을 내림 (모니터 안내) =================
+    // ================= Pocketop 이 데스크탑을 내림 (모니터 안내) =================
     /**
      * 데스크탑을 내린다 (백업·다시 설치·데스크탑 끄기): 데스크탑에 눌린 키를 떼고, 모니터 화면이 Surface 를 거두고(다시 띄우지 않게),
      * 컴포지터를 내린다. 모니터는 그 까닭의 안내. hint 가 null 이면 '끝나면 다시 띄운다'. 짝은 {@link #release}.
@@ -271,7 +271,7 @@ final class MonitorApps {
         if (desktop != null) desktop.wanted(why == null);
     }
 
-    /** 모니터 화면이 보이는 안내가 바뀌었다 (#114): 폰 덱이 데스크탑 타일을 다시 그린다 */
+    /** 모니터 화면이 보이는 안내가 바뀌었다 (#114): 폰 화면이 데스크탑 타일을 다시 그린다 */
     void noticeChanged() { changed(); }
 
     /** 안내가 읽는 게스트 상태가 바뀌었다 (설치가 끝남): 모니터 화면이 안내를 다시 정하게 한다 */
@@ -353,12 +353,12 @@ final class MonitorApps {
     /** 데스크탑이 뜨지 않는다 (잇달아 죽어 멈췄거나 너무 오래 걸림): 우분투 데스크탑 타일이 다시 띄운다 (#114) */
     boolean desktopFailed() { return notice().kind == MonitorNotice.Kind.FAILED; }
 
-    /** 모니터 화면이 컴포지터의 SurfaceView 를 보인다: 확장의 프로그램이거나, 데스크탑이고 Deck 이 내리지 않았다 (Surface 가 있어야 컴포지터가 데스크탑을 띄운다) */
+    /** 모니터 화면이 컴포지터의 SurfaceView 를 보인다: 확장의 프로그램이거나, 데스크탑이고 Pocketop 이 내리지 않았다 (Surface 가 있어야 컴포지터가 데스크탑을 띄운다) */
     boolean guiSurface() { return app == MonitorApp.PROGRAM || app == MonitorApp.DESKTOP && hold == null; }
 
     /** 모니터 화면이 문라이트 영상 SurfaceView 를 보인다 (스트림은 Surface 가 있어야 연결을 시작한다) */
     boolean streamSurface() { return app == MonitorApp.MOONLIGHT; }
 
-    /** Deck 이 일부러 데스크탑을 내린 까닭 (없으면 null) */
+    /** Pocketop 이 일부러 데스크탑을 내린 까닭 (없으면 null) */
     Integer hold() { return hold; }
 }

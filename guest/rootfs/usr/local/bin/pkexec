@@ -1,9 +1,9 @@
 #!/bin/bash
-# Deck: DroidDeck tools/ubuntu/overlay-runtime/usr/local/bin/pkexec (GPL-3.0) 에서 가져와 Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12).
+# Pocketop: DroidDeck tools/ubuntu/overlay-runtime/usr/local/bin/pkexec (GPL-3.0) 에서 가져와 Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12).
 # 게스트는 언제나 uid 0 이라 polkit 에 묻지 않고 그대로 실행한다 (KDE 프로그램이 관리자 작업에 부른다).
 while [ $# -gt 0 ]; do
   case $1 in
-    --version) echo "pkexec version 126 (deck)"; exit 0 ;;
+    --version) echo "pkexec version 126 (pocketop)"; exit 0 ;;
     --help) echo "usage: pkexec [--user username] [PROGRAM] [ARGUMENTS...]"; exit 0 ;;
     --disable-internal-agent|--keep-cwd) shift ;;
     --user) [ $# -ge 2 ] || exit 127; case $2 in root|0) ;; *) echo "pkexec: no user $2" >&2; exit 127 ;; esac; shift 2 ;;
@@ -12,5 +12,5 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ $# -gt 0 ] || set -- "$(getent passwd root | cut -d: -f7)"
-# Deck: 상류는 uid 가 0 이 아니면 proot(droiddeck-root)로 넘긴다. Deck 게스트는 늘 uid 0 이다
+# Pocketop: 상류는 uid 가 0 이 아니면 proot(droiddeck-root)로 넘긴다. Pocketop 게스트는 늘 uid 0 이다
 exec "$@"

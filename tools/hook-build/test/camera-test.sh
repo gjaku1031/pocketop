@@ -1,5 +1,5 @@
 #!/bin/bash
-# 훅의 가짜 V4L2 카메라 /dev/video0 시험 (deck/camera.c + patches/deck-420-camera.patch, #420).
+# 훅의 가짜 V4L2 카메라 /dev/video0 시험 (pocketop/camera.c + patches/pocketop-420-camera.patch, #420).
 # 임시 rootfs(이 기계의 ld.so·libc 사본 + 훅 + 시험 클라이언트)를 만들어 앱이 게스트를 띄우는 방식(ld.so 로 직접, LD_PRELOAD 훅,
 # DDNATV_ROOT·DDNATV_REAL_EXE)대로 돌린다. 앱 대신 camera-fake-app 이 rootfs 안 파일 소켓으로 답한다. 보는 것:
 #   - /dev 에는 video0 하나만 보이고, 진짜 /dev/video*·/dev/v4l·/sys/class/video4linux 는 가려진다 (opendir·open·fopen).
@@ -21,14 +21,14 @@ t=$(mktemp -d); app_pid=
 cleanup() { [ -z "$app_pid" ] || kill "$app_pid" 2>/dev/null || true; chmod -R u+rwx "$t" 2>/dev/null || true; rm -rf "$t"; }
 trap cleanup EXIT
 root=$t/root; lib=$root/usr/lib/aarch64-linux-gnu
-mkdir -p "$lib" "$root/usr/bin" "$root/tmp" "$root/run/deck"
+mkdir -p "$lib" "$root/usr/bin" "$root/tmp" "$root/run/pocketop"
 ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
 cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
 cp "$hook" "$root/usr/lib/libddnatv-hook.so"
 gcc -O2 -o "$root/usr/bin/camera-client" "$here/camera-client.c"
 gcc -O2 -o "$t/camera-fake-app" "$here/camera-fake-app.c" -lpthread
-# 게스트 경로 /run/deck/camera.sock = rootfs 안 자리 (폰에서는 훅의 묶음이 앱 files/.wayland-rt 로 바꾼다)
-sock=/run/deck/camera.sock
+# 게스트 경로 /run/pocketop/camera.sock = rootfs 안 자리 (폰에서는 훅의 묶음이 앱 files/.wayland-rt 로 바꾼다)
+sock=/run/pocketop/camera.sock
 
 fail=0
 # 가리기 시험의 가짜 V4L2 자리 (게스트 경로 /testdev·/testsys = rootfs 안): 가릴 것(video1·v4l·sys 의 video1)과 그대로 둘 것(keep)
@@ -86,7 +86,7 @@ client "권한 없음" denied 1280 720
 app_mode 1280 720 slow=600
 client "STREAMON 왕복 동안 다른 장치가 서지 않음" slowon 1280 720
 app_mode 1280 720 drop=5
-client "앱이 끊음 (Deck 이 다시 뜸)" eio 1280 720 30
+client "앱이 끊음 (Pocketop 이 다시 뜸)" eio 1280 720 30
 
 stop_app
 client "앱 없음" noapp 1280 720

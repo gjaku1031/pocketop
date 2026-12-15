@@ -154,7 +154,7 @@ class HangulInputTest {
         HangulInput.Composition otherComp = input.open(other);
         input.setHangul(true);
         otherComp.key(HangulInput.Key.letter('r'));
-        input.toggle();   // 폰 덱 한/영 타일
+        input.toggle();   // 폰 화면 한/영 타일
         assertEquals("ㄱ", other.committed.toString());
         assertEquals("", other.preedit);
     }
@@ -172,7 +172,7 @@ class HangulInputTest {
     void 입력란이_바뀌었으면_조합_중이던_글자는_버리고_새로_조합한다() {
         input.setHangul(true);
         type("dk");
-        out.sameField = false;   // 데스크탑 deck-ime 가 이전 입력란에서 이미 확정했다
+        out.sameField = false;   // 데스크탑 pocketop-ime 가 이전 입력란에서 이미 확정했다
         assertTrue(comp.key(HangulInput.Key.letter('r')));
         assertEquals("", out.committed.toString());
         assertEquals("ㄱ", out.preedit);

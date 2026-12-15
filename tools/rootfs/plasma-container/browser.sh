@@ -1,7 +1,7 @@
 #!/bin/bash
-# 컨테이너 안 (tools/rootfs/browser-test.sh 가 부른다): 화면 없는 KWin 에서 저장소의 deck-browser 를 부른다. 결과는 열쇠=값 줄. 저장소는 /repo
+# 컨테이너 안 (tools/rootfs/browser-test.sh 가 부른다): 화면 없는 KWin 에서 저장소의 pocketop-browser 를 부른다. 결과는 열쇠=값 줄. 저장소는 /repo
 set -u
-export HOME=/root XDG_RUNTIME_DIR=/run/deck LANG=C.UTF-8 QT_QPA_PLATFORM=wayland
+export HOME=/root XDG_RUNTIME_DIR=/run/pocketop LANG=C.UTF-8 QT_QPA_PLATFORM=wayland
 if [ "${1:-}" != in ]; then
   mkdir -p "$XDG_RUNTIME_DIR" ~/.config; chmod 700 "$XDG_RUNTIME_DIR"
   # 앱이 띄운 것은 SIGTERM 이 막혀 있다 (F-61)
@@ -9,11 +9,11 @@ if [ "${1:-}" != in ]; then
     dbus-run-session -- bash "$0" in
 fi
 export XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 KDE_FULL_SESSION=true XDG_MENU_PREFIX=plasma-
-install -m 755 /repo/guest/assets/linux/deck-browser.sh /usr/local/bin/deck-browser
+install -m 755 /repo/guest/assets/linux/pocketop-browser.sh /usr/local/bin/pocketop-browser
 kwin_wayland --virtual --socket wayland-1 --no-lockscreen > /dev/null 2>&1 &
 for _ in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/wayland-1" ] && break; sleep 0.1; done
 export WAYLAND_DISPLAY=wayland-1
-export -p > "$XDG_RUNTIME_DIR/deck-session-env"
+export -p > "$XDG_RUNTIME_DIR/pocketop-session-env"
 apps=/usr/share/applications
 for b in firefox google-chrome; do
   # 브라우저처럼 떠 있는다: kstart 와 xdg-open 은 그래도 끝나야 한다
@@ -35,10 +35,10 @@ default firefox
 echo "kstart_suffix=$(went 8 kstart --application firefox.desktop)"
 for b in firefox google-chrome; do
   default $b
-  echo "$b=$(went 15 deck-browser)"
-  echo "${b}_url=$(went 15 deck-browser "$url")"
-  echo "${b}_outside=$(went 15 env -i HOME=$HOME PATH="$PATH" XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR deck-browser "$url")"
+  echo "$b=$(went 15 pocketop-browser)"
+  echo "${b}_url=$(went 15 pocketop-browser "$url")"
+  echo "${b}_outside=$(went 15 env -i HOME=$HOME PATH="$PATH" XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR pocketop-browser "$url")"
 done
 rm $apps/{firefox,google-chrome}.desktop; default gone
-echo "none=$(went 40 deck-browser)"
+echo "none=$(went 40 pocketop-browser)"
 echo "left=$(pgrep -xc kstart)"

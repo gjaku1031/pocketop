@@ -43,7 +43,7 @@ class WidgetPlacesTest {
 
     @Test void 빈_자리는_비었다고_알리고_위젯이_오면_사라진다() {
         assertNotNull(places(List.of()).get(1).empty());
-        WidgetPlaces.Place top = places(List.of(), ext("example.a/one", Widget.Slot.DECK_TOP, null)).get(1);
+        WidgetPlaces.Place top = places(List.of(), ext("example.a/one", Widget.Slot.PHONE_TOP, null)).get(1);
         assertNull(top.empty());
         assertEquals(1, top.rows().size());
         assertNotNull(top.note());
@@ -54,7 +54,7 @@ class WidgetPlacesTest {
         assertEquals("오른쪽 칸 보이기", side.toggle().name());
         assertTrue(side.toggle().on());
         assertNull(places(List.of()).get(1).toggle(), "머리줄은 끌 수 없다");
-        List<WidgetPlaces.Place> off = places(false, List.of(), ext("example.a/disk", Widget.Slot.DECK_SIDE, null), ext("example.a/one", Widget.Slot.DECK_TOP, "하나"));
+        List<WidgetPlaces.Place> off = places(false, List.of(), ext("example.a/disk", Widget.Slot.PHONE_SIDE, null), ext("example.a/one", Widget.Slot.PHONE_TOP, "하나"));
         assertFalse(off.get(0).toggle().on());
         assertNotEquals(side.toggle().sub(), off.get(0).toggle().sub());
         assertEquals(List.of(), off.get(0).rows());
@@ -73,7 +73,7 @@ class WidgetPlacesTest {
     }
 
     @Test void 확장의_위젯은_누구_것인지_보인다() {
-        List<WidgetPlaces.Row> side = places(List.of(), ext("example.a/disk", Widget.Slot.DECK_SIDE, "디스크"), ext("example.b/load", Widget.Slot.DECK_SIDE, null)).get(0).rows();
+        List<WidgetPlaces.Row> side = places(List.of(), ext("example.a/disk", Widget.Slot.PHONE_SIDE, "디스크"), ext("example.b/load", Widget.Slot.PHONE_SIDE, null)).get(0).rows();
         WidgetPlaces.Row a = side.get(5), b = side.get(6);
         assertEquals("디스크", a.name());
         assertEquals("확장 디스크 보기", a.owner());
@@ -82,7 +82,7 @@ class WidgetPlacesTest {
     }
 
     @Test void 멈춘_위젯만_까닭을_보인다() {
-        Widget w = ext("example.a/one", Widget.Slot.DECK_SIDE, null);
+        Widget w = ext("example.a/one", Widget.Slot.PHONE_SIDE, null);
         assertNull(places(List.of(new WidgetEngine.Shown(w, WidgetValue.NONE, List.of(), null)), w).get(0).rows().get(5).why());
         Set<String> whys = new HashSet<>();
         for (WidgetEngine.Failure f : WidgetEngine.Failure.values()) {

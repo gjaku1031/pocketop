@@ -1,8 +1,8 @@
-# Deck: 상류(Artemis)는 ndk-build(Android.mk) 로 빌드한다. Deck 은 CMake 라 같은 내용을 여기 옮겼다.
+# Pocketop: 상류(Artemis)는 ndk-build(Android.mk) 로 빌드한다. Pocketop 은 CMake 라 같은 내용을 여기 옮겼다.
 # 소스 목록·정의·링크는 상류 moonlight-core/Android.mk, libopus/Android.mk 와 같게 둔다 (UPSTREAM.md). OpenSSL 만 다르다 (#9).
 # 예외 (#363): common-c 는 본가 master 를 바탕으로 해 Artemis 보다 새것이라, reedsolomon 대신 nanors 와 VideoFormats.c 를 넣는다.
 #   nanors 목록·include 는 본가 moonlight-stream/moonlight-android 의 Android.mk (0dc4c4fe "Update moonlight-common-c") 와 같다.
-#   VideoFormats.c 는 그 Android.mk(common-c 874ac95 기준)에 없다: common-c b4ee1ce(MPEG-2·H.263+ 협상)에서 생긴 파일이라 Deck 이 더했다.
+#   VideoFormats.c 는 그 Android.mk(common-c 874ac95 기준)에 없다: common-c b4ee1ce(MPEG-2·H.263+ 협상)에서 생긴 파일이라 Pocketop 이 더했다.
 cmake_minimum_required(VERSION 3.22)
 project(moonlight-core C)
 
@@ -78,7 +78,7 @@ target_include_directories(moonlight-core PRIVATE
 )
 
 target_compile_definitions(moonlight-core PRIVATE HAS_SOCKLEN_T=1 LC_ANDROID HAVE_CLOCK_GETTIME=1)
-# 상류: NDK_DEBUG=1 일 때 LC_DEBUG (common-c 의 자세한 로그). Deck 은 늘 디버그 빌드지만 로그 양 때문에 켜지 않는다
+# 상류: NDK_DEBUG=1 일 때 LC_DEBUG (common-c 의 자세한 로그). Pocketop 은 늘 디버그 빌드지만 로그 양 때문에 켜지 않는다
 target_compile_options(moonlight-core PRIVATE -O2)
 
 add_dependencies(moonlight-core moonlight-openssl)   # 헤더가 먼저 있어야 한다
@@ -86,8 +86,8 @@ target_link_libraries(moonlight-core PRIVATE moonlight-opus ${OPENSSL_OUT}/libcr
 # 정적 라이브러리(OpenSSL 등)의 심볼을 내보내지 않는다 (상류 LOCAL_LDFLAGS), 16KB 페이지 기기 호환 (상류 APP_SUPPORT_FLEXIBLE_PAGE_SIZES)
 target_link_options(moonlight-core PRIVATE "-Wl,--exclude-libs,ALL" "-Wl,-z,max-page-size=16384")
 
-# Deck (#64): 스트림 소켓을 와이파이에 묶는다. common-c 와 enet 이 부르는 socket() 을 모두 deck_network.c 로 돌린다:
+# Pocketop (#64): 스트림 소켓을 와이파이에 묶는다. common-c 와 enet 이 부르는 socket() 을 모두 pocketop_network.c 로 돌린다:
 # 상류 파일을 고치지 않고, 상류가 소켓을 더해도 빠지지 않는다
-target_sources(moonlight-core PRIVATE deck_network.c deck_stats.c)
+target_sources(moonlight-core PRIVATE pocketop_network.c pocketop_stats.c)
 target_link_libraries(moonlight-core PRIVATE android)
 target_link_options(moonlight-core PRIVATE "-Wl,--wrap=socket")

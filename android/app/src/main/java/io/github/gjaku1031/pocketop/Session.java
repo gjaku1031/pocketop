@@ -12,26 +12,26 @@ import io.github.gjaku1031.pocketop.usage.ClaudeUsage;
 /**
  * 세션: 로컬 터미널(폰 터미널의 셸), 위 막대의 Claude 사용량, 모니터 앱, 문라이트 스트림, 게스트 브라우저에 주소 열기를
  * 만들고 붙이고 뗀다 (#48).
- * 프로세스에 하나이고 Activity 보다 오래 산다 ({@link DeckService} 가 프로세스를 붙잡아 둔다):
+ * 프로세스에 하나이고 Activity 보다 오래 산다 ({@link PocketopService} 가 프로세스를 붙잡아 둔다):
  * 화면이 닫히거나 최근 앱에서 지워도 셸이 이어진다. 앱 재설치·강제 종료 때는 끊긴다.
  * <p>
  * 터미널은 데스크탑의 터미널과 폰 터미널이다 (ADR-0031 결정 4). 처음 붙을 때 게스트를 준비한다
  * ({@link Platform#prepareGuest}: herdr 받기·알림 설정 줄·머신 이름 alias 블록, 두 셸이 쓴다).
- * herdr 가 터미널 알림을 내면 진동·폰 알림 (ADR-0031 결정 6). 게스트 deck-herdr 의 pty 거르개가 빼내 소켓 {@code @pocketop-alert} 로 보낸다 (#412):
+ * herdr 가 터미널 알림을 내면 진동·폰 알림 (ADR-0031 결정 6). 게스트 pocketop-herdr 의 pty 거르개가 빼내 소켓 {@code @pocketop-alert} 로 보낸다 (#412):
  * 데스크탑 터미널·폰 터미널 어디서 돈 herdr 든 같은 길이다. 거르개를 거치지 않고 폰 터미널에 바로 온 알림(OSC 9)은
  * herdr 의 에이전트 알림만 같은 곳으로 넘긴다 ({@link #phoneTerminalNotification}).
  * Activity 는 {@link #attach} 와 {@link #detach} 만 알린다. 새 Activity 의 onCreate 가 옛 Activity 의 onDestroy 보다
  * 먼저 올 수 있어서, 누가 지금 붙어 있는지는 여기서만 정한다. 메인 스레드 전용.
  */
 final class Session {
-    static final String TAG = "DeckSession";
+    static final String TAG = "PocketopSession";
     /** herdr 에이전트 알림의 패인을 찾는 기한 (ms): 넘으면 herdr 글 그대로 알린다 (#388) */
     static final long FIND_PANE_MS = 3_000;
     /** 셸이 끝난 뒤 새 셸을 띄우기까지 (ms) */
     private static final long RESTART_DELAY_MS = 300;
 
     /**
-     * 세션에 붙는 쪽 (운영: {@link DeckActivity}). 붙어 있는 동안 로컬 터미널과 입력 대기 소식을 듣고,
+     * 세션에 붙는 쪽 (운영: {@link PocketopActivity}). 붙어 있는 동안 로컬 터미널과 입력 대기 소식을 듣고,
      * 게스트가 연 주소를 브라우저에 연다 ({@link io.github.gjaku1031.pocketop.web.BrowserOpen.Port})
      */
     interface Ui extends TerminalBackend.Listener, io.github.gjaku1031.pocketop.web.BrowserOpen.Port {
@@ -47,7 +47,7 @@ final class Session {
     interface Platform {
         /**
          * 게스트 준비 (herdr 가 없으면 받기·알림 설정 줄·~/.bashrc 의 alias 블록, {@link io.github.gjaku1031.pocketop.herdr.GuestHerdr}).
-         * 메인 스레드 밖에서 하고 결과는 로그로만: 셸은 기다리지 않는다 (herdr 가 없으면 deck-herdr 가 셸에 그렇게 말한다)
+         * 메인 스레드 밖에서 하고 결과는 로그로만: 셸은 기다리지 않는다 (herdr 가 없으면 pocketop-herdr 가 셸에 그렇게 말한다)
          */
         void prepareGuest();
         /**
@@ -67,7 +67,7 @@ final class Session {
         void later(long ms, Runnable r);
         /** herdr 의 터미널 알림의 진동. 폰에서는 {@link #notify} 의 알림창이 함께 떨어 따로 하지 않는다 (#195) */
         void vibrate();
-        /** herdr 의 터미널 알림: 오른쪽 칸의 알림 목록에, 폰 덱이 화면에 없으면 알림창에도 (#195). 같은 key 의 알림은 하나로 묶는다 (새 것이 덮는다) */
+        /** herdr 의 터미널 알림: 오른쪽 칸의 알림 목록에, 폰 화면이 화면에 없으면 알림창에도 (#195). 같은 key 의 알림은 하나로 묶는다 (새 것이 덮는다) */
         void notify(String title, String body, String key);
         /** 확장의 모니터 앱을 띄운다·내린다 (#40, {@link MonitorPrograms.Port}) */
         void startProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.IntConsumer ended);
@@ -101,7 +101,7 @@ final class Session {
     private final io.github.gjaku1031.pocketop.web.BrowserOpen browser = new io.github.gjaku1031.pocketop.web.BrowserOpen();
     /** 머리줄 module (#461): 화면이 없어도 잠깐 알림을 온 때부터 센다. 단조 시계, 사라질 때 다시 그리기는 메인 스레드 예약 */
     private final PhoneHeadline headline = new PhoneHeadline(() -> System.nanoTime() / 1_000_000, this::headlineLater);
-    /** 모니터 앱 module (#163): 지금 모니터 앱·Deck 이 데스크탑을 내린 까닭. 문라이트 adapter 는 이 세션의 스트림을 쓴다 */
+    /** 모니터 앱 module (#163): 지금 모니터 앱·Pocketop 이 데스크탑을 내린 까닭. 문라이트 adapter 는 이 세션의 스트림을 쓴다 */
     private final MonitorApps apps = new MonitorApps(new MoonlightApp(this::gameStreaming, this::moonlight, this::moonlightIfMade), new MonitorPrograms(new MonitorPrograms.Port() {
         @Override public void start(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.IntConsumer ended) { platform.startProgram(run, ended); }
         @Override public void stop(io.github.gjaku1031.pocketop.extension.ExtensionRun run) { platform.stopProgram(run); }
@@ -118,7 +118,7 @@ final class Session {
 
     private static Session instance;
 
-    /** 이 프로세스의 세션. 처음 부를 때 만든다 (DeckActivity 가 붙을 때) */
+    /** 이 프로세스의 세션. 처음 부를 때 만든다 (PocketopActivity 가 붙을 때) */
     static Session get(Context c) {
         if (instance == null) instance = new Session(new AndroidSessionPlatform(c.getApplicationContext()));
         return instance;
@@ -164,7 +164,7 @@ final class Session {
     }
 
     /**
-     * 게스트 herdr 의 알림 소켓(@pocketop-alert, #412)을 연다. 프로세스가 뜰 때 {@link DeckService} 가 부른다: Activity 가 처음 붙을 때만 열면
+     * 게스트 herdr 의 알림 소켓(@pocketop-alert, #412)을 연다. 프로세스가 뜰 때 {@link PocketopService} 가 부른다: Activity 가 처음 붙을 때만 열면
      * 메인 프로세스가 다시 뜬 뒤 Activity 를 열지 않은 동안 데스크탑 터미널 안 herdr 의 알림이 게스트 로그로만 갔다 (#412 리뷰).
      * 여러 번 불러도 한 번
      */
@@ -176,7 +176,7 @@ final class Session {
 
     /**
      * 폰 터미널(로컬 터미널)에 바로 온 데스크탑 알림 (OSC 9·777, #412): herdr 의 에이전트 알림({@link HerdrAlert#isAgent})만 넘긴다.
-     * deck-herdr 로 띄운 herdr 의 알림은 거르개가 소켓으로 보내 여기 오지 않는다: 거르개 없이 돈 herdr(ssh 로 머신에 들어가 띄운 것 등)의 길.
+     * pocketop-herdr 로 띄운 herdr 의 알림은 거르개가 소켓으로 보내 여기 오지 않는다: 거르개 없이 돈 herdr(ssh 로 머신에 들어가 띄운 것 등)의 길.
      * 폰 터미널의 다른 프로그램이 낸 알림은 진동·알림으로 내지 않는다 (#412 리뷰: 결정은 '폰 터미널 안 herdr 의 알림').
      */
     void phoneTerminalNotification(String title, String body) {
@@ -194,7 +194,7 @@ final class Session {
 
     /**
      * herdr 의 터미널 알림 (ADR-0031 결정 6): {@code [ui.toast] delivery = "terminal"} 이면 herdr 가 바깥 터미널에 OSC 9 를 낸다.
-     * 게스트 deck-herdr 의 거르개가 빼내 소켓으로 보낸 것(#412, 바깥이 데스크탑 터미널·폰 터미널이어도)과 폰 터미널에 바로 온 에이전트 알림이 여기로 온다.
+     * 게스트 pocketop-herdr 의 거르개가 빼내 소켓으로 보낸 것(#412, 바깥이 데스크탑 터미널·폰 터미널이어도)과 폰 터미널에 바로 온 에이전트 알림이 여기로 온다.
      * 세션이 받는다: Activity 가 없어도(최근 앱에서 지운 뒤) 진동·알림이 온다. 붙은 쪽의 상태 글에도.
      * 에이전트 알림({@link HerdrAlert#isAgent})이면 그 머신에서 어느 패인인지 찾아 시스템 알림 제목을 패인 이름으로,
      * 알림 id 를 (머신, 패인)마다 따로 (#388). 찾기는 {@link Platform#herdrAgents} 라 메인 스레드를 막지 않는다.

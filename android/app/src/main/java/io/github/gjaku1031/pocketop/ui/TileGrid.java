@@ -25,8 +25,8 @@ import java.util.Map;
 /** 스트림덱 같은 정사각형 아이콘 타일 격자. 타일 크기는 화면에 맞춰 가장 크게. */
 public class TileGrid extends View {
     /**
-     * 폰 덱의 지금 색 ({@link DeckColors}). 테마가 바꾸므로 (#43) 다른 static final 에 베껴 두지 않는다. 바뀌면 폰 덱을 새로 세운다.
-     * 폰 덱 밖의 화면(허용 확인창, 모달, 모니터)은 {@link Palette} 를 쓴다. BAR 와 BORDER 는 0 이면 칠하지 않는다
+     * 폰 화면의 지금 색 ({@link PocketopColors}). 테마가 바꾸므로 (#43) 다른 static final 에 베껴 두지 않는다. 바뀌면 폰 화면을 새로 세운다.
+     * 폰 화면 밖의 화면(허용 확인창, 모달, 모니터)은 {@link Palette} 를 쓴다. BAR 와 BORDER 는 0 이면 칠하지 않는다
      */
     public static int BG, BAR, BORDER, TILE, PRESSED, BUTTON, TEXT, SUB, NOTE, ON,
             /** 사용자가 할 일이 있음 (주황): 폰 머리줄의 알릴 것 */
@@ -37,28 +37,28 @@ public class TileGrid extends View {
     /** 테두리의 가장 가는 굵기 (px) */
     private static final int LINE = 3;
 
-    static { wear(DeckColors.of(Map.of(), Palette.CRUST)); }
+    static { wear(PocketopColors.of(Map.of(), Palette.CRUST)); }
 
-    /** 이 색으로 그린다. 메인 스레드에서, 폰 덱을 세우기 전에 */
-    public static void wear(DeckColors c) {
-        BG = c.get(DeckColors.Shade.BACKGROUND);
-        BAR = c.get(DeckColors.Shade.BAR);
-        BORDER = c.get(DeckColors.Shade.BORDER);
-        TILE = c.get(DeckColors.Shade.CARD);
-        PRESSED = c.get(DeckColors.Shade.SELECTED);
-        BUTTON = c.get(DeckColors.Shade.BUTTON);
-        TEXT = c.get(DeckColors.Shade.TEXT);
-        SUB = c.get(DeckColors.Shade.SUBTEXT);
-        NOTE = c.get(DeckColors.Shade.NOTE);
-        ON = c.get(DeckColors.Shade.OK);
-        WARN = c.get(DeckColors.Shade.WARN);
-        CAUTION = c.get(DeckColors.Shade.CAUTION);
-        BAD = c.get(DeckColors.Shade.BAD);
-        SPECIAL = c.get(DeckColors.Shade.SPECIAL);
-        ACCENT = c.get(DeckColors.Shade.ACCENT);
+    /** 이 색으로 그린다. 메인 스레드에서, 폰 화면을 세우기 전에 */
+    public static void wear(PocketopColors c) {
+        BG = c.get(PocketopColors.Shade.BACKGROUND);
+        BAR = c.get(PocketopColors.Shade.BAR);
+        BORDER = c.get(PocketopColors.Shade.BORDER);
+        TILE = c.get(PocketopColors.Shade.CARD);
+        PRESSED = c.get(PocketopColors.Shade.SELECTED);
+        BUTTON = c.get(PocketopColors.Shade.BUTTON);
+        TEXT = c.get(PocketopColors.Shade.TEXT);
+        SUB = c.get(PocketopColors.Shade.SUBTEXT);
+        NOTE = c.get(PocketopColors.Shade.NOTE);
+        ON = c.get(PocketopColors.Shade.OK);
+        WARN = c.get(PocketopColors.Shade.WARN);
+        CAUTION = c.get(PocketopColors.Shade.CAUTION);
+        BAD = c.get(PocketopColors.Shade.BAD);
+        SPECIAL = c.get(PocketopColors.Shade.SPECIAL);
+        ACCENT = c.get(PocketopColors.Shade.ACCENT);
     }
 
-    /** 폰 덱의 카드 바탕. 테마에 테두리 색이 있으면 타일처럼 두른다 */
+    /** 폰 화면의 카드 바탕. 테마에 테두리 색이 있으면 타일처럼 두른다 */
     public static GradientDrawable card(int color, float radius) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
@@ -126,7 +126,7 @@ public class TileGrid extends View {
     private Mover mover;
     /** null 이면 빈칸은 눌리지 않고 아무것도 그리지 않는다 */
     private Adder adder;
-    /** 폰 덱의 오른쪽 칸을 껐다 (#140) */
+    /** 폰 화면의 오른쪽 칸을 껐다 (#140) */
     private boolean wide;
     private Pictures pictures = name -> null;
     private Images images = (name, px) -> null;
@@ -157,7 +157,7 @@ public class TileGrid extends View {
         super(c);
         icon.setTypeface(iconFace);
         icon.setTextAlign(Paint.Align.CENTER);
-        label.setTypeface(Fonts.deck(true));
+        label.setTypeface(Fonts.pocketop(true));
         label.setTextAlign(Paint.Align.CENTER);
         stroke.setStyle(Paint.Style.STROKE);
     }
@@ -166,7 +166,7 @@ public class TileGrid extends View {
     public void setListener(Listener l) { listener = l; }
     public void setMover(Mover m) { mover = m; }
     public void setAdder(Adder a) { adder = a; }
-    /** 폰 덱의 오른쪽 칸을 껐으면 참: 타일의 크기는 그대로 두고 한 줄에 더 놓는다 */
+    /** 폰 화면의 오른쪽 칸을 껐으면 참: 타일의 크기는 그대로 두고 한 줄에 더 놓는다 */
     public void setWide(boolean w) {
         if (wide == w) return;
         wide = w;
@@ -389,7 +389,7 @@ public class TileGrid extends View {
         float w = Math.max(half, label.measureText(t.badge) / 2f + half * 0.5f), x = r.right - s * 0.07f - w, y = r.top + s * 0.07f + half;
         fill.setColor(t.alert ? WARN : ACCENT);
         c.drawRoundRect(x - w, y - half, x + w, y + half, half, half, fill);
-        label.setColor(DeckColors.ink(t.alert ? WARN : ACCENT));
+        label.setColor(PocketopColors.ink(t.alert ? WARN : ACCENT));
         c.drawText(t.badge, x, y - (label.ascent() + label.descent()) / 2f, label);
     }
 

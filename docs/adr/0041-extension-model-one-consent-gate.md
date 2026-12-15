@@ -6,7 +6,7 @@
 1. **확장은 manifest 와 게스트에서 도는 파일이다.** 남의 안드로이드 코드, 웹 화면, 그리는 코드는 앱 안에서 돌지 않는다. 앱 코드가 필요한 기능은 앱에 들어 있고 확장은 켜기만 한다.
 2. **확장을 가두지 않고, 그렇다고 적는다.** 게스트는 앱과 같은 uid 로 돌고 훅은 경로만 바꿔 준다. 깔린 확장은 앱의 파일과 다른 확장의 것, 페어링돼 있으면 폰 셸에도 손이 닿는다. 그래서 권한 목록은 "제작자가 밝힌 것" 이고, 확인창은 "확장은 Pocketop 의 모든 권한을 갖는다" 를 목록을 넘기는 동안에도 늘 보인다.
    나쁜 확장을 막는 것은 **깔기 전의 허용 하나뿐이다.** 아래 결정은 모두 그 허용을 지나지 않고 깔리거나, 허용한 것과 다른 것이 깔리는 길을 없애려는 것이다.
-3. **엔진의 `install` 을 부르는 자리는 `Extensions.allowed` 하나다.** 거기에는 `Extensions.install` 이 묻고 `Outcome.ALLOWED` 를 받았을 때만 간다. 묻지 않고 가는 길은 하나뿐이다: 공식 확장의, 권한이 늘지 않은 업데이트 (결정 19, [ADR-0046](0046-extension-update-commit-and-services.md) 결정 7). 허용은 `Notices.allow` 한 길이라 잠금 확인을 지난다 ([ADR-0034](0034-deck-notices-phone-modal.md)). 마켓(#38)과 MCP(#39)도 `Extensions.install` 을 부른다. 허용을 이미 받았다고 알리는 인자는 두지 않는다.
+3. **엔진의 `install` 을 부르는 자리는 `Extensions.allowed` 하나다.** 거기에는 `Extensions.install` 이 묻고 `Outcome.ALLOWED` 를 받았을 때만 간다. 묻지 않고 가는 길은 하나뿐이다: 공식 확장의, 권한이 늘지 않은 업데이트 (결정 19, [ADR-0046](0046-extension-update-commit-and-services.md) 결정 7). 허용은 `Notices.allow` 한 길이라 잠금 확인을 지난다 ([ADR-0034](0034-pocketop-notices-phone-modal.md)). 마켓(#38)과 MCP(#39)도 `Extensions.install` 을 부른다. 허용을 이미 받았다고 알리는 인자는 두지 않는다.
    파일에서 까는 길(`Origin.FILE`)은 둘이고 둘 다 같은 확인창을 지난다: 개발자 옵션을 켠 사람이 마켓에서 고른 꾸러미([ADR-0053](0053-market-compares-desk-orders.md) 결정 7)와, debug 종류의 디버그 인텐트 `ext`. 밖에 내는 종류(안정판과 개발판, [ADR-0039](0039-two-channels-release-builds.md))에서는 개발자 옵션을 켜도 `ext` 를 받지 않는다 (`ReleaseBuildTest`).
 4. **묻기 전에는 게스트에 아무것도 풀지 않는다.** 묶음은 앱의 폴더(`files/ext-install`)에 풀어 검사하고, 게스트에서만 아는 것(이미 있는 파일, 깔린 확장과 겹침)은 엔진의 `check` 로 본다. `check` 는 확장의 것을 깔지 않는다. 끊긴 앞의 일이 있으면 그것을 먼저 되돌리거나 끝낸다.
 5. **보인 것, 허용한 것, 깔리는 것을 묶음 해시로 잇는다.**

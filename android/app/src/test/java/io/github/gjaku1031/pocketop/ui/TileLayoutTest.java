@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 /** 타일 격자 자리 (#464, #129): 줄이 늘면 타일을 줄여 다 들어가게 */
 class TileLayoutTest {
-    // 폰 덱 왼쪽 절반쯤 (가로 폰 3120 의 절반, 머리줄 뺀 높이)
+    // 폰 화면 왼쪽 절반쯤 (가로 폰 3120 의 절반, 머리줄 뺀 높이)
     private static final int W = 1500, H = 1250;
 
     @Test void 열이_넷이면_다섯째_타일은_둘째_줄_첫_칸() {

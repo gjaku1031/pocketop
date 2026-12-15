@@ -9,10 +9,10 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-/** 연결 순간 경주의 이 기기 시험 값 (#270): 디버그 인텐트로 정하고, Deck 설정이 바뀌면 지운다 */
+/** 연결 순간 경주의 이 기기 시험 값 (#270): 디버그 인텐트로 정하고, Pocketop 설정이 바뀌면 지운다 */
 class RaceTrialTest {
     private final Map<String, Integer> prefs = new HashMap<>();
-    /** Deck 설정 monitorHz */
+    /** Pocketop 설정 monitorHz */
     private int settingHz = 120;
     private final RaceTrial.Store store = new RaceTrial.Store() {
         @Override public boolean has(String key) { return prefs.containsKey(key); }
@@ -23,7 +23,7 @@ class RaceTrialTest {
 
     @Test
     void 예전_켬끔_키는_열_때_지운다() {
-        // #270 전에는 이 저장소의 on 이 켬·끔이었다. 이제 Deck 설정 monitorHz (기본 120 = 켬): 예전에 꺼 둔 기기도 켜진다 (ADR-0030)
+        // #270 전에는 이 저장소의 on 이 켬·끔이었다. 이제 Pocketop 설정 monitorHz (기본 120 = 켬): 예전에 꺼 둔 기기도 켜진다 (ADR-0030)
         prefs.put(RaceTrial.OLD_ON, 0);
         prefs.put(RaceTrial.HZ, 144);
         new RaceTrial(store, () -> settingHz);
@@ -43,7 +43,7 @@ class RaceTrialTest {
     }
 
     @Test
-    void 디버그로_정한_값은_Deck_설정이_바뀌면_지워_기본값으로_돌린다() {
+    void 디버그로_정한_값은_Pocketop_설정이_바뀌면_지워_기본값으로_돌린다() {
         RaceTrial t = new RaceTrial(store, () -> settingHz);
         t.choose(144, 500);
         assertEquals(144, t.hz());

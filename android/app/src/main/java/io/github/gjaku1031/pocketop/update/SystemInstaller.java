@@ -51,7 +51,7 @@ final class SystemInstaller implements ApkInstaller {
         int id = pi.createSession(params);
         boolean handedOver = false;
         try (PackageInstaller.Session s = pi.openSession(id)) {
-            try (InputStream in = new FileInputStream(f); OutputStream out = s.openWrite("deck.apk", 0, f.length())) {
+            try (InputStream in = new FileInputStream(f); OutputStream out = s.openWrite("pocketop.apk", 0, f.length())) {
                 byte[] buf = new byte[256 * 1024];
                 for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
                 s.fsync(out);

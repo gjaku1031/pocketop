@@ -10,7 +10,7 @@ import android.os.StatFs;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.BuildConfig;
-import io.github.gjaku1031.pocketop.DeckApp;
+import io.github.gjaku1031.pocketop.PocketopApp;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.capability.Capability;
 import io.github.gjaku1031.pocketop.capability.Verdict;
@@ -45,7 +45,7 @@ public final class AndroidExtensionPort implements Extensions.Port {
     private static final Map<String, Capability> CAPABILITIES = Map.of("reference-display", Capability.MONITOR_PACING,
             "high-refresh-connect", Capability.PLUG_HZ, "key-grab", Capability.KEY_GRAB, "gpu-accel", Capability.GPU);
 
-    private static final String RUN_TAG = "DeckExtRun";
+    private static final String RUN_TAG = "PocketopExtRun";
     private static final int LOG_CHARS = 2000;
     /** 자산을 받다 끊긴 뒤 다시 붙기까지. 거듭하면 그만큼씩 는다 */
     private static final long RETRY_MS = 2_000;
@@ -53,14 +53,14 @@ public final class AndroidExtensionPort implements Extensions.Port {
     private final Context app;
     private final Supplier<String> otherWork;
     private final Services services;
-    private final Themes.Phone deck;
+    private final Themes.Phone screen;
 
     /** @param otherWork {@link Extensions.Port#otherWork} */
-    public AndroidExtensionPort(Context app, Supplier<String> otherWork, Services services, AndroidThemePhone deck) {
+    public AndroidExtensionPort(Context app, Supplier<String> otherWork, Services services, AndroidThemePhone screen) {
         this.app = app.getApplicationContext();
         this.otherWork = otherWork;
         this.services = services;
-        this.deck = deck;
+        this.pocketop = pocketop;
     }
 
     static Fit.Ubuntu ubuntu() {
@@ -108,7 +108,7 @@ public final class AndroidExtensionPort implements Extensions.Port {
                 Log.w(RUN_TAG, mark + " 의 끝을 보지 못함", e);
             }
             ended.accept(code);
-        }, "deck-ext-run").start();
+        }, "pocketop-ext-run").start();
     }
 
     /** 아직 띄우지 않은 {@link #launch} */
@@ -117,15 +117,15 @@ public final class AndroidExtensionPort implements Extensions.Port {
         Map<String, String> env = pb.environment();
         env.put(MarkedProcesses.VARIABLE, mark);
         if (screen != Actions.Screen.NONE) {
-            env.put("XDG_RUNTIME_DIR", "/run/deck");
+            env.put("XDG_RUNTIME_DIR", "/run/pocketop");
             env.put("XDG_SESSION_TYPE", "wayland");
             env.put("WAYLAND_DISPLAY", screen == Actions.Screen.DESKTOP ? "wayland-1" : "wayland-0");
-            env.put("PULSE_SERVER", "unix:/run/deck/pulse-native");
+            env.put("PULSE_SERVER", "unix:/run/pocketop/pulse-native");
         }
         if (screen == Actions.Screen.DESKTOP) {
             env.put("XDG_CURRENT_DESKTOP", "KDE");
-            // 데스크탑이 뜰 때마다 달라진다 (guest/assets/linux/deck-desktop.sh 가 적는다)
-            env.put("DBUS_SESSION_BUS_ADDRESS", new String(Files.readAllBytes(LinuxRuntime.guestRun("deck-session-bus").toPath()), StandardCharsets.UTF_8).strip());
+            // 데스크탑이 뜰 때마다 달라진다 (guest/assets/linux/pocketop-desktop.sh 가 적는다)
+            env.put("DBUS_SESSION_BUS_ADDRESS", new String(Files.readAllBytes(LinuxRuntime.guestRun("pocketop-session-bus").toPath()), StandardCharsets.UTF_8).strip());
         }
         return pb;
     }
@@ -189,16 +189,16 @@ public final class AndroidExtensionPort implements Extensions.Port {
     }
 
     @Override public Runnable hold(Collection<String> ids) { return services.hold(ids); }
-    @Override public Themes.Phone deck() { return deck; }
+    @Override public Themes.Phone screen() { return pocketop; }
     @Override public List<String> open(Collection<String> ids) {
         return ids.stream().filter(id -> !MarkedProcesses.find(java.nio.file.Paths.get("/proc"), m -> ExtensionRun.opened(m) && ExtensionRun.ext(m).equals(id)).isEmpty()).collect(java.util.stream.Collectors.toList());
     }
     @Override public boolean broken(String id) { return services.broken().contains(id); }
-    @Override public boolean carried(AppFeatures.Feature f) { return ((DeckApp) app).features().installed(f); }
+    @Override public boolean carried(AppFeatures.Feature f) { return ((PocketopApp) app).features().installed(f); }
     @Override public Catalog.View catalog(boolean fresh) {
         Catalog list = Catalogs.catalog(app);
         return fresh ? list.refresh() : list.view();
     }
-    @Override public void erase(AppFeatures.Feature f) { new Handler(Looper.getMainLooper()).post(() -> ((DeckApp) app).features().usersErased(f)); }
+    @Override public void erase(AppFeatures.Feature f) { new Handler(Looper.getMainLooper()).post(() -> ((PocketopApp) app).features().usersErased(f)); }
     @Override public void removed(List<String> ids) { io.github.gjaku1031.pocketop.TileIconFiles.dropExtensions(app, ids); }
 }

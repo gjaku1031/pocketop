@@ -7,8 +7,8 @@
     "ko": "배경화면"
   },
   "summary": {
-    "en": "Backgrounds for the desktop and the phone deck",
-    "ko": "데스크탑과 폰 덱 배경 모음"
+    "en": "Backgrounds for the desktop and the phone screen",
+    "ko": "데스크탑과 폰 화면 배경 모음"
   },
   "icon": "nf:f03e",
   "author": {
@@ -52,7 +52,7 @@
           "image": "pictures/plain.png"
         }
       ],
-      "deck": "wallpaper",
+      "pocketop": "wallpaper",
       "desktop": "wallpaper"
     },
     {

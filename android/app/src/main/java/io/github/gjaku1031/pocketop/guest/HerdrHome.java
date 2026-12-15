@@ -15,10 +15,10 @@ import java.nio.file.Files;
 public final class HerdrHome {
     /** 블록의 첫 줄 (herdr/HerdrGuestText.BASH_BLOCK) */
     @NotShown("게스트 파일에 쓰는 표시 줄과 주석")
-    public static final String BASH_START = "# >>> Deck: herdr alias (Deck 이 고쳐 씀) >>>";
+    public static final String BASH_START = "# >>> Pocketop: herdr alias (Pocketop 이 고쳐 씀) >>>";
     /** 잠깐 쓴 대상 이름 블록의 첫 줄 (2f288c1f 빌드) */
     @NotShown("게스트 파일에 쓰는 표시 줄과 주석")
-    public static final String OLD_BASH_START = "# >>> Deck: herdr 대상";
+    public static final String OLD_BASH_START = "# >>> Pocketop: herdr 대상";
 
     private HerdrHome() { }
 

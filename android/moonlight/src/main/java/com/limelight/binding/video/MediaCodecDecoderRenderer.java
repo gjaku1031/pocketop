@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Deck:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
 // 원본: Artemis (https://github.com/ClassicOldSong/moonlight-android), GPL-3.0
 package com.limelight.binding.video;
 
@@ -15,7 +15,7 @@ import org.jcodec.codecs.h264.H264Utils;
 import org.jcodec.codecs.h264.io.model.SeqParameterSet;
 import org.jcodec.codecs.h264.io.model.VUIParameters;
 
-// Deck: BuildConfig, R(문자열 리소스), Stereo3DRenderer 는 가져오지 않았다. 쓰던 곳은 아래에서 `Deck:` 로 표시
+// Pocketop: BuildConfig, R(문자열 리소스), Stereo3DRenderer 는 가져오지 않았다. 쓰던 곳은 아래에서 `Pocketop:` 로 표시
 import com.limelight.LimeLog;
 import com.limelight.nvstream.av.video.VideoDecoderRenderer;
 import com.limelight.nvstream.jni.MoonBridge;
@@ -141,33 +141,33 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private boolean foreground = true;
     private PerfOverlayListener perfListener;
 
-    // Deck: 모니터 Surface 가 사라지거나 바뀌어도 스트림 연결은 둔 채 디코더만 내리고 다시 만든다 (#84, deckSetRenderTarget).
+    // Pocketop: 모니터 Surface 가 사라지거나 바뀌어도 스트림 연결은 둔 채 디코더만 내리고 다시 만든다 (#84, pocketopSetRenderTarget).
     // 상류는 Surface 가 사라지면 연결째 끊는다(Game.surfaceDestroyed). 이 잠금은 입력 스레드(submitDecodeUnit)와
-    // 디코더를 만들고 내리는 쪽(setup·start·stop·cleanup·deckSetRenderTarget)을 서로 막는다. 렌더 스레드는 잡지 않는다.
-    private final Object deckSurfaceLock = new Object();
+    // 디코더를 만들고 내리는 쪽(setup·start·stop·cleanup·pocketopSetRenderTarget)을 서로 막는다. 렌더 스레드는 잡지 않는다.
+    private final Object pocketopSurfaceLock = new Object();
     /** setup() 이 불려 형식·크기를 안다 (cleanup() 뒤에는 다시 false) */
-    private volatile boolean deckSetupDone;
+    private volatile boolean pocketopSetupDone;
     /** 새로 만든 디코더가 아직 IDR 을 받지 못했다 */
-    private boolean deckAwaitingIdr;
+    private boolean pocketopAwaitingIdr;
     /** 그리는 화면(모니터)의 주사율. 0 이면 상류대로 기본 화면에서 읽는다 */
-    private volatile float deckDisplayHz;
+    private volatile float pocketopDisplayHz;
     /** 마지막으로 디코더를 설정할 때 저지연 키가 어떻게 들어갔는지 */
-    private volatile String deckLowLatencySummary = "";
+    private volatile String pocketopLowLatencySummary = "";
     /** 디코더를 (다시) 설정한 뒤 아직 한 장도 그리지 않았다 */
-    private volatile boolean deckFirstFramePending;
+    private volatile boolean pocketopFirstFramePending;
     /** 디코더를 설정한 뒤 첫 장을 화면으로 보냈을 때 한 번 불린다 (보내는 스레드: 균형은 Choreographer 스레드, 최저 지연은 렌더 스레드). 지연 로그용 */
-    private volatile Runnable deckOnFirstFrame;
+    private volatile Runnable pocketopOnFirstFrame;
     /** 프레임마다의 시각을 받아 적는 곳 (#135 끊김 진단). 없으면 적지 않는다 */
-    private volatile DeckFrameTrace deckFrameTrace;
+    private volatile PocketopFrameTrace pocketopFrameTrace;
     /**
      * 균형 페이싱의 줄(outputBufferQueue)에 세운 버퍼의 타임스탬프, 자리는 버퍼 번호. 줄에는 번호만 들어가
      * Choreographer 스레드가 그 프레임을 화면으로 보낼 때 여기서 찾는다 (줄에 넣기 전에 쓰고, 꺼낸 뒤 내보내기 전에 읽는다)
      */
-    private final long[] deckQueuedPts = new long[64];
-    /** Deck: 자체 페이서 (#151, deckSetPacer). 있으면 렌더 스레드가 내놓은 프레임마다 물어 표시 시각표를 달아 보낸다 */
-    private volatile DeckPacer deckPacer;
-    /** Deck: 자체 페이서의 폰 박자 소식 받기 (startChoreographerThread 가 걸고 prepareForStop 이 뗀다). 없으면 null */
-    private volatile Object deckVsync;
+    private final long[] pocketopQueuedPts = new long[64];
+    /** Pocketop: 자체 페이서 (#151, pocketopSetPacer). 있으면 렌더 스레드가 내놓은 프레임마다 물어 표시 시각표를 달아 보낸다 */
+    private volatile PocketopPacer pocketopPacer;
+    /** Pocketop: 자체 페이서의 폰 박자 소식 받기 (startChoreographerThread 가 걸고 prepareForStop 이 뗀다). 없으면 null */
+    private volatile Object pocketopVsync;
 
     private static final int CR_MAX_TRIES = 10;
     private static final int CR_RECOVERY_TYPE_NONE = 0;
@@ -391,34 +391,34 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
     /**
-     * Deck: 그릴 Surface 를 바꾼다. null 이면 디코더를 내리고(연결은 유지, 오는 프레임은 버림), null 이 아니면
+     * Pocketop: 그릴 Surface 를 바꾼다. null 이면 디코더를 내리고(연결은 유지, 오는 프레임은 버림), null 이 아니면
      * 그 Surface 로 디코더를 새로 만들고 다음 프레임에서 IDR 을 요청한다. setup() 전이면 Surface 만 기억한다.
      * SurfaceHolder.Callback 에서 부른다: 돌아왔을 때는 어느 스레드도 옛 Surface 를 건드리지 않는다.
      *
      * @param displayHz 그 Surface 가 보이는 화면의 주사율 (모르면 0)
      * @return 디코더를 만들지 못했으면 false (스트림을 끝내야 한다)
      */
-    public boolean deckSetRenderTarget(Surface newTarget, float displayHz) {
+    public boolean pocketopSetRenderTarget(Surface newTarget, float displayHz) {
         // 잠금을 쥔 입력 스레드가 디코더를 기다리는 루프(fetchNextInputBuffer)나 코덱 복구가 끝나기를 기다리는 곳
         // (doCodecRecoveryIfRequired)에 있으면 바로 나와 잠금을 놓게 한다: prepareForStop 은 stopping 을 올리고 복구 대기를 깨운다.
         // 이게 없으면 복구가 실패했을 때 입력 스레드가 잠금을 쥔 채 영영 기다려 이 메서드(메인 스레드)가 멈춘다.
         // setup() 전에는 건드리지 않는다: 디코더가 없어 기다릴 것이 없고, stopping 을 되돌릴 곳도 없다
-        if (deckSetupDone) {
+        if (pocketopSetupDone) {
             prepareForStop();
         }
 
-        synchronized (deckSurfaceLock) {
+        synchronized (pocketopSurfaceLock) {
             renderTarget = newTarget;
             if (displayHz > 0f) {
-                deckDisplayHz = displayHz;
+                pocketopDisplayHz = displayHz;
             }
-            if (!deckSetupDone) {
+            if (!pocketopSetupDone) {
                 return true;
             }
 
-            deckReleaseDecoder();
+            pocketopReleaseDecoder();
             if (newTarget == null) {
-                LimeLog.info("Deck: Surface 가 사라져 디코더를 내림 (연결은 유지)");
+                LimeLog.info("Pocketop: Surface 가 사라져 디코더를 내림 (연결은 유지)");
                 return true;
             }
 
@@ -433,21 +433,21 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 err = -100;
             }
             if (err != 0) {
-                LimeLog.severe("Deck: 새 Surface 에 디코더를 만들지 못함: " + err);
+                LimeLog.severe("Pocketop: 새 Surface 에 디코더를 만들지 못함: " + err);
                 stopping = true;
                 return false;
             }
 
-            deckAwaitingIdr = true;
+            pocketopAwaitingIdr = true;
             startRendererThread();
             startChoreographerThread();
-            LimeLog.info("Deck: 새 Surface 에 디코더를 다시 만듦, IDR 을 기다림");
+            LimeLog.info("Pocketop: 새 Surface 에 디코더를 다시 만듦, IDR 을 기다림");
             return true;
         }
     }
 
-    /** Deck: 렌더 스레드를 멈추고 디코더를 놓는다. deckSurfaceLock 을 잡고 부른다 */
-    private void deckReleaseDecoder() {
+    /** Pocketop: 렌더 스레드를 멈추고 디코더를 놓는다. pocketopSurfaceLock 을 잡고 부른다 */
+    private void pocketopReleaseDecoder() {
         stop();
         rendererThread = null;
         choreographerHandlerThread = null;
@@ -471,13 +471,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
     /**
-     * Deck: 디코더 오류를 프로세스 충돌로 만들지 않는다. 상류는 RendererException 을 던져 앱을 죽이는데(충돌 보고용),
-     * Deck 에서 프로세스가 죽으면 세션(터미널·ssh·herdr 연결)이 함께 끊긴다. 디코더만 멈추고 crashListener 에 알린다.
+     * Pocketop: 디코더 오류를 프로세스 충돌로 만들지 않는다. 상류는 RendererException 을 던져 앱을 죽이는데(충돌 보고용),
+     * Pocketop 에서 프로세스가 죽으면 세션(터미널·ssh·herdr 연결)이 함께 끊긴다. 디코더만 멈추고 crashListener 에 알린다.
      */
-    private void deckDecoderFailed(RuntimeException e) {
-        LimeLog.severe("Deck: 디코더 오류로 영상을 멈춤: " + e);
+    private void pocketopDecoderFailed(RuntimeException e) {
+        LimeLog.severe("Pocketop: 디코더 오류로 영상을 멈춤: " + e);
         stopping = true;
-        // 복구에 실패해 던진 예외면 복구 유형이 그대로 남아 있다. 다른 스레드(deckSurfaceLock 을 쥔 입력 스레드일 수 있다)가
+        // 복구에 실패해 던진 예외면 복구 유형이 그대로 남아 있다. 다른 스레드(pocketopSurfaceLock 을 쥔 입력 스레드일 수 있다)가
         // 복구가 끝나기를 영영 기다리지 않게 유형을 지우고 깨운다
         synchronized (codecRecoveryMonitor) {
             codecRecoveryType.set(CR_RECOVERY_TYPE_NONE);
@@ -491,36 +491,36 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
     /**
-     * Deck: 디코더를 설정할 때마다(연결 시작, Surface 교체, 코덱 복구) 그 뒤 첫 장을 화면으로 보낸 순간 r 을 부른다.
+     * Pocketop: 디코더를 설정할 때마다(연결 시작, Surface 교체, 코덱 복구) 그 뒤 첫 장을 화면으로 보낸 순간 r 을 부른다.
      * 프레임을 보내는 스레드에서 온다: 균형 페이싱은 Choreographer 스레드(doFrame), 최저 지연은 렌더 스레드
      */
-    public void deckSetOnFirstFrame(Runnable r) {
-        deckOnFirstFrame = r;
+    public void pocketopSetOnFirstFrame(Runnable r) {
+        pocketopOnFirstFrame = r;
     }
 
     /**
-     * Deck: 프레임 하나가 디코더에 들어가고 화면으로 나가는 시각을 받아 적는 곳 (#135 끊김 진단). 두 소식은 다른 스레드에서 온다.
+     * Pocketop: 프레임 하나가 디코더에 들어가고 화면으로 나가는 시각을 받아 적는 곳 (#135 끊김 진단). 두 소식은 다른 스레드에서 온다.
      * ptsUs 는 디코더에 준 타임스탬프로, 두 소식이 같은 프레임의 것인지는 이것으로 안다.
      * 실제로 표시된 시각은 넘기지 않는다: 코덱의 표시 소식(OnFrameRenderedListener)은 S24U 에서 요청한 시각을 되돌려 줄 뿐이다 (F-22)
      */
-    public interface DeckFrameTrace {
+    public interface PocketopFrameTrace {
         /** 프레임을 디코더에 넣는다 (수신 스레드). pcMs 는 스트림 PC 가 그 프레임에 찍은 시각, hostTenthMs 는 찍고 나서 보내기까지 쓴 시간(0.1ms, 모르면 0), receiveMs 는 첫 패킷을 받은 시각 */
         void queued(long ptsUs, int frameNumber, long pcMs, int hostTenthMs, long receiveMs, long nowNs);
         /** 디코더가 내놓은 그 프레임을 화면으로 보냈다 (균형 페이싱은 Choreographer 스레드, 최저 지연은 렌더 스레드) */
         void released(long ptsUs, long nowNs);
     }
 
-    /** Deck: 프레임 흐름을 받아 적을 곳을 정한다. 디코더를 만들기 전에 부른다 */
-    public void deckSetFrameTrace(DeckFrameTrace trace) {
-        deckFrameTrace = trace;
+    /** Pocketop: 프레임 흐름을 받아 적을 곳을 정한다. 디코더를 만들기 전에 부른다 */
+    public void pocketopSetFrameTrace(PocketopFrameTrace trace) {
+        pocketopFrameTrace = trace;
     }
 
     /**
-     * Deck: 자체 페이서 (#151). 디코더가 내놓은 프레임을 줄 세우지 않고 바로 보내되, SurfaceFlinger 가 집을 폰 박자를
+     * Pocketop: 자체 페이서 (#151). 디코더가 내놓은 프레임을 줄 세우지 않고 바로 보내되, SurfaceFlinger 가 집을 폰 박자를
      * 프레임마다 하나씩 정해 그 표시 시각표를 달아 보낸다 (releaseOutputBuffer 의 시각). SurfaceFlinger 는 시각표가 제 표시 시각보다
-     * 뒤인 버퍼를 집지 않아, 한 박자에 두 장이 집혀 앞의 것이 버려지는 일(F-22)이 없다. 박자를 정하는 쪽은 Deck 코드다
+     * 뒤인 버퍼를 집지 않아, 한 박자에 두 장이 집혀 앞의 것이 버려지는 일(F-22)이 없다. 박자를 정하는 쪽은 Pocketop 코드다
      */
-    public interface DeckPacer {
+    public interface PocketopPacer {
         /**
          * 디코더가 내놓은 프레임에 달 시각표 (ns, CLOCK_MONOTONIC). 0 이면 박자를 몰라 정하지 못한 것(지금 시각으로 바로 보낸다),
          * 음수면 화면으로 보내지 않고 버린다. 렌더 스레드에서 부른다
@@ -533,13 +533,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         void vsync(long latchNs, long presentNs, long periodNs);
     }
 
-    /** Deck: 자체 페이서를 정한다. 디코더를 만들기 전에 부른다. 정하면 렌더 스레드가 상류의 페이싱 갈래 대신 페이서를 따른다 */
-    public void deckSetPacer(DeckPacer pacer) {
-        deckPacer = pacer;
+    /** Pocketop: 자체 페이서를 정한다. 디코더를 만들기 전에 부른다. 정하면 렌더 스레드가 상류의 페이싱 갈래 대신 페이서를 따른다 */
+    public void pocketopSetPacer(PocketopPacer pacer) {
+        pocketopPacer = pacer;
     }
 
-    /** Deck: 디코더가 내놓은 프레임을 자체 페이서가 정한 시각표로 화면에 보낸다. 페이서가 버리라고 하면 보내지 않고 false */
-    private boolean deckPacedRelease(DeckPacer pacer, int index, long ptsUs) {
+    /** Pocketop: 디코더가 내놓은 프레임을 자체 페이서가 정한 시각표로 화면에 보낸다. 페이서가 버리라고 하면 보내지 않고 false */
+    private boolean pocketopPacedRelease(PocketopPacer pacer, int index, long ptsUs) {
         long nowNs = System.nanoTime();
         long stampNs = pacer.stamp(ptsUs, nowNs);
         if (stampNs < 0) {
@@ -548,16 +548,16 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
         videoDecoder.releaseOutputBuffer(index, stampNs == 0 ? nowNs : stampNs);
         activeWindowVideoStats.totalFramesRendered++;
-        deckFrameRendered(ptsUs);
+        pocketopFrameRendered(ptsUs);
         return true;
     }
 
     /**
-     * Deck: 박자 소식 하나가 말하는 박자 길이 (ns): 프레임 타임라인들의 표시 시각 사이 가장 짧은 간격. 모르면 0.
-     * 자체 페이서(DeckVsync)와 Deck 의 도는 주사율 재기(앱 {@code pacesetter.ActualRefreshFeed})가 함께 쓴다 (#275: 두 벌이던 것)
+     * Pocketop: 박자 소식 하나가 말하는 박자 길이 (ns): 프레임 타임라인들의 표시 시각 사이 가장 짧은 간격. 모르면 0.
+     * 자체 페이서(PocketopVsync)와 Pocketop 의 도는 주사율 재기(앱 {@code pacesetter.ActualRefreshFeed})가 함께 쓴다 (#275: 두 벌이던 것)
      */
     @TargetApi(33)
-    public static long deckBeatPeriodNs(Choreographer.FrameData data) {
+    public static long pocketopBeatPeriodNs(Choreographer.FrameData data) {
         Choreographer.FrameTimeline[] lines = data.getFrameTimelines();
         long periodNs = 0;
         for (int i = 1; i < lines.length; i++) {
@@ -570,30 +570,30 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
     /**
-     * Deck: 폰 박자를 자체 페이서에 넘긴다 (Choreographer 스레드). 프레임 타임라인(안드로이드 13 부터)의 deadline 이 SurfaceFlinger 가
+     * Pocketop: 폰 박자를 자체 페이서에 넘긴다 (Choreographer 스레드). 프레임 타임라인(안드로이드 13 부터)의 deadline 이 SurfaceFlinger 가
      * 그 프레임을 합치기 시작하는(= 버퍼를 집는) 시각이고, 타임라인들의 간격이 SurfaceFlinger 의 박자 길이다
      */
     @TargetApi(33)
-    private final class DeckVsync implements Choreographer.VsyncCallback {
+    private final class PocketopVsync implements Choreographer.VsyncCallback {
         @Override
         public void onVsync(Choreographer.FrameData data) {
             // 코덱 복구 실패(RendererException)가 Choreographer 스레드의 잡히지 않은 예외로 프로세스를 죽이지 않게 한다 (doFrame 과 같다)
             try {
-                deckOnVsync(data);
+                pocketopOnVsync(data);
             } catch (RuntimeException e) {
-                deckDecoderFailed(e);
+                pocketopDecoderFailed(e);
             }
         }
 
-        private void deckOnVsync(Choreographer.FrameData data) {
+        private void pocketopOnVsync(Choreographer.FrameData data) {
             // 멈추는 중이면 다시 걸지 않는다 (상류 doFrame 과 같다. 스레드는 prepareForStop 이 끝낸다)
             if (stopping) {
                 return;
             }
-            DeckPacer pacer = deckPacer;
+            PocketopPacer pacer = pocketopPacer;
             if (pacer != null) {
                 Choreographer.FrameTimeline preferred = data.getPreferredFrameTimeline();
-                pacer.vsync(preferred.getDeadlineNanos(), preferred.getExpectedPresentationTimeNanos(), deckBeatPeriodNs(data));
+                pacer.vsync(preferred.getDeadlineNanos(), preferred.getExpectedPresentationTimeNanos(), pocketopBeatPeriodNs(data));
             }
             // 이 스레드는 choreographerHandlerThread 라 코덱 복구는 이 스레드가 멈춰 설 때까지 기다린다 (CR_FLAG_CHOREOGRAPHER).
             // 상류 doFrame 끝과 같이 박자마다 불러야 복구가 끝난다
@@ -602,19 +602,19 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
     }
 
-    /** Deck: 스트림 PC 가 지금 넘어온 프레임에 찍은 시각 (ms, PC 의 캡처 시계). submitDecodeUnit 안에서만 맞다 (callbacks.c) */
-    private static native long deckPcFrameTimeMs();
+    /** Pocketop: 스트림 PC 가 지금 넘어온 프레임에 찍은 시각 (ms, PC 의 캡처 시계). submitDecodeUnit 안에서만 맞다 (callbacks.c) */
+    private static native long pocketopPcFrameTimeMs();
 
-    private void deckFrameRendered(long ptsUs) {
-        DeckFrameTrace trace = deckFrameTrace;
+    private void pocketopFrameRendered(long ptsUs) {
+        PocketopFrameTrace trace = pocketopFrameTrace;
         if (trace != null) {
             trace.released(ptsUs, System.nanoTime());
         }
-        if (!deckFirstFramePending) {
+        if (!pocketopFirstFramePending) {
             return;
         }
-        deckFirstFramePending = false;
-        Runnable r = deckOnFirstFrame;
+        pocketopFirstFramePending = false;
+        Runnable r = pocketopOnFirstFrame;
         if (r != null) {
             try {
                 r.run();
@@ -624,13 +624,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
     }
 
-    /** Deck: 마지막 디코더 설정에서 저지연 키가 어떻게 들어갔는지 (로그·통계용) */
-    public String deckLowLatencySummary() {
-        return deckLowLatencySummary;
+    /** Pocketop: 마지막 디코더 설정에서 저지연 키가 어떻게 들어갔는지 (로그·통계용) */
+    public String pocketopLowLatencySummary() {
+        return pocketopLowLatencySummary;
     }
 
-    /** Deck: 연결을 시작한 뒤의 누적 프레임 수 {받음, 그림, 손실, 손실 묶음 수} (10분 끊김·손실 확인용) */
-    public long[] deckTotals() {
+    /** Pocketop: 연결을 시작한 뒤의 누적 프레임 수 {받음, 그림, 손실, 손실 묶음 수} (10분 끊김·손실 확인용) */
+    public long[] pocketopTotals() {
         return new long[] {
                 (long) globalVideoStats.totalFramesReceived + activeWindowVideoStats.totalFramesReceived,
                 (long) globalVideoStats.totalFramesRendered + activeWindowVideoStats.totalFramesRendered,
@@ -639,7 +639,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         };
     }
 
-    private String deckDescribeLowLatency(MediaFormat format) {
+    private String pocketopDescribeLowLatency(MediaFormat format) {
         String[] keys = {
                 "low-latency",
                 "vendor.qti-ext-dec-low-latency.enable",
@@ -679,7 +679,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         return sb.toString();
     }
 
-    // Deck: Activity 대신 Context 를 받는다. 스트림은 Activity 보다 오래 사는 세션이 가진다 (#84)
+    // Pocketop: Activity 대신 Context 를 받는다. 스트림은 Activity 보다 오래 사는 세션이 가진다 (#84)
     public MediaCodecDecoderRenderer(Context activity, PreferenceConfiguration prefs,
                                      CrashListener crashListener, int consecutiveCrashCount,
                                      boolean meteredData, boolean requestedHdr, boolean invertResolution,
@@ -687,7 +687,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         //dumpDecoders();
 
         this.context = activity;
-        // Deck: activity 는 균형 페이싱(doFrame)이 앱 vsync 오프셋을 읽는 데만 쓰인다. Deck 은 Activity 없이 돌아 그 보정을 건너뛴다
+        // Pocketop: activity 는 균형 페이싱(doFrame)이 앱 vsync 오프셋을 읽는 데만 쓰인다. Pocketop 은 Activity 없이 돌아 그 보정을 건너뛴다
         this.activity = (activity instanceof Activity) ? (Activity) activity : null;
         this.prefs = prefs;
         this.crashListener = crashListener;
@@ -957,13 +957,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         // Start the decoder
         videoDecoder.start();
 
-        // Deck: 이 디코더가 첫 장을 그리면 알린다 (deckSetOnFirstFrame)
-        deckFirstFramePending = true;
+        // Pocketop: 이 디코더가 첫 장을 그리면 알린다 (pocketopSetOnFirstFrame)
+        pocketopFirstFramePending = true;
 
-        // Deck: 저지연 키가 들어갔는지 한 줄로 남긴다 (#84 완료 조건: 퀄컴 저지연 키 적용 여부 로그)
+        // Pocketop: 저지연 키가 들어갔는지 한 줄로 남긴다 (#84 완료 조건: 퀄컴 저지연 키 적용 여부 로그)
         try {
-            deckLowLatencySummary = deckDescribeLowLatency(format);
-            LimeLog.info("Deck 저지연 키: " + deckLowLatencySummary);
+            pocketopLowLatencySummary = pocketopDescribeLowLatency(format);
+            LimeLog.info("Pocketop 저지연 키: " + pocketopLowLatencySummary);
         } catch (RuntimeException e) {
             e.printStackTrace();
         }
@@ -1126,11 +1126,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     @Override
     public int setup(int format, int width, int height, int redrawRate) {
-        // Deck: Surface 교체와 겹치지 않게 잠그고, Surface 가 아직 없으면 디코더 없이 시작한다.
+        // Pocketop: Surface 교체와 겹치지 않게 잠그고, Surface 가 아직 없으면 디코더 없이 시작한다.
         // 예외는 실패 코드로 바꾼다: 밖으로 나가면 JNI 다리(BridgeDrSetup)가 예외를 든 채 다음 호출을 한다
-        synchronized (deckSurfaceLock) {
+        synchronized (pocketopSurfaceLock) {
             try {
-            // Deck: 소수 주사율(59.951Hz)은 상류가 1000배 한 정수(59951)로 넘긴다 (StreamConfiguration.getRefreshRate, PC 에는 그대로 간다).
+            // Pocketop: 소수 주사율(59.951Hz)은 상류가 1000배 한 정수(59951)로 넘긴다 (StreamConfiguration.getRefreshRate, PC 에는 그대로 간다).
             // 상류는 그 수를 그대로 fps 로 써서 Surface 에 59951Hz 를 바란다고 알린다. 디코더 쪽 계산은 반올림한 fps 로 한다.
             // TODO(#173): 소수 주사율(moon "set fps 59.951")은 폰 박자 기준으로는 효과가 보이지 않았다. 모니터 시계 단계에서 다시 재고,
             //   효과가 없으면 이 고침도 뺀다
@@ -1143,9 +1143,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             this.videoFormat = format;
             this.refreshRate = redrawRate;
 
-            deckSetupDone = true;
+            pocketopSetupDone = true;
             if (renderTarget == null) {
-                LimeLog.info("Deck: Surface 가 없어 디코더 없이 시작 (Surface 가 오면 만든다)");
+                LimeLog.info("Pocketop: Surface 가 없어 디코더 없이 시작 (Surface 가 오면 만든다)");
                 stopping = true;
                 return 0;
             }
@@ -1153,7 +1153,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             return initializeDecoder(false);
             } catch (RuntimeException e) {
                 e.printStackTrace();
-                LimeLog.severe("Deck: 디코더 준비 실패: " + e);
+                LimeLog.severe("Pocketop: 디코더 준비 실패: " + e);
                 return -1;
             }
         }
@@ -1419,25 +1419,25 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         return false;
     }
 
-    // Deck: 상류의 doFrame 본문은 아래 deckDoFrame 으로 이름만 바꿨다. 코덱 복구 실패(RendererException)가
-    // Choreographer 스레드의 잡히지 않은 예외로 프로세스를 죽이지 않게 한다 (렌더 스레드의 deckRun 과 같다).
-    // 균형은 Deck 의 기본 페이싱이다 (#135, ADR-0016)
+    // Pocketop: 상류의 doFrame 본문은 아래 pocketopDoFrame 으로 이름만 바꿨다. 코덱 복구 실패(RendererException)가
+    // Choreographer 스레드의 잡히지 않은 예외로 프로세스를 죽이지 않게 한다 (렌더 스레드의 pocketopRun 과 같다).
+    // 균형은 Pocketop 의 기본 페이싱이다 (#135, ADR-0016)
     @Override
     public void doFrame(long frameTimeNanos) {
         try {
-            deckDoFrame(frameTimeNanos);
+            pocketopDoFrame(frameTimeNanos);
         } catch (RuntimeException e) {
-            deckDecoderFailed(e);
+            pocketopDecoderFailed(e);
         }
     }
 
-    private void deckDoFrame(long frameTimeNanos) {
+    private void pocketopDoFrame(long frameTimeNanos) {
         // Do nothing if we're stopping
         if (stopping) {
             return;
         }
 
-        // Deck: activity 가 없을 수 있다 (생성자 주석)
+        // Pocketop: activity 가 없을 수 있다 (생성자 주석)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && activity != null) {
             frameTimeNanos -= activity.getWindowManager().getDefaultDisplay().getAppVsyncOffsetNanos();
         }
@@ -1454,8 +1454,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             // frame of buffer to smooth over network/rendering jitter.
             Integer nextOutputBuffer = outputBufferQueue.poll();
             if (nextOutputBuffer != null) {
-                // Deck: 내보내기 전에 읽는다. 내보내면 그 버퍼 번호가 곧바로 다음 프레임에 다시 쓰여, 렌더 스레드가 이 자리를 덮는다
-                final long deckPts = deckQueuedPts[nextOutputBuffer & (deckQueuedPts.length - 1)];
+                // Pocketop: 내보내기 전에 읽는다. 내보내면 그 버퍼 번호가 곧바로 다음 프레임에 다시 쓰여, 렌더 스레드가 이 자리를 덮는다
+                final long pocketopPts = pocketopQueuedPts[nextOutputBuffer & (pocketopQueuedPts.length - 1)];
                 try {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                         if (preferLowerDelays) {
@@ -1479,8 +1479,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
                     lastRenderedFrameTimeNanos = frameTimeNanos;
                     activeWindowVideoStats.totalFramesRendered++;
-                    // Deck: 첫 장 알림 (deckSetOnFirstFrame) 과 프레임 흐름 기록 (deckSetFrameTrace)
-                    deckFrameRendered(deckPts);
+                    // Pocketop: 첫 장 알림 (pocketopSetOnFirstFrame) 과 프레임 흐름 기록 (pocketopSetFrameTrace)
+                    pocketopFrameRendered(pocketopPts);
                 } catch (IllegalStateException ignored) {
                     try {
                         // Try to avoid leaking the output buffer by releasing it without rendering
@@ -1503,18 +1503,18 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
     private void startChoreographerThread() {
-        // Deck: 자체 페이서 (#151)는 줄에서 꺼내 보내는 doFrame 은 쓰지 않고, 같은 스레드 자리에서 폰 박자 소식만 받는다 (DeckVsync).
+        // Pocketop: 자체 페이서 (#151)는 줄에서 꺼내 보내는 doFrame 은 쓰지 않고, 같은 스레드 자리에서 폰 박자 소식만 받는다 (PocketopVsync).
         // 멈추는 길(prepareForStop·stop)은 상류의 Choreographer 스레드와 같다
-        if (deckPacer != null) {
+        if (pocketopPacer != null) {
             if (Build.VERSION.SDK_INT < 33) {
-                LimeLog.warning("Deck: 자체 페이서는 안드로이드 13 부터 폰 박자를 받는다. 시각표 없이 나오는 대로 보낸다");
+                LimeLog.warning("Pocketop: 자체 페이서는 안드로이드 13 부터 폰 박자를 받는다. 시각표 없이 나오는 대로 보낸다");
                 return;
             }
-            choreographerHandlerThread = new HandlerThread("Video - Vsync (Deck)", Process.THREAD_PRIORITY_URGENT_DISPLAY);
+            choreographerHandlerThread = new HandlerThread("Video - Vsync (Pocketop)", Process.THREAD_PRIORITY_URGENT_DISPLAY);
             choreographerHandlerThread.start();
             choreographerHandler = new Handler(choreographerHandlerThread.getLooper());
-            final DeckVsync vsync = new DeckVsync();
-            deckVsync = vsync;
+            final PocketopVsync vsync = new PocketopVsync();
+            pocketopVsync = vsync;
             choreographerHandler.post(new Runnable() {
                 @Override
                 public void run() {
@@ -1548,24 +1548,24 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         rendererThread = new Thread() {
             @Override
             public void run() {
-                // Deck: 디코더 복구 실패(RendererException)가 잡히지 않은 예외로 프로세스를 죽이지 않게 한다 (deckDecoderFailed)
+                // Pocketop: 디코더 복구 실패(RendererException)가 잡히지 않은 예외로 프로세스를 죽이지 않게 한다 (pocketopDecoderFailed)
                 try {
-                    deckRun();
+                    pocketopRun();
                 } catch (RuntimeException e) {
-                    deckDecoderFailed(e);
+                    pocketopDecoderFailed(e);
                 }
             }
 
-            private void deckRun() {
+            private void pocketopRun() {
                 // Boost thread priority to reduce decoding latency
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY);
 
                 // Compute display refresh and vsync period once (fallback 60 Hz if unavailable)
                 long vsyncPeriodNs;
                 float displayHz = 60f;
-                // Deck: 그리는 곳은 기본 화면(폰, Deck 이 48Hz 로 낮춘다)이 아니라 모니터다. Surface 와 함께 받은 주사율을 쓴다
-                if (deckDisplayHz > 0f) {
-                    displayHz = deckDisplayHz;
+                // Pocketop: 그리는 곳은 기본 화면(폰, Pocketop 이 48Hz 로 낮춘다)이 아니라 모니터다. Surface 와 함께 받은 주사율을 쓴다
+                if (pocketopDisplayHz > 0f) {
+                    displayHz = pocketopDisplayHz;
                 } else
                 try {
                     if (Build.VERSION.SDK_INT >= 17 && context != null) {
@@ -1611,11 +1611,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 double ewmaJitterNs            = periodNs * 0.1;
 
                 BufferInfo info = new BufferInfo();
-                // Deck: 자체 페이서 (#151). 있으면 아래 "가장 새 것만 바로 보내는 길" 을 타지 않는다: 내놓은 프레임을 모두 페이서에 묻는다
-                final DeckPacer deckRenderPacer = deckPacer;
+                // Pocketop: 자체 페이서 (#151). 있으면 아래 "가장 새 것만 바로 보내는 길" 을 타지 않는다: 내놓은 프레임을 모두 페이서에 묻는다
+                final PocketopPacer pocketopRenderPacer = pocketopPacer;
                 while (!stopping) {
                     /* LATEST_ONLY_LOW_LATENCY */
-                    if (!preferLowerDelays && deckRenderPacer == null) {
+                    if (!preferLowerDelays && pocketopRenderPacer == null) {
                         try {
                             android.media.MediaCodec.BufferInfo __tmpInfo = new android.media.MediaCodec.BufferInfo();
                             int __idx = videoDecoder.dequeueOutputBuffer(__tmpInfo, 0);
@@ -1638,10 +1638,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                     releaseWithPolicy(__last, System.nanoTime());} else {
                                     releaseWithPolicy(__last, System.nanoTime());}
 
-                                // Deck: 상류는 이 경로(최저 지연에서 대부분의 프레임이 지나는 길)에서 그린 프레임을 세지 않아
+                                // Pocketop: 상류는 이 경로(최저 지연에서 대부분의 프레임이 지나는 길)에서 그린 프레임을 세지 않아
                                 // 통계의 "그린 fps" 가 실제보다 낮게 나온다
                                 activeWindowVideoStats.totalFramesRendered++;
-                                deckFrameRendered(__lastPtsUs);
+                                pocketopFrameRendered(__lastPtsUs);
 
                                 // Update decode->present EWMA and decode stats if we have a valid PTS
                                 if (__lastPtsUs >= 0) {
@@ -1690,9 +1690,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                             }
                             lastDecoderPtsUs = presentationTimeUs;
 
-                            // Deck: 자체 페이서 (#151)가 있으면 상류의 페이싱 갈래 대신 페이서가 정한 시각표로 바로 보낸다 (버리라고 하면 버린다)
-                            if (deckRenderPacer != null) {
-                                frameDropped = !deckPacedRelease(deckRenderPacer, lastIndex, presentationTimeUs);
+                            // Pocketop: 자체 페이서 (#151)가 있으면 상류의 페이싱 갈래 대신 페이서가 정한 시각표로 바로 보낸다 (버리라고 하면 버린다)
+                            if (pocketopRenderPacer != null) {
+                                frameDropped = !pocketopPacedRelease(pocketopRenderPacer, lastIndex, presentationTimeUs);
                             } else
                             // Render the latest frame now if frame pacing isn't in balanced mode
                             if (prefs.framePacing != PreferenceConfiguration.FRAME_PACING_BALANCED) {
@@ -1840,8 +1840,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                 }
 
                                 activeWindowVideoStats.totalFramesRendered++;
-                                // Deck: 첫 장 알림 (deckSetOnFirstFrame) 과 프레임 흐름 기록 (deckSetFrameTrace)
-                                deckFrameRendered(presentationTimeUs);
+                                // Pocketop: 첫 장 알림 (pocketopSetOnFirstFrame) 과 프레임 흐름 기록 (pocketopSetFrameTrace)
+                                pocketopFrameRendered(presentationTimeUs);
                             }
                             else {
                                 // For balanced frame pacing case, the Choreographer callback will handle rendering.
@@ -1862,8 +1862,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                 }
 
                                 // Add this buffer
-                                // Deck: 프레임 흐름 기록이 찾을 타임스탬프 (deckQueuedPts)
-                                deckQueuedPts[lastIndex & (deckQueuedPts.length - 1)] = presentationTimeUs;
+                                // Pocketop: 프레임 흐름 기록이 찾을 타임스탬프 (pocketopQueuedPts)
+                                pocketopQueuedPts[lastIndex & (pocketopQueuedPts.length - 1)] = presentationTimeUs;
                                 outputBufferQueue.add(lastIndex);
                                 // NB: in BALANCED non presentiamo qui; lasciamo il fallback stats sotto
                             }
@@ -1975,9 +1975,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     @Override
     public void start() {
-        // Deck: Surface 가 없어 디코더를 아직 못 만들었으면 스레드도 띄우지 않는다 (deckSetRenderTarget 이 띄운다).
-        // setup() 과 start() 사이에 Surface 가 바뀌어 deckSetRenderTarget 이 이미 띄웠으면 또 띄우지 않는다 (렌더 스레드가 둘이 된다)
-        synchronized (deckSurfaceLock) {
+        // Pocketop: Surface 가 없어 디코더를 아직 못 만들었으면 스레드도 띄우지 않는다 (pocketopSetRenderTarget 이 띄운다).
+        // setup() 과 start() 사이에 Surface 가 바뀌어 pocketopSetRenderTarget 이 이미 띄웠으면 또 띄우지 않는다 (렌더 스레드가 둘이 된다)
+        synchronized (pocketopSurfaceLock) {
             if (videoDecoder == null || rendererThread != null) {
                 return;
             }
@@ -1992,10 +1992,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         stopping = true;
 
         // Halt the rendering thread
-        // Deck: 필드를 한 번만 읽는다. 다른 스레드의 deckReleaseDecoder 가 사이에 null 로 바꿀 수 있다 (아래 choreographer 도 같다)
-        final Thread deckRenderer = rendererThread;
-        if (deckRenderer != null) {
-            deckRenderer.interrupt();
+        // Pocketop: 필드를 한 번만 읽는다. 다른 스레드의 pocketopReleaseDecoder 가 사이에 null 로 바꿀 수 있다 (아래 choreographer 도 같다)
+        final Thread pocketopRenderer = rendererThread;
+        if (pocketopRenderer != null) {
+            pocketopRenderer.interrupt();
         }
 
         // Stop any active codec recovery operations
@@ -2005,21 +2005,21 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
 
         // Post a quit message to the Choreographer looper (if we have one)
-        final Handler deckHandler = choreographerHandler;
-        final HandlerThread deckHandlerThread = choreographerHandlerThread;
-        // Deck: 자체 페이서의 박자 소식 받기도 같은 스레드에서 뗀다 (#151). 새 디코더가 새로 걸기 전에 지금 것을 잡아 둔다
-        final Object deckV = deckVsync;
-        if (deckHandler != null && deckHandlerThread != null) {
-            deckHandler.post(new Runnable() {
+        final Handler pocketopHandler = choreographerHandler;
+        final HandlerThread pocketopHandlerThread = choreographerHandlerThread;
+        // Pocketop: 자체 페이서의 박자 소식 받기도 같은 스레드에서 뗀다 (#151). 새 디코더가 새로 걸기 전에 지금 것을 잡아 둔다
+        final Object pocketopV = pocketopVsync;
+        if (pocketopHandler != null && pocketopHandlerThread != null) {
+            pocketopHandler.post(new Runnable() {
                 @Override
                 public void run() {
                     // Don't allow any further messages to be queued
-                    deckHandlerThread.quit();
+                    pocketopHandlerThread.quit();
 
                     // Deregister the frame callback (if registered)
                     Choreographer.getInstance().removeFrameCallback(MediaCodecDecoderRenderer.this);
-                    if (deckV != null && Build.VERSION.SDK_INT >= 33) {
-                        Choreographer.getInstance().removeVsyncCallback((Choreographer.VsyncCallback) deckV);
+                    if (pocketopV != null && Build.VERSION.SDK_INT >= 33) {
+                        Choreographer.getInstance().removeVsyncCallback((Choreographer.VsyncCallback) pocketopV);
                     }
                 }
             });
@@ -2031,8 +2031,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         // May be called already, but we'll call it now to be safe
         prepareForStop();
 
-        // Deck: Surface 교체와 겹치지 않게 잠근다 (deckReleaseDecoder 도 이 메서드를 쓴다)
-        synchronized (deckSurfaceLock) {
+        // Pocketop: Surface 교체와 겹치지 않게 잠근다 (pocketopReleaseDecoder 도 이 메서드를 쓴다)
+        synchronized (pocketopSurfaceLock) {
 
         // Wait for the Choreographer looper to shut down (if we have one)
         if (choreographerHandlerThread != null) {
@@ -2049,7 +2049,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
 
         // Wait for the renderer thread to shut down
-        // Deck: Surface 가 없으면 렌더 스레드가 없다
+        // Pocketop: Surface 가 없으면 렌더 스레드가 없다
         if (rendererThread != null)
         try {
             rendererThread.join();
@@ -2067,13 +2067,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     @Override
     public void cleanup() {
-        // Deck: 디코더를 놓는 길을 하나로 둔다 (deckReleaseDecoder: 스레드 멈춤, 디코더 놓기, 버퍼·복구 상태 지우기. 없으면 아무것도 안 한다).
-        // 정리한 뒤에 늦게 온 Surface 로 디코더를 다시 만들지 않게 deckSetupDone 도 내린다.
+        // Pocketop: 디코더를 놓는 길을 하나로 둔다 (pocketopReleaseDecoder: 스레드 멈춤, 디코더 놓기, 버퍼·복구 상태 지우기. 없으면 아무것도 안 한다).
+        // 정리한 뒤에 늦게 온 Surface 로 디코더를 다시 만들지 않게 pocketopSetupDone 도 내린다.
         // 예외는 삼킨다: 밖으로 나가면 JNI 다리(BridgeDrCleanup)가 예외를 든 채 네이티브 정리를 이어 간다
-        synchronized (deckSurfaceLock) {
-            deckSetupDone = false;
+        synchronized (pocketopSurfaceLock) {
+            pocketopSetupDone = false;
             try {
-                deckReleaseDecoder();
+                pocketopReleaseDecoder();
             } catch (RuntimeException e) {
                 e.printStackTrace();
             }
@@ -2174,18 +2174,18 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
     }
 
-    // Deck: 상류의 submitDecodeUnit 본문은 아래 deckSubmitDecodeUnit 으로 이름만 바꿨다.
+    // Pocketop: 상류의 submitDecodeUnit 본문은 아래 pocketopSubmitDecodeUnit 으로 이름만 바꿨다.
     @Override
     public int submitDecodeUnit(byte[] decodeUnitData, int decodeUnitLength, int decodeUnitType,
                                 int frameNumber, int frameType, char frameHostProcessingLatency,
                                 long receiveTimeUs, long enqueueTimeUs) {
-        synchronized (deckSurfaceLock) {
+        synchronized (pocketopSurfaceLock) {
             // 새 디코더는 파라미터 셋(VPS·SPS·PPS)부터 받아야 한다. IDR 이 올 때까지 P 프레임은 넣지 않고 IDR 을 요청한다
-            if (deckAwaitingIdr && !stopping) {
+            if (pocketopAwaitingIdr && !stopping) {
                 if (frameType != MoonBridge.FRAME_TYPE_IDR) {
                     return MoonBridge.DR_NEED_IDR;
                 }
-                deckAwaitingIdr = false;
+                pocketopAwaitingIdr = false;
                 // 디코더 없이 버린 프레임을 망 손실로 세지 않는다
                 if (lastFrameNumber != 0) {
                     lastFrameNumber = frameNumber - 1;
@@ -2194,17 +2194,17 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
             // 여기서 예외가 나가면 callbacks.c 가 스레드를 떼면서 프로세스가 죽는다 ("We will crash here")
             try {
-                return deckSubmitDecodeUnit(decodeUnitData, decodeUnitLength, decodeUnitType,
+                return pocketopSubmitDecodeUnit(decodeUnitData, decodeUnitLength, decodeUnitType,
                         frameNumber, frameType, frameHostProcessingLatency, receiveTimeUs, enqueueTimeUs);
             } catch (RuntimeException e) {
-                deckDecoderFailed(e);
+                pocketopDecoderFailed(e);
                 return MoonBridge.DR_OK;
             }
         }
     }
 
     @SuppressWarnings("deprecation")
-    private int deckSubmitDecodeUnit(byte[] decodeUnitData, int decodeUnitLength, int decodeUnitType,
+    private int pocketopSubmitDecodeUnit(byte[] decodeUnitData, int decodeUnitLength, int decodeUnitType,
                                 int frameNumber, int frameType, char frameHostProcessingLatency,
                                 long receiveTimeUs, long enqueueTimeUs) {
         if (stopping) {
@@ -2252,8 +2252,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
                 float decodeTimeMs = (float)lastTwo.decoderTimeMs / lastTwo.totalFramesReceived;
                 long rttInfo = MoonBridge.getEstimatedRttInfo();
-                // Deck: 상류는 여기서 문자열 리소스(R.string.perf_overlay_*)와 Stereo3DRenderer 로 오버레이 글을 만든다.
-                // 둘 다 가져오지 않아, 같은 값을 코드로 한 줄에 적는다 (DeckMoonlight 로그가 쓰고, #88 의 폰 덱 통계가 쓸 자리)
+                // Pocketop: 상류는 여기서 문자열 리소스(R.string.perf_overlay_*)와 Stereo3DRenderer 로 오버레이 글을 만든다.
+                // 둘 다 가져오지 않아, 같은 값을 코드로 한 줄에 적는다 (PocketopMoonlight 로그가 쓰고, #88 의 폰 화면 통계가 쓸 자리)
                 StringBuilder sb = new StringBuilder();
                 sb.append(initialWidth).append('x').append(initialHeight);
                 sb.append(String.format(java.util.Locale.US, " %.1ffps", fps.totalFps));
@@ -2547,8 +2547,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             }
         }
 
-        // Deck: common-c 가 µs 로 준다 (#363). 상류 moonlight-android 는 여기서 uptime 과의 차를 한 번 잡아 더하지만,
-        // Deck 은 callbacks.c(DeckMonotonicUs)가 이미 System.nanoTime 의 시계로 옮겨 넘긴다 (자체 페이서·프레임 흐름 기록이 견준다)
+        // Pocketop: common-c 가 µs 로 준다 (#363). 상류 moonlight-android 는 여기서 uptime 과의 차를 한 번 잡아 더하지만,
+        // Pocketop 은 callbacks.c(PocketopMonotonicUs)가 이미 System.nanoTime 의 시계로 옮겨 넘긴다 (자체 페이서·프레임 흐름 기록이 견준다)
         long timestampUs = enqueueTimeUs;
         if (timestampUs <= lastTimestampUs) {
             // We can't submit multiple buffers with the same timestamp
@@ -2572,10 +2572,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         // Copy data from our buffer list into the input buffer
         nextInputBuffer.put(decodeUnitData, 0, decodeUnitLength);
 
-        // Deck: 프레임 흐름 기록 (#135). 넣기 전에 적는다: 넣은 뒤에 적으면 화면으로 보냈다는 소식이 먼저 올 수 있다
-        DeckFrameTrace deckTrace = deckFrameTrace;
-        if (deckTrace != null) {
-            deckTrace.queued(timestampUs, frameNumber, deckPcFrameTimeMs(), frameHostProcessingLatency, receiveTimeUs / 1000, System.nanoTime());
+        // Pocketop: 프레임 흐름 기록 (#135). 넣기 전에 적는다: 넣은 뒤에 적으면 화면으로 보냈다는 소식이 먼저 올 수 있다
+        PocketopFrameTrace pocketopTrace = pocketopFrameTrace;
+        if (pocketopTrace != null) {
+            pocketopTrace.queued(timestampUs, frameNumber, pocketopPcFrameTimeMs(), frameHostProcessingLatency, receiveTimeUs / 1000, System.nanoTime());
         }
 
         if (!queueNextInputBuffer(timestampUs, codecFlags)) {
@@ -2683,7 +2683,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     static class RendererException extends RuntimeException {
         private static final long serialVersionUID = 8985937536997012406L;
-        // Deck: BuildConfig 를 가져오지 않았다. 로그 한 줄로 보기 좋게 릴리스 쪽 구분자로 고정
+        // Pocketop: BuildConfig 를 가져오지 않았다. 로그 한 줄로 보기 좋게 릴리스 쪽 구분자로 고정
         protected static final String DELIMITER = " | ";
 
         private String text;

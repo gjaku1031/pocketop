@@ -4,7 +4,7 @@ plugins { id 'com.android.application' }
  * 게스트에 넣을 파일을 APK assets 로 묶는다 (#230, ADR-0024): assets/rootfs/<경로> 와 목록 assets/rootfs.index ("8진수 권한 경로").
  * 앱의 guest/GuestFiles 가 이 목록대로 rootfs 에 맞춘다. 들어가는 것:
  *  - 저장소 guest/rootfs/** (스크립트·설정)
- *  - guest/build/rootfs/** (tools/guest-bin/build.sh 가 만든 훅·libdeckgpu. CI 의 guest-bin job 이 넘겨준다)
+ *  - guest/build/rootfs/** (tools/guest-bin/build.sh 가 만든 훅·libpocketopgpu. CI 의 guest-bin job 이 넘겨준다)
  * assets 는 실행 권한을 담지 못해 권한을 목록에 적는다.
  */
 abstract class GuestAssets extends DefaultTask {
@@ -40,8 +40,8 @@ abstract class GuestAssets extends DefaultTask {
 def guestAssets = tasks.register('guestAssets', GuestAssets) {
     rootfs = rootProject.layout.projectDirectory.dir('../guest/rootfs')
     built.from(rootProject.layout.projectDirectory.dir('../guest/build/rootfs'))
-    // CI 는 -PdeckRequireGuestBin=true: 훅 없는 APK(우분투를 설치할 수 없다)가 배포되지 않게. 로컬 빌드는 없어도 된다
-    requireBuilt = (project.findProperty('deckRequireGuestBin') ?: 'false').toString().toBoolean()
+    // CI 는 -PpocketopRequireGuestBin=true: 훅 없는 APK(우분투를 설치할 수 없다)가 배포되지 않게. 로컬 빌드는 없어도 된다
+    requireBuilt = (project.findProperty('pocketopRequireGuestBin') ?: 'false').toString().toBoolean()
 }
 
 /**
@@ -98,13 +98,13 @@ android {
         // targetSdk 28: 앱 데이터 디렉터리의 실행 파일(우분투 ld.so)을 직접 exec 하려면 29 미만이어야 함 (W^X)
         //noinspection ExpiredTargetSdkVersion
         targetSdk 28
-        // CI 가 -PdeckVersionCode=<빌드 시각(분), tools/ci/version-code.sh> -PdeckVersionName=<tools/ci/version-name.sh> 로 넘긴다 (#5, #231, #28).
+        // CI 가 -PpocketopVersionCode=<빌드 시각(분), tools/ci/version-code.sh> -PpocketopVersionName=<tools/ci/version-name.sh> 로 넘긴다 (#5, #231, #28).
         // 시각이라 PR·main 빌드가 한 줄로 커진다 → 어느 CI APK 위에 깔아도 내려가지 않는다. 로컬 빌드는 1 / X.Y.Z-dev.
         // (예전엔 Actions run number: 워크플로·저장소가 바뀌면 1 부터 다시 세서 뗐다)
-        versionCode Integer.parseInt((project.findProperty('deckVersionCode') ?: '1').toString())
-        versionName((project.findProperty('deckVersionName') ?: "${rootProject.file('../VERSION').text.trim()}-dev").toString())
-        // 업데이트 확인창이 "개발 빌드(브랜치 X)를 덮어씁니다" 에 쓴다 (#109). CI 가 -PdeckBranch=<브랜치> 로 넘기고, 로컬 빌드는 빈 문자열
-        buildConfigField 'String', 'DECK_BRANCH', '"' + (project.findProperty('deckBranch') ?: '').toString().replaceAll('[^A-Za-z0-9._/-]', '') + '"'
+        versionCode Integer.parseInt((project.findProperty('pocketopVersionCode') ?: '1').toString())
+        versionName((project.findProperty('pocketopVersionName') ?: "${rootProject.file('../VERSION').text.trim()}-dev").toString())
+        // 업데이트 확인창이 "개발 빌드(브랜치 X)를 덮어씁니다" 에 쓴다 (#109). CI 가 -PpocketopBranch=<브랜치> 로 넘기고, 로컬 빌드는 빈 문자열
+        buildConfigField 'String', 'POCKETOP_BRANCH', '"' + (project.findProperty('pocketopBranch') ?: '').toString().replaceAll('[^A-Za-z0-9._/-]', '') + '"'
         ndk { abiFilters 'arm64-v8a' }
         externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_static' } }
     }
@@ -113,25 +113,25 @@ android {
         cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.31.6' }
     }
     signingConfigs {
-        // 릴리스 키 (ADR-0022, #231): 저장소 밖. CI 는 시크릿 DECK_RELEASE_KEYSTORE_B64 를 runner 임시 파일로 풀어 이 env 로 넘긴다.
-        // 이 env 가 생기는 순간 release 가 새 키로 서명된다 = 서명 키 교체. debug 는 DECK_RELEASE_SIGN_DEBUG=true 일 때만 (ADR-0039). 없으면(로컬 빌드, fork PR, 시크릿을 넣기 전의 CI)
+        // 릴리스 키 (ADR-0022, #231): 저장소 밖. CI 는 시크릿 POCKETOP_RELEASE_KEYSTORE_B64 를 runner 임시 파일로 풀어 이 env 로 넘긴다.
+        // 이 env 가 생기는 순간 release 가 새 키로 서명된다 = 서명 키 교체. debug 는 POCKETOP_RELEASE_SIGN_DEBUG=true 일 때만 (ADR-0039). 없으면(로컬 빌드, fork PR, 시크릿을 넣기 전의 CI)
         // 안드로이드 기본 debug 키(~/.android/debug.keystore, 빌드하는 PC 마다 다르다)로 서명된다: 다른 PC 의 빌드 위에는 덮어 깔리지 않는다.
-        if (System.getenv('DECK_RELEASE_KEYSTORE')) {
-            deckRelease {
-                storeFile file(System.getenv('DECK_RELEASE_KEYSTORE'))
-                storePassword System.getenv('DECK_RELEASE_STORE_PASSWORD')
-                keyAlias System.getenv('DECK_RELEASE_KEY_ALIAS')
-                keyPassword System.getenv('DECK_RELEASE_KEY_PASSWORD')
+        if (System.getenv('POCKETOP_RELEASE_KEYSTORE')) {
+            pocketopRelease {
+                storeFile file(System.getenv('POCKETOP_RELEASE_KEYSTORE'))
+                storePassword System.getenv('POCKETOP_RELEASE_STORE_PASSWORD')
+                keyAlias System.getenv('POCKETOP_RELEASE_KEY_ALIAS')
+                keyPassword System.getenv('POCKETOP_RELEASE_KEY_PASSWORD')
             }
         }
     }
     // 안정판과 개발판은 둘 다 release 종류이고 같은 키다: 채널을 오가도 덮어 깔린다 (ADR-0039)
-    def deckSigning = signingConfigs.findByName('deckRelease') ?: signingConfigs.debug
+    def pocketopSigning = signingConfigs.findByName('pocketopRelease') ?: signingConfigs.debug
     buildTypes {
         // 폰에서 시험할 때만 쓰는 종류. 밖에 내지 않는다: run-as 로 앱 데이터가 읽힌다
-        debug { signingConfig System.getenv('DECK_RELEASE_SIGN_DEBUG') == 'true' ? deckSigning : signingConfigs.debug }
+        debug { signingConfig System.getenv('POCKETOP_RELEASE_SIGN_DEBUG') == 'true' ? pocketopSigning : signingConfigs.debug }
         // 코드 줄이기(R8)는 켜지 않는다: 네이티브가 이름으로 찾는 클래스와 리플렉션이 조용히 깨진다 (ADR-0039)
-        release { signingConfig deckSigning; minifyEnabled false }
+        release { signingConfig pocketopSigning; minifyEnabled false }
     }
     buildFeatures { buildConfig = true }
     compileOptions {
@@ -159,7 +159,7 @@ android {
     //   위험: Log 말고 다른 안드로이드 API(Handler, Base64 등)도 예외 없이 0·null·false 를 돌려줘, 테스트가
     //   그 API 에 기대는 경로를 지나도 실패하지 않고 가짜 값으로 계속 간다. 시험할 코드는 안드로이드 API 를 seam(Session.Platform 등) 뒤로 빼 둔다.
     testOptions { unitTests.all { useJUnitPlatform() }; unitTests.returnDefaultValues = true }
-    // 앱이 게스트 우분투에 깔아 주는 파일(deck-ime 등)은 저장소 guest/assets 에 두고 assets 로 묶는다
+    // 앱이 게스트 우분투에 깔아 주는 파일(pocketop-ime 등)은 저장소 guest/assets 에 두고 assets 로 묶는다
     // 게스트에서 도는 사용량 스크립트(상단 바, usage/GuestClaudeUsage)는 tools/usage 의 원본을 빌드 때 assets/linux 로 복사한다 (copyGuestUsage)
     sourceSets { main { assets.srcDirs += ['../../guest/assets', layout.buildDirectory.dir('generated/guest-usage-assets'),
                                         layout.buildDirectory.dir('generated/extension-assets')] } }
@@ -186,9 +186,9 @@ dependencies {
 }
 
 // 상단 바 Claude 사용량 스크립트 (#332 단순화: 게스트에서 돈다). 원본은 tools/usage (터미널 머신의 herdr 탭 바도 같은 파일을 쓴다).
-// 앱이 켤 때마다 게스트 /usr/local/lib/deck/claude-usage-store.py 로 쓴다 (guest/LinuxRuntime)
+// 앱이 켤 때마다 게스트 /usr/local/lib/pocketop/claude-usage-store.py 로 쓴다 (guest/LinuxRuntime)
 def copyGuestUsage = tasks.register('copyGuestUsage', Sync) {
-    from('../../tools/usage/claude-usage-store.py') { rename { 'deck-claude-usage' } }
+    from('../../tools/usage/claude-usage-store.py') { rename { 'pocketop-claude-usage' } }
     into(layout.buildDirectory.dir('generated/guest-usage-assets/linux'))
 }
 tasks.named('preBuild') { dependsOn copyGuestUsage }

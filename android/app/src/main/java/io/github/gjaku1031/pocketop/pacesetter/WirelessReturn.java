@@ -36,7 +36,7 @@ final class WirelessReturn {
 
     WirelessReturn(Phone phone) { this.phone = phone; }
 
-    /** Deck 이 떴다 */
+    /** Pocketop 이 떴다 */
     void start() { if (!phone.done()) wait(phone.use()); }
 
     /** 설정이 바뀌었다: 쓰겠다고 한 것은 지금 켜 달라는 뜻이기도 하다 */

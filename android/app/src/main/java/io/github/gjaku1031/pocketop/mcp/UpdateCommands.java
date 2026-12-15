@@ -7,7 +7,7 @@ import java.io.IOException;
 
 /**
  * 업데이트 명령 (#301 기능 표 "업데이트 확인·받기·채널 → MCP / 설치는 폰", "업데이트 토큰 → 폰 모달").
- * 토큰은 MCP 인자로 받지 않는다: {@code update_token_set} 이 폰 모달로 받아 Deck 안에서만 저장한다 (ADR-0013 개정).
+ * 토큰은 MCP 인자로 받지 않는다: {@code update_token_set} 이 폰 모달로 받아 Pocketop 안에서만 저장한다 (ADR-0013 개정).
  * 토큰 지우기는 위험한 명령이다 (폰 모달의 '허용' 뒤에만). 채널은 설정이다: {@code settings_set updateChannel} (#28, ADR-0039).
  */
 public final class UpdateCommands {
@@ -27,7 +27,7 @@ public final class UpdateCommands {
         void download();
         /** 받아 둔 APK 의 설치를 시작한다: 시스템 설치 확인 창이 필요하다 */
         void install();
-        /** 설치 확인 창을 다시 여는 요청을 Deck 알림에 세운다 (Deck 이 앞에 없으면 확인 창이 저절로 뜨지 못한다) */
+        /** 설치 확인 창을 다시 여는 요청을 Pocketop 알림에 세운다 (Pocketop 이 앞에 없으면 확인 창이 저절로 뜨지 못한다) */
         void askInstall(int version);
         /** 설치가 끝났거나 그만뒀다: 그 요청을 거둔다 */
         void installOver();
@@ -73,7 +73,7 @@ public final class UpdateCommands {
                     if (!port.phase().equals("ready")) return Reply.fail(Texts.get(R.string.update_not_ready, port.status()));
                     int version = port.newVersion();
                     return jobs.schedule(Texts.get(R.string.update_install_title), job -> {
-                        // 설치되면 프로세스가 내려가 결과를 적을 수 없다: 다시 뜬 Deck 이 제 판을 보고 적는다
+                        // 설치되면 프로세스가 내려가 결과를 적을 수 없다: 다시 뜬 Pocketop 이 제 판을 보고 적는다
                         job.expectVersion(version, Texts.get(R.string.update_waiting, version));
                         port.install();
                         port.askInstall(version);

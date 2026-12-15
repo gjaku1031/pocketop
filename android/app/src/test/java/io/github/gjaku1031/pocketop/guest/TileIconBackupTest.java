@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.TileIcons;
 
 import org.junit.jupiter.api.Test;
@@ -29,11 +29,11 @@ class TileIconBackupTest {
     @TempDir Path dir;
 
     /** files 의 앱 파일과 이 설정으로 백업을 만든다 */
-    private static byte[] export(File files, Map<String, Object> deck) throws IOException {
+    private static byte[] export(File files, Map<String, Object> pocketop) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Backup.Writer w = Backup.open(out, PASSWORD, t -> { }, BackupWriterTest.JVM);
         Backup.addAppFiles(w, files);
-        w.bytes(BackupEntries.PREFS, BackupPrefs.toJson(Map.of("deck", deck)).getBytes(StandardCharsets.UTF_8), 0);
+        w.bytes(BackupEntries.PREFS, BackupPrefs.toJson(Map.of("pocketop", pocketop)).getBytes(StandardCharsets.UTF_8), 0);
         w.close();
         return out.toByteArray();
     }
@@ -54,11 +54,11 @@ class TileIconBackupTest {
         for (String f : pairs.files()) Files.write(icons.resolve(f), gif);
 
         File stage = dir.resolve("stage").toFile();
-        Backup.Unpacked u = unpack(export(files, Map.of(DeckSettings.TILE_ICONS, pairs.save())), stage);
+        Backup.Unpacked u = unpack(export(files, Map.of(PocketopSettings.TILE_ICONS, pairs.save())), stage);
 
         assertTrue(u.appFiles);
         for (String f : pairs.files()) assertArrayEquals(gif, Files.readAllBytes(stage.toPath().resolve(BackupEntries.APP_FILES + TileIcons.DIR + "/" + f)), f);
-        TileIcons back = TileIcons.of((String) BackupPrefs.fromJson(u.prefsJson).get("deck").get(DeckSettings.TILE_ICONS));
+        TileIcons back = TileIcons.of((String) BackupPrefs.fromJson(u.prefsJson).get("pocketop").get(PocketopSettings.TILE_ICONS));
         assertEquals(pairs, back);
         List<String> restored = List.of(stage.toPath().resolve(BackupEntries.APP_FILES + TileIcons.DIR).toFile().list());
         assertEquals(List.of(), back.tidy(restored, id -> false).delete(), "돌아온 그림은 모두 짝이 있다");
@@ -69,11 +69,11 @@ class TileIconBackupTest {
         Files.createDirectories(old.toPath().resolve("moonlight"));
         Files.writeString(old.toPath().resolve("moonlight/client.crt"), "키");
         File stage = dir.resolve("stage").toFile();
-        Backup.Unpacked u = unpack(export(old, Map.of(DeckSettings.HOME_TILES, "phoneterm,ubuntu")), stage);
+        Backup.Unpacked u = unpack(export(old, Map.of(PocketopSettings.HOME_TILES, "phoneterm,ubuntu")), stage);
 
         assertTrue(u.appFiles);
         assertFalse(stage.toPath().resolve(BackupEntries.APP_FILES + TileIcons.DIR).toFile().exists());
-        Object saved = BackupPrefs.fromJson(u.prefsJson).get("deck").get(DeckSettings.TILE_ICONS);
+        Object saved = BackupPrefs.fromJson(u.prefsJson).get("pocketop").get(PocketopSettings.TILE_ICONS);
         assertEquals(null, saved, "옛 백업에는 짝이 없다");
         // 복원은 설정을 통째로 바꾸고 앱 파일은 덮어 합친다: 복원 전에 있던 그림은 짝 없이 남고, 앱이 다시 뜰 때 치운다
         TileIcons.Tidy t = TileIcons.of((String) saved).tidy(List.of("fav=1.gif", "icon123.part"), id -> false);

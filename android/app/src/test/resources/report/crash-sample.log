@@ -1,24 +1,24 @@
-12-13 20:20:01.001  4321  4330 I DeckGui : 컴포지터 시작 2560x1440 120, 박자 off
-12-13 20:20:02.002  4321  4330 I DeckMonitor: 모니터 연결됨 119.88Hz
-12-13 20:20:03.003  4321  4330 I DeckMoonlight: 붙음 192.0.2.17:47989 (지어낸서재PC)
-12-13 20:20:04.004  4321  4330 I DeckMoonlight: 길 2001:db8::17 → stream.example.com
-12-13 20:20:05.005  4321  4330 W DeckLinux: ssh fakebox 에 붙지 못함: fakeuser@fakebox.example.com Permission denied
-12-13 20:20:06.006  4321  4330 I DeckLinux: HostName 198.51.100.9 User fakeuser
-12-13 20:20:07.007  4321  4330 I DeckUpdate: 토큰 github_pat_11FAKEFAKE0123456789_fakefakefake 저장
-12-13 20:20:08.008  4321  4330 I DeckUpdate: Authorization: Bearer fakebearer.fakebearer
-12-13 20:20:09.009  4321  4330 I DeckService: 와이파이 SSID: "FakeHomeWifi" BSSID 주소 없음
-12-13 20:20:10.010  4321  4330 I DeckPacesetter: adb pair 127.0.0.1:37123 048213
-12-13 20:20:11.011  4321  4330 I DeckClip: 클립보드 → 게스트: 지어낸붙여넣기
-12-13 20:20:12.012  4321  4330 I DeckKeys: 키 KEYCODE_F 지어낸친글자
-12-13 20:20:13.013  4321  4330 I Deck    : 지어낸친글자 를 넣음
-12-13 20:20:14.014  4321  4330 I DeckGhostty: $ fakecommand --password fakepass
-12-13 20:20:15.015  4321  4330 I DeckNotice: 지어낸알림제목
-12-13 20:20:16.016  4321  4330 I DeckMic : 고름: ⟦지어낸이어폰⟧ 켬
-12-13 20:20:17.017  4321  4330 W DeckLinux: 열지 못함 /home/ubuntu/지어낸문서.txt
+12-13 20:20:01.001  4321  4330 I PocketopGui : 컴포지터 시작 2560x1440 120, 박자 off
+12-13 20:20:02.002  4321  4330 I PocketopMonitor: 모니터 연결됨 119.88Hz
+12-13 20:20:03.003  4321  4330 I PocketopMoonlight: 붙음 192.0.2.17:47989 (지어낸서재PC)
+12-13 20:20:04.004  4321  4330 I PocketopMoonlight: 길 2001:db8::17 → stream.example.com
+12-13 20:20:05.005  4321  4330 W PocketopLinux: ssh fakebox 에 붙지 못함: fakeuser@fakebox.example.com Permission denied
+12-13 20:20:06.006  4321  4330 I PocketopLinux: HostName 198.51.100.9 User fakeuser
+12-13 20:20:07.007  4321  4330 I PocketopUpdate: 토큰 github_pat_11FAKEFAKE0123456789_fakefakefake 저장
+12-13 20:20:08.008  4321  4330 I PocketopUpdate: Authorization: Bearer fakebearer.fakebearer
+12-13 20:20:09.009  4321  4330 I PocketopService: 와이파이 SSID: "FakeHomeWifi" BSSID 주소 없음
+12-13 20:20:10.010  4321  4330 I PocketopPacesetter: adb pair 127.0.0.1:37123 048213
+12-13 20:20:11.011  4321  4330 I PocketopClip: 클립보드 → 게스트: 지어낸붙여넣기
+12-13 20:20:12.012  4321  4330 I PocketopKeys: 키 KEYCODE_F 지어낸친글자
+12-13 20:20:13.013  4321  4330 I Pocketop    : 지어낸친글자 를 넣음
+12-13 20:20:14.014  4321  4330 I PocketopGhostty: $ fakecommand --password fakepass
+12-13 20:20:15.015  4321  4330 I PocketopNotice: 지어낸알림제목
+12-13 20:20:16.016  4321  4330 I PocketopMic : 고름: ⟦지어낸이어폰⟧ 켬
+12-13 20:20:17.017  4321  4330 W PocketopLinux: 열지 못함 /home/ubuntu/지어낸문서.txt
 12-13 20:20:18.018  4321  4330 I DroidDeckWayland: [stats] last 10 s: 1199 frames
-12-13 20:20:19.019  4321  4330 W DeckGui : 컴포지터가 끊김
-12-13 20:20:20.020  4321  4330 I DeckMic : 고른 마이크(⟦블루투스 · 지어낸에어팟⟧)가 없음: 폰 마이크로
-12-13 20:20:21.021  4321  4330 I DeckMic : 마이크 바꿈: ⟦블루투스 · 지어낸에어팟⟧
-12-13 20:20:22.022  4321  4330 I DeckMic : 마이크 켬: 장치 7:⟦지어낸에어팟⟧(요청)
-12-13 20:20:23.023  4321  4330 I DeckMic : 마이크 경로: 장치 7:⟦지어낸에어팟⟧
-12-13 20:20:24.024  4321  4330 I DeckPresentation: 모니터 화면 만듦: ⟦지어낸거실TV⟧ (2)
+12-13 20:20:19.019  4321  4330 W PocketopGui : 컴포지터가 끊김
+12-13 20:20:20.020  4321  4330 I PocketopMic : 고른 마이크(⟦블루투스 · 지어낸에어팟⟧)가 없음: 폰 마이크로
+12-13 20:20:21.021  4321  4330 I PocketopMic : 마이크 바꿈: ⟦블루투스 · 지어낸에어팟⟧
+12-13 20:20:22.022  4321  4330 I PocketopMic : 마이크 켬: 장치 7:⟦지어낸에어팟⟧(요청)
+12-13 20:20:23.023  4321  4330 I PocketopMic : 마이크 경로: 장치 7:⟦지어낸에어팟⟧
+12-13 20:20:24.024  4321  4330 I PocketopPresentation: 모니터 화면 만듦: ⟦지어낸거실TV⟧ (2)

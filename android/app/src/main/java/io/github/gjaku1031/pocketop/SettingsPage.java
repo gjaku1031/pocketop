@@ -5,10 +5,10 @@ import io.github.gjaku1031.pocketop.extension.MutedTargets;
 import io.github.gjaku1031.pocketop.input.KeyboardLayout;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.Texts;
-import io.github.gjaku1031.pocketop.ui.DeckColors;
+import io.github.gjaku1031.pocketop.ui.PocketopColors;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,7 +47,7 @@ final class SettingsPage {
      * @param keyboard 바깥 키보드에서 읽은 것
      * @param token    업데이트 토큰
      * @param theme    지금 테마의 이름
-     * @param monitor  모니터 요약. 폰 덱 상태 모으기가 끼운다 ({@link #monitor(MonitorSummary)})
+     * @param monitor  모니터 요약. 폰 화면 상태 모으기가 끼운다 ({@link #monitor(MonitorSummary)})
      * @param extensions 앱의 배경 사진과 확장이 더한 항목. 위와 같이 끼운다 ({@link #extensions(List)})
      */
     record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
@@ -62,8 +62,8 @@ final class SettingsPage {
         Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, theme, m, extensions); }
         Values extensions(List<ExtensionSettings.Shown> e) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, theme, monitor, e); }
 
-        boolean developer() { return Boolean.TRUE.equals(stored.get(DeckSettings.DEVELOPER)); }
-        boolean serverAgents() { return developer() && Boolean.TRUE.equals(stored.get(DeckSettings.SERVER_AGENTS)); }
+        boolean developer() { return Boolean.TRUE.equals(stored.get(PocketopSettings.DEVELOPER)); }
+        boolean serverAgents() { return developer() && Boolean.TRUE.equals(stored.get(PocketopSettings.SERVER_AGENTS)); }
     }
 
     /**
@@ -78,7 +78,7 @@ final class SettingsPage {
 
     /**
      * 연결과 권한 묶음이 읽는 것 (#18).
-     * @param wireless  폰의 무선 디버깅이 켜져 있다 (Deck 이 쓰기로 했는지와 따로)
+     * @param wireless  폰의 무선 디버깅이 켜져 있다 (Pocketop 이 쓰기로 했는지와 따로)
      * @param missing   아직 허용하지 않은 권한의 이름
      * @param inputFailure 켜 둔 '다른 앱을 열어도 모니터로' 가 되지 않는 까닭 ({@code shellinput.ShellInput#failure}). 없으면 null
      */
@@ -126,29 +126,29 @@ final class SettingsPage {
         List<Row> out = new ArrayList<>();
         switch (g) {
             case LOOK:
-                out.add(new Row(DeckSettings.THEME, Kind.OPEN, Texts.get(R.string.themes_title), v.theme, Texts.get(R.string.themes_sub), false));
-                out.add(pick(DeckSettings.DECK_COLOR, null, v));
+                out.add(new Row(PocketopSettings.THEME, Kind.OPEN, Texts.get(R.string.themes_title), v.theme, Texts.get(R.string.themes_sub), false));
+                out.add(pick(PocketopSettings.PHONE_COLOR, null, v));
                 out.addAll(SettingsExtensions.app(v.extensions));
-                out.add(new Row(DeckSettings.WIDGETS, Kind.OPEN, Texts.get(R.string.widgets_title), null, Texts.get(R.string.widgets_sub), false));
-                out.add(pick(DeckSettings.LANGUAGE, Texts.get(R.string.settings_language_sub), v));
+                out.add(new Row(PocketopSettings.WIDGETS, Kind.OPEN, Texts.get(R.string.widgets_title), null, Texts.get(R.string.widgets_sub), false));
+                out.add(pick(PocketopSettings.LANGUAGE, Texts.get(R.string.settings_language_sub), v));
                 break;
             case TERMINAL:
                 // 명령의 답은 묶음 없이 읽혀 "터미널 글꼴" 이라 하고, 여기서는 묶음이 말하므로 뗀다 (#137)
                 out.add(new Row(TERMINAL_NOTE, Kind.NOTE, Texts.get(R.string.settings_terminal_note), null, null, false));
-                out.add(steps(DeckSettings.PHONE_TEXT_SIZE, Texts.get(R.string.settings_text_size), v));
-                out.add(new Row(DeckSettings.TERM_THEME, Kind.PICK, Texts.get(R.string.settings_term_theme), theme(v).label(), null, false));
+                out.add(steps(PocketopSettings.PHONE_TEXT_SIZE, Texts.get(R.string.settings_text_size), v));
+                out.add(new Row(PocketopSettings.TERM_THEME, Kind.PICK, Texts.get(R.string.settings_term_theme), theme(v).label(), null, false));
                 out.add(new Row(THEME_FILE, Kind.RUN, Texts.get(R.string.settings_theme_file), null, Texts.get(R.string.settings_theme_file_sub), false));
-                out.add(pick(DeckSettings.TERM_FONT, Texts.get(R.string.settings_term_font), null, v));
-                out.add(pick(DeckSettings.HANGUL_FONT, Texts.get(R.string.settings_hangul_font), null, v));
+                out.add(pick(PocketopSettings.TERM_FONT, Texts.get(R.string.settings_term_font), null, v));
+                out.add(pick(PocketopSettings.HANGUL_FONT, Texts.get(R.string.settings_hangul_font), null, v));
                 out.add(new Row(FONT_FILE, Kind.RUN, Texts.get(R.string.settings_font_file), null, Texts.get(R.string.settings_font_file_sub), false));
-                for (String key : List.of(DeckSettings.LINE_HEIGHT, DeckSettings.CELL_WIDTH)) out.add(steps(key, slider(key).label(), v));
-                out.add(pick(DeckSettings.CURSOR_SHAPE, Texts.get(R.string.settings_cursor_shape), null, v));
-                out.add(pick(DeckSettings.CURSOR_BLINK, Texts.get(R.string.settings_cursor_blink), null, v));
+                for (String key : List.of(PocketopSettings.LINE_HEIGHT, PocketopSettings.CELL_WIDTH)) out.add(steps(key, slider(key).label(), v));
+                out.add(pick(PocketopSettings.CURSOR_SHAPE, Texts.get(R.string.settings_cursor_shape), null, v));
+                out.add(pick(PocketopSettings.CURSOR_BLINK, Texts.get(R.string.settings_cursor_blink), null, v));
                 break;
             case INPUT:
                 out.add(keyboardLayout(v));
-                out.add(pick(DeckSettings.HANGUL_TOGGLE, null, v));
-                for (String key : List.of(DeckSettings.MOUSE_SPEED, DeckSettings.CURSOR_SCALE)) out.add(steps(key, slider(key).label(), v));
+                out.add(pick(PocketopSettings.HANGUL_TOGGLE, null, v));
+                for (String key : List.of(PocketopSettings.MOUSE_SPEED, PocketopSettings.CURSOR_SCALE)) out.add(steps(key, slider(key).label(), v));
                 out.add(shellInput(v));
                 break;
             case UBUNTU: out.addAll(SettingsUbuntu.rows(v.ubuntu)); break;
@@ -157,19 +157,19 @@ final class SettingsPage {
             case ABOUT:
                 out.add(new Row(VERSION, Kind.INFO, Texts.get(R.string.settings_version), v.version, null, false));
                 out.add(new Row(UPDATE, Kind.RUN, Texts.get(R.string.settings_update), v.update, Texts.get(R.string.settings_update_sub), false));
-                out.add(pick(DeckSettings.UPDATE_CHANNEL, Texts.get(R.string.settings_channel_sub), v));
+                out.add(pick(PocketopSettings.UPDATE_CHANNEL, Texts.get(R.string.settings_channel_sub), v));
                 out.add(new Row(TOKEN, v.token.stored ? Kind.PICK : Kind.RUN, Texts.get(R.string.settings_token), token(v.token), Texts.get(R.string.settings_token_sub), false));
                 out.add(new Row(EXPORT, Kind.RUN, Texts.get(R.string.settings_export), null, Texts.get(R.string.settings_export_sub), false));
                 out.add(new Row(REPORT, Kind.OPEN, Texts.get(R.string.settings_report), null, Texts.get(R.string.settings_report_sub), false));
                 out.add(new Row(CRASH_NOTE, Kind.NOTE, Texts.get(R.string.crash_notice), null, null, false));
-                out.add(new Row(DeckSettings.CRASH_REPORTS, Kind.SWITCH, Texts.get(R.string.setting_crash_reports), null, Texts.get(R.string.setting_crash_reports_sub), Boolean.TRUE.equals(v.stored.get(DeckSettings.CRASH_REPORTS))));
+                out.add(new Row(PocketopSettings.CRASH_REPORTS, Kind.SWITCH, Texts.get(R.string.setting_crash_reports), null, Texts.get(R.string.setting_crash_reports_sub), Boolean.TRUE.equals(v.stored.get(PocketopSettings.CRASH_REPORTS))));
                 out.add(new Row(CRASHES, Kind.OPEN, Texts.get(R.string.crashes_title), null, Texts.get(R.string.crashes_sub), false));
                 out.add(new Row(LICENSES, Kind.OPEN, Texts.get(R.string.settings_licenses), null, null, false));
-                out.add(new Row(DeckSettings.DEVELOPER, Kind.SWITCH, Texts.get(R.string.settings_developer), null, Texts.get(R.string.settings_developer_sub), v.developer()));
+                out.add(new Row(PocketopSettings.DEVELOPER, Kind.SWITCH, Texts.get(R.string.settings_developer), null, Texts.get(R.string.settings_developer_sub), v.developer()));
                 // 결정 92: 개발자 옵션 안에만
                 if (v.developer()) out.add(new Row(EXTENSION_ADD, Kind.RUN, Texts.get(R.string.settings_extension_add), null, Texts.get(R.string.settings_extension_add_sub), false));
                 // #210: 켜면 폰 모달이 경고를 보이고 본인 확인을 받는다 (명령 server_agents_on)
-                if (v.developer()) out.add(new Row(DeckSettings.SERVER_AGENTS, Kind.SWITCH, Texts.get(R.string.settings_server_agents), null, Texts.get(R.string.settings_server_agents_sub), v.serverAgents()));
+                if (v.developer()) out.add(new Row(PocketopSettings.SERVER_AGENTS, Kind.SWITCH, Texts.get(R.string.settings_server_agents), null, Texts.get(R.string.settings_server_agents_sub), v.serverAgents()));
                 if (v.developer() && v.devBuild)
                     out.add(new Row(SKIP, Kind.SWITCH, Texts.get(R.string.settings_skip), null, Texts.get(R.string.settings_skip_sub), v.skip));
                 break;
@@ -187,24 +187,24 @@ final class SettingsPage {
         out.add(new Row(MONITOR_NAME, Kind.INFO, Texts.get(R.string.monitor_name), m.connected() ? m.name() : Texts.get(R.string.monitor_not_connected), null, false));
         if (m.connected()) {
             out.add(new Row(MONITOR_RESOLUTION, Kind.INFO, Texts.get(R.string.monitor_resolution), m.resolution(), null, false));
-            out.add(new Row(DeckSettings.MONITOR_HZ, m.canPick() ? Kind.CHANGE : Kind.VIEW, MonitorSummary.rateLabel(), m.rateText(),
+            out.add(new Row(PocketopSettings.MONITOR_HZ, m.canPick() ? Kind.CHANGE : Kind.VIEW, MonitorSummary.rateLabel(), m.rateText(),
                     m.pickWaits() ? Texts.get(R.string.monitor_rate_note) : null, false));
         }
         // 기준 화면: 무선 디버깅을 쓰지 않으면 켜고 끌 것이 없고, 페어링 전에는 다시 걸어도 걸리지 않는다. 그때도 지금 상태와 할 일은 보인다
-        boolean use = toggle(DeckSettings.WIRELESS_USE, v).on;
-        Row pacer = toggle(DeckSettings.PACESETTER, v);
+        boolean use = toggle(PocketopSettings.WIRELESS_USE, v).on;
+        Row pacer = toggle(PocketopSettings.PACESETTER, v);
         if (use) out.add(new Row(pacer.id, pacer.kind, pacer.label, null, Texts.get(R.string.settings_pacesetter_sub), pacer.on));
         if (use && pacer.on && c.pairing == Pairing.PAIRED)
             out.add(new Row(PACER_AGAIN, Kind.RUN, Texts.get(R.string.settings_pacesetter_again), c.pacesetter.sub(), c.pacesetter.message(), false));
         else if (!use || pacer.on)
             out.add(new Row(PACER_STATE, Kind.INFO, Texts.get(R.string.monitor_pacesetter), c.pacesetter.sub(), c.pacesetter.message(), false));
-        Row notices = toggle(DeckSettings.MONITOR_NOTICES, v);
+        Row notices = toggle(PocketopSettings.MONITOR_NOTICES, v);
         out.add(new Row(notices.id, notices.kind, notices.label, null, Texts.get(R.string.settings_monitor_notices_sub), notices.on));
     }
 
     /** 쓸 수 없어도 켜고 끌 수 있다: 까닭이 풀리면 저절로 된다 */
     private static Row shellInput(Values v) {
-        Row r = toggle(DeckSettings.SHELL_INPUT, v);
+        Row r = toggle(PocketopSettings.SHELL_INPUT, v);
         String why = shellInputUnable(v, r.on);
         return new Row(r.id, r.kind, r.label, null, why == null ? Texts.get(R.string.settings_shell_input_sub) : Texts.get(R.string.settings_shell_input_unable, why), r.on);
     }
@@ -212,7 +212,7 @@ final class SettingsPage {
     /** 입력 상주를 띄울 수 없는 까닭 (null = 쓸 수 있다). 차례는 {@code pacesetter.PhoneShell} 이 붙기 전에 보는 것과 같다: 먼저 풀 것이 먼저다 */
     private static String shellInputUnable(Values v, boolean on) {
         Connection c = v.connection;
-        if (!toggle(DeckSettings.WIRELESS_USE, v).on) return Texts.get(R.string.shell_not_used);
+        if (!toggle(PocketopSettings.WIRELESS_USE, v).on) return Texts.get(R.string.shell_not_used);
         if (!v.ubuntu.installed()) return Texts.get(R.string.pacer_todo_guest);
         if (c.pairing != Pairing.PAIRED) return Texts.get(R.string.pacer_todo_pair);
         if (!c.wireless) return Texts.get(R.string.pacer_todo_wireless);
@@ -222,24 +222,24 @@ final class SettingsPage {
     private static void connection(List<Row> out, Values v) {
         Connection c = v.connection;
         out.add(new Row(WIRELESS, Kind.TILE, Texts.get(R.string.home_wireless), null, Texts.get(c.wireless ? R.string.home_wireless_on : R.string.home_wireless_off), c.wireless));
-        Row use = toggle(DeckSettings.WIRELESS_USE, v);
+        Row use = toggle(PocketopSettings.WIRELESS_USE, v);
         // 끈 채로 안 되는 것의 까닭은 #20 의 능력표가 들어오면 그것을 보인다
         out.add(new Row(use.id, use.kind, use.label, null, Texts.get(use.on ? R.string.settings_wireless_use_on : R.string.settings_wireless_use_off), use.on));
         if (use.on) {
             int now = c.pairing == Pairing.PAIRED ? R.string.settings_pair_done : c.pairing == Pairing.LOST ? R.string.settings_pair_lost : R.string.settings_pair_none;
             out.add(new Row(PAIR, Kind.RUN, Texts.get(R.string.settings_pair), Texts.get(now), Texts.get(R.string.settings_pair_sub), false));
         }
-        Row auto = toggle(DeckSettings.AUTO_START, v);
+        Row auto = toggle(PocketopSettings.AUTO_START, v);
         out.add(new Row(auto.id, auto.kind, auto.label, null, Texts.get(R.string.settings_auto_start_sub), auto.on));
-        Row awake = toggle(DeckSettings.KEEP_AWAKE, v);
+        Row awake = toggle(PocketopSettings.KEEP_AWAKE, v);
         out.add(new Row(awake.id, awake.kind, awake.label, null, Texts.get(R.string.settings_keep_awake_sub), awake.on));
-        Row asks = toggle(DeckSettings.EXTENSION_ASKS, v);
+        Row asks = toggle(PocketopSettings.EXTENSION_ASKS, v);
         out.add(new Row(asks.id, asks.kind, asks.label, null, Texts.get(R.string.settings_extension_asks_sub), asks.on));
-        refused(out, v, DeckSettings.EXTENSIONS_BLOCKED, R.string.settings_extensions_blocked, R.string.settings_extensions_blocked_sub);
-        refused(out, v, DeckSettings.EXTENSIONS_MUTED, R.string.settings_extensions_muted, R.string.settings_extensions_muted_sub);
-        Object targets = v.stored.get(DeckSettings.EXTENSION_TARGETS_MUTED);
+        refused(out, v, PocketopSettings.EXTENSIONS_BLOCKED, R.string.settings_extensions_blocked, R.string.settings_extensions_blocked_sub);
+        refused(out, v, PocketopSettings.EXTENSIONS_MUTED, R.string.settings_extensions_muted, R.string.settings_extensions_muted_sub);
+        Object targets = v.stored.get(PocketopSettings.EXTENSION_TARGETS_MUTED);
         for (MutedTargets.Target t : MutedTargets.read(targets == null ? "" : String.valueOf(targets)).all())
-            out.add(new Row(DeckSettings.EXTENSION_TARGETS_MUTED + "\n" + t.ext() + "\n" + t.target(), Kind.RUN, Texts.get(R.string.settings_targets_muted), t.ext() + ": " + t.shown(), Texts.get(R.string.settings_extensions_muted_sub), false));
+            out.add(new Row(PocketopSettings.EXTENSION_TARGETS_MUTED + "\n" + t.ext() + "\n" + t.target(), Kind.RUN, Texts.get(R.string.settings_targets_muted), t.ext() + ": " + t.shown(), Texts.get(R.string.settings_extensions_muted_sub), false));
         out.add(new Row(PERMISSIONS, Kind.OPEN, Texts.get(R.string.settings_permissions),
                 c.missing.isEmpty() ? Texts.get(R.string.settings_permissions_ok) : Texts.get(R.string.settings_permissions_missing, String.join(", ", c.missing)), null, false));
         out.add(new Row(GUIDE, Kind.OPEN, Texts.get(R.string.settings_guide), null, null, false));
@@ -248,7 +248,7 @@ final class SettingsPage {
     /** 사람이 막았거나 알림을 끈 확장들. 누르면 모두 푼다 */
     private static void refused(List<Row> out, Values v, String key, int label, int sub) {
         Object stored = v.stored.get(key);
-        java.util.Set<String> ids = DeckSettings.extensionIds(stored == null ? "" : String.valueOf(stored));
+        java.util.Set<String> ids = PocketopSettings.extensionIds(stored == null ? "" : String.valueOf(stored));
         if (!ids.isEmpty()) out.add(new Row(key, Kind.RUN, Texts.get(label), String.join(", ", ids), Texts.get(sub), false));
     }
 
@@ -260,8 +260,8 @@ final class SettingsPage {
 
     /** 따름이면 지금 무엇으로 정해졌는지까지 보인다: 고르지 않아도 맞는지 알 수 있게 */
     private static Row keyboardLayout(Values v) {
-        Row r = pick(DeckSettings.KEYBOARD_LAYOUT, null, v);
-        Object stored = v.stored.get(DeckSettings.KEYBOARD_LAYOUT);
+        Row r = pick(PocketopSettings.KEYBOARD_LAYOUT, null, v);
+        Object stored = v.stored.get(PocketopSettings.KEYBOARD_LAYOUT);
         boolean follows = KeyboardLayout.of(stored == null ? null : String.valueOf(stored)) == null;
         String now = Texts.get(KeyboardLayout.effective(KeyboardLayout.AUTO, v.keyboard.detected).label);
         String value = !follows ? r.value : v.keyboard.readable ? Texts.get(R.string.settings_keyboard_layout_following, now) : now;
@@ -279,35 +279,35 @@ final class SettingsPage {
 
     /** "on"/"off" 설정의 스위치 줄 */
     private static Row toggle(String key, Values v) {
-        DeckSettings.Choice c = (DeckSettings.Choice) DeckSettings.item(key);
+        PocketopSettings.Choice c = (PocketopSettings.Choice) PocketopSettings.item(key);
         return new Row(key, Kind.SWITCH, c.label(), null, null, "on".equals(chosen(c, v)));
     }
 
     /** － 와 ＋ 로 바꾸는 줄 */
     private static Row steps(String key, String label, Values v) { return new Row(key, Kind.STEP, label, slider(key).format(number(key, v)), null, false); }
 
-    private static Row pick(String key, String sub, Values v) { return pick(key, DeckSettings.item(key).label(), sub, v); }
+    private static Row pick(String key, String sub, Values v) { return pick(key, PocketopSettings.item(key).label(), sub, v); }
 
     private static Row pick(String key, String label, String sub, Values v) {
-        DeckSettings.Choice c = (DeckSettings.Choice) DeckSettings.item(key);
+        PocketopSettings.Choice c = (PocketopSettings.Choice) PocketopSettings.item(key);
         String now = chosen(c, v), value = now;
         for (int n = 0; n < c.values.length; n++) if (c.values[n].equals(now)) value = c.label(n);
-        if (key.equals(DeckSettings.DECK_COLOR) && DeckColors.parse(now) != null) value = Texts.get(R.string.settings_deck_color_theme, now);   // 고를 것에 없는, 테마가 넣은 색
+        if (key.equals(PocketopSettings.PHONE_COLOR) && PocketopColors.parse(now) != null) value = Texts.get(R.string.settings_pocketop_color_theme, now);   // 고를 것에 없는, 테마가 넣은 색
         return new Row(key, Kind.PICK, label, value, sub, false);
     }
 
-    private static String chosen(DeckSettings.Choice c, Values v) {
+    private static String chosen(PocketopSettings.Choice c, Values v) {
         Object s = v.stored.get(c.key);
         return s == null ? c.def : String.valueOf(s);
     }
 
     private static TermTheme theme(Values v) {
-        Object s = v.stored.get(DeckSettings.TERM_THEME);
+        Object s = v.stored.get(PocketopSettings.TERM_THEME);
         for (TermTheme t : v.themes) if (t.name.equals(s)) return t;
         return TermTheme.BUILT_IN.get(0);
     }
 
-    private static DeckSettings.Slider slider(String key) { return (DeckSettings.Slider) DeckSettings.item(key); }
+    private static PocketopSettings.Slider slider(String key) { return (PocketopSettings.Slider) PocketopSettings.item(key); }
 
     private static float number(String key, Values v) {
         Object s = v.stored.get(key);
@@ -319,11 +319,11 @@ final class SettingsPage {
         if (SettingsUbuntu.replace(id)) return SettingsUbuntu.options();
         if (id.equals(TOKEN)) return List.of(new Option(TOKEN_SET, Texts.get(R.string.settings_token_again), false), new Option(TOKEN_CLEAR, Texts.get(R.string.settings_token_clear), false));
         List<Option> out = new ArrayList<>();
-        if (id.equals(DeckSettings.TERM_THEME)) {
+        if (id.equals(PocketopSettings.TERM_THEME)) {
             for (TermTheme t : v.themes) out.add(new Option(t.name, t.label(), t.name.equals(theme(v).name)));
             return out;
         }
-        DeckSettings.Choice c = (DeckSettings.Choice) DeckSettings.item(id);
+        PocketopSettings.Choice c = (PocketopSettings.Choice) PocketopSettings.item(id);
         for (int n = 0; n < c.values.length; n++) out.add(new Option(c.values[n], c.label(n), c.values[n].equals(chosen(c, v))));
         return out;
     }
@@ -341,27 +341,27 @@ final class SettingsPage {
         if (SettingsExtensions.mine(r)) return Press.of(Press.What.EXTENSION);
         Press ubuntu = SettingsUbuntu.press(r);
         if (ubuntu != null) return ubuntu;
-        if (r.id.startsWith(DeckSettings.EXTENSION_TARGETS_MUTED)) return Press.of(Press.What.UNMUTE);
+        if (r.id.startsWith(PocketopSettings.EXTENSION_TARGETS_MUTED)) return Press.of(Press.What.UNMUTE);
         switch (r.id) {
             case UPDATE: return Press.command(UPDATE_COMMAND, Map.of());
-            case DeckSettings.MONITOR_HZ: return Press.of(Press.What.RATES);
+            case PocketopSettings.MONITOR_HZ: return Press.of(Press.What.RATES);
             case CABLE_HELP: return Press.of(Press.What.CABLE_HELP);
             case EXPORT: return Press.command("log_export", Map.of());
-            case DeckSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
-            case DeckSettings.SERVER_AGENTS: return Press.command(r.on ? "server_agents_off" : "server_agents_on", Map.of());
+            case PocketopSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
+            case PocketopSettings.SERVER_AGENTS: return Press.command(r.on ? "server_agents_off" : "server_agents_on", Map.of());
             case LICENSES: return Press.of(Press.What.LICENSES);
             case REPORT: return Press.of(Press.What.REPORT);
-            case DeckSettings.CRASH_REPORTS: return Press.of(Press.What.CRASH_REPORTS);
+            case PocketopSettings.CRASH_REPORTS: return Press.of(Press.What.CRASH_REPORTS);
             case CRASHES: return Press.of(Press.What.CRASHES);
-            case DeckSettings.WIDGETS: return Press.of(Press.What.WIDGETS);
-            case DeckSettings.THEME: return Press.of(Press.What.THEMES);
+            case PocketopSettings.WIDGETS: return Press.of(Press.What.WIDGETS);
+            case PocketopSettings.THEME: return Press.of(Press.What.THEMES);
             case SKIP: return Press.of(Press.What.SKIP);
             case EXTENSION_ADD: return Press.of(Press.What.EXTENSION_ADD);
             case FONT_FILE: case THEME_FILE: return new Press(Press.What.FILE, r.id, Map.of());
             case TOKEN: return r.kind == Kind.PICK ? Press.of(Press.What.OPTIONS) : Press.command(TOKEN_SET, Map.of());
             case PACER_AGAIN: return Press.command(PACER_COMMAND, Map.of());
-            case DeckSettings.WIRELESS_USE: case DeckSettings.AUTO_START: case DeckSettings.MONITOR_NOTICES: case DeckSettings.PACESETTER: case DeckSettings.KEEP_AWAKE: case DeckSettings.EXTENSION_ASKS: case DeckSettings.SHELL_INPUT: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
-            case DeckSettings.EXTENSIONS_BLOCKED: case DeckSettings.EXTENSIONS_MUTED: return Press.of(Press.What.UNBLOCK);
+            case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.MONITOR_NOTICES: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.EXTENSION_ASKS: case PocketopSettings.SHELL_INPUT: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
+            case PocketopSettings.EXTENSIONS_BLOCKED: case PocketopSettings.EXTENSIONS_MUTED: return Press.of(Press.What.UNBLOCK);
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());
             case WIRELESS: return Press.of(Press.What.WIRELESS);
             case PERMISSIONS: return Press.of(Press.What.PERMISSIONS);
@@ -391,7 +391,7 @@ final class SettingsPage {
 
     /** － 나 ＋ 한 칸 (dir -1·1). 끝이면 그 자리다 */
     static Map<String, String> step(String key, int dir, Values v) {
-        DeckSettings.Slider s = slider(key);
+        PocketopSettings.Slider s = slider(key);
         float to = Math.max(s.min, Math.min(s.max, number(key, v) + dir * s.step));
         // 0.05 씩 더하면 1.0999999 같은 값이 남는다
         return set(key, s.integer ? String.valueOf(Math.round(to)) : String.format(java.util.Locale.ROOT, "%.2f", to));

@@ -27,7 +27,7 @@ public final class BlockReasons {
     public enum Source {
         /** 마이크 권한 없음 ({@code Mic}) */
         MIC_PERMISSION(MediaInUse.Kind.MIC),
-        /** 게스트 pulse 에 'Deck 마이크' 소스가 없음 ({@code Mic}) */
+        /** 게스트 pulse 에 'Pocketop 마이크' 소스가 없음 ({@code Mic}) */
         MIC_SOURCE(MediaInUse.Kind.MIC),
         /** 녹음이 막힘: 통화 중·다른 앱이 마이크를 씀 ({@code MicIn}) */
         MIC_RECORD(MediaInUse.Kind.MIC),

@@ -64,10 +64,10 @@ class TileIconsTest {
     }
 
     @Test void 설정_가져오기_규칙과_설정_파일() {
-        assertEquals(String.class, DeckSettings.IMPORT_RULE.type("deck", DeckSettings.TILE_ICONS));
-        assertTrue(DeckSettings.IMPORT_RULE.valid("deck", DeckSettings.TILE_ICONS, "fav:1=gif"));
-        assertFalse(DeckSettings.IMPORT_RULE.valid("deck", DeckSettings.TILE_ICONS, "fav:1=exe"));
-        assertTrue(SettingsFile.deviceOnly("deck", DeckSettings.TILE_ICONS), "그림 파일은 이 폰에만 있어 설정 파일로는 옮기지 않는다");
+        assertEquals(String.class, PocketopSettings.IMPORT_RULE.type("pocketop", PocketopSettings.TILE_ICONS));
+        assertTrue(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.TILE_ICONS, "fav:1=gif"));
+        assertFalse(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.TILE_ICONS, "fav:1=exe"));
+        assertTrue(SettingsFile.deviceOnly("pocketop", PocketopSettings.TILE_ICONS), "그림 파일은 이 폰에만 있어 설정 파일로는 옮기지 않는다");
     }
 
     @Test void 움직이는_그림은_5MB_까지() {

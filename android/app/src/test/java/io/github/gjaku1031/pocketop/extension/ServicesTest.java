@@ -542,7 +542,7 @@ class ServicesTest {
         phone.take();
     }
 
-    /** 앱이 죽고 다시 떴다: 앞 앱이 내려 둔 것도, 돌린 startup 도 모른다. DeckService 의 차례로 */
+    /** 앱이 죽고 다시 떴다: 앞 앱이 내려 둔 것도, 돌린 startup 도 모른다. PocketopService 의 차례로 */
     private Extensions reborn() throws Exception {
         BackupTrip.reopen(port.files());
         services = new Services(phone, () -> settled++);

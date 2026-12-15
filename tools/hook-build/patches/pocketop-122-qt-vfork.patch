@@ -1,0 +1,11 @@
+Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#122). 옛 커널에서 Qt 프로그램이 자식의 끝을 모르는 것을 막는다 (Dolphin 이 열 때마다 2분 멈춤).
+코드와 까닭은 tools/hook-build/pocketop/qt-vfork.c 에 있고 build-hook.sh 가 hook/pocketop/qt-vfork.c 로 넣는다. 이 패치는 넣는 줄만 단다.
+시험은 test/qt-vfork-test.sh.
+
+--- a/tools/nativeguest/ddnatv-hook.c
++++ b/tools/nativeguest/ddnatv-hook.c
+@@ -84,3 +84,4 @@
+ #include "hook/net.c"
+ #include "hook/sockets.c"
++#include "hook/pocketop/qt-vfork.c" // Pocketop: 옛 커널에서 Qt 가 vfork 를 쓰지 않게 (pocketop#122)
+ #include "hook/sysv_shm.c"

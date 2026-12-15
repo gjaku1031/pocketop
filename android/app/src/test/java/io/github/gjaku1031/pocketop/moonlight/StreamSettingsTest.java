@@ -93,7 +93,7 @@ class StreamSettingsTest {
     void 페이싱은_기본이_자체_페이서이고_균형_최저_지연으로_바꿀_수_있다() {
         // 기본은 프레임마다 박자의 시각표를 다는 자체 페이서다 (#151·#217, ADR-0016)
         StreamSettings s = StreamSettings.from(store, 2560, 1440);
-        assertEquals(StreamSettings.Pacing.DECK, s.pacing);
+        assertEquals(StreamSettings.Pacing.POCKETOP, s.pacing);
         assertTrue(s.toString().contains("페이싱=자체 페이서(닿는 여유 1.0ms, 늦음 받이 16ms, 받이 60Hz 기준이고 박자에 비례)"), s.toString());
 
         store.setSetting("pacing", "balanced");
@@ -106,11 +106,11 @@ class StreamSettingsTest {
         assertEquals(StreamSettings.Pacing.LATENCY, s.pacing);
         assertTrue(s.toString().contains("페이싱=최저 지연"), s.toString());
 
-        store.setSetting("pacing", "deck");
-        assertEquals(StreamSettings.Pacing.DECK, StreamSettings.from(store, 2560, 1440).pacing);
+        store.setSetting("pacing", "pocketop");
+        assertEquals(StreamSettings.Pacing.POCKETOP, StreamSettings.from(store, 2560, 1440).pacing);
 
         store.setSetting("pacing", "이상한 값");
-        assertEquals(StreamSettings.Pacing.DECK, StreamSettings.from(store, 2560, 1440).pacing, "모르는 값은 기본으로");
+        assertEquals(StreamSettings.Pacing.POCKETOP, StreamSettings.from(store, 2560, 1440).pacing, "모르는 값은 기본으로");
     }
 
     @Test
@@ -129,7 +129,7 @@ class StreamSettingsTest {
         store.setSetting("margin", "17");
         assertEquals(1000, StreamSettings.from(store, 2560, 1440).pacingMarginUs, "16ms 를 넘는 여유는 받지 않는다 (실제 상한은 박자 길이: FramePacer)");
 
-        assertTrue(StreamSettings.valid("pacing", "deck"));
+        assertTrue(StreamSettings.valid("pacing", "pocketop"));
         assertTrue(StreamSettings.valid("pacing", "balanced"));
         assertTrue(StreamSettings.valid("margin", "2"));
         assertTrue(StreamSettings.valid("margin", "0.5"));

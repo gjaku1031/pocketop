@@ -8,7 +8,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 /** {@link KeyExpiry} 의 기기 쪽. 프로세스에 하나 */
@@ -26,7 +26,7 @@ public final class AndroidKeyExpiry {
 
     private AndroidKeyExpiry(Context app) { this.app = app; }
 
-    /** DeckService 가 시작할 때 (메인 스레드, 여러 번 불러도 한 번) */
+    /** PocketopService 가 시작할 때 (메인 스레드, 여러 번 불러도 한 번) */
     public void start() {
         if (started) return;
         started = true;
@@ -45,7 +45,7 @@ public final class AndroidKeyExpiry {
         boolean granted = app.checkSelfPermission(SecureSettingsGrant.PERMISSION) == PackageManager.PERMISSION_GRANTED;
         try {
             String now = Settings.Global.getString(app.getContentResolver(), KeyExpiry.SETTING);
-            if (!KeyExpiry.due(DeckSettings.wirelessUse(app), AndroidWirelessReturn.paired(app), granted, now)) return;
+            if (!KeyExpiry.due(PocketopSettings.wirelessUse(app), AndroidWirelessReturn.paired(app), granted, now)) return;
             boolean ok = Settings.Global.putString(app.getContentResolver(), KeyExpiry.SETTING, KeyExpiry.NEVER);
             Log.i(MonitorPacesetter.TAG, why + ": adb 키가 풀리는 시간 " + (now == null ? "없음(7일)" : now + "ms") + " → 0 (안 풀림) " + (ok ? "넣음" : "넣지 못함"));
         } catch (SecurityException e) {

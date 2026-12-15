@@ -28,7 +28,7 @@ import java.util.List;
 
 /**
  * 폰 마이크 → 게스트 (#420): 소리 내보내기({@code gui.AudioOut})의 거울. AudioRecord(48kHz s16le 모노)로 받아 게스트
- * pulseaudio 의 module-pipe-source 가 읽는 파이프(/run/deck/mic.fifo, 소스 'Deck 마이크')에 쓴다 (ADR-0007).
+ * pulseaudio 의 module-pipe-source 가 읽는 파이프(/run/pocketop/mic.fifo, 소스 'Pocketop 마이크')에 쓴다 (ADR-0007).
  * 메인 프로세스에서 돈다 (#420 T1: 포그라운드 서비스와 같은 프로세스).
  * <ul>
  * <li>게스트가 그 소스를 쓰는 동안({@link #want})만 AudioRecord 를 연다: 안 쓰는 동안 폰 마이크 표시(초록 점)가 뜨지 않는다.</li>
@@ -50,7 +50,7 @@ import java.util.List;
  * pulse 가 읽지 않으면 그 10ms 묶음을 버린다.
  */
 final class MicIn {
-    static final String TAG = "DeckMic";
+    static final String TAG = "PocketopMic";
     static final int RATE = MicDemand.RATE, FRAME = 2;
     /** 10ms 묶음 = 960 바이트: PIPE_BUF(4096) 안이라 막히지 않게 쓸 때 한 번에 다 쓰이거나 하나도 안 쓰인다 */
     static final int CHUNK = RATE * FRAME / 100;
@@ -163,10 +163,10 @@ final class MicIn {
             if (started) return;
             started = true;
         }
-        new Thread(this::loop, "deck-mic").start();
+        new Thread(this::loop, "pocketop-mic").start();
     }
 
-    /** 게스트가 Deck 마이크 소스를 쓰기 시작(true)·그만(false) */
+    /** 게스트가 Pocketop 마이크 소스를 쓰기 시작(true)·그만(false) */
     void want(boolean w) {
         synchronized (lock) {
             if (want == w) return;

@@ -9,7 +9,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 명령 코어의 명령 하나 (#301·#302, ADR-0027). 같은 명령이 MCP 도구(게스트의 Claude Code)이자 디버그 인텐트 {@code deck "<명령>"}(개발 VM)이다:
+ * 명령 코어의 명령 하나 (#301·#302, ADR-0027). 같은 명령이 MCP 도구(게스트의 Claude Code)이자 디버그 인텐트 {@code pocketop "<명령>"}(개발 VM)이다:
  * 이름·설명·인자·위험 여부를 한 곳에 적고 두 입구가 같이 읽는다. 안드로이드 API 를 쓰지 않는다 (CommandsTest).
  * <pre>Command.of("settings_set", "설정 바꾸기").desc("…").str("key", "설정 키").str("value", "새 값").body(call -> …)</pre>
  */
@@ -20,7 +20,7 @@ public final class Command {
         NOW,
         /** 오래 걸린다: MCP Task 로 돌고 진행을 알린다 (디버그 인텐트는 시작만 답하고 진행은 로그) */
         TASK,
-        /** 부른 쪽(게스트·Deck)을 끝내는 일: 예약하고 바로 답한다. 결과는 files/mcp/last-job.json 과 폰 머리줄 ({@link McpStatus}) */
+        /** 부른 쪽(게스트·Pocketop)을 끝내는 일: 예약하고 바로 답한다. 결과는 files/mcp/last-job.json 과 폰 머리줄 ({@link McpStatus}) */
         SCHEDULED
     }
 
@@ -42,7 +42,7 @@ public final class Command {
         }
     }
 
-    /** MCP 도구 이름이자 디버그 인텐트의 명령 ({@code settings_set} = {@code deck "settings set …"}) */
+    /** MCP 도구 이름이자 디버그 인텐트의 명령 ({@code settings_set} = {@code pocketop "settings set …"}) */
     public final String name;
     /** 사람이 읽는 짧은 이름 (폰 모달·머리줄) */
     public final String title;

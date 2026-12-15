@@ -1,5 +1,5 @@
 #!/bin/bash
-# 안드로이드가 openat2 를 막아도 게스트의 tar 가 폴더 든 압축을 풀고, 폴더 밖에는 여전히 쓰지 못하는지 시험 (deck/openat2.c, patches/deck-openat2.patch, guest-tar).
+# 안드로이드가 openat2 를 막아도 게스트의 tar 가 폴더 든 압축을 풀고, 폴더 밖에는 여전히 쓰지 못하는지 시험 (pocketop/openat2.c, patches/pocketop-openat2.patch, guest-tar).
 # 앞은 openat2-test.c: 훅의 흉내를 진짜 커널의 openat2 와 2만 번 견주고, 바꿔치기·시그널·묶은 폴더를 본다.
 # 뒤는 이 기계의 tar 를 안드로이드 필터(android-filter.c) 아래에서 돌린다. 하드 링크도 폰처럼 막는다 (NO_LINK).
 # 임시 rootfs 는 readlink-test.sh 와 같다.

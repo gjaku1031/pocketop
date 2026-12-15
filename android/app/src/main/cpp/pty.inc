@@ -32,7 +32,7 @@ static void pty_winsize(int fd, int rows, int cols, int cw, int ch) {
 
 extern "C" {
 
-JNIEXPORT jint JNICALL DECK_JNI(vt_Pty_create)(JNIEnv *env, jclass, jstring jcmd, jstring jcwd,
+JNIEXPORT jint JNICALL POCKETOP_JNI(vt_Pty_create)(JNIEnv *env, jclass, jstring jcmd, jstring jcwd,
     jobjectArray jargs, jobjectArray jenv, jintArray jpid, jint rows, jint cols, jint cw, jint ch) {
   const char *c = env->GetStringUTFChars(jcmd, nullptr);
   std::string cmd(c);
@@ -92,11 +92,11 @@ JNIEXPORT jint JNICALL DECK_JNI(vt_Pty_create)(JNIEnv *env, jclass, jstring jcmd
   _exit(1);
 }
 
-JNIEXPORT void JNICALL DECK_JNI(vt_Pty_resize)(JNIEnv *, jclass, jint fd, jint rows, jint cols, jint cw, jint ch) {
+JNIEXPORT void JNICALL POCKETOP_JNI(vt_Pty_resize)(JNIEnv *, jclass, jint fd, jint rows, jint cols, jint cw, jint ch) {
   pty_winsize(fd, rows, cols, cw, ch);
 }
 
-JNIEXPORT jint JNICALL DECK_JNI(vt_Pty_waitFor)(JNIEnv *, jclass, jint pid) {
+JNIEXPORT jint JNICALL POCKETOP_JNI(vt_Pty_waitFor)(JNIEnv *, jclass, jint pid) {
   int status = 0;
   while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
   if (WIFEXITED(status)) return WEXITSTATUS(status);
@@ -104,6 +104,6 @@ JNIEXPORT jint JNICALL DECK_JNI(vt_Pty_waitFor)(JNIEnv *, jclass, jint pid) {
   return 0;
 }
 
-JNIEXPORT void JNICALL DECK_JNI(vt_Pty_close)(JNIEnv *, jclass, jint fd) { close(fd); }
+JNIEXPORT void JNICALL POCKETOP_JNI(vt_Pty_close)(JNIEnv *, jclass, jint fd) { close(fd); }
 
 }  // extern "C"

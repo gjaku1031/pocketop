@@ -12,7 +12,7 @@ import io.github.gjaku1031.pocketop.capability.Api;
 import com.limelight.binding.video.MediaCodecDecoderRenderer;
 
 /**
- * 도는 주사율({@link ActualRefresh})에 안드로이드의 것을 넣는 adapter (#408). 메인 프로세스에 하나이고 {@code DeckApp} 이 쥔다 ({@link #of}).
+ * 도는 주사율({@link ActualRefresh})에 안드로이드의 것을 넣는 adapter (#408). 메인 프로세스에 하나이고 {@code PocketopApp} 이 쥔다 ({@link #of}).
  * <ul>
  * <li>기준 화면·모니터의 모드: 모니터 module({@link Monitor}) 의 구독자. 기준 화면이 모니터인지와 그때 읽은 SF 모드,
  *     모니터(Presentation 화면)의 붙음·바뀜·떨어짐. Activity 가 없어도 듣는다.</li>
@@ -21,12 +21,12 @@ import com.limelight.binding.video.MediaCodecDecoderRenderer;
  * 값이 바뀔 때마다 로그 한 줄 (태그 {@value #TAG}). {@code :wayland} 프로세스에서는 만들지 않는다 (#342, 게스트에는 메인이 바인더로 넘긴다).
  */
 public final class ActualRefreshFeed {
-    public static final String TAG = "DeckRefresh";
+    public static final String TAG = "PocketopRefresh";
     /** 박자를 재려고 받는 박자 소식 수 (60Hz 로 1초. 답은 {@link BeatMeter#MIN_BEATS} 번부터) */
     static final int BEAT_BURST = 60;
 
-    /** Deck 의 것 (DeckApp 이 만든다, 메인 스레드) */
-    public static ActualRefresh of(Context c) { return ((io.github.gjaku1031.pocketop.DeckApp) c.getApplicationContext()).actualRefresh(); }
+    /** Pocketop 의 것 (PocketopApp 이 만든다, 메인 스레드) */
+    public static ActualRefresh of(Context c) { return ((io.github.gjaku1031.pocketop.PocketopApp) c.getApplicationContext()).actualRefresh(); }
 
     private final MonitorFeed monitor;
     private final ActualRefresh rate;
@@ -100,7 +100,7 @@ public final class ActualRefreshFeed {
 
         @Override public void onVsync(Choreographer.FrameData data) {
             // 박자 길이 읽기는 자체 페이서의 박자 소식과 한 곳이다 (#275)
-            rate.beat(generation, MediaCodecDecoderRenderer.deckBeatPeriodNs(data));
+            rate.beat(generation, MediaCodecDecoderRenderer.pocketopBeatPeriodNs(data));
             if (--left > 0) {
                 Choreographer.getInstance().postVsyncCallback(this);
                 return;

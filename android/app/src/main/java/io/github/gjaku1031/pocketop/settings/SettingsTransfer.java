@@ -17,11 +17,11 @@ import java.util.Set;
 public final class SettingsTransfer {
     private SettingsTransfer() { }
 
-    /** Deck·문라이트 설정을 파일 글 하나로 (토큰·ssh 키·기기에 묶인 값은 빼고) */
+    /** Pocketop·문라이트 설정을 파일 글 하나로 (토큰·ssh 키·기기에 묶인 값은 빼고) */
     public static String export(Context c) {
         Map<String, Map<String, ?>> stores = new LinkedHashMap<>();
         for (String st : SettingsFile.STORES) stores.put(st, c.getSharedPreferences(st, Context.MODE_PRIVATE).getAll());
-        stores.computeIfPresent("deck", (st, all) -> WornTheme.without(all));
+        stores.computeIfPresent("pocketop", (st, all) -> WornTheme.without(all));
         return SettingsFile.encode(stores);
     }
 
@@ -34,19 +34,19 @@ public final class SettingsTransfer {
     }
 
     /**
-     * 파일 글에서 이 Deck 이 읽을 수 있는 값만 고른다 (꼴이 다른 값을 넣으면 앱이 읽을 때마다 죽는다, {@link SettingsFile#check}).
-     * Deck 설정 파일이 아니면 ShownFailure
+     * 파일 글에서 이 Pocketop 이 읽을 수 있는 값만 고른다 (꼴이 다른 값을 넣으면 앱이 읽을 때마다 죽는다, {@link SettingsFile#check}).
+     * Pocketop 설정 파일이 아니면 ShownFailure
      */
     public static Plan plan(Context c, String text) throws ShownFailure {
         Map<String, Map<String, Object>> file = SettingsFile.decode(text);
         Map<String, Map<String, ?>> current = new LinkedHashMap<>();
         for (String st : file.keySet()) current.put(st, c.getSharedPreferences(st, Context.MODE_PRIVATE).getAll());
-        return new Plan(SettingsFile.check(file, current, DeckSettings.IMPORT_RULE), file);
+        return new Plan(SettingsFile.check(file, current, PocketopSettings.IMPORT_RULE), file);
     }
 
     /**
      * 저장소를 파일의 것으로 바꾼다: 파일에 없는 키는 지우고(기기에 묶인 값은 빼고), 버린 키는 지금 값을 둔다.
-     * commit 으로 쓴다 — 부른 쪽이 곧 Deck 을 다시 띄운다 (모든 화면·연결이 새 값으로 시작하게): apply 의 뒤늦은 쓰기는 사라질 수 있다
+     * commit 으로 쓴다 — 부른 쪽이 곧 Pocketop 을 다시 띄운다 (모든 화면·연결이 새 값으로 시작하게): apply 의 뒤늦은 쓰기는 사라질 수 있다
      */
     @android.annotation.SuppressLint("ApplySharedPref")
     public static void apply(Context c, Plan plan) {

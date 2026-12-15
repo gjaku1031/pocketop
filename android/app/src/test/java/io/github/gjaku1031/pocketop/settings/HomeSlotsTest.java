@@ -11,7 +11,7 @@ import java.util.List;
 
 /** 홈 타일의 자리 (#27, 결정 58·84) */
 class HomeSlotsTest {
-    private static final List<String> NOW = List.of("phoneterm", "ubuntu", "notices", "settings", "deckquit", "moonlight");
+    private static final List<String> NOW = List.of("phoneterm", "ubuntu", "notices", "settings", "pocketopquit", "moonlight");
 
     private static List<String> with(List<String> ids, String... more) {
         List<String> out = new ArrayList<>(ids);
@@ -28,7 +28,7 @@ class HomeSlotsTest {
 
     @Test void 처음_배치에서_없는_마켓의_칸은_빈칸이다() {
         assertEquals(List.of("phoneterm", "ubuntu", "notices", "settings",
-                "deckquit", "", "", "",
+                "pocketopquit", "", "", "",
                 "moonlight", "", "", ""), cells("", NOW));
         assertEquals("market", cells("", with(NOW, "market")).get(5), "마켓이 생기면 둘째 줄 끝에");
     }
@@ -36,7 +36,7 @@ class HomeSlotsTest {
     @Test void 옮기면_두_칸만_맞바뀌고_저장한_글로_그대로_돌아온다() {
         String saved = HomeSlots.of("").move("phoneterm", 3).save();
         assertEquals(List.of("settings", "ubuntu", "notices", "phoneterm",
-                "deckquit", "", "", "",
+                "pocketopquit", "", "", "",
                 "moonlight", "", "", ""), cells(saved, NOW));
         assertTrue(HomeSlots.valid(saved));
     }
@@ -49,9 +49,9 @@ class HomeSlotsTest {
     }
 
     @Test void 없는_타일의_칸에_놓으면_그_타일의_자리는_있던_칸으로_간다() {
-        String saved = HomeSlots.of("").move("deckquit", 5).save();   // 빈칸으로 보이는 마켓 자리
-        assertEquals(List.of("", "deckquit"), cells(saved, NOW).subList(4, 6));
-        assertEquals(List.of("market", "deckquit"), cells(saved, with(NOW, "market")).subList(4, 6));
+        String saved = HomeSlots.of("").move("pocketopquit", 5).save();   // 빈칸으로 보이는 마켓 자리
+        assertEquals(List.of("", "pocketopquit"), cells(saved, NOW).subList(4, 6));
+        assertEquals(List.of("market", "pocketopquit"), cells(saved, with(NOW, "market")).subList(4, 6));
     }
 
     @Test void 확장은_셋째_줄부터_첫_빈칸에_서고_빠져도_나머지가_밀리지_않는다() {
@@ -97,7 +97,7 @@ class HomeSlotsTest {
 
     @Test void 처음_끄면_지금_차례대로_빈칸_없이_채운다() {
         assertEquals(NOW, wide(HomeSlots.filled(HomeSlots.Area.HOME_WIDE, NOW).save(), NOW));
-        assertEquals(List.of("phoneterm", "ubuntu", "notices", "settings", "deckquit", "market", "moonlight"), wide("", with(NOW, "market")), "저장된 것이 없으면 앱의 처음 차례");
+        assertEquals(List.of("phoneterm", "ubuntu", "notices", "settings", "pocketopquit", "market", "moonlight"), wide("", with(NOW, "market")), "저장된 것이 없으면 앱의 처음 차례");
     }
 
     @Test void 껐을_때_처음_보는_타일은_앱의_타일_뒤_첫_빈칸에_선다() {
@@ -121,23 +121,23 @@ class HomeSlotsTest {
 
     @Test void 저장한_뒤에_앱에_생긴_타일은_처음_배치의_칸이_비었으면_거기에() {
         // 옛 판이 마켓을 모르고 저장한 글
-        assertEquals("market", cells("phoneterm,ubuntu,monitor,notices,,settings,deckquit,,moonlight", with(NOW, "market")).get(4));
-        assertEquals("market", cells("phoneterm,ubuntu,monitor,notices,moonlight,settings,deckquit", with(NOW, "market")).get(8), "찼으면 셋째 줄부터");
+        assertEquals("market", cells("phoneterm,ubuntu,monitor,notices,,settings,pocketopquit,,moonlight", with(NOW, "market")).get(4));
+        assertEquals("market", cells("phoneterm,ubuntu,monitor,notices,moonlight,settings,pocketopquit", with(NOW, "market")).get(8), "찼으면 셋째 줄부터");
         assertEquals("phoneterm", cells("ubuntu", NOW).get(8));
     }
 
     @Test void 업데이트_전에_저장한_홈의_배치는_그대로다() {
         // v0.1.0 이 저장한 글 (#129: 페이지의 자리는 다른 열쇠에 둔다)
-        String old = "ubuntu,phoneterm,monitor,,market,settings,deckquit,notices,,moonlight";
+        String old = "ubuntu,phoneterm,monitor,,market,settings,pocketopquit,notices,,moonlight";
         assertEquals("homeTiles", HomeSlots.Area.HOME.key);
         assertEquals(old, HomeSlots.of(HomeSlots.Area.HOME, old).with(NOW).save());
-        assertEquals(List.of("ubuntu", "phoneterm", "", "", "", "settings", "deckquit", "notices", "", "moonlight", "", ""), cells(old, NOW));
+        assertEquals(List.of("ubuntu", "phoneterm", "", "", "", "settings", "pocketopquit", "notices", "", "moonlight", "", ""), cells(old, NOW));
     }
 
     @Test void 모니터_타일이_빠진_자리는_빈칸이고_나머지는_그대로다() {
-        // #134: 타일을 옮긴 적이 없는 사람은 DeckSettings 가 이 글을 적어 준다
+        // #134: 타일을 옮긴 적이 없는 사람은 PocketopSettings 가 이 글을 적어 준다
         assertEquals(List.of("phoneterm", "ubuntu", "", "notices",
-                "", "settings", "deckquit", "",
+                "", "settings", "pocketopquit", "",
                 "moonlight", "", "", ""), cells(HomeSlots.HOME_WITH_MONITOR, NOW));
         assertEquals("market", cells(HomeSlots.HOME_WITH_MONITOR, with(NOW, "market")).get(4));
         assertEquals("notices", cells("phoneterm,ubuntu,monitor,,market,settings", NOW).get(3), "그때의 글에 없던 타일은 그때의 처음 자리에");
@@ -160,8 +160,8 @@ class HomeSlotsTest {
 
     @Test void 지운_타일의_칸은_빈칸이_되고_나머지는_그대로다() {
         HomeSlots s = HomeSlots.of("").with(List.of("fav:1", "fav:2")).move("fav:1", 7);
-        assertEquals("phoneterm,ubuntu,notices,settings,deckquit,market,,fav:1,,fav:2", s.save());
-        assertEquals("phoneterm,ubuntu,notices,settings,deckquit,market,,,,fav:2", s.without("fav:1").save());
+        assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,market,,fav:1,,fav:2", s.save());
+        assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,market,,,,fav:2", s.without("fav:1").save());
         assertEquals(s.save(), s.without("nope").save());
         assertTrue(HomeSlots.valid(s.save()));
     }

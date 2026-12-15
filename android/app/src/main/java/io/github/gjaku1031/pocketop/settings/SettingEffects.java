@@ -9,12 +9,12 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * 설정 반영 표 (#459, 용어집): 설정 키마다 값이 바뀌면 할 일을 한 표로. 설정을 바꾸는 길(MCP {@code settings_*}, 폰 덱 타일,
+ * 설정 반영 표 (#459, 용어집): 설정 키마다 값이 바뀌면 할 일을 한 표로. 설정을 바꾸는 길(MCP {@code settings_*}, 폰 화면 타일,
  * 디버그 {@code mic use}·{@code camera use})은 값을 저장한 뒤 모두 {@link #changed} 를 부른다.
  * 프로세스에 하나 ({@link #of}). 메인 스레드에서 부른다.
  */
 public final class SettingEffects {
-    /** 화면 없이 하는 일이 닿는 곳 (진짜는 DeckApp: 서비스·기준 화면·경주·마이크·카메라). 각자 저장된 값을 읽는다 */
+    /** 화면 없이 하는 일이 닿는 곳 (진짜는 PocketopApp: 서비스·기준 화면·경주·마이크·카메라). 각자 저장된 값을 읽는다 */
     public interface Apps {
         void keepAwake();
         void pacesetter();
@@ -37,7 +37,7 @@ public final class SettingEffects {
         void serverAgents();
     }
 
-    /** 화면(DeckActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
+    /** 화면(PocketopActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
     public interface Screen {
         void phoneTextSize();
         void spacing();
@@ -47,8 +47,8 @@ public final class SettingEffects {
         void hangulFont();
         void look();
         void hangulToggle();
-        /** 폰 덱의 색·글꼴·배경 그림 */
-        void deckLook();
+        /** 폰 화면의 색·글꼴·배경 그림 */
+        void pocketopLook();
         void language();
         /** 모니터에서도 알림 받기 (#19): 끄면 떠 있는 모니터 모달과 구석 알림을 닫고, 켜면 기다리는 요청을 띄운다 */
         void monitorNotices();
@@ -74,70 +74,70 @@ public final class SettingEffects {
 
     static {
         //  키                                  화면 없이 할 일        화면이 있으면 할 일
-        row(DeckSettings.PHONE_TEXT_SIZE,     null,                  Screen::phoneTextSize);
-        row(DeckSettings.LINE_HEIGHT,         null,                  Screen::spacing);
-        row(DeckSettings.CELL_WIDTH,          null,                  Screen::spacing);
-        row(DeckSettings.CURSOR_SCALE,        null,                  Screen::cursorScale);
-        row(DeckSettings.MOUSE_SPEED,         null,                  Screen::mouseSpeed);
-        row(DeckSettings.TERM_FONT,           null,                  Screen::termFont);
-        row(DeckSettings.HANGUL_FONT,         null,                  Screen::hangulFont);
-        row(DeckSettings.CURSOR_SHAPE,        null,                  Screen::look);
-        row(DeckSettings.CURSOR_BLINK,        null,                  Screen::look);
-        row(DeckSettings.TERM_THEME,          null,                  Screen::look);
-        row(DeckSettings.HANGUL_TOGGLE,       null,                  Screen::hangulToggle);
-        row(DeckSettings.KEEP_AWAKE,          Apps::keepAwake,       null);
-        row(DeckSettings.PACESETTER,          Apps::pacesetter,      null);
-        row(DeckSettings.MONITOR_HZ,          Apps::monitorHz,       null);
-        row(DeckSettings.MONITOR_NOTICES,     null,                  Screen::monitorNotices);
-        row(DeckSettings.KEYBOARD_LAYOUT,     null,                  Screen::keyboardLayout);
-        row(DeckSettings.MIC_DEVICE,          Apps::mic,             null);
-        row(DeckSettings.CAMERA_FACING,       Apps::camera,          null);
-        row(DeckSettings.CAMERA_ORIENTATION,  Apps::camera,          null);
-        row(DeckSettings.DECK_COLOR,          null,                  Screen::deckLook);
-        row(DeckSettings.DECK_COLORS,         null,                  Screen::deckLook);
-        row(DeckSettings.DECK_FONT,           null,                  Screen::deckLook);
-        row(DeckSettings.DECK_WALLPAPER,      null,                  Screen::deckLook);
-        row(DeckSettings.LANGUAGE,            Apps::language,        Screen::language);
-        row(DeckSettings.DEVELOPER,           Apps::developer,       null);
-        row(DeckSettings.SERVER_AGENTS,       Apps::serverAgents,    null);
-        row(DeckSettings.WIRELESS_USE,        Apps::wirelessUse,     null);
-        row(DeckSettings.SHELL_INPUT,         Apps::shellInput,      null);
-        row(DeckSettings.CRASH_REPORTS,       Apps::crashReports,    null);
-        row(DeckSettings.UPDATE_CHANNEL,      Apps::updateChannel,   null);
-        row(DeckSettings.AUTO_START,          null,                  null);   // 폰을 켤 때·감시 작업이 돌 때 읽는다
-        row(DeckSettings.HOME_TILES,          null,                  null);
-        row(DeckSettings.DESKTOP_PAGE_TILES,  null,                  null);
-        row(DeckSettings.HOME_TILES_WIDE,     null,                  null);
-        row(DeckSettings.DESKTOP_PAGE_TILES_WIDE, null,              null);
-        row(DeckSettings.FAVOURITES,          null,                  null);
-        row(DeckSettings.TILE_ICONS,          null,                  null);
-        row(DeckSettings.SIDE_COLUMN,         null,                  null);
-        row(DeckSettings.EXTENSION_ASKS,      null,                  null);   // 확장이 부탁할 때 읽는다
-        row(DeckSettings.EXTENSIONS_BLOCKED,  null,                  null);
-        row(DeckSettings.EXTENSIONS_MUTED,    null,                  null);
-        row(DeckSettings.EXTENSION_TARGETS_MUTED, null,              null);
-        row(DeckSettings.WIDGETS,             null,                  null);
-        row(DeckSettings.WIDGET_PRESETS,      null,                  null);
-        row(DeckSettings.GAME_STREAMING,      Apps::gameStreaming,   null);
-        row(DeckSettings.SEARCH_BOX,          Apps::clipHistory,     Screen::search);
-        row(DeckSettings.SEARCH_KEY,          null,                  Screen::search);
-        row(DeckSettings.SEARCH_FIND,         null,                  null);   // 검색창을 열 때 읽는다
-        row(DeckSettings.CLIP_HISTORY,        Apps::clipHistory,     null);
-        row(DeckSettings.THEME,               null,                  null);
-        row(DeckSettings.DECK_WALLPAPERS,     null,                  null);
-        // 폰 덱(타일 자리·위젯·부제·설정 화면)은 표가 아니라 듣는 쪽({@link #addObserver}, 폰 덱 상태 모으기 #485)이 다시 그린다
+        row(PocketopSettings.PHONE_TEXT_SIZE,     null,                  Screen::phoneTextSize);
+        row(PocketopSettings.LINE_HEIGHT,         null,                  Screen::spacing);
+        row(PocketopSettings.CELL_WIDTH,          null,                  Screen::spacing);
+        row(PocketopSettings.CURSOR_SCALE,        null,                  Screen::cursorScale);
+        row(PocketopSettings.MOUSE_SPEED,         null,                  Screen::mouseSpeed);
+        row(PocketopSettings.TERM_FONT,           null,                  Screen::termFont);
+        row(PocketopSettings.HANGUL_FONT,         null,                  Screen::hangulFont);
+        row(PocketopSettings.CURSOR_SHAPE,        null,                  Screen::look);
+        row(PocketopSettings.CURSOR_BLINK,        null,                  Screen::look);
+        row(PocketopSettings.TERM_THEME,          null,                  Screen::look);
+        row(PocketopSettings.HANGUL_TOGGLE,       null,                  Screen::hangulToggle);
+        row(PocketopSettings.KEEP_AWAKE,          Apps::keepAwake,       null);
+        row(PocketopSettings.PACESETTER,          Apps::pacesetter,      null);
+        row(PocketopSettings.MONITOR_HZ,          Apps::monitorHz,       null);
+        row(PocketopSettings.MONITOR_NOTICES,     null,                  Screen::monitorNotices);
+        row(PocketopSettings.KEYBOARD_LAYOUT,     null,                  Screen::keyboardLayout);
+        row(PocketopSettings.MIC_DEVICE,          Apps::mic,             null);
+        row(PocketopSettings.CAMERA_FACING,       Apps::camera,          null);
+        row(PocketopSettings.CAMERA_ORIENTATION,  Apps::camera,          null);
+        row(PocketopSettings.PHONE_COLOR,          null,                  Screen::pocketopLook);
+        row(PocketopSettings.PHONE_COLORS,         null,                  Screen::pocketopLook);
+        row(PocketopSettings.PHONE_FONT,           null,                  Screen::pocketopLook);
+        row(PocketopSettings.PHONE_WALLPAPER,      null,                  Screen::pocketopLook);
+        row(PocketopSettings.LANGUAGE,            Apps::language,        Screen::language);
+        row(PocketopSettings.DEVELOPER,           Apps::developer,       null);
+        row(PocketopSettings.SERVER_AGENTS,       Apps::serverAgents,    null);
+        row(PocketopSettings.WIRELESS_USE,        Apps::wirelessUse,     null);
+        row(PocketopSettings.SHELL_INPUT,         Apps::shellInput,      null);
+        row(PocketopSettings.CRASH_REPORTS,       Apps::crashReports,    null);
+        row(PocketopSettings.UPDATE_CHANNEL,      Apps::updateChannel,   null);
+        row(PocketopSettings.AUTO_START,          null,                  null);   // 폰을 켤 때·감시 작업이 돌 때 읽는다
+        row(PocketopSettings.HOME_TILES,          null,                  null);
+        row(PocketopSettings.DESKTOP_PAGE_TILES,  null,                  null);
+        row(PocketopSettings.HOME_TILES_WIDE,     null,                  null);
+        row(PocketopSettings.DESKTOP_PAGE_TILES_WIDE, null,              null);
+        row(PocketopSettings.FAVOURITES,          null,                  null);
+        row(PocketopSettings.TILE_ICONS,          null,                  null);
+        row(PocketopSettings.SIDE_COLUMN,         null,                  null);
+        row(PocketopSettings.EXTENSION_ASKS,      null,                  null);   // 확장이 부탁할 때 읽는다
+        row(PocketopSettings.EXTENSIONS_BLOCKED,  null,                  null);
+        row(PocketopSettings.EXTENSIONS_MUTED,    null,                  null);
+        row(PocketopSettings.EXTENSION_TARGETS_MUTED, null,              null);
+        row(PocketopSettings.WIDGETS,             null,                  null);
+        row(PocketopSettings.WIDGET_PRESETS,      null,                  null);
+        row(PocketopSettings.GAME_STREAMING,      Apps::gameStreaming,   null);
+        row(PocketopSettings.SEARCH_BOX,          Apps::clipHistory,     Screen::search);
+        row(PocketopSettings.SEARCH_KEY,          null,                  Screen::search);
+        row(PocketopSettings.SEARCH_FIND,         null,                  null);   // 검색창을 열 때 읽는다
+        row(PocketopSettings.CLIP_HISTORY,        Apps::clipHistory,     null);
+        row(PocketopSettings.THEME,               null,                  null);
+        row(PocketopSettings.PHONE_WALLPAPERS,     null,                  null);
+        // 폰 화면(타일 자리·위젯·부제·설정 화면)은 표가 아니라 듣는 쪽({@link #addObserver}, 폰 화면 상태 모으기 #485)이 다시 그린다
     }
 
     /** 표에 줄이 있는 키 */
     public static Set<String> keys() { return Collections.unmodifiableSet(TABLE.keySet()); }
 
-    /** 프로세스에 하나인 표 ({@code DeckApp}) */
-    public static SettingEffects of(Context c) { return ((io.github.gjaku1031.pocketop.DeckApp) c.getApplicationContext()).settingEffects(); }
+    /** 프로세스에 하나인 표 ({@code PocketopApp}) */
+    public static SettingEffects of(Context c) { return ((io.github.gjaku1031.pocketop.PocketopApp) c.getApplicationContext()).settingEffects(); }
 
     private final Apps apps;
     /** 떠 있는 화면 (없으면 null) */
     private Screen screen;
-    /** 바뀐 키를 듣는 쪽 (폰 덱 상태 모으기, 폰 덱이 보이는 동안만 #485). 부르는 곳은 모두 메인 스레드다 (MCP 는 onMainRun 으로 넘겨 부른다) */
+    /** 바뀐 키를 듣는 쪽 (폰 화면 상태 모으기, 폰 화면이 보이는 동안만 #485). 부르는 곳은 모두 메인 스레드다 (MCP 는 onMainRun 으로 넘겨 부른다) */
     private final java.util.List<Consumer<String>> observers = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public SettingEffects(Apps apps) { this.apps = apps; }

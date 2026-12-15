@@ -1,18 +1,18 @@
 #!/bin/bash
-# 컨테이너 안 (kwin-death-test.sh 가 부른다): 바깥 가상 KWin(wayland-0, Pocketop 컴포지터 자리) 안에 저장소의 deck-desktop 을 띄우고 KWin 을 죽인다.
+# 컨테이너 안 (kwin-death-test.sh 가 부른다): 바깥 가상 KWin(wayland-0, Pocketop 컴포지터 자리) 안에 저장소의 pocketop-desktop 을 띄우고 KWin 을 죽인다.
 # 결과는 '열쇠=값' 줄로 표준 출력에. 저장소는 /repo
 set -u
-export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root XDG_RUNTIME_DIR=/run/deck LANG=C.UTF-8
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root XDG_RUNTIME_DIR=/run/pocketop LANG=C.UTF-8
 export KCRASH_JIT_DRKONQI=1   # 폰처럼 죽은 프로그램이 drkonqi 를 바로 띄우게 (이 기계의 커널이 코어 덤프를 받으면 KCrash 는 그쪽에 맡긴다)
-mkdir -p "$XDG_RUNTIME_DIR" ~/.config/deck /usr/local/share/applications; chmod 700 "$XDG_RUNTIME_DIR"
-: > ~/.config/deck/desktop-software; : > ~/.config/deck/desktop-no-gpu   # 컨테이너에는 GPU 가 없다
-for s in deck-desktop deck-kwin; do install -m 755 "/repo/guest/assets/linux/$s.sh" "/usr/local/bin/$s"; done
+mkdir -p "$XDG_RUNTIME_DIR" ~/.config/pocketop /usr/local/share/applications; chmod 700 "$XDG_RUNTIME_DIR"
+: > ~/.config/pocketop/desktop-software; : > ~/.config/pocketop/desktop-no-gpu   # 컨테이너에는 GPU 가 없다
+for s in pocketop-desktop pocketop-kwin; do install -m 755 "/repo/guest/assets/linux/$s.sh" "/usr/local/bin/$s"; done
 dbus-run-session -- kwin_wayland --virtual --width 1280 --height 720 --socket wayland-0 --no-lockscreen > /tmp/outer.log 2>&1 &
 for _ in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/wayland-0" ] && break; sleep 0.1; done
 
 # 폰에서는 SIGTERM 이 막힌 채 데스크탑이 뜬다 (F-61). 여기서도 막고 띄운다: 그래야 TERM 으로 끝내려는 코드가 걸린다
 blocked='import os, signal, sys; signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGTERM]); os.execvp(sys.argv[1], sys.argv[1:])'
-start() { WAYLAND_DISPLAY=wayland-0 python3 -c "$blocked" deck-desktop 1280 720 > "/tmp/$1.log" 2>&1 & top=$!; }
+start() { WAYLAND_DISPLAY=wayland-0 python3 -c "$blocked" pocketop-desktop 1280 720 > "/tmp/$1.log" 2>&1 & top=$!; }
 inner() { pgrep -f '^/usr/bin/kwin_wayland --wayland-fd'; }
 # 켜진 때부터의 ms. 시간은 모두 이것으로 잰다: 벽시계(date, SECONDS)는 재는 사이에 맞춰지면 뒤로 간다 (걸린 시간이 -464ms 로 나온 적이 있다)
 now() { local s; read -r s _ < /proc/uptime; echo "${s/./}0"; }
@@ -73,14 +73,14 @@ kill -KILL "$k"; ended kill_end 10; sweep
 start third; until_ 20 inner; kill -KILL "$(inner)"; ended early_end 10; sweep
 # 로그아웃은 KWin 이 죽은 것이 아니다
 start fourth; until_ 60 answers; until_ 30 pgrep -x plasmashell; sleep 5
-DBUS_SESSION_BUS_ADDRESS=$(cat "$XDG_RUNTIME_DIR/deck-session-bus") qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout > /dev/null 2>&1
+DBUS_SESSION_BUS_ADDRESS=$(cat "$XDG_RUNTIME_DIR/pocketop-session-bus") qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout > /dev/null 2>&1
 ended logout_end 30; echo "logout_log=$(grep -c 'KWin 이 끝나' /tmp/fourth.log)"
 sweep
 # 끄기: 앱은 맨 위에 SIGTERM 을 보내고(GuiService.quit) 남은 것을 치운다
 start fifth; until_ 60 answers; until_ 30 pgrep -x plasmashell; sleep 3
 kill "$top"; ended quit_end 10; sleep 1; echo "quit_log=$(grep -c 'KWin 이 끝나' /tmp/fifth.log)"; sweep
 # GPU 를 바랐는데 얻지 못함 (F-154): 한 번은 데스크탑을 끝내 앱이 다시 띄우게 하고, 이어서 또 그러면 그대로 둔다. 컨테이너에는 GPU 가 없어 늘 얻지 못한다
-rm ~/.config/deck/desktop-no-gpu
+rm ~/.config/pocketop/desktop-no-gpu
 start sixth; ended nogpu_end 40; echo "nogpu_log=$(grep -c 'GPU 를 얻지 못해 데스크탑을 다시 띄움' /tmp/sixth.log)"; sweep
 kept() { grep -q '이번에도 GPU 를 얻지 못함' /tmp/seventh.log; }
 start seventh; until_ 40 kept; sleep 2

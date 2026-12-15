@@ -14,15 +14,15 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 안드로이드의 자식 프로세스 한도를 Deck 의 셸 권한({@link PhoneCommand}, 무선 디버깅)으로 푼다 (#21, {@link ChildProcessLimit}).
+ * 안드로이드의 자식 프로세스 한도를 Pocketop 의 셸 권한({@link PhoneCommand}, 무선 디버깅)으로 푼다 (#21, {@link ChildProcessLimit}).
  * 언제: 모니터가 꽂힐 때(데스크탑이 뜨기 전)와 셸 길이 막 됐을 때(페어링 직후, 기준 화면이 걸린 뒤). 설정은 폰에 남으므로 한 번 풀리면
  * 그 뒤로는 앱이 값을 읽어 보고 끝낸다 (셸에 붙지 않는다). 셸 권한이 없으면 조르지 않고 로그 한 줄로 건너뛴다.
  * <p>
- * 본체와 닿는 곳은 {@link #follow} 하나 ({@code DeckService} 가 부른다). 프로세스에 하나 ({@link #of}), 메인 프로세스에서만.
- * 일은 스레드 하나("deck-child-limit")에서 한다. 로그 태그 {@value #TAG}.
+ * 본체와 닿는 곳은 {@link #follow} 하나 ({@code PocketopService} 가 부른다). 프로세스에 하나 ({@link #of}), 메인 프로세스에서만.
+ * 일은 스레드 하나("pocketop-child-limit")에서 한다. 로그 태그 {@value #TAG}.
  */
 public final class ChildProcessLimitKeeper {
-    public static final String TAG = "DeckChildLimit";
+    public static final String TAG = "PocketopChildLimit";
     /** 셸 전체 (adb 붙기 + 설정 쓰기·읽기) 상한: 메모리 정리와 같은 길이라 같은 값 */
     static final long SHELL_MS = 30_000;
     /** 계기: 모니터가 꽂힘 */
@@ -37,7 +37,7 @@ public final class ChildProcessLimitKeeper {
 
     private final Context app;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "deck-child-limit");
+        Thread t = new Thread(r, "pocketop-child-limit");
         t.setDaemon(true);
         return t;
     });

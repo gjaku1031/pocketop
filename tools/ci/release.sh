@@ -8,7 +8,7 @@
 #        tools/ci/release.sh --selftest      릴리스 목록 jq 식을 가짜 목록에, publish 를 가짜 gh 로 돌려 본다 (네트워크 없이, CI)
 #
 # 채널 둘 (#28, ADR-0039). 앱은 본문의 첫 두 줄(versionCode: N, versionName: 이름)과 아래 자산 이름을 읽는다 (update/Release).
-#   개발판 build-<versionCode>: main 빌드. 늘 prerelease 라 GitHub 의 latest 가 되지 않는다. 자산 deck-<versionCode>.apk
+#   개발판 build-<versionCode>: main 빌드. 늘 prerelease 라 GitHub 의 latest 가 되지 않는다. 자산 pocketop-<versionCode>.apk
 #   안정판 vX.Y.Z: 그 태그의 빌드. latest 는 안정판만 갖는다 (앱이 releases/latest 로 묻는다). 자산 pocketop-X.Y.Z.apk. 지우지 않는다
 # 어느 쪽이든 APK 옆에 pocketop-<번호나 판>-source.tar.gz 를 같이 올린다 (GPL-3.0 의 대응 소스)
 set -euo pipefail
@@ -32,7 +32,7 @@ publish() {
   [ -s "$bundle" ] || { echo "release.sh: 소스 묶음이 없음: $bundle" >&2; exit 1; }
   : "${CODE:?}" "${NAME:?}" "${GITHUB_SHA:?}"
   [[ $CODE =~ ^[0-9]+$ ]] || { echo "release.sh: CODE 가 숫자가 아님: $CODE" >&2; exit 1; }
-  local short=${GITHUB_SHA:0:7} tag kind=dev file=deck-$CODE.apk src=pocketop-$CODE-source.tar.gz
+  local short=${GITHUB_SHA:0:7} tag kind=dev file=pocketop-$CODE.apk src=pocketop-$CODE-source.tar.gz
   local -a flags=(--prerelease --latest=false)
   if [ -n "${TEST_TAG:-}" ]; then
     [[ $TEST_TAG =~ ^test-[A-Za-z0-9._-]+$ ]] || { echo "release.sh: 시험 태그는 test-* 만 (받은 값: $TEST_TAG)" >&2; exit 1; }
@@ -135,7 +135,7 @@ selftest_publish() (
   }
   try() { rm -f "$t/made" "$t/create" "$t/delete"; (publish a.apk "${SRC-s.tar.gz}") > "$t/out" 2>&1; }
   want() { grep -qF -- "$1" "$t/create" || { echo "selftest: '$1' 이 없음: $(cat "$t/create" "$t/out" 2>&1)" >&2; exit 1; }; }
-  BUILDS=90 STABLES='' CODE=100 NAME=0.1.0-dev.100+abc1234 try; want 'create build-100 '; want '/deck-100.apk '; want '/pocketop-100-source.tar.gz --target'; want '--prerelease --latest=false'
+  BUILDS=90 STABLES='' CODE=100 NAME=0.1.0-dev.100+abc1234 try; want 'create build-100 '; want '/pocketop-100.apk '; want '/pocketop-100-source.tar.gz --target'; want '--prerelease --latest=false'
   if STABLES=0.1.0 BUILDS='' CODE=100 NAME=0.1.0-dev.100+abc1234 try; then echo "selftest: VERSION 을 올리지 않은 개발판을 올림" >&2; exit 1; fi
   STABLES=0.1.0 BUILDS='' CODE=100 NAME=0.2.0 STABLE_TAG=v0.2.0 try; want 'create v0.2.0 '; want '/pocketop-0.2.0.apk '; want '/pocketop-0.2.0-source.tar.gz --target'; want '--latest=true'
   if grep -q -- --prerelease "$t/create"; then echo "selftest: 안정판이 prerelease" >&2; exit 1; fi

@@ -4,7 +4,7 @@
   tabbar       herdr ui.tab_bar_right 명령. 사용량 API를 2분마다 백그라운드 조회해
                "✻ 5h ▰▱▱▱▱▱▱▱ 11% ↻3h12m · 7d ▰▰▱▱▱▱▱▱ 26% ↻1d23h · 40s 전"
                한 줄을 출력한다(막대, 리셋까지 남은 시간, 마지막 동기화 후 경과).
-  json         tabbar 와 같은 조회를 하고 구조 데이터를 JSON 한 줄로 출력한다 (Deck 사이드바용).
+  json         tabbar 와 같은 조회를 하고 구조 데이터를 JSON 한 줄로 출력한다 (Pocketop 사이드바용).
                {"now", "limits":[{"provider","key","label","pct","resets_at","resets_in"}...], "synced_ago", "status"}
                provider 는 claude, label 은 창 길이로 정한 5h·7d·Nd.
                Claude 의 모델별 주간 한도는 label "<모델 이름> 7d" (예 "Fable 7d", key "weekly_scoped:Fable").
@@ -15,7 +15,7 @@
 사용량은 Claude Code가 쓰는 OAuth 토큰(~/.claude/.credentials.json)으로
 https://api.anthropic.com/api/oauth/usage 를 조회한다. 토큰이 만료됐거나 조회가
 실패하면 마지막으로 저장한 값을 쓴다.
-json 은 토큰이 만료됐으면 refreshToken 으로 갱신해 credentials 파일을 다시 쓴다 (Deck 게스트처럼 Claude Code 를
+json 은 토큰이 만료됐으면 refreshToken 으로 갱신해 credentials 파일을 다시 쓴다 (Pocketop 게스트처럼 Claude Code 를
 오래 안 써서 아무도 갱신하지 않는 곳, #332). 갱신이 거절되면 status "expired" (다시 로그인해야 함).
 tabbar 는 갱신하지 않는다: Claude Code 가 함께 도는 머신에서 갱신 토큰을 두 곳이 돌려 쓰지 않게. 같은 한도 창(resets_at이 같음) 안에서는
 사용률이 줄지 않으므로 더 큰 값만 받아들인다.
@@ -117,7 +117,7 @@ class NeedLogin(Exception):
 def write_credentials(creds):
     """credentials 파일을 통째로 다시 쓴다: 같은 폴더 임시 파일(0600) → rename (반쯤 쓴 파일·남이 읽을 수 있는 순간이 없게)"""
     d = os.path.dirname(CREDENTIALS) or "."
-    tmp = os.path.join(d, ".credentials.json.deck-%d" % os.getpid())
+    tmp = os.path.join(d, ".credentials.json.pocketop-%d" % os.getpid())
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
         with os.fdopen(fd, "w") as f:
@@ -261,7 +261,7 @@ def window_text(label, data, w, now):
     return f"{label} - {round(float(win['used_percentage']))}%(↻{min_text(rst - now)})"
 
 
-# json 하위 명령(Deck 이 ssh 로 30초마다 부름)은 조회를 그 자리에서 한다.
+# json 하위 명령(Pocketop 이 ssh 로 30초마다 부름)은 조회를 그 자리에서 한다.
 # ssh 세션이 끝나면 fork 한 백그라운드 자식이 함께 죽어 조회가 멈췄다 (11-28, herdr TUI 가 tabbar 를 안 부를 때).
 SYNC = False
 
@@ -309,7 +309,7 @@ def claude_data(now):
                 else:
                     result = "no-token"  # 토큰 만료 등으로 조회를 못 함 (예전엔 ok 로 남아 원인이 안 보였음)
             except NeedLogin:
-                result = "expired"   # 갱신 토큰이 없거나 거절됨: 다시 로그인해야 함 (Deck 상단 바 'Claude 로그인 필요')
+                result = "expired"   # 갱신 토큰이 없거나 거절됨: 다시 로그인해야 함 (Pocketop 상단 바 'Claude 로그인 필요')
             except urllib.error.HTTPError as e:
                 result = str(e.code)
             except Exception as e:

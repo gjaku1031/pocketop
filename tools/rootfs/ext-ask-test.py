@@ -70,8 +70,8 @@ class Case(unittest.TestCase):
 
 class Bridge(Case):
     def run_bridge(self, *args, stdin=b""):
-        return subprocess.run([sys.executable, LINUX / "deck-mcp", *args], input=stdin, capture_output=True, timeout=30,
-                              env={"PATH": os.environ["PATH"], "DECK_LANG": "en", "DECK_MCP_SOCKET": str(self.dir / "mcp.sock")})
+        return subprocess.run([sys.executable, LINUX / "pocketop-mcp", *args], input=stdin, capture_output=True, timeout=30,
+                              env={"PATH": os.environ["PATH"], "POCKETOP_LANG": "en", "POCKETOP_MCP_SOCKET": str(self.dir / "mcp.sock")})
 
     def app(self, answer):
         (self.dir / "mcp.token").write_text("secret\n")
@@ -92,7 +92,7 @@ class Bridge(Case):
         self.app(b"ok\n")
         r = self.run_bridge(stdin=b'{"a":1}\n{"b":2}\n')
         self.assertEqual((0, b'{"A":1}\n{"B":2}\n'), (r.returncode, r.stdout), r.stderr)
-        self.assertEqual(["deck-mcp 1 secret"], self.got)
+        self.assertEqual(["pocketop-mcp 1 secret"], self.got)
 
     def test_답과_한_덩이로_온_글을_잃지_않는다(self):
         self.app(b"ok\nhello")
@@ -138,7 +138,7 @@ class AskCase(Case):
         self.serve("ext.sock", handle)
 
     def env(self, **more):
-        return {"PATH": os.environ["PATH"], "DECK_LANG": "en", "HOME": str(self.dir), "POCKETOP_EXT_SOCKET": str(self.dir / "ext.sock"), **more}
+        return {"PATH": os.environ["PATH"], "POCKETOP_LANG": "en", "HOME": str(self.dir), "POCKETOP_EXT_SOCKET": str(self.dir / "ext.sock"), **more}
 
 
 class Ask(AskCase):

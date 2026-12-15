@@ -31,7 +31,7 @@ import java.util.List;
  * 친 글, 클립보드의 글, 창의 제목은 로그에 적지 않는다. 메인 스레드.
  */
 public final class SearchBox {
-    private static final String TAG = "DeckSearch";
+    private static final String TAG = "PocketopSearch";
     /** 보이지 않는 곳까지 그리느라 느려지지 않게 자른 한 줄 */
     private static final int MAX_LINE = 160;
 
@@ -181,7 +181,7 @@ public final class SearchBox {
         return s.scan() > 0 ? host.layout().glyph(s.scan(), s.shift()) : KeyboardLayout.US.glyph(EvdevKeys.scan(k), s.shift());
     }
 
-    /** 마우스 왼쪽 버튼의 누름과 뗌. (x, y) = Deck 커서의 자리 ({@link #layer} 좌표 = 모니터 px) */
+    /** 마우스 왼쪽 버튼의 누름과 뗌. (x, y) = Pocketop 커서의 자리 ({@link #layer} 좌표 = 모니터 px) */
     public void pointer(float x, float y, boolean down) {
         if (!up) return;
         int row = rowAt(x, y);

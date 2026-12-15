@@ -9,7 +9,7 @@ import io.github.gjaku1031.pocketop.capability.Readings.Found;
 record ShellAnswer(Found sfdo, Found hal) {
     /** {@code connectrace.QtiDisplayConfig} 가 부르는 서비스 */
     static final String HAL = "vendor.qti.hardware.display.config.IDisplayConfig/default";
-    private static final String HEAD = "deck-capability ";
+    private static final String HEAD = "pocketop-capability ";
 
     /** {@code service check} 는 종료 값으로 알려 주지 않아 글로 본다 ("Service X: found" · ": not found") */
     static final String COMMAND = "if command -v sfdo >/dev/null 2>&1; then echo " + HEAD + "sfdo=yes; else echo " + HEAD + "sfdo=no; fi; "

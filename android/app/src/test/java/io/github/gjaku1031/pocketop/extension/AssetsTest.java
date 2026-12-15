@@ -206,7 +206,7 @@ class AssetsTest {
 
     @Test void 그림으로_쓰는_자산이_그림이_아니면_깔지_않는다() throws Exception {
         Map<String, Object> m = manifest("none");
-        m.put("settings", Examples.array(Examples.object("id", "picture", "type", "image", "label", Examples.object("en", "Picture"), "deck", "wallpaper",
+        m.put("settings", Examples.array(Examples.object("id", "picture", "type", "image", "label", Examples.object("en", "Picture"), "pocketop", "wallpaper",
                 "choices", Examples.array(Examples.object("image", "assets/pic.png")))));
         m.put("assets", Examples.array(asset("pic.png", "/big", big)));
         Extensions.Result r = install(m);

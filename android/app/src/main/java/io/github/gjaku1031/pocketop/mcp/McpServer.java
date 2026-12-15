@@ -24,8 +24,8 @@ import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
 /**
- * Deck MCP 서버의 프로토콜 (#301·#302, ADR-0027). 전송과 상관없이 JSON-RPC 한 줄을 받아 한 줄을 낸다 ({@link Connection}):
- * 운영은 유닉스 소켓 {@code /run/deck/mcp.sock}({@link McpSocket}) 뒤에 게스트의 다리 {@code deck-mcp} 가 stdio 로 잇는다.
+ * Pocketop MCP 서버의 프로토콜 (#301·#302, ADR-0027). 전송과 상관없이 JSON-RPC 한 줄을 받아 한 줄을 낸다 ({@link Connection}):
+ * 운영은 유닉스 소켓 {@code /run/pocketop/mcp.sock}({@link McpSocket}) 뒤에 게스트의 다리 {@code pocketop-mcp} 가 stdio 로 잇는다.
  * 안드로이드 API 를 쓰지 않는다 (McpServerTest 가 가짜 명령·가짜 폰으로 돌린다).
  * <p>
  * 판: MCP 2026-07-28 (핸드셰이크 없이 요청마다 {@code _meta} 에 판·클라이언트 capability, {@code server/discover}).
@@ -38,7 +38,7 @@ import java.util.function.Consumer;
  *     Task 안에서는 {@code tasks/get} 의 {@code inputRequests} → {@code tasks/update}.</li>
  * <li>Skills over MCP (확장 {@code io.modelcontextprotocol/skills}): {@code skills/list}·{@code skills/get}·{@code resources/read}.</li>
  * </ul>
- * 도는 부름은 연결이 아니라 서버가 쥔다: 다리가 끊겼다 다시 붙어도 Task 는 이어서 물을 수 있다 (Deck 프로세스가 사는 동안).
+ * 도는 부름은 연결이 아니라 서버가 쥔다: 다리가 끊겼다 다시 붙어도 Task 는 이어서 물을 수 있다 (Pocketop 프로세스가 사는 동안).
  */
 public final class McpServer {
     public static final String MODERN = "2026-07-28";
@@ -49,7 +49,7 @@ public final class McpServer {
     static final String EXT_TASKS = "io.modelcontextprotocol/tasks", EXT_SKILLS = "io.modelcontextprotocol/skills";
     static final int PARSE_ERROR = -32700, METHOD_NOT_FOUND = -32601, INVALID_PARAMS = -32602, INTERNAL = -32603,
             MISSING_CAPABILITY = -32021, UNSUPPORTED_VERSION = -32022;
-    public static final String NAME = "deck";
+    public static final String NAME = "pocketop";
 
     /** Claude Code 창의 확인(Elicitation) 답을 기다리는 상한. 넘으면 답이 없는 것으로 본다 */
     static final long INPUT_WAIT_MS = 10 * 60 * 1000L;
@@ -59,7 +59,7 @@ public final class McpServer {
     /** JSON 한 줄을 보낸다 (줄바꿈 없이 받는다). 여러 스레드가 부른다 */
     public interface Sink { void send(String json); }
 
-    /** 로그 한 줄 (운영은 logcat 태그 DeckMcp) */
+    /** 로그 한 줄 (운영은 logcat 태그 PocketopMcp) */
     public interface Logger { void line(@NotShown("로그") String s, Throwable t); }
 
     private final Commands commands;
@@ -72,7 +72,7 @@ public final class McpServer {
     private final Map<String, Run> runs = new ConcurrentHashMap<>();
 
     /**
-     * @param version Deck 판 (serverInfo.version)
+     * @param version Pocketop 판 (serverInfo.version)
      * @param instructions 모델에 보일 사용법 요약 (Claude Code 는 4,096자에서 자른다)
      * @param pool 요청·명령을 돌릴 스레드 풀 (명령은 사람의 답을 몇 분씩 기다릴 수 있다: 스레드 수에 상한이 없어야 한다)
      */
@@ -299,7 +299,7 @@ public final class McpServer {
                 .put("capabilities", new JSONObject().put("tools", new JSONObject()).put("resources", new JSONObject()).put("extensions", ext))
                 .put("_meta", new JSONObject().put(META_SERVER, serverInfo()))
                 .put("instructions", instructions(server))
-                // Deck 이 업데이트되면 프로세스가 내려가 연결도 끊긴다: 연결이 사는 동안은 바뀌지 않는다
+                // Pocketop 이 업데이트되면 프로세스가 내려가 연결도 끊긴다: 연결이 사는 동안은 바뀌지 않는다
                 .put("ttlMs", 3600000).put("cacheScope", "private");
     }
 

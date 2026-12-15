@@ -55,7 +55,7 @@ final class UbuntuInfo {
     SettingsUbuntu.Ubuntu read() {
         GuestState g = GuestState.read();
         GuestInstall gi = GuestInstall.get(app);
-        BackupRunner backups = ((DeckApp) app).backups();
+        BackupRunner backups = ((PocketopApp) app).backups();
         String doing = gi.running() ? gi.job().title() + " · " + gi.progress() : backups.now();
         GuestWork.Failure f = GuestWork.PROCESS.failed();
         String failed = f == null ? null : f.title() + ": " + f.why();
@@ -91,6 +91,6 @@ final class UbuntuInfo {
                 }
             }
             changed();
-        }, "deck-ubuntu-info").start();
+        }, "pocketop-ubuntu-info").start();
     }
 }

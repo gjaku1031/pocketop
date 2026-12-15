@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""guest/assets/linux/deck-clip-bridge.py 시험 (#87): 가짜 합성기 둘(바깥 wlr·안쪽 ext data-control)에 진짜 다리를 붙여
+"""guest/assets/linux/pocketop-clip-bridge.py 시험 (#87): 가짜 합성기 둘(바깥 wlr·안쪽 ext data-control)에 진짜 다리를 붙여
 처음 맞추기(바깥이 이김), 양쪽 옮기기, 고리 막기(표지 MIME·해시), 1 MiB 상한, 글 아닌 선택, 합성기가 끝나면 다리도 끝나는지 본다.
 가짜 합성기는 없는 객체로 온 요청을 진짜처럼 끊고, 안쪽은 KWin 처럼 cancelled 를 두 번 보낸다 (F-170). 다리를 죽이고 진짜 지킴이
-(deck-plasmashell-keeper.sh, 5초 바퀴만 줄인 것)가 되살리는지, 옛 글이 새 글을 덮지 않는지도 본다.
+(pocketop-plasmashell-keeper.sh, 5초 바퀴만 줄인 것)가 되살리는지, 옛 글이 새 글을 덮지 않는지도 본다.
 가짜 합성기는 다리의 encode/decode 를 빌려 쓴다: 선 꼴이 맞는지는 --kwin 이 본다.
 usage: python3 tools/dev/clip-bridge-test.py            40초
        python3 tools/dev/clip-bridge-test.py --kwin     안쪽을 진짜 KWin + Klipper 로 (docker, plasma-container-test.sh 의 이미지). 1분쯤
@@ -24,8 +24,8 @@ import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SRC = os.path.join(ROOT, "guest/assets/linux/deck-clip-bridge.py")
-KEEPER = os.path.join(ROOT, "guest/assets/linux/deck-plasmashell-keeper.sh")
+SRC = os.path.join(ROOT, "guest/assets/linux/pocketop-clip-bridge.py")
+KEEPER = os.path.join(ROOT, "guest/assets/linux/pocketop-plasmashell-keeper.sh")
 loader = importlib.machinery.SourceFileLoader("bridge", SRC)
 B = importlib.util.module_from_spec(importlib.util.spec_from_loader("bridge", loader))
 loader.exec_module(B)
@@ -462,9 +462,9 @@ def keeper_test():
     program("sleep", f"#!/bin/sh\nprintf . >> {ticks}\nexec {shutil.which('sleep')} 0.1\n")
     program("pidof", f'#!/bin/sh\n[ "$1" != kwin_wayland ] || [ -e {kwin} ]\n')
     real = f"#!/bin/bash\necho $$ >> {starts}\nexec {sys.executable} {SRC}\n"
-    bridge = program("deck-clip-bridge", real)
+    bridge = program("pocketop-clip-bridge", real)
     with open(KEEPER) as f:
-        keeper = program("keeper", f.read().replace("/usr/local/bin/deck-clip-bridge", bridge))
+        keeper = program("keeper", f.read().replace("/usr/local/bin/pocketop-clip-bridge", bridge))
     for path in (kwin, starts, ticks):
         open(path, "w").close()
 
@@ -517,7 +517,7 @@ def keeper_test():
                   and outer.read()[0] == b"hunter2" and B.SECRET in outer.read()[1])
             check("비밀을 지운 뒤 다시 뜨면 되살리지 않는다",
                   revive(lambda: (inner.clear(), outer.set_text(b"hunter2"))) and inner.read()[0] is None)
-            check("기억 파일은 이름이 남지 않는다", not [x for x in os.listdir(tmp) if x.startswith("deck-clip.")])
+            check("기억 파일은 이름이 남지 않는다", not [x for x in os.listdir(tmp) if x.startswith("pocketop-clip.")])
             with open(os.path.join(tmp, "log")) as f:
                 log = f.read()
             check("로그에 글이 없다", not any(x in log for x in ("phone", "desk", "hunter2")))
@@ -528,7 +528,7 @@ def keeper_test():
                     return [int(x) for x in f.read().split()]
 
             open(starts + ".dead", "w").close()
-            program("deck-clip-bridge", f"#!/bin/sh\nwc -c < {ticks} >> {starts}.dead\n")
+            program("pocketop-clip-bridge", f"#!/bin/sh\nwc -c < {ticks} >> {starts}.dead\n")
             rounds(14)
             os.kill(pids()[-1], signal.SIGKILL)
             until(lambda: len(deaths()) >= 5, 60)
@@ -556,7 +556,7 @@ def kwin():
     folder = os.path.join(ROOT, "tools/rootfs/plasma-container")
     with open(os.path.join(folder, "Dockerfile"), "rb") as f:
         recipe = f.read()
-    image = "deck-plasma-test:" + hashlib.sha256(recipe).hexdigest()[:12]
+    image = "pocketop-plasma-test:" + hashlib.sha256(recipe).hexdigest()[:12]
     if subprocess.run(["docker", "image", "inspect", image], capture_output=True, check=False).returncode:
         print(f"… docker 이미지 {image} 만드는 중 (몇 분)", flush=True)
         subprocess.run(["docker", "build", "-q", "-t", image, "-"], input=recipe, check=True)

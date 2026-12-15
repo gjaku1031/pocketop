@@ -78,7 +78,7 @@ public enum KeyboardLayout {
     /** 설정 값: 안드로이드의 물리 키보드 배열을 따른다 */
     public static final String AUTO = "auto";
 
-    /** 게스트 도우미({@code deck-keyboard-layout})와 컴포지터 프로세스에 넘기는 꼴: "de", "ch:fr" */
+    /** 게스트 도우미({@code pocketop-keyboard-layout})와 컴포지터 프로세스에 넘기는 꼴: "de", "ch:fr" */
     public String xkb() { return xkbVariant.isEmpty() ? xkbLayout : xkbLayout + ":" + xkbVariant; }
 
     /** 자리마다 찍히는 글자: 기본·Shift·AltGr ({@link KeyboardGlyphs}) */

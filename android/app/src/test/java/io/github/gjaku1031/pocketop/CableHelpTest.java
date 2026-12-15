@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.PhoneDeckTiles.Page;
+import io.github.gjaku1031.pocketop.PhoneScreenTiles.Page;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 
 import org.junit.jupiter.api.Test;
@@ -79,7 +79,7 @@ class CableHelpTest {
         assertTrue(help.late());
     }
 
-    @Test void 폰_덱이_안_보이면_세던_것을_그만둔다() {
+    @Test void 폰_화면이_안_보이면_세던_것을_그만둔다() {
         help.seen(false, true);
         help.stop();
         wait5s();

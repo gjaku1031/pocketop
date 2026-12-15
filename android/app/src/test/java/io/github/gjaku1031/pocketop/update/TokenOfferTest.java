@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.notice.Outcome;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 class TokenOfferTest {
     private final UpdaterTest.FakeSource source = new UpdaterTest.FakeSource();
     private final UpdaterTest.FakeRunner runner = new UpdaterTest.FakeRunner();
-    private final List<DeckRequest> asked = new ArrayList<>();
+    private final List<PocketopRequest> asked = new ArrayList<>();
     private Consumer<Outcome> answer;
     private Updater updater;
 

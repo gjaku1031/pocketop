@@ -16,7 +16,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * MCP 소켓의 첫 줄 (ADR-0048). 다리 {@code deck-mcp} 가 {@code deck-mcp 1 <토큰>} 을 보내고 {@value #OK} 를 받은 뒤에야 JSON-RPC 가 오간다.
+ * MCP 소켓의 첫 줄 (ADR-0048). 다리 {@code pocketop-mcp} 가 {@code pocketop-mcp 1 <토큰>} 을 보내고 {@value #OK} 를 받은 뒤에야 JSON-RPC 가 오간다.
  * 토큰은 앱이 뜰 때마다 새로 짓고 소켓 옆의 파일로 준다. 같은 uid 의 확장은 그 파일을 읽거나 다리를 그대로 부를 수 있으므로,
  * 토큰이 맞아도 확장이 띄운 프로그램이면 받지 않는다. 다만 허락받은 공식 터미널 안에서 사람이 띄운 것은 받는다 (#148).
  * 서버의 에이전트를 잇는 중계는 첫 줄 끝에 {@code server <이름>} 을 붙인다 (#210): 그 확장 하나가 띄웠고 그것을 허락받았을 때만 받는다.
@@ -27,11 +27,11 @@ final class McpAuth {
     interface Callers { GuestCaller.Callers get() throws IOException; }
 
     static final String OK = "ok", EXTENSION = "no extension";
-    private static final String HELLO = "deck-mcp 1 ";
+    private static final String HELLO = "pocketop-mcp 1 ";
     /** 토큰 뒤에 오는 서버 이름. 서버 연결 확장의 이름 규칙과 같다 (extensions/ssh/py/machines.py 의 NAME) */
     private static final Pattern SERVER = Pattern.compile(" server ([A-Za-z0-9_][A-Za-z0-9_.-]{0,63})");
     /** 첫 줄이 다리의 것이 아니다: 소켓에 바로 JSON-RPC 를 보낸 프로그램도 읽을 수 있는 답 */
-    static final String NO_TOKEN = "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32001,\"message\":\"Not authorized. Use /usr/local/bin/deck-mcp\"}}";
+    static final String NO_TOKEN = "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32001,\"message\":\"Not authorized. Use /usr/local/bin/pocketop-mcp\"}}";
 
     /**
      * @param unknown 누가 띄웠는지 읽지 못했으면 그 까닭. 받기는 했다

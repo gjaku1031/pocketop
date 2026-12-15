@@ -13,7 +13,7 @@
 | [0005](0005-droiddeck-compositor.md) | DroidDeck 컴포지터를 별도 프로세스에서 | 채택 |
 | [0006](0006-guest-gpu-path.md) | 게스트 GPU: zink → Turnip | 채택 |
 | [0007](0007-audio-pipe.md) | 소리와 마이크 파이프 | 채택 |
-| [0008](0008-desktop-hangul-deck-ime.md) | 데스크탑 한글 | 채택 |
+| [0008](0008-desktop-hangul-ime.md) | 데스크탑 한글 | 채택 |
 | [0009](0009-frames-to-monitor.md) | 모니터로 프레임 내기 (0009·0010·0019) | 채택 |
 | [0012](0012-quality-gates.md) | 품질 관문 | 채택 |
 | [0013](0013-update-token-pasted-on-phone.md) | 비공개 동안의 업데이트 토큰 | 채택 |
@@ -23,12 +23,12 @@
 | [0024](0024-official-base-patched-on-phone.md) | 공식 Ubuntu base 를 폰에서 패치 | 일부 대체 |
 | [0025](0025-monitor-pacesetter-guest-adb.md) | 기준 화면을 모니터로 | 일부 대체 |
 | [0026](0026-settings-via-mcp-phone-hands-only.md) | 설정은 MCP 로 | 대체됨 |
-| [0027](0027-deck-mcp-server-in-app.md) | 앱 안의 MCP 서버 | 일부 대체 |
+| [0027](0027-pocketop-mcp-server-in-app.md) | 앱 안의 MCP 서버 | 일부 대체 |
 | [0029](0029-monitor-is-herdr-tui.md) | 모니터 터미널 | 대체됨 |
 | [0030](0030-connect-race-resident-shell-process.md) | 꽂는 순간 120Hz | 채택 |
 | [0031](0031-monitor-is-desktop-and-moonlight.md) | 모니터 앱과 그 사이의 전환 | 채택 |
 | [0033](0033-guest-binaries-same-ubuntu.md) | 게스트 바이너리를 빌드하는 우분투 판 | 채택 |
-| [0034](0034-deck-notices-phone-modal.md) | Deck 알림: 사람의 답은 폰 모달에서만 | 채택 |
+| [0034](0034-pocketop-notices-phone-modal.md) | Pocketop 알림: 사람의 답은 폰 모달에서만 | 채택 |
 | [0035](0035-settings-screen-same-commands.md) | 설정 화면은 MCP 와 같은 명령을 부른다 | 채택 |
 | [0036](0036-extension-engine-records-and-apt.md) | 확장 엔진의 기록과 apt 패키지 가르기 | 채택 |
 | [0037](0037-input-read-in-shell.md) | 입력을 셸에서 읽기 | 채택 |
@@ -44,7 +44,7 @@
 | [0047](0047-problem-report-allowlist-and-preview.md) | 문제 보고: 적힌 것만 담고, 가리고, 보인 그대로 | 채택 |
 | [0048](0048-extension-asks-caller-from-process.md) | 확장의 부탁과 MCP 소켓: 누가 불렀는지는 프로세스의 조상에서 | 채택 |
 | [0050](0050-extension-actions-and-settings.md) | 확장의 타일과 설정: 명령은 엔진의 기록에서, 값은 게스트 파일 하나, apply 는 끝날 때까지 남긴다 | 채택 |
-| [0051](0051-themes-phone-values-desktop-copies.md) | 테마: 폰 덱은 값으로, 데스크탑은 파일의 사본으로, 배경화면은 바탕화면마다의 값으로 되돌린다 | 채택 |
+| [0051](0051-themes-phone-values-desktop-copies.md) | 테마: 폰 화면은 값으로, 데스크탑은 파일의 사본으로, 배경화면은 바탕화면마다의 값으로 되돌린다 | 채택 |
 | [0052](0052-extensions-return-after-ubuntu-changes.md) | 우분투가 바뀐 뒤의 확장: 장부와 묶음을 폰에 두고, 한 번 묻고 그 판 그대로 다시 깐다 | 채택 |
 | [0053](0053-market-compares-desk-orders.md) | 마켓: 견준 한 장, 시킨 일은 하나, 깔 때는 지금 목록에서 다시 | 채택 |
 | [0054](0054-app-features-switch-in-app-settings.md) | 앱에 든 기능의 켜짐: 깔림은 앱 설정이 쥐고, 판정은 한 곳 | 채택 |

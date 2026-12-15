@@ -1,7 +1,7 @@
 #!/bin/bash
 # x86_64 리눅스에 게스트(glibc aarch64) 파일을 만들고 시험할 환경을 꾸린다. sudo·Docker 없이 사용자 네임스페이스로.
 # usage: tools/guest-bin/cross-setup.sh   → 환경 폴더를 stdout 에. 이미 있으면 바로 그 폴더 (build.sh·test.sh 가 부른다)
-# 만드는 것 (~/.cache/deck-guest-cross/<이 파일의 해시>/, 약 2 GB, 처음 한 번 2분쯤. 이 파일을 고치면 새로 만든다):
+# 만드는 것 (~/.cache/pocketop-guest-cross/<이 파일의 해시>/, 약 2 GB, 처음 한 번 2분쯤. 이 파일을 고치면 새로 만든다):
 #   root/      우분투 26.04 amd64: aarch64-linux-gnu-gcc 15.2 (게스트와 같은 판의 우분투 교차 컴파일러) + qemu-system-aarch64
 #   root/vm/   시험용 arm64 가상 머신: Image(우분투 arm64 커널), disk.img(우분투 26.04 arm64 + gcc)
 # 가상 머신인 까닭: 훅의 덫(#308)은 seccomp 필터로 걸리는데 qemu-user 는 seccomp 를 지원하지 않는다. 진짜 arm64 커널이어야 시험이 된다.
@@ -9,7 +9,7 @@
 set -euo pipefail
 [ "$(uname -m)" = x86_64 ] || { echo "cross-setup.sh: x86_64 리눅스용이다 (aarch64 는 build.sh 가 그 기계의 gcc 를 쓴다)" >&2; exit 1; }
 self=$(realpath "$0")
-base=${DECK_GUEST_CROSS:-$HOME/.cache/deck-guest-cross}
+base=${POCKETOP_GUEST_CROSS:-$HOME/.cache/pocketop-guest-cross}
 env=$base/$(sha256sum "$self" | cut -c1-12)
 mkdir -p "$base"
 exec 9> "$base/lock"; flock 9   # runner 둘이 동시에 처음 부를 때
@@ -30,8 +30,8 @@ fetch amd64 a496a960472ce474a59590b8987d3a1135d3cbef1991f3b1abe8cacfea8bf85a "$e
 fetch arm64 5a1906794ced63a71a8119c3f211ef5f0bbe0a243001b4bbd41fdf80c5b219fd "$env/root/arm"
 
 # 가상 머신의 첫 프로세스: 둘째 디스크(tar)를 풀어 그 안의 vm-run.sh 를 보통 사용자로 돌리고, 종료 코드를 찍고 끈다
-mkdir -p "$env/root/arm/deck" "$env/root/repo"
-cat > "$env/root/arm/deck/init" <<'I'
+mkdir -p "$env/root/arm/pocketop" "$env/root/repo"
+cat > "$env/root/arm/pocketop/init" <<'I'
 #!/bin/bash
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/tmp
 mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev 2>/dev/null
@@ -40,10 +40,10 @@ for d in /tmp /run /dev/shm; do mkdir -p $d; mount -t tmpfs -o mode=1777 tmpfs $
 ln -sfn /proc/self/fd /dev/fd
 mkdir /tmp/w && tar -xmf /dev/vdb -C /tmp/w && chown -R 1000:1000 /tmp/w && cd /tmp/w
 setpriv --reuid 1000 --regid 1000 --clear-groups bash ./vm-run.sh 2>&1
-echo "DECK-VM-EXIT $?"
+echo "POCKETOP-VM-EXIT $?"
 echo o > /proc/sysrq-trigger; sleep 30
 I
-chmod 755 "$env/root/arm/deck/init"
+chmod 755 "$env/root/arm/pocketop/init"
 
 cat > "$env/root/setup.sh" <<'I'
 #!/bin/bash

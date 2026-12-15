@@ -39,9 +39,9 @@ class GuestFilesTest {
     }
 
     private void apk(String hook) {
-        assets.put("rootfs.index", "755 usr/local/sbin/deck-guest-setup\n644 etc/apt/apt.conf.d/50deck\n755 " + LinuxRuntime.HOOK + "\n");
-        assets.put("rootfs/usr/local/sbin/deck-guest-setup", "#!/bin/bash\n");
-        assets.put("rootfs/etc/apt/apt.conf.d/50deck", "APT::Sandbox::User \"root\";\n");
+        assets.put("rootfs.index", "755 usr/local/sbin/pocketop-guest-setup\n644 etc/apt/apt.conf.d/50pocketop\n755 " + LinuxRuntime.HOOK + "\n");
+        assets.put("rootfs/usr/local/sbin/pocketop-guest-setup", "#!/bin/bash\n");
+        assets.put("rootfs/etc/apt/apt.conf.d/50pocketop", "APT::Sandbox::User \"root\";\n");
         assets.put("rootfs/" + LinuxRuntime.HOOK, hook);
     }
 
@@ -62,19 +62,19 @@ class GuestFilesTest {
         apk("hook-1");
         List<String> changed = GuestFiles.sync(source, root(), null);
         assertEquals(3, changed.size());
-        assertTrue(new File(root(), "usr/local/sbin/deck-guest-setup").canExecute());
-        assertFalse(new File(root(), "etc/apt/apt.conf.d/50deck").canExecute());
+        assertTrue(new File(root(), "usr/local/sbin/pocketop-guest-setup").canExecute());
+        assertFalse(new File(root(), "etc/apt/apt.conf.d/50pocketop").canExecute());
         assertEquals("hook-1", read(LinuxRuntime.HOOK));
     }
 
     @Test void 같은_파일은_건드리지_않고_다른_파일만_바꾼다() throws IOException {
         apk("hook-1");
         GuestFiles.sync(source, root(), null);
-        put("etc/apt/apt.conf.d/50deck", "사용자가 고침\n");
-        assertEquals(Collections.singletonList("etc/apt/apt.conf.d/50deck"), GuestFiles.sync(source, root(), staged -> true));
-        assertEquals("APT::Sandbox::User \"root\";\n", read("etc/apt/apt.conf.d/50deck"));
+        put("etc/apt/apt.conf.d/50pocketop", "사용자가 고침\n");
+        assertEquals(Collections.singletonList("etc/apt/apt.conf.d/50pocketop"), GuestFiles.sync(source, root(), staged -> true));
+        assertEquals("APT::Sandbox::User \"root\";\n", read("etc/apt/apt.conf.d/50pocketop"));
         assertEquals(Collections.emptyList(), GuestFiles.sync(source, root(), staged -> true), "다시 맞추면 바꿀 것이 없다");
-        assertEquals(0, Arrays.stream(new File(root(), "etc/apt/apt.conf.d").list()).filter(n -> n.contains("deck-new")).count(), "임시 파일이 남지 않는다");
+        assertEquals(0, Arrays.stream(new File(root(), "etc/apt/apt.conf.d").list()).filter(n -> n.contains("pocketop-new")).count(), "임시 파일이 남지 않는다");
     }
 
     @Test void 새_훅은_돌려_보고_될_때만_바꾼다() throws IOException {
@@ -113,20 +113,20 @@ class GuestFilesTest {
     @Test void 앱의_파일_목록에_앱이_넣는_것이_모두_있다() throws IOException {
         apk("hook-1");
         GuestFiles.writeOwned(source, root(), true);
-        List<String> owned = Arrays.asList(read("usr/local/share/deck/guest-files.list").split("\n"));
-        for (String path : List.of("/usr/local/sbin/deck-guest-setup", "/" + LinuxRuntime.HOOK, "/usr/local/bin/deck-open", "/usr/local/bin/deck-desktop",
-                "/usr/local/share/deck/fonts/Pretendard-Bold.otf", "/usr/local/bin/herdr", "/etc/passwd", "/etc/deck/pulse.pa", "/usr/local/share/deck/guest-files.list"))
+        List<String> owned = Arrays.asList(read("usr/local/share/pocketop/guest-files.list").split("\n"));
+        for (String path : List.of("/usr/local/sbin/pocketop-guest-setup", "/" + LinuxRuntime.HOOK, "/usr/local/bin/pocketop-open", "/usr/local/bin/pocketop-desktop",
+                "/usr/local/share/pocketop/fonts/Pretendard-Bold.otf", "/usr/local/bin/herdr", "/etc/passwd", "/etc/pocketop/pulse.pa", "/usr/local/share/pocketop/guest-files.list"))
             assertTrue(owned.contains(path), path);
         assertTrue(owned.stream().allMatch(p -> p.startsWith("/") && !p.startsWith("//")), owned.toString());
-        assertFalse(new File(root(), "usr/local/share/deck/guest-files.list.new").exists());
+        assertFalse(new File(root(), "usr/local/share/pocketop/guest-files.list.new").exists());
     }
 
     @Test void herdr_를_쓰지_않던_우분투에서는_그_자리가_확장의_것이다() throws IOException {
         apk("hook-1");
         GuestFiles.writeOwned(source, root(), false);
-        String owned = read("usr/local/share/deck/guest-files.list");
+        String owned = read("usr/local/share/pocketop/guest-files.list");
         assertFalse(owned.contains("herdr"), owned);
-        assertTrue(owned.contains("/usr/local/lib/deck/timezone.sh"), "시간대는 누구에게나");
+        assertTrue(owned.contains("/usr/local/lib/pocketop/timezone.sh"), "시간대는 누구에게나");
     }
 
     /** 표에 없는 파일을 넣으면 확장이 그 자리를 가로챌 수 있다: guest/assets/linux 의 것은 모두 표에 있어야 한다 */
@@ -136,7 +136,7 @@ class GuestFilesTest {
         for (GuestScripts.Script g : GuestScripts.DESKTOP) table.add(g.asset());
         for (GuestScripts.Script g : GuestScripts.HERDR) table.add(g.asset());
         for (String name : new File("../../guest/assets/linux").list())
-            if (!name.equals("deck-machine-probe")) assertTrue(table.contains(name), name);   // 붙은 머신으로 보내는 것이라 게스트에 넣지 않는다
+            if (!name.equals("pocketop-machine-probe")) assertTrue(table.contains(name), name);   // 붙은 머신으로 보내는 것이라 게스트에 넣지 않는다
     }
 
     /** 앱은 게스트 프로그램을 띄울 때마다 가짜 GPU 장치 파일을 둔다. 그때 다른 프로그램이 빈 파일을 읽으면 GPU 를 못 찾는다 (F-154) */

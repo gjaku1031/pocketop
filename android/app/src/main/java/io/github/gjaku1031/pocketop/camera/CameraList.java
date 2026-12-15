@@ -16,7 +16,7 @@ import java.util.Set;
  * <ul>
  * <li>목록: 전면, 후면, 따로 열리는 후면 렌즈('후면 초광각', '후면 망원 3배'), USB 카메라, 맨 끝에 '끄기'.</li>
  * <li>기억: 종류와 이름의 열쇠 ("front"·"back"·"back:ultrawide"·"back:tele3"·"usb"·"off"). Camera2 id 는 USB 를 다시 꽂으면 바뀐다.
- *     설정 {@code DeckSettings.CAMERA_FACING} (키 이름은 고르기 전 그대로, 값 front·back 은 뜻도 같다).</li>
+ *     설정 {@code PocketopSettings.CAMERA_FACING} (키 이름은 고르기 전 그대로, 값 front·back 은 뜻도 같다).</li>
  * <li>렌즈 이름은 35mm 환산 초점거리를 그 쪽 주 카메라(가장 작은 id)와 견준다: {@value #WIDE_RATIO} 배보다 짧으면 초광각,
  *     {@value #TELE_RATIO} 배보다 길면 '망원 N배', 그 사이는 '후면 2' 처럼 번호.</li>
  * <li>고른 카메라가 빠져 있으면(USB 를 뽑음) 전면을 쓰고 {@link Pick#fallback} (머리줄 '고른 카메라 없음 — 전면 카메라').

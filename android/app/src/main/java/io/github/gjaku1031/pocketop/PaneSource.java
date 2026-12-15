@@ -26,7 +26,7 @@ final class PaneSource implements WidgetEngine.Source {
     /** 다른 요청이 연결을 쥐고 있을 때 기다릴 만큼과, 답을 기다릴 만큼 ({@link MachineLink#tryAgents}) */
     private static final long WAIT_MS = 1_000, DEADLINE_MS = 5_000;
     private static final Executor IO = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "deck-panes");
+        Thread t = new Thread(r, "pocketop-panes");
         t.setDaemon(true);
         return t;
     });

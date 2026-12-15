@@ -6,11 +6,11 @@
 set -u
 export HOME=/root XDG_RUNTIME_DIR=/tmp/xdg LANG=C.UTF-8 DISPLAY=:1 QT_QPA_PLATFORM=xcb QML_XHR_ALLOW_FILE_READ=1
 if [ "${1:-}" != in ]; then
-  mkdir -p ~/.config ~/.local/share/plasma/plasmoids "$XDG_RUNTIME_DIR" /run/deck /usr/local/share/deck/fonts; chmod 700 "$XDG_RUNTIME_DIR"
+  mkdir -p ~/.config ~/.local/share/plasma/plasmoids "$XDG_RUNTIME_DIR" /run/pocketop /usr/local/share/pocketop/fonts; chmod 700 "$XDG_RUNTIME_DIR"
   echo still > /tmp/app
   python3 - <<'PY' &
 import json, os, time
-b = json.load(open("/deck/motion.json"))
+b = json.load(open("/pocketop/motion.json"))
 while True:
     # still·gear·mascot·both = 켠 움직임, old = 움직임을 모르는 앱(0.5.0)처럼 확장의 칩에 anim 이 없다, stale = 앱이 더 쓰지 않는다
     mode = open("/tmp/app").read().strip()
@@ -22,9 +22,9 @@ while True:
         if c["id"] == "usage":
             c["anim"] = {"working": mode in ("mascot", "both", "stale")}
     b["at"] = int(time.time() * 1000) - (200000 if mode == "stale" else 0)
-    with open("/run/deck/new", "w") as f:
+    with open("/run/pocketop/new", "w") as f:
         json.dump(b, f)
-    os.replace("/run/deck/new", "/run/deck/deck-bar.json")
+    os.replace("/run/pocketop/new", "/run/pocketop/pocketop-bar.json")
     time.sleep(1)
 PY
   Xvfb :1 -screen 0 1280x800x24 > /dev/null 2>&1 &
@@ -48,7 +48,7 @@ read -r gear mascot < <(python3 - <<'PY'
 import json, re, subprocess
 txt = subprocess.run(["convert", "/out/top.png", "-crop", "1280x1+0+6", "+repage", "txt:-"], capture_output=True, text=True, check=True).stdout
 pill = [int(m[1]) for m in re.finditer(r"^(\d+),0: .*#313244", txt, re.M | re.I)]
-first = json.load(open("/deck/motion.json"))["chips"][0]
+first = json.load(open("/pocketop/motion.json"))["chips"][0]
 x = min(pill) - 7 if pill else 0   # 둥근 모서리 몫
 print(x + 8, x + round(first["w"]) + 6 + 8)
 PY

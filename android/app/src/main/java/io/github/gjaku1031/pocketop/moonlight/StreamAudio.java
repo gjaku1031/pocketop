@@ -23,7 +23,7 @@ import java.util.Locale;
  * 소리 페이지의 선택(audioTarget)을 따른다 — 게스트 소리({@link AudioOut}, ADR-0007)와 같은 선택·같은 규칙(자동이면 모니터 HDMI 우선).
  * 소리 페이지에서 장치를 바꾸거나 장치가 꽂히고 빠지면 재생 중에도 {@code setPreferredDevice} 로 옮긴다.
  * <p>
- * 선택은 메인 프로세스의 {@code DeckActivity} 가 prefs 에 둔다. 스트림은 Activity 보다 오래 살아서 Activity 를 거치지 않고
+ * 선택은 메인 프로세스의 {@code PocketopActivity} 가 prefs 에 둔다. 스트림은 Activity 보다 오래 살아서 Activity 를 거치지 않고
  * prefs 를 직접 듣는다 (같은 프로세스라 바뀐 값을 곧바로 받는다).
  * <p>
  * 스레드: setup·start·stop·cleanup·playDecodedAudio 는 상류 네이티브 스레드, 장치 바꾸기·통계는 메인 스레드.
@@ -71,7 +71,7 @@ final class StreamAudio implements AudioRenderer {
             Log.e(TAG, "소리: AudioTrack 을 만들지 못함 (" + r + ")");
             return r;
         }
-        synchronized (lock) { track = upstream.deckTrack(); }
+        synchronized (lock) { track = upstream.pocketopTrack(); }
         Log.i(TAG, String.format(Locale.US, "소리: %d채널 %dHz, 묶음 %d샘플 — 폰에서 냄", config.channelCount, sampleRate, samplesPerFrame));
         route("시작");
         prefs.registerOnSharedPreferenceChangeListener(onTarget);

@@ -4,7 +4,7 @@
 # 모니터에 움직이는 화면이 떠 있어야 한다: 데스크탑 브라우저의 testufo.com 같은 것.
 # 기기를 정하는 법은 tools/dev/adb-env.sh. release 종류에서는 다 잰 뒤 앱에 로그를 복사해 달라고 명령을 보낸다: 모니터 화면이 한 번 깜빡인다.
 # 재는 동안 마우스·키보드는 건드리지 않는다 (마우스가 움직이면 게스트가 호버에 화면을 다시 그려 다른 조건이 된다, F-23).
-# --mouse: 마우스를 움직일 때의 끊김 (#187). `gui "mouse circle <안정초+초+2>"` 를 보내 Deck 이 진짜 마우스가 들어오는 입구로
+# --mouse: 마우스를 움직일 때의 끊김 (#187). `gui "mouse circle <안정초+초+2>"` 를 보내 Pocketop 이 진짜 마우스가 들어오는 입구로
 #   원을 그리게 하고, 인텐트가 모니터 Surface 를 한 번 내렸다 올리는 동안(MOUSE_SETTLE, 기본 10초)을 버린 뒤부터 잰다.
 # 수는 화면 레이어의 release fence 로 본 것이고, 그 10초에 fence 가 모니터 vsync 격자에 놓였을 때만 믿는다 —
 # 아니면 `끊김 모름` 이라고 적는다. 읽는 법: docs/DEBUGGING.md.
@@ -54,7 +54,7 @@ if [ "$mouse" = 1 ]; then
   echo "조건: 마우스 움직임(자동, mouse circle ${circle}초)"
   # 원이 재는 구간을 다 덮었나: 끝 줄은 재기가 끝난 1초쯤 뒤에 나온다
   sleep 2
-  lines=$(a shell "logcat -d -T '$t0' -s Deck" 2>/dev/null | tr -d '\r' | grep -E 'gui mouse → |mouse circle (끝|멈춤)' || true)
+  lines=$(a shell "logcat -d -T '$t0' -s Pocketop" 2>/dev/null | tr -d '\r' | grep -E 'gui mouse → |mouse circle (끝|멈춤)' || true)
   while IFS= read -r l; do if [ -n "$l" ]; then echo "   $l"; fi; done <<<"$lines"
   grep -q 'mouse circle 끝' <<<"$lines" || echo "   경고: 'mouse circle 끝' 줄이 없다 — 중간에 멈췄거나(진짜 마우스·포커스 잃음·mouse stop) 이 명령이 없는 빌드"
 fi

@@ -57,7 +57,7 @@ public final class DeepDiagnosis {
     private DeepDiagnosis(Context app) {
         this.app = app;
         file = new File(app.getFilesDir(), "report/deep.log");
-        SharedPreferences p = app.getSharedPreferences("deck-report", Context.MODE_PRIVATE);
+        SharedPreferences p = app.getSharedPreferences("pocketop-report", Context.MODE_PRIVATE);
         clock = new DeepClock(new DeepClock.Store() {
             @Override public long get(String key) { return p.getLong(key, 0); }
             @Override public void put(int boot, long until) { p.edit().putLong(DeepClock.BOOT, boot).putLong(DeepClock.UNTIL, until).apply(); }
@@ -97,7 +97,7 @@ public final class DeepDiagnosis {
         seen = AndroidReport.stamp(!fresh && file.exists() ? file.lastModified() : System.currentTimeMillis());
         if (fresh && file.exists() && !file.delete()) Log.w(TAG, "앞의 깊은 진단을 지우지 못함");
         fresh = false;
-        thread = new Thread(this::loop, "deck-deep");
+        thread = new Thread(this::loop, "pocketop-deep");
         thread.setDaemon(true);
         thread.start();
     }

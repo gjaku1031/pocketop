@@ -8,7 +8,7 @@ import java.util.Set;
 
 /**
  * 폰 모달에 무엇을 보이고 언제부터 누름을 받을지. 기다리는 요청을 온 차례로 하나씩 보인다. 바깥을 눌러 미룬 요청은 저절로 다시 뜨지 않고,
- * 알림 타일이나 시스템 알림을 누르면 다시 뜬다. 조용한 권유({@link DeckRequest#quiet})는 처음부터 미룬 것으로 친다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
+ * 알림 타일이나 시스템 알림을 누르면 다시 뜬다. 조용한 권유({@link PocketopRequest#quiet})는 처음부터 미룬 것으로 친다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
 final class ModalRule {
     /**
@@ -32,7 +32,7 @@ final class ModalRule {
     private boolean guiding;
     /** 지금 창으로 바뀐 때 */
     private long since;
-    /** 끝까지 보아야 하는 목록({@link DeckRequest#list})의 끝이 아직 보이지 않았다 */
+    /** 끝까지 보아야 하는 목록({@link PocketopRequest#list})의 끝이 아직 보이지 않았다 */
     private boolean unread;
     /** 이 비밀값 창에서 키를 버린 적이 있다 */
     private boolean discarded;

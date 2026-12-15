@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-12). 고친 곳은 "Deck:" 주석, 목록은 docs/third-party.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 docs/third-party.md
 // 원본: DroidDeck (https://github.com/Droid-Deck/DroidDeck), GPL-3.0
 #pragma once
 #include <stdint.h>
@@ -49,7 +49,7 @@ struct client_info {
     struct wl_listener destroy;
     pid_t pid;
     char name[64];
-    /* Deck: (Pocketop #40) 확장의 프로그램이면 그 실행 표시 "tile-monitor:<확장>/<타일>" (POCKETOP_RUN), 아니면 빈 글 */
+    /* Pocketop: (Pocketop #40) 확장의 프로그램이면 그 실행 표시 "tile-monitor:<확장>/<타일>" (POCKETOP_RUN), 아니면 빈 글 */
     char run[160];
     unsigned asked_feedback : 1, shm_gl_said : 1;
     unsigned declares_opaque : 1;

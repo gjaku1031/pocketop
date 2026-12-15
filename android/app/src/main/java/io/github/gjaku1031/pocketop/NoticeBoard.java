@@ -9,7 +9,7 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * 폰 덱이 보일 Deck 알림 (#16): 알림 타일의 부제와 지난 알림 페이지의 줄. 안드로이드 클래스를 쓰지 않는다 (단위 시험).
+ * 폰 화면이 보일 Pocketop 알림 (#16): 알림 타일의 부제와 지난 알림 페이지의 줄. 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  * @param waiting 답을 기다리는 요청 수
  * @param unread  안 읽은 지난 알림 수
  * @param past    새 것이 앞

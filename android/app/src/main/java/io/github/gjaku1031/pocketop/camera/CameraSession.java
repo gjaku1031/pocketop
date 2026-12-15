@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * 게스트 장치 하나가 스트림을 켠 동안의 카메라 (#420): Camera2 로 YUV 를 찍어 프레임마다 {@link FrameSender} 로 게스트 소켓에 보낸다.
- * 카메라 콜백·보내기·닫기는 한 스레드(deck-camera)에서 돈다: 닫기도 그 스레드에서 해서 보내는 중에 fd 가 닫히지 않게 한다.
+ * 카메라 콜백·보내기·닫기는 한 스레드(pocketop-camera)에서 돈다: 닫기도 그 스레드에서 해서 보내는 중에 fd 가 닫히지 않게 한다.
  * <ul>
  * <li>막힘(다른 앱이 카메라를 가져감·카메라 오류·카메라 없음): 검은 프레임을 30fps 로 이어 보내 회의를 끊지 않고, 카메라가 다시 비면
  *     ({@link CameraManager.AvailabilityCallback}) 저절로 다시 연다 (#420 사용자 결정).</li>
@@ -65,7 +65,7 @@ final class CameraSession {
     /** 게스트에서 연 프로그램 (머리줄) */
     private final String prog;
     private final Runnable onGone;
-    private final HandlerThread thread = new HandlerThread("deck-camera");
+    private final HandlerThread thread = new HandlerThread("pocketop-camera");
     private final OrientationEventListener orientation;
     private volatile int landscapeDevice = FrameGeometry.LANDSCAPE_DEVICE_DEGREES;
     private Handler handler;
@@ -163,7 +163,7 @@ final class CameraSession {
         front = cur.front();
         external = cur.external();
         // 끄기에서 켜기로 바뀌면 포그라운드 서비스를 다시 건다 (화면이 꺼져 있어도 카메라를 쓰게, CameraFeed.on 과 같은 길)
-        io.github.gjaku1031.pocketop.DeckService.mediaOpening(app);
+        io.github.gjaku1031.pocketop.PocketopService.mediaOpening(app);
         MediaInUse.set(MediaInUse.Kind.CAMERA, true, prog);
         openCamera();
     }

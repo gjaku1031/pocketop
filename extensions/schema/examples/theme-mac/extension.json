@@ -7,8 +7,8 @@
     "ko": "mac 테마"
   },
   "summary": {
-    "en": "Light colours for the phone deck and the desktop",
-    "ko": "폰 덱과 데스크탑을 밝은 색으로"
+    "en": "Light colours for the phone screen and the desktop",
+    "ko": "폰 화면과 데스크탑을 밝은 색으로"
   },
   "icon": "nf:f53f",
   "author": {
@@ -38,7 +38,7 @@
         "en": "Mac light",
         "ko": "mac 밝게"
       },
-      "deck": {
+      "pocketop": {
         "colors": {
           "background": "#ececec",
           "bar": "#f6f6f6",
@@ -53,14 +53,14 @@
           "bad": "#ff453a"
         },
         "font": "system",
-        "wallpaper": "theme/deck.jpg",
+        "wallpaper": "theme/pocketop.jpg",
         "widgets": {
-          "deck-side": [
+          "phone-side": [
             "pocketop/clock",
             "pocketop/battery",
             "widget-pack/usage"
           ],
-          "deck-top": [
+          "phone-top": [
             "widget-pack/agents"
           ]
         }
@@ -77,12 +77,12 @@
       }
     },
     {
-      "id": "deck-only",
+      "id": "pocketop-only",
       "name": {
         "en": "Mac light (phone only)",
         "ko": "mac 밝게 (폰만)"
       },
-      "deck": {
+      "pocketop": {
         "colors": {
           "background": "#ececec",
           "text": "#1d1d1f"

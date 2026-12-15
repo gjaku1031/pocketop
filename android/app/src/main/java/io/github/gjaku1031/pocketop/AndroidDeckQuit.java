@@ -21,12 +21,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 종료 타일의 기기 쪽 ({@link DeckQuit.Device}, #496). 순서는 {@link DeckQuit} 가 정하고, 여기는 단계마다 안드로이드·Deck 의 일을 한다.
+ * 종료 타일의 기기 쪽 ({@link PocketopQuit.Device}, #496). 순서는 {@link PocketopQuit} 가 정하고, 여기는 단계마다 안드로이드·Pocketop 의 일을 한다.
  * 뒷 스레드에서 불리며, 화면·세션 일은 메인 스레드에 넘기고 기다린다. 단계마다 기다림에 상한을 둔다: 끄려고 누른 것이라 하나가 막혀도 다음으로 간다.
  * 로그 태그 {@value #TAG}.
  */
-final class AndroidDeckQuit implements DeckQuit.Device {
-    static final String TAG = "DeckQuit";
+final class AndroidDeckQuit implements PocketopQuit.Device {
+    static final String TAG = "PocketopQuit";
     /** 경주 상주 내리기의 셸 시간 제한 (ms). 게스트 adb 로 붙는 데 보통 1~2초 */
     private static final long RACE_MS = 4_000;
     /** 기준 화면 풀기를 기다리는 시간 (ms) */
@@ -37,33 +37,33 @@ final class AndroidDeckQuit implements DeckQuit.Device {
     private static final long UPDATE_MS = 120_000;
     /** 메인 스레드 일 하나를 기다리는 시간 (ms) */
     private static final long MAIN_MS = 2_000;
-    private final DeckActivity act;
+    private final PocketopActivity act;
     private final Context app;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final int self = android.os.Process.myPid(), uid = android.os.Process.myUid();
     /** 컴포지터 프로세스의 이름 (매니페스트 android:process=":wayland") */
     private final String wayland;
 
-    AndroidDeckQuit(DeckActivity act) {
+    AndroidDeckQuit(PocketopActivity act) {
         this.act = act;
         this.app = act.getApplicationContext();
         this.wayland = app.getPackageName() + ":wayland";
     }
 
-    /** 메인 스레드에서 불린다 ({@link DeckQuit#press}) */
+    /** 메인 스레드에서 불린다 ({@link PocketopQuit#press}) */
     @Override public String longWork() {
-        if (io.github.gjaku1031.pocketop.guest.GuestInstall.get(app).running()) return Texts.get(R.string.deck_quit_ubuntu);
-        if (((DeckApp) app).extensions().busy()) return Texts.get(R.string.deck_quit_extension);
-        String job = DeckMcp.get(app).runningJob();
+        if (io.github.gjaku1031.pocketop.guest.GuestInstall.get(app).running()) return Texts.get(R.string.pocketop_quit_ubuntu);
+        if (((PocketopApp) app).extensions().busy()) return Texts.get(R.string.pocketop_quit_extension);
+        String job = PocketopMcp.get(app).runningJob();
         if (job != null) return job;
-        if (((DeckApp) app).backups().busy()) return Texts.get(R.string.deck_quit_backup);   // 백업 진행 module (#480): 내보내기·가져오기·시험 풀기
+        if (((PocketopApp) app).backups().busy()) return Texts.get(R.string.pocketop_quit_backup);   // 백업 진행 module (#480): 내보내기·가져오기·시험 풀기
         return null;
     }
 
-    @Override public void markOff() { DeckOff.set(app, true); }
+    @Override public void markOff() { PocketopOff.set(app, true); }
 
     @NotShown("종료 단계의 로그")
-    @Override public String run(DeckQuit.Step s) throws Exception {
+    @Override public String run(PocketopQuit.Step s) throws Exception {
         switch (s) {
             case RACE:
                 return onMain(() -> {
@@ -78,16 +78,16 @@ final class AndroidDeckQuit implements DeckQuit.Device {
                     act.session.apps().stopPrograms();   // 먼저: 남아 있으면 데스크탑 끄기가 컴포지터를 두고 데스크탑만 내린다
                     act.quitDesktop();          // 데스크탑 끄기 타일과 같은 길: 컴포지터가 데스크탑을 내리고 제 프로세스를 내린다
                     act.session.stopGuest();    // 로컬 터미널(폰 터미널)의 셸: 다시 뜨지 않게 멈춘다
-                    ((DeckApp) app).services().off();   // 확장의 서비스: 아래의 SIGTERM 에 끝난 것을 다시 띄우지 않게
+                    ((PocketopApp) app).services().off();   // 확장의 서비스: 아래의 SIGTERM 에 끝난 것을 다시 띄우지 않게
                     return "컴포지터에 끝내기를 보냄, 로컬 터미널 셸과 확장의 서비스 멈춤";
                 });
-            case GUEST_TERM: return signal(DeckQuit.guests(procs(), self, uid, wayland), 15, "SIGTERM");
-            case GUEST_KILL: return signal(DeckQuit.guests(procs(), self, uid, null), 9, "SIGKILL");
+            case GUEST_TERM: return signal(PocketopQuit.guests(procs(), self, uid, wayland), 15, "SIGTERM");
+            case GUEST_KILL: return signal(PocketopQuit.guests(procs(), self, uid, null), 9, "SIGKILL");
             case WIRELESS_OFF: return wirelessOff();
             case NOTIFICATIONS:
                 return onMain(() -> {
                     // 서비스를 먼저 멈춘다: START_STICKY 라 멈추지 않은 채 프로세스를 내리면 시스템이 다시 띄운다
-                    act.stopService(new Intent(app, DeckService.class));
+                    act.stopService(new Intent(app, PocketopService.class));
                     app.getSystemService(android.app.NotificationManager.class).cancelAll();
                     return "세션 서비스 멈춤, 알림 지움";
                 });
@@ -96,8 +96,8 @@ final class AndroidDeckQuit implements DeckQuit.Device {
             case TASK: return onMain(() -> { act.finishAndRemoveTask(); return "닫음"; });
             case PROCESS: {
                 // 그 사이 다시 뜬 게스트 프로그램(사용량 읽기 등)이 남지 않게 한 번 더
-                String last = signal(DeckQuit.guests(procs(), self, uid, null), 9, "SIGKILL");
-                // 알림도 한 번 더 (#496 리뷰): 알림 단계 뒤에 온 알림(herdr·MCP 확인)이 남아 그 단추가 Deck 을 다시 깨우지 않게
+                String last = signal(PocketopQuit.guests(procs(), self, uid, null), 9, "SIGKILL");
+                // 알림도 한 번 더 (#496 리뷰): 알림 단계 뒤에 온 알림(herdr·MCP 확인)이 남아 그 단추가 Pocketop 을 다시 깨우지 않게
                 app.getSystemService(android.app.NotificationManager.class).cancelAll();
                 Log.i(TAG, "프로세스 내림 (" + last + ", 알림 다시 지움)");
                 android.os.Process.killProcess(self);
@@ -114,13 +114,13 @@ final class AndroidDeckQuit implements DeckQuit.Device {
     @NotShown("종료 단계의 로그")
     private String update() throws Exception {
         io.github.gjaku1031.pocketop.update.Updater u = io.github.gjaku1031.pocketop.update.Updater.get(app);
-        if (!onMain(() -> { boolean ready = DeckMcp.get(app).updateAtQuit(); if (ready) u.install(); return ready; })) return "없음";
+        if (!onMain(() -> { boolean ready = PocketopMcp.get(app).updateAtQuit(); if (ready) u.install(); return ready; })) return "없음";
         long until = System.currentTimeMillis() + UPDATE_MS;
         while (System.currentTimeMillis() < until && u.state().phase == io.github.gjaku1031.pocketop.update.UpdateState.Phase.INSTALLING) Thread.sleep(200);
         return "설치하지 않음 (" + u.state().phase + ")";
     }
 
-    /** 문라이트: 이 프로세스에 스트림이 있을 때만 (폰 덱을 그리면 생긴다). PC 의 답을 길어야 {@value #MOONLIGHT_MS}ms 기다린다 */
+    /** 문라이트: 이 프로세스에 스트림이 있을 때만 (폰 화면을 그리면 생긴다). PC 의 답을 길어야 {@value #MOONLIGHT_MS}ms 기다린다 */
     @NotShown("종료 단계의 로그")
     private String moonlight() throws Exception {
         CountDownLatch done = new CountDownLatch(1);
@@ -151,7 +151,7 @@ final class AndroidDeckQuit implements DeckQuit.Device {
     @Override public void awaitGuestExit(long ms) throws InterruptedException {
         long until = System.currentTimeMillis() + ms;
         while (System.currentTimeMillis() < until) {
-            if (DeckQuit.awaited(procs(), self, uid, wayland).isEmpty()) return;
+            if (PocketopQuit.awaited(procs(), self, uid, wayland).isEmpty()) return;
             Thread.sleep(100);
         }
     }
@@ -170,17 +170,17 @@ final class AndroidDeckQuit implements DeckQuit.Device {
      * 앱 프로세스(메인·:wayland)는 안드로이드에도 묻는다: release 종류에서는 앱 프로세스가 dumpable 이 아니라,
      * 남의 프로세스를 감추는 /proc(hidepid)에서 같은 uid 끼리도 보이지 않을 수 있다 (#28). 게스트 프로그램은 exec 를 거쳐 보인다
      */
-    private List<DeckQuit.Proc> procs() {
-        List<DeckQuit.Proc> out = scan();
+    private List<PocketopQuit.Proc> procs() {
+        List<PocketopQuit.Proc> out = scan();
         List<android.app.ActivityManager.RunningAppProcessInfo> apps = app.getSystemService(android.app.ActivityManager.class).getRunningAppProcesses();
         if (apps != null) for (android.app.ActivityManager.RunningAppProcessInfo p : apps)
-            if (p.uid == uid && out.stream().noneMatch(x -> x.pid() == p.pid)) out.add(new DeckQuit.Proc(p.pid, p.uid, p.processName, false));
+            if (p.uid == uid && out.stream().noneMatch(x -> x.pid() == p.pid)) out.add(new PocketopQuit.Proc(p.pid, p.uid, p.processName, false));
         return out;
     }
 
-    /** {@code /proc} 의 프로세스들 (Deck 은 같은 uid 의 것만 읽힌다). 사이에 끝난 것은 건너뛴다. 폴더 이름은 숫자(pid)뿐이다 */
-    private static List<DeckQuit.Proc> scan() {
-        List<DeckQuit.Proc> out = new ArrayList<>();
+    /** {@code /proc} 의 프로세스들 (Pocketop 은 같은 uid 의 것만 읽힌다). 사이에 끝난 것은 건너뛴다. 폴더 이름은 숫자(pid)뿐이다 */
+    private static List<PocketopQuit.Proc> scan() {
+        List<PocketopQuit.Proc> out = new ArrayList<>();
         String[] names = new File("/proc").list();
         if (names == null) return out;
         for (String n : names) {
@@ -191,7 +191,7 @@ final class AndroidDeckQuit implements DeckQuit.Device {
                 byte[] cmd = Files.readAllBytes(new File("/proc/" + pid + "/cmdline").toPath());
                 int end = 0;
                 while (end < cmd.length && cmd[end] != 0) end++;
-                out.add(new DeckQuit.Proc(pid, DeckQuit.uid(status), new String(cmd, 0, end, StandardCharsets.UTF_8), DeckQuit.deaf(status)));
+                out.add(new PocketopQuit.Proc(pid, PocketopQuit.uid(status), new String(cmd, 0, end, StandardCharsets.UTF_8), PocketopQuit.deaf(status)));
             } catch (IOException | SecurityException e) {
                 // 그새 끝났거나 남의 프로세스다
             }

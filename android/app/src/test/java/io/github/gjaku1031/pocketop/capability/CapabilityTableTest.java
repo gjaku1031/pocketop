@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.capability.Readings.Found;
 import io.github.gjaku1031.pocketop.capability.Verdict.State;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +19,7 @@ class CapabilityTableTest {
     private static State state(Readings r, Capability c) { return CapabilityTable.of(r).get(c).state(); }
 
     @Test void 노트20_은_기준_화면과_고주사율만_안_된다() {
-        CapabilityTable t = CapabilityTable.of(NOTE20.with(ShellAnswer.parse("deck-capability sfdo=no\ndeck-capability hal=no\n")));
+        CapabilityTable t = CapabilityTable.of(NOTE20.with(ShellAnswer.parse("pocketop-capability sfdo=no\npocketop-capability hal=no\n")));
         assertEquals(State.NO, t.get(Capability.MONITOR_PACING).state());
         assertEquals(State.NO, t.get(Capability.PLUG_HZ).state());
         assertEquals(State.YES, t.get(Capability.KEY_GRAB).state());
@@ -45,7 +45,7 @@ class CapabilityTableTest {
     @Test void DeX_가_있는_폰은_자동_시작에_달렸다() { assertEquals(State.MAYBE, state(NOTE20, Capability.NO_DEX)); }
 
     @Test void 로컬_네트워크가_꺼져_있으면_켜는_길을_알리고_셸의_답은_남는다() {
-        Readings off = NOTE20.with(ShellAnswer.parse("deck-capability sfdo=yes")).localNetwork(false);
+        Readings off = NOTE20.with(ShellAnswer.parse("pocketop-capability sfdo=yes")).localNetwork(false);
         assertEquals(State.YES, state(NOTE20, Capability.LOCAL_NETWORK));
         assertEquals(State.MAYBE, state(off, Capability.LOCAL_NETWORK), "사람이 다시 켤 수 있다");
         assertEquals(State.YES, state(off, Capability.MONITOR_PACING));
@@ -59,9 +59,9 @@ class CapabilityTableTest {
     }
 
     @Test void 설정이_기대는_능력() {
-        assertEquals(Capability.MONITOR_PACING, Capability.ofSetting(DeckSettings.PACESETTER));
-        assertEquals(Capability.PLUG_HZ, Capability.ofSetting(DeckSettings.MONITOR_HZ));
-        assertNull(Capability.ofSetting(DeckSettings.MOUSE_SPEED));
+        assertEquals(Capability.MONITOR_PACING, Capability.ofSetting(PocketopSettings.PACESETTER));
+        assertEquals(Capability.PLUG_HZ, Capability.ofSetting(PocketopSettings.MONITOR_HZ));
+        assertNull(Capability.ofSetting(PocketopSettings.MOUSE_SPEED));
     }
 
     @Test void 확인된_기기는_모델_번호가_같을_때만() {
@@ -70,14 +70,14 @@ class CapabilityTableTest {
     }
 
     @Test void 셸의_답을_읽고_저장한_글을_되읽는다() {
-        ShellAnswer a = ShellAnswer.parse("잡음\r\ndeck-capability sfdo=yes\r\ndeck-capability hal=no\r\n");
+        ShellAnswer a = ShellAnswer.parse("잡음\r\npocketop-capability sfdo=yes\r\npocketop-capability hal=no\r\n");
         assertEquals(new ShellAnswer(Found.YES, Found.NO), a);
         assertTrue(a.complete());
         assertEquals(a, ShellAnswer.parse(a.save()));
     }
 
     @Test void 셸이_한쪽만_답하면_모자란_답이고_앱이_읽은_값을_지우지_않는다() {
-        ShellAnswer a = ShellAnswer.parse("deck-capability hal=yes");
+        ShellAnswer a = ShellAnswer.parse("pocketop-capability hal=yes");
         assertFalse(a.complete());
         assertEquals(Found.NO, NOTE20.with(a).sfdo());
         assertEquals(Found.YES, NOTE20.with(a).hal());

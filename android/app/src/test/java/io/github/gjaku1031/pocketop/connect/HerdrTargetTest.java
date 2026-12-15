@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** 게스트 deck-herdr 가 쓰는 붙은 herdr 표시 "/run/deck/herdr-target" 읽기 (#372, 여러 줄 #412) */
+/** 게스트 pocketop-herdr 가 쓰는 붙은 herdr 표시 "/run/pocketop/herdr-target" 읽기 (#372, 여러 줄 #412) */
 class HerdrTargetTest {
     @Test
     void 머신_이름과_살아_있는_셸_pid() {
@@ -50,8 +50,8 @@ class HerdrTargetTest {
         assertEquals("dev", HerdrTarget.parse("dev 12 desktop", pid -> true), "데스크탑 터미널의 herdr (#412)");
         assertEquals(HerdrTarget.LOCAL, HerdrTarget.parse("@local 12 phone", pid -> true), "폰 터미널의 herdr (#412)");
         assertEquals(HerdrTarget.STALE, HerdrTarget.parse("dev 12 desktop", pid -> false));
-        assertNull(HerdrTarget.parse("dev 12 unknown", pid -> true), "모르는 터미널(DECK_TERM 없음)은 보지 않는다");
-        assertEquals("dev", HerdrTarget.parse("dev 12", pid -> true), "터미널 칸이 없는 옛 줄 (#377 전 deck-herdr)");
+        assertNull(HerdrTarget.parse("dev 12 unknown", pid -> true), "모르는 터미널(POCKETOP_TERM 없음)은 보지 않는다");
+        assertEquals("dev", HerdrTarget.parse("dev 12", pid -> true), "터미널 칸이 없는 옛 줄 (#377 전 pocketop-herdr)");
         assertNull(HerdrTarget.parse("dev 12 desktop x", pid -> true));
     }
 

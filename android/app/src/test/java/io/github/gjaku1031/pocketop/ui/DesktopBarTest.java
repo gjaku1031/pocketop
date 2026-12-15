@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
  */
 class DesktopBarTest {
     /** 글자 수로 재는 붓 */
-    static final DeckPaint FAKE = new DeckPaint() {
+    static final PocketopPaint FAKE = new PocketopPaint() {
         @Override public float measure(String s, float size, Weight w) { return s.length() * size * 0.5f; }
         @Override public float ascent(float size, Weight w) { return -0.9f * size; }
         @Override public float descent(float size, Weight w) { return 0.25f * size; }
@@ -128,7 +128,7 @@ class DesktopBarTest {
         JSONArray ops = c.getJSONArray("ops");
         assertEquals("r", ops.getJSONArray(0).getString(0));
         assertEquals("c", ops.getJSONArray(1).getString(0), "글은 위젯이 매분 채운다");
-        assertEquals(TopBarLayout.chipWidth(FAKE.measure("12.06 17:13 (일)", TopBarLayout.TEXT, DeckPaint.Weight.MEDIUM)),
+        assertEquals(TopBarLayout.chipWidth(FAKE.measure("12.06 17:13 (일)", TopBarLayout.TEXT, PocketopPaint.Weight.MEDIUM)),
                 (float) c.getDouble("w"), 0.01);
     }
 
@@ -346,7 +346,7 @@ class DesktopBarTest {
 
     @Test
     void 넘는_글은_끝을_말줄임으로() throws Exception {
-        assertEquals("abcd", FAKE.fit("abcd", 100, 10, DeckPaint.Weight.REGULAR));
-        assertEquals("ab…", FAKE.fit("abcdefgh", 15, 10, DeckPaint.Weight.REGULAR), "세 글자가 들어가면 둘 + …");
+        assertEquals("abcd", FAKE.fit("abcd", 100, 10, PocketopPaint.Weight.REGULAR));
+        assertEquals("ab…", FAKE.fit("abcdefgh", 15, 10, PocketopPaint.Weight.REGULAR), "세 글자가 들어가면 둘 + …");
     }
 }

@@ -5,7 +5,7 @@ set -u
 export HOME=/root XDG_RUNTIME_DIR=/tmp/xdg LANG=C.UTF-8 XDG_CURRENT_DESKTOP=KDE WAYLAND_DISPLAY=wayland-5
 if [ "${1:-}" != in ]; then mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; exec dbus-run-session -- bash "$0" in; fi
 # shellcheck source=tools/rootfs/plasma-container/desktop-lib.sh
-. /deck/desktop-lib.sh
+. /pocketop/desktop-lib.sh
 trap 'chmod -R a+rwX /out' EXIT
 (unset WAYLAND_DISPLAY; KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 KWIN_COMPOSE=Q exec kwin_wayland --virtual --socket wayland-5 --no-lockscreen) >> /out/kwin.log 2>&1 &
 until_ 20 test -S "$XDG_RUNTIME_DIR/wayland-5" || { echo "FAIL KWin 이 뜨지 않음"; exit 1; }
@@ -17,7 +17,7 @@ lib kernel32 CreateFileW CreateThread ExitProcess GetStdHandle GlobalLock Global
 lib user32 CloseClipboard CreateWindowExW DefWindowProcW DispatchMessageW GetClipboardData GetMessageW IsClipboardFormatAvailable OpenClipboard \
   PostMessageW RegisterClassExW RegisterClipboardFormatW
 lib gdi32 GetObjectW
-if ! clang --target=aarch64-pc-windows-msvc -std=c11 -fshort-wchar -ffreestanding -fno-stack-protector -fno-builtin -Os -Wall -Werror -c /deck/wine-paste.c -o "$w/paste.obj" ||
+if ! clang --target=aarch64-pc-windows-msvc -std=c11 -fshort-wchar -ffreestanding -fno-stack-protector -fno-builtin -Os -Wall -Werror -c /pocketop/wine-paste.c -o "$w/paste.obj" ||
   ! lld-link /nologo /entry:start /subsystem:windows /nodefaultlib /out:/tmp/paste.exe "$w/paste.obj" "$w/kernel32.lib" "$w/user32.lib" "$w/gdi32.lib"; then
   echo "FAIL 시험 프로그램 빌드"; exit 1
 fi

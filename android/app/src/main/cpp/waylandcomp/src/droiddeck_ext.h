@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-12). 고친 곳은 "Deck:" 주석, 목록은 docs/third-party.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 docs/third-party.md
 #pragma once
 #include <stdint.h>
 #include <wayland-server.h>
@@ -17,7 +17,7 @@ struct wl_resource *droiddeck_ime_target(void);
 void droiddeck_surface_scene_origin(struct wl_resource *surface, int *x, int *y);
 void droiddeck_inject_key(uint32_t evdev, int pressed);
 
-void droiddeck_on_clipboard_text(const char *utf8, int len, int secret); /* Deck: secret = 복사한 앱이 비밀로 표시함 (Pocketop #160) */
+void droiddeck_on_clipboard_text(const char *utf8, int len, int secret); /* Pocketop: secret = 복사한 앱이 비밀로 표시함 (Pocketop #160) */
 void droiddeck_on_text_input(int enabled, const char *program, int x, int y, int w, int h);
 
 

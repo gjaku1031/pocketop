@@ -31,8 +31,8 @@ public final class BuiltinWidgets {
      * 여기서 꺼도 칸을 다시 켜면 앞의 모습 그대로다
      */
     public static final List<Widget> WITHOUT_SIDE = List.of(
-            new Widget(OWNER + "top-clock", Widget.Slot.DECK_TOP, Widget.Shape.TEXT, null, new Widget.Builtin(CLOCK)),
-            new Widget(OWNER + "top-battery", Widget.Slot.DECK_TOP, Widget.Shape.BATTERY, null, new Widget.Builtin(BATTERY)));
+            new Widget(OWNER + "top-clock", Widget.Slot.PHONE_TOP, Widget.Shape.TEXT, null, new Widget.Builtin(CLOCK)),
+            new Widget(OWNER + "top-battery", Widget.Slot.PHONE_TOP, Widget.Shape.BATTERY, null, new Widget.Builtin(BATTERY)));
 
     /**
      * 데스크탑 막대에 앱이 그리는 칩 (기획서 8.1, #159). 값과 모양은 {@code ui.DesktopBar} 가 내고 여기서는 켬·끔과 차례만 맡는다: 엔진에 넘기지 않는다.
@@ -68,12 +68,12 @@ public final class BuiltinWidgets {
         List<Widget> all = own();
         all.addAll(more);
         if (side) return all;
-        all.removeIf(w -> w.slot() == Widget.Slot.DECK_SIDE);
+        all.removeIf(w -> w.slot() == Widget.Slot.PHONE_SIDE);
         all.addAll(WITHOUT_SIDE);
         return all;
     }
 
-    /** 막대 칩의 위젯 id. name = deck-bar.json 의 칩 id ({@code connect}, {@code machine}, …) */
+    /** 막대 칩의 위젯 id. name = pocketop-bar.json 의 칩 id ({@code connect}, {@code machine}, …) */
     public static String barId(String name) { return OWNER + "bar-" + name; }
 
     /** 위젯의 id 를 차례대로 */
@@ -88,6 +88,6 @@ public final class BuiltinWidgets {
     }
 
     private static Widget side(String name, Widget.Shape shape, String source) {
-        return new Widget(OWNER + name, Widget.Slot.DECK_SIDE, shape, null, new Widget.Builtin(source));
+        return new Widget(OWNER + name, Widget.Slot.PHONE_SIDE, shape, null, new Widget.Builtin(source));
     }
 }

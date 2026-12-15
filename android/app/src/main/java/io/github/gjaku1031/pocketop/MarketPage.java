@@ -16,7 +16,7 @@ import io.github.gjaku1031.pocketop.extension.Extensions;
 import io.github.gjaku1031.pocketop.extension.Market;
 import io.github.gjaku1031.pocketop.extension.MarketDesk;
 import io.github.gjaku1031.pocketop.failure.FailureText;
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
@@ -105,7 +105,7 @@ final class MarketPage {
         show(desk.state(), settings);   // 받는 중에 다시 열면 상태가 그대로라 아무도 그리지 않는다: 앞에 고른 확장이 남아 보인다
     }
 
-    /** 새로 세운 폰 덱의 페이지가 앞의 페이지에서 보던 것을 잇는다 (#43). 그리기는 바로 뒤의 {@link #show} 가 한다 */
+    /** 새로 세운 폰 화면의 페이지가 앞의 페이지에서 보던 것을 잇는다 (#43). 그리기는 바로 뒤의 {@link #show} 가 한다 */
     void succeed(MarketPage old) {
         tab = old.tab;
         picked = old.picked;
@@ -329,11 +329,11 @@ final class MarketPage {
     }
 
     /** @param of 부품이면 그 이름: 어느 줄이 누구 것인지 가른다. 고른 확장이면 null */
-    private void declared(String of, List<DeckRequest.Group> groups) {
+    private void declared(String of, List<PocketopRequest.Group> groups) {
         if (groups.isEmpty()) return;
         if (of != null) add(Texts.get(R.string.market_component, of), 14, TileGrid.TEXT, true);
         add(Texts.get(R.string.market_declared), 13, TileGrid.SUB, false);
-        for (DeckRequest.Group g : groups) {
+        for (PocketopRequest.Group g : groups) {
             add(g.title(), 14, g.loud() ? TileGrid.BAD : TileGrid.TEXT, true);
             for (String l : g.lines()) add(l, 13, TileGrid.SUB, false);
         }

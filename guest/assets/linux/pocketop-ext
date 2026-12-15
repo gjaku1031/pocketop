@@ -12,11 +12,11 @@ import shlex
 import socket
 import sys
 
-SOCKET = os.environ.get("POCKETOP_EXT_SOCKET", "/run/deck/ext.sock")
+SOCKET = os.environ.get("POCKETOP_EXT_SOCKET", "/run/pocketop/ext.sock")
 LOST, BAD = 5, 6
 
-# 글은 앱의 언어로 (#12): 앱이 DECK_LANG 을 넘기고, 없으면 LANG
-KO = next((v for v in map(os.environ.get, ("DECK_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
+# 글은 앱의 언어로 (#12): 앱이 POCKETOP_LANG 을 넘기고, 없으면 LANG
+KO = next((v for v in map(os.environ.get, ("POCKETOP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
 
 
 def t(ko, en):

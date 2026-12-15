@@ -77,7 +77,7 @@ public final class ExtensionSettings {
     private final SettingStore guest, phone;
     /** 앱의 배경 사진의 원본. 우분투를 깔거나 지우거나 바꿔도 남는다. 게스트에는 모니터에 걸 사본만 간다 ({@link #copied}) */
     private final SettingStore own;
-    /** 폰 덱의 배경. 값을 읽고 차례에 적는 동안 이 잠금을 잡는다. this 를 쥔 채 잡지 않는다: 그림을 줄이는 동안에도 화면은 값을 읽는다 */
+    /** 폰 화면의 배경. 값을 읽고 차례에 적는 동안 이 잠금을 잡는다. this 를 쥔 채 잡지 않는다: 그림을 줄이는 동안에도 화면은 값을 읽는다 */
     private final WallpaperTurns wallpapers;
     private final Port port;
     private final Consumer<ExtensionSetting> failed;
@@ -120,7 +120,7 @@ public final class ExtensionSettings {
     public synchronized List<Shown> app() {
         Map<String, Object> v = values.getOrDefault(ExtensionSetting.APP, Map.of());
         List<Shown> out = new ArrayList<>();
-        for (ExtensionSetting s : items(ExtensionSetting.APP)) if (s.deck() || desktop) out.add(new Shown(s, v.getOrDefault(s.id(), s.def()), false));
+        for (ExtensionSetting s : items(ExtensionSetting.APP)) if (s.pocketop() || desktop) out.add(new Shown(s, v.getOrDefault(s.id(), s.def()), false));
         return List.copyOf(out);
     }
 
@@ -147,12 +147,12 @@ public final class ExtensionSettings {
         wallpapers(ext, id, true);
     }
 
-    /** 그 항목이 배경이면 폰 덱과 모니터에 건다 */
+    /** 그 항목이 배경이면 폰 화면과 모니터에 건다 */
     private void wallpapers(String ext, String id, boolean chosen) {
         ExtensionSetting s = find(ext, id);
         if (s == null) return;   // 그새 지워졌으면 settled 가 뺀다
         if (s.desktop()) hang(ext);
-        if (s.deck()) synchronized (wallpapers) { wallpaper(ext, chosen); }
+        if (s.pocketop()) synchronized (wallpapers) { wallpaper(ext, chosen); }
     }
 
     /**
@@ -194,7 +194,7 @@ public final class ExtensionSettings {
         Path ready = Files.createTempFile(port.scratch().toPath(), "picture", null);
         try {
             painter.paint(ready.toFile());
-            if (s.deck()) wallpapers.look(ready.toFile());
+            if (s.pocketop()) wallpapers.look(ready.toFile());
             // 폰에 둔 것도 값은 우분투로 옮긴 뒤의 경로다 (adopt)
             String home = "/" + declared.guestRoot().toPath().relativize(guest.home.toPath()) + "/";
             return write(s.ext(), s.id(), now -> {
@@ -247,11 +247,11 @@ public final class ExtensionSettings {
     }
 
     /**
-     * 폰에만 있는 확장의 것은 앱이 쓰는 것뿐이다: 앱에 든 기능을 여는 줄과 폰 덱의 배경. 나머지는 값을 읽을 프로그램이 게스트에서 돈다
+     * 폰에만 있는 확장의 것은 앱이 쓰는 것뿐이다: 앱에 든 기능을 여는 줄과 폰 화면의 배경. 나머지는 값을 읽을 프로그램이 게스트에서 돈다
      */
     private static List<ExtensionSetting> items(Declared.Item i) {
         List<ExtensionSetting> all = ExtensionSetting.of(i.manifest(), i.name());
-        return i.entry().onPhone() ? all.stream().filter(s -> s.type() == ExtensionSetting.Type.BUILTIN || s.deck()).collect(java.util.stream.Collectors.toList()) : all;
+        return i.entry().onPhone() ? all.stream().filter(s -> s.type() == ExtensionSetting.Type.BUILTIN || s.pocketop()).collect(java.util.stream.Collectors.toList()) : all;
     }
 
     private List<ExtensionSetting> items(String ext) {
@@ -273,7 +273,7 @@ public final class ExtensionSettings {
     // ================= apply =================
     /**
      * 깔린 것이 달라졌을 수 있고, 확장을 쓸 수 있다 ({@link Services} 가 프로그램을 띄우기 바로 앞에서 부른다): 확장이 읽을 파일에 모든 항목의
-     * 값이 있게 하고, 미룬 apply 를 돌리고, 폰 덱의 배경을 값에 맞춘다
+     * 값이 있게 하고, 미룬 apply 를 돌리고, 폰 화면의 배경을 값에 맞춘다
      */
     public void settled() {
         List<String> due = new ArrayList<>();
@@ -323,7 +323,7 @@ public final class ExtensionSettings {
     /** 우분투로 옮겨진 확장: 폰에 두었던 그림을 가져온다. 다른 값은 폰에 없다 */
     private void adopt(String ext, List<ExtensionSetting> items) throws IOException {
         if (!phone.folder(ext).exists()) return;
-        for (ExtensionSetting s : items) if (s.deck()) {
+        for (ExtensionSetting s : items) if (s.pocketop()) {
             String value = (String) phone.read(ext, items).get(s.id());
             File image = phone.picture(s, value);
             if (!image.isFile()) continue;
@@ -333,9 +333,9 @@ public final class ExtensionSettings {
         phone.remove(ext);
     }
 
-    // ================= 폰 덱의 배경 =================
+    // ================= 폰 화면의 배경 =================
     /**
-     * 그 확장의 배경을 지금 값에 맞춘다 (규격 3.8 의 deck). wallpapers 의 잠금을 쥐고 부른다
+     * 그 확장의 배경을 지금 값에 맞춘다 (규격 3.8 의 pocketop). wallpapers 의 잠금을 쥐고 부른다
      *
      * @param chosen 사람이 지금 골랐다
      */
@@ -346,7 +346,7 @@ public final class ExtensionSettings {
             List<ExtensionSetting> items = items(ext);
             // 목록에 없어도 기록이 있으면 곧 돌아온다 (우분투를 다시 까는 중)
             if (items.isEmpty() && item(ext) == null && !gone(ext)) return;
-            for (ExtensionSetting s : items) if (s.deck()) {
+            for (ExtensionSetting s : items) if (s.pocketop()) {
                 value = (String) store(ext).read(ext, items).get(s.id());
                 if (!value.isEmpty()) image = store(ext).picture(s, value);
             }
@@ -355,7 +355,7 @@ public final class ExtensionSettings {
         try {
             wallpapers.set(ext, value, image, chosen, Map.of());
         } catch (IOException e) {
-            Log.w(Extensions.TAG, ext + " 의 그림을 폰 덱의 배경으로 하지 못함", e);   // 다음에 다시 해 본다
+            Log.w(Extensions.TAG, ext + " 의 그림을 폰 화면의 배경으로 하지 못함", e);   // 다음에 다시 해 본다
         }
     }
 

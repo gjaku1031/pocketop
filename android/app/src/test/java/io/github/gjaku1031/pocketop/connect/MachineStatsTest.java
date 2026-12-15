@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** 머신 probe 출력(guest/assets/linux/deck-machine-probe) 읽기 (#372). 값은 devbox 에서 돌린 출력을 셈하기 쉽게 고친 것 */
+/** 머신 probe 출력(guest/assets/linux/pocketop-machine-probe) 읽기 (#372). 값은 devbox 에서 돌린 출력을 셈하기 쉽게 고친 것 */
 public class MachineStatsTest {
     /** 두 번의 /proc 사이 0.5초: CPU 20% (코어 0 은 40%, 1 은 0%), 망 ↓100K/s ↑2K/s */
     public static final String SAMPLE = String.join("\n",

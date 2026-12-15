@@ -30,7 +30,7 @@ public class CursorPicture {
     public int[] colors() { return colors; }
 
     /**
-     * 이 그림을 배율 s 로 담는 레이어: {너비, 높이, 가리키는 자리 x, 가리키는 자리 y} (px). {@link DeckArrow#box} 와 같은 꼴이다:
+     * 이 그림을 배율 s 로 담는 레이어: {너비, 높이, 가리키는 자리 x, 가리키는 자리 y} (px). {@link PocketopArrow#box} 와 같은 꼴이다:
      * 레이어의 왼쪽 위를 "커서 자리 − 가리키는 자리" 에 두면 기준점이 커서 자리에 온다. 기준점이 그림 밖이면 가장자리로 당긴다.
      * 그림이 없으면(숨김) 모두 0
      */

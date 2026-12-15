@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.ui;
 /**
  * 타일 격자의 자리 계산 ({@link TileGrid}, #464). 정사각형 타일을 줄마다 왼쪽부터 놓고 격자를 가로 가운데에 둔다.
  * 크기는 세로로 {@code fitRows} 줄이 꼭 들어가고 너비에도 맞게. 줄이 그보다 많아지면 타일을 줄여 다 들어가게 한다 (카메라가 여럿 붙은 카메라 페이지).
- * 폰 덱의 오른쪽 칸을 끄면({@code wide}) 크기는 그대로 두고 넓어진 만큼 한 줄에 더 놓는다 (#140).
+ * 폰 화면의 오른쪽 칸을 끄면({@code wide}) 크기는 그대로 두고 넓어진 만큼 한 줄에 더 놓는다 (#140).
  * 안드로이드 클래스를 쓰지 않는다 (JVM 시험).
  */
 public final class TileLayout {
@@ -12,7 +12,7 @@ public final class TileLayout {
     /** 타일 사이 틈 (px): 높이의 3.5%, 적어도 14px (옛 TileGrid 와 같다) */
     static float gap(int h) { return Math.max(14, h * 0.035f); }
 
-    /** 타일이 쓰는 너비: 오른쪽 칸이 보일 때 화면의 2/3 ({@code PhoneDeck} 의 나눔) */
+    /** 타일이 쓰는 너비: 오른쪽 칸이 보일 때 화면의 2/3 ({@code PhoneScreen} 의 나눔) */
     private static int beside(int w, boolean wide) { return wide ? w * 2 / 3 : w; }
 
     /** rows 줄이 들어가는 타일의 한 변 */

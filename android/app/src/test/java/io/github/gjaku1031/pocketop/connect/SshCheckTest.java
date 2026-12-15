@@ -35,7 +35,7 @@ class SshCheckTest {
         assertEquals(SshCheck.State.UNREACHABLE, SshCheck.of(255, null, false, 20).state);
     }
 
-    @Test void Deck_의_상한을_넘겨_죽였으면_닿지_않음() {
+    @Test void Pocketop_의_상한을_넘겨_죽였으면_닿지_않음() {
         SshCheck r = SshCheck.of(-1, "Permission denied", true, 9000);
         assertEquals(SshCheck.State.UNREACHABLE, r.state);
         assertEquals("닿지 않음", r.text());

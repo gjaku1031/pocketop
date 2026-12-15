@@ -5,7 +5,7 @@
 #   kakaotalk setup    설치 파일을 새로 받아 설치 창을 다시 연다 (저절로 올라가다 고장 났을 때). 로그인과 대화는 남는다
 #   kakaotalk verify <파일>   그 파일이 카카오가 서명한 것인지만 본다
 set -uo pipefail
-case ${DECK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
+case ${POCKETOP_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
 t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 URL=https://app-pc.kakaocdn.net/talk/win32/x64/KakaoTalk_Setup.exe
 folder=$HOME/.local/share/kakaotalk
@@ -39,7 +39,7 @@ watch() { # watch <명령…>: 오래 걸리는 일을 하면서 진행 창을 �
 close() { [ ${#progress[@]} -eq 0 ] || qdbus6 "${progress[@]}" close > /dev/null 2>&1; progress=(); }
 finish() { opened; close; [ -z "$work" ] || rm -rf "${work:?}"; }
 
-# 설치 창과 카카오톡의 창은 뜨기까지 수십 초 걸리고 그동안 아무것도 보이지 않는다. 그 사이 폰 덱 오른쪽 칸에 '여는 중' 을 두고,
+# 설치 창과 카카오톡의 창은 뜨기까지 수십 초 걸리고 그동안 아무것도 보이지 않는다. 그 사이 폰 화면 오른쪽 칸에 '여는 중' 을 두고,
 # 창이 뜨거나 띄운 것이 끝나면 거둔다 (규격 4.3 notify·clear). 거두기가 없는 앱(0.5.2 전)은 줄이 폰의 알림창에 남으므로
 # 거두기부터 해 보고 된 앱에만 알린다
 OPENING=300   # 초. 이만큼 지나도 창이 없으면 그래도 거둔다: 뜨지 못한 것을 '여는 중' 으로 남겨 두지 않는다. 서버에서는 설치 창·로그인 창 모두 1분 안에 떴다

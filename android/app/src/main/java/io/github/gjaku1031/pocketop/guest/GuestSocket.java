@@ -9,7 +9,7 @@ import java.io.File;
 import java.io.IOException;
 
 /**
- * 게스트의 프로그램이 앱에 붙는 파일 소켓 하나: 앱의 {@code files/.wayland-rt/<이름>} = 게스트의 {@code /run/deck/<이름>}.
+ * 게스트의 프로그램이 앱에 붙는 파일 소켓 하나: 앱의 {@code files/.wayland-rt/<이름>} = 게스트의 {@code /run/pocketop/<이름>}.
  * 폴더가 앱 전용(0700)이라 앱의 uid 만 닿고, 붙은 쪽의 uid 를 한 번 더 본다. 연결마다 스레드 하나이고, 할 일이 끝나면 닫는다.
  */
 public final class GuestSocket {
@@ -51,7 +51,7 @@ public final class GuestSocket {
             Log.w(tag, "소켓을 열지 못함: " + path, e);
             return;
         }
-        Log.i(tag, path + " 열림 (게스트의 /run/deck/" + path.getName() + ")");
+        Log.i(tag, path + " 열림 (게스트의 /run/pocketop/" + path.getName() + ")");
         while (true) {
             LocalSocket c;
             try {

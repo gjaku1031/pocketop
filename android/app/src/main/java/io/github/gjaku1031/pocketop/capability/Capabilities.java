@@ -18,8 +18,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * 셸이 한 번 답하고({@link #needsShell}), 그 답은 안드로이드가 갱신될 때까지 간직한다. 아무 스레드에서나 부른다.
  */
 public final class Capabilities {
-    static final String TAG = "DeckCapability";
-    private static final String PREFS = "deck-capability", BUILD = "build", SHELL = "shell", TOLD = "told";
+    static final String TAG = "PocketopCapability";
+    private static final String PREFS = "pocketop-capability", BUILD = "build", SHELL = "shell", TOLD = "told";
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static Capabilities instance;

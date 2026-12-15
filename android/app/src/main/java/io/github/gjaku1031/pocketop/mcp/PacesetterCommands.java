@@ -5,7 +5,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
  * 기준 화면 명령 (#301 기능 표 "기준 화면 상태·다시 걸기·켜기/끄기 → MCP / 페어링 코드는 폰 알림 답장").
- * 켜기·끄기는 설정 키 {@code pacesetter} 다 ({@code settings_set pacesetter on|off}). 페어링 코드는 지금처럼 Deck 알림의 '코드 입력'
+ * 켜기·끄기는 설정 키 {@code pacesetter} 다 ({@code settings_set pacesetter on|off}). 페어링 코드는 지금처럼 Pocketop 알림의 '코드 입력'
  * 답장 칸으로 받는다 ({@code pacesetter.PairingReceiver}) — MCP 를 거치지 않는다. 일은 {@code pacesetter.MonitorPacesetter} 가 한다.
  */
 public final class PacesetterCommands {

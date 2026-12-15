@@ -6,7 +6,7 @@ import com.limelight.binding.input.KeyboardTranslator;
 
 /**
  * 안드로이드 키 → 스트림 PC 의 키 (Windows 가상 키, #85). 표는 상류 {@link KeyboardTranslator} 것이고,
- * 거기 없는 키보드의 한/영·한자 키만 Deck 이 더한다 (상류 파일은 고치지 않는다).
+ * 거기 없는 키보드의 한/영·한자 키만 Pocketop 이 더한다 (상류 파일은 고치지 않는다).
  */
 final class StreamKeys {
     static final int VK_HANJA = 0x19;

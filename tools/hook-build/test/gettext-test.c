@@ -29,36 +29,36 @@ int main(int argc, char **argv) {
     const char *how = argv[1], *dir = argv[2], *want = argv[3], *got = NULL;
     if (!setlocale(LC_ALL, "")) { puts("setlocale 실패"); return 1; }
     if (!strcmp(how, "bind")) {   // 흔한 길: bindtextdomain + textdomain + gettext
-        char *r = bindtextdomain("decktest", dir);
+        char *r = bindtextdomain("pocketoptest", dir);
         if (!r || strcmp(r, dir)) { printf("bindtextdomain 의 답이 준 폴더가 아님: %s\n", r ? r : "NULL"); return 1; }
-        r = bindtextdomain("decktest", NULL);
+        r = bindtextdomain("pocketoptest", NULL);
         if (!r || strcmp(r, dir)) { printf("물었을 때의 답이 준 폴더가 아님: %s\n", r ? r : "NULL"); return 1; }
-        textdomain("decktest");
+        textdomain("pocketoptest");
         got = gettext("hello");
     } else if (!strcmp(how, "dgettext")) {   // 라이브러리의 길 (KI18n, GTK)
-        bindtextdomain("decktest", dir);
-        got = dgettext("decktest", "hello");
+        bindtextdomain("pocketoptest", dir);
+        got = dgettext("pocketoptest", "hello");
     } else if (!strcmp(how, "switch")) {   // 폴더를 번갈아 바꾼다 (언어가 여럿인 KDE): 답은 늘 지금 폴더, 메모리는 늘지 않는다
         const char *dirs[] = { "/opt/none/locale", dir };
-        char *first[2] = { bindtextdomain("decktest", dirs[0]), bindtextdomain("decktest", dirs[1]) };
+        char *first[2] = { bindtextdomain("pocketoptest", dirs[0]), bindtextdomain("pocketoptest", dirs[1]) };
         size_t before = mallinfo2().uordblks;
         for (int i = 0; i < 20000; i++) {
-            char *r = bindtextdomain("decktest", dirs[i % 2]), *asked = bindtextdomain("decktest", NULL);
+            char *r = bindtextdomain("pocketoptest", dirs[i % 2]), *asked = bindtextdomain("pocketoptest", NULL);
             if (!r || !asked || strcmp(r, dirs[i % 2]) || strcmp(asked, dirs[i % 2])) { printf("%d번째 답이 지금 폴더가 아님\n", i); return 1; }
         }
         size_t after = mallinfo2().uordblks;
         if (after > before + 4096) { printf("번갈아 바꾸니 %zu 바이트가 늘었다\n", after - before); return 1; }
         if (strcmp(first[0], dirs[0]) || strcmp(first[1], dirs[1])) { puts("처음에 받은 답이 바뀌었다"); return 1; }
-        got = dgettext("decktest", "hello");
+        got = dgettext("pocketoptest", "hello");
     } else if (!strcmp(how, "unbound")) {   // 폴더를 주지 않으면 glibc 안에 박힌 /usr/share/locale
-        char *r = bindtextdomain("decktest", NULL);
+        char *r = bindtextdomain("pocketoptest", NULL);
         if (!r || strcmp(r, "/usr/share/locale")) { printf("주지 않았을 때의 답이 다름: %s\n", r ? r : "NULL"); return 1; }
-        textdomain("decktest");
+        textdomain("pocketoptest");
         got = gettext("hello");
     } else if (!strcmp(how, "command")) {   // gettext 명령이 하는 대로: TEXTDOMAINDIR 이 있을 때만 폴더를 정한다
         const char *env = getenv("TEXTDOMAINDIR");
-        if (env && env[0]) bindtextdomain("decktest", env);
-        got = dcgettext("decktest", "hello", LC_MESSAGES);
+        if (env && env[0]) bindtextdomain("pocketoptest", env);
+        got = dcgettext("pocketoptest", "hello", LC_MESSAGES);
     } else if (!strcmp(how, "strerror")) {   // glibc 자신의 글 (libc.mo)
         got = strerror(2);
     } else return 2;

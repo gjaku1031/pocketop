@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.notice.TestNotices;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,8 +32,8 @@ class ThemeWorkTest {
     @BeforeEach void make() {
         port = new FakeExtensionPort(dir.toFile());
         Map<String, Object> m = FakeExtensionPort.manifest("look", "1.0.0");
-        m.put("themes", Examples.array(Examples.object("id", "a", "name", Examples.object("en", "A"), "deck", Examples.object("font", "mono")),
-                Examples.object("id", "b", "name", Examples.object("en", "B"), "deck", Examples.object("colors", Examples.object("background", "#102030")))));
+        m.put("themes", Examples.array(Examples.object("id", "a", "name", Examples.object("en", "A"), "pocketop", Examples.object("font", "mono")),
+                Examples.object("id", "b", "name", Examples.object("en", "B"), "pocketop", Examples.object("colors", Examples.object("background", "#102030")))));
         port.installed(m, "file");
         work = new ThemeWork(new Extensions(port, TestNotices.make()), later::add, later::add, r -> told.add(r.title()));
         work.addObserver(() -> states.add(work.doing()));
@@ -47,10 +47,10 @@ class ThemeWorkTest {
         assertEquals("look/a", work.doing());
         pick("look/b");   // 하는 동안 또 누른 것은 흘린다
         run();
-        assertEquals("mono", port.deck.get(DeckSettings.DECK_FONT));
+        assertEquals("mono", port.pocketop.get(PocketopSettings.PHONE_FONT));
         pick(ThemeWork.NONE);
         run();
-        assertTrue(port.deck.saved.isEmpty(), port.deck.saved.toString());
+        assertTrue(port.pocketop.saved.isEmpty(), port.pocketop.saved.toString());
         assertEquals(List.of("테마를 입혔어요", "테마를 해제했어요"), told);
         assertEquals(Arrays.asList("look/a", null, "", null), states);
         assertEquals(List.of(), asked);
@@ -59,19 +59,19 @@ class ThemeWorkTest {
     @Test void 바뀐_것이_있으면_묻고_답대로_한다() {
         pick("look/a");
         run();
-        port.deck.saved.put(DeckSettings.DECK_FONT, "system");
+        port.pocketop.saved.put(PocketopSettings.PHONE_FONT, "system");
         pick(ThemeWork.NONE);
         run();
         assertEquals(List.of(List.of("폰 화면의 글꼴")), asked);
         assertNull(work.doing(), "묻는 동안 다른 것을 눌러도 된다: 답하지 않으면 아무 일도 없다");
-        assertEquals("system", port.deck.get(DeckSettings.DECK_FONT));
+        assertEquals("system", port.pocketop.get(PocketopSettings.PHONE_FONT));
         work.go("look/b", true);
         run();
-        assertEquals("system", port.deck.get(DeckSettings.DECK_FONT), "지금 그대로 두기");
-        assertEquals("#102030", port.deck.get(DeckSettings.DECK_COLOR));
+        assertEquals("system", port.pocketop.get(PocketopSettings.PHONE_FONT), "지금 그대로 두기");
+        assertEquals("#102030", port.pocketop.get(PocketopSettings.PHONE_COLOR));
         work.go(ThemeWork.NONE, false);
         run();
-        assertEquals(Map.of(DeckSettings.DECK_FONT, "system"), port.deck.saved);
+        assertEquals(Map.of(PocketopSettings.PHONE_FONT, "system"), port.pocketop.saved);
     }
 
     @Test void 할_수_없으면_까닭을_알리고_다시_누를_수_있다() {

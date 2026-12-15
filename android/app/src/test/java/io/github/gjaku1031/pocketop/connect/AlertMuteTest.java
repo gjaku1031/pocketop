@@ -21,11 +21,11 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Collections;
 import java.util.List;
 
-/** 머신의 폰 알림 끄기 목록 고치기: 앱이 만든 명령 줄을 진짜 sh 와 deck-machine-probe 로 돌린다 (HOME 은 임시 폴더) */
+/** 머신의 폰 알림 끄기 목록 고치기: 앱이 만든 명령 줄을 진짜 sh 와 pocketop-machine-probe 로 돌린다 (HOME 은 임시 폴더) */
 class AlertMuteTest {
     @TempDir Path home;
 
-    Path file() { return home.resolve(".config/deck/alert-mute"); }
+    Path file() { return home.resolve(".config/pocketop/alert-mute"); }
 
     String text() throws IOException { return new String(Files.readAllBytes(file()), StandardCharsets.UTF_8); }
 
@@ -37,7 +37,7 @@ class AlertMuteTest {
     /** MachineLink 처럼 probe 파일과 명령 한 줄을 sh 의 표준 입력으로 넣는다 */
     MachineAlerts run(String command) throws Exception {
         File out = home.resolve("out").toFile(), in = home.resolve("in").toFile();
-        String probe = new String(Files.readAllBytes(new File("../../guest/assets/linux/deck-machine-probe").toPath()), StandardCharsets.UTF_8);
+        String probe = new String(Files.readAllBytes(new File("../../guest/assets/linux/pocketop-machine-probe").toPath()), StandardCharsets.UTF_8);
         Files.write(in.toPath(), (probe + "\n" + command + "\n").getBytes(StandardCharsets.UTF_8));
         ProcessBuilder pb = new ProcessBuilder("sh", "-s").directory(home.toFile()).redirectInput(in).redirectErrorStream(true).redirectOutput(out);
         pb.environment().put("HOME", home.toString());
@@ -112,7 +112,7 @@ class AlertMuteTest {
         assertTrue(Files.isSymbolicLink(file()));
         assertEquals("lead\nb\n", text());
         assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(real)));
-        try (var s = Files.list(home)) { assertFalse(s.anyMatch(p -> p.toString().contains(".deck-"))); }
+        try (var s = Files.list(home)) { assertFalse(s.anyMatch(p -> p.toString().contains(".pocketop-"))); }
     }
 
     @Test
@@ -127,6 +127,6 @@ class AlertMuteTest {
         write(String.join("", Collections.nCopies(199, "# 메모\n")));
         assertEquals(Result.ADDED, edit(true, "a").result);
         assertEquals(Result.FULL, edit(true, "b").result);
-        assertEquals(List.of("a"), run("deck_agents").names());
+        assertEquals(List.of("a"), run("pocketop_agents").names());
     }
 }

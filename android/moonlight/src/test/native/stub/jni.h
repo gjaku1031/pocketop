@@ -1,4 +1,4 @@
-// 호스트 시험용: deck_network.c 가 쓰는 JNI 이름만
+// 호스트 시험용: pocketop_network.c 가 쓰는 JNI 이름만
 #pragma once
 #include <stdint.h>
 typedef void *JNIEnv;

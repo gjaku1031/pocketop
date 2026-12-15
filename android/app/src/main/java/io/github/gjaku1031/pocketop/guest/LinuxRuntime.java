@@ -22,11 +22,11 @@ import java.util.Map;
  * ld.so 와 libc 의 rseq/set_robust_list/clone3 호출 지점은 설치할 때 미리 패치해 둔다.
  */
 public final class LinuxRuntime {
-    static final String TAG = "DeckLinux";
+    static final String TAG = "PocketopLinux";
     public static final String HOOK = "usr/lib/libddnatv-hook.so";
     public static final String LOADER = "usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1";
     private static final String[] LIB_DIRS = {"usr/lib", "usr/lib/aarch64-linux-gnu", "usr/local/lib", "usr/lib/systemd"};
-    public static final String HOSTNAME = "deck";
+    public static final String HOSTNAME = "pocketop";
     public static final String USER = "ubuntu";
     public static final String PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 
@@ -51,7 +51,7 @@ public final class LinuxRuntime {
     /** 프로세스마다 한 번: 계정(root = 앱 uid), 공유 메모리 디렉터리 */
     static synchronized void prepare() {
         if (prepared) return;
-        // rootfs 가 아직 없으면 할 일이 없다 (없는 폴더에 계정 파일·deck-open 을 만들어 두지 않는다). 깔린 뒤에 다시 온다
+        // rootfs 가 아직 없으면 할 일이 없다 (없는 폴더에 계정 파일·pocketop-open 을 만들어 두지 않는다). 깔린 뒤에 다시 온다
         if (!available()) return;
         File r = root();
         try {
@@ -70,7 +70,7 @@ public final class LinuxRuntime {
             Log.w(TAG, "계정 파일", e);
         }
         new File(shmDir()).mkdirs();
-        // apt 가 libc6 를 패치 없이 덮어썼을 때를 대비 (보통은 게스트의 deck-glibc-patch 가 처리)
+        // apt 가 libc6 를 패치 없이 덮어썼을 때를 대비 (보통은 게스트의 pocketop-glibc-patch 가 처리)
         GlibcPatch.ensure(r);
         retireGuestFiles(r);
         syncGuestFilesLater(r);
@@ -92,7 +92,7 @@ public final class LinuxRuntime {
             if (herdr) installScript(r, g);
             else removeScript(r, g);
         }
-        // 붙은 표시(connect/HerdrTarget)에서 죽은 줄을 치우는 것은 deck-herdr 다. 그것을 치운 우분투에서는 남은 줄의 pid 를 다른 프로세스나
+        // 붙은 표시(connect/HerdrTarget)에서 죽은 줄을 치우는 것은 pocketop-herdr 다. 그것을 치운 우분투에서는 남은 줄의 pid 를 다른 프로세스나
         // 스레드가 다시 쓰면 붙지도 않은 머신이 붙은 것으로 보인다
         if (!herdr) guestRun("herdr-target").delete();
         prepared = true;
@@ -112,7 +112,7 @@ public final class LinuxRuntime {
         }
     }
 
-    /** 게스트를 쓸 수 있고 준비({@link #prepare}: 계정·게스트 파일·deck-open·deck-mcp)가 됐는지. 안 됐으면 지금 준비한다 */
+    /** 게스트를 쓸 수 있고 준비({@link #prepare}: 계정·게스트 파일·pocketop-open·pocketop-mcp)가 됐는지. 안 됐으면 지금 준비한다 */
     public static synchronized boolean prepared() {
         prepare();
         return prepared;
@@ -143,25 +143,25 @@ public final class LinuxRuntime {
             } finally {
                 syncingGuestFiles.set(false);
             }
-        }, "deck-guest-files");
+        }, "pocketop-guest-files");
         t.setDaemon(true);
         t.start();
     }
 
     /**
-     * Deck 게스트 파일(스크립트·훅·libdeckgpu)을 APK 것으로 맞춘다 ({@link GuestFiles}, #230).
+     * Pocketop 게스트 파일(스크립트·훅·libpocketopgpu)을 APK 것으로 맞춘다 ({@link GuestFiles}, #230).
      * APK 가 바뀐 뒤 처음 한 번만: 표시 파일에 적힌 APK(versionCode·설치 시각)가 지금과 같으면 건너뛴다.
      * 훅은 돌고 있는 게스트 전부가 기대는 파일이라, 새 것으로 게스트 프로그램을 돌려 보고 될 때만 바꾼다.
      */
     private static void syncGuestFiles(File r) {
-        File stamp = new File(r, "var/lib/deck/files-stamp");
+        File stamp = new File(r, "var/lib/pocketop/files-stamp");
         try {
             long updated = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).lastUpdateTime;
             byte[] want = (io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE + ":" + updated + "\n").getBytes(StandardCharsets.UTF_8);
             if (stamp.isFile() && java.util.Arrays.equals(Files.readAllBytes(stamp.toPath()), want)) return;
             List<String> changed = GuestFiles.sync(path -> app.getAssets().open(path), r, LinuxRuntime::hookWorks);
             if (!changed.isEmpty()) Log.i(TAG, "게스트 파일 맞춤: " + changed);
-            // 글꼴을 못 넣었으면 표시(stamp)를 쓰지 않는다: 다음에 Deck 이 게스트를 띄울 때 다시 맞춘다
+            // 글꼴을 못 넣었으면 표시(stamp)를 쓰지 않는다: 다음에 Pocketop 이 게스트를 띄울 때 다시 맞춘다
             if (!installFonts(r)) return;
             stamp.getParentFile().mkdirs();
             Files.write(stamp.toPath(), want);
@@ -290,7 +290,7 @@ public final class LinuxRuntime {
             out.append(line).append('\n');
         }
         if (out.toString().equals(old)) return;
-        File tmp = new File(file.getParentFile(), "." + file.getName() + ".deck");
+        File tmp = new File(file.getParentFile(), "." + file.getName() + ".pocketop");
         Files.write(tmp.toPath(), out.toString().getBytes(StandardCharsets.UTF_8));
         if (!tmp.renameTo(file)) throw new IOException("rename " + file);
     }
@@ -311,10 +311,10 @@ public final class LinuxRuntime {
         String files = app.getFilesDir().getPath();
         b.add(files + ":" + files);
         b.add(shmDir() + ":/dev/shm");
-        // Wayland 컴포지터 소켓 (gui/GuiService): 게스트에서는 XDG_RUNTIME_DIR=/run/deck
+        // Wayland 컴포지터 소켓 (gui/GuiService): 게스트에서는 XDG_RUNTIME_DIR=/run/pocketop
         File wl = new File(app.getFilesDir(), ".wayland-rt");
         wl.mkdirs();
-        b.add(wl.getPath() + ":/run/deck");
+        b.add(wl.getPath() + ":/run/pocketop");
         if (new File("/storage/emulated/0").isDirectory()) b.add("/storage/emulated/0:/sdcard");
         b.add(r + "/etc/droiddeck/hostname:/proc/sys/kernel/hostname");
         gpuBinds(b);
@@ -461,13 +461,13 @@ public final class LinuxRuntime {
         e.put("TERM", "xterm-256color");
         e.put("COLORTERM", "truecolor");
         e.put("TMPDIR", "/tmp");
-        // 시간대: 폰 설정을 따라간다 (게스트 시계가 UTC 로 나오던 것). DECK_TZ = 앱이 준 값이라는 표시:
-        // 셸은 TZ 가 이것과 같을 때만 바뀐 시간대로 고친다 (guest/assets/linux/deck-timezone, #61)
+        // 시간대: 폰 설정을 따라간다 (게스트 시계가 UTC 로 나오던 것). POCKETOP_TZ = 앱이 준 값이라는 표시:
+        // 셸은 TZ 가 이것과 같을 때만 바뀐 시간대로 고친다 (guest/assets/linux/pocketop-timezone, #61)
         e.put("TZ", java.util.TimeZone.getDefault().getID());
-        e.put("DECK_TZ", e.get("TZ"));
-        // 게스트가 여는 주소는 Deck 을 거쳐 모니터의 게스트 브라우저 새 탭으로 (#139, #355): xdg-open 은 화면(DISPLAY·WAYLAND_DISPLAY)이
-        // 없으면 BROWSER 를 쓴다. 데스크탑 안은 deck-desktop.sh 가 기본 브라우저(deck-browser)로 바로 바꾼다
-        e.put("BROWSER", "/usr/local/bin/deck-open");
+        e.put("POCKETOP_TZ", e.get("TZ"));
+        // 게스트가 여는 주소는 Pocketop 을 거쳐 모니터의 게스트 브라우저 새 탭으로 (#139, #355): xdg-open 은 화면(DISPLAY·WAYLAND_DISPLAY)이
+        // 없으면 BROWSER 를 쓴다. 데스크탑 안은 pocketop-desktop.sh 가 기본 브라우저(pocketop-browser)로 바로 바꾼다
+        e.put("BROWSER", "/usr/local/bin/pocketop-open");
         for (String kv : extra) { int i = kv.indexOf('='); if (i > 0) e.put(kv.substring(0, i), kv.substring(i + 1)); }
         return e;
     }
@@ -483,7 +483,7 @@ public final class LinuxRuntime {
     }
 
     /** 게스트 홈의 호스트 경로 (pty 작업 디렉터리용) */
-    /** 게스트 /run/deck (XDG_RUNTIME_DIR) 안 파일의 폰 쪽 자리: 앱 files/.wayland-rt 가 묶여 있다 ({@link #binds}) */
+    /** 게스트 /run/pocketop (XDG_RUNTIME_DIR) 안 파일의 폰 쪽 자리: 앱 files/.wayland-rt 가 묶여 있다 ({@link #binds}) */
     public static File guestRun(String name) { return new File(new File(app.getFilesDir(), ".wayland-rt"), name); }
 
     public static String hostHome() { return new File(root(), "home/" + USER).getPath(); }

@@ -11,17 +11,17 @@ import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /**
- * Deck 알림의 코어 (#16, ADR-0034): 답을 기다리는 요청의 줄과 지난 알림. 메인 프로세스에 하나.
+ * Pocketop 알림의 코어 (#16, ADR-0034): 답을 기다리는 요청의 줄과 지난 알림. 메인 프로세스에 하나.
  * <ul>
  * <li>답은 요청마다 한 번이다. 모달이 여럿이어도 먼저 온 답만 받고 나머지는 버린다.</li>
- * <li>{@link DeckRequest.Kind#APPROVE} 를 허용으로 끝내는 길은 {@link #allow} 하나이고, 생체 확인({@link Gate})을 거친다.</li>
+ * <li>{@link PocketopRequest.Kind#APPROVE} 를 허용으로 끝내는 길은 {@link #allow} 하나이고, 생체 확인({@link Gate})을 거친다.</li>
  * <li>비밀값은 묻는 쪽에 글자 배열로만 건넨다. 받을 쪽이 없으면 바로 지운다.</li>
  * </ul>
  * 아무 스레드에서나 부른다. 답과 바뀜은 잠금 밖에서, 바꾼 스레드에서 알린다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
 public final class Notices {
     /** 기다리는 요청 */
-    public record Waiting(long id, DeckRequest request) { }
+    public record Waiting(long id, PocketopRequest request) { }
 
     /** 지난 알림을 누르면 여는 자리. 이름으로 저장한다: 이름을 바꾸지 않는다 */
     public enum Opens {
@@ -40,7 +40,7 @@ public final class Notices {
      * 요청의 끝.
      *
      * @param secret {@link Outcome#ENTERED} 일 때만 있고, 받은 쪽이 다 쓰고 지운다
-     * @param option 허용하면서 {@link DeckRequest#option} 을 골랐다
+     * @param option 허용하면서 {@link PocketopRequest#option} 을 골랐다
      */
     public record Answer(Outcome outcome, char[] secret, boolean option) {
         // 레코드의 기본 toString 은 값을 그대로 적지는 않지만, 로그에 실수로 남을 길을 두지 않는다
@@ -54,13 +54,13 @@ public final class Notices {
         /** 폰에 화면 잠금이 있다 */
         boolean secure();
         /** 생체 확인이나 화면 잠금을 묻는다. 맞으면 ok 를 부르고, 그만두면 아무것도 부르지 않는다 (요청은 계속 기다린다) */
-        void unlock(DeckRequest r, Runnable ok);
+        void unlock(PocketopRequest r, Runnable ok);
     }
 
     /** {@link #allow} 가 한 일 */
     public enum Allow { DONE, UNLOCKING, NO_LOCK, GONE }
 
-    private record Entry(long id, DeckRequest request, Consumer<Answer> onAnswer) { }
+    private record Entry(long id, PocketopRequest request, Consumer<Answer> onAnswer) { }
 
     private final LongSupplier clock;
     private final PastNotices past;
@@ -86,7 +86,7 @@ public final class Notices {
 
     // ================= 묻기 =================
     /** 요청을 줄에 세운다. 답은 한 번 onAnswer 로 온다. 열쇠가 같은 앞의 요청은 거둔다 */
-    public long post(DeckRequest r, Consumer<Answer> onAnswer) {
+    public long post(PocketopRequest r, Consumer<Answer> onAnswer) {
         withdraw(r.key());
         long id;
         synchronized (this) {
@@ -100,13 +100,13 @@ public final class Notices {
     }
 
     /** 명령이 답을 기다리는 종류 */
-    private static boolean blocks(DeckRequest r) { return r.kind() == DeckRequest.Kind.APPROVE || r.kind() == DeckRequest.Kind.ALLOW || r.kind() == DeckRequest.Kind.SECRET; }
+    private static boolean blocks(PocketopRequest r) { return r.kind() == PocketopRequest.Kind.APPROVE || r.kind() == PocketopRequest.Kind.ALLOW || r.kind() == PocketopRequest.Kind.SECRET; }
 
     /**
      * 묻고 답을 기다린다. 시간이 넘으면 {@link Outcome#EXPIRED}. 비밀값을 치는 동안에는 시한이 지나도 조금 더 기다린다 ({@link #stretch}).
      * 기다리는 스레드를 멈추면 요청도 거둔다
      */
-    public Answer ask(DeckRequest r, long ms) throws InterruptedException {
+    public Answer ask(PocketopRequest r, long ms) throws InterruptedException {
         BlockingQueue<Answer> box = new ArrayBlockingQueue<>(1);
         long id = post(r, box::offer);
         try {
@@ -151,10 +151,10 @@ public final class Notices {
     /**
      * 허용·하기를 눌렀다. 위험한 일이면 문을 지나야 끝난다
      *
-     * @param option 누른 때에 {@link DeckRequest#option} 이 골라져 있었나
+     * @param option 누른 때에 {@link PocketopRequest#option} 이 골라져 있었나
      */
     public Allow allow(long id, Gate gate, boolean option) {
-        DeckRequest r = request(id);
+        PocketopRequest r = request(id);
         if (r == null) return Allow.GONE;
         switch (r.kind()) {
             case ACT: case ALLOW: return done(id, false);
@@ -171,13 +171,13 @@ public final class Notices {
     private Allow done(long id, boolean option) { return finish(id, Outcome.ALLOWED, null, option) ? Allow.DONE : Allow.GONE; }
 
     /**
-     * 모니터 모달의 '하기' (#19, ADR-0038): {@link DeckRequest.Kind#ACT} 만 끝낸다. 허용과 비밀값은
+     * 모니터 모달의 '하기' (#19, ADR-0038): {@link PocketopRequest.Kind#ACT} 만 끝낸다. 허용과 비밀값은
      * 이 길로 끝나지 않는다: 모니터의 키와 마우스는 앱과 같은 uid 의 게스트나 {@code adb input} 이 흉내 낼 수 있다 (결정 68).
      * 끝냈으면 true
      */
     public boolean act(long id) {
-        DeckRequest r = request(id);
-        return r != null && r.kind() == DeckRequest.Kind.ACT && finish(id, Outcome.ALLOWED, null);
+        PocketopRequest r = request(id);
+        return r != null && r.kind() == PocketopRequest.Kind.ACT && finish(id, Outcome.ALLOWED, null);
     }
 
     /** 거절·나중에·그만 */
@@ -185,18 +185,18 @@ public final class Notices {
 
     /** 거절하고 앞으로도 받지 않는다. 기억하는 것은 묻는 쪽의 일이다. 그 버튼이 없는 요청이면 아무 일 없다 */
     public void block(long id) {
-        DeckRequest r = request(id);
+        PocketopRequest r = request(id);
         if (r != null && r.block() != null) finish(id, Outcome.BLOCKED, null);
     }
 
     /** 비밀값을 넣었다. 배열은 여기서부터 묻는 쪽의 것이다. 이미 끝난 요청이면 지우고 false */
     public boolean enter(long id, char[] secret) {
-        DeckRequest r = request(id);
-        if (r != null && r.kind() != DeckRequest.Kind.SECRET) { wipe(secret); throw new IllegalArgumentException(r.kind().name()); }
+        PocketopRequest r = request(id);
+        if (r != null && r.kind() != PocketopRequest.Kind.SECRET) { wipe(secret); throw new IllegalArgumentException(r.kind().name()); }
         return finish(id, Outcome.ENTERED, secret);
     }
 
-    private synchronized DeckRequest request(long id) {
+    private synchronized PocketopRequest request(long id) {
         for (Entry e : waiting) if (e.id == id) return e.request;
         return null;
     }

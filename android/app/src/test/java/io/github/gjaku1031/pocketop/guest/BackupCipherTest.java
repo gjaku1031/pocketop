@@ -18,7 +18,7 @@ import java.io.OutputStream;
 import java.util.Arrays;
 import java.util.Random;
 
-/** Deck 백업 파일의 비밀번호 암호화: 조각마다 AES-GCM, 잘림·바꿔치기·틀린 비밀번호를 거른다 (#231) */
+/** Pocketop 백업 파일의 비밀번호 암호화: 조각마다 AES-GCM, 잘림·바꿔치기·틀린 비밀번호를 거른다 (#231) */
 class BackupCipherTest {
     /** 시험은 빨리: 반복 수·조각 크기를 작게 (운영은 BackupCipher.ITERATIONS·CHUNK) */
     static final int FAST = 1000, SMALL = 64;

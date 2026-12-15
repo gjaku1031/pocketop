@@ -13,7 +13,7 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.TileIcons;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -38,8 +38,8 @@ import java.util.function.Predicate;
  * 파일과 짝을 바꾸는 일은 모두 스레드 하나({@link #WRITES})에서 차례로 한다: 고르기, 기본으로 되돌리기, 확장 제거, 앱이 뜰 때 치우기가 서로 엇갈리지 않게.
  */
 public final class TileIconFiles {
-    private static final String TAG = "DeckTileIcon";
-    private static final ExecutorService WRITES = Executors.newSingleThreadExecutor(r -> new Thread(r, "deck-tile-icon-write"));
+    private static final String TAG = "PocketopTileIcon";
+    private static final ExecutorService WRITES = Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-tile-icon-write"));
 
     private TileIconFiles() { }
 
@@ -70,7 +70,7 @@ public final class TileIconFiles {
         Context app = c.getApplicationContext();
         Handler main = new Handler(Looper.getMainLooper());
         WRITES.execute(() -> {
-            DeckSettings s = new DeckSettings(app);
+            PocketopSettings s = new PocketopSettings(app);
             TileIcons now = s.tileIcons();
             String name = now.file(id);
             if (name != null) {
@@ -87,7 +87,7 @@ public final class TileIconFiles {
         Context app = c.getApplicationContext();
         List<String> gone = List.copyOf(exts);
         WRITES.execute(() -> {
-            DeckSettings s = new DeckSettings(app);
+            PocketopSettings s = new PocketopSettings(app);
             TileIcons now = s.tileIcons(), left = now.withoutExtensions(gone);
             if (left.equals(now)) return;
             s.setTileIcons(left);
@@ -102,10 +102,10 @@ public final class TileIconFiles {
      */
     static void tidy(Context c, Predicate<String> gone) {
         Context app = c.getApplicationContext();
-        WRITES.execute(() -> tidy(app, new DeckSettings(app), gone));
+        WRITES.execute(() -> tidy(app, new PocketopSettings(app), gone));
     }
 
-    private static void tidy(Context app, DeckSettings s, Predicate<String> gone) {
+    private static void tidy(Context app, PocketopSettings s, Predicate<String> gone) {
         File dir = dir(app);
         String[] names = dir.list();
         TileIcons now = s.tileIcons();
@@ -203,7 +203,7 @@ public final class TileIconFiles {
 
     /** 다 쓴 사본을 제 이름으로 옮기고 짝을 적는다. 앞의 그림의 종류가 달랐으면 그 파일을 지운다 */
     private static String keep(Context app, String id, File part, TileIcons.Kind kind) throws IOException {
-        DeckSettings s = new DeckSettings(app);
+        PocketopSettings s = new PocketopSettings(app);
         TileIcons now = s.tileIcons(), next = now.with(id, kind);
         if (next == null) throw new ShownFailure(Texts.get(R.string.tile_icon_full));
         String name = TileIcons.fileName(id, kind), old = now.file(id);

@@ -55,7 +55,7 @@ class JobsAndFilesTest {
     }
 
     @Test void 예약했거나_도는_일의_제목을_끝날_때까지_알린다() {
-        // 종료 타일 (#496): 그동안 Deck 을 끄지 않는다
+        // 종료 타일 (#496): 그동안 Pocketop 을 끄지 않는다
         Jobs j = jobs();
         assertNull(j.running());
         j.schedule("백업 가져오기", job -> "끝");
@@ -71,7 +71,7 @@ class JobsAndFilesTest {
         assertTrue(McpStatus.lastJob().startsWith("백업 가져오기 — 실패: ") && McpStatus.lastJob().contains("비밀번호가 틀렸어요"), McpStatus.lastJob());
     }
 
-    @Test void 끝을_미리_적고_Deck_이_다시_떠도_읽힌다() {
+    @Test void 끝을_미리_적고_Pocketop_이_다시_떠도_읽힌다() {
         jobs().schedule("설정 가져오기", job -> { job.done("바꿨어요. Pocketop 을 다시 띄웠어요"); return null; });
         later.get(0).run();
         McpStatus.setLastJob(null);
@@ -79,7 +79,7 @@ class JobsAndFilesTest {
         assertEquals("설정 가져오기 — 끝: 바꿨어요. Pocketop 을 다시 띄웠어요", McpStatus.lastJob());
     }
 
-    @Test void 다시_뜬_Deck_에_알릴_끝은_한_번만_돌려준다() {
+    @Test void 다시_뜬_Pocketop_에_알릴_끝은_한_번만_돌려준다() {
         jobs().schedule("백업 가져오기", job -> { job.done("b.deckbak 에서 가져왔어요. Pocketop 을 다시 띄웠어요", "백업을 가져왔어요"); return null; });
         later.get(0).run();
         assertEquals("백업을 가져왔어요", jobs().load(100));
@@ -120,7 +120,7 @@ class JobsAndFilesTest {
         assertEquals(1, told.size(), "된 일은 알리지 않는다");
     }
 
-    @Test void 하는_중에_Deck_이_내려갔으면_끝을_모른다고_적는다() {
+    @Test void 하는_중에_Pocketop_이_내려갔으면_끝을_모른다고_적는다() {
         jobs().schedule("우분투 교체", job -> { job.note("받는 중 40%"); throw new Error("프로세스가 죽음"); });
         assertThrows(Error.class, () -> later.get(0).run());
         jobs().load(1);
@@ -153,9 +153,9 @@ class JobsAndFilesTest {
         @Override public byte[] readPicked(String picked, int max) throws IOException { return read(picked, max); }
         @Override public String pickedName(String picked) { return "고른 파일"; }
         @Override public void write(String p, byte[] data) { files.put(p, data); }
-        @Override public String exportSettings() { return "{\"format\":\"deck-settings\"}"; }
+        @Override public String exportSettings() { return "{\"format\":\"pocketop-settings\"}"; }
         @Override public String importSettings(String text) { did.add("import " + text); return "바꿨어요."; }
-        @Override public void restartDeck() { did.add("restart"); }
+        @Override public void restartPocketop() { did.add("restart"); }
         @Override public void installFont(byte[] font) { did.add("font " + font.length); }
         @Override public String addTheme(String name, String text) { did.add("theme " + name); return name.isEmpty() ? "가져온 테마 1" : name; }
     };
@@ -164,12 +164,12 @@ class JobsAndFilesTest {
         Commands cs = new Commands();
         FileCommands.add(cs, filePort, jobs());
         assertFalse(run(cs, "settings export ~/s.json").error);
-        assertEquals("{\"format\":\"deck-settings\"}", new String(files.get("~/s.json"), StandardCharsets.UTF_8));
+        assertEquals("{\"format\":\"pocketop-settings\"}", new String(files.get("~/s.json"), StandardCharsets.UTF_8));
         Reply r = run(cs, "settings import ~/s.json");
         assertTrue(r.text.contains("예약했어요"), r.text);
         assertTrue(did.isEmpty(), "답이 나간 뒤에 바꾼다");
         later.get(0).run();
-        assertEquals(List.of("import {\"format\":\"deck-settings\"}", "restart"), did);
+        assertEquals(List.of("import {\"format\":\"pocketop-settings\"}", "restart"), did);
         assertTrue(McpStatus.lastJob().contains("Pocketop 을 다시 띄웠어요"));
     }
 

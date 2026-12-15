@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 
 import org.junit.jupiter.api.Test;
@@ -22,16 +22,16 @@ import java.util.TreeSet;
 class ConsentTest {
     private static final Origin COMMUNITY = FakeExtensionPort.community("https://github.com/example/tiles");
 
-    private static DeckRequest request(Manifest m, Origin from) { return Consent.request(new Consent.Item(m, from, null, false), List.of(), List.of(), false); }
+    private static PocketopRequest request(Manifest m, Origin from) { return Consent.request(new Consent.Item(m, from, null, false), List.of(), List.of(), false); }
 
     private static Map<String, List<String>> lines(Map<String, Object> json) {
         Map<String, List<String>> out = new LinkedHashMap<>();
-        for (DeckRequest.Group g : Consent.groups(Examples.manifest(json), true, true)) assertNull(out.put(g.title(), g.lines()), "같은 제목이 둘: " + g.title());
+        for (PocketopRequest.Group g : Consent.groups(Examples.manifest(json), true, true)) assertNull(out.put(g.title(), g.lines()), "같은 제목이 둘: " + g.title());
         return out;
     }
 
     private static List<String> loud(Map<String, Object> json) {
-        return Consent.groups(Examples.manifest(json), true, true).stream().filter(DeckRequest.Group::loud).map(DeckRequest.Group::title).toList();
+        return Consent.groups(Examples.manifest(json), true, true).stream().filter(PocketopRequest.Group::loud).map(PocketopRequest.Group::title).toList();
     }
 
     @Test void 권한과_명령을_규격의_표_차례로_보인다() {
@@ -86,27 +86,27 @@ class ConsentTest {
         Manifest m = Examples.manifest(Examples.set(Examples.one("ssh"), "/permissions/mcp", "terminal"));
         String can = "이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요", filed = "개발자 옵션이 켜져 있는 동안 이 터미널에서 연 프로그램은 Pocketop 기능(알림, 설정 등)을 쓸 수 있어요",
                 cannot = "요청했지만 공식 확장과 개발자 옵션에서 파일로 깐 확장만 쓸 수 있어요. 이 터미널에서 연 프로그램은 Pocketop 기능을 쓰지 못해요";
-        assertEquals(List.of(new DeckRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(can), true)), mcp(request(m, FakeExtensionPort.OFFICIAL)));
-        assertEquals(List.of(new DeckRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(filed), true)), mcp(request(m, Origin.FILE)));
+        assertEquals(List.of(new PocketopRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(can), true)), mcp(request(m, FakeExtensionPort.OFFICIAL)));
+        assertEquals(List.of(new PocketopRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(filed), true)), mcp(request(m, Origin.FILE)));
         assertEquals(mcp(request(m, Origin.FILE)), mcp(Consent.again(List.of(new Consent.Item(m, Origin.FILE, null, false)), List.of())), "우분투가 바뀐 뒤 다시 깔 때도");
-        assertEquals(List.of(new DeckRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(cannot), false)), Consent.groups(m, false, false).stream().filter(g -> g.title().startsWith("Pocketop 기능")).toList());
+        assertEquals(List.of(new PocketopRequest.Group("Pocketop 기능 (알림, 설정 등)", List.of(cannot), false)), Consent.groups(m, false, false).stream().filter(g -> g.title().startsWith("Pocketop 기능")).toList());
     }
 
     @Test void 검색창은_공식이_아니면_debug_종류에서만_켜진다고_보인다() {
         Manifest m = Examples.manifest(Examples.searchBox());
         String can = "모니터에 검색창을 띄워요. 떠 있는 동안 누른 키는 검색창이 받아요", cannot = "요청했지만 공식 확장만 쓸 수 있어요. 이 확장으로는 모니터 검색창과 클립보드 기록이 켜지지 않아요";
-        assertEquals(List.of(new DeckRequest.Group("모니터 검색창", List.of(can), true)), search(m, FakeExtensionPort.OFFICIAL, false));
-        assertEquals(List.of(new DeckRequest.Group("모니터 검색창", List.of(cannot), false)), search(m, Origin.FILE, false));
-        assertEquals(List.of(new DeckRequest.Group("모니터 검색창", List.of(can), true)), search(m, Origin.FILE, true));
+        assertEquals(List.of(new PocketopRequest.Group("모니터 검색창", List.of(can), true)), search(m, FakeExtensionPort.OFFICIAL, false));
+        assertEquals(List.of(new PocketopRequest.Group("모니터 검색창", List.of(cannot), false)), search(m, Origin.FILE, false));
+        assertEquals(List.of(new PocketopRequest.Group("모니터 검색창", List.of(can), true)), search(m, Origin.FILE, true));
         assertEquals(List.of(), search(Examples.manifest(Examples.one("ssh")), FakeExtensionPort.OFFICIAL, false));
         assertTrue(Consent.grown(Examples.manifest(Examples.one("widgets")), m), "나중 판이 더하면 다시 묻는다");
     }
 
-    private static List<DeckRequest.Group> search(Manifest m, Origin from, boolean debug) {
+    private static List<PocketopRequest.Group> search(Manifest m, Origin from, boolean debug) {
         return Consent.request(new Consent.Item(m, from, null, debug), List.of(), List.of(), false).list().groups().stream().filter(g -> g.title().equals("모니터 검색창")).toList();
     }
 
-    private static List<DeckRequest.Group> mcp(DeckRequest r) { return r.list().groups().stream().filter(g -> g.title().startsWith("Pocketop 기능")).toList(); }
+    private static List<PocketopRequest.Group> mcp(PocketopRequest r) { return r.list().groups().stream().filter(g -> g.title().startsWith("Pocketop 기능")).toList(); }
 
     @Test void 파일과_스크립트와_시작할_때_도는_명령() {
         Map<String, List<String>> got = lines(Examples.one("starter-mac"));
@@ -185,7 +185,7 @@ class ConsentTest {
 
     @Test void 제작자가_쓴_설명은_넣지_않는다() {
         for (Map<String, Object> json : Examples.all().values()) {
-            DeckRequest r = request(Examples.manifest(json), FakeExtensionPort.OFFICIAL);
+            PocketopRequest r = request(Examples.manifest(json), FakeExtensionPort.OFFICIAL);
             String all = r.body() + r.list();
             List<String> written = new ArrayList<>();
             for (String field : List.of("summary", "description")) for (Object t : Manifest.map(json.get(field)).values()) written.add((String) t);
@@ -196,8 +196,8 @@ class ConsentTest {
 
     @Test void 확인_안_된_확장은_경고와_소유자를_보인다() {
         Manifest m = Examples.manifest(Examples.one("widgets"));
-        DeckRequest official = request(m, FakeExtensionPort.OFFICIAL), community = request(m, COMMUNITY), file = request(m, Origin.FILE);
-        assertEquals(DeckRequest.Kind.APPROVE, official.kind());
+        PocketopRequest official = request(m, FakeExtensionPort.OFFICIAL), community = request(m, COMMUNITY), file = request(m, Origin.FILE);
+        assertEquals(PocketopRequest.Kind.APPROVE, official.kind());
         assertEquals("\u2068위젯 예제\u2069 확장을 설치할까요?", official.title());
         assertEquals("example.hello-widgets · 1.0.0", official.body());
         assertEquals("example.hello-widgets · 1.0.0", community.list().about(), "폰 모달에도 판이 보인다");
@@ -205,7 +205,7 @@ class ConsentTest {
         assertTrue(community.list().warning().startsWith("확인 안 됨") && community.list().warning().endsWith("저장소 소유자: example"));
         assertTrue(community.body().endsWith(community.list().warning()), "생체 확인 창과 모니터에도");
         assertTrue(file.list().warning().startsWith("확인 안 됨"));
-        for (DeckRequest r : List.of(official, community, file)) assertTrue(r.list().always().contains("모든 권한") && r.list().always().contains("폰 셸"));
+        for (PocketopRequest r : List.of(official, community, file)) assertTrue(r.list().always().contains("모든 권한") && r.list().always().contains("폰 셸"));
     }
 
     @Test void 기기_언어가_영어면_한글이_없다() {
@@ -219,10 +219,10 @@ class ConsentTest {
     // ================= 업데이트와 여럿 =================
     @Test void 여럿이면_확장마다_머리를_두고_확인_안_된_것을_가린다() {
         Manifest a = Examples.manifest(Examples.one("ssh")), b = Examples.manifest(Examples.one("widgets"));
-        DeckRequest r = Consent.request(new Consent.Item(a, FakeExtensionPort.OFFICIAL, "0.9.0", false), List.of(new Consent.Item(b, COMMUNITY, null, false)), List.of(), false);
+        PocketopRequest r = Consent.request(new Consent.Item(a, FakeExtensionPort.OFFICIAL, "0.9.0", false), List.of(new Consent.Item(b, COMMUNITY, null, false)), List.of(), false);
         assertTrue(r.title().endsWith("확장을 업데이트할까요?"), r.title());
         assertEquals("ssh · 0.9.0 → " + a.version(), r.list().about());
-        List<DeckRequest.Group> groups = r.list().groups();
+        List<PocketopRequest.Group> groups = r.list().groups();
         int second = 1 + Consent.groups(a, true, true).size();
         assertEquals(List.of(r.list().about()), groups.get(0).lines());
         assertEquals(Consent.groups(a, true, true), groups.subList(1, second));

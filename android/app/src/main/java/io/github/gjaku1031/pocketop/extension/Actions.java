@@ -18,7 +18,7 @@ import java.util.function.IntConsumer;
  * 폰의 것은 {@link Port} 뒤에 있어 안드로이드 없이 돈다 (단위 시험).
  */
 public final class Actions {
-    private static final String TAG = "DeckExtRun";
+    private static final String TAG = "PocketopExtRun";
     /** 이 안에 0 이 아닌 코드로 끝나면 뜨지 못한 것이다 (규격 3.5 의 '뜨자마자'): 파이썬과 프로그램이 뜨는 1초 남짓에, 사람이 무엇을 하기에는 짧은 틈을 더한 값 */
     public static final long START_MS = 3_000;
     /** 설정의 apply 가 끝나야 하는 시간 (규격 3.8) */

@@ -16,7 +16,7 @@ import java.util.List;
  * 진짜 상주를 물러나게 할 수 있다. uid 는 커널이 적는 {@code /proc/<pid>/status} 에서 읽는다 — 앱이 꾸밀 수 없다.
  * run·stop·status 가 모두 이 목록({@link #running})을 쓴다.
  * <ul>
- * <li>인자(목표·폴링·APK 경로)가 같은 상주가 먼저 떠 있으면 새것이 물러난다 — Deck 이 "떠 있게 해 달라"를 되풀이해도 하나다.</li>
+ * <li>인자(목표·폴링·APK 경로)가 같은 상주가 먼저 떠 있으면 새것이 물러난다 — Pocketop 이 "떠 있게 해 달라"를 되풀이해도 하나다.</li>
  * <li>인자가 다르면(목표를 바꿨거나 APK 가 새로 깔렸다) 나중에 뜬 쪽이 먼저 뜬 쪽을 내린다.</li>
  * </ul>
  * 먼저·나중은 {@code /proc/<pid>/stat} 의 시작 시각으로 본다 (pid 는 돌아서 다시 쓰인다).
@@ -27,7 +27,7 @@ import java.util.List;
 public final class Residents {
     private Residents() { }
 
-    /** 셸 uid (AID_SHELL): 상주는 Deck 의 셸 권한(adb)으로만 뜬다 */
+    /** 셸 uid (AID_SHELL): 상주는 Pocketop 의 셸 권한(adb)으로만 뜬다 */
     static final int SHELL_UID = 2000;
 
     /** 상주 하나: args = 명령 줄에서 {@link ConnectRaceMain} 클래스 이름 뒤 ("run", 목표, 폴링, APK) */

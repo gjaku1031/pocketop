@@ -21,7 +21,7 @@ import java.util.Map;
 
 /**
  * 디버그 명령: 꺼내기·미뤄 실행·답 한 줄 (#158), 낱말 → 처리기 등록표 (#483).
- * 처리기는 운영(DeckDebugWords·PhoneDeck)이 붙이는 것과 같은 {@link DebugWords} 것이고, 끝(Deck 의 일)만 가짜다
+ * 처리기는 운영(PocketopDebugWords·PhoneScreen)이 붙이는 것과 같은 {@link DebugWords} 것이고, 끝(Pocketop 의 일)만 가짜다
  */
 class DebugCommandsTest {
     final List<String> did = new ArrayList<>();
@@ -37,9 +37,9 @@ class DebugCommandsTest {
     /** 가짜 종료의 막은 까닭 (null = 끄는 중) */
     String quitBlocked;
     /** 가짜 무선 디버깅 타일이 뒤집은 뒤의 상태 */
-    String wirelessAfter = DeckActivity.WIRELESS_OFF;
-    /** deck 명령의 답은 끝난 뒤에 온다: 시험이 불러 준다 */
-    final List<java.util.function.Consumer<String>> deckAnswers = new ArrayList<>();
+    String wirelessAfter = PocketopActivity.WIRELESS_OFF;
+    /** pocketop 명령의 답은 끝난 뒤에 온다: 시험이 불러 준다 */
+    final List<java.util.function.Consumer<String>> pocketopAnswers = new ArrayList<>();
     final List<java.util.function.Consumer<String>> raceAnswers = new ArrayList<>();
 
     final GuiCommands gui = new GuiCommands() {
@@ -65,12 +65,12 @@ class DebugCommandsTest {
             @Override public String blocked() { return mouseBlocked; }
             @Override public void move(int x, int y) { did.add("mouse move " + x + "," + y); }
         }));
-        debug.keyLater(DebugCommands.DECK, (c, answer) -> { did.add("deck " + c); deckAnswers.add(answer); });
+        debug.keyLater(DebugCommands.POCKETOP, (c, answer) -> { did.add("pocketop " + c); pocketopAnswers.add(answer); });
         debug.keyLater(DebugCommands.RACE, (c, answer) -> { did.add("race " + c); raceAnswers.add(answer); });
 
         debug.attach("app", DebugWords.app(this::open));
         debug.attach("quit", DebugWords.quit(() -> did.add("quit")));
-        debug.attach("deckquit", DebugWords.deckQuit(() -> { did.add("deckquit"); return quitBlocked; }));
+        debug.attach("pocketopquit", DebugWords.pocketopQuit(() -> { did.add("pocketopquit"); return quitBlocked; }));
         debug.attach("wireless", DebugWords.wireless(() -> { did.add("wireless"); return wirelessAfter; }, s -> did.add("back " + s)));
         debug.attach("pace", gui::pace);
         debug.attach("export", DebugWords.export(pw -> { did.add("export " + new String(pw)); return exportRefused; }));
@@ -142,16 +142,16 @@ class DebugCommandsTest {
 
     @Test
     void 주인이_없는_낱말은_모르는_명령이_아니라_주인_없음으로_답한다() {
-        // #483 T27: 낱말은 늘 등록돼 있다. 폰 덱이 떨어져 있으면 그 낱말들은 '폰 덱 없음'
+        // #483 T27: 낱말은 늘 등록돼 있다. 폰 화면이 떨어져 있으면 그 낱말들은 '폰 화면 없음'
         DebugCommands bare = new DebugCommands(later::add, replies::add, () -> true);
-        assertEquals("gui usage → 폰 덱 없음", bare.run("gui", "usage"));
-        assertEquals("gui headline → 폰 덱 없음", bare.run("gui", "headline all"));
-        assertEquals("gui page → 폰 덱 없음", bare.run("gui", "page home"));
-        assertEquals("gui toast → 폰 덱 없음", bare.run("gui", "toast info 글"));
-        assertEquals("gui monitor → 폰 덱 없음", bare.run("gui", "monitor rates"));
+        assertEquals("gui usage → 폰 화면 없음", bare.run("gui", "usage"));
+        assertEquals("gui headline → 폰 화면 없음", bare.run("gui", "headline all"));
+        assertEquals("gui page → 폰 화면 없음", bare.run("gui", "page home"));
+        assertEquals("gui toast → 폰 화면 없음", bare.run("gui", "toast info 글"));
+        assertEquals("gui monitor → 폰 화면 없음", bare.run("gui", "monitor rates"));
         assertEquals("gui app → Pocketop 화면 없음", bare.run("gui", "app ubuntu"));
         assertEquals("moon status → Pocketop 화면 없음", bare.run("moon", "status"));
-        assertEquals("deck settings → Pocketop 화면 없음", bare.run("deck", "settings"), "늦게 답하는 키도 주인이 없으면 바로 답한다");
+        assertEquals("pocketop settings → Pocketop 화면 없음", bare.run("pocketop", "settings"), "늦게 답하는 키도 주인이 없으면 바로 답한다");
         assertTrue(bare.run("gui", "hello").startsWith("gui hello → 모르는 명령: hello (app·"));
         assertEquals("gui usage → " + DebugCommands.CLOSED,
                 new DebugCommands(later::add, replies::add, () -> false).run("gui", "usage"), "관문이 주인 없음보다 먼저");
@@ -160,9 +160,9 @@ class DebugCommandsTest {
     @Test
     void 붙였던_주인이_떼면_주인_없음으로_다시_붙이면_그_처리기로() {
         debug.detach("usage");
-        assertEquals("gui usage → 폰 덱 없음", debug.run("gui", "usage"));
-        debug.attach("usage", c -> "새 폰 덱");
-        assertEquals("gui usage → 새 폰 덱", debug.run("gui", "usage"));
+        assertEquals("gui usage → 폰 화면 없음", debug.run("gui", "usage"));
+        debug.attach("usage", c -> "새 폰 화면");
+        assertEquals("gui usage → 새 폰 화면", debug.run("gui", "usage"));
     }
 
     @Test
@@ -175,18 +175,18 @@ class DebugCommandsTest {
     }
 
     @Test
-    void deckquit_은_종료_타일의_시험용_길_데스크탑_끄기와_다르다() {
+    void pocketopquit_은_종료_타일의_시험용_길_데스크탑_끄기와_다르다() {
         // #496: 무선 디버깅만 빼고 종료 순서를 돈다 (VM 의 adb 가 끊기지 않게). gui quit 은 그대로 데스크탑 끄기
-        assertEquals("gui deckquit → 끄는 중 (무선 디버깅은 그대로, 진행은 로그 DeckQuit)", debug.run("gui", "deckquit"));
-        assertEquals(List.of("deckquit"), did);
+        assertEquals("gui pocketopquit → 끄는 중 (무선 디버깅은 그대로, 진행은 로그 PocketopQuit)", debug.run("gui", "pocketopquit"));
+        assertEquals(List.of("pocketopquit"), did);
         quitBlocked = "우분투 설치 중이에요";
-        assertEquals("gui deckquit → 막음: 우분투 설치 중이에요", debug.run("gui", "deckquit"));
+        assertEquals("gui pocketopquit → 막음: 우분투 설치 중이에요", debug.run("gui", "pocketopquit"));
         assertEquals("gui quit → 데스크탑 끔", debug.run("gui", "quit"));
     }
 
     @Test
     void wireless_는_무선_디버깅_타일을_누른_것_초를_주면_그만큼_뒤에_되돌림() {
-        // #499: 끄면 VM 의 adb 도 끊긴다. 초를 주면 Deck 이 그 뒤에 되돌려 다시 붙을 수 있다 (상한 60초)
+        // #499: 끄면 VM 의 adb 도 끊긴다. 초를 주면 Pocketop 이 그 뒤에 되돌려 다시 붙을 수 있다 (상한 60초)
         assertEquals("gui wireless → 꺼짐", debug.run("gui", "wireless"));
         assertEquals("gui wireless → 꺼짐 (20초 뒤 다시 켬)", debug.run("gui", "wireless 20"));
         assertEquals("gui wireless → 꺼짐 (60초 뒤 다시 켬)", debug.run("gui", "wireless 60"));
@@ -198,7 +198,7 @@ class DebugCommandsTest {
         }
         assertEquals(List.of(), did, "잘못된 값이면 토글 0번");
         did.clear();
-        wirelessAfter = DeckActivity.WIRELESS_ON;
+        wirelessAfter = PocketopActivity.WIRELESS_ON;
         assertEquals("gui wireless → 켜짐", debug.run("gui", "wireless 20"), "켠 것은 되돌리지 않는다");
         assertEquals(List.of("wireless"), did);
     }
@@ -288,9 +288,9 @@ class DebugCommandsTest {
         assertTrue(line.startsWith("gui hello → 모르는 명령: hello"));
         assertTrue(line.contains("pace"));
         // tools/debug 와 docs/DEBUGGING.md 가 읽는 목록: 낱말과 순서를 글자 그대로 (#483 등록표 전후 같음)
-        assertEquals("gui hello → 모르는 명령: hello (app·quit·deckquit·wireless·pace·export·restoretest·guest·guide·move·click·rclick·key·combo"
+        assertEquals("gui hello → 모르는 명령: hello (app·quit·pocketopquit·wireless·pace·export·restoretest·guest·guide·move·click·rclick·key·combo"
                 + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice·keyboard·files·shellinput·widget·feature·extension·crash)", line);
-        assertEquals("gui  → 모르는 명령:  (app·quit·deckquit·wireless·pace·export·restoretest·guest·guide·move·click·rclick·key·combo"
+        assertEquals("gui  → 모르는 명령:  (app·quit·pocketopquit·wireless·pace·export·restoretest·guest·guide·move·click·rclick·key·combo"
                 + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice·keyboard·files·shellinput·widget·feature·extension·crash)", debug.run("gui", " "));
         assertEquals("mouse click → 모르는 명령: click (move X Y)", debug.run("mouse", "click 1 2"));
     }
@@ -348,7 +348,7 @@ class DebugCommandsTest {
     }
 
     @Test
-    void page_는_폰_덱을_그_페이지로_없으면_home() {
+    void page_는_폰_화면을_그_페이지로_없으면_home() {
         assertEquals("gui page → 폰 페이지 CAMERA: 가짜 페이지", debug.run("gui", "page camera"));
         debug.run("gui", "page");
         assertEquals("gui page → 모르는 페이지: nope", debug.run("gui", "page nope"));
@@ -415,7 +415,7 @@ class DebugCommandsTest {
 
     @Test
     void 디버그가_아닌_새_인텐트는_디버그_명령이_아니라고_답한다() {
-        // 그때 DeckActivity 가 폰 덱을 시작 페이지로 (#102)
+        // 그때 PocketopActivity 가 폰 화면을 시작 페이지로 (#102)
         assertFalse(debug.newIntent(extras(new HashMap<>()), false));
         Map<String, String> m = new HashMap<>(Map.of("moon", "status"));
         assertFalse(debug.newIntent(extras(m), true), "최근 앱 목록에서 다시 연 것은 명령으로 보지 않는다");
@@ -514,12 +514,12 @@ class DebugCommandsTest {
         did.clear();
         open = false;
         assertEquals("web on → " + DebugCommands.CLOSED, debug.run("web", "on"));
-        assertTrue(did.isEmpty(), "release 빌드에서는 칸을 열지 않는다 (DeckActivity 는 exported)");
+        assertTrue(did.isEmpty(), "release 빌드에서는 칸을 열지 않는다 (PocketopActivity 는 exported)");
     }
 
     @Test
     void release_빌드는_어떤_키의_명령도_돌리지_않는다() {
-        // DeckActivity 는 런처라 exported: 폰의 다른 앱도 이 extra 를 실어 띄울 수 있다 (#231)
+        // PocketopActivity 는 런처라 exported: 폰의 다른 앱도 이 extra 를 실어 띄울 수 있다 (#231)
         open = false;
         Map<String, String> m = new HashMap<>(Map.of("gui", "export secretpw; click 1 2", "moon", "pair", "guicmd", "rm -rf ~", "web", "on"));
         debug.take(extras(m));
@@ -577,7 +577,7 @@ class DebugCommandsTest {
     }
 
     @Test
-    void 내보내기가_Error_로_끝나도_Deck_은_죽지_않고_백업을_놓는다() throws java.io.IOException {
+    void 내보내기가_Error_로_끝나도_Pocketop_은_죽지_않고_백업을_놓는다() throws java.io.IOException {
         backupPort.exportWork = p -> { throw new OutOfMemoryError("가짜"); };
         assertNull(DebugWords.startExport(backups, "pw-12345".toCharArray(), now));
         backupFree();
@@ -594,7 +594,7 @@ class DebugCommandsTest {
 
     @Test
     void 백업_명령은_비밀번호를_받고_답_줄에_남기지_않는다() {
-        assertEquals("gui export → 내보내기 시작 (진행은 로그 Deck 의 export 줄)", debug.run("gui", "export my secret pw"));
+        assertEquals("gui export → 내보내기 시작 (진행은 로그 Pocketop 의 export 줄)", debug.run("gui", "export my secret pw"));
         assertEquals("gui restoretest → 시작", debug.run("gui", "restoretest my secret pw"));
         assertEquals(List.of("export my secret pw", "restoretest my secret pw"), did);
         assertEquals("gui export → 쓰는 법: export <비밀번호>", debug.run("gui", "export"), "비밀번호 없이는 시작하지 않는다");
@@ -645,12 +645,12 @@ class DebugCommandsTest {
         assertEquals(List.of("guest status"), did);
     }
 
-    @Test void deck_명령은_명령_코어로_가고_답_줄은_끝난_뒤에_남는다() {
-        assertEquals(null, debug.run(DebugCommands.DECK, "settings set phoneTextSize 28"));
-        assertTrue(did.contains("deck settings set phoneTextSize 28"));
+    @Test void pocketop_명령은_명령_코어로_가고_답_줄은_끝난_뒤에_남는다() {
+        assertEquals(null, debug.run(DebugCommands.POCKETOP, "settings set phoneTextSize 28"));
+        assertTrue(did.contains("pocketop settings set phoneTextSize 28"));
         assertTrue(replies.isEmpty(), "끝나기 전에는 답 줄이 없다");
-        deckAnswers.get(0).accept("폰 터미널 글자 크기 (phoneTextSize): 30 → 28");
-        assertEquals("deck settings → 폰 터미널 글자 크기 (phoneTextSize): 30 → 28", replies.get(0));
+        pocketopAnswers.get(0).accept("폰 터미널 글자 크기 (phoneTextSize): 30 → 28");
+        assertEquals("pocketop settings → 폰 터미널 글자 크기 (phoneTextSize): 30 → 28", replies.get(0));
     }
 
     @Test void race_명령은_연결_순간_경주로_가고_답_줄은_끝난_뒤에_남는다() {
@@ -667,10 +667,10 @@ class DebugCommandsTest {
         assertFalse(did.contains("race on"));
     }
 
-    @Test void deck_명령도_debuggable_빌드에서만() {
+    @Test void pocketop_명령도_debuggable_빌드에서만() {
         open = false;
-        assertEquals("deck settings → " + DebugCommands.CLOSED, debug.run(DebugCommands.DECK, "settings reset"));
-        assertFalse(did.contains("deck settings reset"));
+        assertEquals("pocketop settings → " + DebugCommands.CLOSED, debug.run(DebugCommands.POCKETOP, "settings reset"));
+        assertFalse(did.contains("pocketop settings reset"));
     }
 
     @Test
@@ -700,7 +700,7 @@ class DebugCommandsTest {
         rests.sub = "데스크탑이 필요해요";
         List<Shown> settings = List.of(setting("keep", ExtensionSetting.Type.NUMBER, 5L), setting("prefix", ExtensionSetting.Type.TEXT, "비밀스런 글"), setting("clear", ExtensionSetting.Type.ACTION, null),
                 setting("picture", ExtensionSetting.Type.IMAGE, ""));
-        debug.attach("extension", DebugWords.extension(new DebugWords.ExtensionDeck() {
+        debug.attach("extension", DebugWords.extension(new DebugWords.ExtensionPocketop() {
             @Override public List<TileGrid.Tile> tiles() { return List.of(mark, rests); }
             @Override public void press(TileGrid.Tile t) { did.add("tile " + t.id); }
             @Override public List<Shown> settings() { return settings; }
@@ -742,7 +742,7 @@ class DebugCommandsTest {
     void 운영이_붙이는_낱말은_모두_목록에_있다() throws Exception {
         java.nio.file.Path src = java.nio.file.Path.of("src/main/java/io/github/gjaku1031/pocketop");
         List<String> attached = new ArrayList<>();
-        for (String owner : new String[]{"PhoneDeck.java", "DeckDebugWords.java"}) {
+        for (String owner : new String[]{"PhoneScreen.java", "PocketopDebugWords.java"}) {
             int before = attached.size();
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\bd\\.attach\\(\"([^\"]+)\"").matcher(java.nio.file.Files.readString(src.resolve(owner)));
             while (m.find()) attached.add(m.group(1));

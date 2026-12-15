@@ -37,18 +37,18 @@ import java.util.zip.Deflater;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * Deck 백업 (#231): 앱 설정·앱 파일(문라이트 페어링 키 등)·우분투(ssh 키 포함)를 비밀번호로 암호화한 파일 하나로.
+ * Pocketop 백업 (#231): 앱 설정·앱 파일(문라이트 페어링 키 등)·우분투(ssh 키 포함)를 비밀번호로 암호화한 파일 하나로.
  * 서명 키·패키지 이름을 바꿀 때(#232)·새 폰으로 옮길 때 쓴다. 안의 이름 규칙은 {@link BackupEntries}, 암호화는 {@link BackupCipher}.
- * <pre>파일 = BackupCipher( gzip( tar[ deck/manifest.json, deck/prefs.json, files/…, linuxfs/… ] ) )</pre>
+ * <pre>파일 = BackupCipher( gzip( tar[ pocketop/manifest.json, pocketop/prefs.json, files/…, linuxfs/… ] ) )</pre>
  * 예전 우분투 백업(암호화 없는 tar.gz, linuxfs 만)도 그대로 가져온다. 예전 백업에 든 tailscale/(ADR-0017)은 규칙 밖이라 건너뛴다.
  * tar 는 직접 쓴다 (ustar + GNU 긴 이름 'L'/'K'). 정규 파일·폴더·심볼릭 링크만 (소켓·파이프는 건너뜀).
- * 업데이트 토큰(deck-update)은 담지 않는다: 이 폰 Keystore 로만 풀린다.
+ * 업데이트 토큰(pocketop-update)은 담지 않는다: 이 폰 Keystore 로만 풀린다.
  */
 public final class Backup {
-    static final String TAG = "DeckBackup";
+    static final String TAG = "PocketopBackup";
     public interface Progress { void on(String text); }
 
-    /** 이 형식의 판. 가져올 때 이보다 크면 거절 (더 새 Deck 이 만든 백업) */
+    /** 이 형식의 판. 가져올 때 이보다 크면 거절 (더 새 Pocketop 이 만든 백업) */
     static final int FORMAT = 2;
     /** 머리표·설정 JSON 의 상한 (tar 의 크기 칸은 남이 쓴 값이라 그대로 메모리를 잡지 않는다) */
     private static final int MAX_MANIFEST = 64 << 10, MAX_PREFS = 8 << 20;
@@ -113,7 +113,7 @@ public final class Backup {
         return Texts.get(R.string.backup_picked);
     }
 
-    /** 다운로드/Deck/deck-backup-날짜.deckbak 로. 돌려주는 값: 저장한 이름. password 는 다 쓰면 지운다 */
+    /** 다운로드/Pocketop/deck-backup-날짜.deckbak 로. 돌려주는 값: 저장한 이름. password 는 다 쓰면 지운다 */
     public static String export(Context c, char[] password, Progress p) throws IOException {
         deleteStalePending(c.getContentResolver());
         String name = newName();
@@ -160,7 +160,7 @@ public final class Backup {
         p.on(Texts.get(R.string.backup_key_made, System.currentTimeMillis() - t0));
         // 진행 줄은 쓰는 길과 따로 도는 타이머가 낸다: 읽기·쓰기 한 번이 막혀도 어디서 얼마나 멈췄는지 보이게 (#231 실기)
         java.util.concurrent.ScheduledExecutorService beat = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
-                r -> { Thread t = new Thread(r, "deck-export-beat"); t.setDaemon(true); return t; });
+                r -> { Thread t = new Thread(r, "pocketop-export-beat"); t.setDaemon(true); return t; });
         beat.scheduleWithFixedDelay(() -> {
             // 예외가 나면 ScheduledExecutor 는 다음 차례를 소리 없이 버린다: 무엇이든 잡아 로그로
             try {
@@ -194,10 +194,10 @@ public final class Backup {
         Found(long id, String name, long dateAdded) { this.id = id; this.name = name; this.dateAdded = dateAdded; }
     }
 
-    /** Deck 백업 파일 이름 (같은 이름이 있으면 MediaStore 가 " (1)" 을 붙인다) */
+    /** Pocketop 백업 파일 이름 (같은 이름이 있으면 MediaStore 가 " (1)" 을 붙인다) */
     private static final java.util.regex.Pattern BACKUP_NAME = java.util.regex.Pattern.compile("deck-backup-\\d{8}-\\d{4}( \\(\\d+\\))?\\.deckbak");
 
-    /** 가장 늦게 더한 Deck 백업 (같으면 id 가 큰 것). 없으면 null */
+    /** 가장 늦게 더한 Pocketop 백업 (같으면 id 가 큰 것). 없으면 null */
     static Found newestBackup(List<Found> all) {
         Found best = null;
         for (Found f : all) {
@@ -208,7 +208,7 @@ public final class Backup {
     }
 
     /**
-     * 다운로드/Deck 의 가장 최근 Deck 백업 (이 앱이 만든 것만 보인다). 시험 풀기(restoretest)가 메모리의 {@link #lastExport} 를
+     * 다운로드/Pocketop 의 가장 최근 Pocketop 백업 (이 앱이 만든 것만 보인다). 시험 풀기(restoretest)가 메모리의 {@link #lastExport} 를
      * 못 쓸 때 (프로세스가 다시 떴을 때 등). 없으면 null
      */
     public static Uri latestExport(Context c) {
@@ -260,7 +260,7 @@ public final class Backup {
      */
     public static android.os.PowerManager.WakeLock awake(Context c, String what) {
         android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
-        android.os.PowerManager.WakeLock l = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "deck:" + what);
+        android.os.PowerManager.WakeLock l = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "pocketop:" + what);
         l.setReferenceCounted(false);
         l.acquire(3 * 60 * 60 * 1000L);
         return l;
@@ -535,7 +535,7 @@ public final class Backup {
 
     // ================= 가져오기 =================
 
-    /** 파일이 암호화된 Deck 백업인지 (가져오기 전에 비밀번호를 물을지 정한다) */
+    /** 파일이 암호화된 Pocketop 백업인지 (가져오기 전에 비밀번호를 물을지 정한다) */
     public static boolean encrypted(Context c, Uri src) throws IOException {
         try (InputStream raw = c.getContentResolver().openInputStream(src)) {
             if (raw == null) throw new ShownFailure(Texts.get(R.string.backup_no_open));
@@ -566,7 +566,7 @@ public final class Backup {
         if (!stage.mkdirs()) throw new ShownFailure(Texts.get(R.string.backup_no_stage));
         Unpacked u = new Unpacked();
         java.util.concurrent.ScheduledExecutorService beat = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
-                r -> { Thread t = new Thread(r, "deck-import-beat"); t.setDaemon(true); return t; });
+                r -> { Thread t = new Thread(r, "pocketop-import-beat"); t.setDaemon(true); return t; });
         long startMs = System.currentTimeMillis();
         beat.scheduleWithFixedDelay(() -> {
             try {
@@ -652,7 +652,7 @@ public final class Backup {
             in = new OneGzip(plain, 1 << 16, () -> new ShownFailure(Texts.get(R.string.backup_not_ours)));
         } catch (java.util.zip.ZipException | java.io.EOFException e) {
             // 암호화도 gzip 도 아닌 파일 (12-01 실기: 글 파일을 고르면 'Not in GZIP format' 이 화면에 나갔다, #288)
-            throw new ShownFailure(Texts.get(R.string.backup_not_deckbak), e);
+            throw new ShownFailure(Texts.get(R.string.backup_not_pocketopbak), e);
         }
         to.read(in);
         // tar 끝 뒤의 gzip 꼬리(CRC)와 마지막 암호 조각까지 읽어야 파일 전체가 확인된다 (잘린 파일을 여기서 거른다)
@@ -668,7 +668,7 @@ public final class Backup {
     }
 
     /** 우분투 안에서 본 알림 파일 (옮기지 못한 설정과, 이전 앱의 경로가 든 파일) */
-    private static final String REPORT = "/var/lib/deck/import-report.txt";
+    private static final String REPORT = "/var/lib/pocketop/import-report.txt";
 
     /**
      * 다른 앱의 우분투를 이 앱의 것으로 만든다 (바꿔 넣기 전, 풀어 놓은 자리에서): 우리 게스트 파일을 이 앱의 것으로 맞추고

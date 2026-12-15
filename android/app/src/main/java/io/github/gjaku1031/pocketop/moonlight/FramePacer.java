@@ -11,7 +11,7 @@ import java.util.Locale;
  * 받는 대로 보내되 "이 박자에 표시" 라는 시각표를 달아 보낸다: SurfaceFlinger 는 시각표가 제 표시 시각보다 뒤인 버퍼를 집지 않고
  * 다음 박자로 넘기므로, 박자마다 다른 시각표를 달면 한 박자에 한 장만 집힌다.
  * <p>
- * 전제: <b>기준 화면이 모니터다</b> (Deck 이 모니터를 꽂을 때마다 건다, ADR-0025). 그러면 Choreographer 가 알려 주는 박자
+ * 전제: <b>기준 화면이 모니터다</b> (Pocketop 이 모니터를 꽂을 때마다 건다, ADR-0025). 그러면 Choreographer 가 알려 주는 박자
  * ({@link #vsync}: 집는 시각 = deadline, 표시 시각, 박자 길이)가 곧 모니터 vsync 이고, 스트림도 그 주사율로 받는다
  * ({@link StreamSettings#fpsFromMonitor}). 박자와 스트림이 같은 속도라 할 일은 하나다 — <b>이어진 프레임을 이어진 박자에 놓는다</b>.
  * 기준 화면이 폰이면 박자가 폰 것이라 모니터에서는 8초에 한 번 겹친다 (F-27): 여기서는 다루지 않고 폰 머리줄이 알린다.
@@ -173,7 +173,7 @@ final class FramePacer {
     }
 
     /**
-     * {@link #plan} 의 답을 디코더에 넘길 시각표로 (ns, releaseOutputBuffer 의 시각, MediaCodecDecoderRenderer.DeckPacer.stamp 의 약속):
+     * {@link #plan} 의 답을 디코더에 넘길 시각표로 (ns, releaseOutputBuffer 의 시각, MediaCodecDecoderRenderer.PocketopPacer.stamp 의 약속):
      * 정한 박자의 시각표, 박자를 정하지 못했으면(null) 0 (지금 바로 보낸다), 버리라면 -1
      */
     static long stampOf(Slot slot) {

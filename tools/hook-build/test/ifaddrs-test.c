@@ -1,4 +1,4 @@
-// ifaddrs-test.sh 가 훅 아래에서 띄우는 프로그램 (deck/ifaddrs.c, F-174). 두 번 빌드한다:
+// ifaddrs-test.sh 가 훅 아래에서 띄우는 프로그램 (pocketop/ifaddrs.c, F-174). 두 번 빌드한다:
 //   ifaddrs-test <할 일>: dump (getifaddrs 의 IPv4·IPv6 항목과 if_nameindex 를 한 줄씩), hw (장치마다 SIOCGIFHWADDR 의 종류),
 //     memory (되풀이해도 메모리가 늘지 않는지)
 //   -DFILTER -static 으로 ifaddrs-filter <막기> <프로그램> [인자…]: seccomp 필터를 달고 프로그램을 띄운다. 훅의 prctl 은 필터를 달지 못하게 해서

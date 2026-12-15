@@ -11,10 +11,10 @@
  *   {@link io.github.gjaku1031.pocketop.connectrace.Rehearsal}(예열용 가짜 연결) ·
  *   {@link io.github.gjaku1031.pocketop.connectrace.Residents}(상주가 하나만 돌게). 앱 Context 가 없다: 안드로이드 프레임워크와 이 패키지,
  *   {@code pacesetter.SfDump} 만 쓴다.</li>
- * <li>Deck 앱 (메인 프로세스): {@link io.github.gjaku1031.pocketop.connectrace.ConnectRace} 가 Deck 의 셸 권한(게스트 adb, ADR-0025)으로
+ * <li>Pocketop 앱 (메인 프로세스): {@link io.github.gjaku1031.pocketop.connectrace.ConnectRace} 가 Pocketop 의 셸 권한(게스트 adb, ADR-0025)으로
  *   상주를 띄우고 내리고 상태를 묻는다. 셸에 보낼 명령 줄은 {@link io.github.gjaku1031.pocketop.connectrace.RaceShell}.</li>
  * </ul>
- * 켜고 끄는 것과 목표는 Deck 설정 {@code monitorHz} (#270·#389: 60 = 끔, 120(기본)·144·커스텀 정수 = 목표, MCP {@code settings set}). 디버그 인텐트
+ * 켜고 끄는 것과 목표는 Pocketop 설정 {@code monitorHz} (#270·#389: 60 = 끔, 120(기본)·144·커스텀 정수 = 목표, MCP {@code settings set}). 디버그 인텐트
  * {@code --es race "on [Hz] [us]|off|status"} 는 시험 값(목표·폴링)과 상태 보기 (docs/DEBUGGING.md "연결 순간 경주").
  */
 package io.github.gjaku1031.pocketop.connectrace;

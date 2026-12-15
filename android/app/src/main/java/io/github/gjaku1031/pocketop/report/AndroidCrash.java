@@ -13,7 +13,7 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.setup.Guide;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
@@ -34,7 +34,7 @@ import java.util.function.Predicate;
 
 /**
  * 이 폰의 크래시 자동 보고 (#23, ADR-0056). 죽는 순간에는 파일만 남기고({@link #watch}), 메인 프로세스가 뜰 때와 한 시간마다
- * 남은 것을 보고로 만들어 보낸다({@link CrashSender}). 안 돼도 알리지 않는다: 로그(태그 DeckReport)에만 적는다.
+ * 남은 것을 보고로 만들어 보낸다({@link CrashSender}). 안 돼도 알리지 않는다: 로그(태그 PocketopReport)에만 적는다.
  */
 public final class AndroidCrash {
     private static final long EVERY_MIN = 60;
@@ -89,7 +89,7 @@ public final class AndroidCrash {
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(r -> new Thread(() -> {
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
         r.run();
-    }, "deck-crash"));
+    }, "pocketop-crash"));
     private boolean started;
 
     private AndroidCrash(Context app) {
@@ -97,7 +97,7 @@ public final class AndroidCrash {
         box = new CrashBox(dir(app));
     }
 
-    /** {@code DeckApp} 이 메인 프로세스에서 한 번 */
+    /** {@code PocketopApp} 이 메인 프로세스에서 한 번 */
     public synchronized void start() {
         if (started) return;
         started = true;
@@ -114,7 +114,7 @@ public final class AndroidCrash {
     private void ask() {
         try {
             new CrashAsk(new File(dir(app), "asked"), AndroidNotices.of(app).notices, new CrashAsk.Port() {
-                @Override public boolean answered() { return DeckSettings.crashReportsAnswered(app); }
+                @Override public boolean answered() { return PocketopSettings.crashReportsAnswered(app); }
                 @Override public boolean guided() { return Guide.of(app).pending(); }
             }).look();
         } catch (IOException e) {
@@ -133,7 +133,7 @@ public final class AndroidCrash {
     private CrashSender sender() { return new CrashSender(box, new ReportServer(address()), port); }
 
     private final CrashSender.Port port = new CrashSender.Port() {
-        @Override public boolean agreed() { return DeckSettings.crashReports(app); }
+        @Override public boolean agreed() { return PocketopSettings.crashReports(app); }
         @Override public long now() { return System.currentTimeMillis(); }
         @Override public Crash.App version() { return AndroidCrash.version(); }
         @Override public long installedAt() {
@@ -151,8 +151,8 @@ public final class AndroidCrash {
         }
         @Override public CrashReport.Facts facts(Crash c, boolean least) {
             // 로그를 읽고 GPU 를 여는 데 1초쯤 걸린다
-            if (least) return new CrashReport.Facts(DeckSettings.updateChannel(app), Capabilities.phone(), List.of());
-            return new CrashReport.Facts(DeckSettings.updateChannel(app), Capabilities.of(app).device(), appLog(c.at()));
+            if (least) return new CrashReport.Facts(PocketopSettings.updateChannel(app), Capabilities.phone(), List.of());
+            return new CrashReport.Facts(PocketopSettings.updateChannel(app), Capabilities.of(app).device(), appLog(c.at()));
         }
         @Override public Redactor redactor() { return AndroidReport.redactor(app); }
     };
@@ -200,7 +200,7 @@ public final class AndroidCrash {
         new Thread(() -> {
             CrashSender.Mine m = sender().mine();
             main.post(() -> done.accept(m.sent(), m.waiting()));
-        }, "deck-crash-list").start();
+        }, "pocketop-crash-list").start();
     }
 
     /** 서버에서 지우고, 됐는지를 메인 스레드에서 건넨다 */
@@ -234,7 +234,7 @@ public final class AndroidCrash {
                 return "곧 죽음 (네이티브)";
             case "look":
                 changed();
-                return "지금 봄 (결과는 로그 DeckReport)";
+                return "지금 봄 (결과는 로그 PocketopReport)";
             case "server":
                 if (!BuildConfig.DEBUG) return "실패: debug 종류에서만 받음";
                 if (a.length != 2 || !a[1].matches("http://127\\.0\\.0\\.1:\\d{1,5}|off")) return "쓰는 법: crash server http://127.0.0.1:<포트>|off";

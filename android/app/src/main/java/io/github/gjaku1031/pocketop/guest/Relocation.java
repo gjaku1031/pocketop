@@ -24,8 +24,8 @@ import java.util.regex.Pattern;
  * 이름은 UTF-8 이 아닐 수 있어 바이트로 다룬다 (글은 ISO-8859-1 로 오간다, F-30).
  */
 final class Relocation {
-    /** 게스트 경로 {@code /run/deck} 이 묶인 폰 쪽 폴더 ({@link LinuxRuntime#binds}) */
-    private static final String RUN = "/run/deck", RUN_DIR = "/.wayland-rt";
+    /** 게스트 경로 {@code /run/pocketop} 이 묶인 폰 쪽 폴더 ({@link LinuxRuntime#binds}) */
+    private static final String RUN = "/run/pocketop", RUN_DIR = "/.wayland-rt";
     private static final Pattern PACKAGE = Pattern.compile("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+");
     /** 앱 데이터 폴더를 부르는 이름들: /data/data, 사용자마다의 /data/user/N, 옮긴 저장소 */
     private static final Pattern APP_DIR = Pattern.compile("/(?:data/data|data/user/\\d+|mnt/expand/[^/]+/user/\\d+)/([^/]+)(/.*)?", Pattern.DOTALL);

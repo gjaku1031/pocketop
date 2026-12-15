@@ -13,13 +13,13 @@ import java.util.regex.PatternSyntaxException;
 
 /**
  * 로그 명령 (#301 기능 표 "앱·터미널·데스크탑 로그 보기, 로그 내보내기 → MCP"): {@code log_read}·{@code log_export}.
- * 폰 덱의 '앱 로그'·'터미널 로그'·'데스크탑 로그' 타일이 보이던 것(logcat 의 Deck 줄)과 files/ 의 로그 파일 끝을 읽는다.
+ * 폰 화면의 '앱 로그'·'터미널 로그'·'데스크탑 로그' 타일이 보이던 것(logcat 의 Pocketop 줄)과 files/ 의 로그 파일 끝을 읽는다.
  * 줄마다 비밀 값(토큰·주소의 비밀)을 가린다 — 가리기는 {@link Port} 쪽이 한다 (로그 내보내기와 같은 규칙).
  */
 public final class LogCommands {
     /** 로그를 읽는 곳. 운영은 logcat 과 앱의 files/ */
     public interface Port {
-        /** logcat 의 Deck(이 앱 uid) 줄들, 오래된 것부터. tag 는 태그 정규식 (null 이면 전부) */
+        /** logcat 의 Pocketop(이 앱 uid) 줄들, 오래된 것부터. tag 는 태그 정규식 (null 이면 전부) */
         List<String> logcat(String tag) throws IOException;
         /** 앱 files/ 아래 로그 파일의 끝부분 줄들. 파일이 없으면 null. 경로가 / 로 끝나면 그 폴더의 날짜별 .log 가운데 새것 둘 (자정 뒤에도 앞이 보이게) */
         List<String> file(String path) throws IOException;
@@ -38,13 +38,13 @@ public final class LogCommands {
     static final Map<String, Source> SOURCES = new LinkedHashMap<>();
     static {
         SOURCES.put("app", new Source(R.string.log_app, null));
-        SOURCES.put("terminal", new Source(R.string.log_terminal, "Deck(Herdr|Keys|Ghostty|Session)"));
-        SOURCES.put("desktop", new Source(R.string.log_desktop, "DeckGui|DeckAudio|DroidDeckWayland"));
-        SOURCES.put("moonlight", new Source(R.string.log_moonlight, "DeckMoonlight"));
+        SOURCES.put("terminal", new Source(R.string.log_terminal, "Pocketop(Herdr|Keys|Ghostty|Session)"));
+        SOURCES.put("desktop", new Source(R.string.log_desktop, "PocketopGui|PocketopAudio|DroidDeckWayland"));
+        SOURCES.put("moonlight", new Source(R.string.log_moonlight, "PocketopMoonlight"));
         SOURCES.put("moonlight_file", new Source(R.string.log_moonlight_file, "file:moonlight/log/"));
-        SOURCES.put("update", new Source(R.string.log_update, "DeckUpdate"));
-        SOURCES.put("pacesetter", new Source(R.string.log_pacesetter, "DeckPacesetter"));
-        SOURCES.put("mcp", new Source(R.string.log_mcp, "DeckMcp|Deck"));
+        SOURCES.put("update", new Source(R.string.log_update, "PocketopUpdate"));
+        SOURCES.put("pacesetter", new Source(R.string.log_pacesetter, "PocketopPacesetter"));
+        SOURCES.put("mcp", new Source(R.string.log_mcp, "PocketopMcp|Pocketop"));
         SOURCES.put("ubuntu_install", new Source(R.string.log_ubuntu_install, "file:guest-install.log"));
         SOURCES.put("desktop_apps", new Source(R.string.log_desktop_apps, "file:gui/app.log"));
         SOURCES.put("compositor", new Source(R.string.log_compositor, "file:gui/wayland.log"));

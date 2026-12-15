@@ -13,7 +13,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** 폰 덱 문라이트 페이지의 상태 띠 단추·상태 이름 (#282), 손으로 누를 것만 (#303) */
+/** 폰 화면 문라이트 페이지의 상태 띠 단추·상태 이름 (#282), 손으로 누를 것만 (#303) */
 class MoonlightPageTest {
     @Test
     void 영상이_오는_중이면_끊기만() {

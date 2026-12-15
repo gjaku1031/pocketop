@@ -269,7 +269,7 @@ chmod 700 "$backup"
 echo POCKETOP_INDEX_KEY_PASSWORD > "$tmp/secrets"
 refused "secret 이 이미 있으면 거절" "secret 이 이미 있음"
 check "거절했으면 아무것도 만들지 않는다" test -z "$(ls "$backup")" -a ! -e "$tmp/secret.POCKETOP_INDEX_KEY"
-echo DECK_RELEASE_KEY_ALIAS > "$tmp/secrets"
+echo POCKETOP_RELEASE_KEY_ALIAS > "$tmp/secrets"
 check "키를 만든다" make_key
 check "백업은 나만 읽는다" test "$(stat -c %a "$backup"/* | sort -u)" = 600
 check "secret 은 백업과 같다" cmp -s "$backup/pocketop-index.key" "$tmp/secret.POCKETOP_INDEX_KEY"

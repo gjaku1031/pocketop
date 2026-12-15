@@ -1,0 +1,86 @@
+#!/usr/bin/perl
+# Pocketop: 라이브러리·프로그램의 절대 RUNPATH 디렉터리를 ld.so.conf 에 넣고 ldconfig 를 돌린다.
+# proot 없는 실행에서는 ld.so 가 RUNPATH 디렉터리를 직접(훅 없이) 열어서 찾지 못한다
+# (예: pulseaudio → /usr/lib/.../pulseaudio, gio libproxy → .../libproxy). apt 가 끝날 때마다 실행.
+use strict;
+use warnings;
+
+my $CONF = '/etc/ld.so.conf.d/zz-droiddeck-native.conf';
+my $STAMP = '/var/lib/pocketop/runpath.stamp';
+my $sig = join(',', map { (stat($_))[9] // 0 } '/var/lib/dpkg/status', '/usr/lib/aarch64-linux-gnu', '/usr/local/lib');
+if (!grep { $_ eq '--force' } @ARGV) {
+    if (open(my $s, '<', $STAMP)) { my $old = <$s>; close $s; exit 0 if defined $old && $old eq $sig; }
+}
+
+sub runpaths {
+    my ($f) = @_;
+    open(my $h, '<:raw', $f) or return ();
+    my $eh;
+    read($h, $eh, 64) == 64 or return ();
+    return () unless substr($eh, 0, 4) eq "\x7fELF" && ord(substr($eh, 4, 1)) == 2 && ord(substr($eh, 5, 1)) == 1;
+    my ($phoff) = unpack('Q<', substr($eh, 32, 8));
+    my ($phent, $phnum) = unpack('v v', substr($eh, 54, 4));
+    my (@loads, $dyn_off, $dyn_sz);
+    for my $i (0 .. $phnum - 1) {
+        my $ph;
+        seek($h, $phoff + $i * $phent, 0); read($h, $ph, 56) == 56 or return ();
+        my ($type, undef, $off, $vaddr, undef, $fsz) = unpack('V V Q< Q< Q< Q<', $ph);
+        push @loads, [$vaddr, $off, $fsz] if $type == 1;
+        ($dyn_off, $dyn_sz) = ($off, $fsz) if $type == 2;
+    }
+    return () unless defined $dyn_off && $dyn_sz < 65536;
+    my $dyn;
+    seek($h, $dyn_off, 0); read($h, $dyn, $dyn_sz);
+    my ($strtab, @paths);
+    for (my $p = 0; $p + 16 <= length $dyn; $p += 16) {
+        my ($tag, $val) = unpack('q< Q<', substr($dyn, $p, 16));
+        last if $tag == 0;
+        $strtab = $val if $tag == 5;
+        push @paths, $val if $tag == 15 || $tag == 29;
+    }
+    return () unless defined $strtab && @paths;
+    my $stroff;
+    for my $l (@loads) { if ($strtab >= $l->[0] && $strtab < $l->[0] + $l->[2]) { $stroff = $strtab - $l->[0] + $l->[1]; last } }
+    return () unless defined $stroff;
+    my @out;
+    for my $v (@paths) {
+        my $s;
+        seek($h, $stroff + $v, 0); read($h, $s, 4096);
+        $s =~ s/\0.*//s;
+        push @out, grep { m{^/(usr|lib|opt)} } split /:/, $s;
+    }
+    close $h;
+    return @out;
+}
+
+my %dirs;
+# perl-base 만 있어도 돌게: File::Find 없이 직접 훑는다 (심볼릭 링크는 따라가지 않음)
+sub walk {
+    my ($dir, $depth, $exe_dir) = @_;
+    return if $depth > 8;
+    opendir(my $d, $dir) or return;
+    my @ents = grep { $_ ne '.' && $_ ne '..' } readdir($d);
+    closedir($d);
+    for my $e (@ents) {
+        my $f = "$dir/$e";
+        next if -l $f;
+        if (-d _) { walk($f, $depth + 1, $exe_dir); next; }
+        next unless -f _;
+        next unless $e =~ /\.so(\.|$)/ || $exe_dir;
+        $dirs{$_} = 1 for runpaths($f);
+    }
+}
+walk($_, 0, 0) for grep { -d } qw(/usr/lib /usr/local/lib /opt);
+walk($_, 0, 1) for grep { -d } qw(/usr/bin /usr/sbin /usr/libexec);
+
+my $new = join('', map { "$_\n" } sort keys %dirs);
+my $old = '';
+if (open(my $c, '<', $CONF)) { local $/; $old = <$c> // ''; close $c; }
+if ($new ne $old) {
+    open(my $c, '>', $CONF) or die "pocketop-runpath-sync: $CONF: $!\n";
+    print $c $new; close $c;
+    print STDERR "pocketop-runpath-sync: " . scalar(keys %dirs) . " RUNPATH directories\n";
+}
+system('ldconfig');
+system('mkdir', '-p', '/var/lib/pocketop');
+if (open(my $s, '>', $STAMP)) { print $s $sig; close $s; }

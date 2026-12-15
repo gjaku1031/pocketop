@@ -4,10 +4,10 @@ description: Pocketop(폰으로 외부 모니터를 작업용 컴퓨터처럼 �
 ---
 # Pocketop 설정·관리
 
-Pocketop 의 설정·관리는 폰 화면(홈의 '설정' 타일, 문라이트 페이지)과 MCP 서버 `deck` 의 도구 어느 쪽으로도 된다. 같은 명령이다. 로그 읽기는 도구로만 한다. 도구 이름은 `mcp__deck__<이름>` 이다.
+Pocketop 의 설정·관리는 폰 화면(홈의 '설정' 타일, 문라이트 페이지)과 MCP 서버 `pocketop` 의 도구 어느 쪽으로도 된다. 같은 명령이다. 로그 읽기는 도구로만 한다. 도구 이름은 `mcp__pocketop__<이름>` 이다.
 
 ## 늘 이 순서로
-1. `deck_status` 로 지금 상태를 본다 (판, 모니터 앱, 우분투, 업데이트, 기준 화면, 문라이트, 사람의 답을 기다리는 일).
+1. `pocketop_status` 로 지금 상태를 본다 (판, 모니터 앱, 우분투, 업데이트, 기준 화면, 문라이트, 사람의 답을 기다리는 일).
 2. 바꾸기 전에 지금 값을 읽는다 (`settings_get`, `moonlight_status` …).
 3. 바꾼 뒤 도구의 답(이전 값 → 새 값)을 사용자에게 그대로 알린다.
 4. 실패하면 답의 까닭·할 일을 전하고, 원문이 필요하면 `log_read` 로 본다.
@@ -24,7 +24,7 @@ Pocketop 의 설정·관리는 폰 화면(홈의 '설정' 타일, 문라이트 �
 ## 설정
 - `settings_list` 가 모든 키, 지금 값, 기본값, 넣을 수 있는 값을 준다.
 - `settings_set key value` 는 바로 화면에 반영된다. `settings_reset key` 는 그 설정만, `settings_reset` 은 전부 기본값으로.
-- 자주 쓰는 키: `phoneTextSize`(폰 터미널 글자 크기 px), `lineHeight`, `cellWidth`, `termFont`, `hangulFont`, `termTheme`, `cursorShape`, `cursorBlink`, `cursorScale`, `mouseSpeed`, `hangulToggle`(한/영 키), `keepAwake`(화면 꺼져도 세션 유지), `pacesetter`(모니터를 기준 화면으로), `language`(앱 글의 언어), `deckColor`(폰 화면 배경색).
+- 자주 쓰는 키: `phoneTextSize`(폰 터미널 글자 크기 px), `lineHeight`, `cellWidth`, `termFont`, `hangulFont`, `termTheme`, `cursorShape`, `cursorBlink`, `cursorScale`, `mouseSpeed`, `hangulToggle`(한/영 키), `keepAwake`(화면 꺼져도 세션 유지), `pacesetter`(모니터를 기준 화면으로), `language`(앱 글의 언어), `phoneColor`(폰 화면 배경색).
 - `developer_on`(`[위험]`)·`developer_off` 가 개발자 옵션을 켜고 끈다. 생체 확인 건너뛰기는 도구로 켤 수 없다.
 
 ## 우분투
@@ -39,7 +39,7 @@ Pocketop 의 설정·관리는 폰 화면(홈의 '설정' 타일, 문라이트 �
 - `extension_list [query]` 가 설치된 것(업데이트·고장)과 설치할 수 있는 것을 준다. 커뮤니티 확장은 Pocketop 이 살펴보지 않은 것이다: 설치하기 전에 사용자에게 저장소를 알리고 그래도 할지 묻는다.
 - 설치와 업데이트는 `extension_install id`, 제거는 `extension_remove id` (배경 task). 새로 설치하거나, 권한이 늘거나, 데이터를 지우는 것은 폰에서 사용자가 허용해야 한다. 묻지 않고 한 일은 폰의 Pocketop 알림에 남는다.
 - "이 확장이 있어야 하는 확장이 있어요" 로 거절되면 그 이름을 알리고, 사용자가 함께 지우라고 할 때만 `dependents=true`. `purge=true` 는 설정과 데이터까지 지운다: 사용자가 분명히 원할 때만.
-- 타일·위젯·작은 확장을 새로 만들거나 만든 것을 고쳐 달라고 하면 스킬 `deck:make-extension` 을 따른다 (`extension_make`).
+- 타일·위젯·작은 확장을 새로 만들거나 만든 것을 고쳐 달라고 하면 스킬 `pocketop:make-extension` 을 따른다 (`extension_make`).
 - 함께 쓸 수 없는 확장이 깔려 있으면 설치가 거절된다. 무엇을 지울지는 사용자가 고른다.
 - 확장은 이 도구로만 설치하고 제거한다. 게스트에서 엔진(`ext_engine.py`)을 바로 부르면 사용자의 허용 없이 깔리고, 도는 프로그램이 뜬 채로 지워진다.
 
@@ -51,7 +51,7 @@ Pocketop 의 설정·관리는 폰 화면(홈의 '설정' 타일, 문라이트 �
 - `update_status`, `update_check` → 새 버전이 있으면 `update_download` (배경 task) → `update_install` (`[예약]`).
 - 어느 업데이트를 받을지는 `settings_set key=updateChannel value=stable|dev` (안정판 | main 이 바뀔 때마다 나오는 개발판). 개발판에서 안정판으로 바꾸면 다음 안정판부터 받는다.
 - 설치 전에 "Pocketop 이 다시 떠 터미널·데스크탑 세션이 끊겨요" 라고 알리고 동의를 받는다. 설치는 폰의 시스템 확인 창에서 사용자가 누른다 (안 보이면 Pocketop 알림 '설치 확인').
-- 설치 뒤 다시 붙으면 `deck_status` 의 '마지막 예약한 일' 로 결과를 본다.
+- 설치 뒤 다시 붙으면 `pocketop_status` 의 '마지막 예약한 일' 로 결과를 본다.
 - 토큰은 `update_token_set` (폰에서 입력). 토큰 지우기 `update_token_clear` 는 `[위험]`.
 
 ## 기준 화면

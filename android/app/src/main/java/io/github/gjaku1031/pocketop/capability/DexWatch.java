@@ -15,7 +15,7 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.capability.Readings.Found;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;
-import io.github.gjaku1031.pocketop.notice.DeckRequest;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.Outcome;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
@@ -57,7 +57,7 @@ public final class DexWatch {
         return new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
     }
 
-    /** {@code DeckService} 가 시작할 때 (여러 번 불러도 한 번). DeX 가 없는 폰에서는 아무것도 듣지 않는다 */
+    /** {@code PocketopService} 가 시작할 때 (여러 번 불러도 한 번). DeX 가 없는 폰에서는 아무것도 듣지 않는다 */
     public static void start(Context c) {
         if (started || !SamsungDex.present(c)) return;
         started = true;
@@ -72,7 +72,7 @@ public final class DexWatch {
         Notices notices = AndroidNotices.of(app).notices;
         takeover = new DexTakeover(new DexTakeover.Notice() {
             @Override public void post() {
-                notices.post(DeckRequest.act(KEY, Texts.get(R.string.notice_dex_title), Texts.get(renewed ? R.string.notice_dex_text_renewed : R.string.notice_dex_text),
+                notices.post(PocketopRequest.act(KEY, Texts.get(R.string.notice_dex_title), Texts.get(renewed ? R.string.notice_dex_text_renewed : R.string.notice_dex_text),
                         Texts.get(R.string.notice_button_settings)), a -> { if (a.outcome() == Outcome.ALLOWED) main.post(DexWatch.this::openSettings); });
             }
             @Override public void withdraw() { notices.withdraw(KEY); }
@@ -115,7 +115,7 @@ public final class DexWatch {
             Found shell = r.ran() ? DexSigns.on(r.out()) : Found.UNKNOWN;
             if (shell == Found.UNKNOWN) { Log.i(Capabilities.TAG, "DeX 모름: 앱이 읽지 못하고 셸의 답도 없음 (" + (r.ran() ? r.out().trim() : r.why()) + ")"); return; }   // 앞의 알림은 그대로 둔다
             main.post(() -> { if (now == turn) settled(shell, false); });
-        }, "deck-dex").start();
+        }, "pocketop-dex").start();
     }
 
     private void settled(Found dex, boolean monitor) {

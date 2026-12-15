@@ -56,7 +56,7 @@ final class MonitorModalFlow {
     private void reply(MonitorModalRule.Reply r, long now) {
         MonitorModalRule.Card c = rule.card();
         if (c == null || r == MonitorModalRule.Reply.NONE) return;
-        Log.i("DeckNotice", "모니터 모달의 답 " + r + ": " + c.title());
+        Log.i("PocketopNotice", "모니터 모달의 답 " + r + ": " + c.title());
         switch (r) {
             case ACT: notices.act(c.id()); break;
             case DENY: notices.deny(c.id()); break;

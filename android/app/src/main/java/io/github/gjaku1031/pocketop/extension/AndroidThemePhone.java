@@ -6,7 +6,7 @@ import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 
-import io.github.gjaku1031.pocketop.settings.DeckSettings;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.ui.Wallpaper;
 
@@ -16,14 +16,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** {@link Themes} 와 {@link WallpaperTurns} 가 바꾸는 폰 덱의 것: 설정 저장소와 배경 그림의 폴더. 둘이 같은 것을 써야 한다: 배경의 차례를 고치는 잠금이 이것이다. {@code DeckApp} 이 쥔다 */
+/** {@link Themes} 와 {@link WallpaperTurns} 가 바꾸는 폰 화면의 것: 설정 저장소와 배경 그림의 폴더. 둘이 같은 것을 써야 한다: 배경의 차례를 고치는 잠금이 이것이다. {@code PocketopApp} 이 쥔다 */
 public final class AndroidThemePhone implements Themes.Phone {
     private final Context app;
     private final SharedPreferences settings;
 
     public AndroidThemePhone(Context app) {
         this.app = app.getApplicationContext();
-        settings = app.getSharedPreferences("deck", Context.MODE_PRIVATE);
+        settings = app.getSharedPreferences("pocketop", Context.MODE_PRIVATE);
     }
 
     @Override public String get(String key) { return settings.getString(key, null); }
@@ -38,6 +38,6 @@ public final class AndroidThemePhone implements Themes.Phone {
         new Handler(Looper.getMainLooper()).post(() -> keys.forEach(SettingEffects.of(app)::changed));
     }
 
-    @Override public String wallpaper(File image) throws IOException { return Wallpaper.keep(DeckSettings.wallpapers(app), image); }
-    @Override public void sweep(Set<String> wallpapers) { Wallpaper.keepOnly(DeckSettings.wallpapers(app), wallpapers); }
+    @Override public String wallpaper(File image) throws IOException { return Wallpaper.keep(PocketopSettings.wallpapers(app), image); }
+    @Override public void sweep(Set<String> wallpapers) { Wallpaper.keepOnly(PocketopSettings.wallpapers(app), wallpapers); }
 }

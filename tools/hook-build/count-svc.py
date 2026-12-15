@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bun 으로 묶은 실행 파일(Claude Code 등)이 libc 를 거치지 않고 직접 부르는 시스템 콜 자리를 센다 (#308, F-37).
 
-훅의 덫(patches/deck-308-bun-rawtrap.patch 의 g_rawtrap_syscalls)은 잡는 번호 목록이 고정이다. 새 판이 그 밖의
+훅의 덫(patches/pocketop-308-bun-rawtrap.patch 의 g_rawtrap_syscalls)은 잡는 번호 목록이 고정이다. 새 판이 그 밖의
 경로 시스템 콜(statx·readlinkat …)을 직접 부르거나, PIE 로 바뀌거나, Bun 노트가 빠지면 F-37 이 소리 없이 돌아온다.
 Claude Code 새 판이 나오면 이것으로 본다. 실행하지 않고 바이트만 읽는다.
 
@@ -18,7 +18,7 @@ import struct
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PATCH = os.path.join(HERE, "patches", "deck-308-bun-rawtrap.patch")
+PATCH = os.path.join(HERE, "patches", "pocketop-308-bun-rawtrap.patch")
 
 # AArch64(asm-generic) 시스템 콜 가운데 경로를 받는 것
 PATH_SYSCALLS = {

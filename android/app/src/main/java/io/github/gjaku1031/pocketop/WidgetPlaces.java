@@ -48,7 +48,7 @@ final class WidgetPlaces {
      * @param owners 확장의 id → 보일 이름
      */
     static List<Place> of(boolean column, WidgetLayout layout, List<Widget> all, List<WidgetEngine.Shown> shown, Map<String, String> owners) {
-        List<Row> side = rows(layout.items(Widget.Slot.DECK_SIDE, all), shown, owners), top = rows(layout.items(Widget.Slot.DECK_TOP, all), shown, owners);
+        List<Row> side = rows(layout.items(Widget.Slot.PHONE_SIDE, all), shown, owners), top = rows(layout.items(Widget.Slot.PHONE_TOP, all), shown, owners);
         Toggle toggle = new Toggle(Texts.get(R.string.widgets_side_show), Texts.get(column ? R.string.widgets_side_on : R.string.widgets_side_off), column);
         List<Place> out = new ArrayList<>(List.of(new Place(Texts.get(R.string.widgets_side), null, null, toggle, side),
                 new Place(Texts.get(R.string.widgets_top), Texts.get(R.string.widgets_top_note), top.isEmpty() ? Texts.get(R.string.widgets_top_empty) : null, null, top)));

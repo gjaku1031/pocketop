@@ -1,0 +1,7 @@
+// Pocketop: 게스트의 apt 기본값 (앱이 APK 것으로 맞춘다 — 여기서 고치지 말고 다른 번호의 파일을 더하세요)
+// 게스트는 언제나 uid 0 으로 보이고(훅) 다른 사용자로 바꿀 수 없다: 받기를 _apt 사용자로 넘기지 않는다
+APT::Sandbox::User "root";
+// 설정 파일을 묻지 않고 지금 것을 지킨다 (터미널 없이 앱이 돌릴 때 멈추지 않게)
+Dpkg::Options { "--force-confdef"; "--force-confold"; };
+// 번역 목록은 받지 않는다 (apt-get update 가 받는 양·폰 저장 공간 줄이기)
+Acquire::Languages "none";

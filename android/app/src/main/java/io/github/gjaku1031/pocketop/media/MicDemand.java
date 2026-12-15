@@ -7,8 +7,8 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * 게스트가 Deck 마이크를 지금 쓰는지 pactl 출력으로 가린다 (#420). {@link MicWatch} 가 소스 쪽 일이 생길 때마다
- * {@link #QUERY} 를 돌려 그 출력을 넘긴다. 'Deck 마이크' 소스({@value #SOURCE})에 붙은 녹음 스트림(source-output) 가운데
+ * 게스트가 Pocketop 마이크를 지금 쓰는지 pactl 출력으로 가린다 (#420). {@link MicWatch} 가 소스 쪽 일이 생길 때마다
+ * {@link #QUERY} 를 돌려 그 출력을 넘긴다. 'Pocketop 마이크' 소스({@value #SOURCE})에 붙은 녹음 스트림(source-output) 가운데
  * 사람의 녹음만 센다:
  * <ul>
  * <li>다른 소스(출력의 monitor 등)에 붙은 것은 세지 않는다.</li>
@@ -22,7 +22,7 @@ public final class MicDemand {
     private MicDemand() { }
 
     /** pulse.pa 의 module-pipe-source 이름 */
-    public static final String SOURCE = "deck_mic";
+    public static final String SOURCE = "pocketop_mic";
     /** 그 소스의 표본율 (48kHz s16le 모노, MicIn 이 쓰는 꼴) */
     public static final int RATE = 48000;
     static final String SEPARATOR = "--";
@@ -33,7 +33,7 @@ public final class MicDemand {
     static final String QUERY = "export LC_ALL=C LANGUAGE=; pactl list short sources; echo " + SEPARATOR + "; pactl list source-outputs";
 
     /**
-     * 센 결과: 사람의 녹음 스트림 수와 연 프로그램 이름들 (나온 순서, 겹치지 않게), 그리고 'Deck 마이크' 소스가 있는지
+     * 센 결과: 사람의 녹음 스트림 수와 연 프로그램 이름들 (나온 순서, 겹치지 않게), 그리고 'Pocketop 마이크' 소스가 있는지
      * (true·false, 소스 목록을 못 읽었으면 null). 소스가 없으면 pulse.pa 의 module-pipe-source 가 실패한 것이다
      * ({@code .nofail} 이라 조용히 넘어간다)
      */

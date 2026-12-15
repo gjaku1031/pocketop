@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** Deck 백업 안의 이름 → 풀 자리. 남이 만든 파일이어도 정해진 자리 밖에 쓰지 않는다 (#231) */
+/** Pocketop 백업 안의 이름 → 풀 자리. 남이 만든 파일이어도 정해진 자리 밖에 쓰지 않는다 (#231) */
 class BackupEntriesTest {
 
     @Test
@@ -27,8 +27,8 @@ class BackupEntriesTest {
     @Test
     void 정해진_자리_밖이나_거슬러_올라가는_이름은_버린다() {
         for (String bad : new String[] {
-                "/etc/passwd", "../shared_prefs/deck.xml", "linuxfs/../files/x", "linuxfs/a/..", "files/../linuxfs/x",
-                "linuxfs\\..\\x", "shared_prefs/deck.xml", "deck/other.json", "linuxfsX/a", "files/", "", "linuxfs/./a"}) {
+                "/etc/passwd", "../shared_prefs/pocketop.xml", "linuxfs/../files/x", "linuxfs/a/..", "files/../linuxfs/x",
+                "linuxfs\\..\\x", "shared_prefs/pocketop.xml", "pocketop/other.json", "linuxfsX/a", "files/", "", "linuxfs/./a"}) {
             assertNull(BackupEntries.of(bad), bad);
         }
     }
@@ -41,7 +41,7 @@ class BackupEntriesTest {
         assertTrue(BackupEntries.appFile("extensions/bundles/0a/install.sh"), "깔 때 쓴 묶음");
         assertTrue(BackupEntries.appFile("background/.config/pocketop/ext/_app/images/picture/photo-1.jpg"), "설정에서 고른 배경 사진");
         for (String skip : new String[] {"linuxfs/etc/x", "linuxfs.old/x", "linuxfs.backup-1130/usr/x", "linuxfs.test.1796023984/x",
-                "guest-dl/ubuntu-base.tar.gz", "guest-install.log", "mouse-lag.tsv", "모르는것/x", "import/linuxfs/x", "live/shm/a", ".wayland-rt/deck-ime.sock",
+                "guest-dl/ubuntu-base.tar.gz", "guest-install.log", "mouse-lag.tsv", "모르는것/x", "import/linuxfs/x", "live/shm/a", ".wayland-rt/pocketop-ime.sock",
                 "gui/app.log", "extensions/restored", "graphics_driver/turnip25.1.0/libvulkan.so", "moonlight/frames.csv",
                 "moonlight/log", "moonlight/log/", "moonlight/log/2026-12-12.log", "moonlight/log/bad/20261212-183012-net.csv"}) {
             assertFalse(BackupEntries.appFile(skip), skip);

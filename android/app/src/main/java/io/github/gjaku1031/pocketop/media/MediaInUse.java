@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * 게스트가 폰 카메라·마이크를 지금 쓰는지 (#420, 용어 '사용 중'). 폰 덱 머리줄 맨 앞({@code PhoneHeadline})과 데스크탑 막대의
+ * 게스트가 폰 카메라·마이크를 지금 쓰는지 (#420, 용어 '사용 중'). 폰 화면 머리줄 맨 앞({@code PhoneHeadline})과 데스크탑 막대의
  * 칩({@code ui.DesktopBar}, 기획서 8.1, #159)이 보인다. 켜는 쪽이 실제로 장치를 연 동안만 켠다: 마이크는 {@link Mic}, 카메라는 {@code camera} 패키지.
  * <ul>
  * <li>{@link #set(Kind, boolean, String)}: 쓰기 시작·그만. app = 게스트에서 연 프로그램 이름 (예: "chrome", 모르면 null) —
@@ -38,7 +38,7 @@ public final class MediaInUse {
 
     /**
      * 아이콘 글리프 (Nerd Font 의 Material Design 아이콘, 앱에 묶인 OpenMonoNerd 글꼴에 있다): 카메라 U+F0100·빗금 U+F05DF,
-     * 마이크 U+F036C·빗금 U+F036D. 그 글꼴로 그려야 보인다 ({@code PhoneDeck} 머리줄)
+     * 마이크 U+F036C·빗금 U+F036D. 그 글꼴로 그려야 보인다 ({@code PhoneScreen} 머리줄)
      */
     public static String glyph(Kind k, boolean off) {
         int cp = k == Kind.CAMERA ? (off ? 0xF05DF : 0xF0100) : (off ? 0xF036D : 0xF036C);

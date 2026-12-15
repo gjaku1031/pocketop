@@ -16,7 +16,7 @@ import java.util.Map;
 /**
  * 데스크탑 위 막대(#418, #421)에 넘길 값: 칩과, 칩을 누르면 뜨는 창 셋(연결 목록·모니터링·사용량)의 그리기 목록.
  * 연결 창은 보기만 한다 (#412 ②, 사용자 12-07): 줄을 눌러 머신을 고르지 않아 누를 줄의 자리(rows·host)를 싣지 않는다.
- * Deck 이 게스트 {@code /run/deck/}{@value #FILE} (앱 files/.wayland-rt) 에 쓰고, 게스트 KDE 위 막대의 Deck 위젯 둘
+ * Pocketop 이 게스트 {@code /run/pocketop/}{@value #FILE} (앱 files/.wayland-rt) 에 쓰고, 게스트 KDE 위 막대의 Pocketop 위젯 둘
  * (원본 {@code guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar}: 왼쪽 = 연결 칩, 오른쪽 = 머신·사용량·카메라·마이크·시계)이 읽는다.
  * 칩과 창은 옛 모니터 상단 바와 같은 그리기 코드({@link TopBarPaint}, {@link ConnectDetail#render}, {@link MachineDetail#render}, {@link UsageDetail#render})를
  * {@link PaintOps} 로 받아 적은 것이라, 위젯은 자리를 셈하지 않고 그대로 그린다 (글꼴은 같은 Pretendard).
@@ -35,17 +35,17 @@ import java.util.Map;
  * 안드로이드 API 를 쓰지 않는다 (DesktopBarTest, 글 재기는 붓을 받는다).
  */
 public final class DesktopBar {
-    /** 게스트 /run/deck 안 파일 이름 (위젯 main.qml 의 주소와 같아야 한다) */
-    public static final String FILE = "deck-bar.json";
-    /** 위젯이 창을 열고 닫았다고 알리는 소켓 (게스트 /run/deck 안, DesktopBarLink) */
-    public static final String SOCKET = "deck-bar.sock";
+    /** 게스트 /run/pocketop 안 파일 이름 (위젯 main.qml 의 주소와 같아야 한다) */
+    public static final String FILE = "pocketop-bar.json";
+    /** 위젯이 창을 열고 닫았다고 알리는 소켓 (게스트 /run/pocketop 안, DesktopBarLink) */
+    public static final String SOCKET = "pocketop-bar.sock";
     /** 형식 판. 위젯은 모르는 판이면 값을 보이지 않는다 */
     static final int VERSION = 2;
 
     private DesktopBar() { }
 
     /**
-     * 칩 아이콘의 움직임 상태 (#429): 값만 싣고 움직임은 위젯(DeckMotion.qml)이 돌린다. 머신 칩의 톱니바퀴는 CPU 가 바쁘면(30% 부터) 천천히 돌고,
+     * 칩 아이콘의 움직임 상태 (#429): 값만 싣고 움직임은 위젯(PocketopMotion.qml)이 돌린다. 머신 칩의 톱니바퀴는 CPU 가 바쁘면(30% 부터) 천천히 돌고,
      * 사용량 칩의 Claude 마스코트는 붙은 머신의 에이전트가 일하는 동안 움직인다. 확장의 칩은 확장이 켠 동안 아이콘이 돈다 ({@link WidgetChip#spin}, 이 저장소 #179).
      * 아무것도 아니면 위젯은 다시 그리지 않는다
      */
@@ -85,7 +85,7 @@ public final class DesktopBar {
     public interface Inner { float draw(PaintOps p); }
 
     /** 창 하나: 먼저 재어 높이를 알고 (틀이 안쪽보다 먼저 그려져야 한다), 틀 + 안쪽을 적는다 */
-    public static PanelOps panel(DeckPaint measure, float w, Inner inner, long at) {
+    public static PanelOps panel(PocketopPaint measure, float w, Inner inner, long at) {
         float h = inner.draw(new PaintOps(measure));
         PaintOps p = new PaintOps(measure);
         Panel.frame(p, 0, 0, w, h);
@@ -103,7 +103,7 @@ public final class DesktopBar {
      * @param panels  창 셋 (연결·모니터링·사용량, 이 차례. 없는 것은 null). 연결 창이 없으면 연결 칩도 없다
      * @param nowMs   쓴 때 (벽시계). 위젯은 오래된 값을 흐리게 보인다
      */
-    public static String json(DeckPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
+    public static String json(PocketopPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
                               PanelOps[] panels, long nowMs) {
         return stamp(body(p, target, failing, machine, usage, clock, TopBarLine.zone(nowMs), panels, Anim.NONE, MediaInUse.Snapshot.NONE,
                 BuiltinWidgets.ids(BuiltinWidgets.BAR), List.of()), nowMs);
@@ -115,7 +115,7 @@ public final class DesktopBar {
      * extra = 확장의 칩들.
      * zone = 시계가 셈할 시간대 ({@link TopBarLine#zone}), days = 앱 언어의 요일. 창마다 값 시각 {@code at} 은 그대로 들어 있다 (그 값이 바뀌면 다른 글). anim = 아이콘 움직임 상태 (#429)
      */
-    public static String body(DeckPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
+    public static String body(PocketopPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
                               long[] zone, PanelOps[] panels, Anim anim, MediaInUse.Snapshot media,
                               List<String> order, List<WidgetChip> extra) {
         return body(p, target, failing, machine, usage, clock, zone, panels, anim, media, order, extra, null);
@@ -129,7 +129,7 @@ public final class DesktopBar {
     public record Desk(boolean seen, List<DeskCard> cards) { }
 
     /** desk = 바탕에 위젯이 놓이지 않았으면 null */
-    public static String body(DeckPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
+    public static String body(PocketopPaint p, String target, boolean failing, TopBarMeter machine, TopBarMeter usage, String clock,
                               long[] zone, PanelOps[] panels, Anim anim, MediaInUse.Snapshot media,
                               List<String> order, List<WidgetChip> extra, Desk desk) {
         try {
@@ -178,14 +178,14 @@ public final class DesktopBar {
     }
 
     /** 연결 칩: 붙은 머신 이름 (없으면 '연결'). 누르면 연결 목록 창 (보기만, {@link ConnectDetail}) */
-    static JSONObject connectChip(DeckPaint p, String target) throws JSONException {
+    static JSONObject connectChip(PocketopPaint p, String target) throws JSONException {
         PaintOps ops = new PaintOps(p);
         float w = TopBarPaint.chip(ops, 0, target == null ? Texts.get(R.string.bar_connect) : target, false);
         return chip("connect", w, ops, null);
     }
 
     /** 막대 칩 (머신·사용량). 덧붙임 글이 있으면 그것을 뺀 짧은 모양도 (좁은 막대에서 먼저 뺀다, #421 B10) */
-    static JSONObject meterChip(DeckPaint p, String id, TopBarMeter m) throws JSONException {
+    static JSONObject meterChip(PocketopPaint p, String id, TopBarMeter m) throws JSONException {
         JSONObject c = meter(p, id, m);
         if (m.note != null) {
             JSONObject s = meter(p, id, new TopBarMeter(m.title, m.gauges, null, false, m.claude));
@@ -194,7 +194,7 @@ public final class DesktopBar {
         return c;
     }
 
-    private static JSONObject meter(DeckPaint p, String id, TopBarMeter m) throws JSONException {
+    private static JSONObject meter(PocketopPaint p, String id, TopBarMeter m) throws JSONException {
         PaintOps ops = new PaintOps(p);
         float w = TopBarPaint.meterWidth(ops, m);
         TopBarPaint.meter(ops, 0, w, m);
@@ -202,12 +202,12 @@ public final class DesktopBar {
     }
 
     /** 시계 칩: 바탕 칩 안에 시계 글 자리 (사용자 12-06: KDE 시계 대신, 칩마다 자기 자리) */
-    static JSONObject clockChip(DeckPaint p, String clock) throws JSONException {
+    static JSONObject clockChip(PocketopPaint p, String clock) throws JSONException {
         PaintOps ops = new PaintOps(p);
         float tw = TopBarPaint.clockWidth(ops, clock), w = TopBarLayout.chipWidth(tw);
         ops.fillRound(0, TopBarLayout.pillTop(), w, TopBarLayout.pillBottom(), TopBarLayout.RADIUS, Palette.SURFACE0);
-        ops.clock((w - tw) / 2f, TopBarPaint.base(ops, TopBarLayout.TEXT, DeckPaint.Weight.MEDIUM), TopBarLayout.TEXT,
-                DeckPaint.Weight.MEDIUM, Palette.TEXT, false);
+        ops.clock((w - tw) / 2f, TopBarPaint.base(ops, TopBarLayout.TEXT, PocketopPaint.Weight.MEDIUM), TopBarLayout.TEXT,
+                PocketopPaint.Weight.MEDIUM, Palette.TEXT, false);
         return chip("clock", w, ops, null);
     }
 
@@ -215,7 +215,7 @@ public final class DesktopBar {
      * 카메라·마이크 칩: 아이콘 하나이고, 마우스를 대면 연 프로그램이 보인다. 색은 폰 머리줄과 같다: 켜짐 초록, 골라서 끔(빗금) 흰색, 막힘 노랑.
      * 게스트가 열어 두지 않았으면 null
      */
-    private static JSONObject mediaChip(DeckPaint p, String id, MediaInUse.Kind k, MediaInUse.Snapshot s) throws JSONException {
+    private static JSONObject mediaChip(PocketopPaint p, String id, MediaInUse.Kind k, MediaInUse.Snapshot s) throws JSONException {
         boolean off = s.off(k);
         if (!off && !s.live(k)) return null;
         boolean cam = k == MediaInUse.Kind.CAMERA;

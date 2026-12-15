@@ -41,7 +41,7 @@ final class KnownNames {
                 }
             }
             done.countDown();
-        }, "deck-names");
+        }, "pocketop-names");
         t.setDaemon(true);
         t.start();
         boolean all = false;

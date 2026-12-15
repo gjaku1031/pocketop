@@ -22,14 +22,14 @@ public final class HangulInput {
         default boolean acceptsText() { return true; }
         /**
          * 조합할 글자를 받기 직전마다 묻는다: 아직 같은 입력란인가.
-         * false 면 조합 중이던 글자는 버린다 (데스크탑: deck-ime 가 이전 입력란에서 이미 확정했다, ADR-0008).
+         * false 면 조합 중이던 글자는 버린다 (데스크탑: pocketop-ime 가 이전 입력란에서 이미 확정했다, ADR-0008).
          */
         default boolean sameField() { return true; }
     }
 
     /**
      * 키 하나의 값. 만드는 곳은 {@link HangulKeys} (안드로이드 KeyEvent → 값), 시험은 여기 팩토리로.
-     * 래치 = 폰 덱 Ctrl·Alt 타일로 눌러 둔 수식키 (다음 키 하나에 붙는다).
+     * 래치 = 폰 화면 Ctrl·Alt 타일로 눌러 둔 수식키 (다음 키 하나에 붙는다).
      */
     public static final class Key {
         enum Kind { LETTER, SPACE, DEL, MODIFIER, LANG, OTHER }
@@ -163,7 +163,7 @@ public final class HangulInput {
         ToggleKey(String value) { this.value = value; }
 
         /**
-         * 설정 값 → 키. "auto"(기본)는 폰 언어로 정한다: 한국어면 Ctrl+Space (예전 Deck 과 같다), 아니면 한/영 키만 —
+         * 설정 값 → 키. "auto"(기본)는 폰 언어로 정한다: 한국어면 Ctrl+Space (예전 Pocketop 과 같다), 아니면 한/영 키만 —
          * 한글을 쓰지 않는 사용자의 Ctrl+Space 를 가로채지 않게.
          * @param phoneLanguage 폰 언어 (Locale.getLanguage, 예: "ko")
          */
