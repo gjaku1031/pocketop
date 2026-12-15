@@ -124,7 +124,7 @@ done
 - 사람의 셸이나 `cron` 에서 바로 부르면 앱이 받지 않는다. `services` 에서 부르거나 `commands` 로 내놓은 명령을 부른다.
 - 한 대상에서 여러 가지를 알리면 `--tag` 로 줄을 나눈다. 나머지는 [규격](../docs/extension-spec.md#43-앱에-부탁하기-pocketop-ext)에 있다.
 
-본보기는 둘이다. [`water`](examples/water) 는 한 잔마다 오는 알림과 목표를 채운 알림을 따로 끈다. 실제로 쓰는 것은 서버 연결 확장 [`ssh`](ssh) 다: 서비스([`py/watch.py`](ssh/py/watch.py))가 서버의 [herdr](https://github.com/herdrdev/herdr) 가 낸 알림에서 어느 패널인지 찾아, 패널을 대상으로 적어 보낸다. 앱은 herdr 를 모른다. 다른 도구의 알림도 같은 방법으로 보낸다.
+본보기는 [`water`](examples/water) 다: 한 잔마다 오는 알림과 목표를 채운 알림을 따로 끈다. 다른 도구가 낸 알림을 옮길 때도 같다: 서비스가 그 알림이 어디서 왔는지(서버의 패널 하나, 작업 하나) 찾아 그것을 대상으로 적어 보낸다. 앱은 그 도구를 모른다.
 
 ## 깨끗이 지워지게
 
@@ -160,4 +160,4 @@ done
 5. 커밋하고 `tools/ci/ext-index.py check --base origin/main` 을 돌린다. CI 도 같은 것을 본다.
 6. PR 을 연다 ([커밋과 PR 의 규칙](../CONTRIBUTING.md#커밋과-pr)). 본문에 무엇을 하는 확장인지, 권한마다 왜 필요한지, 폰에서 본 것을 적는다.
 
-새 판도 같은 길이다: `version`·`commit`·`sha256` 을 고친 PR 을 연다. 저장소나 id 가 바뀌면 `replaces` 를 쓴다 ([목록의 항목](../docs/extension-spec.md#목록)).
+새 판도 같은 길이다: `version`·`commit`·`sha256` 을 고친 PR 을 연다. 저장소나 id 가 바뀌거나 여럿을 하나로 합치면 `replaces` 를 쓴다 ([목록의 항목](../docs/extension-spec.md#목록)). 새 확장의 판은 옛것들보다 높게 하고, 옛것이 해 둔 일을 `install` 이 알아보게 짠다: 깔린 옛것은 엔진이 이어받아 그 파일과 설정을 넘겨준다 ([규격 3.1 "id"](../docs/extension-spec.md#31-맨-위-항목), 본보기는 `starter` 가 맥 스타일 스타터·상단바 칩·런처·위젯 묶음을 이은 것이다).

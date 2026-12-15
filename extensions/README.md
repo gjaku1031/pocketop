@@ -124,7 +124,7 @@ done
 - The app refuses calls made directly from the person's shell or `cron`. Call it from `services`, or through a command you offer in `commands`.
 - If one target sends several kinds of news, split the rows with `--tag`. The rest is in the [specification](../docs/extension-spec.md#43-앱에-부탁하기-pocketop-ext) (Korean).
 
-There are two examples. [`water`](examples/water) lets the person turn off the notification for each glass and keep the one for the daily goal. The one in real use is the Server connections extension, [`ssh`](ssh): its service ([`py/watch.py`](ssh/py/watch.py)) reads a notification from [herdr](https://github.com/herdrdev/herdr) on a server, finds the pane it came from, and sends it on with that pane as the target. The app knows nothing about herdr here. Notifications from any other tool can be sent the same way.
+The example is [`water`](examples/water): it lets the person turn off the notification for each glass and keep the one for the daily goal. Passing on notifications from another tool works the same way: your service finds where a notification came from (one pane on a server, one job) and sends it with that as the target. The app knows nothing about that tool.
 
 ## Clean removal
 
@@ -160,4 +160,4 @@ The official list is [`index.json`](index.json) in this folder. Your extension s
 5. Commit, then run `tools/ci/ext-index.py check --base origin/main`. CI runs the same check.
 6. Open a PR ([rules for commits and PRs](../CONTRIBUTING.md#커밋과-pr), Korean: sign off every commit with `git commit -s`). Say what the extension does, why it needs each permission, and what you saw on a phone. English is fine.
 
-A new version goes the same way: a PR that changes `version`, `commit` and `sha256`. If the repository or the id changes, use `replaces` ([list fields](../docs/extension-spec.md#목록)).
+A new version goes the same way: a PR that changes `version`, `commit` and `sha256`. If the repository or the id changes, or several extensions become one, use `replaces` ([list fields](../docs/extension-spec.md#목록)). Give the new extension a higher version than the old ones, and make its `install` recognise what the old ones already did: the engine takes over the installed old ones and hands their files and settings to the new one ([specification 3.1 "id"](../docs/extension-spec.md#31-맨-위-항목), Korean). `starter`, which took over the Mac-style starter, top bar chips, launcher and widget pack, is the example.

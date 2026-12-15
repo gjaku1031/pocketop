@@ -111,8 +111,8 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 - 설정 화면에 무엇이 있는지는 `SettingsPage`, 그리기는 `SettingsView` 다. 누르면 `mcp/ScreenCalls` 로 MCP 와 같은 명령을 부른다 (ADR-0035). 우분투 묶음은 `SettingsUbuntu`, 그 값은 `UbuntuInfo` 가 모은다.
 - 게임 스트리밍의 PC 추가·관리·화질은 설정이 아니라 `MoonlightPage` 에 있고, 무엇을 보이는지는 `moonlight/StreamMenu` 다. 같은 명령 코어를 부른다.
 - 라이선스와 고지는 빌드의 `legalAssets` 가 저장소에서 골라 APK 에 담고 앱의 `Legal` 이 읽는다. 빠진 것은 `tools/ci/legal-check.py` 가 잡는다.
-- 소켓은 다리가 보낸 토큰을 받고, 확장이 띄운 프로그램이면 거절한다. 허락받은 공식 터미널의 안만 예외다 (`McpAuth`, `Extensions.mayUseMcp`, [ADR-0048](adr/0048-extension-asks-caller-from-process.md)).
-- 서버의 에이전트는 서버 연결 확장의 ssh 통로와 중계로 같은 소켓에 닿는다. 개발자 옵션의 '서버의 에이전트가 Pocketop 쓰기' 가 켜져 있을 때만 받고, 끄면 `McpSocket.servers` 가 그 연결을 끊는다 (`Extensions.mayServeServers`, [ADR-0066](adr/0066-server-agents-use-mcp.md)).
+- 소켓은 다리가 보낸 토큰을 받고, 확장이 띄운 프로그램이면 거절한다. 허락받은 공식 터미널의 안만 예외다. 개발자 옵션이 켜진 동안은 파일로 깐 확장의 터미널도 그렇다 (`McpAuth`, `Extensions.mayUseMcp`, [ADR-0048](adr/0048-extension-asks-caller-from-process.md), [ADR-0067](adr/0067-one-starter-and-taking-over.md)).
+- 서버의 에이전트는 `permissions.mcp: servers` 를 허락받은 확장(지금은 메인테이너 개인 확장)의 ssh 통로와 중계로 같은 소켓에 닿는다. 개발자 옵션의 '서버의 에이전트가 Pocketop 쓰기' 가 켜져 있을 때만 받고, 끄면 `McpSocket.servers` 가 그 연결을 끊는다 (`Extensions.mayServeServers`, [ADR-0066](adr/0066-server-agents-use-mcp.md)).
 - 까닭은 [ADR-0027](adr/0027-deck-mcp-server-in-app.md).
 
 ## Deck 알림 (`notice/`)
@@ -207,7 +207,7 @@ DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets
 - 데스크탑 막대의 확장 위젯은 엔진을 하나 더 둔 `DesktopBarWidgets` 가 읽고 `WidgetChip` → `DesktopBarFeed` 로 나간다. 게스트 명령을 띄우는 법은 폰 덱과 같다 (`GuestWidgets`). 앱의 칩(연결·머신·사용량·카메라·마이크·시계)은 `ui/DesktopBar` 가 그리고, 켜고 끄기와 차례만 같은 배치에서 온다 (`BuiltinWidgets.BAR`).
 - 같은 막대 위젯을 바탕에 놓으면 바탕 위 카드가 된다 ([ADR-0062](adr/0062-widget-pack-and-desktop-cards.md)). `DesktopBarWidgets` 의 둘째 엔진이 읽고 `ui/DeskCard` → `deck-bar.json` 의 `desk` → `DeckDesk.qml` 로 간다. 창이 바탕을 덮으면 `DeckCover.qml` 이 `deck-bar-say desk covered` 로 알리고 엔진이 쉰다. 어디에 놓였는지는 `guest/DesktopBarWidget.where` 가 KDE 의 배치 파일에서 본다.
 - 앱에 든 원천(`WidgetSources`)은 폰 덱과 데스크탑의 엔진이 나눠 쓴다 (`widget/SharedSources`). 원천 `panes`(에이전트 패널 목록)는 `PaneSource` 가 붙은 머신의 herdr 에서 읽는다. 앱의 패널 목록 위젯은 0.5.4 에 오른쪽 칸과 바탕 모두에서 뺐고(`WidgetLayout.RETIRED`), 원천은 확장의 위젯이 쓸 수 있게 남는다. 데스크탑 막대의 사용량 칩에 있는 마스코트도 이 원천을 쓴다: 칩이 보이는 동안만 열고(`DesktopBarFeed.agentsShown`), 일하는 에이전트가 있으면 움직인다. 막대의 움직임은 값 파일의 `anim` 이 켜고 끄고, 박자는 위젯의 `DeckMotion.qml` 이 정한다.
-- 위젯 묶음(`widgetLayout`)은 `extension/WidgetPresets` 가 확장을 깔거나 지운 뒤에 배치(`WidgetLayout.front`·`undo`)를 고치고 기록(`DeckSettings.WIDGET_PRESETS`)을 남긴다.
+- 위젯 묶음(`widgetLayout`)은 `extension/WidgetPresets` 가 확장을 깔거나 지운 뒤에 배치(`WidgetLayout.front`·`undo`)를 고치고 기록(`DeckSettings.WIDGET_PRESETS`)을 남긴다. 다른 확장이 이어받으면 그 기록을 넘긴다 (`WidgetPresets.handOver`).
 - 언제 읽고 멈추는지는 `WidgetEngine` 하나가 정한다. 안드로이드 클래스를 쓰지 않아 단위 시험이 시계를 손으로 돌린다.
 - 폰 사용량은 폰 전체 CPU·GPU·표면 온도를 앱이 읽을 수 없어 셸 권한으로 읽는다 (`usage/UsageSampler`). 그 값을 쓰는 위젯이 보일 때만 돈다.
 - 확장이 선언한 위젯은 `extension/Declared` 가 읽어 쥔 목록에서 온다 (`DeclaredWidgets` 가 엔진의 꼴로 옮긴다). 깔린 확장의 타일·위젯처럼 앱이 그리는 것은 모두 이 목록에서 읽는다.
@@ -250,7 +250,7 @@ PhoneDeckTiles.imaged (Tile.image) ─▶ TileGrid.Images = TileIconImages (칸 
       ─▶ Services.hold ─▶ 엔진 install --digest ─▶ 놓기 ─▶ EngineText (결과의 글)
 ```
 
-- 순서는 `Extensions` 가, 폰의 것(게스트의 파이썬, 능력표)은 `AndroidExtensionPort` 가 맡는다. 엔진의 `install` 을 부르는 자리는 `Extensions.allowed` 하나다. 다른 화면과 명령은 `Extensions.install` 을 부르고, 허용을 건너뛰는 길을 더하지 않는다. 묻지 않는 것은 권한이 늘지 않은 공식 업데이트뿐이다 (`Extensions.mustAsk`). 고장난 확장의 다시 설치는 같은 판으로의 업데이트다.
+- 순서는 `Extensions` 가, 폰의 것(게스트의 파이썬, 능력표)은 `AndroidExtensionPort` 가 맡는다. 엔진의 `install` 을 부르는 자리는 `Extensions.allowed` 하나다. 공식 목록이 깔린 옛 확장을 잇는다고 적었으면(`replaces`) 거기서 `--adopt` 로 엔진에 넘기고, 끝나면 위젯 묶음·입은 테마·폰의 장부를 옮긴다 (`Extensions.adoptable`·`took`, [ADR-0067](adr/0067-one-starter-and-taking-over.md)). 마켓은 옛것의 줄에 '업데이트' 로 보인다 (`Market.replaced`). 다른 화면과 명령은 `Extensions.install` 을 부르고, 허용을 건너뛰는 길을 더하지 않는다. 묻지 않는 것은 권한이 늘지 않은 공식 업데이트뿐이다 (`Extensions.mustAsk`). 고장난 확장의 다시 설치는 같은 판으로의 업데이트다.
 - 마켓(#38): 확장마다의 상태와 할 수 있는 일은 `Market` 이 목록(`Catalog.View`)과 깔린 것의 기록(`Records`)을 견주어 정한다. 시킨 일은 `MarketDesk` 가 프로세스에 하나로 쥐니 화면이 닫혀도 이어진다. 폰 덱의 `MarketPage` 는 그것을 그리기만 한다. 까는 때에는 고른 항목을 지금 목록에서 id 와 해시로 다시 찾는다: 그새 내려간 확장을 깔지 않게. 설치 가이드의 추천 단계(`setup/ExtensionPicks`)와 개발자 옵션의 주소 추가(`RepositoryLook` → `Catalog.add`)도 같은 `MarketDesk` 에 시킨다 ([ADR-0053](adr/0053-market-compares-desk-orders.md)).
 - 깔린 확장은 엔진의 기록을 바로 읽어 안다 (`Records`). 쓰는 것은 엔진뿐이다. 제거는 `planRemoval` 로 물을 것을 받아 묻고 `remove` 를 부른다.
 - 우분투가 바뀐 뒤 다시 까는 것은 `Extensions.again` 이다 ([ADR-0052](adr/0052-extensions-return-after-ubuntu-changes.md)). 무엇이 깔려 있었는지는 폰의 장부(`PhoneRecords`, `files/extensions/`)가 안다. 부르는 자리는 `DeckApp.extensionsAgain` 하나이고, 앱이 뜰 때·화면이 보일 때·우분투 설치가 끝났을 때 온다.
@@ -299,6 +299,6 @@ main 의 extensions/index.json ─▶ CI (ext-index.yml): manifest 끼우기·�
 
 아래는 지금 앱에 들어 있지만 확장이 된다 (기획서 7·8장). 새 코드가 여기에 기대지 않게 한다.
 
-- 데스크탑 손질 `deck-desktop-tweaks.sh` 전부: 데스크탑 위 막대(`ui/DesktopBar`, `DesktopBarFeed`), 맥 배치 (앱 토글 단축키는 #199 에서 확장으로 옮겼다). 새 데스크탑의 것은 `extensions/` 의 `starter-mac`·`topbar-chips`·`desktop-terminal`·`launcher` 이고 (어두운 색과 단색 바탕은 `starter-mac` 에 든 테마다), 앱 안의 것은 손질을 쓰던 홈에만 남아 있다 (`guest/TweakedHome`)
-- 터미널 머신과 herdr (`connect/`, `herdr/`, `guest/assets/linux/deck-herdr*`, 안내글 `assets/mcp/instructions-herdr.md`·`mcp-skills/herdr`). 확장은 `extensions/ssh` 다. 새 우분투에는 앱의 것을 넣지 않고, 앱이 준비해 주던 홈에서만 이어 간다 (`guest/HerdrHome`). 그 홈에는 확장을 한 번 권하고, 확장이 깔리면 앱의 것을 거둔다 (`extension/SshMove`)
+- 데스크탑 손질 `deck-desktop-tweaks.sh` 전부: 데스크탑 위 막대(`ui/DesktopBar`, `DesktopBarFeed`), 맥 배치 (앱 토글 단축키는 #199 에서 확장으로 옮겼다). 새 데스크탑의 것은 `extensions/starter` 이고 (어두운 색과 단색 바탕은 그 안의 테마다. 터미널은 #216 에서 개인 확장으로 옮겼다), 앱 안의 것은 손질을 쓰던 홈에만 남아 있다 (`guest/TweakedHome`)
+- 터미널 머신과 herdr (`connect/`, `herdr/`, `guest/assets/linux/deck-herdr*`, 안내글 `assets/mcp/instructions-herdr.md`·`mcp-skills/herdr`). 공식 확장 `ssh` 는 #216 에서 개인 확장으로 옮겼다. 새 우분투에는 앱의 것을 넣지 않고, 앱이 준비해 주던 홈에서만 이어 간다 (`guest/HerdrHome`). 앱은 확장의 id 를 알지 않는다: 확장을 권하던 `SshMove` 와 그 확장의 상태를 읽던 길은 뺐다 (#187 이 나머지를 걷는다)
 - Claude 사용량 (`usage/GuestClaudeUsage`, `tools/usage`). 위 막대에 그 칩이나 창이 보이는 동안만 조회한다 (`DesktopBarFeed.usageShown`)
