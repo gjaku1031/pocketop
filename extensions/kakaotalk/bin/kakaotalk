@@ -37,7 +37,36 @@ watch() { # watch <명령…>: 오래 걸리는 일을 하면서 진행 창을 �
   wait "$job"
 }
 close() { [ ${#progress[@]} -eq 0 ] || qdbus6 "${progress[@]}" close > /dev/null 2>&1; progress=(); }
-finish() { close; [ -z "$work" ] || rm -rf "${work:?}"; }
+finish() { opened; close; [ -z "$work" ] || rm -rf "${work:?}"; }
+
+# 설치 창과 카카오톡의 창은 뜨기까지 수십 초 걸리고 그동안 아무것도 보이지 않는다. 그 사이 폰 덱 오른쪽 칸에 '여는 중' 을 두고,
+# 창이 뜨거나 띄운 것이 끝나면 거둔다 (규격 4.3 notify·clear). 거두기가 없는 앱(0.5.2 전)은 줄이 폰의 알림창에 남으므로
+# 거두기부터 해 보고 된 앱에만 알린다
+OPENING=300   # 초. 이만큼 지나도 창이 없으면 그래도 거둔다: 뜨지 못한 것을 '여는 중' 으로 남겨 두지 않는다. 서버에서는 설치 창·로그인 창 모두 1분 안에 떴다
+opener=''
+kwin() { local path=$1; shift; timeout 5 gdbus call --session --dest org.kde.KWin --object-path "$path" --method "$@" 2> /dev/null; }
+shown() { # 카카오톡이나 그 설치 프로그램의 창이 떠 있나. Wine 의 창 클래스는 프로그램 파일 이름(소문자)이다 (kakaotalk.exe, kakaotalk_setup.exe)
+  local u
+  # KWin 의 창 검색으로 후보를 받고 클래스를 본다 (런처 확장과 같은 길)
+  for u in $(kwin /WindowsRunner org.kde.krunner1.Match kakaotalk | grep -o "'0_{[^}]*}'" | tr -d "'" | sed 's/^0_//'); do
+    kwin /KWin org.kde.KWin.getWindowInfo "$u" | grep -qi "'resourceClass': <'kakaotalk" && return 0
+  done
+  return 1
+}
+opening() { # opening <글>: 이 스크립트(exec 한 뒤에는 그 프로그램)가 도는 동안, 창이 뜰 때까지
+  pocketop-ext clear opening > /dev/null 2>&1 || return 0
+  pocketop-ext notify --tag opening --quiet "$1" > /dev/null 2>&1 || return 0
+  # 지켜보는 것은 이 스크립트의 자식이 아니게 둔다: exec 한 뒤의 프로그램이 거두지 않아 끝난 것이 남는다
+  opener=$( (
+    trap 'pocketop-ext clear opening; exit 0' TERM
+    for _ in $(seq $OPENING); do
+      if shown || ! kill -0 $$; then break; fi
+      sleep 1
+    done
+    pocketop-ext clear opening
+  ) 9>&- > /dev/null 2>&1 < /dev/null & echo $!)
+}
+opened() { [ -z "$opener" ] || kill "$opener" 2> /dev/null; opener=''; }
 fail() { close; echo "kakaotalk: $1" >&2; kdialog --title "$title" --error "$1"; exit 1; }
 
 # 늘 새 판이라 해시를 적어 둘 수 없다 (심사 기준 B2 의 예외, extensions/REVIEW.ko.md). 대신 DigiCert 가 확인한 '카카오'의 서명인지 본다. 인증서는 바뀌므로 지문은 적지 않는다.
@@ -81,7 +110,9 @@ Kakao doesn’t support Linux, so it may stop working after an update.")" || ret
   prepare
   close
   wine stop "$folder"
+  opening "$(t "카카오의 설치 창을 여는 중이에요. 뜨면 설치를 누르고, 끝나면 로그인해요." "Opening Kakao’s installer. When it appears, install, then log in.")"
   wine run --korean --no-gpu "$folder" "$work/KakaoTalk_Setup.exe"
+  opened
   [ -e "$exe" ]   # 약관에 동의하지 않았거나 설치 창을 닫았으면 여기서 끝난다
 }
 
@@ -109,4 +140,8 @@ finish; trap - EXIT
 # 앱 메뉴의 로고 (install.sh 가 가리키는 자리). 처음 깐 뒤와 카카오톡이 스스로 업데이트한 뒤에 다시 꺼낸다. 못 꺼내도 띄운다
 [ "$icon" -nt "$exe" ] || python3 "$(dirname "$(realpath "$0")")/../lib/icon.py" "$exe" "$icon"
 exec 9>&-
+# 이미 떠 있으면(트레이에 있음) 창은 곧바로 나온다 (wine 확장의 lib/tray.py 가 잠근다)
+if flock -n "$folder/.pocketop-tray" true; then
+  opening "$(t "카카오톡을 여는 중이에요. 창이 뜨기까지 30초쯤 걸려요." "Opening KakaoTalk. The window takes about 30 seconds to appear.")"
+fi
 exec /opt/pocketop/bin/pocketop-wine run --korean --no-gpu --tray "$folder" "$exe"
