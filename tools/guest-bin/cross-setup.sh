@@ -35,6 +35,7 @@ cat > "$env/root/arm/deck/init" <<'I'
 #!/bin/bash
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/tmp
 mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev 2>/dev/null
+echo 0x9 > /sys/class/net/lo/flags   # lo 를 켠다 (ip 명령이 없다): 훅의 망 장치 시험(ifaddrs-test.sh)이 127.0.0.1 을 본다
 for d in /tmp /run /dev/shm; do mkdir -p $d; mount -t tmpfs -o mode=1777 tmpfs $d; done
 ln -sfn /proc/self/fd /dev/fd
 mkdir /tmp/w && tar -xmf /dev/vdb -C /tmp/w && chown -R 1000:1000 /tmp/w && cd /tmp/w
