@@ -4,14 +4,16 @@
 받기·검사·확인(규격 5.1 의 1~3)과 타일·서비스 붙이기(10)는 앱의 일이다. 여기는 우분투 안에서 하는 일이다:
 깔기 전 상태 적어 두기, 설치 폴더, apt, 스크립트, 기록, 지우기, 실패하거나 끊긴 뒤의 되돌리기.
 
-  ext_engine.py check <묶음 폴더> [--again]…  규격 5.1 의 2 가운데 게스트에서만 아는 것 (깔린 것·있는 파일과 겹치는지). 앱이 사람에게 묻기 전에 부른다
-  ext_engine.py install <묶음 폴더> [--digest <묶음 해시>] [--origin <출처>] [--assets <폴더>] [--auto] [--again] [<묶음 폴더> …]
+  ext_engine.py check <묶음 폴더> [--again] [--adopt <id>]…  규격 5.1 의 2 가운데 게스트에서만 아는 것 (깔린 것·있는 파일과 겹치는지). 앱이 사람에게 묻기 전에 부른다
+  ext_engine.py install <묶음 폴더> [--digest <묶음 해시>] [--origin <출처>] [--assets <폴더>] [--auto] [--again] [--adopt <id>]… [<묶음 폴더> …]
                                              규격 5.1 의 5~9 와 명령 내놓기. 같은 id 의 낮은 판이 깔려 있으면 업데이트다 (5.2). 여럿이면 적은 차례로 (의존이 먼저),
                                              통째로 되거나 안 된다: 하나라도 실패하면 모두 하기 전으로 되돌린다.
                                              해시를 주면 설치 폴더에 복사된 것이 그 묶음일 때만 깐다: 앱은 사람이 허용한 묶음의 해시를 늘 준다.
                                              --assets 는 앱이 받아 둔 자산의 폴더 (3.10): manifest 에 적힌 것만, 크기와 sha256 이 맞을 때만 설치 폴더의 assets/ 에 놓는다.
                                              --auto 는 의존으로 따라온 것: 아무도 기대지 않게 되면 같이 지운다.
-                                             --again 은 고장난 확장을 다시 까는 것 (5.5): 깔려 있는 것과 같은 판이어도 업데이트처럼 올린다
+                                             --again 은 고장난 확장을 다시 까는 것 (5.5): 깔려 있는 것과 같은 판이어도 업데이트처럼 올린다.
+                                             --adopt 는 이 확장이 이어받는 깔린 옛 확장 (규격 3.1 "id", 목록의 replaces, #216): 새로 깔 때만 적는다.
+                                             옛것의 파일과 겹쳐도 되고, 다 놓이면 옛것의 스크립트를 돌리지 않고 기록을 넘겨받는다 (Engine.hand_off)
   ext_engine.py plan-uninstall <id>          지우기 전에 사람에게 물을 것 (기대는 확장, 바뀐 파일, 데이터)과 같이 지워질 것
   ext_engine.py uninstall <id> [--purge] [--changed restore|keep] [--with-dependents]    규격 5.3 의 3~8
   ext_engine.py run <id> <service|startup> <이름>    그 확장의 프로그램을 규격 4.2 의 환경으로 띄운다: 이 프로세스가 그 프로그램이 된다 (exec).
@@ -1165,8 +1167,9 @@ class Engine:
             self.note("reload-failed", exit=rc)
 
     # ----- 설치 -----
-    def check(self, m, bundle, others, old=None, again=False):
-        """바꾸기 전에 보는 것 (규격 5.1 의 2 가운데 게스트에서만 알 수 있는 것). old: 올리려는 확장의 지금 기록 (others 에는 없다). again: 같은 판이어도 된다
+    def check(self, m, bundle, others, old=None, again=False, adopted=()):
+        """바꾸기 전에 보는 것 (규격 5.1 의 2 가운데 게스트에서만 알 수 있는 것). old: 올리려는 확장의 지금 기록 (others 에는 없다). again: 같은 판이어도 된다.
+        adopted: 이 확장이 이어받는 옛 확장들의 기록 (others 에는 없다): 그 파일은 이 확장의 것이 된다
         → (선언 [{path, real, far, mode, ifChanged, folder}], keep 인 선언 (같은 꼴), 데이터 [{path, real}])"""
         ext_id = m["id"]
         if (not isinstance(ext_id, str) or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)?", ext_id)
@@ -1184,8 +1187,17 @@ class Engine:
         if [a for a in m.get("assets") or [] if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}", str(a.get("name"))) or not isinstance(a.get("size"), int)]:
             raise Reject("bad-manifest")
         perms = m.get("permissions") or {}
-        # 있어도 되는 파일: 지난 제거가 남긴 이 확장의 것, 올리려는 옛 판의 것 (옛 판이 선언한 폴더 안의 것은 사람이 둔 것까지)
-        leftovers = leftover(ext_id)[0] | set(self.own_files(old))
+        # 있어도 되는 파일: 지난 제거가 남긴 이 확장의 것, 올리려는 옛 판과 이어받는 옛 확장의 것 (옛 판이 선언한 폴더 안의 것은 사람이 둔 것까지)
+        leftovers = leftover(ext_id)[0] | set(self.own_files(old)).union(*(self.own_files(a) for a in adopted))
+        if adopted and old:   # 이어받기는 새로 깔 때만: 옛 판의 사본과 이어받는 것의 사본 가운데 어느 것이 "설치 전" 인지 가를 수 없다
+            raise Reject("usage")
+        for a in adopted:
+            if a["state"] != "installed":
+                raise Reject("unknown-state", ext=a["id"], state=a["state"])
+        gone = {a["id"] for a in adopted}
+        needers = sorted(i for i, r in others.items() if self.leans(r, False) & gone)
+        if needers:   # 이어받으면 옛것은 없어진다: 꼭 있어야 하는 확장이 남아 있으면 안 된다 (규격 3.4)
+            raise Reject("needed-by", ids=needers)
         guest_files = set()
         if os.path.exists(GUEST_FILES):
             with open(GUEST_FILES, encoding="utf-8") as f:
@@ -1287,8 +1299,9 @@ class Engine:
             bundle = os.path.abspath(bundle)
             m = self.manifest(bundle)
             old = recs.pop(m["id"], None)
+            adopted = [recs.pop(a) for a in opts.get("adopt", []) if a in recs and a != m["id"]]
             with about(m["id"]):
-                decls, keeps, datas = self.check(m, bundle, recs, old, opts.get("again"))
+                decls, keeps, datas = self.check(m, bundle, recs, old, opts.get("again"), adopted)
             recs[m["id"]] = dict(id=m["id"], version=m["version"], decls=decls, keeps=keeps, data=datas, commands=list(m.get("commands") or []))   # 뒤의 것이 이것과 겹치는지
             out.append(dict(id=m["id"], version=m["version"], **({"prev": old["version"]} if old else {})))
         return dict(extensions=out)
@@ -1298,7 +1311,7 @@ class Engine:
         """items: [(묶음 폴더, {"digest": 사람이 허용한 묶음의 해시, "origin": 출처, "assets": 받아 둔 자산의 폴더, "auto": 의존으로 따라왔는가, "again": 같은 판이어도 되는가})…] 의존이 먼저다.
         요청 하나가 통째로 되거나 안 된다 (규격 5.1, 5.2): 확장마다 되돌릴 수 있는 채로 놓고(place), 다 놓이면 commit 이 한 번에 된 것으로 적는다"""
         placed = []
-        self.bare([self.manifest(b)["id"] for b, _ in items], "restore")
+        self.bare([self.manifest(b)["id"] for b, _ in items] + [a for _, o in items for a in o.get("adopt", [])], "restore")
         try:
             cancellable(True)   # 여기서부터 다 놓일 때까지 그만둘 수 있다
             for bundle, opts in items:
@@ -1306,7 +1319,8 @@ class Engine:
                 with about(m["id"]):
                     self.place(os.path.abspath(bundle), m, opts, placed)
             cancellable(False)   # 여기까지 온 그만두기는 늦었다
-            write_json(COMMIT, dict(ids=[r["id"] for r in placed], done=[]))   # 이 줄이 끝나면 된 것이다: 그 뒤로는 되돌리지 않는다
+            # 이 줄이 끝나면 된 것이다: 그 뒤로는 되돌리지 않는다. 이어받은 옛것을 치우는 것도 이 요청의 일이다 (hand_off)
+            write_json(COMMIT, dict(ids=[r["id"] for r in placed], done=[], adopt={r["id"]: r["adopt"] for r in placed if r.get("adopt")}))
         except BaseException as e:
             cancellable(False)
             self.kill_child()
@@ -1328,7 +1342,8 @@ class Engine:
         others = self.records()
         seq = self.next_seq()
         old = others.pop(m["id"], None)
-        decls, keeps, datas = self.check(m, bundle, others, old, opts.get("again"))
+        adopted = [others.pop(a) for a in opts.get("adopt", []) if a in others and a != m["id"]]
+        decls, keeps, datas = self.check(m, bundle, others, old, opts.get("again"), adopted)
         perms = m.get("permissions") or {}
         ext_id = m["id"]
         rec = dict(id=ext_id, version=m["version"], state="updating" if old else "installing", seq=seq,
@@ -1340,10 +1355,12 @@ class Engine:
                    depends=list(m.get("depends") or []), conflicts=list(m.get("conflicts") or []), auto=bool((old or opts).get("auto")),
                    origin=opts.get("origin"), digest=opts.get("digest"), ubuntu=(m.get("needs") or {}).get("ubuntu", "base"),
                    services=list(m.get("services") or []), startup=list(m.get("startup") or []), actions=actions(m), notes=[])
+        if adopted:   # 사람이 고른 확장을 잇는다: 의존으로 따라온 것이 아니다
+            rec.update(adopt=[a["id"] for a in adopted], auto=False)
         if old:
             rec.update(old=old, slot=beside("%s+%s" % (ext_id, m["version"]), old.get("slot")))
         try:
-            self.prepare(rec, old)
+            self.prepare(rec, old, adopted)
         except BaseException:   # 기록을 쓰기 전: 바꾼 것은 뜨다 만 사본뿐이다
             cancellable(False)
             remove_path(self.slot(rec))
@@ -1354,7 +1371,7 @@ class Engine:
         with self.notes_in(rec["notes"]):   # 실패하면 버려진다: 되돌린 설치의 "밝히지 않은 패키지" 는 알릴 것이 아니다
             self.do_install(rec, bundle, m, opts.get("digest"), opts.get("assets"))
 
-    def prepare(self, rec, old):
+    def prepare(self, rec, old, adopted=()):
         """5 적어 두기: 사본을 먼저 뜨고, 그다음에 (부른 쪽이) 기록을 쓴다 (기록이 있으면 사본도 있다)"""
         ext_id = rec["id"]
         left_files, left_dirs = leftover(ext_id)
@@ -1364,13 +1381,17 @@ class Engine:
         if old:
             self.hold(rec, old)
             left_dirs += [p for p in old.get("dirs", []) if os.path.isdir(p)]
+        if adopted:
+            self.hold_adopted(rec, adopted)
+            left_dirs += [p for a in adopted for p in a.get("dirs", []) if os.path.isdir(p)]
         was = {d["real"].rstrip("/"): d for d in (old or {}).get("decls", [])}
         heirs = self.later(old) if old else {}
         for n, d in enumerate(rec["decls"]):
             real = d["real"].rstrip("/")
             before = was.get(real)
             d["pre"] = None
-            d["made"] = sorted(set(missing_parents(real)) | set(before.get("made", []) if before else []))
+            d["made"] = sorted(set(missing_parents(real)) | set(before.get("made", []) if before else [])
+                               | {p for a in adopted for x in a["decls"] if x["real"].rstrip("/") == real for p in x.get("made", [])})
             if before and d["mode"] != "own":
                 self.inherit(rec, n, old, before, d["real"] in heirs)
             elif d["mode"] != "own" and os.path.lexists(real) and real not in self.own_files(old):
@@ -1413,6 +1434,48 @@ class Engine:
                 rec["left"][p] = dict(blob="hold-%d" % k, sha=digest(p))   # 사람이 고쳤거나 둔 것: 새 판이 건드리지 않으면 여전히 사람의 것이다
         rec["heldDirs"] = sorted({p for d in old["decls"] if d["mode"] == "own" for p in tree(d["real"])[1]}
                                  | {p for p in old.get("dirs", []) if os.path.isdir(p)})
+
+    def hold_adopted(self, rec, adopted):
+        """이어받는 옛 확장이 놓은 파일 가운데 이 확장도 선언한 것의 지금 모습을 사본으로 뜬다 → rec["hold"] (hold 와 같은 꼴).
+        새 확장의 스크립트가 덮어쓴다: 깔기가 실패하면 옛것이 놓아 둔 그대로 돌아가야 옛것이 계속 돈다.
+        restore·block 의 파일은 사본을 뜨지 않는다: 옛것 위에 쌓인 것이라 설치 전 사본(pre)이 곧 지금 모습이다 (규격 6장)"""
+        owned = dpkg_files()
+        mine = [d for d in rec["decls"] if d["mode"] == "own"]
+        rec.setdefault("hold", {})
+        for a in adopted:
+            for k, p in enumerate(sorted(self.own_files(a))):
+                covered = [1 for d in mine if (under(p, d["real"]) if d["folder"] else p == d["real"].rstrip("/"))]
+                if not covered or p in owned or p in rec["hold"] or not os.path.lexists(p) or (os.path.isdir(p) and not os.path.islink(p)):
+                    continue
+                rec["hold"][p] = self.keep(rec, "adopt-%s-%d" % (a["id"], k), p)
+        # 새 확장의 스크립트가 지운 옛것의 폴더는 되돌릴 때 다시 만든다 (hold 의 heldDirs 와 같다)
+        rec["heldDirs"] = sorted(set(rec.get("heldDirs", [])) | {p for a in adopted for d in a["decls"] if d["mode"] == "own" for p in tree(d["real"])[1]}
+                                 | {p for a in adopted for p in a.get("dirs", []) if os.path.isdir(p)})
+
+    def merge_homes(self, rec):
+        """이어받는 옛 확장들의 설정·상태 폴더를 이 확장의 것에 합친다 (규격 3.1 "id"): 이미 있는 파일은 두고 없는 것만 베낀다.
+        설정값(settings.json)은 항목마다 합친다. 앞에 적은 옛것이 이긴다. 앱이 새 확장의 항목에 없는 것을 버린다 (규격 3.8).
+        옛 폴더는 건드리지 않는다: 깔기가 실패하면 옛것이 그대로 쓴다. 다 놓인 뒤 hand_off 가 지운다"""
+        mine = self.homes(rec["id"])
+        for old_id in rec.get("adopt", []):
+            for src, dst in zip(self.homes(old_id), mine):
+                if not os.path.isdir(src) or os.path.islink(src):
+                    continue
+                for top, dirs, names in os.walk(src):
+                    rel = os.path.relpath(top, src)
+                    if rel == "log" or rel.startswith("log/"):   # 옛것이 돈 기록이다
+                        dirs[:] = []
+                        continue
+                    os.makedirs(os.path.join(dst, rel), exist_ok=True)
+                    for name in names:
+                        a, b = os.path.join(top, name), os.path.normpath(os.path.join(dst, rel, name))
+                        if dst == mine[0] and rel == "." and name == "settings.json":
+                            values = read_json(b, {}) if os.path.exists(b) else {}
+                            theirs = read_json(a, {})
+                            if isinstance(values, dict) and isinstance(theirs, dict):
+                                write_json(b, dict(theirs, **values))
+                        elif not os.path.lexists(b):
+                            copy_any(a, b)
 
     def inherit(self, rec, n, old, before, stacked):
         """옛 판도 선언했던 파일의 "설치 전" (decls[n].pre): 옛 판이 깔리기 전의 것을 물려받는다. 그래야 새 판을 지울 때 처음으로 돌아간다.
@@ -1460,6 +1523,17 @@ class Engine:
         for i in todo["ids"][len(todo["done"]):]:
             todo["done"].append(self.finish(i))
             write_json(COMMIT, todo)
+        for heir, olds in todo.get("adopt", {}).items():
+            for old_id in olds:
+                if old_id in self.records():   # 끊긴 뒤 다시 돌면 이미 넘긴 것은 없다
+                    with self.notes_in([]):
+                        done = self.remove_one(old_id, False, "restore", heir=heir)
+                    todo.setdefault("adopted", []).append(done)
+                    write_json(COMMIT, todo)
+        for d in todo["done"]:
+            mine = [a for a in todo.get("adopted", []) if a["id"] in todo.get("adopt", {}).get(d["id"], [])]
+            if mine:
+                d["adopted"] = mine
         remove_path(COMMIT)
         return todo["done"]
 
@@ -1518,6 +1592,7 @@ class Engine:
         rec["checked"] = True   # 이제부터 이 폴더의 스크립트를 돌려도 된다 (rollback 의 reload 도 이것을 본다)
         self.save(rec)
         die_at("checked")
+        self.merge_homes(rec)   # 스크립트가 옛것의 설정을 읽게. 되돌리면 이번에 생긴 폴더라 통째로 지운다 (rec["had"])
         # 7 apt: 엔진이 깐다. 아무것도 지우지 않게 --no-remove
         if rec["apt"]:
             if [n for n, (_, st) in dpkg_status().items() if st not in "inc"]:
@@ -2140,15 +2215,23 @@ class Engine:
         remove_path(REMOVAL)
         return todo["done"]
 
-    def remove_one(self, ext_id, purge, changed):
+    def remove_one(self, ext_id, purge, changed, heir=None):
+        """heir: 이 확장을 이어받은 확장 (#216, install 의 --adopt). 그 확장이 다 놓인 뒤에 부른다. 이 확장의 스크립트는 돌리지 않는다:
+        떠 있는 데스크탑에 한 일(단축키, 배치)을 이어받은 확장이 그대로 쓴다. 그 확장이 선언한 파일은 건드리지 않고 넘겨준다.
+        설정·상태 폴더는 이미 합쳤으므로 지우고, 데이터는 남긴다 (사람의 것이다)"""
         rec = self.records()[ext_id]
         if rec["state"] != "removing":   # 고른 것을 먼저 적는다: 끊겨도 같은 답으로 이어 간다
             # 앞 판의 엔진은 데스크탑이 스스로 쓴 것도 선언 밖에 쓴 파일로 적었다
             rec["files"] = {p: f for p, f in rec["files"].items() if f["mode"] != "undeclared" or not SELF_WRITTEN.match(p)}
             rec.update(state="removing", purge=bool(purge), changedChoice=changed, done=[], settled=[],
                        report=dict(kept=[], restored=[], removed=[]))
+            if heir:
+                new = self.records()[heir]
+                rec.update(heir=heir, taken=sorted(kept_files(new) | set(new["files"]) | {d["real"].rstrip("/") for d in declared(new)}))
+                rec["takenDirs"] = [d["real"] for d in new["decls"] if d["mode"] == "own" and d["folder"]]
             self.save(rec)
         report, done = rec["report"], rec["done"]
+        heir = rec.get("heir")
 
         step = self.stepper(rec, done, "un-")
         flag = "1" if rec["purge"] else None
@@ -2158,16 +2241,18 @@ class Engine:
             rc = self.script(rec, "uninstall", "uninstall", POCKETOP_PURGE=flag)
             if rc not in (None, 0):
                 self.note("uninstall-script-failed", exit=rc)
-        step("script", script)
+        if not heir:
+            step("script", script)
         step("files", lambda: self.remove_files(rec, report))
         step("packages", lambda: self.remove_packages(rec))
-        step("reload", lambda: self.reload(rec, "uninstall", purge=flag))
+        if not heir:
+            step("reload", lambda: self.reload(rec, "uninstall", purge=flag))
 
         def tidy():
             self.drop_commands(rec)
             remove_path(rec["dir"])
             prune_dirs([os.path.dirname(rec["dir"]), OPT + "/ext", BIN, OPT])
-            if rec["purge"]:
+            if rec["purge"] or heir:
                 for p in self.homes(ext_id):
                     remove_path(p)
             owned = dpkg_files()
@@ -2190,9 +2275,21 @@ class Engine:
                 del left[ext_id]
             write_json(os.path.join(ENG, "leftovers.json"), left)
         remove_path(self.rec_path(ext_id))
+        if heir:
+            self.orphaned(rec)
         self.sweep()
         return dict(id=ext_id, version=rec["version"], kept=report["kept"], restored=report["restored"], touched=self.told_touched(rec),
                     replacedDays=REPLACED_DAYS, notes=self.notes)
+
+    def orphaned(self, gone):
+        """이어받혀 없어진 확장(그 기록 gone)이 데려온(의존으로 같이 깔린) 확장 가운데 이제 아무도 기대지 않는 것은 사람의 것으로 한다.
+        아니면 다음에 아무 확장이나 지울 때 '같이 지워질 것' 으로 딸려 간다 (group). 사람이 쓰던 것을 이어받기가 지우게 하지 않는다"""
+        recs = self.records()
+        for i in self.leans(gone, True):
+            r = recs.get(i)
+            if r and r.get("auto") and not [1 for o in recs.values() if o["id"] != i and i in self.leans(o, True)]:
+                r["auto"] = False
+                self.save(r)
 
     def aside(self, ext_id, path, src, far=None):
         """치워 두는 판 (규격 3.3): replaced/<날짜>-<id>/<경로> 에 두고 REPLACED_DAYS 뒤에 엔진이 지운다 → 그 자리.
@@ -2247,6 +2344,8 @@ class Engine:
         for p, f in sorted(rec["files"].items(), key=lambda kv: len(kv[0]), reverse=True):
             if f["mode"] not in ("own", "undeclared"):
                 continue
+            if self.inherited(rec, p):
+                continue
             now = digest(p)
             if now is None:
                 continue
@@ -2264,6 +2363,11 @@ class Engine:
                     if p not in rec["files"] and p not in owned and p not in rec.get("taken", ()):
                         self.tell(report, "kept", dict(path=p, mode="own", why="added"))
         prune_dirs(rec.get("dirs", []) + [p for d in rec["decls"] for p in d.get("made", [])], owned)
+
+    @staticmethod
+    def inherited(rec, path):
+        """이 확장을 이어받은 확장의 파일이 되었는가 (remove_one 의 heir)"""
+        return bool(rec.get("heir")) and (path in rec.get("taken", ()) or bool([1 for d in rec.get("takenDirs", ()) if under(path, d)]))
 
     def remove_decl(self, rec, n, heir, report, owned):
         """restore·block 선언 하나를 치운다. 확실하지 않으면 Unsure, 안 되면 그 예외: 부른 쪽이 설치 전 사본을 치워 두고 알린다"""
@@ -2333,7 +2437,8 @@ class Engine:
                 theirs, there = od.get("pre"), self.blob(heir, k)
                 # 그 확장의 사본은 "내가 깐 뒤, 그 확장이 깔리기 전" 의 판이다. 내가 쓴 그대로가 아니면 그 사이에 사람이 고친 것이다:
                 # 갈아 끼우기 전에 치워 두고 알린다 (이미 물려준 뒤 다시 도는 때는 내 사본과 같다)
-                if d["mode"] == "restore" and theirs and theirs["sha"] not in (d.get("sha"), pre["sha"] if pre else None):
+                # 이어받은 확장에 넘길 때는 아니다: 그 사이에 고친 것은 지금 그 파일에 그대로 있다 (hand_off)
+                if d["mode"] == "restore" and theirs and theirs["sha"] not in (d.get("sha"), pre["sha"] if pre else None) and heir["id"] != rec.get("heir"):
                     self.note("edited-copy-aside", path=d["path"], replaced=self.aside_blob(ext_id, real, there, theirs))
                 remove_path(there)
                 remove_path(there + ".far")
@@ -2342,6 +2447,9 @@ class Engine:
                     if os.path.lexists(blob + ".far"):
                         copy_any(blob + ".far", there + ".far")
                 od["pre"] = dict(pre, blob=k) if pre else None
+                if heir["id"] == rec.get("heir") and d.get("sha"):
+                    # 이어받은 확장: 옛것이 쓴 뒤에 사람이 고친 것은 지울 때도 "설치 뒤에 바뀐 것" 으로 묻는다 (옛것을 지울 때와 같다)
+                    od["sha"] = d["sha"]
                 if d.get("walls"):
                     od["walls"] = d["walls"] + od.get("walls", [])
                 od["made"] = sorted(set(od.get("made", [])) | set(d.get("made", [])))
@@ -2384,7 +2492,7 @@ class Engine:
                 self.tell(report, "kept", kept)
         told = {k["path"] for k in report["kept"]}
         for p, f in sorted(rec["files"].items()):
-            if f["mode"] in ("own", "undeclared") and p not in told and os.path.lexists(p):
+            if f["mode"] in ("own", "undeclared") and p not in told and os.path.lexists(p) and not self.inherited(rec, p):
                 self.tell(report, "kept", dict(path=p, mode=f["mode"], why="failed"))
 
     def data_whose(self, real, others, owned):
@@ -2897,6 +3005,8 @@ def install_args(args):
             items[-1][1][a[2:]] = True
         elif items and a in ("--digest", "--origin", "--assets") and rest and a[2:] not in items[-1][1]:
             items[-1][1][a[2:]] = rest.pop(0)
+        elif items and a == "--adopt" and rest:
+            items[-1][1].setdefault("adopt", []).append(rest.pop(0))
         else:
             raise Reject("usage")
     return items

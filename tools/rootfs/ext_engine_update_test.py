@@ -9,7 +9,7 @@ import signal
 import subprocess
 import sys
 
-from ext_engine_test import CONFIG, ENGINE, HOME, REPO, STATE, EngineBase, block, bundle, codes, engine, load, read, sh, snapshot
+from ext_engine_test import CONFIG, ENGINE, HOME, REPO, STATE, EngineBase, block, bundle, codes, engine, load, read, remove, sh, snapshot
 
 LOG = "/tmp/pkt-log"
 BASHRC, PLASMA, MARKER = HOME + "/.bashrc", HOME + "/.config/plasmarc", "/usr/share/pkt-user/marker"
@@ -536,4 +536,129 @@ class UpdateTest(EngineBase):
             self.unchanged(before)
             put(path, json.dumps(rec))
             engine("uninstall", "t-dep", "--with-dependents", "--purge", check=0)
+            self.same()
+
+
+class AdoptTest(EngineBase):
+    """이어받기 (#216, 규격 3.1 "id", install --adopt): 공식 목록이 여럿을 하나로 합친 새 확장이 깔린 옛것들을 이어받는다.
+    옛것의 스크립트는 돌지 않고, 새 확장도 선언한 파일은 새 확장의 것이 되고, 설정·상태 폴더는 합쳐진다. 지우면 옛것을 깔기 전으로 돌아간다"""
+    KEY, DIR, ONLY = HOME + "/.local/share/pkt-ad-key", HOME + "/.local/share/pkt-ad", HOME + "/.config/pkt-ad-a"
+    ADOPT = ("--adopt", "t-ad-pack", "--adopt", "t-ad-a", "--adopt", "t-ad-b")
+
+    def setUp(self):
+        said()
+
+    @staticmethod
+    def scripts(install):
+        return {"install": SAY % "install" + install, "uninstall": SAY % "uninstall", "reload": SAY % "reload"}
+
+    def olds(self):
+        """옛것 넷: 꾸러미 하나가 셋에 기댄다. 하나는 이어받는 것이 아니다"""
+        a = bundle("t-ad-a", files=[{"path": "~/.local/share/pkt-ad/"}, {"path": "~/.config/plasmarc", "mode": "restore", "ifChanged": "restore"},
+                                    {"path": "~/.config/pkt-ad-a"}], cmds=["pkt-ad-a"],
+                   scripts=self.scripts("mkdir -p ~/.local/share/pkt-ad/sub; echo a > ~/.local/share/pkt-ad/sub/f; echo a > ~/.config/plasmarc; echo a > ~/.config/pkt-ad-a"))
+        # 런처처럼: 지울 때 제 파일을 스스로 지운다. 이어받으면 이것이 돌면 안 된다
+        b = bundle("t-ad-b", files=[{"path": "~/.local/share/pkt-ad-key"}],
+                   scripts=dict(self.scripts("echo b > ~/.local/share/pkt-ad-key"), uninstall=SAY % "uninstall" + "rm -f ~/.local/share/pkt-ad-key"))
+        other = bundle("t-ad-other")
+        pack = bundle("t-ad-pack", depends=[{"id": i, "version": "*", "optional": True} for i in ("t-ad-a", "t-ad-b", "t-ad-other")])
+        engine("install", other, "--auto", a, "--auto", b, "--auto", pack, check=0)
+        for i, values in (("t-ad-a", '{"x": 1, "both": "a"}'), ("t-ad-b", '{"y": 2, "both": "b"}')):
+            put("%s/ext/%s/settings.json" % (CONFIG, i), values)
+        put(STATE + "/ext/t-ad-a/mark", "a\n")
+        put(STATE + "/ext/t-ad-a/log/install.log", "old\n")
+        put(PLASMA, "user\n")   # 사람이 그 뒤에 고쳤다
+        said()
+
+    def new(self, tail=""):
+        return bundle("t-ad-new", version="2.0.0", files=[{"path": "~/.local/share/pkt-ad/"}, {"path": "~/.config/plasmarc", "mode": "restore", "ifChanged": "restore"},
+                                                       {"path": "~/.local/share/pkt-ad-key"}], cmds=["pkt-ad-new"],
+                      scripts=self.scripts("cp ~/.config/pocketop/ext/t-ad-new/settings.json /tmp/pkt-ad-seen; rm -rf ~/.local/share/pkt-ad; mkdir -p ~/.local/share/pkt-ad\n"
+                                           "echo new > ~/.local/share/pkt-ad/f; echo new > ~/.local/share/pkt-ad-key\n" + tail))
+
+    def adopted(self, why=""):
+        """다 이어받은 모습"""
+        self.assertEqual({"t-ad-new": "2.0.0", "t-ad-other": "1.0.0"}, listed(), why)
+        recs = {e["id"]: e for e in engine("list", check=0)[1]["result"]["extensions"]}
+        self.assertEqual((False, False), (recs["t-ad-new"]["auto"], recs["t-ad-other"]["auto"]), "꾸러미가 데려온 것은 사람의 것이 된다 " + why)
+        self.assertEqual(("user\n", "new\n", "new\n"), (read(PLASMA), read(self.KEY), read(self.DIR + "/f")), why)
+        self.assertFalse(os.path.exists(self.DIR + "/sub") or os.path.exists(self.ONLY), why)
+        self.assertEqual({"x": 1, "y": 2, "both": "a"}, load(CONFIG + "/ext/t-ad-new/settings.json"), "앞에 적은 옛것의 값이 이긴다 " + why)
+        self.assertEqual("a\n", read(STATE + "/ext/t-ad-new/mark"), why)
+        self.assertFalse(os.path.exists(STATE + "/ext/t-ad-new/log/install.log") and read(STATE + "/ext/t-ad-new/log/install.log") == "old\n", "옛것의 로그는 베끼지 않는다 " + why)
+        for i in ("t-ad-a", "t-ad-b", "t-ad-pack"):
+            self.assertFalse([p for p in self.homes(i) if os.path.exists(p)], why)
+        self.assertEqual((False, True), (os.path.exists("/opt/pocketop/bin/pkt-ad-a"), os.path.exists("/opt/pocketop/bin/pkt-ad-new")), why)
+        self.assertEqual([], [n for n in ("commit.json", "removal.json") if os.path.exists(STATE + "/engine/" + n)], why)
+
+    @staticmethod
+    def homes(ext_id):
+        return [CONFIG + "/ext/" + ext_id, STATE + "/ext/" + ext_id]
+
+    def gone(self, why=""):
+        """새 확장과 남은 하나를 지우면 옛것들을 깔기 전 그대로 (사람이 고친 배치 파일은 묻고 되돌린다)"""
+        res = engine("uninstall", "t-ad-new", "--purge", check=0)[1]["result"]
+        self.assertEqual(PLASMA_TEXT, read(PLASMA), why)
+        self.assertEqual([PLASMA], [r["path"].replace("~", HOME, 1) for r in res["restored"]], why)
+        engine("uninstall", "t-ad-other", "--purge", check=0)
+        remove(STATE + "/engine/replaced")
+        remove("/tmp/pkt-ad-seen")
+        self.same(why)
+
+    def test_adopt(self):
+        with self.subTest("끊기지 않음"), self.cleaned():
+            self.olds()
+            b = self.new()
+            self.assertEqual([{"id": "t-ad-new", "version": "2.0.0"}], engine("check", b, *self.ADOPT, check=0)[1]["result"]["extensions"])
+            self.assertEqual("own-exists", engine("check", b, check=2)[1]["error"]["code"], "이어받지 않으면 남의 파일이다")
+            res = engine("install", b, *self.ADOPT, check=0)[1]["result"]
+            self.assertEqual(["t-ad-pack", "t-ad-a", "t-ad-b"], [a["id"] for a in res["adopted"]])
+            self.assertEqual(([], [], []), (res["undeclaredFiles"], [k for a in res["adopted"] for k in a["kept"]], [n for a in res["adopted"] for n in a["notes"]]))
+            self.assertEqual(["install 2.0.0 install - 0", "reload 2.0.0 install - 0"], said(), "옛것의 uninstall·reload 는 돌지 않는다")
+            self.assertEqual({"x": 1, "y": 2, "both": "a"}, load("/tmp/pkt-ad-seen"), "새 확장의 install 이 합친 설정을 읽는다")
+            self.adopted()
+            self.gone()
+        for point in ("committed", "flipped", "un-files", "un-packages", "un-tidy"):
+            with self.subTest(killed_at=point), self.cleaned():
+                self.olds()
+                engine("install", self.new(), *self.ADOPT, env={"POCKETOP_ENGINE_DIE_AT": point}, check=137)
+                engine("recover", check=0)
+                self.adopted(point)
+                said()
+                self.gone(point)
+
+    def test_a_failed_adoption_leaves_the_old_ones(self):
+        with self.cleaned():
+            self.olds()
+            before = world()
+            for why, b, code in (("스크립트", self.new("exit 3"), 1), ("끊김", die_in_script(self.new()), None)):
+                with self.subTest(why):
+                    if code:
+                        self.assertEqual("script-failed", engine("install", b, *self.ADOPT, check=code)[1]["error"]["code"])
+                    else:
+                        killed("install", b, *self.ADOPT)
+                        engine("recover", check=0)
+                    remove("/tmp/pkt-ad-seen")
+                    after = world()
+                    self.assertEqual({}, {k: (before.get(k), after.get(k)) for k in set(before) | set(after) if before.get(k) != after.get(k)}, why)
+                    self.assertEqual(["install 2.0.0 install - 0", "reload 2.0.0 install - 1"], said(), why)
+            engine("uninstall", "t-ad-b", "--purge", check=0)   # 키 파일이 a 가 만든 폴더에 있다: 먼저 지워야 그 폴더가 빈다
+            engine("uninstall", "t-ad-pack", "--purge", check=0)   # 데려온 둘도 같이 간다
+            self.assertEqual(PLASMA_TEXT, read(PLASMA))
+            remove(STATE + "/engine/replaced")
+            said()
+            self.same()
+
+    def test_adopt_refuses(self):
+        with self.cleaned():
+            hard = bundle("t-ad-a")
+            needs = bundle("t-ad-needs", depends=[{"id": "t-ad-a", "version": "*"}])
+            engine("install", hard, needs, check=0)
+            out = engine("install", self.new(), "--adopt", "t-ad-a", check=2)[1]
+            self.assertEqual(("needed-by", ["t-ad-needs"]), (out["error"]["code"], out["error"]["ids"]), "꼭 기대는 확장이 남으면 안 된다")
+            engine("install", bundle("t-ad-new"), check=0)
+            self.assertEqual("usage", engine("install", self.new(), "--adopt", "t-ad-needs", check=2)[1]["error"]["code"], "이어받기는 새로 깔 때만")
+            for i in ("t-ad-needs", "t-ad-new", "t-ad-a"):
+                engine("uninstall", i, "--purge", check=0)
+            said()
             self.same()
