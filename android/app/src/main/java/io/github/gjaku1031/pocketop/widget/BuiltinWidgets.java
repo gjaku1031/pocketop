@@ -6,7 +6,10 @@ import java.util.List;
 
 /** 앱의 기본 위젯 (결정 23). 값은 앱에 든 원천이 낸다 */
 public final class BuiltinWidgets {
-    /** 앱에 든 원천의 이름. 확장도 manifest 의 {@code builtin} 에 쓰므로 바꾸지 않는다 */
+    /**
+     * 앱에 든 원천의 이름. 확장도 manifest 의 {@code builtin} 에 쓰므로 바꾸지 않는다. {@code panes} 는 오른쪽 칸의 패널 목록을 뺀 뒤에도(0.5.4)
+     * 바탕의 패널 목록, 막대의 마스코트, 확장의 위젯이 쓴다
+     */
     public static final String CLOCK = "clock", BATTERY = "battery", PHONE_USAGE = "phone-usage", PANES = "panes";
     /** 오른쪽 칸의 알림 목록 (#195). 앱만 그린다: 확장의 manifest 가 쓸 수 있는 원천이 아니다 (값은 엔진에 바뀐 때만 알리고, 줄은 {@code PhoneWidgets} 가 목록에서 읽는다) */
     public static final String ALERTS = "alerts";
@@ -19,7 +22,6 @@ public final class BuiltinWidgets {
             side("battery", Widget.Shape.BATTERY, BATTERY),
             side("usage", Widget.Shape.BARS, PHONE_USAGE),
             side("usage-detail", Widget.Shape.LIST, PHONE_USAGE),
-            side("panes", Widget.Shape.LIST, PANES),
             side("alerts", Widget.Shape.LIST, ALERTS));
     /** 오른쪽 칸의 알림 목록 (#195): 새로 깐 사람과 업데이트한 사람 모두 처음부터 켜져 있다 */
     static final Widget SIDE_ALERTS = ALL.get(ALL.size() - 1);
