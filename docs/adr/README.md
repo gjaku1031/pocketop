@@ -58,6 +58,7 @@
 | [0062](0062-widget-pack-and-desktop-cards.md) | 위젯 묶음은 깔 때 한 번 배치를 바꾸고, 바탕 위 위젯은 막대와 같은 길로 그린다 | 채택 |
 | [0063](0063-alert-targets.md) | 알림의 대상: 확장이 적고, 사람이 시킨 에이전트가 끈다 | 채택 |
 | [0064](0064-extensions-made-in-ubuntu.md) | 우분투의 Claude 가 만든 확장: 새 출처 `made`, id 는 `my.*`, 폴더는 한 번 떠서 그 사본만 본다 | 채택 |
+| [0065](0065-retired-guest-files-by-hash.md) | 물러난 게스트 파일: 낸 적 있는 내용의 해시로 우리 것인지 가리고, 앱이 지운다 | 채택 |
 | [0066](0066-server-agents-use-mcp.md) | 서버의 에이전트도 MCP 를 쓴다: 개발자 옵션의 스위치 하나, 서버 연결 확장의 ssh 통로 | 채택 |
 | [0067](0067-one-starter-and-taking-over.md) | 공식 확장을 '스타터' 하나로, 옛 확장은 엔진이 이어받는다 (`replaces` 여럿 → 하나), 파일로 깐 확장도 MCP 를 받는다 | 채택 |
 

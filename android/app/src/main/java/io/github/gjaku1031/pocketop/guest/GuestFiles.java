@@ -16,6 +16,7 @@ import java.util.TreeSet;
  * 내용이 다른 파일만 바꿔 넣는다. 이미 깐 사람에게 스크립트·훅 수정이 닿는 길이다 — APK 를 올리면 다음에 켤 때 맞춰진다.
  * 목록은 빌드가 만든 assets/rootfs.index ("8진수 권한 경로" 한 줄씩), 파일은 assets/rootfs/<경로>.
  * 여기 있는 경로는 Deck 것이다: 사용자가 게스트에서 고쳐도 다음 APK 에서 되돌아간다.
+ * 목록에서 뺀 파일은 여기서 지우지 않는다: {@link RetiredFiles} 의 목록에 적는다.
  */
 public final class GuestFiles {
     private GuestFiles() { }

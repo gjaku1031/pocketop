@@ -102,9 +102,6 @@ def main():
         f.seek(0)
         f.truncate()
         f.write(text.replace("++lived < 12", "++lived < 1"))
-    # 예전 앱이 만든 자동 시작이 남은 홈
-    with open("/root/.config/autostart/deck-clip-bridge.desktop", "w") as f:
-        f.write("[Desktop Entry]\nType=Application\nName=x\nExec=/usr/local/bin/deck-clip-bridge\n")
     phone = T.FakeComp(RT + "/wayland-phone", "zwlr_data_control_manager_v1")
     outer = subprocess.Popen(["dbus-run-session", "--", "kwin_wayland", "--virtual", "--width", "1280", "--height", "720", "--socket", "wayland-0",
                               "--no-lockscreen"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

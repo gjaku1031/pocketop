@@ -1,7 +1,7 @@
 #!/bin/bash
 # 기본 데스크탑 시험 (#25, 결정 60·93): 우분투·폰 없이, 몇 초. 새로 깔면 KDE 기본이고, 손질을 쓰던 데스크탑은 그대로인지.
 #  1. deck-desktop 을 가짜 KDE 명령으로 끝까지 돌린다: 새 홈, 예전 홈, 예전에 깐 데스크탑, 다시 켠 새 홈
-#     앱 0.5.0 까지의 바탕 터미널이 남긴 것을 치우고 사람의 설정은 두는지 (#188)
+#     앱 0.5.0 까지의 바탕 터미널이 설정에 남긴 것을 치우고 사람의 설정은 두는지 (#188). 그 파일은 앱이 치운다 (RetiredFilesTest)
 #  2. deck-desktop-install 의 같은 판정, Firefox 설치가 실패해도 설치가 이어지는지 (규칙 글)
 #  3. deck-firefox-install: 저장소·키·우분투의 snap 껍데기 막기, 실패하면 1
 #  4. deck-browser: 앱이 데스크탑 밖에서 불러도 세션 환경으로 열고, BROWSER 로 되돌아오지 않는다. 주소 없이 부르면 기본 브라우저를 띄우고
@@ -67,13 +67,11 @@ fresh; printf 'pack=x\nkde=x\n' > "$G/var/lib/deck/desktop-installed"
 start "예전에 깐 데스크탑"
 eq "예전에 깔고 아직 켜지 않은 데스크탑(Konsole 이 없다)도 손질 그대로" yes "$([ "$(tweaked)" -gt 10 ] && echo yes)"
 
-# 바탕 터미널 치우기 (#188): 앱 0.5.0 까지가 남긴 것만 걷고 사람의 것은 둔다. 여기서만 kwriteconfig6 이 파일을 정말 고친다
-old_term() { # old_term <rules 의 앞부분>: 0.5.0 을 쓰던 우분투
-  local k=$t/home/.config; mkdir -p "$k/autostart" "$k/deck" "$G/usr/local/lib/deck" "$G/usr/share/kwin/scripts/deck-desktop-term/contents/code"
-  printf '[Desktop Entry]\nExec=/usr/local/lib/deck/deck-desktop-term\n' > "$k/autostart/deck-desktop-term.desktop"
+# 바탕 터미널 치우기 (#188): 앱 0.5.0 까지가 설정에 남긴 것만 걷고 사람의 것은 둔다. 여기서만 kwriteconfig6 이 파일을 정말 고친다.
+# 지킴이·KWin 스크립트·자동 시작 파일은 앱이 deck-desktop 보다 먼저 치운다 (guest/assets/retired-files.list, RetiredFilesTest)
+old_term() { # old_term <rules 의 앞부분>: 0.5.0 을 쓰던 우분투에서 앱이 파일을 치운 뒤
+  local k=$t/home/.config; mkdir -p "$k/autostart" "$k/deck"
   printf '[Desktop Entry]\nExec=mine\n' > "$k/autostart/mine.desktop"
-  printf '#!/bin/bash\n# 지킴이\n' > "$G/usr/local/lib/deck/deck-desktop-term"; chmod +x "$G/usr/local/lib/deck/deck-desktop-term"
-  : > "$G/usr/share/kwin/scripts/deck-desktop-term/contents/code/main.js"
   printf '[Plugins]\ndeck-desktop-termEnabled=true\nmineEnabled=true\n' > "$k/kwinrc"
   printf '[kwin]\nDeckDesktopTerm=none,none,Pocketop: 바탕 터미널 보이기·되돌리기\nDeckDesktopTermFront=none,none,Pocketop: 바탕 터미널 보이기\nOverview=Meta+W,Meta+W,x\n' > "$k/kglobalshortcutsrc"
   if [ -n "$1" ]; then
@@ -113,7 +111,7 @@ real_kconf() { # real_kconf on|off
   done; }
 conf() { cat "$t/home/.config/$1" 2> /dev/null; }
 term_left() { # 남은 것의 이름. 하나도 없으면 빈 줄
-  (cd "$t/home/.config" && ls autostart/deck-desktop-term.desktop deck/desktop-term-off; cd "$G" && ls -d usr/share/kwin/scripts/deck-desktop-term; grep -rlE 'deck-desktop-term|deck\.desktop-term|바탕 터미널' "$t/home/.config") 2> /dev/null | paste -sd' '; }
+  (cd "$t/home/.config" && ls deck/desktop-term-off; grep -rlE 'deck-desktop-term|deck\.desktop-term|바탕 터미널' "$t/home/.config") 2> /dev/null | paste -sd' '; }
 legacy_home() { mkdir -p "$t/home/.config/deck"; : > "$t/home/.config/deck/desktop-tweaks"; }
 real_kconf on
 for old in "손질" "손질, 끄는 표시" "새 모양"; do
@@ -127,7 +125,6 @@ for old in "손질" "손질, 끄는 표시" "새 모양"; do
   case $old in
     손질*) eq "$old: 손질도 앱 토글 단축키를 걸지 않는다 (#199)" "/0" "$(cd "$t/home/.local/share/applications" && ls deck-toggle-* 2> /dev/null)/$(conf kglobalshortcutsrc | grep -c deck-toggle)" ;;
   esac
-  eq "$old: 지킴이 파일이 없다" "" "$(find "$G/usr/local/lib/deck" -name "*term*")"
   before=$(cat "$t/home/.config/kwinrulesrc" "$t/home/.config/kwinrc" | sort); start "$old, 다시"
   eq "$old: 다시 켜도 그대로다" "$before" "$(cat "$t/home/.config/kwinrulesrc" "$t/home/.config/kwinrc" | sort)"
 done
@@ -142,7 +139,6 @@ toggle_home() { # 앱이 단축키를 걸던 때의 손질 홈: 토글 항목, �
   local k=$t/home/.config n
   fresh; legacy_home; mkdir -p "$APPS" "$G/usr/local/lib/deck" "$t/home/.local/state"
   for n in browser terminal files settings dock; do printf '[Desktop Entry]\nExec=/usr/local/bin/deck-toggle %s\n' $n > "$APPS/deck-toggle-$n.desktop"; done
-  printf '#!/bin/sh\nexec /usr/local/bin/deck-toggle terminal\n' > "$G/usr/local/lib/deck/deck-desktop-term"
   printf '[kwin]\nOverview=Meta+W,Meta+W,x\n\n[services][deck-toggle-browser.desktop]\n_launch=Alt+1\n\n[services][deck-toggle-dock.desktop]\n_launch=Meta+Alt+D\n\n[services][deck-toggle-files.desktop]\n_launch=Alt+F\n\n[services][deck-toggle-settings.desktop]\n_launch=Alt+,\n\n[services][deck-toggle-terminal.desktop]\n_launch=Alt+T\n\n[services][org.kde.dolphin.desktop]\n_launch=Meta+E\n\n[services][pocketop-launcher-key-1.desktop]\n_launch=\n\n[services][pocketop-launcher-key-2.desktop]\n_launch=Alt+2\n' > "$k/kglobalshortcutsrc"
   printf '[Containments][2][Applets][5][Configuration][General]\nlaunchers=applications:google-chrome.desktop,applications:deck-toggle-terminal.desktop\n' > "$k/plasma-org.kde.plasma.desktop-appletsrc"
   printf '[1]\nappId=deck-toggle-terminal.desktop\n[2]\nappId=org.kde.kate.desktop\n' > "$t/home/.local/state/plasmasessionrestorestaterc"
@@ -154,7 +150,7 @@ toggle_home; launcher_on
 python3 -c 'import json, sys; print(json.dumps({"search": "x", "keys": "Alt+2=org.kde.kate\nAlt+T=org.kde.konsole"}))' > "$LAUNCHER/settings.json"
 : > "$APPS/pocketop-terminal.desktop"
 start "토글을 걸던 손질 홈, 런처와 터미널 확장이 있다"
-eq "넘기기: 토글 항목과 터미널 확장이 손질을 알아보던 파일이 없다" "" "$(cd "$APPS" && ls deck-toggle-* 2> /dev/null; find "$G/usr/local/lib/deck" -name "*term*")"
+eq "넘기기: 토글 항목이 없다" "" "$(cd "$APPS" && ls deck-toggle-* 2> /dev/null)"
 eq "넘기기: 토글과 빈 키로 굳은 런처의 기록만 지우고 나머지는 둔다" "[kwin] [services][org.kde.dolphin.desktop] [services][pocketop-launcher-key-2.desktop] [plasmashell]" "$(groups)"
 eq "넘기기: 남긴 기록의 값도 그대로다" "Meta+E Alt+2" "$(conf kglobalshortcutsrc | sed -n 's/^_launch=//p' | paste -sd' ')"
 eq "넘기기: 런처의 짝에 없던 키만 더하고, 사람이 고른 값으로 표시한다" "Alt+2=org.kde.kate Alt+T=org.kde.konsole Alt+1=browser Alt+F=files Alt+,=settings/x/yes" \

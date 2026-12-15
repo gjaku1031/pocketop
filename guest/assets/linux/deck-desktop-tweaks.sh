@@ -37,7 +37,7 @@ for g in Effect-overview Effect-windowview; do for k in BorderActivate BorderAct
 done; done
 # 앱 토글 단축키(Alt+1 브라우저·Alt+T 터미널·Alt+F 파일·Alt+, 설정 #209, ⌘⌥D 독 #427)는 확장으로 옮겼다 (#199, 사용자 12-15).
 # 앱은 단축키를 걸지 않는다: 넷은 런처 확장의 앱 단축키, ⌘⌥D 는 맥 스타일 스타터가 맡는다. 예전에 걸던 것을 치운다.
-# KWin(그 안의 kglobalaccel)이 뜨기 전이라 파일만 고치면 된다. 몇 번 돌아도 같다. 터미널 확장이 손질을 알아보던 deck-desktop-term 은 deck-desktop 이 지운다
+# KWin(그 안의 kglobalaccel)이 뜨기 전이라 파일만 고치면 된다. 몇 번 돌아도 같다. 터미널 확장이 손질을 알아보던 deck-desktop-term 은 앱이 지운다 (guest/assets/retired-files.list)
 rm -f "$A"/deck-toggle-{browser,terminal,files,settings,dock}.desktop
 # kglobalshortcutsrc 의 묶음을 지운다 (shortcuts_drop <묶음 이름의 정규식>). 묶음이 이어져 있어도 되게 awk 로 묶음째 본다.
 # 이름이 맞아도 _launch= 가 빈 것만 지우라면 두째 인자에 empty. 링크면 링크 너머의 파일을 고친다
