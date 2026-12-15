@@ -72,6 +72,7 @@ public final class LinuxRuntime {
         new File(shmDir()).mkdirs();
         // apt 가 libc6 를 패치 없이 덮어썼을 때를 대비 (보통은 게스트의 deck-glibc-patch 가 처리)
         GlibcPatch.ensure(r);
+        retireGuestFiles(r);
         syncGuestFilesLater(r);
         // 호스트 이름: uname 은 훅이 DDNATV_HOSTNAME 으로, 정적 Go 프로그램(oh-my-posh 등)이 읽는
         // /proc/sys/kernel/hostname 은 이 파일을 마운트해서
@@ -171,6 +172,20 @@ public final class LinuxRuntime {
     }
 
     /**
+     * 앱이 이제 놓지 않는 게스트 파일을 치운다 ({@link RetiredFiles}). 프로세스마다 한 번, 이 프로세스가 게스트 프로그램을 띄우기 전에:
+     * 옛 자동 시작이 데스크탑보다 먼저 사라진다. 몇 개의 작은 파일만 보므로 UI 스레드에서 불려도 된다
+     */
+    private static void retireGuestFiles(File r) {
+        try {
+            RetiredFiles.Outcome o = RetiredFiles.sweep(path -> app.getAssets().open(path), r);
+            if (!o.removed().isEmpty()) Log.i(TAG, "물러난 게스트 파일을 치움: " + o.removed());
+            if (!o.kept().isEmpty()) Log.i(TAG, "물러난 게스트 파일이지만 우리가 놓은 그대로가 아니라 둠: " + o.kept());
+        } catch (IOException e) {
+            Log.w(TAG, "물러난 게스트 파일 치우기 실패", e);
+        }
+    }
+
+    /**
      * 새 훅(아직 임시 이름)으로 게스트 bash 가 dpkg 를 띄워 보게 한다: 경로 바꾸기와 exec 가 되는지.
      * coreutils 는 쓰지 않는다 (1단계가 끊긴 rootfs 에서는 아직 uutils 라 훅과 상관없이 죽는다)
      */
@@ -220,10 +235,9 @@ public final class LinuxRuntime {
 
     /** 앱이 넣었던 게스트 프로그램을 치운다. 내용이 우리 것과 같을 때만: 사용자나 확장이 같은 자리에 둔 것은 그대로 둔다 */
     private static void removeScript(File r, GuestScripts.Script g) {
-        File f = new File(r, g.at());
-        if (!f.isFile()) return;
+        if (!new File(r, g.at()).isFile()) return;
         try (java.io.InputStream in = app.getAssets().open("linux/" + g.asset())) {
-            if (java.util.Arrays.equals(Files.readAllBytes(f.toPath()), readAll(in)) && !f.delete()) Log.w(TAG, g.at() + " 을 지우지 못함");
+            RetiredFiles.dropIfSame(r, g.at(), readAll(in));
         } catch (IOException e) {
             Log.w(TAG, g.at() + " 치우기 실패", e);
         }

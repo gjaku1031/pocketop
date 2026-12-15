@@ -1,0 +1,30 @@
+# 물러난 게스트 파일 (#191): 앱이 우분투에 놓았다가 이제 놓지 않는 것. 앱이 우분투를 쓰기 전에 치운다 (android 의 guest/RetiredFiles).
+# APK 에서 파일을 빼도 깔린 우분투에는 남는다. 파일을 빼거나 놓지 않게 바꿀 때 여기에 더한다.
+#
+# 줄마다 "sha256 경로". 경로는 우분투의 / 에서, ~/ 는 게스트 홈. 내용이 이 해시 가운데 하나와 같을 때만 지운다:
+# 사람이 고친 것, 확장이 같은 자리에 둔 것은 남는다. 그래서 낸 적이 있는 판의 해시를 모두 적는다 (이전 앱 Deck 의 것도).
+#   git 의 판: git log --all --format=%H -- <저장소 경로> 의 커밋마다 git show <커밋>:<저장소 경로> | sha256sum
+#   스크립트가 printf 로 쓰던 것: 그 printf 를 그대로 돌려 sha256sum
+# "경로/" 만 있는 줄은 폴더다: 안의 것을 치운 뒤 비었으면 지운다.
+# 지금 놓는 파일(guest/rootfs, guest/GuestScripts 의 표)은 적지 않는다 (RetiredFilesTest).
+
+# 앱 0.5.0 까지의 바탕 터미널 (#188): 지킴이, KWin 스크립트, 자동 시작. 지킴이 자리의 두 줄은 #188 뒤 #199 앞의 손질이 터미널 확장에 남기던 것
+a3047d353c8897aee42961aed7a1793b185bf9e02b8530f078f71eb6d06a30a8 usr/local/lib/deck/deck-desktop-term
+d5fa601d49c0128880804251a3b2f5814bfb14728fc64ecab2223e59f6822a8a usr/local/lib/deck/deck-desktop-term
+8d8e9f35c6ab3ef698f89e2955d85b541eb7782dc5197973e099016a12373f77 usr/local/lib/deck/deck-desktop-term
+3dc96c9d8a19245a221e9b66062b1e1518f0b5f2c71695eb717c16f5caab48c2 usr/local/lib/deck/deck-desktop-term
+5cafde9d68fdcd0fb2c69e24776089b6f0c8771d893c5262f71eb68931f3a33c usr/share/kwin/scripts/deck-desktop-term/contents/code/main.js
+f764e930401226a68b1847fbb2d5970cd430ea53590cdc04448636d8e90923c6 usr/share/kwin/scripts/deck-desktop-term/contents/code/main.js
+4f2343e2c4abff427399a86ee101893e1fc6de86394332929fe7c13ccf760110 usr/share/kwin/scripts/deck-desktop-term/metadata.json
+e3e8b7bad532235f62af2fa1a0551c5ad32733f9dc5de7fdd7e43b8d745e27aa usr/share/kwin/scripts/deck-desktop-term/metadata.json
+686fbee65891b036da8c873fae30f08a1bd18500466af0bd96817c6594755b97 usr/share/kwin/scripts/deck-desktop-term/metadata.json
+usr/share/kwin/scripts/deck-desktop-term/contents/code/
+usr/share/kwin/scripts/deck-desktop-term/contents/
+usr/share/kwin/scripts/deck-desktop-term/
+c8b11c7a9a13aad6463af1e6b0912023c59953452fd5d7e5dcab667bb2569e95 ~/.config/autostart/deck-desktop-term.desktop
+6b97e9de0fdab99f6ce54a876e22e5136d75132a2296cbc1b2b544cdb3f7b3b3 ~/.config/autostart/deck-desktop-term.desktop
+
+# 클립보드 다리의 자동 시작 (#87): 지금은 deck-plasmashell-keeper 가 띄운다 (#173)
+1b07ab49476d25c58b8ce6c402180caa3d4203aa1834a261e5431b2887606677 ~/.config/autostart/deck-clip-bridge.desktop
+3283175ba09609688f21ef99f868c9a8959eff1250ce63b8bb75168994774ac9 ~/.config/autostart/deck-clip-bridge.desktop
+c3ce9612e15464a86ee05ea075098a1a0929148837eb98bc87a8ad1ecf1bd86c ~/.config/autostart/deck-clip-bridge.desktop

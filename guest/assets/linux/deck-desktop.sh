@@ -46,12 +46,11 @@ tweaks_wanted() {
     { [ -s /var/lib/deck/desktop-installed ] && ! grep -q '^look=ubuntu$' /var/lib/deck/desktop-installed; }
 }
 A=~/.local/share/applications; mkdir -p $A
-# 앱 0.5.0 까지의 바탕 터미널(늘 바탕을 덮던 ghostty)이 남긴 것을 치운다 (#188): 앱은 APK 에서 빠진 파일을 지우지 않는다. KWin 이 뜨기 전에, 우리가 쓴 이름만.
-# 떠 있는 것은 닫지 않는다. deck-desktop-term 은 손질이 앱 토글 단축키를 걸던 때(#199 앞)에도 놓아, 터미널 확장이 그것으로 손질을 알아봤다
+# 앱 0.5.0 까지의 바탕 터미널(늘 바탕을 덮던 ghostty)이 남긴 설정을 치운다 (#188). KWin 이 뜨기 전에, 우리가 쓴 이름만. 떠 있는 것은 닫지 않는다.
+# 지킴이·KWin 스크립트·자동 시작 파일은 앱이 이 앞에 치운다 (guest/assets/retired-files.list, #191). 여기는 설정 글 속의 줄과 끄는 표시만
 drop_desktop_term() {
   local c=~/.config rest k
-  rm -f $c/autostart/deck-desktop-term.desktop $c/deck/desktop-term-off /usr/local/lib/deck/deck-desktop-term
-  rm -rf /usr/share/kwin/scripts/deck-desktop-term
+  rm -f $c/deck/desktop-term-off
   ! grep -qs '^deck-desktop-termEnabled=' $c/kwinrc || kwriteconfig6 --file kwinrc --group Plugins --key deck-desktop-termEnabled --delete
   # 단축키 DeckDesktopTerm 은 터미널 확장도 같은 이름으로 쓴다: 우리 설명이 붙은 줄만
   ! grep -qs '^DeckDesktopTerm.*바탕 터미널' $c/kglobalshortcutsrc || sed -i --follow-symlinks '/^DeckDesktopTerm\(Front\)\{0,1\}=.*바탕 터미널/d' $c/kglobalshortcutsrc
@@ -103,8 +102,7 @@ fi
 mkdir -p ~/.config/autostart
 printf '[Desktop Entry]\nType=Application\nName=Pocketop plasmashell keeper\nExec=/usr/local/bin/deck-plasmashell-keeper\nNoDisplay=true\n' > ~/.config/autostart/deck-plasmashell-keeper.desktop
 # 클립보드 다리(/usr/local/bin/deck-clip-bridge, #87): 중첩 KWin 은 바깥 Deck 합성기와 클립보드를 잇지 않는다.
-# 두 합성기에 data-control 로 붙어 글을 서로 옮기고, KWin 이 끝나면 함께 끝난다. 위의 지킴이가 띄우고 되살린다: 예전 앱이 만든 자동 시작은 치운다
-rm -f ~/.config/autostart/deck-clip-bridge.desktop
+# 두 합성기에 data-control 로 붙어 글을 서로 옮기고, KWin 이 끝나면 함께 끝난다. 위의 지킴이가 띄우고 되살린다 (예전 앱이 만든 자동 시작은 앱이 치운다, #191)
 # 쓰지 않는 KDE 상주 프로그램 자동 시작·화면 효과 끄기 (#312, 폰 메모리를 Deck 에): guest/rootfs 의 deck-desktop-light
 [ -x /usr/local/sbin/deck-desktop-light ] && /usr/local/sbin/deck-desktop-light
 # 세션 D-Bus 주소를 $XDG_RUNTIME_DIR/deck-session-bus 에 남긴다: 앱이 세션 밖에서 부르는 deck-toggle 이 이것으로 KWin 에 닿는다 (#355).
