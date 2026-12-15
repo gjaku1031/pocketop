@@ -143,7 +143,7 @@ public final class DesktopBar {
             Map<String, JSONObject> made = new HashMap<>();
             // 창이 없으면 칩도 없다: 확장 ssh 가 깔린 동안 서버 칩은 확장의 것 하나다 (깔기 전에 연 herdr 가 아직 붙어 있어도)
             if (panels[0] != null) made.put(BuiltinWidgets.barId("connect"), connectChip(p, target));
-            for (WidgetChip c : extra) made.put(c.id(), chip(c.id(), c.w(), c.ops(), null).put("side", c.start() ? "start" : "end").put("press", c.press())
+            for (WidgetChip c : extra) made.put(c.id(), chip(c.id(), c.w(), c.ops(), c.tip()).put("side", c.start() ? "start" : "end").put("press", c.press())
                     .put("anim", new JSONObject().put("spin", anim.front && c.spin())));
             if (machine != null) made.put(BuiltinWidgets.barId("machine"), meterChip(p, "machine", machine).put("anim", new JSONObject().put("spin", anim.spin)));
             if (usage != null) made.put(BuiltinWidgets.barId("usage"), meterChip(p, "usage", usage).put("anim", new JSONObject().put("working", anim.working)));

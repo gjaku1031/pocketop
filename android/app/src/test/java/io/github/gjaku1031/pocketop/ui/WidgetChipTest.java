@@ -89,7 +89,7 @@ class WidgetChipTest {
     @Test void 앱의_칩_사이에_자리와_함께_실린다() throws Exception {
         WidgetChip start = chip(Shape.CHIP, null, "{\"text\":\"dev\",\"detail\":{}}");
         WidgetChip e = WidgetChip.of(DesktopBarTest.FAKE, shown(Slot.BAR_END, Shape.TEXT, null, null, null), true);
-        WidgetChip end = new WidgetChip("ssh/other", e.start(), e.w(), e.ops(), e.spin(), e.press(), e.panel());
+        WidgetChip end = new WidgetChip("ssh/other", e.start(), e.w(), e.ops(), e.spin(), e.press(), e.panel(), "Other");
         JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, "dev", false, null, null, "12:00", new long[3], new DesktopBar.PanelOps[]{start.panel(), null, null}, DesktopBar.Anim.NONE, MediaInUse.Snapshot.NONE, List.of("pocketop/bar-connect", start.id(), end.id(), "pocketop/bar-clock"), List.of(start, end)));
         JSONArray c = o.getJSONArray("chips");
         assertEquals("connect", c.getJSONObject(0).getString("id"));
@@ -97,6 +97,24 @@ class WidgetChipTest {
         assertEquals("end true", c.getJSONObject(2).getString("side") + " " + c.getJSONObject(2).getBoolean("press"));
         assertEquals("clock", c.getJSONObject(3).getString("id"));
         assertTrue(o.getJSONObject("panels").has("ssh/link"));
+        assertTrue(c.getJSONObject(1).isNull("tip"));
+        assertEquals("Other", c.getJSONObject(2).getString("tip"));
+    }
+
+    /** 서버 칩과 서버 상태 칩 (#ssh): 이름 없이 값만, 이름은 마우스를 올리면 */
+    @Test void label_false_면_이름을_빼고_툴팁에_둔다() throws Exception {
+        String load = "{\"icon\":\"nf:f013\",\"label\":false,\"items\":[{\"label\":\"CPU\",\"value\":0.37},{\"label\":\"메모리\",\"value\":0.15}]}";
+        WidgetChip c = chip(Shape.BARS, "서버 상태", load);
+        assertEquals(List.of("CPU", "37%", "메모리", "15%"), texts(c));
+        assertEquals("서버 상태", c.tip());
+        assertTrue(c.w() < chip(Shape.BARS, "서버 상태", load.replace("\"label\":false,", "")).w());
+        WidgetChip link = chip(Shape.CHIP, "서버", "{\"icon\":\"nf:f233\",\"text\":\"w8box\",\"label\":false}");
+        assertEquals(List.of("w8box"), texts(link));
+        assertEquals("서버", link.tip());
+        assertNull(chip(Shape.CHIP, "서버", "{\"text\":\"w8box\"}").tip(), "이름이 칩에 있으면 툴팁은 없다");
+        assertNull(chip(Shape.CHIP, null, "{\"text\":\"w8box\",\"label\":false}").tip());
+        WidgetChip stopped = WidgetChip.of(DesktopBarTest.FAKE, shown(Slot.BAR_END, Shape.CHIP, "서버", "{\"text\":\"w8box\",\"label\":false}", WidgetEngine.Failure.EXIT), false);
+        assertEquals(List.of("서버", "!"), texts(stopped), "멈추면 무엇이 멈췄는지 이름을 쓴다");
     }
 
     @Test void 앱이_머신을_보지_않으면_연결_칩이_없다() throws Exception {

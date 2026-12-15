@@ -130,7 +130,8 @@ class Watch:
         return self.load_chip(host) if which == "load" else self.link_chip(host, hosts)
 
     def link_chip(self, host, hosts):
-        out = {"icon": "nf:f233", "text": t("안 붙음", "not connected"), "tone": "muted"}   # 앞에 위젯의 label '서버' 가 보인다
+        # label false: 위젯의 이름 '서버' 는 막대에 쓰지 않고 마우스를 올리면 보인다 (앱 0.5.2 부터, 그 앞의 앱은 이름을 쓴다)
+        out = {"icon": "nf:f233", "label": False, "text": t("안 붙음", "not connected"), "tone": "muted"}
         if host == "@local":
             out.update(text="herdr", tone="normal")
         elif host:
@@ -167,7 +168,7 @@ class Watch:
             part = s["mem"][0] / s["mem"][1]
             bars.append({"label": t("메모리", "Memory"), "value": part, "tone": stats.tone(part)})
         # spin 은 앱 0.5.1 부터 안다: 그 앞의 앱에서는 멈춘 톱니바퀴다
-        out = {"icon": "nf:f013", "spin": s.get("cpu", 0) >= BUSY, "items": bars, "detail": {"title": host, "items": stats.rows(s, v["latency"]) if v else []}}
+        out = {"icon": "nf:f013", "spin": s.get("cpu", 0) >= BUSY, "label": False, "items": bars, "detail": {"title": host, "items": stats.rows(s, v["latency"]) if v else []}}
         if not bars:
             out["text"] = why(v["failed"]) if v else "…"
             out["detail"]["items"] = [{"label": out["text"]}]

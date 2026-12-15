@@ -72,6 +72,13 @@ class GuestOutputTest {
         assertFalse(ok("{\"text\":\"a\"}").hidden());
     }
 
+    @Test void label_false_만_이름을_뺀다() {
+        assertTrue(ok("{\"label\":false,\"text\":\"a\"}").bare());
+        assertFalse(ok("{\"label\":true,\"text\":\"a\"}").bare());
+        assertFalse(ok("{\"label\":\"false\",\"text\":\"a\"}").bare());
+        assertFalse(ok("{\"text\":\"a\"}").bare());
+    }
+
     @Test void 창의_내용은_detail_에() {
         assertNull(ok("{\"text\":\"a\"}").detail());
         WidgetValue.Detail d = ok("{\"detail\":{\"title\":\"Machines\",\"items\":[{\"label\":\"dev\",\"text\":\"12ms\",\"tone\":\"ok\",\"note\":\"x\"},{\"value\":0.5}]}}").detail();

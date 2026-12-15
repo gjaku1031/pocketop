@@ -53,7 +53,8 @@ public final class GuestOutput {
             Object d = o.opt("detail");
             if (d != null && !(d instanceof JSONObject)) throw new Unreadable("detail 이 객체가 아님");
             return new WidgetValue(shown(text(o, "text"), value), value, icon(o), tone(o), bars, lines, null,
-                    d == null ? null : new Detail(text((JSONObject) d, "title"), items((JSONObject) d)), Boolean.TRUE.equals(o.opt("spin")));
+                    d == null ? null : new Detail(text((JSONObject) d, "title"), items((JSONObject) d)), Boolean.TRUE.equals(o.opt("spin")),
+                    Boolean.FALSE.equals(o.opt("label")));
         } catch (JSONException e) {
             throw new Unreadable("JSON 이 아님");
         }

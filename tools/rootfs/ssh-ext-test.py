@@ -427,6 +427,8 @@ class Service(Case):
         self.assertEqual(self.w.chip("link")["text"], "dev")
         self.assertEqual(len(self.lines()), 1)
         self.assertEqual(got["icon"], "nf:f013")
+        # 칩에는 이름('서버', '서버 상태') 없이 값만: 이름은 마우스를 올리면 (앱 0.5.2)
+        self.assertEqual((got["label"], self.w.chip("link")["label"]), (False, False))
         self.w.links["dev"].used -= watch.IDLE_S + 1
         self.assertFalse(self.w.tidy())
         self.attach("@local")
@@ -551,7 +553,8 @@ esac
         log = os.path.join(HOME, "ext.log")
         self.until(lambda: os.path.exists(log) and get(log).endswith("\n"))
         self.assertEqual(get(log), "notify|--title|도우미|--tag|dev w1:p2|--target|dev 도우미|--|끝남 · Main|\n")
-        self.assertEqual(json.loads(subprocess.run([APP, "chip", "link"], capture_output=True, check=True).stdout)["text"], "안 붙음")
+        link = json.loads(subprocess.run([APP, "chip", "link"], capture_output=True, check=True).stdout)
+        self.assertEqual((link["text"], link["label"]), ("안 붙음", False))
 
     def test_moved_home_keeps_its_ways(self):
         put(paths.MOVED, "")

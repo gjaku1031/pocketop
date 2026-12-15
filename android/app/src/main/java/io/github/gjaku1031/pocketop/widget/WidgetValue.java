@@ -15,8 +15,9 @@ import java.util.List;
  * @param badge {@code BATTERY} 의 그림, 없으면 null
  * @param detail 데스크탑 막대에서 누르면 뜨는 창, 없으면 null
  * @param busy  지금 바쁘다: 확장의 값이면 {@code spin} 을 켰다 (데스크탑 막대에서 아이콘이 돈다), 원천 {@code panes} 면 일하는 에이전트가 있다
+ * @param bare  확장이 {@code "label": false} 를 냈다: 데스크탑 막대에서 위젯의 이름을 쓰지 않고 마우스를 올리면 보인다
  */
-public record WidgetValue(String text, float value, String icon, Tone tone, List<Bar> bars, List<Line> lines, BatteryBadge badge, Detail detail, boolean busy) {
+public record WidgetValue(String text, float value, String icon, Tone tone, List<Bar> bars, List<Line> lines, BatteryBadge badge, Detail detail, boolean busy, boolean bare) {
     /** 색의 뜻. 이름은 규격의 {@code tone} 과 같다 */
     public enum Tone { NORMAL, MUTED, OK, WARN, BAD }
 
@@ -39,7 +40,7 @@ public record WidgetValue(String text, float value, String icon, Tone tone, List
 
     public static final String DASH = "—";
     /** 아직 모르거나 낼 수 없는 값 (우분투가 꺼짐, 앱이 모르는 원천) */
-    public static final WidgetValue NONE = new WidgetValue(DASH, Float.NaN, null, Tone.MUTED, List.of(), List.of(), null, null, false);
+    public static final WidgetValue NONE = new WidgetValue(DASH, Float.NaN, null, Tone.MUTED, List.of(), List.of(), null, null, false, false);
 
     /** 지금은 보일 것이 없다 (규격 3.6 의 {@code hidden}): 데스크탑 막대에서 칩이 빠진다. 다른 자리에서는 빈 글 */
     public static final WidgetValue HIDDEN = of("", Float.NaN, null, Tone.MUTED);
@@ -54,12 +55,12 @@ public record WidgetValue(String text, float value, String icon, Tone tone, List
     public static WidgetValue text(String text) { return of(text, Float.NaN, null, Tone.NORMAL); }
 
     public static WidgetValue of(String text, float value, String icon, Tone tone) {
-        return new WidgetValue(text, value, icon, tone, List.of(), List.of(), null, null, false);
+        return new WidgetValue(text, value, icon, tone, List.of(), List.of(), null, null, false, false);
     }
 
     public static WidgetValue panel(List<Bar> bars, List<Line> lines) { return panel(bars, lines, false); }
 
     public static WidgetValue panel(List<Bar> bars, List<Line> lines, boolean busy) {
-        return new WidgetValue("", Float.NaN, null, Tone.NORMAL, bars, lines, null, null, busy);
+        return new WidgetValue("", Float.NaN, null, Tone.NORMAL, bars, lines, null, null, busy, false);
     }
 }
