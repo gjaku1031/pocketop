@@ -705,7 +705,12 @@ int ioctl(int fd, unsigned long req, ...) {
     // Chrome 이 장치를 열고도 목록에서 뺐다 (#420 실기 12-06)
     if (dcam_ioctl(fd, (unsigned int)req, arg, &rc)) return rc;
     if (!real) real = (int (*)(int, unsigned long, ...))dlsym(RTLD_NEXT, "ioctl");
-    return real(fd, req, arg);
+    rc = real(fd, req, arg);
+#ifndef DDNATV_HOST_TEST
+    // 앱에게 막힌 SIOCGIFHWADDR 는 장치의 종류만 답한다 (ifaddrs.c, F-174)
+    if (rc < 0 && errno == EACCES && (unsigned int)req == SIOCGIFHWADDR) rc = pif_hwaddr(fd, arg);
+#endif
+    return rc;
 }
 
 // 가짜 장치의 poll 은 그 장치의 eventfd(다 찬 버퍼 수, 끊기면 1 더)로 바꿔 기다린다
