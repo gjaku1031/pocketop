@@ -22,7 +22,7 @@ v = json.load(open(sys.argv[1])); v[sys.argv[2]] = sys.argv[3]; json.dump(v, ope
 P
     ;;
   # kglobalaccel: $FAKE/held-<키 번호> 에 그 키를 쥔 항목, $FAKE/stuck-<항목> 이 있으면 그 항목은 등록됐고 키가 0 이다 (빈 키로 굳음)
-  gdbus*globalShortcutsByKey*) code=$(grep -o '(\[[0-9]*\],)' <<< "$*" | tr -dc 0-9)
+  gdbus*globalShortcutsByKey*) code=$(grep -o '(\[[0-9]*, 0, 0, 0\],)' <<< "$*" | cut -d, -f1 | tr -dc 0-9)   # 네 칸이 아니면 답하지 않는다 (진짜는 KWin 이 죽는다)
     if [ -s "$FAKE/held-$code" ]; then echo "([('_launch', 'x', '$(cat "$FAKE/held-$code")', 'x', 'default', 'Default Context', [$code], [$code])],)"; else echo "(@a(ssssssaiai) [],)"; fi ;;
   gdbus*allComponents*) printf "([objectpath '/component/kwin'"
     for f in "$FAKE"/stuck-*; do c=${f##*/stuck-}; [ ! -e "$HOME/.local/share/applications/$c" ] || printf ", '/component/%s'" "${c//[-.]/_}"; done; echo "],)" ;;
