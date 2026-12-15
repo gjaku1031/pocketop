@@ -140,6 +140,15 @@ public final class MarketDesk {
     /** 깔린 것이 바뀌었을 수 있다 */
     private void look() { look.execute(this::compare); }
 
+    /**
+     * 앱의 언어가 바뀌었다: 목록의 이름·소개·까닭은 견줄 때 그때 언어로 적어 두므로 다시 견준다.
+     * 이렇게 하지 않으면 마켓을 연 채 언어를 바꿨을 때 왼쪽 목록이 앞 언어로 남는다 (다시 열어야 풀렸다). 아직 견준 적이 없으면 할 일이 없다.
+     */
+    public void languageChanged() {
+        synchronized (this) { if (market == null) return; }
+        look();
+    }
+
     /** 목록을 새로 받는다. 받는 중이면 아무것도 하지 않는다 */
     public void refresh() {
         synchronized (this) {

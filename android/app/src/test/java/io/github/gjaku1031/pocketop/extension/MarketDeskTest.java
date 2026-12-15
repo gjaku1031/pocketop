@@ -15,6 +15,7 @@ import io.github.gjaku1031.pocketop.guest.TarBuilder;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.TestNotices;
 import io.github.gjaku1031.pocketop.notice.UnlockSkip;
+import io.github.gjaku1031.pocketop.text.TestTexts;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -645,5 +646,26 @@ class MarketDeskTest {
         until(() -> item(desk.state().market(), Tab.INSTALLED, "ssh") != null);
         assertNotNull(desk.state().market());
         assertNull(desk.state().job());
+    }
+
+    /** 마켓을 연 채 앱의 언어를 바꾸면 왼쪽 목록의 이름도 새 언어로 다시 적는다 (market-lang) */
+    @Test void 언어를_바꾸면_목록을_새_언어로_다시_적는다() throws Exception {
+        Map<String, Object> hello = ext("alice.hello", "1.0.0");
+        hello.put("name", Examples.object("en", "Hello", "ko", "안녕"));
+        official(hello);
+        open();
+        Market before = shown();
+        assertTrue(item(before, Tab.OFFICIAL, "alice.hello").name.contains("안녕"), item(before, Tab.OFFICIAL, "alice.hello").name);
+        TestTexts.use("en");
+        desk.languageChanged();
+        until(() -> desk.state().market() != before);
+        assertTrue(item(desk.state().market(), Tab.OFFICIAL, "alice.hello").name.contains("Hello"), item(desk.state().market(), Tab.OFFICIAL, "alice.hello").name);
+    }
+
+    @Test void 견준_적이_없으면_언어가_바뀌어도_아무것도_하지_않는다() throws Exception {
+        open();
+        desk.languageChanged();
+        look.submit(() -> { }).get();
+        assertNull(desk.state().market());
     }
 }
