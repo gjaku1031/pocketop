@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import io.github.gjaku1031.pocketop.extension.SideAlerts;
 import io.github.gjaku1031.pocketop.moonlight.StreamUsage;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.usage.Battery;
@@ -41,7 +42,7 @@ final class WidgetSources {
     private final Session session;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Map<String, WidgetEngine.Source> all = SharedSources.of(Map.of(BuiltinWidgets.CLOCK, this::openClock, BuiltinWidgets.BATTERY, this::openBattery,
-            BuiltinWidgets.PHONE_USAGE, this::openUsage, BuiltinWidgets.PANES, new PaneSource(h)));
+            BuiltinWidgets.PHONE_USAGE, this::openUsage, BuiltinWidgets.PANES, new PaneSource(h), BuiltinWidgets.ALERTS, this::openAlerts));
 
     private final UsageSampler sampler;
     /** 열려 있는 원천이 값을 내는 곳. 닫혔으면 null */
@@ -106,6 +107,21 @@ final class WidgetSources {
 
     /** 문라이트가 모니터에 떠 있고 영상을 받는 동안만 스트림 수 (아니면 null) */
     private StreamUsage stream() { return session.monitorApp() == MonitorApp.MOONLIGHT ? session.moonlight().usage() : null; }
+
+    // ================= 알림 목록 (#195) =================
+    /** 줄이 바뀌면 값을 낸다. 줄을 그리는 것은 {@code PhoneWidgets} 가 목록에서 직접 한다: 값은 바뀐 때를 알리는 것이다 */
+    private Runnable openAlerts(Consumer<WidgetValue> out) {
+        SideAlerts list = ((DeckApp) app).sideAlerts();
+        Runnable draw = () -> {
+            List<WidgetValue.Line> lines = new java.util.ArrayList<>();
+            for (SideAlerts.Row r : list.rows()) lines.add(new WidgetValue.Line(r.alert().title(), r.alert().text(), WidgetValue.Tone.NORMAL, "", WidgetValue.Tone.MUTED));
+            out.accept(WidgetValue.panel(List.of(), lines));
+        };
+        Runnable changed = () -> h.post(draw);
+        list.addObserver(changed);
+        draw.run();
+        return () -> list.removeObserver(changed);
+    }
 
     // ================= 디버그 =================
     private static final String USAGE = "usage [on|off] | usage battery <%> charging|full|plugged|protected|battery | usage battery off";

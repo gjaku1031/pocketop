@@ -111,6 +111,12 @@
     <string name="widget_usage">폰 사용량 막대</string>
     <string name="widget_usage_detail">온도와 스트리밍</string>
     <string name="widget_panes">패널 목록</string>
+    <string name="widget_alerts">알림</string>
+    <string name="side_alerts_none">알림 없음</string>
+    <string name="side_alerts_now">방금</string>
+    <string name="side_alerts_minutes">%1$d분 전</string>
+    <string name="side_alerts_hours">%1$d시간 전</string>
+    <string name="side_alerts_days">%1$d일 전</string>
     <!-- 패널 목록 위젯의 줄 (connect/PaneRows): 머신의 에이전트 패널마다 하나 -->
     <string name="panes_detached">붙은 머신이 없어요</string>
     <string name="panes_none">에이전트 패널이 없어요</string>
@@ -971,7 +977,6 @@
     <string name="input_locked">폰 화면이 꺼졌거나 잠겨 있어 키보드와 마우스가 폰으로 가요</string>
     <string name="input_typing">폰에 글이나 비밀번호를 넣는 창이 떠 있어 키보드와 마우스가 폰으로 가요</string>
     <string name="input_to_foreground">키보드와 마우스가 폰에 열린 앱으로 가요. 모니터에서 쓰려면 Pocketop 을 여세요</string>
-    <string name="agent_channel">에이전트 알림</string>
     <string name="media_channel">카메라·마이크</string>
     <string name="media_title">Pocketop: 카메라·마이크 권한이 필요해요</string>
     <string name="media_text">우분투 앱이 폰 카메라·마이크를 쓰려고 해요. 눌러서 허용해 주세요</string>

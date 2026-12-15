@@ -8,6 +8,8 @@ import java.util.List;
 public final class BuiltinWidgets {
     /** 앱에 든 원천의 이름. 확장도 manifest 의 {@code builtin} 에 쓰므로 바꾸지 않는다 */
     public static final String CLOCK = "clock", BATTERY = "battery", PHONE_USAGE = "phone-usage", PANES = "panes";
+    /** 오른쪽 칸의 알림 목록 (#195). 앱만 그린다: 확장의 manifest 가 쓸 수 있는 원천이 아니다 (값은 엔진에 바뀐 때만 알리고, 줄은 {@code PhoneWidgets} 가 목록에서 읽는다) */
+    public static final String ALERTS = "alerts";
 
     /** 앱의 위젯 id 앞머리. 확장의 id 가 될 수 없는 이름이다 (규격 3.1) */
     public static final String OWNER = "pocketop/";
@@ -17,7 +19,10 @@ public final class BuiltinWidgets {
             side("battery", Widget.Shape.BATTERY, BATTERY),
             side("usage", Widget.Shape.BARS, PHONE_USAGE),
             side("usage-detail", Widget.Shape.LIST, PHONE_USAGE),
-            side("panes", Widget.Shape.LIST, PANES));
+            side("panes", Widget.Shape.LIST, PANES),
+            side("alerts", Widget.Shape.LIST, ALERTS));
+    /** 오른쪽 칸의 알림 목록 (#195): 새로 깐 사람과 업데이트한 사람 모두 처음부터 켜져 있다 */
+    static final Widget SIDE_ALERTS = ALL.get(ALL.size() - 1);
 
     /**
      * 오른쪽 칸을 껐을 때만 있는 머리줄의 시계와 배터리 (#140). 전체 화면이라 안드로이드의 상태 줄이 안 보인다. 오른쪽 칸의 것과 다른 위젯이다:
@@ -42,7 +47,7 @@ public final class BuiltinWidgets {
     private BuiltinWidgets() { }
 
     /** 배치에 없으면 켜진 것으로 치는 앱의 위젯 */
-    static boolean onAtFirst(Widget w) { return WITHOUT_SIDE.contains(w) || BAR.contains(w) || DESK.contains(w); }
+    static boolean onAtFirst(Widget w) { return w.equals(SIDE_ALERTS) || WITHOUT_SIDE.contains(w) || BAR.contains(w) || DESK.contains(w); }
 
     /** 오른쪽 칸을 켰을 때 놓을 수 있는 앱의 위젯 모두 */
     public static List<Widget> own() {

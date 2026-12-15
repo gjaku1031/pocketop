@@ -26,7 +26,7 @@ class WidgetRowsTest {
     private static WidgetEngine.Shown shown(Shape shape, WidgetValue v, boolean stopped) { return new WidgetEngine.Shown(w("a", shape), v, List.of(), stopped ? WidgetEngine.Failure.EXIT : null); }
 
     @Test void 쓰던_사람의_칸은_시계_줄_끝에_배터리_그_아래_막대와_줄() {
-        assertEquals(List.of("clock+battery", "usage", "usage-detail"), rows(WidgetLayout.BEFORE_WIDGETS.shown(Widget.Slot.DECK_SIDE, BuiltinWidgets.ALL).toArray(new Widget[0])));
+        assertEquals(List.of("clock+battery", "usage", "usage-detail", "alerts"), rows(WidgetLayout.BEFORE_WIDGETS.shown(Widget.Slot.DECK_SIDE, BuiltinWidgets.ALL).toArray(new Widget[0])));
     }
 
     @Test void 작은_것은_바로_앞_글_줄에_붙고_글이_없으면_저희끼리_모인다() {

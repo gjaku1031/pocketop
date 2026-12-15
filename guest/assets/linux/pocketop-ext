@@ -8,6 +8,7 @@
 import argparse
 import json
 import os
+import shlex
 import socket
 import sys
 
@@ -32,6 +33,16 @@ class Parser(argparse.ArgumentParser):
         sys.exit(BAD)
 
 
+def words(text):
+    try:
+        got = shlex.split(text)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e))
+    if not got:
+        raise argparse.ArgumentTypeError("empty")
+    return got
+
+
 def parse(argv):
     p = Parser(prog="pocketop-ext")
     sub = p.add_subparsers(dest="do", required=True)
@@ -42,6 +53,8 @@ def parse(argv):
             c.add_argument("--target")
             c.add_argument("--tag")
             c.add_argument("--quiet", action="store_const", const=True)   # 적지 않으면 None 이라 보내지 않는다
+            c.add_argument("--agent", choices=("claude", "codex", "other"))
+            c.add_argument("--open", type=words)   # 줄을 누르면 돌릴 제 명령: 셸처럼 낱말로 나눠 보낸다
         if name == "confirm":
             c.add_argument("--body")
         if name != "notify":
@@ -54,6 +67,7 @@ def parse(argv):
         if name == "set":
             c.add_argument("value")
     sub.add_parser("muted")
+    sub.add_parser("clear").add_argument("tag")
     for name in ("mute", "unmute"):
         sub.add_parser(name).add_argument("target")
     return {k: v for k, v in vars(p.parse_args(argv)).items() if v is not None}

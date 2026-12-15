@@ -16,6 +16,7 @@
   ext_engine.py uninstall <id> [--purge] [--changed restore|keep] [--with-dependents]    규격 5.3 의 3~8
   ext_engine.py run <id> <service|startup> <이름>    그 확장의 프로그램을 규격 4.2 의 환경으로 띄운다: 이 프로세스가 그 프로그램이 된다 (exec).
   ext_engine.py run <id> <tile|widget|setting> <이름> <꼴>   누르거나 값을 바꾸면 도는 명령. 꼴은 guest·terminal·monitor·desktop, 설정은 apply·run.
+  ext_engine.py run <id> open <명령> [인자…]          알림의 줄을 누르면 (#195): 그 확장이 commands 로 내놓은 명령만, 화면 없이.
                                              앱이 부르고, 앱이 지켜보고 내린다 (3.9). 잠그지 않는다
   ext_engine.py theme-on <id> <테마> [--again]    깔린 확장의 테마로 데스크탑을 바꾼다 (규격 3.7): files 의 사본을 뜨고 apply 를 돌리고 배경화면을 건다. 실패하면 입히기 전으로.
                                              입고 있던 것은 먼저 벗긴다. --again 은 벗겨 둔 테마를 다시 입히는 것: 사람이 그 위에 고른 배경화면은 그대로 둔다
@@ -2819,15 +2820,19 @@ def actions(m):
     return got
 
 
-def launch(ext_id, kind, name, how=None):
+def launch(ext_id, kind, name, how=None, given=None):
     """확장의 프로그램 하나를 그 환경으로 (규격 3.9, 4.2). 이 프로세스가 그 프로그램이 된다: 앱이 쥔 프로세스가 곧 그것이라 끝난 코드를 그대로 안다.
     스스로 새 세션이 되고 POCKETOP_RUN 을 물려준다: 앱이 내릴 때 그것이 낳은 것까지 이 표시로 찾는다.
-    terminal 은 폰 터미널이 준 화면과 세션을 그대로 쓴다: 까닭도 로그가 아니라 그 화면에 적는다"""
+    terminal 은 폰 터미널이 준 화면과 세션을 그대로 쓴다: 까닭도 로그가 아니라 그 화면에 적는다.
+    kind 가 open 이면 알림의 줄을 누른 것이다 (규격 4.3 의 notify --open, #195): given 은 확장이 알릴 때 적은 명령과 인자이고,
+    그 확장이 commands 로 내놓은 제 명령일 때만 화면 없이 돌린다"""
     eng = Engine()
     rec = eng.records().get(ext_id)
     if not rec or rec["state"] != "installed":
         raise Reject("not-installed")
-    if how:
+    if kind == "open":
+        argv = given if given and given[0] in rec.get("commands", []) else None
+    elif how:
         argv = rec.get("actions", {}).get(kind, {}).get(name, {}).get(how)
     else:
         argv = next((x["cmd"] for x in rec.get({"service": "services", "startup": "startup"}.get(kind, ""), []) if x["id"] == name), None)
@@ -2904,6 +2909,8 @@ def main(argv):
     cmd, args = argv[0], argv[1:]
     if cmd == "run":   # 잠그지 않는다: 서비스는 다른 확장을 까는 동안에도 돈다
         try:
+            if args[1:2] == ["open"]:
+                return launch(args[0], "open", args[2], given=args[2:]) if len(args) >= 3 else 2
             return launch(*args) if len(args) == (4 if args[1:2] and args[1] in ("tile", "widget", "setting") else 3) else 2
         except Reject as e:
             print(json.dumps(dict(ok=False, error=dict(code=e.code, **e.args_))))

@@ -83,7 +83,10 @@ class WidgetPresetsTest {
     }
 
     private String saved() { return port.deck.get(DeckSettings.WIDGETS); }
-    private List<String> side() { return WidgetLayout.of(saved()).shown(Widget.Slot.DECK_SIDE, BuiltinWidgets.own()).stream().map(w -> w.id().replace("pocketop/", "")).toList(); }
+    /** 알림 목록(#195)은 늘 켜져 끝에 붙는다: 묶음과 상관없어 뺀다 */
+    private List<String> side() {
+        return WidgetLayout.of(saved()).shown(Widget.Slot.DECK_SIDE, BuiltinWidgets.own()).stream().map(w -> w.id().replace("pocketop/", "")).filter(id -> !id.equals("alerts")).toList();
+    }
     private void turn(String id, boolean on) { port.deck.saved.put(DeckSettings.WIDGETS, WidgetLayout.of(saved()).turn(id, on).save()); }
 
     /** 저장소의 공식 확장 그대로 */

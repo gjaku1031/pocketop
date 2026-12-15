@@ -23,7 +23,7 @@ import java.util.function.LongSupplier;
  * <li>누가 부르는지는 부르는 쪽의 말이 아니라 프로세스의 조상에서 온다 ({@link io.github.gjaku1031.pocketop.guest.GuestCaller}).
  *     깔린 확장이 아니면 받지 않는다.</li>
  * <li>요청의 제목은 앱이 쓴다. 지난 알림과 로그에는 제목만 남으므로 확장이 쓴 글과 비밀값은 거기 남지 않는다.
- *     {@code notify} 의 글만은 폰의 알림에 사람이 지울 때까지 보인다 ({@link ExtensionAlerts}).</li>
+ *     {@code notify} 의 글만은 오른쪽 칸의 알림 목록({@link SideAlerts})에, 에이전트의 알림이면 폰의 알림에도 보인다 (메모리와 화면에만).</li>
  * <li>확장이 쓴 글은 본문에서 앱의 글 뒤에 온다: 앱의 글인 척하거나 앱의 글을 화면 밖으로 밀어내지 못한다.</li>
  * <li>생체 확인이 드는 허용({@link DeckRequest.Kind#APPROVE})은 만들지 않는다: 이 길로 확인 창을 띄울 수 없다.</li>
  * </ul>
@@ -45,8 +45,10 @@ public final class Asks {
         void muteTarget(String ext, String target, boolean off);
         /** 잠깐 알림 (폰 머리줄, 모니터 구석) */
         void toast(String text);
-        /** 폰의 알림 */
+        /** 오른쪽 칸의 알림 목록 ({@link SideAlerts#add}) */
         void alert(ExtensionAlerts.Alert a);
+        /** 그 묶음의 줄을 거둔다 ({@link SideAlerts#clear}) */
+        void clear(String ext, String tag);
         /** 폰의 공유 시트. 열지 못했으면 false */
         boolean share(String title, String text);
         /** {@link ExtensionSettings#get} */
@@ -66,6 +68,10 @@ public final class Asks {
 
     /** 글의 상한 (글자): 폰 모달의 본문 자리에 들어와 읽을 만한 길이. 공유하는 글은 규격의 값이다 */
     static final int TITLE = 80, TEXT = 500, SHARED = 4096;
+    /** {@code notify --open} 의 인자 수와 하나의 길이 (#195) */
+    static final int OPEN_ARGS = 16, OPEN_ARG = 200;
+    /** {@code notify --agent} 가 받는 것 (#195) */
+    static final java.util.Set<String> AGENTS = java.util.Set.of("claude", "codex", "other");
     /** 확장 하나가 끌 수 있는 대상의 수. 사람이 MCP 로 끄는 것은 세지 않는다 */
     static final int MUTED = 200;
     private static final int WAIT = 60, WAIT_MIN = 5, WAIT_MAX = 600;
@@ -111,13 +117,16 @@ public final class Asks {
                     if (tag != null && (tag.isEmpty() || tag.codePointCount(0, tag.length()) > TITLE)) throw new BadRequest("tag");
                     String target = o.has("target") ? target(o) : null;
                     if (tag == null) tag = target;
+                    String agent = o.has("agent") ? o.getString("agent") : null;
+                    if (agent != null && !AGENTS.contains(agent)) throw new BadRequest("agent");
+                    List<String> open = open(o);
                     if (target != null) heard.heard(id, target);
                     for (String c : callers) if (port.muted().contains(c)) return new Reply(REFUSED);
                     if (target != null && port.mutedTargets().of(id).contains(target)) return new Reply(REFUSED);   // 세기 전에: 꺼 둔 대상이 남은 대상의 몫을 쓰지 않는다
                     if (!limit.tell(callers, tag)) return new Reply(REFUSED);
                     notices.tell(Texts.get(R.string.ask_told, name));
                     port.toast(name + ": " + (title.isEmpty() ? "" : title + " — ") + text.replace('\n', ' '));
-                    port.alert(new ExtensionAlerts.Alert(id, name, tag, title, text, !o.optBoolean("quiet") && limit.aloud(callers)));
+                    port.alert(new ExtensionAlerts.Alert(id, name, tag, title, text, !o.optBoolean("quiet") && limit.aloud(callers), agent, open));
                     return new Reply(DONE);
                 }
                 case "confirm": {
@@ -154,6 +163,10 @@ public final class Asks {
                     String value = port.setting(ext, o.getString("setting"));
                     return value == null ? new Reply(BAD) : new Reply(DONE, value.toCharArray());
                 case "set": return new Reply(port.set(ext, o.getString("setting"), o.getString("value")) ? DONE : BAD);
+                case "clear":   // 제 묶음만: 열쇠가 확장의 id 아래에 있다
+                    if (!(o.opt("tag") instanceof String tag) || tag.isEmpty() || tag.codePointCount(0, tag.length()) > TITLE) throw new BadRequest("tag");
+                    port.clear(ext, tag);
+                    return new Reply(DONE);
                 case "muted": return new Reply(DONE, String.join("\n", port.mutedTargets().of(ext)).toCharArray());
                 case "mute": case "unmute":
                     String target = target(o);
@@ -217,6 +230,19 @@ public final class Asks {
     private static String target(JSONObject o) throws BadRequest {
         if (!(o.opt("target") instanceof String s) || !MutedTargets.valid(s)) throw new BadRequest("target");
         return s;
+    }
+
+    /** 줄을 누르면 돌릴 확장의 제 명령 (규격 4.3 의 {@code --open}). 첫 낱말이 명령의 이름 꼴인지만 본다: 그 확장이 내놓은 명령인지는 엔진이 기록에서 본다 */
+    private static List<String> open(JSONObject o) throws BadRequest, JSONException {
+        if (!o.has("open")) return List.of();
+        if (!(o.get("open") instanceof org.json.JSONArray a) || a.length() == 0 || a.length() > OPEN_ARGS) throw new BadRequest("open");
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) {
+            if (!(a.get(i) instanceof String s) || s.length() > OPEN_ARG || s.indexOf('\0') >= 0) throw new BadRequest("open");
+            out.add(s);
+        }
+        if (!out.get(0).matches("[a-z0-9][a-z0-9._-]{0,63}")) throw new BadRequest("open");
+        return out;
     }
 
     private static String line(JSONObject o, String key, boolean must) throws BadRequest {

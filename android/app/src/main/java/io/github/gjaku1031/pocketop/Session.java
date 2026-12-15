@@ -65,9 +65,9 @@ final class Session {
         boolean gameStreaming();
         /** 메인 스레드에서 ms 뒤에 */
         void later(long ms, Runnable r);
-        /** herdr 의 터미널 알림의 진동 */
+        /** herdr 의 터미널 알림의 진동. 폰에서는 {@link #notify} 의 알림창이 함께 떨어 따로 하지 않는다 (#195) */
         void vibrate();
-        /** herdr 의 터미널 알림의 시스템 알림 (진동 없이). 같은 key 의 알림은 하나로 묶는다 (새 것이 덮는다) */
+        /** herdr 의 터미널 알림: 오른쪽 칸의 알림 목록에, 폰 덱이 화면에 없으면 알림창에도 (#195). 같은 key 의 알림은 하나로 묶는다 (새 것이 덮는다) */
         void notify(String title, String body, String key);
         /** 확장의 모니터 앱을 띄운다·내린다 (#40, {@link MonitorPrograms.Port}) */
         void startProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.IntConsumer ended);

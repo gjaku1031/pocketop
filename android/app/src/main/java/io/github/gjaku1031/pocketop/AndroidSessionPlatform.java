@@ -1,13 +1,8 @@
 package io.github.gjaku1031.pocketop;
 
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.connect.AgentList;
@@ -24,9 +19,6 @@ import io.github.gjaku1031.pocketop.text.Texts;
  * 폰 터미널의 셸과 herdr 알림이 이어져야 한다.
  */
 final class AndroidSessionPlatform implements Session.Platform {
-    private static final String ALERT_CHANNEL = "deck-alert";
-    /** herdr 알림 id 대역의 시작 ({@link #alertId}) */
-    private static final int ALERT_ID_BASE = 0x100000;
     /** 알림 쪽 읽기가 다른 요청을 기다리는 상한 (ms): 세션의 패인 찾기 기한 안에 읽을 틈을 남긴다 */
     private static final long LINK_WAIT_MS = 1_000;
     /** 에이전트 목록 한 번의 답을 기다리는 상한 (ms). 넘으면 연결을 닫으므로 세션의 기한보다 길게 둔다 */
@@ -81,13 +73,8 @@ final class AndroidSessionPlatform implements Session.Platform {
 
     @Override public void later(long ms, Runnable r) { main.postDelayed(r, ms); }
 
-    /** herdr 의 터미널 알림의 두 번 진동 (ADR-0029 결정 5) */
-    @Override public void vibrate() {
-        try {
-            Vibrator v = app.getSystemService(Vibrator.class);
-            if (v != null) v.vibrate(VibrationEffect.createWaveform(new long[]{0, 120, 80, 120}, -1));
-        } catch (Exception e) { Log.w(Session.TAG, "진동 실패", e); }
-    }
+    /** 진동은 알림창의 채널이 낸다: 폰 덱이 화면에 있으면 목록에만 두고 떨지 않는다 (#195) */
+    @Override public void vibrate() { }
 
     @Override public void startProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.IntConsumer ended) {
         ((DeckApp) app).actions().monitor(run, code -> main.post(() -> ended.accept(code)));
@@ -95,20 +82,13 @@ final class AndroidSessionPlatform implements Session.Platform {
 
     @Override public void stopProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run) { ((DeckApp) app).actions().stop(run); }
 
-    /** herdr 의 터미널 알림의 시스템 알림. 같은 key 의 알림은 하나로 (새 것이 덮는다, 패인을 찾았으면 key = "머신 pane_id" #388) */
+    /**
+     * herdr 의 터미널 알림 (앱이 머신 붙기를 준비해 주던 우분투의 옛 길, #187 에서 지운다): 확장의 에이전트 알림과 같은 규칙으로 오른쪽 칸의 목록에 (#195).
+     * 앱의 줄이라 확장 id 는 비어 있다. 같은 key 의 줄은 하나로 (패인을 찾았으면 key = "머신 pane_id" #388)
+     */
     @Override public void notify(String title, String body, String key) {
-        try {
-            NotificationManager nm = app.getSystemService(NotificationManager.class);
-            nm.createNotificationChannel(new NotificationChannel(ALERT_CHANNEL, Texts.get(R.string.agent_channel), NotificationManager.IMPORTANCE_HIGH));
-            String t = title.isEmpty() ? "herdr" : title;
-            Notification n = new Notification.Builder(app, ALERT_CHANNEL)
-                    .setSmallIcon(android.R.drawable.ic_dialog_alert)
-                    .setContentTitle(t)
-                    .setContentText(body)
-                    .setAutoCancel(true)
-                    .build();
-            nm.notify(alertId(key), n);
-        } catch (Exception e) { Log.w(Session.TAG, "알림 실패", e); }
+        ((DeckApp) app).sideAlerts().add(new io.github.gjaku1031.pocketop.extension.ExtensionAlerts.Alert("", "herdr", key, title.isEmpty() ? "herdr" : title, body, true,
+                "other", java.util.List.of()), System.currentTimeMillis());
     }
 
     /** 패인 찾기의 ssh 읽기 */
@@ -131,6 +111,4 @@ final class AndroidSessionPlatform implements Session.Platform {
         });
     }
 
-    /** 알림 id: key 마다 따로, Deck 의 고정 id(DeckService 1, MonitorPacesetter 2421, SystemNotice 7300)와 겹치지 않는 대역 */
-    static int alertId(String key) { return ALERT_ID_BASE + (key.hashCode() & 0xFFFFF); }
 }

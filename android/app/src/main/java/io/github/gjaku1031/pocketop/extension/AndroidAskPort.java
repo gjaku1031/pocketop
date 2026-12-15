@@ -38,7 +38,8 @@ public final class AndroidAskPort implements Asks.Port {
     @Override public Set<String> muted() { return DeckSettings.extensionsMuted(app); }
     @Override public MutedTargets mutedTargets() { return DeckSettings.mutedTargets(app); }
     @Override public void muteTarget(String ext, String target, boolean off) { ((DeckApp) app).muteTarget(ext, target, off); }
-    @Override public void alert(ExtensionAlerts.Alert a) { ExtensionAlerts.show(app, a); }
+    @Override public void alert(ExtensionAlerts.Alert a) { ((DeckApp) app).sideAlerts().add(a, System.currentTimeMillis()); }
+    @Override public void clear(String ext, String tag) { ((DeckApp) app).sideAlerts().clear(ext, tag); }
     @Override public void toast(String text) { toast.accept(text); }
 
     @Override public String setting(String ext, String id) { return settings.get(ext, id); }

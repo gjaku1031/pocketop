@@ -23,7 +23,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 확장의 알림을 폰의 알림으로 (규격 4.3, ADR-0048 결정 4·6). 묶음 하나가 한 줄이고 새 것이 덮는다. 줄마다 그 확장의 알림을 끄는 단추가 있다:
+ * 확장의 알림을 폰의 알림으로 (규격 4.3, ADR-0048 결정 4·6). 에이전트의 알림({@code --agent})을 폰 덱이 화면에 없을 때만 띄운다: 무엇을 언제 띄우고
+ * 지울지는 {@link SideAlerts} 가 정한다 (#195). 목록의 줄 하나가 한 줄이고 새 것이 덮는다. 줄마다 그 확장의 알림을 끄는 단추가 있다:
  * 삼성 폰은 알림 채널을 설정에서 숨겨 두기도 해서, 안드로이드의 채널 끄기에 기대지 않는다.
  */
 public final class ExtensionAlerts {
@@ -41,15 +42,21 @@ public final class ExtensionAlerts {
      * @param tag   묶음. 적지 않았으면 null 이고, 그런 알림은 저마다 한 줄이다
      * @param title 적지 않았으면 빈 글
      * @param aloud 소리와 진동을 낸다
+     * @param agent 에이전트의 알림이면 그 종류 ({@code claude}·{@code codex}·{@code other}), 아니면 null (#195)
+     * @param open  줄을 누르면 돌릴 확장의 제 명령과 인자. 없으면 빈 목록 (#195)
      */
-    public record Alert(String ext, String name, String tag, String title, String text, boolean aloud) { }
+    public record Alert(String ext, String name, String tag, String title, String text, boolean aloud, String agent, List<String> open) {
+        public Alert { open = List.copyOf(open); }
+        public Alert(String ext, String name, String tag, String title, String text, boolean aloud) { this(ext, name, tag, title, text, aloud, null, List.of()); }
+    }
 
     /** 떠 있는 줄 하나 */
     record Line(String ext, String tag, long at) { }
 
     private ExtensionAlerts() { }
 
-    static void show(Context app, Alert a) {
+    /** @param key 줄의 열쇠 ({@link SideAlerts.Row#key}). 같은 열쇠의 줄은 덮는다 */
+    static void show(Context app, String key, Alert a) {
         NotificationManager nm = app.getSystemService(NotificationManager.class);
         try {
             NotificationChannel c = new NotificationChannel(CHANNEL, Texts.get(R.string.extension_alert_channel), NotificationManager.IMPORTANCE_HIGH);
@@ -65,17 +72,28 @@ public final class ExtensionAlerts {
                     // 잠긴 화면에서 내용을 가리게 해 둔 폰에는 앱이 쓴 글만
                     .setPublicVersion(new Notification.Builder(app, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(told).build())
                     .setAutoCancel(true)
-                    .setContentIntent(PendingIntent.getActivity(app, ID, app.getPackageManager().getLaunchIntentForPackage(app.getPackageName()), PendingIntent.FLAG_IMMUTABLE))
-                    .addAction(new Notification.Action.Builder(null, Texts.get(R.string.extension_alert_mute), mute(app, a.ext())).build());
+                    .setContentIntent(PendingIntent.getActivity(app, ID, app.getPackageManager().getLaunchIntentForPackage(app.getPackageName()), PendingIntent.FLAG_IMMUTABLE));
+            if (!a.ext().isEmpty()) b.addAction(new Notification.Action.Builder(null, Texts.get(R.string.extension_alert_mute), mute(app, a.ext())).build());   // 앱의 옛 herdr 길(빈 id)은 끌 확장이 없다
             // 채널이 정한 소리를 이 알림만 내지 않게 하는 길: 묶음의 대표만 소리 내기로 하고 대표를 두지 않는다
             if (!a.aloud()) b.setGroup(CHANNEL + "-quiet").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
-            String line = line(a.ext(), a.tag() == null ? "\n" + System.nanoTime() : a.tag());
-            for (String old : over(lines(nm), line)) nm.cancel(old, ID);
-            nm.notify(line, ID, b.build());
+            for (String old : over(lines(nm), key)) nm.cancel(old, ID);
+            nm.notify(key, ID, b.build());
         } catch (RuntimeException e) {   // 시스템이 막는 까닭은 안드로이드의 판마다 다르다. 부탁 하나 때문에 앱이 죽으면 안 된다
             Log.w(TAG, "확장의 알림을 띄우지 못함", e);
         }
     }
+
+    /** 오른쪽 칸의 알림 목록과, 그것이 띄우고 지우는 폰의 알림 */
+    public static SideAlerts list(Context app) {
+        Context c = app.getApplicationContext();
+        return new SideAlerts(new SideAlerts.Phone() {
+            @Override public void post(String key, Alert a) { show(c, key, a); }
+            @Override public void cancel(String key) { ExtensionAlerts.cancel(c, key); }
+        });
+    }
+
+    /** 그 줄을 거둔다 */
+    static void cancel(Context app, String key) { app.getSystemService(NotificationManager.class).cancel(key, ID); }
 
     /** 그 확장의 줄을 모두 거둔다 */
     static void clear(Context app, String ext) {
@@ -94,14 +112,12 @@ public final class ExtensionAlerts {
             String ext = i.getData() == null ? null : i.getData().getSchemeSpecificPart();
             if (ext == null) return;
             ((DeckApp) c.getApplicationContext()).muteExtension(ext);
+            ((DeckApp) c.getApplicationContext()).sideAlerts().drop(ext);
             clear(c, ext);
         }
     }
 
     // ================= 줄 =================
-    /** 확장의 id 에는 빗금이 없다 */
-    private static String line(String ext, String tag) { return ext + "/" + tag; }
-
     private static List<Line> lines(NotificationManager nm) {
         List<Line> out = new ArrayList<>();
         for (StatusBarNotification s : nm.getActiveNotifications())

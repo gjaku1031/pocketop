@@ -267,6 +267,14 @@ public class DeckApp extends Application {
         return asks;
     }
 
+    private io.github.gjaku1031.pocketop.extension.SideAlerts sideAlerts;
+
+    /** 오른쪽 칸의 알림 목록 (#195). 아무 스레드에서 */
+    public synchronized io.github.gjaku1031.pocketop.extension.SideAlerts sideAlerts() {
+        if (sideAlerts == null) sideAlerts = io.github.gjaku1031.pocketop.extension.ExtensionAlerts.list(this);
+        return sideAlerts;
+    }
+
     /** 그것을 받는 소켓. 여러 번 불러도 하나다 */
     synchronized void listenExtensions() {
         if (askSocket != null) return;

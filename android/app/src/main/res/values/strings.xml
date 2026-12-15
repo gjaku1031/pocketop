@@ -111,6 +111,12 @@
     <string name="widget_usage">Phone usage bars</string>
     <string name="widget_usage_detail">Temperature and streaming</string>
     <string name="widget_panes">Agent panes</string>
+    <string name="widget_alerts">Alerts</string>
+    <string name="side_alerts_none">No alerts</string>
+    <string name="side_alerts_now">just now</string>
+    <string name="side_alerts_minutes">%1$d min ago</string>
+    <string name="side_alerts_hours">%1$d h ago</string>
+    <string name="side_alerts_days">%1$d d ago</string>
     <!-- 패널 목록 위젯의 줄 (connect/PaneRows): 머신의 에이전트 패널마다 하나 -->
     <string name="panes_detached">Not connected to a machine</string>
     <string name="panes_none">No agent panes</string>
@@ -971,7 +977,6 @@
     <string name="input_locked">The phone screen is off or locked, so keyboard and mouse go to the phone</string>
     <string name="input_typing">A window for typing on the phone is open, so the keyboard and mouse go to the phone</string>
     <string name="input_to_foreground">Keyboard and mouse go to the app open on the phone. Open Pocketop to use them on the monitor</string>
-    <string name="agent_channel">Agent alerts</string>
     <string name="media_channel">Camera and microphone</string>
     <string name="media_title">Pocketop needs camera and microphone permission</string>
     <string name="media_text">An Ubuntu app wants to use the phone’s camera or microphone. Tap to allow it</string>

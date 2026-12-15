@@ -40,6 +40,8 @@ class AsksTest {
         @Override public MutedTargets mutedTargets() { return targets; }
         @Override public void muteTarget(String ext, String target, boolean off) { targets = off ? targets.with(ext, target) : targets.without(ext, target); }
         @Override public void alert(ExtensionAlerts.Alert a) { alerts.add(a); }
+        final List<String> cleared = new ArrayList<>();
+        @Override public void clear(String ext, String tag) { cleared.add(ext + "/" + tag); }
         @Override public void toast(String text) { toasts.add(text); }
         @Override public boolean share(String title, String text) { shared.add(title + "|" + text); return shares; }
         final Map<String, String> settings = new HashMap<>(Map.of("example.a/size", "3", "example.b/size", "7"));
@@ -189,6 +191,20 @@ class AsksTest {
         assertEquals(Asks.DONE, code(A, json("do", "notify", "text", "y")));
         assertEquals(List.of(false, true), phone.alerts.stream().skip(2).map(ExtensionAlerts.Alert::aloud).toList(), "조용한 알림은 다음 소리를 막지 않는다");
         for (String bad : List.of(tagged("", "x"), tagged("x".repeat(Asks.TITLE + 1), "x"))) assertEquals(Asks.BAD, code(A, bad));
+    }
+
+    @Test void 에이전트와_갈_곳을_적고_제_묶음을_거둔다() throws Exception {
+        org.json.JSONArray open = new org.json.JSONArray(List.of("pocketop-ssh", "focus", "dev", "w1:p2"));
+        assertEquals(Asks.DONE, code(A, json("do", "notify", "tag", "dev w1:p2", "agent", "claude", "open", open, "text", "done")));
+        assertEquals("claude", phone.alerts.get(0).agent());
+        assertEquals(List.of("pocketop-ssh", "focus", "dev", "w1:p2"), phone.alerts.get(0).open());
+        for (Object bad : List.of(new org.json.JSONArray(), new org.json.JSONArray(List.of("/bin/sh")), new org.json.JSONArray(List.of("A")), "pocketop-ssh"))
+            assertEquals(Asks.BAD, code(A, json("do", "notify", "open", bad, "text", "x")), bad.toString());
+        assertEquals(Asks.BAD, code(A, json("do", "notify", "agent", "gpt", "text", "x")));
+        phone.on = false;   // 사람에게 가는 것이 없다
+        assertEquals(Asks.DONE, code(A, json("do", "clear", "tag", "dev w1:p2")));
+        assertEquals(Asks.BAD, code(A, json("do", "clear", "tag", "")));
+        assertEquals(List.of("example.a/dev w1:p2"), phone.cleared, "부른 확장의 것만");
     }
 
     @Test void 같은_묶음을_바꿔_쓰는_것은_세지_않는다() throws Exception {

@@ -911,6 +911,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         super.onStart();
         if (deck != null) deck.start();
         notices.system.visible(true);
+        ((DeckApp) getApplication()).sideAlerts().shown(true);   // 떠 있는 동안 에이전트의 알림은 오른쪽 칸에만 (#195)
         modal.start();
     }
 
@@ -919,6 +920,7 @@ public class DeckActivity extends Activity implements Session.Ui, MouseControlle
         if (deck != null) deck.stop();
         modal.stop();
         notices.system.visible(false);
+        ((DeckApp) getApplication()).sideAlerts().shown(false);
         super.onStop();
     }
 

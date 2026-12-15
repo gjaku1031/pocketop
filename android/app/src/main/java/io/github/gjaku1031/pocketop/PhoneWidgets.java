@@ -16,7 +16,10 @@ import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.extension.Declared;
 import io.github.gjaku1031.pocketop.extension.DeclaredWidgets;
+import io.github.gjaku1031.pocketop.extension.ExtensionAlerts;
 import io.github.gjaku1031.pocketop.extension.ExtensionPress;
+import io.github.gjaku1031.pocketop.extension.ExtensionRun;
+import io.github.gjaku1031.pocketop.extension.SideAlerts;
 import io.github.gjaku1031.pocketop.settings.DeckSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
@@ -24,6 +27,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.BatteryView;
 import io.github.gjaku1031.pocketop.ui.GraphView;
+import io.github.gjaku1031.pocketop.ui.Theme;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 import io.github.gjaku1031.pocketop.ui.UsageView;
 import io.github.gjaku1031.pocketop.usage.BatteryBadge;
@@ -70,6 +74,8 @@ final class PhoneWidgets {
     /** 배치 화면: 놓인 것이나 값이 바뀔 때마다 부른다 */
     private Runnable onChange = () -> { };
     private Runnable beforeOff = () -> { };
+    /** 폰 덱이 보인다 ({@link #start}~{@link #stop}): 알림 목록의 '몇 분 전' 을 그동안만 고친다 */
+    private boolean running;
     /** 지금 페이지가 화면 너비를 다 쓴다 (마켓, #170) */
     private boolean wholeWidth;
     private final Consumer<ExtensionPress> onTap;
@@ -107,6 +113,7 @@ final class PhoneWidgets {
 
     /** 폰 덱이 보인다. 안 보이는 동안 바뀐 배치도 여기서 따라간다 */
     void start() {
+        running = true;
         SettingEffects.of(act).addObserver(changed);
         extensions.addObserver(declaredChanged);
         declare();
@@ -114,6 +121,7 @@ final class PhoneWidgets {
     }
 
     void stop() {
+        running = false;
         SettingEffects.of(act).removeObserver(changed);
         extensions.removeObserver(declaredChanged);
         engine.stop();
@@ -246,6 +254,7 @@ final class PhoneWidgets {
     }
 
     private View panel(Widget w) {
+        if (w.source() instanceof Widget.Builtin b && b.name().equals(BuiltinWidgets.ALERTS)) return alerts(w);
         View v;
         if (w.shape() == Widget.Shape.GRAPH) {
             GraphView g = new GraphView(act);
@@ -259,6 +268,83 @@ final class PhoneWidgets {
         }
         v.setPadding(4, 0, 0, 0);
         return pressable(w, v);
+    }
+
+    // ================= 알림 목록 (#195) =================
+    /** 오른쪽 칸의 알림 목록: 줄마다 누른다. 엔진의 값은 바뀐 때만 알리고 줄은 목록에서 읽는다. 몇 분 전인지는 분마다 고친다 */
+    private View alerts(Widget w) {
+        LinearLayout list = new LinearLayout(act);
+        list.setOrientation(LinearLayout.VERTICAL);
+        Handler h = new Handler(Looper.getMainLooper());
+        Runnable[] draw = {null};
+        draw[0] = () -> {
+            h.removeCallbacks(draw[0]);
+            list.removeAllViews();
+            SideAlerts all = ((DeckApp) act.getApplicationContext()).sideAlerts();
+            List<SideAlerts.Row> rows = all.rows();
+            long now = System.currentTimeMillis();
+            if (rows.isEmpty()) {
+                TextView none = PhoneDeck.label(act, Texts.get(R.string.side_alerts_none), 14, TileGrid.SUB, false);
+                none.setPadding(4, 6, 0, 0);
+                list.addView(none);
+                return;
+            }
+            for (SideAlerts.Row r : rows) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                lp.setMargins(0, 4, 0, 4);
+                list.addView(alertRow(all, r, now), lp);
+            }
+            if (running) h.postDelayed(draw[0], 60_000 - now % 60_000 + 50);
+        };
+        views.put(w.id(), s -> draw[0].run());
+        draw[0].run();
+        return list;
+    }
+
+    /** 한 줄: 에이전트의 알림이면 마크 · 제목 / 글 · 몇 분 전 (예전 Deck), 아니면 확장 이름: 제목 / 글 · 몇 분 전 */
+    private View alertRow(SideAlerts all, SideAlerts.Row r, long now) {
+        ExtensionAlerts.Alert a = r.alert();
+        LinearLayout row = new LinearLayout(act);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(14, 12, 18, 12);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(TileGrid.TILE);
+        bg.setCornerRadius(18);
+        row.setBackground(bg);
+        if (a.agent() != null) row.addView(mark(a.agent()), new LinearLayout.LayoutParams(56, LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout text = new LinearLayout(act);
+        text.setOrientation(LinearLayout.VERTICAL);
+        String head = a.agent() != null ? (a.title().isEmpty() ? a.name() : a.title()) : a.title().isEmpty() ? a.name() : a.name() + ": " + a.title();
+        text.addView(PhoneDeck.label(act, head, 15, TileGrid.TEXT, true));
+        text.addView(PhoneDeck.label(act, a.text().replace('\n', ' ') + " · " + ago(SideAlerts.minutes(r.at(), now)), 12, TileGrid.SUB, false));
+        row.addView(text, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row.setFocusable(false);
+        row.setOnClickListener(v -> {
+            SideAlerts.Row taken = all.take(r.key());
+            if (taken != null && !taken.alert().open().isEmpty()) {
+                String label = taken.alert().name();
+                ((DeckApp) act.getApplicationContext()).actions().press(ExtensionRun.open(taken.alert().ext(), taken.alert().open()),
+                        () -> new Handler(Looper.getMainLooper()).post(() -> session.headline().toast(PhoneHeadline.Toast.INFO, label + ": " + Texts.get(R.string.home_extension_failed))));
+            }
+            act.recapture();
+        });
+        return row;
+    }
+
+    /** 에이전트 마크: Claude ✻ (Claude 주황), Codex 로고 글리프, 그 밖은 점 (예전 Deck 의 PhoneAgents) */
+    private TextView mark(String agent) {
+        TextView m;
+        if (agent.equals("claude")) m = PhoneDeck.label(act, "✻", 22, Theme.CLAUDE, true);
+        else if (agent.equals("codex")) { m = PhoneDeck.label(act, Theme.I_OPENAI, 20, Theme.CODEX, false); m.setTypeface(icons); }
+        else m = PhoneDeck.label(act, "●", 14, TileGrid.SUB, false);
+        m.setGravity(Gravity.CENTER);
+        return m;
+    }
+
+    private static String ago(long min) {
+        if (min < 1) return Texts.get(R.string.side_alerts_now);
+        if (min < 60) return Texts.get(R.string.side_alerts_minutes, (int) min);
+        return min < 24 * 60 ? Texts.get(R.string.side_alerts_hours, (int) (min / 60)) : Texts.get(R.string.side_alerts_days, (int) (min / 60 / 24));
     }
 
     private View small(Widget w, float sp) {
