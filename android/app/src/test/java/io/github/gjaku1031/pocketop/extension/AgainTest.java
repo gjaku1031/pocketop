@@ -115,7 +115,7 @@ class AgainTest {
         return m;
     }
 
-    private boolean mcp(String id, String... openedBy) { return extensions.mayUseMcp(new GuestCaller.Callers(List.of(id), new GuestCaller.Terminal(id, List.of(openedBy)))); }
+    private boolean mcp(String id, String... openedBy) { return extensions.mayUseMcp(new GuestCaller.Callers(List.of(id), new GuestCaller.Terminal(id, List.of(openedBy)), true)); }
 
     @Test void 공식_확장이_열게_한_터미널에서만_쓴다() throws Exception {
         install(terminal("term"));
@@ -132,8 +132,32 @@ class AgainTest {
         install(terminal("term"));
         install(manifest("other"));
         assertTrue(mcp("term"));
-        assertFalse(extensions.mayUseMcp(new GuestCaller.Callers(List.of("term"), null)), "그 확장의 서비스");
+        assertFalse(extensions.mayUseMcp(new GuestCaller.Callers(List.of("term"), null, true)), "그 확장의 서비스");
         for (String id : List.of("other", "none", "../term", "")) assertFalse(mcp(id), id);
+    }
+
+    // ================= 서버의 에이전트 (#210) =================
+    private static Map<String, Object> servers(String id) {
+        Map<String, Object> m = manifest(id);
+        m.put("permissions", Examples.object("mcp", "servers"));
+        return m;
+    }
+
+    private boolean serves(boolean whole, String... ids) { return extensions.mayServeServers(new GuestCaller.Callers(List.of(ids), null, whole)); }
+
+    @Test void 서버를_잇는_허락은_그_확장의_프로그램_하나에만() throws Exception {
+        install(servers("ssh"));
+        install(terminal("term"));
+        port.installed(servers("example.b"), "https://github.com/example/b");
+        assertTrue(serves(true, "ssh"));
+        assertFalse(serves(false, "ssh"), "조상을 다 읽지 못했다");
+        assertFalse(serves(true, "ssh", "term"), "다른 확장이 띄웠다");
+        assertFalse(serves(true, "term", "ssh"));
+        assertFalse(serves(true), "확장이 띄운 것이 아니다");
+        assertFalse(serves(true, "term"), "터미널만 허락받았다");
+        assertFalse(serves(true, "example.b"), "공식이 아니다");
+        assertFalse(extensions.mayServeServers(new GuestCaller.Callers(List.of("ssh"), new GuestCaller.Terminal("ssh", List.of()), true)), "터미널 안");
+        assertFalse(mcp("ssh"), "서버를 잇는 허락으로 터미널을 열지 않는다");
     }
 
     @Test void 깔린_뒤에_고친_manifest_는_보지_않는다() throws Exception {

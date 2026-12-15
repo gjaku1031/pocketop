@@ -13,6 +13,9 @@ cut_block() {
   sed "/^$start\$/,/^$end\$/d" "$real" > "$real.pocketop-new"
   mv -f "$real.pocketop-new" "$real"
 }
+# 폰 MCP 를 허용했던 서버에서 다리와 Claude Code 의 항목을 뺀다 (#210). 머신 목록을 거두기 전에: 그 이름으로 닿는다.
+# 닿지 않은 서버에는 죽은 소켓을 가리키는 항목이 남는다 (다리가 "Pocketop 에 닿지 않아요" 로 끝난다)
+python3 -B -c 'import sys; sys.path.insert(0, "py"); import phone_mcp; phone_mcp.forget_all()' || true
 mkdir -p "$POCKETOP_EXT_CONFIG"
 saved=$POCKETOP_EXT_CONFIG/machines
 # 블록이 없으면 사람이 머신을 다 뺀 것이니 지난번에 남긴 목록도 버린다. 설치가 남긴 표시가 있을 때만 그렇게 보고 그 표시를 먼저 지운다:

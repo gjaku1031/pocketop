@@ -32,8 +32,9 @@ public final class GuestCaller {
      *
      * @param extensions 가까운 조상(자신 포함)부터, 겹치는 것은 하나로. 확장이 띄운 것이 아니면 비어 있다
      * @param terminal   사람이 그 안에서 띄웠다고 볼 터미널. 아니면 null
+     * @param whole      앱이나 init 까지 조상을 모두 읽었다. 아니면 바깥에 다른 확장이 있을 수 있다
      */
-    public record Callers(List<String> extensions, Terminal terminal) { }
+    public record Callers(List<String> extensions, Terminal terminal, boolean whole) { }
 
     /**
      * 확장의 프로그램이 연 터미널(pty)이고, 그 안에서 붙은 프로그램까지는 다른 확장이 없다. 확장의 서비스·위젯·타일의 명령에는 터미널이 없고,
@@ -82,10 +83,11 @@ public final class GuestCaller {
             }
         }
         List<String> all = new ArrayList<>(found);
-        if (opener == null || at > 1 && at != self) return new Callers(all, null);   // 다 읽지 못했으면 바깥에 무엇이 있는지 모른다
+        boolean whole = at <= 1 || at == self;
+        if (opener == null || !whole) return new Callers(all, null, whole);   // 다 읽지 못했으면 바깥에 무엇이 있는지 모른다
         List<String> openedBy = new ArrayList<>(all);
         openedBy.remove(opener);
-        return new Callers(all, new Terminal(opener, openedBy));
+        return new Callers(all, new Terminal(opener, openedBy), true);
     }
 
     /** 이름이 두 번 있으면 앞의 것: 셸과 파이썬이 읽는 것과 같다 */

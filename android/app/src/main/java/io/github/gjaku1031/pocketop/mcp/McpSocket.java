@@ -12,6 +12,9 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -30,15 +33,24 @@ public final class McpSocket {
 
     private final McpServer server;
     private final File token;
+    /** 서버의 에이전트를 받는다는 표시 (#210). 게스트의 {@code /run/deck/mcp-servers}: 서버 연결 확장이 이것을 보고 통로를 연다 */
+    private final File serversMark;
+    /** 서버의 에이전트를 받나 (개발자 옵션의 스위치), 지금 열린 서버의 연결들 */
+    private boolean servers;
+    private final Set<LocalSocket> serverSockets = new HashSet<>();
     private final McpAuth auth;
     private final GuestSocket socket;
     private boolean started;
 
-    /** @param granted 확장이 띄운 것이지만 써도 되나. 확장이 띄운 프로그램이 붙을 때만 묻는다 */
-    public McpSocket(McpServer server, File path, Predicate<GuestCaller.Callers> granted) {
+    /**
+     * @param granted 확장이 띄운 것이지만 써도 되나. 확장이 띄운 프로그램이 붙을 때만 묻는다
+     * @param serves  서버의 에이전트를 잇는 확장의 프로그램인가. 첫 줄이 서버 이름을 댈 때만 묻는다 (#210)
+     */
+    public McpSocket(McpServer server, File path, Predicate<GuestCaller.Callers> granted, Predicate<GuestCaller.Callers> serves) {
         this.server = server;
-        auth = new McpAuth(granted);
+        auth = new McpAuth(granted, serves);
         token = new File(path.getParentFile(), "mcp.token");
+        serversMark = new File(path.getParentFile(), "mcp-servers");
         socket = new GuestSocket(TAG, path, this::connection);
     }
 
@@ -56,6 +68,29 @@ public final class McpSocket {
         socket.start();
     }
 
+    /**
+     * 서버의 에이전트를 받을지 (#210). 끄면 열린 서버의 연결을 그 자리에서 끊는다: 우분투의 Claude 는 그대로다.
+     * 표시 파일은 확장에 알리는 것일 뿐이다: 받을지는 첫 줄마다 이 값과 허락을 본다
+     */
+    public void servers(boolean on) {
+        Set<LocalSocket> cut;
+        synchronized (this) {
+            servers = on;
+            cut = on ? Set.of() : new HashSet<>(serverSockets);
+        }
+        try {
+            if (on) Files.write(serversMark.toPath(), "on\n".getBytes(StandardCharsets.US_ASCII));
+            else Files.deleteIfExists(serversMark.toPath());
+        } catch (IOException e) {
+            Log.w(TAG, "서버의 에이전트 표시를 " + (on ? "쓰지" : "지우지") + " 못함", e);
+        }
+        for (LocalSocket s : cut) {
+            try { s.shutdownInput(); s.close(); }
+            catch (IOException e) { Log.i(TAG, "서버의 연결을 닫지 못함 (이미 끊김)"); }
+        }
+        if (!cut.isEmpty()) Log.i(TAG, "서버의 에이전트를 받지 않게 되어 연결 " + cut.size() + "개를 끊음");
+    }
+
     private void connection(LocalSocket s) throws IOException {
         McpServer.Connection conn = null;
         try {
@@ -65,13 +100,24 @@ public final class McpSocket {
             s.setSoTimeout(HELLO_MS);
             McpAuth.Answer a = auth.check(readLine(in), () -> GuestCaller.callers(new File("/proc"), pid, android.os.Process.myPid()));
             if (a.unknown() != null) Log.w(TAG, "누가 띄웠는지 읽지 못함 (토큰은 맞음)", a.unknown());
+            if (a.ok() && a.server() != null) {
+                synchronized (this) {
+                    // 허락을 본 뒤 꺼졌을 수 있다: 끄는 쪽과 같은 자물쇠 안에서 다시 보고, 받으면 끌 때 끊을 목록에 넣는다
+                    if (!servers) {
+                        Log.w(TAG, "거절: 서버 " + a.server() + " 의 에이전트를 받지 않음");
+                        send(out, McpAuth.EXTENSION);
+                        return;
+                    }
+                    serverSockets.add(s);
+                }
+            }
             send(out, a.line());
             if (!a.ok()) {
                 Log.w(TAG, "거절: " + (a.line().equals(McpAuth.EXTENSION) ? "확장이 띄운 프로그램" : "토큰이 없거나 다름"));
                 return;
             }
             s.setSoTimeout(0);
-            conn = server.connect(json -> {
+            conn = server.connect(a.server(), json -> {
                 try {
                     send(out, json);
                 } catch (IOException e) {
@@ -79,13 +125,14 @@ public final class McpSocket {
                     Log.i(TAG, "보내지 못함 (연결 끊김)");
                 }
             });
-            Log.i(TAG, "연결됨");
+            Log.i(TAG, "연결됨" + (a.server() == null ? "" : " (서버 " + a.server() + " 의 에이전트)"));
             for (String line; (line = readLine(in)) != null; ) {
                 if (!line.isEmpty()) conn.receive(line);
             }
         } finally {
+            synchronized (this) { serverSockets.remove(s); }
             if (conn != null) conn.closed();
-            Log.i(TAG, "연결 끊김");
+            Log.i(TAG, "연결 끊김" + (conn != null && conn.server() != null ? " (서버 " + conn.server() + ")" : ""));
         }
     }
 

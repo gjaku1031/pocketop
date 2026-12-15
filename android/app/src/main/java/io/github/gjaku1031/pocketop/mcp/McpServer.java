@@ -86,7 +86,10 @@ public final class McpServer {
         this.log = log;
     }
 
-    public Connection connect(Sink out) { return new Connection(out); }
+    public Connection connect(Sink out) { return new Connection(null, out); }
+
+    /** @param server 서버의 에이전트이면 그 서버의 이름 (#210). 폰의 모달이 누가 청했는지 보인다 */
+    public Connection connect(String server, Sink out) { return new Connection(server, out); }
 
     /** 프로토콜 오류 (JSON-RPC error 로 나간다) */
     static final class RpcError extends Exception {
@@ -103,13 +106,17 @@ public final class McpServer {
     /** 클라이언트 하나와의 연결 (다리 하나). 받은 줄마다 {@link #receive}, 끊기면 {@link #closed} */
     public final class Connection {
         private final Sink out;
+        private final String server;
         /** 옛 initialize 로 붙었다: capability 는 그때 받은 것 */
         private volatile boolean legacy;
         private volatile JSONObject legacyCaps = new JSONObject();
         /** 답을 기다리는 tools/call: 요청 id → 부름 (notifications/cancelled 가 찾는다) */
         private final Map<String, Run> inFlight = new ConcurrentHashMap<>();
 
-        Connection(Sink out) { this.out = out; }
+        Connection(String server, Sink out) { this.server = server; this.out = out; }
+
+        /** 서버의 에이전트이면 그 서버의 이름. 아니면 null */
+        public String server() { return server; }
 
         /** 받은 JSON 한 줄. 요청은 풀에서 처리한다 (명령이 오래 걸려도 다음 줄을 읽는다) */
         public void receive(String line) {
@@ -172,16 +179,16 @@ public final class McpServer {
             JSONObject caps = legacy ? legacyCaps : meta.optJSONObject(META_CAPS);
             if (caps == null) caps = new JSONObject();
             switch (method) {
-                case "server/discover": return discover();
+                case "server/discover": return discover(server);
                 case "tools/list": return cacheable(new JSONObject().put("tools", tools()));
                 case "tools/call": return toolsCall(id, params, meta, caps);
-                case "tasks/get": needTasks(caps); return task(params).taskJson(true);
+                case "tasks/get": needTasks(caps); return task(params, server).taskJson(true);
                 case "tasks/update": {
                     needTasks(caps);
-                    task(params).answer(params.optJSONObject("inputResponses"));
+                    task(params, server).answer(params.optJSONObject("inputResponses"));
                     return new JSONObject();
                 }
-                case "tasks/cancel": needTasks(caps); task(params).cancel(); return new JSONObject();
+                case "tasks/cancel": needTasks(caps); task(params, server).cancel(); return new JSONObject();
                 case "skills/list": {
                     JSONArray a = new JSONArray();
                     for (Skills.Skill s : skills.all()) a.put(Skills.entry(s));
@@ -222,7 +229,7 @@ public final class McpServer {
             return new JSONObject().put("protocolVersion", LEGACY.contains(want) ? want : LEGACY.get(0))
                     .put("capabilities", new JSONObject().put("tools", new JSONObject()).put("resources", new JSONObject()))
                     .put("serverInfo", serverInfo())
-                    .put("instructions", instructions);
+                    .put("instructions", instructions(server));
         }
 
         private JSONObject toolsCall(Object id, JSONObject params, JSONObject meta, JSONObject caps) throws Exception {
@@ -236,14 +243,14 @@ public final class McpServer {
             if (state != null) {
                 // 확인의 답을 실어 다시 부른 것: 멈춰 기다리던 그 부름을 잇는다
                 run = runs.get(state);
-                if (run == null || run.task || !run.command.name.equals(c.name))
+                if (run == null || run.task || !run.command.name.equals(c.name) || !java.util.Objects.equals(run.server, server))
                     return callResult(Reply.fail(Texts.get(R.string.mcp_expired, c.title)));
                 run.answer(params.optJSONObject("inputResponses"));
             } else {
                 purge();
                 boolean asTask = !legacy && c.run() == Command.Run.TASK && hasExtension(caps, EXT_TASKS);
                 // 옛 판의 Elicitation 은 서버가 요청을 보내는 꼴이라 쓰지 않는다: 폰 모달로 묻는다
-                run = new Run(c, asTask, !legacy && caps.has("elicitation"));
+                run = new Run(c, asTask, !legacy && caps.has("elicitation"), server);
                 runs.put(run.id, run);
                 // 몸통이 돌기 전에 단다: 첫 진행 글부터 나가게
                 if (token != null && !asTask) run.onProgress = progress(token);
@@ -282,13 +289,16 @@ public final class McpServer {
         return new JSONObject().put("name", NAME).put("title", "Pocketop").put("version", version);
     }
 
-    private JSONObject discover() throws JSONException {
+    /** 서버의 에이전트에는 그 서버가 폰의 우분투가 아니라는 것을 먼저 알린다 (#210): 도구가 말하는 경로는 폰의 우분투의 것이다 */
+    private String instructions(String server) { return server == null ? instructions : Texts.get(R.string.mcp_instructions_server, server) + "\n\n" + instructions; }
+
+    private JSONObject discover(String server) throws JSONException {
         JSONObject ext = new JSONObject().put(EXT_TASKS, new JSONObject());
         if (!skills.isEmpty()) ext.put(EXT_SKILLS, new JSONObject());
         return new JSONObject().put("supportedVersions", new JSONArray().put(MODERN))
                 .put("capabilities", new JSONObject().put("tools", new JSONObject()).put("resources", new JSONObject()).put("extensions", ext))
                 .put("_meta", new JSONObject().put(META_SERVER, serverInfo()))
-                .put("instructions", instructions)
+                .put("instructions", instructions(server))
                 // Deck 이 업데이트되면 프로세스가 내려가 연결도 끊긴다: 연결이 사는 동안은 바뀌지 않는다
                 .put("ttlMs", 3600000).put("cacheScope", "private");
     }
@@ -325,9 +335,10 @@ public final class McpServer {
                 new JSONObject().put("extensions", new JSONObject().put(EXT_TASKS, new JSONObject()))));
     }
 
-    private Run task(JSONObject params) throws RpcError {
+    /** @param server 묻는 연결의 서버. 다른 곳(우분투나 다른 서버)에서 시작한 Task 는 없는 것으로 본다 */
+    private Run task(JSONObject params, String server) throws RpcError {
         Run r = runs.get(params.optString("taskId"));
-        if (r == null || !r.task) throw new RpcError(INVALID_PARAMS, "Unknown task: " + params.optString("taskId"));
+        if (r == null || !r.task || !java.util.Objects.equals(r.server, server)) throw new RpcError(INVALID_PARAMS, "Unknown task: " + params.optString("taskId"));
         return r;
     }
 
@@ -359,6 +370,8 @@ public final class McpServer {
         final String id = UUID.randomUUID().toString();
         final Command command;
         final boolean task, canElicit;
+        /** 서버의 에이전트가 불렀으면 그 서버의 이름 */
+        final String server;
         final long createdMs = System.currentTimeMillis();
         volatile long updatedMs = createdMs;
         volatile Consumer<String> onProgress;
@@ -371,7 +384,9 @@ public final class McpServer {
         private final Map<String, JSONObject> asks = new LinkedHashMap<>();
         private final Map<String, JSONObject> answers = new LinkedHashMap<>();
 
-        Run(Command command, boolean task, boolean canElicit) { this.command = command; this.task = task; this.canElicit = canElicit; }
+        Run(Command command, boolean task, boolean canElicit, String server) {
+            this.command = command; this.task = task; this.canElicit = canElicit; this.server = server;
+        }
 
         void work(java.util.function.Supplier<Reply> body) {
             synchronized (this) { thread = Thread.currentThread(); }
@@ -470,6 +485,8 @@ public final class McpServer {
 
         @Override public boolean cancelled() { return cancelledNow(); }
 
+        @Override public String server() { return server; }
+
         @Override public boolean confirm(String title, String text) throws InterruptedException, java.io.IOException {
             if (canElicit) {
                 JSONObject request = elicit(title + ": " + text);
@@ -490,7 +507,9 @@ public final class McpServer {
 
         @Override public char[] secret(String title, String hint) throws InterruptedException, java.io.IOException {
             Object waiting = McpStatus.beginWait(Texts.get(R.string.ask_wait_secret, title));
-            try { return phone.secret(title, hint); }
+            // 서버의 에이전트가 청한 것이면 그렇다고 먼저 보인다 (#210): 비밀값이 어디로 쓰일지 사람이 가늠하게
+            String shown = server == null ? hint : Texts.get(R.string.ask_secret_server, server) + (hint == null || hint.isEmpty() ? "" : "\n" + hint);
+            try { return phone.secret(title, shown); }
             finally { McpStatus.endWait(waiting); }
         }
     }

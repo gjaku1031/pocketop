@@ -33,6 +33,8 @@ public final class SettingEffects {
         void gameStreaming();
         /** 클립보드 기록 (#160): 꺼졌거나 검색창을 쓰지 않게 되면 담은 것을 바로 비운다 */
         void clipHistory();
+        /** 서버의 에이전트가 Pocketop 쓰기 (#210): 끄면 서버에서 온 MCP 연결을 바로 끊는다 */
+        void serverAgents();
     }
 
     /** 화면(DeckActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
@@ -97,6 +99,7 @@ public final class SettingEffects {
         row(DeckSettings.DECK_WALLPAPER,      null,                  Screen::deckLook);
         row(DeckSettings.LANGUAGE,            Apps::language,        Screen::language);
         row(DeckSettings.DEVELOPER,           Apps::developer,       null);
+        row(DeckSettings.SERVER_AGENTS,       Apps::serverAgents,    null);
         row(DeckSettings.WIRELESS_USE,        Apps::wirelessUse,     null);
         row(DeckSettings.SHELL_INPUT,         Apps::shellInput,      null);
         row(DeckSettings.CRASH_REPORTS,       Apps::crashReports,    null);

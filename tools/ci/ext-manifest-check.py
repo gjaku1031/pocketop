@@ -67,6 +67,7 @@ RULES = {
     "desktop-app-version": "설정 항목에 desktop 을 쓰면 minAppVersion 이 0.5.0 이상이어야 함: 그 앞의 앱은 이 항목을 모른다",
     "widgets-app-version": "데스크탑 바탕의 위젯(slot desktop)이나 widgetLayout 을 쓰면 minAppVersion 이 0.5.0 이상이어야 함: 그 앞의 앱은 이것을 모른다",
     "keys-app-version": "설정 종류 keys 를 쓰면 minAppVersion 이 0.5.0 이상이어야 함: 그 앞의 앱은 이 종류를 모른다",
+    "mcp-servers-app-version": "permissions.mcp 가 servers 이면 minAppVersion 이 0.5.4 이상이어야 함: 그 앞의 앱은 이 값을 모른다",
     "single-wallpaper": "폰 덱 배경에 묶인 설정 항목은 하나만",
     "script-in-bundle": "스크립트와 아이콘은 받은 자산(assets/)이 아니라 묶음 안의 파일이어야 함",
     "bundle": "묶음 폴더가 규격에 맞지 않음",
@@ -83,6 +84,7 @@ KEEP_SINCE = (0, 4, 0)   # 파일 방식 keep 을 아는 첫 앱
 DESKTOP_SINCE = (0, 5, 0)   # 설정 항목의 desktop 을 아는 첫 앱
 WIDGETS_SINCE = (0, 5, 0)   # 바탕의 위젯을 그리고 widgetLayout 을 아는 첫 앱
 KEYS_SINCE = (0, 5, 0)      # 설정 종류 keys 를 아는 첫 앱
+MCP_SERVERS_SINCE = (0, 5, 4)   # permissions.mcp 의 servers 를 아는 첫 앱 (#210)
 # keep 으로 둘 수 없는 자리. 첫 묶음은 앱의 Consent.LOGIN(확인창에 "로그인할 때 자동으로 실행" 으로 보이는 자리)의 홈 안의 것, 둘째는 ManifestRules.KEEP_NEVER 다.
 # 한쪽만 고치면 이 도구의 --selftest 나 ManifestReaderTest 가 걸린다 (둘 다 examples/keep-never.json 을 읽는다)
 KEEP_NEVER = ["~/.bashrc", "~/.bash_aliases", "~/.bash_profile", "~/.bash_login", "~/.bash_logout", "~/.profile", "~/.zshrc", "~/.zshenv",
@@ -434,6 +436,9 @@ def cross(m):
                 add(f"/permissions/files/{i}/path", "keep-place", RULES["keep-place"])
             if tuple(int(n) for n in m["minAppVersion"].split(".")) < KEEP_SINCE:
                 add("/minAppVersion", "keep-app-version", RULES["keep-app-version"])
+
+    if perms.get("mcp") == "servers" and tuple(int(n) for n in m["minAppVersion"].split(".")) < MCP_SERVERS_SINCE:
+        add("/minAppVersion", "mcp-servers-app-version", RULES["mcp-servers-app-version"])
 
     wallpapers = 0
     for i, s in enumerate(m.get("settings", [])):

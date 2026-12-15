@@ -238,6 +238,12 @@ final class Consent {
     }
     private void add(@StringRes int title, List<String> lines, boolean loud) { add(Texts.get(title), lines, loud); }
 
+    /** 확인창의 MCP 줄: 어디서 띄운 것이 쓰는지, 공식이 아니면 얻지 못한다는 것 */
+    @StringRes private static int mcpLine(String mcp, boolean official) {
+        if (Manifest.SERVERS.equals(mcp)) return official ? R.string.ext_mcp_servers : R.string.ext_mcp_servers_official_only;
+        return official ? R.string.ext_mcp_terminal : R.string.ext_mcp_official_only;
+    }
+
     // ================= 깔고 쓰는 것 =================
     private void packages() {
         Map<String, Object> p = m.permissions();
@@ -255,7 +261,7 @@ final class Consent {
         if (Boolean.TRUE.equals(p.get("microphone"))) uses.add(Texts.get(R.string.ext_microphone));
         if (Boolean.TRUE.equals(p.get("adb"))) uses.add(Texts.get(R.string.ext_adb));
         add(R.string.ext_uses, uses, false);
-        add(R.string.ext_mcp, m.mcp() == null ? List.of() : List.of(Texts.get(official ? R.string.ext_mcp_terminal : R.string.ext_mcp_official_only)), official);
+        add(R.string.ext_mcp, m.mcp() == null ? List.of() : List.of(Texts.get(mcpLine(m.mcp(), official))), official);
         boolean asks = Fit.builtins(m).contains(AppFeatures.Feature.SEARCH_BOX.id);
         add(R.string.feature_search, !asks ? List.of() : List.of(Texts.get(search ? R.string.ext_search_opens : R.string.ext_search_official_only)), search);
     }

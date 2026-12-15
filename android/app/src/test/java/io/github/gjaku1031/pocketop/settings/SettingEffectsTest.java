@@ -26,6 +26,7 @@ class SettingEffectsTest {
         @Override public void shellInput() { did.add("shellInput"); }
         @Override public void gameStreaming() { did.add("gameStreaming"); }
         @Override public void clipHistory() { did.add("clipHistory"); }
+        @Override public void serverAgents() { did.add("serverAgents"); }
     };
 
     private final SettingEffects.Screen screen = new SettingEffects.Screen() {

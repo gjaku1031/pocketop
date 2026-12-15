@@ -26,7 +26,7 @@ APP = os.path.join(EXT, "bin/pocketop-ssh")
 
 # 시험이 이 기계의 홈을 건드리지 않게, 모듈을 읽기 전에 홈부터 바꾼다
 HOME = tempfile.mkdtemp(prefix="ssh-ext-")
-os.environ.update(HOME=HOME, POCKETOP_SSH_LIB=LIB, POCKETOP_SSH_APP=APP, DECK_LANG="ko")
+os.environ.update(HOME=HOME, POCKETOP_SSH_LIB=LIB, POCKETOP_SSH_APP=APP, DECK_LANG="ko", DECK_MCP_SOCKET=os.path.join(HOME, "run/mcp.sock"))
 for gone in ("DDNATV_ROOT", "DECK_TERM", "DECK_HERDR_TARGET"):
     os.environ.pop(gone, None)
 sys.dont_write_bytecode = True
@@ -36,6 +36,7 @@ import herdr  # noqa: E402
 import link  # noqa: E402
 import machines  # noqa: E402
 import paths  # noqa: E402
+import phone_mcp  # noqa: E402
 import stats  # noqa: E402
 import watch  # noqa: E402
 
@@ -67,7 +68,8 @@ class Case(unittest.TestCase):
         put(os.path.join(BIN, "ssh"), """\
             #!/bin/bash
             echo "$*" >> "$HOME/ssh.log"; case "$*" in *BatchMode*) echo "$SSH_ASKPASS" >> "$HOME/ask.log" ;; esac
-            while [ $# -gt 0 ]; do case $1 in -o) shift 2 ;; -t) shift ;; *) break ;; esac; done
+            fwd=
+            while [ $# -gt 0 ]; do case $1 in -o) shift 2 ;; -t|-N|-T) shift ;; -R) fwd=$2; shift 2 ;; *) break ;; esac; done
             host=$1; shift
             case $host in
               away) echo "connect timed out" >&2; exit 255 ;;
@@ -79,8 +81,27 @@ class Case(unittest.TestCase):
             esac
             export SSH_CONNECTION="192.0.2.9 5000 192.0.2.1 22" HOME="$HOME/$host" PATH="$HOME/$host/bin:/usr/bin:/bin"
             mkdir -p "$HOME"
+            [ -n "$fwd" ] && exec python3 "${0%/*}/forward.py" "$fwd"
             if [ $# -gt 0 ]; then exec bash -c "$*"; else echo "shell on $host"; fi
             """, 0o755)
+        # 역방향 포워딩 흉내: 서버 쪽 경로에서 받아 우분투 쪽 소켓으로 잇는다
+        put(os.path.join(BIN, "forward.py"), """\
+            import os, socket, sys, threading
+            remote, local = sys.argv[1].rsplit(":", 1)
+            srv = socket.socket(socket.AF_UNIX); srv.bind(remote); srv.listen(4)
+            def pump(a, b):
+                while True:
+                    d = a.recv(65536)
+                    if not d:
+                        break
+                    b.sendall(d)
+                b.shutdown(socket.SHUT_WR)
+            while True:
+                c, _ = srv.accept()
+                l = socket.socket(socket.AF_UNIX); l.connect(local)
+                threading.Thread(target=pump, args=(c, l), daemon=True).start()
+                threading.Thread(target=pump, args=(l, c), daemon=True).start()
+            """)
         put(os.path.join(BIN, "pocketop-ext"), '#!/bin/sh\nfor a in "$@"; do printf "%s|" "$a"; done >> "$HOME/ext.log"; echo >> "$HOME/ext.log"; [ "$1" = secret ] && echo from-phone; exit 0\n', 0o755)
         os.environ["PATH"] = BIN + ":/usr/bin:/bin"
 
@@ -587,6 +608,120 @@ case "$*" in *--agent*|*--open*) exit 6 ;; esac
         watch.keep_old_ways()
         watch.keep_old_ways()
         self.assertEqual(self.lines(os.path.join(HOME, "ext.log")), ["set|watch|true|", "set|session|herdr|"])
+
+
+class PhoneMcp(Case):
+    """서버의 에이전트가 폰의 MCP 를 쓰는 통로 (#210)"""
+
+    def setUp(self):
+        super().setUp()
+        put(paths.SSH_CONFIG, "Host dev bare away\n")
+        self.server = os.path.join(HOME, "dev")
+        self.claude = os.path.join(self.server, ".claude.json")
+
+    def app(self):
+        """앱의 MCP 소켓 흉내: 첫 줄을 받아 두고 ok, 그 뒤로는 받은 것을 돌려준다"""
+        run = os.path.dirname(phone_mcp.APP_SOCKET)
+        os.makedirs(run, exist_ok=True)
+        put(phone_mcp.APP_TOKEN, "t0ken\n", 0o600)
+        srv = socket.socket(socket.AF_UNIX)
+        srv.bind(phone_mcp.APP_SOCKET)
+        srv.listen(4)
+        self.addCleanup(srv.close)
+        self.hellos = []
+
+        def one(c):
+            line = b""
+            while not line.endswith(b"\n"):
+                line += c.recv(1)
+            self.hellos.append(line.decode().strip())
+            c.sendall(b"ok\n")
+            while True:
+                d = c.recv(65536)
+                if not d:
+                    break
+                c.sendall(d)
+            c.close()
+
+        def serve():
+            while True:
+                try:
+                    c, _ = srv.accept()
+                except OSError:
+                    return
+                threading.Thread(target=one, args=(c,), daemon=True).start()
+        threading.Thread(target=serve, daemon=True).start()
+
+    def until(self, what):
+        end = time.monotonic() + 15
+        while not what():
+            self.assertLess(time.monotonic(), end, "기다리다 지침")
+            time.sleep(0.05)
+
+    def test_places_and_removes_on_the_server(self):
+        put(self.claude, json.dumps({"mcpServers": {"mine": {"command": "x"}}, "other": 1}))
+        got, home = phone_mcp.remote("dev", "add")
+        self.assertEqual((got, home), ("linked", self.server))
+        bridge = os.path.join(self.server, ".pocketop/mcp-bridge")
+        self.assertEqual(json.loads(get(self.claude))["mcpServers"]["pocketop"], {"type": "stdio", "command": bridge, "args": []})
+        self.assertEqual(os.stat(os.path.dirname(bridge)).st_mode & 0o777, 0o700)
+        self.assertTrue(os.access(bridge, os.X_OK))
+        self.assertEqual(phone_mcp.remote("dev", "add")[0], "linked", "두 번 해도 같다")
+        self.assertEqual(phone_mcp.remote("dev", "remove")[0], "removed")
+        self.assertEqual(json.loads(get(self.claude)), {"mcpServers": {"mine": {"command": "x"}}, "other": 1})
+        self.assertFalse(os.path.exists(os.path.dirname(bridge)))
+
+    def test_leaves_what_a_person_put(self):
+        put(self.claude, json.dumps({"mcpServers": {"pocketop": {"command": "theirs"}}}))
+        self.assertEqual(phone_mcp.remote("dev", "add")[0], "theirs")
+        self.assertEqual(phone_mcp.remote("dev", "remove")[0], "removed")
+        self.assertEqual(json.loads(get(self.claude))["mcpServers"]["pocketop"], {"command": "theirs"})
+        self.assertEqual(phone_mcp.remote("bare", "add")[0], "no-claude")
+        self.assertTrue(os.path.exists(os.path.join(HOME, "bare/.pocketop/mcp-bridge")))
+        self.assertEqual(phone_mcp.remote("away", "add"), ("away", None))
+
+    def test_only_while_the_app_says_so(self):
+        self.app()
+        put(self.claude, "{}")
+        put(os.path.join(paths.ATTACHED, str(os.getpid())), "dev phone\n")
+        agents = phone_mcp.Agents()
+        self.addCleanup(lambda: [t.stop() for t in agents.tunnels.values()])
+        agents.look()
+        self.assertEqual(agents.tunnels, {}, "앱이 켜지 않았다")
+        self.assertFalse(os.path.exists(os.path.join(self.server, ".pocketop")))
+
+        put(phone_mcp.GATE, "on\n")
+        agents.look()
+        self.assertEqual(list(agents.tunnels), ["dev"], "붙은 서버만: 지켜보기를 켜지 않았다")
+        sock = os.path.join(self.server, ".pocketop/mcp.sock")
+        self.until(lambda: os.path.exists(sock))
+        bridge = subprocess.Popen(["python3", os.path.join(self.server, ".pocketop/mcp-bridge")], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        bridge.stdin.write(b'{"jsonrpc":"2.0","id":1}\n')
+        bridge.stdin.flush()
+        self.assertEqual(bridge.stdout.readline(), b'{"jsonrpc":"2.0","id":1}\n')
+        self.assertEqual(self.hellos, ["deck-mcp 1 t0ken server dev"])
+        self.assertIn("pocketop", json.loads(get(self.claude))["mcpServers"])
+        self.assertEqual(phone_mcp.placed(), ["dev"])
+
+        os.unlink(phone_mcp.GATE)
+        agents.look()
+        self.assertEqual(agents.tunnels, {})
+        self.assertEqual(bridge.stdout.read(), b"", "끄면 열린 연결도 끊긴다")
+        bridge.wait(5)
+        self.assertNotIn("pocketop", json.loads(get(self.claude))["mcpServers"])
+        self.assertEqual(phone_mcp.placed(), [])
+
+    def test_watch_servers_means_every_server(self):
+        put(phone_mcp.GATE, "on\n")
+        settings(watch=True)
+        agents = phone_mcp.Agents()
+        agents.tunnels = {}
+        phone_mcp.Tunnel.start = lambda self: None   # 붙지 않고 무엇을 열려는지만 본다
+        try:
+            agents.look()
+        finally:
+            del phone_mcp.Tunnel.start
+        self.assertEqual(sorted(agents.tunnels), ["away", "bare", "dev"])
 
 
 class Go(Case):

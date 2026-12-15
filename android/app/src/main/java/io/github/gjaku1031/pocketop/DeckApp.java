@@ -74,6 +74,7 @@ public class DeckApp extends Application {
                 synchronized (DeckApp.this) { m = market; }
                 if (m != null) m.forgetAdded();   // 아직 만들지 않았으면 더한 것도 없다
             }
+            @Override public void serverAgents() { DeckMcp.get(DeckApp.this).serverAgentsChanged(); }
             @Override public void gameStreaming() { Session s = Session.ifMade(); if (s != null) s.gameStreamingChanged(); }
             @Override public void clipHistory() { turnClipHistory(); }
             @Override public void crashReports() { io.github.gjaku1031.pocketop.report.AndroidCrash.of(DeckApp.this).changed(); }
