@@ -30,3 +30,4 @@ android/third_party/ghostty-vt/UPSTREAM.md	\+deck\.1|`deck\.N`	libghostty-vt.a �
 # 이 검사의 이름과 쓰는 법
 .github/workflows/build.yml	deck-check\.py|deck-allow\.txt|이전 이름 deck|deck 을 새로	검사기를 부른다
 CODING_STANDARDS.md	이전 이름\(`deck`\)|deck-check\.py|deck-allow\.txt	검사기를 설명한다
+docs/adr/0068-old-name-removed.md	deck-check\.py|deck-allow\.txt	검사기를 설명한다
