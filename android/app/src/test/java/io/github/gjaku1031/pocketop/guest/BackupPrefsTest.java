@@ -64,6 +64,15 @@ class BackupPrefsTest {
     }
 
     @Test
+    void 서버의_에이전트_스위치는_담지_않고_복원해도_이_폰의_것이_남는다() throws IOException {
+        String key = DeckSettings.SERVER_AGENTS;
+        assertEquals(Map.of("deck", Map.of("phoneTextSize", 14)), BackupPrefs.fromJson(BackupPrefs.toJson(Map.of("deck", Map.of(key, true, "phoneTextSize", 14)))));
+        Map<String, Object> made = BackupPrefs.fromJson("{\"deck\":{\"" + key + "\":{\"b\":true},\"phoneTextSize\":{\"i\":14}}}").get("deck");
+        assertEquals(Map.of("phoneTextSize", 14, key, false), BackupPrefs.replaced("deck", made, Map.of(key, false)), "지어낸 백업이 켜지 못한다");
+        assertEquals(Map.of("phoneTextSize", 14), BackupPrefs.replaced("deck", made, Map.of()));
+    }
+
+    @Test
     void 설정을_넣는_길은_이_폰의_값을_지키는_곳_하나다() throws IOException {
         String backup = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/io/github/gjaku1031/pocketop/guest/Backup.java"));
         assertEquals(1, backup.split("\\.edit\\(\\)", -1).length - 1);

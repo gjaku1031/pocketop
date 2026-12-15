@@ -177,6 +177,19 @@ class SettingsFileTest {
     }
 
     @Test
+    void 파일로는_서버의_에이전트를_켤_수_없다() {
+        Map<String, Map<String, Object>> file = new LinkedHashMap<>();
+        file.put("deck", new LinkedHashMap<>(Map.of(DeckSettings.SERVER_AGENTS, true, DeckSettings.LANGUAGE, "en")));
+        Map<String, Map<String, ?>> now = new LinkedHashMap<>();
+        now.put("deck", Map.of(DeckSettings.SERVER_AGENTS, false));   // 켰다 끈 폰: 값의 꼴이 이미 있다
+        assertEquals(Map.of(DeckSettings.LANGUAGE, "en"), SettingsFile.check(file, now, DeckSettings.IMPORT_RULE).accepted.get("deck"));
+        assertTrue(SettingsFile.deviceOnly("deck", DeckSettings.SERVER_AGENTS));
+        Map<String, Map<String, ?>> on = new LinkedHashMap<>();
+        on.put("deck", Map.of(DeckSettings.SERVER_AGENTS, true));
+        assertFalse(SettingsFile.encode(on).contains(DeckSettings.SERVER_AGENTS));
+    }
+
+    @Test
     void 타일의_자리도_옮기고_꼴이_틀리면_버린다() {
         for (HomeSlots.Area a : HomeSlots.Area.values()) {
             String moved = HomeSlots.of(a, "").move(a.when(true) == HomeSlots.Area.HOME ? "ubuntu" : "mouse", 3).save();

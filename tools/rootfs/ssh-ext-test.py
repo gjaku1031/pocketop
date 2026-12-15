@@ -700,6 +700,17 @@ class PhoneMcp(Case):
         bridge.stdin.flush()
         self.assertEqual(bridge.stdout.readline(), b'{"jsonrpc":"2.0","id":1}\n')
         self.assertEqual(self.hellos, ["deck-mcp 1 t0ken server dev"])
+
+        # 우분투의 다른 프로그램이 중계 소켓에 바로 붙으면 앱에 잇지 않는다
+        with socket.socket(socket.AF_UNIX) as outsider:
+            outsider.settimeout(5)
+            outsider.connect(phone_mcp.local_socket("dev"))
+            outsider.sendall(b'{"jsonrpc":"2.0","id":2}\n')
+            try:
+                self.assertEqual(outsider.recv(100), b"")
+            except ConnectionResetError:
+                pass   # 읽지 않은 글을 둔 채 닫으면 끊김으로 온다
+        self.assertEqual(self.hellos, ["deck-mcp 1 t0ken server dev"])
         self.assertIn("pocketop", json.loads(get(self.claude))["mcpServers"])
         self.assertEqual(phone_mcp.placed(), ["dev"])
 
@@ -710,6 +721,24 @@ class PhoneMcp(Case):
         bridge.wait(5)
         self.assertNotIn("pocketop", json.loads(get(self.claude))["mcpServers"])
         self.assertEqual(phone_mcp.placed(), [])
+
+    def test_home_from_the_server_is_checked(self):
+        self.assertEqual(phone_mcp.answer("x\n@pocketop-mcp linked /srv/me\n"), ("linked", "/srv/me"))
+        for bad in ("srv/me", "/srv/me:/tmp/x", "/srv/m e", "/srv/\x1bme", ""):
+            self.assertEqual(phone_mcp.answer("@pocketop-mcp linked " + bad + "\n"), ("bad-home", None), repr(bad))
+        self.assertEqual(phone_mcp.answer("@pocketop-mcp linked\n"), ("bad-home", None))
+        self.assertIsNone(phone_mcp.answer("nothing\n"))
+
+    def test_descends(self):
+        child = subprocess.Popen(["sh", "-c", "sleep 30 & wait"])
+        self.addCleanup(child.kill)
+        self.until(lambda: subprocess.run(["pgrep", "-P", str(child.pid)], capture_output=True).stdout)
+        grand = int(subprocess.run(["pgrep", "-P", str(child.pid)], capture_output=True, text=True).stdout.split()[0])
+        self.assertTrue(phone_mcp.descends(grand, child.pid))
+        self.assertTrue(phone_mcp.descends(child.pid, child.pid))
+        self.assertFalse(phone_mcp.descends(os.getpid(), child.pid))
+        self.assertFalse(phone_mcp.descends(0, child.pid))
+        os.kill(grand, 9)
 
     def test_watch_servers_means_every_server(self):
         put(phone_mcp.GATE, "on\n")

@@ -33,7 +33,10 @@ public final class McpSocket {
 
     private final McpServer server;
     private final File token;
-    /** 서버의 에이전트를 받는다는 표시 (#210). 게스트의 {@code /run/deck/mcp-servers}: 서버 연결 확장이 이것을 보고 통로를 연다 */
+    /**
+     * 서버의 에이전트를 받는다는 표시 (#210). 게스트의 {@code /run/deck/mcp-servers}: 서버 연결 확장이 이것을 보고 통로를 연다.
+     * 힌트일 뿐이다: 같은 uid 의 게스트 프로그램도 만들 수 있다. 막는 것은 첫 줄마다 보는 {@link #servers} 다
+     */
     private final File serversMark;
     /** 서버의 에이전트를 받나 (개발자 옵션의 스위치), 지금 열린 서버의 연결들 */
     private boolean servers;
