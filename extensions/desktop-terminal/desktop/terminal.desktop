@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Terminal
-Name[ko]=터미널
-Icon=com.mitchellh.ghostty
-Exec=/opt/pocketop/bin/desktop-terminal toggle
-StartupWMClass=pocketop.ghostty
-Categories=System;TerminalEmulator;

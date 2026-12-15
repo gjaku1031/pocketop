@@ -450,15 +450,11 @@ class EngineTest(EngineBase):
             with self.subTest(example=m["id"]), self.cleaned():
                 want = sh([sys.executable, os.path.join(REPO, "tools/ci/ext-manifest-check.py"), "--digest", b]).strip()
                 engine("check", b, check=0)
-                if m["id"] == "ssh":
-                    self.before_ssh()
                 res = engine("install", b, "--digest", want, check=0)[1]["result"]
-                if m["id"] == "ssh":
-                    sh(["/opt/pocketop/bin/pocketop-ssh", "add", "dev", "192.0.2.2", "me"])   # 머신을 더해야 ~/.ssh/config 에 블록이 생긴다
                 self.assertEqual([[], [], []], [res[k] for k in ("undeclaredFiles", "undeclaredPackages", "touched")], res)
                 for f in m["permissions"].get("files", []):
-                    if f.get("mode") == "restore" or f["path"].startswith("~") and "herdr" in f["path"]:
-                        continue   # 데스크탑이 떠 있을 때만 바뀌는 파일 (starter-mac), herdr 를 쓰겠다고 할 때만 생기는 파일 (ssh)
+                    if f.get("mode") == "restore":
+                        continue   # 데스크탑이 떠 있을 때만 바뀌는 파일 (starter)
                     self.assertTrue(os.path.lexists(f["path"].replace("~", HOME, 1)), f)
                 for c in m.get("commands", []):
                     self.assertTrue(os.access("/opt/pocketop/bin/" + c, os.X_OK), c)
@@ -471,177 +467,7 @@ class EngineTest(EngineBase):
                 for t in m.get("themes", []):
                     self.check_theme(m["id"], t)
                 engine("uninstall", m["id"], "--purge", check=0)
-                if m["id"] == "ssh":
-                    self.after_ssh()
                 self.same(m["id"])
-
-    def test_starter_pack(self):
-        """의존만 있는 확장 (#181): 여섯을 한 번에 깔고 하나로 지운다. 먼저 깔아 둔 것은 다시 깔지 않고, 지운 뒤에도 설정까지 남는다"""
-        ours = os.path.dirname(INSTALLABLE)
-        parts = [d["id"] for d in load(ours + "/starter-pack/extension.json")["depends"]]
-        parts.sort(key=lambda i: i == "starter-mac")   # 앱이 주는 차례: 의존(topbar-chips)이 먼저
-        listed = lambda: {r["id"]: r for r in engine("list", check=0)[1]["result"]["extensions"]}
-        for mine in ([], ["ssh", "topbar-chips"]):
-            with self.subTest(mine=mine), self.cleaned():
-                self.before_ssh()
-                os.makedirs(HOME + "/.local/share/applications")   # 데스크탑이 있는 홈에는 늘 있다. 없으면 여럿이 함께 쓰다 빈 채 남는다: 만든 확장이 먼저 지워지면 그때는 비어 있지 않다
-                for i in mine:
-                    engine("install", ours + "/" + i, check=0)
-                if mine:
-                    sh(["/opt/pocketop/bin/pocketop-ssh", "add", "dev", "192.0.2.2", "me"])
-                    kept, config = listed(), read(HOME + "/.ssh/config")
-                args = []
-                for i in parts:
-                    if i not in mine:
-                        args += [ours + "/" + i, "--auto"]
-                engine("install", *args, ours + "/starter-pack", check=0)
-                self.assertEqual({*parts, "starter-pack"}, set(listed()))
-                plan = engine("plan-uninstall", "starter-pack", check=0)[1]["result"]
-                self.assertEqual(([], sorted(set(parts) - set(mine))), (plan["dependents"], sorted(plan["orphans"])))
-                engine("uninstall", "starter-pack", "--purge", check=0)
-                self.assertEqual(set(mine), set(listed()))
-                if mine:
-                    self.assertEqual((kept, config), (listed(), read(HOME + "/.ssh/config")))
-                for i in mine:
-                    engine("uninstall", i, "--purge", check=0)
-                self.after_ssh()
-                os.removedirs(HOME + "/.local/share/applications")
-                self.same("starter-pack")
-
-    OWN_SSH = "Host mine\n  HostName 192.0.2.9\n"
-
-    def before_ssh(self):
-        """사람의 ssh 설정과 Claude 의 스킬 폴더가 이미 있는 홈"""
-        os.makedirs(HOME + "/.claude/skills")
-        os.makedirs(HOME + "/.ssh", mode=0o700)
-        with open(HOME + "/.ssh/config", "w") as f:
-            f.write(self.OWN_SSH)
-
-    def after_ssh(self):
-        """사람의 줄은 그대로이고, 우리 것은 남지 않는다 (rmdir 은 빈 폴더만 지운다)"""
-        self.assertEqual(self.OWN_SSH, read(HOME + "/.ssh/config"))
-        os.unlink(HOME + "/.ssh/config")
-        for d in ("/.ssh", "/.claude/skills", "/.claude"):
-            os.rmdir(HOME + d)
-
-    def test_ssh_leaves_herdr_to_the_user(self):
-        """확장 ssh 가 사람이 그러자고 할 때 놓는 herdr 와 그 설정: 선언했어도 깔기를 막지 않고, 업데이트와 제거를 지나도 사람의 것으로 남는다"""
-        config, binary = HOME + "/.config/herdr/config.toml", HOME + "/.local/bin/herdr"
-        toast = '[ui.toast]\ndelivery = "terminal"\n'
-
-        def write(path, text, mode="w"):
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, mode) as f:
-                f.write(text)
-
-        def ssh(version, declared=True):
-            b = tempfile.mkdtemp(prefix="bundle-") + "/ssh"
-            shutil.copytree(REPO + "/extensions/ssh", b)
-            m = load(b + "/extension.json")
-            self.assertEqual(["~/.config/herdr/config.toml", "~/.local/bin/herdr"], [f["path"] for f in m["permissions"]["files"] if f["path"].startswith("~") and "herdr" in f["path"]])
-            if not declared:
-                m["permissions"]["files"] = [f for f in m["permissions"]["files"] if not f["path"].startswith("~") or "herdr" not in f["path"]]
-            write(b + "/extension.json", json.dumps(dict(m, version=version)))
-            return b
-
-        def take_herdr():   # 받는 것만 빼고 확장이 하는 그대로
-            write(binary, "herdr\n")
-            sh([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import herdr; herdr.terminal_toast()", REPO + "/extensions/ssh/py"])
-
-        remove(STATE + "/engine/replaced")   # 앞의 시험이 치워 둔 판
-        for first, declared in (("1.0.1", True), ("1.0.0", False)):
-            for edit in ("", "\n[theme]\nname = 1\n"):
-                for purge in ([], ["--purge"]):
-                    with self.subTest(first=first, edit=edit, purge=purge), self.cleaned():
-                        engine("install", ssh(first, declared), check=0)
-                        take_herdr()
-                        self.assertEqual(toast, read(config))
-                        b = ssh("1.0.2")
-                        engine("install", b, check=0)
-                        self.assertEqual([], self.copies("herdr\n", toast))   # 28 MB 의 사본을 뜨지 않는다
-                        write(config, edit, "a")
-                        engine("install", b, "--digest", sh([sys.executable, os.path.join(REPO, "tools/ci/ext-manifest-check.py"), "--digest", b]).strip(), "--again", check=0)
-                        res = engine("uninstall", "ssh", *purge, check=0)[1]["result"]
-                        self.assertEqual(([], []), (res["kept"], res["restored"]))
-                        self.assertEqual((toast + edit, "herdr\n"), (read(config), read(binary)))
-                        engine("install", ssh("1.0.2"), check=0)   # 이미 있는 채로 다시 깐다
-                        engine("uninstall", "ssh", "--purge", check=0)
-                        self.assertEqual((toast + edit, "herdr\n"), (read(config), read(binary)))
-                        b = ssh("1.0.2")   # 이 확장이 받은 그대로의 herdr 면 '같이 지우기' 때만 지운다
-                        with open(b + "/py/herdr.py") as f:
-                            code = re.sub('(?m)^SHA256 = ".*"', 'SHA256 = "%s"' % hashlib.sha256(b"herdr\n").hexdigest(), f.read())
-                        write(b + "/py/herdr.py", code)
-                        engine("install", b, check=0)
-                        engine("uninstall", "ssh", check=0)
-                        self.assertTrue(os.path.exists(binary))
-                        engine("install", b, check=0)
-                        engine("uninstall", "ssh", "--purge", check=0)
-                        self.assertFalse(os.path.exists(binary))
-                        self.assertEqual(toast + edit, read(config))
-                        self.assertFalse(os.path.exists(STATE + "/engine/replaced"))
-                        shutil.rmtree(os.path.dirname(config))
-                        for d in (os.path.dirname(binary), HOME + "/.local"):
-                            if os.path.isdir(d) and not os.listdir(d):
-                                os.rmdir(d)
-                        self.same()
-
-    def test_ssh_leaves_the_names_to_the_user(self):
-        """셸에 이름만 쳐서 붙던 홈 (확장 ssh 1.0.2 까지, 또는 앱): 이름들이 사람의 alias 로 ~/.bashrc 에 남는다. 선언하지 않은 파일이라 바꾼 것으로 알리고,
-        지울 때 그 줄을 건드리지 않는다. 남길 이름이 없으면 알릴 것도 없다"""
-        rc, conf, old_rc = HOME + "/.bashrc", HOME + "/.ssh/config", "# >>> pocketop:ssh >>>\n:\n# <<< pocketop:ssh <<<\n"
-
-        goto = "# 적어 두었어요 [pocketop-ssh]\nif command -v goto >/dev/null; then\n  alias dev='goto dev'\nfi\n"   # 1.1 이 남긴 것
-
-        def old(version="1.0.2"):
-            b = tempfile.mkdtemp(prefix="bundle-") + "/ssh"
-            shutil.copytree(REPO + "/extensions/ssh", b)
-            m = load(b + "/extension.json")
-            files = [f for f in m["permissions"]["files"] if not f["path"].startswith("/usr/local/") or f["path"].endswith("/")]
-            with open(b + "/extension.json", "w") as f:
-                more = {"path": "~/.bashrc", "mode": "block"} if version == "1.0.2" else {"path": "/usr/local/bin/goto"}
-                json.dump(dict(m, version=version, permissions=dict(m["permissions"], files=files + [more])), f)
-            with open(b + "/install.sh", "w") as f:
-                if version != "1.0.2":
-                    f.write("#!/bin/sh\nset -e\nmkdir -p /usr/local/lib/pocketop-ssh/bin\n: > /usr/local/lib/pocketop-ssh/bin/goto\n: > /usr/local/bin/goto\n")
-                    return b
-                f.write("#!/bin/sh\nset -e\nmkdir -p /usr/local/lib/pocketop-ssh\n: > /usr/local/lib/pocketop-ssh/aliases.sh\n"
-                        "grep -q pocketop:ssh ~/.bashrc || printf '%s' '" + old_rc + "' >> ~/.bashrc\n")
-            return b
-
-        def write(path, text):
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w") as f:
-                f.write(text)
-
-        with open(rc) as f:   # 게스트의 홈에 처음부터 있는 것
-            before = f.read()
-        app = "# >>> Deck: herdr alias (Deck 이 고쳐 씀) >>>\n:\n# <<< Deck: herdr alias <<<\n"
-        for name, first, hosts in (("1.0.2", "a=1\n", "Host dev\n"), ("1.0.2 이름 없음", "a=1\n", ""), ("앱", "a=1\n" + app, "Host dev\n"), ("1.1.1", "a=1\n" + goto, "Host dev\n")):
-            with self.subTest(name), self.cleaned():
-                write(rc, first)
-                write(conf, hosts)
-                if name == "1.1.1":
-                    engine("install", old(name), check=0)
-                elif name != "앱":
-                    engine("install", old(), check=0)
-                    self.assertEqual(first + old_rc, read(rc))
-                res = engine("install", REPO + "/extensions/ssh", check=0)[1]["result"]
-                now = read(rc)
-                self.assertEqual([rc] if hosts else [], res["touched"])
-                self.assertEqual([], res["undeclaredFiles"])
-                self.assertNotIn("pocketop:ssh", now)
-                for gone in ("lib/pocketop-ssh/aliases.sh", "lib/pocketop-ssh/bin/goto", "bin/goto"):
-                    self.assertFalse(os.path.exists("/usr/local/" + gone), gone)
-                if hosts:
-                    self.assertTrue(now.startswith(first.replace(goto, "")) and "\n  alias dev='/opt/pocketop/bin/pocketop-ssh connect dev'\n" in now and "goto" not in now, now)
-                else:
-                    self.assertEqual(first, now)
-                said = engine("uninstall", "ssh", "--purge", check=0)[1]["result"]
-                self.assertEqual(([], []), (said["kept"], said["restored"]))
-                self.assertEqual((now, hosts), (read(rc), read(conf)))
-                write(rc, before)
-                shutil.rmtree(HOME + "/.ssh")
-                self.same()
 
     def test_kept_files_are_never_touched(self):
         """지워도 남는 파일 (keep, ADR-0057): 이미 있던 것도 새로 생긴 것도 사본을 뜨지 않고, 실패해도 지워도 그대로 두고, 남긴 것을 따로 알리지도 않는다"""

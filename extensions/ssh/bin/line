@@ -1,4 +1,0 @@
-#!/bin/sh
-# ssh-keygen 이 새 키의 암호를 물을 때 부른다: pocketop-ssh 가 이어 둔 표준 입력에서 한 줄을 건넨다
-IFS= read -r line
-printf '%s\n' "$line"
