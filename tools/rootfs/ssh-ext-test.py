@@ -578,8 +578,7 @@ case "$*" in *--agent*|*--open*) exit 6 ;; esac
             self.assertEqual(s.recv(64), b"ok\n")
         log = os.path.join(HOME, "ext.log")
         self.until(lambda: os.path.exists(log) and get(log).endswith("\n"))
-        self.assertEqual(get(log), "notify|--title|도우미|--tag|dev w1:p2|--target|dev 도우미|--agent|other|--open|pocketop-ssh focus dev w1:p2|--|Main · 끝남|
-")
+        self.assertEqual(get(log), "notify|--title|도우미|--tag|dev w1:p2|--target|dev 도우미|--agent|other|--open|pocketop-ssh focus dev w1:p2|--|Main · 끝남|\n")
         link = json.loads(subprocess.run([APP, "chip", "link"], capture_output=True, check=True).stdout)
         self.assertEqual((link["text"], link["label"]), ("안 붙음", False))
 
