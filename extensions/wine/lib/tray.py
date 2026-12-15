@@ -5,6 +5,8 @@
 
 아이콘은 lib/tray.exe 가 프로그램에게서 받는다 (src/tray.c). 누르면 그 프로그램에 왼쪽 누름을 전하고, 창을 앞으로 부른다.
 오른쪽 메뉴는 우리 것이다: 프로그램의 메뉴는 Wayland 에서 포인터 자리에 뜨지 못한다.
+프로그램이 제 창을 앞으로 부르면(이미 열린 카카오톡 채팅방을 다시 열 때) KWin 에 그 창을 앞으로 부르게 한다: Wayland 의 Wine 은 이를 KWin 에 알리지 못한다.
+사람이 그 프로그램의 창을 쓰는 중일 때만 한다. 다른 프로그램을 쓰는 사람의 입력을 빼앗지 않는다.
 아이콘을 둔 프로그램이 모두 끝나면 같이 끝난다. 할 일이 없을 때는 쉰다.
 """
 import fcntl
@@ -58,6 +60,14 @@ MENU = """<node><interface name='com.canonical.dbusmenu'>
 FRONT = """(function () {
     const ws = workspace.stackingOrder.filter((w) => w.normalWindow && w.resourceClass.toLowerCase() === name);
     if (ws.length) { const w = ws[ws.length - 1]; w.minimized = false; workspace.activeWindow = w; }
+})();"""
+# 프로그램이 앞으로 부른 창(제목 title)을 KWin 에서도 앞으로. 지금 앞인 창이 그 프로그램의 것일 때만. 제목이 같은 창이 여럿이면 KWin 은 뒤에 " <2>" 를 붙인다
+RAISE = """(function () {
+    const now = workspace.activeWindow;
+    if (!now || now.resourceClass.toLowerCase() !== name) return;
+    const ws = workspace.stackingOrder.filter((w) => w.normalWindow && w.resourceClass.toLowerCase() === name &&
+        (w.caption === title || w.caption.startsWith(title + " <")));
+    if (ws.length && !ws.includes(now)) { const w = ws[ws.length - 1]; w.minimized = false; workspace.activeWindow = w; }
 })();"""
 
 
@@ -239,6 +249,10 @@ class Tray:
             word, *more = line.split(b" ")
             if word == b"ready":
                 self.start()
+            elif word == b"front":
+                title = bytes.fromhex(more[2].decode()).decode("utf-16-le", "replace") if len(more) > 2 else ""
+                if title:
+                    self.kwin(RAISE, title=title)
             elif word == b"gone":
                 for key in [k for k, i in self.icons.items() if i.pid == int(more[0])]:
                     self.icons.pop(key).close()
@@ -276,21 +290,27 @@ class Tray:
         return False
 
     def front(self):
+        self.kwin(FRONT)
+        return False
+
+    def kwin(self, script, **values):
+        """KWin 안에서 script 를 돌린다. name(프로그램 파일 이름, 소문자)과 values 를 상수로 준다"""
         bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 
-        def kwin(path, interface, method, args=None):
+        def call(path, interface, method, args=None):
             return bus.call_sync("org.kde.KWin", path, interface, method, args, None, 0, 5000, None).unpack()
         with tempfile.NamedTemporaryFile("w", suffix=".js") as f:
-            f.write("const name = %s;\n%s" % (json.dumps(self.program_file.lower()), FRONT))
+            for key, value in dict(values, name=self.program_file.lower()).items():
+                f.write("const %s = %s;\n" % (key, json.dumps(value)))
+            f.write(script)
             f.flush()
             name = "pocketop-wine-%d" % os.getpid()
             try:
-                script = kwin("/Scripting", "org.kde.kwin.Scripting", "loadScript", GLib.Variant("(ss)", (f.name, name)))[0]
-                kwin("/Scripting/Script%d" % script, "org.kde.kwin.Script", "run")
-                kwin("/Scripting", "org.kde.kwin.Scripting", "unloadScript", GLib.Variant("(s)", (name,)))
+                number = call("/Scripting", "org.kde.kwin.Scripting", "loadScript", GLib.Variant("(ss)", (f.name, name)))[0]
+                call("/Scripting/Script%d" % number, "org.kde.kwin.Script", "run")
+                call("/Scripting", "org.kde.kwin.Scripting", "unloadScript", GLib.Variant("(s)", (name,)))
             except GLib.Error as e:
                 print("tray: 창을 앞으로 부르지 못함: " + e.message, file=sys.stderr)
-        return False
 
     def again(self):
         """앱 메뉴에서 또 열었다. 프로그램을 하나 더 띄워 알리게 하면 수십 초 걸린다: 아이콘을 누른 것으로 친다"""

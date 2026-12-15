@@ -7,14 +7,18 @@
  *   나감: "<동작> <프로세스> <내용(16진수)>\n"   동작은 NIM_ADD 0 · NIM_MODIFY 1 · NIM_DELETE 2 · NIM_SETVERSION 4. 내용은 Wine 의 struct notify_data 그대로
  *         "ready\n"                              받을 준비가 됐다
  *         "gone <프로세스>\n"                    아이콘을 둔 프로세스가 끝났다
+ *         "front <프로세스> <창> <제목(16진수)>\n" 프로그램이 제 창을 앞으로 불렀다 (SetForegroundWindow). 제목은 UTF-16LE
  *   들옴: "<창> <받을 메시지> <wParam> <lParam>\n" (10진수). 그대로 보낸다. 입력이 닫히면 끝난다
+ *
+ * Wayland 의 Wine 은 프로그램이 창을 앞으로 불러도 KWin 에 알리지 못한다 (xdg-activation 이 없다). 카카오톡에서 이미 열린 채팅방을 다시 열면
+ * Wine 안에서는 그 창이 앞인데 화면에서는 뒤에 남는다. 그래서 앞 창이 바뀌는 것(EVENT_SYSTEM_FOREGROUND)을 듣고 넘긴다: KWin 에는 bin/pocketop-wine 이 시킨다.
  *
  * 빌드: src/build.sh. C 런타임 없이 만든다.
  */
 typedef unsigned int UINT, DWORD;
 typedef unsigned short WCHAR;
 typedef int BOOL;
-typedef void *HANDLE, *HWND;
+typedef void *HANDLE, *HWND, *HWINEVENTHOOK;
 typedef long long LPARAM, LRESULT;
 typedef unsigned long long WPARAM, SIZE_T;
 typedef struct { LPARAM dwData; DWORD cbData; void *lpData; } COPYDATASTRUCT;
@@ -49,6 +53,8 @@ API DWORD GetWindowThreadProcessId(HWND, DWORD *);
 API UINT RegisterWindowMessageW(const WCHAR *);
 API BOOL SendNotifyMessageW(HWND, UINT, WPARAM, LPARAM);
 API BOOL AllowSetForegroundWindow(DWORD);
+API HWINEVENTHOOK SetWinEventHook(DWORD, DWORD, HANDLE, void (*)(HWINEVENTHOOK, DWORD, HWND, int, int, DWORD, DWORD), DWORD, DWORD, DWORD);
+API int InternalGetWindowText(HWND, WCHAR *, int);
 
 enum { WM_COPYDATA = 0x4a, NIM_ADD = 0, MOST = 32, HEAD = 8 /* notify_data 의 hWnd, uID */ };
 
@@ -76,6 +82,33 @@ static void watch(DWORD pid) {
     if (count == MOST || !(process = OpenProcess(0x100000 /* SYNCHRONIZE */, 0, pid))) return;
     processes[count] = process;
     pids[count++] = pid;
+}
+
+/* 앞 창이 바뀌었다. 제목은 InternalGetWindowText 로 읽는다: 메시지를 보내지 않으므로 그 프로그램이 바빠도 기다리지 않는다 */
+static void foreground(HWINEVENTHOOK hook, DWORD event, HWND hwnd, int object, int child, DWORD thread, DWORD time) {
+    static const char head[] = "front ";
+    WCHAR title[256];
+    char line[sizeof head + 24 + 4 * sizeof title / sizeof *title], *p = line;
+    DWORD pid = 0;
+    int length;
+    (void)hook; (void)event; (void)child; (void)thread; (void)time;
+    if (!hwnd || object != 0 /* OBJID_WINDOW */) return;
+    length = InternalGetWindowText(hwnd, title, sizeof title / sizeof *title);
+    GetWindowThreadProcessId(hwnd, &pid);
+    for (const char *h = head; *h; h++) *p++ = *h;
+    p = number(p, pid);
+    *p++ = ' ';
+    p = number(p, (DWORD)(LPARAM)hwnd);
+    *p++ = ' ';
+    for (int i = 0; i < length; i++) {   /* UTF-16LE: 작은 바이트 먼저 */
+        const unsigned char bytes[2] = { title[i] & 255, title[i] >> 8 };
+        for (int j = 0; j < 2; j++) {
+            *p++ = "0123456789abcdef"[bytes[j] >> 4];
+            *p++ = "0123456789abcdef"[bytes[j] & 15];
+        }
+    }
+    *p++ = '\n';
+    say(line, (DWORD)(p - line));
 }
 
 static LRESULT window(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
@@ -141,6 +174,8 @@ void start(void) {
     say("ready\n", 6);
     /* 먼저 떠 있던 프로그램은 이 말을 들으면 아이콘을 다시 보낸다 */
     SendNotifyMessageW((HWND)0xffff, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);
+    /* 0x0003 = EVENT_SYSTEM_FOREGROUND. 0x0002 = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS: 이 스레드의 메시지 고리에서 받는다 */
+    SetWinEventHook(3, 3, 0, foreground, 0, 0, 2);
     CreateThread(0, 0, presses, 0, 0, 0);
     for (;;) {
         DWORD which = MsgWaitForMultipleObjects(count, processes, 0, 0xffffffff, 0x1cff /* QS_ALLINPUT */);
