@@ -247,6 +247,8 @@ DeckSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets
 
 **확장의 부탁** (`extension/Asks`, [ADR-0048](adr/0048-extension-asks-caller-from-process.md)): `pocketop-ext` ─ `/run/deck/ext.sock` ─ `AskSocket` ─ `Asks` ─ `Notices`. 누가 불렀는지는 `GuestCaller` 가 프로세스의 조상에서 찾고, 잦기는 `AskLimit` 이 센다.
 
+**알림 목록** (`extension/SideAlerts`, #195, 규격 4.3): 확장의 `notify` 는 메모리의 목록 하나로 가고, 폰 덱 오른쪽 칸의 앱 위젯 `pocketop/alerts` 가 그린다(`PhoneWidgets.alerts`). 폰의 알림창(`ExtensionAlerts`)에 띄울지와 지울지도 이 목록이 정한다: 에이전트의 알림만, 폰 덱이 안 보일 때만(`DeckActivity` 의 onStart·onStop). 앱의 옛 herdr 길(`Session.herdrNotification`)도 여기로 온다. 줄을 누르면 `ExtensionRun.open` 을 엔진의 `run <id> open` 으로 돌린다.
+
 **확장의 저절로 도는 프로그램** (`extension/Services`, 규격 3.9, [ADR-0046](adr/0046-extension-update-commit-and-services.md)): 게스트에 systemd 가 없어 앱이 띄우고 지켜보고 내린다.
 
 - `settle()` 이 기록에서 떠 있어야 할 것을 다시 정하고, 떠 있는 것을 거기에 맞춘다. 무슨 일이 있었는지는 묻지 않는다. 상태는 서비스 스레드(`deck-ext-services`) 하나만 만진다.
