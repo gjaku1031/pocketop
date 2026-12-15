@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deck 앱 토글 (#209). 원본: 저장소 guest/assets/linux/deck-toggle.sh (앱이 켤 때마다 덮어씀). 손질을 켠 데스크탑의 Alt+1/T/F/, 단축키와 앱(browser front)이 부른다
+# Deck 앱 토글 (#209). 원본: 저장소 guest/assets/linux/deck-toggle.sh (앱이 켤 때마다 덮어씀). 앱(browser front)이 부른다. 손질이 걸던 Alt+1/T/F/,·⌘⌥D 단축키는 확장으로 옮겼다 (#199)
 # usage: deck-toggle browser|terminal|files|settings [front] | dock
 #   dock: 왼쪽 독의 자동 숨김을 켜고 끈다 (⌘⌥D, 맥처럼, #427)
 #   front: 토글하지 않고 늘 앞으로 + 최대화 (게스트가 연 주소를 보일 때 앱이 데스크탑 밖에서 부른다, #355)

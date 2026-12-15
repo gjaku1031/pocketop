@@ -1,6 +1,7 @@
 #!/bin/bash
 # 컨테이너 안 (tools/rootfs/desktop-ext-test.sh window 가 부른다): 앱의 옛 손질의 터미널(0.5.0 에서 올린 뒤 #188), 확장의 터미널. 줄마다 ok 나 FAIL.
-# 옛 손질은 /guest 의 진짜 파일, 0.5.0 의 것은 /out/old, 확장은 /ext. 옛 손질은 Alt+T 를 KWin 에 키로 넣어, 확장은 toggle 을 불러 본다
+# 옛 손질은 앱 토글 단축키를 걸던 마지막 판의 파일 /out/tweaks (#199 앞), 0.5.0 의 것은 /out/old, 지금의 게스트 파일은 /guest, 확장은 /ext.
+# 옛 손질은 Alt+T 를 KWin 에 키로 넣어, 확장은 toggle 을 불러 본다
 set -u
 export HOME=/root XDG_RUNTIME_DIR=/tmp/xdg LANG=C.UTF-8 XDG_CURRENT_DESKTOP=KDE XDG_MENU_PREFIX=plasma-
 export WAYLAND_DISPLAY=wayland-5 QT_QPA_PLATFORM=wayland GDK_BACKEND=wayland SHELL=/bin/bash
@@ -48,7 +49,7 @@ guest() { # guest <게스트 파일의 폴더>: 앱이 데스크탑을 켜며 �
   bash -c '. /tmp/drop.sh; ! declare -F drop_desktop_term > /dev/null || drop_desktop_term; . "$1/assets/linux/deck-desktop-tweaks.sh"' sh "$1" > /dev/null 2>> /out/tweaks.log; }
 # 세션이 뜰 때 도는 것 (startplasma 는 여기 없다)
 autostart() { local f=~/.config/autostart/deck-desktop-term.desktop; [ ! -e $f ] || (cd ~ && exec setsid "$(sed -n 's/^Exec=//p' $f)" >> /out/keeper.log 2>&1 &); }
-start() { guest "${1:-/guest}"; up; autostart; }
+start() { guest "${1:-/out/tweaks}"; up; autostart; }
 stop() { pkill -f lib/deck/deck-desktop-term; down; pkill -x ghostty; until_ 10 gone ghostty; }
 above() { kjs "workspace.stackingOrder.filter(w => w.resourceClass === 'a.other').forEach(w => print('OUT', w.keepAbove));"; }
 loaded() { qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded deck-desktop-term; }
@@ -58,7 +59,7 @@ rule mine Description "내 규칙"; rule mine wmclass a.other; rule mine wmclass
 cp /out/old/rootfs/usr/local/lib/deck/deck-desktop-term $KEEPER; chmod +x $KEEPER; cp -r /out/old/rootfs/usr/share/kwin/scripts/deck-desktop-term $KWS
 start /out/old; until_ 20 has_win $DESK; sleep 2; other
 eq "0.5.0: 바탕 터미널이 깔려 있고 내 규칙도 듣는다" "3 true true true bare / true true / mine,deck-desktop-term" "$(shape $DESK) / $(above) $(loaded) / $(kreadconfig6 --file kwinrulesrc --group General --key rules)"
-alt_t; a=$(wins); s=$(shell_of $DESK); guest /guest; alt_t 0; until_ 20 has_win $WIN; sleep 2
+alt_t; a=$(wins); s=$(shell_of $DESK); guest /out/tweaks; alt_t 0; until_ 20 has_win $WIN; sleep 2
 eq "데스크탑을 켠 채 올라가도 떠 있는 바탕 터미널은 끄지 않고 Alt+T 는 보통 창을 연다" "a.other:down $DESK:up* / alive yes" "$a / $(alive "$s") $(has_win $WIN && echo yes)"
 stop
 
@@ -97,6 +98,15 @@ eq "옛 손질: 확장을 깔아도 터미널은 하나이고, 확장의 것을 
 t_remove; sleep 2; alt_t; a=$(wins); alt_t
 eq "옛 손질: 확장을 지운 뒤에도 Alt+T 가 듣는다" "a.other:up* $WIN:down / a.other:up $WIN:up*" "$a / $(wins)"
 stop
+
+# ---------- 2-1. 옛 손질에 확장을 깐 채 손질이 토글을 걸지 않는 앱으로 올리기 (#199) ----------
+start; t_install; run $T "" $T setup; a=$([ -e ~/.local/share/kwin/scripts/pocketop-desktop-terminal ] && echo yes || echo no); stop
+start /guest; run $T "" $T setup; sleep 2
+eq "올린 뒤: 토글 항목이 없고, 옛 손질 때 깔지 않은 KWin 스크립트를 setup 이 깔고 띄운다" "no / / true" \
+  "$a / $(cd $APPS && ls deck-toggle-* 2> /dev/null) / $(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded pocketop-desktop-terminal)"
+other; run $T "" $T toggle; until_ 20 has_win $WIN; sleep 3; a=$(wins); run $T "" $T toggle; sleep 2
+eq "올린 뒤: 확장의 toggle 로 앞뒤로 간다" "a.other:up $WIN:up* / a.other:up* $WIN:down" "$a / $(wins)"
+t_remove; stop
 rm -rf /usr/local/bin/deck-toggle /usr/local/lib/deck /usr/share/kwin/scripts/deck-desktop-term $APPS/deck-toggle-*.desktop ~/.config/deck ~/.config/ghostty ~/.config/k* ~/.config/plasma* ~/.config/autostart
 
 # ---------- 3. 확장 ----------

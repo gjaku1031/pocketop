@@ -98,5 +98,16 @@ fresh; old_entry deck-toggle-browser Alt+1; old_entry deck-toggle-terminal Alt+T
 run launcher "" env POCKETOP_SETTING=keys POCKETOP_VALUE=$'Alt+1=browser\nAlt+2=files' bin/launcher keys
 eq "옛 손질의 키는 그대로, 더한 키만" "Alt+1 Alt+2 Alt+T" "$(held)"
 
+
+# ---------- 맥 스타일 스타터의 ⌘⌥D: 옛 손질이 쥐던 데스크탑에 깔았다가 손질이 빠지면 (앱 #199) ----------
+dock_entry() { [ -e "$T/home/.local/share/applications/pocketop-dock.desktop" ] && sed -n 's/^X-KDE-Shortcuts=//p' "$T/home/.local/share/applications/pocketop-dock.desktop" || echo none; }
+place() { mkdir -p "$(state starter-mac)"; : > "$(state starter-mac)/placed"; : > "$T/fake/log"; run starter-mac "" bin/starter-mac place > /dev/null; }
+fresh; mkdir -p "$T/home/.local/share/applications"; printf '[Desktop Entry]\nExec=/usr/local/bin/deck-toggle dock\n' > "$T/home/.local/share/applications/deck-toggle-dock.desktop"
+place; a=$(dock_entry); rm "$T/home/.local/share/applications/deck-toggle-dock.desktop"
+place; b="$(dock_entry) $(grep -c '^kbuildsycoca6' "$T/fake/log")"
+printf 'X-Mine=1\n' >> "$T/home/.local/share/applications/pocketop-dock.desktop"; place
+eq "스타터: 옛 손질이 ⌘⌥D 를 쥐면 놓지 않고, 손질이 빠지면 startup 이 놓고 KDE 에 알린다. 있으면 건드리지 않는다" "none/Meta+Alt+D 1/1 0" \
+  "$a/$b/$(grep -c X-Mine "$T/home/.local/share/applications/pocketop-dock.desktop") $(grep -c '^kbuildsycoca6' "$T/fake/log")"
+
 [ $fail = 0 ] && echo "모두 통과"
 exit $fail

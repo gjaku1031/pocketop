@@ -75,7 +75,12 @@ mkdir -p /usr/local/lib/deck; printf '#!/bin/sh\n' > /usr/local/lib/deck/deck-de
 mkdir -p $APPS; printf '[Desktop Entry]\nType=Application\nName=x\nExec=x\n' > $APPS/deck-toggle-terminal.desktop
 t_install; run $T "" $T setup
 eq "옛 손질이 있으면: KWin 스크립트도 키도 더하지 않는다" "no/none" "$([ -e ~/.local/share/kwin/scripts/pocketop-desktop-terminal ] && echo yes || echo no)/$(grep -q X-KDE $APPS/pocketop-terminal.desktop && echo key || echo none)"
-t_remove; rm -f /root/.local/share/applications/deck-toggle-terminal.desktop /usr/local/lib/deck/deck-desktop-term
+# 앱이 손질에서 토글을 뺀 뒤 (앱 #199): 다음 setup 이 KWin 스크립트를 깔고 띄워, 창이 앞뒤로 간다
+rm -f $APPS/deck-toggle-terminal.desktop /usr/local/lib/deck/deck-desktop-term
+run $T "" $T setup; a=$(loaded); run $T "" $T toggle; until_ 20 has_win $W; sleep 3
+b=$(wins | tr ' ' '\n' | grep "^$W:"); run $T "" $T toggle; sleep 1
+eq "옛 손질이 빠지면: setup 이 KWin 스크립트를 깔고 띄워 창이 앞뒤로 간다" "true / $W:up* / $W:down" "$a / $b / $(wins | tr ' ' '\n' | grep "^$W:")"
+pkill -f -- "--class=$W "; sleep 1; t_remove
 
 # ---------- 2. 런처 ----------
 L=launcher ALT_1=134217777 ALT_F=134217798 ALT_COMMA=134217772 ALT_DEL=150994951

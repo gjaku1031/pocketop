@@ -52,7 +52,6 @@ echo $old > "$T/run/deck-desktop-term.pid"
 run "$TOGGLE" terminal
 check 'opened && ! invoked && kill -0 $old' "예전 바탕 터미널이 떠 있어도 보통 창을 열고, 그것을 끄지 않는다"
 pkill -P $old; wait 2>/dev/null
-check 'a=$(sed -n "s/^TERM_CLASS=\([^ ]*\).*/\1/p" "$TOGGLE") && [ -n "$a" ] && grep -q "deck-toggle terminal.nStartupWMClass=$a.n" "$ROOT/guest/assets/linux/deck-desktop-tweaks.sh"' "독의 터미널 항목이 보통 창의 이름을 안다"
 
 [ $fail = 0 ] && echo "모두 통과"
 exit $fail

@@ -252,7 +252,7 @@ eq "고정 아이콘 합치기 (겹침 한 번)" "applications:a.desktop applica
 out=$(run '[{"location":"bottom","widgets":[{"type":"org.kde.plasma.kickoff"},
   {"type":"org.kde.plasma.icontasks","cfg":{"General/launchers":["applications:org.kde.kate.desktop"]}}]}]')
 eq "Kate 만 있으면 Deck 기본 넷" \
-  "applications:google-chrome.desktop applications:org.kde.dolphin.desktop applications:deck-toggle-terminal.desktop applications:systemsettings.desktop" \
+  "applications:google-chrome.desktop applications:org.kde.dolphin.desktop applications:com.mitchellh.ghostty.desktop applications:systemsettings.desktop" \
   "$(field "$out" '" ".join(v[1]["launchers"])')"
 eq "Kate 만 있을 때도 아래 패널 없음" "top left" "$(field "$out" '" ".join(p["location"] for p in v)')"
 # Kate 와 다른 것이 함께 있으면 사용자가 고른 것이니 그대로
@@ -262,7 +262,7 @@ eq "Kate 와 다른 것이 있으면 그대로" "applications:a.desktop applicat
 # 빈 설정(고정 아이콘 없음): Deck 기본 넷
 out=$(run '[]')
 eq "고정 아이콘이 없으면 Chrome·Dolphin·터미널·설정" \
-  "applications:google-chrome.desktop applications:org.kde.dolphin.desktop applications:deck-toggle-terminal.desktop applications:systemsettings.desktop" \
+  "applications:google-chrome.desktop applications:org.kde.dolphin.desktop applications:com.mitchellh.ghostty.desktop applications:systemsettings.desktop" \
   "$(field "$out" '" ".join(v[1]["launchers"])')"
 
 # #418 배치가 이미 돈 홈 (#421 deck-mac-layout-2.js): 시계를 빼고 Deck 칩 둘을 새 자리에, 기본 높이면 34

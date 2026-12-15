@@ -38,8 +38,8 @@ printf '#!/bin/sh\nexec /usr/bin/kwin_wayland_wrapper --wayland-display wayland-
 rm -f "$XDG_RUNTIME_DIR/deck-kwin-started"
 printf '#!/bin/sh\n%s\nGALLIUM_THREAD=0 exec /usr/local/bin/deck-kwin %s "$@"\n' "$KWIN_GPU" $$ > $B/kwin_wayland
 chmod 755 $B/*; export PATH=$B:$PATH
-# 손질(맥 배치·상단바·ghostty·앱 토글 단축키)은 예전 데스크탑을 쓰던 홈에만 (#25, 결정 60). 새로 깐 데스크탑은 KDE 기본 그대로다.
-# 켜짐: 켜 둔 표시가 있다 · 예전 deck-desktop 이 만든 토글 항목이 있다 · 손질 시절에 깐 데스크탑이다 (표시에 look=ubuntu 가 없다).
+# 손질(맥 배치·상단바·ghostty)은 예전 데스크탑을 쓰던 홈에만 (#25, 결정 60). 새로 깐 데스크탑은 KDE 기본 그대로다.
+# 켜짐: 켜 둔 표시가 있다 · 예전 deck-desktop 이 만든 토글 항목이 있다 (표시가 생기기 전의 홈. 손질이 그 항목을 지운 뒤에는 표시가 있다, #199) · 손질 시절에 깐 데스크탑이다 (표시에 look=ubuntu 가 없다).
 # 같은 함수가 deck-desktop-install 에도 있다: 앱이 파일을 맞추는 중이면 나눠 둔 파일이 아직 없을 수 있다. 같은지는 desktop-default-test 가 본다
 tweaks_wanted() {
   [ -e ~/.config/deck/desktop-tweaks ] || [ -e ~/.local/share/applications/deck-toggle-browser.desktop ] ||
@@ -47,7 +47,7 @@ tweaks_wanted() {
 }
 A=~/.local/share/applications; mkdir -p $A
 # 앱 0.5.0 까지의 바탕 터미널(늘 바탕을 덮던 ghostty)이 남긴 것을 치운다 (#188): 앱은 APK 에서 빠진 파일을 지우지 않는다. KWin 이 뜨기 전에, 우리가 쓴 이름만.
-# 떠 있는 것은 닫지 않는다. 손질이 이 뒤에 터미널 확장이 보는 파일을 다시 놓는다
+# 떠 있는 것은 닫지 않는다. deck-desktop-term 은 손질이 앱 토글 단축키를 걸던 때(#199 앞)에도 놓아, 터미널 확장이 그것으로 손질을 알아봤다
 drop_desktop_term() {
   local c=~/.config rest k
   rm -f $c/autostart/deck-desktop-term.desktop $c/deck/desktop-term-off /usr/local/lib/deck/deck-desktop-term

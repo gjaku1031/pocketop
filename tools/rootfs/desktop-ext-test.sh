@@ -29,6 +29,8 @@ fi
 if [ "$script" = term-window ]; then   # 바탕 터미널이 있던 마지막 판의 게스트 파일 (앱 0.5.0)
   mkdir "$out/old"
   git -C "$root" archive 87d70fc6 guest/assets/linux guest/rootfs/usr | tar -x -C "$out/old" --strip-components=1 || { echo "FAIL 0.5.0 의 파일 꺼내기"; exit 1; }
+  mkdir "$out/tweaks"   # 손질이 앱 토글 단축키를 걸던 마지막 판 (#199 앞)
+  git -C "$root" archive 6fec4a8d guest/assets/linux | tar -x -C "$out/tweaks" --strip-components=1 || { echo "FAIL 토글을 걸던 판의 파일 꺼내기"; exit 1; }
 fi
 timeout 900 docker run --rm --cap-add SYS_NICE -v "$root/extensions:/ext:ro" -v "$root/guest:/guest:ro" -v "$here:/deck:ro" -v "$out:/out" "$image" bash "/deck/$script.sh" > "$out/all.log" 2>&1
 grep -A2 -E '^(ok|FAIL) |^\(' "$out/all.log" | grep -E '^(ok|FAIL) |^\(|^  (기대|실제)'

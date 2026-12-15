@@ -2,7 +2,7 @@
 # 데스크탑의 터미널 (ghostty 의 보통 창)
 #              usage: desktop-terminal toggle           독, 시작 메뉴, 런처의 단축키: 없으면 열고, 뒤에 있으면 앞으로, 앞에 있으면 내린다
 #                     desktop-terminal open             창을 열고 끝날 때까지 기다린다 (toggle 이 뒤로 띄운다)
-#                     desktop-terminal setup            데스크탑이 뜰 때 (startup): 실행 항목, ⌘V
+#                     desktop-terminal setup            데스크탑이 뜰 때 (startup): KWin 스크립트가 없으면 깔기, 실행 항목, ⌘V
 #                     desktop-terminal apply            설정값을 떠 있는 터미널에 (설정의 apply)
 #                     desktop-terminal first            첫 탭이 도는 것: 고른 명령, 끝나면 셸
 #                     desktop-terminal place            실행 항목을 놓는다 (install)
@@ -181,10 +181,24 @@ settle() {
   paste_key
 }
 
+# 창의 앞뒤를 바꾸는 KWin 스크립트. 앱의 옛 손질이 있던 데스크탑에 깔았으면 install.sh 가 깔지 않았다:
+# 앱이 그 손질을 뺀 뒤(앱 #199)에는 여기서 깔고 띄운다. 다음 로그인부터는 KWin 이 스스로 찾는다 (metadata.json 의 EnabledByDefault)
+kwin_script() {
+  local script=$HOME/.local/share/kwin/scripts/pocketop-desktop-terminal
+  [ ! -e "$script/contents/code/main.js" ] || return 0
+  rm -rf "$script"; mkdir -p "${script%/*}"
+  cp -r "$POCKETOP_EXT_DIR/kwin" "$script"
+  # 번호로 부르지 않고 start 로 돌린다 (reload.sh, F-173)
+  timeout 10 qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$script/contents/code/main.js" pocketop-desktop-terminal > /dev/null 2>&1
+  timeout 10 qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.start > /dev/null 2>&1
+  return 0
+}
+
 setup() {
   legacy && return 0
   local i
   mkdir -p "$POCKETOP_EXT_STATE"
+  kwin_script
   entry && sycoca
   for i in $(seq 20); do [ "$(plasma 'print(desktops().length > 0)')" = true ] && break; [ "$i" = 20 ] && return 1; sleep 1; done
   settle

@@ -82,6 +82,10 @@ G
 chmod +x "$T/bin/ghostty"
 ext setup > /dev/null 2>&1
 check '[ "$(launches)" = 0 ]' "확장: 데스크탑이 떠도 저절로 뜨지 않는다"
+# 옛 손질이 있던 데스크탑에 깔면 install.sh 가 KWin 스크립트를 깔지 않는다: 손질이 빠진 뒤의 setup 이 깔고 띄운다 (앱 #199)
+check 'cmp -s "$EXT/kwin/contents/code/main.js" "$T/home/.local/share/kwin/scripts/pocketop-desktop-terminal/contents/code/main.js" && grep -q "loadScript $T/home/.local/share/kwin/scripts/pocketop-desktop-terminal/contents/code/main.js pocketop-desktop-terminal" "$T/qdbus.log" && grep -q "Scripting.start" "$T/qdbus.log"' "확장: KWin 스크립트가 없으면 setup 이 깔고 띄운다"
+rm -f "$T/qdbus.log"; ext setup > /dev/null 2>&1
+check '! grep -q loadScript "$T/qdbus.log"' "확장: 이미 깔려 있으면 setup 은 다시 띄우지 않는다"
 ext toggle; ext toggle
 check 'wait_for "[ \$(opens pocketop.ghostty) = 1 ]" 5 && sleep 1 && [ "$(launches)" = 1 ]' "확장: 부르면 보통 창을 열고, 잇달아 눌러도 하나다"
 check 'grep -q -- "--keybind=super+n=new_window" "$T/ghostty.log" && ! grep -qE -- "--maximize|--window-decoration|=ignore" "$T/ghostty.log"' "확장: 보통 창의 인자 (새 창을 여는 키, 테두리와 크기는 그대로)"

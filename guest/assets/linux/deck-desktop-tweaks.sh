@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Deck 우분투 데스크탑의 손질 (#25): 맥 배치·상단바·패널 테마·ghostty·앱 토글 단축키. 원본: 저장소 guest/assets/linux/deck-desktop-tweaks.sh
+# Deck 우분투 데스크탑의 손질 (#25): 맥 배치·상단바·패널 테마·ghostty. 예전에 걸던 앱 토글 단축키는 치운다 (#199). 원본: 저장소 guest/assets/linux/deck-desktop-tweaks.sh
 # 기본 데스크탑에는 없다 (결정 60). 예전 데스크탑을 쓰던 홈에서만 deck-desktop 이 읽어 들인다 (tweaks_wanted). ④ 에서 확장으로 옮길 묶음이다.
 # deck-desktop 이 KWin·plasmashell 을 띄우기 전에 `.` 으로 읽는다: A(사용자 실행 항목 폴더)는 거기서 온다
 A=${A:-$HOME/.local/share/applications}
@@ -35,23 +35,59 @@ for e in Top TopRight Right BottomRight Bottom BottomLeft Left TopLeft; do kwrit
 for g in Effect-overview Effect-windowview; do for k in BorderActivate BorderActivateAll BorderActivateClass; do
   kwriteconfig6 --file kwinrc --group $g --key $k 9   # 9 = ElectricNone
 done; done
-# 앱 토글 단축키 (Raycast 식, #209): Alt+1 브라우저, Alt+T 터미널, Alt+F 파일 관리자, Alt+, 설정. ⌘⌥D 독 자동 숨김 켜기·끄기 (맥처럼, #427).
-# 없으면 띄우고, 뒤에 있으면 앞으로, 앞에 있으면 최소화: /usr/local/bin/deck-toggle (assets/linux/deck-toggle.sh)
-for t in browser:Alt+1 terminal:Alt+T files:Alt+F 'settings:Alt+,' dock:Meta+Alt+D; do
-  n=${t%%:*}
-  printf '[Desktop Entry]\nType=Application\nName=Pocketop 토글: %s\nExec=/usr/local/bin/deck-toggle %s\nNoDisplay=true\n' "$n" "$n" > "$A/deck-toggle-$n.desktop"
-  kwriteconfig6 --file kglobalshortcutsrc --group services --group "deck-toggle-$n.desktop" --key _launch "${t#*:}"
-done
-# 터미널은 보통 창이다 (#188): 독의 아이콘과 Alt+T 가 같은 deck-toggle terminal 을 부른다.
-# StartupWMClass 는 그 창의 이름이다 (deck-toggle 의 TERM_CLASS): 창이 독의 이 아이콘에 붙는다.
-# 위 항목을 이름·아이콘이 있는 것으로 다시 쓰고, 독(작업 표시줄)에 고정된 ghostty 를 이 항목으로 바꾼다
-if command -v ghostty >/dev/null; then
-  printf '[Desktop Entry]\nType=Application\nName=터미널\nIcon=com.mitchellh.ghostty\nExec=/usr/local/bin/deck-toggle terminal\nStartupWMClass=pocketop.ghostty\nNoDisplay=true\n' > "$A/deck-toggle-terminal.desktop"
-  sed -i "s#applications:$GT#applications:deck-toggle-terminal.desktop#g" ~/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null
-  # 마켓의 터미널 확장(1.2.0 까지)은 이 파일이 있어야 손질을 쓰는 데스크탑인 줄 알고 deck-toggle 에 맡긴다: 없으면 창이 따로 둘이 되고 확장의 것은 내려가지 않는다
-  mkdir -p /usr/local/lib/deck
-  printf '#!/bin/sh\nexec /usr/local/bin/deck-toggle terminal\n' > /usr/local/lib/deck/deck-desktop-term
-  chmod 755 /usr/local/lib/deck/deck-desktop-term
+# 앱 토글 단축키(Alt+1 브라우저·Alt+T 터미널·Alt+F 파일·Alt+, 설정 #209, ⌘⌥D 독 #427)는 확장으로 옮겼다 (#199, 사용자 12-15).
+# 앱은 단축키를 걸지 않는다: 넷은 런처 확장의 앱 단축키, ⌘⌥D 는 맥 스타일 스타터가 맡는다. 예전에 걸던 것을 치운다.
+# KWin(그 안의 kglobalaccel)이 뜨기 전이라 파일만 고치면 된다. 몇 번 돌아도 같다. 터미널 확장이 손질을 알아보던 deck-desktop-term 은 deck-desktop 이 지운다
+rm -f "$A"/deck-toggle-{browser,terminal,files,settings,dock}.desktop
+# kglobalshortcutsrc 의 묶음을 지운다 (shortcuts_drop <묶음 이름의 정규식>). 묶음이 이어져 있어도 되게 awk 로 묶음째 본다.
+# 이름이 맞아도 _launch= 가 빈 것만 지우라면 두째 인자에 empty. 링크면 링크 너머의 파일을 고친다
+shortcuts_drop() {
+  local k=~/.config/kglobalshortcutsrc re="^\\[services\\]\\[$1\\.desktop\\]\$" new
+  grep -qsE "$re" "$k" || return 0
+  new=$(RE=$re ONLY=${2:-} awk '
+    function flush() { if (!(hit && (ENVIRON["ONLY"] != "empty" || body == "_launch="))) printf "%s", buf; buf = ""; body = "" }
+    /^\[/ { flush(); hit = $0 ~ ENVIRON["RE"] }
+    { buf = buf $0 "\n"; if ($0 != "" && $0 !~ /^\[/) body = body $0 }
+    END { flush() }' "$k") || return 0
+  [ "$new" = "$(cat "$k")" ] || printf '%s\n' "$new" > "$k"
+}
+shortcuts_drop 'deck-toggle-(browser|terminal|files|settings|dock)'
+# 독에 고정된 예전 터미널 항목은 터미널 확장의 것으로, 그 확장이 없으면 ghostty 로. 로그아웃 때 적힌 것도 지운다 (KDE 가 없는 항목을 열려 한다)
+AP=~/.config/plasma-org.kde.plasma.desktop-appletsrc
+TT=$GT; [ -e "$A/pocketop-terminal.desktop" ] && TT=pocketop-terminal.desktop
+! grep -qs 'applications:deck-toggle-terminal\.desktop' "$AP" || sed -i --follow-symlinks "s#applications:deck-toggle-terminal\\.desktop#applications:$TT#g" "$AP"
+! grep -qs '^appId=deck-toggle-terminal\.desktop$' ~/.local/state/plasmasessionrestorestaterc || sed -i --follow-symlinks '/^appId=deck-toggle-terminal\.desktop$/d' ~/.local/state/plasmasessionrestorestaterc
+# 런처가 깔려 있으면 그 넷을 런처의 앱 단축키로 한 번 넘긴다: 이미 있는 키는 그대로, 16개까지 (KeyPairs.MAX).
+# keys-chosen 은 런처의 '사람이 고른 값' 표시다: 없으면 런처가 이 넷만 있는 값을 1.1.0 의 기본값으로 보고 비운다 (launcher 의 OLD).
+# 런처가 아직 없으면 넘기지 않고 다음에 다시 본다: 나중에 깔면 그때 넘긴다. 넘긴 뒤에 사람이 지운 키는 다시 넣지 않는다 (~/.config/deck/toggles-moved)
+if [ ! -e ~/.config/deck/toggles-moved ] && [ -x /opt/pocketop/bin/launcher ]; then
+  LC=~/.config/pocketop/ext/launcher LS=~/.local/state/pocketop/ext/launcher
+  mkdir -p "$LC" "$LS" ~/.config/deck
+  if python3 - "$LC/settings.json" <<'P'
+import json, os, sys
+f = sys.argv[1]
+try:
+    v = json.load(open(f, encoding="utf-8"))
+except (OSError, ValueError):
+    v = {}
+if not isinstance(v, dict):
+    v = {}
+lines = [l for l in (v.get("keys") if isinstance(v.get("keys"), str) else "").split("\n") if l]
+have = {l.rsplit("=", 1)[0] for l in lines}
+for pair in ("Alt+1=browser", "Alt+T=terminal", "Alt+F=files", "Alt+,=settings"):
+    if pair.rsplit("=", 1)[0] not in have and len(lines) < 16:
+        lines.append(pair)
+v["keys"] = "\n".join(lines)
+with open(f + ".new", "w", encoding="utf-8") as o:
+    o.write(json.dumps(v) + "\n")
+os.replace(f + ".new", f)
+P
+  then
+    : > "$LS/keys-chosen"
+    # 같은 키를 손질과 런처가 함께 쥐던 때 KDE 가 런처의 항목을 빈 키로 굳혀 둔 기록 (#200): 남으면 런처가 키를 적어도 KDE 는 빈 키를 쓴다
+    shortcuts_drop 'pocketop-launcher-key-[0-9]+' empty
+    : > ~/.config/deck/toggles-moved
+  fi
 fi
 # 맥 배치(#418): 위 메뉴 막대·왼쪽 독은 Plasma 갱신 스크립트 deck-mac-layout.js 가 사용자마다 한 번 만든다 (guest/rootfs, APK 가 맞춤).
 # 막대 바탕은 모니터 상단 바 색 (#421): Plasma 테마 deck (guest/rootfs/usr/share/plasma/desktoptheme/deck) — 위 막대 바탕만 바꾸고
@@ -64,7 +100,6 @@ fi
 # 배치 스크립트는 패널을 지우고 새로 만든다 (그 패널에 사용자가 넣은 위젯 설정이 다 옮겨지지 않을 수 있다):
 # 스크립트마다 아직 돌지 않았으면 지금 패널 설정을 한 번 남겨 둔다 (있으면 덮지 않음). deck-mac-layout.js(#418) → .before-mac-layout,
 # deck-mac-layout-2.js(#421) → .before-mac-layout-2, deck-tray-notify.js(#486, 트레이 항목을 알림만으로 덮어씀) → .before-tray-notify
-AP=~/.config/plasma-org.kde.plasma.desktop-appletsrc
 if [ -f "$AP" ]; then
   done_=$(kreadconfig6 --file plasmashellrc --group Updates --key performed 2>/dev/null)
   case ",$done_," in *'/deck-mac-layout.js,'*) ;; *) cp -n "$AP" "$AP.before-mac-layout" ;; esac

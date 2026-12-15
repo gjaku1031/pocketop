@@ -1,5 +1,5 @@
 #!/bin/bash
-# 맥 스타일 스타터. usage: starter-mac place        배치를 한 번 놓는다 (데스크탑이 뜰 때, startup)
+# 맥 스타일 스타터. usage: starter-mac place        배치를 한 번 놓는다, ⌘⌥D 가 없으면 놓는다 (데스크탑이 뜰 때, startup)
 #                         starter-mac menu-key off|on   ⌘ 만 눌러 시작 메뉴가 열리는 것을 끈다, 되돌린다 (menu-key.sh)
 #                         starter-mac dock [toggle] 독의 자동 숨김을 설정값대로 맞춘다. toggle 은 뒤집는다 (⌘⌥D)
 #                         starter-mac bar           위 막대의 높이를 설정값대로 맞춘다
@@ -26,6 +26,16 @@ print(json.dumps(v if type(v) is type(first) else first))' "$1" "$2"
 autohide() { setting dock-autohide true; }
 # 처음 값은 칩을 그리는 높이 (위젯의 barH)
 height() { setting bar-height 34; }
+
+# ⌘⌥D 의 실행 항목. 앱의 옛 손질이 ⌘⌥D 를 쥐던 데스크탑에 깔았으면 install.sh 가 놓지 않았다: 앱이 그 단축키를 뺀 뒤(앱 #199)에는 여기서 놓는다
+dock_key() {
+  local apps=$HOME/.local/share/applications
+  if [ -e "$apps/deck-toggle-dock.desktop" ] || [ -e "$apps/pocketop-dock.desktop" ]; then return 0; fi
+  mkdir -p "$apps"
+  cp "$POCKETOP_EXT_DIR/desktop/dock.desktop" "$apps/pocketop-dock.desktop"
+  # KDE 는 앱 목록(sycoca)을 새로 만들 때 X-KDE-Shortcuts 를 읽는다. 세션의 환경으로 만들어야 메뉴를 찾는다 (앱이 남긴 파일)
+  bash -c '[ -r "$1" ] && . "$1"; exec kbuildsycoca6' sh "${XDG_RUNTIME_DIR:-/run/deck}/deck-session-env" > /dev/null 2>&1
+}
 
 place() {
   [ -e "$PLACED" ] && return 0
@@ -65,7 +75,7 @@ bar() {
 }
 
 case ${1:-} in
-  place) place; rc=$?; "$POCKETOP_EXT_DIR/menu-key.sh" off; exit $rc ;;
+  place) dock_key; place; rc=$?; "$POCKETOP_EXT_DIR/menu-key.sh" off; exit $rc ;;
   menu-key) exec "$POCKETOP_EXT_DIR/menu-key.sh" "${2:-}" ;;
   dock) dock "${2:-}" ;;
   bar) bar ;;
