@@ -2,6 +2,6 @@
 Type=Application
 Name=Show or hide the dock
 Name[ko]=독 숨기기 켜고 끄기
-Exec=/opt/pocketop/bin/starter-mac dock toggle
+Exec=/opt/pocketop/bin/starter dock toggle
 NoDisplay=true
 X-KDE-Shortcuts=Meta+Alt+D

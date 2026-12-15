@@ -1,5 +1,8 @@
-Mac-style starter for Pocketop
+Starter for Pocketop
 Copyright the Pocketop maintainers. GPL-3.0-only, see LICENSE.
+
+plasmoid/ - the "Pocketop status" panel widget, our own code. Its
+  metadata.json declares GPL-2.0-or-later, as KDE's applets do.
 
 theme/ - LGPL-2.0-or-later, see theme/LICENSE
   Based on the Breeze and Breeze Dark Plasma themes of KDE's libplasma

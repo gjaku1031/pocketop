@@ -1,10 +1,10 @@
 /*
  * Deck: 데스크탑 위 막대의 Deck 위젯 (#418, #421). 옛 모니터 상단 바와 같은 칩·창을 그린다. 막대에 둘을 둔다 (설정 part):
- *   connect = 왼쪽 끝, 시작 메뉴 다음: [연결: 붙은 머신 이름] → 누르면 연결 목록 창 (보기만, #412 ②: 줄을 눌러 붙지 않는다.
- *             머신은 바탕 터미널에서 이름을 쳐서 붙는다, #422)
- *   status  = 오른쪽 끝, 트레이 다음: [머신 CPU·RAM] [Claude 5h·7d] [카메라] [마이크] [시계] → 머신·사용량 칩은 누르면 상세 창.
+ *   connect = 왼쪽 끝, 시작 메뉴 다음: 앱의 연결 칩과 앞쪽(desktop-bar-start) 칩
+ *   status  = 오른쪽 끝, 트레이 다음: 앱이 보낸 칩들 (사용량, 카메라, 마이크, 시계 등). 창(panels)이 있는 칩은 누르면 그 창.
  *             카메라·마이크 칩은 쓰는 동안에만 온다. 칩의 차례와 켜고 끄기는 앱의 위젯 배치가 정하고, 여기서는 온 차례대로 그린다 (pocketop #159)
- *   확장의 칩(규격 3.6 의 desktop-bar-*, id 에 빗금)은 side 가 start 면 연결 칩 다음, end 면 머신 칩 앞. 누르면 제 창, 창이 없으면 앱에 알린다 (press)
+ *   확장의 칩(규격 3.6 의 desktop-bar-*, id 에 빗금)은 side 가 start 면 연결 칩 다음, end 면 앱의 칩 앞. 누르면 제 창, 창이 없으면 앱에 알린다 (press)
+ * 어떤 칩이 오는지는 앱이 정한다: 이 위젯은 무엇의 칩인지 모르고 받은 그리기 목록을 그린다 (pocketop #216)
  * 막대가 아니라 바탕에 놓으면 part 와 상관없이 바탕 위 위젯이다 (pocketop #160, 규격 3.6 의 desktop): 같은 파일의 desk 를 카드로 쌓고 (DeckDesk),
  *   창에 다 가려졌는지(DeckCover)를 앱에 알린다 (desk seen|covered). 누르면 막대의 칩과 같은 길로 창이 열린다.
  * 값은 Deck 앱이 /run/deck/deck-bar.json (v2) 에 쓴다 (원본 android ui/DesktopBar.java). 칩과 창은 모니터와 같은 그리기 코드가 적은
@@ -12,7 +12,7 @@
  * 파일 읽기(XMLHttpRequest file://)는 deck-desktop 이 켠 QML_XHR_ALLOW_FILE_READ=1 이 있어야 된다.
  * 창이 열려 있는 동안 deck-bar-say open 이 떠서 Deck 소켓에 붙어 있고 5초마다 '열려 있음'을 보낸다 (python 은 창을 열 때 한 번만 뜬다):
  * Deck 이 그 값을 2초마다 새로 받아 쓴다 (15초 소식이 없거나 연결이 끊기면 닫힘). 닫을 때 그 프로세스를 놓고 close 를 보낸다.
- * 머신 칩 톱니바퀴와 사용량 칩 Claude 마스코트는 Deck 이 보낸 상태(칩 "anim")로 움직인다 (#429, DeckMotion): 멈춰 있으면 다시 그리지 않는다.
+ * 칩의 톱니바퀴는 Deck 이 보낸 상태(칩 "anim" 의 spin)로 돈다 (#429, DeckMotion): 멈춰 있으면 다시 그리지 않는다.
  * 값이 없으면 QML 이 같은 모양의 빈 칩을 그린다: 그 상수는 android Palette·TopBarLayout 과 같아야 한다 (tools/rootfs/mac-desktop-test.sh).
  */
 pragma ComponentBehavior: Bound
@@ -33,7 +33,7 @@ PlasmoidItem {
     /** Deck 이 쓴 값 (없거나 깨졌으면 null) */
     property var bar: null
     property double now: Date.now()
-    /** 열린 창 (connect·machine·usage·확장의 위젯 id, 없으면 "") */
+    /** 열린 창 (칩의 id, 없으면 "") */
     property string openId: ""
     /** 방금 닫힌 창과 그 때: 같은 칩을 다시 눌러 닫을 때, 바깥 클릭으로 먼저 닫힌 창을 다시 열지 않게 */
     property string closedId: ""
@@ -210,12 +210,12 @@ PlasmoidItem {
 
     /**
      * 오른쪽 칩들이 쓸 수 있는 화면 폭의 몫: 나머지는 시작 메뉴·연결 칩·전역 메뉴·트레이 몫.
-     * 1280 폭에서 칩이 다 들어가고(머신·사용량·시계), 그보다 좁으면 B10 차례로 뺀다
+     * 1280 폭에서 앱의 칩이 다 들어가고, 그보다 좁으면 B10 차례로 뺀다
      */
     readonly property real statusShare: 0.6
     /** 왼쪽 칩들의 몫: 확장의 칩이 전역 메뉴를 밀어내지 않게. 연결 칩은 넘쳐도 남는다 */
     readonly property real connectShare: 0.25
-    /** 이 위젯이 그리는 칩들 (값의 차례). 좁으면 덧붙임 글 → 확장의 칩(뒤의 것부터) → 사용량 → 머신 차례로 뺀다 (#421 B10): 연결·시계는 늘 */
+    /** 이 위젯이 그리는 칩들 (값의 차례). 좁으면 덧붙임 글 → 확장의 칩(뒤의 것부터) → 창이 있는 앱의 칩(뒤의 것부터) 차례로 뺀다 (#421 B10): 연결·시계는 늘 */
     readonly property var chips: !bar ? [] : bar.chips.filter(c => connectPart === (c.id === "connect" || c.side === "start"))
     function chipsWidth(list) { return Math.ceil(list.reduce((s, c) => s + c.w, 0) + chipGap * Math.max(0, list.length - 1) + (connectPart ? 0 : edge)); }
     /** 폭 avail 에 드는 칩들: 합은 한 번 세고 뺄 때마다 그 칩 몫만 덜어낸다 */
@@ -225,7 +225,8 @@ PlasmoidItem {
         if (total <= avail) return use;
         use = chips.map(c => c.short ? { id: c.id, w: c.short.w, ops: c.short.ops, tip: c.tip, anim: c.anim } : { id: c.id, w: c.w, ops: c.ops, tip: c.tip, anim: c.anim, press: c.press });
         total = chipsWidth(use);
-        for (const id of chips.filter(c => c.side).map(c => c.id).reverse().concat(["usage", "machine"])) {
+        const detailed = chips.filter(c => !c.side && c.id !== "connect" && !!bar.panels && !!bar.panels[c.id]).map(c => c.id).reverse();
+        for (const id of chips.filter(c => c.side).map(c => c.id).reverse().concat(detailed)) {
             if (total <= avail) break;
             const c = use.find(c => c.id === id);
             if (!c) continue;
@@ -323,7 +324,7 @@ PlasmoidItem {
                     required property int index
                     readonly property string json: JSON.stringify(strip.shown[index] || {})
                     readonly property var modelData: JSON.parse(json)
-                    readonly property bool opens: modelData.id === "connect" || modelData.id === "machine" || modelData.id === "usage" || modelData.press === true
+                    readonly property bool opens: modelData.id === "connect" || !!(root.bar && root.bar.panels && root.bar.panels[modelData.id]) || modelData.press === true
                     width: modelData.w
                     height: root.barH
                     DeckOps {
@@ -338,7 +339,6 @@ PlasmoidItem {
                         id: motion
                         tick: root.tick
                         spin: !root.stale && !!chip.modelData.anim && chip.modelData.anim.spin === true
-                        working: !root.stale && !!chip.modelData.anim && !!chip.modelData.anim.working
                     }
                     Repeater {
                         model: chip.marks.length
@@ -352,10 +352,7 @@ PlasmoidItem {
                             part: mark[1]
                             family: root.family
                             visible: motion.shows(piece.part)
-                            transform: [
-                                Rotation { origin.x: piece.mark[2]; origin.y: piece.mark[3]; angle: piece.part === "spin" ? motion.angle : 0 },
-                                Translate { y: motion.offset(piece.part) }
-                            ]
+                            transform: Rotation { origin.x: piece.mark[2]; origin.y: piece.mark[3]; angle: motion.turn(piece.part) }
                         }
                     }
                     MouseArea {
@@ -375,11 +372,11 @@ PlasmoidItem {
     } }
 
     /**
-     * 칩 아이콘 박자 (#429, DeckMotion): 움직이는 칩(톱니가 돌거나 마스코트가 일함)이 있을 때만 200ms 마다 하나.
-     * 둘이 이 박자 하나로 함께 움직여 막대 창은 초당 5번만 다시 합성된다. 값이 오래되면 멈춘다
+     * 칩 아이콘 박자 (#429, DeckMotion): 도는 칩이 있을 때만 200ms 마다 하나.
+     * 모두 이 박자 하나로 함께 움직여 막대 창은 초당 5번만 다시 합성된다. 값이 오래되면 멈춘다
      */
     property int tick: 0
-    readonly property bool moving: !deskPart && !stale && chips.some(c => !!c.anim && (c.anim.spin === true || !!c.anim.working))
+    readonly property bool moving: !deskPart && !stale && chips.some(c => !!c.anim && c.anim.spin === true)
     Timer {
         interval: 200
         repeat: true

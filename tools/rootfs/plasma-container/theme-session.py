@@ -144,12 +144,10 @@ with open("/ext/extension.json") as f:
     m = json.load(f)
 ext, themes = m["id"], [t["id"] for t in m["themes"] if t.get("desktop")]
 looks = {t["id"]: t["deck"]["colors"]["background"] for t in m["themes"] if t.get("desktop")}
-shutil.copytree("/repo/extensions/topbar-chips", "/tmp/topbar-chips")   # 스타터가 기댄다
-engine(False, "install", "/tmp/topbar-chips")
 shutil.copytree("/ext", "/tmp/ext")
 engine(False, "install", "/tmp/ext")
-NEXT = {"BreezeDark": ("starter-mac", "dark"), "BreezeLight": ("example.paper", "paper")}   # {KDE 의 색: 같은 색으로 바꾸는 테마}
-for other, folder in (("starter-mac", "starter-mac"), ("example.paper", "examples/paper")):
+NEXT = {"BreezeDark": ("starter", "dark"), "BreezeLight": ("example.paper", "paper")}   # {KDE 의 색: 같은 색으로 바꾸는 테마}
+for other, folder in (("starter", "starter"), ("example.paper", "examples/paper")):
     if other != ext:
         shutil.copytree("/repo/extensions/" + folder, "/tmp/" + other)
         engine(False, "install", "/tmp/" + other)

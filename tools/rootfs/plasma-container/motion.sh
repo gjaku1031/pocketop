@@ -1,5 +1,6 @@
 #!/bin/bash
-# 컨테이너 안 (tools/rootfs/desktop-ext-test.sh motion 이 부른다): 확장 topbar-chips 의 위젯이 막대의 톱니바퀴와 마스코트를 켠 동안에만 움직인다 (#179).
+# 컨테이너 안 (tools/rootfs/desktop-ext-test.sh motion 이 부른다): 스타터의 위젯이 막대의 톱니바퀴를 켠 동안에만 돌린다 (#179).
+# 마스코트는 앱이 일한다(working)고 보내도 움직이지 않는다: 에이전트를 따라 움직이던 것은 #216 에서 뺐다.
 # 앱 대신 값 파일을 쓴다: motion.json 은 앱의 그리기 코드가 낸 것 그대로이고 (WidgetChipTest 가 견준다) 여기서는 anim 만 켜고 끈다.
 # 화면을 0.1초마다 찍어 칩마다 다른 그림이 몇 가지인지 센다. 줄마다 ok 나 FAIL. plasmashell 의 CPU 는 적기만 한다 (컨테이너는 소프트웨어 그리기라 폰의 값이 아니다)
 set -u
@@ -36,7 +37,7 @@ eq() { if [[ $2 == "$3" ]]; then echo "ok   $1"; else printf 'FAIL %s\n  기대:
 js() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1" 2> /dev/null; }
 up() { for _ in $(seq 150); do [ "$(js 'print(desktops().length > 0)')" = true ] && return; sleep 0.2; done; }
 cpu() { awk '{ print $14 + $15 }' "/proc/$(pgrep -x plasmashell)/stat"; }
-(cd /ext/topbar-chips && ./install.sh)
+cp -r /ext/starter/plasmoid ~/.local/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar   # 스타터의 install.sh 가 하는 것 가운데 위젯만
 plasmashell --no-respawn > /out/plasmashell.log 2>&1 &
 up; sleep 5
 js 'panels().forEach(p => p.remove()); var p = new Panel; p.location = "top"; p.height = 34; p.floating = false; p.addWidget("io.github.gjaku1031.pocketop.bar");'
@@ -71,8 +72,8 @@ looks() {
 }
 eq "아무도 바쁘지 않으면 둘 다 멈춘다" "멈춤 멈춤" "$(looks still)"
 eq "확장이 spin 을 켜면 톱니바퀴만 돈다" "돎 멈춤" "$(looks gear)"
-eq "에이전트가 일하면 마스코트만 움직인다" "멈춤 돎" "$(looks mascot)"
-eq "함께 움직인다" "돎 돎" "$(looks both)"
+eq "앱이 일한다고 보내도 마스코트는 움직이지 않는다" "멈춤 멈춤" "$(looks mascot)"
+eq "톱니바퀴만 돈다" "돎 멈춤" "$(looks both)"
 eq "끝나면 다시 멈춘다" "멈춤 멈춤" "$(looks still)"
 eq "움직임을 모르는 앱에서는 멈춘 아이콘이다" "멈춤 멈춤" "$(looks old)"
 eq "앱이 더 쓰지 않으면 멈춘다" "멈춤 멈춤" "$(looks stale)"

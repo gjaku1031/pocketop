@@ -1,5 +1,5 @@
 #!/bin/bash
-# 컨테이너 안 (tools/rootfs/desktop-ext-test.sh desk 가 부른다): 확장 topbar-chips 의 위젯을 바탕에 놓으면 카드를 그리고,
+# 컨테이너 안 (tools/rootfs/desktop-ext-test.sh desk 가 부른다): 스타터의 위젯을 바탕에 놓으면 카드를 그리고,
 # 창에 다 가려졌는지를 앱에 알린다 (#160, 규격 3.6 의 desktop). 앱 대신 값 파일을 쓰고 deck-bar-say 가 받은 말을 적는다. 줄마다 ok 나 FAIL
 set -u
 export HOME=/root XDG_RUNTIME_DIR=/tmp/xdg LANG=C.UTF-8 XDG_CURRENT_DESKTOP=KDE XDG_MENU_PREFIX=plasma- QML_XHR_ALLOW_FILE_READ=1
@@ -40,7 +40,7 @@ tells() { until_ 8 now "$1"; said; }   # 바뀐 뒤의 마지막 말
 each() { kjs "workspace.stackingOrder.filter(w => w.normalWindow).forEach(w => { $1 });"; }
 peek() { qdbus6 org.kde.kglobalaccel /component/kwin invokeShortcut "Show Desktop"; }
 
-run topbar-chips install ./install.sh; up
+run starter install ./install.sh; up
 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'desktops()[0].addWidget("io.github.gjaku1031.pocketop.bar", 400, 100, 320, 280)' > /dev/null
 sleep 6
 eq "배치 파일에서 바탕은 formfactor=0 이다 (앱의 DesktopBarWidget 이 읽는다)" "0" \

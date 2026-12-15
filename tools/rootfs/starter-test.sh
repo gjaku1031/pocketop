@@ -1,5 +1,6 @@
 #!/bin/bash
-# 스타터 확장 시험 (#145): extensions/topbar-chips·starter-mac 을 컨테이너의 진짜 Plasma·KWin 에 깔고 지운다 (plasma-container/starter.sh).
+# 스타터 확장 시험 (#145, #216): extensions/starter 를 컨테이너의 진짜 Plasma·KWin 에 깔고 지운다 (plasma-container/starter.sh).
+#  - 설정 '메뉴 막대와 독' 을 끄면 아래 막대 하나가 되고 독의 아이콘을 그리로 옮긴다. 켜면 다시 위 막대와 독
 #  - 기본 막대가 위 막대와 왼쪽 독이 되고, 고정한 아이콘이 독으로 간다. 다시 로그인해도, 또 불러도 그대로다
 #  - 지우면 배치 파일이 깔기 전 사본과 같고 기본 막대가 돌아온다
 #  - 앱의 옛 손질을 쓰던 막대는 건드리지 않는다. 지운 뒤에 그 막대의 칩이 깨진 그림으로 남지 않는다 (F-157)
@@ -30,6 +31,10 @@ eq "⌘⌥D 두 번: 보임, 숨김" "none autohide" "$(v toggled)"
 eq "설정에서 끄면 보인다" "none" "$(v setting)"
 eq "막대 높이: 처음 값, 설정에서 바꾼 값, 다시 로그인한 뒤" "34 44 28 28" "$(v height)"
 eq "또 불러도, 다시 로그인해도 그대로" "$placed" "$(v again)"
+eq "배치를 끄면 아래 막대 하나 (KDE 의 처음 차례)" "bottom:org.kde.plasma.kickoff,org.kde.plasma.pager,org.kde.plasma.icontasks,org.kde.plasma.marginsseparator,org.kde.plasma.systemtray,org.kde.plasma.digitalclock,org.kde.plasma.showdesktop" "$(v unplaced)"
+eq "독의 아이콘은 아래 막대로" "$(v docked)" "$(v unpinned)"
+eq "끈 동안에는 데스크탑이 떠도 다시 놓지 않는다" "$(v unplaced)" "$(v unplaced_kept)"
+eq "다시 켜면 위 막대와 독" "$placed" "$(v replaced)"
 eq "카메라·마이크 칩: 없다가 2초 안에 나란히 서고, 차례를 바꾸면 자리도 바뀐다" "- - / 42 / 84" "$(v media)"
 eq "지우면 배치 파일이 깔기 전과 같다" "same" "$(v restored)"
 eq "지운 뒤의 막대 = 깔기 전" "$before" "$(v after)"

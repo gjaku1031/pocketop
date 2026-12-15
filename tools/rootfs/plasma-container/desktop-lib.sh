@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# 컨테이너 안의 시험(desktop-ext.sh, term-window.sh)이 세션 안에서 읽는다: 화면 없는 KWin·plasmashell 을 켜고 끄기, 확장의 프로그램 돌리기, 창과 바탕 보기
+# 컨테이너 안의 시험(desktop-ext.sh, ext-keys.sh 등)이 세션 안에서 읽는다: 화면 없는 KWin·plasmashell 을 켜고 끄기, 확장의 프로그램 돌리기, 창과 바탕 보기
 # shellcheck disable=SC2034  # 읽는 쪽이 쓰고 바꾼다
 printf '%s\n' "$DBUS_SESSION_BUS_ADDRESS" > "$XDG_RUNTIME_DIR/deck-session-bus"
 export -p > "$XDG_RUNTIME_DIR/deck-session-env"

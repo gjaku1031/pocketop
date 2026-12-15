@@ -1,7 +1,6 @@
 /*
  * Deck: 이 화면의 바탕이 창에 다 가려졌나 (pocketop #160). 가려진 동안 Deck 이 바탕 위 위젯의 값을 읽지 않는다.
  * 최대화하거나 전체 화면인 창 하나면 가려진 것이다. 작은 창 여럿이 나눠 덮은 것은 세지 않는다: 위젯이 잠깐 더 돌 뿐이다.
- * 작업 표시줄에 없는 바탕 터미널은 여기서 보이지 않아 Deck 이 따로 본다 (android guest/DesktopTerminal.java).
  * plasma-workspace 의 모듈을 쓰므로 main.qml 이 Loader 로 따로 읽는다 (못 읽으면 가려지지 않은 것으로 친다).
  */
 import QtQuick

@@ -79,8 +79,8 @@ android/app/src/main/assets/fonts/)
 Breeze Plasma theme (KDE libplasma) - LGPL-2.0-or-later, modified
   The panel background and colors of the desktop theme in
   guest/rootfs/usr/share/plasma/desktoptheme/deck/ and
-  extensions/starter-mac/theme/. The license text is the LICENSE file in
-  each folder; extensions/starter-mac/NOTICE lists the changes.
+  extensions/starter/theme/. The license text is the LICENSE file in
+  each folder; extensions/starter/NOTICE lists the changes.
 
 Java libraries packed in the app
   OkHttp, Okio, Kotlin standard library, AndroidX Annotation

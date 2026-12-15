@@ -300,16 +300,26 @@ def looks(name, want):
 
 
 def starter(on, source="/repo/extensions/", update=False):
-    if on:
+    """스타터를 깔거나 지운다. source 가 /old/ 면 그때의 맥 스타일 스타터와 상단바 칩이다.
+    update 면 지금의 스타터로 갈아탄다: 엔진이 옛 둘을 이어받는다 (앱이 주는 --adopt, #216)"""
+    screen = {k: os.environ[k] for k in ("DISPLAY", "QT_QPA_PLATFORM", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")}   # 앱은 startup 을 데스크탑의 환경으로 띄운다
+    listed = lambda: [e["id"] for e in engine(True, "list")["extensions"]]
+    if on and source != "/repo/extensions/":
         for e in ("topbar-chips", "starter-mac"):
             shutil.rmtree("/tmp/" + e, ignore_errors=True)
             shutil.copytree(source + e, "/tmp/" + e)
-        chips = () if update else ("/tmp/topbar-chips", "--auto")   # 앱은 판이 그대로인 것은 넘기지 않는다
-        engine(True, "install", *chips, "/tmp/starter-mac")
-        screen = {k: os.environ[k] for k in ("DISPLAY", "QT_QPA_PLATFORM", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")}   # 앱은 startup 을 데스크탑의 환경으로 띄운다
+        engine(True, "install", "/tmp/topbar-chips", "--auto", "/tmp/starter-mac")
         subprocess.run([sys.executable, ENGINE, "run", "starter-mac", "startup", "layout"], env=dict(environment(True), **screen), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif on:
+        shutil.rmtree("/tmp/starter", ignore_errors=True)
+        shutil.copytree(source + "starter", "/tmp/starter")
+        adopt = [a for e in ("starter-mac", "topbar-chips") if update and e in listed() for a in ("--adopt", e)]
+        engine(True, "install", "/tmp/starter", *adopt)
+        if subprocess.run(["pgrep", "-x", "plasmashell"], stdout=subprocess.DEVNULL).returncode:
+            plasmashell(True)   # 막대에 칩이 있으면 reload 가 새 칩 위젯을 읽게 plasmashell 을 끝낸다. 띄우는 것은 앱의 지킴이다
+        subprocess.run([sys.executable, ENGINE, "run", "starter", "startup", "layout"], env=dict(environment(True), **screen), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
-        engine(True, "uninstall", "starter-mac", "--purge")   # 끝에 plasmashell 을 죽인다. 띄우는 것은 앱의 지킴이다
+        engine(True, "uninstall", "starter" if "starter" in listed() else "starter-mac", "--purge", "--with-dependents")   # 끝에 plasmashell 을 죽인다. 띄우는 것은 앱의 지킴이다
         plasmashell(True)
 
 
@@ -333,7 +343,7 @@ def in_starter():
     before = colors()
     starter(True)
     looks("스타터를 깔아도 색은 그대로 (저절로 입히지 않는다)", placed)
-    engine(True, "theme-on", "starter-mac", "dark")
+    engine(True, "theme-on", "starter", "dark")
     looks("스타터의 테마를 입힌다", worn)
     starter(False)
     looks("입은 채 스타터를 지우면 막대와 색이 처음으로", plain)
@@ -345,7 +355,7 @@ def moved():
     dark = lambda: (shutil.rmtree("/tmp/old-dark", ignore_errors=True), shutil.copytree("/old/theme-dark", "/tmp/old-dark"), engine(True, "install", "/tmp/old-dark"))
     plain, placed, worn, colors = light_desktop()
     before = colors()
-    version = lambda: json.load(open("/tmp/starter-mac/extension.json"))["version"]
+    version = lambda: [e["version"] for e in engine(True, "list")["extensions"] if e["id"] in ("starter", "starter-mac")]
     for what in ("벗지 않고 옛 테마를 지운다", "새 테마로 바꿔 입고 옛 테마를 지운다"):
         starter(True, "/old/")
         old = version()
@@ -353,11 +363,11 @@ def moved():
         engine(True, "theme-on", "theme-dark", "dark")
         looks("%s: 옛 스타터 %s 위에 theme-dark 를 입었다" % (what, old), worn)
         starter(True, update=True)
-        eq("%s: 스타터를 올렸다" % what, True, version() != old)
+        eq("%s: 스타터로 갈아탔다 (옛 둘은 기록에서 빠진다)" % what, (True, ["starter"]), (version() != old, sorted(e["id"] for e in engine(True, "list")["extensions"] if e["id"] in ("starter", "starter-mac", "topbar-chips"))))
         looks("%s: 스타터를 올려도 입은 것은 그대로" % what, worn)
         eq("%s: 올린 것이 테마의 파일을 고치지 않는다" % what, [], engine(True, "theme-changed")["changed"])
         if what.startswith("새"):
-            eq("%s: 알릴 것 없이 바꿔 입는다" % what, [], engine(True, "theme-on", "starter-mac", "dark")["notes"])
+            eq("%s: 알릴 것 없이 바꿔 입는다" % what, [], engine(True, "theme-on", "starter", "dark")["notes"])
             looks("%s: 바꿔 입어도 같은 모습" % what, worn)
         engine(True, "uninstall", "theme-dark", "--purge")
         if what.startswith("새"):
@@ -442,13 +452,10 @@ def main():
     with open("/ext/extension.json") as f:
         m = json.load(f)
     themes = [t for t in m["themes"] if t.get("desktop")]
-    mine = m["id"] == "starter-mac"   # 스타터에 든 테마: 스타터와 따로 깔고 지울 수 없다
-    chips = ("/tmp/topbar-chips", "--auto") if mine else ()
-    if mine:
-        shutil.copytree("/repo/extensions/topbar-chips", "/tmp/topbar-chips")
+    mine = m["id"] == "starter"   # 스타터에 든 테마: 스타터와 따로 깔고 지울 수 없다
     digest = subprocess.run([sys.executable, "/repo/tools/ci/ext-manifest-check.py", "--digest", "/ext"], check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
     shutil.copytree("/ext", "/tmp/ext")
-    engine(False, "install", *chips, "/tmp/ext", "--digest", digest)
+    engine(False, "install", "/tmp/ext", "--digest", digest)
     for t in themes:
         wear(False, m["id"], t, fresh=True)   # kdeglobals 도 없다
     for t in themes:

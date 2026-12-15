@@ -7,7 +7,8 @@
             }
         ],
         "Category": "System Information",
-        "Description": "Pocketop 모니터 상단 바와 같은 값: 붙은 서버의 연결·CPU·RAM, Claude 사용량 5h·7d",
+        "Description": "The chips the Pocketop app sends: clock, usage, camera, microphone and the chips of extensions",
+        "Description[ko]": "Pocketop 앱이 보내는 칩: 시계, 사용량, 카메라·마이크, 확장의 칩",
         "Icon": "utilities-system-monitor",
         "Id": "io.github.gjaku1031.pocketop.bar",
         "License": "GPL-2.0-or-later",

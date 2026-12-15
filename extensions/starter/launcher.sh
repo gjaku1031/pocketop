@@ -1,14 +1,13 @@
 #!/bin/bash
-# 런처의 단축키. 검색창은 앱이 그린다 (manifest 의 search-box).
-# usage: launcher open <앱>  앱을 연다. 떠 있으면 앞으로, 앞에 있으면 내린다. 띄운 창이 뜨기 전의 누름은 버린다. 앱은 실행 항목의 id 나 browser·terminal·files·settings
-#        launcher keys       설정의 짝대로 단축키를 맞춘다 (설정의 apply, 데스크탑이 뜰 때)
-#        launcher entries    실행 항목만 쓴다 (install)
+# 스타터의 앱 단축키 (bin/starter 가 부른다). 검색창은 앱이 그린다 (manifest 의 search-box).
+# usage: launcher.sh open <앱>  앱을 연다. 떠 있으면 앞으로, 앞에 있으면 내린다. 띄운 창이 뜨기 전의 누름은 버린다. 앱은 실행 항목의 id 나 browser·terminal·files·settings
+#        launcher.sh keys       설정의 짝대로 단축키를 맞춘다 (설정의 apply, 데스크탑이 뜰 때)
+#        launcher.sh entries    실행 항목만 쓴다 (install)
+# 실행 항목의 이름(pocketop-launcher-key-<n>.desktop)은 확장 launcher 때의 것 그대로다: KDE 는 단축키를 파일 이름으로 기억해,
+# 이름이 바뀌면 launcher 에서 갈아탄 데스크탑의 키가 빈 키로 굳는다 (#200)
 set -uo pipefail
 APPS=$HOME/.local/share/applications
 RUN=${XDG_RUNTIME_DIR:-/run/deck}
-# 1.1.0 까지의 기본값. 앱은 기본값도 settings.json 에 적어 두므로, 이 글 그대로면 사람이 고른 것이 아니다. 한 글자라도 고쳤으면 사람의 것이다
-OLD=$'Alt+1=browser\nAlt+T=terminal\nAlt+F=files\nAlt+,=settings'
-CHOSEN=$POCKETOP_EXT_STATE/keys-chosen   # 있으면 settings.json 의 값은 무엇이든 사람의 것이다
 FREED=$POCKETOP_EXT_STATE/keys-freed     # 실행 항목에서 키를 뺐는데 KDE 가 아직 모르는 파일들
 BUSY_TOLD=$POCKETOP_EXT_STATE/keys-busy-told   # 다른 것이 쥐어 걸지 않았다고 마지막으로 알린 키들
 FILES=16   # manifest 의 files 에 적은 실행 항목의 수
@@ -27,14 +26,6 @@ import json, os, sys
 try: v = json.load(open(os.environ["POCKETOP_EXT_CONFIG"] + "/settings.json")).get("keys")
 except (OSError, ValueError, AttributeError): v = None
 print(v if isinstance(v, str) else "")'
-}
-unchosen() { [ "${POCKETOP_SETTING:-}" != keys ] && [ ! -e "$CHOSEN" ] && [ "$(stored)" = "$OLD" ]; }
-pairs() { unchosen || stored; }
-
-# 설정 화면에서도 옛 기본값을 비운다. 앱이 받지 못했으면 다음에 다시 한다 (그동안에도 그 키들은 쥐지 않는다)
-settle() {
-  if unchosen; then pocketop-ext set keys "" || return 0; fi
-  mkdir -p "$POCKETOP_EXT_STATE"; : > "$CHOSEN"
 }
 
 # KDE 가 읽는 키의 이름. KDE 는 쉼표로 키를 나눈다
@@ -124,7 +115,7 @@ entries() {
     key=${line%=*} app=${line##*=}
     if [ -z "$key" ] || [ -z "$app" ] || [ -n "${wanted[$key]:-}" ]; then continue; fi
     wanted[$key]=$app; order+=("$key")
-  done < <(pairs)
+  done < <(stored)
   for ((n = 1; n <= FILES; n++)); do
     key=$(sed -n 's/^X-Pocketop-Key=//p' "$APPS/pocketop-launcher-key-$n.desktop" 2>/dev/null)
     if [ -n "$key" ] && [ -n "${wanted[$key]:-}" ] && [ -z "${stuck[$n]:-}" ]; then at[$n]=$key; wanted[$key]+=" placed"; fi
@@ -146,7 +137,7 @@ entries() {
       printf '[Desktop Entry]\nType=Application\nNoDisplay=true\n'
       if [ -z "$key" ]; then printf 'Name=Free key\nName[ko]=빈 키\nExec=true\n'
       else
-        printf 'Name=Open with %s\nName[ko]=%s 로 열기\nExec=/opt/pocketop/bin/launcher open %s\nX-Pocketop-Key=%s\n' "$key" "$key" "${wanted[$key]% placed}" "$key"
+        printf 'Name=Open with %s\nName[ko]=%s 로 열기\nExec=/opt/pocketop/bin/starter open %s\nX-Pocketop-Key=%s\n' "$key" "$key" "${wanted[$key]% placed}" "$key"
         if taken "$key" "$n"; then BUSY+=("$key"); else printf 'X-KDE-Shortcuts=%s\n' "$(kde_key "$key")"; fi
       fi
     } > "$file.new"
@@ -178,7 +169,6 @@ tell_busy() {
 keys() {
   local changed='' f name
   local -a freed=()
-  settle
   entries && changed=1
   tell_busy
   [ -n "$changed" ] || [ -e "$FREED" ] || return 0
@@ -216,10 +206,7 @@ press() {
     browser)
       # xdg-mime 은 KDE 의 설정 파일까지 봐야 답이 맞다
       app=$(XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 xdg-mime query default x-scheme-handler/https 2>/dev/null) ;;
-    terminal)
-      # 터미널 확장이 있으면 그것이 터미널이다: 제 창들의 앞뒤를 스스로 바꾼다
-      if [ -x /opt/pocketop/bin/desktop-terminal ]; then exec /opt/pocketop/bin/desktop-terminal toggle; fi
-      app=org.kde.konsole ;;
+    terminal) app=$("$POCKETOP_EXT_DIR/terminal.sh") ;;
     files) app=org.kde.dolphin ;;
     settings) app=systemsettings ;;
   esac
@@ -250,8 +237,8 @@ press() {
 }
 
 case ${1:-} in
-  open) [ -n "${2:-}" ] || { echo "launcher: 앱을 적지 않았다" >&2; exit 2; }; press "$2" ;;
+  open) [ -n "${2:-}" ] || { echo "starter: 앱을 적지 않았다" >&2; exit 2; }; press "$2" ;;
   keys) keys ;;
   entries) entries || true ;;
-  *) echo "usage: launcher open <app> | keys | entries" >&2; exit 2 ;;
+  *) echo "usage: launcher.sh open <app> | keys | entries" >&2; exit 2 ;;
 esac

@@ -109,7 +109,7 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | `guest/rootfs/etc/droiddeck/` | DroidDeck `tools/ubuntu/proc/` (8개 모두 같음) | GPL-3.0 | 그대로 |
 | `guest/rootfs/usr/local/bin/sudo`, `pkexec` | DroidDeck `tools/ubuntu/overlay-runtime/`, 고침 | GPL-3.0 | 그대로 |
 | `guest/assets/linux/deck-desktop.sh` | DroidDeck 의 데스크탑 스크립트를 바탕으로 씀 | GPL-3.0 | 그대로 |
-| `guest/rootfs/usr/share/plasma/desktoptheme/deck/`, `extensions/starter-mac/theme/` (같은 것) | 패널 바탕(`panel-background.svg`)과 `colors` 는 KDE Breeze 것을 고침 ([libplasma](https://invent.kde.org/plasma/libplasma) 의 `src/desktoptheme/`, 고친 것은 `extensions/starter-mac/NOTICE`) | LGPL-2.0-or-later (우분투 `plasma-desktoptheme` 의 copyright 로 확인. 전문은 폴더마다 `LICENSE`, 상류 `v6.6.4` 의 `LICENSES/LGPL-2.0-or-later.txt` 와 바이트가 같다) | 그대로 |
+| `guest/rootfs/usr/share/plasma/desktoptheme/deck/`, `extensions/starter/theme/` (같은 것) | 패널 바탕(`panel-background.svg`)과 `colors` 는 KDE Breeze 것을 고침 ([libplasma](https://invent.kde.org/plasma/libplasma) 의 `src/desktoptheme/`, 고친 것은 `extensions/starter/NOTICE`) | LGPL-2.0-or-later (우분투 `plasma-desktoptheme` 의 copyright 로 확인. 전문은 폴더마다 `LICENSE`, 상류 `v6.6.4` 의 `LICENSES/LGPL-2.0-or-later.txt` 와 바이트가 같다) | 그대로 |
 | `guest/rootfs/usr/local/share/deck/desktop-overlay/` | DroidDeck 팩의 설정 두 개에서 모양을 Breeze Dark 로 바꿈 | GPL-3.0 | 그대로 |
 | `guest/rootfs/etc/apt/keyrings/packages.mozilla.org.asc` | Mozilla apt 저장소의 서명 공개키, `https://packages.mozilla.org/apt/repo-signing-key.gpg` (바이트 같음, 지문 `35BA A0B3 3E9E B396 F59C A838 C0BA 5CE6 DC63 15A3`) | 공개키라 따로 없음 | 그대로 |
 | 위젯·KWin 스크립트·그 밖의 `guest/` | 우리 것 | `metadata.json` 에 GPL-2.0-or-later, 나머지는 GPL-3.0 | 그대로 |
@@ -124,7 +124,7 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | 데스크탑 팩 `ubuntu-r1-rc7` | Droid-Deck/DroidDeck-Components | 묶음은 GPL-3.0, 안의 패키지는 저마다 (아래) | 아래 표 |
 | 고친 KWin 과 Mesa (`+droiddeck1`) | 같은 릴리스. 소스는 우분투 소스 패키지와 DroidDeck `tools/ubuntu/patches/` | GPL-2.0-or-later, MIT 등 | 그대로 |
 | DD-Turnip v1.4.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
-| herdr | herdrdev/herdr 의 릴리스. 확장 ssh 는 v0.9.5 를 sha256 으로 고정하고 쓰겠다고 할 때만 받는다 (`extensions/ssh/py/herdr.py`). 예전 판이 준비한 우분투는 앱이 최신 것을 받는다 | Apache-2.0 | 그대로 |
+| herdr | herdrdev/herdr 의 릴리스. 예전 판이 준비한 우분투는 앱이 최신 것을 받는다. 이것을 고정해 받던 확장 ssh 는 #216 에서 저장소를 떠났다 | Apache-2.0 | 그대로 |
 | Firefox 와 한국어 언어팩 | Mozilla 의 apt 저장소 (`deck-firefox-install`). 고치지 않은 공식 판 | MPL-2.0. 이름과 로고는 Mozilla 의 상표 | 그대로 |
 | Google Chrome | Google. 사용자가 약관에 동의해야 받는다 | 오픈소스 아님 | 그대로 (우리가 싣지 않음) |
 | Hangover 11.16 (확장 `wine`) | [AndreRH/hangover](https://github.com/AndreRH/hangover) 의 Release, sha256 고정 (`extensions/wine/install.sh`). 폰에서 디버그 정보와 개발 파일만 빼고 다시 묶어 깐다 | Wine·Hangover LGPL-2.1-or-later, FEX·Box64 MIT | 그대로 (우리가 싣지 않음) |

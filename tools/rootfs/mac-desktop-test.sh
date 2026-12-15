@@ -27,8 +27,8 @@ eq() { # eq <이름> <기대> <실제>
 }
 
 # 확장(extensions/, #145)에 같은 것이 있다: 예전 홈이 쓰는 앱 안의 것과 어긋나지 않게
-eq "확장 topbar-chips 의 위젯이 앱의 것과 같다" "" "$(diff -r "$plasmoid" "$root/extensions/topbar-chips/plasmoid" 2>&1)"
-eq "확장 starter-mac 의 테마가 앱의 것과 같다" "" "$(diff -r "$root/guest/rootfs/usr/share/plasma/desktoptheme/deck" "$root/extensions/starter-mac/theme" 2>&1)"
+eq "확장 starter 의 위젯이 앱의 것과 같다" "" "$(diff -r "$plasmoid" "$root/extensions/starter/plasmoid" 2>&1)"
+eq "확장 starter 의 테마가 앱의 것과 같다" "" "$(diff -r "$root/guest/rootfs/usr/share/plasma/desktoptheme/deck" "$root/extensions/starter/theme" 2>&1)"
 
 id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["KPlugin"]["Id"])' "$plasmoid/metadata.json")
 eq "위젯 id = 폴더 이름" io.github.gjaku1031.pocketop.bar "$id"
@@ -72,11 +72,11 @@ eq "패널 테마 아래 선 1px" 1 "$(sed -n 's/.*id="north-bottom".*height="\(
 eq "패널 테마는 위 막대(north)만: 독이 쓰는 접두어 없는 바탕은 기본(Breeze) 그대로" 0 "$(grep -c 'id="center"[^>]*fill="#11111b"' "$svg")"
 eq "패널 테마가 어두운 색을 가짐 (시스템 색 구성이 밝아도)" 1 "$(grep -c '^\[Colors:Window\]' "$(dirname "$(dirname "$svg")")/colors")"
 
-# 아이콘 움직임 (#429): Java 가 적는 조각 이름(MeterPaint) ↔ DeckMotion.qml 이 움직이는 이름. 멈춰 있으면 타이머가 돌지 않는다
-mascot=$(sed -n 's/.*MASCOT_PART_NAMES = {\(.*\)};/\1/p' "$ui/MeterPaint.java" | tr -d '" ' | sed 's/,/·/g')
-eq "DeckMotion.qml 이 마스코트 조각을 MeterPaint 차례대로 앎" 1 "$(grep -c "^ \*   $mascot = " "$qml/DeckMotion.qml")"
+# 아이콘 움직임 (#429): Java 가 적는 조각 이름(MeterPaint) ↔ DeckMotion.qml 이 움직이는 이름. 멈춰 있으면 타이머가 돌지 않는다.
+# 에이전트를 따라 움직이던 마스코트는 #216 에서 뺐다: 조각은 제자리에 그린다
+eq "DeckMotion.qml 은 에이전트의 움직임(working)을 모름" 0 "$(grep -c 'working' "$qml/DeckMotion.qml" "$qml/main.qml" | awk -F: '{s+=$2} END {print s}')"
 eq "DeckMotion.qml 이 MeterPaint.SPIN 조각을 돌림" 1 "$(grep -c "part === \"$(sed -n 's/.*String SPIN = "\([^"]*\)".*/\1/p' "$ui/MeterPaint.java")\"" "$qml/DeckMotion.qml")"
-eq "DeckMotion.qml 은 제 타이머가 없음 (박자는 main.qml 하나: 톱니·마스코트가 같은 장에)" 0 "$(grep -c 'Timer' "$qml/DeckMotion.qml")"
+eq "DeckMotion.qml 은 제 타이머가 없음 (박자는 main.qml 하나: 도는 칩이 모두 같은 장에)" 0 "$(grep -c 'Timer' "$qml/DeckMotion.qml")"
 eq "main.qml 박자 타이머는 움직일 때만 (running: root.moving)" 1 "$(grep -c '^ *running: root.moving$' "$qml/main.qml")"
 eq "DeckMotion 이 main.qml 박자를 받음" 1 "$(grep -c '^ *tick: root.tick$' "$qml/main.qml")"
 eq "main.qml 이 칩 anim 을 DeckMotion 에 넘김 (좁을 때 고른 칩에도)" 2 "$(grep -c 'anim: c.anim' "$qml/main.qml")"
@@ -119,7 +119,7 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 eq "deck-bar-say: 머신 고르기(connect <머신>)는 없다 (2)" 2 "$(python3 "$say" connect dev 2>/dev/null; echo $?)"
 eq "deck-bar-say: 모르는 창은 거절 (2)" 2 "$(XDG_RUNTIME_DIR=$tmp python3 "$say" open pick 2>/dev/null; echo $?)"
 eq "deck-bar-say: 확장의 위젯 id 가 아니면 누름도 거절 (2)" 2 "$(XDG_RUNTIME_DIR=$tmp python3 "$say" press 'a/b;c' 2>/dev/null; echo $?)"
-eq "main.qml 은 연결 칩을 누르면 창을 연다 (연결·머신·사용량 칩, 확장의 칩은 누를 것이 있을 때)" 1 "$(grep -c 'readonly property bool opens: modelData.id === "connect" || modelData.id === "machine" || modelData.id === "usage" || modelData.press === true$' "$qml/main.qml")"
+eq "main.qml 은 연결 칩과 앱이 창을 보낸 칩을 누르면 창을 연다 (확장의 칩은 누를 것이 있을 때)" 1 "$(grep -c 'readonly property bool opens: modelData.id === "connect" || !!(root.bar && root.bar.panels && root.bar.panels\[modelData.id\]) || modelData.press === true$' "$qml/main.qml")"
 eq "main.qml·DeckPopup 에 고르기(hover·rows·pick)가 없다" 0 "$(grep -cE 'hover|\.rows|pick\(|"connect " *\+' "$qml/main.qml" "$qml/DeckPopup.qml" | awk -F: '{s+=$2} END {print s}')"
 eq "Java 위젯 소식 받기가 open connect 를 받는다" 1 "$(grep -c '"connect"' "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/DesktopBarLink.java")"
 # 데스크탑의 터미널에서 붙은 머신을 Deck 이 받는지 (#412): 세션이 주는 DECK_TERM = HerdrTarget.DESKTOP, parse 가 desktop 줄을 받음
@@ -143,12 +143,12 @@ if command -v node > /dev/null; then
 const src = require("fs").readFileSync(process.argv[2], "utf8");
 const filter = /readonly property var chips: !bar \? \[\] : (.*)$/m.exec(src)[1];
 const take = name => { const i = src.indexOf("    function " + name + "("); const end = src.indexOf("\n    }\n", i), line = src.indexOf("\n", i); return src.slice(i, name === "chipsWidth" ? line : end + 6); };
-const bar = { chips: [["connect", 50], ["a/x", 40, "start"], ["a/y", 40, "end"], ["b/z", 40, "end"], ["machine", 60], ["usage", 60], ["clock", 50]].map(([id, w, side]) => ({ id, w, side })) };
+const bar = { chips: [["connect", 50], ["a/x", 40, "start"], ["a/y", 40, "end"], ["b/z", 40, "end"], ["machine", 60], ["usage", 60], ["clock", 50]].map(([id, w, side]) => ({ id, w, side })), panels: { connect: {}, machine: {}, usage: {} } };
 const run = (connectPart, avail) => new Function("bar", "connectPart", "chipGap", "edge", "avail", "const chips = " + filter + ";" + take("chipsWidth") + take("fit") + "return fit(avail).map(c => c.id).join(',');")(bar, connectPart, 6, 10, avail);
 console.log([run(true, 400), run(true, 60), run(false, 900), run(false, 280), run(false, 200), run(false, 10)].join(" "));
 JS
 )
-  eq "확장의 칩은 제자리에 서고, 좁으면 앱의 칩보다 먼저 빠진다" "connect,a/x connect a/y,b/z,machine,usage,clock a/y,machine,usage,clock machine,usage,clock clock" "$got"
+  eq "확장의 칩은 제자리에 서고, 좁으면 창이 있는 앱의 칩보다 먼저 빠진다" "connect,a/x connect a/y,b/z,machine,usage,clock a/y,machine,usage,clock machine,usage,clock clock" "$got"
 fi
 
 # 트레이에 알림만 (#486): 트레이를 다는 스크립트마다 notifyOnly 를 옮겨 적었다 (loadTemplate 으로 한 벌만 둘 수도 있지만 같음 시험이 더 싸다)
