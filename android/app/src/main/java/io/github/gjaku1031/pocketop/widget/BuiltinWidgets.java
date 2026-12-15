@@ -7,8 +7,8 @@ import java.util.List;
 /** 앱의 기본 위젯 (결정 23). 값은 앱에 든 원천이 낸다 */
 public final class BuiltinWidgets {
     /**
-     * 앱에 든 원천의 이름. 확장도 manifest 의 {@code builtin} 에 쓰므로 바꾸지 않는다. {@code panes} 는 오른쪽 칸의 패널 목록을 뺀 뒤에도(0.5.4)
-     * 바탕의 패널 목록, 막대의 마스코트, 확장의 위젯이 쓴다
+     * 앱에 든 원천의 이름. 확장도 manifest 의 {@code builtin} 에 쓰므로 바꾸지 않는다. {@code panes} 는 앱의 패널 목록 위젯을 모두 뺀 뒤에도(0.5.4)
+     * 막대의 마스코트와 확장의 위젯이 쓴다
      */
     public static final String CLOCK = "clock", BATTERY = "battery", PHONE_USAGE = "phone-usage", PANES = "panes";
     /** 오른쪽 칸의 알림 목록 (#195). 앱만 그린다: 확장의 manifest 가 쓸 수 있는 원천이 아니다 (값은 엔진에 바뀐 때만 알리고, 줄은 {@code PhoneWidgets} 가 목록에서 읽는다) */
@@ -43,8 +43,7 @@ public final class BuiltinWidgets {
 
     /** 데스크탑 바탕의 앱 위젯 (#160). 막대의 칩처럼 배치에 없으면 켜진 것이다: 사람이 바탕에 위젯을 놓아야 보이는 자리라, 놓자마자 볼 것이 있게 */
     public static final List<Widget> DESK = List.of(
-            new Widget(OWNER + "desk-usage", Widget.Slot.DESKTOP, Widget.Shape.BARS, null, new Widget.Builtin(PHONE_USAGE)),
-            new Widget(OWNER + "desk-panes", Widget.Slot.DESKTOP, Widget.Shape.LIST, null, new Widget.Builtin(PANES)));
+            new Widget(OWNER + "desk-usage", Widget.Slot.DESKTOP, Widget.Shape.BARS, null, new Widget.Builtin(PHONE_USAGE)));
 
     private BuiltinWidgets() { }
 

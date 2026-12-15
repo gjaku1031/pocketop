@@ -170,19 +170,21 @@ class WidgetLayoutTest {
     }
 
     @Test void 뺀_패널_목록은_저장된_배치에서도_빠진다() {
-        // 오른쪽 칸의 패널 목록은 0.5.4 에 뺐다. 켜 둔 것도 꺼 둔 것도 읽을 때 버리고, 바탕의 패널 목록은 남는다
+        // 오른쪽 칸과 바탕의 패널 목록은 0.5.4 에 뺐다. 켜 둔 것도 꺼 둔 것도 읽을 때 버린다
         assertTrue(WidgetLayout.valid("pocketop/clock,pocketop/panes,-pocketop/battery"), "예전 글도 꼴은 맞다");
-        assertEquals("pocketop/clock,-pocketop/battery,pocketop/desk-panes", WidgetLayout.of("pocketop/clock,pocketop/panes,-pocketop/battery,pocketop/desk-panes").save());
+        assertEquals("pocketop/clock,-pocketop/battery,pocketop/desk-usage", WidgetLayout.of("pocketop/clock,pocketop/panes,-pocketop/battery,-pocketop/desk-panes,pocketop/desk-usage").save());
         assertEquals("pocketop/clock", WidgetLayout.of("-pocketop/panes,pocketop/clock").save());
         assertEquals("", WidgetLayout.of("pocketop/panes").save(), "그것만 켰으면 빈 배치");
         assertFalse(BuiltinWidgets.ids(BuiltinWidgets.own()).contains("pocketop/panes"));
         assertTrue(BuiltinWidgets.ids(BuiltinWidgets.own()).contains("pocketop/alerts"), "알림 목록은 남는다");
         assertFalse(items(WidgetLayout.of("pocketop/panes,pocketop/clock"), Widget.Slot.DECK_SIDE, offered(true, List.of())).contains("pocketop/panes"));
+        assertFalse(BuiltinWidgets.ids(BuiltinWidgets.own()).contains("pocketop/desk-panes"));
+        assertEquals(List.of("pocketop/desk-usage"), items(WidgetLayout.of("pocketop/desk-panes"), Widget.Slot.DESKTOP, offered(true, List.of())));
     }
 
     @Test void 바탕의_앱_위젯은_처음부터_켜져_있다() {
         List<Widget> all = offered(true, List.of(ext("example.a/d", Widget.Slot.DESKTOP)));
-        assertEquals(List.of("pocketop/desk-usage", "pocketop/desk-panes", "example.a/d"), items(WidgetLayout.FIRST, Widget.Slot.DESKTOP, all));
+        assertEquals(List.of("pocketop/desk-usage", "example.a/d"), items(WidgetLayout.FIRST, Widget.Slot.DESKTOP, all));
     }
 
     private static List<String> bar(WidgetLayout l, Widget... more) {

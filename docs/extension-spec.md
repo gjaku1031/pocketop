@@ -428,9 +428,9 @@
   - **누르면**: 값에 `detail` 이 있으면 그 내용의 창이 열린다. 없으면 `tap` 을 한다. 멈춘 위젯이면 한 번 다시 돌린다. 〔정함〕 `detail` 과 `tap` 이 둘 다 있으면 창이 먼저다: 막대에서는 누르면 자세한 값이 보이는 것이 앱의 칩과 같다.
 - **데스크탑 바탕**(`desktop`, Pocketop 0.5.0 부터)은 사용자가 같은 막대 위젯을 바탕에 놓아야 보인다 (바탕 오른쪽 클릭 → '편집 모드 들어가기' → '위젯 추가 및 관리…' 에서 'Pocketop 상태'. 확장 `topbar-chips` 1.2.0 부터). 켠 위젯이 폭 300px 의 카드로 위에서부터 쌓인다. 사용자가 크기를 바꾸기 전까지는 카드가 다 들어가게 키가 늘고, 그래도 넘치면 화살표를 보이고 안에서 굴린다. 모든 모양을 그린다. 누르면 막대에서와 같다.
 - **앱에 든 원천**은 `clock` 시계 · `battery` 배터리 · `phone-usage` 폰 사용량 · `panes` 붙은 머신의 에이전트 패널 목록 · `alerts` 확장의 알림 목록(0.5.2 부터, 4.3 의 "알림". 줄마다 누르는 것은 앱의 위젯만 된다)이다. `panes` 는 0.5.0 부터이고 `list` 로 쓴다. `phone-usage` 는 막대(CPU·GPU·메모리)와 줄(온도, 게임 스트리밍)을 내므로 `bars` 나 `list` 로 쓴다. 앱이 모르는 원천은 "—" 로 보인다.
-- 앱의 기본 위젯은 `pocketop/clock`, `pocketop/battery`, `pocketop/usage`(막대), `pocketop/usage-detail`(줄), `pocketop/alerts`(알림 목록, 0.5.2 부터) 로 가리킨다. 오른쪽 칸의 `pocketop/panes`(패널 목록)는 0.5.4 에 뺐다: 배치나 묶음에 적혀 있어도 건너뛴다. 원천 `panes` 와 바탕의 `pocketop/desk-panes` 는 남는다. 처음 설치에는 앞의 둘과 알림 목록이 켜져 있다 (결정 23). 알림 목록은 업데이트한 사람에게도 칸의 끝에 켜진 채 붙는다 (#195). `pocketop/top-clock`·`pocketop/top-battery` 는 오른쪽 칸을 끈 동안에만 머리줄에 있다.
+- 앱의 기본 위젯은 `pocketop/clock`, `pocketop/battery`, `pocketop/usage`(막대), `pocketop/usage-detail`(줄), `pocketop/alerts`(알림 목록, 0.5.2 부터) 로 가리킨다. 패널 목록 위젯인 오른쪽 칸의 `pocketop/panes` 와 바탕의 `pocketop/desk-panes` 는 0.5.4 에 뺐다: 배치나 묶음에 적혀 있어도 건너뛴다. 원천 `panes` 는 확장의 위젯이 쓸 수 있게 남는다. 처음 설치에는 앞의 둘과 알림 목록이 켜져 있다 (결정 23). 알림 목록은 업데이트한 사람에게도 칸의 끝에 켜진 채 붙는다 (#195). `pocketop/top-clock`·`pocketop/top-battery` 는 오른쪽 칸을 끈 동안에만 머리줄에 있다.
 - 데스크탑 막대의 앱 칩은 앞쪽의 `pocketop/bar-connect` 와 뒤쪽의 `pocketop/bar-machine`·`bar-usage`·`bar-camera`·`bar-mic`·`bar-clock` 이다. 처음부터 켜져 있다. 카메라와 마이크 칩은 게스트의 앱이 그것을 열어 둔 동안에만 보인다.
-- 바탕의 앱 위젯은 `pocketop/desk-usage` 와 `pocketop/desk-panes` 다. 처음부터 켜져 있다.
+- 바탕의 앱 위젯은 `pocketop/desk-usage` 다. 처음부터 켜져 있다.
 
 **게스트 명령이 값을 내는 법.** 명령은 표준 출력에 한 번 쓰고 끝난다.
 

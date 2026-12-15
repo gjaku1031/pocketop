@@ -22,7 +22,7 @@ final class WidgetPlaces {
             Map.entry("pocketop/bar-connect", R.string.widget_bar_connect), Map.entry("pocketop/bar-machine", R.string.widget_bar_machine),
             Map.entry("pocketop/bar-usage", R.string.widget_bar_usage), Map.entry("pocketop/bar-camera", R.string.widget_bar_camera),
             Map.entry("pocketop/bar-mic", R.string.widget_bar_mic), Map.entry("pocketop/bar-clock", R.string.widget_clock),
-            Map.entry("pocketop/desk-usage", R.string.widget_usage), Map.entry("pocketop/desk-panes", R.string.widget_panes));
+            Map.entry("pocketop/desk-usage", R.string.widget_usage));
 
     private WidgetPlaces() { }
 

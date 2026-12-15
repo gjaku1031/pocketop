@@ -146,7 +146,7 @@ final class DesktopBarFeed {
         return bar && chip != null && order.contains(BuiltinWidgets.barId("usage"));
     }
 
-    /** 패널 목록 위젯과 같은 원천이라 함께 보일 때도 한 번만 묻는다 */
+    /** 확장의 위젯이 쓰는 원천 {@code panes} 와 같은 것이라 함께 보일 때도 한 번만 묻는다 */
     private void watchAgents(boolean on) {
         if (on == (agentsOff != null)) return;
         if (!on) {

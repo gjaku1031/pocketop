@@ -465,7 +465,7 @@ public final class DeckSettings {
         e.apply();
     }
 
-    /** 앱에서 뺀 위젯을 저장된 배치에서 지운다 (오른쪽 칸의 패널 목록, 0.5.4). 백업을 복원해도 다음에 열 때 지운다 */
+    /** 앱에서 뺀 위젯을 저장된 배치에서 지운다 (오른쪽 칸과 바탕의 패널 목록, 0.5.4). 백업을 복원해도 다음에 열 때 지운다 */
     static void dropRetiredWidgets(SharedPreferences p) {
         String saved = p.getString(WIDGETS, null);
         String now = retiredDropped(saved);

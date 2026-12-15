@@ -110,7 +110,6 @@
     <string name="widget_battery">Battery</string>
     <string name="widget_usage">Phone usage bars</string>
     <string name="widget_usage_detail">Temperature and streaming</string>
-    <string name="widget_panes">Agent panes</string>
     <string name="widget_alerts">Alerts</string>
     <string name="side_alerts_none">No alerts</string>
     <string name="side_alerts_now">just now</string>
