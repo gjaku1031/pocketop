@@ -188,9 +188,17 @@ DeckActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터
 
 앱이 이제 놓지 않는 파일은 `guest/assets/retired-files.list` 에 낸 적 있는 내용의 해시와 함께 적는다. 앱(`guest/RetiredFiles`)이 게스트 프로그램을 띄우기 전에 그 내용 그대로인 것만 지운다: 사람이 고친 것과 확장의 것은 남는다 ([ADR-0065](adr/0065-retired-guest-files-by-hash.md)). 파일을 빼거나 놓지 않게 바꿀 때 이 목록에 더한다.
 
+**지운 앱** (결정 104, `/usr/local/lib/pocketop/removed_apps.py`): 기본 데스크탑에 넣었는데 지금 없는 앱을 `/var/lib/pocketop/removed-apps` 에 적고, 그 이름을 `/etc/apt/preferences.d/pocketop-removed` 에 Pin-Priority -1 로 적는다.
+
+- 후보는 팩이 넣은 앱(메뉴에 실행 항목이 있는 패키지, `usr/local/share/pocketop/desktop-apps.list`, 팩을 바꾸면 `tools/rootfs/desktop-apps-list.py` 로 다시 뽑는다)과, 게스트에서 돌지 않아 넣지 않는 것(`LEFT_OUT`)이다. 라이브러리는 적지 않는다: 막으면 나중에 까는 프로그램의 의존성이 깨진다.
+- 적는 때: dpkg 가 돈 뒤와 `apt update` 뒤(apt 훅 `70pocketop-removed`), 데스크탑 팩을 풀기 전(앱, 풀면 사람이 비운 자리가 다시 찬다), 데스크탑 설치 끝. 데스크탑 표시가 없거나 Plasma·KWin 이 없으면 적지 않는다.
+- 사람이 `apt install <이름>` 으로 깔면 풀린다. Pin -1 은 이름만 준 설치도 막아서, `/usr/local/sbin/apt`·`apt-get` 껍데기가 apt 가 고르기 전에 그 이름을 뺀다. 다른 길로 깔았으면 다음 apt 뒤에 빠진다.
+- 데스크탑을 다시 깔면 `desktop_pack.py` 가 그 패키지를 상태에 넣지 않고, 앱이 푼 그 파일을 팩의 파일 목록(앱이 `var/lib/deck/pack/lists/` 로 꺼내 둔다)대로 걷는다. Firefox 를 사람이 지웠으면 `deck-firefox-install` 도 부르지 않는다.
+- 데스크탑 지우기는 목록과 규칙도 지운다.
+
 사용자가 고칠 수 있는 자리는 `~/.config/deck/` 이다: `chrome-flags`, `desktop-env`(환경 변수), `desktop-software`(KDE 를 소프트웨어로), `desktop-no-gpu`.
 
-**데스크탑** (`deck-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이나 클립보드 다리가 죽으면 `deck-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `deck-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). KWin 이 GPU 를 못 얻었을 때도 한 번 그렇게 한다 ([F-154](FINDINGS.md#f-154)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Firefox, Konsole 이다 (결정 60·93).
+**데스크탑** (`deck-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이나 클립보드 다리가 죽으면 `deck-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `deck-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). KWin 이 GPU 를 못 얻었을 때도 한 번 그렇게 한다 ([F-154](FINDINGS.md#f-154)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Firefox, Konsole 이다 (결정 60·93). 게스트에서 돌지 않는 것(Discover·snapd·파티션 관리자·bluedevil·태블릿 설정)은 넣지 않는다 (결정 104, 아래 '지운 앱').
 
 **손질** (`deck-desktop-tweaks.sh`): 맥 배치, 상단바, 패널 테마, ghostty. 예전 데스크탑을 쓰던 홈에서만 `deck-desktop` 이 읽는다. 앱 토글 단축키(Alt+1·T·F·, ⌘⌥D)는 걸지 않는다: 예전에 건 `deck-toggle-*` 항목과 KDE 기록은 KWin 이 뜨기 전에 치우고, 런처 확장이 깔려 있으면 Alt+1·T·F·, 를 그 앱 단축키로 한 번 넘긴다 (표시 `~/.config/deck/toggles-moved`, #199). ⌘⌥D 는 `starter-mac` 이 맡는다. 앱 0.5.0 까지 바탕에 깔던 터미널이 남긴 파일은 앱이 위의 목록으로, KDE 설정 속의 줄은 `deck-desktop` 이 켤 때 치운다 (`drop_desktop_term`, #188). 가르는 것은 두 스크립트에 같은 글로 있는 `tweaks_wanted` 이고, 켜 둔 표시는 `~/.config/deck/desktop-tweaks` 다. 깐 쪽의 표시는 `var/lib/deck/desktop-installed` 의 `look=` 이다. 패널 배치 스크립트(`usr/local/share/deck/desktop-tweaks/updates/*.js`)는 손질을 켰을 때만 Plasma 의 갱신 폴더에 넣고, Plasma 가 사용자마다 한 번만 돌린다. 배치를 또 바꾸려면 새 이름의 스크립트를 더한다.
 

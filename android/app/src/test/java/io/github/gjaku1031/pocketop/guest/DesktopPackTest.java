@@ -47,4 +47,19 @@ class DesktopPackTest {
         for (String path : new String[] {"usr/share/wallpapers/Next/metadata.json", "usr/bin/konsole", "usr/bin/firefox"})
             assertEquals(path, DesktopPack.RULE.map(path, false));
     }
+
+    @Test
+    void 팩의_파일_목록은_따로_꺼내_둔다() {
+        assertEquals("var/lib/deck/pack/lists/kate.list", DesktopPack.RULE.map("var/lib/dpkg/info/kate.list", false));
+        assertEquals("var/lib/deck/pack/lists/libc6:arm64.list", DesktopPack.RULE.map("var/lib/dpkg/info/libc6:arm64.list", false));
+        for (String path : new String[] {"var/lib/dpkg/info/kate.md5sums", "var/lib/dpkg/info/kate.postinst", "var/lib/dpkg/info/x/y.list"})
+            assertEquals(path, DesktopPack.RULE.map(path, false), "목록 말고는 그 자리에");
+    }
+
+    @Test
+    void 앱_목록은_지금_팩에서_뽑은_것이다() throws IOException {
+        // 팩을 바꾸면 tools/rootfs/desktop-apps-list.py 로 다시 뽑는다 (결정 104): 지운 앱을 가리는 후보다
+        String first = Files.readAllLines(Path.of("../../guest/rootfs/usr/local/share/pocketop/desktop-apps.list")).get(0);
+        assertEquals("# " + GuestManifest.DESKTOP.name, first);
+    }
 }

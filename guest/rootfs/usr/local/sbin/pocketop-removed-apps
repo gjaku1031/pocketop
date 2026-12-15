@@ -1,0 +1,7 @@
+#!/bin/bash
+# Pocketop: 기본 데스크탑에 넣었는데 지금 없는 앱을 apt 가 다시 깔지 않게 한다 (결정 104). 하는 일은 /usr/local/lib/pocketop/removed_apps.py 의 머리글.
+# apt 의 훅(/etc/apt/apt.conf.d/70pocketop-removed), apt·apt-get 껍데기, 앱(데스크탑 팩을 풀기 전)이 부른다.
+# 이것이 실패해도 부른 쪽은 이어 간다: 데스크탑이 없거나 python3 이 없으면 할 일이 없다.
+[ -e /var/lib/deck/desktop-installed ] && [ -x /usr/bin/python3 ] || exit 0
+/usr/bin/python3 /usr/local/lib/pocketop/removed_apps.py "$@" || echo "pocketop-removed-apps: $1 failed ($?)" >&2
+exit 0

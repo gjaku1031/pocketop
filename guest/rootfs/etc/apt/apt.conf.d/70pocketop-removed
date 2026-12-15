@@ -1,0 +1,4 @@
+// Pocketop: 기본 데스크탑에 넣었는데 지금 없는 앱을 적고 apt 가 다시 깔지 않게 막는다 (결정 104, /usr/local/sbin/pocketop-removed-apps).
+//   dpkg 가 돈 뒤: 지운 앱은 적고, 다시 깐 앱은 뺀다. 목록을 받은 뒤: 갱신 전에 손으로 지운 앱을 적는다.
+DPkg::Post-Invoke { "[ ! -x /usr/local/sbin/pocketop-removed-apps ] || /usr/local/sbin/pocketop-removed-apps sync"; };
+APT::Update::Post-Invoke { "[ ! -x /usr/local/sbin/pocketop-removed-apps ] || /usr/local/sbin/pocketop-removed-apps sync"; };

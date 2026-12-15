@@ -24,7 +24,7 @@ def status(*blocks):
     return "".join(b.rstrip("\n") + "\n\n" for b in blocks)
 
 
-class MergeTest(unittest.TestCase):
+class Rootfs(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = self.tmp.name
@@ -72,6 +72,8 @@ class MergeTest(unittest.TestCase):
             sys.stdout.close()
             sys.stdout = out
 
+
+class MergeTest(Rootfs):
     def test_status_는_팩이_새로_넣은_패키지만_더한다(self):
         self.assertEqual(0, self.merge())
         got = dp.parse_status(os.path.join(self.root, "var/lib/dpkg/status"))
@@ -193,6 +195,57 @@ class MergeTest(unittest.TestCase):
         self.put("var/lib/deck/desktop-packages", "kwin-wayland\n")
         self.assertEqual(dp.merge(self.root), 0)
         self.assertFalse(os.path.exists(os.path.join(self.root, "var/lib/deck/desktop-pack-names")))
+
+
+class LeftOutTest(Rootfs):
+    """들이지 않는 것 (결정 104): 돌지 않아 기본에서 뺀 것과 사람이 지운 앱. 상태에 넣지 않고 앱이 푼 파일을 걷는다"""
+
+    def setUp(self):
+        super().setUp()
+        lists, info = "var/lib/deck/pack/lists", "var/lib/dpkg/info"
+        os.makedirs(os.path.join(self.root, lists))
+        os.makedirs(os.path.join(self.root, info))
+        self.put("var/lib/deck/pack/status", self.get("var/lib/deck/pack/status") + status(pkg("snapd", "2.78"), pkg("elisa", "25.12")))
+        self.put("var/lib/deck/pack/triggers-File", "/usr/share/mime shared-mime-info\n/usr/lib/snapd snapd\n")
+        # 앱이 따로 꺼내 둔 팩의 파일 목록과, 앱이 이미 푼 파일 (이미 있던 것은 덮지 않았다)
+        for name, paths in (("snapd", "/usr\n/usr/lib/snapd\n/usr/lib/snapd/snapd\n/usr/share/vim/shared\n"),
+                            ("elisa", "/usr/bin/elisa\n/etc/xdg/elisarc\n"),
+                            ("vim-runtime", "/usr/share/vim/shared\n/usr/share/vim/vim91/doc/tags\n"),
+                            ("kwin-wayland:arm64", "/usr/bin/kwin_wayland\n")):
+            self.put("%s/%s.list" % (lists, name), paths)
+        for p in ("usr/lib/snapd/snapd", "usr/share/vim/shared", "usr/bin/elisa", "etc/xdg/elisarc",
+                  "%s/snapd.md5sums" % info, "%s/snapd.postinst" % info):
+            os.makedirs(os.path.dirname(os.path.join(self.root, p)), exist_ok=True)
+            self.put(p, "x")
+
+    def has(self, rel):
+        return os.path.lexists(os.path.join(self.root, rel))
+
+    def test_돌지_않는_것은_상태에도_파일에도_없다(self):
+        self.assertEqual(0, self.merge())
+        names = {k[0] for k in dp.parse_status(os.path.join(self.root, "var/lib/dpkg/status"))}
+        self.assertNotIn("snapd", names)
+        self.assertIn("elisa", names, "사람이 지우지 않은 앱은 그대로")
+        self.assertFalse(self.has("usr/lib/snapd"))
+        self.assertTrue(self.has("usr/share/vim/shared"), "더한 패키지도 가진 파일은 남는다")
+        self.assertFalse(self.has("var/lib/dpkg/info/snapd.md5sums") or self.has("var/lib/dpkg/info/snapd.postinst"))
+        self.assertNotIn("snapd", self.get("var/lib/dpkg/triggers/File"))
+        self.assertTrue(self.has("var/lib/dpkg/info/vim-runtime.list") and self.has("var/lib/dpkg/info/kwin-wayland:arm64.list"),
+                        "더한 패키지의 목록은 dpkg 자리로")
+        self.assertFalse(self.has("var/lib/dpkg/info/snapd.list"))
+
+    def test_사람이_지우고_설정만_남은_앱은_다시_풀린_것을_걷는다(self):
+        cur = self.get("var/lib/dpkg/status")
+        self.put("var/lib/dpkg/status", cur + "\n" + pkg("elisa", "25.12").replace("install ok installed", "deinstall ok config-files")
+                 + "Conffiles:\n /etc/xdg/elisarc 0\n")
+        self.put("var/lib/dpkg/info/elisa.list", "/etc/xdg/elisarc\n")   # dpkg 는 지운 패키지의 목록에 설정만 남긴다
+        os.makedirs(os.path.join(self.root, "var/lib/pocketop"))
+        self.put("var/lib/pocketop/removed-apps", "elisa\n")
+        self.assertEqual(0, self.merge())
+        self.assertFalse(self.has("usr/bin/elisa"))
+        self.assertTrue(self.has("etc/xdg/elisarc"), "설정은 dpkg 의 것이라 남긴다")
+        self.assertEqual("/etc/xdg/elisarc\n", self.get("var/lib/dpkg/info/elisa.list"))
+        self.assertIn("deinstall ok config-files", self.get("var/lib/dpkg/status"))
 
 
 class PackListTest(unittest.TestCase):

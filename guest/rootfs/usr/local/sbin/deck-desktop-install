@@ -143,8 +143,13 @@ apt-mark hold "${HOLD[@]}" >/dev/null
 
 say "5/6 Firefox (Mozilla 저장소)" "5/6 Firefox (from the Mozilla repository)"
 rm -f /etc/apt/apt.conf.d/20auto-upgrades /etc/apt/apt.conf.d/50unattended-upgrades
-# 저장소를 못 받아도 데스크탑 설치는 끝까지 간다: 팩에 든 Firefox 가 이미 있다
-/usr/local/sbin/deck-firefox-install || true
+# 저장소를 못 받아도 데스크탑 설치는 끝까지 간다: 팩에 든 Firefox 가 이미 있다.
+# 사람이 지운 Firefox 는 다시 깔지 않는다 (결정 104). 다시 쓰려면 apt install firefox 나 deck-firefox-install 을 손으로
+if grep -qx firefox /var/lib/pocketop/removed-apps 2>/dev/null; then
+  t "   Firefox 는 지운 앱이라 깔지 않음" "   Firefox was removed, so it isn’t installed again"
+else
+  /usr/local/sbin/deck-firefox-install || true
+fi
 # 새로 깐 데스크탑의 터미널은 팩에 든 Konsole 이다. 손질을 쓰던 데스크탑만 ghostty 하나로 (#25): Konsole(#209, konsole-kpart 는
 # Dolphin·Kate 터미널 패널용으로 남김)과 처음 rootfs 에 있던 foot(#277) 을 지운다
 if [ $LOOK = tweaks ]; then
@@ -183,4 +188,6 @@ if [ -s "$MARK" ]; then
 fi
 printf 'pack=%s\nlook=%s\nkde=%s\nkwin=%s\nmesa=%s\n' "$PACK_ID" "$LOOK" "$kde" "$(dpkg-query -W -f='${Version}' kwin-wayland 2>/dev/null)" "${MESA_URL##*/}" > "$MARK.new"
 mv "$MARK.new" "$MARK"
+# 기본에 넣지 않은 것과 지운 앱을 적고 apt 가 다시 깔지 않게 막는다 (결정 104). 표시가 있어야 돈다
+/usr/local/sbin/pocketop-removed-apps sync
 say "끝: 데스크탑 $PACK_ID (KDE $kde, Mesa ${MESA_URL##*/})" "Done: desktop $PACK_ID (KDE $kde, Mesa ${MESA_URL##*/})"

@@ -183,6 +183,11 @@ jobs:
       - name: guest desktop_pack.py 시험
         run: python3 tools/rootfs/desktop_pack_test.py
 
+      # 기본에 넣었는데 지금 없는 앱(결정 104): 무엇을 적고 걷는지, 임시 폴더로 1초.
+      # 진짜 apt 가 되살리지 않고 apt install 은 깔리는지는 손으로: tools/rootfs/removed-apps-apt-test.sh (docker, 1~2분)
+      - name: 지운 앱 시험
+        run: python3 tools/rootfs/removed_apps_test.py
+
       # 패키지가 청하는 시스템 계정을 만드는 게스트 프로그램(#167): 임시 폴더의 passwd·group 으로, 1초
       - name: guest sysusers 시험
         run: python3 tools/rootfs/sysusers_test.py

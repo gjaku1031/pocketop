@@ -628,6 +628,8 @@ public final class GuestInstall {
         fetch(GuestManifest.TURNIP, turnip, ShownText.of(R.string.install_get_gpu));
         fetch(GuestManifest.DESKTOP, pack, ShownText.of(R.string.install_get_desktop));
 
+        // 깔린 데스크탑에서 사람이 손으로 지운 앱을 팩을 풀기 전에 적는다 (결정 104): 풀고 나면 비었던 자리가 다시 차서 알 수 없다
+        guest(false, "/usr/local/sbin/pocketop-removed-apps", "sync");
         step(ShownText.of(R.string.install_unpack_desktop));
         DesktopPack.clearAside(root);
         // zstd 는 Java 에 없다: 1단계가 깐 게스트 zstd 가 풀어 주는 tar 를 앱이 읽는다 (게스트는 files/ 를 같은 경로로 본다)
@@ -754,15 +756,21 @@ public final class GuestInstall {
         line("   " + Texts.get(R.string.install_got, pin.name, pin.size));
     }
 
-    /** 게스트 스크립트를 돌리고 나오는 글을 로그로. "== " 로 시작하는 줄은 단계 이름이 된다 */
+    /** 게스트 스크립트를 돌리고 나오는 글을 로그로. "== " 로 시작하는 줄은 단계 이름이 된다. 돌기 시작하면 그만둘 수 없다 */
     private void guest(String script, String... args) throws IOException {
+        guest(true, script, args);
+    }
+
+    /** @param commit 거짓이면 그만두기를 막지 않는다: 끊겨도 되는 짧은 일 */
+    private void guest(boolean commit, String script, String... args) throws IOException {
         String[] argv = new String[args.length + 1];
         argv[0] = script;
         System.arraycopy(args, 0, argv, 1, args.length);
         ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", argv);
         pb.redirectErrorStream(true);
         pb.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
-        noReturn();
+        if (commit) noReturn();
+        else checkStop();
         changed();
         Process p = pb.start();
         guestProcess = p;
