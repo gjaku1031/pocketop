@@ -1,6 +1,6 @@
 #!/bin/bash
 # 컨테이너 안 (tools/rootfs/desktop-ext-test.sh keys 가 부른다, #175): 터미널과 런처가 깔자마자 쥐는 전역 단축키가 없는지, 1.1.0 에서 올린 뒤에도
-# 찌꺼기가 없고 사람이 고른 것은 남는지를 진짜 KDE 에서 본다. 1.1.0 의 묶음은 /out/old 에 있다. 줄마다 ok 나 FAIL
+# 찌꺼기가 없고 사람이 고른 것은 남는지를 진짜 KDE 에서 본다. 1.1.0 의 묶음은 /out/old 에 있다. 줄마다 ok 나 FAIL 시스템 설정에서 직접 건 키와 겹친 런처의 키, 빈 키로 굳은 런처 항목이 풀리는지도 본다 (#200)
 set -u
 export HOME=/root XDG_RUNTIME_DIR=/tmp/xdg LANG=C.UTF-8 XDG_CURRENT_DESKTOP=KDE XDG_MENU_PREFIX=plasma-
 export WAYLAND_DISPLAY=wayland-5 QT_QPA_PLATFORM=wayland GDK_BACKEND=wayland
@@ -17,11 +17,13 @@ T=desktop-terminal L=launcher
 OLD=$'Alt+1=browser\nAlt+T=terminal\nAlt+F=files\nAlt+,=settings'
 conf() { echo "/root/.config/pocketop/ext/$1/settings.json"; }
 save() { mkdir -p "$(dirname "$(conf "$1")")"; python3 -c 'import json, sys; json.dump(json.loads(sys.argv[2]), open(sys.argv[1], "w"))' "$(conf "$1")" "$2"; }
-# 앱 대신: 설정값을 적는다 (pocketop-ext set)
+# 앱 대신: 설정값을 적는다 (pocketop-ext set). 알림은 /tmp/notified 에
 cat > /usr/local/bin/pocketop-ext <<'P'
 #!/usr/bin/python3
 import json, os, sys
 f = os.environ["POCKETOP_EXT_CONFIG"] + "/settings.json"
+if sys.argv[1] == "notify":
+    open("/tmp/notified", "a").write(sys.argv[-1] + "\n"); sys.exit()
 v = json.load(open(f)); assert sys.argv[1] == "set"; v[sys.argv[2]] = sys.argv[3]; json.dump(v, open(f, "w"))
 P
 chmod +x /usr/local/bin/pocketop-ext
@@ -90,6 +92,29 @@ eq "⌘C·⌘V 를 켜면 KDE 의 ⌘V 가 풀리고 끄면 돌아온다" "none 
 save $T '{"cmd-copy-paste": true}'; down; up; setup; a=$(paste_key); t_remove; sleep 2
 eq "꺼져 있을 때 켠 것은 다음에 뜰 때, 지우면 돌아온다" "none Meta+V" "$a $(paste_key)"
 clean "끝"
+
+# ---------- 시스템 설정에서 직접 건 키와 겹침, 빈 키로 굳은 항목 (#200) ----------
+ALT_V=134217814
+l_file() { grep -lFx "X-Pocketop-Key=$1" $APPS/pocketop-launcher-key-*.desktop; }
+l_key() { local f; f=$(l_file "$1"); [ -n "$f" ] && key "${f##*/}"; }
+l_placed() { grep -qs '^X-KDE-Shortcuts=' "$(l_file "$1")" && echo placed || echo none; }
+forget() { # forget <항목.desktop>: 데스크탑이 꺼진 동안 kglobalshortcutsrc 에서 그 묶음을 지운다
+  awk -v g="[services][$1]" '/^\[/ { skip = ($0 == g) } !skip' $RC > $RC.new && mv $RC.new $RC; }
+down; printf '\n[services][org.kde.kate.desktop]\n_launch=Alt+V\n' >> $RC; up   # 시스템 설정에서 Kate 에 건 Alt+V: 실행 항목에는 없다
+install_ $L; save $L '{"keys": "Alt+V=org.kde.kate"}'; rm -f /tmp/notified
+run $L "" env POCKETOP_SETTING=keys POCKETOP_VALUE=Alt+V=org.kde.kate $L keys; sleep 3
+eq "시스템 설정에서 건 키는 런처가 걸지 않고 알린다" "$ALT_V/none/1" "$(key org.kde.kate.desktop)/$(l_placed Alt+V)/$(grep -c 'Alt+V' /tmp/notified)"
+down; forget org.kde.kate.desktop; up; run $L "" $L keys; sleep 3
+eq "시스템 설정에서 지우면 데스크탑을 다시 켤 때 걸린다" "$ALT_V/placed" "$(l_key Alt+V)/$(l_placed Alt+V)"
+# 앱 0.5.2 까지의 런처가 겹친 키를 걸어 KDE 가 빈 키로 기억한 것 (손질이 없는 홈)
+was_at=$(l_file Alt+V); was_at=${was_at##*/}
+down; forget "$was_at"; printf '\n[services][%s]\n_launch=\n' "$was_at" >> $RC; up
+eq "빈 키로 굳은 항목: KDE 가 그 항목의 키를 0 으로 답한다" 0 "$(key "$was_at")"
+run $L "" $L keys; sleep 3; now_at=$(l_file Alt+V); now_at=${now_at##*/}
+eq "런처가 기억이 없는 자리로 옮겨 Alt+V 가 걸린다" "$ALT_V/moved" "$(l_key Alt+V)/$([ "$now_at" != "$was_at" ] && echo moved)"
+down; up; run $L "" $L keys; sleep 3
+eq "다시 로그인해도 그 자리에서 걸려 있다" "$ALT_V/$now_at" "$(l_key Alt+V)/$(f=$(l_file Alt+V); echo "${f##*/}")"
+l_remove; wipe
 
 echo "끝까지 돌았음"
 pkill -x plasmashell; pkill -x kwin_wayland

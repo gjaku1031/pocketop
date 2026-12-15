@@ -7,7 +7,7 @@
 # motion 을 주면 막대의 톱니바퀴와 마스코트가 켠 동안에만 움직이는지 본다 (#179, plasma-container/motion.sh).
 # find-window 를 주면 모니터 검색창의 창 찾기(guest/assets/linux/pocketop-favourite.py 의 windows·focus)를 본다 (#160, plasma-container/find-window.sh).
 # menu-hangul 을 주면 앱 메뉴를 열고 바로 친 첫 글자가 한글이 되는지 본다 (F-171, plasma-container/menu-hangul.sh).
-# keys 를 주면 깔자마자 쥐는 전역 단축키가 없는지, 1.1.0 에서 올린 뒤에 찌꺼기가 없는지 본다 (#175, plasma-container/ext-keys.sh).
+# keys 를 주면 깔자마자 쥐는 전역 단축키가 없는지, 1.1.0 에서 올린 뒤에 찌꺼기가 없는지, 런처가 겹친 키와 굳은 항목을 다루는지 본다 (#175, #200, plasma-container/ext-keys.sh).
 # usage: tools/rootfs/desktop-ext-test.sh [keys|window|menu-key|menu-hangul|desk|motion|find-window]   로그는 끝에 알리는 폴더에. 처음에는 이미지를 만드느라 몇 분 걸린다
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
