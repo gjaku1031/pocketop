@@ -86,9 +86,9 @@
       "id": "wine",
       "repository": "https://github.com/gjaku1031/pocketop",
       "path": "extensions/wine",
-      "version": "1.0.0",
-      "commit": "87d70fc6cf369bd5ca7c7afd7bc84937c690c26b",
-      "sha256": "a702f5275d3fd36b81cb4f39779e6c0ec3090645d2f765fb15f328b56b0214bf",
+      "version": "1.0.1",
+      "commit": "dbee9dbc7cea57da92ae7b06b6217e9487dd2d76",
+      "sha256": "4ebe5ea9cd6ce042198445e791bc73f6a70a591d4f17ec1da2b858c18cd9414c",
       "component": true
     },
     {
