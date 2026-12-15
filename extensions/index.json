@@ -14,9 +14,9 @@
       "id": "ssh",
       "repository": "https://github.com/gjaku1031/pocketop",
       "path": "extensions/ssh",
-      "version": "1.4.0",
-      "commit": "be8544b0e28bd58f432335f3e7b478bb9b62b5d2",
-      "sha256": "d8f610bb0adec6a41bfc2efb6a9de8d0ebbd88de847e96c9fe0f1b102ab4a2e7",
+      "version": "1.4.1",
+      "commit": "86bf32037612434e512a26ef74bb8862dd6f979f",
+      "sha256": "f2a368a919ab11a3de3d87039b42cf1e383cb91ea13bce1f06302d0c4782423b",
       "recommended": "checked",
       "partOf": "starter-pack"
     },
