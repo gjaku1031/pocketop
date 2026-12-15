@@ -44,7 +44,7 @@ LOG = re.compile(r"\bLog\s*\.\s*(?:v|d|i|w|e|wtf|println)\s*\(")
 # 로그 도우미: 첫 문장이 Log.x( 인 String 줄을 받는 void 메서드. 그 이름의 호출도 로그로 본다
 LOG_HELPER = re.compile(r"\bvoid\s+(\w+)\s*\(\s*String\s+\w+[^)]*\)\s*\{\s*(?:android\.util\.)?Log\s*\.\s*(?:v|d|i|w|e|wtf)\s*\(")
 # 화면이 아닌 길을 가리키는 글 (#31). 조사 앞의 빈칸은 있어도 없어도 잡는다. "adb 로 붙은 컴퓨터" 는 시키는 것이 아니라 알리는 글이다 (개발자 옵션)
-NO_SCREEN = re.compile(r"(?:Claude|클로드)\s*(?:에게|한테|더러)|\badb\s*로(?![가-힣]|\s*붙은)|(?i:\b(?:tell|ask)\s+Claude\b|(?<!connected )\b(?:with|over|via|using|through)\s+adb\b)")
+NO_SCREEN = re.compile(r"(?:Claude|클로드)\s*(?:에게|한테|더러)|\badb\s*로(?![가-힣]|\s*(?:붙은|연결된))|(?i:\b(?:tell|ask)\s+Claude\b|(?<!connected )\b(?:with|over|via|using|through)\s+adb\b)")
 
 
 def mask(src):
@@ -368,7 +368,7 @@ def selftest():
         if scan(mask(OK)):
             sys.exit("selftest: Ok.java 에서 위반을 찾음: %s" % scan(mask(OK)))
         got = [n for n, _ in no_screens(LOST)]
-        if no_screens('"adb 로 붙은 컴퓨터가" "a computer connected with adb can"') or len(no_screens('"adb 로 붙이세요" "install with adb"')) != 2:
+        if no_screens('"adb 로 붙은 컴퓨터가" "adb로 연결된 컴퓨터가" "a computer connected with adb can"') or len(no_screens('"adb 로 붙이세요" "install with adb"')) != 2:
             sys.exit("selftest: adb 로 붙은 컴퓨터를 알리는 글과 시키는 글을 못 가름")
         if got != [4, 5, 7]:
             sys.exit("selftest: Lost.java 의 위반 줄이 [4, 5, 7] 이어야 하는데 %s" % got)

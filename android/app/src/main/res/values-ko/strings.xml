@@ -640,7 +640,7 @@
     <string name="pacer_not_used">무선 디버깅 쓰지 않음</string>
     <string name="pacer_not_used_text">설정 &gt; 연결과 권한의 ‘무선 디버깅 사용’이 꺼져 있음. 모니터를 기준 화면으로 쓰려면 켜기</string>
     <string name="pacer_no_guest">우분투 없음</string>
-    <string name="pacer_no_guest_text">우분투 설치 후 사용 가능 (우분투의 adb로 무선 디버깅에 연결)</string>
+    <string name="pacer_no_guest_text">우분투 설치 후 사용 가능 (우분투의 adb가 무선 디버깅에 연결)</string>
     <string name="pacer_not_paired">페어링 필요</string>
     <string name="pacer_not_paired_text">무선 디버깅에 한 번 페어링 필요. 그 뒤로는 모니터를 연결할 때마다 자동</string>
     <string name="pacer_installing">adb 설치 중</string>
