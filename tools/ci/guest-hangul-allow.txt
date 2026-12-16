@@ -33,23 +33,7 @@ guest/assets/linux/pocketop-kwin.sh	[pocketop] 앞 데스크탑의 KWin 이 GPU 
 guest/assets/linux/pocketop-desktop.sh	/^PocketopDesktopTerm\(Front\)\{0,1\}=.*바탕 터미널/d
 guest/assets/linux/pocketop-desktop.sh	^PocketopDesktopTerm.*바탕 터미널
 # --- 기본에서 빠져 확장으로 나갈 것 (#25: 맥 배치·상단바·패널 테마·ghostty·앱 토글). 확장으로 옮길 때 두 언어로
-guest/assets/linux/pocketop-desktop-tweaks.sh	\n# Pocketop 기본값 (#412): 알림은 폰으로만, ⌘C·⌘V. 이 줄이 읽는 값이 이 파일의 같은 키를 이깁니다: 빼거나 바꾸려면 이 줄을 지우세요\nconfig-file = ?%s\n
-guest/assets/linux/pocketop-layout-dedupe.py	[pocketop] 두 벌로 저장된 배치를 하나로: 
-guest/assets/linux/pocketop-layout-dedupe.py	위젯 
-guest/assets/linux/pocketop-layout-dedupe.py	패널 
 guest/assets/linux/pocketop-toggle.sh	// front: 보통 창(탭바·주소줄)을 화면 전체로 (전체화면 F11 은 아니다)
 guest/assets/linux/pocketop-toggle.sh	pocketop-toggle: $1 창이 뜨지 않음
 guest/rootfs/usr/local/lib/pocketop/pocketop-bar-say	pocketop-bar-say: Pocketop 에 닿지 못함 (
 guest/rootfs/usr/local/lib/pocketop/pocketop-bar-say	pocketop-bar-say: Pocketop 에 닿지 못함 (
-guest/rootfs/usr/share/plasma/desktoptheme/pocketop/metadata.json	Pocketop: 위 막대(north) 바탕만 모니터 상단 바 색 (CRUST, 아래 1px MANTLE). 독·팝업은 기본 테마(Breeze) 모양에 Breeze Dark 색
-guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopOps.qml	방금
-guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopOps.qml	분 전
-guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopOps.qml	시간 전
-guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopOps.qml	일 전
-guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml	pocketop-bar: 창 닫힘 
-guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml	pocketop-bar: 창 열림 
-guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml	마지막 값 · 
-guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml	분 전
-guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml	연결
-guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml	일월화수목금토
-guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/metadata.json	Pocketop 상태

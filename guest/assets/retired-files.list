@@ -286,3 +286,91 @@ usr/local/share/deck/fonts/
 usr/share/plasma/desktoptheme/deck/
 usr/local/lib/deck/
 usr/local/share/deck/
+
+# 예전 손질 (#187, 앱 0.5.5): 맥 배치·상단바·패널 테마·ghostty 설정. 예전 데스크탑을 쓰던 우분투에만 놓던 것이다. 같은 모양은 확장 starter 가
+# 게스트 홈(~/.local/share/plasma)에 따로 둔다. 해시는 guest/assets/linux/pocketop-desktop-tweaks.sh·pocketop-layout-dedupe.py 와 guest/rootfs 의 그 파일들의 모든 판
+11ad136fb250983699e0fe69815410053ef4004bfc02a421d6c33517dce45d8e usr/local/bin/pocketop-desktop-tweaks
+1e1157c552f6c5ae7a8973711acbb79a3c802f4fc32f7cc048203eb1c6a1877c usr/local/bin/pocketop-desktop-tweaks
+1ebdb0964bdc943b1dc086095b9b9ddde68e0b602563f48814b168617180191c usr/local/bin/pocketop-desktop-tweaks
+33a1e7d5ff385514acd1060492eac35e5c61f66d4afe1afba2ba5353f7ffc161 usr/local/bin/pocketop-desktop-tweaks
+3c2cc667240d334200f1ab738cf5f973c9c2ae3b93b443e12aec87199554ed18 usr/local/bin/pocketop-desktop-tweaks
+65342f3f5548ff0dae3c24b07b2a7a5dbb2f41958e068d628feed6ade32b2576 usr/local/bin/pocketop-desktop-tweaks
+6b22ff823f6b0a3de702fdb19917f790e97482625f01573ba13ffa22a6c4b879 usr/local/bin/pocketop-desktop-tweaks
+7a2d1bfe124b72cc275efdc349394e330d42912a50ded15c1f3b584739086ba2 usr/local/bin/pocketop-desktop-tweaks
+97f5146cf112e053e11b54a3473513b8da6c40abba786ad8f309cfafb0c33b63 usr/local/bin/pocketop-desktop-tweaks
+b4f4d5461dcdf5d845b267caab85d71deabbb13a9d6f28007c4526f8a9980001 usr/local/bin/pocketop-desktop-tweaks
+cf417656d2b2dab2adef4641725c61336254a700d816eebe16eded5fc81fd94d usr/local/bin/pocketop-desktop-tweaks
+d1a47710b43360746557050103de45e9e2126743bc204ef8844d06ef6b0e3e30 usr/local/bin/pocketop-desktop-tweaks
+65231a0d7db00f60cb5a90e3aa72a6149769a23d5db21f19e211a9ddd2809696 usr/local/bin/pocketop-layout-dedupe
+deaac70d7e785a5de53fed69a2c3cd2f6bda5018d16b16c077963005b80ab17e usr/local/bin/pocketop-layout-dedupe
+e5b8f3f87259bb4cff94bf7e2c23fa3799ef30130561ee3dfe8ac024a501ee4f usr/local/bin/pocketop-layout-dedupe
+8aa39c538d8098bd0f165e2fb23eda892e47f2f5bc2c8546d44897eb8512c679 usr/local/share/pocketop/desktop-tweaks/updates/pocketop-mac-layout-2.js
+934bbffef7115e7d121c26e3356ac2be9b2fffbd8ba1fb979193cd2817846299 usr/local/share/pocketop/desktop-tweaks/updates/pocketop-mac-layout-2.js
+f84e8e764cfec9020f6618dac9dc03fb6d29d1b2ba07f305a43dd79f0b464a45 usr/local/share/pocketop/desktop-tweaks/updates/pocketop-mac-layout-2.js
+15315b8d7748fe143ff185f6bf5693f1703ae252aab6edaeb7b4782a5fed047f usr/local/share/pocketop/desktop-tweaks/updates/pocketop-mac-layout.js
+4412dd34b4dd31b1b1ef99e3f6227705e2706c2dd6372d52155d9f13bd9e6cda usr/local/share/pocketop/desktop-tweaks/updates/pocketop-mac-layout.js
+64f862557f804c2ff1b5b69f694161aa0c4115960c3572e53b39c9dbfae16208 usr/local/share/pocketop/desktop-tweaks/updates/pocketop-mac-layout.js
+6b75041ab14a70b66dcee751feca13be25bbee3063b650cc504312fd7220e037 usr/local/share/pocketop/desktop-tweaks/updates/pocketop-mac-layout.js
+aa3fe5326dae3dad1e2c572f4c3ed29d4863e0b3196fab8bd9a0db5234618287 usr/local/share/pocketop/desktop-tweaks/updates/pocketop-mac-layout.js
+021e6858f2bd04fe11ab250f8f379775940143824bd2b5907711affc2de092c9 usr/local/share/pocketop/desktop-tweaks/updates/pocketop-tray-notify.js
+06b0e487a7f1bf9ddfc3d33c6abed90fabce7881bc37d530b5f00ddf7c1e9902 usr/local/share/pocketop/desktop-tweaks/updates/pocketop-tray-notify.js
+3aa2a4c34c160351d72918e0578f0ed266d7df9bcfb4ac404396ce7c14fd2b99 usr/local/share/pocketop/desktop-tweaks/updates/pocketop-tray-notify.js
+16aa0ea35fdb235a67cf7bb89c8e0c75a5069a7cb14385c9dec9a2e5c4b4782e usr/local/share/pocketop/desktop-tweaks/updates/pocketop-tray.js
+4f70771d6dc26244d67a255cb18ecd9111e4f33eb9ec8f730c6b7456e215bd7a usr/local/share/pocketop/desktop-tweaks/updates/pocketop-tray.js
+fd34a7e4b5b2a75f1605cf2296ed91c7cb2743d39571daaff9907bb0a447b3df usr/local/share/pocketop/desktop-tweaks/updates/pocketop-tray.js
+2341deb2957a3ebc354191078946f1f371302dd1fb013ec4b83c38a69cae9f79 usr/local/share/pocketop/desktop-tweaks/updates/pocketop-wallpaper.js
+8a477c9a7194953ec4abdcb14158bf8080b44824ff0175af7761bc2657af75e5 usr/local/share/pocketop/desktop-tweaks/updates/pocketop-wallpaper.js
+c08db48b307fe03834f0497d6e625579bd7be50cd962b951aae7aad83a103c8f usr/local/share/pocketop/desktop-tweaks/updates/pocketop-wallpaper.js
+f5c3b59d995a5376920809a1ef0193b0a0164fb23ef7d753cdc775a79e9d177e usr/local/share/pocketop/desktop-tweaks/updates/pocketop-wallpaper.js
+0e52103068d7a3928043ed944d04765a792e23ade4a220b070f7faae656aa9b3 usr/local/share/pocketop/ghostty.conf
+cb29ffafdbae8be3acc5f04954e60107681a94128da624a799a91f2bb5e815ec usr/local/share/pocketop/ghostty.conf
+e5c8995a50ed9ffe7a77f3d7b509ae933e017d57da75b7ab5da17afb51e1015a usr/local/share/pocketop/ghostty.conf
+de588a8b1c41fe73ffe1201f9d12c718a988ed8e1302929625a6e7c2bced7461 usr/share/plasma/desktoptheme/pocketop/LICENSE
+aa11bd77906602b8d3f3e37d4d33e700ce87fe827b6e326e7ed9a5029e1fcc06 usr/share/plasma/desktoptheme/pocketop/colors
+e3af269067725c1ddea13328e098067455a178b73aa682e8b00cf2ab60686f36 usr/share/plasma/desktoptheme/pocketop/colors
+1446b68d3aaa6a7741c79d60b6d63b954eedf7d51cafea5769db9074b105899d usr/share/plasma/desktoptheme/pocketop/metadata.json
+320036f2a68d524cad6820b84e97e98180e84230881a9fab91f8f0f6574a88a9 usr/share/plasma/desktoptheme/pocketop/metadata.json
+68db20ad90380188a0b14263bb99edb13271afb1324839defc7ceb540ecde3c6 usr/share/plasma/desktoptheme/pocketop/metadata.json
+85c60627e2c08f39af2fdd4fa233739ab1d084bd3aeaa3b3e63e199d5d9c7c43 usr/share/plasma/desktoptheme/pocketop/plasmarc
+ab84f4fcbe2207d59c23423446ee94d8d3a056574bd1127a86d1f11e524a6d36 usr/share/plasma/desktoptheme/pocketop/plasmarc
+8b2cf6314d533356286d12e57b1727e8c4cb26dbdc573d6757d3d154b94c1c2f usr/share/plasma/desktoptheme/pocketop/widgets/panel-background.svg
+a1eb5c3915100ce3b24b14e044ade8f2de43ba31a1f29e55ee775280ce6a0120 usr/share/plasma/desktoptheme/pocketop/widgets/panel-background.svg
+267bff563b49be20f377e4c292c4e12a2edd61c9afe86c9fb48ff06d7932317f usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/config/main.xml
+2eb6355c3f0a63cadbd5521d72a9fdfa7f5b1bbc26d6b6f76ddbff8e31cebf74 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/config/main.xml
+6a5a09474eeafa36d4b2e9d1e16dc654e558230193e800321ea9e4168f4da130 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/config/main.xml
+c586fc3734adbfbee49b55b23553014102876a53405e5ec296b07d1ffede3905 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/config/main.xml
+08b241120af774b7b2103189c14710b94d792fd4b44950cebcc06a286bf9aec9 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopClipboard.qml
+6db3ad475a1322baa1e3b675dad650ad9fac18c5c3455d6423e867e42c86e6d6 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopClipboard.qml
+0e43c17b32f5a6811d76e01d94b0f286fe7d645cd92ec76faa3a343864019acd usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopCover.qml
+9be52f6f235a1fe17a46c758449e76c883bc52bcb019323ea690ffbe393d8315 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopCover.qml
+b09f211f72e7f298c5ef91c355683086c092284c3f75e2126743d8abfef1586c usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopCover.qml
+096d7fd22506184ecc9d473b7796b95ae392bcd585ba595dd431f79258efa53e usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopDesk.qml
+4c9fd3419964451261e885d2196196c0677a4999b573b92099f6ed62c1c9b39a usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopDesk.qml
+9623169254232538dec5521c7e4e0d211891c78f311351b5448fef995072e97e usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopDesk.qml
+2b5b4191b23d6f96529e97479ab064eb4b206f77530b451d3d34ca91f2c24b4b usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopMotion.qml
+6f708058856ae6b5304804c60338d5ffc2f9daafe917b8d0408dbefdae719408 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopMotion.qml
+2fa1bfb23290fb396a5597e88a87eca80bccfa4fb90aafad68b5e62ec251dff9 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopOps.qml
+83e79ee84e7da1f001a88b00bd8b4c4a126e735f78fa4c47bf5856d428329fa8 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopOps.qml
+2d0d29e44d9070a01517d9f4e0e1466e5eabf6251067e0a564f3b3bbf9b83914 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopPopup.qml
+84d4864871edc97ea9901204e501d53ebf48b4961956f4e9ed759b5f3d3ff606 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopPopup.qml
+d93d7bca3916b563e74cd456b982e17bcd8c09c1ab16c9245b4b51777fce041a usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/PocketopPopup.qml
+0f687e70be56807088a4d2a8fc161986d00f1cb10939040050494b09ff31ef26 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml
+25eeceaff71fc8836075cc41805980d9d5cd4799afed0f390d205db784de42d7 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml
+39b623ad9695f8965b4b210a9765d6b71c1c51342d0f6189313fc4318dde8cb6 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml
+8d35ceeb9cf6f0d52849b77f7d7ced4008e202e8b0b0505267a40e47dd74ba1e usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml
+9ee1cd9e61d3a05ef82327ff020b8f356de06a4763032078e929be554da91f93 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml
+df50fea6b050a80953bbbc1508333e11bac785b8be5c8f59559eb66e1c7df64b usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml
+dfebcbbbb2a048d97007c2599e27c901ae8ccf6826451e1111c2628564af08b6 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml
+e929e9d5b45a0f9fdb3e59b76575fa3f515e61bbcca074b1935ffc28f64a8620 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml
+fc9aa1d60fadecae9c6f7d2d077a5529925ddfa04048faec777adcddbaffb89b usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml
+15da7c21648f5e07aa31488f18d81a81c30e4917f7e46e435d00cad569b01da7 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/metadata.json
+583d508ddeb89bcef6bfea16d9361a2a86076b535097b25e45e2132444b91227 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/metadata.json
+acf40dde627bef6c7908552d3a823d441dda21bb9c6d307d31f0a4f8e904e571 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/metadata.json
+usr/local/share/pocketop/desktop-tweaks/updates/
+usr/local/share/pocketop/desktop-tweaks/
+usr/share/plasma/desktoptheme/pocketop/widgets/
+usr/share/plasma/desktoptheme/pocketop/
+usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/
+usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/config/
+usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/
+usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/

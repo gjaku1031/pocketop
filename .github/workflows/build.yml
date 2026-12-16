@@ -197,16 +197,16 @@ jobs:
       - name: guest sysusers 시험
         run: python3 tools/rootfs/sysusers_test.py
 
-      # 데스크탑 맥 배치(#418): 위젯·값 파일 이름이 맞는지, 배치 스크립트를 가짜 Plasma API 로, 위젯 QML 이 읽히는지(#422, qmllint), 1초 (runner 에서 처음 한 번은 qmllint 받기로 1~2분).
-      # 배치 스크립트는 node 로 돌린다: runner 마다 node 가 있다고 기대하지 않아 setup-node 로 갖춘다 (CI 에서 node 가 없으면 시험이 실패한다)
+      # 데스크탑 위 막대 위젯(확장 starter, #421): 값 파일 이름이 맞는지, 위젯 QML 이 읽히는지(#422, qmllint), 1초 (runner 에서 처음 한 번은 qmllint 받기로 1~2분).
+      # 칩 고르기는 node 로 돌린다: runner 마다 node 가 있다고 기대하지 않아 setup-node 로 갖춘다
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       # 위젯 QML 시험(#422)이 쓰는 qmllint: runner 에 Qt 도구가 없어 PySide6 휠을 받아 사용자 캐시에 한 번 푼다 (tools/ci/qmllint.sh, pip·venv 없이)
-      - name: 데스크탑 맥 배치·위젯 QML 시험
+      - name: 데스크탑 위 막대 위젯 시험
         run: bash tools/rootfs/mac-desktop-test.sh
 
-      # 기본 데스크탑(#25): 새로 깔면 KDE 기본, 손질을 쓰던 데스크탑은 그대로, Firefox 저장소와 키, 주소 열기. 가짜 KDE 명령으로, 몇 초
+      # 기본 데스크탑(#25): 새로 깔아도 예전 손질 홈이어도 KDE 기본 (#187), Firefox 저장소와 키, 주소 열기. 가짜 KDE 명령으로, 몇 초
       - name: 기본 데스크탑 시험
         run: bash tools/rootfs/desktop-default-test.sh
 
@@ -221,10 +221,6 @@ jobs:
       # 데스크탑 지우기(#17)가 사용자가 깐 것과 전부터 있던 것을 남기는지: 가짜 apt 로, 1초
       - name: 데스크탑 지우기 시험
         run: bash tools/rootfs/desktop-remove-test.sh
-
-      # 두 벌로 저장된 상단바 칩·독을 하나로(#47): 똑같은 것만 지우고 사용자가 바꾼 배치는 그대로인지, 1초
-      - name: 데스크탑 배치 정리 시험
-        run: python3 tools/rootfs/layout-dedupe-test.py
 
       # 게스트 데스크탑의 키보드 배열(#30): 고른 배열을 KWin 설정에 쓰는 도우미를 가짜 kwriteconfig6 로. 같은 값이면 건드리지 않는지, 1초
       - name: 게스트 키보드 배열 시험
