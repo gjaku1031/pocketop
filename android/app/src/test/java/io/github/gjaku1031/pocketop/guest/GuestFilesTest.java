@@ -112,21 +112,14 @@ class GuestFilesTest {
     /** 확장이 선언하지 못하는 경로 (규격 6장): 목록의 파일에 더해 앱이 따로 넣는 것까지 */
     @Test void 앱의_파일_목록에_앱이_넣는_것이_모두_있다() throws IOException {
         apk("hook-1");
-        GuestFiles.writeOwned(source, root(), true);
+        GuestFiles.writeOwned(source, root());
         List<String> owned = Arrays.asList(read("usr/local/share/pocketop/guest-files.list").split("\n"));
         for (String path : List.of("/usr/local/sbin/pocketop-guest-setup", "/" + LinuxRuntime.HOOK, "/usr/local/bin/pocketop-open", "/usr/local/bin/pocketop-desktop",
-                "/usr/local/share/pocketop/fonts/Pretendard-Bold.otf", "/usr/local/bin/herdr", "/etc/passwd", "/etc/pocketop/pulse.pa", "/usr/local/share/pocketop/guest-files.list"))
+                "/usr/local/share/pocketop/fonts/Pretendard-Bold.otf", "/usr/local/lib/pocketop/timezone.sh", "/etc/passwd", "/etc/pocketop/pulse.pa", "/usr/local/share/pocketop/guest-files.list"))
             assertTrue(owned.contains(path), path);
         assertTrue(owned.stream().allMatch(p -> p.startsWith("/") && !p.startsWith("//")), owned.toString());
         assertFalse(new File(root(), "usr/local/share/pocketop/guest-files.list.new").exists());
-    }
-
-    @Test void herdr_를_쓰지_않던_우분투에서는_그_자리가_확장의_것이다() throws IOException {
-        apk("hook-1");
-        GuestFiles.writeOwned(source, root(), false);
-        String owned = read("usr/local/share/pocketop/guest-files.list");
-        assertFalse(owned.contains("herdr"), owned);
-        assertTrue(owned.contains("/usr/local/lib/pocketop/timezone.sh"), "시간대는 누구에게나");
+        assertTrue(owned.stream().noneMatch(p -> p.contains("herdr")), "앱의 herdr 는 없어졌다: 그 자리는 확장의 것이다 (#187)");
     }
 
     /** 표에 없는 파일을 넣으면 확장이 그 자리를 가로챌 수 있다: guest/assets/linux 의 것은 모두 표에 있어야 한다 */
@@ -134,7 +127,6 @@ class GuestFilesTest {
         List<String> table = new java.util.ArrayList<>();
         for (GuestScripts.Script g : GuestScripts.BASE) table.add(g.asset());
         for (GuestScripts.Script g : GuestScripts.DESKTOP) table.add(g.asset());
-        for (GuestScripts.Script g : GuestScripts.HERDR) table.add(g.asset());
         for (String name : new File("../../guest/assets/linux").list())
             if (!name.equals("pocketop-machine-probe")) assertTrue(table.contains(name), name);   // 붙은 머신으로 보내는 것이라 게스트에 넣지 않는다
     }

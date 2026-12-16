@@ -136,14 +136,11 @@
     <string name="shell_pairing_lost">페어링 해제됨 — 설정 &gt; 연결과 권한에서 ‘페어링’</string>
     <string name="shell_stopped">멈춤</string>
     <string name="shell_ended">셸 종료됨 (다시 연결 중)</string>
-    <!-- 패인 알림 명령 alerts_list·alerts_mute·alerts_unmute 의 설명과 답 (mcp/AlertCommands, connect/AlertMute·MachineLink).
+    <!-- 알림 명령 alerts_list·alerts_mute·alerts_unmute 의 설명과 답 (mcp/AlertCommands).
          '. ' 로 시작하는 글은 앞 글 뒤에 이어 붙는다 -->
     <string name="alerts_list_title">알림의 대상 보기</string>
-    <string name="alerts_list_desc">herdr 머신마다 에이전트 패인과, 그 패인의 폰 알림(진동·알림)이 꺼졌는지, 머신의 끄기 목록(~/.config/deck/alert-mute)에 적힌 이름을 보인다.</string>
     <string name="alerts_mute_title">대상의 알림 끄기</string>
-    <string name="alerts_mute_desc">herdr 패인의 폰 알림(진동·알림)을 끈다. 다음 알림부터 듣는다. 패인 이름은 alerts_list에 보이는 것, worker-*처럼 *로 묶을 수도 있다. 되돌리기는 alerts_unmute.</string>
     <string name="alerts_unmute_title">대상의 알림 켜기</string>
-    <string name="alerts_unmute_desc">alerts_mute로 끈 이름을 목록에서 빼 폰 알림을 다시 받는다. 목록에 적힌 글 그대로 준다 (묶음 worker-*로 껐으면 worker-*).</string>
     <string name="alerts_list_targets_desc">확장마다 폰 알림의 대상(서버의 패널, 작업, 알림의 종류처럼 확장이 무엇의 알림인지 적은 글)과 그 알림이 꺼졌는지 보인다. Pocketop이 켜진 뒤 알림을 보낸 대상과 꺼 둔 대상이 나온다.</string>
     <string name="alerts_mute_targets_desc">확장의 알림 가운데 대상 하나만 폰에 오지 않게 한다 (소리, 진동, 모니터 구석의 알림까지). 다음 알림부터 듣는다. 확장의 id와 대상은 alerts_list에 보이는 그대로 준다. 되돌리기는 alerts_unmute.</string>
     <string name="alerts_unmute_targets_desc">꺼 둔 대상의 알림을 다시 받는다. 확장의 id와 대상은 alerts_list에 보이는 그대로 준다.</string>
@@ -159,43 +156,9 @@
     <string name="alerts_unknown_extension">설치된 확장이 아닙니다: %1$s. 변경 없음 (id는 extension_list로 확인)</string>
     <string name="alerts_bad_target">대상은 보이는 글 한 줄, %1$d자까지입니다. 변경 없음</string>
     <string name="alerts_need_target">extension과 target이 필요합니다. 변경 없음</string>
-    <string name="alerts_arg_machine">머신 이름 (게스트 ~/.ssh/config의 Host)</string>
-    <string name="alerts_arg_machine_optional">머신 이름 (게스트 ~/.ssh/config의 Host). 비우면 모든 머신</string>
-    <string name="alerts_mute_arg_pane">패인 이름 또는 묶음 (worker-*)</string>
-    <string name="alerts_unmute_arg_pane">목록에 적힌 이름 (alerts_list의 ‘끄기 목록’)</string>
-    <string name="alerts_no_machine">머신 없음 (게스트 ~/.ssh/config에 Host 없음)</string>
-    <string name="alerts_unknown_machine">알 수 없는 머신: %1$s (있는 머신: %2$s)</string>
-    <string name="alerts_none">없음</string>
-    <string name="alerts_unread">읽지 못함</string>
-    <string name="alerts_panes_unread">패인을 읽을 수 없음 (herdr가 없거나 꺼져 있음)</string>
-    <string name="alerts_no_panes">에이전트 패인 없음</string>
-    <string name="alerts_unnamed">%1$s (이름 없음)</string>
     <string name="alerts_on">알림 옴</string>
-    <string name="alerts_off">꺼짐 (%1$s)</string>
-    <string name="alerts_muted">끄기 목록: %1$s</string>
-    <string name="alerts_muted_empty">비어 있음</string>
     <string name="alerts_turned_off">%1$s: ‘%2$s’ 알림 꺼짐</string>
     <string name="alerts_already_off">%1$s: ‘%2$s’ 알림은 이미 꺼져 있음</string>
-    <string name="alerts_match">. 지금 맞는 패인: %1$s</string>
-    <string name="alerts_no_match">. 지금 이 이름에 맞는 에이전트 패인 없음 (이름은 alerts_list로 확인)</string>
-    <string name="alerts_removed">%1$s: ‘%2$s’을(를) 끄기 목록에서 삭제함</string>
-    <string name="alerts_not_listed">%1$s: 끄기 목록에 ‘%2$s’ 없음. 변경 없음</string>
-    <string name="alerts_back_on">. 다음 알림부터 다시 옴</string>
-    <string name="alerts_was_on">. 이 이름의 알림은 꺼져 있지 않음</string>
-    <string name="alerts_still_off">. 단, %1$s의 알림은 다른 줄 때문에 아직 꺼져 있음: %2$s (켜려면 그 이름을 alerts_unmute)</string>
-    <string name="alerts_this_name">이 이름</string>
-    <string name="alerts_full">%1$s의 끄기 목록이 가득 참 (200줄). 변경 없음</string>
-    <string name="alerts_not_written">%1$s의 ~/.config/deck/alert-mute를 고칠 수 없습니다 (파일·폴더 권한 확인). 변경 없음</string>
-    <string name="alerts_name_empty">패인 이름이 비어 있습니다. 변경 없음</string>
-    <string name="alerts_name_long">패인 이름이 너무 깁니다 (%1$d자까지). 변경 없음</string>
-    <string name="alerts_name_control">패인 이름에 줄바꿈 같은 제어 문자를 쓸 수 없습니다. 변경 없음</string>
-    <string name="alerts_name_mark"># 또는 @로 시작하는 이름은 적을 수 없습니다 (첫 글자를 *로). 변경 없음</string>
-    <string name="alerts_unreachable">%1$s에 연결할 수 없습니다 (%2$s)</string>
-    <string name="alerts_windows">%1$s은(는) Windows라 herdr 알림 없음</string>
-    <string name="alerts_dropped">%1$s 연결 끊김</string>
-    <string name="alerts_no_answer">%1$s 응답 없음</string>
-    <string name="alerts_no_answer_edit">%1$s 응답 없음. 변경 여부를 alerts_list로 확인하십시오</string>
-    <string name="alerts_untouched">. 변경 없음</string>
 
     <!-- 문라이트가 PC 와 이야기하지 못한 까닭 (StreamFailure) -->
     <string name="stream_address">PC 주소 형식이 올바르지 않습니다 (예: %1$s, pc.local, pc.local:47989)</string>
@@ -983,7 +946,7 @@
     <string name="setup_granted">"%1$s  ✓ 허용됨"</string>
     <string name="setup_allow">%1$s 허용</string>
 
-    <!-- 머신 연결 상태 (connect/SshCheck, MachineStats)와 herdr 알림의 본문 (connect/HerdrAlert: 뒤에 스페이스 이름이 붙는다) -->
+    <!-- 머신 연결 상태 (connect/SshCheck, MachineStats) -->
     <string name="ssh_checking">확인 중</string>
     <string name="ssh_ok">됨</string>
     <string name="ssh_auth">인증 실패</string>
@@ -991,8 +954,6 @@
     <string name="ssh_host_key">호스트 키 문제</string>
     <string name="path_direct">직결</string>
     <string name="path_relay">릴레이</string>
-    <string name="agent_blocked">확인 필요</string>
-    <string name="agent_done">끝남</string>
 
     <!-- 게스트가 연 주소 (web/BrowserOpen 은 폰 화면 머리줄, web/GuestOpen 은 게스트 터미널의 pocketop-open 이 보인다) -->
     <string name="web_refused">브라우저에 열 수 없는 주소: %1$s</string>

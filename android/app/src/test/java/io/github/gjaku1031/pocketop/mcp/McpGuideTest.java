@@ -20,18 +20,16 @@ class McpGuideTest {
         return new String(Files.readAllBytes(new File(ASSETS, path).toPath()), StandardCharsets.UTF_8);
     }
 
-    /** 깔지 않은 것의 낱말과 도구가 누구에게나 보이지 않는다 (#144) */
-    @Test void 머신_붙기는_따로_둔_글에만_있다() throws IOException {
+    /** 앱의 herdr 와 함께 없어진 머신 붙기의 낱말이 남지 않는다 (#144, #187) */
+    @Test void 머신_붙기의_낱말이_없다() throws IOException {
         for (String path : new String[]{"mcp/instructions.md", "mcp-skills/manage/SKILL.md", "mcp-skills/make-extension/SKILL.md"})
             for (String word : new String[]{"herdr", "패인", "머신"}) assertFalse(read(path).contains(word), path + ": " + word);
         for (String path : new String[]{"mcp/instructions.md", "mcp-skills/manage/SKILL.md"}) assertTrue(read(path).contains("alerts_mute"), path);
-        assertTrue(read("mcp/instructions-herdr.md").startsWith("\n"), "앞 글의 마지막 목록에 이어 붙지 않게");
-        assertTrue(read("mcp-skills/herdr/SKILL.md").contains("alerts_mute"));
     }
 
     /** 어느 폰에서나 같은 글이다 */
     @Test void 개발자의_기기_이름이_없다() throws IOException {
-        for (String path : new String[]{"mcp/instructions.md", "mcp/instructions-herdr.md", "mcp-skills/manage/SKILL.md", "mcp-skills/make-extension/SKILL.md", "mcp-skills/herdr/SKILL.md"})
+        for (String path : new String[]{"mcp/instructions.md", "mcp-skills/manage/SKILL.md", "mcp-skills/make-extension/SKILL.md"})
             assertFalse(read(path).contains("S24U"), path);
     }
 
@@ -42,7 +40,7 @@ class McpGuideTest {
         assertEquals(names.length, skills.all().size());
     }
 
-    @Test void 안내글은_둘을_이어도_잘리지_않는다() throws IOException {
-        assertTrue((read("mcp/instructions.md") + read("mcp/instructions-herdr.md")).length() < 4096, "Claude Code 는 4,096자에서 자른다");
+    @Test void 안내글은_잘리지_않는다() throws IOException {
+        assertTrue(read("mcp/instructions.md").length() < 4096, "Claude Code 는 4,096자에서 자른다");
     }
 }

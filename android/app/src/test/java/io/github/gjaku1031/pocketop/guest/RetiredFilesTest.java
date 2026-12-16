@@ -123,15 +123,6 @@ class RetiredFilesTest {
         assertThrows(IOException.class, () -> RetiredFiles.sweep(p -> { throw new java.io.FileNotFoundException(p); }, root()), "목록이 안 든 APK");
     }
 
-    @Test void 같은_내용일_때만_지우는_것을_따로_쓸_수_있다() throws IOException {
-        put("usr/local/bin/herdr", "ours");
-        assertFalse(RetiredFiles.dropIfSame(root(), "usr/local/bin/herdr", "theirs".getBytes(StandardCharsets.UTF_8)));
-        assertTrue(has("usr/local/bin/herdr"));
-        assertFalse(RetiredFiles.dropIfSame(root(), "usr/local/bin/none", "ours".getBytes(StandardCharsets.UTF_8)));
-        assertTrue(RetiredFiles.dropIfSame(root(), "usr/local/bin/herdr", "ours".getBytes(StandardCharsets.UTF_8)));
-        assertFalse(has("usr/local/bin/herdr"));
-    }
-
     /** 저장소의 목록: 읽히고, 지금 앱이 놓는 파일은 적혀 있지 않다 (적혀 있으면 놓자마자 지운다) */
     @Test void 저장소의_목록에는_지금_놓는_파일이_없다() throws IOException {
         File repo = new File("../.."), rootfs = new File(repo, "guest/rootfs");
@@ -139,7 +130,7 @@ class RetiredFilesTest {
         assertFalse(list.files().isEmpty());
         Set<String> placed = new TreeSet<>(GuestScripts.WRITTEN);
         placed.add(GuestFiles.OWNED);
-        for (List<GuestScripts.Script> table : List.of(GuestScripts.BASE, GuestScripts.HERDR, GuestScripts.DESKTOP))
+        for (List<GuestScripts.Script> table : List.of(GuestScripts.BASE, GuestScripts.DESKTOP))
             for (GuestScripts.Script g : table) placed.add(g.at());
         for (String name : GuestScripts.FONT_FILES) placed.add(GuestScripts.FONTS + "/" + name);
         List<String> all = new ArrayList<>(list.files().keySet());

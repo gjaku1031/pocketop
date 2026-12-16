@@ -119,14 +119,6 @@ public final class RetiredFiles {
         return new Outcome(removed, kept);
     }
 
-    /** 앱이 놓은 그 내용일 때만 지운다. 같은 자리에 사람이나 확장이 둔 것은 남긴다. @return 지웠나 */
-    static boolean dropIfSame(File root, String path, byte[] ours) throws IOException {
-        File f = GuestFiles.unlinked(root, path);
-        if (!f.isFile() || f.length() != ours.length || !java.util.Arrays.equals(Files.readAllBytes(f.toPath()), ours)) return false;
-        if (!f.delete()) throw new IOException("지우지 못함: " + path);
-        return true;
-    }
-
     /** {@link #extensionFiles} 가 기록을 다 읽지 못했다는 표시: 이때는 아무것도 지우지 않는다 */
     private static final String UNKNOWN = "";
 

@@ -10,14 +10,6 @@
 #  @herdr: 도는 herdr 세션 수 (herdr 가 없으면 빈 칸)
 #  @ts-self·@ts-peer: tailscale status 의 첫 줄(이 머신)과 폰 IP 의 줄 (tailscale 이 없으면 빈 칸)
 # 어느 칸이 실패해도 다음 칸은 나온다 (2>/dev/null): 리눅스가 아닌 머신이면 Java 쪽에서 빈 값이 된다.
-#
-# herdr 알림의 패인 찾기 (#388): 같은 연결로 `pocketop_agents` 한 줄.
-#  pocketop_agents: @agents 아래 `herdr agent list`, @workspaces 아래 `herdr workspace list`, @panes 아래 `herdr pane list`,
-#   @tabs 아래 `herdr tab list` (각 JSON 한 줄), @mute 아래 폰 알림을 끈 패인 이름들(~/.config/deck/alert-mute, 한 줄에 하나), @end.
-#   Java 는 connect/AgentList. 사용자가 붙인 패인 이름(`herdr pane rename`)은 pane list 의 label 에만 있다 (#388).
-#  pocketop_agent_focus <pane_id>: `herdr agent focus <pane_id>` 의 끝 코드를 "@focus <코드>" 로, @end. 폰 오른쪽 칸의 알림 줄을 누를 때만 (#195).
-#  pocketop_mute add|del '<이름>': 그 목록 파일에 이름 한 줄을 넣거나 뺀다. @result 아래 결과 한 낱말, 이어서 pocketop_agents 의 출력 (고친 뒤의 것).
-#   added·same(이미 있음)·full(pocketop_agents 가 읽는 200줄이 찼음), removed·none(없음), fail. Java 는 connect/MachineAlerts.
 
 # shellcheck disable=SC2317,SC2329  # 앱이 표준 입력으로 부른다 (shellcheck 판에 따라 번호가 다르다)
 pocketop_snap() {
@@ -69,75 +61,4 @@ pocketop_probe() {
     fi
   fi
   echo "@end"
-}
-
-# shellcheck disable=SC2317,SC2329
-pocketop_agents() {
-  pocketop_h=$(pocketop_herdr_bin)
-  echo "@agents"
-  if [ -x "$pocketop_h" ]; then "$pocketop_h" agent list 2>/dev/null | tr -d '\n'; echo; fi
-  echo "@workspaces"
-  if [ -x "$pocketop_h" ]; then "$pocketop_h" workspace list 2>/dev/null | tr -d '\n'; echo; fi
-  echo "@panes"
-  if [ -x "$pocketop_h" ]; then "$pocketop_h" pane list 2>/dev/null | tr -d '\n'; echo; fi
-  echo "@tabs"
-  if [ -x "$pocketop_h" ]; then "$pocketop_h" tab list 2>/dev/null | tr -d '\n'; echo; fi
-  echo "@mute"
-  # @ 로 시작하는 줄은 칸 이름과 섞이니 뺀다. grep 이 마지막 줄바꿈을 채운다
-  grep -v '^[[:space:]]*@' "$HOME/.config/deck/alert-mute" 2>/dev/null | head -n 200
-  echo "@end"
-}
-
-# shellcheck disable=SC2317,SC2329
-pocketop_agent_focus() {
-  pocketop_h=$(pocketop_herdr_bin)
-  if [ -x "$pocketop_h" ]; then
-    "$pocketop_h" agent focus "$1" >/dev/null 2>&1
-    echo "@focus $?"
-  else
-    echo "@focus 127"
-  fi
-  echo "@end"
-}
-
-# 다른 줄·주석은 그대로 두고, 옆에 다 쓴 새 파일로 한 번에 바꾼다 (알림 쪽이 반쪽을 읽지 않게). 바꿀 것이 없으면 쓰지 않는다.
-# 이름은 환경 변수로 넘긴다 (awk -v 는 역슬래시를 풀어 쓴다)
-# shellcheck disable=SC2317,SC2329
-pocketop_mute_edit() (
-  LC_ALL=C
-  POCKETOP_NAME=$2
-  export LC_ALL POCKETOP_NAME
-  f=$HOME/.config/deck/alert-mute
-  if [ -L "$f" ]; then f=$(readlink -f "$f") || exit 1; fi
-  if [ -e "$f" ]; then
-    # 읽지 못하는 파일을 빈 목록으로 보고 덮지 않는다
-    [ -f "$f" ] && [ -r "$f" ] && [ -w "$f" ] || exit 1
-    src=$f
-  else
-    src=/dev/null
-  fi
-  # 이름이 있나 · pocketop_agents 가 세는 줄 수
-  seen=$(awk '{ t = $0; gsub(/^[ \t\r]+|[ \t\r]+$/, "", t); if ((t "") == (ENVIRON["POCKETOP_NAME"] "")) hit = 1
-    if (t !~ /^@/) n++ } END { print (hit ? "yes" : "no"), n + 0 }' "$src") || exit 1
-  case "$1 $seen" in
-    "add yes "*) echo same; exit 0 ;;
-    "del no "*) echo none; exit 0 ;;
-    "add no "*) [ "${seen#no }" -lt 200 ] || { echo full; exit 0; } ;;
-  esac
-  mkdir -p "${f%/*}" || exit 1
-  tmp=$f.pocketop-$$
-  trap 'rm -f "$tmp"' EXIT
-  if [ "$src" = "$f" ]; then cp -p "$f" "$tmp" || exit 1; fi   # 권한을 그대로
-  awk -v op="$1" '{ t = $0; gsub(/^[ \t\r]+|[ \t\r]+$/, "", t)
-    if (op == "del" && (t "") == (ENVIRON["POCKETOP_NAME"] "")) next
-    print } END { if (op == "add") print ENVIRON["POCKETOP_NAME"] }' "$src" > "$tmp" || exit 1
-  mv -f "$tmp" "$f" || exit 1
-  if [ "$1" = add ]; then echo added; else echo removed; fi
-)
-
-# shellcheck disable=SC2317,SC2329
-pocketop_mute() {
-  echo "@result"
-  pocketop_mute_edit "$1" "$2" 2>/dev/null || echo fail
-  pocketop_agents
 }

@@ -117,8 +117,6 @@ public class PocketopService extends Service {
         // 게스트 웹캠 (#420): 게스트 /dev/video0 이 붙는 /run/pocketop/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다
         io.github.gjaku1031.pocketop.camera.CameraFeed.get(app).start();
         io.github.gjaku1031.pocketop.capability.DexWatch.start(app);   // DeX 가 모니터를 가져가면 Pocketop 알림 (#20)
-        // 게스트 herdr 알림 소켓 (#412): 데스크탑 ghostty·폰 터미널 안 herdr 의 알림. Activity 가 없어도 받는다
-        Session.get(app).listenAlerts();
         // 우분투를 까는 동안의 진행을 상시 알림에 (#24)
         GuestInstall.get(app).addListener(jobListener);
         GuestWork.PROCESS.addObserver(workListener);

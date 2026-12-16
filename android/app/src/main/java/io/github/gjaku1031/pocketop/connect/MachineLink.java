@@ -3,11 +3,8 @@ package io.github.gjaku1031.pocketop.connect;
 import android.os.SystemClock;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.text.NotShown;
-import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
@@ -40,7 +37,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * 남겨 두는 연결은 붙은 머신({@link #keep}, 데스크탑 터미널·폰 터미널의 herdr) 하나뿐이다 (#377): 연결 창의 확인은 창이 닫혀 있으면
  * 확인 때만 열고 끝나면 닫는다 ({@link #closeAfterCheck}). 45초 확인과 60초 닫힘이 엇갈려 모든 머신 ssh 가 남거나,
  * 느린 머신 하나 때문에 정상 머신까지 닫았다 다시 로그인하는 것을 막는다.
- * 요청은 머신마다 한 번에 하나 ({@link #lock}). 알림 쪽 읽기({@link #tryAgents})만 기다림에 상한을 둔다. 뒷 스레드 전용.
+ * 요청은 머신마다 한 번에 하나 ({@link #lock}). 뒷 스레드 전용.
  */
 public final class MachineLink {
     static final String TAG = MachineCheck.TAG;
@@ -75,7 +72,7 @@ public final class MachineLink {
     private static volatile String kept;
 
     private final String host;
-    /** 요청은 머신마다 한 번에 하나 (synchronized 대신: {@link #tryAgents} 가 기다림에 상한을 둔다) */
+    /** 요청은 머신마다 한 번에 하나 */
     private final ReentrantLock lock = new ReentrantLock();
     private Process proc;
     private OutputStream in;
@@ -177,65 +174,6 @@ public final class MachineLink {
             return MachineStats.parse(String.join("\n", got));
         } finally {
             lock.unlock();
-        }
-    }
-
-    /** 머신 herdr 의 에이전트들 (#375, probe 함수 pocketop_agents). Windows·못 붙음·답 없음이면 null, herdr 를 못 읽으면 {@link AgentList#parse} 가 null */
-    private List<AgentList.Agent> agents(long deadlineMs) {
-        lock.lock();
-        try {
-            List<String> got = call("pocketop_agents", deadlineMs, "에이전트 목록을");
-            return got == null ? null : AgentList.parse(String.join("\n", got));
-        } finally {
-            lock.unlock();
-        }
-    }
-
-    /**
-     * 알림의 패인 찾기용 에이전트 목록 (#388): 다른 요청이 연결을 쥐고 있으면 waitMs 까지만 기다리고 null (그 요청을 시간 넘김으로 닫게 하지 않는다).
-     * 쥐면 {@link #agents} 와 같다 (deadlineMs 를 넘기면 연결을 닫으므로 알림 쪽 기한보다 길게 준다)
-     */
-    public List<AgentList.Agent> tryAgents(long waitMs, long deadlineMs) {
-        try {
-            if (!lock.tryLock(waitMs, TimeUnit.MILLISECONDS)) { Log.i(TAG, host + ": 알림 패인 찾기: 연결이 바빠 건너뜀"); return null; }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return null;
-        }
-        try {
-            return agents(deadlineMs);
-        } finally {
-            lock.unlock();
-        }
-    }
-
-    /** 머신의 패인과 폰 알림 끄기 목록 */
-    public static MachineAlerts alerts(String host) throws ShownFailure { return alerts(host, "pocketop_agents", ""); }
-
-    /** 머신의 폰 알림 끄기 목록에 이름을 넣거나(mute) 빼고, 고친 뒤의 목록을 준다 */
-    public static MachineAlerts muteAlerts(String host, boolean mute, String name) throws ShownFailure {
-        return alerts(host, AlertMute.command(mute, name), Texts.get(R.string.alerts_untouched));
-    }
-
-    /** 실패하면 까닭을 던진다. untouched = 명령을 보내기 전에 실패했을 때 붙일 글 */
-    private static MachineAlerts alerts(String host, String command, String untouched) throws ShownFailure {
-        MachineLink l = of(host);
-        l.lock.lock();
-        try {
-            // 붙어 있던 연결이 죽었으면 여기서 드러나 다시 붙는다: 보낸 뒤에 답을 못 받으면 바뀌었는지 알 수 없다
-            Opened o = l.open(MachineCheck.DEADLINE_MS);
-            if (o.check.state != SshCheck.State.OK) throw new ShownFailure(Texts.get(R.string.alerts_unreachable, host, o.check.state.text()) + untouched);
-            if (o.windows) throw new ShownFailure(Texts.get(R.string.alerts_windows, host) + untouched);
-            if (!l.send(command)) throw new ShownFailure(Texts.get(R.string.alerts_dropped, host) + untouched);
-            List<String> got = l.readUntil(END, MachineCheck.INFO_DEADLINE_MS);
-            if (got == null) {
-                l.close();
-                throw new ShownFailure(Texts.get(untouched.isEmpty() ? R.string.alerts_no_answer : R.string.alerts_no_answer_edit, host));
-            }
-            return MachineAlerts.parse(String.join("\n", got));
-        } finally {
-            l.lock.unlock();
-            afterCheck(host, false);
         }
     }
 

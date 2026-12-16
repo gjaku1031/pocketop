@@ -88,14 +88,9 @@ public final class LinuxRuntime {
         }
         syncTimeZone();
         for (GuestScripts.Script g : GuestScripts.BASE) installScript(r, g);
-        boolean herdr = herdrHome();
-        for (GuestScripts.Script g : GuestScripts.HERDR) {
-            if (herdr) installScript(r, g);
-            else removeScript(r, g);
-        }
-        // 붙은 표시(connect/HerdrTarget)에서 죽은 줄을 치우는 것은 pocketop-herdr 다. 그것을 치운 우분투에서는 남은 줄의 pid 를 다른 프로세스나
-        // 스레드가 다시 쓰면 붙지도 않은 머신이 붙은 것으로 보인다
-        if (!herdr) guestRun("herdr-target").delete();
+        // 붙은 표시(connect/HerdrTarget)를 쓰던 pocketop-herdr 는 앱에서 빠졌다 (#187, 깔린 것은 retired-files.list 가 치운다).
+        // 남은 줄의 pid 를 다른 프로세스가 다시 쓰면 붙지도 않은 머신이 붙은 것으로 보이니 지운다
+        guestRun("herdr-target").delete();
         prepared = true;
     }
 
@@ -232,7 +227,7 @@ public final class LinuxRuntime {
     }
 
     /** 앱의 파일의 목록을 게스트에 쓴다 ({@link GuestFiles#writeOwned}). 확장을 깔기 전에 부른다 */
-    public static void writeOwnedFiles() throws IOException { GuestFiles.writeOwned(path -> app.getAssets().open(path), root(), herdrHome()); }
+    public static void writeOwnedFiles() throws IOException { GuestFiles.writeOwned(path -> app.getAssets().open(path), root()); }
 
     /**
      * 앱이 켤 때마다 최신으로 쓰는 게스트 프로그램 하나 ({@link GuestScripts#BASE}).
@@ -251,16 +246,6 @@ public final class LinuxRuntime {
             if (!tmp.renameTo(f)) throw new IOException("rename " + f);
         } catch (IOException e) {
             Log.w(TAG, name + " 설치 실패", e);
-        }
-    }
-
-    /** 앱이 넣었던 게스트 프로그램을 치운다. 내용이 우리 것과 같을 때만: 사용자나 확장이 같은 자리에 둔 것은 그대로 둔다 */
-    private static void removeScript(File r, GuestScripts.Script g) {
-        if (!new File(r, g.at()).isFile()) return;
-        try (java.io.InputStream in = app.getAssets().open("linux/" + g.asset())) {
-            RetiredFiles.dropIfSame(r, g.at(), readAll(in));
-        } catch (IOException e) {
-            Log.w(TAG, g.at() + " 치우기 실패", e);
         }
     }
 
